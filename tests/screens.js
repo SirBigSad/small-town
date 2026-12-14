@@ -210,6 +210,75 @@ if (ST.pack() !== before2 || ST.T !== T) { fails++; console.log('FAIL planning a
   ST.T = T0; ST.C = C0;
   if (ST.pack() !== full) { fails++; console.log('FAIL the lighter save changed the town'); }
 }
+// Stage 5: Show more on long lists, a place ringed on the map, the "?" on every screen, the guide keeping your place.
+{ const before5 = ST.pack(), diner = T.L.find((l) => l.k === 'diner'), cem = T.L.find((l) => l.k === 'cemetery');
+  draw('map ringed', () => UI.map(A), () => { V.mz = 1; V.mhi = { i: diner.i, who: adult.fn }; });
+  draw('map whole town, ringed', () => UI.map(A), () => { V.mz = 0.5; V.mhi = { i: cem.i, who: null }; });
+  if (UI.map(A).indexOf('Tap a block to zoom in') < 0) { fails++; console.log('FAIL the whole-town map does not say a tap zooms in'); }
+  V.mz = 1; V.mhi = null;
+  [0, 80, 400].forEach((m) => {
+    V.more = m || null;
+    draw('cemetery more ' + m, () => UI.place(A), () => { V.arg = cem.i; });
+    draw('mill more ' + m, () => UI.place(A), () => { V.arg = T.millId; });
+    draw('ties more ' + m, () => UI.person(A), () => { V.arg = adult.id; V.tab = 'ties'; });
+    ['all', 'year'].forEach((r) => draw('catch ' + r + ' more ' + m, () => UI.catch(A), () => { V.range = r; }));
+    draw('secrets more ' + m, () => UI.secrets(A)); draw('year more ' + m, () => UI.year(A), () => { V.arg = T.stats[T.stats.length - 2].y; });
+    ['died', 'Dunn', 'mill'].forEach((q) => draw('search ' + q + ' more ' + m, () => UI.searchResults(A), () => { V.q = q; }));
+  });
+  const nDead = T.P.filter((p) => p.d && p.bur).length, rows = (h) => (h.match(/class="prow"/g) || []).length;
+  V.arg = cem.i; V.more = null; const r0 = rows(UI.place(A)); V.more = 80; const r1 = rows(UI.place(A)); V.more = 100000; const r2 = rows(UI.place(A));
+  if (!(r1 > r0 || nDead <= r0) || r2 < nDead || /Show \d+ more graves/.test(UI.place(A))) { fails++; console.log('FAIL Show more on the cemetery: ' + r0 + ', ' + r1 + ', ' + r2 + ' of ' + nDead + ' graves'); }
+  V.more = null;
+  const help = { town: null, people: null, person: adult.id, event: T.E[T.E.length - 1].i, map: null, place: diner.i, hh: adult.hh, paper: null, catch: null, more: null, settings: null, notify: null, time: null,
+    search: null, notes: null, diary: adult.id, groups: null, legends: null, milford: null, weather: null, coming: null, secrets: null, threads: null, biz: null, families: null, records: null, recap: null, history: diner.i };
+  Object.keys(help).forEach((k) => {
+    V.screen = k; V.arg = help[k]; V.tab = 'now'; let h = ''; try { h = UI.withHelp(A, UI[k](A)); } catch (e) { h = String(e); }
+    const m = /data-act="ghelp" data-arg="(\d+)"/.exec(h);
+    if (!m || !ST.GUIDE[+m[1]] || h.indexOf('<div class="eyer">') < 0) { fails++; console.log('FAIL no "?" on the ' + k + ' screen'); }
+  });
+  V.screen = 'person'; V.arg = adult.id; V.tab = 'ties'; if (ST.GUIDE[UI.helpFor(A)][0] !== 'Between two people') { fails++; console.log('FAIL the "?" on a person’s People tab'); }
+  V.screen = 'guide'; V.arg = null; V.tab = 'now';
+  if (UI.withHelp(A, UI.guide(A)).indexOf('class="q"') >= 0) { fails++; console.log('FAIL the guide has a "?" of its own'); }
+  S.gat = [6, 300]; draw('guide list, carry on', () => UI.guide(A));
+  if (UI.guide(A).indexOf('Carry on reading') < 0) { fails++; console.log('FAIL the guide does not offer to carry on'); }
+  S.gat = [99, 0]; draw('guide list, lost place', () => UI.guide(A)); delete S.gat; V.screen = null;
+  if (ST.pack() !== before5) { fails++; console.log('FAIL the stage 5 screens changed the town'); }
+}
+// Stage 5, second half: search by nickname, job, trait or circle; who to watch; notes and pins.
+{ const before6 = ST.pack(), fol0 = T.follow;
+  const g = T.G.find((x) => !x.gone && x.m.some((id) => ST.here(P(id)))), gw = g && ST.D.GROUPS[g.k].n.split(' ').pop();
+  const nosy = live.find((p) => ST.traitWords(p).indexOf('Nosy') >= 0), nick = live.find((p) => p.nk);
+  [['nosy', nosy], [gw, g && P(g.m.find((id) => ST.here(P(id))))], [nick && nick.nk, nick], ['gossip', nosy]].forEach((x) => {
+    if (!x[0] || !x[1]) return; const r = ST.search(x[0], now(), 200);
+    if (r.people.indexOf(x[1]) < 0) { fails++; console.log('FAIL searching "' + x[0] + '" does not find ' + ST.full(x[1])); }
+    draw('search ' + x[0], () => UI.searchResults(A), () => { V.q = x[0]; });
+  });
+  T.follow = [];
+  const ws = ST.whoToWatch(now(), 4);
+  if (!ws.length) { fails++; console.log('FAIL nobody to watch for a new player'); }
+  ws.forEach((w) => { if (!w.why || BAD.test(w.why) || !ST.here(P(w.id))) { fails++; console.log('FAIL who to watch', JSON.stringify(w)); } });
+  if (new Set(ws.map((w) => w.id)).size !== ws.length) { fails++; console.log('FAIL who to watch names someone twice'); }
+  if (UI.town(A).indexOf('Who to watch') >= 0) { fails++; console.log('FAIL an older save is shown Who to watch'); }
+  S.w2wNew = T.seed + ':' + T.start;
+  draw('town, who to watch', () => UI.town(A)); if (UI.town(A).indexOf('Who to watch') < 0) { fails++; console.log('FAIL the Town screen has no Who to watch for a new player'); }
+  S.w2w = T.seed + ':' + T.start; if (UI.town(A).indexOf('Who to watch') >= 0) { fails++; console.log('FAIL Done does not put Who to watch away'); } delete S.w2w;
+  T.follow = fol0; delete S.w2wNew;
+  // A trait or circle word matches only at the start of a word: a short name is not swamped, and 'religious' is not 'Not religious'.
+  ['ed', 'al', 'dee'].forEach((q) => { const r = ST.search(q, now(), 200), w = r.people.filter((p) => r.why[p.id] && !/^Known as /.test(r.why[p.id])); if (w.length) { fails++; console.log('FAIL "' + q + '" finds ' + w.length + ' people by ' + r.why[w[0].id]); } });
+  { const r = ST.search('religious', now(), 200); if (r.people.some((p) => r.why[p.id] === 'Not religious')) { fails++; console.log('FAIL "religious" finds people who are not religious'); } }
+  if (!ST.search('not religious', now(), 200).people.some((p) => ST.traitWords(p).indexOf('Not religious') >= 0) && live.some((p) => ST.traitWords(p).indexOf('Not religious') >= 0)) { fails++; console.log('FAIL "not religious" finds nobody'); }
+  draw('notes, empty', () => UI.notes(A));
+  const ev1 = T.E.filter((e) => e.m >= 2 && ST.visible(e, now())).slice(-3);
+  T.notes = {}; T.notes[adult.id] = { t: 'Owes <Ruth> $40 & "never" pays', d: T.day }; if (dead) T.notes[dead.id] = { t: 'x'.repeat(400), d: T.day - 3 }; T.pins = ev1.map((e) => e.i).concat([999999999]);
+  draw('notes', () => UI.notes(A)); draw('note sheet', () => UI.noteSheet(A, adult)); draw('note sheet, new', () => UI.noteSheet(A, kid));
+  draw('person with a note', () => UI.person(A), () => { V.arg = adult.id; V.tab = 'now'; }); draw('town with pins', () => UI.town(A));
+  ev1.forEach((e) => draw('event pinned ' + e.i, () => UI.event(A), () => { V.arg = e.i; }));
+  V.arg = adult.id; V.tab = 'now'; if (UI.person(A).indexOf('&lt;Ruth&gt;') < 0 || UI.town(A).indexOf('Pinned') < 0) { fails++; console.log('FAIL the note or the pins do not show'); }
+  if (ST.search('owes <ruth>', now()).people.indexOf(adult) < 0) { fails++; console.log('FAIL search does not find your note'); }
+  draw('more with notes', () => UI.more(A));
+  delete T.notes; delete T.pins;
+  if (ST.pack() !== before6) { fails++; console.log('FAIL the stage 5 second-half screens changed the town'); }
+}
 draw('guide list', () => UI.guide(A), () => { V.arg = null; });
 ST.GUIDE.forEach((c, i) => draw('guide ' + c[0], () => UI.guide(A), () => { V.arg = i; }));
 console.log(drawn + ' screens drawn.');

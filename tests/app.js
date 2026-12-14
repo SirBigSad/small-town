@@ -113,6 +113,71 @@ const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) fails++
   ok(await ev(() => window.__strip() === window.__pack), 'none of that changed the town');
   await act('wheel', 'town'); await ev(() => { ST.APP.S.paused = false; });
 
+  // Stage 5: comfort on the phone. None of it changes the town.
+  await ev(() => { ST.APP.S.paused = true; window.__pack = window.__strip(); });
+  await act('wheel', 'town'); await act('speed');
+  ok(await ev(() => !!document.querySelector('#sheet:not([hidden]) .sx')), 'a sheet has a close button');
+  await pg.click('#sheet .sx'); ok(await ev(() => document.querySelector('#sheet').hidden), 'and it closes the sheet');
+  await act('speed'); await wait(300);
+  { const b = await (await pg.$('#sheet .stop')).boundingBox(); await pg.mouse.move(b.x + 60, b.y + 8); await pg.mouse.down(); await pg.mouse.move(b.x + 60, b.y + 25, { steps: 3 }); await pg.mouse.up(); await wait(300);
+    ok(await ev(() => !document.querySelector('#sheet').hidden), 'a short pull on a sheet springs back');
+    await pg.mouse.move(b.x + 60, b.y + 8); await pg.mouse.down(); await pg.mouse.move(b.x + 60, b.y + 260, { steps: 6 }); await pg.mouse.up(); await wait(400);
+    ok(await ev(() => document.querySelector('#sheet').hidden), 'swiping a sheet down closes it'); }
+  const who = await ev(() => { const s = ST.snapshot(ST.APP.now()); return ST.T.live.find((id) => s.where[id] && s.where[id].pl >= 0); });
+  // Read a chapter part of the way, then glance at a screen's "?": the guide still carries on from the chapter you were reading.
+  const gch = await ev(() => ST.GUIDE.findIndex((c) => c[0] === 'The map and places'));
+  await act('wheel', 'more'); await act('go', 'guide'); await act('guide2', gch);
+  await ev(() => { document.querySelector('#screen').scrollTop = 200; }); const gy = await ev(() => document.querySelector('#screen').scrollTop);
+  await act('wheel', 'town'); await act('person', who);
+  await pg.click('#screen .head .q'); ok(await ev(() => ST.APP.V.screen === 'guide' && ST.GUIDE[ST.APP.V.arg][0] === 'One person, in full'), 'the "?" on a person opens the guide’s chapter about people');
+  await ev(() => { document.querySelector('#screen').scrollTop = 400; });
+  await act('back'); ok(await ev((id) => ST.APP.V.screen === 'person' && ST.APP.V.arg === id, who), 'and Back goes back to the person');
+  await act('wheel', 'more'); await act('go', 'guide'); ok(/Carry on reading/i.test(await screenText()) && /The map and places/.test(await screenText()), 'the guide offers to carry on where you stopped, not where a "?" took you');
+  await act('gresume'); ok(await ev(([n, y]) => ST.APP.V.arg === n && Math.abs(document.querySelector('#screen').scrollTop - y) < 3, [gch, gy]), 'and Carry on opens the same chapter at the same spot');
+  await act('person', who); await act('showmap', 'p:' + who);
+  const ring = await ev((id) => { const V = ST.APP.V, s = ST.snapshot(ST.APP.now()), r = document.querySelector('#mapwrap .mhi'); if (!r) return null; const b = r.getBoundingClientRect(), t = document.querySelector('.maptop').getBoundingClientRect().bottom; return { pl: V.mhi.i === s.where[id].pl, seen: b.top >= t - 10 && b.bottom <= innerHeight + 10 && b.left >= -10 && b.right <= innerWidth + 10, name: /\S/.test(document.querySelector('#mapwrap .mhit').textContent) }; }, who);
+  ok(ring && ring.pl && ring.seen && ring.name, 'Show on the map rings where they are, in view, with their name (' + JSON.stringify(ring) + ')');
+  await act('back'); ok(await ev(() => ST.APP.V.screen === 'person'), 'and Back goes back to them');
+  await act('wheel', 'map'); await act('mz'); ok(await ev(() => ST.APP.V.mz < 1) && /Tap a block to zoom in/.test(await screenText()), 'the whole-town map says a tap zooms in');
+  const school = await ev(() => ST.T.L.find((l) => l.k === 'school').i);
+  await ev((i) => document.querySelector('#mapwrap g[data-arg="' + i + '"]').dispatchEvent(new MouseEvent('click', { bubbles: true })), school);
+  ok(await ev((i) => { const r = document.querySelector('#mapwrap .mhi'); if (!r || ST.APP.V.mz !== 1 || ST.APP.V.mhi.i !== i || !document.querySelector('#sheet').hidden) return false; const b = r.getBoundingClientRect(); return b.top >= 0 && b.bottom <= innerHeight; }, school), 'a tap on the whole town zooms in there, ringed, with no sheet');
+  await act('mz'); await act('mz');
+  const cem = await ev(() => ST.T.L.find((l) => l.k === 'cemetery').i), graves = () => ev(() => document.querySelectorAll('#screen .list .prow').length);
+  await act('place2', cem); const g0 = await graves(); const more = await ev(() => !!document.querySelector('#screen [data-act="more"]'));
+  if (more) { await act('more'); ok(await graves() > g0, 'Show more adds graves (' + g0 + ' to ' + (await graves()) + ')'); } else ok(true, 'the cemetery shows every grave already');
+  await act('wheel', 'catch'); await act('range', 'year'); await act('more'); await act('wheel', 'paper'); ok(await ev(() => !ST.APP.V.more), 'Show more on one screen does not carry over to another tab');
+  await act('wheel', 'catch'); await act('more'); await act('range', 'week'); ok(await ev(() => !ST.APP.V.more), 'or to another range');
+  await act('textsize', 1.3); ok(await ev(() => Math.abs(parseFloat(getComputedStyle(document.querySelector('#screen')).zoom) - 1.3) < 0.01), 'Larger text makes the screen bigger');
+  await act('wheel', 'map'); ok(await ev(() => Math.abs(parseFloat(getComputedStyle(document.querySelector('.maptop')).zoom) - 1.3) < 0.01), 'and the top of the map too');
+  await act('textsize', 0);
+  ok(await ev(() => window.__strip() === window.__pack), 'none of that changed the town');
+  await act('wheel', 'town'); await ev(() => { ST.APP.S.paused = false; });
+
+  // Stage 5, second half: search by the way people are, who to watch, notes and pins, calm live screens.
+  await ev(() => { ST.APP.S.paused = true; window.__fol = ST.T.follow.slice(); ST.T.follow = []; delete ST.APP.S.w2w; });
+  await act('wheel', 'town'); ok(/Who to watch/i.test(await screenText()), 'a new player is shown who to watch');
+  const w2 = await ev(() => { const b = [...document.querySelectorAll('#screen .trow [data-act="follow"]')][0]; return b ? +b.dataset.arg : -1; });
+  if (w2 >= 0) { await pg.click('#screen .trow [data-act="follow"]'); await act('closesheet'); ok(await ev((id) => ST.T.follow[0] === id, w2), 'and Follow there follows them'); }
+  await act('w2wdone'); ok(!/Who to watch/i.test(await screenText()), 'and Done puts it away');
+  await act('go', 'search'); await pg.fill('#sq', 'nosy'); await wait(500);
+  ok(/Nosy/.test(await ev(() => document.querySelector('#sres').innerText)), 'search finds people by the way they are (“nosy”)');
+  await act('back'); await act('person', who); await act('note', who);
+  await pg.fill('#notet', 'Watch the brother-in-law.'); await pg.click('#sheet [data-act="notesave"]');
+  ok(await ev((id) => ST.T.notes[id].t === 'Watch the brother-in-law.' && document.querySelector('#sheet').hidden, who) && /Watch the brother-in-law/.test(await screenText()), 'a note on a person is kept and shows on their page');
+  const pe = await ev(() => ST.T.E.filter((e) => e.m >= 3 && ST.visible(e, ST.APP.now())).pop().i);
+  await act('event', pe); await pg.click('#screen .head [data-act="pin"]');
+  ok(await ev((i) => ST.T.pins[0] === i, pe), 'Pin keeps an event');
+  await act('wheel', 'town'); ok(/Pinned/i.test(await screenText()), 'and it shows on the Town screen');
+  await act('wheel', 'more'); await act('go', 'notes'); ok(/Watch the brother-in-law/.test(await screenText()) && await ev(() => document.querySelectorAll('#screen [data-act="pin"]').length === 1), 'Notes and pins lists both');
+  await act('pin', pe); await act('notedel', who); ok(await ev((id) => !ST.T.pins.length && !ST.T.notes[id], who), 'and both can be taken back');
+  await ev(() => { ST.T.follow = window.__fol; delete ST.T.notes; delete ST.T.pins; });
+  // At a month a minute the map is redrawn calmly: the same map stays, only the blocks that changed are replaced.
+  await act('wheel', 'map'); await ev(() => { ST.APP.S.speed = 43200; ST.APP.S.paused = false; window.__mw = document.querySelector('#mapwrap'); window.__mw.scrollLeft = 123; window.__cd = ST.APP.calm.draws; window.__d = ST.T.day; });
+  await wait(9000);
+  ok(await ev(() => ST.T.day > window.__d + 2 && ST.APP.calm.draws > window.__cd && document.querySelector('#mapwrap') === window.__mw && window.__mw.scrollLeft === 123), 'at a month a minute the map updates in place (' + await ev(() => (ST.T.day - window.__d) + ' days, ' + (ST.APP.calm.draws - window.__cd) + ' calm redraws') + ')');
+  await ev(() => { ST.APP.S.speed = 1; }); await act('wheel', 'town');
+
   // A failed save is reported.
   await ev(() => { Native.fail = true; }); await away(1000);
   ok(/couldn’t be saved/.test(await toast()) && await ev(() => ST.APP.S.saveFail === true), 'a failed save says so');
@@ -141,9 +206,11 @@ const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) fails++
   ok(await ev(() => Native.awake === 'false'), 'and turning it off lets the phone sleep');
 
   // Alerts: leaving plans them (each says what a tap opens), the morning paper and the widget's moments.
-  await ev(() => { ST.APP.S.alerts = true; ST.APP.S.paper = 7; ST.APP.S.away = 30; ST.APP.S.aoff = null; Native.wc = '1'; ST.T.follow = ST.T.live.slice(0, 30); });
+  // Quiet hours off and half the town followed, so whatever the town, at least one alert is about a single event (overnight ones are grouped).
+  await ev(() => { ST.APP.S.alerts = true; ST.APP.S.paper = 7; ST.APP.S.away = 30; ST.APP.S.aoff = null; Native.wc = '1'; window.__quiet = ST.APP.S.quiet; ST.APP.S.quiet = [-1, -1]; ST.T.follow = ST.T.live.slice(0, Math.max(30, ST.T.live.length >> 1)); });
   await ev(() => { window.__hidden = true; document.dispatchEvent(new Event('visibilitychange')); });
   const pl = await ev(() => { const l = JSON.parse(Native.planned), w = JSON.parse(Native.wid), t = Date.now(); return { papers: l.filter((a) => a.ch === 'paper').length, opens: l.every((a) => a.open && a.at > t - 5000), ev: l.find((a) => /^e:/.test(a.open)), wname: w.name === ST.T.name, frames: w.frames.length }; });
+  await ev(() => { ST.APP.S.quiet = window.__quiet; });
   ok(pl.papers === 3 && pl.opens && pl.wname && pl.frames > 1, 'leaving plans alerts with what they open, three morning papers and the widget (' + pl.frames + ' moments)');
   // Tapping an alert, once its time has come, opens that story: the town caught up to it really has it.
   if (pl.ev) {
@@ -244,11 +311,13 @@ const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) fails++
   // Rewind uses the kept copy, so it is exactly the first day.
   const firstDay = await ev(() => JSON.parse(Native.files.first).day);
   await ev(() => { for (let i = 0; i < 30; i++) ST.stepDay(); ST.APP.lapse.cur = { i: 5, d: ST.T.day, m: 4, text: 'Old news' }; ST.APP.lapse.past = [ST.APP.lapse.cur]; });
+  const keptF = await ev(() => { const n = JSON.parse(Native.files.first).P.length, f = ST.T.live.filter((id) => id < n).slice(0, 3); ST.T.follow = f.concat(ST.T.live.filter((id) => id >= n).slice(0, 1)); ST.T.notes = {}; ST.T.notes[f[0]] = { t: 'kept', d: ST.T.day }; return f; });
   await act('reset2', 'rewind');
   await pg.waitForFunction(() => ST.APP.V.screen === 'town' && !ST.APP.V.busy, null, { timeout: 180000 });
   ok(await ev((d) => ST.T.day === d, firstDay), 'Rewind goes back to the first day');
+  ok(await ev((f) => JSON.stringify(ST.T.follow) === JSON.stringify(f) && ST.T.notes[f[0]].t === 'kept', keptF), 'and keeps the people you follow and your notes, for people who were there');
   ok(await ev(() => !ST.APP.lapse.cur && !ST.APP.lapse.past.length && !ST.APP.lapse.q.length), 'and the time-lapse forgets the old town’s headlines');
-  const same = await ev(() => { const a = JSON.parse(ST.pack()), b = JSON.parse(Native.files.first); delete a.app; delete a.min; delete b.min; delete a.heard; return JSON.stringify(a) === JSON.stringify(b); });
+  const same = await ev(() => { const a = JSON.parse(ST.pack()), b = JSON.parse(Native.files.first); delete a.app; delete a.min; delete b.min; delete a.heard; delete a.follow; delete b.follow; delete a.notes; return JSON.stringify(a) === JSON.stringify(b); });
   ok(same, 'and the town is exactly the kept copy');
 
   // The lighter save: people long dead keep a short record, and the town opened from it is the same town.

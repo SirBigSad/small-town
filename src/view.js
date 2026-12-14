@@ -714,13 +714,42 @@
   ST.onThisDay = (now) => { const c = ST.ymd(now.day), dist = (e) => Math.abs(ST.ymd(e.d).d - c.d); return ST.T.E.filter((e) => { if (e.m < 3 || e.d > now.day - 300 || !ST.printable(e)) return false; const x = ST.ymd(e.d); return x.m === c.m && Math.abs(x.d - c.d) <= 3; }).sort((a, b) => dist(a) - dist(b) || b.m - a.m || b.d - a.d)[0] || null; };
 
   // ---- finding things
-  ST.search = (q, now) => {
-    const T = ST.T, s = String(q || '').toLowerCase().trim(), out = { people: [], places: [], events: [] }; if (s.length < 2) return out;
-    T.P.forEach((p) => { if ((p.fn + ' ' + p.ln + ' ' + p.bn + ' ' + (p.nk || '') + ' ' + (p.job && here(p) ? p.job.role : '')).toLowerCase().indexOf(s) >= 0) out.people.push(p); });
-    out.people.sort((a, b) => (here(a) ? 0 : 1) - (here(b) ? 0 : 1) || a.ln.localeCompare(b.ln));
+  // Events stop at `cap` (60 unless more are asked for), newest first.
+  // Plainer words people type for the trait words on a person's page.
+  const SEARCHW = { kind: ['Generous'], generous: ['Generous'], mean: ['Cold'], shy: ['Keeps to themself'], quiet: ['Keeps to themself'], friendly: ['Outgoing'], angry: ['Hot-headed'], temper: ['Hot-headed'], calm: ['Even-tempered'],
+    'old-fashioned': ['Traditional'], driven: ['Ambitious'], liar: ['Slippery'], dishonest: ['Slippery'], gossip: ['Nosy'], nervous: ['Anxious'], worried: ['Anxious', 'A worrier'],
+    religious: ['Devout'], smart: ['Sharp'], clever: ['Sharp'], funny: ['Dry sense of humor', 'Cheerful'], happy: ['Cheerful'] };
+  ST.SEARCHW = SEARCHW;
+  // A trait, voice or circle word matches only at the start of one of its words: a whole word from 3 letters, the start
+  // of a word from 4. So 'Ed' does not find everyone 'Hot-headed', and 'religious' does not find 'Not religious'.
+  const wordHit = (w, s) => {
+    if (s.length < 3) return false; const l = w.toLowerCase(), ws = l.split(/[^a-z']+/).filter(Boolean);
+    if (/^not /.test(l) && !/(^|\s)not\b/.test(s)) return false;
+    if (l === s || ws.indexOf(s) >= 0) return true;
+    if (s.length < 4) return false;
+    if (l.indexOf(s) === 0) return true;
+    for (let i = 1; i < l.length; i++) if (!/[a-z']/.test(l[i - 1]) && l.indexOf(s, i) === i) return true;
+    return false;
+  };
+  ST.wordHit = wordHit;
+  ST.search = (q, now, cap) => {
+    const T = ST.T, s = String(q || '').toLowerCase().trim(), out = { people: [], places: [], events: [], cap: Math.max(60, cap || 0) }; if (s.length < 2) return out;
+    // People by name, nickname, job, the way they are (a trait word, or a plainer word for one), their circles, and your own notes.
+    out.why = {}; const syn = SEARCHW[s] || null, notes = T.notes || {};
+    T.P.forEach((p) => {
+      if ((p.fn + ' ' + p.ln + ' ' + p.bn).toLowerCase().indexOf(s) >= 0) { out.people.push(p); return; }
+      if (p.nk && p.nk.toLowerCase().indexOf(s) >= 0) { out.people.push(p); out.why[p.id] = 'Known as ' + p.nk; return; }
+      if (p.job && here(p) && p.job.role.toLowerCase().indexOf(s) >= 0) { out.people.push(p); return; }
+      const tw = ST.traitWords(p).concat(p.v != null && D.VOICEWORDS[p.v] ? [D.VOICEWORDS[p.v]] : []), t = tw.find((w) => wordHit(w, s) || (syn && syn.indexOf(w) >= 0));
+      if (t) { out.people.push(p); out.why[p.id] = t; return; }
+      const g = here(p) && p.g && T.G ? p.g.map((i) => T.G[i]).find((x) => x && !x.gone && D.GROUPS[x.k] && wordHit(D.GROUPS[x.k].n, s)) : null;
+      if (g) { out.people.push(p); out.why[p.id] = 'In ' + D.GROUPS[g.k].n; return; }
+      const n = notes[p.id]; if (n && n.t && n.t.toLowerCase().indexOf(s) >= 0) { out.people.push(p); out.why[p.id] = 'Your note: ' + n.t; }
+    });
+    out.people.sort((a, b) => (out.why[a.id] ? 1 : 0) - (out.why[b.id] ? 1 : 0) || (here(a) ? 0 : 1) - (here(b) ? 0 : 1) || a.ln.localeCompare(b.ln) || a.id - b.id);
     T.L.forEach((l) => { if (l.k !== 'lot' && (ST.plName(l) + ' ' + ST.plKind(l) + ' ' + l.was.join(' ') + ' ' + l.st).toLowerCase().indexOf(s) >= 0) out.places.push(l); });
     const words = s.split(/\s+/);
-    for (let i = T.E.length - 1; i >= 0 && out.events.length < 60; i--) { const e = T.E[i]; if (e.m < 2 || !ST.visible(e, now)) continue; const t = (ST.text(e) + ' ' + ST.year(e.d) + ' ' + ST.CATS[ST.cat(e)][0]).toLowerCase(); if (words.every((w) => t.indexOf(w) >= 0)) out.events.push(e); }
+    for (let i = T.E.length - 1; i >= 0 && out.events.length < out.cap; i--) { const e = T.E[i]; if (e.m < 2 || !ST.visible(e, now)) continue; const t = (ST.text(e) + ' ' + ST.year(e.d) + ' ' + ST.CATS[ST.cat(e)][0]).toLowerCase(); if (words.every((w) => t.indexOf(w) >= 0)) out.events.push(e); }
     return out;
   };
   ST.lifeOf = (p, now) => ST.T.E.filter((e) => e.m >= 1 && !ST.dupe(e) && (e.w.indexOf(p.id) >= 0 || (e.x && (e.x.val === p.id || e.x.dead === p.id))) && ST.visible(e, now)).sort((a, b) => b.d - a.d || b.h - a.h);

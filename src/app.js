@@ -114,35 +114,94 @@
 
   // ---------- drawing ----------
   let lastDraw = 0, lastDay = -1;
-  function draw(fresh) {
+  // Calm redraws: only the parts of the screen that changed are replaced, so the screen doesn't flash, a list keeps
+  // its place, a box keeps the finger, and on the map only the blocks whose dots moved are drawn again.
+  const sameAttrs = (a, b) => { if (a.attributes.length !== b.attributes.length) return false; for (let i = 0; i < a.attributes.length; i++) { const x = a.attributes[i]; if (b.getAttribute(x.name) !== x.value) return false; } return true; };
+  function patch(el, html) {
+    const tmp = el.cloneNode(false); tmp.innerHTML = html; let n = 0;
+    const walk = (a, b, depth) => {
+      const ka = a.childNodes, kb = b.childNodes;
+      if (ka.length !== kb.length) { while (a.firstChild) a.removeChild(a.firstChild); while (b.firstChild) a.appendChild(b.firstChild); n++; return; }
+      for (let i = kb.length - 1; i >= 0; i--) {
+        const x = ka[i], y = kb[i];
+        if (x.isEqualNode(y)) continue;
+        if (x.nodeType === 1 && y.nodeType === 1 && x.tagName === y.tagName && depth < 4 && sameAttrs(x, y) && x.tagName !== 'INPUT' && x.tagName !== 'TEXTAREA') walk(x, y, depth + 1);
+        else if (x.nodeType === 3 && y.nodeType === 3) { x.nodeValue = y.nodeValue; n++; }
+        else { x.replaceWith(y); n++; }
+      }
+    };
+    walk(el, tmp, 0); return n;
+  }
+  A.calm = { draws: 0, parts: 0 };
+  function draw(fresh, calm) {
     const keep = fresh ? 0 : screenEl.scrollTop, mw = $('#mapwrap'), mscroll = mw && !fresh ? [mw.scrollLeft, mw.scrollTop] : V.mapScroll;
     const fn = UI[V.screen] || UI.town;
-    let html; try { html = fn(A); } catch (e) { html = '<div class="note">Something went wrong drawing this screen. ' + esc(String(e && e.message || e)) + '</div><button type="button" class="wide" data-act="back">Back</button>'; if (window.console) console.error(e); }
+    let html; try { html = UI.withHelp ? UI.withHelp(A, fn(A)) : fn(A); } catch (e) { html = '<div class="note">Something went wrong drawing this screen. ' + esc(String(e && e.message || e)) + '</div><button type="button" class="wide" data-act="back">Back</button>'; if (window.console) console.error(e); }
     screenEl.className = 'scroll s-' + V.screen + (MAIN[V.screen] ? ' haswheel' : '') + (fresh ? '' : ' still');
+    if (calm && !fresh) { A.calm.draws++; screenEl.classList.add('still'); A.calm.parts += patch(screenEl, html); drawWheel(); applyTheme(); lastDraw = Date.now(); lastDay = ST.T ? ST.T.day : -1; return; }
     const rows = fresh ? [] : Array.prototype.map.call(screenEl.querySelectorAll('.scrollx'), (e) => e.scrollLeft);
     screenEl.innerHTML = html; screenEl.scrollTop = keep;
     rows.forEach((x, i) => { const e = screenEl.querySelectorAll('.scrollx')[i]; if (e) e.scrollLeft = x; });
-    if (V.screen === 'map') { const w = $('#mapwrap'), z = V.mz || 1; if (mscroll && !V.mapReset) { w.scrollLeft = mscroll[0]; w.scrollTop = mscroll[1]; } else { w.scrollLeft = 380 * z - window.innerWidth / 2; w.scrollTop = (400 + 150) * z - window.innerHeight / 2; V.mapReset = 0; } }
+    // "Show on the map" or a tap on the whole town: that place, in the middle of the part of the map below the header.
+    const at = V.screen === 'map' && V.mapAt != null && ST.T && ST.T.L[V.mapAt]; V.mapAt = null;
+    if (at) { const w = $('#mapwrap'), top = $('.maptop'), ht = top ? top.getBoundingClientRect().bottom : 0; w.scrollLeft = at.x + at.w / 2 - window.innerWidth / 2; w.scrollTop = at.y + 150 + at.h / 2 - (window.innerHeight + ht) / 2; }
+    else if (V.screen === 'map') { const w = $('#mapwrap'), z = V.mz || 1; if (mscroll && !V.mapReset) { w.scrollLeft = mscroll[0]; w.scrollTop = mscroll[1]; } else { w.scrollLeft = 380 * z - window.innerWidth / 2; w.scrollTop = (400 + 150) * z - window.innerHeight / 2; V.mapReset = 0; } }
     drawWheel(); applyTheme(); lastDraw = Date.now(); lastDay = ST.T ? ST.T.day : -1;
   }
+  // The guide remembers the chapter and the spot you were reading, so you can carry on later.
+  // A chapter read to the end hands on to the next one.
+  function keepGuide() {
+    // A chapter opened from a screen's "?" is a quick look, not reading: it keeps the place you were at.
+    if (V.screen !== 'guide' || V.arg == null || isNaN(+V.arg) || V.gq) return;
+    const n = +V.arg, end = screenEl.scrollTop + screenEl.clientHeight >= screenEl.scrollHeight - 60 && screenEl.scrollTop > 0;
+    S.gat = end && ST.GUIDE[n + 1] ? [n + 1, 0] : [n, screenEl.scrollTop]; saveSettings();
+  }
   function go(screen, arg) {
+    keepGuide();
     const mw = $('#mapwrap'); if (mw) V.mapScroll = [mw.scrollLeft, mw.scrollTop];
-    V.stack.push({ screen: V.screen, arg: V.arg, tab: V.tab, talk: V.talk, more: V.more, scroll: screenEl.scrollTop });
+    V.stack.push({ screen: V.screen, arg: V.arg, tab: V.tab, talk: V.talk, more: V.more, gq: V.gq, scroll: screenEl.scrollTop });
     if (V.stack.length > 40) V.stack.shift();
-    V.screen = screen; V.arg = arg; V.more = null; if (screen === 'person') V.tab = 'now';
+    V.screen = screen; V.arg = arg; V.more = null; V.gq = null; if (screen === 'person') V.tab = 'now';
     closeSheet(); draw(true);
   }
-  function tab(name) { const mw = $('#mapwrap'); if (mw) V.mapScroll = [mw.scrollLeft, mw.scrollTop]; V.stack = []; V.scrub = null; V.screen = name; V.arg = null; closeSheet(); draw(true); }
+  function tab(name) { keepGuide(); const mw = $('#mapwrap'); if (mw) V.mapScroll = [mw.scrollLeft, mw.scrollTop]; V.stack = []; V.scrub = null; V.mhi = null; V.screen = name; V.arg = null; V.more = null; V.gq = null; closeSheet(); draw(true); }
   function back() {
     if (V.busy) return true;
     if (!sheetEl.hidden) { closeSheet(); return true; }
+    keepGuide();
     const s = V.stack.pop();
     if (!s) { if (V.screen !== 'town' && ST.T && V.screen !== 'welcome' && V.screen !== 'founding') { tab('town'); return true; } return false; }
-    V.screen = s.screen; V.arg = s.arg; V.tab = s.tab; V.talk = s.talk; V.more = s.more || null; draw(true); screenEl.scrollTop = s.scroll; return true;
+    V.screen = s.screen; V.arg = s.arg; V.tab = s.tab; V.talk = s.talk; V.more = s.more || null; V.gq = s.gq || null; draw(true); screenEl.scrollTop = s.scroll; return true;
   }
   ST.back = () => (back() ? 'true' : 'false');
-  function openSheet(html) { sheetEl.innerHTML = '<div class="scrim" data-act="closesheet"></div><div class="sbody"><div class="grab"></div>' + html + '</div>'; sheetEl.hidden = false; }
-  function closeSheet() { sheetEl.hidden = true; sheetEl.innerHTML = ''; }
+  // A sheet has a close button at the top, and can be swiped down. Tapping outside it or Back closes it too.
+  function openSheet(html) {
+    sheetEl.innerHTML = '<div class="scrim" data-act="closesheet"></div><div class="sbody" role="dialog" aria-modal="true"><div class="stop"><div class="grab"></div><button type="button" class="sx" data-act="closesheet" aria-label="Close">' + svg('x', 18) + '</button></div>' + html + '</div>';
+    sheetEl.hidden = false; sw = null;
+    const t = $('#sheet h2'), b = $('#sheet .sbody'); if (t) b.setAttribute('aria-label', t.textContent);
+  }
+  function closeSheet() { sheetEl.hidden = true; sheetEl.innerHTML = ''; sw = null; }
+  // Swiping down: from the top bar at any time, or from anywhere in the sheet while it is scrolled to the top.
+  let sw = null;
+  function swStart(y, bar, typing) { const b = $('#sheet .sbody'); if (!b || sheetEl.hidden || (!bar && (b.scrollTop > 0 || typing))) return; sw = { y0: y, dy: 0, b: b, t: Date.now() }; b.style.transition = 'none'; }
+  function swMove(y) {
+    if (!sw) return false;
+    if (sw.b.scrollTop > 0) { sw.y0 = y; return false; }
+    sw.dy = Math.max(0, y - sw.y0); sw.b.style.transform = sw.dy ? 'translateY(' + sw.dy + 'px)' : ''; return sw.dy > 4;
+  }
+  function swEnd() {
+    if (!sw) return; const s = sw; sw = null;
+    const flick = s.dy > 30 && s.dy / Math.max(1, Date.now() - s.t) > 0.6;
+    s.b.style.transition = 'transform .18s ease';
+    if (s.dy > Math.min(120, s.b.offsetHeight / 3) || flick) { s.b.style.transform = 'translateY(110%)'; haptic('tick'); setTimeout(() => { if (s.b.isConnected) closeSheet(); }, 170); } else s.b.style.transform = '';
+  }
+  sheetEl.addEventListener('touchstart', (e) => { if (e.touches.length === 1) swStart(e.touches[0].clientY, !!e.target.closest('.stop'), !!e.target.closest('textarea,input')); else sw = null; }, { passive: true });
+  sheetEl.addEventListener('touchmove', (e) => { if (sw && e.touches.length === 1 && swMove(e.touches[0].clientY) && e.cancelable) e.preventDefault(); }, { passive: false });
+  sheetEl.addEventListener('touchend', swEnd); sheetEl.addEventListener('touchcancel', swEnd);
+  // With a mouse, the top bar can be dragged.
+  sheetEl.addEventListener('mousedown', (e) => { if (e.target.closest('.stop') && !e.target.closest('.sx')) swStart(e.clientY, true); });
+  document.addEventListener('mousemove', (e) => { if (sw) swMove(e.clientY); });
+  document.addEventListener('mouseup', swEnd);
 
   // ---------- time ----------
   let lastTick = Date.now(), fails = 0, pending = false, fingers = 0, lastTouch = 0;
@@ -222,9 +281,11 @@
     const typing = document.activeElement && document.activeElement.tagName === 'INPUT';
     const live = (LIVE[V.screen] && !scrubbing) || (V.screen === 'person' && V.tab === 'now');
     // A new day always redraws, so the cards never describe yesterday. Never while a finger is down or a list is still moving.
+    // The redraw is calm: only what changed is replaced. At the fast speeds, where a day flies by in seconds, it waits a little longer.
     if (changed) pending = true;
     const still = V.screen === 'people' && (V.pf === 'dead' || V.pf === 'away' || t - lastDraw < 15000);
-    if (pending && sheetEl.hidden && !typing && live && !still && !fingers && t - lastTouch > 1200 && (t - lastDraw > 2500 || n.day !== lastDay)) { pending = false; draw(false); }
+    const due = A.fast() ? t - lastDraw > 4000 : t - lastDraw > 2500 || n.day !== lastDay;
+    if (pending && sheetEl.hidden && !typing && live && !still && !fingers && t - lastTouch > 1200 && due) { pending = false; draw(false, true); }
   }
   // The town kept going while the app was closed. Every minute away counts, however short.
   // "Since you left" stays until you tap Done or have looked at it in Catch up and left again.
@@ -278,7 +339,11 @@
         ST.coarse = false; ST.stepDay();
       } catch (e) { again(e); return; }
       stash(); saveFirst(ST.pack(), T);
-      arrived(T, d, 'Welcome to ' + T.name + '. ' + T.live.length + ' people live here.');
+      // Who to watch is for a town you have just founded, not for a town opened from an older save.
+      if (!V.keepFrom) S.w2wNew = firstKey(T);
+      // Rewound from the seed: the kept copy above is the town as founded, and your people are followed again after it.
+      const kf = V.keepFrom; V.keepFrom = null; const kept = kf && seed != null ? keepMine(kf, T) : 0;
+      arrived(T, d, (kf && seed != null ? 'Back to the day you arrived in ' : 'Welcome to ') + T.name + '. ' + T.live.length + ' people live here.' + (kept ? ' You still follow ' + kept + (kept === 1 ? ' person.' : ' people.') : ''));
     })();
   }
   // Rewind from the kept copy of the day you arrived: exactly the same town, whatever has changed in the app since.
@@ -286,13 +351,24 @@
     const T = ST.T, name = T.name, key = firstKey(T), str = S.first === key ? loadFirst() : null;
     if (!str) {
       if (!sameSim(T)) { toast('This town can’t be rewound. It was founded in an older version of the app.'); return; }
-      found(name, T.seed, T.start - (T.off || 0)); return;
+      V.keepFrom = T; found(name, T.seed, T.start - (T.off || 0)); return;
     }
     clearAlerts();
-    if (!openSave(str) || firstKey(ST.T) !== key) { if (sameSim(T)) found(name, T.seed, T.start - (T.off || 0)); else { ST.T = T; toast('This town can’t be rewound.'); } return; }
+    if (!openSave(str) || firstKey(ST.T) !== key) { if (sameSim(T)) { V.keepFrom = T; found(name, T.seed, T.start - (T.off || 0)); } else { ST.T = T; toast('This town can’t be rewound.'); } return; }
     ST.T.name = name; V.stack = []; V.talk = null; closeSheet();
-    arrived(ST.T, new Date(), 'Back to the day you arrived in ' + name + '. ' + ST.T.live.length + ' people live here.');
+    const kept = keepMine(T, ST.T);
+    arrived(ST.T, new Date(), 'Back to the day you arrived in ' + name + '. ' + ST.T.live.length + ' people live here.' + (kept ? ' You still follow ' + kept + (kept === 1 ? ' person.' : ' people.') : ''));
   }
+  // Rewind keeps who you follow, your notes and your pins, for everyone who was already there on the day you arrived.
+  // (Following someone only decides what gets written down about them, as it would if you followed them again.)
+  function keepMine(a, b) {
+    const same = (x, y) => x && y && x.fn === y.fn && x.bn === y.bn && x.b === y.b && x.sex === y.sex, ok = (id) => same(a.P[id], b.P[id]);
+    b.follow = (a.follow || []).filter(ok);
+    const n = {}; Object.keys(a.notes || {}).forEach((id) => { if (ok(+id)) n[id] = a.notes[id]; }); if (Object.keys(n).length) b.notes = n;
+    const pins = (a.pins || []).filter((i) => { const x = a.ei[i], y = b.ei[i]; return x && y && x.k === y.k && x.d === y.d && String(x.w) === String(y.w); }); if (pins.length) b.pins = pins;
+    return b.follow.length;
+  }
+  A.keepMine = keepMine;
   A.prepareFirst = () => prepareFirst();
   A.redraw = () => { if (!V.busy) draw(false); };
   A.blocked = () => { try { return !!(window.Native && Native.notifAllowed && Native.notifAllowed() === 'false'); } catch (e) { return false; } };
@@ -651,19 +727,31 @@
     if (ST.here(a) && ST.here(b) && wa && wb && wa.pl === wb.pl && wa.act !== 'asleep' && wb.act !== 'asleep') return false;
     back(); toast(a.fn + ' and ' + b.fn + ' aren’t together any more.'); return true;
   }
+  // The whole-town map: a tap on a block zooms in there, with the block ringed.
+  function mapTo(i, who) { if (!ST.T.L[i]) return; V.mz = 1; V.mzBack = null; V.mapAt = i; V.mhi = { i: i, who: who }; draw(false); }
   // ---------- taps ----------
   const ACT = {
     wheel: (a) => { if (V.screen === a && a !== 'catch') { screenEl.scrollTo({ top: 0, behavior: 'smooth' }); return; } if (a === 'catch') { V.range = V.away ? 'visit' : 'week'; if (V.away) V.awayRead = true; } tab(a); },
     go: (a) => { if (a === 'catch' && V.away) { V.range = 'visit'; V.awayRead = true; } return MAIN[a] ? tab(a) : go(a, null); },
     back: () => back(),
     person: (a) => go('person', +a),
-    place: (a) => { if (V.screen === 'map' && sheetEl.hidden) openSheet(UI.placeSheet(UI.mapA ? UI.mapA(A) : A, ST.T.L[+a])); else go('place', +a); },
+    place: (a) => { if (V.screen === 'map' && (V.mz || 1) < 1) { mapTo(+a, null); return; } if (V.screen === 'map' && sheetEl.hidden) openSheet(UI.placeSheet(UI.mapA ? UI.mapA(A) : A, ST.T.L[+a])); else go('place', +a); },
     place2: (a) => go('place', +a),
-    guide: (a) => { S.read = S.read || {}; S.read[a] = 1; S.tour = 1; saveSettings(); go('guide', +a); },
+    // A person (p:<id>, wherever they are now) or a place, ringed on the map. Back returns here.
+    showmap: (a) => {
+      const x = String(a); let i = +x, who = null;
+      if (x.indexOf('p:') === 0) { const p = ST.P(+x.slice(2)), w = p && ST.snapshot(now()).where[p.id]; i = w && w.pl >= 0 ? w.pl : -1; who = p ? p.fn : null; }
+      if (!(i >= 0) || !ST.T.L[i]) { toast('Not on the map right now.'); return; }
+      V.scrub = null; V.mz = 1; V.mzBack = null; V.mapAt = i; V.mhi = { i: i, who: who }; if (V.mf === 'follow' || V.mf === 'trouble') V.mf = 'all'; go('map');
+    },
+    gresume: () => { const g = S.gat; if (!g || !ST.GUIDE[g[0]]) return; go('guide', g[0]); screenEl.scrollTop = g[1] || 0; },
+    guide: (a) => { S.read = S.read || {}; S.read[a] = 1; S.tour = 1; go('guide', +a); S.gat = [+a, 0]; saveSettings(); },
+    ghelp: (a) => { S.read = S.read || {}; S.read[a] = 1; S.tour = 1; go('guide', +a); V.gq = 1; saveSettings(); },
     // Chapters open on top of the list, so Back from any chapter goes to the list, and the list's Back goes where you came from.
     guide2: (a) => {
       const n = +a;
-      if (n >= 0) { S.read = S.read || {}; S.read[a] = 1; saveSettings(); if (V.screen === 'guide' && V.arg == null) go('guide', n); else { V.arg = n; draw(true); screenEl.scrollTop = 0; } return; }
+      keepGuide();
+      if (n >= 0) { S.read = S.read || {}; S.read[a] = 1; if (V.screen === 'guide' && V.arg == null) go('guide', n); else { V.arg = n; V.gq = null; draw(true); screenEl.scrollTop = 0; } S.gat = [n, 0]; saveSettings(); return; }
       const top = V.stack[V.stack.length - 1];
       if (top && top.screen === 'guide' && top.arg == null) back(); else { V.arg = null; draw(true); }
     },
@@ -674,11 +762,17 @@
     history: (a) => go('history', +a),
     // Following a story is kept on the town, like following a person.
     watch: (a) => { const T = ST.T; T.watch = T.watch || []; const i = T.watch.indexOf(a); if (i >= 0) T.watch.splice(i, 1); else { T.watch.unshift(a); toast('Following this story. It stays on the Town screen.'); } unsaved = true; haptic('click'); draw(false); },
+    // Notes on people and pinned events: yours alone, kept on the town like the people you follow.
+    note: (a) => { const p = ST.P(+a); if (!p) return; openSheet(UI.noteSheet(A, p)); },
+    notesave: (a) => { const T = ST.T, t = (($('#notet') || {}).value || '').trim().slice(0, 400); T.notes = T.notes || {}; if (t) T.notes[+a] = { t: t, d: T.day }; else delete T.notes[+a]; unsaved = true; closeSheet(); haptic('click'); toast(t ? 'Note saved. Only you can see it.' : 'Note deleted.'); draw(false); },
+    notedel: (a) => { const T = ST.T; if (T.notes) delete T.notes[+a]; unsaved = true; closeSheet(); toast('Note deleted.'); draw(false); },
+    pin: (a) => { const T = ST.T, i = +a; T.pins = T.pins || []; const k = T.pins.indexOf(i); if (k >= 0) T.pins.splice(k, 1); else { T.pins.unshift(i); toast('Pinned. It stays on the Town screen.'); } unsaved = true; haptic('click'); draw(false); },
+    w2wdone: () => { S.w2w = ST.T.seed + ':' + ST.T.start; saveSettings(); draw(false); },
     pastdone: () => { S.past = ST.T.seed + ':' + ST.T.start; saveSettings(); draw(false); },
     rumor: (a) => go('rumor', +a), chart: (a) => { V.chart = a; draw(false); },
     reset: () => { const T = ST.T, n = esc(T.name); openSheet('<h2>Reset the town</h2><p class="ctext">All three of these replace the town you have now. A restore point is kept first, so you can go back from Your towns.</p>'
       + (S.first !== firstKey(T) && (S.noFirst === firstKey(T) || !sameSim(T)) ? '<div class="arow"><span class="pb"><span class="pn">Rewind ' + n + '</span><span class="sub1">Not possible for this town. It was founded in an older version of the app, and going back now would bring different people.</span></span></div>'
-        : '<button type="button" class="arow" data-act="reset2" data-arg="rewind"><span class="pb"><span class="pn">Rewind ' + n + '</span><span class="sub1">Back to the day you first arrived. Same people, same sixty years of history. Everything since is undone.</span></span></button>')
+        : '<button type="button" class="arow" data-act="reset2" data-arg="rewind"><span class="pb"><span class="pn">Rewind ' + n + '</span><span class="sub1">Back to the day you first arrived. Same people, same sixty years of history. Everything since is undone, but you still follow the same people, and your notes are kept.</span></span></button>')
       + '<button type="button" class="arow" data-act="reset2" data-arg="fresh"><span class="pb"><span class="pn">' + n + ', with a different past</span><span class="sub1">Keeps the name. New families, new history, starting today.</span></span></button>'
       + '<button type="button" class="arow" data-act="newtown2"><span class="pb"><span class="pn">A different town</span><span class="sub1">Pick a new name and found it from nothing.</span></span></button>'
       + '<button type="button" class="wide" data-act="closesheet">Keep things as they are</button>'); },
@@ -752,12 +846,12 @@
     errclear: () => { S.err = null; saveSettings(); draw(false); },
     hcgo: () => health(),
     newsok: () => { S.news = ST.NEWS ? ST.NEWS.id : null; saveSettings(); draw(false); },
-    more: () => { V.more = (V.more || 80) + 80; draw(false); if (V.screen === 'search') { const l = $('#sres'); if (l) l.innerHTML = UI.searchResults(A); } },
+    more: () => { V.more = (V.more || 0) + 80; draw(false); if (V.screen === 'search') { const l = $('#sres'); if (l) l.innerHTML = UI.searchResults(A); } },
     awaydone: () => { V.away = null; V.awayRead = false; S.seen = now(); saveSettings(); wheelEl.dataset.key = ''; draw(false); },
-    range: (a) => { V.range = a; draw(false); },
-    pf: (a) => { V.pf = a; V.pcap = 60; draw(false); }, ps: (a) => { V.ps = a; draw(false); }, pmore: () => { V.pcap = (V.pcap || 60) + 80; draw(false); },
-    mf: (a) => { V.mf = a; draw(false); },
-    mz: () => { const w = $('#mapwrap'), z0 = V.mz || 1, z1 = z0 < 1 ? 1 : Math.min(1, window.innerWidth / (ST.T.mapW || 760)); const sx = w.scrollLeft, sy = w.scrollTop, m0 = z0 < 1 ? 150 : 0, m1 = z1 < 1 ? 150 : 0, cx = (w.scrollLeft + window.innerWidth / 2) / z0, cy = (w.scrollTop + window.innerHeight / 2 - m0) / z0; const b = V.mzBack; V.mz = z1; draw(false); const w2 = $('#mapwrap');
+    range: (a) => { V.range = a; V.more = null; draw(false); },
+    pf: (a) => { V.pf = a; V.pcap = 60; V.more = null; draw(false); }, ps: (a) => { V.ps = a; draw(false); }, pmore: () => { V.pcap = (V.pcap || 60) + 80; draw(false); },
+    mf: (a) => { V.mf = a; V.more = null; draw(false); },
+    mz: () => { V.mhi = null; const w = $('#mapwrap'), z0 = V.mz || 1, z1 = z0 < 1 ? 1 : Math.min(1, window.innerWidth / (ST.T.mapW || 760)); const sx = w.scrollLeft, sy = w.scrollTop, m0 = z0 < 1 ? 150 : 0, m1 = z1 < 1 ? 150 : 0, cx = (w.scrollLeft + window.innerWidth / 2) / z0, cy = (w.scrollTop + window.innerHeight / 2 - m0) / z0; const b = V.mzBack; V.mz = z1; draw(false); const w2 = $('#mapwrap');
       // Zooming back in returns to the same spot, unless the map was moved while zoomed out.
       if (z1 >= 1 && b && Math.abs(sx - b[2]) < 3 && Math.abs(sy - b[3]) < 3) { w2.scrollLeft = b[0]; w2.scrollTop = b[1]; V.mzBack = null; return; }
       w2.scrollLeft = cx * z1 - window.innerWidth / 2; w2.scrollTop = cy * z1 + m1 - window.innerHeight / 2;
