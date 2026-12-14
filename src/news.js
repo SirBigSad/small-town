@@ -4,16 +4,21 @@
 (function (ST) {
   'use strict';
   ST.NEWS = {
-    id: 'stage5',
-    title: 'Keeping towns safe',
+    id: 'build9',
+    title: 'Build 9: keeping towns safe and easier to use',
     items: [
       'Restore points: before every reset, skip ahead and long catch-up, a dated copy of the town is kept. Go back to one from More, Your towns.',
       'Several towns: keep this town and start another, then switch between them. A kept town waits just as you left it.',
-      'Save the town to a file, and open a town from a file: for a new phone, a friend, or a bug report.',
-      'Town codes: share a short code and a friend gets the very same town, the same people and the same past.',
-      'Town health check: in Your towns. It checks the town, its save and whether Rewind will give the same town.',
-      'If a day ever goes wrong, the app says so and can share the details with whoever looks after it.',
-      'Lighter saves: people who died more than 30 years ago keep a short record, so very old towns save and open faster.'
+      'Save the town to a file and open it again, or share a short town code so a friend gets the very same town.',
+      'Town health check, and a bug report to share if a day ever goes wrong. Very old towns also save and open faster.',
+      'Text size: follow the phone or pick a size, in Settings.',
+      'Sheets close with the × at the top or a swipe down.',
+      'A “?” on each screen opens the guide at the chapter about it, and the guide remembers where you stopped.',
+      'Long lists show their first rows, with Show more at the bottom.',
+      'The whole-town map: tap any block to zoom in there. Show on the map from people, places and homes.',
+      'Search finds people by nickname, job, the way they are, their circle and your notes.',
+      'Notes and pins: write a note on anyone and pin anything to the Town screen. Who to watch suggests people in a new town. Rewind keeps your follows, notes and pins.',
+      'Calmer screens at fast speeds: only what changed is redrawn.'
     ]
   };
   // The same list as plain text, for the Releases page.
