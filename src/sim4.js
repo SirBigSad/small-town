@@ -202,6 +202,7 @@
     const rest = ks.filter((k) => k !== main && cut.indexOf(k) < 0 && here(k) && HH(k));
     if (!guest && h.sav > 0) { const mh = here(main) ? HH(main) : null; if (mh) mh.sav += Math.round(h.sav * (rest.length ? 0.6 : 1)); rest.forEach((k) => { HH(k).sav += Math.round(h.sav * 0.4 / rest.length); }); }
     const things = guest ? (h.hl || []).filter((t) => t.of === p.id) : (h.hl || []).slice(); let moved = false, sold = false;
+    if (guest && !things.length) return false; // nothing here was theirs to leave
     if (guest) h.hl = h.hl.filter((t) => things.indexOf(t) < 0); else ST.dissolve(h);
     if (owned && here(main) && HH(main)) { const mh = HH(main); if (!mh.own && age(main) >= 20) { ST.settle(mh, pl); mh.own = 1; pl.own = mh.i; moved = true; } else mh.sav += Math.round(X.value(pl) * 0.5); }
     else if (owned) sold = true; // the heir lives away and sells it; it stands empty until someone buys it

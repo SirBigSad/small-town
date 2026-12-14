@@ -180,7 +180,7 @@
       p.sp = sp.id; sp.sp = p.id; p.ms = sp.ms = C.day - ri(700); p.r[sp.id] = [60, 55, C.day, C.day, 0]; sp.r[p.id] = [60, 55, C.day, C.day, 0]; mem.push(sp);
       if (ch(0.4)) { const mo = wife ? p : sp, fa = wife ? sp : p; const kid = ST.mkPerson({ sex: ch(0.5) ? 'm' : 'f', ln: fa.ln, b: C.day - ri(900) - 30, pa: [mo.id, fa.id], arr: C.day }); mo.kids.push(kid.id); fa.kids.push(kid.id); mem.push(kid); }
     }
-    const home = home0, par = par0, was = p.awWhy || '';
+    const home = home0, par = par0, was = p.awWhy || '', awE = p.awEv; // how they left: a cause of coming back
     // Whoever had always lived here has now lived somewhere else.
     mem.forEach((m) => {
       if (m.sh) { const i = m.sh.indexOf('Has never lived anywhere else'); if (i >= 0) m.sh[i] = awayWords(m.awWhy); }
@@ -189,7 +189,7 @@
     let h;
     if (spHere) { h = HH(spHere); mem.forEach((m) => ST.joinHH(m, h)); }
     else if (home) { h = ST.mkHH(mem, home); h.sav = 1000 + ri(9000); } else { h = HH(par); mem.forEach((m) => ST.joinHH(m, h)); h.ten += 10; }
-    const e = ev('returned', mem.filter((m) => age(m) >= 18).map((m) => m.id), { m: yrs > 8 ? 3 : 2, c: causes, p: h.pl, x: { why: whyText, yrs: yrs, was: was } });
+    const e = ev('returned', mem.filter((m) => age(m) >= 18).map((m) => m.id), { m: yrs > 8 ? 3 : 2, c: causes.concat([awE]), p: h.pl, x: { why: whyText, yrs: yrs, was: was } });
     if (par) ST.mem(par, e, 2);
     if (spHere) ST.mem(spHere, e, 2);
     ST.relive(); T.yr.inn += mem.length; return true;
@@ -241,9 +241,12 @@
       const left = h.m.map(P);
       if (!left.length) inherit(p, h, e);
       else {
-        // Died living with a son or daughter: the will is still read, for what was theirs.
-        if (lastParent && p.will) ST.X.settle(p, h, e, true);
-        if (h.hl) h.hl.forEach((t) => { if (t.of === p.id) delete t.of; });
+        // Died living with a son or daughter: the will is still read, for the things they brought with them.
+        // In a house of their own (a grown child still at home) nothing is tagged as theirs, and no will is read.
+        const sp1 = p.wid0 != null ? P(p.wid0) : null, spIn = sp1 && !sp1.d && sp1.hh === h.i;
+        if (lastParent && p.will && (h.hl || []).some((t) => t.of === p.id)) ST.X.settle(p, h, e, true);
+        // A husband or wife who lives on in the same house keeps the things they brought, for their own will.
+        if (h.hl) h.hl.forEach((t) => { if (t.of === p.id) { if (spIn) t.of = sp1.id; else delete t.of; } });
         if (!left.some((x) => age(x) >= 18)) orphans(left, h, e);
       }
     }
@@ -396,7 +399,7 @@
   // (still theirs, for the will to settle), and the house, which the younger family moves into if they only rent, or else sells.
   ST.moveInWith = (h, kh, who, host, causes) => {
     const T = ST.T, pl = h.pl >= 0 ? T.L[h.pl] : null, owned = h.own && pl && pl.k === 'home', x = { from: pl ? pl.i : -1 };
-    const things = (h.hl || []).map((t) => Object.assign({}, t, { of: who.id })); h.hl = [];
+    const things = (h.hl || []).map((t) => Object.assign({}, t, { of: t.of != null && h.m.indexOf(t.of) >= 0 ? t.of : who.id })); h.hl = [];
     h.m.slice().map(P).forEach((m) => ST.joinHH(m, kh));
     if (things.length) kh.hl = (kh.hl || []).concat(things);
     if (owned && pl.own < 0) {
