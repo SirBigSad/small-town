@@ -475,7 +475,7 @@
   };
   ST.closeBiz = (pl, causes, kind) => {
     const T = ST.T, owner = pl.own >= 0 ? P(pl.own) : null, yrs = Math.round((ST.C.day - pl.biz.open) / 365);
-    const e = ev('closed', owner ? [owner.id] : [], { m: yrs > 15 || pl.k === 'grocery' ? 4 : 3, c: causes, p: pl.i, x: { name: pl.n, yrs: yrs, k: kind, n: pl.biz.staff.length }, f: -2 });
+    const e = ev('closed', owner ? [owner.id] : [], { m: yrs > 15 || pl.k === 'grocery' ? 4 : 3, c: causes, p: pl.i, x: { name: pl.n, yrs: yrs, k: kind, n: pl.biz.staff.length }, f: kind === 'sold' ? -1 : -2 });
     pl.biz.staff.slice().map(P).forEach((s) => ST.lose(s, 'closed', [e], 2));
     ST.X.closed(pl, owner, e);
     if (owner && owner.job && owner.job.pl === pl.i) { ST.unhire(owner); owner.st = 'jobless'; owner.jl = ST.C.day; owner.why.jobless = e; owner.n[3] = 15; }
