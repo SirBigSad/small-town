@@ -62,10 +62,13 @@
     const n = 1 + ri(3), gone = [];
     for (let i = 0; i < n && spots.length; i++) gone.push(spots.splice(ri(spots.length), 1)[0]);
     const e = ev('tornado', [], { m: 5, x: { n: gone.length, siren: T.flags.siren ? 1 : 0, names: gone.map((l) => l.i) }, h: 17 });
+    // The collection goes to the families who lost their houses, or to the owners of the places that were hit.
+    const hit = [];
+    gone.forEach((l) => { if (l.k === 'home') l.hh.forEach((i) => hit.push(i)); else if (l.own >= 0 && HH(P(l.own))) hit.push(HH(P(l.own)).i); });
     gone.forEach((l) => ruin(l, e, 'tornado', !T.flags.siren));
     T.live.map(P).forEach((p) => ST.mem(p, e, -2));
     if (!T.flags.siren && !T.council.issues.some((i) => i.k === 'siren')) ST.raise('siren', e);
-    ST.todo(C.day + 10, 'fundraiser', { ev: e, hh: [] });
+    ST.todo(C.day + 10, 'fundraiser', { ev: e, hh: hit.filter((i, n) => hit.indexOf(i) === n) });
   }
   // A building is lost, to fire or wind.
   function ruin(l, e, what, deadly) {
@@ -106,6 +109,7 @@
   }
   function fundraiser(t) {
     const T = ST.T, church = find('church'), hs = (t.hh || []).map((i) => T.H[i]).filter((h) => h && !h.gone);
+    if (!hs.length) return; // nobody left here to give it to
     const amt = (900 + ri(40) * 100) * Math.max(1, Math.min(4, hs.length));
     const pastor = church ? church.biz.staff.map(P).find((p) => p.job.role === 'pastor') : null;
     ev('fundraiser', pastor ? [pastor.id] : [], { m: 2, c: [t.ev], p: church ? church.i : -1, x: { amt: amt }, f: 2 });
@@ -119,7 +123,9 @@
     else if (ch(1 / 115) && C.y > T.founded + 4) { E.rec = ev('recession', [], { m: 4 }); E.until = C.day + 380 + ri(560); E.depth = 0.7 + rnd() * 0.14; }
     E.x = clamp(E.x + ((E.rec ? E.depth : 1.02) - E.x) * 0.16 + (rnd() - 0.5) * 0.03, 0.6, 1.15);
   }
-  const hardCause = (pl) => { const T = ST.T; return [T.econ.rec || -1, T.flags.bypass && ['diner', 'garage', 'motel', 'cafe', 'bar'].indexOf(pl.k) >= 0 ? T.flags.bypass : -1, T.flags.dollar && ['grocery', 'hardware', 'thrift', 'pharmacy'].indexOf(pl.k) >= 0 ? T.flags.dollar : -1, T.flags.millClosed || -1, T.droughtEv && pl.k === 'farm' ? T.droughtEv : -1]; };
+  // What is hurting a business right now. The resolution against the bypass is not the bypass, a permit is not a store,
+  // and a drought only counts the year it happened and the year after.
+  const hardCause = (pl) => { const T = ST.T, F = T.flags; return [T.econ.rec || -1, F.bypassOpen && ['diner', 'garage', 'motel', 'cafe', 'bar'].indexOf(pl.k) >= 0 ? F.bypassOpen : -1, F.dollarOpen && ['grocery', 'hardware', 'thrift', 'pharmacy'].indexOf(pl.k) >= 0 && T.L.some((l) => l.k === 'dollar' && l.biz && !l.biz.closed) ? F.dollarOpen : -1, F.millClosed || -1, T.droughtEv && pl.k === 'farm' && T.droughtY >= ST.C.y - 1 ? T.droughtEv : -1]; };
   const KTRADE = 1.03;
   function businesses() {
     const T = ST.T, C = ST.C, pop = T.live.length, count = {};
@@ -138,6 +144,7 @@
       b.cash += profit; b.hist.push(Math.round(b.cash)); if (b.hist.length > 36) b.hist.shift();
       b.red = profit < 0 ? b.red + 1 : Math.max(0, b.red - 1);
       b.q = clamp(b.q + (owner ? (owner.t[TR.wit] - 50) / 120 : -0.3) + rnd() - 0.5, 10, 98);
+      if (b.loan > 0 && b.cash > 6000) { const pay = Math.min(b.loan, 500); b.cash -= pay; b.loan -= pay; }
       if (b.cash > 24000) { const take = Math.round((b.cash - 24000) * 0.5) + 600; b.cash -= take; if (owner && HH(owner)) HH(owner).sav += Math.round(take * 0.6); }
       if (b.cash < 0 && b.red >= 3 && b.staff.length && ch(0.5)) {
         const s = b.staff.map(P).sort((x, y) => y.job.since - x.job.since)[0];
@@ -145,7 +152,10 @@
       }
       if (b.cash < -14000 || (b.red >= 10 && b.cash < -4000) || (b.red >= 30 && ch(0.08))) {
         const oh = owner ? HH(owner) : null;
-        if (oh && oh.sav > 9000 && ch(0.6)) { oh.sav -= 7000; b.cash += 7000; } else ST.closeBiz(pl, hardCause(pl), 'broke');
+        if (oh && oh.sav > 9000 && ch(0.6)) { oh.sav -= 7000; b.cash += 7000; }
+        // The bank will carry a shop that is worth saving, up to a point.
+        else if (owner && (b.loan || 0) < 16000 && b.q > 35 && owner.rep > -30 && ch(0.7)) { b.cash += 8000; b.loan = (b.loan || 0) + 8000; }
+        else ST.closeBiz(pl, hardCause(pl), 'broke');
       } else if (profit > 0 && b.cash > 14000 && b.red === 0 && b.cap < def.cap + 2 && ch(0.07)) b.cap++;
     });
   }
@@ -155,12 +165,14 @@
       if (C.day - T.ei[T.flags.millClosed].d > 700 && T.econ.x > 0.93 && ch(0.035)) {
         const rich = adultsHere().filter((p) => HH(p) && HH(p).sav > 30000 && p.t[TR.amb] > 55 && !(p.job && p.job.role === 'owner'))[0];
         const e = ev('millreopen', rich ? [rich.id] : [], { m: 5, c: [T.flags.millClosed], p: pl.i, f: 3 });
-        b.closed = 0; b.ord = 85; b.cap = 10; b.low = 0; b.open2 = C.day; T.flags.millClosed = 0; T.flags.millShaky = 0;
+        b.closed = 0; b.ord = 85; b.cap = 10; b.low = 0; b.mkt = 1; b.open2 = C.day; T.flags.millClosed = 0; T.flags.millShaky = 0;
         if (rich) { HH(rich).sav -= 25000; ST.unhire(rich); rich.job = { pl: pl.i, role: 'owner', since: C.day }; rich.st = 'work'; pl.own = rich.id; T.flags.millCorp = 0; } else { pl.own = -1; T.flags.millCorp = e; }
       }
       return;
     }
-    b.ord = clamp(b.ord + (100 * T.econ.x - b.ord) * 0.12 + (rnd() - 0.5) * 9 + (T.flags.taxOn && C.day - T.flags.taxOn < 900 ? 1.2 : 0), 40, 135);
+    // What the mill makes goes in and out of demand over the years (b.mkt), on top of good and bad times.
+    b.mkt = clamp((b.mkt || 1) + (1 - (b.mkt || 1)) * 0.012 + (rnd() - 0.5) * 0.06, 0.62, 1.2);
+    b.ord = clamp(b.ord + (100 * T.econ.x * b.mkt - b.ord) * 0.12 + (rnd() - 0.5) * 9 + (T.flags.taxOn && C.day - T.flags.taxOn < 900 ? 1.2 : 0), 40, 135);
     b.size = b.size || 1;
     const want = Math.round(26 * b.size * b.ord / 100 * (T.flags.millCorp ? 0.92 : 1));
     if (b.staff.length > want + 2 && ch(0.5)) {
@@ -170,9 +182,10 @@
       b.cap = want; T.flags.millShaky = e;
     } else b.cap = b.staff.length < want ? Math.min(want, b.staff.length + 3) : want;
     if (b.ord > 116 && b.size < 1.5 && ch(0.04)) { b.size += 0.12; ev('expand', owner ? [owner.id] : [], { m: 3, p: pl.i, f: 2 }); T.flags.millShaky = 0; }
-    b.low = b.ord < 60 ? (b.low || 0) + 1 : 0;
+    // A bad stretch has to last: months of low orders add up, good months only slowly undo them.
+    b.low = b.ord < 67 ? (b.low || 0) + 1 : Math.max(0, (b.low || 0) - (b.ord > 85 ? 2 : 1));
     if (b.ord < 72 && !T.flags.taxOn && !T.council.issues.some((i) => i.k === 'taxbreak') && ch(0.3)) ST.raise('taxbreak', T.flags.millShaky || T.econ.rec || -1);
-    if (b.low >= 7 && ch(0.12)) {
+    if (b.low >= 9 && ch(0.1)) {
       const e = ev('millclosed', owner ? [owner.id] : [], { m: 5, p: pl.i, c: [T.econ.rec || -1, T.flags.millShaky || -1, T.council.last.taxbreak || -1], x: { n: b.staff.length, yrs: C.y - T.founded }, f: -3 });
       b.staff.slice().map(P).forEach((p) => ST.lose(p, 'closed', [e]));
       if (owner) { ST.unhire(owner); owner.st = 'jobless'; owner.jl = C.day; owner.why.jobless = e; owner.rep = clamp(owner.rep - 20, -100, 100); }
@@ -211,6 +224,7 @@
       });
     });
   }
+  const KEEP = 0.22, DRAW = 0.01, BUY = 12000, BUILD = 15000;
   function households() {
     const T = ST.T, C = ST.C;
     T.H.forEach((h) => {
@@ -219,7 +233,11 @@
       mem.forEach((p) => { if (p.job) inc += ST.wage(p); else if (p.st === 'commute') inc += 2350; else if (p.st === 'retired') inc += 1150; else if (p.st === 'jobless' && p.jl && C.day - p.jl < 180) inc += 800; if (p.drink >= 2) drinkers++; });
       const housing = !pl ? 300 : pl.k === 'trailer' ? 240 : h.own ? (h.mort > 0 ? 520 : 70) : 430;
       if (h.mort > 0) h.mort--;
-      h.sav = Math.round(h.sav + inc - (430 + 245 * mem.length + housing + drinkers * 160 + (T.flags.levy ? 30 : 0)));
+      // The bills first. Most of what is left gets spent too, at the shops, on the kids, on a night out; careful families
+      // put more by, and money in the bank gets spent a little at a time. Then, now and then, a bill nobody planned for.
+      const need = 430 + 245 * mem.length + housing + drinkers * 160 + (T.flags.levy ? 30 : 0), head = mem.find((p) => age(p) >= 18) || mem[0];
+      const keep = clamp(KEEP + (head.t[TR.trad] - 50) / 400 + (head.t[TR.amb] - 50) / 500, 0.02, 0.3);
+      h.sav = Math.round(h.sav + inc - need - Math.max(0, inc - need) * (1 - keep) - Math.max(0, h.sav - 3000) * DRAW - (ch(0.03) ? 600 + ri(30) * 100 : 0));
       if (h.sav > 60000) h.sav = 60000 + Math.round((h.sav - 60000) * 0.5);
       h.ten = clamp(h.ten + (h.sav < 0 ? 3 : -1.5) + drinkers * 2 + (mem.length > 6 ? 1 : 0), 0, 100);
       const ad = mem.filter((p) => age(p) >= 18);
@@ -234,11 +252,12 @@
         else ST.leaveHH(h, 'after losing the house', [e, h.why.broke]);
         return;
       }
-      // A place of their own.
-      if (!h.own && h.sav > 15000 && ad.length && ch(0.12)) {
-        const home = T.L.find((l) => l.k === 'home' && !l.hh.length && !l.ab), lot = home ? null : ST.emptyLot('res');
-        if (home) { const was = home.was.length ? home.was[home.was.length - 1] : ''; ST.settle(h, home); h.own = 1; home.own = h.i; h.sav -= 11000; h.mort = 180; ev('boughthome', ad.map((p) => p.id), { m: 2, p: home.i, x: { was: was }, f: 2 }); }
-        else if (lot && h.sav > 21000) { ST.buildHome(h, lot); h.sav -= 17000; h.mort = 200; ev('builthome', ad.map((p) => p.id), { m: 2, p: lot.i, f: 3 }); }
+      // A place of their own: a down payment, and the bank holds the rest as a mortgage.
+      if (!h.own && h.sav > BUY && ad.length && ch(0.12)) {
+        // Creek-side lots are cheap because of the water. Before there is a levee only some will risk it.
+        const home = T.L.find((l) => l.k === 'home' && !l.hh.length && !l.ab), lot = home ? null : ST.emptyLot('res') || (T.flags.levee || ch(0.3) ? ST.emptyLot('creek') : null);
+        if (home) { const was = home.was.length ? home.was[home.was.length - 1] : ''; ST.settle(h, home); h.own = 1; home.own = h.i; h.sav -= BUY - 3000; h.mort = 180; ev('boughthome', ad.map((p) => p.id), { m: 2, p: home.i, x: { was: was }, f: 2 }); }
+        else if (lot && h.sav > BUILD - (lot.z === 'creek' ? 3000 : 0)) { ST.buildHome(h, lot); h.sav -= BUILD - (lot.z === 'creek' ? 6000 : 3000); h.mort = 200; ev('builthome', ad.map((p) => p.id), { m: 2, p: lot.i, f: 3 }); }
       }
       // pets
       if (!h.pets.length && ch(0.012)) h.pets.push({ n: pick(D.PETS), k: ch(0.7) ? 'dog' : 'cat', b: C.day });
@@ -269,7 +288,7 @@
       case 'bypass': return 10 + (ownsMain ? 50 : 0) + (t[TR.trad] - 50) / 2;
       case 'sidewalks': return -4 + (50 - t[TR.trad]) / 4;
       case 'siren': return 6 + (ST.remembers(p, 'tornado') >= 0 ? 40 : 0);
-      case 'merge': return 24 + (kid(4, 18) ? 40 : 0) + (p.nat ? 15 : 0);
+      case 'merge': return 2 + (kid(4, 18) ? 34 : 0) + (p.nat ? 10 : 0) + (t[TR.trad] - 50) / 4 - (p.st === 'retired' ? 8 : 0) - (T.bud && T.bud.cash < 30000 ? 26 : T.bud && T.bud.cash < 90000 ? 12 : 0);
       case 'fireworks': return 14 - (h && h.sav < 0 ? 12 : 0) + (t[TR.soc] - 50) / 3;
       case 'leash': return (t[TR.nerve] - 50) / 2 - (h && h.pets.length ? 22 : -8);
       case 'trucks': return 8 + (ownsMain ? -30 : 0) + (t[TR.trad] - 50) / 3;
@@ -307,14 +326,14 @@
     else if (is.k === 'dollar') ST.todo(C.day + 240, 'dollaropen', { ev: e });
     else if (is.k === 'deputy') { const p = find('police'); if (p) p.biz.cap = 3; }
     else if (is.k === 'bypass') { if (ch(0.35)) T.flags.bypassStop = e; }
-    else if (is.k === 'merge') T.flags.keepSchool = e;
+    else if (is.k === 'merge') { T.flags.keepSchool = e; ST.todo(C.day + 3650, 'unflag', { flag: 'keepSchool' }); ST.todo(C.day + 3650, 'unflag', { flag: 'merge' }); }
     else if (['fireworks', 'leash', 'trucks', 'chickens', 'tower', 'noise'].indexOf(is.k) >= 0) ST.todo(C.day + 2600 + ri(1500), 'unflag', { flag: is.k });
   }
   function fillSeats() {
     const T = ST.T, c = T.council; T.seatGap = 0;
     c.seats = c.seats.filter((id) => here(P(id)));
     while (c.seats.length < 5) {
-      const pool = adultsHere().filter((p) => c.seats.indexOf(p.id) < 0 && age(p) >= 28 && age(p) < 76 && p.rep > 0 && p.t[TR.amb] > 35).sort((a, b) => b.rep + b.t[TR.amb] / 3 - a.rep - a.t[TR.amb] / 3);
+      const pool = adultsHere().filter((p) => c.seats.indexOf(p.id) < 0 && (!c.dec || c.dec.indexOf(p.id) < 0) && age(p) >= 28 && age(p) < 76 && p.rep > 0 && p.t[TR.amb] > 35).sort((a, b) => b.rep + b.t[TR.amb] / 3 - a.rep - a.t[TR.amb] / 3);
       if (!pool.length) break;
       c.seats.push(pool[0].id); ev('seat', [pool[0].id], { m: 2, x: { how: 'appointed' } });
     }
@@ -323,6 +342,7 @@
   function announce() {
     const T = ST.T, c = T.council;
     const stay = c.seats.map(P).filter((p) => here(p) && age(p) < 78 && ch(0.82));
+    c.dec = c.seats.filter((id) => stay.indexOf(P(id)) < 0); // they chose not to run again
     const ch2 = adultsHere().filter((p) => c.seats.indexOf(p.id) < 0 && age(p) >= 28 && age(p) < 72 && ST.C.day - p.arr > 1800 && p.rep > 0 && !p.jail && ((p.goal && p.goal.k === 'office') || p.t[TR.amb] > 74)).sort((a, b) => b.rep + b.t[TR.amb] / 2 - a.rep - a.t[TR.amb] / 2).slice(0, 4);
     const mayor = c.mayor >= 0 && stay.indexOf(P(c.mayor)) >= 0 ? P(c.mayor) : null;
     const rival = stay.concat(ch2).filter((p) => p !== mayor && p.rep > 15).sort((a, b) => (mayor ? ST.aff(a, mayor) - ST.aff(b, mayor) : 0) + (b.t[TR.amb] - a.t[TR.amb]) / 4)[0];
@@ -347,6 +367,7 @@
     c.mayor = mayor ? mayor.id : -1; c.seats = (mayor ? [mayor.id] : []).concat(seats);
     const changed = oldMayor !== c.mayor, newIn = c.seats.filter((id) => oldSeats.indexOf(id) < 0), out = oldSeats.filter((id) => c.seats.indexOf(id) < 0 && here(P(id)));
     const hall = find('hall');
+    c.dec = (c.dec || []).concat(out);
     const elE = ev('election', c.seats.slice(), { m: changed ? 4 : 3, p: hall ? hall.i : -1, h: 21, c: [changed && c.lastFail != null && T.ei[c.lastFail] && ST.C.day - T.ei[c.lastFail].d < 500 && T.ei[c.lastFail].x.n >= 2 ? c.lastFail : -1], x: { mv: mayor ? mt[mayor.id] : 0, lose: mw[1] ? mw[1].id : -1, lv: mw[1] ? mt[mw[1].id] || 0 : 0, changed: changed ? 1 : 0, old: oldMayor, inn: newIn, out: out, prom: mayor && race.prom && race.prom[mayor.id] ? race.prom[mayor.id] : null } });
     ST.X.afterElection(elE);
     if (mw[1] && mayor) { ST.bump(mw[1], mayor, -14, -6); mw[1].n[3] = Math.max(5, mw[1].n[3] - 20); }
@@ -398,11 +419,14 @@
   function game() {
     const T = ST.T, C = ST.C, sch = find('school'); if (T.flags.schoolClosed || !sch) return;
     const boys = C.students.map(P).filter((p) => p.sex === 'm' && age(p) >= 14.4);
+    // No boys of high school age: no team this fall. Fewer than eleven: they play as one team with a small school nearby.
+    if (!boys.length) { if (T.noTeam !== C.y) { T.noTeam = C.y; ev('moment', [], { m: 1, p: sch.i, h: 16, x: { t: 'Not one boy at the school is old enough to play football, so there is no team this fall.', c: 'school' } }); } return; }
     const s = T.team[C.y] = T.team[C.y] || { w: 0, l: 0, g: 0 };
+    if (boys.length < 11 && !s.co) { s.co = T.coop = T.coop || pick(D.RIVALS.slice(1)); ev('moment', [], { m: 1, p: sch.i, h: 16, x: { t: 'Only ' + boys.length + (boys.length === 1 ? ' boy' : ' boys') + ' came out for football, so the school is playing as one team with ' + s.co + ' this fall.', c: 'school' } }); }
     const coach = sch.biz.staff.map(P).find((p) => p.job.role === 'coach');
-    const str = Math.min(14, boys.length) * 3.2 + (coach ? coach.t[TR.wit] / 5 + Math.min(10, (C.day - coach.job.since) / 500) : 0) + (s.luck = s.luck != null ? s.luck : rnd() * 26);
+    const str = Math.min(14, boys.length + (s.co ? 8 : 0)) * 3.2 + (coach ? coach.t[TR.wit] / 5 + Math.min(10, (C.day - coach.job.since) / 500) : 0) + (s.luck = s.luck != null ? s.luck : rnd() * 26);
     const big = C.m === 9 && C.d > 24 && T.N, rv = big ? ST.X.rival(s, str) : null;
-    const opp = big ? T.N.name : pick(D.RIVALS.slice(1)), ostr = 34 + rnd() * 44, win = rv ? rv.win : str + rnd() * 24 > ostr + 12;
+    const opp = big ? T.N.name : pick(D.RIVALS.slice(1).filter((x) => x !== s.co)), ostr = 34 + rnd() * 44, win = rv ? rv.win : str + rnd() * 24 > ostr + 12;
     const us = win ? 14 + ri(4) * 7 + ri(2) * 3 : ri(4) * 7, them = win ? Math.max(0, us - 3 - ri(3) * 7) : us + 3 + ri(3) * 7;
     s.g++; if (win) s.w++; else s.l++;
     const star = boys.length ? boys.sort((a, b) => ST.hash(a.id, C.y, 3) - ST.hash(b.id, C.y, 3))[0] : null;
@@ -424,7 +448,7 @@
   function calendar() {
     const T = ST.T, C = ST.C;
     if (C.m === 5 && C.d === 3) graduation();
-    if (C.m === 8 && C.d === 1) { const s = find('school'); if (s && !T.flags.schoolClosed) s.biz.cap = clamp(Math.ceil(C.students.length / 20) + 3, 4, 10); }
+    if (C.m === 8 && C.d === 1) { const s = find('school'); if (s && !T.flags.schoolClosed) s.biz.cap = clamp(Math.ceil(C.students.length / 20) + 3 - ((T.bud && T.bud.cl) || []).filter((k) => k === 'school').length, 3, 10); }
     if ((C.m === 8 || C.m === 9) && C.dow === 5 && C.d > 3) game();
     if (C.m === 10 && C.dow === 5 && C.d <= 7) seasonEnd();
     if (C.dow === 1 && C.d <= 7) meeting();
@@ -492,6 +516,20 @@
     T.vand = 0; T.crime = 0;
     ST.X.yearly();
   }
+  // The chain has its permit and wants a spot on Main St. A shop standing empty, an empty lot, or after a while a struggling
+  // shop whose owner will sell. If nothing comes up in a year, it builds in Milford instead and the permit lapses.
+  function dollarOpen(t) {
+    const T = ST.T, C = ST.C, n = t.n || 0; if (!T.flags.dollar || T.flags.dollarOpen) return;
+    let lot = T.L.find((l) => l.z === 'main' && l.biz && l.biz.closed && !l.biz.pub) || ST.emptyLot('main'), sold = -1;
+    if (!lot && n >= 5) {
+      const weak = T.L.filter((l) => l.z === 'main' && l.biz && !l.biz.pub && !l.biz.closed && l.k !== 'mill' && l.k !== 'dollar' && l.biz.red >= 2).sort((a, b) => a.biz.cash - b.biz.cash || a.i - b.i)[0];
+      if (weak && ch(0.5)) { const o = weak.own >= 0 ? P(weak.own) : null; if (o && HH(o)) HH(o).sav += 12000; sold = ST.closeBiz(weak, [t.ev], 'sold'); lot = weak; }
+    }
+    if (lot) { ST.openBiz(lot, 'dollar', null, 50000); T.flags.dollarOpen = ev('dollaropen', [], { m: 3, c: [t.ev, sold], p: lot.i }); return; }
+    if (n < 12) { ST.todo(C.day + 30, 'dollaropen', { ev: t.ev, n: n + 1 }); return; }
+    delete T.flags.dollar;
+    ev('nnews', [], { m: 2, c: [t.ev], x: { t: 'The Dollar Barn the council approved never found a spot on Main St. It opened in ' + (T.N ? T.N.name : 'Milford') + ' instead.' } });
+  }
   function todos() {
     const T = ST.T, C = ST.C; if (!T.todo.length) return;
     const due = T.todo.filter((t) => t.d <= C.day); if (!due.length) return;
@@ -504,12 +542,18 @@
       else if (t.k === 'release') ST.release(t);
       else if (t.k === 'fundraiser') fundraiser(t);
       else if (t.k === 'unflag') delete T.flags[t.flag];
-      else if (t.k === 'bypass') { if (T.flags.bypassStop) ev('bypasscancel', [], { m: 3, c: [T.flags.bypassProp, T.flags.bypassStop], f: 2 }); else T.flags.bypass = ev('bypassbuilt', [], { m: 4, c: [T.flags.bypassProp] }); }
+      else if (t.k === 'bypass') {
+        // T.flags.bypass is the council's resolution against it; the road itself is T.flags.bypassOpen.
+        T.council.issues = T.council.issues.filter((i) => i.k !== 'bypass');
+        if (T.flags.bypassStop) ev('bypasscancel', [], { m: 3, c: [T.flags.bypassProp, T.flags.bypassStop], f: 2 });
+        else T.flags.bypassOpen = ev('bypassbuilt', [], { m: 4, c: [T.flags.bypassProp, T.council.last.bypass] });
+      }
       else if (t.k === 'drought') { T.droughtY = C.y; T.droughtEv = ev('drought', [], { m: 3 }); T.L.forEach((l) => { if (l.k === 'farm' && l.biz && !l.biz.closed) l.biz.cash -= 6000; }); }
-      else if (t.k === 'dollaropen') { const lot = T.L.find((l) => l.z === 'main' && l.biz && l.biz.closed && !l.biz.pub) || ST.emptyLot('main'); if (lot) { ST.openBiz(lot, 'dollar', null, 50000); T.flags.dollar = ev('dollaropen', [], { m: 3, c: [t.ev], p: lot.i }); } }
+      else if (t.k === 'dollaropen') dollarOpen(t);
       else if (t.k === 'trial') ST.X.todo(t);
       else if (t.k === 'merge') {
         if (T.flags.keepSchool || T.flags.schoolClosed) return;
+        T.council.issues = T.council.issues.filter((i) => i.k !== 'merge');
         if (C.students.length >= 40) { ev('mergeoff', [], { m: 3, c: [T.mergeEv], f: 2 }); return; }
         const s = find('school'), e = ev('schoolclosed', [], { m: 5, c: [T.mergeEv, T.council.last.merge], p: s.i, x: { n: C.students.length }, f: -3 });
         s.biz.staff.slice().map(P).forEach((p) => ST.lose(p, 'closed', [e])); s.biz.cap = 0; s.biz.closed = C.day; T.flags.schoolClosed = e; T.live.map(P).forEach((p) => ST.mem(p, e, -2));

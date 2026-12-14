@@ -51,14 +51,30 @@
 
   // ---------- starting points ----------
   X.init = (T) => {
-    T.v = 2; T.G = []; T.D = []; T.W = []; T.cases = []; T.lore = []; T.trad = []; T.roads = []; T.mapW = 760; T.mapN = 0; T.spent = {}; T.leak = 0; T.hv = 1;
-    T.bud = { cash: 60000, rate: 1, net: 0, cut: 0 };
+    T.v = 3; T.G = []; T.D = []; T.W = []; T.cases = []; T.lore = []; T.trad = []; T.roads = []; T.mapW = 760; T.mapN = 0; T.spent = {}; T.leak = 0; T.hv = 1;
+    T.bud = { cash: 60000, rate: 1, net: 0, cut: 0, cl: [] };
     T.N = { name: 'Milford', pop: 2300 + ri(600), plant: 1, team: 50 + ri(20), rec: { w: 0, l: 0, st: 0 }, news: [] };
   };
   // A town saved before these layers existed gets them filled in.
   // Older towns could end up with two people in a one-person job. The one promoted most recently keeps it.
-  X.tidy = (T) => { T.L.forEach((l) => { const b = l.biz; if (!b || !b.pub || b.closed) return; const def = D.PUB[l.k].roles, top = def[0]; if (def.length < 2 || def.indexOf(top, 1) >= 0) return; const tops = b.staff.map((id) => T.P[id]).filter((p) => p.job && p.job.role === top); if (tops.length < 2) return; let keep = tops[0]; for (let i = T.E.length - 1; i >= 0; i--) { const e = T.E[i]; if (e.k === 'promoted' && e.p === l.i && e.x && e.x.role === top && tops.some((p) => p.id === e.w[0])) { keep = T.P[e.w[0]]; break; } } tops.forEach((p) => { if (p !== keep) p.job.role = def[1]; }); }); };
-  X.upgrade = (T) => { if (T.v >= 2 && T.G) return; const s = T.s; X.init(T); T.P.forEach((p) => { if (here(p)) X.seedPerson(p); }); T.s = s; };
+  X.tidy = (T) => { T.L.forEach((l) => { const b = l.biz; if (!b || !b.pub || b.closed) return; const def = D.PUB[l.k].roles, top = def[0]; if (def.length < 2 || def.indexOf(top, 1) >= 0) return; const tops = b.staff.map((id) => T.P[id]).filter((p) => p.job && p.job.role === top); if (tops.length < 2) return; let keep = tops[0]; for (let i = T.E.length - 1; i >= 0; i--) { const e = T.E[i]; if (e.k === 'promoted' && e.p === l.i && e.x && e.x.role === top && tops.some((p) => p.id === e.w[0])) { keep = T.P[e.w[0]]; break; } } tops.forEach((p) => { if (p !== keep) p.job.role = def[1]; }); }); repair(T); };
+  function repair(T) {
+    const F = T.flags, kind = (i) => (i && T.ei[i] ? T.ei[i].k : ''), passed = (i) => !!(i && T.ei[i] && T.ei[i].x && T.ei[i].x.pass);
+    // Before build 5 the resolution against the bypass and the road itself shared one flag, and so did the dollar store's permit and the store.
+    if (kind(F.bypass) === 'bypassbuilt') { F.bypassOpen = F.bypass; if (passed(T.council.last.bypass)) F.bypass = T.council.last.bypass; else delete F.bypass; }
+    if (kind(F.dollar) === 'dollaropen') { F.dollarOpen = F.dollar; if (passed(T.council.last.dollar)) F.dollar = T.council.last.dollar; else delete F.dollar; }
+    // A permit that never found a lot: the chain looks again.
+    if (F.dollar && !F.dollarOpen && T.todo && !T.todo.some((t) => t.k === 'dollaropen')) T.todo.push({ d: T.day + 30, k: 'dollaropen', ev: F.dollar, n: 0 });
+    if ((T.v || 1) < 3 && T.trad) {
+      // Towns from builds 1 and 2 never got the traditions their past had earned, or their school years.
+      const has = (n) => T.trad.some((t) => t.n === n), y = ST.ymd(T.day).y;
+      if (y > T.founded + 11 && !has('Founders Day')) T.trad.push({ n: 'Founders Day', m: 3, d: 1, since: T.founded + 11, ev: T.foundEv != null && T.ei[T.foundEv] ? T.foundEv : -1 });
+      T.E.forEach((e) => { const c = ST.ymd(e.d), n = e.k === 'title' ? 'Champions Night' : e.k === 'flood' && e.m >= 5 ? 'Flood Sunday' : e.k === 'millreopen' ? 'Whistle Day' : e.k === 'tornado' ? 'Storm Supper' : ''; if (n && !has(n) && c.y < y) T.trad.push({ n: n, m: n === 'Champions Night' ? 10 : c.m, d: n === 'Champions Night' ? 15 : c.d, since: c.y + 1, ev: e.i }); });
+      T.P.forEach((p) => { if (!p.d && !p.aw && p.nat && p.gp == null && (T.day - p.b) / 365.25 >= 18) p.gp = r1(clamp(p.t[TR.wit] / 25 + ST.hash(p.id, 11, 2) * 1.6 - 0.8, 0.3, 4)); });
+      T.v = 3;
+    }
+  }
+  X.upgrade = (T) => { if (T.v >= 2 && T.G) return; const s = T.s; X.init(T); T.v = 2; T.P.forEach((p) => { if (here(p)) X.seedPerson(p); }); T.s = s; };
   const hcap = (p, k) => 55 + Math.round(ST.hash(p.id, HK.indexOf(k), 5) * 45);
   X.seedPerson = (p) => {
     const a = age(p); p.hb = {}; p.hc = p.hc || []; p.ch = p.ch || {};
@@ -75,7 +91,7 @@
   X.hasCond = (p, k) => !!(p.hc && p.hc.some((c) => c[0] === k));
   X.risk = (p) => { if (!p.hc || !p.hc.length) return 1; let m = 1; p.hc.forEach((c) => { m += c[0] === 'heart' ? 0.6 : c[0] === 'lungs' ? 0.4 : c[0] === 'sugar' ? 0.2 : c[0] === 'bp' ? 0.15 : c[0] === 'mem' && c[2] >= 3 ? 0.6 : 0; }); return m; };
   X.skillWord = (p, k) => { const v = p.hb[k], T = ST.T; if (v >= 78) { let best = true; for (let i = 0; i < T.live.length; i++) { const o = T.P[T.live[i]]; if (o !== p && o.hb && o.hb[k] > v) { best = false; break; } } if (best) return 'best in town'; } return v < 28 ? 'learning' : v < 52 ? 'decent' : v < 76 ? 'good' : 'very good'; };
-  X.value = (l) => Math.round(38000 * (0.45 + (l.cd == null ? 60 : l.cd) / 110) * (l.st === 'Maple St' ? 1.15 : l.z === 'creek' ? (ST.T.flags.levee ? 0.9 : 0.75) : l.st === 'Ridge Rd' || l.st === 'Sunset Dr' ? 1.2 : 1) * (ST.T.hv || 1) / 500) * 500;
+  X.value = (l) => Math.round(38000 * (0.45 + (l.cd == null ? 60 : l.cd) / 110) * (l.st === 'Maple St' ? 1.15 : l.z === 'creek' ? (ST.T.flags.levee ? 0.9 : 0.75) : l.st === 'Ridge Rd' || l.st === 'Sunset Dr' || l.st === 'Orchard Ln' ? 1.2 : 1) * (ST.T.hv || 1) / 500) * 500;
   X.owe = (helper, helped) => { helper.fv = helper.fv || {}; helper.fv[helped.id] = (helper.fv[helped.id] || 0) + 1; };
   X.owes = (a, b) => (b.fv && b.fv[a.id]) || 0; // how many favors a owes b
 
@@ -360,7 +376,7 @@
   // Each household's money goes to the shops that exist. What has no shop here goes to Milford.
   X.spend = () => {
     const T = ST.T, shops = {}; let hhs = 0, drink = 0, nh = 0;
-    T.H.forEach((h) => { if (h.gone || !h.m.length) return; const f = (h.sav < -2500 ? 0.6 : h.sav < 0 ? 0.8 : h.sav > 20000 ? 1.1 : 1) * (0.55 + h.m.length * 0.17); hhs += f; nh++; h.m.forEach((id) => { const p = T.P[id]; if (p.drink >= 2) drink += 1.6; else if (p.drink === 1) drink += 0.5; }); });
+    T.H.forEach((h) => { if (h.gone || !h.m.length) return; const f = (h.sav < -2500 ? 0.6 : h.sav < 0 ? 0.8 : h.sav > 3000 ? 1.1 : 1) * (0.55 + h.m.length * 0.17); hhs += f; nh++; h.m.forEach((id) => { const p = T.P[id]; if (p.drink >= 2) drink += 1.6; else if (p.drink === 1) drink += 0.5; }); });
     T.L.forEach((l) => { if (l.biz && !l.biz.pub && !l.biz.closed) (shops[l.k] = shops[l.k] || []).push(l); });
     const spent = {}; let leak = 0;
     const share = (k, level) => {
@@ -400,16 +416,26 @@
     if (C.y > T.founded + 3) ev('budget', [], { m: Math.abs(net) > 25000 ? 2 : 1, x: { net: net, cash: Math.round(B.cash) } });
     const has = (k) => T.council.issues.some((i) => i.k === k);
     if ((B.cash < -25000 || (B.cash < 20000 && net < -6000)) && !has('taxup') && !T.flags.taxup) ST.raise('taxup', T.eid - 1);
-    if (B.cash > 45000 && B.cut > 0 && ch(0.5)) { const pl = ['school', 'police', 'hall', 'library'].map(find).filter((l) => l && l.biz.cap < D.PUB[l.k].roles.length)[0]; if (pl) { pl.biz.cap++; B.cut--; B.cash -= 15000; } }
+    if (B.cash > 45000 && B.cut > 0 && ch(0.5)) {
+      // Money is back: the job that was cut comes back, the police first. B.cl lists what was cut, oldest first.
+      // A town saved before that list was kept looks for whatever is below its usual size instead.
+      const cl = B.cl = B.cl || [], full = { police: T.flags.deputy ? 3 : 2, hall: 3, library: 1 };
+      const k = cl.indexOf('police') >= 0 ? 'police' : cl.length ? cl[cl.length - 1] : ['police', 'hall', 'library'].filter((x) => find(x) && find(x).biz.cap < full[x])[0];
+      const pl = k ? find(k) : null;
+      if (k && cl.indexOf(k) >= 0) cl.splice(cl.lastIndexOf(k), 1);
+      // (A second deputy voted in since then already filled the gap.)
+      if (pl && (k === 'school' || pl.biz.cap < full[k])) { pl.biz.cap++; B.cash -= 15000; }
+      B.cut--;
+    }
     if (B.cash < -70000 && C.y > T.founded + 8 && (!B.cy || C.y - B.cy >= 3)) {
       // No money left: somebody on the town's payroll goes.
       const pl = ['police', 'hall', 'school', 'library'].map(find).filter((l) => l && l.biz.staff.length > 1 && l.biz.cap > 1)[0];
-      if (pl) { const s = pl.biz.staff.map(P).sort((x, y) => y.job.since - x.job.since)[0]; pl.biz.cap--; B.cut++; B.cy = ST.C.y; const e = ev('cuts', [s.id], { m: 3, p: pl.i, c: [T.eid - 1, T.council.last.taxup], x: { role: s.job.role }, f: -2 }); ST.lose(s, 'laidoff', [e]); B.cash += 30000; }
+      if (pl) { const s = pl.biz.staff.map(P).sort((x, y) => y.job.since - x.job.since)[0]; pl.biz.cap--; B.cut++; (B.cl = B.cl || []).push(pl.k); B.cy = ST.C.y; const e = ev('cuts', [s.id], { m: 3, p: pl.i, c: [T.eid - 1, T.council.last.taxup], x: { role: s.job.role }, f: -2 }); ST.lose(s, 'laidoff', [e]); B.cash += 30000; }
     } else if (B.cash > 125000 && B.rate > 1 && !has('taxdown') && !T.flags.taxdown) ST.raise('taxdown', T.eid - 1);
     else if (B.cash > 130000) { const sp = Math.round((B.cash - 100000) * 0.5 / 1000) * 1000; B.cash -= sp; if (sp >= 15000) ev('spent', [], { m: 1, x: { amt: sp, on: pick(['repaving Elm St', 'a new roof for the school', 'a new truck for the road crew', 'fixing the bridge on Church St', 'new books for the library', 'lights for the ball field']) } }); }
     else if (B.cash > 90000 && !has('taxdown') && !T.flags.taxdown && ch(0.5)) ST.raise(ch(0.5) ? 'taxdown' : pick(['park', 'pool', 'sidewalks'].filter((k) => !T.flags[k]).concat(['taxdown'])), T.eid - 1);
   }
-  X.enact = (is, e) => { const B = ST.T.bud; if (is.k === 'taxup') { B.rate = r1(Math.min(1.9, B.rate + 0.2)); ST.todo(ST.C.day + 900, 'unflag', { flag: 'taxup' }); } else if (is.k === 'taxdown') { B.rate = r1(Math.max(0.6, B.rate - 0.15)); ST.todo(ST.C.day + 1800, 'unflag', { flag: 'taxdown' }); } else if (is.k === 'park' || is.k === 'pool' || is.k === 'sidewalks' || is.k === 'levee') B.cash -= is.k === 'pool' ? 60000 : is.k === 'levee' ? 45000 : 20000; };
+  X.enact = (is, e) => { const B = ST.T.bud; if (is.k === 'taxup') { B.rate = r1(Math.min(1.9, B.rate + 0.2)); ST.todo(ST.C.day + 900, 'unflag', { flag: 'taxup' }); } else if (is.k === 'taxdown') { B.rate = r1(Math.max(0.6, B.rate - 0.15)); ST.todo(ST.C.day + 1800, 'unflag', { flag: 'taxdown' }); } else if (is.k === 'park' || is.k === 'pool' || is.k === 'sidewalks' || is.k === 'levee' || is.k === 'merge') B.cash -= is.k === 'pool' ? 60000 : is.k === 'levee' ? 45000 : is.k === 'merge' ? 30000 : 20000; };
 
   // ---------- crime and justice ----------
   X.caseOpen = (k, evId, culprit, victim, pl) => { const T = ST.T; T.cases.push({ i: T.cases.length, k: k, ev: evId, d: ST.C.day, cu: culprit, v: victim, pl: pl, sus: [], pts: 0, st: 'open' }); T.crime = (T.crime || 0) + 1; return T.cases[T.cases.length - 1]; };
@@ -495,7 +521,9 @@
   // ---------- politics ----------
   X.lean = (p) => (p.t[TR.trad] > 56 ? 'old' : p.t[TR.trad] < 44 ? 'grow' : 'swing');
   X.campaign = (race) => {
-    const T = ST.T, pool = T.council.issues.map((i) => i.k).concat(['levy', 'park', 'sidewalks', 'taxdown', 'taxup', 'deputy', 'dollar', 'sundays', 'pool', 'curfew']).filter((k, i, a) => a.indexOf(k) === i && !T.flags[k]);
+    // Candidates run on what is being argued about, or on the usual things; a dollar store, a pool or Sunday sales only once the town is old enough for them to come up at all.
+    const T = ST.T, y = ST.C.y - T.founded, early = { dollar: 34, pool: 20, sundays: 10 };
+    const pool = T.council.issues.map((i) => i.k).concat(['levy', 'park', 'sidewalks', 'taxdown', 'taxup', 'deputy', 'dollar', 'sundays', 'pool', 'curfew']).filter((k, i, a) => a.indexOf(k) === i && !T.flags[k] && !(early[k] && y <= early[k]));
     race.prom = {};
     race.c.concat(race.m).filter((id, i, a) => a.indexOf(id) === i).map(P).forEach((p) => {
       T.W.forEach((w) => { if (w.k === 'vote' && w.a === p.id && !w.st) w.st = 3; });
@@ -514,11 +542,13 @@
   };
 
   // ---------- the town changes shape ----------
+  // A new street when the town is full: not in its first twenty years, and at least eighteen years apart, so a town keeps growing for a long time.
+  const NEWST = ['Ridge Rd', 'Sunset Dr', 'Orchard Ln'];
   function expand() {
-    const T = ST.T, C = ST.C; if ((T.mapN || 0) >= 2) return;
-    const free = T.L.filter((l) => (l.k === 'home' && !l.hh.length && !l.ab) || (l.k === 'lot' && l.z === 'res')).length;
+    const T = ST.T, C = ST.C; if ((T.mapN || 0) >= NEWST.length || C.y < T.founded + 20 || (T.mapY && C.y - T.mapY < 18)) return;
+    const free = T.L.filter((l) => (l.k === 'home' && !l.hh.length && !l.ab) || (l.k === 'lot' && (l.z === 'res' || (l.z === 'creek' && T.flags.levee)))).length;
     if (free > 2 || T.live.length < 232 || T.econ.x < 0.9 || !ch(0.5)) return;
-    const n = T.mapN || 0, x0 = T.mapW + 90, name = ['Ridge Rd', 'Sunset Dr'][n];
+    const n = T.mapN || 0, x0 = T.mapW + 90, name = NEWST[n]; T.mapY = C.y;
     [212, 258, 304, 462, 508, 554].forEach((y) => { [x0 - 58, x0 + 8].forEach((x) => { T.L.push({ i: T.L.length, k: 'lot', n: '', x: x, y: y, w: 50, h: 40, st: name, z: 'res', own: -1, hh: [], was: [], b: 0, ab: 0, v: 0 }); }); });
     T.roads.push({ x: x0, n: name }); T.mapW += 180; T.mapN = n + 1; T.bud.cash -= 20000;
     ev('newstreet', [], { m: 3, x: { n: name, lots: 12 }, f: 2 });
@@ -538,7 +568,7 @@
     T.E.forEach((e) => { if (e.m >= 4 && D.LORE[e.k] && !have[e.i] && C.day - e.d > 5500 && ch(0.25)) T.lore.push({ ev: e.i, lv: 1 }); });
     if (!have[T.foundEv] && C.y > T.founded + 20 && T.ei[T.foundEv]) T.lore.push({ ev: T.foundEv, lv: 1 });
     const has = (n) => T.trad.some((t) => t.n === n);
-    if (C.y === T.founded + 11 && !has('Founders Day')) T.trad.push({ n: 'Founders Day', m: 3, d: 1, since: C.y, ev: T.foundEv });
+    if (C.y >= T.founded + 11 && !has('Founders Day')) T.trad.push({ n: 'Founders Day', m: 3, d: 1, since: T.founded + 11, ev: T.foundEv != null && T.ei[T.foundEv] ? T.foundEv : -1 });
     for (let i = T.E.length - 1; i >= 0; i--) { const e = T.E[i]; if (e.d < C.day - 370) break; const c = ST.ymd(e.d); if (e.k === 'title' && !has('Champions Night')) T.trad.push({ n: 'Champions Night', m: 10, d: 15, since: C.y, ev: e.i }); else if (e.k === 'flood' && e.m >= 5 && !has('Flood Sunday')) T.trad.push({ n: 'Flood Sunday', m: c.m, d: c.d, since: C.y, ev: e.i }); else if (e.k === 'millreopen' && !has('Whistle Day')) T.trad.push({ n: 'Whistle Day', m: c.m, d: c.d, since: C.y, ev: e.i }); else if (e.k === 'tornado' && !has('Storm Supper')) T.trad.push({ n: 'Storm Supper', m: c.m, d: c.d, since: C.y, ev: e.i }); }
   }
 
