@@ -130,7 +130,8 @@
   ST.joinHH = (p, h) => {
     const T = ST.T, old = p.hh >= 0 ? T.H[p.hh] : null;
     if (old === h) return;
-    if (old) { old.m = old.m.filter((x) => x !== p.id); if (!old.m.length) ST.dissolve(old); }
+    // The last one out brings what the household had: its savings and its family things.
+    if (old) { old.m = old.m.filter((x) => x !== p.id); if (!old.m.length) { if (old.sav > 0) { h.sav += old.sav; old.sav = 0; } if (old.hl && old.hl.length) { h.hl = (h.hl || []).concat(old.hl); old.hl = []; } ST.dissolve(old); } }
     p.hh = h.i; h.m.push(p.id);
   };
   ST.dissolve = (h) => {

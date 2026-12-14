@@ -148,7 +148,7 @@
       if (b.cash > 24000) { const take = Math.round((b.cash - 24000) * 0.5) + 600; b.cash -= take; if (owner && HH(owner)) HH(owner).sav += Math.round(take * 0.6); }
       if (b.cash < 0 && b.red >= 3 && b.staff.length && ch(0.5)) {
         const s = b.staff.map(P).sort((x, y) => y.job.since - x.job.since)[0];
-        ST.lose(s, 'laidoff', hardCause(pl)); b.cap = Math.max(1, b.cap - 1);
+        ST.lose(s, 'laidoff', hardCause(pl)); b.cap = Math.max(1, Math.min(b.cap - 1, b.staff.length));
       }
       if (b.cash < -14000 || (b.red >= 10 && b.cash < -4000) || (b.red >= 30 && ch(0.08))) {
         const oh = owner ? HH(owner) : null;
@@ -214,7 +214,7 @@
           }
         }
         const col = D.COLLEGE[role];
-        const c = pool.filter((p) => !p.job && (!col || p.edu === 2));
+        const c = pool.filter((p) => !p.job && (!col || p.edu === 2) && !ST.cutFrom(p, pl));
         if (!c.length) { if (col || b.pub) T.need[pl.i] = role; return; }
         let best = null, bv = -1e9;
         c.forEach((p) => { const v = (owner ? ST.aff(owner, p) / 2 + (ST.kin(owner, p) ? 25 : 0) : 0) + p.rep / 4 + p.t[TR.wit] / 10 + rnd() * 22 - p.drink * 10 - (p.rep < -30 ? 30 : 0) + (owner && ST.X.owes(owner, p) ? 18 : 0) + (owner && owner.g && p.g && owner.g.some((i) => p.g.indexOf(i) >= 0) ? 8 : 0) + (p.js || 30) / 12; if (v > bv) { bv = v; best = p; } });
@@ -498,16 +498,8 @@
     T.yr = { b: 0, d: 0, mar: 0, div: 0, inn: 0 };
     if (!T.flags.bypassProp && y > T.founded + 16 && ch(0.07)) { T.flags.bypassProp = ev('bypassprop', [], { m: 3 }); ST.raise('bypass', T.flags.bypassProp); ST.todo(C.day + 1000 + ri(400), 'bypass'); }
     if (C.m === 0 && ch(0.07)) ST.todo(C.day + 190, 'drought');
-    // People who left: a few come home, the old ones pass.
-    T.P.forEach((p) => {
-      if (p.d || !p.aw || p.jail) return;
-      const a = age(p);
-      if (a > 78 && ch(0.14)) { p.d = C.day; p.cz = 'away from here'; if (p.sp >= 0) { const s = P(p.sp); s.sp = -1; s.wid = p.id; p.wid0 = s.id; p.sp = -1; } if (p.dt >= 0) { P(p.dt).dt = -1; p.dt = -1; } return; }
-      if (a < 20 || a > 48 || p.awWhy === 'orphaned' || p.awWhy === 'college' || p.awWhy === 'enlisted') return;
-      const par = p.pa.map((id) => (id >= 0 ? P(id) : null)).filter((x) => x);
-      const pull = par.some((x) => here(x) && (x.ill || age(x) > 74)) ? 0.05 : 0, lostPar = par.find((x) => x.d && C.day - x.d < 400 && x.bur);
-      if (ch(0.018 + pull + (lostPar ? 0.06 : 0))) ST.comeBack(p, lostPar ? 'after the funeral' : pull ? 'to look after family' : 'home', [lostPar ? lostPar.dEv : -1]);
-    });
+    // People who left: a few come home, the old ones pass (sim2).
+    T.P.forEach(ST.awayYear);
     // Empty houses go to seed.
     T.L.forEach((l) => {
       if (l.k !== 'home' || l.hh.length) return;
@@ -553,6 +545,7 @@
       else if (t.k === 'drought') { T.droughtY = C.y; T.droughtEv = ev('drought', [], { m: 3 }); T.L.forEach((l) => { if (l.k === 'farm' && l.biz && !l.biz.closed) l.biz.cash -= 6000; }); }
       else if (t.k === 'dollaropen') dollarOpen(t);
       else if (t.k === 'trial') ST.X.todo(t);
+      else if (ST.TODO[t.k]) ST.TODO[t.k](t);
       else if (t.k === 'merge') {
         if (T.flags.keepSchool || T.flags.schoolClosed) return;
         T.council.issues = T.council.issues.filter((i) => i.k !== 'merge');

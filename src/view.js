@@ -102,7 +102,7 @@
     boughthome: (e, F, T) => fam(e, F) + ' bought ' + (e.x.was ? 'the old ' + e.x.was + ' place' : 'a house') + ' on ' + T.L[e.p].st + '.',
     builthome: (e, F, T) => fam(e, F) + ' built a house on ' + T.L[e.p].st + '.',
     movedout: (e, F) => F.p(e.w[0]) + ' moved into a place of ' + his(P(e.w[0])) + ' own.',
-    movedin: (e, F) => F.p(e.w[0]) + ' moved in with ' + F.p(e.w[1]) + '.',
+    movedin: (e, F) => F.p(e.w[0]) + ' moved in with ' + F.p(e.w[1]) + '.' + (e.x && e.x.home ? ' The family moved into the old house.' : e.x && e.x.sold ? ' The old house was sold.' : ''),
     inherit: (e, F, T) => F.p(e.w[0]) + ' moved into the family home on ' + T.L[e.p].st + '.',
     orphans: (e, F) => F.p(e.w[e.w.length - 1]) + ' took in ' + list(e.w.slice(0, -1).map(F.f)) + '.',
     left: (e, F) => (e.x.fam && e.x.n > 1 ? 'The ' + (P(e.w[0]) ? LN(e.w[0]) : '') + ' family left town ' + (whyLeft[e.x.why] || '') + (e.x.yrs >= 3 ? ' after ' + e.x.yrs + ' years' : '') + '.' : F.p(e.w[0]) + ' left town ' + (whyLeft[e.x.why] || e.x.why) + '.'),
