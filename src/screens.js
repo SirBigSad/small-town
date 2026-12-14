@@ -211,7 +211,7 @@
     let h = head('Household · ' + (pl ? esc(pl.st) : ''), 'The ' + ST.hhName(h0) + ' household', null, true, true);
     h += '<div class="list">' + mem.map((p) => prow(p)).join('') + '</div>';
     h += shead('Money');
-    h += '<div class="card"><div class="ctitle">' + savWord(h0.sav) + '</div>' + kv('Savings', money(h0.sav)) + kv('Coming in each month', money(inc)) + kv('Bills each month', money(out)) + kv('Spent besides, on the shops, the kids, a night out', money(Math.round(mo.spend / 10) * 10)) + kv('The house', pl ? (h0.own ? (h0.mort > 0 ? 'Owned, with a mortgage' : 'Owned outright') : 'Rented') : '') + '</div>';
+    h += '<div class="card"><div class="ctitle">' + savWord(h0.sav) + '</div>' + kv('Savings', money(h0.sav)) + kv('Coming in each month', money(inc)) + kv('Bills each month', money(out)) + kv('Spent on everything else', money(Math.round(mo.spend / 10) * 10)) + kv('The house', pl ? (h0.own ? (h0.mort > 0 ? 'Owned, with a mortgage' : 'Owned outright') : 'Rented') : '') + '</div>';
     h += UI.hhMore(A, h0, pl);
     h += shead('Under this roof');
     h += '<div class="card"><div class="kv"><span>Tension</span><b>' + (h0.ten > 60 ? 'Walking on eggshells' : h0.ten > 35 ? 'Strained' : h0.ten > 15 ? 'Ordinary' : 'Easy') + '</b></div>' + bar(h0.ten, h0.ten > 50 ? 'var(--trouble)' : 'var(--work)') + (h0.pets.length ? kv('Pets', h0.pets.map((x) => esc(x.n) + ' the ' + x.k).join(', ')) : '') + kv('Together since', ST.year(h0.since)) + '</div>';
