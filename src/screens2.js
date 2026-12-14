@@ -267,6 +267,45 @@
     x += btn('go', 'time', 'wide', svg('clock', 20) + 'Skip ahead, time-lapse, what if');
     return ins(settings0(A), '<div class="shead"><span class="lbl">While the app is closed', x);
   };
+  // ---------- alerts: what they are about, the morning paper, quiet hours, and what is planned ----------
+  const GDESC = { life: 'Births, deaths, illness, a new home in the family.', love: 'Dating, engagements, weddings, affairs, divorces.', work: 'Jobs, layoffs, money trouble, school.', crime: 'Fights, arrests, trials, drinking.', council: 'Votes, elections, the town budget.', town: 'Something big in town that doesn’t involve your people.', mile: 'A first job, a place of their own, a grandchild, a round birthday.' };
+  const realWhen = (at) => { const d = new Date(at), t = new Date(), dd = Math.round((new Date(d.getFullYear(), d.getMonth(), d.getDate()) - new Date(t.getFullYear(), t.getMonth(), t.getDate())) / 86400000); return (dd === 0 ? 'today' : dd === 1 ? 'tomorrow' : ST.DOW[d.getDay()]) + ' at ' + ST.clock(d.getHours(), d.getMinutes()); };
+  const qLabel = (q) => (q[0] < 0 ? 'None' : ST.clock(q[0]).replace(' ', '') + '–' + ST.clock(q[1]).replace(' ', ''));
+  UI.notify = (A) => {
+    const S = A.S, off = S.aoff || {}, nat = typeof window !== 'undefined' && window.Native && window.Native.schedule, blocked = A.blocked && A.blocked();
+    const swa = (act, arg, on, label) => btn(act, arg, 'sw' + (on ? ' on' : ''), '<span><i></i></span>', label);
+    let h = head('Settings · alerts', 'Alerts', null, true);
+    h += '<div class="card">' + kv('This phone', !nat ? 'Only in the installed app' : blocked ? '<span style="color:var(--trouble)">Blocked in its settings</span>' : 'Allows alerts')
+      + kv('Alerts for people you follow', S.alerts ? 'On' : 'Off') + kv('Morning paper', S.paper != null ? 'At ' + ST.clock(S.paper) : 'Off') + '</div>';
+    if (nat && blocked) h += btn('alertset', null, 'wide solid', 'Allow alerts in the phone’s settings');
+    h += '<div class="arow"><span class="pb"><span class="pn">Alerts for people you follow</span><span class="sub1">A notification when something big happens to one of them, or to the whole town.</span></span>' + swa('alerts', null, S.alerts, 'Alerts for people you follow') + '</div>';
+    if (nat && !blocked && window.Native.testAlert) h += btn('alerttest', null, 'wide', 'Send a test alert');
+    // What is planned: the same plan the app makes when you leave, worked out now.
+    h += shead('What’s planned');
+    const n = A.now(), pl = A.V.plan && A.V.plan.k === n.day * 24 + n.hour ? A.V.plan : null;
+    if (!pl) h += btn('planpeek', null, 'wide', 'If I left now, what would come?');
+    else {
+      const a = pl.alerts, pp = pl.papers;
+      h += '<div class="card"><div class="lbl">If you left now ' + secret + '</div><div class="ctext">' + (a.length ? a.length + (a.length === 1 ? ' alert' : ' alerts') + ' in the next three days. The first comes ' + realWhen(a[0].at) + ':' : S.alerts ? 'No alerts in the next three days. Nothing big is coming for your people.' : 'No alerts: they are off.') + '</div>'
+        + (a.length ? '<div class="ctitle" style="margin-top:8px">' + esc(a[0].title) + '</div><div class="ctext">' + esc(a[0].text).replace(/\n/g, '<br>') + '</div>' : '')
+        + (pp.length ? '<div class="hint" style="padding:8px 0 0">The next morning paper comes ' + realWhen(pp[0].at) + '.</div>' : '')
+        + '<div class="hint" style="padding:6px 0 0">The phone may deliver an alert up to an hour late. Anything you change before leaving can change what comes.</div></div>';
+      h += btn('planpeek', null, 'wide', 'Work it out again');
+    }
+    h += shead('The morning paper');
+    h += '<div class="seg five">' + [['off', 'Off'], [6, '6 am'], [7, '7 am'], [8, '8 am'], [9, '9 am']].map((x) => btn('paperat', x[0], (x[0] === 'off' ? S.paper == null : S.paper === x[0]) ? 'on' : '', x[1])).join('') + '</div>';
+    h += '<p class="hint">One notification a day at that time, with the town’s biggest news since the day before and the weather. Tap it to open the Paper.</p>';
+    h += shead('What alerts are about');
+    h += ST.TIME.GROUPS.map((g) => '<div class="arow"><span class="pb"><span class="pn">' + g[1] + '</span><span class="sub1">' + GDESC[g[0]] + '</span></span>' + swa('aoff', g[0], !off[g[0]], g[1]) + '</div>').join('');
+    h += shead('Quiet hours');
+    const q = S.quiet || ST.TIME.QUIET[0];
+    h += '<div class="seg five">' + ST.TIME.QUIET.map((x, i) => btn('quiet', i, x[0] === q[0] && x[1] === q[1] ? 'on' : '', qLabel(x))).join('') + '</div>';
+    h += '<p class="hint">' + (q[0] < 0 ? 'Alerts come whenever things happen, day or night.' : 'Anything due between ' + ST.clock(q[0]) + ' and ' + ST.clock(q[1]) + ' waits, and comes together in one alert at ' + ST.clock(q[1], 30) + '.') + '</p>';
+    h += shead('On the home screen') + '<p class="hint">Small Town has a home-screen widget with the town’s date, weather and latest headline. Touch and hold an empty spot on the home screen, choose Widgets, then find Small Town. It keeps up with the town while the app is closed.</p>';
+    return h;
+  };
+  const settings1 = UI.settings;
+  UI.settings = (A) => ins(settings1(A), '<div class="shead"><span class="lbl">Text size', btn('go', 'notify', 'wide', 'What alerts are about, morning paper, quiet hours'));
   // A tile on More.
   const more0 = UI.more;
   UI.more = (A) => ins(more0(A), '</div>', btn('go', 'time', 'tile', '<span class="ti">' + svg('clock', 22) + '</span><span><span class="tv">Time</span><br><span class="sub">Skip ahead, what if</span></span>'), true);

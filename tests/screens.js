@@ -71,6 +71,21 @@ T.follow = T.live.slice(3, 8);
 if (ST.pack() !== before) { fails++; console.log('FAIL the almanac or What if? changed the town'); }
 [3, 9].forEach((hr) => draw('map earlier ' + hr, () => UI.map(A), () => { V.scrub = { day: T.day, hour: hr }; }));
 V.scrub = null;
+// Alerts: the settings screen, what would come, and the plan made on leaving (on a copy: the town is untouched).
+const before2 = ST.pack(), t0 = Date.UTC(2026, 11, 14, 15);
+[1, 7, 30].forEach((away) => {
+  const r = ST.TIME.plan({ t0: t0, away: away, alerts: true, off: {}, quiet: [22, 7], paper: 7, frames: true });
+  if (r.papers.length !== 3 || !r.frames.length || r.frames[0].at !== t0) { fails++; console.log('FAIL plan at away ' + away + ': ' + r.papers.length + ' papers, ' + r.frames.length + ' widget moments'); }
+  [].concat(r.alerts, r.papers).forEach((a) => { if (!a.title || !a.text || !a.open || BAD.test(a.title + a.text) || a.at <= t0) { fails++; console.log('FAIL plan item', JSON.stringify(a)); } });
+  r.frames.forEach((f) => { if (BAD.test(f.date + f.wx + f.head)) { fails++; console.log('FAIL widget moment', JSON.stringify(f)); } });
+  draw('notify planned ' + away, () => UI.notify(A), () => { V.plan = Object.assign(r, { k: T.day * 24 + Math.floor(T.min / 60) }); S.paper = 7; S.aoff = { crime: 1 }; S.quiet = [0, 6]; });
+});
+const all = ST.TIME.plan({ t0: t0, away: 30, alerts: true, off: {}, quiet: null, frames: false }), none = ST.TIME.plan({ t0: t0, away: 30, alerts: true, off: ST.TIME.GROUPS.reduce((o, g) => { o[g[0]] = 1; return o; }, {}), frames: false });
+if (none.alerts.length || all.alerts.some((a) => new Date(a.at).getMinutes() === 30 && /Overnight/.test(a.title))) { fails++; console.log('FAIL alert switches or quiet hours off'); }
+draw('notify empty', () => UI.notify(A), () => { V.plan = { alerts: [], papers: [], k: T.day * 24 + Math.floor(T.min / 60) }; S.paper = null; S.aoff = null; S.quiet = null; });
+draw('notify none', () => UI.notify(A), () => { V.plan = null; S.alerts = false; });
+S.alerts = true;
+if (ST.pack() !== before2 || ST.T !== T) { fails++; console.log('FAIL planning alerts changed the town'); }
 draw('guide list', () => UI.guide(A), () => { V.arg = null; });
 ST.GUIDE.forEach((c, i) => draw('guide ' + c[0], () => UI.guide(A), () => { V.arg = i; }));
 console.log(drawn + ' screens drawn.');

@@ -32,7 +32,7 @@ Script order (see `src/index.html`): palettes, data, sim1, sim2, sim3, sim4, vie
 | `src/screens3.js` | The in-app guide (`ST.GUIDE`, 25 chapters) and the one-time "New here?" card |
 | `src/app.js` | Settings `S`, view state `V`, the clock, the wheel, saving, the `ACT` map of every button action, alerts |
 | `src/style.css`, `src/palettes.js` | Orbit look; palettes copied from `SirBigSad/orbit-weather` |
-| `android/` | Thin shell: `MainActivity.java` (the `Native` bridge), `AlertReceiver.java`, manifest, gradle |
+| `android/` | Thin shell: `MainActivity.java` (the `Native` bridge), `AlertReceiver.java` (alerts and the morning paper), `TownWidget.java` (home-screen widget, `res/layout/widget.xml`), manifest, gradle |
 | `.github/workflows/build.yml` | Checks, builds and releases on every push to `main` |
 
 ## Rules that must hold
@@ -67,7 +67,7 @@ python3 tests/shots.py     # Playwright: every screen, the guide's buttons, both
 
 ## Android notes
 
-- Package `com.sirbigsad.smalltown`. Bridge methods: `Native.save`, `load`, `haptic`, `share`, `bars`, `schedule`, `notifAllowed`, `askNotif`. In a desktop browser the app falls back to localStorage (`smalltown.settings`, `smalltown.town`).
+- Package `com.sirbigsad.smalltown`. Bridge methods: `Native.save`, `load`, `haptic`, `share`, `bars`, `schedule`, `notifAllowed`, `askNotif`, `takeOpen` (what a tapped alert opens), `widget`, `widgetCount`. Alerts, the morning paper and the widget's moments are all planned on leaving by `ST.TIME.plan` (time.js) on a copy of the town. In a desktop browser the app falls back to localStorage (`smalltown.settings`, `smalltown.town`).
 - The signing keystore `android/release.p12` is committed on purpose, matching the owner's other Orbit apps, so every build installs over the last one. Do not replace it or updates will stop installing.
 
 ## What exists

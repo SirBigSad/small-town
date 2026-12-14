@@ -38,10 +38,14 @@ public class MainActivity extends Activity {
     static final String FILE = "town.json", BACKUP = "town.backup.json", FIRST = "town.first.json";
 
     private WebView web;
+    /** What a tapped alert asked the app to open, until the page takes it. */
+    private volatile String opened;
+    private boolean resumed;
 
     @SuppressLint({"SetJavaScriptEnabled", "AddJavascriptInterface"})
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
+        take(getIntent());
         getWindow().setStatusBarColor(BG);
         getWindow().setNavigationBarColor(BG);
         web = new WebView(this);
@@ -70,14 +74,29 @@ public class MainActivity extends Activity {
         web.loadUrl(ORIGIN + "/index.html");
     }
 
+    /** A tapped alert while the app is already running. If it is on screen, the page opens the story at once;
+     *  otherwise it does so when it comes back and has caught up. */
+    @Override protected void onNewIntent(Intent i) {
+        super.onNewIntent(i);
+        setIntent(i);
+        take(i);
+        if (resumed && web != null) web.evaluateJavascript("window.ST&&ST.APP&&ST.APP.opened&&ST.APP.opened()", null);
+    }
+
+    private void take(Intent i) {
+        if (i != null && i.hasExtra("open")) { opened = i.getStringExtra("open"); i.removeExtra("open"); }
+    }
+
     /** Leaving the app: the page saves the town when it is told it is hidden. */
     @Override protected void onPause() {
+        resumed = false;
         if (web != null) web.onPause();
         super.onPause();
     }
 
     @Override protected void onResume() {
         super.onResume();
+        resumed = true;
         if (web != null) web.onResume();
         AlertReceiver.clearShown(this);
     }
@@ -255,6 +274,14 @@ public class MainActivity extends Activity {
         }
 
         @JavascriptInterface public void testAlert() { AlertReceiver.test(MainActivity.this); }
+
+        /** What a tapped alert asked to open ("e:event:day", "p:person", "paper", "town"), once; or nothing. */
+        @JavascriptInterface public String takeOpen() { String o = opened; opened = null; return o == null ? "" : o; }
+
+        /** The home-screen widget's moments: {name, until, frames: [{at, date, wx, head}]}. Empty: no town. */
+        @JavascriptInterface public void widget(String json) { TownWidget.save(MainActivity.this, json); }
+
+        @JavascriptInterface public String widgetCount() { return String.valueOf(TownWidget.count(MainActivity.this)); }
 
         @JavascriptInterface public void haptic(String kind) { runOnUiThread(() -> vibrate(kind)); }
 

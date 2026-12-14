@@ -14,7 +14,8 @@ const PHONE = `window.Native = { files: {}, fail: false, planned: null,
   load() { return this.files.town || this.files.backup || ''; }, loadBackup() { return this.files.backup || ''; },
   stash() { this.files.old = this.files.town; delete this.files.town; delete this.files.backup; },
   saveFirst(j) { this.files.first = j; return 'ok'; }, loadFirst() { return this.files.first || ''; },
-  schedule(j) { this.planned = j; }, askNotif() {}, haptic() {}, bars() {}, keepAwake(v) { this.awake = v; } };
+  schedule(j) { this.planned = j; }, askNotif() {}, haptic() {}, bars() {}, keepAwake(v) { this.awake = v; },
+  wc: '0', widgetCount() { return this.wc; }, widget(j) { this.wid = j; }, open: '', takeOpen() { const o = this.open; this.open = ''; return o; } };
   window.__hidden = false; Object.defineProperty(document, 'hidden', { get: () => window.__hidden, configurable: true });`;
 let fails = 0;
 const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) fails++; };
@@ -89,6 +90,26 @@ const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) fails++
   ok(await ev(() => Native.awake === 'true' && ST.APP.S.awake === true), 'Keep the screen on asks the phone to stay awake');
   await act('awakeset');
   ok(await ev(() => Native.awake === 'false'), 'and turning it off lets the phone sleep');
+
+  // Alerts: leaving plans them (each says what a tap opens), the morning paper and the widget's moments.
+  await ev(() => { ST.APP.S.alerts = true; ST.APP.S.paper = 7; ST.APP.S.away = 30; ST.APP.S.aoff = null; Native.wc = '1'; ST.T.follow = ST.T.live.slice(0, 30); });
+  await ev(() => { window.__hidden = true; document.dispatchEvent(new Event('visibilitychange')); });
+  const pl = await ev(() => { const l = JSON.parse(Native.planned), w = JSON.parse(Native.wid), t = Date.now(); return { papers: l.filter((a) => a.ch === 'paper').length, opens: l.every((a) => a.open && a.at > t - 5000), ev: l.find((a) => /^e:/.test(a.open)), wname: w.name === ST.T.name, frames: w.frames.length }; });
+  ok(pl.papers === 3 && pl.opens && pl.wname && pl.frames > 1, 'leaving plans alerts with what they open, three morning papers and the widget (' + pl.frames + ' moments)');
+  // Tapping an alert, once its time has come, opens that story: the town caught up to it really has it.
+  if (pl.ev) {
+    await ev((a) => { Native.open = a.open; ST.APP.S.lastReal -= a.at - Date.now() + 120000; window.__hidden = false; document.dispatchEvent(new Event('visibilitychange')); }, pl.ev);
+    await pg.waitForFunction(() => !ST.APP.V.busy, null, { timeout: 60000 });
+    ok(await ev((a) => ST.APP.V.screen === 'event' && ST.APP.V.arg === +a.open.split(':')[1] && ST.T.ei[ST.APP.V.arg].d === +a.open.split(':')[2], pl.ev), 'tapping an alert opens the story it was about');
+  } else { ok(false, 'leaving planned an alert about an event'); await ev(() => { window.__hidden = false; document.dispatchEvent(new Event('visibilitychange')); }); }
+  await ev(() => { Native.open = 'paper'; ST.APP.opened(); });
+  ok(await ev(() => ST.APP.V.screen === 'paper' && ST.APP.V.pr === 'day'), 'the morning paper opens the Paper');
+  await ev(() => { ST.APP.S.away = 1; ST.APP.V.away = null; });
+  await act('go', 'notify'); await act('aoff', 'crime'); await act('planpeek');
+  ok(await ev(() => ST.APP.S.aoff.crime === 1 && /If you left now/i.test(document.querySelector('#screen').innerText)), 'the Alerts screen switches kinds of alert off and says what would come');
+  await act('aoff', 'crime'); await act('paperat', 'off');
+  await ev(() => { Native.wc = '0'; ST.APP.S.alerts = false; });
+  await act('wheel', 'town');
 
   // The almanac and What if? look ahead on a copy: the town itself is untouched.
   await ev(() => { ST.T.follow = ST.T.live.slice(0, 30); });

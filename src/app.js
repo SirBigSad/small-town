@@ -237,7 +237,7 @@
     awake(false);
     T.min = d.getHours() * 60 + d.getMinutes();
     V.busy = false; S.lastReal = Date.now(); S.seen = null; S.paused = false; V.away = null; V.awayRead = false; V.brokenSave = false; lastTick = Date.now();
-    ['pq', 'q', 'pf', 'ps', 'mf', 'mz', 'mzBack', 'mapScroll', 'pr', 'range', 'more', 'talk', 'wi', 'scrub'].forEach((k) => { V[k] = null; }); V.mapReset = 1; S.clk = 0; alm = null;
+    ['pq', 'q', 'pf', 'ps', 'mf', 'mz', 'mzBack', 'mapScroll', 'pr', 'range', 'more', 'talk', 'wi', 'scrub', 'plan'].forEach((k) => { V[k] = null; }); V.mapReset = 1; S.clk = 0; alm = null;
     saveSettings(); saveTown(); haptic('heavy'); tab('town'); toast(msg);
   }
   // Found a town. With a seed and a start day, the same town comes out again exactly as it first was.
@@ -452,9 +452,14 @@
     reset2: (a) => { const T = ST.T, name = T.name; closeSheet(); if (a === 'rewind') rewind(); else found(name); },
     tie: (a) => { const x = String(a).split(':'); openSheet(UI.tieSheet(A, ST.P(+x[0]), ST.P(+x[1]))); },
     today: () => { V.range = 'day'; tab('catch'); },
-    alerts: () => { S.alerts = !S.alerts; saveSettings(); if (S.alerts) { try { if (window.Native && Native.askNotif) Native.askNotif(); else toast('Alerts only work in the installed app.'); } catch (e) { /* none */ } } draw(false); },
+    alerts: () => { S.alerts = !S.alerts; V.plan = null; saveSettings(); if (S.alerts) { try { if (window.Native && Native.askNotif) Native.askNotif(); else toast('Alerts only work in the installed app.'); } catch (e) { /* none */ } } draw(false); },
     alertset: () => { try { if (window.Native && Native.openNotifSettings) Native.openNotifSettings(); } catch (e) { /* none */ } },
     alerttest: () => { try { if (window.Native && Native.testAlert) { Native.testAlert(); toast('A test alert is on its way. Leave the app and it should arrive in about ten seconds.'); } else toast('Alerts only work in the installed app.'); } catch (e) { toast('Alerts only work in the installed app.'); } },
+    // ---- alerts: what they are about, quiet hours, the morning paper, and what would come
+    aoff: (a) => { S.aoff = Object.assign({}, S.aoff); if (S.aoff[a]) delete S.aoff[a]; else S.aoff[a] = 1; V.plan = null; saveSettings(); draw(false); },
+    quiet: (a) => { S.quiet = ST.TIME.QUIET[+a] || ST.TIME.QUIET[0]; V.plan = null; saveSettings(); draw(false); },
+    paperat: (a) => { S.paper = a === 'off' ? null : +a; V.plan = null; saveSettings(); if (S.paper != null) { try { if (window.Native && Native.askNotif) Native.askNotif(); else toast('The morning paper only comes in the installed app.'); } catch (e) { /* none */ } } draw(false); },
+    planpeek: () => { const n = now(); V.plan = Object.assign(A.plan(Date.now(), false), { k: n.day * 24 + n.hour }); draw(false); },
     alertson: () => { S.alerts = true; saveSettings(); closeSheet(); try { if (window.Native && Native.askNotif) Native.askNotif(); } catch (e) { /* none */ } toast('Alerts are on.'); },
     alertsoff: () => { S.alerts = false; saveSettings(); closeSheet(); }, event: (a) => go('event', +a), hh: (a) => go('hh', +a), family: (a) => go('family', a), year: (a) => go('year', +a),
     tab: (a) => { V.tab = a; draw(false); screenEl.scrollTop = Math.min(screenEl.scrollTop, 150); },
@@ -484,7 +489,7 @@
     rename: () => { const v = ($('#tname').value || '').trim(); if (v.length < 2) { toast('Give the town a name first.'); return; } const old = ST.T.name, w0 = old.split(' ')[0], w1 = v.split(' ')[0]; ST.T.L.forEach((l) => { if (l.n === old + ' School') l.n = v + ' School'; else if (l.n === w0 + ' Mill') l.n = w1 + ' Mill'; }); ST.T.name = v; unsaved = true; saveTown(); toast('The town is now called ' + v + '.'); draw(false); },
     sharepaper: () => { const n = now(), evs = ST.news(n.day - 6, n.day, n, 2).slice(0, 10); const text = 'The ' + ST.T.name.split(' ')[0] + ' Ledger, ' + ST.dateStr(n.day) + '\n\n' + (evs.length ? evs.map((e) => '• ' + ST.text(e)).join('\n') : 'A quiet week.'); try { if (window.Native && Native.share) Native.share(text); else if (navigator.share) navigator.share({ text: text }); else toast('Sharing isn’t available here.'); } catch (e) { toast('Sharing isn’t available here.'); } },
     newtown: () => openSheet('<h2>Start a new town?</h2><p class="ctext">' + esc(ST.T.name) + ' and everyone in it will be gone for good. This can’t be undone.</p><button type="button" class="wide danger" data-act="newtown2">Yes, start over</button><button type="button" class="wide" data-act="closesheet">Keep ' + esc(ST.T.name) + '</button>'),
-    newtown2: () => { closeSheet(); if (ST.T) { saveTown(); V.oldName = ST.T.name; } S.clk = null; clearAlerts(); ST.T = null; V.stack = []; V.screen = 'welcome'; V.away = null; V.awayRead = false; themeKey = ''; draw(true); },
+    newtown2: () => { closeSheet(); if (ST.T) { saveTown(); V.oldName = ST.T.name; } S.clk = null; clearAlerts(); widgetClear(); ST.T = null; V.stack = []; V.screen = 'welcome'; V.away = null; V.awayRead = false; themeKey = ''; draw(true); },
     keepold: () => { if (loadTown() !== 'ok') { V.oldName = null; draw(true); return; } syncClock(); V.oldName = null; V.screen = 'town'; themeKey = ''; catchUp(() => draw(true)); },
     found: () => { const v = ($('#tname').value || '').trim() || 'Harlow Creek'; haptic('click'); V.oldName = null; found(v); },
     closesheet: () => closeSheet(),
@@ -530,39 +535,27 @@
   // so running a copy forward shows exactly what catching up will find. Those moments become phone alerts.
   function planAlerts() {
     if (!window.Native || !Native.schedule) return;
-    const out = [];
-    if (S.alerts && !S.paused && ST.T.follow) {
-      const real = ST.T, realC = ST.C, t0 = Date.now();
-      try {
-        const T = ST.unpack(ST.pack()), day0 = T.day, min0 = T.min || 0, fol = T.follow, days = Math.min(90, Math.ceil(3 * S.away));
-        const take = (e) => {
-          const mine = e.w.filter((id) => fol.indexOf(id) >= 0);
-          if (!(mine.length && e.m >= 2) && e.m < 4) return;
-          const mins = (e.d - day0) * 1440 + e.h * 60 - min0; if (mins <= 1) return;
-          let at = t0 + mins / S.away * 60000; if (at - t0 > 3 * 86400000) return;
-          const d = new Date(at), night = d.getHours() >= 22 || d.getHours() < 7;
-          if (night) { if (d.getHours() >= 22) d.setDate(d.getDate() + 1); d.setHours(7, 30, 0, 0); at = d.getTime(); }
-          // The title names a followed person only when the alert is really about them.
-          const text = ST.text(e), who = mine.map(ST.P).find((p) => text.indexOf(p.fn) >= 0);
-          out.push({ at: at, title: who ? ST.full(who) : T.name, text: text, night: night });
-        };
-        T.E.forEach((e) => { if (e.d === day0) take(e); });
-        for (let i = 0; i < days; i++) { ST.stepDay(); const d = T.day; for (let j = T.E.length - 1; j >= 0 && T.E[j].d === d; j--) take(T.E[j]); }
-      } catch (e) { /* no alerts this time */ }
-      ST.T = real; ST.C = realC;
-    }
-    out.sort((a, b) => a.at - b.at);
-    // Everything that happened overnight comes as one alert at 7:30, not a pile of them.
-    const list = [], morning = {};
-    out.forEach((a) => {
-      if (!a.night) { list.push({ at: a.at, title: a.title, text: a.text }); return; }
-      const m = morning[a.at] || (morning[a.at] = { at: a.at, title: a.title, text: '', n: 0, lines: [] });
-      if (!m.n) list.push(m); m.n++; m.lines.push(a.text);
-    });
-    list.forEach((m) => { if (m.lines) { if (m.n > 1) m.title = 'Overnight in ' + ST.T.name; m.text = m.lines.slice(0, 5).join('\n') + (m.n > 5 ? '\nAnd ' + (m.n - 5) + ' more.' : ''); delete m.lines; delete m.n; } });
-    list.sort((a, b) => a.at - b.at);
-    try { Native.schedule(JSON.stringify(list.slice(0, 10))); } catch (e) { /* older shell */ }
+    const r = A.plan(Date.now(), widgets() > 0);
+    try { Native.schedule(JSON.stringify(r.alerts.concat(r.papers))); } catch (e) { /* older shell */ }
+    if (widgets() > 0) try { Native.widget(JSON.stringify({ name: ST.T.name, until: Date.now() + (S.paused ? 365 : 3) * 86400000, frames: r.frames })); } catch (e) { /* older shell */ }
   }
+  // How many Small Town widgets are on the home screen (none in older versions of the app).
+  const widgets = () => { try { return window.Native && Native.widgetCount ? +Native.widgetCount() || 0 : 0; } catch (e) { return 0; } };
+  // What the phone will be told if the app is closed at real time `t0`: alerts, the morning papers and the widget's moments.
+  A.plan = (t0, frames) => ST.TIME.plan({ t0: t0, away: S.away, paused: S.paused, alerts: !!S.alerts, off: S.aoff || {}, quiet: S.quiet || ST.TIME.QUIET[0], paper: S.paper != null ? S.paper : null, frames: !!frames });
+  // A tapped alert opens what it was about, once the town has caught up to it: 'e:<event>:<day>', 'p:<person>', 'paper' or 'town'.
+  function opened() {
+    let o = ''; try { if (window.Native && Native.takeOpen) o = Native.takeOpen() || ''; } catch (e) { /* older shell */ }
+    if (!o || !ST.T || V.busy) return;
+    const x = o.split(':'), T = ST.T;
+    if (x[0] === 'e') { const e = T.ei[+x[1]]; tab('town'); if (e && e.d === +x[2] && (e.d < T.day || e.h * 60 <= T.min + 60)) go('event', e.i); else toast('That hasn’t happened yet in ' + T.name + '.'); }
+    else if (x[0] === 'p') { tab('town'); if (T.P[+x[1]]) go('person', +x[1]); }
+    else if (x[0] === 'paper') { V.pr = 'day'; tab('paper'); }
+    else tab('town');
+  }
+  A.opened = () => opened();
+  // The widget, when there is no town to show.
+  function widgetClear() { try { if (window.Native && Native.widget && widgets() > 0) Native.widget(''); } catch (e) { /* older shell */ } }
   function leaving() {
     if (!ST.T || V.busy) return;
     if (LP.on) { LP.on = false; awake(false); }
@@ -572,7 +565,7 @@
   }
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) leaving();
-    else if (ST.T && !V.busy) { lastTick = Date.now(); clearAlerts(); catchUp(() => { wheelEl.dataset.key = ''; if (!talkGone()) draw(false); }); }
+    else if (ST.T && !V.busy) { lastTick = Date.now(); clearAlerts(); catchUp(() => { wheelEl.dataset.key = ''; if (!talkGone()) draw(false); opened(); }); }
   });
   window.addEventListener('pagehide', leaving);
   window.addEventListener('resize', () => { themeKey = ''; applyTheme(); });
@@ -589,6 +582,6 @@
   if (got === 'ok') {
     syncClock(); if (ST.T.min == null) ST.T.min = 720; V.screen = 'town';
     if (S.saveFail) toast('The last time, the town couldn’t be saved. It is back where it was last saved.');
-    catchUp(() => { draw(true); setTimeout(prepareFirst, 4000); });
-  } else { V.brokenSave = got === 'broken'; clearAlerts(); draw(true); }
+    catchUp(() => { draw(true); opened(); setTimeout(prepareFirst, 4000); });
+  } else { V.brokenSave = got === 'broken'; clearAlerts(); widgetClear(); try { if (window.Native && Native.takeOpen) Native.takeOpen(); } catch (e) { /* older shell */ } draw(true); }
 })();

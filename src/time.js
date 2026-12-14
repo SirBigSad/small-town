@@ -19,15 +19,15 @@
     return best;
   };
 
-  // A copy of the town run `days` ahead. `take(e, T)` sees every event of the copy from today on.
-  // The real town is put back whatever happens.
-  TIME.peek = (days, take) => {
+  // A copy of the town run `days` ahead. `take(e, T)` sees every event of the copy from today on,
+  // and `day(T)`, if given, is told when each new day has been run. The real town is put back whatever happens.
+  TIME.peek = (days, take, day) => {
     const real = ST.T, realC = ST.C, coarse = ST.coarse;
     try {
       ST.coarse = false;
       const T = ST.unpack(ST.pack()), d0 = T.day;
       T.E.forEach((e) => { if (e.d === d0) take(e, T); });
-      for (let i = 0; i < days; i++) { ST.stepDay(); const d = T.day, first = []; for (let j = T.E.length - 1; j >= 0 && T.E[j].d === d; j--) first.push(T.E[j]); first.reverse().forEach((e) => take(e, T)); }
+      for (let i = 0; i < days; i++) { ST.stepDay(); const d = T.day, first = []; for (let j = T.E.length - 1; j >= 0 && T.E[j].d === d; j--) first.push(T.E[j]); first.reverse().forEach((e) => take(e, T)); if (day) day(T); }
       return true;
     } catch (e) { if (typeof console !== 'undefined') console.error(e); return false; } finally { ST.T = real; ST.C = realC; ST.coarse = coarse; }
   };
@@ -50,6 +50,109 @@
     const T = ST.T;
     for (let i = T.E.length - 1; i >= 0 && T.E[i].d >= f.e.d; i--) { const e = T.E[i]; if (e.d === f.e.d && e.k === f.e.k && e.w[0] === f.e.w[0]) return e; }
     return null;
+  };
+
+  // ---------- what the phone is told before the app is closed ----------
+  // Alerts for the people you follow, the morning paper and the home-screen widget all come from one copy of the town
+  // run ahead (the town's dice are saved with it, so the copy finds exactly what catching up will find).
+  // What alerts can be about. Each can be switched off in the app (S.aoff); a missing switch means on.
+  TIME.GROUPS = [['life', 'Births, deaths and illness'], ['love', 'Love and gossip'], ['work', 'Work, money and school'], ['crime', 'Crime and trouble'], ['council', 'The council'], ['town', 'Big news for the whole town'], ['mile', 'Milestones']];
+  TIME.QUIET = [[22, 7], [23, 8], [21, 7], [0, 6], [-1, -1]];
+  const COUNCIL = { vote: 1, seat: 1, mayor: 1, announce: 1, election: 1, budget: 1, cuts: 1, bypassprop: 1, bypassbuilt: 1, bypasscancel: 1, mergeplan: 1, mergeoff: 1, brokeword: 1 };
+  TIME.group = (e) => {
+    if (COUNCIL[e.k]) return 'council';
+    const c = ST.cat(e);
+    return c === 'family' || c === 'loss' ? 'life' : c === 'love' || c === 'gossip' ? 'love' : c === 'work' || c === 'money' || c === 'school' ? 'work' : c === 'trouble' ? 'crime' : 'other';
+  };
+  // Small moments that still matter to the people you follow.
+  const ROUND = { 18: 1, 21: 1, 30: 1, 40: 1, 50: 1, 60: 1, 65: 1, 70: 1, 75: 1, 80: 1, 85: 1, 90: 1, 95: 1, 100: 1, 101: 1, 102: 1, 103: 1, 104: 1, 105: 1 };
+  const MILE = { hired: 'A first job', movedout: 'A place of their own' };
+  const firstJob = (T, e) => { for (let i = T.E.length - 1; i >= 0; i--) { const x = T.E[i]; if (x.i < e.i && (x.k === 'hired' || x.k === 'retired' || x.k === 'promoted') && x.w[0] === e.w[0]) return false; } return ST.age(ST.P(e.w[0]), e.d) <= 30; };
+  // Why an alert would be sent for this event, or null. { who: the followed person it is about, pre: words before the event }
+  TIME.alertFor = (e, T, fol, off) => {
+    off = off || {};
+    const g = TIME.group(e); if (off[g]) return null;
+    const mine = e.w.filter((id) => fol.indexOf(id) >= 0);
+    if (mine.length && e.m >= 2) { const text = ST.text(e), who = mine.map(ST.P).find((p) => text.indexOf(p.fn) >= 0); return { who: who || null, pre: '' }; }
+    if (!off.mile) {
+      if (mine.length && MILE[e.k] && (e.k !== 'hired' || firstJob(T, e))) return { who: ST.P(mine[0]), pre: MILE[e.k] + ' for ' + ST.P(mine[0]).fn + '. ', mile: 1 };
+      if (e.k === 'birth') { const kid = ST.P(e.w[0]), g2 = kid ? ST.grands(kid).filter((id) => fol.indexOf(id) >= 0 && e.w.indexOf(id) < 0) : []; if (g2.length) { const gp = ST.P(g2[0]); return { who: gp, pre: 'A grandchild for ' + gp.fn + '. ', mile: 1 }; } }
+    }
+    if (!mine.length && e.m >= 4 && !off.town && ST.printable(e)) return { who: null, pre: '' };
+    return null;
+  };
+  const quiet = (q, d) => q && q[0] !== q[1] && (q[0] > q[1] ? d.getHours() >= q[0] || d.getHours() < q[1] : d.getHours() >= q[0] && d.getHours() < q[1]);
+  // o: { t0: real time now (ms), away: town minutes per real minute, paused, alerts: true to plan them, off: switched-off groups,
+  //      quiet: [from hour, to hour] or null, paper: the hour of the morning paper or null, frames: true for the widget }
+  // Answers { alerts: [{ at, title, text, open }], papers: [...same, ch: 'paper'], frames: [{ at, date, wx, head }] }.
+  TIME.plan = (o) => {
+    const R = ST.T, t0 = o.t0, away = o.away || 1, day0 = R.day, min0 = R.min || 0, fol = (R.follow || []).slice(), word = R.name.split(' ')[0];
+    const atOf = (d, h) => t0 + ((d - day0) * 1440 + h * 60 - min0) / away * 60000, end = t0 + 3 * 86400000;
+    const dayAt = (at) => day0 + Math.floor((min0 + (at - t0) / 60000 * away) / 1440);
+    const out = { alerts: [], papers: [], frames: [] }, raw = [], news = [];
+    const days = o.paused ? 0 : Math.min(90, Math.ceil(3 * away));
+    const want = { alerts: o.alerts && !o.paused && (fol.length || !(o.off || {}).town), paper: o.paper != null && !o.paused, frames: !!o.frames };
+    if (!want.alerts && !want.paper && !want.frames) return out;
+    // What the paper and the widget can print, with when it happens in real time.
+    const note = (e, at) => { if (e.m >= 2 && ST.printable(e)) news.push({ at: at, i: e.i, d: e.d, m: e.m, mine: has(e, fol), text: ST.text(e) }); };
+    const back = Math.max(7, Math.ceil(away) + 1);
+    for (let i = R.E.length - 1; i >= 0 && R.E[i].d >= day0 - back; i--) if (R.E[i].d < day0) note(R.E[i], atOf(R.E[i].d, R.E[i].h));
+    const wxOf = (T) => 'High ' + T.wx.hi + '° · ' + ({ clear: 'clear', cloud: 'cloudy', rain: 'rain', snow: 'snow', storm: 'storms', fog: 'fog' }[T.wx.k] || T.wx.k);
+    let wx0 = wxOf(R);
+    const dayFrames = [{ at: t0, d: day0, wx: wx0 }];
+    TIME.peek(days, (e, T) => {
+      const at = atOf(e.d, e.h);
+      note(e, at);
+      if (!want.alerts || at - t0 <= 60000 || at > end) return;
+      const why = TIME.alertFor(e, T, fol, o.off); if (!why) return;
+      raw.push({ at: at, title: why.who ? ST.full(why.who) : R.name, text: why.pre + ST.text(e), open: 'e:' + e.i + ':' + e.d });
+    }, (T) => {
+      const at = atOf(T.day, 0); if (at <= end) dayFrames.push({ at: Math.max(t0, at), d: T.day, wx: wxOf(T) });
+      // Round birthdays of the people you follow are milestones too.
+      if (want.alerts && !(o.off || {}).mile && atOf(T.day, 9) <= end) fol.forEach((id) => { const p = ST.P(id), a = ST.age(p, T.day); if (ST.here(p) && a > ST.age(p, T.day - 1) && ROUND[a]) raw.push({ at: atOf(T.day, 9), title: ST.full(p), text: ST.full(p) + ' turns ' + a + ' today.', open: 'p:' + id }); });
+    });
+    // Alerts: anything due in the quiet hours waits until half an hour after they end, and comes as one alert.
+    raw.sort((a, b) => a.at - b.at);
+    const q = o.quiet && o.quiet[0] >= 0 ? o.quiet : null, morning = {};
+    raw.forEach((a) => {
+      const d = new Date(a.at);
+      if (!quiet(q, d)) { out.alerts.push(a); return; }
+      const w = new Date(a.at); w.setHours(q[1], 30, 0, 0); if (w.getTime() <= a.at) w.setDate(w.getDate() + 1);
+      const k = w.getTime(), m = morning[k] || (morning[k] = { at: k, title: a.title, text: '', open: a.open, n: 0, lines: [] });
+      if (!m.n) out.alerts.push(m); m.n++; m.lines.push(a.text);
+    });
+    out.alerts.forEach((m) => { if (m.lines) { if (m.n > 1) { m.title = 'Overnight in ' + R.name; m.open = 'town'; } m.text = m.lines.slice(0, 5).join('\n') + (m.n > 5 ? '\nAnd ' + (m.n - 5) + ' more.' : ''); delete m.lines; delete m.n; } });
+    out.alerts.sort((a, b) => a.at - b.at); out.alerts = out.alerts.filter((a) => a.at <= end + 86400000).slice(0, 10);
+    // The morning paper: once a day at the hour picked, with the biggest news of the last day.
+    if (want.paper) {
+      const p = new Date(t0); p.setHours(o.paper, 0, 0, 0); if (p.getTime() <= t0 + 60000) p.setDate(p.getDate() + 1);
+      for (let k = 0; k < 3 && p.getTime() <= end; k++, p.setDate(p.getDate() + 1)) {
+        const at = p.getTime(), got = news.filter((n) => n.at <= at && n.at > at - 86400000).sort((a, b) => (b.mine ? 1 : 0) - (a.mine ? 1 : 0) || b.m - a.m || a.i - b.i);
+        const d = Math.max(day0, dayAt(at)), f = dayFrames.filter((x) => x.d <= d).pop();
+        out.papers.push({ at: at, title: 'The ' + word + ' Ledger · ' + ST.dateStr(d), text: (got.length ? got.slice(0, 4).map((n) => '• ' + n.text).join('\n') : 'A quiet day. Nothing made the front page.') + (f ? '\nWeather: ' + f.wx + '.' : ''), open: 'paper', ch: 'paper' });
+      }
+    }
+    // The widget: the town's date, weather and latest headline, as they will be at each moment.
+    if (want.frames) {
+      const heads = news.filter((n) => n.m >= 3 || n.mine), early = news.filter((n) => n.at <= t0).sort((a, b) => b.at - a.at || b.i - a.i)[0];
+      if (!heads.some((n) => n.at <= t0)) {
+        let e0 = early;
+        for (let i = R.E.length - 1; !e0 && i >= 0 && i > R.E.length - 5000; i--) { const e = R.E[i]; if (e.m >= 2 && ST.printable(e) && atOf(e.d, e.h) <= t0) e0 = { at: atOf(e.d, e.h), i: e.i, m: e.m, text: ST.text(e) }; }
+        if (e0) heads.push(e0);
+      }
+      heads.sort((a, b) => a.at - b.at || a.i - b.i);
+      const marks = dayFrames.map((f) => f.at).concat(heads.filter((n) => n.at > t0 && n.at <= end).map((n) => n.at)).sort((a, b) => a - b);
+      let last = null;
+      marks.forEach((at) => {
+        let f = dayFrames[0]; for (let j = 0; j < dayFrames.length && dayFrames[j].at <= at; j++) f = dayFrames[j];
+        let h = null; for (let j = 0; j < heads.length && heads[j].at <= at; j++) h = heads[j];
+        const fr = { at: at, date: ST.dateStr(f.d, true), wx: f.wx, head: h ? h.text : '' };
+        if (last && last.date === fr.date && last.head === fr.head) return;
+        out.frames.push(fr); last = fr;
+      });
+      out.frames = out.frames.slice(0, 150);
+    }
+    return out;
   };
 
   // ---------- What if? ----------
