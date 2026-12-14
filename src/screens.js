@@ -58,7 +58,7 @@
   // Puts a small "?" at the end of the line above the screen's title, so the title keeps its room.
   UI.withHelp = (A, html) => {
     const n = UI.helpFor(A), h0 = n == null ? -1 : html.indexOf('<div class="head">'), i = h0 >= 0 || n == null ? h0 : html.indexOf('<div class="mast">'), j = i < 0 ? -1 : html.indexOf('<div class="eye"', i), k = j < 0 ? -1 : html.indexOf('</div>', j); if (k < 0) return html;
-    return html.slice(0, j) + '<div class="eyer">' + html.slice(j, k + 6) + btn('guide', n, 'q', '?', 'How this screen works') + '</div>' + html.slice(k + 6);
+    return html.slice(0, j) + '<div class="eyer">' + html.slice(j, k + 6) + btn('ghelp', n, 'q', '?', 'How this screen works') + '</div>' + html.slice(k + 6);
   };
 
   UI.span = (hrs) => (hrs < 48 ? hrs + (hrs === 1 ? ' hour' : ' hours') : hrs < 24 * 60 ? Math.round(hrs / 24) + ' days' : hrs < 24 * 700 ? Math.round(hrs / 24 / 30) + ' months' : Math.round(hrs / 24 / 365 * 10) / 10 + ' years');
@@ -178,7 +178,7 @@
     const T = ST.T, now = A.now(), V = A.V, p = P(+V.arg); if (!p) return head('People', 'Nobody', null, true);
     const tab = V.tab || 'now', a = ST.age(p, now.day), gone = p.d || p.aw, h0 = HH(p), snap = ST.snapshot(now), w = snap.where[p.id];
     const fol = T.follow.indexOf(p.id) >= 0, mood = ST.moodOf(p);
-    let h = head((p.d ? ST.year(p.b) + ' to ' + ST.year(p.d) : 'Age ' + a) + ' · ' + ST.originLine(p), ST.nameOf(p), btn('follow', p.id, 'pill' + (fol ? ' solid' : ''), fol ? 'Following' : 'Follow'), true, ST.nameOf(p).length > 15);
+    let h = head((p.d ? ST.year(p.b) + ' to ' + ST.year(p.d) : 'Age ' + a) + ' · ' + ST.originLine(p).replace(/^A founding/, 'Founding'), ST.nameOf(p), btn('follow', p.id, 'pill' + (fol ? ' solid' : ''), fol ? 'Following' : 'Follow'), true, ST.nameOf(p).length > 15);
     const q = gone ? '' : ST.quote(p);
     h += '<div class="who"><div class="ringav' + (gone ? ' gone' : '') + '" style="' + (gone ? '' : 'border-color:' + moodCol(mood.score) + ';color:' + moodCol(mood.score) + ';box-shadow:0 0 0 6px ' + (mood.score > 56 ? 'rgba(95,212,176,.12)' : 'rgba(255,110,114,.12)')) + '">' + esc(ini(p)) + '</div><div class="whob"><div class="ctext">' + esc(ST.jobLine(p)) + (p.ln !== p.bn ? ' · born ' + esc(p.bn) + (ST.nameTrail(p).length > 2 ? ', later ' + (p.sex === 'f' ? 'Mrs. ' : 'Mr. ') + esc(ST.nameTrail(p).slice(-2)[0].ln) : '') : '') + '</div>' + (q ? '<div class="quote">“' + esc(q) + '”</div>' : p.d ? '<div class="quote">' + linked(ST.text(T.ei[p.dEv] || { k: '' }, LINK)).replace(/^death$/, 'Died away from here.') + '</div>' : '<div class="quote">' + (p.awEv && T.ei[p.awEv] ? textL(T.ei[p.awEv]) : esc(ST.awayLine(p))) + '</div>') + '</div></div>';
     h += '<div class="seg five">' + [['now', gone ? 'About' : 'Now'], ['life', 'Life'], ['ties', 'People'], ['mind', 'Mind'], ['fam', 'Family']].map((x) => btn('tab', x[0], tab === x[0] ? 'on' : '', x[1])).join('') + '</div>';

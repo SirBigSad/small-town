@@ -176,7 +176,7 @@ if (ST.pack() !== before2 || ST.T !== T) { fails++; console.log('FAIL planning a
     search: null, notes: null, diary: adult.id, groups: null, legends: null, milford: null, weather: null, coming: null, secrets: null, threads: null, biz: null, families: null, records: null, recap: null, history: diner.i };
   Object.keys(help).forEach((k) => {
     V.screen = k; V.arg = help[k]; V.tab = 'now'; let h = ''; try { h = UI.withHelp(A, UI[k](A)); } catch (e) { h = String(e); }
-    const m = /data-act="guide" data-arg="(\d+)"/.exec(h);
+    const m = /data-act="ghelp" data-arg="(\d+)"/.exec(h);
     if (!m || !ST.GUIDE[+m[1]] || h.indexOf('<div class="eyer">') < 0) { fails++; console.log('FAIL no "?" on the ' + k + ' screen'); }
   });
   V.screen = 'person'; V.arg = adult.id; V.tab = 'ties'; if (ST.GUIDE[UI.helpFor(A)][0] !== 'Between two people') { fails++; console.log('FAIL the "?" on a person’s People tab'); }
@@ -201,9 +201,15 @@ if (ST.pack() !== before2 || ST.T !== T) { fails++; console.log('FAIL planning a
   if (!ws.length) { fails++; console.log('FAIL nobody to watch for a new player'); }
   ws.forEach((w) => { if (!w.why || BAD.test(w.why) || !ST.here(P(w.id))) { fails++; console.log('FAIL who to watch', JSON.stringify(w)); } });
   if (new Set(ws.map((w) => w.id)).size !== ws.length) { fails++; console.log('FAIL who to watch names someone twice'); }
+  if (UI.town(A).indexOf('Who to watch') >= 0) { fails++; console.log('FAIL an older save is shown Who to watch'); }
+  S.w2wNew = T.seed + ':' + T.start;
   draw('town, who to watch', () => UI.town(A)); if (UI.town(A).indexOf('Who to watch') < 0) { fails++; console.log('FAIL the Town screen has no Who to watch for a new player'); }
   S.w2w = T.seed + ':' + T.start; if (UI.town(A).indexOf('Who to watch') >= 0) { fails++; console.log('FAIL Done does not put Who to watch away'); } delete S.w2w;
-  T.follow = fol0;
+  T.follow = fol0; delete S.w2wNew;
+  // A trait or circle word matches only at the start of a word: a short name is not swamped, and 'religious' is not 'Not religious'.
+  ['ed', 'al', 'dee'].forEach((q) => { const r = ST.search(q, now(), 200), w = r.people.filter((p) => r.why[p.id] && !/^Known as /.test(r.why[p.id])); if (w.length) { fails++; console.log('FAIL "' + q + '" finds ' + w.length + ' people by ' + r.why[w[0].id]); } });
+  { const r = ST.search('religious', now(), 200); if (r.people.some((p) => r.why[p.id] === 'Not religious')) { fails++; console.log('FAIL "religious" finds people who are not religious'); } }
+  if (!ST.search('not religious', now(), 200).people.some((p) => ST.traitWords(p).indexOf('Not religious') >= 0) && live.some((p) => ST.traitWords(p).indexOf('Not religious') >= 0)) { fails++; console.log('FAIL "not religious" finds nobody'); }
   draw('notes, empty', () => UI.notes(A));
   const ev1 = T.E.filter((e) => e.m >= 2 && ST.visible(e, now())).slice(-3);
   T.notes = {}; T.notes[adult.id] = { t: 'Owes <Ruth> $40 & "never" pays', d: T.day }; if (dead) T.notes[dead.id] = { t: 'x'.repeat(400), d: T.day - 3 }; T.pins = ev1.map((e) => e.i).concat([999999999]);

@@ -714,9 +714,21 @@
   // Events stop at `cap` (60 unless more are asked for), newest first.
   // Plainer words people type for the trait words on a person's page.
   const SEARCHW = { kind: ['Generous'], generous: ['Generous'], mean: ['Cold'], shy: ['Keeps to themself'], quiet: ['Keeps to themself'], friendly: ['Outgoing'], angry: ['Hot-headed'], temper: ['Hot-headed'], calm: ['Even-tempered'],
-    stubborn: ['Traditional', 'Hot-headed'], 'old-fashioned': ['Traditional'], lazy: ['Content'], driven: ['Ambitious'], liar: ['Slippery'], dishonest: ['Slippery'], gossip: ['Nosy'], nervous: ['Anxious'], worried: ['Anxious', 'A worrier'],
-    religious: ['Devout'], smart: ['Sharp'], clever: ['Sharp'], funny: ['Dry sense of humor', 'Cheerful'], happy: ['Cheerful', 'Content'] };
+    'old-fashioned': ['Traditional'], driven: ['Ambitious'], liar: ['Slippery'], dishonest: ['Slippery'], gossip: ['Nosy'], nervous: ['Anxious'], worried: ['Anxious', 'A worrier'],
+    religious: ['Devout'], smart: ['Sharp'], clever: ['Sharp'], funny: ['Dry sense of humor', 'Cheerful'], happy: ['Cheerful'] };
   ST.SEARCHW = SEARCHW;
+  // A trait, voice or circle word matches only at the start of one of its words: a whole word from 3 letters, the start
+  // of a word from 4. So 'Ed' does not find everyone 'Hot-headed', and 'religious' does not find 'Not religious'.
+  const wordHit = (w, s) => {
+    if (s.length < 3) return false; const l = w.toLowerCase(), ws = l.split(/[^a-z']+/).filter(Boolean);
+    if (/^not /.test(l) && !/(^|\s)not\b/.test(s)) return false;
+    if (l === s || ws.indexOf(s) >= 0) return true;
+    if (s.length < 4) return false;
+    if (l.indexOf(s) === 0) return true;
+    for (let i = 1; i < l.length; i++) if (!/[a-z']/.test(l[i - 1]) && l.indexOf(s, i) === i) return true;
+    return false;
+  };
+  ST.wordHit = wordHit;
   ST.search = (q, now, cap) => {
     const T = ST.T, s = String(q || '').toLowerCase().trim(), out = { people: [], places: [], events: [], cap: Math.max(60, cap || 0) }; if (s.length < 2) return out;
     // People by name, nickname, job, the way they are (a trait word, or a plainer word for one), their circles, and your own notes.
@@ -725,9 +737,9 @@
       if ((p.fn + ' ' + p.ln + ' ' + p.bn).toLowerCase().indexOf(s) >= 0) { out.people.push(p); return; }
       if (p.nk && p.nk.toLowerCase().indexOf(s) >= 0) { out.people.push(p); out.why[p.id] = 'Known as ' + p.nk; return; }
       if (p.job && here(p) && p.job.role.toLowerCase().indexOf(s) >= 0) { out.people.push(p); return; }
-      const tw = ST.traitWords(p).concat(p.v != null && D.VOICEWORDS[p.v] ? [D.VOICEWORDS[p.v]] : []), t = tw.find((w) => w.toLowerCase().indexOf(s) >= 0 || (syn && syn.indexOf(w) >= 0));
+      const tw = ST.traitWords(p).concat(p.v != null && D.VOICEWORDS[p.v] ? [D.VOICEWORDS[p.v]] : []), t = tw.find((w) => wordHit(w, s) || (syn && syn.indexOf(w) >= 0));
       if (t) { out.people.push(p); out.why[p.id] = t; return; }
-      const g = here(p) && p.g && T.G ? p.g.map((i) => T.G[i]).find((x) => x && !x.gone && D.GROUPS[x.k] && D.GROUPS[x.k].n.toLowerCase().indexOf(s) >= 0) : null;
+      const g = here(p) && p.g && T.G ? p.g.map((i) => T.G[i]).find((x) => x && !x.gone && D.GROUPS[x.k] && wordHit(D.GROUPS[x.k].n, s)) : null;
       if (g) { out.people.push(p); out.why[p.id] = 'In ' + D.GROUPS[g.k].n; return; }
       const n = notes[p.id]; if (n && n.t && n.t.toLowerCase().indexOf(s) >= 0) { out.people.push(p); out.why[p.id] = 'Your note: ' + n.t; }
     });

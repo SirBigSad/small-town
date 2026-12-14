@@ -121,12 +121,16 @@ const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) fails++
     await pg.mouse.move(b.x + 60, b.y + 8); await pg.mouse.down(); await pg.mouse.move(b.x + 60, b.y + 260, { steps: 6 }); await pg.mouse.up(); await wait(400);
     ok(await ev(() => document.querySelector('#sheet').hidden), 'swiping a sheet down closes it'); }
   const who = await ev(() => { const s = ST.snapshot(ST.APP.now()); return ST.T.live.find((id) => s.where[id] && s.where[id].pl >= 0); });
-  await act('person', who);
+  // Read a chapter part of the way, then glance at a screen's "?": the guide still carries on from the chapter you were reading.
+  const gch = await ev(() => ST.GUIDE.findIndex((c) => c[0] === 'The map and places'));
+  await act('wheel', 'more'); await act('go', 'guide'); await act('guide2', gch);
+  await ev(() => { document.querySelector('#screen').scrollTop = 200; }); const gy = await ev(() => document.querySelector('#screen').scrollTop);
+  await act('wheel', 'town'); await act('person', who);
   await pg.click('#screen .head .q'); ok(await ev(() => ST.APP.V.screen === 'guide' && ST.GUIDE[ST.APP.V.arg][0] === 'One person, in full'), 'the "?" on a person opens the guide’s chapter about people');
-  await ev(() => { document.querySelector('#screen').scrollTop = 400; }); const gy = await ev(() => document.querySelector('#screen').scrollTop);
+  await ev(() => { document.querySelector('#screen').scrollTop = 400; });
   await act('back'); ok(await ev((id) => ST.APP.V.screen === 'person' && ST.APP.V.arg === id, who), 'and Back goes back to the person');
-  await act('wheel', 'more'); await act('go', 'guide'); ok(/Carry on reading/i.test(await screenText()) && /One person, in full/.test(await screenText()), 'the guide offers to carry on where you stopped');
-  await act('gresume'); ok(await ev((y) => ST.GUIDE[ST.APP.V.arg][0] === 'One person, in full' && Math.abs(document.querySelector('#screen').scrollTop - y) < 3, gy), 'and Carry on opens the same chapter at the same spot');
+  await act('wheel', 'more'); await act('go', 'guide'); ok(/Carry on reading/i.test(await screenText()) && /The map and places/.test(await screenText()), 'the guide offers to carry on where you stopped, not where a "?" took you');
+  await act('gresume'); ok(await ev(([n, y]) => ST.APP.V.arg === n && Math.abs(document.querySelector('#screen').scrollTop - y) < 3, [gch, gy]), 'and Carry on opens the same chapter at the same spot');
   await act('person', who); await act('showmap', 'p:' + who);
   const ring = await ev((id) => { const V = ST.APP.V, s = ST.snapshot(ST.APP.now()), r = document.querySelector('#mapwrap .mhi'); if (!r) return null; const b = r.getBoundingClientRect(), t = document.querySelector('.maptop').getBoundingClientRect().bottom; return { pl: V.mhi.i === s.where[id].pl, seen: b.top >= t - 10 && b.bottom <= innerHeight + 10 && b.left >= -10 && b.right <= innerWidth + 10, name: /\S/.test(document.querySelector('#mapwrap .mhit').textContent) }; }, who);
   ok(ring && ring.pl && ring.seen && ring.name, 'Show on the map rings where they are, in view, with their name (' + JSON.stringify(ring) + ')');
@@ -139,6 +143,8 @@ const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) fails++
   const cem = await ev(() => ST.T.L.find((l) => l.k === 'cemetery').i), graves = () => ev(() => document.querySelectorAll('#screen .list .prow').length);
   await act('place2', cem); const g0 = await graves(); const more = await ev(() => !!document.querySelector('#screen [data-act="more"]'));
   if (more) { await act('more'); ok(await graves() > g0, 'Show more adds graves (' + g0 + ' to ' + (await graves()) + ')'); } else ok(true, 'the cemetery shows every grave already');
+  await act('wheel', 'catch'); await act('range', 'year'); await act('more'); await act('wheel', 'paper'); ok(await ev(() => !ST.APP.V.more), 'Show more on one screen does not carry over to another tab');
+  await act('wheel', 'catch'); await act('more'); await act('range', 'week'); ok(await ev(() => !ST.APP.V.more), 'or to another range');
   await act('textsize', 1.3); ok(await ev(() => Math.abs(parseFloat(getComputedStyle(document.querySelector('#screen')).zoom) - 1.3) < 0.01), 'Larger text makes the screen bigger');
   await act('wheel', 'map'); ok(await ev(() => Math.abs(parseFloat(getComputedStyle(document.querySelector('.maptop')).zoom) - 1.3) < 0.01), 'and the top of the map too');
   await act('textsize', 0);
@@ -197,9 +203,11 @@ const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) fails++
   ok(await ev(() => Native.awake === 'false'), 'and turning it off lets the phone sleep');
 
   // Alerts: leaving plans them (each says what a tap opens), the morning paper and the widget's moments.
-  await ev(() => { ST.APP.S.alerts = true; ST.APP.S.paper = 7; ST.APP.S.away = 30; ST.APP.S.aoff = null; Native.wc = '1'; ST.T.follow = ST.T.live.slice(0, 30); });
+  // Quiet hours off and half the town followed, so whatever the town, at least one alert is about a single event (overnight ones are grouped).
+  await ev(() => { ST.APP.S.alerts = true; ST.APP.S.paper = 7; ST.APP.S.away = 30; ST.APP.S.aoff = null; Native.wc = '1'; window.__quiet = ST.APP.S.quiet; ST.APP.S.quiet = [-1, -1]; ST.T.follow = ST.T.live.slice(0, Math.max(30, ST.T.live.length >> 1)); });
   await ev(() => { window.__hidden = true; document.dispatchEvent(new Event('visibilitychange')); });
   const pl = await ev(() => { const l = JSON.parse(Native.planned), w = JSON.parse(Native.wid), t = Date.now(); return { papers: l.filter((a) => a.ch === 'paper').length, opens: l.every((a) => a.open && a.at > t - 5000), ev: l.find((a) => /^e:/.test(a.open)), wname: w.name === ST.T.name, frames: w.frames.length }; });
+  await ev(() => { ST.APP.S.quiet = window.__quiet; });
   ok(pl.papers === 3 && pl.opens && pl.wname && pl.frames > 1, 'leaving plans alerts with what they open, three morning papers and the widget (' + pl.frames + ' moments)');
   // Tapping an alert, once its time has come, opens that story: the town caught up to it really has it.
   if (pl.ev) {

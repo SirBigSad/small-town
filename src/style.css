@@ -41,7 +41,7 @@ h1, h2, p { margin: 0; }
 .link { min-height: 44px; margin: -12px 0; padding: 0 2px; font-size: 12px; font-weight: 600; color: var(--acctext); }
 .rb { position: relative; width: 44px; height: 44px; flex-shrink: 0; border-radius: 22px; border: 1px solid var(--chipb); background: var(--chip); color: var(--soft); display: flex; align-items: center; justify-content: center; }
 .rb.on { border-color: var(--acc); color: var(--acctext); }
-.eyer { display: flex; align-items: center; gap: 7px; min-width: 0; } .eyer .eye { min-width: 0; } .mast .eyer { justify-content: center; }
+.eyer { display: flex; align-items: center; gap: 7px; min-width: 0; } .eyer .eye { min-width: 0; white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-height: 13px; } .mast .eyer { justify-content: center; }
 .q { position: relative; width: 18px; height: 18px; flex-shrink: 0; border-radius: 9px; border: 1px solid var(--chipb); background: var(--chip); color: var(--soft); font: 700 11px/16px var(--round); text-align: center; }
 .q::after { content: ''; position: absolute; inset: -13px; }
 .pill { height: 44px; border-radius: 22px; border: 1px solid var(--chipb); background: var(--chip); padding: 0 14px; display: flex; align-items: center; gap: 8px; font: 600 13px/1 var(--round); white-space: nowrap; flex-shrink: 0; }

@@ -151,26 +151,27 @@
   // The guide remembers the chapter and the spot you were reading, so you can carry on later.
   // A chapter read to the end hands on to the next one.
   function keepGuide() {
-    if (V.screen !== 'guide' || V.arg == null || isNaN(+V.arg)) return;
+    // A chapter opened from a screen's "?" is a quick look, not reading: it keeps the place you were at.
+    if (V.screen !== 'guide' || V.arg == null || isNaN(+V.arg) || V.gq) return;
     const n = +V.arg, end = screenEl.scrollTop + screenEl.clientHeight >= screenEl.scrollHeight - 60 && screenEl.scrollTop > 0;
     S.gat = end && ST.GUIDE[n + 1] ? [n + 1, 0] : [n, screenEl.scrollTop]; saveSettings();
   }
   function go(screen, arg) {
     keepGuide();
     const mw = $('#mapwrap'); if (mw) V.mapScroll = [mw.scrollLeft, mw.scrollTop];
-    V.stack.push({ screen: V.screen, arg: V.arg, tab: V.tab, talk: V.talk, more: V.more, scroll: screenEl.scrollTop });
+    V.stack.push({ screen: V.screen, arg: V.arg, tab: V.tab, talk: V.talk, more: V.more, gq: V.gq, scroll: screenEl.scrollTop });
     if (V.stack.length > 40) V.stack.shift();
-    V.screen = screen; V.arg = arg; V.more = null; if (screen === 'person') V.tab = 'now';
+    V.screen = screen; V.arg = arg; V.more = null; V.gq = null; if (screen === 'person') V.tab = 'now';
     closeSheet(); draw(true);
   }
-  function tab(name) { keepGuide(); const mw = $('#mapwrap'); if (mw) V.mapScroll = [mw.scrollLeft, mw.scrollTop]; V.stack = []; V.scrub = null; V.mhi = null; V.screen = name; V.arg = null; closeSheet(); draw(true); }
+  function tab(name) { keepGuide(); const mw = $('#mapwrap'); if (mw) V.mapScroll = [mw.scrollLeft, mw.scrollTop]; V.stack = []; V.scrub = null; V.mhi = null; V.screen = name; V.arg = null; V.more = null; V.gq = null; closeSheet(); draw(true); }
   function back() {
     if (V.busy) return true;
     if (!sheetEl.hidden) { closeSheet(); return true; }
     keepGuide();
     const s = V.stack.pop();
     if (!s) { if (V.screen !== 'town' && ST.T && V.screen !== 'welcome' && V.screen !== 'founding') { tab('town'); return true; } return false; }
-    V.screen = s.screen; V.arg = s.arg; V.tab = s.tab; V.talk = s.talk; V.more = s.more || null; draw(true); screenEl.scrollTop = s.scroll; return true;
+    V.screen = s.screen; V.arg = s.arg; V.tab = s.tab; V.talk = s.talk; V.more = s.more || null; V.gq = s.gq || null; draw(true); screenEl.scrollTop = s.scroll; return true;
   }
   ST.back = () => (back() ? 'true' : 'false');
   // A sheet has a close button at the top, and can be swiped down. Tapping outside it or Back closes it too.
@@ -325,6 +326,8 @@
         ST.coarse = false; ST.stepDay();
       } catch (e) { again(e); return; }
       stash(); saveFirst(ST.pack(), T);
+      // Who to watch is for a town you have just founded, not for a town opened from an older save.
+      if (!V.keepFrom) S.w2wNew = firstKey(T);
       // Rewound from the seed: the kept copy above is the town as founded, and your people are followed again after it.
       const kf = V.keepFrom; V.keepFrom = null; const kept = kf && seed != null ? keepMine(kf, T) : 0;
       arrived(T, d, (kf && seed != null ? 'Back to the day you arrived in ' : 'Welcome to ') + T.name + '. ' + T.live.length + ' people live here.' + (kept ? ' You still follow ' + kept + (kept === 1 ? ' person.' : ' people.') : ''));
@@ -523,11 +526,12 @@
     },
     gresume: () => { const g = S.gat; if (!g || !ST.GUIDE[g[0]]) return; go('guide', g[0]); screenEl.scrollTop = g[1] || 0; },
     guide: (a) => { S.read = S.read || {}; S.read[a] = 1; S.tour = 1; go('guide', +a); S.gat = [+a, 0]; saveSettings(); },
+    ghelp: (a) => { S.read = S.read || {}; S.read[a] = 1; S.tour = 1; go('guide', +a); V.gq = 1; saveSettings(); },
     // Chapters open on top of the list, so Back from any chapter goes to the list, and the list's Back goes where you came from.
     guide2: (a) => {
       const n = +a;
       keepGuide();
-      if (n >= 0) { S.read = S.read || {}; S.read[a] = 1; if (V.screen === 'guide' && V.arg == null) go('guide', n); else { V.arg = n; draw(true); screenEl.scrollTop = 0; } S.gat = [n, 0]; saveSettings(); return; }
+      if (n >= 0) { S.read = S.read || {}; S.read[a] = 1; if (V.screen === 'guide' && V.arg == null) go('guide', n); else { V.arg = n; V.gq = null; draw(true); screenEl.scrollTop = 0; } S.gat = [n, 0]; saveSettings(); return; }
       const top = V.stack[V.stack.length - 1];
       if (top && top.screen === 'guide' && top.arg == null) back(); else { V.arg = null; draw(true); }
     },
@@ -598,9 +602,9 @@
     closesheet: () => closeSheet(),
     more: () => { V.more = (V.more || 0) + 80; draw(false); if (V.screen === 'search') { const l = $('#sres'); if (l) l.innerHTML = UI.searchResults(A); } },
     awaydone: () => { V.away = null; V.awayRead = false; S.seen = now(); saveSettings(); wheelEl.dataset.key = ''; draw(false); },
-    range: (a) => { V.range = a; draw(false); },
-    pf: (a) => { V.pf = a; V.pcap = 60; draw(false); }, ps: (a) => { V.ps = a; draw(false); }, pmore: () => { V.pcap = (V.pcap || 60) + 80; draw(false); },
-    mf: (a) => { V.mf = a; draw(false); },
+    range: (a) => { V.range = a; V.more = null; draw(false); },
+    pf: (a) => { V.pf = a; V.pcap = 60; V.more = null; draw(false); }, ps: (a) => { V.ps = a; draw(false); }, pmore: () => { V.pcap = (V.pcap || 60) + 80; draw(false); },
+    mf: (a) => { V.mf = a; V.more = null; draw(false); },
     mz: () => { V.mhi = null; const w = $('#mapwrap'), z0 = V.mz || 1, z1 = z0 < 1 ? 1 : Math.min(1, window.innerWidth / (ST.T.mapW || 760)); const sx = w.scrollLeft, sy = w.scrollTop, m0 = z0 < 1 ? 150 : 0, m1 = z1 < 1 ? 150 : 0, cx = (w.scrollLeft + window.innerWidth / 2) / z0, cy = (w.scrollTop + window.innerHeight / 2 - m0) / z0; const b = V.mzBack; V.mz = z1; draw(false); const w2 = $('#mapwrap');
       // Zooming back in returns to the same spot, unless the map was moved while zoomed out.
       if (z1 >= 1 && b && Math.abs(sx - b[2]) < 3 && Math.abs(sy - b[3]) < 3) { w2.scrollLeft = b[0]; w2.scrollTop = b[1]; V.mzBack = null; return; }

@@ -572,12 +572,12 @@
   UI.notesLine = () => { const T = ST.T, n = Object.keys(T.notes || {}).length, p = (T.pins || []).length; return n || p ? n + (n === 1 ? ' note, ' : ' notes, ') + p + ' pinned' : 'Yours alone'; };
 
   // ======== Comfort on the phone, second half (stage 5) ========
-  // ---------- who to watch: a few people for someone new ----------
+  // ---------- who to watch: a few people for someone new (only in a town founded in this build or later) ----------
   UI.whoCard = (A, always) => {
     const T = ST.T, S = A.S || {}, key = T.seed + ':' + T.start;
-    if (!always && ((T.follow || []).length >= 2 || S.w2w === key)) return '';
+    if (!always && ((T.follow || []).length >= 2 || S.w2w === key || S.w2wNew !== key)) return '';
     const ws = ST.whoToWatch(A.now(), 4); if (!ws.length) return '';
-    return shead('Who to watch', always ? '' : btn('w2wdone', null, 'link', 'Done')) + '<p class="hint">' + (always ? 'Each of them is in the middle of something.' : 'New here? Each of these people is in the middle of something. Follow one and their news comes to you.') + '</p>'
+    return shead('Who to watch', always ? '' : btn('w2wdone', null, 'link', 'Done')) + '<p class="hint">' + (always ? 'Each of them is in the middle of something.' : 'Each of these people is in the middle of something. Follow one and their news comes to you.') + '</p>'
       + '<div class="card tight">' + ws.map((w) => { const p = P(w.id), on = (T.follow || []).indexOf(p.id) >= 0; return '<div class="trow">' + prow(p, (w.sec ? 'Only you know: ' : '') + w.why) + btn('follow', p.id, 'pill' + (on ? ' solid' : ''), on ? 'Following' : 'Follow', (on ? 'Stop following ' : 'Follow ') + ST.full(p)) + '</div>'; }).join('') + '</div>';
   };
   // ---------- notes and pins: yours alone, kept with the town ----------
