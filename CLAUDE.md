@@ -18,7 +18,7 @@ Plain JavaScript in an Android WebView. No npm, no build step for the web part. 
 (function (ST) { ... })(typeof window !== 'undefined' ? (window.ST = window.ST || {}) : (global.ST = global.ST || {}));
 ```
 
-Script order (see `src/index.html`): palettes, data, sim1, sim2, sim3, sim4, view, view2, screens, screens2, screens3, time, app. `src/first.js` (a worker) loads data, sim1 to sim4, view, view2 and time.
+Script order (see `src/index.html`): palettes, data, sim1, sim2, sim3, sim4, view, view2, audit, screens, screens2, screens3, time, news, app. `src/first.js` (a worker) loads data, sim1 to sim4, view, view2 and time.
 
 | File | What it holds |
 | --- | --- |
@@ -31,6 +31,8 @@ Script order (see `src/index.html`): palettes, data, sim1, sim2, sim3, sim4, vie
 | `src/screens.js`, `src/screens2.js` | Screens (`ST.UI.*`). screens2 adds the cards and screens for the sim4 layers |
 | `src/screens3.js` | The in-app guide (`ST.GUIDE`, 25 chapters) and the one-time "New here?" card |
 | `src/time.js` | `ST.TIME`: running a copy of the town ahead without touching the real one (`peek`), planning alerts, the morning paper and the widget (`plan`), What if?, the almanac, the biggest moment of a stretch |
+| `src/audit.js` | `ST.audit`: the self-check shared by `tests/check.js` and the in-app Town health check |
+| `src/news.js` | `ST.NEWS`: the "What's new in this build" card. Give it a new `id` and items in every release |
 | `src/app.js` | Settings `S`, view state `V`, the clock, the wheel, saving, the `ACT` map of every button action, alerts |
 | `src/style.css`, `src/palettes.js` | Orbit look; palettes copied from `SirBigSad/orbit-weather` |
 | `android/` | Thin shell: `MainActivity.java` (the `Native` bridge), `AlertReceiver.java` (alerts and the morning paper), `TownWidget.java` (home-screen widget, `res/layout/widget.xml`), manifest, gradle |
@@ -68,7 +70,7 @@ python3 tests/shots.py     # Playwright: every screen, the guide's buttons, both
 
 ## Android notes
 
-- Package `com.sirbigsad.smalltown`. Bridge methods: `Native.save`, `load`, `haptic`, `share`, `bars`, `schedule`, `notifAllowed`, `askNotif`, `takeOpen` (what a tapped alert opens), `widget`, `widgetCount`. Alerts, the morning paper and the widget's moments are all planned on leaving by `ST.TIME.plan` (time.js) on a copy of the town. In a desktop browser the app falls back to localStorage (`smalltown.settings`, `smalltown.town`).
+- Package `com.sirbigsad.smalltown`. Bridge methods: `Native.save`, `load`, `haptic`, `share`, `bars`, `schedule`, `notifAllowed`, `askNotif`, `takeOpen` (what a tapped alert opens), `widget`, `widgetCount`, `keepPut`/`keepGet`/`keepDel`/`keepList` (restore points and kept towns, files/keep/*.json), `saveFile`/`openFile`/`takeFile` (a town to or from a file). Alerts, the morning paper and the widget's moments are all planned on leaving by `ST.TIME.plan` (time.js) on a copy of the town. In a desktop browser the app falls back to localStorage (`smalltown.settings`, `smalltown.town`).
 - The signing keystore `android/release.p12` is committed on purpose, matching the owner's other Orbit apps, so every build installs over the last one. Do not replace it or updates will stop installing.
 
 ## What exists
