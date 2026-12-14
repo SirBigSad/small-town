@@ -98,6 +98,8 @@
     const L = sex === 'm' ? D.M : D.F, e = ST.era(bday), T = ST.T, r = rnd();
     const list = L[r < 0.14 && e > 0 ? e - 1 : r > 0.94 && e < L.length - 1 ? e + 1 : e];
     for (let n = 0; n < 12; n++) { const fn = pick(list); if (!T.names[fn + ' ' + ln]) return fn; }
+    // A common surname can use up most of the list: take the first name still free before giving up.
+    const k = ri(list.length); for (let n = 0; n < list.length; n++) { const fn = list[(k + n) % list.length]; if (!T.names[fn + ' ' + ln]) return fn; }
     return pick(list);
   };
   ST.mkPerson = (o) => {
@@ -229,7 +231,7 @@
   // ---- founding the town
   // The simulation's version. Raise it whenever a change makes the same seed give a different town:
   // Rewind can then rebuild a town from its seed only if it was founded with the same version.
-  ST.SIM = 2;
+  ST.SIM = 3;
   ST.newTown = (seed, startDay, name) => {
     // startDay is the real calendar day (days since 1970) the town is first opened on.
     const OFF = 100000, y0 = new Date(startDay * DAYMS).getUTCFullYear() - 60;

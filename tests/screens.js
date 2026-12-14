@@ -190,6 +190,10 @@ if (ST.pack() !== before2 || ST.T !== T) { fails++; console.log('FAIL planning a
   if (UI.settings(A).indexOf('data-arg="news"') < 0) { fails++; console.log('FAIL Settings has no What’s new'); }
   if (!/^## .+\n\n- /.test(ST.NEWS.text())) { fails++; console.log('FAIL the release notes'); }
   // A light save: the long dead drop only what the living use, and their pages draw.
+  // The comparison below needs someone long dead whose feud was never settled. Whether this seed has one is luck, so if
+  // it does not, one is given a feud dated to an old event they lived through.
+  { const ld = T.P.filter((p) => p.d && T.day - p.d > ST.LONG && Object.keys(p.r).some((k) => T.P[+k]));
+    if (ld.length && !ld.some((p) => /feud with/.test(ST.obit(p)))) { const p = ld[0], k = Object.keys(p.r).find((x) => T.P[+x]), e = T.E.find((x) => x.m >= 2 && x.d < p.d); if (e) p.r[k][4] = e.i; } }
   const light = ST.packLight(), full = ST.pack(), T0 = ST.T, C0 = ST.C;
   if (light.length >= full.length) { fails++; console.log('FAIL the lighter save is not lighter'); }
   const T2 = ST.unpack(light), old = T2.P.find((p) => p.d && T2.day - p.d > ST.LONG && p.sex && Object.keys(p.r).length);
@@ -380,6 +384,25 @@ if (ST.pack() !== before2 || ST.T !== T) { fails++; console.log('FAIL planning a
   if (early) { fails++; console.log('FAIL ' + early + ' stepparents divorced the parent before the child was born'); }
   const jr = T2.P.find((p) => ST.jr(p)); if (jr && ST.full(jr) === ST.full(P(jr.after))) { fails++; console.log('FAIL a junior reads the same as his father'); }
   ST.T = T0; ST.C = C0;
+}
+// Stage 6, the town: the mill in trouble, the Dollar Barn, the bypass, relief that lands, new streets, family budgets.
+{
+  const before7 = ST.pack(), shop = T.L.find((l) => l.biz && !l.biz.pub && l.n) || T.L[0], hh0 = T.H.find((h) => !h.gone && h.m.length);
+  const SAMPLE = { shortweeks: { n: 21 }, fullweeks: {}, millrumor: { v: 2 }, millfight: { n: 20, notice: 1 }, millnotice: { n: 1 }, millreprieve: { tax: 1 }, leanyear: { yrs: 2, fams: 3, idle: 1 }, shoplocal: { n: 40 }, shophit: { pct: 14, why: 'dollar' }, petition: { n: 88, of: 190 },
+    bypasscancel: { won: 1 }, staked: { n: 'Hillcrest Dr' }, newstreet: { n: 'Hillcrest Dr', lots: 12, rib: 1 }, newhouse: { st: 'Creek Rd' }, tight: { k: 'baby' }, secondjob: { w: 'a paper route before dawn' }, fundraiser: { amt: 4200, hh: [hh0.i], top: adult.id, g: 2 }, dollaropen: { was: 'Ace Hardware' } };
+  Object.keys(SAMPLE).forEach((k) => {
+    const t = ST.text({ i: -5, k: k, d: T.day, h: 12, m: 3, w: [adult.id, kid.id], p: shop.i, x: SAMPLE[k] });
+    if (!ST.TXT[k] || !ST.CATMAP[k] || t === k || BAD.test(t)) { fails++; console.log('FAIL words or category for ' + k + ': ' + t); }
+    const e = T.E.filter((x) => x.k === k).pop(); if (e) draw('event ' + k, () => UI.event(A), () => { V.arg = e.i; });
+  });
+  T.R.filter((r) => r.k === 'mill').slice(-3).forEach((r) => draw('mill rumor ' + r.i, () => UI.rumor(A), () => { V.arg = r.i; }));
+  T.H.filter((h) => !h.gone && h.m.length && (h.j2 || (T.local && T.local.hh.indexOf(h.i) >= 0))).slice(0, 5).forEach((h) => draw('household money ' + h.i, () => UI.hh(A), () => { V.arg = h.i; }));
+  // A street the road crew is still grading is a dashed road marked "coming".
+  const road = { x: (T.mapW || 760) + 90, n: 'Test Ln', d: T.day - 10, o: T.day + 30 }; T.roads.push(road);
+  V.mz = 1; V.mf = 'all'; if (UI.map(A).indexOf('Test Ln (coming)') < 0) { fails++; console.log('FAIL a street being graded is not on the map'); }
+  road.o = T.day - 1; if (UI.map(A).indexOf('Test Ln (coming)') >= 0) { fails++; console.log('FAIL an open street still shows as coming'); }
+  T.roads.pop();
+  if (ST.pack() !== before7) { fails++; console.log('FAIL the stage 6 town screens changed the town'); }
 }
 draw('guide list', () => UI.guide(A), () => { V.arg = null; });
 ST.GUIDE.forEach((c, i) => draw('guide ' + c[0], () => UI.guide(A), () => { V.arg = i; }));

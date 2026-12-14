@@ -7,3 +7,4 @@ node_modules/
 tests/shots/
 build.log
 .claude/worktrees/
+tests/shots-small/

@@ -51,6 +51,8 @@
     fire: ['You could see the glow from the county road.', 'You could see the glow from Milford.', 'They say it burned for three days.'],
     crash: ['The stoplight is there because of it.', 'There’s a cross at Main and Church that somebody repaints every spring.', 'People still slow down at Main and Church, light or no light.'],
     schoolclosed: ['The last class left their names inside the lockers.', 'The bell still rings on its own, some mornings.', 'They say the janitor never turned in his keys.'],
+    gtitle: ['The girls won it on a free throw with no time left.', 'The girls won it by thirty, and the other coach shook every hand.', 'The girls won it in Milford’s own gym, and Milford still won’t talk about it.'],
+    bypasscancel: ['The town signed a petition, the council stood firm, and the state gave up on the bypass.', 'They say the mayor sat on the hood of the surveyor’s truck until it turned around.', 'They say the governor ate one slice of pie at the diner and tore up the bypass plans himself.'],
     founded: ['A handful of families came for the mill.', 'The first families arrived in one long line of trucks.', 'They say the founder won the land in a card game.']
   };
 
@@ -76,8 +78,29 @@
       if (y > T.founded + 11 && !has('Founders Day')) T.trad.push({ n: 'Founders Day', m: 3, d: 1, since: T.founded + 11, ev: T.foundEv != null && T.ei[T.foundEv] ? T.foundEv : -1 });
       T.E.forEach((e) => { const c = ST.ymd(e.d), n = e.k === 'title' ? 'Champions Night' : e.k === 'flood' && e.m >= 5 ? 'Flood Sunday' : e.k === 'millreopen' ? 'Whistle Day' : e.k === 'tornado' ? 'Storm Supper' : ''; if (n && !has(n) && c.y < y) T.trad.push({ n: n, m: n === 'Champions Night' ? 10 : c.m, d: n === 'Champions Night' ? 15 : c.d, since: c.y + 1, ev: e.i }); });
       T.P.forEach((p) => { if (!p.d && !p.aw && p.nat && p.gp == null && (T.day - p.b) / 365.25 >= 18) p.gp = r1(clamp(p.t[TR.wit] / 25 + ST.hash(p.id, 11, 2) * 1.6 - 0.8, 0.3, 4)); });
+      pastFor(T);
       T.v = 3;
     }
+  }
+  // A town from build 1 or 2 also gets the legends its big days have earned and a court record of the thefts it
+  // remembers, so the Legends screen and the police station are not empty on the first day after the update.
+  // Nothing is rolled: how far a legend has grown comes from its age, so opening the same save twice gives the same town.
+  function pastFor(T) {
+    const have = {}; (T.lore = T.lore || []).forEach((l) => { have[l.ev] = 1; });
+    T.E.forEach((e) => { const yrs = (T.day - e.d) / 365.25; if (e.m >= 4 && D.LORE[e.k] && !have[e.i] && yrs > 15) { T.lore.push({ ev: e.i, lv: yrs > 35 ? 3 : yrs > 24 ? 2 : 1 }); have[e.i] = 1; } });
+    if (T.foundEv != null && T.ei[T.foundEv] && !have[T.foundEv] && ST.ymd(T.day).y > T.founded + 20) T.lore.push({ ev: T.foundEv, lv: 2 });
+    T.cases = T.cases || [];
+    if (T.cases.length) return;
+    const after = {}; T.E.forEach((e) => { if ((e.k === 'arrest' || e.k === 'jailed') && e.c) e.c.forEach((c) => { (after[c] = after[c] || {})[e.k] = e.i; }); });
+    T.E.forEach((e) => {
+      if (e.k !== 'theft' || !e.w.length || !T.P[e.w[0]]) return;
+      const a = after[e.i] || {}, cu = e.w[0], pl = e.p != null && e.p >= 0 && T.L[e.p] ? e.p : null;
+      const c = { i: T.cases.length, k: 'theft', ev: e.i, d: e.d, cu: cu, v: pl != null && T.L[pl].own >= 0 ? T.L[pl].own : -1, pl: pl, sus: a.arrest ? [cu] : [], pts: 0, st: a.arrest ? 'closed' : 'cold', old: 1 };
+      // The jail sentence cites the arrest, not the theft.
+      const jl = a.arrest && after[a.arrest] ? after[a.arrest].jailed : a.jailed;
+      if (a.arrest) { c.def = cu; c.verdict = 1; c.cev = a.arrest; if (jl) c.vev = jl; }
+      T.cases.push(c);
+    });
   }
   // A secret that has come out (half the town heard it, the spouse confronted them, the thief was convicted)
   // stops being something only the player knows. Older saves are repaired the same way when they open.
@@ -105,15 +128,23 @@
   // A household's month: what comes in and what goes out. The town uses this each month and the household screen shows it,
   // so the two can never disagree (only a bill nobody planned for is left out). Jobless pay runs for six months; heavy drinking costs $160 a month a head.
   X.hhMoney = (h, day) => {
-    const T = ST.T, pl = h.pl >= 0 ? T.L[h.pl] : null; let inc = 0, drinkers = 0;
-    h.m.forEach((id) => { const p = T.P[id]; if (p.job) inc += ST.wage(p); else if (p.st === 'commute') inc += 2350; else if (p.st === 'retired') inc += 1150; else if (p.st === 'jobless' && p.jl && day - p.jl < 180) inc += 800; if (p.drink >= 2) drinkers++; });
+    const T = ST.T, pl = h.pl >= 0 ? T.L[h.pl] : null; let inc = 0, drinkers = 0, cut = '';
+    // Short weeks at the mill take a fifth off a mill hand's pay; hard times cut everyone else's hours a little.
+    const ml = T.L[T.millId], sw = ml && ml.biz && ml.biz.sw && !ml.biz.closed, rec = T.econ && T.econ.rec;
+    h.m.forEach((id) => {
+      const p = T.P[id];
+      if (p.job) { let w = ST.wage(p); if (p.job.role !== 'owner') { if (sw && p.job.pl === T.millId) { w *= 0.8; cut = 'mill'; } else if (rec && !T.L[p.job.pl].biz.pub) { w *= 0.93; cut = cut || 'rec'; } } inc += w; }
+      else if (p.st === 'commute') { inc += rec ? 2190 : 2350; if (rec) cut = cut || 'rec'; } else if (p.st === 'retired') inc += 1150; else if (p.st === 'jobless' && p.jl && day - p.jl < 180) inc += 800;
+      if (p.drink >= 2) drinkers++;
+    });
+    const j2 = h.j2 && h.m.indexOf(h.j2.p) >= 0 ? 650 : 0; inc += j2; inc = Math.round(inc);
     const housing = !pl ? 300 : pl.k === 'trailer' ? 240 : h.own ? (h.mort > 0 ? 520 : 70) : 430;
     const out = 430 + 245 * h.m.length + housing + drinkers * 160 + (T.flags.levy ? 30 : 0);
     // Most of what is left after the bills gets spent too, at the shops, on the kids, on a night out; careful families
     // put more by, and money in the bank gets spent a little at a time.
     const head = h.m.map((id) => T.P[id]).find((p) => age(p) >= 18) || T.P[h.m[0]], keep = head ? clamp(0.22 + (head.t[TR.trad] - 50) / 400 + (head.t[TR.amb] - 50) / 500, 0.02, 0.3) : 0.22;
     const spend = Math.max(0, inc - out) * (1 - keep) + Math.max(0, h.sav - 3000) * 0.01;
-    return { inc: inc, out: out, spend: spend, drinkers: drinkers };
+    return { inc: inc, out: out, spend: spend, drinkers: drinkers, cut: cut, j2: j2 };
   };
   X.hasCond = (p, k) => !!(p.hc && p.hc.some((c) => c[0] === k));
   X.risk = (p) => { if (!p.hc || !p.hc.length) return 1; let m = 1; p.hc.forEach((c) => { m += c[0] === 'heart' ? 0.6 : c[0] === 'lungs' ? 0.4 : c[0] === 'sugar' ? 0.2 : c[0] === 'bp' ? 0.15 : c[0] === 'mem' && c[2] >= 3 ? 0.6 : 0; }); return m; };
@@ -148,6 +179,7 @@
   // ---------- one person, each week ----------
   // Best first, with some luck mixed in. Every item rolls once, in order, before sorting, so the result never depends on how the sort itself works.
   const ranked = (arr, score, luck) => { const key = new Map(); arr.forEach((x) => key.set(x, score(x) + (rnd() - 0.5) * luck)); return arr.slice().sort((x, y) => key.get(y) - key.get(x)); };
+  X.ranked = ranked;
   let WK = 1; // 2 while history is being written, when this runs every other week
   const chw = (x) => rnd() < x * WK;
   const HANDS = { quilt: 1, guitar: 1, piano: 1, wood: 1, engine: 1, paint: 1 }; // what arthritis takes away, a little at a time
@@ -578,8 +610,8 @@
   X.group = (k) => ST.T.G.find((g) => g.k === k && !g.gone);
   function gplace(g) { const T = ST.T, d = D.GROUPS[g.k]; if (d.home) { const l = P(g.lead); return l && HH(l) ? HH(l).pl : -1; } for (let i = 0; i < d.pl.length; i++) { const l = find(d.pl[i]); if (l) return l.i; } return -1; }
   X.gplace = gplace;
-  const joinG = (g, p) => { if (g.m.indexOf(p.id) >= 0) return; g.m.push(p.id); (p.g = p.g || []).push(g.i); };
-  const leaveG = (g, p) => { g.m = g.m.filter((x) => x !== p.id); if (p.g) p.g = p.g.filter((x) => x !== g.i); };
+  const joinG = (g, p) => { if (g.m.indexOf(p.id) >= 0) return; g.m.push(p.id); (p.g = p.g || []).push(g.i); if (g.k === 'vfd') (g.jd = g.jd || {})[p.id] = ST.C.day; };
+  const leaveG = (g, p) => { g.m = g.m.filter((x) => x !== p.id); if (p.g) p.g = p.g.filter((x) => x !== g.i); if (g.jd) delete g.jd[p.id]; };
   function groups() {
     const T = ST.T, C = ST.C, live = T.live.map(P);
     Object.keys(D.GROUPS).forEach((k) => {
@@ -589,7 +621,7 @@
           if (!here(p) || (k === 'league' && age(p) >= 12.6)) { leaveG(g, p); return; }
           // Bodies give out: firefighters hang up the helmet, bad knees and bad backs end the bowling, stiff hands end the quilting.
           const out = d.fit && !d.fit(p, age(p));
-          if (out && (k !== 'vfd' || age(p) >= 64 || ch(0.25))) { leaveG(g, p); if (k === 'vfd') mom([p.id], '{0} hung up the helmet. The fire department gave ' + him(p) + ' a send-off at the hall.', 'town'); else mom([p.id], '{0} stopped going to ' + d.n + '. ' + (X.hasCond(p, 'arth') && k === 'quilt' ? 'The hands won’t do it anymore.' : X.hasCond(p, 'knees') ? 'The knees won’t take it anymore.' : 'The back won’t take it anymore.'), 'loss'); }
+          if (out && (k !== 'vfd' || age(p) >= 64 || ch(0.25))) { if (k === 'vfd') { retire(g, p); return; } leaveG(g, p); mom([p.id], '{0} stopped going to ' + d.n + '. ' + (X.hasCond(p, 'arth') && k === 'quilt' ? 'The hands won’t do it anymore.' : X.hasCond(p, 'knees') ? 'The knees won’t take it anymore.' : 'The back won’t take it anymore.'), 'loss'); }
         });
         if (!here(P(g.lead)) || (k !== 'league' && g.m.indexOf(g.lead) < 0)) {
           const pool = k === 'league' ? live.filter((p) => age(p) > 25 && p.kids.some((id) => g.m.indexOf(id) >= 0)) : g.m.map(P);
@@ -599,7 +631,7 @@
         if (gplace(g) < 0 && !d.home) return;
         if (g.m.length < d.max && ch(0.3)) {
           const cands = live.filter((p) => g.m.indexOf(p.id) < 0 && d.ok(p, age(p)) && !(p.low) && p.rep > -25);
-          if (cands.length) { const lead = P(g.lead), c = ranked(cands, (x) => (lead ? ST.aff(lead, x) : 0), 28)[0]; if (!lead || ST.aff(lead, c) > -20) { joinG(g, c); if (k !== 'league' && ch(0.4)) mom([c.id], '{0} started turning up at ' + d.n + '.', 'town'); } }
+          if (cands.length) { const lead = P(g.lead), c = ranked(cands, (x) => (lead ? ST.aff(lead, x) : 0), 28)[0]; if (!lead || ST.aff(lead, c) > -20) { joinG(g, c); if (!(k === 'vfd' && torch(g, c)) && k !== 'league' && ch(0.4)) mom([c.id], '{0} started turning up at ' + d.n + '.', 'town'); } }
         }
         // Someone is quietly no longer invited.
         if (k !== 'league' && k !== 'vfd' && ch(0.1)) {
@@ -615,9 +647,36 @@
         const lead = leadPool.sort((x, y) => y.rep + y.t[TR.soc] / 2 - x.rep - x.t[TR.soc] / 2)[0];
         g = { i: T.G.length, k: k, m: [], lead: lead.id, since: C.day, gone: 0 }; T.G.push(g);
         core.forEach((p) => joinG(g, p));
-        ev('groupnew', [lead.id], { m: 2, x: { g: g.i, n: d.n, k: k }, f: 1 });
+        g.ev = ev('groupnew', [lead.id], { m: 2, x: { g: g.i, n: d.n, k: k }, f: 1 });
       }
     });
+  }
+  // The fire department passes the torch: an old hand gets a send-off at the hall, and within a couple of years a young
+  // volunteer is handed the helmet. Each spring the department cooks a pancake breakfast for the town, which pays for gear.
+  function retire(g, p) {
+    const C = ST.C, yrs = Math.max(1, Math.round((C.day - ((g.jd && g.jd[p.id]) || g.since)) / 365));
+    leaveG(g, p);
+    const e = ev('vfdretire', p.id === g.lead || !here(P(g.lead)) ? [p.id] : [p.id, g.lead], { m: 2, p: gplace(g), h: 19, x: { g: g.i, yrs: yrs }, c: [g.ev, ST.remembers(p, 'saved')], f: 1 });
+    if (yrs >= 4) g.ret = { id: p.id, ev: e, d: C.day, yrs: yrs };
+  }
+  function torch(g, c) {
+    const C = ST.C, r = g.ret; if (!r) return false;
+    if (C.day - r.d > 730 || !here(P(r.id)) || !ST.T.ei[r.ev]) { g.ret = null; return false; }
+    if (age(c) >= 36) return false;
+    const o = P(r.id); g.ret = null;
+    ev('torch', [o.id, c.id], { m: 2, p: gplace(g), h: 19, x: { g: g.i, yrs: r.yrs }, c: [r.ev], f: 2 });
+    ST.bump(o, c, 12, 10); ST.bump(c, o, 12, 10);
+    return true;
+  }
+  function pancakes() {
+    const T = ST.T, C = ST.C, g = X.group('vfd'); if (!g || C.day - g.since < 1460 || g.m.length < 6) return;
+    const pl = gplace(g); if (pl < 0) return;
+    const t = T.trad.find((x) => x.n === 'Pancake Breakfast'), cook = here(P(g.lead)) ? P(g.lead) : P(g.m[0]);
+    g.pan = (g.pan || 0) + 1;
+    const amt = Math.round(T.live.length * (3 + rnd() * 3) / 10) * 10;
+    const e = ev('pancake', cook ? [cook.id] : [], { m: t ? 1 : 2, p: pl, h: 8, x: { g: g.i, n: g.pan, amt: amt }, c: [t ? t.ev : g.ev], f: 1 });
+    if (!t) T.trad.push({ n: 'Pancake Breakfast', m: C.m, d: C.d, since: C.y, ev: e, own: 1 });
+    T.live.forEach((id) => { const p = T.P[id]; p.n[2] = Math.min(100, p.n[2] + 4); });
   }
   X.meets = (g, c, hour) => { const d = D.GROUPS[g.k]; return d.dow.indexOf(c.dow) >= 0 && (!d.mo || d.mo.indexOf(c.m) >= 0) && (!d.first || c.d <= 7) && (hour == null || (hour >= d.hr && hour < d.hr + 2)); };
   function meetings() {
@@ -640,7 +699,7 @@
   // Does the fire department get there in time?
   X.fireCall = (l, e) => {
     const g = X.group('vfd'); if (!g || g.m.length < 6) return false;
-    const ms = g.m.map(P).filter(here); if (!ch(0.25 + ms.length * 0.035)) return false;
+    const ms = g.m.map(P).filter(here); if (!ch(0.25 + ms.length * 0.035 + Math.min(0.06, (g.pan || 0) * 0.006))) return false;
     const hero = pick(ms); hero.rep = clamp(hero.rep + 8, -100, 100);
     ev('saved', [hero.id, g.lead], { m: 2, c: [e], p: l.i, x: { n: ms.length }, f: 2 });
     (l.k === 'home' ? l.hh.map((i) => ST.T.H[i]) : []).forEach((h) => { h.sav -= 1500; h.m.map(P).forEach((p) => { ms.forEach((m) => { if (m !== p) ST.bump1(p, m, 6, 6); }); }); });
@@ -658,11 +717,13 @@
     T.H.forEach((h) => { if (h.gone || !h.m.length) return; const f = (h.sav < -2500 ? 0.6 : h.sav < 0 ? 0.8 : h.sav > 3000 ? 1.1 : 1) * (0.55 + h.m.length * 0.17); hhs += f; nh++; h.m.forEach((id) => { const p = T.P[id]; if (p.drink >= 2) drink += 1.6; else if (p.drink === 1) drink += 0.5; }); });
     T.L.forEach((l) => { if (l.biz && !l.biz.pub && !l.biz.closed) (shops[l.k] = shops[l.k] || []).push(l); });
     const spent = {}; let leak = 0;
+    // Families who signed the Shop Local pledge mostly keep away from the Dollar Barn.
+    const L = T.local, pledged = L && shops.dollar ? Math.min(1, L.hh.filter((i) => T.H[i] && !T.H[i].gone).length / Math.max(1, nh)) : 0;
     const share = (k, level) => {
       const list = (shops[k] || []).slice(), dl = DOLLAR[k] && shops.dollar ? shops.dollar[0] : null;
       if (!list.length) { leak += level * (SPEND[k] || 60) * 85; return; }
       const wt = (l) => Math.max(0.2, (l.biz.q || 50) / 50) * Math.pow(100 / (l.biz.pr || 100), 2) * (l.own >= 0 ? 0.9 + P(l.own).rep / 400 : 1);
-      let tot = dl ? 1.15 : 0; list.forEach((l) => { tot += wt(l); });
+      let tot = dl ? 1.15 * (1 - 0.6 * pledged) : 0; list.forEach((l) => { tot += wt(l); });
       const n = list.length + (dl ? 1 : 0), cap = (1 - Math.pow(0.45, n)) / 0.55;
       list.forEach((l) => { spent[l.i] = level * cap * wt(l) / tot; });
     };
@@ -672,6 +733,22 @@
     share('bar', clamp(drink / Math.max(1, nh) * 5.2, 0.5, 1.4) * level); share('motel', 1);
     T.spent = spent; T.leak = Math.round(leak); T.hhs = hhs;
   };
+  // The Dollar Barn opens and a Shop Local side forms around the shops it hurts: their owners and the families who
+  // don't want a chain on Main St. Each family that signs the pledge keeps most of its shopping away from the chain.
+  X.shopLocal = (evId, DS) => {
+    const T = ST.T, ad = T.live.map(P).filter((p) => age(p) >= 18), hurt = (p) => p.job && p.job.role === 'owner' && DS.indexOf(T.L[p.job.pl].k) >= 0;
+    const sign = ad.filter((p) => hurt(p) || ST.stance(p, 'dollar') < -20);
+    const lead = ranked(sign.filter((p) => p.rep > -10), (p) => (hurt(p) ? 40 : 0) + p.t[TR.trad] / 2 + p.rep / 3, 20)[0];
+    if (!lead || sign.length < 4) return;
+    const hh = []; sign.forEach((p) => { if (hh.indexOf(p.hh) < 0) hh.push(p.hh); });
+    T.local = { ev: ev('shoplocal', [lead.id], { m: 3, c: [evId], x: { n: hh.length }, f: 1 }), lead: lead.id, hh: hh, d: ST.C.day };
+  };
+  // The pledge wears off a little each year.
+  function pledge() {
+    const T = ST.T, L = T.local; if (!L) return;
+    L.hh = L.hh.filter((i) => T.H[i] && !T.H[i].gone && T.H[i].m.length && !ch(0.12));
+    if (!L.hh.length) T.local = null;
+  }
   // How much of its normal trade a shop is doing this month (1 = normal), from local custom and from outside.
   X.trade = (pl) => {
     const T = ST.T, o = OUT[pl.k] != null ? OUT[pl.k] : 0.3, loc = T.spent && T.spent[pl.i] != null ? T.spent[pl.i] : 1;
@@ -679,9 +756,86 @@
     return (o * T.econ.x * traffic + (1 - o) * loc) * (pl.biz.pr || 100) / 100;
   };
   function prices() {
-    const T = ST.T, n = {};
+    const T = ST.T, n = {}, W = T.war;
     T.L.forEach((l) => { if (l.biz && !l.biz.pub && !l.biz.closed) n[l.k] = (n[l.k] || 0) + 1; });
-    T.L.forEach((l) => { const b = l.biz; if (!b || b.pub || b.closed || l.k === 'mill' || l.k === 'farm') return; if (b.pr == null) b.pr = 100; const alone = n[l.k] === 1 && !(DOLLAR[l.k] && n.dollar), fresh = b.open && ST.C.day - b.open < 270; b.pr = clamp(b.pr + ((b.red >= 3 ? (alone ? 110 : 93) : fresh ? 90 : 100) - b.pr) * (fresh ? 0.3 : 0.1) + (rnd() - 0.5), 86, 118); });
+    T.L.forEach((l) => { const b = l.biz; if (!b || b.pub || b.closed || l.k === 'mill' || l.k === 'farm') return; if (b.pr == null) b.pr = 100; const alone = n[l.k] === 1 && !(DOLLAR[l.k] && n.dollar), fresh = b.open && ST.C.day - b.open < 270, war = W && (W.a === l.i || W.b === l.i); b.pr = clamp(b.pr + ((war ? 87 : b.red >= 3 ? (alone ? 110 : 93) : fresh ? 90 : 100) - b.pr) * (fresh || war ? 0.3 : 0.1) + (rnd() - 0.5), 84, 118); });
+  }
+  // ---------- price wars ----------
+  // When a shop has the town to itself and is doing well, someone may open a second one across the street. Both cut
+  // prices, customers drift to whoever is cheaper or better, and usually one of them closes. Not more than once in a dozen years.
+  const WAR = ['hardware', 'grocery', 'diner', 'garage', 'pizza', 'bakery', 'cafe', 'pharmacy'];
+  const shopOwner = (l) => (l && l.own >= 0 && here(P(l.own)) ? P(l.own) : null);
+  const lastAt = (k, pl) => { const E = ST.T.E; for (let i = E.length - 1; i >= 0; i--) if (E[i].k === k && E[i].p === pl) return E[i].i; return -1; };
+  function priceWar() {
+    const T = ST.T, C = ST.C, W = T.war;
+    if (W) {
+      const a = T.L[W.a], b = T.L[W.b], aOut = !a.biz || a.biz.closed || a.k !== W.k, bOut = !b.biz || b.biz.closed || b.k !== W.k;
+      if (aOut || bOut || C.day - W.d > 365 * 6) {
+        const loser = aOut ? a : bOut ? b : null, win = loser === a ? b : loser === b ? a : null, wo = win && !(win.biz.closed) ? shopOwner(win) : null;
+        T.war = null; T.warY = C.y;
+        if (aOut && bOut) return;
+        ev('warover', wo ? [wo.id] : [], { m: 3, p: win && !win.biz.closed ? win.i : a.i, c: [W.ev, loser ? lastAt('closed', loser.i) : -1], x: { k: W.k, mo: Math.round((C.day - W.d) / 30), lost: loser ? loser.was[loser.was.length - 1] || 'the other one' : '', truce: loser ? 0 : 1 }, f: 1 });
+        return;
+      }
+      // Customers drift: somebody changes stores over the price of something small, and the other owner notices.
+      if (!ST.coarse && ch(0.2)) {
+        const cheap = a.biz.pr <= b.biz.pr ? a : b, dear = cheap === a ? b : a, so = shopOwner(dear), who = T.live.map(P).filter((p) => age(p) > 25 && p.job && p.job.role !== 'owner' && HH(p) && HH(p).sav < 20000);
+        if (so && who.length) { const q = pick(who); mom([q.id, so.id], '{0} started going to ' + cheap.n + ' to save a little on ' + pick(WARWHAT[W.k] || ['the small things']) + '. {1f} noticed.', 'money', { p: dear.i }); }
+      }
+      if (!W.told && C.day - W.d > 90) {
+        W.told = 1; const oa = shopOwner(a), ob = shopOwner(b);
+        ev('pricewar', [oa, ob].filter((x) => x).map((x) => x.id), { m: 2, p: a.i, c: [W.ev], x: { k: W.k, a: a.n, b: b.n, pct: Math.round(100 - (a.biz.pr + b.biz.pr) / 2) } });
+      }
+      return;
+    }
+    if ((T.warY && C.y - T.warY < 12) || C.y < T.founded + 15 || T.econ.x < 0.93 || T.live.length < 210 || !ch(0.05)) return;
+    const n = {}; T.L.forEach((l) => { if (l.biz && !l.biz.pub && !l.biz.closed) n[l.k] = (n[l.k] || 0) + 1; });
+    const good = T.L.filter((l) => WAR.indexOf(l.k) >= 0 && n[l.k] === 1 && l.biz && !l.biz.closed && !l.biz.pub && l.biz.cash > 9000 && l.biz.red <= 1 && C.day - l.biz.open > 1800 && shopOwner(l));
+    if (!good.length) return;
+    const old = good[ri(good.length)], oo = shopOwner(old);
+    const lot = T.L.find((l) => l.z === 'main' && l.biz && l.biz.closed && !l.biz.pub && !l.hh.length && l.k !== 'mill') || ST.emptyLot('main'); if (!lot) return;
+    const cands = T.live.map(P).filter((p) => { const a = age(p), h = HH(p); return a >= 25 && a < 56 && p !== oo && !(p.job && p.job.role === 'owner') && p.t[TR.amb] > 55 && h && h.sav > 15000 && !ST.kin(p, oo); });
+    if (!cands.length) return;
+    const p = ranked(cands, (x) => (x.job && x.job.pl === old.i ? 30 : 0) + (x.last && x.last.pl === old.i ? 25 : 0) + (ST.aff(x, oo) < -25 ? 20 : 0) + x.t[TR.amb] / 3, 25)[0], h = HH(p);
+    const cause = [p.why['grudge' + oo.id], p.job && p.job.pl === old.i ? p.why.job : -1, why(p, 'jobless'), old.biz.ev];
+    // At the least, the old shop's own good run is why: the last thing that happened there.
+    if (!cause.some((x) => x != null && x > 0 && ST.T.ei[x])) { const E = ST.T.E; for (let i = E.length - 1; i >= 0; i--) if (E[i].p === old.i && E[i].m >= 2) { cause.push(E[i].i); break; } }
+    const put = Math.round(Math.min(22000, h.sav * 0.6)); h.sav -= put;
+    const was = lot.biz && lot.biz.closed ? lot.n || '' : '';
+    ST.openBiz(lot, old.k, p, put); lot.biz.pr = 92;
+    const e = ev('rivalopen', [p.id, oo.id], { m: 3, p: lot.i, c: cause, x: { k: old.k, old: old.n, was: was }, f: 2 });
+    lot.biz.ev = e; p.why.biz = e; p.n[3] = 90;
+    ST.bump1(oo, p, -15, -12);
+    T.war = { k: old.k, a: old.i, b: lot.i, d: C.day, ev: e };
+  }
+  const WARWHAT = { hardware: ['nails', 'paint', 'a box of screws', 'furnace filters'], grocery: ['milk', 'coffee', 'ground beef', 'eggs'], diner: ['the breakfast special', 'coffee refills', 'the pie'], garage: ['oil changes', 'tires', 'a brake job'], pizza: ['a large pepperoni', 'Friday night pizza'], bakery: ['bread', 'a dozen donuts'], cafe: ['a cup of coffee', 'the morning coffee'], pharmacy: ['aspirin', 'the prescriptions'] };
+
+  // ---------- farms that come back ----------
+  // A family still living on its closed farm can put it back into crops in a good year, or, when money is tight or
+  // they are too old to work it, sell the fields to a farm that is still running and keep the house.
+  function farms() {
+    const T = ST.T, C = ST.C;
+    T.L.forEach((l) => {
+      if (l.k !== 'farm' || !l.biz || !l.biz.closed || l.sold || !l.hh.length || C.day - l.biz.closed < 365) return;
+      const h = T.H[l.hh[0]]; if (!h || h.gone || !h.m.length) return;
+      const ad = ST.adults(h), shut = lastAt('closed', l.i), yrs = Math.max(1, Math.round((C.day - l.biz.closed) / 365));
+      const fit = ad.filter((p) => age(p) >= 22 && age(p) < 58 && !(p.job && p.job.role === 'owner') && !p.jail && (p.t[TR.amb] > 45 || l.was.some((n) => n.indexOf(p.ln) === 0)) && (!p.job || D.WAGE[p.job.role] < 2600 || p.st === 'jobless'));
+      if (fit.length && h.sav > 6000 && T.econ.x > 0.97 && T.droughtY !== C.y && !T.econ.rec && ch(0.22)) {
+        const p = ranked(fit, (x) => x.t[TR.amb] + (x.st === 'jobless' ? 20 : 0), 15)[0], put = Math.round(Math.min(12000, h.sav * 0.5)); h.sav -= put;
+        const was = l.n; ST.openBiz(l, 'farm', p, put); h.own = 1;
+        ev('farmback', [p.id], { m: 3, p: l.i, c: [shut, why(p, 'jobless')], x: { yrs: yrs, was: was }, f: 2 });
+        return;
+      }
+      const old = ad.length && ad.every((p) => age(p) >= 68);
+      if ((h.sav < 1500 || old) && ch(old ? 0.15 : 0.3)) {
+        const buy = T.L.filter((x) => x.k === 'farm' && x !== l && x.biz && !x.biz.closed && shopOwner(x) && HH(shopOwner(x)) && HH(shopOwner(x)).sav > 16000);
+        if (!buy.length) return;
+        const b = buy[ri(buy.length)], bo = shopOwner(b), amt = 14000 + ri(9) * 1000, seller = ad[0] || P(h.m[0]);
+        HH(bo).sav -= amt; h.sav += amt; l.sold = b.i; b.biz.cap = Math.min(b.biz.cap + 1, 4);
+        ev('farmsold', [seller.id, bo.id], { m: 2, p: l.i, c: [shut, h.why && h.why.broke, h.why && h.why.tight], x: { amt: amt, to: b.n, old: old ? 1 : 0, was: l.n }, f: 0 });
+        ST.bump(seller, bo, 6, 8);
+      }
+    });
   }
   function budget() {
     const T = ST.T, B = T.bud; let pub = 0, biz = 0;
@@ -842,15 +996,42 @@
 
   // ---------- the town changes shape ----------
   // A new street when the town is full: not in its first twenty years, and at least eighteen years apart, so a town keeps growing for a long time.
-  const NEWST = ['Ridge Rd', 'Sunset Dr', 'Orchard Ln'];
+  // A town that keeps filling up keeps growing: surveyors stake out the street first, the road crew grades it, and a
+  // few months later the mayor cuts the ribbon. The map shows it the whole way (a dashed road until it opens).
+  const NEWST = ['Ridge Rd', 'Sunset Dr', 'Orchard Ln', 'Hillcrest Dr', 'Meadow Ln', 'Quarry Rd', 'Pine Ct'];
+  // The latest sign the town is full: the last family to take a house that was standing empty, or to build one.
+  const lastFill = () => { const E = ST.T.E; for (let i = E.length - 1; i >= 0 && i > E.length - 900; i--) { const k = E[i].k; if (k === 'arrived' || k === 'boughthome' || k === 'builthome') return E[i].i; } return -1; };
   function expand() {
-    const T = ST.T, C = ST.C; if ((T.mapN || 0) >= NEWST.length || C.y < T.founded + 20 || (T.mapY && C.y - T.mapY < 18)) return;
-    const free = T.L.filter((l) => (l.k === 'home' && !l.hh.length && !l.ab) || (l.k === 'lot' && (l.z === 'res' || (l.z === 'creek' && T.flags.levee)))).length;
-    if (free > 2 || T.live.length < 232 || T.econ.x < 0.9 || !ch(0.5)) return;
+    const T = ST.T, C = ST.C; if ((T.mapN || 0) >= NEWST.length || C.y < T.founded + 20 || (T.mapY && C.y - T.mapY < 10)) return;
+    const free = T.L.filter((l) => (l.k === 'home' && !l.hh.length && !l.ab) || (l.k === 'lot' && (l.z === 'res' || l.z === 'new' || (l.z === 'creek' && T.flags.levee)))).length;
+    if (free > 2 || T.live.length < 232 || T.live.length > 315 || T.econ.x < 0.9 || T.bud.cash < 0 || !ch(0.5)) return;
     const n = T.mapN || 0, x0 = T.mapW + 90, name = NEWST[n]; T.mapY = C.y;
-    [212, 258, 304, 462, 508, 554].forEach((y) => { [x0 - 58, x0 + 8].forEach((x) => { T.L.push({ i: T.L.length, k: 'lot', n: '', x: x, y: y, w: 50, h: 40, st: name, z: 'res', own: -1, hh: [], was: [], b: 0, ab: 0, v: 0 }); }); });
-    T.roads.push({ x: x0, n: name }); T.mapW += 180; T.mapN = n + 1; T.bud.cash -= 20000;
-    ev('newstreet', [], { m: 3, x: { n: name, lots: 12 }, f: 2 });
+    [212, 258, 304, 462, 508, 554].forEach((y) => { [x0 - 58, x0 + 8].forEach((x) => { T.L.push({ i: T.L.length, k: 'lot', n: '', x: x, y: y, w: 50, h: 40, st: name, z: 'new', own: -1, hh: [], was: [], b: 0, ab: 0, v: 0 }); }); });
+    const e = ev('staked', [], { m: 2, c: [lastFill()], x: { n: name } });
+    T.roads.push({ x: x0, n: name, d: C.day, o: C.day + 150, ev: e }); T.mapW += 180; T.mapN = n + 1;
+    ST.todo(C.day + 150, 'streetopen', { n: name, ev: e });
+  }
+  // Opening day: the lots go on sale and the mayor cuts the ribbon.
+  X.streetOpen = (t) => {
+    const T = ST.T, r = (T.roads || []).find((x) => x.n === t.n); if (!r) return;
+    T.L.forEach((l) => { if (l.st === t.n && l.z === 'new') l.z = 'res'; });
+    const may = T.council.mayor >= 0 && here(P(T.council.mayor)) ? P(T.council.mayor) : null;
+    T.bud.cash -= 20000; r.o = ST.C.day;
+    r.ev = ev('newstreet', may ? [may.id] : [], { m: 3, c: [t.ev], x: { n: t.n, lots: 12, rib: 1 }, f: 2 });
+  };
+  // When every house is taken and times are good, a builder from Milford puts up a house to sell: on a new street
+  // first, then on an empty lot in town, and by the creek once the levee is in.
+  function builder() {
+    const T = ST.T, C = ST.C;
+    if (T.econ.x < 0.95 || T.live.length > 315 || !ch(0.06)) return;
+    for (let i = 0; i < T.L.length; i++) { const l = T.L[i]; if (l.k === 'home' && !l.hh.length && !l.ab) return; }
+    const road = (T.roads || []).filter((r) => !(r.o > C.day)).map((r) => r.n);
+    const lots = T.L.filter((l) => l.k === 'lot' && l.z === 'res'), fresh = lots.filter((l) => road.indexOf(l.st) >= 0);
+    const creek = T.flags.levee ? T.L.filter((l) => l.k === 'lot' && l.z === 'creek') : [];
+    const pool = fresh.length ? fresh : lots.length ? lots : creek; if (!pool.length) return;
+    const l = pool[ri(pool.length)], r = (T.roads || []).find((x) => x.n === l.st);
+    l.k = 'home'; l.b = C.day; l.hh = []; l.was = []; l.ab = 0; l.own = -1; l.v = C.day; l.cd = 92 + ri(8);
+    ev('newhouse', [], { m: 2, p: l.i, c: [r && r.ev != null ? r.ev : l.z === 'creek' ? T.flags.levee : lastFill()], x: { st: l.st } });
   }
   function streets() {
     const T = ST.T, C = ST.C, by = {};
@@ -862,9 +1043,10 @@
   }
 
   // ---------- legends and traditions ----------
+  const SOON = { bypasscancel: 1800 }; // the year we stopped the bypass is told as a legend within five years
   function lore() {
     const T = ST.T, C = ST.C, have = {}; T.lore.forEach((l) => { have[l.ev] = 1; if (l.lv < 3 && ch(0.12)) l.lv++; });
-    T.E.forEach((e) => { if (e.m >= 4 && D.LORE[e.k] && !have[e.i] && C.day - e.d > 5500 && ch(0.25)) { T.lore.push({ ev: e.i, lv: 1 }); have[e.i] = 1; } });
+    T.E.forEach((e) => { if (e.m >= 4 && D.LORE[e.k] && !have[e.i] && C.day - e.d > (SOON[e.k] || 5500) && ch(0.25)) { T.lore.push({ ev: e.i, lv: 1 }); have[e.i] = 1; } });
     if (!have[T.foundEv] && C.y > T.founded + 20 && T.ei[T.foundEv]) T.lore.push({ ev: T.foundEv, lv: 1 });
     const has = (n) => T.trad.some((t) => t.n === n);
     if (C.y >= T.founded + 11 && !has('Founders Day')) T.trad.push({ n: 'Founders Day', m: 3, d: 1, since: T.founded + 11, ev: T.foundEv != null && T.ei[T.foundEv] ? T.foundEv : -1 });
@@ -901,8 +1083,9 @@
     meetings();
     if (C.dow === 1) casework();
     if ((C.m === 0 && C.d === 20) || (C.m === 5 && C.d === 1)) reports();
+    if (C.m === 4 && C.dow === 6 && C.d <= 7) pancakes();
     if (C.m === 2 && C.d === 15 && C.students.length > 8 && !T.flags.schoolClosed) { const lead = C.students.map(P).filter((p) => age(p) > 13).sort((x, y) => y.t[TR.soc] - x.t[TR.soc])[0]; if (lead) ev('play', [lead.id], { m: 1, p: find('school') ? find('school').i : undefined, h: 19 }); }
-    T.trad.forEach((t) => { if (t.m === C.m && t.d === C.d && C.y > t.since) { ev('tradition', [], { m: 1, c: [t.ev], x: { n: t.n, yrs: C.y - t.since } }); T.live.forEach((id) => { const p = T.P[id]; p.n[2] = Math.min(100, p.n[2] + 6); }); } });
+    T.trad.forEach((t) => { if (!t.own && t.m === C.m && t.d === C.d && C.y > t.since) { ev('tradition', [], { m: 1, c: [t.ev], x: { n: t.n, yrs: C.y - t.since } }); T.live.forEach((id) => { const p = T.P[id]; p.n[2] = Math.min(100, p.n[2] + 6); }); } });
     // Christmas: who said they'd come home, and who did.
     if (C.m === 10 && C.d === 20) T.P.forEach((p) => { if (p.d || !p.aw || p.jail || age(p) > 46 || (age(p) < 19 && p.awWhy !== 'college' && p.awWhy !== 'enlisted')) return; const par = p.pa.map((id) => (id >= 0 ? P(id) : null)).filter((x) => x && here(x))[0]; if (par && ch(0.45)) X.promise('home', p, par, -1, C.day + 35); });
     if (C.m === 11 && C.d === 24) T.W.forEach((w) => { if (w.k !== 'home' || w.st) return; const p = P(w.a), par = P(w.b); if (!here(par) || p.d) { w.st = 3; return; } if (ch(0.5 + p.t[TR.kind] / 300)) { w.st = 1; w.rd = C.day; ev('visit', [p.id, par.id], { m: 1, f: 2 }); par.n[2] = Math.min(100, par.n[2] + 30); } else { w.st = 2; w.rd = C.day; par.n[2] = Math.max(0, par.n[2] - 10); w.bev = mom([par.id, p.id], '{0} set a place for {1f} anyway.', 'loss', { s: 1 }); } });
@@ -910,7 +1093,7 @@
   X.monthly = () => {
     const T = ST.T, C = ST.C;
     T.H.forEach((h) => { if (h.gone || !h.m.length) return; if (h.truck === undefined) seedHH(h); const ad = ST.adults(h)[0] || null; truck(h, ad); house(h, ad); loans(h, ad); });
-    ledger(); groups(); prices(); budget(); ST.jailMonth(); ST.letters(); holds();
+    ledger(); groups(); priceWar(); prices(); budget(); builder(); ST.jailMonth(); ST.letters(); holds();
     // "This place will be yours someday."
     if (ch(0.15)) { const own = T.live.map(P).filter((p) => p.job && p.job.role === 'owner' && age(p) > 45); if (own.length) { const o = pick(own), pl = T.L[o.job.pl], s = pl.biz.staff.map(P).filter((x) => C.day - x.job.since > 2200 && x.t[TR.amb] > 58 && ST.aff(o, x) > 25 && !T.W.some((w) => w.k === 'job' && !w.st && w.b === x.id))[0]; if (s) X.promise('job', o, s, -1, C.day + 99999, { pl: pl.i, name: pl.n }); } }
     // A promise dies with the one who made it, or leaves town with them. Debts, Christmas and "someday this place
@@ -932,5 +1115,5 @@
       }
     });
   }
-  X.yearly = () => { const T = ST.T, day = ST.C.day; budgetYear(); prison(); streets(); expand(); lore(); neighbor(); conscience(); T.W = T.W.filter((w) => !((w.k === 'home' && w.st && day - w.d > 500) || (w.st === 3 && day - w.d > 900))); };
+  X.yearly = () => { const T = ST.T, day = ST.C.day; budgetYear(); prison(); streets(); expand(); pledge(); farms(); lore(); neighbor(); conscience(); T.W = T.W.filter((w) => !((w.k === 'home' && w.st && day - w.d > 500) || (w.st === 3 && day - w.d > 900))); };
 })(typeof window !== 'undefined' ? (window.ST = window.ST || {}) : (global.ST = global.ST || {}));

@@ -1,36 +1,55 @@
 # Screenshots of every screen in a freshly founded town. Run from the repo: python3 tests/shots.py
+# The cloud build runs it on every push at two phone sizes (see .github/workflows/build.yml):
+#   SHOTS_SIZE=360x640 SHOTS_PORT=8768 SHOTS_DIR=tests/shots-small python3 tests/shots.py
 import subprocess, sys, time, os
 from playwright.sync_api import sync_playwright
 
 root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-out = os.path.join(root, 'tests', 'shots'); os.makedirs(out, exist_ok=True)
+W, H = [int(x) for x in os.environ.get('SHOTS_SIZE', '390x844').split('x')]
+PORT = os.environ.get('SHOTS_PORT', '8767')
+out = os.path.join(root, os.environ.get('SHOTS_DIR', os.path.join('tests', 'shots'))); os.makedirs(out, exist_ok=True)
 for f in os.listdir(out): os.remove(os.path.join(out, f))
-srv = subprocess.Popen([sys.executable, '-m', 'http.server', '8767', '--bind', '127.0.0.1'], cwd=os.path.join(root, 'src'), stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+srv = subprocess.Popen([sys.executable, '-m', 'http.server', PORT, '--bind', '127.0.0.1'], cwd=os.path.join(root, 'src'), stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 time.sleep(0.8)
 errors = []
 ACT = "([a, b]) => { const el = document.createElement('button'); el.dataset.act = a; if (b != null) el.dataset.arg = b; el.style.display = 'none'; document.body.appendChild(el); el.click(); el.remove(); }"
 try:
     with sync_playwright() as p:
         br = p.chromium.launch()
-        pg = br.new_page(viewport={'width': 390, 'height': 844}, device_scale_factor=2)
+        pg = br.new_page(viewport={'width': W, 'height': H}, device_scale_factor=2, has_touch=True)
         pg.on('pageerror', lambda e: errors.append(str(e)))
         pg.on('console', lambda m: m.type == 'error' and 'Failed to load resource' not in m.text and errors.append(m.text))
         pg.add_init_script("window.Native = { planned: null, schedule: (j) => { window.Native.planned = j; }, askNotif: () => {}, haptic: () => {}, bars: () => {} };")
-        pg.goto('http://127.0.0.1:8767/index.html'); pg.wait_for_timeout(500)
+        pg.goto('http://127.0.0.1:%s/index.html' % PORT); pg.wait_for_timeout(500)
         n = [0]
+        wide = []
         def shot(name, full=False):
             pg.wait_for_timeout(450); n[0] += 1
+            # nothing may spill sideways: a screen wider than the phone scrolls left and right under the thumb
+            if pg.evaluate("() => { const s = document.querySelector('#screen'); return !!s && s.scrollWidth > s.clientWidth + 2; }"): wide.append(name)
             pg.screenshot(path=f'{out}/{n[0]:02d}-{name}.png')
             if full:
                 h = pg.evaluate("document.querySelector('#screen').scrollHeight")
                 if h > 900:
-                    pg.set_viewport_size({'width': 390, 'height': min(h, 3200)}); pg.wait_for_timeout(250)
-                    pg.screenshot(path=f'{out}/{n[0]:02d}-{name}-long.png'); pg.set_viewport_size({'width': 390, 'height': 844})
+                    pg.set_viewport_size({'width': W, 'height': min(h, 3200)}); pg.wait_for_timeout(250)
+                    pg.screenshot(path=f'{out}/{n[0]:02d}-{name}-long.png'); pg.set_viewport_size({'width': W, 'height': H})
         def act(a, b=None): pg.evaluate(ACT, [a, b]); pg.wait_for_timeout(120)
         shot('welcome')
         pg.click('[data-act="found"]'); pg.wait_for_timeout(1500); shot('founding')
         pg.wait_for_function("window.ST && ST.APP && ST.APP.V.screen === 'town'", timeout=120000)
         t0 = time.time(); shot('town', True)
+        # real taps, the way a thumb does it: every button on the wheel, a person from the list, and back
+        for k in ['people', 'map', 'paper', 'more', 'catch', 'town']:
+            pg.tap('#wheel [data-act="wheel"][data-arg="%s"]' % k); pg.wait_for_timeout(350)
+            got = pg.evaluate("ST.APP.V.screen")
+            if got != k: errors.append('tapping %s on the wheel opened %s' % (k, got))
+            if 'Something went wrong' in pg.inner_text('#screen'): errors.append('tapping %s: broken screen' % k)
+        pg.tap('#wheel [data-act="wheel"][data-arg="people"]'); pg.wait_for_timeout(350)
+        pg.tap('#screen [data-act="person"] >> nth=0'); pg.wait_for_timeout(350)
+        if pg.evaluate("ST.APP.V.screen") != 'person': errors.append('tapping a person did not open them')
+        shot('tapped-person')
+        pg.tap('#wheel [data-act="wheel"][data-arg="town"]') if pg.is_visible('#wheel') else pg.evaluate(ACT, ['wheel', 'town'])
+        pg.wait_for_timeout(300)
         ids = pg.evaluate("""() => { const T = ST.T, now = ST.APP.now(), P = ST.P, live = T.live.map(P);
           const adult = live.filter((p) => ST.age(p, T.day) > 30 && p.sp >= 0 && p.kids.length && Object.keys(p.r).length > 8).sort((a, b) => (b.mem || []).length - (a.mem || []).length)[0];
           const secret = live.find((p) => ST.knows(p).some((k) => k.own)) || adult;
@@ -144,11 +163,11 @@ try:
             pg.reload(); pg.wait_for_timeout(2500); shot('old-save', True)
             print('old save:', pg.evaluate("() => ({ screen: ST.APP.V.screen, day: ST.dateStr(ST.T.day), people: ST.T.live.length, groups: ST.T.G.length })"))
             act('wheel', 'more'); shot('old-save-more'); act('go', 'milford'); shot('old-save-milford'); act('go', 'legends'); shot('old-save-legends'); act('wheel', 'map'); shot('old-save-map')
-        # nothing may spill sideways on any screen
+        if wide: print('wider than the phone (%dpx):' % W, ', '.join(wide[:12]))
         br.close()
 finally:
     srv.terminate()
-print(len(os.listdir(out)), 'screenshots in tests/shots')
+print(len(os.listdir(out)), 'screenshots in', out)
 if errors:
     print('ERRORS:'); [print(' ', e) for e in errors[:20]]; sys.exit(1)
 print('No page errors.')

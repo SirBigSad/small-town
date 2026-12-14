@@ -661,7 +661,7 @@
   const atHome = (p, h) => h.m[0] !== p.id && p.pa.some((id) => id >= 0 && P(id).hh === p.hh);
   ST.startBiz = (p, h) => {
     const T = ST.T, kid = atHome(p, h), share = kid ? 0.25 : 1; // the family stakes a grown child, but not everything it has
-    const farm = T.L.find((l) => l.k === 'farm' && l.z === 'farm' && l.biz.closed && !l.hh.length);
+    const farm = T.L.find((l) => l.k === 'farm' && l.z === 'farm' && l.biz.closed && !l.hh.length && !l.sold);
     if (farm && ch(0.5)) {
       const put = Math.round(h.sav * 0.6 * share); h.sav -= put; ST.openBiz(farm, 'farm', p, put);
       if (kid) { const mem = [p]; if (p.sp >= 0 && P(p.sp).hh === p.hh) mem.push(P(p.sp)); mem.slice().forEach((x) => x.kids.forEach((k) => { const c = P(k); if (c.hh === p.hh && mem.indexOf(c) < 0) mem.push(c); })); const nh = ST.mkHH(mem, farm); nh.own = 1; nh.sav = 500; }
@@ -765,10 +765,10 @@
       }
     }
     // Stealing when the money runs out.
-    if (h && h.sav < -3000 && p.t[TR.honest] < 38 && ch(0.006) && !p.jail) {
+    if (h && h.sav < (h.why.tight != null ? -1500 : -3000) && p.t[TR.honest] < 38 && ch(0.006) && !p.jail) {
       const from = p.job ? T.L[p.job.pl] : T.L.find((l) => l.k === 'grocery' || l.k === 'hardware');
       if (from) {
-        const amt = 200 + ri(30) * 100, e = ev('theft', [p.id], { m: 2, p: from.i, c: [why(h, 'broke'), why(p, 'jobless')], x: { s: 1, amt: amt } });
+        const amt = 200 + ri(30) * 100, e = ev('theft', [p.id], { m: 2, p: from.i, c: [why(h, 'broke'), why(h, 'tight'), why(p, 'jobless')], x: { s: 1, amt: amt } });
         h.sav += amt; if (from.biz && from.biz.cash != null) from.biz.cash -= amt;
         const r = ST.rumor('theft', [p.id], e, [p.id]); p.sec = r.i;
         T.crime = (T.crime || 0) + 1;
