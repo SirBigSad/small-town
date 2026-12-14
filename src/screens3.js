@@ -91,7 +91,7 @@
       ['h', 'Life'],
       ['p', 'Their whole life, newest first, back to their birth. Every line can be tapped. For people who moved here it ends where they came from.'],
       ['h', 'People'],
-      ['p', 'Everyone they have a tie to, in one list: partners first, then family, then bad blood, then friends and everyone else. The colored chips at the top are the key: Love, Family, Friends, Bad blood. There is also a small web drawing of their closest ties. Tap any person in the list to read the story between the two of them.'],
+      ['p', 'Everyone they have a tie to, in one list. Partners and family come near the top, then bad blood, then friends, with the strongest ties first. People who have died or moved away sit lower. The colored chips at the top are the key: Love, Family, Friends, Bad blood. There is also a small web drawing of their closest ties. Tap any person in the list to read the story between the two of them.'],
       ['h', 'Mind'],
       ['l', ['Shaped by: the events that made them who they are.', 'Carries with them: grief, grudges, worries.', 'Believes: where they stand on church, change in town, the mill and the creek.', 'Their secrets: each on a card marked Secret, with how many others know.', 'What they’ve heard: the rumors that reached them, each marked True, Wrong story or Unproven. Other people’s secrets they picked up are here.', 'Childhood: best friend growing up, who bullied them, the teacher who mattered.', 'Family, privately: their favorite child and what their will says. Only you can see this.', 'Promises: the ones they made and the ones made to them, and whether each was kept or broken.', 'Debts and favors: loans between people and who owes whom a favor.']],
       ['h', 'Family'],
