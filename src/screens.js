@@ -56,7 +56,8 @@
     const yr = T.yr || {};
     h += '<div class="stats">' + btn('go', 'people', 'stat', '<span class="lbl">People</span><span class="big">' + T.live.length + '</span><span class="sub">' + (yr.b || yr.d ? (yr.b || 0) + ' born, ' + (yr.d || 0) + ' died' : 'this year: quiet') + '</span>')
       + btn(mood.why ? 'event' : 'go', mood.why ? mood.why.i : 'catch', 'stat', '<span class="lbl">Mood</span><span class="big">' + mood.word + '</span><span class="sub">' + esc(mood.why ? ST.CATS[ST.cat(mood.why)][0].toLowerCase() + ', ' + when(mood.why, now) : 'nothing much') + '</span>')
-      + '<div class="stat"><span class="lbl">Weather</span><span class="big">' + wx.t + '°</span><span class="sub">' + wx.text + '</span></div></div>';
+      + btn('go', 'weather', 'stat', '<span class="lbl">Weather</span><span class="big">' + wx.t + '°</span><span class="sub">' + wx.text + '</span>') + '</div>';
+    h += UI.pastCard(A);
     // since you left, or today so far
     const away = A.V.away;
     let evs, label;
@@ -69,6 +70,7 @@
     h += shead('Today in ' + esc(T.name.split(' ')[0]), today ? btn('today', null, 'link', 'All ' + today + ' today') : '');
     h += '<div class="card"><div class="digest">' + linked(dg.text) + '</div>' + (dg.more > 0 ? '<div class="ctext">And ' + dg.more + ' smaller ' + (dg.more === 1 ? 'thing' : 'things') + '.</div>' : '') + '</div>';
     h += UI.comingCard(A);
+    h += UI.watchCard(A);
     if (c.dow === 0 && T.follow.length) h += btn('go', 'recap', 'arow', '<span class="av" style="border-color:var(--acc);color:var(--acctext)">' + svg('star', 18) + '</span><span class="pb"><span class="pn">Your Sunday recap is ready</span><span class="sub1">The week for the ' + T.follow.length + (T.follow.length === 1 ? ' person' : ' people') + ' you follow.</span></span>' + svg('chev', 18));
     // happening now
     const picks = [];
@@ -157,7 +159,7 @@
     const fol = T.follow.indexOf(p.id) >= 0, mood = ST.moodOf(p);
     let h = head((p.d ? ST.year(p.b) + ' to ' + ST.year(p.d) : 'Age ' + a) + ' · ' + ST.originLine(p), ST.nameOf(p), btn('follow', p.id, 'pill' + (fol ? ' solid' : ''), fol ? 'Following' : 'Follow'), true, ST.nameOf(p).length > 15);
     const q = gone ? '' : ST.quote(p);
-    h += '<div class="who"><div class="ringav' + (gone ? ' gone' : '') + '" style="' + (gone ? '' : 'border-color:' + moodCol(mood.score) + ';color:' + moodCol(mood.score) + ';box-shadow:0 0 0 6px ' + (mood.score > 56 ? 'rgba(95,212,176,.12)' : 'rgba(255,110,114,.12)')) + '">' + esc(ini(p)) + '</div><div class="whob"><div class="ctext">' + esc(ST.jobLine(p)) + (p.ln !== p.bn ? ' · born ' + esc(p.bn) : '') + '</div>' + (q ? '<div class="quote">“' + esc(q) + '”</div>' : p.d ? '<div class="quote">' + linked(ST.text(T.ei[p.dEv] || { k: '' }, LINK)).replace(/^death$/, 'Died away from here.') + '</div>' : '<div class="quote">' + (p.awEv && T.ei[p.awEv] ? textL(T.ei[p.awEv]) : esc(ST.awayLine(p))) + '</div>') + '</div></div>';
+    h += '<div class="who"><div class="ringav' + (gone ? ' gone' : '') + '" style="' + (gone ? '' : 'border-color:' + moodCol(mood.score) + ';color:' + moodCol(mood.score) + ';box-shadow:0 0 0 6px ' + (mood.score > 56 ? 'rgba(95,212,176,.12)' : 'rgba(255,110,114,.12)')) + '">' + esc(ini(p)) + '</div><div class="whob"><div class="ctext">' + esc(ST.jobLine(p)) + (p.ln !== p.bn ? ' · born ' + esc(p.bn) + (ST.nameTrail(p).length > 2 ? ', later ' + (p.sex === 'f' ? 'Mrs. ' : 'Mr. ') + esc(ST.nameTrail(p).slice(-2)[0].ln) : '') : '') + '</div>' + (q ? '<div class="quote">“' + esc(q) + '”</div>' : p.d ? '<div class="quote">' + linked(ST.text(T.ei[p.dEv] || { k: '' }, LINK)).replace(/^death$/, 'Died away from here.') + '</div>' : '<div class="quote">' + (p.awEv && T.ei[p.awEv] ? textL(T.ei[p.awEv]) : esc(ST.awayLine(p))) + '</div>') + '</div></div>';
     h += '<div class="seg five">' + [['now', gone ? 'About' : 'Now'], ['life', 'Life'], ['ties', 'People'], ['mind', 'Mind'], ['fam', 'Family']].map((x) => btn('tab', x[0], tab === x[0] ? 'on' : '', x[1])).join('') + '</div>';
     if (tab === 'now') {
       if (!gone && w) {
@@ -169,6 +171,7 @@
       if (!gone) h += UI.whyRows(A, p);
       const tw = ST.traitWords(p); if (tw.length) h += '<div class="chips">' + tw.map((t) => '<span class="chip">' + t + '</span>').join('') + '<span class="chip">' + D.VOICEWORDS[p.v] + '</span></div>';
       h += UI.personNow(A, p);
+      h += UI.footprintCard(A, p);
       if (!gone) { h += shead('Today'); h += '<div class="card">' + schedule(p, now) + '</div>'; }
       if (h0 && !gone) { const pl = T.L[h0.pl]; h += shead('Home'); h += btn('hh', h0.i, 'arow', '<span class="pic av">' + svg('home', 20) + '</span><span class="pb"><span class="pn">The ' + esc(ST.hhName(h0)) + ' household</span><span class="sub1">' + h0.m.length + (h0.m.length === 1 ? ' person' : ' people') + ' on ' + esc(pl.st) + (h0.pets.length ? ' · ' + esc(h0.pets[0].n) + ' the ' + h0.pets[0].k : ' · ' + savWord(h0.sav)) + '</span></span>' + svg('chev', 18)); }
       if (p.d) h += UI.obitCard(A, p);
@@ -178,7 +181,8 @@
       if (p.d && !(p.dEv && T.ei[p.dEv]) && ST.aliveAt && !ST.aliveAt(p, now)) h += '<div class="note">' + esc(p.fn) + ' died' + (p.cz === 'away from here' ? ' away from here' : '') + ' in ' + ST.year(p.d) + ', at ' + ST.age(p) + '.</div>';
       h += '<div class="list">' + (p.bEv == null ? '' : '') + evs.map((e) => { const yy = ST.year(e.d), s = (yy !== y ? '<div class="yr">' + yy + (p.b ? ' · age ' + Math.max(0, Math.floor((e.d - p.b) / 365.25)) : '') + '</div>' : '') + erow(e, now, true); y = yy; return s; }).join('') + '</div>';
       if (!evs.length) h += empty('Nothing on record yet.');
-      h += '<div class="note">' + esc(p.fn) + ' was born ' + ST.dateStr(p.b) + (p.pa[0] >= 0 ? ' to ' + linked(LINK.p(p.pa[0])) + (p.pa[1] >= 0 ? ' and ' + linked(LINK.p(p.pa[1])) : '') : ', somewhere else') + (p.after != null ? ', and named for ' + linked(LINK.p(p.after)) : '') + '.</div>';
+      h += '<div class="note">' + esc(p.fn) + ' was born ' + ST.dateStr(p.b) + (p.pa[0] >= 0 ? ' to ' + linked(LINK.p(p.pa[0])) + (p.pa[1] >= 0 ? ' and ' + linked(LINK.p(p.pa[1])) : '') : ', somewhere else') + (p.after != null ? ', and named for ' + linked(LINK.p(p.after)) : '') + '.' + (ST.nameLine(p) ? ' ' + esc(ST.nameLine(p)) + '.' : '') + '</div>';
+      h += UI.schoolCard(A, p);
     } else if (tab === 'ties') {
       const ts = ties(p);
       h += '<div class="card">' + web(p, ts) + '<div class="chips">' + [['love', 'Love'], ['family', 'Family'], ['friend', 'Friends'], ['bad', 'Bad blood']].map((k) => '<span class="chip"><i class="dot" style="background:' + KCOL[k[0]] + '"></i>' + k[1] + '</span>').join('') + '</div></div>';
@@ -190,7 +194,8 @@
       const own = ST.knows(p).filter((k) => k.own);
       own.forEach((k) => { const n = Object.keys(k.r.kn).length - k.r.ab.length; h += btn('rumor', k.r.i, 'card hot', '<span class="lbl">Secret</span><span class="ctitle">' + esc(ST.rumorText(k.r, 0)) + '</span><span class="ctext">' + (k.r.pub ? 'Everybody knows now.' : n <= 0 ? 'Nobody else knows.' : n + (n === 1 ? ' other person knows.' : ' other people know.')) + '</span>'); });
       h += shead('Believes'); h += '<div class="chips">' + ST.beliefs(p).map((b) => '<span class="chip">' + b + '</span>').join('') + '</div>';
-      if (p.sh && p.sh.length) { h += shead('Shaped by'); h += '<div class="chips">' + p.sh.map((b) => '<span class="chip">' + esc(b) + '</span>').join('') + '</div>'; }
+      if (p.sh && p.sh.length) { h += shead('Shaped by'); h += '<div class="chips">' + p.sh.map((b) => { const t = ST.shapedBy(p, b); return t ? btn(t[0], t[1], 'chip', esc(b) + ' ›', b + ': what did it') : '<span class="chip">' + esc(b) + '</span>'; }).join('') + '</div>'; }
+      h += UI.standCard(A, p);
       const heard = ST.knows(p).filter((k) => !k.own);
       h += shead('What ' + (p.sex === 'm' ? 'he' : 'she') + '’s heard');
       h += heard.length ? '<div class="list">' + heard.map((k) => btn('rumor', k.r.i, 'erow', '<span class="dot" style="background:var(--gossip)"></span><span class="ebody"><span class="etext">' + esc(ST.rumorText(k.r, k.ver)) + '</span><span class="emeta">' + (k.wrong ? (k.r.x && k.r.x.unproven ? '<span class="tag sec">Unproven</span>' : '<span class="tag bad">Wrong story</span>') : '<span class="tag ok">True</span>') + ' ' + (k.r.pub ? 'common knowledge' : Object.keys(k.r.kn).length + ' people know') + '</span></span>')).join('') + '</div>' : empty('No gossip has reached ' + (p.sex === 'm' ? 'him' : 'her') + '.');
@@ -295,8 +300,8 @@
         h += shead('Council');
         h += '<div class="list">' + cn.seats.map(P).map((p) => prow(p, (p === mayor ? 'Mayor · ' : 'Council · ') + ST.jobLine(p))).join('') + '</div>';
         h += shead('On the table');
-        h += cn.issues.length ? '<div class="card">' + cn.issues.map((i) => { const k = D.ISSUES[i.k].replace(/^./, (c) => c.toUpperCase()), v = i.tries ? 'Failed ' + i.tries + (i.tries === 1 ? ' time' : ' times') : 'Not voted on yet'; return i.ev > 0 && T.ei[i.ev] ? btn('event', i.ev, 'kv', '<span>' + k + '</span><b>' + v + '</b>', k + ': how it came up') : kv(k, v); }).join('') + '<p class="hint" style="padding:0">The council meets the first Monday of the month at 7.</p></div>' : '<div class="note">Nothing waiting for a vote.</div>';
-        h += UI.raceCard(A);
+        h += cn.issues.length ? '<div class="card">' + cn.issues.map((i) => { const k = D.ISSUES[i.k].replace(/^./, (c) => c.toUpperCase()), v = i.tries ? 'Failed ' + i.tries + (i.tries === 1 ? ' time' : ' times') : 'Not voted on yet'; return i.last > 0 && T.ei[i.last] ? btn('event', i.last, 'kv', '<span>' + k + '</span><b>' + v + ' ›</b>', k + ': the vote that sank it') : i.ev > 0 && T.ei[i.ev] ? btn('event', i.ev, 'kv', '<span>' + k + '</span><b>' + v + ' ›</b>', k + ': how it came up') : kv(k, v); }).join('') + '<p class="hint" style="padding:0">The council meets the first Monday of the month at 7.</p></div>' : '<div class="note">Nothing waiting for a vote.</div>';
+        h += UI.splitCard(A) + UI.raceCard(A) + UI.wantedCard(A);
         const done = Object.keys(T.flags).filter((k) => D.ISSUES[k] && T.ei[T.flags[k]]);
         if (done.length) h += shead('In force') + '<div class="chips">' + done.map((k) => btn('event', T.flags[k], 'chip', esc(D.ISSUES[k].replace(/^(a|an|the) /, '').replace(/^./, (c) => c.toUpperCase())))).join('') + '</div>';
       } else if (l.k === 'school') {
@@ -309,9 +314,11 @@
     if (l.hh.length) { h += shead(l.k === 'home' || l.k === 'farm' ? 'Lives here' : 'Households · ' + l.hh.length + (l.cap ? ' of ' + l.cap : '')); h += '<div class="rows" style="display:flex;flex-direction:column;gap:8px">' + l.hh.map((i) => T.H[i]).map((x) => btn('hh', x.i, 'arow', '<span class="av">' + svg('home', 20) + '</span><span class="pb"><span class="pn">The ' + esc(ST.hhName(x)) + ' household</span><span class="sub1">' + x.m.map((id) => esc(P(id).fn)).join(', ') + '</span></span>' + svg('chev', 18))).join('') + '</div>'; }
     if (l.k === 'home') h += '<div class="card">' + kv('Built', l.b ? ST.year(l.b) : 'Unknown') + kv('Families who’ve lived here', esc(l.was.join(', ')) || 'None yet') + (l.hh.length ? '' : kv('Standing empty since', l.v ? ST.year(l.v) : '')) + '</div>';
     if (l.k === 'cemetery') { const dead = T.P.filter((p) => p.d && p.bur).sort((x, y) => y.d - x.d); h += shead('Buried here · ' + dead.length); const cap = A.V.more || 80; h += '<div class="list">' + dead.slice(0, cap).map((p) => prow(p, ST.year(p.b) + ' to ' + ST.year(p.d) + ' · ' + (p.cz || '').replace('their', p.sex === 'm' ? 'his' : 'her'))).join('') + '</div>' + (dead.length > cap ? btn('more', null, 'wide', 'Show more') : ''); }
+    if (l.k !== 'hall') h += UI.wantedCard(A, l.i);
     h += UI.placeMore(A, l);
     const all = T.E.filter((e) => e.p === l.i && e.m >= 2 && ST.visible(e, now)), hcap = l.k === 'cemetery' ? 14 : A.V.more ? A.V.more / 2 : 14, evs = all.slice(-hcap).reverse();
     if (evs.length) h += shead('What happened here · ' + all.length) + '<div class="list">' + evs.map((e) => erow(e, now, true)).join('') + '</div>' + (all.length > hcap && l.k !== 'cemetery' ? btn('more', null, 'wide', 'Show more') : '');
+    if (l.k !== 'cemetery' && l.k !== 'park') h += btn('history', l.i, 'wide', svg('clock', 20) + 'The whole story of this place');
     return h;
   };
 
@@ -353,6 +360,7 @@
     }
     if (r !== 'day') { const st = ST.stories(from, now.day, now, r === 'year' ? 4 : 2); if (st.length) h += shead(r === 'year' ? 'Stories this year' : 'Stories this week') + UI.storyCards(A, st); }
     h += UI.obits(A, from, now.day, r === 'year' ? 8 : 6);
+    if (r !== 'year') h += UI.wantedCard(A);
     const otd = ST.onThisDay(now);
     if (otd) h += btn('event', otd.i, 'card', '<span class="lbl">' + (ST.ymd(otd.d).d === ST.ymd(now.day).d ? 'On this day' : 'This week') + ' · ' + ST.year(otd.d) + '</span><span class="ctitle">' + esc(ST.text(otd)) + '</span>');
     return h;
@@ -379,6 +387,7 @@
     if (e.k === 'vote') h += UI.voteCard(A, e);
     if (e.k === 'election' && e.x) h += UI.electionCard(A, e);
     if (e.k === 'death' && P(e.w[0]) && P(e.w[0]).dEv === e.i) h += UI.obitCard(A, P(e.w[0]));
+    h += UI.footNote(A, e);
     const ru = ST.rumorFor(e.i); if (ru) h += btn('rumor', ru.i, 'wide', svg('ear', 20) + (ru.pub ? 'How the talk spread' : 'Who knows about this'));
     const ch = ST.chain(e);
     h += shead('Why it happened');
@@ -398,6 +407,7 @@
     let h = '<div class="eye">' + esc(st.label) + '</div><h2>' + esc(a.fn + ' and ' + b.fn) + '</h2>';
     h += '<div class="story2">' + st.lines.map((l) => '<div class="sline">' + linked(l.t) + (l.sec ? ' <span class="tag sec">Only you know</span>' : '') + (l.ev > 0 ? ' ' + btn('event', l.ev, 'link', 'See it') : '') + '</div>').join('') + '</div>';
     if (st.shared.length) h += '<div class="lbl" style="padding-top:6px">Between them</div><div class="list" style="padding:0">' + st.shared.map((e) => erow(e, now, true)).join('') + '</div>';
+    h += UI.sharedCard(A, a, b);
     return h + btn('person', b.id, 'wide solid', 'Open ' + esc(ST.full(b)));
   };
   // ---------- a building, at a glance (a sheet on the map) ----------
@@ -459,6 +469,7 @@
       + tile('pr2', 'all', 'clock', 'Year by year', (now.day ? ST.ymd(now.day).y - T.founded : 0) + ' years of history') + tile('go', 'recap', 'star', 'Weekly recap', 'Your people this week')
       + tile('go', 'groups', 'people', 'Circles', (T.G || []).filter((g) => !g.gone).length + ' meeting') + tile('place', T.L.find((l) => l.k === 'police').i, 'lock', 'Cases', (T.cases || []).filter((c) => c.st === 'open' || c.st === 'trial').length + ' open')
       + tile('go', 'coming', 'clock', 'Coming up', ST.comingUp(now, 30).length + ' in the next month') + tile('go', 'secrets', 'lock', 'Only you know', 'Secrets, wills, who did it')
+      + tile('go', 'threads', 'star', 'Threads to watch', ST.threads(now).length + ' open stories')
       + tile('go', 'legends', 'flag', 'Legends', 'What people say') + tile('go', 'guide', 'paper', 'Guide', 'How to use all of it') + tile('go', 'milford', 'map', T.N ? T.N.name : 'Next door', T.N && !T.N.plant ? 'The plant is closed' : 'The town next door') + '</div>';
     return h;
   };

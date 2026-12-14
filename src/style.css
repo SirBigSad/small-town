@@ -219,3 +219,5 @@ body.lefty .maplegend { left: auto; right: 16px; }
 .gl li::marker { color: var(--acc); }
 .gnav { display: flex; gap: 8px; margin-top: 8px; width: 100%; }
 .gnav .wide { flex: 1; min-width: 0; padding: 0 12px; font-size: 13px; text-align: center; }
+.trow { display: flex; align-items: center; gap: 8px; border-bottom: 1px solid var(--ring); } .trow:last-child { border-bottom: 0; } .trow .erow { flex: 1; min-width: 0; border-bottom: 0; }
+.split { display: flex; height: 8px; border-radius: 4px; overflow: hidden; margin: 8px 0; background: var(--ring); } .split i { display: block; height: 100%; }

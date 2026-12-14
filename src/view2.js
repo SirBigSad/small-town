@@ -559,4 +559,212 @@
     if (mine) out += ' Among the people you follow: ' + ST.text(mine, F);
     return out;
   };
+
+  // ======== Seeing more, second half (stage 4). Words only: nothing here rolls the dice or changes the town. ========
+  const TITLE = (p) => (p.sex === 'f' ? 'Mrs. ' : 'Mr. ');
+  const ORDW = ['', 'first', 'second', 'third', 'fourth', 'fifth', 'sixth', 'seventh', 'eighth', 'ninth', 'tenth', 'eleventh', 'twelfth'];
+  // The newest event (seen by now, no older than day floor) that pred picks.
+  const lastEv = (pred, now, floor) => { const E = ST.T.E; for (let i = E.length - 1; i >= 0; i--) { const e = E[i]; if (floor != null && e.d < floor) break; if (now && !ST.visible(e, now)) continue; if (pred(e)) return e; } return null; };
+
+  // ---- names through life: "Born Weems, later Mrs. Shrum (1971)"
+  ST.nameLine = (p) => {
+    const tr = ST.nameTrail(p); if (tr.length < 2) return '';
+    const last = tr.length - 1;
+    return 'Born ' + tr[0].ln + tr.slice(1).map((x, i) => (i + 1 === last ? (here(p) ? ', now ' : ', later ') : ', then ') + (x.ln === tr[0].ln ? 'back to ' + x.ln : TITLE(p) + x.ln) + (x.d ? ' (' + ST.year(x.d) + ')' : '')).join('');
+  };
+
+  // ---- threads to watch: open stories, each under a key the player can follow.
+  // Keys: case:i, eng:a:b, baby:mother:due, biz:place, feud:a:b, rumor:i, will:id.
+  const THREADW = { case: 'An open case', eng: 'An engagement', baby: 'A baby on the way', biz: 'A business in trouble', feud: 'A feud', rumor: 'A secret spreading', will: 'A will that will matter' };
+  ST.THREADW = THREADW;
+  const feudEv = (a, b) => { const T = ST.T, f = (a.r[b.id] && a.r[b.id][4]) || (b.r[a.id] && b.r[a.id][4]); return f && T.ei[f] ? T.ei[f] : null; };
+  ST.thread = (key, now, F) => {
+    F = F || PLAIN; const T = ST.T, k = String(key).split(':'), kind = k[0], a = +k[1], b = +k[2];
+    const out = { key: key, kind: kind, label: THREADW[kind] || 'A story', title: '', line: '', act: null, done: false, sec: false, ppl: [] };
+    if (kind === 'case') {
+      const c = (T.cases || [])[a]; if (!c) return null;
+      out.title = cap(CASE[c.k]) + (c.pl != null && T.L[c.pl] ? ' at ' + ST.plName(T.L[c.pl]) : ''); out.act = ['case', c.i]; out.ppl = c.sus.slice();
+      if (c.st === 'open') out.line = 'Open since ' + ST.dateStr(c.d) + '. ' + (c.sus.length ? 'Questioned: ' + list(c.sus.filter((id) => P(id)).slice(0, 3).map((id) => F.p(id))) + '.' : 'No suspects yet.');
+      else if (c.st === 'trial') out.line = c.def != null && P(c.def) ? F.p(c.def) + ' is charged and waiting for trial.' : 'Going to trial.';
+      else { out.done = true; out.line = c.st === 'cold' ? 'The case went cold.' : c.verdict && c.def != null && P(c.def) ? F.p(c.def) + ' was convicted.' : 'Closed. Nobody was convicted.'; }
+    } else if (kind === 'eng') {
+      const pa = P(a), pb = P(b); if (!pa || !pb) return null;
+      out.title = fullAt(pa) + ' and ' + fullAt(pb); out.ppl = [a, b]; out.act = ['person', a];
+      const td = (T.todo || []).find((t) => t.k === 'wedding' && ((t.a === a && t.b === b) || (t.a === b && t.b === a)) && t.d > now.day);
+      if (td && pa.dt === b && here(pa) && here(pb)) { out.line = 'Engaged. The wedding is set for ' + ST.dateStr(td.d) + '.'; if (td.ev > 0 && T.ei[td.ev]) out.act = ['event', td.ev]; }
+      else { out.done = true; const w = lastEv((e) => (e.k === 'wedding' || e.k === 'breakup') && e.w.indexOf(a) >= 0 && e.w.indexOf(b) >= 0, now, now.day - 900); out.line = w ? (w.k === 'wedding' ? 'Married ' + ST.dateStr(w.d) + '.' : 'Called off, ' + ST.dateStr(w.d) + '.') : 'The wedding never happened.'; if (w) out.act = ['event', w.i]; }
+    } else if (kind === 'baby') {
+      const p = P(a); if (!p) return null; out.ppl = [a]; out.title = fullAt(p) + '’s baby'; out.act = ['person', a];
+      if (p.preg && Math.abs(p.preg.due - b) < 60 && !p.d) { out.line = 'Due in ' + MONTHS[ST.ymd(p.preg.due).m] + '.' + (p.preg.told ? '' : ' Nobody has been told yet.'); out.sec = !p.preg.told; }
+      else { out.done = true; const e = lastEv((x) => x.k === 'birth' && (x.w[1] === a || x.w[2] === a) && Math.abs(x.d - b) < 90, now, b - 300); out.line = e ? ST.text(e, F) : 'The baby never came.'; if (e) out.act = ['event', e.i]; }
+    } else if (kind === 'biz') {
+      const l = T.L[a]; if (!l || !l.biz) return null; const bz = l.biz;
+      out.title = cap(ST.plName(l)); out.act = ['place', a]; out.ppl = l.own >= 0 ? [l.own] : [];
+      if (bz.closed) { out.done = true; out.line = 'Closed ' + ST.dateStr(bz.closed) + '.'; }
+      else if (bz.cash < 0) out.line = 'In the red' + (bz.red >= 2 ? ', losing money ' + bz.red + ' months running' : '') + '.';
+      else if (bz.red >= 2) out.line = 'Losing money ' + bz.red + ' months running.';
+      else { out.done = true; out.line = 'Back on its feet.'; }
+    } else if (kind === 'feud') {
+      const pa = P(a), pb = P(b); if (!pa || !pb) return null; out.ppl = [a, b];
+      out.title = pa.ln === pb.ln ? pa.fn + ' and ' + pb.fn + ' ' + pa.ln : 'The ' + pa.ln + '–' + pb.ln + ' feud';
+      const fe = feudEv(pa, pb);
+      if (fe && !pa.d && !pb.d) { out.line = F.p(a) + ' and ' + F.p(b) + ', at odds since ' + ST.year(fe.d) + '.'; out.act = ['event', fe.i]; }
+      else { out.done = true; const e = lastEv((x) => x.k === 'peace' && x.w.indexOf(a) >= 0 && x.w.indexOf(b) >= 0, now); out.line = e ? ST.text(e, F) : pa.d || pb.d ? 'It ended at a funeral.' : 'It has cooled off.'; out.act = e ? ['event', e.i] : ['person', a]; }
+    } else if (kind === 'rumor') {
+      const r = (T.R || [])[a]; if (!r) return null; out.ppl = r.ab.slice(); out.title = cap(ST.rumorText(r, 0)); out.act = ['rumor', r.i];
+      const n = Object.keys(r.kn).filter((id) => P(+id) && here(P(+id))).length;
+      if (r.pub) { out.done = true; out.line = 'Everybody knows now.'; } else if (r.dead) { out.done = true; out.line = 'The talk died down.'; } else { out.sec = true; out.line = nw(n).replace(/^./, (c) => c.toUpperCase()) + (n === 1 ? ' person knows.' : ' people know.') + (n < T.live.length / 2 ? ' Most of the town hasn’t heard.' : ''); }
+    } else if (kind === 'will') {
+      const p = P(a); if (!p) return null; out.ppl = [a]; out.title = fullAt(p) + '’s will'; out.act = ['person', a];
+      if (p.d) { out.done = true; out.line = cap(he(p)) + ' died ' + ST.dateStr(p.d) + ', and the will was read.'; if (p.dEv && T.ei[p.dEv]) out.act = ['event', p.dEv]; }
+      else if (p.will && P(p.will.m)) { out.sec = true; out.line = 'Most of it goes to ' + F.p(p.will.m) + (p.will.c.length ? '; it cuts out ' + list(p.will.c.filter((id) => P(id)).map((id) => F.p(id))) : '') + '. ' + cap(he(p)) + ' is ' + ST.age(p, now.day) + (p.ill ? ', and sick' : '') + '.'; }
+      else { out.done = true; out.line = 'There is no will any more.'; }
+    } else return null;
+    return out;
+  };
+  // Every open story worth watching right now, most pressing first within each kind.
+  ST.threads = (now) => {
+    const T = ST.T, out = [], add = (key, score) => { const t = ST.thread(key, now); if (t && !t.done) { t.score = score; out.push(t); } };
+    (T.cases || []).forEach((c) => { if ((c.st === 'open' || c.st === 'trial') && T.ei[c.ev] && ST.visible(T.ei[c.ev], now)) add('case:' + c.i, c.st === 'trial' ? 60 : 50); });
+    (T.todo || []).forEach((t) => { if (t.k === 'wedding' && t.d > now.day && P(t.a) && P(t.b) && P(t.a).dt === t.b) add('eng:' + t.a + ':' + t.b, 40); });
+    T.live.forEach((id) => { const p = T.P[id]; if (p.preg && p.preg.due >= now.day) add('baby:' + id + ':' + p.preg.due, 30); });
+    T.L.forEach((l) => { const b = l.biz; if (b && !b.pub && !b.closed && (b.cash < 0 || b.red >= 3)) add('biz:' + l.i, 30 + b.red); });
+    const fs = {}; T.live.forEach((id) => { const p = T.P[id]; Object.keys(p.r).forEach((k) => { const o = P(+k); if (!p.r[k][4] || !o || !here(o)) return; const e = feudEv(p, o), key = Math.min(id, o.id) + ':' + Math.max(id, o.id); if (e && !fs[key]) fs[key] = e.d; }); });
+    Object.keys(fs).sort((x, y) => fs[x] - fs[y] || (x < y ? -1 : 1)).slice(0, 12).forEach((k) => add('feud:' + k, 25));
+    (T.R || []).filter((r) => !r.pub && !r.dead && r.k !== 'health' && r.ab.some((id) => P(id) && here(P(id))) && (!T.ei[r.ev] || ST.visible(T.ei[r.ev], now)) && Object.keys(r.kn).length - r.ab.length >= 2)
+      .sort((x, y) => y.born - x.born || x.i - y.i).slice(0, 12).forEach((r) => add('rumor:' + r.i, 28));
+    T.live.forEach((id) => { const p = T.P[id]; if (p.will && P(p.will.m) && (ST.age(p, now.day) >= 78 || p.ill) && (p.will.c.length || (p.will.m !== p.sp && p.kids.indexOf(p.will.m) < 0))) add('will:' + id, 26); });
+    return out;
+  };
+
+  // ---- the first days: four doors into the sixty years before you came
+  ST.doors = (now) => {
+    const T = ST.T, out = [];
+    let feud = null; T.live.forEach((id) => { const p = T.P[id]; Object.keys(p.r).forEach((k) => { const o = P(+k), e = o && p.r[k][4] ? T.ei[p.r[k][4]] : null; if (e && here(o) && (!feud || e.d < feud[0].d)) feud = [e, p, o]; }); });
+    if (feud) out.push({ lbl: 'The oldest feud', t: fullAt(feud[1]) + ' and ' + fullAt(feud[2]) + ', at odds since ' + ST.year(feud[0].d) + '.', act: ['event', feud[0].i] });
+    const wrong = (T.cases || []).filter((c) => c.wrong && !c.fixed && c.def != null && P(c.def)).pop(), cold = (T.cases || []).filter((c) => c.st === 'cold' && c.cu != null && c.cu >= 0 && P(c.cu)).pop();
+    if (wrong) out.push({ lbl: 'A wrong conviction', t: fullAt(P(wrong.def)) + ' was convicted of the ' + CASE[wrong.k] + ' in ' + ST.year(wrong.d) + '. Nobody in town knows it was someone else.', act: ['case', wrong.i], sec: 1 });
+    else if (cold) out.push({ lbl: 'A case that went cold', t: 'The ' + CASE[cold.k] + ' of ' + ST.year(cold.d) + ' was never solved. You can find out who did it.', act: ['case', cold.i], sec: 1 });
+    let lore = null; (T.lore || []).forEach((l) => { const e = T.ei[l.ev]; if (e && (!lore || l.lv > lore[0].lv || (l.lv === lore[0].lv && e.d < lore[1].d))) lore = [l, e]; });
+    if (lore) out.push({ lbl: 'The most retold story', t: '“' + ST.loreLine(lore[0]) + '”', act: ['event', lore[1].i] });
+    const old = T.live.map(P).sort((x, y) => x.b - y.b || x.id - y.id)[0];
+    if (old) out.push({ lbl: 'The oldest person in town', t: fullAt(old) + ', ' + ST.age(old, now.day) + '. ' + ST.originLine(old) + '.', act: ['person', old.id] });
+    return out;
+  };
+
+  // ---- help wanted: jobs nobody in town can fill, and how long they have stood empty
+  const LEFTJOB = { retired: 'retired', left: 'left town', college: 'left town', enlisted: 'left town', fired: 'was fired', laidoff: 'was laid off', jailed: 'went to jail', hired: 'took other work', commute: 'took other work', opened: 'took other work', promoted: 'was promoted', death: 'died' };
+  ST.helpWanted = (now) => {
+    const T = ST.T, out = [];
+    Object.keys(T.need || {}).forEach((k) => {
+      const l = T.L[+k], role = T.need[k]; if (!l || !l.biz || l.biz.closed || ST.rolesOpen(l).indexOf(role) < 0) return;
+      // Who held the job last, and when they stopped. Dying years after retiring is not when the job came open.
+      const ids = {}; T.P.forEach((p) => { if (p.last && p.last.pl === l.i && p.last.role === role && !(p.job && p.job.pl === l.i && p.job.role === role)) ids[p.id] = 1; });
+      const got = {}; for (let i = T.E.length - 1; i >= 0; i--) { const e = T.E[i]; if (!ids[e.w[0]] || !LEFTJOB[e.k] || !ST.visible(e, now)) continue; const g = got[e.w[0]] = got[e.w[0]] || {}; if (e.k === 'death') { if (!g.d) g.d = e; } else if (!g.o) g.o = e; }
+      let left = null; Object.keys(got).forEach((id) => { const e = got[id].o || got[id].d; if (!left || e.d > left.d) left = e; });
+      out.push({ pl: l.i, role: role, ev: left ? left.i : 0, who: left ? left.w[0] : -1, how: left ? LEFTJOB[left.k] : '', since: left ? left.d : null, mo: left ? Math.max(0, Math.floor((now.day - left.d) / 30.4)) : 0, col: !!D.COLLEGE[role] });
+    });
+    return out.sort((x, y) => y.mo - x.mo || x.pl - y.pl);
+  };
+  ST.wantedLine = (w) => { const l = ST.T.L[w.pl], a = /^[aeiou]/.test(w.role) ? 'an ' : 'a '; return 'No ' + w.role + ' at ' + ST.plName(l) + (w.mo >= 24 ? ', ' + nw(Math.floor(w.mo / 12)) + ' years now.' : w.mo >= 12 ? ', more than a year now.' : w.mo >= 2 ? ', ' + ORDW[w.mo + 1] + ' month running.' : '. ' + cap(a) + w.role + ' is wanted.'); };
+
+  // ---- where people stand on what the council has open
+  ST.standOn = (p, k) => { const T = ST.T, s = ST.stance(p, k) + (T.W && X.promiseLean ? X.promiseLean(p, k) : 0), dir = s > 10 ? 1 : s < -10 ? -1 : 0; return { s: s, dir: dir, why: dir ? ST.stanceWhy(p, k, dir) : 'could go either way' }; };
+  ST.townSplit = (k) => {
+    const out = { yes: 0, no: 0, torn: 0 }, wy = {}, wn = {}, top = (o) => Object.keys(o).sort((x, y) => o[y] - o[x] || (x < y ? -1 : 1))[0] || '';
+    ST.T.live.map(P).filter((p) => ST.age(p) >= 18).forEach((p) => { const st = ST.standOn(p, k); if (st.dir > 0) { out.yes++; wy[st.why] = (wy[st.why] || 0) + 1; } else if (st.dir < 0) { out.no++; wn[st.why] = (wn[st.why] || 0) + 1; } else out.torn++; });
+    out.whyYes = top(wy); out.whyNo = top(wn); return out;
+  };
+
+  // ---- what shaped a person, each mark traced to what caused it: ['event', id] or ['person', id]
+  ST.shapedBy = (p, s) => {
+    const T = ST.T, par = p.pa.map((id) => (id >= 0 ? P(id) : null)).filter((x) => x), c = p.ch || {}, rem = (k) => { const i = ST.remembers(p, k); return i >= 0 && T.ei[i] ? ['event', i] : null; };
+    const ok = (id) => id != null && id >= 0 && P(id), grown = p.b + 18 * 365.25;
+    // Something that happened to a parent while p was growing up.
+    const parEv = (ks) => { const e = lastEv((x) => ks.indexOf(x.k) >= 0 && x.d <= grown && x.w.some((id) => p.pa.indexOf(id) >= 0), null, p.b - 5 * 365); return e ? ['event', e.i] : null; };
+    let m = /^(?:Lost|Never knew (?:his|her)) (father|mother)/.exec(s);
+    if (m) { const q = par.find((x) => (x.sex === 'm') === (m[1] === 'father')); return q ? (q.dEv && T.ei[q.dEv] ? ['event', q.dEv] : ['person', q.id]) : null; }
+    if (s === 'Raised without much') return rem('foreclosed') || rem('broke') || parEv(['foreclosed', 'broke', 'laidoff', 'layoffs', 'fired']);
+    if (s === 'Grew up around drinking') { const q = par.find((x) => x.why && x.why.drinking > 0 && T.ei[x.why.drinking]); return q ? ['event', q.why.drinking] : parEv(['drinking', 'relapse', 'dui']) || (par.find((x) => x.drink >= 2) ? ['person', par.find((x) => x.drink >= 2).id] : null); }
+    if (s === 'Parents split up') return rem('divorce') || parEv(['divorce']);
+    if (s === 'Raised inside a feud') { for (let i = 0; i < par.length; i++) { const q = par[i], k = Object.keys(q.r).find((id) => q.r[id][4] && T.ei[q.r[id][4]]); if (k) return ['event', q.r[k][4]]; } return parEv(['feud']); }
+    if (/won it all/.test(s)) return rem('title');
+    if (s === 'Remembers the flood') return rem('flood');
+    if (s === 'One of the first to come') return T.foundEv != null && T.ei[T.foundEv] ? ['event', T.foundEv] : null;
+    if (/^Came here/.test(s) && p.arr <= ST.dnum(T.founded, 3, 1) + 1) return T.foundEv != null && T.ei[T.foundEv] ? ['event', T.foundEv] : null;
+    if (/^Came here/.test(s)) { const e = lastEv((x) => x.k === 'arrived' && Math.abs(x.d - p.arr) < 2 && x.w.some((id) => id === p.id || p.pa.indexOf(id) >= 0), null, p.arr - 2); return e && e.d <= p.arr + 1 ? ['event', e.i] : null; }
+    if (s === 'Has never lived anywhere else') return p.bEv && T.ei[p.bEv] ? ['event', p.bEv] : null;
+    if (/came back|came home/.test(s)) { const e = lastEv((x) => x.k === 'returned' && x.w.indexOf(p.id) >= 0, null, p.b); return e ? ['event', e.i] : null; }
+    if (/^Best friends with/.test(s)) return ok(c.bf) ? ['person', c.bf] : null;
+    if (/^Bullied by/.test(s)) return ok(c.bully) ? ['person', c.bully] : null;
+    if (/believed in/.test(s)) return ok(c.teach) ? ['person', c.teach] : null;
+    if (/class|school/.test(s)) { const r = ST.schoolRecord(p).find((x) => x.ev); return r ? ['event', r.ev] : null; }
+    return null;
+  };
+
+  // ---- a school record: graduated, valedictorian, dropped out, college, the service
+  ST.schoolRecord = (p) => {
+    const T = ST.T, out = [], lo = p.b + 17 * 365.25, hi = p.b + 19.3 * 365.25, kid = p.arr - p.b < 17 * 365.25;
+    let grad = null, drop = null, coll = null, enl = null;
+    for (let i = T.E.length - 1; i >= 0; i--) {
+      const e = T.E[i]; if (e.d < p.b + 12 * 365) break;
+      if (e.k === 'graduated' && e.d >= lo && e.d <= hi && (e.w.indexOf(p.id) >= 0 || (e.x && e.x.val === p.id) || (kid && p.edu >= 1 && p.arr <= e.d))) grad = e;
+      else if (e.k === 'dropout' && e.w[0] === p.id) drop = e;
+      else if (e.k === 'college' && e.w[0] === p.id) coll = e;
+      else if (e.k === 'enlisted' && e.w[0] === p.id) enl = e;
+    }
+    if (grad) out.push({ t: 'Graduated in ' + ST.year(grad.d) + (grad.x && grad.x.val === p.id ? ', valedictorian of the class' : '') + (grad.x && grad.x.n > 1 ? ', one of ' + grad.x.n : ''), ev: grad.i });
+    if (drop) out.push({ t: 'Left school at ' + ST.age(p, drop.d) + ', in ' + ST.year(drop.d), ev: drop.i });
+    if (coll) out.push({ t: 'Went away to college in ' + ST.year(coll.d) + (p.edu === 2 ? ', and finished' : ''), ev: coll.i });
+    else if (p.edu === 2 && ST.age(p) >= 22) out.push({ t: 'Went to college before coming here', ev: 0 });
+    if (enl) out.push({ t: 'Joined the service in ' + ST.year(enl.d), ev: enl.i });
+    if (p.gp != null && p.st !== 'student') out.push({ t: (p.gp >= 3.5 ? 'An A student' : p.gp >= 2.7 ? 'A B student' : p.gp >= 1.8 ? 'A C student' : 'Struggled in school'), ev: 0 });
+    return out;
+  };
+
+  // ---- the weather: the coming days the way the Ledger would print them, from how the weather really runs (sim3).
+  // A forecast, not a promise: it can be wrong, as forecasts are.
+  ST.forecast = (now, days) => {
+    const w = ST.T.wx || {}, out = []; let a = w.a || 0, pw = 0;
+    for (let i = 1; i <= days; i++) {
+      const d = now.day + i, c = ST.ymd(d), mean = 52 + 24 * Math.sin(2 * Math.PI * (c.doy - 110) / 365), base = 0.22 + (c.m >= 2 && c.m <= 5 ? 0.08 : 0);
+      a *= 0.7; pw = i === 1 ? (w.wet ? 0.5 : base) : pw * 0.5 + (1 - pw) * base;
+      const hi = Math.round(mean + 9 + a), lo = Math.round(mean - 9 + a * 0.8), snow = hi < 35, wet = Math.round(pw * 100);
+      out.push({ d: d, hi: hi, lo: lo, wet: wet, word: wet >= 45 ? (snow ? 'Snow likely' : c.m >= 4 && c.m <= 8 ? 'Rain, maybe thunder' : 'Rain likely') : wet >= 30 ? 'A chance of ' + (snow ? 'snow' : 'rain') : hi > 88 ? 'Hot and dry' : 'Mostly dry' });
+    }
+    return out;
+  };
+  ST.storms = (now) => ST.T.E.filter((e) => (e.k === 'flood' || e.k === 'blizzard' || e.k === 'tornado' || e.k === 'drought') && ST.visible(e, now)).sort((x, y) => y.m - x.m || x.d - y.d);
+
+  // ---- your footprint: a few moments are only written down for people you follow. When one of them is on record,
+  // it is there because you were watching (sim2 and sim4 only record them for someone followed).
+  ST.footprint = (e) => {
+    if (!e || !e.x) return null;
+    const sure = (e.k === 'breakup' && e.x.yrs != null && e.x.yrs < 0.4) || (e.k === 'commute' && e.x.mo != null && e.x.mo < 5) || (e.k === 'expecting' && e.m === 2);
+    if (!sure) return null;
+    const fol = ST.T.follow || [];
+    return { who: e.w.filter((id) => id >= 0 && fol.indexOf(id) >= 0 && P(id)) };
+  };
+
+  // ---- what two people both still carry
+  ST.sharedMem = (a, b) => {
+    const T = ST.T, mb = {}; (b.mem || []).forEach((m) => { mb[m[0]] = m[1]; });
+    return (a.mem || []).filter((m) => mb[m[0]] != null && T.ei[m[0]]).map((m) => ({ e: T.ei[m[0]], fa: m[1], fb: mb[m[0]] })).sort((x, y) => Math.abs(y.fa) + Math.abs(y.fb) - Math.abs(x.fa) - Math.abs(x.fb) || y.e.d - x.e.d);
+  };
+  // ---- the hands a family heirloom likely passed through, oldest first. Only the last hand is on record; the ones
+  // before are the dead parents in that line who were grown when the thing came into the family.
+  ST.heirHands = (t) => {
+    const out = []; let x = t.from != null ? P(t.from) : null; if (!x) return out;
+    out.push(x);
+    for (let n = 0; n < 5; n++) { const q = x.pa.map((id) => (id >= 0 ? P(id) : null)).filter((o) => o && o.d && o.b < (t.d || 0) - 18 * 365 && o.d <= (x.d || ST.T.day) && out.indexOf(o) < 0).sort((u, v) => u.d - v.d).pop(); if (!q) break; out.unshift(q); x = q; }
+    return out;
+  };
+
+  // ---- a place's whole history, oldest first: [{ d, t, ev }]
+  ST.placeHistory = (l, now) => {
+    const T = ST.T, out = [];
+    if (l.b) out.push({ d: l.b, t: l.b <= ST.dnum(T.founded, 3, 1) ? 'Already standing when the town was founded.' : 'Built.', ev: 0 });
+    T.E.forEach((e) => { if (e.p === l.i && e.m >= 2 && ST.visible(e, now)) out.push({ d: e.d, t: '', ev: e.i }); });
+    return out;
+  };
 })(typeof window !== 'undefined' ? (window.ST = window.ST || {}) : (global.ST = global.ST || {}));

@@ -82,6 +82,27 @@ const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) fails++
   const vote = await ev(() => { const e = ST.T.E.filter((x) => x.k === 'vote').pop(); return e ? e.i : -1; });
   if (vote >= 0) { await act('event', vote); ok(/Why each one voted/.test(await screenText()), 'a council vote shows why each one voted'); await act('back'); }
   const fam = await ev(() => ST.T.P[0].bn); await act('family', fam); ok(/generation/.test(await screenText()), 'the family tree names generations');
+  // Stage 4, second half.
+  await act('go', 'threads'); ok(/Threads to watch/.test(await screenText()), 'Threads to watch opens');
+  const tkey = await ev(() => { const t = ST.threads(ST.APP.now())[0]; return t ? t.key : null; });
+  if (tkey) {
+    await act('watch', tkey); ok(await ev((k) => ST.T.watch.indexOf(k) === 0, tkey), 'Follow keeps the story on the town');
+    await act('wheel', 'town'); ok(/Stories you follow/i.test(await screenText()), 'and it shows on the Town screen');
+    await act('watch', tkey); ok(await ev((k) => ST.T.watch.indexOf(k) < 0, tkey), 'and Following again lets it go');
+    await ev(() => { delete ST.T.watch; });
+  }
+  await act('go', 'weather'); ok(await ev(() => ST.APP.V.screen === 'weather') && /forecast/i.test(await screenText()), 'the weather opens with a forecast');
+  await act('back');
+  const plc = await ev(() => ST.T.L.find((l) => l.k === 'home' && l.hh.length).i);
+  await act('history', plc); ok(await ev(() => ST.APP.V.screen === 'history') && /Families, in order|Nothing on record/.test(await screenText()), 'a place’s whole story opens');
+  await act('back');
+  const dk = await ev(() => { const p = ST.T.live.map(ST.P).find((x) => ST.age(x) > 20); return p.id + ':' + (ST.T.day - 3); });
+  await act('diary', dk); ok(await ev((k) => ST.APP.V.screen === 'diary' && ST.APP.V.arg === k, dk) && /diary/i.test(await screenText()), 'a diary opens on a given day');
+  await act('back');
+  if (await ev(() => ST.T.day - ST.T.start <= 14)) {
+    await act('wheel', 'town'); ok(/Start with the past/i.test(await screenText()), 'the first days show four doors into the past');
+    await act('pastdone'); ok(!/Start with the past/i.test(await screenText()) && await ev(() => !!ST.APP.S.past), 'and Done puts them away');
+  }
   ok(await ev(() => window.__strip() === window.__pack), 'none of that changed the town');
   await act('wheel', 'town'); await ev(() => { ST.APP.S.paused = false; });
 

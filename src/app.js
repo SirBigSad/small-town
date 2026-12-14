@@ -314,7 +314,11 @@
     // A guide button that opens a main screen keeps your place in the guide.
     gotab: (a) => { if (a === 'catch') { V.range = V.away ? 'visit' : 'week'; if (V.away) V.awayRead = true; } go(a, null); },
     tour: (a) => { S.tour = 1; saveSettings(); if (a === 'yes') go('guide'); else draw(false); },
-    group: (a) => go('group', +a), case: (a) => go('case', +a), diary: (a) => go('diary', +a),
+    group: (a) => go('group', +a), case: (a) => go('case', +a), diary: (a) => go('diary', String(a).indexOf(':') >= 0 ? String(a) : +a),
+    history: (a) => go('history', +a),
+    // Following a story is kept on the town, like following a person.
+    watch: (a) => { const T = ST.T; T.watch = T.watch || []; const i = T.watch.indexOf(a); if (i >= 0) T.watch.splice(i, 1); else { T.watch.unshift(a); toast('Following this story. It stays on the Town screen.'); } unsaved = true; haptic('click'); draw(false); },
+    pastdone: () => { S.past = ST.T.seed + ':' + ST.T.start; saveSettings(); draw(false); },
     rumor: (a) => go('rumor', +a), chart: (a) => { V.chart = a; draw(false); },
     reset: () => { const T = ST.T, n = esc(T.name); openSheet('<h2>Reset the town</h2><p class="ctext">All three of these replace the town you have now. There is no undo.</p>'
       + (S.first !== firstKey(T) && (S.noFirst === firstKey(T) || !sameSim(T)) ? '<div class="arow"><span class="pb"><span class="pn">Rewind ' + n + '</span><span class="sub1">Not possible for this town. It was founded in an older version of the app, and going back now would bring different people.</span></span></div>'

@@ -69,7 +69,7 @@
     const now = A.now(); let h = '<div class="shead"><span class="lbl">Belongings</span></div><div class="card">';
     h += kv('In the driveway', h0.truck ? 'A ’' + String(h0.truck.y).slice(2) + ' ' + h0.truck.mk + (h0.truck.c < 25 ? ', on its last legs' : h0.truck.c < 55 ? ', rough but running' : ', runs fine') : 'Nothing. They walk or catch rides.');
     if (pl && (pl.k === 'home' || pl.k === 'farm') && pl.cd != null) h += kv('The house', pl.cd > 75 ? 'Well kept' : pl.cd > 50 ? 'Lived in' : pl.cd > 25 ? 'Needs work' : 'Falling apart') + bar(pl.cd, pl.cd < 30 ? 'var(--trouble)' : 'var(--family)') + (pl.k === 'home' ? kv('Worth about', money(X.value(pl))) + (h0.own ? kv('Property tax', money(Math.round(X.value(pl) * 0.0165 * ST.T.bud.rate)) + ' a year') : '') : '');
-    (h0.hl || []).forEach((t) => { h += kv(t.n.replace(/^./, (c) => c.toUpperCase()), t.from != null && P(t.from) ? 'from ' + nm(t.from) : 'in the family for years'); });
+    (h0.hl || []).forEach((t) => { h += UI.heirRow(A, t, h0); });
     return h + '</div>';
   };
   // ---------- extra cards on a place ----------
@@ -153,13 +153,19 @@
     return h;
   };
   // ---------- a diary ----------
+  // People a diary line names: the writer's family and the people they have feelings about, by first name.
+  const named = (p, t, d) => { const ids = Object.keys(p.r).map(Number).concat(p.kids, p.pa, [p.sp]), out = [];
+    ids.forEach((id) => { const o = id >= 0 ? P(id) : null; if (!o || o === p || out.indexOf(o) >= 0 || ST.age(o, d) < 10 || o.b + 3650 > d || (o.d && o.d < d) || (o.aw && o.aw <= d)) return; if (new RegExp('(^|[^A-Za-z])' + o.fn + '([^A-Za-z]|$)').test(t)) out.push(o); });
+    return out.length === 1 ? out[0] : null; };
   UI.diary = (A) => {
-    const now = A.now(), p = P(+A.V.arg); if (!p) return head('Diary', 'Nobody');
+    const now = A.now(), a = String(A.V.arg).split(':'), p = P(+a[0]); if (!p) return head('Diary', 'Nobody');
+    const top = a[1] != null ? Math.min(now.day, +a[1]) : now.day;
     let h = head('Diary · in ' + (p.sex === 'm' ? 'his' : 'her') + ' own words', ST.full(p), null, ST.full(p).length > 15);
-    h += '<p class="hint">What ' + esc(p.fn) + ' would write down each night, including what ' + (p.sex === 'm' ? 'he' : 'she') + ' has wrong.</p>';
-    for (let d = now.day; d > now.day - 7 && d >= p.b + 3650; d--) {
+    h += '<p class="hint">What ' + esc(p.fn) + ' would write down each night, including what ' + (p.sex === 'm' ? 'he' : 'she') + ' has wrong. A line that names someone opens their diary for the same day.</p>';
+    for (let d = top; d > top - 7 && d >= p.b + 3650; d--) {
+      if (p.d && p.d < d) continue;
       const c = ST.ymd(d), es = ST.diary(p, d, now);
-      h += '<div class="card"><div class="lbl">' + (d === now.day ? 'Today · ' : '') + ST.DOW[c.dow] + ' · ' + ST.MON[c.m] + ' ' + c.d + '</div>' + es.map((x) => '<div class="digest">' + esc(x.t) + (x.wrong ? ' <span class="tag bad">Not true</span>' : '') + '</div>').join('') + '</div>';
+      h += '<div class="card"><div class="lbl">' + (d === now.day ? 'Today · ' : '') + ST.DOW[c.dow] + ' · ' + ST.MON[c.m] + ' ' + c.d + (c.y !== ST.ymd(now.day).y ? ', ' + c.y : '') + '</div>' + es.map((x) => { const o = named(p, x.t, d); return '<div class="digest">' + esc(x.t) + (x.wrong ? ' <span class="tag bad">Not true</span>' : '') + (o ? ' ' + btn('diary', o.id + ':' + d, 'link', esc(o.fn) + '’s day', esc(o.fn) + '’s diary for the same day') : '') + '</div>'; }).join('') + '</div>';
     }
     return h;
   };
@@ -315,5 +321,102 @@
     h += '<svg class="chart" viewBox="0 -5 326 90" preserveAspectRatio="none" role="img" aria-label="' + esc(sets.map((s) => s[2]).join(' and ')) + ' by year">' + g + '</svg>';
     h += '<div class="hint" style="display:flex;justify-content:space-between;padding:0"><span>' + years[0] + '</span><span>' + sets.map((s, i) => esc(s[2]) + ' in ' + years[n - 1] + ': ' + fmt(last[i])).join(' · ') + '</span></div>';
     return h + '<p class="hint" style="padding:4px 0 0">' + (k === 'econ' ? '100% is a normal year. ' : k === 'bank' ? 'Kept for the last forty years. ' : '') + 'Tap a year to open it.</p></div>';
+  };
+
+  // ======== Seeing more, second half (stage 4) ========
+  const actBtn = (a, cls, inner, label) => (a ? btn(a[0], a[1], cls, inner, label) : '<div class="' + cls + '">' + inner + '</div>');
+  const feelW = (f) => (f >= 3 ? 'one of the best days' : f > 0 ? 'a good memory' : f <= -3 ? 'never got over it' : f < 0 ? 'still stings' : 'remembers');
+
+  // ---------- threads to watch ----------
+  const KCAT = { case: 'trouble', eng: 'love', baby: 'family', biz: 'work', feud: 'trouble', rumor: 'gossip', will: 'family' };
+  UI.threadRow = (A, t, follow) => {
+    const on = (ST.T.watch || []).indexOf(t.key) >= 0;
+    const row = actBtn(t.act, 'erow', '<span class="dot" style="background:var(--' + (KCAT[t.kind] || 'town') + ')"></span><span class="ebody"><span class="etext">' + esc(t.title) + '</span><span class="emeta">' + linked(t.line) + (t.done ? ' <span class="tag">Over</span>' : '') + (t.sec ? ' ' + secret : '') + '</span></span>');
+    return follow ? '<div class="trow">' + row + btn('watch', t.key, 'pill' + (on ? ' solid' : ''), on ? 'Following' : 'Follow', (on ? 'Stop following ' : 'Follow ') + t.title) + '</div>' : row;
+  };
+  UI.threads = (A) => {
+    const now = A.now(), all = ST.threads(now), w = (ST.T.watch || []).map((k) => ST.thread(k, now)).filter((t) => t);
+    let h = head('More · threads to watch', 'Threads to watch') + '<p class="hint">Stories that are still open. Follow one and it stays on the Town screen until it ends, and after.</p>';
+    if (w.length) h += shead('You follow · ' + w.length) + '<div class="card tight">' + w.map((t) => UI.threadRow(A, t, true)).join('') + '</div>';
+    if (!all.length) return h + '<div class="note">Nothing is hanging in the air right now. Give it a week.</div>';
+    Object.keys(ST.THREADW).forEach((k) => {
+      const ts = all.filter((t) => t.kind === k).sort((x, y) => y.score - x.score); if (!ts.length) return;
+      h += shead(ST.THREADW[k].replace(/^An? /, '').replace(/^./, (c) => c.toUpperCase()) + ' · ' + ts.length) + '<div class="card tight">' + ts.map((t) => UI.threadRow(A, t, true)).join('') + '</div>';
+    });
+    return h;
+  };
+  UI.watchCard = (A) => {
+    const now = A.now(), w = (ST.T.watch || []).map((k) => ST.thread(k, now)).filter((t) => t); if (!w.length) return '';
+    return shead('Stories you follow', btn('go', 'threads', 'link', 'All')) + '<div class="card tight">' + w.slice(0, 5).map((t) => UI.threadRow(A, t, false)).join('') + '</div>';
+  };
+
+  // ---------- the first days: four doors into the past ----------
+  UI.pastCard = (A) => {
+    const T = ST.T, now = A.now(); if (!T.start || now.day - T.start > 14 || (A.S && A.S.past === T.seed + ':' + T.start)) return '';
+    const ds = ST.doors(now); if (!ds.length) return '';
+    return shead('Start with the past', btn('pastdone', null, 'link', 'Done')) + '<p class="hint">Sixty years happened here before you came. Four ways in.</p><div class="tiles">' + ds.map((d) => actBtn(d.act, 'tile', '<span class="sub">' + esc(d.lbl) + (d.sec ? ' · only you know' : '') + '</span><span class="tv" style="font-size:14px">' + esc(d.t) + '</span>')).join('') + '</div>';
+  };
+
+  // ---------- help wanted ----------
+  UI.wantedCard = (A, pl) => {
+    const ws = ST.helpWanted(A.now()).filter((w) => pl == null || w.pl === pl); if (!ws.length) return '';
+    return shead('Help wanted' + (ws.length > 1 ? ' · ' + ws.length : '')) + '<div class="card tight">' + ws.map((w) => actBtn(w.ev ? ['event', w.ev] : ['place', w.pl], 'erow', '<span class="dot" style="background:var(--work)"></span><span class="ebody"><span class="etext">' + esc(ST.wantedLine(w)) + '</span><span class="emeta">' + (w.who >= 0 && P(w.who) ? 'Empty since ' + esc(ST.full(P(w.who))) + ' ' + w.how + ', ' + ST.dateStr(w.since) : 'Never filled') + (w.col ? ' · it takes college, and nobody in town has it' : ' · nobody in town will take it') + '</span></span>')).join('') + '</div>';
+  };
+
+  // ---------- where people stand ----------
+  UI.standCard = (A, p) => {
+    const T = ST.T, is = T.council.issues; if (!is.length || p.d || p.aw || ST.age(p) < 18) return '';
+    return shead('Where ' + (p.sex === 'm' ? 'he' : 'she') + ' stands') + '<div class="card">' + is.map((i) => { const s = ST.standOn(p, i.k); return kv(esc(cap(D.ISSUES[i.k])), (s.dir > 0 ? '<span style="color:var(--family)">For</span>' : s.dir < 0 ? '<span style="color:var(--trouble)">Against</span>' : 'Torn') + ' · ' + esc(s.why)); }).join('') + '<p class="hint" style="padding:6px 0 0">What the council has on the table, and why, in a word.</p></div>';
+  };
+  UI.splitCard = (A) => {
+    const T = ST.T, is = T.council.issues; if (!is.length) return '';
+    return shead('How the town splits') + is.map((i) => { const s = ST.townSplit(i.k), n = s.yes + s.no + s.torn || 1;
+      return '<div class="card"><div class="ctitle">' + esc(cap(D.ISSUES[i.k])) + '</div><div class="split"><i style="width:' + (s.yes / n * 100).toFixed(1) + '%;background:var(--family)"></i><i style="width:' + (s.torn / n * 100).toFixed(1) + '%;background:var(--muted)"></i><i style="width:' + (s.no / n * 100).toFixed(1) + '%;background:var(--trouble)"></i></div>' + kv('For · ' + s.yes, esc(s.whyYes || '')) + kv('Against · ' + s.no, esc(s.whyNo || '')) + kv('Could go either way', s.torn) + '</div>'; }).join('');
+  };
+
+  // ---------- a place's whole history ----------
+  UI.history = (A) => {
+    const T = ST.T, now = A.now(), l = T.L[+A.V.arg]; if (!l) return head('Map', 'Nowhere');
+    const nm0 = ST.plName(l), all = ST.placeHistory(l, now), cap0 = A.V.more || 80;
+    let h = head(ST.plKind(l) + ' · ' + esc(l.st) + ' · the whole story', cap(nm0), null, nm0.length > 16);
+    const fams = l.was.filter((x, i) => l.was.indexOf(x) === i);
+    if (fams.length) h += '<div class="card">' + kv(l.k === 'home' || l.k === 'farm' ? 'Families, in order' : 'Has been', esc(fams.join(' → '))) + (l.b ? kv('Standing since', ST.year(l.b)) : '') + (l.hh.length ? kv('Now', esc(l.hh.map((i) => 'the ' + ST.hhName(T.H[i]) + 's').join(', '))) : l.k === 'home' ? kv('Now', l.ab ? 'Abandoned' : 'Standing empty') : '') + '</div>';
+    if (!all.length) return h + '<div class="note">Nothing on record here.</div>';
+    let y = 0;
+    h += '<div class="list">' + all.slice(-cap0).map((x) => { const yy = ST.year(x.d), s = (yy !== y ? '<div class="yr">' + yy + '</div>' : ''); y = yy; const e = x.ev ? T.ei[x.ev] : null; return s + (e ? erow(e, now, true) : '<div class="erow"><span class="dot" style="background:var(--town)"></span><span class="ebody"><span class="etext">' + esc(x.t) + '</span><span class="emeta">' + ST.dateStr(x.d) + '</span></span></div>'); }).join('') + '</div>';
+    return h + (all.length > cap0 ? btn('more', null, 'wide', 'Show older') : '');
+  };
+
+  // ---------- the weather ----------
+  UI.weather = (A) => {
+    const T = ST.T, now = A.now(), wx = ST.wxNow(now), w = T.wx || {}, fc = ST.forecast(now, 7), st = ST.storms(now);
+    let h = head('Town · the weather', wx.t + '° and ' + wx.text);
+    h += '<div class="card">' + kv('Today', 'High ' + w.hi + '°, low ' + w.lo + '°') + (w.wet >= 2 ? kv(w.k === 'snow' ? 'Snowing' : 'Wet', w.wet + ' days running') : '') + (w.snow > 0 ? kv('Snow on the ground', w.snow + (w.snow === 1 ? ' inch' : ' inches')) : '') + '</div>';
+    h += shead('The Ledger’s forecast') + '<div class="card">' + fc.map((f, i) => { const c = ST.ymd(f.d); return kv(i === 0 ? 'Tomorrow' : ST.DOW[c.dow] + ' ' + c.d, esc(f.word) + ' · ' + f.hi + '° / ' + f.lo + '°' + (f.wet >= 30 ? ' · ' + f.wet + '%' : '')); }).join('') + '<p class="hint" style="padding:6px 0 0">A forecast, worked out from how the weather here really runs. It can be wrong.</p></div>';
+    h += shead('The worst on record') + (st.length ? '<div class="list">' + st.slice(0, 8).map((e) => erow(e, now, true)).join('') + '</div>' : '<div class="note">No great storms yet. The old-timers say it’s coming.</div>');
+    return h;
+  };
+
+  // ---------- school record, names, footprint (cards on a person) ----------
+  UI.schoolCard = (A, p) => {
+    if (ST.age(p) < 18 && !p.d) return '';
+    const rs = ST.schoolRecord(p); if (!rs.length) return '';
+    return shead('School record') + '<div class="card tight">' + rs.map((r) => actBtn(r.ev ? ['event', r.ev] : null, 'erow', '<span class="dot" style="background:var(--school)"></span><span class="ebody"><span class="etext">' + esc(r.t) + '.</span></span>')).join('') + '</div>';
+  };
+  UI.footprintCard = (A, p) => {
+    const T = ST.T; if (T.follow.indexOf(p.id) < 0 || p.d) return '';
+    const mine = T.E.filter((e) => e.w.indexOf(p.id) >= 0 && ST.footprint(e)).slice(-6).reverse();
+    return shead('Your footprint') + '<div class="card"><div class="ctext">Because you follow ' + esc(p.fn) + ', the town writes down more of ' + (p.sex === 'm' ? 'his' : 'her') + ' small moments: arguments, favors, first dates, a new job. Once written down they become memories and talk, so watching ' + (p.sex === 'm' ? 'him' : 'her') + ' changes ' + (p.sex === 'm' ? 'his' : 'her') + ' life a little.</div>' + (mine.length ? '<div class="lbl" style="padding-top:8px">On record only because you were watching</div><div class="list" style="padding:0">' + mine.map((e) => erow(e, A.now(), true)).join('') + '</div>' : '') + '</div>';
+  };
+  UI.footNote = (A, e) => { const f = ST.footprint(e); if (!f) return ''; const who = f.who.map((id) => P(id).fn); return '<div class="note">' + svg('star', 16) + ' <b>Your footprint.</b> This is only on record because you ' + (who.length ? 'follow ' + esc(ST.list(who)) : 'were following someone in it') + '. Unwatched, the town lets a moment this small pass.</div>'; };
+
+  // ---------- shared memories, heirlooms ----------
+  UI.sharedCard = (A, a, b) => {
+    const sm = ST.sharedMem(a, b).slice(0, 5); if (!sm.length) return '';
+    return '<div class="lbl" style="padding-top:6px">What they both still carry</div><div class="list" style="padding:0">' + sm.map((x) => btn('event', x.e.i, 'erow', '<span class="dot" style="background:var(--' + ST.cat(x.e) + ')"></span><span class="ebody"><span class="etext">' + esc(ST.text(x.e)) + '</span><span class="emeta">' + ST.year(x.e.d) + ' · ' + esc(a.fn) + ': ' + feelW(x.fa) + ' · ' + esc(b.fn) + ': ' + feelW(x.fb) + '</span></span>')).join('') + '</div>';
+  };
+  UI.heirRow = (A, t, h0) => {
+    const hands = ST.heirHands(t), head0 = h0.m.length ? P(h0.m[0]) : null;
+    return '<div class="kv"><span>' + esc(cap(t.n)) + '</span><b>' + (t.d ? 'in the family since ' + ST.year(t.d) : 'in the family for years') + '</b></div>' + (hands.length ? '<div class="ctext" style="padding:0 0 8px">' + (hands.length > 1 ? 'Likely passed through ' : 'Passed down from ') + hands.map((o) => nm(o.id) + (o.d ? ' (died ' + ST.year(o.d) + ')' : '')).join(', then ') + (head0 ? ', to ' + nm(head0.id) : '') + '.</div>' : '');
   };
 })(typeof window !== 'undefined' ? (window.ST = window.ST || {}) : (global.ST = global.ST || {}));

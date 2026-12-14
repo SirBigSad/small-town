@@ -54,6 +54,16 @@
     }
     return ln;
   };
+  // Every surname p has gone by, oldest first: [{ ln, d, ev }]. The first is the name p was born with. d is 0 when the
+  // change happened before p came to town.
+  ST.nameTrail = (p) => {
+    if (!p) return [];
+    const out = [{ ln: p.bn || p.ln, d: p.b, ev: 0 }], evs = lnIndex()[p.id] || [], first = ST.lnAt(p, -1);
+    if (first !== out[0].ln) out.push({ ln: first, d: 0, ev: 0 });
+    evs.forEach((e) => { const ln = ST.lnAt(p, e.i + 1); if (ln !== out[out.length - 1].ln) out.push({ ln: ln, d: e.d, ev: e.i }); });
+    if (out[out.length - 1].ln !== p.ln) out.push({ ln: p.ln, d: 0, ev: 0 });
+    return out;
+  };
   let curEv = null;
   const LN = (id) => (curEv ? ST.lnAt(P(id), curEv.i) : P(id).ln);
   ST.LN = LN;
