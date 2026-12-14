@@ -256,10 +256,10 @@
         else if (lot && h.sav > BUILD - (lot.z === 'creek' ? 3000 : 0)) { ST.buildHome(h, lot); h.sav -= BUILD - (lot.z === 'creek' ? 6000 : 3000); h.mort = 200; ev('builthome', ad.map((p) => p.id), { m: 2, p: lot.i, f: 3 }); }
       }
       // pets
-      if (!h.pets.length && ch(0.012)) h.pets.push({ n: pick(D.PETS), k: ch(0.7) ? 'dog' : 'cat', b: C.day });
+      if (!h.pets.length && ch(0.012)) ST.X.newPet(h, ad.length ? ad[0] : mem[0]);
       else if (h.pets.length) {
         const pet = h.pets[0];
-        if (C.day - pet.b > 4200 && ch(0.03)) { h.pets.shift(); ev('pet', [ad.length ? ad[0].id : mem[0].id], { m: 1, x: { k: 'died', n: pet.n, a: pet.k, yrs: Math.round((C.day - pet.b) / 365) }, f: -1 }); }
+        if (C.day - pet.b > 4200 && ch(0.03)) ST.X.petDied(h, pet, ad.length ? ad[0] : mem[0]);
         else if (ch(0.004)) { const finder = P(T.live[ri(T.live.length)]); if (finder.hh !== h.i && age(finder) > 8) { ev('pet', [mem[0].id, finder.id], { m: 1, x: { k: 'found', n: pet.n, a: pet.k } }); mem.forEach((p) => ST.bump(p, finder, 8, 8)); } }
       }
     });
@@ -584,10 +584,12 @@
     const mk = (w, t, c, o) => {
       const h = w.length ? HH(P(w[0])) : null, has = (k) => h && h.pets.some((x) => x.k === k);
       const name = () => { const used = T.H.reduce((a, x) => a.concat(x.gone ? [] : x.pets.map((y) => y.n)), []), free = D.PETS.filter((n) => used.indexOf(n) < 0); return pick(free.length ? free : D.PETS); };
-      if (t.indexOf('fed a stray dog') >= 0) { if (!h || has('dog')) return -1; const n = name(); h.pets.unshift({ n: n, k: 'dog', b: ST.C.day - 300 - ri(900) }); t = '{0} fed a stray dog and now has a dog named ' + n + '.'; }
-      else if (t.indexOf('stray kitten') >= 0) { if (!h || has('cat')) return -1; const n = name(); h.pets.push({ n: n, k: 'cat', b: ST.C.day - 60 }); t = '{0} brought home a stray kitten and a speech about it. The kitten is called ' + n + ' now.'; }
+      let pet = null;
+      if (t.indexOf('fed a stray dog') >= 0) { if (!h || has('dog')) return -1; const n = name(); pet = { n: n, k: 'dog', b: ST.C.day - 300 - ri(900), w: 'stray', by: w[0], g: ST.C.day }; h.pets.unshift(pet); t = '{0} fed a stray dog and now has a dog named ' + n + '.'; }
+      else if (t.indexOf('stray kitten') >= 0) { if (!h || has('cat')) return -1; const n = name(); pet = { n: n, k: 'cat', b: ST.C.day - 60, w: 'stray', by: w[0], g: ST.C.day }; h.pets.push(pet); t = '{0} brought home a stray kitten and a speech about it. The kitten is called ' + n + ' now.'; }
       else if (t.indexOf('taught the dog') >= 0) { if (!has('dog')) return -1; t = '{0} taught ' + h.pets.find((x) => x.k === 'dog').n + ' to shake and will show anyone who asks.'; }
-      return mk0(w, t, c, o);
+      else if (t.indexOf('big oak') >= 0) ST.X.cast(P(w[0]));
+      const e = mk0(w, t, c, o); if (pet) pet.ev = e; return e;
     };
     for (let i = 0; i < n; i++) {
       const p = P(T.live[ri(T.live.length)]), a = age(p), h = HH(p), r = rnd(); if (!h || p.d || p.aw || a < 4) continue;

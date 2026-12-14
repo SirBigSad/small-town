@@ -103,7 +103,7 @@
     ST.bump(p, q, d * mul, (d > 0 ? 0.8 : -0.8) * mul);
     p.n[2] = Math.min(100, p.n[2] + 3 * mul); q.n[2] = Math.min(100, q.n[2] + 3 * mul);
     if (d < -2.2 && a >= 14 && age(q) >= 14 && p.t[TR.temper] + q.t[TR.temper] > 105 && ch(0.05 * mul)) argument(p, q);
-    else if (d > 3.5 && a >= 16 && ch(0.03 * mul) && (followed(p) || followed(q) || ch(ST.coarse ? 0.25 : 0.7))) { ev('favor', [p.id, q.id], { m: 1, p: meetPlace(p, q) }); ST.bump(p, q, 5, 4); ST.X.owe(p, q); }
+    else if (d > 3.5 && a >= 16 && ch(0.03 * mul) && (followed(p) || followed(q) || ch(ST.coarse ? 0.25 : 0.7))) { const fe = ev('favor', [p.id, q.id], { m: 1, p: meetPlace(p, q) }); ST.bump(p, q, 5, 4); ST.X.owe(p, q, fe); }
     if (a >= 13 && age(q) >= 13 && rnd() < p.t[TR.nosy] / 230 * mul && !(q.hc && q.hc.length && ST.X.hasCond(q, 'ears') && ch(0.5))) gossip(p, q);
   };
 
@@ -457,12 +457,11 @@
     const things = (h.hl || []).map((t) => Object.assign({}, t, { of: t.of != null && h.m.indexOf(t.of) >= 0 ? t.of : who.id })); h.hl = [];
     h.m.slice().map(P).forEach((m) => ST.joinHH(m, kh));
     if (things.length) kh.hl = (kh.hl || []).concat(things);
-    if (owned && pl.own < 0) {
-      const at = kh.pl >= 0 ? T.L[kh.pl] : null;
-      if (!kh.own && at && at.k !== 'farm' && !pl.hh.length) { ST.settle(kh, pl); kh.own = 1; pl.own = kh.i; x.home = 1; }
-      else { kh.sav += Math.round(ST.X.value(pl) * 0.5); x.sold = 1; }
-    }
-    return ev('movedin', [who.id, host.id], { m: 2, c: causes, p: kh.pl, x: x });
+    // The home place: one of the children takes it, it is sold, or it stands empty while they argue over it.
+    if (owned && pl.own < 0 && !pl.hh.length) ST.X.homePlace(h, kh, who, host, pl, x, causes);
+    const e = ev('movedin', [who.id, host.id], { m: 2, c: causes, p: kh.pl, x: x });
+    if (x.ev > 0 && T.ei[x.ev]) { const he = T.ei[x.ev]; he.c = (he.c || []).concat([e]); delete x.ev; }
+    return e;
   };
   ST.birth = (mo, fa) => {
     const T = ST.T, C = ST.C, ln = fa ? fa.ln : mo.ln, sex = ch(0.51) ? 'm' : 'f';
@@ -1014,7 +1013,7 @@
     // kindness
     if (p.t[TR.kind] > 68 && ch(0.01)) {
       const need = T.live.map(P).filter((o) => o !== p && o.hh !== p.hh && age(o) >= 18 && (o.grief > 80 || o.ill || (HH(o) && HH(o).sav < -3000)) && ST.aff(p, o) > -10);
-      if (need.length) { const o = pick(need); ST.bump(o, p, 14, 12); ST.X.owe(p, o); p.rep = clamp(p.rep + 2, -100, 100); if (HH(o) && HH(o).sav < -3000 && h && h.sav > 4000) { h.sav -= 500; HH(o).sav += 500; } if (followed(p) || followed(o) || ch(0.35)) ev('help', [p.id, o.id], { m: 1, c: [why(o, 'grief'), o.ill ? o.ill.ev : -1, HH(o) ? why(HH(o), 'broke') : -1], x: { k: o.ill ? 'ill' : o.grief > 80 ? 'grief' : 'broke' } }); }
+      if (need.length) { const o = pick(need); ST.bump(o, p, 14, 12); p.rep = clamp(p.rep + 2, -100, 100); if (HH(o) && HH(o).sav < -3000 && h && h.sav > 4000) { h.sav -= 500; HH(o).sav += 500; } ST.X.owe(p, o, followed(p) || followed(o) || ch(0.35) ? ev('help', [p.id, o.id], { m: 1, c: [why(o, 'grief'), o.ill ? o.ill.ev : -1, HH(o) ? why(HH(o), 'broke') : -1], x: { k: o.ill ? 'ill' : o.grief > 80 ? 'grief' : 'broke' } }) : -1); }
     }
     // A father or mother who doesn't have the children has them for the weekend.
     if (p.ex.length && !ST.coarse && ch(0.04)) {

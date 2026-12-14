@@ -14,7 +14,7 @@ function found(seed) { const T = ST.newTown(seed, START); ST.coarse = true; try 
 
 // Lives that must hold together in any town: no two living brothers or sisters with one name, no step-relatives
 // starting to go together, nobody who never passed the driving test behind a wheel, separated couples still both on record as
-// married, and no child here without a grown-up at home.
+// married, no child here without a grown-up at home, no family argument over a house that never ends.
 function lives(T, seed) {
   const P = ST.P, live = T.live.map(P), bad = [];
   live.forEach((p) => {
@@ -24,6 +24,9 @@ function lives(T, seed) {
     if ((T.day - p.b) / 365.25 < 18 && !(p.hh >= 0 && ST.adults(T.H[p.hh]).length)) bad.push(ST.full(p) + ' is a child with no grown-up at home');
   });
   T.E.forEach((e) => { if ((e.k === 'crash' || e.k === 'dui' || e.k === 'fender') && P(e.w[0]).drv < 0) bad.push(ST.full(P(e.w[0])) + ' drove without a license'); });
+  // A house the children argue over is settled within about three years; a regular goes somewhere still open.
+  T.L.forEach((l) => { if (l.hold && T.day - l.hold.d > 1200) bad.push('the house on ' + l.st + ' has been argued over since ' + ST.year(l.hold.d)); });
+  live.forEach((p) => { if (p.reg >= 0 && !T.L[p.reg].biz) bad.push(ST.full(p) + ' is a regular somewhere that is not a business'); });
   bad.slice(0, 3).forEach((b) => fail('town ' + seed + ': ' + b));
 }
 

@@ -24,7 +24,7 @@ function draw(name, fn, setup) {
   if (typeof html !== 'string' || !html.length) { fails++; console.log('FAIL', name, 'drew nothing'); }
   else if (BAD.test(text)) { fails++; console.log('FAIL', name, 'shows:', text.match(new RegExp('.{0,50}' + BAD.source + '.{0,30}'))[0].trim()); }
 }
-const P = ST.P, live = T.live.map(P);
+const P = ST.P, HH = ST.HH, live = T.live.map(P);
 const adult = live.find((p) => ST.age(p, T.day) > 30 && p.sp >= 0 && p.kids.length) || live[0];
 const kid = live.find((p) => p.st === 'student' && ST.age(p, T.day) > 10) || live[1];
 const dead = T.P.find((p) => p.d && p.bur), gone = T.P.find((p) => p.aw && !p.d);
@@ -291,7 +291,7 @@ if (ST.pack() !== before2 || ST.T !== T) { fails++; console.log('FAIL planning a
   draw('more with notes', () => UI.more(A));
   if (UI.notesLine() !== '2 notes, ' + ev1.length + ' pinned') { fails++; console.log('FAIL the More tile counts pins of events the town forgot: ' + UI.notesLine()); }
   // Small everyday moments are forgotten after three weeks, so they have no Pin star; bigger ones do.
-  { const small = T.E.filter((e) => e.m === 1 && ST.visible(e, now())).pop(), big = ev1[0], star = (e) => { V.arg = e.i; return /data-act="pin"/.test(UI.event(A)); };
+  { const small = T.E.filter((e) => e.m === 1 && !e.keep && ST.visible(e, now())).pop(), big = ev1[0], star = (e) => { V.arg = e.i; return /data-act="pin"/.test(UI.event(A)); };
     if (!small || star(small) || !star(big)) { fails++; console.log('FAIL the Pin star on small and big moments'); } }
   delete T.notes; delete T.pins;
   if (ST.pack() !== before6) { fails++; console.log('FAIL the stage 5 second-half screens changed the town'); }
@@ -315,6 +315,46 @@ if (ST.pack() !== before2 || ST.T !== T) { fails++; console.log('FAIL planning a
     if (!m) continue; const b = P(m.w.find((id) => id !== a.id && P(id) && !P(id).d && !P(id).aw && ST.age(P(id), T.day) >= 18 && (P(id).mem || []).some((y) => y[0] === m.i))); tried++;
     for (let n = 0; n < 60; n++) { const t = ST.talk(a, b, now(), n); if (t.topic === 'Old times' && OWN.indexOf((T.ei[t.ev] || {}).k) >= 0) { told++; break; } } }
   if (tried && !told) { fails++; console.log('FAIL nobody ever talks about a day of their own (' + tried + ' pairs)'); }
+}
+// Stage 6, deeper lives, second half: favors called in by name, the paper clearing a name, the home place, pets with
+// a history, regulars at the counter, the town's week in talk and diaries, a deaf ear, a cast. Done on a copy of the town.
+{
+  const T0 = ST.T, C0 = ST.C, keep = ST.pack(); ST.unpack(keep); const T2 = ST.T, X = ST.X, live2 = T2.live.map(P), day = T2.day;
+  const grown = live2.filter((p) => ST.age(p, day) >= 25 && HH(p));
+  const a = grown[0], b = grown.find((p) => p.hh !== a.hh), c = grown.find((p) => p.hh !== a.hh && p !== b);
+  // a favor, called in by name
+  const fe = ST.ev('favor', [a.id, b.id], { m: 1 }); X.owe(a, b, fe); const ci = X.callIn(a, b, 'came over with a ladder and fixed the roof', []);
+  if (!/called in the favor from the (winter|spring|summer|fall) of \d{4}\. /.test(ST.text(T2.ei[ci])) || (T2.ei[ci].c || []).indexOf(fe) < 0) { fails++; console.log('FAIL a favor called in does not name the good turn it goes back to: ' + ST.text(T2.ei[ci])); }
+  // cleared in the paper
+  const cl = ST.ev('cleared', [a.id, b.id], { m: 3, h: 6, x: { k: 'theft', cs: 0, yrs: 4 } });
+  if (!/front page/.test(ST.text(T2.ei[cl]))) { fails++; console.log('FAIL no words for a name cleared in the paper'); }
+  if (!ST.diary(a, day, now()).some((x) => /in the paper/.test(x.t)) || !ST.diary(b, day, now()).some((x) => /jury/.test(x.t))) { fails++; console.log('FAIL the cleared and the juror do not write it down in their own words'); }
+  // the home place, argued over
+  const home = T2.L.find((l) => l.k === 'home' && !l.hh.length) || T2.L.find((l) => l.k === 'home');
+  const hp = ST.ev('homeplace', [a.id, b.id, c.id], { m: 2, p: home.i, x: { k: 'argue' } }), hp2 = ST.ev('homeplace', [a.id, b.id, c.id], { m: 2, p: home.i, x: { k: 'bought', yrs: 2 } }), hp3 = ST.ev('homeplace', [a.id, b.id], { m: 2, p: home.i, x: { k: 'took', will: 1 } }), hp4 = ST.ev('homeplace', [a.id, b.id, c.id], { m: 2, p: home.i, x: { k: 'sold', amt: 40000 } });
+  if (!home.hh.length) { home.hold = { o: a.id, k: [b.id, c.id], d: day, ev: hp }; draw('house argued over', () => UI.place(A), () => { V.arg = home.i; }); if (UI.place(A).indexOf('children argue over it') < 0) { fails++; console.log('FAIL a house the family argues over does not say so'); } }
+  // pets: one comes, one dies, and the family keeps the graves
+  const h = HH(a); h.pets = []; X.newPet(h, a); const pet = h.pets[0]; pet.b = day - 5000; X.petDied(h, pet, a); X.newPet(h, a);
+  const pe = T2.E.filter((e) => e.k === 'pet').slice(-3);
+  if (!h.pg || !h.pg.length || !pe.some((e) => e.x.k === 'died' && (e.c || []).indexOf(pet.ev) >= 0)) { fails++; console.log('FAIL a pet that died does not go back to how it came, or has no grave'); }
+  draw('household with pets and graves', () => UI.hh(A), () => { V.arg = h.i; }); if (UI.hh(A).indexOf('Buried out back') < 0) { fails++; console.log('FAIL the household does not show its pets’ graves'); }
+  [ci, cl, hp, hp2, hp3, hp4].concat(pe.map((e) => e.i)).forEach((i) => { const e = T2.ei[i]; if (ST.text(e) === e.k || !ST.CATMAP[e.k]) { fails++; console.log('FAIL no words or category for ' + e.k); } draw('event ' + e.k, () => UI.event(A), () => { V.arg = i; }); });
+  // a regular at the counter
+  const diner = T2.L.find((l) => (l.k === 'diner' || l.k === 'cafe') && l.biz && !l.biz.closed), idle = live2.find((p) => !p.job && p.st !== 'commute' && ST.age(p, day) >= 30);
+  if (diner && idle) { idle.reg = diner.i; let seen = 0; for (let d = day; d < day + 10; d++) if (ST.whereIs(idle, d, 8).act === 'at the counter, a regular') seen++; if (!seen) { fails++; console.log('FAIL a regular never turns up at the counter'); } }
+  // the town's week: the fair is coming
+  let fair = day; while (!(ST.ymd(fair).m === 7 && ST.ymd(fair).dow === 6 && ST.ymd(fair).d >= 8 && ST.ymd(fair).d <= 14)) fair++;
+  if (!ST.townSoon(fair - 3).some((x) => x.k === 'fair')) { fails++; console.log('FAIL the week before the fair does not know the fair is coming'); }
+  let cal = 0; for (let i = 0; i < 30 && !cal; i++) for (let n = 0; n < 40 && !cal; n++) { const p = grown[i], q = grown[i + 1]; if (ST.talk(p, q, { day: fair - 2, hour: 12, min: 0 }, n).topic === 'The town this week') cal++; }
+  if (!cal) { fails++; console.log('FAIL nobody talks about the fair the week before it'); }
+  // a deaf ear: the first thing said has to be said again
+  b.hc = (b.hc || []).concat([['ears', day - 900]]); let deaf = 0; for (let n = 0; n < 30 && !deaf; n++) { const t = ST.talk(a, b, { day: day + n, hour: 12, min: 0 }, n); if (t.lines.some((l) => l.t === 'What’s that?')) deaf++; }
+  if (!deaf) { fails++; console.log('FAIL someone going deaf never asks what was said'); }
+  // a cast from the oak
+  const kid2 = live2.find((p) => ST.age(p, day) >= 6 && ST.age(p, day) < 11); if (kid2) { X.cast(kid2); if (!X.hasCond(kid2, 'arm')) { fails++; console.log('FAIL the oak gave no cast'); } draw('person in a cast', () => UI.person(A), () => { V.arg = kid2.id; V.tab = 'now'; }); }
+  [a, b].forEach((p) => draw('diary ' + ST.full(p) + ' stage 6', () => UI.diary(A), () => { V.arg = p.id; }));
+  ST.T = T0; ST.C = C0;
+  if (ST.pack() !== keep) { fails++; console.log('FAIL the stage 6 second-half screens changed the town'); }
 }
 draw('guide list', () => UI.guide(A), () => { V.arg = null; });
 ST.GUIDE.forEach((c, i) => draw('guide ' + c[0], () => UI.guide(A), () => { V.arg = i; }));

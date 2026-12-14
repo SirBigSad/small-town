@@ -119,7 +119,9 @@
   X.risk = (p) => { if (!p.hc || !p.hc.length) return 1; let m = 1; p.hc.forEach((c) => { m += c[0] === 'heart' ? 0.6 : c[0] === 'lungs' ? 0.4 : c[0] === 'sugar' ? 0.2 : c[0] === 'bp' ? 0.15 : c[0] === 'mem' && c[2] >= 3 ? 0.6 : 0; }); return m; };
   X.skillWord = (p, k) => { const v = p.hb[k], T = ST.T; if (v >= 78) { let best = true; for (let i = 0; i < T.live.length; i++) { const o = T.P[T.live[i]]; if (o !== p && o.hb && o.hb[k] > v) { best = false; break; } } if (best) return 'best in town'; } return v < 28 ? 'learning' : v < 52 ? 'decent' : v < 76 ? 'good' : 'very good'; };
   X.value = (l) => Math.round(38000 * (0.45 + (l.cd == null ? 60 : l.cd) / 110) * (l.st === 'Maple St' ? 1.15 : l.z === 'creek' ? (ST.T.flags.levee ? 0.9 : 0.75) : l.st === 'Ridge Rd' || l.st === 'Sunset Dr' || l.st === 'Orchard Ln' ? 1.2 : 1) * (ST.T.hv || 1) / 500) * 500;
-  X.owe = (helper, helped) => { helper.fv = helper.fv || {}; helper.fv[helped.id] = (helper.fv[helped.id] || 0) + 1; };
+  // A favor owed. The good turn itself (an event, if one was written down) is kept, so it can be named when called in.
+  // The day of the good turn is kept, and the event itself while the town still remembers it (help in a hard week is kept for good).
+  X.owe = (helper, helped, evId) => { helper.fv = helper.fv || {}; helper.fv[helped.id] = (helper.fv[helped.id] || 0) + 1; const e = evId > 0 ? ST.T.ei[evId] : null; (helper.fe = helper.fe || {})[helped.id] = [e ? evId : -1, ST.C.day]; if (e && e.k === 'help' && !ST.coarse) e.keep = 1; };
   X.owes = (a, b) => (b.fv && b.fv[a.id]) || 0; // how many favors a owes b
 
   // ---------- promises ----------
@@ -194,7 +196,7 @@
   }
   function body(p, a) {
     const T = ST.T, C = ST.C, hc = p.hc;
-    for (let i = hc.length - 1; i >= 0; i--) if (hc[i][0] === 'arm' && C.day - hc[i][1] > 56) hc.splice(i, 1);
+    for (let i = hc.length - 1; i >= 0; i--) if (hc[i][0] === 'arm' && C.day - hc[i][1] > 56) { hc.splice(i, 1); if (here(p) && a < 18) mom([p.id], pick(['{0} got the cast off. The arm came out pale and skinny, and the cast went on a shelf with everybody’s names on it.', '{0} got the cast off and went straight back up the oak. Halfway, anyway.', '{0} got the cast off. Kept it, names and all.']), 'family'); }
     if (p.low && C.day >= p.low) { p.low = 0; p.n[3] = Math.min(100, p.n[3] + 15); mom([p.id], '{0} seems more like ' + (p.sex === 'm' ? 'himself' : 'herself') + ' lately.', 'family'); }
     if (p.preg) {
       const pr = p.preg;
@@ -286,6 +288,165 @@
       if (v < -14) { mom([par.id, inl.id], '{0} did not smile in a single wedding photo.', 'love'); par.why['grudge' + inl.id] = e; }
     }); });
   };
+  // ---------- stage 6: lives, second half ----------
+  const pn = (l) => (l && l.n ? l.n : 'work'), he = (p) => (p.sex === 'm' ? 'he' : 'she'), cap1 = (s) => s.replace(/^./, (c) => c.toUpperCase());
+  // A moment with its causes written down.
+  const momc = (w, t, c, causes, o) => (ST.coarse ? -1 : ev('moment', w, { m: 1, p: o && o.p, h: o && o.h, c: causes, x: Object.assign({ t: t, c: c }, o && o.s ? { s: 1 } : null) }));
+  const SEASON = ['winter', 'winter', 'spring', 'spring', 'spring', 'summer', 'summer', 'summer', 'fall', 'fall', 'fall', 'winter'];
+  // "the winter of 1998": a season and its year (December counts with the winter that follows it).
+  X.seasonOf = (day) => { const c = ST.ymd(day); return 'the ' + SEASON[c.m] + ' of ' + (c.m === 11 ? c.y + 1 : c.y); };
+
+  // Calling in a favor, out loud: p calls in what o owes, and the good turn it goes back to is named.
+  // Returns the new event (or -1 while history is written in coarse steps).
+  X.callIn = (p, o, what, causes) => {
+    const T = ST.T, fe = p.fe && p.fe[o.id], orig = fe && fe[0] > 0 && T.ei[fe[0]] ? T.ei[fe[0]] : null;
+    if (p.fv && p.fv[o.id]) p.fv[o.id]--;
+    if (fe && !(p.fv && p.fv[o.id] > 0)) delete p.fe[o.id];
+    ST.bump1(o, p, 2, 3);
+    if (ST.coarse) return -1;
+    return ev('calledin', [p.id, o.id], { m: 2, c: [orig ? orig.i : -1].concat(causes || []), x: { d: fe ? fe[1] : 0, what: what } });
+  };
+  // Who owes p a favor and is still around to pay it.
+  const owedBy = (p, ok) => { if (!p.fv) return null; for (const k in p.fv) { const o = P(+k); if (p.fv[k] > 0 && here(o) && (!ok || ok(o))) return o; } return null; };
+
+  // Somewhere to be: a lonely person becomes a regular at the counter or on a bar stool.
+  function regular(p, a) {
+    const T = ST.T, wd = p.wid != null && P(p.wid) ? P(p.wid) : null;
+    const bar = p.drink >= 1 && find('bar'), l = bar && ch(0.5) ? bar : find('diner') || find('cafe') || bar; if (!l) return false;
+    p.reg = l.i; p.n[2] = Math.min(100, p.n[2] + 10);
+    const t = l.k === 'bar' ? '{0} has started turning up at ' + pn(l) + ' most evenings. Same stool, same beer, and somebody to talk to.'
+      : wd ? '{0} has been turning up at ' + pn(l) + ' every morning since ' + wd.fn + ' died. Same stool at the counter.' : '{0} has started turning up at ' + pn(l) + ' every morning. Same stool at the counter.';
+    momc([p.id], t, 'town', [why(p, 'grief'), wd ? wd.dEv : -1], { p: l.i, h: l.k === 'bar' ? 19 : 8 });
+    return true;
+  }
+  function regularWeek(p) {
+    const T = ST.T, l = T.L[p.reg];
+    if (!l || (l.biz && l.biz.closed) || !l.biz) { p.reg = -1; return; }
+    p.n[2] = Math.min(100, p.n[2] + 2 * WK);
+    if (chw(0.03)) { const o = T.live.map(P).find((q) => q !== p && q.reg === p.reg && (q.r[p.id] == null || q.r[p.id][0] < 50)); if (o) { ST.bump(p, o, 6, 4); if (ch(0.3)) mom([p.id, o.id], l.k === 'bar' ? '{0} and {1} have the two stools at the end of the bar. Nobody else sits there.' : '{0} and {1} save each other a seat at the counter now.', 'town', { p: l.i }); } }
+  }
+  // Short of money: ask a brother, sister, parent or grown child for a loan, out loud. They say yes or they don't.
+  function askKin(p, h) {
+    const T = ST.T, C = ST.C;
+    if (T.D.some((d) => !d.paid && !d.bad && d.bh === h.i)) return;
+    const kin = ST.sibs(p).concat(p.pa, p.kids).map((id) => (id >= 0 ? P(id) : null)).filter((q) => q && here(q) && q.hh !== h.i && age(q) >= 21 && HH(q) && HH(q).sav > 3000);
+    if (!kin.length) return;
+    const q = ranked(kin, (x) => ST.aff(x, p) + HH(x).sav / 1000, 20)[0], qh = HH(q);
+    const wk = h.m.map(P).find((x) => x.st === 'jobless' && x.why.jobless != null) || null;
+    const ask = momc([p.id, q.id], '{0} sat at {1f}’s kitchen table and asked for a loan. It took ' + him(p) + ' an hour to get to it.', 'money', [h.why.broke, wk ? wk.why.jobless : -1], { h: 19 });
+    if (q.t[TR.kind] + ST.aff(q, p) / 2 + rnd() * 40 > 70 && qh.sav > 4000) {
+      const amt = 1000 + ri(4) * 500; qh.sav -= amt; h.sav += amt;
+      const e = ev('loan', [q.id, p.id], { m: 2, x: { amt: amt, s: 1 }, c: [ask, h.why.broke] });
+      T.D.push({ i: T.D.length, a: q.id, b: p.id, bh: h.i, amt: amt, d: C.day, ev: e, paid: 0, bad: 0 });
+      X.promise('pay', p, q, e, C.day + 1100, { amt: amt }); ST.bump(p, q, 8, 6);
+    } else { ST.bump1(p, q, -10, -6); momc([q.id, p.id], '{0} told {1f} things were tight for them too. {1f} drove home and didn’t say a word.', 'money', [ask], { h: 20 }); }
+  }
+  // Restless at work: something to look forward to on a Thursday night.
+  function restless(p, a) {
+    const T = ST.T, sore = X.hasCond(p, 'knees') || X.hasCond(p, 'back'), pl = T.L[p.job.pl];
+    const g = X.group('bowl');
+    if (!sore && a < 66 && (!g || (g.m.length < D.GROUPS.bowl.max && g.m.indexOf(p.id) < 0)) && find('alley')) {
+      p.hb.bowl = Math.max(p.hb.bowl || 0, 22); if (g) joinG(g, p); p.n[3] = Math.min(100, p.n[3] + 10);
+      mom([p.id], '{0} has been restless at ' + pn(pl) + '. ' + cap1(he(p)) + ' joined the Thursday league to have something to look forward to.', 'town', { p: find('alley').i, h: 20 });
+      return;
+    }
+    const k = ['fish', 'garden', 'wood', 'read', 'cards'].filter((x) => !p.hb[x])[0];
+    if (k) { p.hb[k] = 8; p.n[3] = Math.min(100, p.n[3] + 8); mom([p.id], '{0} has been restless at ' + pn(pl) + '. Took up ' + D.HOBBY[k].toLowerCase() + ' on the weekends.', 'town'); }
+  }
+  // A jobless man or woman calls in a favor from someone who owns a business.
+  function jobFavor(p) {
+    const T = ST.T, o = owedBy(p, (x) => x.job && x.job.role === 'owner' && T.L[x.job.pl].biz && !T.L[x.job.pl].biz.closed);
+    if (!o) return false;
+    const pl = T.L[o.job.pl], role = ST.rolesOpen(pl).filter((r) => !D.COLLEGE[r] && r !== 'owner')[0]; if (!role) return false;
+    const c = X.callIn(p, o, 'gave ' + him(p) + ' a job at ' + pn(pl), [why(p, 'jobless')]);
+    const mo = p.jl ? Math.round((ST.C.day - p.jl) / 30) : 0, cause = why(p, 'jobless');
+    ST.hire(p, pl, role, c > 0 ? c : undefined);
+    if (!ST.coarse) ev('hired', [p.id], { m: 1, p: pl.i, c: [c, cause], x: { role: role, mo: mo }, f: 2 });
+    return true;
+  }
+
+  // ---------- a broken arm, from the oak at the park ----------
+  X.cast = (p) => { if (!p) return; p.hc = p.hc || []; if (!X.hasCond(p, 'arm')) p.hc.push(['arm', ST.C.day]); };
+
+  // ---------- pets with a history ----------
+  const PETHOW = { blizzard: 'the stray they took in during the blizzard', litter: 'from a litter out at a farm', shelter: 'from the shelter in Milford', porch: 'showed up on the porch one day and stayed', gift: 'a Christmas present', stray: 'a stray one of the kids brought home' };
+  D.PETHOW = PETHOW;
+  const petName = () => { const T = ST.T, used = {}; T.H.forEach((x) => { if (!x.gone) x.pets.forEach((y) => { used[y.n] = 1; }); }); const free = D.PETS.filter((n) => !used[n]); return pick(free.length ? free : D.PETS); };
+  X.newPet = (h, ad) => {
+    const T = ST.T, C = ST.C; if (!ad) return;
+    let bliz = -1; for (let i = T.E.length - 1; i >= 0 && T.E[i].d > C.day - 21; i--) if (T.E[i].k === 'blizzard') { bliz = T.E[i].i; break; }
+    const kids = h.m.map(P).filter((p) => age(p) >= 5 && age(p) < 16), by = kids.length && ch(0.6) ? pick(kids) : ad;
+    const how = bliz >= 0 ? 'blizzard' : C.m === 11 && C.d >= 10 && kids.length ? 'gift' : pick(['litter', 'litter', 'porch', 'shelter']);
+    const k = how === 'litter' ? (ch(0.75) ? 'dog' : 'cat') : ch(0.65) ? 'dog' : 'cat';
+    const farm = how === 'litter' ? T.L.filter((l) => l.k === 'farm' && l.hh.length && l.hh[0] !== h.i)[0] : null;
+    const pet = { n: petName(), k: k, b: how === 'litter' || how === 'gift' ? C.day - 50 : C.day - 200 - ri(900), w: how, by: by.id, g: C.day, f: farm ? ST.hhName(T.H[farm.hh[0]]) : '' };
+    h.pets.push(pet);
+    pet.ev = ST.coarse ? -1 : ev('pet', [by.id], { m: 1, h: how === 'gift' ? 8 : 16, c: [bliz], x: { k: 'got', n: pet.n, a: k, w: how, f: pet.f } });
+  };
+  X.petDied = (h, pet, ad) => {
+    const T = ST.T, C = ST.C; h.pets.splice(h.pets.indexOf(pet), 1); if (!ad) return;
+    const by = pet.by != null && P(pet.by) && here(P(pet.by)) && P(pet.by).hh === h.i ? P(pet.by) : null;
+    const kid = h.m.map(P).filter((p) => age(p) >= 5 && age(p) < 18).sort((x, y) => x.b - y.b)[0];
+    const hard = by || kid || ad;
+    const e = ev('pet', hard !== ad ? [ad.id, hard.id] : [ad.id], { m: 1, c: [pet.ev], x: { k: 'died', n: pet.n, a: pet.k, yrs: Math.round((C.day - pet.b) / 365), w: pet.w || '', g: pet.g || 0, hard: hard.id }, f: -1 });
+    (h.pg = h.pg || []).push({ n: pet.n, k: pet.k, y0: ST.year(pet.g || pet.b), y1: C.y, ev: e, by: hard.id });
+    if (h.pg.length > 6) h.pg.shift();
+    if (hard !== ad) { ST.mem(hard, e, -2); hard.n[2] = Math.max(0, hard.n[2] - 10); }
+  };
+
+  // ---------- the home place ----------
+  // Old parents move in with a son or daughter: the family decides about the house they leave.
+  // One of the children takes it, it is sold, or it stands empty while they argue. Returns what happened.
+  X.homePlace = (h, kh, who, host, pl, x, causes) => {
+    const T = ST.T, C = ST.C, ks = who.kids.map(P).filter((k) => here(k) && HH(k) && age(k) >= 20);
+    const free = (k) => { const q = HH(k), at = q.pl >= 0 ? T.L[q.pl] : null; return !q.own && at && at.k !== 'farm'; };
+    const will = who.will && P(who.will.m) && ks.indexOf(P(who.will.m)) >= 0 ? P(who.will.m) : null;
+    const cand = ks.filter(free);
+    const taker = will && free(will) ? will : free(host) && ks.indexOf(host) >= 0 ? host : cand.length ? ranked(cand, (k) => ST.aff(who, k), 20)[0] : null;
+    const cut = who.will ? who.will.c.map(P).filter((k) => k && ks.indexOf(k) >= 0) : [];
+    const sore = ks.filter((k) => k !== taker && (k.t[TR.amb] > 58 || cut.indexOf(k) >= 0 || (taker && k.r[taker.id] && k.r[taker.id][4])));
+    const val = Math.round(X.value(pl) * 0.5);
+    if (ks.length >= 2 && sore.length && ch(taker ? 0.3 : 0.45)) {
+      pl.hold = { o: who.id, k: ks.slice(0, 5).map((k) => k.id), d: C.day, ev: -1 }; delete pl.sale;
+      for (let i = 0; i < ks.length; i++) for (let j = i + 1; j < ks.length; j++) if (sore.indexOf(ks[i]) >= 0 || sore.indexOf(ks[j]) >= 0) ST.bump(ks[i], ks[j], -8, -5);
+      pl.hold.ev = ev('homeplace', [who.id].concat(pl.hold.k), { m: 2, p: pl.i, c: causes, x: { k: 'argue' }, f: -2 });
+      x.hold = 1; return;
+    }
+    if (taker) {
+      const th = HH(taker); ST.settle(th, pl); th.own = 1; pl.own = th.i; if (th === kh) x.home = 1;
+      if (ks.length >= 2) {
+        const e = ev('homeplace', [who.id, taker.id].concat(sore.slice(0, 3).map((k) => k.id)), { m: 2, p: pl.i, c: causes, x: { k: 'took', will: will === taker ? 1 : 0, cut: cut.length }, f: sore.length ? -1 : 1 });
+        sore.forEach((k) => { ST.bump1(k, taker, cut.indexOf(k) >= 0 ? -30 : -12, -8); k.why['grudge' + taker.id] = e; ST.mem(k, e, -2); });
+        x.ev = e;
+      } else x.home = 1;
+      return;
+    }
+    kh.sav += val; x.sold = 1;
+    if (ks.length >= 2) x.ev = ev('homeplace', [who.id].concat(ks.slice(0, 4).map((k) => k.id)), { m: 1, p: pl.i, c: causes, x: { k: 'sold', amt: val * 2 } });
+  };
+  // A house the family is still arguing over: in time one of them buys the others out, or it is sold and the money split.
+  function holds() {
+    const T = ST.T, C = ST.C;
+    T.L.forEach((l) => {
+      const hd = l.hold; if (!hd) return;
+      if (l.hh.length || l.k !== 'home') { delete l.hold; return; }
+      const mo = (C.day - hd.d) / 30; if (mo < 5 || (mo < 36 && !ch(0.07))) return;
+      const ks = hd.k.map(P).filter((k) => k && here(k) && HH(k)), val = Math.round(X.value(l) * 0.5);
+      const buyer = ranked(ks.filter((k) => !HH(k).own && HH(k).sav > val * 0.5 && T.L[HH(k).pl] && T.L[HH(k).pl].k !== 'farm'), (k) => HH(k).sav / 1000 + k.t[TR.amb] / 5, 10)[0];
+      delete l.hold;
+      if (buyer) {
+        const bh = HH(buyer), others = ks.filter((k) => k !== buyer), share = others.length ? Math.round(val * 0.5 / others.length) : 0;
+        others.forEach((k) => { HH(k).sav += share; bh.sav -= share; ST.bump(k, buyer, 4, 2); });
+        ST.settle(bh, l); bh.own = 1; l.own = bh.i;
+        ev('homeplace', [hd.o, buyer.id].concat(others.slice(0, 3).map((k) => k.id)), { m: 2, p: l.i, c: [hd.ev], x: { k: 'bought', yrs: Math.max(1, Math.round(mo / 12)) }, f: 1 });
+      } else {
+        if (ks.length) ks.forEach((k) => { HH(k).sav += Math.round(val / ks.length); });
+        l.sale = C.day;
+        ev('homeplace', [hd.o].concat(ks.slice(0, 4).map((k) => k.id)), { m: 1, p: l.i, c: [hd.ev], x: { k: 'sold', amt: val * 2, yrs: Math.max(1, Math.round(mo / 12)) } });
+      }
+    });
+  }
+
   X.weekly = (p, a, wk) => {
     WK = wk || 1;
     if (!p.hb) X.seedPerson(p);
@@ -323,8 +484,16 @@
     if (!p.low && (n[2] < 60 ? chw(0.04) : h && h.m.length === 1 && a >= 25 && chw(0.02) && close(p) < 2)) {
       let joined = false;
       for (let i = 0; i < GK.length && !joined; i++) { const k = GK[i], d = D.GROUPS[k], g = X.group(k); if (g && k !== 'league' && g.m.length < d.max && g.m.indexOf(p.id) < 0 && d.ok(p, a) && (d.home || gplace(g) >= 0)) { joinG(g, p); joined = true; mom([p.id], '{0} has been lonely. Lately ' + (p.sex === 'm' ? 'he' : 'she') + ' turns up at ' + d.n + '.', 'town'); } }
+      if (!joined && p.reg < 0 && a >= 40 && (!h || h.m.length <= 2) && ch(0.45)) joined = regular(p, a);
       if (!joined) { let f = null, fv = 10; for (const k in p.r) { const o = T.P[+k]; if (p.r[k][0] > fv && here(o) && o.hh !== p.hh) { fv = p.r[k][0]; f = o; } } if (f) { ST.bump(p, f, 3, 2); n[2] = Math.min(100, n[2] + 15); f.n[2] = Math.min(100, f.n[2] + 5); mom([p.id, f.id], '{0} called {1f} just to talk. They were on the phone an hour.', 'family'); } }
     }
+    if (p.reg >= 0) regularWeek(p);
+    // Restless at work: the purpose bar is low, or years in the same job with ambition to spare, and nothing after hours.
+    if (p.job && p.job.role !== 'owner' && a < 64 && !(p.g && p.g.length) && (n[3] < 50 || (p.t[TR.amb] > 62 && ST.C.day - p.job.since > 2500)) && chw(0.004)) restless(p, a);
+    // Out of work a while: call in a favor from someone who owns a business.
+    if (p.st === 'jobless' && p.jl && ST.C.day - p.jl > 60 && p.fv && chw(0.02)) jobFavor(p);
+    // Short of money, before it is a crisis: ask family, out loud.
+    if (h && h.m[0] === p.id && h.sav < 1500 && (n[1] < 40 || tight(h)) && chw(0.008)) askKin(p, h);
     // Adrift: the purpose bar is low, or retired with nothing at all to fill the days. Something to do: a new hobby.
     const have = Object.keys(p.hb).length;
     if ((n[3] < 40 || (p.st === 'retired' && !have)) && (p.st === 'jobless' || p.st === 'retired' || p.st === 'home') && chw(0.03)) {
@@ -370,6 +539,9 @@
       const handy = h.m.some((id) => P(id).hb && P(id).hb.wood > 55), cost = Math.round((2500 + ri(4) * 500) * (handy ? 0.55 : 1)), hw = find('hardware');
       h.sav -= cost; if (hw) hw.biz.cash += cost * 0.45; else T.leak += cost * 0.45; pl.cd = Math.min(100, pl.cd + 30);
       if (ad && ch(0.5)) mom([ad.id], pick(['{0} put a new roof on the house.', '{0} rebuilt the front porch' + (handy ? ' with ' + his(ad) + ' own two hands.' : '.'), '{0} had the house painted. It was time.']), 'money', { p: pl.i });
+    } else if (pl.cd < 30 && ad && ad.fv && ch(0.05)) {
+      const o = owedBy(ad, (x) => x.hh !== h.i && x.hb && (x.hb.wood > 40 || x.hb.engine > 40) && age(x) < 70);
+      if (o) { pl.cd = Math.min(100, pl.cd + 25); X.callIn(ad, o, 'came over with a ladder and fixed the roof', []); }
     } else if (pl.cd < 22 && ad && ch(0.05)) { h.ten = clamp(h.ten + 6, 0, 100); mom([ad.id], '{0} put a bucket under the leak in the kitchen again.', 'money', { s: 1 }); }
   }
   function loans(h, ad) {
@@ -379,10 +551,11 @@
     for (const k in ad.r) { const q = P(+k); if (!here(q) || q.hh === h.i || age(q) < 21) continue; const qh = HH(q); if (!qh || qh.sav < 6000 || q.t[TR.kind] < 48) continue; const tr = q.r[ad.id] ? q.r[ad.id][1] : 0; if (tr < -20) continue; const v = ST.aff(q, ad) + tr / 2 + X.owes(q, ad) * 25 + (ST.kin(q, ad) ? 15 : 0); if (v > bv) { bv = v; best = q; } }
     if (!best) return;
     const amt = 1500 + ri(4) * 500; HH(best).sav -= amt; h.sav += amt;
-    const e = ev('loan', [best.id, ad.id], { m: 2, x: { amt: amt, s: 1 }, c: [h.why.broke] });
+    // The lender owed the borrower a favor: called in, out loud, and now used up.
+    const ci = ad.fv && ad.fv[best.id] ? X.callIn(ad, best, 'lent ' + him(ad) + ' $' + String(amt).replace(/\B(?=(\d{3})+(?!\d))/g, ','), [h.why.broke]) : -1;
+    const e = ev('loan', [best.id, ad.id], { m: 2, x: { amt: amt, s: 1 }, c: [ci, h.why.broke] });
     T.D.push({ i: T.D.length, a: best.id, b: ad.id, bh: h.i, amt: amt, d: C.day, ev: e, paid: 0, bad: 0 });
     X.promise('pay', ad, best, e, C.day + 1100, { amt: amt });
-    if (ad.fv && ad.fv[best.id]) ad.fv[best.id]--; // the lender owed the borrower a favor: called in, and now used up
     ST.bump(ad, best, 8, 8);
   }
   function ledger() {
@@ -609,7 +782,12 @@
         (c.jury || []).map(P).forEach((j) => { if (j && here(j)) ST.bump1(def, j, -6, -8); });
         if (c.v >= 0 && here(P(c.v))) { const v = P(c.v); ST.bump1(v, def, 10, 10); ST.bump1(v, cu, -30, -40); v.why['grudge' + cu.id] = e; }
         // Someone who left town after jail may come home now that the paper has cleared them.
-        if (gone && def.aw && ch(0.35)) ST.comeBack(def, 'home', [e]);
+        // The paper clears the name in print, and the jurors carry it.
+        const jur = (c.jury || []).map(P).filter((j) => j && !j.d), yrs = Math.max(0, Math.round((ST.C.day - T.ei[c.vev].d) / 365));
+        const ce = ev('cleared', [def.id].concat(jur.filter((j) => here(j)).map((j) => j.id)), { m: 3, h: 6, c: [e], x: { k: c.k, cs: c.i, yrs: yrs }, f: 2 });
+        c.clr = ce; const cm = (def.mem || []).find((x) => x[0] === ce); if (cm) cm[1] = 3; else ST.mem(def, ce, 3);
+        jur.forEach((j) => { ST.mem(j, ce, -2); if (here(j) && here(def) && j.t[TR.kind] > 60 && ch(0.5)) { ST.bump1(def, j, 10, 8); ST.bump1(j, def, 8, 4); ev('moment', [j.id, def.id], { m: 1, c: [ce], x: { t: '{0} went to see {1f} to say sorry. {0} had sat on the jury.', c: 'family' } }); } });
+        if (gone && def.aw && ch(0.35)) ST.comeBack(def, 'home', [ce]);
       }
       (c.jury || []).map(P).forEach((j) => { if (j && !j.d) ST.mem(j, e, -2); });
     });
@@ -728,7 +906,7 @@
   X.monthly = () => {
     const T = ST.T, C = ST.C;
     T.H.forEach((h) => { if (h.gone || !h.m.length) return; if (h.truck === undefined) seedHH(h); const ad = ST.adults(h)[0] || null; truck(h, ad); house(h, ad); loans(h, ad); });
-    ledger(); groups(); prices(); budget(); ST.jailMonth(); ST.letters();
+    ledger(); groups(); prices(); budget(); ST.jailMonth(); ST.letters(); holds();
     // "This place will be yours someday."
     if (ch(0.15)) { const own = T.live.map(P).filter((p) => p.job && p.job.role === 'owner' && age(p) > 45); if (own.length) { const o = pick(own), pl = T.L[o.job.pl], s = pl.biz.staff.map(P).filter((x) => C.day - x.job.since > 2200 && x.t[TR.amb] > 58 && ST.aff(o, x) > 25 && !T.W.some((w) => w.k === 'job' && !w.st && w.b === x.id))[0]; if (s) X.promise('job', o, s, -1, C.day + 99999, { pl: pl.i, name: pl.n }); } }
     // A promise dies with the one who made it, or leaves town with them. Debts, Christmas and "someday this place

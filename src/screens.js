@@ -246,7 +246,7 @@
     h += '<div class="card"><div class="ctitle">' + savWord(h0.sav) + '</div>' + kv('Savings', money(h0.sav)) + kv('Coming in each month', money(inc)) + kv('Bills each month', money(out)) + kv('Spent on everything else', money(Math.round(mo.spend / 10) * 10)) + kv('The house', pl ? (h0.own ? (h0.mort > 0 ? 'Owned, with a mortgage' : 'Owned outright') : 'Rented') : '') + '</div>';
     h += UI.hhMore(A, h0, pl);
     h += shead('Under this roof');
-    h += '<div class="card"><div class="kv"><span>Tension</span><b>' + (h0.ten > 60 ? 'Walking on eggshells' : h0.ten > 35 ? 'Strained' : h0.ten > 15 ? 'Ordinary' : 'Easy') + '</b></div>' + bar(h0.ten, h0.ten > 50 ? 'var(--trouble)' : 'var(--work)') + (h0.pets.length ? kv('Pets', h0.pets.map((x) => esc(x.n) + ' the ' + x.k).join(', ')) : '') + kv('Together since', ST.year(h0.since)) + '</div>';
+    h += '<div class="card"><div class="kv"><span>Tension</span><b>' + (h0.ten > 60 ? 'Walking on eggshells' : h0.ten > 35 ? 'Strained' : h0.ten > 15 ? 'Ordinary' : 'Easy') + '</b></div>' + bar(h0.ten, h0.ten > 50 ? 'var(--trouble)' : 'var(--work)') + (h0.pets.length ? kv('Pets', h0.pets.map((x) => esc(ST.petLine(x))).join('; ')) : '') + (h0.pg && h0.pg.length ? kv('Buried out back', h0.pg.map((x) => esc(x.n) + ' the ' + x.k + ', ' + x.y0 + (x.y1 > x.y0 ? '–' + x.y1 : '')).join('; ')) : '') + kv('Together since', ST.year(h0.since)) + '</div>';
     if (pl) h += btn('place', pl.i, 'wide', svg('home', 20) + esc(ST.plName(pl).replace(/^./, (c) => c.toUpperCase())) + ' on ' + esc(pl.st));
     const ids = {}; mem.forEach((p) => { ids[p.id] = 1; });
     const evs = T.E.filter((e) => e.m >= 2 && ST.visible(e, now) && e.w.some((id) => ids[id]) && ['money', 'family', 'loss', 'love'].indexOf(ST.cat(e)) >= 0).slice(-12).reverse();
@@ -343,7 +343,7 @@
       if (staff.length) h += shead('Works here') + '<div class="list">' + staff.map((p) => prow(p, p.job.role.replace(/^./, (c2) => c2.toUpperCase()) + ' since ' + ST.year(p.job.since))).join('') + '</div>';
     }
     if (l.hh.length) { h += shead(l.k === 'home' || l.k === 'farm' ? 'Lives here' : 'Households · ' + l.hh.length + (l.cap ? ' of ' + l.cap : '')); h += '<div class="rows" style="display:flex;flex-direction:column;gap:8px">' + l.hh.map((i) => T.H[i]).map((x) => btn('hh', x.i, 'arow', '<span class="av">' + svg('home', 20) + '</span><span class="pb"><span class="pn">The ' + esc(ST.hhName(x)) + ' household</span><span class="sub1">' + x.m.map((id) => esc(P(id).fn)).join(', ') + '</span></span>' + svg('chev', 18))).join('') + '</div>'; }
-    if (l.k === 'home') h += '<div class="card">' + kv('Built', l.b ? ST.year(l.b) : 'Unknown') + kv('Families who’ve lived here', esc(l.was.join(', ')) || 'None yet') + (l.hh.length ? '' : l.sale && !l.ab ? kv('For sale since', ST.year(l.sale)) : kv('Standing empty since', l.v ? ST.year(l.v) : '')) + '</div>';
+    if (l.k === 'home') h += '<div class="card">' + kv('Built', l.b ? ST.year(l.b) : 'Unknown') + kv('Families who’ve lived here', esc(l.was.join(', ')) || 'None yet') + (l.hh.length ? '' : l.hold ? kv('Standing empty', 'while the ' + esc(P(l.hold.o) ? P(l.hold.o).ln : '') + ' children argue over it') : l.sale && !l.ab ? kv('For sale since', ST.year(l.sale)) : kv('Standing empty since', l.v ? ST.year(l.v) : '')) + '</div>';
     if (l.k === 'cemetery') { const dead = T.P.filter((p) => p.d && p.bur).sort((x, y) => y.d - x.d); h += shead('Buried here · ' + dead.length); const cap = lim(A, 80); h += '<div class="list">' + dead.slice(0, cap).map((p) => prow(p, ST.year(p.b) + ' to ' + ST.year(p.d) + ' · ' + (p.cz || '').replace('their', p.sex === 'm' ? 'his' : 'her'))).join('') + '</div>' + moreBtn(A, dead.length, 80, 'graves'); }
     if (l.k !== 'hall') h += UI.wantedCard(A, l.i);
     h += UI.placeMore(A, l);
@@ -447,7 +447,7 @@
     let line = '';
     if (b && !b.pub) line = b.closed ? 'Closed since ' + ST.year(b.closed) + '.' : (l.own >= 0 ? 'Run by ' + ST.full(P(l.own)) + '. ' : 'Run by an outside company. ') + (l.k === 'mill' ? Math.round(b.ord) + '% of normal orders, ' + b.staff.length + ' working.' : b.cash < 0 ? 'In the red.' : b.red >= 3 ? 'Losing money ' + b.red + ' months running.' : 'Doing all right.');
     else if (l.hh.length) line = l.hh.length === 1 ? 'Home to ' + ST.list(T.H[l.hh[0]].m.map((id) => P(id).fn)) + '.' : l.hh.length + ' households live here.';
-    else if (l.k === 'home') line = l.ab ? 'Abandoned.' : l.sale ? 'For sale since ' + ST.year(l.sale) + '.' : 'Standing empty' + (l.v ? ' since ' + ST.year(l.v) : '') + '.';
+    else if (l.k === 'home') line = l.ab ? 'Abandoned.' : l.hold ? 'Standing empty while the family argues over it.' : l.sale ? 'For sale since ' + ST.year(l.sale) + '.' : 'Standing empty' + (l.v ? ' since ' + ST.year(l.v) : '') + '.';
     else if (l.k === 'hall') line = T.council.mayor >= 0 ? 'Mayor ' + ST.full(P(T.council.mayor)) + '. ' + T.council.issues.length + ' waiting for a vote.' : 'No mayor right now.';
     else if (l.k === 'school') line = T.flags.schoolClosed ? 'Closed.' : T.live.filter((id) => P(id).st === 'student').length + ' students.';
     else if (l.k === 'cemetery') line = T.P.filter((p) => p.d && p.bur).length + ' people are buried here.';

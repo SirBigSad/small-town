@@ -311,6 +311,11 @@
       if (hour >= 15 && hour < 18 || (summer || wk) && hour >= 10 && hour < 18) { if (fall && p.sex === 'm' && a >= 14.4 && !wk && hour < 17) return at(find('school'), 'at practice'); return r < 0.4 ? at(find('park'), 'at the park') : r < 0.5 && a > 12 ? at(find('pizza') >= 0 ? find('pizza') : find('diner'), 'hanging around') : { pl: home, act: 'at home' }; }
       return { pl: home, act: hour >= 21 ? 'asleep' : 'at home' };
     }
+    // A regular: the same stool at the counter in the morning, or at the bar in the evening.
+    if (p.reg != null && p.reg >= 0 && a >= 18) {
+      const rl = T.L[p.reg], bar = rl && rl.k === 'bar', jo = p.job ? OPEN[T.L[p.job.pl].k] || [8, 17] : null;
+      if (rl && rl.biz && !rl.biz.closed && r2 < 0.8 && (bar ? hour >= 18 && hour < 21 : hour >= 7 && hour < 9 && (wk || (!jo || hour < jo[0]) && p.st !== 'commute'))) return { pl: rl.i, act: bar ? 'on the same stool as always' : 'at the counter, a regular' };
+    }
     if (p.job) {
       const l = T.L[p.job.pl], o = OPEN[l.k] || [8, 17]; let s = o[0], e = o[1];
       if (l.k === 'bar') { if (hour >= s || hour < 1) return { pl: l.i, act: p.job.role === 'owner' ? 'behind the bar' : 'working' }; }
@@ -469,10 +474,39 @@
   const momOf = (p) => living(p.pa[0]), dadOf = (p) => living(p.pa[1]);
   // "the Vosses", "the Lowrys"
   const plural = (ln) => (/(s|x|z|ch|sh)$/.test(ln) ? ln + 'es' : ln + 's');
+  // ---- the town calendar, as people talk about it: what is coming this week, and what just happened.
+  // Returns [{k, d, n}] for the next week: n is how many days off it is.
+  ST.townSoon = (day) => {
+    const T = ST.T, out = [], sch = !T.flags.schoolClosed && T.L.some((l) => l.k === 'school');
+    for (let d = day; d <= day + 7; d++) {
+      const c = ST.ymd(d), n = d - day;
+      if (c.m === 7 && c.dow === 6 && c.d >= 8 && c.d <= 14 && n <= 6) out.push({ k: 'fair', d: d, n: n });
+      if (c.y % 2 === 0 && c.m === 10 && c.dow === 2 && c.d >= 2 && c.d <= 8 && T.council.race) out.push({ k: 'election', d: d, n: n });
+      if (sch && T.N && c.m === 9 && c.dow === 5 && c.d > 24 && T.noTeam !== c.y && n <= 6) out.push({ k: 'milford', d: d, n: n });
+      if (sch && c.m === 5 && c.d === 3 && n >= 1) out.push({ k: 'grad', d: d, n: n });
+      if (c.m === 6 && c.d === 4 && n >= 1 && n <= 5) out.push({ k: 'parade', d: d, n: n });
+      if (c.m === 11 && c.d === 24 && n >= 1) out.push({ k: 'pageant', d: d, n: n });
+    }
+    return out;
+  };
+  // The fair, the election or the Milford game that happened in the last two days, if it has by now.
+  ST.townJust = (now) => {
+    const T = ST.T;
+    for (let i = T.E.length - 1; i >= 0; i--) { const e = T.E[i]; if (e.d < now.day - 2) break; if ((e.k === 'fair' || e.k === 'election' || e.k === 'rivalry') && e.d <= now.day && ST.visible(e, now)) return e; }
+    return null;
+  };
+  ST.whenWord = (n, d) => (n === 0 ? 'today' : n === 1 ? 'tomorrow' : ST.DOW[ST.ymd(d).dow]);
   ST.talk = (a, b, now, n) => {
     const T = ST.T, day = now.day, hr = now.hour, seed = day * 7 + (n || 0), L = [], out = { lines: L, ev: -1, topic: '' };
     let flat = false;
-    const A = (t) => L.push({ w: a.id, t: say(a, t, seed + L.length, flat) }), B = (t) => L.push({ w: b.id, t: say(b, t, seed + L.length, flat) }), N = (t) => L.push({ w: -1, t: t });
+    // Someone going deaf misses the first thing said to them, and it has to be said again.
+    const deafB = !!(b.hc && b.hc.some((x) => x[0] === 'ears')) && ST.hash(a.id, b.id, day + 11) < 0.5; let deafDone = false;
+    const A = (t) => L.push({ w: a.id, t: say(a, t, seed + L.length, flat) }), N = (t) => L.push({ w: -1, t: t });
+    const B = (t) => {
+      const last = L.length ? L[L.length - 1] : null;
+      if (deafB && !deafDone && last && last.w === a.id && last.t.length < 70) { deafDone = true; L.push({ w: b.id, t: 'What’s that?' }); L.push({ w: a.id, t: 'I said, ' + last.t.replace(/^./, (x) => x.toLowerCase()) }); }
+      L.push({ w: b.id, t: say(b, t, seed + L.length, flat) });
+    };
     const S = (p, t) => L.push({ w: p.id, t: say(p, t, seed + L.length, flat) });
     const aa = ageAt(a), ab = ageAt(b), ra = ST.rel(a, b), key = Math.min(a.id, b.id) + ':' + Math.max(a.id, b.id) + ':' + day, heard = heardList(T), first = !heard[key]; heard[key] = T.day;
     const c = ST.ymd(day), wx = T.wx, summer = c.m >= 5 && c.m <= 7 && !(c.m === 5 && c.d < 4), wkday = c.dow >= 1 && c.dow <= 5;
@@ -481,6 +515,7 @@
     const snap = ST.snapshot(now), wa = snap.where[a.id], pl = wa && wa.pl >= 0 ? T.L[wa.pl] : null, pk = pl ? pl.k : '';
     const hh = HH(a), atHome = !!(hh && pl && pl.i === hh.pl);
     const dog = (p) => { const h = HH(p); return h ? h.pets.find((x) => x.k === 'dog') : null; };
+    const inCast = (p) => !!(p.hc && p.hc.some((x) => x[0] === 'arm'));
     // One exchange out of those that fit right now. The same two people go through the list a day at a time,
     // so they don't say the same thing twice in a row.
     const choose = (pairs, salt) => { const ok = pairs.filter((x) => x.length < 3 || x[2]); return ok.length ? ok[(Math.floor(ST.hash(a.id, b.id, salt) * ok.length) + day) % ok.length] : null; };
@@ -492,7 +527,7 @@
         const x = choose([['Race you to the bridge.', 'You’re on.'], ['Race you to the bridge.', 'Okay but I have to be home by supper.', hr < 17], ['My brother says there’s a ghost in the mill.', 'Your brother is a liar.', bro], ['My sister says the creek has snapping turtles.', 'Only on the deep side.', sis],
           ['I can hold my breath longer than you.', 'No you can’t.'], ['Do you want to see something gross?', 'Yes.'], ['Want to build a snow fort?', 'Only if I get to be king.', winter], ['How many days till school’s out?', 'I counted. Nineteen.', c.m === 4], ['I’m going to catch a frog.', 'I bet you can’t.', c.m >= 3 && c.m <= 8],
           ['What are you going to be for Halloween?', 'A ghost. A scary one.', c.m === 9], ['Can you come out after school?', 'If my homework’s done.', schoolDay && hr < 15], ['Do you want to come over?', 'I have to ask first.'], ['I found a dollar.', 'Let’s go to the store.'], ['Bet I can climb higher than you.', 'Bet you can’t.'],
-          ['What did you ask Santa for?', 'It’s a secret. A bike.', c.m === 11 && c.d < 25], ['Want to go to the park?', 'Last one there is a rotten egg.', hr < 18 && !winter], ['Did you get in trouble?', 'Not yet.']], 1);
+          ['What did you ask Santa for?', 'It’s a secret. A bike.', c.m === 11 && c.d < 25], ['Want to go to the park?', 'Last one there is a rotten egg.', hr < 18 && !winter], ['Did you get in trouble?', 'Not yet.'], ['Can I sign your cast?', 'Only if you don’t draw anything gross.', inCast(b)], ['Does your arm hurt?', 'Only when I climb stuff. So all the time.', inCast(b)]], 1);
         A(x[0]); B(x[1]);
       } else {
         const kid = aa < 13 ? a : b, ad = kid === a ? b : a, ada = ageAt(ad), ka = ageAt(kid), sib = ST.kin(kid, ad) === 'sibling', dad = dadOf(kid), mom = momOf(kid);
@@ -504,7 +539,7 @@
             ['Did you used to be a kid?', 'A long time ago. We had the same creek.', ada > 35], ['Did you used to be a kid?', 'Not that long ago. Don’t remind me.', ada <= 35], ['Is it supper yet?', 'Not for an hour. Go wash up.', hr >= 15 && hr < 18 && (ST.kin(kid, ad) || kid.hh === ad.hh)],
             ['Do I have to go to school tomorrow?', 'Every day until June.', nextSchool && hr >= 15 && ka >= 5], ['Can we go to the fair?', 'If your room stays clean till August.', c.m >= 5 && c.m <= 6], ['Did Santa get my letter?', 'He gets every one.', c.m === 11 && c.d < 25],
             ['Why do I have to go to bed?', 'Because it’s past eight and I said so.', hr >= 20 && kid.hh === ad.hh], ['What are you doing?', 'Trying to get this done before dark.'], ['Can I have a cookie?', 'One. I counted them.', kid.hh === ad.hh], ['Is it going to snow?', 'Not if I can help it.', winter],
-            ['Can I go to the park?', 'Stay where I can see you.', hr < 18 && !winter && ST.kin(kid, ad)], ['What’s that?', 'A wrench. You’ll need one someday.']];
+            ['Can I go to the park?', 'Stay where I can see you.', hr < 18 && !winter && ST.kin(kid, ad)], ['What’s that?', 'A wrench. You’ll need one someday.'], ['It itches.', 'Don’t you dare put a coat hanger down that cast.', inCast(kid) && ST.kin(kid, ad)], ['Look, everybody signed it.', 'Who drew the snake?', inCast(kid)]];
         const x = choose(pairs, 2);
         L.push({ w: kid.id, t: x[0] }); L.push({ w: ad.id, t: ada < 20 ? x[1] : say(ad, x[1], seed) });
       }
@@ -637,6 +672,41 @@
       else if (ka < 18) { A(kid.fn + '’s ' + ka + ' now. I don’t know where it went.'); B(bk.some((k) => ageAt(k) >= 13 && ageAt(k) < 18) ? opt(['Mine too. Blink and they’re driving.', 'Enjoy it. Mine won’t talk to me.'], b.id, a.id, seed) : bk.length ? 'Mine too. It goes so fast.' : 'Enjoy it. Everybody says it goes fast.'); }
       else if (here(kid)) { A(pickOne([kid.fn + ' stopped by Sunday. Fixed my screen door.', kid.fn + ' brought supper over. Wouldn’t let me pay for a thing.', 'I don’t see ' + kid.fn + ' as much as I’d like. Busy.'], 21)); B(bk.length ? pickOne(['You raised a good one. Mine don’t fix anything.', 'Mine are the same. Always busy.'], 22) : 'You raised a good one.'); }
       else { A(kid.fn + ' is doing well, I hear.'); B('That’s all you can ask.'); }
+      return out;
+    }
+    // 6b. the town calendar: the week before the fair, an election or the Milford game, and the day after
+    if (aa >= 14 && ab >= 14 && ST.hash(a.id, b.id, seed + 9) < 0.55) {
+      const soon = ST.townSoon(day), just = ST.townJust(now), cal = just && ST.hash(a.id, b.id, day + 3) < 0.6 ? null : soon.length ? pickOne(soon, 26) : null;
+      const W = cal ? ST.whenWord(cal.n, cal.d) : '';
+      let x = null;
+      if (cal && cal.k === 'fair') {
+        const top = Object.keys(T.fair).sort((u, v) => T.fair[v] - T.fair[u])[0], champ = top != null ? living(+top) : null;
+        x = champ === b ? ['Fair’s ' + W + '. Going for another ribbon?', 'The crust’s been in the icebox since Tuesday. Don’t tell anybody.']
+          : champ && here(champ) && champ !== a ? ['Fair’s ' + W + '. Anybody going to beat ' + champ.fn + '’s pie?', pickOne(['Not unless ' + he(champ) + ' drops it on the way in.', 'I’ve got a cherry that might.', 'Some say lard, some say butter. ' + champ.fn + ' won’t say.'], 27)]
+          : ['Fair’s ' + W + '.', b.hb && b.hb.bake > 40 ? 'I’m entering a pie. Pray for me.' : 'I just go for the tractor pull and the lemonade.'];
+      } else if (cal && cal.k === 'election') {
+        const r = T.council.race, ms = r ? r.m.map(living).filter((q) => q && here(q)) : [];
+        if (ms.indexOf(b) >= 0) x = ['Big day ' + W + '.', 'I haven’t slept right in a week. Vote early, vote once.'];
+        else if (ms.length) { const fav = ms.slice().sort((u, v) => ST.aff(b, v) - ST.aff(b, u))[0], fa = ms.slice().sort((u, v) => ST.aff(a, v) - ST.aff(a, u))[0]; x = ['Who are you voting for ' + W + '?', ST.aff(b, fav) > 20 ? fav.fn + ' ' + fav.ln + '. I don’t care who knows it.' : 'I’ll decide in the booth. Same as always.']; if (ms.length > 1 && fa !== fav && ST.aff(a, fa) > 20) x.push('Well, I’m for ' + fa.fn + '. We’ll cancel each other out.'); }
+      } else if (cal && cal.k === 'milford') {
+        const st = T.N.rec.st;
+        x = ['You going ' + W + '? It’s ' + T.N.name + '.', st <= -3 ? 'We’re due. We’ve been due for ' + (-st) + ' years.' : st >= 3 ? st + ' in a row. Don’t say it out loud.' : pickOne(['Wouldn’t miss it. Bring a blanket.', 'Whole town’ll be there. Somebody has to turn the lights off.', 'I’ve got my lucky hat.'], 28)];
+      } else if (cal && cal.k === 'grad') {
+        const kid = a.kids.map(living).find((k) => k && here(k) && k.st === 'student' && ageAt(k) >= 17.3 && ageAt(k) < 19);
+        if (kid) x = [kid.fn + ' graduates ' + W + '. I don’t know where the years went.', 'Bring tissues. The big box.'];
+      } else if (cal && cal.k === 'parade') x = ['You putting a chair out for the parade?', pickOne(['Same spot as always. In front of the bank.', 'Since Tuesday. Nobody touches my spot.'], 29)];
+      else if (cal && cal.k === 'pageant') x = ['Who’s playing Mary this year?', 'Somebody’s granddaughter. It’s always somebody’s granddaughter.'];
+      else if (just && just.k === 'fair') { const w = living(just.w[0]); if (w) x = w === b ? ['Congratulations on the ribbon.', 'It’s the lard. Don’t tell a soul.'] : [w.fn + ' won the pie' + (just.x.n > 1 ? ' again' : ' contest') + '.', pickOne(['It’s the lard. Everybody knows it’s the lard.', 'Good for ' + him(w) + '. I’d have picked the cherry.'], 30)]; }
+      else if (just && just.k === 'election') { const w = living(just.w[0]); if (w) x = w === b ? ['Congratulations, Mayor.', 'Don’t call me that. Not yet.'] : [w.fn + ' ' + w.ln + ' won.', ST.aff(b, w) > 10 ? 'Good. Somebody sensible.' : 'We’ll see how long that lasts.']; }
+      else if (just && just.k === 'rivalry') x = just.x.win ? ['Did you see the ' + just.x.n + ' game?', 'Best night in years. They’ll be talking about it at the diner till Christmas.'] : ['Did you see the ' + just.x.n + ' game?', 'We’ll get them next year. We always say that.'];
+      if (x) { out.topic = 'The town this week'; if (just && !cal) out.ev = just.i; A(x[0]); B(x[1]); if (x[2]) A(x[2]); return out; }
+    }
+    // 6c. a pet the family still misses
+    const pg = hh && hh.pg && hh.pg.length && (a.hh === b.hh || ST.kin(a, b)) ? hh.pg[hh.pg.length - 1] : null;
+    if (pg && c.y - pg.y1 >= 1 && ST.hash(a.id, b.id, seed + 13) < 0.15) {
+      const it = pg.k === 'dog' ? 'him' : 'her'; out.topic = 'Family';
+      A(pickOne(['Found ' + pg.n + '’s old collar in the garage.', 'Saw a ' + pg.k + ' at the park today that looked just like ' + pg.n + '.', 'Remember how ' + pg.n + ' used to wait at the end of the drive?'], 31));
+      B(pg.by === b.id ? 'I still look for ' + it + ' at the door. Every time.' : pickOne(['Best ' + pg.k + ' we ever had.', 'Don’t. You’ll get me started.', pg.n + ' was one of a kind.'], 32));
       return out;
     }
     // 7. weather, the team, the season, the hour, and the place they're in
