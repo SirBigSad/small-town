@@ -112,6 +112,7 @@ h1, h2, p { margin: 0; }
 .need div { display: flex; justify-content: space-between; font-size: 11px; color: var(--soft); } .need b { color: var(--text); font-weight: 600; }
 .need .bar, .bar { height: 4px; border-radius: 2px; background: var(--ring); overflow: hidden; } .bar i { display: block; height: 4px; border-radius: 2px; }
 .kv { display: flex; justify-content: space-between; gap: 12px; padding: 9px 0; border-bottom: 1px solid var(--ring); font-size: 13px; color: var(--soft); } .kv:last-child { border-bottom: 0; } .kv b { color: var(--text); font-weight: 600; text-align: right; }
+button.kv { width: 100%; } button.kv > span:first-child::after { content: " ›"; color: var(--muted); }
 .sched { display: flex; flex-direction: column; }
 .sched div { display: flex; gap: 10px; padding: 6px 0; font-size: 13px; color: var(--soft); } .sched span { width: 62px; flex-shrink: 0; color: var(--muted); font-size: 12px; } .sched .cur { color: var(--text); font-weight: 600; } .sched .cur span { color: var(--acctext); }
 .yr { padding: 14px 4px 2px; font: 600 15px/1 var(--round); color: var(--acctext); }
