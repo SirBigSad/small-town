@@ -57,7 +57,7 @@
       h += shead('Promises');
       h += '<div class="card">' + made.map((w) => '<div class="kv"><span>' + esc(promLine(w)) + (w.b >= 0 ? ', to ' + nm(w.b) : ', to the voters') + '</span><b>' + stTag(w) + '</b></div>').join('') + got.map((w) => '<div class="kv"><span>' + nm(w.a) + ' promised ' + (w.k === 'job' ? esc(w.x.name) + ' would be ' + (p.sex === 'm' ? 'his' : 'hers') : PW[w.k].replace('the place', w.x && w.x.name ? esc(w.x.name) : 'the place')) + '</span><b>' + stTag(w) + '</b></div>').join('') + '</div>';
     }
-    const loans = (T.D || []).filter((d) => (d.a === p.id || d.b === p.id)), owed = p.fv ? Object.keys(p.fv).filter((k) => p.fv[k] > 0 && P(+k)) : [], owes = T.live.map(P).filter((o) => o.fv && o.fv[p.id] > 0);
+    const loans = (T.D || []).filter((d) => (d.a === p.id || d.b === p.id)), owed = p.fv ? Object.keys(p.fv).filter((k) => p.fv[k] > 0 && P(+k) && !P(+k).d) : [], owes = T.live.map(P).filter((o) => o.fv && o.fv[p.id] > 0);
     if (loans.length || owed.length || owes.length) {
       h += shead('Debts and favors');
       h += '<div class="card">' + loans.slice(-5).map((d) => '<div class="kv"><span>' + (d.a === p.id ? 'Lent ' + nm(d.b) : 'Borrowed from ' + nm(d.a)) + ' ' + money(d.amt) + ', ' + ST.year(d.d) + '</span><b>' + (d.paid ? '<span class="tag ok">Paid back</span>' : d.bad ? '<span class="tag bad">Never paid</span>' : '<span class="tag">Owed</span>') + '</b></div>').join('') + (owed.length ? kv('Is owed a favor by', owed.slice(0, 5).map((k) => nm(+k)).join(', ')) : '') + (owes.length ? kv('Owes a favor to', owes.slice(0, 5).map((o) => nm(o.id)).join(', ')) : '') + '</div>';
@@ -134,7 +134,7 @@
     const lore = (T.lore || []).map((l) => [l, T.ei[l.ev]]).filter((x) => x[1]).sort((a, b) => a[1].d - b[1].d);
     if (!lore.length) h += '<div class="note">Nothing has been retold often enough yet. Legends take about fifteen years.</div>';
     lore.forEach((x) => { h += btn('event', x[1].i, 'card', '<span class="lbl">' + ST.year(x[1].d) + ' · ' + ['', 'told straight', 'growing in the telling', 'a tall tale now'][x[0].lv] + '</span><span class="ctitle">“' + esc(ST.loreLine(x[0])) + '”</span><span class="ctext"><b>What happened:</b> ' + esc(ST.text(x[1])) + '</span>'); });
-    if ((T.trad || []).length) { h += shead('Traditions'); h += '<div class="card">' + T.trad.map((t) => '<div class="kv"><span>' + esc(t.n) + '</span><b>' + ST.MON[t.m] + ' ' + t.d + ', since ' + t.since + '</b></div>').join('') + '</div>'; }
+    if ((T.trad || []).length) { h += shead('Traditions'); h += '<div class="card">' + T.trad.map((t) => { const inner = '<span>' + esc(t.n) + '</span><b>' + ST.MON[t.m] + ' ' + t.d + ', since ' + t.since + '</b>'; return T.ei[t.ev] ? btn('event', t.ev, 'kv', inner, t.n + ': how it started') : '<div class="kv">' + inner + '</div>'; }).join('') + '</div>'; }
     const nicks = T.live.map(P).filter((p) => p.nk);
     if (nicks.length) { h += shead('Nicknames'); h += '<div class="fchips scrollx">' + nicks.slice(0, 20).map((p) => pchip(p, '“' + p.nk + '”')).join('') + '</div>'; }
     return h;

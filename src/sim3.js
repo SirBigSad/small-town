@@ -215,11 +215,9 @@
     const T = ST.T, C = ST.C;
     T.H.forEach((h) => {
       if (h.gone || !h.m.length) return;
-      const mem = h.m.map(P), pl = T.L[h.pl]; let inc = 0, drinkers = 0;
-      mem.forEach((p) => { if (p.job) inc += ST.wage(p); else if (p.st === 'commute') inc += 2350; else if (p.st === 'retired') inc += 1150; else if (p.st === 'jobless' && p.jl && C.day - p.jl < 180) inc += 800; if (p.drink >= 2) drinkers++; });
-      const housing = !pl ? 300 : pl.k === 'trailer' ? 240 : h.own ? (h.mort > 0 ? 520 : 70) : 430;
+      const mem = h.m.map(P), mo = ST.X.hhMoney(h, C.day), drinkers = mo.drinkers; // money in and out: sim4.js
       if (h.mort > 0) h.mort--;
-      h.sav = Math.round(h.sav + inc - (430 + 245 * mem.length + housing + drinkers * 160 + (T.flags.levy ? 30 : 0)));
+      h.sav = Math.round(h.sav + mo.inc - mo.out);
       if (h.sav > 60000) h.sav = 60000 + Math.round((h.sav - 60000) * 0.5);
       h.ten = clamp(h.ten + (h.sav < 0 ? 3 : -1.5) + drinkers * 2 + (mem.length > 6 ? 1 : 0), 0, 100);
       const ad = mem.filter((p) => age(p) >= 18);

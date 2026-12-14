@@ -33,7 +33,7 @@
       q.rep = clamp(q.rep + 8, -100, 100);
       Object.keys(r.kn).forEach((id) => { if (r.kn[id] === ver) { const o = P(+id); if (o && o !== q) ST.bump1(o, q, sev * 0.7, 4); } });
     }
-    if (!r.pub && r.n > T.live.length * 0.3) r.pub = 1;
+    if (!r.pub && r.n > T.live.length * 0.3) { r.pub = 1; ST.X.out(r.ev); }
   };
   ST.gossip = (p, q) => gossip(p, q);
   function gossip(p, q) {
@@ -331,7 +331,8 @@
         if (!mo.preg && (!last || C.day - last.b > 400) && ch(base / 52)) ST.X.conceive(mo, fa);
       }
       const both = ST.aff(p, s) + ST.aff(s, p);
-      if (both < -24 && ch(0.03) && !p.cf && !s.cf) divorce(p, s, [why(p, 'drinking'), why(s, 'drinking'), h ? why(h, 'broke') : -1], 'apart');
+      const cold = ST.X.cold(p, s, h, both); // the day the marriage went cold is written down (sim4.js)
+      if (both < -24 && ch(0.03) && !p.cf && !s.cf) divorce(p, s, [cold, why(p, 'drinking'), why(s, 'drinking'), h ? why(h, 'broke') : -1], 'apart');
     }
     // An affair needs a cold marriage, someone warm nearby, and a loose conscience.
     if (p.afr == null || p.afr < 0) {
@@ -360,7 +361,7 @@
       if (teller) { ST.bump(p, teller, -25, -30); ST.bump(s, teller, -40, -40); s.why['grudge' + teller.id] = e; }
       return;
     }
-    r.pub = 1;
+    r.pub = 1; ST.X.out(r.ev);
     const other = P(r.ab[0] === s.id ? r.ab[1] : r.ab[0]);
     if (other) { ST.bump(p, other, -70, -60); p.why['grudge' + other.id] = e; if (here(other) && ch(0.5)) { const r2 = ST.rel(p, other); if (!r2[4]) { const f = ev('feud', [p.id, other.id], { m: 3, c: [e], f: -2 }); r2[4] = f; ST.rel(other, p)[4] = f; } } }
     ST.bump1(p, s, -45, -70); s.afr = -1; if (other) other.afr = -1;
@@ -549,7 +550,8 @@
     }
     // Money that passes through one pair of hands.
     if (p.job && (p.job.role === 'town clerk' || p.job.role === 'secretary' || p.job.role === 'bank manager' || p.job.role === 'teller') && h && h.sav < -1500 && p.t[TR.honest] < 30 && ch(0.004)) {
-      const e = ev('embezzle', [p.id], { m: 4, p: p.job.pl, c: [why(h, 'broke')], x: { amt: 4000 + ri(30) * 1000 }, f: -3 });
+      const amt = 4000 + ri(30) * 1000, wp = T.L[p.job.pl], e = ev('embezzle', [p.id], { m: 4, p: p.job.pl, c: [why(h, 'broke')], x: { amt: amt }, f: -3 });
+      h.sav += amt; if (wp.biz.pub) T.bud.cash -= amt; else wp.biz.cash -= amt; // it went on the debts, and it is not coming back
       p.rep = -80; ST.lose(p, 'fired', [e]); ST.todo(C.day + 40, 'jail', { p: p.id, ev: e, mo: 12 + ri(24) });
     }
   }

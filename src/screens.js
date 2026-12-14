@@ -206,8 +206,7 @@
   UI.hh = (A) => {
     const T = ST.T, now = A.now(), h0 = T.H[+A.V.arg]; if (!h0) return head('Home', 'Gone', null, true);
     const pl = h0.pl >= 0 ? T.L[h0.pl] : null, mem = h0.m.map(P);
-    let inc = 0; mem.forEach((p) => { inc += p.job ? ST.wage(p) : p.st === 'commute' ? 2350 : p.st === 'retired' ? 1150 : 0; });
-    const out = 430 + 245 * mem.length + (!pl ? 300 : pl.k === 'trailer' ? 240 : h0.own ? (h0.mort > 0 ? 520 : 70) : 430);
+    const mo = ST.X.hhMoney(h0, now.day), inc = mo.inc, out = mo.out;
     let h = head('Household · ' + (pl ? esc(pl.st) : ''), 'The ' + ST.hhName(h0) + ' household', null, true, true);
     h += '<div class="list">' + mem.map((p) => prow(p)).join('') + '</div>';
     h += shead('Money');
@@ -291,7 +290,7 @@
         h += shead('Council');
         h += '<div class="list">' + cn.seats.map(P).map((p) => prow(p, (p === mayor ? 'Mayor · ' : 'Council · ') + ST.jobLine(p))).join('') + '</div>';
         h += shead('On the table');
-        h += cn.issues.length ? '<div class="card">' + cn.issues.map((i) => kv(D.ISSUES[i.k].replace(/^./, (c) => c.toUpperCase()), i.tries ? 'Failed ' + i.tries + (i.tries === 1 ? ' time' : ' times') : 'Not voted on yet')).join('') + '<p class="hint" style="padding:0">The council meets the first Monday of the month at 7.</p></div>' : '<div class="note">Nothing waiting for a vote.</div>';
+        h += cn.issues.length ? '<div class="card">' + cn.issues.map((i) => { const k = D.ISSUES[i.k].replace(/^./, (c) => c.toUpperCase()), v = i.tries ? 'Failed ' + i.tries + (i.tries === 1 ? ' time' : ' times') : 'Not voted on yet'; return i.ev > 0 && T.ei[i.ev] ? btn('event', i.ev, 'kv', '<span>' + k + '</span><b>' + v + '</b>', k + ': how it came up') : kv(k, v); }).join('') + '<p class="hint" style="padding:0">The council meets the first Monday of the month at 7.</p></div>' : '<div class="note">Nothing waiting for a vote.</div>';
         const done = Object.keys(T.flags).filter((k) => D.ISSUES[k] && T.ei[T.flags[k]]);
         if (done.length) h += shead('In force') + '<div class="chips">' + done.map((k) => btn('event', T.flags[k], 'chip', esc(D.ISSUES[k].replace(/^(a|an|the) /, '').replace(/^./, (c) => c.toUpperCase())))).join('') + '</div>';
       } else if (l.k === 'school') {
