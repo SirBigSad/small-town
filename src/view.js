@@ -97,7 +97,7 @@
     peace: (e, F) => F.p(e.w[0]) + ' and ' + F.p(e.w[1]) + ' made peace.',
     favor: (e, F) => F.p(e.w[0]) + ' did ' + F.p(e.w[1]) + ' a good turn.',
     help: (e, F) => F.p(e.w[0]) + ({ ill: ' sat with ' + F.p(e.w[1]) + ' through a bad week', grief: ' brought supper to ' + F.p(e.w[1]) + ' all week', broke: ' quietly covered a bill for ' + F.p(e.w[1]), snow: ' dug ' + F.p(e.w[1]) + ' out after the storm' }[e.x.k] || ' helped ' + F.p(e.w[1])) + '.',
-    hired: (e, F, T) => F.p(e.w[0]) + ' was hired as ' + e.x.role + ' at ' + pn(e, T) + (e.x.mo >= 4 ? ' after ' + e.x.mo + ' months out of work' : '') + '.',
+    hired: (e, F, T) => F.p(e.w[0]) + (e.x.back ? ' was hired back as ' : ' was hired as ') + e.x.role + ' at ' + pn(e, T) + (e.x.mo >= 4 ? ' after ' + e.x.mo + ' months out of work' : '') + '.',
     commute: (e, F) => F.p(e.w[0]) + ' took a job at ' + e.x.what + ' in ' + e.x.town + (e.x.mo >= 4 ? ' after ' + e.x.mo + ' months out of work' : '') + '.',
     laidoff: (e, F, T) => (e.x.k === 'commute' ? F.p(e.w[0]) + ' lost the job at ' + e.x.what + ' in ' + e.x.town + '.' : e.x.k === 'closed' ? F.p(e.w[0]) + ' lost ' + his(P(e.w[0])) + ' job when ' + pn(e, T) + ' closed.' : F.p(e.w[0]) + ' was laid off from ' + pn(e, T) + (e.x.yrs >= 2 ? ' after ' + e.x.yrs + ' years' : '') + '.'),
     layoffs: (e, F) => 'The mill laid off ' + e.x.n + ' workers.',
@@ -110,7 +110,7 @@
     millsold: () => 'The mill was sold to an outside company.',
     expand: () => 'The mill added a second line and started hiring.',
     millclosed: (e) => 'The mill shut its doors after ' + e.x.yrs + ' years. ' + e.x.n + ' people lost their jobs in one day.',
-    millreopen: (e, F) => 'The mill reopened' + (e.w.length ? ' under ' + F.p(e.w[0]) : ' under new owners') + '.',
+    millreopen: (e, F) => 'The mill reopened' + (e.w.length ? ' under ' + F.p(e.w[0]) : ' under new owners') + '.' + (e.x && e.x.back ? ' ' + e.x.back + (e.x.back === 1 ? ' person it laid off is' : ' people it laid off are') + ' back on the line.' : ''),
     broke: (e, F) => 'The ' + LN(e.w[0]) + ' household fell behind on its bills.',
     foreclosed: (e, F) => (e.x.own ? 'The bank took the ' + LN(e.w[0]) + ' house.' : 'The ' + LN(e.w[0]) + ' family was evicted.'),
     boughthome: (e, F, T) => fam(e, F) + ' bought ' + (e.x.was ? 'the old ' + e.x.was + ' place' : 'a house') + ' on ' + T.L[e.p].st + '.',
@@ -714,7 +714,7 @@
   ST.headline = (e) => ST.text(e).replace(/\.$/, '').replace(/\. .*$/, '');
   // What a small-town paper would print: no secrets, and nothing that is a family's private business
   // (a loan paid back, a promise broken at home, someone dropped from a card game).
-  const PRIVATE = { funeral: 1, moment: 1, argue: 1, favor: 1, help: 1, told: 1, dropped: 1, loan: 1, repaid: 1, unpaid: 1, heirloom: 1, soldtruck: 1, fading: 1, low: 1, confront: 1, stayed: 1, slander: 1, feud: 1, broke: 1, will: 1, drinking: 1, relapse: 1, tight: 1, secondjob: 1, millrumor: 1 };
+  const PRIVATE = { funeral: 1, moment: 1, argue: 1, favor: 1, help: 1, told: 1, dropped: 1, loan: 1, repaid: 1, unpaid: 1, heirloom: 1, soldtruck: 1, fading: 1, low: 1, confront: 1, stayed: 1, slander: 1, feud: 1, broke: 1, will: 1, drinking: 1, relapse: 1, tight: 1, secondjob: 1, millrumor: 1, bill: 1 };
   // Towns saved before build 5 wrote the Milford game twice: as a game, and again as the rivalry. The game is the copy.
   ST.dupe = (e) => e.k === 'game' && !!ST.T.ei[e.i + 1] && ST.T.ei[e.i + 1].k === 'rivalry' && ST.T.ei[e.i + 1].d === e.d;
   ST.printable = (e) => !ST.isSecret(e) && !ST.dupe(e) && !PRIVATE[e.k] && !(e.k === 'brokeword' && e.x.pk !== 'vote');

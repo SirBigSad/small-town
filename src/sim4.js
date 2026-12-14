@@ -96,7 +96,9 @@
       if (e.k !== 'theft' || !e.w.length || !T.P[e.w[0]]) return;
       const a = after[e.i] || {}, cu = e.w[0], pl = e.p != null && e.p >= 0 && T.L[e.p] ? e.p : null;
       const c = { i: T.cases.length, k: 'theft', ev: e.i, d: e.d, cu: cu, v: pl != null && T.L[pl].own >= 0 ? T.L[pl].own : -1, pl: pl, sus: a.arrest ? [cu] : [], pts: 0, st: a.arrest ? 'closed' : 'cold', old: 1 };
-      if (a.arrest) { c.def = cu; c.verdict = 1; c.cev = a.arrest; if (a.jailed) c.vev = a.jailed; }
+      // The jail sentence cites the arrest, not the theft.
+      const jl = a.arrest && after[a.arrest] ? after[a.arrest].jailed : a.jailed;
+      if (a.arrest) { c.def = cu; c.verdict = 1; c.cev = a.arrest; if (jl) c.vev = jl; }
       T.cases.push(c);
     });
   }
@@ -619,6 +621,8 @@
     if (!cands.length) return;
     const p = ranked(cands, (x) => (x.job && x.job.pl === old.i ? 30 : 0) + (x.last && x.last.pl === old.i ? 25 : 0) + (ST.aff(x, oo) < -25 ? 20 : 0) + x.t[TR.amb] / 3, 25)[0], h = HH(p);
     const cause = [p.why['grudge' + oo.id], p.job && p.job.pl === old.i ? p.why.job : -1, why(p, 'jobless'), old.biz.ev];
+    // At the least, the old shop's own good run is why: the last thing that happened there.
+    if (!cause.some((x) => x != null && x > 0 && ST.T.ei[x])) { const E = ST.T.E; for (let i = E.length - 1; i >= 0; i--) if (E[i].p === old.i && E[i].m >= 2) { cause.push(E[i].i); break; } }
     const put = Math.round(Math.min(22000, h.sav * 0.6)); h.sav -= put;
     const was = lot.biz && lot.biz.closed ? lot.n || '' : '';
     ST.openBiz(lot, old.k, p, put); lot.biz.pr = 92;

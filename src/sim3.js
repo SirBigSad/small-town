@@ -179,11 +179,13 @@
       if (C.day - T.ei[T.flags.millClosed].d > 700 && T.econ.x > 0.9 && ch(0.05)) {
         const rich = adultsHere().filter((p) => HH(p) && HH(p).sav > 30000 && p.t[TR.amb] > 55 && !(p.job && p.job.role === 'owner'))[0];
         const e = ev('millreopen', rich ? [rich.id] : [], { m: 5, c: [T.flags.millClosed], p: pl.i, f: 3 });
-        b.closed = 0; b.ord = 85; b.cap = 10; b.low = 0; b.mkt = 1; b.open2 = C.day; b.sw = 0; b.notice = 0; b.rum = -1; T.flags.millClosed = 0; T.flags.millShaky = 0;
+        b.closed = 0; b.ord = 85; b.cap = 10; b.low = 0; b.mkt = 1; b.open2 = C.day; b.sw = 0; b.notice = 0; millHush(b); b.rum = -1; T.flags.millClosed = 0; T.flags.millShaky = 0;
         if (rich) { HH(rich).sav -= 25000; ST.unhire(rich); rich.job = { pl: pl.i, role: 'owner', since: C.day }; rich.st = 'work'; pl.own = rich.id; T.flags.millCorp = 0; } else { pl.own = -1; T.flags.millCorp = e; }
+        const back = callBack(pl, e); if (back) (T.ei[e].x = T.ei[e].x || {}).back = back;
       }
       return;
     }
+    if (b.laid && b.open2 && C.day - b.open2 > 730) delete b.laid; // two years on, the old hands are just people looking for work
     // What the mill makes goes in and out of demand over the years (b.mkt), on top of good and bad times.
     b.mkt = clamp((b.mkt || 1) + (1 - (b.mkt || 1)) * 0.012 + (rnd() - 0.5) * 0.06, 0.62, 1.2);
     b.ord = clamp(b.ord + (100 * T.econ.x * b.mkt - b.ord) * 0.12 + (rnd() - 0.5) * 9 + (T.flags.taxOn && C.day - T.flags.taxOn < 900 ? 1.2 : 0), 40, 135);
@@ -200,7 +202,7 @@
     // in their pay (sim4 hhMoney) until the orders come back.
     const hands = b.staff.map(P);
     if (!b.sw && b.ord < 74 && hands.length) b.sw = ev('shortweeks', owner ? [owner.id] : [], { m: 3, p: pl.i, c: [T.econ.rec || -1, T.flags.millShaky || -1], x: { n: hands.length }, f: -2 });
-    else if (b.sw && b.ord > 86) { ev('fullweeks', owner ? [owner.id] : [], { m: 2, p: pl.i, c: [b.sw], f: 2 }); b.sw = 0; b.rum = -1; }
+    else if (b.sw && b.ord > 86) { ev('fullweeks', owner ? [owner.id] : [], { m: 2, p: pl.i, c: [b.sw], f: 2 }); b.sw = 0; millHush(b); b.rum = -1; }
     // And then the talk starts: somebody on the line heard the mill is closing. It goes round town like any other rumor.
     if (b.sw && !(b.rum >= 0) && hands.length && ch(0.25)) {
       const tell = ST.X.ranked(hands, (p) => p.t[TR.nosy], 40).slice(0, 3);
@@ -221,6 +223,24 @@
     }
     b.hist.push(Math.round(b.ord)); if (b.hist.length > 36) b.hist.shift();
   }
+  // The closing talk is over: it stops spreading, and nobody goes on saying it is true.
+  function millHush(b) { const r = b.rum >= 0 ? ST.T.R[b.rum] : null; if (r) r.dead = 1; }
+  // Was this person put out of work by the mill closing? Each mill hand got their own 'laidoff' event, which cites it.
+  const fromMill = (p, ce) => { if (!ce || p.why.jobless == null) return false; if (p.why.jobless === ce) return true; const e = ST.T.ei[p.why.jobless]; return !!(e && e.c && e.c.indexOf(ce) >= 0); };
+  ST.fromMill = fromMill;
+  // When the mill reopens, the first calls go to the people it laid off: anyone still out of work, and some who found
+  // something else and would rather be back on the line.
+  function callBack(pl, e) {
+    const ids = pl.biz.laid || []; let n = 0;
+    ids.forEach((id) => {
+      const p = P(id); if (!p || !here(p) || p.jail || age(p) < 18 || age(p) >= 64 || pl.own === p.id) return;
+      if (p.job && (p.job.role === 'owner' || SENIOR[p.job.role] || !ch(0.35))) return;
+      const open = ST.rolesOpen(pl); if (!open.length) return;
+      ST.hire(p, pl, open[0], e); n++;
+      ev('hired', [p.id], { m: 2, p: pl.i, c: [e], x: { role: open[0], mo: 0, back: 1 }, f: 2 });
+    });
+    return n;
+  }
   // The sixty days are up.
   function millShut(t) {
     const T = ST.T, C = ST.C, pl = T.L[T.millId], b = pl.biz, owner = pl.own >= 0 ? P(pl.own) : null;
@@ -230,10 +250,12 @@
     if (tax || b.ord > 80) {
       b.low = 3;
       ev('millreprieve', owner ? [owner.id] : [], { m: 4, p: pl.i, c: [t.ev, tax || -1], x: { tax: tax ? 1 : 0 }, f: 3 });
+      millHush(b); // the talk that it was closing turned out wrong, and people stop repeating it
       b.staff.map(P).forEach((p) => { p.mv = clamp((p.mv || 0) + 10, -100, 100); });
       return;
     }
     const e = ev('millclosed', owner ? [owner.id] : [], { m: 5, p: pl.i, c: [t.ev, T.econ.rec || -1, T.flags.millShaky || -1, T.council.last.taxbreak || -1], x: { n: b.staff.length, yrs: C.y - T.founded }, f: -3 });
+    b.laid = b.staff.slice(); // kept so the mill knows whom to call first if it ever reopens
     b.staff.slice().map(P).forEach((p) => ST.lose(p, 'closed', [e]));
     if (owner) { ST.unhire(owner); owner.st = 'jobless'; owner.jl = C.day; owner.why.jobless = e; owner.rep = clamp(owner.rep - 20, -100, 100); }
     b.closed = C.day; b.sw = 0; b.cev = e; pl.own = -1; T.flags.millClosed = e; T.live.map(P).forEach((p) => ST.mem(p, e, -3));
@@ -241,9 +263,9 @@
   // Each year the mill stays shut, the paper counts what it has cost.
   function leanYear() {
     const T = ST.T, C = ST.C, ce = T.ei[T.flags.millClosed]; if (!ce) return;
-    const yrs = C.y - ST.ymd(ce.d).y; if (yrs < 1) return;
+    const yrs = Math.floor((C.day - ce.d) / 365); if (yrs < 1) return; // whole years since the gates shut, not calendar years
     let fams = 0; for (let i = T.E.length - 1; i >= 0 && T.E[i].d >= ce.d; i--) { const e = T.E[i]; if (e.k === 'left' && e.x && e.x.fam && e.x.n > 1) fams++; }
-    const idle = adultsHere().filter((p) => p.st === 'jobless' && p.why.jobless === ce.i).length;
+    const idle = adultsHere().filter((p) => p.st === 'jobless' && fromMill(p, ce.i)).length;
     ev('leanyear', [], { m: 3, c: [ce.i], x: { yrs: yrs, fams: fams, idle: idle }, f: -1 });
   }
   const SENIOR = { foreman: 1, principal: 1, 'police chief': 1, 'bank manager': 1 };
@@ -270,7 +292,7 @@
         const c = pool.filter((p) => !p.job && (!col || p.edu === 2) && !ST.cutFrom(p, pl));
         if (!c.length) { if (col || b.pub) T.need[pl.i] = role; return; }
         let best = null, bv = -1e9;
-        c.forEach((p) => { const v = (owner ? ST.aff(owner, p) / 2 + (ST.kin(owner, p) ? 25 : 0) : 0) + p.rep / 4 + p.t[TR.wit] / 10 + rnd() * 22 - p.drink * 10 - (p.rep < -30 ? 30 : 0) + (owner && ST.X.owes(owner, p) ? 18 : 0) + (owner && owner.g && p.g && owner.g.some((i) => p.g.indexOf(i) >= 0) ? 8 : 0) + (p.js || 30) / 12 + (pl.k === 'mill' && b.cev && p.why.jobless === b.cev ? 30 : 0); if (v > bv) { bv = v; best = p; } });
+        c.forEach((p) => { const v = (owner ? ST.aff(owner, p) / 2 + (ST.kin(owner, p) ? 25 : 0) : 0) + p.rep / 4 + p.t[TR.wit] / 10 + rnd() * 22 - p.drink * 10 - (p.rep < -30 ? 30 : 0) + (owner && ST.X.owes(owner, p) ? 18 : 0) + (owner && owner.g && p.g && owner.g.some((i) => p.g.indexOf(i) >= 0) ? 8 : 0) + (p.js || 30) / 12 + (pl.k === 'mill' && ((b.laid && b.laid.indexOf(p.id) >= 0) || (b.cev && fromMill(p, b.cev))) ? 30 : 0); if (v > bv) { bv = v; best = p; } });
         const mo = best.st === 'jobless' && best.jl ? Math.round((C.day - best.jl) / 30) : 0, cause = why(best, 'jobless');
         ST.hire(best, pl, role);
         if (mo >= 4 || (T.follow && T.follow.indexOf(best.id) >= 0) || ch(0.25)) ev('hired', [best.id], { m: mo >= 4 ? 2 : 1, p: pl.i, c: [cause], x: { role: role, mo: mo }, f: 2 });
@@ -286,7 +308,8 @@
       if (h.mort > 0) h.mort--;
       // The bills first. Most of what is left gets spent too, at the shops, on the kids, on a night out; careful families
       // put more by, and money in the bank gets spent a little at a time. Then, now and then, a bill nobody planned for.
-      h.sav = Math.round(h.sav + mo.inc - mo.out - mo.spend - (ch(0.03) ? 600 + ri(30) * 100 : 0));
+      const bill = ch(0.03) ? 600 + ri(30) * 100 : 0;
+      h.sav = Math.round(h.sav + mo.inc - mo.out - mo.spend - bill);
       if (h.sav > 60000) h.sav = 60000 + Math.round((h.sav - 60000) * 0.5);
       h.ten = clamp(h.ten + (h.sav < 0 ? 3 : -1.5) + drinkers * 2 + (mem.length > 6 ? 1 : 0), 0, 100);
       const ad = mem.filter((p) => age(p) >= 18);
@@ -294,7 +317,11 @@
       else if (h.sav > 1500 && h.why.broke != null) delete h.why.broke;
       // A tight stretch: the family counts the coffee can. What brought it on is written down (a baby, a layoff, short
       // weeks at the mill, hard times), and it is what pushes them to a second job, a loan, or worse.
-      if (ad.length && h.sav < mo.out * 1.5 && h.why.tight == null) { const c = tightCause(h, mem); h.why.tight = ev('tight', [ad[0].id], { m: 2, c: [c[1]], x: { k: c[0] }, f: -1 }); }
+      // Low savings alone are not a story: it is only written down when something brought it on.
+      if (ad.length && h.sav < mo.out * 1.5 && h.why.tight == null) {
+        const c = bill >= 1500 ? ['bill', ev('bill', [ad[0].id], { m: 1, x: { amt: bill, w: pick(BILLS) } })] : tightCause(h, mem, ad);
+        if (c) h.why.tight = ev('tight', [ad[0].id], { m: 2, c: [c[1]], x: { k: c[0] }, f: -1 });
+      }
       else if (h.sav > 9000 && h.why.tight != null) delete h.why.tight;
       if (h.j2) {
         const p = P(h.j2.p);
@@ -327,7 +354,7 @@
     });
   }
 
-  function tightCause(h, mem) {
+  function tightCause(h, mem, ad) {
     const T = ST.T, C = ST.C, ml = T.L[T.millId] && T.L[T.millId].biz;
     const baby = mem.find((p) => age(p) < 1);
     if (baby) for (let i = T.E.length - 1; i >= 0 && T.E[i].d >= baby.b - 1; i--) if (T.E[i].k === 'birth' && T.E[i].w[0] === baby.id) return ['baby', T.E[i].i];
@@ -337,8 +364,18 @@
     if (T.econ.rec) return ['rec', T.econ.rec];
     const dr = mem.find((p) => p.drink >= 2 && p.why.drinking != null);
     if (dr) return ['drink', dr.why.drinking];
-    return [mem.length >= 5 ? 'big' : '', h.why.broke != null ? h.why.broke : -1];
+    // Otherwise the latest big change the grown-ups remember from the last three years: a mortgage, the move here,
+    // a baby, money lent or owed, a divorce.
+    let best = null;
+    ad.forEach((p) => (p.mem || []).forEach((m) => {
+      const e = T.ei[m[0]]; if (!e || C.day - e.d > 1095 || (best && best.d >= e.d)) return;
+      const k = e.k === 'boughthome' || e.k === 'builthome' ? 'house' : e.k === 'arrived' ? 'new' : e.k === 'birth' && e.w[0] !== p.id ? (mem.length >= 5 ? 'big' : 'baby') : e.k === 'loan' || e.k === 'unpaid' ? (e.w[0] === p.id ? 'lent' : 'debt') : e.k === 'divorce' ? 'split' : e.k === 'laidoff' || e.k === 'fired' ? 'job' : '';
+      if (k) best = { d: e.d, k: k, i: e.i };
+    }));
+    if (best) return [best.k, best.i];
+    return h.why.broke != null && T.ei[h.why.broke] ? ['broke', h.why.broke] : null;
   }
+  const BILLS = ['the furnace gave out', 'the transmission went', 'a hospital bill came', 'the roof started leaking', 'the well pump quit', 'a tooth could not wait', 'the water heater burst'];
   // Somebody in a tight household takes on a second job: more money, less sleep.
   const J2 = ['nights cleaning offices in Milford', 'weekends at the lumberyard in Milford', 'a paper route before dawn', 'nights at the truck stop out on the highway', 'Saturdays loading feed at the co-op', 'a weekend delivery route'];
   function secondJob(h, ad) {
@@ -407,13 +444,15 @@
     const T = ST.T, ml = T.L[T.millId], ad = adultsHere();
     // Only when the mill is really in trouble: short weeks, or the notice on the gate.
     if (T.flags.millClosed || !(ml.biz.sw || ml.biz.notice)) return -1;
+    // One such night per stretch of short weeks, and one more once the notice is on the gate.
+    const key = ml.biz.notice || ml.biz.sw; if (ml.biz.fought === key) return -1;
     const own = ml.own >= 0 && here(P(ml.own)) ? P(ml.own) : null;
     const pro = own || ST.X.ranked(ml.biz.staff.map(P), (p) => p.rep + p.t[TR.nerve] / 2 + (p.job.role === 'foreman' ? 30 : 0), 20)[0];
     const con = ST.X.ranked(ad.filter((p) => p !== pro && p.rep > -20 && !(p.job && p.job.pl === T.millId)), (p) => -stance(p, 'taxbreak') + p.t[TR.nerve] / 3 + (T.council.seats.indexOf(p.id) >= 0 ? 20 : 0), 20)[0];
     if (!pro || !con) return -1;
     const ml2 = T.L[T.millId].biz.staff.length, nt = T.L[T.millId].biz.notice;
     const e = ev('millfight', [pro.id, con.id], { m: 3, p: hall ? hall.i : -1, h: 19, c: [is.ev, is.last, T.L[T.millId].biz.sw || -1, nt || -1], x: { n: ml2, notice: nt ? 1 : 0 } });
-    ST.bump(pro, con, -10, -6); pro.why['grudge' + con.id] = e;
+    ST.bump(pro, con, -10, -6); pro.why['grudge' + con.id] = e; ml.biz.fought = key;
     return e;
   }
   function enact(is, e) {
@@ -561,7 +600,7 @@
     if (!s) {
       if (gs.length < 5) { if (T.gtSince && T.gtNo !== C.y) { T.gtNo = C.y; ev('moment', [], { m: 1, p: sch.i, h: 16, x: { t: 'Only ' + gs.length + (gs.length === 1 ? ' girl' : ' girls') + ' came out for basketball, so there is no girls’ team this winter.', c: 'school' } }); } return; }
       s = T.gt = { y: C.y, w: 0, l: 0, g: 0, luck: rnd() * 26 };
-      if (!T.gtSince) { T.gtSince = C.y; const cap = ST.X.ranked(gs, (p) => p.t[TR.amb] + p.t[TR.soc] / 2, 20)[0]; T.gtEv = ev('gteam', [cap.id], { m: 2, p: sch.i, h: 18, x: { n: gs.length }, f: 2 }); }
+      if (!T.gtSince) { T.gtSince = C.y; const cap = ST.X.ranked(gs, (p) => p.t[TR.amb] + p.t[TR.soc] / 2, 20)[0]; let c = -1; for (let i = T.E.length - 1; i >= 0; i--) { const e = T.E[i]; if (e.p === sch.i && (e.k === 'title' || e.k === 'season' || e.k === 'opened' || e.m >= 3)) { c = e.i; break; } } T.gtEv = ev('gteam', [cap.id], { m: 2, p: sch.i, h: 18, x: { n: gs.length }, c: [c, T.foundEv != null ? T.foundEv : -1], f: 2 }); }
     }
     if (s.g >= 8 || s.done) return;
     const coach = sch.biz.staff.map(P).find((p) => p.job.role === 'coach');
@@ -789,7 +828,7 @@
       else if (p.job && p.job.role === 'owner' && T.L[p.job.pl].biz.red >= 3 && r < 0.6) mk([p.id], '{0} stayed late going over the books.', 'money', { p: p.job.pl, h: 21 });
       else if (p.dt >= 0 && here(P(p.dt)) && r < 0.6) mk([p.id, p.dt], pick(['{0} and {1} were seen together at the diner.', '{0} and {1} walked the creek road at sundown.', '{0} and {1} went to the county fairgrounds and came back late.']), 'love', { h: 18 + ri(3) });
       else if (a > 74 && h.m.length === 1 && r < 0.4) { if (r < 0.2) mk([p.id], '{0} waited by the phone all afternoon. Nobody called.', 'loss', { s: 1, h: 17 }); else mk([p.id], '{0} told the one about the old days again at the diner. Everybody let ' + (p.sex === 'm' ? 'him' : 'her') + '.', 'town', { p: pl('diner'), h: 8 }); }
-      else if (p.t[TR.nosy] > 62 && p.kn && p.kn.length && r < 0.5) { const ru = T.R[p.kn[ri(p.kn.length)]]; if (ru && !ru.dead && ru.k === 'mill' && ru.kn[p.id] != null) mk([p.id], '{0} told everybody at ' + pick(['the salon', 'the diner', 'the church steps', 'the grocery']) + ' the mill is closing.', 'gossip', { h: 9 + ri(8) }); else if (ru && !ru.dead && ru.ab.indexOf(p.id) < 0 && ru.k !== 'health' && ru.kn[p.id] != null) mk([p.id, ru.v[ru.kn[p.id]].w[0]], '{0} had plenty to say about {1} at ' + pick(['the salon', 'the diner', 'the church steps', 'the grocery']) + '.', 'gossip', { h: 9 + ri(8) }); }
+      else if (p.t[TR.nosy] > 62 && p.kn && p.kn.length && r < 0.5) { const ru = T.R[p.kn[ri(p.kn.length)]]; if (ru && !ru.dead && ru.k === 'mill') { const mb = T.L[T.millId].biz; if (ru.kn[p.id] != null && (mb.sw || mb.notice) && !mb.closed) mk([p.id], '{0} told everybody at ' + pick(['the salon', 'the diner', 'the church steps', 'the grocery']) + ' the mill is closing.', 'gossip', { h: 9 + ri(8) }); } else if (ru && !ru.dead && ru.ab.indexOf(p.id) < 0 && ru.k !== 'health' && ru.kn[p.id] != null) mk([p.id, ru.v[ru.kn[p.id]].w[0]], '{0} had plenty to say about {1} at ' + pick(['the salon', 'the diner', 'the church steps', 'the grocery']) + '.', 'gossip', { h: 9 + ri(8) }); }
       else if (r < 0.3) {
         const ks = Object.keys(p.r).filter((k) => p.r[k][0] > 45 && here(P(+k)) && P(+k).hh !== p.hh && age(P(+k)) >= 19);
         if (ks.length) { const q = P(+ks[ri(ks.length)]), f = fits(PALS, ST.C.m, p, q); if (f) { mk([p.id, q.id], f[0], 'family', { h: f[1] != null ? f[1] : 16 + ri(5) }); ST.bump(p, q, 2, 1); } }
