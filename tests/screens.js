@@ -90,7 +90,7 @@ for (let y = ST.ymd(T.day).y - 20; y <= ST.ymd(T.day).y; y++) ST.stories(ST.dnum
 T.R.filter((r) => !r.dead).forEach((r) => { const tr = ST.trail(r), all = tr.vers.reduce((a, x) => a.concat(x.who), []);
   if (all.some((w) => !ST.here(P(w.id)))) { fails++; console.log('FAIL rumor trail lists someone who left, rumor', r.i); }
   if (all.length !== tr.n) { fails++; console.log('FAIL rumor trail counts', all.length, 'but Know it says', tr.n); }
-  tr.waiting.forEach((id) => { if (!/^(Husband|Wife|Father|Mother|Son|Daughter)$/.test(ST.relLabel(P(tr.of[id]), P(id)))) { fails++; console.log('FAIL waiting chip', ST.relLabel(P(tr.of[id]), P(id))); } }); });
+  tr.waiting.forEach((id) => { if (!/^(Husband|Wife)(, separated)?$|^(Father|Mother|Son|Daughter)$/.test(ST.relLabel(P(tr.of[id]), P(id)))) { fails++; console.log('FAIL waiting chip', ST.relLabel(P(tr.of[id]), P(id))); } }); });
 T.G.filter((g) => !g.gone).forEach((g) => draw('group ' + g.k, () => UI.group(A), () => { V.arg = g.i; }));
 T.cases.slice(-10).forEach((c) => draw('case ' + c.i, () => UI.case(A), () => { V.arg = c.i; }));
 ['Dunn', 'flood', 'mill 19', 'teacher', 'xq'].forEach((q) => { draw('search ' + q, () => UI.search(A), () => { V.q = q; }); draw('search results ' + q, () => UI.searchResults(A)); });
@@ -403,6 +403,24 @@ if (ST.pack() !== before2 || ST.T !== T) { fails++; console.log('FAIL planning a
   road.o = T.day - 1; if (UI.map(A).indexOf('Test Ln (coming)') >= 0) { fails++; console.log('FAIL an open street still shows as coming'); }
   T.roads.pop();
   if (ST.pack() !== before7) { fails++; console.log('FAIL the stage 6 town screens changed the town'); }
+}
+// Stage 5 fixes from the merged review: diaries for a mill recall and a reunion, step family seen from both sides.
+{
+  const before8 = ST.pack(), a0 = adult, b0 = P(adult.sp), mill = T.L.find((l) => l.k === 'mill') || T.L[0];
+  const diaryFor = (p, e) => { e.i = 1e9 + T.E.length; T.E.push(e); T.ei[e.i] = e; try { return ST.diary(p, T.day, { day: T.day, hour: 23 }).map((x) => x.t).join(' | '); } finally { T.E.pop(); delete T.ei[e.i]; } };
+  const hired = diaryFor(a0, { k: 'hired', d: T.day, h: 9, m: 2, w: [a0.id], p: mill.i, x: { role: 'line worker', mo: 0, back: 1 } });
+  if (hired.indexOf('The mill called me back.') < 0) { fails++; console.log('FAIL a mill hand called back does not say so: ' + hired); }
+  if (b0) {
+    const re = { k: 'reunited', d: T.day, h: 9, m: 2, w: [a0.id, b0.id], x: { back: a0.id } };
+    const mine = diaryFor(a0, Object.assign({}, re)), theirs = diaryFor(b0, Object.assign({}, re));
+    if (mine.indexOf('Came home today.') < 0 || theirs.indexOf(a0.fn + ' came home.') < 0) { fails++; console.log('FAIL reunion diaries: ' + mine + ' / ' + theirs); }
+  }
+  const FLIP = { stepparent: 'stepchild', stepchild: 'stepparent', stepsibling: 'stepsibling', '': '' };
+  let odd = 0; T.P.forEach((x) => { if (!x.pa.some((q) => q >= 0)) return; T.P.forEach((y) => { if (x !== y && ST.step(x, y) !== FLIP[ST.step(y, x)]) odd++; }); });
+  if (odd) { fails++; console.log('FAIL ' + odd + ' step ties read one way but not the other'); }
+  const both = live.filter((p) => p.sep && p.sp >= 0 && p.hh >= 0 && P(p.sp).hh === p.hh);
+  if (both.length) { fails++; console.log('FAIL separated but under one roof: ' + ST.full(both[0])); }
+  if (ST.pack() !== before8) { fails++; console.log('FAIL the stage 5 fix checks changed the town'); }
 }
 draw('guide list', () => UI.guide(A), () => { V.arg = null; });
 ST.GUIDE.forEach((c, i) => draw('guide ' + c[0], () => UI.guide(A), () => { V.arg = i; }));

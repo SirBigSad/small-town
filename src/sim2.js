@@ -369,7 +369,8 @@
   // ---------- love ----------
   // Raised in the same house by a marriage, or the husband or wife of one's own parent: family, though not by blood.
   const partners = (x) => { const o = x.ex.slice(); if (x.sp >= 0) o.push(x.sp); if (x.wid != null) o.push(x.wid); if (x.wid0 != null) o.push(x.wid0); return o; };
-  ST.step = (a, b) => {
+  // One way only: a remarried widow no longer lists the dead husband, though he still lists her. ST.step looks both ways.
+  const step1 = (a, b) => {
     for (let i = 0; i < 2; i++) {
       const pa = a.pa[i] >= 0 ? P(a.pa[i]) : null, pb = b.pa[i] >= 0 ? P(b.pa[i]) : null;
       if (pa && partners(pa).indexOf(b.id) >= 0) return 'stepparent';
@@ -378,6 +379,7 @@
     }
     return '';
   };
+  ST.step = (a, b) => { const r = step1(a, b); if (r) return r; const o = step1(b, a); return o === 'stepparent' ? 'stepchild' : o === 'stepchild' ? 'stepparent' : o; };
   function okPair(p, q) {
     if (p === q || !here(q) || q.sp >= 0 || q.dt >= 0) return false;
     const a = age(p), b = age(q);
@@ -596,10 +598,12 @@
     else if (ch(0.3)) ST.bump(p, s, -1, 0);
     if (mo < 2) return;
     const both = ST.aff(p, s) + ST.aff(s, p), kids = p.kids.some((k) => s.kids.indexOf(k) >= 0 && here(P(k)) && age(P(k)) < 16);
-    if (both > -20 && ch((0.008 + (kids ? 0.006 : 0) + Math.max(0, both) / 3000) * (p.t[TR.faith] + s.t[TR.faith] > 120 ? 1.5 : 1))) {
+    // One of them in jail or with no way home: there is no trying again yet.
+    const stuck = !here(s) && (s.jail || s.d || !s.aw || !HH(p));
+    if (!stuck && both > -20 && ch((0.008 + (kids ? 0.006 : 0) + Math.max(0, both) / 3000) * (p.t[TR.faith] + s.t[TR.faith] > 120 ? 1.5 : 1))) {
       // Trying again.
       const m0 = p.sex === 'm' ? p : s, back = !here(s) ? s : HH(m0) ? m0 : m0 === p ? s : p;
-      const to = back === p ? s : p, e = ev('reunited', [p.id, s.id], { m: 2, c: [sepE], f: 2 });
+      const to = back === p ? s : p, e = ev('reunited', [p.id, s.id], { m: 2, c: [sepE], x: { back: back.id }, f: 2 });
       p.sep = s.sep = 0; delete p.why.sep; delete s.why.sep; ST.bump(p, s, 20, 15);
       if (!here(back)) { if (!ST.comeBack(back, 'to try again', [e])) { p.sep = s.sep = C.day; } }
       else if (HH(to) && back.hh !== to.hh) { const kids = back.kids.map(P).filter((c) => here(c) && c.hh === back.hh && age(c) < 18); ST.moveIn(back, HH(to), e); kids.forEach((c) => { if (c.hh !== to.hh) ST.joinHH(c, HH(to)); }); HH(to).ten = Math.max(5, HH(to).ten - 10); }
@@ -859,7 +863,14 @@
     if (a > 78 && ch(0.14)) { ST.todo(C.day + 1 + ri(364), 'diedaway', { p: p.id }); return; }
     // Still married to someone here: they come back to them (unless the two are separated: that is settled in apart()).
     if (p.sp >= 0 && !p.sep && here(P(p.sp)) && a >= 18 && ch(0.5) && ST.comeBack(p, 'home', [])) return;
-    if (p.sep) return;
+    if (p.sep) {
+      // Both of them out of town (apart() only runs for someone here): after some months it ends by letter, and then
+      // the one writing this can come home like anyone else.
+      const s = p.sp >= 0 ? P(p.sp) : null;
+      if (!s || s.d) { p.sep = 0; delete p.why.sep; }
+      else if (here(s)) return;
+      else { const mo = (C.day - p.sep) / 30; if ((mo > 6 && ch(0.012)) || mo > 30) divorce(p, s, [why(p, 'sep')], 'letter'); else return; }
+    }
     if (a < 20 || a > 48 || p.awWhy === 'college' || p.awWhy === 'enlisted') return;
     const par = p.pa.map((id) => (id >= 0 ? P(id) : null)).filter((x) => x);
     const pull = par.some((x) => here(x) && (x.ill || age(x) > 74)) ? 0.05 : 0, lostPar = par.find((x) => x.d && C.day - x.d < 400 && x.bur);
@@ -997,7 +1008,7 @@
     if (a >= 15) trouble(p, a);
     if (a >= 16 && a < 20 && p.drv >= 0) driving(p, a);
     // "Little Rose" grows out of it.
-    if (p.nk && a >= 14 && p.nk === 'Little ' + p.fn && ch(0.008)) { p.nk = ''; if (!ST.coarse && p.after != null && P(p.after)) ev('moment', [p.id, p.after], { m: 1, x: { t: 'Nobody calls {0} “Little ' + p.fn + '” anymore, except {1f}.', c: 'family' } }); }
+    if (p.nk && a >= 14 && p.nk === 'Little ' + p.fn && ch(0.008)) { p.nk = ''; if (!ST.coarse) { const o = p.after != null ? P(p.after) : null; if (o && here(o)) ev('moment', [p.id, p.after], { m: 1, x: { t: 'Nobody calls {0} “Little ' + p.fn + '” anymore, except {1f}.', c: 'family' } }); else ev('moment', [p.id], { m: 1, x: { t: 'Nobody calls {0} “Little ' + p.fn + '” anymore.', c: 'family' } }); } }
     if (a < 18 || p.st === 'student') { health(p, a); if (ri(10) === 0) mind(p, a); return; }
     if (p.cf) confront(p);
     if (p.d || p.aw) return;
@@ -1015,7 +1026,7 @@
       if (home) { const mem = [p]; if (p.sp >= 0 && P(p.sp).hh === p.hh) mem.push(P(p.sp)); mem.slice().forEach((x) => x.kids.forEach((k) => { const c = P(k); if (c.hh === p.hh && mem.indexOf(c) < 0) mem.push(c); })); const nh = ST.mkHH(mem, home); nh.sav = 800 + ri(2500); h.ten = Math.max(5, h.ten - 10); if (followed(p) || ch(0.3)) ev('movedout', [p.id], { m: 1, p: home.i }); }
     }
     // a widow or widower past 78 moves in with family
-    if (a > 78 && h && h.m.length === 1 && ch(0.01)) { const k = p.kids.map(P).filter((c) => here(c) && HH(c))[0]; if (k) ST.moveInWith(h, HH(k), p, k, [p.wid != null && P(p.wid) ? P(p.wid).dEv : -1]); }
+    if (a > 78 && h && h.m.length === 1 && ch(0.01)) { const k = p.kids.map(P).filter((c) => here(c) && HH(c) && !(p.sep && p.sp >= 0 && P(p.sp).hh === c.hh))[0]; if (k) ST.moveInWith(h, HH(k), p, k, [p.wid != null && P(p.wid) ? P(p.wid).dEv : -1]); }
     // kindness
     if (p.t[TR.kind] > 68 && ch(0.01)) {
       const need = T.live.map(P).filter((o) => o !== p && o.hh !== p.hh && age(o) >= 18 && (o.grief > 80 || o.ill || (HH(o) && HH(o).sav < -3000)) && ST.aff(p, o) > -10);

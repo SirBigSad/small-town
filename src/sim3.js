@@ -657,7 +657,7 @@
     if (needs.length && vac > 0 && ch(0.3)) { const k = needs[ri(needs.length)]; ST.arrive(T.need[k], T.L[+k]); }
     else if (vac > 0 && ((open - idle >= 2 && ch(0.3 * T.econ.x)) || (T.live.length < 150 && ch(0.3)) || (vac > 3 && ch(0.1 * T.econ.x)) || ch(0.015))) ST.arrive();
     if (ch(1 / 75)) fire();
-    if (!T.flags.stoplight && ch(0.004)) { const a = adultsHere(); if (a.length) ST.crash(pick(a), false); }
+    if (!T.flags.stoplight && ch(0.004)) { const a = adultsHere().filter(ST.drives); if (a.length) ST.crash(pick(a), false); }
     T.R.forEach((r) => { if (!r.dead && C.day - r.born > 520) r.dead = 1; });
     T.hang = T.L.filter((l) => ['diner', 'bar', 'church', 'park', 'grocery', 'alley', 'cafe', 'pizza', 'salon', 'library'].indexOf(l.k) >= 0 && !(l.biz && l.biz.closed)).map((l) => l.i);
     // forget the small stuff

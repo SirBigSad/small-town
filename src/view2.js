@@ -271,7 +271,6 @@
     divorce: () => 'It’s final. I signed where they said to sign.',
     laidoff: (e) => 'They let me go today.' + (e.x.yrs >= 2 ? ' ' + e.x.yrs + ' years.' : ''),
     fired: () => 'Fired. I won’t give them the satisfaction of writing more than that.',
-    hired: (e) => (e.x.back ? 'The mill called me back. ' : '') + 'I start as ' + e.x.role + ' on Monday.',
     commute: (e) => 'Took the job in ' + e.x.town + '. It’s a drive, but it’s a job.',
     promoted: (e) => 'They made me ' + e.x.role + '.',
     retired: () => 'Last day. They gave me a cake and a card everybody signed.',
@@ -312,7 +311,7 @@
     license: (e) => (e.x && e.x.n > 1 ? 'Passed the driving test. Second try. Nobody needs to know that.' : 'Passed the driving test! I drove to the Dairy Bar and back just because I could.'),
     custody: (e, p) => { const n = e.w.length - 2, i = e.w.indexOf(p.id); const wk = e.x && e.x.wk != null ? e.x.wk : here(P(e.w[n + 1])), by = P(e.w[n]).sex === 'm' ? 'Dad' : 'Mom', oth = P(e.w[n]).sex === 'm' ? 'Mom' : 'Dad'; return i < n ? (wk ? 'We’re staying with ' + by + '. I get ' + oth + ' on weekends.' : oth + '’s gone. It’s just us and ' + by + ' now.') : i === n ? 'The kids are with me. I have to be enough for two now.' : 'Weekends. That’s what I get. Weekends.'; },
     separated: () => 'One of us moved out. The house is too big or too small, I can’t tell which.',
-    reunited: (e, p, o) => (o ? o.fn : 'We') + ' came home. We’re going to try. Really try.',
+    reunited: (e, p, o) => (e.x && e.x.back === p.id ? 'Came home today.' : (o ? o.fn : 'They') + ' came home.') + ' We’re going to try. Really try.',
     sold: (e) => 'Sold the house for $' + num(e.x.amt) + '. Walked through every room before I handed over the keys.',
     favor: (e, p, o) => (mine(e, p) ? 'Did ' + (o ? o.fn : 'someone') + ' a good turn. Didn’t make anything of it.' : (o ? o.fn : 'Someone') + ' helped me out today. I owe ' + (o && o.sex === 'f' ? 'her' : 'him') + ' one.'),
     help: (e, p, o) => (mine(e, p) ? 'Went over to ' + (o ? o.fn : 'them') + '’s. Somebody had to.' : (o ? o.fn : 'Someone') + ' came by. I didn’t ask. ' + (o && o.sex === 'f' ? 'She' : 'He') + ' just came.'),
@@ -341,7 +340,7 @@
     stayed: () => 'We talked until the sun came up. We’re staying together.',
     fair: (e, p) => (mine(e, p) ? (e.x.n > 1 ? 'Won the pie contest again. That makes ' + e.x.n + '. I don’t mean to gloat. I do a little.' : 'Won the pie contest! The ribbon is on the refrigerator.') : 'Second at the fair, behind ' + nm1(e.w[0]) + '. Again.'),
     graduated: () => 'Graduated. Everybody keeps asking what’s next.',
-    hired: (e) => 'I start as ' + e.x.role + ' on Monday.' + (e.x.mo >= 4 ? ' ' + e.x.mo + ' months out of work. It’s over.' : '')
+    hired: (e) => (e.x.back ? 'The mill called me back. ' : '') + 'I start as ' + e.x.role + ' on Monday.' + (e.x.mo >= 4 ? ' ' + e.x.mo + ' months out of work. It’s over.' : '')
   });
   // A small moment told by someone in it: "{0} brought {1} a pie" becomes "Shelby brought me a pie" in the diary of {1}.
   const VERB1 = { is: 'am', has: 'have', was: 'was', seems: 'seem', does: 'do', 'doesn’t': 'don’t', 'isn’t': 'am not', 'hasn’t': 'haven’t' };

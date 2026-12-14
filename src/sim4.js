@@ -91,11 +91,28 @@
     if (T.foundEv != null && T.ei[T.foundEv] && !have[T.foundEv] && ST.ymd(T.day).y > T.founded + 20) T.lore.push({ ev: T.foundEv, lv: 2 });
     T.cases = T.cases || [];
     if (T.cases.length) return;
+    // Who owned the place on the day of the theft: today's owner if they already owned it then, else the last
+    // opening or handover before that day, else the one who handed it on or closed it next. Nobody is named when it cannot be told.
+    const OWN = { opened: 1, tookover: 1, millreopen: 1, millsold: 0, closed: 0 }, ownAt = {};
+    const ownerOn = (e, pl) => {
+      const l = T.L[pl], o = l.own >= 0 ? T.P[l.own] : null;
+      if (o && o.job && o.job.pl === pl && o.job.role === 'owner' && o.job.since <= e.d) return o.id;
+      return ownAt[e.i] != null ? ownAt[e.i] : -1;
+    };
+    { const cur = {}, open = {}; T.E.forEach((e) => {
+      if (e.p == null || e.p < 0) return;
+      if (OWN[e.k] != null) {
+        const was = e.k === 'tookover' ? e.w[1] : e.k === 'closed' || e.k === 'millsold' ? e.w[0] : null;
+        if (was != null) (open[e.p] || []).forEach((t) => { ownAt[t] = was; });
+        open[e.p] = []; cur[e.p] = OWN[e.k] && e.w.length ? e.w[0] : -1;
+      } else if (e.k === 'theft') { if (cur[e.p] != null) ownAt[e.i] = cur[e.p]; else (open[e.p] = open[e.p] || []).push(e.i); }
+    }); }
     const after = {}; T.E.forEach((e) => { if ((e.k === 'arrest' || e.k === 'jailed') && e.c) e.c.forEach((c) => { (after[c] = after[c] || {})[e.k] = e.i; }); });
     T.E.forEach((e) => {
       if (e.k !== 'theft' || !e.w.length || !T.P[e.w[0]]) return;
       const a = after[e.i] || {}, cu = e.w[0], pl = e.p != null && e.p >= 0 && T.L[e.p] ? e.p : null;
-      const c = { i: T.cases.length, k: 'theft', ev: e.i, d: e.d, cu: cu, v: pl != null && T.L[pl].own >= 0 ? T.L[pl].own : -1, pl: pl, sus: a.arrest ? [cu] : [], pts: 0, st: a.arrest ? 'closed' : 'cold', old: 1 };
+      const c = { i: T.cases.length, k: 'theft', ev: e.i, d: e.d, cu: cu, v: pl != null ? ownerOn(e, pl) : -1, pl: pl, sus: a.arrest ? [cu] : [], pts: 0, st: a.arrest ? 'closed' : 'cold', old: 1 };
+      if (c.v === cu) c.v = -1;
       // The jail sentence cites the arrest, not the theft.
       const jl = a.arrest && after[a.arrest] ? after[a.arrest].jailed : a.jailed;
       if (a.arrest) { c.def = cu; c.verdict = 1; c.cev = a.arrest; if (jl) c.vev = jl; }
@@ -254,7 +271,7 @@
       p.low = C.day + 140 + ri(350); p.why.low = ev('low', [p.id], { m: 2, x: { s: 1 }, c: [why(p, 'grief'), why(p, 'jobless'), why(p, 'divorce')], f: -2 });
     }
     const m = hc.length ? hc.find((c) => c[0] === 'mem') : null;
-    if (m) { m[2] = m[2] || 1; if (m[2] < 3 && C.day - m[1] > m[2] * 520) { m[2]++; if (m[2] === 2) wander(p); else { const h = HH(p), k = p.kids.map(P).filter((c) => here(c) && HH(c) && c.hh !== p.hh)[0]; if (h && k && h.m.every((id) => age(P(id)) > 70)) { const kh = HH(k); ST.moveInWith(h, kh, p, k, [ST.remembers(p, 'fading')]); kh.ten += 10; } } } }
+    if (m) { m[2] = m[2] || 1; if (m[2] < 3 && C.day - m[1] > m[2] * 520) { m[2]++; if (m[2] === 2) wander(p); else { const h = HH(p), k = p.kids.map(P).filter((c) => here(c) && HH(c) && c.hh !== p.hh && !(p.sep && p.sp >= 0 && P(p.sp).hh === c.hh))[0]; if (h && k && h.m.every((id) => age(P(id)) > 70)) { const kh = HH(k); ST.moveInWith(h, kh, p, k, [ST.remembers(p, 'fading')]); kh.ten += 10; } } } }
   }
   function family(p, a) {
     const C = ST.C, kids = p.kids;

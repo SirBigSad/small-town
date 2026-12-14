@@ -39,7 +39,9 @@ const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) fails++
   ok(await ev(() => !document.querySelector('#screen [data-act="newsok"]') && ST.APP.S.news === ST.NEWS.id), 'a new player isn’t shown What’s new');
 
   // The clock passes midnight at real time.
-  await ev(() => { ST.APP.S.speed = 1; ST.APP.S.paused = false; ST.T.min = 1439.92; window.__d0 = ST.T.day; });
+  // The town follows the phone's clock at real time, so set it ahead of the phone by just the right amount; otherwise,
+  // run late in the evening, the town is "ahead" of the phone and waits for it (as when the clocks go back).
+  await ev(() => { ST.APP.S.speed = 1; ST.APP.S.paused = false; ST.T.min = 1439.92; ST.APP.S.clk = ((1439.92 - ST.APP.phoneMin()) % 1440 + 1440) % 1440; window.__d0 = ST.T.day; });
   await wait(8000);
   ok(await ev(() => ST.T.day === window.__d0 + 1 && ST.T.min < 2), 'at real time the clock passes 11:59 pm');
 
