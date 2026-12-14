@@ -99,8 +99,10 @@
     return false;
   }
   function tick() {
-    const t = Date.now(), dt = Math.min(5, (t - lastTick) / 1000); lastTick = t;
+    const t = Date.now(), gap = t - lastTick, dt = Math.min(5, gap / 1000); lastTick = t;
     if (!ST.T || V.busy || document.hidden) return;
+    // The phone put the app to sleep without telling it: make up the time the same way as coming back.
+    if (gap > 30000) { S.seen = now(); catchUp(() => { wheelEl.dataset.key = ''; draw(false); }); return; }
     S.lastReal = t;
     if (S.paused) return;
     const changed = advance(dt * S.speed / 60);
