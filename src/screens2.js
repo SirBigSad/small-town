@@ -420,4 +420,150 @@
     const hands = ST.heirHands(t), head0 = h0.m.length ? P(h0.m[0]) : null;
     return '<div class="kv"><span>' + esc(cap(t.n)) + '</span><b>' + (t.d ? 'in the family since ' + ST.year(t.d) : 'in the family for years') + '</b></div>' + (hands.length ? '<div class="ctext" style="padding:0 0 8px">' + (hands.length > 1 ? 'Likely passed through ' : 'Passed down from ') + hands.map((o) => nm(o.id) + (o.d ? ' (died ' + ST.year(o.d) + ')' : '')).join(', then ') + (head0 ? ', to ' + nm(head0.id) : '') + '.</div>' : '');
   };
+
+  // ---------- time: skipping ahead, the time-lapse, What if?, the almanac, the map's slider ----------
+  const ins = (h, marker, add, last) => { const i = last ? h.lastIndexOf(marker) : h.indexOf(marker); return i < 0 ? h + add : h.slice(0, i) + add + h.slice(i); };
+  const sw = (act, on, label) => btn(act, null, 'sw' + (on ? ' on' : ''), '<span><i></i></span>', label);
+  const arow = (act, arg, ic, t, sub) => btn(act, arg, 'arow', '<span class="av" style="border-color:var(--acc);color:var(--acctext)">' + svg(ic, 18) + '</span><span class="pb"><span class="pn">' + t + '</span><span class="sub1">' + sub + '</span></span>' + svg('chev', 18));
+  const span = (m) => { m = Math.abs(m); const h = Math.floor(m / 60), mm = m % 60; return (h ? h + (h === 1 ? ' hour' : ' hours') : '') + (h && mm ? ' ' : '') + (mm || !h ? mm + (mm === 1 ? ' minute' : ' minutes') : ''); };
+
+  UI.time = (A) => {
+    const T = ST.T, fol = (T.follow || []).filter((id) => here(P(id)));
+    let h = head('More · time', 'Moving through time', null, true);
+    h += shead('Skip ahead') + '<div class="seg">' + [1, 5, 10].map((n) => btn('skip', n, '', n === 1 ? '1 year' : n + ' years')).join('') + '</div>';
+    h += '<p class="hint">The town runs on as fast as the phone can go, then the archive opens. Everything that happens is real and stays. There is no undo.</p>';
+    h += arow('nextbig', null, 'star', 'Skip to the next big thing', fol.length ? 'Runs on until something big happens to someone you follow, then opens it. Three years at most.' : 'Runs on until something big happens in town. Follow someone and it waits for them instead.');
+    h += shead('Watch') + arow('go', 'lapse', 'clock', 'Time-lapse', 'Watch the years roll by, one headline at a time.');
+    h += arow('go', 'map', 'map', 'Earlier today', 'On the map, drag the slider to see where everyone was this morning.');
+    h += shead('Look ahead') + arow('go', 'whatif', 'chart', 'What if?', 'Pick a turning point and see two versions of the next year side by side. Your town doesn’t change.');
+    h += '<p class="hint">Follow someone and the Town screen also shows the almanac: one thing that will happen to them in the week ahead.</p>';
+    h += shead('Clock') + arow('go', 'settings', 'gear', 'Speed and the phone’s clock', 'In Settings.');
+    return h;
+  };
+
+  // Time-lapse. app.js runs it and updates the year, the people and the headline in place.
+  UI.lapsePast = (A) => { const L = A.lapse || {}; return (L.past || []).map((e) => btn('event', e.i, 'erow', '<span class="dot" style="background:var(--acc)"></span><span class="ebody"><span class="etext">' + esc(e.text) + '</span><span class="emeta">' + ST.MON[ST.ymd(e.d).m] + ' ' + ST.year(e.d) + '</span></span>')).join(''); };
+  UI.lapse = (A) => {
+    const T = ST.T, L = A.lapse || {}, c = ST.ymd(T.day), pace = A.S.lpace || 30, cur = L.cur;
+    let h = head('Time · time-lapse', 'Years go by', null, true);
+    h += '<div class="welcome" style="padding-top:6px"><div class="eye" id="lmon">' + ST.MON[c.m] + ' ' + c.d + '</div><div class="bigyear" id="lyear">' + c.y + '</div></div>';
+    h += '<div class="stats"><div class="stat"><span class="lbl">People</span><span class="big" id="lpop">' + T.live.length + '</span><span class="sub">in town</span></div><div class="stat"><span class="lbl">Since</span><span class="big">' + T.founded + '</span><span class="sub">founded</span></div><div class="stat"><span class="lbl">Following</span><span class="big">' + (T.follow || []).length + '</span><span class="sub">people</span></div></div>';
+    h += btn('event', cur ? cur.i : 0, 'card hot lhead', '<div class="lbl" id="lhdate">' + (cur ? ST.MON[ST.ymd(cur.d).m] + ' ' + ST.year(cur.d) : '') + '</div><div class="ctitle" id="lhtext">' + (cur ? esc(cur.text) : '') + '</div>').replace('<button ', '<button id="lhead"' + (cur ? '' : ' hidden') + ' ');
+    h += btn('lapsego', null, 'wide solid', L.on ? 'Pause' : 'Start');
+    h += '<div class="seg">' + [[7, 'A week a second'], [30, 'A month a second'], [91, 'A season a second']].map((x) => btn('lapsepace', x[0], pace === x[0] ? 'on' : '', x[1])).join('') + '</div>';
+    h += '<p class="hint">Everything that happens is real and stays in your town. Big news shows here for a couple of seconds; tap it to read more. It stops when you leave this screen.</p>';
+    h += shead('Before that') + '<div class="list" id="lpast">' + UI.lapsePast(A) + '</div>';
+    return h;
+  };
+
+  // What if? Two versions of the next year, worked out in the background.
+  UI.whatif = (A) => {
+    const T = ST.T, wi = A.V.wi;
+    let h = head('Time · what if', 'What if?', null, true);
+    if (!wi) {
+      h += '<p class="hint">Pick a turning point. You will see the next year twice: as it will really go, and as it would go instead. Nothing here changes your town.</p>';
+      h += ST.TIME.turns(T).map((c) => c.k === 'luck' ? arow('whatif2', 'luck', 'star', 'If luck went the other way', 'Every roll of the dice from today comes out differently.')
+        : arow('whatif2', 'leave:' + c.p, 'people', 'If ' + esc(ST.full(P(c.p))) + ' left town today', 'Packed up for the city this morning.')).join('');
+      if (ST.TIME.turns(T).length < 2) h += '<p class="hint">Follow a grown-up and you can also ask what if they left town.</p>';
+      return h;
+    }
+    const what = wi.ch.k === 'luck' ? 'If luck went the other way' : 'If ' + esc(ST.full(P(wi.ch.p))) + ' left town today';
+    if (wi.busy) return h + '<div class="card"><div class="lbl">' + what + '</div><div class="ctitle">Playing the next year twice…</div><div class="ctext">This takes a few seconds. You can go back and come here again later.</div></div>';
+    if (!wi.res) return h + '<div class="note">That didn’t work. ' + esc(wi.err || '') + '</div>' + btn('whatifnew', null, 'wide', 'Try another');
+    const r = wi.res, a = r.a, b = r.b, link = (id, fn) => (id < T.P.length ? btn('person', id, 'nm', esc(fn)) : esc(fn));
+    h += '<div class="card hot"><div class="lbl">The turning point ' + secret + '</div><div class="ctitle">' + what + '</div><div class="ctext">From ' + ST.dateStr(r.from) + ' to ' + ST.dateStr(a.to) + '. The left side is what will really happen.</div></div>';
+    const row = (k, x, y) => '<div class="vs"><span>' + k + '</span><b>' + x + '</b><b' + (x !== y ? ' class="diff"' : '') + '>' + y + '</b></div>';
+    h += '<div class="card"><div class="vs vsh"><span></span><b>As it will be</b><b>What if</b></div>' + row('People in town', a.pop, b.pop) + row('Born', a.born, b.born) + row('Died', a.died, b.died) + row('Weddings', a.wed, b.wed) + row('Divorces', a.div, b.div) + row('Shops open', a.shops, b.shops) + row('Working at the mill', a.mill, b.mill) + '</div>';
+    if (a.people.length) {
+      h += shead('A year from now');
+      h += a.people.map((x, i) => { const y = b.people[i] || x; return '<div class="card"><div class="lbl">' + link(x.id, x.fn) + '</div><div class="two"><div class="ctext">' + esc(x.line) + '</div><div class="ctext' + (x.line !== y.line ? ' diff' : '') + '">' + esc(y.line) + '</div></div></div>'; }).join('');
+    }
+    const col = (v) => '<div class="vcol">' + (v.events.length ? v.events.map((e) => '<div class="vev"><span class="emeta">' + ST.MON[ST.ymd(e.d).m] + ' ' + ST.year(e.d) + (e.sec ? ' · secret' : '') + '</span>' + esc(e.text) + '</div>').join('') : '<div class="ctext">A quiet year.</div>') + '</div>';
+    h += shead('The big moments') + '<div class="two vcols"><div class="lbl">As it will be</div><div class="lbl">What if</div>' + col(a) + col(b) + '</div>';
+    h += btn('whatifnew', null, 'wide', 'Try another turning point');
+    return h;
+  };
+
+  // The almanac, on the Town screen: one thing that will happen to someone you follow in the coming week.
+  UI.almanac = (A) => {
+    const f = A.almanac ? A.almanac() : null; if (!f) return '';
+    const now = A.now(), e = f.e;
+    let body;
+    if (!e) body = '<div class="ctitle">A quiet week ahead</div><div class="ctext">Nothing much is coming for the people you follow.</div>';
+    else if (e.d < now.day || (e.d === now.day && e.h <= now.hour)) {
+      const real = ST.TIME.cameTrue(f);
+      body = '<div class="ctitle">' + (real ? 'It came true' : 'It didn’t happen after all') + '</div><div class="ctext">' + (real ? btn('event', real.i, 'nm', esc(ST.text(real))) : esc(e.text)) + '</div>';
+    } else {
+      const c = ST.ymd(e.d), when = e.d === now.day ? 'Later today' : e.d === now.day + 1 ? 'Tomorrow' : 'On ' + ST.DOW[c.dow] + ', ' + ST.MON[c.m] + ' ' + c.d;
+      body = '<div class="ctitle">' + when + '</div><div class="ctext">' + esc(e.text) + '</div><div class="hint" style="padding:6px 0 0">The almanac reads the week ahead as it stands today.</div>';
+    }
+    return '<div class="card hot"><div class="lbl">The almanac ' + secret + '</div>' + body + '</div>';
+  };
+  const town1 = UI.town;
+  UI.town = (A) => ins(town1(A), '<div class="shead"><span class="lbl">Happening now', UI.almanac(A));
+
+  // The map's slider: earlier today. It only reaches back to midnight, and only while time moves at a readable pace.
+  UI.scrubAt = (A) => { const s = A.V.scrub, n = A.now(); return s && s.day === n.day && s.hour < n.hour && !(A.fast && A.fast()) ? { day: s.day, hour: s.hour, min: 0 } : null; };
+  UI.mapA = (A) => { const at = UI.scrubAt(A); return at ? Object.assign({}, A, { scrub: at, now: () => at, mapLine: (n) => 'Map · ' + ST.clock(n.hour, 0) + ' today' }) : A; };
+  const map0 = UI.map;
+  UI.map = (A) => {
+    const at = UI.scrubAt(A), n = A.now(), html = map0(UI.mapA(A));
+    if ((A.fast && A.fast()) || n.hour < 1) return html;
+    const bar = '<div class="scrub"><span id="scrubl">' + (at ? ST.clock(at.hour, 0) : 'Now') + '</span><input id="scrub" type="range" min="0" max="' + n.hour + '" step="1" value="' + (at ? at.hour : n.hour) + '" aria-label="Earlier today">' + (at ? btn('scrubnow', null, 'pill', 'Now') : '') + '</div>';
+    const i = html.indexOf('<div class="maplegend">'), j = i < 0 ? -1 : html.lastIndexOf('</div>', i - 1);
+    return j < 0 ? html + bar : html.slice(0, j) + bar + html.slice(j);
+  };
+
+  // Settings: the phone's clock and keeping the screen on, under Time.
+  const settings0 = UI.settings;
+  UI.settings = (A) => {
+    const S = A.S, on = S.sync !== false, gap = A.clockGap ? A.clockGap() : 0;
+    let x = '<div class="arow"><span class="pb"><span class="pn">Follow the phone’s clock</span><span class="sub1">At real time the town’s clock keeps step with your phone’s, even when the clocks change.</span></span>' + sw('syncset', on, 'Follow the phone’s clock') + '</div>';
+    if (on && A.synced && A.synced() && Math.abs(gap) >= 2) x += '<p class="hint">The town is ' + span(gap) + (gap > 0 ? ' behind' : ' ahead of') + ' your phone.</p>' + btn('clockmatch', null, 'wide', gap > 0 ? 'Catch the town up to your phone’s time' : 'Run the town on to your phone’s time tomorrow');
+    x += '<div class="arow"><span class="pb"><span class="pn">Keep the screen on</span><span class="sub1">While the app is open, so you can watch without the phone going to sleep. It always stays on while the town is founded, catching up or skipping ahead.</span></span>' + sw('awakeset', S.awake, 'Keep the screen on') + '</div>';
+    x += btn('go', 'time', 'wide', svg('clock', 20) + 'Skip ahead, time-lapse, what if');
+    return ins(settings0(A), '<div class="shead"><span class="lbl">While the app is closed', x);
+  };
+  // ---------- alerts: what they are about, the morning paper, quiet hours, and what is planned ----------
+  const GDESC = { life: 'Births, deaths, illness, a new home in the family.', love: 'Dating, engagements, weddings, affairs, divorces.', work: 'Jobs, layoffs, money trouble, school.', crime: 'Fights, arrests, trials, drinking.', council: 'Votes, elections, the town budget.', town: 'Something big in town that doesn’t involve your people.', mile: 'A first job, a place of their own, a grandchild, a round birthday.' };
+  const realWhen = (at) => { const d = new Date(at), t = new Date(), dd = Math.round((new Date(d.getFullYear(), d.getMonth(), d.getDate()) - new Date(t.getFullYear(), t.getMonth(), t.getDate())) / 86400000); return (dd === 0 ? 'today' : dd === 1 ? 'tomorrow' : ST.DOW[d.getDay()]) + ' at ' + ST.clock(d.getHours(), d.getMinutes()); };
+  const qLabel = (q) => (q[0] < 0 ? 'None' : ST.clock(q[0]).replace(' ', '') + '–' + ST.clock(q[1]).replace(' ', ''));
+  UI.notify = (A) => {
+    const S = A.S, off = S.aoff || {}, nat = typeof window !== 'undefined' && window.Native && window.Native.schedule, blocked = A.blocked && A.blocked();
+    const swa = (act, arg, on, label) => btn(act, arg, 'sw' + (on ? ' on' : ''), '<span><i></i></span>', label);
+    let h = head('Settings · alerts', 'Alerts', null, true);
+    h += '<div class="card">' + kv('This phone', !nat ? 'Only in the installed app' : blocked ? '<span style="color:var(--trouble)">Blocked in its settings</span>' : 'Allows alerts')
+      + kv('Alerts for people you follow', S.alerts ? 'On' : 'Off') + kv('Morning paper', S.paper != null ? 'At ' + ST.clock(S.paper) : 'Off') + '</div>';
+    if (nat && blocked) h += btn('alertset', null, 'wide solid', 'Allow alerts in the phone’s settings');
+    h += '<div class="arow"><span class="pb"><span class="pn">Alerts for people you follow</span><span class="sub1">A notification when something big happens to one of them, or to the whole town.</span></span>' + swa('alerts', null, S.alerts, 'Alerts for people you follow') + '</div>';
+    if (nat && !blocked && window.Native.testAlert) h += btn('alerttest', null, 'wide', 'Send a test alert');
+    // What is planned: the same plan the app makes when you leave, worked out now.
+    h += shead('What’s planned');
+    const n = A.now(), pl = A.V.plan && A.V.plan.k === n.day * 24 + n.hour ? A.V.plan : null;
+    if (!pl) h += btn('planpeek', null, 'wide', 'If I left now, what would come?');
+    else {
+      const a = pl.alerts, pp = pl.papers;
+      h += '<div class="card"><div class="lbl">If you left now ' + secret + '</div><div class="ctext">' + (a.length ? a.length + (a.length === 1 ? ' alert' : ' alerts') + ' in the next three days. The first comes ' + realWhen(a[0].at) + ':' : S.alerts ? 'No alerts in the next three days. Nothing big is coming for your people.' : 'No alerts: they are off.') + '</div>'
+        + (a.length ? '<div class="ctitle" style="margin-top:8px">' + esc(a[0].title) + '</div><div class="ctext">' + esc(a[0].text).replace(/\n/g, '<br>') + '</div>' : '')
+        + (pp.length ? '<div class="hint" style="padding:8px 0 0">The next morning paper comes ' + realWhen(pp[0].at) + '.</div>' : '')
+        + '<div class="hint" style="padding:6px 0 0">The phone may deliver an alert up to an hour late. Anything you change before leaving can change what comes.</div></div>';
+      h += btn('planpeek', null, 'wide', 'Work it out again');
+    }
+    h += shead('The morning paper');
+    h += '<div class="seg five">' + [['off', 'Off'], [6, '6 am'], [7, '7 am'], [8, '8 am'], [9, '9 am']].map((x) => btn('paperat', x[0], (x[0] === 'off' ? S.paper == null : S.paper === x[0]) ? 'on' : '', x[1])).join('') + '</div>';
+    h += '<p class="hint">One notification a day at that time, with the town’s biggest news since the day before and the weather. Tap it to open the Paper.</p>';
+    h += shead('What alerts are about');
+    h += ST.TIME.GROUPS.map((g) => '<div class="arow"><span class="pb"><span class="pn">' + g[1] + '</span><span class="sub1">' + GDESC[g[0]] + '</span></span>' + swa('aoff', g[0], !off[g[0]], g[1]) + '</div>').join('');
+    h += shead('Quiet hours');
+    const q = S.quiet || ST.TIME.QUIET[0];
+    h += '<div class="seg five">' + ST.TIME.QUIET.map((x, i) => btn('quiet', i, x[0] === q[0] && x[1] === q[1] ? 'on' : '', qLabel(x))).join('') + '</div>';
+    h += '<p class="hint">' + (q[0] < 0 ? 'Alerts come whenever things happen, day or night.' : 'Anything due between ' + ST.clock(q[0]) + ' and ' + ST.clock(q[1]) + ' waits, and comes together in one alert at ' + ST.clock(q[1], 30) + '.') + '</p>';
+    h += shead('On the home screen') + '<p class="hint">Small Town has a home-screen widget with the town’s date, weather and latest headline. Touch and hold an empty spot on the home screen, choose Widgets, then find Small Town. It keeps up with the town while the app is closed. If it asks you to open the app, open Small Town and leave it again.</p>';
+    return h;
+  };
+  const settings1 = UI.settings;
+  UI.settings = (A) => ins(settings1(A), '<div class="shead"><span class="lbl">Text size', btn('go', 'notify', 'wide', 'What alerts are about, morning paper, quiet hours'));
+  // A tile on More.
+  const more0 = UI.more;
+  UI.more = (A) => ins(more0(A), '</div>', btn('go', 'time', 'tile', '<span class="ti">' + svg('clock', 22) + '</span><span><span class="tv">Time</span><br><span class="sub">Skip ahead, what if</span></span>'), true);
 })(typeof window !== 'undefined' ? (window.ST = window.ST || {}) : (global.ST = global.ST || {}));
