@@ -181,6 +181,12 @@ public class MainActivity extends Activity {
             }
         }
 
+        /** The newest save won't open but the one before it did: keep the newest aside so later saves don't push it out. */
+        @JavascriptInterface public synchronized void stashNewest() {
+            File dir = getFilesDir(), f = new File(dir, FILE), to = new File(dir, "town.old.json");
+            if (f.exists()) { to.delete(); f.renameTo(to); }
+        }
+
         /** The town as it was on the day you arrived, kept so Rewind gives back exactly the same town. */
         @JavascriptInterface public synchronized String saveFirst(String json) {
             File f = new File(getFilesDir(), FIRST);

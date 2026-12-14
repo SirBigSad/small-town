@@ -108,6 +108,13 @@ const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) fails++
   await act('reset');
   ok(/Not possible for this town/.test(await ev(() => document.querySelector('#sheet').innerText)), 'an older town: Rewind explains it can’t');
   await act('closesheet');
+  // A town from builds 1 and 2 (no day offset) can't be rewound, and Rewind doesn't quietly found a different town.
+  const t0 = await ev(() => { ST.APP.S.noFirst = null; ST.T.off = undefined; return ST.T.seed; });
+  await act('reset');
+  ok(/Not possible for this town/.test(await ev(() => document.querySelector('#sheet').innerText)), 'a town from builds 1 and 2: Rewind explains it can’t');
+  await act('closesheet'); await act('reset2', 'rewind'); await wait(500);
+  ok(await ev((s) => ST.T.seed === s && !ST.APP.V.busy, t0), 'and Rewind leaves it alone');
+  await ev(() => { ST.T.off = 100000; });
 
   // "A different town" keeps the old one until the new one is founded.
   const name = await ev(() => ST.T.name);

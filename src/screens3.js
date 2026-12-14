@@ -123,7 +123,7 @@
       ['p', 'What is on their minds: news, weather, money, their kids, each other. At home it is different from at the diner. Old people tell old stories. Each person has their own way of talking.'],
       ['h', 'Rumors'],
       ['p', 'News spreads from person to person. Nosy people pass it on faster. Each telling can bend it a little, so by the fourth person it may be wrong. A person’s Mind tab shows what they believe, and the app marks what is false. You know the truth. They do not.'],
-      ['p', 'Listening in is not quite invisible. The first time you hear two people talk on a given day, the talk really happens: their friendship can grow a little, and a nosy listener can pick up a rumor. Small things like that can change what happens later.'],
+      ['p', 'Listening in is not quite invisible. The first time you hear two people talk on a given day, the talk really happens (listening longer that day changes nothing more): their friendship can grow a little, and a nosy listener can pick up a rumor. Small things like that can change what happens later.'],
       ['t', 'Listen at the diner in the morning and the tavern at night. That is where most of the town’s talk happens.'],
       ['g', 'Open the map to pick a place', 'wheel', 'map'],
     ]],

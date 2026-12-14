@@ -10,7 +10,7 @@
   g.onmessage = (m) => {
     const a = m.data || {}, ST = g.ST;
     try {
-      const T = ST.newTown(a.seed, a.start, a.name);
+      const T = ST.newTown(a.seed, a.start, a.name); T.sim = ST.SIM;
       ST.coarse = true; ST.runTo(T.start - 1); ST.coarse = false; ST.stepDay();
       postMessage({ ok: 1, str: ST.pack() });
     } catch (e) {

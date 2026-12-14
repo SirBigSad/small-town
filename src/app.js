@@ -43,7 +43,7 @@
   function loadTown() {
     const str = readSave(false); if (!str) return 'none';
     if (openSave(str)) return 'ok';
-    if (openSave(readSave(true))) { toast('The last save couldn’t be opened, so the one before it was used.'); return 'ok'; }
+    if (openSave(readSave(true))) { try { if (window.Native && Native.stashNewest) Native.stashNewest(); } catch (e) { /* older shell */ } toast('The last save couldn’t be opened, so the one before it was used.'); return 'ok'; }
     return 'broken';
   }
   // Where the town's clock stood when it was saved, taken from the town itself.
@@ -63,8 +63,12 @@
   }
   // A town founded before the copy was kept gets one now, built again from its seed in the background.
   // It only counts if everyone who was there on that day comes out the same; towns from builds 1 and 2 won't.
+  // Towns from builds 1 and 2 have no day offset; later towns carry the simulation version they were founded with.
+  const sameSim = (T) => T.off != null && (T.sim || 1) === ST.SIM;
   function prepareFirst() {
-    const T = ST.T; if (!T || S.first === firstKey(T) || S.noFirst === firstKey(T) || prepareFirst.busy || typeof Worker === 'undefined') return;
+    const T = ST.T; if (!T || S.first === firstKey(T) || S.noFirst === firstKey(T) || prepareFirst.busy) return;
+    if (!sameSim(T)) { S.noFirst = firstKey(T); saveSettings(); return; }
+    if (typeof Worker === 'undefined') return;
     let w; try { w = new Worker('first.js'); } catch (e) { return; }
     const key = firstKey(T), seed = T.seed, start = T.start - (T.off || 0), name = T.name;
     prepareFirst.busy = true;
@@ -147,10 +151,11 @@
     if (window.console) console.error(e);
     fails++; const when = ST.T ? ST.dateStr(ST.T.day) : 'one day';
     ST.coarse = false; V.busy = false; V.away = null; V.stack = []; closeSheet();
-    const r = loadTown(); if (r === 'ok') syncClock();
+    V.awayRead = false;
+    const r = loadTown(); if (r === 'ok') syncClock(); else ST.T = null;
     S.paused = true; S.lastReal = Date.now(); lastTick = Date.now(); saveSettings();
     V.screen = r === 'ok' ? 'town' : 'welcome'; V.brokenSave = r === 'broken'; draw(true);
-    toast('Something went wrong in the town on ' + when + '. It went back to its last save, and time is paused.');
+    toast('Something went wrong in the town on ' + when + '. ' + (r === 'ok' ? 'It went back to its last save, and time is paused.' : 'There was no save to go back to.'));
   }
   function advance(mins) {
     const T = ST.T, h0 = Math.floor(T.min / 60), f0 = fails; let m = T.min + mins, days = 0;
@@ -184,7 +189,8 @@
   // "Since you left" stays until you tap Done or have looked at it in Catch up and left again.
   function catchUp(done) {
     const T = ST.T, gap = S.lastReal ? Math.max(0, (Date.now() - S.lastReal) / 1000) : 0;
-    const from = (V.away && V.away.from) || S.seen || now(), f0 = fails;
+    const from = (V.away && V.away.from) || S.seen || now(), f0 = fails, t0 = Date.now();
+    if (!V.away) V.awayRead = false;
     const mins = S.paused ? 0 : Math.min(gap / 60 * S.away, 1440 * 365 * 3);
     const finish = () => { const to = now(), hrs = Math.round((to.day - from.day) * 24 + to.hour - from.hour); V.away = hrs >= 2 ? { from: from, to: to, hrs: hrs } : null; S.lastReal = Date.now(); lastTick = Date.now(); unsaved = true; done(); };
     if (mins < 1440 * 40) { let left = mins; while (left > 0) { advance(Math.min(left, 1440 * 40)); if (fails !== f0) return; left -= 1440 * 40; } finish(); return; }
@@ -194,13 +200,14 @@
       const t0 = Date.now();
       while (left > 0 && Date.now() - t0 < 30) { const m = Math.min(left, 1440); let x = T.min + m; if (x >= 1440) { x -= 1440; if (!stepOk()) return; } T.min = x; left -= m; }
       const y = $('#fyear'), b = $('#fbar'); if (y) y.textContent = ST.ymd(T.day).y; if (b) b.style.width = Math.round((1 - left / total) * 100) + '%';
-      if (left > 0) setTimeout(step, 0); else { V.busy = false; V.screen = 'town'; finish(); }
+      // A long catch-up takes a while, and the app may even be left during it: that time is caught up too.
+      if (left > 0) setTimeout(step, 0); else { V.busy = false; V.screen = 'town'; S.lastReal = t0; catchUp(done); }
     })();
   }
   // The town is ready: on the day you arrive, at the phone's time of day.
   function arrived(T, d, msg) {
     T.min = d.getHours() * 60 + d.getMinutes();
-    V.busy = false; S.lastReal = Date.now(); S.seen = null; S.paused = false; V.away = null; V.brokenSave = false; lastTick = Date.now();
+    V.busy = false; S.lastReal = Date.now(); S.seen = null; S.paused = false; V.away = null; V.awayRead = false; V.brokenSave = false; lastTick = Date.now();
     saveSettings(); saveTown(); haptic('heavy'); tab('town'); toast(msg);
   }
   // Found a town. With a seed and a start day, the same town comes out again exactly as it first was.
@@ -210,8 +217,8 @@
     V.busy = true; V.screen = 'founding'; V.feye = 'Founding ' + name; V.fline = 'The first families are arriving.'; V.fyear = ''; V.fpct = 0; V.stack = []; V.talk = null; V.away = null; closeSheet(); draw(true);
     let T;
     // A founding that goes wrong starts again with new families, instead of stopping for good.
-    const again = (e) => { if (window.console) console.error(e); ST.coarse = false; if ((tries || 0) < 3) found(name, null, realStart, (tries || 0) + 1); else { V.busy = false; V.screen = 'welcome'; draw(true); toast('The town couldn’t be founded. Please try again.'); } };
-    try { T = ST.newTown(seed != null ? seed : (Date.now() % 2147483647) | 0, start0, name); } catch (e) { again(e); return; }
+    const again = (e) => { if (window.console) console.error(e); ST.coarse = false; if ((tries || 0) < 3) found(name, null, realStart, (tries || 0) + 1); else { ST.T = null; V.busy = false; if (loadTown() === 'ok') { syncClock(); S.paused = false; V.screen = 'town'; } else { ST.T = null; V.screen = 'welcome'; } draw(true); toast('The town couldn’t be founded. Please try again.'); } };
+    try { T = ST.newTown(seed != null ? seed : (Date.now() % 2147483647) | 0, start0, name); T.sim = ST.SIM; } catch (e) { again(e); return; }
     const start = T.start;
     ST.coarse = true; const first = T.day, total = start - 1 - first; let shown = 0;
     (function step() {
@@ -231,9 +238,12 @@
   // Rewind from the kept copy of the day you arrived: exactly the same town, whatever has changed in the app since.
   function rewind() {
     const T = ST.T, name = T.name, key = firstKey(T), str = S.first === key ? loadFirst() : null;
-    if (!str) { found(name, T.seed, T.start - (T.off || 0)); return; }
+    if (!str) {
+      if (!sameSim(T)) { toast('This town can’t be rewound. It was founded in an older version of the app.'); return; }
+      found(name, T.seed, T.start - (T.off || 0)); return;
+    }
     clearAlerts();
-    if (!openSave(str) || firstKey(ST.T) !== key) { found(name, T.seed, T.start - (T.off || 0)); return; }
+    if (!openSave(str) || firstKey(ST.T) !== key) { if (sameSim(T)) found(name, T.seed, T.start - (T.off || 0)); else { ST.T = T; toast('This town can’t be rewound.'); } return; }
     ST.T.name = name; V.stack = []; V.talk = null; closeSheet();
     arrived(ST.T, new Date(), 'Back to the day you arrived in ' + name + '. ' + ST.T.live.length + ' people live here.');
   }
@@ -265,7 +275,7 @@
   // ---------- taps ----------
   const ACT = {
     wheel: (a) => { if (V.screen === a && a !== 'catch') { screenEl.scrollTo({ top: 0, behavior: 'smooth' }); return; } if (a === 'catch') { V.range = V.away ? 'visit' : 'week'; if (V.away) V.awayRead = true; } tab(a); },
-    go: (a) => (MAIN[a] ? tab(a) : go(a, null)),
+    go: (a) => { if (a === 'catch' && V.away) { V.range = 'visit'; V.awayRead = true; } return MAIN[a] ? tab(a) : go(a, null); },
     back: () => back(),
     person: (a) => go('person', +a),
     place: (a) => { if (V.screen === 'map' && sheetEl.hidden) openSheet(UI.placeSheet(A, ST.T.L[+a])); else go('place', +a); },
@@ -275,7 +285,7 @@
     tour: (a) => { S.tour = 1; saveSettings(); if (a === 'yes') go('guide'); else draw(false); },
     group: (a) => go('group', +a), case: (a) => go('case', +a), diary: (a) => go('diary', +a),
     reset: () => { const T = ST.T, n = esc(T.name); openSheet('<h2>Reset the town</h2><p class="ctext">All three of these replace the town you have now. There is no undo.</p>'
-      + (S.noFirst === firstKey(T) ? '<div class="arow"><span class="pb"><span class="pn">Rewind ' + n + '</span><span class="sub1">Not possible for this town. It was founded in an older version of the app, and going back now would bring different people.</span></span></div>'
+      + (S.first !== firstKey(T) && (S.noFirst === firstKey(T) || !sameSim(T)) ? '<div class="arow"><span class="pb"><span class="pn">Rewind ' + n + '</span><span class="sub1">Not possible for this town. It was founded in an older version of the app, and going back now would bring different people.</span></span></div>'
         : '<button type="button" class="arow" data-act="reset2" data-arg="rewind"><span class="pb"><span class="pn">Rewind ' + n + '</span><span class="sub1">Back to the day you first arrived. Same people, same sixty years of history. Everything since is undone.</span></span></button>')
       + '<button type="button" class="arow" data-act="reset2" data-arg="fresh"><span class="pb"><span class="pn">' + n + ', with a different past</span><span class="sub1">Keeps the name. New families, new history, starting today.</span></span></button>'
       + '<button type="button" class="arow" data-act="newtown2"><span class="pb"><span class="pn">A different town</span><span class="sub1">Pick a new name and found it from nothing.</span></span></button>'
@@ -298,7 +308,7 @@
     rename: () => { const v = ($('#tname').value || '').trim(); if (v.length < 2) { toast('Give the town a name first.'); return; } ST.T.name = v; unsaved = true; saveTown(); toast('The town is now called ' + v + '.'); draw(false); },
     sharepaper: () => { const n = now(), evs = ST.news(n.day - 7, n.day, n, 2).slice(0, 10); const text = 'The ' + ST.T.name.split(' ')[0] + ' Ledger, ' + ST.dateStr(n.day) + '\n\n' + (evs.length ? evs.map((e) => '• ' + ST.text(e)).join('\n') : 'A quiet week.'); try { if (window.Native && Native.share) Native.share(text); else if (navigator.share) navigator.share({ text: text }); else toast('Sharing isn’t available here.'); } catch (e) { toast('Sharing isn’t available here.'); } },
     newtown: () => openSheet('<h2>Start a new town?</h2><p class="ctext">' + esc(ST.T.name) + ' and everyone in it will be gone for good. This can’t be undone.</p><button type="button" class="wide danger" data-act="newtown2">Yes, start over</button><button type="button" class="wide" data-act="closesheet">Keep ' + esc(ST.T.name) + '</button>'),
-    newtown2: () => { closeSheet(); if (ST.T) { saveTown(); V.oldName = ST.T.name; } clearAlerts(); ST.T = null; V.stack = []; V.screen = 'welcome'; V.away = null; themeKey = ''; draw(true); },
+    newtown2: () => { closeSheet(); if (ST.T) { saveTown(); V.oldName = ST.T.name; } clearAlerts(); ST.T = null; V.stack = []; V.screen = 'welcome'; V.away = null; V.awayRead = false; themeKey = ''; draw(true); },
     keepold: () => { if (loadTown() !== 'ok') { V.oldName = null; draw(true); return; } syncClock(); V.oldName = null; V.screen = 'town'; themeKey = ''; catchUp(() => draw(true)); },
     found: () => { const v = ($('#tname').value || '').trim() || 'Harlow Creek'; haptic('click'); V.oldName = null; found(v); },
     closesheet: () => closeSheet(),

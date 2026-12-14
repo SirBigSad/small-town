@@ -39,7 +39,7 @@ Script order (see `src/index.html`): palettes, data, sim1, sim2, sim3, sim4, vie
 
 1. **Same seed, same town.** The town carries its own dice (`T.s`, read through `ST.rnd`, `ST.ri`, `ST.pick`, `ST.ch`). Never use `Math.random` or the real clock inside the simulation. Display code (view*, screens*) must never roll the dice; use `ST.hash(a, b, c)` for stable variety.
 2. **Never sort with a random comparator** (`sort(() => rnd() - 0.5)`). It gave different towns in the browser engine once the code warmed up. Roll once per item first, then sort by the rolled key. `ranked(arr, score, luck)` in sim4 does this.
-3. **Rewind and alerts depend on rule 1.** Rewind re-founds from `T.seed` and `T.start - T.off`. Alerts run a copy of the town forward and schedule notifications for what it finds.
+3. **Rewind and alerts depend on rule 1.** Rewind uses the copy of the arrival day kept on the phone (`town.first.json`, made at founding, or rebuilt once in a worker by `src/first.js`). Without one it re-founds from `T.seed` and `T.start - T.off`, but only if the town's `T.sim` equals `ST.SIM`. **Raise `ST.SIM` (sim1.js) in any change that makes the same seed give a different town**, and run `node tests/many.js --update` on purpose. Alerts run a copy of the town forward and schedule notifications for what it finds.
 4. **Old saves must keep opening.** New town state goes through `ST.X.init` and `ST.X.upgrade`; `ST.X.tidy` repairs known old faults. Days are offset by `T.off` (100000) in new towns; older saves have no offset.
 5. **Every event has a cause.** Create events with `ST.ev(kind, who, { m, p, x, c })` where `c` lists the ids of earlier events that led to it. Each new kind needs wording in `TXT` (view.js or view2.js) and a category.
 6. **History has to stay fast.** Sixty years are generated at founding with `ST.coarse = true` (about 6 seconds in node). Keep per-person objects the same shape, and keep new weekly work cheap.
@@ -51,6 +51,7 @@ Script order (see `src/index.html`): palettes, data, sim1, sim2, sim3, sim4, vie
 for f in src/*.js; do node --check "$f"; done
 node tests/check.js        # founds 3 towns, runs 75 years each, audits everything, save and reload
 node tests/many.js         # founds 40 towns (catches rare crashes), fixed seeds give the same towns, reopened = left running
+node tests/app.js          # Playwright: the app's clock, Since you left, saving, the safety net, Rewind and its kept copy
 node tests/run.js 7        # prints one town's numbers, for balance: population, budget, shops, cases
 python3 tests/shots.py     # Playwright: every screen, the guide's buttons, both resets, page errors
 ```

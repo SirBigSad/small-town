@@ -215,6 +215,9 @@
   };
 
   // ---- founding the town
+  // The simulation's version. Raise it whenever a change makes the same seed give a different town:
+  // Rewind can then rebuild a town from its seed only if it was founded with the same version.
+  ST.SIM = 1;
   ST.newTown = (seed, startDay, name) => {
     // startDay is the real calendar day (days since 1970) the town is first opened on.
     const OFF = 100000, y0 = new Date(startDay * DAYMS).getUTCFullYear() - 60;
