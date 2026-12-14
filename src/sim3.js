@@ -589,11 +589,12 @@
   ST.runTo = (day) => { while (ST.T.day < day) ST.stepDay(); };
 
   // ---------- saving ----------
-  ST.pack = () => { const T = ST.T, o = {}; Object.keys(T).forEach((k) => { if (k !== 'ei' && k !== 'names') o[k] = k === 'P' ? T.P.map(ST.slim) : T[k]; }); return JSON.stringify(o); };
+  // The list of names in use is saved too: a reopened town must pick the same names as one left running.
+  ST.pack = () => { const T = ST.T, o = {}; Object.keys(T).forEach((k) => { if (k !== 'ei') o[k] = k === 'P' ? T.P.map(ST.slim) : T[k]; }); return JSON.stringify(o); };
   ST.unpack = (str) => {
-    const T = JSON.parse(str); T.ei = {}; T.names = {}; T.P = T.P.map(ST.fat);
+    const T = JSON.parse(str), saved = T.names; T.ei = {}; T.names = {}; T.P = T.P.map(ST.fat);
     T.E.forEach((e) => { T.ei[e.i] = e; });
-    T.P.forEach((p) => { if (!p.d) T.names[p.fn + ' ' + p.ln] = 1; });
+    if (saved && typeof saved === 'object') T.names = saved; else T.P.forEach((p) => { if (!p.d) T.names[p.fn + ' ' + p.ln] = 1; });
     ST.T = T; ST.C = Object.assign({ day: T.day }, ST.ymd(T.day));
     if (ST.X) ST.X.upgrade(T); ST.X.tidy(T);
     ST.C.students = T.live.filter((id) => T.P[id].st === 'student');

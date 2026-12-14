@@ -33,7 +33,7 @@ import java.nio.charset.StandardCharsets;
 public class MainActivity extends Activity {
     static final String ORIGIN = "https://small.town";
     static final int BG = 0xFF08140F;
-    static final String FILE = "town.json", BACKUP = "town.backup.json";
+    static final String FILE = "town.json", BACKUP = "town.backup.json", FIRST = "town.first.json";
 
     private WebView web;
 
@@ -108,6 +108,35 @@ public class MainActivity extends Activity {
         }
     }
 
+    /** Write through a temporary file; the old file becomes the backup when one is given. */
+    private boolean write(File cur, File bak, String json) {
+        try {
+            File tmp = new File(cur.getParentFile(), cur.getName() + ".tmp");
+            try (FileOutputStream out = new FileOutputStream(tmp)) {
+                out.write(json.getBytes(StandardCharsets.UTF_8));
+                out.getFD().sync();
+            }
+            if (cur.exists()) {
+                if (bak != null) { bak.delete(); cur.renameTo(bak); } else cur.delete();
+            }
+            if (!tmp.renameTo(cur)) throw new IllegalStateException("could not replace the file");
+            return true;
+        } catch (Throwable e) {
+            return false;
+        }
+    }
+
+    /** A saved file that looks whole, or null. */
+    private static String readOk(File f) {
+        try {
+            if (f.exists() && f.length() > 100) {
+                String s = read(f);
+                if (s.startsWith("{") && s.endsWith("}")) return s;
+            }
+        } catch (Throwable ignored) { }
+        return null;
+    }
+
     private static String read(File f) throws Exception {
         try (FileInputStream in = new FileInputStream(f); ByteArrayOutputStream out = new ByteArrayOutputStream()) {
             byte[] buf = new byte[65536];
@@ -120,32 +149,48 @@ public class MainActivity extends Activity {
     // ---------- the bridge the page calls ----------
 
     class Bridge {
-        /** Save the whole town. Written to a new file first, so a save cut short never ruins the last good one. */
-        @JavascriptInterface public synchronized void save(String json) {
-            try {
-                File dir = getFilesDir(), cur = new File(dir, FILE), bak = new File(dir, BACKUP), tmp = new File(dir, FILE + ".tmp");
-                if (json == null || json.isEmpty()) { cur.delete(); bak.delete(); return; }
-                try (FileOutputStream out = new FileOutputStream(tmp)) {
-                    out.write(json.getBytes(StandardCharsets.UTF_8));
-                    out.getFD().sync();
-                }
-                if (cur.exists()) { bak.delete(); cur.renameTo(bak); }
-                if (!tmp.renameTo(cur)) throw new IllegalStateException("could not replace the save");
-            } catch (Throwable ignored) { }
+        /** Save the whole town. Written to a new file first, so a save cut short never ruins the last good one.
+         *  Answers "ok" or "fail", so the page can say when the phone would not take the save. */
+        @JavascriptInterface public synchronized String save(String json) {
+            File dir = getFilesDir(), cur = new File(dir, FILE), bak = new File(dir, BACKUP);
+            if (json == null || json.isEmpty()) { cur.delete(); bak.delete(); return "ok"; }
+            return write(cur, bak, json) ? "ok" : "fail";
         }
 
         /** The saved town, or the one before it if the newest can't be read, or nothing. */
         @JavascriptInterface public synchronized String load() {
             for (String name : new String[]{FILE, BACKUP}) {
-                try {
-                    File f = new File(getFilesDir(), name);
-                    if (f.exists() && f.length() > 100) {
-                        String s = read(f);
-                        if (s.startsWith("{") && s.endsWith("}")) return s;
-                    }
-                } catch (Throwable ignored) { }
+                String s = readOk(new File(getFilesDir(), name));
+                if (s != null) return s;
             }
             return "";
+        }
+
+        /** Only the copy before the newest save, for when the newest one reads fine but won't open. */
+        @JavascriptInterface public synchronized String loadBackup() {
+            String s = readOk(new File(getFilesDir(), BACKUP));
+            return s == null ? "" : s;
+        }
+
+        /** A town that couldn't be opened is moved aside, not deleted, before a new town is saved over it. */
+        @JavascriptInterface public synchronized void stash() {
+            File dir = getFilesDir();
+            for (String[] p : new String[][]{{FILE, "town.old.json"}, {BACKUP, "town.old.backup.json"}}) {
+                File f = new File(dir, p[0]);
+                if (f.exists()) { File to = new File(dir, p[1]); to.delete(); f.renameTo(to); }
+            }
+        }
+
+        /** The town as it was on the day you arrived, kept so Rewind gives back exactly the same town. */
+        @JavascriptInterface public synchronized String saveFirst(String json) {
+            File f = new File(getFilesDir(), FIRST);
+            if (json == null || json.isEmpty()) { f.delete(); return "ok"; }
+            return write(f, null, json) ? "ok" : "fail";
+        }
+
+        @JavascriptInterface public synchronized String loadFirst() {
+            String s = readOk(new File(getFilesDir(), FIRST));
+            return s == null ? "" : s;
         }
 
         /** Alerts to show while the app is closed: [{at, title, text}]. An empty list clears them. */

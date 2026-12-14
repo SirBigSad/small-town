@@ -212,7 +212,7 @@
   }
   function orphans(kids, h, e) {
     const T = ST.T, first = kids[0];
-    const kin = T.live.map(P).filter((o) => age(o) >= 21 && o.hh !== h.i && ['grandparent', 'uncle', 'sibling'].indexOf(ST.kin(first, o)) >= 0);
+    const kin = T.live.map(P).filter((o) => here(o) && HH(o) && age(o) >= 21 && o.hh !== h.i && ['grandparent', 'uncle', 'sibling'].indexOf(ST.kin(first, o)) >= 0);
     if (kin.length) { const k = kin[0], kh = HH(k); kids.forEach((c) => { c.hh = -1; ST.joinHH(c, kh); }); kh.sav += Math.max(0, h.sav); h.m = []; ST.dissolve(h); ev('orphans', kids.map((c) => c.id).concat([k.id]), { m: 3, c: [e], p: kh.pl, f: -2 }); }
     else { const le = ev('left', kids.map((c) => c.id), { m: 3, c: [e], x: { why: 'orphaned', n: kids.length, yrs: 0, fam: 1 } }); kids.forEach((c) => { c.aw = ST.C.day; c.awWhy = 'orphaned'; c.awEv = le; c.hh = -1; if (c.dt >= 0) { P(c.dt).dt = -1; c.dt = -1; } }); ST.relive(); h.m = []; ST.dissolve(h); }
   }

@@ -40,12 +40,17 @@
 
   UI.span = (hrs) => (hrs < 48 ? hrs + (hrs === 1 ? ' hour' : ' hours') : hrs < 24 * 60 ? Math.round(hrs / 24) + ' days' : hrs < 24 * 700 ? Math.round(hrs / 24 / 30) + ' months' : Math.round(hrs / 24 / 365 * 10) / 10 + ' years');
   const after = (e, t) => e.d > t.day || (e.d === t.day && e.h > t.hour), upto = (e, t) => e.d < t.day || (e.d === t.day && e.h <= t.hour);
-  UI.awayEvents = (A) => { const w = A.V.away; return w ? ST.T.E.filter((e) => after(e, w.from) && upto(e, w.to) && e.m >= (w.hrs <= 96 ? 1 : 2)).sort((a, b) => b.m - a.m || b.d - a.d || b.h - a.h) : []; };
+  // Everything worth telling since you left. Small moments are left out only when there is plenty of bigger news.
+  UI.awayEvents = (A) => {
+    const w = A.V.away; if (!w) return [];
+    const all = ST.T.E.filter((e) => after(e, w.from) && upto(e, w.to) && e.m >= 1), big = all.filter((e) => e.m >= 2);
+    return (big.length >= 12 ? big : all).sort((a, b) => b.m - a.m || b.d - a.d || b.h - a.h);
+  };
   // ---------- Town (home) ----------
   UI.town = (A) => {
     const T = ST.T, now = A.now(), c = ST.ymd(now.day), snap = ST.snapshot(now), mood = ST.townMood(now), wx = ST.wxNow(now);
     const speed = A.SPEEDS.find((s) => s[0] === A.S.speed) || A.SPEEDS[0];
-    let h = head('<span id="clock">' + ST.DOW[c.dow] + ' · ' + ST.MON[c.m] + ' ' + c.d + ', ' + c.y + ' · ' + ST.clock(now.hour, now.min) + '</span>', T.name, btn('speed', null, 'pill', esc(A.S.paused ? 'Paused' : speed[2]), 'Speed') + btn('go', 'search', 'rb', svg('search', 20), 'Search'));
+    let h = head('<span id="clock">' + A.clockLine(now) + '</span>', T.name, btn('speed', null, 'pill', esc(A.S.paused ? 'Paused' : speed[2]), 'Speed') + btn('go', 'search', 'rb', svg('search', 20), 'Search'));
     const yr = T.yr || {};
     h += '<div class="stats">' + btn('go', 'people', 'stat', '<span class="lbl">People</span><span class="big">' + T.live.length + '</span><span class="sub">' + (yr.b || yr.d ? (yr.b || 0) + ' born, ' + (yr.d || 0) + ' died' : 'this year: quiet') + '</span>')
       + btn(mood.why ? 'event' : 'go', mood.why ? mood.why.i : 'catch', 'stat', '<span class="lbl">Mood</span><span class="big">' + mood.word + '</span><span class="sub">' + esc(mood.why ? ST.CATS[ST.cat(mood.why)][0].toLowerCase() + ', ' + when(mood.why, now) : 'nothing much') + '</span>')
@@ -53,7 +58,6 @@
     // since you left, or today so far
     const away = A.V.away;
     let evs, label;
-    if (away) { evs = UI.awayEvents(A); label = 'Since you left · ' + UI.span(away.hrs); }
     if (away) {
       evs = UI.awayEvents(A); label = 'Since you left · ' + UI.span(away.hrs);
       h += shead(label, '<span style="display:flex;gap:14px">' + (evs.length > 4 ? btn('go', 'catch', 'link', 'See all ' + evs.length) : '') + btn('awaydone', null, 'link', 'Done') + '</span>');
@@ -249,7 +253,7 @@
     });
     const away = Object.keys(snap.where).filter((id) => snap.where[id].pl === -2).length, c = ST.ymd(now.day);
     let h = '<div class="mapwrap" id="mapwrap"><svg width="' + Math.round(MW * z) + '" height="' + Math.round(1080 * z) + '" viewBox="0 -150 ' + MW + ' 1080" role="img" aria-label="Map of ' + esc(T.name) + '">' + g + '</svg></div>';
-    h += '<div class="maptop">' + head('<span id="clock">Map · ' + ST.clock(now.hour, now.min) + ' · ' + ST.wxNow(now).text + '</span>', 'Where everyone is', btn('mz', null, 'rb' + (z < 1 ? ' on' : ''), svg('zoom', 20), 'Whole town')) + '<div class="fchips scrollx">' + [['all', 'Everyone'], ['follow', 'Following'], ['trouble', 'Having a hard time']].map((x) => btn('mf', x[0], 'fchip' + (f === x[0] ? ' on' : ''), x[1])).join('') + '</div></div>';
+    h += '<div class="maptop">' + head('<span id="clock">' + A.mapLine(now) + '</span>', 'Where everyone is', btn('mz', null, 'rb' + (z < 1 ? ' on' : ''), svg('zoom', 20), 'Whole town')) + '<div class="fchips scrollx">' + [['all', 'Everyone'], ['follow', 'Following'], ['trouble', 'Having a hard time']].map((x) => btn('mf', x[0], 'fchip' + (f === x[0] ? ' on' : ''), x[1])).join('') + '</div></div>';
     h += '<div class="maplegend"><span><i style="background:var(--soft)"></i>Going about their day</span><span><i style="background:var(--work)"></i>Having a hard time</span><span>' + away + ' working out of town</span></div>';
     return h;
   };
@@ -477,6 +481,6 @@
     h += '<p class="hint">Town seed ' + T.seed + ' · founded ' + T.founded + ' · ' + T.P.length + ' people on record · build ' + esc(A.BUILD) + '</p>';
     return h;
   };
-  UI.welcome = (A) => '<div class="welcome"><div class="eye">Small Town</div><h1>A whole town,<br>living on your phone.</h1><p>A few hundred people with jobs, grudges, secrets and families. They keep living whether you’re watching or not. Nothing is scripted, and no two towns turn out the same.</p><p>First the town needs its past. Sixty years of history get written before you arrive.</p></div><div class="askrow"><input id="tname" class="inp" value="Harlow Creek" maxlength="22" aria-label="Town name"></div>' + btn('found', null, 'wide solid', 'Found the town');
-  UI.founding = (A) => '<div class="welcome"><div class="eye">Founding ' + esc(A.V.fname || '') + '</div><div class="bigyear" id="fyear">' + (A.V.fyear || '') + '</div><div class="prog"><i id="fbar" style="width:' + (A.V.fpct || 0) + '%"></i></div><p id="fline" style="min-height:64px">' + esc(A.V.fline || 'The first families are arriving.') + '</p></div>';
+  UI.welcome = (A) => '<div class="welcome"><div class="eye">Small Town</div><h1>A whole town,<br>living on your phone.</h1><p>A few hundred people with jobs, grudges, secrets and families. They keep living whether you’re watching or not. Nothing is scripted, and no two towns turn out the same.</p><p>First the town needs its past. Sixty years of history get written before you arrive.</p>' + (A.V.brokenSave ? '<div class="note">Your saved town couldn’t be opened by this version of the app. It is kept safe on the phone, and founding a new town won’t delete it.</div>' : '') + '</div><div class="askrow"><input id="tname" class="inp" value="Harlow Creek" maxlength="22" aria-label="Town name"></div>' + btn('found', null, 'wide solid', 'Found the town') + (A.V.oldName ? btn('keepold', null, 'wide', 'Go back to ' + esc(A.V.oldName)) : '');
+  UI.founding = (A) => '<div class="welcome"><div class="eye">' + esc(A.V.feye || '') + '</div><div class="bigyear" id="fyear">' + (A.V.fyear || '') + '</div><div class="prog"><i id="fbar" style="width:' + (A.V.fpct || 0) + '%"></i></div><p id="fline" style="min-height:64px">' + esc(A.V.fline || 'The first families are arriving.') + '</p></div>';
 })(typeof window !== 'undefined' ? (window.ST = window.ST || {}) : (global.ST = global.ST || {}));

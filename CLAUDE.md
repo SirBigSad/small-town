@@ -50,6 +50,7 @@ Script order (see `src/index.html`): palettes, data, sim1, sim2, sim3, sim4, vie
 ```
 for f in src/*.js; do node --check "$f"; done
 node tests/check.js        # founds 3 towns, runs 75 years each, audits everything, save and reload
+node tests/many.js         # founds 40 towns (catches rare crashes), fixed seeds give the same towns, reopened = left running
 node tests/run.js 7        # prints one town's numbers, for balance: population, budget, shops, cases
 python3 tests/shots.py     # Playwright: every screen, the guide's buttons, both resets, page errors
 ```

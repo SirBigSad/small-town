@@ -368,12 +368,13 @@
     return say(p, t, s);
   };
   // Two people talking. Returns { lines: [{w, t}], ev, topic }. Watching it has a small effect: gossip really does pass.
-  const heard = {};
+  // What you have already listened to is kept with the town (for 30 days), so a conversation only counts once.
+  const heardList = (T) => { if (!T.heard || typeof T.heard !== 'object') T.heard = {}; const ks = Object.keys(T.heard); if (ks.length > 400) ks.forEach((k) => { if (T.heard[k] < T.day - 30) delete T.heard[k]; }); return T.heard; };
   ST.talk = (a, b, now, n) => {
     const T = ST.T, seed = now.day * 7 + (n || 0), L = [], out = { lines: L, ev: -1, topic: '' };
     let flat = false;
     const A = (t) => L.push({ w: a.id, t: say(a, t, seed + L.length, flat) }), B = (t) => L.push({ w: b.id, t: say(b, t, seed + L.length, flat) }), N = (t) => L.push({ w: -1, t: t });
-    const aa = ageAt(a), ab = ageAt(b), ra = ST.rel(a, b), key = a.id + ':' + b.id + ':' + seed, first = !heard[key]; heard[key] = 1;
+    const aa = ageAt(a), ab = ageAt(b), ra = ST.rel(a, b), key = a.id + ':' + b.id + ':' + seed, heard = heardList(T), first = !heard[key]; heard[key] = T.day;
     const fnm = (p, to) => { const k = ST.kin(to, p); return k === 'parent' ? (p.sex === 'm' ? 'Dad' : 'Mom') : k === 'grandparent' ? (p.sex === 'm' ? 'Grandpa' : 'Grandma') : p.fn; };
     if (aa < 13 || ab < 13) {
       if (aa < 13 && ab < 13) { out.topic = 'Kids'; A(opt(['Race you to the bridge.', 'My brother says there’s a ghost in the mill.', 'I can hold my breath longer than you.', 'Do you want to see something gross?'], a.id, b.id, seed)); B(opt(['No you can’t.', 'You’re lying.', 'Okay but I have to be home by supper.', 'Yes.'], b.id, a.id, seed)); }

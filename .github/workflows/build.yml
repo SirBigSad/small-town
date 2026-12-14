@@ -16,6 +16,7 @@ jobs:
         run: |
           for f in src/*.js; do node --check "$f"; done
           node tests/check.js
+          node tests/many.js
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
