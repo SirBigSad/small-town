@@ -420,10 +420,6 @@
 
   // ---------- shared memories, heirlooms ----------
   UI.sharedCard = (A, a, b) => {
-    // Someone who died more than thirty years ago keeps only a short record in the save (ST.packLight), so what they
-    // carried is no longer on record. Say so, the same whether or not the app has been closed and opened since.
-    const long = [a, b].filter((p) => p.d && ST.T.day - p.d > (ST.LONG || 1e9))[0];
-    if (long) return '<p class="hint">' + esc(long.fn) + ' died more than thirty years ago, so only a short record is kept: what ' + (long.sex === 'm' ? 'he' : 'she') + ' remembered is no longer on record.</p>';
     const sm = ST.sharedMem(a, b).slice(0, 5); if (!sm.length) return '';
     return '<div class="lbl" style="padding-top:6px">What they both still carry</div><div class="list" style="padding:0">' + sm.map((x) => btn('event', x.e.i, 'erow', '<span class="dot" style="background:var(--' + ST.cat(x.e) + ')"></span><span class="ebody"><span class="etext">' + esc(ST.text(x.e)) + '</span><span class="emeta">' + ST.year(x.e.d) + ' · ' + esc(a.fn) + ': ' + feelW(x.fa) + ' · ' + esc(b.fn) + ': ' + feelW(x.fb) + '</span></span>')).join('') + '</div>';
   };
@@ -689,21 +685,19 @@
   UI.towns = (A) => ins(towns0(A), '<div class="shead"><span class="lbl">Restore points', ST.T ? btn('go', 'health', 'wide', svg('heart', 20) + 'Town health check') : '');
   const settings3 = UI.settings;
   UI.settings = (A) => ins(settings3(A), '<button type="button" class="wide danger" data-act="reset"', btn('go', 'health', 'wide', svg('heart', 20) + 'Town health check and bug report') + btn('go', 'news', 'wide', 'What’s new in this build'));
-  // People who died long ago keep a short record in the save (ST.packLight): say so where their ties and thoughts would be.
-  const person0 = UI.person;
-  UI.person = (A) => {
-    const h = person0(A), p = ST.T && ST.T.P[A.V.arg];
-    if (!p || !p.d || ST.T.day - p.d <= (ST.LONG || 1e9) || Object.keys(p.r).length || (A.V.tab !== 'ties' && A.V.tab !== 'mind')) return h;
-    return h + '<p class="hint">' + esc(p.fn) + ' died more than thirty years ago, so only a short record is kept: who they were, their family, their work and their death, but no longer the people they knew or what they remembered.</p>';
-  };
-  UI.notesLine = () => { const T = ST.T, n = Object.keys(T.notes || {}).length, p = (T.pins || []).length; return n || p ? n + (n === 1 ? ' note, ' : ' notes, ') + p + ' pinned' : 'Yours alone'; };
+  // Only pins of events the town still has count: a pin of something since forgotten no longer shows anywhere.
+  UI.notesLine = () => { const T = ST.T, n = Object.keys(T.notes || {}).length, p = (T.pins || []).filter((i) => T.ei[i]).length; return n || p ? n + (n === 1 ? ' note, ' : ' notes, ') + p + ' pinned' : 'Yours alone'; };
 
   // ======== Comfort on the phone, second half (stage 5) ========
   // ---------- who to watch: a few people for someone new (only in a town founded in this build or later) ----------
   UI.whoCard = (A, always) => {
-    const T = ST.T, S = A.S || {}, key = T.seed + ':' + T.start;
-    if (!always && ((T.follow || []).length >= 2 || S.w2w === key || S.w2wNew !== key)) return '';
-    const ws = ST.whoToWatch(A.now(), 4); if (!ws.length) return '';
+    // The list stays the same while you are on the screen (A.V.w2w, cleared when you move to another screen), so a
+    // person you just followed stays in place showing Following, and a second tap stops following them again.
+    const T = ST.T, S = A.S || {}, V = A.V || {}, key = T.seed + ':' + T.start, vk = key + ':' + V.screen + ':' + !!always;
+    const kept = V.w2w && V.w2w.k === vk ? V.w2w.ws : null;
+    if (!always && (S.w2w === key || S.w2wNew !== key || (!kept && (T.follow || []).length >= 2))) return '';
+    const ws = (kept || ST.whoToWatch(A.now(), 4)).filter((w) => ST.here(P(w.id))); if (!kept) V.w2w = { k: vk, ws: ws };
+    if (!ws.length) return '';
     return shead('Who to watch', always ? '' : btn('w2wdone', null, 'link', 'Done')) + '<p class="hint">' + (always ? 'Each of them is in the middle of something.' : 'Each of these people is in the middle of something. Follow one and their news comes to you.') + '</p>'
       + '<div class="card tight">' + ws.map((w) => { const p = P(w.id), on = (T.follow || []).indexOf(p.id) >= 0; return '<div class="trow">' + prow(p, (w.sec ? 'Only you know: ' : '') + w.why) + btn('follow', p.id, 'pill' + (on ? ' solid' : ''), on ? 'Following' : 'Follow', (on ? 'Stop following ' : 'Follow ') + ST.full(p)) + '</div>'; }).join('') + '</div>';
   };
@@ -721,6 +715,9 @@
       + '<div class="two">' + btn('notesave', p.id, 'wide solid', 'Save') + (n ? btn('notedel', p.id, 'wide danger', 'Delete the note') : btn('closesheet', null, 'wide', 'Cancel')) + '</div>';
   };
   // In a screen's header a round star button (lit when pinned); in a list, a pill that says so.
+  // Small everyday moments (m 1) are forgotten by the town after three weeks (sim3.js), so they can't be pinned.
+  // One pinned before this rule keeps its star, so it can be unpinned.
+  UI.pinnable = (e) => !!e && (e.m > 1 || !!e.keep || (ST.T.pins || []).indexOf(e.i) >= 0);
   UI.pinBtn = (A, e, round) => { const on = (ST.T.pins || []).indexOf(e.i) >= 0, label = on ? 'Pinned. Tap to unpin' : 'Pin this to the Town screen'; return round ? btn('pin', e.i, 'rb' + (on ? ' on' : ''), svg('star', 20), label).replace('<button ', '<button aria-pressed="' + on + '" ') : btn('pin', e.i, 'pill' + (on ? ' solid' : ''), on ? 'Pinned' : 'Pin', label); };
   const pinned = (A) => { const T = ST.T, now = A.now(); return (T.pins || []).map((i) => T.ei[i]).filter((e) => e && ST.visible(e, now)); };
   UI.pinCard = (A) => {

@@ -12,6 +12,7 @@ import android.graphics.Color;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.provider.DocumentsContract;
 import android.provider.Settings;
 import android.view.HapticFeedbackConstants;
 import android.view.View;
@@ -31,6 +32,7 @@ import java.io.FileOutputStream;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
 
 /** The app's one screen: a WebView showing the Small Town screens, with a small bridge called "Native". */
 public class MainActivity extends Activity {
@@ -43,8 +45,13 @@ public class MainActivity extends Activity {
     /** What a tapped alert asked the app to open, until the page takes it. */
     private volatile String opened;
     private boolean resumed;
-    /** A town on its way to a file the player picked, and one read from a file, until the page takes it. */
+    /** A town on its way to a file the player picked, and one read from a file, until the page takes it.
+     *  The outgoing town is also kept in the cache folder, as Android may close the app while the picker is open. */
     private volatile String outgoing, incoming;
+    static final String OUTGOING = "outgoing.json";
+    /** Whether the page has loaded, and what to tell it once it has (after Android re-created the app behind the picker). */
+    private boolean ready;
+    private final ArrayList<String> later = new ArrayList<>();
 
     @SuppressLint({"SetJavaScriptEnabled", "AddJavascriptInterface"})
     @Override protected void onCreate(Bundle b) {
@@ -75,6 +82,12 @@ public class MainActivity extends Activity {
 
             @Override public WebResourceResponse shouldInterceptRequest(WebView v, WebResourceRequest r) {
                 return serve(r.getUrl());
+            }
+
+            @Override public void onPageFinished(WebView v, String url) {
+                ready = true;
+                for (String call : later) tell(call);
+                later.clear();
             }
         });
         web.loadUrl(ORIGIN + "/index.html");
@@ -119,14 +132,23 @@ public class MainActivity extends Activity {
         if (code != SAVE_FILE && code != OPEN_FILE) return;
         final Uri u = res == RESULT_OK && data != null ? data.getData() : null;
         if (code == SAVE_FILE) {
-            final String s = outgoing;
+            final String kept = outgoing;
             outgoing = null;
-            if (u == null || s == null) { tell("fileDone('cancel')"); return; }
+            final File cache = new File(getCacheDir(), OUTGOING);
+            if (u == null) { cache.delete(); tell("fileDone('cancel')"); return; }
             new Thread(() -> {
+                // After Android closed the app behind the picker, the town comes from the cache folder.
+                String s = kept;
+                if (s == null) s = readOk(cache);
+                cache.delete();
                 boolean ok = false;
-                try (OutputStream out = getContentResolver().openOutputStream(u, "wt")) {
-                    if (out != null) { out.write(s.getBytes(StandardCharsets.UTF_8)); out.flush(); ok = true; }
-                } catch (Throwable ignored) { }
+                if (s != null) {
+                    try (OutputStream out = getContentResolver().openOutputStream(u, "wt")) {
+                        if (out != null) { out.write(s.getBytes(StandardCharsets.UTF_8)); out.flush(); ok = true; }
+                    } catch (Throwable ignored) { }
+                }
+                // The picker has already made the file: don't leave an empty or half-written one behind.
+                if (!ok) try { DocumentsContract.deleteDocument(getContentResolver(), u); } catch (Throwable ignored) { }
                 final boolean done = ok;
                 runOnUiThread(() -> tell(done ? "fileDone('saved')" : "fileDone('fail')"));
             }).start();
@@ -142,15 +164,17 @@ public class MainActivity extends Activity {
                         s = new String(out.toByteArray(), StandardCharsets.UTF_8).trim();
                     }
                 } catch (Throwable ignored) { s = null; }
-                incoming = s;
-                final boolean got = s != null;
+                // Kept until the page takes it, which may be a moment later if Android re-created the app behind the picker.
+                final boolean got = s != null && !s.isEmpty();
+                incoming = got ? s : null;
                 runOnUiThread(() -> tell(got ? "fileIn()" : "fileDone('fail')"));
             }).start();
         }
     }
 
-    /** Tell the page something, if it is listening. */
+    /** Tell the page something, once it has loaded. */
     private void tell(String call) {
+        if (!ready) { later.add(call); return; }
         String f = call.substring(0, call.indexOf('('));
         if (web != null) web.evaluateJavascript("window.ST&&ST.APP&&ST.APP." + f + "&&ST.APP." + call, null);
     }
@@ -199,10 +223,12 @@ public class MainActivity extends Activity {
                 out.write(json.getBytes(StandardCharsets.UTF_8));
                 out.getFD().sync();
             }
-            if (cur.exists()) {
-                if (bak != null) { bak.delete(); cur.renameTo(bak); } else cur.delete();
+            if (bak != null && cur.exists()) { bak.delete(); cur.renameTo(bak); }
+            // Renaming over the old file replaces it in one step, so there is never a moment with no file at all.
+            if (!tmp.renameTo(cur)) {
+                cur.delete();
+                if (!tmp.renameTo(cur)) throw new IllegalStateException("could not replace the file");
             }
-            if (!tmp.renameTo(cur)) throw new IllegalStateException("could not replace the file");
             return true;
         } catch (Throwable e) {
             return false;
@@ -322,6 +348,8 @@ public class MainActivity extends Activity {
         /** Save the town to a file the player picks with the phone's own file picker. Answers through ST.APP.fileDone. */
         @JavascriptInterface public void saveFile(String title, String json) {
             outgoing = json;
+            File cache = new File(getCacheDir(), OUTGOING);
+            if (json == null || !write(cache, null, json)) cache.delete();
             runOnUiThread(() -> {
                 try {
                     Intent i = new Intent(Intent.ACTION_CREATE_DOCUMENT);
@@ -329,7 +357,7 @@ public class MainActivity extends Activity {
                     i.setType("application/json");
                     i.putExtra(Intent.EXTRA_TITLE, title);
                     startActivityForResult(i, SAVE_FILE);
-                } catch (Exception e) { outgoing = null; tell("fileDone('none')"); }
+                } catch (Exception e) { outgoing = null; new File(getCacheDir(), OUTGOING).delete(); tell("fileDone('none')"); }
             });
         }
 

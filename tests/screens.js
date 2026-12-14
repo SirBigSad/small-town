@@ -172,7 +172,7 @@ if (ST.pack() !== before2 || ST.T !== T) { fails++; console.log('FAIL planning a
     const j = 1 + (i % 13), ch = c.charAt(j), alt = ch === '7' ? '8' : '7'; if (ch !== '-' && ST.CODE.read(c.slice(0, j) + alt + c.slice(j + 1))) bad++; }
   if (bad || ST.CODE.make(-1, 20000, 2) || ST.CODE.read('hello')) { fails++; console.log('FAIL town codes: ' + bad + ' wrong'); }
 }
-// Stage 5, second half: the health check, a bug report, what's new, and the short record of the long dead.
+// Stage 5, second half: the health check, a bug report, what's new, and the lighter save of the long dead.
 { const key = T.seed + ':' + T.start + ':' + T.day;
   draw('health, not run', () => UI.health(A), () => { V.hc = null; S.err = null; });
   draw('health, running', () => UI.health(A), () => { V.hc = { key: key, busy: true, step: 'Saving and opening a copy…', rows: [[true, 'Everyone and everything adds up', 'All good.']] }; });
@@ -189,22 +189,24 @@ if (ST.pack() !== before2 || ST.T !== T) { fails++; console.log('FAIL planning a
   ['settings', 'towns'].forEach((n) => { if (UI[n](A).indexOf('data-act="go" data-arg="health"') < 0) { fails++; console.log('FAIL ' + n + ' has no way to the health check'); } });
   if (UI.settings(A).indexOf('data-arg="news"') < 0) { fails++; console.log('FAIL Settings has no What’s new'); }
   if (!/^## .+\n\n- /.test(ST.NEWS.text())) { fails++; console.log('FAIL the release notes'); }
-  // A light save: the long dead keep a short record, and their page says so.
+  // A light save: the long dead drop only what the living use, and their pages draw.
   const light = ST.packLight(), full = ST.pack(), T0 = ST.T, C0 = ST.C;
   if (light.length >= full.length) { fails++; console.log('FAIL the lighter save is not lighter'); }
-  const T2 = ST.unpack(light), old = T2.P.find((p) => p.d && T2.day - p.d > ST.LONG && p.sex);
-  if (!old || Object.keys(old.r).length || old.mem.length) { fails++; console.log('FAIL no one long dead with a short record'); }
+  const T2 = ST.unpack(light), old = T2.P.find((p) => p.d && T2.day - p.d > ST.LONG && p.sex && Object.keys(p.r).length);
+  if (!old || Object.keys(old.why).length || old.goal) { fails++; console.log('FAIL no one long dead with a lighter record'); }
   else ['now', 'life', 'ties', 'mind', 'fam'].forEach((t) => draw('long dead ' + t, () => UI.person(A), () => { V.arg = old.id; V.tab = t; }));
-  V.tab = 'ties'; if (old && !/short record/.test(UI.person(A))) { fails++; console.log('FAIL the short record is not explained'); }
   // The same screens whether or not the app was reopened: rumours and ties of the long dead, before and after a light save.
   const look = () => { const out = {}; ST.T.R.forEach((r) => { V.arg = r.i; out['rumor ' + r.i] = UI.rumor(A); });
     ST.T.live.forEach((id) => { const p = ST.P(id); Object.keys(p.r).forEach((k) => { const q = ST.P(+k); if (q && q.d && ST.T.day - q.d > ST.LONG) out['tie ' + id + ':' + k] = UI.tieSheet(A, p, q); }); });
-    [old].concat(ST.T.P.filter((p) => p.d && ST.T.day - p.d > ST.LONG && p.hbBy).slice(0, 20)).filter((p) => p).forEach((p) => { V.arg = p.id; ['now', 'life'].forEach((t) => { V.tab = t; out['person ' + p.id + ' ' + t] = UI.person(A); }); });
+    // Every tab and the obituary of everyone long dead, and the death pages and year pages that print obituaries.
+    ST.T.P.filter((p) => p.d && ST.T.day - p.d > ST.LONG).forEach((p) => { out['obit ' + p.id] = ST.obit(p); V.arg = p.id; ['now', 'life', 'ties', 'mind', 'fam'].forEach((t) => { V.tab = t; out['person ' + p.id + ' ' + t] = UI.person(A); }); });
+    ST.T.E.filter((e) => e.k === 'death').forEach((e) => { V.arg = e.i; out['event ' + e.i] = UI.event(A); });
+    ST.T.stats.forEach((s) => { V.arg = s.y; out['year ' + s.y] = UI.year(A); });
     return out; };
   ST.T = T0; ST.C = C0; const lk0 = look(); ST.unpack(light); const lk1 = look();
   const diff = Object.keys(lk0).filter((k) => lk0[k] !== lk1[k]);
   if (diff.length) { fails++; console.log('FAIL ' + diff.length + ' of ' + Object.keys(lk0).length + ' screens differ after a light save, e.g. ' + diff.slice(0, 3).join(', ')); }
-  if (!Object.keys(lk0).some((k) => /^tie/.test(k)) || !Object.keys(lk0).some((k) => /^rumor/.test(k))) { fails++; console.log('FAIL no ties to the long dead, or no rumours, to compare'); }
+  if (!Object.keys(lk0).some((k) => /^tie/.test(k)) || !Object.keys(lk0).some((k) => /^rumor/.test(k)) || !Object.keys(lk0).some((k) => /^obit/.test(k) && /feud with/.test(lk0[k]))) { fails++; console.log('FAIL no ties to the long dead, rumours or a long-dead feud to compare'); }
   const oldR = T0.R.find((r) => r.dead && T0.day - r.born > 3650);
   if (oldR) { V.arg = oldR.i; if (!/died down long ago/.test(UI.rumor(A))) { fails++; console.log('FAIL old talk doesn’t say who heard it is no longer kept'); } }
   ST.T = T0; ST.C = C0;
@@ -215,6 +217,11 @@ if (ST.pack() !== before2 || ST.T !== T) { fails++; console.log('FAIL planning a
   draw('map ringed', () => UI.map(A), () => { V.mz = 1; V.mhi = { i: diner.i, who: adult.fn }; });
   draw('map whole town, ringed', () => UI.map(A), () => { V.mz = 0.5; V.mhi = { i: cem.i, who: null }; });
   if (UI.map(A).indexOf('Tap a block to zoom in') < 0) { fails++; console.log('FAIL the whole-town map does not say a tap zooms in'); }
+  // A person shown on the map is followed as they move: the ring and their name are where they are now.
+  { const sn = ST.snapshot(now()), pid = T.live.find((id) => sn.where[id] && sn.where[id].pl >= 0 && sn.where[id].pl !== diner.i), at = T.L[sn.where[pid].pl];
+    V.mz = 1; V.mhi = { i: diner.i, who: 'Zebedee', id: pid }; const h = UI.map(A);
+    if (h.indexOf('class="mhi" x="' + (at.x - 5) + '" y="' + (at.y - 5) + '"') < 0 || h.indexOf('>Zebedee<') < 0) { fails++; console.log('FAIL the map ring does not follow the person'); }
+    V.mhi = { i: diner.i, who: 'Zebedee', id: (gone || dead || {}).id }; if (V.mhi.id != null && UI.map(A).indexOf('>Zebedee<') >= 0) { fails++; console.log('FAIL the map names someone who is not on it'); } }
   V.mz = 1; V.mhi = null;
   [0, 80, 400].forEach((m) => {
     V.more = m || null;
@@ -262,6 +269,12 @@ if (ST.pack() !== before2 || ST.T !== T) { fails++; console.log('FAIL planning a
   S.w2wNew = T.seed + ':' + T.start;
   draw('town, who to watch', () => UI.town(A)); if (UI.town(A).indexOf('Who to watch') < 0) { fails++; console.log('FAIL the Town screen has no Who to watch for a new player'); }
   S.w2w = T.seed + ':' + T.start; if (UI.town(A).indexOf('Who to watch') >= 0) { fails++; console.log('FAIL Done does not put Who to watch away'); } delete S.w2w;
+  // Who to watch stays put while you are on the screen: the row you followed says Following, and can be tapped again.
+  { V.screen = 'town'; V.w2w = null; T.follow = []; const ids = (h) => (h.match(/data-act="follow" data-arg="(\d+)"/g) || []).map((x) => +x.replace(/\D/g, ''));
+    const i0 = ids(UI.whoCard(A)); T.follow = [i0[0]]; const h1 = UI.whoCard(A); T.follow = [i0[1], i0[0]]; const h2 = UI.whoCard(A);
+    if (JSON.stringify(ids(h1)) !== JSON.stringify(i0) || JSON.stringify(ids(h2)) !== JSON.stringify(i0) || (h2.match(/>Following</g) || []).length !== 2) { fails++; console.log('FAIL Who to watch moves under your finger after a follow'); }
+    V.w2w = null; if (UI.whoCard(A)) { fails++; console.log('FAIL Who to watch still shows on the next visit after two follows'); }
+    V.screen = null; V.w2w = null; }
   T.follow = fol0; delete S.w2wNew;
   // A trait or circle word matches only at the start of a word: a short name is not swamped, and 'religious' is not 'Not religious'.
   ['ed', 'al', 'dee'].forEach((q) => { const r = ST.search(q, now(), 200), w = r.people.filter((p) => r.why[p.id] && !/^Known as /.test(r.why[p.id])); if (w.length) { fails++; console.log('FAIL "' + q + '" finds ' + w.length + ' people by ' + r.why[w[0].id]); } });
@@ -276,6 +289,10 @@ if (ST.pack() !== before2 || ST.T !== T) { fails++; console.log('FAIL planning a
   V.arg = adult.id; V.tab = 'now'; if (UI.person(A).indexOf('&lt;Ruth&gt;') < 0 || UI.town(A).indexOf('Pinned') < 0) { fails++; console.log('FAIL the note or the pins do not show'); }
   if (ST.search('owes <ruth>', now()).people.indexOf(adult) < 0) { fails++; console.log('FAIL search does not find your note'); }
   draw('more with notes', () => UI.more(A));
+  if (UI.notesLine() !== '2 notes, ' + ev1.length + ' pinned') { fails++; console.log('FAIL the More tile counts pins of events the town forgot: ' + UI.notesLine()); }
+  // Small everyday moments are forgotten after three weeks, so they have no Pin star; bigger ones do.
+  { const small = T.E.filter((e) => e.m === 1 && ST.visible(e, now())).pop(), big = ev1[0], star = (e) => { V.arg = e.i; return /data-act="pin"/.test(UI.event(A)); };
+    if (!small || star(small) || !star(big)) { fails++; console.log('FAIL the Pin star on small and big moments'); } }
   delete T.notes; delete T.pins;
   if (ST.pack() !== before6) { fails++; console.log('FAIL the stage 5 second-half screens changed the town'); }
 }

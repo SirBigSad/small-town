@@ -128,6 +128,9 @@ const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) fails++
   const gch = await ev(() => ST.GUIDE.findIndex((c) => c[0] === 'The map and places'));
   await act('wheel', 'more'); await act('go', 'guide'); await act('guide2', gch);
   await ev(() => { document.querySelector('#screen').scrollTop = 200; }); const gy = await ev(() => document.querySelector('#screen').scrollTop);
+  await ev(() => { window.__hidden = true; document.dispatchEvent(new Event('visibilitychange')); window.__hidden = false; });
+  ok(await ev(([n, y]) => { const g = JSON.parse(localStorage.getItem('smalltown.settings')).gat; return g && g[0] === n && Math.abs(g[1] - y) < 3; }, [gch, gy]), 'leaving the app mid-chapter keeps the spot in the guide');
+  await ev(() => document.dispatchEvent(new Event('visibilitychange')));
   await act('wheel', 'town'); await act('person', who);
   await pg.click('#screen .head .q'); ok(await ev(() => ST.APP.V.screen === 'guide' && ST.GUIDE[ST.APP.V.arg][0] === 'One person, in full'), 'the "?" on a person opens the guide’s chapter about people');
   await ev(() => { document.querySelector('#screen').scrollTop = 400; });
@@ -176,7 +179,12 @@ const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) fails++
   await act('wheel', 'map'); await ev(() => { ST.APP.S.speed = 43200; ST.APP.S.paused = false; window.__mw = document.querySelector('#mapwrap'); window.__mw.scrollLeft = 123; window.__cd = ST.APP.calm.draws; window.__d = ST.T.day; });
   await wait(9000);
   ok(await ev(() => ST.T.day > window.__d + 2 && ST.APP.calm.draws > window.__cd && document.querySelector('#mapwrap') === window.__mw && window.__mw.scrollLeft === 123), 'at a month a minute the map updates in place (' + await ev(() => (ST.T.day - window.__d) + ' days, ' + (ST.APP.calm.draws - window.__cd) + ' calm redraws') + ')');
-  await ev(() => { ST.APP.S.speed = 1; }); await act('wheel', 'town');
+  // A calm redraw that has to replace parts of the Town screen keeps a sideways row of chips where it was.
+  await ev(() => { ST.T.follow = ST.T.live.slice(0, 12); ST.APP.S.speed = 43200; }); await act('wheel', 'town'); await wait(300);
+  const sx = await ev(() => { const r = [...document.querySelectorAll('#screen .scrollx')].sort((a, b) => (b.scrollWidth - b.clientWidth) - (a.scrollWidth - a.clientWidth))[0]; if (!r || r.scrollWidth - r.clientWidth < 150) return null; r.scrollLeft = 150; window.__sx = r.scrollLeft; window.__cd = ST.APP.calm.draws; window.__np = document.querySelector('#screen').children.length; ST.T.pins = [ST.T.E.filter((e) => e.m >= 3 && ST.visible(e, ST.APP.now())).pop().i]; return window.__sx; });
+  if (sx != null) { await wait(6000); ok(await ev(() => { const r = [...document.querySelectorAll('#screen .scrollx')].find((e) => e.scrollLeft > 0); return ST.APP.calm.draws > window.__cd && document.querySelector('#screen').children.length !== window.__np && r && Math.abs(r.scrollLeft - window.__sx) < 2; }), 'a calm redraw keeps a row of chips scrolled where it was'); }
+  else ok(false, 'no sideways row of chips on the Town screen to scroll');
+  await ev(() => { ST.APP.S.speed = 1; ST.T.follow = window.__fol; delete ST.T.pins; }); await act('wheel', 'town');
 
   // A failed save is reported.
   await ev(() => { Native.fail = true; }); await away(1000);
@@ -320,7 +328,7 @@ const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) fails++
   const same = await ev(() => { const a = JSON.parse(ST.pack()), b = JSON.parse(Native.files.first); delete a.app; delete a.min; delete b.min; delete a.heard; delete a.follow; delete b.follow; delete a.notes; return JSON.stringify(a) === JSON.stringify(b); });
   ok(same, 'and the town is exactly the kept copy');
 
-  // The lighter save: people long dead keep a short record, and the town opened from it is the same town.
+  // The lighter save: people long dead drop what only the living use, and the town opened from it is the same town.
   await ev(() => { window.__hidden = true; document.dispatchEvent(new Event('visibilitychange')); window.__hidden = false; });
   ok(await ev(() => { const a = JSON.parse(Native.files.town), b = JSON.parse(ST.packLight()); delete a.app; delete b.app; return JSON.stringify(a) === JSON.stringify(b) && Native.files.town.length < ST.pack().length; }), 'the app saves the lighter save');
   // The town health check: the self-check, the save, and Rewind on this build. The town is untouched.
@@ -386,6 +394,7 @@ const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) fails++
   await act('go', 'code'); await pg.fill('#tcode', 'ABCD-EFGH-JKMN'); await act('codego');
   ok(/isn’t right/.test(await toast()) && await ev(() => ST.APP.V.screen === 'code'), 'a mistyped code is caught');
   await pg.fill('#tcode', code.toLowerCase().replace(/-/g, ' ')); await pg.fill('#tname', orig.name); await act('codego');
+  ok(await ev(() => ST.APP.V.busy && !!ST.APP.S.keptId && ST.APP.kept().towns.some((e) => e.id === ST.APP.S.keptId)), 'founding from a code remembers which kept town is the one still in the main save');
   await pg.waitForFunction(() => ST.APP.V.screen === 'town' && !ST.APP.V.busy, null, { timeout: 180000 });
   ok(strip(await ev(() => ST.pack())) === strip(firstCopy), 'a town founded from the code is exactly the same town on its first day');
   k = await keptNow(); ok(k.towns.length === 1 && k.towns[0].day === orig.day, 'and the town you had is kept in Your towns');
@@ -430,6 +439,22 @@ const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) fails++
   await act('noroom'); ok(await ev(() => ST.APP.V.screen === 'welcome' && !ST.T), 'Go ahead anyway goes on');
   await ev(() => { Native.fail = false; }); await act('keepold'); await wait(500);
   ok(await ev(() => !!ST.T && ST.APP.V.screen === 'town'), 'and Go back still brings a town back');
+  // With no room, going back to a restore point asks first too, and a health check of the old town is let go.
+  { const pt = await ev(() => ST.APP.kept().pts[1]); await ev(() => { window.__T = ST.T; ST.stepDay(); Native.fail = true; ST.APP.V.hc = { key: 'x', T: ST.T, busy: true, rows: [[true, 'old']] }; });
+    await act('ptgo2', pt.id);
+    ok(/No room for a restore point/.test(await ev(() => document.querySelector('#sheet').innerText)) && await ev(() => ST.T === window.__T), 'no room: going back to a restore point asks before replacing the town');
+    await ev(() => { Native.fail = false; }); await act('noroom'); await wait(300);
+    ok(await ev((e) => ST.T.day === e.day && ST.APP.V.hc === null && !/Health check/.test(ST.APP.report()), pt), 'Go ahead anyway goes back, and the old town’s health check is dropped'); }
+  // A list of kept things that couldn't be written: nothing kept is lost, and the new copy isn't left behind.
+  { const before = await ev(() => { window.__kp = Native.keepPut; Native.keepPut = function (n, j) { return n === 'index' ? 'fail' : window.__kp.call(this, n, j); }; return JSON.stringify({ k: Object.keys(Native.keep).sort(), i: Native.keep.index }); });
+    const r = await ev(() => { for (let i = 0; i < 10; i++) ST.stepDay(); return ST.APP.point('Index test'); });
+    const after = await ev(() => { Native.keepPut = window.__kp; return JSON.stringify({ k: Object.keys(Native.keep).sort(), i: Native.keep.index }); });
+    ok(r === false && after === before && await ev(() => !ST.APP.kept().pts.some((e) => e.why === 'Index test')), 'a list that can’t be written: the restore point is undone and nothing else changes');
+    // The list itself lost (a failed write makes the app read it again from the phone): nothing kept is swept away.
+    const n0 = await ev(() => { window.__ix = Native.keep.index; Native.keepPut = function (n, j) { return n === 'index' ? 'fail' : window.__kp.call(this, n, j); }; ST.stepDay(); ST.APP.point('y'); Native.keepPut = window.__kp; delete Native.keep.index; ST.stepDay(); ST.APP.point('After a lost list'); return Object.keys(window.__kp ? Native.keep : {}).length; });
+    ok(await ev(() => JSON.parse(Native.keep.index).orph === 1 && JSON.parse(window.__ix).pts.concat(JSON.parse(window.__ix).towns).every((e) => !!Native.keep[e.id])), 'a lost list: everything kept stays on the phone (' + n0 + ' files)');
+    // Put the real list back for the checks below (a failed write makes the app read it again).
+    await ev(() => { Native.keepPut = function (n, j) { return n === 'index' ? 'fail' : window.__kp.call(this, n, j); }; ST.stepDay(); ST.APP.point('x'); Native.keepPut = window.__kp; Native.keep.index = window.__ix; }); }
   // Dates of restore points and kept towns on the welcome screen, with no town open, are the town's own dates.
   const want = await ev(() => ST.APP.kept().pts.map((e) => e.name + ' as it was on ' + ST.dateStr(e.day)));
   await act('keepnew2'); await act('go', 'towns'); const seen = await screenText();

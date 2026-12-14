@@ -286,10 +286,12 @@
       g += '</g>';
     });
     // "Show on the map" and a tap on the whole-town map ring the place, with the person's name over it.
-    const hi = V.mhi && T.L[V.mhi.i];
+    // A person is followed as they move about; once they can't be seen on the map, only the place they were is ringed.
+    const mw = V.mhi && V.mhi.id != null ? snap.where[V.mhi.id] : null, mon = mw && mw.pl >= 0 && T.L[mw.pl];
+    const hi = V.mhi && (mon || T.L[V.mhi.i]);
     if (hi) {
       g += '<rect class="mhi" x="' + (hi.x - 5) + '" y="' + (hi.y - 5) + '" width="' + (hi.w + 10) + '" height="' + (hi.h + 10) + '" rx="12" fill="none" stroke="var(--acc)" stroke-width="2.5"/>';
-      if (V.mhi.who) { const tw = V.mhi.who.length * 6.5 + 16, cx = hi.x + hi.w / 2; g += '<rect x="' + (cx - tw / 2) + '" y="' + (hi.y - 27) + '" width="' + tw + '" height="18" rx="9" fill="var(--acc)"/><text class="mhit" x="' + cx + '" y="' + (hi.y - 14.5) + '" text-anchor="middle">' + esc(V.mhi.who) + '</text>'; }
+      if (V.mhi.who && (V.mhi.id == null || mon)) { const tw = V.mhi.who.length * 6.5 + 16, cx = hi.x + hi.w / 2; g += '<rect x="' + (cx - tw / 2) + '" y="' + (hi.y - 27) + '" width="' + tw + '" height="18" rx="9" fill="var(--acc)"/><text class="mhit" x="' + cx + '" y="' + (hi.y - 14.5) + '" text-anchor="middle">' + esc(V.mhi.who) + '</text>'; }
     }
     const away = Object.keys(snap.where).filter((id) => snap.where[id].pl === -2).length, c = ST.ymd(now.day);
     let h = '<div class="mapwrap" id="mapwrap"><svg' + (z < 1 ? ' class="zoomed"' : '') + ' width="' + Math.round(MW * z) + '" height="' + Math.round(1080 * z) + '" viewBox="0 -150 ' + MW + ' 1080" role="img" aria-label="Map of ' + esc(T.name) + '">' + g + '</svg></div>';
@@ -408,7 +410,7 @@
   // ---------- One event, why it happened and what it led to ----------
   UI.event = (A) => {
     const T = ST.T, now = A.now(), e = T.ei[+A.V.arg]; if (!e) return head('Event', 'Forgotten', null, true) + '<div class="note">This was small enough that the town has already forgotten it.</div>';
-    let h = head('<span style="color:' + catCol(e) + '">' + ST.CATS[ST.cat(e)][0] + '</span> · ' + ST.dateStr(e.d, true) + ' · ' + ST.clock(e.h), 'What happened', UI.pinBtn(A, e, true), true);
+    let h = head('<span style="color:' + catCol(e) + '">' + ST.CATS[ST.cat(e)][0] + '</span> · ' + ST.dateStr(e.d, true) + ' · ' + ST.clock(e.h), 'What happened', UI.pinnable(e) ? UI.pinBtn(A, e, true) : '', true);
     h += '<div class="bigtext">' + textL(e) + '</div>';
     if (ST.isSecret(e)) h += '<div class="note">' + svg('lock', 16) + ' Only you and the people involved know this. It isn’t in the paper.</div>';
     const ppl = e.w.map(P).filter((p) => p);
