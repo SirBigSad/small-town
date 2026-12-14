@@ -286,20 +286,25 @@
     // Going deaf: conversations slip away, and the house gets quieter.
     if (X.hasCond(p, 'ears')) p.n[2] = Math.max(0, p.n[2] - 2 * WK);
   }
+  const close = (p) => { let n = 0; for (const k in p.r) if (p.r[k][0] > 40 && here(ST.T.P[+k])) n++; return n; };
+  const tight = (h) => { if (h.sav > 12000) return false; const m = X.hhMoney(h, ST.C.day); return m.inc < m.out && h.sav < m.out * 6; };
   // Low needs bars push people to do something about them.
   const GK = Object.keys(D.GROUPS);
   function needs(p, a) {
     const T = ST.T, n = p.n, h = HH(p);
-    if (n[2] < 60 && !p.low && chw(0.04)) {
-      // Lonely: turn up somewhere people gather, or call someone.
+    // Lonely: the company bar is low, or they live alone with hardly anyone close. Turn up somewhere people gather, or call someone.
+    if (!p.low && (n[2] < 60 ? chw(0.04) : h && h.m.length === 1 && a >= 25 && chw(0.02) && close(p) < 2)) {
       let joined = false;
       for (let i = 0; i < GK.length && !joined; i++) { const k = GK[i], d = D.GROUPS[k], g = X.group(k); if (g && k !== 'league' && g.m.length < d.max && g.m.indexOf(p.id) < 0 && d.ok(p, a) && (d.home || gplace(g) >= 0)) { joinG(g, p); joined = true; mom([p.id], '{0} has been lonely. Lately ' + (p.sex === 'm' ? 'he' : 'she') + ' turns up at ' + d.n + '.', 'town'); } }
       if (!joined) { let f = null, fv = 10; for (const k in p.r) { const o = T.P[+k]; if (p.r[k][0] > fv && here(o) && o.hh !== p.hh) { fv = p.r[k][0]; f = o; } } if (f) { ST.bump(p, f, 3, 2); n[2] = Math.min(100, n[2] + 15); f.n[2] = Math.min(100, f.n[2] + 5); mom([p.id, f.id], '{0} called {1f} just to talk. They were on the phone an hour.', 'family'); } }
     }
-    if (n[3] < 40 && (p.st === 'jobless' || p.st === 'retired' || p.st === 'home') && chw(0.03)) {
-      // Adrift: something to do with the days. A new hobby, or the coffee crowd.
-      const have = Object.keys(p.hb).length;
-      if (have < 4) { const k = HK[Math.floor(rnd() * HK.length)]; if (!p.hb[k]) { p.hb[k] = 8; n[3] = Math.min(100, n[3] + 12); mom([p.id], '{0} took up ' + D.HOBBY[k].toLowerCase() + ' to have something to do with ' + his(p) + ' hands.', 'town'); } }
+    // Adrift: the purpose bar is low, or retired with nothing at all to fill the days. Something to do: a new hobby.
+    const have = Object.keys(p.hb).length;
+    if ((n[3] < 40 || (p.st === 'retired' && !have)) && (p.st === 'jobless' || p.st === 'retired' || p.st === 'home') && chw(0.03)) {
+      // Nothing a body can no longer do: no hand work with arthritis, no bowling on bad knees or a bad back.
+      const stiff = X.hasCond(p, 'arth') || X.hasCond(p, 'hand'), sore = X.hasCond(p, 'knees') || X.hasCond(p, 'back');
+      const can = have < 4 ? HK.filter((k) => !p.hb[k] && !(stiff && HANDS[k]) && !(sore && k === 'bowl')) : [];
+      if (can.length) { const k = can[Math.floor(rnd() * can.length)]; p.hb[k] = 8; n[3] = Math.min(100, n[3] + 12); mom([p.id], '{0} took up ' + D.HOBBY[k].toLowerCase() + (HANDS[k] ? ' to have something to do with ' + his(p) + ' hands.' : ' to fill the days.'), 'town'); }
     }
     if (n[0] < 40 && p.job && chw(0.02)) {
       // Worn out: it shows at work.
@@ -308,10 +313,10 @@
       mom([p.id], '{0} nodded off at work again.', 'work', { p: pl.i });
     }
     if (n[4] < 45 && p.job && a >= 57 && chw(0.008)) retireEarly(p, '{0}’s health isn’t what it was. The doctor said to slow down.');
-    if (n[1] < 30 && h && h.hl && h.hl.length && h.m[0] === p.id && chw(0.006)) {
-      // Broke: something that mattered goes to a dealer from Milford.
+    // Broke, or money going out faster than it comes in with little put by: something that mattered goes to a dealer from Milford.
+    if (h && h.hl && h.hl.length && h.m[0] === p.id && (n[1] < 30 || h.why.broke != null || tight(h)) && chw(0.006)) {
       const t = h.hl.shift(), amt = 300 + ri(8) * 100; h.sav += amt;
-      const e = ev('moment', [p.id], { m: 1, h: 15, x: { t: '{0} sold ' + t.n + ' to a dealer from Milford.', c: 'money' }, c: [h.why.broke] });
+      const e = ev('moment', [p.id], { m: 1, h: 15, x: { t: '{0} sold ' + t.n + ' to a dealer from Milford.', c: 'money' }, c: [h.why.broke].concat(h.m.map((id) => why(P(id), 'jobless')), h.m.map((id) => why(P(id), 'drinking'))) });
       p.kids.map(P).forEach((k) => { if (here(k) && k.t[TR.trad] > 50) { ST.bump1(k, p, -6, -3); ST.mem(k, e, -1); } });
     }
   }
@@ -560,12 +565,14 @@
       outCase(c);
       // Cleared: out of jail if still inside, and the name is given back either way.
       if (!def.d) {
+        const gone = def.aw && !def.jail && def.awWhy === 'gone after jail';
         if (def.jail) ST.release({ p: def.id, ev: e });
-        def.rep = clamp(def.rep + 35, -100, 100); ST.mem(def, e, 2);
+        // ev() filed the confession as a bad memory for everyone named in it. For the one it clears, it is a good one.
+        def.rep = clamp(def.rep + 35, -100, 100); const dm = (def.mem || []).find((x) => x[0] === e); if (dm) dm[1] = 2; else ST.mem(def, e, 2);
         (c.jury || []).map(P).forEach((j) => { if (j && here(j)) ST.bump1(def, j, -6, -8); });
         if (c.v >= 0 && here(P(c.v))) { const v = P(c.v); ST.bump1(v, def, 10, 10); ST.bump1(v, cu, -30, -40); v.why['grudge' + cu.id] = e; }
         // Someone who left town after jail may come home now that the paper has cleared them.
-        if (def.aw && !def.jail && def.awWhy === 'gone after jail' && ch(0.35)) ST.comeBack(def, 'home', [e]);
+        if (gone && def.aw && ch(0.35)) ST.comeBack(def, 'home', [e]);
       }
       (c.jury || []).map(P).forEach((j) => { if (j && !j.d) ST.mem(j, e, -2); });
     });
@@ -688,14 +695,18 @@
     T.W.forEach((w) => { if (!w.st && (w.k === 'sober' || w.k === 'keep' || w.k === 'vote') && !here(P(w.a))) { w.st = 3; w.rd = C.day; } });
     T.W.forEach((w) => { if (!w.st && w.k === 'sober' && C.day > w.due) { w.st = 1; w.rd = C.day; const b = P(w.b); if (b && here(b)) mom([b.id, w.a], '{0} stopped checking the cupboards. {1f} has kept ' + his(P(w.a)) + ' word.', 'family', { s: 1 }); } });
   };
-  // Prison: after twenty years a lifer comes up for parole, and old men die inside.
+  // Prison: after twenty years a lifer comes up for parole. Inside, people die at about the rate they would outside,
+  // a little sooner (the weekly health roll skips anyone away from town, so this is the only way it happens).
   function prison() {
     const T = ST.T, C = ST.C;
     T.P.forEach((p) => {
       if (p.d || !p.jail) return;
       const a = age(p), yrs = (C.day - p.aw) / 365;
-      if (a > 60 && ch(0.012 * (a - 58))) ST.die(p, pick(['a heart attack in the state prison', 'a stroke in the state prison', 'a long illness in the prison infirmary']), [p.awEv]);
-      else if (yrs >= 20 && ch(0.2)) ST.release({ p: p.id, ev: p.awEv });
+      if (a >= 40 && ch(Math.min(0.5, 0.0007 * Math.exp(0.088 * (a - 30)) * X.risk(p)))) ST.die(p, pick(['a heart attack in the state prison', 'a stroke in the state prison', 'a long illness in the prison infirmary']), [p.awEv]);
+      else if (yrs >= 20 && ch(0.2)) {
+        const e = ev('moment', [p.id], { m: 2, h: 10, x: { t: '{0} was paroled after ' + Math.round(yrs) + ' years in the state prison.', c: 'town' }, c: [p.awEv] });
+        ST.release({ p: p.id, ev: e });
+      }
     });
   }
   X.yearly = () => { const T = ST.T, day = ST.C.day; budgetYear(); prison(); streets(); expand(); lore(); neighbor(); conscience(); T.W = T.W.filter((w) => !((w.k === 'home' && w.st && day - w.d > 500) || (w.st === 3 && day - w.d > 900))); };

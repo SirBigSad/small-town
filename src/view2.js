@@ -100,12 +100,26 @@
     // two people short on kindness, very different temperaments, or a tense house they share.
     const r = a.r[b.id];
     if (r && r[0] < -18 && !r[4] && a.why['grudge' + b.id] == null && b.why['grudge' + a.id] == null && ca.bully !== b.id && cb.bully !== a.id && !argued && !(T.D || []).some((d) => d.bad && ((d.a === a.id && d.b === b.id) || (d.a === b.id && d.b === a.id))) && !ST.knows(a).some((k) => !k.own && k.r.v[k.ver].w.indexOf(b.id) >= 0)) {
-      const TR = D.TR, ka = a.t[TR.kind], kb = b.t[TR.kind], hh = a.hh === b.hh && a.hh >= 0 ? HH(a) : null, sharp = ka <= kb ? a : b, other = sharp === a ? b : a;
-      add(hh && hh.ten > 35 ? 'Nothing big ever happened. Living under one roof in a house that tense, they wear on each other every day.'
-        : ka + kb < 80 ? 'Nothing big ever happened between them. Neither has much give, and it was a hundred small things.'
-        : ka + kb < 92 ? 'Nothing big ever happened. ' + sharp.fn + ' has a sharp way with people, and ' + other.fn + (now.day - r[2] > 730 ? ' has had years of it.' : ' has had enough of it.')
-        : Math.abs(a.t[TR.soc] - b.t[TR.soc]) > 40 ? 'Nothing big ever happened. ' + (a.t[TR.soc] > b.t[TR.soc] ? A + ' is loud and ' + B + ' is quiet' : B + ' is loud and ' + A + ' is quiet') + ', and they grate on each other.'
-        : 'Nothing big ever happened between them. A hundred small things did.');
+      const both = (e) => e && e.w.indexOf(a.id) >= 0 && e.w.indexOf(b.id) >= 0;
+      // A marriage that went cold, or ended, is its own reason: say that rather than "nothing big".
+      const cold = [a.why.cold, b.why.cold].map((i) => (i != null ? T.ei[i] : null)).find(both);
+      let dv = null; if (a.ex.indexOf(b.id) >= 0 || b.ex.indexOf(a.id) >= 0) for (let i = T.E.length - 1; i >= 0; i--) { const e = T.E[i]; if (e.k === 'divorce' && both(e)) { dv = e; break; } }
+      const cut = (a.will && a.will.c.indexOf(b.id) >= 0) || (b.will && b.will.c.indexOf(a.id) >= 0);
+      if (dv) add('It never mended after the divorce in ' + ST.year(dv.d) + '.', dv.i);
+      else if (a.ex.indexOf(b.id) >= 0 || b.ex.indexOf(a.id) >= 0) add('It never mended after the divorce.');
+      else if (cold && a.sp === b.id) add('What wore it down: ' + ST.text(cold, F), cold.i);
+      else if (cold) add('Their marriage had gone cold by ' + ST.year(cold.d) + '.', cold.i);
+      else if (!cut) {
+        // Said in the past tense once one of them is dead or gone.
+        const past = a.d || b.d || a.aw || b.aw;
+        const TR = D.TR, ka = a.t[TR.kind], kb = b.t[TR.kind], hh = !past && a.hh === b.hh && a.hh >= 0 ? HH(a) : null, sharp = ka <= kb ? a : b, other = sharp === a ? b : a;
+        const loud = a.t[TR.soc] > b.t[TR.soc] ? [A, B] : [B, A];
+        add(hh && hh.ten > 35 ? 'Nothing big ever happened. Living under one roof in a house that tense, they wear on each other every day.'
+          : ka + kb < 80 ? 'Nothing big ever happened between them. Neither ' + (past ? 'had' : 'has') + ' much give, and it was a hundred small things.'
+          : ka + kb < 92 ? 'Nothing big ever happened. ' + sharp.fn + (past ? ' had' : ' has') + ' a sharp way with people, and ' + other.fn + (past ? ' had had enough of it.' : now.day - r[2] > 730 ? ' has had years of it.' : ' has had enough of it.')
+          : Math.abs(a.t[TR.soc] - b.t[TR.soc]) > 40 ? 'Nothing big ever happened. ' + loud[0] + (past ? ' was loud and ' : ' is loud and ') + loud[1] + (past ? ' was quiet, and they grated on each other.' : ' is quiet, and they grate on each other.')
+          : 'Nothing big ever happened between them. A hundred small things did.');
+      }
     }
   };
 

@@ -569,7 +569,7 @@
     const old = p.hh1 != null ? T.H[p.hh1] : null, sp = p.sp >= 0 ? P(p.sp) : null;
     p.jail = 0;
     if (old && !old.gone && (!sp || ST.aff(sp, p) > -30)) { p.aw = 0; ST.joinHH(p, old); p.st = 'jobless'; p.jl = ST.C.day; ev('released', [p.id], { m: 2, c: [t.ev] }); ST.relive(); }
-    else { p.awWhy = 'gone after jail'; }
+    else { p.aw = ST.C.day; p.awWhy = 'gone after jail'; p.awEv = ev('left', [p.id], { m: 2, h: 10, c: [t.ev], x: { why: 'gone after jail', yrs: 0 } }); } // nothing to come home to: out, and gone
   };
 
   // ---------- health ----------
