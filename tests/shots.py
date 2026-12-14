@@ -1,0 +1,78 @@
+# Screenshots of every screen in a freshly founded town. Run from the repo: python3 tests/shots.py
+import subprocess, sys, time, os
+from playwright.sync_api import sync_playwright
+
+root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+out = os.path.join(root, 'tests', 'shots'); os.makedirs(out, exist_ok=True)
+for f in os.listdir(out): os.remove(os.path.join(out, f))
+srv = subprocess.Popen([sys.executable, '-m', 'http.server', '8767', '--bind', '127.0.0.1'], cwd=os.path.join(root, 'src'), stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+time.sleep(0.8)
+errors = []
+ACT = "([a, b]) => { const el = document.createElement('button'); el.dataset.act = a; if (b != null) el.dataset.arg = b; el.style.display = 'none'; document.body.appendChild(el); el.click(); el.remove(); }"
+try:
+    with sync_playwright() as p:
+        br = p.chromium.launch()
+        pg = br.new_page(viewport={'width': 390, 'height': 844}, device_scale_factor=2)
+        pg.on('pageerror', lambda e: errors.append(str(e)))
+        pg.on('console', lambda m: m.type == 'error' and 'Failed to load resource' not in m.text and errors.append(m.text))
+        pg.goto('http://127.0.0.1:8767/index.html'); pg.wait_for_timeout(500)
+        n = [0]
+        def shot(name, full=False):
+            pg.wait_for_timeout(450); n[0] += 1
+            pg.screenshot(path=f'{out}/{n[0]:02d}-{name}.png')
+            if full:
+                h = pg.evaluate("document.querySelector('#screen').scrollHeight")
+                if h > 900:
+                    pg.set_viewport_size({'width': 390, 'height': min(h, 3200)}); pg.wait_for_timeout(250)
+                    pg.screenshot(path=f'{out}/{n[0]:02d}-{name}-long.png'); pg.set_viewport_size({'width': 390, 'height': 844})
+        def act(a, b=None): pg.evaluate(ACT, [a, b]); pg.wait_for_timeout(120)
+        shot('welcome')
+        pg.click('[data-act="found"]'); pg.wait_for_timeout(1500); shot('founding')
+        pg.wait_for_function("window.ST && ST.APP && ST.APP.V.screen === 'town'", timeout=120000)
+        t0 = time.time(); shot('town', True)
+        ids = pg.evaluate("""() => { const T = ST.T, now = ST.APP.now(), P = ST.P, live = T.live.map(P);
+          const adult = live.filter((p) => ST.age(p, T.day) > 30 && p.sp >= 0 && p.kids.length && Object.keys(p.r).length > 8).sort((a, b) => (b.mem || []).length - (a.mem || []).length)[0];
+          const secret = live.find((p) => ST.knows(p).some((k) => k.own)) || adult;
+          const ev = T.E.filter((e) => e.m >= 3 && ST.chain(e).length >= 3 && ST.effects(e).length).pop() || T.E.filter((e) => ST.chain(e).length >= 2).pop();
+          const snap = ST.snapshot(now); const busy = Object.keys(snap.at).filter((k) => +k >= 0 && snap.at[k].length >= 3 && T.L[k].biz).sort((a, b) => snap.at[b].length - snap.at[a].length)[0];
+          const k = (x) => { const l = T.L.find((y) => y.k === x); return l ? l.i : null; }; const dead = T.P.filter((p) => p.d && p.bur && p.kids.length).pop();
+          return { adult: adult.id, secret: secret.id, ev: ev.i, busy: busy, mill: T.millId, hall: k('hall'), school: k('school'), cem: k('cemetery'), diner: k('diner'), home: T.H[adult.hh].pl, hh: adult.hh, ln: adult.bn, dead: dead.id, year: T.stats[30].y, vote: (T.E.filter((e) => e.k === 'vote').pop() || {}).i }; }""")
+        pg.evaluate("() => { ST.T.follow = ST.T.live.slice(5, 8); }")
+        act('speed'); shot('speed-sheet'); act('closesheet')
+        act('wheel', 'catch'); act('range', 'month'); shot('catch', True)
+        act('wheel', 'people'); shot('people'); act('ps', 'mood'); act('pf', 'old'); shot('people-elders')
+        pg.fill('#pq', 'an'); shot('people-typed')
+        act('person', ids['adult']); shot('person-now', True)
+        for t in ['life', 'ties', 'mind', 'fam']: act('tab', t); shot('person-' + t, True)
+        act('person', ids['secret']); act('tab', 'mind'); shot('person-secret', True)
+        act('person', ids['dead']); shot('person-dead')
+        act('hh', ids['hh']); shot('household', True)
+        act('wheel', 'map'); shot('map'); act('mf', 'trouble'); shot('map-trouble'); act('mz'); shot('map-whole'); act('mz'); act('mf', 'all')
+        for k in ['busy', 'mill', 'hall', 'school', 'cem', 'home']:
+            if ids[k] is not None: act('place', ids[k]); shot('place-' + k, True)
+        if ids['busy'] is not None:
+            act('place', ids['busy']); act('listenpl', ids['busy']); shot('talk'); act('talknext', 'same'); shot('talk-2'); act('talknext', 'other'); shot('talk-3')
+        act('wheel', 'paper'); shot('paper', True); act('pr', 'year'); shot('paper-year'); act('pr', 'all'); shot('paper-archive')
+        act('year', ids['year']); shot('year', True)
+        act('event', ids['ev']); shot('event', True)
+        if ids['vote']: act('event', ids['vote']); shot('event-vote')
+        act('go', 'search'); pg.fill('#sq', 'flood'); shot('search'); pg.fill('#sq', 'mill 19'); shot('search-2')
+        act('wheel', 'more'); shot('more', True)
+        for s in ['records', 'biz', 'families']: act('go', s); shot(s, True)
+        act('family', ids['ln']); shot('family', True)
+        act('go', 'settings'); shot('settings', True); act('themeauto'); shot('settings-months', True); act('month', '6'); act('lefty'); act('wheel', 'town'); shot('town-june-lefty')
+        # time: an hour a minute for a few seconds, then a jump of 3 days as if the app had been closed
+        pg.evaluate("() => { ST.APP.S.theme.auto = true; ST.APP.S.left = false; ST.APP.S.speed = 43200; }"); pg.wait_for_timeout(6000); shot('town-fast')
+        pg.evaluate("() => { ST.APP.S.speed = 1; ST.APP.S.seen = ST.APP.now(); ST.APP.S.lastReal = Date.now() - 3 * 86400000; document.dispatchEvent(new Event('visibilitychange')); }"); shot('town-after-3-days'); act('wheel', 'catch'); shot('catch-visit')
+        # reload: the town comes back from storage
+        size = pg.evaluate("() => { try { localStorage.setItem('smalltown.town', ST.pack()); return ST.pack().length; } catch (e) { return -1; } }")
+        pg.reload(); pg.wait_for_timeout(1200); shot('after-reload')
+        print('saved bytes', size, 'screen after reload', pg.evaluate("ST.APP.V.screen"), 'people', pg.evaluate("ST.T ? ST.T.live.length : 0"))
+        # nothing may spill sideways on any screen
+        br.close()
+finally:
+    srv.terminate()
+print(len(os.listdir(out)), 'screenshots in tests/shots')
+if errors:
+    print('ERRORS:'); [print(' ', e) for e in errors[:20]]; sys.exit(1)
+print('No page errors.')

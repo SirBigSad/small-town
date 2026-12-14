@@ -1,0 +1,420 @@
+// Small Town: what each screen shows. Every function here returns HTML for the screen; app.js puts it on the page.
+(function (ST) {
+  'use strict';
+  const D = ST.D, P = ST.P, here = ST.here, HH = ST.HH;
+  const UI = ST.UI = {};
+  const esc = UI.esc = (s) => String(s == null ? '' : s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const ICON = {
+    town: 'M3 21h18 M5 21V9l5-4v16 M10 21V11h9v10 M13 15h3 M13 18h3', people: 'M9 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7z M2.5 20a6.5 6.5 0 0 1 13 0 M16 4.5a3.5 3.5 0 0 1 0 6.5 M18 14.5a6 6 0 0 1 3.5 5.5',
+    map: 'M9 4 3 6v14l6-2 6 2 6-2V4l-6 2-6-2z M9 4v14 M15 6v14', paper: 'M5 4h12v16H5z M17 8h3v10a2 2 0 0 1-2 2 M8 8h6 M8 12h6 M8 16h4', more: 'M5 5h5v5H5z M14 5h5v5h-5z M5 14h5v5H5z M14 14h5v5h-5z',
+    back: 'M15 5l-7 7 7 7', search: 'M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14z M20 20l-4-4', catch: 'M12 7v5l3 2 M3.5 12a8.5 8.5 0 1 0 2.6-6.1 M3 4v4h4', lock: 'M6 11h12v9H6z M8.5 11V8a3.5 3.5 0 0 1 7 0v3',
+    ear: 'M7 9a5 5 0 0 1 10 0c0 3-2.5 4-3 6-.4 1.8-1.5 3-3.2 3A2.8 2.8 0 0 1 8 15.2 M10 9.5a2 2 0 0 1 4 0', star: 'M12 3l2.7 5.8 6.3.7-4.7 4.3 1.3 6.2L12 16.9 6.4 20l1.3-6.2L3 9.5l6.3-.7z', chev: 'M9 5l7 7-7 7', x: 'M6 6l12 12 M18 6L6 18',
+    gear: 'M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6z M19 12a7 7 0 0 0-.1-1.2l2-1.5-2-3.4-2.3.9a7 7 0 0 0-2-1.2L14.2 3h-4l-.4 2.6a7 7 0 0 0-2 1.2l-2.3-.9-2 3.4 2 1.5a7 7 0 0 0 0 2.4l-2 1.5 2 3.4 2.3-.9a7 7 0 0 0 2 1.2l.4 2.6h4l.4-2.6a7 7 0 0 0 2-1.2l2.3.9 2-3.4-2-1.5c.1-.4.1-.8.1-1.2z',
+    home: 'M4 11l8-7 8 7 M6 10v10h12V10', work: 'M4 8h16v11H4z M9 8V5h6v3', chart: 'M4 19V11 M10 19V5 M16 19v-6 M21 19H3', tree: 'M12 3v6 M6 15v-3h12v3 M12 9v3 M4 15h4v5H4z M16 15h4v5h-4z M10 15h4v5h-4z', flag: 'M5 21V4 M5 5h12l-2 4 2 4H5',
+    school: 'M3 9l9-5 9 5-9 5-9-5z M7 11.5V16c1.5 1.5 3 2 5 2s3.5-.5 5-2v-4.5', trophy: 'M8 4h8v5a4 4 0 0 1-8 0V4z M8 6H5a3 3 0 0 0 3 4 M16 6h3a3 3 0 0 1-3 4 M12 13v4 M8 20h8', clock: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z M12 7v5l3 2', share: 'M12 15V4 M8 8l4-4 4 4 M5 13v6h14v-6',
+    heart: 'M12 20s-7-4.4-9-8.6A5 5 0 0 1 12 6.5a5 5 0 0 1 9 4.9C19 15.6 12 20 12 20z', zoom: 'M4 9V4h5 M20 9V4h-5 M4 15v5h5 M20 15v5h-5'
+  };
+  const svg = UI.svg = (n, s) => '<svg aria-hidden="true" width="' + (s || 22) + '" height="' + (s || 22) + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="' + ICON[n] + '"/></svg>';
+  // Names inside a sentence become links to the person.
+  const LINK = { p: (id, label) => '\u0001' + id + '|' + (label || (P(id) ? P(id).fn + ' ' + P(id).ln : 'someone')) + '\u0002', f: (id) => '\u0001' + id + '|' + (P(id) ? P(id).fn : 'someone') + '\u0002' };
+  const linked = (s) => esc(s).replace(/\u0001(\d+)\|([^\u0002]*)\u0002/g, (m, id, label) => '<button type="button" class="nm" data-act="person" data-arg="' + id + '">' + label + '</button>');
+  const textL = (e) => linked(ST.text(e, LINK));
+  const ini = (p) => p.fn.charAt(0) + p.ln.charAt(0);
+  const moodCol = (s) => (s > 70 ? 'var(--family)' : s > 56 ? 'var(--soft)' : s > 42 ? 'var(--work)' : 'var(--trouble)');
+  const av = (p, cls) => { const gone = p.d || p.aw; return '<span class="av ' + (cls || '') + (gone ? ' gone' : '') + '" style="' + (gone ? '' : 'border-color:' + moodCol(ST.moodOf(p).score) + ';color:' + moodCol(ST.moodOf(p).score)) + '">' + esc(ini(p)) + '</span>'; };
+  const btn = (act, arg, cls, inner, label) => '<button type="button" class="' + cls + '" data-act="' + act + '"' + (arg != null ? ' data-arg="' + esc(arg) + '"' : '') + (label ? ' aria-label="' + esc(label) + '"' : '') + '>' + inner + '</button>';
+  const head = (eye, title, right, back, small) => '<div class="head">' + (back ? btn('back', null, 'rb', svg('back', 20), 'Back') : '') + '<div class="htext"><div class="eye">' + eye + '</div><h1' + (small ? ' class="sm"' : '') + '>' + esc(title) + '</h1></div>' + (right || '') + '</div>';
+  const shead = (label, right) => '<div class="shead"><span class="lbl">' + label + '</span>' + (right || '') + '</div>';
+  const kv = (k, v) => '<div class="kv"><span>' + k + '</span><b>' + v + '</b></div>';
+  const bar = (pct, col) => '<div class="bar"><i style="width:' + Math.max(2, Math.min(100, pct)) + '%;background:' + col + '"></i></div>';
+  const catCol = (e) => 'var(--' + ST.cat(e) + ')';
+  const when = (e, now) => { if (e.d === now.day) return ST.clock(e.h); const c = ST.ymd(e.d), n = ST.ymd(now.day); if (now.day - e.d < 6) return ST.DOW[c.dow]; return ST.MON[c.m] + ' ' + c.d + (c.y !== n.y ? ', ' + c.y : ''); };
+  const erow = UI.erow = (e, now, full) => btn('event', e.i, 'erow', '<span class="dot" style="background:' + catCol(e) + '"></span><span class="ebody"><span class="etext">' + esc(ST.text(e)) + '</span><span class="emeta"><b style="color:' + catCol(e) + '">' + ST.CATS[ST.cat(e)][0] + '</b> · ' + (full ? ST.dateStr(e.d) : when(e, now)) + (ST.isSecret(e) ? ' <span class="tag sec">Only you know</span>' : '') + '</span></span>');
+  const prow = UI.prow = (p, sub, right) => btn('person', p.id, 'prow', av(p) + '<span class="pb"><span class="pn">' + esc(ST.full(p)) + ' <span>' + ST.age(p, ST.T.day) + '</span></span><span class="sub1">' + esc(sub != null ? sub : ST.jobLine(p)) + '</span></span>' + (right ? '<span class="pr">' + right + '</span>' : ''));
+  const pchip = (p, sub) => btn('person', p.id, 'pchip', av(p, 's') + '<span>' + esc(p.fn + ' ' + p.ln) + (sub ? '<small>' + esc(sub) + '</small>' : '') + '</span>');
+  const plBtn = (l, text) => (l ? btn('place', l.i, 'nm', esc(text || ST.plName(l))) : esc(text || 'out of town'));
+  const empty = (t) => '<p class="hint">' + t + '</p>';
+  const money = (v) => (v < 0 ? '−$' : '$') + ST.num(Math.abs(v));
+  const savWord = (v) => (v > 20000 ? 'Comfortable' : v > 5000 ? 'Doing all right' : v > 0 ? 'Getting by' : v > -2500 ? 'Behind' : 'Deep in debt');
+  UI.linked = linked; UI.LINK = LINK;
+
+  UI.span = (hrs) => (hrs < 48 ? hrs + (hrs === 1 ? ' hour' : ' hours') : hrs < 24 * 60 ? Math.round(hrs / 24) + ' days' : hrs < 24 * 700 ? Math.round(hrs / 24 / 30) + ' months' : Math.round(hrs / 24 / 365 * 10) / 10 + ' years');
+  const after = (e, t) => e.d > t.day || (e.d === t.day && e.h > t.hour), upto = (e, t) => e.d < t.day || (e.d === t.day && e.h <= t.hour);
+  UI.awayEvents = (A) => { const w = A.V.away; return w ? ST.T.E.filter((e) => after(e, w.from) && upto(e, w.to) && e.m >= (w.hrs <= 96 ? 1 : 2)).sort((a, b) => b.m - a.m || b.d - a.d || b.h - a.h) : []; };
+  // ---------- Town (home) ----------
+  UI.town = (A) => {
+    const T = ST.T, now = A.now(), c = ST.ymd(now.day), snap = ST.snapshot(now), mood = ST.townMood(now), wx = ST.wxNow(now);
+    const speed = A.SPEEDS.find((s) => s[0] === A.S.speed) || A.SPEEDS[0];
+    let h = head('<span id="clock">' + ST.DOW[c.dow] + ' · ' + ST.MON[c.m] + ' ' + c.d + ', ' + c.y + ' · ' + ST.clock(now.hour, now.min) + '</span>', T.name, btn('speed', null, 'pill', esc(A.S.paused ? 'Paused' : speed[2]), 'Speed') + btn('go', 'search', 'rb', svg('search', 20), 'Search'));
+    const yr = T.yr || {};
+    h += '<div class="stats">' + btn('go', 'people', 'stat', '<span class="lbl">People</span><span class="big">' + T.live.length + '</span><span class="sub">' + (yr.b || yr.d ? (yr.b || 0) + ' born, ' + (yr.d || 0) + ' died' : 'this year: quiet') + '</span>')
+      + btn(mood.why ? 'event' : 'go', mood.why ? mood.why.i : 'catch', 'stat', '<span class="lbl">Mood</span><span class="big">' + mood.word + '</span><span class="sub">' + esc(mood.why ? ST.CATS[ST.cat(mood.why)][0].toLowerCase() + ', ' + when(mood.why, now) : 'nothing much') + '</span>')
+      + '<div class="stat"><span class="lbl">Weather</span><span class="big">' + wx.t + '°</span><span class="sub">' + wx.text + '</span></div></div>';
+    // since you left, or today so far
+    const away = A.V.away;
+    let evs, label;
+    if (away) { evs = UI.awayEvents(A); label = 'Since you left · ' + UI.span(away.hrs); }
+    else { evs = T.E.filter((e) => e.d === now.day && ST.visible(e, now)).sort((a, b) => b.h - a.h); label = 'Today so far'; }
+    h += shead(label, away ? '<span style="display:flex;gap:14px">' + (evs.length > 4 ? btn('go', 'catch', 'link', 'See all ' + evs.length) : '') + btn('awaydone', null, 'link', 'Done') + '</span>' : evs.length > 4 ? btn('go', 'catch', 'link', 'See all ' + evs.length) : '');
+    h += evs.length ? '<div class="card tight">' + evs.slice(0, 4).map((e) => erow(e, now)).join('') + '</div>' : '<div class="note">' + (away ? 'Nothing worth telling. The town kept to itself.' : 'A quiet day so far. The interesting part of a town is usually tomorrow.') + '</div>';
+    // happening now
+    const picks = [];
+    T.live.forEach((id) => { const p = T.P[id], w = snap.where[id]; if (!w || ST.age(p, now.day) < 14) return; const line = ST.nowLine(p, w); let s = 0; if (w.ev) s += 6; if (T.follow.indexOf(id) >= 0) s += 3; if (line !== w.act.replace(/^./, (x) => x.toUpperCase())) s += 4; if (w.act === 'drinking' || w.act === 'at the council meeting' || w.act === 'at the game') s += 2; if (w.act === 'asleep') s -= 5; s += ST.hash(id, now.day, now.hour) * 2; picks.push([s, p, w, line]); });
+    picks.sort((a, b) => b[0] - a[0]);
+    const usedPl = {}, usedLine = {}, top = picks.filter((x) => { const k = x[2].pl, l = x[3]; if (usedPl[k] || usedLine[l] >= 1) return false; usedPl[k] = 1; usedLine[l] = (usedLine[l] || 0) + 1; return true; });
+    h += shead('Happening now', btn('go', 'map', 'link', 'Map'));
+    h += '<div class="list">' + top.slice(0, 4).map((x) => prow(x[1], x[3], esc(x[2].pl >= 0 ? ST.plName(T.L[x[2].pl]) : 'out of town'))).join('') + '</div>';
+    // following
+    const fol = T.follow.map(P).filter((p) => p);
+    h += shead('Following');
+    h += fol.length ? '<div class="fchips scrollx">' + fol.map((p) => pchip(p, p.d ? 'Died ' + ST.year(p.d) : p.aw ? 'Away' : ST.nowLine(p, snap.where[p.id] || { act: 'at home', pl: -1 }))).join('') + '</div>' : '<p class="hint">Follow someone from their page and they stay here, with more of their small moments kept.</p>';
+    return h;
+  };
+
+  // ---------- Catch up ----------
+  UI.catch = (A) => {
+    const T = ST.T, now = A.now(), V = A.V, r = V.range || (V.away ? 'visit' : 'week');
+    const from = { day: now.day - (r === 'year' ? 365 : r === 'month' ? 30 : 7), hour: 0 };
+    const evs = r === 'visit' ? UI.awayEvents(A) : T.E.filter((e) => after(e, from) && ST.visible(e, now) && e.m >= 2).sort((a, b) => b.m - a.m || b.d - a.d || b.h - a.h);
+    const n = (k) => evs.filter((e) => e.k === k).length;
+    let h = head('Catch up' + (r === 'visit' && V.away ? ' · away ' + UI.span(V.away.hrs) : ''), 'What you missed', null, false);
+    h += '<div class="seg four">' + [['visit', 'Last visit'], ['week', 'Week'], ['month', 'Month'], ['year', 'Year']].map((x) => btn('range', x[0], r === x[0] ? 'on' : '', x[1])).join('') + '</div>';
+    h += '<div class="stats">' + [['Born', n('birth')], ['Died', n('death')], ['Married', n('wedding')]].map((x) => '<div class="stat"><span class="lbl">' + x[0] + '</span><span class="big">' + x[1] + '</span></div>').join('') + '</div>';
+    const big = evs.filter((e) => e.m >= 3), rest = evs.filter((e) => e.m < 3);
+    h += shead('Biggest stories');
+    h += big.length ? '<div class="card tight">' + big.slice(0, 30).map((e) => erow(e, now)).join('') + '</div>' : '<div class="note">' + (r === 'visit' && !V.away ? 'You haven’t been away. Pick a week, month or year to look back.' : 'Nothing big. Small towns have long quiet stretches.') + '</div>';
+    if (rest.length) h += shead('Everything else · ' + rest.length) + '<div class="list">' + rest.slice(0, 60).map((e) => erow(e, now)).join('') + '</div>';
+    return h;
+  };
+
+  // ---------- People ----------
+  const FILTERS = [['all', 'Everyone'], ['follow', 'Following'], ['kids', 'Kids'], ['work', 'Working'], ['idle', 'Out of work'], ['old', 'Elders'], ['away', 'Moved away'], ['dead', 'Buried here']];
+  UI.peopleList = (A) => {
+    const T = ST.T, now = A.now(), V = A.V, f = V.pf || 'all', q = (V.pq || '').toLowerCase(), snap = ST.snapshot(now);
+    let list = f === 'away' ? T.P.filter((p) => p.aw && !p.d) : f === 'dead' ? T.P.filter((p) => p.d && p.bur) : T.live.map(P);
+    const a = (p) => ST.age(p, now.day);
+    if (f === 'follow') list = T.follow.map(P); else if (f === 'kids') list = list.filter((p) => a(p) < 18); else if (f === 'work') list = list.filter((p) => p.job || p.st === 'commute'); else if (f === 'idle') list = list.filter((p) => p.st === 'jobless'); else if (f === 'old') list = list.filter((p) => a(p) >= 65);
+    if (q) list = list.filter((p) => (p.fn + ' ' + p.ln + ' ' + p.bn).toLowerCase().indexOf(q) >= 0);
+    const s = V.ps || 'name';
+    list = list.slice().sort(s === 'age' ? (x, y) => x.b - y.b : s === 'mood' ? (x, y) => ST.moodOf(x).score - ST.moodOf(y).score : s === 'rep' ? (x, y) => x.rep - y.rep : f === 'dead' ? (x, y) => y.d - x.d : (x, y) => x.ln.localeCompare(y.ln) || x.fn.localeCompare(y.fn));
+    const cap = V.pcap || 60;
+    return '<p class="hint">' + list.length + (list.length === 1 ? ' person' : ' people') + '</p><div class="list">' + list.slice(0, cap).map((p) => prow(p, null, p.d || p.aw ? '' : esc(s === 'mood' ? ST.moodOf(p).word : s === 'rep' ? ST.repWord(p) : (snap.where[p.id] ? ST.nowLine(p, snap.where[p.id]) : '')))).join('') + '</div>' + (list.length > cap ? btn('pmore', null, 'wide', 'Show more') : '');
+  };
+  UI.people = (A) => {
+    const V = A.V, f = V.pf || 'all', s = V.ps || 'name';
+    let h = head('People', 'Everyone in town', btn('go', 'search', 'rb', svg('search', 20), 'Search'));
+    h += '<div class="askrow"><input id="pq" class="inp" type="search" placeholder="Find someone by name" value="' + esc(V.pq || '') + '" autocomplete="off" aria-label="Find someone by name"></div>';
+    h += '<div class="fchips scrollx">' + FILTERS.map((x) => btn('pf', x[0], 'fchip' + (f === x[0] ? ' on' : ''), x[1])).join('') + '</div>';
+    h += '<div class="seg four">' + [['name', 'By name'], ['age', 'Oldest'], ['mood', 'Worst off'], ['rep', 'Talked about']].map((x) => btn('ps', x[0], s === x[0] ? 'on' : '', x[1])).join('') + '</div>';
+    return h + '<div id="plist" style="display:flex;flex-direction:column;gap:10px">' + UI.peopleList(A) + '</div>';
+  };
+
+  // ---------- One person ----------
+  const NEEDS = [['Rest', 'var(--loss)'], ['Money', 'var(--work)'], ['Company', 'var(--family)'], ['Purpose', 'var(--town)'], ['Health', 'var(--love)']];
+  function schedule(p, now) {
+    const T = ST.T, seg = [];
+    for (let h = 5; h < 24; h++) { const w = ST.whereIs(p, now.day, h), key = w.act + '|' + w.pl, last = seg[seg.length - 1]; if (last && last.key === key) last.to = h + 1; else seg.push({ key: key, from: h, to: h + 1, w: w }); }
+    return '<div class="sched">' + seg.filter((s) => s.w.act !== 'asleep' || s.from >= 20).map((s) => { const cur = now.hour >= s.from && now.hour < s.to; return '<div' + (cur ? ' class="cur"' : '') + '><span>' + ST.clock(s.from) + '</span>' + esc(s.w.act.replace(/^./, (c) => c.toUpperCase())) + (s.w.pl >= 0 && s.w.act !== 'at home' && s.w.act !== 'asleep' ? ', ' + esc(ST.plName(T.L[s.w.pl])) : '') + '</div>'; }).join('') + '</div>';
+  }
+  function ties(p) {
+    const out = [], seen = {};
+    const add = (o, v) => { if (!o || o === p || seen[o.id]) return; seen[o.id] = 1; const label = ST.relLabel(p, o); out.push({ o: o, v: v, label: label, kind: ST.relKind(label) }); };
+    Object.keys(p.r).forEach((k) => add(P(+k), p.r[k][0]));
+    p.kids.concat(p.pa, p.ex, ST.sibs(p), p.wid != null ? [p.wid] : [], p.wid0 != null ? [p.wid0] : []).forEach((id) => { if (id >= 0 && P(id)) add(P(id), p.r[id] ? p.r[id][0] : 40); });
+    const rank = (t) => (t.kind === 'love' ? 300 : t.kind === 'family' ? 150 : t.kind === 'bad' ? 120 : 0) + Math.abs(t.v) - (t.o.d ? 60 : 0) - (t.o.aw ? 30 : 0);
+    return out.sort((a, b) => rank(b) - rank(a));
+  }
+  const KCOL = { love: 'var(--love)', family: 'var(--family)', friend: 'var(--town)', bad: 'var(--trouble)', other: 'var(--muted)' };
+  function web(p, ts) {
+    const top = ts.filter((t) => !t.o.d).slice(0, 12), n = top.length, cx = 179, cy = 150; if (!n) return '';
+    let lines = '', nodes = '';
+    top.forEach((t, i) => {
+      const a = -Math.PI / 2 + i / n * 2 * Math.PI, r = 112, x = cx + r * Math.cos(a) * 1.28, y = cy + r * Math.sin(a) * 0.98, col = KCOL[t.kind];
+      lines += '<line x1="' + cx + '" y1="' + cy + '" x2="' + x.toFixed(0) + '" y2="' + y.toFixed(0) + '" stroke="' + col + '" stroke-width="' + (1 + Math.abs(t.v) / 28).toFixed(1) + '" stroke-opacity="' + (t.o.aw ? 0.25 : 0.55) + '"' + (t.kind === 'bad' ? ' stroke-dasharray="4 4"' : '') + '/>';
+      nodes += '<g data-act="person" data-arg="' + t.o.id + '" role="button" aria-label="' + esc(ST.full(t.o)) + '"><circle cx="' + x.toFixed(0) + '" cy="' + y.toFixed(0) + '" r="22" fill="transparent"/><circle cx="' + x.toFixed(0) + '" cy="' + y.toFixed(0) + '" r="15" fill="var(--chip)" stroke="' + col + '" stroke-width="1.5"/><text x="' + x.toFixed(0) + '" y="' + (y + 3.5).toFixed(0) + '" text-anchor="middle" style="fill:' + col + '">' + esc(ini(t.o)) + '</text><text x="' + x.toFixed(0) + '" y="' + (y + 28).toFixed(0) + '" text-anchor="middle">' + esc(t.o.fn) + '</text></g>';
+    });
+    return '<svg class="web" viewBox="0 0 358 310" role="img" aria-label="Relationship web">' + lines + '<circle cx="' + cx + '" cy="' + cy + '" r="24" fill="var(--chip)" stroke="var(--acc)" stroke-width="2"/><text class="me" x="' + cx + '" y="' + (cy + 4) + '" text-anchor="middle">' + esc(ini(p)) + '</text>' + nodes + '</svg>';
+  }
+  UI.person = (A) => {
+    const T = ST.T, now = A.now(), V = A.V, p = P(+V.arg); if (!p) return head('People', 'Nobody', null, true);
+    const tab = V.tab || 'now', a = ST.age(p, now.day), gone = p.d || p.aw, h0 = HH(p), snap = ST.snapshot(now), w = snap.where[p.id];
+    const fol = T.follow.indexOf(p.id) >= 0, mood = ST.moodOf(p);
+    let h = head((p.d ? ST.year(p.b) + ' to ' + ST.year(p.d) : 'Age ' + a) + ' · ' + ST.originLine(p), ST.full(p), btn('follow', p.id, 'pill' + (fol ? ' solid' : ''), fol ? 'Following' : 'Follow'), true, ST.full(p).length > 15);
+    const q = gone ? '' : ST.quote(p);
+    h += '<div class="who"><div class="ringav' + (gone ? ' gone' : '') + '" style="' + (gone ? '' : 'border-color:' + moodCol(mood.score) + ';color:' + moodCol(mood.score) + ';box-shadow:0 0 0 6px ' + (mood.score > 56 ? 'rgba(95,212,176,.12)' : 'rgba(255,110,114,.12)')) + '">' + esc(ini(p)) + '</div><div class="whob"><div class="ctext">' + esc(ST.jobLine(p)) + (p.ln !== p.bn ? ' · born ' + esc(p.bn) : '') + '</div>' + (q ? '<div class="quote">“' + esc(q) + '”</div>' : p.d ? '<div class="quote">' + linked(ST.text(T.ei[p.dEv] || { k: '' }, LINK)).replace(/^death$/, 'Died away from here.') + '</div>' : '<div class="quote">' + (p.awEv && T.ei[p.awEv] ? textL(T.ei[p.awEv]) : 'Gone from town.') + '</div>') + '</div></div>';
+    h += '<div class="seg five">' + [['now', gone ? 'About' : 'Now'], ['life', 'Life'], ['ties', 'People'], ['mind', 'Mind'], ['fam', 'Family']].map((x) => btn('tab', x[0], tab === x[0] ? 'on' : '', x[1])).join('') + '</div>';
+    if (tab === 'now') {
+      if (!gone && w) {
+        const pl = w.pl >= 0 ? T.L[w.pl] : null, others = (snap.at[w.pl] || []).filter((id) => id !== p.id && ST.age(P(id), now.day) >= 5);
+        h += '<div class="card hot"><div class="lbl">Right now</div><div class="ctitle">' + esc(ST.nowLine(p, w)) + '</div><div class="ctext">' + (pl ? 'At ' + plBtn(pl) : 'Out of town') + (others.length && w.pl >= 0 ? ' with ' + (others.length === 1 ? linked(LINK.p(others[0])) : others.length + ' others') : w.pl >= 0 ? ', alone' : '') + '.</div>' + (others.length && w.pl >= 0 && w.act !== 'asleep' ? btn('listen', p.id, 'wide', svg('ear', 20) + 'Listen in') : '') + '</div>';
+        h += '<div class="two">' + [['Mood', mood.word], ['Standing', ST.repWord(p)]].map((x) => '<div class="stat"><span class="lbl">' + x[0] + '</span><span class="big" style="font-size:15px">' + x[1] + '</span></div>').join('') + '</div>';
+        h += '<div class="needs">' + NEEDS.map((n, i) => '<div class="need"><div><span>' + n[0] + '</span><b>' + p.n[i] + '</b></div>' + bar(p.n[i], p.n[i] < 30 ? 'var(--trouble)' : n[1]) + '</div>').join('') + '</div>';
+      }
+      const tw = ST.traitWords(p); if (tw.length) h += '<div class="chips">' + tw.map((t) => '<span class="chip">' + t + '</span>').join('') + '<span class="chip">' + D.VOICEWORDS[p.v] + '</span></div>';
+      if (!gone) { h += shead('Today'); h += '<div class="card">' + schedule(p, now) + '</div>'; }
+      if (h0 && !gone) { const pl = T.L[h0.pl]; h += shead('Home'); h += btn('hh', h0.i, 'arow', '<span class="pic av">' + svg('home', 20) + '</span><span class="pb"><span class="pn">The ' + esc(ST.hhName(h0)) + ' household</span><span class="sub1">' + h0.m.length + (h0.m.length === 1 ? ' person' : ' people') + ' on ' + esc(pl.st) + ' · ' + savWord(h0.sav) + '</span></span>' + svg('chev', 18)); }
+      if (gone && p.d && p.bur) h += '<div class="note">Buried at Hillside Cemetery. ' + (T.live.map(P).filter((o) => (o.mem || []).some((m) => m[0] === p.dEv)).length) + ' people in town still carry it.</div>';
+    } else if (tab === 'life') {
+      const evs = ST.lifeOf(p, now); let y = 0;
+      h += '<div class="list">' + (p.bEv == null ? '' : '') + evs.map((e) => { const yy = ST.year(e.d), s = (yy !== y ? '<div class="yr">' + yy + (p.b ? ' · age ' + Math.max(0, Math.floor((e.d - p.b) / 365.25)) : '') + '</div>' : '') + erow(e, now, true); y = yy; return s; }).join('') + '</div>';
+      if (!evs.length) h += empty('Nothing on record yet.');
+      h += '<div class="note">' + esc(p.fn) + ' was born ' + ST.dateStr(p.b) + (p.pa[0] >= 0 ? ' to ' + linked(LINK.p(p.pa[0])) + (p.pa[1] >= 0 ? ' and ' + linked(LINK.p(p.pa[1])) : '') : ', somewhere else') + (p.after != null ? ', and named for ' + linked(LINK.p(p.after)) : '') + '.</div>';
+    } else if (tab === 'ties') {
+      const ts = ties(p);
+      h += '<div class="card">' + web(p, ts) + '<div class="chips">' + [['love', 'Love'], ['family', 'Family'], ['friend', 'Friends'], ['bad', 'Bad blood']].map((k) => '<span class="chip"><i class="dot" style="background:' + KCOL[k[0]] + '"></i>' + k[1] + '</span>').join('') + '</div></div>';
+      h += '<div class="list">' + ts.slice(0, 40).map((t) => btn('person', t.o.id, 'prow', av(t.o) + '<span class="pb"><span class="pn">' + esc(ST.full(t.o)) + '</span><span class="sub1" style="color:' + KCOL[t.kind] + '">' + t.label + (t.o.d ? ' · died ' + ST.year(t.o.d) : t.o.aw ? ' · away' : '') + '</span></span><span class="meter"><i style="width:' + Math.max(6, Math.abs(t.v)) + '%;background:' + (t.v < 0 ? 'var(--trouble)' : KCOL[t.kind]) + '"></i></span>')).join('') + '</div>';
+      if (!ts.length) h += empty('Keeps to ' + (p.sex === 'm' ? 'himself' : 'herself') + '.');
+    } else if (tab === 'mind') {
+      if (p.goal && !gone) h += '<div class="card"><div class="lbl">Wants</div><div class="ctitle">' + D.GOALS[p.goal.k] + '</div><div class="ctext">Since ' + ST.dateStr(p.goal.since) + '</div></div>';
+      if (!gone) h += '<div class="card"><div class="lbl">Fears</div><div class="ctitle">' + D.FEARS[p.fear] + '</div></div>';
+      const own = ST.knows(p).filter((k) => k.own);
+      own.forEach((k) => { const n = Object.keys(k.r.kn).length - k.r.ab.length; h += btn('event', k.r.ev, 'card hot', '<span class="lbl">Secret</span><span class="ctitle">' + esc(ST.rumorText(k.r, 0)) + '</span><span class="ctext">' + (k.r.pub ? 'Everybody knows now.' : n <= 0 ? 'Nobody else knows.' : n + (n === 1 ? ' other person knows.' : ' other people know.')) + '</span>'); });
+      h += shead('Believes'); h += '<div class="chips">' + ST.beliefs(p).map((b) => '<span class="chip">' + b + '</span>').join('') + '</div>';
+      if (p.sh && p.sh.length) { h += shead('Shaped by'); h += '<div class="chips">' + p.sh.map((b) => '<span class="chip">' + esc(b) + '</span>').join('') + '</div>'; }
+      const heard = ST.knows(p).filter((k) => !k.own);
+      h += shead('What ' + (p.sex === 'm' ? 'he' : 'she') + '’s heard');
+      h += heard.length ? '<div class="list">' + heard.map((k) => btn('event', k.r.ev, 'erow', '<span class="dot" style="background:var(--gossip)"></span><span class="ebody"><span class="etext">' + esc(ST.rumorText(k.r, k.ver)) + '</span><span class="emeta">' + (k.wrong ? (k.r.x && k.r.x.unproven ? '<span class="tag sec">Unproven</span>' : '<span class="tag bad">Wrong story</span>') : '<span class="tag ok">True</span>') + ' ' + (k.r.pub ? 'common knowledge' : Object.keys(k.r.kn).length + ' people know') + '</span></span>')).join('') + '</div>' : empty('No gossip has reached ' + (p.sex === 'm' ? 'him' : 'her') + '.');
+      const mem = (p.mem || []).map((m) => [m[1], T.ei[m[0]]]).filter((m) => m[1] && Math.abs(m[0]) >= 2).sort((x, y) => Math.abs(y[0]) - Math.abs(x[0]) || y[1].d - x[1].d).slice(0, 8);
+      h += shead('Carries with ' + (p.sex === 'm' ? 'him' : 'her'));
+      h += mem.length ? '<div class="list">' + mem.map((m) => btn('event', m[1].i, 'erow', '<span class="dot" style="background:' + (m[0] > 0 ? 'var(--family)' : 'var(--loss)') + '"></span><span class="ebody"><span class="etext">' + esc(ST.text(m[1])) + '</span><span class="emeta">' + ST.year(m[1].d) + ' · ' + (m[0] >= 3 ? 'one of the best days' : m[0] > 0 ? 'a good memory' : m[0] <= -3 ? 'never got over it' : 'still stings') + '</span></span>')).join('') + '</div>' : empty('Nothing heavy.');
+    } else {
+      const g = (label, ids) => { const l = ids.map((id) => (id >= 0 ? P(id) : null)).filter((x) => x); return l.length ? '<div class="gen"><span class="lbl">' + label + '</span><div class="chips">' + l.map((o) => pchip(o, o.d ? ST.year(o.b) + ' to ' + ST.year(o.d) : o.aw ? 'Away' : 'Age ' + ST.age(o, now.day))).join('') + '</div></div>' : ''; };
+      const rows = [g('Grandparents', ST.grands(p)), g('Parents', p.pa), g('Brothers and sisters', ST.sibs(p)), g(p.sp >= 0 ? 'Married to' : p.wid != null ? 'Widow of' : 'Was married to', (p.sp >= 0 ? [p.sp] : []).concat(p.wid != null ? [p.wid] : [], p.wid0 != null ? [p.wid0] : [], p.ex)), g('Children', p.kids), g('Grandchildren', p.kids.reduce((x, k) => x.concat(P(k).kids), []))].filter((x) => x);
+      h += rows.length ? rows.join('<div class="genline"></div>') : empty('No family on record here.');
+      h += btn('family', p.bn, 'wide', svg('tree', 20) + 'The whole ' + esc(p.bn) + ' family');
+    }
+    return h;
+  };
+
+  // ---------- A household ----------
+  UI.hh = (A) => {
+    const T = ST.T, now = A.now(), h0 = T.H[+A.V.arg]; if (!h0) return head('Home', 'Gone', null, true);
+    const pl = h0.pl >= 0 ? T.L[h0.pl] : null, mem = h0.m.map(P);
+    let inc = 0; mem.forEach((p) => { inc += p.job ? ST.wage(p) : p.st === 'commute' ? 2350 : p.st === 'retired' ? 1150 : 0; });
+    const out = 430 + 245 * mem.length + (!pl ? 300 : pl.k === 'trailer' ? 240 : h0.own ? (h0.mort > 0 ? 520 : 70) : 430);
+    let h = head('Household · ' + (pl ? esc(pl.st) : ''), 'The ' + ST.hhName(h0) + ' household', null, true, true);
+    h += '<div class="list">' + mem.map((p) => prow(p)).join('') + '</div>';
+    h += shead('Money');
+    h += '<div class="card"><div class="ctitle">' + savWord(h0.sav) + '</div>' + kv('Savings', money(h0.sav)) + kv('Coming in each month', money(inc)) + kv('Going out each month', money(out)) + kv('The house', pl ? (h0.own ? (h0.mort > 0 ? 'Owned, with a mortgage' : 'Owned outright') : 'Rented') : '') + '</div>';
+    h += shead('Under this roof');
+    h += '<div class="card"><div class="kv"><span>Tension</span><b>' + (h0.ten > 60 ? 'Walking on eggshells' : h0.ten > 35 ? 'Strained' : h0.ten > 15 ? 'Ordinary' : 'Easy') + '</b></div>' + bar(h0.ten, h0.ten > 50 ? 'var(--trouble)' : 'var(--work)') + (h0.pets.length ? kv('Pets', h0.pets.map((x) => esc(x.n) + ' the ' + x.k).join(', ')) : '') + kv('Together since', ST.year(h0.since)) + '</div>';
+    if (pl) h += btn('place', pl.i, 'wide', svg('home', 20) + esc(ST.plName(pl).replace(/^./, (c) => c.toUpperCase())) + ' on ' + esc(pl.st));
+    const ids = {}; mem.forEach((p) => { ids[p.id] = 1; });
+    const evs = T.E.filter((e) => e.m >= 2 && ST.visible(e, now) && e.w.some((id) => ids[id]) && ['money', 'family', 'loss', 'love'].indexOf(ST.cat(e)) >= 0).slice(-12).reverse();
+    if (evs.length) h += shead('What this house has seen') + '<div class="list">' + evs.map((e) => erow(e, now, true)).join('') + '</div>';
+    return h;
+  };
+
+  // ---------- The map ----------
+  UI.map = (A) => {
+    const T = ST.T, now = A.now(), V = A.V, snap = ST.snapshot(now), f = V.mf || 'all', z = V.mz || 1;
+    const S = D.STREETS; let g = '';
+    g += '<path d="M-20 792 C 120 760, 240 818, 380 786 S 640 760, 790 800" stroke="#12304A" stroke-width="26" fill="none" stroke-linecap="round"/><text class="st" x="250" y="826" style="fill:#7FB2FF">' + esc(T.name.split(' ')[0]) + ' Creek</text>';
+    S.h.forEach((s) => { g += '<rect x="0" y="' + (s[0] - 6) + '" width="760" height="12" fill="var(--ring)"/><text class="st" x="' + (s[1] === 'Main St' ? 150 : 196) + '" y="' + (s[0] + 3) + '">' + s[1] + '</text>'; });
+    S.v.forEach((s) => { g += '<rect x="' + (s[0] - 6) + '" y="88" width="12" height="' + (s[1] === 'Church St' ? 716 : 640) + '" fill="var(--ring)"/><text class="st" transform="translate(' + (s[0] + 3) + ' 300) rotate(-90)">' + s[1] + '</text>'; });
+    const trouble = (p) => ST.moodOf(p).score < 45 || p.drink >= 2 || Object.keys(p.r).some((k) => p.r[k][4]);
+    T.L.forEach((l) => {
+      const ids = snap.at[l.i] || [], closed = l.biz && l.biz.closed, civic = l.biz && l.biz.pub;
+      if (l.k === 'lot') { g += '<rect x="' + l.x + '" y="' + l.y + '" width="' + l.w + '" height="' + l.h + '" rx="8" fill="none" stroke="var(--ring)" stroke-dasharray="3 4"/>'; return; }
+      let fill = 'var(--chip)', stroke = 'var(--chipb)', dash = '', op = 1;
+      if (l.k === 'home') { if (!l.hh.length) { fill = 'none'; dash = '4 3'; op = l.ab ? 0.5 : 0.9; } }
+      else if (l.k === 'park') { fill = 'rgba(95,212,176,.10)'; stroke = 'rgba(95,212,176,.4)'; }
+      else if (l.k === 'cemetery') { fill = 'rgba(201,182,255,.08)'; stroke = 'rgba(201,182,255,.35)'; }
+      else if (closed) { fill = 'none'; dash = '4 3'; stroke = 'var(--dash)'; }
+      else if (civic) { fill = 'var(--dock)'; stroke = 'rgba(127,178,255,.55)'; }
+      else if (l.biz) { fill = 'var(--dock)'; stroke = 'var(--acc)'; }
+      g += '<g data-act="place" data-arg="' + l.i + '" role="button" aria-label="' + esc(ST.plName(l)) + '"><rect x="' + l.x + '" y="' + l.y + '" width="' + l.w + '" height="' + l.h + '" rx="8" fill="' + fill + '" stroke="' + stroke + '" stroke-width="1.3"' + (dash ? ' stroke-dasharray="' + dash + '"' : '') + ' opacity="' + op + '"/>';
+      const nm = l.k === 'home' ? (l.hh.length ? ST.hhName(T.H[l.hh[0]]) : l.ab ? '' : 'empty') : ST.plName(l).replace(/^The /, '').replace(T.name + ' ', '');
+      const words = nm.split(' '), l1 = words.length > 2 && l.w < 90 ? words.slice(0, Math.ceil(words.length / 2)).join(' ') : words.length === 2 && nm.length > 11 && l.w < 90 ? words[0] : nm, l2 = l1 === nm ? '' : nm.slice(l1.length + 1);
+      g += '<text x="' + (l.x + 5) + '" y="' + (l.y + 11) + '"' + (closed || (l.k === 'home' && !l.hh.length) ? ' style="fill:var(--muted)"' : l.biz && !civic ? ' style="fill:var(--acctext)"' : '') + '>' + esc(l1.slice(0, l.w > 60 ? 22 : 10)) + '</text>' + (l2 ? '<text x="' + (l.x + 5) + '" y="' + (l.y + 20) + '"' + (l.biz && !civic && !closed ? ' style="fill:var(--acctext)"' : '') + '>' + esc(l2.slice(0, l.w > 60 ? 22 : 10)) + '</text>' : '') + (closed ? '<text x="' + (l.x + 5) + '" y="' + (l.y + l.h - 6) + '" style="fill:var(--muted)">closed</text>' : '');
+      let shown = ids.map(P).filter((p) => (f === 'follow' ? T.follow.indexOf(p.id) >= 0 : f === 'trouble' ? trouble(p) : true));
+      if (shown.length && !closed) {
+        g += '<text class="cnt" x="' + (l.x + 5) + '" y="' + (l.y + l.h - 5) + '">' + shown.length + '</text>';
+        shown.slice(0, l.w > 60 ? 10 : 4).forEach((p, i) => { g += '<circle cx="' + (l.x + l.w - 7 - i * 8) + '" cy="' + (l.y + l.h - 8) + '" r="' + (f === 'follow' ? 3.6 : 2.8) + '" fill="' + (f === 'follow' ? 'var(--acc)' : trouble(p) ? 'var(--work)' : 'var(--soft)') + '"/>'; });
+      }
+      g += '</g>';
+    });
+    const away = Object.keys(snap.where).filter((id) => snap.where[id].pl === -2).length, c = ST.ymd(now.day);
+    let h = '<div class="mapwrap" id="mapwrap"><svg width="' + Math.round(760 * z) + '" height="' + Math.round(1080 * z) + '" viewBox="0 -150 760 1080" role="img" aria-label="Map of ' + esc(T.name) + '">' + g + '</svg></div>';
+    h += '<div class="maptop">' + head('<span id="clock">Map · ' + ST.clock(now.hour, now.min) + ' · ' + ST.wxNow(now).text + '</span>', 'Where everyone is', btn('mz', null, 'rb' + (z < 1 ? ' on' : ''), svg('zoom', 20), 'Whole town')) + '<div class="fchips scrollx">' + [['all', 'Everyone'], ['follow', 'Following'], ['trouble', 'Having a hard time']].map((x) => btn('mf', x[0], 'fchip' + (f === x[0] ? ' on' : ''), x[1])).join('') + '</div></div>';
+    h += '<div class="maplegend"><span><i style="background:var(--soft)"></i>Going about their day</span><span><i style="background:var(--work)"></i>Having a hard time</span><span>' + away + ' working out of town</span></div>';
+    return h;
+  };
+
+  // ---------- A place ----------
+  function line(vals, col) {
+    if (vals.length < 2) return '';
+    const mn = Math.min.apply(null, vals.concat([0])), mx = Math.max.apply(null, vals.concat([1])), W = 326, H = 80;
+    const pts = vals.map((v, i) => (i / (vals.length - 1) * W).toFixed(1) + ',' + (H - (v - mn) / (mx - mn || 1) * H).toFixed(1)).join(' ');
+    const zero = H - (0 - mn) / (mx - mn || 1) * H;
+    return '<svg class="chart" viewBox="0 -5 326 90" preserveAspectRatio="none" role="img" aria-label="Chart"><line x1="0" x2="326" y1="' + zero.toFixed(1) + '" y2="' + zero.toFixed(1) + '" stroke="var(--dash)" stroke-dasharray="3 4"/><polyline points="' + pts + '" fill="none" stroke="' + col + '" stroke-width="2" stroke-linejoin="round" vector-effect="non-scaling-stroke"/></svg>';
+  }
+  UI.place = (A) => {
+    const T = ST.T, now = A.now(), l = T.L[+A.V.arg]; if (!l) return head('Map', 'Nowhere', null, true);
+    const snap = ST.snapshot(now), ids = (snap.at[l.i] || []).map(P), b = l.biz, owner = b && l.own >= 0 && !b.pub ? P(l.own) : null;
+    const nm = ST.plName(l);
+    let h = head(ST.plKind(l) + ' · ' + esc(l.st), nm.replace(/^./, (c) => c.toUpperCase()), null, true, nm.length > 16);
+    const talkers = ids.filter((p) => ST.age(p, now.day) >= 5 && snap.where[p.id].act !== 'asleep');
+    h += shead('Here now · ' + ids.length);
+    h += ids.length ? '<div class="list">' + ids.slice(0, 10).map((p) => prow(p, ST.nowLine(p, snap.where[p.id]))).join('') + '</div>' + (ids.length > 10 ? '<p class="hint">And ' + (ids.length - 10) + ' more.</p>' : '') : '<div class="note">' + (b && b.closed ? 'Closed. Nobody has been inside in a while.' : 'Nobody here right now.') + '</div>';
+    if (talkers.length >= 2) h += btn('listenpl', l.i, 'wide solid', svg('ear', 20) + 'Listen in');
+    if (b && !b.pub) {
+      h += shead(l.k === 'mill' ? 'The mill' : 'The business');
+      let c = '<div class="card"><div class="ctitle">' + (b.closed ? 'Closed ' + ST.year(b.closed) : l.k === 'mill' ? (b.ord > 105 ? 'Running flat out' : b.ord > 85 ? 'Steady' : b.ord > 68 ? 'Slow' : 'Barely running') : b.cash < 0 ? 'In the red' : b.red >= 3 ? 'Losing money ' + b.red + ' months running' : b.cash > 12000 ? 'Doing well' : 'Getting by') + '</div>';
+      if (!b.closed) { c += line(b.hist, 'var(--acc)') + '<div class="axis hint" style="display:flex;justify-content:space-between;padding:0"><span>' + (b.hist.length ? Math.round(b.hist.length / 12 * 10) / 10 + ' years ago' : '') + '</span><span>' + (l.k === 'mill' ? 'orders' : 'cash on hand') + '</span><span>now</span></div>'; c += l.k === 'mill' ? kv('Orders', Math.round(b.ord) + '% of normal') : kv('Cash on hand', money(Math.round(b.cash))) + kv('Reputation for quality', Math.round(b.q) + ' out of 100'); }
+      c += kv('Owner', owner ? linked(LINK.p(owner.id)) : b.closed ? 'Nobody' : 'An outside company') + kv('Working here', b.staff.length + (b.staff.length === 1 ? ' person' : ' people') + (!b.closed && b.cap > b.staff.length ? ', hiring ' + (b.cap - b.staff.length) + ' more' : '')) + kv('Open since', ST.year(b.open)) + (l.was.length ? kv('Used to be', esc(l.was.filter((x, i, a) => a.indexOf(x) === i && x !== l.n).slice(-3).join(', ')) || 'Always this') : '') + '</div>';
+      h += c;
+      if (b.staff.length) h += shead('Staff') + '<div class="list">' + b.staff.map(P).sort((x, y) => x.job.since - y.job.since).slice(0, 30).map((p) => prow(p, p.job.role.replace(/^./, (c2) => c2.toUpperCase()) + ' since ' + ST.year(p.job.since))).join('') + '</div>';
+    } else if (b && b.pub) {
+      const staff = b.staff.map(P);
+      if (l.k === 'hall') {
+        const cn = T.council, mayor = cn.mayor >= 0 ? P(cn.mayor) : null;
+        h += shead('Council');
+        h += '<div class="list">' + cn.seats.map(P).map((p) => prow(p, (p === mayor ? 'Mayor · ' : 'Council · ') + ST.jobLine(p))).join('') + '</div>';
+        h += shead('On the table');
+        h += cn.issues.length ? '<div class="card">' + cn.issues.map((i) => kv(D.ISSUES[i.k].replace(/^./, (c) => c.toUpperCase()), i.tries ? 'Failed ' + i.tries + (i.tries === 1 ? ' time' : ' times') : 'Not voted on yet')).join('') + '<p class="hint" style="padding:0">The council meets the first Monday of the month at 7.</p></div>' : '<div class="note">Nothing waiting for a vote.</div>';
+        const done = Object.keys(T.flags).filter((k) => D.ISSUES[k] && T.ei[T.flags[k]]);
+        if (done.length) h += shead('In force') + '<div class="chips">' + done.map((k) => btn('event', T.flags[k], 'chip', esc(D.ISSUES[k].replace(/^(a|an|the) /, '').replace(/^./, (c) => c.toUpperCase())))).join('') + '</div>';
+      } else if (l.k === 'school') {
+        const kids = T.live.map(P).filter((p) => p.st === 'student'), y = ST.ymd(now.day).y, t = T.team[y] || T.team[y - 1];
+        h += '<div class="card"><div class="ctitle">' + (T.flags.schoolClosed ? 'Closed. Kids ride the bus to Milford.' : kids.length + ' students') + '</div>' + (t ? kv('The team', (T.team[y] ? 'This fall: ' : 'Last fall: ') + t.w + ' and ' + t.l + (t.title ? ', conference champions' : '')) : '') + kv('Titles', Object.keys(T.team).filter((k) => T.team[k].title).join(', ') || 'None yet') + kv('Teaching', Math.round(b.q || 50) + ' out of 100') + '</div>';
+      } else if (l.k === 'church') h += '<div class="card">' + kv('In the pews most Sundays', T.live.map(P).filter((p) => p.t[D.TR.faith] > 52).length + ' people') + '</div>';
+      else if (l.k === 'clinic') { const ill = T.live.map(P).filter((p) => p.ill); h += '<div class="card"><div class="ctitle">' + (staff.some((p) => p.job.role === 'doctor') ? 'A doctor in town' : 'No doctor right now') + '</div>' + kv('Seriously ill', ill.length ? ill.map((p) => linked(LINK.p(p.id))).join(', ') : 'Nobody') + '</div>'; }
+      if (staff.length) h += shead('Works here') + '<div class="list">' + staff.map((p) => prow(p, p.job.role.replace(/^./, (c2) => c2.toUpperCase()) + ' since ' + ST.year(p.job.since))).join('') + '</div>';
+    }
+    if (l.hh.length) { h += shead(l.k === 'home' || l.k === 'farm' ? 'Lives here' : 'Households · ' + l.hh.length + ' of ' + l.cap); h += '<div class="rows" style="display:flex;flex-direction:column;gap:8px">' + l.hh.map((i) => T.H[i]).map((x) => btn('hh', x.i, 'arow', '<span class="av">' + svg('home', 20) + '</span><span class="pb"><span class="pn">The ' + esc(ST.hhName(x)) + ' household</span><span class="sub1">' + x.m.map((id) => esc(P(id).fn)).join(', ') + '</span></span>' + svg('chev', 18))).join('') + '</div>'; }
+    if (l.k === 'home') h += '<div class="card">' + kv('Built', l.b ? ST.year(l.b) : 'Unknown') + kv('Families who’ve lived here', esc(l.was.join(', ')) || 'None yet') + (l.hh.length ? '' : kv('Standing empty since', l.v ? ST.year(l.v) : '')) + '</div>';
+    if (l.k === 'cemetery') { const dead = T.P.filter((p) => p.d && p.bur).sort((x, y) => y.d - x.d); h += shead('Buried here · ' + dead.length); h += '<div class="list">' + dead.slice(0, 80).map((p) => prow(p, ST.year(p.b) + ' to ' + ST.year(p.d) + ' · ' + (p.cz || '').replace('their', p.sex === 'm' ? 'his' : 'her'))).join('') + '</div>'; }
+    const evs = T.E.filter((e) => e.p === l.i && e.m >= 2 && ST.visible(e, now)).slice(-14).reverse();
+    if (evs.length) h += shead('What happened here') + '<div class="list">' + evs.map((e) => erow(e, now, true)).join('') + '</div>';
+    return h;
+  };
+
+  // ---------- Listening in ----------
+  UI.talk = (A) => {
+    const T = ST.T, now = A.now(), V = A.V, t = V.talk; if (!t) return head('Listening in', 'Nobody talking', null, true);
+    const a = P(t.a), b = P(t.b), pl = t.pl >= 0 ? T.L[t.pl] : null, conv = ST.talk(a, b, now, t.n);
+    let h = head('Listening in · ' + esc(pl ? ST.plName(pl) : ''), a.fn + ' and ' + b.fn, null, true, true);
+    h += '<div class="chips">' + pchip(a, ST.relLabel(b, a) + ' to ' + b.fn) + pchip(b, ST.relLabel(a, b) + ' to ' + a.fn) + '</div>';
+    h += '<div class="lbl" style="padding:6px 4px 0">' + esc(conv.topic) + '</div>';
+    h += '<div class="talk">' + conv.lines.map((l, i) => (l.w < 0 ? '<div class="nar" style="animation-delay:' + i * 0.12 + 's">' + esc(l.t) + '</div>' : '<div class="bub' + (l.w === b.id ? ' b' : '') + '" style="animation-delay:' + i * 0.12 + 's"><small>' + esc(P(l.w).fn) + '</small>' + esc(l.t) + '</div>')).join('') + '</div>';
+    if (conv.ev > 0 && T.ei[conv.ev]) h += shead('What this is about') + '<div class="card tight">' + erow(T.ei[conv.ev], now, true) + '</div>';
+    h += '<div class="two">' + btn('talknext', 'same', 'wide', 'Keep listening') + btn('talknext', 'other', 'wide', 'Someone else') + '</div>';
+    return h;
+  };
+
+  // ---------- The paper ----------
+  UI.paper = (A) => {
+    const T = ST.T, now = A.now(), V = A.V, r = V.pr || 'week', c = ST.ymd(now.day);
+    const issue = Math.floor((now.day - ST.dnum(T.founded, 3, 1)) / 7) + 1;
+    let h = '<div class="mast"><div class="eye" style="text-align:center">' + ST.DOW[c.dow] + ' · ' + ST.MON[c.m] + ' ' + c.d + ', ' + c.y + ' · No. ' + ST.num(issue) + '</div><h1>The ' + esc(T.name.split(' ')[0]) + ' Ledger</h1></div>';
+    h += '<div class="seg four">' + [['day', 'Today'], ['week', 'Week'], ['year', 'Year'], ['all', 'Archive']].map((x) => btn('pr', x[0], r === x[0] ? 'on' : '', x[1])).join('') + '</div>';
+    if (r === 'all') {
+      h += '<div class="list">' + T.stats.slice().reverse().map((s) => { const top = T.E.filter((e) => ST.year(e.d) === s.y && e.m >= 3 && !ST.isSecret(e)).sort((x, y) => y.m - x.m)[0]; return btn('year', s.y, 'story', '<span class="k" style="color:var(--acctext)">' + s.y + ' · ' + s.pop + ' people</span><span class="h">' + esc(top ? ST.headline(top) : 'A quiet year') + '</span>'); }).join('') + '</div>';
+      return h;
+    }
+    const from = now.day - (r === 'day' ? 0 : r === 'week' ? 7 : 365);
+    const evs = ST.news(from, now.day, now, r === 'year' ? 3 : 1);
+    if (!evs.length) h += '<div class="note">No news is good news. Nothing to print ' + (r === 'day' ? 'today' : 'this week') + '.</div>';
+    else {
+      const top = evs[0];
+      h += btn('event', top.i, 'card', '<span class="lbl" style="color:' + catCol(top) + '">Front page · ' + ST.CATS[ST.cat(top)][0] + '</span><span class="ctitle xl">' + esc(ST.headline(top)) + '</span><span class="ctext">' + ST.dateStr(top.d, true) + '. ' + (ST.causes(top).length ? 'It follows this: ' + esc(ST.text(ST.causes(top)[0])) + ' ' : '') + (ST.effects(top).filter((x) => !ST.isSecret(x)).length ? 'Since then: ' + esc(ST.text(ST.effects(top).filter((x) => !ST.isSecret(x))[0])) : '') + '</span>');
+      h += '<div class="list">' + evs.slice(1, r === 'year' ? 60 : 24).map((e) => btn('event', e.i, 'story', '<span class="k" style="color:' + catCol(e) + '">' + ST.CATS[ST.cat(e)][0] + '</span><span class="h">' + esc(ST.text(e)) + '</span><span class="d">' + when(e, now) + '</span>')).join('') + '</div>';
+    }
+    const otd = ST.onThisDay(now);
+    if (otd) h += btn('event', otd.i, 'card', '<span class="lbl">On this day · ' + ST.year(otd.d) + '</span><span class="ctitle">' + esc(ST.text(otd)) + '</span>');
+    return h;
+  };
+  UI.year = (A) => {
+    const T = ST.T, now = A.now(), y = +A.V.arg, s = T.stats.find((x) => x.y === y);
+    const evs = T.E.filter((e) => ST.year(e.d) === y && e.m >= 2 && ST.visible(e, now) && !ST.isSecret(e)).sort((a, b) => b.m - a.m || a.d - b.d);
+    let h = head('The paper · archive', String(y), null, true);
+    if (s) h += '<div class="stats">' + [['People', s.pop], ['Born', s.b], ['Died', s.d]].map((x) => '<div class="stat"><span class="lbl">' + x[0] + '</span><span class="big">' + x[1] + '</span></div>').join('') + '</div><div class="card">' + kv('Weddings and divorces', s.mar + ' and ' + s.div) + kv('Working at the mill', s.mill) + kv('Businesses open', s.biz) + kv('Kids in school', s.kids) + kv('The team', s.w + ' and ' + s.l) + '</div>';
+    h += '<div class="list">' + evs.slice(0, 80).map((e) => erow(e, now, true)).join('') + '</div>';
+    return h;
+  };
+
+  // ---------- One event, why it happened and what it led to ----------
+  UI.event = (A) => {
+    const T = ST.T, now = A.now(), e = T.ei[+A.V.arg]; if (!e) return head('Event', 'Forgotten', null, true) + '<div class="note">This was small enough that the town has already forgotten it.</div>';
+    let h = head('<span style="color:' + catCol(e) + '">' + ST.CATS[ST.cat(e)][0] + '</span> · ' + ST.dateStr(e.d, true) + ' · ' + ST.clock(e.h), 'What happened', null, true);
+    h += '<div class="bigtext">' + textL(e) + '</div>';
+    if (ST.isSecret(e)) h += '<div class="note">' + svg('lock', 16) + ' Only you and the people involved know this. It isn’t in the paper.</div>';
+    const ppl = e.w.map(P).filter((p) => p);
+    if (ppl.length || (e.p != null && e.p >= 0)) h += '<div class="chips">' + ppl.slice(0, 8).map((p) => pchip(p)).join('') + (e.p != null && e.p >= 0 ? btn('place', e.p, 'chip', svg('map', 16) + esc(ST.plName(T.L[e.p]))) : '') + '</div>';
+    if (e.k === 'vote') h += '<div class="card">' + kv('For', e.x.ay.map((id) => linked(LINK.p(id))).join(', ') || 'Nobody') + kv('Against', e.x.nay.map((id) => linked(LINK.p(id))).join(', ') || 'Nobody') + '</div>';
+    const ch = ST.chain(e);
+    h += shead('Why it happened');
+    if (ch.length) h += '<div class="chain">' + ch.map((c) => btn('event', c.e.i, 'cn', '<span style="width:' + (c.depth - 1) * 14 + 'px;flex-shrink:0"></span><span class="rail"></span><span class="dot" style="background:' + catCol(c.e) + '"></span><span class="ebody"><span class="etext">' + esc(ST.text(c.e)) + '</span><span class="emeta">' + ST.dateStr(c.e.d) + (ST.isSecret(c.e) ? ' <span class="tag sec">Only you know</span>' : '') + '</span></span>')).join('') + '</div>';
+    else h += '<div class="note">No single cause on record. Some things just happen.</div>';
+    const ef = ST.effects(e).filter((x) => ST.visible(x, now));
+    h += shead('What it led to');
+    h += ef.length ? '<div class="list">' + ef.slice(0, 30).map((x) => erow(x, now, true)).join('') + '</div>' : '<div class="note">Nothing yet.</div>';
+    const rem = T.live.map(P).map((p) => [(p.mem || []).find((m) => m[0] === e.i), p]).filter((x) => x[0]);
+    if (rem.length) h += shead('Still carried by ' + rem.length) + '<div class="fchips scrollx">' + rem.sort((a, b) => Math.abs(b[0][1]) - Math.abs(a[0][1])).slice(0, 12).map((x) => pchip(x[1], x[0][1] >= 2 ? 'A good memory' : x[0][1] <= -3 ? 'Never got over it' : x[0][1] < 0 ? 'Still stings' : 'Remembers')).join('') + '</div>';
+    return h;
+  };
+
+  // ---------- Search ----------
+  UI.searchResults = (A) => {
+    const now = A.now(), q = A.V.q || '', r = ST.search(q, now); let h = '';
+    if (q.trim().length < 2) return '<p class="hint">Type a name, a place, a year, or something that happened: “flood”, “Dunn”, “divorce 1994”.</p>';
+    if (r.people.length) h += shead('People · ' + r.people.length) + '<div class="list">' + r.people.slice(0, 12).map((p) => prow(p)).join('') + '</div>';
+    if (r.places.length) h += shead('Places · ' + r.places.length) + '<div class="list">' + r.places.slice(0, 8).map((l) => btn('place', l.i, 'prow', '<span class="av">' + svg('map', 18) + '</span><span class="pb"><span class="pn">' + esc(ST.plName(l).replace(/^./, (c) => c.toUpperCase())) + '</span><span class="sub1">' + ST.plKind(l) + ' · ' + esc(l.st) + '</span></span>')).join('') + '</div>';
+    if (r.events.length) h += shead('Things that happened · ' + r.events.length + (r.events.length >= 60 ? '+' : '')) + '<div class="list">' + r.events.slice(0, 40).map((e) => erow(e, now, true)).join('') + '</div>';
+    return h || '<div class="note">Nothing by that name in ' + esc(ST.T.name) + '.</div>';
+  };
+  UI.search = (A) => head('Search', 'Find anything', null, true) + '<div class="askrow"><input id="sq" class="inp" type="search" placeholder="A person, a place, a year, an event" value="' + esc(A.V.q || '') + '" autocomplete="off" aria-label="Search the town"></div><div id="sres" style="display:flex;flex-direction:column;gap:10px">' + UI.searchResults(A) + '</div>';
+
+  // ---------- More: records, families, businesses, settings ----------
+  UI.more = (A) => {
+    const T = ST.T, now = A.now(), mill = T.L[T.millId], hall = T.L.find((l) => l.k === 'hall'), sch = T.L.find((l) => l.k === 'school'), mayor = T.council.mayor >= 0 ? P(T.council.mayor) : null;
+    let h = head('More', 'The town on record', btn('go', 'settings', 'rb', svg('gear', 20), 'Settings'));
+    h += '<div class="card"><div class="lbl">Population since ' + T.founded + '</div>' + line(T.stats.map((s) => s.pop).concat([T.live.length]), 'var(--acc)') + '<div class="hint" style="display:flex;justify-content:space-between;padding:0"><span>' + T.founded + '</span><span>' + T.live.length + ' people today</span><span>now</span></div></div>';
+    const tile = (act, arg, ic, t, s) => btn(act, arg, 'tile', '<span class="ti">' + svg(ic, 22) + '</span><span><span class="tv">' + t + '</span><br><span class="sub">' + esc(s) + '</span></span>');
+    h += '<div class="tiles">' + tile('go', 'families', 'tree', 'Families', 'Every family tree') + tile('go', 'biz', 'work', 'Businesses', T.L.filter((l) => l.biz && !l.biz.pub && !l.biz.closed).length + ' open')
+      + tile('place', mill.i, 'chart', 'The mill', T.flags.millClosed ? 'Closed' : mill.biz.staff.length + ' working') + tile('place', hall.i, 'flag', 'Council', mayor ? 'Mayor ' + mayor.ln : 'No mayor')
+      + tile('place', sch.i, 'school', 'School', T.flags.schoolClosed ? 'Closed' : T.live.filter((id) => P(id).st === 'student').length + ' students') + tile('go', 'records', 'trophy', 'Records', 'Oldest, longest, most')
+      + tile('pr2', 'all', 'clock', 'Year by year', (now.day ? ST.ymd(now.day).y - T.founded : 0) + ' years of history') + tile('go', 'search', 'search', 'Search', 'Anyone, anything') + '</div>';
+    return h;
+  };
+  UI.records = (A) => head('More · records', 'Town records', null, true) + '<div class="card">' + ST.records().map((r) => (r[2] >= 0 ? '<div class="kv"><span>' + r[0] + '</span><b>' + btn('person', r[2], 'nm', esc(r[1])) + '</b></div>' : kv(r[0], esc(r[1])))).join('') + '</div>';
+  UI.biz = (A) => {
+    const T = ST.T, all = T.L.filter((l) => l.biz && !l.biz.pub), open = all.filter((l) => !l.biz.closed), shut = all.filter((l) => l.biz.closed);
+    const row = (l) => btn('place', l.i, 'prow', '<span class="av" style="' + (l.biz.closed ? 'opacity:.5' : 'border-color:var(--acc);color:var(--acctext)') + '">' + svg('work', 18) + '</span><span class="pb"><span class="pn">' + esc(ST.plName(l)) + '</span><span class="sub1">' + ST.plKind(l) + ' · ' + (l.own >= 0 ? esc(ST.full(P(l.own))) : l.biz.closed ? 'closed ' + ST.year(l.biz.closed) : 'outside owners') + '</span></span><span class="pr">' + (l.biz.closed ? '' : l.k === 'mill' ? Math.round(l.biz.ord) + '%' : l.biz.cash < 0 ? '<span style="color:var(--trouble)">in the red</span>' : l.biz.red >= 3 ? '<span style="color:var(--work)">losing money</span>' : l.biz.staff.length + ' staff') + '</span>');
+    return head('More · businesses', 'Who’s open', null, true) + '<div class="list">' + open.map(row).join('') + '</div>' + (shut.length ? shead('Closed') + '<div class="list">' + shut.map(row).join('') + '</div>' : '');
+  };
+  UI.families = (A) => {
+    const T = ST.T, fam = {};
+    T.P.forEach((p) => { const f = fam[p.bn] = fam[p.bn] || { n: 0, all: 0, first: 99999 }; f.all++; if (here(p)) f.n++; f.first = Math.min(f.first, ST.year(p.arr)); });
+    const names = Object.keys(fam).filter((k) => fam[k].all > 1).sort((a, b) => fam[b].n - fam[a].n || fam[b].all - fam[a].all);
+    return head('More · families', 'Every family', null, true) + '<div class="list">' + names.map((k) => btn('family', k, 'prow', '<span class="av">' + esc(k.charAt(0)) + '</span><span class="pb"><span class="pn">The ' + esc(k) + ' family</span><span class="sub1">Here since ' + fam[k].first + ' · ' + fam[k].all + ' on record</span></span><span class="pr">' + (fam[k].n ? fam[k].n + ' in town' : 'none left') + '</span>')).join('') + '</div>';
+  };
+  UI.family = (A) => {
+    const T = ST.T, now = A.now(), ln = A.V.arg, born = T.P.filter((p) => p.bn === ln);
+    const roots = born.filter((p) => !p.pa.some((id) => id >= 0 && P(id).bn === ln)).sort((a, b) => a.b - b.b);
+    const seen = {};
+    const node = (p, d) => { if (seen[p.id] || d > 7) return ''; seen[p.id] = 1; const sp = p.sp >= 0 ? P(p.sp) : p.wid != null ? P(p.wid) : p.wid0 != null ? P(p.wid0) : null; return '<div style="margin-left:' + d * 14 + 'px">' + btn('person', p.id, 'tn' + (p.d ? ' dead' : ''), av(p, 's') + '<span>' + esc(p.fn + ' ' + p.ln) + (sp ? ' <small>and ' + esc(sp.fn) + '</small>' : '') + '<br><small>' + (p.d ? ST.year(p.b) + ' to ' + ST.year(p.d) : p.aw ? 'Born ' + ST.year(p.b) + ' · away' : 'Age ' + ST.age(p, now.day) + ' · ' + esc(ST.jobLine(p))) + '</small></span>') + '</div>' + p.kids.map(P).sort((a, b) => a.b - b.b).map((k) => node(k, d + 1)).join(''); };
+    return head('Families', 'The ' + ln + ' family', null, true, true) + '<p class="hint">' + born.length + ' people born with the name. ' + born.filter(here).length + ' live in town today.</p><div class="tree">' + roots.map((r) => node(r, 0)).join('') + '</div>';
+  };
+  UI.settings = (A) => {
+    const S = A.S, T = ST.T, PAL = window.PALETTES;
+    let h = head('More · settings', 'Settings', null, true);
+    h += shead('Time');
+    h += '<div class="rows" style="display:flex;flex-direction:column;gap:8px">' + A.SPEEDS.map((s) => btn('setspeed', s[0], 'arow' + (S.speed === s[0] && !S.paused ? ' on' : ''), '<span class="pb"><span class="pn">' + s[1] + '</span><span class="sub1">' + s[3] + '</span></span>')).join('') + '</div>';
+    h += shead('While the app is closed');
+    h += '<div class="seg">' + [[1, 'Real time'], [7, 'A week a day'], [30, 'A month a day']].map((x) => btn('setaway', x[0], S.away === x[0] ? 'on' : '', x[1])).join('') + '</div><p class="hint">The town keeps going when you’re not looking. This is how far it gets for each real day away.</p>';
+    h += shead('Colors');
+    h += '<div class="arow"><span class="pb"><span class="pn">Change with the month</span><span class="sub1">The same monthly colors as the launcher.</span></span>' + btn('themeauto', null, 'sw' + (S.theme.auto ? ' on' : ''), '<span><i></i></span>', 'Change with the month') + '</div>';
+    if (!S.theme.auto) h += '<div class="months">' + PAL.THEMES.map((t, i) => '<button type="button" data-act="month" data-arg="' + (i + 1) + '" style="background:' + t.bg + ';border-color:' + (S.theme.month === i + 1 ? t.acc : t.chipb) + ';color:' + t.acctext + '">' + t.key + '</button>').join('') + '</div>';
+    h += '<div class="arow"><span class="pb"><span class="pn">Wheel on the left</span><span class="sub1">For the left thumb.</span></span>' + btn('lefty', null, 'sw' + (S.left ? ' on' : ''), '<span><i></i></span>', 'Wheel on the left') + '</div>';
+    h += shead('The town');
+    h += '<div class="askrow"><input id="tname" class="inp" value="' + esc(T.name) + '" maxlength="22" aria-label="Town name">' + btn('rename', null, 'pill', 'Rename') + '</div>';
+    h += btn('sharepaper', null, 'wide', svg('share', 20) + 'Share this week’s paper');
+    h += btn('newtown', null, 'wide danger', 'Start a new town');
+    h += '<p class="hint">Town seed ' + T.seed + ' · founded ' + T.founded + ' · ' + T.P.length + ' people on record · build ' + esc(A.BUILD) + '</p>';
+    return h;
+  };
+  UI.welcome = (A) => '<div class="welcome"><div class="eye">Small Town</div><h1>A whole town,<br>living on your phone.</h1><p>A few hundred people with jobs, grudges, secrets and families. They keep living whether you’re watching or not. Nothing is scripted, and no two towns turn out the same.</p><p>First the town needs its past. Sixty years of history get written before you arrive.</p></div><div class="askrow"><input id="tname" class="inp" value="Harlow Creek" maxlength="22" aria-label="Town name"></div>' + btn('found', null, 'wide solid', 'Found the town');
+  UI.founding = (A) => '<div class="welcome"><div class="eye">Founding ' + esc(A.V.fname || '') + '</div><div class="bigyear" id="fyear">' + (A.V.fyear || '') + '</div><div class="prog"><i id="fbar" style="width:' + (A.V.fpct || 0) + '%"></i></div><p id="fline" style="min-height:64px">' + esc(A.V.fline || 'The first families are arriving.') + '</p></div>';
+})(typeof window !== 'undefined' ? (window.ST = window.ST || {}) : (global.ST = global.ST || {}));

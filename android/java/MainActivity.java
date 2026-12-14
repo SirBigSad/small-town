@@ -1,0 +1,186 @@
+package com.sirbigsad.smalltown;
+
+import android.annotation.SuppressLint;
+import android.app.Activity;
+import android.content.Context;
+import android.content.Intent;
+import android.graphics.Color;
+import android.net.Uri;
+import android.os.Bundle;
+import android.os.VibrationEffect;
+import android.os.Vibrator;
+import android.view.HapticFeedbackConstants;
+import android.view.View;
+import android.webkit.JavascriptInterface;
+import android.webkit.WebResourceRequest;
+import android.webkit.WebResourceResponse;
+import android.webkit.WebSettings;
+import android.webkit.WebView;
+import android.webkit.WebViewClient;
+
+import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
+import java.io.File;
+import java.io.FileInputStream;
+import java.io.FileOutputStream;
+import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
+
+/** The app's one screen: a WebView showing the Small Town screens, with a small bridge called "Native". */
+public class MainActivity extends Activity {
+    static final String ORIGIN = "https://small.town";
+    static final int BG = 0xFF08140F;
+    static final String FILE = "town.json", BACKUP = "town.backup.json";
+
+    private WebView web;
+
+    @SuppressLint({"SetJavaScriptEnabled", "AddJavascriptInterface"})
+    @Override protected void onCreate(Bundle b) {
+        super.onCreate(b);
+        getWindow().setStatusBarColor(BG);
+        getWindow().setNavigationBarColor(BG);
+        web = new WebView(this);
+        web.setBackgroundColor(BG);
+        web.setVerticalScrollBarEnabled(false);
+        web.setOverScrollMode(View.OVER_SCROLL_NEVER);
+        setContentView(web);
+        WebSettings s = web.getSettings();
+        s.setJavaScriptEnabled(true);
+        s.setDomStorageEnabled(true);
+        s.setAllowFileAccess(false);
+        s.setTextZoom(100);
+        web.addJavascriptInterface(new Bridge(), "Native");
+        web.setWebViewClient(new WebViewClient() {
+            @Override public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r) {
+                Uri u = r.getUrl();
+                if (u.toString().startsWith(ORIGIN)) return false;
+                try { startActivity(new Intent(Intent.ACTION_VIEW, u)); } catch (Exception ignored) { }
+                return true;
+            }
+
+            @Override public WebResourceResponse shouldInterceptRequest(WebView v, WebResourceRequest r) {
+                return serve(r.getUrl());
+            }
+        });
+        web.loadUrl(ORIGIN + "/index.html");
+    }
+
+    /** Leaving the app: the page saves the town when it is told it is hidden. */
+    @Override protected void onPause() {
+        if (web != null) web.onPause();
+        super.onPause();
+    }
+
+    @Override protected void onResume() {
+        super.onResume();
+        if (web != null) web.onResume();
+    }
+
+    /** Back closes whatever is open in the page first; from the Town screen it leaves the app. */
+    @SuppressWarnings("deprecation")
+    @Override public void onBackPressed() {
+        if (web == null) { finish(); return; }
+        web.evaluateJavascript("window.ST&&ST.back?ST.back():'false'", v -> {
+            if (v == null || !v.contains("true")) moveTaskToBack(true);
+        });
+    }
+
+    // ---------- the app's own files, served to the WebView ----------
+
+    private WebResourceResponse serve(Uri u) {
+        if (!u.toString().startsWith(ORIGIN)) return null;
+        String path = u.getPath() == null ? "/" : u.getPath();
+        try {
+            String name = path.equals("/") ? "index.html" : path.substring(1);
+            if (name.contains("..")) throw new IllegalArgumentException("bad path");
+            InputStream in = getAssets().open(name);
+            String mime = name.endsWith(".js") ? "text/javascript" : name.endsWith(".css") ? "text/css"
+                    : name.endsWith(".html") ? "text/html" : name.endsWith(".ttf") ? "font/ttf" : "application/octet-stream";
+            return new WebResourceResponse(mime, "utf-8", in);
+        } catch (Exception e) {
+            WebResourceResponse res = new WebResourceResponse("text/plain", "utf-8", new ByteArrayInputStream(new byte[0]));
+            res.setStatusCodeAndReasonPhrase(404, "Not found");
+            return res;
+        }
+    }
+
+    private static String read(File f) throws Exception {
+        try (FileInputStream in = new FileInputStream(f); ByteArrayOutputStream out = new ByteArrayOutputStream()) {
+            byte[] buf = new byte[65536];
+            int n;
+            while ((n = in.read(buf)) > 0) out.write(buf, 0, n);
+            return new String(out.toByteArray(), StandardCharsets.UTF_8);
+        }
+    }
+
+    // ---------- the bridge the page calls ----------
+
+    class Bridge {
+        /** Save the whole town. Written to a new file first, so a save cut short never ruins the last good one. */
+        @JavascriptInterface public synchronized void save(String json) {
+            try {
+                File dir = getFilesDir(), cur = new File(dir, FILE), bak = new File(dir, BACKUP), tmp = new File(dir, FILE + ".tmp");
+                if (json == null || json.isEmpty()) { cur.delete(); bak.delete(); return; }
+                try (FileOutputStream out = new FileOutputStream(tmp)) {
+                    out.write(json.getBytes(StandardCharsets.UTF_8));
+                    out.getFD().sync();
+                }
+                if (cur.exists()) { bak.delete(); cur.renameTo(bak); }
+                if (!tmp.renameTo(cur)) throw new IllegalStateException("could not replace the save");
+            } catch (Throwable ignored) { }
+        }
+
+        /** The saved town, or the one before it if the newest can't be read, or nothing. */
+        @JavascriptInterface public synchronized String load() {
+            for (String name : new String[]{FILE, BACKUP}) {
+                try {
+                    File f = new File(getFilesDir(), name);
+                    if (f.exists() && f.length() > 100) {
+                        String s = read(f);
+                        if (s.startsWith("{") && s.endsWith("}")) return s;
+                    }
+                } catch (Throwable ignored) { }
+            }
+            return "";
+        }
+
+        @JavascriptInterface public void haptic(String kind) { runOnUiThread(() -> vibrate(kind)); }
+
+        @JavascriptInterface public void share(String text) {
+            runOnUiThread(() -> {
+                try {
+                    Intent i = new Intent(Intent.ACTION_SEND);
+                    i.setType("text/plain");
+                    i.putExtra(Intent.EXTRA_TEXT, text);
+                    startActivity(Intent.createChooser(i, "Share"));
+                } catch (Exception ignored) { }
+            });
+        }
+
+        /** Match the system bars to the month's colors. */
+        @JavascriptInterface public void bars(String hex) {
+            runOnUiThread(() -> {
+                try {
+                    int c = Color.parseColor(hex);
+                    getWindow().setStatusBarColor(c);
+                    getWindow().setNavigationBarColor(c);
+                    if (web != null) web.setBackgroundColor(c);
+                } catch (Exception ignored) { }
+            });
+        }
+    }
+
+    private void vibrate(String kind) {
+        if (web != null) {
+            int c = "heavy".equals(kind) ? HapticFeedbackConstants.LONG_PRESS
+                    : "click".equals(kind) ? HapticFeedbackConstants.VIRTUAL_KEY : HapticFeedbackConstants.KEYBOARD_TAP;
+            if (web.performHapticFeedback(c, HapticFeedbackConstants.FLAG_IGNORE_VIEW_SETTING)) return;
+        }
+        try {
+            Vibrator v = (Vibrator) getSystemService(Context.VIBRATOR_SERVICE);
+            if (v == null || !v.hasVibrator()) return;
+            long ms = "heavy".equals(kind) ? 35 : "click".equals(kind) ? 22 : 12;
+            v.vibrate(VibrationEffect.createOneShot(ms, VibrationEffect.DEFAULT_AMPLITUDE));
+        } catch (Exception ignored) { }
+    }
+}

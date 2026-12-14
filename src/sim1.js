@@ -1,0 +1,266 @@
+// Small Town: the core of the simulation. People, households, places, events, memory, relationships.
+// No screen code here, so it can be run and checked with `node tests/check.js`.
+(function (ST) {
+  'use strict';
+  const D = ST.D, TR = D.TR;
+  const DAYMS = 86400000;
+  ST.dnum = (y, m, d) => Math.floor(Date.UTC(y, m, d) / DAYMS);
+  ST.ymd = (day) => { const t = new Date(day * DAYMS), y = t.getUTCFullYear(); return { y: y, m: t.getUTCMonth(), d: t.getUTCDate(), dow: t.getUTCDay(), doy: day - ST.dnum(y, 0, 1) }; };
+  ST.year = (day) => new Date(day * DAYMS).getUTCFullYear();
+
+  // ---- chance. The town carries its own dice so the same seed gives the same town.
+  const rnd = ST.rnd = () => { const T = ST.T; let t = (T.s = (T.s + 0x6D2B79F5) | 0); t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+  const ri = ST.ri = (n) => Math.floor(rnd() * n);
+  const pick = ST.pick = (a) => a[ri(a.length)];
+  const ch = ST.ch = (p) => rnd() < p;
+  const clamp = ST.clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
+  // A fixed "random" number from 0 to 1 for a set of numbers: used for things that must not change when looked at twice.
+  ST.hash = (a, b, c) => { let h = (a * 374761393 + (b | 0) * 668265263 + (c | 0) * 2147483647) | 0; h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
+
+  const P = ST.P = (id) => ST.T.P[id];
+  const here = ST.here = (p) => !!p && !p.d && !p.aw;
+  ST.age = (p, day) => Math.floor(((p.d || day || ST.T.day) - p.b) / 365.25);
+  const age = (p) => (ST.C.day - p.b) / 365.25;
+  ST.full = (p) => p.fn + ' ' + p.ln;
+  const HH = ST.HH = (p) => (p.hh >= 0 ? ST.T.H[p.hh] : null);
+  ST.relive = () => { const T = ST.T; T.live = T.P.filter(here).map((p) => p.id); };
+  const PL = ST.PL = (id) => ST.T.L[id];
+
+  // ---- events. k is the kind, w the people in it, c the events that caused it, m how much it matters (1 to 5).
+  ST.ev = (k, w, o) => {
+    const T = ST.T; o = o || {};
+    const e = { i: T.eid++, d: ST.C.day, h: o.h != null ? o.h : 7 + ri(14), k: k, w: w || [], m: o.m || 2 };
+    if (o.p != null) e.p = o.p;
+    if (o.x) e.x = o.x;
+    // Businesses change names and hands, so the name it had that day is kept with the event.
+    if (o.p != null && o.p >= 0) { const l = T.L[o.p]; if (l && l.biz && !l.biz.pub && l.n) (e.x = e.x || {}).pn = l.n; }
+    if (o.c) { const c = o.c.filter((x, n, a) => x != null && x > 0 && a.indexOf(x) === n && T.ei[x]); if (c.length) { e.c = c; c.forEach((x) => { if (T.ei[x].m === 1) T.ei[x].keep = 1; }); } }
+    T.E.push(e); T.ei[e.i] = e;
+    if (e.m >= 2) for (let n = 0; n < e.w.length; n++) { const p = T.P[e.w[n]]; if (p && !p.d) ST.mem(p, e.i, o.f != null ? o.f : 0); }
+    return e.i;
+  };
+  // What a person carries with them. feel runs from -3 (worst) to 3 (best). The strongest memories are kept longest.
+  ST.mem = (p, ei, feel) => {
+    if (!p.mem) p.mem = [];
+    for (let i = 0; i < p.mem.length; i++) if (p.mem[i][0] === ei) return;
+    p.mem.push([ei, feel]);
+    if (p.mem.length > 26) {
+      let worst = 0, wv = 99;
+      for (let i = 0; i < p.mem.length - 4; i++) { const e = ST.T.ei[p.mem[i][0]], v = Math.abs(p.mem[i][1]) * 2 + (e ? e.m : 0); if (v < wv) { wv = v; worst = i; } }
+      p.mem.splice(worst, 1);
+    }
+  };
+  ST.remembers = (p, kind) => { if (!p.mem) return -1; for (let i = p.mem.length - 1; i >= 0; i--) { const e = ST.T.ei[p.mem[i][0]]; if (e && e.k === kind) return e.i; } return -1; };
+
+  // ---- how two people feel about each other: [affection, trust, since, last, feud event]
+  ST.rel = (a, b) => { let r = a.r[b.id]; if (!r) r = a.r[b.id] = [0, 0, ST.C.day, ST.C.day, 0]; return r; };
+  ST.aff = (a, b) => { const r = a.r[b.id]; return r ? r[0] : 0; };
+  ST.bump = (a, b, da, dt) => {
+    if (a === b) return;
+    const x = ST.rel(a, b), y = ST.rel(b, a), day = ST.C.day;
+    x[0] = clamp(Math.round(x[0] + da), -100, 100); y[0] = clamp(Math.round(y[0] + da), -100, 100);
+    if (dt) { x[1] = clamp(Math.round(x[1] + dt), -100, 100); y[1] = clamp(Math.round(y[1] + dt), -100, 100); }
+    x[3] = day; y[3] = day;
+  };
+  ST.bump1 = (a, b, da, dt) => { const x = ST.rel(a, b); x[0] = clamp(Math.round(x[0] + da), -100, 100); if (dt) x[1] = clamp(Math.round(x[1] + dt), -100, 100); x[3] = ST.C.day; };
+  ST.kin = (a, b) => {
+    if (a.sp === b.id) return 'spouse';
+    if (a.pa.indexOf(b.id) >= 0) return 'parent';
+    if (b.pa.indexOf(a.id) >= 0) return 'child';
+    if ((a.pa[0] >= 0 && a.pa[0] === b.pa[0]) || (a.pa[1] >= 0 && a.pa[1] === b.pa[1])) return 'sibling';
+    const ga = ST.grands(a), gb = ST.grands(b);
+    if (ga.indexOf(b.id) >= 0) return 'grandparent';
+    if (gb.indexOf(a.id) >= 0) return 'grandchild';
+    for (let i = 0; i < 2; i++) { const pa = a.pa[i] >= 0 ? ST.T.P[a.pa[i]] : null; if (pa && ((pa.pa[0] >= 0 && pa.pa[0] === b.pa[0]) || (pa.pa[1] >= 0 && pa.pa[1] === b.pa[1]))) return 'uncle'; }
+    for (let i = 0; i < 2; i++) { const pb = b.pa[i] >= 0 ? ST.T.P[b.pa[i]] : null; if (pb && ((pb.pa[0] >= 0 && pb.pa[0] === a.pa[0]) || (pb.pa[1] >= 0 && pb.pa[1] === a.pa[1]))) return 'niece'; }
+    for (let i = 0; i < ga.length; i++) if (gb.indexOf(ga[i]) >= 0) return 'cousin';
+    return '';
+  };
+  ST.grands = (a) => { const out = []; for (let i = 0; i < 2; i++) { const p = a.pa[i] >= 0 ? ST.T.P[a.pa[i]] : null; if (p) { if (p.pa[0] >= 0) out.push(p.pa[0]); if (p.pa[1] >= 0) out.push(p.pa[1]); } } return out; };
+  ST.sibs = (a) => { const T = ST.T, out = []; for (let i = 0; i < 2; i++) { const p = a.pa[i] >= 0 ? T.P[a.pa[i]] : null; if (p) p.kids.forEach((k) => { if (k !== a.id && out.indexOf(k) < 0) out.push(k); }); } return out; };
+
+  // ---- people
+  ST.era = (day) => { const y = ST.year(day); return y < 1960 ? 0 : y < 1990 ? 1 : 2; };
+  ST.firstName = (sex, bday, ln) => {
+    const list = (sex === 'm' ? D.M : D.F)[ST.era(bday)], T = ST.T;
+    for (let n = 0; n < 12; n++) { const fn = pick(list); if (!T.names[fn + ' ' + ln]) return fn; }
+    return pick(list);
+  };
+  ST.mkPerson = (o) => {
+    const T = ST.T, id = T.P.length;
+    const mo = o.pa && o.pa[0] >= 0 ? T.P[o.pa[0]] : null, fa = o.pa && o.pa[1] >= 0 ? T.P[o.pa[1]] : null;
+    const t = [];
+    for (let i = 0; i < 10; i++) {
+      let v = (rnd() + rnd()) * 50;
+      if (mo && fa) v = (mo.t[i] + fa.t[i]) / 2 * 0.55 + v * 0.45; else if (mo || fa) v = (mo || fa).t[i] * 0.4 + v * 0.6;
+      t.push(Math.round(clamp(v, 2, 98)));
+    }
+    const p = { id: id, fn: o.fn || ST.firstName(o.sex, o.b, o.ln), ln: o.ln, bn: o.ln, sex: o.sex, b: o.b, d: 0, aw: 0, pa: o.pa || [-1, -1], sp: -1, ex: [], kids: [],
+      hh: -1, t: t, v: (mo || fa) && ch(0.4) ? (ch(0.5) && mo ? mo : (fa || mo)).v : ri(8), n: [70, 60, 60, 60, 85], job: null, st: 'child', edu: 0, drink: 0, rep: 10,
+      r: {}, mem: [], why: {}, goal: null, fear: 'none', dt: -1, or: ch(0.94) ? 'o' : ch(0.6) ? 's' : 'b', nat: o.nat ? 1 : 0, arr: o.arr || o.b };
+    T.P.push(p); T.names[p.fn + ' ' + p.ln] = 1;
+    return p;
+  };
+  ST.traitWords = (p) => {
+    const out = [];
+    p.t.map((v, i) => [Math.abs(v - 50), i, v]).sort((a, b) => b[0] - a[0]).slice(0, 4).forEach((x) => { if (x[0] > 14) out.push(D.TRAITWORDS[x[1]][x[2] > 50 ? 1 : 0]); });
+    return out;
+  };
+
+  // ---- households
+  ST.mkHH = (members, place) => {
+    const T = ST.T, h = { i: T.H.length, m: [], pl: -1, sav: 0, own: 0, pets: [], ten: 10, since: ST.C.day, gone: 0, why: {} };
+    T.H.push(h);
+    members.forEach((p) => ST.joinHH(p, h));
+    if (place) ST.settle(h, place);
+    return h;
+  };
+  ST.joinHH = (p, h) => {
+    const T = ST.T, old = p.hh >= 0 ? T.H[p.hh] : null;
+    if (old === h) return;
+    if (old) { old.m = old.m.filter((x) => x !== p.id); if (!old.m.length) ST.dissolve(old); }
+    p.hh = h.i; h.m.push(p.id);
+  };
+  ST.dissolve = (h) => {
+    const T = ST.T; h.gone = ST.C.day;
+    const pl = h.pl >= 0 ? T.L[h.pl] : null;
+    if (pl) { pl.hh = pl.hh.filter((x) => x !== h.i); if (!pl.hh.length && pl.k === 'home') { pl.v = ST.C.day; pl.own = -1; } }
+    h.pl = -1;
+  };
+  ST.settle = (h, pl) => {
+    const T = ST.T, old = h.pl >= 0 ? T.L[h.pl] : null;
+    if (old === pl) return;
+    if (old) { old.hh = old.hh.filter((x) => x !== h.i); if (!old.hh.length && old.k === 'home') { old.v = ST.C.day; old.own = -1; } }
+    h.pl = pl.i; pl.hh.push(h.i); pl.v = 0;
+    if (pl.k === 'home') { const head = T.P[h.m[0]]; if (head && pl.was[pl.was.length - 1] !== head.ln) pl.was.push(head.ln); }
+  };
+  ST.adults = (h) => h.m.map(P).filter((p) => ST.age(p, ST.C.day) >= 18);
+  ST.hhName = (h) => { const a = h.m.map(P); const head = a.filter((p) => ST.age(p, ST.C.day) >= 18)[0] || a[0]; return head ? head.ln : '?'; };
+  ST.vacantHome = (creekOk) => {
+    const T = ST.T, c = [];
+    for (let i = 0; i < T.L.length; i++) { const l = T.L[i]; if (l.k === 'home' && !l.hh.length && !l.ab) c.push(l); }
+    if (c.length) return pick(c);
+    for (let i = 0; i < T.L.length; i++) { const l = T.L[i]; if ((l.k === 'apts' || l.k === 'trailer') && l.hh.length < l.cap) c.push(l); }
+    return c.length ? pick(c) : null;
+  };
+  ST.emptyLot = (zone) => { const T = ST.T, c = T.L.filter((l) => l.k === 'lot' && l.z === zone); return c.length ? pick(c) : null; };
+  ST.buildHome = (h, lot) => { lot.k = 'home'; lot.b = ST.C.day; lot.hh = []; lot.was = []; lot.ab = 0; ST.settle(h, lot); h.own = 1; lot.own = h.i; };
+
+  // ---- places and the map
+  function lots() {
+    const out = [], S = D.STREETS, big = [[14, 410, 112, 96, 'mill'], [634, 84, 112, 56, 'school'], [396, 584, 108, 56, 'park'], [640, 212, 106, 132, 'cemetery'], [14, 660, 112, 60, 'trailer'], [14, 10, 186, 66, 'farm'], [290, 10, 186, 66, 'farm'], [560, 10, 186, 66, 'farm']];
+    const hits = (x, y, w, h) => big.some((b) => x < b[0] + b[2] && x + w > b[0] && y < b[1] + b[3] && y + h > b[1]);
+    S.h.forEach((s) => {
+      for (let x = 14; x <= 686; x += 56) {
+        if (S.v.some((v) => x < v[0] + 10 && x + 50 > v[0] - 10)) continue;
+        [[s[0] - 50, 'n'], [s[0] + 10, 's']].forEach((yy) => { if (!hits(x, yy[0], 50, 40)) out.push({ x: x, y: yy[0], w: 50, h: 40, st: s[1], z: s[1] === 'Main St' ? 'main' : s[1] === 'Creek Rd' && yy[1] === 's' ? 'creek' : 'res' }); });
+      }
+    });
+    S.v.forEach((v) => {
+      [212, 258, 304, 462, 508, 554].forEach((y) => { [v[0] - 58, v[0] + 8].forEach((x) => { if (!hits(x, y, 50, 40)) out.push({ x: x, y: y, w: 50, h: 40, st: v[1], z: 'res' }); }); });
+    });
+    big.forEach((b) => out.push({ x: b[0], y: b[1], w: b[2], h: b[3], st: b[4] === 'mill' ? 'Main St' : b[4] === 'school' ? 'Maple St' : b[4] === 'farm' ? 'the county road' : b[4] === 'cemetery' ? 'Elm St' : 'Creek Rd', z: b[4] }));
+    return out;
+  }
+  ST.mkPlace = (lot, k, name) => { lot.k = k; lot.n = name || ''; lot.b = ST.C.day; lot.hh = lot.hh || []; lot.was = lot.was || []; return lot; };
+  ST.bizName = (type, owner, T) => {
+    const b = D.BIZ[type];
+    if (b.own && owner) return b.own(owner.ln);
+    const used = T.L.map((l) => l.n), f = (b.fixed || []).filter((n) => used.indexOf(n) < 0);
+    return f.length ? pick(f) : (owner ? owner.ln + '’s' : 'The ' + b.label);
+  };
+  ST.openBiz = (lot, type, owner, cash) => {
+    const T = ST.T, b = D.BIZ[type];
+    if (lot.n && lot.biz && lot.n !== '') lot.was.push(lot.n);
+    lot.k = type; lot.n = type === 'mill' ? T.name.split(' ')[0] + ' Mill' : ST.bizName(type, owner, T); lot.own = owner ? owner.id : -1; lot.b = lot.b || ST.C.day; lot.ab = 0; lot.v = 0;
+    lot.biz = { type: type, cash: cash, cap: Math.max(1, Math.round(b.cap * (type === 'mill' ? 1 : 0.6 + rnd() * 0.5))), staff: [], q: 40 + ri(50), red: 0, hist: [], open: ST.C.day, closed: 0, ord: 100 };
+    if (owner) { if (owner.job) ST.unhire(owner); owner.job = { pl: lot.i, role: 'owner', since: ST.C.day }; owner.st = 'work'; delete owner.why.jobless; }
+    return lot;
+  };
+  ST.hire = (p, pl, role, cause) => {
+    if (p.job) ST.unhire(p);
+    p.job = { pl: pl.i, role: role, since: ST.C.day }; p.st = 'work';
+    pl.biz.staff.push(p.id); delete p.why.jobless; p.jl = 0;
+    if (cause != null) p.why.job = cause;
+  };
+  ST.unhire = (p) => {
+    if (!p.job) return;
+    const pl = ST.T.L[p.job.pl];
+    if (pl && pl.biz) pl.biz.staff = pl.biz.staff.filter((x) => x !== p.id);
+    if (pl && pl.own === p.id && p.job.role === 'owner') pl.own = -1;
+    p.last = { role: p.job.role, pl: p.job.pl, yrs: Math.round((ST.C.day - p.job.since) / 365) };
+    p.job = null;
+  };
+  ST.wage = (p) => (p.job ? D.WAGE[p.job.role] || 1800 : 0);
+  ST.rolesOpen = (pl) => {
+    // Which roles this employer still needs filled.
+    const def = pl.biz.pub ? D.PUB[pl.k].roles : D.BIZ[pl.k].roles, T = ST.T, have = {};
+    pl.biz.staff.forEach((id) => { const r = T.P[id].job.role; have[r] = (have[r] || 0) + 1; });
+    const out = [];
+    for (let i = 0; i < pl.biz.cap; i++) { const r = def[i % def.length]; if (have[r] > 0) have[r]--; else out.push(r); }
+    return out;
+  };
+
+  // ---- founding the town
+  ST.newTown = (seed, startDay, name) => {
+    const y0 = ST.year(startDay) - 60;
+    const T = ST.T = { v: 1, seed: seed, s: seed | 0, name: name || 'Harlow Creek', founded: y0, day: ST.dnum(y0, 3, 1), start: startDay, P: [], H: [], L: [], E: [], ei: {}, eid: 1, R: [], names: {},
+      econ: { x: 1, rec: 0, until: 0 }, council: { mayor: -1, seats: [], issues: [], last: {} }, flags: {}, team: {}, stats: [], wx: { t: 50, k: 'clear', wet: 0 }, paper: 0, fair: {}, lastFlood: ST.dnum(y0, 3, 1) - 700, todo: [], hang: [], follow: [], need: {}, yr: { b: 0, d: 0, mar: 0, div: 0, inn: 0 } };
+    ST.C = { day: T.day }; Object.assign(ST.C, ST.ymd(T.day));
+    lots().forEach((l, i) => { T.L.push({ i: i, k: 'lot', n: '', x: l.x, y: l.y, w: l.w, h: l.h, st: l.st, z: l.z, own: -1, hh: [], was: [], b: 0, ab: 0, v: 0 }); });
+    const byZ = (z) => T.L.filter((l) => l.z === z);
+    const main = byZ('main').sort((a, b) => Math.abs(a.x - 380) - Math.abs(b.x - 380));
+    const surn = D.L.slice(); for (let i = surn.length - 1; i > 0; i--) { const j = ri(i + 1), t = surn[i]; surn[i] = surn[j]; surn[j] = t; }
+    T.surn = surn; T.sn = 0;
+    // The first families: young couples and a few singles who came for the mill.
+    const fams = [];
+    for (let n = 0; n < 34; n++) {
+      const ln = surn[T.sn++], ha = 22 + ri(18), man = ST.mkPerson({ sex: 'm', ln: ln, b: T.day - Math.round((ha + rnd()) * 365.25) });
+      const mem = [man]; man.arr = T.day;
+      if (ch(0.84)) {
+        const wife = ST.mkPerson({ sex: 'f', ln: ln, b: T.day - Math.round((ha - 4 + ri(7) + rnd()) * 365.25) }); wife.bn = pick(D.L); wife.arr = T.day;
+        man.sp = wife.id; wife.sp = man.id; man.ms = wife.ms = T.day - ri(Math.max(1, (ha - 20)) * 365);
+        man.r[wife.id] = [55 + ri(30), 60, T.day, T.day, 0]; wife.r[man.id] = [55 + ri(30), 60, T.day, T.day, 0];
+        mem.push(wife);
+        const wa = (T.day - wife.b) / 365.25, nk = wa < 23 ? ri(2) : ri(4);
+        for (let k = 0; k < nk; k++) {
+          const ka = ri(Math.max(1, Math.min(14, Math.floor(wa - 19))));
+          const kid = ST.mkPerson({ sex: ch(0.5) ? 'm' : 'f', ln: ln, b: T.day - Math.round((ka + rnd()) * 365.25), pa: [wife.id, man.id] }); kid.arr = T.day;
+          wife.kids.push(kid.id); man.kids.push(kid.id); mem.push(kid);
+        }
+      }
+      fams.push(mem);
+    }
+    // Places everyone needs from day one.
+    const civ = [['hall', 'Town Hall'], ['church', 'First Church'], ['clinic', 'The Clinic'], ['police', 'Police Station'], ['bank', 'Farmers Bank'], ['library', 'Library & Post Office']];
+    civ.forEach((c, i) => { const l = ST.mkPlace(main[i], c[0], c[1]); l.biz = { pub: 1, cap: D.PUB[c[0]].roles.length, staff: [], open: T.day }; });
+    const sch = ST.mkPlace(byZ('school')[0], 'school', T.name + ' School'); sch.biz = { pub: 1, cap: 4, staff: [], open: T.day, q: 55 };
+    ST.mkPlace(byZ('park')[0], 'park', 'Founders Park'); ST.mkPlace(byZ('cemetery')[0], 'cemetery', 'Hillside Cemetery');
+    const tr = ST.mkPlace(byZ('trailer')[0], 'trailer', 'Creekside Trailer Park'); tr.cap = 14;
+    const apt = ST.mkPlace(byZ('res').filter((l) => l.st === 'Maple St')[3], 'apts', 'Maple Court Apartments'); apt.cap = 12;
+    // Homes for the first families, then jobs.
+    const res = byZ('res').filter((l) => l.k === 'lot').concat(byZ('creek'));
+    const hs = fams.map((mem, i) => { const h = ST.mkHH(mem); h.sav = 3000 + ri(9000); ST.buildHome(h, res.splice(ri(Math.min(res.length, 30)), 1)[0]); h.since = T.day; return h; });
+    const men = fams.map((m) => m[0]).sort((a, b) => b.t[TR.amb] - a.t[TR.amb]);
+    const mill = ST.openBiz(byZ('mill')[0], 'mill', men[0], 60000); T.millId = mill.i;
+    ['diner', 'grocery', 'bar', 'hardware', 'garage'].forEach((type, i) => { ST.openBiz(main[6 + i], type, men[1 + i], 6000 + ri(6000)); });
+    byZ('farm').forEach((l, i) => { const o = men[6 + i]; ST.openBiz(l, 'farm', o, 8000); const h = T.H[o.hh], old = T.L[h.pl]; ST.settle(h, l); old.k = 'lot'; old.b = 0; old.was = []; old.own = -1; h.own = 1; l.was = [o.ln]; });
+    // Public jobs go to the sharpest; the rest work the mill or keep house.
+    const grown = T.P.filter((p) => (T.day - p.b) / 365.25 >= 18 && !p.job);
+    grown.sort((a, b) => b.t[TR.wit] - a.t[TR.wit]);
+    T.L.filter((l) => l.biz && l.biz.pub).forEach((l) => { ST.rolesOpen(l).forEach((role) => { const p = grown.find((x) => !x.job && (x.sex === 'm' || ch(0.5))); if (p) { ST.hire(p, l, role); if (D.COLLEGE[role]) p.edu = 2; } }); });
+    grown.forEach((p) => {
+      if (p.job) return;
+      if (p.sex === 'f' && p.sp >= 0 && ch(0.7)) { p.st = 'home'; return; }
+      const open = T.L.filter((l) => l.biz && !l.biz.pub && l.biz.staff.length < l.biz.cap);
+      if (open.length) { const l = open[0].k === 'mill' && ch(0.3) && open.length > 1 ? pick(open) : open[0]; ST.hire(p, l, ST.rolesOpen(l)[0]); } else p.st = 'jobless';
+    });
+    T.P.forEach((p) => { const a = (T.day - p.b) / 365.25; if (a >= 18) { if (!p.edu) p.edu = 1; if (p.st === 'child') p.st = 'jobless'; } else p.st = a >= 5 ? 'student' : 'child'; p.nat = 0; });
+    // Neighbors already know each other a little.
+    hs.forEach((h) => { const o = pick(hs); if (o !== h) ST.adults(h).forEach((a) => ST.adults(o).forEach((b) => ST.bump(a, b, 10 + ri(20), 10))); });
+    T.council.mayor = men[0].id; T.council.seats = men.slice(0, 5).map((p) => p.id);
+    T.foundEv = ST.ev('founded', men.slice(0, 5).map((p) => p.id), { m: 5, p: mill.i, h: 9, x: { n: T.P.length } });
+    T.live = T.P.filter(here).map((p) => p.id);
+    return T;
+  };
+})(typeof window !== 'undefined' ? (window.ST = window.ST || {}) : (global.ST = global.ST || {}));

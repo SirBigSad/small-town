@@ -1,0 +1,75 @@
+# Builds Small Town into an Android app (APK).
+# Every push to main checks the town's logic, builds the APK and posts it under "Releases".
+name: Build app
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check the scripts and the simulation
+        run: |
+          for f in src/*.js; do node --check "$f"; done
+          node tests/check.js
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+      - name: Put the Android project together
+        run: |
+          set -e
+          P=android/app/src/main
+          J=$P/java/com/sirbigsad/smalltown
+          mkdir -p $J $P/assets/fonts $P/res
+          cp src/index.html src/style.css src/*.js $P/assets/
+          sed -i "s/__BUILD__/${GITHUB_RUN_NUMBER}/" $P/assets/app.js
+          cp android/java/*.java $J/
+          cp android/AndroidManifest.xml $P/
+          cp -r android/res/. $P/res/
+      - name: Bundle the Inter and Space Grotesk fonts
+        run: |
+          F=android/app/src/main/assets/fonts
+          curl -fsSL --retry 3 -o "$F/Inter.ttf" "https://github.com/google/fonts/raw/main/ofl/inter/Inter%5Bopsz,wght%5D.ttf" \
+            || echo "::warning::Could not download Inter; the app will use the phone's own font"
+          curl -fsSL --retry 3 -o "$F/SpaceGrotesk.ttf" "https://github.com/google/fonts/raw/main/ofl/spacegrotesk/SpaceGrotesk%5Bwght%5D.ttf" \
+            || echo "::warning::Could not download Space Grotesk; headings will use Inter"
+          curl -fsSL --retry 3 -o "$F/OFL-Inter.txt" "https://github.com/google/fonts/raw/main/ofl/inter/OFL.txt" || true
+          curl -fsSL --retry 3 -o "$F/OFL-SpaceGrotesk.txt" "https://github.com/google/fonts/raw/main/ofl/spacegrotesk/OFL.txt" || true
+      - name: Build the APK
+        shell: bash
+        working-directory: android
+        run: gradle assembleRelease --no-daemon --stacktrace 2>&1 | tee ../build.log
+      - name: Name the APK
+        run: cp android/app/build/outputs/apk/release/app-release.apk SmallTown.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SmallTown-apk
+          path: SmallTown.apk
+      - name: Post it under Releases
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: build-${{ github.run_number }}
+          name: Small Town build ${{ github.run_number }}
+          body: "Phone: tap SmallTown.apk to download it, then open it to install. Updates install over the old version."
+          files: SmallTown.apk
+      # If the build breaks, keep the end of its log on a side branch so the cause can be read without signing in.
+      - name: Save the build log if it failed
+        if: failure()
+        run: |
+          tail -c 60000 build.log > /tmp/last-build.log 2>/dev/null || echo "The build stopped before the APK step (run ${GITHUB_RUN_NUMBER})." > /tmp/last-build.log
+          git config user.name "github-actions"
+          git config user.email "github-actions@users.noreply.github.com"
+          git checkout --orphan build-log
+          git rm -rf --cached . > /dev/null
+          cp /tmp/last-build.log last-build.log
+          git add -f last-build.log
+          git commit -m "Build log for run ${GITHUB_RUN_NUMBER}"
+          git push -f origin build-log
