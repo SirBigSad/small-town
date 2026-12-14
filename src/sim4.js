@@ -396,7 +396,7 @@
   // How much of its normal trade a shop is doing this month (1 = normal), from local custom and from outside.
   X.trade = (pl) => {
     const T = ST.T, o = OUT[pl.k] != null ? OUT[pl.k] : 0.3, loc = T.spent && T.spent[pl.i] != null ? T.spent[pl.i] : 1;
-    const traffic = (T.flags.bypass && ['diner', 'garage', 'motel', 'cafe', 'bar'].indexOf(pl.k) >= 0 ? 0.55 : 1) * (T.N && T.N.plant ? 1 : 0.93);
+    const traffic = (T.flags.bypassOpen && ['diner', 'garage', 'motel', 'cafe', 'bar'].indexOf(pl.k) >= 0 ? 0.55 : 1) * (T.N && T.N.plant ? 1 : 0.93);
     return (o * T.econ.x * traffic + (1 - o) * loc) * (pl.biz.pr || 100) / 100;
   };
   function prices() {

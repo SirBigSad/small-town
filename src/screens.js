@@ -226,7 +226,7 @@
   UI.map = (A) => {
     const T = ST.T, now = A.now(), V = A.V, snap = ST.snapshot(now), f = V.mf || 'all', z = V.mz || 1;
     const S = D.STREETS; let g = '';
-    g += '<path d="M-20 792 C 120 760, 240 818, 380 786 S 640 760, 790 800" stroke="#12304A" stroke-width="26" fill="none" stroke-linecap="round"/>' + ((T.mapW || 760) > 760 ? '<path d="M780 798 C 900 780, 1000 812, 1160 790" stroke="#12304A" stroke-width="26" fill="none" stroke-linecap="round"/>' : '') + '<text class="st" x="250" y="826" style="fill:#7FB2FF">' + esc(T.name.split(' ')[0]) + ' Creek</text>';
+    g += '<path d="M-20 792 C 120 760, 240 818, 380 786 S 640 760, 790 800" stroke="#12304A" stroke-width="26" fill="none" stroke-linecap="round"/>' + ((T.mapW || 760) > 760 ? '<path d="M780 798 C 900 780, 1000 812, ' + ((T.mapW || 760) + 40) + ' 790" stroke="#12304A" stroke-width="26" fill="none" stroke-linecap="round"/>' : '') + '<text class="st" x="250" y="826" style="fill:#7FB2FF">' + esc(T.name.split(' ')[0]) + ' Creek</text>';
     const MW = T.mapW || 760;
     (T.roads || []).forEach((r) => { g += '<rect x="' + (r.x - 6) + '" y="196" width="12" height="414" fill="var(--ring)"/><text class="st" transform="translate(' + (r.x + 3) + ' 300) rotate(-90)">' + r.n + '</text>'; });
     S.h.forEach((s) => { g += '<rect x="0" y="' + (s[0] - 6) + '" width="' + (s[1] === 'Main St' ? MW : 760) + '" height="12" fill="var(--ring)"/><text class="st" x="' + (s[1] === 'Main St' ? 150 : 196) + '" y="' + (s[0] + 3) + '">' + s[1] + '</text>'; });

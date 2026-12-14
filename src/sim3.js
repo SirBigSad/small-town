@@ -546,7 +546,7 @@
         // T.flags.bypass is the council's resolution against it; the road itself is T.flags.bypassOpen.
         T.council.issues = T.council.issues.filter((i) => i.k !== 'bypass');
         if (T.flags.bypassStop) ev('bypasscancel', [], { m: 3, c: [T.flags.bypassProp, T.flags.bypassStop], f: 2 });
-        else T.flags.bypassOpen = ev('bypassbuilt', [], { m: 4, c: [T.flags.bypassProp, T.council.last.bypass] });
+        else { const lv = T.council.last.bypass, lost = lv && T.ei[lv] && T.ei[lv].x && !T.ei[lv].x.pass ? lv : -1; T.flags.bypassOpen = ev('bypassbuilt', [], { m: 4, c: [T.flags.bypassProp, lost] }); }
       }
       else if (t.k === 'drought') { T.droughtY = C.y; T.droughtEv = ev('drought', [], { m: 3 }); T.L.forEach((l) => { if (l.k === 'farm' && l.biz && !l.biz.closed) l.biz.cash -= 6000; }); }
       else if (t.k === 'dollaropen') dollarOpen(t);
