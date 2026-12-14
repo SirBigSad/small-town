@@ -137,7 +137,8 @@
   // A family from somewhere else. role: a job the town needs filled (doctor, pastor, teacher...).
   ST.arrive = (role, pl) => {
     const T = ST.T, C = ST.C, home = ST.vacantHome(); if (!home) return null;
-    const ln = T.sn < T.surn.length ? T.surn[T.sn++] : pick(D.L) + (ch(0.5) ? 's' : 'son');
+    // Once the town's own list is used up, a newcomer family takes a surname nobody living here has (never a made-up one).
+    const ln = T.sn < T.surn.length ? T.surn[T.sn++] : (() => { const used = {}; T.live.forEach((id) => { used[T.P[id].ln] = 1; used[T.P[id].bn] = 1; }); const free = D.L.filter((x) => !used[x]); return pick(free.length ? free : D.L); })();
     const ha = (role ? 30 : 23) + ri(role ? 18 : 13), lead = ST.mkPerson({ sex: role === 'nurse' || role === 'teacher' ? (ch(0.6) ? 'f' : 'm') : ch(0.75) ? 'm' : 'f', ln: ln, b: C.day - Math.round((ha + rnd()) * 365.25), arr: C.day });
     const mem = [lead]; lead.edu = role && D.COLLEGE[role] ? 2 : 1; lead.st = 'jobless';
     if (ch(0.7)) {
@@ -286,9 +287,11 @@
     if (!here(p) || !here(q) || p.dt !== q.id) return;
     p.dt = q.dt = -1; p.eng = q.eng = 0; p.sp = q.id; q.sp = p.id; p.ms = q.ms = C.day; p.wid = q.wid = null;
     const wife = p.sex === 'f' ? p : q.sex === 'f' ? q : null, hus = wife === p ? q : p;
-    if (wife && wife !== hus && hus.sex === 'm' && !T.names[wife.fn + ' ' + hus.ln] && ch(C.y < 2000 ? 0.93 : 0.7)) { delete T.names[wife.fn + ' ' + wife.ln]; wife.ln = hus.ln; T.names[wife.fn + ' ' + wife.ln] = 1; }
+    // ln0 keeps the name she had before, so old news can use the name people had at the time (0: nobody's changed).
+    let ln0 = 0;
+    if (wife && wife !== hus && hus.sex === 'm' && !T.names[wife.fn + ' ' + hus.ln] && ch(C.y < 2000 ? 0.93 : 0.7)) { ln0 = [wife.id, wife.ln]; delete T.names[wife.fn + ' ' + wife.ln]; wife.ln = hus.ln; T.names[wife.fn + ' ' + wife.ln] = 1; }
     const church = T.L.find((l) => l.k === 'church');
-    const e = ev('wedding', [p.id, q.id], { m: 3, c: [t.ev], p: church ? church.i : -1, h: 14, f: 3 });
+    const e = ev('wedding', [p.id, q.id], { m: 3, c: [t.ev], p: church ? church.i : -1, h: 14, f: 3, x: { ln0: ln0 } });
     ST.X.onWedding(p, q, e);
     T.yr.mar++;
     ST.bump(p, q, 15, 15);
@@ -375,7 +378,9 @@
     T.yr.div++;
     p.sp = -1; s.sp = -1; p.ex.push(s.id); s.ex.push(p.id); ST.bump(p, s, -20, -20);
     p.why.divorce = e; s.why.divorce = e;
-    if (s.ln !== s.bn && s.sex === 'f' && ch(0.4)) { delete T.names[s.fn + ' ' + s.ln]; s.ln = s.bn; } else if (p.ln !== p.bn && p.sex === 'f' && ch(0.4)) { delete T.names[p.fn + ' ' + p.ln]; p.ln = p.bn; }
+    let ln0 = 0;
+    if (s.ln !== s.bn && s.sex === 'f' && ch(0.4)) { ln0 = [s.id, s.ln]; delete T.names[s.fn + ' ' + s.ln]; s.ln = s.bn; } else if (p.ln !== p.bn && p.sex === 'f' && ch(0.4)) { ln0 = [p.id, p.ln]; delete T.names[p.fn + ' ' + p.ln]; p.ln = p.bn; }
+    T.ei[e].x.ln0 = ln0;
     // One of them moves out: the one at fault, else the husband.
     const out = kind === 'affair' ? s : (p.sex === 'm' ? p : s), keep = out === p ? s : p;
     if (h && out.hh === keep.hh) {

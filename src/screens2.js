@@ -27,7 +27,7 @@
     const hc = (p.hc || []).slice();
     if (hc.length || p.preg || p.low) {
       h += shead('Health');
-      h += '<div class="card">' + (p.preg ? kv('Expecting', 'Due in ' + ST.MON[ST.ymd(p.preg.due).m]) : '') + hc.map((c) => kv(D.COND[c[0]] + (c[0] === 'mem' ? (c[2] >= 3 ? ', badly' : c[2] === 2 ? ', and getting worse' : '') : ''), 'since ' + ST.year(c[1]))).join('') + (p.low ? '<div class="kv"><span>A low stretch ' + secret + '</span><b>keeping away from people</b></div>' : '') + '</div>';
+      h += '<div class="card">' + (p.preg ? '<div class="kv"><span>Expecting' + (p.preg.told ? '' : ' ' + secret) + '</span><b>Due in ' + ST.MON[ST.ymd(p.preg.due).m] + '</b></div>' : '') + hc.map((c) => kv(D.COND[c[0]] + (c[0] === 'mem' ? (c[2] >= 3 ? ', badly' : c[2] === 2 ? ', and getting worse' : '') : ''), 'since ' + ST.year(c[1]))).join('') + (p.low ? '<div class="kv"><span>A low stretch ' + secret + '</span><b>keeping away from people</b></div>' : '') + '</div>';
     }
     if (p.st === 'student' && a >= 5) {
       const t = X.teacherOf(p);
@@ -55,7 +55,7 @@
     const made = (T.W || []).filter((w) => w.a === p.id).slice(-6).reverse(), got = (T.W || []).filter((w) => w.b === p.id).slice(-6).reverse();
     if (made.length || got.length) {
       h += shead('Promises');
-      h += '<div class="card">' + made.map((w) => '<div class="kv"><span>' + esc(promLine(w)) + (w.b >= 0 ? ', to ' + nm(w.b) : ', to the voters') + '</span><b>' + stTag(w) + '</b></div>').join('') + got.map((w) => '<div class="kv"><span>' + nm(w.a) + ' promised ' + (w.k === 'job' ? esc(w.x.name) + ' would be ' + (p.sex === 'm' ? 'his' : 'hers') : PW[w.k].replace('the place', w.x && w.x.name ? esc(w.x.name) : 'the place')) + '</span><b>' + stTag(w) + '</b></div>').join('') + '</div>';
+      h += '<div class="card">' + made.map((w) => '<div class="kv"><span>' + (w.k === 'job' && w.b >= 0 && P(w.b) ? 'Told ' + nm(w.b) + ' that ' + esc(w.x.name) + ' would be ' + (P(w.b).sex === 'm' ? 'his' : 'hers') + ' someday' : esc(promLine(w)) + (w.b >= 0 ? ', to ' + nm(w.b) : ', to the voters')) + '</span><b>' + stTag(w) + '</b></div>').join('') + got.map((w) => '<div class="kv"><span>' + nm(w.a) + ' promised ' + (w.k === 'job' ? esc(w.x.name) + ' would be ' + (p.sex === 'm' ? 'his' : 'hers') : PW[w.k].replace('the place', w.x && w.x.name ? esc(w.x.name) : 'the place')) + '</span><b>' + stTag(w) + '</b></div>').join('') + '</div>';
     }
     const loans = (T.D || []).filter((d) => (d.a === p.id || d.b === p.id)), owed = p.fv ? Object.keys(p.fv).filter((k) => p.fv[k] > 0 && P(+k)) : [], owes = T.live.map(P).filter((o) => o.fv && o.fv[p.id] > 0);
     if (loans.length || owed.length || owes.length) {
@@ -131,7 +131,7 @@
   // ---------- legends ----------
   UI.legends = (A) => {
     const T = ST.T, now = A.now(); let h = head('More · legends', 'What people say');
-    const lore = (T.lore || []).map((l) => [l, T.ei[l.ev]]).filter((x) => x[1]).sort((a, b) => a[1].d - b[1].d);
+    const lore = (T.lore || []).filter((l, i, a) => a.findIndex((y) => y.ev === l.ev) === i).map((l) => [l, T.ei[l.ev]]).filter((x) => x[1]).sort((a, b) => a[1].d - b[1].d);
     if (!lore.length) h += '<div class="note">Nothing has been retold often enough yet. Legends take about fifteen years.</div>';
     lore.forEach((x) => { h += btn('event', x[1].i, 'card', '<span class="lbl">' + ST.year(x[1].d) + ' · ' + ['', 'told straight', 'growing in the telling', 'a tall tale now'][x[0].lv] + '</span><span class="ctitle">“' + esc(ST.loreLine(x[0])) + '”</span><span class="ctext"><b>What happened:</b> ' + esc(ST.text(x[1])) + '</span>'); });
     if ((T.trad || []).length) { h += shead('Traditions'); h += '<div class="card">' + T.trad.map((t) => '<div class="kv"><span>' + esc(t.n) + '</span><b>' + ST.MON[t.m] + ' ' + t.d + ', since ' + t.since + '</b></div>').join('') + '</div>'; }

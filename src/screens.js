@@ -88,7 +88,7 @@
     const T = ST.T, now = A.now(), V = A.V; let r = V.range || (V.away ? 'visit' : 'week');
     if (r === 'visit' && !V.away) r = 'day';
     const from = r === 'day' ? { day: now.day, hour: -1 } : { day: now.day - (r === 'year' ? 365 : r === 'month' ? 30 : 7), hour: 0 };
-    const evs = r === 'visit' ? UI.awayEvents(A) : T.E.filter((e) => after(e, from) && ST.visible(e, now) && e.m >= (r === 'day' ? 1 : 2)).sort((a, b) => b.m - a.m || b.d - a.d || b.h - a.h);
+    const evs = r === 'visit' ? UI.awayEvents(A) : T.E.filter((e) => after(e, from) && ST.visible(e, now) && e.m >= (r === 'day' ? 1 : 2) && !ST.dupe(e)).sort((a, b) => b.m - a.m || b.d - a.d || b.h - a.h);
     const n = (k) => evs.filter((e) => e.k === k).length;
     let h = head('Catch up' + (r === 'visit' && V.away ? ' · away ' + UI.span(V.away.hrs) : ''), 'What you missed', null, false);
     h += '<div class="seg ' + (V.away ? 'five' : 'four') + '">' + (V.away ? [['visit', 'Last visit']] : []).concat([['day', 'Today'], ['week', 'Week'], ['month', 'Month'], ['year', 'Year']]).map((x) => btn('range', x[0], r === x[0] ? 'on' : '', x[1])).join('') + '</div>';
@@ -171,6 +171,7 @@
       if (gone && p.d && p.bur) h += '<div class="note">Buried at Hillside Cemetery. ' + (T.live.map(P).filter((o) => (o.mem || []).some((m) => m[0] === p.dEv)).length) + ' people in town still carry it.</div>';
     } else if (tab === 'life') {
       const evs = ST.lifeOf(p, now); let y = 0;
+      if (p.d && !(p.dEv && T.ei[p.dEv]) && ST.aliveAt && !ST.aliveAt(p, now)) h += '<div class="note">' + esc(p.fn) + ' died' + (p.cz === 'away from here' ? ' away from here' : '') + ' in ' + ST.year(p.d) + ', at ' + ST.age(p) + '.</div>';
       h += '<div class="list">' + (p.bEv == null ? '' : '') + evs.map((e) => { const yy = ST.year(e.d), s = (yy !== y ? '<div class="yr">' + yy + (p.b ? ' · age ' + Math.max(0, Math.floor((e.d - p.b) / 365.25)) : '') + '</div>' : '') + erow(e, now, true); y = yy; return s; }).join('') + '</div>';
       if (!evs.length) h += empty('Nothing on record yet.');
       h += '<div class="note">' + esc(p.fn) + ' was born ' + ST.dateStr(p.b) + (p.pa[0] >= 0 ? ' to ' + linked(LINK.p(p.pa[0])) + (p.pa[1] >= 0 ? ' and ' + linked(LINK.p(p.pa[1])) : '') : ', somewhere else') + (p.after != null ? ', and named for ' + linked(LINK.p(p.after)) : '') + '.</div>';
@@ -195,7 +196,7 @@
       h += UI.personMind(A, p);
     } else {
       const g = (label, ids) => { const l = ids.map((id) => (id >= 0 ? P(id) : null)).filter((x) => x); return l.length ? '<div class="gen"><span class="lbl">' + label + '</span><div class="chips">' + l.map((o) => pchip(o, o.d ? ST.year(o.b) + ' to ' + ST.year(o.d) : o.aw ? 'Away' : 'Age ' + ST.age(o, now.day))).join('') + '</div></div>' : ''; };
-      const rows = [g('Grandparents', ST.grands(p)), g('Parents', p.pa), g('Brothers and sisters', ST.sibs(p)), g(p.sp >= 0 ? 'Married to' : p.wid != null ? 'Widow of' : 'Was married to', (p.sp >= 0 ? [p.sp] : []).concat(p.wid != null ? [p.wid] : [], p.wid0 != null ? [p.wid0] : [], p.ex)), g('Children', p.kids), g('Grandchildren', p.kids.reduce((x, k) => x.concat(P(k).kids), []))].filter((x) => x);
+      const sps = ST.spouses(p), rows = [g('Grandparents', ST.grands(p)), g('Parents', p.pa), g('Brothers and sisters', ST.sibs(p)), g('Married to', sps.now), g(sps.late.every((id) => P(id).sex === 'f') ? (sps.late.length > 1 ? 'Late wives' : 'Late wife') : sps.late.every((id) => P(id).sex === 'm') ? (sps.late.length > 1 ? 'Late husbands' : 'Late husband') : 'Late husband and wife', sps.late), g('Divorced from', sps.ex), g('Children', p.kids), g('Grandchildren', p.kids.reduce((x, k) => x.concat(P(k).kids), []))].filter((x) => x);
       h += rows.length ? rows.join('<div class="genline"></div>') : empty('No family on record here.');
       h += btn('family', p.bn, 'wide', svg('tree', 20) + 'The whole ' + esc(p.bn) + ' family');
     }
@@ -280,7 +281,7 @@
     if (b && !b.pub) {
       h += shead(l.k === 'mill' ? 'The mill' : 'The business');
       let c = '<div class="card"><div class="ctitle">' + (b.closed ? 'Closed ' + ST.year(b.closed) : l.k === 'mill' ? (b.ord > 105 ? 'Running flat out' : b.ord > 85 ? 'Steady' : b.ord > 68 ? 'Slow' : 'Barely running') : b.cash < 0 ? 'In the red' : b.red >= 3 ? 'Losing money ' + b.red + ' months running' : b.cash > 12000 ? 'Doing well' : 'Getting by') + '</div>';
-      if (!b.closed) { c += line(b.hist, 'var(--acc)') + '<div class="axis hint" style="display:flex;justify-content:space-between;padding:0"><span>' + (b.hist.length ? Math.round(b.hist.length / 12 * 10) / 10 + ' years ago' : '') + '</span><span>' + (l.k === 'mill' ? 'orders' : 'cash on hand') + '</span><span>now</span></div>'; c += l.k === 'mill' ? kv('Orders', Math.round(b.ord) + '% of normal') : kv('Cash on hand', money(Math.round(b.cash))) + kv('Reputation for quality', Math.round(b.q) + ' out of 100'); }
+      if (!b.closed) { c += line(b.hist, 'var(--acc)') + '<div class="axis hint" style="display:flex;justify-content:space-between;padding:0"><span>' + (b.hist.length ? (b.hist.length < 24 ? b.hist.length + (b.hist.length === 1 ? ' month ago' : ' months ago') : Math.round(b.hist.length / 12) + ' years ago') : '') + '</span><span>' + (l.k === 'mill' ? 'orders' : 'cash on hand') + '</span><span>now</span></div>'; c += l.k === 'mill' ? kv('Orders', Math.round(b.ord) + '% of normal') : kv('Cash on hand', money(Math.round(b.cash))) + kv('Reputation for quality', Math.round(b.q) + ' out of 100'); }
       c += kv('Owner', owner ? linked(LINK.p(owner.id)) : b.closed ? 'Nobody' : 'An outside company') + kv('Working here', b.staff.length + (b.staff.length === 1 ? ' person' : ' people') + (!b.closed && b.cap > b.staff.length ? ', hiring ' + (b.cap - b.staff.length) + ' more' : '')) + kv('Open since', ST.year(b.open)) + (l.was.length ? kv('Used to be', esc(l.was.filter((x, i, a) => a.indexOf(x) === i && x !== l.n).slice(-3).join(', ')) || 'Always this') : '') + '</div>';
       h += c;
       if (b.staff.length) h += shead('Staff') + '<div class="list">' + b.staff.map(P).sort((x, y) => x.job.since - y.job.since).slice(0, 30).map((p) => prow(p, p.job.role.replace(/^./, (c2) => c2.toUpperCase()) + ' since ' + ST.year(p.job.since))).join('') + '</div>';
@@ -331,11 +332,11 @@
     h += '<div class="seg four">' + [['day', 'Today'], ['week', 'Week'], ['year', 'Year'], ['all', 'Archive']].map((x) => btn('pr', x[0], r === x[0] ? 'on' : '', x[1])).join('') + '</div>';
     if (r === 'all') {
       // One pass over the history finds each year's biggest story (the first of the biggest, as before).
-      const best = {}; T.E.forEach((e) => { if (e.m < 3) return; const y = ST.year(e.d); if ((!best[y] || e.m > best[y].m) && !ST.isSecret(e)) best[y] = e; });
+      const best = {}; T.E.forEach((e) => { if (e.m < 3) return; const y = ST.year(e.d); if ((!best[y] || e.m > best[y].m) && ST.printable(e)) best[y] = e; });
       h += '<div class="list">' + T.stats.slice().reverse().map((s) => { const top = best[s.y]; return btn('year', s.y, 'story', '<span class="k" style="color:var(--acctext)">' + s.y + ' · ' + s.pop + ' people</span><span class="h">' + esc(top ? ST.headline(top) : 'A quiet year') + '</span>'); }).join('') + '</div>';
       return h;
     }
-    const from = now.day - (r === 'day' ? 0 : r === 'week' ? 7 : 365);
+    const from = now.day - (r === 'day' ? 0 : r === 'week' ? 6 : 364);
     const evs = ST.news(from, now.day, now, r === 'year' ? 3 : 1);
     // A quiet day still has its small doings: the paper runs them as an "Around town" column instead of printing nothing.
     const small = !evs.length ? T.E.filter((e) => e.d >= from && e.d <= now.day && e.k === 'moment' && ST.visible(e, now) && !ST.isSecret(e)).slice(-8).reverse() : [];
@@ -343,7 +344,7 @@
     else if (!evs.length) h += '<div class="note">No news is good news. Nothing to print ' + (r === 'day' ? 'today' : 'this week') + '.</div>';
     else {
       const top = evs[0];
-      h += btn('event', top.i, 'card', '<span class="lbl" style="color:' + catCol(top) + '">Front page · ' + ST.CATS[ST.cat(top)][0] + '</span><span class="ctitle xl">' + esc(ST.headline(top)) + '</span><span class="ctext">' + ST.dateStr(top.d, true) + '. ' + (ST.causes(top).length ? 'It follows this: ' + esc(ST.text(ST.causes(top)[0])) + ' ' : '') + (ST.effects(top).filter((x) => !ST.isSecret(x)).length ? 'Since then: ' + esc(ST.text(ST.effects(top).filter((x) => !ST.isSecret(x))[0])) : '') + '</span>');
+      h += btn('event', top.i, 'card', '<span class="lbl" style="color:' + catCol(top) + '">Front page · ' + ST.CATS[ST.cat(top)][0] + '</span><span class="ctitle xl">' + esc(ST.headline(top)) + '</span><span class="ctext">' + ST.dateStr(top.d, true) + '. ' + (ST.causes(top).filter((x) => ST.printable(x)).length ? 'It follows this: ' + esc(ST.text(ST.causes(top).filter((x) => ST.printable(x))[0])) + ' ' : '') + (ST.effects(top).filter((x) => ST.printable(x)).length ? 'Since then: ' + esc(ST.text(ST.effects(top).filter((x) => ST.printable(x))[0])) : '') + '</span>');
       h += '<div class="list">' + evs.slice(1, r === 'year' ? 60 : 24).map((e) => btn('event', e.i, 'story', '<span class="k" style="color:' + catCol(e) + '">' + ST.CATS[ST.cat(e)][0] + '</span><span class="h">' + esc(ST.text(e)) + '</span><span class="d">' + when(e, now) + '</span>')).join('') + '</div>';
     }
     const otd = ST.onThisDay(now);
@@ -352,7 +353,7 @@
   };
   UI.year = (A) => {
     const T = ST.T, now = A.now(), y = +A.V.arg, s = T.stats.find((x) => x.y === y);
-    const evs = T.E.filter((e) => ST.year(e.d) === y && e.m >= 2 && ST.visible(e, now) && !ST.isSecret(e)).sort((a, b) => b.m - a.m || a.d - b.d);
+    const evs = T.E.filter((e) => ST.year(e.d) === y && e.m >= 2 && ST.visible(e, now) && ST.printable(e)).sort((a, b) => b.m - a.m || a.d - b.d);
     let h = head('The paper · archive', String(y), null, true);
     if (s) h += '<div class="stats">' + [['People', s.pop], ['Born', s.b], ['Died', s.d]].map((x) => '<div class="stat"><span class="lbl">' + x[0] + '</span><span class="big">' + x[1] + '</span></div>').join('') + '</div><div class="card">' + kv('Weddings and divorces', s.mar + ' and ' + s.div) + kv('Working at the mill', s.mill) + kv('Businesses open', s.biz) + kv('Kids in school', s.kids) + kv('The team', s.w + ' and ' + s.l) + '</div>';
     h += '<div class="list">' + evs.slice(0, 80).map((e) => erow(e, now, true)).join('') + '</div>';
@@ -384,7 +385,7 @@
   UI.tieSheet = (A, a, b) => {
     const now = A.now(), st = ST.tieStory(a, b, now, LINK);
     let h = '<div class="eye">' + esc(st.label) + '</div><h2>' + esc(a.fn + ' and ' + b.fn) + '</h2>';
-    h += '<div class="story2">' + st.lines.map((l) => (l.ev > 0 ? '<div class="sline">' + linked(l.t) + ' ' + btn('event', l.ev, 'link', 'See it') + '</div>' : '<div class="sline">' + linked(l.t) + '</div>')).join('') + '</div>';
+    h += '<div class="story2">' + st.lines.map((l) => '<div class="sline">' + linked(l.t) + (l.sec ? ' <span class="tag sec">Only you know</span>' : '') + (l.ev > 0 ? ' ' + btn('event', l.ev, 'link', 'See it') : '') + '</div>').join('') + '</div>';
     if (st.shared.length) h += '<div class="lbl" style="padding-top:6px">Between them</div><div class="list" style="padding:0">' + st.shared.map((e) => erow(e, now, true)).join('') + '</div>';
     return h + btn('person', b.id, 'wide solid', 'Open ' + esc(ST.full(b)));
   };

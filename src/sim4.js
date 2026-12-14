@@ -21,7 +21,10 @@
   D.TRUCKS = ['Ford', 'Chevy', 'Dodge', 'GMC', 'Jeep', 'Buick', 'Olds', 'Plymouth'];
   D.HEIR = ['the family Bible', 'a pocket watch', 'the good rifle', 'a recipe box', 'the wedding quilt', 'a cedar chest', 'Grandma’s ring', 'the mantel clock', 'a cast-iron skillet', 'the upright piano'];
   D.SAID = ['called {1f} a drunk like {1his} father', 'said {1f} had never really been one of us', 'told {1f} the wrong one came home', 'said {1f} only got where {1he} is because of the family name', 'told {1f} that {1he}’d die alone in that house', 'said {1f}’s kids were running wild and everyone knew it', 'brought up something from twenty years ago', 'said {1f} never did an honest day’s work', 'told {1f} to stay away from the family', 'laughed at {1f} in front of everybody'];
-  D.NICK = ['Red', 'Buddy', 'Sis', 'Skeeter', 'Bug', 'Cricket', 'Shorty', 'Duke', 'Peaches', 'Slim', 'Tater', 'Bear', 'Dolly', 'Ace', 'Boots', 'Moose', 'Pip', 'Stretch', 'Sunny', 'Hoss'];
+  // Nicknames anyone can have, then ones only men get, then ones only women get.
+  D.NICK = ['Red', 'Skeeter', 'Bug', 'Cricket', 'Shorty', 'Slim', 'Tater', 'Ace', 'Boots', 'Pip', 'Stretch', 'Sunny'];
+  D.NICKM = ['Buddy', 'Duke', 'Bear', 'Moose', 'Hoss', 'Butch', 'Chief'];
+  D.NICKF = ['Sis', 'Peaches', 'Dolly', 'Birdie', 'Kitty', 'Sugar', 'Babe'];
   D.GROUPS = {
     coffee: { n: 'the coffee crowd', pl: ['diner', 'cafe'], dow: [1, 2, 3, 4, 5], hr: 7, max: 9, act: 'with the coffee crowd', ok: (p, a) => (p.st === 'retired' || a > 60) && p.t[TR.soc] > 40 },
     poker: { n: 'Friday poker', home: 1, dow: [5], hr: 20, max: 7, act: 'at poker night', ok: (p, a) => a > 21 && p.hb && p.hb.cards > 25 },
@@ -57,7 +60,7 @@
   };
   // A town saved before these layers existed gets them filled in.
   // Older towns could end up with two people in a one-person job. The one promoted most recently keeps it.
-  X.tidy = (T) => { T.L.forEach((l) => { const b = l.biz; if (!b || !b.pub || b.closed) return; const def = D.PUB[l.k].roles, top = def[0]; if (def.length < 2 || def.indexOf(top, 1) >= 0) return; const tops = b.staff.map((id) => T.P[id]).filter((p) => p.job && p.job.role === top); if (tops.length < 2) return; let keep = tops[0]; for (let i = T.E.length - 1; i >= 0; i--) { const e = T.E[i]; if (e.k === 'promoted' && e.p === l.i && e.x && e.x.role === top && tops.some((p) => p.id === e.w[0])) { keep = T.P[e.w[0]]; break; } } tops.forEach((p) => { if (p !== keep) p.job.role = def[1]; }); }); };
+  X.tidy = (T) => { T.P.forEach((p) => { if (p.nk && (p.sex === 'm' ? D.NICKF : D.NICKM).indexOf(p.nk) >= 0) p.nk = D.NICK[Math.floor(ST.hash(p.id, 3, 9) * D.NICK.length)]; }); T.L.forEach((l) => { const b = l.biz; if (!b || !b.pub || b.closed) return; const def = D.PUB[l.k].roles, top = def[0]; if (def.length < 2 || def.indexOf(top, 1) >= 0) return; const tops = b.staff.map((id) => T.P[id]).filter((p) => p.job && p.job.role === top); if (tops.length < 2) return; let keep = tops[0]; for (let i = T.E.length - 1; i >= 0; i--) { const e = T.E[i]; if (e.k === 'promoted' && e.p === l.i && e.x && e.x.role === top && tops.some((p) => p.id === e.w[0])) { keep = T.P[e.w[0]]; break; } } tops.forEach((p) => { if (p !== keep) p.job.role = def[1]; }); }); };
   X.upgrade = (T) => { if (T.v >= 2 && T.G) return; const s = T.s; X.init(T); T.P.forEach((p) => { if (here(p)) X.seedPerson(p); }); T.s = s; };
   const hcap = (p, k) => 55 + Math.round(ST.hash(p.id, HK.indexOf(k), 5) * 45);
   X.seedPerson = (p) => {
@@ -230,7 +233,7 @@
     if (p.st === 'student') childhood(p, a);
     body(p, a);
     if (a >= 30 && p.kids.length) family(p, a);
-    if (!p.nk && a >= 10 && a < 30 && chw(0.0007)) { const used = {}; ST.T.live.forEach((id) => { const o = ST.T.P[id]; if (o.nk) used[o.nk] = 1; }); const n = pick(D.NICK); if (!used[n]) p.nk = n; }
+    if (!p.nk && a >= 10 && a < 30 && chw(0.0007)) { const used = {}; ST.T.live.forEach((id) => { const o = ST.T.P[id]; if (o.nk) used[o.nk] = 1; }); const n = pick(D.NICK.concat(p.sex === 'm' ? D.NICKM : D.NICKF)); if (!used[n]) p.nk = n; }
     if (!p.nk && p.job && ch(0.01)) { if (p.job.role === 'doctor') p.nk = 'Doc'; else if (p.job.role === 'coach' && ST.C.day - p.job.since > 1500) p.nk = 'Coach'; }
     if (a >= 19 && !p.jail) burglary(p, a);
   };
@@ -535,7 +538,7 @@
   // ---------- legends and traditions ----------
   function lore() {
     const T = ST.T, C = ST.C, have = {}; T.lore.forEach((l) => { have[l.ev] = 1; if (l.lv < 3 && ch(0.12)) l.lv++; });
-    T.E.forEach((e) => { if (e.m >= 4 && D.LORE[e.k] && !have[e.i] && C.day - e.d > 5500 && ch(0.25)) T.lore.push({ ev: e.i, lv: 1 }); });
+    T.E.forEach((e) => { if (e.m >= 4 && D.LORE[e.k] && !have[e.i] && C.day - e.d > 5500 && ch(0.25)) { T.lore.push({ ev: e.i, lv: 1 }); have[e.i] = 1; } });
     if (!have[T.foundEv] && C.y > T.founded + 20 && T.ei[T.foundEv]) T.lore.push({ ev: T.foundEv, lv: 1 });
     const has = (n) => T.trad.some((t) => t.n === n);
     if (C.y === T.founded + 11 && !has('Founders Day')) T.trad.push({ n: 'Founders Day', m: 3, d: 1, since: C.y, ev: T.foundEv });
