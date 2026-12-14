@@ -266,6 +266,13 @@
     const tr = ST.trail(r), e = T.ei[r.ev];
     let h = head('Talk · since ' + ST.year(r.born), 'How the story spread', null, false);
     h += '<div class="bigtext">' + linked(ST.rumorText(r, 0, LINK)) + '.</div>';
+    // Talk that started more than ten years ago and has died down forgets who heard it in the save (ST.packLight).
+    // Say so instead of showing nobody, and the same whether or not the app has been closed and opened since.
+    if (r.dead && T.day - r.born > 3650) {
+      h += '<div class="note">The talk died down long ago. Who heard it, and which version, is no longer kept.</div>';
+      if (e && ST.visible(e, now)) h += shead('What really happened') + '<div class="card tight">' + erow(e, now, true) + '</div>';
+      return h;
+    }
     h += '<div class="stats">' + [['Know it', tr.n], ['Versions', tr.vers.filter((x) => x.who.length).length], ['Haven’t heard', tr.waiting.length]].map((x) => '<div class="stat"><span class="lbl">' + x[0] + '</span><span class="big">' + x[1] + '</span></div>').join('') + '</div>';
     h += r.pub ? '<div class="note">Common knowledge now. The whole town has heard some version of it.</div>' : '<div class="note">' + svg('lock', 16) + ' Still a secret from most of the town. ' + secret + '</div>';
     if (e && ST.visible(e, now)) h += shead('What really happened') + '<div class="card tight">' + erow(e, now, true) + '</div>';
@@ -413,6 +420,10 @@
 
   // ---------- shared memories, heirlooms ----------
   UI.sharedCard = (A, a, b) => {
+    // Someone who died more than thirty years ago keeps only a short record in the save (ST.packLight), so what they
+    // carried is no longer on record. Say so, the same whether or not the app has been closed and opened since.
+    const long = [a, b].filter((p) => p.d && ST.T.day - p.d > (ST.LONG || 1e9))[0];
+    if (long) return '<p class="hint">' + esc(long.fn) + ' died more than thirty years ago, so only a short record is kept: what ' + (long.sex === 'm' ? 'he' : 'she') + ' remembered is no longer on record.</p>';
     const sm = ST.sharedMem(a, b).slice(0, 5); if (!sm.length) return '';
     return '<div class="lbl" style="padding-top:6px">What they both still carry</div><div class="list" style="padding:0">' + sm.map((x) => btn('event', x.e.i, 'erow', '<span class="dot" style="background:var(--' + ST.cat(x.e) + ')"></span><span class="ebody"><span class="etext">' + esc(ST.text(x.e)) + '</span><span class="emeta">' + ST.year(x.e.d) + ' · ' + esc(a.fn) + ': ' + feelW(x.fa) + ' · ' + esc(b.fn) + ': ' + feelW(x.fb) + '</span></span>')).join('') + '</div>';
   };
@@ -595,7 +606,7 @@
   };
   // How long ago, in real time.
   const ago = (at) => { const m = Math.max(0, Math.round((Date.now() - at) / 60000)); return m < 2 ? 'just now' : m < 60 ? m + ' minutes ago' : m < 120 ? 'an hour ago' : m < 2880 ? Math.round(m / 60) + ' hours ago' : Math.round(m / 1440) + ' days ago'; };
-  UI.keptAs = (e) => esc(e.name) + ' as it was on ' + ST.dateStr(e.day);
+  UI.keptAs = (e) => esc(e.name) + ' as it was on ' + ST.dateAt(e.day, e.off);
   UI.towns = (A) => {
     const T = ST.T, k = A.kept();
     let h = head('More · your towns', 'Your towns');
@@ -612,7 +623,7 @@
     h += k.pts.length ? '<div class="list">' + k.pts.map((e) => btn('ptgo', e.id, 'prow', '<span class="av">' + svg('clock', 18) + '</span><span class="pb"><span class="pn">' + UI.keptAs(e) + '</span><span class="sub1">' + esc(e.why || 'Kept') + ' · ' + ago(e.at) + ' · ' + (e.pop || 0) + ' people</span></span>' + svg('chev', 18))).join('') + '</div>' : '<p class="hint">None yet.</p>';
     h += '<p class="hint">A copy of the town is kept before every reset, every skip ahead and every long catch-up. The newest ' + A.MAXP + ' are kept.</p>';
     h += shead('Kept towns' + (k.towns.length ? ' · ' + k.towns.length : ''));
-    h += k.towns.length ? '<div class="list">' + k.towns.map((e) => btn('towngo', e.id, 'prow', '<span class="av">' + esc(String(e.name || '?').charAt(0)) + '</span><span class="pb"><span class="pn">' + esc(e.name) + '</span><span class="sub1">' + ST.dateStr(e.day) + ' · ' + (e.pop || 0) + ' people · kept ' + ago(e.at) + '</span></span>' + svg('chev', 18))).join('') + '</div><p class="hint">A kept town waits just as you left it. Time doesn’t pass there until you switch back.</p>'
+    h += k.towns.length ? '<div class="list">' + k.towns.map((e) => btn('towngo', e.id, 'prow', '<span class="av">' + esc(String(e.name || '?').charAt(0)) + '</span><span class="pb"><span class="pn">' + esc(e.name) + '</span><span class="sub1">' + ST.dateAt(e.day, e.off) + ' · ' + (e.pop || 0) + ' people · kept ' + ago(e.at) + '</span></span>' + svg('chev', 18))).join('') + '</div><p class="hint">A kept town waits just as you left it. Time doesn’t pass there until you switch back.</p>'
       : '<p class="hint">None. Keep this town and start another, and it waits here.</p>';
     h += shead('Bring a town in') + btn('fileopen', null, 'wide', svg('paper', 20) + 'Open a town from a file') + btn('go', 'code', 'wide', svg('flag', 20) + 'Found a town from a code');
     return h;
@@ -631,7 +642,8 @@
   const welcome0 = UI.welcome;
   UI.welcome = (A) => {
     const k = A.kept ? A.kept() : { pts: [], towns: [] };
-    let x = k.towns.filter((e) => e.id !== A.V.keptId).map((e) => btn('towngo', e.id, 'wide', 'Go back to ' + esc(e.name))).join('');
+    let x = k.towns.filter((e) => e.id !== A.V.keptId).map((e) => btn('towngo', e.id, 'arow', '<span class="pb"><span class="pn">Go back to ' + esc(e.name) + '</span><span class="sub1">Kept town · ' + ST.dateAt(e.day, e.off) + ' · ' + (e.pop || 0) + ' people</span></span>' + svg('chev', 18))).join('');
+    if (x) x = '<div class="list" style="gap:8px;margin:10px 0">' + x + '</div>';
     x += btn('fileopen', null, 'wide', svg('paper', 20) + 'Open a town from a file') + btn('go', 'code', 'wide', svg('flag', 20) + 'Found a town from a code');
     if (k.pts.length) x += btn('go', 'towns', 'wide', svg('clock', 20) + 'Restore points');
     return welcome0(A) + x;
@@ -649,7 +661,7 @@
     h += '<p class="ctext">The same check the app gets on the computer before every build, run here on your town. It looks at everyone and everything, saves a copy and opens it again, and checks that Rewind gives the very same town on this build. Your town isn’t changed.</p>';
     if (!T) h += '<div class="note">There is no town to check.</div>';
     else if (mine && hc.rows.length) {
-      h += shead(hc.busy ? 'Checking' : 'What it found') + '<div class="list">' + hc.rows.map((r) => '<div class="card"><div class="ctitle">' + esc(r[1]) + ' ' + (r[0] === true ? '<span class="tag ok">All good</span>' : r[0] === false ? '<span class="tag bad">Problem</span>' : '<span class="tag">Not yet</span>') + '</div><div class="ctext">' + esc(r[2] || '') + '</div></div>').join('') + '</div>';
+      h += shead(hc.busy ? 'Checking' : 'What it found') + '<div class="list">' + hc.rows.map((r) => '<div class="card"><div class="ctitle">' + esc(r[1]) + ' ' + (r[0] === true ? '<span class="tag ok">All good</span>' : r[0] === false ? '<span class="tag bad">Problem</span>' : r[0] === 'na' ? '<span class="tag">Not for this town</span>' : '<span class="tag">Not yet</span>') + '</div><div class="ctext">' + esc(r[2] || '') + '</div></div>').join('') + '</div>';
     }
     if (T && mine && hc.busy) h += '<p class="hint">' + esc(hc.step || 'Checking…') + '</p>';
     else if (T) h += btn('hcgo', null, 'wide solid', mine ? 'Check again' : 'Run the health check');

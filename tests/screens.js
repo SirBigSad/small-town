@@ -159,6 +159,11 @@ if (ST.pack() !== before2 || ST.T !== T) { fails++; console.log('FAIL planning a
   draw('towns empty', () => UI.towns(A)); draw('code', () => UI.code(A));
   k.pts.push(e('p1', 'Before Rewind'), e('p2', 'Before a long catch-up')); k.towns.push(Object.assign(e('t1'), { name: 'Elm Hollow', why: null }));
   draw('towns with points', () => UI.towns(A)); draw('welcome with kept towns', () => UI.welcome(A), () => { const t = ST.T; ST.T = null; A.__t = t; });
+  // Dates of kept towns and restore points come from their own town, not the one open now (or none).
+  { const t = A.__t; ST.T = t; const want = ST.dateStr(t.day - 30); ST.T = null; k.towns.push({ id: 't2', k: 'x', name: 'Old Mill', day: 9000, off: 0, pop: 3, at: Date.now() });
+    const chk = (n) => { const h = UI.towns(A) + UI.welcome(A); if (h.indexOf(want) < 0 || h.indexOf(ST.dateAt(9000, 0)) < 0 || (!ST.T || ST.T.off) && /, 2[1-9]\d\d/.test(h.replace(/<[^>]*>/g, ' '))) { fails++; console.log('FAIL kept dates are wrong ' + n); } };
+    chk('with no town open'); ST.T = t; chk('with a town open'); ST.T = Object.assign({}, t, { off: 0 }); chk('with an older town open'); ST.T = null; k.towns.pop();
+    if (ST.dateAt(120000, 100000) !== ST.dateAt(120000)) { fails++; console.log('FAIL dates of entries kept without an offset'); } }
   ST.T = A.__t; draw('towns, older town', () => UI.towns(A), () => { A.townCode = () => null; }); A.canKeep = () => false; draw('towns, old app', () => UI.towns(A)); A.canKeep = () => true;
   ['settings', 'more'].forEach((n) => { const h = UI[n](A); if (h.indexOf('data-act="go" data-arg="towns"') < 0) { fails++; console.log('FAIL ' + n + ' has no way to Your towns'); } });
   // Codes: every seed, start day and version comes back exactly, and a typo is caught.
@@ -173,6 +178,8 @@ if (ST.pack() !== before2 || ST.T !== T) { fails++; console.log('FAIL planning a
   draw('health, running', () => UI.health(A), () => { V.hc = { key: key, busy: true, step: 'Saving and opening a copy…', rows: [[true, 'Everyone and everything adds up', 'All good.']] }; });
   draw('health, done', () => UI.health(A), () => { V.hc = { key: key, busy: false, rows: [[true, 'Everyone and everything adds up', 'x'], [false, 'This build would found a different town', 'y'], [null, 'No copy of the day you arrived yet', 'z']] }; S.err = { at: Date.now(), where: 'a day of the town', when: ST.dateStr(T.day), msg: 'test fault', stack: 'Error: test fault', build: 'test' }; });
   draw('health, another town', () => UI.health(A), () => { V.hc.key = 'x:y:1'; });
+  draw('health, older town', () => UI.health(A), () => { V.hc = { key: key, busy: false, rows: [[true, 'Everyone and everything adds up', 'x'], [true, 'The save opens as the very same town', 'y'], ['na', 'Rewind isn’t possible for this town', 'z']] }; });
+  if (/isn’t right|Problem/.test(UI.health(A)) || !/Not for this town/.test(UI.health(A))) { fails++; console.log('FAIL an older town is a problem in the health check'); }
   V.hc = null;
   draw('news', () => UI.news(A));
   if (!ST.audit || ST.audit(T).length) { fails++; console.log('FAIL the self-check finds problems in a good town: ' + (ST.audit ? ST.audit(T).slice(0, 3).join('; ') : 'missing')); }
@@ -189,6 +196,17 @@ if (ST.pack() !== before2 || ST.T !== T) { fails++; console.log('FAIL planning a
   if (!old || Object.keys(old.r).length || old.mem.length) { fails++; console.log('FAIL no one long dead with a short record'); }
   else ['now', 'life', 'ties', 'mind', 'fam'].forEach((t) => draw('long dead ' + t, () => UI.person(A), () => { V.arg = old.id; V.tab = t; }));
   V.tab = 'ties'; if (old && !/short record/.test(UI.person(A))) { fails++; console.log('FAIL the short record is not explained'); }
+  // The same screens whether or not the app was reopened: rumours and ties of the long dead, before and after a light save.
+  const look = () => { const out = {}; ST.T.R.forEach((r) => { V.arg = r.i; out['rumor ' + r.i] = UI.rumor(A); });
+    ST.T.live.forEach((id) => { const p = ST.P(id); Object.keys(p.r).forEach((k) => { const q = ST.P(+k); if (q && q.d && ST.T.day - q.d > ST.LONG) out['tie ' + id + ':' + k] = UI.tieSheet(A, p, q); }); });
+    [old].concat(ST.T.P.filter((p) => p.d && ST.T.day - p.d > ST.LONG && p.hbBy).slice(0, 20)).filter((p) => p).forEach((p) => { V.arg = p.id; ['now', 'life'].forEach((t) => { V.tab = t; out['person ' + p.id + ' ' + t] = UI.person(A); }); });
+    return out; };
+  ST.T = T0; ST.C = C0; const lk0 = look(); ST.unpack(light); const lk1 = look();
+  const diff = Object.keys(lk0).filter((k) => lk0[k] !== lk1[k]);
+  if (diff.length) { fails++; console.log('FAIL ' + diff.length + ' of ' + Object.keys(lk0).length + ' screens differ after a light save, e.g. ' + diff.slice(0, 3).join(', ')); }
+  if (!Object.keys(lk0).some((k) => /^tie/.test(k)) || !Object.keys(lk0).some((k) => /^rumor/.test(k))) { fails++; console.log('FAIL no ties to the long dead, or no rumours, to compare'); }
+  const oldR = T0.R.find((r) => r.dead && T0.day - r.born > 3650);
+  if (oldR) { V.arg = oldR.i; if (!/died down long ago/.test(UI.rumor(A))) { fails++; console.log('FAIL old talk doesn’t say who heard it is no longer kept'); } }
   ST.T = T0; ST.C = C0;
   if (ST.pack() !== full) { fails++; console.log('FAIL the lighter save changed the town'); }
 }

@@ -346,6 +346,35 @@ const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) fails++
   ok(await ev((id) => ST.APP.kept().towns.length === 1 && !Native.keep[id], k.towns[0].id), 'Delete removes a kept town for good');
   ok(await ev((d) => ST.T.day === d, t1), 'and the town being played is untouched');
 
+  // Review fixes. Going back to the oldest restore point when the list is full keeps it listed.
+  await ev(() => { for (let i = 0; i < 6; i++) { ST.stepDay(); ST.APP.point('Test ' + i); } });
+  const oldest = await ev(() => { const k = ST.APP.kept(); return k.pts.length === 6 ? k.pts[5] : null; });
+  ok(!!oldest, 'six restore points');
+  await act('ptgo2', oldest.id); await wait(300);
+  ok(await ev((e) => ST.T.day === e.day && ST.APP.kept().pts.length === 6 && ST.APP.kept().pts.some((x) => x.id === e.id) && !!Native.keep[e.id], oldest), 'going back to the oldest restore point keeps it listed');
+  // With no room for a restore point, a reset or a different town asks first.
+  const t2 = await ev(() => { window.__T = ST.T; return ST.T.day; });
+  await ev(() => { ST.stepDay(); Native.fail = true; }); await act('reset2', 'fresh');
+  ok(/No room for a restore point/.test(await ev(() => document.querySelector('#sheet').innerText)) && await ev(() => ST.T === window.__T && !ST.APP.V.busy), 'no room for a restore point: Reset asks before going on');
+  await act('closesheet'); await act('newtown2');
+  ok(/Go ahead anyway/.test(await ev(() => document.querySelector('#sheet').innerText)) && await ev(() => ST.T === window.__T), 'and so does A different town');
+  await act('noroom'); ok(await ev(() => ST.APP.V.screen === 'welcome' && !ST.T), 'Go ahead anyway goes on');
+  await ev(() => { Native.fail = false; }); await act('keepold'); await wait(500);
+  ok(await ev(() => !!ST.T && ST.APP.V.screen === 'town'), 'and Go back still brings a town back');
+  // Dates of restore points and kept towns on the welcome screen, with no town open, are the town's own dates.
+  const want = await ev(() => ST.APP.kept().pts.map((e) => e.name + ' as it was on ' + ST.dateStr(e.day)));
+  await act('keepnew2'); await act('go', 'towns'); const seen = await screenText();
+  ok(want.length > 0 && want.every((w) => seen.indexOf(w) >= 0), 'with no town open, restore points show the right dates (' + want[0] + ')');
+  // Closing the app on the welcome screen after Keep this town and start another: the town opens again, once.
+  await ev(() => { window.__hidden = true; document.dispatchEvent(new Event('visibilitychange')); window.__hidden = false; });
+  { const st = await ev(() => JSON.stringify({ files: Native.files, keep: Native.keep, s: localStorage.getItem('smalltown.settings') })), o = JSON.parse(st);
+    const p5 = await br.newPage(); p5.on('pageerror', (e) => errors.push(String(e)));
+    await p5.addInitScript({ content: PHONE + ';Native.files = ' + JSON.stringify(o.files) + '; Native.keep = ' + JSON.stringify(o.keep) + '; localStorage.setItem("smalltown.settings", ' + JSON.stringify(o.s) + ');' });
+    await p5.goto('http://127.0.0.1:' + PORT + '/index.html'); await p5.waitForFunction(() => window.ST && ST.T && ST.APP.V.screen === 'town' && !ST.APP.V.busy, null, { timeout: 60000 });
+    ok(await p5.evaluate(() => !ST.APP.kept().towns.some((e) => e.k === ST.T.seed + ':' + ST.T.start && e.day === ST.T.day) && !ST.APP.S.keptId), 'closed on the welcome screen after keeping it: the town opens again and isn’t also in Kept towns');
+    await p5.close(); }
+  await act('keepold'); await wait(500);
+
   // A save that won't open: the backup is tried.
   await ev(() => { window.__hidden = true; document.dispatchEvent(new Event('visibilitychange')); window.__hidden = false; });
   const files = await ev(() => JSON.stringify(Native.files));

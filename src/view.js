@@ -6,6 +6,9 @@
   const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'], DOW = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
   ST.MON = MON; ST.DOW = DOW;
   ST.dateStr = (day, long) => { const c = ST.ymd(day); return (long ? DOW[c.dow] + ' · ' : '') + MON[c.m] + ' ' + c.d + ', ' + c.y; };
+  // A date from another town (a kept town, a restore point, a file), counted with that town's own day offset, not the open town's.
+  // Entries kept without one: towns since build 4 count days from 100000, older ones from 0.
+  ST.dateAt = (day, o) => { if (o == null) o = day > 60000 ? 100000 : 0; const t = new Date((day - o) * 86400000); return MON[t.getUTCMonth()] + ' ' + t.getUTCDate() + ', ' + t.getUTCFullYear(); };
   ST.clock = (h, m) => (h % 12 === 0 ? 12 : h % 12) + (m != null ? ':' + String(m).padStart(2, '0') : '') + (h < 12 ? ' am' : ' pm');
   const ageAt = (p, day) => ST.age(p, day != null ? day : ST.T.day);
   const his = (p) => (p.sex === 'm' ? 'his' : 'her'), him = (p) => (p.sex === 'm' ? 'him' : 'her'), he = (p) => (p.sex === 'm' ? 'he' : 'she');
