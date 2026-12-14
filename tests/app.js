@@ -110,6 +110,41 @@ const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) fails++
   ok(await ev(() => window.__strip() === window.__pack), 'none of that changed the town');
   await act('wheel', 'town'); await ev(() => { ST.APP.S.paused = false; });
 
+  // Stage 5: comfort on the phone. None of it changes the town.
+  await ev(() => { ST.APP.S.paused = true; window.__pack = window.__strip(); });
+  await act('wheel', 'town'); await act('speed');
+  ok(await ev(() => !!document.querySelector('#sheet:not([hidden]) .sx')), 'a sheet has a close button');
+  await pg.click('#sheet .sx'); ok(await ev(() => document.querySelector('#sheet').hidden), 'and it closes the sheet');
+  await act('speed'); await wait(300);
+  { const b = await (await pg.$('#sheet .stop')).boundingBox(); await pg.mouse.move(b.x + 60, b.y + 8); await pg.mouse.down(); await pg.mouse.move(b.x + 60, b.y + 25, { steps: 3 }); await pg.mouse.up(); await wait(300);
+    ok(await ev(() => !document.querySelector('#sheet').hidden), 'a short pull on a sheet springs back');
+    await pg.mouse.move(b.x + 60, b.y + 8); await pg.mouse.down(); await pg.mouse.move(b.x + 60, b.y + 260, { steps: 6 }); await pg.mouse.up(); await wait(400);
+    ok(await ev(() => document.querySelector('#sheet').hidden), 'swiping a sheet down closes it'); }
+  const who = await ev(() => { const s = ST.snapshot(ST.APP.now()); return ST.T.live.find((id) => s.where[id] && s.where[id].pl >= 0); });
+  await act('person', who);
+  await pg.click('#screen .head .q'); ok(await ev(() => ST.APP.V.screen === 'guide' && ST.GUIDE[ST.APP.V.arg][0] === 'One person, in full'), 'the "?" on a person opens the guide’s chapter about people');
+  await ev(() => { document.querySelector('#screen').scrollTop = 400; }); const gy = await ev(() => document.querySelector('#screen').scrollTop);
+  await act('back'); ok(await ev((id) => ST.APP.V.screen === 'person' && ST.APP.V.arg === id, who), 'and Back goes back to the person');
+  await act('wheel', 'more'); await act('go', 'guide'); ok(/Carry on reading/i.test(await screenText()) && /One person, in full/.test(await screenText()), 'the guide offers to carry on where you stopped');
+  await act('gresume'); ok(await ev((y) => ST.GUIDE[ST.APP.V.arg][0] === 'One person, in full' && Math.abs(document.querySelector('#screen').scrollTop - y) < 3, gy), 'and Carry on opens the same chapter at the same spot');
+  await act('person', who); await act('showmap', 'p:' + who);
+  const ring = await ev((id) => { const V = ST.APP.V, s = ST.snapshot(ST.APP.now()), r = document.querySelector('#mapwrap .mhi'); if (!r) return null; const b = r.getBoundingClientRect(), t = document.querySelector('.maptop').getBoundingClientRect().bottom; return { pl: V.mhi.i === s.where[id].pl, seen: b.top >= t - 10 && b.bottom <= innerHeight + 10 && b.left >= -10 && b.right <= innerWidth + 10, name: /\S/.test(document.querySelector('#mapwrap .mhit').textContent) }; }, who);
+  ok(ring && ring.pl && ring.seen && ring.name, 'Show on the map rings where they are, in view, with their name (' + JSON.stringify(ring) + ')');
+  await act('back'); ok(await ev(() => ST.APP.V.screen === 'person'), 'and Back goes back to them');
+  await act('wheel', 'map'); await act('mz'); ok(await ev(() => ST.APP.V.mz < 1) && /Tap a block to zoom in/.test(await screenText()), 'the whole-town map says a tap zooms in');
+  const school = await ev(() => ST.T.L.find((l) => l.k === 'school').i);
+  await ev((i) => document.querySelector('#mapwrap g[data-arg="' + i + '"]').dispatchEvent(new MouseEvent('click', { bubbles: true })), school);
+  ok(await ev((i) => { const r = document.querySelector('#mapwrap .mhi'); if (!r || ST.APP.V.mz !== 1 || ST.APP.V.mhi.i !== i || !document.querySelector('#sheet').hidden) return false; const b = r.getBoundingClientRect(); return b.top >= 0 && b.bottom <= innerHeight; }, school), 'a tap on the whole town zooms in there, ringed, with no sheet');
+  await act('mz'); await act('mz');
+  const cem = await ev(() => ST.T.L.find((l) => l.k === 'cemetery').i), graves = () => ev(() => document.querySelectorAll('#screen .list .prow').length);
+  await act('place2', cem); const g0 = await graves(); const more = await ev(() => !!document.querySelector('#screen [data-act="more"]'));
+  if (more) { await act('more'); ok(await graves() > g0, 'Show more adds graves (' + g0 + ' to ' + (await graves()) + ')'); } else ok(true, 'the cemetery shows every grave already');
+  await act('textsize', 1.3); ok(await ev(() => Math.abs(parseFloat(getComputedStyle(document.querySelector('#screen')).zoom) - 1.3) < 0.01), 'Larger text makes the screen bigger');
+  await act('wheel', 'map'); ok(await ev(() => Math.abs(parseFloat(getComputedStyle(document.querySelector('.maptop')).zoom) - 1.3) < 0.01), 'and the top of the map too');
+  await act('textsize', 0);
+  ok(await ev(() => window.__strip() === window.__pack), 'none of that changed the town');
+  await act('wheel', 'town'); await ev(() => { ST.APP.S.paused = false; });
+
   // A failed save is reported.
   await ev(() => { Native.fail = true; }); await away(1000);
   ok(/couldn’t be saved/.test(await toast()) && await ev(() => ST.APP.S.saveFail === true), 'a failed save says so');

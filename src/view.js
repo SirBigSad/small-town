@@ -711,13 +711,14 @@
   ST.onThisDay = (now) => { const c = ST.ymd(now.day), dist = (e) => Math.abs(ST.ymd(e.d).d - c.d); return ST.T.E.filter((e) => { if (e.m < 3 || e.d > now.day - 300 || !ST.printable(e)) return false; const x = ST.ymd(e.d); return x.m === c.m && Math.abs(x.d - c.d) <= 3; }).sort((a, b) => dist(a) - dist(b) || b.m - a.m || b.d - a.d)[0] || null; };
 
   // ---- finding things
-  ST.search = (q, now) => {
-    const T = ST.T, s = String(q || '').toLowerCase().trim(), out = { people: [], places: [], events: [] }; if (s.length < 2) return out;
+  // Events stop at `cap` (60 unless more are asked for), newest first.
+  ST.search = (q, now, cap) => {
+    const T = ST.T, s = String(q || '').toLowerCase().trim(), out = { people: [], places: [], events: [], cap: Math.max(60, cap || 0) }; if (s.length < 2) return out;
     T.P.forEach((p) => { if ((p.fn + ' ' + p.ln + ' ' + p.bn + ' ' + (p.nk || '') + ' ' + (p.job && here(p) ? p.job.role : '')).toLowerCase().indexOf(s) >= 0) out.people.push(p); });
     out.people.sort((a, b) => (here(a) ? 0 : 1) - (here(b) ? 0 : 1) || a.ln.localeCompare(b.ln));
     T.L.forEach((l) => { if (l.k !== 'lot' && (ST.plName(l) + ' ' + ST.plKind(l) + ' ' + l.was.join(' ') + ' ' + l.st).toLowerCase().indexOf(s) >= 0) out.places.push(l); });
     const words = s.split(/\s+/);
-    for (let i = T.E.length - 1; i >= 0 && out.events.length < 60; i--) { const e = T.E[i]; if (e.m < 2 || !ST.visible(e, now)) continue; const t = (ST.text(e) + ' ' + ST.year(e.d) + ' ' + ST.CATS[ST.cat(e)][0]).toLowerCase(); if (words.every((w) => t.indexOf(w) >= 0)) out.events.push(e); }
+    for (let i = T.E.length - 1; i >= 0 && out.events.length < out.cap; i--) { const e = T.E[i]; if (e.m < 2 || !ST.visible(e, now)) continue; const t = (ST.text(e) + ' ' + ST.year(e.d) + ' ' + ST.CATS[ST.cat(e)][0]).toLowerCase(); if (words.every((w) => t.indexOf(w) >= 0)) out.events.push(e); }
     return out;
   };
   ST.lifeOf = (p, now) => ST.T.E.filter((e) => e.m >= 1 && !ST.dupe(e) && (e.w.indexOf(p.id) >= 0 || (e.x && (e.x.val === p.id || e.x.dead === p.id))) && ST.visible(e, now)).sort((a, b) => b.d - a.d || b.h - a.h);

@@ -117,32 +117,70 @@
   function draw(fresh) {
     const keep = fresh ? 0 : screenEl.scrollTop, mw = $('#mapwrap'), mscroll = mw && !fresh ? [mw.scrollLeft, mw.scrollTop] : V.mapScroll;
     const fn = UI[V.screen] || UI.town;
-    let html; try { html = fn(A); } catch (e) { html = '<div class="note">Something went wrong drawing this screen. ' + esc(String(e && e.message || e)) + '</div><button type="button" class="wide" data-act="back">Back</button>'; if (window.console) console.error(e); }
+    let html; try { html = UI.withHelp ? UI.withHelp(A, fn(A)) : fn(A); } catch (e) { html = '<div class="note">Something went wrong drawing this screen. ' + esc(String(e && e.message || e)) + '</div><button type="button" class="wide" data-act="back">Back</button>'; if (window.console) console.error(e); }
     screenEl.className = 'scroll s-' + V.screen + (MAIN[V.screen] ? ' haswheel' : '') + (fresh ? '' : ' still');
     const rows = fresh ? [] : Array.prototype.map.call(screenEl.querySelectorAll('.scrollx'), (e) => e.scrollLeft);
     screenEl.innerHTML = html; screenEl.scrollTop = keep;
     rows.forEach((x, i) => { const e = screenEl.querySelectorAll('.scrollx')[i]; if (e) e.scrollLeft = x; });
-    if (V.screen === 'map') { const w = $('#mapwrap'), z = V.mz || 1; if (mscroll && !V.mapReset) { w.scrollLeft = mscroll[0]; w.scrollTop = mscroll[1]; } else { w.scrollLeft = 380 * z - window.innerWidth / 2; w.scrollTop = (400 + 150) * z - window.innerHeight / 2; V.mapReset = 0; } }
+    // "Show on the map" or a tap on the whole town: that place, in the middle of the part of the map below the header.
+    const at = V.screen === 'map' && V.mapAt != null && ST.T && ST.T.L[V.mapAt]; V.mapAt = null;
+    if (at) { const w = $('#mapwrap'), top = $('.maptop'), ht = top ? top.getBoundingClientRect().bottom : 0; w.scrollLeft = at.x + at.w / 2 - window.innerWidth / 2; w.scrollTop = at.y + 150 + at.h / 2 - (window.innerHeight + ht) / 2; }
+    else if (V.screen === 'map') { const w = $('#mapwrap'), z = V.mz || 1; if (mscroll && !V.mapReset) { w.scrollLeft = mscroll[0]; w.scrollTop = mscroll[1]; } else { w.scrollLeft = 380 * z - window.innerWidth / 2; w.scrollTop = (400 + 150) * z - window.innerHeight / 2; V.mapReset = 0; } }
     drawWheel(); applyTheme(); lastDraw = Date.now(); lastDay = ST.T ? ST.T.day : -1;
   }
+  // The guide remembers the chapter and the spot you were reading, so you can carry on later.
+  // A chapter read to the end hands on to the next one.
+  function keepGuide() {
+    if (V.screen !== 'guide' || V.arg == null || isNaN(+V.arg)) return;
+    const n = +V.arg, end = screenEl.scrollTop + screenEl.clientHeight >= screenEl.scrollHeight - 60 && screenEl.scrollTop > 0;
+    S.gat = end && ST.GUIDE[n + 1] ? [n + 1, 0] : [n, screenEl.scrollTop]; saveSettings();
+  }
   function go(screen, arg) {
+    keepGuide();
     const mw = $('#mapwrap'); if (mw) V.mapScroll = [mw.scrollLeft, mw.scrollTop];
     V.stack.push({ screen: V.screen, arg: V.arg, tab: V.tab, talk: V.talk, more: V.more, scroll: screenEl.scrollTop });
     if (V.stack.length > 40) V.stack.shift();
     V.screen = screen; V.arg = arg; V.more = null; if (screen === 'person') V.tab = 'now';
     closeSheet(); draw(true);
   }
-  function tab(name) { const mw = $('#mapwrap'); if (mw) V.mapScroll = [mw.scrollLeft, mw.scrollTop]; V.stack = []; V.scrub = null; V.screen = name; V.arg = null; closeSheet(); draw(true); }
+  function tab(name) { keepGuide(); const mw = $('#mapwrap'); if (mw) V.mapScroll = [mw.scrollLeft, mw.scrollTop]; V.stack = []; V.scrub = null; V.mhi = null; V.screen = name; V.arg = null; closeSheet(); draw(true); }
   function back() {
     if (V.busy) return true;
     if (!sheetEl.hidden) { closeSheet(); return true; }
+    keepGuide();
     const s = V.stack.pop();
     if (!s) { if (V.screen !== 'town' && ST.T && V.screen !== 'welcome' && V.screen !== 'founding') { tab('town'); return true; } return false; }
     V.screen = s.screen; V.arg = s.arg; V.tab = s.tab; V.talk = s.talk; V.more = s.more || null; draw(true); screenEl.scrollTop = s.scroll; return true;
   }
   ST.back = () => (back() ? 'true' : 'false');
-  function openSheet(html) { sheetEl.innerHTML = '<div class="scrim" data-act="closesheet"></div><div class="sbody"><div class="grab"></div>' + html + '</div>'; sheetEl.hidden = false; }
-  function closeSheet() { sheetEl.hidden = true; sheetEl.innerHTML = ''; }
+  // A sheet has a close button at the top, and can be swiped down. Tapping outside it or Back closes it too.
+  function openSheet(html) {
+    sheetEl.innerHTML = '<div class="scrim" data-act="closesheet"></div><div class="sbody" role="dialog" aria-modal="true"><div class="stop"><div class="grab"></div><button type="button" class="sx" data-act="closesheet" aria-label="Close">' + svg('x', 18) + '</button></div>' + html + '</div>';
+    sheetEl.hidden = false; sw = null;
+    const t = $('#sheet h2'), b = $('#sheet .sbody'); if (t) b.setAttribute('aria-label', t.textContent);
+  }
+  function closeSheet() { sheetEl.hidden = true; sheetEl.innerHTML = ''; sw = null; }
+  // Swiping down: from the top bar at any time, or from anywhere in the sheet while it is scrolled to the top.
+  let sw = null;
+  function swStart(y, bar) { const b = $('#sheet .sbody'); if (!b || sheetEl.hidden || (!bar && b.scrollTop > 0)) return; sw = { y0: y, dy: 0, b: b, t: Date.now() }; b.style.transition = 'none'; }
+  function swMove(y) {
+    if (!sw) return false;
+    if (sw.b.scrollTop > 0) { sw.y0 = y; return false; }
+    sw.dy = Math.max(0, y - sw.y0); sw.b.style.transform = sw.dy ? 'translateY(' + sw.dy + 'px)' : ''; return sw.dy > 4;
+  }
+  function swEnd() {
+    if (!sw) return; const s = sw; sw = null;
+    const flick = s.dy > 30 && s.dy / Math.max(1, Date.now() - s.t) > 0.6;
+    s.b.style.transition = 'transform .18s ease';
+    if (s.dy > Math.min(120, s.b.offsetHeight / 3) || flick) { s.b.style.transform = 'translateY(110%)'; haptic('tick'); setTimeout(() => { if (s.b.isConnected) closeSheet(); }, 170); } else s.b.style.transform = '';
+  }
+  sheetEl.addEventListener('touchstart', (e) => { if (e.touches.length === 1) swStart(e.touches[0].clientY, !!e.target.closest('.stop')); else sw = null; }, { passive: true });
+  sheetEl.addEventListener('touchmove', (e) => { if (sw && e.touches.length === 1 && swMove(e.touches[0].clientY) && e.cancelable) e.preventDefault(); }, { passive: false });
+  sheetEl.addEventListener('touchend', swEnd); sheetEl.addEventListener('touchcancel', swEnd);
+  // With a mouse, the top bar can be dragged.
+  sheetEl.addEventListener('mousedown', (e) => { if (e.target.closest('.stop') && !e.target.closest('.sx')) swStart(e.clientY, true); });
+  document.addEventListener('mousemove', (e) => { if (sw) swMove(e.clientY); });
+  document.addEventListener('mouseup', swEnd);
 
   // ---------- time ----------
   let lastTick = Date.now(), fails = 0, pending = false, fingers = 0, lastTouch = 0;
@@ -431,19 +469,30 @@
     if (ST.here(a) && ST.here(b) && wa && wb && wa.pl === wb.pl && wa.act !== 'asleep' && wb.act !== 'asleep') return false;
     back(); toast(a.fn + ' and ' + b.fn + ' aren’t together any more.'); return true;
   }
+  // The whole-town map: a tap on a block zooms in there, with the block ringed.
+  function mapTo(i, who) { if (!ST.T.L[i]) return; V.mz = 1; V.mzBack = null; V.mapAt = i; V.mhi = { i: i, who: who }; draw(false); }
   // ---------- taps ----------
   const ACT = {
     wheel: (a) => { if (V.screen === a && a !== 'catch') { screenEl.scrollTo({ top: 0, behavior: 'smooth' }); return; } if (a === 'catch') { V.range = V.away ? 'visit' : 'week'; if (V.away) V.awayRead = true; } tab(a); },
     go: (a) => { if (a === 'catch' && V.away) { V.range = 'visit'; V.awayRead = true; } return MAIN[a] ? tab(a) : go(a, null); },
     back: () => back(),
     person: (a) => go('person', +a),
-    place: (a) => { if (V.screen === 'map' && sheetEl.hidden) openSheet(UI.placeSheet(UI.mapA ? UI.mapA(A) : A, ST.T.L[+a])); else go('place', +a); },
+    place: (a) => { if (V.screen === 'map' && (V.mz || 1) < 1) { mapTo(+a, null); return; } if (V.screen === 'map' && sheetEl.hidden) openSheet(UI.placeSheet(UI.mapA ? UI.mapA(A) : A, ST.T.L[+a])); else go('place', +a); },
     place2: (a) => go('place', +a),
-    guide: (a) => { S.read = S.read || {}; S.read[a] = 1; S.tour = 1; saveSettings(); go('guide', +a); },
+    // A person (p:<id>, wherever they are now) or a place, ringed on the map. Back returns here.
+    showmap: (a) => {
+      const x = String(a); let i = +x, who = null;
+      if (x.indexOf('p:') === 0) { const p = ST.P(+x.slice(2)), w = p && ST.snapshot(now()).where[p.id]; i = w && w.pl >= 0 ? w.pl : -1; who = p ? p.fn : null; }
+      if (!(i >= 0) || !ST.T.L[i]) { toast('Not on the map right now.'); return; }
+      V.scrub = null; V.mz = 1; V.mzBack = null; V.mapAt = i; V.mhi = { i: i, who: who }; if (V.mf === 'follow' || V.mf === 'trouble') V.mf = 'all'; go('map');
+    },
+    gresume: () => { const g = S.gat; if (!g || !ST.GUIDE[g[0]]) return; go('guide', g[0]); screenEl.scrollTop = g[1] || 0; },
+    guide: (a) => { S.read = S.read || {}; S.read[a] = 1; S.tour = 1; go('guide', +a); S.gat = [+a, 0]; saveSettings(); },
     // Chapters open on top of the list, so Back from any chapter goes to the list, and the list's Back goes where you came from.
     guide2: (a) => {
       const n = +a;
-      if (n >= 0) { S.read = S.read || {}; S.read[a] = 1; saveSettings(); if (V.screen === 'guide' && V.arg == null) go('guide', n); else { V.arg = n; draw(true); screenEl.scrollTop = 0; } return; }
+      keepGuide();
+      if (n >= 0) { S.read = S.read || {}; S.read[a] = 1; if (V.screen === 'guide' && V.arg == null) go('guide', n); else { V.arg = n; draw(true); screenEl.scrollTop = 0; } S.gat = [n, 0]; saveSettings(); return; }
       const top = V.stack[V.stack.length - 1];
       if (top && top.screen === 'guide' && top.arg == null) back(); else { V.arg = null; draw(true); }
     },
@@ -506,12 +555,12 @@
     keepold: () => { if (loadTown() !== 'ok') { V.oldName = null; draw(true); return; } syncClock(); V.oldName = null; V.screen = 'town'; themeKey = ''; catchUp(() => draw(true)); },
     found: () => { const v = ($('#tname').value || '').trim() || 'Harlow Creek'; haptic('click'); V.oldName = null; found(v); },
     closesheet: () => closeSheet(),
-    more: () => { V.more = (V.more || 80) + 80; draw(false); if (V.screen === 'search') { const l = $('#sres'); if (l) l.innerHTML = UI.searchResults(A); } },
+    more: () => { V.more = (V.more || 0) + 80; draw(false); if (V.screen === 'search') { const l = $('#sres'); if (l) l.innerHTML = UI.searchResults(A); } },
     awaydone: () => { V.away = null; V.awayRead = false; S.seen = now(); saveSettings(); wheelEl.dataset.key = ''; draw(false); },
     range: (a) => { V.range = a; draw(false); },
     pf: (a) => { V.pf = a; V.pcap = 60; draw(false); }, ps: (a) => { V.ps = a; draw(false); }, pmore: () => { V.pcap = (V.pcap || 60) + 80; draw(false); },
     mf: (a) => { V.mf = a; draw(false); },
-    mz: () => { const w = $('#mapwrap'), z0 = V.mz || 1, z1 = z0 < 1 ? 1 : Math.min(1, window.innerWidth / (ST.T.mapW || 760)); const sx = w.scrollLeft, sy = w.scrollTop, m0 = z0 < 1 ? 150 : 0, m1 = z1 < 1 ? 150 : 0, cx = (w.scrollLeft + window.innerWidth / 2) / z0, cy = (w.scrollTop + window.innerHeight / 2 - m0) / z0; const b = V.mzBack; V.mz = z1; draw(false); const w2 = $('#mapwrap');
+    mz: () => { V.mhi = null; const w = $('#mapwrap'), z0 = V.mz || 1, z1 = z0 < 1 ? 1 : Math.min(1, window.innerWidth / (ST.T.mapW || 760)); const sx = w.scrollLeft, sy = w.scrollTop, m0 = z0 < 1 ? 150 : 0, m1 = z1 < 1 ? 150 : 0, cx = (w.scrollLeft + window.innerWidth / 2) / z0, cy = (w.scrollTop + window.innerHeight / 2 - m0) / z0; const b = V.mzBack; V.mz = z1; draw(false); const w2 = $('#mapwrap');
       // Zooming back in returns to the same spot, unless the map was moved while zoomed out.
       if (z1 >= 1 && b && Math.abs(sx - b[2]) < 3 && Math.abs(sy - b[3]) < 3) { w2.scrollLeft = b[0]; w2.scrollTop = b[1]; V.mzBack = null; return; }
       w2.scrollLeft = cx * z1 - window.innerWidth / 2; w2.scrollTop = cy * z1 + m1 - window.innerHeight / 2;

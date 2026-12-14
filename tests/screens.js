@@ -153,6 +153,40 @@ if (ST.pack() !== before2 || ST.T !== T) { fails++; console.log('FAIL planning a
   if (heirs) { fails++; console.log('FAIL What the wills say lists ' + heirs + ' wills with a dead heir'); }
   if (runs) { fails++; console.log('FAIL ' + runs + ' businesses claim a run of losing months they did not have'); }
 }
+// Stage 5: Show more on long lists, a place ringed on the map, the "?" on every screen, the guide keeping your place.
+{ const before5 = ST.pack(), diner = T.L.find((l) => l.k === 'diner'), cem = T.L.find((l) => l.k === 'cemetery');
+  draw('map ringed', () => UI.map(A), () => { V.mz = 1; V.mhi = { i: diner.i, who: adult.fn }; });
+  draw('map whole town, ringed', () => UI.map(A), () => { V.mz = 0.5; V.mhi = { i: cem.i, who: null }; });
+  if (UI.map(A).indexOf('Tap a block to zoom in') < 0) { fails++; console.log('FAIL the whole-town map does not say a tap zooms in'); }
+  V.mz = 1; V.mhi = null;
+  [0, 80, 400].forEach((m) => {
+    V.more = m || null;
+    draw('cemetery more ' + m, () => UI.place(A), () => { V.arg = cem.i; });
+    draw('mill more ' + m, () => UI.place(A), () => { V.arg = T.millId; });
+    draw('ties more ' + m, () => UI.person(A), () => { V.arg = adult.id; V.tab = 'ties'; });
+    ['all', 'year'].forEach((r) => draw('catch ' + r + ' more ' + m, () => UI.catch(A), () => { V.range = r; }));
+    draw('secrets more ' + m, () => UI.secrets(A)); draw('year more ' + m, () => UI.year(A), () => { V.arg = T.stats[T.stats.length - 2].y; });
+    ['died', 'Dunn', 'mill'].forEach((q) => draw('search ' + q + ' more ' + m, () => UI.searchResults(A), () => { V.q = q; }));
+  });
+  const nDead = T.P.filter((p) => p.d && p.bur).length, rows = (h) => (h.match(/class="prow"/g) || []).length;
+  V.arg = cem.i; V.more = null; const r0 = rows(UI.place(A)); V.more = 80; const r1 = rows(UI.place(A)); V.more = 100000; const r2 = rows(UI.place(A));
+  if (!(r1 > r0 || nDead <= r0) || r2 < nDead || /Show \d+ more graves/.test(UI.place(A))) { fails++; console.log('FAIL Show more on the cemetery: ' + r0 + ', ' + r1 + ', ' + r2 + ' of ' + nDead + ' graves'); }
+  V.more = null;
+  const help = { town: null, people: null, person: adult.id, event: T.E[T.E.length - 1].i, map: null, place: diner.i, hh: adult.hh, paper: null, catch: null, more: null, settings: null, notify: null, time: null,
+    search: null, diary: adult.id, groups: null, legends: null, milford: null, weather: null, coming: null, secrets: null, threads: null, biz: null, families: null, records: null, recap: null, history: diner.i };
+  Object.keys(help).forEach((k) => {
+    V.screen = k; V.arg = help[k]; V.tab = 'now'; let h = ''; try { h = UI.withHelp(A, UI[k](A)); } catch (e) { h = String(e); }
+    const m = /data-act="guide" data-arg="(\d+)"/.exec(h);
+    if (!m || !ST.GUIDE[+m[1]] || h.indexOf('<div class="eyer">') < 0) { fails++; console.log('FAIL no "?" on the ' + k + ' screen'); }
+  });
+  V.screen = 'person'; V.arg = adult.id; V.tab = 'ties'; if (ST.GUIDE[UI.helpFor(A)][0] !== 'Between two people') { fails++; console.log('FAIL the "?" on a person’s People tab'); }
+  V.screen = 'guide'; V.arg = null; V.tab = 'now';
+  if (UI.withHelp(A, UI.guide(A)).indexOf('class="q"') >= 0) { fails++; console.log('FAIL the guide has a "?" of its own'); }
+  S.gat = [6, 300]; draw('guide list, carry on', () => UI.guide(A));
+  if (UI.guide(A).indexOf('Carry on reading') < 0) { fails++; console.log('FAIL the guide does not offer to carry on'); }
+  S.gat = [99, 0]; draw('guide list, lost place', () => UI.guide(A)); delete S.gat; V.screen = null;
+  if (ST.pack() !== before5) { fails++; console.log('FAIL the stage 5 screens changed the town'); }
+}
 draw('guide list', () => UI.guide(A), () => { V.arg = null; });
 ST.GUIDE.forEach((c, i) => draw('guide ' + c[0], () => UI.guide(A), () => { V.arg = i; }));
 console.log(drawn + ' screens drawn.');
