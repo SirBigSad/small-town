@@ -124,6 +124,11 @@ h1, h2, p { margin: 0; }
 .tree .tn { min-height: 44px; display: flex; align-items: center; gap: 8px; border-left: 1px solid var(--dash); padding: 2px 0 2px 10px; font-size: 13px; }
 .tree .tn small { color: var(--muted); font-size: 11px; } .tree .tn.dead { color: var(--muted); }
 
+/* ---- digest and relationship stories ---- */
+.digest { font-size: 15px; line-height: 1.5; }
+.story2 { display: flex; flex-direction: column; gap: 10px; }
+.sline { font-size: 14px; line-height: 1.45; } .sline .link { display: inline; min-height: 0; margin: 0; padding: 6px 0; white-space: nowrap; }
+
 /* ---- listening in ---- */
 .talk { display: flex; flex-direction: column; gap: 8px; }
 .bub { max-width: 84%; padding: 10px 14px; border-radius: 18px; border: 1px solid var(--chipb); background: var(--chip); font-size: 14px; line-height: 1.4; animation: rise .3s ease both; }

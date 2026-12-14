@@ -250,6 +250,7 @@
       if (p.st === 'jobless' && p.drink >= 1 && hour >= 15 && hour < 18 && r2 < 0.7) return at(find('bar'), 'drinking early');
       if (hour >= 9 && hour < 17) { if (r < 0.18) return at(find('grocery'), 'shopping'); if (r < 0.26) return at(find('library'), 'at the library'); if (r < 0.34 && a > 60) return at(find('park'), 'on a bench at the park'); if (r < 0.4 && p.wid != null) return at(find('cemetery'), 'visiting the grave'); }
     }
+    if (hour >= 17 && hour < 19 && r < 0.2 && a >= 10 && h && h.pets.some((x) => x.k === 'dog') && find('park') >= 0) return at(find('park'), 'walking the dog');
     // evenings and days off
     if (hour >= 17 && hour < 23) {
       if (p.drink >= 1 && r2 < (p.drink === 1 ? (c.dow >= 4 ? 0.16 : 0.05) : 0.2 + p.drink * 0.15) * (a > 74 ? 0.3 : 1)) return at(find('bar'), p.drink >= 2 ? 'drinking' : 'having a beer');
@@ -280,6 +281,7 @@
     const T = ST.T, pl = w.pl >= 0 ? T.L[w.pl] : null;
     if (w.act === 'asleep') return p.n[0] < 35 ? 'Lying awake' : 'Asleep';
     if (w.act === 'drinking early') return 'Drinking alone, early';
+    if (w.act === 'walking the dog') { const hh = HH(p), dog = hh ? hh.pets.find((x) => x.k === 'dog') : null; return 'Walking ' + (dog ? dog.n : 'the dog'); }
     if (w.act === 'visiting the grave') return 'At ' + (P(p.wid) ? P(p.wid).fn : 'the') + '’s grave';
     if (w.act === 'at home' && p.st === 'jobless' && p.jl && T.day - p.jl > 120) return 'Home again, nowhere to be';
     if (w.act === 'at home' && p.grief > 60) return 'Home, keeping the curtains shut';
@@ -475,6 +477,59 @@
     }
     if (first) ST.bump(a, b, 1, 0);
     return out;
+  };
+
+  // ---- today in a paragraph. F writes names (plain, or as links on screen).
+  ST.digest = (now, F) => {
+    const T = ST.T, c = ST.ymd(now.day), w = T.wx, fol = T.follow || [];
+    const temp = w.hi < 32 ? 'A bitter' : w.hi < 45 ? 'A cold' : w.hi < 60 ? 'A cool' : w.hi < 75 ? 'A mild' : w.hi < 86 ? 'A warm' : 'A hot';
+    const sky = { rain: 'rainy', snow: 'snowy', storm: 'stormy', fog: 'foggy', cloud: 'gray', clear: 'clear' }[w.k];
+    const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+    let out = temp + ', ' + sky + ' ' + DAYS[c.dow] + ' in ' + T.name + '.';
+    const evs = T.E.filter((e) => e.d === now.day && ST.visible(e, now));
+    const score = (e) => e.m * 2 + (e.w.some((id) => fol.indexOf(id) >= 0) ? 5 : 0) + (e.k === 'moment' ? 0 : 1) + e.h / 100;
+    const big = evs.filter((e) => e.m >= 2 || e.w.some((id) => fol.indexOf(id) >= 0)).sort((a, b) => score(b) - score(a)).slice(0, 3);
+    const small = evs.filter((e) => big.indexOf(e) < 0 && (e.k === 'moment' || e.k === 'game' || e.k === 'pet')).sort((a, b) => b.h - a.h).slice(0, big.length ? 1 : 2);
+    const told = big.concat(small);
+    if (!told.length) return { text: out + ' ' + (now.hour < 9 ? 'The town is just waking up.' : now.hour >= 21 ? 'Nothing worth telling happened. Some days are like that.' : 'Nothing worth telling yet.'), n: 0, more: 0 };
+    told.forEach((e) => { out += ' ' + ST.text(e, F); });
+    return { text: out, n: told.length, more: evs.length - told.length };
+  };
+  // ---- how two people came to be what they are to each other. Lines may point at the event behind them.
+  ST.tieStory = (a, b, now, F) => {
+    F = F || PLAIN; const T = ST.T, lines = [], lab = ST.relLabel(a, b), kind = ST.relKind(lab), r = a.r[b.id], rb = b.r[a.id], A = a.fn, B = b.fn, himB = him(b);
+    const add = (t, ev) => lines.push({ t: t, ev: ev != null && ev > 0 && T.ei[ev] ? ev : -1 });
+    const yrs = (d) => Math.max(1, Math.round((now.day - d) / 365));
+    if (lab === 'Feud') {
+      const f = T.ei[r[4]];
+      add(A + ' and ' + B + ' haven’t spoken since ' + (f ? ST.year(f.d) : 'years back') + '.', r[4]);
+      const cs = f ? ST.chain(f, 3) : [];
+      if (cs.length) add('It started with this: ' + ST.text(cs[0].e, F), cs[0].e.i);
+      if (cs.length > 1) add('And behind that: ' + ST.text(cs[cs.length - 1].e, F), cs[cs.length - 1].e.i);
+    } else if (lab === 'Husband' || lab === 'Wife') add(B + ' is ' + A + '’s ' + lab.toLowerCase() + '.' + (a.ms && a.sp === b.id ? ' Married ' + yrs(a.ms) + (yrs(a.ms) === 1 ? ' year.' : ' years.') : ''));
+    else if (kind === 'family' || kind === 'love') add(B + ' is ' + A + '’s ' + lab.toLowerCase() + '.' + (a.dt === b.id && a.dts ? ' Together ' + yrs(a.dts) + (yrs(a.dts) === 1 ? ' year.' : ' years.') : ''));
+    else if (lab === 'Close friend') add(B + ' is one of ' + A + '’s closest friends.');
+    else if (lab === 'Friend') add(A + ' counts ' + B + ' as a friend.');
+    else if (lab === 'Boss') add(B + ' is ' + A + '’s boss at ' + ST.plName(T.L[a.job.pl]) + '.');
+    else if (lab === 'Coworker') add('They work together at ' + ST.plName(T.L[a.job.pl]) + '.');
+    else if (lab === 'Can’t stand') add(A + ' can’t stand ' + B + '.');
+    else if (lab === 'Dislikes') add(A + ' doesn’t care for ' + B + '.');
+    else add('They know each other to say hello.');
+    if (r && !ST.kin(a, b) && now.day - r[2] > 400) add('They’ve known each other since ' + ST.year(r[2]) + '.');
+    const ha = HH(a), hb = HH(b);
+    if (ha && hb && ha !== hb && T.L[ha.pl] && T.L[hb.pl] && T.L[ha.pl].st === T.L[hb.pl].st && T.L[ha.pl].k === 'home') add('They live on the same street, ' + T.L[ha.pl].st + '.');
+    const ga = a.why['grudge' + b.id], gb = b.why['grudge' + a.id];
+    const said = (ev) => lines.some((l) => l.ev === ev);
+    if (ga != null && T.ei[ga] && !said(ga)) add(A + ' has never let this go: ' + ST.text(T.ei[ga], F), ga);
+    if (gb != null && gb !== ga && T.ei[gb] && !said(gb)) add(B + ' holds this against ' + A + ': ' + ST.text(T.ei[gb], F), gb);
+    const av = r ? r[0] : 0, bv = rb ? rb[0] : 0;
+    if (!a.d && !b.d && lab !== 'Feud') { if (av - bv > 32) add(A + ' thinks more of ' + B + ' than ' + B + ' does of ' + A + '.'); else if (bv - av > 32) add(B + ' thinks more of ' + A + ' than ' + A + ' does of ' + B + '.'); }
+    if (r && r[1] < -30 && lab !== 'Feud') add(A + ' doesn’t trust ' + himB + '.');
+    ST.knows(a).forEach((k) => { if (!k.own && k.r.v[k.ver].w.indexOf(b.id) >= 0) add(A + ' has heard that ' + ST.rumorText(k.r, k.ver, F).replace(/^The /, 'the ') + '.' + (k.wrong ? (k.r.x && k.r.x.unproven ? ' Nobody has proved it.' : ' It isn’t true.') : ' It’s true.'), k.r.ev); });
+    if (b.d) add(B + ' died in ' + ST.year(b.d) + '.' + ((a.mem || []).some((m) => m[0] === b.dEv) ? ' ' + A + ' still carries it.' : ''), b.dEv);
+    else if (b.aw) add(B + ' no longer lives in town.', b.awEv);
+    const shared = T.E.filter((e) => e.m >= 2 && e.w.indexOf(a.id) >= 0 && e.w.indexOf(b.id) >= 0 && ST.visible(e, now) && !lines.some((l) => l.ev === e.i)).sort((x, y) => y.m - x.m || y.d - x.d).slice(0, 5).sort((x, y) => x.d - y.d);
+    return { label: lab, lines: lines, shared: shared };
   };
 
   // ---- the newspaper

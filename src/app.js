@@ -173,9 +173,16 @@
     wheel: (a) => { if (V.screen === a && a !== 'catch') { screenEl.scrollTo({ top: 0, behavior: 'smooth' }); return; } if (a === 'catch') V.range = V.away ? 'visit' : 'week'; tab(a); },
     go: (a) => (MAIN[a] ? tab(a) : go(a, null)),
     back: () => back(),
-    person: (a) => go('person', +a), place: (a) => go('place', +a), event: (a) => go('event', +a), hh: (a) => go('hh', +a), family: (a) => go('family', a), year: (a) => go('year', +a),
+    person: (a) => go('person', +a),
+    place: (a) => { if (V.screen === 'map' && sheetEl.hidden) openSheet(UI.placeSheet(A, ST.T.L[+a])); else go('place', +a); },
+    place2: (a) => go('place', +a),
+    tie: (a) => { const x = String(a).split(':'); openSheet(UI.tieSheet(A, ST.P(+x[0]), ST.P(+x[1]))); },
+    today: () => { V.range = 'day'; tab('catch'); },
+    alerts: () => { S.alerts = !S.alerts; saveSettings(); if (S.alerts) { try { if (window.Native && Native.askNotif) Native.askNotif(); else toast('Alerts only work in the installed app.'); } catch (e) { /* none */ } } draw(false); },
+    alertson: () => { S.alerts = true; saveSettings(); closeSheet(); try { if (window.Native && Native.askNotif) Native.askNotif(); } catch (e) { /* none */ } toast('Alerts are on.'); },
+    alertsoff: () => { S.alerts = false; saveSettings(); closeSheet(); }, event: (a) => go('event', +a), hh: (a) => go('hh', +a), family: (a) => go('family', a), year: (a) => go('year', +a),
     tab: (a) => { V.tab = a; draw(false); screenEl.scrollTop = Math.min(screenEl.scrollTop, 150); },
-    follow: (a) => { const T = ST.T, i = T.follow.indexOf(+a); if (i >= 0) T.follow.splice(i, 1); else { T.follow.unshift(+a); toast('Following ' + ST.P(+a).fn + '. More of the small moments get kept.'); } unsaved = true; haptic('click'); draw(false); },
+    follow: (a) => { const T = ST.T, i = T.follow.indexOf(+a); if (i >= 0) T.follow.splice(i, 1); else { T.follow.unshift(+a); toast('Following ' + ST.P(+a).fn + '. More of the small moments get kept.'); } unsaved = true; haptic('click'); draw(false); if (i < 0 && S.alerts == null && window.Native && Native.schedule) openSheet('<h2>Want alerts?</h2><p class="ctext">Get a notification when something big happens to ' + esc(ST.P(+a).fn) + ' or anyone else you follow, even with the app closed.</p><button type="button" class="wide solid" data-act="alertson">Turn on alerts</button><button type="button" class="wide" data-act="alertsoff">Not now</button>'); },
     speed: () => openSheet('<h2>How fast time moves</h2>' + SPEEDS.map((s) => '<button type="button" class="arow' + (S.speed === s[0] && !S.paused ? ' on' : '') + '" data-act="setspeed" data-arg="' + s[0] + '"><span class="pb"><span class="pn">' + s[1] + '</span><span class="sub1">' + s[3] + '</span></span></button>').join('') + '<button type="button" class="wide' + (S.paused ? ' solid' : '') + '" data-act="pause">' + (S.paused ? 'Paused. Tap to start time again' : 'Pause time') + '</button>'),
     setspeed: (a) => { S.speed = +a; S.paused = false; saveSettings(); closeSheet(); draw(false); },
     pause: () => { S.paused = !S.paused; saveSettings(); closeSheet(); draw(false); },
@@ -212,10 +219,35 @@
   document.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.tagName === 'INPUT') e.target.blur(); });
 
   // ---------- leaving and coming back ----------
-  function leaving() { if (!ST.T || V.busy) return; S.seen = now(); S.lastReal = Date.now(); saveSettings(); saveTown(); }
+  // What will happen to the people you follow while the app is closed. The town's dice are saved with it,
+  // so running a copy forward shows exactly what catching up will find. Those moments become phone alerts.
+  function planAlerts() {
+    if (!window.Native || !Native.schedule) return;
+    const out = [];
+    if (S.alerts && !S.paused && ST.T.follow) {
+      const real = ST.T, realC = ST.C, t0 = Date.now();
+      try {
+        const T = ST.unpack(ST.pack()), day0 = T.day, min0 = T.min || 0, fol = T.follow, days = Math.min(21, Math.ceil(3 * S.away));
+        const take = (e) => {
+          const mine = e.w.filter((id) => fol.indexOf(id) >= 0);
+          if (!(mine.length && e.m >= 2) && e.m < 4) return;
+          const mins = (e.d - day0) * 1440 + e.h * 60 - min0; if (mins <= 1) return;
+          let at = t0 + mins / S.away * 60000; if (at - t0 > 3 * 86400000) return;
+          const d = new Date(at); if (d.getHours() >= 22 || d.getHours() < 7) { if (d.getHours() >= 22) d.setDate(d.getDate() + 1); d.setHours(7, 30, 0, 0); at = d.getTime(); }
+          out.push({ at: at, title: mine.length ? ST.full(ST.P(mine[0])) : T.name, text: ST.text(e) });
+        };
+        T.E.forEach((e) => { if (e.d === day0) take(e); });
+        for (let i = 0; i < days; i++) { ST.stepDay(); const d = T.day; for (let j = T.E.length - 1; j >= 0 && T.E[j].d === d; j--) take(T.E[j]); }
+      } catch (e) { /* no alerts this time */ }
+      ST.T = real; ST.C = realC;
+    }
+    out.sort((a, b) => a.at - b.at);
+    try { Native.schedule(JSON.stringify(out.slice(0, 10))); } catch (e) { /* older shell */ }
+  }
+  function leaving() { if (!ST.T || V.busy) return; S.seen = now(); S.lastReal = Date.now(); saveSettings(); saveTown(); planAlerts(); }
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) leaving();
-    else if (ST.T && !V.busy) { lastTick = Date.now(); catchUp(() => { wheelEl.dataset.key = ''; draw(false); }); }
+    else if (ST.T && !V.busy) { lastTick = Date.now(); try { if (window.Native && Native.schedule) Native.schedule('[]'); } catch (e) { /* none */ } catchUp(() => { wheelEl.dataset.key = ''; draw(false); }); }
   });
   window.addEventListener('pagehide', leaving);
   window.addEventListener('resize', () => { themeKey = ''; applyTheme(); });

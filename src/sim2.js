@@ -645,7 +645,7 @@
     // needs
     n[0] = clamp(Math.round(n[0] + (68 - n[0]) * 0.3 + (rnd() - 0.5) * 8 - p.drink * 4 - (p.grief > 0 ? 8 : 0) - (h && p.t[TR.nerve] > 65 && h.sav < 0 ? 7 : 0)), 3, 100);
     n[1] = h ? clamp(Math.round(50 + h.sav / 200), 0, 100) : 50;
-    n[2] = clamp(Math.round(n[2] - 3 - p.t[TR.soc] / 20), 0, 100);
+    n[2] = clamp(Math.round(n[2] - 3 - p.t[TR.soc] / 20 + (h && h.pets.length ? 2.5 : 0)), 0, 100);
     const pt = p.job ? (p.job.role === 'owner' ? 78 : 64) : p.st === 'commute' ? 55 : p.st === 'student' || p.st === 'child' ? 62 : p.st === 'retired' ? 52 : p.st === 'home' ? (p.kids.length ? 62 : 45) : 24;
     n[3] = clamp(Math.round(n[3] + (pt - n[3]) * 0.15 - (p.t[TR.amb] > 70 && p.job && p.job.role !== 'owner' && C.day - p.job.since > 3000 ? 1 : 0)), 0, 100);
     n[4] = clamp(Math.round(n[4] + (96 - Math.max(0, a - 40) * 0.9 - p.drink * 8 - (p.ill ? 40 : 0) - n[4]) * 0.2), 2, 100);

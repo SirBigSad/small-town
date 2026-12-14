@@ -1,11 +1,14 @@
 package com.sirbigsad.smalltown;
 
+import android.Manifest;
 import android.annotation.SuppressLint;
 import android.app.Activity;
 import android.content.Context;
 import android.content.Intent;
+import android.content.pm.PackageManager;
 import android.graphics.Color;
 import android.net.Uri;
+import android.os.Build;
 import android.os.Bundle;
 import android.os.VibrationEffect;
 import android.os.Vibrator;
@@ -74,6 +77,7 @@ public class MainActivity extends Activity {
     @Override protected void onResume() {
         super.onResume();
         if (web != null) web.onResume();
+        AlertReceiver.clearShown(this);
     }
 
     /** Back closes whatever is open in the page first; from the Town screen it leaves the app. */
@@ -142,6 +146,21 @@ public class MainActivity extends Activity {
                 } catch (Throwable ignored) { }
             }
             return "";
+        }
+
+        /** Alerts to show while the app is closed: [{at, title, text}]. An empty list clears them. */
+        @JavascriptInterface public void schedule(String json) { AlertReceiver.schedule(MainActivity.this, json, true); }
+
+        @JavascriptInterface public String notifAllowed() {
+            return Build.VERSION.SDK_INT < 33 || checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED ? "true" : "false";
+        }
+
+        @JavascriptInterface public void askNotif() {
+            runOnUiThread(() -> {
+                if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+                    requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, 22);
+                }
+            });
         }
 
         @JavascriptInterface public void haptic(String kind) { runOnUiThread(() -> vibrate(kind)); }

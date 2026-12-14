@@ -33,3 +33,18 @@ function audit(T, tag) {
 });
 if (fails) { console.log(fails + ' problems'); process.exit(1); }
 console.log('All checks passed.');
+// The look-ahead used for phone alerts must match what really happens next: run a copy 10 days, then the real town.
+(() => {
+  const start = ST.dnum(2026, 11, 13), T = ST.newTown(5, start);
+  ST.coarse = true; ST.runTo(start - 1); ST.coarse = false; ST.stepDay();
+  const str = ST.pack(), real = ST.T, realC = ST.C;
+  ST.unpack(str); for (let i = 0; i < 10; i++) ST.stepDay();
+  const ahead = ST.T.E.slice(-80).map((e) => e.k + ST.text(e)).join('|');
+  ST.T = real; ST.C = realC; for (let i = 0; i < 10; i++) ST.stepDay();
+  const actual = ST.T.E.slice(-80).map((e) => e.k + ST.text(e)).join('|');
+  if (ahead !== actual) { console.log('FAIL the look-ahead for alerts does not match what happened'); process.exit(1); }
+  const now = { day: ST.T.day, hour: 20 }, p = ST.P(ST.T.live[10]);
+  Object.keys(p.r).slice(0, 8).forEach((k) => { const s = ST.tieStory(p, ST.P(+k), now); if (!s.lines.length || /undefined|NaN/.test(JSON.stringify(s.lines))) { console.log('FAIL relationship story'); process.exit(1); } });
+  if (/undefined|NaN/.test(ST.digest(now).text)) { console.log('FAIL digest'); process.exit(1); }
+  console.log('Look-ahead, relationship stories and digest: ok.');
+})();

@@ -516,7 +516,16 @@
   function moments() {
     const T = ST.T; if (!T.mused) { T.mused = {}; T.mwho = {}; }
     const n = 3 + ri(4), pl = (k) => { const l = T.L.find((x) => x.k === k && !(x.biz && x.biz.closed)); return l ? l.i : undefined; };
-    const mk = (w, t, c, o) => ev('moment', w, { m: 1, p: o && o.p, h: o && o.h, x: Object.assign({ t: t, c: c }, o && o.s ? { s: 1 } : null) });
+    const mk0 = (w, t, c, o) => ev('moment', w, { m: 1, p: o && o.p, h: o && o.h, x: Object.assign({ t: t, c: c }, o && o.s ? { s: 1 } : null) });
+    // Strays that get taken in become the household's pet, and tricks need a dog to do them.
+    const mk = (w, t, c, o) => {
+      const h = w.length ? HH(P(w[0])) : null, has = (k) => h && h.pets.some((x) => x.k === k);
+      const name = () => { const used = T.H.reduce((a, x) => a.concat(x.gone ? [] : x.pets.map((y) => y.n)), []), free = D.PETS.filter((n) => used.indexOf(n) < 0); return pick(free.length ? free : D.PETS); };
+      if (t.indexOf('fed a stray dog') >= 0) { if (!h || has('dog')) return -1; const n = name(); h.pets.unshift({ n: n, k: 'dog', b: ST.C.day - 300 - ri(900) }); t = '{0} fed a stray dog and now has a dog named ' + n + '.'; }
+      else if (t.indexOf('stray kitten') >= 0) { if (!h || has('cat')) return -1; const n = name(); h.pets.push({ n: n, k: 'cat', b: ST.C.day - 60 }); t = '{0} brought home a stray kitten and a speech about it. The kitten is called ' + n + ' now.'; }
+      else if (t.indexOf('taught the dog') >= 0) { if (!has('dog')) return -1; t = '{0} taught ' + h.pets.find((x) => x.k === 'dog').n + ' to shake and will show anyone who asks.'; }
+      return mk0(w, t, c, o);
+    };
     for (let i = 0; i < n; i++) {
       const p = P(T.live[ri(T.live.length)]), a = age(p), h = HH(p), r = rnd(); if (!h || p.d || p.aw || a < 4) continue;
       if (T.mwho[p.id] && ST.C.day - T.mwho[p.id] < 9) continue;

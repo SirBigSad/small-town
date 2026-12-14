@@ -15,6 +15,7 @@ try:
         pg = br.new_page(viewport={'width': 390, 'height': 844}, device_scale_factor=2)
         pg.on('pageerror', lambda e: errors.append(str(e)))
         pg.on('console', lambda m: m.type == 'error' and 'Failed to load resource' not in m.text and errors.append(m.text))
+        pg.add_init_script("window.Native = { planned: null, schedule: (j) => { window.Native.planned = j; }, askNotif: () => {}, haptic: () => {}, bars: () => {} };")
         pg.goto('http://127.0.0.1:8767/index.html'); pg.wait_for_timeout(500)
         n = [0]
         def shot(name, full=False):
@@ -43,11 +44,16 @@ try:
         act('wheel', 'people'); shot('people'); act('ps', 'mood'); act('pf', 'old'); shot('people-elders')
         pg.fill('#pq', 'an'); shot('people-typed')
         act('person', ids['adult']); shot('person-now', True)
+        act('follow', ids['adult']); shot('alerts-offer'); act('alertson')
         for t in ['life', 'ties', 'mind', 'fam']: act('tab', t); shot('person-' + t, True)
+        act('tab', 'ties'); pg.click('#screen .list .prow >> nth=0'); shot('tie-story'); act('closesheet')
+        feud = pg.evaluate("() => { const p = ST.T.live.map(ST.P).find((x) => Object.keys(x.r).some((k) => x.r[k][4])); return p ? p.id + ':' + Object.keys(p.r).find((k) => p.r[k][4]) : null; }")
+        if feud: act('tie', feud); shot('tie-feud'); act('closesheet')
         act('person', ids['secret']); act('tab', 'mind'); shot('person-secret', True)
         act('person', ids['dead']); shot('person-dead')
         act('hh', ids['hh']); shot('household', True)
-        act('wheel', 'map'); shot('map'); act('mf', 'trouble'); shot('map-trouble'); act('mz'); shot('map-whole'); act('mz'); act('mf', 'all')
+        act('go', 'recap'); shot('recap', True)
+        act('wheel', 'map'); shot('map'); pg.click('[data-act="place"][data-arg="%s"]' % ids['busy'], force=True) if ids['busy'] is not None else None; shot('map-preview'); act('closesheet'); act('mf', 'trouble'); shot('map-trouble'); act('mz'); shot('map-whole'); act('mz'); act('mf', 'all')
         for k in ['busy', 'mill', 'hall', 'school', 'cem', 'home']:
             if ids[k] is not None: act('place', ids[k]); shot('place-' + k, True)
         if ids['busy'] is not None:
@@ -64,6 +70,8 @@ try:
         # time: an hour a minute for a few seconds, then a jump of 3 days as if the app had been closed
         pg.evaluate("() => { ST.APP.S.theme.auto = true; ST.APP.S.left = false; ST.APP.S.speed = 43200; }"); pg.wait_for_timeout(6000); shot('town-fast')
         pg.evaluate("() => { ST.APP.S.speed = 1; ST.APP.S.seen = ST.APP.now(); ST.APP.S.lastReal = Date.now() - 3 * 86400000; document.dispatchEvent(new Event('visibilitychange')); }"); shot('town-after-3-days'); act('wheel', 'catch'); shot('catch-visit')
+        plan = pg.evaluate("() => { ST.APP.S.away = 30; ST.T.follow = ST.T.live.slice(0, 90); document.dispatchEvent(new Event('pagehide')); window.dispatchEvent(new Event('pagehide')); const before = ST.T.day + ':' + ST.T.E.length; const j = JSON.parse(window.Native.planned || '[]'); return { n: j.length, first: j[0] || null, same: before }; }")
+        print('alerts planned', plan)
         # reload: the town comes back from storage
         size = pg.evaluate("() => { try { localStorage.setItem('smalltown.town', ST.pack()); return ST.pack().length; } catch (e) { return -1; } }")
         pg.reload(); pg.wait_for_timeout(1200); shot('after-reload')

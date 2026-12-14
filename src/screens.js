@@ -54,9 +54,15 @@
     const away = A.V.away;
     let evs, label;
     if (away) { evs = UI.awayEvents(A); label = 'Since you left · ' + UI.span(away.hrs); }
-    else { evs = T.E.filter((e) => e.d === now.day && ST.visible(e, now)).sort((a, b) => b.h - a.h); label = 'Today so far'; }
-    h += shead(label, away ? '<span style="display:flex;gap:14px">' + (evs.length > 4 ? btn('go', 'catch', 'link', 'See all ' + evs.length) : '') + btn('awaydone', null, 'link', 'Done') + '</span>' : evs.length > 4 ? btn('go', 'catch', 'link', 'See all ' + evs.length) : '');
-    h += evs.length ? '<div class="card tight">' + evs.slice(0, 4).map((e) => erow(e, now)).join('') + '</div>' : '<div class="note">' + (away ? 'Nothing worth telling. The town kept to itself.' : 'A quiet day so far. The interesting part of a town is usually tomorrow.') + '</div>';
+    if (away) {
+      evs = UI.awayEvents(A); label = 'Since you left · ' + UI.span(away.hrs);
+      h += shead(label, '<span style="display:flex;gap:14px">' + (evs.length > 4 ? btn('go', 'catch', 'link', 'See all ' + evs.length) : '') + btn('awaydone', null, 'link', 'Done') + '</span>');
+      h += evs.length ? '<div class="card tight">' + evs.slice(0, 4).map((e) => erow(e, now)).join('') + '</div>' : '<div class="note">Nothing worth telling. The town kept to itself.</div>';
+    }
+    const dg = ST.digest(now, LINK), today = T.E.filter((e) => e.d === now.day && ST.visible(e, now)).length;
+    h += shead('Today in ' + esc(T.name.split(' ')[0]), today ? btn('today', null, 'link', 'All ' + today + ' today') : '');
+    h += '<div class="card"><div class="digest">' + linked(dg.text) + '</div>' + (dg.more > 0 ? '<div class="ctext">And ' + dg.more + ' smaller ' + (dg.more === 1 ? 'thing' : 'things') + '.</div>' : '') + '</div>';
+    if (c.dow === 0 && T.follow.length) h += btn('go', 'recap', 'arow', '<span class="av" style="border-color:var(--acc);color:var(--acctext)">' + svg('star', 18) + '</span><span class="pb"><span class="pn">Your Sunday recap is ready</span><span class="sub1">The week for the ' + T.follow.length + (T.follow.length === 1 ? ' person' : ' people') + ' you follow.</span></span>' + svg('chev', 18));
     // happening now
     const picks = [];
     T.live.forEach((id) => { const p = T.P[id], w = snap.where[id]; if (!w || ST.age(p, now.day) < 14) return; const line = ST.nowLine(p, w); let s = 0; if (w.ev) s += 6; if (T.follow.indexOf(id) >= 0) s += 3; if (line !== w.act.replace(/^./, (x) => x.toUpperCase())) s += 4; if (w.act === 'drinking' || w.act === 'at the council meeting' || w.act === 'at the game') s += 2; if (w.act === 'asleep') s -= 5; s += ST.hash(id, now.day, now.hour) * 2; picks.push([s, p, w, line]); });
@@ -73,16 +79,18 @@
 
   // ---------- Catch up ----------
   UI.catch = (A) => {
-    const T = ST.T, now = A.now(), V = A.V, r = V.range || (V.away ? 'visit' : 'week');
-    const from = { day: now.day - (r === 'year' ? 365 : r === 'month' ? 30 : 7), hour: 0 };
-    const evs = r === 'visit' ? UI.awayEvents(A) : T.E.filter((e) => after(e, from) && ST.visible(e, now) && e.m >= 2).sort((a, b) => b.m - a.m || b.d - a.d || b.h - a.h);
+    const T = ST.T, now = A.now(), V = A.V; let r = V.range || (V.away ? 'visit' : 'week');
+    if (r === 'visit' && !V.away) r = 'day'; if (r === 'day' && V.away) r = 'visit';
+    const from = r === 'day' ? { day: now.day, hour: -1 } : { day: now.day - (r === 'year' ? 365 : r === 'month' ? 30 : 7), hour: 0 };
+    const evs = r === 'visit' ? UI.awayEvents(A) : T.E.filter((e) => after(e, from) && ST.visible(e, now) && e.m >= (r === 'day' ? 1 : 2)).sort((a, b) => b.m - a.m || b.d - a.d || b.h - a.h);
     const n = (k) => evs.filter((e) => e.k === k).length;
     let h = head('Catch up' + (r === 'visit' && V.away ? ' · away ' + UI.span(V.away.hrs) : ''), 'What you missed', null, false);
-    h += '<div class="seg four">' + [['visit', 'Last visit'], ['week', 'Week'], ['month', 'Month'], ['year', 'Year']].map((x) => btn('range', x[0], r === x[0] ? 'on' : '', x[1])).join('') + '</div>';
+    h += '<div class="seg four">' + [V.away ? ['visit', 'Last visit'] : ['day', 'Today'], ['week', 'Week'], ['month', 'Month'], ['year', 'Year']].map((x) => btn('range', x[0], r === x[0] ? 'on' : '', x[1])).join('') + '</div>';
+    h += btn('go', 'recap', 'wide', svg('star', 20) + 'Weekly recap for your people');
     h += '<div class="stats">' + [['Born', n('birth')], ['Died', n('death')], ['Married', n('wedding')]].map((x) => '<div class="stat"><span class="lbl">' + x[0] + '</span><span class="big">' + x[1] + '</span></div>').join('') + '</div>';
     const big = evs.filter((e) => e.m >= 3), rest = evs.filter((e) => e.m < 3);
     h += shead('Biggest stories');
-    h += big.length ? '<div class="card tight">' + big.slice(0, 30).map((e) => erow(e, now)).join('') + '</div>' : '<div class="note">' + (r === 'visit' && !V.away ? 'You haven’t been away. Pick a week, month or year to look back.' : 'Nothing big. Small towns have long quiet stretches.') + '</div>';
+    h += big.length ? '<div class="card tight">' + big.slice(0, 30).map((e) => erow(e, now)).join('') + '</div>' : '<div class="note">' + 'Nothing big. Small towns have long quiet stretches.' + '</div>';
     if (rest.length) h += shead('Everything else · ' + rest.length) + '<div class="list">' + rest.slice(0, 60).map((e) => erow(e, now)).join('') + '</div>';
     return h;
   };
@@ -131,7 +139,7 @@
     top.forEach((t, i) => {
       const a = -Math.PI / 2 + i / n * 2 * Math.PI, r = 112, x = cx + r * Math.cos(a) * 1.28, y = cy + r * Math.sin(a) * 0.98, col = KCOL[t.kind];
       lines += '<line x1="' + cx + '" y1="' + cy + '" x2="' + x.toFixed(0) + '" y2="' + y.toFixed(0) + '" stroke="' + col + '" stroke-width="' + (1 + Math.abs(t.v) / 28).toFixed(1) + '" stroke-opacity="' + (t.o.aw ? 0.25 : 0.55) + '"' + (t.kind === 'bad' ? ' stroke-dasharray="4 4"' : '') + '/>';
-      nodes += '<g data-act="person" data-arg="' + t.o.id + '" role="button" aria-label="' + esc(ST.full(t.o)) + '"><circle cx="' + x.toFixed(0) + '" cy="' + y.toFixed(0) + '" r="22" fill="transparent"/><circle cx="' + x.toFixed(0) + '" cy="' + y.toFixed(0) + '" r="15" fill="var(--chip)" stroke="' + col + '" stroke-width="1.5"/><text x="' + x.toFixed(0) + '" y="' + (y + 3.5).toFixed(0) + '" text-anchor="middle" style="fill:' + col + '">' + esc(ini(t.o)) + '</text><text x="' + x.toFixed(0) + '" y="' + (y + 28).toFixed(0) + '" text-anchor="middle">' + esc(t.o.fn) + '</text></g>';
+      nodes += '<g data-act="tie" data-arg="' + p.id + ':' + t.o.id + '" role="button" aria-label="' + esc(ST.full(t.o)) + '"><circle cx="' + x.toFixed(0) + '" cy="' + y.toFixed(0) + '" r="22" fill="transparent"/><circle cx="' + x.toFixed(0) + '" cy="' + y.toFixed(0) + '" r="15" fill="var(--chip)" stroke="' + col + '" stroke-width="1.5"/><text x="' + x.toFixed(0) + '" y="' + (y + 3.5).toFixed(0) + '" text-anchor="middle" style="fill:' + col + '">' + esc(ini(t.o)) + '</text><text x="' + x.toFixed(0) + '" y="' + (y + 28).toFixed(0) + '" text-anchor="middle">' + esc(t.o.fn) + '</text></g>';
     });
     return '<svg class="web" viewBox="0 0 358 310" role="img" aria-label="Relationship web">' + lines + '<circle cx="' + cx + '" cy="' + cy + '" r="24" fill="var(--chip)" stroke="var(--acc)" stroke-width="2"/><text class="me" x="' + cx + '" y="' + (cy + 4) + '" text-anchor="middle">' + esc(ini(p)) + '</text>' + nodes + '</svg>';
   }
@@ -152,7 +160,7 @@
       }
       const tw = ST.traitWords(p); if (tw.length) h += '<div class="chips">' + tw.map((t) => '<span class="chip">' + t + '</span>').join('') + '<span class="chip">' + D.VOICEWORDS[p.v] + '</span></div>';
       if (!gone) { h += shead('Today'); h += '<div class="card">' + schedule(p, now) + '</div>'; }
-      if (h0 && !gone) { const pl = T.L[h0.pl]; h += shead('Home'); h += btn('hh', h0.i, 'arow', '<span class="pic av">' + svg('home', 20) + '</span><span class="pb"><span class="pn">The ' + esc(ST.hhName(h0)) + ' household</span><span class="sub1">' + h0.m.length + (h0.m.length === 1 ? ' person' : ' people') + ' on ' + esc(pl.st) + ' · ' + savWord(h0.sav) + '</span></span>' + svg('chev', 18)); }
+      if (h0 && !gone) { const pl = T.L[h0.pl]; h += shead('Home'); h += btn('hh', h0.i, 'arow', '<span class="pic av">' + svg('home', 20) + '</span><span class="pb"><span class="pn">The ' + esc(ST.hhName(h0)) + ' household</span><span class="sub1">' + h0.m.length + (h0.m.length === 1 ? ' person' : ' people') + ' on ' + esc(pl.st) + (h0.pets.length ? ' · ' + esc(h0.pets[0].n) + ' the ' + h0.pets[0].k : ' · ' + savWord(h0.sav)) + '</span></span>' + svg('chev', 18)); }
       if (gone && p.d && p.bur) h += '<div class="note">Buried at Hillside Cemetery. ' + (T.live.map(P).filter((o) => (o.mem || []).some((m) => m[0] === p.dEv)).length) + ' people in town still carry it.</div>';
     } else if (tab === 'life') {
       const evs = ST.lifeOf(p, now); let y = 0;
@@ -162,7 +170,7 @@
     } else if (tab === 'ties') {
       const ts = ties(p);
       h += '<div class="card">' + web(p, ts) + '<div class="chips">' + [['love', 'Love'], ['family', 'Family'], ['friend', 'Friends'], ['bad', 'Bad blood']].map((k) => '<span class="chip"><i class="dot" style="background:' + KCOL[k[0]] + '"></i>' + k[1] + '</span>').join('') + '</div></div>';
-      h += '<div class="list">' + ts.slice(0, 40).map((t) => btn('person', t.o.id, 'prow', av(t.o) + '<span class="pb"><span class="pn">' + esc(ST.full(t.o)) + '</span><span class="sub1" style="color:' + KCOL[t.kind] + '">' + t.label + (t.o.d ? ' · died ' + ST.year(t.o.d) : t.o.aw ? ' · away' : '') + '</span></span><span class="meter"><i style="width:' + Math.max(6, Math.abs(t.v)) + '%;background:' + (t.v < 0 ? 'var(--trouble)' : KCOL[t.kind]) + '"></i></span>')).join('') + '</div>';
+      h += '<p class="hint">Tap anyone to see how it got this way.</p><div class="list">' + ts.slice(0, 40).map((t) => btn('tie', p.id + ':' + t.o.id, 'prow', av(t.o) + '<span class="pb"><span class="pn">' + esc(ST.full(t.o)) + '</span><span class="sub1" style="color:' + KCOL[t.kind] + '">' + t.label + (t.o.d ? ' · died ' + ST.year(t.o.d) : t.o.aw ? ' · away' : '') + '</span></span><span class="meter"><i style="width:' + Math.max(6, Math.abs(t.v)) + '%;background:' + (t.v < 0 ? 'var(--trouble)' : KCOL[t.kind]) + '"></i></span>')).join('') + '</div>';
       if (!ts.length) h += empty('Keeps to ' + (p.sex === 'm' ? 'himself' : 'herself') + '.');
     } else if (tab === 'mind') {
       if (p.goal && !gone) h += '<div class="card"><div class="lbl">Wants</div><div class="ctitle">' + D.GOALS[p.goal.k] + '</div><div class="ctext">Since ' + ST.dateStr(p.goal.since) + '</div></div>';
@@ -355,6 +363,50 @@
     return h;
   };
 
+  // ---------- how two people got this way (a sheet) ----------
+  UI.tieSheet = (A, a, b) => {
+    const now = A.now(), st = ST.tieStory(a, b, now, LINK);
+    let h = '<div class="eye">' + esc(st.label) + '</div><h2>' + esc(a.fn + ' and ' + b.fn) + '</h2>';
+    h += '<div class="story2">' + st.lines.map((l) => (l.ev > 0 ? '<div class="sline">' + linked(l.t) + ' ' + btn('event', l.ev, 'link', 'See it') + '</div>' : '<div class="sline">' + linked(l.t) + '</div>')).join('') + '</div>';
+    if (st.shared.length) h += '<div class="lbl" style="padding-top:6px">Between them</div><div class="list" style="padding:0">' + st.shared.map((e) => erow(e, now, true)).join('') + '</div>';
+    return h + btn('person', b.id, 'wide solid', 'Open ' + esc(ST.full(b)));
+  };
+  // ---------- a building, at a glance (a sheet on the map) ----------
+  UI.placeSheet = (A, l) => {
+    const T = ST.T, now = A.now(), snap = ST.snapshot(now), ids = (snap.at[l.i] || []).map(P), b = l.biz, nm = ST.plName(l).replace(/^./, (c) => c.toUpperCase());
+    let line = '';
+    if (b && !b.pub) line = b.closed ? 'Closed since ' + ST.year(b.closed) + '.' : (l.own >= 0 ? 'Run by ' + ST.full(P(l.own)) + '. ' : 'Run by an outside company. ') + (l.k === 'mill' ? Math.round(b.ord) + '% of normal orders, ' + b.staff.length + ' working.' : b.cash < 0 ? 'In the red.' : b.red >= 3 ? 'Losing money ' + b.red + ' months running.' : 'Doing all right.');
+    else if (l.hh.length) line = l.hh.length === 1 ? 'Home to ' + ST.list(T.H[l.hh[0]].m.map((id) => P(id).fn)) + '.' : l.hh.length + ' households live here.';
+    else if (l.k === 'home') line = l.ab ? 'Abandoned.' : 'Standing empty' + (l.v ? ' since ' + ST.year(l.v) : '') + '.';
+    else if (l.k === 'hall') line = T.council.mayor >= 0 ? 'Mayor ' + ST.full(P(T.council.mayor)) + '. ' + T.council.issues.length + ' waiting for a vote.' : 'No mayor right now.';
+    else if (l.k === 'school') line = T.flags.schoolClosed ? 'Closed.' : T.live.filter((id) => P(id).st === 'student').length + ' students.';
+    else if (l.k === 'cemetery') line = T.P.filter((p) => p.d && p.bur).length + ' people are buried here.';
+    const awake = ids.filter((p) => ST.age(p, now.day) >= 5 && snap.where[p.id].act !== 'asleep');
+    let h = '<div class="eye">' + ST.plKind(l) + ' · ' + esc(l.st) + '</div><h2>' + esc(nm) + '</h2>' + (line ? '<p class="ctext">' + esc(line) + '</p>' : '');
+    h += '<div class="lbl" style="padding-top:4px">Here now · ' + ids.length + '</div>' + (ids.length ? '<div class="chips">' + ids.slice(0, 6).map((p) => pchip(p, ST.nowLine(p, snap.where[p.id]))).join('') + (ids.length > 6 ? '<span class="chip">and ' + (ids.length - 6) + ' more</span>' : '') + '</div>' : '<p class="hint" style="padding:0">Nobody.</p>');
+    return h + '<div class="two">' + btn('place2', l.i, 'wide solid', 'Open') + (awake.length >= 2 ? btn('listenpl', l.i, 'wide', svg('ear', 20) + 'Listen in') : '<span></span>') + '</div>';
+  };
+  // ---------- weekly recap ----------
+  UI.recap = (A) => {
+    const T = ST.T, now = A.now(), c = ST.ymd(now.day), from = now.day - 7, fol = T.follow.map(P).filter((p) => p);
+    let h = head('Weekly recap · ' + ST.MON[ST.ymd(from).m] + ' ' + ST.ymd(from).d + ' to ' + ST.MON[c.m] + ' ' + c.d, 'Your people this week', null, true, true);
+    const week = T.E.filter((e) => e.d > from && ST.visible(e, now));
+    const n = (k) => week.filter((e) => e.k === k).length;
+    h += '<div class="stats">' + [['Born', n('birth')], ['Died', n('death')], ['Moved', n('arrived') + n('left') + n('returned')]].map((x) => '<div class="stat"><span class="lbl">' + x[0] + '</span><span class="big">' + x[1] + '</span></div>').join('') + '</div>';
+    if (!fol.length) h += '<div class="note">You aren’t following anyone yet. Open a person and tap Follow, and each Sunday their week shows up here.</div>';
+    fol.forEach((p) => {
+      const evs = week.filter((e) => e.w.indexOf(p.id) >= 0).sort((a, b) => b.m - a.m || b.d - a.d).slice(0, 6), fam = week.filter((e) => e.m >= 2 && e.w.indexOf(p.id) < 0 && e.w.some((id) => { const o = P(id); return o && (o.hh === p.hh && p.hh >= 0 || p.kids.indexOf(id) >= 0 || p.sp === id || p.wid === id || p.pa.indexOf(id) >= 0 || ST.sibs(p).indexOf(id) >= 0); })).sort((a, b) => b.m - a.m).slice(0, 3);
+      const m = ST.moodOf(p);
+      h += '<div class="card">' + btn('person', p.id, 'prow', av(p) + '<span class="pb"><span class="pn">' + esc(ST.full(p)) + ' <span>' + ST.age(p, now.day) + '</span></span><span class="sub1">' + esc(ST.jobLine(p)) + '</span></span><span class="pr">' + (p.d || p.aw ? '' : m.word) + '</span>');
+      h += evs.length ? '<div class="list" style="padding:0">' + evs.map((e) => erow(e, now)).join('') + '</div>' : '<div class="ctext">' + (p.d ? 'Gone.' : p.aw ? 'Away from town. No word.' : (fam.length ? 'Nothing of ' + (p.sex === 'm' ? 'his' : 'her') + ' own this week. ' : 'A quiet week. ') + (ST.quote(p) ? '“' + esc(ST.quote(p)) + '”' : '')) + '</div>';
+      if (fam.length) h += '<div class="lbl">Close to home</div><div class="list" style="padding:0">' + fam.map((e) => erow(e, now)).join('') + '</div>';
+      h += '</div>';
+    });
+    const top = week.filter((e) => e.m >= 3 && !ST.isSecret(e)).sort((a, b) => b.m - a.m).slice(0, 4);
+    if (top.length) h += shead('The town this week') + '<div class="card tight">' + top.map((e) => erow(e, now)).join('') + '</div>';
+    return h;
+  };
+
   // ---------- Search ----------
   UI.searchResults = (A) => {
     const now = A.now(), q = A.V.q || '', r = ST.search(q, now); let h = '';
@@ -375,7 +427,7 @@
     h += '<div class="tiles">' + tile('go', 'families', 'tree', 'Families', 'Every family tree') + tile('go', 'biz', 'work', 'Businesses', T.L.filter((l) => l.biz && !l.biz.pub && !l.biz.closed).length + ' open')
       + tile('place', mill.i, 'chart', 'The mill', T.flags.millClosed ? 'Closed' : mill.biz.staff.length + ' working') + tile('place', hall.i, 'flag', 'Council', mayor ? 'Mayor ' + mayor.ln : 'No mayor')
       + tile('place', sch.i, 'school', 'School', T.flags.schoolClosed ? 'Closed' : T.live.filter((id) => P(id).st === 'student').length + ' students') + tile('go', 'records', 'trophy', 'Records', 'Oldest, longest, most')
-      + tile('pr2', 'all', 'clock', 'Year by year', (now.day ? ST.ymd(now.day).y - T.founded : 0) + ' years of history') + tile('go', 'search', 'search', 'Search', 'Anyone, anything') + '</div>';
+      + tile('pr2', 'all', 'clock', 'Year by year', (now.day ? ST.ymd(now.day).y - T.founded : 0) + ' years of history') + tile('go', 'recap', 'star', 'Weekly recap', 'Your people this week') + '</div>';
     return h;
   };
   UI.records = (A) => head('More · records', 'Town records', null, true) + '<div class="card">' + ST.records().map((r) => (r[2] >= 0 ? '<div class="kv"><span>' + r[0] + '</span><b>' + btn('person', r[2], 'nm', esc(r[1])) + '</b></div>' : kv(r[0], esc(r[1])))).join('') + '</div>';
@@ -404,6 +456,8 @@
     h += '<div class="rows" style="display:flex;flex-direction:column;gap:8px">' + A.SPEEDS.map((s) => btn('setspeed', s[0], 'arow' + (S.speed === s[0] && !S.paused ? ' on' : ''), '<span class="pb"><span class="pn">' + s[1] + '</span><span class="sub1">' + s[3] + '</span></span>')).join('') + '</div>';
     h += shead('While the app is closed');
     h += '<div class="seg">' + [[1, 'Real time'], [7, 'A week a day'], [30, 'A month a day']].map((x) => btn('setaway', x[0], S.away === x[0] ? 'on' : '', x[1])).join('') + '</div><p class="hint">The town keeps going when you’re not looking. This is how far it gets for each real day away.</p>';
+    h += shead('Alerts');
+    h += '<div class="arow"><span class="pb"><span class="pn">Alerts for people you follow</span><span class="sub1">A notification when something big happens to one of them, or to the whole town.</span></span>' + btn('alerts', null, 'sw' + (S.alerts ? ' on' : ''), '<span><i></i></span>', 'Alerts for people you follow') + '</div>';
     h += shead('Colors');
     h += '<div class="arow"><span class="pb"><span class="pn">Change with the month</span><span class="sub1">The same monthly colors as the launcher.</span></span>' + btn('themeauto', null, 'sw' + (S.theme.auto ? ' on' : ''), '<span><i></i></span>', 'Change with the month') + '</div>';
     if (!S.theme.auto) h += '<div class="months">' + PAL.THEMES.map((t, i) => '<button type="button" data-act="month" data-arg="' + (i + 1) + '" style="background:' + t.bg + ';border-color:' + (S.theme.month === i + 1 ? t.acc : t.chipb) + ';color:' + t.acctext + '">' + t.key + '</button>').join('') + '</div>';
