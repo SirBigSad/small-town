@@ -63,11 +63,12 @@
     if (away) {
       evs = UI.awayEvents(A); label = 'Since you left · ' + UI.span(away.hrs);
       h += shead(label, '<span style="display:flex;gap:14px">' + (evs.length > 4 ? btn('go', 'catch', 'link', 'See all ' + evs.length) : '') + btn('awaydone', null, 'link', 'Done') + '</span>');
-      h += evs.length ? '<div class="card tight">' + evs.slice(0, 4).map((e) => erow(e, now)).join('') + '</div>' : '<div class="note">Nothing worth telling. The town kept to itself.</div>';
+      h += evs.length ? '<div class="card"><div class="digest">' + linked(ST.awayStory(evs, away, LINK)) + '</div></div><div class="card tight">' + evs.slice(0, 4).map((e) => erow(e, now)).join('') + '</div>' : '<div class="note">Nothing worth telling. The town kept to itself.</div>';
     }
     const dg = ST.digest(now, LINK), today = T.E.filter((e) => e.d === now.day && ST.visible(e, now)).length;
     h += shead('Today in ' + esc(T.name.split(' ')[0]), today ? btn('today', null, 'link', 'All ' + today + ' today') : '');
     h += '<div class="card"><div class="digest">' + linked(dg.text) + '</div>' + (dg.more > 0 ? '<div class="ctext">And ' + dg.more + ' smaller ' + (dg.more === 1 ? 'thing' : 'things') + '.</div>' : '') + '</div>';
+    h += UI.comingCard(A);
     if (c.dow === 0 && T.follow.length) h += btn('go', 'recap', 'arow', '<span class="av" style="border-color:var(--acc);color:var(--acctext)">' + svg('star', 18) + '</span><span class="pb"><span class="pn">Your Sunday recap is ready</span><span class="sub1">The week for the ' + T.follow.length + (T.follow.length === 1 ? ' person' : ' people') + ' you follow.</span></span>' + svg('chev', 18));
     // happening now
     const picks = [];
@@ -92,6 +93,7 @@
     const n = (k) => evs.filter((e) => e.k === k).length;
     let h = head('Catch up' + (r === 'visit' && V.away ? ' · away ' + UI.span(V.away.hrs) : ''), 'What you missed', null, false);
     h += '<div class="seg ' + (V.away ? 'five' : 'four') + '">' + (V.away ? [['visit', 'Last visit']] : []).concat([['day', 'Today'], ['week', 'Week'], ['month', 'Month'], ['year', 'Year']]).map((x) => btn('range', x[0], r === x[0] ? 'on' : '', x[1])).join('') + '</div>';
+    if (r === 'visit' && V.away && evs.length) h += '<div class="card"><div class="digest">' + linked(ST.awayStory(evs, V.away, LINK)) + '</div></div>';
     h += btn('go', 'recap', 'wide', svg('star', 20) + 'Weekly recap for your people');
     h += '<div class="stats">' + [['Born', n('birth')], ['Died', n('death')], ['Married', n('wedding')]].map((x) => '<div class="stat"><span class="lbl">' + x[0] + '</span><span class="big">' + x[1] + '</span></div>').join('') + '</div>';
     const big = evs.filter((e) => e.m >= 3), rest = evs.filter((e) => e.m < 3);
@@ -164,11 +166,13 @@
         h += '<div class="two">' + [['Mood', mood.word], ['Standing', ST.repWord(p)]].map((x) => '<div class="stat"><span class="lbl">' + x[0] + '</span><span class="big" style="font-size:15px">' + x[1] + '</span></div>').join('') + '</div>';
         h += '<div class="needs">' + NEEDS.map((n, i) => '<div class="need"><div><span>' + n[0] + '</span><b>' + p.n[i] + '</b></div>' + bar(p.n[i], p.n[i] < 30 ? 'var(--trouble)' : n[1]) + '</div>').join('') + '</div>';
       }
+      if (!gone) h += UI.whyRows(A, p);
       const tw = ST.traitWords(p); if (tw.length) h += '<div class="chips">' + tw.map((t) => '<span class="chip">' + t + '</span>').join('') + '<span class="chip">' + D.VOICEWORDS[p.v] + '</span></div>';
       h += UI.personNow(A, p);
       if (!gone) { h += shead('Today'); h += '<div class="card">' + schedule(p, now) + '</div>'; }
       if (h0 && !gone) { const pl = T.L[h0.pl]; h += shead('Home'); h += btn('hh', h0.i, 'arow', '<span class="pic av">' + svg('home', 20) + '</span><span class="pb"><span class="pn">The ' + esc(ST.hhName(h0)) + ' household</span><span class="sub1">' + h0.m.length + (h0.m.length === 1 ? ' person' : ' people') + ' on ' + esc(pl.st) + (h0.pets.length ? ' · ' + esc(h0.pets[0].n) + ' the ' + h0.pets[0].k : ' · ' + savWord(h0.sav)) + '</span></span>' + svg('chev', 18)); }
-      if (gone && p.d && p.bur) h += '<div class="note">Buried at Hillside Cemetery. ' + (T.live.map(P).filter((o) => (o.mem || []).some((m) => m[0] === p.dEv)).length) + ' people in town still carry it.</div>';
+      if (p.d) h += UI.obitCard(A, p);
+      if (gone && p.d && p.bur) h += '<div class="note">Buried at Hillside Cemetery.</div>' + UI.carriers(A, p);
     } else if (tab === 'life') {
       const evs = ST.lifeOf(p, now); let y = 0;
       if (p.d && !(p.dEv && T.ei[p.dEv]) && ST.aliveAt && !ST.aliveAt(p, now)) h += '<div class="note">' + esc(p.fn) + ' died' + (p.cz === 'away from here' ? ' away from here' : '') + ' in ' + ST.year(p.d) + ', at ' + ST.age(p) + '.</div>';
@@ -184,12 +188,12 @@
       if (p.goal && !gone) h += '<div class="card"><div class="lbl">Wants</div><div class="ctitle">' + D.GOALS[p.goal.k] + '</div><div class="ctext">Since ' + ST.dateStr(p.goal.since) + '</div></div>';
       if (!gone) h += '<div class="card"><div class="lbl">Fears</div><div class="ctitle">' + D.FEARS[p.fear] + '</div></div>';
       const own = ST.knows(p).filter((k) => k.own);
-      own.forEach((k) => { const n = Object.keys(k.r.kn).length - k.r.ab.length; h += btn('event', k.r.ev, 'card hot', '<span class="lbl">Secret</span><span class="ctitle">' + esc(ST.rumorText(k.r, 0)) + '</span><span class="ctext">' + (k.r.pub ? 'Everybody knows now.' : n <= 0 ? 'Nobody else knows.' : n + (n === 1 ? ' other person knows.' : ' other people know.')) + '</span>'); });
+      own.forEach((k) => { const n = Object.keys(k.r.kn).length - k.r.ab.length; h += btn('rumor', k.r.i, 'card hot', '<span class="lbl">Secret</span><span class="ctitle">' + esc(ST.rumorText(k.r, 0)) + '</span><span class="ctext">' + (k.r.pub ? 'Everybody knows now.' : n <= 0 ? 'Nobody else knows.' : n + (n === 1 ? ' other person knows.' : ' other people know.')) + '</span>'); });
       h += shead('Believes'); h += '<div class="chips">' + ST.beliefs(p).map((b) => '<span class="chip">' + b + '</span>').join('') + '</div>';
       if (p.sh && p.sh.length) { h += shead('Shaped by'); h += '<div class="chips">' + p.sh.map((b) => '<span class="chip">' + esc(b) + '</span>').join('') + '</div>'; }
       const heard = ST.knows(p).filter((k) => !k.own);
       h += shead('What ' + (p.sex === 'm' ? 'he' : 'she') + '’s heard');
-      h += heard.length ? '<div class="list">' + heard.map((k) => btn('event', k.r.ev, 'erow', '<span class="dot" style="background:var(--gossip)"></span><span class="ebody"><span class="etext">' + esc(ST.rumorText(k.r, k.ver)) + '</span><span class="emeta">' + (k.wrong ? (k.r.x && k.r.x.unproven ? '<span class="tag sec">Unproven</span>' : '<span class="tag bad">Wrong story</span>') : '<span class="tag ok">True</span>') + ' ' + (k.r.pub ? 'common knowledge' : Object.keys(k.r.kn).length + ' people know') + '</span></span>')).join('') + '</div>' : empty('No gossip has reached ' + (p.sex === 'm' ? 'him' : 'her') + '.');
+      h += heard.length ? '<div class="list">' + heard.map((k) => btn('rumor', k.r.i, 'erow', '<span class="dot" style="background:var(--gossip)"></span><span class="ebody"><span class="etext">' + esc(ST.rumorText(k.r, k.ver)) + '</span><span class="emeta">' + (k.wrong ? (k.r.x && k.r.x.unproven ? '<span class="tag sec">Unproven</span>' : '<span class="tag bad">Wrong story</span>') : '<span class="tag ok">True</span>') + ' ' + (k.r.pub ? 'common knowledge' : Object.keys(k.r.kn).length + ' people know') + '</span></span>')).join('') + '</div>' : empty('No gossip has reached ' + (p.sex === 'm' ? 'him' : 'her') + '.');
       const mem = (p.mem || []).map((m) => [m[1], T.ei[m[0]]]).filter((m) => m[1] && Math.abs(m[0]) >= 2).sort((x, y) => Math.abs(y[0]) - Math.abs(x[0]) || y[1].d - x[1].d).slice(0, 8);
       h += shead('Carries with ' + (p.sex === 'm' ? 'him' : 'her'));
       h += mem.length ? '<div class="list">' + mem.map((m) => btn('event', m[1].i, 'erow', '<span class="dot" style="background:' + (m[0] > 0 ? 'var(--family)' : 'var(--loss)') + '"></span><span class="ebody"><span class="etext">' + esc(ST.text(m[1])) + '</span><span class="emeta">' + ST.year(m[1].d) + ' · ' + (m[0] >= 3 ? 'one of the best days' : m[0] > 0 ? 'a good memory' : m[0] <= -3 ? 'never got over it' : 'still stings') + '</span></span>')).join('') + '</div>' : empty('Nothing heavy.');
@@ -292,6 +296,7 @@
         h += '<div class="list">' + cn.seats.map(P).map((p) => prow(p, (p === mayor ? 'Mayor · ' : 'Council · ') + ST.jobLine(p))).join('') + '</div>';
         h += shead('On the table');
         h += cn.issues.length ? '<div class="card">' + cn.issues.map((i) => { const k = D.ISSUES[i.k].replace(/^./, (c) => c.toUpperCase()), v = i.tries ? 'Failed ' + i.tries + (i.tries === 1 ? ' time' : ' times') : 'Not voted on yet'; return i.ev > 0 && T.ei[i.ev] ? btn('event', i.ev, 'kv', '<span>' + k + '</span><b>' + v + '</b>', k + ': how it came up') : kv(k, v); }).join('') + '<p class="hint" style="padding:0">The council meets the first Monday of the month at 7.</p></div>' : '<div class="note">Nothing waiting for a vote.</div>';
+        h += UI.raceCard(A);
         const done = Object.keys(T.flags).filter((k) => D.ISSUES[k] && T.ei[T.flags[k]]);
         if (done.length) h += shead('In force') + '<div class="chips">' + done.map((k) => btn('event', T.flags[k], 'chip', esc(D.ISSUES[k].replace(/^(a|an|the) /, '').replace(/^./, (c) => c.toUpperCase())))).join('') + '</div>';
       } else if (l.k === 'school') {
@@ -346,6 +351,8 @@
       h += btn('event', top.i, 'card', '<span class="lbl" style="color:' + catCol(top) + '">Front page · ' + ST.CATS[ST.cat(top)][0] + '</span><span class="ctitle xl">' + esc(ST.headline(top)) + '</span><span class="ctext">' + ST.dateStr(top.d, true) + '. ' + (ST.causes(top).filter((x) => ST.printable(x)).length ? 'It follows this: ' + esc(ST.text(ST.causes(top).filter((x) => ST.printable(x))[0])) + ' ' : '') + (ST.effects(top).filter((x) => ST.printable(x)).length ? 'Since then: ' + esc(ST.text(ST.effects(top).filter((x) => ST.printable(x))[0])) : '') + '</span>');
       h += '<div class="list">' + evs.slice(1, r === 'year' ? 60 : 24).map((e) => btn('event', e.i, 'story', '<span class="k" style="color:' + catCol(e) + '">' + ST.CATS[ST.cat(e)][0] + '</span><span class="h">' + esc(ST.text(e)) + '</span><span class="d">' + when(e, now) + '</span>')).join('') + '</div>';
     }
+    if (r !== 'day') { const st = ST.stories(from, now.day, now, r === 'year' ? 4 : 2); if (st.length) h += shead(r === 'year' ? 'Stories this year' : 'Stories this week') + UI.storyCards(A, st); }
+    h += UI.obits(A, from, now.day, r === 'year' ? 8 : 6);
     const otd = ST.onThisDay(now);
     if (otd) h += btn('event', otd.i, 'card', '<span class="lbl">' + (ST.ymd(otd.d).d === ST.ymd(now.day).d ? 'On this day' : 'This week') + ' · ' + ST.year(otd.d) + '</span><span class="ctitle">' + esc(ST.text(otd)) + '</span>');
     return h;
@@ -355,7 +362,9 @@
     const evs = T.E.filter((e) => ST.year(e.d) === y && e.m >= 2 && ST.visible(e, now) && ST.printable(e)).sort((a, b) => b.m - a.m || a.d - b.d);
     let h = head('The paper · archive', String(y), null, true);
     if (s) h += '<div class="stats">' + [['People', s.pop], ['Born', s.b], ['Died', s.d]].map((x) => '<div class="stat"><span class="lbl">' + x[0] + '</span><span class="big">' + x[1] + '</span></div>').join('') + '</div><div class="card">' + kv('Weddings and divorces', s.mar + ' and ' + s.div) + kv('Working at the mill', s.mill) + kv('Businesses open', s.biz) + kv('Kids in school', s.kids) + kv('The team', s.w + ' and ' + s.l) + '</div>';
-    h += '<div class="list">' + evs.slice(0, 80).map((e) => erow(e, now, true)).join('') + '</div>';
+    const st = ST.stories(ST.dnum(y, 0, 1), ST.dnum(y, 11, 31), now, 3); if (st.length) h += shead('Stories of ' + y) + UI.storyCards(A, st);
+    h += shead('Everything in the paper') + '<div class="list">' + evs.slice(0, 80).map((e) => erow(e, now, true)).join('') + '</div>';
+    h += UI.obits(A, ST.dnum(y, 0, 1), ST.dnum(y, 11, 31), 6);
     return h;
   };
 
@@ -367,7 +376,10 @@
     if (ST.isSecret(e)) h += '<div class="note">' + svg('lock', 16) + ' Only you and the people involved know this. It isn’t in the paper.</div>';
     const ppl = e.w.map(P).filter((p) => p);
     if (ppl.length || (e.p != null && e.p >= 0)) h += '<div class="chips">' + ppl.slice(0, 8).map((p) => pchip(p)).join('') + (e.p != null && e.p >= 0 ? btn('place', e.p, 'chip', svg('map', 16) + esc(ST.plName(T.L[e.p]))) : '') + '</div>';
-    if (e.k === 'vote') h += '<div class="card">' + kv('For', e.x.ay.map((id) => linked(LINK.p(id))).join(', ') || 'Nobody') + kv('Against', e.x.nay.map((id) => linked(LINK.p(id))).join(', ') || 'Nobody') + '</div>';
+    if (e.k === 'vote') h += UI.voteCard(A, e);
+    if (e.k === 'election' && e.x) h += UI.electionCard(A, e);
+    if (e.k === 'death' && P(e.w[0]) && P(e.w[0]).dEv === e.i) h += UI.obitCard(A, P(e.w[0]));
+    const ru = ST.rumorFor(e.i); if (ru) h += btn('rumor', ru.i, 'wide', svg('ear', 20) + (ru.pub ? 'How the talk spread' : 'Who knows about this'));
     const ch = ST.chain(e);
     h += shead('Why it happened');
     if (ch.length) h += '<div class="chain">' + ch.map((c) => btn('event', c.e.i, 'cn', '<span style="width:' + (c.depth - 1) * 14 + 'px;flex-shrink:0"></span><span class="rail"></span><span class="dot" style="background:' + catCol(c.e) + '"></span><span class="ebody"><span class="etext">' + esc(ST.text(c.e)) + '</span><span class="emeta">' + ST.dateStr(c.e.d) + (ST.isSecret(c.e) ? ' <span class="tag sec">Only you know</span>' : '') + '</span></span>')).join('') + '</div>';
@@ -439,13 +451,14 @@
   UI.more = (A) => {
     const T = ST.T, now = A.now(), mill = T.L[T.millId], hall = T.L.find((l) => l.k === 'hall'), sch = T.L.find((l) => l.k === 'school'), mayor = T.council.mayor >= 0 ? P(T.council.mayor) : null;
     let h = head('More', 'The town on record', btn('go', 'settings', 'rb', svg('gear', 20), 'Settings'));
-    h += '<div class="card"><div class="lbl">Population since ' + T.founded + '</div>' + line(T.stats.map((s) => s.pop).concat([T.live.length]), 'var(--acc)') + '<div class="hint" style="display:flex;justify-content:space-between;padding:0"><span>' + T.founded + '</span><span>' + T.live.length + ' people today</span><span>now</span></div></div>';
+    h += shead('Year by year since ' + T.founded) + UI.yearChart(A);
     const tile = (act, arg, ic, t, s) => btn(act, arg, 'tile', '<span class="ti">' + svg(ic, 22) + '</span><span><span class="tv">' + t + '</span><br><span class="sub">' + esc(s) + '</span></span>');
     h += '<div class="tiles">' + tile('go', 'families', 'tree', 'Families', 'Every family tree') + tile('go', 'biz', 'work', 'Businesses', T.L.filter((l) => l.biz && !l.biz.pub && !l.biz.closed).length + ' open')
       + tile('place', mill.i, 'chart', 'The mill', T.flags.millClosed ? 'Closed' : mill.biz.staff.length + ' working') + tile('place', hall.i, 'flag', 'Council', mayor ? 'Mayor ' + mayor.ln : 'No mayor')
       + tile('place', sch.i, 'school', 'School', T.flags.schoolClosed ? 'Closed' : T.live.filter((id) => P(id).st === 'student').length + ' students') + tile('go', 'records', 'trophy', 'Records', 'Oldest, longest, most')
       + tile('pr2', 'all', 'clock', 'Year by year', (now.day ? ST.ymd(now.day).y - T.founded : 0) + ' years of history') + tile('go', 'recap', 'star', 'Weekly recap', 'Your people this week')
       + tile('go', 'groups', 'people', 'Circles', (T.G || []).filter((g) => !g.gone).length + ' meeting') + tile('place', T.L.find((l) => l.k === 'police').i, 'lock', 'Cases', (T.cases || []).filter((c) => c.st === 'open' || c.st === 'trial').length + ' open')
+      + tile('go', 'coming', 'clock', 'Coming up', ST.comingUp(now, 30).length + ' in the next month') + tile('go', 'secrets', 'lock', 'Only you know', 'Secrets, wills, who did it')
       + tile('go', 'legends', 'flag', 'Legends', 'What people say') + tile('go', 'guide', 'paper', 'Guide', 'How to use all of it') + tile('go', 'milford', 'map', T.N ? T.N.name : 'Next door', T.N && !T.N.plant ? 'The plant is closed' : 'The town next door') + '</div>';
     return h;
   };
@@ -461,12 +474,31 @@
     const names = Object.keys(fam).filter((k) => fam[k].all > 1).sort((a, b) => fam[b].n - fam[a].n || fam[b].all - fam[a].all);
     return head('More · families', 'Every family', null, true) + '<div class="list">' + names.map((k) => btn('family', k, 'prow', '<span class="av">' + esc(k.charAt(0)) + '</span><span class="pb"><span class="pn">The ' + esc(k) + ' family</span><span class="sub1">Here since ' + fam[k].first + ' · ' + fam[k].all + ' on record</span></span><span class="pr">' + (fam[k].n ? fam[k].n + ' in town' : 'none left') + '</span>')).join('') + '</div>';
   };
+  // A family across generations: everyone born with the name, their husbands and wives, where they lived, who left, who was named for whom.
+  const ordW = ['First', 'Second', 'Third', 'Fourth', 'Fifth', 'Sixth', 'Seventh', 'Eighth', 'Ninth', 'Tenth'];
+  const livedOn = (p) => { const T = ST.T, h = p.hh >= 0 ? T.H[p.hh] : p.hh0 != null ? T.H[p.hh0] : p.hh1 != null ? T.H[p.hh1] : null; const l = h && h.pl >= 0 ? T.L[h.pl] : null; return l ? (l.k === 'farm' ? 'on the farm' : 'on ' + l.st) : ''; };
   UI.family = (A) => {
     const T = ST.T, now = A.now(), ln = A.V.arg, born = T.P.filter((p) => p.bn === ln);
     const roots = born.filter((p) => !p.pa.some((id) => id >= 0 && P(id).bn === ln)).sort((a, b) => a.b - b.b);
-    const seen = {};
-    const node = (p, d) => { if (seen[p.id] || d > 7) return ''; seen[p.id] = 1; const sp = p.sp >= 0 ? P(p.sp) : p.wid != null ? P(p.wid) : p.wid0 != null ? P(p.wid0) : null; return '<div style="margin-left:' + d * 14 + 'px">' + btn('person', p.id, 'tn' + (p.d ? ' dead' : ''), av(p, 's') + '<span>' + esc(p.fn + ' ' + p.ln) + (sp ? ' <small>and ' + esc(sp.fn) + '</small>' : '') + '<br><small>' + (p.d ? ST.year(p.b) + ' to ' + ST.year(p.d) : p.aw ? 'Born ' + ST.year(p.b) + ' · away' : 'Age ' + ST.age(p, now.day) + ' · ' + esc(ST.jobLine(p))) + '</small></span>') + '</div>' + p.kids.map(P).sort((a, b) => a.b - b.b).map((k) => node(k, d + 1)).join(''); };
-    return head('Families', 'The ' + ln + ' family', null, true, true) + '<p class="hint">' + born.length + ' people born with the name. ' + born.filter(here).length + ' live in town today.</p><div class="tree">' + roots.map((r) => node(r, 0)).join('') + '</div>';
+    const seen = {}, gens = {};
+    const node = (p, d) => {
+      if (seen[p.id] || d > 9) return ''; seen[p.id] = 1; gens[d] = (gens[d] || 0) + 1;
+      const sp = p.sp >= 0 ? P(p.sp) : p.wid != null ? P(p.wid) : p.wid0 != null ? P(p.wid0) : null;
+      const life = p.d ? ST.year(p.b) + ' to ' + ST.year(p.d) : p.aw ? 'Born ' + ST.year(p.b) + ' · ' + (p.jail ? 'in jail' : 'left ' + ST.year(p.aw)) : 'Age ' + ST.age(p, now.day) + ' · ' + ST.jobLine(p);
+      const where = p.aw && !p.d ? '' : livedOn(p), named = p.after != null && P(p.after) ? 'named for ' + P(p.after).fn : '';
+      const bits = [ordW[d] ? ordW[d] + ' generation' : 'Generation ' + (d + 1), life].concat(where ? [(p.d ? 'lived ' : 'lives ') + where] : []).concat(named ? [named] : []);
+      return '<div style="margin-left:' + Math.min(d, 6) * 14 + 'px">' + btn('person', p.id, 'tn' + (p.d ? ' dead' : ''), av(p, 's') + '<span>' + esc(p.fn + ' ' + p.ln) + (sp ? ' <small>and ' + esc(sp.fn + ' ' + sp.ln) + (sp.bn !== sp.ln ? ', born ' + esc(sp.bn) : '') + '</small>' : '') + '<br><small>' + esc(bits.join(' · ')) + '</small></span>') + '</div>' + p.kids.map(P).sort((a, b) => a.b - b.b).map((k) => node(k, d + 1)).join('');
+    };
+    const tree = roots.map((r) => node(r, 0)).join('');
+    const inTown = born.filter(here).length, away = born.filter((p) => p.aw && !p.d).length, dead = born.filter((p) => p.d && p.bur).length;
+    const first = born.reduce((m, p) => Math.min(m, p.arr || p.b), 1e9);
+    const homes = T.L.filter((l) => (l.k === 'home' || l.k === 'farm') && (l.was.indexOf(ln) >= 0 || l.hh.some((i) => T.H[i].m.some((id) => P(id).bn === ln))));
+    const namedFor = born.filter((p) => p.after != null && P(p.after)).length;
+    let h = head('Families', 'The ' + ln + ' family', null, true, true);
+    h += '<div class="stats">' + [['In town', inTown], ['Moved away', away], ['Buried here', dead]].map((x) => '<div class="stat"><span class="lbl">' + x[0] + '</span><span class="big">' + x[1] + '</span></div>').join('') + '</div>';
+    h += '<div class="card">' + kv('Here since', first < 1e9 ? ST.year(first) : '') + kv('Generations', Object.keys(gens).length) + kv('Born with the name', born.length) + (namedFor ? kv('Named for someone in the family', namedFor) : '') + '</div>';
+    if (homes.length) h += shead('Houses they have lived in · ' + homes.length) + '<div class="chips">' + homes.slice(0, 16).map((l) => btn('place', l.i, 'chip', svg('home', 14) + esc(ST.plName(l).replace(/^./, (c) => c.toUpperCase())) + (l.k === 'home' ? ', ' + esc(l.st) : ''))).join('') + '</div>';
+    return h + shead('The tree') + '<p class="hint">Each step in is a generation. Husbands and wives who married in are named beside them.</p><div class="tree">' + tree + '</div>';
   };
   UI.settings = (A) => {
     const S = A.S, T = ST.T, PAL = window.PALETTES;

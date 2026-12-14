@@ -48,6 +48,26 @@ T.stats.slice(-12).forEach((s) => draw('year ' + s.y, () => UI.year(A), () => { 
 T.E.filter((e) => e.m >= 2).slice(-60).forEach((e) => draw('event ' + e.k + ' ' + e.i, () => UI.event(A), () => { V.arg = e.i; }));
 ['recap', 'more', 'records', 'biz', 'families', 'settings', 'groups', 'legends', 'milford'].forEach((k) => draw(k, () => UI[k](A)));
 draw('family', () => UI.family(A), () => { V.arg = adult.bn; });
+// Stage 4: seeing more of what the town already knows. None of it may change the town.
+const before = ST.pack();
+['coming', 'secrets'].forEach((k) => draw(k, () => UI[k](A)));
+draw('town coming up', () => UI.comingCard(A) || '(nothing in the next two weeks)');
+UI.CHARTS.forEach((c) => draw('chart ' + c[0], () => UI.more(A), () => { V.chart = c[0]; }));
+V.chart = null;
+T.R.slice(-25).forEach((r) => draw('rumor ' + r.i + ' ' + r.k, () => UI.rumor(A), () => { V.arg = r.i; }));
+['Dunn', 'Weems', adult.bn, dead ? dead.bn : adult.ln].forEach((ln) => draw('family ' + ln, () => UI.family(A), () => { V.arg = ln; }));
+T.E.filter((e) => e.k === 'vote' || e.k === 'election' || e.k === 'death').slice(-30).forEach((e) => draw('event ' + e.k + ' ' + e.i, () => UI.event(A), () => { V.arg = e.i; }));
+T.P.filter((p) => p.d && p.bur).slice(-12).forEach((p) => draw('grave ' + ST.full(p), () => UI.person(A), () => { V.arg = p.id; V.tab = 'now'; }));
+live.filter((p) => Object.keys(p.why).length).slice(0, 30).forEach((p) => draw('why ' + ST.full(p), () => UI.person(A), () => { V.arg = p.id; V.tab = 'now'; }));
+T.stats.slice(0, 6).forEach((s) => draw('old year ' + s.y, () => UI.year(A), () => { V.arg = s.y; }));
+V.away = { from: { day: T.day - 40, hour: 9 }, to: now(), hrs: 960 }; draw('town back after 40 days', () => UI.town(A)); draw('catch visit 40 days', () => UI.catch(A), () => { V.range = 'visit'; }); V.away = null;
+{ const T2 = ST.T, race = T2.council.race; if (!race) { const ms = T2.live.slice(10, 12), cs = T2.live.slice(10, 15); T2.council.race = { c: cs, m: ms, prom: {} }; T2.council.race.prom[ms[0]] = ['levy', 1]; }
+  const hall = T2.L.find((l) => l.k === 'hall'); draw('hall with a race', () => UI.place(A), () => { V.arg = hall.i; }); draw('coming with a race', () => UI.coming(A)); if (!race) T2.council.race = race; }
+if (ST.pack() !== before) { fails++; console.log('FAIL drawing the new screens changed the town'); }
+// Words for every resident and every day in the next three months.
+live.forEach((p) => { ST.whyOf(p); }); const cu = ST.comingUp(now(), 92); if (!cu.length) { fails++; console.log('FAIL nothing coming up in three months'); }
+T.P.filter((p) => p.d && p.dEv).forEach((p) => { const o = ST.obit(p); if (BAD.test(o)) { fails++; console.log('FAIL obituary shows:', o); } });
+const st = ST.stories(T.day - 365, T.day, now(), 4); if (!st.length) { fails++; console.log('FAIL no stories this year'); } else st.forEach((s) => { if (BAD.test(s.title)) { fails++; console.log('FAIL story title', s.title); } });
 T.G.filter((g) => !g.gone).forEach((g) => draw('group ' + g.k, () => UI.group(A), () => { V.arg = g.i; }));
 T.cases.slice(-10).forEach((c) => draw('case ' + c.i, () => UI.case(A), () => { V.arg = c.i; }));
 ['Dunn', 'flood', 'mill 19', 'teacher', 'xq'].forEach((q) => { draw('search ' + q, () => UI.search(A), () => { V.q = q; }); draw('search results ' + q, () => UI.searchResults(A)); });

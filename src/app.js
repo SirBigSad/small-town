@@ -219,7 +219,7 @@
     awake(false);
     T.min = d.getHours() * 60 + d.getMinutes();
     V.busy = false; S.lastReal = Date.now(); S.seen = null; S.paused = false; V.away = null; V.awayRead = false; V.brokenSave = false; lastTick = Date.now();
-    ['pq', 'q', 'pf', 'ps', 'mf', 'mz', 'mzBack', 'mapScroll', 'pr', 'range', 'more', 'talk'].forEach((k) => { V[k] = null; }); V.mapReset = 1;
+    ['pq', 'q', 'pf', 'ps', 'mf', 'mz', 'mzBack', 'mapScroll', 'pr', 'range', 'more', 'talk', 'chart'].forEach((k) => { V[k] = null; }); V.mapReset = 1;
     saveSettings(); saveTown(); haptic('heavy'); tab('town'); toast(msg);
   }
   // Found a town. With a seed and a start day, the same town comes out again exactly as it first was.
@@ -315,6 +315,7 @@
     gotab: (a) => { if (a === 'catch') { V.range = V.away ? 'visit' : 'week'; if (V.away) V.awayRead = true; } go(a, null); },
     tour: (a) => { S.tour = 1; saveSettings(); if (a === 'yes') go('guide'); else draw(false); },
     group: (a) => go('group', +a), case: (a) => go('case', +a), diary: (a) => go('diary', +a),
+    rumor: (a) => go('rumor', +a), chart: (a) => { V.chart = a; draw(false); },
     reset: () => { const T = ST.T, n = esc(T.name); openSheet('<h2>Reset the town</h2><p class="ctext">All three of these replace the town you have now. There is no undo.</p>'
       + (S.first !== firstKey(T) && (S.noFirst === firstKey(T) || !sameSim(T)) ? '<div class="arow"><span class="pb"><span class="pn">Rewind ' + n + '</span><span class="sub1">Not possible for this town. It was founded in an older version of the app, and going back now would bring different people.</span></span></div>'
         : '<button type="button" class="arow" data-act="reset2" data-arg="rewind"><span class="pb"><span class="pn">Rewind ' + n + '</span><span class="sub1">Back to the day you first arrived. Same people, same sixty years of history. Everything since is undone.</span></span></button>')

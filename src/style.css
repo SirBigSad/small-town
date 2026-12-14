@@ -88,6 +88,7 @@ h1, h2, p { margin: 0; }
 .chips { display: flex; flex-wrap: wrap; gap: 6px; }
 .chip { min-height: 30px; padding: 0 12px; border-radius: 15px; border: 1px solid var(--chipb); background: var(--chip); display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--soft); }
 .fchips { display: flex; gap: 6px; margin: 0 -16px; padding: 0 16px; }
+.card .fchips { margin: 0 -14px; padding: 0 14px; }
 .fchip { height: 44px; padding: 0 14px; flex-shrink: 0; border-radius: 22px; border: 1px solid var(--chipb); background: var(--bg); color: var(--soft); font-size: 12px; font-weight: 600; white-space: nowrap; display: flex; align-items: center; }
 .fchip.on { border-color: var(--acc); background: var(--chip); color: var(--acctext); }
 .scrollx { overflow-x: auto; scrollbar-width: none; }

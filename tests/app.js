@@ -17,13 +17,14 @@ const PHONE = `window.Native = { files: {}, fail: false, planned: null,
   schedule(j) { this.planned = j; }, askNotif() {}, haptic() {}, bars() {} };
   window.__hidden = false; Object.defineProperty(document, 'hidden', { get: () => window.__hidden, configurable: true });`;
 let fails = 0;
+const PORT = +process.env.PORT || 8768; // another free port when two copies run at once: PORT=8790 node tests/app.js
 const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) fails++; };
 (async () => {
-  await new Promise((r) => srv.listen(8768, '127.0.0.1', r));
+  await new Promise((r) => srv.listen(PORT, '127.0.0.1', r));
   const br = await chromium.launch(), pg = await br.newPage({ viewport: { width: 390, height: 844 } });
   const errors = []; pg.on('pageerror', (e) => errors.push(String(e)));
   await pg.addInitScript(PHONE);
-  await pg.goto('http://127.0.0.1:8768/index.html');
+  await pg.goto('http://127.0.0.1:' + PORT + '/index.html');
   const ev = (f, a) => pg.evaluate(f, a), wait = (ms) => pg.waitForTimeout(ms);
   const away = (ms) => ev((ms) => { window.__hidden = true; document.dispatchEvent(new Event('visibilitychange')); ST.APP.S.lastReal -= ms; window.__hidden = false; document.dispatchEvent(new Event('visibilitychange')); }, ms);
   const act = (a, b) => ev(([a, b]) => { const el = document.createElement('button'); el.dataset.act = a; if (b != null) el.dataset.arg = b; document.body.appendChild(el); el.click(); el.remove(); }, [a, b]);
@@ -59,9 +60,30 @@ const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) fails++
   const a2 = await ev(() => ST.APP.V.away && ST.APP.V.away.hrs);
   ok(a2 >= a1, 'a quick glance away keeps it (' + a2 + ' hours)');
   ok((await ev(() => document.querySelector('#screen').innerText)).toLowerCase().includes('since you left'), 'and it still shows on the Town screen');
+  ok(/went by in|Nothing worth telling/.test(await ev(() => document.querySelector('#screen').innerText)), 'and it starts with a short written summary');
   await act('wheel', 'catch'); await act('wheel', 'town');
   await away(4000);
   ok(await ev(() => !ST.APP.V.away), 'after opening Catch up and leaving again, it is gone');
+
+  // Stage 4: seeing more of what the town already knows. Opening these must not change the town.
+  const screenText = () => ev(() => document.querySelector('#screen').innerText);
+  await ev(() => { ST.APP.S.paused = true; window.__strip = () => { const o = JSON.parse(ST.pack()); delete o.app; return JSON.stringify(o); }; window.__pack = window.__strip(); });
+  await act('go', 'coming'); ok(await ev(() => ST.APP.V.screen === 'coming') && /Coming up/.test(await screenText()), 'Coming up opens from a button');
+  await act('back'); await act('wheel', 'more');
+  ok(/Coming up/.test(await screenText()) && /Only you know/.test(await screenText()), 'More has tiles for Coming up and Only you know');
+  await act('chart', 'mill'); ok(await ev(() => ST.APP.V.chart === 'mill' && !!document.querySelector('.chart rect[data-act="year"]')), 'the year-by-year chart flips to mill jobs');
+  await ev(() => document.querySelector('.chart rect[data-act="year"]').dispatchEvent(new MouseEvent('click', { bubbles: true })));
+  ok(await ev(() => ST.APP.V.screen === 'year'), 'tapping a year on the chart opens that year');
+  await act('back'); await act('go', 'secrets'); ok(/Everything only you know/.test(await screenText()), 'Everything only you know opens');
+  const rid = await ev(() => { const r = ST.T.R.filter((x) => !x.dead && Object.keys(x.kn).length > 2).pop(); return r ? r.i : -1; });
+  if (rid >= 0) { await act('rumor', rid); ok(await ev(() => ST.APP.V.screen === 'rumor') && /How the story spread/.test(await screenText()), 'a rumor opens with how it spread'); await act('back'); }
+  const wid = await ev(() => { const p = ST.T.live.map(ST.P).find((x) => ST.whyOf(x).length); return p ? p.id : -1; });
+  if (wid >= 0) { await act('person', wid); await ev(() => [...document.querySelectorAll('.shead')].find((x) => x.innerText.trim() === 'WHY' || x.innerText.trim() === 'Why').nextElementSibling.querySelector('[data-act="event"]').click()); ok(await ev(() => ST.APP.V.screen === 'event'), 'a reason on a person’s page opens the event behind it'); await act('back'); }
+  const vote = await ev(() => { const e = ST.T.E.filter((x) => x.k === 'vote').pop(); return e ? e.i : -1; });
+  if (vote >= 0) { await act('event', vote); ok(/Why each one voted/.test(await screenText()), 'a council vote shows why each one voted'); await act('back'); }
+  const fam = await ev(() => ST.T.P[0].bn); await act('family', fam); ok(/generation/.test(await screenText()), 'the family tree names generations');
+  ok(await ev(() => window.__strip() === window.__pack), 'none of that changed the town');
+  await act('wheel', 'town'); await ev(() => { ST.APP.S.paused = false; });
 
   // A failed save is reported.
   await ev(() => { Native.fail = true; }); await away(1000);
@@ -129,12 +151,12 @@ const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) fails++
   const files = await ev(() => JSON.stringify(Native.files));
   const p3 = await br.newPage(); p3.on('pageerror', (e) => errors.push(String(e)));
   await p3.addInitScript({ content: PHONE + ';Native.files = ' + files + '; Native.files.town = "{\\"P\\": 5, \\"bad\\": 1, \\"x\\": \\"' + 'y'.repeat(120) + '\\"}";' });
-  await p3.goto('http://127.0.0.1:8768/index.html'); await p3.waitForTimeout(1500);
+  await p3.goto('http://127.0.0.1:' + PORT + '/index.html'); await p3.waitForTimeout(1500);
   ok(await p3.evaluate(() => ST.APP.V.screen !== 'welcome' && !!ST.T && /before it was used/.test(document.querySelector('#toast').textContent)), 'a save that won’t open: the one before it is used');
   await p3.close();
   const p4 = await br.newPage(); p4.on('pageerror', (e) => errors.push(String(e)));
   await p4.addInitScript({ content: PHONE + ';Native.files = { town: "{\\"P\\": 5, \\"x\\": \\"' + 'y'.repeat(120) + '\\"}" };' });
-  await p4.goto('http://127.0.0.1:8768/index.html'); await p4.waitForTimeout(1500);
+  await p4.goto('http://127.0.0.1:' + PORT + '/index.html'); await p4.waitForTimeout(1500);
   ok(await p4.evaluate(() => ST.APP.V.screen === 'welcome' && !ST.T && /couldn’t be opened/.test(document.querySelector('#screen').innerText)), 'neither opens: the welcome screen says so, and nothing runs behind it');
   await p4.close();
 
