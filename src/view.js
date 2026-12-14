@@ -275,6 +275,7 @@
       case 'health': return F.p(w[0]) + ' is seriously ill';
       case 'jail': return F.p(w[0]) + ' got picked up drunk';
       case 'arson': return F.p(w[0]) + ' set the fire';
+      case 'mill': return 'The mill is going to close';
     }
     return F.p(w[0]) + ' has a secret';
   };
@@ -359,7 +360,7 @@
     for (let i = T.E.length - 1; i >= 0; i--) {
       const e = T.E[i]; if (e.d < now.day - 45) break; if (!ST.visible(e, now) || e.m < 3) continue;
       const fresh = 1 - (now.day - e.d) / 50, c = ST.cat(e);
-      const v = (({ loss: -3, trouble: -2, weather: -3 }[c]) || 0) + (({ layoffs: -4, millclosed: -9, closed: -2, title: 6, wedding: 2, millreopen: 7, expand: 3, opened: 2, peace: 2, rescue: 3, recession: -4, recovery: 3, schoolclosed: -6, election: 1, divorce: -1, left: -1, returned: 1, fundraiser: 2 }[e.k]) || 0);
+      const v = (({ loss: -3, trouble: -2, weather: -3 }[c]) || 0) + (({ layoffs: -4, millclosed: -9, closed: -2, title: 6, wedding: 2, millreopen: 7, expand: 3, opened: 2, peace: 2, rescue: 3, recession: -4, recovery: 3, schoolclosed: -6, election: 1, divorce: -1, left: -1, returned: 1, fundraiser: 2, shortweeks: -2, millnotice: -6, millreprieve: 6, leanyear: -2, bypasscancel: 4, shophit: -1, newstreet: 2 }[e.k]) || 0);
       s += v * fresh * (e.m - 1);
       if (Math.abs(v) * fresh * e.m > tv) { tv = Math.abs(v) * fresh * e.m; top = e; }
     }
@@ -481,7 +482,15 @@
     // 1. gossip
     const kn = ST.knows(a).filter((k) => !k.own && k.r.kn[b.id] == null && k.r.v[k.ver].w.indexOf(b.id) < 0 && k.r.k !== 'health');
     if (kn.length && a.t[TR.nosy] > 45 && ST.hash(a.id, b.id, seed) < 0.6) {
-      const k = kn[0], subj = P(k.r.v[k.ver].w[0]), likes = ST.aff(b, subj);
+      const k = kn[0], subj = P(k.r.v[k.ver].w[0]), likes = subj ? ST.aff(b, subj) : 0;
+      if (!subj) {
+        // Talk about the mill: nobody's secret, everybody's worry.
+        out.topic = 'Gossip'; out.ev = k.r.ev;
+        A(opt(['Have you heard? The mill is going to close.', 'Word at the diner is the mill is closing.', 'I heard it from somebody on the line. The mill is closing.'], a.id, b.id, seed));
+        B(b.job && b.job.pl === T.millId ? opt(['Don’t say that. I’ve got two kids and a mortgage.', 'They’d have told us. Wouldn’t they?'], b.id, a.id, seed) : opt(['People have been saying that for years.', 'Lord help this town if it does.', 'Who told you that?'], b.id, a.id, seed));
+        if (first && b.t[TR.nosy] >= 35) ST.learn(b, k.r, k.ver, a);
+        return out;
+      }
       out.topic = 'Gossip'; out.ev = k.r.ev;
       A(opt(['You didn’t hear this from me. ', 'I shouldn’t say anything. But ', 'Keep this to yourself. ', 'Don’t look at me like that. ', 'I’m only telling you because you’ll find out. '], a.id, b.id, seed) + ST.rumorText(k.r, k.ver) + '.');
       B(likes > 35 ? 'No. ' + subj.fn + '? I don’t believe it.' : likes < -15 ? opt(['I always wondered about ' + him(subj) + '.', 'That doesn’t surprise me one bit.'], b.id, a.id, seed) : b.t[TR.nosy] < 35 ? 'That’s none of our business, ' + a.fn + '.' : opt(['Who told you that?', 'Since when?', 'Does anybody else know?'], b.id, a.id, seed));
@@ -498,14 +507,14 @@
       const e = recent, ct = ST.cat(e), inv = (p) => e.w.indexOf(p.id) >= 0 || e.w.some((id) => ST.kin(p, P(id)));
       out.topic = 'The news'; out.ev = e.i; flat = ct === 'loss' || ct === 'trouble' || ct === 'weather';
       A(opt(['You heard? ', 'Did you hear? ', '', 'Guess what. ', 'It was all over the diner. '], a.id, b.id, seed) + ST.text(e));
-      const good = ['wedding', 'title', 'opened', 'millreopen', 'promoted', 'election', 'peace', 'rescue', 'expand', 'tookover', 'returned'].indexOf(e.k) >= 0;
+      const good = ['wedding', 'title', 'opened', 'millreopen', 'millreprieve', 'fullweeks', 'bypasscancel', 'newstreet', 'promoted', 'election', 'peace', 'rescue', 'expand', 'tookover', 'returned'].indexOf(e.k) >= 0;
       if (inv(b)) B(ct === 'loss' ? 'Don’t. Not today.' : good ? 'I know it. Best news this family’s had in a while.' : 'I was there. I don’t need it told back to me.');
       else if (e.k === 'death' || e.k === 'millaccident') B(opt(['I can’t get my head around it.' + (P(e.w[0]) && ST.aff(b, P(e.w[0])) > 10 ? ' I saw ' + him(P(e.w[0])) + ' last week.' : ''), 'That family has had enough.', 'Somebody should take a plate over.', 'I’ll be at the funeral. We all will.'], b.id, a.id, seed));
-      else if (e.k === 'layoffs' || e.k === 'millclosed' || e.k === 'recession') B(b.job && b.job.pl === T.millId ? 'I know. I’m waiting to see if my name’s next.' : opt(['When the mill sneezes, this whole town catches cold.', 'Those are families. Every one of them.'], b.id, a.id, seed));
+      else if (e.k === 'layoffs' || e.k === 'millclosed' || e.k === 'recession' || e.k === 'shortweeks' || e.k === 'millnotice' || e.k === 'leanyear') B(b.job && b.job.pl === T.millId ? 'I know. I’m waiting to see if my name’s next.' : opt(['When the mill sneezes, this whole town catches cold.', 'Those are families. Every one of them.'], b.id, a.id, seed));
       else if (e.k === 'vote') B(e.x.pass ? opt(['About time.', 'We’ll see who pays for it.', 'I’ll believe it when I see it.'], b.id, a.id, seed) : opt(['What do we even have a council for?', 'Good. We don’t need it.', 'They’ll bring it up again. They always do.'], b.id, a.id, seed));
       else if (e.k === 'election') B(ST.aff(b, P(e.w[0])) > 10 ? 'I voted for ' + him(P(e.w[0])) + '. I’ll say it.' : 'Didn’t get my vote.');
       else if (ct === 'weather') B(opt(['I’ve never seen it like that. Not in all my years here.', 'We were lucky. Some people weren’t.'], b.id, a.id, seed));
-      else if (e.k === 'wedding' || e.k === 'title' || e.k === 'opened' || e.k === 'millreopen') B(opt(['This town needed some good news.', 'Good for them. I mean that.', 'Now that’s something.'], b.id, a.id, seed));
+      else if (e.k === 'wedding' || e.k === 'title' || e.k === 'opened' || e.k === 'millreopen' || e.k === 'millreprieve' || e.k === 'bypasscancel') B(opt(['This town needed some good news.', 'Good for them. I mean that.', 'Now that’s something.'], b.id, a.id, seed));
       else if (e.k === 'divorce' || e.k === 'feud') B(opt(['Everybody saw that coming but the two of them.', 'I won’t take sides. Not out loud.'], b.id, a.id, seed));
       else if (e.k === 'closed') B('I’ve been going there since I was a kid. Now where do we go?');
       else B(opt(['Is that right.', 'Well. That’s something.', 'I heard.', 'News to me.'], b.id, a.id, seed));
@@ -575,7 +584,7 @@
     }
     // 4. old times: one of the big days they both lived through, a different one from one day to the next
     const sharedAll = (a.mem || []).map((m) => T.ei[m[0]]).filter((e) => e && e.m >= 4 && day - e.d > 1500 && (b.mem || []).some((m) => m[0] === e.i));
-    const WHAT = { flood: 'the flood', tornado: 'the tornado', title: 'the year we won it all', millclosed: 'the day the mill closed', layoffs: 'the big layoff', blizzard: 'the blizzard', fire: 'the fire', millaccident: 'the accident at the mill', crash: 'the wreck at Main and Church', schoolclosed: 'the school closing', killing: 'that night at the bar', millreopen: 'the day the mill opened back up', drought: 'that dry summer', rivalry: 'the year we finally beat ' + (T.N ? T.N.name : 'Milford') };
+    const WHAT = { flood: 'the flood', tornado: 'the tornado', title: 'the year we won it all', millclosed: 'the day the mill closed', layoffs: 'the big layoff', blizzard: 'the blizzard', fire: 'the fire', millaccident: 'the accident at the mill', crash: 'the wreck at Main and Church', schoolclosed: 'the school closing', killing: 'that night at the bar', millreopen: 'the day the mill opened back up', drought: 'that dry summer', bypasscancel: 'the year we stopped the bypass', millnotice: 'the summer of the notice on the mill gate', rivalry: 'the year we finally beat ' + (T.N ? T.N.name : 'Milford') };
     const sharedOk = sharedAll.filter((e) => WHAT[e.k]), shared = sharedOk.length ? pickOne(sharedOk, 11) : null;
     if (shared && ST.hash(a.id, b.id, seed + 4) < 0.5) {
       const yr = String(ST.year(shared.d)).slice(2), what = WHAT[shared.k], ct = ST.cat(shared);
@@ -583,7 +592,7 @@
       const lr = ST.loreFor ? ST.loreFor(shared.i) : null, was = (shared.d - b.b) / 365.25 > 12 && (b.arr || 0) <= shared.d;
       // The story has grown in the telling. Someone who was there may set it straight.
       if (lr && lr.lv >= 2 && ST.hash(a.id, b.id, day) < 0.6) { flat = true; A('You remember ' + what + ', ’' + yr + '? ' + ST.loreLine(lr)); B(was ? pickOne(['That’s not how it was. ' + ST.loreTruth(lr) + ' I was there.', 'It gets bigger every time you tell it.'], 12) : pickOne(['That’s what they say.', 'I’ve heard it a hundred times. It’s better every time.'], 12)); A(was ? 'It’s a better story my way.' : 'That’s what happened.'); return out; }
-      const good = ct === 'school' || shared.k === 'millreopen' || shared.k === 'rivalry';
+      const good = ct === 'school' || shared.k === 'millreopen' || shared.k === 'rivalry' || shared.k === 'bypasscancel';
       A(pickOne(['You remember ' + what + ', ’' + yr + '?', 'I was thinking about ' + what + ' the other day.', 'Somebody brought up ' + what + ' at the diner.'], 13));
       B(was ? pickOne(good ? ['Like it was last week.', 'I still have the clipping.', 'Whole town was out in the street.'] : ['Like it was last week.', 'I try not to.', 'I remember where I was standing.', 'I don’t think about it if I can help it.'], 14) : pickOne(['Before my time. I’ve heard about it.', 'My folks talked about it.'], 14));
       A(good ? pickOne(['Best fall of my life.', 'We had something then.', 'Nobody could tell us anything.'], 15) : pickOne(['Town was never quite the same after.', 'Some families never got over it.', 'Seems like yesterday. Seems like forever.'], 15)); return out;
@@ -705,7 +714,7 @@
   ST.headline = (e) => ST.text(e).replace(/\.$/, '').replace(/\. .*$/, '');
   // What a small-town paper would print: no secrets, and nothing that is a family's private business
   // (a loan paid back, a promise broken at home, someone dropped from a card game).
-  const PRIVATE = { funeral: 1, moment: 1, argue: 1, favor: 1, help: 1, told: 1, dropped: 1, loan: 1, repaid: 1, unpaid: 1, heirloom: 1, soldtruck: 1, fading: 1, low: 1, confront: 1, stayed: 1, slander: 1, feud: 1, broke: 1, will: 1, drinking: 1, relapse: 1 };
+  const PRIVATE = { funeral: 1, moment: 1, argue: 1, favor: 1, help: 1, told: 1, dropped: 1, loan: 1, repaid: 1, unpaid: 1, heirloom: 1, soldtruck: 1, fading: 1, low: 1, confront: 1, stayed: 1, slander: 1, feud: 1, broke: 1, will: 1, drinking: 1, relapse: 1, tight: 1, secondjob: 1, millrumor: 1 };
   // Towns saved before build 5 wrote the Milford game twice: as a game, and again as the rivalry. The game is the copy.
   ST.dupe = (e) => e.k === 'game' && !!ST.T.ei[e.i + 1] && ST.T.ei[e.i + 1].k === 'rivalry' && ST.T.ei[e.i + 1].d === e.d;
   ST.printable = (e) => !ST.isSecret(e) && !ST.dupe(e) && !PRIVATE[e.k] && !(e.k === 'brokeword' && e.x.pk !== 'vote');

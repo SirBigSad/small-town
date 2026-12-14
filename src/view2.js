@@ -58,6 +58,31 @@
     cantata: (e) => e.x.n + ' voices sang the Christmas cantata.',
     visit: (e, F) => F.p(e.w[0]) + ' came home for Christmas.'
   });
+  // The town's bigger stories: the mill in trouble, the Dollar Barn, the bypass, relief after a disaster, new streets, tight money.
+  const oldFund = TXT.fundraiser, oldCancel = TXT.bypasscancel, oldStreet = TXT.newstreet, pname = (e, T) => (e.x && e.x.pn) || (e.p != null && e.p >= 0 ? ST.plName(T.L[e.p]) : 'the shop');
+  const TIGHT = { baby: ' Money has been tight since the baby came.', job: ' Money has been tight since the job went.', mill: ' Short weeks at the mill have them pinched.', rec: ' Hard times have them pinched.', drink: ' Too much of the money goes to drink.', big: ' There are a lot of mouths to feed.' };
+  const RUMOR = [' heard on the line that the mill will close by spring.', ' says the office has been packing boxes. Word is the mill is closing.', ' told the diner the mill has lost its biggest order.', ' saw men in suits walk the mill floor with clipboards. People think it is closing.'];
+  Object.assign(TXT, {
+    fundraiser: (e, F, T) => { if (!e.x.hh) return oldFund(e, F, T); const ns = e.x.hh.map((i) => T.H[i]).filter((h) => h && h.m.length).map((h) => ST.hhName(h)); return 'First Church raised $' + num(e.x.amt) + (ns.length ? ' for the ' + list(ns) + (ns.length > 1 ? ' families' : ' family') : ' for the families') + '.' + (e.x.top >= 0 && P(e.x.top) ? ' The biggest gift came from ' + F.p(e.x.top) + '.' : ''); },
+    bypasscancel: (e, F, T) => (e.x && e.x.won ? 'The state dropped the bypass. The town fought it and won.' + (e.w.length ? ' ' + F.p(e.w[0]) + ' led the petition.' : '') : oldCancel(e, F, T)),
+    newstreet: (e, F, T) => (e.x.rib ? (e.w.length ? F.p(e.w[0]) + ' cut the ribbon on ' : 'The town opened ') + e.x.n + '. ' + e.x.lots + ' new lots are for sale.' : oldStreet(e, F, T)),
+    dollaropen: (e) => 'A Dollar Barn opened on Main St' + (e.x && e.x.was ? ', in the old ' + e.x.was + ' building' : '') + '.',
+    shortweeks: (e) => 'The mill went to short weeks. ' + e.x.n + ' workers are down to four days.',
+    fullweeks: () => 'The mill went back to full weeks.',
+    millrumor: (e, F) => F.p(e.w[0]) + RUMOR[e.x.v || 0],
+    millfight: (e, F) => 'Mill families packed the town hall over the tax break. ' + F.p(e.w[0]) + ' spoke for it. ' + F.p(e.w[1]) + ' said the town can’t afford it.' + (e.x.notice ? ' The notice was already on the mill gate.' : ''),
+    millnotice: (e) => 'The mill posted a notice on the gate: it closes in sixty days. ' + e.x.n + (e.x.n === 1 ? ' person works' : ' people work') + ' there.',
+    millreprieve: (e) => (e.x.tax ? 'The tax break came through, and the mill took down its notice.' : 'A late order came in, and the mill took down its notice.'),
+    leanyear: (e) => e.x.yrs + (e.x.yrs === 1 ? ' year' : ' years') + ' without the mill. ' + (e.x.fams ? e.x.fams + (e.x.fams === 1 ? ' family has' : ' families have') + ' moved away' : 'No family has moved away yet') + (e.x.idle ? ', and ' + e.x.idle + (e.x.idle === 1 ? ' person who worked there is' : ' people who worked there are') + ' still looking for work.' : '.'),
+    shoplocal: (e, F) => F.p(e.w[0]) + ' started a Shop Local drive against the Dollar Barn. ' + e.x.n + (e.x.n === 1 ? ' family' : ' families') + ' signed the pledge.',
+    shophit: (e, F, T) => 'Business at ' + pname(e, T) + ' is down ' + e.x.pct + '% since ' + (e.x.why === 'bypass' ? 'the bypass opened' : 'the Dollar Barn opened') + '.',
+    petition: (e, F) => (e.w.length ? F.p(e.w[0]) + ' gathered ' : 'The town gathered ') + e.x.n + ' signatures against the bypass and sent them to the state.',
+    staked: (e) => 'Surveyors staked out a new street at the east end of town. It will be called ' + e.x.n + '.',
+    newhouse: (e) => 'A builder from Milford put up a new house on ' + e.x.st + '.',
+    tight: (e, F) => 'The ' + ST.LN(e.w[0]) + ' family counted the coffee can twice this month.' + (TIGHT[e.x.k] || ''),
+    secondjob: (e, F) => F.p(e.w[0]) + ' took a second job, ' + e.x.w + ', to keep up with the bills.'
+  });
+  Object.assign(CAT, { shortweeks: 'work', fullweeks: 'work', millrumor: 'gossip', millfight: 'town', millnotice: 'work', millreprieve: 'work', leanyear: 'money', shoplocal: 'town', shophit: 'work', petition: 'town', staked: 'town', newhouse: 'town', tight: 'money', secondjob: 'money' });
   Object.assign(CAT, { expecting: 'family', low: 'loss', hurt: 'loss', unfit: 'work', fading: 'loss', wander: 'loss', will: 'family', heirloom: 'family', soldtruck: 'money', loan: 'money', repaid: 'money', unpaid: 'money', brokeword: 'trouble', groupnew: 'town', groupend: 'town', grouplead: 'town', dropped: 'gossip', saved: 'town', burglary: 'trouble', questioned: 'trouble', charged: 'trouble', verdict: 'trouble', cold: 'trouble', confess: 'trouble', dropout: 'school', honor: 'school', play: 'school', budget: 'money', cuts: 'money', newstreet: 'town', emptied: 'town', tradition: 'town', nplant: 'work', nplantopen: 'work', nnews: 'town', rivalry: 'school', llseason: 'school', cantata: 'town', visit: 'family', spent: 'town' });
 
   // ---- names, with the nickname people actually use

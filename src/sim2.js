@@ -659,10 +659,10 @@
       }
     }
     // Stealing when the money runs out.
-    if (h && h.sav < -3000 && p.t[TR.honest] < 38 && ch(0.006) && !p.jail) {
+    if (h && h.sav < (h.why.tight != null ? -1500 : -3000) && p.t[TR.honest] < 38 && ch(0.006) && !p.jail) {
       const from = p.job ? T.L[p.job.pl] : T.L.find((l) => l.k === 'grocery' || l.k === 'hardware');
       if (from) {
-        const amt = 200 + ri(30) * 100, e = ev('theft', [p.id], { m: 2, p: from.i, c: [why(h, 'broke'), why(p, 'jobless')], x: { s: 1, amt: amt } });
+        const amt = 200 + ri(30) * 100, e = ev('theft', [p.id], { m: 2, p: from.i, c: [why(h, 'broke'), why(h, 'tight'), why(p, 'jobless')], x: { s: 1, amt: amt } });
         h.sav += amt; if (from.biz && from.biz.cash != null) from.biz.cash -= amt;
         const r = ST.rumor('theft', [p.id], e, [p.id]); p.sec = r.i;
         T.crime = (T.crime || 0) + 1;

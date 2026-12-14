@@ -296,6 +296,25 @@ if (ST.pack() !== before2 || ST.T !== T) { fails++; console.log('FAIL planning a
   delete T.notes; delete T.pins;
   if (ST.pack() !== before6) { fails++; console.log('FAIL the stage 5 second-half screens changed the town'); }
 }
+// Stage 6, the town: the mill in trouble, the Dollar Barn, the bypass, relief that lands, new streets, family budgets.
+{
+  const before7 = ST.pack(), shop = T.L.find((l) => l.biz && !l.biz.pub && l.n) || T.L[0], hh0 = T.H.find((h) => !h.gone && h.m.length);
+  const SAMPLE = { shortweeks: { n: 21 }, fullweeks: {}, millrumor: { v: 2 }, millfight: { n: 20, notice: 1 }, millnotice: { n: 1 }, millreprieve: { tax: 1 }, leanyear: { yrs: 2, fams: 3, idle: 1 }, shoplocal: { n: 40 }, shophit: { pct: 14, why: 'dollar' }, petition: { n: 88, of: 190 },
+    bypasscancel: { won: 1 }, staked: { n: 'Hillcrest Dr' }, newstreet: { n: 'Hillcrest Dr', lots: 12, rib: 1 }, newhouse: { st: 'Creek Rd' }, tight: { k: 'baby' }, secondjob: { w: 'a paper route before dawn' }, fundraiser: { amt: 4200, hh: [hh0.i], top: adult.id, g: 2 }, dollaropen: { was: 'Ace Hardware' } };
+  Object.keys(SAMPLE).forEach((k) => {
+    const t = ST.text({ i: -5, k: k, d: T.day, h: 12, m: 3, w: [adult.id, kid.id], p: shop.i, x: SAMPLE[k] });
+    if (!ST.TXT[k] || !ST.CATMAP[k] || t === k || BAD.test(t)) { fails++; console.log('FAIL words or category for ' + k + ': ' + t); }
+    const e = T.E.filter((x) => x.k === k).pop(); if (e) draw('event ' + k, () => UI.event(A), () => { V.arg = e.i; });
+  });
+  T.R.filter((r) => r.k === 'mill').slice(-3).forEach((r) => draw('mill rumor ' + r.i, () => UI.rumor(A), () => { V.arg = r.i; }));
+  T.H.filter((h) => !h.gone && h.m.length && (h.j2 || (T.local && T.local.hh.indexOf(h.i) >= 0))).slice(0, 5).forEach((h) => draw('household money ' + h.i, () => UI.hh(A), () => { V.arg = h.i; }));
+  // A street the road crew is still grading is a dashed road marked "coming".
+  const road = { x: (T.mapW || 760) + 90, n: 'Test Ln', d: T.day - 10, o: T.day + 30 }; T.roads.push(road);
+  V.mz = 1; V.mf = 'all'; if (UI.map(A).indexOf('Test Ln (coming)') < 0) { fails++; console.log('FAIL a street being graded is not on the map'); }
+  road.o = T.day - 1; if (UI.map(A).indexOf('Test Ln (coming)') >= 0) { fails++; console.log('FAIL an open street still shows as coming'); }
+  T.roads.pop();
+  if (ST.pack() !== before7) { fails++; console.log('FAIL the stage 6 town screens changed the town'); }
+}
 draw('guide list', () => UI.guide(A), () => { V.arg = null; });
 ST.GUIDE.forEach((c, i) => draw('guide ' + c[0], () => UI.guide(A), () => { V.arg = i; }));
 console.log(drawn + ' screens drawn.');
