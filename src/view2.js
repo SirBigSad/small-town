@@ -101,7 +101,7 @@
   const FP = {
     birth: (e, p) => (e.w[0] === p.id ? '' : 'The baby came. ' + P(e.w[0]).fn + '. I have never been so tired or so sure of anything.'),
     death: (e, p) => P(e.w[0]).fn + ' is gone. I don’t know what to write.',
-    funeral: (e, p) => 'We buried ' + P(e.w[0]).fn + ' today. The church was full.',
+    funeral: (e, p) => 'We buried ' + P(e.w[0]).fn + ' today. ' + (e.x && e.x.n >= 60 ? 'The church was full.' : e.x && e.x.n >= 25 ? 'A good number came.' : 'Not many came.'),
     wedding: () => 'Married. It still doesn’t sound like a word that’s about me.',
     engaged: (e, p, o) => 'It’s settled. ' + (o ? o.fn : 'We') + ' and me.',
     dating: (e, p, o) => (o ? o.fn : 'Someone') + '. I don’t know what this is yet.',
@@ -150,14 +150,15 @@
     const vary = (list, salt) => list[Math.floor(ST.hash(p.id, day, salt) * list.length)];
     if (met) out.push({ t: met[1][4] ? met[0].fn + ' ' + met[0].ln + ' was at ' + ST.plName(met[2]) + '. ' + vary(['I left.', 'We didn’t look at each other.', 'I stayed anyway. I was there first.'], 21)
       : met[1][0] > 0 ? vary(['Saw ' + met[0].fn + ' at ' + ST.plName(met[2]) + '.', 'Ran into ' + met[0].fn + ' at ' + ST.plName(met[2]) + '.', met[0].fn + ' was at ' + ST.plName(met[2]) + '.', 'Sat with ' + met[0].fn + ' a while at ' + ST.plName(met[2]) + '.'], 22) + ' ' + (met[1][0] > 60 ? vary(['Best part of the day.', 'We talked longer than I meant to.', 'I don’t know what I’d do without ' + him(met[0]) + '.', 'Laughed until my side hurt.'], 23) : vary(['Good to see ' + him(met[0]) + '.', 'We caught up.', 'Nothing new, but it was nice.', ''], 23))
-      : met[0].fn + ' was at ' + ST.plName(met[2]) + '. ' + vary(['I kept my eyes on my plate.', 'I nodded. That was all.', 'I have nothing to say to ' + him(met[0]) + '.'], 24) });
+      : met[0].fn + ' was at ' + ST.plName(met[2]) + '. ' + vary([met[2].k === 'church' ? 'I kept my eyes on the hymnal.' : /diner|cafe|bar/.test(met[2].k) ? 'I kept my eyes on my plate.' : 'I kept my eyes down.', 'I nodded. That was all.', 'I have nothing to say to ' + him(met[0]) + '.'], 24) });
     // the ordinary middle of the day
     const a = ST.age(p, day), dow = c.dow, hbs = Object.keys(p.hb || {});
-    if (p.job && dow >= 1 && dow <= 5 && ST.hash(p.id, day, 31) < 0.3) out.push({ t: vary(['Long day at work.', 'Work was work.', 'Slow day at ' + ST.plName(T.L[p.job.pl]) + '. Watched the clock.', 'Busy at ' + ST.plName(T.L[p.job.pl]) + '. Didn’t sit down once.', n[3] < 35 ? 'I don’t know how much longer I can do this job.' : 'Good day at work. I’m good at this.'], 32) });
-    else if (p.st === 'student' && a >= 10 && dow >= 1 && dow <= 5 && ST.hash(p.id, day, 31) < 0.3) out.push({ t: vary(['School was boring.', 'Test today. I think I did okay.', 'Got called on and didn’t know the answer.', X.subject(p) + ' was the only good part of today.', p.ch && p.ch.bully >= 0 && P(p.ch.bully) ? P(p.ch.bully).fn + ' wouldn’t leave me alone again.' : 'Ate lunch with the usual table.'], 32) });
-    if (hbs.length && ST.hash(p.id, day, 33) < 0.22) { const k = vary(hbs, 34); out.push({ t: vary(['Lost the whole evening to ' + D.HOBBY[k].toLowerCase() + '. No regrets.', D.HOBBY[k] + ' tonight. ' + (p.hb[k] > 60 ? 'I’m getting good.' : 'Still not much good at it.'), 'Got an hour of ' + D.HOBBY[k].toLowerCase() + ' in before bed.'], 35) }); }
+    const term = c.m !== 5 && c.m !== 6 && c.m !== 7;
+    if (p.job && dow >= 1 && dow <= 5 && hour >= 16 && ST.hash(p.id, day, 31) < 0.3) out.push({ t: vary(['Long day at work.', 'Work was work.', 'Slow day at ' + ST.plName(T.L[p.job.pl]) + '. Watched the clock.', 'Busy at ' + ST.plName(T.L[p.job.pl]) + '. Didn’t sit down once.', n[3] < 35 ? 'I don’t know how much longer I can do this job.' : 'Good day at work. I’m good at this.'], 32) });
+    else if (p.st === 'student' && a >= 10 && dow >= 1 && dow <= 5 && term && hour >= 15 && ST.hash(p.id, day, 31) < 0.3) out.push({ t: vary(['School was boring.', 'Test today. I think I did okay.', 'Got called on and didn’t know the answer.', X.subject(p) + ' was the only good part of today.', p.ch && p.ch.bully >= 0 && P(p.ch.bully) ? P(p.ch.bully).fn + ' wouldn’t leave me alone again.' : 'Ate lunch with the usual table.'], 32) });
+    if (hbs.length && hour >= 21 && ST.hash(p.id, day, 33) < 0.22) { const k = vary(hbs, 34); out.push({ t: vary(['Lost the whole evening to ' + D.HOBBY[k].toLowerCase() + '. No regrets.', D.HOBBY[k] + ' tonight. ' + (p.hb[k] > 60 ? 'I’m getting good.' : 'Still not much good at it.'), 'Got an hour of ' + D.HOBBY[k].toLowerCase() + ' in before bed.'], 35) }); }
     const gs = (p.g || []).map((i) => T.G[i]).filter((g) => g && !g.gone && X.meets(g, c));
-    if (gs.length && hour >= 20) out.push({ t: vary([ST.groupName(gs[0]).replace(/^The /, 'The ') + ' tonight. Everybody was there.', ST.groupName(gs[0]) + ' tonight. I needed that.', 'Went to ' + ST.groupName(gs[0]).replace(/^The /, 'the ') + '. Same faces. I like that.'], 36) });
+    if (gs.length && hour >= (D.GROUPS[gs[0].k].hr || 19) + 2) { const when = (D.GROUPS[gs[0].k].hr || 19) >= 17 ? ' tonight' : ' this morning'; out.push({ t: vary([ST.groupName(gs[0]).replace(/^./, (x) => x.toUpperCase()) + when + '. Everybody was there.', ST.groupName(gs[0]).replace(/^./, (x) => x.toUpperCase()) + when + '. I needed that.', 'Went to ' + ST.groupName(gs[0]).replace(/^The /, 'the ') + '. Same faces. I like that.'], 36) }); }
     const bad = (T.D || []).find((d) => d.a === p.id && !d.paid && P(d.b) && !P(d.b).d);
     if (bad && ST.hash(p.id, day, 37) < 0.12) out.push({ t: P(bad.b).fn + ' still hasn’t paid me back. ' + vary(['I haven’t said anything.', 'I’m not going to ask again.', 'I should never have lent it.'], 38) });
     const owe = (T.D || []).find((d) => d.b === p.id && !d.paid && !d.bad && P(d.a) && !P(d.a).d);
@@ -166,7 +167,7 @@
     if (feud && ST.hash(p.id, day, 41) < 0.1) out.push({ t: vary(['Thought about ' + P(+feud).fn + ' today. Still angry.', 'I’m not the one who should apologize to ' + P(+feud).fn + '.', 'Somebody mentioned ' + P(+feud).fn + '. I changed the subject.'], 42) });
     const kidAway = p.kids.map(P).find((k) => k && k.aw && !k.d);
     if (kidAway && ST.hash(p.id, day, 43) < 0.1) out.push({ t: vary([kidAway.fn + ' hasn’t called in a while.', 'Wonder what ' + kidAway.fn + ' is doing tonight.', 'Wrote to ' + kidAway.fn + '. Didn’t mail it yet.'], 44) });
-    if (h && h.pets.length && ST.hash(p.id, day, 45) < 0.1) out.push({ t: vary([h.pets[0].n + ' slept on my feet all evening.', h.pets[0].k === 'dog' ? 'Walked ' + h.pets[0].n + ' twice today.' : h.pets[0].n + ' sat in the window all day.', h.pets[0].n + ' got into the trash again.'], 46) });
+    if (h && h.pets.length && ST.hash(p.id, day, 45) < 0.1) out.push({ t: vary([hour >= 20 ? h.pets[0].n + ' slept on my feet all evening.' : h.pets[0].n + ' followed me from room to room.', h.pets[0].k === 'dog' ? 'Walked ' + h.pets[0].n + ' twice today.' : h.pets[0].n + ' sat in the window all day.', h.pets[0].n + ' got into the trash again.'], 46) });
     // what they believe, right or wrong: written down the day it is on their mind
     const kns = ST.knows(p).filter((k) => !k.own), kn = kns.length && ST.hash(p.id, day, 47) < 0.2 ? kns[Math.floor(ST.hash(p.id, day, 48) * kns.length)] : null;
     if (kn) out.push({ t: vary(['They say ', 'I heard ', 'People are saying ', 'Word is '], 49) + ST.rumorText(kn.r, kn.ver).replace(/^The /, 'the ') + '. ' + vary(['I always thought so.', 'I didn’t want to believe it.', 'I don’t know what to think.', 'I’m not repeating it.', 'I told ' + (p.sp >= 0 && P(p.sp) && !P(p.sp).d ? P(p.sp).fn : 'nobody') + '.'], 50), wrong: kn.wrong ? 1 : 0 });
@@ -174,12 +175,13 @@
     const s = ST.hash(p.id, day, 9);
     let end = '';
     if (p.grief > 60) end = 'The house is too quiet.';
-    else if (p.low) end = 'Didn’t get out of bed until noon. Told everyone I was fine.';
+    else if (p.low) end = hour >= 12 ? 'Didn’t get out of bed until noon. Told everyone I was fine.' : 'Can’t get myself out of bed.';
     else if (X.hasCond(p, 'mem') && s < 0.6) end = 'I wrote this down so I’d remember it. I can’t think what it was.';
     else if (n[1] < 25) end = 'Counted the money again. It doesn’t change.';
     else if (n[0] < 30) end = 'Didn’t sleep. Again.';
     else if (n[2] < 22) end = 'Nobody called today.';
-    else if (p.preg) end = 'The baby kicked all through supper.';
+    else if (p.preg) end = hour >= 19 ? 'The baby kicked all through supper.' : 'The baby is kicking already this morning.';
+    else if (!out.length && hour < 18) end = hour < 10 ? 'Early yet.' : 'Nothing much so far today.';
     else if (!out.length) end = s < 0.3 ? 'Nothing happened today. I’m not complaining.' : s < 0.6 ? 'Same as yesterday.' : s < 0.8 ? 'A good day. I should write those down too.' : 'Quiet. ' + (wx && wx.k === 'snow' ? 'Snowed all day.' : 'I like quiet.');
     if (end) out.push({ t: end });
     return out;

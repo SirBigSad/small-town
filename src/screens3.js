@@ -6,6 +6,8 @@
   const head = (eye, title) => '<div class="head">' + btn('back', null, 'rb', svg('back', 20), 'Back') + '<div class="htext"><div class="eye">' + eye + '</div><h1 class="sm">' + esc(title) + '</h1></div></div>';
   // Somebody worth pointing at: a followed person if there is one, otherwise a grown adult with a family.
   const someone = () => { const T = ST.T; if (T.follow && T.follow.length && P(T.follow[0]) && !P(T.follow[0]).d) return T.follow[0]; const p = T.live.map(P).find((x) => ST.age(x, T.day) > 30 && x.sp >= 0 && x.kids.length); return p ? p.id : T.live[0]; };
+  // Somebody whose diary has something in it: living in town and at least ten.
+  const writer = () => { const T = ST.T, ok = (id) => P(id) && ST.here(P(id)) && ST.age(P(id), T.day) >= 10; const f = (T.follow || []).find(ok); if (f != null) return f; const p = T.live.find((id) => ok(id) && ST.age(P(id), T.day) > 30); return p != null ? p : someone(); };
   const place = (k) => { const l = ST.T.L.find((x) => x.k === k); return l ? l.i : null; };
 
   // Each chapter: [title, one-line summary, blocks]. Blocks: h = heading, p = paragraph, l = list, t = tip, g = "try it" button.
@@ -27,7 +29,7 @@
       ['h', 'Going deeper and coming back'],
       ['p', 'Almost every name, place and event on every screen can be tapped. Tapping takes you to that person, place or event. The arrow at the top left goes back one step, as does your phone’s back button. The wheel hides on these deeper screens and comes back when you return to a main one.'],
       ['h', 'Sheets'],
-      ['p', 'Some things slide up from the bottom instead of opening a new screen: the speed picker, the story between two people, a place preview from the map. Tap outside a sheet, or its close button, to dismiss it.'],
+      ['p', 'Some things slide up from the bottom instead of opening a new screen: the speed picker, the story between two people, a place preview from the map. Tap outside a sheet, or press your phone’s Back button, to close it.'],
       ['t', 'Left-handed? In Settings, switch on “Wheel on the left”.'],
       ['g', 'Open Settings', 'go', 'settings'],
     ]],
@@ -36,7 +38,7 @@
       ['h', 'The top line'],
       ['p', 'The town’s name, the date and time in the town, the weather, and the town’s overall mood. The colors of the whole app follow the town’s month.'],
       ['h', 'The digest'],
-      ['p', 'A short plain summary of where things stand right now: the biggest thing that happened lately, who is having a hard time, what is coming up. If you only read one thing, read this.'],
+      ['p', 'A short plain summary of today: the weather, and the few things that happened that matter most. If you only read one thing, read this.'],
       ['h', 'Since you left'],
       ['p', 'If time passed while the app was closed, this lists the most important things you missed. Tap any of them for the full story, or tap the middle wheel button for the complete list. It stays until you tap Done, so a quick look at another app doesn’t wipe it. Once you have opened the full list, it clears the next time you leave.'],
       ['h', 'Happening now'],
@@ -63,16 +65,16 @@
     ['Catching up', 'Everything that happened, by importance', [
       ['p', 'The middle wheel button opens Catch up. It lists what happened in a stretch of time, most important first.'],
       ['h', 'Ranges'],
-      ['p', 'Along the top: Last visit, Today, Week, Month, Year. “Last visit” covers exactly the time since you last had the app open.'],
+      ['p', 'Along the top: Today, Week, Month, Year, and after time away also Last visit. “Last visit” covers exactly the time since you last had the app open.'],
       ['h', 'Reading a row'],
-      ['l', ['The colored dot is the kind of event: Family, Love, Loss, Work, Money, Trouble, Gossip, Town, School or Weather.', 'The text says what happened in one sentence.', 'Underneath is when and where.', 'Tap the row for the full story and its causes.']],
+      ['l', ['The colored dot is the kind of event: Family, Love, Loss, Work, Money, Trouble, Gossip, Town, School or Weather.', 'The text says what happened in one sentence.', 'Underneath is the kind of event and when it happened.', 'Tap the row for the full story and its causes.']],
       ['h', 'Big and small'],
-      ['p', 'Every event has a weight from 1 to 5. A death, a wedding, a fire or a business closing is big. Someone bringing soup to a neighbor is small. Small moments are kept for three weeks, then forgotten unless something bigger grew out of them. Big things are kept forever.'],
+      ['p', 'Every event has a weight from 1 to 5. A death, a wedding, a fire or a business closing is big. Someone bringing soup to a neighbor is small. Small moments are kept for three weeks, then forgotten unless something bigger grew out of them, even for people you follow. Big things are kept forever.'],
       ['g', 'Open Catch up', 'wheel', 'catch'],
     ]],
     ['People', 'Finding anyone, and following the ones you like', [
       ['h', 'The list'],
-      ['p', 'The People screen lists everyone. Type in the box at the top to search by first or last name.'],
+      ['p', 'The People screen lists everyone. Type in the box at the top to search by first or last name. The search screen also finds people by nickname or by job.'],
       ['h', 'Filters'],
       ['l', ['Everyone', 'Following: only the people you follow.', 'Kids', 'Working', 'Out of work', 'Elders', 'Moved away: people who left town. Some come back.', 'Buried here: everyone who has died in the town.']],
       ['h', 'Sorting'],
@@ -85,13 +87,13 @@
     ['One person, in full', 'The five tabs on a person', [
       ['p', 'A person’s screen has five tabs. This is the deepest part of the app.'],
       ['h', 'Now'],
-      ['l', ['Where they are and what they are doing this minute.', 'Their five needs as bars: rest, money, company, purpose and health. A low bar is what drives them to act.', 'Good at: their hobbies, how skilled they are and who taught them, plus how good they are at their job.', 'Health: lasting conditions and since when, a pregnancy and when it is due, or a low stretch that only you can see.', 'School, for students: grade, marks, best subject and teacher.', 'Circles: the groups they belong to. Tap one to open it.', 'Diary: opens their own account of the last week.', 'Today: their schedule hour by hour.']],
+      ['l', ['Where they are and what they are doing this minute.', 'Their five needs as bars: rest, money, company, purpose and health. They show how life is going for them.', 'Good at: their hobbies, how skilled they are and who taught them, plus how good they are at their job.', 'Health: lasting conditions and since when, a pregnancy and when it is due, or a low stretch that only you can see.', 'School, for students: grade, marks, best subject and teacher.', 'Circles: the groups they belong to. Tap one to open it.', 'Diary: opens their own account of the last week. The button is partway down the tab.', 'Today: their schedule hour by hour.']],
       ['h', 'Life'],
-      ['p', 'Their whole life in order, from birth to today. Every line can be tapped. For people who moved here it starts where they came from.'],
+      ['p', 'Their whole life, newest first, back to their birth. Every line can be tapped. For people who moved here it ends where they came from.'],
       ['h', 'People'],
-      ['p', 'Everyone they have a tie to, in four groups: Love, Family, Friends, Bad blood. There is also a small web drawing of their closest ties. Tap any person in the list to read the story between the two of them.'],
+      ['p', 'Everyone they have a tie to, in one list, closest first. The colored chips at the top are the key: Love, Family, Friends, Bad blood. There is also a small web drawing of their closest ties. Tap any person in the list to read the story between the two of them.'],
       ['h', 'Mind'],
-      ['l', ['Shaped by: the events that made them who they are.', 'Carries with them: grief, grudges, worries.', 'Believes: what they think is true about other people, including rumors that are false. False ones are marked.', 'What they know: secrets they hold, their own and other people’s.', 'Childhood: best friend growing up, who bullied them, the teacher who mattered.', 'Family, privately: their favorite child and what their will says. Only you can see this.', 'Promises: the ones they made and the ones made to them, and whether each was kept or broken.', 'Debts and favors: loans between people and who owes whom a favor.']],
+      ['l', ['Shaped by: the events that made them who they are.', 'Carries with them: grief, grudges, worries.', 'Believes: what they think is true about other people, including rumors that are false. False ones are marked.', 'Secrets they hold, their own and other people’s, marked “Only you know”.', 'Childhood: best friend growing up, who bullied them, the teacher who mattered.', 'Family, privately: their favorite child and what their will says. Only you can see this.', 'Promises: the ones they made and the ones made to them, and whether each was kept or broken.', 'Debts and favors: loans between people and who owes whom a favor.']],
       ['h', 'Family'],
       ['p', 'A family tree: parents, brothers and sisters, husband or wife, former spouses, children and grandchildren. Tap anyone, living or dead.'],
       ['t', 'Anything tagged “Only you know” is something nobody in town has found out. Watching whether it comes out is half the fun.'],
@@ -102,7 +104,7 @@
       ['h', 'What is on it'],
       ['l', ['What happened, when and where.', 'Who was involved. Tap any of them.', 'Why it happened: the earlier events that led to this one. Each can be tapped, so you can keep walking backward.', 'What it led to: the later events that happened because of this one.', 'Still carried by: the people who have not forgotten it.']],
       ['h', 'An example'],
-      ['p', 'A man loses his job at the mill. Money gets tight at home. He starts drinking. There is an argument at the tavern, and words are said. His brother-in-law stops speaking to him. Six years later the brother-in-law votes against him for council. Every step of that is recorded, and from the last one you can walk back to the first.'],
+      ['p', 'A man loses his job at the mill. Money gets tight at home. He starts drinking. There is an argument at the tavern, and words are said. His brother-in-law stops speaking to him. Six years later he runs for council, and the brother-in-law speaks against him at the diner. Every step of that is recorded, and from the last one you can walk back to the first.'],
       ['h', 'Votes'],
       ['p', 'Council votes and elections show how every person voted and what tipped them: a promise, a favor owed, a grudge, their own wallet.'],
       ['t', 'When something surprises you, open it and tap the first line under “Why it happened”. Keep tapping. The answer is usually three or four steps back.'],
@@ -128,26 +130,26 @@
       ['g', 'Open the map to pick a place', 'wheel', 'map'],
     ]],
     ['Diaries', 'The week in their own words', [
-      ['p', 'Everyone over ten has a diary. Open it from the button at the bottom of their Now tab.'],
+      ['p', 'Everyone over ten has a diary. Open it from the Diary button on their Now tab.'],
       ['p', 'It shows the last seven days as that person would have written them: what happened to them, what they heard, how they felt about it. It is written from what they know, so it includes what they have wrong. Wrong entries are tagged “Not true” so you can see the gap between what happened and what they think happened.'],
       ['t', 'Read the diaries of two people on either side of an argument. They rarely describe the same evening.'],
-      ['g', 'Read a diary', 'diary', someone],
+      ['g', 'Read a diary', 'diary', writer],
     ]],
     ['The map and places', 'Streets, buildings and what is inside them', [
       ['h', 'The map'],
       ['p', 'The Map shows the town from above: Main Street, the side streets, the river, every house and business. Drag to move around. The zoom button switches between the whole town and close up.'],
-      ['l', ['Filters at the top: Everyone, Following, or Having a hard time.', 'Dots are people, where they are right now.', 'Tap a building for a quick preview: who is inside and what the place is. Tap again to open it fully.']],
+      ['l', ['Filters at the top: Everyone, Following, or Having a hard time.', 'Dots are people, where they are right now.', 'Tap a building for a quick preview: who is inside and what the place is. Tap “Open” in the preview to go to the place.']],
       ['h', 'A town that changes shape'],
-      ['p', 'Houses age and fall apart if nobody keeps them up. When the town grows, new streets are laid out at the edge and the map gets wider. When it shrinks, blocks empty out.'],
+      ['p', 'Houses age and fall apart if nobody keeps them up. In the town’s early years new streets were laid out at the edge and the map got wider. When the town shrinks, blocks empty out.'],
       ['h', 'A place’s screen'],
-      ['l', ['Who is here now, and a Listen in button.', 'For a business: the owner, staff, how it is doing, its prices, and how its trade compares to normal.', 'For a house: who lives there, what it is worth, what condition it is in, and what it has seen.', 'Meets here: any circles that use the place.', 'What happened here: its history.']],
+      ['l', ['Who is here now, and a Listen in button.', 'For a business: the owner, staff, how it is doing, its prices, and how its trade compares to normal.', 'For a house: who lives there, when it was built, which families lived there, and what it has seen. Its worth and condition are on the household’s screen.', 'Meets here: any circles that use the place.', 'What happened here: its history.']],
       ['h', 'Households'],
       ['p', 'A household’s screen shows everyone under the roof, the money situation, how tense things are, pets, and belongings: the truck in the driveway and its state, the house’s condition and value, the property tax, and heirlooms and who they came from.'],
       ['g', 'Open the map', 'wheel', 'map'],
     ]],
     ['Money', 'Wages, shops, prices and the town budget', [
       ['p', 'Money moves in a circle here, and you can watch it.'],
-      ['l', ['People earn wages at the mill, the shops, the school and the town offices.', 'They spend those wages at the town’s shops. That spending is the shops’ income.', 'A shop with no competition raises prices, and people grumble. A dollar store can undercut the grocery.', 'When the town does not have what people need, the money goes to Milford instead.', 'Shops that lose money for too long close. Their staff are out of work, spend less, and other shops feel it.', 'If the mill lays people off, the whole town tightens.']],
+      ['l', ['People earn wages at the mill, the shops, the school and the town offices.', 'They spend those wages at the town’s shops. That spending is the shops’ income.', 'A shop with no competition raises prices, and people grumble. A shop with competition has to keep its prices down.', 'When the town does not have what people need, the money goes to Milford instead.', 'Shops that lose money for too long close. Their staff are out of work, spend less, and other shops feel it.', 'If the mill lays people off, the whole town tightens.']],
       ['h', 'Households'],
       ['p', 'Each household has savings or debt. Trucks break down and need replacing. Houses need repairs. People lend each other money, and some of it never comes back.'],
       ['h', 'The town’s own money'],
@@ -164,15 +166,15 @@
       ['h', 'Campaigns and promises'],
       ['p', 'People who run for a seat make a promise to the voters. Once elected, the app tracks whether they keep it. Break it and the voters remember at the next election.'],
       ['h', 'Elections'],
-      ['p', 'People vote for whoever they like, trust, owe a favor to, share a circle with, or agree with. An election’s event screen shows the count.'],
+      ['p', 'People vote for whoever they like, owe a favor to, share a circle with, or agree with. An election’s event screen shows the count. A council vote shows who voted for and against.'],
       ['g', 'Open the council', 'place', () => place('hall')],
     ]],
     ['Crime and justice', 'Cases, suspects, trials and getting it wrong', [
       ['p', 'Most of the time nothing happens. When something does, the police open a case. Open them from More, Cases.'],
       ['h', 'A case file'],
-      ['l', ['At the top, marked “Only you know”: who really did it. Sometimes nobody did, and it was an accident.', 'What the police think: status, who has been questioned, who was charged, and how strong the evidence is.', 'The jury, if it went to trial: who sat on it and how each one voted.', 'How it went: every step in order.']],
+      ['l', ['At the top, marked “Only you know”: who really did it. Sometimes nobody did, and it was an accident.', 'What the police think: status, who has been questioned, who was charged, and how strong the evidence is.', 'The jury, if it went to trial: who sat on it and how each one voted.', 'How it went: the main steps in order. Being questioned is only kept for a few weeks.']],
       ['h', 'How it plays out'],
-      ['p', 'The police question people. Being questioned hurts a reputation even if you did nothing. If the evidence is good enough, someone is charged and tried by a jury of neighbors, who bring their own opinions of the accused into the room. Cases with nothing to go on go cold.'],
+      ['p', 'The police question people. Being questioned hurts a reputation even if you did nothing. If the evidence is good enough, someone is charged and tried by a jury of neighbors, who bring their own opinions of the accused into the room. A case with little to go on can stay open for a long time.'],
       ['h', 'Getting it wrong'],
       ['p', 'Sometimes the wrong person is convicted. You will know. The town will not, unless the real culprit’s conscience gets the better of them and they confess, sometimes years later.'],
       ['g', 'Open the police station', 'place', () => place('police')],
@@ -185,18 +187,18 @@
     ]],
     ['School and growing up', 'Childhood that follows people for life', [
       ['p', 'Children are not small adults waiting to turn eighteen. What happens to them counts.'],
-      ['l', ['Each student has a grade, marks, a best subject and a teacher.', 'A good teacher can change a child: the teacher who mattered is remembered for life.', 'Best friends made at eight are often still best friends at sixty.', 'Bullies are remembered too, by both sides.', 'Parents and grandparents teach hobbies: fishing, baking, fixing engines, fiddle.', 'Some make the honor roll. Some drop out. It shows in what jobs they get.']],
-      ['p', 'The school’s screen shows the classes, each teacher’s students and the honor roll. If the town shrinks too far the school closes, and the children ride the bus to Milford.'],
+      ['l', ['Each student has a grade, marks, a best subject and a teacher.', 'A good teacher can change a child: the teacher who mattered is remembered for life.', 'Best friends made at eight are often still best friends at sixty.', 'Bullies are remembered too, by both sides.', 'Parents and grandparents teach hobbies: fishing, baking, fixing engines, guitar.', 'Some make the honor roll. Some drop out. It shows in what jobs they get.']],
+      ['p', 'The school’s screen shows the classes, each teacher’s students and the honor roll. The council sometimes argues about merging the school with Milford’s.'],
       ['g', 'Open the school', 'place', () => place('school')],
     ]],
     ['Health and old age', 'Bodies, bad stretches and what gets left behind', [
-      ['l', ['People pick up lasting conditions as they age: a bad heart, a bad back, sugar, failing memory. Each one changes what they can do.', 'Pregnancies last nine months and show a due date.', 'People go through low stretches. They keep to themselves and stop turning up. Only you can see why.', 'Drinking is tracked, including promises to stop and whether they hold.', 'Memory loss comes in stages. Late on, people wander, and the town goes looking.']],
+      ['l', ['People pick up lasting conditions as they age: a bad heart, a bad back, sugar, failing memory. Some make an early death more likely; failing memory changes the most.', 'Pregnancies last nine months and show a due date.', 'People go through low stretches. They keep to themselves and stop turning up. Only you can see why.', 'Drinking is tracked, including promises to stop and whether they hold.', 'Memory loss comes in stages. Late on, people wander, and the town goes looking.']],
       ['h', 'Wills and heirlooms'],
       ['p', 'Parents have a favorite child whether they admit it or not. Older people write wills. A will can leave more to one child or cut one out entirely. Nobody knows what it says until the funeral. What happens between the brothers and sisters afterward can last the rest of their lives. Heirlooms pass down too, and you can see whose hands each one came through.'],
     ]],
     ['Legends and traditions', 'What the town says about itself', [
       ['p', 'After about fifteen years, a big event stops being news and starts being a story. Open them from More, Legends.'],
-      ['l', ['Each legend shows what people say now, and underneath, what actually happened.', 'Stories grow in the telling. The flood gets deeper. The snow gets higher.', 'Old people tell these stories at the diner. You can hear them by listening in.', 'Traditions start from real events and are kept every year on their date.', 'People earn nicknames, and the nickname sticks.']],
+      ['l', ['Each legend shows what people say now, and underneath, what actually happened.', 'Stories grow in the telling. The flood gets deeper. The fire gets bigger.', 'Old people tell these stories at the diner. You can hear them by listening in.', 'Traditions start from real events and are kept every year on their date.', 'People earn nicknames, and the nickname sticks.']],
       ['g', 'Open Legends', 'go', 'legends'],
     ]],
     ['The town next door', 'Milford, the rival', [
@@ -212,7 +214,7 @@
       ['h', 'Search'],
       ['p', 'Search looks through everything that ever happened. Type a name, a place, a kind of event or a year. “flood”, “mill 19”, or a surname all work.'],
       ['h', 'Under More'],
-      ['l', ['Families: every family, how many generations, who is left.', 'Businesses: open and closed, with their owners over the years.', 'The mill: the town’s biggest employer and its ups and downs.', 'Records: oldest person ever, longest marriage, biggest family, most children, longest in one job, the team’s best season and more.', 'Weekly recap: the week for the people you follow.']],
+      ['l', ['Families: every family, how many were born with the name, and who is left.', 'Businesses: open and closed, and who owns them.', 'The mill: the town’s biggest employer and its ups and downs.', 'Records: oldest person ever, longest marriage, biggest family, most children, longest in one job, the team’s best season and more.', 'Weekly recap: the week for the people you follow.']],
       ['g', 'Open the paper', 'wheel', 'paper'],
       ['g', 'Search the archive', 'go', 'search'],
     ]],
@@ -222,15 +224,16 @@
     ['Alerts', 'Hearing about your people when the app is closed', [
       ['p', 'The app can send a notification when something big happens to someone you follow: a birth, a death, a wedding, a job lost, an arrest.'],
       ['h', 'Turning them on'],
-      ['p', 'The first time you follow someone, the app offers. You can also switch “Alerts for people you follow” on or off in Settings. Your phone will ask for permission once.'],
+      ['p', 'The first time you follow someone, the app offers. You can also switch “Alerts for people you follow” on or off in Settings. Your phone asks for permission. If you said no, Settings shows that alerts are blocked and has a button to the phone’s settings, and a Send a test alert button to check they arrive.'],
       ['h', 'How they work'],
       ['p', 'When you leave, the app works out what is going to happen in the town over the coming days and schedules alerts for the right moments. Nothing runs in the background and nothing uses the internet.'],
-      ['t', 'Alerts only cover people you follow. Follow fewer people if you get too many.'],
+      ['l', ['It plans about three real days ahead, and at most ten alerts.', 'Anything due between 10 pm and 7 am waits, and arrives together in one alert at 7:30 am.', 'The phone may deliver an alert up to an hour late.', 'Big news for the whole town counts too, and so does any event with someone you follow in it, council votes included.', 'A long absence moves the town on three years at most.']],
+      ['t', 'Most alerts are about people you follow. Follow fewer people if you get too many.'],
       ['g', 'Open Settings', 'go', 'settings'],
     ]],
     ['Settings and resetting', 'Colors, speed, sharing and starting over', [
       ['h', 'Settings'],
-      ['l', ['Time: the speed while the app is open.', 'While the app is closed: how fast the town moves when you are away.', 'Alerts: on or off.', 'Colors: follow the town’s month, or pick one month’s colors and keep them.', 'Wheel on the left.', 'Rename the town.', 'Share today’s paper as text.']],
+      ['l', ['Time: the speed while the app is open.', 'While the app is closed: how fast the town moves when you are away.', 'Alerts: on or off.', 'Colors: follow the town’s month, or pick one month’s colors and keep them.', 'Wheel on the left.', 'Rename the town.', 'Text size: follow the phone, or pick a size.', 'Share this week’s paper as text.']],
       ['h', 'Reset the town'],
       ['p', 'At the bottom of Settings. There are three choices, and each replaces the town you have now. There is no undo.'],
       ['l', ['Rewind: back to the day you first arrived. The same people and the same sixty years of history. Everything since then is undone. The app keeps a copy of your first day, so Rewind gives the same town even after the app is updated. Towns founded in the first two versions of the app have no such copy and can’t be rewound.', 'A different past: keeps the town’s name but founds it again with new families and a new history.', 'A different town: pick a new name and start from nothing.']],
@@ -248,9 +251,9 @@
       ['h', 'Watch a case'],
       ['p', 'When a case opens, read the file, then follow the real culprit and whoever the police suspect.'],
       ['h', 'Run a decade'],
-      ['p', 'Set the speed to a month a minute and leave it for two hours. Then read the Archive year by year and see what became of everyone.'],
+      ['p', 'Set the speed to a month a minute and keep the app open. The town only runs while the screen is on, so turn off the phone’s screen timeout or check in now and then: two hours is about ten years. Then read the Archive year by year and see what became of everyone.'],
       ['h', 'Trace a feud'],
-      ['p', 'On People, open someone’s Bad blood list. Tap the tie. Walk the causes all the way back to where it started.'],
+      ['p', 'Open someone with bad blood (the Having a hard time filter on the map finds them), go to their People tab and tap the tie marked Bad blood. Walk the causes all the way back to where it started.'],
       ['h', 'Sit at the diner'],
       ['p', 'Open the diner in the morning, tap Listen in, and just keep going.'],
     ]],
@@ -261,7 +264,7 @@
     if (b[0] === 'p') return '<p class="gp">' + esc(b[1]) + '</p>';
     if (b[0] === 'l') return '<ul class="gl">' + b[1].map((x) => '<li>' + esc(x) + '</li>').join('') + '</ul>';
     if (b[0] === 't') return '<div class="card hot"><div class="lbl">Tip</div><div class="ctext">' + esc(b[1]) + '</div></div>';
-    if (b[0] === 'g') { const arg = typeof b[3] === 'function' ? b[3]() : b[3]; if (typeof b[3] === 'function' && arg == null) return ''; return btn(b[2], arg, 'wide', esc(b[1])); }
+    if (b[0] === 'g') { const arg = typeof b[3] === 'function' ? b[3]() : b[3]; if (typeof b[3] === 'function' && arg == null) return ''; return btn(b[2] === 'wheel' ? 'gotab' : b[2], arg, 'wide', esc(b[1])); }
     return '';
   };
   UI.guide = (A) => {
@@ -285,6 +288,6 @@
   UI.town = (A) => {
     const h = town0(A); if (A.S.tour) return h;
     const card = '<div class="card hot"><div class="lbl">New here?</div><div class="ctitle">There is a lot in this town.</div><div class="ctext">The guide walks through all of it, a few minutes at a time.</div><div class="gnav">' + btn('tour', 'no', 'wide', 'Not now') + btn('tour', 'yes', 'wide solid', 'Open the guide') + '</div></div>';
-    const i = h.indexOf('<div class="card'); return i < 0 ? card + h : h.slice(0, i) + card + h.slice(i);
+    const i = h.indexOf('<div class="shead'); return i < 0 ? h + card : h.slice(0, i) + card + h.slice(i);
   };
 })(typeof window !== 'undefined' ? (window.ST = window.ST || {}) : (global.ST = global.ST || {}));

@@ -10,10 +10,10 @@ import android.graphics.Color;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
-import android.os.VibrationEffect;
-import android.os.Vibrator;
+import android.provider.Settings;
 import android.view.HapticFeedbackConstants;
 import android.view.View;
+import android.view.WindowManager;
 import android.webkit.JavascriptInterface;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebResourceResponse;
@@ -78,6 +78,12 @@ public class MainActivity extends Activity {
         super.onResume();
         if (web != null) web.onResume();
         AlertReceiver.clearShown(this);
+    }
+
+    /** After the phone asks about alerts, the page shows the answer at once. */
+    @Override public void onRequestPermissionsResult(int code, String[] perms, int[] res) {
+        super.onRequestPermissionsResult(code, perms, res);
+        if (web != null) web.evaluateJavascript("window.ST&&ST.APP&&ST.APP.redraw&&ST.APP.redraw()", null);
     }
 
     /** Back closes whatever is open in the page first; from the Town screen it leaves the app. */
@@ -214,6 +220,31 @@ public class MainActivity extends Activity {
             });
         }
 
+        /** The phone's own notification settings for this app, for when alerts are blocked there. */
+        @JavascriptInterface public void openNotifSettings() {
+            runOnUiThread(() -> {
+                try {
+                    Intent i = new Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, getPackageName());
+                    startActivity(i);
+                } catch (Exception e) {
+                    try { startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + getPackageName()))); } catch (Exception ignored) { }
+                }
+            });
+        }
+
+        /** The phone's own text size, so the app can follow it. */
+        @JavascriptInterface public String fontScale() { return String.valueOf(getResources().getConfiguration().fontScale); }
+
+        /** Keep the screen on while a town is being founded or caught up. */
+        @JavascriptInterface public void keepAwake(String on) {
+            runOnUiThread(() -> {
+                if ("true".equals(on)) getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+                else getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+            });
+        }
+
+        @JavascriptInterface public void testAlert() { AlertReceiver.test(MainActivity.this); }
+
         @JavascriptInterface public void haptic(String kind) { runOnUiThread(() -> vibrate(kind)); }
 
         @JavascriptInterface public void share(String text) {
@@ -244,13 +275,8 @@ public class MainActivity extends Activity {
         if (web != null) {
             int c = "heavy".equals(kind) ? HapticFeedbackConstants.LONG_PRESS
                     : "click".equals(kind) ? HapticFeedbackConstants.VIRTUAL_KEY : HapticFeedbackConstants.KEYBOARD_TAP;
-            if (web.performHapticFeedback(c, HapticFeedbackConstants.FLAG_IGNORE_VIEW_SETTING)) return;
+            // Follows the phone's own touch-vibration setting; there is no stronger fallback that would ignore it.
+            web.performHapticFeedback(c, HapticFeedbackConstants.FLAG_IGNORE_VIEW_SETTING);
         }
-        try {
-            Vibrator v = (Vibrator) getSystemService(Context.VIBRATOR_SERVICE);
-            if (v == null || !v.hasVibrator()) return;
-            long ms = "heavy".equals(kind) ? 35 : "click".equals(kind) ? 22 : 12;
-            v.vibrate(VibrationEffect.createOneShot(ms, VibrationEffect.DEFAULT_AMPLITUDE));
-        } catch (Exception ignored) { }
     }
 }

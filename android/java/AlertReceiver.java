@@ -19,7 +19,7 @@ import org.json.JSONObject;
  */
 public class AlertReceiver extends BroadcastReceiver {
     static final String CHANNEL = "people", PREFS = "alerts", ACTION = "com.sirbigsad.smalltown.ALERT";
-    static final int MAX = 12;
+    static final int MAX = 12, TEST = 40;
 
     @Override public void onReceive(Context c, Intent i) {
         String a = i == null ? null : i.getAction();
@@ -53,6 +53,16 @@ public class AlertReceiver extends BroadcastReceiver {
                 if (at <= now) continue;
                 am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, alarm(c, n, o.optString("title", "Small Town"), o.optString("text", "")));
             }
+        } catch (Throwable ignored) { }
+    }
+
+    /** A sample alert in ten seconds, through the same alarm path as real ones, without touching the planned list. */
+    static void test(Context c) {
+        try {
+            AlarmManager am = (AlarmManager) c.getSystemService(Context.ALARM_SERVICE);
+            if (am == null) return;
+            am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, System.currentTimeMillis() + 10000,
+                    alarm(c, TEST, "Small Town", "This is how an alert looks. Alerts work on this phone."));
         } catch (Throwable ignored) { }
     }
 

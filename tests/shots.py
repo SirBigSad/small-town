@@ -92,7 +92,6 @@ try:
         if x['cs'] is not None: act('case', x['cs']); shot('deep-case', True)
         act('go', 'legends'); shot('deep-legends', True)
         act('go', 'milford'); shot('deep-milford', True)
-        pg.evaluate("() => { ST.X.expandNow && ST.X.expandNow(); }")
         act('wheel', 'map'); act('mz'); shot('deep-map-wide'); act('mz')
         act('go', 'settings'); act('reset'); shot('reset-sheet'); act('closesheet')
         # the guide: every chapter draws, and every "try it" button lands on a real screen

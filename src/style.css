@@ -7,7 +7,7 @@
   --bg: #08140F; --disc: #111C17; --ring: #26302C; --dash: #343E3A; --chip: #16211C; --chipb: #2D3733; --dock: #1D2823;
   --muted: #998D9E; --soft: #BDB1C1; --acc: #FF5A5F; --acctext: #FF6E72; --on: #24050A; --glow: rgba(255, 90, 95, .14); --glow2: rgba(255, 90, 95, .16);
   --text: #F2F2F5; --round: 'Space Grotesk', 'Inter', system-ui, sans-serif;
-  --family: #5FD4B0; --love: #FF8FB1; --loss: #C9B6FF; --work: #FFC400; --money: #F2A65A; --trouble: #FF6E72; --gossip: #FF8FB1; --town: #7FB2FF; --school: #8FD3FF; --weather: #9FE0E6;
+  --family: #5FD4B0; --love: #FF8FB1; --loss: #C9B6FF; --work: #FFC400; --money: #F2A65A; --trouble: #FF6E72; --gossip: #9BE38C; --town: #7FB2FF; --school: #8FD3FF; --weather: #9FE0E6;
 }
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
 [hidden] { display: none !important; }
@@ -157,6 +157,8 @@ h1, h2, p { margin: 0; }
 .mapwrap { position: absolute !important; inset: 0; overflow: auto; scrollbar-width: none; background: var(--bg); animation: none !important; }
 .mapwrap::-webkit-scrollbar { display: none; }
 .mapwrap svg { display: block; }
+.mapwrap svg.zoomed { margin: 150px 0 110px; }
+#screen:not(.s-map), #sheet .sbody { zoom: var(--tz, 1); }
 .mapwrap text { font: 600 8px 'Inter', sans-serif; fill: var(--soft); pointer-events: none; }
 .mapwrap .st { font-size: 8px; letter-spacing: 1px; fill: var(--muted); text-transform: uppercase; }
 .mapwrap .cnt { font: 600 11px var(--round); fill: var(--text); }
@@ -206,7 +208,7 @@ body.lefty .maplegend { left: auto; right: 16px; }
 .sbody > * { flex-shrink: 0; }
 .grab { align-self: center; width: 40px; height: 4px; border-radius: 2px; background: var(--chipb); margin-bottom: 6px; }
 .sbody h2 { font: 600 22px/1.15 var(--round); }
-.toast { position: fixed; left: 16px; right: 16px; top: 16px; z-index: 30; padding: 12px 16px; border-radius: 16px; border: 1px solid var(--chipb); background: var(--dock); font-size: 13px; line-height: 1.4; box-shadow: 0 8px 24px rgba(0, 0, 0, .4); animation: fade .15s ease; }
+.toast { pointer-events: none; position: fixed; left: 16px; right: 16px; top: 16px; z-index: 30; padding: 12px 16px; border-radius: 16px; border: 1px solid var(--chipb); background: var(--dock); font-size: 13px; line-height: 1.4; box-shadow: 0 8px 24px rgba(0, 0, 0, .4); animation: fade .15s ease; }
 @keyframes fade { from { opacity: 0; } } @keyframes up { from { transform: translateY(40px); opacity: 0; } } @keyframes pop { from { transform: scale(.4); opacity: 0; } } @keyframes rise { from { transform: translateY(8px); opacity: 0; } }
 
 /* the guide */

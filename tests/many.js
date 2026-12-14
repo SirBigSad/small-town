@@ -39,4 +39,15 @@ else {
   if (ST.pack() !== kept) fail('seed ' + seed + ': a town reopened every month went differently from one left running');
 });
 if (!fails) console.log('Reopened towns go the same way as towns left running.');
+
+// 4. A town saved by build 4 (the last build before saves changed) still opens and keeps going.
+{
+  const zlib = require('zlib'), str = zlib.gunzipSync(fs.readFileSync(path.join(__dirname, 'old-save-build4.json.gz'))).toString();
+  try {
+    const T = ST.unpack(str), n0 = T.live.length;
+    for (let i = 0; i < 365; i++) ST.stepDay();
+    if (T.live.length < 90 || !T.names || !Object.keys(T.names).length) fail('the build 4 save opened but the town went wrong');
+    else console.log('A build 4 save opens and plays a year (' + n0 + ' then ' + T.live.length + ' people).');
+  } catch (e) { fail('a build 4 save no longer opens: ' + e.message); }
+}
 if (fails) { console.log(fails + ' problems'); process.exit(1); }

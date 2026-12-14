@@ -546,12 +546,13 @@
   // ---- the newspaper
   ST.headline = (e) => ST.text(e).replace(/\.$/, '').replace(/\. .*$/, '');
   ST.news = (from, to, now, min) => ST.T.E.filter((e) => e.d >= from && e.d <= to && e.m >= (min || 2) && ST.visible(e, now) && !ST.isSecret(e) && ['funeral', 'moment', 'argue', 'favor', 'help', 'told'].indexOf(e.k) < 0).sort((a, b) => b.m - a.m || b.d - a.d || b.h - a.h);
-  ST.onThisDay = (now) => { const c = ST.ymd(now.day); return ST.T.E.filter((e) => { if (e.m < 3 || e.d > now.day - 300 || ST.isSecret(e)) return false; const x = ST.ymd(e.d); return x.m === c.m && Math.abs(x.d - c.d) <= 3; }).sort((a, b) => b.m - a.m)[0] || null; };
+  // Something from this date in an earlier year; failing that, from this week, and then it says so.
+  ST.onThisDay = (now) => { const c = ST.ymd(now.day), dist = (e) => Math.abs(ST.ymd(e.d).d - c.d); return ST.T.E.filter((e) => { if (e.m < 3 || e.d > now.day - 300 || ST.isSecret(e)) return false; const x = ST.ymd(e.d); return x.m === c.m && Math.abs(x.d - c.d) <= 3; }).sort((a, b) => dist(a) - dist(b) || b.m - a.m || b.d - a.d)[0] || null; };
 
   // ---- finding things
   ST.search = (q, now) => {
     const T = ST.T, s = String(q || '').toLowerCase().trim(), out = { people: [], places: [], events: [] }; if (s.length < 2) return out;
-    T.P.forEach((p) => { if ((p.fn + ' ' + p.ln + ' ' + p.bn).toLowerCase().indexOf(s) >= 0) out.people.push(p); });
+    T.P.forEach((p) => { if ((p.fn + ' ' + p.ln + ' ' + p.bn + ' ' + (p.nk || '') + ' ' + (p.job && here(p) ? p.job.role : '')).toLowerCase().indexOf(s) >= 0) out.people.push(p); });
     out.people.sort((a, b) => (here(a) ? 0 : 1) - (here(b) ? 0 : 1) || a.ln.localeCompare(b.ln));
     T.L.forEach((l) => { if (l.k !== 'lot' && (ST.plName(l) + ' ' + ST.plKind(l) + ' ' + l.was.join(' ') + ' ' + l.st).toLowerCase().indexOf(s) >= 0) out.places.push(l); });
     const words = s.split(/\s+/);

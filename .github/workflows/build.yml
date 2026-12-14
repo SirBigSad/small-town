@@ -4,6 +4,8 @@ name: Build app
 on:
   push:
     branches: [main]
+    # A push that only changes notes doesn't need a new release.
+    paths-ignore: ['**.md']
   workflow_dispatch:
 permissions:
   contents: write
@@ -11,13 +13,20 @@ jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
       - name: Check the scripts and the simulation
+        shell: bash
         run: |
-          for f in src/*.js; do node --check "$f"; done
-          node tests/check.js
-          node tests/many.js
-      - uses: actions/setup-java@v4
+          set -o pipefail
+          {
+            for f in src/*.js; do node --check "$f"; done
+            node tests/check.js
+            node tests/screens.js
+            node tests/many.js
+          } 2>&1 | tee check.log
+      - uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: '17'
@@ -32,6 +41,9 @@ jobs:
           mkdir -p $J $P/assets/fonts $P/res
           cp src/index.html src/style.css src/*.js $P/assets/
           sed -i "s/__BUILD__/${GITHUB_RUN_NUMBER}/" $P/assets/app.js
+          # The version Android compares when updating: it only ever goes up, even if this file is renamed
+          # (which would restart the run count). 1000 plus the number of commits on main.
+          echo "VERSION_CODE=$((1000 + $(git rev-list --count HEAD)))" >> $GITHUB_ENV
           cp android/java/*.java $J/
           cp android/AndroidManifest.xml $P/
           cp -r android/res/. $P/res/
@@ -65,7 +77,7 @@ jobs:
       - name: Save the build log if it failed
         if: failure()
         run: |
-          tail -c 60000 build.log > /tmp/last-build.log 2>/dev/null || echo "The build stopped before the APK step (run ${GITHUB_RUN_NUMBER})." > /tmp/last-build.log
+          { echo "Run ${GITHUB_RUN_NUMBER}"; echo "--- checks ---"; tail -c 30000 check.log 2>/dev/null || echo "(the checks did not run)"; echo "--- APK build ---"; tail -c 30000 build.log 2>/dev/null || echo "(the APK step did not run)"; } > /tmp/last-build.log
           git config user.name "github-actions"
           git config user.email "github-actions@users.noreply.github.com"
           git checkout --orphan build-log

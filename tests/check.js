@@ -54,7 +54,7 @@ console.log('All checks passed.');
   if (/undefined|NaN/.test(ST.digest(now).text)) { console.log('FAIL digest'); process.exit(1); }
   console.log('Look-ahead, relationship stories and digest: ok.');
 })();
-// One-person jobs have one person, and the guide is whole.
+// One-person jobs have one person. (Every screen and guide chapter is drawn by tests/screens.js.)
 {
   const T = ST.T; let twice = 0;
   T.L.forEach((l) => { if (!l.biz || !l.biz.pub || l.biz.closed) return; const top = ST.D.PUB[l.k].roles[0]; if (ST.D.PUB[l.k].roles.indexOf(top, 1) < 0 && l.biz.staff.filter((id) => T.P[id].job.role === top).length > 1) twice++; });
