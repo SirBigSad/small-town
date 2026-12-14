@@ -159,7 +159,7 @@
     const out = [], seen = {};
     const add = (o, v) => { if (!o || o === p || seen[o.id]) return; seen[o.id] = 1; const label = ST.relLabel(p, o); out.push({ o: o, v: v, label: label, kind: ST.relKind(label) }); };
     Object.keys(p.r).forEach((k) => add(P(+k), p.r[k][0]));
-    p.kids.concat(p.pa, p.ex, ST.sibs(p), p.wid != null ? [p.wid] : [], p.wid0 != null ? [p.wid0] : []).forEach((id) => { if (id >= 0 && P(id)) add(P(id), p.r[id] ? p.r[id][0] : 40); });
+    p.kids.concat(p.pa, p.ex, ST.sibs(p), ST.stepFam(p), p.wid != null ? [p.wid] : [], p.wid0 != null ? [p.wid0] : []).forEach((id) => { if (id >= 0 && P(id)) add(P(id), p.r[id] ? p.r[id][0] : 40); });
     const rank = (t) => (t.kind === 'love' ? 300 : t.kind === 'family' ? 150 : t.kind === 'bad' ? 120 : 0) + Math.abs(t.v) - (t.o.d ? 60 : 0) - (t.o.aw ? 30 : 0);
     return out.sort((a, b) => rank(b) - rank(a));
   }
@@ -228,7 +228,7 @@
       h += UI.personMind(A, p);
     } else {
       const g = (label, ids) => { const l = ids.map((id) => (id >= 0 ? P(id) : null)).filter((x) => x); return l.length ? '<div class="gen"><span class="lbl">' + label + '</span><div class="chips">' + l.map((o) => pchip(o, o.d ? ST.year(o.b) + ' to ' + ST.year(o.d) : o.aw ? 'Away' : 'Age ' + ST.age(o, now.day))).join('') + '</div></div>' : ''; };
-      const sps = ST.spouses(p), rows = [g('Grandparents', ST.grands(p)), g('Parents', p.pa), g('Brothers and sisters', ST.sibs(p)), g('Married to', sps.now), g(sps.late.every((id) => P(id).sex === 'f') ? (sps.late.length > 1 ? 'Late wives' : 'Late wife') : sps.late.every((id) => P(id).sex === 'm') ? (sps.late.length > 1 ? 'Late husbands' : 'Late husband') : 'Late husband and wife', sps.late), g('Divorced from', sps.ex), g('Children', p.kids), g('Grandchildren', p.kids.reduce((x, k) => x.concat(P(k).kids), []))].filter((x) => x);
+      const sps = ST.spouses(p), rows = [g('Grandparents', ST.grands(p)), g('Parents', p.pa), g('Brothers and sisters', ST.sibs(p)), g('Step-family', ST.stepFam(p)), g(p.sep ? 'Separated from' : 'Married to', sps.now), g(sps.late.every((id) => P(id).sex === 'f') ? (sps.late.length > 1 ? 'Late wives' : 'Late wife') : sps.late.every((id) => P(id).sex === 'm') ? (sps.late.length > 1 ? 'Late husbands' : 'Late husband') : 'Late husband and wife', sps.late), g('Divorced from', sps.ex), g('Children', p.kids), g('Grandchildren', p.kids.reduce((x, k) => x.concat(P(k).kids), []))].filter((x) => x);
       h += rows.length ? rows.join('<div class="genline"></div>') : empty('No family on record here.');
       h += btn('family', p.bn, 'wide', svg('tree', 20) + 'The whole ' + esc(p.bn) + ' family');
     }
@@ -343,7 +343,7 @@
       if (staff.length) h += shead('Works here') + '<div class="list">' + staff.map((p) => prow(p, p.job.role.replace(/^./, (c2) => c2.toUpperCase()) + ' since ' + ST.year(p.job.since))).join('') + '</div>';
     }
     if (l.hh.length) { h += shead(l.k === 'home' || l.k === 'farm' ? 'Lives here' : 'Households · ' + l.hh.length + (l.cap ? ' of ' + l.cap : '')); h += '<div class="rows" style="display:flex;flex-direction:column;gap:8px">' + l.hh.map((i) => T.H[i]).map((x) => btn('hh', x.i, 'arow', '<span class="av">' + svg('home', 20) + '</span><span class="pb"><span class="pn">The ' + esc(ST.hhName(x)) + ' household</span><span class="sub1">' + x.m.map((id) => esc(P(id).fn)).join(', ') + '</span></span>' + svg('chev', 18))).join('') + '</div>'; }
-    if (l.k === 'home') h += '<div class="card">' + kv('Built', l.b ? ST.year(l.b) : 'Unknown') + kv('Families who’ve lived here', esc(l.was.join(', ')) || 'None yet') + (l.hh.length ? '' : kv('Standing empty since', l.v ? ST.year(l.v) : '')) + '</div>';
+    if (l.k === 'home') h += '<div class="card">' + kv('Built', l.b ? ST.year(l.b) : 'Unknown') + kv('Families who’ve lived here', esc(l.was.join(', ')) || 'None yet') + (l.hh.length ? '' : l.sale && !l.ab ? kv('For sale since', ST.year(l.sale)) : kv('Standing empty since', l.v ? ST.year(l.v) : '')) + '</div>';
     if (l.k === 'cemetery') { const dead = T.P.filter((p) => p.d && p.bur).sort((x, y) => y.d - x.d); h += shead('Buried here · ' + dead.length); const cap = lim(A, 80); h += '<div class="list">' + dead.slice(0, cap).map((p) => prow(p, ST.year(p.b) + ' to ' + ST.year(p.d) + ' · ' + (p.cz || '').replace('their', p.sex === 'm' ? 'his' : 'her'))).join('') + '</div>' + moreBtn(A, dead.length, 80, 'graves'); }
     if (l.k !== 'hall') h += UI.wantedCard(A, l.i);
     h += UI.placeMore(A, l);
@@ -447,7 +447,7 @@
     let line = '';
     if (b && !b.pub) line = b.closed ? 'Closed since ' + ST.year(b.closed) + '.' : (l.own >= 0 ? 'Run by ' + ST.full(P(l.own)) + '. ' : 'Run by an outside company. ') + (l.k === 'mill' ? Math.round(b.ord) + '% of normal orders, ' + b.staff.length + ' working.' : b.cash < 0 ? 'In the red.' : b.red >= 3 ? 'Losing money ' + b.red + ' months running.' : 'Doing all right.');
     else if (l.hh.length) line = l.hh.length === 1 ? 'Home to ' + ST.list(T.H[l.hh[0]].m.map((id) => P(id).fn)) + '.' : l.hh.length + ' households live here.';
-    else if (l.k === 'home') line = l.ab ? 'Abandoned.' : 'Standing empty' + (l.v ? ' since ' + ST.year(l.v) : '') + '.';
+    else if (l.k === 'home') line = l.ab ? 'Abandoned.' : l.sale ? 'For sale since ' + ST.year(l.sale) + '.' : 'Standing empty' + (l.v ? ' since ' + ST.year(l.v) : '') + '.';
     else if (l.k === 'hall') line = T.council.mayor >= 0 ? 'Mayor ' + ST.full(P(T.council.mayor)) + '. ' + T.council.issues.length + ' waiting for a vote.' : 'No mayor right now.';
     else if (l.k === 'school') line = T.flags.schoolClosed ? 'Closed.' : T.live.filter((id) => P(id).st === 'student').length + ' students.';
     else if (l.k === 'cemetery') line = T.P.filter((p) => p.d && p.bur).length + ' people are buried here.';

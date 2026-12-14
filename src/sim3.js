@@ -598,7 +598,7 @@
         const school = when({ term: 1 }, p);
         // Behind the school only when there is school; on weekends and in the holidays it is down by the creek.
         if (p.dt >= 0 && r < 0.5) mk([p.id, p.dt], school ? '{0} and {1} were seen holding hands behind the school.' : '{0} and {1} were seen holding hands down by the creek.', 'love', { h: 15 });
-        else if (r < 0.75) { const f = p.t[TR.amb] > 65 && r < 0.2 && school ? ['{0} told everyone at lunch about leaving this town for good.', 12] : a >= 16 && !p.drv && r < 0.45 ? ((p.drv = 1), ['{0} passed the driving test on the ' + pick(['first', 'second', 'second', 'third']) + ' try.']) : fits(TEEN, ST.C.m, p); if (f) mk([p.id], f[0], p.t[TR.temper] > 70 ? 'trouble' : 'family', { h: f[1] }); }
+        else if (r < 0.75) { const f = p.t[TR.amb] > 65 && r < 0.2 && school ? ['{0} told everyone at lunch about leaving this town for good.', 12] : fits(TEEN, ST.C.m, p); if (f) mk([p.id], f[0], p.t[TR.temper] > 70 ? 'trouble' : 'family', { h: f[1] }); }
         continue;
       }
       const sp = p.sp >= 0 ? P(p.sp) : null;

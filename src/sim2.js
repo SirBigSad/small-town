@@ -193,16 +193,62 @@
     const e = ev('returned', mem.filter((m) => age(m) >= 18).map((m) => m.id), { m: yrs > 8 ? 3 : 2, c: causes.concat([awE]), p: h.pl, x: { why: whyText, yrs: yrs, was: was } });
     if (par) ST.mem(par, e, 2);
     if (spHere) ST.mem(spHere, e, 2);
+    // Back from college or the service: the family makes a day of it.
+    if (was === 'college' || was === 'enlisted') {
+      const fam = p.pa.map((id) => (id >= 0 ? P(id) : null)).filter((x) => x && here(x) && x !== p);
+      fam.forEach((x) => { ST.bump(x, p, 6, 3); ST.mem(x, e, 3); });
+      if (fam.length && !ST.coarse) ev('moment', [fam[0].id, p.id], { m: 1, h: 17, c: [e], x: { t: was === 'college' ? pick(['{0} hung a bedsheet off the porch that said WELCOME HOME {1f}.', '{0} made {1f}’s favorite supper the night ' + he(p) + ' got home from college.', '{0} cleared out {1f}’s old room and then put everything back the way it was.']) : pick(['{0} was at the bus station an hour early to meet {1f}.', 'There was a flag on the porch and a cake on the table for {1f}. {0} cried, and said it was the onions.']), c: 'family' } });
+    }
     ST.relive(); T.yr.inn += mem.length; return true;
   };
+  // Away at college or in the service: letters home, and a call on Sundays. A month at a time.
+  ST.letters = () => {
+    const T = ST.T;
+    for (let i = 0; i < T.P.length; i++) {
+      const p = T.P[i]; if (!p.aw || p.d || (p.awWhy !== 'college' && p.awWhy !== 'enlisted') || !ch(0.3)) continue;
+      const fam = p.pa.map((id) => (id >= 0 ? P(id) : null)).filter((x) => x && here(x)); if (!fam.length) continue;
+      fam.forEach((x) => { ST.bump(x, p, 2, 1); x.n[2] = Math.min(100, x.n[2] + 6); });
+      ST.sibs(p).forEach((id) => { const o = P(id); if (here(o) && ch(0.5)) ST.bump(o, p, 1, 0); });
+      if (!ST.coarse && ch(0.3)) {
+        const t = p.awWhy === 'college' ? pick(['A letter came from {1f} at college. ' + cap(he(p)) + ' needs money and says the food is terrible.', '{1f} called from college on Sunday. {0} kept ' + him(p) + ' on the phone an hour.', 'A letter came from {1f} at college, with a grade in it {0} put on the refrigerator.', 'A box of cookies went out to {1f} at college. {0} packed it twice.'])
+          : pick(['A letter came from {1f} in the service. {0} read it at the kitchen table, then read it again.', '{1f} called home from the base. The line was bad, but {0} heard every word.', '{0} mailed a package to {1f}: socks, the local paper and a picture of the dog.']);
+        ev('moment', [fam[0].id, p.id], { m: 1, h: 16, c: [p.awEv], x: { t: t, c: 'family' } });
+      }
+    }
+  };
+  const cap = (t) => t.charAt(0).toUpperCase() + t.slice(1), he = (p) => (p.sex === 'm' ? 'he' : 'she'), him = (p) => (p.sex === 'm' ? 'him' : 'her');
   // How someone left, in words, for when the event itself is long forgotten (towns saved before build 5 lost many). No dice.
   ST.awayLine = (p) => {
     const y = p.aw ? ' in ' + ST.year(p.aw) : '', w = p.awWhy;
     const t = { college: 'Left for college' + y, enlisted: 'Joined the service' + y, 'stayed away after college': 'Went away to college and stayed away', 'stayed away after the service': 'Went into the service and never moved back',
       orphaned: 'Went to live with relatives' + y, 'gone after jail': 'Never came back after jail', 'the city': 'Left for the city' + y, 'to find work': 'Left town to find work' + y,
-      'nowhere to live': 'Left town' + y + ', with nowhere here to live', 'after the divorce': 'Left town after the divorce' + y, 'after losing the house': 'Left town after losing the house' + y }[w];
+      'nowhere to live': 'Left town' + y + ', with nowhere here to live', 'after the divorce': 'Left town after the divorce' + y, separated: 'Moved away when the marriage came apart' + y, 'after losing the house': 'Left town after losing the house' + y }[w];
     return (t || 'Moved away' + y) + '.';
   };
+  // Who drives: those who passed the test (drv is the day's event, or 1 when the day is not known). Grown-ups in towns
+  // from before build 6 never took it on record (drv 0) and drive anyway; -1 is someone who gave up on it.
+  ST.drives = (p) => p.drv > 0 || (p.drv === 0 && (ST.C.day - p.b) / 365.25 >= 19);
+  // Sixteen and the driving test. A wreck in the first couple of years is usually only the ditch, and a story for good.
+  function driving(p, a) {
+    const T = ST.T, C = ST.C;
+    if (p.drv === 0 && a >= 16 && a < 19.5 && ch(0.03)) {
+      if (ch(0.5 + p.t[TR.wit] / 250 - (p.t[TR.nerve] > 70 ? 0.15 : 0))) {
+        const tries = p.why.drvfail != null ? 2 : 1;
+        p.drv = ST.coarse ? 1 : ev('license', [p.id], { m: 1, h: 10 + ri(6), x: { n: tries } });
+        delete p.why.drvfail;
+      } else if (a > 18 && ch(0.3)) { p.drv = -1; if (!ST.coarse) ev('moment', [p.id], { m: 1, x: { t: '{0} gave up on the driving test and bought a bicycle.', c: 'family' } }); }
+      else if (p.why.drvfail == null) p.why.drvfail = ST.coarse ? 0 : ev('moment', [p.id], { m: 1, x: { t: '{0} failed the driving test. The cones never stood a chance.', c: 'family' } });
+      return;
+    }
+    if (p.drv > 0 && a < 20 && ch(0.0022)) {
+      const h = HH(p), par = p.pa.map((id) => (id >= 0 ? P(id) : null)).filter((x) => x && here(x) && x.hh === p.hh), whose = par[0] || null;
+      const lic = T.ei[p.drv] && T.ei[p.drv].k === 'license' ? p.drv : -1;
+      if (ST.remembers(p, 'fender') >= 0) return;
+      const e = ev('fender', [p.id].concat(whose ? [whose.id] : []), { m: 2, c: [lic], h: 16 + ri(6), x: { w: pick(['the ditch on the county road', 'the Hendersons’ mailbox', 'the light pole by the school', 'a fence post out by the farms', 'the side of the grocery']) }, f: -1 });
+      if (h) { h.sav -= 300 + ri(6) * 100; if (h.truck) h.truck.c = Math.max(5, h.truck.c - 12); h.m.forEach((id) => { if (id !== p.id) ST.mem(P(id), e, 1); }); }
+      if (whose) ST.bump1(whose, p, -3, -6);
+    }
+  }
   const awayWords = (w) => (w === 'college' ? 'Went away to college and came back' : w === 'enlisted' ? 'Served, then came home' : 'Lived away, then came home');
   // A baby due while the mother was away from town, or in jail, was born there on the day.
   ST.dueAway = (mo) => {
@@ -234,7 +280,9 @@
     ST.dropRoles(p, true);
     if (p.dt >= 0) { const o = P(p.dt); o.dt = -1; o.grief = 120; o.why.grief = e; ST.mem(o, e, -3); p.dt = -1; }
     if (p.afr >= 0 && P(p.afr)) { P(p.afr).afr = -1; }
-    if (p.sp >= 0) { const s = P(p.sp); s.sp = -1; s.wid = p.id; p.wid0 = s.id; p.sp = -1; s.grief = 260; s.why.grief = e; ST.mem(s, e, -3); }
+    if (p.sp >= 0) { const s = P(p.sp); s.sp = -1; s.sep = 0; s.wid = p.id; p.wid0 = s.id; p.sp = -1; p.sep = 0; s.grief = 260; s.why.grief = e; ST.mem(s, e, -3); }
+    // Children raised in the same house by a stepparent grieve like their own.
+    if (h) h.m.forEach((id) => { const o = P(id); if (o !== p && !o.d && ST.step(o, p) === 'stepparent') { ST.mem(o, e, -3); o.grief = Math.max(o.grief || 0, 120); o.why.grief = e; } });
     p.kids.concat(p.pa, ST.sibs(p)).forEach((id) => { const o = id >= 0 ? P(id) : null; if (o && !o.d) { ST.mem(o, e, -3); o.grief = Math.max(o.grief || 0, 150); o.why.grief = e; } });
     Object.keys(p.r).forEach((id) => { const o = P(+id); if (o && here(o) && p.r[id][0] > 50) { ST.mem(o, e, -2); o.grief = Math.max(o.grief || 0, 40); } });
     if (h) {
@@ -286,7 +334,7 @@
     h.m = []; ST.dissolve(h);
     groups.forEach((g) => {
       const ids = g.c.map((c) => c.id);
-      if (g.k >= 0) { const k = P(g.k), kh = HH(k); g.c.forEach((c) => { c.hh = -1; ST.joinHH(c, kh); }); kh.sav += Math.round(sav * g.c.length / kids.length); ev('orphans', ids.concat([k.id]), { m: 3, c: [e], p: kh.pl, f: -2 }); }
+      if (g.k >= 0) { const k = P(g.k), kh = HH(k); g.c.forEach((c) => { c.hh = -1; ST.joinHH(c, kh); }); kh.sav += Math.round(sav * g.c.length / kids.length); ev('orphans', ids.concat([k.id]), { m: 3, c: [e], p: kh.pl, f: -2, x: g.c.some((c) => c.pa.indexOf(k.id) >= 0) ? { par: 1 } : null }); }
       else { const le = ev('left', ids, { m: 3, c: [e], x: { why: 'orphaned', n: g.c.length, yrs: 0, fam: 1 } }); g.c.forEach((c) => { c.aw = ST.C.day; c.awWhy = 'orphaned'; c.awEv = le; c.hh = -1; if (c.dt >= 0) { P(c.dt).dt = -1; c.dt = -1; } }); }
     });
     ST.relive();
@@ -382,21 +430,25 @@
     ST.bump(p, q, 15, 15);
     // Where to live: a place of their own if there is one, else with family, else they go.
     const ha = HH(p), hb = HH(q), solo = (h, x) => h && ST.adults(h).length === 1 && ST.adults(h)[0] === x;
-    if (solo(ha, p)) ST.moveIn(q, ha);
-    else if (solo(hb, q)) ST.moveIn(p, hb);
+    if (solo(ha, p)) ST.moveIn(q, ha, e);
+    else if (solo(hb, q)) ST.moveIn(p, hb, e);
     else {
       const home = ST.vacantHome();
       if (home) { const kids = [p, q].map((x) => x.kids.map(P).filter((c) => here(c) && age(c) < 18 && c.hh === x.hh)); const h = ST.mkHH([p, q], home); h.sav = 1500 + ri(3000); kids.forEach((ks) => ks.forEach((c) => ST.joinHH(c, h))); }
-      else if (ch(0.6)) { ST.moveIn(q, ha); ha.ten += 12; }
+      else if (ch(0.6)) { ST.moveIn(q, ha, e); ha.ten += 12; }
       else { ST.leave1(p, 'nowhere to live', [e], 2); ST.leave1(q, 'nowhere to live', [e], 1); q.aw = p.aw; }
     }
   };
   // Moving in with a husband or wife: the children come along, and so do the savings (joinHH carries them when the
   // old household empties). A house of their own that now stands empty is sold.
-  ST.moveIn = (x, h) => {
+  ST.moveIn = (x, h, cause) => {
     const T = ST.T, old = HH(x), kids = x.kids.map(P).filter((c) => here(c) && c.hh === x.hh && age(c) < 18), pl = old && old.pl >= 0 ? T.L[old.pl] : null, owned = old && old.own && pl && pl.k === 'home';
     ST.joinHH(x, h); kids.forEach((c) => ST.joinHH(c, h));
-    if (owned && old.gone && pl.own < 0) h.sav += Math.round(ST.X.value(pl) * 0.5);
+    if (owned && old.gone && pl.own < 0) {
+      // What the house fetches, less what was still owed on it, goes into the new family's savings.
+      const v = ST.X.value(pl), net = Math.round(v * 0.5); h.sav += net;
+      ev('sold', [x.id], { m: 2, c: [cause], p: pl.i, x: { amt: Math.round(v / 1000) * 1000, net: net, k: 'wed' } });
+    }
   };
   // Old parents move in with a son or daughter. What they have comes with them: the money, the family things
   // (still theirs, for the will to settle), and the house, which the younger family moves into if they only rent, or else sells.
@@ -416,9 +468,15 @@
     const T = ST.T, C = ST.C, ln = fa ? fa.ln : mo.ln, sex = ch(0.51) ? 'm' : 'f';
     let fn = null, after = -1;
     const sibNames = mo.kids.concat(fa ? fa.kids : []).map(P).filter((k) => k && !k.d).map((k) => k.fn);
+    let little = false;
     if (ch(0.18)) { const g = ST.grands({ pa: [mo.id, fa ? fa.id : -1] }).map(P).filter((x) => x && x.sex === sex && x.d && sibNames.indexOf(x.fn) < 0); if (g.length) { fn = g[0].fn; after = g[0].id; } }
+    // Named for a living father ("Glenn Jr."), or for a mother or grandmother still around, so the family calls her
+    // "Little Rose". Never a name a living brother or sister already has.
+    else if (sex === 'm' && fa && !fa.d && sibNames.indexOf(fa.fn) < 0 && ch(C.y < 1975 ? 0.12 : C.y < 2000 ? 0.07 : 0.04)) { fn = fa.fn; after = fa.id; }
+    else if (sex === 'f' && ch(0.05)) { const g = [mo].concat(ST.grands({ pa: [mo.id, fa ? fa.id : -1] }).map(P)).filter((x) => x && x.sex === 'f' && !x.d && sibNames.indexOf(x.fn) < 0); if (g.length) { fn = g[0].fn; after = g[0].id; little = true; } }
     const kid = ST.mkPerson({ sex: sex, ln: ln, b: C.day, pa: [mo.id, fa ? fa.id : -1], nat: 1, fn: fn || babyName(mo, fa, sex) });
     if (after >= 0) kid.after = after;
+    if (little) kid.nk = 'Little ' + fn;
     mo.kids.push(kid.id); if (fa) fa.kids.push(kid.id);
     ST.joinHH(kid, HH(mo));
     const e = ev('birth', [kid.id, mo.id].concat(fa ? [fa.id] : []), { m: 2, x: after >= 0 ? { after: after } : null, f: 3, h: ri(24) });
@@ -441,7 +499,7 @@
       }
       const both = ST.aff(p, s) + ST.aff(s, p);
       const cold = ST.X.cold(p, s, h, both); // the day the marriage went cold is written down (sim4.js)
-      if (both < -24 && ch(0.03) && !p.cf && !s.cf) { divorce(p, s, [cold, why(p, 'drinking'), why(s, 'drinking'), h ? why(h, 'broke') : -1], 'apart'); return; }
+      if (both < -24 && ch(0.03) && !p.cf && !s.cf) { const cz = [cold, why(p, 'drinking'), why(s, 'drinking'), h ? why(h, 'broke') : -1]; if (ch(0.55)) separate(p, s, cz); else divorce(p, s, cz, 'apart'); return; }
     }
     // An affair needs a cold marriage, someone warm nearby, and a loose conscience.
     if (p.afr == null || p.afr < 0) {
@@ -483,23 +541,68 @@
     const T = ST.T, C = ST.C, h = HH(p);
     const e = ev('divorce', [p.id, s.id], { m: 3, c: causes, x: { yrs: Math.round((C.day - (p.ms || C.day)) / 365), k: kind }, f: -3 });
     T.yr.div++;
-    p.sp = -1; s.sp = -1; p.ex.push(s.id); s.ex.push(p.id); ST.bump(p, s, -20, -20);
+    p.sp = -1; s.sp = -1; p.sep = 0; s.sep = 0; p.ex.push(s.id); s.ex.push(p.id); ST.bump(p, s, -20, -20);
     p.why.divorce = e; s.why.divorce = e;
     let ln0 = 0;
     if (s.ln !== s.bn && s.sex === 'f' && ch(0.4)) { ln0 = [s.id, s.ln]; delete T.names[s.fn + ' ' + s.ln]; s.ln = s.bn; } else if (p.ln !== p.bn && p.sex === 'f' && ch(0.4)) { ln0 = [p.id, p.ln]; delete T.names[p.fn + ' ' + p.ln]; p.ln = p.bn; }
     T.ei[e].x.ln0 = ln0;
     // One of them moves out: the one at fault, else the husband.
     const out = kind === 'affair' ? s : (p.sex === 'm' ? p : s), keep = out === p ? s : p;
-    if (h && out.hh === keep.hh) {
-      // Their own children from before, who are no relation to the one staying, go with them.
-      const mine = out.kids.map(P).filter((c) => here(c) && c.hh === h.i && age(c) < 18 && c.pa.indexOf(keep.id) < 0);
-      const home = ST.vacantHome(), par = out.pa.map((id) => (id >= 0 ? P(id) : null)).filter((x) => x && here(x) && x.hh !== h.i)[0];
-      if (home) { const nh = ST.mkHH([out].concat(mine), home); nh.sav = Math.round(h.sav * 0.35); h.sav = Math.round(h.sav * 0.65); }
-      else if (par) { const ph = HH(par); ST.joinHH(out, ph); mine.forEach((c) => ST.joinHH(c, ph)); }
-      else { const le = ST.leave1(out, 'after the divorce', [e], 2); mine.forEach((c) => { c.aw = ST.C.day; c.awWhy = 'after the divorce'; c.awEv = le; h.m = h.m.filter((x) => x !== c.id); c.hh = -1; if (c.dt >= 0) { P(c.dt).dt = -1; c.dt = -1; } }); ST.relive(); }
-      h.ten = Math.max(5, h.ten - 20);
+    const moved = h && out.hh === keep.hh ? split(h, out, keep, e, 'after the divorce') : 0;
+    // Their children together: who they live with now (when the two already live apart, the children stay where they are).
+    const ours = keep.kids.map(P).filter((c) => here(c) && age(c) < 18 && c.pa.indexOf(out.id) >= 0 && HH(c));
+    if (ours.length) {
+      const by = HH(out) && ours.every((c) => c.hh === out.hh) ? out : HH(keep) && ours.every((c) => c.hh === keep.hh) ? keep : null;
+      if (by) ev('custody', ours.map((c) => c.id).concat([by.id, by === out ? keep.id : out.id]), { m: 2, c: [e], p: HH(by).pl, x: { n: ours.length, mv: moved ? 1 : 0 } });
     }
     [p, s].forEach((x) => x.kids.forEach((k) => { const c = P(k); if (c && here(c)) { ST.mem(c, e, -2); c.t[TR.nerve] = clamp(c.t[TR.nerve] + 4, 2, 98); } }));
+  }
+  // Who is fit to raise the children: their mother, as a rule, unless the drink, a jail cell or the affair says otherwise.
+  const fitness = (x, keep) => (x.sex === 'f' ? 18 : 0) + x.t[TR.kind] / 5 - x.drink * 14 - (x.afr != null && x.afr >= 0 ? 8 : 0) - (x.jail ? 99 : 0) + (x === keep ? 4 : 0) + rnd() * 14;
+  // One of a married pair moves out of the house: to an empty house, else to their parents, else out of town. Their own
+  // children from before, who are no relation to the one staying, go with them. So do the children the two had together,
+  // if the one moving out is the fitter parent and has a house here to take them to.
+  function split(h, out, keep, e, whyText) {
+    const mine = out.kids.map(P).filter((c) => here(c) && c.hh === h.i && age(c) < 18 && c.pa.indexOf(keep.id) < 0);
+    const ours = out.kids.map(P).filter((c) => here(c) && c.hh === h.i && age(c) < 18 && c.pa.indexOf(keep.id) >= 0);
+    const home = ST.vacantHome(), par = out.pa.map((id) => (id >= 0 ? P(id) : null)).filter((x) => x && here(x) && x.hh !== h.i && HH(x))[0];
+    const take = ours.length && (home || par) && whyText === 'after the divorce' && fitness(out, keep) > fitness(keep, keep) ? ours : [];
+    if (home) { const nh = ST.mkHH([out].concat(mine, take), home); nh.sav = Math.round(h.sav * 0.35); h.sav = Math.round(h.sav * 0.65); }
+    else if (par) { const ph = HH(par); ST.joinHH(out, ph); mine.concat(take).forEach((c) => ST.joinHH(c, ph)); ph.ten += 8; }
+    else { const le = ST.leave1(out, whyText, [e], 2); mine.forEach((c) => { c.aw = ST.C.day; c.awWhy = whyText; c.awEv = le; h.m = h.m.filter((x) => x !== c.id); c.hh = -1; if (c.dt >= 0) { P(c.dt).dt = -1; c.dt = -1; } }); ST.relive(); }
+    h.ten = Math.max(5, h.ten - 20);
+    return take.length;
+  }
+  // A cold marriage often comes apart in two steps: one of them moves out first. Months later it ends in a divorce
+  // (by letter, if the one who left is out of town by then), or they try again.
+  function separate(p, s, causes) {
+    const T = ST.T, C = ST.C, h = HH(p);
+    const out = p.sex === 'm' ? p : s, keep = out === p ? s : p;
+    const e = ev('separated', [p.id, s.id], { m: 2, c: causes, f: -2 });
+    p.sep = s.sep = C.day; p.why.sep = s.why.sep = e;
+    if (h && out.hh === keep.hh) split(h, out, keep, e, 'separated');
+    [p, s].forEach((x) => x.kids.forEach((k) => { const c = P(k); if (c && here(c) && age(c) < 18) ST.mem(c, e, -2); }));
+  }
+  // A week of living apart, seen from the one still in town (both, if both are).
+  function apart(p, a) {
+    const T = ST.T, C = ST.C, s = P(p.sp); if (!s || s.d) { p.sep = 0; return; }
+    if (here(s) && p.id > s.id) return;
+    const mo = (C.day - p.sep) / 30, sepE = why(p, 'sep');
+    // Time apart cools tempers, more in kind people; out of sight is out of mind.
+    if (here(s)) ST.bump(p, s, (p.t[TR.kind] + s.t[TR.kind] - 90) / 40 + 0.6 + (rnd() - 0.5) * 3, 0);
+    else if (ch(0.3)) ST.bump(p, s, -1, 0);
+    if (mo < 2) return;
+    const both = ST.aff(p, s) + ST.aff(s, p), kids = p.kids.some((k) => s.kids.indexOf(k) >= 0 && here(P(k)) && age(P(k)) < 16);
+    if (both > -20 && ch((0.008 + (kids ? 0.006 : 0) + Math.max(0, both) / 3000) * (p.t[TR.faith] + s.t[TR.faith] > 120 ? 1.5 : 1))) {
+      // Trying again.
+      const m0 = p.sex === 'm' ? p : s, back = !here(s) ? s : HH(m0) ? m0 : m0 === p ? s : p;
+      const to = back === p ? s : p, e = ev('reunited', [p.id, s.id], { m: 2, c: [sepE], f: 2 });
+      p.sep = s.sep = 0; delete p.why.sep; delete s.why.sep; ST.bump(p, s, 20, 15);
+      if (!here(back)) { if (!ST.comeBack(back, 'to try again', [e])) { p.sep = s.sep = C.day; } }
+      else if (HH(to) && back.hh !== to.hh) { const kids = back.kids.map(P).filter((c) => here(c) && c.hh === back.hh && age(c) < 18); ST.moveIn(back, HH(to), e); kids.forEach((c) => { if (c.hh !== to.hh) ST.joinHH(c, HH(to)); }); HH(to).ten = Math.max(5, HH(to).ten - 10); }
+      return;
+    }
+    if ((mo > 6 && ch(0.012)) || mo > 30) divorce(p, s, [sepE], here(s) ? 'apart' : 'letter');
   }
 
   // ---------- work ----------
@@ -619,7 +722,7 @@
     } else if (p.drink === 0 && why(p, 'sober') >= 0 && ch(0.0006 + push * 0.003)) {
       p.drink = 2; const e = ev('relapse', [p.id], { m: 2, c: [why(p, 'sober'), why(p, 'jobless'), why(p, 'grief')], f: -2 }); p.why.drinking = e; delete p.why.sober; ST.X.relapsed(p, e);
     }
-    if (p.drink >= 2 && ch(0.0007 * p.drink)) {
+    if (p.drink >= 2 && ST.drives(p) && ch(0.0007 * p.drink)) {
       // Driving home drunk.
       const chief = T.L.find((l) => l.k === 'police');
       if (ch(0.08)) { ST.crash(p, true); return; }
@@ -682,23 +785,56 @@
     const h = HH(p), e = ev('jailed', [p.id], { m: 3, c: [t.ev], x: { mo: t.mo }, f: -3 });
     ST.dropRoles(p); p.jail = 1; p.aw = ST.C.day; p.awWhy = 'county jail'; p.awEv = e;
     if (p.dt >= 0) { P(p.dt).dt = -1; p.dt = -1; }
-    if (h) { h.m = h.m.filter((x) => x !== p.id); p.hh1 = h.i; p.hh = -1; if (!h.m.length) ST.dissolve(h); else if (!h.m.some((id) => age(P(id)) >= 18)) orphans(h.m.map(P), h, e); h.m.forEach((id) => ST.mem(P(id), e, -3)); }
+    if (h) {
+      h.m = h.m.filter((x) => x !== p.id); p.hh1 = h.i; p.hh = -1;
+      // The family stays, and the town talks about them too.
+      h.m.forEach((id) => { const o = P(id); ST.mem(o, e, -3); if (age(o) >= 12) o.rep = clamp(o.rep - 4, -100, 100); });
+      if (!h.m.length) ST.dissolve(h); else if (!h.m.some((id) => age(P(id)) >= 18)) orphans(h.m.map(P), h, e);
+    }
     if (t.mo < 200) ST.todo(ST.C.day + t.mo * 30, 'release', { p: p.id, ev: e });
     ST.relive();
+  };
+  // Each month someone is inside, from the family's side: who drives out on visiting day, who gets talked about at
+  // school, who goes out to work now, and who gives up on the marriage.
+  ST.jailMonth = () => {
+    const T = ST.T, C = ST.C, quiet = ST.coarse, mom = (w, t, c, cz) => (quiet ? -1 : ev('moment', w, { m: 1, h: 13, x: { t: t, c: c }, c: cz }));
+    for (let i = 0; i < T.P.length; i++) {
+      const p = T.P[i]; if (!p.jail || p.d) continue;
+      const h = p.hh1 != null ? T.H[p.hh1] : null, fam = h && !h.gone ? h.m.map(P) : [], sp = p.sp >= 0 && here(P(p.sp)) ? P(p.sp) : null;
+      if (sp) {
+        const v = ST.aff(sp, p);
+        if (v < -10 && ch(0.05)) { divorce(sp, p, [p.awEv], 'jail'); continue; }
+        if (v > 5 && ch(0.3)) { ST.bump(sp, p, 3, 2); mom([sp.id, p.id], pick(['{0} drove out to the county jail on visiting day to see {1f}.', '{0} put money in {1f}’s commissary account again.', '{0} wrote {1f} a long letter and didn’t mail it.']), 'family', [p.awEv]); }
+        else if (v <= 5 && ch(0.15)) { ST.bump1(sp, p, -3, -2); mom([sp.id, p.id], '{0} didn’t go out on visiting day. {1f} waited anyway.', 'loss', [p.awEv]); }
+        if (sp.st === 'home' && sp.hh === p.hh1 && age(sp) < 60 && ch(0.4)) { sp.st = 'jobless'; sp.jl = C.day; mom([sp.id, p.id], '{0} went looking for work. With {1f} in jail, somebody has to.', 'money', [p.awEv]); }
+      }
+      if (ch(0.06)) { const k = fam.filter((c) => c.pa.indexOf(p.id) >= 0 && age(c) >= 7 && age(c) < 18)[0]; if (k) { k.n[2] = Math.max(0, k.n[2] - 10); mom([k.id, p.id], 'Kids at school said things to {0} about {1f}. ' + (k.sex === 'm' ? 'He' : 'She') + ' came home with a torn shirt.', 'trouble', [p.awEv]); } }
+    }
   };
   ST.release = (t) => {
     const T = ST.T, p = P(t.p); if (p.d || !p.jail) return;
     const sp = p.sp >= 0 ? P(p.sp) : null, spOk = sp && here(sp) && HH(sp) && ST.aff(sp, p) > -30;
-    let home = p.hh1 != null ? T.H[p.hh1] : null; if (home && home.gone) home = null;
+    let home = p.hh1 != null ? T.H[p.hh1] : null, host = null; if (home && home.gone) home = null;
     if (sp && here(sp) && !spOk) home = null; // the husband or wife won't have them back
-    else if (spOk) home = HH(sp);              // home is wherever the husband or wife lives now
+    else if (spOk) { home = HH(sp); host = sp; } // home is wherever the husband or wife lives now
+    else if (!home && !(sp && here(sp))) {
+      // No house of their own any more: a grown son or daughter, a parent, or a brother or sister may open the door.
+      const kin = p.kids.concat(p.pa, ST.sibs(p)).map((id) => (id >= 0 ? P(id) : null)).filter((o) => o && here(o) && age(o) >= 18 && HH(o) && HH(o).m.length < 6 && ST.aff(o, p) > -15);
+      kin.sort((x, y) => ST.aff(y, p) - ST.aff(x, p));
+      if (kin.length && ch(0.75)) { host = kin[0]; home = HH(host); }
+    }
     p.jail = 0;
     const kid = ST.dueAway(p); // a baby born while she was inside comes home with her
-    if (home) { p.aw = 0; ST.joinHH(p, home); if (kid) { kid.aw = 0; kid.arr = ST.C.day; ST.joinHH(kid, home); } p.st = 'jobless'; p.jl = ST.C.day; ev('released', [p.id], { m: 2, c: [t.ev] }); ST.relive(); }
+    if (home) {
+      p.aw = 0; ST.joinHH(p, home); if (kid) { kid.aw = 0; kid.arr = ST.C.day; ST.joinHH(kid, home); } p.st = 'jobless'; p.jl = ST.C.day;
+      const e = ev('released', [p.id].concat(host ? [host.id] : []), { m: 2, c: [t.ev], x: { to: host ? (host === sp ? 'sp' : 'kin') : 'home' } });
+      if (host) { ST.bump(host, p, 8, 4); ST.mem(host, e, 1); }
+      ST.relive();
+    }
     else {
       // Nothing to come home to: out, and gone.
       p.aw = ST.C.day; p.awWhy = 'gone after jail'; if (kid) kid.awWhy = p.awWhy;
-      p.awEv = ev('left', [p.id], { m: 2, h: 10, c: [t.ev], x: { why: 'gone after jail', yrs: 0 } }); if (kid) kid.awEv = p.awEv;
+      p.awEv = ev('left', [p.id].concat(sp && here(sp) ? [sp.id] : []), { m: 2, h: 10, c: [t.ev], x: { why: 'gone after jail', yrs: 0, shut: sp && here(sp) ? 1 : 0 } }); if (kid) kid.awEv = p.awEv;
       // Not going back to the marriage: it ends.
       if (sp && here(sp)) divorce(sp, p, [t.ev], 'jail');
     }
@@ -716,8 +852,9 @@
     const a = age(p);
     // The old ones pass, some time this year.
     if (a > 78 && ch(0.14)) { ST.todo(C.day + 1 + ri(364), 'diedaway', { p: p.id }); return; }
-    // Still married to someone here: they come back to them.
-    if (p.sp >= 0 && here(P(p.sp)) && a >= 18 && ch(0.5) && ST.comeBack(p, 'home', [])) return;
+    // Still married to someone here: they come back to them (unless the two are separated: that is settled in apart()).
+    if (p.sp >= 0 && !p.sep && here(P(p.sp)) && a >= 18 && ch(0.5) && ST.comeBack(p, 'home', [])) return;
+    if (p.sep) return;
     if (a < 20 || a > 48 || p.awWhy === 'college' || p.awWhy === 'enlisted') return;
     const par = p.pa.map((id) => (id >= 0 ? P(id) : null)).filter((x) => x);
     const pull = par.some((x) => here(x) && (x.ill || age(x) > 74)) ? 0.05 : 0, lostPar = par.find((x) => x.d && C.day - x.d < 400 && x.bur);
@@ -730,7 +867,7 @@
       // With family still in town, the news comes home: a death in the paper and a funeral here.
       if (p.kids.concat(p.pa, ST.sibs(p), [p.sp]).some((id) => id >= 0 && here(P(id)))) { ST.die(p, pick(D.DEATHS_OLD), [], null, true); return; }
       p.d = ST.C.day; p.cz = 'away from here';
-      if (p.sp >= 0) { const s = P(p.sp); s.sp = -1; s.wid = p.id; p.wid0 = s.id; p.sp = -1; }
+      if (p.sp >= 0) { const s = P(p.sp); s.sp = -1; s.sep = 0; s.wid = p.id; p.wid0 = s.id; p.sp = -1; p.sep = 0; }
       if (p.dt >= 0) { P(p.dt).dt = -1; p.dt = -1; }
     }
   };
@@ -760,7 +897,7 @@
       ST.die(p, 'an accident at the mill', [e], 10 + ri(6));
       T.live.map(P).forEach((o) => { if (o.job && o.job.pl === T.millId) o.mv = clamp((o.mv || 0) - 20, -100, 100); });
       if (owner && here(owner)) { owner.rep = clamp(owner.rep - 12, -100, 100); p.kids.concat(p.wid0 != null ? [p.wid0] : []).map(P).forEach((f) => { if (f && here(f) && f !== owner) { ST.bump1(f, owner, -45, -50); f.why['grudge' + owner.id] = e; } }); }
-    } else if (a < 60 && ch(0.35) && !T.flags.stoplight) { if (a >= 16) ST.crash(p, false); } // nobody under 16 drives
+    } else if (a < 60 && ch(0.35) && !T.flags.stoplight) { if (ST.drives(p)) ST.crash(p, false); } // only those who passed the driving test
     else ST.die(p, a < 50 ? pick(D.DEATHS_YOUNG) : pick(D.DEATHS_OLD), []);
   }
 
@@ -853,10 +990,13 @@
     }
     if (a >= 13) { if (p.sp < 0) romance(p, a); }
     if (a >= 15) trouble(p, a);
+    if (a >= 16 && a < 20 && p.drv >= 0) driving(p, a);
+    // "Little Rose" grows out of it.
+    if (p.nk && a >= 14 && p.nk === 'Little ' + p.fn && ch(0.008)) { p.nk = ''; if (!ST.coarse && p.after != null && P(p.after)) ev('moment', [p.id, p.after], { m: 1, x: { t: 'Nobody calls {0} “Little ' + p.fn + '” anymore, except {1f}.', c: 'family' } }); }
     if (a < 18 || p.st === 'student') { health(p, a); if (ri(10) === 0) mind(p, a); return; }
     if (p.cf) confront(p);
     if (p.d || p.aw) return;
-    if (p.sp >= 0) marriage(p, a);
+    if (p.sp >= 0) { if (p.sep) apart(p, a); else marriage(p, a); }
     if (p.d || p.aw) return;
     work(p, a);
     if (p.d || p.aw) return;
@@ -875,6 +1015,11 @@
     if (p.t[TR.kind] > 68 && ch(0.01)) {
       const need = T.live.map(P).filter((o) => o !== p && o.hh !== p.hh && age(o) >= 18 && (o.grief > 80 || o.ill || (HH(o) && HH(o).sav < -3000)) && ST.aff(p, o) > -10);
       if (need.length) { const o = pick(need); ST.bump(o, p, 14, 12); ST.X.owe(p, o); p.rep = clamp(p.rep + 2, -100, 100); if (HH(o) && HH(o).sav < -3000 && h && h.sav > 4000) { h.sav -= 500; HH(o).sav += 500; } if (followed(p) || followed(o) || ch(0.35)) ev('help', [p.id, o.id], { m: 1, c: [why(o, 'grief'), o.ill ? o.ill.ev : -1, HH(o) ? why(HH(o), 'broke') : -1], x: { k: o.ill ? 'ill' : o.grief > 80 ? 'grief' : 'broke' } }); }
+    }
+    // A father or mother who doesn't have the children has them for the weekend.
+    if (p.ex.length && !ST.coarse && ch(0.04)) {
+      const k = p.kids.map(P).filter((c) => here(c) && age(c) < 18 && age(c) >= 3 && c.hh !== p.hh && c.pa.some((id) => id >= 0 && id !== p.id && p.ex.indexOf(id) >= 0 && P(id).hh === c.hh));
+      if (k.length) { const c = pick(k); ST.bump(p, c, 3, 2); c.n[2] = Math.min(100, c.n[2] + 8); if (ch(0.25)) ev('moment', [p.id, c.id], { m: 1, h: 10, x: { t: pick(['{0} had {1f} for the weekend. They went fishing off the creek bridge.', '{0} picked up {1f} for the weekend. Pancakes for supper, both nights.', '{0} had {1f} on Saturday. They watched the trains come through.', '{0} drove {1f} home Sunday night. Neither said much in the truck.']), c: 'family' } }); }
     }
     // reaching across a feud
     if (p.goal && p.goal.k === 'peace' && ch(0.012)) { const k = Object.keys(p.r).find((id) => p.r[id][4] && here(P(+id))); if (k) { const o = P(+k); if (here(o) && o.t[TR.kind] + rnd() * 60 > 70) ST.peace(p, o, -1); else if (here(o)) { ST.bump1(o, p, 4, 2); } } }

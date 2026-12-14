@@ -12,9 +12,24 @@ let fails = 0;
 const fail = (m) => { fails++; console.log('FAIL', m); };
 function found(seed) { const T = ST.newTown(seed, START); ST.coarse = true; try { ST.runTo(T.start - 1); } finally { ST.coarse = false; } return T; }
 
+// Lives that must hold together in any town: no two living brothers or sisters with one name, no step-relatives
+// starting to go together, nobody who never passed the driving test behind a wheel, separated couples still both on record as
+// married, and no child here without a grown-up at home.
+function lives(T, seed) {
+  const P = ST.P, live = T.live.map(P), bad = [];
+  live.forEach((p) => {
+    ST.sibs(p).forEach((id) => { const o = P(id); if (o.id > p.id && !o.d && o.fn === p.fn) bad.push('brothers or sisters both named ' + p.fn + ' ' + p.ln); });
+    if (p.dt >= 0 && ST.step(p, P(p.dt)) && P(p.dt).dts >= T.start) bad.push(ST.full(p) + ' is going with a step-relative');
+    if (p.sep && (p.sp < 0 || !P(p.sp).sep)) bad.push(ST.full(p) + ' is separated from nobody');
+    if ((T.day - p.b) / 365.25 < 18 && !(p.hh >= 0 && ST.adults(T.H[p.hh]).length)) bad.push(ST.full(p) + ' is a child with no grown-up at home');
+  });
+  T.E.forEach((e) => { if ((e.k === 'crash' || e.k === 'dui' || e.k === 'fender') && P(e.w[0]).drv < 0) bad.push(ST.full(P(e.w[0])) + ' drove without a license'); });
+  bad.slice(0, 3).forEach((b) => fail('town ' + seed + ': ' + b));
+}
+
 // 1. Many towns: founding and two years of play must never throw.
 for (let seed = 1000; seed < 1000 + n; seed++) {
-  try { found(seed); for (let i = 0; i < 730; i++) ST.stepDay(); }
+  try { found(seed); for (let i = 0; i < 730; i++) ST.stepDay(); lives(ST.T, seed); }
   catch (e) { fail('town ' + seed + ' broke on ' + ST.dateStr(ST.T.day) + ': ' + e.message); }
 }
 console.log(n + ' towns founded and played for two years.');

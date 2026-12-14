@@ -56,14 +56,31 @@
     rivalry: (e, F, T) => { const st = Math.abs(e.x.st); return T.name.split(' ')[0] + (e.x.win ? ' beat ' : ' lost to ') + e.x.n + ', ' + e.x.us + ' to ' + e.x.them + (e.x.broke ? (e.x.win ? ', for the first time in ' + (e.x.broke + 1) + ' years' : ', ending a ' + e.x.broke + '-year run') : st >= 2 ? ', ' + st + ' years running' : '') + '.'; },
     llseason: (e) => 'Little League finished ' + e.x.w + ' and ' + e.x.l + '.',
     cantata: (e) => e.x.n + ' voices sang the Christmas cantata.',
-    visit: (e, F) => F.p(e.w[0]) + ' came home for Christmas.'
+    visit: (e, F) => F.p(e.w[0]) + ' came home for Christmas.',
+    sold: (e, F, T) => F.p(e.w[0]) + ' sold ' + his(P(e.w[0])) + ' house on ' + T.L[e.p].st + ' for $' + num(e.x.amt) + (e.x.k === 'wed' ? ' after the wedding' : '') + ', and the money went into the new household.',
+    custody: (e, F) => { const n = e.w.length - 2, kids = e.w.slice(0, n), by = P(e.w[n]), par = by.sex === 'm' ? 'father' : 'mother'; return list(kids.map((id) => F.f(id))) + (e.x.mv ? ' went with their ' + par + ', ' : ' stayed with their ' + par + ', ') + F.p(e.w[n]) + '.' + (here(P(e.w[n + 1])) ? ' ' + F.f(e.w[n + 1]) + ' gets them on weekends.' : ''); },
+    separated: (e, F) => F.p(e.w[0]) + ' and ' + F.p(e.w[1]) + ' separated. One of them moved out.',
+    reunited: (e, F) => F.p(e.w[0]) + ' and ' + F.p(e.w[1]) + ' got back together.',
+    license: (e, F) => F.p(e.w[0]) + ' passed the driving test' + (e.x && e.x.n > 1 ? ' on the second try' : ' on the first try') + '.',
+    fender: (e, F) => F.p(e.w[0]) + ' put ' + (e.w[1] != null ? F.f(e.w[1]) + '’s car' : 'the car') + ' into ' + e.x.w + '. Nobody was hurt.'
   });
-  Object.assign(CAT, { expecting: 'family', low: 'loss', hurt: 'loss', unfit: 'work', fading: 'loss', wander: 'loss', will: 'family', heirloom: 'family', soldtruck: 'money', loan: 'money', repaid: 'money', unpaid: 'money', brokeword: 'trouble', groupnew: 'town', groupend: 'town', grouplead: 'town', dropped: 'gossip', saved: 'town', burglary: 'trouble', questioned: 'trouble', charged: 'trouble', verdict: 'trouble', cold: 'trouble', confess: 'trouble', dropout: 'school', honor: 'school', play: 'school', budget: 'money', cuts: 'money', newstreet: 'town', emptied: 'town', tradition: 'town', nplant: 'work', nplantopen: 'work', nnews: 'town', rivalry: 'school', llseason: 'school', cantata: 'town', visit: 'family', spent: 'town' });
+  Object.assign(CAT, { expecting: 'family', low: 'loss', hurt: 'loss', unfit: 'work', fading: 'loss', wander: 'loss', will: 'family', heirloom: 'family', soldtruck: 'money', loan: 'money', repaid: 'money', unpaid: 'money', brokeword: 'trouble', groupnew: 'town', groupend: 'town', grouplead: 'town', dropped: 'gossip', saved: 'town', burglary: 'trouble', questioned: 'trouble', charged: 'trouble', verdict: 'trouble', cold: 'trouble', confess: 'trouble', dropout: 'school', honor: 'school', play: 'school', budget: 'money', cuts: 'money', newstreet: 'town', emptied: 'town', tradition: 'town', nplant: 'work', nplantopen: 'work', nnews: 'town', rivalry: 'school', llseason: 'school', cantata: 'town', visit: 'family', spent: 'town', sold: 'money', custody: 'family', separated: 'love', reunited: 'love', license: 'family', fender: 'family' });
+  // Old kinds, with the new things they can say.
+  const oldOrph = TXT.orphans, oldDiv = TXT.divorce, oldLeft = TXT.left, oldRel = TXT.released;
+  Object.assign(TXT, {
+    orphans: (e, F, T) => (e.x && e.x.par ? list(e.w.slice(0, -1).map(F.f)) + ' went to live with their ' + (P(e.w[e.w.length - 1]).sex === 'm' ? 'father, ' : 'mother, ') + F.p(e.w[e.w.length - 1]) + '.' : oldOrph(e, F, T)),
+    divorce: (e, F, T) => (e.x.k === 'letter' ? F.p(e.w[0]) + ' and ' + F.p(e.w[1]) + ' divorced by letter' + (e.x.yrs > 0 ? ' after ' + e.x.yrs + (e.x.yrs === 1 ? ' year' : ' years') + ' married' : '') + '.' : oldDiv(e, F, T) + (e.x.k === 'jail' ? ' One of them was in jail.' : '')),
+    left: (e, F, T) => oldLeft(e, F, T) + (e.x && e.x.shut && e.w[1] != null ? ' ' + F.f(e.w[1]) + ' would not have ' + him(P(e.w[0])) + ' back.' : ''),
+    released: (e, F, T) => (e.x && e.x.to === 'sp' && e.w[1] != null ? F.p(e.w[0]) + ' came home from jail. ' + F.f(e.w[1]) + ' was waiting at the door.' : e.x && e.x.to === 'kin' && e.w[1] != null ? F.p(e.w[0]) + ' got out of jail and moved in with ' + F.p(e.w[1]) + '.' : oldRel(e, F, T))
+  });
+  ST.whyLeft.separated = 'when the marriage came apart';
 
   // ---- names, with the nickname people actually use
-  ST.nameOf = (p) => (p.nk ? p.fn + ' “' + p.nk + '” ' + p.ln : p.fn + ' ' + p.ln);
+  // "Glenn Hale Jr." when named for a father of the same name; "Little Rose Hale" while she still goes by it.
+  ST.jr = (p) => p.sex === 'm' && p.after != null && p.after === p.pa[1] && P(p.after) && P(p.after).fn === p.fn;
+  ST.nameOf = (p) => (p.nk && p.nk === 'Little ' + p.fn ? p.nk + ' ' + p.ln : (p.nk ? p.fn + ' “' + p.nk + '” ' + p.ln : p.fn + ' ' + p.ln) + (ST.jr(p) ? ' Jr.' : ''));
   const oldJob = ST.jobLine;
-  ST.jobLine = (p) => { if (!p.d && p.aw && !p.jail && ['to find work', 'the city', 'nowhere to live', 'after the divorce', 'after losing the house'].indexOf(p.awWhy) >= 0) return 'Moved to ' + (ST.hash(p.id, 7, 7) < 0.45 ? ST.T.N.name : 'the city') + ' in ' + ST.year(p.aw); return oldJob(p); };
+  ST.jobLine = (p) => { if (!p.d && p.aw && !p.jail && ['to find work', 'the city', 'nowhere to live', 'after the divorce', 'after losing the house', 'separated'].indexOf(p.awWhy) >= 0) return 'Moved to ' + (ST.hash(p.id, 7, 7) < 0.45 ? ST.T.N.name : 'the city') + ' in ' + ST.year(p.aw); return oldJob(p); };
   // Where a circle meets, if this person's circle is meeting right now.
   ST.meetAt = (p, c, hour) => { const T = ST.T; if (!p.g || !T.G) return null; for (let i = 0; i < p.g.length; i++) { const g = T.G[p.g[i]]; if (g && !g.gone && X.meets(g, c, hour)) { const pl = X.gplace(g); if (pl >= 0) return { pl: pl, act: D.GROUPS[g.k].act, g: g.i }; } } return null; };
   ST.groupName = (g) => D.GROUPS[g.k].n.replace(/^./, (c) => c.toUpperCase());
@@ -354,6 +371,9 @@
     if (p.drink >= 2 && has('drinking')) add('Drinking hard', w.drinking);
     if (p.drink === 0 && has('sober')) add('Sober', w.sober);
     if (p.low && has('low')) add('A low stretch', w.low);
+    if (p.sp >= 0 && p.sep && has('sep')) add('Separated', w.sep);
+    if (p.sp >= 0 && P(p.sp).jail && P(p.sp).awEv && T.ei[P(p.sp).awEv]) add((P(p.sp).sex === 'm' ? 'Husband' : 'Wife') + ' in jail', P(p.sp).awEv);
+    p.pa.forEach((id) => { const o = id >= 0 ? P(id) : null; if (o && o.jail && !o.d && o.awEv && T.ei[o.awEv] && (T.day - p.b) / 365.25 < 25) add((o.sex === 'm' ? 'Father' : 'Mother') + ' in jail', o.awEv); });
     if (p.sp >= 0 && has('cold')) add('A marriage gone cold', w.cold);
     if (p.sp < 0 && has('divorce')) add('Divorced', w.divorce);
     if (has('guilt')) add('Carries guilt', w.guilt);

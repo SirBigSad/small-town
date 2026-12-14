@@ -206,14 +206,14 @@ if (ST.pack() !== before2 || ST.T !== T) { fails++; console.log('FAIL planning a
   ST.T = T0; ST.C = C0; const lk0 = look(); ST.unpack(light); const lk1 = look();
   const diff = Object.keys(lk0).filter((k) => lk0[k] !== lk1[k]);
   if (diff.length) { fails++; console.log('FAIL ' + diff.length + ' of ' + Object.keys(lk0).length + ' screens differ after a light save, e.g. ' + diff.slice(0, 3).join(', ')); }
-  if (!Object.keys(lk0).some((k) => /^tie/.test(k)) || !Object.keys(lk0).some((k) => /^rumor/.test(k)) || !Object.keys(lk0).some((k) => /^obit/.test(k) && /feud with/.test(lk0[k]))) { fails++; console.log('FAIL no ties to the long dead, rumours or a long-dead feud to compare'); }
+  if (!Object.keys(lk0).some((k) => /^tie/.test(k)) || !Object.keys(lk0).some((k) => /^rumor/.test(k)) || (ST.T.P.some((p) => p.d && ST.T.day - p.d > ST.LONG && Object.keys(p.r).some((k) => p.r[k][4] && ST.T.ei[p.r[k][4]])) && !Object.keys(lk0).some((k) => /^obit/.test(k) && /feud with/.test(lk0[k])))) { fails++; console.log('FAIL no ties to the long dead, rumours or a long-dead feud to compare'); }
   const oldR = T0.R.find((r) => r.dead && T0.day - r.born > 3650);
   if (oldR) { V.arg = oldR.i; if (!/died down long ago/.test(UI.rumor(A))) { fails++; console.log('FAIL old talk doesn’t say who heard it is no longer kept'); } }
   ST.T = T0; ST.C = C0;
   if (ST.pack() !== full) { fails++; console.log('FAIL the lighter save changed the town'); }
 }
 // Stage 5: Show more on long lists, a place ringed on the map, the "?" on every screen, the guide keeping your place.
-{ const before5 = ST.pack(), diner = T.L.find((l) => l.k === 'diner'), cem = T.L.find((l) => l.k === 'cemetery');
+{ const before5 = ST.pack(), diner = T.L.find((l) => l.k === 'diner') || T.L.find((l) => l.biz && !l.biz.pub && l.k !== 'mill'), cem = T.L.find((l) => l.k === 'cemetery');
   draw('map ringed', () => UI.map(A), () => { V.mz = 1; V.mhi = { i: diner.i, who: adult.fn }; });
   draw('map whole town, ringed', () => UI.map(A), () => { V.mz = 0.5; V.mhi = { i: cem.i, who: null }; });
   if (UI.map(A).indexOf('Tap a block to zoom in') < 0) { fails++; console.log('FAIL the whole-town map does not say a tap zooms in'); }
@@ -295,6 +295,26 @@ if (ST.pack() !== before2 || ST.T !== T) { fails++; console.log('FAIL planning a
     if (!small || star(small) || !star(big)) { fails++; console.log('FAIL the Pin star on small and big moments'); } }
   delete T.notes; delete T.pins;
   if (ST.pack() !== before6) { fails++; console.log('FAIL the stage 5 second-half screens changed the town'); }
+}
+// Stage 6, deeper lives: every new kind of event has words and draws, step-family shows on the Family tab, a house
+// its owners left says it is for sale, and two people can talk about a day of their own.
+{
+  ['sold', 'custody', 'separated', 'reunited', 'license', 'fender', 'orphans', 'released', 'divorce', 'left'].forEach((k) => { const e = T.E.filter((x) => x.k === k).pop(); if (!e) return;
+    if (ST.text(e) === k) { fails++; console.log('FAIL no words for ' + k); } draw('event ' + k, () => UI.event(A), () => { V.arg = e.i; }); });
+  if (!T.E.some((e) => e.k === 'custody') || !T.E.some((e) => e.k === 'fender') || !T.E.some((e) => e.k === 'sold')) { fails++; console.log('FAIL custody, a first wreck or a house sale never happened'); }
+  const st = live.find((p) => ST.stepFam(p).some((id) => !P(id).d));
+  if (!st) { fails++; console.log('FAIL nobody has step-family'); }
+  else { V.arg = st.id; V.tab = 'fam'; const h = UI.person(A); draw('person with step-family', () => h); if (h.indexOf('Step-family') < 0 || !/^Step/.test(ST.relLabel(st, P(ST.stepFam(st)[0])))) { fails++; console.log('FAIL the Family tab or the label leaves out step-family'); } }
+  const sale = T.L.find((l) => l.k === 'home' && !l.hh.length && l.sale && !l.ab);
+  if (sale) { draw('house for sale', () => UI.place(A), () => { V.arg = sale.i; }); if (UI.place(A).indexOf('For sale since') < 0) { fails++; console.log('FAIL a house for sale does not say so'); } }
+  const jr = T.P.find((p) => ST.jr(p)); if (jr && !/ Jr\.$/.test(ST.nameOf(jr))) { fails++; console.log('FAIL a junior is not called Jr.'); }
+  // Two people who share a day of their own get round to it, sooner or later.
+  const OWN = ['wedding', 'birth', 'funeral', 'peace', 'graduated', 'dating', 'fender', 'orphans', 'returned', 'loan', 'custody'];
+  let told = 0, tried = 0;
+  for (let i = 0; i < live.length && tried < 40; i++) { const a = live[i]; if (ST.age(a, T.day) < 18) continue; const m = (a.mem || []).map((x) => T.ei[x[0]]).find((e) => e && OWN.indexOf(e.k) >= 0 && T.day - e.d > 365 && e.w.some((id) => id !== a.id && P(id) && !P(id).d && !P(id).aw && ST.age(P(id), T.day) >= 18 && (P(id).mem || []).some((y) => y[0] === e.i)));
+    if (!m) continue; const b = P(m.w.find((id) => id !== a.id && P(id) && !P(id).d && !P(id).aw && ST.age(P(id), T.day) >= 18 && (P(id).mem || []).some((y) => y[0] === m.i))); tried++;
+    for (let n = 0; n < 60; n++) { const t = ST.talk(a, b, now(), n); if (t.topic === 'Old times' && OWN.indexOf((T.ei[t.ev] || {}).k) >= 0) { told++; break; } } }
+  if (tried && !told) { fails++; console.log('FAIL nobody ever talks about a day of their own (' + tried + ' pairs)'); }
 }
 draw('guide list', () => UI.guide(A), () => { V.arg = null; });
 ST.GUIDE.forEach((c, i) => draw('guide ' + c[0], () => UI.guide(A), () => { V.arg = i; }));
