@@ -561,7 +561,7 @@
     const q = S.quiet || ST.TIME.QUIET[0];
     h += '<div class="seg five">' + ST.TIME.QUIET.map((x, i) => btn('quiet', i, x[0] === q[0] && x[1] === q[1] ? 'on' : '', qLabel(x))).join('') + '</div>';
     h += '<p class="hint">' + (q[0] < 0 ? 'Alerts come whenever things happen, day or night.' : 'Anything due between ' + ST.clock(q[0]) + ' and ' + ST.clock(q[1]) + ' waits, and comes together in one alert at ' + ST.clock(q[1], 30) + '.') + '</p>';
-    h += shead('On the home screen') + '<p class="hint">Small Town has a home-screen widget with the town’s date, weather and latest headline. Touch and hold an empty spot on the home screen, choose Widgets, then find Small Town. It keeps up with the town while the app is closed. If it asks you to open the app, open Small Town and leave it again.</p>';
+    h += shead('On the home screen') + '<p class="hint">Small Town has a home-screen widget with the town’s date, weather and latest headline. Touch and hold an empty spot on the home screen, choose Widgets, then find Small Town. It shows the town as it was when you last left the app, keeps up for about three days after that, then asks you to open the app.</p>';
     return h;
   };
   const settings1 = UI.settings;
