@@ -18,7 +18,7 @@ Plain JavaScript in an Android WebView. No npm, no build step for the web part. 
 (function (ST) { ... })(typeof window !== 'undefined' ? (window.ST = window.ST || {}) : (global.ST = global.ST || {}));
 ```
 
-Script order (see `src/index.html`): palettes, data, sim1, sim2, sim3, sim4, view, view2, screens, screens2, screens3, app.
+Script order (see `src/index.html`): palettes, data, sim1, sim2, sim3, sim4, view, view2, screens, screens2, screens3, time, app. `src/first.js` (a worker) loads data, sim1 to sim4, view, view2 and time.
 
 | File | What it holds |
 | --- | --- |
@@ -30,6 +30,7 @@ Script order (see `src/index.html`): palettes, data, sim1, sim2, sim3, sim4, vie
 | `src/view.js`, `src/view2.js` | Turning the simulation into words: `ST.text`, digest, relationship stories, talk, diaries |
 | `src/screens.js`, `src/screens2.js` | Screens (`ST.UI.*`). screens2 adds the cards and screens for the sim4 layers |
 | `src/screens3.js` | The in-app guide (`ST.GUIDE`, 25 chapters) and the one-time "New here?" card |
+| `src/time.js` | `ST.TIME`: running a copy of the town ahead without touching the real one (`peek`), planning alerts, the morning paper and the widget (`plan`), What if?, the almanac, the biggest moment of a stretch |
 | `src/app.js` | Settings `S`, view state `V`, the clock, the wheel, saving, the `ACT` map of every button action, alerts |
 | `src/style.css`, `src/palettes.js` | Orbit look; palettes copied from `SirBigSad/orbit-weather` |
 | `android/` | Thin shell: `MainActivity.java` (the `Native` bridge), `AlertReceiver.java` (alerts and the morning paper), `TownWidget.java` (home-screen widget, `res/layout/widget.xml`), manifest, gradle |

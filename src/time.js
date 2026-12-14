@@ -90,8 +90,9 @@
     const atOf = (d, h) => t0 + ((d - day0) * 1440 + h * 60 - min0) / away * 60000, end = t0 + 3 * 86400000;
     const dayAt = (at) => day0 + Math.floor((min0 + (at - t0) / 60000 * away) / 1440);
     const out = { alerts: [], papers: [], frames: [] }, raw = [], news = [];
-    const days = o.paused ? 0 : Math.min(90, Math.ceil(3 * away));
     const want = { alerts: o.alerts && !o.paused && (fol.length || !(o.off || {}).town), paper: o.paper != null && !o.paused, frames: !!o.frames };
+    // still: only the widget's moment of leaving is wanted (no widget is on the home screen yet), so nothing is run ahead.
+    const days = o.paused || (o.still && !want.alerts && !want.paper) ? 0 : Math.min(90, Math.ceil(3 * away));
     if (!want.alerts && !want.paper && !want.frames) return out;
     // What the paper and the widget can print, with when it happens in real time.
     const note = (e, at) => { if (e.m >= 2 && ST.printable(e)) news.push({ at: at, i: e.i, d: e.d, m: e.m, mine: has(e, fol), text: ST.text(e) }); };
@@ -172,7 +173,7 @@
     if (!p) return '';
     if (p.d) return 'Died in ' + ST.MON[ST.ymd(p.d).m] + ' ' + ST.year(p.d);
     if (p.jail) return 'In jail';
-    if (p.aw) return p.aw > d0 ? 'Moved away' + (p.awWhy ? ', ' + p.awWhy : '') : 'Away';
+    if (p.aw) return p.aw >= d0 ? 'Moved away' + (p.awWhy ? ', ' + p.awWhy : '') : 'Away';
     const sp = p.sp >= 0 ? ST.P(p.sp) : null, parts = [];
     if (sp) parts.push((p.ms > d0 ? 'Newly married to ' : 'Married to ') + sp.fn);
     else if (p.ms && p.ms > d0) parts.push('Divorced');

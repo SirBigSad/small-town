@@ -51,10 +51,11 @@ public class TownWidget extends AppWidgetProvider {
             int[] ids = m.getAppWidgetIds(new ComponentName(c, TownWidget.class));
             if (ids == null || ids.length == 0) return;
             String json = c.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString("data", "");
-            String name = "Small Town", date = "No town yet", wx = "", head = "Open Small Town to found a town.";
+            String name = "Small Town", date = "", wx = "", head = "Open Small Town once to start the widget.";
             long now = System.currentTimeMillis(), next = 0;
-            if (json != null && !json.isEmpty()) {
-                JSONObject o = new JSONObject(json);
+            JSONObject o = json != null && !json.isEmpty() ? new JSONObject(json) : null;
+            if (o != null && o.optBoolean("none", false)) { date = "No town yet"; head = "Open Small Town to found a town."; o = null; }
+            if (o != null) {
                 name = o.optString("name", name);
                 head = ""; date = "";
                 JSONArray f = o.optJSONArray("frames");

@@ -247,7 +247,7 @@
 
   // The map's slider: earlier today. It only reaches back to midnight, and only while time moves at a readable pace.
   UI.scrubAt = (A) => { const s = A.V.scrub, n = A.now(); return s && s.day === n.day && s.hour < n.hour && !(A.fast && A.fast()) ? { day: s.day, hour: s.hour, min: 0 } : null; };
-  UI.mapA = (A) => { const at = UI.scrubAt(A); return at ? Object.assign({}, A, { now: () => at, mapLine: (n) => 'Map · ' + ST.clock(n.hour, 0) + ' today' }) : A; };
+  UI.mapA = (A) => { const at = UI.scrubAt(A); return at ? Object.assign({}, A, { scrub: at, now: () => at, mapLine: (n) => 'Map · ' + ST.clock(n.hour, 0) + ' today' }) : A; };
   const map0 = UI.map;
   UI.map = (A) => {
     const at = UI.scrubAt(A), n = A.now(), html = map0(UI.mapA(A));
@@ -301,7 +301,7 @@
     const q = S.quiet || ST.TIME.QUIET[0];
     h += '<div class="seg five">' + ST.TIME.QUIET.map((x, i) => btn('quiet', i, x[0] === q[0] && x[1] === q[1] ? 'on' : '', qLabel(x))).join('') + '</div>';
     h += '<p class="hint">' + (q[0] < 0 ? 'Alerts come whenever things happen, day or night.' : 'Anything due between ' + ST.clock(q[0]) + ' and ' + ST.clock(q[1]) + ' waits, and comes together in one alert at ' + ST.clock(q[1], 30) + '.') + '</p>';
-    h += shead('On the home screen') + '<p class="hint">Small Town has a home-screen widget with the town’s date, weather and latest headline. Touch and hold an empty spot on the home screen, choose Widgets, then find Small Town. It keeps up with the town while the app is closed.</p>';
+    h += shead('On the home screen') + '<p class="hint">Small Town has a home-screen widget with the town’s date, weather and latest headline. Touch and hold an empty spot on the home screen, choose Widgets, then find Small Town. It keeps up with the town while the app is closed. If it asks you to open the app, open Small Town and leave it again.</p>';
     return h;
   };
   const settings1 = UI.settings;

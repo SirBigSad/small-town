@@ -109,6 +109,11 @@ const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) fails++
   ok(await ev(() => ST.APP.S.aoff.crime === 1 && /If you left now/i.test(document.querySelector('#screen').innerText)), 'the Alerts screen switches kinds of alert off and says what would come');
   await act('aoff', 'crime'); await act('paperat', 'off');
   await ev(() => { Native.wc = '0'; ST.APP.S.alerts = false; });
+  // With no widget on the home screen yet, leaving still keeps the widget's data, so one added later shows the town.
+  await ev(() => { ST.APP.S.paper = null; Native.wid = null; window.__hidden = true; document.dispatchEvent(new Event('visibilitychange')); });
+  ok(await ev(() => { const w = JSON.parse(Native.wid || '{}'); return w.name === ST.T.name && w.frames && w.frames.length >= 1 && !!w.frames[0].date; }), 'leaving keeps the widget’s data even before a widget is added');
+  await ev(() => { window.__hidden = false; document.dispatchEvent(new Event('visibilitychange')); });
+  await pg.waitForFunction(() => !ST.APP.V.busy, null, { timeout: 60000 });
   await act('wheel', 'town');
 
   // The almanac and What if? look ahead on a copy: the town itself is untouched.
@@ -129,6 +134,13 @@ const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) fails++
   await act('wheel', 'map');
   await ev(() => { const s = document.querySelector('#scrub'); s.value = 8; s.dispatchEvent(new Event('input', { bubbles: true })); s.dispatchEvent(new Event('change', { bubbles: true })); });
   ok(await ev(() => /8:00 am/.test(document.querySelector('#clock').textContent) && !!document.querySelector('[data-act="scrubnow"]')), 'the map slider shows the map at 8 am');
+  // A building's sheet on the scrubbed map: who was there at that hour, and no Listen in (that is only for now).
+  const homeAt8 = await ev(() => { const n = { day: ST.T.day, hour: 8, min: 0 }, snap = ST.snapshot(n); const l = ST.T.L.find((x) => (snap.at[x.i] || []).length >= 2); return l ? l.i : -1; });
+  if (homeAt8 >= 0) {
+    await act('place', String(homeAt8));
+    ok(await ev(() => { const t = document.querySelector('#sheet').innerText; return /Here at 8:00 am/i.test(t) && !/Here now/i.test(t) && !document.querySelector('#sheet [data-act="listenpl"]'); }), 'the scrubbed map’s place sheet says who was there at 8 am, with no Listen in');
+    await act('closesheet');
+  }
   await act('scrubnow');
   ok(await ev(() => /3:00 pm/.test(document.querySelector('#clock').textContent)), 'and Now goes back to the present');
   await ev(() => { ST.APP.S.paused = false; });
@@ -172,10 +184,11 @@ const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) fails++
 
   // Rewind uses the kept copy, so it is exactly the first day.
   const firstDay = await ev(() => JSON.parse(Native.files.first).day);
-  await ev(() => { for (let i = 0; i < 30; i++) ST.stepDay(); });
+  await ev(() => { for (let i = 0; i < 30; i++) ST.stepDay(); ST.APP.lapse.cur = { i: 5, d: ST.T.day, m: 4, text: 'Old news' }; ST.APP.lapse.past = [ST.APP.lapse.cur]; });
   await act('reset2', 'rewind');
   await pg.waitForFunction(() => ST.APP.V.screen === 'town' && !ST.APP.V.busy, null, { timeout: 180000 });
   ok(await ev((d) => ST.T.day === d, firstDay), 'Rewind goes back to the first day');
+  ok(await ev(() => !ST.APP.lapse.cur && !ST.APP.lapse.past.length && !ST.APP.lapse.q.length), 'and the time-lapse forgets the old town’s headlines');
   const same = await ev(() => { const a = JSON.parse(ST.pack()), b = JSON.parse(Native.files.first); delete a.app; delete a.min; delete b.min; delete a.heard; return JSON.stringify(a) === JSON.stringify(b); });
   ok(same, 'and the town is exactly the kept copy');
 

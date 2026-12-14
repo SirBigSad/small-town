@@ -219,7 +219,7 @@ body.lefty .maplegend { left: auto; right: 16px; }
 .gnav { display: flex; gap: 8px; margin-top: 8px; width: 100%; }
 .gnav .wide { flex: 1; min-width: 0; padding: 0 12px; font-size: 13px; text-align: center; }
 /* Time: big moments while years go by, the time-lapse, What if?, the map's slider */
-#fline .lbl { display: block; margin-bottom: 2px; }
+#fline .lbl { display: block; margin-bottom: 2px; text-transform: none; font-size: 12px; letter-spacing: .3px; }
 .fm { display: block; margin-top: 6px; } .fm.new { animation: rise .5s; color: var(--acctext); }
 .lhead { text-align: left; animation: rise .4s; }
 .vs { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr) minmax(0, 1fr); gap: 8px; padding: 7px 0; font-size: 13px; color: var(--soft); border-bottom: 1px solid var(--ring); }

@@ -237,7 +237,7 @@
     awake(false);
     T.min = d.getHours() * 60 + d.getMinutes();
     V.busy = false; S.lastReal = Date.now(); S.seen = null; S.paused = false; V.away = null; V.awayRead = false; V.brokenSave = false; lastTick = Date.now();
-    ['pq', 'q', 'pf', 'ps', 'mf', 'mz', 'mzBack', 'mapScroll', 'pr', 'range', 'more', 'talk', 'wi', 'scrub', 'plan'].forEach((k) => { V[k] = null; }); V.mapReset = 1; S.clk = 0; alm = null;
+    ['pq', 'q', 'pf', 'ps', 'mf', 'mz', 'mzBack', 'mapScroll', 'pr', 'range', 'more', 'talk', 'wi', 'scrub', 'plan'].forEach((k) => { V[k] = null; }); V.mapReset = 1; S.clk = 0; alm = null; lapseClear();
     saveSettings(); saveTown(); haptic('heavy'); tab('town'); toast(msg);
   }
   // Found a town. With a seed and a start day, the same town comes out again exactly as it first was.
@@ -311,7 +311,7 @@
     const fol = (T.follow || []).filter((id) => ST.here(ST.P(id)));
     const hit = (e) => (fol.length ? e.m >= 3 && e.w.some((id) => fol.indexOf(id) >= 0) : e.m >= 4) && (fol.length || ST.printable(e));
     closeSheet();
-    if (big) { const e = T.E.find((x) => x.d === T.day && x.h * 60 > T.min && hit(x)); if (e) { T.min = e.h * 60 + 1; unsaved = true; anchor(); saveSettings(); go('event', e.i); return; } }
+    if (big) { const e = T.E.filter((x) => x.d === T.day && x.h * 60 > T.min && hit(x)).reduce((a, x) => (!a || x.h < a.h ? x : a), null); if (e) { T.min = e.h * 60 + 1; unsaved = true; anchor(); saveSettings(); go('event', e.i); return; } }
     clearAlerts(); awake(true); momentsReset(T);
     V.busy = true; V.stop = false; V.screen = 'founding'; V.fyear = ST.ymd(T.day).y; V.fpct = 0;
     V.feye = big ? 'Looking ahead' : 'Skipping ahead ' + (years === 1 ? 'a year' : years + ' years');
@@ -345,6 +345,8 @@
   // The town runs at a few days to a season a second while big headlines come and go, each for a couple of seconds.
   const LP = A.lapse = { on: false, cur: null, past: [], q: [] };
   function lapseStart() { if (!ST.T || V.busy) return; Object.assign(LP, { on: true, last: Date.now(), acc: 0, q: [], at: 0, from: ST.T.eid - 1 }); awake(true); draw(false); lapseLoop(); }
+  // A town replaced (rewound, refounded or new): the old town's headlines go with it.
+  function lapseClear() { LP.on = false; LP.cur = null; LP.past = []; LP.q = []; }
   function lapseStop() { if (!LP.on) return; LP.on = false; awake(false); anchor(); saveSettings(); saveTown(); if (V.screen === 'lapse') draw(false); }
   function lapseLoop() {
     if (!LP.on) return;
@@ -489,7 +491,7 @@
     rename: () => { const v = ($('#tname').value || '').trim(); if (v.length < 2) { toast('Give the town a name first.'); return; } const old = ST.T.name, w0 = old.split(' ')[0], w1 = v.split(' ')[0]; ST.T.L.forEach((l) => { if (l.n === old + ' School') l.n = v + ' School'; else if (l.n === w0 + ' Mill') l.n = w1 + ' Mill'; }); ST.T.name = v; unsaved = true; saveTown(); toast('The town is now called ' + v + '.'); draw(false); },
     sharepaper: () => { const n = now(), evs = ST.news(n.day - 6, n.day, n, 2).slice(0, 10); const text = 'The ' + ST.T.name.split(' ')[0] + ' Ledger, ' + ST.dateStr(n.day) + '\n\n' + (evs.length ? evs.map((e) => '• ' + ST.text(e)).join('\n') : 'A quiet week.'); try { if (window.Native && Native.share) Native.share(text); else if (navigator.share) navigator.share({ text: text }); else toast('Sharing isn’t available here.'); } catch (e) { toast('Sharing isn’t available here.'); } },
     newtown: () => openSheet('<h2>Start a new town?</h2><p class="ctext">' + esc(ST.T.name) + ' and everyone in it will be gone for good. This can’t be undone.</p><button type="button" class="wide danger" data-act="newtown2">Yes, start over</button><button type="button" class="wide" data-act="closesheet">Keep ' + esc(ST.T.name) + '</button>'),
-    newtown2: () => { closeSheet(); if (ST.T) { saveTown(); V.oldName = ST.T.name; } S.clk = null; clearAlerts(); widgetClear(); ST.T = null; V.stack = []; V.screen = 'welcome'; V.away = null; V.awayRead = false; themeKey = ''; draw(true); },
+    newtown2: () => { closeSheet(); if (ST.T) { saveTown(); V.oldName = ST.T.name; } S.clk = null; clearAlerts(); widgetClear(); lapseClear(); ST.T = null; V.stack = []; V.screen = 'welcome'; V.away = null; V.awayRead = false; themeKey = ''; draw(true); },
     keepold: () => { if (loadTown() !== 'ok') { V.oldName = null; draw(true); return; } syncClock(); V.oldName = null; V.screen = 'town'; themeKey = ''; catchUp(() => draw(true)); },
     found: () => { const v = ($('#tname').value || '').trim() || 'Harlow Creek'; haptic('click'); V.oldName = null; found(v); },
     closesheet: () => closeSheet(),
@@ -535,14 +537,16 @@
   // so running a copy forward shows exactly what catching up will find. Those moments become phone alerts.
   function planAlerts() {
     if (!window.Native || !Native.schedule) return;
-    const r = A.plan(Date.now(), widgets() > 0);
+    // The widget's data is always kept, so a widget added after leaving shows the town at once.
+    // With no widget on the home screen yet, that is only the moment of leaving, unless alerts run the town ahead anyway.
+    const w = !!Native.widget, still = w && widgets() === 0, r = A.plan(Date.now(), w, still);
     try { Native.schedule(JSON.stringify(r.alerts.concat(r.papers))); } catch (e) { /* older shell */ }
-    if (widgets() > 0) try { Native.widget(JSON.stringify({ name: ST.T.name, until: Date.now() + (S.paused ? 365 : 3) * 86400000, frames: r.frames })); } catch (e) { /* older shell */ }
+    if (w) try { Native.widget(JSON.stringify({ name: ST.T.name, until: Date.now() + (S.paused ? 365 * 86400000 : still && r.frames.length < 2 ? 12 * 3600000 : 3 * 86400000), frames: r.frames })); } catch (e) { /* older shell */ }
   }
   // How many Small Town widgets are on the home screen (none in older versions of the app).
   const widgets = () => { try { return window.Native && Native.widgetCount ? +Native.widgetCount() || 0 : 0; } catch (e) { return 0; } };
   // What the phone will be told if the app is closed at real time `t0`: alerts, the morning papers and the widget's moments.
-  A.plan = (t0, frames) => ST.TIME.plan({ t0: t0, away: S.away, paused: S.paused, alerts: !!S.alerts, off: S.aoff || {}, quiet: S.quiet || ST.TIME.QUIET[0], paper: S.paper != null ? S.paper : null, frames: !!frames });
+  A.plan = (t0, frames, still) => ST.TIME.plan({ t0: t0, still: !!still, away: S.away, paused: S.paused, alerts: !!S.alerts, off: S.aoff || {}, quiet: S.quiet || ST.TIME.QUIET[0], paper: S.paper != null ? S.paper : null, frames: !!frames });
   // A tapped alert opens what it was about, once the town has caught up to it: 'e:<event>:<day>', 'p:<person>', 'paper' or 'town'.
   function opened() {
     let o = ''; try { if (window.Native && Native.takeOpen) o = Native.takeOpen() || ''; } catch (e) { /* older shell */ }
@@ -555,7 +559,7 @@
   }
   A.opened = () => opened();
   // The widget, when there is no town to show.
-  function widgetClear() { try { if (window.Native && Native.widget && widgets() > 0) Native.widget(''); } catch (e) { /* older shell */ } }
+  function widgetClear() { try { if (window.Native && Native.widget) Native.widget('{"none":true}'); } catch (e) { /* older shell */ } }
   function leaving() {
     if (!ST.T || V.busy) return;
     if (LP.on) { LP.on = false; awake(false); }
