@@ -139,7 +139,7 @@
   }
   // What is hurting a business right now. The resolution against the bypass is not the bypass, a permit is not a store,
   // and a drought only counts the year it happened and the year after.
-  const hardCause = (pl) => { const T = ST.T, F = T.flags; return [T.econ.rec || -1, F.bypassOpen && ['diner', 'garage', 'motel', 'cafe', 'bar'].indexOf(pl.k) >= 0 ? F.bypassOpen : -1, F.dollarOpen && ['grocery', 'hardware', 'thrift', 'pharmacy'].indexOf(pl.k) >= 0 && T.L.some((l) => l.k === 'dollar' && l.biz && !l.biz.closed) ? F.dollarOpen : -1, F.millClosed || -1, T.droughtEv && pl.k === 'farm' && T.droughtY >= ST.C.y - 1 ? T.droughtEv : -1]; };
+  const hardCause = (pl) => { const T = ST.T, F = T.flags; return [T.econ.rec || -1, F.bypassOpen && ['diner', 'garage', 'motel', 'cafe', 'bar'].indexOf(pl.k) >= 0 ? F.bypassOpen : -1, F.dollarOpen && ['grocery', 'hardware', 'thrift', 'pharmacy'].indexOf(pl.k) >= 0 && T.L.some((l) => l.k === 'dollar' && l.biz && !l.biz.closed) ? F.dollarOpen : -1, F.millClosed || -1, T.droughtEv && pl.k === 'farm' && T.droughtY >= ST.C.y - 1 ? T.droughtEv : -1, T.war && (T.war.a === pl.i || T.war.b === pl.i) ? T.war.ev : -1]; };
   const KTRADE = 1.03;
   function businesses() {
     const T = ST.T, C = ST.C, pop = T.live.length, count = {};
@@ -528,15 +528,17 @@
     const s = T.team[C.y] = T.team[C.y] || { w: 0, l: 0, g: 0 };
     if (boys.length < 11 && !s.co) { s.co = T.coop = T.coop || pick(D.RIVALS.slice(1)); ev('moment', [], { m: 1, p: sch.i, h: 16, x: { t: 'Only ' + boys.length + (boys.length === 1 ? ' boy' : ' boys') + ' came out for football, so the school is playing as one team with ' + s.co + ' this fall.', c: 'school' }, c: [lastGrad()] }); }
     const coach = sch.biz.staff.map(P).find((p) => p.job.role === 'coach');
-    const str = Math.min(14, boys.length + (s.co ? 8 : 0)) * 3.2 + (coach ? coach.t[TR.wit] / 5 + Math.min(10, (C.day - coach.job.since) / 500) : 0) + (s.luck = s.luck != null ? s.luck : rnd() * 26);
+    const str = Math.min(14, boys.length + (s.co ? 8 : 0)) * 3.2 + Math.min(6, Math.max(0, boys.length - 14)) * 0.6 + (coach ? coach.t[TR.wit] / 5 + Math.min(10, (C.day - coach.job.since) / 500) : 0) + (s.luck = s.luck != null ? s.luck : rnd() * 26);
     const big = C.m === 9 && C.d > 24 && T.N, rv = big ? ST.X.rival(s, str) : null;
     const opp = big ? T.N.name : pick(D.RIVALS.slice(1).filter((x) => x !== s.co)), ostr = 34 + rnd() * 44, win = rv ? rv.win : str + rnd() * 24 > ostr + 12;
     const us = win ? 14 + ri(4) * 7 + ri(2) * 3 : ri(4) * 7, them = win ? Math.max(0, us - 3 - ri(3) * 7) : us + 3 + ri(3) * 7;
     s.g++; if (win) s.w++; else s.l++;
     const star = boys.length ? boys.sort((a, b) => ST.hash(a.id, C.y, 3) - ST.hash(b.id, C.y, 3))[0] : null;
     // The Milford game is told once, as the rivalry.
-    if (!rv) ev('game', star ? [star.id] : [], { m: 1, p: sch.i, h: 21, x: { opp: opp, us: us, them: Math.max(0, them), home: s.g % 2 } });
-    else ev('rivalry', star ? [star.id] : [], { m: rv.broke ? 3 : Math.abs(T.N.rec.st) >= 3 ? 2 : 1, p: sch.i, h: 22, x: { win: win ? 1 : 0, us: us, them: Math.max(0, them), st: T.N.rec.st, broke: rv.broke, n: T.N.name }, f: win ? 2 : -1 });
+    const ge = !rv ? ev('game', star ? [star.id] : [], { m: 1, p: sch.i, h: 21, x: { opp: opp, us: us, them: Math.max(0, them), home: s.g % 2 } })
+    : ev('rivalry', star ? [star.id] : [], { m: rv.broke ? 3 : Math.abs(T.N.rec.st) >= 3 ? 2 : 1, p: sch.i, h: 22, x: { win: win ? 1 : 0, us: us, them: Math.max(0, them), st: T.N.rec.st, broke: rv.broke, n: T.N.name }, f: win ? 2 : -1 });
+    // Unbeaten after five games: the whole town starts driving to the away games.
+    if (win && s.w === 6 && !s.l && !s.run && boys.length >= 11) { s.run = ev('titlerun', star ? [star.id] : [], { m: 2, p: sch.i, h: 21, c: [ge], x: { w: s.w, n: boys.length, co: s.co ? 1 : 0 }, f: 2 }); T.live.forEach((id) => { const p = P(id); p.n[2] = Math.min(100, p.n[2] + 5); }); }
     if (s.g === 6 && C.students.length > 6) {
       const sen = C.students.map(P).filter((p) => age(p) >= 16.5), q = sen.filter((p) => p.sex === 'f').sort((a, b) => b.t[TR.soc] - a.t[TR.soc])[0], k = sen.filter((p) => p.sex === 'm').sort((a, b) => b.t[TR.soc] - a.t[TR.soc])[0];
       if (q && k) ev('homecoming', [q.id, k.id], { m: 1, p: sch.i, h: 20, f: 2 });
@@ -545,9 +547,36 @@
   function seasonEnd() {
     const T = ST.T, C = ST.C, s = T.team[C.y], sch = find('school'); if (!s || !s.g || s.done) return; s.done = 1;
     const e = ev('season', [], { m: s.w >= 7 || s.w === 0 ? 2 : 1, p: sch.i, x: { w: s.w, l: s.l } });
-    if (s.w >= 8 && ch(0.4)) {
-      const t = ev('title', C.students.map(P).filter((p) => p.sex === 'm' && age(p) >= 14.4).slice(0, 8).map((p) => p.id), { m: 4, c: [e], p: sch.i, x: { w: s.w, l: s.l }, f: 3 });
+    if (s.w >= 8 && ch(s.run ? 0.45 : 0.4)) {
+      const t = ev('title', C.students.map(P).filter((p) => p.sex === 'm' && age(p) >= 14.4).slice(0, 8).map((p) => p.id), { m: 4, c: [e, s.run], p: sch.i, x: { w: s.w, l: s.l }, f: 3 });
       T.live.map(P).forEach((p) => { ST.mem(p, t, 2); p.n[2] = Math.min(100, p.n[2] + 15); p.n[3] = Math.min(100, p.n[3] + 6); }); s.title = 1;
+    }
+  }
+  // Girls' basketball, January and February. A team starts once enough girls come out for it, plays eight Fridays,
+  // and in a good winter can win the state title.
+  function girls() {
+    const T = ST.T, C = ST.C, sch = find('school'); if (T.flags.schoolClosed || !sch || C.y < 1974) return;
+    const gs = C.students.map(P).filter((p) => p.sex === 'f' && age(p) >= 14.4);
+    let s = T.gt && T.gt.y === C.y ? T.gt : null;
+    if (!s) {
+      if (gs.length < 5) { if (T.gtSince && T.gtNo !== C.y) { T.gtNo = C.y; ev('moment', [], { m: 1, p: sch.i, h: 16, x: { t: 'Only ' + gs.length + (gs.length === 1 ? ' girl' : ' girls') + ' came out for basketball, so there is no girls’ team this winter.', c: 'school' } }); } return; }
+      s = T.gt = { y: C.y, w: 0, l: 0, g: 0, luck: rnd() * 26 };
+      if (!T.gtSince) { T.gtSince = C.y; const cap = ST.X.ranked(gs, (p) => p.t[TR.amb] + p.t[TR.soc] / 2, 20)[0]; T.gtEv = ev('gteam', [cap.id], { m: 2, p: sch.i, h: 18, x: { n: gs.length }, f: 2 }); }
+    }
+    if (s.g >= 8 || s.done) return;
+    const coach = sch.biz.staff.map(P).find((p) => p.job.role === 'coach');
+    const str = Math.min(10, gs.length) * 4.2 + (coach ? coach.t[TR.wit] / 6 : 0) + s.luck, win = str + rnd() * 24 > 34 + rnd() * 44 + 16;
+    const us = 34 + ri(30), them = win ? Math.max(18, us - 1 - ri(16)) : us + 1 + ri(16);
+    s.g++; if (win) s.w++; else s.l++;
+    const star = gs.slice().sort((a, b) => ST.hash(a.id, C.y, 5) - ST.hash(b.id, C.y, 5))[0];
+    ev('ggame', [star.id], { m: 1, p: sch.i, h: 20, x: { opp: s.g === 8 && T.N ? T.N.name : D.RIVALS[1 + Math.floor(ST.hash(C.day, 3, 1) * (D.RIVALS.length - 1))], us: us, them: them } });
+  }
+  function girlsEnd() {
+    const T = ST.T, C = ST.C, s = T.gt, sch = find('school'); if (!s || s.y !== C.y || !s.g || s.done || !sch) return; s.done = 1;
+    const e = ev('gseason', [], { m: s.w >= 7 || s.w === 0 ? 2 : 1, p: sch.i, x: { w: s.w, l: s.l }, c: [T.gtEv] });
+    if (s.w >= 7 && ch(0.35)) {
+      const t = ev('gtitle', C.students.map(P).filter((p) => p.sex === 'f' && age(p) >= 14.4).slice(0, 8).map((p) => p.id), { m: 4, c: [e], p: sch.i, x: { w: s.w, l: s.l }, f: 3 });
+      T.live.map(P).forEach((p) => { ST.mem(p, t, 2); p.n[2] = Math.min(100, p.n[2] + 12); }); s.title = 1;
     }
   }
   function calendar() {
@@ -556,6 +585,8 @@
     if (C.m === 8 && C.d === 1) { const s = find('school'); if (s && !T.flags.schoolClosed) s.biz.cap = clamp(Math.ceil(C.students.length / 20) + 3 - ((T.bud && T.bud.cl) || []).filter((k) => k === 'school').length, 3, 10); }
     if ((C.m === 8 || C.m === 9) && C.dow === 5 && C.d > 3) game();
     if (C.m === 10 && C.dow === 5 && C.d <= 7) seasonEnd();
+    if (C.m <= 1 && C.dow === 5) girls();
+    if (C.m === 2 && C.dow === 5 && C.d <= 7) girlsEnd();
     if (C.dow === 1 && C.d <= 7) meeting();
     if (C.y % 2 === 0) { if (C.m === 8 && C.d === 2) announce(); if (C.m === 10 && C.dow === 2 && C.d >= 2 && C.d <= 8) election(); }
     if (C.m === 6 && C.d === 4) {

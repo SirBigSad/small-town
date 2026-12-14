@@ -82,6 +82,25 @@
     tight: (e, F) => 'The ' + ST.LN(e.w[0]) + ' family counted the coffee can twice this month.' + (TIGHT[e.x.k] || ''),
     secondjob: (e, F) => F.p(e.w[0]) + ' took a second job, ' + e.x.w + ', to keep up with the bills.'
   });
+  // The second half of the town's stories: the fire department's old hands and new ones, price wars on Main St,
+  // farms that come back or sell their fields, a title run, and girls' basketball.
+  const town1 = (T) => T.name.split(' ')[0], label = (k) => (D.BIZ[k] ? D.BIZ[k].label : 'shop');
+  Object.assign(TXT, {
+    vfdretire: (e, F) => F.p(e.w[0]) + ' hung up the helmet after ' + e.x.yrs + (e.x.yrs === 1 ? ' year' : ' years') + ' with the fire department. ' + (e.w[1] != null ? F.p(e.w[1]) + ' gave ' + him(P(e.w[0])) + ' a send-off at the hall.' : 'The department gave ' + him(P(e.w[0])) + ' a send-off at the hall.'),
+    torch: (e, F) => F.p(e.w[0]) + ' handed ' + F.p(e.w[1]) + ' the helmet ' + he(P(e.w[0])) + ' wore for ' + e.x.yrs + ' years. ' + P(e.w[1]).fn + ' is the newest volunteer on the fire department.',
+    pancake: (e, F) => (e.x.n === 1 ? 'The fire department held its first pancake breakfast at the hall' : 'The fire department held its ' + ord(e.x.n) + ' pancake breakfast') + (e.w.length ? ', with ' + F.p(e.w[0]) + ' at the griddle' : '') + '. It raised $' + num(e.x.amt) + ' for new gear.',
+    rivalopen: (e, F, T) => F.p(e.w[0]) + ' opened a second ' + label(e.x.k) + ' on Main St' + (e.x.was ? ', in the old ' + e.x.was.replace(/^The /, '') + ' building' : '') + ', going up against ' + (e.x.old || 'the old one') + (e.w[1] != null && P(e.w[1]) ? ' and ' + F.p(e.w[1]) : '') + '.',
+    pricewar: (e) => 'Price war on Main St: ' + e.x.a + ' and ' + e.x.b + ' are both cutting prices' + (e.x.pct > 2 ? ', about ' + e.x.pct + '% under what they used to charge' : '') + '. People are shopping both.',
+    warover: (e, F) => (e.x.truce ? 'The price war between the two ' + label(e.x.k) + 's ended in a truce after ' + Math.round(e.x.mo / 12) + ' years. Prices are back where they were.' : 'The price war is over. ' + e.x.lost + ' closed after ' + (e.x.mo >= 24 ? Math.round(e.x.mo / 12) + ' years' : e.x.mo + ' months') + (e.w.length ? ', and ' + F.p(e.w[0]) + ' has the town to ' + (P(e.w[0]).sex === 'm' ? 'himself' : 'herself') + ' again.' : '.')),
+    farmback: (e, F, T) => F.p(e.w[0]) + ' put ' + (/ farm$/.test(e.x.was || '') ? 'the ' + e.x.was : pname(e, T)) + ' back into crops after ' + e.x.yrs + (e.x.yrs === 1 ? ' year' : ' years') + ' standing idle.',
+    farmsold: (e, F) => F.p(e.w[0]) + ' sold the fields of ' + (/ farm$/.test(e.x.was || '') ? 'the ' + e.x.was : 'the old farm') + ' to ' + F.p(e.w[1]) + ' for $' + num(e.x.amt) + '. The family keeps the house.' + (e.x.old ? ' Nobody there is young enough to work it anymore.' : ''),
+    titlerun: (e, F, T) => 'The football team is ' + e.x.w + ' and 0' + (e.x.co ? '' : ', with ' + e.x.n + ' boys on the bench') + '. People are driving to the away games.',
+    gteam: (e, F) => F.p(e.w[0]) + ' got the school to start a girls’ basketball team. ' + e.x.n + ' girls came out.',
+    ggame: (e, F, T) => 'The girls’ team ' + (e.x.us > e.x.them ? 'beat ' : 'lost to ') + e.x.opp + ', ' + e.x.us + ' to ' + e.x.them + '.',
+    gseason: (e) => 'The girls’ basketball team finished ' + e.x.w + ' and ' + e.x.l + '.',
+    gtitle: (e) => 'The girls’ basketball team won the state title, finishing ' + e.x.w + ' and ' + e.x.l + '.'
+  });
+  Object.assign(CAT, { vfdretire: 'town', torch: 'town', pancake: 'town', rivalopen: 'work', pricewar: 'money', warover: 'work', farmback: 'work', farmsold: 'money', titlerun: 'school', gteam: 'school', ggame: 'school', gseason: 'school', gtitle: 'school' });
   Object.assign(CAT, { shortweeks: 'work', fullweeks: 'work', millrumor: 'gossip', millfight: 'town', millnotice: 'work', millreprieve: 'work', leanyear: 'money', shoplocal: 'town', shophit: 'work', petition: 'town', staked: 'town', newhouse: 'town', tight: 'money', secondjob: 'money' });
   Object.assign(CAT, { expecting: 'family', low: 'loss', hurt: 'loss', unfit: 'work', fading: 'loss', wander: 'loss', will: 'family', heirloom: 'family', soldtruck: 'money', loan: 'money', repaid: 'money', unpaid: 'money', brokeword: 'trouble', groupnew: 'town', groupend: 'town', grouplead: 'town', dropped: 'gossip', saved: 'town', burglary: 'trouble', questioned: 'trouble', charged: 'trouble', verdict: 'trouble', cold: 'trouble', confess: 'trouble', dropout: 'school', honor: 'school', play: 'school', budget: 'money', cuts: 'money', newstreet: 'town', emptied: 'town', tradition: 'town', nplant: 'work', nplantopen: 'work', nnews: 'town', rivalry: 'school', llseason: 'school', cantata: 'town', visit: 'family', spent: 'town' });
 
@@ -98,6 +117,7 @@
   // A second legend of the same kind (another fire, another flood) gets its own telling, and a third names its year,
   // so no two legends share a quote.
   const LORE2 = {
+    gtitle: ['The girls won it with five players and no bench.', 'The girls won it in triple overtime on a Tuesday night.', 'The girls won it, and the bus driver cried all the way home.'],
     flood: ['The water stood in the school gym for a week.', 'Fish were caught in the bank lobby.', 'A catfish was found in the church font, and the pastor kept it.'],
     tornado: ['It skipped the Main St shops and flattened the barn behind them.', 'It pulled the nails out of a whole wall and left the pictures hanging.', 'It took the steeple bell and rang it all the way to the county line.'],
     title: ['They won it in the last minute.', 'They won it on a play the coach drew in the dirt.', 'They won it with eleven men and a broken scoreboard.'],
@@ -110,6 +130,7 @@
   };
   // A third and fourth of the same kind get tellings of their own too; past that, lines are mixed across the sets.
   const LORE3 = {
+    gtitle: ['The girls won it on the road, with half the town in the stands.', 'The girls won it after the lights went out and came back on.', 'The girls won it with the coach’s daughter at point guard and a broken nose.'],
     flood: ['The creek moved itself fifty feet and never moved back.', 'Coffins came up out of the low end of the cemetery.', 'The water took the bridge and left the toll sign standing.'],
     tornado: ['It ran straight down the tracks like it had a ticket.', 'It took every shingle off the Baptist side and not one off the Methodist.', 'It drove a straw clean through a fence post, and the post is in the library.'],
     title: ['They won it in the mud, and nobody could read the numbers.', 'They won it with the quarterback playing on a broken hand.', 'They won it after the other team’s bus broke down and they walked in.'],
@@ -121,6 +142,7 @@
     crash: ['It was the first real snow of the year.', 'They say the car was found a hundred feet from the road.', 'The tree it hit still has the bark off, and nothing grows on that side.']
   };
   const LORE4 = {
+    gtitle: ['The girls won it the year the gym roof leaked on the free-throw line.', 'The girls won it with a shot from half court.', 'The girls won it, and the trophy still sits in the diner window.'],
     flood: ['Sandbags lined Main St from the bank to the diner.', 'The high school roof was the only dry ground in town.', 'A man fished his own front porch out of Milford a week later.'],
     tornado: ['It came at suppertime and was gone before the dishes cooled.', 'It sucked the water out of the creek and dropped it on the fair.', 'It turned the water tower all the way around, and nobody could turn it back.'],
     title: ['They won it on a kick that hit both posts.', 'They won it in overtime, in the dark, by the light of the trucks.', 'They won it without the coach, who was home with the flu and listened on the radio.'],

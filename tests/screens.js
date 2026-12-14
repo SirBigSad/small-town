@@ -190,6 +190,10 @@ if (ST.pack() !== before2 || ST.T !== T) { fails++; console.log('FAIL planning a
   if (UI.settings(A).indexOf('data-arg="news"') < 0) { fails++; console.log('FAIL Settings has no What’s new'); }
   if (!/^## .+\n\n- /.test(ST.NEWS.text())) { fails++; console.log('FAIL the release notes'); }
   // A light save: the long dead drop only what the living use, and their pages draw.
+  // The comparison below needs someone long dead whose feud was never settled. Whether this seed has one is luck, so if
+  // it does not, one is given a feud dated to an old event they lived through.
+  { const ld = T.P.filter((p) => p.d && T.day - p.d > ST.LONG && Object.keys(p.r).some((k) => T.P[+k]));
+    if (ld.length && !ld.some((p) => /feud with/.test(ST.obit(p)))) { const p = ld[0], k = Object.keys(p.r).find((x) => T.P[+x]), e = T.E.find((x) => x.m >= 2 && x.d < p.d); if (e) p.r[k][4] = e.i; } }
   const light = ST.packLight(), full = ST.pack(), T0 = ST.T, C0 = ST.C;
   if (light.length >= full.length) { fails++; console.log('FAIL the lighter save is not lighter'); }
   const T2 = ST.unpack(light), old = T2.P.find((p) => p.d && T2.day - p.d > ST.LONG && p.sex && Object.keys(p.r).length);

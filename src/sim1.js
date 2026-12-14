@@ -88,6 +88,8 @@
   ST.firstName = (sex, bday, ln) => {
     const list = (sex === 'm' ? D.M : D.F)[ST.era(bday)], T = ST.T;
     for (let n = 0; n < 12; n++) { const fn = pick(list); if (!T.names[fn + ' ' + ln]) return fn; }
+    // A common surname can use up most of the list: take the first name still free before giving up.
+    const k = ri(list.length); for (let n = 0; n < list.length; n++) { const fn = list[(k + n) % list.length]; if (!T.names[fn + ' ' + ln]) return fn; }
     return pick(list);
   };
   ST.mkPerson = (o) => {

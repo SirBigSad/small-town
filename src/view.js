@@ -360,7 +360,7 @@
     for (let i = T.E.length - 1; i >= 0; i--) {
       const e = T.E[i]; if (e.d < now.day - 45) break; if (!ST.visible(e, now) || e.m < 3) continue;
       const fresh = 1 - (now.day - e.d) / 50, c = ST.cat(e);
-      const v = (({ loss: -3, trouble: -2, weather: -3 }[c]) || 0) + (({ layoffs: -4, millclosed: -9, closed: -2, title: 6, wedding: 2, millreopen: 7, expand: 3, opened: 2, peace: 2, rescue: 3, recession: -4, recovery: 3, schoolclosed: -6, election: 1, divorce: -1, left: -1, returned: 1, fundraiser: 2, shortweeks: -2, millnotice: -6, millreprieve: 6, leanyear: -2, bypasscancel: 4, shophit: -1, newstreet: 2 }[e.k]) || 0);
+      const v = (({ loss: -3, trouble: -2, weather: -3 }[c]) || 0) + (({ layoffs: -4, millclosed: -9, closed: -2, title: 6, wedding: 2, millreopen: 7, expand: 3, opened: 2, peace: 2, rescue: 3, recession: -4, recovery: 3, schoolclosed: -6, election: 1, divorce: -1, left: -1, returned: 1, fundraiser: 2, shortweeks: -2, millnotice: -6, millreprieve: 6, leanyear: -2, bypasscancel: 4, shophit: -1, newstreet: 2, gtitle: 5, farmback: 2, warover: -1 }[e.k]) || 0);
       s += v * fresh * (e.m - 1);
       if (Math.abs(v) * fresh * e.m > tv) { tv = Math.abs(v) * fresh * e.m; top = e; }
     }
@@ -507,7 +507,7 @@
       const e = recent, ct = ST.cat(e), inv = (p) => e.w.indexOf(p.id) >= 0 || e.w.some((id) => ST.kin(p, P(id)));
       out.topic = 'The news'; out.ev = e.i; flat = ct === 'loss' || ct === 'trouble' || ct === 'weather';
       A(opt(['You heard? ', 'Did you hear? ', '', 'Guess what. ', 'It was all over the diner. '], a.id, b.id, seed) + ST.text(e));
-      const good = ['wedding', 'title', 'opened', 'millreopen', 'millreprieve', 'fullweeks', 'bypasscancel', 'newstreet', 'promoted', 'election', 'peace', 'rescue', 'expand', 'tookover', 'returned'].indexOf(e.k) >= 0;
+      const good = ['wedding', 'title', 'gtitle', 'farmback', 'opened', 'millreopen', 'millreprieve', 'fullweeks', 'bypasscancel', 'newstreet', 'promoted', 'election', 'peace', 'rescue', 'expand', 'tookover', 'returned'].indexOf(e.k) >= 0;
       if (inv(b)) B(ct === 'loss' ? 'Don’t. Not today.' : good ? 'I know it. Best news this family’s had in a while.' : 'I was there. I don’t need it told back to me.');
       else if (e.k === 'death' || e.k === 'millaccident') B(opt(['I can’t get my head around it.' + (P(e.w[0]) && ST.aff(b, P(e.w[0])) > 10 ? ' I saw ' + him(P(e.w[0])) + ' last week.' : ''), 'That family has had enough.', 'Somebody should take a plate over.', 'I’ll be at the funeral. We all will.'], b.id, a.id, seed));
       else if (e.k === 'layoffs' || e.k === 'millclosed' || e.k === 'recession' || e.k === 'shortweeks' || e.k === 'millnotice' || e.k === 'leanyear') B(b.job && b.job.pl === T.millId ? 'I know. I’m waiting to see if my name’s next.' : opt(['When the mill sneezes, this whole town catches cold.', 'Those are families. Every one of them.'], b.id, a.id, seed));
@@ -584,7 +584,7 @@
     }
     // 4. old times: one of the big days they both lived through, a different one from one day to the next
     const sharedAll = (a.mem || []).map((m) => T.ei[m[0]]).filter((e) => e && e.m >= 4 && day - e.d > 1500 && (b.mem || []).some((m) => m[0] === e.i));
-    const WHAT = { flood: 'the flood', tornado: 'the tornado', title: 'the year we won it all', millclosed: 'the day the mill closed', layoffs: 'the big layoff', blizzard: 'the blizzard', fire: 'the fire', millaccident: 'the accident at the mill', crash: 'the wreck at Main and Church', schoolclosed: 'the school closing', killing: 'that night at the bar', millreopen: 'the day the mill opened back up', drought: 'that dry summer', bypasscancel: 'the year we stopped the bypass', millnotice: 'the summer of the notice on the mill gate', rivalry: 'the year we finally beat ' + (T.N ? T.N.name : 'Milford') };
+    const WHAT = { flood: 'the flood', tornado: 'the tornado', title: 'the year we won it all', millclosed: 'the day the mill closed', layoffs: 'the big layoff', blizzard: 'the blizzard', fire: 'the fire', millaccident: 'the accident at the mill', crash: 'the wreck at Main and Church', schoolclosed: 'the school closing', killing: 'that night at the bar', millreopen: 'the day the mill opened back up', drought: 'that dry summer', bypasscancel: 'the year we stopped the bypass', gtitle: 'the year the girls won state', millnotice: 'the summer of the notice on the mill gate', rivalry: 'the year we finally beat ' + (T.N ? T.N.name : 'Milford') };
     const sharedOk = sharedAll.filter((e) => WHAT[e.k]), shared = sharedOk.length ? pickOne(sharedOk, 11) : null;
     if (shared && ST.hash(a.id, b.id, seed + 4) < 0.5) {
       const yr = String(ST.year(shared.d)).slice(2), what = WHAT[shared.k], ct = ST.cat(shared);

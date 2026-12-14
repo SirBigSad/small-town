@@ -4,7 +4,7 @@
 //   node tests/many.js            40 towns, as in the cloud build
 //   node tests/many.js 200        more towns
 //   node tests/many.js --update   after a change that is meant to alter towns: write the new fingerprints
-['data', 'sim1', 'sim2', 'sim3', 'sim4', 'view', 'view2'].forEach((f) => require('../src/' + f + '.js'));
+['data', 'sim1', 'sim2', 'sim3', 'sim4', 'view', 'view2', 'audit'].forEach((f) => require('../src/' + f + '.js'));
 const ST = global.ST, fs = require('fs'), path = require('path'), crypto = require('crypto');
 const update = process.argv.includes('--update'), n = +(process.argv.find((a) => /^\d+$/.test(a)) || 40);
 const START = ST.realDay(2026, 11, 13), md5 = (s) => crypto.createHash('md5').update(s).digest('hex').slice(0, 12);
@@ -12,12 +12,21 @@ let fails = 0;
 const fail = (m) => { fails++; console.log('FAIL', m); };
 function found(seed) { const T = ST.newTown(seed, START); ST.coarse = true; try { ST.runTo(T.start - 1); } finally { ST.coarse = false; } return T; }
 
-// 1. Many towns: founding and two years of play must never throw.
+// 1. Many towns: founding and two years of play must never throw, and each town must still add up: everyone has a home,
+// marriages go both ways, jobs are on the books (the same self-check as the phone's Town health check), no two
+// people living here share a name (unless a baby was named for a grandparent), and Main St has one shop of each kind (two only during a price war).
+const sense = (T) => {
+  const out = ST.audit(T), seen = {};
+  T.live.forEach((id) => { const p = T.P[id], k = p.fn + ' ' + p.ln; if (p.after != null && p.after >= 0) return; if (seen[k]) out.push('two people named ' + k); seen[k] = 1; }); // a baby named for a grandparent shares the name on purpose
+  const kinds = {}; T.L.forEach((l) => { if (l.biz && !l.biz.pub && !l.biz.closed && l.k !== 'farm') kinds[l.k] = (kinds[l.k] || 0) + 1; });
+  Object.keys(kinds).forEach((k) => { if (kinds[k] > (T.war && T.war.k === k ? 2 : 1)) out.push(kinds[k] + ' shops of one kind: ' + k); });
+  return out;
+};
 for (let seed = 1000; seed < 1000 + n; seed++) {
-  try { found(seed); for (let i = 0; i < 730; i++) ST.stepDay(); }
+  try { found(seed); for (let i = 0; i < 730; i++) ST.stepDay(); sense(ST.T).slice(0, 3).forEach((m) => fail('town ' + seed + ': ' + m)); }
   catch (e) { fail('town ' + seed + ' broke on ' + ST.dateStr(ST.T.day) + ': ' + e.message); }
 }
-console.log(n + ' towns founded and played for two years.');
+console.log(n + ' towns founded, played for two years, and checked.');
 
 // 2. Fixed seeds give the same towns as last time. A change here means every player's Rewind would bring
 // different people, unless the release keeps the first-day copy (it does since build 5). Update on purpose only.

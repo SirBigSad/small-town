@@ -176,7 +176,7 @@
     mem.slice().forEach((x) => x.kids.forEach((k) => { const c = P(k); if (c && age(c) < 18 && c.awWhy !== 'college' && c.awWhy !== 'enlisted') with1(c); }));
     if (age(p) > 22 && p.sp < 0 && ch(0.45)) {
       // Married while away. The family name is the husband's.
-      const wife = p.sex === 'f', sp = ST.mkPerson({ sex: wife ? 'm' : 'f', ln: wife ? pick(D.L) : p.ln, b: p.b + ri(1400) - 600, arr: C.day }); sp.edu = ch(0.4) ? 2 : 1; sp.st = 'jobless';
+      const wife = p.sex === 'f', sp = ST.mkPerson({ sex: wife ? 'm' : 'f', ln: wife ? freeLn(p.fn) : p.ln, b: p.b + ri(1400) - 600, arr: C.day }); sp.edu = ch(0.4) ? 2 : 1; sp.st = 'jobless';
       if (wife) { delete T.names[p.fn + ' ' + p.ln]; p.ln = sp.ln; T.names[p.fn + ' ' + p.ln] = 1; } else sp.bn = pick(D.L);
       p.sp = sp.id; sp.sp = p.id; p.ms = sp.ms = C.day - ri(700); p.r[sp.id] = [60, 55, C.day, C.day, 0]; sp.r[p.id] = [60, 55, C.day, C.day, 0]; mem.push(sp);
       if (ch(0.4)) { const mo = wife ? p : sp, fa = wife ? sp : p; const kid = ST.mkPerson({ sex: ch(0.5) ? 'm' : 'f', ln: fa.ln, b: C.day - ri(900) - 30, pa: [mo.id, fa.id], arr: C.day }); mo.kids.push(kid.id); fa.kids.push(kid.id); mem.push(kid); }
@@ -486,7 +486,7 @@
     p.sp = -1; s.sp = -1; p.ex.push(s.id); s.ex.push(p.id); ST.bump(p, s, -20, -20);
     p.why.divorce = e; s.why.divorce = e;
     let ln0 = 0;
-    if (s.ln !== s.bn && s.sex === 'f' && ch(0.4)) { ln0 = [s.id, s.ln]; delete T.names[s.fn + ' ' + s.ln]; s.ln = s.bn; } else if (p.ln !== p.bn && p.sex === 'f' && ch(0.4)) { ln0 = [p.id, p.ln]; delete T.names[p.fn + ' ' + p.ln]; p.ln = p.bn; }
+    if (s.ln !== s.bn && s.sex === 'f' && !T.names[s.fn + ' ' + s.bn] && ch(0.4)) { ln0 = [s.id, s.ln]; delete T.names[s.fn + ' ' + s.ln]; s.ln = s.bn; T.names[s.fn + ' ' + s.ln] = 1; } else if (p.ln !== p.bn && p.sex === 'f' && !T.names[p.fn + ' ' + p.bn] && ch(0.4)) { ln0 = [p.id, p.ln]; delete T.names[p.fn + ' ' + p.ln]; p.ln = p.bn; T.names[p.fn + ' ' + p.ln] = 1; }
     T.ei[e].x.ln0 = ln0;
     // One of them moves out: the one at fault, else the husband.
     const out = kind === 'affair' ? s : (p.sex === 'm' ? p : s), keep = out === p ? s : p;
@@ -551,11 +551,13 @@
       if (h && (h.sav < 0 || C.y > 1990) && ch(0.01)) { p.st = 'jobless'; p.jl = C.day; }
     }
   }
+  // A surname for a husband met while away that doesn't give his wife the same name as someone already in town.
+  const freeLn = (fn) => { for (let n = 0; n < 12; n++) { const ln = pick(D.L); if (!ST.T.names[fn + ' ' + ln]) return ln; } return pick(D.L); };
   // A grown son or daughter still living in the parents' house.
   const atHome = (p, h) => h.m[0] !== p.id && p.pa.some((id) => id >= 0 && P(id).hh === p.hh);
   ST.startBiz = (p, h) => {
     const T = ST.T, kid = atHome(p, h), share = kid ? 0.25 : 1; // the family stakes a grown child, but not everything it has
-    const farm = T.L.find((l) => l.k === 'farm' && l.z === 'farm' && l.biz.closed && !l.hh.length);
+    const farm = T.L.find((l) => l.k === 'farm' && l.z === 'farm' && l.biz.closed && !l.hh.length && !l.sold);
     if (farm && ch(0.5)) {
       const put = Math.round(h.sav * 0.6 * share); h.sav -= put; ST.openBiz(farm, 'farm', p, put);
       if (kid) { const mem = [p]; if (p.sp >= 0 && P(p.sp).hh === p.hh) mem.push(P(p.sp)); mem.slice().forEach((x) => x.kids.forEach((k) => { const c = P(k); if (c.hh === p.hh && mem.indexOf(c) < 0) mem.push(c); })); const nh = ST.mkHH(mem, farm); nh.own = 1; nh.sav = 500; }
