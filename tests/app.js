@@ -14,7 +14,7 @@ const PHONE = `window.Native = { files: {}, fail: false, planned: null,
   load() { return this.files.town || this.files.backup || ''; }, loadBackup() { return this.files.backup || ''; },
   stash() { this.files.old = this.files.town; delete this.files.town; delete this.files.backup; },
   saveFirst(j) { this.files.first = j; return 'ok'; }, loadFirst() { return this.files.first || ''; },
-  schedule(j) { this.planned = j; }, askNotif() {}, haptic() {}, bars() {} };
+  schedule(j) { this.planned = j; }, askNotif() {}, haptic() {}, bars() {}, keepAwake(v) { this.awake = v; } };
   window.__hidden = false; Object.defineProperty(document, 'hidden', { get: () => window.__hidden, configurable: true });`;
 let fails = 0;
 const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) fails++; };
@@ -73,6 +73,67 @@ const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) fails++
   await ev(() => { ST.APP.S.speed = 43200; }); await act('wheel', 'town'); await wait(1500);
   ok(!/am|pm/.test(await ev(() => document.querySelector('#clock').textContent)), 'a month a minute shows only the date');
   await ev(() => { ST.APP.S.speed = 1; }); await act('wheel', 'town');
+
+  // The town on your clock: at real time it keeps step with the phone, moving on when it is behind
+  // and waiting when the clocks go back an hour.
+  await ev(() => { const A = ST.APP; A.S.speed = 1; A.S.paused = false; A.S.sync = true; A.S.clk = 0; ST.T.min = (A.phoneMin() - 30 + 1440) % 1440; });
+  await wait(2500);
+  ok(await ev(() => Math.abs(ST.APP.clockGap()) <= 1), 'at real time the town catches up with the phone’s clock');
+  await ev(() => { ST.T.min = (ST.APP.phoneMin() + 60) % 1440; window.__m = ST.T.min; window.__dd = ST.T.day; });
+  await wait(2500);
+  ok(await ev(() => ST.T.day === window.__dd && Math.abs(ST.T.min - window.__m) < 0.5), 'clocks gone back an hour: the town waits');
+  await ev(() => { ST.APP.S.clk = 0; ST.T.min = (ST.APP.phoneMin() + 1440 - 1) % 1440; });
+
+  // Keep the screen on.
+  await act('awakeset');
+  ok(await ev(() => Native.awake === 'true' && ST.APP.S.awake === true), 'Keep the screen on asks the phone to stay awake');
+  await act('awakeset');
+  ok(await ev(() => Native.awake === 'false'), 'and turning it off lets the phone sleep');
+
+  // The almanac and What if? look ahead on a copy: the town itself is untouched.
+  await ev(() => { ST.T.follow = ST.T.live.slice(0, 30); });
+  await ev(() => { ST.APP.S.paused = true; });
+  const packed0 = await ev(() => { const a = JSON.parse(ST.pack()); delete a.app; return JSON.stringify(a); });
+  await act('wheel', 'people'); await act('wheel', 'town'); await wait(300);
+  ok(/almanac/i.test(await ev(() => document.querySelector('#screen').innerText)), 'the Town screen shows the almanac for people you follow');
+  await act('go', 'whatif'); await act('whatif2', 'luck');
+  await pg.waitForFunction(() => ST.APP.V.wi && !ST.APP.V.wi.busy, null, { timeout: 60000 });
+  ok(await ev(() => !!ST.APP.V.wi.res && /As it will be/.test(document.querySelector('#screen').innerText)), 'What if? shows two versions of the next year');
+  ok(await ev((n) => { const a = JSON.parse(ST.pack()); delete a.app; return JSON.stringify(a) === n; }, packed0), 'and the town itself is unchanged');
+  await ev(() => { ST.APP.S.paused = false; });
+  await act('wheel', 'town');
+
+  // The map's slider shows earlier today.
+  await ev(() => { ST.APP.S.paused = true; ST.T.min = 15 * 60; });
+  await act('wheel', 'map');
+  await ev(() => { const s = document.querySelector('#scrub'); s.value = 8; s.dispatchEvent(new Event('input', { bubbles: true })); s.dispatchEvent(new Event('change', { bubbles: true })); });
+  ok(await ev(() => /8:00 am/.test(document.querySelector('#clock').textContent) && !!document.querySelector('[data-act="scrubnow"]')), 'the map slider shows the map at 8 am');
+  await act('scrubnow');
+  ok(await ev(() => /3:00 pm/.test(document.querySelector('#clock').textContent)), 'and Now goes back to the present');
+  await ev(() => { ST.APP.S.paused = false; });
+
+  // Time-lapse runs the town on while the screen is open, and stops when you leave it.
+  await act('go', 'lapse'); const ld = await ev(() => ST.T.day);
+  await act('lapsepace', '91'); await act('lapsego'); await wait(3000);
+  ok(await ev((d) => ST.APP.lapse.on && ST.T.day > d + 30 && document.querySelector('#lyear').textContent == ST.ymd(ST.T.day).y, ld), 'the time-lapse moves the years along');
+  await act('back'); await wait(300);
+  const ld2 = await ev(() => ST.T.day); await wait(1500);
+  ok(await ev((d) => !ST.APP.lapse.on && ST.T.day <= d + 1, ld2), 'and stops when you leave it');
+
+  // Skip ahead a year: the town runs on, then the archive opens.
+  const sd = await ev(() => ST.T.day);
+  await act('skip2', '1');
+  await pg.waitForFunction(() => !ST.APP.V.busy && ST.APP.V.screen === 'paper', null, { timeout: 120000 });
+  ok(await ev((d) => ST.T.day >= d + 365 && ST.APP.V.pr === 'all' && ST.APP.V.away && JSON.parse(Native.files.town).day === ST.T.day, sd), 'Skip a year runs the town on a year, saves it and opens the archive');
+  // Skip to the next big thing for someone you follow, and Stop here.
+  await act('nextbig');
+  await pg.waitForFunction(() => !ST.APP.V.busy, null, { timeout: 120000 });
+  ok(await ev(() => ST.APP.V.screen === 'event' || /Nothing big/.test(document.querySelector('#toast').textContent)), 'Skip to the next big thing stops at it');
+  const sd2 = await ev(() => ST.T.day);
+  await ev(() => { ST.T.follow = []; }); await act('skip2', '10'); await wait(400); await act('stopskip');
+  await pg.waitForFunction(() => !ST.APP.V.busy, null, { timeout: 60000 });
+  ok(await ev((d) => ST.T.day < d + 3000 && ST.APP.V.screen === 'paper', sd2), 'Stop here ends a skip early');
+  await act('wheel', 'town'); await ev(() => { ST.APP.V.away = null; });
 
   // A day that goes wrong while watching: back to the last save, time paused, no freeze.
   await ev(() => { ST.APP.V.away = null; window.__hidden = true; document.dispatchEvent(new Event('visibilitychange')); window.__hidden = false; window.__saved = JSON.parse(Native.files.town).day; window.__step = ST.stepDay; ST.stepDay = () => { ST.T.E.push({ bad: 1 }); throw new Error('test fault'); }; ST.T.min = 1439.95; });

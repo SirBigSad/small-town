@@ -1,7 +1,7 @@
 // Draws every screen of a founded town in node, with every tab, range and filter, so a typo in the screen code
 // can't ship (the town checks alone never run it). Runs in the cloud build. Run: node tests/screens.js
 global.window = global;
-['palettes', 'data', 'sim1', 'sim2', 'sim3', 'sim4', 'view', 'view2', 'screens', 'screens2', 'screens3'].forEach((f) => require('../src/' + f + '.js'));
+['palettes', 'data', 'sim1', 'sim2', 'sim3', 'sim4', 'view', 'view2', 'screens', 'screens2', 'screens3', 'time'].forEach((f) => require('../src/' + f + '.js'));
 const ST = global.ST, UI = ST.UI;
 let fails = 0, drawn = 0;
 const T = ST.newTown(11, ST.realDay(2026, 11, 13)); ST.coarse = true; ST.runTo(T.start - 1); ST.coarse = false;
@@ -12,7 +12,7 @@ const S = { theme: { auto: true, month: 0 }, speed: 1, away: 1, alerts: true, to
 const V = { stack: [] };
 const now = () => ({ day: T.day, hour: Math.floor(T.min / 60), min: Math.floor(T.min % 60) });
 const A = { S: S, V: V, now: now, BUILD: 'test', SPEEDS: [[1, 'Real time', '1×', ''], [60, 'An hour a minute', '1 hr / min', ''], [1440, 'A day a minute', '1 day / min', ''], [10080, 'A week a minute', '1 wk / min', ''], [43200, 'A month a minute', '1 mo / min', '']],
-  fast: () => false, textZoom: () => 1, blocked: () => false,
+  fast: () => false, textZoom: () => 1, blocked: () => false, synced: () => true, clockGap: () => 75, lapse: { on: false, past: [], q: [] },
   clockLine: (n) => ST.dateStr(n.day) + ' · ' + ST.clock(n.hour, n.min), mapLine: (n) => 'Map · ' + ST.clock(n.hour, n.min) };
 const BAD = /undefined|NaN|\[object|null(?![-\w])/;
 function draw(name, fn, setup) {
@@ -53,6 +53,24 @@ T.cases.slice(-10).forEach((c) => draw('case ' + c.i, () => UI.case(A), () => { 
 ['Dunn', 'flood', 'mill 19', 'teacher', 'xq'].forEach((q) => { draw('search ' + q, () => UI.search(A), () => { V.q = q; }); draw('search results ' + q, () => UI.searchResults(A)); });
 const snap = ST.snapshot(now()), pair = Object.keys(snap.at).map((k) => snap.at[k]).find((ids) => ids.length >= 2);
 if (pair) [0, 1, 2, 5].forEach((n) => draw('talk ' + n, () => UI.talk(A), () => { V.talk = { a: pair[0], b: pair[1], pl: snap.where[pair[0]].pl, n: n, skip: 0 }; }));
+// Time: the hub, the time-lapse, What if?, the almanac, the map's slider.
+draw('time', () => UI.time(A));
+draw('lapse empty', () => UI.lapse(A));
+const big = T.E.filter((e) => e.m >= 3).slice(-6).map((e) => ({ i: e.i, d: e.d, m: e.m, text: ST.text(e) }));
+draw('lapse running', () => UI.lapse(A), () => { A.lapse = { on: true, cur: big[0], past: big.slice(1), q: [] }; });
+draw('whatif pick', () => UI.whatif(A), () => { V.wi = null; });
+draw('whatif busy', () => UI.whatif(A), () => { V.wi = { ch: { k: 'luck' }, busy: true }; });
+draw('whatif failed', () => UI.whatif(A), () => { V.wi = { ch: { k: 'luck' }, busy: false, res: null, err: 'test' }; });
+const before = ST.pack();
+ST.TIME.turns(T).slice(0, 2).forEach((ch) => { const res = ST.TIME.whatIf(before, ch, 120); draw('whatif ' + ch.k, () => UI.whatif(A), () => { V.wi = { ch: ch, busy: false, res: res }; }); });
+let alm = null; A.almanac = () => alm;
+[0, 1, 2].forEach((k) => { T.follow = T.live.slice(3 + k * 20, 9 + k * 20); alm = ST.TIME.almanac(now()); draw('almanac ' + k, () => UI.town(A)); });
+if (alm && alm.e) { const d = alm.e; draw('almanac passed', () => UI.almanac(A), () => { alm = { day: T.day, e: Object.assign({}, d, { d: T.day - 1 }) }; }); }
+draw('almanac quiet', () => UI.town(A), () => { alm = { day: T.day, e: null }; });
+T.follow = T.live.slice(3, 8);
+if (ST.pack() !== before) { fails++; console.log('FAIL the almanac or What if? changed the town'); }
+[3, 9].forEach((hr) => draw('map earlier ' + hr, () => UI.map(A), () => { V.scrub = { day: T.day, hour: hr }; }));
+V.scrub = null;
 draw('guide list', () => UI.guide(A), () => { V.arg = null; });
 ST.GUIDE.forEach((c, i) => draw('guide ' + c[0], () => UI.guide(A), () => { V.arg = i; }));
 console.log(drawn + ' screens drawn.');

@@ -10,6 +10,7 @@
   const now = () => { const T = ST.T; return { day: T.day, hour: Math.floor((T.min || 0) / 60), min: Math.floor((T.min || 0) % 60) }; };
   const A = ST.APP = { S: S, V: V, SPEEDS: SPEEDS, BUILD: '__BUILD__', now: now };
   const MAIN = { town: 1, people: 1, map: 1, paper: 1, more: 1, catch: 1 };
+  const BUSY = { stopskip: 1 }; // the only button that works while the town is running ahead
   const LIVE = { town: 1, map: 1, place: 1, people: 1 };
 
   const app = $('#app');
@@ -131,7 +132,7 @@
     V.screen = screen; V.arg = arg; V.more = null; if (screen === 'person') V.tab = 'now';
     closeSheet(); draw(true);
   }
-  function tab(name) { const mw = $('#mapwrap'); if (mw) V.mapScroll = [mw.scrollLeft, mw.scrollTop]; V.stack = []; V.screen = name; V.arg = null; closeSheet(); draw(true); }
+  function tab(name) { const mw = $('#mapwrap'); if (mw) V.mapScroll = [mw.scrollLeft, mw.scrollTop]; V.stack = []; V.scrub = null; V.screen = name; V.arg = null; closeSheet(); draw(true); }
   function back() {
     if (V.busy) return true;
     if (!sheetEl.hidden) { closeSheet(); return true; }
@@ -176,20 +177,36 @@
   A.textZoom = () => { if (S.tz) return S.tz; let f = 1; try { if (window.Native && Native.fontScale) f = +Native.fontScale() || 1; } catch (e) { /* older shell */ } return Math.max(0.9, Math.min(1.5, f)); };
   A.clockLine = (n) => { const d = ST.ymd(n.day), room = window.innerWidth / A.textZoom(); return (room < 340 && !A.fast() ? '' : ST.DOW[d.dow] + ' · ') + ST.MON[d.m] + ' ' + d.d + (room < 380 && !A.fast() ? '' : ', ' + d.y) + (A.fast() ? '' : ' · ' + ST.clock(n.hour, n.min)); };
   A.mapLine = (n) => 'Map · ' + (A.fast() ? ST.MON[ST.ymd(n.day).m] + ' ' + ST.ymd(n.day).d : ST.clock(n.hour, n.min)) + ' · ' + ST.wxNow(n).text;
+  // ---------- the town on your clock ----------
+  // At real time the town's clock keeps step with the phone's instead of counting seconds, so it can never drift.
+  // S.clk is how far the town's time of day is set from the phone's (0 after arriving). When the clocks go forward
+  // an hour the town moves on an hour; when they go back, the town waits an hour.
+  const phoneMin = () => { const d = new Date(Date.now()); return d.getHours() * 60 + d.getMinutes() + d.getSeconds() / 60; };
+  A.phoneMin = phoneMin;
+  A.synced = () => S.speed === 1 && !S.paused && S.sync !== false;
+  function anchor() { if (ST.T) { S.clk = ((ST.T.min - phoneMin()) % 1440 + 1440) % 1440; if (S.clk < 0.5 || S.clk > 1439.5) S.clk = 0; } }
+  // Minutes the town is behind the phone's clock (negative: ahead), as the town is set to follow it.
+  A.clockGap = () => { if (!ST.T) return 0; const d = ((phoneMin() - ST.T.min) % 1440 + 1440) % 1440; return Math.round(d > 720 ? d - 1440 : d); };
+  function syncMins() {
+    const target = (phoneMin() + (S.clk || 0)) % 1440, diff = ((target - ST.T.min) % 1440 + 1440) % 1440;
+    if (diff <= 180) return diff;
+    if (diff >= 1350) return 0;
+    anchor(); return 0;
+  }
   function tick() {
     const t = Date.now(), gap = t - lastTick, dt = Math.max(0, Math.min(30, gap / 1000)); lastTick = t;
     if (!ST.T || V.busy || document.hidden) return;
     // The phone put the app to sleep without telling it: make up the time the same way as coming back.
     if (gap > 30000) { if (!V.away) S.seen = now(); catchUp(() => { wheelEl.dataset.key = ''; draw(false); }); return; }
     S.lastReal = t;
-    if (S.paused) return;
-    const changed = advance(dt * S.speed / 60);
+    if (S.paused || LP.on) return;
+    const changed = advance(A.synced() ? syncMins() : dt * S.speed / 60);
     if (!ST.T) return;
-    const c = $('#clock'), n = now();
+    const c = $('#clock'), n = now(), scrubbing = V.screen === 'map' && UI.scrubAt && UI.scrubAt(A);
     if (c && V.screen === 'town') c.textContent = A.clockLine(n);
-    else if (c && V.screen === 'map') c.textContent = A.mapLine(n);
+    else if (c && V.screen === 'map' && !scrubbing) c.textContent = A.mapLine(n);
     const typing = document.activeElement && document.activeElement.tagName === 'INPUT';
-    const live = LIVE[V.screen] || (V.screen === 'person' && V.tab === 'now');
+    const live = (LIVE[V.screen] && !scrubbing) || (V.screen === 'person' && V.tab === 'now');
     // A new day always redraws, so the cards never describe yesterday. Never while a finger is down or a list is still moving.
     if (changed) pending = true;
     const still = V.screen === 'people' && (V.pf === 'dead' || V.pf === 'away' || t - lastDraw < 15000);
@@ -202,14 +219,15 @@
     const from = (V.away && V.away.from) || S.seen || now(), f0 = fails, t0 = Date.now();
     if (!V.away) V.awayRead = false;
     const mins = S.paused ? 0 : Math.min(gap / 60 * S.away, 1440 * 365 * 3);
-    const finish = () => { const to = now(), hrs = Math.round((to.day - from.day) * 24 + to.hour - from.hour); V.away = hrs >= 2 ? { from: from, to: to, hrs: hrs } : null; S.lastReal = Date.now(); lastTick = Date.now(); unsaved = true; done(); };
+    const finish = () => { if (S.away !== 1 || S.paused || mins >= 1440 * 365 * 3 || S.clk == null) anchor(); const to = now(), hrs = Math.round((to.day - from.day) * 24 + to.hour - from.hour); V.away = hrs >= 2 ? { from: from, to: to, hrs: hrs } : null; S.lastReal = Date.now(); lastTick = Date.now(); unsaved = true; done(); };
     if (mins < 1440 * 40) { let left = mins; while (left > 0) { advance(Math.min(left, 1440 * 40)); if (fails !== f0) return; left -= 1440 * 40; } finish(); return; }
     awake(true); V.busy = true; V.screen = 'founding'; V.feye = 'Catching up with ' + T.name; V.fline = 'The town kept going while you were away.'; V.fyear = ST.ymd(T.day).y; V.fpct = 0; draw(true);
-    const total = mins; let left = mins;
+    const total = mins, fol = T.follow || []; let left = mins; momentsReset(T);
     (function step() {
       const t0 = Date.now();
       while (left > 0 && Date.now() - t0 < 30) { const m = Math.min(left, 1440); let x = T.min + m; if (x >= 1440) { x -= 1440; if (!stepOk()) return; } T.min = x; left -= m; }
       const y = $('#fyear'), b = $('#fbar'); if (y) y.textContent = ST.ymd(T.day).y; if (b) b.style.width = Math.round((1 - left / total) * 100) + '%';
+      momentsShow(T, fol);
       // A long catch-up takes a while, and the app may even be left during it: that time is caught up too.
       if (left > 0) setTimeout(step, 0); else { awake(false); V.busy = false; V.screen = 'town'; S.lastReal = t0; catchUp(done); }
     })();
@@ -219,7 +237,7 @@
     awake(false);
     T.min = d.getHours() * 60 + d.getMinutes();
     V.busy = false; S.lastReal = Date.now(); S.seen = null; S.paused = false; V.away = null; V.awayRead = false; V.brokenSave = false; lastTick = Date.now();
-    ['pq', 'q', 'pf', 'ps', 'mf', 'mz', 'mzBack', 'mapScroll', 'pr', 'range', 'more', 'talk'].forEach((k) => { V[k] = null; }); V.mapReset = 1;
+    ['pq', 'q', 'pf', 'ps', 'mf', 'mz', 'mzBack', 'mapScroll', 'pr', 'range', 'more', 'talk', 'wi', 'scrub'].forEach((k) => { V[k] = null; }); V.mapReset = 1; S.clk = 0; alm = null;
     saveSettings(); saveTown(); haptic('heavy'); tab('town'); toast(msg);
   }
   // Found a town. With a seed and a start day, the same town comes out again exactly as it first was.
@@ -232,7 +250,7 @@
     const again = (e) => { if (window.console) console.error(e); ST.coarse = false; if ((tries || 0) < 3) found(name, null, realStart, (tries || 0) + 1); else { awake(false); ST.T = null; V.busy = false; if (loadTown() === 'ok') { syncClock(); S.paused = false; V.screen = 'town'; } else { ST.T = null; V.screen = 'welcome'; } draw(true); toast('The town couldn’t be founded. Please try again.'); } };
     try { T = ST.newTown(seed != null ? seed : (Date.now() % 2147483647) | 0, start0, name); T.sim = ST.SIM; } catch (e) { again(e); return; }
     const start = T.start;
-    ST.coarse = true; const first = T.day, total = start - 1 - first; let shown = 0, lineAt = 0;
+    ST.coarse = true; const first = T.day, total = start - 1 - first; momentsReset(T); MOM.from = 0;
     awake(true);
     (function step() {
       try {
@@ -240,7 +258,7 @@
         while (T.day < start - 1 && Date.now() - t0 < 40) ST.stepDay();
         const y = $('#fyear'), b = $('#fbar'), l = $('#fline');
         if (y) y.textContent = ST.ymd(T.day).y; if (b) b.style.width = Math.round((T.day - first) / total * 100) + '%';
-        if (Date.now() - lineAt > 2500) for (let i = T.E.length - 1; i >= 0 && T.E[i].i > shown; i--) { if (T.E[i].m >= 4) { shown = T.E[i].i; lineAt = Date.now(); if (l) l.textContent = ST.year(T.E[i].d) + ' · ' + ST.text(T.E[i]); break; } }
+        if (l) momentsShow(T, null);
         if (T.day < start - 1) { setTimeout(step, 0); return; }
         ST.coarse = false; ST.stepDay();
       } catch (e) { again(e); return; }
@@ -263,10 +281,120 @@
   A.prepareFirst = () => prepareFirst();
   A.redraw = () => { if (!V.busy) draw(false); };
   A.blocked = () => { try { return !!(window.Native && Native.notifAllowed && Native.notifAllowed() === 'false'); } catch (e) { return false; } };
-  function awake(on) { try { if (window.Native && Native.keepAwake) Native.keepAwake(on ? 'true' : 'false'); } catch (e) { /* older shell */ } }
+  // The screen stays on while the town is founded, caught up or run ahead, and always if Keep the screen on is set.
+  function awake(on) { try { if (window.Native && Native.keepAwake) Native.keepAwake(on || S.awake ? 'true' : 'false'); } catch (e) { /* older shell */ } }
   function clearAlerts() { try { if (window.Native && Native.schedule) Native.schedule('[]'); } catch (e) { /* none */ } }
   // Before a new town is saved over one this version couldn't open, the old one is moved aside instead of deleted.
   function stash() { if (!V.brokenSave) return; try { if (window.Native && Native.stash) Native.stash(); else { const o = localStorage.getItem(TKEY); if (o) localStorage.setItem(TKEY + '.old', o); } } catch (e) { /* none */ } }
+
+  // ---------- big moments while years go by ----------
+  // During founding, a long catch-up or a skip, the biggest thing of each stretch is named under its decade,
+  // and each one stays on screen long enough to read.
+  const MOM = { at: 0, from: 0, dec: 0, lines: [] };
+  function momentsReset(T) { MOM.at = 0; MOM.from = T.eid - 1; MOM.dec = 0; MOM.lines = []; }
+  function momentsShow(T, follow) {
+    if (Date.now() - MOM.at < 2600) return;
+    const e = ST.TIME.biggest(T, MOM.from, follow); if (!e) return;
+    MOM.from = T.eid - 1; MOM.at = Date.now();
+    const y = ST.year(e.d), dec = Math.floor(y / 10) * 10;
+    if (dec !== MOM.dec) { MOM.dec = dec; MOM.lines = []; }
+    MOM.lines.push(y + ' · ' + ST.text(e)); if (MOM.lines.length > 3) MOM.lines.shift();
+    const l = $('#fline'); if (l) l.innerHTML = '<span class="lbl">The ' + dec + 's</span>' + MOM.lines.map((t, i) => '<span class="fm' + (i === MOM.lines.length - 1 ? ' new' : '') + '">' + esc(t) + '</span>').join('');
+  }
+
+  // ---------- skipping ahead ----------
+  // The real town runs forward, a day at a time as always, as fast as the phone allows. Years: then the archive opens.
+  // The next big thing: it stops at the hour something big happens to someone you follow (three years at most).
+  function skipAhead(days, big, years) {
+    if (!ST.T || V.busy) return;
+    const T = ST.T, from = now(), f0 = fails, d0 = T.day, end = T.day + days;
+    const fol = (T.follow || []).filter((id) => ST.here(ST.P(id)));
+    const hit = (e) => (fol.length ? e.m >= 3 && e.w.some((id) => fol.indexOf(id) >= 0) : e.m >= 4) && (fol.length || ST.printable(e));
+    closeSheet();
+    if (big) { const e = T.E.find((x) => x.d === T.day && x.h * 60 > T.min && hit(x)); if (e) { T.min = e.h * 60 + 1; unsaved = true; anchor(); saveSettings(); go('event', e.i); return; } }
+    clearAlerts(); awake(true); momentsReset(T);
+    V.busy = true; V.stop = false; V.screen = 'founding'; V.fyear = ST.ymd(T.day).y; V.fpct = 0;
+    V.feye = big ? 'Looking ahead' : 'Skipping ahead ' + (years === 1 ? 'a year' : years + ' years');
+    V.fline = big ? 'Until something big happens to ' + (fol.length ? 'someone you follow.' : 'the town.') : 'Everything that happens in these years is real.';
+    draw(true); screenEl.insertAdjacentHTML('beforeend', '<button type="button" class="wide" data-act="stopskip">Stop here</button>');
+    let found = null;
+    (function step() {
+      const t0 = Date.now();
+      while (!found && !V.stop && T.day < end && Date.now() - t0 < 40) {
+        if (!stepOk()) return;
+        if (big) for (let j = T.E.length - 1; j >= 0 && T.E[j].d === T.day; j--) if (hit(T.E[j]) && (!found || T.E[j].h <= found.h)) found = T.E[j];
+      }
+      if (fails !== f0 || ST.T !== T) return;
+      const y = $('#fyear'), b = $('#fbar'); if (y) y.textContent = ST.ymd(T.day).y; if (b) b.style.width = Math.round((T.day - d0) / days * 100) + '%';
+      momentsShow(T, fol);
+      S.lastReal = Date.now(); lastTick = Date.now();
+      if (!found && !V.stop && T.day < end) { setTimeout(step, 0); return; }
+      V.busy = false; awake(false); unsaved = true;
+      if (found) T.min = found.h * 60 + 1;
+      anchor(); S.lastReal = Date.now(); lastTick = Date.now();
+      const to = now(), hrs = Math.round((to.day - from.day) * 24 + to.hour - from.hour);
+      V.away = hrs >= 2 ? { from: from, to: to, hrs: hrs } : null; V.awayRead = false; wheelEl.dataset.key = '';
+      saveSettings(); saveTown();
+      const span = !big && !V.stop ? (years === 1 ? 'A year' : years + ' years') : UI.span(Math.max(1, hrs));
+      if (big) { tab('town'); if (found) { go('event', found.i); toast(span + ' later.'); } else toast(V.stop ? 'Stopped after ' + span + '.' : 'Nothing big happened to ' + (fol.length ? 'your people' : 'the town') + ' in three years.'); }
+      else { V.pr = 'all'; tab('paper'); toast((V.stop ? 'Stopped after ' : '') + span + (V.stop ? '.' : ' went by.') + ' Here is the archive.'); }
+    })();
+  }
+
+  // ---------- time-lapse ----------
+  // The town runs at a few days to a season a second while big headlines come and go, each for a couple of seconds.
+  const LP = A.lapse = { on: false, cur: null, past: [], q: [] };
+  function lapseStart() { if (!ST.T || V.busy) return; Object.assign(LP, { on: true, last: Date.now(), acc: 0, q: [], at: 0, from: ST.T.eid - 1 }); awake(true); draw(false); lapseLoop(); }
+  function lapseStop() { if (!LP.on) return; LP.on = false; awake(false); anchor(); saveSettings(); saveTown(); if (V.screen === 'lapse') draw(false); }
+  function lapseLoop() {
+    if (!LP.on) return;
+    if (V.screen !== 'lapse' || document.hidden || !ST.T || V.busy) { lapseStop(); return; }
+    const T = ST.T, t = Date.now(), f0 = fails, fol = T.follow || [];
+    LP.acc = Math.min(LP.acc + Math.min(0.5, (t - LP.last) / 1000) * (S.lpace || 30), 4); LP.last = t;
+    while (LP.acc >= 1 && Date.now() - t < 45) { if (!stepOk() || fails !== f0) { LP.on = false; return; } LP.acc--; unsaved = true; }
+    S.lastReal = Date.now(); lastTick = S.lastReal;
+    for (let i = T.E.length - 1; i >= 0 && T.E[i].i > LP.from; i--) {
+      const e = T.E[i], mine = e.w.some((id) => fol.indexOf(id) >= 0);
+      if ((e.m >= 4 || (mine && e.m >= 3)) && (mine || ST.printable(e))) LP.q.push({ i: e.i, d: e.d, m: e.m + (mine ? 1 : 0), text: ST.text(e) });
+    }
+    LP.from = T.eid - 1;
+    if (LP.q.length > 8) { LP.q.sort((a, b) => b.m - a.m || b.i - a.i); LP.q.length = 8; }
+    if (LP.q.length && t - LP.at > 2400) {
+      LP.q.sort((a, b) => b.m - a.m || a.i - b.i); const e = LP.q.shift(); LP.at = t;
+      if (LP.cur) { LP.past.unshift(LP.cur); if (LP.past.length > 5) LP.past.pop(); }
+      LP.cur = e;
+      const hd = $('#lhead'); if (hd) { hd.dataset.arg = e.i; hd.hidden = false; $('#lhdate').textContent = ST.MON[ST.ymd(e.d).m] + ' ' + ST.year(e.d); $('#lhtext').textContent = e.text; hd.style.animation = 'none'; void hd.offsetWidth; hd.style.animation = ''; }
+      const ps = $('#lpast'); if (ps) ps.innerHTML = UI.lapsePast(A);
+    }
+    const c = ST.ymd(T.day), y = $('#lyear'), m = $('#lmon'), p = $('#lpop');
+    if (y) y.textContent = c.y; if (m) m.textContent = ST.MON[c.m] + ' ' + c.d; if (p) p.textContent = T.live.length;
+    setTimeout(lapseLoop, 50);
+  }
+
+  // ---------- What if? ----------
+  // The next year is played twice in the background, from the town as it is now. The town itself is never touched.
+  function whatIf(ch) {
+    const T = ST.T, key = firstKey(T) + ':' + T.day + ':' + JSON.stringify(ch);
+    V.wi = { ch: ch, busy: true, key: key }; if (V.screen !== 'whatif') go('whatif'); else { draw(false); screenEl.scrollTop = 0; }
+    const str = ST.pack(), done = (res, err) => { if (!V.wi || V.wi.key !== key) return; V.wi.busy = false; V.wi.res = res; V.wi.err = err || null; if (V.screen === 'whatif') draw(false); };
+    let w = null; try { if (typeof Worker !== 'undefined') w = new Worker('first.js'); } catch (e) { w = null; }
+    if (!w) { setTimeout(() => { try { done(ST.TIME.whatIf(str, ch, 365)); } catch (e) { done(null, String(e && e.message || e)); } }, 30); return; }
+    w.onmessage = (m) => { w.terminate(); const d = m.data || {}; done(d.ok ? d.res : null, d.ok ? null : d.err || 'It didn’t work.'); };
+    w.onerror = () => { try { w.terminate(); } catch (e) { /* gone */ } done(null, 'It didn’t work.'); };
+    w.postMessage({ job: 'whatif', key: key, str: str, ch: ch, days: 365 });
+  }
+
+  // ---------- the almanac ----------
+  // Worked out once a town day, on a copy of the town run a week ahead. Not at the fastest speeds, where days fly by.
+  let alm = null;
+  A.almanac = () => {
+    const T = ST.T; if (!T || V.busy || LP.on || !(T.follow || []).length) return null;
+    const n = now(), key = firstKey(T) + ':' + n.day + ':' + T.follow.join(',');
+    if (alm && alm.key === key) return alm.v;
+    if (A.fast()) return null;
+    alm = { key: key, v: ST.TIME.almanac(n) };
+    return alm.v;
+  };
 
   // ---------- listening in ----------
   function pairAt(pl, skip) {
@@ -301,7 +429,7 @@
     go: (a) => { if (a === 'catch' && V.away) { V.range = 'visit'; V.awayRead = true; } return MAIN[a] ? tab(a) : go(a, null); },
     back: () => back(),
     person: (a) => go('person', +a),
-    place: (a) => { if (V.screen === 'map' && sheetEl.hidden) openSheet(UI.placeSheet(A, ST.T.L[+a])); else go('place', +a); },
+    place: (a) => { if (V.screen === 'map' && sheetEl.hidden) openSheet(UI.placeSheet(UI.mapA ? UI.mapA(A) : A, ST.T.L[+a])); else go('place', +a); },
     place2: (a) => go('place', +a),
     guide: (a) => { S.read = S.read || {}; S.read[a] = 1; S.tour = 1; saveSettings(); go('guide', +a); },
     // Chapters open on top of the list, so Back from any chapter goes to the list, and the list's Back goes where you came from.
@@ -331,9 +459,23 @@
     alertsoff: () => { S.alerts = false; saveSettings(); closeSheet(); }, event: (a) => go('event', +a), hh: (a) => go('hh', +a), family: (a) => go('family', a), year: (a) => go('year', +a),
     tab: (a) => { V.tab = a; draw(false); screenEl.scrollTop = Math.min(screenEl.scrollTop, 150); },
     follow: (a) => { const T = ST.T, i = T.follow.indexOf(+a); if (i >= 0) T.follow.splice(i, 1); else { T.follow.unshift(+a); toast('Following ' + ST.P(+a).fn + '. Their news will show on the Town screen.'); } unsaved = true; haptic('click'); draw(false); if (i < 0 && S.alerts == null && window.Native && Native.schedule) openSheet('<h2>Want alerts?</h2><p class="ctext">Get a notification when something big happens to ' + esc(ST.P(+a).fn) + ' or anyone else you follow, even with the app closed.</p><button type="button" class="wide solid" data-act="alertson">Turn on alerts</button><button type="button" class="wide" data-act="alertsoff">Not now</button>'); },
-    speed: () => openSheet('<h2>How fast time moves</h2>' + SPEEDS.map((s) => '<button type="button" class="arow' + (S.speed === s[0] && !S.paused ? ' on' : '') + '" aria-pressed="' + (S.speed === s[0] && !S.paused) + '" data-act="setspeed" data-arg="' + s[0] + '"><span class="pb"><span class="pn">' + s[1] + '</span><span class="sub1">' + s[3] + '</span></span></button>').join('') + '<button type="button" class="wide' + (S.paused ? ' solid' : '') + '" data-act="pause">' + (S.paused ? 'Paused. Tap to start time again' : 'Pause time') + '</button>'),
-    setspeed: (a) => { S.speed = +a; S.paused = false; saveSettings(); closeSheet(); draw(false); },
-    pause: () => { S.paused = !S.paused; saveSettings(); closeSheet(); draw(false); },
+    speed: () => openSheet('<h2>How fast time moves</h2>' + SPEEDS.map((s) => '<button type="button" class="arow' + (S.speed === s[0] && !S.paused ? ' on' : '') + '" aria-pressed="' + (S.speed === s[0] && !S.paused) + '" data-act="setspeed" data-arg="' + s[0] + '"><span class="pb"><span class="pn">' + s[1] + '</span><span class="sub1">' + s[3] + '</span></span></button>').join('') + '<button type="button" class="wide' + (S.paused ? ' solid' : '') + '" data-act="pause">' + (S.paused ? 'Paused. Tap to start time again' : 'Pause time') + '</button>'
+      + '<button type="button" class="wide" data-act="go" data-arg="time">' + svg('clock', 20) + 'Skip ahead, time-lapse, what if</button>'),
+    setspeed: (a) => { S.speed = +a; S.paused = false; anchor(); saveSettings(); closeSheet(); draw(false); },
+    pause: () => { S.paused = !S.paused; anchor(); saveSettings(); closeSheet(); draw(false); },
+    // ---- moving through time
+    skip: (a) => { const n = +a; openSheet('<h2>Skip ahead ' + (n === 1 ? 'a year' : n + ' years') + '?</h2><p class="ctext">The town runs on as fast as the phone can go. Everything that happens in ' + (n === 1 ? 'that year' : 'those years') + ' is real and stays. There is no undo.</p><button type="button" class="wide solid" data-act="skip2" data-arg="' + n + '">Skip ' + (n === 1 ? 'a year' : n + ' years') + '</button><button type="button" class="wide" data-act="closesheet">Not now</button>'); },
+    skip2: (a) => skipAhead(Math.round(+a * 365.25), false, +a),
+    nextbig: () => skipAhead(365 * 3, true),
+    stopskip: () => { V.stop = true; },
+    lapsego: () => { if (LP.on) lapseStop(); else lapseStart(); },
+    lapsepace: (a) => { S.lpace = +a; saveSettings(); if (!LP.on) draw(false); else document.querySelectorAll('[data-act="lapsepace"]').forEach((b) => b.classList.toggle('on', b.dataset.arg === a)); },
+    whatif2: (a) => { const x = String(a).split(':'); whatIf(x[0] === 'leave' ? { k: 'leave', p: +x[1] } : { k: 'luck' }); },
+    whatifnew: () => { V.wi = null; draw(false); screenEl.scrollTop = 0; },
+    scrubnow: () => { V.scrub = null; draw(false); },
+    awakeset: () => { S.awake = !S.awake; saveSettings(); awake(false); draw(false); },
+    syncset: () => { S.sync = S.sync === false; anchor(); saveSettings(); draw(false); },
+    clockmatch: () => { const d = ((phoneMin() - ST.T.min) % 1440 + 1440) % 1440; if (d >= 1) advance(d); S.clk = 0; saveSettings(); unsaved = true; toast('The town’s clock now matches your phone’s.'); draw(false); },
     textsize: (a) => { S.tz = +a || 0; saveSettings(); themeKey = ''; applyTheme(); draw(false); },
     setaway: (a) => { S.away = +a; saveSettings(); draw(false); },
     themeauto: () => { S.theme.auto = !S.theme.auto; if (!S.theme.auto && !S.theme.month) S.theme.month = ST.ymd(ST.T.day).m + 1; saveSettings(); themeKey = ''; draw(false); },
@@ -342,7 +484,7 @@
     rename: () => { const v = ($('#tname').value || '').trim(); if (v.length < 2) { toast('Give the town a name first.'); return; } const old = ST.T.name, w0 = old.split(' ')[0], w1 = v.split(' ')[0]; ST.T.L.forEach((l) => { if (l.n === old + ' School') l.n = v + ' School'; else if (l.n === w0 + ' Mill') l.n = w1 + ' Mill'; }); ST.T.name = v; unsaved = true; saveTown(); toast('The town is now called ' + v + '.'); draw(false); },
     sharepaper: () => { const n = now(), evs = ST.news(n.day - 6, n.day, n, 2).slice(0, 10); const text = 'The ' + ST.T.name.split(' ')[0] + ' Ledger, ' + ST.dateStr(n.day) + '\n\n' + (evs.length ? evs.map((e) => '• ' + ST.text(e)).join('\n') : 'A quiet week.'); try { if (window.Native && Native.share) Native.share(text); else if (navigator.share) navigator.share({ text: text }); else toast('Sharing isn’t available here.'); } catch (e) { toast('Sharing isn’t available here.'); } },
     newtown: () => openSheet('<h2>Start a new town?</h2><p class="ctext">' + esc(ST.T.name) + ' and everyone in it will be gone for good. This can’t be undone.</p><button type="button" class="wide danger" data-act="newtown2">Yes, start over</button><button type="button" class="wide" data-act="closesheet">Keep ' + esc(ST.T.name) + '</button>'),
-    newtown2: () => { closeSheet(); if (ST.T) { saveTown(); V.oldName = ST.T.name; } clearAlerts(); ST.T = null; V.stack = []; V.screen = 'welcome'; V.away = null; V.awayRead = false; themeKey = ''; draw(true); },
+    newtown2: () => { closeSheet(); if (ST.T) { saveTown(); V.oldName = ST.T.name; } S.clk = null; clearAlerts(); ST.T = null; V.stack = []; V.screen = 'welcome'; V.away = null; V.awayRead = false; themeKey = ''; draw(true); },
     keepold: () => { if (loadTown() !== 'ok') { V.oldName = null; draw(true); return; } syncClock(); V.oldName = null; V.screen = 'town'; themeKey = ''; catchUp(() => draw(true)); },
     found: () => { const v = ($('#tname').value || '').trim() || 'Harlow Creek'; haptic('click'); V.oldName = null; found(v); },
     closesheet: () => closeSheet(),
@@ -362,14 +504,23 @@
     talknext: (a) => { const t = V.talk; if (!t) return; if (a === 'same' && t.n >= (t.skip || 0) * 3 + 6) { toast('They’ve said all they’re going to say for now.'); return; } if (a === 'same') t.n++; else { t.skip = (t.skip || 0) + 1; const pr = pairAt(t.pl, t.skip * 7); if (pr) { t.a = pr[0].id; t.b = pr[1].id; t.n = t.skip * 3; } else { toast('Nobody else is here.'); return; } } draw(true); }
   };
   document.addEventListener('click', (e) => {
-    const el = e.target.closest('[data-act]'); if (!el || V.busy) return;
+    const el = e.target.closest('[data-act]'); if (!el || (V.busy && !BUSY[el.dataset.act])) return;
     const f = ACT[el.dataset.act]; if (!f) return;
     haptic(el.classList.contains('wb') || el.classList.contains('wc') ? 'click' : 'tick');
     try { f(el.dataset.arg); } catch (x) { if (window.console) console.error(x); toast('That didn’t work. ' + (x && x.message ? x.message : '')); }
   });
   let searchWait = 0;
+  // The map's slider shows earlier today. While dragging only the map itself is redrawn, so the slider keeps the finger.
+  function scrubTo(h) {
+    const n = now(); V.scrub = h >= n.hour ? null : { day: n.day, hour: h };
+    const tmp = document.createElement('div'); tmp.innerHTML = UI.map(A);
+    const w = $('#mapwrap'), nw = tmp.querySelector('#mapwrap'), c = $('#clock'), nc = tmp.querySelector('#clock'), l = $('#scrubl'), nl = tmp.querySelector('#scrubl');
+    if (w && nw) w.innerHTML = nw.innerHTML; if (c && nc) c.textContent = nc.textContent; if (l && nl) l.textContent = nl.textContent;
+  }
+  document.addEventListener('change', (e) => { if (e.target.id === 'scrub') { scrubTo(+e.target.value); draw(false); } });
   document.addEventListener('input', (e) => {
-    if (e.target.id === 'pq') { V.pq = e.target.value; V.pcap = 60; const l = $('#plist'); if (l) l.innerHTML = UI.peopleList(A); }
+    if (e.target.id === 'scrub') { lastTouch = Date.now(); scrubTo(+e.target.value); }
+    else if (e.target.id === 'pq') { V.pq = e.target.value; V.pcap = 60; const l = $('#plist'); if (l) l.innerHTML = UI.peopleList(A); }
     else if (e.target.id === 'sq') { V.q = e.target.value; V.more = null; clearTimeout(searchWait); searchWait = setTimeout(() => { const l = $('#sres'); if (l) l.innerHTML = UI.searchResults(A); }, 250); }
   });
   document.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.tagName === 'INPUT') e.target.blur(); });
@@ -414,6 +565,7 @@
   }
   function leaving() {
     if (!ST.T || V.busy) return;
+    if (LP.on) { LP.on = false; awake(false); }
     if (V.away && V.awayRead) { V.away = null; V.awayRead = false; }
     if (!V.away) S.seen = now();
     S.lastReal = Date.now(); saveSettings(); saveTown(); planAlerts();
@@ -432,6 +584,7 @@
   // ---------- start ----------
   applyTheme();
   clearAlerts();
+  awake(false);
   const got = loadTown();
   if (got === 'ok') {
     syncClock(); if (ST.T.min == null) ST.T.min = 720; V.screen = 'town';
