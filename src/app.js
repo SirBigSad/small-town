@@ -129,10 +129,11 @@
       if (left > 0) setTimeout(step, 0); else { V.busy = false; V.screen = 'town'; finish(); }
     })();
   }
-  function found(name) {
-    const d = new Date(), start = ST.dnum(d.getFullYear(), d.getMonth(), d.getDate());
-    V.busy = true; V.screen = 'founding'; V.fname = name; V.fline = 'The first families are arriving.'; V.stack = []; draw(true);
-    const T = ST.newTown((Date.now() % 2147483647) | 0, start, name);
+  // Found a town. With a seed and a start day, the same town comes out again exactly as it first was.
+  function found(name, seed, realStart) {
+    const d = new Date(), start0 = realStart != null ? realStart : ST.realDay(d.getFullYear(), d.getMonth(), d.getDate());
+    V.busy = true; V.screen = 'founding'; V.fname = name; V.fline = 'The first families are arriving.'; V.stack = []; V.talk = null; closeSheet(); draw(true);
+    const T = ST.newTown(seed != null ? seed : (Date.now() % 2147483647) | 0, start0, name), start = T.start;
     ST.coarse = true; const first = T.day, total = start - 1 - first; let shown = 0;
     (function step() {
       const t0 = Date.now();
@@ -176,6 +177,16 @@
     person: (a) => go('person', +a),
     place: (a) => { if (V.screen === 'map' && sheetEl.hidden) openSheet(UI.placeSheet(A, ST.T.L[+a])); else go('place', +a); },
     place2: (a) => go('place', +a),
+    guide: (a) => { S.read = S.read || {}; S.read[a] = 1; S.tour = 1; saveSettings(); go('guide', +a); },
+    guide2: (a) => { if (+a >= 0) { S.read = S.read || {}; S.read[a] = 1; saveSettings(); } V.arg = +a >= 0 ? +a : null; draw(true); },
+    tour: (a) => { S.tour = 1; saveSettings(); if (a === 'yes') go('guide'); else draw(false); },
+    group: (a) => go('group', +a), case: (a) => go('case', +a), diary: (a) => go('diary', +a),
+    reset: () => { const T = ST.T, n = esc(T.name); openSheet('<h2>Reset the town</h2><p class="ctext">All three of these replace the town you have now. There is no undo.</p>'
+      + '<button type="button" class="arow" data-act="reset2" data-arg="rewind"><span class="pb"><span class="pn">Rewind ' + n + '</span><span class="sub1">Back to the day you first arrived. Same people, same sixty years of history. Everything since is undone.</span></span></button>'
+      + '<button type="button" class="arow" data-act="reset2" data-arg="fresh"><span class="pb"><span class="pn">' + n + ', with a different past</span><span class="sub1">Keeps the name. New families, new history, starting today.</span></span></button>'
+      + '<button type="button" class="arow" data-act="newtown2"><span class="pb"><span class="pn">A different town</span><span class="sub1">Pick a new name and found it from nothing.</span></span></button>'
+      + '<button type="button" class="wide" data-act="closesheet">Keep things as they are</button>'); },
+    reset2: (a) => { const T = ST.T, name = T.name; closeSheet(); if (a === 'rewind') found(name, T.seed, T.start - (T.off || 0)); else found(name); },
     tie: (a) => { const x = String(a).split(':'); openSheet(UI.tieSheet(A, ST.P(+x[0]), ST.P(+x[1]))); },
     today: () => { V.range = 'day'; tab('catch'); },
     alerts: () => { S.alerts = !S.alerts; saveSettings(); if (S.alerts) { try { if (window.Native && Native.askNotif) Native.askNotif(); else toast('Alerts only work in the installed app.'); } catch (e) { /* none */ } } draw(false); },
@@ -200,7 +211,7 @@
     range: (a) => { V.range = a; draw(false); },
     pf: (a) => { V.pf = a; V.pcap = 60; draw(false); }, ps: (a) => { V.ps = a; draw(false); }, pmore: () => { V.pcap = (V.pcap || 60) + 80; draw(false); },
     mf: (a) => { V.mf = a; draw(false); },
-    mz: () => { const w = $('#mapwrap'), z0 = V.mz || 1, z1 = z0 < 1 ? 1 : Math.min(1, window.innerWidth / 760); const cx = (w.scrollLeft + window.innerWidth / 2) / z0, cy = (w.scrollTop + window.innerHeight / 2) / z0; V.mz = z1; draw(false); const w2 = $('#mapwrap'); w2.scrollLeft = cx * z1 - window.innerWidth / 2; w2.scrollTop = cy * z1 - window.innerHeight / 2; },
+    mz: () => { const w = $('#mapwrap'), z0 = V.mz || 1, z1 = z0 < 1 ? 1 : Math.min(1, window.innerWidth / (ST.T.mapW || 760)); const cx = (w.scrollLeft + window.innerWidth / 2) / z0, cy = (w.scrollTop + window.innerHeight / 2) / z0; V.mz = z1; draw(false); const w2 = $('#mapwrap'); w2.scrollLeft = cx * z1 - window.innerWidth / 2; w2.scrollTop = cy * z1 - window.innerHeight / 2; },
     pr: (a) => { V.pr = a; draw(false); screenEl.scrollTop = 0; }, pr2: (a) => { V.pr = a; tab('paper'); },
     listen: (a) => listenTo(ST.P(+a)),
     listenpl: (a) => { const pr = pairAt(+a, 0); if (!pr) { toast('Nobody is talking here right now.'); return; } V.talk = { a: pr[0].id, b: pr[1].id, pl: +a, n: 0, skip: 0 }; go('talk'); },

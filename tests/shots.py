@@ -66,6 +66,54 @@ try:
         act('wheel', 'more'); shot('more', True)
         for s in ['records', 'biz', 'families']: act('go', s); shot(s, True)
         act('family', ids['ln']); shot('family', True)
+        # the deeper layers
+        x = pg.evaluate("""() => { const T = ST.T, P = ST.P, live = T.live.map(P), now = ST.APP.now();
+          const pick = (f) => { const p = live.find(f); return p ? p.id : null; };
+          const gk = (k) => { const g = T.G.find((g) => !g.gone && g.k === k); return g ? g.i : null; };
+          const cs = T.cases.filter((c) => c.jury).pop() || T.cases[T.cases.length - 1];
+          const k = (y) => { const l = T.L.find((z) => z.k === y); return l ? l.i : null; };
+          return { skilled: pick((p) => p.hb && Object.keys(p.hb).length >= 2 && (p.hc || []).length && (p.g || []).length), kid: pick((p) => p.st === 'student' && ST.age(p, T.day) > 9 && p.gp != null),
+            will: pick((p) => p.will && p.will.c.length) || pick((p) => p.will), prom: (T.W.filter((w) => w.k !== 'vote' && !P(w.a).d && !P(w.a).aw).pop() || {}).a, debt: (T.D.filter((d) => !P(d.a).d && !P(d.a).aw).pop() || {}).a,
+            hh: (T.H.find((h) => !h.gone && h.truck && (h.hl || []).length && T.L[h.pl] && T.L[h.pl].k === 'home') || {}).i, vfd: gk('vfd'), coffee: gk('coffee'), league: gk('league'), cs: cs ? cs.i : null,
+            police: k('police'), hall: k('hall'), school: k('school'), grocery: k('grocery'), nick: pick((p) => p.nk) }; }""")
+        print('deeper ids', x)
+        for key in ['skilled', 'kid', 'nick']:
+            if x[key] is not None: act('person', x[key]); shot('deep-person-' + key, True)
+        for key in ['will', 'prom', 'debt']:
+            if x[key] is not None: act('person', x[key]); act('tab', 'mind'); shot('deep-mind-' + key, True)
+        if x['skilled'] is not None: act('diary', x['skilled']); shot('deep-diary', True)
+        if x['kid'] is not None: act('diary', x['kid']); shot('deep-diary-kid', True)
+        if x['hh'] is not None: act('hh', x['hh']); shot('deep-household', True)
+        for key in ['police', 'hall', 'school', 'grocery']:
+            if x[key] is not None: act('place', x[key]); act('place2', x[key]); shot('deep-place-' + key, True)
+        act('go', 'groups'); shot('deep-groups', True)
+        for key in ['vfd', 'coffee', 'league']:
+            if x[key] is not None: act('group', x[key]); shot('deep-group-' + key, True)
+        if x['cs'] is not None: act('case', x['cs']); shot('deep-case', True)
+        act('go', 'legends'); shot('deep-legends', True)
+        act('go', 'milford'); shot('deep-milford', True)
+        pg.evaluate("() => { ST.X.expandNow && ST.X.expandNow(); }")
+        act('wheel', 'map'); act('mz'); shot('deep-map-wide'); act('mz')
+        act('go', 'settings'); act('reset'); shot('reset-sheet'); act('closesheet')
+        # the guide: every chapter draws, and every "try it" button lands on a real screen
+        pg.evaluate("() => { ST.APP.S.tour = 0; }"); act('wheel', 'town'); shot('town-tour-card')
+        act('tour', 'yes'); shot('guide', True)
+        ng = pg.evaluate("ST.GUIDE.length"); tried = 0
+        for i in range(ng):
+            act('guide2', i); pg.wait_for_timeout(60)
+            if i in (0, 1, 6, 7, 12, 14, 23, 24): shot('guide-%02d' % (i + 1), True)
+            if 'Something went wrong' in pg.inner_text('#screen'): errors.append('guide chapter %d failed to draw' % i)
+            nb = pg.evaluate("document.querySelectorAll('#screen > .wide').length")
+            for b in range(nb):
+                pg.evaluate("(b) => document.querySelectorAll('#screen > .wide')[b].click()", b); pg.wait_for_timeout(120)
+                st = pg.evaluate("() => ({ s: ST.APP.V.screen, sheet: !!document.querySelector('.sheet.open, #sheet.open, .sheetwrap.open'), txt: document.querySelector('#screen').innerText.slice(0, 60) })")
+                tried += 1
+                if 'Something went wrong' in st['txt']: errors.append('guide %d button %d: broken screen' % (i, b))
+                if st['s'] == 'guide': act('closesheet')
+                else:
+                    act('go', 'guide'); act('guide2', i); pg.wait_for_timeout(60)
+        print('guide chapters', ng, 'try-it buttons pressed', tried)
+        over = pg.evaluate("() => { const out = []; ST.GUIDE.forEach((c, i) => { ST.APP.V.screen = 'guide'; ST.APP.V.arg = i; document.querySelector('[data-act=closesheet]'); }); return out; }")
         act('go', 'settings'); shot('settings', True); act('themeauto'); shot('settings-months', True); act('month', '6'); act('lefty'); act('wheel', 'town'); shot('town-june-lefty')
         # time: an hour a minute for a few seconds, then a jump of 3 days as if the app had been closed
         pg.evaluate("() => { ST.APP.S.theme.auto = true; ST.APP.S.left = false; ST.APP.S.speed = 43200; }"); pg.wait_for_timeout(6000); shot('town-fast')
@@ -76,6 +124,26 @@ try:
         size = pg.evaluate("() => { try { localStorage.setItem('smalltown.town', ST.pack()); return ST.pack().length; } catch (e) { return -1; } }")
         pg.reload(); pg.wait_for_timeout(1200); shot('after-reload')
         print('saved bytes', size, 'screen after reload', pg.evaluate("ST.APP.V.screen"), 'people', pg.evaluate("ST.T ? ST.T.live.length : 0"))
+        # rewind: the same town comes back exactly as it was on the first day
+        sig0 = pg.evaluate("() => ST.T.seed + ':' + ST.T.start + ':' + ST.T.name")
+        pg.evaluate("() => { for (let i = 0; i < 40; i++) ST.stepDay(); }")
+        act('go', 'settings'); act('reset'); act('reset2', 'rewind'); pg.wait_for_timeout(800); shot('rewinding')
+        pg.wait_for_function("ST.APP.V.screen === 'town' && !ST.APP.V.busy", timeout=120000); shot('rewound')
+        r1 = pg.evaluate("() => ({ sig: ST.T.seed + ':' + ST.T.start + ':' + ST.T.name, day: ST.dateStr(ST.T.day), ev: ST.T.E.length, people: ST.T.live.length, first: ST.full(ST.P(ST.T.live[0])) })")
+        act('go', 'settings'); act('reset'); act('reset2', 'rewind'); pg.wait_for_function("ST.APP.V.screen === 'town' && !ST.APP.V.busy", timeout=120000)
+        r2 = pg.evaluate("() => ({ sig: ST.T.seed + ':' + ST.T.start + ':' + ST.T.name, day: ST.dateStr(ST.T.day), ev: ST.T.E.length, people: ST.T.live.length, first: ST.full(ST.P(ST.T.live[0])) })")
+        print('rewind', sig0 == r1['sig'], r1, 'same twice:', r1 == r2)
+        if r1 != r2: errors.append('rewinding twice gave two different towns')
+        act('go', 'settings'); act('reset'); act('reset2', 'fresh'); pg.wait_for_function("ST.APP.V.screen === 'town' && !ST.APP.V.busy", timeout=120000)
+        print('fresh past', pg.evaluate("() => ({ name: ST.T.name, seed: ST.T.seed, first: ST.full(ST.P(ST.T.live[0])) })"))
+        # a town saved by the previous build still opens and keeps going
+        if os.path.exists('/tmp/old-town.json'):
+            old = open('/tmp/old-town.json').read()
+            pg.evaluate("(s) => { ST.T = null; localStorage.setItem('smalltown.town', s); }", old)
+            pg.add_init_script("window.__keep = 1")
+            pg.reload(); pg.wait_for_timeout(2500); shot('old-save', True)
+            print('old save:', pg.evaluate("() => ({ screen: ST.APP.V.screen, day: ST.dateStr(ST.T.day), people: ST.T.live.length, groups: ST.T.G.length })"))
+            act('wheel', 'more'); shot('old-save-more'); act('go', 'milford'); shot('old-save-milford'); act('go', 'legends'); shot('old-save-legends'); act('wheel', 'map'); shot('old-save-map')
         # nothing may spill sideways on any screen
         br.close()
 finally:

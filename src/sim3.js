@@ -95,9 +95,12 @@
     const who = l.k === 'home' ? T.H[l.hh[0]].m.filter((id) => age(P(id)) >= 18) : l.own >= 0 ? [l.own] : [];
     const owner = who.length ? P(who[0]) : null;
     const foe = owner ? Object.keys(owner.r).map((id) => P(+id)).filter((o) => owner.r[o.id][4] && here(o))[0] : null;
-    const cause = foe && ch(0.35) ? 'suspicious' : pick(['old wiring', 'a kitchen fire', 'a lightning strike', 'a space heater', 'a chimney fire']);
+    const insured = l.biz && l.biz.red >= 4 && owner && ch(0.3);
+    const cause = insured || (foe && ch(0.35)) ? 'suspicious' : pick(['old wiring', 'a kitchen fire', 'a lightning strike', 'a space heater', 'a chimney fire']);
     const e = ev('fire', who, { m: l.k === 'home' ? 3 : 4, p: l.i, x: { cause: cause, name: l.n || '' }, h: ri(24), f: -3 });
-    if (cause === 'suspicious') { const r = ST.rumor('arson', [foe.id], e, who, { unproven: 1 }); who.forEach((id) => { ST.bump1(P(id), foe, -30, -40); }); r.pub = 0; }
+    if (cause === 'suspicious' && foe && !insured) { const r = ST.rumor('arson', [foe.id], e, who, { unproven: 1 }); who.forEach((id) => { ST.bump1(P(id), foe, -30, -40); }); r.pub = 0; }
+    if (cause === 'suspicious') ST.X.caseOpen('arson', e, insured ? owner.id : ch(0.5) ? foe.id : -1, insured ? -1 : owner ? owner.id : -1, l.i);
+    if (ST.X.fireCall(l, e)) { T.ei[e].x.saved = 1; return; }
     ruin(l, e, 'fire', l.k === 'home' && ch(0.5));
     if (l.k === 'home' || l.k === 'lot') ST.todo(ST.C.day + 9, 'fundraiser', { ev: e, hh: who.length && P(who[0]) && HH(P(who[0])) ? [HH(P(who[0])).i] : [] });
   }
@@ -117,6 +120,7 @@
     E.x = clamp(E.x + ((E.rec ? E.depth : 1.02) - E.x) * 0.16 + (rnd() - 0.5) * 0.03, 0.6, 1.15);
   }
   const hardCause = (pl) => { const T = ST.T; return [T.econ.rec || -1, T.flags.bypass && ['diner', 'garage', 'motel', 'cafe', 'bar'].indexOf(pl.k) >= 0 ? T.flags.bypass : -1, T.flags.dollar && ['grocery', 'hardware', 'thrift', 'pharmacy'].indexOf(pl.k) >= 0 ? T.flags.dollar : -1, T.flags.millClosed || -1, T.droughtEv && pl.k === 'farm' ? T.droughtEv : -1]; };
+  const KTRADE = 1.03;
   function businesses() {
     const T = ST.T, C = ST.C, pop = T.live.length, count = {};
     T.L.forEach((l) => { if (l.biz && !l.biz.pub && !l.biz.closed) count[l.k] = (count[l.k] || 0) + 1; });
@@ -125,17 +129,16 @@
       const def = D.BIZ[pl.k], owner = pl.own >= 0 ? P(pl.own) : null;
       let wages = 0, avg = 0; b.staff.forEach((id) => { wages += ST.wage(P(id)); }); def.roles.forEach((r) => { avg += D.WAGE[r]; }); avg /= def.roles.length;
       const need = wages + def.up + (owner ? 2000 : 0), ref = avg * b.cap + def.up + 2000;
-      let f = 1.07 * T.econ.x * (0.86 + 0.28 * b.q / 100) * (0.8 + 0.2 * Math.min(1.4, pop / 220)) / (1 + 0.22 * ((count[pl.k] || 1) - 1)) * (0.9 + rnd() * 0.2);
-      if (T.flags.bypass && pl.z === 'main' && ['diner', 'garage', 'motel', 'cafe', 'bar'].indexOf(pl.k) >= 0) f *= 0.84;
-      if (T.flags.dollar && ['grocery', 'hardware', 'thrift', 'pharmacy'].indexOf(pl.k) >= 0) f *= 0.8;
-      if (T.flags.millClosed) f *= 0.85;
+      // Trade comes from what households actually spend here, plus whatever comes in from outside.
+      let f = (pl.k === 'farm' ? 1.07 * T.econ.x : KTRADE * ST.X.trade(pl)) * (0.86 + 0.28 * b.q / 100) * (0.9 + rnd() * 0.2);
+      if (pl.k !== 'farm' && b.staff.length) { let js = 0; b.staff.forEach((id) => { js += P(id).js || 40; }); f *= 0.94 + (js / b.staff.length) / 800; }
       if (owner) f *= 0.97 + owner.rep / 800 - owner.drink * 0.04;
       if (pl.k === 'farm') f *= (C.m >= 8 && C.m <= 10 ? 1.7 : C.m <= 1 || C.m === 11 ? 0.6 : 0.95) * (T.droughtY === C.y ? 0.55 : 1);
       const profit = ref * (0.5 + 0.5 * Math.min(1, b.cap ? b.staff.length / b.cap : 1)) * f - need;
       b.cash += profit; b.hist.push(Math.round(b.cash)); if (b.hist.length > 36) b.hist.shift();
       b.red = profit < 0 ? b.red + 1 : Math.max(0, b.red - 1);
       b.q = clamp(b.q + (owner ? (owner.t[TR.wit] - 50) / 120 : -0.3) + rnd() - 0.5, 10, 98);
-      if (owner && b.cash > 22000 && HH(owner)) { HH(owner).sav += 1200; b.cash -= 1200; }
+      if (b.cash > 24000) { const take = Math.round((b.cash - 24000) * 0.5) + 600; b.cash -= take; if (owner && HH(owner)) HH(owner).sav += Math.round(take * 0.6); }
       if (b.cash < 0 && b.red >= 3 && b.staff.length && ch(0.5)) {
         const s = b.staff.map(P).sort((x, y) => y.job.since - x.job.since)[0];
         ST.lose(s, 'laidoff', hardCause(pl)); b.cap = Math.max(1, b.cap - 1);
@@ -201,7 +204,7 @@
         const c = pool.filter((p) => !p.job && (!col || p.edu === 2));
         if (!c.length) { if (col || b.pub) T.need[pl.i] = role; return; }
         let best = null, bv = -1e9;
-        c.forEach((p) => { const v = (owner ? ST.aff(owner, p) / 2 + (ST.kin(owner, p) ? 25 : 0) : 0) + p.rep / 4 + p.t[TR.wit] / 10 + rnd() * 22 - p.drink * 10 - (p.rep < -30 ? 30 : 0); if (v > bv) { bv = v; best = p; } });
+        c.forEach((p) => { const v = (owner ? ST.aff(owner, p) / 2 + (ST.kin(owner, p) ? 25 : 0) : 0) + p.rep / 4 + p.t[TR.wit] / 10 + rnd() * 22 - p.drink * 10 - (p.rep < -30 ? 30 : 0) + (owner && ST.X.owes(owner, p) ? 18 : 0) + (owner && owner.g && p.g && owner.g.some((i) => p.g.indexOf(i) >= 0) ? 8 : 0) + (p.js || 30) / 12; if (v > bv) { bv = v; best = p; } });
         const mo = best.st === 'jobless' && best.jl ? Math.round((C.day - best.jl) / 30) : 0, cause = why(best, 'jobless');
         ST.hire(best, pl, role);
         if (mo >= 4 || (T.follow && T.follow.indexOf(best.id) >= 0) || ch(0.25)) ev('hired', [best.id], { m: mo >= 4 ? 2 : 1, p: pl.i, c: [cause], x: { role: role, mo: mo }, f: 2 });
@@ -273,6 +276,8 @@
       case 'chickens': return (50 - t[TR.trad]) / 2 + (h && T.L[h.pl] && T.L[h.pl].st === 'Creek Rd' ? 15 : -4);
       case 'tower': return (55 - t[TR.trad]) / 1.5 + (age(p) < 40 ? 15 : -8);
       case 'noise': return (t[TR.trad] - 45) / 2 + (age(p) > 55 ? 14 : -10);
+      case 'taxup': return -22 - (h && h.sav < 0 ? 20 : 0) + (p.job && T.L[p.job.pl].biz.pub ? 42 : 0) + (kid(4, 18) ? 12 : 0) + (T.bud && T.bud.cash < 20000 ? 22 : 0) + (T.bud && T.bud.cash < -50000 ? 18 : 0);
+      case 'taxdown': return 16 + (h && h.own ? 10 : 0) - (p.job && T.L[p.job.pl].biz.pub ? 30 : 0) - (T.bud && T.bud.cash < 70000 ? 45 : 0);
     }
     return 0;
   }
@@ -281,10 +286,11 @@
     const T = ST.T, C = ST.C, c = T.council, hall = find('hall');
     const is = c.issues.find((i) => i.next <= C.day); if (!is || c.seats.length < 3) return;
     const ay = [], nay = [];
-    c.seats.map(P).forEach((p) => { (stance(p, is.k) + (rnd() - 0.5) * 30 > 0 ? ay : nay).push(p.id); });
+    c.seats.map(P).forEach((p) => { (stance(p, is.k) + ST.X.promiseLean(p, is.k) + (rnd() - 0.5) * 30 > 0 ? ay : nay).push(p.id); });
     const pass = ay.length > nay.length;
     const e = ev('vote', c.seats.slice(), { m: pass ? 3 : 2, p: hall ? hall.i : -1, h: 19, c: [is.ev, is.last], x: { k: is.k, ay: ay, nay: nay, pass: pass ? 1 : 0, n: is.tries + 1 } });
     c.last[is.k] = e;
+    ST.X.afterVote(is, e, ay, pass);
     // People who wanted it remember who stood in the way.
     adultsHere().forEach((p) => {
       const s = stance(p, is.k); if (Math.abs(s) < 38) return;
@@ -295,7 +301,7 @@
     else { is.tries++; is.last = e; is.next = C.day + 200 + ri(200); c.lastFail = e; if (is.tries >= 3) c.issues = c.issues.filter((i) => i !== is); }
   }
   function enact(is, e) {
-    const T = ST.T, C = ST.C; T.flags[is.k] = e;
+    const T = ST.T, C = ST.C; T.flags[is.k] = e; ST.X.enact(is, e);
     if (is.k === 'levy') { const s = find('school'); if (s) s.biz.q = clamp((s.biz.q || 50) + 18, 10, 98); ST.todo(C.day + 2200, 'unflag', { flag: 'levy' }); }
     else if (is.k === 'taxbreak') { T.flags.taxOn = C.day; T.L[T.millId].biz.ord += 8; ST.todo(C.day + 1500, 'unflag', { flag: 'taxbreak' }); ST.todo(C.day + 1500, 'unflag', { flag: 'taxOn' }); }
     else if (is.k === 'dollar') ST.todo(C.day + 240, 'dollaropen', { ev: e });
@@ -322,13 +328,14 @@
     const rival = stay.concat(ch2).filter((p) => p !== mayor && p.rep > 15).sort((a, b) => (mayor ? ST.aff(a, mayor) - ST.aff(b, mayor) : 0) + (b.t[TR.amb] - a.t[TR.amb]) / 4)[0];
     c.race = { c: stay.concat(ch2).map((p) => p.id), m: [mayor, rival].filter((x) => x).map((p) => p.id) };
     if (!mayor && c.race.m.length < 2) { const o = stay.concat(ch2).filter((p) => c.race.m.indexOf(p.id) < 0)[0]; if (o) c.race.m.push(o.id); }
-    if (ch2.length) ev('announce', ch2.map((p) => p.id), { m: 2, c: [c.lastFail], x: { mayor: rival ? rival.id : -1 } });
+    ST.X.campaign(c.race);
+    if (ch2.length) ev('announce', ch2.map((p) => p.id), { m: 2, c: [c.lastFail], x: { mayor: rival ? rival.id : -1, prom: rival && c.race.prom[rival.id] ? c.race.prom[rival.id] : null } });
   }
   function election() {
     const T = ST.T, c = T.council, race = c.race; if (!race) return;
     const voters = adultsHere(), tally = {}, mt = {};
     const cands = race.c.map(P).filter(here), mc = race.m.map(P).filter(here);
-    const score = (v, x) => x.rep / 3 + ST.aff(v, x) * 0.8 + rnd() * 34 + (x.nat ? 4 : 0) - (v.mv < -20 && x.job && x.job.role === 'owner' && x.job.pl === T.millId ? 20 : 0);
+    const score = (v, x) => ST.X.voteScore(v, x, race) + x.rep / 3 + ST.aff(v, x) * 0.8 + rnd() * 34 + (x.nat ? 4 : 0) - (v.mv < -20 && x.job && x.job.role === 'owner' && x.job.pl === T.millId ? 20 : 0);
     voters.forEach((v) => {
       if (mc.length) { let b = mc[0], bv = -1e9; mc.forEach((x) => { const s = score(v, x); if (s > bv) { bv = s; b = x; } }); mt[b.id] = (mt[b.id] || 0) + 1; }
       cands.map((x) => [score(v, x), x.id]).sort((a, b) => b[0] - a[0]).slice(0, 3).forEach((s) => { tally[s[1]] = (tally[s[1]] || 0) + 1; });
@@ -340,7 +347,8 @@
     c.mayor = mayor ? mayor.id : -1; c.seats = (mayor ? [mayor.id] : []).concat(seats);
     const changed = oldMayor !== c.mayor, newIn = c.seats.filter((id) => oldSeats.indexOf(id) < 0), out = oldSeats.filter((id) => c.seats.indexOf(id) < 0 && here(P(id)));
     const hall = find('hall');
-    ev('election', c.seats.slice(), { m: changed ? 4 : 3, p: hall ? hall.i : -1, h: 21, c: [changed && c.lastFail != null && T.ei[c.lastFail] && ST.C.day - T.ei[c.lastFail].d < 500 && T.ei[c.lastFail].x.n >= 2 ? c.lastFail : -1], x: { mv: mayor ? mt[mayor.id] : 0, lose: mw[1] ? mw[1].id : -1, lv: mw[1] ? mt[mw[1].id] || 0 : 0, changed: changed ? 1 : 0, old: oldMayor, inn: newIn, out: out } });
+    const elE = ev('election', c.seats.slice(), { m: changed ? 4 : 3, p: hall ? hall.i : -1, h: 21, c: [changed && c.lastFail != null && T.ei[c.lastFail] && ST.C.day - T.ei[c.lastFail].d < 500 && T.ei[c.lastFail].x.n >= 2 ? c.lastFail : -1], x: { mv: mayor ? mt[mayor.id] : 0, lose: mw[1] ? mw[1].id : -1, lv: mw[1] ? mt[mw[1].id] || 0 : 0, changed: changed ? 1 : 0, old: oldMayor, inn: newIn, out: out, prom: mayor && race.prom && race.prom[mayor.id] ? race.prom[mayor.id] : null } });
+    ST.X.afterElection(elE);
     if (mw[1] && mayor) { ST.bump(mw[1], mayor, -14, -6); mw[1].n[3] = Math.max(5, mw[1].n[3] - 20); }
     out.map(P).forEach((p) => { p.n[3] = Math.max(5, p.n[3] - 15); });
     c.seats.map(P).forEach((p) => { p.rep = clamp(p.rep + 6, -100, 100); p.n[3] = Math.min(100, p.n[3] + 15); });
@@ -365,14 +373,14 @@
   function graduation() {
     const T = ST.T, C = ST.C, grads = C.students.map(P).filter((p) => age(p) >= 17.55);
     if (!grads.length) return;
-    const val = grads.slice().sort((a, b) => b.t[TR.wit] - a.t[TR.wit])[0];
+    const val = grads.slice().sort((a, b) => (b.gp || 0) - (a.gp || 0) || b.t[TR.wit] - a.t[TR.wit])[0];
     const e = ev('graduated', grads.slice(0, 10).map((p) => p.id), { m: 2, p: find('school').i, h: 18, x: { n: grads.length, val: val.id }, f: 2 });
     const idle = adultsHere().filter((p) => p.st === 'jobless').length;
     let away = 0;
     grads.forEach((p) => {
       const h = HH(p); p.edu = 1; p.st = 'jobless'; p.jl = C.day;
       const famBiz = p.pa.map((id) => (id >= 0 ? P(id) : null)).some((x) => x && x.job && x.job.role === 'owner');
-      if (p.t[TR.wit] > 60 && ch(0.6 - (h && h.sav < 0 ? 0.25 : 0))) { ST.leave1(p, 'college', [e], 1, 1380 + ri(60)); away++; }
+      if ((p.gp != null ? p.gp > 2.85 : p.t[TR.wit] > 60) && ch(0.6 - (h && h.sav < 0 ? 0.25 : 0))) { ST.leave1(p, 'college', [e], 1, 1380 + ri(60)); away++; }
       else if (ch(0.07)) { ST.leave1(p, 'enlisted', [e], 1, 1460 + ri(700)); away++; }
       else if (!famBiz && (p.t[TR.amb] > 70 ? ch(0.4) : idle > 12 ? ch(0.3) : ch(0.08))) { ST.leave1(p, 'the city', [e], 1); away++; }
     });
@@ -393,11 +401,13 @@
     const s = T.team[C.y] = T.team[C.y] || { w: 0, l: 0, g: 0 };
     const coach = sch.biz.staff.map(P).find((p) => p.job.role === 'coach');
     const str = Math.min(14, boys.length) * 3.2 + (coach ? coach.t[TR.wit] / 5 + Math.min(10, (C.day - coach.job.since) / 500) : 0) + (s.luck = s.luck != null ? s.luck : rnd() * 26);
-    const opp = pick(D.RIVALS), ostr = 34 + rnd() * 44, win = str + rnd() * 24 > ostr + 12;
+    const big = C.m === 9 && C.d > 24 && T.N, rv = big ? ST.X.rival(s, str) : null;
+    const opp = big ? T.N.name : pick(D.RIVALS.slice(1)), ostr = 34 + rnd() * 44, win = rv ? rv.win : str + rnd() * 24 > ostr + 12;
     const us = win ? 14 + ri(4) * 7 + ri(2) * 3 : ri(4) * 7, them = win ? Math.max(0, us - 3 - ri(3) * 7) : us + 3 + ri(3) * 7;
     s.g++; if (win) s.w++; else s.l++;
     const star = boys.length ? boys.sort((a, b) => ST.hash(a.id, C.y, 3) - ST.hash(b.id, C.y, 3))[0] : null;
     ev('game', star ? [star.id] : [], { m: 1, p: sch.i, h: 21, x: { opp: opp, us: us, them: Math.max(0, them), home: s.g % 2 } });
+    if (rv) ev('rivalry', star ? [star.id] : [], { m: rv.broke ? 3 : Math.abs(T.N.rec.st) >= 3 ? 2 : 1, p: sch.i, h: 22, x: { win: win ? 1 : 0, us: us, them: Math.max(0, them), st: T.N.rec.st, broke: rv.broke, n: T.N.name }, f: win ? 2 : -1 });
     if (s.g === 6 && C.students.length > 6) {
       const sen = C.students.map(P).filter((p) => age(p) >= 16.5), q = sen.filter((p) => p.sex === 'f').sort((a, b) => b.t[TR.soc] - a.t[TR.soc])[0], k = sen.filter((p) => p.sex === 'm').sort((a, b) => b.t[TR.soc] - a.t[TR.soc])[0];
       if (q && k) ev('homecoming', [q.id, k.id], { m: 1, p: sch.i, h: 20, f: 2 });
@@ -427,7 +437,7 @@
     if (C.m === 7 && C.dow === 6 && C.d >= 8 && C.d <= 14) {
       const bakers = adultsHere().filter((p) => p.t[TR.soc] > 40 && age(p) > 25), F = T.fair;
       if (bakers.length) {
-        const w = bakers.map((p) => [ST.hash(p.id, 7, 7) * 34 + rnd() * 66, p]).sort((a, b) => b[0] - a[0]);
+        const w = bakers.map((p) => [(p.hb && p.hb.bake ? p.hb.bake * 0.8 : ST.hash(p.id, 7, 7) * 20) + rnd() * 50, p]).sort((a, b) => b[0] - a[0]);
         const win = w[0][1], second = w[1] ? w[1][1] : null;
         F[win.id] = (F[win.id] || 0) + 1;
         ev('fair', [win.id].concat(second ? [second.id] : []), { m: F[win.id] >= 3 ? 2 : 1, h: 14, x: { n: F[win.id] }, f: 2 });
@@ -480,6 +490,7 @@
     });
     T.P.forEach((p) => { if (p.kn && p.kn.length > 10) p.kn = p.kn.filter((i) => !T.R[i].dead); });
     T.vand = 0; T.crime = 0;
+    ST.X.yearly();
   }
   function todos() {
     const T = ST.T, C = ST.C; if (!T.todo.length) return;
@@ -496,6 +507,7 @@
       else if (t.k === 'bypass') { if (T.flags.bypassStop) ev('bypasscancel', [], { m: 3, c: [T.flags.bypassProp, T.flags.bypassStop], f: 2 }); else T.flags.bypass = ev('bypassbuilt', [], { m: 4, c: [T.flags.bypassProp] }); }
       else if (t.k === 'drought') { T.droughtY = C.y; T.droughtEv = ev('drought', [], { m: 3 }); T.L.forEach((l) => { if (l.k === 'farm' && l.biz && !l.biz.closed) l.biz.cash -= 6000; }); }
       else if (t.k === 'dollaropen') { const lot = T.L.find((l) => l.z === 'main' && l.biz && l.biz.closed && !l.biz.pub) || ST.emptyLot('main'); if (lot) { ST.openBiz(lot, 'dollar', null, 50000); T.flags.dollar = ev('dollaropen', [], { m: 3, c: [t.ev], p: lot.i }); } }
+      else if (t.k === 'trial') ST.X.todo(t);
       else if (t.k === 'merge') {
         if (T.flags.keepSchool || T.flags.schoolClosed) return;
         if (C.students.length >= 40) { ev('mergeoff', [], { m: 3, c: [T.mergeEv], f: 2 }); return; }
@@ -563,26 +575,27 @@
     if (C.m === 0 && C.d === 1) yearly();
     weather();
     todos();
-    if (C.d === 1) { econ(); businesses(); mill(); hiring(); households(); world(); issues(); }
+    if (C.d === 1) { econ(); ST.X.spend(); businesses(); mill(); hiring(); households(); world(); issues(); ST.X.monthly(); }
     calendar();
+    ST.X.daily();
     if (!ST.coarse) moments();
     const mul = ST.coarse ? 3 : 1, rate = ST.coarse ? 0.2 : 0.6, live = T.live;
-    for (let i = 0; i < live.length; i++) {
-      const p = T.P[live[i]]; if (p.d || p.aw) continue;
-      if (rnd() < rate) ST.interact(p, mul);
-      if ((C.day + p.id) % 7 === 0) ST.weekly(p);
-    }
+    // Some people talk to someone today; a seventh of the town gets its weekly look.
+    const n = live.length, talks = Math.floor(n * rate + rnd()), turn = (7 - C.day % 7) % 7;
+    for (let i = 0; i < talks; i++) { const p = T.P[live[ri(n)]]; if (!p.d && !p.aw) ST.interact(p, mul); }
+    for (let i = 0; i < n; i++) { const id = live[i]; if (id % 7 !== turn) continue; const p = T.P[id]; if (!p.d && !p.aw) ST.weekly(p); }
     if (T.seatGap) fillSeats();
   };
   ST.runTo = (day) => { while (ST.T.day < day) ST.stepDay(); };
 
   // ---------- saving ----------
-  ST.pack = () => { const T = ST.T, o = {}; Object.keys(T).forEach((k) => { if (k !== 'ei' && k !== 'names') o[k] = T[k]; }); return JSON.stringify(o); };
+  ST.pack = () => { const T = ST.T, o = {}; Object.keys(T).forEach((k) => { if (k !== 'ei' && k !== 'names') o[k] = k === 'P' ? T.P.map(ST.slim) : T[k]; }); return JSON.stringify(o); };
   ST.unpack = (str) => {
-    const T = JSON.parse(str); T.ei = {}; T.names = {};
+    const T = JSON.parse(str); T.ei = {}; T.names = {}; T.P = T.P.map(ST.fat);
     T.E.forEach((e) => { T.ei[e.i] = e; });
     T.P.forEach((p) => { if (!p.d) T.names[p.fn + ' ' + p.ln] = 1; });
     ST.T = T; ST.C = Object.assign({ day: T.day }, ST.ymd(T.day));
+    if (ST.X) ST.X.upgrade(T); ST.X.tidy(T);
     ST.C.students = T.live.filter((id) => T.P[id].st === 'student');
     return T;
   };

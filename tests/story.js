@@ -1,5 +1,5 @@
 // Prints a readable slice of a town: recent news, a few people, a conversation, a cause chain. Run: node tests/story.js [seed]
-const { ST, T, start } = require('./run.js'); require('../src/view.js');
+const { ST, T, start } = require('./run.js'); require('../src/view.js'); require('../src/view2.js');
 const now = { day: T.day, hour: 14 };
 const P = ST.P;
 console.log('\n== every event text renders ==');

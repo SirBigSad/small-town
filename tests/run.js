@@ -1,9 +1,9 @@
 // Founds a town and runs its 60 years of history, then prints what came of it. Run: node tests/run.js [seed]
-['data', 'sim1', 'sim2', 'sim3'].forEach((f) => require('../src/' + f + '.js'));
+['data', 'sim1', 'sim2', 'sim3', 'sim4'].forEach((f) => require('../src/' + f + '.js'));
 const ST = global.ST, seed = +(process.argv[2] || 7);
-const start = ST.dnum(2026, 11, 13);
+const start0 = ST.realDay(2026, 11, 13);
 const t0 = Date.now();
-const T = ST.newTown(seed, start);
+const T = ST.newTown(seed, start0), start = T.start;
 ST.coarse = true; ST.runTo(start - 1); ST.coarse = false;
 const ms = Date.now() - t0;
 const live = T.live.map(ST.P);
@@ -15,4 +15,9 @@ console.log('save size KB', Math.round(ST.pack().length / 1024), 'flags', JSON.s
 const ages = live.map((p) => ST.age(p, T.day)); console.log('kids', ages.filter((a) => a < 18).length, 'adults', ages.filter((a) => a >= 18 && a < 65).length, 'old', ages.filter((a) => a >= 65).length, 'jobless', live.filter((p) => p.st === 'jobless').length, 'married', live.filter((p) => p.sp >= 0).length);
 const sz = (o) => Math.round(JSON.stringify(o).length / 1024);
 console.log('sizes P', sz(T.P), 'E', sz(T.E), 'R', sz(T.R), 'rel avg', Math.round(live.reduce((a, p) => a + Object.keys(p.r).length, 0) / live.length), 'commute', live.filter((p) => p.st === 'commute').length, 'feuds live', live.reduce((a, p) => a + Object.keys(p.r).filter((k) => p.r[k][4]).length, 0) / 2);
+console.log('groups', T.G.filter((g) => !g.gone).map((g) => g.k + ':' + g.m.length).join(' '), '| cases', T.cases.length, JSON.stringify(T.cases.reduce((a, c) => { a[c.st + (c.wrong ? '-wrong' : '')] = (a[c.st + (c.wrong ? '-wrong' : '')] || 0) + 1; return a; }, {})), '| loans', T.D.length, 'promises', JSON.stringify(T.W.reduce((a, w) => { a[w.k + w.st] = (a[w.k + w.st] || 0) + 1; return a; }, {})));
+console.log('budget hist', (T.bud.hist || []).join(' '));
+console.log('budget', Math.round(T.bud.cash), 'rate', T.bud.rate, 'cuts', T.bud.cut, '| hv', T.hv, 'leak', T.leak, 'mapN', T.mapN, '| lore', T.lore.length, 'trad', T.trad.map((t) => t.n).join(','), '| milford', JSON.stringify(T.N.rec), T.N.plant);
+const bz = T.L.filter((l) => l.biz && !l.biz.pub && !l.biz.closed && l.k !== 'mill'); console.log('biz', bz.map((l) => l.k + ':' + Math.round(l.biz.cash / 1000) + 'k/r' + l.biz.red + '/p' + Math.round(l.biz.pr || 0)).join(' '));
+console.log('hobby people', live.filter((p) => p.hb && Object.keys(p.hb).length).length, 'conds', live.reduce((a, p) => a + (p.hc ? p.hc.length : 0), 0), 'nick', live.filter((p) => p.nk).length, 'wills', live.filter((p) => p.will).length, 'gp', live.filter((p) => p.gp != null).length, 'preg', live.filter((p) => p.preg).length, 'trucks', T.H.filter((h) => !h.gone && h.truck).length);
 module.exports = { ST, T, start };

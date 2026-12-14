@@ -1,0 +1,289 @@
+// Small Town: the guide. A full walk through the app, chapter by chapter, with buttons that jump to the real screens.
+(function (ST) {
+  'use strict';
+  const UI = ST.UI, esc = UI.esc, svg = UI.svg, P = ST.P;
+  const btn = (act, arg, cls, inner, label) => '<button type="button" class="' + cls + '" data-act="' + act + '"' + (arg != null ? ' data-arg="' + esc(arg) + '"' : '') + (label ? ' aria-label="' + esc(label) + '"' : '') + '>' + inner + '</button>';
+  const head = (eye, title) => '<div class="head">' + btn('back', null, 'rb', svg('back', 20), 'Back') + '<div class="htext"><div class="eye">' + eye + '</div><h1 class="sm">' + esc(title) + '</h1></div></div>';
+  // Somebody worth pointing at: a followed person if there is one, otherwise a grown adult with a family.
+  const someone = () => { const T = ST.T; if (T.follow && T.follow.length && P(T.follow[0]) && !P(T.follow[0]).d) return T.follow[0]; const p = T.live.map(P).find((x) => ST.age(x, T.day) > 30 && x.sp >= 0 && x.kids.length); return p ? p.id : T.live[0]; };
+  const place = (k) => { const l = ST.T.L.find((x) => x.k === k); return l ? l.i : null; };
+
+  // Each chapter: [title, one-line summary, blocks]. Blocks: h = heading, p = paragraph, l = list, t = tip, g = "try it" button.
+  const G = ST.GUIDE = [
+    ['The idea', 'What this app is, and what it is not', [
+      ['p', 'Small Town is a town that lives on your phone. About 250 people live in it. Each one has a family, a job, a temper, money worries, friends, grudges and secrets. Nobody is scripted. Things happen because of who these people are and what has already happened to them.'],
+      ['p', 'You do not play anybody and you cannot lose. There is no score and no ending. You are the one person who can see everything: where everyone is, what they think, what they have wrong, and why each thing happened.'],
+      ['h', 'What you actually do'],
+      ['l', ['Check in and see what happened since last time.', 'Follow the people you find interesting.', 'Trace any event back to what caused it, sometimes across decades.', 'Listen in on conversations.', 'Read the paper, the diaries and the police files.', 'Watch the town change over months and years.']],
+      ['h', 'Sixty years before you'],
+      ['p', 'When a town is founded, the app first writes sixty years of its history, day by day. So on your first day there are already old feuds, widows, a mill with a past, buried founders and stories people still tell. Everything you see in the archive really happened to these people.'],
+      ['t', 'Five minutes a day is plenty. The app is built for short visits. The digest on the Town screen tells you the one or two things worth knowing.'],
+    ]],
+    ['Getting around', 'The wheel, the back button and sheets', [
+      ['h', 'The wheel'],
+      ['p', 'The round control in the bottom corner is how you move between the main screens. It has five buttons around the edge and one glowing button in the middle.'],
+      ['l', ['Town: today at a glance.', 'People: everyone, searchable.', 'Map: the streets and who is where.', 'Paper: the news, by day, week, year, or the whole archive.', 'More: families, businesses, records, circles, cases, legends, the town next door, settings and this guide.', 'Middle button, Catch up: everything that happened in a stretch of time.']],
+      ['p', 'A number on the middle button is how many things worth knowing happened while you were away.'],
+      ['h', 'Going deeper and coming back'],
+      ['p', 'Almost every name, place and event on every screen can be tapped. Tapping takes you to that person, place or event. The arrow at the top left goes back one step, as does your phone’s back button. The wheel hides on these deeper screens and comes back when you return to a main one.'],
+      ['h', 'Sheets'],
+      ['p', 'Some things slide up from the bottom instead of opening a new screen: the speed picker, the story between two people, a place preview from the map. Tap outside a sheet, or its close button, to dismiss it.'],
+      ['t', 'Left-handed? In Settings, switch on “Wheel on the left”.'],
+      ['g', 'Open Settings', 'go', 'settings'],
+    ]],
+    ['The Town screen', 'Your starting point every visit', [
+      ['p', 'This is the screen the app opens on. From top to bottom:'],
+      ['h', 'The top line'],
+      ['p', 'The town’s name, the date and time in the town, the weather, and the town’s overall mood. The colors of the whole app follow the town’s month.'],
+      ['h', 'The digest'],
+      ['p', 'A short plain summary of where things stand right now: the biggest thing that happened lately, who is having a hard time, what is coming up. If you only read one thing, read this.'],
+      ['h', 'Since you left'],
+      ['p', 'If time passed while the app was closed, this lists the most important things you missed. Tap any of them for the full story, or tap the middle wheel button for the complete list.'],
+      ['h', 'Happening now'],
+      ['p', 'What people are doing at this moment: who is at the diner, who is at work, who is home. It changes as the town’s clock moves.'],
+      ['h', 'Following'],
+      ['p', 'The people you follow, with where each one is right now and how they are doing.'],
+      ['h', 'Weekly recap'],
+      ['p', 'On Sundays a row appears that opens the week in review for the people you follow.'],
+      ['g', 'Go to the Town screen', 'wheel', 'town'],
+    ]],
+    ['Time', 'How the clock works, speeding it up, and being away', [
+      ['p', 'The town has its own clock. By default it runs in real time: one minute for you is one minute there, and the town’s date matches yours on the day you found it.'],
+      ['h', 'Speeding it up'],
+      ['p', 'Tap the speed button at the top right of the Town screen to open the speed picker.'],
+      ['l', ['Real time: one minute is one minute.', 'An hour a minute: a day goes by in 24 minutes.', 'A day a minute: a week in seven minutes.', 'A week a minute: a year in under an hour.', 'A month a minute: a year in twelve minutes.']],
+      ['p', 'You can also pause. Faster speeds are good for watching a marriage, a business or an election play out. Real time is good for living alongside the town.'],
+      ['h', 'While the app is closed'],
+      ['p', 'The town keeps going when you are not looking. In Settings, “While the app is closed” sets how fast: real time, a week a day, or a month a day. When you come back the app catches the town up and shows you what you missed.'],
+      ['h', 'Events have hours'],
+      ['p', 'Each morning the day’s events are already decided, each with an hour. You only see one once the town’s clock reaches it. That is why something can appear in “Happening now” at 2 in the afternoon that was not there at noon.'],
+      ['t', 'If the town’s date has drifted far from the real one because you ran it fast, that is fine. The town’s calendar is its own.'],
+      ['g', 'Pick a speed', 'speed', null],
+    ]],
+    ['Catching up', 'Everything that happened, by importance', [
+      ['p', 'The middle wheel button opens Catch up. It lists what happened in a stretch of time, most important first.'],
+      ['h', 'Ranges'],
+      ['p', 'Along the top: Last visit, Today, Week, Month, Year. “Last visit” covers exactly the time since you last had the app open.'],
+      ['h', 'Reading a row'],
+      ['l', ['The colored dot is the kind of event: Family, Love, Loss, Work, Money, Trouble, Gossip, Town, School or Weather.', 'The text says what happened in one sentence.', 'Underneath is when and where.', 'Tap the row for the full story and its causes.']],
+      ['h', 'Big and small'],
+      ['p', 'Every event has a weight from 1 to 5. A death, a wedding, a fire or a business closing is big. Someone bringing soup to a neighbor is small. Small moments are kept for three weeks, then forgotten unless something bigger grew out of them. Big things are kept forever.'],
+      ['g', 'Open Catch up', 'wheel', 'catch'],
+    ]],
+    ['People', 'Finding anyone, and following the ones you like', [
+      ['h', 'The list'],
+      ['p', 'The People screen lists everyone. Type in the box at the top to search by first or last name.'],
+      ['h', 'Filters'],
+      ['l', ['Everyone', 'Following: only the people you follow.', 'Kids', 'Working', 'Out of work', 'Elders', 'Moved away: people who left town. Some come back.', 'Buried here: everyone who has died in the town.']],
+      ['h', 'Sorting'],
+      ['l', ['By name', 'Oldest', 'Worst off: whoever is struggling most comes first.', 'Talked about: the people the town gossips about most.']],
+      ['h', 'Following'],
+      ['p', 'Open a person and tap Follow at the top right. Followed people show on the Town screen, get their own filter, get a weekly recap, and can send you alerts. Follow as many as you like. Five to ten is a good number to start with.'],
+      ['t', 'Not sure who to follow? Sort by “Worst off” or “Talked about”. Those are the people with the most going on.'],
+      ['g', 'Open People', 'wheel', 'people'],
+    ]],
+    ['One person, in full', 'The five tabs on a person', [
+      ['p', 'A person’s screen has five tabs. This is the deepest part of the app.'],
+      ['h', 'Now'],
+      ['l', ['Where they are and what they are doing this minute.', 'Their five needs as bars: rest, money, company, purpose and health. A low bar is what drives them to act.', 'Good at: their hobbies, how skilled they are and who taught them, plus how good they are at their job.', 'Health: lasting conditions and since when, a pregnancy and when it is due, or a low stretch that only you can see.', 'School, for students: grade, marks, best subject and teacher.', 'Circles: the groups they belong to. Tap one to open it.', 'Diary: opens their own account of the last week.', 'Today: their schedule hour by hour.']],
+      ['h', 'Life'],
+      ['p', 'Their whole life in order, from birth to today. Every line can be tapped. For people who moved here it starts where they came from.'],
+      ['h', 'People'],
+      ['p', 'Everyone they have a tie to, in four groups: Love, Family, Friends, Bad blood. There is also a small web drawing of their closest ties. Tap any person in the list to read the story between the two of them.'],
+      ['h', 'Mind'],
+      ['l', ['Shaped by: the events that made them who they are.', 'Carries with them: grief, grudges, worries.', 'Believes: what they think is true about other people, including rumors that are false. False ones are marked.', 'What they know: secrets they hold, their own and other people’s.', 'Childhood: best friend growing up, who bullied them, the teacher who mattered.', 'Family, privately: their favorite child and what their will says. Only you can see this.', 'Promises: the ones they made and the ones made to them, and whether each was kept or broken.', 'Debts and favors: loans between people and who owes whom a favor.']],
+      ['h', 'Family'],
+      ['p', 'A family tree: parents, brothers and sisters, husband or wife, former spouses, children and grandchildren. Tap anyone, living or dead.'],
+      ['t', 'Anything tagged “Only you know” is something nobody in town has found out. Watching whether it comes out is half the fun.'],
+      ['g', 'Open someone', 'person', someone],
+    ]],
+    ['Why things happen', 'Events, causes and what they led to', [
+      ['p', 'Tap any event anywhere in the app and you get its own screen. This is how you find out why.'],
+      ['h', 'What is on it'],
+      ['l', ['What happened, when and where.', 'Who was involved. Tap any of them.', 'Why it happened: the earlier events that led to this one. Each can be tapped, so you can keep walking backward.', 'What it led to: the later events that happened because of this one.', 'Still carried by: the people who have not forgotten it.']],
+      ['h', 'An example'],
+      ['p', 'A man loses his job at the mill. Money gets tight at home. He starts drinking. There is an argument at the tavern, and words are said. His brother-in-law stops speaking to him. Six years later the brother-in-law votes against him for council. Every step of that is recorded, and from the last one you can walk back to the first.'],
+      ['h', 'Votes'],
+      ['p', 'Council votes and elections show how every person voted and what tipped them: a promise, a favor owed, a grudge, their own wallet.'],
+      ['t', 'When something surprises you, open it and tap the first line under “Why it happened”. Keep tapping. The answer is usually three or four steps back.'],
+    ]],
+    ['Between two people', 'Relationship stories, feuds, debts and things said', [
+      ['p', 'On a person’s People tab, tap anyone in the list. A sheet opens with the story between those two.'],
+      ['l', ['How they know each other and for how long.', 'How warm and how trusting each is toward the other. It is not always mutual.', 'The moments that made the tie what it is, in order.', 'If they do not speak: the event that started it, and what was actually said.', 'Money lent between them and whether it came back.', 'Favors owed, promises made, and whether they were kept.', 'Circles they are both in.']],
+      ['h', 'Feuds'],
+      ['p', 'A feud starts with one event and has a memory. It can end at a funeral, at a hospital bed, or because one of them finally says something. Some never end. The children sometimes inherit them.'],
+      ['h', 'Things said'],
+      ['p', 'In an argument people say things they cannot take back. The app records what was said. Years later it is still the reason.'],
+    ]],
+    ['Listening in', 'Conversations, gossip and rumors', [
+      ['p', 'You can listen to what people are saying right now.'],
+      ['h', 'How'],
+      ['l', ['On a person’s Now tab, tap Listen in to hear them talking to whoever they are with.', 'On a place’s screen, tap Listen in to hear whoever is there. It appears when at least two people are there.', 'After each exchange you can hear more from the same people or move to others in the room.']],
+      ['h', 'What they talk about'],
+      ['p', 'What is on their minds: news, weather, money, their kids, each other. At home it is different from at the diner. Old people tell old stories. Each person has their own way of talking.'],
+      ['h', 'Rumors'],
+      ['p', 'News spreads from person to person. Nosy people pass it on faster. Each telling can bend it a little, so by the fourth person it may be wrong. A person’s Mind tab shows what they believe, and the app marks what is false. You know the truth. They do not.'],
+      ['t', 'Listen at the diner in the morning and the tavern at night. That is where most of the town’s talk happens.'],
+      ['g', 'Open the map to pick a place', 'wheel', 'map'],
+    ]],
+    ['Diaries', 'The week in their own words', [
+      ['p', 'Everyone over ten has a diary. Open it from the button at the bottom of their Now tab.'],
+      ['p', 'It shows the last seven days as that person would have written them: what happened to them, what they heard, how they felt about it. It is written from what they know, so it includes what they have wrong. Wrong entries are tagged “Not true” so you can see the gap between what happened and what they think happened.'],
+      ['t', 'Read the diaries of two people on either side of an argument. They rarely describe the same evening.'],
+      ['g', 'Read a diary', 'diary', someone],
+    ]],
+    ['The map and places', 'Streets, buildings and what is inside them', [
+      ['h', 'The map'],
+      ['p', 'The Map shows the town from above: Main Street, the side streets, the river, every house and business. Drag to move around. The zoom button switches between the whole town and close up.'],
+      ['l', ['Filters at the top: Everyone, Following, or Having a hard time.', 'Dots are people, where they are right now.', 'Tap a building for a quick preview: who is inside and what the place is. Tap again to open it fully.']],
+      ['h', 'A town that changes shape'],
+      ['p', 'Houses age and fall apart if nobody keeps them up. When the town grows, new streets are laid out at the edge and the map gets wider. When it shrinks, blocks empty out.'],
+      ['h', 'A place’s screen'],
+      ['l', ['Who is here now, and a Listen in button.', 'For a business: the owner, staff, how it is doing, its prices, and how its trade compares to normal.', 'For a house: who lives there, what it is worth, what condition it is in, and what it has seen.', 'Meets here: any circles that use the place.', 'What happened here: its history.']],
+      ['h', 'Households'],
+      ['p', 'A household’s screen shows everyone under the roof, the money situation, how tense things are, pets, and belongings: the truck in the driveway and its state, the house’s condition and value, the property tax, and heirlooms and who they came from.'],
+      ['g', 'Open the map', 'wheel', 'map'],
+    ]],
+    ['Money', 'Wages, shops, prices and the town budget', [
+      ['p', 'Money moves in a circle here, and you can watch it.'],
+      ['l', ['People earn wages at the mill, the shops, the school and the town offices.', 'They spend those wages at the town’s shops. That spending is the shops’ income.', 'A shop with no competition raises prices, and people grumble. A dollar store can undercut the grocery.', 'When the town does not have what people need, the money goes to Milford instead.', 'Shops that lose money for too long close. Their staff are out of work, spend less, and other shops feel it.', 'If the mill lays people off, the whole town tightens.']],
+      ['h', 'Households'],
+      ['p', 'Each household has savings or debt. Trucks break down and need replacing. Houses need repairs. People lend each other money, and some of it never comes back.'],
+      ['h', 'The town’s own money'],
+      ['p', 'The town hall’s screen shows the town budget: what is in the bank, whether last year gained or lost, the property tax rate, and what houses are worth. When the bank runs low the council argues about raising taxes. If it runs out, someone on the town payroll loses their job. When it is flush, roads get repaved or taxes come down.'],
+      ['g', 'Open the town hall', 'place', () => place('hall')],
+      ['g', 'See every business', 'go', 'biz'],
+    ]],
+    ['Politics', 'The council, issues, promises and elections', [
+      ['p', 'A town council decides things. Open it from More, Council.'],
+      ['h', 'Issues'],
+      ['p', '“On the table” lists what is being argued about now: taxes, a park, a curfew, chickens in yards, Sunday sales. “In force” lists what has passed. Every adult has an opinion on each one that comes from their own life: a shop owner feels differently about taxes than a teacher does.'],
+      ['h', 'Factions'],
+      ['p', 'Council members lean Old Town, lean Growth, or could go either way. The balance decides what passes.'],
+      ['h', 'Campaigns and promises'],
+      ['p', 'People who run for a seat make a promise to the voters. Once elected, the app tracks whether they keep it. Break it and the voters remember at the next election.'],
+      ['h', 'Elections'],
+      ['p', 'People vote for whoever they like, trust, owe a favor to, share a circle with, or agree with. An election’s event screen shows the count.'],
+      ['g', 'Open the council', 'place', () => place('hall')],
+    ]],
+    ['Crime and justice', 'Cases, suspects, trials and getting it wrong', [
+      ['p', 'Most of the time nothing happens. When something does, the police open a case. Open them from More, Cases.'],
+      ['h', 'A case file'],
+      ['l', ['At the top, marked “Only you know”: who really did it. Sometimes nobody did, and it was an accident.', 'What the police think: status, who has been questioned, who was charged, and how strong the evidence is.', 'The jury, if it went to trial: who sat on it and how each one voted.', 'How it went: every step in order.']],
+      ['h', 'How it plays out'],
+      ['p', 'The police question people. Being questioned hurts a reputation even if you did nothing. If the evidence is good enough, someone is charged and tried by a jury of neighbors, who bring their own opinions of the accused into the room. Cases with nothing to go on go cold.'],
+      ['h', 'Getting it wrong'],
+      ['p', 'Sometimes the wrong person is convicted. You will know. The town will not, unless the real culprit’s conscience gets the better of them and they confess, sometimes years later.'],
+      ['g', 'Open the police station', 'place', () => place('police')],
+    ]],
+    ['Circles and clubs', 'The groups that hold the town together', [
+      ['p', 'People gather in groups, and who sits with whom matters. Open the list from More, Circles.'],
+      ['l', ['The morning coffee table, the poker night, the sewing circle, the quilters.', 'The bowling league, the garden club, the hunting party.', 'The volunteer fire department, which actually turns out for fires.', 'The lodge and the church choir.', 'Little league in the summer, with a coach and a season record.']],
+      ['p', 'A circle’s screen shows when and where it meets, who runs it, its members, and its comings and goings. Members become friends, do each other favors, hire each other and vote for each other. People who fall out of favor are quietly no longer invited, and that is recorded too.'],
+      ['g', 'See the circles', 'go', 'groups'],
+    ]],
+    ['School and growing up', 'Childhood that follows people for life', [
+      ['p', 'Children are not small adults waiting to turn eighteen. What happens to them counts.'],
+      ['l', ['Each student has a grade, marks, a best subject and a teacher.', 'A good teacher can change a child: the teacher who mattered is remembered for life.', 'Best friends made at eight are often still best friends at sixty.', 'Bullies are remembered too, by both sides.', 'Parents and grandparents teach hobbies: fishing, baking, fixing engines, fiddle.', 'Some make the honor roll. Some drop out. It shows in what jobs they get.']],
+      ['p', 'The school’s screen shows the classes, each teacher’s students and the honor roll. If the town shrinks too far the school closes, and the children ride the bus to Milford.'],
+      ['g', 'Open the school', 'place', () => place('school')],
+    ]],
+    ['Health and old age', 'Bodies, bad stretches and what gets left behind', [
+      ['l', ['People pick up lasting conditions as they age: a bad heart, a bad back, sugar, failing memory. Each one changes what they can do.', 'Pregnancies last nine months and show a due date.', 'People go through low stretches. They keep to themselves and stop turning up. Only you can see why.', 'Drinking is tracked, including promises to stop and whether they hold.', 'Memory loss comes in stages. Late on, people wander, and the town goes looking.']],
+      ['h', 'Wills and heirlooms'],
+      ['p', 'Parents have a favorite child whether they admit it or not. Older people write wills. A will can leave more to one child or cut one out entirely. Nobody knows what it says until the funeral. What happens between the brothers and sisters afterward can last the rest of their lives. Heirlooms pass down too, and you can see whose hands each one came through.'],
+    ]],
+    ['Legends and traditions', 'What the town says about itself', [
+      ['p', 'After about fifteen years, a big event stops being news and starts being a story. Open them from More, Legends.'],
+      ['l', ['Each legend shows what people say now, and underneath, what actually happened.', 'Stories grow in the telling. The flood gets deeper. The snow gets higher.', 'Old people tell these stories at the diner. You can hear them by listening in.', 'Traditions start from real events and are kept every year on their date.', 'People earn nicknames, and the nickname sticks.']],
+      ['g', 'Open Legends', 'go', 'legends'],
+    ]],
+    ['The town next door', 'Milford, the rival', [
+      ['p', 'Your town is not alone. A bigger town sits down the road. Open it from More.'],
+      ['l', ['People drive there for work, especially when its plant is hiring.', 'When the plant closes, those jobs are gone and people here feel it.', 'Money leaks there when your town’s shops do not have what people need.', 'People who leave often move there, and sometimes come back.', 'Every October the two high schools play each other. The app keeps the all-time record and the current streak. A win is remembered. So is a loss.']],
+      ['g', 'Open the town next door', 'go', 'milford'],
+    ]],
+    ['The paper and the archive', 'News, years, search and records', [
+      ['h', 'The paper'],
+      ['p', 'The Paper screen is the town’s newspaper. Along the top: Today, Week, Year, Archive. It leads with the biggest story and has a “this day in history” item from the town’s past.'],
+      ['h', 'Years'],
+      ['p', 'In the Archive, tap any year to see that year alone: its biggest stories, births, deaths, weddings, and how many people lived here.'],
+      ['h', 'Search'],
+      ['p', 'Search looks through everything that ever happened. Type a name, a place, a kind of event or a year. “flood”, “mill 19”, or a surname all work.'],
+      ['h', 'Under More'],
+      ['l', ['Families: every family, how many generations, who is left.', 'Businesses: open and closed, with their owners over the years.', 'The mill: the town’s biggest employer and its ups and downs.', 'Records: oldest person ever, longest marriage, biggest family, most children, longest in one job, the team’s best season and more.', 'Weekly recap: the week for the people you follow.']],
+      ['g', 'Open the paper', 'wheel', 'paper'],
+      ['g', 'Search the archive', 'go', 'search'],
+    ]],
+    ['Pets', 'They count', [
+      ['p', 'Households have dogs and cats with names. Strays turn up and get taken in. People walk their dogs, and you will see them out on the map doing it. A pet in the house makes a lonely person less lonely. When an old dog dies the household grieves, and it shows.'],
+    ]],
+    ['Alerts', 'Hearing about your people when the app is closed', [
+      ['p', 'The app can send a notification when something big happens to someone you follow: a birth, a death, a wedding, a job lost, an arrest.'],
+      ['h', 'Turning them on'],
+      ['p', 'The first time you follow someone, the app offers. You can also switch “Alerts for people you follow” on or off in Settings. Your phone will ask for permission once.'],
+      ['h', 'How they work'],
+      ['p', 'When you leave, the app works out what is going to happen in the town over the coming days and schedules alerts for the right moments. Nothing runs in the background and nothing uses the internet.'],
+      ['t', 'Alerts only cover people you follow. Follow fewer people if you get too many.'],
+      ['g', 'Open Settings', 'go', 'settings'],
+    ]],
+    ['Settings and resetting', 'Colors, speed, sharing and starting over', [
+      ['h', 'Settings'],
+      ['l', ['Time: the speed while the app is open.', 'While the app is closed: how fast the town moves when you are away.', 'Alerts: on or off.', 'Colors: follow the town’s month, or pick one month’s colors and keep them.', 'Wheel on the left.', 'Rename the town.', 'Share today’s paper as text.']],
+      ['h', 'Reset the town'],
+      ['p', 'At the bottom of Settings. There are three choices, and each replaces the town you have now. There is no undo.'],
+      ['l', ['Rewind: back to the day you first arrived. The same people and the same sixty years of history. Everything since then is undone.', 'A different past: keeps the town’s name but founds it again with new families and a new history.', 'A different town: pick a new name and start from nothing.']],
+      ['h', 'Saving'],
+      ['p', 'The town saves itself whenever you leave the app. Everything is kept on your phone. Nothing is sent anywhere. Uninstalling the app deletes the town.'],
+      ['g', 'Open Settings', 'go', 'settings'],
+    ]],
+    ['Ways to enjoy it', 'Ideas for what to do', [
+      ['h', 'The five-minute visit'],
+      ['l', ['Read the digest.', 'Open the top thing under “Since you left”.', 'Tap one line under “Why it happened”.', 'Check on one person you follow.']],
+      ['h', 'Follow a family'],
+      ['p', 'Pick one household and follow everyone in it. Read their diaries the same evening. Watch the kids grow up.'],
+      ['h', 'Hold a secret'],
+      ['p', 'Find someone with an “Only you know” on their Mind tab. Follow them and the people it would hurt. See whether it comes out, and how.'],
+      ['h', 'Watch a case'],
+      ['p', 'When a case opens, read the file, then follow the real culprit and whoever the police suspect.'],
+      ['h', 'Run a decade'],
+      ['p', 'Set the speed to a month a minute and leave it for two hours. Then read the Archive year by year and see what became of everyone.'],
+      ['h', 'Trace a feud'],
+      ['p', 'On People, open someone’s Bad blood list. Tap the tie. Walk the causes all the way back to where it started.'],
+      ['h', 'Sit at the diner'],
+      ['p', 'Open the diner in the morning, tap Listen in, and just keep going.'],
+    ]],
+  ];
+
+  const block = (b) => {
+    if (b[0] === 'h') return '<div class="shead"><span class="lbl">' + esc(b[1]) + '</span></div>';
+    if (b[0] === 'p') return '<p class="gp">' + esc(b[1]) + '</p>';
+    if (b[0] === 'l') return '<ul class="gl">' + b[1].map((x) => '<li>' + esc(x) + '</li>').join('') + '</ul>';
+    if (b[0] === 't') return '<div class="card hot"><div class="lbl">Tip</div><div class="ctext">' + esc(b[1]) + '</div></div>';
+    if (b[0] === 'g') { const arg = typeof b[3] === 'function' ? b[3]() : b[3]; if (typeof b[3] === 'function' && arg == null) return ''; return btn(b[2], arg, 'wide', esc(b[1])); }
+    return '';
+  };
+  UI.guide = (A) => {
+    const n = A.V.arg == null || isNaN(+A.V.arg) ? -1 : +A.V.arg, read = A.S.read || {};
+    if (n < 0 || !G[n]) {
+      const done = G.filter((c, i) => read[i]).length;
+      let h = head('More · guide', 'How to use Small Town');
+      h += '<p class="hint">' + G.length + ' short chapters. Read them in order or jump to what you need. ' + (done ? done + ' of ' + G.length + ' read.' : 'The first three are enough to get going.') + '</p>';
+      h += '<div class="list">' + G.map((c, i) => btn('guide', i, 'prow', '<span class="av' + (read[i] ? '' : ' s') + '"' + (read[i] ? ' style="background:var(--acc);color:var(--on)"' : '') + '>' + (i + 1) + '</span><span class="pb"><span class="pn">' + esc(c[0]) + '</span><span class="sub1">' + esc(c[1]) + '</span></span>')).join('') + '</div>';
+      return h;
+    }
+    const c = G[n];
+    let h = head('Guide · ' + (n + 1) + ' of ' + G.length, c[0]);
+    h += '<p class="hint">' + esc(c[1]) + '.</p>';
+    h += c[2].map(block).join('');
+    h += '<div class="gnav">' + (n > 0 ? btn('guide2', n - 1, 'wide', 'Back: ' + esc(G[n - 1][0])) : '') + (n < G.length - 1 ? btn('guide2', n + 1, 'wide solid', 'Next: ' + esc(G[n + 1][0])) : btn('guide2', -1, 'wide solid', 'Back to all chapters')) + '</div>';
+    return h;
+  };
+  // A one-time invitation on the Town screen.
+  const town0 = UI.town;
+  UI.town = (A) => {
+    const h = town0(A); if (A.S.tour) return h;
+    const card = '<div class="card hot"><div class="lbl">New here?</div><div class="ctitle">There is a lot in this town.</div><div class="ctext">The guide walks through all of it, a few minutes at a time.</div><div class="gnav">' + btn('tour', 'no', 'wide', 'Not now') + btn('tour', 'yes', 'wide solid', 'Open the guide') + '</div></div>';
+    const i = h.indexOf('<div class="card'); return i < 0 ? card + h : h.slice(0, i) + card + h.slice(i);
+  };
+})(typeof window !== 'undefined' ? (window.ST = window.ST || {}) : (global.ST = global.ST || {}));

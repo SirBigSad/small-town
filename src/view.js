@@ -128,6 +128,7 @@
     moment: (e, F) => e.x.t.replace(/\{(\d)(f?)\}/g, (m, i, f) => (f ? F.f(e.w[+i]) : F.p(e.w[+i]))),
     pet: (e, F) => (e.x.k === 'died' ? 'The ' + P(e.w[0]).ln + ' family’s ' + e.x.a + ', ' + e.x.n + ', died at ' + e.x.yrs + '.' : F.p(e.w[1]) + ' found the ' + P(e.w[0]).ln + ' family’s lost ' + e.x.a + ', ' + e.x.n + '.')
   };
+  ST.TXT = TXT;
   ST.text = (e, F) => { const f = TXT[e.k]; try { return f ? f(e, F || PLAIN, ST.T) : e.k; } catch (x) { return e.k; } };
   ST.PLAIN = PLAIN;
   // Which color and label an event gets.
@@ -135,6 +136,7 @@
     hired: 'work', commute: 'work', laidoff: 'work', layoffs: 'work', fired: 'work', promoted: 'work', retired: 'work', opened: 'work', closed: 'work', tookover: 'work', millsold: 'work', expand: 'work', millclosed: 'work', millreopen: 'work', broke: 'money', foreclosed: 'money', boughthome: 'money', builthome: 'money',
     movedout: 'family', movedin: 'family', inherit: 'family', orphans: 'family', left: 'town', college: 'school', enlisted: 'town', returned: 'town', arrived: 'town', graduated: 'school', drinking: 'trouble', sober: 'family', relapse: 'trouble', dui: 'trouble', crash: 'loss', fight: 'trouble', killing: 'loss', theft: 'trouble', arrest: 'trouble', embezzle: 'trouble', jailed: 'trouble', released: 'town', vandal: 'trouble',
     diagnosed: 'loss', recovered: 'family', millaccident: 'loss', fire: 'loss', flood: 'weather', rescue: 'family', blizzard: 'weather', tornado: 'weather', drought: 'weather', fundraiser: 'town', recession: 'money', recovery: 'money', bypassprop: 'town', bypassbuilt: 'town', bypasscancel: 'town', dollaropen: 'work', vote: 'town', seat: 'town', mayor: 'town', announce: 'town', election: 'town', game: 'school', homecoming: 'school', season: 'school', title: 'school', mergeplan: 'school', mergeoff: 'school', schoolclosed: 'school', parade: 'town', fair: 'town', pageant: 'town', pet: 'family', founded: 'town' };
+  ST.CATMAP = CAT;
   ST.CATS = { family: ['Family', '#5FD4B0'], love: ['Love', '#FF8FB1'], loss: ['Loss', '#C9B6FF'], work: ['Work', '#FFC400'], money: ['Money', '#F2A65A'], trouble: ['Trouble', '#FF6E72'], gossip: ['Gossip', '#FF8FB1'], town: ['Town', '#7FB2FF'], school: ['School', '#8FD3FF'], weather: ['Weather', '#9FE0E6'] };
   ST.cat = (e) => (e.k === 'moment' ? e.x.c : CAT[e.k] || 'town');
   ST.isSecret = (e) => !!(e.x && e.x.s);
@@ -228,6 +230,7 @@
     const at = (pl, act) => ({ pl: pl >= 0 ? pl : home, act: pl >= 0 ? act : 'at home' });
     if (hour < 5 || hour >= 23) { if (p.drink >= 2 && hour >= 23 && r2 < 0.4 && find('bar') >= 0) return at(find('bar'), 'closing down the bar'); return { pl: home, act: 'asleep' }; }
     if (a < 5) return { pl: home, act: 'at home' };
+    if (p.g && ST.meetAt) { const mt = ST.meetAt(p, c, hour); if (mt) return mt; }
     if (c.dow === 0 && hour >= 10 && hour < 12 && p.t[TR.faith] > 52) return at(find('church'), 'at church');
     const fall = c.m === 8 || c.m === 9;
     if (c.dow === 5 && fall && hour >= 19 && hour < 22 && !T.flags.schoolClosed && (p.st === 'student' ? a >= 12 : r2 < 0.35)) return at(find('school'), 'at the game');
@@ -451,7 +454,13 @@
     const shared = (a.mem || []).map((m) => T.ei[m[0]]).filter((e) => e && e.m >= 4 && now.day - e.d > 1500 && (b.mem || []).some((m) => m[0] === e.i))[0];
     if (shared && ST.hash(a.id, b.id, seed + 4) < 0.5) {
       const yr = String(ST.year(shared.d)).slice(2), what = { flood: 'the flood', tornado: 'the tornado', title: 'the year we won it all', millclosed: 'the day the mill closed', layoffs: 'the big layoff', blizzard: 'the blizzard', fire: 'the fire', millaccident: 'the accident at the mill', crash: 'the wreck at Main and Church', schoolclosed: 'the school closing', killing: 'that night at the bar' }[shared.k];
-      if (what) { out.topic = 'Old times'; out.ev = shared.i; A('You remember ' + what + ', ’' + yr + '?'); B(opt(['Like it was last week.', 'I try not to.', 'I remember where I was standing.'], b.id, a.id, seed)); A(ST.cat(shared) === 'school' ? 'Best fall of my life.' : 'Town was never quite the same after.'); return out; }
+      if (what) {
+        out.topic = 'Old times'; out.ev = shared.i;
+        const lr = ST.loreFor ? ST.loreFor(shared.i) : null;
+        // The story has grown in the telling. Someone who was there may set it straight.
+        if (lr && lr.lv >= 2) { flat = true; A('You remember ' + what + ', ’' + yr + '? ' + ST.loreLine(lr)); const was = (shared.d - b.b) / 365.25 > 12; B(was ? 'That’s not how it was. ' + D.LORE[shared.k][0] + ' I was there.' : 'That’s what they say.'); A(was ? 'It’s a better story my way.' : 'That’s what happened.'); return out; }
+        A('You remember ' + what + ', ’' + yr + '?'); B(opt(['Like it was last week.', 'I try not to.', 'I remember where I was standing.'], b.id, a.id, seed)); A(ST.cat(shared) === 'school' ? 'Best fall of my life.' : 'Town was never quite the same after.'); return out;
+      }
     }
     // 5. family
     const kid = a.kids.map(P).filter((k) => k && !k.d)[0];
@@ -528,6 +537,7 @@
     ST.knows(a).forEach((k) => { if (!k.own && k.r.v[k.ver].w.indexOf(b.id) >= 0) add(A + ' has heard that ' + ST.rumorText(k.r, k.ver, F).replace(/^The /, 'the ') + '.' + (k.wrong ? (k.r.x && k.r.x.unproven ? ' Nobody has proved it.' : ' It isn’t true.') : ' It’s true.'), k.r.ev); });
     if (b.d) add(B + ' died in ' + ST.year(b.d) + '.' + ((a.mem || []).some((m) => m[0] === b.dEv) ? ' ' + A + ' still carries it.' : ''), b.dEv);
     else if (b.aw) add(B + ' no longer lives in town.', b.awEv);
+    if (ST.tieMore) ST.tieMore(a, b, now, F, add);
     const shared = T.E.filter((e) => e.m >= 2 && e.w.indexOf(a.id) >= 0 && e.w.indexOf(b.id) >= 0 && ST.visible(e, now) && !lines.some((l) => l.ev === e.i)).sort((x, y) => y.m - x.m || y.d - x.d).slice(0, 5).sort((x, y) => x.d - y.d);
     return { label: lab, lines: lines, shared: shared };
   };

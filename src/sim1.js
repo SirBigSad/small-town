@@ -4,9 +4,13 @@
   'use strict';
   const D = ST.D, TR = D.TR;
   const DAYMS = 86400000;
-  ST.dnum = (y, m, d) => Math.floor(Date.UTC(y, m, d) / DAYMS);
-  ST.ymd = (day) => { const t = new Date(day * DAYMS), y = t.getUTCFullYear(); return { y: y, m: t.getUTCMonth(), d: t.getUTCDate(), dow: t.getUTCDay(), doy: day - ST.dnum(y, 0, 1) }; };
-  ST.year = (day) => new Date(day * DAYMS).getUTCFullYear();
+  // Days are counted from long before the town was founded, so that no day in its history is ever numbered zero
+  // (zero means "never" for things like the day someone died). Towns saved before this have no offset.
+  const off = () => (ST.T && ST.T.off) || 0;
+  ST.realDay = (y, m, d) => Math.floor(Date.UTC(y, m, d) / DAYMS);
+  ST.dnum = (y, m, d) => Math.floor(Date.UTC(y, m, d) / DAYMS) + off();
+  ST.ymd = (day) => { const t = new Date((day - off()) * DAYMS), y = t.getUTCFullYear(); return { y: y, m: t.getUTCMonth(), d: t.getUTCDate(), dow: t.getUTCDay(), doy: day - ST.dnum(y, 0, 1) }; };
+  ST.year = (day) => new Date((day - off()) * DAYMS).getUTCFullYear();
 
   // ---- chance. The town carries its own dice so the same seed gives the same town.
   const rnd = ST.rnd = () => { const T = ST.T; let t = (T.s = (T.s + 0x6D2B79F5) | 0); t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
@@ -97,10 +101,18 @@
     }
     const p = { id: id, fn: o.fn || ST.firstName(o.sex, o.b, o.ln), ln: o.ln, bn: o.ln, sex: o.sex, b: o.b, d: 0, aw: 0, pa: o.pa || [-1, -1], sp: -1, ex: [], kids: [],
       hh: -1, t: t, v: (mo || fa) && ch(0.4) ? (ch(0.5) && mo ? mo : (fa || mo)).v : ri(8), n: [70, 60, 60, 60, 85], job: null, st: 'child', edu: 0, drink: 0, rep: 10,
-      r: {}, mem: [], why: {}, goal: null, fear: 'none', dt: -1, or: ch(0.94) ? 'o' : ch(0.6) ? 's' : 'b', nat: o.nat ? 1 : 0, arr: o.arr || o.b };
+      r: {}, mem: [], why: {}, goal: null, fear: 'none', dt: -1, or: ch(0.94) ? 'o' : ch(0.6) ? 's' : 'b', nat: o.nat ? 1 : 0, arr: o.arr || o.b,
+      dts: 0, cr: -1, eng: 0, ms: 0, afr: -1, afs: 0, sec: -1, cf: null, grief: 0, ill: null, jl: 0, com: null, last: null, sh: null, kn: null, wid: null, wid0: null, jail: 0, bur: 0, dh: 0, cz: '', dEv: 0, awEv: 0, awWhy: '', bEv: 0, mv: 0, dry: 0, drv: 0, back: 0,
+      hb: null, hc: null, ch: null, js: 0, nk: '', low: 0, preg: null, fav: null, will: null, g: null, fv: null, gp: null, hbBy: null, after: null, hh0: null, hh1: null };
     T.P.push(p); T.names[p.fn + ' ' + p.ln] = 1;
     return p;
   };
+  // Every person carries the same set of fields from birth, which keeps the simulation fast.
+  // These are the ones that start out empty; a save leaves them out while they still are.
+  const PDEF = ST.PDEF = { dts: 0, cr: -1, eng: 0, ms: 0, afr: -1, afs: 0, sec: -1, cf: null, grief: 0, ill: null, jl: 0, com: null, last: null, sh: null, kn: null, wid: null, wid0: null, jail: 0, bur: 0, dh: 0, cz: '', dEv: 0, awEv: 0, awWhy: '', bEv: 0, mv: 0, dry: 0, drv: 0, back: 0,
+    hb: null, hc: null, ch: null, js: 0, nk: '', low: 0, preg: null, fav: null, will: null, g: null, fv: null, gp: null, hbBy: null, after: null, hh0: null, hh1: null };
+  ST.slim = (p) => { const o = {}; for (const k in p) { if (k in PDEF && p[k] === PDEF[k]) continue; o[k] = p[k]; } return o; };
+  ST.fat = (p) => { const o = {}; for (const k in p) if (!(k in PDEF)) o[k] = p[k]; for (const k in PDEF) o[k] = k in p ? p[k] : PDEF[k]; return o; };
   ST.traitWords = (p) => {
     const out = [];
     p.t.map((v, i) => [Math.abs(v - 50), i, v]).sort((a, b) => b[0] - a[0]).slice(0, 4).forEach((x) => { if (x[0] > 14) out.push(D.TRAITWORDS[x[1]][x[2] > 50 ? 1 : 0]); });
@@ -180,7 +192,7 @@
   ST.hire = (p, pl, role, cause) => {
     if (p.job) ST.unhire(p);
     p.job = { pl: pl.i, role: role, since: ST.C.day }; p.st = 'work';
-    pl.biz.staff.push(p.id); delete p.why.jobless; p.jl = 0;
+    pl.biz.staff.push(p.id); delete p.why.jobless; p.jl = 0; if (p.js) p.js = Math.round(p.js * 0.8);
     if (cause != null) p.why.job = cause;
   };
   ST.unhire = (p) => {
@@ -197,14 +209,17 @@
     const def = pl.biz.pub ? D.PUB[pl.k].roles : D.BIZ[pl.k].roles, T = ST.T, have = {};
     pl.biz.staff.forEach((id) => { const r = T.P[id].job.role; have[r] = (have[r] || 0) + 1; });
     const out = [];
-    for (let i = 0; i < pl.biz.cap; i++) { const r = def[i % def.length]; if (have[r] > 0) have[r]--; else out.push(r); }
+    // Past the end of the list, extra jobs repeat the ordinary ones, never the one at the top: a station has one chief.
+    for (let i = 0; i < pl.biz.cap; i++) { const r = i < def.length || def.length < 2 ? def[i % def.length] : def[1 + (i - 1) % (def.length - 1)]; if (have[r] > 0) have[r]--; else out.push(r); }
     return out;
   };
 
   // ---- founding the town
   ST.newTown = (seed, startDay, name) => {
-    const y0 = ST.year(startDay) - 60;
-    const T = ST.T = { v: 1, seed: seed, s: seed | 0, name: name || 'Harlow Creek', founded: y0, day: ST.dnum(y0, 3, 1), start: startDay, P: [], H: [], L: [], E: [], ei: {}, eid: 1, R: [], names: {},
+    // startDay is the real calendar day (days since 1970) the town is first opened on.
+    const OFF = 100000, y0 = new Date(startDay * DAYMS).getUTCFullYear() - 60;
+    ST.T = { off: OFF };
+    const T = ST.T = { v: 1, off: OFF, seed: seed, s: seed | 0, name: name || 'Harlow Creek', founded: y0, day: ST.dnum(y0, 3, 1), start: startDay + OFF, P: [], H: [], L: [], E: [], ei: {}, eid: 1, R: [], names: {},
       econ: { x: 1, rec: 0, until: 0 }, council: { mayor: -1, seats: [], issues: [], last: {} }, flags: {}, team: {}, stats: [], wx: { t: 50, k: 'clear', wet: 0 }, paper: 0, fair: {}, lastFlood: ST.dnum(y0, 3, 1) - 700, todo: [], hang: [], follow: [], need: {}, yr: { b: 0, d: 0, mar: 0, div: 0, inn: 0 } };
     ST.C = { day: T.day }; Object.assign(ST.C, ST.ymd(T.day));
     lots().forEach((l, i) => { T.L.push({ i: i, k: 'lot', n: '', x: l.x, y: l.y, w: l.w, h: l.h, st: l.st, z: l.z, own: -1, hh: [], was: [], b: 0, ab: 0, v: 0 }); });
@@ -261,6 +276,7 @@
     T.council.mayor = men[0].id; T.council.seats = men.slice(0, 5).map((p) => p.id);
     T.foundEv = ST.ev('founded', men.slice(0, 5).map((p) => p.id), { m: 5, p: mill.i, h: 9, x: { n: T.P.length } });
     T.live = T.P.filter(here).map((p) => p.id);
+    if (ST.X) ST.X.init(T);
     return T;
   };
 })(typeof window !== 'undefined' ? (window.ST = window.ST || {}) : (global.ST = global.ST || {}));

@@ -1,0 +1,166 @@
+// Small Town: screens and cards for the deeper layers. Skills, health, school, circles, diaries, childhood,
+// promises, debts, belongings, town money, cases, legends, and the town next door.
+(function (ST) {
+  'use strict';
+  const D = ST.D, P = ST.P, here = ST.here, HH = ST.HH, X = ST.X, UI = ST.UI, esc = UI.esc, svg = UI.svg, linked = UI.linked, LINK = UI.LINK, erow = UI.erow, prow = UI.prow;
+  const btn = (act, arg, cls, inner, label) => '<button type="button" class="' + cls + '" data-act="' + act + '"' + (arg != null ? ' data-arg="' + esc(arg) + '"' : '') + (label ? ' aria-label="' + esc(label) + '"' : '') + '>' + inner + '</button>';
+  const head = (eye, title, right, small) => '<div class="head">' + btn('back', null, 'rb', svg('back', 20), 'Back') + '<div class="htext"><div class="eye">' + eye + '</div><h1' + (small ? ' class="sm"' : '') + '>' + esc(title) + '</h1></div>' + (right || '') + '</div>';
+  const shead = (label, right) => '<div class="shead"><span class="lbl">' + label + '</span>' + (right || '') + '</div>';
+  const kv = (k, v) => '<div class="kv"><span>' + k + '</span><b>' + v + '</b></div>';
+  const bar = (pct, col) => '<div class="bar"><i style="width:' + Math.max(2, Math.min(100, pct)) + '%;background:' + col + '"></i></div>';
+  const nm = (id) => linked(LINK.p(id));
+  const money = (v) => (v < 0 ? '−$' : '$') + ST.num(Math.abs(v));
+  const secret = '<span class="tag sec">Only you know</span>';
+  const pchip = (p, sub) => btn('person', p.id, 'pchip', '<span class="av s">' + esc(p.fn.charAt(0) + p.ln.charAt(0)) + '</span><span>' + esc(p.fn + ' ' + p.ln) + (sub ? '<small>' + esc(sub) + '</small>' : '') + '</span>');
+  const PW = { pay: 'to pay back the money', sober: 'to stop drinking', home: 'to come home for Christmas', keep: 'to keep the place going', job: 'the place would be theirs someday', vote: '' };
+  const stTag = (w) => (w.st === 1 ? '<span class="tag ok">Kept</span>' : w.st === 2 ? '<span class="tag bad">Broken</span>' : w.st === 3 ? '<span class="tag">Dropped</span>' : '<span class="tag">Standing</span>');
+  const promLine = (w) => (w.k === 'vote' ? 'To ' + (w.x.dir > 0 ? 'push through ' : 'stop ') + D.ISSUES[w.x.k] : (w.k === 'keep' || w.k === 'job' ? PW[w.k].replace('the place', w.x.name) : PW[w.k]).replace(/^./, (c) => c.toUpperCase()));
+
+  // ---------- extra cards on a person's Now tab ----------
+  UI.personNow = (A, p) => {
+    const T = ST.T, now = A.now(), a = ST.age(p, now.day), gone = p.d || p.aw; let h = '';
+    if (p.hb && Object.keys(p.hb).length || (p.job && p.js)) {
+      h += shead('Good at');
+      h += '<div class="card">' + Object.keys(p.hb || {}).sort((x, y) => p.hb[y] - p.hb[x]).map((k) => '<div class="kv"><span>' + D.HOBBY[k] + (p.hbBy && p.hbBy[k] != null && P(p.hbBy[k]) ? ' <span class="mut">· from ' + esc(P(p.hbBy[k]).fn) + '</span>' : '') + '</span><b>' + (gone ? '' : X.skillWord(p, k)) + '</b></div>' + bar(p.hb[k], 'var(--town)')).join('') + (p.job && !gone ? '<div class="kv"><span>The job</span><b>' + (p.js > 80 ? 'A master at it' : p.js > 60 ? 'Knows it cold' : p.js > 40 ? 'Solid' : 'Still learning') + '</b></div>' + bar(p.js, 'var(--work)') : '') + '</div>';
+    }
+    if (gone) return h;
+    const hc = (p.hc || []).slice();
+    if (hc.length || p.preg || p.low) {
+      h += shead('Health');
+      h += '<div class="card">' + (p.preg ? kv('Expecting', 'Due in ' + ST.MON[ST.ymd(p.preg.due).m]) : '') + hc.map((c) => kv(D.COND[c[0]] + (c[0] === 'mem' ? (c[2] >= 3 ? ', badly' : c[2] === 2 ? ', and getting worse' : '') : ''), 'since ' + ST.year(c[1]))).join('') + (p.low ? '<div class="kv"><span>A low stretch ' + secret + '</span><b>keeping away from people</b></div>' : '') + '</div>';
+    }
+    if (p.st === 'student' && a >= 5) {
+      const t = X.teacherOf(p);
+      h += shead('School');
+      h += '<div class="card">' + kv('Grade', X.grade(p, now.day)) + (p.gp != null ? kv('Marks', (p.gp >= 3.5 ? 'A' : p.gp >= 2.7 ? 'B' : p.gp >= 1.8 ? 'C' : p.gp >= 1.2 ? 'D' : 'Failing') + ' student') : '') + kv('Best at', X.subject(p)) + (t ? kv('Teacher', nm(t.id)) : T.flags.schoolClosed ? kv('School', 'Rides the bus to Milford') : '') + '</div>';
+    }
+    const gs = (p.g || []).map((i) => T.G[i]).filter((g) => g && !g.gone);
+    if (gs.length) { h += shead('Circles'); h += '<div class="chips">' + gs.map((g) => btn('group', g.i, 'chip', esc(ST.groupName(g)) + (g.lead === p.id ? ' · runs it' : ''))).join('') + '</div>'; }
+    if (a >= 10) h += btn('diary', p.id, 'wide', svg('paper', 20) + esc(p.fn) + '’s diary');
+    return h;
+  };
+  // ---------- extra cards on a person's Mind tab ----------
+  UI.personMind = (A, p) => {
+    const T = ST.T, c = p.ch || {}; let h = '';
+    const kids = [];
+    if (c.bf >= 0 && P(c.bf)) kids.push(kv('Best friend growing up', nm(c.bf)));
+    if (c.bully >= 0 && P(c.bully)) kids.push(kv('Bullied by', nm(c.bully)));
+    if (c.teach >= 0 && P(c.teach)) kids.push(kv('The teacher who mattered', nm(c.teach)));
+    const bullied = T.P.filter((o) => o.ch && o.ch.bully === p.id); if (bullied.length) kids.push(kv('Picked on', bullied.slice(0, 3).map((o) => nm(o.id)).join(', ')));
+    if (kids.length) h += shead('Childhood') + '<div class="card">' + kids.join('') + '</div>';
+    if ((p.fav != null && p.fav >= 0 && P(p.fav)) || p.will) {
+      h += shead('Family, privately');
+      h += '<div class="card hot"><div>' + secret + '</div>' + (p.fav != null && p.fav >= 0 && P(p.fav) ? kv('Favorite child', nm(p.fav)) : '') + (p.will ? kv('The will leaves most to', nm(p.will.m)) + (p.will.c.length ? kv('Cut out', p.will.c.map(nm).join(', ')) : '') : '') + '</div>';
+    }
+    const made = (T.W || []).filter((w) => w.a === p.id).slice(-6).reverse(), got = (T.W || []).filter((w) => w.b === p.id).slice(-6).reverse();
+    if (made.length || got.length) {
+      h += shead('Promises');
+      h += '<div class="card">' + made.map((w) => '<div class="kv"><span>' + promLine(w) + (w.b >= 0 ? ', to ' + nm(w.b) : ', to the voters') + '</span><b>' + stTag(w) + '</b></div>').join('') + got.map((w) => '<div class="kv"><span>' + nm(w.a) + ' promised ' + (w.k === 'job' ? w.x.name + ' would be ' + (p.sex === 'm' ? 'his' : 'hers') : PW[w.k].replace('the place', w.x && w.x.name ? w.x.name : 'the place')) + '</span><b>' + stTag(w) + '</b></div>').join('') + '</div>';
+    }
+    const loans = (T.D || []).filter((d) => (d.a === p.id || d.b === p.id)), owed = p.fv ? Object.keys(p.fv).filter((k) => p.fv[k] > 0 && P(+k)) : [], owes = T.live.map(P).filter((o) => o.fv && o.fv[p.id] > 0);
+    if (loans.length || owed.length || owes.length) {
+      h += shead('Debts and favors');
+      h += '<div class="card">' + loans.slice(-5).map((d) => '<div class="kv"><span>' + (d.a === p.id ? 'Lent ' + nm(d.b) : 'Borrowed from ' + nm(d.a)) + ' ' + money(d.amt) + ', ' + ST.year(d.d) + '</span><b>' + (d.paid ? '<span class="tag ok">Paid back</span>' : d.bad ? '<span class="tag bad">Never paid</span>' : '<span class="tag">Owed</span>') + '</b></div>').join('') + (owed.length ? kv('Is owed a favor by', owed.slice(0, 5).map((k) => nm(+k)).join(', ')) : '') + (owes.length ? kv('Owes a favor to', owes.slice(0, 5).map((o) => nm(o.id)).join(', ')) : '') + '</div>';
+    }
+    return h;
+  };
+  // ---------- a household's belongings ----------
+  UI.hhMore = (A, h0, pl) => {
+    const now = A.now(); let h = '<div class="shead"><span class="lbl">Belongings</span></div><div class="card">';
+    h += kv('In the driveway', h0.truck ? 'A ’' + String(h0.truck.y).slice(2) + ' ' + h0.truck.mk + (h0.truck.c < 25 ? ', on its last legs' : h0.truck.c < 55 ? ', rough but running' : ', runs fine') : 'Nothing. They walk or catch rides.');
+    if (pl && (pl.k === 'home' || pl.k === 'farm') && pl.cd != null) h += kv('The house', pl.cd > 75 ? 'Well kept' : pl.cd > 50 ? 'Lived in' : pl.cd > 25 ? 'Needs work' : 'Falling apart') + bar(pl.cd, pl.cd < 30 ? 'var(--trouble)' : 'var(--family)') + (pl.k === 'home' ? kv('Worth about', money(X.value(pl))) + (h0.own ? kv('Property tax', money(Math.round(X.value(pl) * 0.0165 * ST.T.bud.rate)) + ' a year') : '') : '');
+    (h0.hl || []).forEach((t) => { h += kv(t.n.replace(/^./, (c) => c.toUpperCase()), t.from != null && P(t.from) ? 'from ' + nm(t.from) : 'in the family for years'); });
+    return h + '</div>';
+  };
+  // ---------- extra cards on a place ----------
+  UI.placeMore = (A, l) => {
+    const T = ST.T, now = A.now(), b = l.biz; let h = '';
+    if (b && !b.pub && !b.closed && l.k !== 'mill' && l.k !== 'farm') h += '<div class="card">' + kv('Prices', (b.pr || 100) > 106 ? 'High, and people grumble' : (b.pr || 100) < 95 ? 'Cheap' : 'Fair') + kv('Trade this month', Math.round(X.trade(l) * 100) + '% of normal') + (T.leak > 4000 && l.k === 'grocery' ? kv('Going to Milford instead', money(T.leak) + ' a month, town-wide') : '') + '</div>';
+    if (l.k === 'hall') {
+      const B = T.bud, seats = T.council.seats.map(P), cnt = { old: 0, grow: 0, swing: 0 }; seats.forEach((p) => { cnt[X.lean(p)]++; });
+      h += shead('The town’s money');
+      h += '<div class="card"><div class="ctitle">' + (B.cash < -25000 ? 'In the red' : B.cash < 15000 ? 'Scraping by' : B.cash > 90000 ? 'Flush' : 'Balanced') + '</div>' + kv('In the bank', money(Math.round(B.cash))) + kv('Last year', (B.net < 0 ? 'Lost ' : 'Gained ') + money(Math.abs(B.net))) + kv('Property tax rate', B.rate > 1.15 ? 'High' : B.rate < 0.9 ? 'Low' : 'Ordinary') + (B.cut ? kv('Jobs cut to save money', B.cut) : '') + kv('Houses are worth', (T.hv > 1.15 ? 'More than they used to be' : T.hv < 0.85 ? 'Less every year' : 'About what they were')) + '</div>';
+      h += shead('Where the council stands');
+      h += '<div class="card">' + kv('Old Town', cnt.old) + kv('Growth', cnt.grow) + kv('Could go either way', cnt.swing) + seats.map((p) => { const w = (T.W || []).filter((x) => x.k === 'vote' && x.a === p.id && x.st !== 3).pop(); return w ? '<div class="kv"><span>' + nm(p.id) + ' ran on: ' + promLine(w).replace(/^To /, '') + '</span><b>' + stTag(w) + '</b></div>' : ''; }).join('') + '</div>';
+    } else if (l.k === 'police') {
+      const cs = (T.cases || []).slice(-12).reverse();
+      h += shead('Cases');
+      h += cs.length ? '<div class="list">' + cs.map((c) => btn('case', c.i, 'erow', '<span class="dot" style="background:var(--trouble)"></span><span class="ebody"><span class="etext">' + esc(ST.CASEWORD[c.k].replace(/^./, (x) => x.toUpperCase()) + (c.pl != null && T.L[c.pl] ? ' at ' + ST.plName(T.L[c.pl]) : '')) + '</span><span class="emeta">' + ST.year(c.d) + ' · ' + (c.st === 'open' ? 'Open, ' + c.sus.length + (c.sus.length === 1 ? ' suspect' : ' suspects') : c.st === 'trial' ? 'Going to trial' : c.st === 'cold' ? 'Cold' : c.verdict ? 'Convicted' : 'Acquitted') + (c.wrong && !c.fixed ? ' <span class="tag sec">Wrong person</span>' : '') + '</span></span>')).join('') + '</div>' : '<div class="note">Nothing on the books. A quiet town, for now.</div>';
+    } else if (l.k === 'school' && !T.flags.schoolClosed) {
+      const ts = X.teachers().filter((t) => t.job.role === 'teacher'), kids = T.live.map(P).filter((p) => p.st === 'student');
+      if (ts.length) { h += shead('Classes'); h += '<div class="list">' + ts.map((t) => { const mine = kids.filter((k) => X.teacherOf(k) === t); return prow(t, mine.length + (mine.length === 1 ? ' student' : ' students') + (mine.length ? ', ' + X.grade(mine.sort((x, y) => y.b - x.b)[0], now.day).replace(' grade', '') + ' to ' + X.grade(mine[mine.length - 1], now.day).replace(' grade', '') : ''), (t.js > 70 ? 'Beloved' : t.js > 45 ? 'Good' : 'New at it')); }).join('') + '</div>'; }
+      const hon = kids.filter((k) => k.gp >= 3.5).sort((x, y) => y.gp - x.gp).slice(0, 8);
+      if (hon.length) h += shead('Honor roll') + '<div class="fchips scrollx">' + hon.map((k) => pchip(k, X.grade(k, now.day))).join('') + '</div>';
+    }
+    const gs = (T.G || []).filter((g) => !g.gone && X.gplace(g) === l.i);
+    if (gs.length) h += shead('Meets here') + '<div class="chips">' + gs.map((g) => btn('group', g.i, 'chip', esc(ST.groupName(g)))).join('') + '</div>';
+    return h;
+  };
+
+  // ---------- a circle ----------
+  UI.group = (A) => {
+    const T = ST.T, now = A.now(), g = T.G[+A.V.arg]; if (!g) return head('Circles', 'Gone');
+    const lead = P(g.lead), pl = X.gplace(g), k = g.k;
+    let h = head('Circle · since ' + ST.year(g.since), ST.groupName(g), null, true);
+    h += '<div class="card">' + kv('Meets', ST.groupWhen(g)) + kv('Where', pl >= 0 ? btn('place', pl, 'nm', esc(ST.plName(T.L[pl]))) : 'Nowhere right now') + (lead ? kv(k === 'vfd' ? 'Chief' : k === 'choir' ? 'Director' : k === 'league' ? 'Coach' : 'Runs it', nm(lead.id)) : '') + (k === 'league' && T.ll && T.ll.y === ST.ymd(now.day).y ? kv('This summer', T.ll.w + ' and ' + T.ll.l) : '') + (g.gone ? kv('Stopped meeting', ST.year(g.gone)) : '') + '</div>';
+    h += shead('Members · ' + g.m.length);
+    h += '<div class="list">' + g.m.map(P).map((p) => prow(p, (p === lead ? 'Runs it · ' : '') + ST.jobLine(p))).join('') + '</div>';
+    const evs = T.E.filter((e) => e.x && e.x.g === g.i && e.m >= 1 && ST.visible(e, now)).slice(-10).reverse();
+    if (evs.length) h += shead('Comings and goings') + '<div class="list">' + evs.map((e) => erow(e, now, true)).join('') + '</div>';
+    return h;
+  };
+  UI.groups = (A) => {
+    const T = ST.T, live = (T.G || []).filter((g) => !g.gone), gone = (T.G || []).filter((g) => g.gone);
+    const row = (g) => btn('group', g.i, 'prow', '<span class="av">' + svg('people', 18) + '</span><span class="pb"><span class="pn">' + esc(ST.groupName(g)) + '</span><span class="sub1">' + (g.gone ? ST.year(g.since) + ' to ' + ST.year(g.gone) : esc(ST.groupWhen(g))) + '</span></span><span class="pr">' + (g.gone ? '' : g.m.length + ' in it') + '</span>');
+    return head('More · circles', 'Who sits with whom') + (live.length ? '<div class="list">' + live.map(row).join('') + '</div>' : '<div class="note">Nobody has started anything yet. Give it a few months.</div>') + (gone.length ? shead('Stopped meeting') + '<div class="list">' + gone.map(row).join('') + '</div>' : '');
+  };
+  // ---------- a case ----------
+  UI.case = (A) => {
+    const T = ST.T, now = A.now(), c = T.cases[+A.V.arg]; if (!c) return head('Police', 'No such case');
+    const e = T.ei[c.ev], cu = c.cu >= 0 ? P(c.cu) : null;
+    let h = head('Case · ' + ST.year(c.d), ST.CASEWORD[c.k].replace(/^./, (x) => x.toUpperCase()) + (c.pl != null && T.L[c.pl] ? ' at ' + ST.plName(T.L[c.pl]) : ''), null, true);
+    if (e) h += '<div class="card tight">' + erow(e, now, true) + '</div>';
+    h += '<div class="card hot"><div>' + (c.fixed || (c.verdict && c.def === c.cu) ? '<span class="tag">The truth</span>' : secret) + '</div><div class="ctitle">' + (cu ? linked(LINK.p(cu.id)) + ' did it.' : 'Nobody did it. It was an accident.') + '</div>' + (c.wrong && c.fixed ? '<div class="ctext">' + linked(LINK.p(c.def)) + ' was convicted of it first. The truth came out later.</div>' : c.wrong ? '<div class="ctext">The wrong person was convicted.</div>' : c.st === 'cold' && cu ? '<div class="ctext">The police never worked it out.</div>' : c.verdict === 0 && c.def === c.cu ? '<div class="ctext">The jury let ' + (cu.sex === 'm' ? 'him' : 'her') + ' go.</div>' : '') + '</div>';
+    h += shead('What the police think');
+    h += '<div class="card">' + kv('Status', c.st === 'open' ? 'Open' : c.st === 'trial' ? 'Charged, waiting for trial' : c.st === 'cold' ? 'Gone cold' : c.wrong && c.fixed ? 'Closed. The first conviction was wrong.' : c.verdict ? 'Closed with a conviction' : 'Closed, nobody convicted') + kv('Questioned', c.sus.length ? c.sus.map(nm).join(', ') : 'Nobody yet') + (c.def != null ? kv('Charged', nm(c.def)) : '') + (c.evd != null ? kv('The evidence', c.evd > 0.65 ? 'Strong' : c.evd > 0.4 ? 'Fair' : 'Thin') : '') + '</div>';
+    if (c.jury) { h += shead('The jury · ' + c.g + ' of ' + c.jury.length + ' said guilty'); h += '<div class="list">' + c.jury.map(P).map((j, i) => prow(j, null, c.votes[i] ? '<span style="color:var(--trouble)">Guilty</span>' : 'Not guilty')).join('') + '</div>'; }
+    const evs = T.E.filter((x) => x.x && x.x.cs === c.i && ST.visible(x, now));
+    if (evs.length) h += shead('How it went') + '<div class="list">' + evs.map((x) => erow(x, now, true)).join('') + '</div>';
+    return h;
+  };
+  // ---------- legends ----------
+  UI.legends = (A) => {
+    const T = ST.T, now = A.now(); let h = head('More · legends', 'What people say');
+    const lore = (T.lore || []).map((l) => [l, T.ei[l.ev]]).filter((x) => x[1]).sort((a, b) => a[1].d - b[1].d);
+    if (!lore.length) h += '<div class="note">Nothing has been retold often enough yet. Legends take about fifteen years.</div>';
+    lore.forEach((x) => { h += btn('event', x[1].i, 'card', '<span class="lbl">' + ST.year(x[1].d) + ' · ' + ['', 'told straight', 'growing in the telling', 'a tall tale now'][x[0].lv] + '</span><span class="ctitle">“' + esc(ST.loreLine(x[0])) + '”</span><span class="ctext"><b>What happened:</b> ' + esc(ST.text(x[1])) + '</span>'); });
+    if ((T.trad || []).length) { h += shead('Traditions'); h += '<div class="card">' + T.trad.map((t) => '<div class="kv"><span>' + esc(t.n) + '</span><b>' + ST.MON[t.m] + ' ' + t.d + ', since ' + t.since + '</b></div>').join('') + '</div>'; }
+    const nicks = T.live.map(P).filter((p) => p.nk);
+    if (nicks.length) { h += shead('Nicknames'); h += '<div class="fchips scrollx">' + nicks.slice(0, 20).map((p) => pchip(p, '“' + p.nk + '”')).join('') + '</div>'; }
+    return h;
+  };
+  // ---------- the town next door ----------
+  UI.milford = (A) => {
+    const T = ST.T, now = A.now(), N = T.N, R = N.rec;
+    const work = T.live.map(P).filter((p) => p.st === 'commute' && p.com.town === N.name), moved = T.P.filter((p) => !p.d && p.aw && ST.jobLine(p).indexOf(N.name) >= 0);
+    let h = head('More · next door', N.name);
+    h += '<div class="stats">' + [['People', ST.num(N.pop)], ['The plant', N.plant ? 'Open' : 'Closed'], ['Us vs. them', R.w + '–' + R.l]].map((x) => '<div class="stat"><span class="lbl">' + x[0] + '</span><span class="big" style="font-size:17px">' + x[1] + '</span></div>').join('') + '</div>';
+    h += '<div class="card">' + kv('The rivalry', R.st === 0 ? 'Not played yet' : R.st > 0 ? 'We’ve won ' + R.st + ' in a row' : 'They’ve won ' + (-R.st) + ' in a row') + kv('Money spent there instead of here', money(T.leak || 0) + ' a month') + kv('Drive there for work', work.length + (work.length === 1 ? ' person' : ' people')) + kv('Moved there from here', moved.length + (moved.length === 1 ? ' person' : ' people')) + '</div>';
+    if (N.news.length) { h += shead('From Milford'); h += '<div class="list">' + N.news.slice().reverse().map((x) => '<div class="erow"><span class="dot"></span><span class="ebody"><span class="etext">' + esc(x[1]) + '</span><span class="emeta">' + x[0] + '</span></span></div>').join('') + '</div>'; }
+    if (work.length) h += shead('Work there') + '<div class="list">' + work.slice(0, 12).map((p) => prow(p)).join('') + '</div>';
+    const evs = T.E.filter((e) => (e.k === 'nplant' || e.k === 'nplantopen' || e.k === 'rivalry') && e.m >= 2 && ST.visible(e, now)).slice(-8).reverse();
+    if (evs.length) h += shead('Between the towns') + '<div class="list">' + evs.map((e) => erow(e, now, true)).join('') + '</div>';
+    return h;
+  };
+  // ---------- a diary ----------
+  UI.diary = (A) => {
+    const now = A.now(), p = P(+A.V.arg); if (!p) return head('Diary', 'Nobody');
+    let h = head('Diary · in ' + (p.sex === 'm' ? 'his' : 'her') + ' own words', ST.full(p), null, ST.full(p).length > 15);
+    h += '<p class="hint">What ' + esc(p.fn) + ' would write down each night, including what ' + (p.sex === 'm' ? 'he' : 'she') + ' has wrong.</p>';
+    for (let d = now.day; d > now.day - 7 && d >= p.b + 3650; d--) {
+      const c = ST.ymd(d), es = ST.diary(p, d, now);
+      h += '<div class="card"><div class="lbl">' + (d === now.day ? 'Today · ' : '') + ST.DOW[c.dow] + ' · ' + ST.MON[c.m] + ' ' + c.d + '</div>' + es.map((x) => '<div class="digest">' + esc(x.t) + (x.wrong ? ' <span class="tag bad">Not true</span>' : '') + '</div>').join('') + '</div>';
+    }
+    return h;
+  };
+})(typeof window !== 'undefined' ? (window.ST = window.ST || {}) : (global.ST = global.ST || {}));
