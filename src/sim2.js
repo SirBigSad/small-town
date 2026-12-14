@@ -104,7 +104,7 @@
     p.n[2] = Math.min(100, p.n[2] + 3 * mul); q.n[2] = Math.min(100, q.n[2] + 3 * mul);
     if (d < -2.2 && a >= 14 && age(q) >= 14 && p.t[TR.temper] + q.t[TR.temper] > 105 && ch(0.05 * mul)) argument(p, q);
     else if (d > 3.5 && a >= 16 && ch(0.03 * mul) && (followed(p) || followed(q) || ch(ST.coarse ? 0.25 : 0.7))) { ev('favor', [p.id, q.id], { m: 1, p: meetPlace(p, q) }); ST.bump(p, q, 5, 4); ST.X.owe(p, q); }
-    if (a >= 13 && age(q) >= 13 && rnd() < p.t[TR.nosy] / 230 * mul) gossip(p, q);
+    if (a >= 13 && age(q) >= 13 && rnd() < p.t[TR.nosy] / 230 * mul && !(q.hc && q.hc.length && ST.X.hasCond(q, 'ears') && ch(0.5))) gossip(p, q);
   };
 
   // ---------- leaving and arriving ----------
@@ -698,7 +698,7 @@
     else {
       // Nothing to come home to: out, and gone.
       p.aw = ST.C.day; p.awWhy = 'gone after jail'; if (kid) kid.awWhy = p.awWhy;
-      p.awEv = ev('left', [p.id], { m: 2, h: 10, c: [t.ev], x: { why: 'gone after jail', yrs: 0 } });
+      p.awEv = ev('left', [p.id], { m: 2, h: 10, c: [t.ev], x: { why: 'gone after jail', yrs: 0 } }); if (kid) kid.awEv = p.awEv;
       // Not going back to the marriage: it ends.
       if (sp && here(sp)) divorce(sp, p, [t.ev], 'jail');
     }

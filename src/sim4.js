@@ -103,12 +103,17 @@
     h.hl = h.hl || []; if (ch(0.4) && h.m.length) h.hl.push({ n: pick(D.HEIR), by: -1, d: ST.C.day });
   }
   // A household's month: what comes in and what goes out. The town uses this each month and the household screen shows it,
-  // so the two can never disagree. Jobless pay runs for six months; heavy drinking costs $160 a month a head.
+  // so the two can never disagree (only a bill nobody planned for is left out). Jobless pay runs for six months; heavy drinking costs $160 a month a head.
   X.hhMoney = (h, day) => {
     const T = ST.T, pl = h.pl >= 0 ? T.L[h.pl] : null; let inc = 0, drinkers = 0;
     h.m.forEach((id) => { const p = T.P[id]; if (p.job) inc += ST.wage(p); else if (p.st === 'commute') inc += 2350; else if (p.st === 'retired') inc += 1150; else if (p.st === 'jobless' && p.jl && day - p.jl < 180) inc += 800; if (p.drink >= 2) drinkers++; });
     const housing = !pl ? 300 : pl.k === 'trailer' ? 240 : h.own ? (h.mort > 0 ? 520 : 70) : 430;
-    return { inc: inc, out: 430 + 245 * h.m.length + housing + drinkers * 160 + (T.flags.levy ? 30 : 0), drinkers: drinkers };
+    const out = 430 + 245 * h.m.length + housing + drinkers * 160 + (T.flags.levy ? 30 : 0);
+    // Most of what is left after the bills gets spent too, at the shops, on the kids, on a night out; careful families
+    // put more by, and money in the bank gets spent a little at a time.
+    const head = h.m.map((id) => T.P[id]).find((p) => age(p) >= 18) || T.P[h.m[0]], keep = head ? clamp(0.22 + (head.t[TR.trad] - 50) / 400 + (head.t[TR.amb] - 50) / 500, 0.02, 0.3) : 0.22;
+    const spend = Math.max(0, inc - out) * (1 - keep) + Math.max(0, h.sav - 3000) * 0.01;
+    return { inc: inc, out: out, spend: spend, drinkers: drinkers };
   };
   X.hasCond = (p, k) => !!(p.hc && p.hc.some((c) => c[0] === k));
   X.risk = (p) => { if (!p.hc || !p.hc.length) return 1; let m = 1; p.hc.forEach((c) => { m += c[0] === 'heart' ? 0.6 : c[0] === 'lungs' ? 0.4 : c[0] === 'sugar' ? 0.2 : c[0] === 'bp' ? 0.15 : c[0] === 'mem' && c[2] >= 3 ? 0.6 : 0; }); return m; };
@@ -153,7 +158,7 @@
       const par = p.pa.map((id) => (id >= 0 ? P(id) : null)).filter((x) => x && here(x) && x.hb);
       let k = null, by = null;
       if (par.length && ch(0.5)) { by = pick(par); const ks = Object.keys(by.hb).filter((x) => by.hb[x] > 40 && !hb[x]); if (ks.length) k = pick(ks); else by = null; }
-      if (!k) { k = pick(HK); if (hb[k]) return; }
+      if (!k) { k = pick(HK); if (hb[k] || (stiff && HANDS[k]) || (k === 'bowl' && (X.hasCond(p, 'knees') || X.hasCond(p, 'back')))) return; }
       hb[k] = 8;
       if (by) { (p.hbBy = p.hbBy || {})[k] = by.id; ST.bump(p, by, 6, 4); mom([p.id, by.id], D.TEACH[k], 'family'); }
     }
@@ -577,7 +582,7 @@
     const T = ST.T, C = ST.C, c = T.cases[t.cs], def = P(c.def), hall = find('hall'); if (!here(def)) { c.st = 'closed'; return; }
     // Nobody from either family sits on the jury, nor anyone living in the victim's house.
     const v = c.v >= 0 ? P(c.v) : null;
-    const pool = ranked(T.live.map(P).filter((p) => age(p) >= 25 && p !== def && p !== v && !ST.kin(p, def) && !(v && (ST.kin(p, v) || p.hh === v.hh)) && !p.jail && !(p.job && T.L[p.job.pl].k === 'police')), () => 0, 1).slice(0, 6);
+    const pool = ranked(T.live.map(P).filter((p) => age(p) >= 25 && p !== def && p !== v && !ST.kin(p, def) && !ST.step(p, def) && !(p.ex && p.ex.indexOf(def.id) >= 0) && !(v && (ST.kin(p, v) || ST.step(p, v) || (p.ex && p.ex.indexOf(v.id) >= 0) || p.hh === v.hh)) && !p.jail && !(p.job && T.L[p.job.pl].k === 'police')), () => 0, 1).slice(0, 6);
     let g = 0; const votes = [];
     pool.forEach((j) => { const yes = c.evd * 100 - ST.aff(j, def) / 2.5 + (def.rep < 0 ? 12 : 0) + (def.nat ? 0 : 8) + rnd() * 45 > 62; votes.push(yes ? 1 : 0); if (yes) g++; });
     const guilty = g >= 5; c.jury = pool.map((j) => j.id); c.votes = votes; c.g = g; c.st = 'closed'; c.verdict = guilty ? 1 : 0; c.wrong = guilty && def.id !== c.cu ? 1 : 0;

@@ -211,7 +211,7 @@
     let h = head('Household · ' + (pl ? esc(pl.st) : ''), 'The ' + ST.hhName(h0) + ' household', null, true, true);
     h += '<div class="list">' + mem.map((p) => prow(p)).join('') + '</div>';
     h += shead('Money');
-    h += '<div class="card"><div class="ctitle">' + savWord(h0.sav) + '</div>' + kv('Savings', money(h0.sav)) + kv('Coming in each month', money(inc)) + kv('Going out each month', money(out)) + kv('The house', pl ? (h0.own ? (h0.mort > 0 ? 'Owned, with a mortgage' : 'Owned outright') : 'Rented') : '') + '</div>';
+    h += '<div class="card"><div class="ctitle">' + savWord(h0.sav) + '</div>' + kv('Savings', money(h0.sav)) + kv('Coming in each month', money(inc)) + kv('Bills each month', money(out)) + kv('Spent besides, on the shops, the kids, a night out', money(Math.round(mo.spend / 10) * 10)) + kv('The house', pl ? (h0.own ? (h0.mort > 0 ? 'Owned, with a mortgage' : 'Owned outright') : 'Rented') : '') + '</div>';
     h += UI.hhMore(A, h0, pl);
     h += shead('Under this roof');
     h += '<div class="card"><div class="kv"><span>Tension</span><b>' + (h0.ten > 60 ? 'Walking on eggshells' : h0.ten > 35 ? 'Strained' : h0.ten > 15 ? 'Ordinary' : 'Easy') + '</b></div>' + bar(h0.ten, h0.ten > 50 ? 'var(--trouble)' : 'var(--work)') + (h0.pets.length ? kv('Pets', h0.pets.map((x) => esc(x.n) + ' the ' + x.k).join(', ')) : '') + kv('Together since', ST.year(h0.since)) + '</div>';
@@ -338,7 +338,7 @@
     const from = now.day - (r === 'day' ? 0 : r === 'week' ? 6 : 364);
     const evs = ST.news(from, now.day, now, r === 'year' ? 3 : 1);
     // A quiet day still has its small doings: the paper runs them as an "Around town" column instead of printing nothing.
-    const small = !evs.length ? T.E.filter((e) => e.d >= from && e.d <= now.day && e.k === 'moment' && ST.visible(e, now) && !ST.isSecret(e)).slice(-8).reverse() : [];
+    const small = !evs.length ? T.E.filter((e) => e.d >= from && e.d <= now.day && e.k === 'moment' && ST.visible(e, now) && !ST.isSecret(e) && !/money|family|love/.test((e.x && e.x.c) || '')).slice(-8).reverse() : [];
     if (!evs.length && small.length) h += '<div class="note">A quiet ' + (r === 'day' ? 'day' : r === 'week' ? 'week' : 'year') + '. No big news, but here is what went on around town.</div>' + shead('Around town') + '<div class="list">' + small.map((e) => erow(e, now, true)).join('') + '</div>';
     else if (!evs.length) h += '<div class="note">No news is good news. Nothing to print ' + (r === 'day' ? 'today' : 'this week') + '.</div>';
     else {

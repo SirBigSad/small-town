@@ -96,7 +96,7 @@
       ['l', ['Shaped by: the events that made them who they are.', 'Carries with them: grief, grudges, worries.', 'Believes: where they stand on church, change in town, the mill and the creek.', 'Their secrets: each on a card marked Secret, with how many others know.', 'What they’ve heard: the rumors that reached them, each marked True, Wrong story or Unproven. Other people’s secrets they picked up are here.', 'Childhood: best friend growing up, who bullied them, the teacher who mattered.', 'Family, privately: their favorite child and what their will says. Only you can see this.', 'Promises: the ones they made and the ones made to them, and whether each was kept or broken.', 'Debts and favors: loans between people and who owes whom a favor.']],
       ['h', 'Family'],
       ['p', 'A family tree: grandparents, parents, brothers and sisters, husband or wife, late husbands and wives, anyone they divorced, children and grandchildren. Tap anyone, living or dead.'],
-      ['t', 'Anything tagged “Only you know” is something nobody in town has found out. Watching whether it comes out is half the fun. Once it does (half the town hears it, a husband or wife confronts them, or a jury convicts), the tag goes away.'],
+      ['t', 'Anything tagged “Only you know” is something nobody in town has found out. Watching whether it comes out is half the fun. Once it does (about a third of the town hears it, a husband or wife confronts them, or a jury convicts), the tag goes away.'],
       ['g', 'Open someone', 'person', someone],
     ]],
     ['Why things happen', 'Events, causes and what they led to', [
@@ -111,7 +111,7 @@
     ]],
     ['Between two people', 'Relationship stories, feuds, debts and things said', [
       ['p', 'On a person’s People tab, tap anyone in the list. A sheet opens with the story between those two.'],
-      ['l', ['How they know each other and for how long.', 'How warm and how trusting each is toward the other. It is not always mutual. Trust decides who will lend them money and whether they get a vote.', 'The moments that made the tie what it is, in order.', 'If they do not speak: the event that started it, and what was actually said. When no single thing did it, the story says what wears on them: a divorce that never mended, a marriage gone cold, or a hundred small things.', 'Money lent between them and whether it came back.', 'Favors owed, promises made, and whether they were kept.', 'Circles they are both in.']],
+      ['l', ['How they know each other and for how long.', 'How warm and how trusting each is toward the other. It is not always mutual. Trust decides who will lend them money and whether they get a vote.', 'The moments that made the tie what it is, in order.', 'If they do not speak: the event that started it, and what was actually said. When two people dislike each other and no single thing did it, the story says what wears on them: a divorce that never mended, a marriage gone cold, or a hundred small things.', 'Money lent between them and whether it came back.', 'Favors owed, promises made, and whether they were kept.', 'Circles they are both in.']],
       ['h', 'Feuds'],
       ['p', 'A feud starts with one event and has a memory. It can end at a funeral, at a hospital bed, or because one of them finally says something. Some never end. The children sometimes inherit them.'],
       ['h', 'Things said'],
@@ -160,7 +160,7 @@
     ['Politics', 'The council, issues, promises and elections', [
       ['p', 'A town council decides things. Open it from More, Council.'],
       ['h', 'Issues'],
-      ['p', '“On the table” lists what is being argued about now: taxes, a park, a curfew, chickens in yards, Sunday sales. Tap one to see what brought it up. “In force” lists what has passed. An issue voted down three times is dropped for some years, unless something happens that brings it back. Every adult has an opinion on each one that comes from their own life: a shop owner feels differently about taxes than a teacher does.'],
+      ['p', '“On the table” lists what is being argued about now: taxes, a park, a curfew, chickens in yards, Sunday sales. Where something brought it up, tap it to see what. “In force” lists what has passed. An issue voted down three times is dropped for some years, unless something happens that brings it back. Every adult has an opinion on each one that comes from their own life: a shop owner feels differently about taxes than a teacher does.'],
       ['h', 'Factions'],
       ['p', 'Council members lean Old Town, lean Growth, or could go either way. The balance decides what passes.'],
       ['h', 'Campaigns and promises'],
@@ -188,7 +188,7 @@
     ['School and growing up', 'Childhood that follows people for life', [
       ['p', 'Children are not small adults waiting to turn eighteen. What happens to them counts.'],
       ['l', ['Each student has a grade, marks, a best subject and a teacher.', 'A good teacher can change a child: the teacher who mattered is remembered for life.', 'Best friends made at eight are often still best friends at sixty.', 'Bullies are remembered too, by both sides.', 'Parents and grandparents teach hobbies: fishing, baking, fixing engines, guitar. People with time on their hands, like the out of work and the retired, take one up themselves, but never one their body can no longer do.', 'Some make the honor roll. Some drop out. It shows in what jobs they get.']],
-      ['p', 'The school’s screen shows the classes, each teacher’s students and the honor roll. When too few children are enrolled, the state plans to merge the school with Milford’s. The council can fight it, which costs the town money and only buys ten years. If it doesn’t, the school closes and the children ride the bus to Milford. A school with too few boys plays football as one team with a small school nearby.'],
+      ['p', 'The school’s screen shows the classes, each teacher’s students and the honor roll. When too few children are enrolled, the state plans to merge the school with Milford’s. The council can fight it, which costs the town money and only buys ten years. If it doesn’t, and enrollment does not recover first, the school closes and the children ride the bus to Milford. A school with too few boys plays football as one team with a small school nearby.'],
       ['g', 'Open the school', 'place', () => place('school')],
     ]],
     ['Health and old age', 'Bodies, bad stretches and what gets left behind', [
@@ -208,7 +208,7 @@
     ]],
     ['The paper and the archive', 'News, years, search and records', [
       ['h', 'The paper'],
-      ['p', 'The Paper screen is the town’s newspaper. Along the top: Today, Week (the last seven days), Year, Archive. It leads with the biggest story and has a “this day in history” item from the town’s past. Like a real small-town paper it prints no secrets and no family business: loans, broken promises at home and quarrels stay out of it.'],
+      ['p', 'The Paper screen is the town’s newspaper. Along the top: Today, Week (the last seven days), Year, Archive. It leads with the biggest story and has a “this day in history” item from the town’s past. Like a real small-town paper it prints no secrets and no family business: loans, money trouble, drinking, wills, broken promises at home and quarrels stay out of it.'],
       ['h', 'Years'],
       ['p', 'In the Archive, tap any year to see that year alone: its biggest stories, births, deaths, weddings, and how many people lived here.'],
       ['h', 'Search'],

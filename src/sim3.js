@@ -224,7 +224,7 @@
       });
     });
   }
-  const KEEP = 0.22, DRAW = 0.01, BUY = 12000, BUILD = 15000;
+  const BUY = 12000, BUILD = 15000;
   function households() {
     const T = ST.T, C = ST.C;
     T.H.forEach((h) => {
@@ -233,9 +233,7 @@
       if (h.mort > 0) h.mort--;
       // The bills first. Most of what is left gets spent too, at the shops, on the kids, on a night out; careful families
       // put more by, and money in the bank gets spent a little at a time. Then, now and then, a bill nobody planned for.
-      const inc = mo.inc, need = mo.out, head = mem.find((p) => age(p) >= 18) || mem[0];
-      const keep = clamp(KEEP + (head.t[TR.trad] - 50) / 400 + (head.t[TR.amb] - 50) / 500, 0.02, 0.3);
-      h.sav = Math.round(h.sav + inc - need - Math.max(0, inc - need) * (1 - keep) - Math.max(0, h.sav - 3000) * DRAW - (ch(0.03) ? 600 + ri(30) * 100 : 0));
+      h.sav = Math.round(h.sav + mo.inc - mo.out - mo.spend - (ch(0.03) ? 600 + ri(30) * 100 : 0));
       if (h.sav > 60000) h.sav = 60000 + Math.round((h.sav - 60000) * 0.5);
       h.ten = clamp(h.ten + (h.sav < 0 ? 3 : -1.5) + drinkers * 2 + (mem.length > 6 ? 1 : 0), 0, 100);
       const ad = mem.filter((p) => age(p) >= 18);
@@ -419,9 +417,10 @@
     const T = ST.T, C = ST.C, sch = find('school'); if (T.flags.schoolClosed || !sch) return;
     const boys = C.students.map(P).filter((p) => p.sex === 'm' && age(p) >= 14.4);
     // No boys of high school age: no team this fall. Fewer than eleven: they play as one team with a small school nearby.
-    if (!boys.length) { if (T.noTeam !== C.y) { T.noTeam = C.y; ev('moment', [], { m: 1, p: sch.i, h: 16, x: { t: 'Not one boy at the school is old enough to play football, so there is no team this fall.', c: 'school' } }); } return; }
+    const lastGrad = () => { for (let i = T.E.length - 1; i >= 0 && T.E[i].d > C.day - 500; i--) if (T.E[i].k === 'graduated') return T.E[i].i; return -1; };
+    if (!boys.length) { if (T.noTeam !== C.y) { T.noTeam = C.y; ev('moment', [], { m: 1, p: sch.i, h: 16, x: { t: 'Not one boy at the school is old enough to play football, so there is no team this fall.', c: 'school' }, c: [lastGrad()] }); } return; }
     const s = T.team[C.y] = T.team[C.y] || { w: 0, l: 0, g: 0 };
-    if (boys.length < 11 && !s.co) { s.co = T.coop = T.coop || pick(D.RIVALS.slice(1)); ev('moment', [], { m: 1, p: sch.i, h: 16, x: { t: 'Only ' + boys.length + (boys.length === 1 ? ' boy' : ' boys') + ' came out for football, so the school is playing as one team with ' + s.co + ' this fall.', c: 'school' } }); }
+    if (boys.length < 11 && !s.co) { s.co = T.coop = T.coop || pick(D.RIVALS.slice(1)); ev('moment', [], { m: 1, p: sch.i, h: 16, x: { t: 'Only ' + boys.length + (boys.length === 1 ? ' boy' : ' boys') + ' came out for football, so the school is playing as one team with ' + s.co + ' this fall.', c: 'school' }, c: [lastGrad()] }); }
     const coach = sch.biz.staff.map(P).find((p) => p.job.role === 'coach');
     const str = Math.min(14, boys.length + (s.co ? 8 : 0)) * 3.2 + (coach ? coach.t[TR.wit] / 5 + Math.min(10, (C.day - coach.job.since) / 500) : 0) + (s.luck = s.luck != null ? s.luck : rnd() * 26);
     const big = C.m === 9 && C.d > 24 && T.N, rv = big ? ST.X.rival(s, str) : null;
