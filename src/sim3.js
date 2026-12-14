@@ -657,6 +657,22 @@
   // ---------- saving ----------
   // The list of names in use is saved too: a reopened town must pick the same names as one left running.
   ST.pack = () => { const T = ST.T, o = {}; Object.keys(T).forEach((k) => { if (k !== 'ei') o[k] = k === 'P' ? T.P.map(ST.slim) : T[k]; }); return JSON.stringify(o); };
+  // The lighter save the app writes. Everything is the same as ST.pack except two things nothing in the simulation
+  // reads any more: people who died more than 30 years ago keep a short record (no list of ties, memories or reasons),
+  // and a rumour that died out more than ten years ago forgets who heard it. A town opened from it goes on exactly
+  // like one left running (tests/many.js). The town in memory is never changed.
+  ST.LONG = 365 * 30;
+  ST.packLight = () => {
+    const T = ST.T, o = {}, cut = T.day - ST.LONG, rcut = T.day - 3650;
+    const short = (p) => { if (!p.d || p.d > cut || p.aw) return p; const q = Object.assign({}, p); q.r = {}; q.mem = []; q.why = {}; q.goal = null; q.fv = null; q.com = null; q.hbBy = null; return q; };
+    Object.keys(T).forEach((k) => {
+      if (k === 'ei') return;
+      if (k === 'P') o.P = T.P.map((p) => ST.slim(short(p)));
+      else if (k === 'R') o.R = T.R.map((r) => (r.dead && r.born < rcut && Object.keys(r.kn).length ? Object.assign({}, r, { kn: {} }) : r));
+      else o[k] = T[k];
+    });
+    return JSON.stringify(o);
+  };
   ST.unpack = (str) => {
     const T = JSON.parse(str), saved = T.names; T.ei = {}; T.names = {}; T.P = T.P.map(ST.fat);
     T.E.forEach((e) => { T.ei[e.i] = e; });

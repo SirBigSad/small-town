@@ -40,6 +40,19 @@ else {
 });
 if (!fails) console.log('Reopened towns go the same way as towns left running.');
 
+// 3b. The lighter save the app writes (ST.packLight: the long dead keep a short record, old rumours forget who heard
+// them) goes exactly like the town left running, opened every month for three years and from a town 25 years on.
+[[5, 0], [21, 25]].forEach(([seed, yrs]) => {
+  found(seed); for (let i = 0; i < 365 * yrs; i++) ST.stepDay();
+  const str = ST.pack(), light = ST.packLight();
+  if (light.length >= str.length) fail('seed ' + seed + ': the lighter save is not lighter');
+  for (let i = 0; i < 365 * 3; i++) ST.stepDay(); const kept = ST.packLight();
+  ST.unpack(light);
+  for (let i = 0; i < 365 * 3; i++) { ST.stepDay(); if (i % 30 === 29) ST.unpack(ST.packLight()); }
+  if (ST.packLight() !== kept) fail('seed ' + seed + ': a town reopened from the lighter save went differently from one left running');
+});
+if (!fails) console.log('Lighter saves go the same way as towns left running.');
+
 // 4. A town saved by build 4 (the last build before saves changed) still opens and keeps going.
 {
   const zlib = require('zlib'), str = zlib.gunzipSync(fs.readFileSync(path.join(__dirname, 'old-save-build4.json.gz'))).toString();

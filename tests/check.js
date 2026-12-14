@@ -1,31 +1,10 @@
 // Checks that a town stays consistent: founds one, runs its history, runs 15 more years day by day,
 // saves and reloads it, and looks for anything that doesn't add up. Run: node tests/check.js
-['data', 'sim1', 'sim2', 'sim3', 'sim4', 'view', 'view2'].forEach((f) => require('../src/' + f + '.js'));
+['data', 'sim1', 'sim2', 'sim3', 'sim4', 'view', 'view2', 'audit'].forEach((f) => require('../src/' + f + '.js'));
 const ST = global.ST; let fails = 0;
 const fail = (m) => { fails++; if (fails < 25) console.log('FAIL', m); };
-function audit(T, tag) {
-  const P = ST.P;
-  T.live.forEach((id) => { const p = P(id); if (p.d || p.aw) fail(tag + ' live list has someone gone: ' + ST.full(p)); if (p.hh < 0 || !T.H[p.hh] || T.H[p.hh].gone) fail(tag + ' no household: ' + ST.full(p) + ' ' + p.hh); else if (T.H[p.hh].m.indexOf(p.id) < 0) fail(tag + ' not in own household list: ' + ST.full(p)); });
-  T.P.forEach((p) => {
-    if (!p.d && !p.aw && T.live.indexOf(p.id) < 0) fail(tag + ' missing from live list: ' + ST.full(p));
-    if (p.sp >= 0) { const s = P(p.sp); if (s.sp !== p.id) fail(tag + ' one-sided marriage: ' + ST.full(p)); if (s.d) fail(tag + ' married to the dead: ' + ST.full(p)); }
-    if (p.dt >= 0 && P(p.dt).dt !== p.id) fail(tag + ' one-sided dating: ' + ST.full(p));
-    if (p.job) { const l = T.L[p.job.pl]; if (!l || !l.biz) fail(tag + ' job at a non-employer: ' + ST.full(p)); else if (p.job.role === 'owner' ? l.own !== p.id : l.biz.staff.indexOf(p.id) < 0) fail(tag + ' job not on the books: ' + ST.full(p) + ' ' + p.job.role + ' ' + ST.plName(l)); if (p.d || p.aw) fail(tag + ' gone but employed: ' + ST.full(p)); }
-    if (ST.here(p) && ST.age(p, T.day) >= 19 && p.st === 'student') fail(tag + ' grown student: ' + ST.full(p));
-    if (ST.here(p) && ST.age(p, T.day) < 16 && (p.job || p.sp >= 0)) fail(tag + ' child with a job or spouse: ' + ST.full(p));
-  });
-  T.H.forEach((h) => { if (h.gone) return; if (!h.m.length) fail(tag + ' empty household not dissolved ' + h.i); if (h.pl < 0 || T.L[h.pl].hh.indexOf(h.i) < 0) fail(tag + ' household without a home ' + h.i); h.m.forEach((id) => { if (P(id).hh !== h.i) fail(tag + ' household lists a non-member ' + ST.full(P(id))); }); if (!h.m.some((id) => ST.age(P(id), T.day) >= 16)) fail(tag + ' children alone in household ' + h.i + ' ' + h.m.map((id) => ST.full(P(id)) + ' ' + ST.age(P(id), T.day)).join(', ')); });
-  T.L.forEach((l) => { l.hh.forEach((i) => { if (T.H[i].gone || T.H[i].pl !== l.i) fail(tag + ' place lists a household that left: ' + ST.plName(l)); }); if (l.biz) { l.biz.staff.forEach((id) => { const p = P(id); if (!p.job || p.job.pl !== l.i) fail(tag + ' staff list out of date at ' + ST.plName(l)); }); if (l.own >= 0 && l.biz.pub == null && (!ST.here(P(l.own)) || !P(l.own).job || P(l.own).job.pl !== l.i)) fail(tag + ' owner gone at ' + ST.plName(l)); } if (l.biz && !l.biz.pub && !l.biz.closed && l.own < 0 && l.k !== 'mill' && l.k !== 'dollar') fail(tag + ' open business with no owner: ' + ST.plName(l)); if ((l.k === 'apts' || l.k === 'trailer') && l.hh.length > l.cap) fail(tag + ' overfull ' + ST.plName(l)); if (l.k === 'home' && l.hh.length > 1) fail(tag + ' two households in one house'); });
-  T.council.seats.forEach((id) => { if (!ST.here(P(id))) fail(tag + ' council member gone'); });
-  T.G.forEach((g) => { if (g.gone) return; g.m.forEach((id) => { const p = P(id); if (!p.g || p.g.indexOf(g.i) < 0) fail(tag + ' group member without the group on record: ' + ST.groupName(g)); }); });
-  T.P.forEach((p) => { (p.g || []).forEach((gi) => { if (!T.G[gi] || T.G[gi].m.indexOf(p.id) < 0) fail(tag + ' person lists a group that does not list them: ' + ST.full(p)); }); if (p.d && p.d < 1000) fail(tag + ' bad death day'); });
-  T.cases.forEach((c) => { if (c.st === 'closed' && c.jury && c.jury.length !== c.votes.length) fail(tag + ' jury and votes differ'); if (!T.ei[c.ev]) fail(tag + ' case without its crime'); });
-  T.D.forEach((d) => { if (!P(d.a) || !P(d.b)) fail(tag + ' loan between nobody'); });
-  T.H.forEach((h) => { if (!h.gone && h.truck === undefined && T.day > h.since + 40 && T.day > T.start + 40) fail(tag + ' household never set up ' + h.i); });
-  if (Math.abs(T.bud.cash) > 400001) fail(tag + ' budget out of range');
-  T.E.forEach((e) => { const t = ST.text(e); if (!t || t === e.k || /undefined|NaN|null|\[object/.test(t)) fail(tag + ' bad text for ' + e.k + ': ' + t); (e.c || []).forEach((c) => { if (!T.ei[c]) fail(tag + ' cause was forgotten: ' + e.k + ' <- ' + c); else if (T.ei[c].d > e.d) fail(tag + ' cause after effect: ' + e.k + ' <- ' + T.ei[c].k); }); });
-  if (T.live.length < 90 || T.live.length > 420) fail(tag + ' population out of range: ' + T.live.length);
-}
+// The check itself is in src/audit.js, so the Town health check on the phone runs the very same one.
+function audit(T, tag) { ST.audit(T).forEach((m) => fail(tag + ' ' + m)); }
 [3, 7, 19].forEach((seed) => {
   const T = ST.newTown(seed, ST.realDay(2026, 11, 13)), start = T.start;
   ST.coarse = true; ST.runTo(start - 1); ST.coarse = false;

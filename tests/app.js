@@ -14,7 +14,7 @@ const PHONE = `window.Native = { files: {}, fail: false, planned: null,
   load() { return this.files.town || this.files.backup || ''; }, loadBackup() { return this.files.backup || ''; },
   stash() { this.files.old = this.files.town; delete this.files.town; delete this.files.backup; },
   saveFirst(j) { this.files.first = j; return 'ok'; }, loadFirst() { return this.files.first || ''; },
-  schedule(j) { this.planned = j; }, askNotif() {}, haptic() {}, bars() {}, keepAwake(v) { this.awake = v; },
+  schedule(j) { this.planned = j; }, askNotif() {}, share(t) { this.shared = t; }, haptic() {}, bars() {}, keepAwake(v) { this.awake = v; },
   keep: {}, keepPut(n, j) { if (this.fail) return 'fail'; this.keep[n] = j; return 'ok'; }, keepGet(n) { return this.keep[n] || ''; }, keepDel(n) { delete this.keep[n]; }, keepList() { return JSON.stringify(Object.keys(this.keep)); },
   saveFile(t, j) { this.files.out = j; this.outName = t; setTimeout(() => ST.APP.fileDone('saved'), 0); }, openFile() { this.inc = this.files.out; setTimeout(() => ST.APP.fileIn(), 0); }, takeFile() { const s = this.inc || ''; this.inc = ''; return s; },
   wc: '0', widgetCount() { return this.wc; }, widget(j) { this.wid = j; }, open: '', takeOpen() { const o = this.open; this.open = ''; return o; } };
@@ -36,6 +36,7 @@ const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) fails++
   await pg.click('[data-act="found"]');
   await pg.waitForFunction(() => window.ST && ST.APP.V.screen === 'town' && !ST.APP.V.busy, null, { timeout: 180000 });
   ok(await ev(() => !!Native.files.first && ST.APP.S.first === ST.T.seed + ':' + ST.T.start), 'founding keeps a copy of the day you arrived');
+  ok(await ev(() => !document.querySelector('#screen [data-act="newsok"]') && ST.APP.S.news === ST.NEWS.id), 'a new player isn’t shown What’s new');
 
   // The clock passes midnight at real time.
   await ev(() => { ST.APP.S.speed = 1; ST.APP.S.paused = false; ST.T.min = 1439.92; window.__d0 = ST.T.day; });
@@ -225,6 +226,11 @@ const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) fails++
   await ev(() => { ST.APP.V.away = null; window.__hidden = true; document.dispatchEvent(new Event('visibilitychange')); window.__hidden = false; window.__saved = JSON.parse(Native.files.town).day; window.__step = ST.stepDay; ST.stepDay = () => { ST.T.E.push({ bad: 1 }); throw new Error('test fault'); }; ST.T.min = 1439.95; });
   await wait(6000);
   ok(await ev(() => /went wrong/.test(document.querySelector('#toast').textContent) && ST.APP.S.paused && !ST.APP.V.busy && ST.APP.V.screen === 'town' && ST.T.day === window.__saved && !ST.T.E.some((e) => e.bad)), 'a bad day while watching: last save back, time paused');
+  ok(await ev(() => !!document.querySelector('#sheet [data-act="bugshare"]') && ST.APP.S.err && ST.APP.S.err.msg === 'test fault'), 'and it offers to share the details of the problem');
+  await act('bugshare');
+  ok(await ev(() => /Small Town bug report/.test(Native.shared) && /test fault/.test(Native.shared) && /seed \d+/.test(Native.shared) && /Build /.test(Native.shared)), 'the bug report holds the build, the town and the problem');
+  await ev(() => { ST.APP.S.paused = true; }); await act('errgo');
+  ok(await ev(() => !ST.APP.S.paused), 'Start time again lets time run');
   // ...and during a long catch-up, where it used to freeze at every launch.
   await ev(() => { let n = 0; ST.stepDay = () => { if (++n === 300) throw new Error('test fault'); window.__step(); }; ST.APP.S.paused = false; });
   await away(400 * 86400000);
@@ -244,6 +250,24 @@ const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) fails++
   ok(await ev(() => !ST.APP.lapse.cur && !ST.APP.lapse.past.length && !ST.APP.lapse.q.length), 'and the time-lapse forgets the old town’s headlines');
   const same = await ev(() => { const a = JSON.parse(ST.pack()), b = JSON.parse(Native.files.first); delete a.app; delete a.min; delete b.min; delete a.heard; return JSON.stringify(a) === JSON.stringify(b); });
   ok(same, 'and the town is exactly the kept copy');
+
+  // The lighter save: people long dead keep a short record, and the town opened from it is the same town.
+  await ev(() => { window.__hidden = true; document.dispatchEvent(new Event('visibilitychange')); window.__hidden = false; });
+  ok(await ev(() => { const a = JSON.parse(Native.files.town), b = JSON.parse(ST.packLight()); delete a.app; delete b.app; return JSON.stringify(a) === JSON.stringify(b) && Native.files.town.length < ST.pack().length; }), 'the app saves the lighter save');
+  // The town health check: the self-check, the save, and Rewind on this build. The town is untouched.
+  await ev(() => { ST.APP.S.paused = true; window.__pack = window.__strip(); });
+  await act('go', 'health'); ok(/Town health check/.test(await screenText()), 'the health check opens');
+  await act('hcgo');
+  await pg.waitForFunction(() => ST.APP.V.hc && !ST.APP.V.hc.busy, null, { timeout: 240000 });
+  const hc = await ev(() => ST.APP.V.hc.rows);
+  ok(hc.length === 4 && hc.every((r) => r[0] === true), 'it finds a healthy town, a save that opens the same, the kept first day, and Rewind giving the very same town (' + hc.map((r) => r[1]).join('; ') + ')');
+  ok(/All is well/.test(await screenText()) && await ev(() => window.__strip() === window.__pack), 'it says so, and the town is unchanged');
+  await act('back'); await ev(() => { ST.APP.S.paused = false; });
+  // What's new: a card on the Town screen until it is read.
+  const newsCard = () => ev(() => !!document.querySelector('#screen [data-act="newsok"]'));
+  await ev(() => { ST.APP.S.news = null; }); await act('wheel', 'people'); await act('wheel', 'town');
+  ok(await newsCard(), 'What’s new shows on the Town screen after an update');
+  await act('newsok'); ok(!(await newsCard()) && await ev(() => ST.APP.S.news === ST.NEWS.id), 'and Got it puts it away for good');
 
   // A town without a copy gets one built in the background, identical to the one made at founding.
   const kept = await ev(() => Native.files.first);

@@ -1,7 +1,7 @@
 // Draws every screen of a founded town in node, with every tab, range and filter, so a typo in the screen code
 // can't ship (the town checks alone never run it). Runs in the cloud build. Run: node tests/screens.js
 global.window = global;
-['palettes', 'data', 'sim1', 'sim2', 'sim3', 'sim4', 'view', 'view2', 'screens', 'screens2', 'screens3', 'time'].forEach((f) => require('../src/' + f + '.js'));
+['palettes', 'data', 'sim1', 'sim2', 'sim3', 'sim4', 'view', 'view2', 'audit', 'screens', 'screens2', 'screens3', 'time', 'news'].forEach((f) => require('../src/' + f + '.js'));
 const ST = global.ST, UI = ST.UI;
 let fails = 0, drawn = 0;
 const T = ST.newTown(11, ST.realDay(2026, 11, 13)); ST.coarse = true; ST.runTo(T.start - 1); ST.coarse = false;
@@ -166,6 +166,31 @@ if (ST.pack() !== before2 || ST.T !== T) { fails++; console.log('FAIL planning a
     if (!/^[0-9A-Z]{4}-[0-9A-Z]{4}-[0-9A-Z]{4}$/.test(c) || !r || r.seed !== sd || r.start !== st || r.sim !== sim) bad++;
     const j = 1 + (i % 13), ch = c.charAt(j), alt = ch === '7' ? '8' : '7'; if (ch !== '-' && ST.CODE.read(c.slice(0, j) + alt + c.slice(j + 1))) bad++; }
   if (bad || ST.CODE.make(-1, 20000, 2) || ST.CODE.read('hello')) { fails++; console.log('FAIL town codes: ' + bad + ' wrong'); }
+}
+// Stage 5, second half: the health check, a bug report, what's new, and the short record of the long dead.
+{ const key = T.seed + ':' + T.start + ':' + T.day;
+  draw('health, not run', () => UI.health(A), () => { V.hc = null; S.err = null; });
+  draw('health, running', () => UI.health(A), () => { V.hc = { key: key, busy: true, step: 'Saving and opening a copy…', rows: [[true, 'Everyone and everything adds up', 'All good.']] }; });
+  draw('health, done', () => UI.health(A), () => { V.hc = { key: key, busy: false, rows: [[true, 'Everyone and everything adds up', 'x'], [false, 'This build would found a different town', 'y'], [null, 'No copy of the day you arrived yet', 'z']] }; S.err = { at: Date.now(), where: 'a day of the town', when: ST.dateStr(T.day), msg: 'test fault', stack: 'Error: test fault', build: 'test' }; });
+  draw('health, another town', () => UI.health(A), () => { V.hc.key = 'x:y:1'; });
+  V.hc = null;
+  draw('news', () => UI.news(A));
+  if (!ST.audit || ST.audit(T).length) { fails++; console.log('FAIL the self-check finds problems in a good town: ' + (ST.audit ? ST.audit(T).slice(0, 3).join('; ') : 'missing')); }
+  const nc = (n) => { S.news = n; return UI.town(A).indexOf('data-act="newsok"') >= 0; };
+  if (!nc(null) || nc(ST.NEWS.id)) { fails++; console.log('FAIL the What’s new card shows until it is read, and only then'); }
+  draw('town with what’s new', () => UI.town(A), () => { S.news = null; }); S.news = ST.NEWS.id;
+  ['settings', 'towns'].forEach((n) => { if (UI[n](A).indexOf('data-act="go" data-arg="health"') < 0) { fails++; console.log('FAIL ' + n + ' has no way to the health check'); } });
+  if (UI.settings(A).indexOf('data-arg="news"') < 0) { fails++; console.log('FAIL Settings has no What’s new'); }
+  if (!/^## .+\n\n- /.test(ST.NEWS.text())) { fails++; console.log('FAIL the release notes'); }
+  // A light save: the long dead keep a short record, and their page says so.
+  const light = ST.packLight(), full = ST.pack(), T0 = ST.T, C0 = ST.C;
+  if (light.length >= full.length) { fails++; console.log('FAIL the lighter save is not lighter'); }
+  const T2 = ST.unpack(light), old = T2.P.find((p) => p.d && T2.day - p.d > ST.LONG && p.sex);
+  if (!old || Object.keys(old.r).length || old.mem.length) { fails++; console.log('FAIL no one long dead with a short record'); }
+  else ['now', 'life', 'ties', 'mind', 'fam'].forEach((t) => draw('long dead ' + t, () => UI.person(A), () => { V.arg = old.id; V.tab = t; }));
+  V.tab = 'ties'; if (old && !/short record/.test(UI.person(A))) { fails++; console.log('FAIL the short record is not explained'); }
+  ST.T = T0; ST.C = C0;
+  if (ST.pack() !== full) { fails++; console.log('FAIL the lighter save changed the town'); }
 }
 draw('guide list', () => UI.guide(A), () => { V.arg = null; });
 ST.GUIDE.forEach((c, i) => draw('guide ' + c[0], () => UI.guide(A), () => { V.arg = i; }));

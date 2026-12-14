@@ -68,13 +68,19 @@ jobs:
           name: SmallTown-apk
           path: SmallTown.apk
       # Only main is released, so a test run on an older branch can never post a build that won't install.
+      # The description on the Releases page: what is new (from src/news.js, the same list the app shows once), then how to install.
+      - name: Write the release description
+        if: github.ref == 'refs/heads/main'
+        run: |
+          { node src/news.js || echo "## Small Town build ${GITHUB_RUN_NUMBER}"; echo; echo "Phone: tap SmallTown.apk to download it, then open it to install. Updates install over the old version."; } > release-notes.md
+          cat release-notes.md
       - name: Post it under Releases
         if: github.ref == 'refs/heads/main'
         uses: softprops/action-gh-release@v2
         with:
           tag_name: build-${{ github.run_number }}
           name: Small Town build ${{ github.run_number }}
-          body: "Phone: tap SmallTown.apk to download it, then open it to install. Updates install over the old version."
+          body_path: release-notes.md
           files: SmallTown.apk
       # If the build breaks, keep the end of its log on a side branch so the cause can be read without signing in.
       - name: Save the build log if it failed

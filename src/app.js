@@ -24,7 +24,7 @@
   function saveTown() {
     if (!ST.T || V.busy) return; unsaved = false;
     ST.T.app = { rt: Date.now(), seen: S.seen || null };
-    const str = ST.pack(); let ok = true;
+    const str = (ST.packLight || ST.pack)(); let ok = true;
     try { if (window.Native && Native.save) ok = Native.save(str) !== 'fail'; else localStorage.setItem(TKEY, str); } catch (e) { ok = false; }
     if (!ok && !S.saveFail) toast('The town couldn’t be saved. The phone may be out of storage space.');
     if (S.saveFail !== !ok) { S.saveFail = !ok; saveSettings(); }
@@ -165,7 +165,19 @@
     S.paused = true; S.lastReal = Date.now(); lastTick = Date.now(); saveSettings();
     V.screen = r === 'ok' ? 'town' : 'welcome'; V.brokenSave = r === 'broken'; draw(true);
     toast('Something went wrong in the town on ' + when + '. ' + (r === 'ok' ? 'It went back to its last save, and time is paused.' : 'There was no save to go back to.'));
+    note(e, 'a day of the town', when);
+    openSheet('<h2>Something went wrong</h2><p class="ctext">On ' + esc(when) + ' the town hit a problem it couldn’t get past. ' + (r === 'ok' ? 'It went back to its last save and time is paused, so nothing else is lost.' : 'There was no save to go back to.') + ' Sharing the details helps get it fixed.</p>'
+      + '<button type="button" class="wide solid" data-act="bugshare">' + svg('share', 20) + 'Share the details</button>'
+      + (r === 'ok' ? '<button type="button" class="wide" data-act="errgo">Start time again</button><button type="button" class="wide" data-act="go" data-arg="towns">Go back to a restore point</button>' : '')
+      + '<button type="button" class="wide" data-act="closesheet">Not now</button>');
   }
+  // The last problem, kept in the settings (not the town) so it can still be shared after the app is reopened.
+  function note(e, where, when) {
+    const T = ST.T;
+    S.err = { at: Date.now(), where: where, when: when || (T ? ST.dateStr(T.day) : ''), msg: String(e && e.message || e).slice(0, 300), stack: String(e && e.stack || '').split('\n').slice(0, 10).join('\n').slice(0, 1500), build: A.BUILD };
+    saveSettings();
+  }
+  A.note = note;
   function advance(mins) {
     const T = ST.T, h0 = Math.floor(T.min / 60), f0 = fails; let m = T.min + mins, days = 0;
     while (m >= 1440 && days < 45) { m -= 1440; if (!stepOk() || fails !== f0) return true; days++; }
@@ -250,7 +262,7 @@
     V.busy = true; V.screen = 'founding'; V.feye = 'Founding ' + name; V.fline = 'The first families are arriving.'; V.fyear = ''; V.fpct = 0; V.stack = []; V.talk = null; V.away = null; closeSheet(); draw(true);
     let T;
     // A founding that goes wrong starts again with new families, instead of stopping for good.
-    const again = (e) => { if (window.console) console.error(e); ST.coarse = false; if ((tries || 0) < 3) found(name, null, realStart, (tries || 0) + 1); else { awake(false); ST.T = null; V.busy = false; if (loadTown() === 'ok') { syncClock(); S.paused = false; V.screen = 'town'; } else { ST.T = null; V.screen = 'welcome'; } draw(true); toast('The town couldn’t be founded. Please try again.'); } };
+    const again = (e) => { if (window.console) console.error(e); note(e, 'founding ' + name); ST.coarse = false; if ((tries || 0) < 3) found(name, null, realStart, (tries || 0) + 1); else { awake(false); ST.T = null; V.busy = false; if (loadTown() === 'ok') { syncClock(); S.paused = false; V.screen = 'town'; } else { ST.T = null; V.screen = 'welcome'; } draw(true); toast('The town couldn’t be founded. Please try again.'); } };
     try { T = ST.newTown(seed != null ? seed : (Date.now() % 2147483647) | 0, start0, name); T.sim = ST.SIM; } catch (e) { again(e); return; }
     const start = T.start;
     ST.coarse = true; const first = T.day, total = start - 1 - first; momentsReset(T); MOM.from = 0;
@@ -330,7 +342,7 @@
     if (S.first !== key && o.f[key]) { const str = kGet(fname(key)); if (str) saveFirst(str, T); }
     setTimeout(prepareFirst, 2000);
   }
-  function packNow() { ST.T.app = { rt: Date.now(), seen: S.seen || null }; return ST.pack(); }
+  function packNow() { ST.T.app = { rt: Date.now(), seen: S.seen || null }; return (ST.packLight || ST.pack)(); }
   const entry = (id, T, why) => ({ id: id, k: firstKey(T), name: T.name, day: T.day, min: T.min || 0, pop: T.live.length, at: Date.now(), why: why });
   // A restore point of the town as it is now. Not twice for the same moment.
   function point(why) {
@@ -411,6 +423,80 @@
   A.fileInText = (s) => fileIn(s);
   // A town code: the seed, the day it was founded for and the version of the town's rules.
   A.townCode = (T) => (T && sameSim(T) ? ST.CODE.make(T.seed, T.start - T.off, ST.SIM) : null);
+
+  // ---------- a bug report from the phone ----------
+  // Everything someone fixing a problem would ask first, as plain text for the phone's share sheet.
+  // It holds no town, only where it stands; a file of the town can be sent as well, from Your towns.
+  A.report = () => {
+    const T = ST.T, e = S.err, L = ['Small Town bug report', 'Build ' + A.BUILD + ' · town rules version ' + ST.SIM, 'Sent ' + new Date(Date.now()).toISOString()];
+    if (T) L.push('Town: ' + T.name + ' · ' + ST.dateStr(T.day) + ' · ' + T.live.length + ' people · seed ' + T.seed + ' · start ' + (T.start - (T.off || 0)) + ' · founded in version ' + (T.sim || 1) + (A.townCode(T) ? ' · code ' + A.townCode(T) : ''));
+    else L.push('No town open.');
+    L.push('Speed ' + S.speed + (S.paused ? ' (paused)' : '') + ' · while away ' + S.away + ' · last save ' + (S.saveFail ? 'FAILED' : 'ok') + ' · restore points ' + kIndex().pts.length + ' · kept towns ' + kIndex().towns.length);
+    if (V.hc && V.hc.rows) L.push('Health check: ' + V.hc.rows.map((r) => (r[0] === false ? 'PROBLEM ' : r[0] ? 'ok ' : '? ') + r[1]).join('; '));
+    L.push('Phone: ' + (navigator.userAgent || '?') + ' · screen ' + window.innerWidth + '×' + window.innerHeight);
+    if (e) L.push('', 'Last problem, ' + new Date(e.at).toISOString() + ', in ' + e.where + (e.when ? ' (town date ' + e.when + ')' : '') + ', build ' + e.build + ':', e.msg, e.stack || '');
+    else L.push('', 'No problem on record.');
+    return L.join('\n');
+  };
+  function shareText(text, alt) { try { if (window.Native && Native.share) Native.share(text); else if (navigator.share) navigator.share({ text: text }); else toast(alt); } catch (e) { toast(alt); } }
+
+  // ---------- the town health check ----------
+  // The same self-check as the computer tests (src/audit.js), then the save: saved and opened again it must be the very
+  // same town and go on the same way for a week. Then Rewind: the kept first day must open, and this build, founding
+  // the town again from its seed, must give exactly that day. All of it runs on copies; the town itself is not touched.
+  function health() {
+    const T = ST.T; if (!T || V.busy || (V.hc && V.hc.busy)) return;
+    const key = firstKey(T) + ':' + T.day, hc = V.hc = { key: key, busy: true, rows: [] }, live = () => V.hc === hc && ST.T === T;
+    const row = (ok, t, x) => { hc.rows.push([ok, t, x]); if (V.screen === 'health') draw(false); };
+    const sandbox = (f) => { const real = ST.T, realC = ST.C, coarse = ST.coarse; try { ST.coarse = false; return f(); } catch (e) { if (window.console) console.error(e); return null; } finally { ST.T = real; ST.C = realC; ST.coarse = coarse; } };
+    const steps = [
+      () => { const p = ST.audit ? ST.audit(T) : []; row(!p.length, p.length ? p.length + ' things don’t add up' : 'Everyone and everything adds up', p.length ? p.slice(0, 4).join('. ') + '.' : 'People, families, homes, jobs, the council, circles, cases, loans and the causes of every event: the same check as the computer tests.'); },
+      () => {
+        const full = ST.pack(), light = (ST.packLight || ST.pack)(), kb = Math.round(light.length / 1024);
+        const r = sandbox(() => {
+          ST.unpack(light); const back = (ST.packLight || ST.pack)() === light;
+          const run = (s) => { ST.unpack(s); for (let i = 0; i < 7; i++) ST.stepDay(); return (ST.packLight || ST.pack)(); };
+          return { back: back, same: run(full) === run(light) };
+        });
+        if (!r) row(false, 'The save couldn’t be opened again', 'Share the details so it can be fixed.');
+        else row(r.back && r.same, r.back && r.same ? 'The save opens as the very same town' : 'The save doesn’t open as the same town', 'Saved and opened again, it ' + (r.back ? 'is the same town' : 'is NOT the same town') + ', and the next week ' + (r.same ? 'goes exactly the same' : 'goes DIFFERENTLY') + '. The save is ' + (kb >= 1024 ? (kb / 1024).toFixed(1) + ' MB' : kb + ' KB') + (S.saveFail ? '. The last save FAILED: the phone may be out of space.' : '.'));
+      },
+      () => {
+        const k = firstKey(T), str = S.first === k ? loadFirst() : null;
+        const C = str ? sandbox(() => { const t = ST.unpack(str); return firstKey(t) === k ? { name: t.name, day: t.day } : null; }) : null;
+        if (str && C) row(true, 'The day you arrived is kept', 'Rewind goes back to ' + ST.dateStr(C.day) + ' from the copy kept on this phone.');
+        else if (str) row(false, 'The kept copy of the day you arrived won’t open', sameSim(T) ? 'Rewind would found the town again from its seed instead.' : 'Rewind isn’t possible for this town.');
+        else row(sameSim(T) ? null : false, sameSim(T) ? 'No copy of the day you arrived yet' : 'Rewind isn’t possible for this town', sameSim(T) ? 'One is being made now, from the town’s seed.' : 'It was founded in an older version of the app, so founding it again would bring different people.');
+        if (!sameSim(T) || typeof Worker === 'undefined') { finish(); return false; }
+        let w; try { w = new Worker('first.js'); } catch (e) { finish(); return false; }
+        hc.step = 'Founding the town again from its seed, to compare. This takes a little while.'; if (V.screen === 'health') draw(false);
+        w.onmessage = (m) => {
+          w.terminate(); if (!live()) return; const d = m.data || {}, strip = (s) => { try { const o = JSON.parse(s); delete o.app; delete o.min; delete o.name; delete o.heard; return JSON.stringify(o); } catch (e) { return ''; } };
+          if (!d.ok) row(false, 'This build couldn’t found the town again', String(d.err || ''));
+          else if (str && C) { const same = strip(d.str) === strip(str); row(same, same ? 'Rewind gives the very same town on this build' : 'This build would found a different town', same ? 'Founded again from its seed, it comes out exactly as the kept copy: the same people and the same sixty years. The town code gives the same town too.' : 'Rewind still uses the copy kept on this phone, so it is safe, but the town code would give a different town. Share the details so it can be fixed.'); }
+          else {
+            let o = null; try { o = JSON.parse(d.str); } catch (e) { o = null; }
+            const same = !!o && o.P.length <= T.P.length && o.P.every((p0, i) => { const p = ST.fat(p0), q = T.P[i]; return q && q.fn === p.fn && q.sex === p.sex && q.bn === p.bn && q.b === p.b; });
+            if (same) saveFirst(d.str, T); else { S.noFirst = firstKey(T); saveSettings(); }
+            row(same, same ? 'Rewind gives the very same town on this build' : 'Founding it again brings different people', same ? 'Founded again from its seed, everyone who was there on the day you arrived comes out the same. That copy is kept now, for Rewind.' : 'So Rewind isn’t possible for this town.');
+          }
+          finish();
+        };
+        w.onerror = () => { try { w.terminate(); } catch (e) { /* gone */ } if (live()) { row(false, 'This build couldn’t found the town again', 'The background worker stopped.'); finish(); } };
+        w.postMessage({ seed: T.seed, start: T.start - (T.off || 0), name: C ? C.name : T.name });
+        return false;
+      }
+    ];
+    function finish() { hc.busy = false; hc.step = null; hc.at = Date.now(); if (V.screen === 'health') draw(false); }
+    let i = 0;
+    (function next() {
+      if (!live()) return;
+      if (i >= steps.length) { finish(); return; }
+      hc.step = ['Checking everyone and everything…', 'Saving and opening a copy…', 'Checking Rewind…'][i]; if (V.screen === 'health') draw(false);
+      setTimeout(() => { if (!live()) return; let go = true; try { go = steps[i++]() !== false; } catch (e) { if (window.console) console.error(e); row(false, 'The check itself went wrong', String(e && e.message || e)); } if (go) next(); }, 60);
+    })();
+  }
+  A.health = () => health();
 
   // ---------- big moments while years go by ----------
   // During founding, a long catch-up or a skip, the biggest thing of each stretch is named under its decade,
@@ -649,6 +735,12 @@
       if (r.sim !== ST.SIM) { toast(r.sim > ST.SIM ? 'That code comes from a newer version of the app. Update the app, then try again.' : 'That code comes from an older version of the app, so the town would come out different.'); return; }
       if (ST.T && !keepTown()) return;
       haptic('click'); V.oldName = null; V.keptId = null; found(name, r.seed, r.start); },
+    // ---- a bug report, the health check, and what's new
+    bugshare: () => { closeSheet(); shareText(A.report(), 'Sharing isn’t available here.'); },
+    errgo: () => { closeSheet(); S.paused = false; anchor(); saveSettings(); draw(false); toast('Time is running again.'); },
+    errclear: () => { S.err = null; saveSettings(); draw(false); },
+    hcgo: () => health(),
+    newsok: () => { S.news = ST.NEWS ? ST.NEWS.id : null; saveSettings(); draw(false); },
     more: () => { V.more = (V.more || 80) + 80; draw(false); if (V.screen === 'search') { const l = $('#sres'); if (l) l.innerHTML = UI.searchResults(A); } },
     awaydone: () => { V.away = null; V.awayRead = false; S.seen = now(); saveSettings(); wheelEl.dataset.key = ''; draw(false); },
     range: (a) => { V.range = a; draw(false); },
@@ -668,7 +760,7 @@
     const el = e.target.closest('[data-act]'); if (!el || (V.busy && !BUSY[el.dataset.act])) return;
     const f = ACT[el.dataset.act]; if (!f) return;
     haptic(el.classList.contains('wb') || el.classList.contains('wc') ? 'click' : 'tick');
-    try { f(el.dataset.arg); } catch (x) { if (window.console) console.error(x); toast('That didn’t work. ' + (x && x.message ? x.message : '')); }
+    try { f(el.dataset.arg); } catch (x) { if (window.console) console.error(x); note(x, 'the button ' + el.dataset.act); toast('That didn’t work. ' + (x && x.message ? x.message : '')); }
   });
   let searchWait = 0;
   // The map's slider shows earlier today. While dragging only the map itself is redrawn, so the slider keeps the finger.
@@ -742,5 +834,5 @@
     syncClock(); if (ST.T.min == null) ST.T.min = 720; V.screen = 'town';
     if (S.saveFail) toast('The last time, the town couldn’t be saved. It is back where it was last saved.');
     catchUp(() => { draw(true); opened(); setTimeout(prepareFirst, 4000); });
-  } else { V.brokenSave = got === 'broken'; clearAlerts(); widgetClear(); try { if (window.Native && Native.takeOpen) Native.takeOpen(); } catch (e) { /* older shell */ } draw(true); }
+  } else { if (got === 'none' && ST.NEWS && !S.news) { S.news = ST.NEWS.id; saveSettings(); } V.brokenSave = got === 'broken'; clearAlerts(); widgetClear(); try { if (window.Native && Native.takeOpen) Native.takeOpen(); } catch (e) { /* older shell */ } draw(true); }
 })();

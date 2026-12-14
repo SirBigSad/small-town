@@ -641,4 +641,47 @@
   UI.settings = (A) => ins(settings2(A), '<button type="button" class="wide danger" data-act="reset"', btn('go', 'towns', 'wide', svg('home', 20) + 'Your towns, restore points, files'));
   const more1 = UI.more;
   UI.more = (A) => ins(more1(A), '</div>', btn('go', 'towns', 'tile', '<span class="ti">' + svg('home', 22) + '</span><span><span class="tv">Your towns</span><br><span class="sub">Restore points, files, codes</span></span>'), true);
+
+  // ---------- the town health check, a bug report, and what's new ----------
+  UI.health = (A) => {
+    const T = ST.T, hc = A.V.hc, mine = hc && T && hc.key.indexOf(T.seed + ':' + T.start + ':') === 0;
+    let h = head('Your towns · health', 'Town health check');
+    h += '<p class="ctext">The same check the app gets on the computer before every build, run here on your town. It looks at everyone and everything, saves a copy and opens it again, and checks that Rewind gives the very same town on this build. Your town isn’t changed.</p>';
+    if (!T) h += '<div class="note">There is no town to check.</div>';
+    else if (mine && hc.rows.length) {
+      h += shead(hc.busy ? 'Checking' : 'What it found') + '<div class="list">' + hc.rows.map((r) => '<div class="card"><div class="ctitle">' + esc(r[1]) + ' ' + (r[0] === true ? '<span class="tag ok">All good</span>' : r[0] === false ? '<span class="tag bad">Problem</span>' : '<span class="tag">Not yet</span>') + '</div><div class="ctext">' + esc(r[2] || '') + '</div></div>').join('') + '</div>';
+    }
+    if (T && mine && hc.busy) h += '<p class="hint">' + esc(hc.step || 'Checking…') + '</p>';
+    else if (T) h += btn('hcgo', null, 'wide solid', mine ? 'Check again' : 'Run the health check');
+    if (T && mine && !hc.busy) h += '<p class="hint">' + (hc.rows.some((r) => r[0] === false) ? 'Something isn’t right. Share a bug report below so it can be fixed, and save the town to a file from Your towns to send with it.' : 'All is well with ' + esc(T.name) + '.') + '</p>';
+    h += UI.problemCard(A);
+    return h;
+  };
+  // The last problem the app ran into, and the bug report.
+  UI.problemCard = (A) => {
+    const e = A.S.err;
+    let h = shead('A bug report');
+    if (e) h += '<div class="card"><div class="lbl">Last problem · ' + esc(new Date(e.at).toDateString()) + '</div><div class="ctext">In ' + esc(e.where || 'the app') + (e.when ? ', on ' + esc(e.when) + ' in town' : '') + ': ' + esc(e.msg || '') + '</div></div>';
+    else h += '<p class="hint">No problem on record.</p>';
+    h += btn('bugshare', null, 'wide', svg('share', 20) + 'Share a bug report');
+    if (e) h += btn('errclear', null, 'wide', 'Forget the last problem');
+    return h + '<p class="hint">A bug report is plain text: the build, the town’s name, date, seed and code, the phone, and the last problem. Send it with the phone’s share sheet to whoever looks after the app.</p>';
+  };
+  // What's new in this build: a card on the Town screen until it has been read, and a page in Settings.
+  const newsList = () => '<div class="list">' + ST.NEWS.items.map((x) => '<div class="erow"><span class="dot"></span><span class="ebody"><span class="etext">' + esc(x) + '</span></span></div>').join('') + '</div>';
+  UI.newsCard = (A) => (ST.NEWS && A.S.news !== ST.NEWS.id ? '<div class="card hot"><div class="lbl">New in this build</div><div class="ctitle">' + esc(ST.NEWS.title) + '</div>' + newsList() + btn('newsok', null, 'wide solid', 'Got it') + '</div>' : '');
+  UI.news = (A) => head('More · settings', 'What’s new') + (ST.NEWS ? shead(esc(ST.NEWS.title)) + newsList() : '<p class="hint">Nothing new.</p>') + '<p class="hint">This build: ' + esc(A.BUILD) + '.</p>';
+  const pastCard0 = UI.pastCard;
+  UI.pastCard = (A) => UI.newsCard(A) + pastCard0(A);
+  const towns0 = UI.towns;
+  UI.towns = (A) => ins(towns0(A), '<div class="shead"><span class="lbl">Restore points', ST.T ? btn('go', 'health', 'wide', svg('heart', 20) + 'Town health check') : '');
+  const settings3 = UI.settings;
+  UI.settings = (A) => ins(settings3(A), '<button type="button" class="wide danger" data-act="reset"', btn('go', 'health', 'wide', svg('heart', 20) + 'Town health check and bug report') + btn('go', 'news', 'wide', 'What’s new in this build'));
+  // People who died long ago keep a short record in the save (ST.packLight): say so where their ties and thoughts would be.
+  const person0 = UI.person;
+  UI.person = (A) => {
+    const h = person0(A), p = ST.T && ST.T.P[A.V.arg];
+    if (!p || !p.d || ST.T.day - p.d <= (ST.LONG || 1e9) || Object.keys(p.r).length || (A.V.tab !== 'ties' && A.V.tab !== 'mind')) return h;
+    return h + '<p class="hint">' + esc(p.fn) + ' died more than thirty years ago, so only a short record is kept: who they were, their family, their work and their death, but no longer the people they knew or what they remembered.</p>';
+  };
 })(typeof window !== 'undefined' ? (window.ST = window.ST || {}) : (global.ST = global.ST || {}));
