@@ -58,7 +58,7 @@
     cantata: (e) => e.x.n + ' voices sang the Christmas cantata.',
     visit: (e, F) => F.p(e.w[0]) + ' came home for Christmas.',
     sold: (e, F, T) => F.p(e.w[0]) + ' sold ' + his(P(e.w[0])) + ' house on ' + T.L[e.p].st + ' for $' + num(e.x.amt) + (e.x.k === 'wed' ? ' after the wedding' : '') + ', and the money went into the new household.',
-    custody: (e, F) => { const n = e.w.length - 2, kids = e.w.slice(0, n), by = P(e.w[n]), par = by.sex === 'm' ? 'father' : 'mother'; return list(kids.map((id) => F.f(id))) + (e.x.mv ? ' went with their ' + par + ', ' : ' stayed with their ' + par + ', ') + F.p(e.w[n]) + '.' + (here(P(e.w[n + 1])) ? ' ' + F.f(e.w[n + 1]) + ' gets them on weekends.' : ''); },
+    custody: (e, F) => { const n = e.w.length - 2, kids = e.w.slice(0, n), by = P(e.w[n]), par = by.sex === 'm' ? 'father' : 'mother'; return list(kids.map((id) => F.f(id))) + (e.x.mv ? ' went with their ' + par + ', ' : ' stayed with their ' + par + ', ') + F.p(e.w[n]) + '.' + ((e.x.wk != null ? e.x.wk : here(P(e.w[n + 1]))) ? ' ' + F.f(e.w[n + 1]) + ' gets them on weekends.' : ''); },
     separated: (e, F) => F.p(e.w[0]) + ' and ' + F.p(e.w[1]) + ' separated. One of them moved out.',
     reunited: (e, F) => F.p(e.w[0]) + ' and ' + F.p(e.w[1]) + ' got back together.',
     license: (e, F) => F.p(e.w[0]) + ' passed the driving test' + (e.x && e.x.n > 1 ? ' on the second try' : ' on the first try') + '.',
@@ -99,8 +99,7 @@
 
   // ---- names, with the nickname people actually use
   // "Glenn Hale Jr." when named for a father of the same name; "Little Rose Hale" while she still goes by it.
-  ST.jr = (p) => p.sex === 'm' && p.after != null && p.after === p.pa[1] && P(p.after) && P(p.after).fn === p.fn;
-  ST.nameOf = (p) => (p.nk && p.nk === 'Little ' + p.fn ? p.nk + ' ' + p.ln : (p.nk ? p.fn + ' “' + p.nk + '” ' + p.ln : p.fn + ' ' + p.ln) + (ST.jr(p) ? ' Jr.' : ''));
+  ST.nameOf = (p) => (p.nk && p.nk === 'Little ' + p.fn ? p.nk + ' ' + p.ln : (p.nk ? p.fn + ' “' + p.nk + '” ' + p.ln : p.fn + ' ' + p.ln) + ST.sfx(p));
   const oldJob = ST.jobLine;
   ST.jobLine = (p) => { if (!p.d && p.aw && !p.jail && ['to find work', 'the city', 'nowhere to live', 'after the divorce', 'after losing the house', 'separated'].indexOf(p.awWhy) >= 0) return 'Moved to ' + (ST.hash(p.id, 7, 7) < 0.45 ? ST.T.N.name : 'the city') + ' in ' + ST.year(p.aw); return oldJob(p); };
   // Where a circle meets, if this person's circle is meeting right now.
@@ -263,7 +262,7 @@
     fender: (e, p) => (mine(e, p) ? 'I wrecked ' + (e.w[1] != null ? nm1(e.w[1]) + '’s' : 'the') + ' car. Into ' + e.x.w + '. I’m never driving again. Probably.' : nm1(e.w[0]) + ' put my car into ' + e.x.w + '. Nobody hurt, thank God. The car is another matter.'),
     drinking: () => 'I can stop when I want. I just don’t want to yet.',
     license: (e) => (e.x && e.x.n > 1 ? 'Passed the driving test. Second try. Nobody needs to know that.' : 'Passed the driving test! I drove to the Dairy Bar and back just because I could.'),
-    custody: (e, p) => { const n = e.w.length - 2, i = e.w.indexOf(p.id); return i < n ? 'We’re staying with ' + (P(e.w[n]).sex === 'm' ? 'Dad' : 'Mom') + '. I get the other one on weekends.' : i === n ? 'The kids are with me. I have to be enough for two now.' : 'Weekends. That’s what I get. Weekends.'; },
+    custody: (e, p) => { const n = e.w.length - 2, i = e.w.indexOf(p.id); const wk = e.x && e.x.wk != null ? e.x.wk : here(P(e.w[n + 1])), by = P(e.w[n]).sex === 'm' ? 'Dad' : 'Mom', oth = P(e.w[n]).sex === 'm' ? 'Mom' : 'Dad'; return i < n ? (wk ? 'We’re staying with ' + by + '. I get ' + oth + ' on weekends.' : oth + '’s gone. It’s just us and ' + by + ' now.') : i === n ? 'The kids are with me. I have to be enough for two now.' : 'Weekends. That’s what I get. Weekends.'; },
     separated: () => 'One of us moved out. The house is too big or too small, I can’t tell which.',
     reunited: (e, p, o) => (o ? o.fn : 'We') + ' came home. We’re going to try. Really try.',
     sold: (e) => 'Sold the house for $' + num(e.x.amt) + '. Walked through every room before I handed over the keys.',

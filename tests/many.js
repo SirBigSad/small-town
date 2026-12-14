@@ -27,6 +27,10 @@ function lives(T, seed) {
   // A house the children argue over is settled within about three years; a regular goes somewhere still open.
   T.L.forEach((l) => { if (l.hold && T.day - l.hold.d > 1200) bad.push('the house on ' + l.st + ' has been argued over since ' + ST.year(l.hold.d)); });
   live.forEach((p) => { if (p.reg >= 0 && !T.L[p.reg].biz) bad.push(ST.full(p) + ' is a regular somewhere that is not a business'); });
+  // Every living person reads differently ("Glenn Hale Jr."), and an argued-over house ends in a buy-out or a sale, never strangers.
+  const nm = {}; live.forEach((p) => { const k = ST.full(p); if (nm[k]) bad.push('two living people called ' + k); nm[k] = 1; });
+  T.E.forEach((e) => { if (e.k === 'homeplace' && e.x && e.x.k === 'argue') { const nx = T.E.find((b) => b.p === e.p && b.i > e.i && (b.k === 'homeplace' || b.k === 'boughthome' || b.k === 'arrived' || b.k === 'movedin')); if (nx && nx.k !== 'homeplace') bad.push('strangers took the house on ' + T.L[e.p].st + ' while the family argued over it'); } });
+  T.E.forEach((e) => { if ((e.k === 'fender' || e.k === 'calledin' || e.k === 'homeplace') && !(e.c && e.c.length)) bad.push('a ' + e.k + ' event with no cause'); });
   bad.slice(0, 3).forEach((b) => fail('town ' + seed + ': ' + b));
 }
 

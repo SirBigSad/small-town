@@ -25,7 +25,14 @@
   const here = ST.here = (p) => !!p && !p.d && !p.aw;
   ST.age = (p, day) => Math.floor(((p.d || day || ST.T.day) - p.b) / 365.25);
   const age = (p) => (ST.C.day - p.b) / 365.25;
-  ST.full = (p) => p.fn + ' ' + p.ln;
+  // "Glenn Hale Jr.": a boy named for his father carries the Jr. wherever his name is written, so no two living people read the same.
+  ST.jr = (p) => p.sex === 'm' && p.after != null && p.after === p.pa[1] && !!P(p.after) && P(p.after).fn === p.fn;
+  // A junior's own son named for him is the third ("Glenn Hale III").
+  ST.sfx = (p) => { let n = 0, x = p; while (n < 4 && ST.jr(x)) { n++; x = P(x.after); } return n === 0 ? '' : n === 1 ? ' Jr.' : n === 2 ? ' III' : ' IV'; };
+  ST.full = (p) => p.fn + ' ' + p.ln + ST.sfx(p);
+  // How many living people hold each full name (old saves stored 1 for each).
+  ST.nameAdd = (p) => { const T = ST.T, k = p.fn + ' ' + p.ln; T.names[k] = (T.names[k] || 0) + 1; };
+  ST.nameDrop = (p) => { const T = ST.T, k = p.fn + ' ' + p.ln; if (T.names[k] > 1) T.names[k]--; else delete T.names[k]; };
   const HH = ST.HH = (p) => (p.hh >= 0 ? ST.T.H[p.hh] : null);
   ST.relive = () => { const T = ST.T; T.live = T.P.filter(here).map((p) => p.id); };
   const PL = ST.PL = (id) => ST.T.L[id];
@@ -107,7 +114,7 @@
       r: {}, mem: [], why: {}, goal: null, fear: 'none', dt: -1, or: ch(0.94) ? 'o' : ch(0.6) ? 's' : 'b', nat: o.nat ? 1 : 0, arr: o.arr || o.b,
       dts: 0, cr: -1, eng: 0, ms: 0, afr: -1, afs: 0, sec: -1, cf: null, grief: 0, ill: null, jl: 0, com: null, last: null, sh: null, kn: null, wid: null, wid0: null, jail: 0, bur: 0, dh: 0, cz: '', dEv: 0, awEv: 0, awWhy: '', bEv: 0, mv: 0, dry: 0, drv: 0, back: 0,
       hb: null, hc: null, ch: null, js: 0, nk: '', low: 0, preg: null, fav: null, will: null, g: null, fv: null, gp: null, hbBy: null, after: null, hh0: null, hh1: null, sep: 0, reg: -1, fe: null };
-    T.P.push(p); T.names[p.fn + ' ' + p.ln] = 1;
+    T.P.push(p); ST.nameAdd(p);
     return p;
   };
   // Every person carries the same set of fields from birth, which keeps the simulation fast.
@@ -140,15 +147,15 @@
   ST.dissolve = (h) => {
     const T = ST.T; h.gone = ST.C.day;
     const pl = h.pl >= 0 ? T.L[h.pl] : null;
-    if (pl) { pl.hh = pl.hh.filter((x) => x !== h.i); if (!pl.hh.length && pl.k === 'home') { pl.v = ST.C.day; pl.own = -1; if (h.own) pl.sale = ST.C.day; } }
+    if (pl) { pl.hh = pl.hh.filter((x) => x !== h.i); if (!pl.hh.length && pl.k === 'home') { pl.v = ST.C.day; pl.own = -1; delete pl.sold; if (h.own) pl.sale = ST.C.day; } }
     h.pl = -1;
   };
   ST.settle = (h, pl) => {
     const T = ST.T, old = h.pl >= 0 ? T.L[h.pl] : null;
     if (old === pl) return;
     // A house its owners move out of goes up for sale; whoever moves in next takes the sign down.
-    if (old) { old.hh = old.hh.filter((x) => x !== h.i); if (!old.hh.length && old.k === 'home') { old.v = ST.C.day; old.own = -1; if (h.own) old.sale = ST.C.day; } }
-    h.pl = pl.i; pl.hh.push(h.i); pl.v = 0; if (pl.sale) delete pl.sale;
+    if (old) { old.hh = old.hh.filter((x) => x !== h.i); if (!old.hh.length && old.k === 'home') { old.v = ST.C.day; old.own = -1; delete old.sold; if (h.own) old.sale = ST.C.day; } }
+    h.pl = pl.i; pl.hh.push(h.i); pl.v = 0; if (pl.sale) delete pl.sale; if (pl.sold) delete pl.sold;
     if (pl.k === 'home') { const head = T.P[h.m[0]]; if (head && pl.was[pl.was.length - 1] !== head.ln) pl.was.push(head.ln); }
   };
   ST.adults = (h) => h.m.map(P).filter((p) => ST.age(p, ST.C.day) >= 18);

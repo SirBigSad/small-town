@@ -79,7 +79,7 @@
         if (deadly && ch(0.15)) { const v = P(pick(h.m)); ST.die(v, what === 'fire' ? 'the fire' : 'the tornado', [e]); if (!h.m.length) return; }
         if (h.gone) return;
         if (h.sav > -4000) return; // insured or saved enough: they rebuild
-        const home = T.L.find((x) => x.k === 'home' && !x.hh.length && !x.ab && x !== l) || ST.vacantHome();
+        const home = T.L.find((x) => x.k === 'home' && !x.hh.length && !x.ab && !x.hold && x !== l) || ST.vacantHome();
         const kin = adultsHere().filter((o) => o.hh !== h.i && ['parent', 'child', 'sibling'].indexOf(ST.kin(P(h.m[0]), o)) >= 0)[0];
         if (home && home !== l) { h.own = 0; ST.settle(h, home); }
         else if (kin) { const kh = HH(kin); h.m.slice().map(P).forEach((p) => ST.joinHH(p, kh)); kh.ten += 15; }
@@ -251,7 +251,7 @@
       // A place of their own: a down payment, and the bank holds the rest as a mortgage.
       if (!h.own && h.sav > BUY && ad.length && ch(0.12)) {
         // Creek-side lots are cheap because of the water. Before there is a levee only some will risk it.
-        const home = T.L.find((l) => l.k === 'home' && !l.hh.length && !l.ab), lot = home ? null : ST.emptyLot('res') || (T.flags.levee || ch(0.3) ? ST.emptyLot('creek') : null);
+        const home = T.L.find((l) => l.k === 'home' && !l.hh.length && !l.ab && !l.hold), lot = home ? null : ST.emptyLot('res') || (T.flags.levee || ch(0.3) ? ST.emptyLot('creek') : null);
         if (home) { const was = home.was.length ? home.was[home.was.length - 1] : ''; ST.settle(h, home); h.own = 1; home.own = h.i; h.sav -= BUY - 3000; h.mort = 180; ev('boughthome', ad.map((p) => p.id), { m: 2, p: home.i, x: { was: was }, f: 2 }); }
         else if (lot && h.sav > BUILD - (lot.z === 'creek' ? 3000 : 0)) { ST.buildHome(h, lot); h.sav -= BUILD - (lot.z === 'creek' ? 6000 : 3000); h.mort = 200; ev('builthome', ad.map((p) => p.id), { m: 2, p: lot.i, f: 3 }); }
       }
@@ -474,7 +474,7 @@
   // ---------- the outside world ----------
   function world() {
     const T = ST.T, C = ST.C;
-    const vac = T.L.filter((l) => l.k === 'home' && !l.hh.length && !l.ab).length + T.L.filter((l) => (l.k === 'apts' || l.k === 'trailer')).reduce((a, l) => a + l.cap - l.hh.length, 0);
+    const vac = T.L.filter((l) => l.k === 'home' && !l.hh.length && !l.ab && !l.hold).length + T.L.filter((l) => (l.k === 'apts' || l.k === 'trailer')).reduce((a, l) => a + l.cap - l.hh.length, 0);
     let open = 0; T.L.forEach((l) => { if (l.biz && !l.biz.closed) open += Math.max(0, l.biz.cap - l.biz.staff.length); });
     const idle = adultsHere().filter((p) => p.st === 'jobless').length;
     const needs = Object.keys(T.need || {});

@@ -11,7 +11,7 @@
   const nm = (id) => linked(LINK.p(id));
   const money = (v) => (v < 0 ? '−$' : '$') + ST.num(Math.abs(v));
   const secret = '<span class="tag sec">Only you know</span>';
-  const pchip = (p, sub) => btn('person', p.id, 'pchip', '<span class="av s">' + esc(p.fn.charAt(0) + p.ln.charAt(0)) + '</span><span>' + esc(p.fn + ' ' + p.ln) + (sub ? '<small>' + esc(sub) + '</small>' : '') + '</span>');
+  const pchip = (p, sub) => btn('person', p.id, 'pchip', '<span class="av s">' + esc(p.fn.charAt(0) + p.ln.charAt(0)) + '</span><span>' + esc(ST.full(p)) + (sub ? '<small>' + esc(sub) + '</small>' : '') + '</span>');
   const PW = { pay: 'to pay back the money', sober: 'to stop drinking', home: 'to come home for Christmas', keep: 'to keep the place going', job: 'the place would be theirs someday', vote: '' };
   const stTag = (w) => (w.st === 1 ? '<span class="tag ok">Kept</span>' : w.st === 2 ? '<span class="tag bad">Broken</span>' : w.st === 3 ? '<span class="tag">Dropped</span>' : '<span class="tag">Standing</span>');
   const promLine = (w) => (w.k === 'vote' ? 'To ' + (w.x.dir > 0 ? 'push through ' : 'stop ') + D.ISSUES[w.x.k] : (w.k === 'keep' || w.k === 'job' ? PW[w.k].replace('the place', w.x.name) : PW[w.k]).replace(/^./, (c) => c.toUpperCase()));

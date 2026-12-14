@@ -176,8 +176,8 @@
     mem.slice().forEach((x) => x.kids.forEach((k) => { const c = P(k); if (c && age(c) < 18 && c.awWhy !== 'college' && c.awWhy !== 'enlisted') with1(c); }));
     if (age(p) > 22 && p.sp < 0 && ch(0.45)) {
       // Married while away. The family name is the husband's.
-      const wife = p.sex === 'f', sp = ST.mkPerson({ sex: wife ? 'm' : 'f', ln: wife ? pick(D.L) : p.ln, b: p.b + ri(1400) - 600, arr: C.day }); sp.edu = ch(0.4) ? 2 : 1; sp.st = 'jobless';
-      if (wife) { delete T.names[p.fn + ' ' + p.ln]; p.ln = sp.ln; T.names[p.fn + ' ' + p.ln] = 1; } else sp.bn = pick(D.L);
+      const wife = p.sex === 'f', sp = ST.mkPerson({ sex: wife ? 'm' : 'f', ln: wife ? freeLn(p.fn) : p.ln, b: p.b + ri(1400) - 600, arr: C.day }); sp.edu = ch(0.4) ? 2 : 1; sp.st = 'jobless';
+      if (wife) { ST.nameDrop(p); p.ln = sp.ln; ST.nameAdd(p); } else sp.bn = pick(D.L);
       p.sp = sp.id; sp.sp = p.id; p.ms = sp.ms = C.day - ri(700); p.r[sp.id] = [60, 55, C.day, C.day, 0]; sp.r[p.id] = [60, 55, C.day, C.day, 0]; mem.push(sp);
       if (ch(0.4)) { const mo = wife ? p : sp, fa = wife ? sp : p; const kid = ST.mkPerson({ sex: ch(0.5) ? 'm' : 'f', ln: fa.ln, b: C.day - ri(900) - 30, pa: [mo.id, fa.id], arr: C.day }); mo.kids.push(kid.id); fa.kids.push(kid.id); mem.push(kid); }
     }
@@ -235,6 +235,7 @@
       if (ch(0.5 + p.t[TR.wit] / 250 - (p.t[TR.nerve] > 70 ? 0.15 : 0))) {
         const tries = p.why.drvfail != null ? 2 : 1;
         p.drv = ST.coarse ? 1 : ev('license', [p.id], { m: 1, h: 10 + ri(6), x: { n: tries } });
+        if (p.drv > 1 && T.ei[p.drv]) T.ei[p.drv].keep = 1; // kept: a first wreck goes back to it
         delete p.why.drvfail;
       } else if (a > 18 && ch(0.3)) { p.drv = -1; if (!ST.coarse) ev('moment', [p.id], { m: 1, x: { t: '{0} gave up on the driving test and bought a bicycle.', c: 'family' } }); }
       else if (p.why.drvfail == null) p.why.drvfail = ST.coarse ? 0 : ev('moment', [p.id], { m: 1, x: { t: '{0} failed the driving test. The cones never stood a chance.', c: 'family' } });
@@ -242,8 +243,8 @@
     }
     if (p.drv > 0 && a < 20 && ch(0.0022)) {
       const h = HH(p), par = p.pa.map((id) => (id >= 0 ? P(id) : null)).filter((x) => x && here(x) && x.hh === p.hh), whose = par[0] || null;
-      const lic = T.ei[p.drv] && T.ei[p.drv].k === 'license' ? p.drv : -1;
-      if (ST.remembers(p, 'fender') >= 0) return;
+      const lic = T.ei[p.drv] && T.ei[p.drv].k === 'license' ? p.drv : p.bEv != null ? p.bEv : -1;
+      if (!(lic > 0 && T.ei[lic]) || ST.remembers(p, 'fender') >= 0) return; // a wreck needs a story to hang on
       const e = ev('fender', [p.id].concat(whose ? [whose.id] : []), { m: 2, c: [lic], h: 16 + ri(6), x: { w: pick(['the ditch on the county road', 'the Hendersons’ mailbox', 'the light pole by the school', 'a fence post out by the farms', 'the side of the grocery']) }, f: -1 });
       if (h) { h.sav -= 300 + ri(6) * 100; if (h.truck) h.truck.c = Math.max(5, h.truck.c - 12); h.m.forEach((id) => { if (id !== p.id) ST.mem(P(id), e, 1); }); }
       if (whose) ST.bump1(whose, p, -3, -6);
@@ -261,6 +262,8 @@
     return kid;
   };
   // A first name no living brother or sister already has.
+  // A surname a woman can marry into without sharing her new full name with someone living.
+  const freeLn = (fn) => { let ln = pick(D.L); for (let n = 0; n < 12 && ST.T.names[fn + ' ' + ln]; n++) ln = pick(D.L); return ln; };
   function babyName(mo, fa, sex) {
     const T = ST.T, ln = fa ? fa.ln : mo.ln, taken = mo.kids.concat(fa ? fa.kids : []).map(P).filter((k) => k && !k.d).map((k) => k.fn);
     for (let n = 0; n < 12; n++) { const fn = ST.firstName(sex, ST.C.day, ln); if (taken.indexOf(fn) < 0) return fn; }
@@ -273,7 +276,7 @@
     const T = ST.T, C = ST.C, a = age(p), h = HH(p);
     const notable = !away && (T.council.mayor === p.id || (p.job && p.job.role === 'owner') || a < 45);
     const lastParent = !(p.sp >= 0 && here(P(p.sp)) && P(p.sp).hh === p.hh);
-    p.d = C.day; p.dh = hour != null ? hour : ri(24); p.cz = cause; p.bur = 1;
+    p.d = C.day; p.dh = hour != null ? hour : ri(24); p.cz = cause; p.bur = 1; ST.nameDrop(p);
     const e = ev('death', [p.id], { m: notable ? 4 : 3, c: causes, h: p.dh, x: { c: cause, a: Math.floor(a) } });
     p.dEv = e; if (!away) T.yr.d++;
     const jobPl = p.job && p.job.role === 'owner' ? T.L[p.job.pl] : null;
@@ -422,7 +425,7 @@
     const wife = p.sex === 'f' ? p : q.sex === 'f' ? q : null, hus = wife === p ? q : p;
     // ln0 keeps the name she had before, so old news can use the name people had at the time (0: nobody's changed).
     let ln0 = 0;
-    if (wife && wife !== hus && hus.sex === 'm' && !T.names[wife.fn + ' ' + hus.ln] && ch(C.y < 2000 ? 0.93 : 0.7)) { ln0 = [wife.id, wife.ln]; delete T.names[wife.fn + ' ' + wife.ln]; wife.ln = hus.ln; T.names[wife.fn + ' ' + wife.ln] = 1; }
+    if (wife && wife !== hus && hus.sex === 'm' && !T.names[wife.fn + ' ' + hus.ln] && ch(C.y < 2000 ? 0.93 : 0.7)) { ln0 = [wife.id, wife.ln]; ST.nameDrop(wife); wife.ln = hus.ln; ST.nameAdd(wife); }
     const church = T.L.find((l) => l.k === 'church');
     const e = ev('wedding', [p.id, q.id], { m: 3, c: [t.ev], p: church ? church.i : -1, h: 14, f: 3, x: { ln0: ln0 } });
     ST.X.onWedding(p, q, e);
@@ -448,6 +451,7 @@
       // What the house fetches, less what was still owed on it, goes into the new family's savings.
       const v = ST.X.value(pl), net = Math.round(v * 0.5); h.sav += net;
       ev('sold', [x.id], { m: 2, c: [cause], p: pl.i, x: { amt: Math.round(v / 1000) * 1000, net: net, k: 'wed' } });
+      delete pl.sale; pl.sold = ST.C.day; // sold, money paid: no sign in the yard, nobody living there yet
     }
   };
   // Old parents move in with a son or daughter. What they have comes with them: the money, the family things
@@ -468,11 +472,11 @@
     let fn = null, after = -1;
     const sibNames = mo.kids.concat(fa ? fa.kids : []).map(P).filter((k) => k && !k.d).map((k) => k.fn);
     let little = false;
-    if (ch(0.18)) { const g = ST.grands({ pa: [mo.id, fa ? fa.id : -1] }).map(P).filter((x) => x && x.sex === sex && x.d && sibNames.indexOf(x.fn) < 0); if (g.length) { fn = g[0].fn; after = g[0].id; } }
+    if (ch(0.18)) { const g = ST.grands({ pa: [mo.id, fa ? fa.id : -1] }).map(P).filter((x) => x && x.sex === sex && x.d && sibNames.indexOf(x.fn) < 0 && !T.names[x.fn + ' ' + ln]); if (g.length) { fn = g[0].fn; after = g[0].id; } }
     // Named for a living father ("Glenn Jr."), or for a mother or grandmother still around, so the family calls her
     // "Little Rose". Never a name a living brother or sister already has.
     else if (sex === 'm' && fa && !fa.d && sibNames.indexOf(fa.fn) < 0 && ch(C.y < 1975 ? 0.12 : C.y < 2000 ? 0.07 : 0.04)) { fn = fa.fn; after = fa.id; }
-    else if (sex === 'f' && ch(0.05)) { const g = [mo].concat(ST.grands({ pa: [mo.id, fa ? fa.id : -1] }).map(P)).filter((x) => x && x.sex === 'f' && !x.d && sibNames.indexOf(x.fn) < 0); if (g.length) { fn = g[0].fn; after = g[0].id; little = true; } }
+    else if (sex === 'f' && ch(0.05)) { const g = [mo].concat(ST.grands({ pa: [mo.id, fa ? fa.id : -1] }).map(P)).filter((x) => x && x.sex === 'f' && !x.d && sibNames.indexOf(x.fn) < 0 && !T.names[x.fn + ' ' + ln]); if (g.length) { fn = g[0].fn; after = g[0].id; little = true; } }
     const kid = ST.mkPerson({ sex: sex, ln: ln, b: C.day, pa: [mo.id, fa ? fa.id : -1], nat: 1, fn: fn || babyName(mo, fa, sex) });
     if (after >= 0) kid.after = after;
     if (little) kid.nk = 'Little ' + fn;
@@ -543,7 +547,7 @@
     p.sp = -1; s.sp = -1; p.sep = 0; s.sep = 0; p.ex.push(s.id); s.ex.push(p.id); ST.bump(p, s, -20, -20);
     p.why.divorce = e; s.why.divorce = e;
     let ln0 = 0;
-    if (s.ln !== s.bn && s.sex === 'f' && ch(0.4)) { ln0 = [s.id, s.ln]; delete T.names[s.fn + ' ' + s.ln]; s.ln = s.bn; } else if (p.ln !== p.bn && p.sex === 'f' && ch(0.4)) { ln0 = [p.id, p.ln]; delete T.names[p.fn + ' ' + p.ln]; p.ln = p.bn; }
+    if (s.ln !== s.bn && s.sex === 'f' && !T.names[s.fn + ' ' + s.bn] && ch(0.4)) { ln0 = [s.id, s.ln]; ST.nameDrop(s); s.ln = s.bn; ST.nameAdd(s); } else if (p.ln !== p.bn && p.sex === 'f' && !T.names[p.fn + ' ' + p.bn] && ch(0.4)) { ln0 = [p.id, p.ln]; ST.nameDrop(p); p.ln = p.bn; ST.nameAdd(p); }
     T.ei[e].x.ln0 = ln0;
     // One of them moves out: the one at fault, else the husband.
     const out = kind === 'affair' ? s : (p.sex === 'm' ? p : s), keep = out === p ? s : p;
@@ -552,7 +556,7 @@
     const ours = keep.kids.map(P).filter((c) => here(c) && age(c) < 18 && c.pa.indexOf(out.id) >= 0 && HH(c));
     if (ours.length) {
       const by = HH(out) && ours.every((c) => c.hh === out.hh) ? out : HH(keep) && ours.every((c) => c.hh === keep.hh) ? keep : null;
-      if (by) ev('custody', ours.map((c) => c.id).concat([by.id, by === out ? keep.id : out.id]), { m: 2, c: [e], p: HH(by).pl, x: { n: ours.length, mv: moved ? 1 : 0 } });
+      if (by) ev('custody', ours.map((c) => c.id).concat([by.id, by === out ? keep.id : out.id]), { m: 2, c: [e], p: HH(by).pl, x: { n: ours.length, mv: moved ? 1 : 0, wk: here(by === out ? keep : out) ? 1 : 0 } });
     }
     [p, s].forEach((x) => x.kids.forEach((k) => { const c = P(k); if (c && here(c)) { ST.mem(c, e, -2); c.t[TR.nerve] = clamp(c.t[TR.nerve] + 4, 2, 98); } }));
   }
@@ -786,8 +790,8 @@
     if (p.dt >= 0) { P(p.dt).dt = -1; p.dt = -1; }
     if (h) {
       h.m = h.m.filter((x) => x !== p.id); p.hh1 = h.i; p.hh = -1;
-      // The family stays, and the town talks about them too.
-      h.m.forEach((id) => { const o = P(id); ST.mem(o, e, -3); if (age(o) >= 12) o.rep = clamp(o.rep - 4, -100, 100); });
+      // The family stays, and the town talks about them too: a little, so the police do not start looking their way.
+      h.m.forEach((id) => { const o = P(id); ST.mem(o, e, -3); if (age(o) >= 12 && o.rep > -10) o.rep = clamp(o.rep - 1, -100, 100); });
       if (!h.m.length) ST.dissolve(h); else if (!h.m.some((id) => age(P(id)) >= 18)) orphans(h.m.map(P), h, e);
     }
     if (t.mo < 200) ST.todo(ST.C.day + t.mo * 30, 'release', { p: p.id, ev: e });
@@ -812,13 +816,15 @@
   };
   ST.release = (t) => {
     const T = ST.T, p = P(t.p); if (p.d || !p.jail) return;
-    const sp = p.sp >= 0 ? P(p.sp) : null, spOk = sp && here(sp) && HH(sp) && ST.aff(sp, p) > -30;
-    let home = p.hh1 != null ? T.H[p.hh1] : null, host = null; if (home && home.gone) home = null;
-    if (sp && here(sp) && !spOk) home = null; // the husband or wife won't have them back
+    // A husband or wife they are separated from does not take them back; neither does one who divorced them while they were inside.
+    const sp = p.sp >= 0 ? P(p.sp) : null, spOk = sp && !p.sep && here(sp) && HH(sp) && ST.aff(sp, p) > -30;
+    const shut = (h) => h.m.some((id) => p.ex.indexOf(id) >= 0 || (p.sep && id === p.sp));
+    let home = p.hh1 != null ? T.H[p.hh1] : null, host = null; if (home && (home.gone || shut(home))) home = null;
+    if (sp && here(sp) && !p.sep && !spOk) home = null; // the husband or wife won't have them back
     else if (spOk) { home = HH(sp); host = sp; } // home is wherever the husband or wife lives now
-    else if (!home && !(sp && here(sp))) {
+    else if (!home) {
       // No house of their own any more: a grown son or daughter, a parent, or a brother or sister may open the door.
-      const kin = p.kids.concat(p.pa, ST.sibs(p)).map((id) => (id >= 0 ? P(id) : null)).filter((o) => o && here(o) && age(o) >= 18 && HH(o) && HH(o).m.length < 6 && ST.aff(o, p) > -15);
+      const kin = p.kids.concat(p.pa, ST.sibs(p)).map((id) => (id >= 0 ? P(id) : null)).filter((o) => o && here(o) && age(o) >= 18 && HH(o) && HH(o).m.length < 6 && !shut(HH(o)) && ST.aff(o, p) > -15);
       kin.sort((x, y) => ST.aff(y, p) - ST.aff(x, p));
       if (kin.length && ch(0.75)) { host = kin[0]; home = HH(host); }
     }
@@ -835,7 +841,7 @@
       p.aw = ST.C.day; p.awWhy = 'gone after jail'; if (kid) kid.awWhy = p.awWhy;
       p.awEv = ev('left', [p.id].concat(sp && here(sp) ? [sp.id] : []), { m: 2, h: 10, c: [t.ev], x: { why: 'gone after jail', yrs: 0, shut: sp && here(sp) ? 1 : 0 } }); if (kid) kid.awEv = p.awEv;
       // Not going back to the marriage: it ends.
-      if (sp && here(sp)) divorce(sp, p, [t.ev], 'jail');
+      if (sp && here(sp) && !p.sep) divorce(sp, p, [t.ev], 'jail');
     }
   };
 

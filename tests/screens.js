@@ -307,7 +307,7 @@ if (ST.pack() !== before2 || ST.T !== T) { fails++; console.log('FAIL planning a
   else { V.arg = st.id; V.tab = 'fam'; const h = UI.person(A); draw('person with step-family', () => h); if (h.indexOf('Step-family') < 0 || !/^Step/.test(ST.relLabel(st, P(ST.stepFam(st)[0])))) { fails++; console.log('FAIL the Family tab or the label leaves out step-family'); } }
   const sale = T.L.find((l) => l.k === 'home' && !l.hh.length && l.sale && !l.ab);
   if (sale) { draw('house for sale', () => UI.place(A), () => { V.arg = sale.i; }); if (UI.place(A).indexOf('For sale since') < 0) { fails++; console.log('FAIL a house for sale does not say so'); } }
-  const jr = T.P.find((p) => ST.jr(p)); if (jr && !/ Jr\.$/.test(ST.nameOf(jr))) { fails++; console.log('FAIL a junior is not called Jr.'); }
+  const jr = T.P.find((p) => ST.jr(p)); if (jr && !/ (Jr\.|III|IV)$/.test(ST.nameOf(jr))) { fails++; console.log('FAIL a junior is not called Jr.'); }
   // Two people who share a day of their own get round to it, sooner or later.
   const OWN = ['wedding', 'birth', 'funeral', 'peace', 'graduated', 'dating', 'fender', 'orphans', 'returned', 'loan', 'custody'];
   let told = 0, tried = 0;
@@ -355,6 +355,31 @@ if (ST.pack() !== before2 || ST.T !== T) { fails++; console.log('FAIL planning a
   [a, b].forEach((p) => draw('diary ' + ST.full(p) + ' stage 6', () => UI.diary(A), () => { V.arg = p.id; }));
   ST.T = T0; ST.C = C0;
   if (ST.pack() !== keep) { fails++; console.log('FAIL the stage 6 second-half screens changed the town'); }
+}
+// Stage 6 review fixes, on a copy of the town: a man divorced while in jail does not go home to his ex-wife, nor a
+// separated one to the wife he left; a house sold with the money paid out says so; a stepparent is only someone who was
+// married to the parent while the child was alive; a junior's name differs from his father's everywhere.
+{
+  const T0 = ST.T, C0 = ST.C, keep = ST.pack(); ST.unpack(keep); const T2 = ST.T, live2 = T2.live.map(P);
+  const pairs = live2.filter((p) => p.sex === 'm' && p.sp >= 0 && !p.sep && P(p.sp).hh === p.hh && !P(p.sp).aw);
+  const m1 = pairs[0], w1 = m1 && P(m1.sp), hh1 = m1 && m1.hh;
+  if (m1) {
+    ST.jail({ p: m1.id, ev: -1, mo: 300 }); ST.bump(w1, m1, -200, -200);
+    for (let i = 0; i < 400 && m1.sp >= 0; i++) ST.jailMonth();
+    if (m1.sp >= 0) { fails++; console.log('FAIL a wife who has given up never files for divorce'); }
+    ST.release({ p: m1.id, ev: -1 });
+    if (m1.hh >= 0 && T2.H[m1.hh].m.indexOf(w1.id) >= 0) { fails++; console.log('FAIL a man divorced in jail went home to his ex-wife'); }
+  }
+  const m2 = pairs.find((p) => p !== m1 && p.sp !== (m1 && m1.id) && !p.jail && p.sp >= 0 && P(p.sp).hh === p.hh);
+  if (m2) { const w2 = P(m2.sp); m2.sep = w2.sep = T2.day; ST.jail({ p: m2.id, ev: -1, mo: 300 }); ST.release({ p: m2.id, ev: -1 });
+    if (m2.hh >= 0 && m2.hh === w2.hh) { fails++; console.log('FAIL a separated man went home from jail to his wife'); } }
+  let hs = T2.L.find((l) => l.k === 'home' && !l.hh.length && !l.ab && !l.hold);
+  if (hs || (hs = T2.L.find((l) => l.k === 'home' && l.hh.length))) { hs.hh = []; hs.sold = T2.day; delete hs.sale; delete hs.hold; V.arg = hs.i; const h = UI.place(A); draw('house sold, nobody in it yet', () => UI.place(A), () => { V.arg = hs.i; }); if (h.indexOf('Sold in') < 0 || h.indexOf('For sale since') >= 0) { fails++; console.log('FAIL a house already sold still reads for sale'); } }
+  let early = 0; T2.P.forEach((c) => ST.stepFam(c).forEach((id) => { const s = P(id); if (ST.relLabel(c, s) !== (s.sex === 'm' ? 'Stepfather' : 'Stepmother')) return;
+    c.pa.forEach((q) => { const pa = q >= 0 ? P(q) : null; if (pa && pa.ex.indexOf(s.id) >= 0 && pa.sp !== s.id) { const dv = T2.E.find((e) => e.k === 'divorce' && e.w.indexOf(pa.id) >= 0 && e.w.indexOf(s.id) >= 0); if (dv && dv.d < c.b && !(c.pa.some((z) => z >= 0 && P(z) && P(z).sp === s.id))) early++; } }); }));
+  if (early) { fails++; console.log('FAIL ' + early + ' stepparents divorced the parent before the child was born'); }
+  const jr = T2.P.find((p) => ST.jr(p)); if (jr && ST.full(jr) === ST.full(P(jr.after))) { fails++; console.log('FAIL a junior reads the same as his father'); }
+  ST.T = T0; ST.C = C0;
 }
 draw('guide list', () => UI.guide(A), () => { V.arg = null; });
 ST.GUIDE.forEach((c, i) => draw('guide ' + c[0], () => UI.guide(A), () => { V.arg = i; }));

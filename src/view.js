@@ -31,7 +31,7 @@
   ST.plKind = (l) => (l.k === 'home' ? 'Home' : l.k === 'lot' ? 'Empty lot' : D.BIZ[l.k] ? D.BIZ[l.k].label.replace(/^./, (c) => c.toUpperCase()) : { hall: 'Town hall', church: 'Church', clinic: 'Clinic', police: 'Police', bank: 'Bank', library: 'Library and post office', school: 'School', park: 'Park', cemetery: 'Cemetery', trailer: 'Trailer park', apts: 'Apartments' }[l.k] || l.k);
 
   // ---- what happened, in a sentence. F.p(id) writes a person's name (plain, or as a link on screen).
-  const PLAIN = { p: (id, label) => { const p = P(id); return label || (p ? p.fn + ' ' + p.ln : 'someone'); }, f: (id) => { const p = P(id); return p ? p.fn : 'someone'; } };
+  const PLAIN = { p: (id, label) => { const p = P(id); return label || (p ? ST.full(p) : 'someone'); }, f: (id) => { const p = P(id); return p ? p.fn : 'someone'; } };
   const whyLeft = { 'to find work': 'to find work', 'the city': 'for the city', 'nowhere to live': 'because there was nowhere to live', 'after the divorce': 'after the divorce', 'after losing the house': 'after losing the house', orphaned: 'to live with relatives', 'gone after jail': 'after jail' };
   ST.whyLeft = whyLeft;
   // ---- names as they were on the day. A wife may take her husband's name at a wedding and go back to her own after a
@@ -79,7 +79,7 @@
   const oldName = (was) => String(was || '').replace(/^The /, '');
   const TXT = {
     founded: (e, F, T) => e.x.n + ' people came to work the new mill, and ' + T.name + ' was founded.',
-    birth: (e, F) => F.p(e.w[0]) + ' was born to ' + F.p(e.w[1]) + (e.w[2] != null ? ' and ' + F.p(e.w[2]) : '') + (e.x && e.x.after != null ? ', named for ' + F.p(e.x.after) : '') + '.',
+    birth: (e, F) => F.p(e.w[0]) + ' was born to ' + F.p(e.w[1]) + (e.w[2] != null ? ' and ' + F.p(e.w[2]) : '') + (e.x && e.x.after != null ? ', named for ' + (e.x.after === e.w[2] ? 'his father' : e.x.after === e.w[1] ? 'her mother' : (P(e.w[0]).pa.some((q) => q >= 0 && P(q) && P(q).pa.indexOf(e.x.after) >= 0) ? (P(e.w[0]).sex === 'm' ? 'his grandfather, ' : 'her grandmother, ') : '') + F.p(e.x.after)) : '') + '.',
     death: (e, F) => { const c = e.x.c; return F.p(e.w[0]) + (c === 'in their sleep' ? ' died in ' + his(P(e.w[0])) + ' sleep at ' + e.x.a : ' died at ' + e.x.a + (c.indexOf('the ') === 0 || c.indexOf('a ') === 0 || c.indexOf('an ') === 0 ? (/wreck|fall|accident|fight|flood|fire|tornado|cold/.test(c) ? ' in ' : ' of ') + c : ' of ' + c)) + '.'; },
     funeral: (e, F) => (e.x.n <= 2 ? 'Hardly anyone came to bury ' : e.x.n < 12 ? 'Only ' + e.x.n + ' people came to bury ' : 'About ' + e.x.n + ' people came to bury ') + F.p(e.w[0]) + '.',
     dating: (e, F) => pair(e, F) + ' started going together.',
@@ -175,7 +175,7 @@
   ST.TXT = TXT;
   ST.text = (e, F) => {
     const f = TXT[e.k]; if (!f) return e.k;
-    F = F || PLAIN; const G = { p: (id, label) => { const p = P(id); if (label || !p) return F.p(id, label); const ln = ST.lnAt(p, e.i); return ln === p.ln ? F.p(id) : F.p(id, p.fn + ' ' + ln); }, f: F.f };
+    F = F || PLAIN; const G = { p: (id, label) => { const p = P(id); if (label || !p) return F.p(id, label); const ln = ST.lnAt(p, e.i); return ln === p.ln ? F.p(id) : F.p(id, p.fn + ' ' + ln + ST.sfx(p)); }, f: F.f };
     const was = curEv; curEv = e;
     try { return f(e, G, ST.T); } catch (x) { return e.k; } finally { curEv = was; }
   };
@@ -227,9 +227,30 @@
     return { now: now, late: late.sort((x, y) => P(x).d - P(y).d), ex: ex };
   };
   // Family by marriage: stepparents, stepchildren and stepbrothers and sisters, living or dead.
+  // For the labels, a parent's husband or wife counts only if the marriage was still going when the child was born
+  // (or, for stepbrothers and sisters, when the younger one was): someone divorced years before is no stepparent.
+  const parts = (x) => x.ex.concat(x.sp >= 0 ? [x.sp] : [], x.wid != null ? [x.wid] : [], x.wid0 != null ? [x.wid0] : []);
+  let DV = null, DVn = -1, DVT = null;
+  const divDay = (x, y) => {
+    const T = ST.T;
+    if (DVT !== T || DVn !== T.E.length) { DV = {}; DVT = T; DVn = T.E.length; T.E.forEach((e) => { if (e.k === 'divorce' && e.w.length > 1) DV[Math.min(e.w[0], e.w[1]) + ':' + Math.max(e.w[0], e.w[1])] = e.d; }); }
+    return DV[Math.min(x.id, y.id) + ':' + Math.max(x.id, y.id)];
+  };
+  const pend = (x, y) => {
+    if (x.sp === y.id) return Infinity;
+    if (x.ex.indexOf(y.id) >= 0 || y.ex.indexOf(x.id) >= 0) { const d = divDay(x, y); if (d != null) return d; }
+    return x.d || y.d ? Math.min(x.d || Infinity, y.d || Infinity) : Infinity;
+  };
+  const raised = (c, s) => c.pa.some((id) => { const pa = id >= 0 ? P(id) : null; return pa && parts(pa).indexOf(s.id) >= 0 && pend(pa, s) > c.b; });
+  ST.stepLived = (a, b) => {
+    const k = ST.step(a, b); if (!k) return '';
+    if (k === 'stepparent') return raised(a, b) ? k : '';
+    if (k === 'stepchild') return raised(b, a) ? k : '';
+    const lim = Math.max(a.b, b.b);
+    return a.pa.some((i) => { const pa = i >= 0 ? P(i) : null; return pa && b.pa.some((j) => { const pb = j >= 0 ? P(j) : null; return pb && parts(pa).indexOf(pb.id) >= 0 && pend(pa, pb) > lim; }); }) ? k : '';
+  };
   ST.stepFam = (p) => {
-    const T = ST.T, out = [], add = (id) => { if (id >= 0 && id !== p.id && out.indexOf(id) < 0 && P(id) && !ST.kin(p, P(id)) && ST.step(p, P(id))) out.push(id); };
-    const parts = (x) => x.ex.concat(x.sp >= 0 ? [x.sp] : [], x.wid != null ? [x.wid] : [], x.wid0 != null ? [x.wid0] : []);
+    const T = ST.T, out = [], add = (id) => { if (id >= 0 && id !== p.id && out.indexOf(id) < 0 && P(id) && !ST.kin(p, P(id)) && ST.stepLived(p, P(id))) out.push(id); };
     p.pa.forEach((id) => { const pa = id >= 0 ? P(id) : null; if (pa) parts(pa).forEach((s) => { add(s); P(s).kids.forEach(add); }); });
     parts(p).forEach((s) => { if (P(s)) P(s).kids.forEach(add); });
     return out;
@@ -245,7 +266,7 @@
     if (k === 'uncle') return m ? 'Uncle' : 'Aunt';
     if (k === 'niece') return m ? 'Nephew' : 'Niece';
     if (k === 'cousin') return 'Cousin';
-    const st = ST.step(a, b);
+    const st = ST.stepLived(a, b);
     if (st === 'stepparent') return m ? 'Stepfather' : 'Stepmother';
     if (st === 'stepchild') return m ? 'Stepson' : 'Stepdaughter';
     if (st === 'stepsibling') return m ? 'Stepbrother' : 'Stepsister';
@@ -820,7 +841,8 @@
     if (r && !ST.kin(a, b) && now.day - r[2] > 400) add('They’ve known each other since ' + ST.year(r[2]) + '.');
     const ha = HH(a), hb = HH(b);
     if (ha && hb && ha !== hb && T.L[ha.pl] && T.L[hb.pl] && T.L[ha.pl].st === T.L[hb.pl].st && T.L[ha.pl].k === 'home') add('They live on the same street, ' + T.L[ha.pl].st + '.');
-    const ga = a.why['grudge' + b.id], gb = b.why['grudge' + a.id];
+    // Only the living hold grudges (and the lighter save forgets the reasons of the long dead).
+    const ga = a.d ? null : a.why['grudge' + b.id], gb = b.d ? null : b.why['grudge' + a.id];
     const said = (ev) => lines.some((l) => l.ev === ev);
     if (ga != null && T.ei[ga] && !said(ga)) add(A + ' has never let this go: ' + ST.text(T.ei[ga], F), ga);
     if (gb != null && gb !== ga && T.ei[gb] && !said(gb)) add(B + ' holds this against ' + A + ': ' + ST.text(T.ei[gb], F), gb);

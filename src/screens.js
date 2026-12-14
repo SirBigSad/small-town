@@ -16,7 +16,7 @@
   };
   const svg = UI.svg = (n, s) => '<svg aria-hidden="true" width="' + (s || 22) + '" height="' + (s || 22) + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="' + ICON[n] + '"/></svg>';
   // Names inside a sentence become links to the person.
-  const LINK = { p: (id, label) => '\u0001' + id + '|' + (label || (P(id) ? P(id).fn + ' ' + P(id).ln : 'someone')) + '\u0002', f: (id) => '\u0001' + id + '|' + (P(id) ? P(id).fn : 'someone') + '\u0002' };
+  const LINK = { p: (id, label) => '\u0001' + id + '|' + (label || (P(id) ? ST.full(P(id)) : 'someone')) + '\u0002', f: (id) => '\u0001' + id + '|' + (P(id) ? P(id).fn : 'someone') + '\u0002' };
   const linked = (s) => esc(s).replace(/\u0001(\d+)\|([^\u0002]*)\u0002/g, (m, id, label) => '<button type="button" class="nm" data-act="person" data-arg="' + id + '">' + label + '</button>');
   const textL = (e) => linked(ST.text(e, LINK));
   const ini = (p) => p.fn.charAt(0) + p.ln.charAt(0);
@@ -33,7 +33,7 @@
   const when = (e, now) => { if (e.d === now.day) return ST.clock(e.h); const c = ST.ymd(e.d), n = ST.ymd(now.day); if (now.day - e.d < 6) return ST.DOW[c.dow]; return ST.MON[c.m] + ' ' + c.d + (c.y !== n.y ? ', ' + c.y : ''); };
   const erow = UI.erow = (e, now, full) => btn('event', e.i, 'erow', '<span class="dot" style="background:' + catCol(e) + '"></span><span class="ebody"><span class="etext">' + esc(ST.text(e)) + '</span><span class="emeta"><b style="color:' + catCol(e) + '">' + ST.CATS[ST.cat(e)][0] + '</b> · ' + (full ? ST.dateStr(e.d) : when(e, now)) + (ST.isSecret(e) ? ' <span class="tag sec">Only you know</span>' : '') + '</span></span>');
   const prow = UI.prow = (p, sub, right) => btn('person', p.id, 'prow', av(p) + '<span class="pb"><span class="pn">' + esc(ST.full(p)) + ' <span>' + ST.age(p, ST.T.day) + '</span></span><span class="sub1">' + esc(sub != null ? sub : ST.jobLine(p)) + '</span></span>' + (right ? '<span class="pr">' + right + '</span>' : ''));
-  const pchip = (p, sub) => btn('person', p.id, 'pchip', av(p, 's') + '<span>' + esc(p.fn + ' ' + p.ln) + (sub ? '<small>' + esc(sub) + '</small>' : '') + '</span>');
+  const pchip = (p, sub) => btn('person', p.id, 'pchip', av(p, 's') + '<span>' + esc(ST.full(p)) + (sub ? '<small>' + esc(sub) + '</small>' : '') + '</span>');
   const plBtn = (l, text) => (l ? btn('place', l.i, 'nm', esc(text || ST.plName(l))) : esc(text || 'out of town'));
   const empty = (t) => '<p class="hint">' + t + '</p>';
   const money = (v) => (v < 0 ? '−$' : '$') + ST.num(Math.abs(v));
@@ -343,7 +343,7 @@
       if (staff.length) h += shead('Works here') + '<div class="list">' + staff.map((p) => prow(p, p.job.role.replace(/^./, (c2) => c2.toUpperCase()) + ' since ' + ST.year(p.job.since))).join('') + '</div>';
     }
     if (l.hh.length) { h += shead(l.k === 'home' || l.k === 'farm' ? 'Lives here' : 'Households · ' + l.hh.length + (l.cap ? ' of ' + l.cap : '')); h += '<div class="rows" style="display:flex;flex-direction:column;gap:8px">' + l.hh.map((i) => T.H[i]).map((x) => btn('hh', x.i, 'arow', '<span class="av">' + svg('home', 20) + '</span><span class="pb"><span class="pn">The ' + esc(ST.hhName(x)) + ' household</span><span class="sub1">' + x.m.map((id) => esc(P(id).fn)).join(', ') + '</span></span>' + svg('chev', 18))).join('') + '</div>'; }
-    if (l.k === 'home') h += '<div class="card">' + kv('Built', l.b ? ST.year(l.b) : 'Unknown') + kv('Families who’ve lived here', esc(l.was.join(', ')) || 'None yet') + (l.hh.length ? '' : l.hold ? kv('Standing empty', 'while the ' + esc(P(l.hold.o) ? P(l.hold.o).ln : '') + ' children argue over it') : l.sale && !l.ab ? kv('For sale since', ST.year(l.sale)) : kv('Standing empty since', l.v ? ST.year(l.v) : '')) + '</div>';
+    if (l.k === 'home') h += '<div class="card">' + kv('Built', l.b ? ST.year(l.b) : 'Unknown') + kv('Families who’ve lived here', esc(l.was.join(', ')) || 'None yet') + (l.hh.length ? '' : l.hold ? kv('Standing empty', 'while the ' + esc(P(l.hold.o) ? P(l.hold.o).ln : '') + ' children argue over it') : l.sold && !l.ab ? kv('Sold in', ST.year(l.sold) + ', nobody living there yet') : l.sale && !l.ab ? kv('For sale since', ST.year(l.sale)) : kv('Standing empty since', l.v ? ST.year(l.v) : '')) + '</div>';
     if (l.k === 'cemetery') { const dead = T.P.filter((p) => p.d && p.bur).sort((x, y) => y.d - x.d); h += shead('Buried here · ' + dead.length); const cap = lim(A, 80); h += '<div class="list">' + dead.slice(0, cap).map((p) => prow(p, ST.year(p.b) + ' to ' + ST.year(p.d) + ' · ' + (p.cz || '').replace('their', p.sex === 'm' ? 'his' : 'her'))).join('') + '</div>' + moreBtn(A, dead.length, 80, 'graves'); }
     if (l.k !== 'hall') h += UI.wantedCard(A, l.i);
     h += UI.placeMore(A, l);
@@ -447,7 +447,7 @@
     let line = '';
     if (b && !b.pub) line = b.closed ? 'Closed since ' + ST.year(b.closed) + '.' : (l.own >= 0 ? 'Run by ' + ST.full(P(l.own)) + '. ' : 'Run by an outside company. ') + (l.k === 'mill' ? Math.round(b.ord) + '% of normal orders, ' + b.staff.length + ' working.' : b.cash < 0 ? 'In the red.' : b.red >= 3 ? 'Losing money ' + b.red + ' months running.' : 'Doing all right.');
     else if (l.hh.length) line = l.hh.length === 1 ? 'Home to ' + ST.list(T.H[l.hh[0]].m.map((id) => P(id).fn)) + '.' : l.hh.length + ' households live here.';
-    else if (l.k === 'home') line = l.ab ? 'Abandoned.' : l.hold ? 'Standing empty while the family argues over it.' : l.sale ? 'For sale since ' + ST.year(l.sale) + '.' : 'Standing empty' + (l.v ? ' since ' + ST.year(l.v) : '') + '.';
+    else if (l.k === 'home') line = l.ab ? 'Abandoned.' : l.hold ? 'Standing empty while the family argues over it.' : l.sold ? 'Sold in ' + ST.year(l.sold) + '. Nobody living there yet.' : l.sale ? 'For sale since ' + ST.year(l.sale) + '.' : 'Standing empty' + (l.v ? ' since ' + ST.year(l.v) : '') + '.';
     else if (l.k === 'hall') line = T.council.mayor >= 0 ? 'Mayor ' + ST.full(P(T.council.mayor)) + '. ' + T.council.issues.length + ' waiting for a vote.' : 'No mayor right now.';
     else if (l.k === 'school') line = T.flags.schoolClosed ? 'Closed.' : T.live.filter((id) => P(id).st === 'student').length + ' students.';
     else if (l.k === 'cemetery') line = T.P.filter((p) => p.d && p.bur).length + ' people are buried here.';
@@ -529,7 +529,7 @@
       const life = p.d ? ST.year(p.b) + ' to ' + ST.year(p.d) : p.aw ? 'Born ' + ST.year(p.b) + ' · ' + (p.jail ? 'in jail' : 'left ' + ST.year(p.aw)) : 'Age ' + ST.age(p, now.day) + ' · ' + ST.jobLine(p);
       const where = p.aw && !p.d ? '' : livedOn(p), named = p.after != null && P(p.after) ? 'named for ' + P(p.after).fn : '';
       const bits = [ordW[d] ? ordW[d] + ' generation' : 'Generation ' + (d + 1), life].concat(where ? [(p.d ? 'lived ' : 'lives ') + where] : []).concat(named ? [named] : []);
-      return '<div style="margin-left:' + Math.min(d, 6) * 14 + 'px">' + btn('person', p.id, 'tn' + (p.d ? ' dead' : ''), av(p, 's') + '<span>' + esc(p.fn + ' ' + p.ln) + (sp ? ' <small>and ' + esc(sp.fn + ' ' + sp.ln) + (sp.bn !== sp.ln ? ', born ' + esc(sp.bn) : '') + '</small>' : '') + '<br><small>' + esc(bits.join(' · ')) + '</small></span>') + '</div>' + p.kids.map(P).sort((a, b) => a.b - b.b).map((k) => node(k, d + 1)).join('');
+      return '<div style="margin-left:' + Math.min(d, 6) * 14 + 'px">' + btn('person', p.id, 'tn' + (p.d ? ' dead' : ''), av(p, 's') + '<span>' + esc(ST.full(p)) + (sp ? ' <small>and ' + esc(sp.fn + ' ' + sp.ln) + (sp.bn !== sp.ln ? ', born ' + esc(sp.bn) : '') + '</small>' : '') + '<br><small>' + esc(bits.join(' · ')) + '</small></span>') + '</div>' + p.kids.map(P).sort((a, b) => a.b - b.b).map((k) => node(k, d + 1)).join('');
     };
     const tree = roots.map((r) => node(r, 0)).join('');
     const inTown = born.filter(here).length, away = born.filter((p) => p.aw && !p.d).length, dead = born.filter((p) => p.d && p.bur).length;

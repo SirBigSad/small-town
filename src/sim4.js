@@ -304,7 +304,11 @@
     if (fe && !(p.fv && p.fv[o.id] > 0)) delete p.fe[o.id];
     ST.bump1(o, p, 2, 3);
     if (ST.coarse) return -1;
-    return ev('calledin', [p.id, o.id], { m: 2, c: [orig ? orig.i : -1].concat(causes || []), x: { d: fe ? fe[1] : 0, what: what } });
+    // The good turn itself may be long forgotten by the record: then what drove them to ask stands as the cause.
+    let cz = [orig ? orig.i : -1].concat(causes || []).filter((x) => x > 0 && T.ei[x]);
+    if (!cz.length) { const h = HH(p); cz = [why(p, 'jobless'), h && h.why ? (h.why.broke != null ? h.why.broke : -1) : -1, p.bEv != null ? p.bEv : -1].filter((x) => x > 0 && T.ei[x]).slice(0, 1); }
+    if (!cz.length) for (let i = T.E.length - 1; i >= 0; i--) { const e = T.E[i]; if ((e.m >= 2 || e.keep) && e.w.indexOf(p.id) >= 0) { cz = [e.i]; break; } }
+    return ev('calledin', [p.id, o.id], { m: 2, c: cz, x: { d: fe ? fe[1] : 0, what: what } });
   };
   // Who owes p a favor and is still around to pay it.
   const owedBy = (p, ok) => { if (!p.fv) return null; for (const k in p.fv) { const o = P(+k); if (p.fv[k] > 0 && here(o) && (!ok || ok(o))) return o; } return null; };
@@ -410,7 +414,7 @@
       pl.hold = { o: who.id, k: ks.slice(0, 5).map((k) => k.id), d: C.day, ev: -1 }; delete pl.sale;
       for (let i = 0; i < ks.length; i++) for (let j = i + 1; j < ks.length; j++) if (sore.indexOf(ks[i]) >= 0 || sore.indexOf(ks[j]) >= 0) ST.bump(ks[i], ks[j], -8, -5);
       pl.hold.ev = ev('homeplace', [who.id].concat(pl.hold.k), { m: 2, p: pl.i, c: causes, x: { k: 'argue' }, f: -2 });
-      x.hold = 1; return;
+      x.hold = 1; x.ev = pl.hold.ev; return;
     }
     if (taker) {
       const th = HH(taker); ST.settle(th, pl); th.own = 1; pl.own = th.i; if (th === kh) x.home = 1;
@@ -421,7 +425,7 @@
       } else x.home = 1;
       return;
     }
-    kh.sav += val; x.sold = 1;
+    kh.sav += val; x.sold = 1; delete pl.sale; pl.sold = C.day;
     if (ks.length >= 2) x.ev = ev('homeplace', [who.id].concat(ks.slice(0, 4).map((k) => k.id)), { m: 1, p: pl.i, c: causes, x: { k: 'sold', amt: val * 2 } });
   };
   // A house the family is still arguing over: in time one of them buys the others out, or it is sold and the money split.
@@ -441,8 +445,8 @@
         ev('homeplace', [hd.o, buyer.id].concat(others.slice(0, 3).map((k) => k.id)), { m: 2, p: l.i, c: [hd.ev], x: { k: 'bought', yrs: Math.max(1, Math.round(mo / 12)) }, f: 1 });
       } else {
         if (ks.length) ks.forEach((k) => { HH(k).sav += Math.round(val / ks.length); });
-        l.sale = C.day;
-        ev('homeplace', [hd.o].concat(ks.slice(0, 4).map((k) => k.id)), { m: 1, p: l.i, c: [hd.ev], x: { k: 'sold', amt: val * 2, yrs: Math.max(1, Math.round(mo / 12)) } });
+        delete l.sale; l.sold = C.day;
+        ev('homeplace', [hd.o].concat(ks.slice(0, 4).map((k) => k.id)), { m: 2, p: l.i, c: [hd.ev], x: { k: 'sold', amt: val * 2, yrs: Math.max(1, Math.round(mo / 12)) } });
       }
     });
   }
