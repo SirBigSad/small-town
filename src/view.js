@@ -22,7 +22,7 @@
     if (l.n) return l.n;
     const T = ST.T;
     if (l.k === 'home') { if (l.hh.length) return 'the ' + ST.hhName(T.H[l.hh[0]]) + ' home'; return l.ab ? 'an abandoned house' : l.was.length ? 'the old ' + l.was[l.was.length - 1] + ' place' : 'an empty house'; }
-    if (l.k === 'farm') return 'the ' + (l.was[l.was.length - 1] || 'old') + ' farm';
+    if (l.k === 'farm') return 'the ' + (l.was[l.was.length - 1] || 'old').replace(/ farm$/, '') + ' farm';
     return 'an empty lot';
   };
   ST.plKind = (l) => (l.k === 'home' ? 'Home' : l.k === 'lot' ? 'Empty lot' : D.BIZ[l.k] ? D.BIZ[l.k].label.replace(/^./, (c) => c.toUpperCase()) : { hall: 'Town hall', church: 'Church', clinic: 'Clinic', police: 'Police', bank: 'Bank', library: 'Library and post office', school: 'School', park: 'Park', cemetery: 'Cemetery', trailer: 'Trailer park', apts: 'Apartments' }[l.k] || l.k);
@@ -30,14 +30,44 @@
   // ---- what happened, in a sentence. F.p(id) writes a person's name (plain, or as a link on screen).
   const PLAIN = { p: (id, label) => { const p = P(id); return label || (p ? p.fn + ' ' + p.ln : 'someone'); }, f: (id) => { const p = P(id); return p ? p.fn : 'someone'; } };
   const whyLeft = { 'to find work': 'to find work', 'the city': 'for the city', 'nowhere to live': 'because there was nowhere to live', 'after the divorce': 'after the divorce', 'after losing the house': 'after losing the house', orphaned: 'to live with relatives', 'gone after jail': 'after jail' };
-  const pair = (e, F) => { const a = P(e.w[0]), b = P(e.w[1]); const nm = (x, o) => (x.ln === o.ln && x.ln !== x.bn ? F.p(x.id, x.fn + ' ' + x.bn) : F.p(x.id)); return nm(a, b) + ' and ' + nm(b, a); };
-  const fam = (e, F) => (e.w.length > 2 ? 'The ' + P(e.w[0]).ln + ' family' : list(e.w.map((id) => F.p(id))));
-  const pn = (e, T) => (e.x && e.x.pn) || ST.plName(T.L[e.p]);
+  // ---- names as they were on the day. A wife may take her husband's name at a wedding and go back to her own after a
+  // divorce; those events keep the name she had before (x.ln0), so old news names people as the town knew them then.
+  // Towns saved before build 5 kept no record, so for them it is a best guess.
+  let lnIdx = null, lnKey = '', lnT = null;
+  const lnIndex = () => {
+    const T = ST.T, key = T.seed + ':' + T.eid + ':' + T.E.length;
+    if (key === lnKey && lnT === T) return lnIdx;
+    lnIdx = {}; lnKey = key; lnT = T;
+    T.E.forEach((e) => { if (e.k === 'wedding' || e.k === 'divorce') e.w.forEach((id) => { const p = P(id); if (p && p.sex === 'f') (lnIdx[id] = lnIdx[id] || []).push(e); }); });
+    return lnIdx;
+  };
+  // The surname p had just before event number ei.
+  ST.lnAt = (p, ei) => {
+    if (!p) return '';
+    const evs = lnIndex()[p.id]; if (!evs) return p.ln;
+    let ln = p.ln;
+    for (let i = evs.length - 1; i >= 0 && evs[i].i >= ei; i--) {
+      const e = evs[i], o = P(e.w[0] === p.id ? e.w[1] : e.w[0]);
+      if (e.x && e.x.ln0 !== undefined) { if (e.x.ln0 && e.x.ln0[0] === p.id) ln = e.x.ln0[1]; continue; }
+      if (e.k === 'wedding') { if (o && ln === o.ln) { const prev = evs.slice(0, i).reverse().find((x) => x.k === 'wedding'); ln = prev && P(prev.w[0] === p.id ? prev.w[1] : prev.w[0]) ? P(prev.w[0] === p.id ? prev.w[1] : prev.w[0]).ln : p.bn; } }
+      else if (o && ln === p.bn && o.ln !== p.bn) ln = o.ln;
+    }
+    return ln;
+  };
+  let curEv = null;
+  const LN = (id) => (curEv ? ST.lnAt(P(id), curEv.i) : P(id).ln);
+  ST.LN = LN;
+  const pair = (e, F) => F.p(e.w[0]) + ' and ' + F.p(e.w[1]);
+  const fam = (e, F) => (e.w.length > 2 ? 'The ' + LN(e.w[0]) + ' family' : list(e.w.map((id) => F.p(id))));
+  // Town buildings read as ordinary words in a sentence: "at the police station", not "at Police Station".
+  const PUBN = { 'Police Station': 'the police station', 'Town Hall': 'town hall', 'The Clinic': 'the clinic', 'Library & Post Office': 'the library' };
+  const pn = (e, T) => { const n = (e.x && e.x.pn) || ST.plName(T.L[e.p]); return PUBN[n] || n; };
+  const oldName = (was) => String(was || '').replace(/^The /, '');
   const TXT = {
     founded: (e, F, T) => e.x.n + ' people came to work the new mill, and ' + T.name + ' was founded.',
     birth: (e, F) => F.p(e.w[0]) + ' was born to ' + F.p(e.w[1]) + (e.w[2] != null ? ' and ' + F.p(e.w[2]) : '') + (e.x && e.x.after != null ? ', named for ' + F.p(e.x.after) : '') + '.',
     death: (e, F) => { const c = e.x.c; return F.p(e.w[0]) + (c === 'in their sleep' ? ' died in ' + his(P(e.w[0])) + ' sleep at ' + e.x.a : ' died at ' + e.x.a + (c.indexOf('the ') === 0 || c.indexOf('a ') === 0 || c.indexOf('an ') === 0 ? (/wreck|fall|accident|fight|flood|fire|tornado|cold/.test(c) ? ' in ' : ' of ') + c : ' of ' + c)) + '.'; },
-    funeral: (e, F) => 'About ' + e.x.n + ' people came to bury ' + F.p(e.w[0]) + '.',
+    funeral: (e, F) => (e.x.n <= 2 ? 'Hardly anyone came to bury ' : e.x.n < 12 ? 'Only ' + e.x.n + ' people came to bury ' : 'About ' + e.x.n + ' people came to bury ') + F.p(e.w[0]) + '.',
     dating: (e, F) => pair(e, F) + ' started going together.',
     breakup: (e, F) => pair(e, F) + ' broke up' + (e.x.yrs >= 1 ? ' after ' + Math.round(e.x.yrs) + (Math.round(e.x.yrs) === 1 ? ' year' : ' years') : '') + '.',
     engaged: (e, F) => pair(e, F) + ' got engaged.',
@@ -60,27 +90,27 @@
     fired: (e, F, T) => F.p(e.w[0]) + ' was fired from ' + pn(e, T) + '.',
     promoted: (e, F, T) => F.p(e.w[0]) + ' was made ' + e.x.role + ' at ' + pn(e, T) + '.',
     retired: (e, F, T) => F.p(e.w[0]) + ' retired' + (e.x.yrs >= 2 ? ' after ' + e.x.yrs + ' years' : '') + (e.x.role === 'owner' ? ' from running ' : ' as ' + e.x.role + ' at ') + pn(e, T) + '.',
-    opened: (e, F, T) => (e.x.type === 'farm' ? F.p(e.w[0]) + ' took over the old ' + (e.x.was || '') + ' farm.' : F.p(e.w[0]) + ' opened a ' + D.BIZ[e.x.type].label + ', ' + pn(e, T) + (e.x.was ? ', in the old ' + e.x.was + ' building' : '') + '.'),
+    opened: (e, F, T) => (e.x.type === 'farm' ? F.p(e.w[0]) + (!e.x.was ? ' took over an old farm.' : / farm$/.test(e.x.was) ? ' took over the old ' + e.x.was + '.' : ' started a farm on the old ' + oldName(e.x.was) + ' place.') : F.p(e.w[0]) + ' opened a ' + D.BIZ[e.x.type].label + ', ' + pn(e, T) + (e.x.was ? ', in the old ' + oldName(e.x.was) + ' building' : '') + '.'),
     closed: (e) => e.x.name + ' closed' + (e.x.yrs >= 2 ? ' after ' + e.x.yrs + ' years' : '') + ({ noheir: ' with no one to take it over', fire: ' after the fire', tornado: ' after the tornado', left: '', sold: ' when the owner sold out to the Dollar Barn' }[e.x.k] || '') + '.',
-    tookover: (e, F, T) => (e.x.how === 'bought' ? F.p(e.w[0]) + ' bought ' + (e.x.was || pn(e, T)) + ' from the ' + P(e.w[1]).ln + ' family' + (e.x.was ? ' and renamed it ' + pn(e, T) : '') + '.' : F.p(e.w[0]) + ' took over ' + pn(e, T) + ' from ' + F.p(e.w[1]) + '.'),
+    tookover: (e, F, T) => (e.x.how === 'bought' ? F.p(e.w[0]) + ' bought ' + (e.x.was || pn(e, T)) + ' from the ' + LN(e.w[1]) + ' family' + (e.x.was ? ' and renamed it ' + pn(e, T) : '') + '.' : F.p(e.w[0]) + ' took over ' + pn(e, T) + ' from ' + F.p(e.w[1]) + '.'),
     millsold: () => 'The mill was sold to an outside company.',
     expand: () => 'The mill added a second line and started hiring.',
     millclosed: (e) => 'The mill shut its doors after ' + e.x.yrs + ' years. ' + e.x.n + ' people lost their jobs in one day.',
     millreopen: (e, F) => 'The mill reopened' + (e.w.length ? ' under ' + F.p(e.w[0]) : ' under new owners') + '.',
-    broke: (e, F) => 'The ' + P(e.w[0]).ln + ' household fell behind on its bills.',
-    foreclosed: (e, F) => (e.x.own ? 'The bank took the ' + P(e.w[0]).ln + ' house.' : 'The ' + P(e.w[0]).ln + ' family was evicted.'),
+    broke: (e, F) => 'The ' + LN(e.w[0]) + ' household fell behind on its bills.',
+    foreclosed: (e, F) => (e.x.own ? 'The bank took the ' + LN(e.w[0]) + ' house.' : 'The ' + LN(e.w[0]) + ' family was evicted.'),
     boughthome: (e, F, T) => fam(e, F) + ' bought ' + (e.x.was ? 'the old ' + e.x.was + ' place' : 'a house') + ' on ' + T.L[e.p].st + '.',
     builthome: (e, F, T) => fam(e, F) + ' built a house on ' + T.L[e.p].st + '.',
     movedout: (e, F) => F.p(e.w[0]) + ' moved into a place of ' + his(P(e.w[0])) + ' own.',
     movedin: (e, F) => F.p(e.w[0]) + ' moved in with ' + F.p(e.w[1]) + '.',
     inherit: (e, F, T) => F.p(e.w[0]) + ' moved into the family home on ' + T.L[e.p].st + '.',
     orphans: (e, F) => F.p(e.w[e.w.length - 1]) + ' took in ' + list(e.w.slice(0, -1).map(F.f)) + '.',
-    left: (e, F) => (e.x.fam && e.x.n > 1 ? 'The ' + (P(e.w[0]) ? P(e.w[0]).ln : '') + ' family left town ' + (whyLeft[e.x.why] || '') + (e.x.yrs >= 3 ? ' after ' + e.x.yrs + ' years' : '') + '.' : F.p(e.w[0]) + ' left town ' + (whyLeft[e.x.why] || e.x.why) + '.'),
+    left: (e, F) => (e.x.fam && e.x.n > 1 ? 'The ' + (P(e.w[0]) ? LN(e.w[0]) : '') + ' family left town ' + (whyLeft[e.x.why] || '') + (e.x.yrs >= 3 ? ' after ' + e.x.yrs + ' years' : '') + '.' : F.p(e.w[0]) + ' left town ' + (whyLeft[e.x.why] || e.x.why) + '.'),
     college: (e, F) => F.p(e.w[0]) + ' left for college.',
     enlisted: (e, F) => F.p(e.w[0]) + ' enlisted and shipped out.',
-    returned: (e, F) => list(e.w.map((id) => F.p(id))) + ' came home ' + ({ 'after college': 'from college', 'after the service': 'from the service', 'after the funeral': 'to stay after the funeral', 'to look after family': 'to look after family', home: '' }[e.x.why] || '') + (e.x.yrs >= 3 ? ' after ' + e.x.yrs + ' years away' : '') + '.',
-    arrived: (e, F, T) => (e.x.role ? F.p(e.w[0]) + ' came to town as the new ' + e.x.role + '.' : (e.x.n > 1 ? 'The ' + P(e.w[0]).ln + ' family' : F.p(e.w[0])) + ' moved into ' + (e.x.was ? 'the old ' + e.x.was + ' place' : T.L[e.p].k === 'home' ? 'a house' : pn(e, T)) + ' on ' + T.L[e.p].st + '.'),
-    graduated: (e, F) => e.x.n + (e.x.n === 1 ? ' senior' : ' seniors') + ' graduated. ' + F.p(e.x.val) + ' was valedictorian.' + (e.x.away ? ' ' + (e.x.away === e.x.n ? 'All' : e.x.away) + ' of them ' + (e.x.away === 1 && e.x.n !== 1 ? 'is' : 'are') + ' leaving town.' : ''),
+    returned: (e, F) => list(e.w.map((id) => F.p(id))) + ' came home' + [({ 'after college': 'from college', 'after the service': 'from the service', 'after the funeral': 'to stay after the funeral', 'to look after family': 'to look after family', home: '' }[e.x.why] || ''), e.x.yrs >= 3 ? 'after ' + e.x.yrs + ' years away' : ''].filter((x) => x).map((x) => ' ' + x).join('') + '.',
+    arrived: (e, F, T) => (e.x.role ? F.p(e.w[0]) + ' came to town as the new ' + e.x.role + '.' : (e.x.n > 1 ? 'The ' + LN(e.w[0]) + ' family' : F.p(e.w[0])) + ' moved into ' + (e.x.was ? 'the old ' + e.x.was + ' place' : T.L[e.p].k === 'home' ? 'a house' : pn(e, T)) + ' on ' + T.L[e.p].st + '.'),
+    graduated: (e, F) => e.x.n + (e.x.n === 1 ? ' senior' : ' seniors') + ' graduated. ' + F.p(e.x.val) + ' was valedictorian.' + (e.x.away ? (e.x.n === 1 ? ' ' + (P(e.x.val) && P(e.x.val).sex === 'f' ? 'She' : 'He') + ' is leaving town.' : ' ' + (e.x.away === e.x.n ? 'All' : e.x.away) + ' of them ' + (e.x.away === 1 ? 'is' : 'are') + ' leaving town.') : ''),
     drinking: (e, F) => F.p(e.w[0]) + ' started drinking hard.',
     sober: (e, F) => F.p(e.w[0]) + ' quit drinking.',
     relapse: (e, F) => F.p(e.w[0]) + ' started drinking again.',
@@ -97,7 +127,7 @@
     diagnosed: (e, F) => F.p(e.w[0]) + ' was diagnosed with ' + e.x.k + '.',
     recovered: (e, F) => F.p(e.w[0]) + ' was given a clean bill of health.',
     millaccident: (e, F) => F.p(e.w[0]) + ' was killed in an accident at the mill.',
-    fire: (e, F, T) => 'Fire destroyed ' + (e.x.name || (e.w.length ? 'the ' + P(e.w[0]).ln + ' home on ' + T.L[e.p].st : 'a house on ' + T.L[e.p].st)) + '. ' + (e.x.cause === 'suspicious' ? 'Nobody could say how it started.' : 'The cause was ' + e.x.cause + '.'),
+    fire: (e, F, T) => 'Fire destroyed ' + (e.x.name || (e.w.length ? 'the ' + LN(e.w[0]) + ' home on ' + T.L[e.p].st : 'a house on ' + T.L[e.p].st)) + '. ' + (e.x.cause === 'suspicious' ? 'Nobody could say how it started.' : 'The cause was ' + e.x.cause + '.'),
     flood: (e) => (e.x.levee ? 'The creek rose, and the levee held.' : 'The creek flooded Creek Rd and the trailer park.'),
     rescue: (e, F) => F.p(e.w[0]) + ' pulled ' + F.p(e.w[1]) + ' out of the flood water.',
     blizzard: (e) => 'A blizzard dropped ' + e.x.inches + ' inches and shut the town for two days.',
@@ -126,10 +156,15 @@
     fair: (e, F) => F.p(e.w[0]) + ' won the pie contest at the county fair' + (e.x.n > 1 ? ' for the ' + ord(e.x.n) + ' time' : '') + '.',
     pageant: (e) => e.x.n + ' people filled the church for the Christmas pageant.',
     moment: (e, F) => e.x.t.replace(/\{(\d)(f?)\}/g, (m, i, f) => (f ? F.f(e.w[+i]) : F.p(e.w[+i]))),
-    pet: (e, F) => (e.x.k === 'died' ? 'The ' + P(e.w[0]).ln + ' family’s ' + e.x.a + ', ' + e.x.n + ', died at ' + e.x.yrs + '.' : F.p(e.w[1]) + ' found the ' + P(e.w[0]).ln + ' family’s lost ' + e.x.a + ', ' + e.x.n + '.')
+    pet: (e, F) => (e.x.k === 'died' ? 'The ' + LN(e.w[0]) + ' family’s ' + e.x.a + ', ' + e.x.n + ', died at ' + e.x.yrs + '.' : F.p(e.w[1]) + ' found the ' + LN(e.w[0]) + ' family’s lost ' + e.x.a + ', ' + e.x.n + '.')
   };
   ST.TXT = TXT;
-  ST.text = (e, F) => { const f = TXT[e.k]; try { return f ? f(e, F || PLAIN, ST.T) : e.k; } catch (x) { return e.k; } };
+  ST.text = (e, F) => {
+    const f = TXT[e.k]; if (!f) return e.k;
+    F = F || PLAIN; const G = { p: (id, label) => { const p = P(id); if (label || !p) return F.p(id, label); const ln = ST.lnAt(p, e.i); return ln === p.ln ? F.p(id) : F.p(id, p.fn + ' ' + ln); }, f: F.f };
+    const was = curEv; curEv = e;
+    try { return f(e, G, ST.T); } catch (x) { return e.k; } finally { curEv = was; }
+  };
   ST.PLAIN = PLAIN;
   // Which color and label an event gets.
   const CAT = { birth: 'family', death: 'loss', funeral: 'loss', dating: 'love', breakup: 'love', engaged: 'love', wedding: 'love', affair: 'gossip', told: 'gossip', confront: 'gossip', stayed: 'love', divorce: 'love', slander: 'gossip', argue: 'trouble', feud: 'trouble', peace: 'family', favor: 'family', help: 'family',
@@ -164,9 +199,19 @@
     if (p.st === 'child') return 'At home';
     if (p.st === 'retired') return 'Retired' + (p.last ? (p.last.role === 'owner' ? ', ran ' + (T.L[p.last.pl].k === 'farm' ? 'the farm' : D.BIZ[T.L[p.last.pl].k] ? 'the ' + D.BIZ[T.L[p.last.pl].k].label : 'a business') : ' ' + p.last.role) : '');
     if (p.st === 'home') return 'Keeps house';
-    return 'Out of work' + (p.jl ? ' ' + Math.max(1, Math.round((T.day - p.jl) / 30)) + ' months' : '');
+    const mo = p.jl ? Math.max(1, Math.round((T.day - p.jl) / 30)) : 0;
+    return 'Out of work' + (mo ? ' ' + mo + (mo === 1 ? ' month' : ' months') : '');
   };
   ST.originLine = (p) => (p.nat ? 'Born here' : p.arr <= ST.dnum(ST.T.founded, 3, 1) ? 'A founding family' : 'Came in ' + ST.year(p.arr));
+  // Everyone a person has been married to: { now: [id], late: [ids who died married to them], ex: [ids divorced] }.
+  // A husband or wife who died keeps their place even after the one left behind marries again.
+  ST.spouses = (p) => {
+    const T = ST.T, now = p.sp >= 0 ? [p.sp] : p.d && p.wid0 != null && P(p.wid0) ? [p.wid0] : [], late = [];
+    if (p.wid != null && P(p.wid) && now.indexOf(p.wid) < 0) late.push(p.wid);
+    T.P.forEach((q) => { if (q.wid0 === p.id && q.d && late.indexOf(q.id) < 0 && now.indexOf(q.id) < 0) late.push(q.id); });
+    const ex = p.ex.filter((id, i, a) => a.indexOf(id) === i && now.indexOf(id) < 0 && late.indexOf(id) < 0 && P(id));
+    return { now: now, late: late.sort((x, y) => P(x).d - P(y).d), ex: ex };
+  };
   ST.relLabel = (a, b) => {
     const k = ST.kin(a, b), r = a.r[b.id], m = b.sex === 'm';
     if (k === 'spouse') return m ? 'Husband' : 'Wife';
@@ -179,7 +224,7 @@
     if (k === 'niece') return m ? 'Nephew' : 'Niece';
     if (k === 'cousin') return 'Cousin';
     if (a.ex.indexOf(b.id) >= 0) return m ? 'Ex-husband' : 'Ex-wife';
-    if (a.wid === b.id) return m ? 'Late husband' : 'Late wife';
+    if (a.wid === b.id || (b.d && b.wid0 === a.id)) return m ? 'Late husband' : 'Late wife';
     if (a.wid0 === b.id) return m ? 'Husband' : 'Wife';
     if (a.dt === b.id) return a.eng ? (m ? 'Fiancé' : 'Fiancée') : m ? 'Boyfriend' : 'Girlfriend';
     if (a.afr === b.id) return 'Affair';
@@ -332,7 +377,8 @@
     let t = text;
     if (p.v === 2) t = t.replace(/^(Well|You know|I think|I guess|Honestly),? /, '').replace(/ I guess\./, '.');
     if (t.length < 26) return t;
-    if (h < 0.3) { const pre = v[0][Math.floor(h * 100) % v[0].length], w1 = t.split(/[ ’,.]/)[0]; if (pre) t = pre + (/, $/.test(pre) && w1 !== 'I' && !NAMES()[w1] ? t.charAt(0).toLowerCase() + t.slice(1) : t); }
+    // A name (or "I") keeps its capital after "Well, "; any other first word, contractions like "Don’t" included, does not.
+    if (h < 0.3) { const pre = v[0][Math.floor(h * 100) % v[0].length], w1 = t.split(' ')[0].replace(/[,.!?]$/, ''); if (pre) t = pre + (/, $/.test(pre) && w1 !== 'I' && !/^I’/.test(w1) && !(NAMES()[w1.replace(/’s$/, '')] && !/’(t|ll|re|ve|d|m)$/.test(w1)) ? t.charAt(0).toLowerCase() + t.slice(1) : t); }
     else if (h > 0.8 && /[.]$/.test(t)) { const suf = v[1][Math.floor(h * 100) % v[1].length]; if (suf) t = suf.charAt(0) === ',' ? t.replace(/\.$/, '') + suf : t + suf; }
     return t.replace(/^(.)/, (c) => c.toUpperCase());
   }
@@ -353,7 +399,7 @@
     else if (T.flags.millClosed && a > 25) t = opt(['This town was built for that mill. Now what are we?', 'You can hear how quiet it is at seven in the morning now.'], p.id, s, 8);
     else if (p.job && p.job.pl === T.millId && p.job.role !== 'owner' && (T.econ.rec || T.flags.millShaky)) t = opt(['If the mill cuts again, I’m on the list. I know it.', 'They don’t tell us anything. That’s how you know it’s bad.'], p.id, s, 9);
     else if (p.job && p.job.role === 'owner' && T.L[p.job.pl].biz.red >= 3) t = opt(['If this keeps up I’m letting somebody go, and I know every one of their kids.', 'I haven’t paid myself since spring.'], p.id, s, 10);
-    else if (Object.keys(p.r).some((k) => p.r[k][4])) { const k = Object.keys(p.r).find((x) => p.r[x][4]), o = P(+k); t = opt(['I’ve got nothing to say to ' + o.fn + ' ' + o.ln + '.', 'Ask ' + o.fn + ' ' + o.ln + ' what happened. See what ' + he(o) + ' tells you.'], p.id, s, 11); }
+    else if (Object.keys(p.r).some((k) => p.r[k][4] && here(P(+k)))) { const k = Object.keys(p.r).find((x) => p.r[x][4] && here(P(+x))), o = P(+k); t = opt(['I’ve got nothing to say to ' + o.fn + ' ' + o.ln + '.', 'Ask ' + o.fn + ' ' + o.ln + ' what happened. See what ' + he(o) + ' tells you.'], p.id, s, 11); }
     else if (p.goal && p.goal.k === 'leave') t = opt(['Soon as I’ve got the money, I’m gone.', 'There’s nothing here for somebody my age.'], p.id, s, 12);
     else if (p.goal && p.goal.k === 'biz') t = 'I’ve been looking at that empty building on Main. Just looking.';
     else if (p.goal && p.goal.k === 'office') t = 'Somebody ought to run. Might be me.';
@@ -362,128 +408,224 @@
     else if (p.fear === 'alone') t = 'You get used to the quiet. Mostly.';
     else if (p.st === 'retired') t = opt(['Forty years of getting up at five and I still wake up at five.', 'I keep busy. Don’t worry about me.'], p.id, s, 13);
     else if (a < 19) t = opt(['There is nothing to do in this town.', 'Two more years and I’m out of here.', 'We’re going to beat ' + D.RIVALS[0] + ' this year. Write that down.'], p.id, s, 14);
-    else if (p.job && p.job.pl === mill.i) t = opt(['It’s loud, it’s hot, and it pays. I’m not complaining.', 'My dad worked that line. Now I do.'], p.id, s, 15);
-    else if (p.kids.some((k) => ageAt(P(k)) < 6 && here(P(k)))) t = 'I haven’t slept a whole night since the baby.';
+    else if (p.job && p.job.pl === mill.i) { const dad = p.pa[1] >= 0 ? P(p.pa[1]) : null, millDad = dad && ((dad.job && dad.job.pl === mill.i) || (dad.last && dad.last.pl === mill.i)); t = opt(['It’s loud, it’s hot, and it pays. I’m not complaining.', millDad ? 'My dad worked that line. Now I do.' : 'Same line, same shift, same lunch pail.'], p.id, s, 15); }
+    else if (p.kids.some((k) => ageAt(P(k)) < 2 && here(P(k)))) t = 'I haven’t slept a whole night since the baby.';
     else t = opt(['Can’t complain. Wouldn’t help if I did.', 'Same as yesterday. That’s how I like it.', 'It’s a good town. People forget that.', 'Busy. Good busy.'], p.id, s, 16);
     return say(p, t, s);
   };
   // Two people talking. Returns { lines: [{w, t}], ev, topic }. Watching it has a small effect: gossip really does pass.
   // What you have already listened to is kept with the town (for 30 days), so a conversation only counts once.
+  // Every exchange is a question and its own answer, and each one says when it can be said: family lines only
+  // when the family is really there, school lines only in term, evening lines only in the evening.
   const heardList = (T) => { if (!T.heard || typeof T.heard !== 'object') T.heard = {}; const ks = Object.keys(T.heard); if (ks.length > 400) ks.forEach((k) => { if (T.heard[k] < T.day - 30) delete T.heard[k]; }); return T.heard; };
+  const living = (id) => (id >= 0 && P(id) && !P(id).d ? P(id) : null);
+  const momOf = (p) => living(p.pa[0]), dadOf = (p) => living(p.pa[1]);
+  // "the Vosses", "the Lowrys"
+  const plural = (ln) => (/(s|x|z|ch|sh)$/.test(ln) ? ln + 'es' : ln + 's');
   ST.talk = (a, b, now, n) => {
-    const T = ST.T, seed = now.day * 7 + (n || 0), L = [], out = { lines: L, ev: -1, topic: '' };
+    const T = ST.T, day = now.day, hr = now.hour, seed = day * 7 + (n || 0), L = [], out = { lines: L, ev: -1, topic: '' };
     let flat = false;
     const A = (t) => L.push({ w: a.id, t: say(a, t, seed + L.length, flat) }), B = (t) => L.push({ w: b.id, t: say(b, t, seed + L.length, flat) }), N = (t) => L.push({ w: -1, t: t });
-    const aa = ageAt(a), ab = ageAt(b), ra = ST.rel(a, b), key = Math.min(a.id, b.id) + ':' + Math.max(a.id, b.id) + ':' + now.day, heard = heardList(T), first = !heard[key]; heard[key] = T.day;
-    const fnm = (p, to) => { const k = ST.kin(to, p); return k === 'parent' ? (p.sex === 'm' ? 'Dad' : 'Mom') : k === 'grandparent' ? (p.sex === 'm' ? 'Grandpa' : 'Grandma') : p.fn; };
+    const S = (p, t) => L.push({ w: p.id, t: say(p, t, seed + L.length, flat) });
+    const aa = ageAt(a), ab = ageAt(b), ra = ST.rel(a, b), key = Math.min(a.id, b.id) + ':' + Math.max(a.id, b.id) + ':' + day, heard = heardList(T), first = !heard[key]; heard[key] = T.day;
+    const c = ST.ymd(day), wx = T.wx, summer = c.m >= 5 && c.m <= 7 && !(c.m === 5 && c.d < 4), wkday = c.dow >= 1 && c.dow <= 5;
+    const term = !summer && !(c.m === 11 && c.d > 21) && !(c.m === 0 && c.d < 3), schoolDay = wkday && term && !T.flags.schoolClosed, nextSchool = term && c.dow <= 4 && !T.flags.schoolClosed;
+    const tod = hr >= 17 ? 'tonight' : hr < 12 ? 'this morning' : 'today', winter = c.m === 11 || c.m <= 1, fall = c.m >= 8 && c.m <= 10;
+    const snap = ST.snapshot(now), wa = snap.where[a.id], pl = wa && wa.pl >= 0 ? T.L[wa.pl] : null, pk = pl ? pl.k : '';
+    const hh = HH(a), atHome = !!(hh && pl && pl.i === hh.pl);
+    const dog = (p) => { const h = HH(p); return h ? h.pets.find((x) => x.k === 'dog') : null; };
+    // One exchange out of those that fit right now. The same two people go through the list a day at a time,
+    // so they don't say the same thing twice in a row.
+    const choose = (pairs, salt) => { const ok = pairs.filter((x) => x.length < 3 || x[2]); return ok.length ? ok[(Math.floor(ST.hash(a.id, b.id, salt) * ok.length) + day) % ok.length] : null; };
+    const pickOne = (arr, salt) => arr[(Math.floor(ST.hash(a.id, b.id, salt) * arr.length) + day) % arr.length];
     if (aa < 13 || ab < 13) {
-      if (aa < 13 && ab < 13) { out.topic = 'Kids'; A(opt(['Race you to the bridge.', 'My brother says there’s a ghost in the mill.', 'I can hold my breath longer than you.', 'Do you want to see something gross?'], a.id, b.id, seed)); B(opt(['No you can’t.', 'You’re lying.', 'Okay but I have to be home by supper.', 'Yes.'], b.id, a.id, seed)); }
-      else { const kid = aa < 13 ? a : b, ad = kid === a ? b : a; out.topic = 'A kid and a grown-up'; L.push({ w: kid.id, t: opt(['Why is the creek brown?', 'Can I have a dollar?', 'How old are you?', 'Did you used to be a kid?'], kid.id, ad.id, seed) }); L.push({ w: ad.id, t: say(ad, opt(['Ask your mother.', 'Older than that tree.', 'Go on, now.', 'A long time ago. We had the same creek.'], ad.id, kid.id, seed), seed) }); }
+      if (aa < 13 && ab < 13) {
+        out.topic = 'Kids';
+        const bro = ST.sibs(a).some((id) => living(id) && P(id).sex === 'm'), sis = ST.sibs(a).some((id) => living(id) && P(id).sex === 'f');
+        const x = choose([['Race you to the bridge.', 'You’re on.'], ['Race you to the bridge.', 'Okay but I have to be home by supper.', hr < 17], ['My brother says there’s a ghost in the mill.', 'Your brother is a liar.', bro], ['My sister says the creek has snapping turtles.', 'Only on the deep side.', sis],
+          ['I can hold my breath longer than you.', 'No you can’t.'], ['Do you want to see something gross?', 'Yes.'], ['Want to build a snow fort?', 'Only if I get to be king.', winter], ['How many days till school’s out?', 'I counted. Nineteen.', c.m === 4], ['I’m going to catch a frog.', 'I bet you can’t.', c.m >= 3 && c.m <= 8],
+          ['What are you going to be for Halloween?', 'A ghost. A scary one.', c.m === 9], ['Can you come out after school?', 'If my homework’s done.', schoolDay && hr < 15], ['Do you want to come over?', 'I have to ask first.'], ['I found a dollar.', 'Let’s go to the store.'], ['Bet I can climb higher than you.', 'Bet you can’t.'],
+          ['What did you ask Santa for?', 'It’s a secret. A bike.', c.m === 11 && c.d < 25], ['Want to go to the park?', 'Last one there is a rotten egg.', hr < 18 && !winter], ['Did you get in trouble?', 'Not yet.']], 1);
+        A(x[0]); B(x[1]);
+      } else {
+        const kid = aa < 13 ? a : b, ad = kid === a ? b : a, ada = ageAt(ad), ka = ageAt(kid), sib = ST.kin(kid, ad) === 'sibling', dad = dadOf(kid), mom = momOf(kid);
+        out.topic = ada < 20 ? (sib ? 'Brother and sister' : 'A kid and a big kid') : 'A kid and a grown-up';
+        const pairs = ada < 20 ? [['Can I come with you?', 'Not this time.'], ['Can I have a dollar?', 'Do I look like the bank?'], ['Where are you going?', 'Out. Don’t follow me.'], ['Will you take me to the park?', 'Fine. Ten minutes.', hr < 18 && !winter],
+          ['I’m telling Mom.', 'Go ahead. See what happens.', sib && mom && here(mom)], ['Why is the creek brown?', 'Mud, I guess. Why is your face brown?'], ['Can I play?', 'You’re too little. Next year.'], ['Do you have homework?', 'Tons. Don’t remind me.', term && ada < 19 && ageAt(ad) >= 13 && ad.st === 'student'], ['How old are you?', ada + '. Why?']]
+          : [['Why is the creek brown?', 'Mud from up the county. It’s been brown since before I was born.', ada > 30], ['Why is the creek brown?', 'Same reason your shoes are. Go wipe them.'], ['Can I have a dollar?', 'What happened to the last one?'],
+            ['Can I have a dollar?', 'Ask your mother.', ad === dad && mom && here(mom) && mom.hh === kid.hh], ['Can I have a dollar?', 'Ask your father.', ad === mom && dad && here(dad) && dad.hh === kid.hh], ['How old are you?', 'Older than that tree.', ada > 45], ['How old are you?', 'Old enough to know better.'],
+            ['Did you used to be a kid?', 'A long time ago. We had the same creek.', ada > 35], ['Did you used to be a kid?', 'Not that long ago. Don’t remind me.', ada <= 35], ['Is it supper yet?', 'Not for an hour. Go wash up.', hr >= 15 && hr < 18 && (ST.kin(kid, ad) || kid.hh === ad.hh)],
+            ['Do I have to go to school tomorrow?', 'Every day until June.', nextSchool && hr >= 15 && ka >= 5], ['Can we go to the fair?', 'If your room stays clean till August.', c.m >= 5 && c.m <= 6], ['Did Santa get my letter?', 'He gets every one.', c.m === 11 && c.d < 25],
+            ['Why do I have to go to bed?', 'Because it’s past eight and I said so.', hr >= 20 && kid.hh === ad.hh], ['What are you doing?', 'Trying to get this done before dark.'], ['Can I have a cookie?', 'One. I counted them.', kid.hh === ad.hh], ['Is it going to snow?', 'Not if I can help it.', winter],
+            ['Can I go to the park?', 'Stay where I can see you.', hr < 18 && !winter && ST.kin(kid, ad)], ['What’s that?', 'A wrench. You’ll need one someday.']];
+        const x = choose(pairs, 2);
+        L.push({ w: kid.id, t: x[0] }); L.push({ w: ad.id, t: ada < 20 ? x[1] : say(ad, x[1], seed) });
+      }
       return out;
     }
-    if (ra[4]) { out.topic = 'A feud'; out.ev = ra[4]; N(a.fn + ' and ' + b.fn + ' see each other at the same moment.'); A(b.ln + '.'); B(a.ln + '.'); N('Neither one says anything else.'); return out; }
+    if (ra[4]) { out.topic = 'A feud'; out.ev = ra[4]; N(a.fn + ' and ' + b.fn + ' see each other at the same moment.'); A(b.ln + '.'); B(a.ln + '.'); N(pickOne(['Neither one says anything else.', 'One of them finds a reason to leave.', 'The room goes quiet until one of them is gone.'], 3)); return out; }
     // 1. gossip
     const kn = ST.knows(a).filter((k) => !k.own && k.r.kn[b.id] == null && k.r.v[k.ver].w.indexOf(b.id) < 0 && k.r.k !== 'health');
     if (kn.length && a.t[TR.nosy] > 45 && ST.hash(a.id, b.id, seed) < 0.6) {
       const k = kn[0], subj = P(k.r.v[k.ver].w[0]), likes = ST.aff(b, subj);
       out.topic = 'Gossip'; out.ev = k.r.ev;
-      A(opt(['You didn’t hear this from me. ', 'I shouldn’t say anything. But ', 'Keep this to yourself. '], a.id, b.id, seed) + ST.rumorText(k.r, k.ver) + '.');
-      B(likes > 35 ? 'No. ' + subj.fn + '? I don’t believe it.' : likes < -15 ? 'I always wondered about ' + him(subj) + '.' : b.t[TR.nosy] < 35 ? 'That’s none of our business, ' + a.fn + '.' : 'Who told you that?');
-      A(opt(['I’m only saying what I heard.', 'I have it from somebody who’d know.', 'Believe what you want.'], a.id, b.id, seed + 1));
+      A(opt(['You didn’t hear this from me. ', 'I shouldn’t say anything. But ', 'Keep this to yourself. ', 'Don’t look at me like that. ', 'I’m only telling you because you’ll find out. '], a.id, b.id, seed) + ST.rumorText(k.r, k.ver) + '.');
+      B(likes > 35 ? 'No. ' + subj.fn + '? I don’t believe it.' : likes < -15 ? opt(['I always wondered about ' + him(subj) + '.', 'That doesn’t surprise me one bit.'], b.id, a.id, seed) : b.t[TR.nosy] < 35 ? 'That’s none of our business, ' + a.fn + '.' : opt(['Who told you that?', 'Since when?', 'Does anybody else know?'], b.id, a.id, seed));
+      A(opt(['I’m only saying what I heard.', 'I have it from somebody who’d know.', 'Believe what you want.', 'Not from me, they don’t.'], a.id, b.id, seed + 1));
       if (first && b.t[TR.nosy] >= 35) ST.learn(b, k.r, k.ver, a);
       return out;
     }
     // 2. something that just happened
     let recent = null; const rc = [];
-    for (let i = T.E.length - 1; i >= 0; i--) { const e = T.E[i]; if (e.d < now.day - 14) break; if (ST.visible(e, now) && e.m >= 3 && !ST.isSecret(e)) rc.push(e); }
+    for (let i = T.E.length - 1; i >= 0; i--) { const e = T.E[i]; if (e.d < day - 14) break; if (ST.visible(e, now) && e.m >= 3 && !ST.isSecret(e)) rc.push(e); }
     if (rc.length) recent = rc[Math.floor(ST.hash(a.id, b.id, seed + 9) * rc.length)];
     const same = a.hh === b.hh;
     if (recent && ST.hash(a.id, b.id, seed + 2) < (same ? 0.25 : 0.45)) {
-      const e = recent, c = ST.cat(e), inv = (p) => e.w.indexOf(p.id) >= 0 || e.w.some((id) => ST.kin(p, P(id)));
-      out.topic = 'The news'; out.ev = e.i; flat = c === 'loss' || c === 'trouble' || c === 'weather';
-      A(opt(['You heard? ', 'Did you hear? ', ''], a.id, b.id, seed) + ST.text(e));
+      const e = recent, ct = ST.cat(e), inv = (p) => e.w.indexOf(p.id) >= 0 || e.w.some((id) => ST.kin(p, P(id)));
+      out.topic = 'The news'; out.ev = e.i; flat = ct === 'loss' || ct === 'trouble' || ct === 'weather';
+      A(opt(['You heard? ', 'Did you hear? ', '', 'Guess what. ', 'It was all over the diner. '], a.id, b.id, seed) + ST.text(e));
       const good = ['wedding', 'title', 'opened', 'millreopen', 'promoted', 'election', 'peace', 'rescue', 'expand', 'tookover', 'returned'].indexOf(e.k) >= 0;
-      if (inv(b)) B(c === 'loss' ? 'Don’t. Not today.' : good ? 'I know it. Best news this family’s had in a while.' : 'I was there. I don’t need it told back to me.');
-      else if (e.k === 'death' || e.k === 'millaccident') B(opt(['I can’t get my head around it. I saw ' + him(P(e.w[0])) + ' last week.', 'That family has had enough.', 'Somebody should take a plate over.'], b.id, a.id, seed));
-      else if (e.k === 'layoffs' || e.k === 'millclosed' || e.k === 'recession') B(b.job && b.job.pl === T.millId ? 'I know. I’m waiting to see if my name’s next.' : 'When the mill sneezes, this whole town catches cold.');
-      else if (e.k === 'vote') B(e.x.pass ? opt(['About time.', 'We’ll see who pays for it.'], b.id, a.id, seed) : opt(['What do we even have a council for?', 'Good. We don’t need it.'], b.id, a.id, seed));
+      if (inv(b)) B(ct === 'loss' ? 'Don’t. Not today.' : good ? 'I know it. Best news this family’s had in a while.' : 'I was there. I don’t need it told back to me.');
+      else if (e.k === 'death' || e.k === 'millaccident') B(opt(['I can’t get my head around it.' + (P(e.w[0]) && ST.aff(b, P(e.w[0])) > 10 ? ' I saw ' + him(P(e.w[0])) + ' last week.' : ''), 'That family has had enough.', 'Somebody should take a plate over.', 'I’ll be at the funeral. We all will.'], b.id, a.id, seed));
+      else if (e.k === 'layoffs' || e.k === 'millclosed' || e.k === 'recession') B(b.job && b.job.pl === T.millId ? 'I know. I’m waiting to see if my name’s next.' : opt(['When the mill sneezes, this whole town catches cold.', 'Those are families. Every one of them.'], b.id, a.id, seed));
+      else if (e.k === 'vote') B(e.x.pass ? opt(['About time.', 'We’ll see who pays for it.', 'I’ll believe it when I see it.'], b.id, a.id, seed) : opt(['What do we even have a council for?', 'Good. We don’t need it.', 'They’ll bring it up again. They always do.'], b.id, a.id, seed));
       else if (e.k === 'election') B(ST.aff(b, P(e.w[0])) > 10 ? 'I voted for ' + him(P(e.w[0])) + '. I’ll say it.' : 'Didn’t get my vote.');
-      else if (c === 'weather') B('I’ve never seen it like that. Not in all my years here.');
-      else if (e.k === 'wedding' || e.k === 'title' || e.k === 'opened' || e.k === 'millreopen') B(opt(['This town needed some good news.', 'Good for them. I mean that.'], b.id, a.id, seed));
-      else if (e.k === 'divorce' || e.k === 'feud') B('Everybody saw that coming but the two of them.');
+      else if (ct === 'weather') B(opt(['I’ve never seen it like that. Not in all my years here.', 'We were lucky. Some people weren’t.'], b.id, a.id, seed));
+      else if (e.k === 'wedding' || e.k === 'title' || e.k === 'opened' || e.k === 'millreopen') B(opt(['This town needed some good news.', 'Good for them. I mean that.', 'Now that’s something.'], b.id, a.id, seed));
+      else if (e.k === 'divorce' || e.k === 'feud') B(opt(['Everybody saw that coming but the two of them.', 'I won’t take sides. Not out loud.'], b.id, a.id, seed));
       else if (e.k === 'closed') B('I’ve been going there since I was a kid. Now where do we go?');
-      else B(opt(['Is that right.', 'Well. That’s something.', 'I heard.'], b.id, a.id, seed));
-      if (c === 'loss' && !inv(b)) A('I keep thinking it could have been any of us.');
+      else B(opt(['Is that right.', 'Well. That’s something.', 'I heard.', 'News to me.'], b.id, a.id, seed));
+      if (ct === 'loss' && !inv(b)) A(opt(['I keep thinking it could have been any of us.', 'You just never know.'], a.id, b.id, seed));
       if (first) ST.bump(a, b, 1, 1);
       return out;
     }
-    // people under one roof
-    if (same && ST.hash(a.id, b.id, seed + 6) < 0.7) {
-      const k = ST.kin(a, b), hh = HH(a);
+    // people under one roof, at home
+    if (same && atHome && ST.hash(a.id, b.id, seed + 6) < 0.7) {
+      const k = ST.kin(a, b), kidsHome = (p) => p.kids.some((id) => P(id).hh === p.hh && ageAt(P(id)) < 18);
       out.topic = 'At home';
       if (k === 'spouse') {
         if (hh && hh.sav < -1500) { out.ev = hh.why.broke != null ? hh.why.broke : -1; A('The electric bill came.'); B('Put it with the others.'); A('There isn’t room with the others.'); }
-        else if (ra[0] < 5) { A('Are you coming to bed?'); B('In a while.'); N('It has been like this for months.'); }
-        else if (a.drink >= 2 || b.drink >= 2) { const d = a.drink >= 2 ? a : b, o = d === a ? b : a; out.ev = d.why.drinking != null ? d.why.drinking : -1; L.push({ w: o.id, t: say(o, 'Where were you tonight?', seed) }); L.push({ w: d.id, t: say(d, 'Out.', seed + 1) }); L.push({ w: o.id, t: say(o, 'The kids ask, you know. I’m running out of answers.', seed + 2) }); }
-        else { A(opt(['Did you lock the back door?', 'Your mother called.', 'We should have the ' + opt(D.L, a.id, b.id, seed) + 's over.', 'I was thinking about that summer at the lake.'], a.id, b.id, seed)); B(opt(['Mm-hm.', 'I’ll call her back tomorrow.', 'It’s been too long.', 'We were kids.'], a.id, b.id, seed)); }
+        else if (ra[0] < 5) {
+          if (hr >= 20) { A('Are you coming to bed?'); B('In a while.'); } else if (hr < 11) { A('You were up late.'); B('Couldn’t sleep.'); } else { A('Are you going to say something?'); B('There’s nothing to say.'); }
+          N(pickOne(['It has been like this for months.', 'Neither of them looks up.', 'The clock in the kitchen is very loud.'], 4));
+        } else if (a.drink >= 2 || b.drink >= 2) {
+          const d = a.drink >= 2 ? a : b, o = d === a ? b : a; out.ev = d.why.drinking != null ? d.why.drinking : -1;
+          S(o, hr >= 20 ? 'Where were you tonight?' : hr < 12 ? 'Where were you last night?' : 'Where were you all afternoon?'); S(d, 'Out.');
+          S(o, kidsHome(o) ? 'The kids ask, you know. I’m running out of answers.' : 'I’m running out of things to tell people.');
+        } else {
+          const smom = momOf(b), fr = Object.keys(a.r).concat(Object.keys(b.r)).map(Number).map(P).filter((q) => q && here(q) && q.hh !== a.hh && ageAt(q) >= 25 && (ST.aff(a, q) > 30 || ST.aff(b, q) > 30));
+          const friend = fr.length ? fr[Math.floor(ST.hash(a.id, b.id, day >> 4) * fr.length)] : null;
+          const x = choose([['Did you lock the back door?', 'Twice. You asked me twice.', hr >= 19], ['Your mother called.', 'I’ll call her back tomorrow.', smom && smom.hh !== b.hh], ['Your mother called.', 'What did she want this time?', smom && smom.hh !== b.hh],
+            ['We should have the ' + (friend ? plural(friend.ln) : '') + ' over.', 'It’s been too long.', !!friend], ['I was thinking about that summer at the lake.', 'We were kids.', a.ms && day - a.ms > 3650], ['What do you want for supper?', 'Whatever’s easy.', hr >= 14 && hr < 18],
+            ['Coffee’s on.', 'You’re a saint.', hr < 10], ['Did you sleep?', 'Some. You snored.', hr < 10], ['The gutters need doing.', 'I know. It’s on the list.', fall], ['The furnace is making that noise again.', 'Kick it. That usually works.', winter || c.m === 10 || c.m === 2],
+            ['Tomatoes are coming in.', 'I’m not canning till the weekend.', c.m >= 6 && c.m <= 8], ['Did you call about the roof?', 'I’m calling Monday.'], ['The kids are quiet. Too quiet.', 'I’ll go look.', a.kids.some((id) => P(id).hh === a.hh && ageAt(P(id)) < 10)],
+            ['Turn that down, would you?', 'I can’t hear it otherwise.', hr >= 18], ['Long day?', 'Long enough.', hr >= 17], ['Have you seen my reading glasses?', 'On your head.'], ['Walk the dog, would you?', 'He just looked at me like that on purpose.', !!dog(a)],
+            ['I’m thinking about painting the kitchen.', 'What’s wrong with the kitchen?']], 5);
+          A(x[0]); B(x[1]);
+        }
       } else if (k === 'child' || k === 'parent') {
-        const par = k === 'child' ? a : b, kid = par === a ? b : a, ka = ageAt(kid);
-        if (ka < 19) { L.push({ w: par.id, t: say(par, opt(['Home by ten. Not ten-thirty.', 'Is your homework done?', 'Who was that on the phone?', 'You’re not wearing that.'], par.id, kid.id, seed), seed) }); L.push({ w: kid.id, t: opt(['Everybody else gets to stay out.', 'Yes. Mostly.', 'Nobody.', 'You don’t understand anything.'], par.id, kid.id, seed) }); }
-        else { L.push({ w: par.id, t: say(par, opt(['You could stay for supper.', 'When are you going to find a place of your own?', 'Your father worries. He won’t say it.'], par.id, kid.id, seed), seed) }); L.push({ w: kid.id, t: say(kid, opt(['I can’t tonight.', 'I’m working on it.', 'I know.'], par.id, kid.id, seed), seed + 1) }); }
-      } else { A(opt(['Did you eat?', 'Leave the porch light on.', 'It’s your turn to do the dishes.'], a.id, b.id, seed)); B(opt(['I’m fine.', 'I will.', 'It is not.'], a.id, b.id, seed)); }
+        const par = k === 'child' ? a : b, kid = par === a ? b : a, ka = ageAt(kid), gm = ST.grands(kid).map(living).find((g) => g && g.sex === 'f' && g.hh !== kid.hh), om = par === dadOf(kid) ? momOf(kid) : par === momOf(kid) ? dadOf(kid) : null;
+        let x;
+        if (ka < 19) x = choose([['Home by ten. Not ten-thirty.', 'Everybody else gets to stay out.', hr >= 15], ['Is your homework done?', 'Yes. Mostly.', nextSchool && hr >= 15], ['Who was that on the phone?', 'Nobody.'], ['You’re not wearing that.', 'You don’t understand anything.'],
+          ['Up. You’ll miss the bus.', 'Five more minutes.', schoolDay && hr < 9], ['Clean your room before you go anywhere.', 'It is clean. It’s organized.'], ['How was school?', 'Fine.', schoolDay && hr >= 15], ['Did you find a summer job yet?', 'I’m looking. Sort of.', summer && ka >= 15],
+          ['Who’s driving you?', 'A friend. You don’t know them.', ka >= 15 && hr >= 17], ['Did you feed the dog?', 'I’m going to.', !!dog(par)], ['Your grandmother wants a call.', 'I’ll call her Sunday.', !!gm], ['Off the phone. Supper.', 'One minute.', hr >= 17 && hr < 20]], 6);
+        else x = choose([['You could stay for supper.', 'I can’t tonight.', hr >= 15 && hr < 19 && kid.hh !== par.hh], ['When are you going to find a place of your own?', 'I’m working on it.', kid.hh === par.hh && ka >= 21 && kid.sp < 0],
+          [(par.sex === 'f' ? 'Your father' : 'Your mother') + ' worries. ' + (par.sex === 'f' ? 'He' : 'She') + ' won’t say it.', 'I know.', !!om && om.sex !== par.sex], ['You look tired.', 'I am tired.'], ['Are you eating enough?', 'Yes. I promise.'], ['How’s work?', 'It’s work.', !!kid.job || kid.st === 'commute'],
+          ['I found your old report cards in the attic.', 'Burn them.'], ['You should come to church Sunday.', 'Maybe.', par.t[TR.faith] > 60 && kid.t[TR.faith] < 50], ['Did you remember your coat?', 'It’s not that cold.', winter], ['Let me look at you.', 'I’m fine. Really.']], 7);
+        S(par, x[0]); S(kid, x[1]);
+      } else {
+        const x = choose([['Did you eat?', 'I’m fine.'], ['Leave the porch light on.', 'I will.', hr >= 17], ['It’s your turn to do the dishes.', 'It is not.', hr >= 17], ['Who used all the hot water?', 'Not me.', hr < 10], ['Is there coffee?', 'There was.', hr < 11],
+          ['Somebody left the gate open.', 'Wasn’t me.'], ['You’re in my chair.', 'Finders keepers.'], ['Is that the last of the milk?', 'It was.'], ['Turn that down.', 'Turn it down yourself.', hr >= 18]], 8);
+        A(x[0]); B(x[1]);
+      }
       return out;
     }
     // 3. what's weighing on one of them
     const ha = HH(a), trust = ra[1] > 15 || ra[0] > 35; flat = true;
     if (trust && ha && ha.sav < -1500) { out.topic = 'Money'; out.ev = ha.why.broke != null ? ha.why.broke : -1; A('We’re behind again. I don’t know how we make rent.'); B(b.t[TR.kind] > 55 ? 'You tell me if it gets bad. I mean it.' : 'Everybody’s tight right now.'); if (b.t[TR.kind] > 55 && first) ST.bump(a, b, 3, 3); return out; }
-    if (trust && a.st === 'jobless' && a.jl && T.day - a.jl > 90) { out.topic = 'Work'; out.ev = a.why.jobless != null ? a.why.jobless : -1; A(Math.round((T.day - a.jl) / 30) + ' months now. Nobody’s hiring ' + (aa > 45 ? 'somebody my age.' : 'anybody.')); B(b.job && T.L[b.job.pl].own === b.id ? 'If I had the work, you know I’d call you.' : opt(['Something will turn up.', 'Have you tried ' + D.RIVALS[1] + '? I heard the plant’s taking people.'], b.id, a.id, seed)); return out; }
-    if (trust && a.grief > 60) { const e = T.ei[a.why.grief], d = e ? P(e.w[0]) : null; if (d) { out.topic = 'Grief'; out.ev = e.i; A('I picked up the phone to call ' + d.fn + ' yesterday.'); B(b.t[TR.kind] > 50 ? 'I know. I do that too.' : 'It gets easier.'); A('People keep saying that.'); return out; } }
+    if (trust && a.st === 'jobless' && a.jl && T.day - a.jl > 90) { const mo = Math.round((T.day - a.jl) / 30); out.topic = 'Work'; out.ev = a.why.jobless != null ? a.why.jobless : -1; A(mo + (mo === 1 ? ' month' : ' months') + ' now. Nobody’s hiring ' + (aa > 45 ? 'somebody my age.' : 'anybody.')); B(b.job && T.L[b.job.pl].own === b.id ? 'If I had the work, you know I’d call you.' : opt(['Something will turn up.', 'Have you tried ' + D.RIVALS[1] + '? I heard the plant’s taking people.'], b.id, a.id, seed)); return out; }
+    if (trust && a.grief > 60) { const e = T.ei[a.why.grief], d = e ? P(e.w[0]) : null; if (d) { out.topic = 'Grief'; out.ev = e.i; A(pickOne(['I picked up the phone to call ' + d.fn + ' yesterday.', 'I still buy the things ' + d.fn + ' liked at the store.', 'I keep hearing ' + d.fn + '’s truck in the drive.'], 10)); B(b.t[TR.kind] > 50 ? 'I know. I do that too.' : 'It gets easier.'); A('People keep saying that.'); return out; } }
     flat = false;
     if (a.goal && ST.hash(a.id, b.id, seed + 3) < 0.5) {
-      const g = a.goal.k; let l1 = null, l2 = null;
-      if (g === 'biz') { l1 = 'I’ve been looking at that empty building on Main.'; l2 = b.t[TR.trad] > 55 ? 'In this town? You’d lose your shirt.' : 'You should. I’d come in.'; }
-      else if (g === 'leave') { l1 = 'I’m not staying here. I’m telling you now so you’re not surprised.'; l2 = ST.kin(b, a) ? 'And who looks after your mother?' : 'Everybody says that at your age.'; }
-      else if (g === 'office') { const m = T.council.mayor >= 0 ? P(T.council.mayor) : null; l1 = m && m !== a ? 'Somebody needs to run against ' + m.fn + ' ' + m.ln + '.' : 'I’m thinking about the council.'; l2 = ST.aff(b, a) > 20 ? 'You’d get my vote.' : 'You’d have to get people to like you first.'; }
-      else if (g === 'sober') { l1 = Math.max(1, T.day - (T.ei[a.why.sober] ? T.ei[a.why.sober].d : T.day)) + ' days.'; l2 = 'I’m proud of you. I don’t say it enough.'; }
-      else if (g === 'peace') { const k = Object.keys(a.r).find((x) => a.r[x][4]), o = k ? P(+k) : null; if (o) { l1 = 'I’m thinking of going over to ' + o.fn + '’s. It’s been long enough.'; l2 = 'Take a pie. Nobody slams a door on a pie.'; } }
-      else if (g === 'marry') { l1 = 'Everybody my age is married or gone.'; l2 = 'You’re not looking in the right pew.'; }
-      else if (g === 'promo') { l1 = 'When the foreman job comes up, it should be mine.'; l2 = 'Should be doesn’t run that mill.'; }
-      else if (g === 'home') { l1 = 'We’re saving for a place of our own.'; l2 = 'The old houses on Maple go cheap if you don’t mind the work.'; }
+      const g = a.goal.k, am = momOf(a); let l1 = null, l2 = null;
+      const v2 = (x, y) => (ST.hash(a.id, day, 20) < 0.5 ? x : y);
+      if (g === 'biz') { l1 = v2('I’ve been looking at that empty building on Main.', 'I keep thinking this town needs a place of its own. Mine.'); l2 = b.t[TR.trad] > 55 ? v2('In this town? You’d lose your shirt.', 'Plenty of people have thought that. Ask them how it went.') : v2('You should. I’d come in.', 'Do it before you’re too old to.'); }
+      else if (g === 'leave') { l1 = v2('I’m not staying here. I’m telling you now so you’re not surprised.', 'One of these days I’m getting in the truck and not stopping.'); l2 = ST.kin(b, a) && am && here(am) && am !== b ? 'And who looks after your mother?' : aa < 30 ? 'Everybody says that at your age.' : 'You’ve been saying that for years.'; }
+      else if (g === 'office') { const m = T.council.mayor >= 0 ? P(T.council.mayor) : null; l1 = m && m !== a ? v2('Somebody needs to run against ' + m.fn + ' ' + m.ln + '.', 'I could do better than this council in my sleep.') : 'I’m thinking about the council.'; l2 = ST.aff(b, a) > 20 ? v2('You’d get my vote.', 'Then run. I’ll put a sign in the yard.') : v2('You’d have to get people to like you first.', 'Everybody thinks that until they go to a meeting.'); }
+      else if (g === 'sober') { const n0 = Math.max(1, T.day - (T.ei[a.why.sober] ? T.ei[a.why.sober].d : T.day)); l1 = n0 + (n0 === 1 ? ' day.' : ' days.'); l2 = v2('I’m proud of you. I don’t say it enough.', 'Keep counting. I am.'); }
+      else if (g === 'peace') { const k = Object.keys(a.r).find((x) => a.r[x][4] && here(P(+x))), o = k ? P(+k) : null; if (o) { l1 = 'I’m thinking of going over to ' + o.fn + '’s. It’s been long enough.'; l2 = 'Take a pie. Nobody slams a door on a pie.'; } }
+      else if (g === 'marry') { l1 = v2('Everybody my age is married or gone.', 'I’m tired of eating supper alone.'); l2 = v2('You’re not looking in the right pew.', 'Somebody’s out there. Maybe in Milford.'); }
+      else if (g === 'promo') { l1 = v2('When the foreman job comes up, it should be mine.', 'I know that line better than the foreman does.'); l2 = v2('Should be doesn’t run that mill.', 'Then make sure the office knows it.'); }
+      else if (g === 'home') { l1 = v2('We’re saving for a place of our own.', 'I drove past that empty house on Elm again. Just looking.'); l2 = v2('The old houses on Maple go cheap if you don’t mind the work.', 'Get it before somebody from Milford does.'); }
       if (l1) { out.topic = 'Plans'; A(l1); B(l2); return out; }
     }
-    // 4. old times
-    const shared = (a.mem || []).map((m) => T.ei[m[0]]).filter((e) => e && e.m >= 4 && now.day - e.d > 1500 && (b.mem || []).some((m) => m[0] === e.i))[0];
+    // 4. old times: one of the big days they both lived through, a different one from one day to the next
+    const sharedAll = (a.mem || []).map((m) => T.ei[m[0]]).filter((e) => e && e.m >= 4 && day - e.d > 1500 && (b.mem || []).some((m) => m[0] === e.i));
+    const WHAT = { flood: 'the flood', tornado: 'the tornado', title: 'the year we won it all', millclosed: 'the day the mill closed', layoffs: 'the big layoff', blizzard: 'the blizzard', fire: 'the fire', millaccident: 'the accident at the mill', crash: 'the wreck at Main and Church', schoolclosed: 'the school closing', killing: 'that night at the bar', millreopen: 'the day the mill opened back up', drought: 'that dry summer', rivalry: 'the year we finally beat ' + (T.N ? T.N.name : 'Milford') };
+    const sharedOk = sharedAll.filter((e) => WHAT[e.k]), shared = sharedOk.length ? pickOne(sharedOk, 11) : null;
     if (shared && ST.hash(a.id, b.id, seed + 4) < 0.5) {
-      const yr = String(ST.year(shared.d)).slice(2), what = { flood: 'the flood', tornado: 'the tornado', title: 'the year we won it all', millclosed: 'the day the mill closed', layoffs: 'the big layoff', blizzard: 'the blizzard', fire: 'the fire', millaccident: 'the accident at the mill', crash: 'the wreck at Main and Church', schoolclosed: 'the school closing', killing: 'that night at the bar' }[shared.k];
-      if (what) {
-        out.topic = 'Old times'; out.ev = shared.i;
-        const lr = ST.loreFor ? ST.loreFor(shared.i) : null;
-        // The story has grown in the telling. Someone who was there may set it straight.
-        if (lr && lr.lv >= 2) { flat = true; A('You remember ' + what + ', ’' + yr + '? ' + ST.loreLine(lr)); const was = (shared.d - b.b) / 365.25 > 12; B(was ? 'That’s not how it was. ' + D.LORE[shared.k][0] + ' I was there.' : 'That’s what they say.'); A(was ? 'It’s a better story my way.' : 'That’s what happened.'); return out; }
-        A('You remember ' + what + ', ’' + yr + '?'); B(opt(['Like it was last week.', 'I try not to.', 'I remember where I was standing.'], b.id, a.id, seed)); A(ST.cat(shared) === 'school' ? 'Best fall of my life.' : 'Town was never quite the same after.'); return out;
-      }
+      const yr = String(ST.year(shared.d)).slice(2), what = WHAT[shared.k], ct = ST.cat(shared);
+      out.topic = 'Old times'; out.ev = shared.i;
+      const lr = ST.loreFor ? ST.loreFor(shared.i) : null, was = (shared.d - b.b) / 365.25 > 12 && (b.arr || 0) <= shared.d;
+      // The story has grown in the telling. Someone who was there may set it straight.
+      if (lr && lr.lv >= 2 && ST.hash(a.id, b.id, day) < 0.6) { flat = true; A('You remember ' + what + ', ’' + yr + '? ' + ST.loreLine(lr)); B(was ? pickOne(['That’s not how it was. ' + ST.loreTruth(lr) + ' I was there.', 'It gets bigger every time you tell it.'], 12) : pickOne(['That’s what they say.', 'I’ve heard it a hundred times. It’s better every time.'], 12)); A(was ? 'It’s a better story my way.' : 'That’s what happened.'); return out; }
+      const good = ct === 'school' || shared.k === 'millreopen' || shared.k === 'rivalry';
+      A(pickOne(['You remember ' + what + ', ’' + yr + '?', 'I was thinking about ' + what + ' the other day.', 'Somebody brought up ' + what + ' at the diner.'], 13));
+      B(was ? pickOne(good ? ['Like it was last week.', 'I still have the clipping.', 'Whole town was out in the street.'] : ['Like it was last week.', 'I try not to.', 'I remember where I was standing.', 'I don’t think about it if I can help it.'], 14) : pickOne(['Before my time. I’ve heard about it.', 'My folks talked about it.'], 14));
+      A(good ? pickOne(['Best fall of my life.', 'We had something then.', 'Nobody could tell us anything.'], 15) : pickOne(['Town was never quite the same after.', 'Some families never got over it.', 'Seems like yesterday. Seems like forever.'], 15)); return out;
     }
     // 5. family
-    const kid = a.kids.map(P).filter((k) => k && !k.d)[0];
-    if (kid && ST.hash(a.id, b.id, seed + 5) < 0.45) { out.topic = 'Family'; if (kid.aw) { A(kid.fn + ' called Sunday. Says ' + he(kid) + '’s fine.'); B('They always say they’re fine.'); } else { A(kid.fn + '’s ' + ageAt(kid) + ' now. I don’t know where it went.'); B(opt(['Mine too. Blink and they’re driving.', 'Enjoy it. Mine won’t talk to me.'], b.id, a.id, seed)); } return out; }
-    // 6. weather, the team, the season
-    const c = ST.ymd(now.day), wx = T.wx, team = T.team[c.y];
+    const kids = a.kids.map(P).filter((k) => k && !k.d), kid = kids.length ? pickOne(kids, 16) : null;
+    if (kid && ST.hash(a.id, b.id, seed + 5) < 0.45) {
+      out.topic = 'Family'; const ka = ageAt(kid), bk = b.kids.map(P).filter((k) => k && !k.d), gk = kid.kids.filter((id) => living(id) && here(P(id)));
+      if (kid.aw) { A(kid.fn + ' called Sunday. Says ' + he(kid) + '’s fine.'); B(bk.some((k) => k.aw) ? 'Mine say the same. They always say they’re fine.' : 'They always say they’re fine.'); }
+      else if (gk.length && ka >= 20) { A(pickOne(['Had the grandkids all weekend. I’m worn out.', P(gk[0]).fn + ' lost a tooth. Called me first.', 'The grandkids ate everything in the house.'], 21)); B(bk.length ? pickOne(['Best kind of tired.', 'That’s what grandkids are for.'], 22) : 'I bet you loved every minute.'); }
+      else if (ka < 18) { A(kid.fn + '’s ' + ka + ' now. I don’t know where it went.'); B(bk.some((k) => ageAt(k) >= 13 && ageAt(k) < 18) ? opt(['Mine too. Blink and they’re driving.', 'Enjoy it. Mine won’t talk to me.'], b.id, a.id, seed) : bk.length ? 'Mine too. It goes so fast.' : 'Enjoy it. Everybody says it goes fast.'); }
+      else if (here(kid)) { A(pickOne([kid.fn + ' stopped by Sunday. Fixed my screen door.', kid.fn + ' brought supper over. Wouldn’t let me pay for a thing.', 'I don’t see ' + kid.fn + ' as much as I’d like. Busy.'], 21)); B(bk.length ? pickOne(['You raised a good one. Mine don’t fix anything.', 'Mine are the same. Always busy.'], 22) : 'You raised a good one.'); }
+      else { A(kid.fn + ' is doing well, I hear.'); B('That’s all you can ask.'); }
+      return out;
+    }
+    // 6. weather, the team, the season, and the place they're in
+    const team = T.team[c.y];
     out.topic = 'Small talk';
     if (wx.wet >= 3 && ST.remembers(b, 'flood') >= 0) { A('Creek’s getting high.'); B('Don’t say that to anybody on Creek Rd.'); }
-    else if ((c.m === 8 || c.m === 9 || c.m === 10) && team && team.g) { A('Team’s ' + team.w + ' and ' + team.l + '.'); B(team.w > team.l ? 'Might be the year.' : 'There’s always next year. There’s always been next year.'); }
-    else if (wx.k === 'snow') { A('Supposed to keep snowing through Thursday.'); B('I’ve got the shovel by the door.'); }
-    else if (wx.hi > 88) { A('Hot enough for you?'); B('You ask me that every July.'); }
-    else if (c.m === 7 && c.d < 15) { A('You entering anything at the fair?'); B(b.t[TR.soc] > 55 ? 'Same pie as always. It’s the crust.' : 'I just go for the tractor pull.'); }
+    else if (fall && team && team.g && ST.hash(a.id, b.id, day) < 0.5) { A('Team’s ' + team.w + ' and ' + team.l + '.'); B(team.w > team.l ? 'Might be the year.' : 'There’s always next year. There’s always been next year.'); }
+    else if (wx.k === 'snow' && ST.hash(a.id, b.id, day) < 0.5) { A(pickOne(['Supposed to keep snowing through ' + ST.DOW[(c.dow + 2) % 7] + '.', 'More snow.', 'Roads are bad out by the county line.'], 17)); B(pickOne(['I’ve got the shovel by the door.', 'Then I’m not going anywhere.', 'Plow hasn’t been down our street yet.'], 18)); }
+    else if (wx.hi > 88 && ST.hash(a.id, b.id, day) < 0.5) { A('Hot enough for you?'); B('You ask me that every summer.'); }
+    else if (c.m === 7 && c.d < 15 && ST.hash(a.id, b.id, day) < 0.5) { A('You entering anything at the fair?'); B(b.t[TR.soc] > 55 ? 'Same pie as always. It’s the crust.' : 'I just go for the tractor pull.'); }
     else {
-      const here2 = ST.snapshot(now).where[a.id], pk = here2 && here2.pl >= 0 ? T.L[here2.pl].k : '', i = Math.floor(ST.hash(a.id, b.id, seed) * 4);
-      const sets = { bar: [['Another?', 'One more. Then I mean it.'], ['You’re quiet tonight.', 'Long week.'], ['Whose truck is that out front?', 'New fella. Works over in ' + D.RIVALS[2] + '.'], ['They ever fix the jukebox?', 'It only plays the one song. I’ve made my peace with it.']],
-        diner: [['Pie’s good today.', 'Pie’s good every day. That’s the trouble.'], ['You’re in my seat.', 'It’s been my seat for an hour.'], ['Coffee’s fresh.', 'That’d be a first.'], ['What’s the special?', 'Same as Tuesday. It’s always the same as Tuesday.']],
-        church: [['Good sermon.', 'Long sermon.'], ['Didn’t see you last week.', 'The Lord knows where I was.'], ['Who’s bringing what to the potluck?', 'Not another green bean casserole. I’m begging you.'], ['Nice to see the pews full.', 'It’s the cold. Nowhere else is heated.']],
-        grocery: [['Prices are up again.', 'Everything’s up but my paycheck.'], ['They’re out of the good bread.', 'They’re always out of the good bread.'], ['Is that all you’re getting?', 'It’s all I came in for. I’ll leave with nine things.'], ['How’s your mother?', 'Stubborn. So, fine.']],
-        mill: [['Line two’s down again.', 'Line two is always down again.'], ['You pulling a double?', 'If they’re paying, I’m staying.'], ['What’d you bring for lunch?', 'Same as yesterday. Same as tomorrow.'], ['You hear anything from the office?', 'They don’t tell us anything. You know that.']],
-        school: [['Did you do the reading?', 'There was reading?'], ['Is it Friday yet?', 'It’s Tuesday.'], ['Cafeteria’s got the square pizza today.', 'Best day of the week.'], ['Coach is in a mood.', 'Coach was born in a mood.']] };
-      const set = sets[pk] || [['Quiet today.', 'Quiet’s fine by me.'], ['You see they finally fixed that pothole on Elm?', 'About time.'], ['Corn’s looking good this year.', 'We’ll see. It always looks good in June.'], ['Did you get your leaves up?', 'I’m letting the wind handle it.']];
-      flat = true; A(set[i][0]); B(set[i][1]);
+      const dl = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'][c.dow];
+      const sets = {
+        bar: [['Another?', 'One more. Then I mean it.'], ['You’re quiet ' + tod + '.', 'Long week.'], ['Whose truck is that out front?', 'New fella. Works over in ' + D.RIVALS[2] + '.'], ['They ever fix the jukebox?', 'It only plays the one song. I’ve made my peace with it.'], ['Who’s winning?', 'Not us.'],
+          ['Little early for you, isn’t it?', 'It’s five o’clock somewhere.', hr < 17], ['Busy ' + tod + '.', 'Payday.', c.d <= 2 || c.d === 15 || c.d === 16], ['You driving?', 'I’m walking. I learned.']],
+        diner: [['Pie’s good today.', 'Pie’s good every day. That’s the trouble.', hr >= 11], ['You’re in my seat.', 'It’s been my seat for an hour.'], ['Coffee’s fresh.', 'That’d be a first.'], ['What’s the special?', 'Same as last ' + dl + '. It’s always the same as last ' + dl + '.'],
+          ['Morning.', 'Is it? I haven’t had my coffee.', hr < 11], ['You want the rest of my toast?', 'I thought you’d never ask.', hr < 11], ['They still do the meatloaf on Thursdays?', 'Thursdays and whenever there’s leftovers.'], ['Who’s paying today?', 'You. I paid last time.'], ['Pass the ketchup?', 'Say please.']],
+        cafe: [['The usual?', 'You know me too well.'], ['You’re up early.', 'Never really went to sleep.', hr < 9], ['Did you try the pumpkin thing?', 'Once. That was enough.', fall], ['Iced? In this weather?', 'I like what I like.', winter], ['Is that seat taken?', 'It is now.'], ['They raised the price again.', 'Still cheaper than Milford.']],
+        church: [['Good sermon.', 'Long sermon.', c.dow === 0], ['Didn’t see you last week.', 'The Lord knows where I was.', c.dow === 0], ['Who’s bringing what to the potluck?', 'Not another green bean casserole. I’m begging you.'], ['Nice to see the pews full.', 'It’s the cold. Nowhere else is heated.', winter && c.dow === 0],
+          ['Good of you to come out on a Wednesday.', 'Somebody has to fill the pews.', c.dow === 3], ['Choir sounded nice.', 'They’ve been practicing. You can tell.', c.dow === 0], ['Are you helping with the bake sale?', 'I’m helping eat it.']],
+        grocery: [['Prices are up again.', 'Everything’s up but my paycheck.'], ['They’re out of the good bread.', 'They’re always out of the good bread.'], ['Is that all you’re getting?', 'It’s all I came in for. I’ll leave with nine things.'], ['How’s your mother?', 'Stubborn. So, fine.', !!momOf(b)],
+          ['Strawberries are in.', 'About time. I’ve been waiting since April.', c.m === 4 || c.m === 5], ['They moved the coffee again.', 'Every time I learn where it is.'], ['Making the casserole for Sunday?', 'Same one as always. Nobody’s complained yet.'], ['Turkeys are on sale.', 'I already bought two. Don’t tell anybody.', c.m === 10]],
+        mill: [['Line two’s down again.', 'Line two is always down again.'], ['You pulling a double?', 'If they’re paying, I’m staying.'], ['What’d you bring for lunch?', 'Same as yesterday. Same as tomorrow.', hr >= 10 && hr < 14], ['You hear anything from the office?', 'They don’t tell us anything. You know that.'],
+          ['Hot one on the floor today.', 'Drink water. I mean it.', summer], ['Cold in here.', 'Keep moving. That’s the only heat they give us.', winter], ['Is it Friday yet?', 'It’s ' + dl + '.', c.dow >= 1 && c.dow <= 4], ['Friday. Finally.', 'Don’t say it too loud. They’ll find us overtime.', c.dow === 5]],
+        school: [['Did you do the reading?', 'There was reading?', schoolDay], ['Is it Friday yet?', 'It’s ' + dl + '.', schoolDay && c.dow <= 4], ['Friday. Finally.', 'Don’t say it too loud.', schoolDay && c.dow === 5], ['Cafeteria’s got the square pizza today.', 'Best day of the week.', schoolDay && hr < 13], ['Coach is in a mood.', 'Coach was born in a mood.'],
+          ['Copier’s jammed again.', 'It was born jammed.'], ['Did you study?', 'Define study.', schoolDay], ['Are you going to the game?', 'Everybody’s going to the game.', fall && c.dow <= 5]],
+        park: [['Nice day for it.', 'Can’t waste a day like this.', wx.k === 'clear' && !winter], ['Those swings still squeak.', 'They’ve squeaked since I was a kid.'], ['Is that your dog?', 'He thinks I’m his person.'], ['Look at the ducks.', 'Somebody’s been feeding them bread again.']],
+        alley: [['You still bowling Thursdays?', 'Every Thursday. My average says I shouldn’t.'], ['Lane three’s cursed.', 'Lane three’s fine. You’re cursed.'], ['Who keeps score?', 'Not you. Not after last time.'], ['Shoes are still wet.', 'Don’t ask why.']],
+        hardware: [['You find what you need?', 'I found three things I didn’t.'], ['They still sell the good washers?', 'Back by the paint.'], ['Project?', 'There’s always a project.'], ['That the right size?', 'It will be.']],
+        salon: [['Just a trim?', 'That’s what I said last time.'], ['You hear anything good?', 'I hear everything. I just don’t repeat it.'], ['New color?', 'Don’t say anything. I know.']],
+        library: [['Shh.', 'You shh.'], ['Did you bring that book back?', 'I’m still on the second chapter.'], ['They got the new one in?', 'There’s a waiting list. Four people.']]
+      };
+      const gen = [['Quiet ' + (hr >= 17 ? 'tonight' : 'today') + '.', 'Quiet’s fine by me.'], ['You see they finally fixed that pothole on Elm?', 'About time.'], ['Corn’s looking good this year.', 'We’ll see. It always looks good in June.', c.m === 5 || c.m === 6], ['Corn’s about ready.', 'Rain held off just long enough.', c.m === 7 || c.m === 8],
+        ['Did you get your leaves up?', 'I’m letting the wind handle it.', c.m === 9 || c.m === 10], ['Cold enough for you?', 'My knees told me last night.', wx.hi < 35], ['Smells like rain.', 'We could use it.', c.m >= 4 && c.m <= 8 && wx.k !== 'rain' && wx.k !== 'storm'], ['Some rain, huh?', 'Ditches are full out on the county road.', wx.k === 'rain' || wx.k === 'storm'],
+        ['Did you see the sky this morning?', 'Pink all the way to Milford.', hr < 12 && wx.k === 'clear'], ['Garden coming along?', 'The rabbits think so.', c.m >= 4 && c.m <= 7], ['You ready for Christmas?', 'I haven’t even started.', c.m === 11 && c.d < 25], ['Happy New Year.', 'Same to you. I already broke my resolution.', c.m === 0 && c.d < 10],
+        ['Fireworks this year?', 'If the council paid for them.', c.m === 5 || (c.m === 6 && c.d < 5)], ['Days are getting short.', 'Dark by five. I hate it.', c.m === 10 || c.m === 11], ['Days are getting longer.', 'You can feel it.', c.m >= 1 && c.m <= 3], ['How’s the family?', 'Everybody’s healthy. That’s all I ask.'],
+        ['Gas went up again.', 'Everything did.'], ['Busy day?', 'Busy enough.', hr < 18], ['You look like you need a nap.', 'I need a week.'], ['Is it ' + dl + ' already?', 'All day.'], ['Long time no see.', 'I’ve been around. You just weren’t looking.'],
+        ['You still driving that old truck?', 'Till the wheels come off.'], ['How’s the back?', 'Still attached.'], ['You hear the Milford plant’s hiring?', 'I heard it’s laying off. Depends who you ask.'], ['Your yard looks good.', 'It’s the only thing I’m good at.', c.m >= 4 && c.m <= 8],
+        ['Did you get that roof fixed?', 'Half of it.'], ['They’re paving Elm again.', 'They paved it last year.'], ['Cold coffee and good company.', 'One out of two.', hr < 12], ['You’re looking well.', 'I’m looking old. Thanks anyway.'],
+        ['Furnace holding up?', 'Knock on wood.', winter], ['Did you see the ice on the creek?', 'Thick enough to walk on. Don’t.', winter && wx.hi < 32], ['Did the power go out at your place?', 'For an hour. Felt like a day.', wx.k === 'storm' || wx.k === 'snow'], ['Your kids home for Christmas?', 'Most of them. That’s enough.', c.m === 11 && c.d > 10],
+        ['Groundhog saw his shadow, I hear.', 'He always does.', c.m === 1 && c.d < 8], ['Mud season.', 'Wipe your feet.', c.m === 2 || c.m === 3], ['Fair’s coming up.', 'Already?', c.m === 6 || c.m === 7]];
+      const x = choose(sets[pk] ? sets[pk].concat(ST.hash(a.id, b.id, day) < 0.3 ? gen : []) : gen, 19);
+      flat = true; A(x[0]); B(x[1]);
     }
     if (first) ST.bump(a, b, 1, 0);
     return out;
@@ -496,10 +638,11 @@
     const sky = { rain: 'rainy', snow: 'snowy', storm: 'stormy', fog: 'foggy', cloud: 'gray', clear: 'clear' }[w.k];
     const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
     let out = temp + ', ' + sky + ' ' + DAYS[c.dow] + ' in ' + T.name + '.';
-    const evs = T.E.filter((e) => e.d === now.day && ST.visible(e, now));
+    // Secrets stay out of the town's paragraph: it is what anyone could tell you about today.
+    const evs = T.E.filter((e) => e.d === now.day && ST.visible(e, now) && !ST.isSecret(e));
     const score = (e) => e.m * 2 + (e.w.some((id) => fol.indexOf(id) >= 0) ? 5 : 0) + (e.k === 'moment' ? 0 : 1) + e.h / 100;
     const big = evs.filter((e) => e.m >= 2 || e.w.some((id) => fol.indexOf(id) >= 0)).sort((a, b) => score(b) - score(a)).slice(0, 3);
-    const small = evs.filter((e) => big.indexOf(e) < 0 && (e.k === 'moment' || e.k === 'game' || e.k === 'pet')).sort((a, b) => b.h - a.h).slice(0, big.length ? 1 : 2);
+    const small = evs.filter((e) => big.indexOf(e) < 0 && (e.k === 'moment' || (e.k === 'game' && !ST.dupe(e)) || e.k === 'rivalry' || e.k === 'pet')).sort((a, b) => b.h - a.h).slice(0, big.length ? 1 : 2);
     const told = big.concat(small);
     if (!told.length) return { text: out + ' ' + (now.hour < 9 ? 'The town is just waking up.' : now.hour >= 21 ? 'Nothing worth telling happened. Some days are like that.' : 'Nothing worth telling yet.'), n: 0, more: 0 };
     told.forEach((e) => { out += ' ' + ST.text(e, F); });
@@ -508,23 +651,24 @@
   // ---- how two people came to be what they are to each other. Lines may point at the event behind them.
   ST.tieStory = (a, b, now, F) => {
     F = F || PLAIN; const T = ST.T, lines = [], lab = ST.relLabel(a, b), kind = ST.relKind(lab), r = a.r[b.id], rb = b.r[a.id], A = a.fn, B = b.fn, himB = him(b);
-    const add = (t, ev) => lines.push({ t: t, ev: ev != null && ev > 0 && T.ei[ev] ? ev : -1 });
+    const add = (t, ev, sec) => lines.push({ t: t, ev: ev != null && ev > 0 && T.ei[ev] ? ev : -1, sec: sec ? 1 : 0 });
     const yrs = (d) => Math.max(1, Math.round((now.day - d) / 365));
+    const gone = !!(a.d || b.d);
     if (lab === 'Feud') {
       const f = T.ei[r[4]];
-      add(A + ' and ' + B + ' haven’t spoken since ' + (f ? ST.year(f.d) : 'years back') + '.', r[4]);
+      add(A + ' and ' + B + (gone ? ' never spoke again after ' : ' haven’t spoken since ') + (f ? ST.year(f.d) : 'years back') + '.', r[4]);
       const cs = f ? ST.chain(f, 3) : [];
       if (cs.length) add('It started with this: ' + ST.text(cs[0].e, F), cs[0].e.i);
       if (cs.length > 1) add('And behind that: ' + ST.text(cs[cs.length - 1].e, F), cs[cs.length - 1].e.i);
     } else if (lab === 'Husband' || lab === 'Wife') add(B + ' is ' + A + '’s ' + lab.toLowerCase() + '.' + (a.ms && a.sp === b.id ? ' Married ' + yrs(a.ms) + (yrs(a.ms) === 1 ? ' year.' : ' years.') : ''));
     else if (kind === 'family' || kind === 'love') add(B + ' is ' + A + '’s ' + lab.toLowerCase() + '.' + (a.dt === b.id && a.dts ? ' Together ' + yrs(a.dts) + (yrs(a.dts) === 1 ? ' year.' : ' years.') : ''));
-    else if (lab === 'Close friend') add(B + ' is one of ' + A + '’s closest friends.');
-    else if (lab === 'Friend') add(A + ' counts ' + B + ' as a friend.');
+    else if (lab === 'Close friend') add(B + (gone ? ' was' : ' is') + ' one of ' + A + '’s closest friends.');
+    else if (lab === 'Friend') add(A + (gone ? ' counted ' : ' counts ') + B + ' as a friend.');
     else if (lab === 'Boss') add(B + ' is ' + A + '’s boss at ' + ST.plName(T.L[a.job.pl]) + '.');
     else if (lab === 'Coworker') add('They work together at ' + ST.plName(T.L[a.job.pl]) + '.');
-    else if (lab === 'Can’t stand') add(A + ' can’t stand ' + B + '.');
-    else if (lab === 'Dislikes') add(A + ' doesn’t care for ' + B + '.');
-    else add('They know each other to say hello.');
+    else if (lab === 'Can’t stand') add(A + (gone ? ' couldn’t stand ' : ' can’t stand ') + B + '.');
+    else if (lab === 'Dislikes') add(A + (gone ? ' didn’t care for ' : ' doesn’t care for ') + B + '.');
+    else add(gone ? 'They knew each other to say hello.' : 'They know each other to say hello.');
     if (r && !ST.kin(a, b) && now.day - r[2] > 400) add('They’ve known each other since ' + ST.year(r[2]) + '.');
     const ha = HH(a), hb = HH(b);
     if (ha && hb && ha !== hb && T.L[ha.pl] && T.L[hb.pl] && T.L[ha.pl].st === T.L[hb.pl].st && T.L[ha.pl].k === 'home') add('They live on the same street, ' + T.L[ha.pl].st + '.');
@@ -534,7 +678,7 @@
     if (gb != null && gb !== ga && T.ei[gb] && !said(gb)) add(B + ' holds this against ' + A + ': ' + ST.text(T.ei[gb], F), gb);
     const av = r ? r[0] : 0, bv = rb ? rb[0] : 0;
     if (!a.d && !b.d && lab !== 'Feud') { if (av - bv > 32) add(A + ' thinks more of ' + B + ' than ' + B + ' does of ' + A + '.'); else if (bv - av > 32) add(B + ' thinks more of ' + A + ' than ' + A + ' does of ' + B + '.'); }
-    if (r && r[1] < -30 && lab !== 'Feud') add(A + ' doesn’t trust ' + himB + '.');
+    if (r && r[1] < -30 && lab !== 'Feud') add(A + (gone ? ' didn’t trust ' : ' doesn’t trust ') + himB + '.');
     ST.knows(a).forEach((k) => { if (!k.own && k.r.v[k.ver].w.indexOf(b.id) >= 0) add(A + ' has heard that ' + ST.rumorText(k.r, k.ver, F).replace(/^The /, 'the ') + '.' + (k.wrong ? (k.r.x && k.r.x.unproven ? ' Nobody has proved it.' : ' It isn’t true.') : ' It’s true.'), k.r.ev); });
     if (b.d) add(B + ' died in ' + ST.year(b.d) + '.' + ((a.mem || []).some((m) => m[0] === b.dEv) ? ' ' + A + ' still carries it.' : ''), b.dEv);
     else if (b.aw) add(B + ' no longer lives in town.', b.awEv);
@@ -545,9 +689,15 @@
 
   // ---- the newspaper
   ST.headline = (e) => ST.text(e).replace(/\.$/, '').replace(/\. .*$/, '');
-  ST.news = (from, to, now, min) => ST.T.E.filter((e) => e.d >= from && e.d <= to && e.m >= (min || 2) && ST.visible(e, now) && !ST.isSecret(e) && ['funeral', 'moment', 'argue', 'favor', 'help', 'told'].indexOf(e.k) < 0).sort((a, b) => b.m - a.m || b.d - a.d || b.h - a.h);
+  // What a small-town paper would print: no secrets, and nothing that is a family's private business
+  // (a loan paid back, a promise broken at home, someone dropped from a card game).
+  const PRIVATE = { funeral: 1, moment: 1, argue: 1, favor: 1, help: 1, told: 1, dropped: 1, loan: 1, repaid: 1, unpaid: 1, heirloom: 1, soldtruck: 1, fading: 1, low: 1, confront: 1, stayed: 1, slander: 1 };
+  // Towns saved before build 5 wrote the Milford game twice: as a game, and again as the rivalry. The game is the copy.
+  ST.dupe = (e) => e.k === 'game' && !!ST.T.ei[e.i + 1] && ST.T.ei[e.i + 1].k === 'rivalry' && ST.T.ei[e.i + 1].d === e.d;
+  ST.printable = (e) => !ST.isSecret(e) && !ST.dupe(e) && !PRIVATE[e.k] && !(e.k === 'brokeword' && e.x.pk !== 'vote');
+  ST.news = (from, to, now, min) => ST.T.E.filter((e) => e.d >= from && e.d <= to && e.m >= (min || 2) && ST.visible(e, now) && ST.printable(e)).sort((a, b) => b.m - a.m || b.d - a.d || b.h - a.h);
   // Something from this date in an earlier year; failing that, from this week, and then it says so.
-  ST.onThisDay = (now) => { const c = ST.ymd(now.day), dist = (e) => Math.abs(ST.ymd(e.d).d - c.d); return ST.T.E.filter((e) => { if (e.m < 3 || e.d > now.day - 300 || ST.isSecret(e)) return false; const x = ST.ymd(e.d); return x.m === c.m && Math.abs(x.d - c.d) <= 3; }).sort((a, b) => dist(a) - dist(b) || b.m - a.m || b.d - a.d)[0] || null; };
+  ST.onThisDay = (now) => { const c = ST.ymd(now.day), dist = (e) => Math.abs(ST.ymd(e.d).d - c.d); return ST.T.E.filter((e) => { if (e.m < 3 || e.d > now.day - 300 || !ST.printable(e)) return false; const x = ST.ymd(e.d); return x.m === c.m && Math.abs(x.d - c.d) <= 3; }).sort((a, b) => dist(a) - dist(b) || b.m - a.m || b.d - a.d)[0] || null; };
 
   // ---- finding things
   ST.search = (q, now) => {
@@ -559,7 +709,7 @@
     for (let i = T.E.length - 1; i >= 0 && out.events.length < 60; i--) { const e = T.E[i]; if (e.m < 2 || !ST.visible(e, now)) continue; const t = (ST.text(e) + ' ' + ST.year(e.d) + ' ' + ST.CATS[ST.cat(e)][0]).toLowerCase(); if (words.every((w) => t.indexOf(w) >= 0)) out.events.push(e); }
     return out;
   };
-  ST.lifeOf = (p, now) => ST.T.E.filter((e) => e.m >= 1 && (e.w.indexOf(p.id) >= 0 || (e.x && (e.x.val === p.id || e.x.dead === p.id))) && ST.visible(e, now)).sort((a, b) => b.d - a.d || b.h - a.h);
+  ST.lifeOf = (p, now) => ST.T.E.filter((e) => e.m >= 1 && !ST.dupe(e) && (e.w.indexOf(p.id) >= 0 || (e.x && (e.x.val === p.id || e.x.dead === p.id))) && ST.visible(e, now)).sort((a, b) => b.d - a.d || b.h - a.h);
   ST.records = () => {
     const T = ST.T, out = [], dead = T.P.filter((p) => p.d && p.bur), all = T.P;
     const oldest = dead.concat(T.live.map(P)).sort((a, b) => ST.age(b) - ST.age(a))[0]; if (oldest) out.push(['Oldest ever', oldest.fn + ' ' + oldest.ln + ', ' + ST.age(oldest), oldest.id]);
