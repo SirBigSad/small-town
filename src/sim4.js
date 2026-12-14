@@ -70,7 +70,7 @@
   function seedHH(h) {
     const T = ST.T, y = ST.C.y;
     h.truck = h.sav > -3000 || ch(0.6) ? { mk: pick(D.TRUCKS), y: y - ri(12), c: 45 + ri(50) } : null;
-    h.hl = []; if (ch(0.4) && h.m.length) h.hl.push({ n: pick(D.HEIR), by: -1, d: ST.C.day });
+    h.hl = h.hl || []; if (ch(0.4) && h.m.length) h.hl.push({ n: pick(D.HEIR), by: -1, d: ST.C.day });
   }
   X.hasCond = (p, k) => !!(p.hc && p.hc.some((c) => c[0] === k));
   X.risk = (p) => { if (!p.hc || !p.hc.length) return 1; let m = 1; p.hc.forEach((c) => { m += c[0] === 'heart' ? 0.6 : c[0] === 'lungs' ? 0.4 : c[0] === 'sugar' ? 0.2 : c[0] === 'bp' ? 0.15 : c[0] === 'mem' && c[2] >= 3 ? 0.6 : 0; }); return m; };
@@ -175,7 +175,7 @@
       p.low = C.day + 140 + ri(350); p.why.low = ev('low', [p.id], { m: 2, x: { s: 1 }, c: [why(p, 'grief'), why(p, 'jobless'), why(p, 'divorce')], f: -2 });
     }
     const m = hc.length ? hc.find((c) => c[0] === 'mem') : null;
-    if (m) { m[2] = m[2] || 1; if (m[2] < 3 && C.day - m[1] > m[2] * 520) { m[2]++; if (m[2] === 2) wander(p); else { const h = HH(p), k = p.kids.map(P).filter((c) => here(c) && HH(c) && c.hh !== p.hh)[0]; if (h && k && h.m.every((id) => age(P(id)) > 70)) { const kh = HH(k); h.m.slice().map(P).forEach((x) => { ST.joinHH(x, kh); }); ev('movedin', [p.id, k.id], { m: 2, p: kh.pl, x: { from: -1 } }); kh.ten += 10; } } } }
+    if (m) { m[2] = m[2] || 1; if (m[2] < 3 && C.day - m[1] > m[2] * 520) { m[2]++; if (m[2] === 2) wander(p); else { const h = HH(p), k = p.kids.map(P).filter((c) => here(c) && HH(c) && c.hh !== p.hh)[0]; if (h && k && h.m.every((id) => age(P(id)) > 70)) { const kh = HH(k); ST.moveInWith(h, kh, p, k, [ST.remembers(p, 'fading')]); kh.ten += 10; } } } }
   }
   function family(p, a) {
     const C = ST.C, kids = p.kids;
@@ -194,18 +194,20 @@
     p.will = { m: main.id, c: ks.filter((k) => k !== main && (ST.aff(p, k) < -15 || (p.r[k.id] && p.r[k.id][4]))).map((k) => k.id), d: ST.C.day };
   };
   // The last parent is gone: who gets the house, the money, and the things that mattered. Returns true if a will decided it.
-  X.settle = (p, h, e) => {
+  // guest: they died living in a son's or daughter's house, so only the things they brought with them are theirs to leave.
+  X.settle = (p, h, e, guest) => {
     const T = ST.T, w = p.will; if (!w) return false;
     const ks = p.kids.map(P).filter((k) => !k.d), main = P(w.m); if (!main || main.d) return false;
-    const pl = h.pl >= 0 ? T.L[h.pl] : null, owned = h.own && pl && pl.k === 'home', cut = w.c.map(P).filter((k) => k && !k.d);
+    const pl = !guest && h.pl >= 0 ? T.L[h.pl] : null, owned = !guest && h.own && pl && pl.k === 'home', cut = w.c.map(P).filter((k) => k && !k.d);
     const rest = ks.filter((k) => k !== main && cut.indexOf(k) < 0 && here(k) && HH(k));
-    if (h.sav > 0) { const mh = here(main) ? HH(main) : null; if (mh) mh.sav += Math.round(h.sav * (rest.length ? 0.6 : 1)); rest.forEach((k) => { HH(k).sav += Math.round(h.sav * 0.4 / rest.length); }); }
-    const things = (h.hl || []).slice(); let moved = false;
-    ST.dissolve(h);
+    if (!guest && h.sav > 0) { const mh = here(main) ? HH(main) : null; if (mh) mh.sav += Math.round(h.sav * (rest.length ? 0.6 : 1)); rest.forEach((k) => { HH(k).sav += Math.round(h.sav * 0.4 / rest.length); }); }
+    const things = guest ? (h.hl || []).filter((t) => t.of === p.id) : (h.hl || []).slice(); let moved = false, sold = false;
+    if (guest) h.hl = h.hl.filter((t) => things.indexOf(t) < 0); else ST.dissolve(h);
     if (owned && here(main) && HH(main)) { const mh = HH(main); if (!mh.own && age(main) >= 20) { ST.settle(mh, pl); mh.own = 1; pl.own = mh.i; moved = true; } else mh.sav += Math.round(X.value(pl) * 0.5); }
-    if (things.length && here(main) && HH(main)) { const mh = HH(main); mh.hl = (mh.hl || []).concat(things.map((t) => ({ n: t.n, by: t.by, d: t.d, from: p.id }))); }
+    else if (owned) sold = true; // the heir lives away and sells it; it stands empty until someone buys it
+    if (things.length) { const keep = here(main) && HH(main) ? HH(main) : guest ? h : null; if (keep) keep.hl = (keep.hl || []).concat(things.map((t) => ({ n: t.n, by: t.by, d: t.d, from: p.id }))); }
     if (ks.length > 1 || cut.length) {
-      const we = ev('will', [p.id, main.id].concat(cut.map((k) => k.id)), { m: cut.length ? 3 : 2, c: [e], p: pl ? pl.i : undefined, x: { cut: cut.length, house: owned ? 1 : 0, moved: moved ? 1 : 0, thing: things.length ? things[0].n : '' }, f: -1 });
+      const we = ev('will', [p.id, main.id].concat(cut.map((k) => k.id)), { m: cut.length ? 3 : 2, c: [e], p: pl ? pl.i : undefined, x: { cut: cut.length, house: owned ? 1 : 0, moved: moved ? 1 : 0, sold: sold ? 1 : 0, thing: things.length ? things[0].n : '' }, f: -1 });
       cut.forEach((k) => { ST.bump1(k, main, -35, -30); k.why['grudge' + main.id] = we; ST.mem(k, we, -3); });
       rest.forEach((k) => { if (k.t[TR.amb] > 58) { ST.bump1(k, main, -12, -8); } });
       const sore = rest.filter((k) => things.length && k.t[TR.trad] > 50)[0];
