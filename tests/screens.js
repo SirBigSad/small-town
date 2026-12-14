@@ -82,6 +82,15 @@ if (ST.pack() !== before) { fails++; console.log('FAIL drawing the new screens c
 live.forEach((p) => { ST.whyOf(p); }); const cu = ST.comingUp(now(), 92); if (!cu.length) { fails++; console.log('FAIL nothing coming up in three months'); }
 T.P.filter((p) => p.d && p.dEv).forEach((p) => { const o = ST.obit(p); if (BAD.test(o)) { fails++; console.log('FAIL obituary shows:', o); } });
 const st = ST.stories(T.day - 365, T.day, now(), 4); if (!st.length) { fails++; console.log('FAIL no stories this year'); } else st.forEach((s) => { if (BAD.test(s.title)) { fails++; console.log('FAIL story title', s.title); } });
+// Review fixes: obituaries name people as they were then; hall stories are about the hall; the rumor trail only has people here.
+{ let n = 0;
+  T.P.filter((p) => p.d && p.dEv && p.ms && p.wid0 != null && P(p.wid0)).forEach((p) => { const sp = P(p.wid0), then = sp.fn + ' ' + ST.lnAt(sp, p.dEv); if (then !== ST.full(sp) && ST.obit(p).indexOf('Married to ' + then) < 0) { n++; if (n < 3) console.log('FAIL obituary names', ST.full(sp), 'not', then, 'for', ST.full(p)); } }); fails += n; }
+for (let y = ST.ymd(T.day).y - 20; y <= ST.ymd(T.day).y; y++) ST.stories(ST.dnum(y, 0, 1), ST.dnum(y, 11, 31), now(), 3).forEach((s) => {
+  if (/fight at the hall/.test(s.title) && !s.steps.some((e) => /^(vote|seat|mayor|announce|election|budget|cuts)$/.test(e.k))) { fails++; console.log('FAIL hall story with no hall in it:', s.title); } });
+T.R.filter((r) => !r.dead).forEach((r) => { const tr = ST.trail(r), all = tr.vers.reduce((a, x) => a.concat(x.who), []);
+  if (all.some((w) => !ST.here(P(w.id)))) { fails++; console.log('FAIL rumor trail lists someone who left, rumor', r.i); }
+  if (all.length !== tr.n) { fails++; console.log('FAIL rumor trail counts', all.length, 'but Know it says', tr.n); }
+  tr.waiting.forEach((id) => { if (!/^(Husband|Wife|Father|Mother|Son|Daughter)$/.test(ST.relLabel(P(tr.of[id]), P(id)))) { fails++; console.log('FAIL waiting chip', ST.relLabel(P(tr.of[id]), P(id))); } }); });
 T.G.filter((g) => !g.gone).forEach((g) => draw('group ' + g.k, () => UI.group(A), () => { V.arg = g.i; }));
 T.cases.slice(-10).forEach((c) => draw('case ' + c.i, () => UI.case(A), () => { V.arg = c.i; }));
 ['Dunn', 'flood', 'mill 19', 'teacher', 'xq'].forEach((q) => { draw('search ' + q, () => UI.search(A), () => { V.q = q; }); draw('search results ' + q, () => UI.searchResults(A)); });

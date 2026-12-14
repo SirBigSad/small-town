@@ -269,20 +269,21 @@
     h += '<div class="stats">' + [['Know it', tr.n], ['Versions', tr.vers.filter((x) => x.who.length).length], ['Haven’t heard', tr.waiting.length]].map((x) => '<div class="stat"><span class="lbl">' + x[0] + '</span><span class="big">' + x[1] + '</span></div>').join('') + '</div>';
     h += r.pub ? '<div class="note">Common knowledge now. The whole town has heard some version of it.</div>' : '<div class="note">' + svg('lock', 16) + ' Still a secret from most of the town. ' + secret + '</div>';
     if (e && ST.visible(e, now)) h += shead('What really happened') + '<div class="card tight">' + erow(e, now, true) + '</div>';
+    h += '<p class="hint">Nobody wrote down who told whom. This is the likeliest way it went, from who is closest to whom.</p>';
     tr.vers.forEach((x) => {
       if (!x.who.length && x.i > 0) return;
       const by = x.v.by >= 0 && P(x.v.by) ? P(x.v.by) : null;
       h += shead(x.i === 0 ? 'The true story · ' + x.who.length : 'A wrong story' + (by ? ', started by ' + esc(ST.full(by)) : '') + ' · ' + x.who.length);
-      h += '<div class="card"><div class="ctitle">“' + esc(ST.rumorText(r, x.i)) + '”</div>' + (x.i > 0 ? '<span class="tag bad">Not true</span>' : '<span class="tag ok">True</span>') + '<div class="list" style="padding:0">' + x.who.slice(0, 16).map((w) => prow(P(w.id), w.own ? 'It’s about ' + him(P(w.id)) : w.from >= 0 ? '“I heard it from ' + P(w.from).fn + '.”' : 'Knew it from the start')).join('') + '</div>' + (x.who.length > 16 ? '<p class="hint">And ' + (x.who.length - 16) + ' more.</p>' : '') + '</div>';
+      h += '<div class="card"><div class="ctitle">“' + esc(ST.rumorText(r, x.i)) + '”</div>' + (x.i > 0 ? '<span class="tag bad">Not true</span>' : '<span class="tag ok">True</span>') + '<div class="list" style="padding:0">' + x.who.slice(0, 16).map((w) => prow(P(w.id), w.own ? (r.ab.indexOf(w.id) >= 0 ? 'It’s about ' + him(P(w.id)) : 'Started this version') : w.from >= 0 ? '“I heard it from ' + P(w.from).fn + '.”' : 'Among the first to hear')).join('') + '</div>' + (x.who.length > 16 ? '<p class="hint">And ' + (x.who.length - 16) + ' more.</p>' : '') + '</div>';
     });
-    if (tr.waiting.length) h += shead('Who hasn’t heard yet') + '<div class="fchips scrollx">' + tr.waiting.slice(0, 12).map((id) => pchip(P(id), ST.relLabel(P(r.ab[0]), P(id)) + ' of ' + P(r.ab[0]).fn)).join('') + '</div>';
+    if (tr.waiting.length) h += shead('Who hasn’t heard yet') + '<div class="fchips scrollx">' + tr.waiting.slice(0, 12).map((id) => pchip(P(id), ST.relLabel(P(tr.of[id]), P(id)) + ' of ' + P(tr.of[id]).fn)).join('') + '</div>';
     return h;
   };
 
   // ---------- everything only you know ----------
   UI.secrets = (A) => {
     const T = ST.T, now = A.now(), s = ST.secrets(now), cap0 = A.V.more || 30;
-    let h = head('More · only you know', 'Everything only you know') + '<p class="hint">Nobody in town can see this page. What is hidden, who else knows, and who it would hurt.</p>';
+    let h = head('More · only you know', 'Only you know') + '<p class="hint">Nobody in town can see this page. What is hidden, who else knows, and who it would hurt.</p>';
     const total = s.rumors.length + s.loans.length + s.favs.length + s.wills.length + s.cases.length + s.babies.length + s.low.length;
     if (!total) return h + '<div class="note">No secrets right now. That never lasts.</div>';
     if (s.rumors.length) {
