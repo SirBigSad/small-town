@@ -45,7 +45,9 @@ public class MainActivity extends Activity {
     @SuppressLint({"SetJavaScriptEnabled", "AddJavascriptInterface"})
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
-        take(getIntent());
+        // Android keeps the intent that started the task, extras and all. When it re-creates the
+        // activity (after killing the process, or from Recents) that old alert must not open again.
+        if (b == null && (getIntent().getFlags() & Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) == 0) take(getIntent());
         getWindow().setStatusBarColor(BG);
         getWindow().setNavigationBarColor(BG);
         web = new WebView(this);

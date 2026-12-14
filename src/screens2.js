@@ -241,10 +241,10 @@
     h += (e.x.inn && e.x.inn.length ? kv('New on the council', e.x.inn.filter((id) => P(id)).map(nm).join(', ')) : '') + (e.x.out && e.x.out.length ? kv('Lost their seats', e.x.out.filter((id) => P(id)).map(nm).join(', ')) : '') + '</div>';
     if (!lose || win.d || lose.d) return h;
     const pr = {}; if (pw) pr[win.id] = pw; if (pl) pr[lose.id] = pl;
-    const bk = ST.backing(win, lose, pr), tip = bk.tip;
+    const bk = ST.backing(win, lose, pr), tip = bk.tip, mg = Math.abs(e.x.mv - e.x.lv);
     h += shead('Who backs whom, as the town stands now');
     h += '<div class="stats">' + [[win.fn, bk.tally[win.id]], [lose.fn, bk.tally[lose.id]], ['Could go either way', bk.close]].map((x) => '<div class="stat"><span class="lbl">' + esc(x[0]) + '</span><span class="big">' + x[1] + '</span></div>').join('') + '</div>';
-    if (tip) h += '<div class="note"><b>What tipped it.</b> Of the ' + bk.close + ' who could have gone either way, ' + tip.n + ' lean to ' + esc(P(tip.to).fn) + ' for the same reason: “' + esc(tip.why) + '”.' + (Math.abs(e.x.mv - e.x.lv) <= 6 ? ' On the night it came down to ' + Math.abs(e.x.mv - e.x.lv) + (Math.abs(e.x.mv - e.x.lv) === 1 ? ' vote.' : ' votes.') : '') + '</div>';
+    if (tip) h += '<div class="note"><b>What tipped it.</b> Of the ' + bk.close + ' who could have gone either way, ' + tip.n + ' lean to ' + esc(P(tip.to).fn) + ' for the same reason: “' + esc(tip.why) + '”.' + (mg === 0 ? ' On the night it was a dead heat.' : mg <= 6 ? ' On the night it came down to ' + mg + (mg === 1 ? ' vote.' : ' votes.') : '') + '</div>';
     return h + backList(A, bk, win, lose);
   };
   // The race while it is on: who is running, on what, and how the town leans.
@@ -458,6 +458,8 @@
 
   // What if? Two versions of the next year, worked out in the background.
   UI.whatif = (A) => {
+    // A comparison from an earlier town day (time went on, a skip, a time-lapse) no longer starts from today: start again.
+    if (A.V.wi && A.wiStale && A.wiStale()) A.V.wi = null;
     const T = ST.T, wi = A.V.wi;
     let h = head('Time · what if', 'What if?', null, true);
     if (!wi) {
@@ -527,7 +529,8 @@
   // ---------- alerts: what they are about, the morning paper, quiet hours, and what is planned ----------
   const GDESC = { life: 'Births, deaths, illness, a new home in the family.', love: 'Dating, engagements, weddings, affairs, divorces.', work: 'Jobs, layoffs, money trouble, school.', crime: 'Fights, arrests, trials, drinking.', council: 'Votes, elections, the town budget.', town: 'Something big in town that doesn’t involve your people.', mile: 'A first job, a place of their own, a grandchild, a round birthday.' };
   const realWhen = (at) => { const d = new Date(at), t = new Date(), dd = Math.round((new Date(d.getFullYear(), d.getMonth(), d.getDate()) - new Date(t.getFullYear(), t.getMonth(), t.getDate())) / 86400000); return (dd === 0 ? 'today' : dd === 1 ? 'tomorrow' : ST.DOW[d.getDay()]) + ' at ' + ST.clock(d.getHours(), d.getMinutes()); };
-  const qLabel = (q) => (q[0] < 0 ? 'None' : ST.clock(q[0]).replace(' ', '') + '–' + ST.clock(q[1]).replace(' ', ''));
+  // Short enough for five to a row on a narrow phone; the hint below gives the full times.
+  const qLabel = (q) => (q[0] < 0 ? 'None' : ((q[0] % 12) || 12) + '–' + ((q[1] % 12) || 12));
   UI.notify = (A) => {
     const S = A.S, off = S.aoff || {}, nat = typeof window !== 'undefined' && window.Native && window.Native.schedule, blocked = A.blocked && A.blocked();
     const swa = (act, arg, on, label) => btn(act, arg, 'sw' + (on ? ' on' : ''), '<span><i></i></span>', label);

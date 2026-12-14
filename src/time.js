@@ -130,7 +130,7 @@
       for (let k = 0; k < 3 && p.getTime() <= end; k++, p.setDate(p.getDate() + 1)) {
         const at = p.getTime(), got = news.filter((n) => n.at <= at && n.at > at - 86400000).sort((a, b) => (b.mine ? 1 : 0) - (a.mine ? 1 : 0) || b.m - a.m || a.i - b.i);
         const d = Math.max(day0, dayAt(at)), f = dayFrames.filter((x) => x.d <= d).pop();
-        out.papers.push({ at: at, title: 'The ' + word + ' Ledger · ' + ST.dateStr(d), text: (got.length ? got.slice(0, 4).map((n) => '• ' + n.text).join('\n') : 'A quiet day. Nothing made the front page.') + (f ? '\nWeather: ' + f.wx + '.' : ''), open: 'paper', ch: 'paper' });
+        out.papers.push({ at: at, title: 'The ' + word + ' Ledger · ' + ST.dateStr(d), text: (got.length ? got.slice(0, 4).map((n) => '• ' + n.text).join('\n') : 'A quiet day. Nothing made the front page.') + (f ? '\nWeather: ' + f.wx + '.' : ''), open: 'paper:' + dayAt(at - 86400000), ch: 'paper' });
       }
     }
     // The widget: the town's date, weather and latest headline, as they will be at each moment.
@@ -169,11 +169,13 @@
     if (ch.k === 'leave') { const p = ST.P(ch.p); if (p && ST.here(p)) return ST.leave1(p, 'the city', [], 3); }
     return null;
   };
+  // Reasons the town's own "left town" wording doesn't cover.
+  const AWAYW = { college: 'to college', enlisted: 'to join the service', 'stayed away after college': 'after college', 'stayed away after the service': 'after the service', 'county jail': 'to the county jail' };
   const lifeLine = (p, d0) => {
     if (!p) return '';
     if (p.d) return 'Died in ' + ST.MON[ST.ymd(p.d).m] + ' ' + ST.year(p.d);
     if (p.jail) return 'In jail';
-    if (p.aw) return p.aw >= d0 ? 'Moved away' + (p.awWhy ? ', ' + p.awWhy : '') : 'Away';
+    if (p.aw) return p.aw >= d0 ? 'Moved away' + (p.awWhy ? ' ' + (ST.whyLeft[p.awWhy] || AWAYW[p.awWhy] || '(' + p.awWhy + ')') : '') : 'Away';
     const sp = p.sp >= 0 ? ST.P(p.sp) : null, parts = [];
     if (sp) parts.push((p.ms > d0 ? 'Newly married to ' : 'Married to ') + sp.fn);
     else if (p.ms && p.ms > d0) parts.push('Divorced');

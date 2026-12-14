@@ -148,8 +148,13 @@ const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) fails++
     await pg.waitForFunction(() => !ST.APP.V.busy, null, { timeout: 60000 });
     ok(await ev((a) => ST.APP.V.screen === 'event' && ST.APP.V.arg === +a.open.split(':')[1] && ST.T.ei[ST.APP.V.arg].d === +a.open.split(':')[2], pl.ev), 'tapping an alert opens the story it was about');
   } else { ok(false, 'leaving planned an alert about an event'); await ev(() => { window.__hidden = false; document.dispatchEvent(new Event('visibilitychange')); }); }
-  await ev(() => { Native.open = 'paper'; ST.APP.opened(); });
-  ok(await ev(() => ST.APP.V.screen === 'paper' && ST.APP.V.pr === 'day'), 'the morning paper opens the Paper');
+  ok(await ev(() => JSON.parse(Native.planned).filter((a) => a.ch === 'paper').every((a) => /^paper:\d+$/.test(a.open))), 'each morning paper says which town days it covers');
+  const pr = await ev(() => [0, 1, 20, null].map((back) => { Native.open = back == null ? 'paper' : 'paper:' + (ST.T.day - back); ST.APP.opened(); return ST.APP.V.screen === 'paper' && ST.APP.V.pr; }).join(','));
+  ok(pr === 'day,week,year,week', 'the morning paper opens the Paper on a range that holds what it listed (' + pr + ')');
+  // A What if? from another town day is put away when the screen is opened again.
+  await ev(() => { ST.APP.V.wi = { ch: { k: 'luck' }, busy: false, key: 'old:1:x', res: null }; });
+  await act('go', 'whatif');
+  ok(await ev(() => ST.APP.V.wi === null && ST.APP.V.screen === 'whatif'), 'What if? forgets a comparison from an earlier day');
   await ev(() => { ST.APP.S.away = 1; ST.APP.V.away = null; });
   await act('go', 'notify'); await act('aoff', 'crime'); await act('planpeek');
   ok(await ev(() => ST.APP.S.aoff.crime === 1 && /If you left now/i.test(document.querySelector('#screen').innerText)), 'the Alerts screen switches kinds of alert off and says what would come');

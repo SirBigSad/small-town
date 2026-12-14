@@ -160,6 +160,8 @@
     ST.coarse = false; V.busy = false; V.away = null; V.stack = []; closeSheet(); awake(false);
     V.awayRead = false;
     const r = loadTown(); if (r === 'ok') syncClock(); else ST.T = null;
+    // What was worked out from the lost days goes with them: time-lapse headlines, What if?, the alert plan, the almanac.
+    lapseClear(); V.wi = null; V.plan = null; alm = null;
     S.paused = true; S.lastReal = Date.now(); lastTick = Date.now(); saveSettings();
     V.screen = r === 'ok' ? 'town' : 'welcome'; V.brokenSave = r === 'broken'; draw(true);
     toast('Something went wrong in the town on ' + when + '. ' + (r === 'ok' ? 'It went back to its last save, and time is paused.' : 'There was no save to go back to.'));
@@ -229,7 +231,7 @@
       const y = $('#fyear'), b = $('#fbar'); if (y) y.textContent = ST.ymd(T.day).y; if (b) b.style.width = Math.round((1 - left / total) * 100) + '%';
       momentsShow(T, fol);
       // A long catch-up takes a while, and the app may even be left during it: that time is caught up too.
-      if (left > 0) setTimeout(step, 0); else { awake(false); V.busy = false; V.screen = 'town'; S.lastReal = t0; catchUp(done); }
+      if (left > 0) setTimeout(step, 0); else { awake(false); V.busy = false; V.screen = 'town'; S.lastReal = t0; catchUp(done); if (document.hidden && !V.busy) leaving(); }
     })();
   }
   // The town is ready: on the day you arrive, at the phone's time of day.
@@ -312,7 +314,7 @@
     const hit = (e) => (fol.length ? e.m >= 3 && e.w.some((id) => fol.indexOf(id) >= 0) : e.m >= 4) && (fol.length || ST.printable(e));
     closeSheet();
     if (big) { const e = T.E.filter((x) => x.d === T.day && x.h * 60 > T.min && hit(x)).reduce((a, x) => (!a || x.h < a.h ? x : a), null); if (e) { T.min = e.h * 60 + 1; unsaved = true; anchor(); saveSettings(); go('event', e.i); return; } }
-    clearAlerts(); awake(true); momentsReset(T);
+    clearAlerts(); awake(true); momentsReset(T); V.wi = null;
     V.busy = true; V.stop = false; V.screen = 'founding'; V.fyear = ST.ymd(T.day).y; V.fpct = 0;
     V.feye = big ? 'Looking ahead' : 'Skipping ahead ' + (years === 1 ? 'a year' : years + ' years');
     V.fline = big ? 'Until something big happens to ' + (fol.length ? 'someone you follow.' : 'the town.') : 'Everything that happens in these years is real.';
@@ -334,7 +336,8 @@
       anchor(); S.lastReal = Date.now(); lastTick = Date.now();
       const to = now(), hrs = Math.round((to.day - from.day) * 24 + to.hour - from.hour);
       V.away = hrs >= 2 ? { from: from, to: to, hrs: hrs } : null; V.awayRead = false; wheelEl.dataset.key = '';
-      saveSettings(); saveTown();
+      // Left during the skip: leaving() saved nothing then (busy), so save and plan the alerts for the absence now.
+      if (document.hidden) leaving(); else { saveSettings(); saveTown(); }
       const span = !big && !V.stop ? (years === 1 ? 'A year' : years + ' years') : UI.span(Math.max(1, hrs));
       if (big) { tab('town'); if (found) { go('event', found.i); toast(span + ' later.'); } else toast(V.stop ? 'Stopped after ' + span + '.' : 'Nothing big happened to ' + (fol.length ? 'your people' : 'the town') + ' in three years.'); }
       else { V.pr = 'all'; tab('paper'); toast((V.stop ? 'Stopped after ' : '') + span + (V.stop ? '.' : ' went by.') + ' Here is the archive.'); }
@@ -344,7 +347,7 @@
   // ---------- time-lapse ----------
   // The town runs at a few days to a season a second while big headlines come and go, each for a couple of seconds.
   const LP = A.lapse = { on: false, cur: null, past: [], q: [] };
-  function lapseStart() { if (!ST.T || V.busy) return; Object.assign(LP, { on: true, last: Date.now(), acc: 0, q: [], at: 0, from: ST.T.eid - 1 }); awake(true); draw(false); lapseLoop(); }
+  function lapseStart() { if (!ST.T || V.busy) return; V.wi = null; Object.assign(LP, { on: true, last: Date.now(), acc: 0, q: [], at: 0, from: ST.T.eid - 1 }); awake(true); draw(false); lapseLoop(); }
   // A town replaced (rewound, refounded or new): the old town's headlines go with it.
   function lapseClear() { LP.on = false; LP.cur = null; LP.past = []; LP.q = []; }
   function lapseStop() { if (!LP.on) return; LP.on = false; awake(false); anchor(); saveSettings(); saveTown(); if (V.screen === 'lapse') draw(false); }
@@ -385,6 +388,9 @@
     w.onerror = () => { try { w.terminate(); } catch (e) { /* gone */ } done(null, 'It didn’t work.'); };
     w.postMessage({ job: 'whatif', key: key, str: str, ch: ch, days: 365 });
   }
+
+  // A What if? worked out on another town day, or for another town, is out of date.
+  A.wiStale = () => !!(V.wi && ST.T && V.wi.key.indexOf(firstKey(ST.T) + ':' + ST.T.day + ':') !== 0);
 
   // ---------- the almanac ----------
   // Worked out once a town day, on a copy of the town run a week ahead. Not at the fastest speeds, where days fly by.
@@ -552,14 +558,15 @@
   const widgets = () => { try { return window.Native && Native.widgetCount ? +Native.widgetCount() || 0 : 0; } catch (e) { return 0; } };
   // What the phone will be told if the app is closed at real time `t0`: alerts, the morning papers and the widget's moments.
   A.plan = (t0, frames, still) => ST.TIME.plan({ t0: t0, still: !!still, away: S.away, paused: S.paused, alerts: !!S.alerts, off: S.aoff || {}, quiet: S.quiet || ST.TIME.QUIET[0], paper: S.paper != null ? S.paper : null, frames: !!frames });
-  // A tapped alert opens what it was about, once the town has caught up to it: 'e:<event>:<day>', 'p:<person>', 'paper' or 'town'.
+  // A tapped alert opens what it was about, once the town has caught up to it: 'e:<event>:<day>', 'p:<person>', 'paper:<first town day it covers>' or 'town'.
   function opened() {
     let o = ''; try { if (window.Native && Native.takeOpen) o = Native.takeOpen() || ''; } catch (e) { /* older shell */ }
     if (!o || !ST.T || V.busy) return;
     const x = o.split(':'), T = ST.T;
     if (x[0] === 'e') { const e = T.ei[+x[1]]; tab('town'); if (e && e.d === +x[2] && (e.d < T.day || e.h * 60 <= T.min + 60)) go('event', e.i); else toast('That hasn’t happened yet in ' + T.name + '.'); }
     else if (x[0] === 'p') { tab('town'); if (T.P[+x[1]]) go('person', +x[1]); }
-    else if (x[0] === 'paper') { V.pr = 'day'; tab('paper'); }
+    // The morning paper covers a real day, which can be many town days: open a range that holds all of it.
+    else if (x[0] === 'paper') { const sp = x[1] && !isNaN(+x[1]) ? T.day - +x[1] : 6; V.pr = sp <= 0 ? 'day' : sp <= 6 ? 'week' : 'year'; tab('paper'); }
     else tab('town');
   }
   A.opened = () => opened();

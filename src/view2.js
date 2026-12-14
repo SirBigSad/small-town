@@ -313,6 +313,8 @@
     (T.todo || []).forEach((t) => {
       // A to-do for a day has already been done by the time that day starts.
       if (t.d <= now.day) return;
+      // Nor give away what the clock hasn't reached: a funeral for a death later today, a wedding not yet announced.
+      if (t.ev > 0 && T.ei[t.ev] && !ST.visible(T.ei[t.ev], now)) return;
       const p = ok(t.p) ? P(t.p) : null, sec = t.ev > 0 && T.ei[t.ev] && ST.isSecret(T.ei[t.ev]);
       if (t.k === 'wedding' && ok(t.a) && ok(t.b) && here(P(t.a)) && here(P(t.b)) && P(t.a).dt === t.b) add(t.d, 14, F.p(t.a) + ' and ' + F.p(t.b) + ' get married.', { ev: t.ev, cat: 'love' });
       else if (t.k === 'funeral' && p) add(t.d, 11, 'The funeral for ' + F.p(p.id) + ' at First Church.', { ev: t.ev, cat: 'loss' });
@@ -325,7 +327,7 @@
       else if (t.k === 'bypass') add(t.d, 9, 'The state makes up its mind about the highway bypass.', { ev: T.flags.bypassProp });
       else if (t.k === 'merge' && !T.flags.keepSchool && !T.flags.schoolClosed) add(t.d, 9, 'The county decides whether the school is merged away.', { ev: T.mergeEv, cat: 'school' });
     });
-    T.live.forEach((id) => { const p = T.P[id]; if (p.preg && p.preg.due >= now.day) add(p.preg.due, 12, F.p(p.id) + (ok(p.preg.fa) ? ' and ' + F.p(p.preg.fa) : '') + ' have a baby due.', { p: p.id, cat: 'family', sec: !p.preg.told, about: 1 }); });
+    T.live.forEach((id) => { const p = T.P[id]; if (p.preg && p.preg.due >= now.day) add(p.preg.due, 12, F.p(p.id) + (ok(p.preg.fa) && !P(p.preg.fa).aw && ST.aliveAt(P(p.preg.fa), now) ? ' and ' + F.p(p.preg.fa) + ' have' : ' has') + ' a baby due.', { p: p.id, cat: 'family', sec: !p.preg.told, about: 1 }); });
     const c0 = T.council, hall = T.L.find((l) => l.k === 'hall'), sch = T.L.find((l) => l.k === 'school'), church = T.L.find((l) => l.k === 'church');
     for (let d = now.day; d <= end; d++) {
       const c = ST.ymd(d);
@@ -538,7 +540,7 @@
     T.live.map(P).forEach((p) => {
       // A favorite only counts as a secret when there is more than one child to choose from.
       if (p.fav != null && p.fav >= 0 && P(p.fav) && p.kids.filter((id) => P(id) && !P(id).d).length >= 2) out.favs.push(p);
-      if (p.will && P(p.will.m)) out.wills.push(p);
+      if (p.will && P(p.will.m) && !P(p.will.m).d) out.wills.push(p);
       if (p.preg && !p.preg.told) out.babies.push(p);
       if (p.low) out.low.push(p);
     });
@@ -602,49 +604,62 @@
       const pa = P(a), pb = P(b); if (!pa || !pb) return null;
       out.title = fullAt(pa) + ' and ' + fullAt(pb); out.ppl = [a, b]; out.act = ['person', a];
       const td = (T.todo || []).find((t) => t.k === 'wedding' && ((t.a === a && t.b === b) || (t.a === b && t.b === a)) && t.d > now.day);
-      if (td && pa.dt === b && here(pa) && here(pb)) { out.line = 'Engaged. The wedding is set for ' + ST.dateStr(td.d) + '.'; if (td.ev > 0 && T.ei[td.ev]) out.act = ['event', td.ev]; }
+      // On the day itself the to-do is used up at midnight and the wedding event waits for 2 o'clock.
+      const today = !td ? lastEv((e) => e.k === 'wedding' && e.d === now.day && e.w.indexOf(a) >= 0 && e.w.indexOf(b) >= 0, null, now.day) : null;
+      if (today && !ST.visible(today, now)) out.line = 'Engaged. The wedding is today at 2.';
+      else if (td && pa.dt === b && here(pa) && here(pb)) { out.line = 'Engaged. The wedding is set for ' + ST.dateStr(td.d) + '.'; if (td.ev > 0 && T.ei[td.ev]) out.act = ['event', td.ev]; }
       else { out.done = true; const w = lastEv((e) => (e.k === 'wedding' || e.k === 'breakup') && e.w.indexOf(a) >= 0 && e.w.indexOf(b) >= 0, now, now.day - 900); out.line = w ? (w.k === 'wedding' ? 'Married ' + ST.dateStr(w.d) + '.' : 'Called off, ' + ST.dateStr(w.d) + '.') : 'The wedding never happened.'; if (w) out.act = ['event', w.i]; }
     } else if (kind === 'baby') {
       const p = P(a); if (!p) return null; out.ppl = [a]; out.title = fullAt(p) + '’s baby'; out.act = ['person', a];
-      if (p.preg && Math.abs(p.preg.due - b) < 60 && !p.d) { out.line = 'Due in ' + MONTHS[ST.ymd(p.preg.due).m] + '.' + (p.preg.told ? '' : ' Nobody has been told yet.'); out.sec = !p.preg.told; }
-      else { out.done = true; const e = lastEv((x) => x.k === 'birth' && (x.w[1] === a || x.w[2] === a) && Math.abs(x.d - b) < 90, now, b - 300); out.line = e ? ST.text(e, F) : 'The baby never came.'; if (e) out.act = ['event', e.i]; }
+      const e = p.preg && Math.abs(p.preg.due - b) < 60 ? null : lastEv((x) => x.k === 'birth' && (x.w[1] === a || x.w[2] === a) && Math.abs(x.d - b) < 90, now, b - 300);
+      if (p.preg && Math.abs(p.preg.due - b) < 60 && ST.aliveAt(p, now)) { out.line = 'Due in ' + MONTHS[ST.ymd(p.preg.due).m] + '.' + (p.preg.told ? '' : ' Nobody has been told yet.'); out.sec = !p.preg.told; }
+      // The due day has come but the birth is still hours off on the clock.
+      else if (!e && lastEv((x) => x.k === 'birth' && x.w[1] === a && x.d === now.day && !ST.visible(x, now), null, now.day)) out.line = 'Due any time now.';
+      else { out.done = true; out.line = e ? ST.text(e, F) : 'The baby never came.'; if (e) out.act = ['event', e.i]; }
     } else if (kind === 'biz') {
       const l = T.L[a]; if (!l || !l.biz) return null; const bz = l.biz;
       out.title = cap(ST.plName(l)); out.act = ['place', a]; out.ppl = l.own >= 0 ? [l.own] : [];
+      // The real run of losing months, from the month-end cash book (red only counts down one for a good month).
+      const hs = bz.hist || []; let run = 0; for (let i = hs.length - 1; i > 0 && hs[i] < hs[i - 1]; i--) run++;
       if (bz.closed) { out.done = true; out.line = 'Closed ' + ST.dateStr(bz.closed) + '.'; }
-      else if (bz.cash < 0) out.line = 'In the red' + (bz.red >= 2 ? ', losing money ' + bz.red + ' months running' : '') + '.';
-      else if (bz.red >= 2) out.line = 'Losing money ' + bz.red + ' months running.';
+      else if (bz.cash < 0) out.line = 'In the red' + (run >= 2 ? ', losing money ' + run + ' months running' : '') + '.';
+      else if (run >= 2) out.line = 'Losing money ' + run + ' months running.';
+      else if (bz.red >= 2) out.line = 'More bad months than good lately.';
       else { out.done = true; out.line = 'Back on its feet.'; }
     } else if (kind === 'feud') {
       const pa = P(a), pb = P(b); if (!pa || !pb) return null; out.ppl = [a, b];
       out.title = pa.ln === pb.ln ? pa.fn + ' and ' + pb.fn + ' ' + pa.ln : 'The ' + pa.ln + '–' + pb.ln + ' feud';
       const fe = feudEv(pa, pb);
-      if (fe && !pa.d && !pb.d) { out.line = F.p(a) + ' and ' + F.p(b) + ', at odds since ' + ST.year(fe.d) + '.'; out.act = ['event', fe.i]; }
-      else { out.done = true; const e = lastEv((x) => x.k === 'peace' && x.w.indexOf(a) >= 0 && x.w.indexOf(b) >= 0, now); out.line = e ? ST.text(e, F) : pa.d || pb.d ? 'It ended at a funeral.' : 'It has cooled off.'; out.act = e ? ['event', e.i] : ['person', a]; }
+      const gone = !ST.aliveAt(pa, now) || !ST.aliveAt(pb, now);
+      if (fe && !gone) { out.line = F.p(a) + ' and ' + F.p(b) + ', at odds since ' + ST.year(fe.d) + '.'; out.act = ['event', fe.i]; }
+      else { out.done = true; const e = lastEv((x) => x.k === 'peace' && x.w.indexOf(a) >= 0 && x.w.indexOf(b) >= 0, now); out.line = e ? ST.text(e, F) : gone ? 'It ended at a funeral.' : 'It has cooled off.'; out.act = e ? ['event', e.i] : ['person', a]; }
     } else if (kind === 'rumor') {
       const r = (T.R || [])[a]; if (!r) return null; out.ppl = r.ab.slice(); out.title = cap(ST.rumorText(r, 0)); out.act = ['rumor', r.i];
       const n = Object.keys(r.kn).filter((id) => P(+id) && here(P(+id))).length;
       if (r.pub) { out.done = true; out.line = 'Everybody knows now.'; } else if (r.dead) { out.done = true; out.line = 'The talk died down.'; } else { out.sec = true; out.line = nw(n).replace(/^./, (c) => c.toUpperCase()) + (n === 1 ? ' person knows.' : ' people know.') + (n < T.live.length / 2 ? ' Most of the town hasn’t heard.' : ''); }
     } else if (kind === 'will') {
       const p = P(a); if (!p) return null; out.ppl = [a]; out.title = fullAt(p) + '’s will'; out.act = ['person', a];
-      if (p.d) { out.done = true; out.line = cap(he(p)) + ' died ' + ST.dateStr(p.d) + ', and the will was read.'; if (p.dEv && T.ei[p.dEv]) out.act = ['event', p.dEv]; }
-      else if (p.will && P(p.will.m)) { out.sec = true; out.line = 'Most of it goes to ' + F.p(p.will.m) + (p.will.c.length ? '; it cuts out ' + list(p.will.c.filter((id) => P(id)).map((id) => F.p(id))) : '') + '. ' + cap(he(p)) + ' is ' + ST.age(p, now.day) + (p.ill ? ', and sick' : '') + '.'; }
+      const heir = p.will && P(p.will.m) && ST.aliveAt(P(p.will.m), now) ? P(p.will.m) : null;
+      if (!ST.aliveAt(p, now)) { out.done = true; out.line = cap(he(p)) + ' died ' + ST.dateStr(p.d) + ', and the will was read.'; if (p.dEv && T.ei[p.dEv]) out.act = ['event', p.dEv]; }
+      else if (heir) { const cut = p.will.c.filter((id) => P(id) && ST.aliveAt(P(id), now)); out.sec = true; out.line = 'Most of it goes to ' + F.p(p.will.m) + (cut.length ? '; it cuts out ' + list(cut.map((id) => F.p(id))) : '') + '. ' + cap(he(p)) + ' is ' + ST.age(p, now.day) + (p.ill ? ', and sick' : '') + '.'; }
+      else if (p.will && P(p.will.m)) { out.done = true; out.line = 'The heir, ' + F.p(p.will.m) + ', has died, so the will settles nothing.'; }
       else { out.done = true; out.line = 'There is no will any more.'; }
     } else return null;
     return out;
   };
   // Every open story worth watching right now, most pressing first within each kind.
   ST.threads = (now) => {
-    const T = ST.T, out = [], add = (key, score) => { const t = ST.thread(key, now); if (t && !t.done) { t.score = score; out.push(t); } };
+    const T = ST.T, out = [], add = (key, score) => { if (out.some((x) => x.key === key)) return; const t = ST.thread(key, now); if (t && !t.done) { t.score = score; out.push(t); } };
     (T.cases || []).forEach((c) => { if ((c.st === 'open' || c.st === 'trial') && T.ei[c.ev] && ST.visible(T.ei[c.ev], now)) add('case:' + c.i, c.st === 'trial' ? 60 : 50); });
-    (T.todo || []).forEach((t) => { if (t.k === 'wedding' && t.d > now.day && P(t.a) && P(t.b) && P(t.a).dt === t.b) add('eng:' + t.a + ':' + t.b, 40); });
+    for (let i = ST.T.E.length - 1; i >= 0 && ST.T.E[i].d >= now.day; i--) { const e = ST.T.E[i]; if (e.d !== now.day || ST.visible(e, now)) continue; if (e.k === 'wedding') add('eng:' + e.w[0] + ':' + e.w[1], 40); else if (e.k === 'birth') add('baby:' + e.w[1] + ':' + now.day, 30); }
+    (T.todo || []).forEach((t) => { if (t.k === 'wedding' && t.d > now.day && P(t.a) && P(t.b) && P(t.a).dt === t.b && !(t.ev > 0 && T.ei[t.ev] && !ST.visible(T.ei[t.ev], now))) add('eng:' + t.a + ':' + t.b, 40); });
     T.live.forEach((id) => { const p = T.P[id]; if (p.preg && p.preg.due >= now.day) add('baby:' + id + ':' + p.preg.due, 30); });
     T.L.forEach((l) => { const b = l.biz; if (b && !b.pub && !b.closed && (b.cash < 0 || b.red >= 3)) add('biz:' + l.i, 30 + b.red); });
     const fs = {}; T.live.forEach((id) => { const p = T.P[id]; Object.keys(p.r).forEach((k) => { const o = P(+k); if (!p.r[k][4] || !o || !here(o)) return; const e = feudEv(p, o), key = Math.min(id, o.id) + ':' + Math.max(id, o.id); if (e && !fs[key]) fs[key] = e.d; }); });
     Object.keys(fs).sort((x, y) => fs[x] - fs[y] || (x < y ? -1 : 1)).slice(0, 12).forEach((k) => add('feud:' + k, 25));
     (T.R || []).filter((r) => !r.pub && !r.dead && r.k !== 'health' && r.ab.some((id) => P(id) && here(P(id))) && (!T.ei[r.ev] || ST.visible(T.ei[r.ev], now)) && Object.keys(r.kn).length - r.ab.length >= 2)
       .sort((x, y) => y.born - x.born || x.i - y.i).slice(0, 12).forEach((r) => add('rumor:' + r.i, 28));
-    T.live.forEach((id) => { const p = T.P[id]; if (p.will && P(p.will.m) && (ST.age(p, now.day) >= 78 || p.ill) && (p.will.c.length || (p.will.m !== p.sp && p.kids.indexOf(p.will.m) < 0))) add('will:' + id, 26); });
+    T.live.forEach((id) => { const p = T.P[id]; if (p.will && P(p.will.m) && !P(p.will.m).d && (ST.age(p, now.day) >= 78 || p.ill) && (p.will.c.length || (p.will.m !== p.sp && p.kids.indexOf(p.will.m) < 0))) add('will:' + id, 26); });
     return out;
   };
 
@@ -716,14 +731,17 @@
   // ---- a school record: graduated, valedictorian, dropped out, college, the service
   ST.schoolRecord = (p) => {
     const T = ST.T, out = [], lo = p.b + 17 * 365.25, hi = p.b + 19.3 * 365.25, kid = p.arr - p.b < 17 * 365.25;
-    let grad = null, drop = null, coll = null, enl = null;
+    let grad = null, guess = null, drop = null, coll = null, enl = null;
     for (let i = T.E.length - 1; i >= 0; i--) {
       const e = T.E[i]; if (e.d < p.b + 12 * 365) break;
-      if (e.k === 'graduated' && e.d >= lo && e.d <= hi && (e.w.indexOf(p.id) >= 0 || (e.x && e.x.val === p.id) || (kid && p.edu >= 1 && p.arr <= e.d))) grad = e;
+      // A class that names this person wins; otherwise the earliest class they were old enough for (the sim graduates at 17.55 or older).
+      if (e.k === 'graduated' && e.d >= lo && e.d <= hi && (e.w.indexOf(p.id) >= 0 || (e.x && e.x.val === p.id))) grad = grad || e;
+      else if (e.k === 'graduated' && e.d >= lo && e.d <= hi && kid && p.edu >= 1 && p.arr <= e.d && (e.d - p.b) / 365.25 >= 17.55) guess = e;
       else if (e.k === 'dropout' && e.w[0] === p.id) drop = e;
       else if (e.k === 'college' && e.w[0] === p.id) coll = e;
       else if (e.k === 'enlisted' && e.w[0] === p.id) enl = e;
     }
+    grad = grad || guess;
     if (grad) out.push({ t: 'Graduated in ' + ST.year(grad.d) + (grad.x && grad.x.val === p.id ? ', valedictorian of the class' : '') + (grad.x && grad.x.n > 1 ? ', one of ' + grad.x.n : ''), ev: grad.i });
     if (drop) out.push({ t: 'Left school at ' + ST.age(p, drop.d) + ', in ' + ST.year(drop.d), ev: drop.i });
     if (coll) out.push({ t: 'Went away to college in ' + ST.year(coll.d) + (p.edu === 2 ? ', and finished' : ''), ev: coll.i });

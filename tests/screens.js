@@ -129,6 +129,30 @@ draw('notify empty', () => UI.notify(A), () => { V.plan = { alerts: [], papers: 
 draw('notify none', () => UI.notify(A), () => { V.plan = null; S.alerts = false; });
 S.alerts = true;
 if (ST.pack() !== before2 || ST.T !== T) { fails++; console.log('FAIL planning alerts changed the town'); }
+// Words that must not run ahead of the clock or the record (these step the town on, so they come last).
+{
+  const sr = (p) => ST.schoolRecord(p).find((x) => /^Graduated/.test(x.t));
+  let wrong = 0; T.E.forEach((e) => { if (e.k === 'graduated') e.w.forEach((id) => { const r = P(id) && sr(P(id)); if (!r || r.ev !== e.i) wrong++; }); });
+  if (wrong) { fails++; console.log('FAIL the school record gives ' + wrong + ' graduates the wrong class'); }
+  let early = 0, over = 0, heirs = 0, runs = 0;
+  for (let k = 0; k < 400; k++) {
+    ST.stepDay();
+    const today = []; for (let i = T.E.length - 1; i >= 0 && T.E[i].d >= T.day - 1; i--) if (T.E[i].d === T.day && /^(death|wedding|birth|killing)$/.test(T.E[i].k)) today.push(T.E[i]);
+    for (let hr = 0; today.length && hr < 24; hr++) {
+      T.min = hr * 60 + 30; const n = now();
+      ST.comingUp(n, 30).forEach((r) => { if (r.ev > 0 && T.ei[r.ev] && T.ei[r.ev].d === T.day && !ST.visible(T.ei[r.ev], n)) early++; });
+      ['will', 'feud'].forEach((kd) => ST.threads(n).filter((t) => t.kind === kd && /funeral|died/.test(t.line)).forEach(() => early++));
+      today.forEach((e) => { if (ST.visible(e, n)) return; const t = e.k === 'wedding' ? ST.thread('eng:' + e.w[0] + ':' + e.w[1], n) : e.k === 'birth' ? ST.thread('baby:' + e.w[1] + ':' + T.day, n) : null; if (t && t.done) over++; });
+    }
+    ST.secrets(now()).wills.forEach((p) => { if (P(p.will.m).d) heirs++; });
+    T.L.forEach((l) => { if (!l.biz || l.biz.closed) return; const t = ST.thread('biz:' + l.i, now()), m = t && /(\d+) months running/.exec(t.line), hs = l.biz.hist; if (m && !(hs[hs.length - 1] < hs[hs.length - 1 - +m[1]] && hs.slice(-1 - +m[1]).every((v, j, a) => !j || v < a[j - 1]))) runs++; });
+  }
+  T.min = 600;
+  if (early) { fails++; console.log('FAIL Coming up or a thread gave away ' + early + ' things before their hour'); }
+  if (over) { fails++; console.log('FAIL ' + over + ' weddings or births were called off before their hour'); }
+  if (heirs) { fails++; console.log('FAIL What the wills say lists ' + heirs + ' wills with a dead heir'); }
+  if (runs) { fails++; console.log('FAIL ' + runs + ' businesses claim a run of losing months they did not have'); }
+}
 draw('guide list', () => UI.guide(A), () => { V.arg = null; });
 ST.GUIDE.forEach((c, i) => draw('guide ' + c[0], () => UI.guide(A), () => { V.arg = i; }));
 console.log(drawn + ' screens drawn.');
