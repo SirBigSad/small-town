@@ -104,14 +104,14 @@ draw('lapse running', () => UI.lapse(A), () => { A.lapse = { on: true, cur: big[
 draw('whatif pick', () => UI.whatif(A), () => { V.wi = null; });
 draw('whatif busy', () => UI.whatif(A), () => { V.wi = { ch: { k: 'luck' }, busy: true }; });
 draw('whatif failed', () => UI.whatif(A), () => { V.wi = { ch: { k: 'luck' }, busy: false, res: null, err: 'test' }; });
-const before = ST.pack();
-ST.TIME.turns(T).slice(0, 2).forEach((ch) => { const res = ST.TIME.whatIf(before, ch, 120); draw('whatif ' + ch.k, () => UI.whatif(A), () => { V.wi = { ch: ch, busy: false, res: res }; }); });
+const beforeT = ST.pack();
+ST.TIME.turns(T).slice(0, 2).forEach((ch) => { const res = ST.TIME.whatIf(beforeT, ch, 120); draw('whatif ' + ch.k, () => UI.whatif(A), () => { V.wi = { ch: ch, busy: false, res: res }; }); });
 let alm = null; A.almanac = () => alm;
 [0, 1, 2].forEach((k) => { T.follow = T.live.slice(3 + k * 20, 9 + k * 20); alm = ST.TIME.almanac(now()); draw('almanac ' + k, () => UI.town(A)); });
 if (alm && alm.e) { const d = alm.e; draw('almanac passed', () => UI.almanac(A), () => { alm = { day: T.day, e: Object.assign({}, d, { d: T.day - 1 }) }; }); }
 draw('almanac quiet', () => UI.town(A), () => { alm = { day: T.day, e: null }; });
 T.follow = T.live.slice(3, 8);
-if (ST.pack() !== before) { fails++; console.log('FAIL the almanac or What if? changed the town'); }
+if (ST.pack() !== beforeT) { fails++; console.log('FAIL the almanac or What if? changed the town'); }
 [3, 9].forEach((hr) => draw('map earlier ' + hr, () => UI.map(A), () => { V.scrub = { day: T.day, hour: hr }; }));
 V.scrub = null;
 // Alerts: the settings screen, what would come, and the plan made on leaving (on a copy: the town is untouched).
