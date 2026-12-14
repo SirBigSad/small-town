@@ -642,7 +642,7 @@
     const evs = T.E.filter((e) => e.d === now.day && ST.visible(e, now) && !ST.isSecret(e));
     const score = (e) => e.m * 2 + (e.w.some((id) => fol.indexOf(id) >= 0) ? 5 : 0) + (e.k === 'moment' ? 0 : 1) + e.h / 100;
     const big = evs.filter((e) => e.m >= 2 || e.w.some((id) => fol.indexOf(id) >= 0)).sort((a, b) => score(b) - score(a)).slice(0, 3);
-    const small = evs.filter((e) => big.indexOf(e) < 0 && (e.k === 'moment' || (e.k === 'game' && !ST.dupe(e)) || e.k === 'pet')).sort((a, b) => b.h - a.h).slice(0, big.length ? 1 : 2);
+    const small = evs.filter((e) => big.indexOf(e) < 0 && (e.k === 'moment' || (e.k === 'game' && !ST.dupe(e)) || e.k === 'rivalry' || e.k === 'pet')).sort((a, b) => b.h - a.h).slice(0, big.length ? 1 : 2);
     const told = big.concat(small);
     if (!told.length) return { text: out + ' ' + (now.hour < 9 ? 'The town is just waking up.' : now.hour >= 21 ? 'Nothing worth telling happened. Some days are like that.' : 'Nothing worth telling yet.'), n: 0, more: 0 };
     told.forEach((e) => { out += ' ' + ST.text(e, F); });
