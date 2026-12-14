@@ -568,7 +568,45 @@
   UI.settings = (A) => ins(settings1(A), '<div class="shead"><span class="lbl">Text size', btn('go', 'notify', 'wide', 'What alerts are about, morning paper, quiet hours'));
   // A tile on More.
   const more0 = UI.more;
-  UI.more = (A) => ins(more0(A), '</div>', btn('go', 'time', 'tile', '<span class="ti">' + svg('clock', 22) + '</span><span><span class="tv">Time</span><br><span class="sub">Skip ahead, what if</span></span>'), true);
+  UI.more = (A) => ins(more0(A), '</div>', btn('go', 'time', 'tile', '<span class="ti">' + svg('clock', 22) + '</span><span><span class="tv">Time</span><br><span class="sub">Skip ahead, what if</span></span>') + btn('go', 'notes', 'tile', '<span class="ti">' + svg('paper', 22) + '</span><span><span class="tv">Notes and pins</span><br><span class="sub">' + esc(UI.notesLine()) + '</span></span>'), true);
+  UI.notesLine = () => { const T = ST.T, n = Object.keys(T.notes || {}).length, p = (T.pins || []).length; return n || p ? n + (n === 1 ? ' note, ' : ' notes, ') + p + ' pinned' : 'Yours alone'; };
+
+  // ======== Comfort on the phone, second half (stage 5) ========
+  // ---------- who to watch: a few people for someone new ----------
+  UI.whoCard = (A, always) => {
+    const T = ST.T, S = A.S || {}, key = T.seed + ':' + T.start;
+    if (!always && ((T.follow || []).length >= 2 || S.w2w === key)) return '';
+    const ws = ST.whoToWatch(A.now(), 4); if (!ws.length) return '';
+    return shead('Who to watch', always ? '' : btn('w2wdone', null, 'link', 'Done')) + '<p class="hint">' + (always ? 'Each of them is in the middle of something.' : 'New here? Each of these people is in the middle of something. Follow one and their news comes to you.') + '</p>'
+      + '<div class="card tight">' + ws.map((w) => { const p = P(w.id), on = (T.follow || []).indexOf(p.id) >= 0; return '<div class="trow">' + prow(p, (w.sec ? 'Only you know: ' : '') + w.why) + btn('follow', p.id, 'pill' + (on ? ' solid' : ''), on ? 'Following' : 'Follow', (on ? 'Stop following ' : 'Follow ') + ST.full(p)) + '</div>'; }).join('') + '</div>';
+  };
+  // ---------- notes and pins: yours alone, kept with the town ----------
+  const noteOf = (p) => { const n = ST.T.notes && ST.T.notes[p.id]; return n && n.t ? n : null; };
+  UI.noteCard = (A, p) => {
+    const n = noteOf(p);
+    if (!n) return btn('note', p.id, 'wide', svg('paper', 20) + 'Write a note on ' + esc(p.fn));
+    return btn('note', p.id, 'card', '<span class="lbl">Your note · ' + ST.dateStr(n.d) + '</span><span class="ctext notet">' + esc(n.t) + '</span><span class="hint" style="padding:6px 0 0">Only you can see it. Tap to change it.</span>');
+  };
+  UI.noteSheet = (A, p) => {
+    const n = noteOf(p);
+    return '<h2>A note on ' + esc(ST.full(p)) + '</h2><p class="ctext">Only you can see it. It stays with the town, and shows on ' + esc(p.fn) + '’s page, under More, Notes and pins, and when you search.</p>'
+      + '<textarea id="notet" class="inp area" maxlength="400" rows="5" aria-label="Your note" placeholder="Anything you want to remember">' + esc(n ? n.t : '') + '</textarea>'
+      + '<div class="two">' + btn('notesave', p.id, 'wide solid', 'Save') + (n ? btn('notedel', p.id, 'wide danger', 'Delete the note') : btn('closesheet', null, 'wide', 'Cancel')) + '</div>';
+  };
+  // In a screen's header a round star button (lit when pinned); in a list, a pill that says so.
+  UI.pinBtn = (A, e, round) => { const on = (ST.T.pins || []).indexOf(e.i) >= 0, label = on ? 'Pinned. Tap to unpin' : 'Pin this to the Town screen'; return round ? btn('pin', e.i, 'rb' + (on ? ' on' : ''), svg('star', 20), label).replace('<button ', '<button aria-pressed="' + on + '" ') : btn('pin', e.i, 'pill' + (on ? ' solid' : ''), on ? 'Pinned' : 'Pin', label); };
+  const pinned = (A) => { const T = ST.T, now = A.now(); return (T.pins || []).map((i) => T.ei[i]).filter((e) => e && ST.visible(e, now)); };
+  UI.pinCard = (A) => {
+    const ps = pinned(A); if (!ps.length) return '';
+    return shead('Pinned', btn('go', 'notes', 'link', 'All')) + '<div class="card tight">' + ps.slice(0, 4).map((e) => erow(e, A.now(), true)).join('') + '</div>';
+  };
+  UI.notes = (A) => {
+    const T = ST.T, now = A.now(), ns = Object.keys(T.notes || {}).map((id) => P(+id)).filter((p) => p && noteOf(p)).sort((a, b) => noteOf(b).d - noteOf(a).d || a.id - b.id), ps = pinned(A);
+    let h = head('More · notes and pins', 'Your notes and pins') + '<p class="hint">Only you can see these. Write a note from anyone’s page; pin anything that happened from its page.</p>';
+    h += shead('Notes · ' + ns.length) + (ns.length ? '<div class="list">' + ns.slice(0, UI.lim(A, 60)).map((p) => { const t = noteOf(p).t; return prow(p, t.length > 70 ? t.slice(0, 68) + '…' : t); }).join('') + '</div>' + UI.moreBtn(A, ns.length, 60, 'notes') : '<div class="note">No notes yet. Open someone’s page and tap Write a note.</div>');
+    h += shead('Pinned · ' + ps.length) + (ps.length ? '<div class="card tight">' + ps.slice(0, UI.lim(A, 60)).map((e) => '<div class="trow">' + erow(e, now, true) + UI.pinBtn(A, e) + '</div>').join('') + '</div>' + UI.moreBtn(A, ps.length, 60) : '<div class="note">Nothing pinned. Open anything that happened and tap Pin, and it stays on the Town screen.</div>');
+    return h + UI.whoCard(A, true);
+  };
 
   // ---------- the guide keeps your place ----------
   // The guide's list of chapters offers to carry on where you stopped reading. The guide itself is defined later

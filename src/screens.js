@@ -48,7 +48,7 @@
     case: 'Crime and justice', group: 'Circles and clubs', groups: 'Circles and clubs', legends: 'Legends and traditions', milford: 'The town next door', paper: 'The paper and the archive',
     year: 'The paper and the archive', search: 'The paper and the archive', families: 'The paper and the archive', family: 'The paper and the archive', records: 'The paper and the archive',
     recap: 'The paper and the archive', secrets: 'The paper and the archive', threads: 'The paper and the archive', more: 'Getting around', time: 'Time', lapse: 'Time', whatif: 'Time',
-    notify: 'Alerts', settings: 'Settings and resetting' };
+    notify: 'Alerts', settings: 'Settings and resetting', notes: 'One person, in full' };
   const PLHELP = { hall: 'Politics', police: 'Crime and justice', school: 'School and growing up', cemetery: 'Health and old age' };
   UI.helpFor = (A) => {
     const V = A.V, l = V.screen === 'place' && ST.T ? ST.T.L[+V.arg] : null;
@@ -78,7 +78,7 @@
     h += '<div class="stats">' + btn('go', 'people', 'stat', '<span class="lbl">People</span><span class="big">' + T.live.length + '</span><span class="sub">' + (yr.b || yr.d ? (yr.b || 0) + ' born, ' + (yr.d || 0) + ' died' : 'this year: quiet') + '</span>')
       + btn(mood.why ? 'event' : 'go', mood.why ? mood.why.i : 'catch', 'stat', '<span class="lbl">Mood</span><span class="big">' + mood.word + '</span><span class="sub">' + esc(mood.why ? ST.CATS[ST.cat(mood.why)][0].toLowerCase() + ', ' + when(mood.why, now) : 'nothing much') + '</span>')
       + btn('go', 'weather', 'stat', '<span class="lbl">Weather</span><span class="big">' + wx.t + '°</span><span class="sub">' + wx.text + '</span>') + '</div>';
-    h += UI.pastCard(A);
+    h += UI.pastCard(A) + UI.whoCard(A);
     // since you left, or today so far
     const away = A.V.away;
     let evs, label;
@@ -91,7 +91,7 @@
     h += shead('Today in ' + esc(T.name.split(' ')[0]), today ? btn('today', null, 'link', 'All ' + today + ' today') : '');
     h += '<div class="card"><div class="digest">' + linked(dg.text) + '</div>' + (dg.more > 0 ? '<div class="ctext">And ' + dg.more + ' smaller ' + (dg.more === 1 ? 'thing' : 'things') + '.</div>' : '') + '</div>';
     h += UI.comingCard(A);
-    h += UI.watchCard(A);
+    h += UI.watchCard(A) + UI.pinCard(A);
     if (c.dow === 0 && T.follow.length) h += btn('go', 'recap', 'arow', '<span class="av" style="border-color:var(--acc);color:var(--acctext)">' + svg('star', 18) + '</span><span class="pb"><span class="pn">Your Sunday recap is ready</span><span class="sub1">The week for the ' + T.follow.length + (T.follow.length === 1 ? ' person' : ' people') + ' you follow.</span></span>' + svg('chev', 18));
     // happening now
     const picks = [];
@@ -133,7 +133,7 @@
     let list = f === 'away' ? T.P.filter((p) => p.aw && !p.d) : f === 'dead' ? T.P.filter((p) => p.d && p.bur) : T.live.map(P);
     const a = (p) => ST.age(p, now.day);
     if (f === 'follow') list = T.follow.map(P); else if (f === 'kids') list = list.filter((p) => a(p) < 18); else if (f === 'work') list = list.filter((p) => p.job || p.st === 'commute'); else if (f === 'idle') list = list.filter((p) => p.st === 'jobless'); else if (f === 'old') list = list.filter((p) => a(p) >= 65);
-    if (q) list = list.filter((p) => (p.fn + ' ' + p.ln + ' ' + p.bn).toLowerCase().indexOf(q) >= 0);
+    if (q) list = list.filter((p) => (p.fn + ' ' + p.ln + ' ' + p.bn + ' ' + (p.nk || '')).toLowerCase().indexOf(q) >= 0);
     const s = V.ps || 'name';
     list = list.slice().sort(s === 'age' ? (x, y) => x.b - y.b : s === 'mood' ? (x, y) => ST.moodOf(x).score - ST.moodOf(y).score : s === 'rep' ? (x, y) => x.rep - y.rep : f === 'dead' ? (x, y) => y.d - x.d : (x, y) => x.ln.localeCompare(y.ln) || x.fn.localeCompare(y.fn));
     const cap = V.pcap || 60;
@@ -191,6 +191,7 @@
       }
       if (!gone) h += UI.whyRows(A, p);
       const tw = ST.traitWords(p); if (tw.length) h += '<div class="chips">' + tw.map((t) => '<span class="chip">' + t + '</span>').join('') + '<span class="chip">' + D.VOICEWORDS[p.v] + '</span></div>';
+      h += UI.noteCard(A, p);
       h += UI.personNow(A, p);
       h += UI.footprintCard(A, p);
       if (!gone) { h += shead('Today'); h += '<div class="card">' + schedule(p, now) + '</div>'; }
@@ -407,7 +408,7 @@
   // ---------- One event, why it happened and what it led to ----------
   UI.event = (A) => {
     const T = ST.T, now = A.now(), e = T.ei[+A.V.arg]; if (!e) return head('Event', 'Forgotten', null, true) + '<div class="note">This was small enough that the town has already forgotten it.</div>';
-    let h = head('<span style="color:' + catCol(e) + '">' + ST.CATS[ST.cat(e)][0] + '</span> · ' + ST.dateStr(e.d, true) + ' · ' + ST.clock(e.h), 'What happened', null, true);
+    let h = head('<span style="color:' + catCol(e) + '">' + ST.CATS[ST.cat(e)][0] + '</span> · ' + ST.dateStr(e.d, true) + ' · ' + ST.clock(e.h), 'What happened', UI.pinBtn(A, e, true), true);
     h += '<div class="bigtext">' + textL(e) + '</div>';
     if (ST.isSecret(e)) h += '<div class="note">' + svg('lock', 16) + ' Only you and the people involved know this. It isn’t in the paper.</div>';
     const ppl = e.w.map(P).filter((p) => p);
@@ -477,8 +478,8 @@
   // ---------- Search ----------
   UI.searchResults = (A) => {
     const now = A.now(), q = A.V.q || '', r = ST.search(q, now, lim(A, 40) + 41); let h = '';
-    if (q.trim().length < 2) return '<p class="hint">Type a name, a place, a year, or something that happened: “flood”, “Dunn”, “divorce 1994”.</p>';
-    if (r.people.length) h += shead('People · ' + r.people.length) + '<div class="list">' + r.people.slice(0, lim(A, 12)).map((p) => prow(p, p.nk && p.nk.toLowerCase().indexOf(q.toLowerCase().trim()) >= 0 ? 'Known as ' + p.nk : null)).join('') + '</div>' + moreBtn(A, r.people.length, 12, 'people');
+    if (q.trim().length < 2) return '<p class="hint">Type a name, a place, a year, or something that happened: “flood”, “Dunn”, “divorce 1994”. People are found by nickname, job, the way they are or their circle too: “teacher”, “nosy”, “choir”.</p>';
+    if (r.people.length) h += shead('People · ' + r.people.length) + '<div class="list">' + r.people.slice(0, lim(A, 12)).map((p) => prow(p, r.why[p.id] ? (r.why[p.id].length > 60 ? r.why[p.id].slice(0, 58) + '…' : r.why[p.id]) : null)).join('') + '</div>' + moreBtn(A, r.people.length, 12, 'people');
     if (r.places.length) h += shead('Places · ' + r.places.length) + '<div class="list">' + r.places.slice(0, lim(A, 8)).map((l) => btn('place', l.i, 'prow', '<span class="av">' + svg('map', 18) + '</span><span class="pb"><span class="pn">' + esc(ST.plName(l).replace(/^./, (c) => c.toUpperCase())) + '</span><span class="sub1">' + ST.plKind(l) + ' · ' + esc(l.st) + '</span></span>')).join('') + '</div>' + moreBtn(A, r.places.length, 8, 'places');
     if (r.events.length) h += shead('Things that happened · ' + r.events.length + (r.events.length >= r.cap ? '+' : '')) + '<div class="list">' + r.events.slice(0, lim(A, 40)).map((e) => erow(e, now, true)).join('') + '</div>' + moreBtn(A, r.events.length, 40);
     return h || '<div class="note">Nothing by that name in ' + esc(ST.T.name) + '.</div>';

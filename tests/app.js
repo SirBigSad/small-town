@@ -145,6 +145,30 @@ const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) fails++
   ok(await ev(() => window.__strip() === window.__pack), 'none of that changed the town');
   await act('wheel', 'town'); await ev(() => { ST.APP.S.paused = false; });
 
+  // Stage 5, second half: search by the way people are, who to watch, notes and pins, calm live screens.
+  await ev(() => { ST.APP.S.paused = true; window.__fol = ST.T.follow.slice(); ST.T.follow = []; delete ST.APP.S.w2w; });
+  await act('wheel', 'town'); ok(/Who to watch/i.test(await screenText()), 'a new player is shown who to watch');
+  const w2 = await ev(() => { const b = [...document.querySelectorAll('#screen .trow [data-act="follow"]')][0]; return b ? +b.dataset.arg : -1; });
+  if (w2 >= 0) { await pg.click('#screen .trow [data-act="follow"]'); await act('closesheet'); ok(await ev((id) => ST.T.follow[0] === id, w2), 'and Follow there follows them'); }
+  await act('w2wdone'); ok(!/Who to watch/i.test(await screenText()), 'and Done puts it away');
+  await act('go', 'search'); await pg.fill('#sq', 'nosy'); await wait(500);
+  ok(/Nosy/.test(await ev(() => document.querySelector('#sres').innerText)), 'search finds people by the way they are (“nosy”)');
+  await act('back'); await act('person', who); await act('note', who);
+  await pg.fill('#notet', 'Watch the brother-in-law.'); await pg.click('#sheet [data-act="notesave"]');
+  ok(await ev((id) => ST.T.notes[id].t === 'Watch the brother-in-law.' && document.querySelector('#sheet').hidden, who) && /Watch the brother-in-law/.test(await screenText()), 'a note on a person is kept and shows on their page');
+  const pe = await ev(() => ST.T.E.filter((e) => e.m >= 3 && ST.visible(e, ST.APP.now())).pop().i);
+  await act('event', pe); await pg.click('#screen .head [data-act="pin"]');
+  ok(await ev((i) => ST.T.pins[0] === i, pe), 'Pin keeps an event');
+  await act('wheel', 'town'); ok(/Pinned/i.test(await screenText()), 'and it shows on the Town screen');
+  await act('wheel', 'more'); await act('go', 'notes'); ok(/Watch the brother-in-law/.test(await screenText()) && await ev(() => document.querySelectorAll('#screen [data-act="pin"]').length === 1), 'Notes and pins lists both');
+  await act('pin', pe); await act('notedel', who); ok(await ev((id) => !ST.T.pins.length && !ST.T.notes[id], who), 'and both can be taken back');
+  await ev(() => { ST.T.follow = window.__fol; delete ST.T.notes; delete ST.T.pins; });
+  // At a month a minute the map is redrawn calmly: the same map stays, only the blocks that changed are replaced.
+  await act('wheel', 'map'); await ev(() => { ST.APP.S.speed = 43200; ST.APP.S.paused = false; window.__mw = document.querySelector('#mapwrap'); window.__mw.scrollLeft = 123; window.__cd = ST.APP.calm.draws; window.__d = ST.T.day; });
+  await wait(9000);
+  ok(await ev(() => ST.T.day > window.__d + 2 && ST.APP.calm.draws > window.__cd && document.querySelector('#mapwrap') === window.__mw && window.__mw.scrollLeft === 123), 'at a month a minute the map updates in place (' + await ev(() => (ST.T.day - window.__d) + ' days, ' + (ST.APP.calm.draws - window.__cd) + ' calm redraws') + ')');
+  await ev(() => { ST.APP.S.speed = 1; }); await act('wheel', 'town');
+
   // A failed save is reported.
   await ev(() => { Native.fail = true; }); await away(1000);
   ok(/couldn’t be saved/.test(await toast()) && await ev(() => ST.APP.S.saveFail === true), 'a failed save says so');
@@ -271,11 +295,13 @@ const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) fails++
   // Rewind uses the kept copy, so it is exactly the first day.
   const firstDay = await ev(() => JSON.parse(Native.files.first).day);
   await ev(() => { for (let i = 0; i < 30; i++) ST.stepDay(); ST.APP.lapse.cur = { i: 5, d: ST.T.day, m: 4, text: 'Old news' }; ST.APP.lapse.past = [ST.APP.lapse.cur]; });
+  const keptF = await ev(() => { const n = JSON.parse(Native.files.first).P.length, f = ST.T.live.filter((id) => id < n).slice(0, 3); ST.T.follow = f.concat(ST.T.live.filter((id) => id >= n).slice(0, 1)); ST.T.notes = {}; ST.T.notes[f[0]] = { t: 'kept', d: ST.T.day }; return f; });
   await act('reset2', 'rewind');
   await pg.waitForFunction(() => ST.APP.V.screen === 'town' && !ST.APP.V.busy, null, { timeout: 180000 });
   ok(await ev((d) => ST.T.day === d, firstDay), 'Rewind goes back to the first day');
+  ok(await ev((f) => JSON.stringify(ST.T.follow) === JSON.stringify(f) && ST.T.notes[f[0]].t === 'kept', keptF), 'and keeps the people you follow and your notes, for people who were there');
   ok(await ev(() => !ST.APP.lapse.cur && !ST.APP.lapse.past.length && !ST.APP.lapse.q.length), 'and the time-lapse forgets the old town’s headlines');
-  const same = await ev(() => { const a = JSON.parse(ST.pack()), b = JSON.parse(Native.files.first); delete a.app; delete a.min; delete b.min; delete a.heard; return JSON.stringify(a) === JSON.stringify(b); });
+  const same = await ev(() => { const a = JSON.parse(ST.pack()), b = JSON.parse(Native.files.first); delete a.app; delete a.min; delete b.min; delete a.heard; delete a.follow; delete b.follow; delete a.notes; return JSON.stringify(a) === JSON.stringify(b); });
   ok(same, 'and the town is exactly the kept copy');
 
   // A town without a copy gets one built in the background, identical to the one made at founding.

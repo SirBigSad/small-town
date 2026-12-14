@@ -663,6 +663,28 @@
     return out;
   };
 
+  // ---- who to watch: a few people for someone new, each in the middle of something (stage 5).
+  // One from each kind of open story, most pressing first, nobody already followed. Words only, from what is on record.
+  ST.whoToWatch = (now, max) => {
+    const T = ST.T, out = [], fol = T.follow || [], ok = (id) => id != null && id >= 0 && P(id) && here(P(id)) && ST.aliveAt(P(id), now) && ST.age(P(id), now.day) >= 16 && fol.indexOf(id) < 0 && !out.some((x) => x.id === id);
+    const ts = ST.threads(now).slice().sort((x, y) => y.score - x.score), kinds = {};
+    ts.forEach((t) => { (kinds[t.kind] = kinds[t.kind] || []).push(t); });
+    const k = (t) => String(t.key).split(':').map(Number);
+    const pickers = [
+      ['eng', (t) => { const x = k(t), a = P(x[1]), b = P(x[2]); return ok(x[1]) ? { id: x[1], why: 'About to marry ' + fullAt(b) + '.', act: t.act } : ok(x[2]) ? { id: x[2], why: 'About to marry ' + fullAt(a) + '.', act: t.act } : null; }],
+      ['biz', (t) => { const l = T.L[k(t)[1]], b = l.biz; if (ok(l.own)) return { id: l.own, why: 'Runs ' + ST.plName(l) + ', and it is losing money.', act: ['place', l.i] };
+        const w = b.staff.filter(ok).map(P).sort((x, y) => y.job.since - x.job.since || x.id - y.id)[0]; return w ? { id: w.id, why: 'Works at ' + ST.plName(l) + ', which is losing money. Last hired, first to go.', act: ['place', l.i] } : null; }],
+      ['baby', (t) => { const id = k(t)[1]; return ok(id) ? { id: id, why: 'Expecting a baby' + (t.sec ? '. Nobody has been told yet.' : '.'), sec: t.sec, act: t.act } : null; }],
+      ['case', (t) => { const c = T.cases[k(t)[1]]; return c && c.st === 'trial' && ok(c.def) ? { id: c.def, why: 'Charged over the ' + CASE[c.k] + ', and waiting for trial.', act: ['case', c.i] } : null; }],
+      ['feud', (t) => { const x = k(t), a = P(x[1]), b = P(x[2]), fe = feudEv(a, b), since = fe ? ' since ' + ST.year(fe.d) : ''; return ok(x[1]) ? { id: x[1], why: 'At odds with ' + fullAt(b) + since + '.', act: t.act } : ok(x[2]) ? { id: x[2], why: 'At odds with ' + fullAt(a) + since + '.', act: t.act } : null; }],
+      ['will', (t) => { const id = k(t)[1]; return ok(id) ? { id: id, why: cap(ST.age(P(id), now.day) + ', and ' + he(P(id)) + ' has a will that will surprise people.'), sec: true, act: t.act } : null; }]
+    ];
+    pickers.forEach((pk) => { if (out.length >= (max || 4)) return; const list = kinds[pk[0]] || []; for (let i = 0; i < list.length; i++) { const r = pk[1](list[i]); if (r) { r.kind = pk[0]; out.push(r); return; } } });
+    // Someone seriously ill, if there is still room.
+    if (out.length < (max || 4)) { const sick = T.live.filter((id) => ok(id) && P(id).ill).sort((x, y) => x - y)[0]; if (sick != null) out.push({ id: sick, why: 'Seriously ill.', act: ['person', sick], kind: 'ill' }); }
+    return out;
+  };
+
   // ---- the first days: four doors into the sixty years before you came
   ST.doors = (now) => {
     const T = ST.T, out = [];
