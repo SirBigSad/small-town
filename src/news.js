@@ -4,21 +4,21 @@
 (function (ST) {
   'use strict';
   ST.NEWS = {
-    id: 'build9',
-    title: 'Build 9: keeping towns safe and easier to use',
+    id: 'build10',
+    title: 'Build 10: deeper lives and a deeper town',
     items: [
-      'Restore points: before every reset, skip ahead and long catch-up, a dated copy of the town is kept. Go back to one from More, Your towns.',
-      'Several towns: keep this town and start another, then switch between them. A kept town waits just as you left it.',
-      'Save the town to a file and open it again, or share a short town code so a friend gets the very same town.',
-      'Town health check, and a bug report to share if a day ever goes wrong. Very old towns also save and open faster.',
-      'Text size: follow the phone or pick a size, in Settings.',
-      'Sheets close with the × at the top or a swipe down.',
-      'A “?” on each screen opens the guide at the chapter about it, and the guide remembers where you stopped.',
-      'Long lists show their first rows, with Show more at the bottom.',
-      'The whole-town map: tap any block to zoom in there. Show on the map from people, places and homes.',
-      'Search finds people by nickname, job, the way they are, their circle and your notes.',
-      'Notes and pins: write a note on anyone and pin anything to the Town screen. Who to watch suggests people in a new town. Rewind keeps your follows, notes and pins.',
-      'Calmer screens at fast speeds: only what changed is redrawn.'
+      'Towns now play out differently. Your town carries on from where it is under the new rules, and Rewind replays it under them too.',
+      'Marriages can come apart in two steps: one moves out, then they get back together or divorce. After a divorce the children go with one parent, and the other has them some weekends.',
+      'Jail from the family’s side: visiting day, money short at home, talk at school, and who opens the door when they get out.',
+      'The mill can get into trouble: short weeks, talk that it’s closing, a packed town hall, a sixty-day notice, and lean years if it shuts. When it reopens, it calls back its own people first.',
+      'A Dollar Barn hurts the Main St shops and starts a Shop Local pledge. A second shop can open on Main St and start a price war.',
+      'The bypass has two endings: stop it with a petition and it becomes a legend, or the highway shops fade.',
+      'Families feel hard times in their pay: short weeks, fewer hours, tight months with the reason why, and second jobs.',
+      'The town keeps growing: new streets are staked out, show dashed on the map while they are graded, and open with a ribbon cutting. Builders put up houses to sell.',
+      'Houses go up for sale when a family leaves, and an empty family home can stand while the children argue over it.',
+      'Kids take the driving test, babies are named for family (“Glenn Hale Jr.”, “Little Rose”), names follow the times, and step-family shows on the Family tab.',
+      'Talk follows the hour, the weather, the place and the town’s week, and people bring up days they shared. Diaries are in people’s own words.',
+      'Pets with a history and graves out back, letters from college kids and soldiers, the fire department’s pancake breakfast, a girls’ basketball team, and money raised after a disaster that names who gave.'
     ]
   };
   // The same list as plain text, for the Releases page.
