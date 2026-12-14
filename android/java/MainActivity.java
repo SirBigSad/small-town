@@ -29,6 +29,7 @@ import java.io.File;
 import java.io.FileInputStream;
 import java.io.FileOutputStream;
 import java.io.InputStream;
+import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
 
 /** The app's one screen: a WebView showing the Small Town screens, with a small bridge called "Native". */
@@ -36,11 +37,14 @@ public class MainActivity extends Activity {
     static final String ORIGIN = "https://small.town";
     static final int BG = 0xFF08140F;
     static final String FILE = "town.json", BACKUP = "town.backup.json", FIRST = "town.first.json";
+    static final int SAVE_FILE = 31, OPEN_FILE = 32;
 
     private WebView web;
     /** What a tapped alert asked the app to open, until the page takes it. */
     private volatile String opened;
     private boolean resumed;
+    /** A town on its way to a file the player picked, and one read from a file, until the page takes it. */
+    private volatile String outgoing, incoming;
 
     @SuppressLint({"SetJavaScriptEnabled", "AddJavascriptInterface"})
     @Override protected void onCreate(Bundle b) {
@@ -107,6 +111,56 @@ public class MainActivity extends Activity {
     @Override public void onRequestPermissionsResult(int code, String[] perms, int[] res) {
         super.onRequestPermissionsResult(code, perms, res);
         if (web != null) web.evaluateJavascript("window.ST&&ST.APP&&ST.APP.redraw&&ST.APP.redraw()", null);
+    }
+
+    /** The phone's file picker has answered: write the town to the file picked, or read the town from it. */
+    @Override protected void onActivityResult(int code, int res, Intent data) {
+        super.onActivityResult(code, res, data);
+        if (code != SAVE_FILE && code != OPEN_FILE) return;
+        final Uri u = res == RESULT_OK && data != null ? data.getData() : null;
+        if (code == SAVE_FILE) {
+            final String s = outgoing;
+            outgoing = null;
+            if (u == null || s == null) { tell("fileDone('cancel')"); return; }
+            new Thread(() -> {
+                boolean ok = false;
+                try (OutputStream out = getContentResolver().openOutputStream(u, "wt")) {
+                    if (out != null) { out.write(s.getBytes(StandardCharsets.UTF_8)); out.flush(); ok = true; }
+                } catch (Throwable ignored) { }
+                final boolean done = ok;
+                runOnUiThread(() -> tell(done ? "fileDone('saved')" : "fileDone('fail')"));
+            }).start();
+        } else {
+            if (u == null) { tell("fileDone('cancel')"); return; }
+            new Thread(() -> {
+                String s = null;
+                try (InputStream in = getContentResolver().openInputStream(u); ByteArrayOutputStream out = new ByteArrayOutputStream()) {
+                    if (in != null) {
+                        byte[] buf = new byte[65536];
+                        int n, total = 0;
+                        while ((n = in.read(buf)) > 0) { total += n; if (total > 64 * 1024 * 1024) throw new IllegalStateException("too big"); out.write(buf, 0, n); }
+                        s = new String(out.toByteArray(), StandardCharsets.UTF_8).trim();
+                    }
+                } catch (Throwable ignored) { s = null; }
+                incoming = s;
+                final boolean got = s != null;
+                runOnUiThread(() -> tell(got ? "fileIn()" : "fileDone('fail')"));
+            }).start();
+        }
+    }
+
+    /** Tell the page something, if it is listening. */
+    private void tell(String call) {
+        String f = call.substring(0, call.indexOf('('));
+        if (web != null) web.evaluateJavascript("window.ST&&ST.APP&&ST.APP." + f + "&&ST.APP." + call, null);
+    }
+
+    /** A kept file (restore points, kept towns and their list), or null for a name that isn't allowed. */
+    private File keepFile(String name) {
+        if (name == null || !name.matches("[A-Za-z0-9_-]{1,64}")) return null;
+        File d = new File(getFilesDir(), "keep");
+        if (!d.exists()) d.mkdirs();
+        return new File(d, name + ".json");
     }
 
     /** Back closes whatever is open in the page first; from the Town screen it leaves the app. */
@@ -227,6 +281,72 @@ public class MainActivity extends Activity {
             String s = readOk(new File(getFilesDir(), FIRST));
             return s == null ? "" : s;
         }
+
+        /** Restore points and kept towns: whole towns kept beside the one being played, each in its own file. */
+        @JavascriptInterface public synchronized String keepPut(String name, String json) {
+            File f = keepFile(name);
+            if (f == null) return "fail";
+            if (json == null || json.isEmpty()) { f.delete(); return "ok"; }
+            return write(f, null, json) ? "ok" : "fail";
+        }
+
+        @JavascriptInterface public synchronized String keepGet(String name) {
+            File f = keepFile(name);
+            try {
+                if (f != null && f.exists()) {
+                    String s = read(f);
+                    if (s.startsWith("{") && s.endsWith("}")) return s;
+                }
+            } catch (Throwable ignored) { }
+            return "";
+        }
+
+        @JavascriptInterface public synchronized void keepDel(String name) {
+            File f = keepFile(name);
+            if (f != null) f.delete();
+        }
+
+        /** The names of everything kept, as a JSON list. */
+        @JavascriptInterface public synchronized String keepList() {
+            File[] fs = new File(getFilesDir(), "keep").listFiles();
+            StringBuilder b = new StringBuilder("[");
+            if (fs != null) for (File f : fs) {
+                String n = f.getName();
+                if (!n.endsWith(".json")) continue;
+                if (b.length() > 1) b.append(',');
+                b.append('"').append(n, 0, n.length() - 5).append('"');
+            }
+            return b.append(']').toString();
+        }
+
+        /** Save the town to a file the player picks with the phone's own file picker. Answers through ST.APP.fileDone. */
+        @JavascriptInterface public void saveFile(String title, String json) {
+            outgoing = json;
+            runOnUiThread(() -> {
+                try {
+                    Intent i = new Intent(Intent.ACTION_CREATE_DOCUMENT);
+                    i.addCategory(Intent.CATEGORY_OPENABLE);
+                    i.setType("application/json");
+                    i.putExtra(Intent.EXTRA_TITLE, title);
+                    startActivityForResult(i, SAVE_FILE);
+                } catch (Exception e) { outgoing = null; tell("fileDone('none')"); }
+            });
+        }
+
+        /** Pick a file to open a town from. Answers through ST.APP.fileIn, which then calls takeFile. */
+        @JavascriptInterface public void openFile() {
+            runOnUiThread(() -> {
+                try {
+                    Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+                    i.addCategory(Intent.CATEGORY_OPENABLE);
+                    i.setType("*/*");
+                    startActivityForResult(i, OPEN_FILE);
+                } catch (Exception e) { tell("fileDone('none')"); }
+            });
+        }
+
+        /** The town read from the picked file, once. */
+        @JavascriptInterface public String takeFile() { String s = incoming; incoming = null; return s == null ? "" : s; }
 
         /** Alerts to show while the app is closed: [{at, title, text}]. An empty list clears them. */
         @JavascriptInterface public void schedule(String json) { AlertReceiver.schedule(MainActivity.this, json, true); }

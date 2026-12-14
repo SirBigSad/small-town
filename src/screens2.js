@@ -431,7 +431,7 @@
     const T = ST.T, fol = (T.follow || []).filter((id) => here(P(id)));
     let h = head('More · time', 'Moving through time', null, true);
     h += shead('Skip ahead') + '<div class="seg">' + [1, 5, 10].map((n) => btn('skip', n, '', n === 1 ? '1 year' : n + ' years')).join('') + '</div>';
-    h += '<p class="hint">The town runs on as fast as the phone can go, then the archive opens. Everything that happens is real and stays. There is no undo.</p>';
+    h += '<p class="hint">The town runs on as fast as the phone can go, then the archive opens. Everything that happens is real and stays. A restore point is kept first, in Your towns.</p>';
     h += arow('nextbig', null, 'star', 'Skip to the next big thing', fol.length ? 'Runs on until something big happens to someone you follow, then opens it. Three years at most.' : 'Runs on until something big happens in town. Follow someone and it waits for them instead.');
     h += shead('Watch') + arow('go', 'lapse', 'clock', 'Time-lapse', 'Watch the years roll by, one headline at a time.');
     h += arow('go', 'map', 'map', 'Earlier today', 'On the map, drag the slider to see where everyone was this morning.');
@@ -569,4 +569,76 @@
   // A tile on More.
   const more0 = UI.more;
   UI.more = (A) => ins(more0(A), '</div>', btn('go', 'time', 'tile', '<span class="ti">' + svg('clock', 22) + '</span><span><span class="tv">Time</span><br><span class="sub">Skip ahead, what if</span></span>'), true);
+
+  // ---------- keeping towns safe: restore points, kept towns, files and town codes ----------
+  // A town code holds the seed, the day the town was founded for and the version of the town's rules, with a check
+  // letter so a typo is caught. The same code founds the very same town on any phone with the same version.
+  const AL = '0123456789ABCDEFGHJKMNPQRSTVWXYZ';
+  const sum = (v) => v.reduce((a, x, i) => a + x * (i + 1), 0) % 31;
+  ST.CODE = {
+    make: (seed, start, sim) => {
+      if (!(seed >= 0 && seed < 2147483648 && start >= 0 && start < 262144 && sim >= 0 && sim < 64) || seed % 1 || start % 1) return null;
+      const bits = seed.toString(2).padStart(31, '0') + start.toString(2).padStart(18, '0') + sim.toString(2).padStart(6, '0'), v = [];
+      for (let i = 0; i < 55; i += 5) v.push(parseInt(bits.slice(i, i + 5), 2));
+      v.push(sum(v));
+      const c = v.map((x) => AL[x]).join('');
+      return c.slice(0, 4) + '-' + c.slice(4, 8) + '-' + c.slice(8);
+    },
+    read: (code) => {
+      const c = String(code || '').toUpperCase().replace(/[\s-]/g, '').replace(/O/g, '0').replace(/[IL]/g, '1');
+      if (c.length !== 12) return null;
+      const v = c.split('').map((x) => AL.indexOf(x));
+      if (v.some((x) => x < 0) || sum(v.slice(0, 11)) !== v[11]) return null;
+      const bits = v.slice(0, 11).map((x) => x.toString(2).padStart(5, '0')).join('');
+      return { seed: parseInt(bits.slice(0, 31), 2), start: parseInt(bits.slice(31, 49), 2), sim: parseInt(bits.slice(49, 55), 2) };
+    }
+  };
+  // How long ago, in real time.
+  const ago = (at) => { const m = Math.max(0, Math.round((Date.now() - at) / 60000)); return m < 2 ? 'just now' : m < 60 ? m + ' minutes ago' : m < 120 ? 'an hour ago' : m < 2880 ? Math.round(m / 60) + ' hours ago' : Math.round(m / 1440) + ' days ago'; };
+  UI.keptAs = (e) => esc(e.name) + ' as it was on ' + ST.dateStr(e.day);
+  UI.towns = (A) => {
+    const T = ST.T, k = A.kept();
+    let h = head('More · your towns', 'Your towns');
+    if (!A.canKeep()) h += '<div class="note">This version of the app can’t keep towns on the phone. Install the newest build to use restore points and kept towns.</div>';
+    if (T) {
+      const code = A.townCode(T);
+      h += shead('This town') + '<div class="card">' + kv('Town', esc(T.name)) + kv('Date in town', ST.dateStr(T.day)) + kv('People', T.live.length) + kv('Town code', code ? esc(code) : 'None') + '</div>';
+      h += code ? btn('sharecode', null, 'wide', svg('share', 20) + 'Share the town code') + '<p class="hint">A friend who types this code gets the very same town: the same people and the same sixty years of past, arriving on the same day you did. From then on each town goes its own way.</p>'
+        : '<p class="hint">This town was founded in an older version of the app, so it has no code.</p>';
+      h += btn('filesave', null, 'wide', svg('paper', 20) + 'Save the town to a file') + '<p class="hint">For a new phone, a friend, or a bug report. Open it again below.</p>';
+      h += btn('keepnew', null, 'wide', svg('home', 20) + 'Keep this town and start another');
+    }
+    h += shead('Restore points' + (k.pts.length ? ' · ' + k.pts.length : ''));
+    h += k.pts.length ? '<div class="list">' + k.pts.map((e) => btn('ptgo', e.id, 'prow', '<span class="av">' + svg('clock', 18) + '</span><span class="pb"><span class="pn">' + UI.keptAs(e) + '</span><span class="sub1">' + esc(e.why || 'Kept') + ' · ' + ago(e.at) + ' · ' + (e.pop || 0) + ' people</span></span>' + svg('chev', 18))).join('') + '</div>' : '<p class="hint">None yet.</p>';
+    h += '<p class="hint">A copy of the town is kept before every reset, every skip ahead and every long catch-up. The newest ' + A.MAXP + ' are kept.</p>';
+    h += shead('Kept towns' + (k.towns.length ? ' · ' + k.towns.length : ''));
+    h += k.towns.length ? '<div class="list">' + k.towns.map((e) => btn('towngo', e.id, 'prow', '<span class="av">' + esc(String(e.name || '?').charAt(0)) + '</span><span class="pb"><span class="pn">' + esc(e.name) + '</span><span class="sub1">' + ST.dateStr(e.day) + ' · ' + (e.pop || 0) + ' people · kept ' + ago(e.at) + '</span></span>' + svg('chev', 18))).join('') + '</div><p class="hint">A kept town waits just as you left it. Time doesn’t pass there until you switch back.</p>'
+      : '<p class="hint">None. Keep this town and start another, and it waits here.</p>';
+    h += shead('Bring a town in') + btn('fileopen', null, 'wide', svg('paper', 20) + 'Open a town from a file') + btn('go', 'code', 'wide', svg('flag', 20) + 'Found a town from a code');
+    return h;
+  };
+  UI.code = (A) => {
+    const T = ST.T;
+    let h = head('Your towns · a code', 'Found a town from a code');
+    h += '<p class="ctext">A town code founds the very same town someone else did: the same people and the same sixty years of past, arriving on the same day. From then on each town goes its own way, so you can compare how they turned out.</p>';
+    h += '<div class="askrow"><input id="tcode" class="inp" placeholder="XXXX-XXXX-XXXX" maxlength="16" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-label="Town code"></div>';
+    h += '<div class="askrow" style="margin-top:8px"><input id="tname" class="inp" value="Harlow Creek" maxlength="22" aria-label="Town name"></div>';
+    h += '<p class="hint">The name is up to you. It doesn’t change the town.</p>';
+    if (T) h += '<p class="hint">' + esc(T.name) + ' is kept in Your towns, just as it is.</p>';
+    return h + btn('codego', null, 'wide solid', 'Found the town');
+  };
+  // On the welcome screen: kept towns, and towns from a file or a code.
+  const welcome0 = UI.welcome;
+  UI.welcome = (A) => {
+    const k = A.kept ? A.kept() : { pts: [], towns: [] };
+    let x = k.towns.filter((e) => e.id !== A.V.keptId).map((e) => btn('towngo', e.id, 'wide', 'Go back to ' + esc(e.name))).join('');
+    x += btn('fileopen', null, 'wide', svg('paper', 20) + 'Open a town from a file') + btn('go', 'code', 'wide', svg('flag', 20) + 'Found a town from a code');
+    if (k.pts.length) x += btn('go', 'towns', 'wide', svg('clock', 20) + 'Restore points');
+    return welcome0(A) + x;
+  };
+  // In Settings, under The town, and a tile on More.
+  const settings2 = UI.settings;
+  UI.settings = (A) => ins(settings2(A), '<button type="button" class="wide danger" data-act="reset"', btn('go', 'towns', 'wide', svg('home', 20) + 'Your towns, restore points, files'));
+  const more1 = UI.more;
+  UI.more = (A) => ins(more1(A), '</div>', btn('go', 'towns', 'tile', '<span class="ti">' + svg('home', 22) + '</span><span><span class="tv">Your towns</span><br><span class="sub">Restore points, files, codes</span></span>'), true);
 })(typeof window !== 'undefined' ? (window.ST = window.ST || {}) : (global.ST = global.ST || {}));

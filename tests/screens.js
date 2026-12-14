@@ -153,6 +153,20 @@ if (ST.pack() !== before2 || ST.T !== T) { fails++; console.log('FAIL planning a
   if (heirs) { fails++; console.log('FAIL What the wills say lists ' + heirs + ' wills with a dead heir'); }
   if (runs) { fails++; console.log('FAIL ' + runs + ' businesses claim a run of losing months they did not have'); }
 }
+// Stage 5: keeping towns safe. Your towns (restore points, kept towns, files, the town code), founding from a code, the welcome screen.
+{ const k = { pts: [], towns: [], f: {} }, e = (id, why) => ({ id: id, k: T.seed + ':' + T.start, name: T.name, day: T.day - 30, min: 600, pop: T.live.length, at: Date.now() - 3 * 3600000, why: why });
+  Object.assign(A, { MAXP: 6, kept: () => k, canKeep: () => true, townCode: (t) => ST.CODE.make(t.seed, t.start - t.off, ST.SIM) });
+  draw('towns empty', () => UI.towns(A)); draw('code', () => UI.code(A));
+  k.pts.push(e('p1', 'Before Rewind'), e('p2', 'Before a long catch-up')); k.towns.push(Object.assign(e('t1'), { name: 'Elm Hollow', why: null }));
+  draw('towns with points', () => UI.towns(A)); draw('welcome with kept towns', () => UI.welcome(A), () => { const t = ST.T; ST.T = null; A.__t = t; });
+  ST.T = A.__t; draw('towns, older town', () => UI.towns(A), () => { A.townCode = () => null; }); A.canKeep = () => false; draw('towns, old app', () => UI.towns(A)); A.canKeep = () => true;
+  ['settings', 'more'].forEach((n) => { const h = UI[n](A); if (h.indexOf('data-act="go" data-arg="towns"') < 0) { fails++; console.log('FAIL ' + n + ' has no way to Your towns'); } });
+  // Codes: every seed, start day and version comes back exactly, and a typo is caught.
+  let bad = 0; for (let i = 0; i < 2000; i++) { const sd = Math.floor(ST.hash(i, 1) * 2147483647), st = 20000 + (i % 3000), sim = i % 64, c = ST.CODE.make(sd, st, sim), r = ST.CODE.read(c.toLowerCase());
+    if (!/^[0-9A-Z]{4}-[0-9A-Z]{4}-[0-9A-Z]{4}$/.test(c) || !r || r.seed !== sd || r.start !== st || r.sim !== sim) bad++;
+    const j = 1 + (i % 13), ch = c.charAt(j), alt = ch === '7' ? '8' : '7'; if (ch !== '-' && ST.CODE.read(c.slice(0, j) + alt + c.slice(j + 1))) bad++; }
+  if (bad || ST.CODE.make(-1, 20000, 2) || ST.CODE.read('hello')) { fails++; console.log('FAIL town codes: ' + bad + ' wrong'); }
+}
 draw('guide list', () => UI.guide(A), () => { V.arg = null; });
 ST.GUIDE.forEach((c, i) => draw('guide ' + c[0], () => UI.guide(A), () => { V.arg = i; }));
 console.log(drawn + ' screens drawn.');

@@ -94,6 +94,7 @@ try:
         act('go', 'milford'); shot('deep-milford', True)
         act('wheel', 'map'); act('mz'); shot('deep-map-wide'); act('mz')
         act('go', 'settings'); act('reset'); shot('reset-sheet'); act('closesheet')
+        act('go', 'towns'); shot('towns', True); act('go', 'code'); shot('code'); act('back')
         # the guide: every chapter draws, and every "try it" button lands on a real screen
         pg.evaluate("() => { ST.APP.S.tour = 0; }"); act('wheel', 'town'); shot('town-tour-card')
         act('tour', 'yes'); shot('guide', True)

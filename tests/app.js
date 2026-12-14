@@ -15,6 +15,8 @@ const PHONE = `window.Native = { files: {}, fail: false, planned: null,
   stash() { this.files.old = this.files.town; delete this.files.town; delete this.files.backup; },
   saveFirst(j) { this.files.first = j; return 'ok'; }, loadFirst() { return this.files.first || ''; },
   schedule(j) { this.planned = j; }, askNotif() {}, haptic() {}, bars() {}, keepAwake(v) { this.awake = v; },
+  keep: {}, keepPut(n, j) { if (this.fail) return 'fail'; this.keep[n] = j; return 'ok'; }, keepGet(n) { return this.keep[n] || ''; }, keepDel(n) { delete this.keep[n]; }, keepList() { return JSON.stringify(Object.keys(this.keep)); },
+  saveFile(t, j) { this.files.out = j; this.outName = t; setTimeout(() => ST.APP.fileDone('saved'), 0); }, openFile() { this.inc = this.files.out; setTimeout(() => ST.APP.fileIn(), 0); }, takeFile() { const s = this.inc || ''; this.inc = ''; return s; },
   wc: '0', widgetCount() { return this.wc; }, widget(j) { this.wid = j; }, open: '', takeOpen() { const o = this.open; this.open = ''; return o; } };
   window.__hidden = false; Object.defineProperty(document, 'hidden', { get: () => window.__hidden, configurable: true });`;
 let fails = 0;
@@ -269,6 +271,56 @@ const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) fails++
   await act('keepold');
   await wait(800);
   ok(await ev((n) => ST.APP.V.screen === 'town' && ST.T && ST.T.name === n, name), 'and "Go back to" brings it back');
+
+  // Stage 5: keeping towns safe.
+  const strip = (j) => { const o = JSON.parse(j); delete o.app; delete o.min; delete o.heard; return JSON.stringify(o); };
+  const keptNow = () => ev(() => JSON.parse(JSON.stringify(ST.APP.kept())));
+  let k = await keptNow();
+  ok(await ev(() => { const k = ST.APP.kept(); return k.pts.length >= 3 && k.pts.length <= 6 && k.pts.every((e) => !!Native.keep[e.id]) && k.pts.some((e) => e.why === 'Before Rewind') && k.pts.some((e) => /^Before skipping/.test(e.why)); }), 'restore points are kept before Rewind and skipping ahead, six at most');
+  ok(await ev(() => Object.keys(Native.keep).every((n) => n === 'index' || /^first-/.test(n) || ST.APP.kept().pts.some((e) => e.id === n))), 'nothing else is left lying around');
+  await act('go', 'towns'); ok(/Restore points/i.test(await screenText()) && /as it was on/.test(await screenText()) && /Town code/i.test(await screenText()), 'Your towns lists the restore points and the town code');
+  // Going back to a restore point gives exactly that town, and keeps the one you had as a restore point too.
+  const rp = k.pts.filter((e) => e.why === 'Before Rewind').pop(), dayNow = await ev(() => ST.T.day);
+  await act('ptgo', rp.id); ok(/Go back to/.test(await ev(() => document.querySelector('#sheet').innerText)), 'tapping a restore point asks first');
+  await act('ptgo2', rp.id); await wait(300);
+  ok(await ev((e) => ST.T.day === e.day && ST.APP.V.screen === 'town', rp), 'Go back opens the town as it was then');
+  ok(strip(await ev(() => ST.pack())) === strip(await ev((id) => Native.keep[id], rp.id)), 'and it is exactly the kept copy');
+  k = await keptNow(); ok(k.pts[0].day === dayNow && k.pts.length >= 2, 'the town you had is a restore point now');
+  ok(strip(await ev(() => Native.files.town)) === strip(await ev(() => ST.pack())), 'and the town you went back to is saved');
+  // A town code founds the very same town; the town you had waits in Your towns.
+  const code = await ev(() => ST.APP.townCode(ST.T)), orig = await ev(() => ({ name: ST.T.name, day: ST.T.day, seed: ST.T.seed })), firstCopy = await ev(() => Native.files.first);
+  ok(/^[0-9A-Z]{4}-[0-9A-Z]{4}-[0-9A-Z]{4}$/.test(code || ''), 'the town has a code (' + code + ')');
+  await act('go', 'code'); await pg.fill('#tcode', 'ABCD-EFGH-JKMN'); await act('codego');
+  ok(/isn’t right/.test(await toast()) && await ev(() => ST.APP.V.screen === 'code'), 'a mistyped code is caught');
+  await pg.fill('#tcode', code.toLowerCase().replace(/-/g, ' ')); await pg.fill('#tname', orig.name); await act('codego');
+  await pg.waitForFunction(() => ST.APP.V.screen === 'town' && !ST.APP.V.busy, null, { timeout: 180000 });
+  ok(strip(await ev(() => ST.pack())) === strip(firstCopy), 'a town founded from the code is exactly the same town on its first day');
+  k = await keptNow(); ok(k.towns.length === 1 && k.towns[0].day === orig.day, 'and the town you had is kept in Your towns');
+  // Switching back: the kept town comes back as it was, and the other one is kept in its place.
+  const codeDay = await ev(() => ST.T.day);
+  await act('towngo2', k.towns[0].id); await wait(300);
+  ok(await ev((o) => ST.T.day === o.day && ST.T.seed === o.seed && ST.APP.V.screen === 'town', orig), 'Switch brings the kept town back as it was');
+  k = await keptNow(); ok(k.towns.length === 1 && k.towns[0].day === codeDay, 'and the other town waits in its place');
+  ok(await ev(() => ST.APP.S.first === ST.T.seed + ':' + ST.T.start), 'it can still be rewound from its kept first day');
+  // Keep this town and start another: the welcome screen, and Go back.
+  await act('keepnew2'); ok(await ev(() => ST.APP.V.screen === 'welcome' && !ST.T && ST.APP.kept().towns.length === 2), 'Keep this town and start another opens the welcome screen');
+  await act('keepold'); await wait(500); ok(await ev((o) => ST.T && ST.T.day === o.day && ST.APP.kept().towns.length === 1, orig), 'and Go back takes it out of Your towns again');
+  // A town to a file and back.
+  await act('filesave'); await wait(100);
+  ok(await ev(() => !!Native.files.out && /\.json$/.test(Native.outName) && /Saved/.test(document.querySelector('#toast').textContent)), 'Save the town to a file');
+  await ev(() => { for (let i = 0; i < 20; i++) ST.stepDay(); });
+  await act('fileopen'); await wait(200);
+  ok(/Open /.test(await ev(() => document.querySelector('#sheet').innerText)), 'opening a file says which town is in it first');
+  await act('fileopen2'); await wait(300);
+  ok(await ev((o) => ST.T.day === o.day && ST.APP.kept().towns.length === 2, orig) && strip(await ev(() => ST.pack())) === strip(await ev(() => Native.files.out)), 'and Open it gives exactly the saved town, keeping the other');
+  const t1 = await ev(() => { window.__T = ST.T; return ST.T.day; });
+  await ev(() => ST.APP.fileInText('{"x": 1}')); ok(/isn’t a Small Town file/.test(await toast()) && await ev(() => ST.T === window.__T), 'a file that isn’t a town is turned away');
+  await ev(() => ST.APP.fileInText('{"P": [1], "E": [], "seed": 4, "day": 5, "name": "Bad"}')); await act('fileopen2'); await wait(200);
+  ok(await ev(() => ST.T === window.__T && ST.APP.kept().towns.length === 2) && /couldn’t be opened/.test(await toast()), 'a town file that won’t open leaves everything as it was');
+  // Delete a kept town.
+  k = await keptNow(); await act('towndel2', k.towns[0].id);
+  ok(await ev((id) => ST.APP.kept().towns.length === 1 && !Native.keep[id], k.towns[0].id), 'Delete removes a kept town for good');
+  ok(await ev((d) => ST.T.day === d, t1), 'and the town being played is untouched');
 
   // A save that won't open: the backup is tried.
   await ev(() => { window.__hidden = true; document.dispatchEvent(new Event('visibilitychange')); window.__hidden = false; });
