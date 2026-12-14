@@ -43,6 +43,7 @@ jobs:
           sed -i "s/__BUILD__/${GITHUB_RUN_NUMBER}/" $P/assets/app.js
           # The version Android compares when updating: it only ever goes up, even if this file is renamed
           # (which would restart the run count). 1000 plus the number of commits on main.
+          # Never rewrite main's history (no force-push or squash of main): that would lower this number.
           echo "VERSION_CODE=$((1000 + $(git rev-list --count HEAD)))" >> $GITHUB_ENV
           cp android/java/*.java $J/
           cp android/AndroidManifest.xml $P/
@@ -66,7 +67,9 @@ jobs:
         with:
           name: SmallTown-apk
           path: SmallTown.apk
+      # Only main is released, so a test run on an older branch can never post a build that won't install.
       - name: Post it under Releases
+        if: github.ref == 'refs/heads/main'
         uses: softprops/action-gh-release@v2
         with:
           tag_name: build-${{ github.run_number }}

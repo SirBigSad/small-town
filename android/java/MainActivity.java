@@ -3,6 +3,8 @@ package com.sirbigsad.smalltown;
 import android.Manifest;
 import android.annotation.SuppressLint;
 import android.app.Activity;
+import android.app.NotificationChannel;
+import android.app.NotificationManager;
 import android.content.Context;
 import android.content.Intent;
 import android.content.pm.PackageManager;
@@ -209,7 +211,16 @@ public class MainActivity extends Activity {
         @JavascriptInterface public void schedule(String json) { AlertReceiver.schedule(MainActivity.this, json, true); }
 
         @JavascriptInterface public String notifAllowed() {
-            return Build.VERSION.SDK_INT < 33 || checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED ? "true" : "false";
+            if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) return "false";
+            // Notifications can also be turned off in the phone's settings, for the whole app or just the alerts channel.
+            NotificationManager nm = (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
+            if (nm == null) return "true";
+            if (!nm.areNotificationsEnabled()) return "false";
+            if (Build.VERSION.SDK_INT >= 26) {
+                NotificationChannel ch = nm.getNotificationChannel(AlertReceiver.CHANNEL);
+                if (ch != null && ch.getImportance() == NotificationManager.IMPORTANCE_NONE) return "false";
+            }
+            return "true";
         }
 
         @JavascriptInterface public void askNotif() {

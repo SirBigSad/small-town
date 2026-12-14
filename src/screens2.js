@@ -55,7 +55,7 @@
     const made = (T.W || []).filter((w) => w.a === p.id).slice(-6).reverse(), got = (T.W || []).filter((w) => w.b === p.id).slice(-6).reverse();
     if (made.length || got.length) {
       h += shead('Promises');
-      h += '<div class="card">' + made.map((w) => '<div class="kv"><span>' + esc(promLine(w)) + (w.b >= 0 ? ', to ' + nm(w.b) : ', to the voters') + '</span><b>' + stTag(w) + '</b></div>').join('') + got.map((w) => '<div class="kv"><span>' + nm(w.a) + ' promised ' + (w.k === 'job' ? w.x.name + ' would be ' + (p.sex === 'm' ? 'his' : 'hers') : PW[w.k].replace('the place', w.x && w.x.name ? w.x.name : 'the place')) + '</span><b>' + stTag(w) + '</b></div>').join('') + '</div>';
+      h += '<div class="card">' + made.map((w) => '<div class="kv"><span>' + esc(promLine(w)) + (w.b >= 0 ? ', to ' + nm(w.b) : ', to the voters') + '</span><b>' + stTag(w) + '</b></div>').join('') + got.map((w) => '<div class="kv"><span>' + nm(w.a) + ' promised ' + (w.k === 'job' ? esc(w.x.name) + ' would be ' + (p.sex === 'm' ? 'his' : 'hers') : PW[w.k].replace('the place', w.x && w.x.name ? esc(w.x.name) : 'the place')) + '</span><b>' + stTag(w) + '</b></div>').join('') + '</div>';
     }
     const loans = (T.D || []).filter((d) => (d.a === p.id || d.b === p.id)), owed = p.fv ? Object.keys(p.fv).filter((k) => p.fv[k] > 0 && P(+k)) : [], owes = T.live.map(P).filter((o) => o.fv && o.fv[p.id] > 0);
     if (loans.length || owed.length || owes.length) {
@@ -81,7 +81,7 @@
       h += shead('The town’s money');
       h += '<div class="card"><div class="ctitle">' + (B.cash < -25000 ? 'In the red' : B.cash < 15000 ? 'Scraping by' : B.cash > 90000 ? 'Flush' : 'Balanced') + '</div>' + kv('In the bank', money(Math.round(B.cash))) + kv('Last year', (B.net < 0 ? 'Lost ' : 'Gained ') + money(Math.abs(B.net))) + kv('Property tax rate', B.rate > 1.15 ? 'High' : B.rate < 0.9 ? 'Low' : 'Ordinary') + (B.cut ? kv('Jobs cut to save money', B.cut) : '') + kv('Houses are worth', (T.hv > 1.15 ? 'More than they used to be' : T.hv < 0.85 ? 'Less every year' : 'About what they were')) + '</div>';
       h += shead('Where the council stands');
-      h += '<div class="card">' + kv('Old Town', cnt.old) + kv('Growth', cnt.grow) + kv('Could go either way', cnt.swing) + seats.map((p) => { const w = (T.W || []).filter((x) => x.k === 'vote' && x.a === p.id && x.st !== 3).pop(); return w ? '<div class="kv"><span>' + nm(p.id) + ' ran on: ' + promLine(w).replace(/^To /, '') + '</span><b>' + stTag(w) + '</b></div>' : ''; }).join('') + '</div>';
+      h += '<div class="card">' + kv('Old Town', cnt.old) + kv('Growth', cnt.grow) + kv('Could go either way', cnt.swing) + seats.map((p) => { const w = (T.W || []).filter((x) => x.k === 'vote' && x.a === p.id && x.st !== 3).pop(); return w ? '<div class="kv"><span>' + nm(p.id) + ' ran on: ' + esc(promLine(w).replace(/^To /, '')) + '</span><b>' + stTag(w) + '</b></div>' : ''; }).join('') + '</div>';
     } else if (l.k === 'police') {
       const cs = (T.cases || []).slice(-12).reverse();
       h += shead('Cases');

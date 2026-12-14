@@ -126,7 +126,7 @@
   }
   function go(screen, arg) {
     const mw = $('#mapwrap'); if (mw) V.mapScroll = [mw.scrollLeft, mw.scrollTop];
-    V.stack.push({ screen: V.screen, arg: V.arg, tab: V.tab, talk: V.talk, scroll: screenEl.scrollTop });
+    V.stack.push({ screen: V.screen, arg: V.arg, tab: V.tab, talk: V.talk, more: V.more, scroll: screenEl.scrollTop });
     if (V.stack.length > 40) V.stack.shift();
     V.screen = screen; V.arg = arg; V.more = null; if (screen === 'person') V.tab = 'now';
     closeSheet(); draw(true);
@@ -137,7 +137,7 @@
     if (!sheetEl.hidden) { closeSheet(); return true; }
     const s = V.stack.pop();
     if (!s) { if (V.screen !== 'town' && ST.T && V.screen !== 'welcome' && V.screen !== 'founding') { tab('town'); return true; } return false; }
-    V.screen = s.screen; V.arg = s.arg; V.tab = s.tab; V.talk = s.talk; draw(true); screenEl.scrollTop = s.scroll; return true;
+    V.screen = s.screen; V.arg = s.arg; V.tab = s.tab; V.talk = s.talk; V.more = s.more || null; draw(true); screenEl.scrollTop = s.scroll; return true;
   }
   ST.back = () => (back() ? 'true' : 'false');
   function openSheet(html) { sheetEl.innerHTML = '<div class="scrim" data-act="closesheet"></div><div class="sbody"><div class="grab"></div>' + html + '</div>'; sheetEl.hidden = false; }
@@ -174,7 +174,7 @@
   A.fast = () => S.speed >= 10080 && !S.paused;
   // Text size: the phone's own setting unless one is picked here.
   A.textZoom = () => { if (S.tz) return S.tz; let f = 1; try { if (window.Native && Native.fontScale) f = +Native.fontScale() || 1; } catch (e) { /* older shell */ } return Math.max(0.9, Math.min(1.5, f)); };
-  A.clockLine = (n) => { const d = ST.ymd(n.day); return ST.DOW[d.dow] + ' · ' + ST.MON[d.m] + ' ' + d.d + (window.innerWidth < 380 / A.textZoom() && !A.fast() ? '' : ', ' + d.y) + (A.fast() ? '' : ' · ' + ST.clock(n.hour, n.min)); };
+  A.clockLine = (n) => { const d = ST.ymd(n.day), room = window.innerWidth / A.textZoom(); return (room < 340 && !A.fast() ? '' : ST.DOW[d.dow] + ' · ') + ST.MON[d.m] + ' ' + d.d + (room < 380 && !A.fast() ? '' : ', ' + d.y) + (A.fast() ? '' : ' · ' + ST.clock(n.hour, n.min)); };
   A.mapLine = (n) => 'Map · ' + (A.fast() ? ST.MON[ST.ymd(n.day).m] + ' ' + ST.ymd(n.day).d : ST.clock(n.hour, n.min)) + ' · ' + ST.wxNow(n).text;
   function tick() {
     const t = Date.now(), gap = t - lastTick, dt = Math.max(0, Math.min(30, gap / 1000)); lastTick = t;
@@ -219,7 +219,7 @@
     awake(false);
     T.min = d.getHours() * 60 + d.getMinutes();
     V.busy = false; S.lastReal = Date.now(); S.seen = null; S.paused = false; V.away = null; V.awayRead = false; V.brokenSave = false; lastTick = Date.now();
-    ['pq', 'q', 'pf', 'ps', 'mf', 'mz', 'mapScroll', 'pr', 'range', 'more', 'talk'].forEach((k) => { V[k] = null; }); V.mapReset = 1;
+    ['pq', 'q', 'pf', 'ps', 'mf', 'mz', 'mzBack', 'mapScroll', 'pr', 'range', 'more', 'talk'].forEach((k) => { V[k] = null; }); V.mapReset = 1;
     saveSettings(); saveTown(); haptic('heavy'); tab('town'); toast(msg);
   }
   // Found a town. With a seed and a start day, the same town comes out again exactly as it first was.
@@ -331,7 +331,7 @@
     alertsoff: () => { S.alerts = false; saveSettings(); closeSheet(); }, event: (a) => go('event', +a), hh: (a) => go('hh', +a), family: (a) => go('family', a), year: (a) => go('year', +a),
     tab: (a) => { V.tab = a; draw(false); screenEl.scrollTop = Math.min(screenEl.scrollTop, 150); },
     follow: (a) => { const T = ST.T, i = T.follow.indexOf(+a); if (i >= 0) T.follow.splice(i, 1); else { T.follow.unshift(+a); toast('Following ' + ST.P(+a).fn + '. Their news will show on the Town screen.'); } unsaved = true; haptic('click'); draw(false); if (i < 0 && S.alerts == null && window.Native && Native.schedule) openSheet('<h2>Want alerts?</h2><p class="ctext">Get a notification when something big happens to ' + esc(ST.P(+a).fn) + ' or anyone else you follow, even with the app closed.</p><button type="button" class="wide solid" data-act="alertson">Turn on alerts</button><button type="button" class="wide" data-act="alertsoff">Not now</button>'); },
-    speed: () => openSheet('<h2>How fast time moves</h2>' + SPEEDS.map((s) => '<button type="button" class="arow' + (S.speed === s[0] && !S.paused ? ' on' : '') + '" data-act="setspeed" data-arg="' + s[0] + '"><span class="pb"><span class="pn">' + s[1] + '</span><span class="sub1">' + s[3] + '</span></span></button>').join('') + '<button type="button" class="wide' + (S.paused ? ' solid' : '') + '" data-act="pause">' + (S.paused ? 'Paused. Tap to start time again' : 'Pause time') + '</button>'),
+    speed: () => openSheet('<h2>How fast time moves</h2>' + SPEEDS.map((s) => '<button type="button" class="arow' + (S.speed === s[0] && !S.paused ? ' on' : '') + '" aria-pressed="' + (S.speed === s[0] && !S.paused) + '" data-act="setspeed" data-arg="' + s[0] + '"><span class="pb"><span class="pn">' + s[1] + '</span><span class="sub1">' + s[3] + '</span></span></button>').join('') + '<button type="button" class="wide' + (S.paused ? ' solid' : '') + '" data-act="pause">' + (S.paused ? 'Paused. Tap to start time again' : 'Pause time') + '</button>'),
     setspeed: (a) => { S.speed = +a; S.paused = false; saveSettings(); closeSheet(); draw(false); },
     pause: () => { S.paused = !S.paused; saveSettings(); closeSheet(); draw(false); },
     textsize: (a) => { S.tz = +a || 0; saveSettings(); themeKey = ''; applyTheme(); draw(false); },
@@ -351,7 +351,11 @@
     range: (a) => { V.range = a; draw(false); },
     pf: (a) => { V.pf = a; V.pcap = 60; draw(false); }, ps: (a) => { V.ps = a; draw(false); }, pmore: () => { V.pcap = (V.pcap || 60) + 80; draw(false); },
     mf: (a) => { V.mf = a; draw(false); },
-    mz: () => { const w = $('#mapwrap'), z0 = V.mz || 1, z1 = z0 < 1 ? 1 : Math.min(1, window.innerWidth / (ST.T.mapW || 760)); const cx = (w.scrollLeft + window.innerWidth / 2) / z0, cy = (w.scrollTop + window.innerHeight / 2) / z0; V.mz = z1; draw(false); const w2 = $('#mapwrap'); w2.scrollLeft = cx * z1 - window.innerWidth / 2; w2.scrollTop = cy * z1 - window.innerHeight / 2; },
+    mz: () => { const w = $('#mapwrap'), z0 = V.mz || 1, z1 = z0 < 1 ? 1 : Math.min(1, window.innerWidth / (ST.T.mapW || 760)); const sx = w.scrollLeft, sy = w.scrollTop, m0 = z0 < 1 ? 150 : 0, m1 = z1 < 1 ? 150 : 0, cx = (w.scrollLeft + window.innerWidth / 2) / z0, cy = (w.scrollTop + window.innerHeight / 2 - m0) / z0; const b = V.mzBack; V.mz = z1; draw(false); const w2 = $('#mapwrap');
+      // Zooming back in returns to the same spot, unless the map was moved while zoomed out.
+      if (z1 >= 1 && b && Math.abs(sx - b[2]) < 3 && Math.abs(sy - b[3]) < 3) { w2.scrollLeft = b[0]; w2.scrollTop = b[1]; V.mzBack = null; return; }
+      w2.scrollLeft = cx * z1 - window.innerWidth / 2; w2.scrollTop = cy * z1 + m1 - window.innerHeight / 2;
+      V.mzBack = z1 < 1 ? [sx, sy, w2.scrollLeft, w2.scrollTop] : null; },
     pr: (a) => { V.pr = a; draw(false); screenEl.scrollTop = 0; }, pr2: (a) => { V.pr = a; tab('paper'); },
     listen: (a) => listenTo(ST.P(+a)),
     listenpl: (a) => { const pr = pairAt(+a, 0); if (!pr) { toast('Nobody is talking here right now.'); return; } V.talk = { a: pr[0].id, b: pr[1].id, pl: +a, n: 0, skip: 0 }; go('talk'); },
@@ -401,10 +405,10 @@
     const list = [], morning = {};
     out.forEach((a) => {
       if (!a.night) { list.push({ at: a.at, title: a.title, text: a.text }); return; }
-      const m = morning[a.at] || (morning[a.at] = { at: a.at, title: '', text: '', n: 0, lines: [] });
+      const m = morning[a.at] || (morning[a.at] = { at: a.at, title: a.title, text: '', n: 0, lines: [] });
       if (!m.n) list.push(m); m.n++; m.lines.push(a.text);
     });
-    list.forEach((m) => { if (m.lines) { m.title = m.n > 1 ? 'Overnight in ' + ST.T.name : ST.T.name; m.text = m.lines.slice(0, 5).join('\n') + (m.n > 5 ? '\nAnd ' + (m.n - 5) + ' more.' : ''); delete m.lines; delete m.n; } });
+    list.forEach((m) => { if (m.lines) { if (m.n > 1) m.title = 'Overnight in ' + ST.T.name; m.text = m.lines.slice(0, 5).join('\n') + (m.n > 5 ? '\nAnd ' + (m.n - 5) + ' more.' : ''); delete m.lines; delete m.n; } });
     list.sort((a, b) => a.at - b.at);
     try { Native.schedule(JSON.stringify(list.slice(0, 10))); } catch (e) { /* older shell */ }
   }

@@ -23,8 +23,8 @@
   const moodCol = (s) => (s > 70 ? 'var(--family)' : s > 56 ? 'var(--soft)' : s > 42 ? 'var(--work)' : 'var(--trouble)');
   const av = (p, cls) => { const gone = p.d || p.aw; return '<span class="av ' + (cls || '') + (gone ? ' gone' : '') + '" style="' + (gone ? '' : 'border-color:' + moodCol(ST.moodOf(p).score) + ';color:' + moodCol(ST.moodOf(p).score)) + '">' + esc(ini(p)) + '</span>'; };
   // Switches, filters and tabs tell a screen reader whether they are on.
-  const TOGGLE = /^(sw|fchip)\b|^on$|^$|^arow( on)?$/;
-  const btn = (act, arg, cls, inner, label) => '<button type="button" class="' + cls + '" data-act="' + act + '"' + (arg != null ? ' data-arg="' + esc(arg) + '"' : '') + (label ? ' aria-label="' + esc(label) + '"' : '') + (TOGGLE.test(cls) && act !== 'back' ? ' aria-pressed="' + /\bon\b/.test(cls) + '"' : '') + '>' + inner + '</button>';
+  const TOGGLE = /^(sw|fchip)\b|^on$|^$/;
+  const btn = (act, arg, cls, inner, label) => '<button type="button" class="' + cls + '" data-act="' + act + '"' + (arg != null ? ' data-arg="' + esc(arg) + '"' : '') + (label ? ' aria-label="' + esc(label) + '"' : '') + ((TOGGLE.test(cls) && act !== 'back') || act === 'mz' || act === 'setspeed' ? ' aria-pressed="' + /\bon\b/.test(cls) + '"' : '') + '>' + inner + '</button>';
   const head = (eye, title, right, back, small) => '<div class="head">' + (back ? btn('back', null, 'rb', svg('back', 20), 'Back') : '') + '<div class="htext"><div class="eye">' + eye + '</div><h1' + (small ? ' class="sm"' : '') + '>' + esc(title) + '</h1></div>' + (right || '') + '</div>';
   const shead = (label, right) => '<div class="shead"><span class="lbl">' + label + '</span>' + (right || '') + '</div>';
   const kv = (k, v) => '<div class="kv"><span>' + k + '</span><b>' + v + '</b></div>';
@@ -79,7 +79,7 @@
     // following
     const fol = T.follow.map(P).filter((p) => p);
     h += shead('Following');
-    h += fol.length ? '<div class="fchips scrollx">' + fol.map((p) => pchip(p, p.d ? 'Died ' + ST.year(p.d) : p.aw ? 'Away' : ST.nowLine(p, snap.where[p.id] || { act: 'at home', pl: -1 }))).join('') + '</div>' : '<p class="hint">Follow someone from their page and they stay here, with more of their small moments kept.</p>';
+    h += fol.length ? '<div class="fchips scrollx">' + fol.map((p) => pchip(p, p.d ? 'Died ' + ST.year(p.d) : p.aw ? 'Away' : ST.nowLine(p, snap.where[p.id] || { act: 'at home', pl: -1 }))).join('') + '</div>' : '<p class="hint">Follow someone from their page and they stay here, with where they are and how they are doing.</p>';
     return h;
   };
 
