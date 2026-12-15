@@ -665,6 +665,8 @@
     if (T && mine && hc.busy) h += '<p class="hint">' + esc(hc.step || 'Checking…') + '</p>';
     else if (T) h += btn('hcgo', null, 'wide solid', mine ? 'Check again' : 'Run the health check');
     if (T && mine && !hc.busy) h += '<p class="hint">' + (hc.rows.some((r) => r[0] === false) ? 'Something isn’t right. Share a bug report below so it can be fixed, and save the town to a file from Your towns to send with it.' : 'All is well with ' + esc(T.name) + '.') + '</p>';
+    // The last row, run only when asked (tools.js, Y82): does this phone make the same town as the computer?
+    if (UI.twinCard) h += UI.twinCard(A);
     h += UI.problemCard(A);
     // Settings, Testing (tools.js): how many problems the crash diary keeps, and the way there.
     if (UI.testingLink) h += UI.testingLink(A);

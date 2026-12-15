@@ -9,3 +9,4 @@ build.log
 .claude/worktrees/
 tests/shots-small/
 src/fonts/
+tests/.bt/

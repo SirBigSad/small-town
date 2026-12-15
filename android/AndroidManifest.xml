@@ -40,5 +40,13 @@
             </intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_info" />
         </receiver>
+
+        <!-- Hands a town sent to be checked (Settings, Testing) to the app picked in the share sheet: read-only, one
+             folder of the app's own cache, and only to that app. Not open to other apps on its own. -->
+        <provider
+            android:name=".BottleProvider"
+            android:authorities="com.sirbigsad.smalltown.bottle"
+            android:exported="false"
+            android:grantUriPermissions="true" />
     </application>
 </manifest>

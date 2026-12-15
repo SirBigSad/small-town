@@ -57,3 +57,11 @@ console.log('All checks passed.');
     } catch (e) { console.log('FAIL ' + f + ' no longer opens: ' + e.message); process.exitCode = 1; }
   });
 }
+// S0.5-B: towns in a bottle (tests/bottle.js). Every bottle kept in tests/bottles/ opens, passes its checks and plays 30
+// days; the seed 7 bottle's phone and computer agree, and the check names the right stretch when its journal or a start
+// copy is spoiled. In its own node, as it loads its own code.
+{
+  const r = require('child_process').spawnSync(process.execPath, [require('path').join(__dirname, 'bottle.js'), '--selftest', '--quiet'], { encoding: 'utf8' });
+  process.stdout.write((r.stdout || '') + (r.stderr || ''));
+  if (r.status !== 0) { console.log('FAIL the bottles (node tests/bottle.js --selftest)'); process.exitCode = 1; }
+}

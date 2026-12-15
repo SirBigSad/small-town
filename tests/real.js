@@ -281,7 +281,10 @@ if (prev && !FAST) {
   if (T.s !== s0) fail('the screens rolled the town\'s dice');
   // Every 30 played days each cache must equal a fresh rebuild.
   let bad = 0;
+  // S0.5-B: the fingerprint helpers (sim5.js) are never called by the simulation: counted while the year is played.
+  const fp0 = ST.fp, fpt0 = ST.fpTown; let fpCalls = 0; ST.fp = (x) => { fpCalls++; return fp0(x); }; ST.fpTown = (x) => { fpCalls++; return fpt0(x); };
   for (let i = 0; i < 360; i++) { ST.stepDay(); if (i % 30 === 29) { ST.snapshot({ day: T.day, hour: 8 + (i % 12) }); (ST.KCHK || []).forEach((f) => { const m = f(T); if (m && bad++ < 5) fail('cache: ' + m); }); } }
+  ST.fp = fp0; ST.fpTown = fpt0; if (fpCalls) fail('the simulation called ST.fp or ST.fpTown ' + fpCalls + ' times (they are for the tools only)');
   if (!ST.KCHK) fail('ST.KCHK is missing (sim5.js)');
   // And the plain rules: no Math.random and no shuffling sort in the simulation.
   fs.readdirSync(path.join(__dirname, '../src')).filter((f) => /^sim\d+\.js$/.test(f)).forEach((f) => {
@@ -293,6 +296,19 @@ if (prev && !FAST) {
   // S0.5: the tester's tools stay outside: tools.js is in no node list, and no sim or view file names them.
   ['check', 'many', 'run', 'screens'].forEach((t) => { const f = path.join(__dirname, t + '.js'); if (fs.existsSync(f) && /['"]tools['"]|tools\.js/.test(fs.readFileSync(f, 'utf8').replace(/\/\/.*$/gm, ''))) fail('tests/' + t + '.js loads tools.js'); });
   { const fl = fs.readFileSync(path.join(__dirname, '../src/first.js'), 'utf8'); if (/tools\.js/.test(fl)) fail('first.js loads tools.js'); }
+  // S0.5-B: the fingerprint is pure and the same everywhere (tests/bottle.js keeps a copy for older builds' code); the
+  // player's keys are left out of it; twin.js is generated, under 1 KB, and loaded by the page (before app.js) and by
+  // the worker; the fingerprint of the twin matches seed 7 here (many.js writes it).
+  { const B = require('./bottle.js'), probe = 'Small Town ‘fp’ ' + 'é'.repeat(300);
+    if (!ST.fp || ST.fp(probe) !== B.fpOf(probe) || ST.fp('') !== '811c9dc5050c5d1f') fail('ST.fp is missing or differs from tests/bottle.js\'s copy');
+    if (!ST.PLAYERKEYS || ['app', 'min', 'name', 'heard', 'follow', 'pins', 'notes', 'watch'].some((k) => ST.PLAYERKEYS.indexOf(k) < 0)) fail('ST.PLAYERKEYS leaves out something the player sets');
+    const tw = path.join(__dirname, '../src/twin.js'), html = fs.readFileSync(path.join(__dirname, '../src/index.html'), 'utf8');
+    if (!fs.existsSync(tw) || fs.statSync(tw).size >= 1024) fail('src/twin.js is missing or 1 KB or more');
+    const iT = html.indexOf('src="twin.js"'), iA = html.indexOf('src="app.js"'), iF = html.indexOf('src="fx.js"');
+    if (iT < 0 || !(iF < iT && iT < iA)) fail('index.html does not load twin.js between fx.js and app.js');
+    if (!/importScripts\([^)]*'twin\.js'/.test(fs.readFileSync(path.join(__dirname, '../src/first.js'), 'utf8'))) fail('first.js does not load twin.js for the twin job');
+    if (fs.existsSync(tw)) { require(tw); const W = ST.TWIN; if (!W || W.sim !== ST.SIM || W.seed !== 7 || Object.keys(W.at).join() !== '10,20,40,60') fail('twin.js does not hold seed 7 for this town rules version'); }
+  }
   fs.readdirSync(path.join(__dirname, '../src')).filter((f) => /^(sim\d+|view2?)\.js$/.test(f)).forEach((f) => {
     const src = fs.readFileSync(path.join(__dirname, '../src', f), 'utf8');
     if (/A\.TOOLS|TOOLS\.|toolPut|__errs/.test(src)) fail(f + ' names the tester\'s tools');

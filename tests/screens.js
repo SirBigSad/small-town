@@ -257,7 +257,12 @@ if (ST.pack() !== before2 || ST.T !== T) { fails++; console.log('FAIL planning a
   });
   // The guide has a chapter for the tester's tools, and Settings and resetting points to it.
   { const g = ST.GUIDE.find((c) => c[0] === 'Testing on your phone'), sr = JSON.stringify(ST.GUIDE.find((c) => c[0] === 'Settings and resetting'));
-    if (!g || !/Hold a line/.test(JSON.stringify(g)) || !/Testing group/.test(sr)) { fails++; console.log('FAIL the guide has no Testing on your phone, or Settings and resetting does not mention Testing'); } }
+    if (!g || !/Hold a line/.test(JSON.stringify(g)) || !/Testing group/.test(sr)) { fails++; console.log('FAIL the guide has no Testing on your phone, or Settings and resetting does not mention Testing'); }
+    // S0.5-B: the chapter says what the bottle holds and what the twin check is, and Settings and resetting names the health check's new row.
+    if (!/Send this town to be checked/.test(JSON.stringify(g)) || !/Does this phone make the same town/.test(JSON.stringify(g)) || !/Does this phone make the same town as the computer/.test(sr)) { fails++; console.log('FAIL the guide does not explain sending the town or the twin check'); }
+    // The health check draws without the tools (node), and with a twin row when tools.js gives one.
+    const hc0 = UI.health(A); UI.twinCard = () => '<div class="card twincard">TWIN</div>'; const hc1 = UI.health(A); delete UI.twinCard;
+    if (hc0.indexOf('twincard') >= 0 || hc1.indexOf('TWIN') < 0) { fails++; console.log('FAIL the health check’s twin row'); } }
   V.screen = 'person'; V.arg = adult.id; V.tab = 'ties'; if (ST.GUIDE[UI.helpFor(A)][0] !== 'Between two people') { fails++; console.log('FAIL the "?" on a person’s People tab'); }
   V.screen = 'guide'; V.arg = null; V.tab = 'now';
   if (UI.withHelp(A, UI.guide(A)).indexOf('class="q"') >= 0) { fails++; console.log('FAIL the guide has a "?" of its own'); }

@@ -7,6 +7,9 @@
 //     Today offers to send it.
 //   "That felt wrong" (Y80): hold any line, row or card for a moment (or tap the small flag by the "?") to flag it, with
 //     a note; the flag keeps where it was and, on the phone, a copy of the town at that moment.
+//   A town in a bottle (Y81): the day log, the player's journal and the start copies kept beside the town, and one file
+//     with all of it to send (Settings, Testing), opened on a computer by tests/bottle.js.
+//   The twin check (Y82): the Town health check's last row founds seed 7 in a worker and compares it with src/twin.js.
 //   Settings, Testing: the problems and flags, to read, open again and send.
 (function () {
   'use strict';
@@ -98,7 +101,8 @@
   TOOLS.diary = diary;
   TOOLS.taps = () => taps.slice();
   // Every tap is kept, the last 15, in memory only (the tap hook in app.js's click handler).
-  A.onAct = (act, arg, screen) => { taps.push([screen, act, arg == null ? null : String(arg).slice(0, 40)]); if (taps.length > MAXTAPS) taps.shift(); };
+  // Right after the tap has done its work, what it changed for the player (a follow, a new name) is noted for the journal.
+  A.onAct = (act, arg, screen) => { taps.push([screen, act, arg == null ? null : String(arg).slice(0, 40)]); if (taps.length > MAXTAPS) taps.shift(); Promise.resolve().then(() => { try { if (TOOLS.sync) TOOLS.sync(); } catch (e) { /* never in the way */ } }); };
   function add(d, o) {
     const key = o.where + '|' + o.msg, x = d.find((y) => y.where + '|' + y.msg === key);
     if (x) {
@@ -262,6 +266,7 @@
     h += label('Flags', f.length || null);
     h += '<p class="hint">Hold any line, row or card that feels wrong for a moment, or tap the small flag beside the “?” at the top of a page.</p>';
     if (f.length) h += '<div class="list boxed">' + f.map(flagRow).join('') + '</div>' + btn('flagsend', null, 'wide', LOOK.icon('share', 'sm') + 'Send all') + btn('flagclear', null, 'wide danger', 'Clear all');
+    if (UI.testingMore) h += UI.testingMore();
     return h;
   };
   UI.tproblem = (A) => {
@@ -310,6 +315,189 @@
   }
   TOOLS.flagText = flagText;
 
+  // ---------- the bottle's logs (Y81): the day log, the player's journal and the start copies ----------
+  // Kept per town (its seed and start day, as a file name): the day log 'dl-<town>' ([day, build, fingerprint, k] at a save,
+  // at most once every 30 town days, the last 400) and the journal 'jr-<town>' ([day, 'f', id, 1 or 0] for a follow or
+  // unfollow, [day, 'w', id, 1 or 0] for a story followed, [day, 'n', name] for a new name; the last 2,000). k is how many
+  // journal entries of that day came before the fingerprint, so the computer can play them back in the same order.
+  // On the phone, also a start copy 'seg-<town>-b<build>' the first time a build opens a town and after every load
+  // (a rewind, a restore point, a kept town, a file), gzipped; the newest 4 ('segs' lists them with their day and k).
+  // The journal is written at saves only, so it never holds a change the saved town doesn't have.
+  const MAXDL = 400, MAXJ = 2000, MAXSEG = 4, DLGAP = 30;
+  const tk = (k) => String(k || '').replace(/-/g, 'm').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40) || 'town';
+  const btag = () => String(A.BUILD).toLowerCase().replace(/[^a-z0-9]+/g, '') || 'dev';
+  const listOf = (n) => { const l = getJSON(n, []); return Array.isArray(l) ? l : []; };
+  const dlName = (key) => 'dl-' + tk(key), jrName = (key) => 'jr-' + tk(key);
+  TOOLS.dayLog = (key) => listOf(dlName(key || A.firstKey()));
+  TOOLS.journal = (key) => listOf(jrName(key || A.firstKey()));
+  TOOLS.segs = () => listOf('segs');
+  let snap = null, pend = [];
+  const look = (T) => ({ T: T, key: A.firstKey(), f: (T.follow || []).slice(), w: (T.watch || []).slice(), n: T.name });
+  // Who is gone from a list and who is new on it (newest first, as the app puts them), as journal entries.
+  function diffList(day, kind, a, b, out) {
+    a.forEach((id) => { if (b.indexOf(id) < 0) out.push([day, kind, id, 0]); });
+    for (let i = b.length - 1; i >= 0; i--) if (a.indexOf(b[i]) < 0) out.push([day, kind, b[i], 1]);
+  }
+  // What the player changed on the town since the last look: kept until the next save writes it.
+  function sync() {
+    const T = ST.T; if (!T || !T.P || !Array.isArray(T.follow)) return;
+    if (!snap || snap.T !== T) { loaded(T); return; }
+    const f = T.follow, w = T.watch || [], same = (x, y) => x.length === y.length && x.every((v, i) => v === y[i]);
+    if (same(snap.f, f) && same(snap.w, w) && snap.n === T.name) return;
+    diffList(T.day, 'f', snap.f, f, pend); diffList(T.day, 'w', snap.w, w, pend);
+    if (snap.n !== T.name) pend.push([T.day, 'n', T.name]);
+    snap = look(T);
+  }
+  TOOLS.sync = sync;
+  // A town has been opened (or the app has just started): what came after its day goes from the logs, and on the phone
+  // its start copy is kept, unless this build opened it before and it carries on from there.
+  function loaded(T) {
+    const key = A.firstKey(), o = A.open0 && A.open0.T === T ? A.open0 : null, day = o ? o.day : T.day;
+    A.open0 = null; pend = []; snap = look(T);
+    const dl0 = listOf(dlName(key)), jr0 = listOf(jrName(key)), dl = dl0.filter((e) => e[0] <= day), jr = jr0.filter((e) => e[0] <= day);
+    if (dl.length !== dl0.length) put(dlName(key), dl);
+    if (jr.length !== jr0.length) put(jrName(key), jr);
+    if (!onPhone() || (o && !o.str)) return;
+    const l = listOf('segs'), b = String(A.BUILD), mine = l.find((s) => s.key === key && s.build === b);
+    if (o && !o.bak && mine && mine.day <= day) return;
+    const name = 'seg-' + tk(key) + '-b' + btag();
+    let text = o ? o.str : null; if (!text) { try { text = (ST.packLight || ST.pack)(); } catch (e) { return; } }
+    if (!put(name, text, true)) return;
+    const keep = [], gone = [];
+    l.forEach((s) => { if (s.n === name) return; if (s.key === key && (s.build === b || s.day > day)) gone.push(s); else keep.push(s); });
+    keep.unshift({ n: name, key: key, build: b, day: day, k: jr.filter((e) => e[0] === day).length, at: Date.now() });
+    keep.sort((x, y) => y.at - x.at); keep.splice(MAXSEG).forEach((s) => gone.push(s));
+    gone.forEach((s) => { if (s.n !== name) del(s.n); });
+    put('segs', keep);
+  }
+  // At every save of the town: the journal is written, and once every 30 town days the day log gets the town's fingerprint.
+  A.onSave = () => {
+    sync(); const T = ST.T, s = snap; if (!T || !s || s.T !== T) return;
+    let jr = null;
+    if (pend.length) { jr = listOf(jrName(s.key)).concat(pend); pend = []; if (jr.length > MAXJ) jr.splice(0, jr.length - MAXJ); put(jrName(s.key), jr); }
+    const dl = listOf(dlName(s.key)), last = dl[dl.length - 1];
+    if (last && T.day - last[0] < DLGAP) return;
+    jr = jr || listOf(jrName(s.key));
+    dl.push([T.day, String(A.BUILD), ST.fpTown(T), jr.filter((e) => e[0] === T.day).length]);
+    if (dl.length > MAXDL) dl.splice(0, dl.length - MAXDL);
+    put(dlName(s.key), dl);
+  };
+  // Before a day of the town goes by, and right after a tap.
+  A.preStep = sync;
+
+  // ---------- the twin check (Y82) ----------
+  // The worker (first.js, job 'twin') founds seed 7 just as the computer does before every build and sends its
+  // fingerprint at history years 10, 20, 40 and 60; they are compared with src/twin.js. The last 5 answers are kept.
+  const MAXTW = 5;
+  const twinRes = () => listOf('twin');
+  TOOLS.twinResults = twinRes;
+  let tw = null;
+  TOOLS.twinBusy = () => tw;
+  const twinDraw = () => { if (!V.busy && /^(health|testing)$/.test(V.screen)) A.draw(false); };
+  TOOLS.twin = (auto, done) => {
+    if (tw) return false;
+    const W = ST.TWIN, keep = (r) => { const l = twinRes(); l.unshift(Object.assign({ build: String(A.BUILD), at: Date.now(), auto: auto ? 1 : 0 }, r)); if (l.length > MAXTW) l.length = MAXTW; put('twin', l); };
+    if (!W || W.sim !== ST.SIM) { keep({ ok: null, none: 1, years: 0 }); twinDraw(); if (done) done(twinRes()[0]); return false; }
+    let w = null; try { if (typeof Worker !== 'undefined') w = new Worker('first.js'); } catch (e) { w = null; }
+    if (!w) return false;
+    const run = tw = { got: [], upto: 0, auto: !!auto };
+    const end = (r) => {
+      if (tw !== run) return; tw = null; try { w.terminate(); } catch (e) { /* gone */ }
+      keep(r); twinDraw(); if (done) done(twinRes()[0]);
+      if (auto && r.ok === false) A.toast('This phone made a different town than the computer. See Town health check.');
+    };
+    w.onmessage = (m) => {
+      const d = m.data || {}; if (d.job !== 'twin' || tw !== run) return;
+      if (!d.ok) { end({ ok: null, err: String(d.err || 'stopped'), agree: run.upto, years: run.got.length }); return; }
+      if (d.none) { end({ ok: null, none: 1, years: 0 }); return; }
+      if (d.done) { end({ ok: true, agree: 60, years: run.got.length }); return; }
+      run.got.push([d.year, d.fp]);
+      if (W.at[d.year] !== d.fp) { end({ ok: false, agree: run.upto, differ: d.year, years: run.got.length, fp: d.fp }); return; }
+      run.upto = d.year; twinDraw();
+    };
+    w.onerror = () => end({ ok: null, err: 'The background worker stopped.', agree: run.upto, years: run.got.length });
+    w.postMessage({ job: 'twin' });
+    twinDraw(); return true;
+  };
+  // The answer in words.
+  function twinWords(r) {
+    if (!r) return null;
+    if (r.none) return ['na', 'This build has no twin to compare.'];
+    if (r.ok === true) return [true, 'Yes: this phone builds the same town as the computer (checked ' + r.years + ' times through 60 years).'];
+    if (r.ok === false) return [false, 'No: ' + (r.agree ? 'they agree to year ' + r.agree + ' and differ by year ' + r.differ : 'they already differ by year ' + r.differ) + '. Share the details.'];
+    return [null, 'The check couldn’t finish' + (r.err ? ' (' + r.err + ')' : '') + '. Try again later.'];
+  }
+  TOOLS.twinWords = twinWords;
+  const TAGS = { true: '<span class="tag ok">All good</span>', false: '<span class="tag bad">Problem</span>', na: '<span class="tag">Not for this build</span>', null: '<span class="tag">Not yet</span>' };
+  UI.twinCard = (A) => {
+    const r = twinRes().find((x) => x.build === String(A.BUILD)), w = r && !tw ? twinWords(r) : null;
+    let h = '<div class="card twincard"><div class="ctitle">Does this phone make the same town as the computer? ' + (tw ? TAGS.null : w ? TAGS[w[0]] : '') + '</div>';
+    if (tw) h += '<div class="ctext">' + (tw.upto ? 'Checked through year ' + tw.upto + ' of 60.' : 'Founding the twin town…') + '</div>';
+    else if (w) h += '<div class="ctext">' + esc(w[1]) + '</div>';
+    else h += '<div class="ctext">It founds a second town in the background, the same one the computer founds before every build, and compares the two. It takes a minute or two. Your town isn’t touched.</div>';
+    // One green button: Check this phone the first time, Share the details when the towns differ.
+    if (!tw) h += '<div class="acts">' + (w && w[0] === false ? btn('bugshare', null, 'btn small primary', 'Share the details') : '') + btn('twingo', null, 'btn small' + (w ? '' : ' primary'), w ? 'Check again' : 'Check this phone') + '</div>';
+    return h + '</div>';
+  };
+  // The bug report carries the twin's answer for this build.
+  const report0 = A.report;
+  A.report = () => {
+    const s = report0(), r = twinRes().find((x) => x.build === String(A.BUILD)), w = twinWords(r), i = s.indexOf('\n\n');
+    if (!w) return s;
+    const line = 'Twin check: ' + w[1] + (r.fp ? ' (phone ' + r.fp + ' in year ' + r.differ + ')' : '');
+    return i < 0 ? s + '\n' + line : s.slice(0, i) + '\n' + line + s.slice(i);
+  };
+  // Once per build, by itself: open on Today, nothing touched for 20 s, and the phone charging. No toast unless it differs.
+  let idleSince = Date.now();
+  document.addEventListener('pointerdown', () => { idleSince = Date.now(); }, true);
+  setInterval(() => {
+    if (tw || !ST.T || V.busy || document.hidden || V.screen !== 'town' || !A.screens.health) { if (V.screen !== 'town') idleSince = Date.now(); return; }
+    if (Date.now() - idleSince < 20000 || twinRes().some((x) => x.build === String(A.BUILD))) return;
+    if (A.nat('charging') !== '1') return;
+    TOOLS.twin(true);
+  }, 5000);
+
+  // ---------- the town in a bottle (Y81) ----------
+  // One file with the town, its first day, the logs, flags (with their town copies), problems, the twin's answers and
+  // the settings (nothing typed), so the computer can open it (tests/bottle.js). On the phone Java builds it as a zip
+  // from the saved files (Native.shareBottle); in a desktop browser it is one JSON file of the header and the town.
+  TOOLS.bottleHeader = () => {
+    sync(); const T = ST.T, key = A.firstKey();
+    let dev = null; try { dev = JSON.parse(A.nat('device') || 'null'); } catch (e) { dev = null; }
+    const settings = JSON.parse(JSON.stringify(S)); delete settings.tname;
+    return { v: 2, build: String(A.BUILD), sim: ST.SIM, at: Date.now(), device: dev, firstKey: key,
+      town: T ? { name: T.name, day: T.day, people: T.live.length, seed: T.seed, start: T.start, off: T.off || 0, sim: T.sim || 1 } : null,
+      dl: TOOLS.dayLog(key), jr: TOOLS.journal(key).concat(pend), segs: TOOLS.segs().filter((s) => s.key === key), flags: flags(), diary: diary(),
+      speed: [], tester: null, repairs: null, twin: twinRes(), settings: settings };
+  };
+  function bottleOut() {
+    if (!ST.T || V.busy) { A.toast('Try again once the town has finished.'); return; }
+    A.saveTown();
+    const h = TOOLS.bottleHeader(), name = 'smalltown-' + tk(ST.T.name) + '-b' + btag();
+    if (window.Native) {
+      if (typeof Native.shareBottle !== 'function') { A.toast('This version of the app can’t send a town yet.'); return; }
+      const r = A.nat('shareBottle', JSON.stringify(h));
+      if (r === 'ok') A.toast('Ready to send.');
+      else if (r === 'nofirst') A.toast('The town is too big to send with its first day; it will be checked from today on.');
+      else A.toast('That couldn’t be made. The phone may be out of storage space.');
+      return;
+    }
+    // A desktop browser: the header and the town in one file, gzipped where the browser can.
+    const text = JSON.stringify({ header: h, town: (ST.packLight || ST.pack)() }), save = (blob, ext) => {
+      const a = document.createElement('a'), u = URL.createObjectURL(blob); a.href = u; a.download = name + ext; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 60000); A.toast('Ready to send.');
+    };
+    try {
+      if (typeof CompressionStream === 'function') new Response(new Blob([text]).stream().pipeThrough(new CompressionStream('gzip'))).blob().then((b) => save(b, '.json.gz'), () => save(new Blob([text], { type: 'application/json' }), '.json'));
+      else save(new Blob([text], { type: 'application/json' }), '.json');
+    } catch (e) { A.toast('That couldn’t be made.'); }
+  }
+  // The Testing page's part: the bottle and the twin.
+  const twinLine = () => { const r = twinRes()[0], w = twinWords(r); return tw ? 'Running now' + (tw.upto ? ': checked through year ' + tw.upto + ' of 60' : '') + '.' : w ? w[1].replace(/ Share the details\.$/, '') + (r.build !== String(A.BUILD) ? ' (an older build)' : '') : 'Not checked on this build yet.'; };
+  UI.testingMore = () => label('Send this town to be checked')
+    + '<p class="hint">One file with your town, your flags and any problems, so it can be checked on a computer. Nothing else from your phone.</p>'
+    + btn('bottle', null, 'wide solid', LOOK.icon('share', 'sm') + 'Send this town to be checked')
+    + label('Same town as the computer?') + '<p class="ctext">' + esc(twinLine()) + '</p>' + btn('go', 'health', 'wide', 'Town health check');
+
   // ---------- the buttons ----------
   const add2 = (n, fn) => A.addAct(n, fn);
   add2('flag', () => {
@@ -340,6 +528,9 @@
   add2('probsend', (a) => { const x = diary().find((y) => y.id === a); if (x) A.share(A.report() + '\n\n' + entryText(x)); });
   add2('crashsend', (a) => { const x = diary().find((y) => y.id === a) || lastCrash(); S.crashSeen = Date.now(); A.saveSettings(); if (x) A.share(A.report() + '\n\n' + entryText(x)); A.draw(false); });
   add2('crashok', () => { S.crashSeen = Date.now(); A.saveSettings(); A.draw(false); });
+  add2('bottle', () => bottleOut());
+  add2('twingo', () => { if (!TOOLS.twin(false)) { if (!tw) A.toast('This phone can’t run the check here.'); } });
 
   TOOLS.open();
+  sync();
 })();

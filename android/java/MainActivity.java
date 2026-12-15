@@ -5,6 +5,7 @@ import android.annotation.SuppressLint;
 import android.app.Activity;
 import android.app.NotificationChannel;
 import android.app.NotificationManager;
+import android.content.ClipData;
 import android.content.Context;
 import android.content.Intent;
 import android.content.pm.PackageManager;
@@ -45,7 +46,10 @@ import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.zip.GZIPInputStream;
+import java.util.zip.CRC32;
 import java.util.zip.GZIPOutputStream;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipOutputStream;
 
 /** The app's one screen: a WebView showing the Small Town screens, with a small bridge called "Native". */
 public class MainActivity extends Activity {
@@ -426,6 +430,31 @@ public class MainActivity extends Activity {
         }
     }
 
+    /** One entry of the bottle: deflated, or stored as it is (for files that are gzipped already). */
+    private static void zipBytes(ZipOutputStream z, String name, byte[] b, boolean deflate) throws Exception {
+        ZipEntry e = new ZipEntry(name);
+        if (!deflate) {
+            CRC32 c = new CRC32();
+            c.update(b);
+            e.setMethod(ZipEntry.STORED);
+            e.setSize(b.length);
+            e.setCompressedSize(b.length);
+            e.setCrc(c.getValue());
+        }
+        z.putNextEntry(e);
+        z.write(b);
+        z.closeEntry();
+    }
+
+    private static byte[] readBytes(File f) throws Exception {
+        try (FileInputStream in = new FileInputStream(f); ByteArrayOutputStream out = new ByteArrayOutputStream()) {
+            byte[] buf = new byte[65536];
+            int n;
+            while ((n = in.read(buf)) > 0) out.write(buf, 0, n);
+            return out.toByteArray();
+        }
+    }
+
     /** A saved file that looks whole, or null. */
     private static String readOk(File f) {
         try {
@@ -725,6 +754,53 @@ public class MainActivity extends Activity {
                 return o.toString();
             } catch (Throwable e) {
                 return "";
+            }
+        }
+
+        /** The town in a bottle (S0.5, Y81): a zip in cache/bottle/ with header.json (the small header from the page),
+         *  town.json and first.json from the files folder, and the flags' town copies and the start copies (flagm-*.gz,
+         *  seg-*.gz) stored as the gzip files they already are; then the share sheet, through BottleProvider.
+         *  Answers "ok", "nofirst" (sent without the first day: missing, or the two together over 40 MB) or "fail". */
+        @JavascriptInterface public String shareBottle(String header) {
+            try {
+                JSONObject h = new JSONObject(header);
+                JSONObject t = h.optJSONObject("town");
+                String town = t == null ? "town" : t.optString("name", "town").toLowerCase().replaceAll("[^a-z0-9]+", "-").replaceAll("^-+|-+$", "");
+                if (town.isEmpty()) town = "town";
+                if (town.length() > 30) town = town.substring(0, 30);
+                String build = h.optString("build", "0").replaceAll("[^A-Za-z0-9]", "");
+                File dir = new File(getCacheDir(), BottleProvider.DIR);
+                if (!dir.exists()) dir.mkdirs();
+                File[] old = dir.listFiles();
+                if (old != null) for (File f : old) f.delete();
+                File cur = new File(getFilesDir(), FILE), first = new File(getFilesDir(), FIRST);
+                boolean withFirst = first.exists() && first.length() + cur.length() < 40L * 1024 * 1024;
+                File out = new File(dir, "smalltown-" + town + "-b" + (build.isEmpty() ? "0" : build) + ".zip");
+                try (ZipOutputStream z = new ZipOutputStream(new FileOutputStream(out))) {
+                    zipBytes(z, "header.json", header.getBytes(StandardCharsets.UTF_8), true);
+                    if (cur.exists()) zipBytes(z, "town.json", readBytes(cur), true);
+                    if (withFirst) zipBytes(z, "first.json", readBytes(first), true);
+                    File[] tools = toolsDir(MainActivity.this).listFiles();
+                    if (tools != null) for (File f : tools) {
+                        String n = f.getName();
+                        if ((n.startsWith("flagm-") || n.startsWith("seg-")) && n.endsWith(".gz")) zipBytes(z, "tools/" + n, readBytes(f), false);
+                    }
+                }
+                final Uri u = BottleProvider.uri(out.getName());
+                runOnUiThread(() -> {
+                    try {
+                        Intent i = new Intent(Intent.ACTION_SEND);
+                        i.setType("application/zip");
+                        i.putExtra(Intent.EXTRA_STREAM, u);
+                        i.putExtra(Intent.EXTRA_SUBJECT, "Small Town: a town to check");
+                        i.setClipData(ClipData.newRawUri("", u));
+                        i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                        startActivity(Intent.createChooser(i, "Send this town"));
+                    } catch (Exception ignored) { }
+                });
+                return withFirst ? "ok" : "nofirst";
+            } catch (Throwable e) {
+                return "fail";
             }
         }
 

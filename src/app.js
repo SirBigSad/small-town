@@ -61,6 +61,8 @@
     try { if (window.Native && Native.save) ok = Native.save(str) !== 'fail'; else localStorage.setItem(TKEY, str); } catch (e) { ok = false; }
     if (!ok && !S.saveFail) toast('The town couldn’t be saved. The phone may be out of storage space.');
     if (S.saveFail !== !ok) { S.saveFail = !ok; saveSettings(); }
+    // The tester's tools keep their day log at a save (tools.js). Never in the way of the save itself.
+    if (ok && A.onSave) { try { A.onSave(); } catch (e) { /* never in the way */ } }
   }
   function readSave(backup) {
     let str = null;
@@ -68,16 +70,17 @@
     if (!str && !backup && !(window.Native && Native.load)) { try { str = localStorage.getItem(TKEY); } catch (e) { /* none */ } }
     return str || null;
   }
+  let openedStr = null, openedBak = false, started = false; // the save the app opened with, kept only while it starts (A.open0)
   function openSave(str) {
     if (!str) return false;
-    try { ST.unpack(str); if (ST.T && ST.T.P) return true; } catch (e) { if (window.console) console.error(e); }
+    try { ST.unpack(str); if (ST.T && ST.T.P) { if (!started) openedStr = str; return true; } } catch (e) { if (window.console) console.error(e); }
     ST.T = null; return false;
   }
   // 'ok', 'none' (never had a town) or 'broken' (a save that this version can't open; it is kept, never deleted).
   function loadTown() {
     const str = readSave(false); if (!str) return 'none';
     if (openSave(str)) return 'ok';
-    if (openSave(readSave(true))) { try { if (window.Native && Native.stashNewest) Native.stashNewest(); } catch (e) { /* older shell */ } toast('The last save couldn’t be opened, so the one before it was used.'); return 'ok'; }
+    if (openSave(readSave(true))) { openedBak = true; try { if (window.Native && Native.stashNewest) Native.stashNewest(); } catch (e) { /* older shell */ } toast('The last save couldn’t be opened, so the one before it was used.'); return 'ok'; }
     return 'broken';
   }
   // Where the town's clock stood when it was saved, taken from the town itself.
@@ -305,6 +308,8 @@
   // One day of the town. If a day ever goes wrong, the app must not freeze: the half-finished day is thrown away,
   // the town goes back to its last save, and time is paused so the same day isn't tried again and again.
   function stepOk() {
+    // The tester's tools note what the player changed (who is followed, the town's name) before the day goes by.
+    if (A.preStep) { try { A.preStep(); } catch (e) { /* never in the way */ } }
     try { ST.stepDay(); return true; } catch (e) { halt(e); return false; }
   }
   function halt(e) {
@@ -699,7 +704,7 @@
         let w; try { w = new Worker('first.js'); } catch (e) { finish(); return false; }
         hc.step = 'Founding the town again from its seed, to compare. This takes a little while.'; if (V.screen === 'health') draw(false);
         w.onmessage = (m) => {
-          w.terminate(); if (!live()) return; const d = m.data || {}, strip = (s) => { try { const o = JSON.parse(s); delete o.app; delete o.min; delete o.name; delete o.heard; return JSON.stringify(o); } catch (e) { return ''; } };
+          w.terminate(); if (!live()) return; const d = m.data || {}, strip = (s) => { try { const o = JSON.parse(s); ST.PLAYERKEYS.forEach((k) => { delete o[k]; }); return JSON.stringify(o); } catch (e) { return ''; } };
           if (!d.ok) row(false, 'This build couldn’t found the town again', String(d.err || ''));
           else if (str && C) { const same = strip(d.str) === strip(str); row(same, same ? 'Rewind gives the very same town on this build' : 'This build would found a different town', same ? 'Founded again from its seed, it comes out exactly as the kept copy: the same people and the same sixty years. The town code gives the same town too.' : 'Rewind still uses the copy kept on this phone, so it is safe, but the town code would give a different town. Share the details so it can be fixed.'); }
           else {
@@ -1272,7 +1277,7 @@
   A.draw = (fresh, calm) => draw(fresh, calm); A.go = (s, a) => go(s, a); A.tab = (n) => tab(n);
   A.openSheet = (html, cls) => openSheet(html, cls); A.closeSheet = () => closeSheet();
   A.screens = UI; // the screen table: UI[id] draws the screen with that id
-  A.saveSettings = () => saveSettings(); A.share = (text, alt) => shareText(text, alt || 'Sharing isn’t available here.');
+  A.saveSettings = () => saveSettings(); A.saveTown = () => saveTown(); A.share = (text, alt) => shareText(text, alt || 'Sharing isn’t available here.');
   // A call to the phone's side (window.Native). In a desktop browser, an older app or if the call fails, the safe answer
   // comes back instead: '0' for a count or a yes/no, nothing for an action, '' for anything read.
   const NATDEF = { charging: '0', widgetCount: '0', toolPut: null, toolDel: null, toolBusy: null, diaryClear: null };
@@ -1391,8 +1396,11 @@
   // so it is open again and no longer needs a place in Kept towns. Otherwise the same town would be there twice.
   if (S.keptId) { if (got === 'ok') keptBack(); else V.keptId = S.keptId; }
   if (got === 'ok') {
+    // The town as it was opened, before it catches up: the tester's tools keep it once per build (tools.js), then let it go.
+    A.open0 = { T: ST.T, day: ST.T.day, str: openedStr, bak: openedBak }; openedStr = null;
     syncClock(); if (ST.T.min == null) ST.T.min = 720; V.screen = 'town';
     if (S.saveFail) toast('The last time, the town couldn’t be saved. It is back where it was last saved.');
     catchUp(() => { draw(true); opened(); fileWaiting(); setTimeout(prepareFirst, 4000); });
   } else { if (got === 'none' && ST.NEWS && !S.news) { S.news = ST.NEWS.id; saveSettings(); } V.brokenSave = got === 'broken'; clearAlerts(); widgetClear(); try { if (window.Native && Native.takeOpen) Native.takeOpen(); } catch (e) { /* older shell */ } draw(true); fileWaiting(); }
+  started = true; openedStr = null;
 })();

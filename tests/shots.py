@@ -200,6 +200,9 @@ try:
         act('wheel', 'more'); act('go', 'settings'); act('go', 'testing'); shot('y1-testing', True)
         fid = pg.evaluate("() => ST.APP.TOOLS.flags()[1].id"); act('tflag', fid); shot('y1-flag-page', True); act('back')
         pid = pg.evaluate("() => ST.APP.TOOLS.diary()[0].id"); act('tprob', pid); shot('y1-problem', True); act('back'); act('back')
+        # S0.5-B: the health check's twin row, with an answer kept (a different town, for the picture).
+        pg.evaluate("() => ST.APP.TOOLS.store.put('twin', [{ build: String(ST.APP.BUILD), at: Date.now(), ok: false, agree: 20, differ: 40, years: 3 }])")
+        act('go', 'health'); shot('y1-health-twin', True); act('back')
         pg.evaluate("() => { ST.APP.t0 = Date.now(); }")
         act('go', 'settings'); shot('settings', True); act('themeauto'); shot('settings-months', True); act('month', '6'); act('lefty'); act('wheel', 'town'); shot('town-june-lefty')
         # time: an hour a minute for a few seconds, then a jump of 3 days as if the app had been closed

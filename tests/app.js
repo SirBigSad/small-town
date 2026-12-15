@@ -474,7 +474,8 @@ const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) fails++
 
   // The lighter save: people long dead drop what only the living use, and the town opened from it is the same town.
   await ev(() => { window.__hidden = true; document.dispatchEvent(new Event('visibilitychange')); window.__hidden = false; });
-  ok(await ev(() => { const a = JSON.parse(Native.files.town), b = JSON.parse(ST.packLight()); delete a.app; delete b.app; return JSON.stringify(a) === JSON.stringify(b) && Native.files.town.length < ST.pack().length; }), 'the app saves the lighter save');
+  { const r = await ev(() => { const a = JSON.parse(Native.files.town), b = JSON.parse(ST.packLight()); delete a.app; delete b.app; return { same: JSON.stringify(a) === JSON.stringify(b) && Native.files.town.length < ST.pack().length, diff: Object.keys(b).concat(Object.keys(a)).filter((k, i, l) => l.indexOf(k) === i && JSON.stringify(a[k]) !== JSON.stringify(b[k])).slice(0, 6).join(', ') }; });
+    ok(r.same, 'the app saves the lighter save' + (r.same ? '' : ' (differs in: ' + r.diff + ')')); }
   // The town health check: the self-check, the save, and Rewind on this build. The town is untouched.
   await ev(() => { ST.APP.S.paused = true; window.__pack = window.__strip(); });
   await act('go', 'health'); ok(/Town health check/.test(await screenText()), 'the health check opens');
@@ -823,6 +824,69 @@ const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) fails++
     ok(await e8(() => ST.APP.TOOLS.flags().length === 0 && !Object.keys(Native.tools).some((n) => /^flagm-/.test(n))), 'Clear all takes the flags and their copies');
     await p8.close(); }
 
+  // ---------- S0.5-B: a town in a bottle (Y81) and the twin check (Y82), tools.js ----------
+  { const zlib = require('zlib'), old = zlib.gunzipSync(fs.readFileSync(path.join(__dirname, 'old-save-build4.json.gz'))).toString();
+    // The same fingerprint in node and in the browser.
+    ['data', 'sim1', 'sim2', 'sim3', 'sim4', 'sim5'].forEach((f) => require(path.join(SRC, f + '.js'))); const fpNode = global.ST.fp('Harlow Creek · ‘quoted’ · 1927\n' + 'x'.repeat(5000));
+    // A phone that keeps tools files, can share a bottle and says what it is.
+    const TOOLSPHONE = PHONE + ';Native.files.town = ' + JSON.stringify(old) + ';Native.tools = {}; Native.toolPut = function (n, t, gz) { this.tools[n] = { t: t, gz: gz }; return "ok"; }; Native.toolGet = function (n) { return this.tools[n] ? this.tools[n].t : ""; }; Native.toolDel = function (n) { delete this.tools[n]; }; Native.toolList = function () { return JSON.stringify(Object.keys(this.tools)); };'
+      + 'Native.device = function () { return JSON.stringify({ model: "Test", maker: "Acme", android: "14", sdk: 34, webview: "x" }); }; Native.bottles = []; Native.shareBottle = function (h) { this.bottles.push(h); return "ok"; };';
+    const p9 = await br.newPage({ viewport: { width: 390, height: 844 } }); p9.on('pageerror', (e) => errors.push(String(e)));
+    let build = null;
+    await p9.route('**/app.js', async (r) => { const res = await r.fetch(); let b = await res.text(); if (build) b = b.replace("BUILD: '__BUILD__'", "BUILD: '" + build + "'"); r.fulfill({ response: res, body: b }); });
+    await p9.addInitScript({ content: TOOLSPHONE });
+    await p9.goto('http://127.0.0.1:' + PORT + '/index.html');
+    const e9 = (f, a) => p9.evaluate(f, a), w9 = (ms) => p9.waitForTimeout(ms);
+    const a9 = (a, b) => e9(([a, b]) => { const el = document.createElement('button'); el.dataset.act = a; if (b != null) el.dataset.arg = b; document.body.appendChild(el); el.click(); el.remove(); }, [a, b]);
+    const ready = () => p9.waitForFunction(() => window.ST && ST.T && ST.APP.V.screen === 'town' && !ST.APP.V.busy && ST.APP.TOOLS, null, { timeout: 60000 });
+    await ready();
+    ok(await e9((s) => ST.fp(s), 'Harlow Creek · ‘quoted’ · 1927\n' + 'x'.repeat(5000)) === fpNode, 'ST.fp gives the same answer in node and in the browser (' + fpNode + ')');
+    await e9(() => { ST.APP.S.paused = true; });
+    ok(await e9(() => { const s = ST.APP.TOOLS.segs(); return s.length === 1 && s[0].key === ST.APP.firstKey() && Native.tools[s[0].n] && Native.tools[s[0].n].gz === '1' && JSON.parse(Native.tools[s[0].n].t).seed === ST.T.seed; }), 'the first time a build opens a town, a gzipped start copy is kept');
+    // Following and unfollowing someone: two journal entries, written at the next save.
+    const fid = await e9(() => ST.T.live.find((id) => ST.T.follow.indexOf(id) < 0));
+    await a9('follow', fid); await a9('follow', fid); await e9(() => ST.APP.saveTown());
+    ok(await e9((id) => { const j = ST.APP.TOOLS.journal(), n = j.length; return n >= 2 && j[n - 2][1] === 'f' && j[n - 2][2] === id && j[n - 2][3] === 1 && j[n - 1][2] === id && j[n - 1][3] === 0 && j[n - 1][0] === ST.T.day; }, fid), 'following and unfollowing someone adds two journal entries');
+    await e9(() => { ST.T.name = 'Bottle Falls'; ST.APP.saveTown(); });
+    ok(await e9(() => { const j = ST.APP.TOOLS.journal(); return j[j.length - 1][1] === 'n' && j[j.length - 1][2] === 'Bottle Falls'; }), 'a new name for the town is in the journal');
+    // The day log: one entry per 30 town days at saves, the last 400.
+    const dl0 = await e9(() => ST.APP.TOOLS.dayLog().length);
+    await e9(() => { for (let k = 0; k < 12; k++) { for (let i = 0; i < 10; i++) ST.stepDay(); ST.APP.saveTown(); } });
+    ok(await e9((n) => { const d = ST.APP.TOOLS.dayLog(); return d.length === n + 4 && d.every((e, i) => i === 0 || e[0] - d[i - 1][0] >= 30) && /^[0-9a-f]{16}$/.test(d[d.length - 1][2]) && d[d.length - 1][2] === ST.fpTown(ST.T); }, dl0), 'the day log gains one entry per 30 town days, with the town’s fingerprint');
+    await e9(() => { const d = ST.APP.TOOLS.dayLog(), l = []; for (let i = 0; i < 399; i++) l.push([d[0][0] - 40 * (399 - i), 'x', '0', 0]); ST.APP.TOOLS.store.put('dl-' + ST.APP.firstKey().replace(/-/g, 'm').replace(/[^0-9a-z]+/g, '-'), l.concat(d)); for (let k = 0; k < 2; k++) { for (let i = 0; i < 31; i++) ST.stepDay(); ST.APP.saveTown(); } });
+    ok(await e9(() => ST.APP.TOOLS.dayLog().length === 400), 'and stops at 400');
+    // Going back to an older restore point drops the later day log and journal.
+    const back = await e9(() => { ST.APP.point('Test point'); const d = ST.T.day; for (let i = 0; i < 70; i++) ST.stepDay(); const id = ST.T.live.find((x) => ST.T.follow.indexOf(x) < 0); ST.T.follow.unshift(id); ST.APP.saveTown(); return { d: d, n: ST.APP.TOOLS.journal().filter((e) => e[0] > d).length + ST.APP.TOOLS.dayLog().filter((e) => e[0] > d).length }; });
+    ok(back.n >= 2, 'a later follow and a later day log entry are kept (' + back.n + ')');
+    const pt = await e9((d) => ST.APP.kept().pts.find((e) => e.day === d && e.why === 'Test point').id, back.d);
+    await a9('ptgo2', pt); await w9(300);
+    ok(await e9((d) => ST.T.day === d && !ST.APP.TOOLS.journal().some((e) => e[0] > d) && !ST.APP.TOOLS.dayLog().some((e) => e[0] > d) && ST.APP.TOOLS.segs().some((s) => s.day === d && s.key === ST.APP.firstKey()), back.d), 'loading an older restore point drops later day-log and journal entries, and keeps a new start copy');
+    // The bottle: one call to the phone with a header that holds the logs, flags and problems, and nothing typed.
+    await e9(() => { ST.APP.S.tname = 'typed'; ST.APP.TOOLS.flagFor(document.querySelector('#screen')); ST.APP.TOOLS.saveFlag(); ST.APP.closeSheet(); ST.APP.note(new Error('bottle boom'), 'page'); });
+    await a9('go', 'settings'); await a9('go', 'testing');
+    ok(await e9(() => /Send this town to be checked/.test(document.querySelector('#screen').innerText) && /Nothing else from your phone/.test(document.querySelector('#screen').innerText) && !!document.querySelector('#screen [data-act="bottle"]')), 'Testing offers to send the town to be checked, saying what is in it');
+    await a9('bottle'); await w9(100);
+    ok(await e9(() => { if (Native.bottles.length !== 1) return false; const h = JSON.parse(Native.bottles[0]); return h.v === 2 && h.flags.length >= 1 && h.diary.some((x) => /bottle boom/.test(x.msg)) && h.dl.length >= 1 && h.jr.length >= 1 && h.device && h.device.model === 'Test' && h.settings && !('tname' in h.settings) && h.firstKey === ST.APP.firstKey() && h.segs.length >= 1 && JSON.stringify(h).indexOf('"typed"') < 0; }), 'Send this town calls the phone once with a header: flags, problems, the day log, the journal and the phone, no typed settings');
+    ok(/Ready to send/.test(await e9(() => document.querySelector('#toast').textContent)), 'and says it is ready to send');
+    ok(await e9(() => { const p = ST.pack(); ST.APP.TOOLS.sync(); ST.APP.onSave(); ST.APP.TOOLS.bottleHeader(); ST.fpTown(ST.T); return ST.pack() === p; }), 'the logs, the fingerprint and the bottle never change the town (ST.pack() the same)');
+    // A second build opens the same town: it keeps a start copy of its own.
+    build = '41'; const kept = await e9(() => { ST.APP.leaving(); return JSON.stringify({ tools: Native.tools, files: { town: Native.files.town, first: Native.files.first } }); });
+    await p9.addInitScript({ content: 'Object.assign(Native, ' + kept + ');' }); await p9.reload(); await ready();
+    ok(await e9(() => ST.APP.BUILD === '41' && ST.APP.TOOLS.segs().filter((s) => s.key === ST.APP.firstKey()).length === 2 && ST.APP.TOOLS.segs().some((s) => s.build === '41' && /-b41$/.test(s.n) && !!Native.tools[s.n])), 'a second build number on open keeps a start copy of its own');
+    // The twin check: the health check's last row, run in the worker. The current build makes the same town.
+    await a9('go', 'health'); ok(await e9(() => /Does this phone make the same town as the computer\?/.test(document.querySelector('#screen').innerText) && !!document.querySelector('#screen [data-act="twingo"]')), 'the health check has the twin row, with its button');
+    await a9('twingo'); await w9(300);
+    ok(await e9(() => /Founding the twin town|Checked through year/.test(document.querySelector('#screen .twincard').innerText)), 'while it runs it says how far it has got');
+    await p9.waitForFunction(() => !ST.APP.TOOLS.twinBusy(), null, { timeout: 240000 });
+    const t1 = await e9(() => ({ r: ST.APP.TOOLS.twinResults()[0], txt: document.querySelector('#screen .twincard').innerText }));
+    ok(t1.r && t1.r.ok === true && t1.r.years === 4 && /Yes: this phone builds the same town as the computer \(checked 4 times through 60 years\)/.test(t1.txt), 'the twin job answers “same” for the current build (' + JSON.stringify(t1.r) + ')');
+    // A twin.js with one wrong fingerprint: the answer names the year it went wrong.
+    await e9(() => { ST.TWIN.at[40] = '0000000000000000'; });
+    await a9('twingo'); await p9.waitForFunction(() => !ST.APP.TOOLS.twinBusy(), null, { timeout: 240000 });
+    const t2 = await e9(() => ({ r: ST.APP.TOOLS.twinResults()[0], txt: document.querySelector('#screen .twincard').innerText }));
+    ok(t2.r && t2.r.ok === false && t2.r.agree === 20 && t2.r.differ === 40 && /No: they agree to year 20 and differ by year 40\. Share the details\./.test(t2.txt) && /Twin check: No/.test(await e9(() => ST.APP.report())), 'one wrong fingerprint gives “differ by year 40”, and the bug report says so');
+    await e9(() => { ST.APP.S.paused = true; }); ok(await e9(() => ST.APP.TOOLS.twinResults().length <= 5), 'twin answers kept: at most 5');
+    await p9.close(); }
   ok(!errors.length, 'no page errors' + (errors.length ? ': ' + errors.slice(0, 3).join(' | ') : ''));
   await br.close(); srv.close();
   console.log(fails ? fails + ' problems' : 'All app checks passed.');

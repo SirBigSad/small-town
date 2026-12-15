@@ -205,5 +205,34 @@
   ST.spotName = (key) => ST.spot(key)[0];
   ST.spotAt = (key) => { const s = ST.spot(key); return (ONSPOT[s[1]] ? 'on ' : 'at ') + s[0]; };
 
+  // ---------- a town's fingerprint (S0.5-B, Y81 and Y82) ----------
+  // NEVER CALLED BY THE SIMULATION. Pure: no dice, no clock. The phone's tools (tools.js), the twin check (first.js,
+  // many.js) and tests/bottle.js use them to tell whether the phone and the computer made the very same town. The
+  // phone's browser has no MD5, so: FNV-1a over the string's UTF-16 code units, twice with two different starting
+  // values, as two 32-bit halves: 16 hex characters. The same answer in node and in any browser.
+  ST.fp = (str) => {
+    const s = String(str);
+    let a = 0x811c9dc5, b = 0x050c5d1f;
+    for (let i = 0; i < s.length; i++) { const c = s.charCodeAt(i); a = Math.imul(a ^ c, 0x01000193); b = Math.imul(b ^ c, 0x01000193) ^ (b >>> 15); }
+    const hx = (n) => ('0000000' + (n >>> 0).toString(16)).slice(-8);
+    return hx(a) + hx(b);
+  };
+  // What the player sets, which the hash leaves out: the save's real time, the clock's minute, the town's name, who heard
+  // what at the diner, who and what you follow, your pins and notes. Following and renaming do change the town (a
+  // followed person skips a roll, the name is on the school and the mill), so the phone keeps them in a journal instead
+  // (tools.js) and tests/bottle.js plays them back on their days.
+  ST.PLAYERKEYS = ['app', 'min', 'name', 'heard', 'follow', 'pins', 'notes', 'watch'];
+  // The fingerprint of a town's light save without those keys. The same as parsing ST.packLight(), deleting them and
+  // writing it out again, but without a second copy: the keys are blanked for a moment (JSON leaves undefined out) and
+  // put back, never deleted, so the town's own key order, and so every later save, stays the same.
+  ST.fpTown = (T) => {
+    const real = ST.T, t = T || real, kept = [];
+    ST.T = t;
+    try {
+      ST.PLAYERKEYS.forEach((k) => { if (Object.prototype.hasOwnProperty.call(t, k)) { kept.push([k, t[k]]); t[k] = undefined; } });
+      return ST.fp((ST.packLight || ST.pack)());
+    } finally { kept.forEach((x) => { t[x[0]] = x[1]; }); ST.T = real; }
+  };
+
   (ST.simLoaded = ST.simLoaded || {}).sim5 = 1;
 })(typeof window !== 'undefined' ? (window.ST = window.ST || {}) : (global.ST = global.ST || {}));
