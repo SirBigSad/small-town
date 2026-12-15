@@ -169,6 +169,14 @@ try:
         act('person', y['wd']); pg.wait_for_timeout(300); shot('3a-widow-now'); act('tab', 'ties'); shot('3a-widow-family', True)
         act('wheel', 'people'); act('pseg', 'families'); pg.wait_for_timeout(300); shot('3a-homes'); act('pseg', 'people')
         act('pf', 'g:mill'); pg.wait_for_timeout(300); shot('3a-people-mill'); act('pf', 'all')
+        # Stage 3B: a death's story page (who it touches, what came of it), the Ledger's year, Past years as decades
+        z = pg.evaluate("""() => { const T = ST.T, P = ST.P, now = ST.APP.now();
+          const d = T.E.filter((e) => e.k === 'death' && P(e.w[0]) && P(e.w[0]).dEv === e.i && ST.visible(e, now) && P(e.w[0]).wid0 != null && P(P(e.w[0]).wid0) && !P(P(e.w[0]).wid0).d).pop() || T.E.filter((e) => e.k === 'death').pop();
+          const c = T.E.filter((e) => e.m >= 3 && ST.chain(e).length >= 3 && ST.visible(e, now)).pop() || d; return { d: d.i, c: c.i }; }""")
+        act('event', z['d']); pg.wait_for_timeout(300); shot('3b-death', True)
+        act('event', z['c']); pg.wait_for_timeout(300); shot('3b-chain', True)
+        act('wheel', 'paper'); act('nseg', 'ledger'); act('pr', 'year'); pg.wait_for_timeout(300); shot('3b-ledger-year', True)
+        act('pr', 'all'); pg.wait_for_timeout(300); shot('3b-decades', True); act('pr', 'week')
         act('go', 'search'); pg.wait_for_timeout(200)
         pg.fill('#sq', 'ward') if pg.is_visible('#sq') else None; pg.wait_for_timeout(500); shot('search-ward'); act('back')
         act('go', 'settings'); shot('settings', True); act('themeauto'); shot('settings-months', True); act('month', '6'); act('lefty'); act('wheel', 'town'); shot('town-june-lefty')

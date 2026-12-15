@@ -20,16 +20,24 @@
     return '<div class="mast"><div class="eye">' + ST.DOW[c.dow].slice(0, 3) + ' · ' + ST.MON[c.m] + ' ' + c.d + ', ' + c.y + ' · No. ' + ST.num(issue) + '</div><h1>The ' + esc(T.name.split(' ')[0]) + ' Ledger</h1></div>';
   };
 
-  // The lead story: kicker, a big headline, why it came about, and the faces of who it is about.
+  // The lead story: kicker, a short headline (E28), the story without saying the headline again (E53; a death is told
+  // by its obituary), why it came about, and the faces of who it is about.
   const lead = (A, e, now) => {
-    const cz = ST.causes(e).filter((x) => ST.printable(x)), ef = ST.effects(e).filter((x) => ST.printable(x) && ST.visible(x, now));
+    const cz = ST.causes(e).filter((x) => ST.printable(x)), ef = W.effects(e).filter((x) => ST.printable(x) && ST.visible(x, now));
     const ppl = e.w.map(P).filter((p) => p).slice(0, 3);
+    // The big first letter needs plain text: a name at the very start is not a button.
+    const body = (W.leadText(e, UI.LINK).replace(/^\u0001\d+\|([^\u0002]*)\u0002/, '$1') + (cz.length ? ' It follows this: ' + ST.text(cz[0], UI.LINK) : '') + (ef.length ? ' Since then: ' + ST.text(ef[0], UI.LINK) : '')).trim();
     return tap('event', e.i, 'paper-lead', '<span class="kicker">' + LOOK.catTag(e) + '<span class="t-small faint">' + ST.dateStr(e.d, true) + '</span></span>'
-      + '<h2>' + esc(ST.headline(e)) + '</h2><span class="lead-body dropcap">' + (ST.text(e).replace(/\.$/, '') === ST.headline(e).replace(/\.$/, '') ? '' : textL(e)) + (cz.length ? ' It follows this: ' + textL(cz[0]) : '') + (ef.length ? ' Since then: ' + textL(ef[0]) : '') + '</span>'
+      + '<h2>' + esc(W.headline(e)) + '</h2>' + (body ? '<p class="lead-body dropcap">' + UI.linked(body) + '</p>' : '')
       + (ppl.length ? '<span class="lead-who">' + ppl.map((p) => '<span class="lw">' + face(p, 32) + '<span>' + esc(ST.full(p)) + '<small>' + esc(ST.jobLine(p)) + '</small></span></span>').join('') + '</span>' : '')
       + '<span class="readon">Read the story' + icon('chev', 'xs') + '</span>');
   };
-  const brief = (e, now) => tap('event', e.i, 'brief', '<span class="bk"><i class="dot" style="background:' + col(e) + '"></i>' + esc(cat(e)) + '</span><span class="bh">' + textL(e) + '</span><span class="t-small faint">' + when(e, now) + '</span>');
+  const brief = (e, now) => tap('event', e.i, 'brief', '<span class="bk"><i class="dot" style="background:' + col(e) + '"></i>' + esc(cat(e)) + '</span><span class="bh">' + esc(W.headline(e)) + '</span><span class="t-small faint">' + when(e, now) + '</span>');
+  // Births in the same stretch are one item: "Three babies in three weeks", with each baby's name to tap.
+  const briefBirths = (bs, now) => {
+    const last = bs.reduce((a, b) => (b.d > a.d || (b.d === a.d && b.i > a.i) ? b : a));
+    return tap('event', last.i, 'brief births', '<span class="bk"><i class="dot" style="background:var(--family)"></i>' + esc(cat(last)) + '</span><span class="bh">' + esc(W.birthsHead(bs)) + '</span><span class="bs">' + UI.linked(W.birthsNames(bs)) + '</span><span class="t-small faint">' + when(last, now) + '</span>');
+  };
 
   const ledger = (A, now) => {
     const T = ST.T, r = A.V.pr && A.V.pr !== 'all' ? A.V.pr : 'week';
@@ -43,8 +51,8 @@
         : note('No news is good news. Nothing to print ' + (r === 'day' ? 'today' : 'this ' + word) + '.');
     } else {
       h += lead(A, evs[0], now);
-      const rest = evs.slice(1, r === 'year' ? 60 : 24);
-      if (rest.length) h += '<div class="brief-head">In brief</div><div class="briefs">' + rest.map((e) => brief(e, now)).join('') + '</div>';
+      const rest = W.mergeBirths(evs.slice(1)).slice(0, r === 'year' ? 59 : 23);
+      if (rest.length) h += '<div class="brief-head">In brief</div><div class="briefs">' + rest.map((e) => (e.births ? briefBirths(e.births, now) : brief(e, now))).join('') + '</div>';
     }
     if (r !== 'day') { const st = ST.stories(from, now.day, now, r === 'year' ? 4 : 2); if (st.length) h += label(r === 'year' ? 'Stories this year' : 'Stories this week') + UI.storyCards(A, st); }
     h += UI.obits(A, from, now.day, r === 'year' ? 8 : 6);
@@ -68,12 +76,29 @@
     return h + UI.moreBtn(A, fol.length, 12, 'people');
   };
 
-  // Past years: every year with its biggest story, and the year-by-year chart.
+  // E30: Past years as decade chapters. Each: the mayors, the biggest story, a feud that started, the wedding of the
+  // decade, faces of people born here then, the numbers, and its years to open.
+  UI.decades = (A) => {
+    const ds = W.decades(); if (!ds.length) return '';
+    const evRow = (e, ic, what) => LOOK.row({ act: 'event', arg: e.i, icon: ic, iconCls: 'gold', title: esc(W.headline(e)), sub: what + ' · ' + ST.year(e.d) });
+    return label('Decade by decade', ds.length) + ds.map((d) => {
+      const may = d.mayors.map(P).filter(Boolean), last = d.years[d.years.length - 1];
+      let h = '<div class="card decade"><div class="dec-top"><h3 class="h3">' + esc(d.title) + '</h3>' + (last ? '<span class="t-small faint">' + ST.num(d.pop) + ' people by ' + last + '</span>' : '') + '</div>';
+      h += '<p class="dec-nums"><b class="num gold">' + ST.num(d.b) + '</b> born · <b class="num gold">' + ST.num(d.died) + '</b> died · <b class="num gold">' + ST.num(d.mar) + '</b> weddings</p>';
+      if (may.length) h += '<div class="dec-may"><span class="t-small faint">' + (may.length > 1 ? 'Mayors' : 'Mayor') + '</span><div class="fchips scrollx">' + may.map((p) => btn('person', p.id, 'pchip', face(p, 28, { ring: false }) + '<span>' + esc(ST.full(p)) + '</span>')).join('') + '</div></div>';
+      h += '<div class="list">' + (d.big ? evRow(d.big, 'star', 'The big story') : '') + (d.feud ? evRow(d.feud, 'flag', 'Bad blood started') : '') + (d.wed ? evRow(d.wed, 'heart', 'Wedding of the decade') : '') + '</div>';
+      if (d.born.length) h += '<div class="dec-born"><span class="t-small faint">Born here then · ' + ST.num(d.bornN) + '</span><div class="dec-faces">' + d.born.map((id) => btn('person', id, 'dface', face(P(id), 34, { ring: false }), ST.full(P(id)))).join('') + (d.bornN > d.born.length ? '<span class="face more" style="--sz:34px">+' + (d.bornN - d.born.length) + '</span>' : '') + '</div></div>';
+      if (d.years.length) h += LOOK.chips(d.years.map((y) => [y, String(y)]), null, 'year', 'dec-years');
+      return h + '</div>';
+    }).join('');
+  };
+
+  // Past years: the year-by-year chart, the decades, then every year with its biggest story.
   const past = (A, now) => {
     const T = ST.T, best = {};
     T.E.forEach((e) => { if (e.m < 3) return; const y = ST.year(e.d); if ((!best[y] || e.m > best[y].m) && ST.printable(e)) best[y] = e; });
     const ys = T.stats.slice().reverse();
-    return (UI.yearChart ? UI.yearChart(A) : '') + label('Every year', ys.length) + '<div class="list boxed">' + ys.slice(0, UI.lim(A, 80)).map((s) => { const top = best[s.y]; return LOOK.row({ act: 'year', arg: s.y, title: '<span class="num gold">' + s.y + '</span> · ' + esc(top ? ST.headline(top) : 'A quiet year'), sub: s.pop + ' people' }); }).join('') + '</div>' + UI.moreBtn(A, ys.length, 80, 'years');
+    return (UI.yearChart ? UI.yearChart(A) : '') + UI.decades(A) + label('Every year', ys.length) + '<div class="list boxed">' + ys.slice(0, UI.lim(A, 80)).map((s) => { const top = best[s.y]; return LOOK.row({ act: 'year', arg: s.y, title: '<span class="num gold">' + s.y + '</span> · ' + esc(top ? W.headline(top) : 'A quiet year'), sub: s.pop + ' people' }); }).join('') + '</div>' + UI.moreBtn(A, ys.length, 80, 'years');
   };
 
   UI.paper = (A) => {
@@ -92,20 +117,29 @@
     let h = LOOK.topbar({ back: true, eye: esc(cat(e)) + ' · ' + ST.dateStr(e.d, true) + ' · ' + ST.clock(e.h), title: 'What happened', right: UI.pinnable(e) ? UI.pinBtn(A, e, true) : '' });
     h += '<div class="bigtext">' + UI.linked(ST.text(e, UI.LINK)) + '</div>';
     if (ST.hushed(e)) h += '<div class="note">' + icon('lock', 'xs') + ' <span class="tag sec">Only you know</span> Only you and the people involved know this. It isn’t in the paper.</div>';
-    const ppl = e.w.map(P).filter((p) => p);
-    if (ppl.length || (e.p != null && e.p >= 0)) h += '<div class="chips">' + ppl.slice(0, 8).map((p) => btn('person', p.id, 'pchip', face(p, 28, { ring: false }) + '<span>' + esc(ST.full(p)) + '</span>')).join('') + (e.p != null && e.p >= 0 && T.L[e.p] ? btn('place', e.p, 'chip', icon('pin', 'xs') + esc(ST.plName(T.L[e.p]))) : '') + '</div>';
+    if (e.p != null && e.p >= 0 && T.L[e.p]) h += '<div class="chips">' + btn('place', e.p, 'chip', icon('pin', 'xs') + esc(ST.plName(T.L[e.p]))) + '</div>';
     if (e.k === 'vote') h += UI.voteCard(A, e);
     if (e.k === 'election' && e.x) h += UI.electionCard(A, e);
     if (e.k === 'death' && P(e.w[0]) && P(e.w[0]).dEv === e.i) h += UI.obitCard(A, P(e.w[0]));
     h += UI.footNote(A, e);
     const ru = ST.rumorFor(e.i); if (ru) h += btn('rumor', ru.i, 'wide', icon('ear', 'sm') + (ru.pub ? 'How the talk spread' : 'Who knows about this'));
-    const ch = ST.chain(e);
-    h += '<div class="shead">Why it happened</div>';
-    h += ch.length ? '<div class="chain">' + ch.map((c) => btn('event', c.e.i, 'cn', '<span style="width:' + (c.depth - 1) * 14 + 'px;flex-shrink:0"></span><span class="rail"></span><span class="dot" style="background:' + col(c.e) + '"></span><span class="ebody"><span class="etext">' + esc(ST.text(c.e)) + '</span><span class="emeta">' + ST.dateStr(c.e.d) + (ST.hushed(c.e) ? ' <span class="tag sec">Only you know</span>' : '') + '</span></span>')).join('') + '</div>'
+    // Who it touches (E26): each person with how they stand to the first one, and how they are now ("Wife, grieving").
+    const tw = W.touched(e, now);
+    if (tw.length) h += label('Who it touches', tw.length > 1 ? tw.length : null) + '<div class="list boxed">' + tw.map((x) => LOOK.personRow(x.p, { sub: x.label || ST.jobLine(x.p), noMood: !!x.label })).join('') + '</div>';
+    // How it came to this: every cause, oldest first, with the time between the steps (E26), ending at this story.
+    const sec = (x) => (ST.hushed(x) ? ' <span class="tag sec">Only you know</span>' : '');
+    const step = (x, gap) => (gap ? '<div class="gap">' + esc(gap) + '</div>' : '') + tap('event', x.i, 'it', '<span class="t-small gold num">' + ST.dateStr(x.d) + '</span><span class="etext">' + textL(x) + sec(x) + '</span>');
+    const ch = ST.chain(e).map((c) => c.e).sort((a, b) => a.d - b.d || a.i - b.i).slice(-UI.lim(A, 20));
+    h += label('How it came to this');
+    h += ch.length ? '<div class="chain story">' + ch.map((x, n) => step(x, n && x.d > ch[n - 1].d ? W.gap(x.d - ch[n - 1].d) : '')).join('')
+      + (e.d > ch[ch.length - 1].d ? '<div class="gap">' + esc(W.gap(e.d - ch[ch.length - 1].d)) + '</div>' : '') + '<div class="it now"><span class="t-small num frog">' + ST.dateStr(e.d) + ' · This story</span><span class="etext">' + esc(W.headline(e)) + '</span></div></div>'
       : note('No single cause on record. Some things just happen.');
-    const ef = ST.effects(e).filter((x) => ST.visible(x, now));
-    h += '<div class="shead">What it led to</div>';
-    h += ef.length ? '<div class="list">' + ef.slice(0, UI.lim(A, 30)).map((x) => UI.erow(x, now, true)).join('') + '</div>' + UI.moreBtn(A, ef.length, 30) : note('Nothing yet.');
+    // What came of it (E26): how things stand now, then what it led to, each with how long after.
+    const af = W.after(e, now);
+    h += label('What came of it');
+    if (af.lines.length) h += '<div class="card flat after"><p>' + UI.linked(af.lines.join(' ')) + '</p></div>';
+    if (af.fx.length) h += '<div class="chain story">' + af.fx.slice(0, UI.lim(A, 30)).map((x) => tap('event', x.i, 'it', '<span class="t-small gold num">' + esc(W.gap(x.d - e.d)) + ' · ' + ST.year(x.d) + '</span><span class="etext">' + textL(x) + sec(x) + '</span>')).join('') + '</div>' + UI.moreBtn(A, af.fx.length, 30);
+    if (!af.lines.length && !af.fx.length) h += note('Nothing yet.');
     const rem = T.live.map(P).map((p) => [(p.mem || []).find((m) => m[0] === e.i), p]).filter((x) => x[0]);
     if (rem.length) {
       const n = UI.lim(A, 12);

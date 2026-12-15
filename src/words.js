@@ -691,4 +691,138 @@
     if (a < 5 || p.st === 'child') return 'little';
     return 'home';
   };
+
+  // ======== Stage 3B: stories and news (headlines, obituary leads, what came of it, decades) ========
+  // Sentences of a text. Never splits after "Jr." or "Sr.", or inside a name mark.
+  const sentences = W.sentences = (t) => String(t || '').split(/(?<=[.!?]["”’)]?)(?<![JS]r\.)\s+(?=[A-Z0-9\u0001“"])/).filter((x) => x.trim());
+  const firstOf = (t) => (sentences(t)[0] || '').trim().replace(/\.$/, '');
+  // A person's name as it was on the day of event e (a bride keeps her own name on her wedding day).
+  const nameAt = (id, e) => { const p = P(id); return p ? p.fn + ' ' + ST.lnAt(p, e.i) + (ST.sfx ? ST.sfx(p) : '') : 'Someone'; };
+  // E28: a short headline, the way a small paper would set it. Falls back to the first sentence of the story.
+  W.headline = (e) => {
+    if (!e) return '';
+    const x = e.x || {}, cw = ST.CASEWORD || {}, w0 = P(e.w[0]);
+    if (e.k === 'death' && w0 && x.a != null) return nameAt(w0.id, e) + ', ' + x.a;
+    if (e.k === 'birth' && w0) return 'Welcome, ' + nameAt(w0.id, e);
+    if (e.k === 'wedding' && w0 && P(e.w[1])) return nameAt(w0.id, e) + ' weds ' + nameAt(e.w[1], e);
+    if (e.k === 'election' && w0) { const n = ST.lnAt(w0, e.i); return x.changed ? n + (x.lose >= 0 ? ' wins the mayor’s chair' : ' is the new mayor') : n + ' keeps the mayor’s chair' + (x.lose >= 0 ? '' : ', unopposed'); }
+    if (e.k === 'charged' && w0 && cw[x.k]) return nameAt(w0.id, e) + ' charged in the ' + cw[x.k] + ' case';
+    if (e.k === 'verdict' && w0 && cw[x.k]) return x.guilty ? nameAt(w0.id, e) + ' found guilty in the ' + cw[x.k] + ' case' : 'Jury clears ' + nameAt(w0.id, e) + ' in the ' + cw[x.k] + ' case';
+    if (e.k === 'cold' && cw[x.k]) return 'The ' + cw[x.k] + ' case goes cold';
+    if (e.k === 'feud' && w0 && P(e.w[1])) return nameAt(w0.id, e) + ' and ' + nameAt(e.w[1], e) + ' fall out';
+    return firstOf(ST.text(e)) || ST.headline(e);
+  };
+  // The first two sentences of an obituary: who died, and where they came from. F: the name marks to use.
+  W.obitLead = (p, F) => (p && p.d ? sentences(ST.obit(p, F)).slice(0, 2).join(' ') : '');
+  // E53: the lead paragraph under a headline never says the headline again. With a short headline it is the whole story;
+  // when the headline is the first sentence, it starts at the next one. A death is told by its obituary.
+  W.leadText = (e, F) => {
+    const p = P(e.w[0]);
+    if (e.k === 'death' && p && p.dEv === e.i) return W.obitLead(p, F);
+    const all = sentences(ST.text(e, F)), top = firstOf(ST.text(e));
+    return (W.headline(e) === top ? all.slice(1) : all).join(' ');
+  };
+  // Births in a list become one item: "Three babies in three weeks" with the babies' first names.
+  const spanWord = (days) => {
+    if (days < 1) return 'in one day';
+    if (days < 8) return 'in one week';
+    if (days < 63) { const n = Math.ceil(days / 7); return 'in ' + lw(n) + ' weeks'; }
+    const n = Math.max(2, Math.round(days / 30.4)); return n >= 12 ? 'in a year' : 'in ' + lw(n) + ' months';
+  };
+  W.birthsHead = (evs) => numw(evs.length) + ' babies ' + spanWord(Math.max.apply(null, evs.map((e) => e.d)) - Math.min.apply(null, evs.map((e) => e.d)));
+  // Marked names (UI.linked makes them buttons): "Nora, Sadie and Stella".
+  W.birthsNames = (evs) => ST.list(evs.slice().sort((a, b) => a.d - b.d || a.i - b.i).map((e) => { const p = P(e.w[0]); return p ? mk(p.id, p.fn) : 'a baby'; }));
+  // A list of events with two or more births merged into one item where the first birth was. Items: an event, or { births: [..] }.
+  W.mergeBirths = (evs) => {
+    const bs = evs.filter((e) => e.k === 'birth' && P(e.w[0]));
+    if (bs.length < 2) return evs.slice();
+    const out = []; let put = false;
+    evs.forEach((e) => { if (bs.indexOf(e) < 0) out.push(e); else if (!put) { put = true; out.push({ births: bs }); } });
+    return out;
+  };
+
+  // E26: gaps between steps of a story, in plain words. "The same day", "Two weeks later", "55 years later".
+  W.gap = (days, word) => {
+    word = word || 'later'; days = Math.abs(days);
+    if (days < 1) return 'The same day';
+    const n = days < 14 ? days : days < 61 ? Math.round(days / 7) : days < 730 ? Math.round(days / 30.4) : Math.round(days / 365.25);
+    const u = days < 14 ? 'day' : days < 61 ? 'week' : days < 730 ? 'month' : 'year';
+    return (n === 1 ? (u === 'day' ? 'A day' : 'A ' + u) : (n < NUMW.length ? NUMW[n] : String(n)) + ' ' + u + 's') + ' ' + word;
+  };
+  // The people a story is about, each with how they stand to the first of them and how they are now: "Wife, grieving".
+  // For a death, the close family in town is added. Never says Affair or Crush (only the player may know those).
+  const HIDEREL = /^(Affair|Crush)$/;
+  const DEADK = { death: 1, millaccident: 1, killing: 1 };
+  W.touched = (e, now) => {
+    const main = P(e.w[0]); if (!main) return [];
+    const out = [], seen = {};
+    const add = (p, isMain) => {
+      if (!p || seen[p.id]) return; seen[p.id] = 1;
+      let rel = isMain ? '' : ST.relLabel(main, p); if (HIDEREL.test(rel) || rel === 'Knows' || rel === 'Friendly') rel = '';
+      const m = !p.d && !p.aw ? W.mood(p).word : '';
+      const st = p.d ? 'died ' + ST.year(p.d) : p.aw ? 'moved away' : m && m !== 'Content' ? m.toLowerCase() : '';
+      const label = rel ? rel + (st ? ', ' + st : '') : st ? Cap(st) : '';
+      out.push({ p: p, rel: rel, label: label });
+    };
+    add(main, true);
+    e.w.slice(1).forEach((id) => add(P(id)));
+    const dead = DEADK[e.k] ? main : e.k === 'crash' && e.x && e.x.dead != null ? P(e.x.dead) : null;
+    if (dead && dead.dEv === e.i && e.m >= 2) {
+      const fam = [dead.wid0, dead.sp].concat(dead.kids, dead.pa, ST.sibs ? ST.sibs(dead) : []).filter((id) => id != null && id >= 0).map(P).filter((q) => q && here(q) && !q.d);
+      fam.forEach((q) => { if (out.length < 9) add(q); });
+    }
+    return out;
+  };
+  // E26: what came of a story. fx: the events it led to (through the effects index), oldest first. lines: how things
+  // stand now, in plain words with names marked: "Norma lives alone now.", "The town is uneasy over it."
+  const LONEK = { death: 1, millaccident: 1, killing: 1, crash: 1, divorce: 1, left: 1, jailed: 1, movedout: 1 };
+  W.after = (e, now) => {
+    const T = ST.T, fx = W.effects(e).filter((x) => ST.visible(x, now) && !ST.dupe(x)).sort((a, b) => a.d - b.d || a.i - b.i);
+    const lines = [], said = {}, say1 = (t) => { if (!said[t]) { said[t] = 1; lines.push(t); } };
+    const nm = (p) => mk(p.id, first(p));
+    const ppl = W.touched(e, now).map((x) => x.p), dead = DEADK[e.k] || (e.k === 'crash' && e.x && e.x.dead != null);
+    // Said once per person, and not when the event that says it is already in the list below.
+    const inFx = (id) => id != null && fx.some((x) => x.i === id);
+    ppl.forEach((p, n) => {
+      if (p.d && p.dEv === e.i) return;
+      if (p.d && p.d > e.d) { if (n < 4 && !inFx(p.dEv)) say1(nm(p) + ' died in ' + ST.year(p.d) + '.'); return; }
+      if (p.aw && !p.d) { if (n < 4 && (!p.awEv || p.awEv > e.i) && !inFx(p.awEv)) say1(nm(p) + ' has left town since.'); return; }
+      if (p.d) return;
+      const h = ST.HH(p), home = h ? h.m.map(P).filter((q) => q && here(q) && !q.d) : [];
+      const alone = LONEK[e.k] && home.length === 1 && ST.age(p, T.day) >= 18, sad = dead && p.grief > 40 && now.day - e.d < 3 * 365;
+      if (alone || sad) say1(nm(p) + (alone ? ' lives alone now' : '') + (alone && sad ? ' and' : '') + (sad ? ' is still grieving' : '') + '.');
+    });
+    const tm = ST.townMood(now);
+    if (tm.why && !/^(Quiet|Content)$/.test(tm.word) && (tm.why === e || (tm.why.c || []).indexOf(e.i) >= 0)) say1('The town is ' + tm.word.toLowerCase() + ' over it.');
+    return { fx: fx, lines: lines };
+  };
+
+  // E30: Past years as decade chapters, newest first. Each: the mayors, the biggest story, a feud that started, the
+  // wedding of the decade, faces of people born here then, and the numbers.
+  W.decades = () => W.cache('decades', () => {
+    const T = ST.T, nowY = ST.year(T.day), by = {}, dec = (y) => Math.floor(y / 10) * 10;
+    const get = (d) => (by[d] = by[d] || { d: d, mayors: [], big: null, feud: null, wed: null, born: [], bornN: 0, b: 0, died: 0, mar: 0, pop: 0, years: [] });
+    let mayor = -1;
+    const lore = {}; (T.lore || []).forEach((l) => { lore[l.ev] = 1; });
+    T.E.forEach((e) => {
+      if (e.d >= T.day) return;
+      const D0 = get(dec(ST.year(e.d)));
+      if ((e.k === 'election' || e.k === 'mayor') && P(e.w[0])) { mayor = e.w[0]; if (D0.mayors.indexOf(mayor) < 0) D0.mayors.push(mayor); }
+      else if (mayor >= 0 && !D0.mayors.length) D0.mayors.push(mayor);
+      if (W.hushed(e) || ST.dupe(e)) return;
+      if (ST.printable(e) && e.m >= 3 && (!D0.big || e.m > D0.big.m)) D0.big = e;
+      if (e.k === 'feud' && P(e.w[0]) && P(e.w[1]) && (!D0.feud || e.m > D0.feud.m)) D0.feud = e;
+      if (e.k === 'wedding' && P(e.w[0]) && P(e.w[1])) { const sc = e.m + (lore[e.i] ? 10 : 0); if (!D0.wed || sc > D0.wedS) { D0.wed = e; D0.wedS = sc; } }
+    });
+    const fol = T.follow || [];
+    T.P.forEach((p) => { if (!p.nat || p.b >= T.day) return; const D0 = get(dec(ST.year(p.b))); D0.bornN++; D0.born.push(p); });
+    T.stats.forEach((s) => { const D0 = get(dec(s.y)); D0.b += s.b || 0; D0.died += s.d || 0; D0.mar += s.mar || 0; D0.pop = s.pop; D0.years.push(s.y); });
+    const out = Object.keys(by).map(Number).filter((d) => d <= nowY && d >= dec(T.founded)).sort((a, b) => b - a).map((d) => {
+      const D0 = by[d];
+      D0.born = D0.born.map((p) => [(fol.indexOf(p.id) >= 0 ? 0 : 2) + (p.d || p.aw ? 1 : 0), p.b, p]).sort((a, b) => a[0] - b[0] || a[1] - b[1]).slice(0, 8).map((x) => x[2].id);
+      D0.title = 'The ' + d + 's'; D0.years.sort((a, b) => a - b); delete D0.wedS;
+      return D0;
+    });
+    return out;
+  });
 })(typeof window !== 'undefined' ? (window.ST = window.ST || {}) : (global.ST = global.ST || {}));

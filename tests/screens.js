@@ -754,6 +754,71 @@ ST.GUIDE.forEach((c, i) => draw('guide ' + c[0], () => UI.guide(A), () => { V.ar
   if (ST.pack() !== before3) bad('the stage 3A words changed the town', '');
   V.arg = null; V.tab = null; V.pf = 'all'; V.more = null;
 }
+// Stage 3B: stories and news. Short headlines, an obituary lead, the lead never says its headline twice, births merged,
+// what came of a story, the people it touches, and decade chapters. None of it may change the town or roll its dice.
+{
+  const before3 = ST.pack(), W = ST.W, n0 = now(), bad = (what, t) => { fails++; console.log('FAIL ' + what + ': ' + String(t).slice(0, 160)); };
+  W.use(A); W.cache.clear(); V.screen = null; V.more = null;
+  const dice = { rnd: ST.rnd, ri: ST.ri, pick: ST.pick, ch: ST.ch }, rolled = [];
+  Object.keys(dice).forEach((k) => { ST[k] = () => { rolled.push(k); throw new Error('rolled ' + k); }; });
+  const MARK = /\u0001|\u0002/;
+  const recent = T.E.filter((e) => e.d > T.day - 365 && ST.visible(e, n0));
+  const kinds = T.E.filter((e) => /^(death|birth|wedding|election|charged|verdict|cold)$/.test(e.k));
+  let leads = 0;
+  recent.concat(kinds).forEach((e) => {
+    try {
+      const h = W.headline(e); if (!h || BAD.test(h) || MARK.test(h) || /(?<![JS]r)\.$/.test(h)) bad('headline of ' + e.k + ' ' + e.i, h);
+      const ld = W.plainNames(W.leadText(e, UI.LINK)); if (BAD.test(ld)) bad('lead of ' + e.k + ' ' + e.i, ld);
+      // E53: the lead starts after the headline, never with it.
+      if (ld && ld.indexOf(h) === 0 && e.k !== 'death') bad('the lead says its headline again for ' + e.k, ld);
+      if (ld) leads++;
+    } catch (x) { bad('3B headline threw for ' + e.k + ' ' + e.i, x.message + ' ' + (x.stack || '').split('\n')[1]); }
+  });
+  if (!leads) bad('no leads in the test town', 0);
+  { const d = kinds.find((e) => e.k === 'death' && P(e.w[0]) && P(e.w[0]).dEv === e.i); if (d && !new RegExp('^' + ST.full(P(d.w[0])).split(' ')[0] + ' .*, ' + d.x.a + '$').test(W.headline(d))) bad('a death headline is not "Name, age"', W.headline(d)); }
+  { const w = kinds.find((e) => e.k === 'wedding' && P(e.w[0]) && P(e.w[1])); if (w && W.headline(w).indexOf(' weds ') < 0) bad('a wedding headline', W.headline(w)); }
+  T.P.filter((p) => p.d && p.dEv).forEach((p) => { const o = W.obitLead(p); if (!o || BAD.test(o) || W.sentences(o).length > 2 || o.indexOf(p.fn) !== 0) bad('obituary lead of ' + ST.full(p), o); });
+  if (W.sentences('Frank Ritter Jr. died at 80. He was born here.').length !== 2) bad('a Jr. ends a sentence', W.sentences('Frank Ritter Jr. died at 80. He was born here.'));
+  // Births merged into one item.
+  { const bs = T.E.filter((e) => e.k === 'birth' && P(e.w[0])).slice(-3), m = W.mergeBirths(bs.concat(recent.slice(-5)));
+    if (bs.length === 3 && (m.filter((x) => x.births).length !== 1 || m.length !== 6 || !/^Three babies in /.test(W.birthsHead(bs)))) bad('births are not merged', W.birthsHead(bs) + ' ' + m.length);
+    if (bs.length === 3 && W.plainNames(W.birthsNames(bs)).split(/, | and /).length !== 3) bad('the merged births do not name each baby', W.plainNames(W.birthsNames(bs))); }
+  // A week of news with two or more births shows them once, merged.
+  { let found = false;
+    const bd = T.E.filter((e) => e.k === 'birth').map((e) => e.d);
+    for (let back = 0; back < 365 * 40 && !found; back++) { if (!bd.some((d) => d <= T.day - back && d >= T.day - back - 6)) continue; const evs = ST.news(T.day - back - 6, T.day - back, n0, 1); const b = evs.slice(1).filter((e) => e.k === 'birth'); if (b.length < 2) continue; found = true;
+      const T0 = T.day; T.day = T0 - back; const n1 = now(); const keepNow = A.now; A.now = () => n1; V.pr = 'week'; V.nseg = 'ledger'; W.cache.clear(); const ph = UI.paper(A); A.now = keepNow; T.day = T0; W.cache.clear();
+      if ((ph.match(/ babies in /g) || []).length !== 1) bad('a week with ' + b.length + ' births does not merge them in In brief', ''); }
+    if (!found) console.log('note: no week with two births to test'); }
+  // The Ledger's lead: a short headline, and its body does not begin with it.
+  ['day', 'week', 'year'].forEach((r) => { V.nseg = 'ledger'; V.pr = r; const ph = UI.paper(A), m = ph.match(/<h2>([^<]*)<\/h2><p class="lead-body dropcap">([^<]*)/); if (m && m[2].trim().indexOf(m[1]) === 0) bad('the lead repeats its headline', m[1]); });
+  // What came of it, and who it touches.
+  let touched = 0;
+  T.E.filter((e) => e.m >= 2 && ST.visible(e, n0)).slice(-300).forEach((e) => {
+    try {
+      W.touched(e, n0).forEach((x) => { touched++; if (BAD.test(x.label) || /Affair|Crush/.test(x.label)) bad('who it touches, ' + e.k, x.label); });
+      const af = W.after(e, n0); af.lines.forEach((l) => { if (BAD.test(W.plainNames(l))) bad('what came of ' + e.k, l); });
+      if (af.fx.some((x) => x.c.indexOf(e.i) < 0)) bad('what came of it lists an event it did not lead to', e.k);
+    } catch (x) { bad('3B story words threw for ' + e.k + ' ' + e.i, x.message + ' ' + (x.stack || '').split('\n')[1]); }
+  });
+  if (!touched) bad('nobody touched by any story', 0);
+  { const e = T.E.filter((x) => x.m >= 3 && ST.chain(x).length >= 2 && ST.visible(x, n0)).pop(); if (e) { V.arg = e.i; const eh = UI.event(A); if (eh.indexOf('How it came to this') < 0 || eh.indexOf('What came of it') < 0 || !/ (later|The same day)/.test(eh)) bad('the story page has no steps with gaps', e.k); } }
+  { const e = T.E.filter((x) => x.k === 'death' && P(x.w[0]) && P(x.w[0]).dEv === x.i && P(x.w[0]).wid0 != null && P(P(x.w[0]).wid0) && ST.here(P(P(x.w[0]).wid0)) && !P(P(x.w[0]).wid0).d).pop();
+    if (e) { V.arg = e.i; const eh = UI.event(A); if (eh.indexOf('Who it touches') < 0 || !/(Husband|Wife)/.test(eh)) bad('a death page does not show the husband or wife', ST.full(P(e.w[0]))); } else console.log('note: no death with a living husband or wife to test'); }
+  T.E.filter((e) => e.m >= 2).slice(-40).forEach((e) => draw('3B event ' + e.k + ' ' + e.i, () => UI.event(A), () => { V.arg = e.i; }));
+  // Decade chapters: one per decade since the founding, each with its years; born counts add up.
+  const ds = W.decades(), d0 = Math.floor(T.founded / 10) * 10, d1 = Math.floor(ST.year(T.day) / 10) * 10;
+  if (ds.length !== (d1 - d0) / 10 + 1) bad('decades from ' + d0 + ' to ' + d1, ds.map((d) => d.d).join(','));
+  if (ds.reduce((s, d) => s + d.bornN, 0) !== T.P.filter((p) => p.nat && p.b < T.day).length) bad('born-here counts do not add up', '');
+  ds.forEach((d) => { if (d.born.length > 8 || d.born.some((id) => !P(id)) || d.mayors.some((id) => !P(id))) bad('decade ' + d.title, JSON.stringify(d.born)); });
+  V.pr = 'all'; V.nseg = 'past'; draw('past years decades', () => UI.paper(A));
+  { const ph = UI.paper(A); ds.forEach((d) => { if (ph.indexOf(d.title) < 0) bad('Past years is missing', d.title); }); if (ds[0].years.some((y) => ph.indexOf('data-act="year" data-arg="' + y + '"') < 0)) bad('a decade does not open its years', ds[0].title); }
+  V.pr = null; V.nseg = null;
+  Object.keys(dice).forEach((k) => { ST[k] = dice[k]; });
+  if (rolled.length) bad('the stage 3B words rolled the town dice', rolled.slice(0, 3).join(', '));
+  if (ST.pack() !== before3) bad('the stage 3B words changed the town', '');
+  V.arg = null; V.more = null;
+}
 console.log(drawn + ' screens drawn.');
 if (fails) { console.log(fails + ' problems'); process.exit(1); }
 console.log('Every screen draws.');

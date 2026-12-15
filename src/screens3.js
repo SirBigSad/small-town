@@ -154,12 +154,12 @@
     ['Why things happen', 'Events, causes and what they led to', [
       ['p', 'Tap any event anywhere in the app and you get its own screen. This is how you find out why.'],
       ['h', 'What is on it'],
-      ['l', ['What happened, when and where.', 'Who was involved. Tap any of them.', 'Why it happened: the earlier events that led to this one. Each can be tapped, so you can keep walking backward.', 'What it led to: the later events that happened because of this one.', 'Still carried by: the people who have not forgotten it.', 'The star at the top right pins it to Today. Tap it again to unpin. Small everyday moments have no star: the town forgets them after three weeks.']],
+      ['l', ['What happened, when and where.', 'Who it touches: everyone in it, and for a death the close family, each with how they stand to the first person and how they are now, like “Wife, grieving”. Tap any of them.', 'How it came to this: the earlier events that led to this one, oldest first, with the time between each step (“55 years later”). Each can be tapped, so you can keep walking backward.', 'What came of it: how things stand now (“Norma lives alone now”), then the later events that happened because of this one, each with how long after.', 'Still carried by: the people who have not forgotten it.', 'The star at the top right pins it to Today. Tap it again to unpin. Small everyday moments have no star: the town forgets them after three weeks.']],
       ['h', 'An example'],
       ['p', 'A man loses his job at the mill. Money gets tight at home. He starts drinking. There is an argument at the tavern, and words are said. His brother-in-law stops speaking to him. Six years later he runs for council, and the brother-in-law speaks against him at the diner. Every step of that is recorded, and from the last one you can walk back to the first.'],
       ['h', 'Votes'],
       ['p', 'A council vote’s screen shows who voted for and against, each with their reason in a word: has kids in school, owns a shop on Main, promised the voters. An election’s screen shows the count, what each candidate ran on, who backs whom as the town stands now, and what tipped it.'],
-      ['t', 'When something surprises you, open it and tap the first line under “Why it happened”. Keep tapping. The answer is usually three or four steps back.'],
+      ['t', 'When something surprises you, open it and look under “How it came to this”. The top line is where it started. Tap any step to keep walking back.'],
     ]],
     ['Between two people', 'Relationship stories, feuds, debts and things said', [
       ['p', 'On a person’s People tab, tap anyone in the list. A sheet opens with the story between those two.'],
@@ -286,11 +286,11 @@
     ]],
     ['The paper and the archive', 'News, years, search and records', [
       ['h', 'The Ledger'],
-      ['p', 'The News tab is the town’s newspaper, the Ledger. Pick Today, Week or Year. It leads with the biggest story and has a “this day in history” item from the town’s past. Week and Year also follow a few stories from start to finish, and every death gets an obituary: where they came from, who they married, where they worked, the feud never settled, and who survives them, by the names they had then. Like a real small-town paper it prints no secrets and no family business: loans, money trouble, drinking, wills, broken promises at home and quarrels stay out of it.'],
+      ['p', 'The News tab is the town’s newspaper, the Ledger. Pick Today, Week or Year. It leads with the biggest story under a short headline (“Frank Ritter, 84”). The story under it starts where the headline stops, and a death is told by the start of its obituary. In brief has the rest; babies born the same weeks share one item (“Three babies in three weeks”). There is also a “this day in history” item from the town’s past. Week and Year also follow a few stories from start to finish, and every death gets an obituary: where they came from, who they married, where they worked, the feud never settled, and who survives them, by the names they had then. Like a real small-town paper it prints no secrets and no family business: loans, money trouble, drinking, wills, broken promises at home and quarrels stay out of it.'],
       ['h', 'Your people'],
       ['p', 'The second part of News is only about the people you follow: what made the paper about them, and Threads to watch at the top.'],
       ['h', 'Past years'],
-      ['p', 'The third part goes back to the start: a chart of the town year by year, and every year with its biggest story. Tap a year to see that year alone: its stories, its obituaries, births, deaths, weddings, and how many people lived here.'],
+      ['p', 'The third part goes back to the start: a chart of the town year by year, then one card for each decade: its mayors, the big story, a feud that started, the wedding of the decade, faces of people born here then, and how many were born, died and married. Tap a year on a decade card to open it. Under the decades is every year with its biggest story. Tap a year to see that year alone: its stories, its obituaries, births, deaths, weddings, and how many people lived here.'],
       ['h', 'Search'],
       ['p', 'Search looks through everything that ever happened. Type a name, a place, a kind of event or a year: “flood”, “mill 19” or a surname all work. It finds people by nickname, job, the way they are (“nosy”), their circle (“choir”) and your own notes too.'],
       ['h', 'On the Town tab'],
@@ -351,7 +351,7 @@
     ]],
     ['Ways to enjoy it', 'Ideas for what to do', [
       ['h', 'The five-minute visit'],
-      ['l', ['Read Roger’s line on Today.', 'Open the top thing under “Since you left”.', 'Tap one line under “Why it happened”.', 'Check on one of Your people.']],
+      ['l', ['Read Roger’s line on Today.', 'Open the top thing under “Since you left”.', 'Tap one line under “How it came to this”.', 'Check on one of Your people.']],
       ['h', 'Follow a family'],
       ['p', 'Pick one household and follow everyone in it. Read their diaries the same evening. Watch the kids grow up.'],
       ['h', 'Hold a secret'],

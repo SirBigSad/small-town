@@ -136,7 +136,7 @@
     return '<button type="button" class="row has-face prow2" data-act="person" data-arg="' + p.id + '">' + face(p, o.size || 44)
       + '<span class="body"><span class="name">' + mark(ST.full(p), o.q) + (fol ? ' <span class="tiny-heart">' + icon('heart', 'xs heart-fill') + '</span>' : '') + LOOK.roleTags(p, job, 2) + '</span>'
       + '<span class="meta">' + esc(job) + (fam && !/^(No family|Living with family)/.test(fam) ? ' · ' + esc(fam) : '') + '</span></span>'
-      + '<span class="end col"><b class="num gold">' + age + '</b><small>' + esc(moodW === 'Content' && !o.allMoods ? '' : moodW) + '</small></span></button>';
+      + '<span class="end col"><b class="num gold">' + age + '</b><small>' + esc(o.noMood || (moodW === 'Content' && !o.allMoods) ? '' : moodW) + '</small></span></button>';
   };
   // A household row: a fixed face stack, "The Keck home · Maple St", and how many live there.
   LOOK.hhRow = (h, o) => {

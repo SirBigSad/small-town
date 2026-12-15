@@ -634,6 +634,28 @@ body:has(#tabbar.gone) #toasts { bottom: calc(var(--safe-b) + 96px); }
 .chain .it { position: relative; padding: var(--s-2) 0 var(--s-3); }
 .chain .it::before { content: ""; position: absolute; left: -26px; top: 13px; width: 12px; height: 12px; border-radius: 50%; background: var(--bg); box-shadow: inset 0 0 0 2px var(--gold); }
 .chain .it.now::before { background: var(--frog); box-shadow: 0 0 0 4px rgba(146, 218, 110, .2); }
+/* Stage 3B: a story's steps, oldest first, with the time between them (E26) */
+.chain .it .etext { display: block; margin-top: 2px; font: 400 16px/23px var(--f-ui); color: var(--ink-2); }
+.chain .it[role="button"] { cursor: pointer; transition: opacity var(--dur-1); }
+.chain .it[role="button"]:active { opacity: .7; }
+.chain .it.now .etext { color: var(--ink); font-weight: 600; }
+.chain .it.now .num { color: var(--frog); }
+.chain .gap { position: relative; padding: 2px 0; font: 600 13px/18px var(--f-ui); color: var(--ink-3); font-style: italic; }
+.card.after p { font: 400 16px/24px var(--f-ui); color: var(--ink-2); }
+/* Merged births in the Ledger's In brief (E28) */
+.brief .bs { font: 400 14px/20px var(--f-ui); color: var(--ink-2); }
+/* Past years: decade chapters (E30) */
+.card.decade { display: flex; flex-direction: column; gap: var(--s-3); margin-top: var(--s-3); }
+.decade .dec-top { display: flex; align-items: baseline; justify-content: space-between; gap: var(--s-2); flex-wrap: wrap; }
+.decade .dec-nums { font: 400 15px/22px var(--f-ui); color: var(--ink-2); }
+.decade .dec-may, .decade .dec-born { display: flex; flex-direction: column; gap: var(--s-2); }
+.decade .list { margin: 0 calc(var(--s-4) * -1); }
+.decade .dec-faces { display: flex; align-items: center; }
+.decade .dec-faces > * + * { margin-left: -6px; }
+.decade .dface { padding: 0; border-radius: 50%; min-height: 40px; display: inline-flex; align-items: center; justify-content: center; }
+.decade .dface .face, .decade .dec-faces .face.more { box-shadow: 0 0 0 2px #10261b; }
+.decade .dface:active { opacity: .7; }
+.decade .dec-years .chip { min-height: 32px; padding: 4px 12px; font-size: 14px; }
 
 /* ---------- Map ---------- */
 .map-card { padding: 0; overflow: hidden; border-radius: var(--r-xl); }
@@ -833,7 +855,8 @@ body:has(#tabbar.gone) #toasts { bottom: calc(var(--safe-b) + 96px); }
 .paper-lead .lead-body { margin-top: var(--s-3); }
 .paper-lead .lfrog { float: right; width: 72px; margin: -4px 0 4px 12px; shape-outside: circle(50%); }
 .paper-lead .dropcap { font: 400 17px/26px var(--f-display); color: #d9e4dc; }
-.paper-lead .dropcap::first-letter { float: left; font: 700 54px/44px var(--f-display); color: var(--gold); margin: 4px 8px 0 0; }
+.paper-lead .dropcap::first-letter { float: left; font: 700 54px/1 var(--f-display); line-height: .8; color: var(--gold); margin: .06em .03em 0 0; }
+.paper-lead .lead-body { display: block; }
 .paper-lead .lead-who { clear: both; display: flex; flex-wrap: wrap; gap: var(--s-2) var(--s-4); margin-top: var(--s-4); }
 .paper-lead .lw { display: inline-flex; align-items: center; gap: var(--s-2); font: 700 14px/18px var(--f-ui); }
 .paper-lead .lw small { display: block; font: 600 12px/16px var(--f-ui); color: var(--ink-3); }
