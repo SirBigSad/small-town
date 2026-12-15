@@ -152,10 +152,20 @@ const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) fails++
   for (let i = 0; i < 25 && !(await ev(() => !!document.querySelector('#screen .cdeck.atend'))); i++) await act('ccard', 'next');
   ok(/All caught up/.test(await ev(() => document.querySelector('#screen .cdeck .pcard[data-d="0"]').innerText)), 'Next all the way ends on All caught up');
   ok(await ev(() => !!ST.APP.V.away), 'which keeps Since you left until you leave Catch up');
-  await act('ccard', 'list'); ok(await ev(() => ST.APP.S.clist === true && !document.querySelector('#screen .cdeck') && /Biggest stories/.test(document.querySelector('#screen').innerText)), 'See as a list shows the list, and stays');
+  await act('ccard', 'list'); ok(await ev(() => ST.APP.S.clist === true && !document.querySelector('#screen .cdeck') && /Everything else|Biggest stories/.test(document.querySelector('#screen').innerText)), 'See as a list shows the list, and stays');
   await act('ccard', 'cards'); ok(await ev(() => ST.APP.S.clist === false && !!document.querySelector('#screen .cdeck')), 'and See as cards goes back');
   await act('ccard', 'done'); ok(await ev(() => ST.APP.V.screen === 'town' && !ST.APP.V.away), 'leaving after All caught up does what Done does: Since you left is gone');
   await act('ccard', 'next'); ok(await ev(() => ST.APP.V.screen === 'town'), 'card buttons do nothing off Catch up');
+  // Seen to the end, then the app is left and opened again while still on Catch up: the new stretch is unread. It starts
+  // at its first card, and Back keeps its Since you left.
+  await away(2 * 86400000); await act('go', 'catch');
+  for (let i = 0; i < 25 && !(await ev(() => !!document.querySelector('#screen .cdeck.atend'))); i++) await act('ccard', 'next');
+  await away(2 * 86400000);
+  ok(await ev(() => ST.APP.V.screen === 'catch' && !!ST.APP.V.away && !ST.APP.V.caught && !ST.APP.V.ccard && !document.querySelector('#screen .cdeck.atend')), 'a new stretch on an open Catch up starts unread, at its first card');
+  await act('back'); ok(await ev(() => ST.APP.V.screen === 'town' && !!ST.APP.V.away), 'and Back keeps its Since you left');
+  // A Since you left with nothing in it opens on All caught up, and leaving counts as Done.
+  await ev(() => { ST.APP.V.away = { from: ST.APP.now(), to: ST.APP.now(), hrs: 3 }; ST.APP.V.awayRead = false; });
+  await act('go', 'catch'); await act('back'); ok(await ev(() => ST.APP.V.screen === 'town' && !ST.APP.V.away), 'an empty Since you left is done once seen');
   await act('wheel', 'catch'); await act('ccard', 'next'); await act('ccard', 'prev'); ok(await ev(() => ST.APP.V.ccard === 0 && ST.APP.V.range === 'week'), 'Next and Back move through the week too');
   await act('back'); ok(await ev(() => ST.APP.V.screen === 'town'), 'and Back goes to Today');
 
@@ -681,7 +691,7 @@ const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) fails++
     await p6.waitForFunction(() => !ST.APP.V.busy && ST.APP.V.screen === 'skipping', null, { timeout: 60000 }).catch(() => {});
     ok(await e6((k) => ST.T.day === k.d + 7 && ST.APP.kept().pts.length === k.n && ST.APP.V.screen === 'skipping' && ST.APP.V.skipEnd && ST.APP.V.skipEnd.days === 7, k0), 'skipping a week moves seven days, keeps no restore point and ends on its end card');
     const se = await e6((from) => { const x = ST.APP.V.skipEnd, e = x.i != null ? ST.T.ei[x.i] : null, b = ST.W.skipBig(ST.T, from, (ST.T.follow || []).filter((id) => ST.here(ST.P(id))), ST.APP.now());
-      return { i: x.i, same: (b ? b.i : null) === x.i, said: (document.querySelector('#screen .arrive-said') || document.querySelector('#screen .arrive-said.plain') || {}).textContent || '', line: ST.W.skipSay({ e: e, days: 7, hrs: x.hrs }).text, see: !!document.querySelector('#screen [data-act="skipsee"]'), awake: !document.querySelector('#screen [data-frog="skip"][data-pose="sleep"]') }; }, eid0);
+      return { i: x.i, same: (b ? b.i : null) === x.i, said: (document.querySelector('#screen .arrive-said') || document.querySelector('#screen .arrive-said.plain') || {}).textContent || '', line: ST.W.skipSay({ e: e, days: 7, hrs: x.hrs, n: x.n }).text, see: !!document.querySelector('#screen [data-act="skipsee"]'), awake: !document.querySelector('#screen [data-frog="skip"][data-pose="sleep"]') }; }, eid0);
     ok(se.same && /^A week gone\./.test(se.said) && se.said === se.line && se.awake, 'the end card: Roger wakes and names the biggest thing (' + se.said + ')');
     if (se.i != null) { ok(se.see, 'the end card offers See what happened'); await a6('skipsee'); ok(await e6((i) => ST.APP.V.screen === 'event' && +ST.APP.V.arg === i, se.i), 'See what happened opens it'); await a6('back'); ok(await e6(() => ST.APP.V.screen === 'town'), 'and Back goes to Today'); }
     else { await a6('wheel', 'town'); console.log('  (note: a quiet week, nothing to open)'); }
@@ -691,9 +701,9 @@ const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) fails++
     await a6('wheel', 'town'); const k2 = await e6(() => ST.T.day); await a6('skipd', 7); await w6(700); await a6('stopskip'); await p6.waitForFunction(() => !ST.APP.V.busy, null, { timeout: 60000 }).catch(() => {});
     ok(await e6((d) => ST.T.day < d + 7 && ST.APP.V.skipEnd.stopped && /^Stopped after /.test(document.querySelector('#screen .arrive-said').textContent), k2), 'Stop here ends a week early, and Roger says when');
     await a6('back'); ok(await e6(() => ST.APP.V.screen === 'town'), 'Back from the end card goes to Today');
-    // Read the full paper opens The Ledger, even after a look at Your people.
+    // Read all the news opens The Ledger, even after a look at Your people.
     await a6('wheel', 'paper'); await a6('nseg', 'yours'); await a6('wheel', 'town'); await a6('pr2', 'week');
-    ok(await e6(() => ST.APP.V.screen === 'paper' && ST.UI.newsSeg(ST.APP) === 'ledger'), 'Read the full paper opens The Ledger, even after Your people');
+    ok(await e6(() => ST.APP.V.screen === 'paper' && ST.UI.newsSeg(ST.APP) === 'ledger'), 'Read all the news opens The Ledger, even after Your people');
     await a6('wheel', 'town');
     // (c) buzzes: a tab is a tick, Follow is a confirm; switched off, nothing.
     const fid = await e6(() => ST.T.live.find((id) => ST.T.follow.indexOf(id) < 0));

@@ -248,12 +248,30 @@
   const FITS = ['fit1', 'fit2', 'fit3', 'fit4', 'fit5', 'fit6', 'fit7'];
   function fit(el) {
     const body = $('.pc-body', el); if (!body) return;
-    if (el.classList.contains('ccard')) { el.classList.remove('over'); if (body.scrollHeight > body.clientHeight + 1) el.classList.add('over'); return; }
+    if (el.classList.contains('ccard')) { fitCatch(el, body); return; }
     el.classList.remove.apply(el.classList, FITS);
     const over = () => body.scrollHeight > body.clientHeight + 1, on = [];
     FITS.some((c) => { if (!over()) return true; el.classList.add(c); on.push(c); return false; });
     // Then give back whatever still fits (traits first), so a card is never trimmed more than it has to be.
     for (let i = on.length - 2; i >= 0; i--) { el.classList.remove(on[i]); if (over()) el.classList.add(on[i]); }
+  }
+  // A Catch up card: a group shows as many whole rows as fit and says how many more ("And 3 more.", always in view);
+  // a single story shortens What led here, then drops it, then shortens its text, then drops the faces (the full story
+  // has them), then keeps one line of text; the finish line drops its big tick.
+  // Only then does the end fade out.
+  const CFITS = ['cf1', 'cf2', 'cf3', 'cf4', 'cf5'];
+  function fitCatch(el, body) {
+    el.classList.remove.apply(el.classList, CFITS.concat(['over']));
+    const over = () => body.scrollHeight > body.clientHeight + 1;
+    const rows = $$('.cmain .list > .erow', el), more = $('.cmore', el), tot = more ? +more.dataset.n || rows.length : rows.length;
+    // With no room for even one row (large text, a small phone) a group shows its head and "And 2 more." A group that
+    // names everyone in it (deaths, babies, weddings) then needs no "more" line at all.
+    const named = !!$('.names', el);
+    const show = (n) => { rows.forEach((r, i) => r.classList.toggle('cut', i >= n)); if (more) { more.hidden = tot - n <= 0 || (n === 0 && named); more.textContent = 'And ' + (tot - n) + ' more.'; } };
+    let n = rows.length; show(n);
+    while (n > 0 && over()) show(--n);
+    CFITS.some((c) => { if (!over()) return true; el.classList.add(c); return false; });
+    if (over()) el.classList.add('over');
   }
   FX.deckFit = (root) => $$('.pcard:not(.flying)', root || document).forEach(fit);
   // One spring per axis, worked out frame by frame.

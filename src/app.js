@@ -380,12 +380,18 @@
   }
   // The town kept going while the app was closed. Every minute away counts, however short.
   // "Since you left" stays until you tap Done or have looked at it in Catch up and left again.
+  // "Since you left" set again: it has news not seen to the end yet, and a new stretch starts from its first card.
+  function setAway(from, to, hrs) {
+    const a = hrs >= 2 ? { from: from, to: to, hrs: hrs } : null;
+    if (!a || !V.away || V.away.from !== from) V.ccard = 0;
+    V.caught = false; V.away = a;
+  }
   function catchUp(done) {
     const T = ST.T, gap = S.lastReal ? Math.max(0, (Date.now() - S.lastReal) / 1000) : 0;
     const from = (V.away && V.away.from) || S.seen || now(), f0 = fails, t0 = Date.now();
     if (!V.away) V.awayRead = false;
     const mins = S.paused ? 0 : Math.min(gap / 60 * S.away, 1440 * 365 * 3);
-    const finish = () => { if (S.away !== 1 || S.paused || mins >= 1440 * 365 * 3 || S.clk == null) anchor(); const to = now(), hrs = Math.round((to.day - from.day) * 24 + to.hour - from.hour); V.away = hrs >= 2 ? { from: from, to: to, hrs: hrs } : null; S.lastReal = Date.now(); lastTick = Date.now(); unsaved = true; done(); };
+    const finish = () => { if (S.away !== 1 || S.paused || mins >= 1440 * 365 * 3 || S.clk == null) anchor(); const to = now(), hrs = Math.round((to.day - from.day) * 24 + to.hour - from.hour); setAway(from, to, hrs); S.lastReal = Date.now(); lastTick = Date.now(); unsaved = true; done(); };
     if (mins < 1440 * 40) { let left = mins; while (left > 0) { advance(Math.min(left, 1440 * 40)); if (fails !== f0) return; left -= 1440 * 40; } finish(); return; }
     point('Before a long catch-up');
     awake(true); V.busy = true; V.screen = 'founding'; V.feye = 'Catching up with ' + T.name; V.fline = 'The town kept going while you were away.'; V.fyear = ST.ymd(T.day).y; V.fpct = 0; draw(true);
@@ -769,7 +775,7 @@
       if (found) T.min = found.h * 60 + 1;
       anchor(); S.lastReal = Date.now(); lastTick = Date.now();
       const to = now(), hrs = Math.round((to.day - from.day) * 24 + to.hour - from.hour);
-      V.away = hrs >= 2 ? { from: from, to: to, hrs: hrs } : null; V.awayRead = false; tabEl.dataset.key = '';
+      setAway(from, to, hrs); V.awayRead = false; tabEl.dataset.key = '';
       // Left during the skip: leaving() saved nothing then (busy), so save and plan the alerts for the absence now.
       if (document.hidden) leaving(); else { saveSettings(); saveTown(); }
       const span = !big && !V.stop ? (years === 1 ? 'A year' : years + ' years') : UI.span(Math.max(1, hrs));
@@ -802,9 +808,9 @@
       V.busy = false; awake(false); unsaved = true;
       anchor(); S.lastReal = Date.now(); lastTick = Date.now();
       const to = now(), hrs = Math.round((to.day - from.day) * 24 + to.hour - from.hour);
-      V.away = hrs >= 2 ? { from: from, to: to, hrs: hrs } : null; V.awayRead = false; tabEl.dataset.key = '';
+      setAway(from, to, hrs); V.awayRead = false; tabEl.dataset.key = '';
       const e = W.skipBig(T, eid0, fol, to);
-      V.skipEnd = { i: e ? e.i : null, days: days, stopped: !!V.stop && T.day < end, hrs: hrs };
+      V.skipEnd = { i: e ? e.i : null, days: days, stopped: !!V.stop && T.day < end, hrs: hrs, n: e ? 0 : V.away ? UI.awayEvents(A).length : W.skipCount(T, eid0, to) };
       W.cache.clear();
       if (document.hidden) leaving(); else { saveSettings(); saveTown(); }
       if (V.screen === 'skipping') { draw(false); FX.skipAt(to.hour + to.min / 60, 1); haptic('confirm'); }

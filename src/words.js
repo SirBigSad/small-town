@@ -94,13 +94,14 @@
   };
 
   // ---------- Roger's face for a piece of news (E3) ----------
-  const POSE = { death: 'sad', funeral: 'sad', killing: 'sad', crash: 'sad', millaccident: 'sad', fire: 'sad', diagnosed: 'sad', birth: 'cheer', expecting: 'cheer', title: 'cheer', homecoming: 'cheer',
-    wedding: 'blush', engaged: 'blush', dating: 'blush', stayed: 'blush', vote: 'megaphone', seat: 'megaphone', mayor: 'megaphone', announce: 'megaphone', election: 'megaphone', budget: 'megaphone', cuts: 'megaphone' };
+  const POSE = { death: 'sad', funeral: 'sad', killing: 'sad', crash: 'sad', millaccident: 'sad', fire: 'sad', diagnosed: 'sad', breakup: 'sad', divorce: 'sad', separated: 'sad', birth: 'cheer', expecting: 'cheer', title: 'cheer', homecoming: 'cheer',
+    wedding: 'blush', engaged: 'blush', dating: 'blush', stayed: 'blush', reunited: 'blush', vote: 'megaphone', seat: 'megaphone', mayor: 'megaphone', announce: 'megaphone', election: 'megaphone', budget: 'megaphone', cuts: 'megaphone' };
   W.poseFor = (e) => {
     if (!e) return 'talk';
     if (POSE[e.k]) return POSE[e.k];
     const c = ST.cat(e);
-    return c === 'loss' ? 'sad' : c === 'trouble' ? 'squint' : c === 'love' ? 'blush' : c === 'town' && e.m >= 3 ? 'megaphone' : 'talk';
+    // Love news Roger does not know the mood of (a little moment can be a cold shoulder) gets his plain face, not a blush.
+    return c === 'loss' ? 'sad' : c === 'trouble' ? 'squint' : c === 'love' && e.k !== 'moment' ? 'blush' : c === 'town' && e.m >= 3 ? 'megaphone' : 'talk';
   };
 
   // ---------- Look at this next (E46) ----------
@@ -958,8 +959,8 @@
   // evs: the stories to tell, biggest first. follow: the ids of your people. Items, in order:
   // { key, kind ('one', 'births', 'deaths', 'weddings', 'moves', 'cases', 'small'), yours, e (the lead story), evs, head, names, pose }.
   // A story about one of your people is its own item, first. Two or more births, deaths, weddings, moves or police and
-  // court stories make one item each, a step above the biggest of them. Small moments (two or more) make one item, last.
-  // Everything else stays one item per story.
+  // court stories make one item each, a step above the biggest of them. Small moments (two or more) come last, oldest
+  // first, up to four to a card, each card saying which days it covers. Everything else stays one item per story.
   const GROUPK = { birth: 'births', death: 'deaths', wedding: 'weddings', arrived: 'moves', left: 'moves', arrest: 'cases', charged: 'cases', verdict: 'cases', jailed: 'cases', questioned: 'cases', confess: 'cases', cold: 'cases' };
   const GROUPPOSE = { births: 'cheer', deaths: 'sad', weddings: 'blush', moves: 'talk', cases: 'squint', small: 'talk' };
   // The kind of card a story goes on when there are two or more like it: small moments all go together, last.
@@ -970,7 +971,6 @@
     if (kind === 'deaths') return N + ' people died';
     if (kind === 'weddings') return N + ' weddings';
     if (kind === 'moves') return N + ' people coming and going';
-    if (kind === 'small') return N + ' little things';
     return N + ' police and court stories';
   };
   const groupNames = (kind, evs) => {
@@ -980,6 +980,22 @@
     if (kind === 'weddings') return ST.list(byDay.map((e) => { const a = P(e.w[0]), b = P(e.w[1]); return a && b ? mk(a.id, a.fn) + ' and ' + mk(b.id, b.fn) : a ? mk(a.id, a.fn) : 'a couple'; }).slice(0, 3)) + (byDay.length > 3 ? ', and more' : '');
     return '';
   };
+  // The little things, oldest first, four to a card: "Four little things, Saturday and Sunday". Within a week the days
+  // are named; over a longer stretch, the dates.
+  const SMALL = 4;
+  const smallCards = (list) => {
+    const evs = list.slice().sort((a, b) => a.d - b.d || a.h - b.h || a.i - b.i), wk = evs[evs.length - 1].d - evs[0].d < 7;
+    const dn = (d) => { const c = ST.ymd(d); return wk ? DAYN[c.dow] : ST.MON[c.m] + ' ' + c.d; };
+    const out = [];
+    for (let i = 0; i < evs.length; i += SMALL) {
+      const part = evs.slice(i, i + SMALL), d0 = part[0].d, d1 = part[part.length - 1].d;
+      const days = d0 === d1 ? dn(d0) : d1 - d0 === 1 ? dn(d0) + ' and ' + dn(d1) : dn(d0) + ' to ' + dn(d1);
+      out.push({ key: 'gsmall' + part[0].i, kind: 'small', yours: false, e: part[0], evs: part, days: days,
+        head: (part.length === 1 ? 'One little thing' : numw(part.length) + ' little things') + ', ' + days, names: '', pose: 'talk' });
+    }
+    return out;
+  };
+  const DAYN = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
   W.groupNews = (evs, follow) => {
     const fol = follow || [], list = (evs || []).filter((e) => e && !W.hushed(e));
     const yours = list.filter((e) => e.w.some((id) => fol.indexOf(id) >= 0));
@@ -991,6 +1007,7 @@
       const g = groupOf(e);
       if (!g || by[g].length < 2) { out.push({ key: 'e' + e.i, kind: 'one', yours: false, e: e, evs: [e], pose: W.poseFor(e) }); return; }
       if (put[g]) return; put[g] = 1;
+      if (g === 'small') { smallCards(by.small).forEach((x) => out.push(x)); return; }
       out.push({ key: 'g' + g, kind: g, yours: false, e: by[g][0], evs: by[g], head: groupHead(g, by[g].length), names: groupNames(g, by[g]), pose: GROUPPOSE[g] });
     });
     // Several stories in one card weigh a step more than their biggest one alone (the sort keeps the order otherwise).
@@ -1007,6 +1024,7 @@
     talk: ['Here’s one.', 'Next up.', 'This happened too.'],
     giggle: ['Ha!', 'You’ll like this.', 'Small towns, eh?']
   };
+  const SMALLSAY = ['Just the little things now.', 'Everyday stuff, but it adds up.', 'Nothing big here. Still worth a look.', 'The small stuff. I like the small stuff.'];
   W.catchSay = (item, k) => {
     if (!item) return { text: 'That’s everything. You’re all caught up.', pose: 'cheer' };
     const fol = (ST.T.follow || []), who = item.yours ? item.e.w.map(P).find((p) => p && fol.indexOf(p.id) >= 0) : null;
@@ -1016,7 +1034,7 @@
     if (item.kind === 'weddings') return { text: 'Wedding bells, more than once.', pose: 'blush' };
     if (item.kind === 'moves') return { text: 'People coming and going.', pose: 'talk' };
     if (item.kind === 'cases') return { text: 'Busy times for the police.', pose: 'squint' };
-    if (item.kind === 'small') return { text: 'And the little things. Small towns are made of them.', pose: 'talk' };
+    if (item.kind === 'small') { const l = SMALLSAY; return { text: l[Math.floor(ST.hash(item.e.i, k || 0, 37) * l.length) % l.length], pose: 'talk' }; }
     const l = CSAY[item.pose] || CSAY.talk;
     return { text: l[Math.floor(ST.hash(item.e.i, k || 0, 31) * l.length) % l.length], pose: item.pose };
   };
@@ -1036,13 +1054,24 @@
     }
     return best;
   };
+  // How many stories a skip had that can be told by now (all sizes): Roger counts them when nothing big happened.
+  // (app.js counts what Catch up will show instead, when the skip made a Since you left.)
+  W.skipCount = (T, from, now) => {
+    let n = 0;
+    for (let i = T.E.length - 1; i >= 0 && T.E[i].i > from; i--) { const x = T.E[i]; if (x.m >= 1 && ST.visible(x, now) && ST.printable(x) && !W.hushed(x) && !ST.dupe(x)) n++; }
+    return n;
+  };
   const gone = (days) => (days === 1 ? 'A day gone.' : days === 7 ? 'A week gone.' : cap(numw(days).toLowerCase()) + ' days gone.');
   // Roger while the days go by (asleep), and when he wakes: what the time was, then the biggest thing in it.
-  // end: { e (the event or null), days, stopped, hrs }.
+  // end: { e (the event or null), days, stopped, hrs, n (how many stories there were to tell) }.
   W.skipSay = (end, k) => {
     if (!end) return { text: k === 7 ? 'Wake me when the week is over.' : 'Wake me tomorrow.', pose: 'sleep' };
     const lead = end.stopped ? 'Stopped after ' + (ST.UI && ST.UI.span ? ST.UI.span(Math.max(1, end.hrs || 1)) : 'a while') + '.' : gone(end.days);
-    if (!end.e) return { text: lead + ' ' + (ST.hash(end.days, end.hrs || 0, 41) < 0.5 ? 'Nothing much happened.' : 'All quiet. Small towns are like that.'), pose: 'idle' };
+    if (!end.e) {
+      const n = end.n || 0, h = ST.hash(end.days, end.hrs || 0, 41) < 0.5;
+      if (!n) return { text: lead + ' ' + (h ? 'Not a thing happened. Not one.' : 'Nothing happened at all.'), pose: 'idle' };
+      return { text: lead + ' Nothing big, but ' + (n === 1 ? 'one little thing' : numw(n).toLowerCase() + ' little things') + ' happened.', pose: 'talk' };
+    }
     const t = W.historyLine(end.e) || W.headline(end.e);
     return { text: lead + ' ' + t, pose: W.poseFor(end.e) };
   };

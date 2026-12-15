@@ -8,7 +8,7 @@
     title: 'Catch up as cards, and time you can feel',
     items: [
       'Catch up opens on “Since you left”, as a stack of cards. Your people come first.',
-      'Babies, deaths, weddings, people coming and going, and police news each share one card.',
+      'Babies, deaths, weddings, people coming and going, and police news each share one card. Little things come four to a card.',
       'Swipe or tap Next to the “All caught up” card. “See as a list” is still there.',
       'Skip a day or a week from the clock: the date flips, the sun and moon go round, and Roger sleeps.',
       'When he wakes, Roger tells you the biggest thing that happened. Tap “See what happened”.',

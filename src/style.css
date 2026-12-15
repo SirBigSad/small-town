@@ -898,6 +898,8 @@ body:has(#tabbar.gone) #toasts { bottom: calc(var(--safe-b) + 96px); }
 /* Narrow phones: keep the frog's bubble and its button inside the screen. */
 .frogline .bub { min-width: 0; }
 .frogline .bub .sugg .btn { max-width: 100%; }
+/* Larger text: a long suggestion wraps inside Roger's bubble instead of running out of it */
+.frogline .bub .sugg .btn.primary { height: auto; min-height: 44px; padding-top: 6px; padding-bottom: 6px; white-space: normal; text-align: left; line-height: 20px; }
 @media (max-width: 380px) {
   .frogline .fr { width: 60px; margin-left: -8px; }
   .frogline .bub { padding: var(--s-3); }
@@ -1693,10 +1695,12 @@ body.lefty .dctrl { flex-direction: row-reverse; }
 .eyelock svg { display: inline-block; vertical-align: -2px; margin-right: 2px; }
 
 /* ===================== Catch up as cards (stage 4A, E12 and E43): the deck's cards, one per piece of news ===================== */
-#screen.s-catch > .cdeck { width: 100%; max-width: 600px; align-self: center; display: flex; flex-direction: column; }
-.cdeck .stack { flex: none; height: clamp(300px, calc(100dvh - 430px), 480px); margin: var(--s-1) 0 var(--s-3); }
-/* Roger stands behind the buttons: only his head and shoulders show */
-.cdeck .dsay { padding: 0; clip-path: inset(-100vh -100vw 0 -100vw); }
+/* The deck takes the screen's free height: the cards grow into it, Roger and the buttons stay at the bottom */
+#screen.s-catch > .cdeck { width: 100%; max-width: 600px; align-self: center; display: flex; flex-direction: column; flex: 1 0 auto; }
+.cdeck .stack { flex: 1 1 auto; height: auto; min-height: 250px; max-height: 620px; margin: var(--s-1) 0 var(--s-3); }
+/* Roger beside his line: head and shoulders, whole */
+.cdeck .dsay { padding: 0; align-items: flex-end; }
+.cdeck .dsay .dfrog { margin-bottom: 0; }
 .s-catch .seg.five button { flex: 1 1 auto; padding: 0 6px; text-overflow: clip; }
 .s-catch .seg.five button:first-of-type { flex: 0 0 auto; padding: 0 10px; }
 @media (max-width: 380px) { .s-catch .seg.five button { font-size: 13px; padding: 0 4px; } .s-catch .seg.five button:first-of-type { padding: 0 8px; } }
@@ -1706,8 +1710,26 @@ body.lefty .dctrl { flex-direction: row-reverse; }
 .cdeck .dctrl { padding: var(--s-3) 0 var(--s-1); }
 .cdeck .dctrl .round.spacer { visibility: hidden; }
 .cdeck .dctrl .btn { min-width: 150px; justify-content: center; }
-.cdeck > p.center { margin-top: var(--s-1); text-align: center; }
+.cdeck > p.center, #screen.s-catch > p.center { margin-top: var(--s-1); text-align: center; }
+body.lefty .cdeck .dctrl { flex-direction: row; }
+/* a card's middle sits in its free space; rows cut to fit say how many more */
+.ccard .cmain { margin: auto 0; display: flex; flex-direction: column; }
+.ccard .cmain > * { flex: none; }
+.ccard .erow.cut { display: none; }
+.ccard .cmore { margin-top: var(--s-2); color: var(--ink-2); font-weight: 600; }
+.ccard.cf1 .led p { -webkit-line-clamp: 1; }
+.ccard.cf2 .led { display: none; }
+.ccard.cfin.cf1 .bigtick { display: none; }
+.ccard.cfin.cf1 h2 { margin-top: 0; }
+.ccard.cf3 .ctext, .ccard.cf3 .names { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.ccard.cone.cf4 .who { display: none; }
+.ccard.cf5 .ctext, .ccard.cf5 .names { -webkit-line-clamp: 1; }
+/* Since you left on Today: See all and Done are two links */
+.card.away .acts { display: inline-flex; align-items: center; gap: var(--s-5); }
 .ccard { padding: var(--s-5); }
+/* A card at rest is not its own layer: as one, its shadow was drawn as a hard-edged dark panel behind Roger's line */
+.cdeck .pcard { will-change: auto; }
+.cdeck .pcard.lift, .cdeck .pcard.flying { will-change: transform; }
 .ccard .meta-line { display: flex; flex-wrap: wrap; gap: var(--s-2); align-items: center; }
 .ccard .meta-line .cnum { margin-left: auto; }
 .ccard h2 { margin-top: var(--s-3); font: 700 26px/32px var(--f-display); letter-spacing: -0.01em; overflow-wrap: anywhere; }
@@ -1716,13 +1738,12 @@ body.lefty .dctrl { flex-direction: row-reverse; }
 .ccard .who { margin-top: var(--s-4); display: flex; gap: var(--s-2); flex-wrap: wrap; }
 .ccard .list { margin-top: var(--s-3); }
 .ccard .list .erow { padding: var(--s-2) 0; }
-.ccard .list + .t-small { margin-top: var(--s-2); }
 .ccard .foot { display: flex; align-items: center; justify-content: space-between; gap: var(--s-3); }
 .ccard.over .pc-body::after { content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 56px; pointer-events: none; background: linear-gradient(180deg, transparent, #0a1a13); }
 .tag.yours { color: var(--gold); background: rgba(231, 196, 127, .12); }
 /* the finish line */
 .ccard.cfin { cursor: default; }
-.ccard.cfin .pc-body { align-items: center; justify-content: center; text-align: center; }
+.ccard.cfin .pc-body { align-items: center; justify-content: safe center; text-align: center; }
 .ccard.cfin .bigtick { width: 76px; height: 76px; border-radius: 50%; display: grid; place-items: center; color: #10261a; background: var(--frog); box-shadow: 0 0 0 8px rgba(146, 218, 110, .14), 0 12px 30px -8px rgba(146, 218, 110, .55); }
 .ccard.cfin .bigtick svg { width: 40px; height: 40px; stroke-width: 2.6; }
 .ccard.cfin h2 { margin-top: var(--s-5); }
@@ -1737,6 +1758,15 @@ body.lefty .dctrl { flex-direction: row-reverse; }
   .ccard.cfin h2 { margin-top: var(--s-3); }
   .ccard.cfin .cfacts { margin-top: var(--s-3); }
 }
+/* the smallest phones: the finish line's tick and buttons shrink so all three buttons show */
+@media (max-height: 680px) {
+  .ccard.cfin .bigtick { width: 44px; height: 44px; box-shadow: 0 0 0 5px rgba(146, 218, 110, .14); }
+  .ccard.cfin .bigtick svg { width: 24px; height: 24px; }
+  .ccard.cfin h2 { margin-top: var(--s-2); }
+  .ccard.cfin .ctext { margin-top: var(--s-1); font-size: 15px; line-height: 21px; }
+  .ccard.cfin .cfacts { margin-top: var(--s-2); gap: 6px; }
+  .ccard.cfin .cfacts .btn { height: 38px; }
+}
 
 /* ===================== Skipping ahead a day or a week (stage 4B, E40): the date flips, a sun and a moon cross,
    Roger sleeps, then wakes and says what happened ===================== */
@@ -1747,7 +1777,7 @@ body.lefty .dctrl { flex-direction: row-reverse; }
 .askip > .head { display: flex; align-items: center; justify-content: center; }
 .askip > .head .htext { flex: 1; }
 .askip > .head .eye { color: var(--gold); font: 600 14px/20px var(--f-ui); }
-.sunmoon { position: relative; width: 100%; max-width: 320px; height: 132px; align-self: center; overflow: hidden; }
+.sunmoon { position: relative; width: 100%; max-width: 320px; height: 132px; align-self: center; clip-path: inset(-120px -100vw 0 -100vw); }
 .sunmoon .dial { position: absolute; left: 50%; top: 18px; width: 228px; height: 228px; margin-left: -114px; border-radius: 50%; border: 1px dashed rgba(231, 196, 127, .16); will-change: transform; }
 .sunmoon .sun, .sunmoon .moon { position: absolute; left: 50%; width: 34px; height: 34px; margin: -17px 0 0 -17px; border-radius: 50%; }
 .sunmoon .sun { top: 0; background: radial-gradient(circle at 40% 40%, #ffe7a8, #f2c25a 60%, #d99a32); box-shadow: 0 0 22px 6px rgba(242, 194, 90, .35), 0 0 70px 20px rgba(242, 194, 90, .12); }
@@ -1762,7 +1792,8 @@ body.lefty .dctrl { flex-direction: row-reverse; }
 .askip .prog { width: 100%; max-width: 280px; align-self: center; margin-top: var(--s-3); }
 .askip .prog i { transition: none; }
 .askip .arrive-roger { margin-top: var(--s-4); }
-.askip .arrive-said { max-width: 300px; }
+.askip .arrive-said { max-width: 300px; z-index: 2; }
+.askip .arrive-roger .rhi { position: relative; z-index: 1; }
 .askip > .btn.ghost { align-self: center; width: auto; min-width: 180px; margin-top: var(--s-2); }
 .askip .skipcard { text-align: left; margin-top: var(--s-2); }
 .askip .skipcard .who { margin-top: var(--s-3); }
@@ -1772,6 +1803,35 @@ body.lefty .dctrl { flex-direction: row-reverse; }
 .askip > .head .htext { display: flex; justify-content: center; }
 .askip .skipcard .meta-line { display: flex; flex-wrap: wrap; gap: var(--s-2); align-items: center; }
 .askip .skipcard h2 { margin-top: var(--s-2); }
+/* Awake (the end card): a smaller dial and date, Roger small beside his line, so the story and its buttons fit on screen */
+.askip.woke { padding-top: 0; gap: var(--s-2); }
+.askip.woke .sunmoon { height: 70px; }
+.askip.woke .sunmoon .dial { top: 12px; width: 130px; height: 130px; margin-left: -65px; }
+.askip.woke .sunmoon .sun, .askip.woke .sunmoon .moon { width: 24px; height: 24px; margin: -12px 0 0 -12px; }
+.askip.woke .fdate { flex-direction: row; justify-content: center; gap: var(--s-3); margin-top: 0; }
+.askip.woke .fdate .ftile { width: 60px; box-shadow: 0 6px 18px rgba(0, 0, 0, .4); }
+.askip.woke .fdate .ftile .mo { padding: 2px 0; font-size: 11px; line-height: 14px; }
+.askip.woke .fdate .ftile .dd { padding: 0 0 2px; font-size: 28px; line-height: 34px; }
+.arrive-roger.side { flex-direction: row-reverse; justify-content: center; align-items: center; gap: var(--s-3); margin-top: var(--s-2); }
+.arrive-roger.side .arrive-said { text-align: left; max-width: none; flex: 0 1 auto; }
+.arrive-roger.side .arrive-said::after { left: -5px; top: 50%; bottom: auto; margin: -6px 0 0; }
+.arrive-roger.side .rhi { flex: none; }
+.askip.woke .skipcard { margin-top: var(--s-1); }
+.askip .actions .skrow { display: flex; gap: var(--s-2); }
+.askip .actions .skrow .btn { flex: 1 1 0; min-width: 0; padding: 0 var(--s-2); white-space: nowrap; }
+@media (max-width: 370px) { .askip .actions .skrow .btn { font-size: 14px; } }
+@media (max-height: 700px) {
+  .askip.woke { gap: 6px; }
+  .askip.woke .sunmoon { height: 50px; }
+  .askip.woke .sunmoon .dial { top: 10px; width: 100px; height: 100px; margin-left: -50px; }
+  .askip.woke .sunmoon .sun, .askip.woke .sunmoon .moon { width: 20px; height: 20px; margin: -10px 0 0 -10px; }
+  .askip.woke .skipcard { padding: var(--s-3) var(--s-4); }
+  .askip.woke .skipcard h2 { font-size: 20px; line-height: 26px; }
+  .askip.woke .skipcard .who { margin-top: var(--s-2); }
+  .askip.woke .arrive-roger.side { margin-top: 0; }
+  .askip.woke .actions { margin-top: 0; gap: 6px; }
+  .askip.woke .actions .btn { height: 46px; }
+}
 /* A short phone (360x640): the dial, the date and the gaps shrink so Stop here stays on screen */
 @media (max-height: 700px) {
   .askip { padding-top: 0; gap: var(--s-2); }

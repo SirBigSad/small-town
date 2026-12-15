@@ -904,6 +904,9 @@ ST.GUIDE.forEach((c, i) => draw('guide ' + c[0], () => UI.guide(A), () => { V.ar
   for (let i = 1; i < items.length; i++) if (items[i].yours && !items[i - 1].yours) { bad('your people are not first in Catch up', items[i].key); break; }
   items.forEach((x) => { if (x.yours && !x.e.w.some((id) => fol.indexOf(id) >= 0)) bad('a card is marked yours but is not', x.key); if (x.kind !== 'one' && (!x.head || BAD.test(x.head) || BAD.test(W.plainNames(x.names || '')))) bad('a group card head', x.head); });
   const keys = {}; items.forEach((x) => { if (keys[x.key]) bad('two Catch up cards share a key', x.key); keys[x.key] = 1; });
+  // The little things come four to a card at most, each card naming its days; sad love news never gets a blush.
+  items.forEach((x) => { if (x.kind === 'small' && (x.evs.length > 4 || !x.days || x.head.indexOf(x.days) < 0)) bad('a card of little things', x.head + ' (' + x.evs.length + ')'); });
+  T.E.filter((e) => ['divorce', 'breakup', 'separated'].indexOf(e.k) >= 0).slice(-5).forEach((e) => { const s = W.catchSay({ kind: 'one', e: e, evs: [e], pose: W.poseFor(e) }, 0); if (W.poseFor(e) === 'blush' || /love/i.test(s.text)) bad('Roger cheers at a ' + e.k, s.text); });
   items.slice(0, 40).forEach((x, k) => { const s = W.catchSay(x, k); if (!s.text || BAD.test(s.text) || !s.pose) bad('Roger has nothing to say over a card', x.key); });
   if (!/caught up/.test(W.catchSay(null).text)) bad('Roger does not say all caught up at the end', W.catchSay(null).text);
   // Cards and list, in every range, away or not, at the start, in the middle and on the finish line.
@@ -918,7 +921,7 @@ ST.GUIDE.forEach((c, i) => draw('guide ' + c[0], () => UI.guide(A), () => { V.ar
       if ((h0.match(/class="pcard ccard/g) || []).length > 3) bad('Catch up keeps more than three cards in the page', r);
       if (h0.indexOf('data-act="ccard" data-arg="list"') < 0) bad('Catch up cards have no See as a list', r);
       if (N && h0.indexOf('data-k="0"') < 0) bad('the first card is not on top', r);
-      V.ccard = N; const he = UI.catch(A); if (he.indexOf('All caught up') < 0 || he.indexOf('data-act="pr2" data-arg="week"') < 0) bad('the last card is not All caught up with the full paper', r);
+      V.ccard = N; const he = UI.catch(A); if (he.indexOf('All caught up') < 0 || he.indexOf('data-act="pr2" data-arg="week"') < 0) bad('the last card is not All caught up with all the news', r);
       if (c.all.length > c.items.length && he.indexOf('See the rest') < 0) bad('the finish line does not offer the rest', r);
       if (r === 'visit' && aw && h0.indexOf('Since you left (' + c.evs.length + ')') < 0) bad('Catch up does not say Since you left (n)', c.evs.length);
       S.clist = true; draw('catch list ' + r + ' ' + i, () => UI.catch(A));
@@ -947,10 +950,12 @@ ST.GUIDE.forEach((c, i) => draw('guide ' + c[0], () => UI.guide(A), () => { V.ar
   ['id="sdial"', 'id="sdate"', 'id="sbar"', 'data-act="stopskip"', 'data-frog="skip"', 'data-pose="sleep"', 'Wake me when the week is over', 'data-act="ghelp"'].forEach((x) => { if (h.indexOf(x) < 0) bad('the skipping screen is missing', x); });
   V.skip.days = 1; if (UI.skipping(A).indexOf('Wake me tomorrow') < 0) bad('Roger does not sleep through a day', '');
   V.busy = false; V.skip.days = 7;
-  [{ i: big ? big.i : null, days: 7, stopped: false, hrs: 168 }, { i: null, days: 7, stopped: false, hrs: 168 }, { i: null, days: 1, stopped: false, hrs: 24 }, { i: big ? big.i : null, days: 7, stopped: true, hrs: 70 }].forEach((x, k) => {
+  // Nothing big but plenty small: Roger counts the little things rather than calling it quiet.
+  const lit = W.skipSay({ e: null, days: 7, hrs: 168, n: 14 }).text; if (!/14 little things/.test(lit) || /quiet|Small towns/.test(lit)) bad('Roger calls a week of little things quiet', lit);
+  [{ i: big ? big.i : null, days: 7, stopped: false, hrs: 168 }, { i: null, days: 7, stopped: false, hrs: 168, n: 9 }, { i: null, days: 1, stopped: false, hrs: 24 }, { i: big ? big.i : null, days: 7, stopped: true, hrs: 70 }].forEach((x, k) => {
     V.skipEnd = x; V.skip.days = x.days; V.away = k === 0 ? { from: { day: n0.day - 7, hour: 9 }, to: n0, hrs: 168 } : null;
     draw('skipped ' + k, () => UI.skipping(A)); h = UI.skipping(A);
-    const say = W.skipSay({ e: x.i != null ? T.ei[x.i] : null, days: x.days, stopped: x.stopped, hrs: x.hrs });
+    const say = W.skipSay({ e: x.i != null ? T.ei[x.i] : null, days: x.days, stopped: x.stopped, hrs: x.hrs, n: x.n });
     if (h.indexOf(LOOK_esc(say.text)) < 0) bad('the end card does not show Roger\'s line', say.text);
     if (!/^(A week gone\.|A day gone\.|Stopped after )/.test(say.text)) bad('Roger does not say how long it was', say.text);
     if (x.i != null && (h.indexOf('data-act="skipsee"') < 0 || say.pose === 'sleep')) bad('the end card cannot open what happened', k);

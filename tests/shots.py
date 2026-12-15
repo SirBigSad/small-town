@@ -214,6 +214,20 @@ try:
         act('wheel', 'town'); pg.evaluate("() => { ST.APP.S.calm = true; ST.APP.V.away = null; }"); act('skipd', 1)
         pg.wait_for_function("!ST.APP.V.busy", timeout=60000); shot('skip-day-end-calm')
         pg.evaluate("() => { ST.APP.S.calm = false; }"); act('wheel', 'town'); pg.evaluate("() => { ST.APP.V.away = null; }")
+        # The busiest screens again in Less motion with the left hand, then with Larger text: Catch up cards (a single
+        # story and a group), the deck, the skipping screen while it runs and at its end, Today and the Ledger.
+        act('calmset'); act('lefty')
+        act('wheel', 'catch'); act('range', 'month'); shot('catch-calm-lefty')
+        g = pg.evaluate("() => ST.UI.catchItems(ST.APP).items.findIndex((x) => x.kind !== 'one')")
+        if g >= 0: pg.evaluate("(g) => { ST.APP.V.ccard = g; ST.APP.redraw(); }", g); shot('catch-group-calm-lefty')
+        act('wheel', 'town'); act('meet', 'all'); shot('deck-calm-lefty'); act('wheel', 'town')
+        act('skipd', 7); pg.wait_for_timeout(700); shot('skip-running-calm-lefty')
+        pg.wait_for_function("!ST.APP.V.busy", timeout=60000); shot('skip-end-calm-lefty')
+        act('wheel', 'town'); act('calmset'); act('lefty'); pg.evaluate("() => { ST.APP.V.away = null; }")
+        act('textsize', 1.3); act('wheel', 'town'); shot('today-text-larger')
+        act('meet', 'all'); shot('deck-text-larger'); act('wheel', 'town')
+        act('wheel', 'catch'); act('range', 'month'); shot('catch-text-larger'); act('wheel', 'town')
+        act('pr2', 'week'); shot('ledger-text-larger'); act('textsize', 0); act('wheel', 'town')
         plan = pg.evaluate("() => { ST.APP.S.away = 30; ST.T.follow = ST.T.live.slice(0, 90); document.dispatchEvent(new Event('pagehide')); window.dispatchEvent(new Event('pagehide')); const before = ST.T.day + ':' + ST.T.E.length; const j = JSON.parse(window.Native.planned || '[]'); return { n: j.length, first: j[0] || null, same: before }; }")
         print('alerts planned', plan)
         # reload: the town comes back from storage
