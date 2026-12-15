@@ -786,9 +786,9 @@ ST.GUIDE.forEach((c, i) => draw('guide ' + c[0], () => UI.guide(A), () => { V.ar
   // A week of news with two or more births shows them once, merged.
   { let found = false;
     const bd = T.E.filter((e) => e.k === 'birth').map((e) => e.d);
-    for (let back = 0; back < 365 * 40 && !found; back++) { if (!bd.some((d) => d <= T.day - back && d >= T.day - back - 6)) continue; const evs = ST.news(T.day - back - 6, T.day - back, n0, 1); const b = evs.slice(1).filter((e) => e.k === 'birth'); if (b.length < 2) continue; found = true;
+    for (let back = 0; back < 365 * 40 && !found; back++) { if (!bd.some((d) => d <= T.day - back && d >= T.day - back - 6)) continue; const evs = ST.news(T.day - back - 6, T.day - back, { day: T.day - back, hour: n0.hour, min: n0.min }, 1); const li = ST.W.pickLead(evs), b = evs.filter((e, i) => i !== li && e.k === 'birth'); if (b.length < 2) continue; found = true;
       const T0 = T.day; T.day = T0 - back; const n1 = now(); const keepNow = A.now; A.now = () => n1; V.pr = 'week'; V.nseg = 'ledger'; W.cache.clear(); const ph = UI.paper(A); A.now = keepNow; T.day = T0; W.cache.clear();
-      if ((ph.match(/ babies in /g) || []).length !== 1) bad('a week with ' + b.length + ' births does not merge them in In brief', ''); }
+      if ((ph.match(/ babies in /g) || []).length !== 1) bad('a week with ' + b.length + ' births does not merge them in In brief', evs.map((e) => e.k + e.m + ':' + e.w.length).join(' ') + ' lead ' + li + ' ' + (ph.match(/<h2>[^<]*/) || [''])[0]); }
     if (!found) console.log('note: no week with two births to test'); }
   // The Ledger's lead: a short headline, and its body does not begin with it.
   ['day', 'week', 'year'].forEach((r) => { V.nseg = 'ledger'; V.pr = r; const ph = UI.paper(A), m = ph.match(/<h2>([^<]*)<\/h2><p class="lead-body dropcap">([^<]*)/); if (m && m[2].trim().indexOf(m[1]) === 0) bad('the lead repeats its headline', m[1]); });
@@ -967,6 +967,94 @@ ST.GUIDE.forEach((c, i) => draw('guide ' + c[0], () => UI.guide(A), () => { V.ar
   Object.keys(dice).forEach((k) => { ST[k] = dice[k]; });
   if (rolled.length) bad('the skipping screen rolled the town dice', rolled.slice(0, 3).join(', '));
   if (ST.pack() !== before5) bad('the skipping screen changed the town', '');
+}
+// Realism S0-B: the real years, money in its year's dollars, headlines for every big kind, the Ledger's lead by weight,
+// and honest talk, quotes and diaries. Display only: the dice may not roll. Talk can mark who has talked (as listening in
+// does in the app), so this block runs last.
+{
+  const W = ST.W, n0 = now(), bad = (what, t) => { fails++; console.log('FAIL ' + what + ': ' + String(t).slice(0, 200)); };
+  W.use(A); W.cache.clear(); V.screen = null; V.more = null;
+  const dice = { rnd: ST.rnd, ri: ST.ri, pick: ST.pick, ch: ST.ch }, rolled = [];
+  Object.keys(dice).forEach((k) => { ST[k] = () => { rolled.push(k); throw new Error('rolled ' + k); }; });
+  const day = (y, m, d) => ST.dnum(y, m || 5, d || 1);
+  // R46: 10,000 sim dollars in 1970 read $2,970; today they read ST.cash(10000, today); a dime in 1966 is never "$0".
+  if (ST.cash(10000, day(1970)) !== '$2,970') bad('10,000 in 1970 is not $2,970', ST.cash(10000, day(1970)));
+  if (ST.cash(0.4, day(1966)) !== '$0.10') bad('coffee in 1966 is not $0.10', ST.cash(0.4, day(1966)));
+  if (ST.cents(0.4, day(1966)) !== 'a dime') bad('coffee in 1966 is not a dime', ST.cents(0.4, day(1966)));
+  { const thief = live.find((p) => ST.age(p, T.day) > 20), shop = T.L.find((l) => l.biz && !l.biz.pub);
+    const old = { i: -5, k: 'theft', w: [thief.id], d: day(1970), h: 12, m: 2, p: shop.i, x: { amt: 10000 }, c: [] }, nw = Object.assign({}, old, { d: T.day });
+    if (ST.text(old).indexOf('$2,970') < 0) bad('a 1970 theft of 10,000 does not show $2,970', ST.text(old));
+    if (ST.text(nw).indexOf(ST.cash(10000, T.day)) < 0) bad('a theft today does not show today’s dollars', ST.text(nw)); }
+  // No money on any screen is left as a raw "$" + number outside ST.cash: grep the display files.
+  ['view', 'view2', 'words', 'screens', 'screens2', 'ui-today', 'ui-people', 'ui-map', 'ui-news', 'ui-town', 'arrive'].forEach((f) => {
+    const src = require('fs').readFileSync(require('path').join(__dirname, '../src/' + f + '.js'), 'utf8');
+    if (/\$' \+ (ST\.)?num\(|'−\$'/.test(src)) bad('money not shown through ST.cash in', f);
+  });
+  // "in today's dollars": the town's money over the years, and the town hall's last year.
+  { V.chart = 'bank'; const yc = UI.yearChart(A); V.chart = null;
+    if ((T.bud.hist || []).length >= 2 && yc.indexOf('in today’s dollars') < 0) bad('the town bank chart does not say what it is in today’s dollars', yc.replace(/<[^>]*>/g, ' ').slice(-200));
+    const hall = T.L.find((l) => l.k === 'hall'); V.arg = hall.i; const hp = UI.place(A);
+    if (Math.abs(T.bud.net) >= 100 && hp.indexOf('in today’s dollars') < 0) bad('the town hall does not say last year in today’s dollars', ''); V.arg = null; }
+  // R67: the table is pure and reads like the real years.
+  { const w = ST.WY(1981); if (w.econ !== -1 || w.draft !== 0 || ST.WY(1969).lot !== 1 || ST.WY(1970).px !== 0.297 || ST.WY(1966).shame.divorce !== 2 || ST.WY(2020).plague == null || ST.WY(1969).days.length !== 1 || ST.WY(2040).px <= ST.WY(2026).px) bad('the table of real years is wrong', JSON.stringify(w).slice(0, 120));
+    if (ST.WY(1981) !== w) bad('the table of real years is not kept per year', ''); }
+  // I41: every big kind (m 3 and up) in the test town has a headline that is not its first sentence.
+  { const seen = {}; let n = 0;
+    T.E.forEach((e) => { if (e.m < 3 || seen[e.k] || !ST.printable(e)) return; seen[e.k] = 1; n++;
+      const h = W.headline(e), first = (W.sentences(ST.text(e))[0] || '').trim().replace(/\.$/, '');
+      if (!h || h === first) bad('the headline of ' + e.k + ' is just its first sentence', h);
+      if (BAD.test(h) || /(?<![JS]r)\.$/.test(h)) bad('headline of ' + e.k, h); });
+    if (n < 20) bad('too few big kinds in the test town to judge headlines', n); }
+  // I41: the lead is the bigger story, not simply the first in the list.
+  { const small = T.E.find((e) => e.m === 2 && e.w.length === 1), big = T.E.find((e) => e.m >= 4);
+    if (small && big && W.pickLead([small, big]) !== 1) bad('the lead is not the bigger story', small.k + ' over ' + big.k);
+    if (!small || !big) bad('no stories to choose a lead from', ''); }
+  // I38: price talk only in a year prices went up by more than 4%.
+  { if (!ST.pricesUp(1979) || ST.pricesUp(1998) || ST.pricesUp(2027)) bad('prices go up in the wrong years', [ST.pricesUp(1979), ST.pricesUp(1998), ST.pricesUp(2027)].join());
+    const talks = (up) => { const keep = ST.pricesUp; if (up) ST.pricesUp = () => true; let hits = 0, n = 0;
+      for (let k = 0; k < 90; k++) { const d = T.day - k, nw = { day: d, hour: 10, min: 0 }, sn = ST.snapshot(nw), at = {};
+        T.live.forEach((id) => { const w = sn.where[id]; if (w && w.pl >= 0 && T.L[w.pl].k === 'grocery' && ST.age(P(id), d) >= 16) (at[w.pl] = at[w.pl] || []).push(id); });
+        Object.keys(at).forEach((pl) => { const ids = at[pl]; for (let i = 0; i + 1 < ids.length && i < 8; i++) { n++; const c = ST.talk(P(ids[i]), P(ids[i + 1]), nw, 0); if (c.lines.some((l) => /^Prices are up again/.test(l.t))) hits++; } }); }
+      ST.pricesUp = keep; return [hits, n]; };
+    const off = talks(false), on = talks(true);
+    if (off[0]) bad('people grumble about prices in a year they barely rose', off.join(' of '));
+    if (!on[0]) bad('nobody grumbles about prices even in a year they rose (' + on[1] + ' talks at the grocery)', on.join(' of ')); }
+  // I24: over sampled pairs, nobody tells their own news as gossip in the third person.
+  { let news = 0;
+    for (let k = 0; k < 40; k++) { const d = T.day - k * 3, nw = { day: d, hour: 12, min: 0 };
+      for (let i = 0; i + 1 < Math.min(T.live.length, 200); i += 2) { const a = P(T.live[i]), b = P(T.live[i + 1]); if (ST.age(a, d) < 14 || ST.age(b, d) < 14) continue; const c = ST.talk(a, b, nw, 0);
+        if (c.topic === 'The news') { news++; const e = T.ei[c.ev]; if (e && e.w.indexOf(a.id) >= 0) bad('someone tells their own news as gossip', ST.full(a) + ': ' + c.lines[0].t); } } }
+    if (!news) bad('no news told in 40 days of talk', 0); }
+  // I25: the mill truck only while there is a mill; "Forty years" only after 35 or more at work; a place set only for
+  // someone who lived under the same roof.
+  { const T0 = T.day, kids = live.filter((p) => ST.age(p, T0) >= 5 && ST.age(p, T0) < 13), olds = live.filter((p) => p.st === 'retired' && !p.ill);
+    const mc = T.flags.millClosed; let truck = 0, years = 0;
+    for (let k = 0; k < 12; k++) { T.day = T0 + k * 8;
+      T.flags.millClosed = 1; kids.forEach((p) => { if (/mill truck/.test(ST.quote(p))) bad('a child dreams of the mill truck with the mill closed', ST.full(p)); });
+      T.flags.millClosed = mc; kids.forEach((p) => { if (/mill truck/.test(ST.quote(p))) truck++; });
+      olds.forEach((p) => { const q = ST.quote(p), y = ST.workYears(p); if (/Forty years/.test(q)) { years++; if (y < 35) bad('"Forty years" from someone who worked ' + y, ST.full(p)); } const m = q.match(/^(\d+) years of getting up/); if (m) { years++; if (+m[1] !== y) bad('the years at work are wrong for ' + ST.full(p), q + ' / ' + y); } });
+      live.forEach((p) => { if (p.grief > 60) { const q = ST.quote(p), m = q.match(/set a place for (\w+)/); if (m) { const e = T.ei[p.why.grief], d = e ? P(e.w[0]) : null; if (!d || !(d.hh0 === p.hh || d.hh === p.hh || d.id === p.wid || d.id === p.sp)) bad('a place set for someone who never lived there', ST.full(p) + ': ' + q); } } }); }
+    T.day = T0; T.flags.millClosed = mc;
+    if (!mc && !truck) console.log('note: no child said the mill-truck line in 12 tries');
+    if (!years) bad('no retired person talks about the years at work', olds.length); }
+  // Elders remember what coffee cost.
+  { let n = 0; const oldies = live.filter((p) => ST.age(p, T.day) > 70);
+    for (let k = 0; k < 30 && !n; k++) for (let i = 0; i < oldies.length && !n; i++) { const c = ST.talk(oldies[i], live[(i * 7 + k) % live.length], { day: T.day - k, hour: 15, min: 0 }, 0); if (c.lines.some((l) => /^Coffee was .* when I was twenty\./.test(l.t))) n++; }
+    if (oldies.length && !n) bad('no old-timer remembers what coffee cost', oldies.length); }
+  // I26: a parent's diary on the day a rumor about their own child is on their mind does not believe it.
+  { const r = (T.R || []).find((x) => !x.dead && x.v && x.v[0] && x.v[0].w.length && P(x.v[0].w[0]) && P(x.v[0].w[0]).pa.some((id) => id >= 0 && P(id) && ST.here(P(id))));
+    if (!r) bad('no rumor about anyone with a parent in town', (T.R || []).length);
+    else {
+      const kid0 = P(r.v[0].w[0]), par = P(kid0.pa.find((id) => id >= 0 && P(id) && ST.here(P(id)))), had = r.kn[par.id], hadKn = (par.kn || []).slice();
+      if (r.kn[par.id] == null) { r.kn[par.id] = 0; par.kn = (par.kn || []).concat([r.i]); }
+      const txt = ST.rumorText(r, r.kn[par.id]).replace(/^The /, 'the ');
+      let found = 0;
+      for (let d = T.day; d > T.day - 400 && !found; d--) { const ds = ST.diary(par, d, { day: d, hour: 23, min: 0 }); const l = ds.find((x) => x.t.indexOf(txt) >= 0); if (l) { found++; if (!/It isn’t true\.|I don’t believe a word of it\./.test(l.t)) bad('a parent believes the rumor about their own child', l.t); } }
+      if (!found) bad('the parent never wrote about the rumor in 400 days', ST.full(par));
+      if (had == null) { delete r.kn[par.id]; par.kn = hadKn; }
+    } }
+  Object.keys(dice).forEach((k) => { ST[k] = dice[k]; });
+  if (rolled.length) bad('the S0-B words rolled the town dice', rolled.slice(0, 3).join(', '));
 }
 console.log(drawn + ' screens drawn.');
 if (fails) { console.log(fails + ' problems'); process.exit(1); }

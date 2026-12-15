@@ -139,5 +139,56 @@
   // Where a circle meets, if this person's circle is meeting right now.
   ST.meetAt = (p, c, hour) => { const T = ST.T; if (!p.g || !T.G) return null; for (let i = 0; i < p.g.length; i++) { const g = T.G[p.g[i]]; if (g && !g.gone && X.meets(g, c, hour)) { const pl = X.gplace(g); if (pl >= 0) return { pl: pl, act: D.GROUPS[g.k].act, g: g.i }; } } return null; };
 
+  // ---------- the real years (R67) ----------
+  // ST.WY(year): the row of D.ERA for that year. Numbers between two anchor rows are drawn on a straight line; before a
+  // column's first row it takes that row, after its last row it holds it, except prices, which keep rising 2.5% a year.
+  // Pure (no dice, nothing saved), kept per whole year. Nested words: WY.shame.divorce; WY.tech.tv and WY.tv are the same.
+  const WYM = {};
+  const COLS = (() => { const c = {}; D.ERA.forEach(([, r]) => { for (const k in r) if (typeof r[k] === 'number') (c[k] = c[k] || []).push(r); }); return c; })();
+  const lerp = (k, y) => {
+    const rows = D.ERA.filter(([, r]) => typeof r[k] === 'number');
+    if (y <= rows[0][0]) return rows[0][1][k];
+    const last = rows[rows.length - 1];
+    if (y >= last[0]) return k === 'px' ? last[1][k] * Math.pow(1.025, y - last[0]) : last[1][k];
+    for (let i = 1; i < rows.length; i++) if (y <= rows[i][0]) { const [y0, a] = rows[i - 1], [y1, b] = rows[i]; return a[k] + (b[k] - a[k]) * (y - y0) / (y1 - y0); }
+    return last[1][k];
+  };
+  const TECH = ['tv', 'cable', 'pc', 'net', 'cell', 'smart', 'party'], RETAIL = ['bigbox', 'chain', 'online'];
+  ST.WY = (y) => {
+    y = Math.floor(y);
+    if (WYM[y]) return WYM[y];
+    const w = { y: y, shame: {}, tech: {}, retail: {} };
+    for (const k in COLS) { const v = Math.round(lerp(k, y) * 10000) / 10000; if (k.indexOf('shame.') === 0) w.shame[k.slice(6)] = v; else w[k] = v; }
+    TECH.forEach((k) => { w.tech[k] = w[k]; }); RETAIL.forEach((k) => { w.retail[k] = w[k]; });
+    const pl = D.ERA.find(([yy, r]) => yy === y && r.plague); w.plague = pl ? pl[1].plague : null;
+    w.days = D.WORLDDAYS.filter((d) => d[0] === y);
+    return (WYM[y] = w);
+  };
+
+  // Did prices (or the pump price) go up by more than 4% on the year before? People only grumble when they did (I38).
+  ST.pricesUp = (y) => ST.WY(y).px / ST.WY(y - 1).px > 1.04;
+  ST.gasUp = (y) => (ST.WY(y).px * ST.WY(y).gas) / (ST.WY(y - 1).px * ST.WY(y - 1).gas) > 1.04;
+
+  // ---------- dollars that age (R46, display) ----------
+  // The simulation counts in 1990 dollars. ST.cash(n, day) shows n as the dollars of that day's year: "$2,970" for 10,000
+  // in 1970. Rounded so it reads like a person would say it: under $10 to the cent, under $100 to the dollar, under
+  // $10,000 to ten dollars, above that to a hundred. cents: always show cents (petrol). day left out: the town's today.
+  const commas = (s) => s.replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+  ST.cash = (n, day, cents) => {
+    const T = ST.T, d = day != null ? day : T ? T.day : 0, v = (+n || 0) * ST.WY(ST.year(d)).px, a = Math.abs(v), neg = v < 0 && a >= 0.005;
+    let s;
+    if (a < 10 || cents) s = commas(a.toFixed(2).replace(/\.\d+$/, '')) + '.' + a.toFixed(2).split('.')[1];
+    else if (a < 100) s = String(Math.round(a));
+    else if (a < 10000) s = commas(String(Math.round(a / 10) * 10));
+    else s = commas(String(Math.round(a / 100) * 100));
+    return (neg ? '−$' : '$') + s;
+  };
+  // A small price the way people say it: "18 cents", "a dime", "a quarter", or dollars.
+  ST.cents = (n, day) => {
+    const T = ST.T, d = day != null ? day : T ? T.day : 0, c = Math.round((+n || 0) * ST.WY(ST.year(d)).px * 100);
+    if (c >= 100) return ST.cash(n, d);
+    return { 5: 'a nickel', 10: 'a dime', 25: 'a quarter', 50: 'half a dollar' }[c] || (c <= 1 ? 'a penny' : c + ' cents');
+  };
+
   (ST.simLoaded = ST.simLoaded || {}).sim5 = 1;
 })(typeof window !== 'undefined' ? (window.ST = window.ST || {}) : (global.ST = global.ST || {}));

@@ -77,4 +77,36 @@
   };
   D.GOALS = { home: 'Own a home', biz: 'Open a business of their own', promo: 'Make foreman', leave: 'Get out of this town', marry: 'Get married', sober: 'Stay sober', office: 'Win a seat on the council', peace: 'Make peace', debt: 'Get out of debt', kids: 'Give the kids more than they had', work: 'Find steady work', retire: 'Retire in peace', fair: 'Win at the county fair', stay: 'Keep the family together', grad: 'Graduate', team: 'Make the team proud' };
   D.FEARS = { job: 'Losing the job', alone: 'Dying alone', creek: 'The creek rising again', found: 'Being found out', parent: 'Turning into their father', kids: 'The kids moving away', money: 'Not making rent', change: 'The town changing', mill: 'The mill closing', talk: 'What people say', health: 'Getting sick', none: 'Not much' };
+
+  // The real years outside town (R67): prices, petrol, hard times, the draft, wives at work, medicine, technology,
+  // shops, shame and more, as anchor rows [year, { column: value }]. A column need not be in every row: ST.WY (sim5.js)
+  // draws a straight line between the rows that have it, takes the first value before its first row and holds the last
+  // after its last (prices keep rising 2.5% a year after 2026). Rows for a single year beside each other (1969 0, 1970 -1,
+  // 1971 0) make a step. No dice: the same for every town. px is the price level, with sim dollars = 1990 dollars.
+  D.ERA = (() => {
+    const C = {
+      px: [[1940, .107], [1950, .184], [1960, .227], [1965, .241], [1970, .297], [1975, .412], [1980, .629], [1985, .823], [1990, 1], [1995, 1.163], [2000, 1.316], [2005, 1.497], [2010, 1.67], [2015, 1.817], [2020, 1.976], [2022, 2.237], [2024, 2.39], [2026, 2.49]],
+      gas: [[1966, .8], [1972, .8], [1974, 1.3], [1979, 1.5], [1981, 1.7], [1986, .8], [2003, .8], [2005, 1.2], [2008, 1.7], [2011, 1.5], [2014, 1.5], [2016, 1], [2020, 1], [2022, 1.6], [2024, 1.2]],
+      econ: [[1969, 0], [1970, -1], [1971, 0], [1973, 0], [1974, -1], [1975, -1], [1976, 0], [1979, 0], [1980, -1], [1982, -1], [1983, .5], [1989, .5], [1990, -1], [1991, -1], [1992, 0], [1994, 0], [1995, .5], [2000, .5],
+        [2001, -1], [2002, 0], [2007, 0], [2008, -1], [2009, -1], [2010, 0], [2013, 0], [2014, .5], [2019, .5], [2020, -1], [2021, 0]],
+      draft: [[1965, 0], [1966, 1], [1972, 1], [1973, 0]],
+      lot: [[1968, 0], [1969, 1], [1972, 1], [1973, 0]],
+      war: [[1965, 0], [1966, 2], [1973, 2], [1974, 0], [1990, 0], [1991, 1], [1992, 0], [2000, 0], [2001, 1], [2011, 1], [2012, 0]],
+      women: [[1966, .35], [1980, .5], [1990, .58], [2000, .62], [2026, .65]],
+      name: [[1966, .98], [1985, .92], [2000, .85], [2026, .78]],
+      med: [[1966, .74], [1980, .88], [1995, .98], [2010, 1.12], [2026, 1.2]],
+      tv: [[1966, .1], [1980, .9]], cable: [[1980, 0], [1995, .7]], pc: [[1985, 0], [2005, .8]], net: [[1995, 0], [2010, .9]], cell: [[1998, 0], [2012, .95]], smart: [[2008, 0], [2018, .9]], party: [[1966, .5], [1980, 0]],
+      bigbox: [[1988, 0], [1996, 1]], chain: [[1995, 0], [2010, 1]], online: [[2005, 0], [2022, 1]],
+      lottery: [[1984, 0], [1985, 1]], pills: [[1995, 0], [2000, 1], [2020, .6]], meth: [[1996, 0], [1997, 1], [2015, 1], [2016, 0]],
+      consol: [[1980, 0], [2010, 1]], hosp: [[1960, 0], [1975, 1]], amb: [[1966, .6], [1975, .8], [1990, 1], [2010, 1.2]], road: [[1966, 1]],
+      land: [[1966, 1], [1973, 1.3], [1981, 2.3], [1987, 1.1], [1995, 1.3], [2005, 1.8], [2013, 2.8], [2020, 2.6], [2026, 2.7]],
+      'shame.divorce': [[1966, 2], [2020, .6]], 'shame.pregnant': [[1966, 2.5], [2020, .5]], 'shame.gay': [[1966, 3], [2015, .6]], 'shame.drink': [[1966, 1]], 'shame.jail': [[1966, 1]]
+    };
+    const rows = {};
+    Object.keys(C).forEach((k) => C[k].forEach(([y, v]) => { (rows[y] = rows[y] || {})[k] = v; }));
+    rows[2020].plague = { from: [2020, 2, 13], to: [2021, 4, 31] }; // months 0-11, like ST.dnum: 13 March 2020 to 31 May 2021
+    return Object.keys(rows).map(Number).sort((a, b) => a - b).map((y) => [y, rows[y]]);
+  })();
+  // Days the whole country stopped: [year, month (0-11), day, hour, key].
+  D.WORLDDAYS = [[1969, 6, 20, 21, 'moon'], [1974, 7, 8, 21, 'nixon'], [1986, 0, 28, 11, 'shuttle'], [2001, 8, 11, 8, 'towers'], [2020, 2, 13, 18, 'lockdown']];
 })(typeof window !== 'undefined' ? (window.ST = window.ST || {}) : (global.ST = global.ST || {}));

@@ -4,15 +4,16 @@
 (function (ST) {
   'use strict';
   ST.NEWS = {
-    id: 'emerald4',
-    title: 'Catch up as cards, and time you can feel',
+    id: 'real0',
+    title: 'Real years, real money',
     items: [
-      'Catch up opens on “Since you left”, as a stack of cards. Your people come first.',
-      'Babies, deaths, weddings, people coming and going, and police news each share one card. Little things come four to a card.',
-      'Swipe or tap Next to the “All caught up” card. “See as a list” is still there.',
-      'Skip a day or a week from the clock: the date flips, the sun and moon go round, and Roger sleeps.',
-      'When he wakes, Roger tells you the biggest thing that happened. Tap “See what happened”.',
-      'Not yet tried on a real phone, buzzes included. If something looks wrong, say so.'
+      'Money now looks like its year: coffee was a dime in 1966, and a story from 1971 shows 1971 prices.',
+      'The town’s money over the years is shown in each year’s dollars, with what that is today.',
+      'Headlines read like a paper, and the Ledger leads with the biggest story of the week.',
+      'Talk rings truer: nobody tells you their own news as gossip, old-timers remember what coffee cost, people grumble about prices only when they went up, and a parent won’t believe a rumor about their own child.',
+      'A new chapter in the guide: The years going by.',
+      'Building work you can’t see yet: the town is ready for the bigger changes coming next.',
+      'Not yet tried on a real phone. If something looks wrong, say so.'
     ]
   };
   // The same list as plain text, for the Releases page.

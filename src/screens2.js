@@ -9,7 +9,8 @@
   const kv = (k, v) => '<div class="kv"><span>' + k + '</span><b>' + v + '</b></div>';
   const bar = (pct, col) => '<div class="bar"><i style="width:' + Math.max(2, Math.min(100, pct)) + '%;background:' + col + '"></i></div>';
   const nm = (id) => linked(LINK.p(id));
-  const money = (v) => (v < 0 ? '−$' : '$') + ST.num(Math.abs(v));
+  // Money in the dollars of its day (R46): the day it moved, or today when left out.
+  const money = (v, day) => ST.cash(v, day);
   const secret = '<span class="tag sec">Only you know</span>';
   const pchip = (p, sub) => btn('person', p.id, 'pchip', '<span class="av s">' + esc(p.fn.charAt(0) + p.ln.charAt(0)) + '</span><span>' + esc(ST.full(p)) + (sub ? '<small>' + esc(sub) + '</small>' : '') + '</span>');
   const PW = { pay: 'to pay back the money', sober: 'to stop drinking', home: 'to come home for Christmas', keep: 'to keep the place going', job: 'the place would be theirs someday', vote: '' };
@@ -60,7 +61,7 @@
     const loans = (T.D || []).filter((d) => (d.a === p.id || d.b === p.id)), owed = p.fv ? Object.keys(p.fv).filter((k) => p.fv[k] > 0 && P(+k) && !P(+k).d) : [], owes = T.live.map(P).filter((o) => o.fv && o.fv[p.id] > 0);
     if (loans.length || owed.length || owes.length) {
       h += shead('Debts and favors');
-      h += '<div class="card">' + loans.slice(-5).map((d) => '<div class="kv"><span>' + (d.a === p.id ? 'Lent ' + nm(d.b) : 'Borrowed from ' + nm(d.a)) + ' ' + money(d.amt) + ', ' + ST.year(d.d) + '</span><b>' + (d.paid ? '<span class="tag ok">Paid back</span>' : d.bad ? '<span class="tag bad">Never paid</span>' : '<span class="tag">Owed</span>') + '</b></div>').join('') + (owed.length ? kv('Is owed a favor by', owed.slice(0, 5).map((k) => nm(+k)).join(', ')) : '') + (owes.length ? kv('Owes a favor to', owes.slice(0, 5).map((o) => nm(o.id)).join(', ')) : '') + '</div>';
+      h += '<div class="card">' + loans.slice(-5).map((d) => '<div class="kv"><span>' + (d.a === p.id ? 'Lent ' + nm(d.b) : 'Borrowed from ' + nm(d.a)) + ' ' + money(d.amt, d.d) + ', ' + ST.year(d.d) + '</span><b>' + (d.paid ? '<span class="tag ok">Paid back</span>' : d.bad ? '<span class="tag bad">Never paid</span>' : '<span class="tag">Owed</span>') + '</b></div>').join('') + (owed.length ? kv('Is owed a favor by', owed.slice(0, 5).map((k) => nm(+k)).join(', ')) : '') + (owes.length ? kv('Owes a favor to', owes.slice(0, 5).map((o) => nm(o.id)).join(', ')) : '') + '</div>';
     }
     return h;
   };
@@ -77,9 +78,9 @@
     const T = ST.T, now = A.now(), b = l.biz; let h = '';
     if (b && !b.pub && !b.closed && l.k !== 'mill' && l.k !== 'farm') h += '<div class="card">' + kv('Prices', (b.pr || 100) > 106 ? 'High, and people grumble' : (b.pr || 100) < 95 ? 'Cheap' : 'Fair') + kv('Trade this month', Math.round(X.trade(l) * 100) + '% of normal') + (T.leak > 4000 && l.k === 'grocery' ? kv('Going to Milford instead', money(T.leak) + ' a month, town-wide') : '') + '</div>';
     if (l.k === 'hall') {
-      const B = T.bud, seats = T.council.seats.map(P), cnt = { old: 0, grow: 0, swing: 0 }; seats.forEach((p) => { cnt[X.lean(p)]++; });
+      const B = T.bud, lastDay = ST.dnum(ST.year(T.day) - 1, 11, 31), seats = T.council.seats.map(P), cnt = { old: 0, grow: 0, swing: 0 }; seats.forEach((p) => { cnt[X.lean(p)]++; });
       h += shead('The town’s money');
-      h += '<div class="card"><div class="ctitle">' + (B.cash < -25000 ? 'In the red' : B.cash < 15000 ? 'Scraping by' : B.cash > 90000 ? 'Flush' : 'Balanced') + '</div>' + kv('In the bank', money(Math.round(B.cash))) + kv('Last year', (B.net < 0 ? 'Lost ' : 'Gained ') + money(Math.abs(B.net))) + kv('Property tax rate', B.rate > 1.15 ? 'High' : B.rate < 0.9 ? 'Low' : 'Ordinary') + (B.cut ? kv('Jobs cut to save money', B.cut) : '') + kv('Houses are worth', (T.hv > 1.15 ? 'More than they used to be' : T.hv < 0.85 ? 'Less every year' : 'About what they were')) + '</div>';
+      h += '<div class="card"><div class="ctitle">' + (B.cash < -25000 ? 'In the red' : B.cash < 15000 ? 'Scraping by' : B.cash > 90000 ? 'Flush' : 'Balanced') + '</div>' + kv('In the bank', money(Math.round(B.cash))) + kv('Last year', (B.net < 0 ? 'Lost ' : 'Gained ') + money(Math.abs(B.net), lastDay)) + (Math.abs(B.net) >= 100 ? '<p class="hint" style="padding:0">About ' + money(Math.abs(B.net)) + ' in today’s dollars.</p>' : '') + kv('Property tax rate', B.rate > 1.15 ? 'High' : B.rate < 0.9 ? 'Low' : 'Ordinary') + (B.cut ? kv('Jobs cut to save money', B.cut) : '') + kv('Houses are worth', (T.hv > 1.15 ? 'More than they used to be' : T.hv < 0.85 ? 'Less every year' : 'About what they were')) + '</div>';
       h += shead('Where the council stands');
       h += '<div class="card">' + kv('Old Town', cnt.old) + kv('Growth', cnt.grow) + kv('Could go either way', cnt.swing) + seats.map((p) => { const w = (T.W || []).filter((x) => x.k === 'vote' && x.a === p.id && x.st !== 3).pop(); return w ? '<div class="kv"><span>' + nm(p.id) + ' ran on: ' + esc(promLine(w).replace(/^To /, '')) + '</span><b>' + stTag(w) + '</b></div>' : ''; }).join('') + '</div>';
     } else if (l.k === 'police') {
@@ -302,7 +303,7 @@
       }).join('') + '</div>' + UI.moreBtn(A, s.rumors.length, 30);
     }
     if (s.cases.length) h += shead('Who really did it · ' + s.cases.length) + '<div class="list">' + s.cases.slice(0, UI.lim(A, 12)).map((c) => btn('case', c.i, 'erow', '<span class="dot" style="background:var(--trouble)"></span><span class="ebody"><span class="etext">' + esc(ST.full(P(c.cu)) + ': the ' + ST.CASEWORD[c.k] + (c.pl != null && T.L[c.pl] ? ' at ' + ST.plName(T.L[c.pl]) : '')) + '</span><span class="emeta">' + ST.year(c.d) + ' · ' + (c.wrong && c.def != null && P(c.def) ? esc(P(c.def).fn) + ' was convicted instead' : c.st === 'cold' ? 'the case went cold' : c.st === 'trial' ? 'someone is going to trial' : c.verdict === 0 ? 'the jury let ' + him(P(c.cu)) + ' go' : 'the police are still looking') + '</span></span>' + svg('chev', 16))).join('') + '</div>' + UI.moreBtn(A, s.cases.length, 12);
-    if (s.loans.length) h += shead('Private loans · ' + s.loans.length) + '<div class="card">' + s.loans.slice(0, UI.lim(A, 12)).map((d) => kv(nm(d.b) + ' owes ' + nm(d.a), money(d.amt) + ' since ' + ST.year(d.d))).join('') + '</div>' + UI.moreBtn(A, s.loans.length, 12, 'loans');
+    if (s.loans.length) h += shead('Private loans · ' + s.loans.length) + '<div class="card">' + s.loans.slice(0, UI.lim(A, 12)).map((d) => kv(nm(d.b) + ' owes ' + nm(d.a), money(d.amt, d.d) + ' since ' + ST.year(d.d))).join('') + '</div>' + UI.moreBtn(A, s.loans.length, 12, 'loans');
     if (s.favs.length) h += shead('The favorite child · ' + s.favs.length) + '<div class="card">' + s.favs.slice(0, UI.lim(A, 16)).map((p) => kv(nm(p.id) + '’s favorite', nm(p.fav))).join('') + '</div>' + UI.moreBtn(A, s.favs.length, 16);
     if (s.wills.length) h += shead('What the wills say · ' + s.wills.length) + '<div class="card">' + s.wills.slice(0, UI.lim(A, 12)).map((p) => kv(nm(p.id), 'Most to ' + nm(p.will.m) + (p.will.c.length ? '; cuts out ' + p.will.c.filter((id) => P(id)).map(nm).join(', ') : ''))).join('') + '</div>' + UI.moreBtn(A, s.wills.length, 12, 'wills');
     if (s.babies.length) h += shead('Expecting, and not telling') + '<div class="card">' + s.babies.map((p) => kv(nm(p.id), 'Due in ' + ST.MON[ST.ymd(p.preg.due).m])).join('') + '</div>';
@@ -315,7 +316,7 @@
   UI.yearChart = (A) => {
     const T = ST.T, k = A.V.chart || 'pop', st = T.stats || [];
     let years = st.map((s) => s.y), sets = [];
-    if (k === 'bank') { const hst = (T.bud && T.bud.hist) || []; years = years.slice(Math.max(0, years.length - hst.length)); sets = [[hst.slice(hst.length - years.length).map((v) => v * 1000), 'var(--acc)', 'In the bank']]; }
+    if (k === 'bank') { const hst = (T.bud && T.bud.hist) || []; years = years.slice(Math.max(0, years.length - hst.length)); sets = [[hst.slice(hst.length - years.length).map((v, i) => Math.round(v * 1000 * ST.WY(years[i]).px)), 'var(--acc)', 'In the bank']]; }
     else if (k === 'mar') sets = [[st.map((s) => s.mar), 'var(--love)', 'Weddings'], [st.map((s) => s.div), 'var(--trouble)', 'Divorces']];
     else sets = [[st.map((s) => s[k]), 'var(--acc)', (UI.CHARTS.find((x) => x[0] === k) || [0, ''])[1]]];
     const ok = years.length >= 2 && sets[0][0].filter((v) => v != null).length >= 2;
@@ -327,10 +328,10 @@
     sets.forEach((s) => { const pts = s[0].map((v, i) => (v == null ? '' : x(i) + ',' + y(v))).filter((p) => p).join(' '); g += '<polyline points="' + pts + '" fill="none" stroke="' + s[1] + '" stroke-width="2" stroke-linejoin="round" vector-effect="non-scaling-stroke"/>'; });
     // Each year is a tall strip you can tap to open it.
     years.forEach((yr, i) => { g += '<rect data-act="year" data-arg="' + yr + '" role="button" aria-label="' + yr + '" x="' + Math.max(0, (i - 0.5) / (n - 1) * W).toFixed(1) + '" y="-5" width="' + (W / (n - 1)).toFixed(1) + '" height="90" fill="transparent"/>'; });
-    const last = sets.map((s) => s[0][s[0].length - 1]), fmt = (v) => (v == null ? '?' : k === 'bank' ? money(v) : k === 'econ' ? v + '%' : ST.num(v));
+    const last = sets.map((s) => s[0][s[0].length - 1]), fmt = (v) => (v == null ? '?' : k === 'bank' ? ST.cash(v / ST.WY(years[n - 1]).px, ST.dnum(years[n - 1], 11, 31)) : k === 'econ' ? v + '%' : ST.num(v));
     h += '<svg class="chart" viewBox="0 -5 326 90" preserveAspectRatio="none" role="img" aria-label="' + esc(sets.map((s) => s[2]).join(' and ')) + ' by year">' + g + '</svg>';
     h += '<div class="hint" style="display:flex;justify-content:space-between;padding:0"><span>' + years[0] + '</span><span>' + sets.map((s, i) => esc(s[2]) + ' in ' + years[n - 1] + ': ' + fmt(last[i])).join(' · ') + '</span></div>';
-    return h + '<p class="hint" style="padding:4px 0 0">' + (k === 'econ' ? '100% is a normal year. ' : k === 'bank' ? 'Kept for the last forty years. ' : '') + 'Tap a year to open it.</p></div>';
+    return h + '<p class="hint" style="padding:4px 0 0">' + (k === 'econ' ? '100% is a normal year. ' : k === 'bank' ? 'In the dollars of each year' + (years[n - 1] !== ST.year(T.day) && sets[0][0][n - 1] != null ? ' (' + years[n - 1] + ': about ' + ST.cash(sets[0][0][n - 1] / ST.WY(years[n - 1]).px) + ' in today’s dollars)' : '') + '. Kept for the last forty years. ' : '') + 'Tap a year to open it.</p></div>';
   };
 
   // ======== Seeing more, second half (stage 4) ========

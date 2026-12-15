@@ -132,9 +132,9 @@
     crash: (e, F) => F.p(e.w[0]) + ' wrecked at Main and Church' + (e.x.drunk ? ', drunk' : '') + (e.w[1] != null ? ', hitting ' + F.p(e.w[1]) : '') + '.' + (e.x.dead != null ? ' ' + F.f(e.x.dead) + ' was killed.' : ''),
     fight: (e, F, T) => F.p(e.w[0]) + ' and ' + F.p(e.w[1]) + ' came to blows at ' + pn(e, T) + '.',
     killing: (e, F) => F.p(e.w[0]) + ' killed ' + F.p(e.w[1]) + ' in a fight outside the bar.',
-    theft: (e, F, T) => F.p(e.w[0]) + ' stole $' + num(e.x.amt) + ' from ' + pn(e, T) + '.',
+    theft: (e, F, T) => F.p(e.w[0]) + ' stole ' + ST.cash(e.x.amt, e.d) + ' from ' + pn(e, T) + '.',
     arrest: (e, F) => F.p(e.w[0]) + ' was arrested for theft.',
-    embezzle: (e, F, T) => F.p(e.w[0]) + ' was caught taking $' + num(e.x.amt) + ' from ' + pn(e, T) + '.',
+    embezzle: (e, F, T) => F.p(e.w[0]) + ' was caught taking ' + ST.cash(e.x.amt, e.d) + ' from ' + pn(e, T) + '.',
     jailed: (e, F) => F.p(e.w[0]) + (e.x.mo >= 200 ? ' was sent to prison.' : ' was sent to the county jail for ' + e.x.mo + ' months.'),
     released: (e, F) => F.p(e.w[0]) + ' came home from jail.',
     vandal: (e, F) => F.p(e.w[0]) + ' vandalized ' + e.x.what + '.',
@@ -147,7 +147,7 @@
     blizzard: (e) => 'A blizzard dropped ' + e.x.inches + ' inches and shut the town for two days.',
     tornado: (e) => 'A tornado tore through town and destroyed ' + e.x.n + (e.x.n === 1 ? ' building' : ' buildings') + (e.x.siren ? '.' : '. There was no warning.'),
     drought: () => 'A dry summer ruined the crops.',
-    fundraiser: (e) => 'First Church raised $' + num(e.x.amt) + ' for the families.',
+    fundraiser: (e) => 'First Church raised ' + ST.cash(e.x.amt, e.d) + ' for the families.',
     recession: () => 'Hard times arrived. Orders dried up across the county.',
     recovery: () => 'Business picked up again.',
     bypassprop: () => 'The state announced plans for a highway bypass around town.',
@@ -388,13 +388,17 @@
     return t.replace(/^(.)/, (c) => c.toUpperCase());
   }
   const opt = (arr, a, b, s) => arr[Math.floor(ST.hash(a, b, s) * arr.length)];
+  // How many years someone worked before they retired, from their 'retired' event (0 when there is none on record).
+  ST.workYears = (p) => { const E = ST.T.E; for (let i = E.length - 1; i >= 0; i--) { const e = E[i]; if (e.k === 'retired' && e.w[0] === p.id) return (e.x && e.x.yrs) || 0; } return 0; };
   // One line a person would say right now, about whatever weighs on them most.
   ST.quote = (p) => {
     const T = ST.T, h = HH(p), a = ageAt(p), s = T.day >> 3, mill = T.L[T.millId];
     let t;
     if (a < 5) return '';
-    if (a < 13) t = opt(['I’m not tired.', 'Can we go to the park?', 'I saw a snake at the creek. A big one.', 'When I grow up I’m going to drive the mill truck.'], p.id, s, 1);
-    else if (p.grief > 60) { const e = T.ei[p.why.grief], d = e ? P(e.w[0]) : null; t = d ? opt(['I still set a place for ' + d.fn + '.', 'The house is too quiet without ' + d.fn + '.', 'People keep bringing food. I can’t eat it.'], p.id, s, 2) : 'It’s been a hard year.'; }
+    // I25: every line here is true of the speaker. The mill truck only while there is a mill; a place set only for
+    // someone who lived under the same roof; the years at work counted from the day they retired.
+    if (a < 13) t = opt(['I’m not tired.', 'Can we go to the park?', 'I saw a snake at the creek. A big one.', T.flags.millClosed ? 'When I grow up I’m going to drive a big truck.' : 'When I grow up I’m going to drive the mill truck.'], p.id, s, 1);
+    else if (p.grief > 60) { const e = T.ei[p.why.grief], d = e ? P(e.w[0]) : null, home = d && (d.hh0 === p.hh || d.hh === p.hh || d.id === p.wid || (d.id === p.sp && p.sp >= 0)); t = d ? opt([home ? 'I still set a place for ' + d.fn + '.' : 'I keep thinking I’ll run into ' + d.fn + ' at the store.', 'The house is too quiet without ' + d.fn + '.', 'People keep bringing food. I can’t eat it.'], p.id, s, 2) : 'It’s been a hard year.'; }
     else if (p.ill) t = opt(['The doctor says months. I say we’ll see.', 'I’m not dead yet. Tell people that.'], p.id, s, 3);
     else if (p.st === 'jobless' && p.jl && T.day - p.jl > 90) t = opt(['Nobody’s hiring. I’ve asked everybody twice.', Math.round((T.day - p.jl) / 30) + ' months. You start to feel it in how people look at you.', 'I’d take anything. Anything.'], p.id, s, 4);
     else if (h && h.sav < -1500) t = opt(['We’re behind on everything. I don’t open the mail anymore.', 'I don’t know how we make it to the first.'], p.id, s, 5);
@@ -411,7 +415,7 @@
     else if (p.fear === 'kids') t = 'They all leave. You raise them right and they leave.';
     else if (p.fear === 'change') t = 'This used to be a town where you knew everybody’s truck.';
     else if (p.fear === 'alone') t = 'You get used to the quiet. Mostly.';
-    else if (p.st === 'retired') t = opt(['Forty years of getting up at five and I still wake up at five.', 'I keep busy. Don’t worry about me.'], p.id, s, 13);
+    else if (p.st === 'retired') { const yrs = ST.workYears(p); t = opt([yrs >= 35 ? 'Forty years of getting up at five and I still wake up at five.' : yrs >= 5 ? yrs + ' years of getting up at five and I still wake up at five.' : 'I still wake up at five. Nowhere to be.', 'I keep busy. Don’t worry about me.'], p.id, s, 13); }
     else if (a < 19) t = opt(['There is nothing to do in this town.', 'Two more years and I’m out of here.', 'We’re going to beat ' + D.RIVALS[0] + ' this year. Write that down.'], p.id, s, 14);
     else if (p.job && p.job.pl === mill.i) { const dad = p.pa[1] >= 0 ? P(p.pa[1]) : null, millDad = dad && ((dad.job && dad.job.pl === mill.i) || (dad.last && dad.last.pl === mill.i)); t = opt(['It’s loud, it’s hot, and it pays. I’m not complaining.', millDad ? 'My dad worked that line. Now I do.' : 'Same line, same shift, same lunch pail.'], p.id, s, 15); }
     else if (p.kids.some((k) => ageAt(P(k)) < 2 && here(P(k)))) t = 'I haven’t slept a whole night since the baby.';
@@ -539,9 +543,9 @@
       if (first && b.t[TR.nosy] >= 35) ST.learn(b, k.r, k.ver, a);
       return out;
     }
-    // 2. something that just happened
+    // 2. something that just happened. Never the speaker's own news told in the third person (I24): theirs is left out.
     let recent = null; const rc = [];
-    for (let i = T.E.length - 1; i >= 0; i--) { const e = T.E[i]; if (e.d < day - 14) break; if (ST.visible(e, now) && e.m >= 3 && !ST.isSecret(e)) rc.push(e); }
+    for (let i = T.E.length - 1; i >= 0; i--) { const e = T.E[i]; if (e.d < day - 14) break; if (ST.visible(e, now) && e.m >= 3 && !ST.isSecret(e) && e.w.indexOf(a.id) < 0) rc.push(e); }
     if (rc.length) recent = rc[Math.floor(ST.hash(a.id, b.id, seed + 9) * rc.length)];
     const same = a.hh === b.hh;
     if (recent && ST.hash(a.id, b.id, seed + 2) < (same ? 0.25 : 0.45)) {
@@ -645,6 +649,14 @@
       B(was ? pickOne(good ? ['Like it was last week.', 'I still have the clipping.', 'Whole town was out in the street.'] : ['Like it was last week.', 'I try not to.', 'I remember where I was standing.', 'I don’t think about it if I can help it.'], 14) : pickOne(['Before my time. I’ve heard about it.', 'My folks talked about it.'], 14));
       A(good ? pickOne(['Best fall of my life.', 'We had something then.', 'Nobody could tell us anything.'], 15) : pickOne(['Town was never quite the same after.', 'Some families never got over it.', 'Seems like yesterday. Seems like forever.'], 15)); return out;
     }
+    // 5b. what things used to cost (R46): coffee in the dollars of the year the elder turned twenty.
+    if (aa > 70 && ST.hash(a.id, b.id, seed + 14) < 0.2) {
+      const then = ST.dnum(ST.year(a.b) + 20, 5, 1);
+      out.topic = 'Old times';
+      A('Coffee was ' + ST.cents(0.4, then) + ' when I was twenty.');
+      B(pickOne(['It’s ' + ST.cash(0.4, day) + ' at the diner now.', 'And you still complained about it.', 'And you still left a nickel tip.'], 34));
+      return out;
+    }
     // 6. family
     const kids = a.kids.map(P).filter((k) => k && !k.d), kid = kids.length ? pickOne(kids, 16) : null;
     if (kid && ST.hash(a.id, b.id, seed + 5) < 0.45) {
@@ -701,15 +713,17 @@
     else if (c.m === 7 && c.d < 15 && ST.hash(a.id, b.id, day) < 0.5) { A('You entering anything at the fair?'); B(b.t[TR.soc] > 55 ? 'Same pie as always. It’s the crust.' : 'I just go for the tractor pull.'); }
     else {
       const dl = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'][c.dow];
+      // I38: talk of prices going up only in a year they really did (more than 4% over the year before).
+      const pricesUp = ST.pricesUp(c.y), gasUp = ST.gasUp(c.y);
       const sets = {
         bar: [['Another?', 'One more. Then I mean it.'], ['You’re quiet ' + tod + '.', 'Long week.'], ['Whose truck is that out front?', 'New fella. Works over in ' + D.RIVALS[2] + '.'], ['They ever fix the jukebox?', 'It only plays the one song. I’ve made my peace with it.'], ['Who’s winning?', 'Not us.'],
           ['Little early for you, isn’t it?', 'It’s five o’clock somewhere.', hr < 17], ['Busy ' + tod + '.', 'Payday.', c.d <= 2 || c.d === 15 || c.d === 16], ['You driving?', 'I’m walking. I learned.']],
         diner: [['Pie’s good today.', 'Pie’s good every day. That’s the trouble.', hr >= 11], ['You’re in my seat.', 'It’s been my seat for an hour.'], ['Coffee’s fresh.', 'That’d be a first.'], ['What’s the special?', 'Same as last ' + dl + '. It’s always the same as last ' + dl + '.'],
           ['Morning.', 'Is it? I haven’t had my coffee.', hr < 11], ['You want the rest of my toast?', 'I thought you’d never ask.', hr < 11], ['They still do the meatloaf on Thursdays?', 'Thursdays and whenever there’s leftovers.'], ['Who’s paying today?', 'You. I paid last time.'], ['Pass the ketchup?', 'Say please.']],
-        cafe: [['The usual?', 'You know me too well.'], ['You’re up early.', 'Never really went to sleep.', hr < 9], ['Did you try the pumpkin thing?', 'Once. That was enough.', fall], ['Iced? In this weather?', 'I like what I like.', winter], ['Is that seat taken?', 'It is now.'], ['They raised the price again.', 'Still cheaper than Milford.']],
+        cafe: [['The usual?', 'You know me too well.'], ['You’re up early.', 'Never really went to sleep.', hr < 9], ['Did you try the pumpkin thing?', 'Once. That was enough.', fall], ['Iced? In this weather?', 'I like what I like.', winter], ['Is that seat taken?', 'It is now.'], ['They raised the price again.', 'Still cheaper than Milford.', pricesUp]],
         church: [['Good sermon.', 'Long sermon.', c.dow === 0], ['Didn’t see you last week.', 'The Lord knows where I was.', c.dow === 0], ['Who’s bringing what to the potluck?', 'Not another green bean casserole. I’m begging you.'], ['Nice to see the pews full.', 'It’s the cold. Nowhere else is heated.', winter && c.dow === 0],
           ['Good of you to come out on a Wednesday.', 'Somebody has to fill the pews.', c.dow === 3], ['Choir sounded nice.', 'They’ve been practicing. You can tell.', c.dow === 0], ['Are you helping with the bake sale?', 'I’m helping eat it.']],
-        grocery: [['Prices are up again.', 'Everything’s up but my paycheck.'], ['They’re out of the good bread.', 'They’re always out of the good bread.'], ['Is that all you’re getting?', 'It’s all I came in for. I’ll leave with nine things.'], ['How’s your mother?', 'Stubborn. So, fine.', !!momOf(b)],
+        grocery: [['Prices are up again.', 'Everything’s up but my paycheck.', pricesUp], ['They’re out of the good bread.', 'They’re always out of the good bread.'], ['Is that all you’re getting?', 'It’s all I came in for. I’ll leave with nine things.'], ['How’s your mother?', 'Stubborn. So, fine.', !!momOf(b)],
           ['Strawberries are in.', 'About time. I’ve been waiting since April.', c.m === 4 || c.m === 5], ['They moved the coffee again.', 'Every time I learn where it is.'], ['Making the casserole for Sunday?', 'Same one as always. Nobody’s complained yet.'], ['Turkeys are on sale.', 'I already bought two. Don’t tell anybody.', c.m === 10]],
         mill: [['Line two’s down again.', 'Line two is always down again.'], ['You pulling a double?', 'If they’re paying, I’m staying.'], ['What’d you bring for lunch?', 'Same as yesterday. Same as tomorrow.', hr >= 10 && hr < 14], ['You hear anything from the office?', 'They don’t tell us anything. You know that.'],
           ['Hot one on the floor today.', 'Drink water. I mean it.', summer], ['Cold in here.', 'Keep moving. That’s the only heat they give us.', winter], ['Is it Friday yet?', 'It’s ' + dl + '.', c.dow >= 1 && c.dow <= 4], ['Friday. Finally.', 'Don’t say it too loud. They’ll find us overtime.', c.dow === 5]],
@@ -744,7 +758,7 @@
         ['Did you get your leaves up?', 'I’m letting the wind handle it.', c.m === 9 || c.m === 10], ['Cold enough for you?', 'My knees told me last night.', wx.hi < 35], ['Smells like rain.', 'We could use it.', c.m >= 4 && c.m <= 8 && wx.k !== 'rain' && wx.k !== 'storm'], ['Some rain, huh?', 'Ditches are full out on the county road.', wx.k === 'rain' || wx.k === 'storm'],
         ['Did you see the sky this morning?', 'Pink all the way to Milford.', hr < 12 && wx.k === 'clear'], ['Garden coming along?', 'The rabbits think so.', c.m >= 4 && c.m <= 7], ['You ready for Christmas?', 'I haven’t even started.', c.m === 11 && c.d < 25], ['Happy New Year.', 'Same to you. I already broke my resolution.', c.m === 0 && c.d < 10],
         ['Fireworks this year?', 'If the council paid for them.', c.m === 5 || (c.m === 6 && c.d < 5)], ['Days are getting short.', 'Dark by five. I hate it.', c.m === 10 || c.m === 11], ['Days are getting longer.', 'You can feel it.', c.m >= 1 && c.m <= 3], ['How’s the family?', 'Everybody’s healthy. That’s all I ask.'],
-        ['Gas went up again.', 'Everything did.'], ['Busy day?', 'Busy enough.', hr < 18], ['You look like you need a nap.', 'I need a week.'], ['Is it ' + dl + ' already?', 'All day.'], ['Long time no see.', 'I’ve been around. You just weren’t looking.'],
+        ['Gas went up again.', 'Everything did.', gasUp], ['Busy day?', 'Busy enough.', hr < 18], ['You look like you need a nap.', 'I need a week.'], ['Is it ' + dl + ' already?', 'All day.'], ['Long time no see.', 'I’ve been around. You just weren’t looking.'],
         ['You still driving that old truck?', 'Till the wheels come off.'], ['How’s the back?', 'Still attached.'], ['You hear the Milford plant’s hiring?', 'I heard it’s laying off. Depends who you ask.'], ['Your yard looks good.', 'It’s the only thing I’m good at.', c.m >= 4 && c.m <= 8],
         ['Did you get that roof fixed?', 'Half of it.'], ['They’re paving Elm again.', 'They paved it last year.'], ['Cold coffee and good company.', 'One out of two.', hr < 12], ['You’re looking well.', 'I’m looking old. Thanks anyway.'],
         ['Furnace holding up?', 'Knock on wood.', winter], ['Did you see the ice on the creek?', 'Thick enough to walk on. Don’t.', winter && wx.hi < 32], ['Did the power go out at your place?', 'For an hour. Felt like a day.', wx.k === 'storm' || wx.k === 'snow'], ['Your kids home for Christmas?', 'Most of them. That’s enough.', c.m === 11 && c.d > 10],
@@ -754,7 +768,7 @@
         ['Too hot to move.', 'Then don’t. I’m not.', wx.hi > 92 && hr >= 12 && hr < 18], ['First snow.', 'The kids will be on the hill by noon.', wx.k === 'snow' && (c.m === 10 || c.m === 11)], ['Lunch already?', 'Half the day gone and nothing to show for it.', hr >= 11 && hr < 13],
         ['Planting yet?', 'Ground’s still too cold.', c.m === 3], ['Rain or no rain, I’m mowing.', 'Then mow fast.', (wx.k === 'cloud' || wx.k === 'rain') && c.m >= 4 && c.m <= 8], ['Nice evening.', 'Too nice to go in.', hr >= 18 && hr < 21 && wx.k === 'clear' && c.m >= 4 && c.m <= 8],
         ['Leaves are turning.', 'Two more weeks and they’re all down.', c.m === 9], ['Ice on the steps this morning.', 'Salt them. I’m not breaking a hip on your porch.', winter && wx.hi < 33 && hr < 12], ['Church supper Sunday?', 'Wouldn’t miss it. It’s the ham.', c.dow >= 4]];
-      const x = choose(sets[pk] ? sets[pk].concat(ST.hash(a.id, b.id, day) < 0.3 ? gen : []) : gen, 19);
+      const x = choose(sets[pk] ? sets[pk].concat(ST.hash(a.id, b.id, day) < 0.3 ? gen : []) : gen, 19) || choose(gen, 19) || ['Long day.', 'Long enough.'];
       flat = true; A(x[0]); B(x[1]);
     }
     if (first) ST.bump(a, b, 1, 0);

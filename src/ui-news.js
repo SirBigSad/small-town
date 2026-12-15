@@ -52,9 +52,11 @@
       h += small.length ? note('A quiet ' + word + '. No big news, but here is what went on around town.') + label('Around town') + '<div class="list">' + small.map((e) => UI.erow(e, now, true)).join('') + '</div>'
         : note('No news is good news. Nothing to print ' + (r === 'day' ? 'today' : 'this ' + word) + '.');
     } else {
-      h += lead(A, evs[0], now);
+      // I41: the lead is the week's biggest story by weight (W.pickLead), not just the first in the list.
+      const li = W.pickLead(evs), top = evs[li];
+      h += lead(A, top, now);
       // In brief never tells the lead story again.
-      const rest = W.mergeBirths(evs.slice(1).filter((x) => !W.sameStory(evs[0], x))).slice(0, r === 'year' ? 59 : 23);
+      const rest = W.mergeBirths(evs.filter((x, i) => i !== li && !W.sameStory(top, x))).slice(0, r === 'year' ? 59 : 23);
       if (rest.length) h += '<div class="brief-head">In brief</div><div class="briefs">' + rest.map((e) => (e.births ? briefBirths(e.births, now) : brief(e, now))).join('') + '</div>';
     }
     if (r !== 'day') { const st = ST.stories(from, now.day, now, r === 'year' ? 4 : 2); if (st.length) h += label(r === 'year' ? 'Stories this year' : 'Stories this week') + UI.storyCards(A, st); }

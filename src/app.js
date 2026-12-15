@@ -8,7 +8,7 @@
   // a player from an older build (who has settings but no tips yet) from someone opening the app for the first time.
   const RAW = (() => { try { const o = JSON.parse(localStorage.getItem(KEY) || '{}'); return o && typeof o === 'object' ? o : {}; } catch (e) { return {}; } })();
   const S = Object.assign({ theme: { auto: true, month: 0 }, left: false, speed: 1, away: 1, paused: false, seen: null, lastReal: 0,
-    roger: true, buzz: true, calm: false, tips: {}, decks: {}, clist: false, firstFollow: false, tipsV: 0, gv: 2 }, RAW);
+    roger: true, buzz: true, calm: false, tips: {}, decks: {}, clist: false, firstFollow: false, tipsV: 0, gv: 3 }, RAW);
   const V = { screen: 'welcome', arg: null, stack: [], tab: 'now', away: null, open: {} };
   // ---------- settings from older builds ----------
   // Tips: someone who played an older build has seen the app, so only the four new tips show for them, once.
@@ -16,11 +16,14 @@
   if (!S.tips || typeof S.tips !== 'object') S.tips = {};
   // The guide gained chapters: the chapters read and the place you stopped follow their titles to the new numbers.
   const OLD_GUIDE = ['The idea', 'Getting around', 'The Town screen', 'Time', 'Catching up', 'People', 'One person, in full', 'Why things happen', 'Between two people', 'Listening in', 'Diaries', 'The map and places', 'Money', 'Politics', 'Crime and justice', 'Circles and clubs', 'School and growing up', 'Health and old age', 'Legends and traditions', 'The town next door', 'The paper and the archive', 'Pets', 'Alerts', 'Settings and resetting', 'Ways to enjoy it'];
-  if (RAW.gv !== 2) {
-    const to = (i) => { const t = OLD_GUIDE[+i] === 'The Town screen' ? 'Today' : OLD_GUIDE[+i]; const n = t && ST.GUIDE ? ST.GUIDE.findIndex((c) => c[0] === t) : -1; return n >= 0 ? n : null; };
+  // Build 15 added "The years going by" after "The town next door": guide version 3. Version 2 had these 27 chapters.
+  const GUIDE2 = ['The idea', 'Getting around', 'Today', 'Time', 'Catching up', 'Meet the town', 'People', 'One person, in full', 'Why things happen', 'Between two people', 'Listening in', 'Diaries', 'The map and places', 'Money', 'Politics', 'Crime and justice', 'Circles and clubs', 'School and growing up', 'Health and old age', 'Secrets and bad blood', 'Legends and traditions', 'The town next door', 'The paper and the archive', 'Pets', 'Alerts', 'Settings and resetting', 'Ways to enjoy it'];
+  if (RAW.gv !== 3) {
+    const was = RAW.gv === 2 ? GUIDE2 : OLD_GUIDE;
+    const to = (i) => { const t = was[+i] === 'The Town screen' ? 'Today' : was[+i]; const n = t && ST.GUIDE ? ST.GUIDE.findIndex((c) => c[0] === t) : -1; return n >= 0 ? n : null; };
     if (RAW.read && typeof RAW.read === 'object') { const r = {}; Object.keys(RAW.read).forEach((k) => { const n = to(k); if (n != null) r[n] = 1; }); S.read = r; }
-    if (Array.isArray(RAW.gat)) { const n = to(RAW.gat[0]); S.gat = n != null ? [n, 0] : null; }
-    S.gv = 2;
+    if (Array.isArray(RAW.gat)) { const n = to(RAW.gat[0]); S.gat = n != null ? [n, RAW.gv === 2 ? RAW.gat[1] || 0 : 0] : null; }
+    S.gv = 3;
   }
   const SPEEDS = [[1, 'Real time', '1×', 'One minute is one minute.'], [60, 'An hour a minute', '1 hr / min', 'A day goes by in 24 minutes.'], [1440, 'A day a minute', '1 day / min', 'A week in seven minutes.'], [10080, 'A week a minute', '1 wk / min', 'A year in under an hour.'], [43200, 'A month a minute', '1 mo / min', 'A year in twelve minutes.']];
   const now = () => { const T = ST.T; return { day: T.day, hour: Math.floor((T.min || 0) / 60), min: Math.floor((T.min || 0) % 60) }; };

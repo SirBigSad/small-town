@@ -262,7 +262,7 @@
     S.cases.forEach((c) => add('c' + c.i, c.cu, c.wrong ? c.def : -1, 'crime', 'Did the ' + ST.CASEWORD[c.k] + (c.pl != null && T.L[c.pl] ? ' at ' + ST.plName(T.L[c.pl]) : '') + ' in ' + ST.year(c.d) + (c.wrong && P(c.def) ? '. ' + ST.full(P(c.def)) + ' was convicted instead.' : c.st === 'cold' ? '. The case went cold.' : '. Nobody knows.'), 5));
     S.babies.forEach((p) => add('b' + p.id, p.id, p.sp, 'family', 'Expecting a baby, due in ' + ST.MON[ST.ymd(p.preg.due).m] + '. Has not told anyone.', 4));
     S.wills.forEach((p) => add('w' + p.id, p.id, p.will.m, 'money', 'Has a will that leaves most to ' + ST.full(P(p.will.m)) + (p.will.c.length ? ', and cuts out ' + ST.list(p.will.c.filter((id) => P(id)).map((id) => ST.full(P(id)))) : '') + '.', p.will.c.length ? 3 : 2));
-    S.loans.forEach((d) => add('l' + (T.D || []).indexOf(d), d.b, d.a, 'money', 'Owes ' + ST.full(P(d.a)) + ' $' + ST.num(d.amt) + ' since ' + ST.year(d.d) + '. Nobody else knows.', 2));
+    S.loans.forEach((d) => add('l' + (T.D || []).indexOf(d), d.b, d.a, 'money', 'Owes ' + ST.full(P(d.a)) + ' ' + ST.cash(d.amt, d.d) + ' since ' + ST.year(d.d) + '. Nobody else knows.', 2));
     S.favs.forEach((p) => add('f' + p.id, p.id, p.fav, 'family', 'Has a favorite child: ' + P(p.fav).fn + '.', 1));
     S.low.forEach((p) => add('o' + p.id, p.id, -1, 'health', 'Having a bad time of it, quietly, and keeping away from people.', 2));
     return out;
@@ -580,7 +580,7 @@
       case 'heirloom': return 'since ' + qf + ' kept ' + (x.thing || 'the keepsake') + ' ' + she(p) + ' wanted';
       case 'wedding': { const k = e.w.map(P).find((o) => o && p.kids.indexOf(o.id) >= 0); return k ? 'since ' + qf + ' married ' + her(p) + (k.sex === 'm' ? ' son ' : ' daughter ') + mk(k.id, first(k)) : 'since ' + qf + '’s wedding'; }
       case 'homeplace': { const d = P(e.w[0]); return 'since ' + qf + ' took over ' + (d && d.id !== q.id ? whoS(d) : 'the family') + ' house'; }
-      case 'unpaid': return 'since ' + qf + ' never paid back the $' + ST.num(x.amt || 0);
+      case 'unpaid': return 'since ' + qf + ' never paid back the ' + ST.cash(x.amt || 0, e.d);
       case 'verdict': return 'since ' + qf + ' walked free after the ' + (ST.CASEWORD[x.k] || 'case');
       case 'confess': return 'since ' + qf + ' owned up to the ' + (ST.CASEWORD[x.k] || 'crime');
       case 'fight': return 'since their fight' + (pl ? ' at ' + lc(ST.plName(pl)) : '');
@@ -710,6 +710,87 @@
   const firstOf = (t) => (sentences(t)[0] || '').trim().replace(/\.$/, '');
   // A person's name as it was on the day of event e (a bride keeps her own name on her wedding day).
   const nameAt = (id, e) => { const p = P(id); return p ? p.fn + ' ' + ST.lnAt(p, e.i) + (ST.sfx ? ST.sfx(p) : '') : 'Someone'; };
+  // I41: every big story (m 3 and up) gets a headline of its own, set like a small paper's front page: present tense,
+  // short, never just the first sentence again. Each returns '' when it lacks what it needs, and the first sentence stands.
+  const plOf = (e) => { const T = ST.T, l = e.p != null && e.p >= 0 ? T.L[e.p] : null, n = (e.x && (e.x.pn || e.x.name)) || (l ? ST.plName(l) : ''); return String(n || ''); };
+  const yrsW = (n) => (n === 1 ? 'a year' : n + ' years');
+  const twn = () => ST.T.name.split(' ')[0];
+  const score = (x) => x.us + '-' + x.them;
+  const crashAt = (x) => { const sp = x.at && ST.D.SPOTS ? ST.D.SPOTS.find((s) => s[1] === x.at) : null; return sp ? sp[0] : 'Main and Church'; };
+  const kidsOf = (e) => e.w.slice(0, -1).map((id) => (P(id) ? P(id).fn : 'the children'));
+  const HEADS = {
+    arrest: (e, x, a) => a && a + ' arrested for theft',
+    blizzard: (e, x) => (x.inches ? x.inches + ' inches of snow shut the town' : 'Blizzard shuts the town'),
+    bypassbuilt: () => 'Bypass opens; Main St goes quiet',
+    bypasscancel: (e, x) => (x.won ? 'Town wins: state drops the bypass' : 'State drops the bypass'),
+    bypassprop: () => 'State plans a highway around town',
+    cleared: (e, x, a) => a && a + ' cleared, ' + (x.yrs >= 1 ? yrsW(x.yrs) + ' late' : 'at last'),
+    closed: (e, x) => x.name && x.name + ' closes its doors' + (x.yrs >= 2 ? ' after ' + x.yrs + ' years' : ''),
+    confess: (e, x, a) => a && a + ' owns up to the ' + ((ST.CASEWORD || {})[x.k] || 'crime'),
+    crash: (e, x, a, b) => (x.dead != null && P(x.dead) ? nameAt(x.dead, e) + ' killed in a wreck at ' + crashAt(x) : a && 'Wreck at ' + crashAt(x) + (x.drunk ? ': ' + a + ' was drunk' : b ? ': ' + a + ' hits ' + b : '')),
+    cuts: (e, x) => x.role && 'Town lets its ' + x.role + ' go to balance the books',
+    divorce: (e, x, a, b) => a && b && a + ' and ' + b + ' split' + (x.yrs > 0 ? ' after ' + yrsW(x.yrs) : ''),
+    dollaropen: () => 'Dollar Barn comes to Main St',
+    drought: () => 'Dry summer ruins the crops',
+    embezzle: (e, x, a) => a && plOf(e) && 'Money missing at ' + plOf(e) + '; ' + a + ' caught',
+    expand: () => 'Mill adds a second line and is hiring',
+    farmback: (e, x) => (x.was && / farm$/.test(x.was) ? x.was.charAt(0).toUpperCase() + x.was.slice(1) + ' planted again' : 'An idle farm is planted again') + (x.yrs ? ' after ' + yrsW(x.yrs) : ''),
+    fire: (e, x) => { const where = x.name || (e.w.length && P(e.w[0]) ? 'the ' + ST.lnAt(P(e.w[0]), e.i) + ' home' : 'a house'); return x.saved ? 'Fire at ' + where + '; the volunteers save it' : 'Fire destroys ' + where; },
+    flood: (e, x) => (x.levee ? 'Levee holds as the creek rises' : 'Creek floods Creek Rd and the trailer park'),
+    foreclosed: (e, x) => P(e.w[0]) && (x.own ? 'Bank takes the ' + ST.lnAt(P(e.w[0]), e.i) + ' house' : 'The ' + ST.lnAt(P(e.w[0]), e.i) + ' family put out'),
+    founded: (e, x) => ST.T.name + ' is founded' + (x.n ? ': ' + x.n + ' come to work the new mill' : ''),
+    game: (e, x) => x.opp && twn() + (x.us > x.them ? ' beats ' : ' falls to ') + x.opp + ', ' + score(x),
+    ggame: (e, x) => x.opp && 'Girls ' + (x.us > x.them ? 'beat ' : 'fall to ') + x.opp + ', ' + score(x),
+    gtitle: (e, x) => 'Girls are state champions' + (x.w != null ? ', ' + x.w + '-' + x.l : ''),
+    title: (e, x) => 'Conference champions' + (x.w != null ? ', ' + x.w + '-' + x.l : ''),
+    jailed: (e, x, a) => a && (x.mo >= 200 ? a + ' goes to prison' : a + ' gets ' + x.mo + ' months in the county jail'),
+    killing: (e, x, a, b) => a && b && a + ' kills ' + b + ' outside the bar',
+    layoffs: (e, x) => x.n && 'Mill lays off ' + x.n + (x.n === 1 ? ' worker' : ' workers'),
+    leanyear: (e, x) => x.yrs && (x.yrs === 1 ? 'A year' : x.yrs + ' years') + ' since the mill shut',
+    left: (e, x, a) => P(e.w[0]) && (x.fam && x.n > 1 ? 'The ' + ST.lnAt(P(e.w[0]), e.i) + ' family leaves town' : a + ' leaves town'),
+    mayor: (e, x, a) => a && a + ' takes over as mayor',
+    mergeoff: () => 'School merger is off as enrollment comes back',
+    mergeplan: (e, x) => 'State wants to merge the school with Milford' + (x.n ? ': ' + x.n + ' students left' : ''),
+    millaccident: (e, x, a) => a && a + ' killed at the mill',
+    millclosed: (e, x) => 'The mill closes' + (x.n ? ': ' + x.n + ' jobs gone in a day' : ''),
+    millfight: () => 'Tax break for the mill packs the town hall',
+    millnotice: () => 'Notice on the mill gate: sixty days',
+    millreopen: (e, x, a) => 'The mill is back' + (a ? ' under ' + a : ''),
+    millreprieve: (e, x) => 'The mill stays open: ' + (x.tax ? 'the tax break comes through' : 'a late order saves it'),
+    millsold: () => 'Mill goes to an outside company',
+    newstreet: (e, x) => x.n && 'A new street: ' + x.n + (x.lots ? ', ' + x.lots + ' lots for sale' : ''),
+    nplant: (e, x) => 'Milford plant closes' + (x.n ? ': ' + x.n + ' from here out of work' : ''),
+    nplantopen: () => 'Milford plant opens again',
+    opened: (e, x, a) => (x.type === 'farm' ? a && a + ' takes over a farm' : plOf(e) && 'New in town: ' + plOf(e)),
+    orphans: (e, x) => { const last = P(e.w[e.w.length - 1]); if (!last || e.w.length < 2) return ''; const kids = ST.list(kidsOf(e)); const one = e.w.length === 2, k0 = P(e.w[0]); return x.par ? kids + (one ? ' goes' : ' go') + ' to live with ' + (one ? (k0 && k0.sex === 'f' ? 'her' : 'his') : 'their') + ' ' + (last.sex === 'm' ? 'father' : 'mother') : nameAt(last.id, e) + ' takes in ' + kids; },
+    peace: (e, x, a, b) => a && b && a + ' and ' + b + ' end their feud',
+    petition: (e, x) => x.n && x.n + ' sign against the bypass',
+    recession: () => 'Hard times: orders dry up across the county',
+    recovery: () => 'Business picks up again',
+    rescue: (e, x, a, b) => a && b && a + ' saves ' + b + ' from the flood',
+    rivalopen: (e, x) => 'A second ' + ((ST.D.BIZ[x.k] && ST.D.BIZ[x.k].label) || 'shop') + ' on Main St: a price war',
+    rivalry: (e, x) => x.n && twn() + (x.win ? ' beats ' : ' falls to ') + x.n + ', ' + score(x),
+    schoolclosed: () => 'The school closes; buses to Milford',
+    shoplocal: (e, x, a) => a && 'Shop Local drive: ' + x.n + (x.n === 1 ? ' family signs' : ' families sign'),
+    shortweeks: () => 'Mill goes to four-day weeks',
+    tookover: (e, x, a) => a && plOf(e) && (x.how === 'bought' ? a + ' buys ' + (x.was || plOf(e)) : a + ' takes over ' + plOf(e)),
+    tornado: (e, x) => 'Tornado ' + (x.n ? 'flattens ' + (x.n === 1 ? 'a building' : x.n + ' buildings') : 'hits town') + (x.siren ? '' : ', with no warning'),
+    vandal: (e, x, a) => a && x.what && 'Vandals hit ' + x.what + '; ' + a + ' blamed',
+    warover: (e, x) => (x.truce ? 'Price war ends in a truce' : x.lost ? 'Price war over: ' + x.lost + ' closes' : ''),
+    retired: (e, x, a) => a && (x.yrs >= 30 ? a + ' retires after ' + x.yrs + ' years' + (plOf(e) ? ' at ' + plOf(e) : '') : a + ' retires' + (plOf(e) ? ' from ' + plOf(e) : '')),
+    returned: (e) => { const ns = e.w.filter((id) => P(id)).map((id) => nameAt(id, e)); return ns.length ? ST.list(ns) + (ns.length === 1 ? ' comes home' : ' come home') : ''; },
+    will: (e, x, a, b) => a && b && a + '’s will: ' + (x.house ? 'the house' : 'most of it') + ' goes to ' + b,
+    announce: (e) => { const ns = e.w.filter((id) => P(id)).map((id) => nameAt(id, e)); return ns.length ? ST.list(ns) + (ns.length === 1 ? ' runs' : ' run') + ' for council' : ''; },
+    inherit: (e, x, a) => a && a + ' moves into the family home',
+    movedin: (e, x, a, b) => a && b && a + ' moves in with ' + b,
+    theft: (e, x, a) => a && plOf(e) && 'Theft at ' + plOf(e) + '; ' + a + ' to blame',
+    fundraiser: () => 'First Church raises money for the families',
+    burglary: (e) => P(e.w[0]) && 'Break-in at the ' + ST.lnAt(P(e.w[0]), e.i) + ' home',
+    budget: (e, x) => 'Town ends the year ' + (x.net < 0 ? 'in the red' : 'ahead'),
+    spent: (e, x) => x.on && 'Town pays for ' + x.on,
+    vote: (e, x) => ST.D.ISSUES[x.k] && 'Council ' + (x.pass ? 'says yes to ' : 'says no to ') + ST.D.ISSUES[x.k] + (x.ay ? ', ' + (x.pass ? x.ay.length + '-' + x.nay.length : x.nay.length + '-' + x.ay.length) : ''),
+    seat: (e, x, a) => a && a + ' gets a council seat'
+  };
   // E28: a short headline, the way a small paper would set it. Falls back to the first sentence of the story.
   W.headline = (e) => {
     if (!e) return '';
@@ -722,7 +803,16 @@
     if (e.k === 'verdict' && w0 && cw[x.k]) return x.guilty ? nameAt(w0.id, e) + ' found guilty in the ' + cw[x.k] + ' case' : 'Jury clears ' + nameAt(w0.id, e) + ' in the ' + cw[x.k] + ' case';
     if (e.k === 'cold' && cw[x.k]) return 'The ' + cw[x.k] + ' case goes cold';
     if (e.k === 'feud' && w0 && P(e.w[1])) return nameAt(w0.id, e) + ' and ' + nameAt(e.w[1], e) + ' fall out';
-    return firstOf(ST.text(e)) || ST.headline(e);
+    const hl = HEADS[e.k] ? HEADS[e.k](e, x, w0 ? nameAt(w0.id, e) : '', P(e.w[1]) ? nameAt(e.w[1], e) : '') : '';
+    return hl || firstOf(ST.text(e)) || ST.headline(e);
+  };
+  // I41: the paper's lead is the biggest story, not simply the first: weight = size x 10, one more for each person in it,
+  // five more when it touches someone you follow. Only stories of size 2 and up can lead; a list of small ones keeps its order.
+  W.pickLead = (evs) => {
+    const fol = {}; (ST.T.follow || []).forEach((id) => { fol[id] = 1; });
+    let best = -1, bs = -1;
+    evs.forEach((e, i) => { if (e.m < 2) return; const sc = e.m * 10 + e.w.length + (e.w.some((id) => fol[id]) ? 5 : 0); if (sc > bs) { bs = sc; best = i; } });
+    return best < 0 ? 0 : best;
   };
   // The first two sentences of an obituary: who died, and where they came from. F: the name marks to use.
   W.obitLead = (p, F) => (p && p.d ? sentences(ST.obit(p, F)).slice(0, 2).join(' ') : '');

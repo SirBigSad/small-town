@@ -43,7 +43,8 @@
   const pchip = (p, sub) => btn('person', p.id, 'pchip', av(p, 's') + '<span>' + esc(ST.full(p)) + (sub ? '<small>' + esc(sub) + '</small>' : '') + '</span>');
   const plBtn = (l, text) => (l ? btn('place', l.i, 'nm', esc(text || ST.plName(l))) : esc(text || 'out of town'));
   const empty = (t) => '<p class="hint">' + t + '</p>';
-  const money = (v) => (v < 0 ? '−$' : '$') + ST.num(Math.abs(v));
+  // Money in the dollars of its day (R46): the day it moved, or today when left out.
+  const money = (v, day) => ST.cash(v, day);
   const savWord = (v) => (v > 20000 ? 'Comfortable' : v > 5000 ? 'Doing all right' : v > 0 ? 'Getting by' : v > -2500 ? 'Behind' : 'Deep in debt');
   UI.linked = linked; UI.LINK = LINK;
   // Long lists show their first rows. Each "Show more" adds 80 rows to every list on the screen (A.V.more).
