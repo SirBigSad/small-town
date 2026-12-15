@@ -37,7 +37,7 @@ import java.util.ArrayList;
 /** The app's one screen: a WebView showing the Small Town screens, with a small bridge called "Native". */
 public class MainActivity extends Activity {
     static final String ORIGIN = "https://small.town";
-    static final int BG = 0xFF08140F;
+    static final int BG = 0xFF050B08;
     static final String FILE = "town.json", BACKUP = "town.backup.json", FIRST = "town.first.json";
     static final int SAVE_FILE = 31, OPEN_FILE = 32;
 
@@ -459,12 +459,39 @@ public class MainActivity extends Activity {
         }
     }
 
+    // One short, named feel per kind (stage 1 haptics). Unknown kinds act as "tick".
     private void vibrate(String kind) {
-        if (web != null) {
-            int c = "heavy".equals(kind) ? HapticFeedbackConstants.LONG_PRESS
-                    : "click".equals(kind) ? HapticFeedbackConstants.VIRTUAL_KEY : HapticFeedbackConstants.KEYBOARD_TAP;
-            // Follows the phone's own touch-vibration setting; there is no stronger fallback that would ignore it.
-            web.performHapticFeedback(c, HapticFeedbackConstants.FLAG_IGNORE_VIEW_SETTING);
+        if (web == null) return;
+        final int sdk = Build.VERSION.SDK_INT;
+        int c;
+        switch (kind == null ? "tick" : kind) {
+            case "seg":
+                c = sdk >= 34 ? HapticFeedbackConstants.SEGMENT_FREQUENT_TICK : HapticFeedbackConstants.CLOCK_TICK;
+                break;
+            case "click":
+                c = HapticFeedbackConstants.CONTEXT_CLICK;
+                break;
+            case "confirm":
+                c = sdk >= 30 ? HapticFeedbackConstants.CONFIRM : HapticFeedbackConstants.LONG_PRESS;
+                break;
+            case "reject":
+                c = sdk >= 30 ? HapticFeedbackConstants.REJECT : HapticFeedbackConstants.LONG_PRESS;
+                break;
+            case "heavy":
+                c = HapticFeedbackConstants.LONG_PRESS;
+                break;
+            case "lift":
+                c = sdk >= 30 ? HapticFeedbackConstants.GESTURE_START : HapticFeedbackConstants.CLOCK_TICK;
+                break;
+            case "whoosh":
+                c = sdk >= 30 ? HapticFeedbackConstants.GESTURE_END : HapticFeedbackConstants.CONTEXT_CLICK;
+                break;
+            case "tick":
+            default:
+                c = sdk >= 34 ? HapticFeedbackConstants.CLOCK_TICK : HapticFeedbackConstants.KEYBOARD_TAP;
+                break;
         }
+        // Follows the phone's own touch-vibration setting; there is no stronger fallback that would ignore it.
+        web.performHapticFeedback(c, HapticFeedbackConstants.FLAG_IGNORE_VIEW_SETTING);
     }
 }

@@ -31,7 +31,7 @@
   const bar = (pct, col) => '<div class="bar"><i style="width:' + Math.max(2, Math.min(100, pct)) + '%;background:' + col + '"></i></div>';
   const catCol = (e) => 'var(--' + ST.cat(e) + ')';
   const when = (e, now) => { if (e.d === now.day) return ST.clock(e.h); const c = ST.ymd(e.d), n = ST.ymd(now.day); if (now.day - e.d < 6) return ST.DOW[c.dow]; return ST.MON[c.m] + ' ' + c.d + (c.y !== n.y ? ', ' + c.y : ''); };
-  const erow = UI.erow = (e, now, full) => btn('event', e.i, 'erow', '<span class="dot" style="background:' + catCol(e) + '"></span><span class="ebody"><span class="etext">' + esc(ST.text(e)) + '</span><span class="emeta"><b style="color:' + catCol(e) + '">' + ST.CATS[ST.cat(e)][0] + '</b> · ' + (full ? ST.dateStr(e.d) : when(e, now)) + (ST.isSecret(e) ? ' <span class="tag sec">Only you know</span>' : '') + '</span></span>');
+  const erow = UI.erow = (e, now, full) => btn('event', e.i, 'erow', '<span class="dot" style="background:' + catCol(e) + '"></span><span class="ebody"><span class="etext">' + esc(ST.text(e)) + '</span><span class="emeta"><b style="color:' + catCol(e) + '">' + ST.CATS[ST.cat(e)][0] + '</b> · ' + (full ? ST.dateStr(e.d) : when(e, now)) + (ST.hushed(e) ? ' <span class="tag sec">Only you know</span>' : '') + '</span></span>');
   const prow = UI.prow = (p, sub, right) => btn('person', p.id, 'prow', av(p) + '<span class="pb"><span class="pn">' + esc(ST.full(p)) + ' <span>' + ST.age(p, ST.T.day) + '</span></span><span class="sub1">' + esc(sub != null ? sub : ST.jobLine(p)) + '</span></span>' + (right ? '<span class="pr">' + right + '</span>' : ''));
   const pchip = (p, sub) => btn('person', p.id, 'pchip', av(p, 's') + '<span>' + esc(ST.full(p)) + (sub ? '<small>' + esc(sub) + '</small>' : '') + '</span>');
   const plBtn = (l, text) => (l ? btn('place', l.i, 'nm', esc(text || ST.plName(l))) : esc(text || 'out of town'));
@@ -66,7 +66,7 @@
   // Everything worth telling since you left. Small moments are left out only when there is plenty of bigger news.
   UI.awayEvents = (A) => {
     const w = A.V.away; if (!w) return [];
-    const all = ST.T.E.filter((e) => after(e, w.from) && upto(e, w.to) && e.m >= 1), big = all.filter((e) => e.m >= 2);
+    const all = ST.T.E.filter((e) => after(e, w.from) && upto(e, w.to) && e.m >= 1 && !ST.hushed(e)), big = all.filter((e) => e.m >= 2);
     return (big.length >= 12 ? big : all).sort((a, b) => b.m - a.m || b.d - a.d || b.h - a.h);
   };
   // ---------- Town (home) ----------
@@ -112,7 +112,7 @@
     const T = ST.T, now = A.now(), V = A.V; let r = V.range || (V.away ? 'visit' : 'week');
     if (r === 'visit' && !V.away) r = 'day';
     const from = r === 'day' ? { day: now.day, hour: -1 } : { day: now.day - (r === 'year' ? 365 : r === 'month' ? 30 : 7), hour: 0 };
-    const evs = r === 'visit' ? UI.awayEvents(A) : T.E.filter((e) => after(e, from) && ST.visible(e, now) && e.m >= (r === 'day' ? 1 : 2) && !ST.dupe(e)).sort((a, b) => b.m - a.m || b.d - a.d || b.h - a.h);
+    const evs = r === 'visit' ? UI.awayEvents(A) : T.E.filter((e) => after(e, from) && ST.visible(e, now) && e.m >= (r === 'day' ? 1 : 2) && !ST.dupe(e) && !ST.hushed(e)).sort((a, b) => b.m - a.m || b.d - a.d || b.h - a.h);
     const n = (k) => evs.filter((e) => e.k === k).length;
     let h = head('Catch up' + (r === 'visit' && V.away ? ' · away ' + UI.span(V.away.hrs) : ''), 'What you missed', null, false);
     h += '<div class="seg ' + (V.away ? 'five' : 'four') + '">' + (V.away ? [['visit', 'Last visit']] : []).concat([['day', 'Today'], ['week', 'Week'], ['month', 'Month'], ['year', 'Year']]).map((x) => btn('range', x[0], r === x[0] ? 'on' : '', x[1])).join('') + '</div>';
@@ -382,7 +382,7 @@
     const from = now.day - (r === 'day' ? 0 : r === 'week' ? 6 : 364);
     const evs = ST.news(from, now.day, now, r === 'year' ? 3 : 1);
     // A quiet day still has its small doings: the paper runs them as an "Around town" column instead of printing nothing.
-    const small = !evs.length ? T.E.filter((e) => e.d >= from && e.d <= now.day && e.k === 'moment' && ST.visible(e, now) && !ST.isSecret(e) && !/money|family|love/.test((e.x && e.x.c) || '')).slice(-8).reverse() : [];
+    const small = !evs.length ? T.E.filter((e) => e.d >= from && e.d <= now.day && e.k === 'moment' && ST.visible(e, now) && !ST.hushed(e) && !/money|family|love/.test((e.x && e.x.c) || '')).slice(-8).reverse() : [];
     if (!evs.length && small.length) h += '<div class="note">A quiet ' + (r === 'day' ? 'day' : r === 'week' ? 'week' : 'year') + '. No big news, but here is what went on around town.</div>' + shead('Around town') + '<div class="list">' + small.map((e) => erow(e, now, true)).join('') + '</div>';
     else if (!evs.length) h += '<div class="note">No news is good news. Nothing to print ' + (r === 'day' ? 'today' : 'this week') + '.</div>';
     else {
@@ -413,7 +413,7 @@
     const T = ST.T, now = A.now(), e = T.ei[+A.V.arg]; if (!e) return head('Event', 'Forgotten', null, true) + '<div class="note">This was small enough that the town has already forgotten it.</div>';
     let h = head('<span style="color:' + catCol(e) + '">' + ST.CATS[ST.cat(e)][0] + '</span> · ' + ST.dateStr(e.d, true) + ' · ' + ST.clock(e.h), 'What happened', UI.pinnable(e) ? UI.pinBtn(A, e, true) : '', true);
     h += '<div class="bigtext">' + textL(e) + '</div>';
-    if (ST.isSecret(e)) h += '<div class="note">' + svg('lock', 16) + ' Only you and the people involved know this. It isn’t in the paper.</div>';
+    if (ST.hushed(e)) h += '<div class="note">' + svg('lock', 16) + ' Only you and the people involved know this. It isn’t in the paper.</div>';
     const ppl = e.w.map(P).filter((p) => p);
     if (ppl.length || (e.p != null && e.p >= 0)) h += '<div class="chips">' + ppl.slice(0, 8).map((p) => pchip(p)).join('') + (e.p != null && e.p >= 0 ? btn('place', e.p, 'chip', svg('map', 16) + esc(ST.plName(T.L[e.p]))) : '') + '</div>';
     if (e.k === 'vote') h += UI.voteCard(A, e);
@@ -423,7 +423,7 @@
     const ru = ST.rumorFor(e.i); if (ru) h += btn('rumor', ru.i, 'wide', svg('ear', 20) + (ru.pub ? 'How the talk spread' : 'Who knows about this'));
     const ch = ST.chain(e);
     h += shead('Why it happened');
-    if (ch.length) h += '<div class="chain">' + ch.map((c) => btn('event', c.e.i, 'cn', '<span style="width:' + (c.depth - 1) * 14 + 'px;flex-shrink:0"></span><span class="rail"></span><span class="dot" style="background:' + catCol(c.e) + '"></span><span class="ebody"><span class="etext">' + esc(ST.text(c.e)) + '</span><span class="emeta">' + ST.dateStr(c.e.d) + (ST.isSecret(c.e) ? ' <span class="tag sec">Only you know</span>' : '') + '</span></span>')).join('') + '</div>';
+    if (ch.length) h += '<div class="chain">' + ch.map((c) => btn('event', c.e.i, 'cn', '<span style="width:' + (c.depth - 1) * 14 + 'px;flex-shrink:0"></span><span class="rail"></span><span class="dot" style="background:' + catCol(c.e) + '"></span><span class="ebody"><span class="etext">' + esc(ST.text(c.e)) + '</span><span class="emeta">' + ST.dateStr(c.e.d) + (ST.hushed(c.e) ? ' <span class="tag sec">Only you know</span>' : '') + '</span></span>')).join('') + '</div>';
     else h += '<div class="note">No single cause on record. Some things just happen.</div>';
     const ef = ST.effects(e).filter((x) => ST.visible(x, now));
     h += shead('What it led to');
@@ -473,7 +473,7 @@
       if (fam.length) h += '<div class="lbl">Close to home</div><div class="list" style="padding:0">' + fam.map((e) => erow(e, now)).join('') + '</div>';
       h += '</div>';
     });
-    const top = week.filter((e) => e.m >= 3 && !ST.isSecret(e)).sort((a, b) => b.m - a.m).slice(0, 4);
+    const top = week.filter((e) => e.m >= 3 && !ST.hushed(e)).sort((a, b) => b.m - a.m).slice(0, 4);
     if (top.length) h += shead('The town this week') + '<div class="card tight">' + top.map((e) => erow(e, now)).join('') + '</div>';
     return h;
   };

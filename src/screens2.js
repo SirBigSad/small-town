@@ -197,7 +197,7 @@
 
   // ---------- why a person is how they are ----------
   UI.whyRows = (A, p) => {
-    const T = ST.T, ws = ST.whyOf(p); if (!ws.length) return '';
+    const T = ST.T, ws = ST.whyOf(p).filter((w) => !ST.hushed(T.ei[w.ev])); if (!ws.length) return '';
     return shead('Why') + '<div class="card tight">' + ws.map((w) => { const e = T.ei[w.ev]; return btn('event', w.ev, 'erow', '<span class="dot" style="background:var(--' + ST.cat(e) + ')"></span><span class="ebody"><span class="etext">' + esc(w.t) + '</span><span class="emeta">' + esc(ST.headline(e)) + ' · ' + ST.year(e.d) + (w.sec ? ' ' + secret : '') + '</span></span>' + svg('chev', 16)); }).join('') + '</div>';
   };
 

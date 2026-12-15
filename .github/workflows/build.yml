@@ -48,15 +48,23 @@ jobs:
           cp android/java/*.java $J/
           cp android/AndroidManifest.xml $P/
           cp -r android/res/. $P/res/
-      - name: Bundle the Inter and Space Grotesk fonts
+      - name: Bundle the Manrope and Source Serif fonts
         run: |
           F=android/app/src/main/assets/fonts
-          curl -fsSL --retry 3 -o "$F/Inter.ttf" "https://github.com/google/fonts/raw/main/ofl/inter/Inter%5Bopsz,wght%5D.ttf" \
-            || echo "::warning::Could not download Inter; the app will use the phone's own font"
-          curl -fsSL --retry 3 -o "$F/SpaceGrotesk.ttf" "https://github.com/google/fonts/raw/main/ofl/spacegrotesk/SpaceGrotesk%5Bwght%5D.ttf" \
-            || echo "::warning::Could not download Space Grotesk; headings will use Inter"
-          curl -fsSL --retry 3 -o "$F/OFL-Inter.txt" "https://github.com/google/fonts/raw/main/ofl/inter/OFL.txt" || true
-          curl -fsSL --retry 3 -o "$F/OFL-SpaceGrotesk.txt" "https://github.com/google/fonts/raw/main/ofl/spacegrotesk/OFL.txt" || true
+          G=https://github.com/google/fonts/raw/main/ofl
+          curl -fsSL --retry 3 -o "$F/Manrope.ttf" "$G/manrope/Manrope%5Bwght%5D.ttf" \
+            || echo "::warning::Could not download Manrope; the app will use the phone's own font"
+          curl -fsSL --retry 3 -o "$F/SourceSerif4.ttf" "$G/sourceserif4/SourceSerif4%5Bopsz,wght%5D.ttf" \
+            || echo "::warning::Could not download Source Serif 4; titles will use the phone's serif font"
+          curl -fsSL --retry 3 -o "$F/SourceSerif4-Italic.ttf" "$G/sourceserif4/SourceSerif4-Italic%5Bopsz,wght%5D.ttf" \
+            || echo "::warning::Could not download Source Serif 4 Italic; quotes will use the phone's serif font"
+          curl -fsSL --retry 3 -o "$F/OFL-Manrope.txt" "$G/manrope/OFL.txt" || true
+          curl -fsSL --retry 3 -o "$F/OFL-SourceSerif4.txt" "$G/sourceserif4/OFL.txt" || true
+          ls -l $F
+          for n in Manrope.ttf SourceSerif4.ttf SourceSerif4-Italic.ttf; do
+            sz=$(stat -c %s "$F/$n" 2>/dev/null || echo 0)
+            if [ "$sz" -lt 51200 ]; then echo "::warning::$n looks wrong (size $sz); the app will use the system font"; fi
+          done
       - name: Build the APK
         shell: bash
         working-directory: android

@@ -400,7 +400,7 @@
       const fresh = 1 - (now.day - e.d) / 50, c = ST.cat(e);
       const v = (({ loss: -3, trouble: -2, weather: -3 }[c]) || 0) + (({ layoffs: -4, millclosed: -9, closed: -2, title: 6, wedding: 2, millreopen: 7, expand: 3, opened: 2, peace: 2, rescue: 3, recession: -4, recovery: 3, schoolclosed: -6, election: 1, divorce: -1, left: -1, returned: 1, fundraiser: 2, shortweeks: -2, millnotice: -6, millreprieve: 6, leanyear: -2, bypasscancel: 4, shophit: -1, newstreet: 2, gtitle: 5, farmback: 2, warover: -1 }[e.k]) || 0);
       s += v * fresh * (e.m - 1);
-      if (Math.abs(v) * fresh * e.m > tv) { tv = Math.abs(v) * fresh * e.m; top = e; }
+      if (Math.abs(v) * fresh * e.m > tv && !ST.hushed(e)) { tv = Math.abs(v) * fresh * e.m; top = e; }
     }
     if (T.econ.rec) s -= 4;
     const word = s < -22 ? 'Grieving' : s < -12 ? 'Shaken' : s < -5 ? 'Uneasy' : s > 14 ? 'Proud' : s > 6 ? 'Hopeful' : s > 2 ? 'Content' : 'Quiet';
@@ -817,7 +817,7 @@
     const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
     let out = temp + ', ' + sky + ' ' + DAYS[c.dow] + ' in ' + T.name + '.';
     // Secrets stay out of the town's paragraph: it is what anyone could tell you about today.
-    const evs = T.E.filter((e) => e.d === now.day && ST.visible(e, now) && !ST.isSecret(e));
+    const evs = T.E.filter((e) => e.d === now.day && ST.visible(e, now) && !ST.hushed(e));
     const score = (e) => e.m * 2 + (e.w.some((id) => fol.indexOf(id) >= 0) ? 5 : 0) + (e.k === 'moment' ? 0 : 1) + e.h / 100;
     const big = evs.filter((e) => e.m >= 2 || e.w.some((id) => fol.indexOf(id) >= 0)).sort((a, b) => score(b) - score(a)).slice(0, 3);
     const small = evs.filter((e) => big.indexOf(e) < 0 && (e.k === 'moment' || (e.k === 'game' && !ST.dupe(e)) || e.k === 'rivalry' || e.k === 'pet')).sort((a, b) => b.h - a.h).slice(0, big.length ? 1 : 2);
@@ -873,7 +873,26 @@
   const PRIVATE = { funeral: 1, moment: 1, argue: 1, favor: 1, help: 1, told: 1, dropped: 1, loan: 1, repaid: 1, unpaid: 1, heirloom: 1, soldtruck: 1, fading: 1, low: 1, confront: 1, stayed: 1, slander: 1, feud: 1, broke: 1, will: 1, drinking: 1, relapse: 1, tight: 1, secondjob: 1, millrumor: 1, bill: 1 };
   // Towns saved before build 5 wrote the Milford game twice: as a game, and again as the rivalry. The game is the copy.
   ST.dupe = (e) => e.k === 'game' && !!ST.T.ei[e.i + 1] && ST.T.ei[e.i + 1].k === 'rivalry' && ST.T.ei[e.i + 1].d === e.d;
-  ST.printable = (e) => !ST.isSecret(e) && !ST.dupe(e) && !PRIVATE[e.k] && !(e.k === 'brokeword' && e.x.pk !== 'vote');
+  // Hushed: what nobody in town is supposed to know yet. A secret event; an event behind talk that has not gone public
+  // (an affair, a theft, money trouble, a diagnosis, someone's drinking); and drinking or a relapse while the drinking
+  // itself is not public talk. Words only: the town is not changed. A fire stays news even while who set it is a secret.
+  const HUSHK = { affair: 1, drinking: 1, theft: 1, health: 1, debt: 1 };
+  let hushT = null, hushN = -1, hushEv = null;
+  const rumorIdx = () => {
+    const T = ST.T, R = T.R || [];
+    if (hushT !== T || hushN !== R.length) { hushT = T; hushN = R.length; hushEv = {}; R.forEach((r) => { if (r && r.ev != null && !hushEv[r.ev]) hushEv[r.ev] = r; }); }
+    return hushEv;
+  };
+  ST.drinkPublic = (id) => (ST.T.R || []).some((r) => r.k === 'drinking' && r.pub && !r.dead && r.ab.indexOf(id) >= 0);
+  ST.hushed = (e) => {
+    if (!e) return true;
+    if (ST.isSecret(e)) return true;
+    const r = e.i != null ? rumorIdx()[e.i] : null;
+    if (r && !r.dead && !r.pub && HUSHK[r.k]) return true;
+    if ((e.k === 'drinking' || e.k === 'relapse') && !(r && r.pub) && !ST.drinkPublic(e.w[0])) return true;
+    return false;
+  };
+  ST.printable = (e) => !ST.hushed(e) && !ST.dupe(e) && !PRIVATE[e.k] && !(e.k === 'brokeword' && e.x.pk !== 'vote');
   ST.news = (from, to, now, min) => ST.T.E.filter((e) => e.d >= from && e.d <= to && e.m >= (min || 2) && ST.visible(e, now) && ST.printable(e)).sort((a, b) => b.m - a.m || b.d - a.d || b.h - a.h);
   // Something from this date in an earlier year; failing that, from this week, and then it says so.
   ST.onThisDay = (now) => { const c = ST.ymd(now.day), dist = (e) => Math.abs(ST.ymd(e.d).d - c.d); return ST.T.E.filter((e) => { if (e.m < 3 || e.d > now.day - 300 || !ST.printable(e)) return false; const x = ST.ymd(e.d); return x.m === c.m && Math.abs(x.d - c.d) <= 3; }).sort((a, b) => dist(a) - dist(b) || b.m - a.m || b.d - a.d)[0] || null; };
@@ -914,7 +933,7 @@
     out.people.sort((a, b) => (out.why[a.id] ? 1 : 0) - (out.why[b.id] ? 1 : 0) || (here(a) ? 0 : 1) - (here(b) ? 0 : 1) || a.ln.localeCompare(b.ln) || a.id - b.id);
     T.L.forEach((l) => { if (l.k !== 'lot' && (ST.plName(l) + ' ' + ST.plKind(l) + ' ' + l.was.join(' ') + ' ' + l.st).toLowerCase().indexOf(s) >= 0) out.places.push(l); });
     const words = s.split(/\s+/);
-    for (let i = T.E.length - 1; i >= 0 && out.events.length < out.cap; i--) { const e = T.E[i]; if (e.m < 2 || !ST.visible(e, now)) continue; const t = (ST.text(e) + ' ' + ST.year(e.d) + ' ' + ST.CATS[ST.cat(e)][0]).toLowerCase(); if (words.every((w) => t.indexOf(w) >= 0)) out.events.push(e); }
+    for (let i = T.E.length - 1; i >= 0 && out.events.length < out.cap; i--) { const e = T.E[i]; if (e.m < 2 || !ST.visible(e, now) || (ST.hushed(e) && !ST.isSecret(e))) continue; const t = (ST.text(e) + ' ' + ST.year(e.d) + ' ' + ST.CATS[ST.cat(e)][0]).toLowerCase(); if (words.every((w) => t.indexOf(w) >= 0)) out.events.push(e); }
     return out;
   };
   ST.lifeOf = (p, now) => ST.T.E.filter((e) => e.m >= 1 && !ST.dupe(e) && (e.w.indexOf(p.id) >= 0 || (e.x && (e.x.val === p.id || e.x.dead === p.id))) && ST.visible(e, now)).sort((a, b) => b.d - a.d || b.h - a.h);

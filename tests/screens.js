@@ -1,19 +1,21 @@
 // Draws every screen of a founded town in node, with every tab, range and filter, so a typo in the screen code
 // can't ship (the town checks alone never run it). Runs in the cloud build. Run: node tests/screens.js
 global.window = global;
-['palettes', 'data', 'sim1', 'sim2', 'sim3', 'sim4', 'view', 'view2', 'audit', 'screens', 'screens2', 'screens3', 'time', 'news'].forEach((f) => require('../src/' + f + '.js'));
+['palettes', 'data', 'sim1', 'sim2', 'sim3', 'sim4', 'view', 'view2', 'words', 'audit', 'faces', 'frog', 'screens', 'screens2', 'screens3', 'look', 'time', 'news'].forEach((f) => require('../src/' + f + '.js'));
 const ST = global.ST, UI = ST.UI;
 let fails = 0, drawn = 0;
 const T = ST.newTown(11, ST.realDay(2026, 11, 13)); ST.coarse = true; ST.runTo(T.start - 1); ST.coarse = false;
 for (let i = 0; i < 400; i++) ST.stepDay();
 T.min = 600; T.follow = T.live.slice(3, 8);
 // What app.js gives the screens, kept minimal.
-const S = { theme: { auto: true, month: 0 }, speed: 1, away: 1, alerts: true, tour: 1, read: {} };
+const S = { theme: { auto: true, month: 0 }, speed: 1, away: 1, alerts: true, tour: 1, read: {}, tips: { all: 1 }, roger: true, buzz: true, calm: false, decks: {} };
 const V = { stack: [] };
 const now = () => ({ day: T.day, hour: Math.floor(T.min / 60), min: Math.floor(T.min % 60) });
 const A = { S: S, V: V, now: now, BUILD: 'test', SPEEDS: [[1, 'Real time', '1×', ''], [60, 'An hour a minute', '1 hr / min', ''], [1440, 'A day a minute', '1 day / min', ''], [10080, 'A week a minute', '1 wk / min', ''], [43200, 'A month a minute', '1 mo / min', '']],
   fast: () => false, textZoom: () => 1, blocked: () => false, synced: () => true, clockGap: () => 75, lapse: { on: false, past: [], q: [] },
-  clockLine: (n) => ST.dateStr(n.day) + ' · ' + ST.clock(n.hour, n.min), mapLine: (n) => 'Map · ' + ST.clock(n.hour, n.min) };
+  clockLine: (n) => ST.dateStr(n.day) + ' · ' + ST.clock(n.hour, n.min), mapLine: (n) => 'Map · ' + ST.clock(n.hour, n.min),
+  buzz: () => {}, firstKey: () => 'test' };
+ST.Faces.seed(T.seed);
 const BAD = /undefined|NaN|\[object|null(?![-\w])/;
 function draw(name, fn, setup) {
   if (setup) setup();
@@ -22,6 +24,7 @@ function draw(name, fn, setup) {
   drawn++;
   const text = String(html).replace(/<[^>]*>/g, ' ');
   if (typeof html !== 'string' || !html.length) { fails++; console.log('FAIL', name, 'drew nothing'); }
+  else if (/the frog/i.test(text)) { fails++; console.log('FAIL', name, 'calls Roger "the frog"'); }
   else if (BAD.test(text)) { fails++; console.log('FAIL', name, 'shows:', text.match(new RegExp('.{0,50}' + BAD.source + '.{0,30}'))[0].trim()); }
 }
 const P = ST.P, HH = ST.HH, live = T.live.map(P);
@@ -421,6 +424,87 @@ if (ST.pack() !== before2 || ST.T !== T) { fails++; console.log('FAIL planning a
   const both = live.filter((p) => p.sep && p.sp >= 0 && p.hh >= 0 && P(p.sp).hh === p.hh);
   if (both.length) { fails++; console.log('FAIL separated but under one roof: ' + ST.full(both[0])); }
   if (ST.pack() !== before8) { fails++; console.log('FAIL the stage 5 fix checks changed the town'); }
+}
+// Stage 1A (the Emerald redesign's ground work): words, faces, Roger, hushing. None of it may change the town.
+{
+  const before1 = ST.pack(), W = ST.W, n0 = now(), fs = require('fs');
+  W.use(A); W.cache.clear();
+  // (b) names match at the start of a word: "ward" is Wendy Ward, never Howard; a married woman is found by her birth name.
+  const base = live.find((p) => ST.age(p, T.day) > 20) || live[0];
+  const how = Object.assign({}, base, { fn: 'Howard', nk: '', ln: 'Smith', bn: 'Smith' }), wrd = Object.assign({}, base, { fn: 'Wendy', nk: '', ln: 'Ward', bn: 'Ward' });
+  if (W.match(how, 'ward')) { fails++; console.log('FAIL "ward" matches a Howard'); }
+  if (!W.match(wrd, 'ward')) { fails++; console.log('FAIL "ward" does not match a Ward'); }
+  const wed = live.find((p) => p.sex === 'f' && p.bn && p.bn !== p.ln && ST.age(p, T.day) > 25);
+  if (wed) { const m = W.match(wed, wed.bn); if (!m || m.via.indexOf('born') !== 0) { fails++; console.log('FAIL a married woman is not found by her birth name ' + wed.bn); } }
+  else console.log('note: no married woman with a different birth name to test');
+  // (c) something only you know stays off every public line, and shows on the person's own life with "Only you know".
+  const who = live.find((p) => ST.age(p, T.day) > 25 && !ST.drinkPublic(p.id) && !T.E.some((e) => (e.k === 'drinking' || e.k === 'relapse') && e.w[0] === p.id)) || adult;
+  const ix = T.E[T.E.length - 1].i + 1, hid = { i: ix, k: 'drinking', d: n0.day, h: Math.max(0, n0.hour - 1), w: [who.id], m: 3, x: { s: 0 } };
+  const oldDrink = who.drink, oldWhy = who.why.drinking;
+  T.E.push(hid); T.ei[ix] = hid; who.drink = 2; who.why.drinking = ix; W.cache.clear();
+  const line = ST.text(hid), link = new RegExp('data-act="event" data-arg="' + ix + '"');
+  if (!ST.hushed(hid)) { fails++; console.log('FAIL a private drinking event is not hushed'); }
+  const shows = (where, out) => { const t = typeof out === 'string' ? out : JSON.stringify(out); if (t.indexOf(line) >= 0 || link.test(t)) { fails++; console.log('FAIL something only you know shows in ' + where); if (process.env.DBG) { const j = t.indexOf(line) >= 0 ? t.indexOf(line) : t.search(link); console.log('   ...' + t.slice(Math.max(0, j - 400), j + 200)); } } };
+  const away = { from: { day: n0.day - 3, hour: 9 }, to: n0, hrs: 72 };
+  [null, away].forEach((aw) => {
+    V.away = aw; V.awayRead = false;
+    shows('Today', UI.town(A));
+    ['visit', 'day', 'week', 'month', 'year'].forEach((r) => { V.range = r; shows('Catch up ' + r, UI.catch(A)); });
+    for (let n = 0; n < 20; n++) shows('Roger line ' + n, W.rogerLine(A, n).text);
+  });
+  V.away = away; shows('the away story', ST.awayStory(UI.awayEvents(A), away)); V.away = null;
+  V.arg = who.id; V.tab = 'now'; shows('the person Now tab', UI.person(A));
+  const rn = W.rightNow(who, n0, ST.snapshot(n0)); shows('Right now', rn.line + ' ' + rn.why);
+  if (ST.news(n0.day - 365, n0.day, n0).indexOf(hid) >= 0) { fails++; console.log('FAIL a private event made the news'); }
+  shows('the digest', ST.digest(n0).text);
+  [ST.full(who), who.fn, 'drinking'].forEach((q) => { V.q = q; shows('search ' + q, UI.searchResults(A)); });
+  V.q = '';
+  const before1b = ST.pack();
+  shows('the alerts and the morning paper', ST.TIME.plan({ t0: 0, away: 60, alerts: true, paper: 7, frames: true, off: {}, quiet: ST.TIME.QUIET[0] }));
+  if (ST.pack() !== before1b) { fails++; console.log('FAIL planning changed the town'); }
+  V.tab = 'life'; const life = UI.person(A), at = life.search(link);
+  if (at < 0 || life.slice(at, life.indexOf('</button>', at)).indexOf('Only you know') < 0) { fails++; console.log('FAIL the person\'s own life does not show the private event as "Only you know"'); }
+  T.E.pop(); delete T.ei[ix]; who.drink = oldDrink; if (oldWhy === undefined) delete who.why.drinking; else who.why.drinking = oldWhy; W.cache.clear();
+  // (e) Look at this next: recent (120 days at most), best first.
+  const picks = W.heroPicks(A, 50);
+  if (picks.some((e) => e.d < n0.day - 120)) { fails++; console.log('FAIL a hero pick is older than 120 days'); }
+  const sc = picks.map((e) => W.heroScore(e, n0, T.follow));
+  if (sc.some((v, i) => i && v > sc[i - 1])) { fails++; console.log('FAIL hero picks are not best first'); }
+  // (i) Roger loads in node and draws a still.
+  const F = ST.Frog;
+  if (!F || ['blush', 'shh', 'tiphat', 'sleep', 'think'].some((k) => F.poses.indexOf(k) < 0)) { fails++; console.log('FAIL Roger is missing a pose'); }
+  else if (String(F.still('peek', 28)).indexOf('<svg') < 0) { fails++; console.log('FAIL Roger\'s still drawing is not an svg'); }
+  // (j) the new display files never roll the town's dice or read the real clock.
+  fs.readdirSync(__dirname + '/../src').filter((f) => /^(words|look|faces|frog|ui-.*|arrive|fx)\.js$/.test(f)).forEach((f) => {
+    const src = fs.readFileSync(__dirname + '/../src/' + f, 'utf8');
+    if (/\b(ST\.)?(rnd|ri|pick|ch)\(/.test(src)) { fails++; console.log('FAIL ' + f + ' rolls the town dice'); }
+    if (/Math\.random|Date\.now/.test(src)) { fails++; console.log('FAIL ' + f + ' uses Math.random or Date.now'); }
+  });
+  // (l) faces: the same person always gets the same face; another town gives them another face.
+  const f1 = ST.Faces.svg(adult, 48), f2 = ST.Faces.svg(adult, 48);
+  if (f1 !== f2 || f1.indexOf('<svg') < 0) { fails++; console.log('FAIL a face is not the same twice'); }
+  ST.Faces.seed(T.seed + 1); const f3 = ST.Faces.svg(adult, 48); ST.Faces.seed(T.seed);
+  if (f3 === f1) { fails++; console.log('FAIL two towns give the same face'); }
+  if (ST.Faces.svg(adult, 48) !== f1) { fails++; console.log('FAIL a face changed after switching towns and back'); }
+  // (m) secrets: every item has words; a person's public interest does not move when their secrets are hidden.
+  const sl = W.secretList(n0);
+  if (sl.some((x) => !x.text || BAD.test(x.text))) { fails++; console.log('FAIL a secret has no words'); }
+  const byW = {}; sl.forEach((x) => { byW[x.id] = (byW[x.id] || 0) + x.w; });
+  const top = Object.keys(byW).sort((a, b) => byW[b] - byW[a])[0], sp = top != null ? P(+top) : adult;
+  const i1 = W.interest(sp), kept = [], keptP = { will: sp.will, fav: sp.fav };
+  (T.R || []).forEach((r) => { if (!r.pub && r.ab.indexOf(sp.id) >= 0) { kept.push([r, r.kn]); r.kn = {}; } });
+  sp.will = null; sp.fav = -1; W.cache.clear();
+  const i2 = W.interest(sp);
+  kept.forEach((k) => { k[0].kn = k[1]; }); Object.assign(sp, keptP); W.cache.clear();
+  if (i1 !== i2) { fails++; console.log('FAIL hiding ' + ST.full(sp) + '\'s secrets changed how interesting they look: ' + i1 + ' / ' + i2); }
+  // (p) the next election lands on a day the sim would hold one (sim3.js calendar()).
+  const voteDay = (d) => { const c = ST.ymd(d); return c.y % 2 === 0 && c.m === 10 && c.dow === 2 && c.d >= 2 && c.d <= 8; };
+  [0, 200, 400, 700, 1100].forEach((k) => {
+    const d0 = n0.day + k, nx = W.nextElection({ day: d0, hour: 12 });
+    if (!nx || !voteDay(nx.day) || nx.day < d0) { fails++; console.log('FAIL the next election is on the wrong day from ' + ST.dateStr(d0)); return; }
+    for (let d = d0; d < nx.day; d++) if (voteDay(d)) { fails++; console.log('FAIL the next election skips one'); break; }
+  });
+  if (ST.pack() !== before1) { fails++; console.log('FAIL the stage 1A checks changed the town'); }
 }
 draw('guide list', () => UI.guide(A), () => { V.arg = null; });
 ST.GUIDE.forEach((c, i) => draw('guide ' + c[0], () => UI.guide(A), () => { V.arg = i; }));

@@ -706,7 +706,7 @@
   ST.awayStory = (evs, w, F) => {
     F = F || PLAIN; const T = ST.T, fol = T.follow || [];
     let out = spanWords(w.hrs) + ' went by in ' + T.name + '.';
-    const pub = evs.filter((e) => !ST.isSecret(e) && e.m >= 2 && !ST.dupe(e)), top = pub.slice(0, pub.length > 6 ? 3 : 2);
+    const pub = evs.filter((e) => !ST.hushed(e) && e.m >= 2 && !ST.dupe(e)), top = pub.slice(0, pub.length > 6 ? 3 : 2);
     if (!top.length) return out + ' Nothing much happened. Small towns have long quiet stretches.';
     out += ' ' + (top[0].m >= 4 ? 'The big news: ' : 'Mostly this: ') + top.map((e) => ST.text(e, F)).join(' ');
     const n = (k) => evs.filter((e) => e.k === k).length, bits = [];

@@ -90,7 +90,7 @@ public class AlertReceiver extends BroadcastReceiver {
             PendingIntent tap = PendingIntent.getActivity(c, 100 + id, open, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
             Notification n = new Notification.Builder(c, PAPER.equals(ch) ? PAPER : CHANNEL)
                     .setSmallIcon(R.drawable.ic_notify)
-                    .setColor(0xFFFF5A5F)
+                    .setColor(0xFF92DA6E)
                     .setContentTitle(title == null || title.isEmpty() ? "Small Town" : title)
                     .setContentText(text)
                     .setStyle(new Notification.BigTextStyle().bigText(text))
