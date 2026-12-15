@@ -10,6 +10,8 @@
 //   A town in a bottle (Y81): the day log, the player's journal and the start copies kept beside the town, and one file
 //     with all of it to send (Settings, Testing), opened on a computer by tests/bottle.js.
 //   The twin check (Y82): the Town health check's last row founds seed 7 in a worker and compares it with src/twin.js.
+//   The tester's clipboard (Y85): 7 taps on the build number at the foot of Settings open Tester, a checklist of
+//     what to try on the phone (this build's try lines from news.js, and the standing steps), each Works, Wrong or Skip.
 //   Settings, Testing: the problems and flags, to read, open again and send.
 (function () {
   'use strict';
@@ -44,7 +46,7 @@
   // Screen ids in the player's words (CLAUDE.md, the tab words), never the id itself.
   const SCR = { town: 'Today', people: 'People', map: 'Map', paper: 'News', more: 'Town', catch: 'Catch up', person: 'a person’s page', event: 'a story', place: 'a place',
     hh: 'a home', settings: 'Settings', guide: 'the guide', deck: 'Meet the town', hello: 'the hello card', skipping: 'skipping ahead', founding: 'the years going by',
-    welcome: 'the start', time: 'Time', lapse: 'Time-lapse', search: 'Search', towns: 'Your towns', health: 'the Town health check', news: 'What’s new', testing: 'Testing',
+    welcome: 'the start', time: 'Time', lapse: 'Time-lapse', search: 'Search', towns: 'Your towns', health: 'the Town health check', news: 'What’s new', testing: 'Testing', tester: 'Tester',
     tproblem: 'a problem', tflag: 'a flag', coming: 'Coming up', secrets: 'Only you know', badblood: 'Bad blood', notes: 'Notes', diary: 'a diary', talk: 'a talk', weather: 'the weather',
     recap: 'the Sunday recap', notify: 'Alerts', threads: 'Threads', families: 'Families', records: 'Records', history: 'a place’s past', year: 'a year', legends: 'Legends', milford: 'the town next door' };
   const scrWord = (id) => SCR[id] || 'a page';
@@ -67,6 +69,8 @@
     if (a === 'closesheet') return 'Close';
     if (a === 'range') return 'Catch up, ' + (g === 'visit' ? 'since you left' : g);
     if (a === 'flag' || a === 'flagsave') return 'Flag';
+    if (a === 'tstep') return 'Tester, ' + ({ ok: 'Works', wrong: 'Wrong', skip: 'Skip' }[String(g).split('|')[1]] || 'a step');
+    if (a === 'buildtap') return 'The build number';
     return 'A button on ' + scrWord(s);
   }
   // Real time in words: "today at 3:12 pm", "yesterday at 9:05 am", "on Tuesday", "on Dec 3".
@@ -200,16 +204,19 @@
   const pathNow = () => ({ stack: V.stack.map((s) => [s.screen, s.arg == null ? null : s.arg]), screen: [V.screen, V.arg == null ? null : V.arg], ccard: V.ccard || 0, range: V.range || null, pf: V.pf || null, tab: V.tab || null, nseg: V.nseg || null });
   let pending = null;
   // Open the flag sheet for an element (a held row, or the page itself from the corner flag).
-  TOOLS.flagFor = (el) => {
+  // o (the tester's Wrong, Y85): { text, why, step } in place of what is under the finger.
+  TOOLS.flagFor = (el, o) => {
     if (!ST.T || V.busy) return;
-    const T = ST.T, text = String(el ? el.innerText || el.textContent || '' : '').replace(/\s+/g, ' ').trim().slice(0, 300);
+    o = o || {};
+    const T = ST.T, text = String(o.text != null ? o.text : el ? el.innerText || el.textContent || '' : '').replace(/\s+/g, ' ').trim().slice(0, 300);
     const who = ids(el, '[data-act="person"], [data-act="tie"]', 'data-arg'); if (V.screen === 'person' && V.arg != null && who.indexOf(+V.arg) < 0) who.unshift(+V.arg);
     const evs = ids(el, '[data-act="event"]', 'data-arg'); ids(el, '[data-ev]', 'data-ev').forEach((i) => { if (evs.indexOf(i) < 0) evs.push(i); }); if (V.screen === 'event' && V.arg != null && evs.indexOf(+V.arg) < 0) evs.unshift(+V.arg);
     const d = diary()[0];
     // The copy of the town is taken now, so it is the moment that felt wrong; it is only written if the flag is kept.
     let copy = null; if (onPhone()) { try { copy = (ST.packLight || ST.pack)(); } catch (e) { copy = null; } }
-    pending = { id: newId('f'), at: Date.now(), build: A.BUILD, sim: ST.SIM, why: null, note: '', text: text, screen: V.screen, path: pathNow(), who: who.slice(0, 8), evs: evs.slice(0, 8), day: T.day, min: Math.round(T.min || 0), moment: null, err: d && Date.now() - (d.last || d.at) < 120000 ? d.id : null, town: A.firstKey(), step: null, copy: copy };
-    A.openSheet('<h2>What felt off?</h2>' + (text ? '<p class="flagq">' + esc(text) + '</p>' : '') + LOOK.chips(WHY.map((w) => [w[0], w[1]]), null, 'flagpick', 'flagchips')
+    pending = { id: newId('f'), at: Date.now(), build: A.BUILD, sim: ST.SIM, why: null, note: '', text: text, screen: V.screen, path: pathNow(), who: who.slice(0, 8), evs: evs.slice(0, 8), day: T.day, min: Math.round(T.min || 0), moment: null, err: d && Date.now() - (d.last || d.at) < 120000 ? d.id : null, town: A.firstKey(), step: o.step || null, copy: copy };
+    if (o.why) pending.why = o.why;
+    A.openSheet('<h2>' + (o.step ? 'What went wrong?' : 'What felt off?') + '</h2>' + (text ? '<p class="flagq">' + esc(text) + '</p>' : '') + LOOK.chips(WHY.map((w) => [w[0], w[1]]), o.why || null, 'flagpick', 'flagchips')
       + '<textarea id="flagnote" class="inp area" maxlength="300" placeholder="Anything to add? (optional)" aria-label="Anything to add?"></textarea>'
       + btn('flagsave', null, 'wide solid', 'Keep it') + '<p class="hint">Kept on this phone, in Settings, Testing, until you send it. Your town isn’t changed.</p>', 'flagsheet');
     A.buzz('lift');
@@ -296,14 +303,14 @@
   const settings0 = UI.settings;
   UI.settings = (A) => {
     const h = settings0(A), n = diary().length, m = flags().length, i = h.lastIndexOf('<p class="hint">Town seed');
-    const g = LOOK.label('Testing') + '<div class="card sgroup">' + LOOK.row({ act: 'go', arg: 'testing', icon: 'flag', title: 'Problems and flags', sub: esc((n ? n + (n === 1 ? ' problem' : ' problems') : 'No problems') + ' · ' + (m ? m + (m === 1 ? ' flag' : ' flags') : 'no flags')) }) + '<p class="hint">Hold anything that feels wrong for a moment to flag it.</p></div>';
+    const g = LOOK.label('Testing') + '<div class="card sgroup">' + LOOK.row({ act: 'go', arg: 'testing', icon: 'flag', title: 'Problems and flags', sub: esc((n ? n + (n === 1 ? ' problem' : ' problems') : 'No problems') + ' · ' + (m ? m + (m === 1 ? ' flag' : ' flags') : 'no flags')) }) + (S.tester ? LOOK.row({ act: 'go', arg: 'tester', icon: 'check', title: 'Tester', sub: esc(TOOLS.testerLine()) }) : '') + '<p class="hint">Hold anything that feels wrong for a moment to flag it.</p></div>';
     return i < 0 ? h + g : h.slice(0, i) + g + h.slice(i);
   };
   // The health check's page: how many problems are kept, and the way to them.
   UI.testingLink = () => { const n = diary().length; return '<p class="hint">Problems kept: ' + n + '</p>' + btn('go', 'testing', 'wide', LOOK.icon('flag', 'sm') + 'Testing: problems and flags'); };
   // The "?" on these pages opens "Testing on your phone".
   const help0 = UI.helpFor;
-  UI.helpFor = (A) => { if (A && A.V && /^(testing|tproblem|tflag)$/.test(A.V.screen)) { const i = ST.GUIDE.findIndex((c) => c[0] === 'Testing on your phone'); if (i >= 0) return i; } return help0 ? help0(A) : null; };
+  UI.helpFor = (A) => { if (A && A.V && /^(testing|tproblem|tflag|tester)$/.test(A.V.screen)) { const i = ST.GUIDE.findIndex((c) => c[0] === 'Testing on your phone'); if (i >= 0) return i; } return help0 ? help0(A) : null; };
 
   // ---------- sending ----------
   const header = () => A.report().split('\n\n')[0];
@@ -468,7 +475,7 @@
     return { v: 2, build: String(A.BUILD), sim: ST.SIM, at: Date.now(), device: dev, firstKey: key,
       town: T ? { name: T.name, day: T.day, people: T.live.length, seed: T.seed, start: T.start, off: T.off || 0, sim: T.sim || 1 } : null,
       dl: TOOLS.dayLog(key), jr: TOOLS.journal(key).concat(pend), segs: TOOLS.segs().filter((s) => s.key === key), flags: flags(), diary: diary(),
-      speed: [], tester: null, repairs: null, twin: twinRes(), settings: settings };
+      speed: [], tester: TOOLS.results(), repairs: null, twin: twinRes(), settings: settings };
   };
   function bottleOut() {
     if (!ST.T || V.busy) { A.toast('Try again once the town has finished.'); return; }
@@ -498,6 +505,113 @@
     + btn('bottle', null, 'wide solid', LOOK.icon('share', 'sm') + 'Send this town to be checked')
     + label('Same town as the computer?') + '<p class="ctext">' + esc(twinLine()) + '</p>' + btn('go', 'health', 'wide', 'Town health check');
 
+  // ---------- the tester's clipboard (Y85) ----------
+  // Results kept per build, the last 20: { build, device, at, steps: { id: [state, note, flagId] } }, state 'ok', 'wrong'
+  // or 'skip'. The steps: this build's try lines (news.js items given as { t, try }) and the standing steps below, the same
+  // every build (later stages add their own). A step can be redone: the newest answer counts.
+  const MAXB = 20, STATES = { ok: 'Works', wrong: 'Wrong', skip: 'Skip' };
+  const GROUPS = [['feel', 'Feel'], ['look', 'Look'], ['phone', 'Phone'], ['alerts', 'Alerts and widget'], ['saving', 'Saving']];
+  const BUZZ = ['tick', 'seg', 'click', 'confirm', 'reject', 'heavy', 'lift', 'whoosh'];
+  const BUZZW = { tick: 'Tick', seg: 'Switch', click: 'Click', confirm: 'Yes', reject: 'No', heavy: 'Heavy', lift: 'Lift', whoosh: 'Whoosh' };
+  const devNow = () => { try { const d = JSON.parse(A.nat('device') || 'null'); return d && typeof d === 'object' ? d : null; } catch (e) { return null; } };
+  const devWords = (d) => {
+    if (!d) return 'A computer’s browser';
+    const model = String(d.model || 'A phone'), maker = String(d.maker || ''), name = maker && model.toLowerCase().indexOf(maker.toLowerCase()) < 0 ? maker + ' ' + model : model;
+    return name + (d.android ? ', Android ' + d.android : '');
+  };
+  // Small lines read from the phone, shown under a step.
+  const diaryLine = () => { const b = String(A.BUILD), l = diary().filter((x) => String(x.build) === b && x.crash); return l.length ? 'The diary has ' + (l.length === 1 ? 'a problem' : l.length + ' problems') + ' from this build where the app stopped. The last: ' + whereWord(l[0]) + ', ' + whenWord(l[0].last || l[0].at) + '.' : 'The diary has nothing from this build where the app stopped.'; };
+  const fontLine = () => { const f = +A.nat('fontScale'); return f ? 'This phone’s text size: ' + (Math.round(f * 100) / 100) + ' times normal.' : ''; };
+  const widgetLine = () => { const n = +A.nat('widgetCount'); return window.Native ? (n ? n + (n === 1 ? ' widget' : ' widgets') + ' on the home screen.' : 'No widget on the home screen yet.') : ''; };
+  const STEPS = TOOLS.STEPS = [
+    { id: 'buzz', g: 'feel', t: 'Feel each buzz', how: 'Tap each one below. Each should feel different, and none when buzzes are off in Settings.', more: () => '<div class="chips tbuzz">' + BUZZ.map((k) => btn('tbuzz', k, 'chip', esc(BUZZW[k]))).join('') + '</div>' },
+    { id: 'bigtext', g: 'look', t: 'Large text', how: 'Set the phone’s own text size to large, and Settings, Text size to Phone. Nothing should be cut off or overlap.', more: fontLine },
+    { id: 'lefty', g: 'look', t: 'Left-handed', how: 'Turn on Left-handed in Settings. Roger and the toasts move to the left.' },
+    { id: 'roger', g: 'look', t: 'Roger off', how: 'Turn Roger off in Settings. His lines show as plain text and he is drawn nowhere.' },
+    { id: 'calm', g: 'look', t: 'Less motion', how: 'Turn on Less motion in Settings. Pages fade instead of sliding, and nothing keeps moving.' },
+    { id: 'rotate', g: 'look', t: 'Turn the phone or split the screen', how: 'Turn the phone sideways, or use it in split screen. The page still fits and nothing is lost.' },
+    { id: 'saver', g: 'phone', t: 'Battery saver', how: 'Turn on the phone’s battery saver and play for a while. The clock keeps going and alerts still come.' },
+    { id: 'airplane', g: 'phone', t: 'Airplane mode for a day', how: 'Leave the phone in airplane mode for a day, then open the app. Since you left should catch up as usual.' },
+    { id: 'lockskip', g: 'phone', t: 'Lock the phone mid-skip', how: 'Start skipping a week, lock the phone, then come back. The skip finishes or carries on, and nothing is lost.' },
+    { id: 'forcestop', g: 'phone', t: 'Force stop mid-skip', how: 'Start skipping a week, then force stop the app in the phone’s settings and open it again. No “Something went wrong” card, and the town is where it was saved.', more: diaryLine },
+    { id: 'widget', g: 'alerts', t: 'The widget', how: 'Add the Small Town widget to the home screen, leave the app and wait an hour. It should show the town’s date and news.', more: widgetLine },
+    { id: 'paper', g: 'alerts', t: 'The morning paper', how: 'Turn on the morning paper in Settings, leave the app overnight. It arrives at the hour you picked.' },
+    { id: 'testalert', g: 'alerts', t: 'A test alert', how: 'Tap Send one. An alert should arrive within a few seconds.', more: () => window.Native ? '<div class="acts">' + btn('talert', null, 'btn small', 'Send one') + '</div>' : '' }
+  ];
+  // Each kind of alert, for someone you follow (TIME.GROUPS, the switches in Settings, Alerts).
+  ((ST.TIME && ST.TIME.GROUPS) || []).forEach((g) => STEPS.push({ id: 'alert-' + g[0], g: 'alerts', t: 'An alert: ' + g[1].toLowerCase(), how: g[0] === 'town' ? 'Leave the app until something big happens in town. The alert says what.' : 'Follow someone, leave the app, and wait for an alert about ' + g[1].toLowerCase() + '.' }));
+  STEPS.push({ id: 'twin', g: 'saving', t: 'The twin check, once', how: 'Run it from the Town health check. It should say Yes.', more: () => '<div class="acts">' + btn('go', 'health', 'btn small', 'Town health check') + '</div>' });
+  STEPS.push({ id: 'bottle', g: 'saving', t: 'Send this town, once', how: 'Send it to yourself by email. The file should arrive.', more: () => '<div class="acts">' + btn('bottle', null, 'btn small', 'Send this town') + '</div>' });
+  // This build's steps: every What's new item with a try line.
+  const newSteps = () => (ST.NEWS && ST.NEWS.items || []).map((x, i) => (x && typeof x === 'object' && x.try ? { id: 'n-' + ST.NEWS.id + '-' + i, g: 'new', t: String(x.try), how: '' } : null)).filter((x) => x);
+  const allSteps = () => newSteps().concat(STEPS);
+  TOOLS.allSteps = allSteps;
+  const results = () => listOf('tester').filter((r) => r && typeof r === 'object' && r.steps && typeof r.steps === 'object');
+  TOOLS.results = results;
+  const mine = () => results().find((r) => r.build === String(A.BUILD)) || null;
+  // Write one step's answer for this build (state null takes it away).
+  function setStep(id, state, note, flagId) {
+    const l = results(); let r = l.find((x) => x.build === String(A.BUILD));
+    if (!r) { r = { build: String(A.BUILD), device: devNow(), at: Date.now(), steps: {} }; l.unshift(r); }
+    const old = r.steps[id] || [];
+    if (state) r.steps[id] = [state, note != null ? String(note).slice(0, 300) : state === old[0] ? old[1] || '' : '', flagId != null ? flagId : state === old[0] ? old[2] || null : null];
+    else delete r.steps[id];
+    r.at = Date.now(); if (!r.device) r.device = devNow();
+    l.sort((a, b) => (b.at || 0) - (a.at || 0)); if (l.length > MAXB) l.length = MAXB;
+    return put('tester', l);
+  }
+  TOOLS.setStep = setStep;
+  // The counts: tried is Works and Wrong; Skip is not tried.
+  function counts() {
+    const r = mine(), st = r ? r.steps : {}, all = allSteps(), c = { n: all.length, tried: 0, wrong: [], skip: [] };
+    all.forEach((s) => { const x = st[s.id]; if (!x) return; if (x[0] === 'ok' || x[0] === 'wrong') c.tried++; if (x[0] === 'wrong') c.wrong.push([s, x[1] || '']); if (x[0] === 'skip') c.skip.push(s); });
+    return c;
+  }
+  TOOLS.counts = counts;
+  const countLine = (c) => c.tried + ' of ' + c.n + ' tried' + (c.wrong.length ? ', ' + c.wrong.length + ' wrong' : '');
+  TOOLS.testerLine = () => { const c = counts(); return c.tried || c.skip.length ? countLine(c) : 'Nothing tried on this build yet'; };
+  // The results as plain text, to share: "Pixel 6a, Android 14, build 32: 14 of 19 tried, 1 wrong. Wrong: ... Skipped: ..."
+  TOOLS.resultsText = () => {
+    const c = counts(), r = mine(), d = (r && r.device) || devNow();
+    const short = (s) => s.t.replace(/[.:]$/, '');
+    let t = devWords(d) + ', build ' + A.BUILD + ': ' + countLine(c) + '.';
+    if (c.wrong.length) t += ' Wrong: ' + c.wrong.map((w) => short(w[0]) + (w[1] ? ' (' + w[1] + ')' : '')).join('; ') + '.';
+    if (c.skip.length) t += ' Skipped: ' + c.skip.map((s) => short(s).replace(/^(.)/, (m) => m.toLowerCase())).join(', ') + '.';
+    const left = allSteps().filter((s) => !(r && r.steps[s.id]));
+    if (left.length) t += ' Not tried yet: ' + left.length + '.';
+    return t;
+  };
+  // The page.
+  const TAGW = { ok: '<span class="tag ok">Works</span>', wrong: '<span class="tag bad">Wrong</span>', skip: '<span class="tag">Skipped</span>' };
+  function stepRow(s, st) {
+    const x = st[s.id], on = x ? x[0] : null, more = s.more ? s.more() : '';
+    return '<div class="tstep' + (on ? ' ' + on : '') + '" data-step="' + esc(s.id) + '"><div class="tsw"><div class="tst">' + esc(s.t) + (on ? ' ' + TAGW[on] : '') + '</div>'
+      + (s.how ? '<div class="tsh">' + esc(s.how) + '</div>' : '') + (more ? (/^</.test(more) ? more : '<div class="tsh tsx">' + esc(more) + '</div>') : '')
+      + (on === 'wrong' && x[1] ? '<div class="tsh tsn">‘' + esc(x[1]) + '’</div>' : '') + '</div>'
+      + '<div class="tsb">' + Object.keys(STATES).map((k) => btn('tstep', s.id + '|' + k, 'tsbtn' + (k === on ? ' on ' + k : ''), STATES[k], ' aria-pressed="' + (k === on) + '"')).join('') + '</div></div>';
+  }
+  UI.tester = (A) => {
+    const r = mine(), st = r ? r.steps : {}, c = counts(), ns = newSteps();
+    let h = head('Settings · testing', 'Tester · build ' + A.BUILD, true);
+    h += '<div class="card tsum"><div class="ctitle">' + esc(countLine(c)) + '</div><div class="ctext">Try each thing on this phone and tap what happened. Wrong lets you say what, and keeps it as a flag. You can change an answer any time.</div></div>';
+    h += label('This build', ns.length || null) + (ns.length ? '<div class="tsteps">' + ns.map((s) => stepRow(s, st)).join('') + '</div>' : '<p class="hint">Nothing new to try in this build.</p>');
+    h += label('Every build', STEPS.length);
+    GROUPS.forEach((g) => { const l = STEPS.filter((s) => s.g === g[0]); if (l.length) h += '<div class="tgroup">' + esc(g[1]) + '</div><div class="tsteps">' + l.map((s) => stepRow(s, st)).join('') + '</div>'; });
+    h += btn('tshare', null, 'wide solid', LOOK.icon('share', 'sm') + 'Share results');
+    h += '<p class="hint">Your answers are kept on this phone for the last 20 builds, and go with Send this town to be checked.</p>';
+    return h;
+  };
+  // 7 taps on the build number within 3 seconds.
+  let bt = [];
+  function buildTap() {
+    const t = Date.now(); bt = bt.filter((x) => t - x < 3000); bt.push(t);
+    if (bt.length < 7) return;
+    bt = []; const was = !!S.tester; S.tester = true; A.saveSettings();
+    A.toast('Tester is on'); A.buzz('confirm');
+    if (V.screen === 'settings') A.draw(false);
+    if (was) A.go('tester');
+  }
+
   // ---------- the buttons ----------
   const add2 = (n, fn) => A.addAct(n, fn);
   add2('flag', () => {
@@ -506,7 +620,12 @@
     TOOLS.flagFor(top);
   });
   add2('flagpick', (a) => { if (!pending) return; pending.why = a; document.querySelectorAll('#sheet .flagchips .chip').forEach((c) => { const on = c.dataset.arg === a; c.classList.toggle('on', on); c.setAttribute('aria-pressed', on); }); });
-  add2('flagsave', () => { const f = saveFlag(); A.closeSheet(); if (f) { A.toast('Kept. Send it from Settings, Testing.'); A.buzz('confirm'); if (V.screen === 'testing') A.draw(false); } else A.toast('That couldn’t be kept. The phone may be out of storage space.'); });
+  add2('flagsave', () => {
+    const f = saveFlag(); A.closeSheet();
+    // A tester's Wrong: the step keeps the flag's id and its note.
+    if (f && f.step) setStep(f.step, 'wrong', f.note, f.id);
+    if (f) { A.toast('Kept. Send it from Settings, Testing.'); A.buzz('confirm'); if (/^(testing|tester)$/.test(V.screen)) A.draw(false); } else A.toast('That couldn’t be kept. The phone may be out of storage space.');
+  });
   add2('flagsend', (a) => { const l = flags().filter((f) => !a || f.id === a); if (!l.length) return; A.share(l.map(flagText).join('\n\n') + '\n\n' + header()); });
   add2('flagclear', (a) => {
     if (a !== 'yes') { A.openSheet('<h2>Clear all flags?</h2><p class="ctext">All ' + flags().length + ' flags and their copies of the town go. Your town isn’t changed.</p>' + btn('flagclear', 'yes', 'wide danger', 'Clear all') + btn('closesheet', null, 'wide', 'Keep them')); return; }
@@ -529,6 +648,17 @@
   add2('crashsend', (a) => { const x = diary().find((y) => y.id === a) || lastCrash(); S.crashSeen = Date.now(); A.saveSettings(); if (x) A.share(A.report() + '\n\n' + entryText(x)); A.draw(false); });
   add2('crashok', () => { S.crashSeen = Date.now(); A.saveSettings(); A.draw(false); });
   add2('bottle', () => bottleOut());
+  add2('buildtap', () => buildTap());
+  add2('tstep', (a) => {
+    const i = String(a).lastIndexOf('|'), id = String(a).slice(0, i), k = String(a).slice(i + 1), s = allSteps().find((x) => x.id === id);
+    if (!s || !STATES[k]) return;
+    if (!setStep(id, k)) { A.toast('That couldn’t be kept. The phone may be out of storage space.'); return; }
+    A.draw(false);
+    if (k === 'wrong') TOOLS.flagFor(null, { text: s.t, why: 'broken', step: id });
+  });
+  add2('tshare', () => A.share(TOOLS.resultsText()));
+  add2('tbuzz', (a) => { if (BUZZ.indexOf(a) < 0) return; if (S.buzz === false) A.toast('Buzzes are off in Settings.'); else A.buzz(a); });
+  add2('talert', () => { if (window.Native && typeof Native.testAlert === 'function') { A.nat('testAlert'); A.toast('Sent. It should arrive in a few seconds.'); } else A.toast('Alerts only work on the phone.'); });
   add2('twingo', () => { if (!TOOLS.twin(false)) { if (!tw) A.toast('This phone can’t run the check here.'); } });
 
   TOOLS.open();

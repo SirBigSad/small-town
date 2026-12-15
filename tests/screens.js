@@ -195,6 +195,13 @@ if (ST.pack() !== before2 || ST.T !== T) { fails++; console.log('FAIL planning a
   ['settings', 'towns'].forEach((n) => { if (UI[n](A).indexOf('data-act="go" data-arg="health"') < 0) { fails++; console.log('FAIL ' + n + ' has no way to the health check'); } });
   if (UI.settings(A).indexOf('data-arg="news"') < 0) { fails++; console.log('FAIL Settings has no What’s new'); }
   if (!/^## .+\n\n- /.test(ST.NEWS.text())) { fails++; console.log('FAIL the release notes'); }
+  // S0.5-C (Y85): an item can be { t, try }. The card, What's new and the Releases page show t alone, never the try line.
+  { const objs = ST.NEWS.items.filter((x) => x && typeof x === 'object'), card = (S.news = null, UI.town(A)), page = UI.news(A), rel = ST.NEWS.text(); S.news = ST.NEWS.id;
+    if (!objs.length || objs.some((x) => !x.t || !x.try)) { fails++; console.log('FAIL this build’s What’s new items carry no try lines'); }
+    if (/\[object/.test(card + page + rel) || objs.some((x) => card.indexOf(UI.esc(x.t)) < 0 || page.indexOf(UI.esc(x.t)) < 0 || rel.indexOf(x.t) < 0)) { fails++; console.log('FAIL a What’s new item given as { t, try } does not draw as its words'); }
+    if (objs.some((x) => (card + page + rel).indexOf(x.try) >= 0 || (card + page).indexOf(UI.esc(x.try)) >= 0)) { fails++; console.log('FAIL a try line leaks into What’s new or the Releases page'); }
+    // The build number at the foot of Settings is the tester's button.
+    if (!/data-act="buildtap"[^>]*>build /.test(UI.settings(A))) { fails++; console.log('FAIL the build number in Settings is not a button'); } }
   // A light save: the long dead drop only what the living use, and their pages draw.
   // The comparison below needs someone long dead whose feud was never settled. Whether this seed has one is luck, so if
   // it does not, one is given a feud dated to an old event they lived through.

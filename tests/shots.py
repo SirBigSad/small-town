@@ -203,6 +203,9 @@ try:
         # S0.5-B: the health check's twin row, with an answer kept (a different town, for the picture).
         pg.evaluate("() => ST.APP.TOOLS.store.put('twin', [{ build: String(ST.APP.BUILD), at: Date.now(), ok: false, agree: 20, differ: 40, years: 3 }])")
         act('go', 'health'); shot('y1-health-twin', True); act('back')
+        # S0.5-C: the tester's clipboard. Tester on, a few answers (one Wrong with a note), the page and the Settings row.
+        pg.evaluate("() => { ST.APP.S.tester = true; const T = ST.APP.TOOLS; T.setStep('buzz', 'ok'); T.setStep('calm', 'skip'); T.setStep('lefty', 'wrong', 'The toast stayed on the right.'); T.setStep(T.allSteps()[0].id, 'ok'); }")
+        act('go', 'tester'); shot('y1-tester', True); act('back')
         pg.evaluate("() => { ST.APP.t0 = Date.now(); }")
         act('go', 'settings'); shot('settings', True); act('themeauto'); shot('settings-months', True); act('month', '6'); act('lefty'); act('wheel', 'town'); shot('town-june-lefty')
         # time: an hour a minute for a few seconds, then a jump of 3 days as if the app had been closed

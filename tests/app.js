@@ -887,6 +887,61 @@ const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) fails++
     ok(t2.r && t2.r.ok === false && t2.r.agree === 20 && t2.r.differ === 40 && /No: they agree to year 20 and differ by year 40\. Share the details\./.test(t2.txt) && /Twin check: No/.test(await e9(() => ST.APP.report())), 'one wrong fingerprint gives “differ by year 40”, and the bug report says so');
     await e9(() => { ST.APP.S.paused = true; }); ok(await e9(() => ST.APP.TOOLS.twinResults().length <= 5), 'twin answers kept: at most 5');
     await p9.close(); }
+  // ---------- S0.5-C: the tester's clipboard (Y85), tools.js ----------
+  { const zlib = require('zlib'), old = zlib.gunzipSync(fs.readFileSync(path.join(__dirname, 'old-save-build4.json.gz'))).toString();
+    const PH = PHONE + ';Native.files.town = ' + JSON.stringify(old) + ';Native.tools = {}; Native.toolPut = function (n, t, gz) { this.tools[n] = { t: t, gz: gz }; return "ok"; }; Native.toolGet = function (n) { return this.tools[n] ? this.tools[n].t : ""; }; Native.toolDel = function (n) { delete this.tools[n]; }; Native.toolList = function () { return JSON.stringify(Object.keys(this.tools)); };'
+      + 'Native.device = function () { return JSON.stringify({ model: "Pixel 6a", maker: "Google", android: "14", sdk: 34, webview: "x" }); }; Native.bottles = []; Native.shareBottle = function (h) { this.bottles.push(h); return "ok"; }; Native.alerts = 0; Native.testAlert = function () { this.alerts++; }; Native.fontScale = function () { return "1.3"; }; Native.buzzes = []; Native.haptic = function (k) { this.buzzes.push(k); };';
+    const pa = await br.newPage({ viewport: { width: 390, height: 844 } }); pa.on('pageerror', (e) => errors.push(String(e)));
+    await pa.route('**/app.js', async (r) => { const res = await r.fetch(); const b = (await res.text()).replace("BUILD: '__BUILD__'", "BUILD: '16'"); r.fulfill({ response: res, body: b }); });
+    await pa.addInitScript({ content: PH });
+    await pa.goto('http://127.0.0.1:' + PORT + '/index.html');
+    const eA = (f, a) => pa.evaluate(f, a), wA = (ms) => pa.waitForTimeout(ms);
+    const aA = (a, b) => eA(([a, b]) => { const el = document.createElement('button'); el.dataset.act = a; if (b != null) el.dataset.arg = b; document.body.appendChild(el); el.click(); el.remove(); }, [a, b]);
+    const ready = () => pa.waitForFunction(() => window.ST && ST.T && ST.APP.V.screen === 'town' && !ST.APP.V.busy && ST.APP.TOOLS, null, { timeout: 60000 });
+    await ready(); await eA(() => { ST.APP.S.paused = true; });
+    // The town without its save stamp (T.app, written by every save; sending the town saves it first).
+    const packNoStamp = () => eA(() => { const a = ST.T.app; ST.T.app = null; const p = ST.pack(); ST.T.app = a; return p; });
+    const pk = await packNoStamp();
+    ok(await eA(() => ST.NEWS.text().indexOf(ST.NEWS.items.find((x) => typeof x === 'object').try) < 0 && ST.NEWS.text().indexOf(ST.NEWS.items.find((x) => typeof x === 'object').t) >= 0 && !/\[object/.test(ST.NEWS.text())), 'ST.NEWS.text() prints an item given as {t, try} as its t only');
+    await aA('wheel', 'more'); await aA('go', 'settings'); await wA(150);
+    ok(await eA(() => !ST.APP.S.tester && !document.querySelector('#screen [data-act="go"][data-arg="tester"]')), 'Settings has no Tester row before it is opened');
+    const taps = async (n) => { for (let i = 0; i < n; i++) await pa.click('#screen [data-act="buildtap"]'); };
+    await taps(6); await wA(100);
+    ok(await eA(() => !ST.APP.S.tester), '6 taps on the build number do not open Tester');
+    await wA(3100); await taps(6); await wA(100);
+    ok(await eA(() => !ST.APP.S.tester), 'nor do 6 more after 3 seconds (the old taps no longer count)');
+    await taps(1); await wA(150);
+    ok(await eA(() => ST.APP.S.tester === true && /Tester is on/.test(document.querySelector('#toast').textContent) && !!document.querySelector('#screen [data-act="go"][data-arg="tester"]')), '7 taps within 3 s: “Tester is on”, and Settings shows a Tester row');
+    await aA('go', 'tester'); await wA(150);
+    const pg1 = await eA(() => ({ h: document.querySelector('#screen h1').innerText, t: document.querySelector('#screen').innerText, n: ST.APP.TOOLS.allSteps().length, news: ST.NEWS.items.filter((x) => typeof x === 'object' && x.try).length, rows: document.querySelectorAll('#screen .tstep').length, frogs: document.querySelectorAll('#screen [data-frog]').length }));
+    ok(/Tester · build 16/.test(pg1.h) && /This build/.test(pg1.t) && /Every build/.test(pg1.t) && /Feel/.test(pg1.t) && /Alerts and widget/.test(pg1.t) && /Saving/.test(pg1.t) && pg1.rows === pg1.n && pg1.n > pg1.news && pg1.news >= 5 && /0 of \d+ tried/.test(pg1.t) && !pg1.frogs, 'Tester: its head, This build (' + pg1.news + ' try lines) and Every build in groups, ' + pg1.n + ' steps, no Roger');
+    ok(/text size: 1\.3 times/.test(pg1.t), 'the large text step reads the phone’s own text size');
+    await aA('tbuzz', 'heavy'); await aA('talert'); ok(await eA(() => Native.buzzes.indexOf('heavy') >= 0 && Native.alerts === 1), 'a buzz button plays its kind, and Send one sends a test alert');
+    await aA('tstep', 'buzz|ok'); await aA('tstep', 'calm|skip');
+    await aA('tstep', 'lefty|wrong'); await wA(150);
+    const pend = await eA(() => { const p = ST.APP.TOOLS.pending(); return p && { step: p.step, why: p.why, text: p.text, on: (document.querySelector('#sheet .flagchips .chip.on') || {}).dataset }; });
+    ok(pend && pend.step === 'lefty' && pend.why === 'broken' && pend.text === 'Left-handed' && pend.on && pend.on.arg === 'broken', 'Wrong opens the flag sheet with Looks broken, the step’s words and its id');
+    await eA(() => { document.querySelector('#flagnote').value = 'the toast stayed right'; }); await aA('flagsave'); await wA(150);
+    const st1 = await eA(() => { const f = ST.APP.TOOLS.flags()[0], r = ST.APP.TOOLS.results()[0]; return { f: f && { step: f.step, id: f.id, why: f.why }, r: r && r.steps.lefty, b: r && r.build, n: Object.keys(r ? r.steps : {}).length, dev: r && r.device && r.device.model }; });
+    ok(st1.f && st1.f.step === 'lefty' && st1.f.why === 'broken' && st1.r && st1.r[0] === 'wrong' && st1.r[1] === 'the toast stayed right' && st1.r[2] === st1.f.id && st1.b === '16' && st1.n === 3 && st1.dev === 'Pixel 6a', 'the flag carries the step id, and the step keeps the flag id and the note');
+    ok(await eA(() => /2 of \d+ tried, 1 wrong/.test(document.querySelector('#screen .tsum').innerText) && !!document.querySelector('#screen .tstep[data-step="lefty"] .tag.bad')), 'the page says 2 tried, 1 wrong, and the step shows its tag');
+    await aA('tshare');
+    ok(await eA(() => /^Google Pixel 6a, Android 14, build 16: 2 of \d+ tried, 1 wrong\. Wrong: Left-handed \(the toast stayed right\)\. Skipped: less motion\./.test(Native.shared)), 'Share results is plain text with the counts: ' + (await eA(() => Native.shared)).slice(0, 120));
+    // Redo a step: the newest answer counts.
+    await aA('tstep', 'calm|ok'); ok(await eA(() => ST.APP.TOOLS.results()[0].steps.calm[0] === 'ok' && ST.APP.TOOLS.counts().tried === 3), 'a step can be redone');
+    await aA('bottle'); await wA(100);
+    ok(await eA(() => { const h = JSON.parse(Native.bottles[Native.bottles.length - 1]); return Array.isArray(h.tester) && h.tester[0].build === '16' && h.tester[0].steps.lefty[0] === 'wrong'; }), 'the bottle carries the tester’s results');
+    ok(await packNoStamp() === pk, 'the clipboard never changes the town (ST.pack() the same, but for the save stamp)');
+    // 25 older builds: 20 are kept, this one among them; and they survive a reload.
+    await eA(() => { const l = ST.APP.TOOLS.results(); for (let i = 0; i < 25; i++) l.push({ build: 'old' + i, device: null, at: 1000 + i, steps: { buzz: ['ok', '', null] } }); ST.APP.TOOLS.store.put('tester', l); });
+    await aA('tstep', 'roger|ok');
+    ok(await eA(() => { const l = ST.APP.TOOLS.results(); return l.length === 20 && l[0].build === '16' && l.some((r) => r.build === 'old24') && !l.some((r) => r.build === 'old0'); }), 'results keep the last 20 builds');
+    const kept = await eA(() => { ST.APP.leaving(); return JSON.stringify({ tools: Native.tools, files: { town: Native.files.town, first: Native.files.first }, set: localStorage.getItem('smalltown.settings') }); });
+    await pa.addInitScript({ content: 'Object.assign(Native, ' + kept + ');' }); await pa.reload(); await ready();
+    ok(await eA(() => ST.APP.S.tester === true && ST.APP.TOOLS.results().length === 20 && ST.APP.TOOLS.results()[0].steps.lefty[1] === 'the toast stayed right'), 'results and the Tester switch survive a reload');
+    await aA('wheel', 'more'); await aA('go', 'settings'); await taps(7); await wA(200);
+    ok(await eA(() => ST.APP.V.screen === 'tester'), 'once Tester is on, 7 more taps open it');
+    await pa.close(); }
   ok(!errors.length, 'no page errors' + (errors.length ? ': ' + errors.slice(0, 3).join(' | ') : ''));
   await br.close(); srv.close();
   console.log(fails ? fails + ' problems' : 'All app checks passed.');

@@ -683,7 +683,7 @@
     return h + '<p class="hint">A bug report is plain text: the build, the town’s name, date, seed and code, the phone, and the last problem. Send it with the phone’s share sheet to whoever looks after the app.</p>';
   };
   // What's new in this build: a card on Today until it has been read, and a page in Settings.
-  const newsList = () => '<div class="list">' + ST.NEWS.items.map((x) => '<div class="erow"><span class="dot"></span><span class="ebody"><span class="etext">' + esc(x) + '</span></span></div>').join('') + '</div>';
+  const newsList = () => '<div class="list">' + ST.NEWS.items.map((x) => '<div class="erow"><span class="dot"></span><span class="ebody"><span class="etext">' + esc(ST.NEWS.line ? ST.NEWS.line(x) : x) + '</span></span></div>').join('') + '</div>';
   UI.newsCard = (A) => (ST.NEWS && A.S.news !== ST.NEWS.id ? '<div class="card hot"><div class="lbl">New in this build</div><div class="ctitle">' + esc(ST.NEWS.title) + '</div>' + newsList() + btn('newsok', null, 'wide solid', 'Got it') + '</div>' : '');
   UI.news = (A) => head('Town · settings', 'What’s new') + (ST.NEWS ? shead(esc(ST.NEWS.title)) + newsList() : '<p class="hint">Nothing new.</p>') + '<p class="hint">This build: ' + esc(A.BUILD) + '.</p>';
   UI.pastCard = (A) => UI.newsCard(A) + UI.pastDoors(A);

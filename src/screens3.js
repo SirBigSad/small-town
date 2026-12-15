@@ -363,7 +363,7 @@
       ['p', 'People who died more than thirty years ago drop from the save what only the living need, such as what they were hoping for next; their pages, ties and obituaries read the same. Talk that started more than ten years ago and has died down forgets who heard it. That keeps a town a century old quick to save and open, and it changes nothing about what happens in the town.'],
       ['h', 'If something goes wrong'],
       ['p', 'If one day of the town ever goes wrong, the app doesn’t freeze. It goes back to the last save, pauses time and says so. Share the details sends a short bug report as plain text through the phone’s share sheet: the build, the town’s name, date, seed and code, the phone, and the problem. Start time again lets the town run on. If the same day goes wrong again, go back to a restore point from Your towns.'],
-      ['p', 'Settings also has a Testing group, after The town: the problems the app ran into, anything you flagged by holding it, and Send this town to be checked. See Testing on your phone.'],
+      ['p', 'Settings also has a Testing group, after The town: the problems the app ran into, anything you flagged by holding it, Send this town to be checked, and, once the build number at the foot of Settings has been tapped 7 times, Tester. See Testing on your phone.'],
       ['p', 'The Town health check, in Your towns and in Settings, runs the same self-check the app gets on the computer before every build. It saves a copy of the town and opens it again, and founds the town again from its seed to check that Rewind gives the very same town on this build. It never changes your town. For a town founded in an older version, Rewind shows as “Not for this town”, which is not a fault. If it finds a problem, share a bug report, and save the town to a file to send with it. Its last row, “Does this phone make the same town as the computer?”, runs only when you tap it (or once a build by itself while the phone charges); see Testing on your phone. At the bottom it says how many problems the app has kept, with a way to Testing.'],
       ['g', 'Open Settings', 'go', 'settings'],
       ['g', 'Open Your towns', 'go', 'towns'],
@@ -389,7 +389,7 @@
       ['h', 'Sit at the diner'],
       ['p', 'Open the diner in the morning, tap Listen in, and just keep going.'],
     ]],
-    ['Testing on your phone', 'Flags, problems, sending your town and the twin check', [
+    ['Testing on your phone', 'Flags, problems, sending your town, the twin check and Tester', [
       ['p', 'This app is still being built, and you are its tester. These tools help you say exactly what went wrong. They live in Settings, Testing, and nothing in them changes your town.'],
       ['h', 'Hold anything that feels wrong'],
       ['p', 'Hold a line, a row or a card for a moment (about half a second) and a sheet asks “What felt off?”: Didn’t make sense, Wrong person, Too often, Too dark, Boring, Looks broken or Other. Add a note if you like, then tap Keep it. The small flag beside the “?” at the top of a page does the same for the whole page, or for the card on top in Catch up and Meet the town. Cards you swipe, the map, sliders and text you can select are never held.'],
@@ -405,6 +405,10 @@
       ['p', 'It also carries a short log the app keeps as you play: a fingerprint of the town about once a month of town time, and when you followed someone, followed a story or renamed the town (those change what happens). On a computer the town is played again day by day from the same start, and the two are compared, to find the first month where the phone and the computer went different ways.'],
       ['h', 'Does this phone make the same town?'],
       ['p', 'The last row of the Town health check. Tap Check this phone: it founds a second town in the background, the very town the computer founds before every build, and compares the two at years 10, 20, 40 and 60. It takes a minute or two and never touches your town. “Yes” means this phone runs the town exactly as the computer does. “No” says how far they agree; share the details. Once for each new build it also runs by itself, when the app is open on Today, nobody has touched it for 20 seconds and the phone is charging. You only hear about it if the towns differ.'],
+      ['h', 'Tester: a checklist for each build'],
+      ['p', 'Tap the build number at the very foot of Settings 7 times quickly (within 3 seconds). “Tester is on” appears, and from then on Settings, Testing has a Tester row. It is a checklist of things to try on this phone: This build lists what is new in it, and Every build lists the things to check each time (Feel, Look, Phone, Alerts and widget, Saving), such as each buzz, large text, airplane mode or force stopping the app mid-skip.'],
+      ['l', ['Works: it did what it says.', 'Wrong: it didn’t. A sheet opens to say what went wrong, kept as a flag with the step’s name.', 'Skip: you didn’t try it this time. Skipped steps don’t count as tried.']],
+      ['p', 'You can change an answer any time. The top says how many were tried and how many were wrong. Share results sends it all as a few plain lines, such as “Pixel 6a, Android 14, build 32: 14 of 19 tried, 1 wrong.” The answers are kept on this phone for the last 20 builds and go with Send this town to be checked. The next build’s What’s new then says what was tried on a phone, from the results you sent.'],
       ['g', 'Open Testing', 'go', 'testing'],
       ['g', 'Run the town health check', 'go', 'health'],
     ]],
