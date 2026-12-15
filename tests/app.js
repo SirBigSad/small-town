@@ -138,6 +138,27 @@ const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) fails++
   await away(4000);
   ok(await ev(() => !ST.APP.V.away), 'after opening Catch up and leaving again, it is gone');
 
+  // Stage 4A: Catch up opens on "Since you left (n)" as cards, one piece of news each, with a finish line (E12, E43).
+  await away(3 * 86400000);
+  ok(await ev(() => !!ST.APP.V.away), 'away again for three days');
+  await act('go', 'catch');
+  const cu = await ev(() => ({ s: ST.APP.V.screen, cards: !!document.querySelector('#screen .cdeck .pcard[data-d="0"]'), seg: (document.querySelector('#screen .seg button.on') || {}).textContent || '', n: ST.UI.catchItems(ST.APP).items.length }));
+  ok(cu.s === 'catch' && cu.cards && /^Since you left \(\d+\)$/.test(cu.seg), 'Catch up opens on "Since you left (n)" cards (' + cu.seg + ', ' + cu.n + ' cards)');
+  if (cu.n > 0) {
+    const box = await pg.locator('#screen .cdeck .pcard[data-d="0"]').boundingBox();
+    await pg.mouse.move(box.x + box.width / 2, box.y + box.height * 0.3); await pg.mouse.down(); await pg.mouse.move(box.x + box.width / 2 - 200, box.y + box.height * 0.3, { steps: 8 }); await pg.mouse.up(); await wait(150);
+    ok(await ev(() => ST.APP.V.ccard === 1), 'a real swipe on the top card moves on to the next');
+  }
+  for (let i = 0; i < 25 && !(await ev(() => !!document.querySelector('#screen .cdeck.atend'))); i++) await act('ccard', 'next');
+  ok(/All caught up/.test(await ev(() => document.querySelector('#screen .cdeck .pcard[data-d="0"]').innerText)), 'Next all the way ends on All caught up');
+  ok(await ev(() => !!ST.APP.V.away), 'which keeps Since you left until you leave Catch up');
+  await act('ccard', 'list'); ok(await ev(() => ST.APP.S.clist === true && !document.querySelector('#screen .cdeck') && /Biggest stories/.test(document.querySelector('#screen').innerText)), 'See as a list shows the list, and stays');
+  await act('ccard', 'cards'); ok(await ev(() => ST.APP.S.clist === false && !!document.querySelector('#screen .cdeck')), 'and See as cards goes back');
+  await act('ccard', 'done'); ok(await ev(() => ST.APP.V.screen === 'town' && !ST.APP.V.away), 'leaving after All caught up does what Done does: Since you left is gone');
+  await act('ccard', 'next'); ok(await ev(() => ST.APP.V.screen === 'town'), 'card buttons do nothing off Catch up');
+  await act('wheel', 'catch'); await act('ccard', 'next'); await act('ccard', 'prev'); ok(await ev(() => ST.APP.V.ccard === 0 && ST.APP.V.range === 'week'), 'Next and Back move through the week too');
+  await act('back'); ok(await ev(() => ST.APP.V.screen === 'town'), 'and Back goes to Today');
+
   // Stage 4: seeing more of what the town already knows. Opening these must not change the town.
   const screenText = () => ev(() => document.querySelector('#screen').innerText);
   await ev(() => { ST.APP.S.paused = true; window.__strip = () => { const o = JSON.parse(ST.pack()); delete o.app; return JSON.stringify(o); }; window.__pack = window.__strip(); });

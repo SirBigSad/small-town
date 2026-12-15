@@ -238,11 +238,13 @@
     const mw = $('#mapwrap'); if (mw) V.mapScroll = [mw.scrollLeft, mw.scrollTop];
     V.stack.push({ screen: V.screen, arg: V.arg, tab: V.tab, talk: V.talk, more: V.more, gq: V.gq, scroll: screenEl.scrollTop });
     if (V.stack.length > 40) V.stack.shift();
+    if (screen === 'catch') { V.ccard = 0; V.caught = false; }
     V.screen = screen; V.arg = arg; V.more = null; V.gq = null; V.w2w = null; V.tipShown = null; if (screen === 'person') V.tab = 'now';
     closeSheet(); FX.page('push', screenEl); draw(true);
   }
   function tab(name) {
     const fromDeck = V.screen === 'deck';
+    leaveCatch(true);
     keepGuide(); const mw = $('#mapwrap'); if (mw) V.mapScroll = [mw.scrollLeft, mw.scrollTop]; V.stack = []; V.scrub = null; V.mhi = null; V.w2w = null; V.tipShown = null; V.open = {}; V.schip = null; V.screen = name; V.arg = null; V.more = null; V.gq = null; closeSheet(); FX.page(MAIN[name] && ST.T ? 'tab' : null, screenEl); draw(true);
     // However the deck is left (Done for now, Back, Go to Today), the alerts offer held back during it comes now.
     if (fromDeck) askAlerts();
@@ -253,6 +255,7 @@
     // The name step: back to the start step (while the name is being said back, Back waits).
     if (V.screen === 'welcome' && V.wstep === 'name' && !ST.T) { if (!V.naming) ACT.startnew('start'); return true; }
     keepGuide();
+    leaveCatch();
     const s = V.stack.pop();
     if (!s) { if (V.screen !== 'town' && ST.T && V.screen !== 'welcome' && V.screen !== 'founding') { tab('town'); return true; } return false; }
     if (s.pf) V.pf = s.pf;
@@ -956,6 +959,25 @@
     alertsOffer(f.fn); return true;
   }
 
+  // ---------- Catch up as cards (E43) ----------
+  // One card on (1) or back (-1); the last card is "All caught up". Drawn again at once; fx.js moves the cards.
+  A.catchStep = (delta) => {
+    if (V.screen !== 'catch' || S.clist || !ST.T) return false;
+    const c = UI.catchItems(A), N = c.items.length, to = Math.min(N, V.ccard || 0) + delta;
+    if (to < 0 || to > N) return false;
+    V.ccard = to;
+    if (to === N) { if (c.r === 'visit') V.caught = true; haptic('confirm'); }
+    draw(false);
+    return true;
+  };
+  // Seen to the finish line of "Since you left": leaving Catch up does what Done on Today does.
+  // force: a tab was tapped, maybe from a story opened from Catch up.
+  function leaveCatch(force) {
+    if (!V.caught || (!force && V.screen !== 'catch')) return;
+    V.caught = false;
+    if (V.away) { V.away = null; V.awayRead = false; S.seen = now(); saveSettings(); tabEl.dataset.key = ''; }
+  }
+
   // ---------- taps ----------
   const ACT = {
     // The tab bar (and every older way of saying "open a main screen"). Catch up opens as a page over Today.
@@ -1170,7 +1192,16 @@
     newsok: () => { S.news = ST.NEWS ? ST.NEWS.id : null; saveSettings(); draw(false); },
     more: () => { V.more = (V.more || 0) + 80; draw(false); if (V.screen === 'search') { const l = $('#sres'); if (l) l.innerHTML = UI.searchResults(A); } },
     awaydone: () => { V.away = null; V.awayRead = false; S.seen = now(); saveSettings(); tabEl.dataset.key = ''; draw(false); },
-    range: (a) => { V.range = a; V.more = null; draw(false); },
+    range: (a) => { V.range = a; V.more = null; V.ccard = 0; V.caught = false; draw(false); },
+    // Catch up cards: next, prev, done (back to Today), list and cards (which view, kept in S.clist).
+    ccard: (a) => {
+      if (V.screen !== 'catch' || !ST.T) return;
+      if (a === 'list' || a === 'cards') { S.clist = a === 'list'; saveSettings(); V.more = null; draw(true); return; }
+      if (S.clist) return;
+      if (a === 'next') FX.deckNext({ dir: 1 });
+      else if (a === 'prev') FX.deckPrev();
+      else if (a === 'done') tab('town');
+    },
     pf: (a) => { V.pf = a; V.pcap = 60; V.more = null; draw(false); }, ps: (a) => { V.ps = a; closeSheet(); draw(false); }, pmore: () => { V.pcap = (V.pcap || 60) + 80; draw(false); },
     mf: (a) => { V.mf = a; V.more = null; draw(false); },
     mz: () => { V.mhi = null; const w = $('#mapwrap'), z0 = V.mz || 1, z1 = z0 < 1 ? 1 : Math.min(1, window.innerWidth / (ST.T.mapW || 760)); const sx = w.scrollLeft, sy = w.scrollTop, m0 = mGap, cx = (w.scrollLeft + window.innerWidth / 2) / z0, cy = (w.scrollTop + window.innerHeight / 2 - m0) / z0; const b = V.mzBack; V.mz = z1; draw(false); const w2 = $('#mapwrap');
@@ -1207,6 +1238,7 @@
   });
   document.addEventListener('keydown', (e) => {
     // In the deck, with a keyboard: arrows for back and next, up to follow.
+    if (V.screen === 'catch' && !S.clist && sheetEl.hidden && !V.busy && !/^(INPUT|TEXTAREA)$/.test(e.target.tagName) && /^Arrow(Left|Right)$/.test(e.key)) { e.preventDefault(); ACT.ccard(e.key === 'ArrowLeft' ? 'prev' : 'next'); return; }
     if (V.screen === 'deck' && V.deck && !V.deck.end && sheetEl.hidden && !V.busy && !/^(INPUT|TEXTAREA)$/.test(e.target.tagName) && /^Arrow(Left|Right|Up)$/.test(e.key)) {
       e.preventDefault(); ACT.deck(e.key === 'ArrowLeft' ? 'prev' : e.key === 'ArrowRight' ? 'next' : 'follow'); return;
     }

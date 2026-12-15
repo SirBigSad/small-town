@@ -193,20 +193,85 @@
     return h;
   };
 
-  // ---------- Catch up (pushed from Today) ----------
+  // ---------- Catch up (pushed from Today): a stack of cards with a finish line, or the list (E12, E43) ----------
   const after = (e, t) => e.d > t.day || (e.d === t.day && e.h > t.hour);
-  UI.catch = (A) => {
+  // The range in use, its stories (biggest first) and the cards they make. "Since you left" only while you were away.
+  UI.catchItems = (A) => {
     const T = ST.T, now = A.now(), V = A.V; let r = V.range || (V.away ? 'visit' : 'week');
     if (r === 'visit' && !V.away) r = 'day';
     const from = r === 'day' ? { day: now.day, hour: -1 } : { day: now.day - (r === 'year' ? 365 : r === 'month' ? 30 : 7), hour: 0 };
     const evs = r === 'visit' ? UI.awayEvents(A) : T.E.filter((e) => after(e, from) && ST.visible(e, now) && e.m >= (r === 'day' ? 1 : 2) && !ST.dupe(e) && !W.hushed(e)).sort((a, b) => b.m - a.m || b.d - a.d || b.h - a.h);
+    const all = W.groupNews(evs, T.follow || []);
+    return { r: r, evs: evs, all: all, items: all.slice(0, UI.CARDS) };
+  };
+  // At most this many cards: the rest of a long stretch is in the list.
+  UI.CARDS = 20;
+  const catchHead = (A, c) => {
+    const V = A.V, n = c.r === 'visit' ? c.evs.length : (V.away ? UI.awayEvents(A).length : 0);
+    let h = LOOK.topbar({ back: true, eye: c.r === 'visit' && V.away ? 'Away ' + UI.span(V.away.hrs) : 'Catch up', title: 'What you missed' });
+    const seg = LOOK.seg('range', (V.away ? [['visit', 'Since you left (' + n + ')']] : []).concat([['day', V.away ? 'Day' : 'Today'], ['week', 'Week'], ['month', 'Month'], ['year', 'Year']]), c.r);
+    h += V.away ? seg.replace('<div class="seg"', '<div class="seg five"') : seg;
+    return h;
+  };
+  // One card. A story about one of your people says so; a group lists who, then each story in one line.
+  UI.catchCard = (A, it, k, d, N) => {
+    const now = A.now(), e = it.e, who = it.kind === 'one' ? e.w.map(P).filter((p) => p && ST.here(p)).slice(0, 3) : [];
+    let s = '<article class="pcard ccard" data-d="' + d + '" data-k="' + k + '"' + (d ? ' aria-hidden="true"' : '') + '><div class="pc-body">'
+      + '<div class="meta-line">' + (it.yours ? '<span class="tag yours">Your people</span>' : '') + (it.evs.every((x) => ST.cat(x) === ST.cat(e)) ? catTag(e) : '') + '<span class="t-small faint">' + esc(when(it.evs.reduce((a, x) => (x.d > a.d || (x.d === a.d && x.h > a.h) ? x : a), e), now)) + '</span><span class="cnum t-small faint"><b class="num">' + (k + 1) + '</b> of ' + N + '</span></div>';
+    if (it.kind === 'one') {
+      const hd = W.headline(e), tx = ST.text(e);
+      s += '<h2>' + esc(hd) + '</h2>' + (W.plainNames(hd).replace(/\.$/, '') !== tx.replace(/\.$/, '') ? '<p class="ctext">' + textL(e) + '</p>' : '');
+      if (who.length) s += '<div class="who">' + who.map((p) => btn('person', p.id, 'fchip facechip', face(p, 28, { ring: false }) + esc(who.some((o) => o !== p && o.fn === p.fn) ? ST.full(p) : p.fn))).join('') + '</div>';
+      // What led here: the step just before, when it can be told.
+      const led = ST.causes(e).filter((x) => ST.visible(x, now) && !W.hushed(x)).pop();
+      if (led) s += '<div class="led"><span class="t-label">What led here</span><p>' + textL(led) + '</p></div>';
+    } else {
+      s += '<h2>' + esc(it.head) + '</h2>' + (it.names ? '<p class="names">' + UI.linked(it.names) + '</p>' : '');
+      s += '<div class="list">' + it.evs.slice(0, 4).map((x) => UI.erow(x, now)).join('') + '</div>' + (it.evs.length > 4 ? '<p class="t-small faint">And ' + (it.evs.length - 4) + ' more in the list.</p>' : '');
+    }
+    s += '</div><div class="foot">' + (it.kind === 'one' ? btn('event', e.i, 'btn ghost small', 'Read what happened' + icon('arrowR', 'sm')) : '<span class="t-small faint">' + it.evs.length + ' stories</span>') + '</div></article>';
+    return s;
+  };
+  // The finish line: a tick, how much that was, and where to go next.
+  UI.catchEnd = (A, c, d) => {
+    const left = c.all.length - c.items.length, T = ST.T;
+    const line = !c.evs.length ? 'Nothing worth telling. The town kept to itself.' : 'That was ' + (c.evs.length === 1 ? 'one story' : c.evs.length + ' stories') + '.' + (left > 0 ? ' ' + cap(numw(left).toLowerCase()) + ' smaller ' + (left === 1 ? 'one is' : 'ones are') + ' in the list.' : '');
+    return '<article class="pcard ccard cfin" data-d="' + d + '"' + (d ? ' aria-hidden="true"' : '') + '><div class="pc-body"><div class="bigtick">' + icon('check') + '</div><h2>All caught up</h2><p class="ctext">' + esc(line) + '</p>'
+      + '<div class="cfacts">' + btn('pr2', 'week', 'btn ghost small', icon('news', 'sm') + 'Read the full paper')
+      + (left > 0 ? btn('ccard', 'list', 'btn ghost small', icon('list', 'sm') + 'See the rest') : '')
+      + ((T.follow || []).length ? btn('go', 'recap', 'btn ghost small', icon('star', 'sm') + 'Weekly recap') : '') + '</div></div></article>';
+  };
+  UI.catch = (A) => {
+    const S = A.S, V = A.V, c = UI.catchItems(A);
+    let h = catchHead(A, c);
+    if (S.clist) return h + UI.catchList(A, c);
+    const N = c.items.length, idx = Math.max(0, Math.min(N, V.ccard || 0)), end = idx >= N;
+    let stack = '';
+    for (let d = 2; d >= 0; d--) { const k = idx + d; if (k < N) stack += UI.catchCard(A, c.items[k], k, d, N); else if (k === N) stack += UI.catchEnd(A, c, d); }
+    const say = W.catchSay(end ? null : c.items[idx], idx);
+    const strip = rogerOn(A)
+      ? '<div class="dsay"><div class="dfrog"><div class="roger" data-frog="catch" data-size="96" data-pose="' + esc(say.pose) + '" data-bust="1" data-keep="frog:catch">' + (ST.Frog ? ST.Frog.still(say.pose, 96, { bust: true }) : '') + '</div></div>'
+        + '<p class="dline" aria-live="polite"><span class="said">' + esc(say.text) + '</span></p></div>'
+      : '<div class="dsay plain"><p class="dline" aria-live="polite"><span class="said plain">' + esc(say.text) + '</span></p></div>';
+    h += '<section class="cdeck' + (end ? ' atend' : '') + '" data-mode="catch" data-idx="' + idx + '" data-n="' + N + '">'
+      + '<div class="stack">' + stack + '</div>' + strip
+      + '<div class="dctrl">' + btn('ccard', 'prev', 'round', icon('arrowL'), 'Back one card').replace('<button', idx === 0 ? '<button aria-disabled="true"' : '<button')
+      + (end ? btn('ccard', 'done', 'btn primary', icon('check', 'sm') + '<span>Back to Today</span>') : btn('ccard', 'next', 'btn primary', '<span>Next</span>' + icon('arrowR', 'sm')))
+      + '<span class="round spacer" aria-hidden="true"></span></div>'
+      + '<p class="center">' + btn('ccard', 'list', 'link', 'See as a list') + '</p></section>';
+    return h;
+  };
+  // The same stories as a list: your people first, then the biggest, then everything else.
+  UI.catchList = (A, c) => {
+    const V = A.V, now = A.now(), evs = c.evs, fol = ST.T.follow || [];
     const n = (k) => evs.filter((e) => e.k === k).length;
-    let h = LOOK.topbar({ back: true, eye: r === 'visit' && V.away ? 'Since you left · away ' + UI.span(V.away.hrs) : 'Catch up', title: 'What you missed' });
-    h += LOOK.seg('range', (V.away ? [['visit', 'Since you left']] : []).concat([['day', 'Today'], ['week', 'Week'], ['month', 'Month'], ['year', 'Year']]), r);
-    if (r === 'visit' && V.away && evs.length) h += '<div class="card"><div class="digest">' + UI.linked(ST.awayStory(evs, V.away, UI.LINK)) + '</div></div>';
+    let h = '<p class="center">' + btn('ccard', 'cards', 'link', 'See as cards') + '</p>';
+    if (c.r === 'visit' && V.away && evs.length) h += '<div class="card"><div class="digest">' + UI.linked(ST.awayStory(evs, V.away, UI.LINK)) + '</div></div>';
     h += '<div class="stats">' + [['Born', n('birth')], ['Died', n('death')], ['Married', n('wedding')]].map((x) => '<div class="stat"><span class="lbl">' + x[0] + '</span><span class="big num">' + x[1] + '</span></div>').join('') + '</div>';
     h += '<div class="list boxed">' + LOOK.row({ act: 'go', arg: 'recap', icon: 'star', iconCls: 'gold', title: 'Weekly recap for your people', sub: 'What each of them did this week' }) + '</div>';
-    const big = evs.filter((e) => e.m >= 3), rest = evs.filter((e) => e.m < 3);
+    const yours = evs.filter((e) => e.w.some((id) => fol.indexOf(id) >= 0)), others = evs.filter((e) => yours.indexOf(e) < 0);
+    if (yours.length) h += label('Your people', yours.length) + '<div class="card tight"><div class="list">' + yours.slice(0, UI.lim(A, 30)).map((e) => UI.erow(e, now)).join('') + '</div></div>';
+    const big = others.filter((e) => e.m >= 3), rest = others.filter((e) => e.m < 3);
     h += label('Biggest stories', big.length || null);
     h += big.length ? '<div class="card tight"><div class="list">' + big.slice(0, UI.lim(A, 30)).map((e) => UI.erow(e, now)).join('') + '</div></div>' + UI.moreBtn(A, big.length, 30) : '<div class="note">Nothing big. Small towns have long quiet stretches.</div>';
     if (rest.length) h += label('Everything else', rest.length) + '<div class="list">' + rest.slice(0, UI.lim(A, 60)).map((e) => UI.erow(e, now)).join('') + '</div>' + UI.moreBtn(A, rest.length, 60);

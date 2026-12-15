@@ -885,6 +885,52 @@ ST.GUIDE.forEach((c, i) => draw('guide ' + c[0], () => UI.guide(A), () => { V.ar
   if (ST.pack() !== before3) bad('the stage 3C words changed the town', '');
   V.arg = null; V.more = null; V.open = {}; V.schip = null;
 }
+// Stage 4A: Catch up as cards (E43) with the news grouped and your people first (E12).
+{
+  const W = ST.W, n0 = now(), bad = (what, x) => { fails++; console.log('FAIL ' + what + ': ' + x); };
+  const dice = {}, rolled = []; ['rnd', 'ri', 'pick', 'ch'].forEach((k) => { dice[k] = ST[k]; ST[k] = function () { rolled.push(k); return dice[k].apply(null, arguments); }; });
+  const before4 = ST.pack();
+  // Births merge into one item, with the babies' names; every story is in exactly one item.
+  const yr = T.E.filter((e) => e.d > n0.day - 365 && ST.visible(e, n0) && e.m >= 1 && !ST.hushed(e));
+  const fol = (T.follow || []).slice();
+  const items = W.groupNews(yr, fol);
+  const births = yr.filter((e) => e.k === 'birth' && !e.w.some((id) => fol.indexOf(id) >= 0));
+  const bi = items.filter((x) => x.kind === 'births');
+  if (births.length >= 2 && (bi.length !== 1 || bi[0].evs.length !== births.length || !/ babies$/.test(bi[0].head))) bad('the births are not one card', births.length + ' births, ' + bi.length + ' cards');
+  if (births.length >= 2) { const names = W.plainNames(bi[0].names); births.forEach((e) => { if (names.indexOf(P(e.w[0]).fn) < 0) bad('a baby is missing from the births card', P(e.w[0]).fn); }); }
+  else console.log('note: fewer than two births in the year to merge');
+  const count = items.reduce((t, x) => t + x.evs.length, 0); if (count !== yr.length) bad('grouping lost or doubled stories', count + ' of ' + yr.length);
+  const seenE = {}; items.forEach((x) => x.evs.forEach((e) => { if (seenE[e.i]) bad('a story is on two cards', e.i); seenE[e.i] = 1; }));
+  for (let i = 1; i < items.length; i++) if (items[i].yours && !items[i - 1].yours) { bad('your people are not first in Catch up', items[i].key); break; }
+  items.forEach((x) => { if (x.yours && !x.e.w.some((id) => fol.indexOf(id) >= 0)) bad('a card is marked yours but is not', x.key); if (x.kind !== 'one' && (!x.head || BAD.test(x.head) || BAD.test(W.plainNames(x.names || '')))) bad('a group card head', x.head); });
+  const keys = {}; items.forEach((x) => { if (keys[x.key]) bad('two Catch up cards share a key', x.key); keys[x.key] = 1; });
+  items.slice(0, 40).forEach((x, k) => { const s = W.catchSay(x, k); if (!s.text || BAD.test(s.text) || !s.pose) bad('Roger has nothing to say over a card', x.key); });
+  if (!/caught up/.test(W.catchSay(null).text)) bad('Roger does not say all caught up at the end', W.catchSay(null).text);
+  // Cards and list, in every range, away or not, at the start, in the middle and on the finish line.
+  [null, { from: { day: n0.day - 40, hour: 9 }, to: n0, hrs: 960 }].forEach((aw, i) => {
+    V.away = aw;
+    ['visit', 'day', 'week', 'month', 'year'].forEach((r) => {
+      V.range = r; S.clist = false;
+      const c = UI.catchItems(A), N = c.items.length;
+      [0, 1, Math.floor(N / 2), N - 1, N].filter((k) => k >= 0 && k <= N).forEach((k) => draw('catch cards ' + r + ' ' + i + ' at ' + k, () => UI.catch(A), () => { V.ccard = k; }));
+      V.ccard = 0; const h0 = UI.catch(A);
+      if (h0.indexOf('class="cdeck') < 0) bad('Catch up does not open on cards', r);
+      if ((h0.match(/class="pcard ccard/g) || []).length > 3) bad('Catch up keeps more than three cards in the page', r);
+      if (h0.indexOf('data-act="ccard" data-arg="list"') < 0) bad('Catch up cards have no See as a list', r);
+      if (N && h0.indexOf('data-k="0"') < 0) bad('the first card is not on top', r);
+      V.ccard = N; const he = UI.catch(A); if (he.indexOf('All caught up') < 0 || he.indexOf('data-act="pr2" data-arg="week"') < 0) bad('the last card is not All caught up with the full paper', r);
+      if (c.all.length > c.items.length && he.indexOf('See the rest') < 0) bad('the finish line does not offer the rest', r);
+      if (r === 'visit' && aw && h0.indexOf('Since you left (' + c.evs.length + ')') < 0) bad('Catch up does not say Since you left (n)', c.evs.length);
+      S.clist = true; draw('catch list ' + r + ' ' + i, () => UI.catch(A));
+      const hl = UI.catch(A); if (hl.indexOf('data-act="ccard" data-arg="cards"') < 0 || hl.indexOf('class="cdeck') >= 0) bad('the Catch up list has no way back to cards', r);
+      S.clist = false; V.ccard = 0;
+    });
+  });
+  V.away = null; V.range = null; V.ccard = null; S.clist = false;
+  Object.keys(dice).forEach((k) => { ST[k] = dice[k]; });
+  if (rolled.length) bad('Catch up rolled the town dice', rolled.slice(0, 3).join(', '));
+  if (ST.pack() !== before4) bad('Catch up changed the town', '');
+}
 console.log(drawn + ' screens drawn.');
 if (fails) { console.log(fails + ' problems'); process.exit(1); }
 console.log('Every screen draws.');

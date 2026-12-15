@@ -212,7 +212,11 @@
   // ---------- Meet the town: cards you pick up and throw (E42), Roger leaning after them (E9) ----------
   // app.js decides where the deck is and draws it (A.deckStep), so a tap never waits for an animation. The card that
   // left is kept as a picture and flies off over the new deck; the cards behind move up into place.
-  const stackEl = () => $('#screen .deck .stack');
+  // The same cards carry Catch up (mode 'catch', E43): there a swipe either way or up is simply the next card, and the
+  // last card (the finish line) stays put.
+  const stackEl = () => $('#screen .deck .stack') || $('#screen .cdeck .stack');
+  const isCatch = (st) => !!(st && st.parentNode && st.parentNode.classList.contains('cdeck'));
+  const stepper = (st) => (!A ? null : isCatch(st) ? A.catchStep : A.deckStep);
   const topCard = (st) => (st ? $('.pcard[data-d="0"]:not(.flying)', st) : null);
   const depth = (el, d, anim) => {
     el.style.transition = anim ? 'transform 320ms var(--ease-spring-snappy), opacity 200ms' : 'none';
@@ -220,13 +224,14 @@
     el.style.opacity = d > 2 ? '0' : d === 2 ? '.55' : '1';
   };
   const put = (el, s) => { el.style.transform = 'translate(' + s.x.toFixed(1) + 'px,' + s.y.toFixed(1) + 'px) rotate(' + s.r.toFixed(2) + 'deg)' + (s.lift ? ' scale(1.02)' : ''); };
-  const lean = (dx) => { const f = FX.rig('deck'); if (f && f.lean) try { f.lean(FX.calm() ? 0 : dx); } catch (e) { /* an older Roger */ } };
+  const lean = (dx) => { const f = FX.rig(isCatch(stackEl()) ? 'catch' : 'deck'); if (f && f.lean) try { f.lean(FX.calm() ? 0 : dx); } catch (e) { /* an older Roger */ } };
   // A card is shortened only when it really does not fit, a step at a time: the quote to one line, then no quote,
   // shorter Right now and fewer traits, then the family faces go and lines shorten, then no traits; only then does
   // the secret fold to one line, and as a last resort the end fades out. The face keeps its size on every card.
   const FITS = ['fit1', 'fit2', 'fit3', 'fit4', 'fit5', 'fit6', 'fit7'];
   function fit(el) {
     const body = $('.pc-body', el); if (!body) return;
+    if (el.classList.contains('ccard')) { el.classList.remove('over'); if (body.scrollHeight > body.clientHeight + 1) el.classList.add('over'); return; }
     el.classList.remove.apply(el.classList, FITS);
     const over = () => body.scrollHeight > body.clientHeight + 1, on = [];
     FITS.some((c) => { if (!over()) return true; el.classList.add(c); on.push(c); return false; });
@@ -288,15 +293,15 @@
       const h = d.hist; let vx = 0, vy = 0;
       if (h.length > 1) { const a = h[0], b = h[h.length - 1], dt = Math.max(1, b.t - a.t); vx = (b.x - a.x) / dt; vy = (b.y - a.y) / dt; }
       if (Math.abs(s.x) > d.W * 0.28 || (Math.abs(vx) > 0.6 && Math.abs(vx) > Math.abs(vy))) FX.deckNext({ dir: s.x + vx > 0 ? 1 : -1, s: s, vx: vx * 1000, vy: vy * 1000 });
-      else if (s.y < -d.H * 0.16 || vy < -0.6) { if (A && A.deckFollow) A.deckFollow(true); FX.deckNext({ up: true, s: s, vx: vx * 1000, vy: Math.min(-800, vy * 1000) }); }
+      else if (s.y < -d.H * 0.16 || vy < -0.6) { if (A && A.deckFollow && !isCatch(st)) A.deckFollow(true); FX.deckNext({ up: true, s: s, vx: vx * 1000, vy: Math.min(-800, vy * 1000) }); }
       else { s.vx = vx * 1000; s.vy = vy * 1000; animateTo(el, s, { x: 0, y: 0, r: 0 }, 420, 30, () => { el.style.transform = ''; }, d.W, d.H); peekBack(st); }
     };
     el.addEventListener('pointerup', end); el.addEventListener('pointercancel', end);
   }
   // On to the next card: the deck moves on at once, and the old card flies off over it.
   FX.deckNext = (o) => {
-    o = o || {}; const st = stackEl(), el = topCard(st), W = st ? st.offsetWidth || 360 : 360, H = st ? st.offsetHeight || 500 : 500;
-    if (!A || !A.deckStep || !A.deckStep(1)) return;
+    o = o || {}; const st = stackEl(), el = topCard(st), W = st ? st.offsetWidth || 360 : 360, H = st ? st.offsetHeight || 500 : 500, step = stepper(st);
+    if (!step || !step(1)) { if (el && el.style.transform) animateTo(el, o.s || { x: 0, y: 0, r: 0 }, { x: 0, y: 0, r: 0 }, 420, 30, () => { el.style.transform = ''; }, W, H); return; }
     lean(0); FX.buzz('whoosh');
     const st2 = stackEl(); if (!st2) return; // the end of the deck
     if (el) {
@@ -319,7 +324,8 @@
   };
   // Back one card: it comes back in from the left. At the first card, the button shakes.
   FX.deckPrev = () => {
-    if (!A || !A.deckStep || !A.deckStep(-1)) {
+    const step = stepper(stackEl());
+    if (!step || !step(-1)) {
       const b = $('#screen .dctrl [data-arg="prev"]'); if (b && !FX.calm()) { b.classList.remove('shake'); void b.offsetWidth; b.classList.add('shake'); }
       FX.buzz('reject'); return;
     }
@@ -350,8 +356,8 @@
   FX.deck = () => {
     const st = stackEl(); if (!st) { lastSaid = null; return; }
     FX.deckFit(st);
-    const top = topCard(st); if (top && !top._bound) bindCard(top, st);
-    const ln = $('#screen .deck .dline'); if (!ln) return;
+    const top = topCard(st); if (top && !top._bound && !top.classList.contains('cfin')) bindCard(top, st);
+    const ln = $('#screen .deck .dline') || $('#screen .cdeck .dline'); if (!ln) return;
     const t = ln.textContent; if (t === lastSaid) return;
     const first = lastSaid === null; lastSaid = t;
     if (!first && !FX.calm()) { ln.classList.remove('on'); void ln.offsetWidth; ln.classList.add('on'); }

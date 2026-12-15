@@ -1691,3 +1691,49 @@ body.lefty .dctrl { flex-direction: row-reverse; }
 /* Town at a glance: labels on one line, numbers lined up */
 .glance .gleg span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .eyelock svg { display: inline-block; vertical-align: -2px; margin-right: 2px; }
+
+/* ===================== Catch up as cards (stage 4A, E12 and E43): the deck's cards, one per piece of news ===================== */
+#screen.s-catch > .cdeck { width: 100%; max-width: 600px; align-self: center; display: flex; flex-direction: column; }
+.cdeck .stack { flex: none; height: clamp(300px, calc(100dvh - 430px), 480px); margin: var(--s-1) 0 var(--s-3); }
+/* Roger stands behind the buttons: only his head and shoulders show */
+.cdeck .dsay { padding: 0; clip-path: inset(-100vh -100vw 0 -100vw); }
+.s-catch .seg.five button { flex: 1 1 auto; padding: 0 6px; text-overflow: clip; }
+.s-catch .seg.five button:first-of-type { flex: 0 0 auto; padding: 0 10px; }
+@media (max-width: 380px) { .s-catch .seg.five button { font-size: 13px; padding: 0 4px; } .s-catch .seg.five button:first-of-type { padding: 0 8px; } }
+.ccard .led { margin-top: var(--s-4); }
+.ccard .led .t-label { color: var(--ink-3); }
+.ccard .led p { margin-top: 2px; font: 400 14px/20px var(--f-ui); color: var(--ink-2); display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.cdeck .dctrl { padding: var(--s-3) 0 var(--s-1); }
+.cdeck .dctrl .round.spacer { visibility: hidden; }
+.cdeck .dctrl .btn { min-width: 150px; justify-content: center; }
+.cdeck > p.center { margin-top: var(--s-1); text-align: center; }
+.ccard { padding: var(--s-5); }
+.ccard .meta-line { display: flex; flex-wrap: wrap; gap: var(--s-2); align-items: center; }
+.ccard .meta-line .cnum { margin-left: auto; }
+.ccard h2 { margin-top: var(--s-3); font: 700 26px/32px var(--f-display); letter-spacing: -0.01em; overflow-wrap: anywhere; }
+.ccard .ctext { margin-top: var(--s-3); font: 400 16px/24px var(--f-ui); color: var(--ink-2); }
+.ccard .names { margin-top: var(--s-2); font: 600 16px/24px var(--f-ui); color: var(--ink); }
+.ccard .who { margin-top: var(--s-4); display: flex; gap: var(--s-2); flex-wrap: wrap; }
+.ccard .list { margin-top: var(--s-3); }
+.ccard .list .erow { padding: var(--s-2) 0; }
+.ccard .list + .t-small { margin-top: var(--s-2); }
+.ccard .foot { display: flex; align-items: center; justify-content: space-between; gap: var(--s-3); }
+.ccard.over .pc-body::after { content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 56px; pointer-events: none; background: linear-gradient(180deg, transparent, #0a1a13); }
+.tag.yours { color: var(--gold); background: rgba(231, 196, 127, .12); }
+/* the finish line */
+.ccard.cfin { cursor: default; }
+.ccard.cfin .pc-body { align-items: center; justify-content: center; text-align: center; }
+.ccard.cfin .bigtick { width: 76px; height: 76px; border-radius: 50%; display: grid; place-items: center; color: #10261a; background: var(--frog); box-shadow: 0 0 0 8px rgba(146, 218, 110, .14), 0 12px 30px -8px rgba(146, 218, 110, .55); }
+.ccard.cfin .bigtick svg { width: 40px; height: 40px; stroke-width: 2.6; }
+.ccard.cfin h2 { margin-top: var(--s-5); }
+.ccard.cfin .cfacts { margin-top: var(--s-5); display: flex; flex-direction: column; gap: var(--s-2); align-items: stretch; width: 100%; max-width: 280px; }
+.ccard.cfin .cfacts .btn { justify-content: center; }
+.cdeck.atend .ccard.cfin .bigtick { animation: tick-in var(--dur-3) var(--ease-spring-soft) both; }
+@keyframes tick-in { from { transform: scale(.4); opacity: 0; } to { transform: none; opacity: 1; } }
+@media (max-height: 700px) {
+  .ccard { padding: var(--s-4); }
+  .ccard h2 { font-size: 22px; line-height: 28px; }
+  .ccard.cfin .bigtick { width: 60px; height: 60px; }
+  .ccard.cfin h2 { margin-top: var(--s-3); }
+  .ccard.cfin .cfacts { margin-top: var(--s-3); }
+}

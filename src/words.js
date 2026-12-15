@@ -953,4 +953,71 @@
     ST.T.live.forEach((id) => { const p = P(id); if (p) by[W.dayGroup(p)].n++; });
     return W.DAYGROUPS.map((g) => by[g[0]]);
   });
+
+  // ---------- Catch up (E12, E43): the news grouped, your people first ----------
+  // evs: the stories to tell, biggest first. follow: the ids of your people. Items, in order:
+  // { key, kind ('one', 'births', 'deaths', 'weddings', 'moves', 'cases', 'small'), yours, e (the lead story), evs, head, names, pose }.
+  // A story about one of your people is its own item, first. Two or more births, deaths, weddings, moves or police and
+  // court stories make one item each, a step above the biggest of them. Small moments (two or more) make one item, last.
+  // Everything else stays one item per story.
+  const GROUPK = { birth: 'births', death: 'deaths', wedding: 'weddings', arrived: 'moves', left: 'moves', arrest: 'cases', charged: 'cases', verdict: 'cases', jailed: 'cases', questioned: 'cases', confess: 'cases', cold: 'cases' };
+  const GROUPPOSE = { births: 'cheer', deaths: 'sad', weddings: 'blush', moves: 'talk', cases: 'squint', small: 'talk' };
+  // The kind of card a story goes on when there are two or more like it: small moments all go together, last.
+  const groupOf = (e) => GROUPK[e.k] || (e.m <= 1 ? 'small' : null);
+  const groupHead = (kind, n) => {
+    const N = numw(n);
+    if (kind === 'births') return N + ' babies';
+    if (kind === 'deaths') return N + ' people died';
+    if (kind === 'weddings') return N + ' weddings';
+    if (kind === 'moves') return N + ' people coming and going';
+    if (kind === 'small') return N + ' little things';
+    return N + ' police and court stories';
+  };
+  const groupNames = (kind, evs) => {
+    const byDay = evs.slice().sort((a, b) => a.d - b.d || a.i - b.i);
+    if (kind === 'births') return W.birthsNames(evs);
+    if (kind === 'deaths') return ST.list(byDay.map((e) => { const p = P(e.w[0]); return p ? mk(p.id, nameAt(p.id, e)) : 'someone'; }));
+    if (kind === 'weddings') return ST.list(byDay.map((e) => { const a = P(e.w[0]), b = P(e.w[1]); return a && b ? mk(a.id, a.fn) + ' and ' + mk(b.id, b.fn) : a ? mk(a.id, a.fn) : 'a couple'; }).slice(0, 3)) + (byDay.length > 3 ? ', and more' : '');
+    return '';
+  };
+  W.groupNews = (evs, follow) => {
+    const fol = follow || [], list = (evs || []).filter((e) => e && !W.hushed(e));
+    const yours = list.filter((e) => e.w.some((id) => fol.indexOf(id) >= 0));
+    const rest = list.filter((e) => yours.indexOf(e) < 0);
+    const by = {}; rest.forEach((e) => { const g = groupOf(e); if (g) (by[g] = by[g] || []).push(e); });
+    const out = yours.map((e) => ({ key: 'y' + e.i, kind: 'one', yours: true, e: e, evs: [e], pose: W.poseFor(e) }));
+    const put = {};
+    rest.forEach((e) => {
+      const g = groupOf(e);
+      if (!g || by[g].length < 2) { out.push({ key: 'e' + e.i, kind: 'one', yours: false, e: e, evs: [e], pose: W.poseFor(e) }); return; }
+      if (put[g]) return; put[g] = 1;
+      out.push({ key: 'g' + g, kind: g, yours: false, e: by[g][0], evs: by[g], head: groupHead(g, by[g].length), names: groupNames(g, by[g]), pose: GROUPPOSE[g] });
+    });
+    // Several stories in one card weigh a step more than their biggest one alone (the sort keeps the order otherwise).
+    const rank = (x) => (x.kind === 'one' ? x.e.m : x.kind === 'small' ? 0 : Math.max.apply(null, x.evs.map((e) => e.m)) + 1);
+    return out.slice(0, yours.length).concat(out.slice(yours.length).sort((a, b) => rank(b) - rank(a)));
+  };
+  // What Roger says over a Catch up card: a few words that fit the news. k: where the card is in the stack.
+  const CSAY = {
+    sad: ['Sad news, this one.', 'This one is hard.', 'A sad one, I’m afraid.'],
+    cheer: ['Good news!', 'Now this is nice.', 'A happy one.'],
+    blush: ['Oh, love!', 'Love is in the air.', 'Look at these two.'],
+    squint: ['Trouble.', 'Hmm. Not good.', 'This one smells funny.'],
+    megaphone: ['Town business.', 'Big news for the whole town.', 'Everyone’s talking about this.'],
+    talk: ['Here’s one.', 'Next up.', 'This happened too.'],
+    giggle: ['Ha!', 'You’ll like this.', 'Small towns, eh?']
+  };
+  W.catchSay = (item, k) => {
+    if (!item) return { text: 'That’s everything. You’re all caught up.', pose: 'cheer' };
+    const fol = (ST.T.follow || []), who = item.yours ? item.e.w.map(P).find((p) => p && fol.indexOf(p.id) >= 0) : null;
+    if (who) return { text: 'This one’s about ' + who.fn + ', one of your people.', pose: item.pose };
+    if (item.kind === 'births') return { text: item.evs.length > 3 ? 'So many babies!' : 'More babies!', pose: 'cheer' };
+    if (item.kind === 'deaths') return { text: 'We lost a few people.', pose: 'sad' };
+    if (item.kind === 'weddings') return { text: 'Wedding bells, more than once.', pose: 'blush' };
+    if (item.kind === 'moves') return { text: 'People coming and going.', pose: 'talk' };
+    if (item.kind === 'cases') return { text: 'Busy times for the police.', pose: 'squint' };
+    if (item.kind === 'small') return { text: 'And the little things. Small towns are made of them.', pose: 'talk' };
+    const l = CSAY[item.pose] || CSAY.talk;
+    return { text: l[Math.floor(ST.hash(item.e.i, k || 0, 31) * l.length) % l.length], pose: item.pose };
+  };
 })(typeof window !== 'undefined' ? (window.ST = window.ST || {}) : (global.ST = global.ST || {}));

@@ -194,6 +194,15 @@ try:
         # time: an hour a minute for a few seconds, then a jump of 3 days as if the app had been closed
         pg.evaluate("() => { ST.APP.S.theme.auto = true; ST.APP.S.left = false; ST.APP.S.speed = 43200; }"); pg.wait_for_timeout(6000); shot('town-fast')
         pg.evaluate("() => { ST.APP.S.speed = 1; ST.APP.S.seen = ST.APP.now(); ST.APP.S.lastReal = Date.now() - 3 * 86400000; document.dispatchEvent(new Event('visibilitychange')); }"); shot('town-after-3-days'); act('wheel', 'catch'); shot('catch-visit')
+        # Stage 4A: Catch up as cards, a group card, the finish line and the list
+        act('ccard', 'next'); pg.wait_for_timeout(500); shot('catch-card-2')
+        g = pg.evaluate("() => ST.UI.catchItems(ST.APP).items.findIndex((x) => x.kind !== 'one')")
+        if g >= 0: pg.evaluate("(g) => { ST.APP.V.ccard = g; ST.APP.redraw(); }", g); shot('catch-group')
+        pg.evaluate("() => { ST.APP.V.ccard = ST.UI.catchItems(ST.APP).items.length - 1; ST.APP.redraw(); }"); act('ccard', 'next'); pg.wait_for_timeout(700); shot('catch-end')
+        if 'All caught up' not in pg.inner_text('#screen .cdeck .pcard[data-d="0"]'): errors.append('Catch up did not end on All caught up')
+        act('ccard', 'list'); shot('catch-list', True); act('ccard', 'cards')
+        act('ccard', 'done'); pg.wait_for_timeout(300)
+        if pg.evaluate("ST.APP.V.screen !== 'town' || !!ST.APP.V.away"): errors.append('leaving Catch up after All caught up did not clear Since you left')
         plan = pg.evaluate("() => { ST.APP.S.away = 30; ST.T.follow = ST.T.live.slice(0, 90); document.dispatchEvent(new Event('pagehide')); window.dispatchEvent(new Event('pagehide')); const before = ST.T.day + ':' + ST.T.E.length; const j = JSON.parse(window.Native.planned || '[]'); return { n: j.length, first: j[0] || null, same: before }; }")
         print('alerts planned', plan)
         # reload: the town comes back from storage
