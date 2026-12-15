@@ -87,6 +87,13 @@
   const PUBN = { 'Police Station': 'the police station', 'Town Hall': 'town hall', 'The Clinic': 'the clinic', 'Library & Post Office': 'the library' };
   const pn = (e, T) => { const n = ST.eraName((e.x && e.x.pn) || ST.plName(T.L[e.p], e.d), e.d); return PUBN[n] || n; };
   const oldName = (was) => String(was || '').replace(/^The /, '');
+  // Two shop names are the same one, give or take "The" and capitals (S0.5-0: no diner opens "in the old" diner of its own name).
+  ST.sameName = (a, b) => !!a && !!b && oldName(a).toLowerCase() === oldName(b).toLowerCase();
+  const opened = (e, F, T) => {
+    const name = pn(e, T), raw = (e.x && e.x.pn) || ST.plName(T.L[e.p], e.d), was = e.x.was;
+    if (was && (ST.sameName(was, raw) || ST.sameName(was, name))) return F.p(e.w[0]) + (name.indexOf(LN(e.w[0])) >= 0 ? ' reopened ' + name + '.' : ' opened a ' + D.BIZ[e.x.type].label + ', ' + name + '.');
+    return F.p(e.w[0]) + ' opened a ' + D.BIZ[e.x.type].label + ', ' + name + (was ? ', in the old ' + oldName(was) + ' building' : '') + '.';
+  };
   const TXT = {
     founded: (e, F, T) => e.x.n + ' people came to work the new mill, and ' + T.name + ' was founded.',
     birth: (e, F) => F.p(e.w[0]) + ' was born to ' + F.p(e.w[1]) + (e.w[2] != null ? ' and ' + F.p(e.w[2]) : '') + (e.x && e.x.after != null ? ', named for ' + (e.x.after === e.w[2] ? 'his father' : e.x.after === e.w[1] ? 'her mother' : (P(e.w[0]).pa.some((q) => q >= 0 && P(q) && P(q).pa.indexOf(e.x.after) >= 0) ? (P(e.w[0]).sex === 'm' ? 'his grandfather, ' : 'her grandmother, ') : '') + F.p(e.x.after)) : '') + '.',
@@ -114,7 +121,7 @@
     fired: (e, F, T) => F.p(e.w[0]) + ' was fired from ' + pn(e, T) + '.',
     promoted: (e, F, T) => F.p(e.w[0]) + ' was made ' + e.x.role + ' at ' + pn(e, T) + '.',
     retired: (e, F, T) => F.p(e.w[0]) + ' retired' + (e.x.yrs >= 2 ? ' after ' + e.x.yrs + ' years' : '') + (e.x.role === 'owner' ? ' from running ' : ' as ' + e.x.role + ' at ') + pn(e, T) + '.',
-    opened: (e, F, T) => (e.x.type === 'farm' ? F.p(e.w[0]) + (!e.x.was ? ' took over an old farm.' : / farm$/.test(e.x.was) ? ' took over the old ' + e.x.was + '.' : ' started a farm on the old ' + oldName(e.x.was) + ' place.') : F.p(e.w[0]) + ' opened a ' + D.BIZ[e.x.type].label + ', ' + pn(e, T) + (e.x.was ? ', in the old ' + oldName(e.x.was) + ' building' : '') + '.'),
+    opened: (e, F, T) => (e.x.type === 'farm' ? F.p(e.w[0]) + (!e.x.was ? ' took over an old farm.' : / farm$/.test(e.x.was) ? ' took over the old ' + e.x.was + '.' : ' started a farm on the old ' + oldName(e.x.was) + ' place.') : opened(e, F, T)),
     closed: (e) => e.x.name + ' closed' + (e.x.yrs >= 2 ? ' after ' + e.x.yrs + ' years' : '') + ({ noheir: ' with no one to take it over', fire: ' after the fire', tornado: ' after the tornado', left: '', sold: ' when the owner sold out to the Dollar Barn' }[e.x.k] || '') + '.',
     tookover: (e, F, T) => (e.x.how === 'bought' ? F.p(e.w[0]) + ' bought ' + (e.x.was || pn(e, T)) + ' from the ' + LN(e.w[1]) + ' family' + (e.x.was ? ' and renamed it ' + pn(e, T) : '') + '.' : F.p(e.w[0]) + ' took over ' + pn(e, T) + ' from ' + F.p(e.w[1]) + '.'),
     millsold: () => 'The mill was sold to an outside company.',

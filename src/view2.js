@@ -103,12 +103,21 @@
   // The town's bigger stories: the mill in trouble, the Dollar Barn, the bypass, relief after a disaster, new streets, tight money.
   const oldFund = TXT.fundraiser, oldCancel = TXT.bypasscancel, oldStreet = TXT.newstreet, pname = (e, T) => ST.eraName((e.x && e.x.pn) || (e.p != null && e.p >= 0 ? ST.plName(T.L[e.p], e.d) : 'the shop'), e.d);
   const TIGHT = { baby: ' Money has been tight since the baby came.', job: ' Money has been tight since the job went.', mill: ' Short weeks at the mill have them pinched.', rec: ' Hard times have them pinched.', drink: ' Too much of the money goes to drink.', big: ' There are a lot of mouths to feed.', bill: ' A bill nobody planned for emptied it.', house: ' The new house costs more than they figured.', new: ' Starting over in a new town costs more than they planned.', lent: ' The money they lent has not come back.', debt: ' They are still paying back what they borrowed.', split: ' One paycheck does not stretch like two.', broke: ' They were already behind on the bills.' };
+  // Each surname once: "the Hale and Pruitt families", or "two Hale families and the Pruitt family" (S0.5-0).
+  const famList = (ns) => {
+    const u = [], n = {};
+    ns.forEach((x) => { if (!n[x]) u.push(x); n[x] = (n[x] || 0) + 1; });
+    if (u.length === ns.length) return 'the ' + list(ns) + (ns.length > 1 ? ' families' : ' family');
+    const one = u.filter((x) => n[x] === 1);
+    return list(u.filter((x) => n[x] > 1).map((x) => (NUMW[n[x]] || n[x]) + ' ' + x + ' families').concat(one.length ? ['the ' + list(one) + (one.length > 1 ? ' families' : ' family')] : []));
+  };
+  ST.famList = famList;
   const RUMOR = [' heard on the line that the mill will close by spring.', ' says the office has been packing boxes. Word is the mill is closing.', ' told the diner the mill has lost its biggest order.', ' saw men in suits walk the mill floor with clipboards. People think it is closing.'];
   Object.assign(TXT, {
-    fundraiser: (e, F, T) => { if (!e.x.hh) return oldFund(e, F, T); const ns = e.x.hh.map((i) => T.H[i]).filter((h) => h && h.m.length).map((h) => ST.hhName(h)); return 'First Church raised ' + ST.cash(e.x.amt, e.d) + (ns.length ? ' for the ' + list(ns) + (ns.length > 1 ? ' families' : ' family') : ' for the families') + '.' + (e.x.top >= 0 && P(e.x.top) ? ' The biggest gift came from ' + F.p(e.x.top) + '.' : ''); },
+    fundraiser: (e, F, T) => { if (!e.x.hh) return oldFund(e, F, T); const ns = e.x.hh.map((i) => T.H[i]).filter((h) => h && h.m.length).map((h) => ST.hhName(h)); return 'First Church raised ' + ST.cash(e.x.amt, e.d) + (ns.length ? ' for ' + famList(ns) : ' for the families') + '.' + (e.x.top >= 0 && P(e.x.top) ? ' The biggest gift came from ' + F.p(e.x.top) + '.' : ''); },
     bypasscancel: (e, F, T) => (e.x && e.x.won ? 'The state dropped the bypass. The town fought it and won.' + (e.w.length ? ' ' + F.p(e.w[0]) + ' led the petition.' : '') : oldCancel(e, F, T)),
     newstreet: (e, F, T) => (e.x.rib ? (e.w.length ? F.p(e.w[0]) + ' cut the ribbon on ' : 'The town opened ') + e.x.n + '. ' + e.x.lots + ' new lots are for sale.' : oldStreet(e, F, T)),
-    dollaropen: (e) => 'A Dollar Barn opened on Main St' + (e.x && e.x.was ? ', in the old ' + e.x.was + ' building' : '') + '.',
+    dollaropen: (e) => 'A Dollar Barn opened on Main St' + (e.x && e.x.was && !ST.sameName(e.x.was, 'Dollar Barn') ? ', in the old ' + e.x.was + ' building' : '') + '.',
     shortweeks: (e) => 'The mill went to short weeks. ' + e.x.n + ' workers are down to four days.',
     fullweeks: () => 'The mill went back to full weeks.',
     millrumor: (e, F) => F.p(e.w[0]) + RUMOR[e.x.v || 0],
@@ -132,7 +141,7 @@
     vfdretire: (e, F) => F.p(e.w[0]) + ' hung up the helmet after ' + e.x.yrs + (e.x.yrs === 1 ? ' year' : ' years') + ' with the fire department. ' + (e.w[1] != null ? F.p(e.w[1]) + ' gave ' + him(P(e.w[0])) + ' a send-off at the hall.' : 'The department gave ' + him(P(e.w[0])) + ' a send-off at the hall.'),
     torch: (e, F) => F.p(e.w[0]) + ' handed ' + F.p(e.w[1]) + ' the helmet ' + he(P(e.w[0])) + ' wore for ' + e.x.yrs + ' years. ' + P(e.w[1]).fn + ' is the newest volunteer on the fire department.',
     pancake: (e, F) => (e.x.n === 1 ? 'The fire department held its first pancake breakfast at the hall' : 'The fire department held its ' + ord(e.x.n) + ' pancake breakfast') + (e.w.length ? ', with ' + F.p(e.w[0]) + ' at the griddle' : '') + '. It raised ' + ST.cash(e.x.amt, e.d) + ' for new gear.',
-    rivalopen: (e, F, T) => F.p(e.w[0]) + ' opened a second ' + label(e.x.k) + ' on Main St' + (e.x.was ? ', in the old ' + e.x.was.replace(/^The /, '') + ' building' : '') + ', going up against ' + (e.x.old || 'the old one') + (e.w[1] != null && P(e.w[1]) ? ' and ' + F.p(e.w[1]) : '') + '.',
+    rivalopen: (e, F, T) => F.p(e.w[0]) + ' opened a second ' + label(e.x.k) + ' on Main St' + (e.x.was && !ST.sameName(e.x.was, e.x.old) ? ', in the old ' + e.x.was.replace(/^The /, '') + ' building' : '') + ', going up against ' + (e.x.old || 'the old one') + (e.w[1] != null && P(e.w[1]) ? ' and ' + F.p(e.w[1]) : '') + '.',
     pricewar: (e) => 'Price war on Main St: ' + e.x.a + ' and ' + e.x.b + ' are both cutting prices' + (e.x.pct > 2 ? ', about ' + e.x.pct + '% under what they used to charge' : '') + '. People are shopping both.',
     warover: (e, F) => (e.x.truce ? 'The price war between the two ' + label(e.x.k) + 's ended in a truce after ' + Math.round(e.x.mo / 12) + ' years. Prices are back where they were.' : 'The price war is over. ' + e.x.lost + ' closed after ' + (e.x.mo >= 24 ? Math.round(e.x.mo / 12) + ' years' : e.x.mo + ' months') + (e.w.length ? ', and ' + F.p(e.w[0]) + ' has the town to ' + (P(e.w[0]).sex === 'm' ? 'himself' : 'herself') + ' again.' : '.')),
     farmback: (e, F, T) => F.p(e.w[0]) + ' put ' + (/ farm$/.test(e.x.was || '') ? 'the ' + e.x.was : pname(e, T)) + ' back into crops after ' + e.x.yrs + (e.x.yrs === 1 ? ' year' : ' years') + ' standing idle.',
@@ -152,7 +161,8 @@
       const ap = e.x.ap === 'apts' ? 'in the apartments' : e.x.ap === 'trailer' ? 'at the trailer park' : '';
       if (e.x.k === 'house') return fam + ' are staying ' + (ap || 'in an empty house') + ' until theirs is fixed.';
       if (e.x.k === 'joined') return fam + ' moved in with ' + F.p(e.w[1]) + ' after ' + lost + '. They won’t be rebuilding.';
-      return fam + (ap ? ' moved ' + ap : ' found another house') + ' after ' + lost + '. They won’t be rebuilding.';
+      // "into" for a building, "to" for the trailer park, "in with" for people (S0.5-0).
+      return fam + (ap ? ' moved ' + (e.x.ap === 'apts' ? 'into the apartments' : 'to the trailer park') : ' found another house') + ' after ' + lost + '. They won’t be rebuilding.';
     },
     rebuilt: (e, F, T) => F.p(e.w[0]) + ' and family moved back into the house on ' + (T.L[e.p] ? T.L[e.p].st : 'their street') + '. It’s fixed, and it smells of new paint.'
   });

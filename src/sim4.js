@@ -218,7 +218,9 @@
   function hobbies(p, a) {
     const hb = p.hb; let n = 0;
     const stiff = p.hc.length && X.hasCond(p, 'arth');
-    for (const k in hb) { n++; const c = hcap(p, k); if (stiff && HANDS[k]) { if (hb[k] > 10) hb[k] = r1(hb[k] - WK * 0.15); } else if (hb[k] < c && rnd() < 0.5) hb[k] = r1(hb[k] + WK * (0.5 + p.t[TR.wit] / 200) * (1 - hb[k] / c)); }
+    // Reserve 9 (PLAN 1.7.1): the cap is worked out only where it is read (it is pure: no dice), and a skill at its cap
+    // of 100 or more is passed by without it. Same rolls in the same order.
+    for (const k in hb) { n++; const v = hb[k]; if (stiff && HANDS[k]) { if (v > 10) hb[k] = r1(v - WK * 0.15); } else if (v < 100) { const c = hcap(p, k); if (v < c && rnd() < 0.5) hb[k] = r1(v + WK * (0.5 + p.t[TR.wit] / 200) * (1 - v / c)); } }
     if (p.job && p.js < 92) p.js = r1(p.js + WK * (0.07 + p.t[TR.wit] / 1200));
     if (a >= 9 && n < (a < 16 ? 1 : a < 35 ? 2 : 3) && chw(a < 18 ? 0.02 : 0.003)) {
       const par = p.pa.map((id) => (id >= 0 ? P(id) : null)).filter((x) => x && here(x) && x.hb);
@@ -392,11 +394,12 @@
     momc([p.id], t, 'town', [why(p, 'grief'), wd ? wd.dEv : -1], { p: l.i, h: l.k === 'bar' ? 19 : 8 });
     return true;
   }
+  // Reserve 6 (PLAN 1.7.1): the regular who shares a seat is found in one pass over the living, no copied list.
   function regularWeek(p) {
     const T = ST.T, l = T.L[p.reg];
     if (!l || (l.biz && l.biz.closed) || !l.biz) { p.reg = -1; return; }
     p.n[2] = Math.min(100, p.n[2] + 2 * WK);
-    if (chw(0.03)) { const o = T.live.map(P).find((q) => q !== p && q.reg === p.reg && (q.r[p.id] == null || q.r[p.id][0] < 50)); if (o) { ST.bump(p, o, 6, 4); if (ch(0.3)) mom([p.id, o.id], l.k === 'bar' ? '{0} and {1} have the two stools at the end of the bar. Nobody else sits there.' : '{0} and {1} save each other a seat at the counter now.', 'town', { p: l.i }); } }
+    if (chw(0.03)) { let o = null; for (let i = 0, L = T.live; i < L.length && !o; i++) { const q = P(L[i]); if (q !== p && q.reg === p.reg && (q.r[p.id] == null || q.r[p.id][0] < 50)) o = q; } if (o) { ST.bump(p, o, 6, 4); if (ch(0.3)) mom([p.id, o.id], l.k === 'bar' ? '{0} and {1} have the two stools at the end of the bar. Nobody else sits there.' : '{0} and {1} save each other a seat at the counter now.', 'town', { p: l.i }); } }
   }
   // Short of money: ask a brother, sister, parent or grown child for a loan, out loud. They say yes or they don't.
   function askKin(p, h) {

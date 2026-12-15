@@ -980,7 +980,7 @@
       const e = ev('millaccident', [p.id], { m: 4, p: T.millId, f: -3 });
       const own0 = T.L[T.millId].own, owner = own0 >= 0 && own0 !== p.id ? P(own0) : null;
       ST.die(p, 'an accident at the mill', [e], 10 + ri(6));
-      T.live.map(P).forEach((o) => { if (o.job && o.job.pl === T.millId) o.mv = clamp((o.mv || 0) - 20, -100, 100); });
+      for (let i = 0, L = T.live; i < L.length; i++) { const o = P(L[i]); if (o.job && o.job.pl === T.millId) o.mv = clamp((o.mv || 0) - 20, -100, 100); } // reserve 8: no copied list
       if (owner && here(owner)) { owner.rep = clamp(owner.rep - 12, -100, 100); p.kids.concat(p.wid0 != null ? [p.wid0] : []).map(P).forEach((f) => { if (f && here(f) && f !== owner) { ST.bump1(f, owner, -45, -50); f.why['grudge' + owner.id] = e; } }); }
     } else if (a < 60 && ch(0.35)) { if (ST.drives(p)) ST.crash(p, false); } // only those who passed the driving test
     else {
@@ -1111,7 +1111,8 @@
     if (a > 78 && h && h.m.length === 1 && ch(0.01)) { const k = p.kids.map(P).filter((c) => here(c) && HH(c) && !(p.sep && p.sp >= 0 && P(p.sp).hh === c.hh))[0]; if (k) ST.moveInWith(h, HH(k), p, k, [p.wid != null && P(p.wid) ? P(p.wid).dEv : -1]); }
     // kindness
     if (p.t[TR.kind] > 68 && ch(0.01)) {
-      const need = T.live.map(P).filter((o) => o !== p && o.hh !== p.hh && age(o) >= 18 && (o.grief > 80 || o.ill || (HH(o) && HH(o).sav < -3000)) && ST.aff(p, o) > -10);
+      // Reserve 7 (PLAN 1.7.1): one pass over the living, no copied list. Same people in the same order.
+      const need = []; for (let i = 0, L = T.live; i < L.length; i++) { const o = P(L[i]); if (o !== p && o.hh !== p.hh && age(o) >= 18 && (o.grief > 80 || o.ill || (HH(o) && HH(o).sav < -3000)) && ST.aff(p, o) > -10) need.push(o); }
       if (need.length) { const o = pick(need); ST.bump(o, p, 14, 12); p.rep = clamp(p.rep + 2, -100, 100); if (HH(o) && HH(o).sav < -3000 && h && h.sav > 4000) { h.sav -= 500; HH(o).sav += 500; } ST.X.owe(p, o, followed(p) || followed(o) || ch(0.35) ? ev('help', [p.id, o.id], { m: 1, c: [why(o, 'grief'), o.ill ? o.ill.ev : -1, HH(o) ? why(HH(o), 'broke') : -1], x: { k: o.ill ? 'ill' : o.grief > 80 ? 'grief' : 'broke' } }) : -1); }
     }
     // A father or mother who doesn't have the children has them for the weekend.

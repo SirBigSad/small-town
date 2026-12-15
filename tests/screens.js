@@ -1112,6 +1112,53 @@ ST.GUIDE.forEach((c, i) => draw('guide ' + c[0], () => UI.guide(A), () => { V.ar
   if (rolled.length) bad('the S0-C words rolled the town dice', rolled.slice(0, 3).join(', '));
   if (ST.pack() !== before) bad('the S0-C screens changed the town', '');
 }
+// Stage S0.5-0 (owner's wish 12): "moved into the apartments", a fundraiser names each family once, a shop never opens
+// "in the old" building of its own name, and the names on the skip end card wrap. Display only.
+{
+  const W = ST.W, bad = (what, t) => { fails++; console.log('FAIL S0.5-0 ' + what + ': ' + String(t).slice(0, 200)); }, txt = (h) => String(h).replace(/<[^>]*>/g, ' ');
+  const dice = { rnd: ST.rnd, ri: ST.ri, pick: ST.pick, ch: ST.ch }, rolled = [], before = ST.pack();
+  Object.keys(dice).forEach((k) => { ST[k] = () => { rolled.push(k); throw new Error('rolled ' + k); }; });
+  const fake = (o, fn) => { const e = Object.assign({ i: T.eid + 50000, d: T.day - 2, h: 15, m: 2, c: [] }, o); T.ei[e.i] = e; T.E.push(e); try { return fn(e); } finally { T.E.pop(); delete T.ei[e.i]; } };
+  const pageOf = (e) => { V.arg = e.i; const h = UI.event(A); drawn++; if (BAD.test(txt(h))) bad('event page of ' + e.k, txt(h).match(new RegExp('.{0,50}' + BAD.source + '.{0,30}'))[0]); return txt(h); };
+  const a = live.find((p) => ST.age(p, T.day) > 25), b = live.find((p) => p !== a && ST.age(p, T.day) > 25 && p.hh !== a.hh);
+  try {
+    // The movedin family of words: "into" for a building, "in with" for people.
+    fake({ k: 'displaced', w: [a.id], m: 3, x: { k: 'other', ap: 'apts', w: 'fire' } }, (e) => { const t = ST.text(e); if (!/moved into the apartments/.test(t) || /moved in the/.test(t)) bad('a family moving to the apartments reads wrong', t); pageOf(e); });
+    fake({ k: 'displaced', w: [a.id], m: 3, x: { k: 'other', ap: 'trailer', w: 'tornado' } }, (e) => { const t = ST.text(e); if (!/moved to the trailer park/.test(t)) bad('a family moving to the trailer park reads wrong', t); });
+    fake({ k: 'movedin', w: [a.id, b.id], m: 2, x: {} }, (e) => { if (!/ moved in with /.test(ST.text(e))) bad('moving in with someone reads wrong', ST.text(e)); });
+    T.E.forEach((e) => { if (e.w.every((id) => P(id))) { const t = ST.text(e); if (/moved in the |moves in the /.test(t)) bad('an event says "moved in the"', t); } });
+    // A fundraiser over two Hale households names Hale once.
+    { const hs = []; for (let i = 0; i < T.H.length && hs.length < 3; i++) { const h = T.H[i]; if (h && h.m.length && hs.every((x) => ST.hhName(x) !== ST.hhName(h))) hs.push(h); }
+      const n0 = hs[0].m.map((id) => P(id).ln), n1 = hs[1].m.map((id) => P(id).ln), ln = ST.hhName(hs[0]);
+      hs[1].m.forEach((id) => { P(id).ln = ln; });
+      try {
+        fake({ k: 'fundraiser', w: [], m: 3, x: { hh: [hs[0].i, hs[1].i], amt: 2000, top: -1 } }, (e) => { const t = ST.text(e); if (t.split(ln).length !== 2 || !/two .* families/.test(t)) bad('a fundraiser over two ' + ln + ' households', t); pageOf(e); });
+        fake({ k: 'fundraiser', w: [], m: 3, x: { hh: [hs[0].i, hs[2].i, hs[1].i], amt: 2000, top: -1 } }, (e) => { const t = ST.text(e); if (t.split(ln).length !== 2 || t.indexOf(ST.hhName(hs[2])) < 0) bad('a fundraiser over two ' + ln + ' households and another family', t); });
+      } finally { hs[0].m.forEach((id, j) => { P(id).ln = n0[j]; }); hs[1].m.forEach((id, j) => { P(id).ln = n1[j]; }); }
+      fake({ k: 'fundraiser', w: [], m: 3, x: { hh: [hs[0].i, hs[2].i], amt: 2000, top: -1 } }, (e) => { if (!/ families\./.test(ST.text(e))) bad('a fundraiser over two families reads wrong', ST.text(e)); }); }
+    // An opened shop whose old name is its own: no "in the old"; the same family reopens it.
+    { const lot = T.L.find((l) => l.k === 'biz' || (l.n && /Diner|Hardware|Grocery/.test(l.n))) || T.L.find((l) => l.n);
+      const nm = ST.plName(lot, T.day), ty = ST.D.BIZ.diner ? 'diner' : Object.keys(ST.D.BIZ).find((k) => k !== 'mill');
+      fake({ k: 'opened', w: [a.id], m: 3, p: lot.i, x: { type: ty, was: nm, pn: nm } }, (e) => { const t = ST.text(e); if (/in the old/.test(t)) bad('a shop opens in its own old building', t); pageOf(e); });
+      fake({ k: 'opened', w: [a.id], m: 3, p: lot.i, x: { type: ty, was: 'The ' + nm.replace(/^The /, ''), pn: nm.replace(/^The /, '') } }, (e) => { if (/in the old/.test(ST.text(e))) bad('a shop opens in its own old building ("The")', ST.text(e)); });
+      const own = ST.LN(a.id) + '’s Diner';
+      fake({ k: 'opened', w: [a.id], m: 3, p: lot.i, x: { type: ty, was: own, pn: own } }, (e) => { const t = ST.text(e); if (!/ reopened /.test(t) || /in the old/.test(t)) bad('the same family does not reopen its shop', t); });
+      fake({ k: 'opened', w: [a.id], m: 3, p: lot.i, x: { type: ty, was: 'Tap Room', pn: own } }, (e) => { if (!/in the old Tap Room building/.test(ST.text(e))) bad('a shop in another’s old building lost its words', ST.text(e)); });
+      fake({ k: 'rivalopen', w: [a.id, b.id], m: 3, p: lot.i, x: { k: ty, old: 'The Daily Grind', was: 'The Daily Grind' } }, (e) => { if (/in the old/.test(ST.text(e))) bad('a rival opens in the old building of the shop it fights', ST.text(e)); });
+      fake({ k: 'dollaropen', w: [], m: 3, p: lot.i, x: { was: 'Dollar Barn' } }, (e) => { if (/in the old/.test(ST.text(e))) bad('a Dollar Barn opens in the old Dollar Barn', ST.text(e)); }); }
+    // The skip end card: more than three people read "and N more", and every chip's name is wrapped.
+    { const many = live.filter((p) => ST.here(p)).slice(0, 5).map((p) => p.id), V0 = Object.assign({}, V);
+      fake({ k: 'pancake', w: many, m: 3, x: { n: 2, amt: 500 } }, (e) => {
+        V.skip = { days: 1, d0: T.day - 1, h0: 8 }; V.skipEnd = { i: e.i, days: 1, stopped: false, hrs: 24 }; V.busy = false;
+        const h = UI.skipping(A); drawn++; const t = txt(h);
+        if (!/and 2 more/.test(t)) bad('the skip end card does not say "and 2 more"', t.slice(-300));
+        if ((h.match(/class="fcn"/g) || []).length !== 3) bad('the skip end card does not wrap each name', '');
+        if (BAD.test(t)) bad('the skip end card shows', t.match(new RegExp('.{0,50}' + BAD.source + '.{0,30}'))[0]); });
+      Object.keys(V).forEach((k) => { delete V[k]; }); Object.assign(V, V0); }
+  } finally { Object.keys(dice).forEach((k) => { ST[k] = dice[k]; }); }
+  if (rolled.length) bad('the words rolled the town dice', rolled.slice(0, 3).join(', '));
+  if (ST.pack() !== before) bad('the S0.5-0 screens changed the town', '');
+}
 console.log(drawn + ' screens drawn.');
 if (fails) { console.log(fails + ' problems'); process.exit(1); }
 console.log('Every screen draws.');

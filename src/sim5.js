@@ -27,6 +27,13 @@
     return null;
   });
 
+  // The living split by id % 7 for the weekly turn (ST.turns, sim3.js) must match a fresh split of T.live.
+  ST.KCHK.push((T) => {
+    const b = ST.turns(T.live);
+    for (let k = 0; k < 7; k++) if (b[k].join() !== T.live.filter((id) => id % 7 === k).join()) return 'the weekly turn list ' + k + ' differs from T.live';
+    return null;
+  });
+
   // ---------- hook lists (PLAN 1.3) ----------
   // Later layers add their work here. Hooks run in the order they were added, which is the script order, so the dice
   // order never changes. A hook never adds itself conditionally (never "if there is a window", never "if a setting is on").

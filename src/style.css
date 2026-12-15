@@ -1798,7 +1798,11 @@ body.lefty .cdeck .dctrl { flex-direction: row; }
 .askip .arrive-roger .rhi { position: relative; z-index: 1; }
 .askip > .btn.ghost { align-self: center; width: auto; min-width: 180px; margin-top: var(--s-2); }
 .askip .skipcard { text-align: left; margin-top: var(--s-2); }
-.askip .skipcard .who { margin-top: var(--s-3); }
+.askip .skipcard .who { margin-top: var(--s-3); flex-wrap: wrap; gap: var(--s-2); min-width: 0; }
+/* The names after a skip wrap onto a second row on a small phone, then "and 3 more" (S0.5-0) */
+.askip .skipcard .who .facechip { max-width: 100%; min-width: 0; }
+.askip .skipcard .who .facechip .fcn { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.askip .skipcard .who .more { font: 600 14px/20px var(--f-ui); color: var(--ink-2); align-self: center; }
 .askip .actions { margin-top: var(--s-2); }
 .askip .actions .btn.text { align-self: center; }
 .askip > .head .eyer { justify-content: center; gap: var(--s-2); }

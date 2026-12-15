@@ -213,6 +213,12 @@ try:
             if pg.evaluate("ST.APP.V.screen") != 'event': errors.append('See what happened did not open the story')
         act('wheel', 'town'); pg.evaluate("() => { ST.APP.S.calm = true; ST.APP.V.away = null; }"); act('skipd', 1)
         pg.wait_for_function("!ST.APP.V.busy", timeout=60000); shot('skip-day-end-calm')
+        # S0.5-0: the skip end card and its row of names fit the screen's width (a small phone once cut the third name off).
+        # The end card is shown again over a story with the most people in it, so the row of names is as long as it gets.
+        pg.evaluate("() => { const T = ST.T, V = ST.APP.V; let best = null, bn = 0; for (let i = T.E.length - 1; i >= 0 && i > T.E.length - 400; i--) { const e = T.E[i], n = e.w.filter((id) => ST.P(id) && ST.here(ST.P(id))).length; if (e.m >= 2 && n > bn) { best = e; bn = n; } } if (best && V.skipEnd) { V.skipEnd.i = best.i; ST.APP.redraw(); } }")
+        pg.wait_for_timeout(300); shot('skip-end-many-names')
+        fit = pg.evaluate("() => [...document.querySelectorAll('#screen .skipcard, #screen .skipcard .who')].filter((c) => c.scrollWidth > c.clientWidth + 1 || c.getBoundingClientRect().right > innerWidth + 1).map((c) => c.className)")
+        if fit: errors.append('the skip end card is wider than the screen: ' + ', '.join(fit))
         pg.evaluate("() => { ST.APP.S.calm = false; }"); act('wheel', 'town'); pg.evaluate("() => { ST.APP.V.away = null; }")
         # The busiest screens again in Less motion with the left hand, then with Larger text: Catch up cards (a single
         # story and a group), the deck, the skipping screen while it runs and at its end, Today and the Ledger.

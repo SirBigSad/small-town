@@ -352,10 +352,12 @@
       + (end ? UI.rogerSay(A, 'skipend', 76, say.pose, say.text, 'skiproger side') : UI.rogerSay(A, 'skip', 140, say.pose, say.text, 'skiproger'));
     if (!end) return h + btn('stopskip', null, 'btn ghost block', 'Stop here') + '</section>';
     if (e) {
-      const who = e.w.map(P).filter((p) => p && ST.here(p)).slice(0, 3), hd = W.headline(e);
+      const all = e.w.map(P).filter((p) => p && ST.here(p)), who = all.slice(0, 3), hd = W.headline(e);
       h += '<article class="card hero skipcard"><div class="meta-line">' + catTag(e) + '<span class="t-small faint">' + esc(when(e, now)) + '</span></div>'
         + '<h2 class="t-h2">' + esc(hd) + '</h2>' + (W.plainNames(hd).replace(/\.$/, '') !== ST.text(e).replace(/\.$/, '') ? '<p class="ctext">' + textL(e) + '</p>' : '')
-        + (who.length ? '<div class="who">' + who.map((p) => btn('person', p.id, 'fchip facechip', face(p, 28, { ring: false }) + esc(who.some((o) => o !== p && o.fn === p.fn) ? ST.full(p) : p.fn))).join('') + '</div>' : '') + '</article>';
+        // The names wrap (two rows at most on a small phone), and anyone past three reads "and 3 more".
+        + (who.length ? '<div class="who">' + who.map((p) => btn('person', p.id, 'fchip facechip', face(p, 28, { ring: false }) + '<span class="fcn">' + esc(who.some((o) => o !== p && o.fn === p.fn) ? ST.full(p) : p.fn) + '</span>')).join('')
+          + (all.length > 3 ? '<span class="more">and ' + (all.length - 3) + ' more</span>' : '') + '</div>' : '') + '</article>';
     }
     // With a story: See what happened, then Catch up on the rest and Back to Today side by side, so all three fit.
     h += '<div class="actions">' + (e ? btn('skipsee', null, 'btn primary block', 'See what happened' + icon('arrowR', 'sm'))

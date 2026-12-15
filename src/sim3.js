@@ -941,8 +941,17 @@
     // Some people talk to someone today; a seventh of the town gets its weekly look.
     const n = live.length, talks = Math.floor(n * rate + rnd()), turn = (7 - C.day % 7) % 7;
     for (let i = 0; i < talks; i++) { const p = T.P[live[ri(n)]]; if (!p.d && !p.aw) ST.interact(p, mul); }
-    for (let i = 0; i < n; i++) { const id = live[i]; if (id % 7 !== turn) continue; const p = T.P[id]; if (!p.d && !p.aw) ST.weekly(p); }
+    // Reserve 15 (PLAN 1.7.2): the ids whose turn it is, split once per list of the living (T.live is only ever replaced,
+    // never changed in place, so the split stays true until the next one). Same people in the same order: same town.
+    const tl = ST.turns(live)[turn];
+    for (let i = 0; i < tl.length; i++) { const p = T.P[tl[i]]; if (!p.d && !p.aw) ST.weekly(p); }
     if (T.seatGap) fillSeats();
+  };
+  // The living split by id % 7, kept for one T.live array (never saved; a new array makes a new split).
+  let turnsOf = null, turnsB = null;
+  ST.turns = (live) => {
+    if (live !== turnsOf) { const b = [[], [], [], [], [], [], []]; for (let i = 0; i < live.length; i++) b[live[i] % 7].push(live[i]); turnsOf = live; turnsB = b; }
+    return turnsB;
   };
   ST.runTo = (day) => { while (ST.T.day < day) ST.stepDay(); };
 
