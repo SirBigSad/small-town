@@ -676,7 +676,7 @@
   UI.problemCard = (A) => {
     const e0 = A.lastErr ? A.lastErr() : A.S.err, e = e0 && typeof e0 === 'object' ? e0 : null;
     let h = shead('A bug report');
-    if (e) h += '<div class="card"><div class="lbl">Last problem · ' + esc(new Date(e.at).toDateString()) + '</div><div class="ctext">In ' + esc(e.where || 'the app') + (e.when ? ', on ' + esc(e.when) + ' in town' : '') + ': ' + esc(e.msg || '') + '</div></div>';
+    if (e) h += '<div class="card"><div class="lbl">Last problem · ' + esc(new Date(e.at).toDateString()) + '</div><div class="ctext">' + (A.TOOLS && A.TOOLS.whereWord ? esc(A.TOOLS.whereWord(e)) : 'In ' + esc(e.where || 'the app')) + (e.when ? ', on ' + esc(e.when) + ' in town' : '') + ': ' + esc(e.msg || '') + '</div></div>';
     else h += '<p class="hint">No problem on record.</p>';
     h += btn('bugshare', null, 'wide', svg('share', 20) + 'Share a bug report');
     if (e) h += btn('errclear', null, 'wide', 'Forget the last problem');

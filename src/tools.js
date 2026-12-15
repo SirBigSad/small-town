@@ -81,6 +81,8 @@
   }
   const hm = (ms) => { const d = new Date(ms), h = d.getHours(), m = d.getMinutes(); return (h % 12 || 12) + ':' + (m < 10 ? '0' : '') + m + (h < 12 ? ' am' : ' pm'); };
   function whenWord(ms) { const w = dayWord(ms); return w === 'today' || w === 'yesterday' ? w + ' at ' + hm(ms) : 'on ' + w; }
+  // Only plain words lose their capital inside a sentence; names of things (Catch up, Meet the town, Skip a week) keep it.
+  const LOWER = /^(A|The|Back|Follow|Pause|Close|Flag)\b/;
   // Where a problem happened, in plain words.
   function whereWord(x) {
     const w = String(x.where || '');
@@ -90,11 +92,13 @@
     if (/^slow: /.test(w)) return 'The app was slow (' + w.slice(6).toLowerCase() + ')';
     if (w === 'start') return 'While the app opened';
     if (/^founding /.test(w)) return 'While founding ' + w.slice(9);
-    if (/^the button /.test(w)) return 'On ' + scrWord(x.screen) + ' (' + tapWords([x.screen, w.slice(11), x.arg]).replace(/^A button on .*/, 'a button').replace(/^(.)/, (c) => c.toLowerCase()) + ')';
+    if (/^the button /.test(w)) return 'On ' + scrWord(x.screen) + ' (' + tapWords([x.screen, w.slice(11), x.arg]).replace(/^A button on .*/, 'a button').replace(LOWER, (c) => c.toLowerCase()) + ')';
     if (w === 'a day of the town') return 'On ' + scrWord(x.screen) + ' (a day of the town)';
     return 'On ' + scrWord(x.screen);
   }
-  const timesWord = (x) => (x.n > 1 ? (x.n === 2 ? 'twice' : x.n + ' times') + ' since ' + dayWord(x.first).replace(/^(today|yesterday)$/, (m) => m) : '');
+  // "3 times today", "twice since yesterday", "3 times since Tuesday".
+  const timesWord = (x) => { if (!(x.n > 1)) return ''; const k = x.n === 2 ? 'twice' : x.n + ' times', w = dayWord(x.first || x.at); return w === 'today' ? k + ' today' : k + ' since ' + w; };
+  TOOLS.whereWord = whereWord;
 
   // ---------- the crash diary (Y83) ----------
   // At most 30 entries, newest first: { id, at, build, sim, day, where, msg, stack, taps, n, first, last, crash, src }
@@ -165,7 +169,7 @@
   TOOLS.froze = (secs, label) => {
     const d = diary(); mergeJava(d);
     const last = taps[taps.length - 1], msg = 'froze for ' + secs + ' s on ' + scrWord(V.screen) + (last ? ' after ' + last[1] : '') + (label ? ' (' + label + ')' : '');
-    const x = d.find((y) => (y.where === 'freeze' || /^slow: /.test(y.where)) && /^no answer/.test(y.msg) && Date.now() - y.last < 10 * 60000);
+    const x = d.find((y) => (y.where === 'freeze' || /^slow: /.test(y.where)) && /^(no answer|answered after)/.test(y.msg) && Date.now() - y.last < 10 * 60000);
     if (x) { x.msg = msg; x.taps = taps.slice(); x.crash = 0; } else add(d, { where: label ? 'slow: ' + label : 'freeze', msg: msg, taps: taps.slice(), screen: V.screen });
     keepDiary(d);
   };
@@ -200,6 +204,31 @@
   const HOLD = '.row, .erow, .prow, .card, p, li, .hero, .bub, h1, h2';
   const NOHOLD = '[data-drag], .deck, .cdeck, input, textarea, select, .bigtext, .stop, #tabbar, .flagsheet, [contenteditable]';
   const ids = (el, sel, attr) => { const out = []; if (!el) return out; const all = (el.matches && el.matches(sel) ? [el] : []).concat(Array.prototype.slice.call(el.querySelectorAll(sel))); all.forEach((x) => { const v = x.getAttribute(attr); if (v != null) String(v).split(',').forEach((s) => { const n = +s; if (s !== '' && !isNaN(n) && out.indexOf(n) < 0) out.push(n); }); }); return out; };
+  // The words of a held element, its parts kept apart: "Cecil Oakes · Retired stylist · 89 · Grieving". A sentence
+  // (a paragraph, a story line) is kept whole; pictures, faces and the "?" are left out.
+  const PROSE = 'p, li, h1, h2, h3, .ctext, .etext, .bub, .ctitle, .pn, .sub1, .chip, .tag';
+  const INLINE = 'mark, b, i, em, strong, u, abbr';
+  const SKIP = 'svg, .face, [aria-hidden="true"], .topbar, .qmark, .qflag, script, style';
+  function textOf(el) {
+    const out = [];
+    const walk = (n) => {
+      if (n.nodeType === 3) { const t = n.textContent.replace(/\s+/g, ' ').trim(); if (t) out.push(t); return; }
+      if (n.nodeType !== 1 || (n.matches && n.matches(SKIP))) return;
+      if (n.matches(PROSE) || !n.children.length) { const t = String(n.innerText || n.textContent || '').replace(/\s+/g, ' ').trim(); if (t) out.push(t); return; }
+      // Words with a highlight or bold inside stay one part; anything else inside (a tag, a chip) is a part of its own.
+      let run = '';
+      const flush = () => { const t = run.replace(/\s+/g, ' ').trim(); if (t) out.push(t); run = ''; };
+      Array.prototype.forEach.call(n.childNodes, (c) => {
+        if (c.nodeType === 3) run += c.textContent;
+        else if (c.nodeType === 1 && c.matches(INLINE)) run += c.textContent;
+        else { flush(); walk(c); }
+      });
+      flush();
+    };
+    walk(el);
+    return out.join(' · ');
+  }
+  TOOLS.textOf = textOf;
   // Where the player is, enough to open the same place again.
   const pathNow = () => ({ stack: V.stack.map((s) => [s.screen, s.arg == null ? null : s.arg]), screen: [V.screen, V.arg == null ? null : V.arg], ccard: V.ccard || 0, range: V.range || null, pf: V.pf || null, tab: V.tab || null, nseg: V.nseg || null });
   let pending = null;
@@ -208,15 +237,15 @@
   TOOLS.flagFor = (el, o) => {
     if (!ST.T || V.busy) return;
     o = o || {};
-    const T = ST.T, text = String(o.text != null ? o.text : el ? el.innerText || el.textContent || '' : '').replace(/\s+/g, ' ').trim().slice(0, 300);
+    const T = ST.T, text = String(o.text != null ? o.text : el ? textOf(el) : '').replace(/\s+/g, ' ').trim().slice(0, 300);
     const who = ids(el, '[data-act="person"], [data-act="tie"]', 'data-arg'); if (V.screen === 'person' && V.arg != null && who.indexOf(+V.arg) < 0) who.unshift(+V.arg);
     const evs = ids(el, '[data-act="event"]', 'data-arg'); ids(el, '[data-ev]', 'data-ev').forEach((i) => { if (evs.indexOf(i) < 0) evs.push(i); }); if (V.screen === 'event' && V.arg != null && evs.indexOf(+V.arg) < 0) evs.unshift(+V.arg);
     const d = diary()[0];
     // The copy of the town is taken now, so it is the moment that felt wrong; it is only written if the flag is kept.
     let copy = null; if (onPhone()) { try { copy = (ST.packLight || ST.pack)(); } catch (e) { copy = null; } }
-    pending = { id: newId('f'), at: Date.now(), build: A.BUILD, sim: ST.SIM, why: null, note: '', text: text, screen: V.screen, path: pathNow(), who: who.slice(0, 8), evs: evs.slice(0, 8), day: T.day, min: Math.round(T.min || 0), moment: null, err: d && Date.now() - (d.last || d.at) < 120000 ? d.id : null, town: A.firstKey(), step: o.step || null, copy: copy };
+    pending = { id: newId('f'), at: Date.now(), build: A.BUILD, sim: ST.SIM, why: null, note: '', text: text, screen: V.screen, path: pathNow(), who: who.slice(0, 8), evs: evs.slice(0, 8), day: T.day, min: Math.round(T.min || 0), moment: null, whole: o.whole ? 1 : 0, err: d && Date.now() - (d.last || d.at) < 120000 ? d.id : null, town: A.firstKey(), step: o.step || null, copy: copy };
     if (o.why) pending.why = o.why;
-    A.openSheet('<h2>' + (o.step ? 'What went wrong?' : 'What felt off?') + '</h2>' + (text ? '<p class="flagq">' + esc(text) + '</p>' : '') + LOOK.chips(WHY.map((w) => [w[0], w[1]]), o.why || null, 'flagpick', 'flagchips')
+    A.openSheet('<h2>' + (o.step ? 'What went wrong?' : 'What felt off?') + '</h2>' + (text ? '<p class="flagq">' + esc(text) + '</p>' : o.whole ? '<p class="flagq">The whole page</p>' : '') + LOOK.chips(WHY.map((w) => [w[0], w[1]]), o.why || null, 'flagpick', 'flagchips')
       + '<textarea id="flagnote" class="inp area" maxlength="300" placeholder="Anything to add? (optional)" aria-label="Anything to add?"></textarea>'
       + btn('flagsave', null, 'wide solid', 'Keep it') + '<p class="hint">Kept on this phone, in Settings, Testing, until you send it. Your town isn’t changed.</p>', 'flagsheet');
     A.buzz('lift');
@@ -263,7 +292,7 @@
   const head = (eye, title, small) => LOOK.topbar({ back: true, eye: eye, title: title, small: !!small });
   const label = (t, n, right) => LOOK.label(esc(t), n, right);
   const flagWhere = (f) => { const p = f.path || {}, s = p.screen ? p.screen[0] : f.screen; return s === 'catch' && !S.clist ? 'Catch up, card ' + ((p.ccard || 0) + 1) : scrWord(s).replace(/^(.)/, (c) => c.toUpperCase()); };
-  const flagRow = (f) => LOOK.row({ act: 'tflag', arg: f.id, icon: 'flag', title: esc(flagWhere(f) + ' · ' + whyWord(f.why)), sub: esc((f.note ? '‘' + f.note + '’' : f.text ? '‘' + f.text.slice(0, 80) + (f.text.length > 80 ? '…' : '') + '’' : '') + (f.note || f.text ? ' · ' : '') + dayWord(f.at)) });
+  const flagRow = (f) => LOOK.row({ act: 'tflag', arg: f.id, icon: 'flag', title: esc(flagWhere(f) + ' · ' + whyWord(f.why)), sub: esc((f.note ? '‘' + f.note + '’' : f.text ? '‘' + f.text.slice(0, 80) + (f.text.length > 80 ? '…' : '') + '’' : f.whole ? 'The whole page' : '') + (f.note || f.text || f.whole ? ' · ' : '') + dayWord(f.at)) });
   const probRow = (x) => LOOK.row({ act: 'tprob', arg: x.id, icon: 'bolt', title: esc(whereWord(x)), sub: esc(whenWord(x.last || x.at).replace(/^on /, '') + (x.n > 1 ? ' · ' + (x.n === 2 ? 'twice' : x.n + ' times') : '')) });
   UI.testing = (A) => {
     const d = diary(), f = flags();
@@ -281,8 +310,8 @@
     if (!x) return head('Testing', 'Problem') + '<p class="hint">That problem is no longer kept.</p>';
     let h = head('Testing · problem', whereWord(x), true);
     h += '<p class="ctext">' + esc(whenWord(x.last || x.at).replace(/^(.)/, (c) => c.toUpperCase()) + (x.n > 1 ? ', ' + timesWord(x) : '') + '. Build ' + x.build + (x.day >= 0 && ST.dateStr ? ', in town ' + ST.dateStr(x.day) : '') + '.') + '</p>';
-    h += '<div class="card"><div class="lbl">What the app said</div><div class="ctext">' + esc(x.msg || '(nothing)') + '</div>' + (x.stack ? '<div class="tcode">' + esc(x.stack) + '</div>' : '') + '</div>';
-    if (x.taps && x.taps.length) h += label('What you tapped before') + '<ol class="gl taps">' + x.taps.map((t) => '<li>' + esc(tapWords(t)) + '</li>').join('') + '</ol>';
+    h += '<div class="card"><div class="lbl">What the app said</div><div class="ctext">' + esc(x.msg || '(nothing)') + '</div>' + (x.stack ? '<details class="tmore"><summary>Details for the computer</summary><div class="tcode">' + esc(x.stack) + '</div></details>' : '') + '</div>';
+    if (x.taps && x.taps.length) h += label('What you tapped before, the last one at the bottom') + '<ol class="gl taps">' + x.taps.map((t) => '<li>' + esc(tapWords(t)) + '</li>').join('') + '</ol>';
     return h + btn('probsend', x.id, 'wide solid', LOOK.icon('share', 'sm') + 'Send');
   };
   UI.tflag = (A) => {
@@ -292,6 +321,7 @@
     let h = head('Testing · flag', whyWord(f.why));
     h += '<p class="ctext">' + esc(flagWhere(f) + ', ' + whenWord(f.at) + (same && ST.dateStr ? '. In town: ' + ST.dateStr(f.day) : '') + '.') + '</p>';
     if (f.text) h += '<p class="flagq">' + esc(f.text) + '</p>';
+    else if (f.whole) h += '<p class="flagq">The whole page</p>';
     if (f.note) h += '<div class="card"><div class="lbl">Your note</div><div class="ctext">' + esc(f.note) + '</div></div>';
     const ppl = same ? (f.who || []).map((id) => T.P[id]).filter((p) => p) : [];
     if (ppl.length) h += label('Who it was about') + '<div class="who">' + ppl.map((p) => btn('person', p.id, 'fchip facechip', LOOK.face(p, 28, { ring: false }) + esc(ST.full(p)))).join('') + '</div>';
@@ -303,7 +333,7 @@
   const settings0 = UI.settings;
   UI.settings = (A) => {
     const h = settings0(A), n = diary().length, m = flags().length, i = h.lastIndexOf('<p class="hint">Town seed');
-    const g = LOOK.label('Testing') + '<div class="card sgroup">' + LOOK.row({ act: 'go', arg: 'testing', icon: 'flag', title: 'Problems and flags', sub: esc((n ? n + (n === 1 ? ' problem' : ' problems') : 'No problems') + ' · ' + (m ? m + (m === 1 ? ' flag' : ' flags') : 'no flags')) }) + (S.tester ? LOOK.row({ act: 'go', arg: 'tester', icon: 'check', title: 'Tester', sub: esc(TOOLS.testerLine()) }) : '') + '<p class="hint">Hold anything that feels wrong for a moment to flag it.</p></div>';
+    const g = LOOK.label('Testing') + '<div class="card sgroup">' + LOOK.row({ act: 'go', arg: 'testing', icon: 'flag', title: 'Problems and flags', sub: esc((n ? n + (n === 1 ? ' problem' : ' problems') : 'No problems') + ' · ' + (m ? m + (m === 1 ? ' flag' : ' flags') : 'no flags') + ' · send your town') }) + (S.tester ? LOOK.row({ act: 'go', arg: 'tester', icon: 'check', title: 'Tester', sub: esc(TOOLS.testerLine()) }) : '') + '<p class="hint">Hold anything that feels wrong for a moment to flag it.</p></div>';
     return i < 0 ? h + g : h.slice(0, i) + g + h.slice(i);
   };
   // The health check's page: how many problems are kept, and the way to them.
@@ -440,7 +470,7 @@
     const r = twinRes().find((x) => x.build === String(A.BUILD)), w = r && !tw ? twinWords(r) : null;
     let h = '<div class="card twincard"><div class="ctitle">Does this phone make the same town as the computer? ' + (tw ? TAGS.null : w ? TAGS[w[0]] : '') + '</div>';
     if (tw) h += '<div class="ctext">' + (tw.upto ? 'Checked through year ' + tw.upto + ' of 60.' : 'Founding the twin town…') + '</div>';
-    else if (w) h += '<div class="ctext">' + esc(w[1]) + '</div>';
+    else if (w) h += '<div class="ctext">' + esc(w[1].replace(/ Share the details\.$/, '')) + '</div>';
     else h += '<div class="ctext">It founds a second town in the background, the same one the computer founds before every build, and compares the two. It takes a minute or two. Your town isn’t touched.</div>';
     // One green button: Check this phone the first time, Share the details when the towns differ.
     if (!tw) h += '<div class="acts">' + (w && w[0] === false ? btn('bugshare', null, 'btn small primary', 'Share the details') : '') + btn('twingo', null, 'btn small' + (w ? '' : ' primary'), w ? 'Check again' : 'Check this phone') + '</div>';
@@ -483,9 +513,12 @@
     const h = TOOLS.bottleHeader(), name = 'smalltown-' + tk(ST.T.name) + '-b' + btag();
     if (window.Native) {
       if (typeof Native.shareBottle !== 'function') { A.toast('This version of the app can’t send a town yet.'); return; }
-      const r = A.nat('shareBottle', JSON.stringify(h));
+      // Java zips the files while the page waits: a long job for the watchdog, not a freeze.
+      const idle = A.busy('Sending the town', 120000); let r;
+      try { r = A.nat('shareBottle', JSON.stringify(h)); } finally { idle(); }
       if (r === 'ok') A.toast('Ready to send.');
       else if (r === 'nofirst') A.toast('The town is too big to send with its first day; it will be checked from today on.');
+      else if (r === 'nofirstcopy') A.toast('Ready to send. This town has no copy of its first day, so it will be checked from today on.');
       else A.toast('That couldn’t be made. The phone may be out of storage space.');
       return;
     }
@@ -543,7 +576,8 @@
   STEPS.push({ id: 'twin', g: 'saving', t: 'The twin check, once', how: 'Run it from the Town health check. It should say Yes.', more: () => '<div class="acts">' + btn('go', 'health', 'btn small', 'Town health check') + '</div>' });
   STEPS.push({ id: 'bottle', g: 'saving', t: 'Send this town, once', how: 'Send it to yourself by email. The file should arrive.', more: () => '<div class="acts">' + btn('bottle', null, 'btn small', 'Send this town') + '</div>' });
   // This build's steps: every What's new item with a try line.
-  const newSteps = () => (ST.NEWS && ST.NEWS.items || []).map((x, i) => (x && typeof x === 'object' && x.try ? { id: 'n-' + ST.NEWS.id + '-' + i, g: 'new', t: String(x.try), how: '' } : null)).filter((x) => x);
+  // A try line that names a standing step (step: 'twin') is asked once, as that step.
+  const newSteps = () => (ST.NEWS && ST.NEWS.items || []).map((x, i) => (x && typeof x === 'object' && x.try && !(x.step && STEPS.some((y) => y.id === x.step)) ? { id: 'n-' + ST.NEWS.id + '-' + i, g: 'new', t: String(x.try), how: '' } : null)).filter((x) => x);
   const allSteps = () => newSteps().concat(STEPS);
   TOOLS.allSteps = allSteps;
   const results = () => listOf('tester').filter((r) => r && typeof r === 'object' && r.steps && typeof r.steps === 'object');
@@ -616,8 +650,9 @@
   const add2 = (n, fn) => A.addAct(n, fn);
   add2('flag', () => {
     // The corner flag: the card on top in the deck or Catch up, else the whole page.
-    const top = document.querySelector('#screen .pcard[data-d="0"]') || document.querySelector('#screen');
-    TOOLS.flagFor(top);
+    // The whole page keeps no words of its own (they would be the top bar, the clock and everything run together).
+    const card = document.querySelector('#screen .pcard[data-d="0"]');
+    if (card) TOOLS.flagFor(card); else TOOLS.flagFor(document.querySelector('#screen'), { text: '', whole: true });
   });
   add2('flagpick', (a) => { if (!pending) return; pending.why = a; document.querySelectorAll('#sheet .flagchips .chip').forEach((c) => { const on = c.dataset.arg === a; c.classList.toggle('on', on); c.setAttribute('aria-pressed', on); }); });
   add2('flagsave', () => {

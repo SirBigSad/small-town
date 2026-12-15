@@ -783,9 +783,9 @@ const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) fails++
     const holdOn = async (sel, ms, mid) => { const b = await p8.locator(sel).first().boundingBox(); await p8.mouse.move(b.x + b.width / 2, b.y + Math.min(b.height / 2, 20)); await p8.mouse.down(); if (mid) await mid(); await w8(ms); await p8.mouse.up(); await w8(150); };
     const sheetOpen = () => e8(() => !document.querySelector('#sheet').hidden && !!document.querySelector('#sheet .flagsheet'));
     await a8('wheel', 'people'); await w8(200);
-    const rowSel = '#screen .row[data-act="person"]', pid = await e8((s) => +document.querySelector(s).dataset.arg, rowSel), rtext = await e8((s) => document.querySelector(s).innerText.replace(/\s+/g, ' ').trim().slice(0, 30), rowSel);
+    const rowSel = '#screen .row[data-act="person"]', pid = await e8((s) => +document.querySelector(s).dataset.arg, rowSel), rtext = await e8((s) => ST.full(ST.T.P[+document.querySelector(s).dataset.arg]), rowSel);
     await holdOn(rowSel, 600);
-    ok(await sheetOpen() && await e8(([id, t]) => { const p = ST.APP.TOOLS.pending(); return p && p.who.indexOf(id) >= 0 && p.text.indexOf(t) === 0 && p.screen === 'people'; }, [pid, rtext]), 'a 500 ms hold on a People row opens the flag sheet with its words and its person');
+    ok(await sheetOpen() && await e8(([id, t]) => { const p = ST.APP.TOOLS.pending(); return p && p.who.indexOf(id) >= 0 && p.text.indexOf(t + ' · ') === 0 && p.screen === 'people'; }, [pid, rtext]), 'a 500 ms hold on a People row opens the flag sheet with its words, parts kept apart, and its person');
     ok(await e8(() => ST.APP.V.screen === 'people'), 'and the click after the hold does not open the person');
     await a8('flagpick', 'person'); await p8.fill('#flagnote', 'she is a kid??'); await a8('flagsave'); await w8(100);
     ok(await e8((pid) => { const f1 = ST.APP.TOOLS.flags()[0]; return !!f1 && f1.why === 'person' && f1.note === 'she is a kid??' && f1.who.indexOf(pid) >= 0 && !!f1.path && f1.path.screen[0] === 'people' && f1.day === ST.T.day && !!f1.moment && !!Native.tools[f1.moment] && Native.tools[f1.moment].gz === '1' && JSON.parse(Native.tools[f1.moment].t).day === ST.T.day; }, pid), 'Keep stores the flag with where it was, who, the day and a copy of the town');
@@ -884,7 +884,7 @@ const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) fails++
     await e9(() => { ST.TWIN.at[40] = '0000000000000000'; });
     await a9('twingo'); await p9.waitForFunction(() => !ST.APP.TOOLS.twinBusy(), null, { timeout: 240000 });
     const t2 = await e9(() => ({ r: ST.APP.TOOLS.twinResults()[0], txt: document.querySelector('#screen .twincard').innerText }));
-    ok(t2.r && t2.r.ok === false && t2.r.agree === 20 && t2.r.differ === 40 && /No: they agree to year 20 and differ by year 40\. Share the details\./.test(t2.txt) && /Twin check: No/.test(await e9(() => ST.APP.report())), 'one wrong fingerprint gives “differ by year 40”, and the bug report says so');
+    ok(t2.r && t2.r.ok === false && t2.r.agree === 20 && t2.r.differ === 40 && /No: they agree to year 20 and differ by year 40\./.test(t2.txt) && !/40\. Share the details\./.test(t2.txt) && /Twin check: No/.test(await e9(() => ST.APP.report())), 'one wrong fingerprint gives “differ by year 40”, and the bug report says so');
     await e9(() => { ST.APP.S.paused = true; }); ok(await e9(() => ST.APP.TOOLS.twinResults().length <= 5), 'twin answers kept: at most 5');
     await p9.close(); }
   // ---------- S0.5-C: the tester's clipboard (Y85), tools.js ----------

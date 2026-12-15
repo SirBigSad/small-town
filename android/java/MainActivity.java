@@ -82,6 +82,8 @@ public class MainActivity extends Activity {
     private int pingN;
     private long pingSent;
     private boolean pingOpen, frozeLogged;
+    /** The app went out of sight (onStop) and has not come back yet. */
+    private boolean stopped;
     private String frozeLabel = "";
     /** A long job the page announced (toolBusy): its own time limit, and a stall inside it is "slow", not a freeze. */
     private volatile String busyLabel = "";
@@ -103,6 +105,10 @@ public class MainActivity extends Activity {
     @SuppressLint({"SetJavaScriptEnabled", "AddJavascriptInterface"})
     private void makeWeb() {
         ready = false;
+        // A ping sent to a page that is gone never gets its answer: forget it, so the new page isn't counted as frozen.
+        pingOpen = false;
+        frozeLogged = false;
+        pingN++;
         web = new WebView(this);
         web.setBackgroundColor(BG);
         web.setVerticalScrollBarEnabled(false);
@@ -212,6 +218,25 @@ public class MainActivity extends Activity {
         }
     }
 
+    /** The newest freeze in the Java diary still waiting for its answer now has it: "answered after N s", not a crash. */
+    static void javaAnswered(Context c, long secs) {
+        synchronized (DIARY_LOCK) {
+            try {
+                File f = new File(toolsDir(c), DIARY_JAVA);
+                if (!f.exists()) return;
+                JSONArray l = new JSONArray(read(f));
+                for (int i = 0; i < l.length(); i++) {
+                    JSONObject o = l.optJSONObject(i);
+                    if (o == null || !o.optString("msg", "").startsWith("no answer")) continue;
+                    o.put("msg", "answered after " + secs + " s");
+                    o.put("crash", 0);
+                    writeBytes(f, l.toString().getBytes(StandardCharsets.UTF_8));
+                    return;
+                }
+            } catch (Throwable ignored) { }
+        }
+    }
+
     /** The first 6 lines of a crash: what it was, then where. */
     static String stackOf(Throwable t) {
         if (t == null) return "";
@@ -264,6 +289,8 @@ public class MainActivity extends Activity {
         if (n != pingN || !pingOpen) return;
         long secs = (System.currentTimeMillis() - pingSent) / 1000;
         pingOpen = false;
+        // Written down here first, so a freeze that came back is never taken for a crash, even if the page can't say so.
+        if (frozeLogged) javaAnswered(MainActivity.this, secs);
         if (frozeLogged && web != null) web.evaluateJavascript("window.ST&&ST.APP&&ST.APP.TOOLS&&ST.APP.TOOLS.froze(" + secs + "," + JSONObject.quote(frozeLabel) + ")", null);
         frozeLogged = false;
     }
@@ -281,18 +308,13 @@ public class MainActivity extends Activity {
         if (i != null && i.hasExtra("open")) { opened = i.getStringExtra("open"); i.removeExtra("open"); }
     }
 
-    /** Leaving the app: the page saves the town. WebView.onPause doesn't pause the page, and whether the page hears
-     *  that it is hidden depends on the WebView, so it is told here too (leaving is safe to run twice). The watchdog stops,
-     *  so nothing runs while the app is closed. */
+    /** The watchdog stops while the app is paused, so nothing runs while it is closed. A freeze already written down
+     *  keeps waiting for its answer, so a page that comes back while the app is away is not taken for a crash. */
     @Override protected void onPause() {
         resumed = false;
         dog.removeCallbacks(watch);
-        pingOpen = false;
-        frozeLogged = false;
-        if (web != null) {
-            web.evaluateJavascript("window.ST&&ST.APP&&ST.APP.leaving&&ST.APP.leaving()", null);
-            web.onPause();
-        }
+        if (!frozeLogged) pingOpen = false;
+        if (web != null) web.onPause();
         super.onPause();
     }
 
@@ -300,13 +322,26 @@ public class MainActivity extends Activity {
         super.onResume();
         resumed = true;
         if (rebuildLater) rebuild();
-        if (web != null) {
-            web.onResume();
-            web.evaluateJavascript("window.ST&&ST.APP&&ST.APP.back&&ST.APP.back()", null);
-        }
+        if (web != null) web.onResume();
         AlertReceiver.clearShown(this);
         dog.removeCallbacks(watch);
         dog.postDelayed(watch, 2000);
+    }
+
+    /** Leaving the app: the page saves the town. Whether the page hears that it is hidden depends on the WebView, so it
+     *  is told here too (leaving is safe to run twice). Only when the app is really out of sight (onStop), not for the
+     *  share sheet or a question from the phone that sits on top of it (onPause only). */
+    @Override protected void onStop() {
+        stopped = true;
+        if (web != null) web.evaluateJavascript("window.ST&&ST.APP&&ST.APP.leaving&&ST.APP.leaving()", null);
+        super.onStop();
+    }
+
+    /** Back in sight after onStop: the page catches up. Not on the first start, which the page handles itself. */
+    @Override protected void onStart() {
+        super.onStart();
+        if (stopped && web != null) web.evaluateJavascript("window.ST&&ST.APP&&ST.APP.back&&ST.APP.back()", null);
+        stopped = false;
     }
 
     /** After the phone asks about alerts, the page shows the answer at once. */
@@ -760,7 +795,8 @@ public class MainActivity extends Activity {
         /** The town in a bottle (S0.5, Y81): a zip in cache/bottle/ with header.json (the small header from the page),
          *  town.json and first.json from the files folder, and the flags' town copies and the start copies (flagm-*.gz,
          *  seg-*.gz) stored as the gzip files they already are; then the share sheet, through BottleProvider.
-         *  Answers "ok", "nofirst" (sent without the first day: missing, or the two together over 40 MB) or "fail". */
+         *  Answers "ok", "nofirst" (the two together over 40 MB: sent without the first day), "nofirstcopy" (this town
+         *  has no copy of its first day, as for a town opened from a file) or "fail". */
         @JavascriptInterface public String shareBottle(String header) {
             try {
                 JSONObject h = new JSONObject(header);
@@ -798,7 +834,7 @@ public class MainActivity extends Activity {
                         startActivity(Intent.createChooser(i, "Send this town"));
                     } catch (Exception ignored) { }
                 });
-                return withFirst ? "ok" : "nofirst";
+                return withFirst ? "ok" : first.exists() ? "nofirst" : "nofirstcopy";
             } catch (Throwable e) {
                 return "fail";
             }

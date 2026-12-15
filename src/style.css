@@ -1883,3 +1883,5 @@ body.lefty .cdeck .dctrl { flex-direction: row; }
 .tsbtn.on.ok { color: var(--frog); border-color: var(--frog); background: rgba(146, 218, 110, .12); }
 .tsbtn.on.wrong { color: var(--red); border-color: var(--red); background: rgba(255, 127, 112, .12); }
 .tsbtn.on.skip { color: var(--ink); border-color: var(--ink-3); background: rgba(160, 230, 190, .08); }
+.tmore { margin-top: var(--s-2); }
+.tmore > summary { color: var(--ink-3); font: 500 13px/20px var(--f-ui); cursor: pointer; }
