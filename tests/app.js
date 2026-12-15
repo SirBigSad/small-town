@@ -120,8 +120,8 @@ const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) fails++
   await act('wheel', 'town'); await act('speed');
   ok(await ev(() => !!document.querySelector('#sheet:not([hidden]) .sx')), 'a sheet has a close button');
   await pg.click('#sheet .sx'); ok(await ev(() => document.querySelector('#sheet').hidden), 'and it closes the sheet');
-  await act('speed'); await wait(300);
-  { const b = await (await pg.$('#sheet .stop')).boundingBox(); await pg.mouse.move(b.x + 60, b.y + 8); await pg.mouse.down(); await pg.mouse.move(b.x + 60, b.y + 25, { steps: 3 }); await pg.mouse.up(); await wait(300);
+  await act('speed'); await wait(650); // the sheet slides up over 450ms
+  { const b = await (await pg.$('#sheet .stop')).boundingBox(); await pg.mouse.move(b.x + 60, b.y + 8); await pg.mouse.down(); await pg.mouse.move(b.x + 60, b.y + 25, { steps: 3 }); await pg.mouse.up(); await wait(650);
     ok(await ev(() => !document.querySelector('#sheet').hidden), 'a short pull on a sheet springs back');
     await pg.mouse.move(b.x + 60, b.y + 8); await pg.mouse.down(); await pg.mouse.move(b.x + 60, b.y + 260, { steps: 6 }); await pg.mouse.up(); await wait(400);
     ok(await ev(() => document.querySelector('#sheet').hidden), 'swiping a sheet down closes it'); }
