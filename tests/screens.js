@@ -516,12 +516,12 @@ if (ST.pack() !== before2 || ST.T !== T) { fails++; console.log('FAIL planning a
 }
 // Stage 1B (the Emerald screens): Today, People, the person page, Map, News, Town, Settings, arrival. None of it may change the town.
 {
-  const before1 = ST.pack(), W = ST.W, n0 = now(), has = (name, html, s) => { if (String(html).indexOf(s) < 0) { fails++; console.log('FAIL ' + name + ' is missing ' + s); } };
+  const before1 = ST.pack(), fol1 = T.follow.slice(), W = ST.W, n0 = now(), has = (name, html, s) => { if (String(html).indexOf(s) < 0) { fails++; console.log('FAIL ' + name + ' is missing ' + s); } };
   W.use(A); W.cache.clear();
   // People, both parts, and the Families part with your people's homes first.
   ['people', 'families'].forEach((sg) => draw('people part ' + sg, () => UI.people(A), () => { V.pseg = sg; V.pf = 'all'; V.ps = 'name'; }));
   V.pseg = null;
-  draw('people, nobody followed', () => UI.people(A), () => { V.pf = 'follow'; T.follow = []; }); T.follow = T.live.slice(3, 8); V.pf = null;
+  draw('people, nobody followed', () => UI.people(A), () => { V.pf = 'follow'; T.follow = []; }); T.follow = fol1.slice(); V.pf = null;
   draw('people search', () => UI.peopleList(A), () => { V.pq = adult.ln.slice(0, 3); }); V.pq = null;
   draw('every family', () => UI.families(A));
   // The person page: three tabs, Details, and the family under People.
@@ -529,7 +529,7 @@ if (ST.pack() !== before2 || ST.T !== T) { fails++; console.log('FAIL planning a
   V.tab = 'now'; has('the Now tab', UI.person(A), 'data-act="tab" data-arg="mind"');
   // News: each part and each range.
   ['ledger', 'yours', 'past'].forEach((sg) => ['day', 'week', 'year', 'all'].forEach((r) => draw('news ' + sg + ' ' + r, () => UI.paper(A), () => { V.nseg = sg; V.pr = r; })));
-  draw('news yours, nobody followed', () => UI.paper(A), () => { V.nseg = 'yours'; V.pr = 'week'; T.follow = []; }); T.follow = T.live.slice(3, 8); V.nseg = null; V.pr = null;
+  draw('news yours, nobody followed', () => UI.paper(A), () => { V.nseg = 'yours'; V.pr = 'week'; T.follow = []; }); T.follow = fol1.slice(); V.nseg = null; V.pr = null;
   V.pr = 'all'; has('Past years', UI.paper(A), 'data-act="year"'); V.pr = null;
   // Sheets.
   draw('time sheet', () => UI.timeSheet(A)); draw('sort sheet', () => UI.sortSheet(A));
@@ -607,7 +607,7 @@ ST.GUIDE.forEach((c, i) => draw('guide ' + c[0], () => UI.guide(A), () => { V.ar
   // The skyline grows with the town: more homes, more roofs; every window lit at the end.
   { const wins = (h) => (h.match(/class="win"/g) || []).length, houses = (h) => (h.match(/class="house"/g) || []).length;
     const a = UI.skyline(T, { id: 'a', empty: true }), b = UI.skyline(T, { id: 'b' }), c = UI.skyline(T, { id: 'c', all: true });
-    if (!(houses(a) < houses(b)) || !(wins(b) <= wins(c)) || /class="win off"/.test(c)) { fails++; console.log('FAIL the skyline does not grow: ' + houses(a) + ' / ' + houses(b) + ' houses, ' + wins(b) + ' / ' + wins(c) + ' windows'); }
+    if (!(houses(a) < houses(b)) || !(wins(b) <= wins(c)) || /<g class="house"[^>]*>(?:(?!<\/g>).)*class="win off"/.test(c) || (!T.flags.millClosed && /class="win off"/.test(c))) { fails++; console.log('FAIL the skyline does not grow: ' + houses(a) + ' / ' + houses(b) + ' houses, ' + wins(b) + ' / ' + wins(c) + ' windows'); }
     if (UI.skyline(T, { id: 'b' }) !== b) { fails++; console.log('FAIL the skyline is not the same twice'); }
     [1, 2, 3, 4, 5].forEach((y) => draw('skyline ' + y, () => UI.skyline(T, { id: 'y' + y, houses: y * 6, lit: y / 5 }))); }
   draw('night sky', () => UI.sky() + '<p>sky</p>');
@@ -1032,6 +1032,7 @@ ST.GUIDE.forEach((c, i) => draw('guide ' + c[0], () => UI.guide(A), () => { V.ar
     for (let k = 0; k < 12; k++) { T.day = T0 + k * 8;
       T.flags.millClosed = 1; kids.forEach((p) => { if (/mill truck/.test(ST.quote(p))) bad('a child dreams of the mill truck with the mill closed', ST.full(p)); });
       T.flags.millClosed = mc; kids.forEach((p) => { if (/mill truck/.test(ST.quote(p))) truck++; });
+      T.flags.millClosed = 0; // with the mill shut, every grown-up talks about the mill instead
       olds.forEach((p) => { const q = ST.quote(p), y = ST.workYears(p); if (/Forty years/.test(q)) { years++; if (y < 35) bad('"Forty years" from someone who worked ' + y, ST.full(p)); } const m = q.match(/^(\d+) years of getting up/); if (m) { years++; if (+m[1] !== y) bad('the years at work are wrong for ' + ST.full(p), q + ' / ' + y); } });
       live.forEach((p) => { if (p.grief > 60) { const q = ST.quote(p), m = q.match(/set a place for (\w+)/); if (m) { const e = T.ei[p.why.grief], d = e ? P(e.w[0]) : null; if (!d || !(d.hh0 === p.hh || d.hh === p.hh || d.id === p.wid || d.id === p.sp)) bad('a place set for someone who never lived there', ST.full(p) + ': ' + q); } } }); }
     T.day = T0; T.flags.millClosed = mc;
@@ -1055,6 +1056,43 @@ ST.GUIDE.forEach((c, i) => draw('guide ' + c[0], () => UI.guide(A), () => { V.ar
     } }
   Object.keys(dice).forEach((k) => { ST[k] = dice[k]; });
   if (rolled.length) bad('the S0-B words rolled the town dice', rolled.slice(0, 3).join(', '));
+}
+// Realism S0-C: wrecks at real places, families burned out, the lunch counter, the town hall, the parade. Display only.
+{
+  const W = ST.W, bad = (what, t) => { fails++; console.log('FAIL ' + what + ': ' + String(t).slice(0, 200)); }, txt = (h) => String(h).replace(/<[^>]*>/g, ' ');
+  const dice = { rnd: ST.rnd, ri: ST.ri, pick: ST.pick, ch: ST.ch }, rolled = [], before = ST.pack();
+  Object.keys(dice).forEach((k) => { ST[k] = () => { rolled.push(k); throw new Error('rolled ' + k); }; });
+  const day = (y, m, d) => ST.dnum(y, m || 5, d || 1);
+  // A made-up event, drawn on its own page and then taken away again.
+  const fake = (o, fn) => { const e = Object.assign({ i: T.eid + 50000, d: T.day - 2, h: 15, m: 2, c: [] }, o); T.ei[e.i] = e; T.E.push(e); try { return fn(e); } finally { T.E.pop(); delete T.ei[e.i]; } };
+  const pageOf = (e) => { V.arg = e.i; const h = UI.event(A); drawn++; if (BAD.test(txt(h))) bad('event page of ' + e.k, txt(h).match(new RegExp('.{0,50}' + BAD.source + '.{0,30}'))[0]); return txt(h); };
+  const a = live.find((p) => ST.age(p, T.day) > 25), b = live.find((p) => p !== a && ST.age(p, T.day) > 25 && p.hh !== a.hh);
+  // I3: the crash page names its spot; an old wreck with no spot (or the old words) reads Main and Church.
+  fake({ k: 'crash', w: [a.id, b.id], m: 3, x: { drunk: 0, at: 'creek', pass: 0 } }, (e) => { const t = pageOf(e); if (t.indexOf('the creek bridge') < 0) bad('the crash page does not show where it happened', t.slice(0, 160)); });
+  fake({ k: 'crash', w: [a.id], m: 3, x: { drunk: 1, at: 'Main and Church' } }, (e) => { if (ST.text(e).indexOf('at Main and Church') < 0) bad('an old wreck does not read Main and Church', ST.text(e)); });
+  fake({ k: 'crash', w: [a.id], m: 3, x: { drunk: 0 } }, (e) => { if (ST.text(e).indexOf('at Main and Church') < 0) bad('a wreck with no spot does not read Main and Church', ST.text(e)); });
+  fake({ k: 'crash', w: [a.id, b.id], m: 4, x: { drunk: 0, at: 'pit', pass: 1 } }, (e) => { const t = ST.text(e); if (!/gravel pit road/.test(t) || !/riding along/.test(t)) bad('a passenger wreck reads wrong', t); if (!/gravel pit road/.test(W.headline(e))) bad('the wreck headline has no spot', W.headline(e)); });
+  // The Story tab reads a real crash in the town, with its spot.
+  { const cr = T.E.filter((e) => e.k === 'crash' && e.x && ST.D.SPOTS.some((s) => s[1] === e.x.at)).pop();
+    if (!cr) bad('no wreck with a spot in the test town', T.E.filter((e) => e.k === 'crash').length);
+    else { V.arg = cr.w[0]; V.tab = 'life'; const h = txt(UI.person(A)); drawn++; if (h.indexOf(ST.spotName(cr.x.at)) < 0) bad('the Story tab does not say where the wreck was', ST.full(P(cr.w[0]))); } }
+  // I35: a burned-out family staying with kin, at the motel, and moving back in; the Map draws the shell.
+  ['kin', 'motel', 'house', 'joined', 'moved'].forEach((k) => fake({ k: 'displaced', w: k === 'kin' || k === 'joined' ? [a.id, b.id] : [a.id], m: 2, p: a.hh >= 0 ? HH(a).pl : -1, x: { k: k, w: 'fire', re: 1 } }, (e) => { const t = pageOf(e); if (!/and family/.test(t)) bad('the displaced page reads wrong (' + k + ')', t.slice(0, 160)); }));
+  fake({ k: 'rebuilt', w: [a.id], m: 2, p: HH(a).pl, x: {} }, (e) => { const t = pageOf(e); if (!/moved back into the house/.test(t)) bad('the rebuilt page reads wrong', t.slice(0, 160)); const c = W.catchSay(W.groupNews([e], [])[0], 0); if (c.pose !== 'cheer' || !/Home again/.test(c.text)) bad('Roger has no word for a family back home', c.text); });
+  fake({ k: 'displaced', w: [a.id], m: 2, x: { k: 'motel', w: 'tornado', re: 1 } }, (e) => { const c = W.catchSay(W.groupNews([e], [])[0], 0); if (c.pose !== 'sad') bad('Roger is not sad for a family burned out', c.text); });
+  { const lot = T.L.find((l) => l.k === 'lot') || T.L.find((l) => l.k === 'home'), k0 = lot.k, hh0 = lot.hh; lot.k = 'lot'; lot.hh = [];
+    { const was = lot.ruin; lot.ruin = { d: T.day - 10, ev: -1 }; V.mf = 'all'; V.mz = 1; V.scrub = null; const m = UI.map(A); drawn++; if (!/class="ruin"/.test(m) || m.indexOf('burned out') < 0) bad('the Map does not draw a burned-out lot', ''); lot.ruin = { d: T.day - 10, ev: -1, h: [0] }; if (UI.map(A).indexOf('being fixed') < 0) bad('the Map does not say a house is being fixed', ''); if (was) lot.ruin = was; else delete lot.ruin; } lot.k = k0; lot.hh = hh0; }
+  // I36: before 1990 the coffee shop is the lunch counter.
+  if (ST.eraName('The Daily Grind', day(1980)) !== 'the lunch counter' || ST.eraName('The Daily Grind', day(1995)) !== 'The Daily Grind') bad('the coffee shop is not the lunch counter before 1990', ST.eraName('The Daily Grind', day(1980)));
+  // I16 and I20: a town hall wedding says so; the parade led by the mayor says so.
+  { const hall = T.L.find((l) => l.k === 'hall');
+    fake({ k: 'wedding', w: [a.id, b.id], m: 3, p: hall.i, x: { ln0: 0 } }, (e) => { if (!/at the town hall/.test(ST.text(e))) bad('a town hall wedding does not say so', ST.text(e)); });
+    fake({ k: 'parade', w: [a.id], m: 1, x: { a: 50, mayor: 1 } }, (e) => { if (!/as mayor/.test(ST.text(e))) bad('the parade led by the mayor reads wrong', ST.text(e)); }); }
+  // I3: a wreck away from Main and Church is told as a legend by its own spot, never the stoplight.
+  fake({ k: 'crash', w: [a.id, b.id], m: 4, d: T.day - 9000, x: { at: 'county', dead: b.id } }, (e) => { T.lore.push({ ev: e.i, lv: 2 }); try { const l = ST.loreLine(T.lore[T.lore.length - 1]); if (/stoplight|Main and Church|the light/.test(l) || !l) bad('a county-road wreck told as the Main and Church one', l); } finally { T.lore.pop(); } });
+  Object.keys(dice).forEach((k) => { ST[k] = dice[k]; });
+  if (rolled.length) bad('the S0-C words rolled the town dice', rolled.slice(0, 3).join(', '));
+  if (ST.pack() !== before) bad('the S0-C screens changed the town', '');
 }
 console.log(drawn + ' screens drawn.');
 if (fails) { console.log(fails + ' problems'); process.exit(1); }

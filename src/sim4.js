@@ -17,6 +17,8 @@
   const HK = Object.keys(D.HOBBY);
   D.TEACH = { fish: '{1} taught {0} to fish off the creek bridge.', quilt: '{1} sat {0} down at the quilting frame.', guitar: '{1} showed {0} three chords on the old guitar.', engine: '{1} let {0} hold the light under the hood, and then the wrench.', wood: '{1} gave {0} a hammer and a scrap of pine.', bake: '{1} taught {0} the pie crust. The real one.', garden: '{1} gave {0} a row of the garden to mind.', hunt: '{1} took {0} out to the deer stand for the first time.', bowl: '{1} taught {0} to bowl without the bumpers.', cards: '{1} taught {0} to play euchre, and to lose quietly.', piano: '{1} started {0} on the piano in the front room.', paint: '{1} gave {0} the good brushes.', sing: '{1} got {0} to sing out in the choir loft.', read: '{1} read to {0} until {0f} could read it back.' };
   D.COND = { back: 'A bad back', sugar: 'Diabetes', bp: 'High blood pressure', arth: 'Arthritis', knees: 'Bad knees', ears: 'Going deaf', mem: 'Memory fading', heart: 'A weak heart', lungs: 'Bad lungs', hand: 'A hand that never healed right', arm: 'A broken arm', low: 'A low stretch' };
+  const CONDSAY = { sugar: '{0} was told to watch the sugar.', bp: '{0} was told to cut out salt and worry. One of those is possible.', ears: '{0} has started saying “what?” to everything.',
+    back: '{0}’s back went out again.', heart: '{0} came home from the doctor with pills for the heart and was told to take it easy.', lungs: '{0} has a cough that won’t quit. The doctor listened a long time.' };
   const CONDS = [{ k: 'back', from: 35, rate: 0.0005, ok: (p) => p.job && (p.job.pl === ST.T.millId || ST.T.L[p.job.pl].k === 'farm') }, { k: 'sugar', from: 45, rate: 0.00022 }, { k: 'bp', from: 45, rate: 0.0003 }, { k: 'arth', from: 55, rate: 0.00045 }, { k: 'knees', from: 50, rate: 0.00028 }, { k: 'ears', from: 68, rate: 0.0007 }, { k: 'mem', from: 74, rate: 0.00075 }, { k: 'heart', from: 55, rate: 0.00022, mul: (p) => 1 + p.drink * 0.5 }, { k: 'lungs', from: 45, rate: 0.0003, ok: (p) => p.job && p.job.pl === ST.T.millId && ST.C.day - p.job.since > 5400 }, { k: 'hand', from: 19, rate: 0.00022, ok: (p) => p.job && p.job.pl === ST.T.millId && (p.job.role === 'line worker' || p.job.role === 'machinist') }];
   D.TRUCKS = ['Ford', 'Chevy', 'Dodge', 'GMC', 'Jeep', 'Buick', 'Olds', 'Plymouth'];
   D.HEIR = ['the family Bible', 'a pocket watch', 'the good rifle', 'a recipe box', 'the wedding quilt', 'a cedar chest', 'Grandma’s ring', 'the mantel clock', 'a cast-iron skillet', 'the upright piano'];
@@ -86,11 +88,12 @@
       T.P.forEach((p) => { if (!p.d && !p.aw && p.nat && p.gp == null && (T.day - p.b) / 365.25 >= 18) p.gp = r1(clamp(p.t[TR.wit] / 25 + ST.hash(p.id, 11, 2) * 1.6 - 0.8, 0.3, 4)); });
       pastFor(T);
     },
-    // Stage S0 (build 15): filled in by its part C, when the version goes up to 4 with ST.SIM.
+    // Stage S0 (build 15): nothing to convert. Every new field is read with a default: hc[3] (the event a condition
+    // started with), x.at on wrecks (old ones read Main and Church), l.ruin and h.tmp (none in old towns).
     4: () => {}
   };
-  // The newest data version. S0-C raises it to 4 together with ST.SIM 4 (a new version number alone would change the save).
-  X.VMAX = 3;
+  // The newest data version.
+  X.VMAX = 4;
   // A town from build 1 or 2 also gets the legends its big days have earned and a court record of the thefts it
   // remembers, so the Legends screen and the police station are not empty on the first day after the update.
   // Nothing is rolled: how far a legend has grown comes from its age, so opening the same save twice gives the same town.
@@ -267,12 +270,17 @@
       const d = CONDS[i]; if (a < d.from || (d.ok && !d.ok(p)) || X.hasCond(p, d.k)) continue;
       acc += d.rate * (d.mul ? d.mul(p) : 1);
       if (r < acc) {
-        hc.push([d.k, C.day]);
+        // Each new condition is written down when it starts, and the event is kept in hc[3] (I28), so a death or an
+        // illness it leads to can name it. Old saves' conditions have none.
+        const c0 = [d.k, C.day]; hc.push(c0);
         if (d.k === 'hand') {
-          const e = ev('hurt', [p.id], { m: 2, p: T.millId, f: -2 }); if (!p.nk && ch(0.35)) p.nk = 'Lefty';
+          const e = ev('hurt', [p.id], { m: 2, p: T.millId, f: -2 }); c0[2] = 0; c0[3] = e; if (!p.nk && ch(0.35)) p.nk = 'Lefty';
           if (ch(0.35)) { const u = ev('unfit', [p.id], { m: 2, c: [e], p: T.millId, f: -2 }); ST.unhire(p); p.st = 'jobless'; p.jl = C.day; p.why.jobless = u; p.mv = clamp((p.mv || 0) - 30, -100, 100); }
-        } else if (d.k === 'mem') { const e = ev('fading', [p.id], { m: 2, f: -2 }); p.kids.map(P).forEach((k) => { if (!k.d) ST.mem(k, e, -2); }); }
-        else if (ch(0.25)) mom([p.id], d.k === 'sugar' ? '{0} was told to watch the sugar.' : d.k === 'bp' ? '{0} was told to cut out salt and worry. One of those is possible.' : d.k === 'ears' ? '{0} has started saying “what?” to everything.' : d.k === 'back' ? '{0}’s back went out again.' : '{0} has started taking the stairs one at a time.', 'loss');
+        } else if (d.k === 'mem') { const e = ev('fading', [p.id], { m: 2, f: -2 }); c0[2] = 1; c0[3] = e; p.kids.map(P).forEach((k) => { if (!k.d) ST.mem(k, e, -2); }); }
+        else {
+          const e = ev('moment', [p.id], { m: 1, h: 13, x: { t: CONDSAY[d.k] || '{0} has started taking the stairs one at a time.', c: 'loss', cd: d.k } });
+          c0[2] = 0; c0[3] = e; if (d.k === 'heart' || d.k === 'lungs' || d.k === 'bp') X.hold(e); // the ones a sudden death can name
+        }
         return;
       }
     }
@@ -356,7 +364,7 @@
 
   // Calling in a favor, out loud: p calls in what o owes, and the good turn it goes back to is named.
   // Returns the new event (or -1 while history is written in coarse steps).
-  X.callIn = (p, o, what, causes) => {
+  X.callIn = (p, o, what, causes, amt) => {
     const T = ST.T, fe = p.fe && p.fe[o.id], orig = fe && fe[0] > 0 && T.ei[fe[0]] ? T.ei[fe[0]] : null;
     if (p.fv && p.fv[o.id]) p.fv[o.id]--;
     if (fe && !(p.fv && p.fv[o.id] > 0)) delete p.fe[o.id];
@@ -366,7 +374,7 @@
     let cz = [orig ? orig.i : -1].concat(causes || []).filter((x) => x > 0 && T.ei[x]);
     if (!cz.length) { const h = HH(p); cz = [why(p, 'jobless'), h && h.why ? (h.why.broke != null ? h.why.broke : -1) : -1, p.bEv != null ? p.bEv : -1].filter((x) => x > 0 && T.ei[x]).slice(0, 1); }
     if (!cz.length) for (let i = T.E.length - 1; i >= 0; i--) { const e = T.E[i]; if ((e.m >= 2 || e.keep) && e.w.indexOf(p.id) >= 0) { cz = [e.i]; break; } }
-    return ev('calledin', [p.id, o.id], { m: 2, c: cz, x: { d: fe ? fe[1] : 0, what: what } });
+    return ev('calledin', [p.id, o.id], { m: 2, c: cz, x: Object.assign({ d: fe ? fe[1] : 0, what: what }, amt ? { amt: amt } : null) });
   };
   // Who owes p a favor and is still around to pay it.
   const owedBy = (p, ok) => { if (!p.fv) return null; for (const k in p.fv) { const o = P(+k); if (p.fv[k] > 0 && here(o) && (!ok || ok(o))) return o; } return null; };
@@ -614,7 +622,7 @@
     if (!best) return;
     const amt = 1500 + ri(4) * 500; HH(best).sav -= amt; h.sav += amt;
     // The lender owed the borrower a favor: called in, out loud, and now used up.
-    const ci = ad.fv && ad.fv[best.id] ? X.callIn(ad, best, 'lent ' + him(ad) + ' $' + String(amt).replace(/\B(?=(\d{3})+(?!\d))/g, ','), [h.why.broke]) : -1;
+    const ci = ad.fv && ad.fv[best.id] ? X.callIn(ad, best, 'lent ' + him(ad), [h.why.broke], amt) : -1;
     const e = ev('loan', [best.id, ad.id], { m: 2, x: { amt: amt, s: 1 }, c: [ci, h.why.broke] });
     T.D.push({ i: T.D.length, a: best.id, b: ad.id, bh: h.i, amt: amt, d: C.day, ev: e, paid: 0, bad: 0 });
     X.promise('pay', ad, best, e, C.day + 1100, { amt: amt });
@@ -826,6 +834,8 @@
     const cause = [p.why['grudge' + oo.id], p.job && p.job.pl === old.i ? p.why.job : -1, why(p, 'jobless'), old.biz.ev];
     // At the least, the old shop's own good run is why: the last thing that happened there.
     if (!cause.some((x) => x != null && x > 0 && ST.T.ei[x])) { const E = ST.T.E; for (let i = E.length - 1; i >= 0; i--) if (E[i].p === old.i && E[i].m >= 2) { cause.push(E[i].i); break; } }
+    // Nothing on record at the old shop: the good times are why (the last recovery), or the town itself.
+    if (!cause.some((x) => x != null && x > 0 && ST.T.ei[x])) { const E = ST.T.E; let r = -1; for (let i = E.length - 1; i >= 0 && r < 0; i--) if (E[i].k === 'recovery') r = E[i].i; cause.push(r > 0 ? r : T.foundEv); }
     const put = Math.round(Math.min(22000, h.sav * 0.6)); h.sav -= put;
     const was = lot.biz && lot.biz.closed ? lot.n || '' : '';
     ST.openBiz(lot, old.k, p, put); lot.biz.pr = 92;
@@ -1029,7 +1039,7 @@
   const lastFill = () => { const E = ST.T.E; for (let i = E.length - 1; i >= 0 && i > E.length - 900; i--) { const k = E[i].k; if (k === 'arrived' || k === 'boughthome' || k === 'builthome') return E[i].i; } return -1; };
   function expand() {
     const T = ST.T, C = ST.C; if ((T.mapN || 0) >= NEWST.length || C.y < T.founded + 20 || (T.mapY && C.y - T.mapY < 10)) return;
-    const free = T.L.filter((l) => (l.k === 'home' && !l.hh.length && !l.ab) || (l.k === 'lot' && (l.z === 'res' || l.z === 'new' || (l.z === 'creek' && T.flags.levee)))).length;
+    const free = T.L.filter((l) => (l.k === 'home' && !l.hh.length && !l.ab) || (l.k === 'lot' && !(l.ruin && l.ruin.h) && (l.z === 'res' || l.z === 'new' || (l.z === 'creek' && T.flags.levee)))).length;
     if (free > 2 || T.live.length < 232 || T.live.length > 315 || T.econ.x < 0.9 || T.bud.cash < 0 || !ch(0.5)) return;
     const n = T.mapN || 0, x0 = T.mapW + 90, name = NEWST[n]; T.mapY = C.y;
     [212, 258, 304, 462, 508, 554].forEach((y) => { [x0 - 58, x0 + 8].forEach((x) => { T.L.push({ i: T.L.length, k: 'lot', n: '', x: x, y: y, w: 50, h: 40, st: name, z: 'new', own: -1, hh: [], was: [], b: 0, ab: 0, v: 0 }); }); });
@@ -1052,8 +1062,8 @@
     if (T.econ.x < 0.95 || T.live.length > 315 || !ch(0.06)) return;
     for (let i = 0; i < T.L.length; i++) { const l = T.L[i]; if (l.k === 'home' && !l.hh.length && !l.ab) return; }
     const road = (T.roads || []).filter((r) => !(r.o > C.day)).map((r) => r.n);
-    const lots = T.L.filter((l) => l.k === 'lot' && l.z === 'res'), fresh = lots.filter((l) => road.indexOf(l.st) >= 0);
-    const creek = T.flags.levee ? T.L.filter((l) => l.k === 'lot' && l.z === 'creek') : [];
+    const lots = T.L.filter((l) => l.k === 'lot' && l.z === 'res' && !(l.ruin && l.ruin.h)), fresh = lots.filter((l) => road.indexOf(l.st) >= 0);
+    const creek = T.flags.levee ? T.L.filter((l) => l.k === 'lot' && l.z === 'creek' && !(l.ruin && l.ruin.h)) : [];
     const pool = fresh.length ? fresh : lots.length ? lots : creek; if (!pool.length) return;
     const l = pool[ri(pool.length)], r = (T.roads || []).find((x) => x.n === l.st);
     l.k = 'home'; ST.placesChanged(); l.b = C.day; l.hh = []; l.was = []; l.ab = 0; l.own = -1; l.v = C.day; l.cd = 92 + ri(8);
@@ -1080,7 +1090,8 @@
   }
 
   // ---------- the town next door ----------
-  const NNEWS = ['{n} got a second stoplight and won’t stop talking about it.', '{n} elected a mayor who is twenty-six years old.', '{n}’s water tower was painted in our school colors overnight. Nobody here knows anything about it.', '{n} lost its movie theater.', '{n} got a chain restaurant out by the highway.', '{n}’s bridge washed out and the detour runs through here.', '{n} is building a new high school gym.', '{n} had its fair rained out for the third year running.', '{n} is talking about annexing land out our way.', '{n} hired away our best mechanic’s cousin.', '{n} lost its movie theater. People there drive forty minutes now.', '{n} put in a roundabout and nobody knows how to use it.', 'The {n} plant put on a second shift.', '{n}’s grocery was bought by a chain.', '{n} had a water main break that shut Main Street for a week.', 'A {n} man won the state lottery and moved away the same month.', '{n} voted down a new school for the second time.', '{n} got a traffic camera and everybody is mad about it.', 'The {n} paper went from daily to twice a week.', '{n} held its centennial. The parade ran two hours.', '{n} is fighting over where to put the new fire station.', 'A hailstorm took out half the windshields in {n}.'];
+  // Milford's news, some only from a certain year on (I36): [text, from, to].
+  const NNEWS = X.NNEWS = [['{n} got a second stoplight and won’t stop talking about it.', 1966, 9999], ['{n} elected a mayor who is twenty-six years old.'], ['{n}’s water tower was painted in our school colors overnight. Nobody here knows anything about it.'], ['{n} lost its movie theater.', 1975, 9999], ['{n} got a chain restaurant out by the highway.', 1970, 9999], ['{n}’s bridge washed out and the detour runs through here.'], ['{n} is building a new high school gym.'], ['{n} had its fair rained out for the third year running.'], ['{n} is talking about annexing land out our way.'], ['{n} hired away our best mechanic’s cousin.'], ['{n} lost its movie theater. People there drive forty minutes now.', 1975, 9999], ['{n} put in a roundabout and nobody knows how to use it.', 1995, 9999], ['The {n} plant put on a second shift.'], ['{n}’s grocery was bought by a chain.', 1975, 9999], ['{n} had a water main break that shut Main Street for a week.'], ['A {n} man won the state lottery and moved away the same month.', 1985, 9999], ['{n} voted down a new school for the second time.'], ['{n} got a traffic camera and everybody is mad about it.', 2000, 9999], ['The {n} paper went from daily to twice a week.', 1990, 9999], ['{n} held its centennial. The parade ran two hours.'], ['{n} is fighting over where to put the new fire station.'], ['A hailstorm took out half the windshields in {n}.']];
   function neighbor() {
     const T = ST.T, C = ST.C, N = T.N;
     N.pop = Math.round(N.pop * (0.985 + rnd() * 0.035) * (N.plant ? 1 : 0.985));
@@ -1093,7 +1104,7 @@
         mine.forEach((p) => { p.st = 'jobless'; p.jl = C.day; p.why.jobless = ev('laidoff', [p.id], { m: 2, c: [e], x: { yrs: Math.round((C.day - p.com.since) / 365), k: 'commute', town: p.com.town, what: p.com.what }, f: -2 }); });
       }
     } else if (C.day - N.pd > 900 && ch(0.15)) { N.plant = 1; ev('nplantopen', [], { m: 3, c: [N.pev], f: 2 }); }
-    if (ch(0.55)) { const fresh = NNEWS.map((x) => x.replace('{n}', N.name)).filter((x) => !N.news.some((y) => y[1] === x)), t = pick(fresh.length ? fresh : NNEWS).replace('{n}', N.name); N.news.push([C.y, t]); if (N.news.length > 8) N.news.shift(); ev('nnews', [], { m: 1, x: { t: t } }); }
+    if (ch(0.55)) { const fit = NNEWS.filter((x) => C.y >= (x[1] || 0) && C.y <= (x[2] || 9999)).map((x) => x[0]), fresh = fit.map((x) => x.replace('{n}', N.name)).filter((x) => !N.news.some((y) => y[1] === x)), t = pick(fresh.length ? fresh : fit).replace('{n}', N.name); N.news.push([C.y, t]); if (N.news.length > 8) N.news.shift(); ev('nnews', [], { m: 1, x: { t: t } }); }
   }
   X.rival = (s, us) => {
     // The last game of the year is always Milford.

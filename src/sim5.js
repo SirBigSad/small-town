@@ -190,5 +190,13 @@
     return { 5: 'a nickel', 10: 'a dime', 25: 'a quarter', 50: 'half a dollar' }[c] || (c <= 1 ? 'a penny' : c + ' cents');
   };
 
+  // ---------- where wrecks happen (I3) ----------
+  // A wreck's spot by its key (old wrecks stored the words 'Main and Church', or nothing: both read as that corner),
+  // and the same with the little word in front: "at Main and Church", "on the creek bridge". Pure.
+  const ONSPOT = { creek: 1, route9: 1, pit: 1, mill: 1 };
+  ST.spot = (key) => D.SPOTS.find((s) => s[1] === key || s[0] === key) || D.SPOTS.find((s) => s[1] === 'main');
+  ST.spotName = (key) => ST.spot(key)[0];
+  ST.spotAt = (key) => { const s = ST.spot(key); return (ONSPOT[s[1]] ? 'on ' : 'at ') + s[0]; };
+
   (ST.simLoaded = ST.simLoaded || {}).sim5 = 1;
 })(typeof window !== 'undefined' ? (window.ST = window.ST || {}) : (global.ST = global.ST || {}));

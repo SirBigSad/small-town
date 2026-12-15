@@ -20,15 +20,18 @@
   ST.aliveAt = (p, now) => !p.d || p.d > now.day || (p.d === now.day && (p.dh || 0) > now.hour);
 
   // ---- places by name
-  ST.plName = (l) => {
+  // Before 1990 nobody here had heard of a coffee shop: the place was the lunch counter (I36). day: when (default today).
+  const COFFEE = (D.BIZ.cafe && D.BIZ.cafe.fixed) || [];
+  ST.eraName = (n, day) => (COFFEE.indexOf(n) >= 0 && ST.year(day != null ? day : ST.T.day) < 1990 ? 'the lunch counter' : n);
+  ST.plName = (l, day) => {
     if (!l) return 'out of town';
-    if (l.n) return l.n;
+    if (l.n) return l.k === 'cafe' ? ST.eraName(l.n, day) : l.n;
     const T = ST.T;
     if (l.k === 'home') { if (l.hh.length) return 'the ' + ST.hhName(T.H[l.hh[0]]) + ' home'; return l.ab ? 'an abandoned house' : l.was.length ? 'the old ' + l.was[l.was.length - 1] + ' place' : 'an empty house'; }
     if (l.k === 'farm') return 'the ' + (l.was[l.was.length - 1] || 'old').replace(/ farm$/, '') + ' farm';
     return 'an empty lot';
   };
-  ST.plKind = (l) => (l.k === 'home' ? 'Home' : l.k === 'lot' ? 'Empty lot' : D.BIZ[l.k] ? D.BIZ[l.k].label.replace(/^./, (c) => c.toUpperCase()) : { hall: 'Town hall', church: 'Church', clinic: 'Clinic', police: 'Police', bank: 'Bank', library: 'Library and post office', school: 'School', park: 'Park', cemetery: 'Cemetery', trailer: 'Trailer park', apts: 'Apartments' }[l.k] || l.k);
+  ST.plKind = (l) => (l.k === 'home' ? 'Home' : l.k === 'lot' ? (l.ruin ? 'Burned-out lot' : 'Empty lot') : l.k === 'cafe' && ST.year(ST.T.day) < 1990 ? 'Lunch counter' : D.BIZ[l.k] ? D.BIZ[l.k].label.replace(/^./, (c) => c.toUpperCase()) : { hall: 'Town hall', church: 'Church', clinic: 'Clinic', police: 'Police', bank: 'Bank', library: 'Library and post office', school: 'School', park: 'Park', cemetery: 'Cemetery', trailer: 'Trailer park', apts: 'Apartments' }[l.k] || l.k);
 
   // ---- what happened, in a sentence. F.p(id) writes a person's name (plain, or as a link on screen).
   const PLAIN = { p: (id, label) => { const p = P(id); return label || (p ? ST.full(p) : 'someone'); }, f: (id) => { const p = P(id); return p ? p.fn : 'someone'; } };
@@ -75,7 +78,7 @@
   const fam = (e, F) => (e.w.length > 2 ? 'The ' + LN(e.w[0]) + ' family' : list(e.w.map((id) => F.p(id))));
   // Town buildings read as ordinary words in a sentence: "at the police station", not "at Police Station".
   const PUBN = { 'Police Station': 'the police station', 'Town Hall': 'town hall', 'The Clinic': 'the clinic', 'Library & Post Office': 'the library' };
-  const pn = (e, T) => { const n = (e.x && e.x.pn) || ST.plName(T.L[e.p]); return PUBN[n] || n; };
+  const pn = (e, T) => { const n = ST.eraName((e.x && e.x.pn) || ST.plName(T.L[e.p], e.d), e.d); return PUBN[n] || n; };
   const oldName = (was) => String(was || '').replace(/^The /, '');
   const TXT = {
     founded: (e, F, T) => e.x.n + ' people came to work the new mill, and ' + T.name + ' was founded.',
@@ -85,7 +88,7 @@
     dating: (e, F) => pair(e, F) + ' started going together.',
     breakup: (e, F) => pair(e, F) + ' broke up' + (e.x.yrs >= 1 ? ' after ' + Math.round(e.x.yrs) + (Math.round(e.x.yrs) === 1 ? ' year' : ' years') : '') + '.',
     engaged: (e, F) => pair(e, F) + ' got engaged.',
-    wedding: (e, F) => pair(e, F) + ' were married.',
+    wedding: (e, F, T) => pair(e, F) + ' were married' + (e.p != null && e.p >= 0 && T.L[e.p] && T.L[e.p].k === 'hall' ? ' at the town hall' : '') + '.',
     affair: (e, F) => F.p(e.w[0]) + ' and ' + F.p(e.w[1]) + ' began seeing each other in secret.',
     told: (e, F) => F.p(e.w[0]) + ' told ' + F.p(e.w[1]) + ' what people were saying.',
     confront: (e, F) => (e.x.true ? F.p(e.w[0]) + ' confronted ' + F.p(e.w[1]) + ' about the affair. It was true.' : F.p(e.w[0]) + ' accused ' + F.p(e.w[1]) + ' of an affair. The story was wrong.'),
@@ -129,7 +132,7 @@
     sober: (e, F) => F.p(e.w[0]) + ' quit drinking.',
     relapse: (e, F) => F.p(e.w[0]) + ' started drinking again.',
     dui: (e, F) => F.p(e.w[0]) + ' was picked up for drunk driving.',
-    crash: (e, F) => F.p(e.w[0]) + ' wrecked at Main and Church' + (e.x.drunk ? ', drunk' : '') + (e.w[1] != null ? ', hitting ' + F.p(e.w[1]) : '') + '.' + (e.x.dead != null ? ' ' + F.f(e.x.dead) + ' was killed.' : ''),
+    crash: (e, F) => F.p(e.w[0]) + ' wrecked ' + ST.spotAt(e.x.at) + (e.x.drunk ? ', drunk' : '') + (e.w[1] != null ? (e.x.pass ? ', with ' + F.p(e.w[1]) + ' riding along' : ', hitting ' + F.p(e.w[1])) : '') + '.' + (e.x.dead != null ? ' ' + F.f(e.x.dead) + ' was killed.' : e.x.died ? ' ' + F.f(e.w[0]) + ' was killed.' : ''),
     fight: (e, F, T) => F.p(e.w[0]) + ' and ' + F.p(e.w[1]) + ' came to blows at ' + pn(e, T) + '.',
     killing: (e, F) => F.p(e.w[0]) + ' killed ' + F.p(e.w[1]) + ' in a fight outside the bar.',
     theft: (e, F, T) => F.p(e.w[0]) + ' stole ' + ST.cash(e.x.amt, e.d) + ' from ' + pn(e, T) + '.',
@@ -166,7 +169,7 @@
     mergeplan: (e) => 'The state proposed merging the school with Milford. Only ' + e.x.n + ' students are enrolled.',
     mergeoff: () => 'Enrollment recovered and the school merger was dropped.',
     schoolclosed: () => 'The school closed. Students now ride the bus to Milford.',
-    parade: (e, F) => (e.w.length ? F.p(e.w[0]) + ', ' + e.x.a + ', led the Fourth of July parade as the oldest resident.' : 'The Fourth of July parade went down Main St.'),
+    parade: (e, F) => (e.w.length ? F.p(e.w[0]) + ', ' + e.x.a + ', led the Fourth of July parade' + (e.x.mayor ? ' as mayor.' : ' as the oldest resident.') : 'The Fourth of July parade went down Main St.'),
     fair: (e, F) => F.p(e.w[0]) + ' won the pie contest at the county fair' + (e.x.n > 1 ? ' for the ' + ord(e.x.n) + ' time' : '') + '.',
     pageant: (e) => e.x.n + ' people filled the church for the Christmas pageant.',
     moment: (e, F) => e.x.t.replace(/\{(\d)(f?)\}/g, (m, i, f) => (f ? F.f(e.w[+i]) : F.p(e.w[+i]))),

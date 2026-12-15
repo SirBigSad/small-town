@@ -69,6 +69,13 @@
   D.DEATHS_OLD = ['a heart attack', 'cancer', 'a stroke', 'pneumonia', 'heart failure', 'in their sleep'];
   D.DEATHS_YOUNG = ['a car wreck on Route 9', 'a fall', 'a sudden illness', 'a farm accident', 'a wreck on the county road'];
   D.ILLS = ['cancer', 'a bad heart', 'lung trouble', 'kidney failure'];
+  // Where wrecks happen (I3): [name, key, how much more likely when drunk / at night (9 pm to 5 am) / on ice (Dec to Feb)
+  // / with a teenager driving]. The light at Main and Church, once it is up, makes that corner a third as likely.
+  D.SPOTS = [['the bend on the county road', 'county', { ice: 1.5, night: 1.3 }], ['the creek bridge', 'creek', { ice: 2 }], ['Route 9 by the feed store', 'route9', { drunk: 1.4 }],
+    ['Main and Church', 'main', {}], ['the gravel pit road', 'pit', { night: 1.5, teen: 2 }], ['Mill Rd at shift change', 'mill', {}]];
+  // Things that only exist from a certain year (I36): job titles [from, the word before], places people commute to.
+  D.ROLEFROM = { barista: [1995, 'counter help'] };
+  D.COMMUTE = [['the warehouse', 0], ['the plant', 0], ['the hospital', 0], ['the distribution center', 1995], ['a call center', 1990], ['the county garage', 0], ['the feed mill', 0], ['a body shop', 0]];
   D.ISSUES = {
     stoplight: 'a stoplight at Main and Church', levy: 'the school levy', taxbreak: 'a tax break for the mill', curfew: 'a curfew for teenagers', levee: 'a levee along the creek',
     dollar: 'a permit for a dollar store', park: 'new playground equipment for the park', deputy: 'hiring a second deputy', pool: 'a town swimming pool', sundays: 'Sunday liquor sales',

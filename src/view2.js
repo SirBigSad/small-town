@@ -70,11 +70,11 @@
     calledin: (e, F) => F.p(e.w[0]) + ' called in the favor' + (e.x.d ? ' from ' + X.seasonOf(e.x.d) : '') + '. ' + F.f(e.w[1]) + ' ' + favorWhat(e) + '.',
     cleared: (e, F) => 'The Ledger put it on the front page: ' + F.p(e.w[0]) + ' did not do it. ' + cap(he(P(e.w[0]))) + ' was cleared of the ' + CASE[e.x.k] + (e.x.yrs >= 1 ? ' ' + (e.x.yrs === 1 ? 'a year' : e.x.yrs + ' years') + ' after the jury got it wrong' : ', not long after the jury got it wrong') + '.',
     homeplace: (e, F, T) => {
-      const o = F.p(e.w[0]), st = T.L[e.p] ? T.L[e.p].st : 'the old street', kids = e.w.slice(1).map((id) => F.f(id));
-      if (e.x.k === 'took') return F.f(e.w[1]) + ' took the home place on ' + st + ' when ' + o + ' moved in with family' + (e.x.will ? ', as the will said' : '') + '.' + (kids.length > 1 ? ' ' + list(kids.slice(1)) + (kids.length > 2 ? ' had wanted it too.' : ' had wanted it too.') : '');
-      if (e.x.k === 'argue') return o + '’s children could not agree about the house on ' + st + '. It stands empty while ' + list(kids) + ' argue over it.';
+      const o = () => F.p(e.w[0]), st = T.L[e.p] ? T.L[e.p].st : 'the old street', kids = e.w.slice(1).map((id) => F.f(id));
+      if (e.x.k === 'took') return F.f(e.w[1]) + ' took the home place on ' + st + ' when ' + o() + ' moved in with family' + (e.x.will ? ', as the will said' : '') + '.' + (kids.length > 1 ? ' ' + list(kids.slice(1)) + (kids.length > 2 ? ' had wanted it too.' : ' had wanted it too.') : '');
+      if (e.x.k === 'argue') return o() + '’s children could not agree about the house on ' + st + '. It stands empty while ' + list(kids) + ' argue over it.';
       if (e.x.k === 'bought') return F.f(e.w[1]) + ' bought out ' + (kids.length > 1 ? list(kids.slice(1)) : 'the others') + ' and moved into the home place on ' + st + (e.x.yrs ? ', after ' + (e.x.yrs === 1 ? 'a year' : e.x.yrs + ' years') + ' of arguing' : '') + '.';
-      return o + '’s house on ' + st + ' was sold' + (e.x.amt ? ' for ' + ST.cash(e.x.amt, e.d) : '') + (e.x.yrs ? ', after ' + (e.x.yrs === 1 ? 'a year' : e.x.yrs + ' years') + ' of arguing' : '') + ', and the money split between ' + (kids.length ? list(kids) : 'the children') + '.';
+      return o() + '’s house on ' + st + ' was sold' + (e.x.amt ? ' for ' + ST.cash(e.x.amt, e.d) : '') + (e.x.yrs ? ', after ' + (e.x.yrs === 1 ? 'a year' : e.x.yrs + ' years') + ' of arguing' : '') + ', and the money split between ' + (kids.length ? list(kids) : 'the children') + '.';
     }
   });
   // A pet, with where it came from: "Duke the dog, the stray from the blizzard of 2029".
@@ -101,7 +101,7 @@
   });
   ST.whyLeft.separated = 'when the marriage came apart';
   // The town's bigger stories: the mill in trouble, the Dollar Barn, the bypass, relief after a disaster, new streets, tight money.
-  const oldFund = TXT.fundraiser, oldCancel = TXT.bypasscancel, oldStreet = TXT.newstreet, pname = (e, T) => (e.x && e.x.pn) || (e.p != null && e.p >= 0 ? ST.plName(T.L[e.p]) : 'the shop');
+  const oldFund = TXT.fundraiser, oldCancel = TXT.bypasscancel, oldStreet = TXT.newstreet, pname = (e, T) => ST.eraName((e.x && e.x.pn) || (e.p != null && e.p >= 0 ? ST.plName(T.L[e.p], e.d) : 'the shop'), e.d);
   const TIGHT = { baby: ' Money has been tight since the baby came.', job: ' Money has been tight since the job went.', mill: ' Short weeks at the mill have them pinched.', rec: ' Hard times have them pinched.', drink: ' Too much of the money goes to drink.', big: ' There are a lot of mouths to feed.', bill: ' A bill nobody planned for emptied it.', house: ' The new house costs more than they figured.', new: ' Starting over in a new town costs more than they planned.', lent: ' The money they lent has not come back.', debt: ' They are still paying back what they borrowed.', split: ' One paycheck does not stretch like two.', broke: ' They were already behind on the bills.' };
   const RUMOR = [' heard on the line that the mill will close by spring.', ' says the office has been packing boxes. Word is the mill is closing.', ' told the diner the mill has lost its biggest order.', ' saw men in suits walk the mill floor with clipboards. People think it is closing.'];
   Object.assign(TXT, {
@@ -143,6 +143,19 @@
     gseason: (e) => 'The girls’ basketball team finished ' + e.x.w + ' and ' + e.x.l + '.',
     gtitle: (e) => 'The girls’ basketball team won the state title, finishing ' + e.x.w + ' and ' + e.x.l + '.'
   });
+  // Stage S0 (I35): a family whose house burned or blew down, and the day they move back in.
+  Object.assign(TXT, {
+    displaced: (e, F) => {
+      const fam = F.p(e.w[0]) + ' and family', lost = e.x.w === 'tornado' ? 'the storm' : 'the fire';
+      if (e.x.k === 'kin') return fam + ' are staying with ' + F.p(e.w[1]) + ' until the house is fixed.';
+      if (e.x.k === 'motel') return fam + ' are staying at the motel until the house is fixed.';
+      if (e.x.k === 'house') return fam + ' are staying in an empty house until theirs is fixed.';
+      if (e.x.k === 'joined') return fam + ' moved in with ' + F.p(e.w[1]) + ' after ' + lost + '. They won’t be rebuilding.';
+      return fam + ' found another house after ' + lost + '. They won’t be rebuilding.';
+    },
+    rebuilt: (e, F, T) => F.p(e.w[0]) + ' and family moved back into the house on ' + (T.L[e.p] ? T.L[e.p].st : 'their street') + '. It’s fixed, and it smells of new paint.'
+  });
+  Object.assign(CAT, { displaced: 'family', rebuilt: 'town' });
   Object.assign(CAT, { vfdretire: 'town', torch: 'town', pancake: 'town', rivalopen: 'work', pricewar: 'money', warover: 'work', farmback: 'work', farmsold: 'money', titlerun: 'school', gteam: 'school', ggame: 'school', gseason: 'school', gtitle: 'school' });
   Object.assign(CAT, { shortweeks: 'work', fullweeks: 'work', millrumor: 'gossip', millfight: 'town', millnotice: 'work', millreprieve: 'work', leanyear: 'money', shoplocal: 'town', shophit: 'work', petition: 'town', staked: 'town', newhouse: 'town', tight: 'money', secondjob: 'money', bill: 'money' });
 
@@ -194,12 +207,16 @@
     fire: ['{w} took the old oak in the yard with it.', 'The fire at {w} melted the siding on the house next door.', 'People drove in from three towns over to watch {w} burn.'],
     crash: ['The other driver walked away without a scratch.', 'They found the radio still playing.', 'Nobody has driven that stretch after dark since, if they can help it.']
   };
+  const CRASHAWAY = [['There’s a cross at {s} that somebody repaints every spring.', 'People still slow down at {s}, day or night.', 'They say your headlights flicker at {s}, every time.'],
+    ['The skid marks were there for years.', 'They say a car radio still plays out at {s} some nights.', 'People still won’t pass anybody near {s}.']];
   const loreSet = (l) => {
     const T = ST.T, e = T.ei[l.ev]; if (!e || !D.LORE[e.k]) return null;
     const same = (T.lore || []).filter((x, i, a) => T.ei[x.ev] && T.ei[x.ev].k === e.k && a.findIndex((y) => y.ev === x.ev) === i).map((x) => T.ei[x.ev]).sort((a, b) => a.d - b.d), n = Math.max(0, same.indexOf(e));
     // A burned house is named by the family who lived there then, not by a name taken later.
     const w0 = e.w.length ? P(e.w[0]) : null, w = e.k === 'fire' ? (e.x && e.x.name) || (w0 ? 'the ' + ST.lnAt(w0, e.i) + ' place' : 'that house') : '';
     const sets = [D.LORE, LORE2, LORE3, LORE4].map((x) => x[e.k]).filter((x) => x);
+    // The stoplight and the corner belong only to wrecks at Main and Church; one anywhere else is told by its own spot (I3).
+    if (e.k === 'crash' && ST.spot(e.x && e.x.at)[1] !== 'main') { const at = ST.spotName(e.x.at); sets[0] = CRASHAWAY[0].map((x) => x.replace('{s}', at)); sets[1] = CRASHAWAY[1].map((x) => x.replace('{s}', at)); }
     const raw = n < sets.length ? sets[n] : [0, 1, 2].map((i) => sets[(n + i) % sets.length][i]);
     const set = raw.map((x) => x.replace(/\{w\}/g, w).replace(/^./, (c) => c.toUpperCase()));
     return n >= 2 ? set.map((x) => 'The one in ’' + String(ST.year(e.d)).slice(2) + ': ' + x.charAt(0).toLowerCase() + x.slice(1)) : set;
@@ -331,7 +348,9 @@
     released: (e, p) => (mine(e, p) ? 'Out. The air smells different. ' + (e.w[1] != null ? nm1(e.w[1]) + ' was there.' : 'Nobody was waiting.') : nm1(e.w[0]) + ' came home today. I didn’t know what to say, so I made supper.'),
     fight: (e, p, o) => 'Came to blows with ' + (o ? o.fn : 'somebody') + '. My knuckles are telling me about it.',
     rescue: (e, p, o) => (mine(e, p) ? 'Pulled ' + (o ? o.fn : 'somebody') + ' out of the water. I don’t remember deciding to.' : (o ? o.fn : 'Someone') + ' pulled me out of the water. I’m alive because of ' + (o && o.sex === 'f' ? 'her' : 'him') + '.'),
-    crash: (e, p) => (mine(e, p) ? 'The wreck at Main and Church. I keep hearing it.' : 'Somebody ran into me at Main and Church. I’m sore all over.'),
+    crash: (e, p) => (mine(e, p) ? 'The wreck ' + ST.spotAt(e.x && e.x.at) + '. I keep hearing it.' : e.x && e.x.pass ? 'I was in the car when it went off the road ' + ST.spotAt(e.x.at) + '. I’m sore all over.' : 'Somebody ran into me ' + ST.spotAt(e.x && e.x.at) + '. I’m sore all over.'),
+    displaced: (e, p) => (mine(e, p) ? (e.x.re ? 'Lost the house. We’re staying ' + (e.x.k === 'motel' ? 'at the motel' : e.x.k === 'kin' ? 'with family' : 'in somebody else’s empty house') + ' until it’s fixed.' : 'Lost the house. We won’t be building it back.') : 'Family whose house is gone are staying with us. Full house tonight.'),
+    rebuilt: () => 'Back in our own house. It smells of new paint, and I can’t stop walking through the rooms.',
     orphans: (e, p) => (e.w[e.w.length - 1] === p.id ? 'The children are with me now. I’ll do my best by them.' : 'We have a new house to live in now. It doesn’t feel like ours yet.'),
     fading: () => '',
     pet: (e, p) => (e.x.k === 'got' ? 'We have a ' + e.x.a + '! ' + e.x.n + '. Best day.' : e.x.k === 'died' ? (e.x.hard === p.id ? e.x.n + ' died. I sat with ' + (e.x.a === 'dog' ? 'him' : 'her') + ' till the end. The yard is so quiet.' : 'We lost ' + e.x.n + ' today. Buried ' + (e.x.a === 'dog' ? 'him' : 'her') + ' out back.') : e.w[1] === p.id ? 'Found the ' + e.x.a + ' that went missing and walked it home. Got a slice of pie for it.' : ''),

@@ -272,12 +272,17 @@
   }
 
   // ---------- death ----------
+  const SUDDEN = { 'a heart attack': 1, 'a stroke': 1, 'heart failure': 1 };
+  ST.SUDDEN = SUDDEN;
   // away: they had moved away, and family here hears the news.
   ST.die = (p, cause, causes, hour, away) => {
     const T = ST.T, C = ST.C, a = age(p), h = HH(p);
     const notable = !away && (T.council.mayor === p.id || (p.job && p.job.role === 'owner') || a < 45);
     const lastParent = !(p.sp >= 0 && here(P(p.sp)) && P(p.sp).hh === p.hh);
-    p.d = C.day; p.dh = hour != null ? hour : ri(24); p.cz = cause; p.bur = 1; ST.nameDrop(p);
+    // The hour fits the cause (I27): in their sleep at night, a heart attack or a stroke in the waking day.
+    p.d = C.day; p.dh = hour != null ? hour : cause === 'in their sleep' ? ri(6) : SUDDEN[cause] ? 6 + ri(16) : ri(24); p.cz = cause;
+    // A sudden death names what was wrong with the heart, the lungs or the blood pressure, wherever it happens (I28).
+    if (SUDDEN[cause]) causes = (causes || []).concat(condEv(p, ['heart', 'lungs', 'bp'])); p.bur = 1; ST.nameDrop(p);
     const e = ev('death', [p.id], { m: notable ? 4 : 3, c: causes, h: p.dh, x: { c: cause, a: Math.floor(a) } });
     p.dEv = e; if (!away) T.yr.d++;
     const jobPl = p.job && p.job.role === 'owner' ? T.L[p.job.pl] : null;
@@ -429,9 +434,12 @@
     const wife = p.sex === 'f' ? p : q.sex === 'f' ? q : null, hus = wife === p ? q : p;
     // ln0 keeps the name she had before, so old news can use the name people had at the time (0: nobody's changed).
     let ln0 = 0;
-    if (wife && wife !== hus && hus.sex === 'm' && !T.names[wife.fn + ' ' + hus.ln] && ch(C.y < 2000 ? 0.93 : 0.7)) { ln0 = [wife.id, wife.ln]; ST.nameDrop(wife); wife.ln = hus.ln; ST.nameAdd(wife); }
-    const church = T.L.find((l) => l.k === 'church');
-    const e = ev('wedding', [p.id, q.id], { m: 3, c: [t.ev], p: church ? church.i : -1, h: 14, f: 3, x: { ln0: ln0 } });
+    if (wife && wife !== hus && hus.sex === 'm' && !T.names[wife.fn + ' ' + hus.ln] && ch(ST.WY(C.y).name)) { ln0 = [wife.id, wife.ln]; ST.nameDrop(wife); wife.ln = hus.ln; ST.nameAdd(wife); }
+    // Neither of them a churchgoer, or one married before: the town hall, late in the morning (I16). Else the church,
+    // at the hour the couple picked.
+    const hallW = (p.t[TR.faith] <= 45 && q.t[TR.faith] <= 45) || p.ex.length > 0 || q.ex.length > 0;
+    const church = T.L.find((l) => l.k === (hallW ? 'hall' : 'church'));
+    const e = ev('wedding', [p.id, q.id], { m: 3, c: [t.ev], p: church ? church.i : -1, h: hallW ? 11 : [11, 13, 14, 16][Math.floor(ST.hash(p.id, q.id, C.day) * 4)], f: 3, x: { ln0: ln0 } });
     ST.X.onWedding(p, q, e);
     T.yr.mar++;
     ST.bump(p, q, 15, 15);
@@ -646,7 +654,7 @@
       if (!p.jl) p.jl = C.day;
       const months = (C.day - p.jl) / 30;
       if (months > 2 && a < 60 && (!h || h.truck !== null) && ch(0.035 * T.econ.x * T.econ.x)) {
-        p.st = 'commute'; p.com = { town: T.N && T.N.plant && ch(0.55) ? T.N.name : pick(D.RIVALS.slice(1, 4)), what: pick(['the warehouse', 'the plant', 'the hospital', 'the distribution center', 'a call center', 'the county garage', 'the feed mill', 'a body shop']), since: C.day };
+        p.st = 'commute'; p.com = { town: T.N && T.N.plant && ch(0.55) ? T.N.name : pick(D.RIVALS.slice(1, 4)), what: pick(D.COMMUTE.filter((x) => C.y >= x[1]))[0], since: C.day };
         if (months > 5 || followed(p)) ev('commute', [p.id], { m: months > 5 ? 2 : 1, c: [why(p, 'jobless')], x: { town: p.com.town, what: p.com.what, mo: Math.round(months) } });
         delete p.why.jobless; return;
       }
@@ -661,7 +669,8 @@
       if (a >= 63 && ch(0.02)) { p.st = 'retired'; return; }
       if (T.econ.rec && ch(0.006)) { p.st = 'jobless'; p.jl = C.day; p.why.jobless = ev('laidoff', [p.id], { m: 2, c: [T.econ.rec], x: { yrs: Math.round((C.day - p.com.since) / 365), k: 'commute', town: p.com.town, what: p.com.what }, f: -2 }); }
     } else if (p.st === 'home' && a < 55) {
-      if (h && (h.sav < 0 || C.y > 1990) && ch(0.01)) { p.st = 'jobless'; p.jl = C.day; }
+      // More wives go out to work as the years go by (I37): rare in the sixties, common by the nineties.
+      if (h && ch(Math.max(h.sav < 0 ? 0.01 : 0, 0.01 * clamp((ST.WY(C.y).women - 0.3) / 0.3, 0, 1.2)))) { p.st = 'jobless'; p.jl = C.day; }
     }
   }
   // A grown son or daughter still living in the parents' house.
@@ -740,13 +749,41 @@
       ST.rumor('jail', [p.id], e, [p.id]);
     }
   }
-  ST.crash = (p, drunk) => {
-    const T = ST.T, hurt = ch(0.5) ? P(T.live[ri(T.live.length)]) : null;
-    const other = hurt && hurt !== p && age(hurt) > 3 ? hurt : null;
-    const e = ev('crash', [p.id].concat(other ? [other.id] : []), { m: other ? 4 : 3, c: [why(p, 'drinking'), T.council.last.stoplight != null && !T.flags.stoplight ? T.council.last.stoplight : -1], h: drunk ? 23 : 8 + ri(12), x: { drunk: drunk ? 1 : 0, at: 'Main and Church' }, f: -3 });
-    if (other && ch(0.45)) { const fam0 = other.kids.concat(other.sp >= 0 ? [other.sp] : [], other.pa), d = ST.die(other, 'the wreck at Main and Church', [e]); T.ei[e].x.dead = other.id; if (drunk) { p.rep = clamp(p.rep - 50, -100, 100); p.why.guilt = d; const fam = fam0.map((id) => (id >= 0 ? P(id) : null)).filter((x) => x && here(x) && x !== p); fam.forEach((f) => { ST.bump(f, p, -80, -80); f.why['grudge' + p.id] = e; }); ST.todo(ST.C.day + 20, 'jail', { p: p.id, ev: e, mo: 18 + ri(30) }); } }
-    else if (ch(0.2) && !other) ST.die(p, 'a wreck at Main and Church', [e]);
-    if (!T.flags.stoplight && !T.council.issues.some((i) => i.k === 'stoplight')) ST.raise('stoplight', e);
+  // A wreck (I3). Where it happens is one roll weighted by drink, the hour, ice in winter and a teenager at the wheel; the
+  // light at Main and Church, once it is up, makes that corner a third as likely. Whoever else is hurt could really have
+  // been there: someone from the driver's own house riding along (children only with a parent driving), or a grown-up
+  // out on foot who is well. o: { at: a spot's key, fatal: the driver dies, c: causes, h: the hour }.
+  const memStage = (p) => { const hc = p.hc; if (!hc) return 0; for (let i = 0; i < hc.length; i++) if (hc[i][0] === 'mem') return hc[i][2] || 1; return 0; };
+  ST.memStage = memStage;
+  const walker = (o) => here(o) && !o.ill && memStage(o) < 2 && age(o) >= 16 && age(o) <= 85;
+  ST.crash = (p, drunk, o) => {
+    o = o || {};
+    const T = ST.T, C = ST.C, a = age(p), h = HH(p);
+    const hr = o.h != null ? o.h : drunk ? (ch(0.7) ? 23 : 21 + ri(3)) : ch(0.15) ? (21 + ri(8)) % 24 : 6 + ri(14);
+    const night = hr >= 21 || hr < 6, ice = C.m === 11 || C.m <= 1, teen = a < 20;
+    let sp = null;
+    if (o.at) sp = D.SPOTS.find((x) => x[1] === o.at);
+    if (!sp) {
+      const w = D.SPOTS.map((x) => { const f = x[2]; return (drunk ? f.drunk || 1 : 1) * (night ? f.night || 1 : 1) * (ice ? f.ice || 1 : 1) * (teen ? f.teen || 1 : 1) * (x[1] === 'main' && T.flags.stoplight ? 0.3 : 1); });
+      let r = rnd() * w.reduce((s, v) => s + v, 0); sp = D.SPOTS[D.SPOTS.length - 1];
+      for (let i = 0; i < w.length; i++) { r -= w[i]; if (r < 0) { sp = D.SPOTS[i]; break; } }
+    }
+    const main = sp[1] === 'main';
+    let other = null, pass = 0;
+    if (!o.fatal && ch(0.5)) {
+      // A passenger from the house, or someone on foot.
+      const ride = h && ch(0.5) ? h.m.map(P).filter((q) => q !== p && here(q) && memStage(q) < 2 && (age(q) >= 16 || (age(q) >= 6 && q.pa.indexOf(p.id) >= 0))) : [];
+      if (ride.length) { other = pick(ride); pass = 1; }
+      else for (let n = 0; n < 8 && !other; n++) { const q = P(T.live[ri(T.live.length)]); if (q !== p && walker(q)) other = q; }
+    }
+    const cz = [why(p, 'drinking'), main && T.council.last.stoplight != null && !T.flags.stoplight ? T.council.last.stoplight : -1].concat(o.c || []);
+    const e = ev('crash', [p.id].concat(other ? [other.id] : []), { m: other || o.fatal ? 4 : 3, c: cz, h: hr, x: { drunk: drunk ? 1 : 0, at: sp[1], pass: pass }, f: -3 });
+    const at = ST.spotAt(sp[1]);
+    if (o.fatal) { ST.die(p, 'a wreck ' + at, [e], hr); T.ei[e].x.died = 1; }
+    else if (other && ch(0.45)) { const fam0 = other.kids.concat(other.sp >= 0 ? [other.sp] : [], other.pa), d = ST.die(other, 'the wreck ' + at, [e], hr); T.ei[e].x.dead = other.id; if (drunk) { p.rep = clamp(p.rep - 50, -100, 100); p.why.guilt = d; const fam = fam0.map((id) => (id >= 0 ? P(id) : null)).filter((x) => x && here(x) && x !== p); fam.forEach((f) => { ST.bump(f, p, -80, -80); f.why['grudge' + p.id] = e; }); ST.todo(ST.C.day + 20, 'jail', { p: p.id, ev: e, mo: 18 + ri(30) }); } }
+    else if (ch(0.2) && !other) { ST.die(p, 'a wreck ' + at, [e], hr); T.ei[e].x.died = 1; }
+    // Only a wreck at Main and Church brings up the stoplight.
+    if (main && !T.flags.stoplight && !T.council.issues.some((i) => i.k === 'stoplight')) ST.raise('stoplight', e);
     return e;
   };
   function trouble(p, a) {
@@ -896,7 +933,7 @@
     const T = ST.T, C = ST.C;
     if (p.ill) {
       if (C.day >= p.ill.until) {
-        if (ch(0.16)) { ev('recovered', [p.id], { m: 2, c: [p.ill.ev], f: 3 }); p.ill = null; p.n[4] = 60; }
+        if (ch(0.16 * ST.WY(C.y).med)) { ev('recovered', [p.id], { m: 2, c: [p.ill.ev], f: 3 }); p.ill = null; p.n[4] = 60; }
         else ST.die(p, p.ill.k, [p.ill.ev]);
       }
       return;
@@ -906,7 +943,9 @@
     q *= (1 + p.drink * 0.5) * (doc ? 1 : 1.25) * (p.grief > 150 && a > 70 ? 2 : 1) * ST.X.risk(p);
     if (!ch(q / 52)) return;
     if (a > 45 && ch(0.5)) {
-      const k = pick(D.ILLS), e = ev('diagnosed', [p.id], { m: 2, x: { k: k }, f: -3 });
+      // A long illness follows a long condition (I28): a weak heart gives out, bad lungs get worse.
+      const fit = ST.X.hasCond(p, 'heart') ? ['a bad heart', 'heart'] : ST.X.hasCond(p, 'lungs') ? ['lung trouble', 'lungs'] : null, follows = fit && ch(0.7);
+      const k = follows ? fit[0] : pick(D.ILLS), e = ev('diagnosed', [p.id], { m: 2, c: follows ? condEv(p, [fit[1]]) : [], x: { k: k }, f: -3 });
       p.ill = { k: k, until: C.day + 60 + ri(260), ev: e };
       ST.rumor('health', [p.id], e, HH(p) ? HH(p).m.slice() : [p.id]);
       if (HH(p)) HH(p).sav -= 2500;
@@ -916,9 +955,19 @@
       ST.die(p, 'an accident at the mill', [e], 10 + ri(6));
       T.live.map(P).forEach((o) => { if (o.job && o.job.pl === T.millId) o.mv = clamp((o.mv || 0) - 20, -100, 100); });
       if (owner && here(owner)) { owner.rep = clamp(owner.rep - 12, -100, 100); p.kids.concat(p.wid0 != null ? [p.wid0] : []).map(P).forEach((f) => { if (f && here(f) && f !== owner) { ST.bump1(f, owner, -45, -50); f.why['grudge' + owner.id] = e; } }); }
-    } else if (a < 60 && ch(0.35) && !T.flags.stoplight) { if (ST.drives(p)) ST.crash(p, false); } // only those who passed the driving test
-    else ST.die(p, a < 50 ? pick(D.DEATHS_YOUNG) : pick(D.DEATHS_OLD), []);
+    } else if (a < 60 && ch(0.35)) { if (ST.drives(p)) ST.crash(p, false); } // only those who passed the driving test
+    else {
+      // A sudden death cites what was wrong with the heart, the lungs or the blood pressure (I28). A wreck on the road is
+      // a real wreck, at a real place (I3); someone who does not drive dies of something else.
+      let c = a < 50 ? pick(D.DEATHS_YOUNG) : pick(D.DEATHS_OLD);
+      const road = c === 'a car wreck on Route 9' ? 'route9' : c === 'a wreck on the county road' ? 'county' : '';
+      if (road && ST.drives(p)) { ST.crash(p, false, { at: road, fatal: 1 }); return; }
+      if (road) c = 'a sudden illness';
+      ST.die(p, c, []);
+    }
   }
+  // The events that started someone's conditions of these kinds, kept in hc[3] (old saves have none).
+  const condEv = (p, ks) => { const out = []; (p.hc || []).forEach((c) => { if (c[3] > 0 && ks.indexOf(c[0]) >= 0 && ST.T.ei[c[3]]) out.push(c[3]); }); return out; };
 
   // ---------- what a person wants and fears ----------
   function mind(p, a) {

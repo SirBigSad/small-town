@@ -95,7 +95,7 @@
 
   // ---------- Roger's face for a piece of news (E3) ----------
   const POSE = { death: 'sad', funeral: 'sad', killing: 'sad', crash: 'sad', millaccident: 'sad', fire: 'sad', diagnosed: 'sad', breakup: 'sad', divorce: 'sad', separated: 'sad', birth: 'cheer', expecting: 'cheer', title: 'cheer', homecoming: 'cheer',
-    wedding: 'blush', engaged: 'blush', dating: 'blush', stayed: 'blush', reunited: 'blush', vote: 'megaphone', seat: 'megaphone', mayor: 'megaphone', announce: 'megaphone', election: 'megaphone', budget: 'megaphone', cuts: 'megaphone' };
+    displaced: 'sad', rebuilt: 'cheer', wedding: 'blush', engaged: 'blush', dating: 'blush', stayed: 'blush', reunited: 'blush', vote: 'megaphone', seat: 'megaphone', mayor: 'megaphone', announce: 'megaphone', election: 'megaphone', budget: 'megaphone', cuts: 'megaphone' };
   W.poseFor = (e) => {
     if (!e) return 'talk';
     if (POSE[e.k]) return POSE[e.k];
@@ -712,11 +712,11 @@
   const nameAt = (id, e) => { const p = P(id); return p ? p.fn + ' ' + ST.lnAt(p, e.i) + (ST.sfx ? ST.sfx(p) : '') : 'Someone'; };
   // I41: every big story (m 3 and up) gets a headline of its own, set like a small paper's front page: present tense,
   // short, never just the first sentence again. Each returns '' when it lacks what it needs, and the first sentence stands.
-  const plOf = (e) => { const T = ST.T, l = e.p != null && e.p >= 0 ? T.L[e.p] : null, n = (e.x && (e.x.pn || e.x.name)) || (l ? ST.plName(l) : ''); return String(n || ''); };
+  const plOf = (e) => { const T = ST.T, l = e.p != null && e.p >= 0 ? T.L[e.p] : null, n = (e.x && (e.x.pn || e.x.name)) || (l ? ST.plName(l, e.d) : ''); return String(ST.eraName(n || '', e.d)); };
   const yrsW = (n) => (n === 1 ? 'a year' : n + ' years');
   const twn = () => ST.T.name.split(' ')[0];
   const score = (x) => x.us + '-' + x.them;
-  const crashAt = (x) => { const sp = x.at && ST.D.SPOTS ? ST.D.SPOTS.find((s) => s[1] === x.at) : null; return sp ? sp[0] : 'Main and Church'; };
+  const crashAt = (x) => ST.spotName(x && x.at);
   const kidsOf = (e) => e.w.slice(0, -1).map((id) => (P(id) ? P(id).fn : 'the children'));
   const HEADS = {
     arrest: (e, x, a) => a && a + ' arrested for theft',
@@ -727,7 +727,7 @@
     cleared: (e, x, a) => a && a + ' cleared, ' + (x.yrs >= 1 ? yrsW(x.yrs) + ' late' : 'at last'),
     closed: (e, x) => x.name && x.name + ' closes its doors' + (x.yrs >= 2 ? ' after ' + x.yrs + ' years' : ''),
     confess: (e, x, a) => a && a + ' owns up to the ' + ((ST.CASEWORD || {})[x.k] || 'crime'),
-    crash: (e, x, a, b) => (x.dead != null && P(x.dead) ? nameAt(x.dead, e) + ' killed in a wreck at ' + crashAt(x) : a && 'Wreck at ' + crashAt(x) + (x.drunk ? ': ' + a + ' was drunk' : b ? ': ' + a + ' hits ' + b : '')),
+    crash: (e, x, a, b) => (x.dead != null && P(x.dead) ? nameAt(x.dead, e) + ' killed in a wreck at ' + crashAt(x) : x.died && a ? a + ' killed in a wreck at ' + crashAt(x) : a && 'Wreck at ' + crashAt(x) + (x.drunk ? ': ' + a + ' was drunk' : b ? (x.pass ? ': ' + b + ' hurt riding with ' + a : ': ' + a + ' hits ' + b) : '')),
     cuts: (e, x) => x.role && 'Town lets its ' + x.role + ' go to balance the books',
     divorce: (e, x, a, b) => a && b && a + ' and ' + b + ' split' + (x.yrs > 0 ? ' after ' + yrsW(x.yrs) : ''),
     dollaropen: () => 'Dollar Barn comes to Main St',
@@ -868,7 +868,7 @@
   const DEADK = { death: 1, millaccident: 1, killing: 1 };
   W.touched = (e, now) => {
     const main = P(e.w[0]); if (!main) return [];
-    const out = [], seen = {}, dead = DEADK[e.k] ? main : e.k === 'crash' && e.x && e.x.dead != null ? P(e.x.dead) : null;
+    const out = [], seen = {}, dead = DEADK[e.k] ? main : e.k === 'crash' && e.x && e.x.dead != null ? P(e.x.dead) : e.k === 'crash' && e.x && e.x.died ? P(e.w[0]) : null;
     const add = (p, isMain) => {
       if (!p || seen[p.id]) return; seen[p.id] = 1;
       let rel = isMain ? '' : ST.relLabel(main, p); if (HIDEREL.test(rel) || rel === 'Knows' || rel === 'Friendly') rel = '';
@@ -894,7 +894,7 @@
     const T = ST.T, fx = W.effects(e).filter((x) => ST.visible(x, now) && !ST.dupe(x)).sort((a, b) => a.d - b.d || a.i - b.i);
     const lines = [], said = {}, say1 = (t) => { if (!said[t]) { said[t] = 1; lines.push(t); } };
     const nm = (p) => mk(p.id, first(p));
-    const ppl = W.touched(e, now).map((x) => x.p), dead = DEADK[e.k] || (e.k === 'crash' && e.x && e.x.dead != null);
+    const ppl = W.touched(e, now).map((x) => x.p), dead = DEADK[e.k] || (e.k === 'crash' && e.x && (e.x.dead != null || e.x.died));
     // Said once per person, and not when the event that says it is already in the list below.
     const inFx = (id) => id != null && fx.some((x) => x.i === id);
     ppl.forEach((p, n) => {
@@ -995,6 +995,16 @@
       if (!M || M === G || M.gone || M.holders.length !== 1 || M.holders[0] !== G.target) return;
       G.both = true; G.feud = true; M.gone = true;
     });
+    // Two who each hold something different against the other also share one card, told from the older grudge.
+    { const one = {};
+      list.forEach((G) => {
+        if (G.gone || G.both || G.holders.length !== 1 || G.target < 0) return;
+        const h = G.holders[0], pk = Math.min(h, G.target) + ':' + Math.max(h, G.target), M = one[pk];
+        if (!M) { one[pk] = G; return; }
+        if (M.holders[0] !== G.target) return;
+        const keep = (T.ei[M.ev] ? T.ei[M.ev].d : 0) <= (T.ei[G.ev] ? T.ei[G.ev].d : 0) ? M : G;
+        keep.both = true; keep.feud = true; (keep === M ? G : M).gone = true;
+      }); }
     for (let i = list.length - 1; i >= 0; i--) if (list[i].gone) list.splice(i, 1);
     const pairs = {}, held = {};
     // Any grudge card already about the same two people tells their story, whatever event it hangs on.
@@ -1124,6 +1134,9 @@
     if (item.kind === 'weddings') return { text: 'Wedding bells, more than once.', pose: 'blush' };
     if (item.kind === 'moves') return { text: 'People coming and going.', pose: 'talk' };
     if (item.kind === 'cases') return { text: 'Busy times for the police.', pose: 'squint' };
+    // A family burned out, or back home again (S0): Roger knows which.
+    if (item.kind === 'one' && item.e.k === 'displaced') return { text: item.e.x && item.e.x.re ? 'No house to go home to, for now.' : 'They lost the house for good.', pose: 'sad' };
+    if (item.kind === 'one' && item.e.k === 'rebuilt') return { text: 'Home again, and it smells like new paint.', pose: 'cheer' };
     if (item.kind === 'small') { const l = SMALLSAY; return { text: l[Math.floor(ST.hash(item.e.i, k || 0, 37) * l.length) % l.length], pose: 'talk' }; }
     const l = CSAY[item.pose] || CSAY.talk;
     return { text: l[Math.floor(ST.hash(item.e.i, k || 0, 31) * l.length) % l.length], pose: item.pose };

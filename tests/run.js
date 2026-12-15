@@ -25,7 +25,8 @@ console.log('hobby people', live.filter((p) => p.hb && Object.keys(p.hb).length)
 {
   const dec = {}; T.E.forEach((e) => { if (['birth', 'death', 'wedding', 'divorce'].indexOf(e.k) < 0) return; const d = Math.floor(ST.year(e.d) / 10) * 10; (dec[d] = dec[d] || { birth: 0, death: 0, wedding: 0, divorce: 0 })[e.k]++; });
   console.log('per decade (births/deaths/weddings/divorces)', Object.keys(dec).sort().map((d) => d + 's:' + dec[d].birth + '/' + dec[d].death + '/' + dec[d].wedding + '/' + dec[d].divorce).join(' '));
-  const rec = T.E.filter((e) => e.k === 'recession').map((e) => { const y = ST.year(e.d); return y + (ST.WY ? ' (world ' + ST.WY(y).econ + ')' : ''); });
+  const recE = T.E.filter((e) => e.k === 'recession'), rec = recE.map((e) => { const y = ST.year(e.d); return y + (ST.WY ? ' (world ' + ST.WY(y).econ + ')' : ''); });
+  if (ST.WY && recE.length) console.log('recessions in or next to a bad year for the country', recE.filter((e) => { const y = ST.year(e.d); return [y - 1, y, y + 1].some((x) => ST.WY(x).econ < 0); }).length + ' of ' + recE.length);
   const hh = T.H.filter((h) => !h.gone && h.m.length), sav = hh.map((h) => h.sav).sort((a, b) => a - b);
   console.log('drinkers living', live.filter((p) => p.drink >= 2).length, '| recessions', rec.length ? rec.join(', ') : 'none', '| households in the red', hh.filter((h) => h.sav < 0).length + ' of ' + hh.length + ' (' + Math.round(hh.filter((h) => h.sav < 0).length / hh.length * 100) + '%)', '| median savings', Math.round(sav[sav.length >> 1]));
 }

@@ -275,6 +275,8 @@
     const trouble = (p) => ST.moodOf(p).score < 45 || p.drink >= 2 || Object.keys(p.r).some((k) => p.r[k][4]);
     T.L.forEach((l) => {
       const ids = snap.at[l.i] || [], closed = l.biz && l.biz.closed, civic = l.biz && l.biz.pub;
+      // A house lost to fire or a storm stands as a burned shell until it is fixed or cleared (I35).
+      if (l.k === 'lot' && l.ruin && l.ruin.d <= now.day) { g += '<g class="ruin"><rect x="' + l.x + '" y="' + l.y + '" width="' + l.w + '" height="' + l.h + '" rx="8"/><text x="' + (l.x + 5) + '" y="' + (l.y + 11) + '">' + (l.ruin.h ? 'being fixed' : T.ei[l.ruin.ev] && T.ei[l.ruin.ev].k === 'tornado' ? 'storm wreck' : 'burned out') + '</text></g>'; return; }
       if (l.k === 'lot') { g += '<rect x="' + l.x + '" y="' + l.y + '" width="' + l.w + '" height="' + l.h + '" rx="8" fill="none" stroke="var(--ring)" stroke-dasharray="3 4"/>'; return; }
       let fill = 'var(--chip)', stroke = 'var(--chipb)', dash = '', op = 1;
       if (l.k === 'home') { if (!l.hh.length) { fill = 'none'; dash = '4 3'; op = l.ab ? 0.5 : 0.9; } }

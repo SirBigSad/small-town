@@ -1154,6 +1154,8 @@ button.kv { width: 100%; } button.kv > span:first-child::after { content: " ›"
 .mapwrap .mhit { font: 700 10px var(--f-ui); fill: var(--on-frog); }
 @keyframes maping { 50% { stroke-opacity: .35; } }
 .mapwrap .cnt { font: 700 11px var(--f-ui); fill: var(--ink); }
+.mapwrap .ruin rect { fill: rgba(40, 24, 18, .55); stroke: rgba(242, 166, 90, .45); stroke-width: 1.3; stroke-dasharray: 2 3; }
+.mapwrap .ruin text { fill: rgba(242, 166, 90, .8); font-size: 7.5px; }
 .maptop { position: absolute !important; left: 0; right: 0; top: 0; padding: calc(var(--safe-t) + 12px) var(--side) 28px; display: flex; flex-direction: column; gap: 10px;
   background: linear-gradient(var(--bg) calc(100% - 20px), rgba(5, 11, 8, 0)); pointer-events: none; z-index: 2; }
 .maptop .fchip:not(.on), .maptop .scrub { background: #0c1d15; }

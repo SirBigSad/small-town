@@ -185,8 +185,9 @@
     for (let i = 0; i < T.L.length; i++) { const l = T.L[i]; if ((l.k === 'apts' || l.k === 'trailer') && l.hh.length < l.cap) c.push(l); }
     return c.length ? pick(c) : null;
   };
-  ST.emptyLot = (zone) => { const T = ST.T, c = T.L.filter((l) => l.k === 'lot' && l.z === zone); return c.length ? pick(c) : null; };
-  ST.buildHome = (h, lot) => { ST.placesChanged(); lot.k = 'home'; lot.b = ST.C.day; lot.hh = []; lot.was = []; lot.ab = 0; ST.settle(h, lot); h.own = 1; lot.own = h.i; };
+  // A lot kept for a family rebuilding after a fire or a storm (l.ruin.h) is not for sale.
+  ST.emptyLot = (zone) => { const T = ST.T, c = T.L.filter((l) => l.k === 'lot' && l.z === zone && !(l.ruin && l.ruin.h)); return c.length ? pick(c) : null; };
+  ST.buildHome = (h, lot) => { ST.placesChanged(); delete lot.ruin; lot.k = 'home'; lot.b = ST.C.day; lot.hh = []; lot.was = []; lot.ab = 0; ST.settle(h, lot); h.own = 1; lot.own = h.i; };
 
   // ---- places and the map
   function lots() {
@@ -238,17 +239,20 @@
   ST.rolesOpen = (pl) => {
     // Which roles this employer still needs filled.
     const def = pl.biz.pub ? D.PUB[pl.k].roles : D.BIZ[pl.k].roles, T = ST.T, have = {};
-    pl.biz.staff.forEach((id) => { const r = T.P[id].job.role; have[r] = (have[r] || 0) + 1; });
+    // A job title the years have not invented yet goes by the older word (I36): a barista was counter help before 1995.
+    // Both words count as the same job, so the shop never hires past its size when the word changes.
+    const y = ST.C ? ST.C.y : 2000, as = (r) => { for (const k in D.ROLEFROM) if (D.ROLEFROM[k][1] === r && def.indexOf(k) >= 0) return k; return r; };
+    pl.biz.staff.forEach((id) => { const r = as(T.P[id].job.role); have[r] = (have[r] || 0) + 1; });
     const out = [];
     // Past the end of the list, extra jobs repeat the ordinary ones, never the one at the top: a station has one chief.
-    for (let i = 0; i < pl.biz.cap; i++) { const r = i < def.length || def.length < 2 ? def[i % def.length] : def[1 + (i - 1) % (def.length - 1)]; if (have[r] > 0) have[r]--; else out.push(r); }
+    for (let i = 0; i < pl.biz.cap; i++) { const r = i < def.length || def.length < 2 ? def[i % def.length] : def[1 + (i - 1) % (def.length - 1)]; if (have[r] > 0) have[r]--; else out.push(D.ROLEFROM[r] && y < D.ROLEFROM[r][0] ? D.ROLEFROM[r][1] : r); }
     return out;
   };
 
   // ---- founding the town
   // The simulation's version. Raise it whenever a change makes the same seed give a different town:
   // Rewind can then rebuild a town from its seed only if it was founded with the same version.
-  ST.SIM = 3;
+  ST.SIM = 4;
   // The simulation files after sim4.js. Each one marks itself loaded on its last line; a town is never founded or opened
   // without all of them, because a missing file would quietly give a different town. Each stage adds its own file here.
   ST.SIMFILES = ['sim5'];

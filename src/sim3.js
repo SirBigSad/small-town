@@ -72,24 +72,57 @@
   }
   // A building is lost, to fire or wind.
   function ruin(l, e, what, deadly) {
-    const T = ST.T;
+    const T = ST.T, C = ST.C;
     if (l.k === 'home') {
+      // A burned or flattened house stands empty (I35). The family stays with their closest kin in town, else in an
+      // empty house, else at the motel, while the house is fixed: owners with the money (insured, or saved enough)
+      // rebuild in four to eight months. The rest find another place and the lot is sold.
+      const back = [];
       l.hh.slice().map((id) => T.H[id]).forEach((h) => {
         h.sav -= 9000; h.m.map(P).forEach((p) => ST.mem(p, e, -3));
         if (deadly && ch(0.15)) { const v = P(pick(h.m)); ST.die(v, what === 'fire' ? 'the fire' : 'the tornado', [e]); if (!h.m.length) return; }
         if (h.gone) return;
-        if (h.sav > -4000) return; // insured or saved enough: they rebuild
+        const head = ST.adults(h)[0] || P(h.m[0]), rebuild = h.own && h.sav > -4000;
+        const kin = adultsHere().filter((o) => o.hh !== h.i && HH(o) && HH(o).pl >= 0 && HH(o).pl !== l.i && ['parent', 'child', 'sibling'].indexOf(ST.kin(head, o)) >= 0).sort((a, b) => (ST.kin(head, a) === 'parent' ? 0 : 1) - (ST.kin(head, b) === 'parent' ? 0 : 1) || a.id - b.id)[0];
         const home = T.L.find((x) => x.k === 'home' && !x.hh.length && !x.ab && !x.hold && x !== l) || ST.vacantHome();
-        const kin = adultsHere().filter((o) => o.hh !== h.i && ['parent', 'child', 'sibling'].indexOf(ST.kin(P(h.m[0]), o)) >= 0)[0];
-        if (home && home !== l) { h.own = 0; ST.settle(h, home); }
-        else if (kin) { const kh = HH(kin); h.m.slice().map(P).forEach((p) => ST.joinHH(p, kh)); kh.ten += 15; }
-        else ST.leaveHH(h, 'after losing the house', [e]);
+        const motel = rebuild ? T.L.find((x) => x.k === 'motel' && x.biz && !x.biz.closed) : null;
+        let where = '', d, stay = null;
+        // Staying with kin, they live in the kin's household for now; who they are, their savings and their pets are
+        // kept with the plan to move back, and they leave together when the house is fixed.
+        if (rebuild && kin) { const kh = HH(kin); stay = { m: h.m.slice(), kh: kh.i, sav: Math.max(0, h.sav), pets: h.pets.map((x) => x.n) }; kh.pets = kh.pets.concat(h.pets); h.pets = []; h.m.slice().map(P).forEach((p) => ST.joinHH(p, kh)); kh.ten += 10; where = 'kin'; }
+        else if (rebuild && home && home !== l) { ST.settle(h, home); where = 'house'; }
+        else if (rebuild && motel) { ST.settle(h, motel); where = 'motel'; }
+        else if (home && home !== l) { h.own = 0; ST.settle(h, home); where = 'moved'; }
+        else if (kin) { const kh = HH(kin); h.m.slice().map(P).forEach((p) => ST.joinHH(p, kh)); kh.ten += 15; where = 'joined'; }
+        else { ST.leaveHH(h, 'after losing the house', [e]); return; }
+        d = ev('displaced', [head.id].concat(kin && (where === 'kin' || where === 'joined') ? [kin.id] : []), { m: 2, c: [e], p: where === 'kin' || where === 'joined' ? HH(kin).pl : where === 'motel' ? motel.i : home ? home.i : -1, x: { k: where, w: what, re: where === 'kin' || where === 'house' || where === 'motel' ? 1 : 0 }, f: -2 });
+        if (stay) { back.push(h.i); ST.todo(C.day + 120 + ri(121), 'rebuild', Object.assign({ h: h.i, l: l.i, ev: d }, stay)); }
+        else if (where === 'house' || where === 'motel') { h.tmp = 1; h.own = 0; back.push(h.i); ST.todo(C.day + 120 + ri(121), 'rebuild', { h: h.i, l: l.i, ev: d }); }
       });
-      if (!l.hh.length) { l.k = 'lot'; l.own = -1; l.b = 0; l.was = []; l.v = 0; ST.placesChanged(); }
+      if (!l.hh.length) { l.k = 'lot'; l.own = -1; l.b = 0; l.v = 0; delete l.sale; delete l.sold; l.ruin = { d: C.day, ev: e }; if (back.length) l.ruin.h = back; ST.placesChanged(); }
     } else if (l.biz) {
       l.biz.cash -= 18000;
       if (l.biz.cash < -6000) ST.closeBiz(l, [e], what);
     }
+  }
+  // The house is fixed: the family moves back in. If they are gone or broke up meanwhile, the lot goes up for sale.
+  function rebuild(t) {
+    const T = ST.T, h = T.H[t.h], l = T.L[t.l];
+    if (!l || l.k !== 'lot' || !l.ruin) return;
+    const left = (l.ruin.h || []).filter((i) => i !== t.h); if (left.length) l.ruin.h = left; else delete l.ruin.h;
+    let nh = h;
+    if (t.m) {
+      // Back out of the kin's house: the ones still living there, with their savings and pets.
+      const kh = T.H[t.kh], who = t.m.map(P).filter((p) => here(p) && p.hh === t.kh);
+      if (!who.length || !who.some((p) => age(p) >= 18)) return;
+      nh = ST.mkHH(who);
+      if (kh && !kh.gone) { const take = Math.max(0, Math.min(t.sav, kh.sav)); kh.sav -= take; nh.sav += take; const mine = kh.pets.filter((x) => t.pets.indexOf(x.n) >= 0); kh.pets = kh.pets.filter((x) => mine.indexOf(x) < 0); nh.pets = nh.pets.concat(mine); }
+    } else if (!h || h.gone || !h.m.some((id) => here(P(id))) || !h.tmp) { if (h) delete h.tmp; return; }
+    else delete h.tmp;
+    const was = l.was || []; ST.buildHome(nh, l); l.was = was; delete l.ruin;
+    const head = ST.adults(nh)[0] || P(nh.m[0]), h2 = nh;
+    ev('rebuilt', [head.id], { m: 2, c: [t.ev], p: l.i, f: 2 });
+    h2.m.map(P).forEach((p) => { p.n[2] = Math.min(100, p.n[2] + 15); });
   }
   function fire() {
     const T = ST.T;
@@ -134,7 +167,11 @@
   function econ() {
     const T = ST.T, C = ST.C, E = T.econ;
     if (E.rec) { if (C.day >= E.until) { ev('recovery', [], { m: 3, c: [E.rec] }); E.rec = 0; } }
-    else if (ch(1 / 115) && C.y > T.founded + 4) { E.rec = ev('recession', [], { m: 4 }); E.until = C.day + 380 + ri(560); E.depth = 0.7 + rnd() * 0.14; }
+    // Hard times follow the country's years (R67): in a year like 1980 about one month in 32, in a good year one in 320,
+    // in an ordinary one one in 400. About as many as before (five in sixty years), and four in five start in or next to
+    // a bad year for the country. (The plan's 3x and 0.5x on the old one in 115 gave a third more of them, with only
+    // three in five near a bad year; tuned for PLAN 1.9's two thirds and the savings range.)
+    else if (ch((1 / 160) * (ST.WY(C.y).econ < 0 ? 1 - 4 * ST.WY(C.y).econ : ST.WY(C.y).econ > 0 ? 1 - ST.WY(C.y).econ : 0.4)) && C.y > T.founded + 4) { E.rec = ev('recession', [], { m: 4 }); E.until = C.day + 380 + ri(560); E.depth = 0.7 + rnd() * 0.14; }
     E.x = clamp(E.x + ((E.rec ? E.depth : 1.02) - E.x) * 0.16 + (rnd() - 0.5) * 0.03, 0.6, 1.15);
   }
   // What is hurting a business right now. The resolution against the bypass is not the bypass, a permit is not a store,
@@ -537,14 +574,14 @@
     const T = ST.T, C = ST.C, grads = C.students.map(P).filter((p) => age(p) >= 17.55);
     if (!grads.length) return;
     const val = grads.slice().sort((a, b) => (b.gp || 0) - (a.gp || 0) || b.t[TR.wit] - a.t[TR.wit])[0];
-    const e = ev('graduated', grads.slice(0, 10).map((p) => p.id), { m: 2, p: find('school').i, h: 18, x: { n: grads.length, val: val.id }, f: 2 });
+    const e = ev('graduated', grads.slice(0, 10).map((p) => p.id), { m: 2, p: find('school').i, h: 14, x: { n: grads.length, val: val.id }, f: 2 });
     const idle = adultsHere().filter((p) => p.st === 'jobless').length;
     let away = 0;
     grads.forEach((p) => {
       const h = HH(p); p.edu = 1; p.st = 'jobless'; p.jl = C.day;
       const famBiz = p.pa.map((id) => (id >= 0 ? P(id) : null)).some((x) => x && x.job && x.job.role === 'owner');
       if ((p.gp != null ? p.gp > 2.85 : p.t[TR.wit] > 60) && ch(0.6 - (h && h.sav < 0 ? 0.25 : 0))) { ST.leave1(p, 'college', [e], 1, 1380 + ri(60)); away++; }
-      else if (ch(0.07)) { ST.leave1(p, 'enlisted', [e], 1, 1460 + ri(700)); away++; }
+      else if (ch(0.04 + 0.03 * ST.WY(C.y).war + 0.02 * ST.WY(C.y).draft)) { ST.leave1(p, 'enlisted', [e], 1, 1460 + ri(700)); away++; }
       else if (!famBiz && (p.t[TR.amb] > 70 ? ch(0.4) : idle > 12 ? ch(0.3) : ch(0.08))) { ST.leave1(p, 'the city', [e], 1); away++; }
     });
     T.ei[e].x.away = away;
@@ -620,7 +657,7 @@
   }
   function calendar() {
     const T = ST.T, C = ST.C;
-    if (C.m === 5 && C.d === 3) graduation();
+    if (C.m === 5 && C.dow === 6 && C.d <= 7) graduation(); // the first Saturday in June (I20)
     if (C.m === 8 && C.d === 1) { const s = find('school'); if (s && !T.flags.schoolClosed) s.biz.cap = clamp(Math.ceil(C.students.length / 20) + 3 - ((T.bud && T.bud.cl) || []).filter((k) => k === 'school').length, 3, 10); }
     if ((C.m === 8 || C.m === 9) && C.dow === 5 && C.d > 3) game();
     if (C.m === 10 && C.dow === 5 && C.d <= 7) seasonEnd();
@@ -629,8 +666,10 @@
     if (C.dow === 1 && C.d <= 7) meeting();
     if (C.y % 2 === 0) { if (C.m === 8 && C.d === 2) announce(); if (C.m === 10 && C.dow === 2 && C.d >= 2 && C.d <= 8) election(); }
     if (C.m === 6 && C.d === 4) {
-      const old = T.live.map(P).sort((a, b) => a.b - b.b)[0];
-      ev('parade', old ? [old.id] : [], { m: 1, h: 10, x: { a: old ? Math.floor(age(old)) : 0 } });
+      // Led by the oldest who is up to it (I20): not sick, not lost in their memory, not in a low stretch. Else the mayor.
+      let old = T.live.map(P).filter((p) => !p.ill && !p.low && ST.memStage(p) < 2).sort((a, b) => a.b - b.b)[0], mayor = 0;
+      if (!old && T.council.mayor >= 0 && here(P(T.council.mayor))) { old = P(T.council.mayor); mayor = 1; }
+      ev('parade', old ? [old.id] : [], { m: 1, h: 10, x: { a: old ? Math.floor(age(old)) : 0, mayor: mayor } });
       T.live.forEach((id) => { const p = P(id); p.n[2] = Math.min(100, p.n[2] + 8); });
     }
     if (C.m === 7 && C.dow === 6 && C.d >= 8 && C.d <= 14) {
@@ -657,7 +696,7 @@
     if (needs.length && vac > 0 && ch(0.3)) { const k = needs[ri(needs.length)]; ST.arrive(T.need[k], T.L[+k]); }
     else if (vac > 0 && ((open - idle >= 2 && ch(0.3 * T.econ.x)) || (T.live.length < 150 && ch(0.3)) || (vac > 3 && ch(0.1 * T.econ.x)) || ch(0.015))) ST.arrive();
     if (ch(1 / 75)) fire();
-    if (!T.flags.stoplight && ch(0.004)) { const a = adultsHere().filter(ST.drives); if (a.length) ST.crash(pick(a), false); }
+    if (ch(0.004)) { const a = adultsHere().filter(ST.drives); if (a.length) ST.crash(pick(a), false); }
     T.R.forEach((r) => { if (!r.dead && C.day - r.born > 520) r.dead = 1; });
     T.hang = T.L.filter((l) => ['diner', 'bar', 'church', 'park', 'grocery', 'alley', 'cafe', 'pizza', 'salon', 'library'].indexOf(l.k) >= 0 && !(l.biz && l.biz.closed)).map((l) => l.i);
     // forget the small stuff
@@ -675,6 +714,7 @@
     T.P.forEach(ST.awayYear);
     // Empty houses go to seed.
     T.L.forEach((l) => {
+      if (l.ruin && !l.ruin.h && C.day - l.ruin.d > 730) delete l.ruin; // the burned shell is cleared away after two years
       if (l.k !== 'home' || l.hh.length) return;
       if (!l.ab && l.v && C.day - l.v > 2600) { l.ab = C.day; }
       else if (l.ab && C.day - l.ab > 2200) { l.k = 'lot'; l.ab = 0; l.own = -1; l.b = 0; l.was = []; l.v = 0; ST.placesChanged(); }
@@ -732,6 +772,7 @@
     due.forEach((t) => {
       if (t.k === 'funeral') ST.funeral(t);
       else if (t.k === 'wedding') ST.wedding(t);
+      else if (t.k === 'rebuild') rebuild(t);
       else if (t.k === 'back') backFrom(t);
       else if (t.k === 'jail') ST.jail(t);
       else if (t.k === 'release') ST.release(t);
@@ -778,11 +819,11 @@
   const KID = [['{0} lost a tooth and is charging a nickel to see it.', 0, 11, { min: 5, max: 9 }], ['{0} learned to ride a bike on Maple St.', 3, 9, { min: 4, max: 8 }], ['{0} brought home a stray kitten and a speech about it.', 0, 11], ['{0} won the school spelling bee.', 8, 4, { term: 1, min: 7 }], ['{0} got sent home for fighting at recess.', 8, 4, { term: 1, min: 6, h: 11 }], ['{0} caught a catfish in the creek.', 4, 8, { min: 5 }], ['{0} sold lemonade on Main St.', 5, 7, { min: 5 }], ['{0} fell out of the big oak at the park and came home with a cast.', 4, 9, { min: 5 }], ['{0} asked the pastor a question {he} couldn’t answer.', 0, 11, { dow: [0], h: 12, min: 5 }], ['{0} ran away from home and got as far as the park.', 3, 9], ['{0} built a snow fort and declared it a country.', 11, 1], ['{0} got a tongue stuck to the flagpole. Briefly.', 0, 1, SCH], ['{0} mailed a letter to Santa without a stamp. It got there.', 11, 11, { d1: 22 }], ['{0} wore the Halloween costume to school a week early.', 9, 9, { term: 1, min: 5, d0: 18, d1: 27 }], ['{0} brought a frog to show and tell. It got loose.', 3, 5, { term: 1, min: 5, max: 8 }], ['{0} read every book on the bottom shelf at the library.', 0, 11, { min: 6 }], ['{0} taught the dog to shake and will show anyone who asks.', 0, 11], ['{0} gave a report on the mill and got an A.', 8, 4, { term: 1, min: 8 }], ['{0} got lost at the county fair for ten whole minutes.', 7, 7], ['{0} set up a stand selling rocks. Business is slow.', 4, 8, { min: 5 }]];
   const TEEN = [['{0} was caught skipping school down by the creek.', 8, 4, { term: 1, h: 11 }], ['{0} mowed lawns all week to buy a guitar.', 4, 8], ['{0} stayed out past curfew and came home to the porch light on.', 0, 11, { h: 23 }], ['{0} was seen learning to drive in the church parking lot.', 0, 11, { min: 15, dow: [0, 6] }], ['{0} got asked to the dance and said yes.', 8, 4, { min: 14 }], ['{0} painted a bedroom black without asking.', 0, 11], ['{0} shoveled half the walks on Elm St for five dollars each.', 11, 1], ['{0} got a first paycheck and spent it by Sunday.', 5, 7, { min: 15 }], ['{0} started a band in the garage. The neighbors have been patient.', 0, 11, { h: 19 }], ['{0} drove out to the county line just to see what it felt like.', 0, 11, { min: 16 }], ['{0} was dared to jump off the creek bridge and did.', 5, 7], ['{0} dyed the bathroom sink blue by accident.', 0, 11], ['{0} sat on the water tower road with the radio on until late.', 3, 9, { min: 16, h: 23 }]];
   const PALS = [['{0} and {1} sat on the porch until dark.', 4, 9, { h: 21 }], ['{0} helped {1} put up a storm door.', 8, 10], ['{0} brought {1} a pie for no reason.', 0, 11], ['{0} and {1} went fishing and caught nothing.', 3, 9], ['{0} lent {1} the good ladder.', 2, 10], ['{0} and {1} played cards until midnight.', 0, 11, { h: 23, dow: [5, 6] }], ['{0} pulled {1}’s truck out of the ditch on the county road.', 11, 11], ['{0} and {1} split a cord of firewood between them.', 9, 11], ['{0} and {1} sat out on the ice all day for two perch.', 0, 1, { h: 17, dow: [0, 6] }], ['{0} and {1} canned tomatoes all afternoon.', 7, 8, { h: 17 }], ['{0} and {1} watched the game on the good TV.', 8, 11, { dow: [0, 1, 4] }], ['{0} and {1} drove to Milford for a part and stayed for lunch.', 0, 11], ['{0} left a sack of zucchini on {1}’s porch and ran.', 6, 7], ['{0} shoveled {1}’s walk before anyone was up.', 0, 1, { h: 6 }], ['{0} gave {1} a jump in the grocery parking lot.', 0, 11], ['{0} and {1} argued about the best way to smoke a brisket and settled nothing.', 4, 8], ['{0} taught {1}’s oldest to drive stick.', 3, 9, { kid: 15 }], ['{0} and {1} talked over the fence for an hour with the mower still running.', 4, 8]];
-  const SOLO = [['{0} finally fixed the porch step.', 3, 9], ['{0} burned the Sunday roast and ordered pizza.', 0, 11, { dow: [0], h: 14 }], ['{0}’s truck wouldn’t start. Again.', 10, 11], ['{0} won $40 on a scratch ticket and told everyone.', 0, 11], ['{0} found a twenty in an old coat.', 9, 11], ['{0} hung the Christmas lights before Thanksgiving. People have opinions.', 10, 10, { d1: 22 }], ['{0} planted tomatoes too early.', 3, 3], ['{0} picked the first tomato of the year and showed it around.', 6, 6], ['{0} repainted the mailbox.', 4, 8], ['{0} stood at the creek a long while.', 0, 11], ['{0} backed into the mailbox and blamed the mailbox.', 0, 11], ['{0} got a letter and read it three times on the porch.', 0, 11, { dow: [1, 2, 3, 4, 5, 6] }], ['{0} locked the keys in the truck with it running.', 0, 11], ['{0} fed a stray dog and now has a dog.', 0, 11], ['{0} took the long way home, past the old house.', 0, 11], ['{0} cleaned out the garage and found the good hammer.', 3, 9], ['{0} tried the new place in Milford and won’t be going back.', 0, 11], ['{0} mowed at seven on a Sunday morning. It was noticed.', 4, 8, { dow: [0], h: 7 }], ['{0} raked the whole yard and then the wind came up.', 9, 10], ['{0} sat in the truck in the driveway until the song finished.', 0, 11], ['{0} waved at a stranger’s car out of habit.', 0, 11], ['{0} bought the last snow shovel at the hardware store.', 11, 1, { dow: [1, 2, 3, 4, 5, 6] }], ['{0} left the porch light on all night for nobody in particular.', 0, 11, { h: 23 }], ['{0} went through the old photo albums.', 0, 11], ['{0} put too much salt on the front steps.', 0, 1], ['{0} drove out to look at the Christmas lights on Maple St.', 11, 11, { h: 20, min: 16 }], ['{0} wrote a letter to the paper about the potholes.', 1, 3], ['{0} gave up on the crossword and blamed the crossword.', 0, 11], ['{0} paid for the coffee of whoever was next in line.', 0, 11, { h: 8 }], ['{0} went to bed at eight and felt no shame.', 0, 11, { h: 20 }], ['{0} spent the afternoon looking for reading glasses that were on the whole time.', 0, 11, { h: 16 }]];
+  const SOLO = [['{0} finally fixed the porch step.', 3, 9], ['{0} burned the Sunday roast and ordered pizza.', 0, 11, { dow: [0], h: 14 }], ['{0}’s truck wouldn’t start. Again.', 10, 11], ['{0} won {$40} on a scratch ticket and told everyone.', 0, 11, { lot: 1 }], ['{0} found a twenty in an old coat.', 9, 11], ['{0} hung the Christmas lights before Thanksgiving. People have opinions.', 10, 10, { d1: 22 }], ['{0} planted tomatoes too early.', 3, 3], ['{0} picked the first tomato of the year and showed it around.', 6, 6], ['{0} repainted the mailbox.', 4, 8], ['{0} stood at the creek a long while.', 0, 11], ['{0} backed into the mailbox and blamed the mailbox.', 0, 11], ['{0} got a letter and read it three times on the porch.', 0, 11, { dow: [1, 2, 3, 4, 5, 6] }], ['{0} locked the keys in the truck with it running.', 0, 11], ['{0} fed a stray dog and now has a dog.', 0, 11], ['{0} took the long way home, past the old house.', 0, 11], ['{0} cleaned out the garage and found the good hammer.', 3, 9], ['{0} tried the new place in Milford and won’t be going back.', 0, 11], ['{0} mowed at seven on a Sunday morning. It was noticed.', 4, 8, { dow: [0], h: 7 }], ['{0} raked the whole yard and then the wind came up.', 9, 10], ['{0} sat in the truck in the driveway until the song finished.', 0, 11], ['{0} waved at a stranger’s car out of habit.', 0, 11], ['{0} bought the last snow shovel at the hardware store.', 11, 1, { dow: [1, 2, 3, 4, 5, 6] }], ['{0} left the porch light on all night for nobody in particular.', 0, 11, { h: 23 }], ['{0} went through the old photo albums.', 0, 11], ['{0} put too much salt on the front steps.', 0, 1], ['{0} drove out to look at the Christmas lights on Maple St.', 11, 11, { h: 20, min: 16 }], ['{0} wrote a letter to the paper about the potholes.', 1, 3], ['{0} gave up on the crossword and blamed the crossword.', 0, 11], ['{0} paid for the coffee of whoever was next in line.', 0, 11, { h: 8 }], ['{0} went to bed at eight and felt no shame.', 0, 11, { h: 20 }], ['{0} spent the afternoon looking for reading glasses that were on the whole time.', 0, 11, { h: 16 }]];
   // A line that fits the month, the day and the person, and hasn't been used in the last couple of weeks. Returns [text, hour].
   const when = (w, p, q) => {
     const C = ST.C, a = p ? age(p) : 30, term = C.dow >= 1 && C.dow <= 5 && !(C.m >= 5 && C.m <= 7) && !(C.m === 11 && C.d > 21) && !ST.T.flags.schoolClosed;
-    return !w || ((!w.dow || w.dow.indexOf(C.dow) >= 0) && (!w.term || term) && (w.min == null || a >= w.min) && (w.max == null || a < w.max + 1) && (w.d0 == null || C.d >= w.d0) && (w.d1 == null || C.d <= w.d1) && (!w.kid || (q && q.kids.some((k) => here(P(k)) && age(P(k)) >= w.kid && age(P(k)) < 30))));
+    return !w || ((!w.dow || w.dow.indexOf(C.dow) >= 0) && (!w.term || term) && (w.min == null || a >= w.min) && (w.max == null || a < w.max + 1) && (w.d0 == null || C.d >= w.d0) && (w.d1 == null || C.d <= w.d1) && (!w.kid || (q && q.kids.some((k) => here(P(k)) && age(P(k)) >= w.kid && age(P(k)) < 30))) && (!w.lot || ST.WY(C.y).lottery >= 1));
   };
   const fits = (list, m, p, q) => {
     const T = ST.T, day = ST.C.day;
@@ -803,6 +844,7 @@
       const h = w.length ? HH(P(w[0])) : null, has = (k) => h && h.pets.some((x) => x.k === k);
       const name = () => { const used = T.H.reduce((a, x) => a.concat(x.gone ? [] : x.pets.map((y) => y.n)), []), free = D.PETS.filter((n) => used.indexOf(n) < 0); return pick(free.length ? free : D.PETS); };
       let pet = null;
+      t = t.replace('{$40}', ST.cash(40, ST.C.day)); // that year's dollars (I36)
       if (t.indexOf('fed a stray dog') >= 0) { if (!h || has('dog')) return -1; const n = name(); pet = { n: n, k: 'dog', b: ST.C.day - 300 - ri(900), w: 'stray', by: w[0], g: ST.C.day }; h.pets.unshift(pet); t = '{0} fed a stray dog and now has a dog named ' + n + '.'; }
       else if (t.indexOf('stray kitten') >= 0) { if (!h || has('cat')) return -1; const n = name(); pet = { n: n, k: 'cat', b: ST.C.day - 60, w: 'stray', by: w[0], g: ST.C.day }; h.pets.push(pet); t = '{0} brought home a stray kitten and a speech about it. The kitten is called ' + n + ' now.'; }
       else if (t.indexOf('taught the dog') >= 0) { if (!has('dog')) return -1; t = '{0} taught ' + h.pets.find((x) => x.k === 'dog').n + ' to shake and will show anyone who asks.'; }

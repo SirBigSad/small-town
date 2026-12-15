@@ -37,8 +37,23 @@ const EXPECT = [];
 // only inside these runs and cleared after.
 const FORCE = [];
 
+// S0-C (build 15): wrecks at real places, deaths at hours that fit, causes for sudden deaths, the first Saturday in
+// June, town hall weddings, families burned out.
+const SUDDENC = { 'a heart attack': 1, 'a stroke': 1, 'heart failure': 1 };
+EXPECT.push(
+  ['S0', 'crash', 20, 0, 'wrecks in the 3 towns\' history'],
+  ['S0', 'displaced', 1, 0, 'a family burned or blown out of its house'],
+  ['S0', (T, w) => { if (w !== 'hist') return null; const s = {}; T.E.forEach((e) => { if (e.k === 'crash' && e.x && e.x.at) s[e.x.at] = 1; }); return Object.keys(s).length >= 3 ? null : 'wrecks at only ' + Object.keys(s).length + ' different spots'; }, 'at least 3 wreck spots per town'],
+  ['S0', (T) => { const e = T.E.find((x) => x.k === 'death' && x.x && x.x.c === 'in their sleep' && x.h >= 6); return e ? 'died in their sleep at ' + e.h + ':00 (' + ST.text(e) + ')' : null; }, 'sleep deaths at night'],
+  ['S0', (T) => { const e = T.E.find((x) => x.k === 'graduated' && ST.ymd(x.d).dow !== 6); return e ? 'a graduation on a ' + ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday'][ST.ymd(e.d).dow] + ' in ' + ST.year(e.d) : null; }, 'graduation on a Saturday'],
+  ['S0', (T, w) => { if (w !== 'hist') return null; return T.E.some((e) => e.k === 'wedding' && e.p >= 0 && T.L[e.p].k === 'hall') ? null : 'no wedding at the town hall in the whole history'; }, 'town hall weddings'],
+  ['S0', (T) => { const l = T.L.find((x) => x.ruin && x.hh.length); return l ? 'a household lives on a burned-out lot on ' + l.st : null; }, 'nobody lives in a ruin'],
+  ['S0', (T) => { const e = T.E.find((x) => (x.k === 'hired' || x.k === 'promoted') && x.x && x.x.role === 'barista' && ST.year(x.d) < 1995); return e ? 'a barista hired in ' + ST.year(e.d) : null; }, 'no barista before 1995'],
+  ['S0', (T) => { const e = T.E.find((x) => x.k === 'commute' && x.x && ((x.x.what === 'a call center' && ST.year(x.d) < 1990) || (x.x.what === 'the distribution center' && ST.year(x.d) < 1995))); return e ? 'commuting to ' + e.x.what + ' in ' + ST.year(e.d) : null; }, 'no call center before 1990']
+);
+
 // Kinds too rare for 3 towns that must happen at least once in tests/many.js's 40 towns (its --kinds count).
-const MANYKINDS = [];
+const MANYKINDS = ['displaced', 'rebuilt'];
 
 module.exports = { ROOTS, OLDKINDS, EXPECT, FORCE, MANYKINDS };
 if (require.main !== module) return;
@@ -196,6 +211,61 @@ if (prev && !FAST) {
     } catch (e) { fail(stage + ' forced (' + name + ') broke: ' + e.message); } finally { for (const k in ST.TEST) delete ST.TEST[k]; }
   });
   console.log('Expectations: ' + EXPECT.length + ' rows, ' + FORCE.length + ' forced runs.');
+}
+
+// ---- S0-C over all three towns: sudden deaths name the heart, brides' names and enlisting follow the years, hard times
+// follow the country's, and the first years of a town, played day by day, have nothing from the wrong decade. ----
+{
+  let sudden = 0, cited = 0, hires = 0, commutes = 0;
+  const dec = {}, D0 = (y) => Math.floor(y / 10) * 10, row = (y) => (dec[D0(y)] = dec[D0(y)] || { wed: 0, name: 0, want: 0, grad: 0, col: 0, enl: 0, ewant: 0 });
+  let rec = 0, recNear = 0;
+  seeds.forEach((s) => {
+    const T = ST.T = towns[s].T;
+    const grads = {}; T.E.forEach((e) => { if (e.k === 'graduated') grads[ST.year(e.d)] = (grads[ST.year(e.d)] || 0) + e.x.n; });
+    T.E.forEach((e) => {
+      const y = ST.year(e.d);
+      if (e.k === 'death' && e.x && SUDDENC[e.x.c] && y >= 1980) {
+        const p = ST.P(e.w[0]), has = (p.hc || []).some((c) => c[3] > 0 && ['heart', 'lungs', 'bp'].indexOf(c[0]) >= 0 && c[1] <= e.d && T.ei[c[3]]);
+        if (has) { sudden++; if (e.c && e.c.length) cited++; else fail('S0 seed ' + s + ': a sudden death with a known condition names no cause (' + ST.text(e) + ')'); }
+      }
+      if (e.k === 'wedding') { const a = ST.P(e.w[0]), b = ST.P(e.w[1]); if (a && b && a.sex !== b.sex) { const r = row(y); r.wed++; r.want += ST.WY(y).name; if (e.x && e.x.ln0) r.name++; } }
+      if (e.k === 'college' && e.x && e.x.why === 'college' && ST.year(e.d) >= T.founded) row(y).col++;
+      if (e.k === 'enlisted') row(y).enl++;
+      if ((e.k === 'hired' || e.k === 'promoted') && e.p >= 0 && T.L[e.p].k === 'cafe') hires++;
+      if (e.k === 'commute') commutes++;
+      if (e.k === 'recession') { rec++; const near = [y - 1, y, y + 1].some((x) => ST.WY(x).econ < 0); if (near) recNear++; }
+    });
+    Object.keys(grads).forEach((y) => { const r = row(+y), w = ST.WY(+y); r.grad += grads[y]; r.ewant += grads[y] * (0.04 + 0.03 * w.war + 0.02 * w.draft); });
+  });
+  if (!sudden) fail('S0: no sudden death of anyone with a known heart, lung or blood-pressure condition in 3 towns (the cause rule is never tried)');
+  if (!hires) console.log('note: no hires at a coffee shop in 3 towns, so the barista rule was not tried');
+  if (!commutes) fail('S0: nobody commuted in 3 towns (the commute years are never tried)');
+  // Brides' names (WY.name) and enlisting (0.04 + 0.03 war + 0.02 draft, of those who did not go to college), within 10 points by decade.
+  const line = [];
+  Object.keys(dec).sort().forEach((d) => {
+    const r = dec[d];
+    if (r.wed >= 20) { const got = r.name / r.wed, want = r.want / r.wed; line.push(d + 's names ' + Math.round(got * 100) + '% (table ' + Math.round(want * 100) + '%)'); if (Math.abs(got - want) > 0.1) fail('S0: in the ' + d + 's ' + Math.round(got * 100) + '% of brides took the name, the table says ' + Math.round(want * 100) + '%'); }
+    const stay = r.grad - r.col;
+    if (stay >= 40) { const got = r.enl / stay, want = r.ewant / r.grad; line.push(d + 's enlisted ' + Math.round(got * 100) + '% (formula ' + Math.round(want * 100) + '%)'); if (Math.abs(got - want) > 0.1) fail('S0: in the ' + d + 's ' + Math.round(got * 100) + '% enlisted, the formula says ' + Math.round(want * 100) + '%'); }
+  });
+  console.log('S0: ' + cited + ' of ' + sudden + ' sudden deaths name the condition; ' + line.join('; '));
+  // Recessions (1.9): at least two thirds start in or next to a year the country was in one.
+  out.recNear = rec ? r2(recNear / rec) : null;
+  console.log('S0: ' + recNear + ' of ' + rec + ' recessions start in or next to a bad year for the country');
+  if (rec >= 6 && recNear / rec < 2 / 3) fail('S0: only ' + recNear + ' of ' + rec + ' recessions start near a bad year for the country');
+  // The first four years of a new town, played day by day (history is written in coarse steps, without the little
+  // moments): no scratch ticket before the lottery, no Milford headline outside its years, a parade led by someone well.
+  const T = ST.newTown(3, START), seen = { solo: 0, nnews: 0, parade: 0, ticket: 0 };
+  const watch = (e) => {
+    const y = ST.year(e.d);
+    if (e.k === 'moment') { seen.solo++; if (/scratch ticket/.test(e.x.t) && ST.WY(y).lottery < 1) fail('S0: a scratch ticket in ' + y + ', before the lottery'); }
+    if (e.k === 'nnews') { seen.nnews++; const n = ST.X.NNEWS.find((x) => x[0].replace('{n}', T.N.name) === e.x.t); if (n && (y < (n[1] || 0) || y > (n[2] || 9999))) fail('S0: Milford news from the wrong years in ' + y + ': ' + e.x.t); }
+    if (e.k === 'parade' && e.w.length) { seen.parade++; const p = ST.P(e.w[0]); if (p.ill || p.low || ST.memStage(p) >= 2) fail('S0: the parade in ' + y + ' was led by someone ' + (p.ill ? 'ill' : p.low ? 'in a low stretch' : 'lost in their memory')); }
+    if ((e.k === 'hired' || e.k === 'promoted') && e.x && e.x.role === 'barista' && y < 1995) fail('S0: a barista hired in ' + y);
+  };
+  ST.HK.ev.push(watch);
+  try { for (let i = 0; i < 4 * 365; i++) ST.stepDay(); } finally { ST.HK.ev.splice(ST.HK.ev.indexOf(watch), 1); }
+  if (seen.solo < 50 || seen.nnews < 1 || seen.parade < 3) fail('S0: the first years of a town were too quiet to check (' + JSON.stringify(seen) + ')');
 }
 
 // ---- 5. Determinism, display never rolls, caches stay true ----

@@ -32,6 +32,16 @@ function lives(T, seed) {
   const nm = {}; live.forEach((p) => { const k = ST.full(p); if (nm[k]) bad.push('two living people called ' + k); nm[k] = 1; });
   T.E.forEach((e) => { if (e.k === 'homeplace' && e.x && e.x.k === 'argue') { const nx = T.E.find((b) => b.p === e.p && b.i > e.i && (b.k === 'homeplace' || b.k === 'boughthome' || b.k === 'arrived' || b.k === 'movedin')); if (nx && nx.k !== 'homeplace') bad.push('strangers took the house on ' + T.L[e.p].st + ' while the family argued over it'); } });
   T.E.forEach((e) => { if ((e.k === 'fender' || e.k === 'calledin' || e.k === 'homeplace') && !(e.c && e.c.length)) bad.push('a ' + e.k + ' event with no cause'); });
+  // S0-C: whoever else is hurt in a wreck could have been there (no child under 6 unless riding with a parent; nobody
+  // far gone in their memory); only a wreck at Main and Church brings up the stoplight; nobody lives in a ruin.
+  T.E.forEach((e) => {
+    if (e.k !== 'crash' || e.w.length < 2 || !e.x || !e.x.at) return;
+    const v = P(e.w[1]), a = (e.d - v.b) / 365.25, m = (v.hc || []).find((c) => c[0] === 'mem');
+    if (a < 6 && !(e.x.pass && v.pa.indexOf(e.w[0]) >= 0)) bad.push(ST.full(v) + ', ' + Math.floor(a) + ', was hit in a wreck without a parent driving');
+    if (m && e.d - m[1] > 560) bad.push(ST.full(v) + ' was in a wreck long after losing their memory');
+  });
+  T.council.issues.forEach((i) => { if (i.k === 'stoplight' && i.ev > 0 && T.ei[i.ev] && !(T.ei[i.ev].k === 'crash' && T.ei[i.ev].x.at === 'main')) bad.push('the stoplight came up after a ' + T.ei[i.ev].k + ' at ' + (T.ei[i.ev].x && T.ei[i.ev].x.at)); });
+  T.L.forEach((l) => { if (l.ruin && l.hh.length) bad.push('a household lives on the burned-out lot on ' + l.st); });
   bad.slice(0, 3).forEach((b) => fail('town ' + seed + ': ' + b));
 }
 
