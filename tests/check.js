@@ -1,15 +1,15 @@
 // Checks that a town stays consistent: founds one, runs its history, runs 15 more years day by day,
 // saves and reloads it, and looks for anything that doesn't add up. Run: node tests/check.js
-['data', 'sim1', 'sim2', 'sim3', 'sim4', 'sim5', 'view', 'view2', 'audit'].forEach((f) => require('../src/' + f + '.js'));
-const ST = global.ST; let fails = 0;
+['data', 'sim1', 'sim2', 'sim3', 'sim4', 'sim5', 'view', 'view2', 'audit', 'laws'].forEach((f) => require('../src/' + f + '.js'));
+const ST = global.ST, { found } = require('./found.js'); let fails = 0, seven = null;
 const fail = (m) => { fails++; if (fails < 25) console.log('FAIL', m); };
-// The check itself is in src/audit.js, so the Town health check on the phone runs the very same one.
+// The check itself is in src/audit.js, so the Town health check on the phone runs the very same one. It ends with the
+// laws of the town (src/laws.js), judged by the version the town was founded in: tests/found.js marks it ST.SIM.
 function audit(T, tag) { ST.audit(T).forEach((m) => fail(tag + ' ' + m)); }
 [3, 7, 19].forEach((seed) => {
-  const T = ST.newTown(seed, ST.realDay(2026, 11, 13)), start = T.start;
-  ST.coarse = true; ST.runTo(start - 1); ST.coarse = false;
+  const T = found(seed);
   audit(T, 'seed ' + seed + ' after history:');
-  const str = ST.pack(), T2 = ST.unpack(str);
+  const str = ST.pack(), T2 = ST.unpack(str); if (seed === 7) seven = str;
   if (ST.pack() !== str) fail('save, load, save changed the town');
   const now = { day: T2.day, hour: 12 };
   for (let i = 0; i < 365 * 15; i++) { ST.stepDay(); if (i % 200 === 0) { now.day = T2.day; const s = ST.snapshot(now); Object.keys(s.at).slice(0, 30).forEach((k, n) => { const ids = s.at[k]; if (ids.length > 1 && +k >= 0) { const t = ST.talk(ST.P(ids[0]), ST.P(ids[1]), now, n); t.lines.forEach((l) => { if (/undefined|NaN|null/.test(l.t)) fail('bad line: ' + l.t); }); } }); T2.live.slice(0, 40).forEach((id) => { const p = ST.P(id); const q = ST.quote(p) + ST.jobLine(p) + ST.nowLine(p, s.where[id] || { act: 'at home', pl: -1 }) + ST.moodOf(p).word; if (/undefined|NaN|null/.test(q)) fail('bad words for ' + ST.full(p) + ': ' + q); Object.keys(p.r).slice(0, 5).forEach((k) => ST.relLabel(p, ST.P(+k))); ST.knows(p).forEach((k) => { if (/undefined/.test(ST.rumorText(k.r, k.ver))) fail('bad rumor text'); }); }); ST.townMood(now); ST.records(); T2.live.slice(0, 25).forEach((id) => { const p = ST.P(id); const dz = ST.diary(p, T2.day, now).map((x) => x.t).join(' ') + ST.nameOf(p); if (/undefined|NaN|null/.test(dz)) fail('bad diary for ' + ST.full(p) + ': ' + dz); Object.keys(p.r).slice(0, 4).forEach((k) => { const st = ST.tieStory(p, ST.P(+k), now); if (/undefined|NaN/.test(JSON.stringify(st.lines))) fail('bad relationship story: ' + JSON.stringify(st.lines)); }); }); (T2.lore || []).forEach((l) => { if (!ST.loreLine(l)) fail('legend without words'); }); } }
@@ -64,4 +64,18 @@ console.log('All checks passed.');
   const r = require('child_process').spawnSync(process.execPath, [require('path').join(__dirname, 'bottle.js'), '--selftest', '--quiet'], { encoding: 'utf8' });
   process.stdout.write((r.stdout || '') + (r.stderr || ''));
   if (r.status !== 0) { console.log('FAIL the bottles (node tests/bottle.js --selftest)'); process.exitCode = 1; }
+}
+// S0.6-A, the laws of the town (src/laws.js). Each law catches its own fault on a copy of seed 7 (tests/lawtest.js); a
+// town founded through tests/found.js is judged by every law of this version (none skipped but those from a later
+// version), and the same town marked version 1 skips exactly the laws from a later version than 1.
+{
+  const bad = require('./lawtest.js').run(ST, seven);
+  bad.slice(0, 12).forEach((m) => console.log('FAIL ' + m)); if (bad.length) process.exitCode = 1;
+  const T = ST.unpack(seven), later = (v) => ST.LAWS.filter((x) => x.from > v).map((x) => x.id).sort().join();
+  const r = ST.lawCheck(T, { sim: ST.SIM }), r1 = (T.sim = 1, ST.lawCheck(T));
+  if (r.skipped.slice().sort().join() !== later(ST.SIM)) { console.log('FAIL laws skipped on a town of this version: ' + r.skipped.join(', ')); process.exitCode = 1; }
+  if (r1.skipped.slice().sort().join() !== later(1)) { console.log('FAIL a town of version 1 skips the wrong laws: ' + r1.skipped.join(', ')); process.exitCode = 1; }
+  if (r.broken.length) { ST.lawLines(r).forEach((m) => console.log('FAIL seed 7: ' + m)); process.exitCode = 1; }
+  const ids = {}; ST.LAWS.forEach((x) => { if (ids[x.id] || !/^(state|events)$/.test(x.on) || !(x.from >= 1) || !x.words) { console.log('FAIL law ' + x.id + ' is written wrong (a repeated id, no on, from or words)'); process.exitCode = 1; } ids[x.id] = 1; });
+  if (!bad.length) console.log('The laws: ' + ST.LAWS.length + ' laws, each catches its own fault; ' + r.ok.length + ' hold on seed 7, ' + r.skipped.length + ' are for a later version (' + later(ST.SIM).replace(/,/g, ', ') + ').');
 }

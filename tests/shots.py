@@ -203,6 +203,13 @@ try:
         # S0.5-B: the health check's twin row, with an answer kept (a different town, for the picture).
         pg.evaluate("() => ST.APP.TOOLS.store.put('twin', [{ build: String(ST.APP.BUILD), at: Date.now(), ok: false, agree: 20, differ: 40, years: 3 }])")
         act('go', 'health'); shot('y1-health-twin', True); act('back')
+        # S0.6-A: the laws of the town on the health check: run it and open Bodies, then one law broken (a fake answer) with
+        # its person, and the repairs this phone made.
+        pg.evaluate("() => ST.APP.TOOLS.store.put('repairs', { nickname: [2, String(ST.APP.BUILD)], secretout: [1, String(ST.APP.BUILD)] })")
+        act('go', 'health'); act('hcgo'); pg.wait_for_function("() => ST.APP.V.hc && !ST.APP.V.hc.busy", timeout=180000)
+        act('lawg', 'b'); shot('y2-health-laws', True)
+        pg.evaluate("() => { const V = ST.APP.V, L = JSON.parse(JSON.stringify(V.hc.laws)), id = ST.T.live[3]; L.ok = L.ok.filter((x) => x !== 'b-old'); L.broken.push({ id: 'b-old', group: 'b', words: ST.LAWS.byId('b-old').words, who: [[id]], what: [ST.full(ST.P(id)) + ' reached 112'], n: 1 }); V.hc.laws = L; ST.APP.draw(false); }")
+        shot('y2-health-broken', True); act('lawg', 'b'); act('back')
         # S0.5-C: the tester's clipboard. Tester on, a few answers (one Wrong with a note), the page and the Settings row.
         pg.evaluate("() => { ST.APP.S.tester = true; const T = ST.APP.TOOLS; T.setStep('buzz', 'ok'); T.setStep('calm', 'skip'); T.setStep('lefty', 'wrong', 'The toast stayed on the right.'); T.setStep(T.allSteps()[0].id, 'ok'); }")
         act('go', 'tester'); shot('y1-tester', True); act('back')

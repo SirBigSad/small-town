@@ -42,6 +42,17 @@
   const getJSON = (name, def) => { try { const o = JSON.parse(get(name) || 'null'); return o == null ? def : o; } catch (e) { return def; } };
   TOOLS.store = { put: put, get: get, del: del, json: getJSON };
 
+  // ---------- repairs made as old towns open (S0.6, Y75) ----------
+  // X.tidy (sim4.js) reports each repair it makes through ST.noteRepair; here each is counted, with the last build that
+  // made it: { name: [count, lastBuild] } in the tools storage 'repairs'. The town itself is never touched.
+  const REPW = { nickname: 'a nickname that didn’t fit', toptwice: 'two people in a one-person job', bypassflag: 'an old council record about the bypass',
+    dollarflag: 'an old council record about the dollar store', dollarlot: 'a dollar store permit that never found a lot', secretout: 'a secret everyone knew, still marked Only you know' };
+  TOOLS.repairWord = (k) => REPW[k] || 'an old record';
+  TOOLS.repairs = () => getJSON('repairs', {});
+  ST.noteRepair = (name) => { try { const r = TOOLS.repairs(), o = r[name] || [0, '']; r[name] = [o[0] + 1, String(A.BUILD)]; put('repairs', r); } catch (e) { /* the tools never stop the town */ } };
+  // Repairs made while the town opened, before this file was loaded.
+  (ST.repairsWaiting || []).splice(0).forEach((x) => ST.noteRepair(x[0], x[1]));
+
   // ---------- words ----------
   // Screen ids in the player's words (CLAUDE.md, the tab words), never the id itself.
   const SCR = { town: 'Today', people: 'People', map: 'Map', paper: 'News', more: 'Town', catch: 'Catch up', person: 'a person’s page', event: 'a story', place: 'a place',
@@ -505,7 +516,7 @@
     return { v: 2, build: String(A.BUILD), sim: ST.SIM, at: Date.now(), device: dev, firstKey: key,
       town: T ? { name: T.name, day: T.day, people: T.live.length, seed: T.seed, start: T.start, off: T.off || 0, sim: T.sim || 1 } : null,
       dl: TOOLS.dayLog(key), jr: TOOLS.journal(key).concat(pend), segs: TOOLS.segs().filter((s) => s.key === key), flags: flags(), diary: diary(),
-      speed: [], tester: TOOLS.results(), repairs: null, twin: twinRes(), settings: settings };
+      speed: [], tester: TOOLS.results(), repairs: TOOLS.repairs(), twin: twinRes(), settings: settings };
   };
   function bottleOut() {
     if (!ST.T || V.busy) { A.toast('Try again once the town has finished.'); return; }

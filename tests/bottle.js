@@ -70,7 +70,7 @@ function readBottle(file) {
 // ---------- the code of a build ----------
 const SIMS = (dir) => fs.readdirSync(dir).filter((f) => /^sim\d+\.js$/.test(f)).sort((a, b) => +a.slice(3, -3) - +b.slice(3, -3));
 function load(dir) {
-  ['data.js'].concat(SIMS(dir), ['view.js', 'view2.js', 'audit.js']).forEach((f) => { const p = path.join(dir, f); if (fs.existsSync(p)) require(p); });
+  ['data.js'].concat(SIMS(dir), ['view.js', 'view2.js', 'audit.js', 'laws.js']).forEach((f) => { const p = path.join(dir, f); if (fs.existsSync(p)) require(p); });
   return global.ST;
 }
 // The fingerprint the phone took (sim5.js's ST.fpTown, kept here too for the code of builds before it existed).
@@ -185,7 +185,13 @@ function check(file, o) {
   if (!town && ST.T) town = (ST.packLight || ST.pack)();
   if (town) { const T = ST.unpack(town); say('Town: ' + T.name + ' · ' + ST.dateStr(T.day) + ' · ' + T.live.length + ' people · seed ' + T.seed + ' · founded in version ' + (T.sim || 1)); }
   // 2. Laws and the self-check
-  say('Laws: not yet (S0.6).');
+  // The laws (src/laws.js, S0.6): judged by the town's own version, the one it was founded in.
+  if (town && ST.lawCheck) {
+    const T = ST.unpack(town), r = ST.lawCheck(T), all = r.ok.length + r.broken.length;
+    say('Laws: ' + (r.broken.length ? (all - r.broken.length) + ' of ' + all + ' hold' : 'all ' + all + ' hold') + (r.skipped.length ? ' (' + r.skipped.length + ' not for this town: they come from a later version than ' + (T.sim || 1) + ', the one it was founded in)' : '') + '.');
+    ST.lawLines(r).forEach((l) => say('  ' + l)); bad += r.broken.length;
+  } else say('Laws: ' + (town ? 'this code has none.' : 'no town to judge.'));
+  { const rp = h.repairs || {}, ks = Object.keys(rp); say('Repairs made on the phone as the town opened: ' + (ks.length ? ks.map((k) => k + ' ' + rp[k][0] + (rp[k][1] ? ' (last in build ' + rp[k][1] + ')' : '')).join(', ') : 'none') + '.'); }
   if (town) { ST.unpack(town); const a = ST.audit(ST.T); say(a.length ? 'Self-check: ' + a.length + ' problems: ' + a.slice(0, 5).join('; ') : 'Self-check: everyone and everything adds up.'); bad += a.length; }
   // 3. Flags
   const fl = h.flags || [];

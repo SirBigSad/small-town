@@ -114,6 +114,17 @@
     rows[2020].plague = { from: [2020, 2, 13], to: [2021, 4, 31] }; // months 0-11, like ST.dnum: 13 March 2020 to 31 May 2021
     return Object.keys(rows).map(Number).sort((a, b) => a - b).map((y) => [y, rows[y]]);
   })();
+  // Kinds of event that may name someone after their death (the law t-after-death, laws.js): what is done for the dead
+  // and what they leave behind. 1: any such event; a word: only when the event's words have it. Written in S0.6 from the
+  // kinds that do so in today's towns (40 towns, history and two years of play). Read by the laws only, never the sim.
+  D.AFTERDEATH = {
+    funeral: 1, // the burial, a few days after
+    will: 1, inherit: 1, heirloom: 1, homeplace: 1, // what they leave behind
+    brokeword: 1, // a promise made to them, broken after they are gone
+    birth: 1, // a father who died before his baby was born
+    confess: 1, // the true culprit clears a wrongly convicted man who has since died
+    moment: 'grave' // an hour at their grave
+  };
   // Days the whole country stopped: [year, month (0-11), day, hour, key].
   D.WORLDDAYS = [[1969, 6, 20, 21, 'moon'], [1974, 7, 8, 21, 'nixon'], [1986, 0, 28, 11, 'shuttle'], [2001, 8, 11, 8, 'towers'], [2020, 2, 13, 18, 'lockdown']];
 })(typeof window !== 'undefined' ? (window.ST = window.ST || {}) : (global.ST = global.ST || {}));

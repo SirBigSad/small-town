@@ -1,10 +1,10 @@
 // Draws every screen of a founded town in node, with every tab, range and filter, so a typo in the screen code
 // can't ship (the town checks alone never run it). Runs in the cloud build. Run: node tests/screens.js
 global.window = global;
-['palettes', 'data', 'sim1', 'sim2', 'sim3', 'sim4', 'sim5', 'view', 'view2', 'words', 'audit', 'faces', 'frog', 'screens', 'screens2', 'screens3', 'look', 'ui-today', 'ui-people', 'ui-map', 'ui-news', 'ui-town', 'arrive', 'time', 'news'].forEach((f) => require('../src/' + f + '.js'));
+['palettes', 'data', 'sim1', 'sim2', 'sim3', 'sim4', 'sim5', 'view', 'view2', 'words', 'audit', 'laws', 'faces', 'frog', 'screens', 'screens2', 'screens3', 'look', 'ui-today', 'ui-people', 'ui-map', 'ui-news', 'ui-town', 'arrive', 'time', 'news'].forEach((f) => require('../src/' + f + '.js'));
 const ST = global.ST, UI = ST.UI;
 let fails = 0, drawn = 0;
-const T = ST.newTown(11, ST.realDay(2026, 11, 13)); ST.coarse = true; ST.runTo(T.start - 1); ST.coarse = false;
+const T = require('./found.js').found(11, ST.realDay(2026, 11, 13));
 for (let i = 0; i < 400; i++) ST.stepDay();
 T.min = 600; T.follow = T.live.slice(3, 8);
 // What app.js gives the screens, kept minimal.
@@ -187,6 +187,23 @@ if (ST.pack() !== before2 || ST.T !== T) { fails++; console.log('FAIL planning a
   draw('health, older town', () => UI.health(A), () => { V.hc = { key: key, busy: false, rows: [[true, 'Everyone and everything adds up', 'x'], [true, 'The save opens as the very same town', 'y'], ['na', 'Rewind isn’t possible for this town', 'z']] }; });
   if (/isn’t right|Problem/.test(UI.health(A)) || !/Not for this town/.test(UI.health(A))) { fails++; console.log('FAIL an older town is a problem in the health check'); }
   V.hc = null;
+  // S0.6-A: the laws of the town on the health check. All holding; each group opened; one law broken (a fake answer) with
+  // its person a tap away; and an older town, whose laws from later versions fold into "Not for this town".
+  { const L = ST.lawCheck(T, { sim: ST.SIM }), all = ST.LAWS.filter((x) => x.from <= ST.SIM).length, hcL = (laws) => ({ key: key, busy: false, rows: [[!laws.broken.length, 'The laws of the town', 'x']], laws: laws });
+    if (L.broken.length) { fails++; console.log('FAIL a broken law in the screens town: ' + ST.lawLines(L).join('; ')); }
+    draw('health, laws hold', () => UI.health(A), () => { V.hc = hcL(L); V.lawg = null; });
+    const h0 = UI.health(A); if (h0.indexOf('data-act="lawg"') < 0 || h0.indexOf('All ' + all + ' laws of the town hold') < 0) { fails++; console.log('FAIL the health check does not show the laws holding'); }
+    ST.LAWS.groups.forEach(([g]) => draw('health, laws group ' + g, () => UI.health(A), () => { V.lawg = g; }));
+    const who = T.live[5], fake = JSON.parse(JSON.stringify(L)); fake.ok = fake.ok.filter((id) => id !== 'b-old'); fake.broken.push({ id: 'b-old', group: 'b', words: ST.LAWS.byId('b-old').words, who: [[who]], what: [ST.full(P(who)) + ' reached 112'], n: 1 });
+    draw('health, a law broken', () => UI.health(A), () => { V.hc = hcL(fake); V.lawg = 'b'; });
+    const h1 = UI.health(A);
+    if (h1.indexOf((all - 1) + ' of ' + all) < 0 || h1.indexOf('data-act="person" data-arg="' + who + '"') < 0 || h1.indexOf('reached 112') < 0 || h1.indexOf('Broken') < 0) { fails++; console.log('FAIL a broken law on the health check: no count, no person to tap or no words'); }
+    const s0 = T.sim; T.sim = 1; const old = ST.lawCheck(T); T.sim = s0;
+    draw('health, an older town\'s laws', () => UI.health(A), () => { V.hc = hcL(old); V.lawg = 'skip'; });
+    if (!old.skipped.length || UI.health(A).indexOf('Not for this town') < 0) { fails++; console.log('FAIL laws from a later version are not folded away for an older town'); }
+    // The bug report and the guide name the laws.
+    if (!/The laws of the town/.test(JSON.stringify(ST.GUIDE.find((c) => c[0] === 'Settings and resetting')))) { fails++; console.log('FAIL the guide does not explain the laws'); }
+    V.hc = null; V.lawg = null; }
   draw('news', () => UI.news(A));
   if (!ST.audit || ST.audit(T).length) { fails++; console.log('FAIL the self-check finds problems in a good town: ' + (ST.audit ? ST.audit(T).slice(0, 3).join('; ') : 'missing')); }
   const nc = (n) => { S.news = n; return UI.town(A).indexOf('data-act="newsok"') >= 0; };
@@ -588,6 +605,9 @@ ST.GUIDE.forEach((c, i) => draw('guide ' + c[0], () => UI.guide(A), () => { V.ar
     ['map'], ['place', place.i], ['paper'], ['more'], ['settings'], ['event', ev.i], ['families'], ['records'], ['threads'], ['secrets'], ['time'], ['notify'], ['news'], ['guide']];
   SCREENS.forEach((x) => { if (!UI[x[0]]) return; draw('1C ' + x.join(' '), () => UI[x[0]](A), () => { V.screen = x[0]; V.arg = x[1] == null ? null : x[1]; V.tab = x[2] || null; }); });
   draw('1C time sheet', () => UI.timeSheet(A)); draw('1C sort sheet', () => UI.sortSheet(A));
+  // S0.6: the laws never roll the dice either, and the health check draws them.
+  try { const L = ST.lawCheck(T, { sim: 99 }); V.hc = { key: T.seed + ':' + T.start + ':' + T.day, busy: false, rows: [[true, 'The laws of the town', 'x']], laws: L }; V.lawg = 'b'; draw('1C health with the laws', () => UI.health(A)); } catch (e) { fails++; console.log('FAIL the laws with the dice made to throw: ' + e.message); }
+  V.hc = null; V.lawg = null;
   Object.keys(dice).forEach((k) => { ST[k] = dice[k]; });
   if (rolled.length) { fails++; console.log('FAIL drawing rolled the town dice: ' + rolled.slice(0, 5).join(', ')); }
   if (ST.pack() !== before1) { fails++; console.log('FAIL drawing the screens changed the town'); }

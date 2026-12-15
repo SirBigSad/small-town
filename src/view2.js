@@ -447,7 +447,7 @@
     // I26: how they take it depends on who it is about. Their own child or husband or wife: they will not believe it.
     // Someone they can't stand: they always thought so. Anyone else: one of the usual ways.
     if (kn) {
-      const subj = P(kn.r.v[kn.ver].w[0]), mine = subj && (p.kids.indexOf(subj.id) >= 0 || (p.sp >= 0 && p.sp === subj.id)), foe = subj && !mine && ST.aff(p, subj) < -30;
+      const subj = P(kn.r.v[kn.ver].w[0]), st = ST.rumorStance(p, kn.r, kn.ver), mine = st === 'no', foe = st === 'yes';
       const react = mine ? vary([p.kids.indexOf(subj.id) >= 0 ? 'It isn’t true. I know my ' + (subj.sex === 'm' ? 'boy' : 'girl') + '.' : 'It isn’t true. I know ' + (subj.sex === 'm' ? 'him' : 'her') + '.', 'I don’t believe a word of it.'], 64)
         : foe ? 'I always thought so.'
         : vary(['I always thought so.', 'I didn’t want to believe it.', 'I don’t know what to think.', 'I’m not repeating it.', 'I told ' + (p.sp >= 0 && P(p.sp) && !P(p.sp).d ? P(p.sp).fn : 'nobody') + '.', 'Wouldn’t surprise me.', 'Hard to believe.'], 50);
@@ -691,6 +691,13 @@
   ST.ranOn = (id, e) => { if (e && e.w[0] === id && e.x.prom) return e.x.prom; const w = (ST.T.W || []).filter((x) => x.k === 'vote' && x.a === id && x.d <= (e ? e.d : ST.T.day) && x.d > (e ? e.d : ST.T.day) - 120).pop(); return w && w.x ? [w.x.k, w.x.dir] : null; };
   ST.promW = PROMW;
 
+  // How someone takes a rumour they know (I26; the law k-parent-rumour, laws.js, holds it): about their own child, mother,
+  // father, husband or wife, 'no' (they won't believe it); about someone they can't stand, 'yes'; anyone else, 'maybe'.
+  ST.rumorStance = (p, r, ver) => {
+    const s = r && r.v[ver] ? P(r.v[ver].w[0]) : null; if (!s || s === p) return 'maybe';
+    if (p.kids.indexOf(s.id) >= 0 || s.pa.indexOf(p.id) >= 0 || (p.sp >= 0 && p.sp === s.id)) return 'no';
+    return ST.aff(p, s) < -30 ? 'yes' : 'maybe';
+  };
   // ---- how a rumor travelled: each version, who believes it, who most likely told them, and who hasn't heard
   ST.trail = (r) => {
     const T = ST.T, vers = [{ i: 0, v: r.v[0], who: [] }], gi = r.v.map((v, i) => (v.tw === 2 ? vers.push({ i: i, v: v, who: [] }) - 1 : 0));

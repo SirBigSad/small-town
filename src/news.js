@@ -8,15 +8,12 @@
 (function (ST) {
   'use strict';
   ST.NEWS = {
-    id: 'y1',
-    title: 'Test it on your own phone',
+    id: 'y2',
+    title: 'The laws of the town',
     items: [
-      { t: 'Hold any line or row that feels wrong for a moment to flag it, with a note; the flag keeps the moment.', try: 'Hold a row for a moment, pick what felt off and tap Keep it.' },
-      { t: 'Settings, Testing: send your town to be checked, in one file.', try: 'Send this town by email from Settings, Testing.', step: 'bottle' },
-      { t: 'Tap the build number in Settings 7 times for the tester’s checklist: Works, Wrong or Skip for each thing to try.', try: 'With Tester on, tap the build number at the foot of Settings 7 times quickly again: Tester opens.' },
-      { t: 'If the app crashes or freezes, it keeps a diary and offers to send it next time.', try: 'Force stop the app while it skips a week, then open it again: no “Something went wrong” card, and the town is where it was saved.', step: 'forcestop' },
-      { t: 'The Town health check can test that this phone makes the very same towns as the computer.', try: 'Run the twin check in the Town health check.', step: 'twin' },
-      { t: 'Small fixes: people move into the apartments, a fundraiser names each family once, a diner no longer opens in its own old building, and the names after a skip fit on a small screen.', try: 'Skip a day on a small phone and check the names on the last card fit.' },
+      { t: 'The Town health check now checks about 80 laws of the town: bodies, time, family, knowing, places, money and stories.', try: 'Run the Town health check and tap a group of laws.' },
+      { t: 'Tap a broken law to see who it’s about.', try: 'If a law is broken, tap the person under it: their page opens.' },
+      { t: 'If an older town needed repairs when it opened, the health check says how many.', try: 'Open an older town and run the health check: it says how many repairs this phone made.' },
       'Not yet tried on a phone.'
     ]
   };

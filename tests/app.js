@@ -484,6 +484,11 @@ const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) fails++
   const hc = await ev(() => ST.APP.V.hc.rows);
   ok(hc.length === 4 && hc.every((r) => r[0] === true), 'it finds a healthy town, a save that opens the same, the kept first day, and Rewind giving the very same town (' + hc.map((r) => r[1]).join('; ') + ')');
   ok(/All is well/.test(await screenText()) && await ev(() => window.__strip() === window.__pack), 'it says so, and the town is unchanged');
+  // S0.6: the first row is the laws of the town; a group opens its laws; the bug report counts them.
+  ok(/^The laws of the town: \d+ hold$/.test(hc[0][1]) && await ev(() => !!document.querySelector('#screen [data-act="lawg"][data-arg="b"]')), 'the first row is the laws of the town, with a row for each group (' + hc[0][1] + ')');
+  await act('lawg', 'b'); ok(/Nobody lives past 110/.test(await screenText()), 'tapping Bodies shows its laws');
+  await act('lawg', 'b'); ok(!/Nobody lives past 110/.test(await screenText()), 'and tapping it again folds them');
+  ok(await ev(() => /\nLaws: \d+ hold, 0 broken, \d+ not for this town/.test(ST.APP.report())), 'the bug report counts the laws');
   await act('back'); await ev(() => { ST.APP.S.paused = false; });
   // What's new: a card on the Town screen until it is read.
   const newsCard = () => ev(() => !!document.querySelector('#screen [data-act="newsok"]'));
@@ -914,7 +919,7 @@ const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) fails++
     ok(await eA(() => ST.APP.S.tester === true && /Tester is on/.test(document.querySelector('#toast').textContent) && !!document.querySelector('#screen [data-act="go"][data-arg="tester"]')), '7 taps within 3 s: “Tester is on”, and Settings shows a Tester row');
     await aA('go', 'tester'); await wA(150);
     const pg1 = await eA(() => ({ h: document.querySelector('#screen h1').innerText, t: document.querySelector('#screen').innerText, n: ST.APP.TOOLS.allSteps().length, news: ST.NEWS.items.filter((x) => typeof x === 'object' && x.try).length, rows: document.querySelectorAll('#screen .tstep').length, frogs: document.querySelectorAll('#screen [data-frog]').length }));
-    ok(/Tester · build 16/.test(pg1.h) && /This build/.test(pg1.t) && /Every build/.test(pg1.t) && /Feel/.test(pg1.t) && /Alerts and widget/.test(pg1.t) && /Saving/.test(pg1.t) && pg1.rows === pg1.n && pg1.n > pg1.news && pg1.news >= 5 && /0 of \d+ tried/.test(pg1.t) && !pg1.frogs, 'Tester: its head, This build (' + pg1.news + ' try lines) and Every build in groups, ' + pg1.n + ' steps, no Roger');
+    ok(/Tester · build 16/.test(pg1.h) && /This build/.test(pg1.t) && /Every build/.test(pg1.t) && /Feel/.test(pg1.t) && /Alerts and widget/.test(pg1.t) && /Saving/.test(pg1.t) && pg1.rows === pg1.n && pg1.n > pg1.news && pg1.news >= 3 && /0 of \d+ tried/.test(pg1.t) && !pg1.frogs, 'Tester: its head, This build (' + pg1.news + ' try lines) and Every build in groups, ' + pg1.n + ' steps, no Roger');
     ok(/text size: 1\.3 times/.test(pg1.t), 'the large text step reads the phone’s own text size');
     await aA('tbuzz', 'heavy'); await aA('talert'); ok(await eA(() => Native.buzzes.indexOf('heavy') >= 0 && Native.alerts === 1), 'a buzz button plays its kind, and Send one sends a test alert');
     await aA('tstep', 'buzz|ok'); await aA('tstep', 'calm|skip');

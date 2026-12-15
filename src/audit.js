@@ -2,9 +2,12 @@
 // lists, one-sided marriages, jobs not on the books, households without a home, events whose causes were forgotten.
 // The computer tests (tests/check.js) and the Town health check on the phone run the very same check.
 // It only reads the town. Answers a list of problems, empty when all is well.
+// Where the laws of the town are loaded (src/laws.js: the phone and the tests), each broken law is added after these
+// lines, judged by the town's own version (opts.sim to judge by another, opts.laws === false to leave them out), so the
+// old checks and the laws never disagree.
 (function (ST) {
   'use strict';
-  ST.audit = (T) => {
+  ST.audit = (T, opts) => {
     const out = [], bad = (m) => { if (out.length < 60) out.push(m); };
     const P = ST.P;
     T.live.forEach((id) => { const p = P(id); if (p.d || p.aw) bad('live list has someone gone: ' + ST.full(p)); if (p.hh < 0 || !T.H[p.hh] || T.H[p.hh].gone) bad('no household: ' + ST.full(p) + ' ' + p.hh); else if (T.H[p.hh].m.indexOf(p.id) < 0) bad('not in own household list: ' + ST.full(p)); });
@@ -27,6 +30,7 @@
     if (Math.abs(T.bud.cash) > 400001) bad('budget out of range');
     T.E.forEach((e) => { const t = ST.text(e); if (!t || t === e.k || /undefined|NaN|null|\[object/.test(t)) bad('bad text for ' + e.k + ': ' + t); (e.c || []).forEach((c) => { if (!T.ei[c]) bad('cause was forgotten: ' + e.k + ' <- ' + c); else if (T.ei[c].d > e.d) bad('cause after effect: ' + e.k + ' <- ' + T.ei[c].k); }); });
     if (T.live.length < 90 || T.live.length > 420) bad('population out of range: ' + T.live.length);
+    if (ST.lawCheck && !(opts && opts.laws === false)) ST.lawLines(ST.lawCheck(T, opts)).forEach((m) => out.push(m));
     return out;
   };
 })(typeof window !== 'undefined' ? (window.ST = window.ST || {}) : (global.ST = global.ST || {}));

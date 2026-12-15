@@ -1,5 +1,5 @@
 // Founds a town and runs its 60 years of history, then prints what came of it. Run: node tests/run.js [seed]
-['data', 'sim1', 'sim2', 'sim3', 'sim4', 'sim5'].forEach((f) => require('../src/' + f + '.js'));
+['data', 'sim1', 'sim2', 'sim3', 'sim4', 'sim5', 'view', 'view2', 'laws'].forEach((f) => require('../src/' + f + '.js'));
 const ST = global.ST, seed = +(process.argv[2] || 7);
 const start0 = ST.realDay(2026, 11, 13);
 const t0 = Date.now();
@@ -29,5 +29,15 @@ console.log('hobby people', live.filter((p) => p.hb && Object.keys(p.hb).length)
   if (ST.WY && recE.length) console.log('recessions in or next to a bad year for the country', recE.filter((e) => { const y = ST.year(e.d); return [y - 1, y, y + 1].some((x) => ST.WY(x).econ < 0); }).length + ' of ' + recE.length);
   const hh = T.H.filter((h) => !h.gone && h.m.length), sav = hh.map((h) => h.sav).sort((a, b) => a - b);
   console.log('drinkers living', live.filter((p) => p.drink >= 2).length, '| recessions', rec.length ? rec.join(', ') : 'none', '| households in the red', hh.filter((h) => h.sav < 0).length + ' of ' + hh.length + ' (' + Math.round(hh.filter((h) => h.sav < 0).length / hh.length * 100) + '%)', '| median savings', Math.round(sav[sav.length >> 1]));
+}
+// The laws of the town (src/laws.js, S0.6), judged as for a town of this version, and the 3 biggest lists by KB (the
+// town's own lists and, summed over everyone, each person's).
+{
+  const r = ST.lawCheck(T, { sim: ST.SIM }), all = r.ok.length + r.broken.length;
+  console.log('Laws: ' + (r.broken.length ? (all - r.broken.length) + ' of ' + all + ' hold; broken ' + r.broken.map((b) => b.id + ' ' + b.n).join(', ') : all + ' hold') + (r.skipped.length ? ' (' + r.skipped.length + ' for a later version)' : ''));
+  const kbs = {}, add = (k, v) => { if (v && typeof v === 'object') kbs[k] = (kbs[k] || 0) + JSON.stringify(v).length; };
+  Object.keys(T).forEach((k) => { if (k !== 'P' && k !== 'ei' && Array.isArray(T[k])) add('T.' + k, T[k]); });
+  T.P.forEach((p) => Object.keys(p).forEach((k) => { if (p[k] && typeof p[k] === 'object') add('T.P[].' + k, p[k]); }));
+  console.log('Biggest lists: ' + Object.keys(kbs).sort((a, b) => kbs[b] - kbs[a]).slice(0, 3).map((k) => k + ' ' + Math.round(kbs[k] / 1024) + ' KB').join(', '));
 }
 module.exports = { ST, T, start };

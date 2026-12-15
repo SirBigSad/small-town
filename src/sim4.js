@@ -66,14 +66,16 @@
   };
   // A town saved before these layers existed gets them filled in.
   // Older towns could end up with two people in a one-person job. The one promoted most recently keeps it.
-  X.tidy = (T) => { T.P.forEach((p) => { if (p.nk && (p.sex === 'm' ? D.NICKF : D.NICKM).indexOf(p.nk) >= 0) p.nk = D.NICK[Math.floor(ST.hash(p.id, 3, 9) * D.NICK.length)]; }); T.L.forEach((l) => { const b = l.biz; if (!b || !b.pub || b.closed) return; const def = D.PUB[l.k].roles, top = def[0]; if (def.length < 2 || def.indexOf(top, 1) >= 0) return; const tops = b.staff.map((id) => T.P[id]).filter((p) => p.job && p.job.role === top); if (tops.length < 2) return; let keep = tops[0]; for (let i = T.E.length - 1; i >= 0; i--) { const e = T.E[i]; if (e.k === 'promoted' && e.p === l.i && e.x && e.x.role === top && tops.some((p) => p.id === e.w[0])) { keep = T.P[e.w[0]]; break; } } tops.forEach((p) => { if (p !== keep) p.job.role = def[1]; }); }); repair(T); };
+  // Each repair that changes something is reported to ST.noteRepair (sim5.js; counted on the phone by tools.js).
+  const noted = (name, fields) => { if (ST.noteRepair) ST.noteRepair(name, fields); };
+  X.tidy = (T) => { T.P.forEach((p) => { if (p.nk && (p.sex === 'm' ? D.NICKF : D.NICKM).indexOf(p.nk) >= 0) { p.nk = D.NICK[Math.floor(ST.hash(p.id, 3, 9) * D.NICK.length)]; noted('nickname', ['nk']); } }); T.L.forEach((l) => { const b = l.biz; if (!b || !b.pub || b.closed) return; const def = D.PUB[l.k].roles, top = def[0]; if (def.length < 2 || def.indexOf(top, 1) >= 0) return; const tops = b.staff.map((id) => T.P[id]).filter((p) => p.job && p.job.role === top); if (tops.length < 2) return; let keep = tops[0]; for (let i = T.E.length - 1; i >= 0; i--) { const e = T.E[i]; if (e.k === 'promoted' && e.p === l.i && e.x && e.x.role === top && tops.some((p) => p.id === e.w[0])) { keep = T.P[e.w[0]]; break; } } tops.forEach((p) => { if (p !== keep) { p.job.role = def[1]; noted('toptwice', ['job']); } }); }); repair(T); };
   function repair(T) {
     const F = T.flags, kind = (i) => (i && T.ei[i] ? T.ei[i].k : ''), passed = (i) => !!(i && T.ei[i] && T.ei[i].x && T.ei[i].x.pass);
     // Before build 5 the resolution against the bypass and the road itself shared one flag, and so did the dollar store's permit and the store.
-    if (kind(F.bypass) === 'bypassbuilt') { F.bypassOpen = F.bypass; if (passed(T.council.last.bypass)) F.bypass = T.council.last.bypass; else delete F.bypass; }
-    if (kind(F.dollar) === 'dollaropen') { F.dollarOpen = F.dollar; if (passed(T.council.last.dollar)) F.dollar = T.council.last.dollar; else delete F.dollar; }
+    if (kind(F.bypass) === 'bypassbuilt') { F.bypassOpen = F.bypass; if (passed(T.council.last.bypass)) F.bypass = T.council.last.bypass; else delete F.bypass; noted('bypassflag', ['flags']); }
+    if (kind(F.dollar) === 'dollaropen') { F.dollarOpen = F.dollar; if (passed(T.council.last.dollar)) F.dollar = T.council.last.dollar; else delete F.dollar; noted('dollarflag', ['flags']); }
     // A permit that never found a lot: the chain looks again.
-    if (F.dollar && !F.dollarOpen && T.todo && !T.todo.some((t) => t.k === 'dollaropen')) T.todo.push({ d: T.day + 30, k: 'dollaropen', ev: F.dollar, n: 0 });
+    if (F.dollar && !F.dollarOpen && T.todo && !T.todo.some((t) => t.k === 'dollaropen')) { T.todo.push({ d: T.day + 30, k: 'dollaropen', ev: F.dollar, n: 0 }); noted('dollarlot', ['todo']); }
     // The data-version steps (PLAN 1.5): each takes a town from version n - 1 to n, rolls no dice and only fills in
     // what is missing, so running it twice changes nothing. Towns older than version 2 come here after X.init.
     while ((T.v || 1) < X.VMAX) { const f = X.VSTEP[(T.v || 1) + 1]; if (f) f(T); T.v = (T.v || 1) + 1; }
@@ -135,7 +137,7 @@
   // stops being something only the player knows. Older saves are repaired the same way when they open.
   X.out = (evId) => { const e = ST.T.ei[evId]; if (e && e.x && e.x.s) e.x.s = 0; };
   const tidyOut = (T) => {
-    const out = (i) => { const e = T.ei[i]; if (e && e.x && e.x.s) e.x.s = 0; };
+    const out = (i) => { const e = T.ei[i]; if (e && e.x && e.x.s) { e.x.s = 0; noted('secretout', ['E[].x.s']); } };
     T.R.forEach((r) => { if (r.pub) out(r.ev); });
     (T.cases || []).forEach((c) => { if (c.fixed || (c.verdict && c.def === c.cu)) out(c.ev); });
   };

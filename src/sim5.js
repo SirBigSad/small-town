@@ -234,5 +234,11 @@
     } finally { kept.forEach((x) => { t[x[0]] = x[1]; }); ST.T = real; }
   };
 
+  // S0.6 (Y75): every repair X.tidy makes to an old town as it opens is reported here, with the person or town fields it
+  // may change (tests/museum.js reads them from S0.7). Nothing in the simulation reads it: it only keeps the names (at most
+  // 50) in ST.repairsWaiting, outside the town, until tools.js (loaded after app.js has opened the town) takes them and
+  // replaces it, counting each repair in the tester's storage. It reads no dice and writes nothing in the town.
+  ST.noteRepair = ST.noteRepair || ((name, fields) => { const q = ST.repairsWaiting || (ST.repairsWaiting = []); if (q.length < 50) q.push([name, fields]); });
+
   (ST.simLoaded = ST.simLoaded || {}).sim5 = 1;
 })(typeof window !== 'undefined' ? (window.ST = window.ST || {}) : (global.ST = global.ST || {}));

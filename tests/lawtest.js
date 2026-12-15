@@ -1,0 +1,157 @@
+// The laws catch their own faults (S0.6-A, LAWTEST; run by tests/check.js). For every law in src/laws.js a small setup
+// breaks it on a copy of seed 7 (just after its past is written): the law must report something it did not report
+// before, and no law of another group may report anything different (`also` names a law of another group the fault
+// cannot help breaking, with the reason). So a law that can never fail, fails here. Laws are called directly, whatever
+// their `from`. A setup may return a function that undoes what it changed outside the town (a display function).
+//   node tests/lawtest.js   on its own; check.js requires it and calls run(ST, pack)
+'use strict';
+const YR = 365.25;
+const ageOf = (T, p) => (T.day - p.b) / YR;
+const live = (T) => T.live.map((id) => T.P[id]);
+const first = (arr, f, what) => { if (typeof f === 'string') { what = f; f = () => true; } const x = arr.find(f); if (!x) throw new Error('no ' + what + ' in the test town'); return x; };
+// Someone on record who lives away: in nobody's household and not among the living, so only the law under test sees them.
+function addPerson(T, o) {
+  const base = first(T.P, (p) => p.aw && !p.d && p.sp < 0, 'person away');
+  const p = JSON.parse(JSON.stringify(base)), id = T.P.length;
+  Object.assign(p, { id: id, fn: 'Zed', ln: 'Lawtest' + id, bn: 'Lawtest' + id, pa: [-1, -1], sp: -1, ex: [], kids: [], hh: -1, job: null, r: {}, mem: [], kn: null,
+    dt: -1, dts: 0, g: null, preg: null, after: null, wid: null, wid0: null, reg: -1, d: 0, aw: T.day - 10, hc: null, eng: 0, sep: 0, fv: null, fe: null }, o || {});
+  T.P.push(p); return p;
+}
+// A new event at the end of the record (today, unless d is given), shaped like the last one of its kind.
+function addEv(T, k, w, o) {
+  o = o || {}; let src = null; for (let i = T.E.length - 1; i >= 0; i--) if (T.E[i].k === k) { src = T.E[i]; break; }
+  const e = JSON.parse(JSON.stringify(src || { k: k, w: [], m: 2, h: 12 }));
+  e.i = T.eid++; e.d = o.d != null ? o.d : T.day; e.w = w; delete e.c; if (o.x) e.x = o.x; if (o.c) e.c = o.c;
+  T.E.push(e); T.ei[e.i] = e; return e;
+}
+const unmarried = (T, f) => live(T).filter((p) => p.sp < 0 && p.dt < 0 && !p.sep && f(p));
+const nonKin = (ST, a, b) => !ST.kin(a, b) && !ST.step(a, b);
+
+const LAWTEST = {
+  // ---- Bodies ----
+  'b-mother-age': (ST, T) => { const m = first(T.P, (p) => p.sex === 'f' && p.d === 0 && ageOf(T, p) > 30 && !p.kids.length, 'woman'); const k = addPerson(T, { pa: [m.id, -1], b: m.b + 13 * YR }); m.kids.push(k.id); },
+  'b-father-age': (ST, T) => { const f = first(T.P, (p) => p.sex === 'm' && !p.d && ageOf(T, p) > 30, 'man'), m = first(T.P, (p) => p.sex === 'f' && !p.d && Math.abs(p.b - f.b) < 3 * YR && p.kids.every((id) => Math.abs(T.P[id].b - (f.b + 14 * YR)) > 400), 'woman'); const k = addPerson(T, { pa: [m.id, f.id], b: f.b + 14 * YR }); m.kids.push(k.id); f.kids.push(k.id); },
+  'b-old': (ST, T) => { addPerson(T, { b: T.day - 112 * YR }); },
+  'b-born-dead': (ST, T) => { addPerson(T, { b: T.day - 1000, d: T.day - 2000 }); },
+  'b-one-death': (ST, T) => { const p = addPerson(T, { b: T.day - 70 * YR, d: T.day }); addEv(T, 'death', [p.id]); addEv(T, 'death', [p.id]); },
+  'b-dead-flag': (ST, T) => { const p = addPerson(T, { b: T.day - 70 * YR }); addEv(T, 'death', [p.id]); },
+  'b-twins': (ST, T) => { const m = first(T.P, (p) => p.sex === 'f' && ageOf(T, p) > 60 && !p.kids.length, 'older woman'); [30, 30.3].forEach((a) => { const k = addPerson(T, { pa: [m.id, -1], b: Math.round(m.b + a * YR) }); m.kids.push(k.id); }); },
+  'b-preg': (ST, T) => { const p = addPerson(T, { sex: 'm', b: T.day - 30 * YR }); p.preg = { due: T.day + 100, fa: -1, told: 0 }; },
+  'b-child-job': (ST, T) => { const k = first(live(T), (p) => ageOf(T, p) > 10 && ageOf(T, p) < 13 && !p.job, 'child'), l = first(T.L, (x) => x.biz && !x.biz.pub && !x.biz.closed && x.own >= 0, 'shop'); k.job = { pl: l.i, role: 'clerk' }; l.biz.staff.push(k.id); },
+  'b-child-marry': (ST, T) => { const g = first(unmarried(T, (p) => p.sex === 'f' && ageOf(T, p) >= 14 && ageOf(T, p) < 15), 'girl of 14'), b = first(unmarried(T, (p) => p.sex === 'm' && ageOf(T, p) >= 14 && ageOf(T, p) < 16 && nonKin(ST, p, g)), 'boy of 15'); g.sp = b.id; b.sp = g.id; g.ms = b.ms = 0; },
+  'b-adult-under18': (ST, T) => { const a = first(live(T), (p) => ageOf(T, p) > 30, 'grown-up'), k = first(live(T), (p) => ageOf(T, p) > 14 && ageOf(T, p) < 16, 'teen'); addEv(T, 'dating', [a.id, k.id]); },
+  'b-grown-student': (ST, T) => { first(live(T), (p) => ageOf(T, p) > 25 && !p.job, 'grown-up').st = 'student'; },
+  // ---- Time ----
+  't-before-birth': (ST, T) => { const p = addPerson(T, { b: T.day + 10 }); addEv(T, 'hired', [p.id]); },
+  't-after-death': (ST, T) => { const p = addPerson(T, { b: T.day - 70 * YR, d: T.day - 100 }); addEv(T, 'hired', [p.id]); },
+  't-cause-order': (ST, T) => { const last = T.E[T.E.length - 1], e = first(T.E, (x) => x.d < last.d - 400 && x.k === 'hired', 'old event'); e.c = (e.c || []).concat([last.i]); },
+  't-cause-kept': (ST, T) => { const e = first(T.E, (x) => x.k === 'hired', 'event'); e.c = (e.c || []).concat([T.eid + 5000]); },
+  't-future': (ST, T) => { addEv(T, 'hired', [first(live(T), (p) => ageOf(T, p) > 30, 'grown-up').id], { d: T.day + 5 }); },
+  't-eid': (ST, T) => { addEv(T, 'hired', [first(live(T), (p) => ageOf(T, p) > 30, 'grown-up').id], { d: T.day - 400 }); },
+  't-marry-after': (ST, T) => { const k = first(live(T), (p) => ageOf(T, p) > 11 && ageOf(T, p) < 13, 'child'), a = first(live(T), (p) => ageOf(T, p) > 30, 'grown-up'); addEv(T, 'wedding', [k.id, a.id]); },
+  't-divorce-after': (ST, T) => { const p = first(live(T), (p) => p.sp >= 0 && p.ms && !p.sep, 'married'), q = T.P[p.sp]; p.sep = q.sep = p.ms - 10; },
+  't-job-start': (ST, T) => { const p = first(live(T), (p) => p.job && p.job.since != null && ageOf(T, p) > 30, 'worker'); p.job.since = Math.round(p.b + 10 * YR); },
+  't-home-since': (ST, T) => { const h = first(T.H, (x) => !x.gone && x.m.length && x.since != null && x.since >= Math.min.apply(null, x.m.map((id) => T.P[id].b)), 'household'); h.since = Math.min.apply(null, h.m.map((id) => T.P[id].b)) - 1000; },
+  't-year-table': (ST) => { const wy = ST.WY; ST.WY = (y) => { const w = Object.assign({}, wy(y)); if (y === 1990) w.gas = undefined; return w; }; return () => { ST.WY = wy; }; },
+  't-date-words': (ST, T) => { const ds = ST.dateStr; ST.dateStr = (d, l) => (d === T.day ? 'Dec 15, 1900' : ds(d, l)); return () => { ST.dateStr = ds; }; },
+  // ---- Family ----
+  // Someone their own ancestor is two generations each older than the other: a father younger than his son as well.
+  'f-own-ancestor': { also: ['b-father-age'], set: (ST, T) => { const a = addPerson(T, { sex: 'm', b: T.day - 60 * YR }), b = addPerson(T, { sex: 'm', b: T.day - 30 * YR }); a.pa = [-1, b.id]; b.pa = [-1, a.id]; a.kids = [b.id]; b.kids = [a.id]; } },
+  'f-close-marriage': (ST, T) => { const ok = (x) => ST.here(x) && ageOf(T, x) > 25 && x.dt < 0, p = first(live(T), (x) => ok(x) && ST.sibs(x).some((id) => ok(T.P[id])), 'grown brother or sister'), s = T.P[ST.sibs(p).find((id) => ok(T.P[id]))]; p.sp = s.id; s.sp = p.id; p.ms = s.ms = T.day; },
+  'f-sibs-parent': (ST, T) => { const p = first(live(T), (x) => x.pa[0] >= 0 && x.kids.length === 0 && ageOf(T, x) > 20, 'grown child'), o = first(live(T), (x) => x.pa[0] >= 0 && x.pa[0] !== p.pa[0] && x.pa[1] !== p.pa[1] && x.id !== p.id && ageOf(T, x) > 20, 'unrelated person'); T.P[p.pa[0]].kids.push(o.id); },
+  'f-two-parents': (ST, T) => { const p = first(live(T), (x) => x.pa[0] >= 0 && x.pa[1] >= 0, 'child of two'), o = first(live(T), (x) => ageOf(T, x) > ageOf(T, p) + 20 && p.pa.indexOf(x.id) < 0, 'grown-up'); o.kids.push(p.id); },
+  'f-kids-both': (ST, T) => { const p = first(live(T), (x) => x.kids.length > 0, 'parent'); p.kids = p.kids.slice(1); },
+  'f-spouse-both': (ST, T) => { const p = first(live(T), (x) => x.sp >= 0 && ageOf(T, x) > 30, 'married'), q = first(unmarried(T, (x) => ageOf(T, x) > 30 && nonKin(ST, x, p)), 'single'); p.sp = q.id; },
+  'f-dead-spouse': (ST, T) => { const p = first(unmarried(T, (x) => ageOf(T, x) > 30), 'single'), d = first(T.P, (x) => x.d && x.sp < 0 && nonKin(ST, x, p), 'dead'); p.sp = d.id; d.sp = p.id; p.ms = d.ms = d.d - 400; },
+  'f-widow': (ST, T) => { const p = first(live(T), (x) => x.wid == null && ageOf(T, x) > 30, 'person'); p.wid = first(live(T), (x) => x.id !== p.id, 'living').id; },
+  'f-dating-both': (ST, T) => { const p = first(unmarried(T, (x) => ageOf(T, x) > 30), 'single'), q = first(unmarried(T, (x) => ageOf(T, x) > 30 && x.id > p.id && nonKin(ST, x, p)), 'single'); q.dt = p.id; },
+  'f-step-dating': (ST, T) => { const L = unmarried(T, (x) => ageOf(T, x) >= 18); let a = null, b = null; L.some((x) => L.some((y) => { if (x.id < y.id && ST.step(x, y)) { a = x; b = y; return true; } return false; })); if (!a) throw new Error('no step pair'); a.dt = b.id; b.dt = a.id; a.dts = b.dts = T.start; },
+  'f-sep': (ST, T) => { first(unmarried(T, (x) => ageOf(T, x) > 30), 'single').sep = T.day; },
+  'f-child-alone': (ST, T) => {
+    const l = first(T.L, (x) => x.k === 'home' && !x.hh.length && !x.ruin, 'empty house'), k = first(live(T), (x) => ageOf(T, x) > 8 && ageOf(T, x) < 12 && x.hh >= 0, 'child'), oh = T.H[k.hh];
+    const h = { i: T.H.length, m: [k.id], pl: l.i, sav: 0, own: 0, pets: [], ten: 0, since: T.day, gone: 0, why: {}, truck: null, hl: [], pg: [] };
+    T.H.push(h); l.hh.push(h.i); oh.m.splice(oh.m.indexOf(k.id), 1); k.hh = h.i;
+  },
+  'f-names': (ST, T) => { const a = first(live(T), (x) => ageOf(T, x) > 30 && x.after == null, 'person'), b = first(live(T), (x) => x.id !== a.id && x.ln !== a.ln && ST.sibs(x).indexOf(a.id) < 0 && x.after == null, 'person'); b.fn = a.fn; b.ln = a.ln; },
+  'f-sib-names': (ST, T) => { const p = first(live(T), (x) => ST.sibs(x).some((id) => ST.here(T.P[id]) && T.P[id].fn !== x.fn), 'brother or sister'), s = T.P[ST.sibs(p).find((id) => ST.here(T.P[id]))]; s.fn = p.fn; },
+  // ---- Knowing ----
+  'k-before': (ST, T) => { const r = first(T.R, (x) => T.ei[x.ev], 'rumour'); r.born = T.ei[r.ev].d - 10; },
+  'k-dead-learn': (ST, T) => { const r = T.R[T.R.length - 1], d = first(T.P, (x) => x.d && x.d < r.born - 30 && r.kn[x.id] == null, 'dead'); r.kn[d.id] = 0; },
+  'k-unborn': (ST, T) => { const p = first(live(T), (x) => ageOf(T, x) > 10 && ageOf(T, x) < 20, 'young'), e = first(T.E, (x) => x.d < p.b - 100 && x.k !== 'birth', 'old event'); p.mem.push([e.i, 0]); },
+  'k-own-gossip': (ST, T) => { const r = first(T.R, (x) => !x.dead && x.ab.length && x.kn[x.ab[0]] != null, 'rumour its subject knows'), by = first(live(T), (x) => r.ab.indexOf(x.id) < 0, 'teller'); r.v.push({ w: r.ab.slice(), tw: 1, by: by.id }); r.kn[r.ab[0]] = r.v.length - 1; },
+  // A parent who heard talk about their own child (kept alive here), with a display that would have them believe it.
+  'k-parent-rumour': (ST, T) => { let r = null; live(T).some((p) => (p.kn || []).some((ri) => { const x = T.R[ri], s = T.P[x.v[x.kn[p.id]].w[0]]; if (s && s.pa.indexOf(p.id) >= 0) { r = x; return true; } return false; })); if (!r) throw new Error('no parent who heard talk about their child'); r.dead = 0; const st = ST.rumorStance; ST.rumorStance = () => 'yes'; return () => { ST.rumorStance = st; }; },
+  'k-secret-open': (ST, T) => { const r = first(T.R, (x) => x.pub && T.ei[x.ev] && T.ei[x.ev].x, 'rumour everyone heard'); T.ei[r.ev].x.s = 1; },
+  'k-rumour-subject': (ST, T) => { T.R[0].ab = T.R[0].ab.concat([T.P.length + 50]); },
+  'k-memory-event': (ST, T) => { first(live(T), (x) => x.mem && x.mem.length, 'person with memories').mem.push([T.eid + 5000, 0]); },
+  // ---- Place ----
+  'p-closed-shop': (ST, T) => { const l = first(T.L, (x) => x.biz && !x.biz.pub && !x.biz.closed && x.biz.staff.length && x.k !== 'farm', 'shop with staff'); l.biz.closed = T.day; l.biz.cash = 0; },
+  'p-job-books': (ST, T) => { const l = first(T.L, (x) => x.biz && x.biz.staff.length, 'staffed place'); l.biz.staff = l.biz.staff.slice(1); },
+  'p-owner': (ST, T) => { const l = first(T.L, (x) => x.biz && !x.biz.pub && !x.biz.closed && x.own >= 0 && x.k !== 'mill' && x.k !== 'dollar', 'owned shop'); l.own = -1; },
+  'p-overfull': (ST, T) => { const l = first(T.L, (x) => (x.k === 'apts' || x.k === 'trailer') && x.hh.length, 'apartments'); l.cap = l.hh.length - 1; },
+  'p-two-hh': (ST, T) => { const a = first(T.L, (x) => x.k === 'home' && x.hh.length === 1, 'house'), b = first(T.L, (x) => x.k === 'home' && x.hh.length === 1 && x !== a, 'house'); a.hh.push(b.hh[0]); },
+  'p-ruin': (ST, T) => { first(T.L, (x) => x.k === 'home' && x.hh.length, 'house').ruin = 1; },
+  'p-regular': (ST, T) => { first(live(T), (x) => ageOf(T, x) > 30, 'grown-up').reg = first(T.L, (x) => x.k === 'home', 'house').i; },
+  'p-one-kind': (ST, T) => { const sh = T.L.filter((x) => x.biz && !x.biz.pub && !x.biz.closed && x.k !== 'farm' && x.k !== 'mill'); sh[1].k = sh[0].k; },
+  'p-home': (ST, T) => { const p = first(live(T), (x) => ageOf(T, x) > 30 && T.H[x.hh].m.length > 1, 'person'); const h = T.H[p.hh]; h.m.splice(h.m.indexOf(p.id), 1); },
+  'p-live-list': (ST, T) => { const p = first(live(T), (x) => ageOf(T, x) > 40 && x.sp < 0 && !x.kids.length && T.H[x.hh].m.length === 1, 'person living alone'); T.live.splice(T.live.indexOf(p.id), 1); },
+  'p-school': (ST, T) => { first(live(T), (x) => ageOf(T, x) > 9 && ageOf(T, x) < 11, 'child').st = 'child'; },
+  'p-council': (ST, T) => { T.council.seats[0] = first(T.P, (x) => x.aw && !x.d, 'person away').id; },
+  // ---- Money ----
+  'm-finite': (ST, T) => { first(T.H, (x) => !x.gone && x.m.length, 'household').sav = NaN; },
+  'm-budget': (ST, T) => { T.bud.cash = 500000; },
+  'm-loan-people': (ST, T) => { T.D.push({ i: T.D.length, a: T.P.length + 50, b: T.live[0], bh: -1, amt: 100, d: T.day, ev: -1, paid: 0, bad: 0 }); },
+  'm-loan-living': (ST, T) => { const d = first(T.P, (x) => x.d && T.day - x.d > 400, 'dead'); T.D.push({ i: T.D.length, a: T.live[0], b: d.id, bh: -1, amt: 100, d: d.d - 100, ev: -1, paid: 0, bad: 0 }); },
+  'm-gone-cash': (ST, T) => { first(T.H, (x) => x.gone && !x.sav, 'household gone').sav = 5; },
+  'm-closed-cash': (ST, T) => { const l = first(T.L, (x) => x.biz && !x.biz.pub && x.biz.closed, 'closed shop'); l.biz.cash = (l.biz.cash || 0) + 100; },
+  'm-negative': (ST, T) => { first(T.H, (x) => !x.gone && x.m.length && !(x.why && x.why.broke != null) && !T.D.some((d) => d.bh === x.i), 'household').sav = -20000; },
+  'm-price': (ST, T) => { first(T.L, (x) => x.biz && x.biz.pr != null, 'shop with prices').biz.pr = 0; },
+  // ---- Story ----
+  's-case-ends': (ST, T) => { first(T.cases, (c) => T.day - c.d > 4 * YR, 'old case').st = 'trial'; },
+  's-engaged': (ST, T) => { const e = first(T.E, (x) => x.k === 'engaged' && T.day - x.d > 4 * YR, 'old engagement'), ok = (x) => x.b < e.d - 25 * YR && !x.eng, p = first(unmarried(T, ok), 'single'), q = first(unmarried(T, (x) => ok(x) && x.id > p.id && x.sex !== p.sex && nonKin(ST, x, p)), 'single'); e.w = [p.id, q.id]; p.dt = q.id; q.dt = p.id; p.dts = q.dts = e.d; p.eng = q.eng = 1; },
+  's-house-argue': (ST, T) => { first(T.L, (x) => x.k === 'home', 'house').hold = { d: T.day - 2000 }; },
+  's-feud-cause': (ST, T) => { delete first(T.E, (x) => x.k === 'feud' && x.c && x.c.length, 'feud').c; },
+  's-words': (ST, T) => { addEv(T, 'nosuchkind', [T.live[0]]); },
+  's-cause-kinds': (ST, T) => { delete first(T.E, (x) => x.k === 'fender' && x.c && x.c.length, 'fender bender').c; },
+  's-wreck-witness': (ST, T) => { T.P[first(T.E, (x) => x.k === 'crash', 'wreck').w[0]].drv = -1; },
+  's-stoplight': (ST, T) => { T.council.issues.push({ k: 'stoplight', born: T.day, ev: first(T.E, (x) => x.k === 'hired', 'event').i, tries: 0 }); },
+  's-promise': (ST, T) => { const w = first(T.W, (x) => !x.st && x.due < T.day + 5000, 'open promise'); w.due = T.day - 800; },
+  's-alone-case': (ST, T) => { T.cases[0].ev = T.eid + 5000; },
+  // ---- Population ----
+  'n-range': (ST) => { const b = ST.LAWS.bounds; ST.LAWS.bounds = () => [1000, 2000]; return () => { ST.LAWS.bounds = b; }; },
+  'n-floors': (ST, T) => { T.bud.hist = T.bud.hist.concat([-1, -1, -1, -1, -1, -1, -1, -1, -1, -1]); },
+  'n-households': (ST, T) => { const l = first(T.L, (x) => x.k === 'home' && !x.hh.length && !x.ruin, 'empty house'); T.H.push({ i: T.H.length, m: [], pl: l.i, sav: 0, own: 0, pets: [], ten: 0, since: T.day, gone: 0, why: {}, truck: null, hl: [], pg: [] }); l.hh.push(T.H.length - 1); },
+  'n-groups': (ST, T) => { const p = first(live(T), (x) => ageOf(T, x) > 30, 'grown-up'), g = first(T.G, (x) => !x.gone && x.m.indexOf(p.id) < 0, 'circle'); p.g = (p.g || []).concat([g.i]); }
+};
+
+// Each law's full answer (not cut at 12), as a sorted list of what it says.
+// what: the sorted lines; who: the sorted people (names change when a test renames someone, ids do not).
+function answers(ST, T) { const out = {}, keep = ST.T; ST.T = T; try { ST.LAWS.forEach((x) => { let r; try { r = x.check(T) || []; } catch (e) { r = [{ what: 'threw ' + e.message, who: [] }]; } out[x.id] = { what: r.map((g) => g.what).sort(), who: r.map((g) => (g.who || []).join(',')).sort().join(';') }; }); } finally { ST.T = keep; } return out; }
+
+// Runs every test on copies of the town in `pack`. Answers a list of failures (empty when every law catches its fault).
+function run(ST, pack) {
+  const fails = [], keepT = ST.T, keepC = ST.C;
+  try {
+    const base = answers(ST, ST.unpack(pack));
+    ST.LAWS.forEach((law) => { if (!LAWTEST[law.id]) fails.push('law ' + law.id + ' has no test that breaks it'); });
+    Object.keys(LAWTEST).forEach((id) => {
+      const law = ST.LAWS.byId(id); if (!law) { fails.push('LAWTEST names ' + id + ', which is not a law'); return; }
+      const t = typeof LAWTEST[id] === 'function' ? { set: LAWTEST[id] } : LAWTEST[id];
+      const T = ST.unpack(pack); let undo = null, got;
+      try { undo = t.set(ST, T); got = answers(ST, T); } catch (e) { fails.push('law ' + id + ': its test could not break the town: ' + e.message); return; } finally { if (typeof undo === 'function') undo(); }
+      const was = {}; base[id].what.forEach((w) => { was[w] = (was[w] || 0) + 1; });
+      const fresh = got[id].what.filter((w) => { if (was[w]) { was[w]--; return false; } return true; });
+      if (!fresh.length) fails.push('law ' + id + ' did not catch its own fault');
+      ST.LAWS.forEach((o) => { if (o.group === law.group || (t.also || []).indexOf(o.id) >= 0) return; if (got[o.id].who !== base[o.id].who) fails.push('law ' + id + '’s fault also changed ' + o.id + ' (another group): ' + (got[o.id].what.filter((w) => base[o.id].what.indexOf(w) < 0)[0] || 'fewer answers')); });
+    });
+  } finally { ST.T = keepT; ST.C = keepC; }
+  return fails;
+}
+module.exports = { LAWTEST, run, answers };
+if (require.main === module) {
+  ['data', 'sim1', 'sim2', 'sim3', 'sim4', 'sim5', 'view', 'view2', 'words', 'audit', 'laws'].forEach((f) => require('../src/' + f + '.js'));
+  const { found } = require('./found.js'); found(7); const t = Date.now(), f = run(global.ST, global.ST.pack());
+  f.forEach((m) => console.log('FAIL', m));
+  console.log(f.length ? f.length + ' problems' : 'Each of the ' + global.ST.LAWS.length + ' laws catches its own fault (' + ((Date.now() - t) / 1000).toFixed(1) + ' s).');
+  if (f.length) process.exit(1);
+}

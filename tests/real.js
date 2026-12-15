@@ -11,8 +11,8 @@
 // machine cancels out. Sizes are the lighter save the app writes (ST.packLight).
 const fs = require('fs'), path = require('path'), zlib = require('zlib');
 const SIMS = ['sim5', 'sim6', 'sim7', 'sim8', 'sim9', 'sim10', 'sim11', 'sim12'].filter((f) => fs.existsSync(path.join(__dirname, '../src/' + f + '.js')));
-['data', 'sim1', 'sim2', 'sim3', 'sim4'].concat(SIMS, ['view', 'view2', 'words', 'audit', 'time']).forEach((f) => require('../src/' + f + '.js'));
-const ST = global.ST;
+['data', 'sim1', 'sim2', 'sim3', 'sim4'].concat(SIMS, ['view', 'view2', 'words', 'audit', 'laws', 'time']).forEach((f) => require('../src/' + f + '.js'));
+const ST = global.ST, F = require('./found.js');
 
 // ---- kinds (1.6) ----
 // The true roots: kinds that may have no cause. Must equal ST.ROOTKINDS (sim5.js).
@@ -82,7 +82,8 @@ function calibrate() {
   if (s < 0) console.log(s);
   return cpu() - t;
 }
-function found(seed) { const T = ST.newTown(seed, START); ST.coarse = true; try { ST.runTo(T.start - 1); } finally { ST.coarse = false; } return T; }
+// Through tests/found.js: the town is marked with this version, so every law of it judges the town.
+function found(seed) { return F.found(seed, START); }
 const kb = (s) => Math.round(s.length / 1024);
 const gzkb = (s) => Math.round(zlib.gzipSync(s).length / 1024);
 const DECADE = ['birth', 'death', 'wedding', 'divorce'];
@@ -187,7 +188,24 @@ if (prev && !FAST) {
     if (k !== 'moment' && !ST.CATMAP[k]) fail('no group (CATMAP) for the kind ' + k);
   });
   out.newkinds = newk;
+  // S0.6: the kinds that may name someone after their death (D.AFTERDEATH, data.js) are all kinds the town knows.
+  Object.keys(ST.D.AFTERDEATH || {}).forEach((k) => { if (!ST.TXT[k]) fail('D.AFTERDEATH names ' + k + ', which is not a kind of event'); });
+  if (!ST.D.AFTERDEATH) fail('D.AFTERDEATH is missing (data.js)');
   console.log('Kinds: ' + out.kinds + ' seen, ' + Object.keys(newk).length + ' held to the cause rule (not in OLDKINDS)' + (Object.keys(newk).length ? ' (' + Object.keys(newk).sort().map((k) => k + ' ' + newk[k]).join(', ') + ')' : '') + '.');
+}
+
+// ---- 3b. The laws of the town (S0.6, src/laws.js) ----
+// Every law up to this version holds on the 3 founded towns and on seed 7 after 10 years of play; judging a town takes at
+// most 300 ms (CPU, after its past is written; the median of the 4 towns).
+{
+  const ms = [];
+  [3, 7, 11].map((s) => [s + ' after its past', towns[s].T]).concat([['7 after 10 years', playT]]).forEach(([tag, T]) => {
+    const t = cpu(), r = ST.lawCheck(T, { sim: ST.SIM }); ms.push(cpu() - t);
+    ST.lawLines(r).forEach((m) => fail('seed ' + tag + ': ' + m));
+  });
+  out.lawMs = Math.round(median(ms));
+  lim('judging the laws, ms (at most 300)', out.lawMs, 300);
+  console.log('Laws: ' + ST.LAWS.length + ' laws, ' + ST.LAWS.filter((x) => x.from <= ST.SIM).length + ' for this version; judged in ' + out.lawMs + ' ms.');
 }
 
 // ---- 4. Each stage's expectations ----
