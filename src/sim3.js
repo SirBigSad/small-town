@@ -85,7 +85,7 @@
         else if (kin) { const kh = HH(kin); h.m.slice().map(P).forEach((p) => ST.joinHH(p, kh)); kh.ten += 15; }
         else ST.leaveHH(h, 'after losing the house', [e]);
       });
-      if (!l.hh.length) { l.k = 'lot'; l.own = -1; l.b = 0; l.was = []; l.v = 0; }
+      if (!l.hh.length) { l.k = 'lot'; l.own = -1; l.b = 0; l.was = []; l.v = 0; ST.placesChanged(); }
     } else if (l.biz) {
       l.biz.cash -= 18000;
       if (l.biz.cash < -6000) ST.closeBiz(l, [e], what);
@@ -179,7 +179,7 @@
       if (C.day - T.ei[T.flags.millClosed].d > 700 && T.econ.x > 0.9 && ch(0.05)) {
         const rich = adultsHere().filter((p) => HH(p) && HH(p).sav > 30000 && p.t[TR.amb] > 55 && !(p.job && p.job.role === 'owner'))[0];
         const e = ev('millreopen', rich ? [rich.id] : [], { m: 5, c: [T.flags.millClosed], p: pl.i, f: 3 });
-        b.closed = 0; b.ord = 85; b.cap = 10; b.low = 0; b.mkt = 1; b.open2 = C.day; b.sw = 0; b.notice = 0; millHush(b); b.rum = -1; T.flags.millClosed = 0; T.flags.millShaky = 0;
+        b.closed = 0; ST.placesChanged(); b.ord = 85; b.cap = 10; b.low = 0; b.mkt = 1; b.open2 = C.day; b.sw = 0; b.notice = 0; millHush(b); b.rum = -1; T.flags.millClosed = 0; T.flags.millShaky = 0;
         if (rich) { HH(rich).sav -= 25000; ST.unhire(rich); rich.job = { pl: pl.i, role: 'owner', since: C.day }; rich.st = 'work'; pl.own = rich.id; T.flags.millCorp = 0; } else { pl.own = -1; T.flags.millCorp = e; }
         const back = callBack(pl, e); if (back) (T.ei[e].x = T.ei[e].x || {}).back = back;
       }
@@ -258,7 +258,7 @@
     b.laid = b.staff.slice(); // kept so the mill knows whom to call first if it ever reopens
     b.staff.slice().map(P).forEach((p) => ST.lose(p, 'closed', [e]));
     if (owner) { ST.unhire(owner); owner.st = 'jobless'; owner.jl = C.day; owner.why.jobless = e; owner.rep = clamp(owner.rep - 20, -100, 100); }
-    b.closed = C.day; b.sw = 0; b.cev = e; pl.own = -1; T.flags.millClosed = e; T.live.map(P).forEach((p) => ST.mem(p, e, -3));
+    b.closed = C.day; ST.placesChanged(); b.sw = 0; b.cev = e; pl.own = -1; T.flags.millClosed = e; T.live.map(P).forEach((p) => ST.mem(p, e, -3));
   }
   // Each year the mill stays shut, the paper counts what it has cost.
   function leanYear() {
@@ -677,7 +677,7 @@
     T.L.forEach((l) => {
       if (l.k !== 'home' || l.hh.length) return;
       if (!l.ab && l.v && C.day - l.v > 2600) { l.ab = C.day; }
-      else if (l.ab && C.day - l.ab > 2200) { l.k = 'lot'; l.ab = 0; l.own = -1; l.b = 0; l.was = []; l.v = 0; }
+      else if (l.ab && C.day - l.ab > 2200) { l.k = 'lot'; l.ab = 0; l.own = -1; l.b = 0; l.was = []; l.v = 0; ST.placesChanged(); }
     });
     T.P.forEach((p) => { if (p.kn && p.kn.length > 10) p.kn = p.kn.filter((i) => !T.R[i].dead); });
     if (T.flags.millClosed) leanYear();
@@ -766,7 +766,7 @@
         T.council.issues = T.council.issues.filter((i) => i.k !== 'merge');
         if (C.students.length >= 40) { ev('mergeoff', [], { m: 3, c: [T.mergeEv], f: 2 }); return; }
         const s = find('school'), e = ev('schoolclosed', [], { m: 5, c: [T.mergeEv, T.council.last.merge], p: s.i, x: { n: C.students.length }, f: -3 });
-        s.biz.staff.slice().map(P).forEach((p) => ST.lose(p, 'closed', [e])); s.biz.cap = 0; s.biz.closed = C.day; T.flags.schoolClosed = e; T.live.map(P).forEach((p) => ST.mem(p, e, -2));
+        s.biz.staff.slice().map(P).forEach((p) => ST.lose(p, 'closed', [e])); s.biz.cap = 0; s.biz.closed = C.day; ST.placesChanged(); T.flags.schoolClosed = e; T.live.map(P).forEach((p) => ST.mem(p, e, -2));
       }
     });
   }
@@ -845,6 +845,8 @@
   // ---------- one day ----------
   ST.stepDay = () => {
     const T = ST.T; T.day++;
+    // Nothing kept for one day may live into the next (PLAN 1.4).
+    { const K = ST.K(T); K.day = {}; K.wd = null; }
     const C = ST.C = Object.assign({ day: T.day }, ST.ymd(T.day));
     if (!T.yr) T.yr = { b: 0, d: 0, mar: 0, div: 0, inn: 0 };
     if (!T.todo) T.todo = [];
@@ -864,6 +866,8 @@
     if (C.d === 22) { world(); issues(); }
     calendar();
     ST.X.daily();
+    ST.outDay(C);
+    { const hk = ST.HK.day; for (let i = 0; i < hk.length; i++) hk[i](C); }
     if (!ST.coarse) moments();
     const mul = ST.coarse ? 3 : 1, rate = ST.coarse ? 0.2 : 0.6, live = T.live;
     // Some people talk to someone today; a seventh of the town gets its weekly look.
@@ -897,6 +901,7 @@
     return JSON.stringify(o);
   };
   ST.unpack = (str) => {
+    ST.simCheck();
     const T = JSON.parse(str), saved = T.names; T.ei = {}; T.names = {}; T.P = T.P.map(ST.fat);
     T.E.forEach((e) => { T.ei[e.i] = e; });
     if (saved && typeof saved === 'object') T.names = saved; else T.P.forEach((p) => { if (!p.d) T.names[p.fn + ' ' + p.ln] = 1; });

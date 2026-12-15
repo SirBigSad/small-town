@@ -315,55 +315,7 @@
   ST.knows = (p) => (p.kn || []).map((i) => ST.T.R[i]).filter((r) => r && !r.dead && r.kn[p.id] != null).map((r) => ({ r: r, ver: r.kn[p.id], wrong: r.v[r.kn[p.id]].tw === 2 || (r.x && r.x.unproven), own: r.ab.indexOf(p.id) >= 0 }));
 
   // ---- where everyone is right now
-  const OPEN = { bar: [15, 25], diner: [5, 15], grocery: [7, 20], cafe: [6, 15], alley: [16, 23], pizza: [11, 22], salon: [9, 17], school: [7, 16], mill: [6, 15], farm: [6, 18] };
-  ST.whereIs = (p, day, hour) => {
-    const T = ST.T, h = HH(p), home = h ? h.pl : -1, c = ST.ymd(day), a = ageAt(p, day), wk = c.dow === 0 || c.dow === 6;
-    const r = ST.hash(p.id, day, hour >> 1), r2 = ST.hash(p.id, day, 77);
-    const find = (k) => { const l = T.L.find((x) => x.k === k && !(x.biz && x.biz.closed)); return l ? l.i : -1; };
-    const at = (pl, act) => ({ pl: pl >= 0 ? pl : home, act: pl >= 0 ? act : 'at home' });
-    if (hour < 5 || hour >= 23) { if (p.drink >= 2 && hour >= 23 && r2 < 0.4 && find('bar') >= 0) return at(find('bar'), 'closing down the bar'); return { pl: home, act: 'asleep' }; }
-    if (a < 5) return { pl: home, act: 'at home' };
-    if (p.g && ST.meetAt) { const mt = ST.meetAt(p, c, hour); if (mt) return mt; }
-    if (c.dow === 0 && hour >= 10 && hour < 12 && p.t[TR.faith] > 52) return at(find('church'), 'at church');
-    const fall = c.m === 8 || c.m === 9;
-    if (c.dow === 5 && fall && hour >= 19 && hour < 22 && !T.flags.schoolClosed && (p.st === 'student' ? a >= 12 : r2 < 0.35)) return at(find('school'), 'at the game');
-    if (p.st === 'student') {
-      const summer = c.m >= 5 && c.m <= 7 && !(c.m === 5 && c.d < 4);
-      if (!wk && !summer && hour >= 8 && hour < 15) return T.flags.schoolClosed ? { pl: -2, act: 'at school in Milford' } : at(find('school'), 'in class');
-      if (hour >= 15 && hour < 18 || (summer || wk) && hour >= 10 && hour < 18) { if (fall && p.sex === 'm' && a >= 14.4 && !wk && hour < 17) return at(find('school'), 'at practice'); return r < 0.4 ? at(find('park'), 'at the park') : r < 0.5 && a > 12 ? at(find('pizza') >= 0 ? find('pizza') : find('diner'), 'hanging around') : { pl: home, act: 'at home' }; }
-      return { pl: home, act: hour >= 21 ? 'asleep' : 'at home' };
-    }
-    // A regular: the same stool at the counter in the morning, or at the bar in the evening.
-    if (p.reg != null && p.reg >= 0 && a >= 18) {
-      const rl = T.L[p.reg], bar = rl && rl.k === 'bar', jo = p.job ? OPEN[T.L[p.job.pl].k] || [8, 17] : null;
-      if (rl && rl.biz && !rl.biz.closed && r2 < 0.8 && (bar ? hour >= 18 && hour < 21 : hour >= 7 && hour < 9 && (wk || (!jo || hour < jo[0]) && p.st !== 'commute'))) return { pl: rl.i, act: bar ? 'on the same stool as always' : 'at the counter, a regular' };
-    }
-    if (p.job) {
-      const l = T.L[p.job.pl], o = OPEN[l.k] || [8, 17]; let s = o[0], e = o[1];
-      if (l.k === 'bar') { if (hour >= s || hour < 1) return { pl: l.i, act: p.job.role === 'owner' ? 'behind the bar' : 'working' }; }
-      else {
-        const works = !wk || ['diner', 'grocery', 'farm', 'cafe', 'pizza', 'alley', 'salon', 'hardware', 'motel', 'dollar', 'bakery'].indexOf(l.k) >= 0 && (c.dow === 6 || l.k === 'diner' || l.k === 'farm') || (l.k === 'church' && c.dow === 0) || (l.k === 'police' && r2 < 0.5);
-        if (works && hour >= s && hour < e) { if (hour === 12 && r < 0.25 && find('diner') >= 0 && l.k !== 'diner') return at(find('diner'), 'at lunch'); return { pl: l.i, act: p.job.role === 'owner' ? 'running the place' : 'working' }; }
-      }
-    } else if (p.st === 'commute' && !wk && hour >= 6 && hour < 18) return { pl: -2, act: 'at work in ' + p.com.town };
-    else if (!p.job) {
-      if (hour >= 6 && hour < 9 && (p.t[TR.soc] > 48 || p.st === 'retired') && r2 < 0.6) return at(find('cafe') >= 0 && r2 < 0.2 ? find('cafe') : find('diner'), 'having coffee');
-      if (p.st === 'jobless' && p.drink >= 1 && hour >= 15 && hour < 18 && r2 < 0.7) return at(find('bar'), 'drinking early');
-      if (hour >= 9 && hour < 17) { if (r < 0.18) return at(find('grocery'), 'shopping'); if (r < 0.26) return at(find('library'), 'at the library'); if (r < 0.34 && a > 60) return at(find('park'), 'on a bench at the park'); if (r < 0.4 && p.wid != null) return at(find('cemetery'), 'visiting the grave'); }
-    }
-    if (hour >= 17 && hour < 19 && r < 0.2 && a >= 10 && h && h.pets.some((x) => x.k === 'dog') && find('park') >= 0) return at(find('park'), 'walking the dog');
-    // evenings and days off
-    if (hour >= 17 && hour < 23) {
-      if (p.drink >= 1 && r2 < (p.drink === 1 ? (c.dow >= 4 ? 0.16 : 0.05) : 0.2 + p.drink * 0.15) * (a > 74 ? 0.3 : 1)) return at(find('bar'), p.drink >= 2 ? 'drinking' : 'having a beer');
-      if (c.dow === 3 && hour >= 18 && hour < 20 && p.t[TR.faith] > 70) return at(find('church'), 'at Wednesday service');
-      if (c.dow === 1 && c.d <= 7 && hour >= 18 && hour < 21 && (T.council.seats.indexOf(p.id) >= 0 || (p.t[TR.nosy] > 72 && r2 < 0.5))) return at(find('hall'), 'at the council meeting');
-      if (hour < 21 && r < 0.1 && p.t[TR.soc] > 50) return at(find('alley') >= 0 ? find('alley') : find('diner'), find('alley') >= 0 ? 'bowling' : 'having supper out');
-      if (hour < 20 && r < 0.18) return at(find('grocery'), 'shopping');
-    } else if (wk && hour >= 9 && hour < 17) {
-      if (r < 0.12) return at(find('grocery'), 'shopping'); if (r < 0.2) return at(find('hardware'), 'at the hardware store'); if (r < 0.3 && p.kids.some((k) => ageAt(P(k), day) < 12 && here(P(k)))) return at(find('park'), 'at the park with the kids'); if (r < 0.36) return at(find('diner'), 'having breakfast out');
-    }
-    return { pl: home, act: hour >= 22 || hour < 6 ? 'asleep' : 'at home' };
-  };
+  // ST.whereIs, OPEN and ST.meetAt live in sim5.js: from stage 1 on, the simulation reads them too.
   // Everyone's place at one moment: { where: {id: {pl, act}}, at: {place: [ids]} }. Events happening this hour pull people to them.
   let snapKey = '', snap = null;
   ST.snapshot = (now) => {

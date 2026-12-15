@@ -147,8 +147,6 @@
   ST.nameOf = (p) => (p.nk && p.nk === 'Little ' + p.fn ? p.nk + ' ' + p.ln : (p.nk ? p.fn + ' “' + p.nk + '” ' + p.ln : p.fn + ' ' + p.ln) + ST.sfx(p));
   const oldJob = ST.jobLine;
   ST.jobLine = (p) => { if (!p.d && p.aw && !p.jail && ['to find work', 'the city', 'nowhere to live', 'after the divorce', 'after losing the house', 'separated'].indexOf(p.awWhy) >= 0) return 'Moved to ' + (ST.hash(p.id, 7, 7) < 0.45 ? ST.T.N.name : 'the city') + ' in ' + ST.year(p.aw); return oldJob(p); };
-  // Where a circle meets, if this person's circle is meeting right now.
-  ST.meetAt = (p, c, hour) => { const T = ST.T; if (!p.g || !T.G) return null; for (let i = 0; i < p.g.length; i++) { const g = T.G[p.g[i]]; if (g && !g.gone && X.meets(g, c, hour)) { const pl = X.gplace(g); if (pl >= 0) return { pl: pl, act: D.GROUPS[g.k].act, g: g.i }; } } return null; };
   ST.groupName = (g) => D.GROUPS[g.k].n.replace(/^./, (c) => c.toUpperCase());
   ST.groupWhen = (g) => { const d = D.GROUPS[g.k], DAYS = ['Sundays', 'Mondays', 'Tuesdays', 'Wednesdays', 'Thursdays', 'Fridays', 'Saturdays']; return (d.dow.length >= 5 ? 'Weekday mornings' : (d.first ? 'First ' + DAYS[d.dow[0]].slice(0, -1) + ' of the month' : DAYS[d.dow[0]])) + ' at ' + ST.clock(d.hr) + (d.mo ? (d.mo.length === 1 ? ', in ' + MONTHS[d.mo[0]] : ', ' + MONTHS[d.mo[0]] + ' to ' + MONTHS[d.mo[d.mo.length - 1]]) : ''); };
 

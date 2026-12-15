@@ -1,0 +1,240 @@
+// The realism stages' own check (PLAN-REAL 1.8). Founds towns and measures how long history takes, how big the save is,
+// how fast a day of play runs, then checks every kind of event has words, a group and a cause, that each stage's new
+// things really happen, and that nothing the town reads is left stale or rolled by the screens.
+//   node tests/real.js              every check; fails over the speed and size limits
+//   node tests/real.js --soft       the same, but speed and size only print (CI machines are too noisy to judge)
+//   node tests/real.js --baseline   at the build before the realism work: write tests/real-baseline.json
+//   node tests/real.js --prev       write tests/real-prev.json (the numbers the next stage is held to), at the end of a stage
+//   node tests/real.js --long       also play seed 7 for 30 years and check the town still stands
+//   node tests/real.js --fast       skip the timing (one founding per seed): for quick checks while building
+// Speed is CPU time divided by a fixed calibration loop, the median of three foundings per seed, so a busier or slower
+// machine cancels out. Sizes are the lighter save the app writes (ST.packLight).
+const fs = require('fs'), path = require('path'), zlib = require('zlib');
+const SIMS = ['sim5', 'sim6', 'sim7', 'sim8', 'sim9', 'sim10', 'sim11', 'sim12'].filter((f) => fs.existsSync(path.join(__dirname, '../src/' + f + '.js')));
+['data', 'sim1', 'sim2', 'sim3', 'sim4'].concat(SIMS, ['view', 'view2', 'words', 'audit', 'time']).forEach((f) => require('../src/' + f + '.js'));
+const ST = global.ST;
+
+// ---- kinds (1.6) ----
+// The true roots: kinds that may have no cause. Must equal ST.ROOTKINDS (sim5.js).
+const ROOTS = ['worldday', 'lockdown', 'draftnight', 'gasprices', 'bigbox', 'recordwx', 'snowday', 'heatwave', 'icestorm', 'thanks', 'opener',
+  'shutdown', 'decoration', 'firsttv', 'pit', 'jubilee', 'cutback', 'stranger', 'bday', 'summerjob', 'bankbought'];
+// The older kinds that already had events with no cause at build 14 (written once from that build's towns: seeds 3, 7
+// and 11 founded and seed 7 played 10 years, plus tests/many.js's 40 towns, which added grouplead, movedout and pageant).
+// They are exempt from the cause rule. A stage that gives one of them a cause takes it off this list. (72 kinds; on seed 7
+// they are 2,178 of the 4,687 events of its history.)
+const OLDKINDS = ['affair', 'argue', 'arrived', 'bill', 'birth', 'blizzard', 'boughthome', 'breakup', 'broke', 'brokeword',
+  'budget', 'builthome', 'burglary', 'bypassprop', 'cantata', 'closed', 'commute', 'crash', 'dating', 'death',
+  'diagnosed', 'drinking', 'dropout', 'dropped', 'drought', 'election', 'engaged', 'expand', 'expecting',
+  'fading', 'fair', 'favor', 'fight', 'fire', 'fired', 'flood', 'founded', 'game', 'graduated', 'groupend',
+  'grouplead', 'groupnew', 'hired', 'hurt', 'laidoff', 'layoffs', 'left', 'license', 'loan', 'low', 'mayor',
+  'mergeplan', 'millaccident', 'moment', 'movedin', 'movedout', 'newhouse', 'nplant', 'opened', 'pageant',
+  'pet', 'promoted', 'recession', 'retired', 'rivalry', 'season', 'seat', 'tookover', 'tornado', 'vandal',
+  'vote', 'wander'];
+// What each stage expects to happen: [stage, kind, min summed over the 3 founded towns, min in seed 7's 10 played years, note],
+// or [stage, fn(T, where) => message or null, note] for a check of the town's state ('hist' after founding, 'play' after play).
+const EXPECT = [];
+// Forced runs (1.8): [stage, name, setup(T) on a copy, years, kind or fn(T) => message or null]. ST.TEST multipliers are set
+// only inside these runs and cleared after.
+const FORCE = [];
+
+// Kinds too rare for 3 towns that must happen at least once in tests/many.js's 40 towns (its --kinds count).
+const MANYKINDS = [];
+
+module.exports = { ROOTS, OLDKINDS, EXPECT, FORCE, MANYKINDS };
+if (require.main !== module) return;
+
+const args = process.argv.slice(2), has = (a) => args.includes(a);
+const SOFT = has('--soft') || has('--fast'), BASE = has('--baseline'), PREV = has('--prev'), LONG = has('--long'), FAST = has('--fast');
+const START = ST.realDay(2026, 11, 13), BF = path.join(__dirname, 'real-baseline.json'), PF = path.join(__dirname, 'real-prev.json');
+let fails = 0; const warn = [];
+const fail = (m) => { fails++; console.log('FAIL', m); };
+const gate = (m) => { if (SOFT || BASE) { warn.push(m); console.log('OVER (soft)', m); } else fail(m); };
+const cpu = () => { const u = process.cpuUsage(); return (u.user + u.system) / 1000; };
+const median = (a) => a.slice().sort((x, y) => x - y)[a.length >> 1];
+const r2 = (x) => Math.round(x * 100) / 100;
+
+// A fixed piece of work, about half a second, shaped like the simulation's own: objects of a few shapes read through one
+// place (like people), sparse maps keyed by id (like ties) listed and grown, short arrays made and dropped.
+function calibrate() {
+  const t = cpu(), objs = []; let s = 0;
+  for (let i = 0; i < 1500; i++) { const o = { id: i, a: i & 7, r: {} }; if (i % 3 === 0) o.b = 1; if (i % 5 === 0) o.c = 2; if (i % 7 === 0) o.d = 3; for (let j = 0; j < 30; j++) o.r[(i * 7 + j * 13) % 700] = [j, i, 0, 0, 0]; objs.push(o); }
+  for (let n = 0; n < 900; n++) for (let i = 0; i < objs.length; i++) {
+    const o = objs[i]; s += o.a + (o.b || 0) + (o.c || 0) + (o.d || 0);
+    const x = o.r[(n * 11 + i) % 700]; if (x) x[0] = (x[0] + 1) & 127; else if ((n + i) % 9 === 0) o.r[(n * 11 + i) % 700] = [0, n, 0, 0, 0];
+    if ((n + i) % 24 === 0) { const k = Object.keys(o.r); s += k.length + +k[(n + i) % k.length]; if (k.length > 60) o.r = {}; }
+    if ((n & 31) === 0) { const arr = [o.a, n, i]; s += arr.length; }
+  }
+  if (s < 0) console.log(s);
+  return cpu() - t;
+}
+function found(seed) { const T = ST.newTown(seed, START); ST.coarse = true; try { ST.runTo(T.start - 1); } finally { ST.coarse = false; } return T; }
+const kb = (s) => Math.round(s.length / 1024);
+const gzkb = (s) => Math.round(zlib.gzipSync(s).length / 1024);
+const DECADE = ['birth', 'death', 'wedding', 'divorce'];
+function townNumbers(T) {
+  const live = T.live.map(ST.P), hh = T.H.filter((h) => !h.gone && h.m.length), sav = hh.map((h) => h.sav).sort((a, b) => a - b);
+  const kinds = {}, empty = {}; T.E.forEach((e) => { kinds[e.k] = (kinds[e.k] || 0) + 1; if (!(e.c && e.c.length)) empty[e.k] = 1; });
+  return { live: live.length, hh: hh.length, red: r2(hh.filter((h) => h.sav < 0).length / hh.length * 100), medSav: sav[sav.length >> 1], drinkers: live.filter((p) => p.drink >= 2).length,
+    events: T.E.length, rec: kinds.recession || 0, dec: DECADE.reduce((o, k) => { o[k] = kinds[k] || 0; return o; }, {}), empty: Object.keys(empty) };
+}
+
+const base = fs.existsSync(BF) ? JSON.parse(fs.readFileSync(BF, 'utf8')) : null;
+const prev = fs.existsSync(PF) ? JSON.parse(fs.readFileSync(PF, 'utf8')) : null;
+const out = { when: 'SIM ' + ST.SIM, files: SIMS };
+
+// ---- 1. Speed: founding cost ----
+// The calibration runs right before each founding and each founding is divided by its own: the load on a shared machine
+// changes from minute to minute, so a calibration taken once at the start would not cancel it.
+const seeds = [3, 7, 11], towns = {}, found1 = {}, cost = {}, cals = [];
+seeds.forEach((seed) => {
+  const runs = [], rat = [];
+  for (let n = 0; n < (FAST ? 1 : 3); n++) { const c = calibrate(); cals.push(c); const t = cpu(); found(seed); const f = cpu() - t; runs.push(f); rat.push(f / c); }
+  found1[seed] = Math.round(median(runs)); cost[seed] = r2(median(rat)); towns[seed] = townNumbers(ST.T); towns[seed].T = ST.T; towns[seed].packLight = seed === 7 ? ST.packLight() : null;
+});
+const cal = median(cals);
+out.cal = Math.round(cal); out.found = found1; out.cost = cost; out.costMean = r2(seeds.reduce((a, s) => a + cost[s], 0) / seeds.length);
+console.log('calibration ' + Math.round(cal) + ' ms CPU; founding CPU s ' + seeds.map((s) => s + ': ' + (found1[s] / 1000).toFixed(2)).join(', ') + '; cost ' + seeds.map((s) => cost[s]).join(' / ') + ' (mean ' + out.costMean + ')');
+
+// ---- 2. Size, play and the look-ahead ----
+let playT = null;
+{
+  const light = towns[7].packLight; out.kb = kb(light); out.gz = gzkb(light);
+  ST.unpack(light);
+  const peeks = [];
+  for (let n = 0; n < 3; n++) { const keep = []; const t = cpu(); ST.TIME.peek(90, (e) => { if (e.m >= 2) keep.push(ST.text(e)); }); peeks.push(cpu() - t); }
+  out.peek = Math.round(median(peeks)); out.peekR = r2(out.peek / cal);
+  const t = cpu(), days = 3652;
+  for (let i = 0; i < days; i++) ST.stepDay();
+  const ms = (cpu() - t) / days, light2 = ST.packLight();
+  playT = ST.T; out.msDay = r2(ms); out.msDayR = r2(ms / cal * 1000); out.kbYr = r2((light2.length - light.length) / 1024 / 10); out.play = townNumbers(ST.T);
+  out.play.end = kb(light2);
+}
+out.events = seeds.reduce((o, s) => { o[s] = towns[s].events; return o; }, {});
+out.red = seeds.reduce((o, s) => { o[s] = towns[s].red; return o; }, {});
+out.medSav = seeds.reduce((o, s) => { o[s] = towns[s].medSav; return o; }, {});
+out.drinkers = seeds.reduce((o, s) => { o[s] = towns[s].drinkers; return o; }, {});
+out.rec = seeds.reduce((o, s) => { o[s] = towns[s].rec; return o; }, {});
+out.decade = DECADE.reduce((o, k) => { o[k] = r2(seeds.reduce((a, s) => a + towns[s].dec[k], 0) / seeds.length / 6); return o; }, {});
+console.log('save ' + out.kb + ' KB (' + out.gz + ' KB gzipped) after founding seed 7; play ' + out.msDay + ' ms a day, ' + out.kbYr + ' KB a year; look-ahead 90 days ' + out.peek + ' ms CPU');
+console.log('events ' + JSON.stringify(out.events) + '; households in the red % ' + JSON.stringify(out.red) + '; median savings ' + JSON.stringify(out.medSav) + '; drinkers ' + JSON.stringify(out.drinkers) + '; recessions ' + JSON.stringify(out.rec));
+console.log('per decade (mean of 3 towns): ' + JSON.stringify(out.decade));
+
+if (BASE) {
+  const empty = {}; seeds.forEach((s) => towns[s].empty.forEach((k) => { empty[k] = 1; })); out.play.empty.forEach((k) => { empty[k] = 1; });
+  out.oldkinds = Object.keys(empty).sort();
+  fs.writeFileSync(BF, JSON.stringify(out, null, 1) + '\n'); console.log('Baseline written: ' + BF + ' (' + out.oldkinds.length + ' kinds with no cause)');
+  process.exit(0);
+}
+
+// The limits (1.7, 1.9).
+const lim = (name, v, max) => { if (v > max) gate(name + ' ' + v + ' is over ' + r2(max)); };
+if (base) {
+  lim('founding cost (vs build 14, +15% at most)', out.costMean, base.costMean * 1.15);
+  lim('ms per play day (vs build 14, 1.6x at most)', out.msDayR, base.msDayR * 1.6);
+  lim('look-ahead (vs build 14, 1.4x at most)', out.peekR, base.peekR * 1.4);
+  lim('save KB after founding (build 14 + 150)', out.kb, base.kb + 150);
+  lim('KB a year of play (build 14 + 40)', out.kbYr, base.kbYr + 40);
+  seeds.forEach((s) => lim('kept events, seed ' + s + ' (build 14 + 1,200)', out.events[s], base.events[s] + 1200));
+  seeds.forEach((s) => { if (Math.abs(out.red[s] - base.red[s]) > 5) fail('households in the red, seed ' + s + ': ' + out.red[s] + '% against ' + base.red[s] + '%'); });
+  seeds.forEach((s) => { const r = out.medSav[s] / base.medSav[s]; if (base.medSav[s] > 0 && (r < 0.7 || r > 1.4)) fail('median savings, seed ' + s + ': ' + out.medSav[s] + ' against ' + base.medSav[s]); });
+  const dr = seeds.reduce((a, s) => a + out.drinkers[s], 0) / seeds.reduce((a, s) => a + base.drinkers[s], 0); if (dr < 0.5 || dr > 2) fail('living drinkers at ' + r2(dr) + 'x build 14');
+  DECADE.forEach((k) => { const r = out.decade[k] / base.decade[k]; if (r < 0.6 || r > 1.7) fail(k + ' per decade at ' + r2(r) + 'x build 14'); });
+  console.log('Against build 14: founding ' + r2(out.costMean / base.costMean) + 'x, play ' + r2(out.msDayR / base.msDayR) + 'x, look-ahead ' + r2(out.peekR / base.peekR) + 'x, save ' + (out.kb - base.kb >= 0 ? '+' : '') + (out.kb - base.kb) + ' KB, ' + (out.kbYr - base.kbYr >= 0 ? '+' : '') + r2(out.kbYr - base.kbYr) + ' KB a year.');
+} else console.log('No tests/real-baseline.json: run with --baseline at build 14 first.');
+if (prev && !FAST) {
+  lim('founding cost (vs the last stage, +3% at most)', out.costMean, prev.costMean * 1.03);
+  lim('ms per play day (vs the last stage, +10% at most)', out.msDayR, prev.msDayR * 1.1);
+  lim('save KB after founding (last stage + 15)', out.kb, prev.kb + 15);
+  lim('KB a year of play (last stage + 4)', out.kbYr, prev.kbYr + 4);
+  console.log('Against the last stage (' + prev.when + '): founding ' + r2(out.costMean / prev.costMean) + 'x, play ' + r2(out.msDayR / prev.msDayR) + 'x.');
+}
+
+// ---- 3. Kinds: words, a group and a cause ----
+{
+  const old = {}; OLDKINDS.forEach((k) => { old[k] = 1; }); const root = {}; ROOTS.forEach((k) => { root[k] = 1; });
+  if (!ST.ROOTKINDS) fail('ST.ROOTKINDS is missing (sim5.js)');
+  else if (ST.ROOTKINDS.slice().sort().join() !== ROOTS.slice().sort().join()) fail('ROOTS in tests/real.js and ST.ROOTKINDS in sim5.js differ');
+  const seen = {}, newk = {};
+  const look = (T) => {
+    let oldest = Infinity; for (let i = 0; i < T.E.length; i++) if (T.ei[T.E[i].i]) { oldest = T.E[i].i; break; }
+    T.E.forEach((e) => {
+      seen[e.k] = 1;
+      if (!old[e.k]) newk[e.k] = (newk[e.k] || 0) + 1;
+      if (!old[e.k] && !root[e.k] && !(e.c && e.c.length)) fail('a ' + e.k + ' event with no cause (' + ST.text(e) + ')');
+      (e.c || []).forEach((c) => { if (!T.ei[c] && c >= oldest) fail('a ' + e.k + ' event cites ' + c + ', which is not kept'); });
+    });
+  };
+  // The 3 founded towns and seed 7 after 10 years of play.
+  seeds.forEach((s) => { ST.T = towns[s].T; look(ST.T); }); ST.T = playT; look(playT);
+  out.kinds = Object.keys(seen).length;
+  Object.keys(ST.CATMAP).concat(Object.keys(seen)).forEach((k) => {
+    if (!ST.TXT[k]) fail('no words for the kind ' + k);
+    if (k !== 'moment' && !ST.CATMAP[k]) fail('no group (CATMAP) for the kind ' + k);
+  });
+  out.newkinds = newk;
+  console.log('Kinds: ' + out.kinds + ' seen, ' + Object.keys(newk).length + ' held to the cause rule (not in OLDKINDS)' + (Object.keys(newk).length ? ' (' + Object.keys(newk).sort().map((k) => k + ' ' + newk[k]).join(', ') + ')' : '') + '.');
+}
+
+// ---- 4. Each stage's expectations ----
+{
+  const hist = {}; seeds.forEach((s) => { const T = ST.T = towns[s].T; T.E.forEach((e) => { hist[e.k] = (hist[e.k] || 0) + 1; }); EXPECT.forEach((x) => { if (typeof x[1] === 'function') { const m = x[1](T, 'hist'); if (m) fail('S' + x[0] + ' seed ' + s + ': ' + m); } }); });
+  const T = ST.T = playT;
+  const play = {}; T.E.forEach((e) => { if (e.d >= T.start) play[e.k] = (play[e.k] || 0) + 1; });
+  EXPECT.forEach((x) => {
+    if (typeof x[1] === 'function') { const m = x[1](T, 'play'); if (m) fail(x[0] + ' after play: ' + m); return; }
+    if ((hist[x[1]] || 0) < x[2]) fail(x[0] + ': ' + x[1] + ' happened ' + (hist[x[1]] || 0) + ' times in 3 towns\' history, expected ' + x[2] + ' (' + x[4] + ')');
+    if ((play[x[1]] || 0) < x[3]) fail(x[0] + ': ' + x[1] + ' happened ' + (play[x[1]] || 0) + ' times in 10 years of play, expected ' + x[3] + ' (' + x[4] + ')');
+  });
+  const str = towns[7].packLight;
+  FORCE.forEach(([stage, name, setup, years, want]) => {
+    const C = ST.unpack(str); ST.TEST = {};
+    try {
+      const from = C.eid; setup(C);
+      for (let i = 0; i < Math.round(years * 365.25); i++) ST.stepDay();
+      const m = typeof want === 'function' ? want(C) : (C.E.some((e) => e.i >= from && e.k === want) ? null : 'no ' + want + ' in ' + years + ' years');
+      if (m) fail(stage + ' forced (' + name + '): ' + m);
+    } catch (e) { fail(stage + ' forced (' + name + ') broke: ' + e.message); } finally { for (const k in ST.TEST) delete ST.TEST[k]; }
+  });
+  console.log('Expectations: ' + EXPECT.length + ' rows, ' + FORCE.length + ' forced runs.');
+}
+
+// ---- 5. Determinism, display never rolls, caches stay true ----
+{
+  ST.unpack(towns[7].packLight); for (let i = 0; i < 30; i++) ST.stepDay();
+  const str = ST.pack();
+  ST.unpack(str); for (let i = 0; i < 30; i++) ST.stepDay(); const a = ST.pack();
+  ST.unpack(str); for (let i = 0; i < 30; i++) ST.stepDay(); const b = ST.pack();
+  if (a !== b) fail('30 days played twice from the same save went differently');
+  const T = ST.T, s0 = T.s, now = { day: T.day, hour: 14 };
+  ST.snapshot(now); ST.snapshot({ day: T.day + 3, hour: 9 }); if (ST.W && ST.W.glance) { ST.W.cache && ST.W.cache.clear && ST.W.cache.clear(); ST.W.glance(); }
+  T.live.slice(0, 60).forEach((id) => { ST.whereIs(ST.P(id), T.day + 1, 19); ST.whereIs(ST.P(id), T.day - 2, 8); });
+  if (T.s !== s0) fail('the screens rolled the town\'s dice');
+  // Every 30 played days each cache must equal a fresh rebuild.
+  let bad = 0;
+  for (let i = 0; i < 360; i++) { ST.stepDay(); if (i % 30 === 29) { ST.snapshot({ day: T.day, hour: 8 + (i % 12) }); (ST.KCHK || []).forEach((f) => { const m = f(T); if (m && bad++ < 5) fail('cache: ' + m); }); } }
+  if (!ST.KCHK) fail('ST.KCHK is missing (sim5.js)');
+  // And the plain rules: no Math.random and no shuffling sort in the simulation.
+  fs.readdirSync(path.join(__dirname, '../src')).filter((f) => /^sim\d+\.js$/.test(f)).forEach((f) => {
+    const src = fs.readFileSync(path.join(__dirname, '../src', f), 'utf8');
+    if (/Math\.random/.test(src)) fail(f + ' uses Math.random');
+    if (/sort\(\s*\(\)\s*=>/.test(src)) fail(f + ' sorts with a random comparator');
+    if (/Date\.now\(|new Date\(\)/.test(src)) fail(f + ' reads the real clock');
+  });
+  console.log('Determinism, screens and caches: checked.');
+}
+
+// ---- Long play (S3, S10, S11): 30 years and the town still stands ----
+if (LONG) {
+  const T = found(7); let low = 0;
+  for (let y = 0; y < 30; y++) { for (let i = 0; i < 365; i++) ST.stepDay(); const shops = T.L.filter((l) => l.z === 'main' && l.biz && !l.biz.pub && !l.biz.closed).length; if (shops < 3) low++; }
+  if (T.live.length < 150) fail('after 30 years of play only ' + T.live.length + ' people are left');
+  if (T.H.filter((h) => !h.gone && h.m.length).length < 60) fail('after 30 years of play fewer than 60 households');
+  if (low && T.L.filter((l) => l.z === 'main' && l.biz && !l.biz.pub && !l.biz.closed).length < 3) fail('Main St is down to fewer than 3 shops after 30 years');
+  const hh = T.H.filter((h) => !h.gone && h.m.length); if (ST.SIM >= 7 && hh.filter((h) => h.sav < 0).length / hh.length > 0.25) fail('more than a quarter of households in the red after 30 years');
+  console.log('Long play: ' + T.live.length + ' people, ' + hh.length + ' households after 30 years.');
+}
+
+if (PREV) { fs.writeFileSync(PF, JSON.stringify(out, null, 1) + '\n'); console.log('Written ' + PF); }
+if (warn.length) console.log(warn.length + ' limits over (soft): ' + warn.join('; '));
+if (fails) { console.log(fails + ' problems'); process.exit(1); }
+console.log('All realism checks passed.');

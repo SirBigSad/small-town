@@ -1,5 +1,5 @@
 // Founds a town and runs its 60 years of history, then prints what came of it. Run: node tests/run.js [seed]
-['data', 'sim1', 'sim2', 'sim3', 'sim4'].forEach((f) => require('../src/' + f + '.js'));
+['data', 'sim1', 'sim2', 'sim3', 'sim4', 'sim5'].forEach((f) => require('../src/' + f + '.js'));
 const ST = global.ST, seed = +(process.argv[2] || 7);
 const start0 = ST.realDay(2026, 11, 13);
 const t0 = Date.now();
@@ -20,4 +20,13 @@ console.log('budget hist', (T.bud.hist || []).join(' '));
 console.log('budget', Math.round(T.bud.cash), 'rate', T.bud.rate, 'cuts', T.bud.cut, '| hv', T.hv, 'leak', T.leak, 'mapN', T.mapN, '| lore', T.lore.length, 'trad', T.trad.map((t) => t.n).join(','), '| milford', JSON.stringify(T.N.rec), T.N.plant);
 const bz = T.L.filter((l) => l.biz && !l.biz.pub && !l.biz.closed && l.k !== 'mill'); console.log('biz', bz.map((l) => l.k + ':' + Math.round(l.biz.cash / 1000) + 'k/r' + l.biz.red + '/p' + Math.round(l.biz.pr || 0)).join(' '));
 console.log('hobby people', live.filter((p) => p.hb && Object.keys(p.hb).length).length, 'conds', live.reduce((a, p) => a + (p.hc ? p.hc.length : 0), 0), 'nick', live.filter((p) => p.nk).length, 'wills', live.filter((p) => p.will).length, 'gp', live.filter((p) => p.gp != null).length, 'preg', live.filter((p) => p.preg).length, 'trucks', T.H.filter((h) => !h.gone && h.truck).length);
+// For the realism stages' balance ranges (PLAN 1.9): births, deaths, weddings and divorces per decade, drinkers, recessions
+// (with how the wider world was doing that year, once ST.WY exists), households in the red and median savings.
+{
+  const dec = {}; T.E.forEach((e) => { if (['birth', 'death', 'wedding', 'divorce'].indexOf(e.k) < 0) return; const d = Math.floor(ST.year(e.d) / 10) * 10; (dec[d] = dec[d] || { birth: 0, death: 0, wedding: 0, divorce: 0 })[e.k]++; });
+  console.log('per decade (births/deaths/weddings/divorces)', Object.keys(dec).sort().map((d) => d + 's:' + dec[d].birth + '/' + dec[d].death + '/' + dec[d].wedding + '/' + dec[d].divorce).join(' '));
+  const rec = T.E.filter((e) => e.k === 'recession').map((e) => { const y = ST.year(e.d); return y + (ST.WY ? ' (world ' + ST.WY(y).econ + ')' : ''); });
+  const hh = T.H.filter((h) => !h.gone && h.m.length), sav = hh.map((h) => h.sav).sort((a, b) => a - b);
+  console.log('drinkers living', live.filter((p) => p.drink >= 2).length, '| recessions', rec.length ? rec.join(', ') : 'none', '| households in the red', hh.filter((h) => h.sav < 0).length + ' of ' + hh.length + ' (' + Math.round(hh.filter((h) => h.sav < 0).length / hh.length * 100) + '%)', '| median savings', Math.round(sav[sav.length >> 1]));
+}
 module.exports = { ST, T, start };

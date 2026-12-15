@@ -82,15 +82,16 @@
     return e;
   }
   ST.interact = (p, mul) => {
+    if (p.out) return; // away for a few days (in the hospital, on a trip)
     if (p.low && rnd() < 0.5) return; // keeping to themselves
     const T = ST.T, C = ST.C, a = age(p); let q = null; const r = rnd();
     if (r < 0.3) { const h = HH(p); if (h && h.m.length > 1) q = P(h.m[ri(h.m.length)]); }
     else if (r < 0.58) {
       if (p.job) { const s = T.L[p.job.pl].biz.staff; if (s.length > 1) q = P(s[ri(s.length)]); else if (T.L[p.job.pl].own >= 0) q = P(T.L[p.job.pl].own); }
       else if (p.st === 'student' && C.students.length > 1) { q = P(C.students[ri(C.students.length)]); if (Math.abs(age(q) - a) > 3.5) q = null; }
-    } else if (r < 0.8) { const k = Object.keys(p.r); if (k.length) { q = P(+k[ri(k.length)]); if (q && p.r[q.id][0] < -15 && !ch(0.15)) return; } }
+    } else if (r < 0.8) { const k = ST.rkeys(p); if (k.length) { q = P(+k[ri(k.length)]); if (q && p.r[q.id][0] < -15 && !ch(0.15)) return; } }
     if (!q) { q = P(T.live[ri(T.live.length)]); if ((a < 16) !== (age(q) < 16)) return; if (!p.r[q.id] && !ch(0.12)) { p.n[2] = Math.min(100, p.n[2] + 2 * mul); return; } }
-    if (!q || q === p || !here(q) || age(q) < 3 || a < 3) return;
+    if (!q || q === p || !here(q) || q.out || age(q) < 3 || a < 3) return;
     const rel = ST.rel(p, q);
     let d = (p.t[TR.kind] + q.t[TR.kind] - 88) / 12 + (rnd() - 0.42) * 8 - Math.abs(p.t[TR.soc] - q.t[TR.soc]) / 60;
     if (rel[4]) d = -1 - rnd() * 2;
@@ -146,7 +147,7 @@
       const sp = ST.mkPerson({ sex: lead.sex === 'm' ? 'f' : 'm', ln: ln, b: C.day - Math.round((ha - 3 + ri(6) + rnd()) * 365.25), arr: C.day });
       // The family name is the husband's: whoever of the two is the wife was born with another.
       (sp.sex === 'f' ? sp : lead).bn = pick(D.L); sp.edu = 1; sp.st = sp.sex === 'f' && ch(0.4) ? 'home' : 'jobless'; lead.sp = sp.id; sp.sp = lead.id; lead.ms = sp.ms = C.day - ri(Math.max(1, ha - 21) * 365);
-      lead.r[sp.id] = [50 + ri(35), 55, C.day, C.day, 0]; sp.r[lead.id] = [50 + ri(35), 55, C.day, C.day, 0]; mem.push(sp);
+      lead.r[sp.id] = [50 + ri(35), 55, C.day, C.day, 0]; sp.r[lead.id] = [50 + ri(35), 55, C.day, C.day, 0]; ST.rkDirty(lead); ST.rkDirty(sp); mem.push(sp);
       const mo = lead.sex === 'f' ? lead : sp, fa = lead.sex === 'f' ? sp : lead, wa = age(mo), nk = wa < 24 ? ri(2) : ri(4), kids = [];
       // Each child at least a year and a half from the next.
       for (let k = 0; k < nk; k++) { const ka = ri(Math.max(1, Math.min(16, Math.floor(wa - 19)))) + rnd(); if (kids.some((x) => Math.abs(x - ka) < 1.5)) continue; kids.push(ka); }
@@ -178,7 +179,7 @@
       // Married while away. The family name is the husband's.
       const wife = p.sex === 'f', sp = ST.mkPerson({ sex: wife ? 'm' : 'f', ln: wife ? freeLn(p.fn) : p.ln, b: p.b + ri(1400) - 600, arr: C.day }); sp.edu = ch(0.4) ? 2 : 1; sp.st = 'jobless';
       if (wife) { ST.nameDrop(p); p.ln = sp.ln; ST.nameAdd(p); } else sp.bn = pick(D.L);
-      p.sp = sp.id; sp.sp = p.id; p.ms = sp.ms = C.day - ri(700); p.r[sp.id] = [60, 55, C.day, C.day, 0]; sp.r[p.id] = [60, 55, C.day, C.day, 0]; mem.push(sp);
+      p.sp = sp.id; sp.sp = p.id; p.ms = sp.ms = C.day - ri(700); p.r[sp.id] = [60, 55, C.day, C.day, 0]; sp.r[p.id] = [60, 55, C.day, C.day, 0]; ST.rkDirty(p); ST.rkDirty(sp); mem.push(sp);
       if (ch(0.4)) { const mo = wife ? p : sp, fa = wife ? sp : p; const kid = ST.mkPerson({ sex: ch(0.5) ? 'm' : 'f', ln: fa.ln, b: C.day - ri(900) - 30, pa: [mo.id, fa.id], arr: C.day }); mo.kids.push(kid.id); fa.kids.push(kid.id); mem.push(kid); }
     }
     const home = home0, par = par0, was = p.awWhy || '', awE = p.awEv; // how they left: a cause of coming back
@@ -306,6 +307,7 @@
     (p.kn || []).length = 0;
     ST.trimRel(p);
     T.live.forEach((id) => { const o = T.P[id]; if (!o.ch) return; if (o.ch.teach === p.id) ST.mem(o, e, -2); else if (o.ch.bf === p.id) { ST.mem(o, e, -3); o.grief = Math.max(o.grief || 0, 120); o.why.grief = e; } });
+    { const hk = ST.HK.die; for (let i = 0; i < hk.length; i++) hk[i](p, e); }
     ST.todo(C.day + 3, 'funeral', { p: p.id, ev: e });
     ST.relive(); return e;
   };
@@ -486,6 +488,7 @@
     ST.joinHH(kid, HH(mo));
     const e = ev('birth', [kid.id, mo.id].concat(fa ? [fa.id] : []), { m: 2, x: after >= 0 ? { after: after } : null, f: 3, h: ri(24) });
     kid.bEv = e; T.yr.b++; ST.relive();
+    { const hk = ST.HK.born; for (let i = 0; i < hk.length; i++) hk[i](kid, e); }
     mo.n[0] = Math.max(10, mo.n[0] - 25); mo.n[3] = Math.min(100, mo.n[3] + 20); if (fa) fa.n[3] = Math.min(100, fa.n[3] + 15);
     return kid;
   };
@@ -712,7 +715,7 @@
     pl.biz.staff.slice().map(P).forEach((s) => ST.lose(s, 'closed', [e], 2));
     ST.X.closed(pl, owner, e);
     if (owner && owner.job && owner.job.pl === pl.i) { ST.unhire(owner); owner.st = 'jobless'; owner.jl = ST.C.day; owner.why.jobless = e; owner.n[3] = 15; }
-    pl.biz.closed = ST.C.day; pl.own = -1; pl.v = ST.C.day; pl.was.push(pl.n);
+    pl.biz.closed = ST.C.day; pl.own = -1; pl.v = ST.C.day; pl.was.push(pl.n); ST.placesChanged();
     if (pl.k === 'farm') { /* the land stays; the house with it */ }
     return e;
   };
@@ -925,7 +928,7 @@
     else if (p.drink === 0 && why(p, 'sober') >= 0) g = 'sober';
     else if (p.st === 'jobless') g = 'work';
     else if (h && h.sav < -1500) g = 'debt';
-    else if (Object.keys(p.r).some((id) => p.r[id][4] && here(P(+id))) && p.t[TR.kind] > 62) g = 'peace';
+    else if (ST.rkeys(p).some((id) => p.r[id][4] && here(P(+id))) && p.t[TR.kind] > 62) g = 'peace';
     else if (a < 30 && p.t[TR.amb] > 72 && !p.kids.length && !(p.job && p.job.role === 'owner')) g = 'leave';
     else if (p.sp < 0 && a < 40 && a >= 19 && p.t[TR.soc] > 45) g = 'marry';
     else if (p.job && p.job.role !== 'owner' && p.t[TR.amb] > 66 && a < 50) g = p.job.pl === T.millId && p.job.role !== 'foreman' ? 'promo' : 'biz';
@@ -979,10 +982,12 @@
     n[3] = clamp(Math.round(n[3] + (pt - n[3]) * 0.15 - (p.t[TR.amb] > 70 && p.job && p.job.role !== 'owner' && C.day - p.job.since > 3000 ? 1 : 0)), 0, 100);
     n[4] = clamp(Math.round(n[4] + (96 - Math.max(0, a - 40) * 0.9 - p.drink * 8 - (p.ill ? 40 : 0) - n[4]) * 0.2), 2, 100);
     if (p.grief > 0) p.grief = Math.max(0, p.grief - 7);
+    { const hk = ST.HK.weekAll; for (let i = 0; i < hk.length; i++) hk[i](p, a); }
     p.rep += p.rep < 10 ? (ch(0.1) ? 1 : 0) : p.rep > 30 && ch(0.05) ? -1 : 0;
     // forget people not seen in years
     if ((C.day + p.id) % 28 < 7) {
-      const ks = Object.keys(p.r);
+      // The kept list of ties (ST.rkeys) is walked as it was at the start; it is marked stale after anyone is forgotten.
+      const ks = ST.rkeys(p); let gone = 0;
       if (ks.length > 14) for (let i = 0; i < ks.length; i++) {
         const k = ks[i], r = p.r[k];
         if (r[4] || C.day - r[3] < 300) continue;
@@ -990,8 +995,9 @@
         const o = P(+k);
         if (r[0] > 0 && (p.sp === o.id || o.pa.indexOf(p.id) >= 0 || p.pa.indexOf(o.id) >= 0)) continue;
         r[0] = Math.round(r[0] * 0.85);
-        if (Math.abs(r[0]) < 9 && p.sp !== +k && !(p.ch && p.ch.bf === +k)) { if (o.hh !== p.hh && o.pa.indexOf(p.id) < 0 && p.pa.indexOf(o.id) < 0) delete p.r[k]; }
+        if (Math.abs(r[0]) < 9 && p.sp !== +k && !(p.ch && p.ch.bf === +k)) { if (o.hh !== p.hh && o.pa.indexOf(p.id) < 0 && p.pa.indexOf(o.id) < 0) { delete p.r[k]; gone = 1; } }
       }
+      if (gone) ST.rkDirty(p);
     }
     if (a < 5) return;
     if (p.st === 'child') p.st = 'student';
@@ -1040,5 +1046,6 @@
     // reaching across a feud
     if (p.goal && p.goal.k === 'peace' && ch(0.012)) { const k = Object.keys(p.r).find((id) => p.r[id][4] && here(P(+id))); if (k) { const o = P(+k); if (here(o) && o.t[TR.kind] + rnd() * 60 > 70) ST.peace(p, o, -1); else if (here(o)) { ST.bump1(o, p, 4, 2); } } }
     if (ri(9) === 0) mind(p, a);
+    { const hk = ST.HK.week; for (let i = 0; i < hk.length; i++) hk[i](p); }
   };
 })(typeof window !== 'undefined' ? (window.ST = window.ST || {}) : (global.ST = global.ST || {}));

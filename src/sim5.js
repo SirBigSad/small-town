@@ -1,0 +1,143 @@
+// Small Town: where and when. The plumbing every realism stage uses: caches kept beside the town (never saved), the hook
+// lists the later layers hang their work on, short absences, causes kept from pruning, and where everyone is at any hour.
+// Loaded after sim4.js and before view.js (see the script order in CLAUDE.md). No screen code here.
+(function (ST) {
+  'use strict';
+  const D = ST.D, TR = D.TR, X = ST.X;
+  const P = (id) => ST.T.P[id], here = ST.here, HH = ST.HH;
+  const ageAt = (p, day) => ST.age(p, day != null ? day : ST.T.day);
+
+  // ---------- caches beside the town (PLAN 1.4) ----------
+  // ST.K(T) is a plain object kept for one town in memory and never saved (TIME.peek's copy gets its own, empty).
+  // The one law: whatever the simulation reads from it must equal a fresh rebuild from saved state at that moment.
+  // So every write it is built from clears it, or it carries a stamp it checks (the day, or the place counter lv).
+  //   K.day   per-day scratch, emptied at the top of every ST.stepDay
+  //   K.lv    the place counter: bumped by ST.placesChanged() whenever a lot changes kind or a business opens or closes
+  //   K.wd    whereIs's lookups for one day: { day, lv, ymd, lot: { kind: lot index } } (display cost only for now)
+  //   K.out   the people away for a short while (p.out set), rebuilt from T.P when null
+  const KM = new WeakMap();
+  ST.K = (T) => { let k = KM.get(T); if (!k) KM.set(T, (k = { lv: 0, day: {} })); return k; };
+  ST.placesChanged = () => { const T = ST.T; if (!T) return; const k = ST.K(T); k.lv = (k.lv || 0) + 1; k.nb = null; k.wd = null; k.find = null; k.slot = null; };
+  // Each check returns a message when a cache differs from a fresh rebuild, or null. tests/real.js runs them every 30 days.
+  ST.KCHK = [];
+
+  // The kept list of each person's ties (ST.rkeys, sim1.js) must always read like Object.keys(p.r).
+  ST.KCHK.push((T) => {
+    for (let i = 0; i < T.P.length; i++) { const p = T.P[i], k = ST.rkPeek(p); if (k && k.join() !== Object.keys(p.r).join()) return 'the kept list of ties of ' + ST.full(p) + ' differs from Object.keys'; }
+    return null;
+  });
+
+  // ---------- hook lists (PLAN 1.3) ----------
+  // Later layers add their work here. Hooks run in the order they were added, which is the script order, so the dice
+  // order never changes. A hook never adds itself conditionally (never "if there is a window", never "if a setting is on").
+  //   day (C)        every day, after ST.X.daily (coarse too)
+  //   weekAll (p, a) every person of every age, every week, before the under-5s stop (coarse too)
+  //   week (p)       every adult's weekly look, at its end
+  //   month (C)      once a month, after ST.X.monthly's own work
+  //   hh (h)         each household, monthly, after its truck, house and loans
+  //   year (y)       at the end of ST.X.yearly
+  //   die (p, e)     after a death is written down, before the funeral is planned
+  //   born (kid, e)  after a birth is written down
+  //   ev (e)         after every event (keep it to one quick test)
+  ST.HK = { day: [], weekAll: [], week: [], month: [], hh: [], year: [], die: [], born: [], ev: [] };
+  ST.hook = (name, fn) => { ST.HK[name].push(fn); };
+
+  // ---------- causes kept from pruning (PLAN 1.6) ----------
+  // A small event (m 1) is forgotten after three weeks unless kept. Anything that stores an event id to cite later keeps it.
+  X.hold = (id) => { const T = ST.T, e = id != null && id > 0 ? T.ei[id] : null; if (e) e.keep = 1; return id; };
+  // The kinds that may start a chain with no cause of their own. tests/real.js holds the same list (ROOTS).
+  ST.ROOTKINDS = ['worldday', 'lockdown', 'draftnight', 'gasprices', 'bigbox', 'recordwx', 'snowday', 'heatwave', 'icestorm', 'thanks', 'opener',
+    'shutdown', 'decoration', 'firsttv', 'pit', 'jubilee', 'cutback', 'stranger', 'bday', 'summerjob', 'bankbought'];
+  // Multipliers the forced tests in tests/real.js set for a moment. Always empty in the app: the simulation reads (ST.TEST.k || 1).
+  ST.TEST = {};
+
+  // ---------- short absences (PLAN 1.5) ----------
+  // p.out = [last day away, kind]: in the hospital, on a trip, at deer camp. Jobs, roles and the household stay (p.aw is
+  // leaving town for good). The day after the last day, they are back.
+  const OUTWORDS = { hospital: 'in the hospital', trip: 'away on a trip', camp: 'at deer camp', court: 'at the county court' };
+  ST.setOut = (p, until, kind) => { p.out = [until, kind]; ST.K(ST.T).out = null; };
+  ST.isOut = (p, day) => !!p.out && (day == null ? ST.T.day : day) <= p.out[0];
+  ST.outDay = (C) => {
+    const T = ST.T, K = ST.K(T);
+    let o = K.out;
+    if (!o) { o = K.out = []; for (let i = 0; i < T.P.length; i++) if (T.P[i].out) o.push(i); }
+    if (!o.length) return;
+    for (let i = o.length - 1; i >= 0; i--) { const p = T.P[o[i]]; if (!p.out || C.day > p.out[0] || !here(p)) { p.out = null; o.splice(i, 1); } }
+  };
+  ST.KCHK.push((T) => {
+    const o = ST.K(T).out; if (!o) return null;
+    const fresh = []; for (let i = 0; i < T.P.length; i++) if (T.P[i].out) fresh.push(i);
+    return o.slice().sort((a, b) => a - b).join() === fresh.join() ? null : 'the list of people away (' + o.length + ') differs from a rebuild (' + fresh.length + ')';
+  });
+
+  // ---------- where everyone is (moved here from view.js and view2.js, unchanged) ----------
+  // From stage 1 on, the simulation reads where people are, so ANY change to ST.whereIs, OPEN or ST.meetAt changes towns
+  // and needs ST.SIM raised (sim1.js). Display-only wording for "where" goes in ST.nowLine and the view code instead.
+  const OPEN = ST.OPEN = { bar: [15, 25], diner: [5, 15], grocery: [7, 20], cafe: [6, 15], alley: [16, 23], pizza: [11, 22], salon: [9, 17], school: [7, 16], mill: [6, 15], farm: [6, 18] };
+  // One day's date and place lookups, kept while the day and the places stay the same.
+  const dayLook = (T, day) => {
+    const K = ST.K(T); let w = K.wd;
+    if (!w || w.day !== day || w.lv !== K.lv) w = K.wd = { day: day, lv: K.lv, ymd: ST.ymd(day), lot: {} };
+    return w;
+  };
+  const findLot = (T, k) => { const l = T.L.find((x) => x.k === k && !(x.biz && x.biz.closed)); return l ? l.i : -1; };
+  ST.KCHK.push((T) => {
+    const K = ST.K(T), w = K.wd; if (!w || w.lv !== K.lv) return null;
+    if (JSON.stringify(w.ymd) !== JSON.stringify(ST.ymd(w.day))) return 'the date kept for day ' + w.day + ' is wrong';
+    for (const k in w.lot) if (w.lot[k] !== findLot(T, k)) return 'the kept place for ' + k + ' is ' + w.lot[k] + ', a rebuild says ' + findLot(T, k);
+    return null;
+  });
+  ST.whereIs = (p, day, hour) => {
+    const T = ST.T, h = HH(p), home = h ? h.pl : -1, look = dayLook(T, day), c = look.ymd, a = ageAt(p, day), wk = c.dow === 0 || c.dow === 6;
+    const r = ST.hash(p.id, day, hour >> 1), r2 = ST.hash(p.id, day, 77);
+    const find = (k) => { const m = look.lot; return k in m ? m[k] : (m[k] = findLot(T, k)); };
+    const at = (pl, act) => ({ pl: pl >= 0 ? pl : home, act: pl >= 0 ? act : 'at home' });
+    if (p.out && day <= p.out[0]) return { pl: -2, act: OUTWORDS[p.out[1]] || 'out of town' };
+    if (hour < 5 || hour >= 23) { if (p.drink >= 2 && hour >= 23 && r2 < 0.4 && find('bar') >= 0) return at(find('bar'), 'closing down the bar'); return { pl: home, act: 'asleep' }; }
+    if (a < 5) return { pl: home, act: 'at home' };
+    if (p.g && ST.meetAt) { const mt = ST.meetAt(p, c, hour); if (mt) return mt; }
+    if (c.dow === 0 && hour >= 10 && hour < 12 && p.t[TR.faith] > 52) return at(find('church'), 'at church');
+    const fall = c.m === 8 || c.m === 9;
+    if (c.dow === 5 && fall && hour >= 19 && hour < 22 && !T.flags.schoolClosed && (p.st === 'student' ? a >= 12 : r2 < 0.35)) return at(find('school'), 'at the game');
+    if (p.st === 'student') {
+      const summer = c.m >= 5 && c.m <= 7 && !(c.m === 5 && c.d < 4);
+      if (!wk && !summer && hour >= 8 && hour < 15) return T.flags.schoolClosed ? { pl: -2, act: 'at school in Milford' } : at(find('school'), 'in class');
+      if (hour >= 15 && hour < 18 || (summer || wk) && hour >= 10 && hour < 18) { if (fall && p.sex === 'm' && a >= 14.4 && !wk && hour < 17) return at(find('school'), 'at practice'); return r < 0.4 ? at(find('park'), 'at the park') : r < 0.5 && a > 12 ? at(find('pizza') >= 0 ? find('pizza') : find('diner'), 'hanging around') : { pl: home, act: 'at home' }; }
+      return { pl: home, act: hour >= 21 ? 'asleep' : 'at home' };
+    }
+    // A regular: the same stool at the counter in the morning, or at the bar in the evening.
+    if (p.reg != null && p.reg >= 0 && a >= 18) {
+      const rl = T.L[p.reg], bar = rl && rl.k === 'bar', jo = p.job ? OPEN[T.L[p.job.pl].k] || [8, 17] : null;
+      if (rl && rl.biz && !rl.biz.closed && r2 < 0.8 && (bar ? hour >= 18 && hour < 21 : hour >= 7 && hour < 9 && (wk || (!jo || hour < jo[0]) && p.st !== 'commute'))) return { pl: rl.i, act: bar ? 'on the same stool as always' : 'at the counter, a regular' };
+    }
+    if (p.job) {
+      const l = T.L[p.job.pl], o = OPEN[l.k] || [8, 17]; let s = o[0], e = o[1];
+      if (l.k === 'bar') { if (hour >= s || hour < 1) return { pl: l.i, act: p.job.role === 'owner' ? 'behind the bar' : 'working' }; }
+      else {
+        const works = !wk || ['diner', 'grocery', 'farm', 'cafe', 'pizza', 'alley', 'salon', 'hardware', 'motel', 'dollar', 'bakery'].indexOf(l.k) >= 0 && (c.dow === 6 || l.k === 'diner' || l.k === 'farm') || (l.k === 'church' && c.dow === 0) || (l.k === 'police' && r2 < 0.5);
+        if (works && hour >= s && hour < e) { if (hour === 12 && r < 0.25 && find('diner') >= 0 && l.k !== 'diner') return at(find('diner'), 'at lunch'); return { pl: l.i, act: p.job.role === 'owner' ? 'running the place' : 'working' }; }
+      }
+    } else if (p.st === 'commute' && !wk && hour >= 6 && hour < 18) return { pl: -2, act: 'at work in ' + p.com.town };
+    else if (!p.job) {
+      if (hour >= 6 && hour < 9 && (p.t[TR.soc] > 48 || p.st === 'retired') && r2 < 0.6) return at(find('cafe') >= 0 && r2 < 0.2 ? find('cafe') : find('diner'), 'having coffee');
+      if (p.st === 'jobless' && p.drink >= 1 && hour >= 15 && hour < 18 && r2 < 0.7) return at(find('bar'), 'drinking early');
+      if (hour >= 9 && hour < 17) { if (r < 0.18) return at(find('grocery'), 'shopping'); if (r < 0.26) return at(find('library'), 'at the library'); if (r < 0.34 && a > 60) return at(find('park'), 'on a bench at the park'); if (r < 0.4 && p.wid != null) return at(find('cemetery'), 'visiting the grave'); }
+    }
+    if (hour >= 17 && hour < 19 && r < 0.2 && a >= 10 && h && h.pets.some((x) => x.k === 'dog') && find('park') >= 0) return at(find('park'), 'walking the dog');
+    // evenings and days off
+    if (hour >= 17 && hour < 23) {
+      if (p.drink >= 1 && r2 < (p.drink === 1 ? (c.dow >= 4 ? 0.16 : 0.05) : 0.2 + p.drink * 0.15) * (a > 74 ? 0.3 : 1)) return at(find('bar'), p.drink >= 2 ? 'drinking' : 'having a beer');
+      if (c.dow === 3 && hour >= 18 && hour < 20 && p.t[TR.faith] > 70) return at(find('church'), 'at Wednesday service');
+      if (c.dow === 1 && c.d <= 7 && hour >= 18 && hour < 21 && (T.council.seats.indexOf(p.id) >= 0 || (p.t[TR.nosy] > 72 && r2 < 0.5))) return at(find('hall'), 'at the council meeting');
+      if (hour < 21 && r < 0.1 && p.t[TR.soc] > 50) return at(find('alley') >= 0 ? find('alley') : find('diner'), find('alley') >= 0 ? 'bowling' : 'having supper out');
+      if (hour < 20 && r < 0.18) return at(find('grocery'), 'shopping');
+    } else if (wk && hour >= 9 && hour < 17) {
+      if (r < 0.12) return at(find('grocery'), 'shopping'); if (r < 0.2) return at(find('hardware'), 'at the hardware store'); if (r < 0.3 && p.kids.some((k) => ageAt(P(k), day) < 12 && here(P(k)))) return at(find('park'), 'at the park with the kids'); if (r < 0.36) return at(find('diner'), 'having breakfast out');
+    }
+    return { pl: home, act: hour >= 22 || hour < 6 ? 'asleep' : 'at home' };
+  };
+  // Where a circle meets, if this person's circle is meeting right now.
+  ST.meetAt = (p, c, hour) => { const T = ST.T; if (!p.g || !T.G) return null; for (let i = 0; i < p.g.length; i++) { const g = T.G[p.g[i]]; if (g && !g.gone && X.meets(g, c, hour)) { const pl = X.gplace(g); if (pl >= 0) return { pl: pl, act: D.GROUPS[g.k].act, g: g.i }; } } return null; };
+
+  (ST.simLoaded = ST.simLoaded || {}).sim5 = 1;
+})(typeof window !== 'undefined' ? (window.ST = window.ST || {}) : (global.ST = global.ST || {}));

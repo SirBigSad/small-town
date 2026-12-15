@@ -48,6 +48,7 @@
     if (o.c) { const c = o.c.filter((x, n, a) => x != null && x > 0 && a.indexOf(x) === n && T.ei[x]); if (c.length) { e.c = c; c.forEach((x) => { if (T.ei[x].m === 1) T.ei[x].keep = 1; }); } }
     T.E.push(e); T.ei[e.i] = e;
     if (e.m >= 2) for (let n = 0; n < e.w.length; n++) { const p = T.P[e.w[n]]; if (p && !p.d) ST.mem(p, e.i, o.f != null ? o.f : 0); }
+    const hk = ST.HK.ev; if (hk.length) for (let n = 0; n < hk.length; n++) hk[n](e);
     return e.i;
   };
   // What a person carries with them. feel runs from -3 (worst) to 3 (best). The strongest memories are kept longest.
@@ -64,7 +65,22 @@
   ST.remembers = (p, kind) => { if (!p.mem) return -1; for (let i = p.mem.length - 1; i >= 0; i--) { const e = ST.T.ei[p.mem[i][0]]; if (e && e.k === kind) return e.i; } return -1; };
 
   // ---- how two people feel about each other: [affection, trust, since, last, feud event]
-  ST.rel = (a, b) => { let r = a.r[b.id]; if (!r) r = a.r[b.id] = [0, 0, ST.C.day, ST.C.day, 0]; return r; };
+  ST.rel = (a, b) => { let r = a.r[b.id]; if (!r) { r = a.r[b.id] = [0, 0, ST.C.day, ST.C.day, 0]; rkAdd(a.r, b.id); } return r; };
+  // The ids of everyone a person has a tie with, as Object.keys(p.r) gives them (smallest id first), kept until a tie is
+  // added or dropped. Listing the keys of a big sparse object is slow, and the weekly look and every talk need them.
+  // Every place that adds or drops a key of p.r calls ST.rkDirty(p) (ST.rel does it itself); a new p.r object starts fresh.
+  // Never change the list this returns.
+  const RK = new WeakMap();
+  ST.rkeys = (p) => { const r = p.r; let k = RK.get(r); if (!k) RK.set(r, (k = Object.keys(r))); return k; };
+  ST.rkDirty = (p) => { RK.delete(p.r); };
+  ST.rkPeek = (p) => RK.get(p.r) || null; // for the cache check in tests/real.js
+  // A new tie goes into a fresh copy of the kept list at its place in id order (a list already handed out never changes).
+  const rkAdd = (r, id) => {
+    const k = RK.get(r); if (!k) return;
+    let lo = 0, hi = k.length; while (lo < hi) { const m = (lo + hi) >> 1; if (+k[m] < id) lo = m + 1; else hi = m; }
+    const n = new Array(k.length + 1); for (let i = 0; i < lo; i++) n[i] = k[i]; n[lo] = String(id); for (let i = lo; i < k.length; i++) n[i + 1] = k[i];
+    RK.set(r, n);
+  };
   ST.aff = (a, b) => { const r = a.r[b.id]; return r ? r[0] : 0; };
   ST.bump = (a, b, da, dt) => {
     if (a === b) return;
@@ -115,14 +131,14 @@
       hh: -1, t: t, v: (mo || fa) && ch(0.4) ? (ch(0.5) && mo ? mo : (fa || mo)).v : ri(8), n: [70, 60, 60, 60, 85], job: null, st: 'child', edu: 0, drink: 0, rep: 10,
       r: {}, mem: [], why: {}, goal: null, fear: 'none', dt: -1, or: ch(0.94) ? 'o' : ch(0.6) ? 's' : 'b', nat: o.nat ? 1 : 0, arr: o.arr || o.b,
       dts: 0, cr: -1, eng: 0, ms: 0, afr: -1, afs: 0, sec: -1, cf: null, grief: 0, ill: null, jl: 0, com: null, last: null, sh: null, kn: null, wid: null, wid0: null, jail: 0, bur: 0, dh: 0, cz: '', dEv: 0, awEv: 0, awWhy: '', bEv: 0, mv: 0, dry: 0, drv: 0, back: 0,
-      hb: null, hc: null, ch: null, js: 0, nk: '', low: 0, preg: null, fav: null, will: null, g: null, fv: null, gp: null, hbBy: null, after: null, hh0: null, hh1: null, sep: 0, reg: -1, fe: null };
+      hb: null, hc: null, ch: null, js: 0, nk: '', low: 0, preg: null, fav: null, will: null, g: null, fv: null, gp: null, hbBy: null, after: null, hh0: null, hh1: null, sep: 0, reg: -1, fe: null, out: null };
     T.P.push(p); ST.nameAdd(p);
     return p;
   };
   // Every person carries the same set of fields from birth, which keeps the simulation fast.
   // These are the ones that start out empty; a save leaves them out while they still are.
   const PDEF = ST.PDEF = { dts: 0, cr: -1, eng: 0, ms: 0, afr: -1, afs: 0, sec: -1, cf: null, grief: 0, ill: null, jl: 0, com: null, last: null, sh: null, kn: null, wid: null, wid0: null, jail: 0, bur: 0, dh: 0, cz: '', dEv: 0, awEv: 0, awWhy: '', bEv: 0, mv: 0, dry: 0, drv: 0, back: 0,
-    hb: null, hc: null, ch: null, js: 0, nk: '', low: 0, preg: null, fav: null, will: null, g: null, fv: null, gp: null, hbBy: null, after: null, hh0: null, hh1: null, sep: 0, reg: -1, fe: null };
+    hb: null, hc: null, ch: null, js: 0, nk: '', low: 0, preg: null, fav: null, will: null, g: null, fv: null, gp: null, hbBy: null, after: null, hh0: null, hh1: null, sep: 0, reg: -1, fe: null, out: null };
   ST.slim = (p) => { const o = {}; for (const k in p) { if (k in PDEF && p[k] === PDEF[k]) continue; o[k] = p[k]; } return o; };
   ST.fat = (p) => { const o = {}; for (const k in p) if (!(k in PDEF)) o[k] = p[k]; for (const k in PDEF) o[k] = k in p ? p[k] : PDEF[k]; return o; };
   ST.traitWords = (p) => {
@@ -170,7 +186,7 @@
     return c.length ? pick(c) : null;
   };
   ST.emptyLot = (zone) => { const T = ST.T, c = T.L.filter((l) => l.k === 'lot' && l.z === zone); return c.length ? pick(c) : null; };
-  ST.buildHome = (h, lot) => { lot.k = 'home'; lot.b = ST.C.day; lot.hh = []; lot.was = []; lot.ab = 0; ST.settle(h, lot); h.own = 1; lot.own = h.i; };
+  ST.buildHome = (h, lot) => { ST.placesChanged(); lot.k = 'home'; lot.b = ST.C.day; lot.hh = []; lot.was = []; lot.ab = 0; ST.settle(h, lot); h.own = 1; lot.own = h.i; };
 
   // ---- places and the map
   function lots() {
@@ -188,7 +204,7 @@
     big.forEach((b) => out.push({ x: b[0], y: b[1], w: b[2], h: b[3], st: b[4] === 'mill' ? 'Main St' : b[4] === 'school' ? 'Maple St' : b[4] === 'farm' ? 'the county road' : b[4] === 'cemetery' ? 'Elm St' : 'Creek Rd', z: b[4] }));
     return out;
   }
-  ST.mkPlace = (lot, k, name) => { lot.k = k; lot.n = name || ''; lot.b = ST.C.day; lot.hh = lot.hh || []; lot.was = lot.was || []; return lot; };
+  ST.mkPlace = (lot, k, name) => { ST.placesChanged(); lot.k = k; lot.n = name || ''; lot.b = ST.C.day; lot.hh = lot.hh || []; lot.was = lot.was || []; return lot; };
   ST.bizName = (type, owner, T) => {
     const b = D.BIZ[type];
     if (b.own && owner) return b.own(owner.ln);
@@ -197,6 +213,7 @@
   };
   ST.openBiz = (lot, type, owner, cash) => {
     const T = ST.T, b = D.BIZ[type];
+    ST.placesChanged();
     if (lot.n && lot.biz && lot.n !== '') lot.was.push(lot.n);
     lot.k = type; lot.n = type === 'mill' ? T.name.split(' ')[0] + ' Mill' : ST.bizName(type, owner, T); lot.own = owner ? owner.id : -1; lot.b = lot.b || ST.C.day; lot.ab = 0; lot.v = 0;
     lot.biz = { type: type, cash: cash, cap: Math.max(1, Math.round(b.cap * (type === 'mill' ? 1 : 0.6 + rnd() * 0.5))), staff: [], q: 40 + ri(50), red: 0, hist: [], open: ST.C.day, closed: 0, ord: 100 };
@@ -232,7 +249,12 @@
   // The simulation's version. Raise it whenever a change makes the same seed give a different town:
   // Rewind can then rebuild a town from its seed only if it was founded with the same version.
   ST.SIM = 3;
+  // The simulation files after sim4.js. Each one marks itself loaded on its last line; a town is never founded or opened
+  // without all of them, because a missing file would quietly give a different town. Each stage adds its own file here.
+  ST.SIMFILES = ['sim5'];
+  ST.simCheck = () => { for (let i = 0; i < ST.SIMFILES.length; i++) { const f = ST.SIMFILES[i]; if (!(ST.simLoaded && ST.simLoaded[f])) throw new Error('Town rules file missing: ' + f); } };
   ST.newTown = (seed, startDay, name) => {
+    ST.simCheck();
     // startDay is the real calendar day (days since 1970) the town is first opened on.
     const OFF = 100000, y0 = new Date(startDay * DAYMS).getUTCFullYear() - 60;
     ST.T = { off: OFF };
@@ -252,7 +274,7 @@
       if (ch(0.84)) {
         const wife = ST.mkPerson({ sex: 'f', ln: ln, b: T.day - Math.round((ha - 4 + ri(7) + rnd()) * 365.25) }); wife.bn = pick(D.L); wife.arr = T.day;
         man.sp = wife.id; wife.sp = man.id; man.ms = wife.ms = T.day - ri(Math.max(1, (ha - 20)) * 365);
-        man.r[wife.id] = [55 + ri(30), 60, T.day, T.day, 0]; wife.r[man.id] = [55 + ri(30), 60, T.day, T.day, 0];
+        man.r[wife.id] = [55 + ri(30), 60, T.day, T.day, 0]; wife.r[man.id] = [55 + ri(30), 60, T.day, T.day, 0]; ST.rkDirty(man); ST.rkDirty(wife);
         mem.push(wife);
         const wa = (T.day - wife.b) / 365.25, nk = wa < 23 ? ri(2) : ri(4);
         for (let k = 0; k < nk; k++) {
@@ -276,7 +298,7 @@
     const men = fams.map((m) => m[0]).sort((a, b) => b.t[TR.amb] - a.t[TR.amb]);
     const mill = ST.openBiz(byZ('mill')[0], 'mill', men[0], 60000); T.millId = mill.i;
     ['diner', 'grocery', 'bar', 'hardware', 'garage'].forEach((type, i) => { ST.openBiz(main[6 + i], type, men[1 + i], 6000 + ri(6000)); });
-    byZ('farm').forEach((l, i) => { const o = men[6 + i]; ST.openBiz(l, 'farm', o, 8000); const h = T.H[o.hh], old = T.L[h.pl]; ST.settle(h, l); old.k = 'lot'; old.b = 0; old.was = []; old.own = -1; h.own = 1; l.was = [o.ln]; });
+    byZ('farm').forEach((l, i) => { const o = men[6 + i]; ST.openBiz(l, 'farm', o, 8000); const h = T.H[o.hh], old = T.L[h.pl]; ST.settle(h, l); old.k = 'lot'; ST.placesChanged(); old.b = 0; old.was = []; old.own = -1; h.own = 1; l.was = [o.ln]; });
     // Public jobs go to the sharpest; the rest work the mill or keep house.
     const grown = T.P.filter((p) => (T.day - p.b) / 365.25 >= 18 && !p.job);
     grown.sort((a, b) => b.t[TR.wit] - a.t[TR.wit]);

@@ -58,7 +58,7 @@
 
   // ---------- starting points ----------
   X.init = (T) => {
-    T.v = 3; T.G = []; T.D = []; T.W = []; T.cases = []; T.lore = []; T.trad = []; T.roads = []; T.mapW = 760; T.mapN = 0; T.spent = {}; T.leak = 0; T.hv = 1;
+    T.v = X.VMAX; T.G = []; T.D = []; T.W = []; T.cases = []; T.lore = []; T.trad = []; T.roads = []; T.mapW = 760; T.mapN = 0; T.spent = {}; T.leak = 0; T.hv = 1;
     T.bud = { cash: 60000, rate: 1, net: 0, cut: 0, cl: [] };
     T.N = { name: 'Milford', pop: 2300 + ri(600), plant: 1, team: 50 + ri(20), rec: { w: 0, l: 0, st: 0 }, news: [] };
   };
@@ -72,16 +72,25 @@
     if (kind(F.dollar) === 'dollaropen') { F.dollarOpen = F.dollar; if (passed(T.council.last.dollar)) F.dollar = T.council.last.dollar; else delete F.dollar; }
     // A permit that never found a lot: the chain looks again.
     if (F.dollar && !F.dollarOpen && T.todo && !T.todo.some((t) => t.k === 'dollaropen')) T.todo.push({ d: T.day + 30, k: 'dollaropen', ev: F.dollar, n: 0 });
-    if ((T.v || 1) < 3 && T.trad) {
+    // The data-version steps (PLAN 1.5): each takes a town from version n - 1 to n, rolls no dice and only fills in
+    // what is missing, so running it twice changes nothing. Towns older than version 2 come here after X.init.
+    while ((T.v || 1) < X.VMAX) { const f = X.VSTEP[(T.v || 1) + 1]; if (f) f(T); T.v = (T.v || 1) + 1; }
+  }
+  X.VSTEP = {
+    3: (T) => {
+      if (!T.trad) return;
       // Towns from builds 1 and 2 never got the traditions their past had earned, or their school years.
       const has = (n) => T.trad.some((t) => t.n === n), y = ST.ymd(T.day).y;
       if (y > T.founded + 11 && !has('Founders Day')) T.trad.push({ n: 'Founders Day', m: 3, d: 1, since: T.founded + 11, ev: T.foundEv != null && T.ei[T.foundEv] ? T.foundEv : -1 });
       T.E.forEach((e) => { const c = ST.ymd(e.d), n = e.k === 'title' ? 'Champions Night' : e.k === 'flood' && e.m >= 5 ? 'Flood Sunday' : e.k === 'millreopen' ? 'Whistle Day' : e.k === 'tornado' ? 'Storm Supper' : ''; if (n && !has(n) && c.y < y) T.trad.push({ n: n, m: n === 'Champions Night' ? 10 : c.m, d: n === 'Champions Night' ? 15 : c.d, since: c.y + 1, ev: e.i }); });
       T.P.forEach((p) => { if (!p.d && !p.aw && p.nat && p.gp == null && (T.day - p.b) / 365.25 >= 18) p.gp = r1(clamp(p.t[TR.wit] / 25 + ST.hash(p.id, 11, 2) * 1.6 - 0.8, 0.3, 4)); });
       pastFor(T);
-      T.v = 3;
-    }
-  }
+    },
+    // Stage S0 (build 15): filled in by its part C, when the version goes up to 4 with ST.SIM.
+    4: () => {}
+  };
+  // The newest data version. S0-C raises it to 4 together with ST.SIM 4 (a new version number alone would change the save).
+  X.VMAX = 3;
   // A town from build 1 or 2 also gets the legends its big days have earned and a court record of the thefts it
   // remembers, so the Legends screen and the police station are not empty on the first day after the update.
   // Nothing is rolled: how far a legend has grown comes from its age, so opening the same save twice gives the same town.
@@ -700,7 +709,7 @@
     const T = ST.T, C = ST.C;
     T.G.forEach((g) => {
       if (g.gone || !X.meets(g, C) || (ST.coarse && C.dow !== D.GROUPS[g.k].dow[0])) return;
-      const ms = g.m.map(P).filter(here); if (ms.length < 2) return;
+      const ms = g.m.map(P).filter((p) => here(p) && !p.out); if (ms.length < 2) return; // someone away misses it
       for (let i = 0; i < 3; i++) { const a = pick(ms), b = pick(ms); if (a !== b) { ST.bump(a, b, 1.5 + rnd() * 2, 1); if (g.k !== 'vfd' && g.k !== 'league' && ST.gossip && rnd() < a.t[TR.nosy] / 130 && !(b.hc && b.hc.length && X.hasCond(b, 'ears') && ch(0.5))) ST.gossip(a, b); } } // the deaf miss half of it
       ms.forEach((p) => { p.n[2] = Math.min(100, p.n[2] + 7); });
       if (g.k === 'league') {
@@ -1047,7 +1056,7 @@
     const creek = T.flags.levee ? T.L.filter((l) => l.k === 'lot' && l.z === 'creek') : [];
     const pool = fresh.length ? fresh : lots.length ? lots : creek; if (!pool.length) return;
     const l = pool[ri(pool.length)], r = (T.roads || []).find((x) => x.n === l.st);
-    l.k = 'home'; l.b = C.day; l.hh = []; l.was = []; l.ab = 0; l.own = -1; l.v = C.day; l.cd = 92 + ri(8);
+    l.k = 'home'; ST.placesChanged(); l.b = C.day; l.hh = []; l.was = []; l.ab = 0; l.own = -1; l.v = C.day; l.cd = 92 + ri(8);
     ev('newhouse', [], { m: 2, p: l.i, c: [r && r.ev != null ? r.ev : l.z === 'creek' ? T.flags.levee : lastFill()], x: { st: l.st } });
   }
   function streets() {
@@ -1109,7 +1118,8 @@
   };
   X.monthly = () => {
     const T = ST.T, C = ST.C;
-    T.H.forEach((h) => { if (h.gone || !h.m.length) return; if (h.truck === undefined) seedHH(h); const ad = ST.adults(h)[0] || null; truck(h, ad); house(h, ad); loans(h, ad); });
+    const hk = ST.HK.hh;
+    T.H.forEach((h) => { if (h.gone || !h.m.length) return; if (h.truck === undefined) seedHH(h); const ad = ST.adults(h)[0] || null; truck(h, ad); house(h, ad); loans(h, ad); for (let i = 0; i < hk.length; i++) hk[i](h); });
     ledger(); groups(); priceWar(); prices(); budget(); builder(); ST.jailMonth(); ST.letters(); holds();
     // "This place will be yours someday."
     if (ch(0.15)) { const own = T.live.map(P).filter((p) => p.job && p.job.role === 'owner' && age(p) > 45); if (own.length) { const o = pick(own), pl = T.L[o.job.pl], s = pl.biz.staff.map(P).filter((x) => C.day - x.job.since > 2200 && x.t[TR.amb] > 58 && ST.aff(o, x) > 25 && !T.W.some((w) => w.k === 'job' && !w.st && w.b === x.id))[0]; if (s) X.promise('job', o, s, -1, C.day + 99999, { pl: pl.i, name: pl.n }); } }
@@ -1117,6 +1127,7 @@
     // will be yours" settle themselves elsewhere.
     T.W.forEach((w) => { if (!w.st && (w.k === 'sober' || w.k === 'keep' || w.k === 'vote') && !here(P(w.a))) { w.st = 3; w.rd = C.day; } });
     T.W.forEach((w) => { if (!w.st && w.k === 'sober' && C.day > w.due) { w.st = 1; w.rd = C.day; const b = P(w.b); if (b && here(b)) mom([b.id, w.a], '{0} stopped checking the cupboards. {1f} has kept ' + his(P(w.a)) + ' word.', 'family', { s: 1 }); } });
+    { const mk = ST.HK.month; for (let i = 0; i < mk.length; i++) mk[i](C); }
   };
   // Prison: after twenty years a lifer comes up for parole. Inside, people die at about the rate they would outside,
   // a little sooner (the weekly health roll skips anyone away from town, so this is the only way it happens).
@@ -1132,5 +1143,5 @@
       }
     });
   }
-  X.yearly = () => { const T = ST.T, day = ST.C.day; budgetYear(); prison(); streets(); expand(); pledge(); farms(); lore(); neighbor(); conscience(); T.W = T.W.filter((w) => !((w.k === 'home' && w.st && day - w.d > 500) || (w.st === 3 && day - w.d > 900))); };
+  X.yearly = () => { const T = ST.T, day = ST.C.day; budgetYear(); prison(); streets(); expand(); pledge(); farms(); lore(); neighbor(); conscience(); T.W = T.W.filter((w) => !((w.k === 'home' && w.st && day - w.d > 500) || (w.st === 3 && day - w.d > 900))); const hk = ST.HK.year; for (let i = 0; i < hk.length; i++) hk[i](ST.C.y); };
 })(typeof window !== 'undefined' ? (window.ST = window.ST || {}) : (global.ST = global.ST || {}));

@@ -1,6 +1,6 @@
 // Checks that a town stays consistent: founds one, runs its history, runs 15 more years day by day,
 // saves and reloads it, and looks for anything that doesn't add up. Run: node tests/check.js
-['data', 'sim1', 'sim2', 'sim3', 'sim4', 'view', 'view2', 'audit'].forEach((f) => require('../src/' + f + '.js'));
+['data', 'sim1', 'sim2', 'sim3', 'sim4', 'sim5', 'view', 'view2', 'audit'].forEach((f) => require('../src/' + f + '.js'));
 const ST = global.ST; let fails = 0;
 const fail = (m) => { fails++; if (fails < 25) console.log('FAIL', m); };
 // The check itself is in src/audit.js, so the Town health check on the phone runs the very same one.
@@ -38,4 +38,22 @@ console.log('All checks passed.');
   const T = ST.T; let twice = 0;
   T.L.forEach((l) => { if (!l.biz || !l.biz.pub || l.biz.closed) return; const top = ST.D.PUB[l.k].roles[0]; if (ST.D.PUB[l.k].roles.indexOf(top, 1) < 0 && l.biz.staff.filter((id) => T.P[id].job.role === top).length > 1) twice++; });
   if (twice) { console.log('FAIL two people in a one-person job:', twice); process.exitCode = 1; } else console.log('One-person jobs: ok.');
+}
+// Old saves keep opening (rule 4): the build 4 save and the build 14 save (the last before the realism stages; from S1 on
+// also tests/old-save-prev.json.gz, the build before the current one). Each opens, is upgraded, and opening its own
+// save again gives the very same save (the data-version steps are safe to run twice); then it plays a year and is still sound.
+{
+  const fs = require('fs'), path = require('path'), zlib = require('zlib');
+  ['old-save-build4.json.gz', 'old-save-build14.json.gz', 'old-save-prev.json.gz'].forEach((f) => {
+    const file = path.join(__dirname, f); if (!fs.existsSync(file)) return;
+    try {
+      ST.unpack(zlib.gunzipSync(fs.readFileSync(file)).toString()); const a = ST.pack();
+      ST.unpack(a); const b = ST.pack();
+      if (a !== b) { console.log('FAIL ' + f + ': opening the upgraded town again changed it'); process.exitCode = 1; }
+      const T = ST.T; for (let i = 0; i < 365; i++) ST.stepDay();
+      const bad = ST.audit(T); bad.slice(0, 5).forEach((m) => console.log('FAIL ' + f + ' after a year: ' + m)); if (bad.length) process.exitCode = 1;
+      ST.unpack(ST.pack());
+      if (!bad.length && a === b) console.log('Old save ' + f + ' opens (data version ' + T.v + '), plays a year and saves again: ok.');
+    } catch (e) { console.log('FAIL ' + f + ' no longer opens: ' + e.message); process.exitCode = 1; }
+  });
 }

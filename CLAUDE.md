@@ -18,7 +18,7 @@ Plain JavaScript in an Android WebView. No npm, no build step for the web part. 
 (function (ST) { ... })(typeof window !== 'undefined' ? (window.ST = window.ST || {}) : (global.ST = global.ST || {}));
 ```
 
-Script order (see `src/index.html`): palettes, data, sim1, sim2, sim3, sim4, view, view2, words, audit, faces, frog, screens, screens2, screens3, look, ui-today, ui-people, ui-map, ui-news, ui-town, arrive, time, news, fx, app. `tests/screens.js` loads everything except fx and app. `src/first.js` (a worker) loads data, sim1 to sim4, view, view2 and time.
+Script order (see `src/index.html`): palettes, data, sim1, sim2, sim3, sim4, sim5, view, view2, words, audit, faces, frog, screens, screens2, screens3, look, ui-today, ui-people, ui-map, ui-news, ui-town, arrive, time, news, fx, app. `tests/screens.js` loads everything except fx and app. `src/first.js` (a worker) loads data, sim1 to sim5, view, view2 and time. Every simulation file after sim4 is listed in `ST.SIMFILES` (sim1.js) and marks itself loaded on its last line; `ST.newTown` and `ST.unpack` refuse to run without it ("Town rules file missing"). A new sim file goes into `src/index.html`, `src/first.js` and the require lists of `tests/check.js`, `many.js`, `run.js` and `screens.js`.
 
 | File | What it holds |
 | --- | --- |
@@ -27,6 +27,7 @@ Script order (see `src/index.html`): palettes, data, sim1, sim2, sim3, sim4, vie
 | `src/sim2.js` | Lives: talk, gossip, love, marriage, work, drink, trouble, illness, death, moving, `ST.weekly` |
 | `src/sim3.js` | Town: weather, economy, businesses, mill, council, elections, school, `ST.stepDay`, `ST.pack` / `ST.unpack` |
 | `src/sim4.js` | Deeper layers under `ST.X`: skills, health, childhood, wills, circles, debts, promises, spending, prices, town budget, cases and trials, school grades, factions, new streets, legends, Milford |
+| `src/sim5.js` | Where and when, and the plumbing for the realism stages: `ST.K(T)` caches beside the town (never saved; `ST.placesChanged()` after a lot or business changes; `ST.KCHK` checks them), the hook lists `ST.HK` / `ST.hook` (day, weekAll, week, month, hh, year, die, born, ev), `X.hold` (keep a cited event from pruning), `ST.ROOTKINDS`, `ST.TEST` (empty in the app), short absences `p.out` (`ST.setOut`), and `ST.whereIs` / `OPEN` / `ST.meetAt` (moved from view.js and view2.js) |
 | `src/view.js`, `src/view2.js` | Turning the simulation into words: `ST.text`, digest, relationship stories, talk, diaries |
 | `src/words.js` | `ST.W`: display words shared by the new screens (Roger's line `W.rogerLine`, speed words, hero picks, plain names, secrets list; stage 3: family lines, roles, moods, grudges in plain words, a whole life, headlines, what came of it, decades, secrets in groups `W.secretGroups`, bad blood `W.feuds`, the day groups `W.glance`; stage 4: Catch up's cards `W.groupNews` and Roger's line over each `W.catchSay`, the biggest thing of a skip `W.skipBig` and Roger's line about it `W.skipSay`). Cached per town day in `W.cache`, never on `T`. Display only |
 | `src/faces.js` | `ST.Faces`: a stable drawn face for every person, seeded by the town |
@@ -64,7 +65,7 @@ Catch up (`catch`) is a page pushed over Today. Skipping a day or a week (`skipd
 1. **Same seed, same town.** The town carries its own dice (`T.s`, read through `ST.rnd`, `ST.ri`, `ST.pick`, `ST.ch`). Never use `Math.random` or the real clock inside the simulation. Display code (view*, words, look, faces, ui-*, arrive, screens*, fx) and Roger must never roll the dice; use `ST.hash(a, b, c)` for stable variety. `tests/screens.js` draws every screen with the dice made to throw.
 2. **Never sort with a random comparator** (`sort(() => rnd() - 0.5)`). It gave different towns in the browser engine once the code warmed up. Roll once per item first, then sort by the rolled key. `ranked(arr, score, luck)` in sim4 does this.
 3. **Rewind and alerts depend on rule 1.** Rewind uses the copy of the arrival day kept on the phone (`town.first.json`, made at founding, or rebuilt once in a worker by `src/first.js`). Without one it re-founds from `T.seed` and `T.start - T.off`, but only if the town's `T.sim` equals `ST.SIM`. **Raise `ST.SIM` (sim1.js) in any change that makes the same seed give a different town**, and run `node tests/many.js --update` on purpose. Alerts run a copy of the town forward and schedule notifications for what it finds.
-4. **Old saves must keep opening.** New town state goes through `ST.X.init` and `ST.X.upgrade`; `ST.X.tidy` repairs known old faults. Days are offset by `T.off` (100000) in new towns; older saves have no offset.
+4. **Old saves must keep opening.** New town state goes through `ST.X.init` and `ST.X.upgrade`; `ST.X.tidy` repairs known old faults. A change to saved town data adds a data-version step `X.VSTEP[n]` (sim4.js, run from `repair()` while `T.v < X.VMAX`; never rolls the dice, safe to run twice) and raises `X.VMAX`. Days are offset by `T.off` (100000) in new towns; older saves have no offset.
 5. **Every event has a cause.** Create events with `ST.ev(kind, who, { m, p, x, c })` where `c` lists the ids of earlier events that led to it. Each new kind needs wording in `TXT` (view.js or view2.js) and a category.
 6. **History has to stay fast.** Sixty years are generated at founding with `ST.coarse = true` (about 6 seconds in node). Keep per-person objects the same shape, and keep new weekly work cheap.
 7. **Keep the guide true.** If a screen, label or feature changes, update the matching chapter in `src/screens3.js`.
@@ -78,11 +79,12 @@ node tests/many.js         # founds 40 towns (catches rare crashes), fixed seeds
 node tests/app.js          # Playwright: the app's clock, Since you left, saving, the safety net, Rewind and its kept copy
 node tests/run.js 7        # prints one town's numbers, for balance: population, budget, shops, cases
 node tests/screens.js      # draws every screen in node, the guide, old names, the dice and the town left untouched
+node tests/real.js         # the realism stages' check: founding cost, save size, play speed, kinds and causes, caches (--soft in CI)
 python3 tests/shots.py     # Playwright: every screen, the guide's buttons, both resets, page errors (390x844)
 SHOTS_SIZE=360x640 SHOTS_PORT=8769 SHOTS_DIR=tests/shots-small python3 tests/shots.py   # the same on a small phone
 ```
 
-`tests/check.js` also runs in CI. `tests/shots.py` runs in CI at 390x844 and 360x640 as a warning only (a failure does not stop the build); still run it yourself, then look at the pictures in `tests/shots/` and `tests/shots-small/`. It checks that rewinding twice gives the identical town. After a simulation change, run `tests/run.js` on a few seeds and look for drift: shop cash, the town bank balance, population, how often the wrong person is convicted.
+`tests/check.js` also runs in CI. It opens the old saves `tests/old-save-build4.json.gz`, `old-save-build14.json.gz` and, from stage S1 of the realism work, `old-save-prev.json.gz` (written before a stage's first edit with `node tests/mkfixture.js tests/old-save-prev.json.gz`). `tests/real-baseline.json` holds build 14's numbers that `tests/real.js` measures against; `node tests/real.js --prev` writes `tests/real-prev.json` at the end of each stage. `tests/shots.py` runs in CI at 390x844 and 360x640 as a warning only (a failure does not stop the build); still run it yourself, then look at the pictures in `tests/shots/` and `tests/shots-small/`. It checks that rewinding twice gives the identical town. After a simulation change, run `tests/run.js` on a few seeds and look for drift: shop cash, the town bank balance, population, how often the wrong person is convicted.
 
 ## Emerald night style
 

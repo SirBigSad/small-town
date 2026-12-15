@@ -4,9 +4,10 @@
 //   node tests/many.js            40 towns, as in the cloud build
 //   node tests/many.js 200        more towns
 //   node tests/many.js --update   after a change that is meant to alter towns: write the new fingerprints
-['data', 'sim1', 'sim2', 'sim3', 'sim4', 'view', 'view2', 'audit'].forEach((f) => require('../src/' + f + '.js'));
+//   node tests/many.js --kinds    also print how often each kind added by the realism stages happened in the 40 towns
+['data', 'sim1', 'sim2', 'sim3', 'sim4', 'sim5', 'view', 'view2', 'audit'].forEach((f) => require('../src/' + f + '.js'));
 const ST = global.ST, fs = require('fs'), path = require('path'), crypto = require('crypto');
-const update = process.argv.includes('--update'), n = +(process.argv.find((a) => /^\d+$/.test(a)) || 40);
+const update = process.argv.includes('--update'), showKinds = process.argv.includes('--kinds'), n = +(process.argv.find((a) => /^\d+$/.test(a)) || 40);
 const START = ST.realDay(2026, 11, 13), md5 = (s) => crypto.createHash('md5').update(s).digest('hex').slice(0, 12);
 let fails = 0;
 const fail = (m) => { fails++; console.log('FAIL', m); };
@@ -44,11 +45,28 @@ const sense = (T) => {
   Object.keys(kinds).forEach((k) => { if (kinds[k] > (T.war && T.war.k === k ? 2 : 1)) out.push(kinds[k] + ' shops of one kind: ' + k); });
   return out;
 };
+// Floors every town must stand on at the end of its history (PLAN 1.8): at least 150 people, 60 households and 3 shops
+// open on Main St, and a town budget that is not in the red ten years running.
+const floors = (T) => {
+  const out = [], shops = T.L.filter((l) => l.z === 'main' && l.biz && !l.biz.pub && !l.biz.closed).length;
+  if (T.live.length < 150) out.push('only ' + T.live.length + ' people at the end of history');
+  if (T.H.filter((h) => !h.gone && h.m.length).length < 60) out.push('fewer than 60 households at the end of history');
+  if (shops < 3) out.push('only ' + shops + ' shops open on Main St at the end of history');
+  let run = 0, worst = 0; ((T.bud && T.bud.hist) || []).forEach((v) => { run = v < 0 ? run + 1 : 0; worst = Math.max(worst, run); });
+  if (worst >= 10) out.push('the town budget was in the red ' + worst + ' years running');
+  return out;
+};
+// How often each kind not in OLDKINDS (tests/real.js) happened: the kinds added by the realism stages, and the older kinds that always have a cause. A kind listed in
+// MANYKINDS there must happen in at least one of the towns.
+const R = require('./real.js'), oldK = {}, counts = {};
+R.OLDKINDS.forEach((k) => { oldK[k] = 1; });
 for (let seed = 1000; seed < 1000 + n; seed++) {
-  try { found(seed); for (let i = 0; i < 730; i++) ST.stepDay(); lives(ST.T, seed); sense(ST.T).slice(0, 3).forEach((m) => fail('town ' + seed + ': ' + m)); }
+  try { found(seed); floors(ST.T).forEach((m) => fail('town ' + seed + ': ' + m)); for (let i = 0; i < 730; i++) ST.stepDay(); ST.T.E.forEach((e) => { if (!oldK[e.k]) counts[e.k] = (counts[e.k] || 0) + 1; }); lives(ST.T, seed); sense(ST.T).slice(0, 3).forEach((m) => fail('town ' + seed + ': ' + m)); }
   catch (e) { fail('town ' + seed + ' broke on ' + ST.dateStr(ST.T.day) + ': ' + e.message); }
 }
 console.log(n + ' towns founded, played for two years, and checked.');
+R.MANYKINDS.forEach((k) => { if (!counts[k]) fail('the kind ' + k + ' never happened in ' + n + ' towns'); });
+if (showKinds) console.log('Kinds with causes or added since build 14, over ' + n + ' towns: ' + Object.keys(counts).sort().map((k) => k + ' ' + counts[k]).join(', '));
 
 // 2. Fixed seeds give the same towns as last time. A change here means every player's Rewind would bring
 // different people, unless the release keeps the first-day copy (it does since build 5). Update on purpose only.

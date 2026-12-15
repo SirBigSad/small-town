@@ -25,6 +25,7 @@ jobs:
             node tests/check.js
             node tests/screens.js
             node tests/many.js
+            node tests/real.js --soft
           } 2>&1 | tee check.log
       - uses: actions/setup-java@v5
         with:
