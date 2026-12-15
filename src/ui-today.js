@@ -1,0 +1,239 @@
+// Small Town: the Today tab (screen id 'town'), Catch up, Coming up and the Time sheet, in the Emerald night look.
+// Display only and safe in node: no document, no dice, no clock. Roger's lines come from ST.W (words.js); faces, rows and
+// the clock pill from ST.LOOK (look.js). Today is a flat list of top-level blocks, so a calm redraw can add or drop one.
+(function (ST) {
+  'use strict';
+  const UI = ST.UI, LOOK = ST.LOOK, W = ST.W, P = (id) => ST.P(id);
+  const esc = LOOK.esc, icon = LOOK.icon, face = LOOK.face, label = LOOK.label;
+  const attr = (act, arg) => (act ? ' data-act="' + esc(act) + '"' + (arg != null ? ' data-arg="' + esc(arg) + '"' : '') : '');
+  const btn = (act, arg, cls, inner, aria) => '<button type="button" class="' + cls + '"' + attr(act, arg) + (aria ? ' aria-label="' + esc(aria) + '"' : '') + '>' + inner + '</button>';
+  const cap = (s) => String(s || '').replace(/^./, (c) => c.toUpperCase());
+  const NUMW = ['No', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten', 'Eleven', 'Twelve'];
+  const numw = (n) => (n < NUMW.length ? NUMW[n] : String(n));
+  const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+  // The guide chapter with one of these titles (the first that exists), for "More in the guide" links.
+  UI.chapter = function () { const G = ST.GUIDE || []; for (let i = 0; i < arguments.length; i++) { const n = G.findIndex((c) => c[0] === arguments[i]); if (n >= 0) return n; } return null; };
+  const textL = (e) => UI.linked(ST.text(e, UI.LINK));
+  const catTag = (e) => LOOK.catTag(e);
+  const rogerOn = (A) => !(A && A.S && A.S.roger === false);
+  const when = (e, now) => { const c = ST.ymd(e.d), n = ST.ymd(now.day); if (e.d === now.day) return 'Today, ' + ST.clock(e.h); if (now.day - e.d === 1) return 'Yesterday'; if (now.day - e.d < 6) return ST.DOW[c.dow]; return ST.MON[c.m] + ' ' + c.d + (c.y !== n.y ? ', ' + c.y : ''); };
+  UI.whenShort = when;
+
+  // ---------- tips (E11): a small card under the title, once per screen, never over it ----------
+  // A tip counts as seen when it was put away ("Got it"), or for an older player who had seen the app before (tips.all),
+  // unless that tip is one of the new ones they still need (set to 0 by the move-over in app.js).
+  UI.tipSeen = (A, key) => { const t = (A && A.S && A.S.tips) || {}; return t[key] === 1 || (!!t.all && t[key] !== 0); };
+  UI.tip = (A, key, text, dir, help) => (!A || !A.S || UI.tipSeen(A, key) || (A.V && (A.V.busy || A.V.screen === 'deck')) ? '' : LOOK.tipCard(key, text, dir, A, help));
+
+  // ---------- the town at night: a still skyline (stage 2 makes it grow) ----------
+  // Windows lit or dark come from ST.hash, so the same town always looks the same.
+  UI.skyline = UI.skyline || ((T, o) => {
+    o = o || {}; const id = esc(o.id || 's'), seed = T ? T.seed : 1;
+    const word = T && T.name ? esc(T.name.split(' ')[0].toUpperCase().slice(0, 10)) : '';
+    const WINS = [[262, 134, 6, 7], [276, 134, 6, 7], [290, 134, 6, 7], [304, 134, 6, 7], [262, 150, 6, 7], [290, 150, 6, 7], [304, 150, 6, 7], [276, 150, 6, 7],
+      [24, 170, 5, 6], [36, 170, 5, 6], [104, 168, 5, 6], [145, 172, 5, 6], [196, 160, 4, 8], [352, 168, 5, 6], [366, 168, 5, 6], [118, 168, 5, 6], [222, 172, 5, 6], [383, 176, 4, 5]];
+    const lit = o.lit == null ? 0.7 : o.lit;
+    const wins = WINS.map((w, i) => '<rect class="win' + (ST.hash(seed, i, 21) < lit ? '' : ' off') + '" x="' + w[0] + '" y="' + w[1] + '" width="' + w[2] + '" height="' + w[3] + '" rx="1"/>').join('');
+    return '<svg viewBox="0 0 400 200" preserveAspectRatio="xMidYMax slice" aria-hidden="true">'
+      + '<defs><radialGradient id="glow' + id + '" cx=".66" cy=".86" r=".6"><stop offset="0" stop-color="#3aa56d" stop-opacity=".5"/><stop offset=".5" stop-color="#1d6a44" stop-opacity=".18"/><stop offset="1" stop-color="#0b2a1c" stop-opacity="0"/></radialGradient>'
+      + '<linearGradient id="fade' + id + '" x1="0" y1="0" x2="0" y2="1"><stop offset=".55" stop-color="#050b08" stop-opacity="0"/><stop offset="1" stop-color="#050b08" stop-opacity="' + (o.fade === false ? 0 : 1) + '"/></linearGradient></defs>'
+      + '<rect width="400" height="200" fill="url(#glow' + id + ')"/>'
+      + '<path d="M0 150 Q60 128 120 140 T240 132 T340 128 T400 136 V200 H0Z" fill="#0a1c14"/>'
+      + '<g fill="#0e261b"><path d="M52 150 L58 108 H62 L56 150Z M84 150 L78 108 H74 L80 150Z"/><rect x="54" y="92" width="28" height="18" rx="3"/><path d="M52 93 Q68 80 84 93Z"/></g>'
+      + (word ? '<text x="68" y="104" text-anchor="middle" font-family="Manrope, sans-serif" font-weight="800" font-size="5.5" fill="#2c5a40" letter-spacing=".6">' + word + '</text>' : '')
+      + '<g fill="#0f281d"><path d="M186 182 V138 L198 124 L210 138 V182Z"/><path d="M196 124 L198 96 L200 124Z"/></g>'
+      + '<g fill="#10291e"><path d="M248 182 V126 L262 118 V126 L276 118 V126 L290 118 V126 L304 118 V126 L318 118 V182Z"/><rect x="322" y="70" width="9" height="112"/></g>'
+      + (T && T.flags && T.flags.millClosed ? '' : '<g class="smoke" fill="#24493a" opacity=".5"><circle cx="327" cy="62" r="5"/><circle cx="334" cy="54" r="6.5"/><circle cx="343" cy="45" r="8"/></g>')
+      + wins
+      + '<g fill="#0b2118"><path d="M14 200 V166 L30 154 L46 166 V200Z"/><path d="M96 200 V162 L112 150 L128 162 V200Z"/><path d="M136 200 V168 L150 158 L164 168 V200Z"/>'
+      + '<path d="M214 200 V168 L228 158 L242 168 V200Z"/><path d="M344 200 V164 L360 152 L376 164 V200Z"/><path d="M378 200 V172 L389 164 L400 172 V200Z"/>'
+      + '<path d="M66 200 L76 170 L86 200Z"/><path d="M72 186 L80 160 L88 186Z"/><path d="M166 200 L176 172 L186 200Z"/><path d="M330 200 L338 176 L346 200Z"/></g>'
+      + '<rect x="0" y="190" width="400" height="10" fill="#07120d"/><rect width="400" height="200" fill="url(#fade' + id + ')"/></svg>';
+  });
+
+  // ---------- Roger's corner on Today (E2, E4, E5, E8, E18) ----------
+  // His line changes on a new town day or a tap, never every hour. With Roger switched off, the same line is plain text.
+  UI.rogerStrip = (A) => {
+    const T = ST.T, V = A.V, n = V.rn || 0, rl = W.rogerLine(A, n);
+    const go = rl.act && rl.label ? btn(rl.act, rl.arg, 'btn primary main', esc(rl.label) + icon('arrowR', 'sm')) : '';
+    if (!rogerOn(A)) return '<div class="card nofrog"><p class="ctext">' + esc(rl.text) + '</p>' + (go ? '<div class="sugg">' + go + '</div>' : '') + '</div>';
+    const pose = A.S.paused ? 'sleep' : rl.pose || 'talk';
+    return '<div class="townstrip' + (A.S.paused ? ' asleep' : '') + '"><div class="skyline">' + UI.skyline(T, { id: 't' }) + '</div>'
+      + '<div class="frogline"><button type="button" class="fr" data-act="roger" aria-label="Roger. Tap him for more">' + LOOK.rogerSlot('today', 112, pose, rl.text, A) + '</button>'
+      + '<div class="bub" data-keep="bub:today"><span class="rname">Roger</span><span class="typed" data-line="' + esc(rl.text) + '">' + esc(rl.text) + '</span>'
+      + (go ? '<div class="sugg">' + go + '</div>' : '') + '</div></div></div>';
+  };
+
+  // ---------- Look at this next (E46): up to three stories, swiped sideways ----------
+  UI.heroCards = (A) => {
+    const now = A.now(), picks = W.heroPicks(A, 3); if (!picks.length) return '';
+    const card = (e) => {
+      const who = e.w.map(P).filter((p) => p && ST.here(p)).slice(0, 3), led = ST.causes(e).filter((x) => ST.visible(x, now) && !W.hushed(x)).length;
+      return '<article class="card hero"><div class="eyebrow">Look at this next</div><div class="meta-line">' + catTag(e) + '<span class="t-small faint">' + esc(when(e, now)) + '</span></div>'
+        + '<h2 class="t-h2">' + textL(e) + '</h2>'
+        + (who.length ? '<div class="who">' + who.map((p) => btn('person', p.id, 'fchip facechip', face(p, 28, { ring: false }) + esc(p.fn))).join('') + '</div>' : '')
+        + '<div class="go">' + btn('event', e.i, 'btn ghost small', 'Read what happened' + icon('arrowR', 'sm')) + (led ? '<span class="t-small faint">' + (led === 1 ? 'One thing' : numw(led) + ' things') + ' led here</span>' : '') + '</div></article>';
+    };
+    return '<section class="next" aria-label="Look at this next"><div class="viewport scrollx"><div class="track">' + picks.map(card).join('') + '</div></div>'
+      + (picks.length > 1 ? '<div class="dots" aria-hidden="true">' + picks.map((e, i) => '<i' + (i ? '' : ' class="on"') + '></i>').join('') + '</div><p class="hint center">Swipe for ' + (picks.length === 2 ? 'one more' : 'two more') + ' worth a look</p>' : '') + '</section>';
+  };
+
+  // ---------- While you were away: the short story, the biggest four, See all and Done ----------
+  UI.awayCard = (A) => {
+    const V = A.V, away = V.away; if (!away) return '';
+    const now = A.now(), evs = UI.awayEvents(A);
+    let h = '<section class="card away">' + label('Since you left · ' + UI.span(away.hrs), null, '<span class="acts">' + btn('go', 'catch', 'link', evs.length > 4 ? 'See all ' + evs.length : 'See all') + btn('awaydone', null, 'link', 'Done') + '</span>');
+    if (!evs.length) return h + '<p class="ctext">Nothing worth telling. The town kept to itself.</p></section>';
+    h += '<div class="digest">' + UI.linked(ST.awayStory(evs, away, UI.LINK)) + '</div>';
+    return h + '<div class="list">' + evs.slice(0, 4).map((e) => UI.erow(e, now)).join('') + '</div></section>';
+  };
+
+  // ---------- Your stories: the threads you follow (E17) ----------
+  UI.storiesCard = (A) => {
+    const now = A.now(), w = (ST.T.watch || []).map((k) => ST.thread(k, now)).filter((t) => t); if (!w.length) return '';
+    return label('Your stories', w.length, btn('go', 'threads', 'link', 'All')) + '<div class="card tight">' + w.slice(0, 5).map((t) => UI.threadRow(A, t, false)).join('') + '</div>';
+  };
+
+  // ---------- the almanac: one thing that will happen to someone you follow this week ----------
+  UI.almanac = (A) => {
+    const f = A.almanac ? A.almanac() : null; if (!f) return '';
+    const now = A.now(), e = f.e, secret = '<span class="tag sec">Only you know</span>';
+    let body;
+    if (!e) body = '<div class="ctitle">A quiet week ahead</div><p class="ctext">Nothing much is coming for your people.</p>';
+    else if (e.d < now.day || (e.d === now.day && e.h <= now.hour)) {
+      const real = ST.TIME.cameTrue(f);
+      body = '<div class="ctitle">' + (real ? 'It came true' : 'It didn’t happen after all') + '</div><p class="ctext">' + (real ? btn('event', real.i, 'nm', esc(ST.text(real))) : esc(e.text)) + '</p>';
+    } else {
+      const c = ST.ymd(e.d), w = e.d === now.day ? 'Later today' : e.d === now.day + 1 ? 'Tomorrow' : 'On ' + ST.DOW[c.dow] + ', ' + ST.MON[c.m] + ' ' + c.d;
+      body = '<div class="ctitle">' + w + '</div><p class="ctext">' + esc(e.text) + '</p><p class="hint">The almanac reads the week ahead as it stands today.</p>';
+    }
+    return '<div class="card almanac">' + label('From the almanac ' + secret) + body + '</div>';
+  };
+
+  // ---------- who is up to something right now (the old Happening now) ----------
+  const happening = (A, n) => {
+    const T = ST.T, now = A.now(), snap = ST.snapshot(now), picks = [];
+    T.live.forEach((id) => {
+      const p = T.P[id], w = snap.where[id]; if (!w || ST.age(p, now.day) < 14) return;
+      const line = ST.nowLine(p, w); let s = 0;
+      if (w.ev) s += 6; if ((T.follow || []).indexOf(id) >= 0) s += 3; if (line !== cap(w.act)) s += 4;
+      if (w.act === 'drinking' || w.act === 'at the council meeting' || w.act === 'at the game') s += 2; if (w.act === 'asleep') s -= 5;
+      s += ST.hash(id, now.day, now.hour) * 2; picks.push([s, p, w, line]);
+    });
+    picks.sort((a, b) => b[0] - a[0] || a[1].id - b[1].id);
+    const usedPl = {}, usedLine = {};
+    return picks.filter((x) => { const k = x[2].pl, l = x[3]; if (usedPl[k] || usedLine[l]) return false; usedPl[k] = 1; usedLine[l] = 1; return true; }).slice(0, n)
+      .map((x) => LOOK.row({ act: 'showmap', arg: 'p:' + x[1].id, face: face(x[1], 40), title: esc(ST.full(x[1])), sub: esc(x[3]) + (x[2].pl >= 0 ? ' · ' + esc(ST.plName(T.L[x[2].pl])) : ''), end: icon('pin', 'sm'), chev: false }));
+  };
+
+  // ---------- Coming up: a calendar tile, what, and whether only you know ----------
+  const comingAct = (x) => { const T = ST.T; return x.cs != null ? ['case', x.cs] : x.ev > 0 && T.ei[x.ev] ? ['event', x.ev] : x.p != null ? ['person', x.p] : x.pl >= 0 ? ['place', x.pl] : null; };
+  UI.comingRow2 = (x, now) => {
+    const a = comingAct(x), sec = x.sec ? ' <span class="tag sec">Only you know</span>' : '';
+    const inner = LOOK.when(x.d, now) + '<span class="body"><span class="name wrap2">' + esc(x.t) + '</span><span class="meta">' + (x.about ? 'Or near it' : ST.clock(x.h)) + ' · ' + esc(ST.CATS[x.cat] ? ST.CATS[x.cat][0] : 'Town') + sec + '</span></span>';
+    return a ? btn(a[0], a[1], 'row cal', inner + '<span class="end">' + icon('chev', 'sm') + '</span>') : '<div class="row cal">' + inner + '</div>';
+  };
+
+  // ---------- Today ----------
+  const greeting = (h) => (h < 5 ? 'Late night' : h < 12 ? 'Good morning' : h < 17 ? 'Good afternoon' : h < 21 ? 'Good evening' : 'Late evening');
+  UI.town = (A) => {
+    W.use(A);
+    const T = ST.T, now = A.now(), V = A.V, c = ST.ymd(now.day), mood = ST.townMood(now), wx = ST.wxNow(now), yr = T.yr || {};
+    let h = LOOK.topbar({ eye: greeting(now.hour) + ' in ' + esc(T.name.split(' ')[0]), title: T.name, search: true });
+    h += '<div class="clockrow">' + LOOK.clockPill(A) + '</div>';
+    h += UI.tip(A, 'today', 'This is Today. Roger tells you what is going on. Tap him for more.', 'right', UI.chapter('Today', 'The Town screen'));
+    h += UI.rogerStrip(A);
+    h += UI.newsCard(A) + UI.pastDoors(A) + UI.whoCard(A);
+    h += UI.awayCard(A);
+    h += UI.heroCards(A);
+    // three tiles: people, the mood and its cause, the weather
+    h += '<div class="stats tiles3">'
+      + btn('wheel', 'people', 'stat', '<span class="lbl">People</span><span class="big num">' + T.live.length + '</span><span class="sub">' + (yr.b || yr.d ? (yr.b || 0) + ' born, ' + (yr.d || 0) + ' died this year' : 'A quiet year so far') + '</span>')
+      + btn(mood.why ? 'event' : 'go', mood.why ? mood.why.i : 'catch', 'stat', '<span class="lbl">The town feels</span><span class="big">' + mood.word + '</span><span class="sub">' + esc(mood.why ? ST.CATS[ST.cat(mood.why)][0] + ', ' + when(mood.why, now) : 'Nothing much going on') + '</span>')
+      + btn('go', 'weather', 'stat', '<span class="lbl">Weather</span><span class="big num">' + wx.t + '°</span><span class="sub">' + esc(cap(wx.text)) + '</span>') + '</div>';
+    // your people (E17)
+    const fol = (T.follow || []).map(P).filter((p) => p), snap = ST.snapshot(now);
+    h += label('Your people', fol.length || null, fol.length ? btn('wheel', 'people', 'link', 'See all') : '');
+    h += fol.length ? '<div class="peoplerow scrollx">' + fol.map((p) => {
+      const m = p.d || p.aw ? null : ST.moodOf(p), w = snap.where[p.id];
+      const line = p.d ? 'Died in ' + ST.year(p.d) : p.aw ? 'Moved away' : w ? ST.nowLine(p, w) : 'Out of town';
+      return btn('person', p.id, 'pc-mini card', face(p, 48) + '<span class="nm">' + esc(ST.full(p)) + '</span>' + (m ? '<span class="md"><i style="--mood:' + LOOK.moodColor(m) + '"></i>' + esc(m.word) + '</span>' : '') + '<span class="mt">' + esc(line) + '</span>');
+    }).join('') + btn('wheel', 'people', 'pc-mini add', '<span class="ico">' + icon('people') + '</span><span class="t-small">Find more people to follow</span>') + '</div>'
+      : '<p class="hint">Follow anyone from their page and they live here, with what they are up to.</p>';
+    h += UI.storiesCard(A) + UI.pinCard(A);
+    if (c.dow === 0 && (T.follow || []).length) h += '<div class="list boxed">' + LOOK.row({ act: 'go', arg: 'recap', icon: 'star', iconCls: 'gold', title: 'Your Sunday recap is ready', sub: 'The week for your ' + T.follow.length + (T.follow.length === 1 ? ' person' : ' people') + '.' }) + '</div>';
+    // right now around town: the almanac, then who is up to something, then today in numbers
+    const today = T.E.filter((e) => e.d === now.day && ST.visible(e, now) && !W.hushed(e)).length;
+    h += label('Right now around town', null, btn('wheel', 'map', 'link', 'Map'));
+    h += UI.almanac(A);
+    h += '<div class="list boxed">' + happening(A, 4).join('')
+      + LOOK.row({ act: 'today', icon: 'chart', title: 'Today in numbers', sub: today ? (today === 1 ? 'One thing so far today' : today + ' things so far today') : 'Nothing yet today', end: today ? '<span class="link-ish">All ' + today + ' today</span>' : '' }) + '</div>';
+    // coming up
+    const up = ST.comingUp(now, 14);
+    if (up.length) h += label('Coming up', null, btn('go', 'coming', 'link', 'See all')) + '<div class="list boxed">' + up.slice(0, 3).map((x) => UI.comingRow2(x, now)).join('') + '</div>';
+    h += '<p class="t-small faint center foot"><span class="num">' + T.live.length + '</span> people · <span class="num">' + T.H.filter((x) => !x.gone && x.m.length).length + '</span> homes · founded <span class="num">' + T.founded + '</span></p>';
+    return h;
+  };
+
+  // ---------- Catch up (pushed from Today) ----------
+  const after = (e, t) => e.d > t.day || (e.d === t.day && e.h > t.hour);
+  UI.catch = (A) => {
+    const T = ST.T, now = A.now(), V = A.V; let r = V.range || (V.away ? 'visit' : 'week');
+    if (r === 'visit' && !V.away) r = 'day';
+    const from = r === 'day' ? { day: now.day, hour: -1 } : { day: now.day - (r === 'year' ? 365 : r === 'month' ? 30 : 7), hour: 0 };
+    const evs = r === 'visit' ? UI.awayEvents(A) : T.E.filter((e) => after(e, from) && ST.visible(e, now) && e.m >= (r === 'day' ? 1 : 2) && !ST.dupe(e) && !W.hushed(e)).sort((a, b) => b.m - a.m || b.d - a.d || b.h - a.h);
+    const n = (k) => evs.filter((e) => e.k === k).length;
+    let h = LOOK.topbar({ back: true, eye: r === 'visit' && V.away ? 'Since you left · away ' + UI.span(V.away.hrs) : 'Catch up', title: 'What you missed' });
+    h += LOOK.seg('range', (V.away ? [['visit', 'Since you left']] : []).concat([['day', 'Today'], ['week', 'Week'], ['month', 'Month'], ['year', 'Year']]), r);
+    if (r === 'visit' && V.away && evs.length) h += '<div class="card"><div class="digest">' + UI.linked(ST.awayStory(evs, V.away, UI.LINK)) + '</div></div>';
+    h += '<div class="stats">' + [['Born', n('birth')], ['Died', n('death')], ['Married', n('wedding')]].map((x) => '<div class="stat"><span class="lbl">' + x[0] + '</span><span class="big num">' + x[1] + '</span></div>').join('') + '</div>';
+    h += '<div class="list boxed">' + LOOK.row({ act: 'go', arg: 'recap', icon: 'star', iconCls: 'gold', title: 'Weekly recap for your people', sub: 'What each of them did this week' }) + '</div>';
+    const big = evs.filter((e) => e.m >= 3), rest = evs.filter((e) => e.m < 3);
+    h += label('Biggest stories', big.length || null);
+    h += big.length ? '<div class="card tight"><div class="list">' + big.slice(0, UI.lim(A, 30)).map((e) => UI.erow(e, now)).join('') + '</div></div>' + UI.moreBtn(A, big.length, 30) : '<div class="note">Nothing big. Small towns have long quiet stretches.</div>';
+    if (rest.length) h += label('Everything else', rest.length) + '<div class="list">' + rest.slice(0, UI.lim(A, 60)).map((e) => UI.erow(e, now)).join('') + '</div>' + UI.moreBtn(A, rest.length, 60);
+    h += btn('pr2', 'week', 'wide', icon('news', 'sm') + 'Read the full paper');
+    return h;
+  };
+
+  // ---------- Coming up (pushed) ----------
+  UI.coming = (A) => {
+    const now = A.now(), all = ST.comingUp(now, 92);
+    let h = LOOK.topbar({ back: true, eye: 'The next three months', title: 'Coming up' }) + '<p class="hint">What is already set: weddings, trials, funerals, people due home, the town’s calendar. Plans can still fall through.</p>';
+    if (!all.length) return h + '<div class="note">Nothing on the calendar yet.</div>';
+    let m = -1; const y0 = ST.ymd(now.day).y;
+    all.forEach((x) => { const c = ST.ymd(x.d); if (c.m !== m) { if (m >= 0) h += '</div>'; m = c.m; h += label(MONTHS[c.m] + (c.y !== y0 ? ' ' + c.y : '')) + '<div class="list boxed">'; } h += UI.comingRow2(x, now); });
+    return h + '</div>';
+  };
+
+  // ---------- the Time sheet (from the clock pill) ----------
+  // Pause or run, the speeds in plain words, skip a day or a week (no restore point), skip years (asks first),
+  // the next big thing, the time-lapse, What if?, the weather, and the Time page.
+  UI.timeSheet = (A) => {
+    const S = A.S, now = A.now(), wx = ST.wxNow(now), st = W.speedWord(A);
+    const big = '<div class="bigclock"><div class="t num">' + (S.speed >= 1440 && !S.paused ? ST.dateStr(now.day) : ST.clock(now.hour, now.min)) + '</div><div class="d">' + esc(ST.dateStr(now.day)) + ' · ' + wx.t + '°, ' + esc(wx.text) + '</div></div>';
+    let h = '<h2>Time</h2><p class="ctext">The town is ' + (st === 'Paused' ? 'on pause.' : st === 'Fast' ? 'running fast.' : 'running at real time.') + '</p>' + big;
+    h += btn('pause', null, S.paused ? 'wide solid' : 'wide', icon(S.paused ? 'play' : 'pause', 'sm') + (S.paused ? 'Let the town run' : 'Pause the town'));
+    h += label('Speed') + '<div class="speeds">' + A.SPEEDS.map((s) => '<button type="button" class="' + (S.speed === s[0] && !S.paused ? 'on' : '') + '" data-act="setspeed" data-arg="' + s[0] + '" aria-pressed="' + (S.speed === s[0] && !S.paused) + '">' + esc(s[1]) + '<small>' + esc(s[2]) + '</small></button>').join('') + '</div>';
+    h += label('Skip ahead') + '<div class="list boxed">'
+      + LOOK.row({ act: 'skipd', arg: 1, icon: 'skip', title: 'A day', sub: 'To this time tomorrow' })
+      + LOOK.row({ act: 'skipd', arg: 7, icon: 'skip', title: 'A week', sub: 'To this time next week' })
+      + LOOK.row({ act: 'skip', arg: 1, icon: 'skip', title: 'A year', sub: 'Asks first, and keeps a restore point' })
+      + LOOK.row({ act: 'skip', arg: 5, icon: 'skip', title: 'Five years', sub: 'Asks first, and keeps a restore point' })
+      + LOOK.row({ act: 'skip', arg: 10, icon: 'skip', title: 'Ten years', sub: 'Asks first, and keeps a restore point' })
+      + LOOK.row({ act: 'nextbig', icon: 'star', iconCls: 'gold', title: 'Until something big', sub: 'Stops at the next big thing for your people' }) + '</div>';
+    h += '<div class="list boxed">'
+      + LOOK.row({ act: 'go', arg: 'lapse', icon: 'eye', title: 'Time-lapse', sub: 'Watch the years roll by' })
+      + LOOK.row({ act: 'go', arg: 'whatif', icon: 'chart', title: 'What if?', sub: 'Two versions of the next year. Your town doesn’t change.' })
+      + LOOK.row({ act: 'go', arg: 'weather', icon: 'cloud', title: 'Weather this week', sub: 'The forecast and what it brings' })
+      + LOOK.row({ act: 'go', arg: 'time', icon: 'clock', title: 'More about time', sub: 'Earlier today on the map, the phone’s clock' }) + '</div>';
+    return h;
+  };
+
+  // ---------- People sort sheet (People tab) ----------
+  UI.sortSheet = (A) => {
+    const s = A.V.ps || 'name';
+    return '<h2>Sort people</h2><div class="list">' + UI.SORTS.map((x) => btn('ps', x[0], 'row', '<span class="body"><span class="name">' + esc(x[1]) + '</span></span><span class="end">' + (s === x[0] ? '<span class="tick">' + icon('check', 'sm') + '</span>' : '') + '</span>')).join('') + '</div>';
+  };
+  UI.SORTS = [['name', 'A to Z by surname'], ['age', 'Oldest first'], ['mood', 'Worst off first'], ['rep', 'Most talked about']];
+})(typeof window !== 'undefined' ? (window.ST = window.ST || {}) : (global.ST = global.ST || {}));

@@ -96,7 +96,7 @@ const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) fails++
   const tkey = await ev(() => { const t = ST.threads(ST.APP.now())[0]; return t ? t.key : null; });
   if (tkey) {
     await act('watch', tkey); ok(await ev((k) => ST.T.watch.indexOf(k) === 0, tkey), 'Follow keeps the story on the town');
-    await act('wheel', 'town'); ok(/Stories you follow/i.test(await screenText()), 'and it shows on the Town screen');
+    await act('wheel', 'town'); ok(/Your stories/i.test(await screenText()), 'and it shows on the Town screen');
     await act('watch', tkey); ok(await ev((k) => ST.T.watch.indexOf(k) < 0, tkey), 'and Following again lets it go');
     await ev(() => { delete ST.T.watch; });
   }

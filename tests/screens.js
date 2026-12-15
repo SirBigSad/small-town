@@ -1,7 +1,7 @@
 // Draws every screen of a founded town in node, with every tab, range and filter, so a typo in the screen code
 // can't ship (the town checks alone never run it). Runs in the cloud build. Run: node tests/screens.js
 global.window = global;
-['palettes', 'data', 'sim1', 'sim2', 'sim3', 'sim4', 'view', 'view2', 'words', 'audit', 'faces', 'frog', 'screens', 'screens2', 'screens3', 'look', 'time', 'news'].forEach((f) => require('../src/' + f + '.js'));
+['palettes', 'data', 'sim1', 'sim2', 'sim3', 'sim4', 'view', 'view2', 'words', 'audit', 'faces', 'frog', 'screens', 'screens2', 'screens3', 'look', 'ui-today', 'ui-people', 'ui-map', 'ui-news', 'ui-town', 'arrive', 'time', 'news'].forEach((f) => require('../src/' + f + '.js'));
 const ST = global.ST, UI = ST.UI;
 let fails = 0, drawn = 0;
 const T = ST.newTown(11, ST.realDay(2026, 11, 13)); ST.coarse = true; ST.runTo(T.start - 1); ST.coarse = false;
@@ -505,6 +505,49 @@ if (ST.pack() !== before2 || ST.T !== T) { fails++; console.log('FAIL planning a
     for (let d = d0; d < nx.day; d++) if (voteDay(d)) { fails++; console.log('FAIL the next election skips one'); break; }
   });
   if (ST.pack() !== before1) { fails++; console.log('FAIL the stage 1A checks changed the town'); }
+}
+// Stage 1B (the Emerald screens): Today, People, the person page, Map, News, Town, Settings, arrival. None of it may change the town.
+{
+  const before1 = ST.pack(), W = ST.W, n0 = now(), has = (name, html, s) => { if (String(html).indexOf(s) < 0) { fails++; console.log('FAIL ' + name + ' is missing ' + s); } };
+  W.use(A); W.cache.clear();
+  // People, both parts, and the Families part with your people's homes first.
+  ['people', 'families'].forEach((sg) => draw('people part ' + sg, () => UI.people(A), () => { V.pseg = sg; V.pf = 'all'; V.ps = 'name'; }));
+  V.pseg = null;
+  draw('people, nobody followed', () => UI.people(A), () => { V.pf = 'follow'; T.follow = []; }); T.follow = T.live.slice(3, 8); V.pf = null;
+  draw('people search', () => UI.peopleList(A), () => { V.pq = adult.ln.slice(0, 3); }); V.pq = null;
+  draw('every family', () => UI.families(A));
+  // The person page: three tabs, Details, and the family under People.
+  V.arg = adult.id; V.tab = 'ties'; const pt = UI.person(A); has('the People tab', pt, 'id="fam"'); has('the People tab', pt, 'data-act="family"');
+  V.tab = 'now'; has('the Now tab', UI.person(A), 'data-act="tab" data-arg="mind"');
+  // News: each part and each range.
+  ['ledger', 'yours', 'past'].forEach((sg) => ['day', 'week', 'year', 'all'].forEach((r) => draw('news ' + sg + ' ' + r, () => UI.paper(A), () => { V.nseg = sg; V.pr = r; })));
+  draw('news yours, nobody followed', () => UI.paper(A), () => { V.nseg = 'yours'; V.pr = 'week'; T.follow = []; }); T.follow = T.live.slice(3, 8); V.nseg = null; V.pr = null;
+  V.pr = 'all'; has('Past years', UI.paper(A), 'data-act="year"'); V.pr = null;
+  // Sheets.
+  draw('time sheet', () => UI.timeSheet(A)); draw('sort sheet', () => UI.sortSheet(A));
+  // Today: the clock pill carries the clock line (app.js keeps #clock up to date).
+  const td = UI.town(A); has('Today', td, '<span id="clock">' + A.clockLine(n0) + '</span>'); has('Today', td, 'class="peoplerow');
+  // Town: the open cases number is the real one; Settings has every door it had before.
+  const mo = UI.more(A), cr = mo.indexOf('Crime and courts');
+  if (cr < 0 || mo.slice(cr, mo.indexOf('</button>', cr)).indexOf('>' + W.caseCount() + '</b>') < 0) { fails++; console.log('FAIL the Town tab does not show the open cases'); }
+  has('the Town tab', mo, 'data-act="go" data-arg="towns"'); has('the Town tab', mo, 'data-act="go" data-arg="secrets"'); has('the Town tab', mo, 'Coming up');
+  const se = UI.settings(A);
+  ['data-act="go" data-arg="towns"', 'data-act="go" data-arg="health"', 'data-act="go" data-arg="news"', 'data-act="go" data-arg="notify"', 'data-act="reset"', 'id="tname"', 'data-act="syncset"', 'data-act="awakeset"', 'data-act="setaway"', 'data-act="textsize"', 'data-act="rogerset"', 'data-act="calmset"'].forEach((s) => has('Settings', se, s));
+  // Map: your people in town show as faces.
+  const snapM = ST.snapshot(n0), inTown = T.follow.filter((id) => snapM.where[id] && snapM.where[id].pl >= 0);
+  V.mf = 'all'; V.mz = 1; const mp = UI.map(A);
+  if (inTown.length && mp.indexOf('class="fpin" data-act="person" data-arg="' + inTown[0] + '"') < 0) { fails++; console.log('FAIL a followed person in town has no face on the map'); }
+  // Search: a married woman is found by her birth name, and a name matches only at the start of a word.
+  const wed = live.find((p) => p.sex === 'f' && p.bn && p.bn !== p.ln && ST.age(p, T.day) > 25);
+  if (wed) { V.q = wed.bn; draw('search birth name', () => UI.searchResults(A)); if (UI.searchResults(A).indexOf('data-act="person" data-arg="' + wed.id + '"') < 0) { fails++; console.log('FAIL search for ' + wed.bn + ' does not find ' + ST.full(wed)); } }
+  V.q = 'ward'; draw('search ward', () => UI.searchResults(A)); V.q = '';
+  // Tips: shown to someone new, never for someone who has seen the app before.
+  const tipsWas = S.tips; S.tips = {};
+  [['town', 'today'], ['people', 'people'], ['paper', 'paper'], ['more', 'more']].forEach((x) => { V.screen = x[0]; draw('tip ' + x[1], () => UI[x[0]](A)); has('the ' + x[1] + ' tip', UI[x[0]](A), 'data-tip="' + x[1] + '"'); });
+  V.screen = null; S.tips = tipsWas;
+  // Roger off: no frog anywhere on Today.
+  S.roger = false; if (/data-frog=/.test(UI.town(A))) { fails++; console.log('FAIL Roger shows on Today with Roger off'); } draw('today, Roger off', () => UI.town(A)); S.roger = true;
+  if (ST.pack() !== before1) { fails++; console.log('FAIL the stage 1B checks changed the town'); }
 }
 draw('guide list', () => UI.guide(A), () => { V.arg = null; });
 ST.GUIDE.forEach((c, i) => draw('guide ' + c[0], () => UI.guide(A), () => { V.arg = i; }));

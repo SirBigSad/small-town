@@ -358,8 +358,8 @@
     return shead('Stories you follow', btn('go', 'threads', 'link', 'All')) + '<div class="card tight">' + w.slice(0, 5).map((t) => UI.threadRow(A, t, false)).join('') + '</div>';
   };
 
-  // ---------- the first days: four doors into the past ----------
-  UI.pastCard = (A) => {
+  // ---------- the first days: four doors into the past (Today shows UI.newsCard and UI.pastDoors on their own) ----------
+  UI.pastDoors = (A) => {
     const T = ST.T, now = A.now(); if (!T.start || now.day - T.start > 14 || (A.S && A.S.past === T.seed + ':' + T.start)) return '';
     const ds = ST.doors(now); if (!ds.length) return '';
     return shead('Start with the past', btn('pastdone', null, 'link', 'Done')) + '<p class="hint">Sixty years happened here before you came. Four ways in.</p><div class="tiles">' + ds.map((d) => actBtn(d.act, 'tile', '<span class="sub">' + esc(d.lbl) + (d.sec ? ' · only you know' : '') + '</span><span class="tv" style="font-size:14px">' + esc(d.t) + '</span>')).join('') + '</div>';
@@ -679,8 +679,7 @@
   const newsList = () => '<div class="list">' + ST.NEWS.items.map((x) => '<div class="erow"><span class="dot"></span><span class="ebody"><span class="etext">' + esc(x) + '</span></span></div>').join('') + '</div>';
   UI.newsCard = (A) => (ST.NEWS && A.S.news !== ST.NEWS.id ? '<div class="card hot"><div class="lbl">New in this build</div><div class="ctitle">' + esc(ST.NEWS.title) + '</div>' + newsList() + btn('newsok', null, 'wide solid', 'Got it') + '</div>' : '');
   UI.news = (A) => head('More · settings', 'What’s new') + (ST.NEWS ? shead(esc(ST.NEWS.title)) + newsList() : '<p class="hint">Nothing new.</p>') + '<p class="hint">This build: ' + esc(A.BUILD) + '.</p>';
-  const pastCard0 = UI.pastCard;
-  UI.pastCard = (A) => UI.newsCard(A) + pastCard0(A);
+  UI.pastCard = (A) => UI.newsCard(A) + UI.pastDoors(A);
   const towns0 = UI.towns;
   UI.towns = (A) => ins(towns0(A), '<div class="shead"><span class="lbl">Restore points', ST.T ? btn('go', 'health', 'wide', svg('heart', 20) + 'Town health check') : '');
   const settings3 = UI.settings;

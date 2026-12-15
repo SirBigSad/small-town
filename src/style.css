@@ -1280,3 +1280,36 @@ body.lefty .frogline .bub { border-radius: var(--r-lg) var(--r-lg) var(--r-xs) v
 body.lefty .toast { flex-direction: row-reverse; }
 body.lefty .dctrl { flex-direction: row-reverse; }
 body.lefty .card.tip { flex-direction: row-reverse; }
+
+/* ===== Stage 1B screens: Today, People, the person page, Map, News, Town, Settings, arrival ===== */
+.clockrow { display: flex; align-items: center; gap: var(--s-2); }
+.frogline .bub .rname { display: block; font: 700 12px/16px var(--f-ui); letter-spacing: .04em; color: #4d5d50; margin-bottom: 2px; }
+.next .viewport { overflow-x: auto; overflow-y: hidden; scroll-snap-type: x mandatory; scrollbar-width: none; touch-action: pan-x pan-y; }
+.next .viewport::-webkit-scrollbar { display: none; }
+.next .track > * { flex: none; width: calc(100vw - var(--side) * 2 - 24px); max-width: 420px; scroll-snap-align: start; }
+.tiles3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.searchrow { display: flex; align-items: center; gap: var(--s-3); }
+.searchrow .search-field { flex: 1; min-width: 0; }
+.searchrow .cancel { flex: none; margin: 0; }
+.shh .lbl { display: inline-flex; align-items: center; gap: var(--s-2); }
+.shhfrog { display: inline-flex; width: 40px; }
+.famsec { display: flex; flex-direction: column; gap: var(--s-3); }
+.sgroup { display: flex; flex-direction: column; gap: var(--s-2); }
+.srow { display: flex; align-items: center; gap: var(--s-3); }
+.srow .pb { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.speedrow.on .name { color: var(--frog); }
+.mapwrap text.st { paint-order: stroke; stroke: var(--bg); stroke-width: 3px; stroke-linejoin: round; }
+.mapwrap .fpin { cursor: pointer; }
+.mapwrap .fpinmore { font: 700 10px var(--f-ui); fill: var(--gold); }
+.arrive-sky { position: absolute; inset: 0 0 auto; height: 60vh; z-index: -1; pointer-events: none;
+  background: radial-gradient(120% 70% at 50% 0%, rgba(60, 140, 95, .28), transparent 70%), linear-gradient(180deg, #0a1a14, transparent); }
+.arrive-frog { display: flex; justify-content: center; }
+.arrive-name { margin-top: var(--s-2); }
+.list-label .link { margin: 0; }
+.townstrip { overflow-x: clip; }
+.frogline .fr > .roger, .frogline .fr svg { width: 100%; height: auto; }
+body.lefty .frogline .fr { margin-left: 0; margin-right: -6px; }
+/* Until fx (stage 1C) places the sliding indicator, the chosen segment fills in on its own. */
+.seg .ind:not([style]) ~ button.on { background: var(--frog); color: var(--on-frog); }
+.list-label { display: flex; align-items: center; justify-content: space-between; gap: var(--s-3); }
+.prow2 .name .tiny-heart { display: inline-flex; vertical-align: middle; }

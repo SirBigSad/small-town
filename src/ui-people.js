@@ -1,0 +1,245 @@
+// Small Town: the People tab (people and homes), one person's page (Now, Story, People, and Details), the family names
+// list and search, in the Emerald night look. Display only and safe in node: no document, no dice, no clock.
+(function (ST) {
+  'use strict';
+  const UI = ST.UI, LOOK = ST.LOOK, W = ST.W, D = ST.D, P = (id) => ST.P(id), here = (p) => ST.here(p);
+  const esc = LOOK.esc, icon = LOOK.icon, face = LOOK.face, label = LOOK.label;
+  const attr = (act, arg) => (act ? ' data-act="' + esc(act) + '"' + (arg != null ? ' data-arg="' + esc(arg) + '"' : '') : '');
+  const btn = (act, arg, cls, inner, aria) => '<button type="button" class="' + cls + '"' + attr(act, arg) + (aria ? ' aria-label="' + esc(aria) + '"' : '') + '>' + inner + '</button>';
+  const kv = (k, v) => '<div class="kv"><span>' + k + '</span><b>' + v + '</b></div>';
+  const bar = (pct, col) => '<div class="bar"><i style="width:' + Math.max(2, Math.min(100, pct)) + '%;background:' + col + '"></i></div>';
+  const empty = (t) => '<p class="hint">' + t + '</p>';
+  const secret = '<span class="tag sec">Only you know</span>';
+  const his = (p) => (p.sex === 'm' ? 'his' : 'her'), him = (p) => (p.sex === 'm' ? 'him' : 'her');
+  const peek = (A, text, act) => '<div class="empty">' + (A.S && A.S.roger === false ? '' : '<div class="fr">' + LOOK.still('peek', 96, null, A) + '</div>') + '<p>' + text + '</p>' + (act || '') + '</div>';
+
+  // ---------- the People tab ----------
+  const FILTERS = [['all', 'Everyone'], ['follow', 'Your people'], ['kids', 'Children'], ['work', 'Working'], ['idle', 'Out of work'], ['old', 'Over 65'], ['away', 'Moved away'], ['dead', 'Buried here']];
+  UI.PFILTERS = FILTERS;
+  const whoIn = (f, now) => {
+    const T = ST.T, a = (p) => ST.age(p, now.day);
+    const live = T.live.map(P);
+    if (f === 'away') return T.P.filter((p) => p.aw && !p.d);
+    if (f === 'dead') return T.P.filter((p) => p.d && p.bur);
+    if (f === 'follow') return (T.follow || []).map(P).filter((p) => p);
+    if (f === 'kids') return live.filter((p) => a(p) < 18);
+    if (f === 'work') return live.filter((p) => p.job || p.st === 'commute');
+    if (f === 'idle') return live.filter((p) => p.st === 'jobless');
+    if (f === 'old') return live.filter((p) => a(p) >= 65);
+    return live;
+  };
+  UI.peopleList = (A) => {
+    W.use(A);
+    const T = ST.T, now = A.now(), V = A.V, f = V.pf || 'all', q = (V.pq || '').trim(), s = V.ps || 'name', fol = T.follow || [];
+    let list = whoIn(f, now); const via = {};
+    if (q) list = list.filter((p) => { const m = W.match(p, q); if (m && m.via) via[p.id] = m.via; return !!m; });
+    const cmp = s === 'age' ? (x, y) => x.b - y.b || x.id - y.id : s === 'mood' ? (x, y) => ST.moodOf(x).score - ST.moodOf(y).score || x.id - y.id : s === 'rep' ? (x, y) => Math.abs(y.rep) - Math.abs(x.rep) || x.id - y.id
+      : f === 'dead' ? (x, y) => y.d - x.d || x.id - y.id : (x, y) => x.ln.localeCompare(y.ln) || x.fn.localeCompare(y.fn) || x.id - y.id;
+    list = list.slice().sort(cmp);
+    const sort = (UI.SORTS.find((x) => x[0] === s) || UI.SORTS[0])[1];
+    const head = '<div class="list-label"><span><span class="num">' + list.length + '</span> ' + (q ? 'found' : list.length === 1 ? 'person' : 'people') + ' · <span class="faint">Ring = mood</span></span>'
+      + btn('sortsheet', null, 'link', esc(sort) + icon('down', 'xs'), 'Sort: ' + sort) + '</div>';
+    if (!list.length) return head + (f === 'follow' ? peek(A, 'You are not following anyone yet. Tap Follow on anyone’s page and they show up here and on Today.') : peek(A, q ? 'Nobody called that. Try a first name?' : 'Nobody here right now.'));
+    const sub = (p) => (via[p.id] ? ST.jobLine(p) + ' · ' + via[p.id] : s === 'rep' ? ST.repWord(p) + ' · ' + ST.jobLine(p) : null);
+    const row = (p) => LOOK.personRow(p, { q: q, sub: sub(p) });
+    const cap = V.pcap || 60;
+    let h = head;
+    // Your people first, when you are looking at everyone by name.
+    if (f === 'all' && !q && s === 'name' && fol.length) {
+      const mine = list.filter((p) => fol.indexOf(p.id) >= 0), rest = list.filter((p) => fol.indexOf(p.id) < 0);
+      if (mine.length) { h += label('Your people', mine.length) + '<div class="list boxed">' + mine.map(row).join('') + '</div>' + label('Everyone else'); list = rest; }
+    }
+    return h + '<div class="list boxed">' + list.slice(0, cap).map(row).join('') + '</div>' + (list.length > cap ? btn('pmore', null, 'wide', 'Show more') : '');
+  };
+  // Homes: your people's homes first, then A to Z (E20; stage 3 adds "most going on").
+  const homes = () => {
+    const T = ST.T, fol = T.follow || [];
+    const hs = T.H.filter((h) => !h.gone && h.m.some((id) => P(id) && here(P(id))));
+    const mine = (h) => (h.m.some((id) => fol.indexOf(id) >= 0) ? 0 : 1);
+    return hs.sort((a, b) => mine(a) - mine(b) || ST.hhName(a).localeCompare(ST.hhName(b)) || a.i - b.i);
+  };
+  UI.people = (A) => {
+    W.use(A);
+    const T = ST.T, now = A.now(), V = A.V, seg = V.pseg === 'families' ? 'families' : 'people', f = V.pf || 'all';
+    const hs = homes();
+    let h = LOOK.topbar({ eye: T.live.length + ' people in ' + hs.length + ' homes', title: 'People', search: true });
+    h += UI.tip(A, 'people', 'Everyone in town lives here. Search, or narrow it down with the chips. Tap anyone to see their life.', 'left', UI.chapter('People'));
+    h += LOOK.seg('pseg', [['people', 'People'], ['families', 'Families']], seg);
+    if (seg === 'families') {
+      const fol = T.follow || [], cap = UI.lim(A, 60);
+      h += '<div class="list boxed">' + LOOK.row({ act: 'go', arg: 'families', icon: 'tree', iconCls: 'gold', title: 'Every family', sub: 'Family names across the generations' }) + '</div>';
+      h += label('Homes', hs.length, '<span class="faint">' + (fol.length ? 'Your people first' : 'A to Z') + '</span>');
+      h += '<div class="list boxed">' + hs.slice(0, cap).map((x) => LOOK.hhRow(x, { sub: x.pets.length ? x.pets[0].n + ' the ' + x.pets[0].k : '' })).join('') + '</div>' + UI.moreBtn(A, hs.length, 60, 'homes');
+      return h;
+    }
+    const counts = {}; FILTERS.forEach((x) => { counts[x[0]] = whoIn(x[0], now).length; });
+    h += '<label class="search-field">' + icon('search', 'sm') + '<input id="pq" type="search" placeholder="Find someone by name" value="' + esc(V.pq || '') + '" autocomplete="off" aria-label="Find someone by name"></label>';
+    h += LOOK.chips(FILTERS.map((x) => [x[0], x[1], counts[x[0]]]), f, 'pf', 'slide scrollx fade-r');
+    return h + '<div id="plist">' + UI.peopleList(A) + '</div>';
+  };
+
+  // ---------- every family name ----------
+  UI.families = (A) => {
+    const T = ST.T, fam = {};
+    T.P.forEach((p) => { const f = fam[p.bn] = fam[p.bn] || { n: 0, all: 0, first: 99999 }; f.all++; if (here(p)) f.n++; f.first = Math.min(f.first, ST.year(p.arr)); });
+    const names = Object.keys(fam).filter((k) => fam[k].all > 1).sort((a, b) => fam[b].n - fam[a].n || fam[b].all - fam[a].all || a.localeCompare(b));
+    return LOOK.topbar({ back: true, eye: 'People · families', title: 'Every family' }) + '<p class="hint">Every family name in town, biggest first. Tap one for its tree.</p>'
+      + '<div class="list boxed">' + names.map((k) => LOOK.row({ act: 'family', arg: k, icon: 'tree', title: 'The ' + esc(k) + ' family', sub: 'Here since ' + fam[k].first + ' · ' + fam[k].all + ' on record', end: '<span class="num gold">' + (fam[k].n || '') + '</span>' + (fam[k].n ? '' : '<small class="faint">none left</small>') })).join('') + '</div>';
+  };
+
+  // ---------- one person: the helpers ----------
+  const NEEDS = [['Rest', 'var(--loss)'], ['Money', 'var(--work)'], ['Company', 'var(--family)'], ['Purpose', 'var(--town)'], ['Health', 'var(--love)']];
+  const schedule = (p, now) => {
+    const T = ST.T, seg = [];
+    for (let hr = 5; hr < 24; hr++) { const w = ST.whereIs(p, now.day, hr), key = w.act + '|' + w.pl, last = seg[seg.length - 1]; if (last && last.key === key) last.to = hr + 1; else seg.push({ key: key, from: hr, to: hr + 1, w: w }); }
+    return '<div class="sched">' + seg.filter((s) => s.w.act !== 'asleep' || s.from >= 20).map((s) => { const cur = now.hour >= s.from && now.hour < s.to; return '<div' + (cur ? ' class="cur"' : '') + '><span>' + ST.clock(s.from) + '</span>' + esc(s.w.act.replace(/^./, (c) => c.toUpperCase())) + (s.w.pl >= 0 && s.w.act !== 'at home' && s.w.act !== 'asleep' ? ', ' + esc(ST.plName(T.L[s.w.pl])) : '') + '</div>'; }).join('') + '</div>';
+  };
+  const ties = (p) => {
+    const out = [], seen = {};
+    const add = (o, v) => { if (!o || o === p || seen[o.id]) return; seen[o.id] = 1; const lb = ST.relLabel(p, o); out.push({ o: o, v: v, label: lb, kind: ST.relKind(lb) }); };
+    Object.keys(p.r).forEach((k) => add(P(+k), p.r[k][0]));
+    p.kids.concat(p.pa, p.ex, ST.sibs(p), ST.stepFam(p), p.wid != null ? [p.wid] : [], p.wid0 != null ? [p.wid0] : []).forEach((id) => { if (id >= 0 && P(id)) add(P(id), p.r[id] ? p.r[id][0] : 40); });
+    const rank = (t) => (t.kind === 'love' ? 300 : t.kind === 'family' ? 150 : t.kind === 'bad' ? 120 : 0) + Math.abs(t.v) - (t.o.d ? 60 : 0) - (t.o.aw ? 30 : 0);
+    return out.sort((a, b) => rank(b) - rank(a) || a.o.id - b.o.id);
+  };
+  const KCOL = { love: 'var(--love)', family: 'var(--family)', friend: 'var(--town)', bad: 'var(--trouble)', other: 'var(--ink-3)' };
+  // The web: the person in the middle, up to twelve people around them, each a small face.
+  const web = (p, ts) => {
+    const top = ts.filter((t) => !t.o.d).slice(0, 12), n = top.length, cx = 179, cy = 150; if (!n) return '';
+    let lines = '', nodes = '';
+    top.forEach((t, i) => {
+      const a = -Math.PI / 2 + i / n * 2 * Math.PI, r = 112, x = Math.round(cx + r * Math.cos(a) * 1.28), y = Math.round(cy + r * Math.sin(a) * 0.98), col = KCOL[t.kind];
+      lines += '<line x1="' + cx + '" y1="' + cy + '" x2="' + x + '" y2="' + y + '" stroke="' + col + '" stroke-width="' + (1 + Math.abs(t.v) / 28).toFixed(1) + '" stroke-opacity="' + (t.o.aw ? 0.25 : 0.55) + '"' + (t.kind === 'bad' ? ' stroke-dasharray="4 4"' : '') + '/>';
+      const fc = ST.Faces ? ST.Faces.svg(t.o, 30).replace('<svg ', '<svg x="' + (x - 15) + '" y="' + (y - 15) + '" ') : '';
+      nodes += '<g data-act="tie" data-arg="' + p.id + ':' + t.o.id + '" role="button" aria-label="' + esc(ST.full(t.o)) + '"><circle cx="' + x + '" cy="' + y + '" r="22" fill="transparent"/><circle cx="' + x + '" cy="' + y + '" r="17" fill="#0c1a13" stroke="' + col + '" stroke-width="2"/>' + fc + '<text x="' + x + '" y="' + (y + 30) + '" text-anchor="middle">' + esc(t.o.fn) + '</text></g>';
+    });
+    const me = ST.Faces ? ST.Faces.svg(p, 44).replace('<svg ', '<svg x="' + (cx - 22) + '" y="' + (cy - 22) + '" ') : '';
+    return '<svg class="web" viewBox="0 0 358 310" role="img" aria-label="Who ' + esc(p.fn) + ' is close to">' + lines + '<circle cx="' + cx + '" cy="' + cy + '" r="25" fill="#0c1a13" stroke="var(--gold)" stroke-width="2"/>' + me + nodes + '</svg>';
+  };
+  const chipP = (o, sub) => btn('person', o.id, 'pchip', face(o, 32, { ring: false }) + '<span>' + esc(ST.full(o)) + (sub ? '<small>' + esc(sub) + '</small>' : '') + '</span>');
+
+  // ---------- one person ----------
+  UI.person = (A) => {
+    W.use(A);
+    const T = ST.T, now = A.now(), V = A.V, p = P(+V.arg);
+    if (!p) return LOOK.topbar({ back: true, eye: 'People', title: 'Nobody' });
+    const tab0 = V.tab || 'now', tab = tab0 === 'fam' ? 'ties' : tab0, a = ST.age(p, now.day), gone = !!(p.d || p.aw), h0 = ST.HH(p), snap = ST.snapshot(now), w = snap.where[p.id];
+    const fol = (T.follow || []).indexOf(p.id) >= 0, mood = gone ? null : ST.moodOf(p), name = ST.nameOf(p);
+    let h = LOOK.topbar({ back: true, eye: (p.d ? ST.year(p.b) + ' to ' + ST.year(p.d) : a < 1 ? 'A new baby' : 'Age ' + a) + ' · ' + ST.originLine(p).replace(/^A founding/, 'Founding'), title: name, small: name.length > 15 });
+    // the header: face, what they do, roles, family names, follow
+    const nl = ST.nameLine(p), q = gone ? '' : ST.quote(p);
+    h += '<div class="ph">' + face(p, 104) + '<div class="sub">' + esc(ST.jobLine(p)) + LOOK.roleTags(p) + '</div>' + (nl ? '<div class="sub faint">' + esc(nl) + '</div>' : '')
+      + (gone ? '' : '<div class="acts">' + btn('follow', p.id, 'btn ' + (fol ? 'following' : 'primary'), icon('heart', fol ? 'sm heart-fill' : 'sm') + '<span>' + (fol ? 'Following' : 'Follow') + '</span>', (fol ? 'Stop following ' : 'Follow ') + ST.full(p)) + '</div>') + '</div>';
+    if (q) h += '<p class="quote-big center">' + esc(q) + '</p>';
+    else if (p.d) h += '<div class="note">' + (p.dEv && T.ei[p.dEv] ? UI.linked(ST.text(T.ei[p.dEv], UI.LINK)) : 'Died away from here.') + '</div>';
+    else if (p.aw) h += '<div class="note">' + (p.awEv && T.ei[p.awEv] ? UI.linked(ST.text(T.ei[p.awEv], UI.LINK)) : esc(ST.awayLine(p))) + '</div>';
+    if (!gone) {
+      h += '<div class="two">' + [['Mood', mood.word], ['Standing', ST.repWord(p)]].map((x) => '<div class="stat"><span class="lbl">' + x[0] + '</span><span class="big sm">' + x[1] + '</span></div>').join('') + '</div>';
+      const tw = ST.traitWords(p); if (tw.length) h += '<div class="traits">' + tw.map((t) => '<span class="trait">' + esc(t) + '</span>').join('') + (D.VOICEWORDS[p.v] ? '<span class="trait">' + esc(D.VOICEWORDS[p.v]) + '</span>' : '') + '</div>';
+    }
+    h += UI.tip(A, 'person', 'This is one life. Now is how things stand, Story is everything that happened, People is family and friends.', 'right', UI.chapter('One person, in full'));
+    h += LOOK.seg('tab', [['now', gone ? 'About' : 'Now'], ['life', 'Story'], ['ties', 'People']], tab === 'mind' ? '' : tab);
+    if (tab === 'mind') return h + details(A, p, now);
+    if (tab === 'life') return h + story(A, p, now);
+    if (tab === 'ties') return h + people(A, p, now);
+    return h + nowTab(A, p, now, snap, w, h0);
+  };
+
+  // Now: right now, why, only you know, your note, home, the diary, the deeper layers; for the dead, the obituary.
+  const nowTab = (A, p, now, snap, w, h0) => {
+    const T = ST.T, gone = !!(p.d || p.aw); let h = '';
+    if (!gone && w) {
+      const rn = W.rightNow(p, now, snap), pl = w.pl >= 0 ? T.L[w.pl] : null, others = (snap.at[w.pl] || []).filter((id) => id !== p.id && ST.age(P(id), now.day) >= 5);
+      h += '<div class="card rightnow"><div class="eyebrow live-line"><span class="dot live"></span>Right now</div><p class="ctext ink">' + esc(rn.line) + '</p>' + (rn.why ? '<p class="ctext">' + esc(rn.why) + '</p>' : '')
+        + '<div class="acts">' + (others.length && w.pl >= 0 && w.act !== 'asleep' ? btn('listen', p.id, 'btn ghost small', icon('talk', 'sm') + 'Listen in') : '') + (pl ? btn('showmap', 'p:' + p.id, 'btn ghost small', icon('pin', 'sm') + 'On the map') : '') + '</div></div>';
+    }
+    if (!gone) h += UI.whyRows(A, p);
+    // Only you know: their own secrets, under a quiet Roger with a finger to his lips (E10).
+    const own = gone ? [] : ST.knows(p).filter((k) => k.own);
+    if (own.length) {
+      h += '<div class="shead shh"><span class="lbl">' + (A.S.roger === false ? '' : '<span class="shhfrog">' + LOOK.still('shh', 40, null, A) + '</span>') + 'Only you know</span></div>';
+      h += '<div class="list">' + own.map((k) => { const n = Object.keys(k.r.kn).length - k.r.ab.length; return btn('rumor', k.r.i, 'card secret-card', '<span class="ctext ink">' + esc(ST.rumorText(k.r, 0)) + '</span><span class="t-small faint">' + (k.r.pub ? 'Everybody knows now.' : n <= 0 ? 'Nobody else knows.' : n + (n === 1 ? ' other person knows.' : ' other people know.')) + '</span>'); }).join('') + '</div>';
+    }
+    h += UI.noteCard(A, p);
+    if (h0 && !gone) {
+      const pl = T.L[h0.pl], mem = h0.m.map(P).filter((o) => o && o !== p);
+      h += '<div class="list boxed">' + LOOK.row({ act: 'hh', arg: h0.i, face: LOOK.faceStack(mem.length ? mem : [p], 32, 3), title: 'The ' + esc(ST.hhName(h0)) + ' home', sub: (mem.length ? 'Lives with ' + esc(ST.list(mem.slice(0, 3).map((o) => o.fn)) + (mem.length > 3 ? ' and others' : '')) : 'Lives alone') + (pl ? ' · ' + esc(pl.st) : '') }) + '</div>';
+    }
+    if (!gone) { h += LOOK.label('Today') + '<div class="card">' + schedule(p, now) + '</div>'; }
+    h += UI.personNow(A, p);
+    if (p.d) h += UI.obitCard(A, p);
+    if (p.d && p.bur) { const cem = T.L.find((l) => l.k === 'cemetery'); h += '<div class="note">Buried at Hillside Cemetery.</div>' + (cem ? btn('showmap', cem.i, 'wide', icon('pin', 'sm') + 'Show on the map') : '') + UI.carriers(A, p); }
+    h += '<div class="list boxed">' + LOOK.row({ act: 'tab', arg: 'mind', icon: 'list', title: 'Details', sub: 'Needs, beliefs, wants and fears, what ' + (p.sex === 'm' ? 'he' : 'she') + ' carries' }) + '</div>';
+    return h;
+  };
+
+  // Story: every event in the life, by year with the age, then school and the footprint, and where it began.
+  const story = (A, p, now) => {
+    const T = ST.T, evs = ST.lifeOf(p, now); let h = '', y = 0;
+    if (p.d && !(p.dEv && T.ei[p.dEv]) && ST.aliveAt && !ST.aliveAt(p, now)) h += '<div class="note">' + esc(p.fn) + ' died' + (p.cz === 'away from here' ? ' away from here' : '') + ' in ' + ST.year(p.d) + ', at ' + ST.age(p) + '.</div>';
+    if (evs.length) h += '<div class="list">' + evs.map((e) => { const yy = ST.year(e.d), s = (yy !== y ? '<div class="yr">' + yy + (p.b ? ' <span>· age ' + Math.max(0, Math.floor((e.d - p.b) / 365.25)) + '</span>' : '') + '</div>' : '') + UI.erow(e, now, true); y = yy; return s; }).join('') + '</div>';
+    else h += empty('Nothing on record yet.');
+    h += UI.schoolCard(A, p);
+    h += UI.footprintCard(A, p);
+    h += '<div class="note">' + esc(p.fn) + ' was born ' + ST.dateStr(p.b) + (p.pa[0] >= 0 && P(p.pa[0]) ? ' to ' + UI.linked(UI.LINK.p(p.pa[0])) + (p.pa[1] >= 0 && P(p.pa[1]) ? ' and ' + UI.linked(UI.LINK.p(p.pa[1])) : '') : ', somewhere else') + (p.after != null && P(p.after) ? ', and named for ' + UI.linked(UI.LINK.p(p.after)) : '') + '.' + (ST.nameLine(p) ? ' ' + esc(ST.nameLine(p)) + '.' : '') + '</div>';
+    return h;
+  };
+
+  // People: the web, everyone they are tied to, and the family by generation.
+  const people = (A, p, now) => {
+    const ts = ties(p); let h = '';
+    if (ts.length) {
+      h += '<div class="card">' + web(p, ts) + '<div class="chips">' + [['love', 'Love'], ['family', 'Family'], ['friend', 'Friends'], ['bad', 'Bad blood']].map((k) => '<span class="chip"><i class="dot" style="background:' + KCOL[k[0]] + '"></i>' + k[1] + '</span>').join('') + '</div></div>';
+      h += '<p class="hint">Tap anyone to see how it got this way.</p><div class="list boxed">' + ts.slice(0, UI.lim(A, 40)).map((t) => btn('tie', p.id + ':' + t.o.id, 'row has-face', face(t.o, 40) + '<span class="body"><span class="name">' + esc(ST.full(t.o)) + '</span><span class="meta" style="color:' + KCOL[t.kind] + '">' + esc(t.label) + (t.o.d ? ' · died ' + ST.year(t.o.d) : t.o.aw ? ' · away' : '') + '</span></span><span class="end"><span class="meter"><i style="width:' + Math.max(6, Math.abs(t.v)) + '%;background:' + (t.v < 0 ? 'var(--trouble)' : KCOL[t.kind]) + '"></i></span></span>')).join('') + '</div>';
+      h += UI.moreBtn(A, ts.length, 40, 'people');
+    } else h += empty('Keeps to ' + (p.sex === 'm' ? 'himself' : 'herself') + '.');
+    const g = (lb, ids) => { const l = ids.map((id) => (id >= 0 ? P(id) : null)).filter((x) => x); return l.length ? '<div class="gen"><span class="lbl">' + lb + '</span><div class="chips">' + l.map((o) => chipP(o, o.d ? ST.year(o.b) + ' to ' + ST.year(o.d) : o.aw ? 'Away' : 'Age ' + ST.age(o, now.day))).join('') + '</div></div>' : ''; };
+    const sps = ST.spouses(p), lateW = sps.late.every((id) => P(id).sex === 'f') ? (sps.late.length > 1 ? 'Late wives' : 'Late wife') : sps.late.every((id) => P(id).sex === 'm') ? (sps.late.length > 1 ? 'Late husbands' : 'Late husband') : 'Late husband and wife';
+    const rows = [g('Grandparents', ST.grands(p)), g('Parents', p.pa), g('Brothers and sisters', ST.sibs(p)), g('Step-family', ST.stepFam(p)), g(p.sep ? 'Separated from' : 'Married to', sps.now), g(lateW, sps.late), g('Divorced from', sps.ex), g('Children', p.kids), g('Grandchildren', p.kids.reduce((x, k) => x.concat(P(k) ? P(k).kids : []), []))].filter((x) => x);
+    h += '<div id="fam" class="famsec">' + LOOK.label('Family') + (rows.length ? rows.join('<div class="genline"></div>') : empty('No family on record here.')) + '</div>';
+    h += btn('family', p.bn, 'wide', icon('tree', 'sm') + 'The whole ' + esc(p.bn) + ' family');
+    return h;
+  };
+
+  // Details (the old Mind tab): needs, wants and fears, beliefs, what shaped them, standing, what they have heard, memories.
+  const details = (A, p, now) => {
+    const T = ST.T, gone = !!(p.d || p.aw); let h = LOOK.label('Details');
+    if (!gone) h += '<div class="needs">' + NEEDS.map((n, i) => '<div class="need"><div><span>' + n[0] + '</span><b>' + p.n[i] + '</b></div>' + bar(p.n[i], p.n[i] < 30 ? 'var(--trouble)' : n[1]) + '</div>').join('') + '</div>';
+    if (p.goal && !gone) h += '<div class="card"><div class="lbl">Wants</div><div class="ctitle">' + D.GOALS[p.goal.k] + '</div><div class="ctext">Since ' + ST.dateStr(p.goal.since) + '</div></div>';
+    if (!gone) h += '<div class="card"><div class="lbl">Fears</div><div class="ctitle">' + D.FEARS[p.fear] + '</div></div>';
+    h += LOOK.label('Believes') + '<div class="chips">' + ST.beliefs(p).map((b) => '<span class="chip">' + b + '</span>').join('') + '</div>';
+    if (p.sh && p.sh.length) h += LOOK.label('Shaped by') + '<div class="chips">' + p.sh.map((b) => { const t = ST.shapedBy(p, b); return t ? btn(t[0], t[1], 'chip', esc(b) + ' ›', b + ': what did it') : '<span class="chip">' + esc(b) + '</span>'; }).join('') + '</div>';
+    h += UI.standCard(A, p);
+    const heard = ST.knows(p).filter((k) => !k.own);
+    h += LOOK.label('What ' + (p.sex === 'm' ? 'he' : 'she') + '’s heard', heard.length || null);
+    h += heard.length ? '<div class="list">' + heard.map((k) => btn('rumor', k.r.i, 'erow', '<span class="dot" style="background:var(--gossip)"></span><span class="ebody"><span class="etext">' + esc(ST.rumorText(k.r, k.ver)) + '</span><span class="emeta">' + (k.wrong ? (k.r.x && k.r.x.unproven ? '<span class="tag sec">Unproven</span>' : '<span class="tag bad">Wrong story</span>') : '<span class="tag ok">True</span>') + ' ' + (k.r.pub ? 'common knowledge' : Object.keys(k.r.kn).length + ' people know') + '</span></span>')).join('') + '</div>' : empty('No gossip has reached ' + him(p) + '.');
+    const mem = (p.mem || []).map((m) => [m[1], T.ei[m[0]]]).filter((m) => m[1] && Math.abs(m[0]) >= 2 && !W.hushed(m[1])).sort((x, y) => Math.abs(y[0]) - Math.abs(x[0]) || y[1].d - x[1].d).slice(0, 8);
+    h += LOOK.label('Carries with ' + him(p));
+    h += mem.length ? '<div class="list">' + mem.map((m) => btn('event', m[1].i, 'erow', '<span class="dot" style="background:' + (m[0] > 0 ? 'var(--family)' : 'var(--loss)') + '"></span><span class="ebody"><span class="etext">' + esc(ST.text(m[1])) + '</span><span class="emeta">' + ST.year(m[1].d) + ' · ' + (m[0] >= 3 ? 'one of the best days' : m[0] > 0 ? 'a good memory' : m[0] <= -3 ? 'never got over it' : 'still stings') + '</span></span>')).join('') + '</div>' : empty('Nothing heavy.');
+    h += UI.personMind(A, p);
+    h += btn('tab', 'now', 'wide', icon('back', 'sm') + 'Back to ' + esc(p.fn) + ' now');
+    return h;
+  };
+  UI.personTies = ties;
+
+  // ---------- search (E47): people by the start of a name, also a maiden name; places; what happened ----------
+  UI.searchResults = (A) => {
+    W.use(A);
+    const T = ST.T, now = A.now(), q = (A.V.q || '').trim();
+    if (q.length < 2) return '<p class="hint">Type a name, a place, a year, or something that happened: “flood”, “Dunn”, “divorce 1994”. People are found by nickname, job, the way they are or their circle too: “teacher”, “nosy”, “choir”.</p>';
+    const r = ST.search(q, now, UI.lim(A, 40) + 41), s = q.toLowerCase(), via = {};
+    // A name has to match at the start of a word ("ward" is Wendy Ward, not Howard). Jobs, traits, circles and notes stay.
+    let ppl = r.people.filter((p) => { if (r.why[p.id]) return true; const m = W.match(p, q); if (m) { if (m.via) via[p.id] = m.via; return true; } return !!(p.job && here(p) && p.job.role.toLowerCase().indexOf(s) >= 0); });
+    const seen = {}; ppl.forEach((p) => { seen[p.id] = 1; });
+    T.P.forEach((p) => { if (seen[p.id]) return; const m = W.match(p, q); if (m) { if (m.via) via[p.id] = m.via; ppl.push(p); } });
+    ppl = ppl.filter((p, i) => i < 400);
+    let h = '';
+    if (ppl.length) h += LOOK.label('People', ppl.length) + '<div class="list boxed">' + ppl.slice(0, UI.lim(A, 12)).map((p) => { const why = r.why[p.id] || via[p.id]; return LOOK.personRow(p, { q: q, sub: why ? (why.length > 60 ? why.slice(0, 58) + '…' : why) : null }); }).join('') + '</div>' + UI.moreBtn(A, ppl.length, 12, 'people');
+    if (r.places.length) h += LOOK.label('Places', r.places.length) + '<div class="list boxed">' + r.places.slice(0, UI.lim(A, 8)).map((l) => LOOK.row({ act: 'place', arg: l.i, icon: 'pin', title: esc(ST.plName(l).replace(/^./, (c) => c.toUpperCase())), sub: ST.plKind(l) + ' · ' + esc(l.st) })).join('') + '</div>' + UI.moreBtn(A, r.places.length, 8, 'places');
+    if (r.events.length) h += LOOK.label('Things that happened', r.events.length + (r.events.length >= r.cap ? '+' : '')) + '<div class="list">' + r.events.slice(0, UI.lim(A, 40)).map((e) => UI.erow(e, now, true)).join('') + '</div>' + UI.moreBtn(A, r.events.length, 40);
+    return h || peek(A, 'Nobody called that. Try a first name?');
+  };
+  UI.search = (A) => LOOK.topbar({ eye: 'Search', title: 'Search the town' })
+    + '<div class="askrow searchrow"><label class="search-field">' + icon('search', 'sm') + '<input id="sq" type="search" placeholder="A person, a place, a year" value="' + esc(A.V.q || '') + '" autocomplete="off" aria-label="Search the town"></label>' + btn('back', null, 'link cancel', 'Cancel') + '</div>'
+    + '<div id="sres">' + UI.searchResults(A) + '</div>';
+})(typeof window !== 'undefined' ? (window.ST = window.ST || {}) : (global.ST = global.ST || {}));

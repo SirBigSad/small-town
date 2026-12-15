@@ -65,7 +65,7 @@ try:
         act('person', ids['adult']); shot('person-now', True)
         act('follow', ids['adult']); shot('alerts-offer'); act('alertson')
         for t in ['life', 'ties', 'mind', 'fam']: act('tab', t); shot('person-' + t, True)
-        act('tab', 'ties'); pg.click('#screen .list .prow >> nth=0'); shot('tie-story'); act('closesheet')
+        act('tab', 'ties'); pg.click('#screen .list [data-act="tie"] >> nth=0'); shot('tie-story'); act('closesheet')
         feud = pg.evaluate("() => { const p = ST.T.live.map(ST.P).find((x) => Object.keys(x.r).some((k) => x.r[k][4])); return p ? p.id + ':' + Object.keys(p.r).find((k) => p.r[k][4]) : null; }")
         if feud: act('tie', feud); shot('tie-feud'); act('closesheet')
         act('person', ids['secret']); act('tab', 'mind'); shot('person-secret', True)

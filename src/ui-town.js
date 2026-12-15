@@ -1,0 +1,104 @@
+// Small Town: the Town tab (screen id 'more'), the "Only you know" hero, and one Settings page in the Emerald night look.
+// Display only and safe in node: no document, no dice, no clock.
+(function (ST) {
+  'use strict';
+  const UI = ST.UI, LOOK = ST.LOOK, W = ST.W, P = (id) => ST.P(id);
+  const esc = LOOK.esc, icon = LOOK.icon, label = LOOK.label;
+  const attr = (act, arg) => (act ? ' data-act="' + esc(act) + '"' + (arg != null ? ' data-arg="' + esc(arg) + '"' : '') : '');
+  const btn = (act, arg, cls, inner, aria) => '<button type="button" class="' + cls + '"' + attr(act, arg) + (aria ? ' aria-label="' + esc(aria) + '"' : '') + '>' + inner + '</button>';
+  const sw = (act, on, aria, arg) => btn(act, arg, 'sw' + (on ? ' on' : ''), '<span><i></i></span>', aria);
+  // A settings row: a title, a plain line under it, and a switch (or anything) on the right.
+  const srow = (title, sub, right) => '<div class="arow srow"><span class="pb"><span class="pn">' + title + '</span>' + (sub ? '<span class="sub1">' + sub + '</span>' : '') + '</span>' + (right || '') + '</div>';
+  const group = (t, inner) => label(t) + '<div class="card sgroup">' + inner + '</div>';
+  const numRow = LOOK.numRow;
+
+  // ---------- the Town tab ----------
+  UI.more = (A) => {
+    W.use(A);
+    const T = ST.T, now = A.now(), mill = T.L[T.millId], hall = T.L.find((l) => l.k === 'hall'), sch = T.L.find((l) => l.k === 'school'), pol = T.L.find((l) => l.k === 'police');
+    const open = T.L.filter((l) => l.biz && !l.biz.pub && !l.biz.closed).length, years = now.day ? ST.ymd(now.day).y - T.founded : 0;
+    let h = LOOK.topbar({ eye: T.live.length + ' people · since ' + T.founded, title: T.name, right: btn('go', 'settings', 'rb', icon('gear'), 'Settings') });
+    h += UI.tip(A, 'more', 'Everything about the whole town lives here: money, the council, crime, school. Settings is the gear at the top.', 'right', UI.chapter('Getting around'));
+    // Only you know (E10): the hero, with the faces of who the secrets are about.
+    const sec = W.secretList(now), who = [];
+    sec.forEach((s) => { if (who.indexOf(s.id) < 0) who.push(s.id); });
+    h += btn('go', 'secrets', 'secret-hero', '<span class="eyebrow">' + icon('lock', 'xs') + ' Nobody in town can see this</span><span class="t-h2">Only you know</span><p>' + (sec.length ? sec.length + (sec.length === 1 ? ' secret' : ' secrets') + ': who is hiding what, who else knows, and who it would hurt.' : 'No secrets right now. That never lasts.') + '</p>'
+      + (who.length ? '<span class="faces">' + who.slice(0, 5).map((id) => LOOK.face(P(id), 32, { ring: false })).join('') + '</span>' : ''));
+    // The town in numbers (E34).
+    const mayor = T.council.mayor >= 0 ? P(T.council.mayor) : null, cases = W.caseCount(), kids = T.live.filter((id) => P(id).st === 'student').length;
+    h += label('The town') + '<div class="list boxed">'
+      + numRow('work', 'work', 'Work and money', open + ' businesses open', open, 'go', 'biz')
+      + (mill ? numRow('mill', 'work', 'The mill', T.flags.millClosed ? 'Closed' : 'Working there now', T.flags.millClosed ? '' : mill.biz.staff.length, 'place', mill.i) : '')
+      + (hall ? numRow('flag', 'town', 'Council and elections', esc(W.electionLine(now) || (mayor ? 'Mayor ' + ST.full(mayor) : 'No mayor')), (W.nextElection(now) || {}).days != null && W.nextElection(now).days <= 120 ? W.nextElection(now).days + 'd' : '', 'place', hall.i) : '')
+      + (sch ? numRow('cap', 'school', 'School', T.flags.schoolClosed ? 'Closed' : 'Students', T.flags.schoolClosed ? '' : kids, 'place', sch.i) : '')
+      + (pol ? numRow('scales', 'trouble', 'Crime and courts', cases === 0 ? 'No open cases' : cases === 1 ? 'One case open' : cases + ' cases open', cases, 'place', pol.i) : '')
+      + numRow('group', 'family', 'Circles', 'Clubs, crowds and teams', (T.G || []).filter((g) => !g.gone).length, 'go', 'groups')
+      + numRow('scroll', 'gossip', 'Legends', 'What people say', '', 'go', 'legends')
+      + numRow('road', 'town', T.N ? esc(T.N.name) : 'Next door', T.N && !T.N.plant ? 'The plant is closed' : 'The town next door', '', 'go', 'milford')
+      + '</div>';
+    h += label('History') + '<div class="list boxed">'
+      + numRow('tree', 'family', 'Families', 'Every family tree', '', 'go', 'families')
+      + numRow('trophy', 'town', 'Records', 'Oldest, longest, most', '', 'go', 'records')
+      + numRow('clock', 'town', 'Year by year', years + ' years of history', '', 'pr2', 'all')
+      + numRow('star', 'love', 'Weekly recap', 'Your people this week', '', 'go', 'recap')
+      + numRow('clock', 'town', 'Coming up', 'In the next month', ST.comingUp(now, 30).length, 'go', 'coming')
+      + numRow('star', 'gossip', 'Threads to watch', 'Stories still going', ST.threads(now).length, 'go', 'threads')
+      + '</div>';
+    h += label('Year by year since ' + T.founded) + '<div class="card">' + UI.yearChart(A) + '</div>';
+    h += label('You') + '<div class="list boxed">'
+      + LOOK.row({ act: 'go', arg: 'notes', icon: 'note', title: 'Notes and pins', sub: esc(UI.notesLine()) })
+      + LOOK.row({ act: 'go', arg: 'towns', icon: 'home', title: 'Your towns and backups', sub: 'Restore points, files, codes' })
+      + LOOK.row({ act: 'go', arg: 'time', icon: 'clock', title: 'Time', sub: 'Skip ahead, time-lapse, what if' })
+      + LOOK.row({ act: 'go', arg: 'guide', icon: 'guide', title: 'Guide', sub: 'How to use all of it' })
+      + LOOK.row({ act: 'go', arg: 'news', icon: 'star', title: 'What’s new', sub: ST.NEWS ? esc(ST.NEWS.title) : 'In this build' })
+      + '</div>';
+    return h;
+  };
+
+  // ---------- Settings: one page, in the order of plan 3.2 ----------
+  UI.settings = (A) => {
+    const S = A.S, T = ST.T, PAL = (typeof window !== 'undefined' && window.PALETTES) || null;
+    let h = LOOK.topbar({ back: true, eye: 'Town', title: 'Settings' });
+    // Time
+    let x = A.SPEEDS.map((s) => btn('setspeed', s[0], 'row speedrow' + (S.speed === s[0] && !S.paused ? ' on' : ''), '<span class="body"><span class="name">' + s[1] + '</span><span class="meta">' + s[3] + '</span></span><span class="end">' + (S.speed === s[0] && !S.paused ? icon('check', 'sm') : '') + '</span>')).join('');
+    const on = S.sync !== false, gap = A.clockGap ? A.clockGap() : 0;
+    x += srow('Follow the phone’s clock', 'At real time the town’s clock keeps step with your phone’s.', sw('syncset', on, 'Follow the phone’s clock'));
+    if (on && A.synced && A.synced() && Math.abs(gap) >= 2) x += '<p class="hint">The town is ' + UI.span(gap) + (gap > 0 ? ' behind' : ' ahead of') + ' your phone.</p>' + btn('clockmatch', null, 'wide', gap > 0 ? 'Catch the town up to your phone’s time' : 'Run the town on to your phone’s time tomorrow');
+    x += srow('Keep the screen on', 'While the app is open, so you can watch.', sw('awakeset', S.awake, 'Keep the screen on'));
+    x += btn('go', 'time', 'wide', icon('clock', 'sm') + 'Skip ahead, time-lapse, what if');
+    h += group('Time', x);
+    // While the app is closed
+    h += group('While the app is closed', LOOK.seg('setaway', [[1, 'Real time'], [7, 'A week a day'], [30, 'A month a day']].map((y) => [y[0], y[1]]), S.away) + '<p class="hint">How far the town gets for each real day you are away.</p>');
+    // Alerts
+    const blocked = S.alerts && A.blocked && A.blocked();
+    x = srow('Alerts for people you follow', blocked ? 'On here, but blocked in the phone’s settings.' : 'When something big happens to one of them.', sw('alerts', S.alerts, 'Alerts for people you follow'));
+    if (blocked) x += btn('alertset', null, 'wide solid', 'Allow alerts in the phone’s settings');
+    if (S.alerts && !blocked && typeof window !== 'undefined' && window.Native && window.Native.testAlert) x += btn('alerttest', null, 'wide', 'Send a test alert');
+    x += btn('go', 'notify', 'wide', 'Morning paper, quiet hours, what alerts are about');
+    h += group('Alerts', x);
+    // Roger and motion
+    x = srow('Show Roger', 'Roger tells you what is going on in town.', sw('rogerset', S.roger !== false, 'Show Roger'))
+      + srow('Buzz', 'A small buzz when you tap.', sw('buzzset', S.buzz !== false, 'Buzz'))
+      + srow('Less motion', 'Calmer screens, no bouncing.', sw('calmset', !!S.calm, 'Less motion'))
+      + btn('tipsreset', null, 'wide', 'Show tips again');
+    h += group('Roger and motion', x);
+    // Text size
+    h += group('Text size', LOOK.seg('textsize', [[0, 'Phone'], [1, 'Normal'], [1.15, 'Large'], [1.3, 'Larger']], S.tz || 0) + '<p class="hint">“Phone” follows the phone’s own text size.</p>');
+    // Colours
+    x = srow('Tint follows the month', 'A different colour each month.', sw('themeauto', S.theme.auto, 'Tint follows the month'));
+    if (!S.theme.auto && PAL) x += '<div class="months">' + PAL.THEMES.map((t, i) => '<button type="button" data-act="month" data-arg="' + (i + 1) + '" style="background:' + t.bg + ';border-color:' + (S.theme.month === i + 1 ? t.acc : t.chipb) + ';color:' + t.acctext + '">' + t.key + '</button>').join('') + '</div>';
+    x += srow('Left-handed', 'Buttons move to the left.', sw('lefty', S.left, 'Left-handed'));
+    h += group('Colours', x);
+    // The town
+    x = '<div class="askrow"><input id="tname" class="inp" value="' + esc(T.name) + '" maxlength="22" aria-label="Town name">' + btn('rename', null, 'pill', 'Rename') + '</div>';
+    x += btn('sharepaper', null, 'wide', icon('share', 'sm') + 'Share this week’s paper');
+    x += btn('go', 'towns', 'wide', icon('home', 'sm') + 'Your towns, restore points, files');
+    x += btn('go', 'health', 'wide', icon('heart', 'sm') + 'Town health check and bug report');
+    x += btn('go', 'news', 'wide', 'What’s new in this build');
+    x += btn('go', 'guide', 'wide', icon('guide', 'sm') + 'The guide');
+    x += btn('reset', null, 'wide danger', 'Reset the town');
+    h += group('The town', x);
+    h += '<p class="hint">Town seed ' + T.seed + ' · founded ' + T.founded + ' · ' + T.P.length + ' people on record · build ' + esc(A.BUILD) + '</p>';
+    return h;
+  };
+})(typeof window !== 'undefined' ? (window.ST = window.ST || {}) : (global.ST = global.ST || {}));
