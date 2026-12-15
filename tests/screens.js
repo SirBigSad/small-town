@@ -1,89 +1,15 @@
 // Draws every screen of a founded town in node, with every tab, range and filter, so a typo in the screen code
 // can't ship (the town checks alone never run it). Runs in the cloud build. Run: node tests/screens.js
-global.window = global;
-['palettes', 'data', 'sim1', 'sim2', 'sim3', 'sim4', 'sim5', 'view', 'view2', 'words', 'audit', 'laws', 'faces', 'frog', 'screens', 'screens2', 'screens3', 'look', 'ui-today', 'ui-people', 'ui-map', 'ui-news', 'ui-town', 'arrive', 'time', 'news'].forEach((f) => require('../src/' + f + '.js'));
-const ST = global.ST, UI = ST.UI;
+const DA = require('./drawall.js'), ST = DA.load(), UI = ST.UI;
 let fails = 0, drawn = 0;
 const T = require('./found.js').found(11, ST.realDay(2026, 11, 13));
 for (let i = 0; i < 400; i++) ST.stepDay();
 T.min = 600; T.follow = T.live.slice(3, 8);
-// What app.js gives the screens, kept minimal.
-const S = { theme: { auto: true, month: 0 }, speed: 1, away: 1, alerts: true, tour: 1, read: {}, tips: { all: 1 }, roger: true, buzz: true, calm: false, decks: {} };
-const V = { stack: [] };
-const now = () => ({ day: T.day, hour: Math.floor(T.min / 60), min: Math.floor(T.min % 60) });
-const A = { S: S, V: V, now: now, BUILD: 'test', SPEEDS: [[1, 'Real time', '1×', ''], [60, 'An hour a minute', '1 hr / min', ''], [1440, 'A day a minute', '1 day / min', ''], [10080, 'A week a minute', '1 wk / min', ''], [43200, 'A month a minute', '1 mo / min', '']],
-  fast: () => false, textZoom: () => 1, blocked: () => false, synced: () => true, clockGap: () => 75, lapse: { on: false, past: [], q: [] },
-  clockLine: (n) => ST.dateStr(n.day) + ' · ' + ST.clock(n.hour, n.min), mapLine: (n) => 'Map · ' + ST.clock(n.hour, n.min),
-  buzz: () => {}, firstKey: () => 'test' };
-ST.Faces.seed(T.seed);
-const SEEN = [];
-const BAD = /undefined|NaN|\[object|null(?![-\w])/;
+// What app.js gives the screens, draw() and the draw list itself are in tests/drawall.js (S0.6-B), so the 200-year run
+// (tests/long.js) can draw a town's screens too.
+const H = DA.harness(ST, T), S = H.S, V = H.V, now = H.now, A = H.A, SEEN = H.SEEN, BAD = H.BAD, draw = H.draw;
 const LOOK_esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-function draw(name, fn, setup) {
-  if (setup) setup();
-  let html;
-  try { html = fn(); } catch (e) { fails++; console.log('FAIL', name, 'threw:', e.message, (e.stack || '').split('\n')[1]); return; }
-  drawn++;
-  const text = String(html).replace(/<[^>]*>/g, ' ');
-  SEEN.push([name, text]);
-  if (typeof html !== 'string' || !html.length) { fails++; console.log('FAIL', name, 'drew nothing'); }
-  else if (/the frog/i.test(text)) { fails++; console.log('FAIL', name, 'calls Roger "the frog"'); }
-  else if (BAD.test(text)) { fails++; console.log('FAIL', name, 'shows:', text.match(new RegExp('.{0,50}' + BAD.source + '.{0,30}'))[0].trim()); }
-}
-const P = ST.P, HH = ST.HH, live = T.live.map(P);
-const adult = live.find((p) => ST.age(p, T.day) > 30 && p.sp >= 0 && p.kids.length) || live[0];
-const kid = live.find((p) => p.st === 'student' && ST.age(p, T.day) > 10) || live[1];
-const dead = T.P.find((p) => p.d && p.bur), gone = T.P.find((p) => p.aw && !p.d);
-draw('welcome', () => UI.welcome(A)); draw('founding', () => UI.founding(A));
-[null, { from: { day: T.day - 3, hour: 9 }, to: now(), hrs: 72 }].forEach((away, i) => {
-  V.away = away;
-  draw('town ' + i, () => UI.town(A));
-  ['visit', 'day', 'week', 'month', 'year'].forEach((r) => draw('catch ' + r + ' ' + i, () => UI.catch(A), () => { V.range = r; }));
-});
-V.away = null;
-['all', 'follow', 'kids', 'work', 'idle', 'old', 'away', 'dead'].forEach((f) => ['name', 'age', 'mood', 'rep'].forEach((s) => draw('people ' + f + ' ' + s, () => UI.people(A), () => { V.pf = f; V.ps = s; })));
-[adult, kid, dead, gone].filter(Boolean).forEach((p) => ['now', 'life', 'ties', 'mind', 'fam'].forEach((t) => draw('person ' + ST.full(p) + ' ' + t, () => UI.person(A), () => { V.arg = p.id; V.tab = t; })));
-[adult, kid].forEach((p) => draw('diary ' + ST.full(p), () => UI.diary(A), () => { V.arg = p.id; }));
-Object.keys(adult.r).slice(0, 6).forEach((k) => draw('tie ' + k, () => UI.tieSheet(A, adult, P(+k))));
-T.H.filter((h) => !h.gone).slice(0, 25).forEach((h) => draw('household ' + h.i, () => UI.hh(A), () => { V.arg = h.i; }));
-T.L.filter((l) => l.k !== 'lot').forEach((l) => { draw('place ' + l.i + ' ' + l.k, () => UI.place(A), () => { V.arg = l.i; }); draw('preview ' + l.i, () => UI.placeSheet(A, l)); });
-['all', 'follow', 'trouble'].forEach((f) => [1, 0.5].forEach((z) => draw('map ' + f + ' ' + z, () => UI.map(A), () => { V.mf = f; V.mz = z; })));
-V.mz = 1; V.mf = 'all';
-['day', 'week', 'year', 'all'].forEach((r) => draw('paper ' + r, () => UI.paper(A), () => { V.pr = r; }));
-T.stats.slice(-12).forEach((s) => draw('year ' + s.y, () => UI.year(A), () => { V.arg = s.y; }));
-T.E.filter((e) => e.m >= 2).slice(-60).forEach((e) => draw('event ' + e.k + ' ' + e.i, () => UI.event(A), () => { V.arg = e.i; }));
-['recap', 'more', 'records', 'biz', 'families', 'settings', 'groups', 'legends', 'milford'].forEach((k) => draw(k, () => UI[k](A)));
-draw('family', () => UI.family(A), () => { V.arg = adult.bn; });
-// Stage 4: seeing more of what the town already knows. None of it may change the town.
-const before = ST.pack();
-['coming', 'secrets'].forEach((k) => draw(k, () => UI[k](A)));
-draw('town coming up', () => UI.comingCard(A) || '(nothing in the next two weeks)');
-UI.CHARTS.forEach((c) => draw('chart ' + c[0], () => UI.more(A), () => { V.chart = c[0]; }));
-V.chart = null;
-T.R.slice(-25).forEach((r) => draw('rumor ' + r.i + ' ' + r.k, () => UI.rumor(A), () => { V.arg = r.i; }));
-['Dunn', 'Weems', adult.bn, dead ? dead.bn : adult.ln].forEach((ln) => draw('family ' + ln, () => UI.family(A), () => { V.arg = ln; }));
-T.E.filter((e) => e.k === 'vote' || e.k === 'election' || e.k === 'death').slice(-30).forEach((e) => draw('event ' + e.k + ' ' + e.i, () => UI.event(A), () => { V.arg = e.i; }));
-T.P.filter((p) => p.d && p.bur).slice(-12).forEach((p) => draw('grave ' + ST.full(p), () => UI.person(A), () => { V.arg = p.id; V.tab = 'now'; }));
-live.filter((p) => Object.keys(p.why).length).slice(0, 30).forEach((p) => draw('why ' + ST.full(p), () => UI.person(A), () => { V.arg = p.id; V.tab = 'now'; }));
-T.stats.slice(0, 6).forEach((s) => draw('old year ' + s.y, () => UI.year(A), () => { V.arg = s.y; }));
-V.away = { from: { day: T.day - 40, hour: 9 }, to: now(), hrs: 960 }; draw('town back after 40 days', () => UI.town(A)); draw('catch visit 40 days', () => UI.catch(A), () => { V.range = 'visit'; }); V.away = null;
-{ const T2 = ST.T, race = T2.council.race; if (!race) { const ms = T2.live.slice(10, 12), cs = T2.live.slice(10, 15); T2.council.race = { c: cs, m: ms, prom: {} }; T2.council.race.prom[ms[0]] = ['levy', 1]; }
-  const hall = T2.L.find((l) => l.k === 'hall'); draw('hall with a race', () => UI.place(A), () => { V.arg = hall.i; }); draw('coming with a race', () => UI.coming(A)); if (!race) T2.council.race = race; }
-// Stage 4, second half: threads, the first days, help wanted, where people stand, a place's whole story, the weather,
-// school records, names through life, your footprint, shared memories, heirlooms, diaries that lead to each other.
-draw('threads', () => UI.threads(A));
-{ const ts = ST.threads(now()); T.watch = ts.slice(0, 6).map((t) => t.key).concat(['case:0', 'eng:1:2', 'baby:3:5', 'biz:0', 'feud:4:5', 'rumor:0', 'will:6']);
-  draw('threads, following', () => UI.threads(A)); draw('town, following stories', () => UI.town(A)); delete T.watch; }
-draw('past card', () => UI.pastCard(Object.assign({}, A, { now: () => ({ day: T.start + 1, hour: 9, min: 0 }) })) || (() => { throw new Error('no doors on day one'); })());
-['weather'].forEach((k) => draw(k, () => UI[k](A)));
-T.L.filter((l) => l.k !== 'lot').forEach((l) => draw('history ' + l.i + ' ' + l.k, () => UI.history(A), () => { V.arg = l.i; }));
-T.P.filter((p) => ST.nameTrail(p).length > 2).slice(0, 8).forEach((p) => draw('names ' + ST.full(p), () => UI.person(A), () => { V.arg = p.id; V.tab = 'life'; }));
-T.P.filter((p) => p.sh && p.sh.length).slice(0, 20).forEach((p) => draw('mind ' + ST.full(p), () => UI.person(A), () => { V.arg = p.id; V.tab = 'mind'; }));
-T.follow.forEach((id) => draw('footprint ' + id, () => UI.person(A), () => { V.arg = id; V.tab = 'now'; }));
-[adult, kid].forEach((p) => draw('diary back ' + ST.full(p), () => UI.diary(A), () => { V.arg = p.id + ':' + (T.day - 20); }));
-T.H.filter((h) => !h.gone && h.hl && h.hl.length).slice(0, 10).forEach((h) => draw('heirlooms ' + h.i, () => UI.hh(A), () => { V.arg = h.i; }));
-T.live.slice(0, 40).forEach((id) => { const p = P(id); Object.keys(p.r).slice(0, 2).forEach((k) => draw('tie ' + id + ':' + k, () => UI.tieSheet(A, p, P(+k)))); });
-if (ST.pack() !== before) { fails++; console.log('FAIL drawing the new screens changed the town'); }
+const { P, HH, live, adult, kid, dead, gone } = DA.drawList(H);
 // Words for every resident and every day in the next three months.
 live.forEach((p) => { ST.whyOf(p); }); const cu = ST.comingUp(now(), 92); if (!cu.length) { fails++; console.log('FAIL nothing coming up in three months'); }
 T.P.filter((p) => p.d && p.dEv).forEach((p) => { const o = ST.obit(p); if (BAD.test(o)) { fails++; console.log('FAIL obituary shows:', o); } });
@@ -194,10 +120,10 @@ if (ST.pack() !== before2 || ST.T !== T) { fails++; console.log('FAIL planning a
     draw('health, laws hold', () => UI.health(A), () => { V.hc = hcL(L); V.lawg = null; });
     const h0 = UI.health(A); if (h0.indexOf('data-act="lawg"') < 0 || h0.indexOf('All ' + all + ' laws of the town hold') < 0) { fails++; console.log('FAIL the health check does not show the laws holding'); }
     ST.LAWS.groups.forEach(([g]) => draw('health, laws group ' + g, () => UI.health(A), () => { V.lawg = g; }));
-    const who = T.live[5], fake = JSON.parse(JSON.stringify(L)); fake.ok = fake.ok.filter((id) => id !== 'b-old'); fake.broken.push({ id: 'b-old', group: 'b', words: ST.LAWS.byId('b-old').words, who: [[who]], what: [ST.full(P(who)) + ' reached 112'], n: 1 });
+    const who = T.live[5], fake = JSON.parse(JSON.stringify(L)); fake.ok = fake.ok.filter((id) => id !== 'b-grown-student'); fake.broken.push({ id: 'b-grown-student', group: 'b', words: ST.LAWS.byId('b-grown-student').words, who: [[who]], what: [ST.full(P(who)) + ' is 19 and still in school'], n: 1 });
     draw('health, a law broken', () => UI.health(A), () => { V.hc = hcL(fake); V.lawg = 'b'; });
     const h1 = UI.health(A);
-    if (h1.indexOf((all - 1) + ' of ' + all) < 0 || h1.indexOf('data-act="person" data-arg="' + who + '"') < 0 || h1.indexOf('reached 112') < 0 || h1.indexOf('Broken') < 0) { fails++; console.log('FAIL a broken law on the health check: no count, no person to tap or no words'); }
+    if (h1.indexOf((all - 1) + ' of ' + all) < 0 || h1.indexOf('data-act="person" data-arg="' + who + '"') < 0 || h1.indexOf('still in school') < 0 || h1.indexOf('Broken') < 0) { fails++; console.log('FAIL a broken law on the health check: no count, no person to tap or no words'); }
     const s0 = T.sim; T.sim = 1; const old = ST.lawCheck(T); T.sim = s0;
     draw('health, an older town\'s laws', () => UI.health(A), () => { V.hc = hcL(old); V.lawg = 'skip'; });
     if (!old.skipped.length || UI.health(A).indexOf('Not for this town') < 0) { fails++; console.log('FAIL laws from a later version are not folded away for an older town'); }
@@ -1196,6 +1122,7 @@ ST.GUIDE.forEach((c, i) => draw('guide ' + c[0], () => UI.guide(A), () => { V.ar
   if (rolled.length) bad('the words rolled the town dice', rolled.slice(0, 3).join(', '));
   if (ST.pack() !== before) bad('the S0.5-0 screens changed the town', '');
 }
+fails += H.fails; drawn += H.drawn;
 console.log(drawn + ' screens drawn.');
 if (fails) { console.log(fails + ' problems'); process.exit(1); }
 console.log('Every screen draws.');

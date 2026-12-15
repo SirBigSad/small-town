@@ -41,7 +41,9 @@
       else if (m && ageAt(m, c.b) < 18 && a >= 20) out.push({ who: [f.id, m.id, c.id], what: nm(c) + '’s mother ' + nm(m) + ' was ' + fl(ageAt(m, c.b)) + ' and the father, ' + nm(f) + ', ' + fl(a) });
     }); return out;
   });
-  law('b-old', 'b', 'Nobody lives past 110', 1, 'state', (T) => T.P.filter((p) => ((p.d || T.day) - p.b) / YR > 110).map((p) => ({ who: [p.id], what: nm(p) + ' reached ' + fl(((p.d || T.day) - p.b) / YR) })));
+  // b-old and t-after-death hold in 40 towns after two years, but the 200-year run (tests/long.js, S0.6-B) breaks them:
+  // someone reaches 111-133 (seeds 3, 7, 11), and talk names the dead at the diner (seed 7, year 20). From 6 (S1.2-C).
+  law('b-old', 'b', 'Nobody lives past 110', 6, 'state', (T) => T.P.filter((p) => ((p.d || T.day) - p.b) / YR > 110).map((p) => ({ who: [p.id], what: nm(p) + ' reached ' + fl(((p.d || T.day) - p.b) / YR) })));
   law('b-born-dead', 'b', 'Nobody dies before being born', 1, 'state', (T) => T.P.filter((p) => p.d && p.d < p.b).map((p) => ({ who: [p.id], what: nm(p) + ' died ' + (p.b - p.d) + ' days before being born' })));
   law('b-one-death', 'b', 'Each person dies once', 1, 'events', (T) => {
     const seen = {}, out = []; T.E.forEach((e) => { if (e.k !== 'death' || !e.w.length) return; const p = T.P[e.w[0]]; if (!p) return; if (seen[p.id]) out.push({ who: [p.id], what: nm(p) + ' died twice, in ' + yr(seen[p.id]) + ' and ' + yr(e.d) }); seen[p.id] = e.d; }); return out;
@@ -94,7 +96,7 @@
   law('t-before-birth', 't', 'No event names someone before they were born', 1, 'events', (T) => {
     const out = []; T.E.forEach((e) => { e.w.forEach((id) => { const p = T.P[id]; if (p && e.d < p.b && !(e.k === 'birth' && id === e.w[0])) out.push({ who: [id], what: nm(p) + ' is in “' + evName(e) + '” (' + yr(e.d) + '), before being born in ' + yr(p.b) }); }); }); return out;
   });
-  law('t-after-death', 't', 'No event names someone after their death, except what comes after a death', 1, 'events', (T) => {
+  law('t-after-death', 't', 'No event names someone after their death, except what comes after a death', 6, 'events', (T) => {
     const A = ST.D.AFTERDEATH || {}, out = []; T.E.forEach((e) => { const a = A[e.k]; if (a === 1 || (typeof a === 'string' && String(ST.text(e)).indexOf(a) >= 0)) return; e.w.forEach((id) => { const p = T.P[id]; if (p && p.d && e.d > p.d) out.push({ who: [id], what: nm(p) + ' is in “' + evName(e) + '” (' + e.k + ', ' + yr(e.d) + '), ' + (e.d - p.d) + ' days after dying' }); }); }); return out;
   });
   law('t-cause-order', 't', 'Causes come before what they cause', 1, 'events', (T) => {

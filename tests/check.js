@@ -79,3 +79,11 @@ console.log('All checks passed.');
   const ids = {}; ST.LAWS.forEach((x) => { if (ids[x.id] || !/^(state|events)$/.test(x.on) || !(x.from >= 1) || !x.words) { console.log('FAIL law ' + x.id + ' is written wrong (a repeated id, no on, from or words)'); process.exitCode = 1; } ids[x.id] = 1; });
   if (!bad.length) console.log('The laws: ' + ST.LAWS.length + ' laws, each catches its own fault; ' + r.ok.length + ' hold on seed 7, ' + r.skipped.length + ' are for a later version (' + later(ST.SIM).replace(/,/g, ', ') + ').');
 }
+// S0.6-B: the 200-year run's own checks (tests/long.js --self-test): a list growing one item a year and a 5-year timer are
+// caught on a made-up town, history and a constant are not; every year table says what happens after its last year;
+// ST.WY is unchanged; the old saves' lists all have a rule in tests/lists.json. In its own node, as it loads the screens.
+{
+  const r = require('child_process').spawnSync(process.execPath, [require('path').join(__dirname, 'long.js'), '--self-test'], { encoding: 'utf8' });
+  process.stdout.write((r.stdout || '') + (r.stderr || ''));
+  if (r.status !== 0) { console.log('FAIL the 200-year run\'s checks (node tests/long.js --self-test)'); process.exitCode = 1; }
+}

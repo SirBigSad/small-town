@@ -29,7 +29,10 @@
     T.H.forEach((h) => { if (!h.gone && h.truck === undefined && T.day > h.since + 40 && T.day > T.start + 40) bad('household never set up ' + h.i); });
     if (Math.abs(T.bud.cash) > 400001) bad('budget out of range');
     T.E.forEach((e) => { const t = ST.text(e); if (!t || t === e.k || /undefined|NaN|null|\[object/.test(t)) bad('bad text for ' + e.k + ': ' + t); (e.c || []).forEach((c) => { if (!T.ei[c]) bad('cause was forgotten: ' + e.k + ' <- ' + c); else if (T.ei[c].d > e.d) bad('cause after effect: ' + e.k + ' <- ' + T.ei[c].k); }); });
-    if (T.live.length < 90 || T.live.length > 420) bad('population out of range: ' + T.live.length);
+    // The same band as the law n-range and the 200-year run (ST.LAWS.bounds, laws.js): 90-420 for the first 50 years after
+    // arrival, then 120-900, so the self-check and the laws never disagree (S0.6-B; the 200-year run found them apart).
+    const pb = ST.LAWS && ST.LAWS.bounds ? ST.LAWS.bounds(T) : T.day - T.start < 50 * 365.25 ? [90, 420] : [120, 900];
+    if (T.live.length < pb[0] || T.live.length > pb[1]) bad('population out of range: ' + T.live.length);
     if (ST.lawCheck && !(opts && opts.laws === false)) ST.lawLines(ST.lawCheck(T, opts)).forEach((m) => out.push(m));
     return out;
   };

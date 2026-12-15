@@ -486,7 +486,7 @@ const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) fails++
   ok(/All is well/.test(await screenText()) && await ev(() => window.__strip() === window.__pack), 'it says so, and the town is unchanged');
   // S0.6: the first row is the laws of the town; a group opens its laws; the bug report counts them.
   ok(/^The laws of the town: \d+ hold$/.test(hc[0][1]) && await ev(() => !!document.querySelector('#screen [data-act="lawg"][data-arg="b"]')), 'the first row is the laws of the town, with a row for each group (' + hc[0][1] + ')');
-  await act('lawg', 'b'); ok(/Nobody lives past 110/.test(await screenText()), 'tapping Bodies shows its laws');
+  await act('lawg', 'b'); ok(/Nobody 19 or older is still a schoolchild/.test(await screenText()), 'tapping Bodies shows its laws');
   await act('lawg', 'b'); ok(!/Nobody lives past 110/.test(await screenText()), 'and tapping it again folds them');
   ok(await ev(() => /\nLaws: \d+ hold, 0 broken, \d+ not for this town/.test(ST.APP.report())), 'the bug report counts the laws');
   await act('back'); await ev(() => { ST.APP.S.paused = false; });

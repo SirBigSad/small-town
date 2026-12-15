@@ -10,3 +10,4 @@ build.log
 tests/shots-small/
 src/fonts/
 tests/.bt/
+tests/long-out/

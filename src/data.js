@@ -112,7 +112,13 @@
     const rows = {};
     Object.keys(C).forEach((k) => C[k].forEach(([y, v]) => { (rows[y] = rows[y] || {})[k] = v; }));
     rows[2020].plague = { from: [2020, 2, 13], to: [2021, 4, 31] }; // months 0-11, like ST.dnum: 13 March 2020 to 31 May 2021
-    return Object.keys(rows).map(Number).sort((a, b) => a - b).map((y) => [y, rows[y]]);
+    const out = Object.keys(rows).map(Number).sort((a, b) => a - b).map((y) => [y, rows[y]]);
+    // What each column does after its last row (S0.6-B, the 200-year run checks every year table says): 'hold' keeps the
+    // last value, 'trend' carries on the way it was going (prices: 2.5% a year), 'cycle' repeats. Written to match what
+    // ST.WY already does; nothing in the town reads it (tests/long.js and tests/real.js do). plague is a one-off dated row.
+    out.after = {};
+    Object.keys(C).concat(['plague']).forEach((k) => { out.after[k] = k === 'px' ? 'trend' : 'hold'; });
+    return out;
   })();
   // Kinds of event that may name someone after their death (the law t-after-death, laws.js): what is done for the dead
   // and what they leave behind. 1: any such event; a word: only when the event's words have it. Written in S0.6 from the

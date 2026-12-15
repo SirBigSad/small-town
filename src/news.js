@@ -14,6 +14,7 @@
       { t: 'The Town health check now checks about 80 laws of the town: bodies, time, family, knowing, places, money and stories.', try: 'Run the Town health check and tap a group of laws.' },
       { t: 'Tap a broken law to see who it’s about.', try: 'If a law is broken, tap the person under it: their page opens.' },
       { t: 'If an older town needed repairs when it opened, the health check says how many.', try: 'Open an older town and run the health check: it says how many repairs this phone made.' },
+      'Behind the scenes: a test now plays towns for 200 years to find what only breaks after a century.',
       'Not yet tried on a phone.'
     ]
   };

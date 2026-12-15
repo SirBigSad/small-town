@@ -1,0 +1,275 @@
+// The 200-year run (PLAN-REAL S0.6-B, Y72) with the list count (Y73): finds what only breaks after a century.
+//   node tests/long.js                       seeds 3, 7 and 11, 200 years each (about 10 minutes a seed)
+//   node tests/long.js --quick               seed 7, 50 years: the local check after a simulation change
+//   node tests/long.js --seeds 7 --years 80  any seeds, any length
+//   node tests/long.js --all                 notes every stop and goes on (to measure them all in one run)
+//   node tests/long.js --self-test           checks the checks on made-up towns, the year tables and the old saves' lists (check.js)
+// Founds each seed through tests/found.js on many.js's start day, plays day by day (ST.coarse = false) and every 5 years
+// writes a line to tests/long-out/seed-N.tsv (gitignored). Every 5 years: the list walk against tests/lists.json, the laws
+// (src/laws.js) and ST.audit. Every 25 years: saved and reopened goes like left running for 30 days, and the main screens
+// drawn by tests/drawall.js. Stops at the first sign of trouble with the year and the cause (exit 1). Never in build.yml:
+// run on purpose and by the night shift. Tests only: nothing here is in the app, and it never changes a town's dice.
+const fs = require('fs'), path = require('path'), zlib = require('zlib');
+const args = process.argv.slice(2), has = (a) => args.includes(a), arg = (a, d) => { const i = args.indexOf(a); return i >= 0 && args[i + 1] != null ? args[i + 1] : d; };
+const LISTS = path.join(__dirname, 'lists.json'), OUT = path.join(__dirname, 'long-out');
+const YR = 365, CI = !!process.env.CI;
+
+// ---------- the list walk (Y73) ----------
+// Every list in a saved town by path: arrays as [] and maps whose keys are all numbers (ids, years) as {}; other objects
+// are walked by key. For each path: items n, JSON bytes b, instances, the biggest instance, the same counted inside living
+// people only (nL, bL; for paths under T.P[]) and the 5 biggest holders (the top-level owner, e.g. a person).
+const isMap = (o) => { const k = Object.keys(o); if (!k.length) return false; for (let i = 0; i < k.length; i++) if (!/^-?\d+$/.test(k[i])) return false; return true; };
+function walkLists(T, opts) {
+  opts = opts || {};
+  const out = {}, liveSet = {}; (T.live || []).forEach((id) => { liveSet[id] = 1; });
+  const add = (path, o, len, owner, live) => {
+    let r = out[path]; if (!r) r = out[path] = { n: 0, b: 0, inst: 0, max: 0, nL: 0, bL: 0, top: [] };
+    const b = opts.noBytes ? 0 : JSON.stringify(o).length;
+    r.n += len; r.b += b; r.inst++; if (len > r.max) r.max = len; if (live) { r.nL += len; r.bL += b; }
+    if (owner != null && len > 0) { const t = r.top, had = t.find((x) => x[1] === owner); if (had) { if (len > had[0]) { had[0] = len; t.sort((a, c) => c[0] - a[0]); } } else if (t.length < 5 || len > t[t.length - 1][0]) { t.push([len, owner]); t.sort((a, c) => c[0] - a[0]); if (t.length > 5) t.pop(); } }
+  };
+  const walk = (o, p, owner, live) => {
+    if (!o || typeof o !== 'object') return;
+    if (Array.isArray(o)) {
+      const q = p + '[]'; add(q, o, o.length, owner, live);
+      const top = owner == null && q.indexOf('[]') === q.length - 2 && q.split('[]').length === 2;
+      for (let i = 0; i < o.length; i++) walk(o[i], q, top ? q.slice(0, -2) + '[' + i + ']' : owner, top && p === 'T.P' ? !!liveSet[i] && !o[i].d && !o[i].aw : live);
+    } else if (isMap(o)) {
+      const q = p + '{}', k = Object.keys(o); add(q, o, k.length, owner, live);
+      for (let i = 0; i < k.length; i++) walk(o[k[i]], q, owner == null && p.indexOf('[]') < 0 && p.indexOf('{}') < 0 ? q.slice(0, -2) + '{' + k[i] + '}' : owner, live);
+    } else { const k = Object.keys(o); for (let i = 0; i < k.length; i++) walk(o[k[i]], p + '.' + k[i], owner, live); }
+  };
+  walk(T, 'T', null, true);
+  return out;
+}
+// Fold a whole town walk into one row per path (what the series keep).
+const ruleFor = (rules, p) => rules[p] || null;
+// The top-level list a path sits under (T.E for T.E[].w[]), if that list is history ({ hist }).
+function histParent(rules, p) {
+  for (const q in rules) if (rules[q].hist != null && p !== q && p.indexOf(q) === 0 && /^[.[{]/.test(p.slice(q.length))) return q;
+  return null;
+}
+// Least squares: slope and R^2.
+function fit(xs, ys) {
+  const n = xs.length; if (n < 3) return { slope: 0, r2: 0 };
+  let sx = 0, sy = 0; for (let i = 0; i < n; i++) { sx += xs[i]; sy += ys[i]; }
+  const mx = sx / n, my = sy / n; let sxx = 0, sxy = 0, syy = 0;
+  for (let i = 0; i < n; i++) { const dx = xs[i] - mx, dy = ys[i] - my; sxx += dx * dx; sxy += dx * dy; syy += dy * dy; }
+  const slope = sxx ? sxy / sxx : 0; return { slope: slope, r2: syy ? (sxy * sxy) / (sxx * syy) : 0, mean: my };
+}
+const kb = (b) => (Math.abs(b) < 102.4 ? Math.round(b / 1.024) / 1000 : Math.round(b / 102.4) / 10);
+// Judge the walks so far against the rules. samples: [{ y (years since arrival), live (living people), w (walkLists) }].
+// Returns plain lines; each is a stop. `last` only judges the newest walk for caps, rules and new paths (the earlier ones
+// were judged when they were new); the straight line and hist rates use the whole series.
+function judgeLists(rules, samples, opts) {
+  opts = opts || {};
+  const bad = [], s = samples[samples.length - 1], names = opts.names || (() => '');
+  const holders = (r) => r.top.map(([n, o]) => names(o) + ' holds ' + n).join('; ');
+  // A list with `known` (a leak already found, waiting for its stage) is noted as KNOWN, never a stop.
+  const note = (rule, m) => bad.push(rule.known ? 'KNOWN ' + m + ' (' + rule.known + ')' : m);
+  Object.keys(s.w).forEach((p) => {
+    const r = s.w[p], rule = ruleFor(rules, p);
+    if (!rule) { bad.push('New list with no rule: ' + p + ' (' + kb(r.b) + ' KB)'); return; }
+    if (rule.cap != null && r.max > rule.cap) note(rule, p + ' is over its cap of ' + rule.cap + ': ' + holders(r));
+    if (rule.fixed != null && r.n !== r.inst * rule.fixed) note(rule, p + ' should always hold ' + rule.fixed + ', not ' + r.max + ': ' + holders(r));
+    if (rule.grows != null && s.live && (p.indexOf('T.P[].') === 0 ? r.nL : r.n) / s.live > rule.grows) note(rule, p + ' holds ' + Math.round((p.indexOf('T.P[].') === 0 ? r.nL : r.n) / s.live * 10) / 10 + ' per person, more than ' + rule.grows);
+  });
+  if (samples.length < 2) return bad;
+  const y0 = samples[0].y, span = s.y - y0;
+  // History that grows by design: at most kb KB a year over the run.
+  Object.keys(rules).forEach((p) => { const rule = rules[p]; if (rule.hist == null || !s.w[p] || !samples[0].w[p] || span < 10) return;
+    const rate = (s.w[p].b - samples[0].w[p].b) / 1024 / span; if (rate > rule.hist) note(rule, p + ' grows ' + Math.round(rate * 10) / 10 + ' KB a year, more than its ' + rule.hist + ' (history)'); });
+  // A straight line over the last 100 years (or the whole run if shorter, at least 40 years) while the living stay flat.
+  const win = samples.filter((x) => x.y >= s.y - 100 && x.y >= y0 + (opts.skip == null ? 10 : opts.skip));
+  if (win.length < 8 || s.y - win[0].y < 40) return bad;
+  const xs = win.map((x) => x.y), pop = fit(xs, win.map((x) => x.live));
+  if (pop.mean && pop.slope / pop.mean >= 0.001) return bad;
+  // Judged on the number of items (bytes would grow with the ids' digits alone): inside living people for a person's lists,
+  // per item of its history list for lists inside history without a cap (with one, each item only fills up to it), otherwise all of them. Growth of under 3
+  // items (0.05 per history item) or 2% over the window is noise.
+  const wspan = s.y - win[0].y;
+  Object.keys(s.w).forEach((p) => {
+    const rule = ruleFor(rules, p); if (!rule || rule.hist != null) return;
+    const hp = histParent(rules, p), under = p.indexOf('T.P[].') === 0, per = hp && !under;
+    if (per && (rule.cap != null || rule.fixed != null)) return; // inside history and capped: each item fills up to its cap, never past it
+    const val = (x, f) => { const r = x.w[p]; if (!r) return 0; if (under) return f === 'b' ? r.bL : r.nL; if (per) return x.w[hp] && x.w[hp].n ? r[f] / x.w[hp].n : 0; return r[f]; };
+    const f = fit(xs, win.map((x) => val(x, 'n'))), rise = f.slope * wspan;
+    if (!(f.r2 > 0.95 && f.slope > 0 && rise >= (per ? 0.05 : 3) && rise >= 0.02 * f.mean)) return;
+    const fb = fit(xs, win.map((x) => val(x, 'b')));
+    note(rule, p + ' grows ' + (per ? Math.round(f.slope * 1000) / 1000 + ' items per ' + hp + ' item' : Math.round(f.slope * 100) / 100 + ' items (' + kb(fb.slope) + ' KB)') + ' a year for ' + wspan + ' years' + (s.w[p].top.length ? ': biggest, ' + holders(s.w[p]) : ''));
+  });
+  return bad;
+}
+// A number that repeats exactly with a period under 8 years for 40 years and swings by at least 3: a timer, not a life.
+// A constant series is not a repeat. series: yearly numbers. Returns the period or 0.
+function repeats(series) {
+  if (series.length < 40) return 0;
+  const s = series.slice(-40), lo = Math.min.apply(null, s), hi = Math.max.apply(null, s);
+  if (hi - lo < 3) return 0;
+  for (let p = 2; p < 8; p++) { let ok = true; for (let i = p; i < s.length && ok; i++) if (s[i] !== s[i - p]) ok = false; if (ok) return p; }
+  return 0;
+}
+// Every table keyed to a real year (rows [year, { column: value }], or an object keyed by years) must say per column
+// what it does after its last row: after: { column: 'hold' | 'trend' | 'cycle' }.
+function yearTables(D) {
+  const bad = [], yr = (v) => typeof v === 'number' && v >= 1900 && v <= 2100 && v === Math.floor(v);
+  Object.keys(D).forEach((k) => {
+    const t = D[k]; let cols = null;
+    if (Array.isArray(t) && t.length > 1 && t.every((r) => Array.isArray(r) && r.length === 2 && yr(r[0]) && r[1] && typeof r[1] === 'object')) { cols = {}; t.forEach((r) => Object.keys(r[1]).forEach((c) => { cols[c] = 1; })); }
+    else if (t && typeof t === 'object' && !Array.isArray(t)) { const ks = Object.keys(t).filter((x) => x !== 'after'); if (ks.length > 1 && ks.every((x) => /^(19|20)\d\d$/.test(x))) { cols = {}; ks.forEach((y) => { const r = t[y]; if (r && typeof r === 'object') Object.keys(r).forEach((c) => { cols[c] = 1; }); else cols.value = 1; }); } }
+    if (!cols) return;
+    if (!t.after) { bad.push('the year table D.' + k + ' does not say what happens after its last year (after)'); return; }
+    Object.keys(cols).forEach((c) => { if (!/^(hold|trend|cycle)$/.test(t.after[c])) bad.push('D.' + k + ': the column ' + c + ' has no after rule (hold, trend or cycle)'); });
+  });
+  return bad;
+}
+module.exports = { walkLists, judgeLists, repeats, yearTables, fit };
+if (require.main !== module) return;
+
+// ---------- the run ----------
+const DA = require('./drawall.js'), ST = DA.load(), F = require('./found.js'), calibrate = require('./calib.js');
+const rules = JSON.parse(fs.readFileSync(LISTS, 'utf8')).lists;
+const cpu = () => { const u = process.cpuUsage(); return (u.user + u.system) / 1000; };
+const median = (a) => a.slice().sort((x, y) => x - y)[a.length >> 1];
+
+if (has('--self-test')) process.exit(selfTest() ? 0 : 1);
+
+const QUICK = has('--quick'), ALL = has('--all'), seeds = (arg('--seeds', QUICK ? '7' : '3,7,11')).split(',').map(Number), YEARS = +arg('--years', QUICK ? 50 : 200);
+if (!fs.existsSync(OUT)) fs.mkdirSync(OUT);
+let stopped = 0, stops = 0;
+const tb = yearTables(ST.D); if (tb.length) { tb.forEach((m) => console.log('STOP ' + m)); process.exit(1); }
+seeds.forEach((seed) => { if (!stopped) stopped = run(seed) ? 0 : 1; });
+if (ALL && stops) console.log(stops + ' stops noted.');
+process.exit(stopped || (stops ? 1 : 0));
+
+function run(seed) {
+  const t0 = Date.now(), T0 = F.found(seed, F.START), file = path.join(OUT, 'seed-' + seed + '.tsv');
+  let T = T0; const start = T.day;
+  const head = ['year', 'people', 'households', 'age0_17', 'age18_64', 'age65', 'births', 'deaths', 'weddings', 'shops', 'budget', 'bank', 'surnames', 'cousins', 'open', 'packKB', 'saveMs', 'msDay'];
+  fs.writeFileSync(file, head.join('\t') + '\n');
+  console.log('Seed ' + seed + ': founded in ' + ((Date.now() - t0) / 1000).toFixed(1) + ' s, ' + T.live.length + ' people. Playing ' + YEARS + ' years.');
+  const knownSeen = {}, samples = [], yearly = {}, kinds = {}, ms = [], growers = [];
+  let lastE = T.E.length ? T.E[T.E.length - 1].i : -1, cal = calibrate(), c0 = cpu();
+  // A stop prints the year and the cause and ends the run; with --all it is noted (once per cause) and the run goes on, to
+  // measure every stop in one run.
+  const seen = {}, stop = (y, why) => { const key = why.replace(/\d+/g, '#').slice(0, 60); if (ALL && seen[key]) return true; seen[key] = 1; console.log((ALL ? 'STOP (going on) seed ' : 'STOP seed ') + seed + ', year ' + y + ' (' + ST.year(T.day) + '): ' + why); stops++; return ALL; };
+  const stopAll = (y, list) => { let go = true; list.forEach((m) => { if (!stop(y, m)) go = false; }); return go; };
+  const names = (o) => { const m = /^T\.P\[(\d+)\]$/.exec(o); if (!m) return o; const p = T.P[+m[1]]; return p ? ST.full(p) + (p.d ? ', dead since ' + ST.year(p.d) : p.aw ? ', moved away' : '') : o; };
+  const kindsHere = () => { const o = {}; T.L.forEach((l) => { const store = l.biz && !l.biz.pub && l.k !== 'mill'; if (!(store || l.k === 'church' || l.k === 'school')) return; if (l.biz && l.biz.closed) return; (o[l.k] = o[l.k] || []).push(l.i); }); return o; };
+  let had = kindsHere(); const gone = {};
+  const kin = (a, b) => { const gp = (p) => { const s = {}; (p.pa || []).forEach((x) => { const q = T.P[x]; if (q) (q.pa || []).forEach((g) => { if (g >= 0) s[g] = 1; }); }); return s; }; const A = gp(a), B = gp(b); return Object.keys(A).some((g) => B[g]); };
+  const line = (y) => {
+    const live = T.live.map(ST.P), ages = live.map((p) => ST.age(p, T.day));
+    const shops = T.L.filter((l) => l.biz && !l.biz.pub && !l.biz.closed && l.k !== 'mill').length;
+    const sur = {}; live.forEach((p) => { sur[p.ln] = 1; });
+    let cous = 0; live.forEach((p) => { if (p.sp > p.id && T.P[p.sp] && !T.P[p.sp].d && kin(p, T.P[p.sp])) cous++; });
+    let feud = 0; live.forEach((p) => { for (const k in p.r) if (p.r[k][4] && +k > p.id) feud++; });
+    const open = T.cases.filter((c) => c.st !== 'closed' && c.st !== 'cold').length + Math.round(live.filter((p) => p.eng).length / 2) + feud + T.W.filter((w) => !w.st).length;
+    return { people: live.length, households: T.H.filter((h) => !h.gone && h.m.length).length, age0_17: ages.filter((a) => a < 18).length, age18_64: ages.filter((a) => a >= 18 && a < 65).length, age65: ages.filter((a) => a >= 65).length,
+      shops: shops, budget: Math.round(T.bud.net || 0), bank: Math.round(T.bud.cash), surnames: Object.keys(sur).length, cousins: cous, open: open };
+  };
+  for (let y = 1; y <= YEARS; y++) {
+    const yStart = T.day; c0 = cpu();
+    try { while (T.day < start + y * YR) ST.stepDay(); } catch (e) { if (!stop(y, 'threw: ' + e.message + ' ' + ((e.stack || '').split('\n')[1] || '').trim())) return false; }
+    // This year's births, deaths and weddings (events are pruned, so read the new ones by id).
+    const c = { birth: 0, death: 0, wedding: 0 }; for (let i = T.E.length - 1; i >= 0 && T.E[i].i > lastE; i--) if (c[T.E[i].k] != null && T.E[i].d >= yStart) c[T.E[i].k]++;
+    lastE = T.E.length ? T.E[T.E.length - 1].i : lastE;
+    const n = line(y); n.births = c.birth; n.deaths = c.death; n.weddings = c.wedding;
+    Object.keys(n).forEach((k) => { (yearly[k] = yearly[k] || []).push(n[k]); });
+    ms.push((cpu() - c0) / (T.day - yStart) / cal * 1000); // CPU ms a day per second of the calibration loop
+    const b = ST.LAWS.bounds(T); if (n.people < b[0] || n.people > b[1]) if (!stop(y, 'the town has ' + n.people + ' people (allowed ' + b[0] + '-' + b[1] + ')')) return false;
+    // A church, the school or a kind of store gone for 30 years with no event saying why.
+    const now = kindsHere(); Object.keys(had).forEach((k) => { if (!now[k] && !gone[k]) gone[k] = { y: y, d: T.day, lots: had[k] }; });
+    Object.keys(now).forEach((k) => { delete gone[k]; had[k] = now[k]; });
+    for (const k in gone) if (y - gone[k].y >= 30 && !gone[k].ok) {
+      const why = T.E.find((e) => gone[k].lots.indexOf(e.p) >= 0 && Math.abs(e.d - gone[k].d) < 2 * YR && /clos|sold|shut|fire|burn|merge|took|foreclos/.test(e.k));
+      if (!why) if (!stop(y, 'the ' + k + ' has been gone 30 years and no event says why')) return false;
+      gone[k].ok = 1;
+    }
+    for (const k in yearly) { const p = repeats(yearly[k]); if (p) if (!stop(y, 'the number "' + k + '" repeats every ' + p + ' years for 40 years (' + yearly[k].slice(-12).join(' ') + '): a timer, not a life')) return false; }
+    if (y % 5) continue;
+    // Every 5 years: the line, the lists, the laws, the audit.
+    const ts = Date.now(), light = ST.packLight(); zlib.gzipSync(light); const saveMs = Date.now() - ts;
+    const packKB = Math.round(light.length / 1024);
+    if (packKB > 9 * 1024) if (!stop(y, 'the save is ' + packKB + ' KB, over 9 MB')) return false;
+    const msDay = Math.round(median(ms.slice(-5)) * 1000) / 1000;
+    const sum = (k) => yearly[k].slice(-5).reduce((a, x) => a + x, 0);
+    const row = [ST.year(T.day), n.people, n.households, n.age0_17, n.age18_64, n.age65, sum('births'), sum('deaths'), sum('weddings'), n.shops, n.budget, n.bank, n.surnames, n.cousins, n.open, packKB, saveMs, msDay];
+    fs.appendFileSync(file, row.join('\t') + '\n');
+    const w = walkLists(JSON.parse(light)); samples.push({ y: y, live: n.people, w: w, kb: packKB });
+    const lb = judgeLists(rules, samples, { names: names });
+    lb.filter((m) => /^KNOWN /.test(m)).forEach((m) => { const k = m.replace(/\d+/g, '#').slice(0, 60); if (!knownSeen[k]) { knownSeen[k] = 1; console.log('  ' + m); } });
+    if (!stopAll(y, lb.filter((m) => !/^KNOWN /.test(m)))) return false;
+    const r = ST.lawCheck(T, { sim: ST.SIM }); if (!stopAll(y, ST.lawLines(r).map((m) => 'broken ' + m))) return false;
+    const au = ST.audit(T, { laws: false }); if (!stopAll(y, au.slice(0, 5).map((m) => 'the audit: ' + m))) return false;
+    if (ms.length >= 10) { const base = median(ms.slice(0, 5)), cur = median(ms.slice(-5)); if (cur > base * 2.5) { if (CI) console.log('WARN seed ' + seed + ' year ' + y + ': a day takes ' + (cur / base).toFixed(1) + ' times as long as in year 5'); else if (!stop(y, 'a day takes ' + (cur / base).toFixed(1) + ' times as long as in year 5')) return false; } }
+    if (y >= 150 && y % 25 === 0) { const g = growth(samples, 10, 50, true), h = growth(samples, 100, y, true); if (g > 0 && h > g * 1.25) if (!stop(y, 'the save grows ' + (h * 1000).toFixed(0) + ' bytes a year per person in years 100-' + y + ', more than 1.25 times its ' + (g * 1000).toFixed(0) + ' in years 10-50')) return false; }
+    console.log('  ' + row[0] + ': ' + n.people + ' people, ' + n.households + ' homes, ' + n.shops + ' shops, bank ' + n.bank + ', save ' + packKB + ' KB (' + saveMs + ' ms), ' + msDay + ' cal-ms a day');
+    if (y % 10 === 0 && samples.length > 2) {
+      const prev = samples[samples.length - 3].w, big = Object.keys(w).map((p) => [p, w[p].b, w[p].b - (prev[p] ? prev[p].b : 0)]).sort((a, c) => c[2] - a[2]).slice(0, 10);
+      growers.push([ST.year(T.day), big]); console.log('    biggest growers this decade: ' + big.map((x) => x[0] + ' ' + kb(x[1]) + ' KB (' + (x[2] >= 0 ? '+' : '') + kb(x[2]) + ')').join(', '));
+    }
+    if (y % 25) continue;
+    // Every 25 years: saved and reopened goes like left running, and the screens of the town's year.
+    const str = ST.pack();
+    for (let i = 0; i < 30; i++) ST.stepDay(); const kept = ST.pack();
+    ST.unpack(str); for (let i = 0; i < 30; i++) ST.stepDay();
+    if (ST.pack() !== kept) if (!stop(y, 'saved and reopened, the town went differently from one left running')) return false;
+    T = ST.T; // carry on from the reopened town: the same town
+    const dr = DA.quick(ST, T); if (dr.bad.length) if (!stop(y, 'the screens: ' + dr.bad.slice(0, 4).join('; '))) return false;
+    console.log('    reopened goes like left running; ' + dr.drawn + ' screens drawn.');
+    cal = calibrate();
+  }
+  const g1 = growth(samples, 10, Math.min(50, YEARS)), g2 = YEARS >= 150 ? growth(samples, 100, YEARS) : null;
+  console.log('Seed ' + seed + ': ' + YEARS + ' years in ' + Math.round((Date.now() - t0) / 1000) + ' s. Save ' + samples[0].kb + ' KB at year 5, ' + samples[samples.length - 1].kb + ' KB at the end; growth ' + g1.toFixed(1) + ' KB a year in years 10-50' + (g2 != null ? ', ' + g2.toFixed(1) + ' in years 100-' + YEARS + ' (per person ' + (growth(samples, 100, YEARS, true) / growth(samples, 10, 50, true)).toFixed(2) + ' times as fast)' : '') + '; a day ' + median(ms.slice(0, 5)).toFixed(3) + ' then ' + median(ms.slice(-5)).toFixed(3) + ' cal-ms. Lines in ' + path.relative(process.cwd(), file) + '.');
+  return true;
+}
+// KB a year of the save between two years (least squares over the 5-year lines); per living person (the mean over those
+// years) for the acceleration stop, so a town that grew is not taken for a save that speeds up.
+function growth(samples, a, b, perHead) {
+  const w = samples.filter((s) => s.y >= a && s.y <= b); if (w.length < 2) return 0;
+  const g = fit(w.map((s) => s.y), w.map((s) => s.kb)).slope; return perHead ? g / (w.reduce((t, s) => t + s.live, 0) / w.length) : g;
+}
+
+// ---------- the self-test (run by check.js) ----------
+// A made-up town over 100 years: a list that grows one item a year and a counter with a 5-year period must both be named;
+// a constant counter and a history list growing steadily must not stop it; a year table without after fails; the real
+// D.ERA passes and ST.WY gives the same answers for 1900-2300 as before after was written; the old saves' lists are ruled.
+function selfTest() {
+  let ok = true; const no = (m) => { ok = false; console.log('FAIL long.js self-test: ' + m); };
+  const fr = { 'T.P[]': { hist: 50 }, 'T.live[]': { grows: 1 }, 'T.junk[]': { thin: 'made up: nothing thins it' }, 'T.hist[]': { hist: 5 }, 'T.hist[][]': { fixed: 2 }, 'T.P[].kids[]': { cap: 9 } };
+  const samples = [], cnt = [], flat = [];
+  for (let y = 0; y <= 100; y++) {
+    const T = { live: [], P: [], junk: [], hist: [] };
+    for (let i = 0; i < 200; i++) { T.P.push({ id: i, kids: [1, 2], d: 0 }); T.live.push(i); }
+    for (let i = 0; i < y; i++) T.junk.push({ a: i }); for (let i = 0; i < y * 20; i++) T.hist.push([i, 'x']);
+    cnt.push(10 + [0, 1, 2, 3, 4][y % 5]); flat.push(7);
+    if (y % 5 === 0) samples.push({ y: y, live: 200, w: walkLists(T) });
+  }
+  const bad = judgeLists(fr, samples, { skip: 0 });
+  if (!bad.some((m) => /^T\.junk\[\] grows/.test(m))) no('a list growing one item a year was not named (' + bad.join('; ') + ')');
+  if (bad.some((m) => /T\.hist|T\.P\[\]/.test(m))) no('history growing steadily stopped the run: ' + bad.join('; '));
+  if (repeats(cnt) !== 5) no('a counter with a 5-year period was not named');
+  if (repeats(flat)) no('a constant counter was taken for a timer');
+  const over = judgeLists(fr, [{ y: 0, live: 1, w: walkLists({ live: [0], P: [{ kids: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10] }], x: [1] }) }], { names: (o) => o });
+  if (!over.some((m) => /T\.P\[\]\.kids\[\] is over its cap of 9: T\.P\[0\] holds 10/.test(m))) no('a list over its cap was not named with its holder (' + over.join('; ') + ')');
+  if (!over.some((m) => /New list with no rule: T\.x\[\]/.test(m))) no('a list with no rule was not named');
+  if (!yearTables({ OLD: [[1990, { a: 1 }], [2000, { a: 2 }]] }).length) no('a year table without after passed');
+  if (!yearTables({ OLD: Object.assign([[1990, { a: 1, b: 2 }], [2000, { a: 2 }]], { after: { a: 'hold' } }) }).length) no('a year table with a column missing from after passed');
+  const tb = yearTables(ST.D); if (tb.length) no(tb.join('; '));
+  const wy = []; for (let y = 1900; y <= 2300; y++) wy.push(ST.WY(y));
+  if (require('crypto').createHash('sha256').update(JSON.stringify(wy)).digest('hex').slice(0, 16) !== '4d9727526584afd4') no('ST.WY gives different answers for 1900-2300 than before after was written');
+  // The old saves: their lists may be missing, never unruled.
+  ['old-save-build4.json.gz', 'old-save-build14.json.gz', 'old-save-prev.json.gz'].forEach((f) => {
+    const file = path.join(__dirname, f); if (!fs.existsSync(file)) return;
+    ST.unpack(zlib.gunzipSync(fs.readFileSync(file)).toString());
+    const w = walkLists(JSON.parse(ST.packLight()), { noBytes: true }), un = Object.keys(w).filter((p) => !rules[p]);
+    if (un.length) no(f + ' has lists with no rule: ' + un.slice(0, 6).join(', '));
+  });
+  // Every rule is one of the kinds, and says why when it is a thinning rule or a known leak.
+  Object.keys(rules).forEach((p) => { const r = rules[p], k = ['cap', 'thin', 'grows', 'fixed', 'hist'].filter((x) => r[x] != null);
+    if (k.length !== 1) no(p + ' needs exactly one rule (cap, thin, grows, fixed or hist), not ' + (k.join(', ') || 'none'));
+    if (r.thin != null && !(typeof r.thin === 'string' && r.thin.length > 8)) no(p + ': a thinning rule says how, and by what'); });
+  if (ok) console.log('long.js self-test: a growing list and a 5-year timer are caught, history and a constant are not, year tables need after, ST.WY unchanged, old saves\' lists all ruled.');
+  return ok;
+}

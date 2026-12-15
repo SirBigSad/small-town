@@ -197,7 +197,13 @@ function check(file, o) {
   const fl = h.flags || [];
   say('Flags: ' + (fl.length || 'none'));
   fl.forEach((f, i) => say('  ' + (i + 1) + '. ' + WHY[f.why] + ' · ' + ((f.path && f.path.screen && f.path.screen[0]) || f.screen) + ' · town day ' + f.day + (f.note ? ' · “' + f.note + '”' : '') + (f.text ? ' · held: “' + String(f.text).slice(0, 80) + '”' : '') + (f.moment ? (b.tools[f.moment] ? ' · copy kept' : ' · copy not in the bottle') : '')));
-  if (fl.length && flag('--draw')) say('  Drawing a flag’s screen: not yet (S0.6, tests/drawall.js).');
+  // --draw: each flag's screen drawn in node with this code from the copy kept at that moment (tests/drawall.js), its words printed.
+  if (fl.length && flag('--draw')) fl.forEach((f, i) => {
+    const str = f.moment && b.tools[f.moment]; if (!str) { say('  ' + (i + 1) + '. no copy of the town from that moment to draw.'); return; }
+    const tmp = path.join(os.tmpdir(), 'bottle-flag-' + process.pid + '-' + i + '.json'); fs.writeFileSync(tmp, str);
+    const r = cp.spawnSync(process.execPath, [path.join(__dirname, 'drawall.js'), tmp, JSON.stringify(f.path || { screen: [f.screen, null] }), String(f.min || 600)], { encoding: 'utf8', maxBuffer: 1 << 26 });
+    fs.unlinkSync(tmp); say('  ' + (i + 1) + '. drawn: ' + String(r.stdout || r.stderr || '').trim().slice(0, 1200)); if (r.status !== 0) bad++;
+  });
   // 4. The crash diary, grouped
   const di = h.diary || [];
   say('Problems: ' + (di.length || 'none'));
