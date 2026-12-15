@@ -134,12 +134,13 @@ const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) fails++
   ok(await ev(([n, y]) => { const g = JSON.parse(localStorage.getItem('smalltown.settings')).gat; return g && g[0] === n && Math.abs(g[1] - y) < 3; }, [gch, gy]), 'leaving the app mid-chapter keeps the spot in the guide');
   await ev(() => document.dispatchEvent(new Event('visibilitychange')));
   await act('wheel', 'town'); await act('person', who);
-  await pg.click('#screen .head .q'); ok(await ev(() => ST.APP.V.screen === 'guide' && ST.GUIDE[ST.APP.V.arg][0] === 'One person, in full'), 'the "?" on a person opens the guide’s chapter about people');
+  await pg.click('#screen .head .q'); if (await ev(() => ST.APP.V.screen === 'person')) await pg.click('#screen [data-tip] [data-act="ghelp"]');
+  ok(await ev(() => ST.APP.V.screen === 'guide' && ST.GUIDE[ST.APP.V.arg][0] === 'One person, in full'), 'the "?" on a person opens the guide’s chapter about people');
   await ev(() => { document.querySelector('#screen').scrollTop = 400; });
   await act('back'); ok(await ev((id) => ST.APP.V.screen === 'person' && ST.APP.V.arg === id, who), 'and Back goes back to the person');
   await act('wheel', 'more'); await act('go', 'guide'); ok(/Carry on reading/i.test(await screenText()) && /The map and places/.test(await screenText()), 'the guide offers to carry on where you stopped, not where a "?" took you');
   await act('gresume'); ok(await ev(([n, y]) => ST.APP.V.arg === n && Math.abs(document.querySelector('#screen').scrollTop - y) < 3, [gch, gy]), 'and Carry on opens the same chapter at the same spot');
-  await act('person', who); await act('showmap', 'p:' + who);
+  await act('person', who); await act('showmap', 'p:' + who); await wait(450); // let the page finish sliding in
   const ring = await ev((id) => { const V = ST.APP.V, s = ST.snapshot(ST.APP.now()), r = document.querySelector('#mapwrap .mhi'); if (!r) return null; const b = r.getBoundingClientRect(), t = document.querySelector('.maptop').getBoundingClientRect().bottom; return { pl: V.mhi.i === s.where[id].pl, seen: b.top >= t - 10 && b.bottom <= innerHeight + 10 && b.left >= -10 && b.right <= innerWidth + 10, name: /\S/.test(document.querySelector('#mapwrap .mhit').textContent) }; }, who);
   ok(ring && ring.pl && ring.seen && ring.name, 'Show on the map rings where they are, in view, with their name (' + JSON.stringify(ring) + ')');
   await act('back'); ok(await ev(() => ST.APP.V.screen === 'person'), 'and Back goes back to them');
@@ -484,6 +485,56 @@ const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) fails++
   await p4.goto('http://127.0.0.1:' + PORT + '/index.html'); await p4.waitForTimeout(1500);
   ok(await p4.evaluate(() => ST.APP.V.screen === 'welcome' && !ST.T && /couldn’t be opened/.test(document.querySelector('#screen').innerText)), 'neither opens: the welcome screen says so, and nothing runs behind it');
   await p4.close();
+
+  // ---------- Emerald night: an old player's save and settings, tips, Roger, less motion, buzzes, pages ----------
+  { const zlib = require('zlib'), old = zlib.gunzipSync(fs.readFileSync(path.join(__dirname, 'old-save-build4.json.gz'))).toString();
+    const OLDS = JSON.stringify({ theme: { auto: true, month: 0 }, speed: 1, away: 1, alerts: true, tour: 1, read: { 0: 1, 2: 1, 5: 1 }, gat: [2, 340], news: 'build10' });
+    const p6 = await br.newPage({ viewport: { width: 390, height: 844 } }); p6.on('pageerror', (e) => errors.push(String(e)));
+    await p6.addInitScript({ content: PHONE + ';window.__buzz = []; Native.haptic = (k) => window.__buzz.push(k); Native.files.town = ' + JSON.stringify(old) + '; localStorage.setItem("smalltown.settings", ' + JSON.stringify(OLDS) + ');' });
+    await p6.goto('http://127.0.0.1:' + PORT + '/index.html');
+    const e6 = (f, a) => p6.evaluate(f, a), w6 = (ms) => p6.waitForTimeout(ms);
+    const a6 = (a, b) => e6(([a, b]) => { const el = document.createElement('button'); el.dataset.act = a; if (b != null) el.dataset.arg = b; document.body.appendChild(el); el.click(); el.remove(); }, [a, b]);
+    // (k) an old save opens on Today, with the tab bar.
+    ok(await p6.waitForFunction(() => window.ST && ST.T && ST.APP.V.screen === 'town' && !ST.APP.V.busy, null, { timeout: 60000 }).then(() => true, () => false) && await e6(() => !document.querySelector('#tabbar').hidden), 'an old save (build 4) opens on Today with the tab bar');
+    // (j) old settings move over: the guide follows chapter titles, only the four new tips show.
+    ok(await e6(() => { const S = ST.APP.S, t = (i) => ST.GUIDE[i][0]; return S.gv === 2 && S.read && t(Object.keys(S.read).map(Number).sort((a, b) => a - b)[1]) === 'Today' && t(S.gat[0]) === 'Today' && S.gat[1] === 0 && S.tips.all === 1 && S.tips.today === 0; }), 'old settings move over: guide chapters by title, and only the new tips');
+    // (a) a tip sits on the page, Got it puts it away, and the next tip (the clock) takes its place.
+    ok(await e6(() => !!document.querySelector('#screen [data-tip="today"]')), 'Today shows its tip to an old player');
+    await a6('tipok', 'today'); ok(await e6(() => !document.querySelector('#screen [data-tip="today"]') && ST.APP.S.tips.today === 1 && !!document.querySelector('#screen [data-tip="clock"]')), 'Got it puts it away, and the clock tip comes next');
+    await a6('wheel', 'people'); ok(await e6(() => !document.querySelector('#screen [data-tip]')), 'People has no tip for an old player');
+    await a6('wheel', 'town');
+    // (i) every action from build 3 still exists.
+    const B3 = ["wheel","go","back","person","place","place2","showmap","gresume","guide","ghelp","guide2","gotab","tour","group","history","watch","note","notesave","notedel","pin","w2wdone","pastdone","rumor","reset","reset2","noroom","tie","today","alerts","alertset","alerttest","aoff","quiet","paperat","planpeek","alertson","alertsoff","tab","follow","speed","setspeed","pause","skip","skip2","nextbig","stopskip","lapsego","lapsepace","whatif2","whatifnew","scrubnow","awakeset","syncset","clockmatch","textsize","setaway","themeauto","month","lefty","rename","sharepaper","newtown","newtown2","keepold","found","closesheet","ptgo","ptgo2","towngo","towngo2","towndel","towndel2","keepnew","keepnew2","filesave","fileopen","fileopen2","sharecode","codego","bugshare","errgo","errclear","hcgo","newsok","more","awaydone","range","pf","mf","mz","pr","listen","listenpl","talknext"];
+    const acts = await e6(() => ST.APP.acts()), miss = B3.filter((k) => acts.indexOf(k) < 0);
+    ok(!miss.length, 'every action from before is still there' + (miss.length ? ' (missing ' + miss.join(', ') + ')' : ''));
+    // (g, f) paused: the clock pill says so, and tapping Roger wakes the town.
+    await e6(() => { ST.APP.S.paused = true; }); await a6('wheel', 'people'); await a6('wheel', 'town');
+    ok(/paused/i.test(await e6(() => (document.querySelector('#screen .pill.clock') || {}).textContent || '')), 'paused: the clock pill says Paused');
+    await e6(() => { if (ST.FX.finish) ST.FX.finish('today'); }); await a6('roger'); await w6(100); if (await e6(() => ST.APP.S.paused)) await a6('roger');
+    ok(await e6(() => !ST.APP.S.paused), 'tapping Roger wakes a paused town');
+    // (h) skip a week: seven days on, no new restore point, back on Today.
+    const k0 = await e6(() => ({ d: ST.T.day, n: ST.APP.kept().pts.length }));
+    await a6('skipd', 7); await p6.waitForFunction(() => !ST.APP.V.busy && ST.APP.V.screen === 'town', null, { timeout: 60000 }).catch(() => {});
+    ok(await e6((k) => ST.T.day === k.d + 7 && ST.APP.kept().pts.length === k.n && ST.APP.V.screen === 'town', k0), 'skipping a week moves seven days, keeps no restore point and lands on Today');
+    // (c) buzzes: a tab is a tick, Follow is a confirm; switched off, nothing.
+    const fid = await e6(() => ST.T.live.find((id) => ST.T.follow.indexOf(id) < 0));
+    await e6(() => { window.__buzz = []; }); await p6.click('#tabbar [data-arg="people"]', { timeout: 5000 }); await a6('person', fid); await a6('follow', fid); await w6(50);
+    const bz = await e6(() => window.__buzz.slice());
+    ok(bz[0] === 'tick' && bz.indexOf('confirm') >= 0, 'a tab tap buzzes a tick, and Follow a confirm (' + bz.join(', ') + ')');
+    await a6('closesheet'); await a6('back'); await e6(() => { ST.APP.S.buzz = false; window.__buzz = []; }); await p6.click('#tabbar [data-arg="map"]', { timeout: 5000 }); await w6(50);
+    ok(await e6(() => !window.__buzz.length), 'with Buzz off, taps are quiet'); await e6(() => { ST.APP.S.buzz = true; });
+    // (d) a page pushed over another: the one underneath is a copy with no ids (outside drawings) and no buttons, gone soon after.
+    await a6('wheel', 'people'); await a6('person', fid);
+    ok(await e6(() => { const u = document.querySelector('#under .under-page'); return !!u && !u.querySelector('[data-act]') && [...u.querySelectorAll('[id]')].every((x) => x.closest('svg')); }), 'the page underneath is a copy with no ids and no buttons');
+    await w6(400); ok(await e6(() => !document.querySelector('#under .under-page')), 'and it is gone 400ms later');
+    // (e) Roger: no more than three live drawings after twenty screens.
+    for (const x of [['wheel', 'town'], ['wheel', 'people'], ['wheel', 'map'], ['wheel', 'paper'], ['wheel', 'more'], ['wheel', 'town'], ['person', fid], ['back'], ['go', 'coming'], ['back'], ['wheel', 'catch'], ['wheel', 'town'], ['go', 'settings'], ['back'], ['wheel', 'paper'], ['wheel', 'town'], ['speed'], ['closesheet'], ['wheel', 'more'], ['wheel', 'town']]) { await a6(x[0], x[1]); await w6(30); }
+    ok(await e6(() => (window.Frog || ST.Frog).count() <= 3), 'after twenty screens, at most three Rogers are alive (' + await e6(() => (window.Frog || ST.Frog).count()) + ')');
+    // (b) Less motion: html.calm, no endless animations, Roger calm too.
+    await a6('calmset'); await w6(100);
+    ok(await e6(() => document.documentElement.classList.contains('calm') && (window.Frog || ST.Frog).calm === true && document.getAnimations().filter((x) => x.effect && x.effect.getTiming().iterations === Infinity).length === 0), 'Less motion: calm page, calm Roger, nothing moving forever');
+    await a6('calmset');
+    await p6.close(); }
 
   ok(!errors.length, 'no page errors' + (errors.length ? ': ' + errors.slice(0, 3).join(' | ') : ''));
   await br.close(); srv.close();

@@ -924,7 +924,6 @@ mark { background: rgba(231, 196, 127, .22); color: var(--ink); border-radius: 3
 /* ---- a screen ---- */
 #screen { position: absolute; inset: 0; z-index: 1; padding: calc(var(--safe-t) + 12px) var(--side) 32px; display: flex; flex-direction: column; gap: 12px; }
 #screen.hastabs { padding-bottom: calc(var(--tabbar) + var(--safe-b) + 32px); }
-#screen.haswheel { padding-bottom: 236px; }
 #screen > * { flex-shrink: 0; position: relative; animation: rise var(--dur-2) var(--ease-out) both; }
 #screen.still > * { animation: none; }
 #screen > .card, #screen > .list, #screen > .chips { max-width: 600px; width: 100%; align-self: center; }
@@ -1126,6 +1125,7 @@ button.kv { width: 100%; } button.kv > span:first-child::after { content: " ›"
 .mapwrap { position: absolute !important; inset: 0; overflow: auto; scrollbar-width: none; background: var(--bg); animation: none !important; }
 .mapwrap::-webkit-scrollbar { display: none; }
 .mapwrap svg { display: block; }
+.mapwrap svg { margin-top: 200px; } /* app.js MAPTOP: room so the top streets can sit below the map's header */
 .mapwrap svg.zoomed { margin: 150px 0 110px; }
 #screen:not(.s-map), #sheet .sbody, .maptop, .toast { zoom: var(--tz, 1); }
 .mapwrap text { font: 600 8px var(--f-ui); fill: #c9d8cd; pointer-events: none; }
@@ -1139,7 +1139,6 @@ button.kv { width: 100%; } button.kv > span:first-child::after { content: " ›"
 .maptop > * { pointer-events: auto; }
 .maplegend { position: absolute !important; left: var(--side); bottom: calc(var(--tabbar) + var(--safe-b) + 16px); width: 150px; display: flex; flex-direction: column; gap: 6px; font: 400 13px/18px var(--f-ui); color: var(--ink-2);
   z-index: 2; pointer-events: none; padding: 10px var(--s-3); border-radius: var(--r-md); background: rgba(8, 19, 14, .92); box-shadow: inset 0 0 0 1px var(--edge-hi); }
-#screen.haswheel .maplegend { bottom: 28px; }
 .maplegend span { display: flex; align-items: center; gap: var(--s-2); } .maplegend i { width: 8px; height: 8px; border-radius: 4px; flex-shrink: 0; }
 
 /* ---- forms ---- */
@@ -1188,22 +1187,34 @@ button.kv { width: 100%; } button.kv > span:first-child::after { content: " ›"
 .scrub { display: flex; align-items: center; gap: 10px; padding: 6px var(--s-3); border-radius: var(--r-full); font: 600 14px/20px var(--f-ui); color: var(--ink-2); background: rgba(8, 19, 14, .92); box-shadow: inset 0 0 0 1px var(--edge-hi); }
 .scrub input { flex: 1; accent-color: var(--frog); min-width: 0; } .scrub span { min-width: 56px; font-variant-numeric: tabular-nums; } .scrub .pill { height: 32px; }
 
-/* ---- the thumb wheel: kept only until the tab bar replaces it (stage 1C) ---- */
-#wheel { position: fixed; right: 0; bottom: 0; width: 250px; height: 250px; overflow: hidden; pointer-events: none; z-index: 5; touch-action: none; }
-body.lefty #wheel { right: auto; left: 0; transform: scaleX(-1); }
-body.lefty #wheel svg { transform: scaleX(-1); }
-#wheel > * { pointer-events: auto; }
-.wdisc { position: absolute; left: 34px; top: 34px; width: 360px; height: 360px; border-radius: 180px; background: #08130e; box-shadow: inset 0 0 0 1px var(--edge-hi), 0 -20px 60px -20px rgba(0, 0, 0, .8); }
-.wdash { position: absolute; left: 134px; top: 134px; width: 160px; height: 160px; border-radius: 80px; border: 1px dashed var(--edge-hi); pointer-events: none !important; }
-.wb { position: absolute; width: 46px; height: 46px; border-radius: 23px; color: var(--ink-3); background: var(--bg); box-shadow: inset 0 0 0 1px var(--edge-hi); display: grid; place-items: center; }
-.wb.on { color: var(--frog); background: rgba(146, 218, 110, .14); box-shadow: inset 0 0 0 1px rgba(146, 218, 110, .4); }
-.wc { position: absolute; left: 182px; top: 182px; width: 64px; height: 64px; border-radius: 32px; color: var(--on-frog); background: linear-gradient(180deg, #a6e683, var(--frog-2)); box-shadow: 0 0 0 7px rgba(146, 218, 110, .14); display: grid; place-items: center; }
-.wc.on { box-shadow: 0 0 0 7px rgba(146, 218, 110, .14), 0 0 28px var(--frog-glow); }
-.wb { animation: pop .25s var(--ease-out) both; }
-.wc .badge { position: absolute; left: -4px; top: -4px; min-width: 22px; height: 22px; padding: 0 6px; border-radius: 11px; background: var(--gold); color: #1d1606; font: 700 12px/22px var(--f-ui); text-align: center; }
-body.lefty .wc.on { box-shadow: 0 0 0 7px rgba(146, 218, 110, .14), 0 0 28px var(--frog-glow); }
-.wb { animation: pop .25s var(--ease-out) both; }
-.wc .badge { transform: scaleX(-1); }
+/* ---- the tab bar (#tabbar .tb): Today's count of news while you were away, a gold dot after a follow ---- */
+#tabbar .tb { min-width: 0; }
+#tabbar .badge { position: absolute; top: 4px; left: calc(50% + 8px); right: auto; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; background: var(--gold); color: #1d1606; font: 700 11px/18px var(--f-ui); text-align: center; box-shadow: 0 0 0 2px #050b08; z-index: 2; }
+
+/* ---- pages (E54): the page underneath stays put, dimmed, while a solid new page slides over it ---- */
+#under { position: absolute; inset: 0; z-index: 0; pointer-events: none; overflow: hidden; }
+#under.over { z-index: 3; }
+#under .under-page { position: absolute; left: 0; right: 0; min-height: 100%; padding: calc(var(--safe-t) + 12px) var(--side) 32px; display: flex; flex-direction: column; gap: 12px; }
+#under .under-page > * { animation: none !important; }
+#under.below::after { content: ""; position: absolute; inset: 0; background: rgba(0, 6, 3, .5); animation: fadeOnly var(--dur-3) var(--ease-out) both; }
+#under.over .under-page { background: var(--bg); animation: pgOut var(--dur-2) var(--ease-in) both; }
+#screen.pg-in { background: var(--bg); animation: pgSlide var(--dur-3) var(--ease-out) both; }
+@keyframes pgSlide { from { transform: translateX(24px); opacity: .5; } to { transform: none; opacity: 1; } }
+#screen.pg-in > *, #screen.pg-back > *, #screen.tab-in > * { animation: none; }
+#screen.tab-in { animation: tabIn var(--dur-2) var(--ease-out) both; }
+.calm #screen.pg-in, .calm #screen.tab-in, .calm #under.over .under-page { animation: fadeOnly var(--dur-1) linear both !important; }
+.calm #under.over .under-page { animation-name: fadeOut !important; }
+
+/* ---- rolling digits (E44): the old digit rolls up and out, the new one rolls in; the text stays the plain value ---- */
+.rd { position: relative; display: inline-block; overflow: hidden; vertical-align: bottom; animation: rdIn var(--dur-3) var(--ease-out) both; }
+.rd::before { content: attr(data-was); position: absolute; left: 0; top: -100%; }
+@keyframes rdIn { from { transform: translateY(100%); } to { transform: none; } }
+.calm .rd { animation: none; } .calm .rd::before { display: none; }
+
+/* ---- Roger's bubble: a soft glow once the line is said (E18) ---- */
+.frogline .bub { transition: box-shadow var(--dur-3) var(--ease-out); }
+.frogline .bub.ready { box-shadow: 0 16px 30px -18px rgba(0, 0, 0, .9), 0 0 0 1px rgba(146, 218, 110, .35), 0 0 22px -6px rgba(146, 218, 110, .45); }
+.hats .hat { position: absolute; top: -40px; width: 26px; height: 26px; }
 
 /* ---- sheets (#sheet) and the toast ---- */
 #sheet { position: fixed; inset: 0; z-index: 60; }
@@ -1220,12 +1231,18 @@ body.lefty .wc.on { box-shadow: 0 0 0 7px rgba(146, 218, 110, .14), 0 0 28px var
 .grab { align-self: center; width: 40px; height: 4px; border-radius: 2px; background: rgba(200, 240, 215, .25); }
 .stop { position: relative; display: flex; justify-content: center; min-height: 34px; margin: 0 calc(var(--side) * -1) -6px; padding: 12px var(--side) 0; touch-action: none; cursor: grab; }
 .sx { position: absolute; right: 12px; top: 8px; width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; color: var(--ink-2); background: rgba(160, 230, 190, .07); box-shadow: inset 0 0 0 1px var(--edge); }
-/* at the top while the wheel holds the bottom corner (stage 1C moves it above the tab bar) */
-#toast.toast { position: fixed; left: 0; right: 0; top: calc(var(--safe-t) + 12px); bottom: auto; z-index: 80; width: auto; max-width: 440px; margin: 0 auto; pointer-events: none;
-  padding: var(--s-3) var(--s-4); font: 600 15px/21px var(--f-ui); color: var(--ink); opacity: 1; transform: none;
+/* the toast sits at the bottom, above the tab bar, with Roger beside it (#toastfrog has the same width and place) */
+#toast.toast, #toastfrog { position: fixed; left: 0; right: 0; bottom: calc(var(--tabbar) + var(--safe-b) + 12px); top: auto; z-index: 80; width: auto; max-width: 440px; margin: 0 auto; pointer-events: none; }
+#toast.toast { min-height: 60px; padding: var(--s-3) var(--s-4) var(--s-3) 72px; font: 600 15px/21px var(--f-ui); color: var(--ink); opacity: 1; transform: none; display: flex; align-items: center;
   animation: toastIn var(--dur-4) var(--ease-spring-soft) both; }
-@media (max-width: 472px) { #toast.toast { left: var(--s-4); right: var(--s-4); } }
-@keyframes toastIn { from { transform: translateY(-16px); opacity: 0; } to { transform: none; opacity: 1; } }
+#toast.toast[hidden] { display: none; }
+#toastfrog { z-index: 81; height: 60px; display: flex; align-items: flex-end; padding-left: 14px; overflow: visible; }
+#toastfrog[hidden] { display: none; }
+body:has(#tabbar[hidden]) #toast.toast, body:has(#tabbar[hidden]) #toastfrog { bottom: calc(var(--safe-b) + 24px); }
+body.lefty #toast.toast { padding: var(--s-3) 72px var(--s-3) var(--s-4); }
+body.lefty #toastfrog { justify-content: flex-end; padding: 0 14px 0 0; }
+@media (max-width: 472px) { #toast.toast, #toastfrog { left: var(--s-4); right: var(--s-4); } }
+@keyframes toastIn { from { transform: translateY(16px); opacity: 0; } to { transform: none; opacity: 1; } }
 
 /* ---- tips (E11): a small card under the title, never over the screen ---- */
 .card.tip { flex-direction: row; align-items: flex-end; gap: var(--s-3); padding: var(--s-3) var(--s-4) var(--s-3) var(--s-2); background: linear-gradient(180deg, rgba(30, 78, 55, .5), rgba(12, 32, 23, .7)); }

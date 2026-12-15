@@ -43,12 +43,12 @@
   const lim = UI.lim = (A, base) => base + (A.V.more || 0);
   const moreBtn = UI.moreBtn = (A, total, base, noun) => { const left = total - lim(A, base); return left > 0 ? btn('more', null, 'wide', 'Show ' + Math.min(80, left) + ' more' + (noun ? ' ' + noun : '')) : ''; };
   // The "?" in a screen's header opens the guide's chapter about that screen. Chapters are found by title.
-  const HELP = { town: 'The Town screen', weather: 'The Town screen', coming: 'The Town screen', catch: 'Catching up', people: 'People', person: 'One person, in full', event: 'Why things happen',
+  const HELP = { town: 'Today', weather: 'Today', coming: 'Today', catch: 'Catching up', people: 'People', person: 'One person, in full', event: 'Why things happen',
     talk: 'Listening in', rumor: 'Listening in', diary: 'Diaries', map: 'The map and places', place: 'The map and places', hh: 'The map and places', history: 'The map and places', biz: 'Money',
     case: 'Crime and justice', group: 'Circles and clubs', groups: 'Circles and clubs', legends: 'Legends and traditions', milford: 'The town next door', paper: 'The paper and the archive',
     year: 'The paper and the archive', search: 'The paper and the archive', families: 'The paper and the archive', family: 'The paper and the archive', records: 'The paper and the archive',
-    recap: 'The paper and the archive', secrets: 'The paper and the archive', threads: 'The paper and the archive', more: 'Getting around', time: 'Time', lapse: 'Time', whatif: 'Time',
-    notify: 'Alerts', settings: 'Settings and resetting', notes: 'One person, in full' };
+    recap: 'The paper and the archive', secrets: 'Secrets and bad blood', badblood: 'Secrets and bad blood', threads: 'The paper and the archive', more: 'Getting around', time: 'Time', lapse: 'Time', whatif: 'Time',
+    skipping: 'Time', deck: 'Meet the town', hello: 'Meet the town', notify: 'Alerts', settings: 'Settings and resetting', notes: 'Today' };
   const PLHELP = { hall: 'Politics', police: 'Crime and justice', school: 'School and growing up', cemetery: 'Health and old age' };
   UI.helpFor = (A) => {
     const V = A.V, l = V.screen === 'place' && ST.T ? ST.T.L[+V.arg] : null;
@@ -505,17 +505,17 @@
       + tile('go', 'legends', 'flag', 'Legends', 'What people say') + tile('go', 'guide', 'paper', 'Guide', 'How to use all of it') + tile('go', 'milford', 'map', T.N ? T.N.name : 'Next door', T.N && !T.N.plant ? 'The plant is closed' : 'The town next door') + '</div>';
     return h;
   };
-  UI.records = (A) => head('More · records', 'Town records', null, true) + '<div class="card">' + ST.records().map((r) => (r[2] >= 0 ? '<div class="kv"><span>' + r[0] + '</span><b>' + btn('person', r[2], 'nm', esc(r[1])) + '</b></div>' : kv(r[0], esc(r[1])))).join('') + '</div>';
+  UI.records = (A) => head('Town · records', 'Town records', null, true) + '<div class="card">' + ST.records().map((r) => (r[2] >= 0 ? '<div class="kv"><span>' + r[0] + '</span><b>' + btn('person', r[2], 'nm', esc(r[1])) + '</b></div>' : kv(r[0], esc(r[1])))).join('') + '</div>';
   UI.biz = (A) => {
     const T = ST.T, all = T.L.filter((l) => l.biz && !l.biz.pub), open = all.filter((l) => !l.biz.closed), shut = all.filter((l) => l.biz.closed);
     const row = (l) => btn('place', l.i, 'prow', '<span class="av" style="' + (l.biz.closed ? 'opacity:.5' : 'border-color:var(--acc);color:var(--acctext)') + '">' + svg('work', 18) + '</span><span class="pb"><span class="pn">' + esc(ST.plName(l)) + '</span><span class="sub1">' + ST.plKind(l) + ' · ' + (l.own >= 0 ? esc(ST.full(P(l.own))) : l.biz.closed ? 'closed ' + ST.year(l.biz.closed) : 'outside owners') + '</span></span><span class="pr">' + (l.biz.closed ? '' : l.k === 'mill' ? Math.round(l.biz.ord) + '%' : l.biz.cash < 0 ? '<span style="color:var(--trouble)">in the red</span>' : l.biz.red >= 3 ? '<span style="color:var(--work)">losing money</span>' : l.biz.staff.length + ' staff') + '</span>');
-    return head('More · businesses', 'Who’s open', null, true) + '<div class="list">' + open.map(row).join('') + '</div>' + (shut.length ? shead('Closed') + '<div class="list">' + shut.map(row).join('') + '</div>' : '');
+    return head('Town · businesses', 'Who’s open', null, true) + '<div class="list">' + open.map(row).join('') + '</div>' + (shut.length ? shead('Closed') + '<div class="list">' + shut.map(row).join('') + '</div>' : '');
   };
   UI.families = (A) => {
     const T = ST.T, fam = {};
     T.P.forEach((p) => { const f = fam[p.bn] = fam[p.bn] || { n: 0, all: 0, first: 99999 }; f.all++; if (here(p)) f.n++; f.first = Math.min(f.first, ST.year(p.arr)); });
     const names = Object.keys(fam).filter((k) => fam[k].all > 1).sort((a, b) => fam[b].n - fam[a].n || fam[b].all - fam[a].all);
-    return head('More · families', 'Every family', null, true) + '<div class="list">' + names.map((k) => btn('family', k, 'prow', '<span class="av">' + esc(k.charAt(0)) + '</span><span class="pb"><span class="pn">The ' + esc(k) + ' family</span><span class="sub1">Here since ' + fam[k].first + ' · ' + fam[k].all + ' on record</span></span><span class="pr">' + (fam[k].n ? fam[k].n + ' in town' : 'none left') + '</span>')).join('') + '</div>';
+    return head('Town · families', 'Every family', null, true) + '<div class="list">' + names.map((k) => btn('family', k, 'prow', '<span class="av">' + esc(k.charAt(0)) + '</span><span class="pb"><span class="pn">The ' + esc(k) + ' family</span><span class="sub1">Here since ' + fam[k].first + ' · ' + fam[k].all + ' on record</span></span><span class="pr">' + (fam[k].n ? fam[k].n + ' in town' : 'none left') + '</span>')).join('') + '</div>';
   };
   // A family across generations: everyone born with the name, their husbands and wives, where they lived, who left, who was named for whom.
   const ordW = ['First', 'Second', 'Third', 'Fourth', 'Fifth', 'Sixth', 'Seventh', 'Eighth', 'Ninth', 'Tenth'];
@@ -545,7 +545,7 @@
   };
   UI.settings = (A) => {
     const S = A.S, T = ST.T, PAL = window.PALETTES;
-    let h = head('More · settings', 'Settings', null, true);
+    let h = head('Town · settings', 'Settings', null, true);
     h += shead('Time');
     h += '<div class="rows" style="display:flex;flex-direction:column;gap:8px">' + A.SPEEDS.map((s) => btn('setspeed', s[0], 'arow' + (S.speed === s[0] && !S.paused ? ' on' : ''), '<span class="pb"><span class="pn">' + s[1] + '</span><span class="sub1">' + s[3] + '</span></span>')).join('') + '</div>';
     h += shead('While the app is closed');
@@ -560,7 +560,7 @@
     h += shead('Colors');
     h += '<div class="arow"><span class="pb"><span class="pn">Change with the month</span><span class="sub1">The same monthly colors as the launcher.</span></span>' + btn('themeauto', null, 'sw' + (S.theme.auto ? ' on' : ''), '<span><i></i></span>', 'Change with the month') + '</div>';
     if (!S.theme.auto) h += '<div class="months">' + PAL.THEMES.map((t, i) => '<button type="button" data-act="month" data-arg="' + (i + 1) + '" style="background:' + t.bg + ';border-color:' + (S.theme.month === i + 1 ? t.acc : t.chipb) + ';color:' + t.acctext + '">' + t.key + '</button>').join('') + '</div>';
-    h += '<div class="arow"><span class="pb"><span class="pn">Wheel on the left</span><span class="sub1">For the left thumb.</span></span>' + btn('lefty', null, 'sw' + (S.left ? ' on' : ''), '<span><i></i></span>', 'Wheel on the left') + '</div>';
+    h += '<div class="arow"><span class="pb"><span class="pn">Left-handed</span><span class="sub1">For the left thumb.</span></span>' + btn('lefty', null, 'sw' + (S.left ? ' on' : ''), '<span><i></i></span>', 'Left-handed') + '</div>';
     h += shead('The town');
     h += '<div class="askrow"><input id="tname" class="inp" value="' + esc(T.name) + '" maxlength="22" aria-label="Town name">' + btn('rename', null, 'pill', 'Rename') + '</div>';
     h += btn('sharepaper', null, 'wide', svg('share', 20) + 'Share this week’s paper');

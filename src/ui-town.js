@@ -18,7 +18,7 @@
     const T = ST.T, now = A.now(), mill = T.L[T.millId], hall = T.L.find((l) => l.k === 'hall'), sch = T.L.find((l) => l.k === 'school'), pol = T.L.find((l) => l.k === 'police');
     const open = T.L.filter((l) => l.biz && !l.biz.pub && !l.biz.closed).length, years = now.day ? ST.ymd(now.day).y - T.founded : 0;
     let h = LOOK.topbar({ eye: T.live.length + ' people · since ' + T.founded, title: T.name, right: btn('go', 'settings', 'rb', icon('gear'), 'Settings') });
-    h += UI.tip(A, 'more', 'Everything about the whole town lives here: money, the council, crime, school. Settings is the gear at the top.', 'right', UI.chapter('Getting around'));
+    h += UI.tip(A, 'town', 'Everything about the whole town lives here: money, the council, crime, school. Settings is the gear at the top.', 'right', UI.chapter('Getting around'));
     // Only you know (E10): the hero, with the faces of who the secrets are about.
     const sec = W.secretList(now), who = [];
     sec.forEach((s) => { if (who.indexOf(s.id) < 0) who.push(s.id); });

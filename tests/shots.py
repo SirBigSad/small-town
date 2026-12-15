@@ -38,17 +38,21 @@ try:
         pg.click('[data-act="found"]'); pg.wait_for_timeout(1500); shot('founding')
         pg.wait_for_function("window.ST && ST.APP && ST.APP.V.screen === 'town'", timeout=120000)
         t0 = time.time(); shot('town', True)
-        # real taps, the way a thumb does it: every button on the wheel, a person from the list, and back
-        for k in ['people', 'map', 'paper', 'more', 'catch', 'town']:
-            pg.tap('#wheel [data-act="wheel"][data-arg="%s"]' % k); pg.wait_for_timeout(350)
+        # real taps, the way a thumb does it: every tab, Catch up from Today, a person from the list, and back
+        for k in ['people', 'map', 'paper', 'more', 'town']:
+            pg.tap('#tabbar [data-act="wheel"][data-arg="%s"]' % k); pg.wait_for_timeout(350)
             got = pg.evaluate("ST.APP.V.screen")
-            if got != k: errors.append('tapping %s on the wheel opened %s' % (k, got))
+            if got != k: errors.append('tapping the %s tab opened %s' % (k, got))
             if 'Something went wrong' in pg.inner_text('#screen'): errors.append('tapping %s: broken screen' % k)
-        pg.tap('#wheel [data-act="wheel"][data-arg="people"]'); pg.wait_for_timeout(350)
+        act('wheel', 'catch'); pg.wait_for_timeout(350)
+        if pg.evaluate("ST.APP.V.screen") != 'catch': errors.append('Catch up did not open')
+        if 'Something went wrong' in pg.inner_text('#screen'): errors.append('Catch up: broken screen')
+        pg.tap('#tabbar [data-act="wheel"][data-arg="people"]') if pg.is_visible('#tabbar') else act('wheel', 'people')
+        pg.wait_for_timeout(350)
         pg.tap('#screen [data-act="person"] >> nth=0'); pg.wait_for_timeout(350)
         if pg.evaluate("ST.APP.V.screen") != 'person': errors.append('tapping a person did not open them')
         shot('tapped-person')
-        pg.tap('#wheel [data-act="wheel"][data-arg="town"]') if pg.is_visible('#wheel') else pg.evaluate(ACT, ['wheel', 'town'])
+        pg.tap('#tabbar [data-act="wheel"][data-arg="town"]') if pg.is_visible('#tabbar') else pg.evaluate(ACT, ['wheel', 'town'])
         pg.wait_for_timeout(300)
         ids = pg.evaluate("""() => { const T = ST.T, now = ST.APP.now(), P = ST.P, live = T.live.map(P);
           const adult = live.filter((p) => ST.age(p, T.day) > 30 && p.sp >= 0 && p.kids.length && Object.keys(p.r).length > 8).sort((a, b) => (b.mem || []).length - (a.mem || []).length)[0];
@@ -133,6 +137,14 @@ try:
                     act('go', 'guide'); act('guide2', i); pg.wait_for_timeout(60)
         print('guide chapters', ng, 'try-it buttons pressed', tried)
         over = pg.evaluate("() => { const out = []; ST.GUIDE.forEach((c, i) => { ST.APP.V.screen = 'guide'; ST.APP.V.arg = i; document.querySelector('[data-act=closesheet]'); }); return out; }")
+        # Emerald night: Today paused, the Time sheet, less motion, a person's three tabs, search
+        pg.evaluate("() => { ST.APP.S.paused = true; }"); act('wheel', 'people'); act('wheel', 'town'); pg.wait_for_timeout(500); shot('today-paused')
+        act('timesheet'); pg.wait_for_timeout(300); shot('time-sheet'); act('closesheet'); pg.evaluate("() => { ST.APP.S.paused = false; }")
+        act('calmset'); act('wheel', 'people'); act('wheel', 'town'); shot('today-calm'); act('calmset')
+        for t in ['now', 'ties', 'mind']:
+            act('person', ids['adult']); act('tab', t); pg.wait_for_timeout(300); shot('person-' + t, True); act('back')
+        act('go', 'search'); pg.wait_for_timeout(200)
+        pg.fill('#sq', 'ward') if pg.is_visible('#sq') else None; pg.wait_for_timeout(500); shot('search-ward'); act('back')
         act('go', 'settings'); shot('settings', True); act('themeauto'); shot('settings-months', True); act('month', '6'); act('lefty'); act('wheel', 'town'); shot('town-june-lefty')
         # time: an hour a minute for a few seconds, then a jump of 3 days as if the app had been closed
         pg.evaluate("() => { ST.APP.S.theme.auto = true; ST.APP.S.left = false; ST.APP.S.speed = 43200; }"); pg.wait_for_timeout(6000); shot('town-fast')

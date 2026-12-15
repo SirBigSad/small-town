@@ -103,7 +103,7 @@ jobs:
           git add -f last-build.log
           git commit -m "Build log for run ${GITHUB_RUN_NUMBER}"
           git push -f origin build-log
-  # The picture test (tests/shots.py) on every push, at two phone sizes, with real taps on the wheel. It runs beside
+  # The picture test (tests/shots.py) on every push, at two phone sizes, with real taps on the tab bar. It runs beside
   # the build, not before it, and a failure here never stops the APK or the release: it shows as a warning on the run,
   # and the pictures are kept with the run (Artifacts: SmallTown-screens) so they can be looked at on the phone.
   screens:

@@ -23,7 +23,11 @@
   // A tip counts as seen when it was put away ("Got it"), or for an older player who had seen the app before (tips.all),
   // unless that tip is one of the new ones they still need (set to 0 by the move-over in app.js).
   UI.tipSeen = (A, key) => { const t = (A && A.S && A.S.tips) || {}; return t[key] === 1 || (!!t.all && t[key] !== 0); };
-  UI.tip = (A, key, text, dir, help) => (!A || !A.S || UI.tipSeen(A, key) || (A.V && (A.V.busy || A.V.screen === 'deck')) ? '' : LOOK.tipCard(key, text, dir, A, help));
+  // A tip put away shows again when Roger's head on the top bar is tapped (V.tipShown).
+  UI.tip = (A, key, text, dir, help) => (!A || !A.S || (UI.tipSeen(A, key) && A.V.tipShown !== key) || (A.V && (A.V.busy || A.V.screen === 'deck')) ? '' : LOOK.tipCard(key, text, dir, A, help));
+  // The tip that belongs to the screen on show, if it has one (Today's is the clock's once Today's own was put away).
+  const TIPS = { town: 'today', people: 'people', person: 'person', map: 'map', paper: 'news', more: 'town' };
+  UI.tipKey = (A) => { const k = TIPS[A.V.screen]; if (k === 'today' && UI.tipSeen(A, 'today') && !UI.tipSeen(A, 'clock')) return 'clock'; return k || null; };
 
   // ---------- the town at night: a still skyline (stage 2 makes it grow) ----------
   // Windows lit or dark come from ST.hash, so the same town always looks the same.
@@ -141,7 +145,9 @@
     const T = ST.T, now = A.now(), V = A.V, c = ST.ymd(now.day), mood = ST.townMood(now), wx = ST.wxNow(now), yr = T.yr || {};
     let h = LOOK.topbar({ eye: greeting(now.hour) + ' in ' + esc(T.name.split(' ')[0]), title: T.name, search: true });
     h += '<div class="clockrow">' + LOOK.clockPill(A) + '</div>';
-    h += UI.tip(A, 'today', 'This is Today. Roger tells you what is going on. Tap him for more.', 'right', UI.chapter('Today', 'The Town screen'));
+    // One tip at a time: Today's own first, then the clock's (E16).
+    h += UI.tip(A, 'today', 'This is Today. Roger tells you what is going on. Tap him for more.', 'right', UI.chapter('Today'))
+      || UI.tip(A, 'clock', 'Tap the clock to speed up time, pause it, or skip ahead.', 'left', UI.chapter('Time'));
     h += UI.rogerStrip(A);
     h += UI.newsCard(A) + UI.pastDoors(A) + UI.whoCard(A);
     h += UI.awayCard(A);

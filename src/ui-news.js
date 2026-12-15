@@ -77,7 +77,7 @@
     W.use(A);
     const now = A.now(), seg = UI.newsSeg(A);
     let h = mast(A, now);
-    h += UI.tip(A, 'paper', 'The Ledger is the town paper. Your people is news about the people you follow. Past years goes back to the start.', 'left', UI.chapter('The paper and the archive'));
+    h += UI.tip(A, 'news', 'The Ledger is the town paper. Your people is news about the people you follow. Past years goes back to the start.', 'left', UI.chapter('The paper and the archive'));
     h += LOOK.seg('nseg', [['ledger', 'The Ledger'], ['yours', 'Your people'], ['past', 'Past years']], seg);
     return h + (seg === 'past' ? past(A, now) : seg === 'yours' ? yours(A, now) : ledger(A, now));
   };

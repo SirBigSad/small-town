@@ -16,6 +16,7 @@ const A = { S: S, V: V, now: now, BUILD: 'test', SPEEDS: [[1, 'Real time', '1×'
   clockLine: (n) => ST.dateStr(n.day) + ' · ' + ST.clock(n.hour, n.min), mapLine: (n) => 'Map · ' + ST.clock(n.hour, n.min),
   buzz: () => {}, firstKey: () => 'test' };
 ST.Faces.seed(T.seed);
+const SEEN = [];
 const BAD = /undefined|NaN|\[object|null(?![-\w])/;
 function draw(name, fn, setup) {
   if (setup) setup();
@@ -23,6 +24,7 @@ function draw(name, fn, setup) {
   try { html = fn(); } catch (e) { fails++; console.log('FAIL', name, 'threw:', e.message, (e.stack || '').split('\n')[1]); return; }
   drawn++;
   const text = String(html).replace(/<[^>]*>/g, ' ');
+  SEEN.push([name, text]);
   if (typeof html !== 'string' || !html.length) { fails++; console.log('FAIL', name, 'drew nothing'); }
   else if (/the frog/i.test(text)) { fails++; console.log('FAIL', name, 'calls Roger "the frog"'); }
   else if (BAD.test(text)) { fails++; console.log('FAIL', name, 'shows:', text.match(new RegExp('.{0,50}' + BAD.source + '.{0,30}'))[0].trim()); }
@@ -543,7 +545,7 @@ if (ST.pack() !== before2 || ST.T !== T) { fails++; console.log('FAIL planning a
   V.q = 'ward'; draw('search ward', () => UI.searchResults(A)); V.q = '';
   // Tips: shown to someone new, never for someone who has seen the app before.
   const tipsWas = S.tips; S.tips = {};
-  [['town', 'today'], ['people', 'people'], ['paper', 'paper'], ['more', 'more']].forEach((x) => { V.screen = x[0]; draw('tip ' + x[1], () => UI[x[0]](A)); has('the ' + x[1] + ' tip', UI[x[0]](A), 'data-tip="' + x[1] + '"'); });
+  [['town', 'today'], ['people', 'people'], ['paper', 'news'], ['more', 'town']].forEach((x) => { V.screen = x[0]; draw('tip ' + x[1], () => UI[x[0]](A)); has('the ' + x[1] + ' tip', UI[x[0]](A), 'data-tip="' + x[1] + '"'); });
   V.screen = null; S.tips = tipsWas;
   // Roger off: no frog anywhere on Today.
   S.roger = false; if (/data-frog=/.test(UI.town(A))) { fails++; console.log('FAIL Roger shows on Today with Roger off'); } draw('today, Roger off', () => UI.town(A)); S.roger = true;
@@ -551,6 +553,40 @@ if (ST.pack() !== before2 || ST.T !== T) { fails++; console.log('FAIL planning a
 }
 draw('guide list', () => UI.guide(A), () => { V.arg = null; });
 ST.GUIDE.forEach((c, i) => draw('guide ' + c[0], () => UI.guide(A), () => { V.arg = i; }));
+// Stage 1C: the whole app on the new names, Roger, and nothing on screen touching the town.
+{
+  const before1 = ST.pack(), W = ST.W, fs = require('fs');
+  W.use(A); W.cache.clear(); V.screen = null;
+  // (g, h) every screen again, with the town's dice made to throw: drawing must never roll them, and the town must not move.
+  const dice = { rnd: ST.rnd, ri: ST.ri, pick: ST.pick, ch: ST.ch }, rolled = [];
+  Object.keys(dice).forEach((k) => { ST[k] = () => { rolled.push(k); throw new Error('drawing rolled ST.' + k); }; });
+  const place = T.L.find((l) => l.biz && !l.biz.closed) || T.L[0], ev = T.E.filter((e) => e.m >= 2).slice(-1)[0] || T.E[T.E.length - 1];
+  const SCREENS = [['town'], ['catch'], ['coming'], ['people'], ['person', adult.id, 'now'], ['person', adult.id, 'ties'], ['person', adult.id, 'mind'], ['person', kid.id, 'now'],
+    ['map'], ['place', place.i], ['paper'], ['more'], ['settings'], ['event', ev.i], ['families'], ['records'], ['threads'], ['secrets'], ['time'], ['notify'], ['news'], ['guide']];
+  SCREENS.forEach((x) => { if (!UI[x[0]]) return; draw('1C ' + x.join(' '), () => UI[x[0]](A), () => { V.screen = x[0]; V.arg = x[1] == null ? null : x[1]; V.tab = x[2] || null; }); });
+  draw('1C time sheet', () => UI.timeSheet(A)); draw('1C sort sheet', () => UI.sortSheet(A));
+  Object.keys(dice).forEach((k) => { ST[k] = dice[k]; });
+  if (rolled.length) { fails++; console.log('FAIL drawing rolled the town dice: ' + rolled.slice(0, 5).join(', ')); }
+  if (ST.pack() !== before1) { fails++; console.log('FAIL drawing the screens changed the town'); }
+  V.screen = null; V.arg = null; V.tab = null;
+  // (k) no old place names: not on any screen drawn above, not in the guide, not in a toast.
+  const OLD = /[Tt]own screen|\bMore,|\b[Ww]heel\b|[Tt]he frog|Catch up button/;
+  SEEN.forEach((x) => { if (OLD.test(x[1])) { fails++; console.log('FAIL ' + x[0] + ' still says: ' + x[1].match(new RegExp('.{0,40}(' + OLD.source + ').{0,30}', 'i'))[0].trim()); } });
+  ST.GUIDE.forEach((c) => { const t = JSON.stringify([c[0]].concat(c.slice(1).map((it) => it[0] === 'g' ? it[1] : it))); if (OLD.test(t)) { fails++; console.log('FAIL the guide chapter ' + c[0] + ' still says ' + t.match(OLD)[0]); } });
+  const appSrc = fs.readFileSync(__dirname + '/../src/app.js', 'utf8');
+  (appSrc.match(/toast\((['`])(?:(?!\1).)*\1/g) || []).forEach((m) => { if (OLD.test(m)) { fails++; console.log('FAIL a toast still says: ' + m); } });
+  // (n) the What's new card shows at most once on Today.
+  const newsWas = S.news; S.news = null; const nc = (UI.town(A).match(/New in this build/g) || []).length; S.news = newsWas;
+  if (ST.NEWS && nc !== 1) { fails++; console.log('FAIL the What\'s new card shows ' + nc + ' times on Today'); }
+  // (o) every "?" opens a real chapter, and the new pages have one.
+  ['town', 'weather', 'coming', 'catch', 'people', 'person', 'event', 'talk', 'rumor', 'diary', 'map', 'place', 'hh', 'history', 'biz', 'case', 'group', 'groups', 'legends', 'milford', 'paper', 'year', 'search',
+    'families', 'family', 'records', 'recap', 'secrets', 'threads', 'more', 'time', 'lapse', 'whatif', 'notify', 'settings', 'notes', 'deck', 'hello', 'badblood', 'skipping'].forEach((k) => {
+    V.screen = k; V.arg = null; if (UI.helpFor(A) == null) { fails++; console.log('FAIL the ? on ' + k + ' has no chapter'); } });
+  V.screen = 'person'; V.tab = 'ties'; if (UI.helpFor(A) == null) { fails++; console.log('FAIL the ? on Between two people has no chapter'); }
+  T.L.forEach((l) => { V.screen = 'place'; V.arg = l.i; if (UI.helpFor(A) == null) { fails++; console.log('FAIL the ? on ' + l.n + ' has no chapter'); } });
+  V.screen = null; V.arg = null; V.tab = null;
+  if (ST.pack() !== before1) { fails++; console.log('FAIL the stage 1C checks changed the town'); }
+}
 console.log(drawn + ' screens drawn.');
 if (fails) { console.log(fails + ' problems'); process.exit(1); }
 console.log('Every screen draws.');

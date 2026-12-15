@@ -112,7 +112,7 @@
   UI.groups = (A) => {
     const T = ST.T, live = (T.G || []).filter((g) => !g.gone), gone = (T.G || []).filter((g) => g.gone);
     const row = (g) => btn('group', g.i, 'prow', '<span class="av">' + svg('people', 18) + '</span><span class="pb"><span class="pn">' + esc(ST.groupName(g)) + '</span><span class="sub1">' + (g.gone ? ST.year(g.since) + ' to ' + ST.year(g.gone) : esc(ST.groupWhen(g))) + '</span></span><span class="pr">' + (g.gone ? '' : g.m.length + ' in it') + '</span>');
-    return head('More · circles', 'Who sits with whom') + (live.length ? '<div class="list">' + live.map(row).join('') + '</div>' : '<div class="note">Nobody has started anything yet. Give it a few months.</div>') + (gone.length ? shead('Stopped meeting') + '<div class="list">' + gone.map(row).join('') + '</div>' : '');
+    return head('Town · circles', 'Who sits with whom') + (live.length ? '<div class="list">' + live.map(row).join('') + '</div>' : '<div class="note">Nobody has started anything yet. Give it a few months.</div>') + (gone.length ? shead('Stopped meeting') + '<div class="list">' + gone.map(row).join('') + '</div>' : '');
   };
   // ---------- a case ----------
   UI.case = (A) => {
@@ -130,7 +130,7 @@
   };
   // ---------- legends ----------
   UI.legends = (A) => {
-    const T = ST.T, now = A.now(); let h = head('More · legends', 'What people say');
+    const T = ST.T, now = A.now(); let h = head('Town · legends', 'What people say');
     const lore = (T.lore || []).filter((l, i, a) => a.findIndex((y) => y.ev === l.ev) === i).map((l) => [l, T.ei[l.ev]]).filter((x) => x[1]).sort((a, b) => a[1].d - b[1].d);
     if (!lore.length) h += '<div class="note">Nothing has been retold often enough yet. Legends take about fifteen years.</div>';
     lore.forEach((x) => { h += btn('event', x[1].i, 'card', '<span class="lbl">' + ST.year(x[1].d) + ' · ' + ['', 'told straight', 'growing in the telling', 'a tall tale now'][x[0].lv] + '</span><span class="ctitle">“' + esc(ST.loreLine(x[0])) + '”</span><span class="ctext"><b>What happened:</b> ' + esc(ST.text(x[1])) + '</span>'); });
@@ -143,7 +143,7 @@
   UI.milford = (A) => {
     const T = ST.T, now = A.now(), N = T.N, R = N.rec;
     const work = T.live.map(P).filter((p) => p.st === 'commute' && p.com.town === N.name), moved = T.P.filter((p) => !p.d && p.aw && ST.jobLine(p).indexOf(N.name) >= 0);
-    let h = head('More · next door', N.name);
+    let h = head('Town · next door', N.name);
     h += '<div class="stats">' + [['People', ST.num(N.pop)], ['The plant', N.plant ? 'Open' : 'Closed'], ['Us vs. them', R.w + '–' + R.l]].map((x) => '<div class="stat"><span class="lbl">' + x[0] + '</span><span class="big" style="font-size:17px">' + x[1] + '</span></div>').join('') + '</div>';
     h += '<div class="card">' + kv('The rivalry', R.st === 0 ? 'Not played yet' : R.st > 0 ? 'We’ve won ' + R.st + ' in a row' : 'They’ve won ' + (-R.st) + ' in a row') + kv('Money spent there instead of here', money(T.leak || 0) + ' a month') + kv('Drive there for work', work.length + (work.length === 1 ? ' person' : ' people')) + kv('Moved there from here', moved.length + (moved.length === 1 ? ' person' : ' people')) + '</div>';
     if (N.news.length) { h += shead('From Milford'); h += '<div class="list">' + N.news.slice().reverse().map((x) => '<div class="erow"><span class="dot"></span><span class="ebody"><span class="etext">' + esc(x[1]) + '</span><span class="emeta">' + x[0] + '</span></span></div>').join('') + '</div>'; }
@@ -290,7 +290,7 @@
   // ---------- everything only you know ----------
   UI.secrets = (A) => {
     const T = ST.T, now = A.now(), s = ST.secrets(now), cap0 = UI.lim(A, 30);
-    let h = head('More · only you know', 'Only you know') + '<p class="hint">Nobody in town can see this page. What is hidden, who else knows, and who it would hurt.</p>';
+    let h = head('Town · only you know', 'Only you know') + '<p class="hint">Nobody in town can see this page. What is hidden, who else knows, and who it would hurt.</p>';
     const total = s.rumors.length + s.loans.length + s.favs.length + s.wills.length + s.cases.length + s.babies.length + s.low.length;
     if (!total) return h + '<div class="note">No secrets right now. That never lasts.</div>';
     if (s.rumors.length) {
@@ -344,7 +344,7 @@
   };
   UI.threads = (A) => {
     const now = A.now(), all = ST.threads(now), w = (ST.T.watch || []).map((k) => ST.thread(k, now)).filter((t) => t);
-    let h = head('More · threads to watch', 'Threads to watch') + '<p class="hint">Stories that are still open. Follow one and it stays on the Town screen until it ends, and after.</p>';
+    let h = head('Town · threads to watch', 'Threads to watch') + '<p class="hint">Stories that are still open. Follow one and it stays on Today until it ends, and after.</p>';
     if (w.length) h += shead('You follow · ' + w.length) + '<div class="card tight">' + w.map((t) => UI.threadRow(A, t, true)).join('') + '</div>';
     if (!all.length) return h + '<div class="note">Nothing is hanging in the air right now. Give it a week.</div>';
     Object.keys(ST.THREADW).forEach((k) => {
@@ -436,14 +436,14 @@
 
   UI.time = (A) => {
     const T = ST.T, fol = (T.follow || []).filter((id) => here(P(id)));
-    let h = head('More · time', 'Moving through time', null, true);
+    let h = head('Town · time', 'Moving through time', null, true);
     h += shead('Skip ahead') + '<div class="seg">' + [1, 5, 10].map((n) => btn('skip', n, '', n === 1 ? '1 year' : n + ' years')).join('') + '</div>';
     h += '<p class="hint">The town runs on as fast as the phone can go, then the archive opens. Everything that happens is real and stays. A restore point is kept first, in Your towns.</p>';
     h += arow('nextbig', null, 'star', 'Skip to the next big thing', fol.length ? 'Runs on until something big happens to someone you follow, then opens it. Three years at most.' : 'Runs on until something big happens in town. Follow someone and it waits for them instead.');
     h += shead('Watch') + arow('go', 'lapse', 'clock', 'Time-lapse', 'Watch the years roll by, one headline at a time.');
     h += arow('go', 'map', 'map', 'Earlier today', 'On the map, drag the slider to see where everyone was this morning.');
     h += shead('Look ahead') + arow('go', 'whatif', 'chart', 'What if?', 'Pick a turning point and see two versions of the next year side by side. Your town doesn’t change.');
-    h += '<p class="hint">Follow someone and the Town screen also shows the almanac: one thing that will happen to them in the week ahead.</p>';
+    h += '<p class="hint">Follow someone and Today also shows the almanac: one thing that will happen to them in the week ahead.</p>';
     h += shead('Clock') + arow('go', 'settings', 'gear', 'Speed and the phone’s clock', 'In Settings.');
     return h;
   };
@@ -493,7 +493,7 @@
     return h;
   };
 
-  // The almanac, on the Town screen: one thing that will happen to someone you follow in the coming week.
+  // The almanac, on Today: one thing that will happen to someone you follow in the coming week.
   UI.almanac = (A) => {
     const f = A.almanac ? A.almanac() : null; if (!f) return '';
     const now = A.now(), e = f.e;
@@ -561,7 +561,7 @@
     }
     h += shead('The morning paper');
     h += '<div class="seg five">' + [['off', 'Off'], [6, '6 am'], [7, '7 am'], [8, '8 am'], [9, '9 am']].map((x) => btn('paperat', x[0], (x[0] === 'off' ? S.paper == null : S.paper === x[0]) ? 'on' : '', x[1])).join('') + '</div>';
-    h += '<p class="hint">One notification a day at that time, with the town’s biggest news since the day before and the weather. Tap it to open the Paper.</p>';
+    h += '<p class="hint">One notification a day at that time, with the town’s biggest news since the day before and the weather. Tap it to open News.</p>';
     h += shead('What alerts are about');
     h += ST.TIME.GROUPS.map((g) => '<div class="arow"><span class="pb"><span class="pn">' + g[1] + '</span><span class="sub1">' + GDESC[g[0]] + '</span></span>' + swa('aoff', g[0], !off[g[0]], g[1]) + '</div>').join('');
     h += shead('Quiet hours');
@@ -605,7 +605,7 @@
   UI.keptAs = (e) => esc(e.name) + ' as it was on ' + ST.dateAt(e.day, e.off);
   UI.towns = (A) => {
     const T = ST.T, k = A.kept();
-    let h = head('More · your towns', 'Your towns');
+    let h = head('Town · your towns', 'Your towns');
     if (!A.canKeep()) h += '<div class="note">This version of the app can’t keep towns on the phone. Install the newest build to use restore points and kept towns.</div>';
     if (T) {
       const code = A.townCode(T);
@@ -675,10 +675,10 @@
     if (e) h += btn('errclear', null, 'wide', 'Forget the last problem');
     return h + '<p class="hint">A bug report is plain text: the build, the town’s name, date, seed and code, the phone, and the last problem. Send it with the phone’s share sheet to whoever looks after the app.</p>';
   };
-  // What's new in this build: a card on the Town screen until it has been read, and a page in Settings.
+  // What's new in this build: a card on Today until it has been read, and a page in Settings.
   const newsList = () => '<div class="list">' + ST.NEWS.items.map((x) => '<div class="erow"><span class="dot"></span><span class="ebody"><span class="etext">' + esc(x) + '</span></span></div>').join('') + '</div>';
   UI.newsCard = (A) => (ST.NEWS && A.S.news !== ST.NEWS.id ? '<div class="card hot"><div class="lbl">New in this build</div><div class="ctitle">' + esc(ST.NEWS.title) + '</div>' + newsList() + btn('newsok', null, 'wide solid', 'Got it') + '</div>' : '');
-  UI.news = (A) => head('More · settings', 'What’s new') + (ST.NEWS ? shead(esc(ST.NEWS.title)) + newsList() : '<p class="hint">Nothing new.</p>') + '<p class="hint">This build: ' + esc(A.BUILD) + '.</p>';
+  UI.news = (A) => head('Town · settings', 'What’s new') + (ST.NEWS ? shead(esc(ST.NEWS.title)) + newsList() : '<p class="hint">Nothing new.</p>') + '<p class="hint">This build: ' + esc(A.BUILD) + '.</p>';
   UI.pastCard = (A) => UI.newsCard(A) + UI.pastDoors(A);
   const towns0 = UI.towns;
   UI.towns = (A) => ins(towns0(A), '<div class="shead"><span class="lbl">Restore points', ST.T ? btn('go', 'health', 'wide', svg('heart', 20) + 'Town health check') : '');
@@ -709,7 +709,7 @@
   };
   UI.noteSheet = (A, p) => {
     const n = noteOf(p);
-    return '<h2>A note on ' + esc(ST.full(p)) + '</h2><p class="ctext">Only you can see it. It stays with the town, and shows on ' + esc(p.fn) + '’s page, under More, Notes and pins, and when you search.</p>'
+    return '<h2>A note on ' + esc(ST.full(p)) + '</h2><p class="ctext">Only you can see it. It stays with the town, and shows on ' + esc(p.fn) + '’s page, on the Town tab under Your notes and pins, and when you search.</p>'
       + '<textarea id="notet" class="inp area" maxlength="400" rows="5" aria-label="Your note" placeholder="Anything you want to remember">' + esc(n ? n.t : '') + '</textarea>'
       + '<div class="two">' + btn('notesave', p.id, 'wide solid', 'Save') + (n ? btn('notedel', p.id, 'wide danger', 'Delete the note') : btn('closesheet', null, 'wide', 'Cancel')) + '</div>';
   };
@@ -717,7 +717,7 @@
   // Small everyday moments (m 1) are forgotten by the town after three weeks (sim3.js), so they can't be pinned.
   // One pinned before this rule keeps its star, so it can be unpinned.
   UI.pinnable = (e) => !!e && (e.m > 1 || !!e.keep || (ST.T.pins || []).indexOf(e.i) >= 0);
-  UI.pinBtn = (A, e, round) => { const on = (ST.T.pins || []).indexOf(e.i) >= 0, label = on ? 'Pinned. Tap to unpin' : 'Pin this to the Town screen'; return round ? btn('pin', e.i, 'rb' + (on ? ' on' : ''), svg('star', 20), label).replace('<button ', '<button aria-pressed="' + on + '" ') : btn('pin', e.i, 'pill' + (on ? ' solid' : ''), on ? 'Pinned' : 'Pin', label); };
+  UI.pinBtn = (A, e, round) => { const on = (ST.T.pins || []).indexOf(e.i) >= 0, label = on ? 'Pinned. Tap to unpin' : 'Pin this to Today'; return round ? btn('pin', e.i, 'rb' + (on ? ' on' : ''), svg('star', 20), label).replace('<button ', '<button aria-pressed="' + on + '" ') : btn('pin', e.i, 'pill' + (on ? ' solid' : ''), on ? 'Pinned' : 'Pin', label); };
   const pinned = (A) => { const T = ST.T, now = A.now(); return (T.pins || []).map((i) => T.ei[i]).filter((e) => e && ST.visible(e, now)); };
   UI.pinCard = (A) => {
     const ps = pinned(A); if (!ps.length) return '';
@@ -725,9 +725,9 @@
   };
   UI.notes = (A) => {
     const T = ST.T, now = A.now(), ns = Object.keys(T.notes || {}).map((id) => P(+id)).filter((p) => p && noteOf(p)).sort((a, b) => noteOf(b).d - noteOf(a).d || a.id - b.id), ps = pinned(A);
-    let h = head('More · notes and pins', 'Your notes and pins') + '<p class="hint">Only you can see these. Write a note from anyone’s page; pin anything that happened from its page.</p>';
+    let h = head('Town · notes and pins', 'Your notes and pins') + '<p class="hint">Only you can see these. Write a note from anyone’s page; pin anything that happened from its page.</p>';
     h += shead('Notes · ' + ns.length) + (ns.length ? '<div class="list">' + ns.slice(0, UI.lim(A, 60)).map((p) => { const t = noteOf(p).t; return prow(p, t.length > 70 ? t.slice(0, 68) + '…' : t); }).join('') + '</div>' + UI.moreBtn(A, ns.length, 60, 'notes') : '<div class="note">No notes yet. Open someone’s page and tap Write a note.</div>');
-    h += shead('Pinned · ' + ps.length) + (ps.length ? '<div class="card tight">' + ps.slice(0, UI.lim(A, 60)).map((e) => '<div class="trow">' + erow(e, now, true) + UI.pinBtn(A, e) + '</div>').join('') + '</div>' + UI.moreBtn(A, ps.length, 60) : '<div class="note">Nothing pinned. Open anything that happened and tap Pin, and it stays on the Town screen.</div>');
+    h += shead('Pinned · ' + ps.length) + (ps.length ? '<div class="card tight">' + ps.slice(0, UI.lim(A, 60)).map((e) => '<div class="trow">' + erow(e, now, true) + UI.pinBtn(A, e) + '</div>').join('') + '</div>' + UI.moreBtn(A, ps.length, 60) : '<div class="note">Nothing pinned. Open anything that happened and tap Pin, and it stays on Today.</div>');
     return h + UI.whoCard(A, true);
   };
 
