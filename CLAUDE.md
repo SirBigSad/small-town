@@ -28,13 +28,13 @@ Script order (see `src/index.html`): palettes, data, sim1, sim2, sim3, sim4, vie
 | `src/sim3.js` | Town: weather, economy, businesses, mill, council, elections, school, `ST.stepDay`, `ST.pack` / `ST.unpack` |
 | `src/sim4.js` | Deeper layers under `ST.X`: skills, health, childhood, wills, circles, debts, promises, spending, prices, town budget, cases and trials, school grades, factions, new streets, legends, Milford |
 | `src/view.js`, `src/view2.js` | Turning the simulation into words: `ST.text`, digest, relationship stories, talk, diaries |
-| `src/words.js` | `ST.W`: display words shared by the new screens (Roger's line `W.rogerLine`, speed words, hero picks, plain names, secrets list; stage 3: family lines, roles, moods, grudges in plain words, a whole life, headlines, what came of it, decades, secrets in groups `W.secretGroups`, bad blood `W.feuds`, the day groups `W.glance`). Cached per town day in `W.cache`, never on `T`. Display only |
+| `src/words.js` | `ST.W`: display words shared by the new screens (Roger's line `W.rogerLine`, speed words, hero picks, plain names, secrets list; stage 3: family lines, roles, moods, grudges in plain words, a whole life, headlines, what came of it, decades, secrets in groups `W.secretGroups`, bad blood `W.feuds`, the day groups `W.glance`; stage 4: Catch up's cards `W.groupNews` and Roger's line over each `W.catchSay`, the biggest thing of a skip `W.skipBig` and Roger's line about it `W.skipSay`). Cached per town day in `W.cache`, never on `T`. Display only |
 | `src/faces.js` | `ST.Faces`: a stable drawn face for every person, seeded by the town |
 | `src/frog.js` | `ST.Frog` (also `window.Frog`): Roger, the mascot. See "Roger" below |
 | `src/look.js` | `ST.LOOK`: the UI kit (icons, faces in rows, top bar, clock pill, segmented controls, chips, tip cards, number rows) and the "?" help head |
-| `src/ui-today.js`, `ui-people.js`, `ui-map.js`, `ui-news.js`, `ui-town.js` | The five tabs (Today, People, Map, News, Town), Catch up, Coming up, the Time sheet, search, the person page, Settings; ui-town also has Only you know (`secrets`), Bad blood (`badblood`) and Town at a glance |
+| `src/ui-today.js`, `ui-people.js`, `ui-map.js`, `ui-news.js`, `ui-town.js` | The five tabs (Today, People, Map, News, Town), Catch up (cards and list), Coming up, the Time sheet, the skipping screen (`UI.skipping`), search, the person page, Settings; ui-town also has Only you know (`secrets`), Bad blood (`badblood`) and Town at a glance |
 | `src/arrive.js` | Arriving and Meet the town: the start and name steps under a night sky, the screen where the past is written (with a skyline built from the real town), the hello card, the deck of cards (`UI.deck`, `UI.deckCard`, `UI.deckEnd`, `UI.jumpSheet`) |
-| `src/fx.js` | `ST.FX`, browser only: buzzes, Roger's live drawings, page slides, typed speech bubbles, rolling digits, the toast's Roger, hats, a face flying to the Today tab, the skyline growing while the past is written, and the deck's card physics (pick up, throw, spring back, Roger leaning) |
+| `src/fx.js` | `ST.FX`, browser only: buzzes, Roger's live drawings, page slides, typed speech bubbles, rolling digits, the toast's Roger, hats, a face flying to the Today tab, the skyline growing while the past is written, the deck's card physics (pick up, throw, spring back, Roger leaning; Catch up's cards use the same), and the skipping screen's date flip and turning sun and moon (`FX.flip`, `FX.skipAt`) |
 | `src/screens.js`, `src/screens2.js` | The deeper pages and cards (`ST.UI.*`): place, event, talk, records, families, threads, time, alerts and so on. screens2 adds the cards and screens for the sim4 layers |
 | `src/screens3.js` | The in-app guide (`ST.GUIDE`, 27 chapters, found by title, not number) |
 | `src/time.js` | `ST.TIME`: running a copy of the town ahead without touching the real one (`peek`), planning alerts, the morning paper and the widget (`plan`), What if?, the almanac, the biggest moment of a stretch |
@@ -57,7 +57,7 @@ The screen ids never changed; only the words on the tab bar did. Code, tests and
 | `paper` | News |
 | `more` | Town |
 
-Catch up (`catch`) is a page pushed over Today. The tab buttons still use the action `wheel` (`data-act="wheel"`), kept so older code and tests work.
+Catch up (`catch`) is a page pushed over Today. Skipping a day or a week (`skipd`) shows the `skipping` screen, then its end card (`V.skipEnd`); `skipsee` opens the biggest thing from Today. The tab buttons still use the action `wheel` (`data-act="wheel"`), kept so older code and tests work.
 
 ## Rules that must hold
 
@@ -100,9 +100,9 @@ SHOTS_SIZE=360x640 SHOTS_PORT=8769 SHOTS_DIR=tests/shots-small python3 tests/sho
 Roger is the frog mascot, a small green frog in a hat. Call him Roger in every word the player sees.
 
 - API (`ST.Frog`, also `window.Frog`): `mount(host, opts)` makes a live drawing, `still(pose, size, opts)` returns a still SVG string (works in node), `count()` is how many live ones exist, `calm` switches off hops, `poses` lists the poses.
-- Live drawings only on Today, the arrival screens (start, name, writing, hello), the deck's strip, the deck's end card and the toast. Everywhere else use `Frog.still`.
+- Live drawings only on Today, the arrival screens (start, name, writing, hello), the deck's strip, the deck's end card, Catch up's strip, the skipping screen and the toast. Everywhere else use `Frog.still`.
 - Mount only through `ST.FX` (fx.js): it mounts on `[data-frog]` hosts after each draw and sweeps dead ones. No more than 3 alive at once (`tests/app.js` checks).
-- His lines come from `W.rogerLine` (words.js) and are about what really happened. Never build a line from secrets.
+- His lines come from `W.rogerLine`, `W.deckSay`, `W.catchSay` and `W.skipSay` (words.js) and are about what really happened. Never build a line from secrets.
 - With `S.roger === false` his line shows as plain text in a card and no frog is drawn anywhere.
 
 ## Android notes
@@ -119,7 +119,8 @@ Roger is the frog mascot, a small green frog in a hat. Call him Roger in every w
 - Builds 4 to 10: deeper lives and a deeper town (see the git history and earlier ids in `news.js`).
 - Emerald night, stage 1: the new look, the five tabs, Roger on Today, tips that don't block, buzzes, the Time sheet with skip a day or a week, the rewritten guide (27 chapters). Its What's new id is `emerald1`.
 - Emerald night, stage 2: the start screen and name step under a night sky, the town building itself while its past is written (rolling year, a buzz per decade), the hello card, and Meet the town: a deck of cards for every person, home by home, or the 12 who matter most first, with swipes, follow by swiping up, sealed secrets, goals at 25, 50 and 100, a Jump sheet, and a quiet "Meet the town" row on Today and People (E4). Deck progress is kept per town in `S.decks[A.firstKey()]` (four towns at most). New towns land on the hello card (`found` from the name step and `codego`); Rewind, a different past, kept towns and files land on Today. What's new id `emerald2`.
-- Emerald night, stage 3: family line and role tags under every name, moods that fit the life, grudges in plain words with names you can tap, a whole life on the Story tab, story pages with who it touches and what came of it, real headlines, decade chapters in Past years, homes ordered by what is going on, Only you know in chips with the favorite children folded and every secret sealed until tapped (its words are not in the page until `unseal` sets `V.open[key]`), the Bad blood page, and Town at a glance (tap a group: People with `pf = 'g:<group>'`). New actions `unseal`, `schip`, `glance`. What's new id `emerald3`. Stage 4 (Catch up as cards, skipping ahead you can feel) is planned, not built.
+- Emerald night, stage 3: family line and role tags under every name, moods that fit the life, grudges in plain words with names you can tap, a whole life on the Story tab, story pages with who it touches and what came of it, real headlines, decade chapters in Past years, homes ordered by what is going on, Only you know in chips with the favorite children folded and every secret sealed until tapped (its words are not in the page until `unseal` sets `V.open[key]`), the Bad blood page, and Town at a glance (tap a group: People with `pf = 'g:<group>'`). New actions `unseal`, `schip`, `glance`. What's new id `emerald3`.
+- Emerald night, stage 4: Catch up as a stack of cards ("Since you left (n)" after time away, your people first, births, deaths, weddings, comings and goings, police news and the little things each grouped into one card, Roger reacting to each, an "All caught up" finish line that also does what Done does on Today; "See as a list" kept in `S.clist`; action `ccard`). Skipping a day or a week (`skipd`): the date flips, a sun and moon turn and Roger sleeps, paced at about two seconds a day (a week in about three); then Roger wakes and names the biggest thing (`W.skipBig`), with See what happened (`skipsee`), Catch up on the rest and Back to Today. Skipping years and Until something big keep their old screen and endings. What's new id `emerald4`. Buzzes and the look on a real phone are still untested.
 
 ## Ideas the owner kept for later
 

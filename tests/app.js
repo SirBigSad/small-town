@@ -420,7 +420,7 @@ const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) fails++
   const sd = await ev(() => ST.T.day);
   await act('skip2', '1');
   await pg.waitForFunction(() => !ST.APP.V.busy && ST.APP.V.screen === 'paper', null, { timeout: 120000 });
-  ok(await ev((d) => ST.T.day >= d + 365 && ST.APP.V.pr === 'all' && ST.APP.V.away && JSON.parse(Native.files.town).day === ST.T.day, sd), 'Skip a year runs the town on a year, saves it and opens the archive');
+  ok(await ev((d) => ST.T.day >= d + 365 && ST.APP.V.pr === 'all' && ST.APP.V.away && JSON.parse(Native.files.town).day === ST.T.day && /Here is the archive/.test(document.querySelector('#toast').textContent), sd), 'Skip a year runs the town on a year, saves it and opens the archive, with its toast');
   // Skip to the next big thing for someone you follow, and Stop here.
   await act('nextbig');
   await pg.waitForFunction(() => !ST.APP.V.busy, null, { timeout: 120000 });
@@ -670,8 +670,27 @@ const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) fails++
     ok(await e6(() => !ST.APP.S.paused), 'tapping Roger wakes a paused town');
     // (h) skip a week: seven days on, no new restore point, back on Today.
     const k0 = await e6(() => ({ d: ST.T.day, n: ST.APP.kept().pts.length }));
-    await a6('skipd', 7); await p6.waitForFunction(() => !ST.APP.V.busy && ST.APP.V.screen === 'town', null, { timeout: 60000 }).catch(() => {});
-    ok(await e6((k) => ST.T.day === k.d + 7 && ST.APP.kept().pts.length === k.n && ST.APP.V.screen === 'town', k0), 'skipping a week moves seven days, keeps no restore point and lands on Today');
+    // Stage 4B (E40): the skipping screen. The date flips and the sun and moon turn while Roger sleeps; then he wakes on
+    // the end card, which names the biggest thing (see the stage 4B checks in tests/screens.js), and See what happened opens it.
+    const eid0 = await e6(() => ST.T.eid - 1);
+    await a6('skipd', 7); await w6(300);
+    ok(await e6(() => ST.APP.V.busy && ST.APP.V.screen === 'skipping' && !!document.querySelector('#screen #sdial') && !!document.querySelector('#screen [data-frog="skip"][data-pose="sleep"]')), 'skipping a week shows the skipping screen, with Roger asleep');
+    const ang0 = await e6(() => document.querySelector('#sdial').style.transform), day0 = await e6(() => document.querySelector('#sdate').textContent);
+    await w6(1200);
+    ok(await e6(([a, d]) => document.querySelector('#sdial').style.transform !== a && document.querySelector('#sdate').textContent !== d, [ang0, day0]), 'the sun and moon move and the date flips while it runs');
+    await p6.waitForFunction(() => !ST.APP.V.busy && ST.APP.V.screen === 'skipping', null, { timeout: 60000 }).catch(() => {});
+    ok(await e6((k) => ST.T.day === k.d + 7 && ST.APP.kept().pts.length === k.n && ST.APP.V.screen === 'skipping' && ST.APP.V.skipEnd && ST.APP.V.skipEnd.days === 7, k0), 'skipping a week moves seven days, keeps no restore point and ends on its end card');
+    const se = await e6((from) => { const x = ST.APP.V.skipEnd, e = x.i != null ? ST.T.ei[x.i] : null, b = ST.W.skipBig(ST.T, from, (ST.T.follow || []).filter((id) => ST.here(ST.P(id))), ST.APP.now());
+      return { i: x.i, same: (b ? b.i : null) === x.i, said: (document.querySelector('#screen .arrive-said') || document.querySelector('#screen .arrive-said.plain') || {}).textContent || '', line: ST.W.skipSay({ e: e, days: 7, hrs: x.hrs }).text, see: !!document.querySelector('#screen [data-act="skipsee"]'), awake: !document.querySelector('#screen [data-frog="skip"][data-pose="sleep"]') }; }, eid0);
+    ok(se.same && /^A week gone\./.test(se.said) && se.said === se.line && se.awake, 'the end card: Roger wakes and names the biggest thing (' + se.said + ')');
+    if (se.i != null) { ok(se.see, 'the end card offers See what happened'); await a6('skipsee'); ok(await e6((i) => ST.APP.V.screen === 'event' && +ST.APP.V.arg === i, se.i), 'See what happened opens it'); await a6('back'); ok(await e6(() => ST.APP.V.screen === 'town'), 'and Back goes to Today'); }
+    else { await a6('wheel', 'town'); console.log('  (note: a quiet week, nothing to open)'); }
+    // A day, and Stop here part way through a week.
+    const k1 = await e6(() => ST.T.day); await a6('skipd', 1); await p6.waitForFunction(() => !ST.APP.V.busy, null, { timeout: 60000 }).catch(() => {});
+    ok(await e6((d) => ST.T.day === d + 1 && /^A day gone\./.test(document.querySelector('#screen .arrive-said').textContent), k1), 'skipping a day: one day on, and Roger says so');
+    await a6('wheel', 'town'); const k2 = await e6(() => ST.T.day); await a6('skipd', 7); await w6(700); await a6('stopskip'); await p6.waitForFunction(() => !ST.APP.V.busy, null, { timeout: 60000 }).catch(() => {});
+    ok(await e6((d) => ST.T.day < d + 7 && ST.APP.V.skipEnd.stopped && /^Stopped after /.test(document.querySelector('#screen .arrive-said').textContent), k2), 'Stop here ends a week early, and Roger says when');
+    await a6('back'); ok(await e6(() => ST.APP.V.screen === 'town'), 'Back from the end card goes to Today');
     // Read the full paper opens The Ledger, even after a look at Your people.
     await a6('wheel', 'paper'); await a6('nseg', 'yours'); await a6('wheel', 'town'); await a6('pr2', 'week');
     ok(await e6(() => ST.APP.V.screen === 'paper' && ST.UI.newsSeg(ST.APP) === 'ledger'), 'Read the full paper opens The Ledger, even after Your people');

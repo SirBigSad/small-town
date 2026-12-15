@@ -931,6 +931,38 @@ ST.GUIDE.forEach((c, i) => draw('guide ' + c[0], () => UI.guide(A), () => { V.ar
   if (rolled.length) bad('Catch up rolled the town dice', rolled.slice(0, 3).join(', '));
   if (ST.pack() !== before4) bad('Catch up changed the town', '');
 }
+// Stage 4B: skipping ahead a day or a week (E40). The running screen, and the end card for the biggest thing, for none
+// and for a stop. The biggest thing can be seen by now and said out loud. None of it may change the town or roll the dice.
+{
+  const W = ST.W, n0 = now(), bad = (what, x) => { fails++; console.log('FAIL ' + what + ': ' + x); };
+  const dice = {}, rolled = []; ['rnd', 'ri', 'pick', 'ch'].forEach((k) => { dice[k] = ST[k]; ST[k] = function () { rolled.push(k); return dice[k].apply(null, arguments); }; });
+  const before5 = ST.pack(), from = T.E.find((e) => e.d >= n0.day - 7).i - 1, fol = (T.follow || []).slice();
+  const big = W.skipBig(T, from, fol, n0);
+  if (big && !(ST.visible(big, n0) && ST.printable(big) && !ST.hushed(big))) bad('the biggest thing of a skip is not one that can be told', big.k);
+  const tb = ST.TIME.biggest(T, from, fol); if (tb && ST.visible(tb, n0) && !ST.hushed(tb) && big !== tb) bad('the end card does not name what ST.TIME.biggest picks', tb.k);
+  if (!big) console.log('note: nothing to name for a week skipped');
+  V.busy = true; V.skip = { days: 7, d0: n0.day - 3, h0: 9.5 }; V.skipDay = n0.day - 1; V.skipEnd = null; V.screen = 'skipping';
+  draw('skipping a week', () => UI.skipping(A));
+  let h = UI.withHelp(A, UI.skipping(A));
+  ['id="sdial"', 'id="sdate"', 'id="sbar"', 'data-act="stopskip"', 'data-frog="skip"', 'data-pose="sleep"', 'Wake me when the week is over', 'data-act="ghelp"'].forEach((x) => { if (h.indexOf(x) < 0) bad('the skipping screen is missing', x); });
+  V.skip.days = 1; if (UI.skipping(A).indexOf('Wake me tomorrow') < 0) bad('Roger does not sleep through a day', '');
+  V.busy = false; V.skip.days = 7;
+  [{ i: big ? big.i : null, days: 7, stopped: false, hrs: 168 }, { i: null, days: 7, stopped: false, hrs: 168 }, { i: null, days: 1, stopped: false, hrs: 24 }, { i: big ? big.i : null, days: 7, stopped: true, hrs: 70 }].forEach((x, k) => {
+    V.skipEnd = x; V.skip.days = x.days; V.away = k === 0 ? { from: { day: n0.day - 7, hour: 9 }, to: n0, hrs: 168 } : null;
+    draw('skipped ' + k, () => UI.skipping(A)); h = UI.skipping(A);
+    const say = W.skipSay({ e: x.i != null ? T.ei[x.i] : null, days: x.days, stopped: x.stopped, hrs: x.hrs });
+    if (h.indexOf(LOOK_esc(say.text)) < 0) bad('the end card does not show Roger\'s line', say.text);
+    if (!/^(A week gone\.|A day gone\.|Stopped after )/.test(say.text)) bad('Roger does not say how long it was', say.text);
+    if (x.i != null && (h.indexOf('data-act="skipsee"') < 0 || say.pose === 'sleep')) bad('the end card cannot open what happened', k);
+    if (x.i == null && (h.indexOf('data-act="skipsee"') >= 0 || h.indexOf('Back to Today') < 0)) bad('an empty end card', k);
+    if (h.indexOf('data-act="stopskip"') >= 0 || h.indexOf('id="sbar"') >= 0) bad('the end card still runs', k);
+    if (k === 0 && h.indexOf('data-act="wheel" data-arg="catch"') < 0) bad('the end card does not offer Catch up after time away', k);
+  });
+  V.skipEnd = null; V.skip = null; V.skipDay = null; V.screen = null; V.away = null; V.busy = false;
+  Object.keys(dice).forEach((k) => { ST[k] = dice[k]; });
+  if (rolled.length) bad('the skipping screen rolled the town dice', rolled.slice(0, 3).join(', '));
+  if (ST.pack() !== before5) bad('the skipping screen changed the town', '');
+}
 console.log(drawn + ' screens drawn.');
 if (fails) { console.log(fails + ' problems'); process.exit(1); }
 console.log('Every screen draws.');

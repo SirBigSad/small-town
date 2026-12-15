@@ -1020,4 +1020,30 @@
     const l = CSAY[item.pose] || CSAY.talk;
     return { text: l[Math.floor(ST.hash(item.e.i, k || 0, 31) * l.length) % l.length], pose: item.pose };
   };
+
+  // ======== Stage 4B: skipping ahead a day or a week (E40) ========
+  // The biggest thing that happened while skipping, as ST.TIME.biggest picks it (bigger first, your people first), but
+  // only something that can be seen by now and said out loud. A quiet stretch: the biggest public story it had.
+  W.skipBig = (T, from, follow, now) => {
+    const ok = (e) => e && ST.visible(e, now) && ST.printable(e) && !W.hushed(e) && !ST.dupe(e);
+    const e = ST.TIME && ST.TIME.biggest ? ST.TIME.biggest(T, from, follow) : null;
+    if (ok(e)) return e;
+    let best = null, bv = -1;
+    for (let i = T.E.length - 1; i >= 0 && T.E[i].i > from; i--) {
+      const x = T.E[i]; if (x.m < 2 || !ok(x)) continue;
+      const v = x.m * 10 + ((follow || []).length && x.w.some((id) => follow.indexOf(id) >= 0) ? 15 : 0);
+      if (v > bv) { bv = v; best = x; }
+    }
+    return best;
+  };
+  const gone = (days) => (days === 1 ? 'A day gone.' : days === 7 ? 'A week gone.' : cap(numw(days).toLowerCase()) + ' days gone.');
+  // Roger while the days go by (asleep), and when he wakes: what the time was, then the biggest thing in it.
+  // end: { e (the event or null), days, stopped, hrs }.
+  W.skipSay = (end, k) => {
+    if (!end) return { text: k === 7 ? 'Wake me when the week is over.' : 'Wake me tomorrow.', pose: 'sleep' };
+    const lead = end.stopped ? 'Stopped after ' + (ST.UI && ST.UI.span ? ST.UI.span(Math.max(1, end.hrs || 1)) : 'a while') + '.' : gone(end.days);
+    if (!end.e) return { text: lead + ' ' + (ST.hash(end.days, end.hrs || 0, 41) < 0.5 ? 'Nothing much happened.' : 'All quiet. Small towns are like that.'), pose: 'idle' };
+    const t = W.historyLine(end.e) || W.headline(end.e);
+    return { text: lead + ' ' + t, pose: W.poseFor(end.e) };
+  };
 })(typeof window !== 'undefined' ? (window.ST = window.ST || {}) : (global.ST = global.ST || {}));

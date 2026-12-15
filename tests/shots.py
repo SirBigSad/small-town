@@ -203,6 +203,17 @@ try:
         act('ccard', 'list'); shot('catch-list', True); act('ccard', 'cards')
         act('ccard', 'done'); pg.wait_for_timeout(300)
         if pg.evaluate("ST.APP.V.screen !== 'town' || !!ST.APP.V.away"): errors.append('leaving Catch up after All caught up did not clear Since you left')
+        # Stage 4B: skipping a week from the Time sheet, while it runs and on its end card; then a day in Less motion
+        act('speed'); pg.wait_for_timeout(300); shot('time-sheet'); act('closesheet')
+        act('skipd', 7); pg.wait_for_timeout(1300); shot('skip-week-running')
+        if pg.evaluate("ST.APP.V.screen") != 'skipping': errors.append('skipping a week did not show the skipping screen')
+        pg.wait_for_function("!ST.APP.V.busy", timeout=60000); pg.wait_for_timeout(600); shot('skip-week-end', True)
+        if pg.evaluate("!!document.querySelector('#screen [data-act=\"skipsee\"]')"):
+            act('skipsee'); pg.wait_for_timeout(300)
+            if pg.evaluate("ST.APP.V.screen") != 'event': errors.append('See what happened did not open the story')
+        act('wheel', 'town'); pg.evaluate("() => { ST.APP.S.calm = true; ST.APP.V.away = null; }"); act('skipd', 1)
+        pg.wait_for_function("!ST.APP.V.busy", timeout=60000); shot('skip-day-end-calm')
+        pg.evaluate("() => { ST.APP.S.calm = false; }"); act('wheel', 'town'); pg.evaluate("() => { ST.APP.V.away = null; }")
         plan = pg.evaluate("() => { ST.APP.S.away = 30; ST.T.follow = ST.T.live.slice(0, 90); document.dispatchEvent(new Event('pagehide')); window.dispatchEvent(new Event('pagehide')); const before = ST.T.day + ':' + ST.T.E.length; const j = JSON.parse(window.Native.planned || '[]'); return { n: j.length, first: j[0] || null, same: before }; }")
         print('alerts planned', plan)
         # reload: the town comes back from storage

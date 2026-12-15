@@ -737,7 +737,7 @@
   // ---------- skipping ahead ----------
   // The real town runs forward, a day at a time as always, as fast as the phone allows. Years: then the archive opens.
   // The next big thing: it stops at the hour something big happens to someone you follow (three years at most).
-  // A day or a week (years 0, from the Time sheet): no question first and no restore point; it ends back on Today.
+  // A day or a week (years 0, from the Time sheet): no question first and no restore point; skipDays shows it.
   function skipAhead(days, big, years, sure) {
     const short = !big && years === 0; if (short) sure = true;
     if (!ST.T || V.busy) return;
@@ -748,9 +748,10 @@
     if (big) { const e = T.E.filter((x) => x.d === T.day && x.h * 60 > T.min && hit(x)).reduce((a, x) => (!a || x.h < a.h ? x : a), null); if (e) { T.min = e.h * 60 + 1; unsaved = true; anchor(); saveSettings(); go('event', e.i); return; } }
     if (!sure) { guarded(big ? 'Before skipping to the next big thing' : 'Before skipping ahead ' + (years === 1 ? 'a year' : years + ' years'), () => skipAhead(days, big, years, true)); return; }
     clearAlerts(); awake(true); momentsReset(T); V.wi = null;
+    if (short) { skipDays(days); return; }
     V.busy = true; V.stop = false; V.screen = 'founding'; V.fyear = ST.ymd(T.day).y; V.fpct = 0;
-    V.feye = big ? 'Looking ahead' : short ? 'Skipping ahead ' + (days === 1 ? 'a day' : days === 7 ? 'a week' : days + ' days') : 'Skipping ahead ' + (years === 1 ? 'a year' : years + ' years');
-    V.fline = big ? 'Until something big happens to ' + (fol.length ? 'someone you follow.' : 'the town.') : short ? 'Everything that happens is real.' : 'Everything that happens in these years is real.';
+    V.feye = big ? 'Looking ahead' : 'Skipping ahead ' + (years === 1 ? 'a year' : years + ' years');
+    V.fline = big ? 'Until something big happens to ' + (fol.length ? 'someone you follow.' : 'the town.') : 'Everything that happens in these years is real.';
     draw(true); screenEl.insertAdjacentHTML('beforeend', '<button type="button" class="wide" data-act="stopskip">Stop here</button>');
     let found = null;
     (function step() {
@@ -772,9 +773,41 @@
       // Left during the skip: leaving() saved nothing then (busy), so save and plan the alerts for the absence now.
       if (document.hidden) leaving(); else { saveSettings(); saveTown(); }
       const span = !big && !V.stop ? (years === 1 ? 'A year' : years + ' years') : UI.span(Math.max(1, hrs));
-      if (short) { tab('town'); toast(V.stop ? 'Stopped after ' + span + '.' : (days === 1 ? 'A day gone.' : days === 7 ? 'A week gone.' : span + ' gone.'), 'wave'); }
-      else if (big) { tab('town'); if (found) { go('event', found.i); toast(span + ' later.'); } else toast(V.stop ? 'Stopped after ' + span + '.' : 'Nothing big happened to ' + (fol.length ? 'your people' : 'the town') + ' in three years.'); }
+      if (big) { tab('town'); if (found) { go('event', found.i); toast(span + ' later.'); } else toast(V.stop ? 'Stopped after ' + span + '.' : 'Nothing big happened to ' + (fol.length ? 'your people' : 'the town') + ' in three years.'); }
       else { V.pr = 'all'; tab('paper'); toast((V.stop ? 'Stopped after ' : '') + span + (V.stop ? '.' : ' went by.') + ' Here is the archive.'); }
+    })();
+  }
+
+  // A day or a week (E40): the skipping screen. The town runs a day at a time as always, but never ahead of what is shown,
+  // so the date flips and the sun and moon cross at a steady pace (about two seconds a day, a week in about three).
+  // Roger sleeps; at the end he wakes and reacts to the biggest thing (V.skipEnd), with See what happened (skipsee).
+  // The pace is only for the eye: in the background, or after Stop here, it runs as fast as the phone allows.
+  function skipDays(days) {
+    const T = ST.T, from = now(), f0 = fails, d0 = T.day, end = T.day + days, eid0 = T.eid - 1, h0 = T.min / 60;
+    const fol = (T.follow || []).filter((id) => ST.here(ST.P(id)));
+    const ms = (FX.calm() ? 250 : days === 1 ? 2200 : 450) * (days > 7 ? 7 / days : 1), t0 = Date.now();
+    V.busy = true; V.stop = false; V.skipEnd = null; V.skip = { days: days, d0: d0, h0: h0 }; V.skipDay = d0; V.stack = [];
+    V.screen = 'skipping'; draw(true);
+    (function step() {
+      const t1 = Date.now(), fast = V.stop || document.hidden;
+      // How far the eye has got, in days (with the hour), and the day the sim must at least have reached for it.
+      const shown = fast ? days : Math.min(days, (t1 - t0) / ms), need = Math.min(days, Math.floor(h0 / 24 + shown) + 1);
+      while (!V.stop && T.day < end && T.day - d0 < (fast ? days : need) && Date.now() - t1 < 40) if (!stepOk()) return;
+      if (fails !== f0 || ST.T !== T) return;
+      const sday = Math.min(T.day, d0 + Math.floor(h0 / 24 + shown));
+      if (sday !== V.skipDay) { V.skipDay = sday; FX.flip($('#sdate'), UI.skipDate(sday)); }
+      FX.skipAt(h0 + shown * 24, V.stop ? (T.day - d0) / days : shown / days);
+      S.lastReal = Date.now(); lastTick = Date.now();
+      if (!V.stop && (T.day < end || shown < days)) { setTimeout(step, T.day - d0 < need ? 0 : 16); return; }
+      V.busy = false; awake(false); unsaved = true;
+      anchor(); S.lastReal = Date.now(); lastTick = Date.now();
+      const to = now(), hrs = Math.round((to.day - from.day) * 24 + to.hour - from.hour);
+      V.away = hrs >= 2 ? { from: from, to: to, hrs: hrs } : null; V.awayRead = false; tabEl.dataset.key = '';
+      const e = W.skipBig(T, eid0, fol, to);
+      V.skipEnd = { i: e ? e.i : null, days: days, stopped: !!V.stop && T.day < end, hrs: hrs };
+      W.cache.clear();
+      if (document.hidden) leaving(); else { saveSettings(); saveTown(); }
+      if (V.screen === 'skipping') { draw(false); FX.skipAt(to.hour + to.min / 60, 1); haptic('confirm'); }
     })();
   }
 
@@ -1021,6 +1054,8 @@
     sortsheet: () => openSheet(UI.sortSheet(A)),
     timesheet: () => ACT.speed(),
     skipd: (a) => skipAhead(Math.max(1, Math.round(+a) || 1), false, 0),
+    // After a day or a week skipped: the biggest thing that happened, opened from Today (so Back lands there).
+    skipsee: () => { const x = V.skipEnd, e = x && x.i != null && ST.T ? ST.T.ei[x.i] : null; tab('town'); if (e) go('event', e.i); },
     gresume: () => { const g = S.gat; if (!g || !ST.GUIDE[g[0]]) return; go('guide', g[0]); screenEl.scrollTop = g[1] || 0; },
     guide: (a) => { S.read = S.read || {}; S.read[a] = 1; S.tour = 1; go('guide', +a); S.gat = [+a, 0]; saveSettings(); },
     // The "?" (Roger's head) on a top bar. On a screen with a tip that isn't showing, it shows the tip again first;
@@ -1204,7 +1239,7 @@
     },
     pf: (a) => { V.pf = a; V.pcap = 60; V.more = null; draw(false); }, ps: (a) => { V.ps = a; closeSheet(); draw(false); }, pmore: () => { V.pcap = (V.pcap || 60) + 80; draw(false); },
     mf: (a) => { V.mf = a; V.more = null; draw(false); },
-    mz: () => { V.mhi = null; const w = $('#mapwrap'), z0 = V.mz || 1, z1 = z0 < 1 ? 1 : Math.min(1, window.innerWidth / (ST.T.mapW || 760)); const sx = w.scrollLeft, sy = w.scrollTop, m0 = mGap, cx = (w.scrollLeft + window.innerWidth / 2) / z0, cy = (w.scrollTop + window.innerHeight / 2 - m0) / z0; const b = V.mzBack; V.mz = z1; draw(false); const w2 = $('#mapwrap');
+    mz: () => { V.mhi = null; if (!$('#mapwrap')) return; const w = $('#mapwrap'), z0 = V.mz || 1, z1 = z0 < 1 ? 1 : Math.min(1, window.innerWidth / (ST.T.mapW || 760)); const sx = w.scrollLeft, sy = w.scrollTop, m0 = mGap, cx = (w.scrollLeft + window.innerWidth / 2) / z0, cy = (w.scrollTop + window.innerHeight / 2 - m0) / z0; const b = V.mzBack; V.mz = z1; draw(false); const w2 = $('#mapwrap');
       // Zooming back in returns to the same spot, unless the map was moved while zoomed out.
       if (z1 >= 1 && b && Math.abs(sx - b[2]) < 3 && Math.abs(sy - b[3]) < 3) { w2.scrollLeft = b[0]; w2.scrollTop = b[1]; V.mzBack = null; return; }
       w2.scrollLeft = cx * z1 - window.innerWidth / 2; w2.scrollTop = cy * z1 + mGap - window.innerHeight / 2;

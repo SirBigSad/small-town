@@ -318,6 +318,39 @@
     return h;
   };
 
+  // ---------- skipping ahead a day or a week (E40) ----------
+  // While it runs (V.skip = { days, d0, h0 }): the date flips, a sun and a moon cross the sky, Roger sleeps, and "Stop here"
+  // works. app.js moves the date, the dial and the bar (FX.skipAt). At the end (V.skipEnd = { i, days, stopped, hrs }) Roger
+  // wakes and reacts to the biggest thing that happened, with "See what happened" (skipsee) and "Back to Today".
+  // The dial turns once a town day: the sun on top at noon, the moon on top at midnight.
+  UI.skipAngle = (hour) => Math.round(((hour - 12) / 24 * 360) * 10) / 10;
+  const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+  UI.skipDate = (day) => { const c = ST.ymd(day); return '<span class="dow">' + esc(DAYS[c.dow]) + '</span><span class="ftile"><span class="mo">' + esc(ST.MON[c.m]) + '</span><span class="dd num">' + c.d + '</span></span><span class="yr num">' + c.y + '</span>'; };
+  UI.skipping = (A) => {
+    const T = ST.T, V = A.V, now = A.now(), sk = V.skip || { days: 1, d0: now.day, h0: now.hour }, end = !V.busy && V.skipEnd ? V.skipEnd : null;
+    const e = end && end.i != null ? T.ei[end.i] || null : null, say = W.skipSay(end ? { e: e, days: end.days, stopped: end.stopped, hrs: end.hrs } : null, sk.days);
+    const span = sk.days === 1 ? 'a day' : sk.days === 7 ? 'a week' : sk.days + ' days';
+    const eye = !end ? 'Skipping ahead ' + span : end.stopped ? 'Stopped early' : (sk.days === 1 ? 'A day' : sk.days === 7 ? 'A week' : cap(numw(sk.days).toLowerCase()) + ' days') + ' later';
+    const hr = end ? now.hour + now.min / 60 : sk.h0, pct = end ? 100 : Math.min(100, Math.round((now.day - sk.d0) / sk.days * 100));
+    let h = UI.sky({ cls: 'nomoon' }) + '<section class="arrive askip' + (end ? ' woke' : '') + '">'
+      + '<div class="head"><div class="htext"><div class="eye">' + esc(eye) + '</div></div></div>'
+      + '<div class="sunmoon" aria-hidden="true"><div class="dial" id="sdial" style="transform:rotate(' + UI.skipAngle(hr) + 'deg)"><i class="sun"></i><i class="moon"></i></div><div class="hz"></div></div>'
+      + '<div class="fdate" id="sdate">' + UI.skipDate(end ? now.day : V.skipDay != null ? V.skipDay : sk.d0) + '</div>'
+      + (end ? '' : '<div class="prog"><i id="sbar" style="width:' + pct + '%"></i></div>')
+      + UI.rogerSay(A, 'skip', 140, say.pose, say.text, 'skiproger');
+    if (!end) return h + btn('stopskip', null, 'btn ghost block', 'Stop here') + '</section>';
+    if (e) {
+      const who = e.w.map(P).filter((p) => p && ST.here(p)).slice(0, 3), hd = W.headline(e);
+      h += '<article class="card hero skipcard"><div class="meta-line">' + catTag(e) + '<span class="t-small faint">' + esc(when(e, now)) + '</span></div>'
+        + '<h2 class="t-h2">' + esc(hd) + '</h2>' + (W.plainNames(hd).replace(/\.$/, '') !== ST.text(e).replace(/\.$/, '') ? '<p class="ctext">' + textL(e) + '</p>' : '')
+        + (who.length ? '<div class="who">' + who.map((p) => btn('person', p.id, 'fchip facechip', face(p, 28, { ring: false }) + esc(who.some((o) => o !== p && o.fn === p.fn) ? ST.full(p) : p.fn))).join('') + '</div>' : '') + '</article>';
+    }
+    h += '<div class="actions">' + (e ? btn('skipsee', null, 'btn primary block', 'See what happened' + icon('arrowR', 'sm')) : btn('wheel', 'town', 'btn primary block', 'Back to Today'))
+      + (V.away ? btn('wheel', 'catch', 'btn ghost block', e ? 'Catch up on the rest' : 'Open Catch up') : '')
+      + (e ? btn('wheel', 'town', 'btn text', 'Back to Today') : '') + '</div>';
+    return h + '</section>';
+  };
+
   // ---------- People sort sheet (People tab) ----------
   UI.sortSheet = (A) => {
     const s = A.V.ps || 'name';

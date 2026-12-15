@@ -1737,3 +1737,49 @@ body.lefty .dctrl { flex-direction: row-reverse; }
   .ccard.cfin h2 { margin-top: var(--s-3); }
   .ccard.cfin .cfacts { margin-top: var(--s-3); }
 }
+
+/* ===================== Skipping ahead a day or a week (stage 4B, E40): the date flips, a sun and a moon cross,
+   Roger sleeps, then wakes and says what happened ===================== */
+#screen.s-skipping { gap: 0; }
+.nightsky.nomoon .moon { display: none; }
+.askip { text-align: center; padding-top: 2vh; min-height: calc(100vh - var(--safe-t) - 40px); }
+.askip > .head, .askip > .head .htext { position: relative !important; top: auto !important; margin: 0 !important; padding: var(--s-2) 0 0 !important; background: none !important; box-shadow: none !important; border: 0 !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+.askip > .head { display: flex; align-items: center; justify-content: center; }
+.askip > .head .htext { flex: 1; }
+.askip > .head .eye { color: var(--gold); font: 600 14px/20px var(--f-ui); }
+.sunmoon { position: relative; width: 100%; max-width: 320px; height: 132px; align-self: center; overflow: hidden; }
+.sunmoon .dial { position: absolute; left: 50%; top: 18px; width: 228px; height: 228px; margin-left: -114px; border-radius: 50%; border: 1px dashed rgba(231, 196, 127, .16); will-change: transform; }
+.sunmoon .sun, .sunmoon .moon { position: absolute; left: 50%; width: 34px; height: 34px; margin: -17px 0 0 -17px; border-radius: 50%; }
+.sunmoon .sun { top: 0; background: radial-gradient(circle at 40% 40%, #ffe7a8, #f2c25a 60%, #d99a32); box-shadow: 0 0 22px 6px rgba(242, 194, 90, .35), 0 0 70px 20px rgba(242, 194, 90, .12); }
+.sunmoon .moon { top: 100%; background: radial-gradient(circle at 36% 36%, #f6f2df, #ddd6b8 58%, #bdb493); box-shadow: 0 0 24px 6px rgba(244, 236, 200, .16); }
+.sunmoon .hz { position: absolute; left: 0; right: 0; bottom: 0; height: 2px; background: linear-gradient(90deg, transparent, rgba(160, 230, 190, .35), transparent); }
+.fdate { display: flex; flex-direction: column; align-items: center; gap: var(--s-1); margin-top: var(--s-3); }
+.fdate .dow { font: 600 15px/20px var(--f-ui); color: var(--ink-2); }
+.fdate .ftile { display: flex; text-align: center; flex-direction: column; width: 96px; border-radius: var(--r-md); overflow: hidden; background: #f3efe2; box-shadow: 0 10px 30px rgba(0, 0, 0, .45); transform-origin: 50% 0; }
+.fdate .ftile .mo { display: block; padding: 4px 0; background: var(--gold); color: #2a1f08; font: 700 13px/18px var(--f-ui); letter-spacing: .06em; text-transform: uppercase; }
+.fdate .ftile .dd { display: block; padding: 6px 0 8px; color: #16231a; font: 700 48px/52px var(--f-display); letter-spacing: -0.02em; }
+.fdate .yr { font: 400 14px/20px var(--f-ui); color: var(--ink-3); }
+.askip .prog { width: 100%; max-width: 280px; align-self: center; margin-top: var(--s-3); }
+.askip .prog i { transition: none; }
+.askip .arrive-roger { margin-top: var(--s-4); }
+.askip .arrive-said { max-width: 300px; }
+.askip > .btn.ghost { align-self: center; width: auto; min-width: 180px; margin-top: var(--s-2); }
+.askip .skipcard { text-align: left; margin-top: var(--s-2); }
+.askip .skipcard .who { margin-top: var(--s-3); }
+.askip .actions { margin-top: var(--s-2); }
+.askip .actions .btn.text { align-self: center; }
+.askip > .head .eyer { justify-content: center; gap: var(--s-2); }
+.askip > .head .htext { display: flex; justify-content: center; }
+.askip .skipcard .meta-line { display: flex; flex-wrap: wrap; gap: var(--s-2); align-items: center; }
+.askip .skipcard h2 { margin-top: var(--s-2); }
+/* A short phone (360x640): the dial, the date and the gaps shrink so Stop here stays on screen */
+@media (max-height: 700px) {
+  .askip { padding-top: 0; gap: var(--s-2); }
+  .sunmoon { height: 92px; }
+  .sunmoon .dial { top: 14px; width: 156px; height: 156px; margin-left: -78px; }
+  .sunmoon .sun, .sunmoon .moon { width: 26px; height: 26px; margin: -13px 0 0 -13px; }
+  .fdate { margin-top: 0; }
+  .fdate .ftile { width: 76px; }
+  .fdate .ftile .dd { padding: 2px 0 4px; font-size: 36px; line-height: 42px; }
+  .askip .arrive-roger { margin-top: var(--s-1); }
+}

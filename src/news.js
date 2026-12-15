@@ -4,15 +4,15 @@
 (function (ST) {
   'use strict';
   ST.NEWS = {
-    id: 'emerald3',
-    title: 'People and stories with depth',
+    id: 'emerald4',
+    title: 'Catch up as cards, and time you can feel',
     items: [
-      'Under every name: who they belong to, with faces you can tap, and gold tags for Mayor, Council and owners.',
-      'Moods that fit the life, and grudges in plain words you can tap.',
-      'The Story tab tells a whole life, and why each thing happened.',
-      'A story page shows who it touches and what came of it. Past years has a card for each decade.',
-      'Town tab: Only you know (secrets sealed until you tap), Bad blood, and Town at a glance.',
-      'Not yet tried on a real phone. If something looks wrong, say so.'
+      'Catch up opens on “Since you left”, as a stack of cards. Your people come first.',
+      'Babies, deaths, weddings, people coming and going, and police news each share one card.',
+      'Swipe or tap Next to the “All caught up” card. “See as a list” is still there.',
+      'Skip a day or a week from the clock: the date flips, the sun and moon go round, and Roger sleeps.',
+      'When he wakes, Roger tells you the biggest thing that happened. Tap “See what happened”.',
+      'Not yet tried on a real phone, buzzes included. If something looks wrong, say so.'
     ]
   };
   // The same list as plain text, for the Releases page.

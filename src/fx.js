@@ -170,6 +170,23 @@
     el.innerHTML = h;
   };
 
+  // ---------- skipping ahead a day or a week (E40): the date flips, a sun and a moon cross ----------
+  // FX.flip: new content flips down into place like a desk calendar (calm: it just changes).
+  FX.flip = (el, html) => {
+    if (!el || el.innerHTML === html) return;
+    el.innerHTML = html;
+    const t = $('.ftile', el) || el;
+    if (!FX.calm() && t.animate) t.animate([{ transform: 'perspective(300px) rotateX(-80deg)', opacity: 0.2 }, { transform: 'perspective(300px) rotateX(8deg)', opacity: 1, offset: 0.7 }, { transform: 'none', opacity: 1 }], { duration: 280, easing: 'cubic-bezier(.2,0,0,1)' });
+    FX.buzz('tick');
+  };
+  // FX.skipAt(hour, part): the dial turns with the town's hour (it may run past 24), the bar fills to part (0 to 1).
+  // Calm: the sun and moon stay where they are until the end.
+  FX.skipAt = (hour, part) => {
+    const d = $('#sdial'), b = $('#sbar');
+    if (d && (!FX.calm() || part >= 1) && ST.UI && ST.UI.skipAngle) d.style.transform = 'rotate(' + ST.UI.skipAngle(hour) + 'deg)';
+    if (b) b.style.width = Math.round(Math.max(0, Math.min(1, part)) * 100) + '%';
+  };
+
   // ---------- a face flies to the Today tab after a follow; hats for the first one ----------
   FX.flyFace = (id, from, done) => {
     const tab = $('#tabbar:not([hidden]) [data-arg="town"]');
