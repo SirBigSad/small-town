@@ -197,8 +197,10 @@
 
   // ---------- why a person is how they are ----------
   UI.whyRows = (A, p) => {
-    const T = ST.T, ws = ST.whyOf(p).filter((w) => !ST.hushed(T.ei[w.ev])); if (!ws.length) return '';
-    return shead('Why') + '<div class="card tight">' + ws.map((w) => { const e = T.ei[w.ev]; return btn('event', w.ev, 'erow', '<span class="dot" style="background:var(--' + ST.cat(e) + ')"></span><span class="ebody"><span class="etext">' + esc(w.t) + '</span><span class="emeta">' + esc(ST.headline(e)) + ' · ' + ST.year(e.d) + (w.sec ? ' ' + secret : '') + '</span></span>' + svg('chev', 16)); }).join('') + '</div>';
+    const T = ST.T, ws = ST.whyOf(p); if (!ws.length) return '';
+    // The player's own view: every reason stays. Ones the town can't see (secrets, private drinking, guilt) carry the Only you know tag.
+    const pub = {}; (ST.W ? ST.W.publicWhy(p) : ws.filter((w) => !w.sec)).forEach((w) => { pub[w.ev] = 1; });
+    return shead('Why') + '<div class="card tight">' + ws.map((w) => { const e = T.ei[w.ev]; return btn('event', w.ev, 'erow', '<span class="dot" style="background:var(--' + ST.cat(e) + ')"></span><span class="ebody"><span class="etext">' + esc(w.t) + '</span><span class="emeta">' + esc(ST.headline(e)) + ' · ' + ST.year(e.d) + (!pub[w.ev] ? ' ' + secret : '') + '</span></span>' + svg('chev', 16)); }).join('') + '</div>';
   };
 
   // ---------- the dead: the Ledger's obituary, and who still carries them ----------
@@ -345,7 +347,7 @@
   UI.threads = (A) => {
     const now = A.now(), all = ST.threads(now), w = (ST.T.watch || []).map((k) => ST.thread(k, now)).filter((t) => t);
     let h = head('Town · threads to watch', 'Threads to watch') + '<p class="hint">Stories that are still open. Follow one and it stays on Today until it ends, and after.</p>';
-    if (w.length) h += shead('You follow · ' + w.length) + '<div class="card tight">' + w.map((t) => UI.threadRow(A, t, true)).join('') + '</div>';
+    if (w.length) h += shead('Your stories · ' + w.length) + '<div class="card tight">' + w.map((t) => UI.threadRow(A, t, true)).join('') + '</div>';
     if (!all.length) return h + '<div class="note">Nothing is hanging in the air right now. Give it a week.</div>';
     Object.keys(ST.THREADW).forEach((k) => {
       const ts = all.filter((t) => t.kind === k).sort((x, y) => y.score - x.score); if (!ts.length) return;
@@ -454,7 +456,7 @@
     const T = ST.T, L = A.lapse || {}, c = ST.ymd(T.day), pace = A.S.lpace || 30, cur = L.cur;
     let h = head('Time · time-lapse', 'Years go by', null, true);
     h += '<div class="welcome" style="padding-top:6px"><div class="eye" id="lmon">' + ST.MON[c.m] + ' ' + c.d + '</div><div class="bigyear" id="lyear">' + c.y + '</div></div>';
-    h += '<div class="stats"><div class="stat"><span class="lbl">People</span><span class="big" id="lpop">' + T.live.length + '</span><span class="sub">in town</span></div><div class="stat"><span class="lbl">Since</span><span class="big">' + T.founded + '</span><span class="sub">founded</span></div><div class="stat"><span class="lbl">Following</span><span class="big">' + (T.follow || []).length + '</span><span class="sub">people</span></div></div>';
+    h += '<div class="stats"><div class="stat"><span class="lbl">People</span><span class="big" id="lpop">' + T.live.length + '</span><span class="sub">in town</span></div><div class="stat"><span class="lbl">Since</span><span class="big">' + T.founded + '</span><span class="sub">founded</span></div><div class="stat"><span class="lbl">Your people</span><span class="big">' + (T.follow || []).length + '</span><span class="sub">people</span></div></div>';
     h += btn('event', cur ? cur.i : 0, 'card hot lhead', '<div class="lbl" id="lhdate">' + (cur ? ST.MON[ST.ymd(cur.d).m] + ' ' + ST.year(cur.d) : '') + '</div><div class="ctitle" id="lhtext">' + (cur ? esc(cur.text) : '') + '</div>').replace('<button ', '<button id="lhead"' + (cur ? '' : ' hidden') + ' ');
     h += btn('lapsego', null, 'wide solid', L.on ? 'Pause' : 'Start');
     h += '<div class="seg">' + [[7, 'A week a second'], [30, 'A month a second'], [91, 'A season a second']].map((x) => btn('lapsepace', x[0], pace === x[0] ? 'on' : '', x[1])).join('') + '</div>';

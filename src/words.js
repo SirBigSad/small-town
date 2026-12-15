@@ -105,7 +105,7 @@
   W.heroScore = (e, now, fol) => e.m * 3 + (14 - (now.day - e.d)) / 2 + Math.min(4, ST.chain(e, 4).length) + (fol && e.w.some((id) => fol.indexOf(id) >= 0) ? 4 : 0);
   W.heroPicks = (A, n) => {
     use(A); const now = A.now(), T = ST.T, fol = T.follow || [];
-    const list = W.cache('hero:' + now.hour + ':' + fol.join(','), () => {
+    const list = W.cache('hero:' + fol.join(','), () => {
       const scan = (days) => { const out = []; for (let i = T.E.length - 1; i >= 0; i--) { const e = T.E[i]; if (e.d < now.day - days) break; if (e.m >= 2 && ST.visible(e, now) && ST.printable(e) && !ST.dupe(e)) out.push(e); } return out; };
       let c = scan(30); if (!c.length) c = scan(120);
       return c.map((e) => [W.heroScore(e, now, fol), e]).sort((a, b) => b[0] - a[0] || b[1].i - a[1].i).map((x) => x[1]);
@@ -114,7 +114,7 @@
   };
 
   // ---------- the town's own line under the clock ----------
-  W.townLine = (now) => W.cache('townline:' + now.hour, () => { const d = ST.digest(now, PLAIN).text; return firstSentences(W.plainNames(d), 1, 120) || ST.townMood(now).word; });
+  W.townLine = (now) => W.cache('townline', () => { const d = ST.digest(now, PLAIN).text; return firstSentences(W.plainNames(d), 1, 120) || ST.townMood(now).word; });
 
   // ---------- how time is running (E16) ----------
   W.speedWord = (A) => (A.S.paused ? 'Paused' : (A.S.speed || 1) > 1 ? 'Fast' : 'Live');
@@ -164,8 +164,10 @@
     let why = '', ev = 0;
     if (pw) {
       ev = pw.ev; const e = T.ei[ev], v = ST.hash(p.id, T.day, now.hour);
-      const lead = pw.t === 'Grieving' ? (v < 0.5 ? 'Still grieving. ' : 'Grieving. ') : pw.t === 'Sober' ? 'Sober now. ' : pw.t === 'Separated' ? 'Separated. ' : pw.t === 'Divorced' ? 'Divorced. ' : '';
-      why = lead + say(e);
+      // On their own page the person is called by first name, and the lead word is left out when the story already says it.
+      const own = { p: (id, label) => (id === p.id ? p.fn : PLAIN.p(id, label)), f: PLAIN.f }, said = W.plainNames(ST.text(e, own));
+      const lead = pw.t === 'Grieving' ? (v < 0.5 ? 'Still grieving. ' : 'Grieving. ') : pw.t === 'Sober' ? (/drink|sober|dry/i.test(said) ? '' : 'Sober now. ') : pw.t === 'Separated' ? (/separat/i.test(said) ? '' : 'Separated. ') : pw.t === 'Divorced' ? (/divorc/i.test(said) ? '' : 'Divorced. ') : '';
+      why = lead + said;
     }
     return { line: line, why: why, ev: ev };
   };
@@ -182,7 +184,7 @@
   };
   W.rogerLine = (A, n) => {
     use(A); n = n || 0; const now = A.now(), T = ST.T, V = A.V || {};
-    if (A.S.paused) return { text: 'Town’s on pause. Tap me to wake it up.', pose: 'sleep', act: 'roger', arg: null, label: 'Wake it up' };
+    if (A.S.paused) return { text: 'Town’s on pause. Tap me to wake it up.', pose: 'sleep', act: 'roger', arg: 'wake', label: 'Wake it up' };
     if (n === 0) {
       const nt = W.nextThing(A);
       if (nt.k === 'catch' && ST.UI && ST.UI.awayEvents) {
@@ -190,7 +192,7 @@
         const t = firstSentences(W.plainNames(ST.awayStory(evs, V.away, PLAIN)), 2, 170);
         return { text: t, pose: top ? W.poseFor(top) : 'wave', act: 'wheel', arg: 'catch', label: 'See what happened' };
       }
-      return W.cache('roger0:' + now.hour, () => {
+      return W.cache('roger0', () => {
         const today = T.E.filter((e) => e.d === now.day && e.m >= 2 && ST.visible(e, now) && ST.printable(e)).sort((a, b) => b.m - a.m || b.h - a.h);
         if (today.length) {
           const lead = today.length === 1 ? 'One thing made the paper today.' : numw(today.length) + ' things made the paper today.';

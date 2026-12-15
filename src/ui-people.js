@@ -2,6 +2,8 @@
 // list and search, in the Emerald night look. Display only and safe in node: no document, no dice, no clock.
 (function (ST) {
   'use strict';
+  // Trait words said more plainly on a person's page (the town's own words in data.js stay as they are).
+  const TRAITSAY = { 'Plain-thinking': 'Keeps it simple' };
   const UI = ST.UI, LOOK = ST.LOOK, W = ST.W, D = ST.D, P = (id) => ST.P(id), here = (p) => ST.here(p);
   const esc = LOOK.esc, icon = LOOK.icon, face = LOOK.face, label = LOOK.label;
   const attr = (act, arg) => (act ? ' data-act="' + esc(act) + '"' + (arg != null ? ' data-arg="' + esc(arg) + '"' : '') : '');
@@ -37,7 +39,7 @@
       : f === 'dead' ? (x, y) => y.d - x.d || x.id - y.id : (x, y) => x.ln.localeCompare(y.ln) || x.fn.localeCompare(y.fn) || x.id - y.id;
     list = list.slice().sort(cmp);
     const sort = (UI.SORTS.find((x) => x[0] === s) || UI.SORTS[0])[1];
-    const head = '<div class="list-label"><span><span class="num">' + list.length + '</span> ' + (q ? 'found' : list.length === 1 ? 'person' : 'people') + ' · <span class="faint">Ring = mood</span></span>'
+    const head = '<div class="list-label"><span><span class="num">' + list.length + '</span> ' + (q ? 'found' : list.length === 1 ? 'person' : 'people') + ' · <span class="faint">rings show mood</span></span>'
       + btn('sortsheet', null, 'link', esc(sort) + icon('down', 'xs'), 'Sort: ' + sort) + '</div>';
     if (!list.length) return head + (f === 'follow' ? peek(A, 'You are not following anyone yet. Tap Follow on anyone’s page and they show up here and on Today.') : peek(A, q ? 'Nobody called that. Try a first name?' : 'Nobody here right now.'));
     const sub = (p) => (via[p.id] ? ST.jobLine(p) + ' · ' + via[p.id] : s === 'rep' ? ST.repWord(p) + ' · ' + ST.jobLine(p) : null);
@@ -135,7 +137,7 @@
     else if (p.aw) h += '<div class="note">' + (p.awEv && T.ei[p.awEv] ? UI.linked(ST.text(T.ei[p.awEv], UI.LINK)) : esc(ST.awayLine(p))) + '</div>';
     if (!gone) {
       h += '<div class="two">' + [['Mood', mood.word], ['Standing', ST.repWord(p)]].map((x) => '<div class="stat"><span class="lbl">' + x[0] + '</span><span class="big sm">' + x[1] + '</span></div>').join('') + '</div>';
-      const tw = ST.traitWords(p); if (tw.length) h += '<div class="traits">' + tw.map((t) => '<span class="trait">' + esc(t) + '</span>').join('') + (D.VOICEWORDS[p.v] ? '<span class="trait">' + esc(D.VOICEWORDS[p.v]) + '</span>' : '') + '</div>';
+      const tw = ST.traitWords(p); if (tw.length) h += '<div class="traits">' + tw.map((t) => '<span class="trait">' + esc(TRAITSAY[t] || t) + '</span>').join('') + (D.VOICEWORDS[p.v] ? '<span class="trait">' + esc(D.VOICEWORDS[p.v]) + '</span>' : '') + '</div>';
     }
     h += UI.tip(A, 'person', 'This is one life. Now is how things stand, Story is everything that happened, People is family and friends.', 'right', UI.chapter('One person, in full'));
     h += LOOK.seg('tab', [['now', gone ? 'About' : 'Now'], ['life', 'Story'], ['ties', 'People']], tab === 'mind' ? '' : tab);

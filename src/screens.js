@@ -21,7 +21,7 @@
   const textL = (e) => linked(ST.text(e, LINK));
   const ini = (p) => p.fn.charAt(0) + p.ln.charAt(0);
   const moodCol = (s) => (s > 70 ? 'var(--family)' : s > 56 ? 'var(--soft)' : s > 42 ? 'var(--work)' : 'var(--trouble)');
-  const av = (p, cls) => { const gone = p.d || p.aw; return '<span class="av ' + (cls || '') + (gone ? ' gone' : '') + '" style="' + (gone ? '' : 'border-color:' + moodCol(ST.moodOf(p).score) + ';color:' + moodCol(ST.moodOf(p).score)) + '">' + esc(ini(p)) + '</span>'; };
+  const av = (p, cls) => { const gone = p.d || p.aw; return '<span class="av ' + (cls || '') + (gone ? ' gone' : '') + '" style="' + (gone ? '' : 'border-color:' + moodCol(ST.moodOf(p).score) + ';color:' + moodCol(ST.moodOf(p).score)) + '">' + (ST.Faces ? ST.Faces.svg(p, cls === 's' ? 26 : 36) : esc(ini(p))) + '</span>'; };
   // Switches, filters and tabs tell a screen reader whether they are on.
   const TOGGLE = /^(sw|fchip)\b|^on$|^$/;
   const btn = (act, arg, cls, inner, label) => '<button type="button" class="' + cls + '" data-act="' + act + '"' + (arg != null ? ' data-arg="' + esc(arg) + '"' : '') + (label ? ' aria-label="' + esc(label) + '"' : '') + ((TOGGLE.test(cls) && act !== 'back') || act === 'mz' || act === 'setspeed' ? ' aria-pressed="' + /\bon\b/.test(cls) + '"' : '') + '>' + inner + '</button>';
@@ -31,7 +31,9 @@
   const bar = (pct, col) => '<div class="bar"><i style="width:' + Math.max(2, Math.min(100, pct)) + '%;background:' + col + '"></i></div>';
   const catCol = (e) => 'var(--' + ST.cat(e) + ')';
   const when = (e, now) => { if (e.d === now.day) return ST.clock(e.h); const c = ST.ymd(e.d), n = ST.ymd(now.day); if (now.day - e.d < 6) return ST.DOW[c.dow]; return ST.MON[c.m] + ' ' + c.d + (c.y !== n.y ? ', ' + c.y : ''); };
-  const erow = UI.erow = (e, now, full) => btn('event', e.i, 'erow', '<span class="dot" style="background:' + catCol(e) + '"></span><span class="ebody"><span class="etext">' + esc(ST.text(e)) + '</span><span class="emeta"><b style="color:' + catCol(e) + '">' + ST.CATS[ST.cat(e)][0] + '</b> · ' + (full ? ST.dateStr(e.d) : when(e, now)) + (ST.hushed(e) ? ' <span class="tag sec">Only you know</span>' : '') + '</span></span>');
+  // An event row. A div that acts as a button, so the names in it can be buttons of their own (tap a name: that person).
+  const tapDiv = (act, arg, cls, inner) => '<div class="' + cls + '" role="button" tabindex="0" data-act="' + act + '" data-arg="' + esc(arg) + '">' + inner + '</div>';
+  const erow = UI.erow = (e, now, full) => tapDiv('event', e.i, 'erow', '<span class="dot" style="background:' + catCol(e) + '"></span><span class="ebody"><span class="etext">' + linked(ST.text(e, LINK)) + '</span><span class="emeta"><b style="color:' + catCol(e) + '">' + ST.CATS[ST.cat(e)][0] + '</b> · ' + (full ? ST.dateStr(e.d) : when(e, now)) + (ST.hushed(e) ? ' <span class="tag sec">Only you know</span>' : '') + '</span></span>');
   const prow = UI.prow = (p, sub, right) => btn('person', p.id, 'prow', av(p) + '<span class="pb"><span class="pn">' + esc(ST.full(p)) + ' <span>' + ST.age(p, ST.T.day) + '</span></span><span class="sub1">' + esc(sub != null ? sub : ST.jobLine(p)) + '</span></span>' + (right ? '<span class="pr">' + right + '</span>' : ''));
   const pchip = (p, sub) => btn('person', p.id, 'pchip', av(p, 's') + '<span>' + esc(ST.full(p)) + (sub ? '<small>' + esc(sub) + '</small>' : '') + '</span>');
   const plBtn = (l, text) => (l ? btn('place', l.i, 'nm', esc(text || ST.plName(l))) : esc(text || 'out of town'));
@@ -296,8 +298,8 @@
     }
     const away = Object.keys(snap.where).filter((id) => snap.where[id].pl === -2).length, c = ST.ymd(now.day);
     let h = '<div class="mapwrap" id="mapwrap"><svg' + (z < 1 ? ' class="zoomed"' : '') + ' width="' + Math.round(MW * z) + '" height="' + Math.round(1080 * z) + '" viewBox="0 -150 ' + MW + ' 1080" role="img" aria-label="Map of ' + esc(T.name) + '">' + g + '</svg></div>';
-    h += '<div class="maptop">' + head('<span id="clock">' + A.mapLine(now) + '</span>', 'Where everyone is', btn('mz', null, 'rb' + (z < 1 ? ' on' : ''), svg('zoom', 20), 'Whole town')) + '<div class="fchips scrollx">' + [['all', 'Everyone'], ['follow', 'Following'], ['trouble', 'Having a hard time']].map((x) => btn('mf', x[0], 'fchip' + (f === x[0] ? ' on' : ''), x[1])).join('') + '</div></div>';
-    h += '<div class="maplegend"><span><i style="background:var(--soft)"></i>Going about their day</span><span><i style="background:var(--work)"></i>Having a hard time</span><span>' + away + ' working out of town</span>' + (z < 1 ? '<span>Tap a block to zoom in there.</span>' : '') + '</div>';
+    h += '<div class="maptop">' + head('<span id="clock">' + A.mapLine(now) + '</span>', 'Where everyone is', btn('mz', null, 'rb' + (z < 1 ? ' on' : ''), svg('zoom', 20), 'Whole town')) + '<div class="fchips scrollx">' + [['all', 'Everyone'], ['follow', 'Your people'], ['trouble', 'Having a hard time']].map((x) => btn('mf', x[0], 'fchip' + (f === x[0] ? ' on' : ''), x[1])).join('') + '</div></div>';
+    h += '<div class="maplegend"><span><i style="background:var(--soft)"></i>Going about their day</span><span><i style="background:var(--work)"></i>Having a hard time</span>' + (away ? '<span>' + (away === 1 ? 'One person is' : away + ' people are') + ' at work out of town</span>' : '') + (z < 1 ? '<span>Tap a block to zoom in there.</span>' : '') + '</div>';
     return h;
   };
 

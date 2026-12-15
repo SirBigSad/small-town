@@ -28,6 +28,15 @@
   const FX = ST.FX; FX.init(A);
   // Room above the full-size map (style.css, .mapwrap svg), so a place in the top streets can sit below the map's header.
   const MAPTOP = 200;
+  // The room above the map for its header: at least MAPTOP, more if the header is taller (bigger text, say).
+  // Kept as --mapgap on the screen, so calm redraws keep it.
+  let mGap = MAPTOP;
+  function mapGap() {
+    const top = $('.maptop'); if (!top) return mGap;
+    const g = Math.max(MAPTOP, Math.ceil(top.getBoundingClientRect().bottom - screenEl.getBoundingClientRect().top) + 4);
+    if (g !== mGap || screenEl.style.getPropertyValue('--mapgap') !== g + 'px') { mGap = g; screenEl.style.setProperty('--mapgap', g + 'px'); }
+    return g;
+  }
   // The five tabs. The screen ids stay as they always were; only the words on the tab bar changed:
   // town = Today, people = People, map = Map, paper = News, more = Town. Catch up is a page pushed over Today.
   const MAIN = { town: 1, people: 1, map: 1, paper: 1, more: 1 };
@@ -122,7 +131,9 @@
   }
   // A short message at the bottom, with Roger beside it (pose: how he reacts, if at all).
   function toast(msg, pose) {
-    toastEl.textContent = msg; toastEl.hidden = false; FX.toastFrog(pose || null);
+    toastEl.textContent = msg; toastEl.hidden = false;
+    // One Roger at a time: on Today he is already on screen, so the toast comes without him.
+    if (V.screen === 'town' && screenEl.querySelector('[data-frog="today"]')) FX.toastFrogOff(); else FX.toastFrog(pose || null);
     clearTimeout(toast.t); toast.t = setTimeout(() => { toastEl.hidden = true; FX.toastFrogOff(); }, 2800);
   }
   A.toast = toast;
@@ -200,7 +211,7 @@
     // Sideways rows of chips keep their place too, even when a calm redraw had to replace them.
     const rows = fresh ? [] : Array.prototype.map.call(screenEl.querySelectorAll('.scrollx'), (e) => e.scrollLeft);
     const rowsBack = () => rows.forEach((x, i) => { const e = screenEl.querySelectorAll('.scrollx')[i]; if (e && e.scrollLeft !== x) e.scrollLeft = x; });
-    if (calm && !fresh) { A.calm.draws++; screenEl.classList.add('still'); A.calm.parts += patch(screenEl, html); rowsBack(); drawTabbar(); applyTheme(); FX.after(screenEl); lastDraw = Date.now(); lastDay = ST.T ? ST.T.day : -1; return; }
+    if (calm && !fresh) { A.calm.draws++; screenEl.classList.add('still'); A.calm.parts += patch(screenEl, html); rowsBack(); if (V.screen === 'map') mapGap(); drawTabbar(); applyTheme(); FX.after(screenEl); lastDraw = Date.now(); lastDay = ST.T ? ST.T.day : -1; return; }
     // A redraw of the same screen keeps Roger where he is; a new screen starts afresh.
     if (fresh) screenEl.innerHTML = html;
     else { const tmp = screenEl.cloneNode(false); tmp.innerHTML = html; graft(screenEl, tmp); while (screenEl.firstChild) screenEl.removeChild(screenEl.firstChild); while (tmp.firstChild) screenEl.appendChild(tmp.firstChild); }
@@ -208,8 +219,9 @@
     rowsBack();
     // "Show on the map" or a tap on the whole town: that place, in the middle of the part of the map below the header.
     const at = V.screen === 'map' && V.mapAt != null && ST.T && ST.T.L[V.mapAt]; V.mapAt = null;
-    if (at) { const w = $('#mapwrap'), top = $('.maptop'), ht = top ? top.getBoundingClientRect().bottom : 0; w.scrollLeft = at.x + at.w / 2 - window.innerWidth / 2; w.scrollTop = MAPTOP + at.y + 150 + at.h / 2 - (window.innerHeight + ht) / 2; }
-    else if (V.screen === 'map') { const w = $('#mapwrap'), z = V.mz || 1; if (mscroll && !V.mapReset) { w.scrollLeft = mscroll[0]; w.scrollTop = mscroll[1]; } else { w.scrollLeft = 380 * z - window.innerWidth / 2; w.scrollTop = (400 + 150) * z + (z < 1 ? 150 : MAPTOP) - window.innerHeight / 2; V.mapReset = 0; } }
+    const gap = V.screen === 'map' ? mapGap() : MAPTOP;
+    if (at) { const w = $('#mapwrap'), top = $('.maptop'), ht = top ? top.getBoundingClientRect().bottom : 0; w.scrollLeft = at.x + at.w / 2 - window.innerWidth / 2; w.scrollTop = gap + at.y + 150 + at.h / 2 - (window.innerHeight + ht) / 2; }
+    else if (V.screen === 'map') { const w = $('#mapwrap'), z = V.mz || 1; if (mscroll && !V.mapReset) { w.scrollLeft = mscroll[0]; w.scrollTop = mscroll[1]; } else { w.scrollLeft = 380 * z - window.innerWidth / 2; w.scrollTop = (400 + 150) * z + gap - window.innerHeight / 2; V.mapReset = 0; } }
     drawTabbar(); applyTheme(); FX.after(screenEl); FX.landed(screenEl); lastDraw = Date.now(); lastDay = ST.T ? ST.T.day : -1;
   }
   // The guide remembers the chapter and the spot you were reading, so you can carry on later.
@@ -849,8 +861,9 @@
     },
     // ---- Roger, tips and the new switches
     // Tap Roger on Today: finish his line; if time is paused, wake the town; otherwise his next thing about the town.
-    roger: () => {
-      if (FX.finish('today')) return;
+    // The bubble's own button ('wake') always does its job; only a tap on Roger himself just finishes a line being typed.
+    roger: (a) => {
+      if (a === 'wake') FX.finish('today'); else if (FX.finish('today')) return;
       if (S.paused) { S.paused = false; anchor(); saveSettings(); draw(false); FX.react('today', 'wave'); return; }
       V.rn = (V.rn || 0) + 1; draw(false);
       const r = ST.W && ST.W.rogerLine ? ST.W.rogerLine(A, V.rn) : null; FX.react('today', r && r.pose === 'cheer' ? 'cheer' : 'nod');
@@ -998,12 +1011,12 @@
     range: (a) => { V.range = a; V.more = null; draw(false); },
     pf: (a) => { V.pf = a; V.pcap = 60; V.more = null; draw(false); }, ps: (a) => { V.ps = a; closeSheet(); draw(false); }, pmore: () => { V.pcap = (V.pcap || 60) + 80; draw(false); },
     mf: (a) => { V.mf = a; V.more = null; draw(false); },
-    mz: () => { V.mhi = null; const w = $('#mapwrap'), z0 = V.mz || 1, z1 = z0 < 1 ? 1 : Math.min(1, window.innerWidth / (ST.T.mapW || 760)); const sx = w.scrollLeft, sy = w.scrollTop, m0 = z0 < 1 ? 150 : MAPTOP, m1 = z1 < 1 ? 150 : MAPTOP, cx = (w.scrollLeft + window.innerWidth / 2) / z0, cy = (w.scrollTop + window.innerHeight / 2 - m0) / z0; const b = V.mzBack; V.mz = z1; draw(false); const w2 = $('#mapwrap');
+    mz: () => { V.mhi = null; const w = $('#mapwrap'), z0 = V.mz || 1, z1 = z0 < 1 ? 1 : Math.min(1, window.innerWidth / (ST.T.mapW || 760)); const sx = w.scrollLeft, sy = w.scrollTop, m0 = mGap, cx = (w.scrollLeft + window.innerWidth / 2) / z0, cy = (w.scrollTop + window.innerHeight / 2 - m0) / z0; const b = V.mzBack; V.mz = z1; draw(false); const w2 = $('#mapwrap');
       // Zooming back in returns to the same spot, unless the map was moved while zoomed out.
       if (z1 >= 1 && b && Math.abs(sx - b[2]) < 3 && Math.abs(sy - b[3]) < 3) { w2.scrollLeft = b[0]; w2.scrollTop = b[1]; V.mzBack = null; return; }
-      w2.scrollLeft = cx * z1 - window.innerWidth / 2; w2.scrollTop = cy * z1 + m1 - window.innerHeight / 2;
+      w2.scrollLeft = cx * z1 - window.innerWidth / 2; w2.scrollTop = cy * z1 + mGap - window.innerHeight / 2;
       V.mzBack = z1 < 1 ? [sx, sy, w2.scrollLeft, w2.scrollTop] : null; },
-    pr: (a) => { V.pr = a; draw(false); screenEl.scrollTop = 0; }, pr2: (a) => { V.pr = a; tab('paper'); },
+    pr: (a) => { V.pr = a; draw(false); screenEl.scrollTop = 0; }, pr2: (a) => { V.pr = a; if (a !== 'all') V.nseg = 'ledger'; tab('paper'); },
     listen: (a) => listenTo(ST.P(+a)),
     listenpl: (a) => { const pr = pairAt(+a, 0); if (!pr) { toast('Nobody is talking here right now.'); return; } V.talk = { a: pr[0].id, b: pr[1].id, pl: +a, n: 0, skip: 0 }; go('talk'); },
     talknext: (a) => { const t = V.talk; if (!t) return; if (a === 'same' && t.n >= (t.skip || 0) * 3 + 6) { toast('They’ve said all they’re going to say for now.'); return; } if (a === 'same') t.n++; else { t.skip = (t.skip || 0) + 1; const pr = pairAt(t.pl, t.skip * 7); if (pr) { t.a = pr[0].id; t.b = pr[1].id; t.n = t.skip * 3; } else { toast('Nobody else is here.'); return; } } draw(true); }
@@ -1030,7 +1043,11 @@
     else if (e.target.id === 'pq') { V.pq = e.target.value; V.pcap = 60; const l = $('#plist'); if (l) l.innerHTML = UI.peopleList(A); }
     else if (e.target.id === 'sq') { V.q = e.target.value; V.more = null; clearTimeout(searchWait); searchWait = setTimeout(() => { const l = $('#sres'); if (l) l.innerHTML = UI.searchResults(A); }, 250); }
   });
-  document.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.tagName === 'INPUT') e.target.blur(); });
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' && e.target.tagName === 'INPUT') e.target.blur();
+    // Rows that act as buttons (so the names in them can be buttons too) answer Enter and Space like a button.
+    else if ((e.key === 'Enter' || e.key === ' ') && e.target.matches && e.target.matches('div[role="button"][data-act]')) { e.preventDefault(); e.target.click(); }
+  });
 
   // ---------- leaving and coming back ----------
   // What will happen to the people you follow while the app is closed. The town's dice are saved with it,
@@ -1056,7 +1073,7 @@
     else if (x[0] === 'p') { tab('town'); if (T.P[+x[1]]) go('person', +x[1]); }
     // The morning paper covers a real day, which can be many town days: open a range that holds all of it.
     else if (x[0] === 'catch') ACT.wheel('catch');
-    else if (x[0] === 'paper') { const sp = x[1] && !isNaN(+x[1]) ? T.day - +x[1] : 6; V.pr = sp <= 0 ? 'day' : sp <= 6 ? 'week' : 'year'; tab('paper'); }
+    else if (x[0] === 'paper') { const sp = x[1] && !isNaN(+x[1]) ? T.day - +x[1] : 6; V.pr = sp <= 0 ? 'day' : sp <= 6 ? 'week' : 'year'; V.nseg = 'ledger'; tab('paper'); }
     else tab('town');
   }
   A.opened = () => opened();

@@ -501,6 +501,9 @@ const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) fails++
     // (a) a tip sits on the page, Got it puts it away, and the next tip (the clock) takes its place.
     ok(await e6(() => !!document.querySelector('#screen [data-tip="today"]')), 'Today shows its tip to an old player');
     await a6('tipok', 'today'); ok(await e6(() => !document.querySelector('#screen [data-tip="today"]') && ST.APP.S.tips.today === 1 && !!document.querySelector('#screen [data-tip="clock"]')), 'Got it puts it away, and the clock tip comes next');
+    // (a, E45) a real tap on the tab bar works while a tip is on the page.
+    await p6.click('#tabbar [data-act="wheel"][data-arg="map"]', { timeout: 5000 }); await w6(100);
+    ok(await e6(() => ST.APP.V.screen === 'map'), 'with a tip on the page, tapping the Map tab opens the Map');
     await a6('wheel', 'people'); ok(await e6(() => !document.querySelector('#screen [data-tip]')), 'People has no tip for an old player');
     await a6('wheel', 'town');
     // (i) every action from build 3 still exists.
@@ -510,12 +513,20 @@ const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) fails++
     // (g, f) paused: the clock pill says so, and tapping Roger wakes the town.
     await e6(() => { ST.APP.S.paused = true; }); await a6('wheel', 'people'); await a6('wheel', 'town');
     ok(/paused/i.test(await e6(() => (document.querySelector('#screen .pill.clock') || {}).textContent || '')), 'paused: the clock pill says Paused');
+    // The Wake it up button works at once, even while Roger's line is still being typed.
+    await a6('roger', 'wake'); await w6(100);
+    ok(await e6(() => !ST.APP.S.paused), 'Wake it up wakes a paused town on the first tap');
+    await e6(() => { ST.APP.S.paused = true; }); await a6('wheel', 'people'); await a6('wheel', 'town');
     await e6(() => { if (ST.FX.finish) ST.FX.finish('today'); }); await a6('roger'); await w6(100); if (await e6(() => ST.APP.S.paused)) await a6('roger');
     ok(await e6(() => !ST.APP.S.paused), 'tapping Roger wakes a paused town');
     // (h) skip a week: seven days on, no new restore point, back on Today.
     const k0 = await e6(() => ({ d: ST.T.day, n: ST.APP.kept().pts.length }));
     await a6('skipd', 7); await p6.waitForFunction(() => !ST.APP.V.busy && ST.APP.V.screen === 'town', null, { timeout: 60000 }).catch(() => {});
     ok(await e6((k) => ST.T.day === k.d + 7 && ST.APP.kept().pts.length === k.n && ST.APP.V.screen === 'town', k0), 'skipping a week moves seven days, keeps no restore point and lands on Today');
+    // Read the full paper opens The Ledger, even after a look at Your people.
+    await a6('wheel', 'paper'); await a6('nseg', 'yours'); await a6('wheel', 'town'); await a6('pr2', 'week');
+    ok(await e6(() => ST.APP.V.screen === 'paper' && ST.UI.newsSeg(ST.APP) === 'ledger'), 'Read the full paper opens The Ledger, even after Your people');
+    await a6('wheel', 'town');
     // (c) buzzes: a tab is a tick, Follow is a confirm; switched off, nothing.
     const fid = await e6(() => ST.T.live.find((id) => ST.T.follow.indexOf(id) < 0));
     await e6(() => { window.__buzz = []; }); await p6.click('#tabbar [data-arg="people"]', { timeout: 5000 }); await a6('person', fid); await a6('follow', fid); await w6(50);

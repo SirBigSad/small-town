@@ -174,14 +174,15 @@
   FX.flyFace = (id, from, done) => {
     const tab = $('#tabbar:not([hidden]) [data-arg="town"]');
     const fin = () => { if (done) done(); };
-    if (FX.calm() || !from || !tab || !from.getBoundingClientRect || !ST.LOOK) { fin(); return; }
-    const a = from.getBoundingClientRect(), b = tab.getBoundingClientRect(); if (!a.width) { fin(); return; }
+    if (FX.calm() || !from || !from.getBoundingClientRect || !ST.LOOK) { fin(); return; }
+    // On a pushed page the tab bar is hidden: the face flies to where the Today tab sits, bottom left, and fades there.
+    const a = from.getBoundingClientRect(), b = tab ? tab.getBoundingClientRect() : { left: window.innerWidth / 10 - 20, top: window.innerHeight - 56, width: 40 }; if (!a.width) { fin(); return; }
     const chip = document.createElement('div'); chip.className = 'flyface'; chip.style.left = (a.left + a.width / 2 - 20) + 'px'; chip.style.top = (a.top + a.height / 2 - 20) + 'px';
     chip.innerHTML = ST.LOOK.face(ST.P(id), 40, { ring: false }); document.body.appendChild(chip);
     const dx = b.left + b.width / 2 - (a.left + a.width / 2), dy = b.top + 14 - (a.top + a.height / 2), ex = -(a.left + a.width / 2) + 36;
     const an = chip.animate([{ transform: 'translate(0,0) scale(1)' }, { transform: 'translate(' + (ex * 0.55) + 'px,-36px) scale(1.15)', offset: 0.25 },
-      { transform: 'translate(' + ex + 'px,' + (dy * 0.45) + 'px) scale(.9)', offset: 0.6 }, { transform: 'translate(' + dx + 'px,' + dy + 'px) scale(.45)', opacity: 0.3 }], { duration: 760, easing: 'cubic-bezier(.45,0,.25,1)', fill: 'forwards' });
-    an.onfinish = () => { chip.remove(); const ps = $('.pillspace', tab); if (ps) ps.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.22)' }, { transform: 'scale(1)' }], { duration: 340 }); FX.buzz('tick'); fin(); };
+      { transform: 'translate(' + ex + 'px,' + (dy * 0.45) + 'px) scale(.9)', offset: 0.6 }, { transform: 'translate(' + dx + 'px,' + dy + 'px) scale(.45)', opacity: tab ? 0.3 : 0 }], { duration: 760, easing: 'cubic-bezier(.45,0,.25,1)', fill: 'forwards' });
+    an.onfinish = () => { chip.remove(); const ps = tab ? $('.pillspace', tab) : null; if (ps) ps.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.22)' }, { transform: 'scale(1)' }], { duration: 340 }); FX.buzz('tick'); fin(); };
   };
   const HAT = '<svg viewBox="0 0 26 26"><ellipse cx="13" cy="20" rx="11.5" ry="3.4" fill="#f2b540"/><path d="M6.5 19.5V8c0-1.5 3-2.5 6.5-2.5s6.5 1 6.5 2.5v11.5c0 1-3 1.8-6.5 1.8s-6.5-.8-6.5-1.8Z" fill="#f2b540"/><path d="M6.5 15c0 1 3 1.8 6.5 1.8s6.5-.8 6.5-1.8v3c0 1-3 1.8-6.5 1.8s-6.5-.8-6.5-1.8Z" fill="#ff6f5e"/><ellipse cx="13" cy="8" rx="6.5" ry="2.2" fill="#ffd27a"/></svg>';
   FX.hats = () => {

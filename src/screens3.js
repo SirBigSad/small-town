@@ -19,7 +19,7 @@
       ['p', 'You do not play anybody and you cannot lose. There is no score and no ending. You are the one person who can see everything: where everyone is, what they think, what they have wrong, and why each thing happened.'],
       ['h', 'Roger'],
       ['p', 'Roger is a green frog in a little hat. He lives on Today and tells you, in one line, the thing most worth knowing right now. His lines are always about what really happened in your town. Tap him for another one. When time is paused he sleeps; tap him to wake the town up.'],
-      ['p', 'He also peeks over the top of every screen. Tap his head there for a tip about that screen, or for this guide. If you would rather not see him, switch off “Show Roger” in Settings: his lines then show as plain text.'],
+      ['p', 'He also sits in a small round help button by the title of every other screen (on Today it is a ?). Tap it for a tip about that screen, or for this guide. If you would rather not see him, switch off “Show Roger” in Settings: his lines then show as plain text.'],
       ['h', 'What you actually do'],
       ['l', ['Check in and see what happened since last time.', 'Follow the people you find interesting. They become Your people.', 'Trace any event back to what caused it, sometimes across decades.', 'Listen in on conversations.', 'Read the paper, the diaries and the police files.', 'Watch the town change over months and years.']],
       ['h', 'Sixty years before you'],
@@ -37,7 +37,7 @@
       ['h', 'Search'],
       ['p', 'The magnifier at the top of Today and People searches everything: people by any part of their name (“Vickers” finds a woman born Vickers), places, and every event that ever happened.'],
       ['h', 'Help on every screen'],
-      ['p', 'Roger’s head peeks over the line above each screen’s title. On a screen with a tip, tapping him shows that tip again, with “More in the guide”. Elsewhere it opens the chapter of this guide about that screen. Back takes you back. The guide remembers where you stopped reading: open it again and “Carry on reading” takes you back to the same spot. Finish a chapter and it offers the next one.'],
+      ['p', 'Next to each screen’s title is a small round help button with Roger’s face (a ? on Today). On a screen with a tip, tapping it shows that tip again, with “More in the guide”. Elsewhere it opens the chapter of this guide about that screen. Back takes you back. The guide remembers where you stopped reading: open it again and “Carry on reading” takes you back to the same spot. Finish a chapter and it offers the next one.'],
       ['h', 'Tips'],
       ['p', 'The first time you open a tab, a small card under the title says what it is for. It never covers anything; tap “Got it” to put it away. “Show tips again” in Settings brings them all back.'],
       ['h', 'Sheets'],
@@ -48,17 +48,17 @@
     ['Today', 'Your starting point every visit', [
       ['p', 'Today is the tab the app opens on. From top to bottom:'],
       ['h', 'The top'],
-      ['p', 'A greeting, the town’s name, and the magnifier for search. Under it, the clock: it says Live, Fast or Paused, then the town’s date and time and the weather. Tap it for the Time sheet (see the Time chapter).'],
+      ['p', 'A greeting, the town’s name, and the magnifier for search. Under it, the clock: it says Live, Fast or Paused, then the town’s date and time and the weather. Tap it for the Time sheet (see the Time chapter). Under the clock, one line about the town today, like “A cold, snowy Sunday in Harlow Creek.”'],
       ['h', 'Roger'],
       ['p', 'Roger stands on the rooftops and says the one thing worth knowing now: what happened while you were away, today’s news, the biggest story, or how the town feels. His bubble has one button that takes you there. Tap Roger for his next line: something from this day in history, an old record, a legend, or what is coming up. When time is paused he sleeps; tap him to wake the town.'],
-      ['h', 'What’s new and Start with the past'],
-      ['p', 'After an update, a card lists what is new in that build. Got it puts it away. For your first two weeks, four tiles open the oldest feud, a wrong conviction or a case that went cold, the most retold legend, and the oldest person in town. Tap Done to put them away.'],
       ['h', 'Since you left'],
       ['p', 'If time passed while the app was closed, a card starts with a short summary of what you missed, then the most important things. See all opens Catch up. It stays until you tap Done, so a quick look at another app doesn’t wipe it. Once you have opened Catch up, it clears the next time you leave.'],
       ['h', 'Look at this next'],
-      ['p', 'Up to three recent stories worth your time, biggest first. Swipe sideways for the next one. “Read what happened” opens the story and what led to it.'],
+      ['p', 'Right under Roger: up to three recent stories worth your time, biggest first, leaving out the one Roger is already telling you. Swipe sideways for the next one. Tap a name to open that person. “Read what happened” opens the story and what led to it.'],
+      ['h', 'What’s new and Start with the past'],
+      ['p', 'After an update, a card lists what is new in that build. Got it puts it away. For your first two weeks, four tiles open the oldest feud, a wrong conviction or a case that went cold, the most retold legend, and the oldest person in town. Tap Done to put them away.'],
       ['h', 'Three tiles'],
-      ['p', 'How many people live here (with births and deaths this year), how the town feels and why, and the weather. Tap the weather for the week’s forecast and the worst storms on record.'],
+      ['p', 'How many people live here (with births and deaths this year), the town’s mood and why, and the weather. Tap the weather for the week’s forecast and the worst storms on record.'],
       ['h', 'Your people'],
       ['p', 'Everyone you follow, with their mood and what they are doing right now. Tap one to open them. The last card finds more people to follow.'],
       ['h', 'Your stories and Pinned'],
@@ -182,7 +182,7 @@
     ['The map and places', 'Streets, buildings and what is inside them', [
       ['h', 'The map'],
       ['p', 'The Map shows the town from above: Main Street, the side streets, the river, every house and business. Drag to move around. The zoom button switches between the whole town and close up. On the whole town, tap any block to zoom in right there.'],
-      ['l', ['Filters at the top: Everyone, Your people, or Having a hard time.', 'Your people show as small faces, ringed in gold, on the block where they are right now. Tap a face to open them.', 'Dots are people, where they are right now. They move in place as the clock runs, without the map jumping. Drag the slider under the filters to see where they were earlier today, and tap a building to see who was there at that hour (Listen in is only for now). Now brings the map back to the present.', 'Close up, tap a building for a quick preview: who is inside and what the place is. Tap “Open” in the preview to go to the place.', 'Show on the map: the map button at the top of a place’s or a household’s screen, and “On the map” on a person’s Now tab, open the map close up with the place ringed (and the person’s name over it; the ring follows them as they move about). Back takes you back.']],
+      ['l', ['Filters at the top: Everyone, Your people, or Having a hard time.', 'Your people show as small faces, ringed in gold, at the top corner of the block where they are right now. Tap a face to open them.', 'Dots are people, where they are right now. They move in place as the clock runs, without the map jumping. Drag the slider under the filters to see where they were earlier today, and tap a building to see who was there at that hour (Listen in is only for now). Now brings the map back to the present.', 'Close up, tap a building for a quick preview: who is inside and what the place is. Tap “Open” in the preview to go to the place.', 'Show on the map: the map button at the top of a place’s or a household’s screen, and “On the map” on a person’s Now tab, open the map close up with the place ringed (and the person’s name over it; the ring follows them as they move about). Back takes you back.']],
       ['h', 'A town that changes shape'],
       ['p', 'Houses age and fall apart if nobody keeps them up. When every lot is taken and times are good, surveyors stake out a new street at the east edge and the map gets wider. While the road crew grades it, it shows as a dashed road marked “coming”. A few months later the mayor cuts the ribbon, it is in the paper, and its lots go on sale. It never happens in the town’s first twenty years, at most once every ten years, and the town can grow up to seven new streets. Families build on empty lots too, including the cheap ones on the creek side of Creek Rd. When no house stands empty, a builder from Milford puts up houses to sell, on a new street first, then on empty lots, and by the creek once there is a levee. When the town shrinks, blocks empty out.'],
       ['h', 'A place’s screen'],
@@ -374,7 +374,7 @@
     const n = A.V.arg == null || isNaN(+A.V.arg) ? -1 : +A.V.arg, read = A.S.read || {};
     if (n < 0 || !G[n]) {
       const done = G.filter((c, i) => read[i]).length;
-      let h = head('Town · guide', 'How to use Small Town');
+      let h = head('Town', 'How to use Small Town');
       h += '<p class="hint">' + G.length + ' short chapters. Read them in order or jump to what you need. ' + (done ? done + ' of ' + G.length + ' read.' : 'The first three are enough to get going.') + '</p>';
       h += '<div class="list">' + G.map((c, i) => btn('guide', i, 'prow', '<span class="av' + (read[i] ? '' : ' s') + '"' + (read[i] ? ' style="background:var(--acc);color:var(--on)"' : '') + '>' + (i + 1) + '</span><span class="pb"><span class="pn">' + esc(c[0]) + '</span><span class="sub1">' + esc(c[1]) + '</span></span>')).join('') + '</div>';
       return h;

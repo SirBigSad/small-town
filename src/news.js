@@ -12,7 +12,7 @@
       'The clock on Today says Live, Fast or Paused. Tap it for the Time sheet: speed, pause, or skip a day or a week.',
       'Catch up now opens from Today, and settles back on Today when you are done.',
       'Settings, records, notes and your other towns are on the Town tab.',
-      'Tips sit on the page and never block it. Tap Got it to hide one, or the ? to see it again.',
+      'Tips sit on the page and never block it. Tap Got it to hide one. To see it again, tap the help button by the title.',
       'Taps now buzz the phone gently. Turn it off in Settings, along with Roger and moving parts.',
       'Search finds whole names properly, and finds married women by their old family name too.',
       'Not yet tried on a real phone: the buzzes and how the new look sits on a phone screen. If something looks wrong, say so.'

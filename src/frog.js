@@ -51,7 +51,7 @@
     '.frog>svg{position:absolute;inset:0;display:block;width:100%;height:100%;overflow:visible}',
     '.frog.is-tap>svg{cursor:pointer}',
     '.frog.is-peek{overflow:hidden}',
-    '.frog .fz text{font-family:inherit;font-size:30px;font-weight:800;fill:#e7c47f;opacity:0}',
+    '.frog .fz text{font-family:inherit;font-weight:800;fill:#e7c47f;opacity:0;stroke:#2a1f08;stroke-width:3px;paint-order:stroke}',
     '.frog.is-sleep .fz text{animation:frogZ 3s cubic-bezier(.3,.1,.4,1) infinite}',
     '.frog.is-sleep .fz text:nth-child(2){animation-delay:1s}',
     '.frog.is-sleep .fz text:nth-child(3){animation-delay:2s}',
@@ -192,7 +192,7 @@
   '</g>' +
 '</g>' +
 '<g class="fx">' +
-  '<g class="fz"><text x="180" y="40">z</text><text x="186" y="34">z</text><text x="192" y="28">Z</text></g>' +
+  '<g class="fz"><text x="172" y="50" font-size="56">z</text><text x="198" y="14" font-size="72">z</text><text x="232" y="-30" font-size="90">Z</text></g>' +
   '<g class="fs" opacity="0" stroke="#3a3328" stroke-width="3" stroke-linecap="round"><path d="M148 -6L144 10"/><path d="M162 -2L154 12"/></g>' +
 '</g>';
   }

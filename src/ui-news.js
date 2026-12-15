@@ -7,6 +7,9 @@
   const attr = (act, arg) => (act ? ' data-act="' + esc(act) + '"' + (arg != null ? ' data-arg="' + esc(arg) + '"' : '') : '');
   const btn = (act, arg, cls, inner, aria) => '<button type="button" class="' + cls + '"' + attr(act, arg) + (aria ? ' aria-label="' + esc(aria) + '"' : '') + '>' + inner + '</button>';
   const cat = (e) => ST.CATS[ST.cat(e)][0], col = (e) => 'var(--' + ST.cat(e) + ')';
+  // A div that acts as a button, so the names inside it can be tapped on their own (E24).
+  const tap = (act, arg, cls, inner) => '<div class="' + cls + '" role="button" tabindex="0"' + attr(act, arg) + '>' + inner + '</div>';
+  const textL = (e) => UI.linked(ST.text(e, UI.LINK));
   const note = (t) => '<div class="note">' + t + '</div>';
   const when = (e, now) => (UI.whenShort ? UI.whenShort(e, now) : ST.dateStr(e.d));
 
@@ -21,12 +24,12 @@
   const lead = (A, e, now) => {
     const cz = ST.causes(e).filter((x) => ST.printable(x)), ef = ST.effects(e).filter((x) => ST.printable(x) && ST.visible(x, now));
     const ppl = e.w.map(P).filter((p) => p).slice(0, 3);
-    return btn('event', e.i, 'paper-lead', '<span class="kicker">' + LOOK.catTag(e) + '<span class="t-small faint">' + ST.dateStr(e.d, true) + '</span></span>'
-      + '<h2>' + esc(ST.headline(e)) + '</h2><span class="lead-body dropcap">' + (ST.text(e).replace(/\.$/, '') === ST.headline(e).replace(/\.$/, '') ? '' : esc(ST.text(e))) + (cz.length ? ' It follows this: ' + esc(ST.text(cz[0])) : '') + (ef.length ? ' Since then: ' + esc(ST.text(ef[0])) : '') + '</span>'
+    return tap('event', e.i, 'paper-lead', '<span class="kicker">' + LOOK.catTag(e) + '<span class="t-small faint">' + ST.dateStr(e.d, true) + '</span></span>'
+      + '<h2>' + esc(ST.headline(e)) + '</h2><span class="lead-body dropcap">' + (ST.text(e).replace(/\.$/, '') === ST.headline(e).replace(/\.$/, '') ? '' : textL(e)) + (cz.length ? ' It follows this: ' + textL(cz[0]) : '') + (ef.length ? ' Since then: ' + textL(ef[0]) : '') + '</span>'
       + (ppl.length ? '<span class="lead-who">' + ppl.map((p) => '<span class="lw">' + face(p, 32) + '<span>' + esc(ST.full(p)) + '<small>' + esc(ST.jobLine(p)) + '</small></span></span>').join('') + '</span>' : '')
       + '<span class="readon">Read the story' + icon('chev', 'xs') + '</span>');
   };
-  const brief = (e, now) => btn('event', e.i, 'brief', '<span class="bk"><i class="dot" style="background:' + col(e) + '"></i>' + esc(cat(e)) + '</span><span class="bh">' + esc(ST.text(e)) + '</span><span class="t-small faint">' + when(e, now) + '</span>');
+  const brief = (e, now) => tap('event', e.i, 'brief', '<span class="bk"><i class="dot" style="background:' + col(e) + '"></i>' + esc(cat(e)) + '</span><span class="bh">' + textL(e) + '</span><span class="t-small faint">' + when(e, now) + '</span>');
 
   const ledger = (A, now) => {
     const T = ST.T, r = A.V.pr && A.V.pr !== 'all' ? A.V.pr : 'week';
@@ -77,7 +80,7 @@
     W.use(A);
     const now = A.now(), seg = UI.newsSeg(A);
     let h = mast(A, now);
-    h += UI.tip(A, 'news', 'The Ledger is the town paper. Your people is news about the people you follow. Past years goes back to the start.', 'left', UI.chapter('The paper and the archive'));
+    h += UI.tip(A, 'news', 'This is the town paper. Tap Your people for news about the people you follow. Tap Past years to go back to the start.', 'left', UI.chapter('The paper and the archive'));
     h += LOOK.seg('nseg', [['ledger', 'The Ledger'], ['yours', 'Your people'], ['past', 'Past years']], seg);
     return h + (seg === 'past' ? past(A, now) : seg === 'yours' ? yours(A, now) : ledger(A, now));
   };

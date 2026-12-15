@@ -455,7 +455,12 @@ if (ST.pack() !== before2 || ST.T !== T) { fails++; console.log('FAIL planning a
     for (let n = 0; n < 20; n++) shows('Roger line ' + n, W.rogerLine(A, n).text);
   });
   V.away = away; shows('the away story', ST.awayStory(UI.awayEvents(A), away)); V.away = null;
-  V.arg = who.id; V.tab = 'now'; shows('the person Now tab', UI.person(A));
+  // The row from that event up to the next one (rows can hold name buttons of their own).
+  const rowAt = (html, at) => { const nx = html.indexOf('data-act="event"', at + 10); return html.slice(at, nx < 0 ? at + 2000 : nx); };
+  // On the person's own page the Why list keeps every reason (it is the player's view), but a private one carries "Only you know".
+  V.arg = who.id; V.tab = 'now'; { const nowT = UI.person(A); let k = nowT.search(link), bad = false; while (k >= 0) { if (rowAt(nowT, k).indexOf('Only you know') < 0) bad = true; const r = nowT.slice(k + 10).search(link); k = r < 0 ? -1 : k + 10 + r; }
+    if (bad) { fails++; console.log('FAIL something only you know shows on the person Now tab without "Only you know"'); }
+    if (nowT.search(link) < 0) { fails++; console.log('FAIL the Why list on a person\'s page dropped a private reason'); } }
   const rn = W.rightNow(who, n0, ST.snapshot(n0)); shows('Right now', rn.line + ' ' + rn.why);
   if (ST.news(n0.day - 365, n0.day, n0).indexOf(hid) >= 0) { fails++; console.log('FAIL a private event made the news'); }
   shows('the digest', ST.digest(n0).text);
@@ -465,7 +470,7 @@ if (ST.pack() !== before2 || ST.T !== T) { fails++; console.log('FAIL planning a
   shows('the alerts and the morning paper', ST.TIME.plan({ t0: 0, away: 60, alerts: true, paper: 7, frames: true, off: {}, quiet: ST.TIME.QUIET[0] }));
   if (ST.pack() !== before1b) { fails++; console.log('FAIL planning changed the town'); }
   V.tab = 'life'; const life = UI.person(A), at = life.search(link);
-  if (at < 0 || life.slice(at, life.indexOf('</button>', at)).indexOf('Only you know') < 0) { fails++; console.log('FAIL the person\'s own life does not show the private event as "Only you know"'); }
+  if (at < 0 || rowAt(life, at).indexOf('Only you know') < 0) { fails++; console.log('FAIL the person\'s own life does not show the private event as "Only you know"'); }
   T.E.pop(); delete T.ei[ix]; who.drink = oldDrink; if (oldWhy === undefined) delete who.why.drinking; else who.why.drinking = oldWhy; W.cache.clear();
   // (e) Look at this next: recent (120 days at most), best first.
   const picks = W.heroPicks(A, 50);

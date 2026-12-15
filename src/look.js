@@ -177,17 +177,19 @@
   LOOK.still = (pose, size, o, A) => (rogerOn(A) && ST.Frog ? ST.Frog.still(pose, size, o) : '');
   // A tip (E11): a small card under the title. Never an overlay, so a tap anywhere else still works.
   // dir: which way Roger points ('left' or 'right'). help: the guide chapter for "More in the guide".
-  LOOK.tipCard = (key, text, dir, A, help) => '<div class="card tip" data-tip="' + esc(key) + '">'
-    + (rogerOn(A) && ST.Frog ? '<span class="tipfrog">' + ST.Frog.still('point', 64, { dir: dir === 'left' ? 'left' : 'right' }) + '</span>' : '')
+  const TIPPOSE = { people: 'wave', person: 'talk', news: 'talk', town: 'tiphat', search: 'think' };
+  LOOK.tipCard = (key, text, dir, A, help, noFrog) => '<div class="card tip' + (noFrog ? ' nofrog' : '') + '" data-tip="' + esc(key) + '">'
+    + (!noFrog && rogerOn(A) && ST.Frog ? '<span class="tipfrog">' + ST.Frog.still(TIPPOSE[key] || 'point', 48, { dir: dir === 'left' ? 'left' : 'right' }) + '</span>' : '')
     + '<div class="tipbody"><p>' + esc(text) + '</p><div class="tipacts"><button type="button" class="btn small primary" data-act="tipok" data-arg="' + esc(key) + '" data-buzz="click">Got it</button>'
     + (help != null ? '<button type="button" class="link" data-act="ghelp" data-arg="' + help + '">More in the guide</button>' : '') + '</div></div></div>';
 
   // ---------- the help head on every top bar ----------
   // Same markup as before (a .eyer line holding the .eye and a button.q that opens the guide's chapter), but the "?" is
-  // now a small still Roger peeking over the line. With Roger switched off it is a plain "?".
+  // now a small round button with Roger's face and a ?. On Today, where Roger already stands, and with Roger switched off it is a plain "?".
   UI.withHelp = (A, html) => {
     const n = UI.helpFor ? UI.helpFor(A) : null, h0 = n == null ? -1 : html.indexOf('<div class="head">'), i = h0 >= 0 || n == null ? h0 : html.indexOf('<div class="mast">'), j = i < 0 ? -1 : html.indexOf('<div class="eye"', i), k = j < 0 ? -1 : html.indexOf('</div>', j); if (k < 0) return html;
-    const inner = rogerOn(A) && ST.Frog ? ST.Frog.still('peek', 28) : '?';
+    // On Today Roger is already on screen, so the help button there is a plain "?".
+    const inner = rogerOn(A) && ST.Frog && !(A && A.V && A.V.screen === 'town') ? '<span class="qhead">' + ST.Frog.still('idle', 40, { bust: true }) + '</span><span class="qmark" aria-hidden="true">?</span>' : '?';
     return html.slice(0, j) + '<div class="eyer">' + html.slice(j, k + 6) + '<button type="button" class="q' + (inner === '?' ? '' : ' qfrog') + '" data-act="ghelp" data-arg="' + n + '" aria-label="How this screen works">' + inner + '</button></div>' + html.slice(k + 6);
   };
 })(typeof window !== 'undefined' ? (window.ST = window.ST || {}) : (global.ST = global.ST || {}));

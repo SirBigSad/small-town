@@ -24,7 +24,7 @@
   // unless that tip is one of the new ones they still need (set to 0 by the move-over in app.js).
   UI.tipSeen = (A, key) => { const t = (A && A.S && A.S.tips) || {}; return t[key] === 1 || (!!t.all && t[key] !== 0); };
   // A tip put away shows again when Roger's head on the top bar is tapped (V.tipShown).
-  UI.tip = (A, key, text, dir, help) => (!A || !A.S || (UI.tipSeen(A, key) && A.V.tipShown !== key) || (A.V && (A.V.busy || A.V.screen === 'deck')) ? '' : LOOK.tipCard(key, text, dir, A, help));
+  UI.tip = (A, key, text, dir, help, noFrog) => (!A || !A.S || (UI.tipSeen(A, key) && A.V.tipShown !== key) || (A.V && (A.V.busy || A.V.screen === 'deck')) ? '' : LOOK.tipCard(key, text, dir, A, help, noFrog));
   // The tip that belongs to the screen on show, if it has one (Today's is the clock's once Today's own was put away).
   const TIPS = { town: 'today', people: 'people', person: 'person', map: 'map', paper: 'news', more: 'town' };
   UI.tipKey = (A) => { const k = TIPS[A.V.screen]; if (k === 'today' && UI.tipSeen(A, 'today') && !UI.tipSeen(A, 'clock')) return 'clock'; return k || null; };
@@ -69,13 +69,13 @@
   };
 
   // ---------- Look at this next (E46): up to three stories, swiped sideways ----------
-  UI.heroCards = (A) => {
-    const now = A.now(), picks = W.heroPicks(A, 3); if (!picks.length) return '';
+  UI.heroCards = (A, skip) => {
+    const now = A.now(), picks = W.heroPicks(A, 4).filter((e) => e.i !== skip).slice(0, 3); if (!picks.length) return '';
     const card = (e) => {
       const who = e.w.map(P).filter((p) => p && ST.here(p)).slice(0, 3), led = ST.causes(e).filter((x) => ST.visible(x, now) && !W.hushed(x)).length;
       return '<article class="card hero"><div class="eyebrow">Look at this next</div><div class="meta-line">' + catTag(e) + '<span class="t-small faint">' + esc(when(e, now)) + '</span></div>'
         + '<h2 class="t-h2">' + textL(e) + '</h2>'
-        + (who.length ? '<div class="who">' + who.map((p) => btn('person', p.id, 'fchip facechip', face(p, 28, { ring: false }) + esc(p.fn))).join('') + '</div>' : '')
+        + (who.length ? '<div class="who">' + who.map((p) => btn('person', p.id, 'fchip facechip', face(p, 28, { ring: false }) + esc(who.some((o) => o !== p && o.fn === p.fn) ? ST.full(p) : p.fn))).join('') + '</div>' : '')
         + '<div class="go">' + btn('event', e.i, 'btn ghost small', 'Read what happened' + icon('arrowR', 'sm')) + (led ? '<span class="t-small faint">' + (led === 1 ? 'One thing' : numw(led) + ' things') + ' led here</span>' : '') + '</div></article>';
     };
     return '<section class="next" aria-label="Look at this next"><div class="viewport scrollx"><div class="track">' + picks.map(card).join('') + '</div></div>'
@@ -143,19 +143,23 @@
   UI.town = (A) => {
     W.use(A);
     const T = ST.T, now = A.now(), V = A.V, c = ST.ymd(now.day), mood = ST.townMood(now), wx = ST.wxNow(now), yr = T.yr || {};
-    let h = LOOK.topbar({ eye: greeting(now.hour) + ' in ' + esc(T.name.split(' ')[0]), title: T.name, search: true });
+    let h = LOOK.topbar({ eye: greeting(now.hour), title: T.name, search: true });
     h += '<div class="clockrow">' + LOOK.clockPill(A) + '</div>';
-    // One tip at a time: Today's own first, then the clock's (E16).
-    h += UI.tip(A, 'today', 'This is Today. Roger tells you what is going on. Tap him for more.', 'right', UI.chapter('Today'))
-      || UI.tip(A, 'clock', 'Tap the clock to speed up time, pause it, or skip ahead.', 'left', UI.chapter('Time'));
+    // The town's own line under the clock (E46): the first sentence of today's digest, or the mood.
+    h += '<p class="townline">' + esc(W.townLine(now)) + '</p>';
+    // One tip at a time: Today's own first, then the clock's (E16). Roger is right below, so the tip comes without him.
+    h += UI.tip(A, 'today', 'This is Today. Roger tells you what is going on. Tap him for more.', 'right', UI.chapter('Today'), true)
+      || UI.tip(A, 'clock', 'Tap the clock to speed up time, pause it, or skip ahead.', 'left', UI.chapter('Time'), true);
     h += UI.rogerStrip(A);
-    h += UI.newsCard(A) + UI.pastDoors(A) + UI.whoCard(A);
     h += UI.awayCard(A);
-    h += UI.heroCards(A);
+    // The main story right under Roger, leaving out the one he is already talking about.
+    const rl = W.rogerLine(A, V.rn || 0);
+    h += UI.heroCards(A, rl && rl.act === 'event' ? +rl.arg : null);
+    h += UI.newsCard(A) + UI.pastDoors(A) + UI.whoCard(A);
     // three tiles: people, the mood and its cause, the weather
     h += '<div class="stats tiles3">'
       + btn('wheel', 'people', 'stat', '<span class="lbl">People</span><span class="big num">' + T.live.length + '</span><span class="sub">' + (yr.b || yr.d ? (yr.b || 0) + ' born, ' + (yr.d || 0) + ' died this year' : 'A quiet year so far') + '</span>')
-      + btn(mood.why ? 'event' : 'go', mood.why ? mood.why.i : 'catch', 'stat', '<span class="lbl">The town feels</span><span class="big">' + mood.word + '</span><span class="sub">' + esc(mood.why ? ST.CATS[ST.cat(mood.why)][0] + ', ' + when(mood.why, now) : 'Nothing much going on') + '</span>')
+      + btn(mood.why ? 'event' : 'go', mood.why ? mood.why.i : 'catch', 'stat', '<span class="lbl">Town mood</span><span class="big">' + mood.word + '</span><span class="sub">' + esc(mood.why ? ST.CATS[ST.cat(mood.why)][0] + ', ' + when(mood.why, now) : 'Nothing much going on') + '</span>')
       + btn('go', 'weather', 'stat', '<span class="lbl">Weather</span><span class="big num">' + wx.t + '°</span><span class="sub">' + esc(cap(wx.text)) + '</span>') + '</div>';
     // your people (E17)
     const fol = (T.follow || []).map(P).filter((p) => p), snap = ST.snapshot(now);
@@ -212,15 +216,20 @@
     return h + '</div>';
   };
 
+  // A boxed list of choices, one per line with a small line under each, and a tick on the one in use (speeds, time away).
+  UI.choiceList = (act, items, on) => '<div class="speeds">' + items.map((x) => { const y = x[0] === on; return '<button type="button" class="' + (y ? 'on' : '') + '" data-act="' + esc(act) + '" data-arg="' + esc(x[0]) + '" aria-pressed="' + y + '"><span class="sp"><b>' + esc(x[1]) + '</b>' + (x[2] ? '<small>' + esc(x[2]) + '</small>' : '') + '</span><span class="tick">' + (y ? icon('check', 'sm') : '') + '</span></button>'; }).join('') + '</div>';
+
   // ---------- the Time sheet (from the clock pill) ----------
   // Pause or run, the speeds in plain words, skip a day or a week (no restore point), skip years (asks first),
   // the next big thing, the time-lapse, What if?, the weather, and the Time page.
   UI.timeSheet = (A) => {
     const S = A.S, now = A.now(), wx = ST.wxNow(now), st = W.speedWord(A);
-    const big = '<div class="bigclock"><div class="t num">' + (S.speed >= 1440 && !S.paused ? ST.dateStr(now.day) : ST.clock(now.hour, now.min)) + '</div><div class="d">' + esc(ST.dateStr(now.day)) + ' · ' + wx.t + '°, ' + esc(wx.text) + '</div></div>';
+    // At the fast speeds the big line is the date, so the line under it gives the weekday instead of the date again.
+    const fastD = S.speed >= 1440 && !S.paused;
+    const big = '<div class="bigclock"><div class="t num">' + (fastD ? ST.dateStr(now.day) : ST.clock(now.hour, now.min)) + '</div><div class="d">' + esc(fastD ? ST.DOW[ST.ymd(now.day).dow] : ST.dateStr(now.day)) + ' · ' + wx.t + '°, ' + esc(wx.text) + '</div></div>';
     let h = '<h2>Time</h2><p class="ctext">The town is ' + (st === 'Paused' ? 'on pause.' : st === 'Fast' ? 'running fast.' : 'running at real time.') + '</p>' + big;
     h += btn('pause', null, S.paused ? 'wide solid' : 'wide', icon(S.paused ? 'play' : 'pause', 'sm') + (S.paused ? 'Let the town run' : 'Pause the town'));
-    h += label('Speed') + '<div class="speeds">' + A.SPEEDS.map((s) => '<button type="button" class="' + (S.speed === s[0] && !S.paused ? 'on' : '') + '" data-act="setspeed" data-arg="' + s[0] + '" aria-pressed="' + (S.speed === s[0] && !S.paused) + '">' + esc(s[1]) + '<small>' + esc(s[2]) + '</small></button>').join('') + '</div>';
+    h += label('Speed') + UI.choiceList('setspeed', A.SPEEDS.map((s) => [s[0], s[1], s[3] || s[2]]), S.paused ? null : S.speed);
     h += label('Skip ahead') + '<div class="list boxed">'
       + LOOK.row({ act: 'skipd', arg: 1, icon: 'skip', title: 'A day', sub: 'To this time tomorrow' })
       + LOOK.row({ act: 'skipd', arg: 7, icon: 'skip', title: 'A week', sub: 'To this time next week' })

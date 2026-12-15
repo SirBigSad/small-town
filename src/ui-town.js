@@ -12,6 +12,10 @@
   const group = (t, inner) => label(t) + '<div class="card sgroup">' + inner + '</div>';
   const numRow = LOOK.numRow;
 
+  // The council's number (E34): days to the election when it is close, else how many seats it has.
+  const councilNum = (T, now) => { const nx = W.nextElection(now); if (nx && nx.days != null && nx.days <= 120) return nx.days + 'd'; const n = ((T.council && T.council.seats) || []).length; return n || ''; };
+  // Legends: the stories retold often enough, one per event, as the Legends page counts them.
+  const legends = (T) => { const seen = {}; (T.lore || []).forEach((l) => { if (T.ei[l.ev]) seen[l.ev] = 1; }); return Object.keys(seen).length; };
   // ---------- the Town tab ----------
   UI.more = (A) => {
     W.use(A);
@@ -29,20 +33,20 @@
     h += label('The town') + '<div class="list boxed">'
       + numRow('work', 'work', 'Work and money', open + ' businesses open', open, 'go', 'biz')
       + (mill ? numRow('mill', 'work', 'The mill', T.flags.millClosed ? 'Closed' : 'Working there now', T.flags.millClosed ? '' : mill.biz.staff.length, 'place', mill.i) : '')
-      + (hall ? numRow('flag', 'town', 'Council and elections', esc(W.electionLine(now) || (mayor ? 'Mayor ' + ST.full(mayor) : 'No mayor')), (W.nextElection(now) || {}).days != null && W.nextElection(now).days <= 120 ? W.nextElection(now).days + 'd' : '', 'place', hall.i) : '')
+      + (hall ? numRow('flag', 'town', 'Council and elections', (/d$/.test(String(councilNum(T, now))) ? 'Days to the election. ' : councilNum(T, now) ? 'Seats on the council. ' : '') + esc(W.electionLine(now) || (mayor ? 'Mayor ' + ST.full(mayor) : 'No mayor')), councilNum(T, now), 'place', hall.i) : '')
       + (sch ? numRow('cap', 'school', 'School', T.flags.schoolClosed ? 'Closed' : 'Students', T.flags.schoolClosed ? '' : kids, 'place', sch.i) : '')
       + (pol ? numRow('scales', 'trouble', 'Crime and courts', cases === 0 ? 'No open cases' : cases === 1 ? 'One case open' : cases + ' cases open', cases, 'place', pol.i) : '')
       + numRow('group', 'family', 'Circles', 'Clubs, crowds and teams', (T.G || []).filter((g) => !g.gone).length, 'go', 'groups')
-      + numRow('scroll', 'gossip', 'Legends', 'What people say', '', 'go', 'legends')
+      + numRow('scroll', 'gossip', 'Legends', 'What people say', legends(T) || '', 'go', 'legends')
       + numRow('road', 'town', T.N ? esc(T.N.name) : 'Next door', T.N && !T.N.plant ? 'The plant is closed' : 'The town next door', '', 'go', 'milford')
       + '</div>';
     h += label('History') + '<div class="list boxed">'
       + numRow('tree', 'family', 'Families', 'Every family tree', '', 'go', 'families')
-      + numRow('trophy', 'town', 'Records', 'Oldest, longest, most', '', 'go', 'records')
-      + numRow('clock', 'town', 'Year by year', years + ' years of history', '', 'pr2', 'all')
+      + numRow('trophy', 'town', 'Records', 'Oldest, longest, most', (ST.records() || []).length || '', 'go', 'records')
+      + numRow('news', 'town', 'Year by year', years + ' years of history', '', 'pr2', 'all')
       + numRow('star', 'love', 'Weekly recap', 'Your people this week', '', 'go', 'recap')
-      + numRow('clock', 'town', 'Coming up', 'In the next month', ST.comingUp(now, 30).length, 'go', 'coming')
-      + numRow('star', 'gossip', 'Threads to watch', 'Stories still going', ST.threads(now).length, 'go', 'threads')
+      + numRow('today', 'town', 'Coming up', 'In the next month', ST.comingUp(now, 30).length, 'go', 'coming')
+      + numRow('eye', 'gossip', 'Threads to watch', 'Stories still going', ST.threads(now).length, 'go', 'threads')
       + '</div>';
     h += label('Year by year since ' + T.founded) + '<div class="card">' + UI.yearChart(A) + '</div>';
     h += label('You') + '<div class="list boxed">'
@@ -50,7 +54,7 @@
       + LOOK.row({ act: 'go', arg: 'towns', icon: 'home', title: 'Your towns and backups', sub: 'Restore points, files, codes' })
       + LOOK.row({ act: 'go', arg: 'time', icon: 'clock', title: 'Time', sub: 'Skip ahead, time-lapse, what if' })
       + LOOK.row({ act: 'go', arg: 'guide', icon: 'guide', title: 'Guide', sub: 'How to use all of it' })
-      + LOOK.row({ act: 'go', arg: 'news', icon: 'star', title: 'What’s new', sub: ST.NEWS ? esc(ST.NEWS.title) : 'In this build' })
+      + LOOK.row({ act: 'go', arg: 'news', icon: 'box', title: 'What’s new', sub: ST.NEWS ? esc(ST.NEWS.title) : 'In this build' })
       + '</div>';
     return h;
   };
@@ -60,7 +64,7 @@
     const S = A.S, T = ST.T, PAL = (typeof window !== 'undefined' && window.PALETTES) || null;
     let h = LOOK.topbar({ back: true, eye: 'Town', title: 'Settings' });
     // Time
-    let x = A.SPEEDS.map((s) => btn('setspeed', s[0], 'row speedrow' + (S.speed === s[0] && !S.paused ? ' on' : ''), '<span class="body"><span class="name">' + s[1] + '</span><span class="meta">' + s[3] + '</span></span><span class="end">' + (S.speed === s[0] && !S.paused ? icon('check', 'sm') : '') + '</span>')).join('');
+    let x = UI.choiceList('setspeed', A.SPEEDS.map((s) => [s[0], s[1], s[3]]), S.paused ? null : S.speed);
     const on = S.sync !== false, gap = A.clockGap ? A.clockGap() : 0;
     x += srow('Follow the phone’s clock', 'At real time the town’s clock keeps step with your phone’s.', sw('syncset', on, 'Follow the phone’s clock'));
     if (on && A.synced && A.synced() && Math.abs(gap) >= 2) x += '<p class="hint">The town is ' + UI.span(gap) + (gap > 0 ? ' behind' : ' ahead of') + ' your phone.</p>' + btn('clockmatch', null, 'wide', gap > 0 ? 'Catch the town up to your phone’s time' : 'Run the town on to your phone’s time tomorrow');
@@ -68,7 +72,7 @@
     x += btn('go', 'time', 'wide', icon('clock', 'sm') + 'Skip ahead, time-lapse, what if');
     h += group('Time', x);
     // While the app is closed
-    h += group('While the app is closed', LOOK.seg('setaway', [[1, 'Real time'], [7, 'A week a day'], [30, 'A month a day']].map((y) => [y[0], y[1]]), S.away) + '<p class="hint">How far the town gets for each real day you are away.</p>');
+    h += group('While the app is closed', '<p class="hint">How far the town gets for each real day you are away.</p>' + UI.choiceList('setaway', [[1, 'Real time', 'A day away is a day in town.'], [7, 'A week a day', 'Each day away, a week goes by.'], [30, 'A month a day', 'Each day away, a month goes by.']], S.away));
     // Alerts
     const blocked = S.alerts && A.blocked && A.blocked();
     x = srow('Alerts for people you follow', blocked ? 'On here, but blocked in the phone’s settings.' : 'When something big happens to one of them.', sw('alerts', S.alerts, 'Alerts for people you follow'));
