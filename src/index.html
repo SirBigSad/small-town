@@ -7,6 +7,11 @@
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
+<script>
+// The crash diary's first catch: an error before the app has started is kept here until tools.js takes it.
+window.__errs = []; (function () { var p = function (m, s) { if (window.__errLog) { window.__errLog(m, s); return; } if (window.__errs.length < 30) window.__errs.push({ msg: String(m || '').slice(0, 300), stack: String(s || '').slice(0, 1500), at: Date.now() }); };
+  window.addEventListener('error', function (e) { if (e && e.message) p(e.message, e.error && e.error.stack); }); window.addEventListener('unhandledrejection', function (e) { var r = e && e.reason; p(r && r.message || r, r && r.stack); }); })();
+</script>
 <div id="app"></div>
 <div id="toast" class="toast" role="status" hidden></div>
 <div id="toastfrog" aria-hidden="true" hidden></div>
@@ -37,5 +42,6 @@
 <script src="news.js"></script>
 <script src="fx.js"></script>
 <script src="app.js"></script>
+<script src="tools.js"></script>
 </body>
 </html>

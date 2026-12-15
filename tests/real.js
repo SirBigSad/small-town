@@ -290,6 +290,13 @@ if (prev && !FAST) {
     if (/sort\(\s*\(\)\s*=>/.test(src)) fail(f + ' sorts with a random comparator');
     if (/Date\.now\(|new Date\(\)/.test(src)) fail(f + ' reads the real clock');
   });
+  // S0.5: the tester's tools stay outside: tools.js is in no node list, and no sim or view file names them.
+  ['check', 'many', 'run', 'screens'].forEach((t) => { const f = path.join(__dirname, t + '.js'); if (fs.existsSync(f) && /['"]tools['"]|tools\.js/.test(fs.readFileSync(f, 'utf8').replace(/\/\/.*$/gm, ''))) fail('tests/' + t + '.js loads tools.js'); });
+  { const fl = fs.readFileSync(path.join(__dirname, '../src/first.js'), 'utf8'); if (/tools\.js/.test(fl)) fail('first.js loads tools.js'); }
+  fs.readdirSync(path.join(__dirname, '../src')).filter((f) => /^(sim\d+|view2?)\.js$/.test(f)).forEach((f) => {
+    const src = fs.readFileSync(path.join(__dirname, '../src', f), 'utf8');
+    if (/A\.TOOLS|TOOLS\.|toolPut|__errs/.test(src)) fail(f + ' names the tester\'s tools');
+  });
   console.log('Determinism, screens and caches: checked.');
 }
 

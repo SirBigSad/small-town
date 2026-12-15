@@ -7,6 +7,8 @@
     id: 'y1',
     title: 'Test it on your own phone',
     items: [
+      'Hold any line or row that feels wrong for a moment to flag it, with a note; the flag keeps the moment.',
+      'If the app crashes or freezes, it keeps a diary and offers to send it next time.',
       'Small fixes: people move into the apartments, a fundraiser names each family once, a diner no longer opens in its own old building, and the names after a skip fit on a small screen.',
       'Not yet tried on a phone.'
     ]

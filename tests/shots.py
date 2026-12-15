@@ -190,6 +190,17 @@ try:
         act('wheel', 'more'); act('glance', 'retired'); pg.wait_for_timeout(300); shot('3c-glance-retired'); act('pf', 'all')
         act('go', 'search'); pg.wait_for_timeout(200)
         pg.fill('#sq', 'ward') if pg.is_visible('#sq') else None; pg.wait_for_timeout(500); shot('search-ward'); act('back')
+        # S0.5-A: the tester's tools. A held row's flag sheet, Testing with two flags, a flag's page, a problem, the crash card.
+        act('wheel', 'people'); pg.wait_for_timeout(200)
+        pg.evaluate("() => ST.APP.TOOLS.flagFor(document.querySelector('#screen .row[data-act=\"person\"]'))"); act('flagpick', 'sense'); shot('y1-flag-sheet')
+        if pg.is_visible('#flagnote'): pg.fill('#flagnote', 'She is far too young to run the store.')
+        act('flagsave'); act('wheel', 'town'); act('flag'); act('flagpick', 'often'); act('flagsave')
+        pg.evaluate("() => { ST.APP.note(new Error('A test problem for the pictures'), 'the button ccard', null, true); ST.APP.t0 = Date.now() + 1000; ST.APP.S.crashSeen = 0; }")
+        act('wheel', 'people'); act('wheel', 'town'); shot('y1-crash-card'); act('crashok')
+        act('wheel', 'more'); act('go', 'settings'); act('go', 'testing'); shot('y1-testing', True)
+        fid = pg.evaluate("() => ST.APP.TOOLS.flags()[1].id"); act('tflag', fid); shot('y1-flag-page', True); act('back')
+        pid = pg.evaluate("() => ST.APP.TOOLS.diary()[0].id"); act('tprob', pid); shot('y1-problem', True); act('back'); act('back')
+        pg.evaluate("() => { ST.APP.t0 = Date.now(); }")
         act('go', 'settings'); shot('settings', True); act('themeauto'); shot('settings-months', True); act('month', '6'); act('lefty'); act('wheel', 'town'); shot('town-june-lefty')
         # time: an hour a minute for a few seconds, then a jump of 3 days as if the app had been closed
         pg.evaluate("() => { ST.APP.S.theme.auto = true; ST.APP.S.left = false; ST.APP.S.speed = 43200; }"); pg.wait_for_timeout(6000); shot('town-fast')

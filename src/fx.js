@@ -298,6 +298,8 @@
   }
   function bindCard(el, st) {
     el._bound = true;
+    // A card that is dragged is never held to flag it (tools.js leaves anything under data-drag alone).
+    el.setAttribute('data-drag', '');
     const s = { x: 0, y: 0, r: 0, vx: 0, vy: 0 }; let drag = null;
     const liftOn = () => { if (s.lift) return; s.lift = true; el.classList.add('lift'); el.style.transition = 'none'; put(el, s); FX.buzz('lift'); };
     el.addEventListener('pointerdown', (e) => {

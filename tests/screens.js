@@ -252,7 +252,12 @@ if (ST.pack() !== before2 || ST.T !== T) { fails++; console.log('FAIL planning a
     V.screen = k; V.arg = help[k]; V.tab = 'now'; let h = ''; try { h = UI.withHelp(A, UI[k](A)); } catch (e) { h = String(e); }
     const m = /data-act="ghelp" data-arg="(\d+)"/.exec(h);
     if (!m || !ST.GUIDE[+m[1]] || h.indexOf('<div class="eyer">') < 0) { fails++; console.log('FAIL no "?" on the ' + k + ' screen'); }
+    // S0.5 (Y80): beside every "?" sits the small flag, "That felt wrong" (its action lives in tools.js, browser only).
+    if (m && !/<div class="eyer">(?:(?!<\/div><\/div>)[\s\S])*data-act="flag"/.test(h)) { fails++; console.log('FAIL no flag beside the "?" on the ' + k + ' screen'); }
   });
+  // The guide has a chapter for the tester's tools, and Settings and resetting points to it.
+  { const g = ST.GUIDE.find((c) => c[0] === 'Testing on your phone'), sr = JSON.stringify(ST.GUIDE.find((c) => c[0] === 'Settings and resetting'));
+    if (!g || !/Hold a line/.test(JSON.stringify(g)) || !/Testing group/.test(sr)) { fails++; console.log('FAIL the guide has no Testing on your phone, or Settings and resetting does not mention Testing'); } }
   V.screen = 'person'; V.arg = adult.id; V.tab = 'ties'; if (ST.GUIDE[UI.helpFor(A)][0] !== 'Between two people') { fails++; console.log('FAIL the "?" on a person’s People tab'); }
   V.screen = 'guide'; V.arg = null; V.tab = 'now';
   if (UI.withHelp(A, UI.guide(A)).indexOf('class="q"') >= 0) { fails++; console.log('FAIL the guide has a "?" of its own'); }

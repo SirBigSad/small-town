@@ -445,7 +445,7 @@ const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) fails++
   await ev(() => { ST.APP.V.away = null; window.__hidden = true; document.dispatchEvent(new Event('visibilitychange')); window.__hidden = false; window.__saved = JSON.parse(Native.files.town).day; window.__step = ST.stepDay; ST.stepDay = () => { ST.T.E.push({ bad: 1 }); throw new Error('test fault'); }; ST.T.min = 1439.95; });
   await wait(6000);
   ok(await ev(() => /went wrong/.test(document.querySelector('#toast').textContent) && ST.APP.S.paused && !ST.APP.V.busy && ST.APP.V.screen === 'town' && ST.T.day === window.__saved && !ST.T.E.some((e) => e.bad)), 'a bad day while watching: last save back, time paused');
-  ok(await ev(() => !!document.querySelector('#sheet [data-act="bugshare"]') && ST.APP.S.err && ST.APP.S.err.msg === 'test fault'), 'and it offers to share the details of the problem');
+  ok(await ev(() => !!document.querySelector('#sheet [data-act="bugshare"]') && ST.APP.S.err && ST.APP.lastErr().msg === 'test fault' && ST.APP.lastErr().crash === 1), 'and it offers to share the details of the problem');
   await act('bugshare');
   ok(await ev(() => /Small Town bug report/.test(Native.shared) && /test fault/.test(Native.shared) && /seed \d+/.test(Native.shared) && /Build /.test(Native.shared)), 'the bug report holds the build, the town and the problem');
   await ev(() => { ST.APP.S.paused = true; }); await act('errgo');
@@ -724,6 +724,104 @@ const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) fails++
     ok(await e6(() => document.documentElement.classList.contains('calm') && (window.Frog || ST.Frog).calm === true && document.getAnimations().filter((x) => x.effect && x.effect.getTiming().iterations === Infinity).length === 0), 'Less motion: calm page, calm Roger, nothing moving forever');
     await a6('calmset');
     await p6.close(); }
+
+  // ---------- S0.5-A: the crash diary (Y83) and "That felt wrong" (Y80), tools.js ----------
+  { const zlib = require('zlib'), old = zlib.gunzipSync(fs.readFileSync(path.join(__dirname, 'old-save-build4.json.gz'))).toString();
+    // The phone, with a Java side that can play back a diary of its own.
+    const JAVA = ';Native.java = JSON.stringify([{ at: Date.now() - 60000, src: "java", where: "java", msg: "java.lang.IllegalStateException: test", stack: "at Test", crash: 1 }]); Native.diaryJava = function () { return this.java || ""; }; Native.diaryClear = function () { this.java = ""; this.cleared = (this.cleared || 0) + 1; };';
+    const p7 = await br.newPage({ viewport: { width: 390, height: 844 } }); p7.on('pageerror', (e) => { if (!/early boom/.test(String(e))) errors.push(String(e)); });
+    // An error thrown while the app starts, before tools.js has loaded: index.html's first script keeps it.
+    await p7.route('**/index.html', async (r) => { const res = await r.fetch(); const b = (await res.text()).replace('<script src="palettes.js"></script>', '<script>throw new Error("early boom")</script>\n<script src="palettes.js"></script>'); r.fulfill({ response: res, body: b }); });
+    await p7.addInitScript({ content: PHONE + ';Native.files.town = ' + JSON.stringify(old) + ';if (!sessionStorage.getItem("again")) {' + JAVA + 'sessionStorage.setItem("again", "1");} else { Native.diaryJava = function () { return ""; }; Native.diaryClear = function () {}; }' });
+    await p7.goto('http://127.0.0.1:' + PORT + '/index.html');
+    const e7 = (f, a) => p7.evaluate(f, a), w7 = (ms) => p7.waitForTimeout(ms);
+    const a7 = (a, b) => e7(([a, b]) => { const el = document.createElement('button'); el.dataset.act = a; if (b != null) el.dataset.arg = b; document.body.appendChild(el); el.click(); el.remove(); }, [a, b]);
+    await p7.waitForFunction(() => window.ST && ST.T && ST.APP.V.screen === 'town' && !ST.APP.V.busy && ST.APP.TOOLS, null, { timeout: 60000 });
+    ok(await e7(() => { try { ST.APP.addAct('note', () => 1); return false; } catch (e) { return /already exists/.test(e.message); } }), 'tools can add actions but never replace one (addAct(\'note\') throws)');
+    ok(await e7(() => ST.APP.TOOLS.diary().some((x) => x.where === 'start' && /early boom/.test(x.msg))), 'an error thrown while the app starts is in the crash diary');
+    ok(await e7(() => ST.APP.TOOLS.diary().some((x) => x.src === 'java' && x.crash === 1) && Native.cleared === 1), 'the Java diary is merged in once, and cleared on the phone');
+    ok(await e7(() => /Something went wrong last time/.test(document.querySelector('#screen').innerText) && /The app stopped/.test(document.querySelector('#screen .crashcard').innerText) && !document.querySelector('#screen .crashcard [data-frog]')), 'a Java crash shows the crash card on Today, in plain words and without Roger');
+    const pk0 = await e7(() => { ST.APP.S.paused = true; return ST.pack(); });
+    // A thrown error in a button: in the diary, with its screen and the taps before it.
+    await e7(() => { ST.APP.addAct('tboom', () => { throw new Error('boom from a button'); }); });
+    await a7('wheel', 'people'); await a7('wheel', 'town'); await a7('tboom'); await w7(50);
+    const b1 = await e7(() => ST.APP.TOOLS.diary()[0]);
+    ok(b1 && /boom from a button/.test(b1.msg) && b1.where === 'the button tboom' && b1.screen === 'town' && b1.taps.length >= 3 && b1.taps[b1.taps.length - 1][1] === 'tboom' && b1.taps.some((t) => t[1] === 'wheel' && t[2] === 'people') && b1.n === 1, 'a thrown error in a button lands in the diary with its screen and last taps');
+    ok(await e7((id) => ST.APP.S.err === id && /boom from a button/.test(ST.APP.report()), b1.id), 'S.err points at the newest entry, and the bug report still holds it');
+    await a7('tboom'); await a7('tboom');
+    ok(await e7(() => { const d = ST.APP.TOOLS.diary().filter((x) => /boom from a button/.test(x.msg)); return d.length === 1 && d[0].n === 3; }), 'the same error three times is one entry with n 3');
+    await e7(() => { for (let i = 0; i < 31; i++) ST.APP.note(new Error('different ' + i), 'the button x' + i); });
+    ok(await e7(() => ST.APP.TOOLS.diary().length === 30 && /different 30/.test(ST.APP.TOOLS.diary()[0].msg)), '31 different errors keep the newest 30');
+    ok(await e7(() => ST.APP.TOOLS.ping(7) === 7), 'the freeze watchdog’s ping is answered');
+    await e7(() => ST.APP.TOOLS.froze(9, '')); ok(await e7(() => /^froze for 9 s on Today/.test(ST.APP.TOOLS.diary()[0].msg) && ST.APP.TOOLS.diary()[0].where === 'freeze'), 'a late answer from the watchdog is kept as how long it froze');
+    // Dismiss hides the card, and it stays hidden after the app opens again.
+    await a7('crashok'); ok(await e7(() => !document.querySelector('#screen .crashcard')), 'Dismiss puts the crash card away');
+    ok(await e7((p) => ST.pack() === p, pk0), 'the diary never touches the town (ST.pack() the same)');
+    await e7(() => { ST.APP.leaving(); }); await p7.reload();
+    await p7.waitForFunction(() => window.ST && ST.T && ST.APP.V.screen === 'town' && !ST.APP.V.busy && ST.APP.TOOLS, null, { timeout: 60000 });
+    ok(await e7(() => !document.querySelector('#screen .crashcard') && ST.APP.TOOLS.diary().length === 30), 'after opening again the card stays hidden, and the diary is kept');
+    // Testing in Settings, and the health check's line.
+    await a7('go', 'settings'); ok(await e7(() => /Testing/.test(document.querySelector('#screen').innerText) && !!document.querySelector('#screen [data-act="go"][data-arg="testing"]')), 'Settings has a Testing group');
+    await a7('go', 'testing'); ok(await e7(() => /Problems/.test(document.querySelector('#screen').innerText) && document.querySelectorAll('#screen [data-act="tprob"]').length === 30), 'Testing lists the problems');
+    const fz = await e7(() => ST.APP.TOOLS.diary().find((x) => /^froze/.test(x.msg)).id);
+    await a7('tprob', fz); ok(await e7(() => ST.APP.V.screen === 'tproblem' && /froze for 9 s/.test(document.querySelector('#screen').innerText) && /People/.test(document.querySelector('#screen .taps').innerText) && /The app froze/.test(document.querySelector('#screen h1').innerText)), 'a problem opens with what the app said and the taps as words');
+    await a7('go', 'health'); ok(await e7(() => /Problems kept: 30/.test(document.querySelector('#screen').innerText)), 'the health check says how many problems are kept');
+    // Leaving and coming back are safe to run twice (MainActivity calls them too).
+    await e7(() => { window.__saves = 0; const s0 = Native.save.bind(Native); Native.save = (j) => { window.__saves++; return s0(j); }; ST.APP.back(); ST.APP.leaving(); ST.APP.leaving(); });
+    ok(await e7(() => window.__saves === 1), 'leaving twice in a row saves once');
+    await p7.close();
+
+    // Flags: hold to flag, the corner flag, Keep, Open where it was, the caps. This phone keeps town copies.
+    const p8 = await br.newPage({ viewport: { width: 390, height: 844 } }); p8.on('pageerror', (e) => errors.push(String(e)));
+    await p8.addInitScript({ content: PHONE + ';Native.files.town = ' + JSON.stringify(old) + ';Native.tools = {}; Native.toolPut = function (n, t, gz) { this.tools[n] = { t: t, gz: gz }; return "ok"; }; Native.toolGet = function (n) { return this.tools[n] ? this.tools[n].t : ""; }; Native.toolDel = function (n) { delete this.tools[n]; }; Native.toolList = function () { return JSON.stringify(Object.keys(this.tools)); };' });
+    await p8.goto('http://127.0.0.1:' + PORT + '/index.html');
+    const e8 = (f, a) => p8.evaluate(f, a), w8 = (ms) => p8.waitForTimeout(ms);
+    const a8 = (a, b) => e8(([a, b]) => { const el = document.createElement('button'); el.dataset.act = a; if (b != null) el.dataset.arg = b; document.body.appendChild(el); el.click(); el.remove(); }, [a, b]);
+    await p8.waitForFunction(() => window.ST && ST.T && ST.APP.V.screen === 'town' && !ST.APP.V.busy && ST.APP.TOOLS, null, { timeout: 60000 });
+    const pk1 = await e8(() => { ST.APP.S.paused = true; return ST.pack(); });
+    const holdOn = async (sel, ms, mid) => { const b = await p8.locator(sel).first().boundingBox(); await p8.mouse.move(b.x + b.width / 2, b.y + Math.min(b.height / 2, 20)); await p8.mouse.down(); if (mid) await mid(); await w8(ms); await p8.mouse.up(); await w8(150); };
+    const sheetOpen = () => e8(() => !document.querySelector('#sheet').hidden && !!document.querySelector('#sheet .flagsheet'));
+    await a8('wheel', 'people'); await w8(200);
+    const rowSel = '#screen .row[data-act="person"]', pid = await e8((s) => +document.querySelector(s).dataset.arg, rowSel), rtext = await e8((s) => document.querySelector(s).innerText.replace(/\s+/g, ' ').trim().slice(0, 30), rowSel);
+    await holdOn(rowSel, 600);
+    ok(await sheetOpen() && await e8(([id, t]) => { const p = ST.APP.TOOLS.pending(); return p && p.who.indexOf(id) >= 0 && p.text.indexOf(t) === 0 && p.screen === 'people'; }, [pid, rtext]), 'a 500 ms hold on a People row opens the flag sheet with its words and its person');
+    ok(await e8(() => ST.APP.V.screen === 'people'), 'and the click after the hold does not open the person');
+    await a8('flagpick', 'person'); await p8.fill('#flagnote', 'she is a kid??'); await a8('flagsave'); await w8(100);
+    ok(await e8((pid) => { const f1 = ST.APP.TOOLS.flags()[0]; return !!f1 && f1.why === 'person' && f1.note === 'she is a kid??' && f1.who.indexOf(pid) >= 0 && !!f1.path && f1.path.screen[0] === 'people' && f1.day === ST.T.day && !!f1.moment && !!Native.tools[f1.moment] && Native.tools[f1.moment].gz === '1' && JSON.parse(Native.tools[f1.moment].t).day === ST.T.day; }, pid), 'Keep stores the flag with where it was, who, the day and a copy of the town');
+    ok(/Kept\. Send it from Settings, Testing\./.test(await e8(() => document.querySelector('#toast').textContent)), 'and says where it went');
+    // A short tap is still a tap.
+    await p8.click(rowSel); await w8(150); ok(await e8((id) => ST.APP.V.screen === 'person' && +ST.APP.V.arg === id, pid), 'a short tap on the row still opens the person'); await a8('back');
+    // pointercancel (the browser taking over a scroll) stops the hold.
+    await holdOn(rowSel, 600, async () => { await w8(150); await e8((s) => document.querySelector(s).dispatchEvent(new PointerEvent('pointercancel', { bubbles: true })), rowSel); });
+    ok(!(await sheetOpen()), 'a pointercancel during the hold cancels it'); await a8('closesheet');
+    // Never on the deck or Catch up's cards, on text that can be selected, or the map's slider.
+    await a8('wheel', 'catch'); await w8(300);
+    if (await e8(() => !!document.querySelector('#screen .cdeck .pcard[data-d="0"]'))) { await holdOn('#screen .cdeck .pcard[data-d="0"] .cmain', 600); ok(!(await sheetOpen()) && await e8(() => document.querySelector('#screen .cdeck .pcard[data-d="0"]').hasAttribute('data-drag')), 'a hold on a Catch up card does not flag it (the card is still for dragging)'); await a8('closesheet'); }
+    await a8('meet', 'all'); await w8(300); await holdOn('#screen .pcard[data-d="0"]', 600); ok(!(await sheetOpen()) && await e8(() => ST.APP.V.screen === 'deck'), 'a hold on a card in Meet the town does not flag it'); await a8('closesheet');
+    await a8('wheel', 'town'); const evi = await e8(() => ST.T.E.filter((e) => ST.printable(e)).pop().i); await a8('event', evi); await w8(200);
+    if (await e8(() => !!document.querySelector('#screen .bigtext'))) { await holdOn('#screen .bigtext', 600); ok(!(await sheetOpen()), 'a hold on the big text of a story opens no sheet'); await a8('closesheet'); }
+    await a8('wheel', 'map'); await w8(300);
+    if (await e8(() => !!document.querySelector('#scrub'))) { await holdOn('#scrub', 600); ok(!(await sheetOpen()), 'a hold on the map’s slider opens no sheet'); await a8('closesheet'); }
+    // The corner flag by the "?", on a story page: it knows the story.
+    await a8('wheel', 'town'); await a8('event', evi); await w8(200);
+    ok(await e8(() => !!document.querySelector('#screen .eyer [data-act="flag"]')), 'the flag sits beside the "?"');
+    await p8.click('#screen .eyer [data-act="flag"]'); await w8(150);
+    ok(await sheetOpen() && await e8((i) => ST.APP.TOOLS.pending().evs.indexOf(i) >= 0, evi), 'the corner flag opens the sheet, with the story it was on');
+    await a8('flagsave'); await w8(100);
+    // Open where it was: from Testing, back on the same story.
+    const f2 = await e8(() => ST.APP.TOOLS.flags()[0].id);
+    await a8('wheel', 'more'); await a8('go', 'settings'); await a8('go', 'testing'); await a8('tflag', f2); await w8(100);
+    ok(await e8(() => ST.APP.V.screen === 'tflag' && !!document.querySelector('#screen [data-act="flagopen"]')), 'a flag opens from Testing');
+    await a8('flagopen', f2); await w8(100);
+    ok(await e8((i) => ST.APP.V.screen === 'event' && +ST.APP.V.arg === i, evi), 'Open where it was lands on the same page');
+    await a8('flagsend', f2); ok(await e8(() => /Flag: /.test(Native.shared) && /Small Town bug report/.test(Native.shared)), 'Send shares the flag in words with the bug report’s header');
+    // The caps: 101 flags keep 100, and only the newest 5 keep a copy of the town.
+    await e8(() => { for (let i = 0; i < 101; i++) { ST.APP.TOOLS.flagFor(document.querySelector('#screen')); ST.APP.TOOLS.saveFlag(); } ST.APP.closeSheet(); });
+    ok(await e8(() => ST.APP.TOOLS.flags().length === 100 && ST.APP.TOOLS.flags().filter((f) => f.moment).length === 5 && Object.keys(Native.tools).filter((n) => /^flagm-/.test(n)).length === 5), '101 flags keep 100, and 6 or more copies keep 5');
+    ok(await e8((p) => ST.pack() === p, pk1), 'no flag changes the town (ST.pack() the same)');
+    await a8('go', 'testing'); await a8('flagclear'); await a8('flagclear', 'yes');
+    ok(await e8(() => ST.APP.TOOLS.flags().length === 0 && !Object.keys(Native.tools).some((n) => /^flagm-/.test(n))), 'Clear all takes the flags and their copies');
+    await p8.close(); }
 
   ok(!errors.length, 'no page errors' + (errors.length ? ': ' + errors.slice(0, 3).join(' | ') : ''));
   await br.close(); srv.close();

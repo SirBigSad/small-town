@@ -27,7 +27,7 @@
   }
   const SPEEDS = [[1, 'Real time', '1×', 'One minute is one minute.'], [60, 'An hour a minute', '1 hr / min', 'A day goes by in 24 minutes.'], [1440, 'A day a minute', '1 day / min', 'A week in seven minutes.'], [10080, 'A week a minute', '1 wk / min', 'A year in under an hour.'], [43200, 'A month a minute', '1 mo / min', 'A year in twelve minutes.']];
   const now = () => { const T = ST.T; return { day: T.day, hour: Math.floor((T.min || 0) / 60), min: Math.floor((T.min || 0) % 60) }; };
-  const A = ST.APP = { S: S, V: V, SPEEDS: SPEEDS, BUILD: '__BUILD__', now: now };
+  const A = ST.APP = { S: S, V: V, SPEEDS: SPEEDS, BUILD: '__BUILD__', now: now, t0: Date.now() };
   const FX = ST.FX, W = ST.W; FX.init(A);
   // Room above the full-size map (style.css, .mapwrap svg), so a place in the top streets can sit below the map's header.
   const MAPTOP = 200;
@@ -318,19 +318,25 @@
     S.paused = true; S.lastReal = Date.now(); lastTick = Date.now(); saveSettings();
     V.screen = r === 'ok' ? 'town' : 'welcome'; V.brokenSave = r === 'broken'; draw(true);
     toast('Something went wrong in the town on ' + when + '. ' + (r === 'ok' ? 'It went back to its last save, and time is paused.' : 'There was no save to go back to.'));
-    note(e, 'a day of the town', when);
+    note(e, 'a day of the town', when, true);
     openSheet('<h2>Something went wrong</h2><p class="ctext">On ' + esc(when) + ' the town hit a problem it couldn’t get past. ' + (r === 'ok' ? 'It went back to its last save and time is paused, so nothing else is lost.' : 'There was no save to go back to.') + ' Sharing the details helps get it fixed.</p>'
       + '<button type="button" class="wide solid" data-act="bugshare">' + svg('share', 20) + 'Share the details</button>'
       + (r === 'ok' ? '<button type="button" class="wide" data-act="errgo">Start time again</button><button type="button" class="wide" data-act="go" data-arg="towns">Go back to a restore point</button>' : '')
       + '<button type="button" class="wide" data-act="closesheet">Not now</button>');
   }
-  // The last problem, kept in the settings (not the town) so it can still be shared after the app is reopened.
-  function note(e, where, when) {
-    const T = ST.T;
-    S.err = { at: Date.now(), where: where, when: when || (T ? ST.dateStr(T.day) : ''), msg: String(e && e.message || e).slice(0, 300), stack: String(e && e.stack || '').split('\n').slice(0, 10).join('\n').slice(0, 1500), build: A.BUILD };
+  // The last problem, kept outside the town so it can still be shared after the app is reopened. It goes into the crash
+  // diary (tools.js, A.TOOLS.log), and S.err keeps only the id of the newest entry. Before tools.js has loaded (while
+  // the app starts) it is kept as before, as a whole object in S.err, and tools.js moves it into the diary when it opens.
+  // crash: the town stopped (a day that went wrong), so the crash card offers to send it next time.
+  function note(e, where, when, crash) {
+    const T = ST.T, w = when || (T ? ST.dateStr(T.day) : '');
+    if (A.TOOLS && A.TOOLS.log) { try { const id = A.TOOLS.log(e, where, w, crash); if (id) { S.err = id; saveSettings(); return; } } catch (x) { /* fall back below */ } }
+    S.err = { at: Date.now(), where: where, when: w, msg: String(e && e.message || e).slice(0, 300), stack: String(e && e.stack || '').split('\n').slice(0, 10).join('\n').slice(0, 1500), build: A.BUILD, crash: crash ? 1 : 0 };
     saveSettings();
   }
   A.note = note;
+  // The last problem as an object ({ at, where, when, msg, stack, build }), wherever it is kept, or null.
+  A.lastErr = () => { const e = S.err; if (!e) return null; if (typeof e === 'object') return e; return A.TOOLS && A.TOOLS.entry ? A.TOOLS.entry(e) : null; };
   function advance(mins) {
     const T = ST.T, h0 = Math.floor(T.min / 60), f0 = fails; let m = T.min + mins, days = 0;
     while (m >= 1440 && days < 45) { m -= 1440; if (!stepOk() || fails !== f0) return true; days++; }
@@ -395,17 +401,17 @@
     if (!V.away) V.awayRead = false;
     const mins = S.paused ? 0 : Math.min(gap / 60 * S.away, 1440 * 365 * 3);
     const finish = () => { if (S.away !== 1 || S.paused || mins >= 1440 * 365 * 3 || S.clk == null) anchor(); const to = now(), hrs = Math.round((to.day - from.day) * 24 + to.hour - from.hour); setAway(from, to, hrs); S.lastReal = Date.now(); lastTick = Date.now(); unsaved = true; done(); };
-    if (mins < 1440 * 40) { let left = mins; while (left > 0) { advance(Math.min(left, 1440 * 40)); if (fails !== f0) return; left -= 1440 * 40; } finish(); return; }
+    if (mins < 1440 * 40) { const idle = mins > 1440 ? A.busy('Since you left', 60000) : null; let left = mins; while (left > 0) { advance(Math.min(left, 1440 * 40)); if (fails !== f0) { if (idle) idle(); return; } left -= 1440 * 40; } if (idle) idle(); finish(); return; }
     point('Before a long catch-up');
     awake(true); V.busy = true; V.screen = 'founding'; V.feye = 'Catching up with ' + T.name; V.fline = 'The town kept going while you were away.'; V.fyear = ST.ymd(T.day).y; V.fpct = 0; draw(true);
-    const total = mins, fol = T.follow || []; let left = mins; momentsReset(T);
+    const total = mins, fol = T.follow || [], idle = A.busy('Since you left', 600000); let left = mins; momentsReset(T);
     (function step() {
       const t0 = Date.now();
-      while (left > 0 && Date.now() - t0 < 30) { const m = Math.min(left, 1440); let x = T.min + m; if (x >= 1440) { x -= 1440; if (!stepOk()) return; } T.min = x; left -= m; }
+      while (left > 0 && Date.now() - t0 < 30) { const m = Math.min(left, 1440); let x = T.min + m; if (x >= 1440) { x -= 1440; if (!stepOk()) { idle(); return; } } T.min = x; left -= m; }
       const y = $('#fyear'), b = $('#fbar'); if (y) y.textContent = ST.ymd(T.day).y; if (b) b.style.width = Math.round((1 - left / total) * 100) + '%';
       momentsShow(T, fol);
       // A long catch-up takes a while, and the app may even be left during it: that time is caught up too.
-      if (left > 0) setTimeout(step, 0); else { awake(false); V.busy = false; V.screen = 'town'; S.lastReal = t0; catchUp(done); if (document.hidden && !V.busy) leaving(); }
+      if (left > 0) setTimeout(step, 0); else { idle(); awake(false); V.busy = false; V.screen = 'town'; S.lastReal = t0; catchUp(done); if (document.hidden && !V.busy) leaving(); }
     })();
   }
   // The town is ready: on the day you arrive, at the phone's time of day.
@@ -429,9 +435,9 @@
     const d = new Date(), start0 = realStart != null ? realStart : ST.realDay(d.getFullYear(), d.getMonth(), d.getDate());
     clearAlerts();
     V.busy = true; V.screen = 'founding'; V.feye = 'Founding ' + name; V.fline = 'The first families are arriving.'; V.fyear = ''; V.fpct = 0; V.stack = []; V.talk = null; V.away = null; closeSheet(); draw(true);
-    let T;
+    let T; const idle = A.busy('Founding ' + name, 600000);
     // A founding that goes wrong starts again with new families, instead of stopping for good.
-    const again = (e) => { if (window.console) console.error(e); note(e, 'founding ' + name); ST.coarse = false; if ((tries || 0) < 3) found(name, null, realStart, (tries || 0) + 1, land); else { awake(false); ST.T = null; V.busy = false; if (loadTown() === 'ok') { syncClock(); S.paused = false; V.screen = 'town'; keptBack(); } else { ST.T = null; V.screen = 'welcome'; } draw(true); toast('The town couldn’t be founded. Please try again.'); } };
+    const again = (e) => { idle(); if (window.console) console.error(e); note(e, 'founding ' + name); ST.coarse = false; if ((tries || 0) < 3) found(name, null, realStart, (tries || 0) + 1, land); else { awake(false); ST.T = null; V.busy = false; if (loadTown() === 'ok') { syncClock(); S.paused = false; V.screen = 'town'; keptBack(); } else { ST.T = null; V.screen = 'welcome'; } draw(true); toast('The town couldn’t be founded. Please try again.'); } };
     try { T = ST.newTown(seed != null ? seed : (Date.now() % 2147483647) | 0, start0, name); T.sim = ST.SIM; } catch (e) { again(e); return; }
     const start = T.start;
     ST.coarse = true; const first = T.day, total = start - 1 - first; momentsReset(T); MOM.from = 0;
@@ -449,7 +455,7 @@
         if (T.day < start - 1) { setTimeout(step, 0); return; }
         ST.coarse = false; ST.stepDay();
       } catch (e) { again(e); return; }
-      stash(); saveFirst(ST.pack(), T);
+      stash(); saveFirst(ST.pack(), T); idle();
       // Who to watch is for a town you have just founded, not for a town opened from an older save.
       if (!V.keepFrom) S.w2wNew = firstKey(T);
       // Rewound from the seed: the kept copy above is the town as founded, and your people are followed again after it.
@@ -648,7 +654,7 @@
   // Everything someone fixing a problem would ask first, as plain text for the phone's share sheet.
   // It holds no town, only where it stands; a file of the town can be sent as well, from Your towns.
   A.report = () => {
-    const T = ST.T, e = S.err, L = ['Small Town bug report', 'Build ' + A.BUILD + ' · town rules version ' + ST.SIM, 'Sent ' + new Date(Date.now()).toISOString()];
+    const T = ST.T, e = A.lastErr(), L = ['Small Town bug report', 'Build ' + A.BUILD + ' · town rules version ' + ST.SIM, 'Sent ' + new Date(Date.now()).toISOString()];
     if (T) L.push('Town: ' + T.name + ' · ' + ST.dateStr(T.day) + ' · ' + T.live.length + ' people · seed ' + T.seed + ' · start ' + (T.start - (T.off || 0)) + ' · founded in version ' + (T.sim || 1) + (A.townCode(T) ? ' · code ' + A.townCode(T) : ''));
     else L.push('No town open.');
     L.push('Speed ' + S.speed + (S.paused ? ' (paused)' : '') + ' · while away ' + S.away + ' · last save ' + (S.saveFail ? 'FAILED' : 'ok') + ' · restore points ' + kIndex().pts.length + ' · kept towns ' + kIndex().towns.length);
@@ -762,19 +768,19 @@
     V.feye = big ? 'Looking ahead' : 'Skipping ahead ' + (years === 1 ? 'a year' : years + ' years');
     V.fline = big ? 'Until something big happens to ' + (fol.length ? 'someone you follow.' : 'the town.') : 'Everything that happens in these years is real.';
     draw(true); screenEl.insertAdjacentHTML('beforeend', '<button type="button" class="wide" data-act="stopskip">Stop here</button>');
-    let found = null;
+    let found = null; const idle = A.busy(big ? 'Until something big' : 'Skipping years', 900000);
     (function step() {
       const t0 = Date.now();
       while (!found && !V.stop && T.day < end && Date.now() - t0 < 40) {
-        if (!stepOk()) return;
+        if (!stepOk()) { idle(); return; }
         if (big) for (let j = T.E.length - 1; j >= 0 && T.E[j].d === T.day; j--) if (hit(T.E[j]) && (!found || T.E[j].h <= found.h)) found = T.E[j];
       }
-      if (fails !== f0 || ST.T !== T) return;
+      if (fails !== f0 || ST.T !== T) { idle(); return; }
       const y = $('#fyear'), b = $('#fbar'); if (y) y.textContent = ST.ymd(T.day).y; if (b) b.style.width = Math.round((T.day - d0) / days * 100) + '%';
       momentsShow(T, fol);
       S.lastReal = Date.now(); lastTick = Date.now();
       if (!found && !V.stop && T.day < end) { setTimeout(step, 0); return; }
-      V.busy = false; awake(false); unsaved = true;
+      idle(); V.busy = false; awake(false); unsaved = true;
       if (found) T.min = found.h * 60 + 1;
       anchor(); S.lastReal = Date.now(); lastTick = Date.now();
       const to = now(), hrs = Math.round((to.day - from.day) * 24 + to.hour - from.hour);
@@ -1259,9 +1265,30 @@
     talknext: (a) => { const t = V.talk; if (!t) return; if (a === 'same' && t.n >= (t.skip || 0) * 3 + 6) { toast('They’ve said all they’re going to say for now.'); return; } if (a === 'same') t.n++; else { t.skip = (t.skip || 0) + 1; const pr = pairAt(t.pl, t.skip * 7); if (pr) { t.a = pr[0].id; t.b = pr[1].id; t.n = t.skip * 3; } else { toast('Nobody else is here.'); return; } } draw(true); }
   };
   A.acts = () => Object.keys(ACT);
+  // ---------- what tools.js (the tester's tools, loaded last) needs; no change to how the app behaves ----------
+  A.ACT = ACT;
+  // A new action. A name that is taken already is refused, so a tool can never replace one of the app's own buttons.
+  A.addAct = (name, fn) => { if (ACT[name]) throw new Error('The action ' + name + ' already exists'); ACT[name] = fn; };
+  A.draw = (fresh, calm) => draw(fresh, calm); A.go = (s, a) => go(s, a); A.tab = (n) => tab(n);
+  A.openSheet = (html, cls) => openSheet(html, cls); A.closeSheet = () => closeSheet();
+  A.screens = UI; // the screen table: UI[id] draws the screen with that id
+  A.saveSettings = () => saveSettings(); A.share = (text, alt) => shareText(text, alt || 'Sharing isn’t available here.');
+  // A call to the phone's side (window.Native). In a desktop browser, an older app or if the call fails, the safe answer
+  // comes back instead: '0' for a count or a yes/no, nothing for an action, '' for anything read.
+  const NATDEF = { charging: '0', widgetCount: '0', toolPut: null, toolDel: null, toolBusy: null, diaryClear: null };
+  A.nat = function (name) {
+    const def = Object.prototype.hasOwnProperty.call(NATDEF, name) ? NATDEF[name] : '';
+    try { if (window.Native && typeof Native[name] === 'function') { const r = Native[name].apply(Native, Array.prototype.slice.call(arguments, 1)); return r == null ? def : r; } } catch (e) { /* older shell */ }
+    return def;
+  };
+  // A known long job starts (founding, Since you left, skipping years, until something big): the phone's freeze watchdog
+  // waits up to ms for it and calls a longer stall "slow", not a freeze. Answers the function that ends the window.
+  A.busy = (label, ms) => { A.nat('toolBusy', label, ms); let on = true; return () => { if (on) { on = false; A.nat('toolBusy', '', 0); } }; };
   document.addEventListener('click', (e) => {
     const el = e.target.closest('[data-act]'); if (!el || (V.busy && !BUSY[el.dataset.act])) return;
     const f = ACT[el.dataset.act]; if (!f) return;
+    // The tap hook (tools.js keeps the last taps for the crash diary). It never changes what the tap does.
+    if (A.onAct) { try { A.onAct(el.dataset.act, el.dataset.arg, V.screen); } catch (x) { /* never in the way */ } }
     // Only some taps buzz (see FX.tapKind): the tab bar, segments and chips, the main buttons. Rows and links don't.
     const k = FX.tapKind(el); if (k) haptic(k);
     try { f(el.dataset.arg, el); } catch (x) { if (window.console) console.error(x); note(x, 'the button ' + el.dataset.act); toast('That didn’t work. ' + (x && x.message ? x.message : '')); }
@@ -1321,18 +1348,32 @@
   A.opened = () => opened();
   // The widget, when there is no town to show.
   function widgetClear() { try { if (window.Native && Native.widget) Native.widget('{"none":true}'); } catch (e) { /* older shell */ } }
+  // Leaving and coming back are told twice on a phone: by the page (visibilitychange, pagehide) and by the app itself
+  // (MainActivity's onPause and onResume call A.leaving and A.back), as some WebViews never tell the page. So both are
+  // safe to run twice: a second leaving within 2 s of one that saved does nothing, and so does a second coming back.
+  let leftAt = 0, backAt = 0;
   function leaving() {
+    backAt = 0;
     // The guide keeps the spot you were reading, even if the phone closes the app while it is in the background.
     keepGuide();
     if (!ST.T || V.busy) return;
+    if (leftAt && Date.now() - leftAt < 2000) return;
     if (LP.on) { LP.on = false; awake(false); }
     if (V.away && V.awayRead) { V.away = null; V.awayRead = false; }
     if (!V.away) S.seen = now();
     S.lastReal = Date.now(); saveSettings(); saveTown(); planAlerts();
+    leftAt = Date.now();
   }
+  function comeBack() {
+    leftAt = 0;
+    if (backAt && Date.now() - backAt < 2000) return;
+    if (ST.T && !V.busy) { backAt = Date.now(); lastTick = Date.now(); clearAlerts(); catchUp(() => { tabEl.dataset.key = ''; if (!talkGone()) draw(false); opened(); fileWaiting(); }); }
+  }
+  A.leaving = () => leaving();
+  A.back = () => comeBack();
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) leaving();
-    else if (ST.T && !V.busy) { lastTick = Date.now(); clearAlerts(); catchUp(() => { tabEl.dataset.key = ''; if (!talkGone()) draw(false); opened(); fileWaiting(); }); }
+    else comeBack();
   });
   window.addEventListener('pagehide', leaving);
   window.addEventListener('resize', () => { themeKey = ''; applyTheme(); });

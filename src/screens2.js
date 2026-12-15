@@ -521,7 +521,7 @@
   UI.map = (A) => {
     const at = UI.scrubAt(A), n = A.now(), html = map0(UI.mapA(A));
     if ((A.fast && A.fast()) || n.hour < 1) return html;
-    const bar = '<div class="scrub"><span id="scrubl">' + (at ? ST.clock(at.hour, 0) : 'Now') + '</span><input id="scrub" type="range" min="0" max="' + n.hour + '" step="1" value="' + (at ? at.hour : n.hour) + '" aria-label="Earlier today">' + (at ? btn('scrubnow', null, 'pill', 'Now') : '') + '</div>';
+    const bar = '<div class="scrub"><span id="scrubl">' + (at ? ST.clock(at.hour, 0) : 'Now') + '</span><input id="scrub" data-drag type="range" min="0" max="' + n.hour + '" step="1" value="' + (at ? at.hour : n.hour) + '" aria-label="Earlier today">' + (at ? btn('scrubnow', null, 'pill', 'Now') : '') + '</div>';
     const i = html.indexOf('<div class="maplegend">'), j = i < 0 ? -1 : html.lastIndexOf('</div>', i - 1);
     return j < 0 ? html + bar : html.slice(0, j) + bar + html.slice(j);
   };
@@ -666,11 +666,13 @@
     else if (T) h += btn('hcgo', null, 'wide solid', mine ? 'Check again' : 'Run the health check');
     if (T && mine && !hc.busy) h += '<p class="hint">' + (hc.rows.some((r) => r[0] === false) ? 'Something isn’t right. Share a bug report below so it can be fixed, and save the town to a file from Your towns to send with it.' : 'All is well with ' + esc(T.name) + '.') + '</p>';
     h += UI.problemCard(A);
+    // Settings, Testing (tools.js): how many problems the crash diary keeps, and the way there.
+    if (UI.testingLink) h += UI.testingLink(A);
     return h;
   };
   // The last problem the app ran into, and the bug report.
   UI.problemCard = (A) => {
-    const e = A.S.err;
+    const e0 = A.lastErr ? A.lastErr() : A.S.err, e = e0 && typeof e0 === 'object' ? e0 : null;
     let h = shead('A bug report');
     if (e) h += '<div class="card"><div class="lbl">Last problem · ' + esc(new Date(e.at).toDateString()) + '</div><div class="ctext">In ' + esc(e.where || 'the app') + (e.when ? ', on ' + esc(e.when) + ' in town' : '') + ': ' + esc(e.msg || '') + '</div></div>';
     else h += '<p class="hint">No problem on record.</p>';

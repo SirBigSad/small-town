@@ -155,6 +155,8 @@
     h += '<div class="clockrow">' + LOOK.clockPill(A) + '</div>';
     // The town's own line under the clock (E46): the first sentence of today's digest, or the mood.
     h += '<p class="townline">' + esc(W.townLine(now)) + '</p>';
+    // Something went wrong the last time the app was open (the crash diary, tools.js): a quiet card, never Roger.
+    if (UI.crashCard) h += UI.crashCard(A);
     // One tip at a time: Today's own first, then the clock's (E16). Roger is right below, so the tip comes without him.
     h += UI.tip(A, 'today', 'This is Today. Roger tells you what is going on. Tap him for more.', 'right', UI.chapter('Today'), true)
       || UI.tip(A, 'clock', 'Tap the clock to speed up time, pause it, or skip ahead.', 'left', UI.chapter('Time'), true);
@@ -218,7 +220,7 @@
   // says how many more ("And 3 more."), a single story shortens What led here, then drops it.
   UI.catchCard = (A, it, k, d, N) => {
     const now = A.now(), e = it.e, one = it.kind === 'one', who = one ? e.w.map(P).filter((p) => p && (ST.here(p) || p.d)).slice(0, 3) : [];
-    let s = '<article class="pcard ccard ' + (one ? 'cone' : 'cgroup') + '" data-d="' + d + '" data-k="' + k + '"' + (d ? ' aria-hidden="true"' : '') + '><div class="pc-body">'
+    let s = '<article class="pcard ccard ' + (one ? 'cone' : 'cgroup') + '" data-d="' + d + '" data-k="' + k + '" data-ev="' + it.evs.slice(0, 8).map((x) => x.i).join(',') + '"' + (d ? ' aria-hidden="true"' : '') + '><div class="pc-body">'
       + '<div class="meta-line">' + (it.yours ? '<span class="tag yours">Your people</span>' : '') + (it.evs.every((x) => ST.cat(x) === ST.cat(e)) ? catTag(e) : '') + (it.kind === 'small' ? '' : '<span class="t-small faint">' + esc(when(it.evs.reduce((a, x) => (x.d > a.d || (x.d === a.d && x.h > a.h) ? x : a), e), now)) + '</span>') + '<span class="cnum t-small faint"><b class="num">' + (k + 1) + '</b> of ' + N + '</span></div><div class="cmain">';
     if (one) {
       const hd = W.headline(e), tx = ST.text(e);

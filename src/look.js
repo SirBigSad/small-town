@@ -197,6 +197,8 @@
     const n = UI.helpFor ? UI.helpFor(A) : null, h0 = n == null ? -1 : html.indexOf('<div class="head">'), i = h0 >= 0 || n == null ? h0 : html.indexOf('<div class="mast">'), j = i < 0 ? -1 : html.indexOf('<div class="eye"', i), k = j < 0 ? -1 : html.indexOf('</div>', j); if (k < 0) return html;
     // On Today Roger is already on screen, so the help button there is a plain "?".
     const inner = rogerOn(A) && ST.Frog && !(A && A.V && A.V.screen === 'town') ? '<span class="qhead">' + ST.Frog.still('idle', 40, { bust: true }) + '</span><span class="qmark" aria-hidden="true">?</span>' : '?';
-    return html.slice(0, j) + '<div class="eyer">' + html.slice(j, k + 6) + '<button type="button" class="q' + (inner === '?' ? '' : ' qfrog') + '" data-act="ghelp" data-arg="' + n + '" aria-label="How this screen works">' + inner + '</button></div>' + html.slice(k + 6);
+    // Beside it, a small flag: "That felt wrong" (tools.js, Settings, Testing). The same as holding the page for a moment.
+    const flag = '<button type="button" class="qflag" data-act="flag" aria-label="Flag something that felt wrong">' + LOOK.icon('flag', 'sm') + '</button>';
+    return html.slice(0, j) + '<div class="eyer">' + html.slice(j, k + 6) + '<button type="button" class="q' + (inner === '?' ? '' : ' qfrog') + '" data-act="ghelp" data-arg="' + n + '" aria-label="How this screen works">' + inner + '</button>' + flag + '</div>' + html.slice(k + 6);
   };
 })(typeof window !== 'undefined' ? (window.ST = window.ST || {}) : (global.ST = global.ST || {}));

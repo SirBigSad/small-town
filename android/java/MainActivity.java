@@ -11,18 +11,29 @@ import android.content.pm.PackageManager;
 import android.graphics.Color;
 import android.net.Uri;
 import android.os.Build;
+import android.os.BatteryManager;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
 import android.provider.DocumentsContract;
 import android.provider.Settings;
+import android.content.pm.PackageInfo;
+import android.view.Gravity;
 import android.view.HapticFeedbackConstants;
 import android.view.View;
+import android.view.ViewGroup;
 import android.view.WindowManager;
 import android.webkit.JavascriptInterface;
+import android.webkit.RenderProcessGoneDetail;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebResourceResponse;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
+import android.widget.TextView;
+
+import org.json.JSONArray;
+import org.json.JSONObject;
 
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
@@ -33,6 +44,8 @@ import java.io.InputStream;
 import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.zip.GZIPInputStream;
+import java.util.zip.GZIPOutputStream;
 
 /** The app's one screen: a WebView showing the Small Town screens, with a small bridge called "Native". */
 public class MainActivity extends Activity {
@@ -53,14 +66,39 @@ public class MainActivity extends Activity {
     private boolean ready;
     private final ArrayList<String> later = new ArrayList<>();
 
-    @SuppressLint({"SetJavaScriptEnabled", "AddJavascriptInterface"})
+    // ---------- the tester's tools (stage S0.5): the Java side of the crash diary ----------
+    static final String DIARY_JAVA = "diary-java.json";
+    static final Object DIARY_LOCK = new Object();
+    private static boolean crashCatcher;
+    /** The page was closed by the phone (for memory, or it crashed): rebuilt when the app is in front again. */
+    private boolean rebuildLater;
+    private final ArrayList<Long> rebuilds = new ArrayList<>();
+    /** The freeze watchdog: a ping to the page every 2 s while the app is open; no answer for 5 s is a freeze. */
+    private final Handler dog = new Handler(Looper.getMainLooper());
+    private int pingN;
+    private long pingSent;
+    private boolean pingOpen, frozeLogged;
+    private String frozeLabel = "";
+    /** A long job the page announced (toolBusy): its own time limit, and a stall inside it is "slow", not a freeze. */
+    private volatile String busyLabel = "";
+    private volatile long busyUntil, busyMax;
+
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
+        catchCrashes();
         // Android keeps the intent that started the task, extras and all. When it re-creates the
         // activity (after killing the process, or from Recents) that old alert must not open again.
         if (b == null && (getIntent().getFlags() & Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) == 0) take(getIntent());
         getWindow().setStatusBarColor(BG);
         getWindow().setNavigationBarColor(BG);
+        makeWeb();
+    }
+
+    /** The WebView and everything it needs (settings, the Native bridge, the clients), used at the start and to rebuild
+     *  it after the phone closed the page. */
+    @SuppressLint({"SetJavaScriptEnabled", "AddJavascriptInterface"})
+    private void makeWeb() {
+        ready = false;
         web = new WebView(this);
         web.setBackgroundColor(BG);
         web.setVerticalScrollBarEnabled(false);
@@ -85,12 +123,145 @@ public class MainActivity extends Activity {
             }
 
             @Override public void onPageFinished(WebView v, String url) {
+                if (v != web) return;
                 ready = true;
                 for (String call : later) tell(call);
                 later.clear();
             }
+
+            /** The page was closed by the phone, for memory or because it crashed. The app never quits for it: it notes
+             *  it in the diary, throws the dead view away and builds a new one, which opens the town from its last save. */
+            @Override public boolean onRenderProcessGone(WebView v, RenderProcessGoneDetail d) {
+                boolean crashed = d != null && d.didCrash();
+                javaLog(MainActivity.this, "renderer", crashed ? "crashed" : "closed for memory", null, true);
+                if (v == web) { web = null; ready = false; }
+                try { ViewGroup p = (ViewGroup) v.getParent(); if (p != null) p.removeView(v); } catch (Throwable ignored) { }
+                try { v.destroy(); } catch (Throwable ignored) { }
+                // Rebuilt in the background it could be killed again in a loop: it waits until the app is in front.
+                if (resumed) rebuild(); else rebuildLater = true;
+                return true;
+            }
         });
         web.loadUrl(ORIGIN + "/index.html");
+    }
+
+    /** At most three new pages in a minute; after that a plain message instead of a fourth. */
+    private void rebuild() {
+        rebuildLater = false;
+        if (web != null) return;
+        long now = System.currentTimeMillis();
+        while (!rebuilds.isEmpty() && now - rebuilds.get(0) > 60000) rebuilds.remove(0);
+        if (rebuilds.size() >= 3) {
+            TextView t = new TextView(this);
+            t.setText("Small Town had to stop. Open it again in a minute.");
+            t.setTextColor(0xFFE6F2EA);
+            t.setBackgroundColor(BG);
+            t.setTextSize(18);
+            t.setGravity(Gravity.CENTER);
+            t.setPadding(64, 64, 64, 64);
+            setContentView(t);
+            return;
+        }
+        rebuilds.add(now);
+        makeWeb();
+    }
+
+    /** A crash in Java is written down (files/tools/diary-java.json) before the app closes as Android expects. */
+    private void catchCrashes() {
+        if (crashCatcher) return;
+        crashCatcher = true;
+        final Context app = getApplicationContext();
+        final Thread.UncaughtExceptionHandler old = Thread.getDefaultUncaughtExceptionHandler();
+        Thread.setDefaultUncaughtExceptionHandler((th, e) -> {
+            try { javaLog(app, "java", String.valueOf(e), e, true); } catch (Throwable ignored) { }
+            if (old != null) old.uncaughtException(th, e);
+            else System.exit(2);
+        });
+    }
+
+    static File toolsDir(Context c) {
+        File d = new File(c.getFilesDir(), "tools");
+        if (!d.exists()) d.mkdirs();
+        return d;
+    }
+
+    /** One entry in the Java side of the crash diary: newest first, at most 30. The page merges it into its own. */
+    static void javaLog(Context c, String where, String msg, Throwable t, boolean crash) {
+        synchronized (DIARY_LOCK) {
+            try {
+                File f = new File(toolsDir(c), DIARY_JAVA);
+                JSONArray old = new JSONArray();
+                if (f.exists()) try { old = new JSONArray(read(f)); } catch (Throwable ignored) { old = new JSONArray(); }
+                JSONObject o = new JSONObject();
+                String m = msg == null ? "" : msg;
+                o.put("at", System.currentTimeMillis());
+                o.put("src", "java");
+                o.put("where", where);
+                o.put("msg", m.length() > 300 ? m.substring(0, 300) : m);
+                o.put("stack", stackOf(t));
+                o.put("crash", crash ? 1 : 0);
+                JSONArray out = new JSONArray();
+                out.put(o);
+                for (int i = 0; i < old.length() && out.length() < 30; i++) out.put(old.get(i));
+                writeBytes(f, out.toString().getBytes(StandardCharsets.UTF_8));
+            } catch (Throwable ignored) { }
+        }
+    }
+
+    /** The first 6 lines of a crash: what it was, then where. */
+    static String stackOf(Throwable t) {
+        if (t == null) return "";
+        StringBuilder b = new StringBuilder(String.valueOf(t));
+        StackTraceElement[] st = t.getStackTrace();
+        for (int i = 0; st != null && i < st.length && i < 5; i++) b.append("\n  at ").append(st[i]);
+        return b.toString();
+    }
+
+    /** Write through a temporary file, so a write cut short never leaves half a file. */
+    static boolean writeBytes(File cur, byte[] data) {
+        try {
+            File tmp = new File(cur.getParentFile(), cur.getName() + ".tmp");
+            try (FileOutputStream out = new FileOutputStream(tmp)) { out.write(data); out.getFD().sync(); }
+            if (!tmp.renameTo(cur)) { cur.delete(); if (!tmp.renameTo(cur)) return false; }
+            return true;
+        } catch (Throwable e) {
+            return false;
+        }
+    }
+
+    /** The watchdog, every 2 s while the app is in front. */
+    private final Runnable watch = new Runnable() {
+        @Override public void run() {
+            if (!resumed) return;
+            long now = System.currentTimeMillis();
+            if (web != null && ready) {
+                if (pingOpen) {
+                    boolean busy = busyUntil > pingSent;
+                    long limit = busy ? Math.max(5000, busyMax) : 5000;
+                    if (!frozeLogged && now - pingSent > limit) {
+                        frozeLogged = true;
+                        frozeLabel = busy ? busyLabel : "";
+                        javaLog(MainActivity.this, frozeLabel.isEmpty() ? "freeze" : "slow: " + frozeLabel, "no answer for " + (limit / 1000) + " s", null, false);
+                    }
+                } else {
+                    final int n = ++pingN;
+                    pingOpen = true;
+                    pingSent = now;
+                    frozeLogged = false;
+                    web.evaluateJavascript("window.ST&&ST.APP&&ST.APP.TOOLS&&ST.APP.TOOLS.ping(" + n + ")", v -> answered(n));
+                }
+            }
+            dog.postDelayed(this, 2000);
+        }
+    };
+
+    /** The page answered a ping. A late answer after a freeze tells the page how long it was stuck. */
+    private void answered(int n) {
+        if (n != pingN || !pingOpen) return;
+        long secs = (System.currentTimeMillis() - pingSent) / 1000;
+        pingOpen = false;
+        if (frozeLogged && web != null) web.evaluateJavascript("window.ST&&ST.APP&&ST.APP.TOOLS&&ST.APP.TOOLS.froze(" + secs + "," + JSONObject.quote(frozeLabel) + ")", null);
+        frozeLogged = false;
     }
 
     /** A tapped alert while the app is already running. If it is on screen, the page opens the story at once;
@@ -106,18 +277,32 @@ public class MainActivity extends Activity {
         if (i != null && i.hasExtra("open")) { opened = i.getStringExtra("open"); i.removeExtra("open"); }
     }
 
-    /** Leaving the app: the page saves the town when it is told it is hidden. */
+    /** Leaving the app: the page saves the town. WebView.onPause doesn't pause the page, and whether the page hears
+     *  that it is hidden depends on the WebView, so it is told here too (leaving is safe to run twice). The watchdog stops,
+     *  so nothing runs while the app is closed. */
     @Override protected void onPause() {
         resumed = false;
-        if (web != null) web.onPause();
+        dog.removeCallbacks(watch);
+        pingOpen = false;
+        frozeLogged = false;
+        if (web != null) {
+            web.evaluateJavascript("window.ST&&ST.APP&&ST.APP.leaving&&ST.APP.leaving()", null);
+            web.onPause();
+        }
         super.onPause();
     }
 
     @Override protected void onResume() {
         super.onResume();
         resumed = true;
-        if (web != null) web.onResume();
+        if (rebuildLater) rebuild();
+        if (web != null) {
+            web.onResume();
+            web.evaluateJavascript("window.ST&&ST.APP&&ST.APP.back&&ST.APP.back()", null);
+        }
         AlertReceiver.clearShown(this);
+        dog.removeCallbacks(watch);
+        dog.postDelayed(watch, 2000);
     }
 
     /** After the phone asks about alerts, the page shows the answer at once. */
@@ -185,6 +370,12 @@ public class MainActivity extends Activity {
         File d = new File(getFilesDir(), "keep");
         if (!d.exists()) d.mkdirs();
         return new File(d, name + ".json");
+    }
+
+    /** A file of the tester's tools, or null for a name that isn't allowed. */
+    private File toolFile(String name, boolean gz) {
+        if (name == null || !name.matches("[a-z0-9-]{1,80}")) return null;
+        return new File(toolsDir(this), name + (gz ? ".gz" : ".json"));
     }
 
     /** Back closes whatever is open in the page first; from the Town screen it leaves the app. */
@@ -444,6 +635,107 @@ public class MainActivity extends Activity {
                     startActivity(Intent.createChooser(i, "Share"));
                 } catch (Exception ignored) { }
             });
+        }
+
+        // ---------- the tester's tools (stage S0.5) ----------
+        /** A file in files/tools/ (gzipped when gz is "1"). Names are a-z, 0-9 and "-" only. Answers "ok" or "fail". */
+        @JavascriptInterface public synchronized String toolPut(String name, String text, String gz) {
+            boolean z = "1".equals(gz);
+            File f = toolFile(name, z), other = toolFile(name, !z);
+            if (f == null) return "fail";
+            if (text == null || text.isEmpty()) { f.delete(); other.delete(); return "ok"; }
+            try {
+                byte[] b = text.getBytes(StandardCharsets.UTF_8);
+                if (z) {
+                    ByteArrayOutputStream bo = new ByteArrayOutputStream();
+                    try (GZIPOutputStream g = new GZIPOutputStream(bo)) { g.write(b); }
+                    b = bo.toByteArray();
+                }
+                if (!writeBytes(f, b)) return "fail";
+                other.delete();
+                return "ok";
+            } catch (Throwable e) {
+                return "fail";
+            }
+        }
+
+        @JavascriptInterface public synchronized String toolGet(String name) {
+            try {
+                File j = toolFile(name, false), z = toolFile(name, true);
+                if (j != null && j.exists()) return read(j);
+                if (z != null && z.exists()) {
+                    try (InputStream in = new GZIPInputStream(new FileInputStream(z)); ByteArrayOutputStream out = new ByteArrayOutputStream()) {
+                        byte[] buf = new byte[65536];
+                        int n;
+                        while ((n = in.read(buf)) > 0) out.write(buf, 0, n);
+                        return new String(out.toByteArray(), StandardCharsets.UTF_8);
+                    }
+                }
+            } catch (Throwable ignored) { }
+            return "";
+        }
+
+        @JavascriptInterface public synchronized void toolDel(String name) {
+            File j = toolFile(name, false), z = toolFile(name, true);
+            if (j != null) j.delete();
+            if (z != null) z.delete();
+        }
+
+        /** The names of the tool files, as a JSON list. */
+        @JavascriptInterface public synchronized String toolList() {
+            File[] fs = toolsDir(MainActivity.this).listFiles();
+            JSONArray a = new JSONArray();
+            if (fs != null) for (File f : fs) {
+                String n = f.getName();
+                if (n.endsWith(".json")) a.put(n.substring(0, n.length() - 5));
+                else if (n.endsWith(".gz")) a.put(n.substring(0, n.length() - 3));
+            }
+            return a.toString();
+        }
+
+        /** The Java side of the crash diary, for the page to merge in; then cleared. */
+        @JavascriptInterface public String diaryJava() {
+            synchronized (DIARY_LOCK) {
+                try { File f = new File(toolsDir(MainActivity.this), DIARY_JAVA); return f.exists() ? read(f) : ""; } catch (Throwable e) { return ""; }
+            }
+        }
+
+        @JavascriptInterface public void diaryClear() {
+            synchronized (DIARY_LOCK) { new File(toolsDir(MainActivity.this), DIARY_JAVA).delete(); }
+        }
+
+        /** A known long job starts (label) for at most maxMs, or ends (an empty label). */
+        @JavascriptInterface public void toolBusy(String label, double maxMs) {
+            String l = label == null ? "" : label;
+            busyLabel = l;
+            busyMax = (long) Math.max(0, maxMs);
+            busyUntil = l.isEmpty() ? 0 : System.currentTimeMillis() + busyMax;
+        }
+
+        /** The phone, for the tester's notes: {model, maker, android, sdk, webview}. */
+        @JavascriptInterface public String device() {
+            try {
+                JSONObject o = new JSONObject();
+                o.put("model", Build.MODEL);
+                o.put("maker", Build.MANUFACTURER);
+                o.put("android", Build.VERSION.RELEASE);
+                o.put("sdk", Build.VERSION.SDK_INT);
+                PackageInfo w = WebView.getCurrentWebViewPackage();
+                o.put("webview", w == null ? "" : w.packageName + " " + w.versionName);
+                return o.toString();
+            } catch (Throwable e) {
+                return "";
+            }
+        }
+
+        /** "1" while the phone is charging. */
+        @JavascriptInterface public String charging() {
+            try {
+                BatteryManager bm = (BatteryManager) getSystemService(Context.BATTERY_SERVICE);
+                return bm != null && bm.isCharging() ? "1" : "0";
+            } catch (Throwable e) {
+                return "0";
+            }
         }
 
         /** Match the system bars to the month's colors. */
