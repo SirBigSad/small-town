@@ -1346,7 +1346,7 @@ body.lefty .frogline .fr { margin-left: 0; margin-right: -6px; }
 /* Until fx (stage 1C) places the sliding indicator, the chosen segment fills in on its own. */
 .seg .ind:not([style]) ~ button.on { background: var(--frog); color: var(--on-frog); }
 .list-label { display: flex; align-items: center; justify-content: space-between; gap: var(--s-3); }
-.prow2 .name .tiny-heart { display: inline-flex; vertical-align: middle; }
+.prow2 .name .tiny-heart, .scard .name .tiny-heart { display: inline-flex; vertical-align: middle; }
 .townline { font: 500 15px/21px var(--f-ui); color: var(--ink-2); margin-top: -2px; }
 .maptip { position: absolute !important; left: var(--side); right: var(--side); bottom: calc(var(--tabbar) + var(--safe-b) + 12px); z-index: 3; }
 .maptip .card.tip { background: linear-gradient(180deg, #17402c, #0d271b); box-shadow: 0 18px 40px -12px rgba(0, 0, 0, .85), inset 0 0 0 1px var(--edge-hi); }
@@ -1629,3 +1629,42 @@ body.lefty .dctrl { flex-direction: row-reverse; }
 .row.grudge .gtext { font: 400 15px/21px var(--f-ui); color: var(--ink); white-space: normal; }
 .row.grudge .meta { white-space: normal; }
 .face.late > svg { filter: grayscale(1) brightness(.75); }
+
+/* ---------- Stage 3C: town lists ---------- */
+/* Town at a glance (E35): a ring of where people spend the day, with a legend you can tap. */
+.glance { gap: var(--s-4); }
+.glance .gtop { display: flex; align-items: center; gap: var(--s-4); }
+.glance .gring { flex: none; width: 120px; height: 120px; overflow: visible; }
+.glance .gring circle { cursor: pointer; transition: stroke-width var(--dur-2) var(--ease-out); }
+.glance .gring circle:active { stroke-width: 20; }
+.glance .gbig { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.glance .gbig b { font: 700 40px/44px var(--f-display); color: var(--gold); }
+.glance .gbig span { font: 600 15px/20px var(--f-ui); color: var(--ink); }
+.glance .gbig small { font: 400 13px/18px var(--f-ui); color: var(--ink-3); margin-top: var(--s-1); }
+.glance .glegend { display: grid; grid-template-columns: 1fr 1fr; gap: 2px var(--s-3); }
+.glance .gleg { display: flex; align-items: center; gap: var(--s-2); min-height: 36px; text-align: left; font: 400 13px/17px var(--f-ui); color: var(--ink-2); min-width: 0; }
+.glance .gleg i { flex: none; width: 10px; height: 10px; border-radius: 50%; }
+.glance .gleg span { flex: 1; min-width: 0; }
+.glance .gleg b { flex: none; font: 600 14px/18px var(--f-ui); color: var(--gold); }
+/* Only you know (E21, E36): one card per secret, sealed until tapped. */
+.scard { padding: var(--s-1) var(--s-3) var(--s-3); gap: var(--s-2); margin-bottom: var(--s-3); background: linear-gradient(180deg, #0f1a22, #0b141b); box-shadow: inset 0 0 0 1px rgba(183, 200, 219, .12); }
+.scard .row.srow0 { padding-left: 0; padding-right: 0; background: transparent; }
+.scard .row.srow0::after { display: none; }
+.scard .secret { margin-top: 0; min-height: 0; }
+.scard .chips { padding-top: 2px; }
+.secret.unseal { position: relative; overflow: hidden; animation: unsealIn var(--dur-4) var(--ease-out) both; }
+.secret.unseal::after { content: ""; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(100deg, transparent 20%, rgba(220, 232, 245, .28) 50%, transparent 80%); transform: translateX(-100%); animation: unsealShine 450ms var(--ease-out) both; }
+@keyframes unsealIn { from { opacity: .4; filter: blur(4px); } to { opacity: 1; filter: none; } }
+@keyframes unsealShine { to { transform: translateX(100%); } }
+.calm .secret.unseal, .calm .secret.unseal::after { animation: none !important; }
+.calm .secret.unseal::after { display: none; }
+/* Bad blood (E29): faces, the line in plain words, why, since when, and the story. */
+.bbcard { gap: var(--s-2); margin-bottom: var(--s-3); }
+.bbcard .bbfaces { display: flex; align-items: center; gap: 4px; }
+.bbcard .bbfaces > .face + .face { margin-left: -6px; }
+.bbcard .bbto { display: inline-flex; color: var(--trouble); margin: 0 2px; }
+.bbcard .bbtext { font: 400 15px/22px var(--f-ui); color: var(--ink); }
+.bbcard .bbwhy { font: 400 14px/20px var(--f-ui); color: var(--ink-2); }
+.bbcard .bbfoot { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-2); }
+.bbcard .bbfoot .meta { font: 400 13px/18px var(--f-ui); color: var(--ink-3); }
+.bbcard .bbfoot .link { margin-left: auto; min-height: 40px; font: 700 14px/20px var(--f-ui); color: var(--frog); }

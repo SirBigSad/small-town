@@ -9,7 +9,7 @@
   const RAW = (() => { try { const o = JSON.parse(localStorage.getItem(KEY) || '{}'); return o && typeof o === 'object' ? o : {}; } catch (e) { return {}; } })();
   const S = Object.assign({ theme: { auto: true, month: 0 }, left: false, speed: 1, away: 1, paused: false, seen: null, lastReal: 0,
     roger: true, buzz: true, calm: false, tips: {}, decks: {}, clist: false, firstFollow: false, tipsV: 0, gv: 2 }, RAW);
-  const V = { screen: 'welcome', arg: null, stack: [], tab: 'now', away: null };
+  const V = { screen: 'welcome', arg: null, stack: [], tab: 'now', away: null, open: {} };
   // ---------- settings from older builds ----------
   // Tips: someone who played an older build has seen the app, so only the four new tips show for them, once.
   if (!S.tipsV) { if (Object.keys(RAW).length && !RAW.tips) S.tips = { all: 1, today: 0, clock: 0, news: 0, town: 0 }; S.tipsV = 1; }
@@ -243,7 +243,7 @@
   }
   function tab(name) {
     const fromDeck = V.screen === 'deck';
-    keepGuide(); const mw = $('#mapwrap'); if (mw) V.mapScroll = [mw.scrollLeft, mw.scrollTop]; V.stack = []; V.scrub = null; V.mhi = null; V.w2w = null; V.tipShown = null; V.open = {}; V.screen = name; V.arg = null; V.more = null; V.gq = null; closeSheet(); FX.page(MAIN[name] && ST.T ? 'tab' : null, screenEl); draw(true);
+    keepGuide(); const mw = $('#mapwrap'); if (mw) V.mapScroll = [mw.scrollLeft, mw.scrollTop]; V.stack = []; V.scrub = null; V.mhi = null; V.w2w = null; V.tipShown = null; V.open = {}; V.schip = null; V.screen = name; V.arg = null; V.more = null; V.gq = null; closeSheet(); FX.page(MAIN[name] && ST.T ? 'tab' : null, screenEl); draw(true);
     // However the deck is left (Done for now, Back, Go to Today), the alerts offer held back during it comes now.
     if (fromDeck) askAlerts();
   }
@@ -401,7 +401,7 @@
     awake(false);
     T.min = d.getHours() * 60 + d.getMinutes();
     V.busy = false; V.hc = null; S.lastReal = Date.now(); S.seen = null; S.paused = false; S.keptId = null; V.away = null; V.awayRead = false; V.brokenSave = false; lastTick = Date.now();
-    ['pq', 'q', 'pf', 'ps', 'mf', 'mz', 'mzBack', 'mapScroll', 'pr', 'range', 'more', 'talk', 'wi', 'scrub', 'plan', 'chart', 'deck', 'deckSay', 'alertAsk'].forEach((k) => { V[k] = null; }); V.mapReset = 1; S.clk = 0; alm = null; lapseClear();
+    ['pq', 'q', 'pf', 'ps', 'mf', 'mz', 'mzBack', 'mapScroll', 'pr', 'range', 'more', 'talk', 'wi', 'scrub', 'plan', 'chart', 'deck', 'deckSay', 'alertAsk', 'schip', 'justOpen'].forEach((k) => { V[k] = null; }); V.open = {}; V.mapReset = 1; S.clk = 0; alm = null; lapseClear();
     if (land === 'hello') { const pr = deckPr(true); if (!pr.done) pr.ask = 1; saveSettings(); saveTown(); V.stack = []; V.screen = 'hello'; V.arg = null; closeSheet(); draw(true); haptic('confirm'); return; }
     saveSettings(); saveTown(); haptic('heavy'); tab('town'); toast(msg);
   }
@@ -575,7 +575,7 @@
     const T = ST.T;
     clearAlerts(); lapseClear(); stash(); awake(false);
     if (T.min == null) T.min = 720;
-    ['pq', 'q', 'pf', 'ps', 'mf', 'mz', 'mzBack', 'mapScroll', 'pr', 'range', 'more', 'talk', 'wi', 'scrub', 'plan', 'chart', 'oldName', 'keptId', 'inFile', 'deck', 'deckSay', 'alertAsk'].forEach((k) => { V[k] = null; });
+    ['pq', 'q', 'pf', 'ps', 'mf', 'mz', 'mzBack', 'mapScroll', 'pr', 'range', 'more', 'talk', 'wi', 'scrub', 'plan', 'chart', 'oldName', 'keptId', 'inFile', 'deck', 'deckSay', 'alertAsk', 'schip', 'justOpen'].forEach((k) => { V[k] = null; }); V.open = {};
     V.mapReset = 1; V.brokenSave = false; V.away = null; V.awayRead = false; V.stack = []; V.hc = null; alm = null; themeKey = ''; S.keptId = null;
     S.lastReal = Date.now(); S.seen = null; lastTick = Date.now(); anchor();
     saveSettings(); saveTown(); firstBack(T); haptic('heavy'); tab('town'); toast(msg);
@@ -1131,6 +1131,13 @@
     jumpsheet: () => { if (V.screen !== 'deck') return; openSheet(UI.jumpSheet(A), 'jsheet'); haptic('click'); const r = $('#sheet .jrow.on'), l = $('#sheet .jumplist'); if (r && l) l.scrollTop = Math.max(0, r.offsetTop - (l.clientHeight - r.offsetHeight) / 2); },
     unlock: (a) => { if (!a) return; V.open = Object.assign({}, V.open); V.open[a] = 1; haptic('click'); draw(false, true); FX.react('deck', 'giggle'); },
     closesheet: () => closeSheet(),
+    // ---- Town lists (stage 3C)
+    // Only you know: open one sealed secret (its words are drawn only now), with a short shimmer.
+    unseal: (a) => { if (!a) return; V.open = Object.assign({}, V.open); V.open[a] = 1; V.justOpen = a; haptic('click'); draw(false, true); V.justOpen = null; },
+    // Only you know: a chip (All, Affairs, Money...), or 'favs' for the folded favourite children.
+    schip: (a) => { V.schip = a || 'all'; V.more = null; draw(false); },
+    // Town at a glance: a group of the ring opens People with only that group.
+    glance: (a) => { V.pseg = 'people'; V.pf = 'g:' + a; V.pcap = 60; V.pq = null; tab('people'); },
     // ---- Your towns: restore points, kept towns, files and codes
     ptgo: (a) => { const e = kIndex().pts.find((x) => x.id === a); if (!e) return; openSheet('<h2>Go back to ' + UI.keptAs(e) + '?</h2><p class="ctext">' + esc(e.why || 'Kept') + '. ' + (ST.T ? 'The town you have now is kept as a restore point too, so you can change your mind.' : '') + '</p><button type="button" class="wide solid" data-act="ptgo2" data-arg="' + esc(a) + '">Go back</button><button type="button" class="wide" data-act="closesheet">Not now</button>'); },
     ptgo2: (a) => { closeSheet(); goBack(a); },

@@ -23,6 +23,7 @@
     const open = T.L.filter((l) => l.biz && !l.biz.pub && !l.biz.closed).length, years = now.day ? ST.ymd(now.day).y - T.founded : 0;
     let h = LOOK.topbar({ eye: T.live.length + ' people · since ' + T.founded, title: T.name, right: btn('go', 'settings', 'rb', icon('gear'), 'Settings') });
     h += UI.tip(A, 'town', 'Everything about the whole town lives here: money, the council, crime, school. Settings is the gear at the top.', 'right', UI.chapter('Getting around'));
+    h += UI.glance(A);
     // Only you know (E10): the hero, with the faces of who the secrets are about.
     const sec = W.secretList(now), who = [];
     sec.forEach((s) => { if (who.indexOf(s.id) < 0) who.push(s.id); });
@@ -47,6 +48,7 @@
       + numRow('star', 'love', 'Weekly recap', 'Your people this week', '', 'go', 'recap')
       + numRow('today', 'town', 'Coming up', 'In the next month', ST.comingUp(now, 30).length, 'go', 'coming')
       + numRow('eye', 'gossip', 'Threads to watch', 'Stories still going', ST.threads(now).length, 'go', 'threads')
+      + numRow('bolt', 'trouble', 'Bad blood', 'Grudges and feuds, by what started them', W.feuds(now).length || '', 'go', 'badblood')
       + '</div>';
     h += label('Year by year since ' + T.founded) + '<div class="card">' + UI.yearChart(A) + '</div>';
     h += label('You') + '<div class="list boxed">'
@@ -56,6 +58,83 @@
       + LOOK.row({ act: 'go', arg: 'guide', icon: 'guide', title: 'Guide', sub: 'How to use all of it' })
       + LOOK.row({ act: 'go', arg: 'news', icon: 'box', title: 'What’s new', sub: ST.NEWS ? esc(ST.NEWS.title) : 'In this build' })
       + '</div>';
+    return h;
+  };
+
+  // ---------- Town at a glance (E35): how many live here, and where they spend the day ----------
+  const GCOL = { mill: 'var(--work)', shops: 'var(--money)', public: 'var(--town)', away: 'var(--school)', retired: 'var(--loss)', school: 'var(--family)', little: 'var(--love)', home: 'var(--ink-3)' };
+  UI.glance = (A) => {
+    W.use(A);
+    const T = ST.T, gs = W.glance(), total = gs.reduce((s, g) => s + g.n, 0) || 1, R = 46, C = 2 * Math.PI * R;
+    let at = 0, ring = '';
+    gs.forEach((g) => {
+      if (!g.n) return;
+      const len = g.n / total * C, gap = Math.min(2, len / 3);
+      ring += '<circle data-act="glance" data-arg="' + g.k + '" role="button" aria-label="' + esc(g.label) + ': ' + g.n + '" cx="60" cy="60" r="' + R + '" fill="none" stroke="' + GCOL[g.k] + '" stroke-width="16"'
+        + ' stroke-dasharray="' + Math.max(0.5, len - gap).toFixed(2) + ' ' + (C - Math.max(0.5, len - gap)).toFixed(2) + '" stroke-dashoffset="' + (-at).toFixed(2) + '"/>';
+      at += len;
+    });
+    const legend = gs.filter((g) => g.n).map((g) => btn('glance', g.k, 'gleg', '<i style="background:' + GCOL[g.k] + '"></i><span>' + esc(g.label) + '</span><b class="num">' + g.n + '</b>')).join('');
+    return label('Town at a glance') + '<div class="card glance"><div class="gtop"><svg class="gring" viewBox="0 0 120 120" width="120" height="120" aria-hidden="false"><g transform="rotate(-90 60 60)">' + ring + '</g></svg>'
+      + '<div class="gbig"><b class="num">' + T.live.length + '</b><span>people live here</span><small>Where they spend the day. Tap a group to see who.</small></div></div>'
+      + '<div class="glegend">' + legend + '</div></div>';
+  };
+
+  // ---------- Only you know (E21, E36): chips, the favourite children folded, every secret sealed until tapped ----------
+  // The words of a secret are not in the page until it is unsealed (V.open), so nothing can leak by accident.
+  const bars = (key) => { const n = W.keyNum(key), k = ST.hash(n, 3, 7) < 0.5 ? 3 : 2; let b = ''; for (let i = 0; i < k; i++) b += '<i style="width:' + Math.round(46 + ST.hash(n, i, 9) * 48) + '%"></i>'; return b; };
+  const secCard = (A, s) => {
+    const p = P(s.id), o = s.other >= 0 ? P(s.other) : null, open = A.V.open && A.V.open[s.key], fresh = open && A.V.justOpen === s.key;
+    let h = '<div class="card scard' + (open ? ' isopen' : '') + '" data-key="' + esc(s.key) + '">';
+    h += LOOK.row({ act: 'person', arg: p.id, face: LOOK.face(p, 40), title: esc(ST.full(p)) + (s.yours ? ' <span class="tiny-heart">' + icon('heart', 'xs heart-fill') + '</span>' : ''), sub: esc(W.SECRETWORD[s.cat] || 'A secret') + ' · ' + esc(ST.jobLine(p)), cls: 'srow0' });
+    if (!open) h += btn('unseal', s.key, 'secret sealed', icon('lock', 'sm') + '<span class="sbody"><span class="bars">' + bars(s.key) + '</span><span class="sh">Tap to see</span></span>', 'See this secret');
+    else {
+      h += '<div class="secret open' + (fresh ? ' unseal' : '') + '">' + icon('lock', 'sm') + '<p><span class="t-label">Only you know</span>' + esc(s.text) + '</p></div>';
+      const more = [];
+      if (o) more.push(btn('person', o.id, 'pchip', LOOK.face(o, 28, { ring: false }) + '<span>' + esc(ST.full(o)) + '</span>'));
+      if (s.key[0] === 'r') more.push(btn('rumor', s.key.slice(1), 'chip', 'How it spread'));
+      if (s.key[0] === 'c') more.push(btn('case', s.key.slice(1), 'chip', 'The case'));
+      if (more.length) h += '<div class="chips">' + more.join('') + '</div>';
+    }
+    return h + '</div>';
+  };
+  UI.secrets = (A) => {
+    W.use(A);
+    const now = A.now(), g = W.secretGroups(now), chip = A.V.schip || 'all', shown = W.secretShown(now, chip), cap = UI.lim(A, 30);
+    let h = LOOK.topbar({ back: true, eye: 'Nobody in town can see this', title: 'Only you know' });
+    h += '<p class="hint">Who is hiding what, who else knows, and who it would hurt. Your people come first. Tap a secret to open it.</p>';
+    if (!g.items.length) return h + '<div class="note">No secrets right now. That never lasts.</div>';
+    const chips = W.SECRETCATS.filter((c) => c[0] === 'all' || g.counts[c[0]]).map((c) => [c[0], c[1], g.counts[c[0]]]);
+    if (chip === 'favs') chips.splice(1, 0, ['favs', 'Favorite child', shown.items.length]);
+    h += LOOK.chips(chips, chip, 'schip', 'slide scrollx');
+    if (chip === 'favs') h += '<p class="hint">' + esc(W.favLine(shown.items.length)) + '. The children mostly can tell.</p>';
+    const list = shown.items.slice(0, cap);
+    // The favourite children fold into one row, after the bigger secrets on this page.
+    list.forEach((s) => { h += secCard(A, s); });
+    if (shown.fold) h += foldRow(shown.fold);
+    h += UI.moreBtn(A, shown.items.length, 30, 'secrets');
+    return h;
+  };
+  const foldRow = (n) => '<div class="list boxed">' + LOOK.row({ act: 'schip', arg: 'favs', icon: 'heart', title: esc(W.favLine(n)), sub: 'Folded into one row. Tap to see them all.', end: '<b class="num gold">' + n + '</b>' }) + '</div>';
+
+  // ---------- Bad blood (E29): grudges grouped by what started them, and feuds ----------
+  UI.badblood = (A) => {
+    W.use(A);
+    const now = A.now(), fs = W.feuds(now), cap = UI.lim(A, 30);
+    let h = LOOK.topbar({ back: true, eye: 'Town', title: 'Bad blood' });
+    h += '<p class="hint">Who can’t forgive whom, and why. People who blame the same person for the same thing share a card. Your people come first.</p>';
+    if (!fs.length) return h + '<div class="note">No grudges or feuds right now. Give it time.</div>';
+    h += LOOK.label('Grudges and feuds', fs.length);
+    fs.slice(0, cap).forEach((f) => {
+      const hs = f.holders.map(P), q = f.target >= 0 ? P(f.target) : null;
+      const faces = '<span class="bbfaces">' + (hs.length > 2 ? LOOK.faceStack(f.holders, 36, 3) : hs.map((o) => LOOK.face(o, 36)).join('')) + (q ? (f.both ? '' : '<span class="bbto">' + icon('chev', 'xs') + '</span>') + LOOK.face(q, 36) : '') + '</span>';
+      h += '<div class="card bbcard">' + faces
+        + '<p class="bbtext">' + UI.linked(f.text) + '</p>'
+        + (f.why ? '<p class="bbwhy">' + UI.linked(f.why) + '</p>' : '')
+        + '<div class="bbfoot"><span class="meta">Since ' + f.year + (f.feud && q && !f.both ? ' · a feud' : '') + '</span>' + (f.yours ? '<span class="tag">Your people</span>' : '') + (f.sec ? '<span class="tag sec">Only you know</span>' : '')
+        + btn('event', f.ev, 'link', 'Read the story') + '</div></div>';
+    });
+    h += UI.moreBtn(A, fs.length, 30);
     return h;
   };
 

@@ -26,7 +26,7 @@
   };
   // Which buzz a tap gets. Rows and plain links get none: only the tab bar, segments and chips, the main buttons, and
   // anything that names its own with data-buzz. Actions with a meaning of their own (follow) buzz themselves.
-  const SELF = { follow: 1, tipok: 1, found: 1, namego: 1, deck: 1, unlock: 1, jumpsheet: 1 };
+  const SELF = { follow: 1, tipok: 1, found: 1, namego: 1, deck: 1, unlock: 1, unseal: 1, jumpsheet: 1 };
   FX.tapKind = (el) => {
     if (el.dataset.buzz) return el.dataset.buzz;
     if (SELF[el.dataset.act]) return null;

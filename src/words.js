@@ -825,4 +825,102 @@
     });
     return out;
   });
+
+  // ======== Stage 3C: town lists (secrets grouped and sealed, bad blood, the town at a glance) ========
+  // A number from a key like 'r12' or 'c3', for ST.hash (which wants numbers).
+  W.keyNum = (k) => { let h = 7; String(k).split('').forEach((c) => { h = (h * 31 + c.charCodeAt(0)) % 100003; }); return h; };
+
+  // E21: the secrets in chips. Your people first, then the biggest kinds: affairs, wrong convictions, other crimes, money,
+  // health, family. The favourite children (most of the list) fold into one row of their own ('favs').
+  W.SECRETCATS = [['all', 'All'], ['affair', 'Affairs'], ['money', 'Money'], ['health', 'Health'], ['crime', 'Crimes'], ['family', 'Family']];
+  W.SECRETWORD = { affair: 'An affair', money: 'Money', health: 'Health', crime: 'A crime', family: 'Family' };
+  const secRank = (s) => (s.cat === 'affair' ? 0 : s.key[0] === 'c' && s.other >= 0 ? 1 : s.cat === 'crime' ? 2 : s.cat === 'money' ? 3 : s.cat === 'health' ? 4 : s.key[0] === 'f' ? 6 : 5);
+  W.secretGroups = (now) => W.cache('sgroups:' + now.hour, () => {
+    const fol = ST.T.follow || [], yours = (s) => (fol.indexOf(s.id) >= 0 || (s.other >= 0 && fol.indexOf(s.other) >= 0) ? 1 : 0);
+    const items = W.secretList(now).map((s) => Object.assign({ yours: yours(s), rank: secRank(s) }, s))
+      .sort((a, b) => b.yours - a.yours || a.rank - b.rank || b.w - a.w || (a.key < b.key ? -1 : a.key > b.key ? 1 : 0));
+    const counts = { all: items.length, favs: 0 };
+    W.SECRETCATS.forEach((c) => { if (c[0] !== 'all') counts[c[0]] = 0; });
+    items.forEach((s) => { counts[s.cat]++; if (s.key[0] === 'f') counts.favs++; });
+    // Your people's favourite child stays a card of its own; everyone else's folds.
+    const folded = items.filter((s) => s.key[0] === 'f' && !s.yours);
+    return { items: items, counts: counts, folded: folded };
+  });
+  // The cards a chip shows. 'favs' is the folded row opened up.
+  W.secretShown = (now, chip) => {
+    const g = W.secretGroups(now);
+    if (chip === 'favs') return { items: g.folded, fold: 0 };
+    const fold = !chip || chip === 'all' || chip === 'family';
+    const items = g.items.filter((s) => (!chip || chip === 'all' || s.cat === chip) && !(fold && g.folded.indexOf(s) >= 0));
+    return { items: items, fold: fold ? g.folded.length : 0 };
+  };
+  W.favLine = (n) => (n === 1 ? 'One parent has a favorite child' : Cap(lw(n)) + ' parents have a favorite child');
+
+  // E29: every live grudge, grouped by what caused it and who it is against (five people and one mill accident make one
+  // story), and every feud between two people still in town. Your people first, then the most people, then the newest.
+  // [{ key, ev, year, holders, target (-1 for a feud), ids (faces), text (marked), plain, why (marked), sec, yours }]
+  const MARKF = { p: (id, label) => mk(id, label || (P(id) ? ST.full(P(id)) : 'someone')), f: (id) => mk(id, P(id) ? P(id).fn : 'someone') };
+  W.feuds = (now) => W.cache('feuds', () => {
+    const T = ST.T, fol = T.follow || [], by = {}, list = [];
+    const grp = (key, ev) => { if (!by[key]) { by[key] = { key: key, ev: ev, holders: [], lines: [], target: -1, feud: false }; list.push(by[key]); } return by[key]; };
+    T.live.forEach((id) => {
+      const p = P(id); if (!here(p)) return;
+      W.grudges(p).forEach((g) => { if (!here(P(g.id))) return; const G = grp('g' + g.ev + ':' + g.id, g.ev); G.target = g.id; G.holders.push(p.id); G.lines.push(g); });
+    });
+    // Two who each hold the same thing against the other share one card.
+    list.slice().forEach((G) => {
+      if (G.gone || G.holders.length !== 1) return;
+      const M = by['g' + G.ev + ':' + G.holders[0]];
+      if (!M || M === G || M.gone || M.holders.length !== 1 || M.holders[0] !== G.target) return;
+      G.both = true; G.feud = true; M.gone = true;
+    });
+    for (let i = list.length - 1; i >= 0; i--) if (list[i].gone) list.splice(i, 1);
+    const pairs = {};
+    T.live.forEach((id) => {
+      const p = P(id); if (!here(p)) return;
+      Object.keys(p.r).forEach((k) => {
+        const o = P(+k), f = p.r[k][4]; if (!o || !here(o) || !f || !T.ei[f]) return;
+        const pk = Math.min(p.id, o.id) + ':' + Math.max(p.id, o.id); if (pairs[pk]) return; pairs[pk] = 1;
+        // A grudge between the same two over the same thing already tells it.
+        const a = by['g' + f + ':' + o.id], b = by['g' + f + ':' + p.id];
+        if (a && a.holders.indexOf(p.id) >= 0) { a.feud = true; return; }
+        if (b && b.holders.indexOf(o.id) >= 0) { b.feud = true; return; }
+        const G = grp('f' + pk, f); G.holders = [p.id, o.id]; G.feud = true;
+      });
+    });
+    const out = list.map((G) => {
+      const e = T.ei[G.ev], n = G.holders.length, q = G.target >= 0 ? P(G.target) : null;
+      let text, why = '';
+      if (q && G.both) {
+        const a = P(G.holders[0]), lab = ST.relLabel(a, q), rel = FAMREL.test(lab) && !/^(Boss|Coworker)$/.test(lab) ? her(a) + ' ' + lab.toLowerCase().replace(/, separated$/, '') + ' ' : '';
+        text = mk(a.id, ST.full(a)) + ' and ' + rel + mk(q.id, ST.full(q)) + ' haven’t forgiven each other since ' + yearOf(e) + '.';
+        why = 'It started with this: ' + lc((sentences(ST.text(e, MARKF))[0] || '').trim());
+      } else if (!q) {
+        const a = P(G.holders[0]), b = P(G.holders[1]); text = mk(a.id, ST.full(a)) + ' and ' + mk(b.id, ST.full(b)) + ' have been feuding since ' + yearOf(e) + '.';
+        // What started it, when the record knows (the feud itself only says they stopped speaking).
+        const c = e.k === 'feud' ? ST.causes(e).filter((x) => !ST.dupe(x) && x.k !== 'founded' && (!W.hushed(x) || W.hushed(e)))[0] : e;
+        why = c ? 'It started with this: ' + lc((sentences(ST.text(c, MARKF))[0] || '').trim()) : '';
+      }
+      else if (n === 1) { const g = G.lines[0]; text = g.named + (g.sober ? ' ' + g.sober : ''); }
+      else {
+        const hs = G.holders.map(P).sort((a, b) => (fol.indexOf(b.id) >= 0) - (fol.indexOf(a.id) >= 0) || a.b - b.b);
+        const names = hs.slice(0, n > 3 ? 2 : 3).map((o) => mk(o.id, ST.full(o)));
+        text = Cap(lw(n)) + ' people haven’t forgiven ' + mk(q.id, ST.full(q)) + ' since ' + yearOf(e) + ': ' + listAnd(names.concat(n > 3 ? [lw(n - 2) + ' more'] : [])) + '.';
+        // One of them says why, in the plain words of E23 (the others' reasons are the same thing seen from their side).
+        const g = G.lines[G.holders.indexOf(hs[0].id)] || G.lines[0]; why = g.named + (g.sober ? ' ' + g.sober : '');
+        G.holders = hs.map((o) => o.id);
+      }
+      const ids = G.holders.concat(q ? [q.id] : []);
+      return { key: G.key, ev: G.ev, year: yearOf(e), holders: G.holders, target: q ? q.id : -1, feud: G.feud, both: !!G.both, ids: ids, text: text, plain: W.plainNames(text), why: why,
+        sec: W.hushed(e) || G.lines.some((g) => g.sec), yours: ids.some((id) => fol.indexOf(id) >= 0) ? 1 : 0, d: e.d };
+    });
+    return out.sort((a, b) => b.yours - a.yours || b.holders.length - a.holders.length || b.d - a.d || (a.key < b.key ? -1 : 1));
+  });
+
+  // E35: where the town spends its days, for the ring on the Town tab. [{ k, label, n, ids }] in W.DAYGROUPS order.
+  W.glance = () => W.cache('glance', () => {
+    const by = {}; W.DAYGROUPS.forEach((g) => { by[g[0]] = { k: g[0], label: g[1], n: 0 }; });
+    ST.T.live.forEach((id) => { const p = P(id); if (p) by[W.dayGroup(p)].n++; });
+    return W.DAYGROUPS.map((g) => by[g[0]]);
+  });
 })(typeof window !== 'undefined' ? (window.ST = window.ST || {}) : (global.ST = global.ST || {}));

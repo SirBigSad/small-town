@@ -819,6 +819,65 @@ ST.GUIDE.forEach((c, i) => draw('guide ' + c[0], () => UI.guide(A), () => { V.ar
   if (ST.pack() !== before3) bad('the stage 3B words changed the town', '');
   V.arg = null; V.more = null;
 }
+// Stage 3C: town lists. Secrets in chips, folded and sealed (their words are not in the page until unsealed), Bad blood
+// grouped by what started it, and the Town at a glance ring. None of it may change the town or roll its dice.
+{
+  const before3 = ST.pack(), W = ST.W, n0 = now(), bad = (what, t) => { fails++; console.log('FAIL ' + what + ': ' + String(t).slice(0, 160)); };
+  W.use(A); W.cache.clear(); V.screen = null; V.more = null; V.open = {}; V.schip = null;
+  const dice = { rnd: ST.rnd, ri: ST.ri, pick: ST.pick, ch: ST.ch }, rolled = [];
+  Object.keys(dice).forEach((k) => { ST[k] = () => { rolled.push(k); throw new Error('rolled ' + k); }; });
+  // E21: every secret is in exactly one chip, the chips add up, and the favourite children fold into one row.
+  const list = W.secretList(n0), g = W.secretGroups(n0);
+  if (!list.length) bad('no secrets in the test town', 0);
+  if (g.items.length !== list.length) bad('the grouped secrets lost some', g.items.length + ' of ' + list.length);
+  const sum = W.SECRETCATS.filter((c) => c[0] !== 'all').reduce((t, c) => t + g.counts[c[0]], 0); if (sum !== g.counts.all) bad('secret chips do not add up', JSON.stringify(g.counts));
+  for (let i = 1; i < g.items.length; i++) if (g.items[i].yours > g.items[i - 1].yours) { bad('your people\'s secrets are not first', g.items[i].key); break; }
+  const keyOf = {}; list.forEach((s) => { if (keyOf[s.key]) bad('two secrets share the key', s.key); keyOf[s.key] = 1; if (!s.text || BAD.test(s.text)) bad('secret text', s.text); });
+  const texts = list.map((s) => LOOK_esc(s.text));
+  const chips = W.SECRETCATS.map((c) => c[0]).concat(['favs']);
+  V.more = 2000;
+  chips.forEach((c) => {
+    draw('secrets ' + c, () => UI.secrets(A), () => { V.schip = c; V.open = {}; });
+    const ht = UI.secrets(A), leak = texts.find((t) => ht.indexOf(t) >= 0);
+    if (leak) bad('a sealed secret shows its words on the ' + c + ' chip', leak);
+  });
+  { V.schip = 'all'; const ht = UI.secrets(A); if (g.folded.length && (ht.indexOf(LOOK_esc(W.favLine(g.folded.length))) < 0 || ht.indexOf('data-act="schip" data-arg="favs"') < 0)) bad('the favourite children are not folded into one row', g.folded.length);
+    g.folded.forEach((s) => { if (ht.indexOf('data-key="' + s.key + '"') >= 0) bad('a folded favourite child has its own card', s.key); });
+    V.schip = 'favs'; const hf = UI.secrets(A); g.folded.forEach((s) => { if (hf.indexOf('data-key="' + s.key + '"') < 0) bad('the folded row does not open', s.key); }); }
+  // E36: unsealing one shows that one, and only that one.
+  list.slice(0, 40).forEach((s) => {
+    V.schip = s.key[0] === 'f' && g.folded.some((x) => x.key === s.key) ? 'favs' : 'all'; V.open = {}; V.open[s.key] = 1;
+    const ht = UI.secrets(A), t = LOOK_esc(s.text); if (ht.indexOf(t) < 0) bad('an unsealed secret does not show', s.key);
+    const other = list.find((x) => x.key !== s.key && LOOK_esc(x.text) !== t && ht.indexOf(LOOK_esc(x.text)) >= 0); if (other) bad('unsealing ' + s.key + ' also showed', other.key);
+  });
+  V.open = {}; V.schip = null; V.more = null;
+  // The Town tab's hero does not leak them either.
+  { const ht = UI.more(A); const leak = texts.find((t) => ht.indexOf(t) >= 0); if (leak) bad('the Town tab shows a secret', leak); }
+  // E29: Bad blood. Every live grudge is on one card; one cause and one target make one card; each has a year and a story.
+  const fs = W.feuds(n0); let grudgeN = 0;
+  T.live.forEach((id) => { const p = P(id); if (ST.here(p)) grudgeN += W.grudges(p).filter((x) => ST.here(P(x.id))).length; });
+  const onCards = fs.filter((f) => f.target >= 0).reduce((t, f) => t + f.holders.length + (f.both ? 1 : 0), 0);
+  if (onCards !== grudgeN) bad('Bad blood holds ' + onCards + ' grudges of', grudgeN);
+  if (!fs.length) bad('no bad blood in the test town', 0);
+  const fk = {}; fs.forEach((f) => { if (fk[f.key]) bad('two Bad blood cards for', f.key); fk[f.key] = 1;
+    if (!f.plain || BAD.test(f.plain) || BAD.test(W.plainNames(f.why)) || !/^\d{4}$/.test(String(f.year)) || !T.ei[f.ev] || f.ids.some((id) => !P(id))) bad('Bad blood card', f.plain + ' / ' + f.year); });
+  for (let i = 1; i < fs.length; i++) if (fs[i].yours > fs[i - 1].yours) { bad('your people\'s bad blood is not first', fs[i].key); break; }
+  const many = fs.find((f) => f.target >= 0 && f.holders.length > 1); if (many && !/ people haven’t forgiven /.test(many.plain)) bad('a shared grudge is not one card', many.plain); else if (!many) console.log('note: no grudge shared by two people to test');
+  V.more = 2000; draw('badblood', () => UI.badblood(A)); { const ht = UI.badblood(A); fs.forEach((f) => { if (ht.indexOf('data-act="event" data-arg="' + f.ev + '"') < 0) bad('a Bad blood card has no story', f.key); }); } V.more = null;
+  draw('badblood first', () => UI.badblood(A));
+  { V.screen = 'badblood'; const ht = UI.withHelp(A, UI.badblood(A)); if (ht.indexOf('data-act="ghelp"') < 0) bad('Bad blood has no "?"', ''); if (ST.GUIDE[UI.helpFor(A)][0] !== 'Secrets and bad blood') bad('the "?" on Bad blood opens', ST.GUIDE[UI.helpFor(A)][0]); V.screen = null; }
+  { const ht = UI.more(A); if (ht.indexOf('data-act="go" data-arg="badblood"') < 0) bad('the Town tab has no Bad blood row', ''); }
+  { const holder = live.find((p) => W.grudges(p).length); if (holder) { V.arg = holder.id; V.tab = 'ties'; if (UI.person(A).indexOf('data-arg="badblood"') < 0) bad('the person Bad blood part does not lead to all the bad blood', ST.full(holder)); V.arg = null; V.tab = null; } }
+  // E35: the ring adds up to everyone living here, and each group opens People with that group.
+  const gl = W.glance(); if (gl.reduce((t, x) => t + x.n, 0) !== T.live.length) bad('Town at a glance does not add up', JSON.stringify(gl));
+  { const ht = UI.more(A); if (ht.indexOf('Town at a glance') < 0 || ht.indexOf('<b class="num">' + T.live.length + '</b>') < 0) bad('the Town tab has no Town at a glance card', '');
+    gl.forEach((x) => { if (x.n && (ht.match(new RegExp('data-act="glance" data-arg="' + x.k + '"', 'g')) || []).length !== 2) bad('the glance ring and legend do not both open', x.k); }); }
+  draw('glance', () => UI.glance(A));
+  Object.keys(dice).forEach((k) => { ST[k] = dice[k]; });
+  if (rolled.length) bad('the stage 3C words rolled the town dice', rolled.slice(0, 3).join(', '));
+  if (ST.pack() !== before3) bad('the stage 3C words changed the town', '');
+  V.arg = null; V.more = null; V.open = {}; V.schip = null;
+}
 console.log(drawn + ' screens drawn.');
 if (fails) { console.log(fails + ' problems'); process.exit(1); }
 console.log('Every screen draws.');

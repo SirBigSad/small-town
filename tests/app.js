@@ -172,6 +172,35 @@ const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) fails++
   await act('hsort', 'hot'); await act('pseg', 'people'); await act('pf', 'g:school');
   ok(await ev(() => { const n = ST.T.live.filter((id) => ST.W.dayGroup(ST.P(id)) === 'school').length; return document.querySelectorAll('#plist [data-act="person"]').length === Math.min(60, n) && /At school/.test(document.querySelector('#screen .chips').innerText); }), 'People can show just the ones at school');
   await act('pf', 'all');
+  // Stage 3C: a sealed secret opens on a tap; Town at a glance opens People filtered; Bad blood leads to its story.
+  await act('wheel', 'more'); await act('go', 'secrets');
+  const sk = await ev(() => { const b = document.querySelector('#screen [data-act="unseal"]'); return b ? b.dataset.arg : null; });
+  if (sk) {
+    const st = await ev((k) => ST.W.secretList(ST.APP.now()).find((x) => x.key === k).text, sk);
+    ok(!(await screenText()).includes(st), 'a sealed secret’s words are not on the page');
+    await ev((k) => document.querySelector('#screen [data-act="unseal"][data-arg="' + k + '"]').click(), sk);
+    ok((await screenText()).includes(st) && await ev((k) => !!document.querySelector('#screen .scard[data-key="' + k + '"] .secret.open'), sk), 'tapping it unseals it');
+    await act('schip', 'money'); ok(await ev(() => [...document.querySelectorAll('#screen .scard')].every((c) => /^(Money)/.test(c.querySelector('.meta').textContent))), 'the Money chip shows only money');
+    await act('schip', 'all');
+  } else console.log('note: no secrets to unseal');
+  await act('wheel', 'more');
+  const gk = await ev(() => { const c = document.querySelector('#screen .gring circle[data-act="glance"]'); return c ? c.dataset.arg : null; });
+  ok(!!gk, 'the Town tab has Town at a glance');
+  if (gk) {
+    await ev((k) => document.querySelector('#screen .gring circle[data-arg="' + k + '"]').dispatchEvent(new MouseEvent('click', { bubbles: true })), gk);
+    ok(await ev((k) => { const n = ST.T.live.filter((id) => ST.W.dayGroup(ST.P(id)) === k).length; return ST.APP.V.screen === 'people' && ST.APP.V.pf === 'g:' + k && document.querySelectorAll('#plist [data-act="person"]').length === Math.min(60, n); }, gk), 'a part of the ring opens People with just that group');
+    await act('pf', 'all');
+  }
+  await act('wheel', 'more'); await act('go', 'badblood');
+  const bb = await ev(() => { const b = document.querySelector('#screen .bbcard [data-act="event"]'); return b ? +b.dataset.arg : null; });
+  if (bb != null) {
+    await ev(() => document.querySelector('#screen .bbcard [data-act="event"]').click());
+    ok(await ev((e) => ST.APP.V.screen === 'event' && +ST.APP.V.arg === e, bb), 'Bad blood: Read the story opens what started it');
+    await act('back');
+    const nm = await ev(() => { const b = document.querySelector('#screen .bbcard .nm[data-act="person"]'); return b ? +b.dataset.arg : null; });
+    if (nm != null) { await ev(() => document.querySelector('#screen .bbcard .nm[data-act="person"]').click()); ok(await ev((id) => ST.APP.V.screen === 'person' && +ST.APP.V.arg === id, nm), 'a name on a Bad blood card opens that person'); await act('back'); }
+  } else console.log('note: no bad blood yet');
+  await act('wheel', 'town');
   // Stage 4, second half.
   await act('go', 'threads'); ok(/Threads to watch/.test(await screenText()), 'Threads to watch opens');
   const tkey = await ev(() => { const t = ST.threads(ST.APP.now())[0]; return t ? t.key : null; });

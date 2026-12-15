@@ -225,7 +225,7 @@
     rows = rows.concat(theirs.map((g) => { seen[g.by] = 1; return grudgeRow(P(g.by), g.named, g.sober, g.sec, g.ev); }));
     Object.keys(p.r).forEach((k) => { const o = P(+k), f = p.r[k][4], e = f && T.ei[f]; if (!o || !e || o.d || seen[o.id] || !here(o)) return; seen[o.id] = 1;
       rows.push(grudgeRow(o, 'A feud with ' + W.mk(o.id, ST.full(o)) + ' since ' + ST.year(e.d) + '.', '', W.hushed(e), e.i)); });
-    return rows.length ? LOOK.label('Bad blood', rows.length) + '<div class="list boxed">' + rows.join('') + '</div>' : '';
+    return rows.length ? LOOK.label('Bad blood', rows.length) + '<div class="list boxed">' + rows.join('') + '</div>' + btn('go', 'badblood', 'wide', icon('bolt', 'sm') + 'All the bad blood in town') : '';
   };
 
   // People: the web, everyone they are tied to, and the family by generation.

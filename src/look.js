@@ -67,6 +67,7 @@
     tree: '<path d="M12 3v6M6 15v-3h12v3M12 9v3M4 15h4v5H4zM16 15h4v5h-4zM10 15h4v5h-4z"/>',
     trophy: '<path d="M8 4h8v5a4 4 0 0 1-8 0V4zM8 6H5a3 3 0 0 0 3 4M16 6h3a3 3 0 0 1-3 4M12 13v4M8 20h8"/>',
     share: '<path d="M12 15V4M8 8l4-4 4 4M5 13v6h14v-6"/>',
+    bolt: '<path d="M13 3 5 14h6l-1 7 8-11h-6z"/>',
     zoom: '<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/>'
   };
   IC.paper = IC.news; IC.more = IC.town; IC.school = IC.cap; IC.x = IC.close; IC.clear = IC.sun;
