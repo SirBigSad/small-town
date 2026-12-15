@@ -158,6 +158,20 @@ const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) fails++
   const vote = await ev(() => { const e = ST.T.E.filter((x) => x.k === 'vote').pop(); return e ? e.i : -1; });
   if (vote >= 0) { await act('event', vote); ok(/Why each one voted/.test(await screenText()), 'a council vote shows why each one voted'); await act('back'); }
   const fam = await ev(() => ST.T.P[0].bn); await act('family', fam); ok(/generation/.test(await screenText()), 'the family tree names generations');
+  // Stage 3A: a grudge in plain words, with names you can tap; the Families order; People by where the day is spent.
+  const gr = await ev(() => { const p = ST.T.live.map(ST.P).find((x) => ST.W.grudges(x).length); return p ? [p.id, ST.W.grudges(p)[0].id] : null; });
+  if (gr) {
+    await act('person', gr[0]); await act('tab', 'ties');
+    ok(/Hasn’t forgiven/.test(await screenText()), 'a person’s People tab says the grudge in plain words');
+    await ev((id) => document.querySelector('#screen .row.grudge .nm[data-act="person"][data-arg="' + id + '"]').click(), gr[1]);
+    ok(await ev((id) => ST.APP.V.screen === 'person' && +ST.APP.V.arg === id, gr[1]), 'a name inside a grudge opens that person');
+    await act('back'); await act('back');
+  } else console.log('note: nobody holds a grudge yet');
+  await act('wheel', 'people'); await act('pseg', 'families'); await act('hsort', 'az');
+  ok(await ev(() => ST.APP.V.hsort === 'az' && !!document.querySelector('#screen .chip.on[data-act="hsort"][data-arg="az"]')), 'Families can be put A to Z');
+  await act('hsort', 'hot'); await act('pseg', 'people'); await act('pf', 'g:school');
+  ok(await ev(() => { const n = ST.T.live.filter((id) => ST.W.dayGroup(ST.P(id)) === 'school').length; return document.querySelectorAll('#plist [data-act="person"]').length === Math.min(60, n) && /At school/.test(document.querySelector('#screen .chips').innerText); }), 'People can show just the ones at school');
+  await act('pf', 'all');
   // Stage 4, second half.
   await act('go', 'threads'); ok(/Threads to watch/.test(await screenText()), 'Threads to watch opens');
   const tkey = await ev(() => { const t = ST.threads(ST.APP.now())[0]; return t ? t.key : null; });

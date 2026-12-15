@@ -75,9 +75,12 @@
 
   // ---------- moods as a ring colour ----------
   const MOODC = { 'Content': '#7fd36a', 'Doing fine': '#a8df7e', 'Getting by': '#e7c47f', 'Worn out': '#e9a96a', 'Low': '#8fb3d9', 'Lonely': '#8fb3d9', 'Adrift': '#9fb0bf',
-    'Grieving': '#b9b2d6', 'Sick and scared': '#ff8f7f', 'Worried about money': '#e7c47f' };
+    'Grieving': '#b9b2d6', 'Sick and scared': '#ff8f7f', 'Worried about money': '#e7c47f',
+    'Drinking': '#e9a96a', 'Staying dry': '#a8df7e', 'Bitter': '#ff8f7f', 'Sleepless': '#e9a96a', 'Separated': '#8fb3d9', 'Restless': '#e7c47f',
+    'Newlywed': '#ff9fbf', 'Tired, happy': '#a8df7e', 'Engaged': '#ff9fbf' };
   LOOK.moodColor = (m) => { if (!m) return '#9fb0bf'; if (MOODC[m.word]) return MOODC[m.word]; const s = m.score; return s > 70 ? '#7fd36a' : s > 56 ? '#a8df7e' : s > 42 ? '#e7c47f' : '#e9a96a'; };
-  const moodOf = (p) => (p && !p.d && !p.aw ? ST.moodOf(p) : null);
+  // The mood that fits the life (E27, ST.W.mood), from public facts only; the plain one before words.js loads.
+  const moodOf = LOOK.moodOf = (p) => (p && !p.d && !p.aw ? (ST.W && ST.W.mood ? ST.W.mood(p) : ST.moodOf(p)) : null);
 
   // ---------- faces ----------
   // opts: { ring: false } for no mood ring, { cls } for an extra class, { bg } for the backdrop colour.
@@ -103,7 +106,8 @@
   LOOK.label = (text, count, right) => '<div class="lbl">' + '<span>' + text + (count != null ? ' <b class="num">' + count + '</b>' : '') + '</span>' + (right || '') + '</div>';
   LOOK.h3 = (text) => '<h3 class="h3">' + text + '</h3>';
   LOOK.tag = (text, cls, color) => '<span class="tag' + (cls ? ' ' + cls : '') + '"' + (color ? ' style="--c:' + color + '"' : '') + '>' + (color ? '<i class="dot"></i>' : '') + esc(text) + '</span>';
-  LOOK.roleTags = (p) => (ST.W ? ST.W.roles(p) : []).map((r) => LOOK.tag(r, 'role')).join('');
+  // Public roles as gold tags (E15). skip: a line already on screen (the job line), so "Owns Cline Grocery" is not said twice.
+  LOOK.roleTags = (p, skip, max) => { const s = String(skip || '').toLowerCase(); return (ST.W ? ST.W.roles(p) : []).filter((r) => !s || s.indexOf(r.toLowerCase()) < 0).slice(0, max || 3).map((r) => LOOK.tag(r, 'role')).join(''); };
   LOOK.catTag = (e) => { const c = ST.cat(e); return LOOK.tag(ST.CATS[c][0], 'cat', 'var(--' + c + ')'); };
   // items: [[value, label, count]]; act gets the value as its argument.
   LOOK.chips = (items, on, act, cls) => '<div class="chips' + (cls ? ' ' + cls : '') + '">' + items.map((x) => '<button type="button" class="chip' + (x[0] === on ? ' on' : '') + '"' + attr(act, x[0]) + ' aria-pressed="' + (x[0] === on) + '">' + esc(x[1]) + (x[2] != null ? ' <span class="n num">' + x[2] + '</span>' : '') + '</button>').join('') + '</div>';
@@ -127,9 +131,11 @@
     o = o || {}; const now = ST.T.day, m = moodOf(p), age = ST.age(p, now);
     const fol = (ST.T.follow || []).indexOf(p.id) >= 0;
     const moodW = p.d ? 'Died ' + ST.year(p.d) : p.aw ? 'Moved away' : m ? m.word : '';
+    // The job, then who they belong to (E14, short form): "Teacher at the school · Married to Kathy".
+    const job = o.sub != null ? o.sub : ST.jobLine(p), fam = o.sub == null && ST.W && ST.W.famLine && !p.d ? ST.W.famLine(p).short : '';
     return '<button type="button" class="row has-face prow2" data-act="person" data-arg="' + p.id + '">' + face(p, o.size || 44)
-      + '<span class="body"><span class="name">' + mark(ST.full(p), o.q) + (fol ? ' <span class="tiny-heart">' + icon('heart', 'xs heart-fill') + '</span>' : '') + LOOK.roleTags(p) + '</span>'
-      + '<span class="meta">' + esc(o.sub != null ? o.sub : ST.jobLine(p)) + '</span></span>'
+      + '<span class="body"><span class="name">' + mark(ST.full(p), o.q) + (fol ? ' <span class="tiny-heart">' + icon('heart', 'xs heart-fill') + '</span>' : '') + LOOK.roleTags(p, job, 2) + '</span>'
+      + '<span class="meta">' + esc(job) + (fam && !/^(No family|Living with family)/.test(fam) ? ' · ' + esc(fam) : '') + '</span></span>'
       + '<span class="end col"><b class="num gold">' + age + '</b><small>' + esc(moodW === 'Content' && !o.allMoods ? '' : moodW) + '</small></span></button>';
   };
   // A household row: a fixed face stack, "The Keck home · Maple St", and how many live there.

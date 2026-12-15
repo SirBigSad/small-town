@@ -119,12 +119,7 @@
   // ---------- how time is running (E16) ----------
   W.speedWord = (A) => (A.S.paused ? 'Paused' : (A.S.speed || 1) > 1 ? 'Fast' : 'Live');
 
-  // ---------- public roles (E15, stage 1 has the council) ----------
-  W.roles = (p) => {
-    const c = ST.T.council || {}, out = []; if (!p || !here(p)) return out;
-    if (c.mayor === p.id) out.push('Mayor'); else if ((c.seats || []).indexOf(p.id) >= 0) out.push('Council');
-    return out;
-  };
+  // ---------- public roles (E15): W.roles is in the stage 3A part below ----------
 
   // ---------- open cases and elections (E52 b, c) ----------
   W.caseCount = () => (ST.T.cases || []).filter((c) => c.st === 'open' || c.st === 'trial').length;
@@ -169,6 +164,8 @@
       const own = { p: (id, label) => (id === p.id ? p.fn : PLAIN.p(id, label)), f: PLAIN.f }, said = W.plainNames(ST.text(e, own));
       const lead = pw.t === 'Grieving' ? (v < 0.5 ? 'Still grieving. ' : 'Grieving. ') : pw.t === 'Sober' ? (/drink|sober|dry/i.test(said) ? '' : 'Sober now. ') : pw.t === 'Separated' ? (/separat/i.test(said) ? '' : 'Separated. ') : pw.t === 'Divorced' ? (/divorc/i.test(said) ? '' : 'Divorced. ') : '';
       why = lead + said;
+      // A grudge says who and why in plain words, and if the drinking behind it is over, says that too (E23, E51).
+      if (/^A grudge against /.test(pw.t)) { const g = W.grudges(p).find((x) => x.ev === pw.ev); if (g) why = g.plain + (g.sober ? ' ' + g.sober : ''); }
     }
     return { line: line, why: why, ev: ev };
   };
@@ -466,5 +463,232 @@
     let t = (say(e).match(/^[^.!?]+[.!?]/) || [say(e)])[0].trim();
     if (t.length > 78) t = t.replace(/,[^,]*$/, '.');
     return t.length <= 78 ? t : '';
+  };
+
+  // ======== Stage 3A: people with depth (family lines, roles, moods, grudges, a whole life, homes) ========
+  // Names in these lines carry link marks (the same marks UI.LINK makes); UI.linked turns them into buttons and
+  // W.plainNames into plain words.
+  const mk = W.mk = (id, label) => '\u0001' + id + '|' + label + '\u0002';
+  const Cap = cap;
+  const yearOf = (e) => (e ? ST.year(e.d) : '');
+  const parentWord = (p, q) => (p.pa.indexOf(q.id) >= 0 ? (q.sex === 'f' ? 'Mom' : 'Dad') : null);
+
+  // E14: "Married to Kathy · Dad to Travis and Jessica", "Widow of Herbert (2026)". { text (marked), plain, short, ids }
+  // ids: up to three people to show as faces (they can be tapped). short: the first part, for a People row.
+  W.famLine = (p) => {
+    const T = ST.T, parts = [], ids = [], f = p.sex === 'f', day = T.day, age = ST.age(p, day);
+    const nm = (q) => mk(q.id, q.ln === p.ln || q.ln === p.bn ? first(q) : first(q) + ' ' + q.ln + (ST.sfx ? ST.sfx(q) : ''));
+    const sps = W.spouses(p), now = sps.now.map(P).filter(Boolean)[0];
+    if (now) {
+      parts.push((p.sep && !p.d ? 'Separated from ' : 'Married to ') + nm(now) + (now.d || p.d ? '' : now.jail ? ', in jail' : !here(now) && here(p) ? ', who lives away' : ''));
+      ids.push(now.id);
+    } else {
+      const late = sps.late.length ? P(sps.late[sps.late.length - 1]) : null;
+      if (late) { parts.push((f ? 'Widow of ' : 'Widower of ') + nm(late) + ' (' + ST.year(late.d) + ')'); ids.push(late.id); }
+      else if (sps.ex.length) { const x = P(sps.ex[sps.ex.length - 1]); parts.push('Divorced from ' + nm(x)); }
+      const dt = p.dt >= 0 && !p.d ? P(p.dt) : null;
+      if (dt && !dt.d) { parts.push((p.eng ? 'Engaged to ' : 'Going out with ') + nm(dt)); ids.push(dt.id); }
+    }
+    const kids = p.kids.map(P).filter((k) => k && !k.d).sort((a, b) => a.b - b.b);
+    if (kids.length) {
+      const names = kids.map((k) => mk(k.id, first(k)));
+      parts.push((f ? 'Mom' : 'Dad') + ' to ' + listAnd(names.length > 3 ? names.slice(0, 2).concat([lw(names.length - 2) + ' more']) : names));
+      kids.filter((k) => here(k)).slice(0, 3).forEach((k) => ids.push(k.id));
+    }
+    if (!kids.length && (!parts.length || age < 18)) {
+      const pa = p.pa.filter((id) => id >= 0 && P(id)).map(P);
+      if (pa.length) {
+        const same = pa.length === 2 && pa[0].ln === pa[1].ln && !pa[0].d && !pa[1].d;
+        const one = (q) => (q.d && !p.d ? 'the late ' + mk(q.id, ST.full(q)) : nm(q));
+        parts.push((f ? 'Daughter' : 'Son') + ' of ' + (same ? mk(pa[0].id, first(pa[0])) + ' and ' + mk(pa[1].id, first(pa[1]) + (pa[1].ln !== p.ln ? ' ' + pa[1].ln : '')) : listAnd(pa.map(one))));
+        pa.forEach((q) => { if (!q.d) ids.push(q.id); });
+      }
+    }
+    if (!parts.length) parts.push(p.d ? 'No family on record' : age >= 18 ? 'No family left in town' : 'Living with family');
+    const text = parts.join(' · '), plain = W.plainNames(text);
+    return { text: text, plain: plain, short: W.plainNames(parts[0]), ids: ids.filter((id, i, a) => a.indexOf(id) === i).slice(0, 3) };
+  };
+
+  // E15: public roles, as gold tags. Mayor, Council, the town's top jobs, owners, and who leads the circles.
+  const POSTS = { principal: 'Principal', doctor: 'Doctor', 'police chief': 'Police chief', pastor: 'Pastor', 'bank manager': 'Bank manager', 'town clerk': 'Town clerk', librarian: 'Librarian' };
+  const LEADW = { vfd: 'Fire chief', choir: 'Leads the choir', league: 'Little League coach', lodge: 'Heads the Lodge' };
+  W.roles = (p) => {
+    const T = ST.T, c = T.council || {}, out = []; if (!p || p.d || !here(p)) return out;
+    if (c.mayor === p.id) out.push('Mayor'); else if ((c.seats || []).indexOf(p.id) >= 0) out.push('Council');
+    const l = p.job && T.L[p.job.pl];
+    if (l && POSTS[p.job.role] && l.biz && l.biz.pub) out.push(POSTS[p.job.role]);
+    if (l && p.job.role === 'owner') out.push('Owns ' + ST.plName(l));
+    (T.G || []).forEach((g) => { if (g && !g.gone && g.lead === p.id && ST.D.GROUPS[g.k]) out.push(LEADW[g.k] || 'Runs ' + ST.D.GROUPS[g.k].n); });
+    return out;
+  };
+
+  // E27: a mood word that fits the life, from things the town can see. Never from a secret: no affair, no low stretch
+  // nobody sees, no baby not yet told, no theft or guilt, no favourite child, no drinking that is not public talk.
+  W.MOODS = ['Content', 'Doing fine', 'Getting by', 'Worn out', 'Low', 'Lonely', 'Adrift', 'Grieving', 'Sick and scared', 'Worried about money',
+    'Drinking', 'Staying dry', 'Bitter', 'Sleepless', 'Separated', 'Restless', 'Newlywed', 'Tired, happy', 'Engaged'];
+  const drankOpenly = (id) => (ST.T.R || []).some((r) => r.k === 'drinking' && r.pub && r.ab.indexOf(id) >= 0);
+  const okEv = (id) => id > 0 && ST.T.ei[id] && !W.hushed(ST.T.ei[id]);
+  W.bitter = (p) => {
+    const w = p.why || {};
+    // A grudge from the last six years, or a feud that is still going.
+    if (Object.keys(w).some((k) => /^grudge\d+$/.test(k) && okEv(w[k]) && ST.T.ei[w[k]].d > ST.T.day - 2190 && P(+k.slice(6)) && !P(+k.slice(6)).d)) return true;
+    return Object.keys(p.r).some((k) => p.r[k][4] && P(+k) && here(P(+k)));
+  };
+  W.mood = (p) => {
+    const base = ST.moodOf(p); if (!p || p.d || p.aw) return base;
+    const T = ST.T, day = T.day, age = ST.age(p, day), w = p.why || {}, say = (word) => ({ score: base.score, word: word, base: base.word });
+    if (age < 5 || base.word === 'Grieving' || base.word === 'Sick and scared') return base;
+    if (p.drink >= 2 && ST.drinkPublic(p.id)) return say('Drinking');
+    if (p.sp >= 0 && p.ms && day - p.ms >= 0 && day - p.ms <= 120) return say('Newlywed');
+    const h = ST.HH(p);
+    if (age >= 16 && h && h.m.some((id) => p.kids.indexOf(id) >= 0 && P(id) && !P(id).d && ST.age(P(id), day) < 1)) return say('Tired, happy');
+    if (p.eng && p.dt >= 0) return say('Engaged');
+    if (p.sp >= 0 && p.sep && (!w.sep || okEv(w.sep))) return say('Separated');
+    if (W.bitter(p)) return say('Bitter');
+    if (p.drink === 0 && okEv(w.sober) && drankOpenly(p.id)) return say('Staying dry');
+    if (p.st === 'jobless' && p.jl && day - p.jl > 120) return say('Restless');
+    if (p.n[0] < 35 && /^(Content|Doing fine|Getting by|Worn out)$/.test(base.word)) return say('Sleepless');
+    return base;
+  };
+
+  // E23: a grudge in plain words. "Hasn’t forgiven her sister Kim Cline since Mom handed Kim the garage (2025)."
+  // { id, ev, year, text (marked), plain, named (with the holder's name first), sober, sec }
+  const FAMREL = /^(Husband|Wife|Ex-husband|Ex-wife|Late husband|Late wife|Father|Mother|Son|Daughter|Brother|Sister|Half-brother|Half-sister|Grandfather|Grandmother|Grandson|Granddaughter|Uncle|Aunt|Nephew|Niece|Cousin|Stepfather|Stepmother|Stepson|Stepdaughter|Stepbrother|Stepsister|Boss|Coworker|Fiancé|Fiancée)/;
+  const since = (p, q, e) => {
+    const T = ST.T, qf = mk(q.id, q.fn), x = e.x || {}, pl = e.p != null && e.p >= 0 && T.L[e.p] ? T.L[e.p] : null;
+    const who = (o) => { if (!o) return 'someone'; const pw = parentWord(p, o); if (pw) return pw; const lab = ST.relLabel(p, o); return FAMREL.test(lab) && !/^(Boss|Coworker)$/.test(lab) ? her(p) + ' ' + lab.toLowerCase().replace(/, separated$/, '') + ' ' + mk(o.id, first(o)) : mk(o.id, ST.full(o)); };
+    const whoS = (o) => who(o) + '’s';
+    const tk = W.effects(e).find((y) => y.k === 'tookover' && y.w[0] === q.id);
+    if (tk && P(tk.w[1])) { const l = T.L[tk.p], b = l && ST.D.BIZ[l.k]; return 'since ' + who(P(tk.w[1])) + ' handed ' + (l && l.k === 'mill' ? 'the mill' : b && b.label ? 'the ' + b.label : 'the business') + ' to ' + qf; }
+    switch (e.k) {
+      case 'slander': return 'since ' + qf + ' spread a story about ' + him(p) + ' that wasn’t true';
+      case 'confront': { const s = P(e.w[1]); return e.w[0] === p.id && s ? 'since finding out about ' + qf + ' and ' + her(p) + (s.sex === 'm' ? ' husband' : ' wife') : 'since ' + qf + ' carried tales about ' + him(p) + ' that weren’t true'; }
+      case 'fired': return 'since ' + qf + ' fired ' + him(p);
+      case 'crash': { const v = x.dead != null ? P(x.dead) : null; return 'since ' + qf + (x.drunk ? ' drove drunk and' : '') + (v ? ' killed ' + who(v) + ' in a wreck' : ' wrecked a car'); }
+      case 'millaccident': { const v = P(e.w[0]); return 'since ' + who(v) + ' died in an accident at the mill ' + qf + ' owned'; }
+      case 'flood': return 'since ' + qf + ' voted against the levee and the flood came';
+      case 'promoted': return 'since ' + qf + ' got the ' + (x.role || 'better') + ' job ' + she(p) + ' wanted';
+      case 'millfight': return 'since ' + qf + ' stood against ' + him(p) + ' at town hall over the mill';
+      case 'brokeword': return 'since ' + qf + ' broke a promise to ' + him(p);
+      case 'will': { const d = P(e.w[0]); return 'since ' + (d ? whoS(d) : 'a') + ' will left most of it to ' + qf; }
+      case 'heirloom': return 'since ' + qf + ' kept ' + (x.thing || 'the keepsake') + ' ' + she(p) + ' wanted';
+      case 'wedding': { const k = e.w.map(P).find((o) => o && p.kids.indexOf(o.id) >= 0); return k ? 'since ' + qf + ' married ' + her(p) + (k.sex === 'm' ? ' son ' : ' daughter ') + mk(k.id, first(k)) : 'since ' + qf + '’s wedding'; }
+      case 'homeplace': { const d = P(e.w[0]); return 'since ' + qf + ' took over ' + (d && d.id !== q.id ? whoS(d) : 'the family') + ' house'; }
+      case 'unpaid': return 'since ' + qf + ' never paid back the $' + ST.num(x.amt || 0);
+      case 'verdict': return 'since ' + qf + ' walked free after the ' + (ST.CASEWORD[x.k] || 'case');
+      case 'confess': return 'since ' + qf + ' owned up to the ' + (ST.CASEWORD[x.k] || 'crime');
+      case 'fight': return 'since their fight' + (pl ? ' at ' + lc(ST.plName(pl)) : '');
+      case 'dropped': return 'since ' + qf + ' pushed ' + him(p) + ' out of ' + (x.n || 'the group');
+      default: {
+        const t = firstSentences(ST.text(e, { p: (id, label) => mk(id, label || (P(id) ? ST.full(P(id)) : 'someone')), f: (id) => mk(id, P(id) ? P(id).fn : 'someone') }), 1, 140).replace(/[.!?]+$/, '');
+        return 'since ' + (/^(The|A|An|Someone|Somebody)\b/.test(t) ? t.charAt(0).toLowerCase() + t.slice(1) : t);
+      }
+    }
+  };
+  const DRINKK = { drinking: 1, relapse: 1, dui: 1 };
+  const grudgeOf = (p, q, e) => {
+    const T = ST.T, lab = ST.relLabel(p, q), rel = FAMREL.test(lab) ? her(p) + ' ' + lab.toLowerCase().replace(/, separated$/, '') + ' ' : '';
+    const tail = ' ' + since(p, q, e) + ' (' + yearOf(e) + ').';
+    const text = 'Hasn’t forgiven ' + rel + mk(q.id, ST.full(q)) + tail;
+    const named = mk(p.id, ST.full(p)) + ' hasn’t forgiven ' + rel + mk(q.id, ST.full(q)) + tail;
+    // E51: no "still blames him for the drinking" without saying he has been sober since.
+    let sober = '';
+    const chain = [e].concat(ST.chain(e, 6).map((c) => c.e));
+    if (q.drink === 0 && okEv((q.why || {}).sober) && chain.some((c) => (DRINKK[c.k] || (c.k === 'crash' && c.x && c.x.drunk)) && c.w[0] === q.id && !W.hushed(c))) sober = Cap(first(q)) + ' has been sober since ' + ST.year(T.ei[q.why.sober].d) + '.';
+    return { id: q.id, ev: e.i, year: yearOf(e), text: text, plain: W.plainNames(text), named: named, sober: sober, sec: W.hushed(e) || e.k === 'unpaid' };
+  };
+  W.grudges = (p) => {
+    const T = ST.T, w = p.why || {}, out = [];
+    Object.keys(w).forEach((k) => {
+      if (!/^grudge\d+$/.test(k) || !(w[k] > 0)) return;
+      const q = P(+k.slice(6)), e = T.ei[w[k]]; if (!q || !e || q.d || q.id === p.id) return;
+      out.push(grudgeOf(p, q, e));
+    });
+    return out.sort((a, b) => b.ev - a.ev || a.id - b.id);
+  };
+  // Who holds a grudge against p (the other side of the same lines).
+  W.grudgesAgainst = (p) => {
+    const out = []; ST.T.live.forEach((id) => { const o = P(id); if (o && o !== p && o.why && o.why['grudge' + p.id] > 0) { const g = W.grudges(o).find((x) => x.id === p.id); if (g) out.push(Object.assign({ by: o.id }, g)); } });
+    return out.sort((a, b) => b.ev - a.ev || a.by - b.by);
+  };
+
+  // E49: on a person's own page they are called by first name, and "She"/"He" when a later sentence starts with them.
+  // Everyone else keeps the name they had that day (ST.text gives it), as a link.
+  W.selfF = (p) => {
+    let n = 0;
+    const F = {
+      p: (id, label) => { if (id === p.id) { n++; return n === 1 ? first(p) : '\u0003'; } return mk(id, label || (P(id) ? ST.full(P(id)) : 'someone')); },
+      f: (id) => { if (id === p.id) { n++; return n === 1 ? first(p) : '\u0003'; } return mk(id, P(id) ? P(id).fn : 'someone'); },
+      reset: () => { n = 0; }
+    };
+    return F;
+  };
+  // A text about p's life, in p's own page's words (marked names; the self is plain).
+  W.selfText = (p, e) => {
+    const F = W.selfF(p), He = p.sex === 'f' ? 'She' : 'He', His = p.sex === 'f' ? 'Her' : 'His';
+    return ST.text(e, F)
+      .replace(/(^|[.!?]\s+)\u0003(’s|'s)/g, (m, a) => a + His)
+      .replace(/(^|[.!?]\s+)\u0003/g, (m, a) => a + He)
+      .replace(/\u0003/g, first(p));
+  };
+
+  // E25: a whole life for the Story tab. { items: [{ e, k ('own', 'grandchild', 'loss', 'came'), because (event or null) }],
+  // all (how many there are), hidden (how many "Show all" adds), came (year, when they came from somewhere else) }.
+  // The person's own events (even ones only you know: the Story tab is your view), grandchildren born, parents, a
+  // husband or wife and children dying. About twelve, keeping marriage, children and deaths; newest first.
+  const KEEPK = { wedding: 1, divorce: 1, birth: 1, death: 1, engaged: 1, arrived: 1, widowed: 1 };
+  W.life = (p, now, all) => {
+    const T = ST.T, seen = {}, items = [];
+    const add = (e, k) => { if (!e || seen[e.i] || !ST.visible(e, now) || ST.dupe(e)) return; seen[e.i] = 1; items.push({ e: e, k: k }); };
+    ST.lifeOf(p, now).forEach((e) => add(e, 'own'));
+    p.kids.map(P).filter(Boolean).forEach((k) => k.kids.map(P).filter(Boolean).forEach((g) => { if (g.bEv) add(T.ei[g.bEv], 'grandchild'); }));
+    p.pa.concat(W.spouses(p).late, W.spouses(p).now, p.kids).forEach((id) => { const o = id >= 0 ? P(id) : null; if (o && o.d && o.dEv && (!p.d || o.d <= p.d)) add(T.ei[o.dEv], 'loss'); });
+    // The last month always shows; then marriage, children and deaths; then the biggest things.
+    const keep = (it) => (now.day - it.e.d < 30 ? 1000 : 0) + (KEEPK[it.e.k] || it.k !== 'own' ? 100 : 0) + it.e.m * 10 + (W.hushed(it.e) ? 15 : 0);
+    const total = items.length, cap = all ? total : 12;
+    let shown = items;
+    if (total > cap) { const pick = items.map((it, i) => [keep(it) - i * 0.001, it]).sort((a, b) => b[0] - a[0]).slice(0, cap).map((x) => x[1]); shown = items.filter((it) => pick.indexOf(it) >= 0); }
+    shown = shown.slice().sort((a, b) => b.e.d - a.e.d || b.e.h - a.e.h || b.e.i - a.e.i);
+    shown.forEach((it) => { const c = ST.causes(it.e).filter((x) => !ST.dupe(x) && (!W.hushed(x) || W.hushed(it.e)) && x.k !== 'founded')[0]; it.because = c || null; });
+    const came = !p.nat && p.arr && !(T.founded && p.arr <= ST.dnum(T.founded, 3, 1)) ? ST.year(p.arr) : 0;
+    return { items: shown, all: total, hidden: total - shown.length, came: came };
+  };
+  // "Seven quieter years" between two years of a life (none for a gap under two years).
+  W.quiet = (n) => (n >= 2 ? (n < NUMW.length ? NUMW[n] : String(n)) + ' quieter years' : '');
+
+  // E20: what is going on in a home, and how much. { hook, score }
+  W.hhHook = (h) => {
+    const T = ST.T, day = T.day, fol = T.follow || [], c = T.council || {}, ms = h.m.map(P).filter((p) => p && here(p) && !p.d);
+    const hooks = [];
+    const yours = ms.filter((p) => fol.indexOf(p.id) >= 0);
+    if (yours.length) hooks.push([100, yours.length === 1 ? first(yours[0]) + ' lives here' : 'Your people live here']);
+    if (ms.some((p) => p.id === c.mayor)) hooks.push([60, 'The mayor’s home']);
+    else if (ms.some((p) => (c.seats || []).indexOf(p.id) >= 0)) hooks.push([20, 'A council seat']);
+    const baby = ms.filter((p) => ST.age(p, day) < 1)[0]; if (baby) hooks.push([30, 'New baby, ' + first(baby)]);
+    const sad = ms.filter((p) => p.grief > 60)[0]; if (sad) hooks.push([25, 'Grieving']);
+    if (ms.some((p) => Object.keys(p.r).some((k) => p.r[k][4] && P(+k) && here(P(+k))))) hooks.push([18, 'A feud in the house']);
+    if (ms.some((p) => p.ill)) hooks.push([16, 'Someone is ill']);
+    const own = ms.find((p) => p.job && p.job.role === 'owner' && T.L[p.job.pl]); if (own) hooks.push([12, 'Owns ' + ST.plName(T.L[own.job.pl])]);
+    if (h.pl >= 0 && T.L[h.pl] && T.L[h.pl].sale) hooks.push([10, 'House for sale']);
+    if (h.why && h.why.broke > 0 && okEv(h.why.broke)) hooks.push([10, 'Behind on the bills']);
+    if (h.since && day - h.since < 365 && ms.some((p) => !p.nat)) hooks.push([9, 'New in town']);
+    if (ms.some((p) => p.sp >= 0 && p.ms && day - p.ms <= 365 && ms.some((q) => q.id === p.sp))) hooks.push([8, 'Newlyweds']);
+    if (h.pets && h.pets.length) hooks.push([2, h.pets[0].n + ' the ' + h.pets[0].k]);
+    hooks.sort((a, b) => b[0] - a[0]);
+    return { hook: hooks.length ? hooks[0][1] : '', score: hooks.reduce((s, x) => s + x[0], 0) + ms.length };
+  };
+  W.hhScore = (h) => W.hhHook(h).score;
+
+  // E35: where a person spends the day. One of W.DAYGROUPS.
+  W.DAYGROUPS = [['mill', 'The mill'], ['shops', 'Shops and businesses'], ['public', 'Town jobs'], ['away', 'Work out of town'], ['retired', 'Retired'], ['school', 'At school'], ['little', 'Little ones'], ['home', 'At home or out of work']];
+  W.dayGroup = (p) => {
+    const T = ST.T, a = ST.age(p, T.day);
+    if (p.job && p.job.pl === T.millId) return 'mill';
+    if (p.job) { const l = T.L[p.job.pl]; return l && l.biz && l.biz.pub ? 'public' : 'shops'; }
+    if (p.st === 'commute') return 'away';
+    if (p.st === 'retired') return 'retired';
+    if (p.st === 'student') return 'school';
+    if (a < 5 || p.st === 'child') return 'little';
+    return 'home';
   };
 })(typeof window !== 'undefined' ? (window.ST = window.ST || {}) : (global.ST = global.ST || {}));

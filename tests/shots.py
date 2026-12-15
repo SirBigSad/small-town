@@ -160,6 +160,15 @@ try:
         act('calmset'); act('wheel', 'people'); act('wheel', 'town'); shot('today-calm'); act('calmset')
         for t in ['now', 'ties', 'mind']:
             act('person', ids['adult']); act('tab', t); pg.wait_for_timeout(300); shot('person-' + t, True); act('back')
+        # Stage 3A: a long life on the Story tab, bad blood on the People tab, a widow's family, homes with hooks, People by day group
+        y = pg.evaluate("""() => { const live = ST.T.live.map(ST.P), now = ST.APP.now();
+          const long = live.find((p) => ST.lifeOf(p, now).length > 14) || live[0], bb = live.find((p) => ST.W.grudges(p).length) || live[0];
+          const wd = live.find((p) => ST.W.spouses(p).late.length && p.sp < 0) || live[0]; return { long: long.id, bb: bb.id, wd: wd.id }; }""")
+        act('person', y['long']); act('tab', 'life'); pg.wait_for_timeout(300); shot('3a-story', True)
+        act('person', y['bb']); act('tab', 'ties'); pg.wait_for_timeout(300); shot('3a-badblood', True)
+        act('person', y['wd']); pg.wait_for_timeout(300); shot('3a-widow-now'); act('tab', 'ties'); shot('3a-widow-family', True)
+        act('wheel', 'people'); act('pseg', 'families'); pg.wait_for_timeout(300); shot('3a-homes'); act('pseg', 'people')
+        act('pf', 'g:mill'); pg.wait_for_timeout(300); shot('3a-people-mill'); act('pf', 'all')
         act('go', 'search'); pg.wait_for_timeout(200)
         pg.fill('#sq', 'ward') if pg.is_visible('#sq') else None; pg.wait_for_timeout(500); shot('search-ward'); act('back')
         act('go', 'settings'); shot('settings', True); act('themeauto'); shot('settings-months', True); act('month', '6'); act('lefty'); act('wheel', 'town'); shot('town-june-lefty')

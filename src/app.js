@@ -994,6 +994,7 @@
     // News: The Ledger, Your people, Past years (which is the old Archive).
     nseg: (a) => { if (a === 'past') V.pr = 'all'; else { V.nseg = a; if (V.pr === 'all') V.pr = null; } V.more = null; draw(false); screenEl.scrollTop = 0; },
     pseg: (a) => { V.pseg = a === 'families' ? 'families' : 'people'; V.more = null; draw(false); },
+    hsort: (a) => { V.hsort = a === 'az' ? 'az' : 'hot'; V.more = null; draw(false); },
     sortsheet: () => openSheet(UI.sortSheet(A)),
     timesheet: () => ACT.speed(),
     skipd: (a) => skipAhead(Math.max(1, Math.round(+a) || 1), false, 0),

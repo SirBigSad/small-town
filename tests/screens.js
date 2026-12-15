@@ -687,6 +687,73 @@ ST.GUIDE.forEach((c, i) => draw('guide ' + c[0], () => UI.guide(A), () => { V.ar
       meetCase({ test: { met: 10, seen: sn, at: 201, ask: 1 } }, true, false, 'a new town, after a jump to the end'); }
     S.decks = keepD; W.cache.clear(); }
 }
+// Stage 3A: people with depth. Family lines, roles, moods, grudges, a whole life, homes with hooks, the day groups.
+// None of it may change the town or roll its dice, and a mood may never come from a secret.
+{
+  const before3 = ST.pack(), W = ST.W, n0 = now(), bad = (what, t) => { fails++; console.log('FAIL ' + what + ': ' + String(t).slice(0, 160)); };
+  W.use(A); W.cache.clear(); V.screen = null; V.more = null;
+  const dice = { rnd: ST.rnd, ri: ST.ri, pick: ST.pick, ch: ST.ch }, rolled = [];
+  Object.keys(dice).forEach((k) => { ST[k] = () => { rolled.push(k); throw new Error('rolled ' + k); }; });
+  const SECRETF = { low: 0, afr: -1, preg: null, fav: -1 };
+  let lives = 0, grudges = 0;
+  T.P.forEach((p) => {
+    try {
+      const fl = W.famLine(p); if (!fl.text || BAD.test(fl.plain) || /\u0001|\u0002/.test(fl.plain) || fl.ids.length > 3 || fl.ids.some((id) => !P(id))) bad('family line of ' + ST.full(p), fl.plain);
+      W.roles(p).forEach((r) => { if (!r || BAD.test(r)) bad('role of ' + ST.full(p), r); });
+      if (ST.here(p)) {
+        const m = W.mood(p); if (W.MOODS.indexOf(m.word) < 0 && !/^(New baby|Little one)$/.test(m.word)) bad('mood word of ' + ST.full(p), m.word);
+        // The same word with every secret about them taken away: the mood does not read secrets.
+        const keep = {}; Object.keys(SECRETF).forEach((k) => { keep[k] = p[k]; p[k] = SECRETF[k]; });
+        const m2 = W.mood(p); Object.keys(SECRETF).forEach((k) => { p[k] = keep[k]; });
+        if (m2.word !== m.word) bad('the mood of ' + ST.full(p) + ' comes from a secret', m.word + ' / ' + m2.word);
+        W.grudges(p).forEach((g) => { grudges++; if (BAD.test(g.plain) || BAD.test(g.sober) || !/\(\d{4}\)\.$/.test(g.plain) || !P(g.id) || !T.ei[g.ev]) bad('grudge of ' + ST.full(p), g.plain); });
+      }
+      const L = W.life(p, n0);
+      if (ST.lifeOf(p, n0).length && !L.items.length) bad('no life story for', ST.full(p));
+      if (L.items.length > 12 && !L.items.every((it) => n0.day - it.e.d < 30)) bad('the short life of ' + ST.full(p) + ' has', L.items.length);
+      L.items.slice(0, 6).forEach((it) => {
+        const t = W.selfText(p, it.e), plain = W.plainNames(t); lives++;
+        if (/\u0003/.test(t) || BAD.test(plain)) bad('life line of ' + ST.full(p), plain);
+        // Only the person becomes She/He or a first name: everyone else keeps the name they had that day.
+        const others = []; ST.text(it.e, { p: (id, label) => { const s = label || (P(id) ? ST.full(P(id)) : 'someone'); if (id !== p.id) others.push(s); return s; }, f: (id) => { const s = P(id) ? P(id).fn : 'someone'; if (id !== p.id) others.push(s); return s; } });
+        others.forEach((o) => { if (plain.indexOf(o) < 0) bad('the life of ' + ST.full(p) + ' lost the name ' + o, plain); });
+        if (it.e.w.indexOf(p.id) >= 0 && others.reduce((t, o) => t.split(o).join('#'), plain).indexOf(ST.full(p)) >= 0) bad('the life of ' + ST.full(p) + ' still says the full name', plain);
+      });
+    } catch (e) { bad('3A words threw for ' + ST.full(p), e.message + ' ' + (e.stack || '').split('\n')[1]); }
+  });
+  if (!grudges) bad('no grudges to word in the test town', 0);
+  if (!lives) bad('no life lines in the test town', 0);
+  T.H.filter((h) => !h.gone).forEach((h) => { const k = W.hhHook(h); if (BAD.test(k.hook) || isNaN(k.score)) bad('home hook', k.hook); });
+  // The day groups cover everyone once; each one can be the People filter.
+  const groups = {}; T.live.forEach((id) => { const g = W.dayGroup(P(id)); groups[g] = (groups[g] || 0) + 1; if (!W.DAYGROUPS.some((x) => x[0] === g)) bad('day group', g); });
+  if (Object.keys(groups).reduce((s, k) => s + groups[k], 0) !== T.live.length) bad('day groups do not add up', JSON.stringify(groups));
+  W.DAYGROUPS.forEach((g) => draw('people g:' + g[0], () => UI.people(A), () => { V.pseg = 'people'; V.pf = 'g:' + g[0]; V.ps = 'name'; }));
+  { V.pf = 'g:mill'; const ph = UI.people(A), n = (ph.match(/data-act="person"/g) || []).length; if (n !== Math.min(60, groups.mill || 0)) bad('the mill filter shows ' + n + ' people for', groups.mill); }
+  V.pf = 'all';
+  ['hot', 'az'].forEach((s) => draw('families ' + s, () => UI.people(A), () => { V.pseg = 'families'; V.hsort = s; }));
+  V.hsort = 'hot'; if (UI.people(A).indexOf('data-act="hsort"') < 0) bad('the Families sort chips are missing', '');
+  V.pseg = 'people'; V.hsort = null;
+  // Person pages: the family line in the header, the whole life, the late husband or wife, bad blood with names you can tap.
+  const widow = live.find((p) => W.spouses(p).late.length && p.sp < 0);
+  if (widow) { V.arg = widow.id; V.tab = 'ties'; const ht = UI.person(A); if (!/Late (husband|wife)/.test(ht)) bad('a late husband or wife is missing from the People tab of', ST.full(widow)); if (ht.indexOf('Widow') < 0) bad('the header does not say widow or widower for', ST.full(widow)); }
+  else console.log('note: nobody widowed to test');
+  const holder = live.find((p) => W.grudges(p).length);
+  if (holder) { const g = W.grudges(holder)[0]; V.arg = holder.id; V.tab = 'ties'; const ht = UI.person(A); if (ht.indexOf('Bad blood') < 0 || ht.indexOf('class="nm" data-act="person" data-arg="' + g.id + '"') < 0) bad('the Bad blood part does not link the person in the grudge for', ST.full(holder)); }
+  live.filter((p) => ST.lifeOf(p, n0).length > 12).slice(0, 4).forEach((p) => {
+    draw('story ' + ST.full(p), () => UI.person(A), () => { V.arg = p.id; V.tab = 'life'; V.more = null; });
+    if (UI.person(A).indexOf('Show all') < 0) bad('no Show all on a long life', ST.full(p));
+    draw('story all ' + ST.full(p), () => UI.person(A), () => { V.more = 80; });
+    V.more = null;
+  });
+  live.filter((p) => p.sp >= 0 || p.kids.length).slice(0, 10).forEach((p) => { V.arg = p.id; V.tab = 'now'; const ht = UI.person(A); if (ht.indexOf('class="famline"') < 0) bad('no family line under the name of', ST.full(p)); });
+  [adult, kid, dead, gone].filter(Boolean).forEach((p) => ['now', 'life', 'ties'].forEach((t) => draw('3A person ' + ST.full(p) + ' ' + t, () => UI.person(A), () => { V.arg = p.id; V.tab = t; })));
+  // The deck card says the same family line.
+  { const p = live.find((x) => x.sp >= 0 && x.kids.length) || adult; const c = UI.deckCard(A, p.id, { k: 0 }); if (c.indexOf(LOOK_esc(W.famLine(p).plain)) < 0) bad('the deck card does not show the family line of', ST.full(p)); }
+  Object.keys(dice).forEach((k) => { ST[k] = dice[k]; });
+  if (rolled.length) bad('the stage 3A words rolled the town dice', rolled.slice(0, 3).join(', '));
+  if (ST.pack() !== before3) bad('the stage 3A words changed the town', '');
+  V.arg = null; V.tab = null; V.pf = 'all'; V.more = null;
+}
 console.log(drawn + ' screens drawn.');
 if (fails) { console.log(fails + ' problems'); process.exit(1); }
 console.log('Every screen draws.');

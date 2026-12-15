@@ -21,6 +21,8 @@
   const whoIn = (f, now) => {
     const T = ST.T, a = (p) => ST.age(p, now.day);
     const live = T.live.map(P);
+    // From Town at a glance (E35): everyone who spends the day in one place, 'g:mill', 'g:school' and so on.
+    if (/^g:/.test(f)) { const g = f.slice(2); return live.filter((p) => W.dayGroup(p) === g); }
     if (f === 'away') return T.P.filter((p) => p.aw && !p.d);
     if (f === 'dead') return T.P.filter((p) => p.d && p.bur);
     if (f === 'follow') return (T.follow || []).map(P).filter((p) => p);
@@ -53,17 +55,19 @@
     }
     return h + '<div class="list boxed">' + list.slice(0, cap).map(row).join('') + '</div>' + (list.length > cap ? btn('pmore', null, 'wide', 'Show more') : '');
   };
-  // Homes: your people's homes first, then A to Z (E20; stage 3 adds "most going on").
-  const homes = () => {
+  // Homes (E20): your people's homes first, then the ones with the most going on, each with its hook; or A to Z.
+  const homes = (az) => {
     const T = ST.T, fol = T.follow || [];
     const hs = T.H.filter((h) => !h.gone && h.m.some((id) => P(id) && here(P(id))));
     const mine = (h) => (h.m.some((id) => fol.indexOf(id) >= 0) ? 0 : 1);
-    return hs.sort((a, b) => mine(a) - mine(b) || ST.hhName(a).localeCompare(ST.hhName(b)) || a.i - b.i);
+    if (az) return hs.sort((a, b) => mine(a) - mine(b) || ST.hhName(a).localeCompare(ST.hhName(b)) || a.i - b.i);
+    const sc = {}; hs.forEach((h) => { sc[h.i] = W.hhScore(h) + ST.hash(h.i, T.seed); });
+    return hs.sort((a, b) => mine(a) - mine(b) || sc[b.i] - sc[a.i] || a.i - b.i);
   };
   UI.people = (A) => {
     W.use(A);
     const T = ST.T, now = A.now(), V = A.V, seg = V.pseg === 'families' ? 'families' : 'people', f = V.pf || 'all';
-    const hs = homes();
+    const az = V.hsort === 'az', hs = homes(az);
     let h = LOOK.topbar({ eye: T.live.length + ' people in ' + hs.length + ' homes', title: 'People', search: true });
     h += UI.tip(A, 'people', 'Everyone in town lives here. Search, or narrow it down with the chips. Tap anyone to see their life.', 'left', UI.chapter('People'));
     h += UI.meetRow ? UI.meetRow(A, true) : '';
@@ -71,13 +75,15 @@
     if (seg === 'families') {
       const fol = T.follow || [], cap = UI.lim(A, 60);
       h += '<div class="list boxed">' + LOOK.row({ act: 'go', arg: 'families', icon: 'tree', iconCls: 'gold', title: 'Every family', sub: 'Family names across the generations' }) + '</div>';
-      h += label('Homes', hs.length, '<span class="faint">' + (fol.length ? 'Your people first' : 'A to Z') + '</span>');
-      h += '<div class="list boxed">' + hs.slice(0, cap).map((x) => LOOK.hhRow(x, { sub: x.pets.length ? x.pets[0].n + ' the ' + x.pets[0].k : '' })).join('') + '</div>' + UI.moreBtn(A, hs.length, 60, 'homes');
+      h += label('Homes', hs.length, '<span class="faint">' + (fol.length ? 'Your people first' : az ? 'A to Z' : 'Most going on first') + '</span>');
+      h += LOOK.chips([['hot', 'Most going on'], ['az', 'A to Z']], az ? 'az' : 'hot', 'hsort');
+      h += '<div class="list boxed">' + hs.slice(0, cap).map((x) => LOOK.hhRow(x, { sub: W.hhHook(x).hook })).join('') + '</div>' + UI.moreBtn(A, hs.length, 60, 'homes');
       return h;
     }
     const counts = {}; FILTERS.forEach((x) => { counts[x[0]] = whoIn(x[0], now).length; });
     h += '<label class="search-field">' + icon('search', 'sm') + '<input id="pq" type="search" placeholder="Find someone by name" value="' + esc(V.pq || '') + '" autocomplete="off" aria-label="Find someone by name"></label>';
-    h += LOOK.chips(FILTERS.map((x) => [x[0], x[1], counts[x[0]]]), f, 'pf', 'slide scrollx fade-r');
+    const gl = /^g:/.test(f) ? (W.DAYGROUPS.find((x) => 'g:' + x[0] === f) || [0, 'One group'])[1] : '';
+    h += LOOK.chips((gl ? [[f, gl, whoIn(f, now).length]] : []).concat(FILTERS.map((x) => [x[0], x[1], counts[x[0]]])), f, 'pf', 'slide scrollx fade-r');
     return h + '<div id="plist">' + UI.peopleList(A) + '</div>';
   };
 
@@ -127,11 +133,13 @@
     const T = ST.T, now = A.now(), V = A.V, p = P(+V.arg);
     if (!p) return LOOK.topbar({ back: true, eye: 'People', title: 'Nobody' });
     const tab0 = V.tab || 'now', tab = tab0 === 'fam' ? 'ties' : tab0, a = ST.age(p, now.day), gone = !!(p.d || p.aw), h0 = ST.HH(p), snap = ST.snapshot(now), w = snap.where[p.id];
-    const fol = (T.follow || []).indexOf(p.id) >= 0, mood = gone ? null : ST.moodOf(p), name = ST.nameOf(p);
+    const fol = (T.follow || []).indexOf(p.id) >= 0, mood = gone ? null : W.mood(p), name = ST.nameOf(p);
     let h = LOOK.topbar({ back: true, eye: (p.d ? ST.year(p.b) + ' to ' + ST.year(p.d) : a < 1 ? 'A new baby' : 'Age ' + a) + ' · ' + ST.originLine(p).replace(/^A founding/, 'Founding'), title: name, small: name.length > 15 });
     // the header: face, what they do, roles, family names, follow
-    const nl = ST.nameLine(p), q = gone ? '' : ST.quote(p);
-    h += '<div class="ph">' + face(p, 104) + '<div class="sub">' + esc(ST.jobLine(p)) + LOOK.roleTags(p) + '</div>' + (nl ? '<div class="sub faint">' + esc(nl) + '</div>' : '')
+    const nl = ST.nameLine(p), q = gone ? '' : ST.quote(p), jl = ST.jobLine(p), fl = W.famLine(p);
+    // Who they belong to, with faces you can tap (E14), and the names they have had (E49).
+    const famHtml = '<div class="famline">' + (fl.ids.length ? '<span class="famfaces">' + fl.ids.map((id) => btn('person', id, 'ff', face(P(id), 28, { ring: false }), ST.full(P(id)))).join('') + '</span>' : '') + '<span class="t">' + UI.linked(fl.text) + '</span></div>';
+    h += '<div class="ph">' + face(p, 104) + '<div class="sub">' + esc(jl) + LOOK.roleTags(p, jl) + '</div>' + famHtml + (nl ? '<div class="sub faint">' + esc(nl) + '</div>' : '')
       + (gone ? '' : '<div class="acts">' + btn('follow', p.id, 'btn ' + (fol ? 'following' : 'primary'), icon('heart', fol ? 'sm heart-fill' : 'sm') + '<span>' + (fol ? 'Following' : 'Follow') + '</span>', (fol ? 'Stop following ' : 'Follow ') + ST.full(p)) + '</div>') + '</div>';
     if (q) h += '<p class="quote-big center">' + esc(q) + '</p>';
     else if (p.d) h += '<div class="note">' + (p.dEv && T.ei[p.dEv] ? UI.linked(ST.text(T.ei[p.dEv], UI.LINK)) : 'Died away from here.') + '</div>';
@@ -176,16 +184,48 @@
     return h;
   };
 
-  // Story: every event in the life, by year with the age, then school and the footprint, and where it began.
+  // Story (E25, E49): a whole life, newest first, by year with the age; "Because:" under each; quiet years marked;
+  // then school, the footprint, and where it began. On their own page the person is called by first name.
+  const lifeRow = (p, it) => {
+    const e = it.e, c = ST.cat(e), col = 'var(--' + c + ')', bc = it.because ? firstLine(W.plainNames(W.selfText(p, it.because))) : '';
+    return '<div class="erow liferow" role="button" tabindex="0" data-act="event" data-arg="' + e.i + '"><span class="dot" style="background:' + col + '"></span><span class="ebody"><span class="etext">' + UI.linked(W.selfText(p, e)) + '</span>'
+      + '<span class="emeta"><b style="color:' + col + '">' + (it.k === 'grandchild' ? 'Grandchild' : it.k === 'loss' && P(e.w[0]) ? esc(ST.relLabel(p, P(e.w[0])).replace(/^Late /, '').replace(/^./, (x) => x.toUpperCase())) : ST.CATS[c][0]) + '</b> · ' + ST.dateStr(e.d) + (W.hushed(e) ? ' <span class="tag sec">Only you know</span>' : '') + '</span>'
+      + (bc ? '<span class="because">Because: ' + esc(bc) + '</span>' : '') + '</span></div>';
+  };
+  const firstLine = (t) => W.firstSentences(t, 1, 110);
   const story = (A, p, now) => {
-    const T = ST.T, evs = ST.lifeOf(p, now); let h = '', y = 0;
+    const T = ST.T, L = W.life(p, now, (A.V.more || 0) > 0), age = (d) => Math.max(0, Math.floor((d - p.b) / 365.25)); let h = '';
     if (p.d && !(p.dEv && T.ei[p.dEv]) && ST.aliveAt && !ST.aliveAt(p, now)) h += '<div class="note">' + esc(p.fn) + ' died' + (p.cz === 'away from here' ? ' away from here' : '') + ' in ' + ST.year(p.d) + ', at ' + ST.age(p) + '.</div>';
-    if (evs.length) h += '<div class="list">' + evs.map((e) => { const yy = ST.year(e.d), s = (yy !== y ? '<div class="yr">' + yy + (p.b ? ' <span>· age ' + Math.max(0, Math.floor((e.d - p.b) / 365.25)) + '</span>' : '') + '</div>' : '') + UI.erow(e, now, true); y = yy; return s; }).join('') + '</div>';
-    else h += empty('Nothing on record yet.');
+    // The rows, with a line for the year they came to town when nothing else marks it.
+    const rows = L.items.map((it) => ({ d: it.e.d, html: lifeRow(p, it) }));
+    if (L.came && !L.items.some((it) => it.e.k === 'arrived' && ST.year(it.e.d) === L.came)) rows.push({ d: p.arr, html: '<div class="erow liferow plain"><span class="dot" style="background:var(--town)"></span><span class="ebody"><span class="etext">' + esc(W.first(p)) + ' came to live in ' + esc(T.name) + '.</span><span class="emeta">' + ST.dateStr(p.arr) + '</span></span></div>' });
+    rows.sort((a, b) => b.d - a.d);
+    if (rows.length) {
+      let y = 0;
+      h += '<div class="list life">' + rows.map((r) => {
+        const yy = ST.year(r.d), gap = y ? W.quiet(y - yy - 1) : ''; let s = gap ? '<div class="quiet">' + gap + '</div>' : '';
+        if (yy !== y) s += '<div class="yr">' + yy + (p.b && r.d >= p.b ? ' <span>· age ' + age(r.d) + '</span>' : '') + '</div>';
+        y = yy; return s + r.html;
+      }).join('') + (W.quiet(y - ST.year(p.b) - 1) ? '<div class="quiet">' + W.quiet(y - ST.year(p.b) - 1) + '</div>' : '') + '</div>';
+      if (L.hidden > 0) h += btn('more', null, 'wide', 'Show all ' + L.all);
+    } else h += empty('Nothing on record yet.');
     h += UI.schoolCard(A, p);
     h += UI.footprintCard(A, p);
     h += '<div class="note">' + esc(p.fn) + ' was born ' + ST.dateStr(p.b) + (p.pa[0] >= 0 && P(p.pa[0]) ? ' to ' + UI.linked(UI.LINK.p(p.pa[0])) + (p.pa[1] >= 0 && P(p.pa[1]) ? ' and ' + UI.linked(UI.LINK.p(p.pa[1])) : '') : ', somewhere else') + (p.after != null && P(p.after) ? ', and named for ' + UI.linked(UI.LINK.p(p.after)) : '') + '.' + (ST.nameLine(p) ? ' ' + esc(ST.nameLine(p)) + '.' : '') + '</div>';
     return h;
+  };
+
+  // Bad blood (E23, E24): grudges in plain words with names you can tap, who holds one against them, and feuds.
+  const grudgeRow = (who, text, sober, sec, ev) => '<div class="row has-face grudge" role="button" tabindex="0" data-act="event" data-arg="' + ev + '">' + face(who, 40)
+    + '<span class="body"><span class="gtext">' + UI.linked(text) + '</span>' + (sober || sec ? '<span class="meta">' + esc(sober) + (sec ? ' <span class="tag sec">Only you know</span>' : '') + '</span>' : '') + '</span></div>';
+  const badBlood = (A, p) => {
+    if (p.d) return '';
+    const T = ST.T, mine = W.grudges(p), theirs = W.grudgesAgainst(p), seen = {};
+    let rows = mine.map((g) => { seen[g.id] = 1; return grudgeRow(P(g.id), g.text, g.sober, g.sec, g.ev); });
+    rows = rows.concat(theirs.map((g) => { seen[g.by] = 1; return grudgeRow(P(g.by), g.named, g.sober, g.sec, g.ev); }));
+    Object.keys(p.r).forEach((k) => { const o = P(+k), f = p.r[k][4], e = f && T.ei[f]; if (!o || !e || o.d || seen[o.id] || !here(o)) return; seen[o.id] = 1;
+      rows.push(grudgeRow(o, 'A feud with ' + W.mk(o.id, ST.full(o)) + ' since ' + ST.year(e.d) + '.', '', W.hushed(e), e.i)); });
+    return rows.length ? LOOK.label('Bad blood', rows.length) + '<div class="list boxed">' + rows.join('') + '</div>' : '';
   };
 
   // People: the web, everyone they are tied to, and the family by generation.
@@ -197,10 +237,13 @@
       h += UI.moreBtn(A, ts.length, 40, 'people');
     } else h += empty('Keeps to ' + (p.sex === 'm' ? 'himself' : 'herself') + '.');
     const g = (lb, ids) => { const l = ids.map((id) => (id >= 0 ? P(id) : null)).filter((x) => x); return l.length ? '<div class="gen"><span class="lbl">' + lb + '</span><div class="chips">' + l.map((o) => chipP(o, o.d ? ST.year(o.b) + ' to ' + ST.year(o.d) : o.aw ? 'Away' : 'Age ' + ST.age(o, now.day))).join('') + '</div></div>' : ''; };
-    const sps = ST.spouses(p), lateW = sps.late.every((id) => P(id).sex === 'f') ? (sps.late.length > 1 ? 'Late wives' : 'Late wife') : sps.late.every((id) => P(id).sex === 'm') ? (sps.late.length > 1 ? 'Late husbands' : 'Late husband') : 'Late husband and wife';
-    const rows = [g('Grandparents', ST.grands(p)), g('Parents', p.pa), g('Brothers and sisters', ST.sibs(p)), g('Step-family', ST.stepFam(p)), g(p.sep ? 'Separated from' : 'Married to', sps.now), g(lateW, sps.late), g('Divorced from', sps.ex), g('Children', p.kids), g('Grandchildren', p.kids.reduce((x, k) => x.concat(P(k) ? P(k).kids : []), []))].filter((x) => x);
-    h += '<div id="fam" class="famsec">' + LOOK.label('Family') + (rows.length ? rows.join('<div class="genline"></div>') : empty('No family on record here.')) + '</div>';
+    // Husbands and wives, the living, the late and the divorced (E48): "Herbert Cline · Late husband · died 2026".
+    const sps = W.spouses(p), spRow = (id) => { const o = P(id), lab = ST.relLabel(p, o); return LOOK.row({ act: 'person', arg: o.id, face: face(o, 40, o.d ? { cls: 'late' } : null), title: esc(ST.full(o)), sub: esc((/^(Late|Ex-)/.test(lab) ? lab : sps.late.indexOf(id) >= 0 ? 'Late ' + lab.toLowerCase() : sps.ex.indexOf(id) >= 0 ? (o.sex === 'm' ? 'Ex-husband' : 'Ex-wife') : lab) + (o.d ? ' · died ' + ST.year(o.d) : o.aw ? ' · lives away' : '')) }); };
+    const spIds = sps.now.concat(sps.late, sps.ex).filter((id) => P(id));
+    const rows = [g('Grandparents', ST.grands(p)), g('Parents', p.pa), g('Brothers and sisters', ST.sibs(p)), g('Step-family', ST.stepFam(p)), g('Children', p.kids), g('Grandchildren', p.kids.reduce((x, k) => x.concat(P(k) ? P(k).kids : []), []))].filter((x) => x);
+    h += '<div id="fam" class="famsec">' + LOOK.label('Family') + (spIds.length ? '<div class="list boxed">' + spIds.map(spRow).join('') + '</div>' : '') + (rows.length ? rows.join('<div class="genline"></div>') : spIds.length ? '' : empty('No family on record here.')) + '</div>';
     h += btn('family', p.bn, 'wide', icon('tree', 'sm') + 'The whole ' + esc(p.bn) + ' family');
+    h += badBlood(A, p);
     return h;
   };
 

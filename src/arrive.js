@@ -169,14 +169,14 @@
   // The secret shows as sealed bars until unlock (E36); its words are not in the page until then.
   UI.deckCard = (A, id, o) => {
     o = o || {}; const T = ST.T, now = A.now(), p = P(id); if (!p) return '';
-    const age = ST.age(p, now.day), ap = W.ageParts(p, now.day), little = age < 5, m = ST.moodOf(p);
+    const age = ST.age(p, now.day), ap = W.ageParts(p, now.day), little = age < 5, m = W.mood(p);
     const mood = age < 1 ? 'New baby' : little ? 'Little one' : m.word, ring = little ? '#a8df7e' : LOOK.moodColor(m);
-    const fam = W.famParts(p), fol = (T.follow || []).indexOf(p.id) >= 0, h = p.hh >= 0 ? T.H[p.hh] : null, street = W.hhStreet(h);
+    const fam = W.famLine(p), fol = (T.follow || []).indexOf(p.id) >= 0, h = p.hh >= 0 ? T.H[p.hh] : null, street = W.hhStreet(h);
     const traits = little ? [] : ST.traitWords(p).filter((t) => t !== mood).map((t) => (t === 'Keeps to themself' ? (p.sex === 'f' ? 'Keeps to herself' : 'Keeps to himself') : t)).slice(0, 3);
     const snap = W.cache('snap:' + now.hour, () => ST.snapshot(now)), rn = W.rightNow(p, now, snap);
     // Their news, when it names them (or says how they are); otherwise what they are doing now. Someone else's wedding
     // is not what this person is doing right now.
-    const own = rn.why && (rn.why.indexOf(p.fn) >= 0 || /^(Still grieving|Grieving|Sober now|Separated|Divorced)\. /.test(rn.why));
+    const own = rn.why && (rn.why.indexOf(p.fn) >= 0 || /^(Still grieving|Grieving|Sober now|Separated|Divorced)\. |^Hasn’t forgiven /.test(rn.why));
     const right = (own ? rn.why : rn.line) || ST.jobLine(p) + '.';
     const sec = W.secretList(now).filter((s) => s.id === p.id).sort((a, b) => b.w - a.w)[0];
     const open = sec && A.V.open && A.V.open[sec.key];
@@ -187,8 +187,8 @@
       + '<div class="pc-body">'
       + '<div class="pc-top">' + face(p, 112, { cls: 'big' }).replace(/--mood:[^;"]*/, '--mood:' + ring)
       + '<div class="pc-age"><div class="n num">' + esc(ap.n) + '</div><div class="u">' + esc(ap.u) + '</div><div class="pc-mood"><i style="--mood:' + ring + '"></i>' + esc(mood) + '</div></div></div>'
-      + '<h2>' + esc(ST.nameOf(p)) + '</h2><div class="job">' + esc(ST.jobLine(p)) + (LOOK.roleTags(p) ? ' ' + LOOK.roleTags(p) : '') + '</div>'
-      + '<div class="fam">' + (fam.ids.length ? '<span class="famfaces">' + fam.ids.map((x) => face(P(x), 28)).join('') + '</span>' : '') + '<span class="t">' + esc(fam.text) + '</span></div>'
+      + '<h2>' + esc(ST.nameOf(p)) + '</h2><div class="job">' + esc(ST.jobLine(p)) + (LOOK.roleTags(p, ST.jobLine(p)) ? ' ' + LOOK.roleTags(p, ST.jobLine(p)) : '') + '</div>'
+      + '<div class="fam">' + (fam.ids.length ? '<span class="famfaces">' + fam.ids.map((x) => face(P(x), 28)).join('') + '</span>' : '') + '<span class="t">' + esc(fam.plain) + '</span></div>'
       + (traits.length ? '<div class="traits">' + traits.map((t) => '<span class="trait">' + esc(t) + '</span>').join('') + '</div>' : '<p class="little">' + esc(little ? W.littleLine(p) : 'Hard to read, this one.') + '</p>')
       + '<div class="now"><span class="t-label">Right now</span><p>' + esc(right) + '</p></div>';
     if (sec) {

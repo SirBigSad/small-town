@@ -1588,3 +1588,21 @@ body.lefty .dctrl { flex-direction: row-reverse; }
 .aname .hint { margin-bottom: var(--s-2); }
 .jumplist .jrow.on { background: none; isolation: isolate; }
 .jumplist .jrow.on::after { content: ""; position: absolute; z-index: -1; inset: 2px var(--s-2); border-radius: var(--r-md); background: rgba(146, 218, 110, .08); }
+
+/* ===== Stage 3A: people with depth ===== */
+/* the family line under a name: small faces you can tap, then "Married to Kathy · Dad to Travis and Jessica" */
+.famline { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: var(--s-2); margin: var(--s-2) auto 0; max-width: 340px; font: 400 15px/21px var(--f-ui); color: var(--ink-2); }
+.famline .famfaces { display: inline-flex; flex: none; padding: 3px; }
+.famline .ff { padding: 0; border-radius: 50%; display: inline-flex; }
+.famline .ff + .ff { margin-left: -7px; }
+.famline .ff .face { box-shadow: 0 0 0 2px var(--bg); }
+.famline .t { min-width: 0; }
+/* a whole life: "Because:" under a row, and the quiet years between */
+.liferow .because { font: 400 13px/18px var(--f-ui); color: var(--ink-3); }
+.liferow.plain { cursor: default; }
+.list.life .quiet { padding: var(--s-2) 0 var(--s-1) 20px; font: italic 400 14px/20px var(--f-display); color: var(--ink-3); }
+/* bad blood: a sentence with names you can tap */
+.row.grudge { align-items: flex-start; cursor: pointer; }
+.row.grudge .gtext { font: 400 15px/21px var(--f-ui); color: var(--ink); white-space: normal; }
+.row.grudge .meta { white-space: normal; }
+.face.late > svg { filter: grayscale(1) brightness(.75); }
