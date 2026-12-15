@@ -155,10 +155,11 @@
     if (!w) return { line: p.d ? 'Died in ' + ST.year(p.d) + '.' : p.aw ? 'No longer lives in town.' : '', why: '', ev: 0 };
     const l = w.pl >= 0 ? T.L[w.pl] : null;
     let line = ST.nowLine(p, w);
-    if (l && w.act !== 'asleep' && !/^At |\bat |\bin /i.test(line) && l.k !== 'home') line += ' at ' + ST.plName(l);
+    if (l && /^at the counter, a regular$/.test(w.act)) line = 'A regular at the counter of ' + ST.plName(l);
+    else if (l && w.act !== 'asleep' && !/^At |\bat |\bin /i.test(line) && l.k !== 'home') line += ' at ' + ST.plName(l);
     else if (l && l.k === 'home' && HHof(p) && HHof(p).pl !== l.i && w.act !== 'asleep') line += ' at the ' + ST.hhName(T.H.find((h) => h.pl === l.i) || HHof(p)) + ' house';
     const others = l && l.k !== 'home' ? (snap.at[w.pl] || []).filter((id) => id !== p.id).length : 0;
-    if (others === 1) line += ', with one other'; else if (others > 1) line += ', with ' + others + ' others';
+    if (others === 1) line += ', with one other'; else if (others > 1 && others < 20) line += ', with ' + others + ' others'; else if (others >= 20) line += '. It’s busy';
     line += '.';
     const pw = W.publicWhy(p)[0];
     let why = '', ev = 0;
@@ -186,11 +187,23 @@
   // Meet the town on Today and People (E4). Progress lives in the settings, one entry per town (S.decks).
   // nag: a town founded here whose deck was barely started (under 25 met, not put aside): Roger asks on Today.
   // row: everyone else with people still to meet, including towns from before the deck existed, gets a quiet row.
+  // Roger asks only in a town founded here (ask, set on the hello), until 25 are met or the deck is put aside.
+  // row: the quiet row on Today (never with Roger asking); list: the row at the top of People (while anyone is left).
   W.meetState = (A) => {
     const pr = ((A.S && A.S.decks) || {})[A.firstKey ? A.firstKey() : ''] || null;
-    const N = W.deckOrder(A.now()).cards.length, met = pr ? Math.min(N, pr.met || 0) : 0, left = Math.max(0, N - met);
-    const nag = !!pr && !pr.done && met < 25 && left > 0;
-    return { has: !!pr, met: met, N: N, left: left, nag: nag, row: left > 0 && !nag };
+    const N = W.deckOrder(A.now()).cards.length, met = pr ? Math.min(N, W.deckMet(pr)) : 0, left = Math.max(0, N - met);
+    const nag = !!pr && !!pr.ask && !pr.done && met < 25 && left > 0;
+    return { has: !!pr, met: met, N: N, left: left, nag: nag, row: left > 0 && !nag, list: left > 0 };
+  };
+  // Which cards of the deck have really been seen: [[from, to], ...] (card numbers, both ends in). A jump skips the
+  // cards in between, so nobody is called met who was not. Progress from before this was kept as "the furthest card".
+  W.deckSeen = (pr) => (pr && Array.isArray(pr.seen) ? pr.seen : pr && pr.met > 0 ? [[0, pr.met - 1]] : []);
+  W.deckMet = (pr) => W.deckSeen(pr).reduce((n, r) => n + r[1] - r[0] + 1, 0);
+  W.deckSeenAll = (seen, a, b) => seen.some((r) => r[0] <= a && r[1] >= b);
+  W.deckSee = (seen, i) => {
+    const out = seen.map((r) => r.slice()).concat([[i, i]]).sort((x, y) => x[0] - y[0]), m = [];
+    out.forEach((r) => { const l = m[m.length - 1]; if (l && r[0] <= l[1] + 1) l[1] = Math.max(l[1], r[1]); else m.push(r); });
+    return m;
   };
   W.rogerLine = (A, n) => {
     use(A); n = n || 0; const now = A.now(), T = ST.T, V = A.V || {};
@@ -342,7 +355,8 @@
   W.whyMatters = (p, now) => {
     now = now || nowOf(); const T = ST.T, c = T.council || {}, f = first(p), He = cap(she(p));
     if (c.mayor === p.id) return f + ' is the mayor. Keep an eye on ' + him(p) + '.';
-    if ((c.seats || []).indexOf(p.id) >= 0) return f + ' sits on the town council. Votes there change everyone’s week.';
+    const seat = (c.seats || []).indexOf(p.id);
+    if (seat >= 0) return [f + ' sits on the town council. Votes there change everyone’s week.', f + ' is on the council too, and gets a say in what the town spends.', 'Another council seat. When ' + f + ' votes, the whole town feels it.'][seat % 3];
     const news = ST.news(now.day - 21, now.day, now, 2).filter((e) => e.w.indexOf(p.id) >= 0 && !W.hushed(e))[0];
     if (news) return 'In the paper lately: ' + firstSentences(say(news), 1, 120);
     const w = ST.whoToWatch(now, 12).find((x) => x.id === p.id && !x.sec); if (w) return f + '. ' + w.why;
@@ -413,7 +427,9 @@
       const q = P(recent[i]); if (!q || q.id === p.id || (q.hh === p.hh && p.hh >= 0)) continue;
       const lab = ST.relLabel(q, p); if (!/^(Husband|Wife|Ex-husband|Ex-wife|Father|Mother|Son|Daughter|Brother|Sister|Half-brother|Half-sister|Grandfather|Grandmother|Grandson|Granddaughter)/.test(lab)) continue;
       const rel = her(q) + ' ' + lab.toLowerCase().replace(/, separated$/, '');
-      return (i === 0 ? 'That was ' + first(q) + '. This is ' : first(q) + ', ' + lw(i + 1) + ' cards ago? This is ') + rel + ', ' + first(p) + '.' + baby;
+      // A nickname on its own ("Babe, eight cards ago?") reads as Roger calling you by it: then the full name.
+      const qn = first(q) !== q.fn ? first(q) + ' ' + q.ln : first(q);
+      return (i === 0 ? 'That was ' + qn + '. This is ' : qn + ', ' + lw(i + 1) + ' cards ago? This is ') + rel + ', ' + first(p) + '.' + baby;
     }
     return baby ? first(p) + '.' + baby : '';
   };
@@ -426,7 +442,7 @@
   W.deckSay = (p, k, met, o) => {
     o = o || {}; const T = ST.T, now = nowOf(), cards = o.cards || [], N = cards.length, f = first(p), age = ST.age(p, now.day);
     if (o.mode === 'top') return { text: k === 0 ? 'I’m Roger. ' + W.whyMatters(p, now) : W.whyMatters(p, now), pose: k === 0 ? 'wave' : (T.council || {}).mayor === p.id ? 'point' : 'talk' };
-    if (MILE[k + 1] && k + 1 > (o.cheered || 0)) return { text: MILE[k + 1], pose: 'cheer', milestone: k + 1 };
+    if (MILE[met] && met > (o.cheered || 0)) return { text: MILE[met], pose: 'cheer', milestone: met };
     if (k === 0) return { text: 'I’m Roger. I’ll introduce everyone, one home at a time.', pose: 'wave' };
     if ((T.council || {}).mayor === p.id) return { text: f + ' is the mayor. Keep an eye on ' + him(p) + '.', pose: 'point' };
     const link = W.linkLine(p, o.recent || cards.slice(Math.max(0, k - 12), k).map((c) => c.id).reverse(), now);
@@ -441,7 +457,7 @@
     if (age < 1) return { text: 'One of the newest people in town.', pose: 'cheer' };
     if (ST.year(p.b) < T.founded && age >= 80) return { text: 'Older than the town itself.', pose: 'surprised' };
     if (p.job && p.job.role === 'owner') return { text: f + ' owns ' + ST.plName(T.L[p.job.pl]) + '.', pose: 'talk' };
-    if (k % 11 === 0 && N) return { text: cap(lw(k)) + ' met. ' + (N - k) + ' to go. No rush.', pose: 'talk' };
+    if (k % 11 === 0 && N && met > 1 && met < N) return { text: cap(lw(met)) + ' met. ' + (N - met) + ' to go. No rush.', pose: 'talk' };
     return null;
   };
 

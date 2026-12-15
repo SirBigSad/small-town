@@ -70,7 +70,7 @@
       + '<rect width="400" height="200" fill="url(#glow' + id + ')"/>'
       + '<path d="M0 150 Q60 128 120 140 T240 132 T340 128 T400 136 V200 H0Z" fill="#0a1c14"/>'
       + '<g fill="#0e261b"><path d="M52 150 L58 108 H62 L56 150Z M84 150 L78 108 H74 L80 150Z"/><rect x="54" y="92" width="28" height="18" rx="3"/><path d="M52 93 Q68 80 84 93Z"/></g>'
-      + (word ? '<text x="68" y="104" text-anchor="middle" font-family="Manrope, sans-serif" font-weight="800" font-size="5.5" fill="#2c5a40" letter-spacing=".6">' + word + '</text>' : '')
+      + (word ? '<text x="68" y="104" text-anchor="middle" font-family="Manrope, sans-serif" font-weight="800" font-size="5.5" fill="#173826" letter-spacing=".6">' + word + '</text>' : '')
       + '<g fill="#0f281d"><path d="M186 182 V138 L198 124 L210 138 V182Z"/><path d="M196 124 L198 96 L200 124Z"/></g>'
       + '<g fill="#10291e"><path d="M248 182 V126 L262 118 V126 L276 118 V126 L290 118 V126 L304 118 V126 L318 118 V182Z"/><rect x="322" y="70" width="9" height="112"/></g>'
       + (smoke ? '<g class="smoke" fill="#24493a" opacity=".5"><circle cx="327" cy="62" r="5"/><circle cx="334" cy="54" r="6.5"/><circle cx="343" cy="45" r="8"/></g>' : '')
@@ -141,7 +141,7 @@
       + '<div class="head"><div class="htext"><div class="eye">Day one in ' + esc(T.name) + '</div></div></div>'
       + '<div class="astage"><div class="skyline">' + UI.skyline(T, { id: 'h', all: true, fade: false }) + '</div>' + rogerSay(A, 'hello', 170, 'cheer', 'All sixty years, written. Want to meet them?') + '</div>'
       + '<h1 class="t-h1">' + esc(T.name) + ', ' + y + '.</h1>'
-      + '<p class="lead"><b class="num gold">' + n + '</b> people live here, in <b class="num gold">' + homes + '</b> homes. Each one has sixty years behind them.</p>'
+      + '<p class="lead"><b class="num gold">' + n + '</b> people live here, in <b class="num gold">' + homes + '</b> homes, with sixty years of history behind them.</p>'
       + '<div class="actions">' + btn('meet', 'top', 'btn primary block', 'Meet the 12 who matter most')
       + btn('meet', 'all', 'btn ghost block', 'Meet everyone, home by home')
       + btn('meetskip', null, 'btn text', 'Skip for now') + '</div></section>';
@@ -149,7 +149,8 @@
 
   // ---------- the deck: where you are ----------
   // V.deck: { mode: 'top' | 'all', idx, order (frozen when the deck opens), end }. Progress is kept per town in
-  // S.decks[A.firstKey()]: { met (furthest card), at (current card), done, cheered (last goal cheered), metH }.
+  // S.decks[A.firstKey()]: { seen (the cards really seen, as ranges), met (how many), at (current card), done, ask,
+  // cheered (last goal cheered) }.
   const topOrder = (now) => {
     const all = W.deckOrder(now), home = {}; all.cards.forEach((c) => { home[c.id] = c.home; });
     return { cards: W.whoMatters(now, 12).map((id) => ({ id: id, h: P(id).hh, i: 0, n: 1, home: home[id] != null ? home[id] : -1 })), starts: all.starts, top: true };
@@ -159,7 +160,7 @@
     const V = A.V, now = A.now(), d = V.deck || {}, mode = d.mode === 'top' ? 'top' : 'all', pr = UI.deckProgress(A);
     const order = d.order || (mode === 'top' ? topOrder(now) : W.deckOrder(now)), N = order.cards.length;
     let idx = d.idx != null ? d.idx : mode === 'top' ? 0 : pr.at || 0; idx = Math.max(0, Math.min(N - 1, idx | 0));
-    const met = mode === 'top' ? idx + 1 : Math.max(pr.met || 0, idx + 1);
+    const met = mode === 'top' ? idx + 1 : W.deckMet({ seen: W.deckSee(W.deckSeen(pr), idx) });
     return { mode: mode, order: order, cards: order.cards, N: N, idx: idx, met: met, pr: pr, end: !!d.end || !N };
   };
   const homeOf = (c) => (c.h >= 0 ? ST.T.H[c.h] : null);
@@ -173,7 +174,10 @@
     const fam = W.famParts(p), fol = (T.follow || []).indexOf(p.id) >= 0, h = p.hh >= 0 ? T.H[p.hh] : null, street = W.hhStreet(h);
     const traits = little ? [] : ST.traitWords(p).filter((t) => t !== mood).map((t) => (t === 'Keeps to themself' ? (p.sex === 'f' ? 'Keeps to herself' : 'Keeps to himself') : t)).slice(0, 3);
     const snap = W.cache('snap:' + now.hour, () => ST.snapshot(now)), rn = W.rightNow(p, now, snap);
-    const right = (rn.why ? rn.why : rn.line) || ST.jobLine(p) + '.';
+    // Their news, when it names them (or says how they are); otherwise what they are doing now. Someone else's wedding
+    // is not what this person is doing right now.
+    const own = rn.why && (rn.why.indexOf(p.fn) >= 0 || /^(Still grieving|Grieving|Sober now|Separated|Divorced)\. /.test(rn.why));
+    const right = (own ? rn.why : rn.line) || ST.jobLine(p) + '.';
     const sec = W.secretList(now).filter((s) => s.id === p.id).sort((a, b) => b.w - a.w)[0];
     const open = sec && A.V.open && A.V.open[sec.key];
     const q = o.quote != null ? o.quote : W.quoteFor(p);
@@ -195,7 +199,7 @@
       }
     }
     s += (q ? '<p class="quote">“' + esc(q) + '”</p>' : '') + '<div class="more-fade" aria-hidden="true"><span>More on the full page</span></div></div>'
-      + '<div class="foot"><span class="street">' + icon('home', 'xs') + '<span>' + esc(street || 'No fixed home') + '<i class="orig"> · ' + esc(ST.originLine(p)) + '</i></span></span>'
+      + '<div class="foot"><span class="street">' + icon('home', 'xs') + '<span>' + esc(cap(street) || 'No fixed home') + '<i class="orig"> · ' + esc(ST.originLine(p)) + '</i></span></span>'
       + btn('person', p.id, 'link', 'Full page') + '</div></article>';
     return s;
   };
@@ -227,7 +231,7 @@
       + '<div class="head">' + btn('jumpsheet', null, 'btn small ghost', icon('list', 'sm') + 'Jump') + '<div class="htext"><div class="eye">Meet the town</div></div>' + btn('deck', 'done', 'btn text', 'Done for now') + '</div>'
       + '<div class="dprog"><div class="dbar"><div class="dtrack"><i style="transform:scaleX(' + Math.round((idx + 1) / N * 1000) / 1000 + ')"></i></div>' + marks + '</div>'
       + '<div class="dcount">' + count + '</div></div>'
-      + '<div class="dhh"><span class="h">' + esc(h ? W.hhName(h) : 'No fixed home') + (h && W.hhStreet(h) ? ', ' + esc(W.hhStreet(h)) : '') + (c.n > 1 ? ' <span>· ' + (c.i + 1) + ' of ' + c.n + ' here</span>' : '') + '</span></div>'
+      + '<div class="dhh"><span class="h">' + esc(h ? W.hhName(h) : 'No fixed home') + (h && W.hhStreet(h) ? ', ' + esc(/^the /.test(W.hhStreet(h)) ? 'on ' + W.hhStreet(h) : W.hhStreet(h)) : '') + (c.n > 1 ? ' <span>· ' + (c.i + 1) + ' of ' + c.n + ' here</span>' : '') + '</span></div>'
       + '<div class="stack">' + stack + '</div>'
       + strip
       + '<div class="dctrl">' + btn('deck', 'prev', 'round', icon('arrowL'), 'Back one person').replace('<button', idx === 0 ? '<button aria-disabled="true"' : '<button')
@@ -241,12 +245,14 @@
     const faces = fl.length ? '<div class="faces">' + fl.slice(0, 12).map((p) => btn('person', p.id, 'fbtn', face(p, 48), ST.full(p))).join('') + (fl.length > 12 ? '<span class="more num">+' + (fl.length - 12) + '</span>' : '') + '</div>' : '';
     // Skipped to the end (Jump to the end): nobody is called met who wasn't.
     const skip = !!(A.V.deck && A.V.deck.skip);
-    const line = top ? 'Those are the twelve. The rest of the town is waiting.' : skip ? 'Skipped to the end. Everyone you haven’t met is still here.' : 'That’s everyone. Now you know the whole town.';
+    const line = skip ? (top ? 'Skipped to the end. The rest of the twelve are still here.' : 'Skipped to the end. Everyone you haven’t met is still here.')
+      : top ? 'Those are the twelve. The rest of the town is waiting.' : 'Now you know the whole town.';
+    const title = skip ? 'The rest can wait' : top ? 'The twelve who matter most' : 'That’s everyone.';
     const past = UI.pastDoors ? UI.pastDoors(A) : '';
     return '<section class="dend' + (top ? ' top' : '') + '">'
       + '<div class="head"><div class="htext"><div class="eye">Meet the town</div></div></div>'
       + rogerSay(A, 'deckend', 150, 'cheer', line, 'centre')
-      + '<h1 class="t-h1">' + (top ? 'The twelve who matter most' : skip ? 'The end of the deck' : 'Everyone met') + '</h1>'
+      + '<h1 class="t-h1">' + title + '</h1>'
       + '<p class="lead"><b class="num gold">' + st.N + '</b> people. ' + (fl.length ? 'You follow ' + numw(fl.length) + '. Their news comes first on Today.' : 'You don’t follow anyone yet, and that is fine.') + '</p>'
       + faces
       + '<div class="actions">' + (top ? btn('meet', 'all', 'btn primary block', 'Meet everyone, home by home') + btn('wheel', 'town', 'btn ghost block', 'Go to Today') : btn('wheel', 'town', 'btn primary block', 'Go to Today')) + '</div>'
@@ -256,16 +262,16 @@
 
   // ---------- the Jump sheet (E22): every home in deck order, "Card 13" or a tick once everyone there is met ----------
   UI.jumpSheet = (A) => {
-    const st = UI.deckState(A), all = st.mode === 'top' ? W.deckOrder(A.now()) : st.order, pr = st.pr, metAll = Math.max(pr.met || 0, st.mode === 'top' ? 0 : st.met);
+    const st = UI.deckState(A), all = st.mode === 'top' ? W.deckOrder(A.now()) : st.order, seen = W.deckSeen(st.pr);
     const cur = st.mode === 'top' ? -1 : (st.cards[st.idx] || {}).home;
     const rows = all.starts.map((s, i) => {
-      const h = s.h >= 0 ? ST.T.H[s.h] : null, done = pr.metH ? !!pr.metH[s.h] : metAll >= s.at + s.ids.length, street = W.hhStreet(h);
+      const h = s.h >= 0 ? ST.T.H[s.h] : null, done = W.deckSeenAll(seen, s.at, s.at + s.ids.length - 1), street = W.hhStreet(h);
       return '<button type="button" class="row jrow' + (i === cur ? ' on' : '') + '" data-act="deckjump" data-arg="' + i + '">' + LOOK.faceStack(s.ids, 36, 3)
-        + '<span class="body"><span class="name">' + esc(h ? W.hhName(h) : 'No fixed home') + '</span><span class="meta">' + esc(street || 'No street') + ' · ' + (s.ids.length === 1 ? 'one person' : s.ids.length + ' people') + '</span></span>'
+        + '<span class="body"><span class="name">' + esc(h ? W.hhName(h) : 'No fixed home') + '</span><span class="meta">' + esc(cap(street) || 'No street') + ' · ' + (s.ids.length === 1 ? 'one person' : s.ids.length + ' people') + '</span></span>'
         + '<span class="end">' + (done ? '<span class="tick" aria-label="Everyone met">' + icon('check', 'sm') + '</span>' : '<span class="card-n">Card <b class="num">' + (s.at + 1) + '</b></span>') + '</span></button>';
     }).join('');
     return '<h2>Jump to a home</h2><p class="ctext">' + all.starts.length + ' homes, in the order you meet them. A tick means you have met everyone there.</p>'
-      + '<div class="list boxed jumplist">' + rows + '</div>'
-      + btn('deck', 'end', 'wide', icon('skip', 'sm') + 'Jump to the end');
+      + '<div class="list boxed jumplist sscroll">' + rows + '</div>'
+      + btn('deck', 'end', 'wide jend', icon('skip', 'sm') + 'Jump to the end');
   };
 })(typeof window !== 'undefined' ? (window.ST = window.ST || {}) : (global.ST = global.ST || {}));

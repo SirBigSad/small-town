@@ -1,6 +1,6 @@
 # Small Town
 
-A living-town simulation for Android in the "Emerald night" style (it began in the "Orbit" style). About 250 people with families, jobs, grudges and secrets. The player watches; nobody is scripted. Owner: SirBigSad. This file is the handover from the chat sessions that built builds 1 to 3, and the Emerald night redesign after them.
+A living-town simulation for Android in the "Emerald night" style (it began in the "Orbit" style). About 300 people with families, jobs, grudges and secrets. The player watches; nobody is scripted. Owner: SirBigSad. This file is the handover from the chat sessions that built builds 1 to 3, and the Emerald night redesign after them.
 
 ## How the owner works
 

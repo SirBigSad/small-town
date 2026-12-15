@@ -34,6 +34,9 @@ const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) fails++
   const toast = () => ev(() => document.querySelector('#toast').textContent);
 
   await pg.click('[data-act="startnew"]'); await pg.waitForSelector('#tname');
+  // The phone's Back on the name step goes back to the start step, not out of the app.
+  ok(await ev(() => ST.back() === 'true' && ST.APP.V.screen === 'welcome' && !ST.APP.V.wstep && !document.querySelector('#tname')), 'Back on the name step goes back to the start step');
+  await pg.click('[data-act="startnew"]'); await pg.waitForSelector('#tname');
   // Stage 2: an empty name is turned back; a real one is said back, then the past is written while the town builds itself.
   await pg.fill('#tname', ''); await pg.click('[data-act="found"]'); await wait(150);
   ok(await ev(() => ST.APP.V.screen === 'welcome' && !ST.T && /needs a name/.test(document.querySelector('#screen').innerText)), 'an empty town name is turned back');
@@ -66,8 +69,9 @@ const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) fails++
     ok(await ev(() => document.querySelector('#sheet').hidden && /Today/.test(document.querySelector('#screen .dline').innerText) && ST.APP.V.alertAsk === 1), 'and Roger says so, with no alerts offer yet');
     await act('deckjump', 0); await ev(() => { window.__buzz = []; }); await act('deck', 'prev');
     ok(await ev(() => ST.APP.V.deck.idx === 0 && window.__buzz.indexOf('reject') >= 0), 'Back at the first card buzzes no');
-    await act('deckjump', 2);
+    const met0 = (await pr()).met; await act('deckjump', 2);
     ok(await ev(() => ST.APP.V.deck.idx === ST.UI.deckState(ST.APP).order.starts[2].at), 'Jump goes to the first card of that home');
+    ok((await pr()).met <= met0 + 1, 'and only the card it lands on counts as met, not the people jumped past');
     // a real swipe with the mouse, and the keyboard's arrow
     { const i0 = await ev(() => ST.APP.V.deck.idx), b = await pg.locator('#screen .pcard[data-d="0"]').boundingBox();
       await pg.mouse.move(b.x + b.width / 2, b.y + b.height / 2); await pg.mouse.down();
@@ -77,7 +81,7 @@ const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) fails++
       await pg.keyboard.press('ArrowRight'); await wait(200);
       ok(await ev((i) => ST.APP.V.deck.idx === i + 2, i0), 'and so does the right arrow key'); }
     // a goal on the bar
-    await ev(() => { ST.APP.V.deck.idx = 23; }); await act('deck', 'next'); await wait(100);
+    await ev(() => { ST.APP.V.deck.idx = 23; ST.APP.S.decks[ST.APP.firstKey()].seen = [[0, 23]]; }); await act('deck', 'next'); await wait(100);
     ok(await ev(() => ST.APP.V.deckSay && ST.APP.V.deckSay.milestone === 25 && !!document.querySelector('#screen .dtrack.glow') && ST.APP.S.decks[ST.APP.firstKey()].cheered === 25), '25 met: the bar glows and Roger cheers');
     // a secret: sealed until tapped, then there
     { const k = await ev(() => { const W = ST.W, sl = W.secretList(ST.APP.now()), cs = ST.UI.deckState(ST.APP).cards; return cs.findIndex((c, i) => i > 25 && sl.some((s) => s.id === c.id)); });
@@ -95,7 +99,10 @@ const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) fails++
     await act('closesheet');
     await act('meet', 'all'); await wait(200);
     ok(await ev((a) => ST.APP.V.screen === 'deck' && ST.APP.V.deck.idx === a, at), 'the deck opens again where it was left');
+    await ev(() => { ST.APP.V.alertAsk = 1; });
     ok(await ev(() => ST.back() === 'true' && ST.APP.V.screen === 'town'), 'Back leaves the deck for Today');
+    ok(/Want alerts/.test(await ev(() => document.querySelector('#sheet').innerText)), 'and the alerts offer held back in the deck comes then too');
+    await act('closesheet');
     await ev(() => { ST.T.follow = []; ST.APP.S.firstFollow = false; Native.haptic = () => {}; ST.APP.V.alertAsk = 0; }); await act('wheel', 'town'); }
 
   // The clock passes midnight at real time.
@@ -488,6 +495,21 @@ const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) fails++
   k = await keptNow(); await act('towndel2', k.towns[0].id);
   ok(await ev((id) => ST.APP.kept().towns.length === 1 && !Native.keep[id], k.towns[0].id), 'Delete removes a kept town for good');
   ok(await ev((d) => ST.T.day === d, t1), 'and the town being played is untouched');
+  // Switching to a kept town and back keeps both towns' place in Meet the town.
+  { const keyA = await ev(() => ST.APP.firstKey());
+    await act('meet', 'all'); await act('deckjump', 3); await act('deck', 'next'); await act('deck', 'done'); await act('closesheet'); const prA = await ev(() => JSON.stringify(ST.APP.S.decks[ST.APP.firstKey()]));
+    const other = await ev(() => { const o = JSON.parse(ST.pack()); o.seed = o.seed + 1; o.name = 'Other Creek'; return JSON.stringify(o); });
+    await ev((j) => ST.APP.fileInText(j), other); await act('fileopen2'); await wait(300);
+    const keyB = await ev(() => ST.APP.firstKey());
+    ok(keyB !== keyA && await ev(() => ST.T.name === 'Other Creek'), 'a second town is open, with its own key');
+    await act('meet', 'all'); await act('deck', 'next'); await act('deck', 'next'); await act('deck', 'done'); await act('closesheet'); const prB = await ev(() => JSON.stringify(ST.APP.S.decks[ST.APP.firstKey()]));
+    const idA = await ev((k) => (ST.APP.kept().towns.find((e) => e.k === k) || {}).id, keyA);
+    await act('towngo2', idA); await wait(300);
+    ok(await ev((k) => ST.APP.firstKey() === k, keyA) && await ev(([a, b]) => JSON.stringify(ST.APP.S.decks[a[0]]) === a[1] && JSON.stringify(ST.APP.S.decks[b[0]]) === b[1], [[keyA, prA], [keyB, prB]]), 'switching to a kept town and back keeps both towns’ place in Meet the town');
+    await act('meet', 'all'); await wait(100);
+    ok(await ev((p) => ST.APP.V.deck.idx === JSON.parse(p).at, prA), 'and the deck opens where it was left in that town');
+    await act('deck', 'done'); await act('closesheet');
+    const idB = await ev((k) => (ST.APP.kept().towns.find((e) => e.k === k) || {}).id, keyB); await act('towndel2', idB); }
 
   // Review fixes. Going back to the oldest restore point when the list is full keeps it listed.
   await ev(() => { for (let i = 0; i < 6; i++) { ST.stepDay(); ST.APP.point('Test ' + i); } });

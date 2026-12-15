@@ -15,7 +15,7 @@
   // Each chapter: [title, one-line summary, blocks]. Blocks: h = heading, p = paragraph, l = list, t = tip, g = "try it" button.
   const G = ST.GUIDE = [
     ['The idea', 'What this app is, and who Roger is', [
-      ['p', 'Small Town is a town that lives on your phone. About 250 people live in it. Each one has a family, a job, a temper, money worries, friends, grudges and secrets. Nobody is scripted. Things happen because of who these people are and what has already happened to them.'],
+      ['p', 'Small Town is a town that lives on your phone. About 300 people live in it. Each one has a family, a job, a temper, money worries, friends, grudges and secrets. Nobody is scripted. Things happen because of who these people are and what has already happened to them.'],
       ['p', 'You do not play anybody and you cannot lose. There is no score and no ending. You are the one person who can see everything: where everyone is, what they think, what they have wrong, and why each thing happened.'],
       ['h', 'Roger'],
       ['p', 'Roger is a green frog in a little hat. He lives on Today and tells you, in one line, the thing most worth knowing right now. His lines are always about what really happened in your town. Tap him for another one. When time is paused he sleeps; tap him to wake the town up.'],
@@ -65,7 +65,7 @@
       ['h', 'Your stories and Pinned'],
       ['p', 'Your stories are the threads you follow from Threads to watch, each with where it stands. A story that has ended stays, marked Over. Pinned is anything you pinned with the star on its page, newest first. On Sundays a row opens the week in review for your people.'],
       ['h', 'Meet the town'],
-      ['p', 'A quiet row says how many people you still have to meet, like “273 to go · Carry on”. Tap it to go on from where you stopped. It goes away once you have met everyone.'],
+      ['p', 'A quiet row says how many people you still have to meet, like “273 still to meet”. Tap it to go on from where you stopped. It goes away once you have met everyone. While Roger is asking you to meet them, the row waits on People instead.'],
       ['h', 'Right now around town'],
       ['p', 'From the almanac: when you follow someone, a card marked Only you know tells you one thing that will happen to one of them this week, and later whether it came true. Below it, a few people up to something right now; tap one to see them on the map. “Today in numbers” opens everything that has happened today.'],
       ['h', 'Coming up'],
@@ -109,11 +109,11 @@
       ['p', 'A new town is a lot of strangers. Meet the town introduces them one card at a time, with Roger beside you.'],
       ['h', 'Two ways in'],
       ['l', ['The 12 who matter most: a short tour of the mayor, the council, people in the paper lately and others worth knowing. Roger says why each one matters.', 'Everyone, home by home: every person in town, one home at a time, the most interesting homes first.']],
-      ['p', 'Both start from the hello card after a new town is written. Later, Roger asks on Today until you have met 25 people. After that, a quiet “Meet the town” row on Today and at the top of People says how many are left. Tap it to carry on where you stopped.'],
+      ['p', 'Both start from the hello card after a new town is written. In a town you have just founded, Roger asks on Today until you have met 25 people, or until you tap Done for now. A quiet “Meet the town” row at the top of People, and on Today once Roger stops asking, says how many are left. Tap it to carry on where you stopped.'],
       ['h', 'A card'],
       ['p', 'Each card shows a face, the age and mood, the name, the job, the family, a few traits, what they are doing right now and something they might say. A secret is hidden under gray bars: tap it to see it. Only you know it. “Full page” opens their whole life, and Back brings you to the same card.'],
       ['h', 'Moving through'],
-      ['l', ['Swipe left or right, or tap the right arrow, for the next person.', 'Swipe up, or tap Follow, to follow them. Roger says so, and their news comes first on Today.', 'The left arrow goes back one card.', 'Jump, at the top, lists every home with its card number. A tick means you have met everyone there. “Jump to the end” is at the bottom.', 'Done for now takes you to Today. Your place is kept, for each of your towns.', 'With a keyboard, the arrow keys work too.']],
+      ['l', ['Swipe left or right, or tap the right arrow, for the next person.', 'Swipe up, or tap Follow, to follow them. Roger says so, and their news comes first on Today.', 'The left arrow goes back one card.', 'Jump, at the top, lists every home with its card number. A tick means you have met everyone there. “Jump to the end” is at the bottom. People you jump past don’t count as met.', 'Done for now takes you to Today. Your place is kept, for each of your towns.', 'With a keyboard, the arrow keys work too.']],
       ['p', 'The bar has marks at 25, 50 and 100 people. Reach one and Roger cheers. He also points out family as you go: “Ethan, three cards ago? This is his wife Megan.”'],
       ['h', 'Who to watch'],
       ['p', 'In a town you have just founded, until you follow two people, Today suggests a few who are in the middle of something: about to marry, a shop losing money, a baby on the way, a feud, a will that will surprise people. Each has a line saying why, and a Follow button. Tap Done to put the card away; the same people are on Town, Notes and pins.'],

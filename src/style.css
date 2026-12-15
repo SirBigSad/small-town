@@ -505,12 +505,6 @@ body:has(#tabbar.gone) #toasts { bottom: calc(var(--safe-b) + 96px); }
 .dctrl .round:active { transform: scale(.9); }
 .dctrl .round:disabled { opacity: .35; }
 .dctrl .btn { min-width: 160px; }
-.pcard.fit1 .quote { -webkit-line-clamp: 1; }
-.pcard.fit2 .now p { -webkit-line-clamp: 2; }
-.pcard.fit2 .quote { display: none; }
-.pcard.fit3 .traits .trait:nth-child(n+3) { display: none; }
-.pcard.fit3 .pc-top .face { --sz: 88px; }
-.pcard.fit3 .pc-top .face svg { width: 100%; height: 100%; }
 @media (max-height: 800px) {
   .pcard { padding: var(--s-4) var(--s-5); }
   .pcard h2 { margin-top: var(--s-3); font-size: 26px; line-height: 32px; }
@@ -755,12 +749,6 @@ body:has(#tabbar.gone) #toasts { bottom: calc(var(--safe-b) + 96px); }
 .pcard .stamp { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 var(--s-3); border-radius: var(--r-full); z-index: 2;
   font: 700 12px/16px var(--f-ui); letter-spacing: .04em; color: var(--on-frog); background: var(--frog); box-shadow: 0 6px 18px -6px var(--frog-glow); }
 .pcard .more-fade { display: none; }
-.pcard.fit1 .quote { display: none; }
-.pcard.fit2 .now p { -webkit-line-clamp: 3; }
-.pcard.fit2 .traits .trait:nth-child(n+3) { display: none; }
-.pcard.fit3 .pc-top .face { --sz: 88px; }
-.pcard.fit3 h2 { margin-top: var(--s-2); }
-.pcard.fit5 .pc-body { -webkit-mask-image: linear-gradient(180deg, #000 calc(100% - 64px), transparent calc(100% - 8px)); mask-image: linear-gradient(180deg, #000 calc(100% - 64px), transparent calc(100% - 8px)); }
 .deck .dtop, .deck .dprog, .deck .dhh { position: relative; z-index: 20; background: var(--bg); }
 .deck .stack { z-index: 10; margin-top: 0; padding-top: var(--s-3); }
 .deck .dsay, .deck .dctrl { position: relative; z-index: 20; background: var(--bg); }
@@ -893,10 +881,7 @@ body:has(#tabbar.gone) #toasts { bottom: calc(var(--safe-b) + 96px); }
   .frogline .bub .btn.primary { padding: 0 var(--s-3); font-size: 14px; gap: 6px; }
 }
 .pcard .foot .orig { font-style: normal; }
-.pcard.fit5 .foot .orig { display: none; }
 .pcard .foot .link .mo { display: none; }
-.pcard.fit5 .foot .link .fp { display: none; }
-.pcard.fit5 .foot .link .mo { display: inline; }
 .hh-row .name { white-space: normal; }
 /* Wide screens: the deck's header lines up with the card, not the screen edges. */
 @media (min-width: 640px) {
@@ -1217,11 +1202,10 @@ button.kv { width: 100%; } button.kv > span:first-child::after { content: " ›"
 .calm #under.over .under-page { animation-name: fadeOut !important; }
 
 /* ---- rolling digits (E44): the old digit rolls up and out, the new one rolls in; the text stays the plain value ---- */
-.rd { position: relative; display: inline-block; overflow: hidden; vertical-align: top; text-shadow: none; }
-.rd .rdi { position: relative; display: block; animation: rdIn var(--dur-3) var(--ease-out) both; }
-.rd .rdi::before { content: attr(data-was); position: absolute; left: 0; top: -100%; }
-@keyframes rdIn { from { transform: translateY(100%); } to { transform: none; } }
-.calm .rd .rdi { animation: none; } .calm .rd .rdi::before { display: none; }
+.rd { position: relative; display: inline-block; vertical-align: baseline; }
+.rd .rdi { display: inline-block; animation: rdIn var(--dur-3) var(--ease-out) both; }
+@keyframes rdIn { from { transform: translateY(.14em); opacity: 0; } 50% { opacity: 1; } to { transform: none; opacity: 1; } }
+.calm .rd .rdi { animation: none; }
 
 /* ---- Roger's bubble: a soft glow once the line is said (E18) ---- */
 .frogline .bub { transition: box-shadow var(--dur-3) var(--ease-out); }
@@ -1420,7 +1404,7 @@ p.arrive-said.plain { align-self: center; }
 .awrite .prog { width: 100%; max-width: 360px; align-self: center; margin-top: var(--s-3); }
 .awrite .adesk { height: 230px; margin-top: var(--s-2); }
 .awrite .adesk .skyline { opacity: .9; }
-.awrite #fline { min-height: 96px; text-align: left; color: var(--ink-2); max-width: 420px; align-self: center; width: 100%; }
+.awrite #fline { min-height: 170px; text-align: left; color: var(--ink-2); max-width: 420px; align-self: center; width: 100%; }
 #screen.s-founding > .wide { z-index: 1; max-width: 480px; align-self: center; margin-top: var(--s-3); }
 /* the hello */
 .ahello > .head, .dend > .head { position: relative !important; top: auto !important; margin: 0 !important; padding: var(--s-2) 0 0 !important; background: none !important; box-shadow: none !important; border: 0 !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
@@ -1449,10 +1433,8 @@ p.arrive-said.plain { align-self: center; }
   .pcard h2 { margin-top: var(--s-2); font-size: 24px; line-height: 30px; }
   .pcard .fam { margin-top: var(--s-2); }
   .pcard .traits { margin-top: var(--s-2); }
-  .pcard .traits .trait:nth-child(n+3) { display: none; }
   .pcard .now { margin-top: var(--s-2); }
   .pcard .now p { -webkit-line-clamp: 3; }
-  .pcard .quote { display: none; }
   .deck .dhh { min-height: 24px; }
   .deck .stack { margin-bottom: var(--s-2); }
   .dsay .dfrog { zoom: .78; }
@@ -1470,7 +1452,6 @@ p.arrive-said.plain { align-self: center; }
 .dbar .mark.hit b { color: var(--gold); }
 .dtrack.glow i { box-shadow: 0 0 16px var(--gold); background: linear-gradient(90deg, var(--frog), var(--gold)); }
 .dcount { display: flex; justify-content: space-between; gap: var(--s-3); margin-top: 16px; font: 600 13px/18px var(--f-ui); color: var(--ink-3); }
-.deck.top .dcount { margin-top: var(--s-2); }
 .dcount b { color: var(--gold); font-weight: 800; }
 .dcount.flash b { animation: goldflash .9s var(--ease-out); }
 @keyframes goldflash { 0% { color: #fff3cf; text-shadow: 0 0 12px var(--gold); } 100% { color: var(--gold); text-shadow: none; } }
@@ -1521,7 +1502,6 @@ body.lefty .dctrl { flex-direction: row-reverse; }
 .jumplist .card-n { font: 600 13px/18px var(--f-ui); color: var(--ink-3); white-space: nowrap; }
 .jumplist .card-n b { color: var(--ink); }
 .jumplist .face-stack { overflow: visible; }
-@media (max-height: 680px) { .pcard .traits, .pcard .little { display: none; } }
 
 /* ===================== Arrival and deck, moving (stage 2B): the town building itself, Roger as a button,
    cards picked up and thrown, the quiet Meet the town row ===================== */
@@ -1540,13 +1520,6 @@ body.lefty .dctrl { flex-direction: row-reverse; }
 .dctrl .round[aria-disabled="true"] { opacity: .35; }
 .meetrow .row .meta .num { color: var(--gold); font-weight: 700; }
 /* a short phone: before the end of a card fades, the secret folds to one line and the face shrinks, so it stays in view */
-.pcard.fit2 .secret.sealed { padding: var(--s-2) var(--s-3); }
-.pcard.fit2 .secret.sealed .bars, .pcard.fit2 .secret.sealed .t-label { display: none; }
-.pcard.fit3 .secret.open p { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
-.pcard.fit3 .pc-top .face.big { --sz: 64px !important; }
-.pcard.fit3 .pc-age .n { font-size: 28px; line-height: 32px; }
-.pcard.fit3 .now { margin-top: var(--s-2); }
-.pcard.fit3 .fam { margin-top: var(--s-2); }
 /* the smallest phones (about 640 tall): everything around the card gives a little room to it */
 @media (max-height: 680px) {
   .pcard { padding: 14px 16px; }
@@ -1571,6 +1544,47 @@ body.lefty .dctrl { flex-direction: row-reverse; }
   .dctrl { padding-top: 6px; padding-bottom: calc(var(--safe-b) + 10px); }
   .dctrl .round { width: 44px; height: 44px; }
 }
-.pcard.fit4 .famfaces { display: none; }
+
+/* ===================== Stage 2 review fixes ===================== */
+/* A deck card is trimmed only when it really does not fit (fx.js fit(), one step at a time). The face never shrinks. */
+.pcard.fit1 .quote { -webkit-line-clamp: 1; }
+.pcard.fit2 .quote { display: none; }
+.pcard.fit3 .now p { -webkit-line-clamp: 2; }
+.pcard.fit3 .traits .trait:nth-child(n+3) { display: none; }
+/* not display:none: a face's drawing parts are shared by id with the same face elsewhere on the page */
+.pcard.fit4 .famfaces { position: absolute; width: 0; height: 0; padding: 0; overflow: hidden; }
 .pcard.fit4 .fam .t, .pcard.fit4 .job { display: -webkit-box; -webkit-line-clamp: 1; -webkit-box-orient: vertical; overflow: hidden; }
 .pcard.fit4 .now p { -webkit-line-clamp: 1; }
+.pcard.fit5 .traits, .pcard.fit5 .little { display: none; }
+.pcard.fit6 .secret.sealed { padding: var(--s-2) var(--s-3); }
+.pcard.fit6 .secret.sealed .bars, .pcard.fit6 .secret.sealed .t-label { display: none; }
+.pcard.fit6 .secret.open p { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.pcard.fit7 .pc-body { -webkit-mask-image: linear-gradient(180deg, #000 calc(100% - 64px), transparent calc(100% - 8px)); mask-image: linear-gradient(180deg, #000 calc(100% - 64px), transparent calc(100% - 8px)); }
+/* the secret on a card: dark on the card's green, the "Only you know" colour kept for its words */
+.pcard .secret.sealed, .pcard .secret.open { background: rgba(2, 10, 6, .42); box-shadow: inset 0 0 0 1px rgba(160, 230, 190, .13); }
+.pcard .secret.sealed .bars i { background: rgba(183, 200, 219, .2); }
+/* the footer: street and where they came from may take two lines, never cut short */
+.pcard .foot { align-items: flex-end; }
+.pcard .foot .street { align-items: flex-start; }
+.pcard .foot .street svg { flex: none; margin-top: 3px; }
+.pcard .foot .street > span { white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+/* the deck's header band fades into the page instead of ending in an edge */
+.deck .dhh::after { content: ""; position: absolute; left: 0; right: 0; top: 100%; height: 18px; pointer-events: none; background: linear-gradient(180deg, var(--bg), rgba(5, 11, 8, 0)); }
+/* Roger's strip: his raised hat stays in it, never over the card */
+.deck .dsay { clip-path: inset(0 -100vw -100vw -100vw); }
+/* the toast without Roger beside it: no gap where he would be */
+#toast.toast.nofrog, body.lefty #toast.toast.nofrog { padding-left: var(--s-4); padding-right: var(--s-4); }
+/* the Jump sheet: title, close button and Jump to the end stay; only the list scrolls */
+#sheet .sbody.jsheet { overflow: hidden; }
+#sheet .sbody.jsheet > .jumplist { flex: 1 1 auto; min-height: 0; overflow-y: auto; position: relative; scrollbar-width: none; overscroll-behavior: contain; }
+#sheet .sbody.jsheet > .jend { flex: none; }
+#sheet .sbody.jsheet > .jumplist > .row { flex-shrink: 0; }
+.jumplist .jrow.on { border-radius: var(--r-md); }
+.jumplist .jrow.on::before, .jumplist .jrow.on + .row::before { display: none; }
+/* the name step: a full-size box for the name, at the foot of the screen with its button */
+.aname { min-height: calc(100vh - var(--safe-t) - var(--safe-b) - 48px); }
+.aname .namefield { margin-top: auto; }
+.aname .namefield .inp { flex: none; height: 56px; padding: 0 var(--s-4); font: 600 22px/28px var(--f-display); }
+.aname .hint { margin-bottom: var(--s-2); }
+.jumplist .jrow.on { background: none; isolation: isolate; }
+.jumplist .jrow.on::after { content: ""; position: absolute; z-index: -1; inset: 2px var(--s-2); border-radius: var(--r-md); background: rgba(146, 218, 110, .08); }

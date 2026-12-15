@@ -138,11 +138,12 @@
     return a ? btn(a[0], a[1], 'row cal', inner + '<span class="end">' + icon('chev', 'sm') + '</span>') : '<div class="row cal">' + inner + '</div>';
   };
 
-  // ---------- Meet the town, the quiet way (E4): "315 to go · Carry on", on Today and at the top of People ----------
-  UI.meetRow = (A) => {
-    const m = W.meetState(A); if (!m.row) return '';
+  // ---------- Meet the town, the quiet way (E4): "315 still to meet", on Today and at the top of People ----------
+  // On Today only while Roger is not asking already; on People while anyone is left to meet.
+  UI.meetRow = (A, people) => {
+    const m = W.meetState(A); if (!(people ? m.list : m.row)) return '';
     return '<div class="list boxed meetrow">' + LOOK.row({ act: 'meet', arg: 'all', icon: 'people', iconCls: 'gold', title: 'Meet the town',
-      sub: '<span class="num">' + m.left + '</span> to go' + (m.met ? ' · Carry on' : '') }) + '</div>';
+      sub: '<span class="num">' + m.left + '</span> ' + (m.met ? 'still to meet' : m.left === 1 ? 'person to meet' : 'people to meet') }) + '</div>';
   };
 
   // ---------- Today ----------

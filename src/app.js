@@ -134,6 +134,7 @@
     toastEl.textContent = msg; toastEl.hidden = false;
     // One Roger at a time: on Today he is already on screen, so the toast comes without him.
     if (V.screen === 'town' && screenEl.querySelector('[data-frog="today"]')) FX.toastFrogOff(); else FX.toastFrog(pose || null);
+    const tf = $('#toastfrog'); toastEl.classList.toggle('nofrog', !tf || tf.hidden);
     clearTimeout(toast.t); toast.t = setTimeout(() => { toastEl.hidden = true; FX.toastFrogOff(); }, 2800);
   }
   A.toast = toast;
@@ -240,10 +241,17 @@
     V.screen = screen; V.arg = arg; V.more = null; V.gq = null; V.w2w = null; V.tipShown = null; if (screen === 'person') V.tab = 'now';
     closeSheet(); FX.page('push', screenEl); draw(true);
   }
-  function tab(name) { keepGuide(); const mw = $('#mapwrap'); if (mw) V.mapScroll = [mw.scrollLeft, mw.scrollTop]; V.stack = []; V.scrub = null; V.mhi = null; V.w2w = null; V.tipShown = null; V.open = {}; V.screen = name; V.arg = null; V.more = null; V.gq = null; closeSheet(); FX.page(MAIN[name] && ST.T ? 'tab' : null, screenEl); draw(true); }
+  function tab(name) {
+    const fromDeck = V.screen === 'deck';
+    keepGuide(); const mw = $('#mapwrap'); if (mw) V.mapScroll = [mw.scrollLeft, mw.scrollTop]; V.stack = []; V.scrub = null; V.mhi = null; V.w2w = null; V.tipShown = null; V.open = {}; V.screen = name; V.arg = null; V.more = null; V.gq = null; closeSheet(); FX.page(MAIN[name] && ST.T ? 'tab' : null, screenEl); draw(true);
+    // However the deck is left (Done for now, Back, Go to Today), the alerts offer held back during it comes now.
+    if (fromDeck) askAlerts();
+  }
   function back() {
     if (V.busy) return true;
     if (!sheetEl.hidden) { closeSheet(); return true; }
+    // The name step: back to the start step (while the name is being said back, Back waits).
+    if (V.screen === 'welcome' && V.wstep === 'name' && !ST.T) { if (!V.naming) ACT.startnew('start'); return true; }
     keepGuide();
     const s = V.stack.pop();
     if (!s) { if (V.screen !== 'town' && ST.T && V.screen !== 'welcome' && V.screen !== 'founding') { tab('town'); return true; } return false; }
@@ -251,18 +259,18 @@
   }
   ST.back = () => (back() ? 'true' : 'false');
   // A sheet has a close button at the top, and can be swiped down. Tapping outside it or Back closes it too.
-  function openSheet(html) {
-    sheetEl.innerHTML = '<div class="scrim" data-act="closesheet"></div><div class="sbody" role="dialog" aria-modal="true"><div class="stop"><div class="grab"></div><button type="button" class="sx" data-act="closesheet" aria-label="Close">' + svg('x', 18) + '</button></div>' + html + '</div>';
+  function openSheet(html, cls) {
+    sheetEl.innerHTML = '<div class="scrim" data-act="closesheet"></div><div class="sbody' + (cls ? ' ' + cls : '') + '" role="dialog" aria-modal="true"><div class="stop"><div class="grab"></div><button type="button" class="sx" data-act="closesheet" aria-label="Close">' + svg('x', 18) + '</button></div>' + html + '</div>';
     sheetEl.hidden = false; sw = null;
     const t = $('#sheet h2'), b = $('#sheet .sbody'); if (t) b.setAttribute('aria-label', t.textContent);
   }
   function closeSheet() { sheetEl.hidden = true; sheetEl.innerHTML = ''; sw = null; }
   // Swiping down: from the top bar at any time, or from anywhere in the sheet while it is scrolled to the top.
   let sw = null;
-  function swStart(y, bar, typing) { const b = $('#sheet .sbody'); if (!b || sheetEl.hidden || (!bar && (b.scrollTop > 0 || typing))) return; sw = { y0: y, dy: 0, b: b, t: Date.now() }; b.style.transition = 'none'; }
+  function swStart(y, bar, typing, inner) { const b = $('#sheet .sbody'); if (!b || sheetEl.hidden || (!bar && (b.scrollTop > 0 || typing || (inner && inner.scrollTop > 0)))) return; sw = { y0: y, dy: 0, b: b, t: Date.now(), inner: bar ? null : inner }; b.style.transition = 'none'; }
   function swMove(y) {
     if (!sw) return false;
-    if (sw.b.scrollTop > 0) { sw.y0 = y; return false; }
+    if (sw.b.scrollTop > 0 || (sw.inner && sw.inner.scrollTop > 0)) { sw.y0 = y; return false; }
     sw.dy = Math.max(0, y - sw.y0); sw.b.style.transform = sw.dy ? 'translateY(' + sw.dy + 'px)' : '';
     const past = sw.dy > Math.min(120, sw.b.offsetHeight / 3); if (past !== !!sw.past) { sw.past = past; haptic('tick'); }
     return sw.dy > 4;
@@ -274,7 +282,7 @@
     if (s.dy > Math.min(120, s.b.offsetHeight / 3) || flick) { s.b.style.transition = 'transform .2s cubic-bezier(.4,0,1,1)'; s.b.style.transform = 'translateY(110%)'; if (!s.past) haptic('tick'); setTimeout(() => { if (s.b.isConnected) closeSheet(); }, 190); }
     else { s.b.style.transition = FX.calm() ? 'transform .12s linear' : 'transform .42s cubic-bezier(.2,1.2,.3,1)'; s.b.style.transform = ''; }
   }
-  sheetEl.addEventListener('touchstart', (e) => { if (e.touches.length === 1) swStart(e.touches[0].clientY, !!e.target.closest('.stop'), !!e.target.closest('textarea,input')); else sw = null; }, { passive: true });
+  sheetEl.addEventListener('touchstart', (e) => { if (e.touches.length === 1) swStart(e.touches[0].clientY, !!e.target.closest('.stop'), !!e.target.closest('textarea,input'), e.target.closest('.sscroll')); else sw = null; }, { passive: true });
   sheetEl.addEventListener('touchmove', (e) => { if (sw && e.touches.length === 1 && swMove(e.touches[0].clientY) && e.cancelable) e.preventDefault(); }, { passive: false });
   sheetEl.addEventListener('touchend', swEnd); sheetEl.addEventListener('touchcancel', swEnd);
   // With a mouse, the top bar can be dragged.
@@ -394,7 +402,7 @@
     T.min = d.getHours() * 60 + d.getMinutes();
     V.busy = false; V.hc = null; S.lastReal = Date.now(); S.seen = null; S.paused = false; S.keptId = null; V.away = null; V.awayRead = false; V.brokenSave = false; lastTick = Date.now();
     ['pq', 'q', 'pf', 'ps', 'mf', 'mz', 'mzBack', 'mapScroll', 'pr', 'range', 'more', 'talk', 'wi', 'scrub', 'plan', 'chart', 'deck', 'deckSay', 'alertAsk'].forEach((k) => { V[k] = null; }); V.mapReset = 1; S.clk = 0; alm = null; lapseClear();
-    if (land === 'hello') { deckPr(true); saveSettings(); saveTown(); V.stack = []; V.screen = 'hello'; V.arg = null; closeSheet(); draw(true); haptic('confirm'); return; }
+    if (land === 'hello') { const pr = deckPr(true); if (!pr.done) pr.ask = 1; saveSettings(); saveTown(); V.stack = []; V.screen = 'hello'; V.arg = null; closeSheet(); draw(true); haptic('confirm'); return; }
     saveSettings(); saveTown(); haptic('heavy'); tab('town'); toast(msg);
   }
   // The town that was kept before founding another is open again from the main save: it needs no place in Kept towns.
@@ -705,13 +713,21 @@
   const MOM = { at: 0, from: 0, dec: 0, lines: [] };
   function momentsReset(T) { MOM.at = 0; MOM.from = T.eid - 1; MOM.dec = 0; MOM.lines = []; }
   function momentsShow(T, follow) {
-    if (Date.now() - MOM.at < 2600) return;
-    const e = ST.TIME.biggest(T, MOM.from, follow); if (!e) return;
-    MOM.from = T.eid - 1; MOM.at = Date.now();
-    const y = ST.year(e.d), dec = Math.floor(y / 10) * 10;
-    if (dec !== MOM.dec) { MOM.dec = dec; MOM.lines = []; }
-    MOM.lines.push(y + ' · ' + ST.text(e)); if (MOM.lines.length > 3) MOM.lines.shift();
-    const l = $('#fline'); if (l) l.innerHTML = '<span class="lbl">The ' + dec + 's</span>' + MOM.lines.map((t, i) => '<span class="fm' + (i === MOM.lines.length - 1 ? ' new' : '') + '">' + esc(t) + '</span>').join('');
+    // The label is the decade of the year on screen, and only lines from that decade stay under it.
+    const cy = ST.year(T.day), cdec = Math.floor(cy / 10) * 10, l = $('#fline');
+    let changed = false;
+    if (cdec !== MOM.dec) { changed = MOM.dec !== 0 || MOM.lines.length > 0; MOM.dec = cdec; MOM.lines = []; }
+    if (Date.now() - MOM.at >= 2600) {
+      let e = ST.TIME.biggest(T, MOM.from, follow);
+      // Few things are that big while the past is written in broad strokes: then the biggest public thing of the stretch.
+      if (!e) for (let i = T.E.length - 1; i >= 0 && T.E[i].i > MOM.from; i--) { const x = T.E[i]; if (x.m >= 3 && (!e || x.m > e.m) && ST.printable(x) && !W.hushed(x)) e = x; }
+      MOM.from = T.eid - 1;
+      if (e) {
+        const y = ST.year(e.d), t = W.historyLine(e);
+        if (y >= cdec && t) { MOM.at = Date.now(); MOM.lines.push(y + ' · ' + t); if (MOM.lines.length > 3) MOM.lines.shift(); changed = true; }
+      }
+    }
+    if (changed && l) l.innerHTML = '<span class="lbl">The ' + cdec + 's</span>' + MOM.lines.map((t, i) => '<span class="fm' + (i === MOM.lines.length - 1 ? ' new' : '') + '">' + esc(t) + '</span>').join('');
   }
 
   // ---------- skipping ahead ----------
@@ -848,9 +864,10 @@
   // The whole-town map: a tap on a block zooms in there, with the block ringed.
   function mapTo(i, who) { if (!ST.T.L[i]) return; V.mz = 1; V.mzBack = null; V.mapAt = i; V.mhi = { i: i, who: who }; draw(false); }
   // ---------- Meet the town: where you are in the deck ----------
-  // Kept per town in the settings (S.decks, by the town's key), four towns at most: { met (furthest card), at and atId
-  // (the card you were on), done (put aside: no more asking on Today), fin (seen to the end), cheered (the last goal
-  // cheered), metH (homes where everyone was met), and topAt, topId, topFin for the short tour of the twelve }.
+  // Kept per town in the settings (S.decks, by the town's key), four towns at most: { seen (the cards really seen, as
+  // ranges [from, to]: a jump skips the ones in between), met (how many that is), at and atId (the card you were on),
+  // ask (a town founded here: Roger asks on Today), done (put aside: no more asking), fin (seen to the end), cheered
+  // (the last goal cheered), and topAt, topId, topFin for the short tour of the twelve }.
   function deckPr(make) {
     const k = A.firstKey(); if (!k) return {};
     if (!S.decks || typeof S.decks !== 'object') S.decks = {};
@@ -877,8 +894,7 @@
     const pr = deckPr(true); let goal = 0;
     if (st.mode === 'top') { pr.topAt = st.idx; pr.topId = c.id; }
     else {
-      pr.at = st.idx; pr.atId = c.id; pr.met = Math.max(pr.met || 0, st.idx + 1);
-      if (c.i === c.n - 1) { pr.metH = pr.metH || {}; pr.metH[c.h] = 1; }
+      pr.at = st.idx; pr.atId = c.id; pr.seen = W.deckSee(W.deckSeen(pr), st.idx); pr.met = W.deckMet(pr); delete pr.metH;
       W.MILESTONES.forEach((m) => { if (pr.met >= m && m > (pr.cheered || 0) && m < st.N) goal = m; });
       if (goal) pr.cheered = goal;
     }
@@ -902,7 +918,8 @@
   function deckEnd(st, real) {
     const pr = deckPr(true);
     if (real) { if (st.mode === 'top') pr.topFin = 1; else { pr.fin = 1; pr.done = 1; } }
-    V.deck = { mode: st.mode, end: true, skip: !real, order: st.order }; V.deckSay = null; saveSettings();
+    // Reached by jumping, with people passed over: it is not "everyone".
+    V.deck = { mode: st.mode, end: true, skip: !real || (st.mode === 'all' && W.deckMet(pr) < st.N), order: st.order }; V.deckSay = null; saveSettings();
     draw(true); haptic('confirm'); FX.hats();
     setTimeout(() => { if (V.screen === 'deck') askAlerts(); }, FX.calm() ? 0 : 1400);
   }
@@ -1097,7 +1114,7 @@
       if (a === 'next') FX.deckNext({ dir: 1 });
       else if (a === 'prev') FX.deckPrev();
       else if (a === 'follow') deckFollow(false);
-      else if (a === 'done') { const st = UI.deckState(A); if (st.mode === 'all') deckPr(true).done = 1; saveSettings(); tab('town'); if (!askAlerts()) toast('Carry on meeting them any time, from Today or People.', 'wave'); }
+      else if (a === 'done') { const st = UI.deckState(A); if (st.mode === 'all') deckPr(true).done = 1; saveSettings(); tab('town'); if (sheetEl.hidden) toast('Carry on meeting them any time, from Today or People.', 'wave'); }
       else if (a === 'end') { closeSheet(); const st = UI.deckState(A); if (st.mode === 'all') deckPr(true).done = 1; deckEnd(st, false); }
     },
     deckjump: (a) => {
@@ -1105,9 +1122,12 @@
       let st = UI.deckState(A); if (st.mode === 'top') { V.deck = { mode: 'all' }; st = UI.deckState(A); }
       const s = st.order.starts[+a]; if (!s) return;
       V.deck = { mode: 'all', idx: s.at, order: st.order }; V.deckSay = null; V.open = {};
-      deckMark(); draw(false); FX.deckJumped(); haptic('tick');
+      // Only the card you land on is met; the ones jumped over are not. Landing on a goal still cheers.
+      const goal = deckMark(); if (goal) V.deckSay = { k: s.at, mode: 'all', text: W.MILE[goal], pose: 'cheer', milestone: goal };
+      draw(false); FX.deckJumped(); haptic('tick'); if (goal) FX.deckCheer();
     },
-    jumpsheet: () => { if (V.screen !== 'deck') return; openSheet(UI.jumpSheet(A)); haptic('click'); const r = $('#sheet .jrow.on'); if (r) setTimeout(() => r.scrollIntoView({ block: 'center' }), 30); },
+    // The title, the close button and Jump to the end stay put; only the list scrolls, to the home you are in.
+    jumpsheet: () => { if (V.screen !== 'deck') return; openSheet(UI.jumpSheet(A), 'jsheet'); haptic('click'); const r = $('#sheet .jrow.on'), l = $('#sheet .jumplist'); if (r && l) l.scrollTop = Math.max(0, r.offsetTop - (l.clientHeight - r.offsetHeight) / 2); },
     unlock: (a) => { if (!a) return; V.open = Object.assign({}, V.open); V.open[a] = 1; haptic('click'); draw(false, true); FX.react('deck', 'giggle'); },
     closesheet: () => closeSheet(),
     // ---- Your towns: restore points, kept towns, files and codes
@@ -1118,7 +1138,7 @@
     towndel: (a) => { const e = kIndex().towns.find((x) => x.id === a); if (!e) return; openSheet('<h2>Delete ' + esc(e.name) + '?</h2><p class="ctext">It will be gone for good. This can’t be undone.</p><button type="button" class="wide danger" data-act="towndel2" data-arg="' + esc(a) + '">Yes, delete it</button><button type="button" class="wide" data-act="closesheet">Keep it</button>'); },
     towndel2: (a) => { closeSheet(); toast(unkeep(a) ? 'Deleted.' : 'It couldn’t be deleted. The phone may be out of storage space.'); draw(false); },
     keepnew: () => openSheet('<h2>Keep ' + esc(ST.T.name) + ' and start another?</h2><p class="ctext">' + esc(ST.T.name) + ' waits in Your towns just as it is. Time doesn’t pass there until you switch back.</p><button type="button" class="wide solid" data-act="keepnew2">Keep it and start another</button><button type="button" class="wide" data-act="closesheet">Not now</button>'),
-    keepnew2: () => { closeSheet(); const id = keepTown(); if (!id) return; saveTown(); V.oldName = ST.T.name; S.clk = null; clearAlerts(); widgetClear(); lapseClear(); ST.T = null; V.stack = []; V.screen = 'welcome'; V.away = null; V.awayRead = false; V.keptId = S.keptId = id; saveSettings(); themeKey = ''; draw(true); toast('Kept. Name the new town.'); },
+    keepnew2: () => { closeSheet(); const id = keepTown(); if (!id) return; saveTown(); V.oldName = ST.T.name; S.clk = null; clearAlerts(); widgetClear(); lapseClear(); ST.T = null; V.stack = []; V.screen = 'welcome'; V.away = null; V.awayRead = false; V.keptId = S.keptId = id; saveSettings(); themeKey = ''; draw(true); toast('Kept in Your towns. Now found a new one.'); },
     filesave: () => fileSave(),
     fileopen: () => fileOpen(),
     fileopen2: () => { const str = V.inFile; closeSheet(); V.inFile = null; if (!str || V.busy) return; const mine = ST.T ? keepTown() : 'none'; if (!mine) return; let name = 'the town'; try { name = JSON.parse(str).name || name; } catch (e) { /* checked already */ }

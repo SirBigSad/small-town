@@ -663,21 +663,28 @@ ST.GUIDE.forEach((c, i) => draw('guide ' + c[0], () => UI.guide(A), () => { V.ar
   Object.keys(dice).forEach((k) => { ST[k] = dice[k]; }); V.deck = null;
   if (rolled.length) { fails++; console.log('FAIL the deck rolled the town dice'); }
   if (ST.pack() !== before2) { fails++; console.log('FAIL the stage 2A screens changed the town'); }
-  // Stage 2B: Meet the town on Today and People (E4). A town from before the deck: the quiet row, never Roger asking.
-  // A town founded here, barely started: Roger asks, no row. Past 25 met, or put aside: the row, "to go · Carry on".
+  // Stage 2B: Meet the town on Today and People (E4). A town from before the deck: the quiet row, never Roger asking,
+  // even after the row has been used once. A town founded here (ask), barely started: Roger asks; no row on Today, but
+  // People keeps its row. Past 25 met, or put aside: the row on Today, "still to meet". Jumps don't count as meeting.
   { const keepD = S.decks, meetCase = (d, nag, row, name) => {
-      S.decks = d; W.cache.clear(); const tw = UI.town(A), pe = UI.people(A), rl = W.rogerLine(A, 0);
+      S.decks = d; W.cache.clear(); const tw = UI.town(A), pe = UI.people(A), rl = W.rogerLine(A, 0), m = W.meetState(A);
       if ((rl.act === 'meet') !== nag) { fails++; console.log('FAIL Roger ' + (nag ? 'does not ask' : 'asks') + ' to meet the town: ' + name); }
-      if (/class="list boxed meetrow"/.test(tw) !== row || /class="list boxed meetrow"/.test(pe) !== row) { fails++; console.log('FAIL the Meet the town row ' + (row ? 'is missing' : 'shows') + ': ' + name); }
-      if (row && d.test && d.test.met && !/to go · Carry on/.test(tw)) { fails++; console.log('FAIL the Meet the town row does not say Carry on: ' + name); }
+      if (/class="list boxed meetrow"/.test(tw) !== row) { fails++; console.log('FAIL the Meet the town row on Today ' + (row ? 'is missing' : 'shows') + ': ' + name); }
+      if (/class="list boxed meetrow"/.test(pe) !== m.left > 0) { fails++; console.log('FAIL the Meet the town row on People ' + (m.left > 0 ? 'is missing' : 'shows') + ': ' + name); }
+      if (row && d.test && d.test.met && !/still to meet/.test(tw)) { fails++; console.log('FAIL the Meet the town row does not say "still to meet": ' + name); }
       if (BAD.test(rl.text)) { fails++; console.log('FAIL Roger\'s Meet the town line: ' + rl.text); }
     };
     meetCase({}, false, true, 'an older town');
-    meetCase({ test: { met: 0, at: 0 } }, true, false, 'a new town');
-    meetCase({ test: { met: 3, at: 2 } }, true, false, 'a new town, three met');
-    meetCase({ test: { met: 3, at: 2, done: 1 } }, false, true, 'put aside');
-    meetCase({ test: { met: 30, at: 29 } }, false, true, 'thirty met');
+    meetCase({ test: { met: 2, at: 1 } }, false, true, 'an older town, after a look at the deck');
+    meetCase({ test: { met: 0, at: 0, ask: 1 } }, true, false, 'a new town');
+    meetCase({ test: { met: 3, at: 2, ask: 1 } }, true, false, 'a new town, three met');
+    meetCase({ test: { met: 3, at: 2, ask: 1, done: 1 } }, false, true, 'put aside');
+    meetCase({ test: { met: 30, at: 29, ask: 1 } }, false, true, 'thirty met');
     meetCase({ test: { met: 100000, at: 5 } }, false, false, 'everyone met');
+    // A jump to a late home: only the card landed on is met, and the home jumped over gets no tick.
+    { const sn = W.deckSee(W.deckSee([[0, 7]], 200), 201), pr = { seen: sn };
+      if (W.deckMet(pr) !== 10 || !W.deckSeenAll(sn, 0, 7) || W.deckSeenAll(sn, 7, 9)) { fails++; console.log('FAIL cards seen after a jump: ' + JSON.stringify(sn)); }
+      meetCase({ test: { met: 10, seen: sn, at: 201, ask: 1 } }, true, false, 'a new town, after a jump to the end'); }
     S.decks = keepD; W.cache.clear(); }
 }
 console.log(drawn + ' screens drawn.');

@@ -193,9 +193,10 @@
       const s = document.createElement('div'); s.className = 'hat'; s.innerHTML = HAT; box.appendChild(s);
       const x = ST.hash(i, 3) * W, dx = (ST.hash(i, 5) - 0.5) * 120, r = (ST.hash(i, 9) - 0.5) * 540, d = 700 + ST.hash(i, 11) * 300, sc = 0.7 + ST.hash(i, 13) * 0.6;
       s.style.left = x + 'px';
-      s.animate([{ transform: 'translate(0,0) rotate(0) scale(' + sc + ')', opacity: 1 }, { transform: 'translate(' + dx + 'px,' + (H * 0.75) + 'px) rotate(' + r + 'deg) scale(' + sc + ')', opacity: 0 }], { duration: d, delay: ST.hash(i, 17) * 200, easing: 'cubic-bezier(.3,.1,.6,1)', fill: 'both' });
+      // Bright all the way down; they fade only at the very end, below most of the card.
+      s.animate([{ transform: 'translate(0,0) rotate(0) scale(' + sc + ')', opacity: 1 }, { transform: 'translate(' + (dx * 0.85) + 'px,' + (H * 0.8) + 'px) rotate(' + (r * 0.85) + 'deg) scale(' + sc + ')', opacity: 1, offset: 0.85 }, { transform: 'translate(' + dx + 'px,' + (H * 0.95) + 'px) rotate(' + r + 'deg) scale(' + sc + ')', opacity: 0 }], { duration: d, delay: ST.hash(i, 17) * 200, easing: 'cubic-bezier(.3,.1,.6,1)', fill: 'both' });
     }
-    setTimeout(() => box.remove(), 1400);
+    setTimeout(() => box.remove(), 1500);
   };
   // ---------- the town builds itself while its past is written (E39) ----------
   // The skyline on the writing screen is drawn again from the real town as the years go by: new roofs rise and more
@@ -220,12 +221,17 @@
   };
   const put = (el, s) => { el.style.transform = 'translate(' + s.x.toFixed(1) + 'px,' + s.y.toFixed(1) + 'px) rotate(' + s.r.toFixed(2) + 'deg)' + (s.lift ? ' scale(1.02)' : ''); };
   const lean = (dx) => { const f = FX.rig('deck'); if (f && f.lean) try { f.lean(FX.calm() ? 0 : dx); } catch (e) { /* an older Roger */ } };
-  // A card is shortened only when it really does not fit: the quote goes first, then the secret folds to one line, the
-  // face shrinks and the family line loses its faces; only as a last resort does the end fade out.
+  // A card is shortened only when it really does not fit, a step at a time: the quote to one line, then no quote,
+  // shorter Right now and fewer traits, then the family faces go and lines shorten, then no traits; only then does
+  // the secret fold to one line, and as a last resort the end fades out. The face keeps its size on every card.
+  const FITS = ['fit1', 'fit2', 'fit3', 'fit4', 'fit5', 'fit6', 'fit7'];
   function fit(el) {
     const body = $('.pc-body', el); if (!body) return;
-    el.classList.remove('fit1', 'fit2', 'fit3', 'fit4', 'fit5');
-    ['fit1', 'fit2', 'fit3', 'fit4', 'fit5'].some((c) => { if (body.scrollHeight <= body.clientHeight + 1) return true; el.classList.add(c); return false; });
+    el.classList.remove.apply(el.classList, FITS);
+    const over = () => body.scrollHeight > body.clientHeight + 1, on = [];
+    FITS.some((c) => { if (!over()) return true; el.classList.add(c); on.push(c); return false; });
+    // Then give back whatever still fits (traits first), so a card is never trimmed more than it has to be.
+    for (let i = on.length - 2; i >= 0; i--) { el.classList.remove(on[i]); if (over()) el.classList.add(on[i]); }
   }
   FX.deckFit = (root) => $$('.pcard:not(.flying)', root || document).forEach(fit);
   // One spring per axis, worked out frame by frame.

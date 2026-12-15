@@ -43,7 +43,7 @@ try:
         shot('hello')
         act('meet', 'top'); shot('deck-top')
         act('meet', 'all'); shot('deck-first')
-        pg.evaluate("() => { ST.APP.V.deck.idx = 23; }"); act('deck', 'next'); shot('deck-goal')
+        pg.evaluate("() => { ST.APP.V.deck.idx = 23; ST.APP.S.decks[ST.APP.firstKey()].seen = [[0, 23]]; }"); act('deck', 'next'); shot('deck-goal')
         act('deck', 'follow'); shot('deck-followed')
         k = pg.evaluate("() => { const sl = ST.W.secretList(ST.APP.now()), cs = ST.UI.deckState(ST.APP).cards; return cs.findIndex((c, i) => i > 25 && sl.some((s) => s.id === c.id)); }")
         if k > 0:
