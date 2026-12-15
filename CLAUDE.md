@@ -33,8 +33,8 @@ Script order (see `src/index.html`): palettes, data, sim1, sim2, sim3, sim4, vie
 | `src/frog.js` | `ST.Frog` (also `window.Frog`): Roger, the mascot. See "Roger" below |
 | `src/look.js` | `ST.LOOK`: the UI kit (icons, faces in rows, top bar, clock pill, segmented controls, chips, tip cards, number rows) and the "?" help head |
 | `src/ui-today.js`, `ui-people.js`, `ui-map.js`, `ui-news.js`, `ui-town.js` | The five tabs (Today, People, Map, News, Town), Catch up, Coming up, the Time sheet, search, the person page, Settings |
-| `src/arrive.js` | The welcome and founding screens |
-| `src/fx.js` | `ST.FX`, browser only: buzzes, Roger's live drawings, page slides, typed speech bubbles, rolling clock digits, the toast's Roger, hats, a face flying to the Today tab |
+| `src/arrive.js` | Arriving and Meet the town: the start and name steps under a night sky, the screen where the past is written (with a skyline built from the real town), the hello card, the deck of cards (`UI.deck`, `UI.deckCard`, `UI.deckEnd`, `UI.jumpSheet`) |
+| `src/fx.js` | `ST.FX`, browser only: buzzes, Roger's live drawings, page slides, typed speech bubbles, rolling digits, the toast's Roger, hats, a face flying to the Today tab, the skyline growing while the past is written, and the deck's card physics (pick up, throw, spring back, Roger leaning) |
 | `src/screens.js`, `src/screens2.js` | The deeper pages and cards (`ST.UI.*`): place, event, talk, records, families, threads, time, alerts and so on. screens2 adds the cards and screens for the sim4 layers |
 | `src/screens3.js` | The in-app guide (`ST.GUIDE`, 27 chapters, found by title, not number) |
 | `src/time.js` | `ST.TIME`: running a copy of the town ahead without touching the real one (`peek`), planning alerts, the morning paper and the widget (`plan`), What if?, the almanac, the biggest moment of a stretch |
@@ -100,7 +100,7 @@ SHOTS_SIZE=360x640 SHOTS_PORT=8769 SHOTS_DIR=tests/shots-small python3 tests/sho
 Roger is the frog mascot, a small green frog in a hat. Call him Roger in every word the player sees.
 
 - API (`ST.Frog`, also `window.Frog`): `mount(host, opts)` makes a live drawing, `still(pose, size, opts)` returns a still SVG string (works in node), `count()` is how many live ones exist, `calm` switches off hops, `poses` lists the poses.
-- Live drawings only on Today, the welcome and founding screens, and the toast. Everywhere else use `Frog.still`.
+- Live drawings only on Today, the arrival screens (start, name, writing, hello), the deck's strip, the deck's end card and the toast. Everywhere else use `Frog.still`.
 - Mount only through `ST.FX` (fx.js): it mounts on `[data-frog]` hosts after each draw and sweeps dead ones. No more than 3 alive at once (`tests/app.js` checks).
 - His lines come from `W.rogerLine` (words.js) and are about what really happened. Never build a line from secrets.
 - With `S.roger === false` his line shows as plain text in a card and no frog is drawn anywhere.
@@ -117,7 +117,8 @@ Roger is the frog mascot, a small green frog in a hat. Call him Roger in every w
 - Build 2: daily digest, relationship stories, map preview, weekly recap, alerts for followed people, pets.
 - Build 3: the sim4 layers listed above, diaries, the guide, and Reset the town (rewind, a different past, a different town).
 - Builds 4 to 10: deeper lives and a deeper town (see the git history and earlier ids in `news.js`).
-- Emerald night, stage 1: the new look, the five tabs, Roger on Today, tips that don't block, buzzes, the Time sheet with skip a day or a week, the rewritten guide (27 chapters). Its What's new id is `emerald1`. Stages 2 to 4 (the start screen and Meet the town, deeper people pages, Catch up as cards) are planned, not built.
+- Emerald night, stage 1: the new look, the five tabs, Roger on Today, tips that don't block, buzzes, the Time sheet with skip a day or a week, the rewritten guide (27 chapters). Its What's new id is `emerald1`.
+- Emerald night, stage 2: the start screen and name step under a night sky, the town building itself while its past is written (rolling year, a buzz per decade), the hello card, and Meet the town: a deck of cards for every person, home by home, or the 12 who matter most first, with swipes, follow by swiping up, sealed secrets, goals at 25, 50 and 100, a Jump sheet, and a quiet "Meet the town" row on Today and People (E4). Deck progress is kept per town in `S.decks[A.firstKey()]` (four towns at most). New towns land on the hello card (`found` from the name step and `codego`); Rewind, a different past, kept towns and files land on Today. What's new id `emerald2`. Stages 3 and 4 (deeper people pages, Catch up as cards) are planned, not built.
 
 ## Ideas the owner kept for later
 

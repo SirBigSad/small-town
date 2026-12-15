@@ -26,7 +26,7 @@
   };
   // Which buzz a tap gets. Rows and plain links get none: only the tab bar, segments and chips, the main buttons, and
   // anything that names its own with data-buzz. Actions with a meaning of their own (follow) buzz themselves.
-  const SELF = { follow: 1, tipok: 1 };
+  const SELF = { follow: 1, tipok: 1, found: 1, namego: 1, deck: 1, unlock: 1, jumpsheet: 1 };
   FX.tapKind = (el) => {
     if (el.dataset.buzz) return el.dataset.buzz;
     if (SELF[el.dataset.act]) return null;
@@ -44,7 +44,7 @@
     const key = host.dataset.frog, size = +host.dataset.size || 112, pose = host.dataset.pose || 'idle';
     host.innerHTML = '';
     let f = null;
-    try { f = Frog.mount(host, { size: size, pose: pose, tap: false, seed: ST.T ? ST.hash(ST.T.seed, keyNum(key)) * 1e9 : keyNum(key) }); } catch (e) { return null; }
+    try { f = Frog.mount(host, { size: size, pose: pose, tap: false, bust: host.dataset.bust === '1', seed: ST.T ? ST.hash(ST.T.seed, keyNum(key)) * 1e9 : keyNum(key) }); } catch (e) { return null; }
     host._rig = f; host._pose = pose; rigs[key] = f;
     return f;
   }
@@ -109,7 +109,7 @@
   };
 
   // ---------- after every draw ----------
-  FX.after = (root) => { FX.frogs(root); FX.type(root); FX.segs(root); };
+  FX.after = (root) => { FX.frogs(root); FX.type(root); FX.segs(root); FX.deck(root); };
   FX.rebind = (root) => FX.after(root || $('#screen'));
 
   // ---------- pages (E54): the old page stays under the new one while it slides in ----------
@@ -166,7 +166,7 @@
     if (old === text) return;
     if (FX.calm() || old.length !== text.length) { el.textContent = text; return; }
     let h = '';
-    for (let i = 0; i < text.length; i++) { const a = old[i], b = text[i]; h += a !== b && /\d/.test(b) && /\d/.test(a) ? '<span class="rd" data-was="' + esc(a) + '">' + esc(b) + '</span>' : esc(b); }
+    for (let i = 0; i < text.length; i++) { const a = old[i], b = text[i]; h += a !== b && /\d/.test(b) && /\d/.test(a) ? '<span class="rd"><span class="rdi" data-was="' + esc(a) + '">' + esc(b) + '</span></span>' : esc(b); }
     el.innerHTML = h;
   };
 
@@ -196,5 +196,158 @@
       s.animate([{ transform: 'translate(0,0) rotate(0) scale(' + sc + ')', opacity: 1 }, { transform: 'translate(' + dx + 'px,' + (H * 0.75) + 'px) rotate(' + r + 'deg) scale(' + sc + ')', opacity: 0 }], { duration: d, delay: ST.hash(i, 17) * 200, easing: 'cubic-bezier(.3,.1,.6,1)', fill: 'both' });
     }
     setTimeout(() => box.remove(), 1400);
+  };
+  // ---------- the town builds itself while its past is written (E39) ----------
+  // The skyline on the writing screen is drawn again from the real town as the years go by: new roofs rise and more
+  // windows light. o.all: every window on at once, at the end.
+  FX.skyline = (T, o) => {
+    const host = $('#fsky'); if (!host || !ST.UI || !ST.UI.skyline) return;
+    const svg0 = $('svg', host), was = svg0 ? +svg0.getAttribute('data-houses') || 0 : 0;
+    host.innerHTML = ST.UI.skyline(T, Object.assign({ id: 'f' }, o || {}));
+    if (!FX.calm()) $$('.house', host).forEach((g) => { if (+g.getAttribute('data-h') >= was) g.classList.add('rise'); });
+    host.classList.toggle('alllit', !!(o && o.all));
+  };
+
+  // ---------- Meet the town: cards you pick up and throw (E42), Roger leaning after them (E9) ----------
+  // app.js decides where the deck is and draws it (A.deckStep), so a tap never waits for an animation. The card that
+  // left is kept as a picture and flies off over the new deck; the cards behind move up into place.
+  const stackEl = () => $('#screen .deck .stack');
+  const topCard = (st) => (st ? $('.pcard[data-d="0"]:not(.flying)', st) : null);
+  const depth = (el, d, anim) => {
+    el.style.transition = anim ? 'transform 320ms var(--ease-spring-snappy), opacity 200ms' : 'none';
+    el.style.transform = d ? 'translateY(' + d * 12 + 'px) scale(' + (1 - d * 0.05) + ')' : 'none';
+    el.style.opacity = d > 2 ? '0' : d === 2 ? '.55' : '1';
+  };
+  const put = (el, s) => { el.style.transform = 'translate(' + s.x.toFixed(1) + 'px,' + s.y.toFixed(1) + 'px) rotate(' + s.r.toFixed(2) + 'deg)' + (s.lift ? ' scale(1.02)' : ''); };
+  const lean = (dx) => { const f = FX.rig('deck'); if (f && f.lean) try { f.lean(FX.calm() ? 0 : dx); } catch (e) { /* an older Roger */ } };
+  // A card is shortened only when it really does not fit: the quote goes first, then the secret folds to one line, the
+  // face shrinks and the family line loses its faces; only as a last resort does the end fade out.
+  function fit(el) {
+    const body = $('.pc-body', el); if (!body) return;
+    el.classList.remove('fit1', 'fit2', 'fit3', 'fit4', 'fit5');
+    ['fit1', 'fit2', 'fit3', 'fit4', 'fit5'].some((c) => { if (body.scrollHeight <= body.clientHeight + 1) return true; el.classList.add(c); return false; });
+  }
+  FX.deckFit = (root) => $$('.pcard:not(.flying)', root || document).forEach(fit);
+  // One spring per axis, worked out frame by frame.
+  function animateTo(el, s, target, k, c, done, W, H) {
+    let last = performance.now();
+    (function f(t) {
+      const dt = Math.min(0.032, Math.max(0, (t - last) / 1000)); last = t;
+      ['x', 'y', 'r'].forEach((a) => { const F = -k * (s[a] - target[a]) - c * (s['v' + a] || 0); s['v' + a] = (s['v' + a] || 0) + F * dt; s[a] += s['v' + a] * dt; });
+      put(el, s);
+      const rest = Math.abs(s.x - target.x) < 0.5 && Math.abs(s.y - target.y) < 0.5 && Math.abs(s.vx) < 5 && Math.abs(s.vy) < 5;
+      const gone = target.out && (Math.abs(s.x) > W * 1.25 || s.y < -H * 1.1);
+      if (rest || gone || !el.isConnected) { if (done) done(); return; }
+      requestAnimationFrame(f);
+    })(last);
+  }
+  // The card behind rises as the top one is pushed away.
+  const peek = (st, p) => { const b = $('.pcard[data-d="1"]', st); if (!b) return; b.style.transition = 'none'; b.style.transform = 'translateY(' + 12 * (1 - p) + 'px) scale(' + (0.95 + 0.05 * p) + ')'; };
+  const peekBack = (st) => { const b = $('.pcard[data-d="1"]', st); if (b) depth(b, 1, true); };
+  // Pushed up, the Following stamp and the Follow button fill in.
+  function arm(el, k) {
+    const stp = $('.stamp', el), fb = $('#screen .dfollow'); if (!fb) return;
+    if (!stp || stp.classList.contains('on') || k <= 0) { if (stp) { stp.style.opacity = ''; stp.style.transform = ''; } fb.style.removeProperty('--arm'); fb.classList.remove('arming'); return; }
+    stp.style.opacity = k; stp.style.transform = 'scale(' + (0.8 + 0.2 * k) + ')'; fb.style.setProperty('--arm', k.toFixed(2)); fb.classList.add('arming');
+  }
+  function bindCard(el, st) {
+    el._bound = true;
+    const s = { x: 0, y: 0, r: 0, vx: 0, vy: 0 }; let drag = null;
+    const liftOn = () => { if (s.lift) return; s.lift = true; el.classList.add('lift'); el.style.transition = 'none'; put(el, s); FX.buzz('lift'); };
+    el.addEventListener('pointerdown', (e) => {
+      if (e.button > 0 || !el.isConnected || el.classList.contains('flying')) return;
+      drag = { x0: e.clientX, y0: e.clientY, hist: [], past: false, moved: false, id: e.pointerId, W: st.offsetWidth || 360, H: st.offsetHeight || 500 };
+      // Picked up at once, unless the finger is on a button in the card (the secret, Full page): that may be a tap.
+      if (!e.target.closest('button')) liftOn();
+    });
+    el.addEventListener('pointermove', (e) => {
+      if (!drag || e.pointerId !== drag.id) return;
+      const dx = e.clientX - drag.x0, dy = e.clientY - drag.y0;
+      if (!drag.moved && Math.abs(dx) + Math.abs(dy) < 8) return;
+      if (!drag.moved) { drag.moved = true; liftOn(); try { el.setPointerCapture(e.pointerId); } catch (x) { /* none */ } }
+      const W = drag.W, H = drag.H, T = H * 0.16, uy = dy >= 0 ? dy * 0.35 : dy > -T ? dy : -T + (dy + T) * 0.35;
+      s.x = dx; s.y = uy; s.r = FX.calm() ? 0 : Math.max(-8, Math.min(8, dx / W * 10)); put(el, s);
+      drag.hist.push({ t: performance.now(), x: dx, y: dy }); if (drag.hist.length > 6) drag.hist.shift();
+      const side = Math.abs(dx) > W * 0.28, up = dy < -T && Math.abs(dy) > Math.abs(dx);
+      if ((side || up) !== drag.past) { drag.past = side || up; if (drag.past) FX.buzz('seg'); }
+      peek(st, Math.min(1, Math.max(Math.abs(dx) / (W * 0.28), -dy / T)));
+      arm(el, Math.abs(dy) > Math.abs(dx) && dy < 0 ? Math.min(1, -dy / T) : 0);
+      lean(dx);
+    });
+    const end = (e) => {
+      if (!drag || (e && e.pointerId !== drag.id)) return;
+      const d = drag; drag = null; arm(el, 0); lean(0);
+      s.lift = false; el.classList.remove('lift');
+      if (!d.moved) { el.style.transform = ''; return; } // a tap: the button under the finger does the rest
+      const h = d.hist; let vx = 0, vy = 0;
+      if (h.length > 1) { const a = h[0], b = h[h.length - 1], dt = Math.max(1, b.t - a.t); vx = (b.x - a.x) / dt; vy = (b.y - a.y) / dt; }
+      if (Math.abs(s.x) > d.W * 0.28 || (Math.abs(vx) > 0.6 && Math.abs(vx) > Math.abs(vy))) FX.deckNext({ dir: s.x + vx > 0 ? 1 : -1, s: s, vx: vx * 1000, vy: vy * 1000 });
+      else if (s.y < -d.H * 0.16 || vy < -0.6) { if (A && A.deckFollow) A.deckFollow(true); FX.deckNext({ up: true, s: s, vx: vx * 1000, vy: Math.min(-800, vy * 1000) }); }
+      else { s.vx = vx * 1000; s.vy = vy * 1000; animateTo(el, s, { x: 0, y: 0, r: 0 }, 420, 30, () => { el.style.transform = ''; }, d.W, d.H); peekBack(st); }
+    };
+    el.addEventListener('pointerup', end); el.addEventListener('pointercancel', end);
+  }
+  // On to the next card: the deck moves on at once, and the old card flies off over it.
+  FX.deckNext = (o) => {
+    o = o || {}; const st = stackEl(), el = topCard(st), W = st ? st.offsetWidth || 360 : 360, H = st ? st.offsetHeight || 500 : 500;
+    if (!A || !A.deckStep || !A.deckStep(1)) return;
+    lean(0); FX.buzz('whoosh');
+    const st2 = stackEl(); if (!st2) return; // the end of the deck
+    if (el) {
+      el.classList.add('flying'); el.classList.remove('lift'); el.removeAttribute('data-d'); el.setAttribute('aria-hidden', 'true'); el.inert = true;
+      $$('[data-act]', el).forEach((x) => x.removeAttribute('data-act'));
+      el.style.zIndex = '30'; el.style.pointerEvents = 'none'; st2.appendChild(el);
+      const bye = () => { if (el.isConnected) el.remove(); };
+      setTimeout(bye, 1600);
+      if (FX.calm()) { el.style.transition = 'opacity 120ms linear'; void el.offsetWidth; el.style.opacity = '0'; setTimeout(bye, 140); }
+      else {
+        const s = o.s || { x: 0, y: 0, r: 0 }, dir = o.dir || 1; s.lift = false;
+        s.vx = o.vx || dir * 1600; s.vy = o.vy || 0; if (!o.up) s.vx = dir * Math.max(1400, Math.abs(s.vx)); if (!o.up && Math.abs(s.vy) < 60) s.vy = -120;
+        el.style.transition = 'none'; put(el, s);
+        animateTo(el, s, { x: o.up ? s.x : dir * W * 1.6, y: o.up ? -H * 1.4 : s.y + s.vy * 0.25, r: o.up ? 0 : dir * 16, out: true }, 90, 8, bye, W, H);
+      }
+    }
+    if (FX.calm()) { FX.buzz('tick'); return; }
+    $$('.pcard:not(.flying)', st2).forEach((c) => { const d = +c.dataset.d || 0; depth(c, d + 1, false); void c.offsetWidth; depth(c, d, true); });
+    setTimeout(() => { const t = topCard(stackEl()); if (t) t.style.transition = ''; FX.buzz('tick'); }, 320);
+  };
+  // Back one card: it comes back in from the left. At the first card, the button shakes.
+  FX.deckPrev = () => {
+    if (!A || !A.deckStep || !A.deckStep(-1)) {
+      const b = $('#screen .dctrl [data-arg="prev"]'); if (b && !FX.calm()) { b.classList.remove('shake'); void b.offsetWidth; b.classList.add('shake'); }
+      FX.buzz('reject'); return;
+    }
+    FX.buzz('tick');
+    const st = stackEl(); if (!st || FX.calm()) return;
+    $$('.pcard', st).forEach((c) => { const d = +c.dataset.d || 0; if (d) { depth(c, d - 1, false); void c.offsetWidth; depth(c, d, true); } });
+    const el = topCard(st); if (!el) return;
+    const s = { x: -(st.offsetWidth || 360) * 1.3, y: -40, r: -10, vx: 0, vy: 0 }; el.style.transition = 'none'; put(el, s);
+    animateTo(el, s, { x: 0, y: 0, r: 0 }, 260, 24, () => { el.style.transform = ''; }, st.offsetWidth || 360, st.offsetHeight || 500);
+  };
+  // After a jump: the new top card settles in.
+  FX.deckJumped = () => { const el = topCard(stackEl()); if (el && !FX.calm() && el.animate) el.animate([{ opacity: 0, transform: 'translateY(20px) scale(.97)' }, { opacity: 1, transform: 'none' }], { duration: 300, easing: 'cubic-bezier(.2,0,0,1)' }); };
+  // Follow from the deck: the button pops and Roger cheers.
+  FX.deckFollowed = (on) => {
+    const b = $('#screen .dfollow'); if (b && on && !FX.calm()) { b.classList.remove('pop'); void b.offsetWidth; b.classList.add('pop'); }
+    FX.react('deck', on ? 'cheer' : 'nod');
+  };
+  // A goal on the bar reached (E41): the bar glows, the count flashes gold, Roger tips his hat and cheers, hats fall.
+  FX.deckCheer = () => {
+    const tr = $('#screen .dtrack'), ct = $('#screen .dcount');
+    if (tr) { tr.classList.add('glow'); setTimeout(() => tr.classList.remove('glow'), 1800); }
+    if (ct) { ct.classList.remove('flash'); void ct.offsetWidth; ct.classList.add('flash'); }
+    FX.react('deck', 'hattip'); setTimeout(() => FX.react('deck', 'cheer'), 800);
+    FX.hats(); FX.buzz('confirm');
+  };
+  // After every draw: fit the cards, make the top one movable, and let Roger's line pop in when it changes.
+  let lastSaid = null;
+  FX.deck = () => {
+    const st = stackEl(); if (!st) { lastSaid = null; return; }
+    FX.deckFit(st);
+    const top = topCard(st); if (top && !top._bound) bindCard(top, st);
+    const ln = $('#screen .deck .dline'); if (!ln) return;
+    const t = ln.textContent; if (t === lastSaid) return;
+    const first = lastSaid === null; lastSaid = t;
+    if (!first && !FX.calm()) { ln.classList.remove('on'); void ln.offsetWidth; ln.classList.add('on'); }
   };
 })(window.ST = window.ST || {});

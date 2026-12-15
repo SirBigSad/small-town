@@ -34,10 +34,69 @@ const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) fails++
   const toast = () => ev(() => document.querySelector('#toast').textContent);
 
   await pg.click('[data-act="startnew"]'); await pg.waitForSelector('#tname');
-  await pg.click('[data-act="found"]');
-  await pg.waitForFunction(() => window.ST && ST.APP.V.screen === 'town' && !ST.APP.V.busy, null, { timeout: 180000 });
+  // Stage 2: an empty name is turned back; a real one is said back, then the past is written while the town builds itself.
+  await pg.fill('#tname', ''); await pg.click('[data-act="found"]'); await wait(150);
+  ok(await ev(() => ST.APP.V.screen === 'welcome' && !ST.T && /needs a name/.test(document.querySelector('#screen').innerText)), 'an empty town name is turned back');
+  await pg.fill('#tname', 'Harlow Creek'); await pg.click('[data-act="found"]');
+  ok(/Harlow Creek\. Good name/.test(await ev(() => document.querySelector('#screen').innerText)), 'Roger says the name back');
+  await pg.waitForFunction(() => ST.APP.V.screen === 'founding' && /^\d{4}$/.test((document.querySelector('#fyear') || {}).textContent || ''), null, { timeout: 20000 });
+  const w0 = await ev(() => ({ y: document.querySelector('#fyear').textContent, h: +document.querySelector('#fsky svg').getAttribute('data-houses'), lit: document.querySelectorAll('#fsky .win:not(.off)').length }));
+  await wait(2500);
+  const w1 = await ev(() => ST.APP.V.screen !== 'founding' ? null : ({ y: document.querySelector('#fyear').textContent, h: +document.querySelector('#fsky svg').getAttribute('data-houses'), lit: document.querySelectorAll('#fsky .win:not(.off)').length }));
+  ok(w1 && w1.y !== w0.y && (w1.h > w0.h || w1.lit > w0.lit), 'while the past is written the year rolls on and the town grows (' + JSON.stringify([w0, w1]) + ')');
+  await pg.waitForFunction(() => window.ST && ST.APP.V.screen === 'hello' && !ST.APP.V.busy, null, { timeout: 180000 });
+  ok(/people live here/.test(await ev(() => document.querySelector('#screen').innerText)), 'a new town ends on the hello card');
   ok(await ev(() => !!Native.files.first && ST.APP.S.first === ST.T.seed + ':' + ST.T.start), 'founding keeps a copy of the day you arrived');
   ok(await ev(() => !document.querySelector('#screen [data-act="newsok"]') && ST.APP.S.news === ST.NEWS.id), 'a new player isn’t shown What’s new');
+
+  // Stage 2: Meet the town. The deck keeps its place per town, buzzes, and holds the alerts offer back until it ends.
+  { const pr = () => ev(() => JSON.parse(JSON.stringify(ST.APP.S.decks[ST.APP.firstKey()] || null)));
+    ok(!!(await pr()), 'a new town has a place kept for Meet the town');
+    await act('meet', 'top'); await wait(300);
+    ok(await ev(() => ST.APP.V.screen === 'deck' && document.querySelector('#tabbar').hidden && /Person 1 of 12/.test(document.querySelector('#screen .dcount').innerText) && document.querySelectorAll('#screen .pcard').length === 3), 'the 12 who matter most: three cards on the page, no tab bar');
+    await act('deck', 'next'); await wait(60);
+    ok(await ev(() => !!document.querySelector('#screen .pcard.flying')), 'the card that left flies off over the deck');
+    await act('meet', 'all'); await wait(300);
+    for (let i = 0; i < 3; i++) { await act('deck', 'next'); await wait(150); }
+    ok((await pr()).at === 3 && (await pr()).met === 4, 'Next three times: the deck is on its fourth card, and that is kept');
+    await ev(() => { window.__buzz = []; Native.haptic = (k) => window.__buzz.push(k); });
+    const fid = await ev(() => ST.UI.deckState(ST.APP).cards[3].id);
+    await act('deck', 'follow'); await wait(100);
+    ok(await ev((id) => ST.T.follow.indexOf(id) >= 0 && window.__buzz.indexOf('confirm') >= 0, fid), 'Follow in the deck follows them, with a confirm buzz');
+    ok(await ev(() => document.querySelector('#sheet').hidden && /Today/.test(document.querySelector('#screen .dline').innerText) && ST.APP.V.alertAsk === 1), 'and Roger says so, with no alerts offer yet');
+    await act('deckjump', 0); await ev(() => { window.__buzz = []; }); await act('deck', 'prev');
+    ok(await ev(() => ST.APP.V.deck.idx === 0 && window.__buzz.indexOf('reject') >= 0), 'Back at the first card buzzes no');
+    await act('deckjump', 2);
+    ok(await ev(() => ST.APP.V.deck.idx === ST.UI.deckState(ST.APP).order.starts[2].at), 'Jump goes to the first card of that home');
+    // a real swipe with the mouse, and the keyboard's arrow
+    { const i0 = await ev(() => ST.APP.V.deck.idx), b = await pg.locator('#screen .pcard[data-d="0"]').boundingBox();
+      await pg.mouse.move(b.x + b.width / 2, b.y + b.height / 2); await pg.mouse.down();
+      for (let i = 1; i <= 10; i++) { await pg.mouse.move(b.x + b.width / 2 - i * 20, b.y + b.height / 2 + i); await wait(16); }
+      await pg.mouse.up(); await wait(400);
+      ok(await ev((i) => ST.APP.V.deck.idx === i + 1, i0), 'a real swipe moves on to the next person');
+      await pg.keyboard.press('ArrowRight'); await wait(200);
+      ok(await ev((i) => ST.APP.V.deck.idx === i + 2, i0), 'and so does the right arrow key'); }
+    // a goal on the bar
+    await ev(() => { ST.APP.V.deck.idx = 23; }); await act('deck', 'next'); await wait(100);
+    ok(await ev(() => ST.APP.V.deckSay && ST.APP.V.deckSay.milestone === 25 && !!document.querySelector('#screen .dtrack.glow') && ST.APP.S.decks[ST.APP.firstKey()].cheered === 25), '25 met: the bar glows and Roger cheers');
+    // a secret: sealed until tapped, then there
+    { const k = await ev(() => { const W = ST.W, sl = W.secretList(ST.APP.now()), cs = ST.UI.deckState(ST.APP).cards; return cs.findIndex((c, i) => i > 25 && sl.some((s) => s.id === c.id)); });
+      if (k > 0) {
+        await ev((k) => { ST.APP.V.deck.idx = k; ST.APP.redraw(); }, k); await wait(100);
+        const sec = await ev(() => { const s = ST.W.secretList(ST.APP.now()).filter((x) => x.id === +document.querySelector('#screen .pcard[data-d="0"]').dataset.id).sort((a, b) => b.w - a.w)[0]; return s.text; });
+        ok(!(await ev(() => document.querySelector('#screen .pcard[data-d="0"]').innerText)).includes(sec), 'a secret is not on the card before it is tapped');
+        await pg.click('#screen .pcard[data-d="0"] .secret.sealed'); await wait(150);
+        ok(await ev((t) => !!document.querySelector('#screen .pcard[data-d="0"] .secret.open') && document.querySelector('#screen .pcard[data-d="0"]').innerText.indexOf(t) >= 0, sec), 'a tap on it shows the secret');
+      } else ok(true, 'no card with a secret in this town to try'); }
+    await act('deckjump', 1); const at = (await pr()).at;
+    await act('deck', 'done'); await wait(200);
+    ok(await ev(() => ST.APP.V.screen === 'town' && !!document.querySelector('#screen .meetrow') && ST.W.rogerLine(ST.APP, 0).act !== 'meet'), 'Done for now: Today, with the quiet Meet the town row and no asking');
+    ok(/Want alerts/.test(await ev(() => document.querySelector('#sheet').innerText)), 'and now the alerts offer comes');
+    await act('closesheet');
+    await act('meet', 'all'); await wait(200);
+    ok(await ev((a) => ST.APP.V.screen === 'deck' && ST.APP.V.deck.idx === a, at), 'the deck opens again where it was left');
+    ok(await ev(() => ST.back() === 'true' && ST.APP.V.screen === 'town'), 'Back leaves the deck for Today');
+    await ev(() => { ST.T.follow = []; ST.APP.S.firstFollow = false; Native.haptic = () => {}; ST.APP.V.alertAsk = 0; }); await act('wheel', 'town'); }
 
   // The clock passes midnight at real time.
   // The town follows the phone's clock at real time, so set it ahead of the phone by just the right amount; otherwise,
@@ -399,13 +458,15 @@ const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) fails++
   ok(/isn’t right/.test(await toast()) && await ev(() => ST.APP.V.screen === 'code'), 'a mistyped code is caught');
   await pg.fill('#tcode', code.toLowerCase().replace(/-/g, ' ')); await pg.fill('#tname', orig.name); await act('codego');
   ok(await ev(() => ST.APP.V.busy && !!ST.APP.S.keptId && ST.APP.kept().towns.some((e) => e.id === ST.APP.S.keptId)), 'founding from a code remembers which kept town is the one still in the main save');
-  await pg.waitForFunction(() => ST.APP.V.screen === 'town' && !ST.APP.V.busy, null, { timeout: 180000 });
-  ok(strip(await ev(() => ST.pack())) === strip(firstCopy), 'a town founded from the code is exactly the same town on its first day');
+  await pg.waitForFunction(() => ST.APP.V.screen === 'hello' && !ST.APP.V.busy, null, { timeout: 180000 });
+  ok(strip(await ev(() => ST.pack())) === strip(firstCopy), 'a town founded from the code is exactly the same town on its first day, and ends on the hello card');
+  await ev(() => { const d = ST.APP.S.decks[ST.APP.firstKey()]; d.at = 7; d.atId = null; d.met = 8; }); await act('meetskip');
   k = await keptNow(); ok(k.towns.length === 1 && k.towns[0].day === orig.day, 'and the town you had is kept in Your towns');
   // Switching back: the kept town comes back as it was, and the other one is kept in its place.
   const codeDay = await ev(() => ST.T.day);
   await act('towngo2', k.towns[0].id); await wait(300);
   ok(await ev((o) => ST.T.day === o.day && ST.T.seed === o.seed && ST.APP.V.screen === 'town', orig), 'Switch brings the kept town back as it was');
+  ok(await ev(() => (ST.APP.S.decks[ST.APP.firstKey()] || {}).at === 7), 'and its place in Meet the town is kept');
   k = await keptNow(); ok(k.towns.length === 1 && k.towns[0].day === codeDay, 'and the other town waits in its place');
   ok(await ev(() => ST.APP.S.first === ST.T.seed + ':' + ST.T.start), 'it can still be rewound from its kept first day');
   // Keep this town and start another: the welcome screen, and Go back.
@@ -498,6 +559,7 @@ const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) fails++
     // (k) an old save opens on Today, with the tab bar.
     ok(await p6.waitForFunction(() => window.ST && ST.T && ST.APP.V.screen === 'town' && !ST.APP.V.busy, null, { timeout: 60000 }).then(() => true, () => false) && await e6(() => !document.querySelector('#tabbar').hidden), 'an old save (build 4) opens on Today with the tab bar');
     // (j) old settings move over: the guide follows chapter titles, only the four new tips show.
+    ok(await e6(() => !!document.querySelector('#screen .meetrow') && ST.W.rogerLine(ST.APP, 0).act !== 'meet'), 'an old town gets the quiet Meet the town row, not Roger asking');
     ok(await e6(() => { const S = ST.APP.S, t = (i) => ST.GUIDE[i][0]; return S.gv === 2 && S.read && t(Object.keys(S.read).map(Number).sort((a, b) => a - b)[1]) === 'Today' && t(S.gat[0]) === 'Today' && S.gat[1] === 0 && S.tips.all === 1 && S.tips.today === 0; }), 'old settings move over: guide chapters by title, and only the new tips');
     // (a) a tip sits on the page, Got it puts it away, and the next tip (the clock) takes its place.
     ok(await e6(() => !!document.querySelector('#screen [data-tip="today"]')), 'Today shows its tip to an old player');

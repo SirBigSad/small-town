@@ -760,7 +760,7 @@ body:has(#tabbar.gone) #toasts { bottom: calc(var(--safe-b) + 96px); }
 .pcard.fit2 .traits .trait:nth-child(n+3) { display: none; }
 .pcard.fit3 .pc-top .face { --sz: 88px; }
 .pcard.fit3 h2 { margin-top: var(--s-2); }
-.pcard.fit4 .pc-body { -webkit-mask-image: linear-gradient(180deg, #000 calc(100% - 64px), transparent calc(100% - 8px)); mask-image: linear-gradient(180deg, #000 calc(100% - 64px), transparent calc(100% - 8px)); }
+.pcard.fit5 .pc-body { -webkit-mask-image: linear-gradient(180deg, #000 calc(100% - 64px), transparent calc(100% - 8px)); mask-image: linear-gradient(180deg, #000 calc(100% - 64px), transparent calc(100% - 8px)); }
 .deck .dtop, .deck .dprog, .deck .dhh { position: relative; z-index: 20; background: var(--bg); }
 .deck .stack { z-index: 10; margin-top: 0; padding-top: var(--s-3); }
 .deck .dsay, .deck .dctrl { position: relative; z-index: 20; background: var(--bg); }
@@ -893,10 +893,10 @@ body:has(#tabbar.gone) #toasts { bottom: calc(var(--safe-b) + 96px); }
   .frogline .bub .btn.primary { padding: 0 var(--s-3); font-size: 14px; gap: 6px; }
 }
 .pcard .foot .orig { font-style: normal; }
-.pcard.fit4 .foot .orig { display: none; }
+.pcard.fit5 .foot .orig { display: none; }
 .pcard .foot .link .mo { display: none; }
-.pcard.fit4 .foot .link .fp { display: none; }
-.pcard.fit4 .foot .link .mo { display: inline; }
+.pcard.fit5 .foot .link .fp { display: none; }
+.pcard.fit5 .foot .link .mo { display: inline; }
 .hh-row .name { white-space: normal; }
 /* Wide screens: the deck's header lines up with the card, not the screen edges. */
 @media (min-width: 640px) {
@@ -1217,10 +1217,11 @@ button.kv { width: 100%; } button.kv > span:first-child::after { content: " ›"
 .calm #under.over .under-page { animation-name: fadeOut !important; }
 
 /* ---- rolling digits (E44): the old digit rolls up and out, the new one rolls in; the text stays the plain value ---- */
-.rd { position: relative; display: inline-block; overflow: hidden; vertical-align: bottom; animation: rdIn var(--dur-3) var(--ease-out) both; }
-.rd::before { content: attr(data-was); position: absolute; left: 0; top: -100%; }
+.rd { position: relative; display: inline-block; overflow: hidden; vertical-align: top; text-shadow: none; }
+.rd .rdi { position: relative; display: block; animation: rdIn var(--dur-3) var(--ease-out) both; }
+.rd .rdi::before { content: attr(data-was); position: absolute; left: 0; top: -100%; }
 @keyframes rdIn { from { transform: translateY(100%); } to { transform: none; } }
-.calm .rd { animation: none; } .calm .rd::before { display: none; }
+.calm .rd .rdi { animation: none; } .calm .rd .rdi::before { display: none; }
 
 /* ---- Roger's bubble: a soft glow once the line is said (E18) ---- */
 .frogline .bub { transition: box-shadow var(--dur-3) var(--ease-out); }
@@ -1521,3 +1522,55 @@ body.lefty .dctrl { flex-direction: row-reverse; }
 .jumplist .card-n b { color: var(--ink); }
 .jumplist .face-stack { overflow: visible; }
 @media (max-height: 680px) { .pcard .traits, .pcard .little { display: none; } }
+
+/* ===================== Arrival and deck, moving (stage 2B): the town building itself, Roger as a button,
+   cards picked up and thrown, the quiet Meet the town row ===================== */
+.arrive-roger .rhi { display: flex; justify-content: center; border-radius: var(--r-lg); }
+.arrive-roger .rhi:active:not(:disabled) { transform: none; }
+.skyline .house.rise { transform-box: fill-box; transform-origin: 50% 100%; animation: houseRise 700ms var(--ease-spring-soft) both; }
+@keyframes houseRise { from { transform: scaleY(.1); opacity: 0; } to { transform: none; opacity: 1; } }
+.skyline .smoke circle { transform-box: fill-box; transform-origin: 50% 50%; animation: smokeDrift 7s ease-in-out infinite; }
+.skyline .smoke circle:nth-child(2) { animation-delay: -2.3s; }
+.skyline .smoke circle:nth-child(3) { animation-delay: -4.6s; }
+@keyframes smokeDrift { 0%, 100% { transform: translate(0, 0) scale(1); opacity: .9; } 50% { transform: translate(3px, -4px) scale(1.15); opacity: .5; } }
+#fsky.alllit .win { animation: allLit 900ms var(--ease-out) both; }
+@keyframes allLit { from { opacity: .15; } 40% { opacity: 1; filter: drop-shadow(0 0 3px #f6d79a); } to { opacity: 1; } }
+.pcard.lift { box-shadow: inset 0 0 0 1px var(--edge-hi), inset 0 1px 0 rgba(220, 255, 230, .14), 0 40px 70px -20px rgba(0, 0, 0, .98); cursor: grabbing; }
+.pcard.flying { pointer-events: none; }
+.dctrl .round[aria-disabled="true"] { opacity: .35; }
+.meetrow .row .meta .num { color: var(--gold); font-weight: 700; }
+/* a short phone: before the end of a card fades, the secret folds to one line and the face shrinks, so it stays in view */
+.pcard.fit2 .secret.sealed { padding: var(--s-2) var(--s-3); }
+.pcard.fit2 .secret.sealed .bars, .pcard.fit2 .secret.sealed .t-label { display: none; }
+.pcard.fit3 .secret.open p { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.pcard.fit3 .pc-top .face.big { --sz: 64px !important; }
+.pcard.fit3 .pc-age .n { font-size: 28px; line-height: 32px; }
+.pcard.fit3 .now { margin-top: var(--s-2); }
+.pcard.fit3 .fam { margin-top: var(--s-2); }
+/* the smallest phones (about 640 tall): everything around the card gives a little room to it */
+@media (max-height: 680px) {
+  .pcard { padding: 14px 16px; }
+  .pcard .pc-top { gap: var(--s-3); }
+  .pcard .pc-top .face.big { --sz: 64px !important; }
+  .pcard .pc-age .n { font-size: 28px; line-height: 32px; }
+  .pcard .pc-age .u, .pcard .pc-mood { font-size: 13px; line-height: 18px; margin-top: 0; }
+  .pcard h2 { margin-top: var(--s-2); font-size: 22px; line-height: 28px; }
+  .pcard .job { font-size: 13px; line-height: 18px; }
+  .pcard .fam { font-size: 13px; line-height: 18px; }
+  .pcard .now { margin-top: var(--s-2); }
+  .pcard .now p { -webkit-line-clamp: 2; font-size: 14px; line-height: 20px; }
+  .pcard .secret { margin-top: var(--s-2); }
+  .pcard .foot { padding-top: var(--s-2); }
+  .pcard .foot .link { min-height: 36px; }
+  .pcard .stamp { top: 14px; right: 16px; }
+  .deck .dcount { margin-top: 12px; }
+  .deck .dhh { padding-top: 2px; min-height: 22px; }
+  .deck .stack { padding-top: var(--s-2); margin-bottom: 6px; }
+  .dsay { min-height: 50px; }
+  .dsay .dfrog { zoom: .62; }
+  .dctrl { padding-top: 6px; padding-bottom: calc(var(--safe-b) + 10px); }
+  .dctrl .round { width: 44px; height: 44px; }
+}
+.pcard.fit4 .famfaces { display: none; }
+.pcard.fit4 .fam .t, .pcard.fit4 .job { display: -webkit-box; -webkit-line-clamp: 1; -webkit-box-orient: vertical; overflow: hidden; }
+.pcard.fit4 .now p { -webkit-line-clamp: 1; }

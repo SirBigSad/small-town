@@ -88,7 +88,9 @@
     if (!rogerOn(A)) return line ? '<p class="arrive-said plain">' + esc(line) + '</p>' : '';
     const slot = '<div class="roger" data-frog="' + esc(key) + '" data-size="' + size + '" data-pose="' + esc(pose) + '"' + (bust ? ' data-bust="1"' : '') + ' data-keep="frog:' + esc(key) + '"' + (line ? ' data-line="' + esc(line) + '"' : '') + '>'
       + (ST.Frog ? ST.Frog.still(pose, size, bust ? { bust: true } : null) : '') + '</div>';
-    return '<div class="arrive-roger' + (cls ? ' ' + cls : '') + '">' + (line ? '<div class="arrive-said" data-keep="said:' + esc(key) + '">' + esc(line) + '</div>' : '') + slot + '</div>';
+    // A tap on Roger here: he tips his hat (app.js, act hi).
+    return '<div class="arrive-roger' + (cls ? ' ' + cls : '') + '">' + (line ? '<div class="arrive-said" data-keep="said:' + esc(key) + '">' + esc(line) + '</div>' : '')
+      + '<button type="button" class="rhi" data-act="hi" data-arg="' + esc(key) + '" aria-label="Roger">' + slot + '</button></div>';
   };
   UI.rogerSay = rogerSay;
 
@@ -211,7 +213,9 @@
     const count = st.mode === 'top' ? '<span>The twelve who matter most</span><span>Person <b class="num">' + (idx + 1) + '</b> of ' + N + '</span>'
       : '<span>Home <b class="num">' + homeN + '</b> of ' + homes + '</span><span>Person <b class="num">' + (idx + 1) + '</b> of ' + N + '</span>';
     const recent = cards.slice(Math.max(0, idx - 12), idx).map((x) => x.id).reverse();
-    const line = W.deckSay(p, idx, st.met, { cards: cards, mode: st.mode, cheered: st.pr.cheered || 0, recent: recent });
+    // What app.js has Roger say on this card (a follow, a goal reached) comes before his own line.
+    const over = V.deckSay && V.deckSay.k === idx && V.deckSay.mode === st.mode ? V.deckSay : null;
+    const line = over || W.deckSay(p, idx, st.met, { cards: cards, mode: st.mode, cheered: st.pr.cheered || 0, recent: recent });
     let stack = '';
     for (let d = 2; d >= 0; d--) if (idx + d < N) stack += UI.deckCard(A, cards[idx + d].id, { k: idx + d, d: d, quote: quotes[cards[idx + d].id] || '' });
     const said = line ? line.text : '';
@@ -226,7 +230,7 @@
       + '<div class="dhh"><span class="h">' + esc(h ? W.hhName(h) : 'No fixed home') + (h && W.hhStreet(h) ? ', ' + esc(W.hhStreet(h)) : '') + (c.n > 1 ? ' <span>· ' + (c.i + 1) + ' of ' + c.n + ' here</span>' : '') + '</span></div>'
       + '<div class="stack">' + stack + '</div>'
       + strip
-      + '<div class="dctrl">' + btn('deck', 'prev', 'round', icon('arrowL'), 'Back one person').replace('<button', idx === 0 ? '<button disabled' : '<button')
+      + '<div class="dctrl">' + btn('deck', 'prev', 'round', icon('arrowL'), 'Back one person').replace('<button', idx === 0 ? '<button aria-disabled="true"' : '<button')
       + btn('deck', 'follow', 'btn ' + (fol ? 'following' : 'primary') + ' dfollow', icon('heart', fol ? 'heart-fill' : '') + '<span>' + (fol ? 'Following' : 'Follow') + '</span>')
       + btn('deck', 'next', 'round', icon('arrowR'), 'Next person') + '</div></section>';
   };
@@ -235,12 +239,14 @@
   UI.deckEnd = (A, st) => {
     st = st || UI.deckState(A); const T = ST.T, fl = (T.follow || []).map(P).filter((p) => p && ST.here(p)), top = st.mode === 'top';
     const faces = fl.length ? '<div class="faces">' + fl.slice(0, 12).map((p) => btn('person', p.id, 'fbtn', face(p, 48), ST.full(p))).join('') + (fl.length > 12 ? '<span class="more num">+' + (fl.length - 12) + '</span>' : '') + '</div>' : '';
-    const line = top ? 'Those are the twelve. The rest of the town is waiting.' : 'That’s everyone. Now you know the whole town.';
+    // Skipped to the end (Jump to the end): nobody is called met who wasn't.
+    const skip = !!(A.V.deck && A.V.deck.skip);
+    const line = top ? 'Those are the twelve. The rest of the town is waiting.' : skip ? 'Skipped to the end. Everyone you haven’t met is still here.' : 'That’s everyone. Now you know the whole town.';
     const past = UI.pastDoors ? UI.pastDoors(A) : '';
     return '<section class="dend' + (top ? ' top' : '') + '">'
       + '<div class="head"><div class="htext"><div class="eye">Meet the town</div></div></div>'
       + rogerSay(A, 'deckend', 150, 'cheer', line, 'centre')
-      + '<h1 class="t-h1">' + (top ? 'The twelve who matter most' : 'Everyone met') + '</h1>'
+      + '<h1 class="t-h1">' + (top ? 'The twelve who matter most' : skip ? 'The end of the deck' : 'Everyone met') + '</h1>'
       + '<p class="lead"><b class="num gold">' + st.N + '</b> people. ' + (fl.length ? 'You follow ' + numw(fl.length) + '. Their news comes first on Today.' : 'You don’t follow anyone yet, and that is fine.') + '</p>'
       + faces
       + '<div class="actions">' + (top ? btn('meet', 'all', 'btn primary block', 'Meet everyone, home by home') + btn('wheel', 'town', 'btn ghost block', 'Go to Today') : btn('wheel', 'town', 'btn primary block', 'Go to Today')) + '</div>'
@@ -253,7 +259,7 @@
     const st = UI.deckState(A), all = st.mode === 'top' ? W.deckOrder(A.now()) : st.order, pr = st.pr, metAll = Math.max(pr.met || 0, st.mode === 'top' ? 0 : st.met);
     const cur = st.mode === 'top' ? -1 : (st.cards[st.idx] || {}).home;
     const rows = all.starts.map((s, i) => {
-      const h = s.h >= 0 ? ST.T.H[s.h] : null, done = (pr.metH && pr.metH[i]) || metAll >= s.at + s.ids.length, street = W.hhStreet(h);
+      const h = s.h >= 0 ? ST.T.H[s.h] : null, done = pr.metH ? !!pr.metH[s.h] : metAll >= s.at + s.ids.length, street = W.hhStreet(h);
       return '<button type="button" class="row jrow' + (i === cur ? ' on' : '') + '" data-act="deckjump" data-arg="' + i + '">' + LOOK.faceStack(s.ids, 36, 3)
         + '<span class="body"><span class="name">' + esc(h ? W.hhName(h) : 'No fixed home') + '</span><span class="meta">' + esc(street || 'No street') + ' · ' + (s.ids.length === 1 ? 'one person' : s.ids.length + ' people') + '</span></span>'
         + '<span class="end">' + (done ? '<span class="tick" aria-label="Everyone met">' + icon('check', 'sm') + '</span>' : '<span class="card-n">Card <b class="num">' + (s.at + 1) + '</b></span>') + '</span></button>';

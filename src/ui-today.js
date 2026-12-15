@@ -138,6 +138,13 @@
     return a ? btn(a[0], a[1], 'row cal', inner + '<span class="end">' + icon('chev', 'sm') + '</span>') : '<div class="row cal">' + inner + '</div>';
   };
 
+  // ---------- Meet the town, the quiet way (E4): "315 to go · Carry on", on Today and at the top of People ----------
+  UI.meetRow = (A) => {
+    const m = W.meetState(A); if (!m.row) return '';
+    return '<div class="list boxed meetrow">' + LOOK.row({ act: 'meet', arg: 'all', icon: 'people', iconCls: 'gold', title: 'Meet the town',
+      sub: '<span class="num">' + m.left + '</span> to go' + (m.met ? ' · Carry on' : '') }) + '</div>';
+  };
+
   // ---------- Today ----------
   const greeting = (h) => (h < 5 ? 'Late night' : h < 12 ? 'Good morning' : h < 17 ? 'Good afternoon' : h < 21 ? 'Good evening' : 'Late evening');
   UI.town = (A) => {
@@ -170,7 +177,7 @@
       return btn('person', p.id, 'pc-mini card', face(p, 48) + '<span class="nm">' + esc(ST.full(p)) + '</span>' + (m ? '<span class="md"><i style="--mood:' + LOOK.moodColor(m) + '"></i>' + esc(m.word) + '</span>' : '') + '<span class="mt">' + esc(line) + '</span>');
     }).join('') + btn('wheel', 'people', 'pc-mini add', '<span class="ico">' + icon('people') + '</span><span class="t-small">Find more people to follow</span>') + '</div>'
       : '<p class="hint">Follow anyone from their page and they live here, with what they are up to.</p>';
-    h += UI.storiesCard(A) + UI.pinCard(A);
+    h += UI.storiesCard(A) + UI.pinCard(A) + UI.meetRow(A);
     if (c.dow === 0 && (T.follow || []).length) h += '<div class="list boxed">' + LOOK.row({ act: 'go', arg: 'recap', icon: 'star', iconCls: 'gold', title: 'Your Sunday recap is ready', sub: 'The week for your ' + T.follow.length + (T.follow.length === 1 ? ' person' : ' people') + '.' }) + '</div>';
     // right now around town: the almanac, then who is up to something, then today in numbers
     const today = T.E.filter((e) => e.d === now.day && ST.visible(e, now) && !W.hushed(e)).length;

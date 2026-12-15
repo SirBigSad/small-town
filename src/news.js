@@ -4,18 +4,17 @@
 (function (ST) {
   'use strict';
   ST.NEWS = {
-    id: 'emerald1',
-    title: 'A new look: Emerald night',
+    id: 'emerald2',
+    title: 'Arriving, and Meet the town',
     items: [
-      'A new dark green look. The round button in the corner is gone: five tabs along the bottom, Today, People, Map, News and Town.',
-      'Meet Roger, a small frog in a hat. He sits on Today and tells you real news from your town. Tap him for another line.',
-      'The clock on Today says Live, Fast or Paused. Tap it for the Time sheet: speed, pause, or skip a day or a week.',
-      'Catch up now opens from Today, and settles back on Today when you are done.',
-      'Settings, records, notes and your other towns are on the Town tab.',
-      'Tips sit on the page and never block it. Tap Got it to hide one. To see it again, tap the help button by the title.',
-      'Taps now buzz the phone gently. Turn it off in Settings, along with Roger and moving parts.',
-      'Search finds whole names properly, and finds married women by their old family name too.',
-      'Not yet tried on a real phone: the buzzes and how the new look sits on a phone screen. If something looks wrong, say so.'
+      'A new start screen under a night sky. Roger says hello and helps you name your town.',
+      'Watch the town build itself while its sixty years are written: the year rolls on, roofs go up and windows light.',
+      'Meet the town: swipe through everyone, one card at a time, home by home. Or start with the 12 who matter most.',
+      'Swipe up, or tap Follow, to follow someone. A secret hides under gray bars until you tap it.',
+      'Roger points out who is family to who, and cheers when you have met 25, 50 and 100 people.',
+      'Jump to any home, or stop and carry on later. A “Meet the town” row on Today and People keeps your place.',
+      'Already have a town? That row is there for you too.',
+      'Not yet tried on a real phone: the buzzes, the swiping and how the cards fit a phone screen. If something feels wrong, say so.'
     ]
   };
   // The same list as plain text, for the Releases page.

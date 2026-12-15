@@ -180,13 +180,28 @@
     use(A); const V = A.V || {};
     if (A.S.paused) return { k: 'pause' };
     if (V.away && !V.awayRead) return { k: 'catch' };
+    if (W.meetState(A).nag) return { k: 'meet' };
     const e = W.heroPicks(A, 1)[0]; return e ? { k: 'hero', e: e } : { k: 'quiet' };
+  };
+  // Meet the town on Today and People (E4). Progress lives in the settings, one entry per town (S.decks).
+  // nag: a town founded here whose deck was barely started (under 25 met, not put aside): Roger asks on Today.
+  // row: everyone else with people still to meet, including towns from before the deck existed, gets a quiet row.
+  W.meetState = (A) => {
+    const pr = ((A.S && A.S.decks) || {})[A.firstKey ? A.firstKey() : ''] || null;
+    const N = W.deckOrder(A.now()).cards.length, met = pr ? Math.min(N, pr.met || 0) : 0, left = Math.max(0, N - met);
+    const nag = !!pr && !pr.done && met < 25 && left > 0;
+    return { has: !!pr, met: met, N: N, left: left, nag: nag, row: left > 0 && !nag };
   };
   W.rogerLine = (A, n) => {
     use(A); n = n || 0; const now = A.now(), T = ST.T, V = A.V || {};
     if (A.S.paused) return { text: 'Town’s on pause. Tap me to wake it up.', pose: 'sleep', act: 'roger', arg: 'wake', label: 'Wake it up' };
     if (n === 0) {
       const nt = W.nextThing(A);
+      if (nt.k === 'meet') {
+        const m = W.meetState(A);
+        return m.met ? { text: 'You’ve met ' + m.met + ' of them. ' + m.left + ' still to go. Shall we carry on?', pose: 'wave', act: 'meet', arg: 'all', label: 'Carry on' }
+          : { text: m.N + ' people live here, and you haven’t met them yet. I can introduce you.', pose: 'wave', act: 'meet', arg: 'top', label: 'Meet the town' };
+      }
       if (nt.k === 'catch' && ST.UI && ST.UI.awayEvents) {
         const evs = ST.UI.awayEvents(A).filter((e) => !W.hushed(e)), top = evs.find((e) => e.m >= 2);
         const t = firstSentences(W.plainNames(ST.awayStory(evs, V.away, PLAIN)), 2, 170);
@@ -407,7 +422,7 @@
   // o: { cards, mode, cheered, recent (ids met before, nearest first) }. Strong lines always come; the small ones
   // only now and then (chosen by ST.hash), so he does not talk over every card.
   const MILE = { 25: 'Twenty-five people. You are getting the hang of this.', 50: 'Fifty. Nobody on this street is a stranger now.', 100: 'A hundred. You know more of them than the mailman does.' };
-  W.MILESTONES = [25, 50, 100];
+  W.MILESTONES = [25, 50, 100]; W.MILE = MILE;
   W.deckSay = (p, k, met, o) => {
     o = o || {}; const T = ST.T, now = nowOf(), cards = o.cards || [], N = cards.length, f = first(p), age = ST.age(p, now.day);
     if (o.mode === 'top') return { text: k === 0 ? 'I’m Roger. ' + W.whyMatters(p, now) : W.whyMatters(p, now), pose: k === 0 ? 'wave' : (T.council || {}).mayor === p.id ? 'point' : 'talk' };

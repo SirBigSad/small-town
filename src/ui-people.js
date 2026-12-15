@@ -66,6 +66,7 @@
     const hs = homes();
     let h = LOOK.topbar({ eye: T.live.length + ' people in ' + hs.length + ' homes', title: 'People', search: true });
     h += UI.tip(A, 'people', 'Everyone in town lives here. Search, or narrow it down with the chips. Tap anyone to see their life.', 'left', UI.chapter('People'));
+    h += UI.meetRow ? UI.meetRow(A) : '';
     h += LOOK.seg('pseg', [['people', 'People'], ['families', 'Families']], seg);
     if (seg === 'families') {
       const fol = T.follow || [], cap = UI.lim(A, 60);

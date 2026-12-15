@@ -25,7 +25,7 @@
   const SPEEDS = [[1, 'Real time', '1×', 'One minute is one minute.'], [60, 'An hour a minute', '1 hr / min', 'A day goes by in 24 minutes.'], [1440, 'A day a minute', '1 day / min', 'A week in seven minutes.'], [10080, 'A week a minute', '1 wk / min', 'A year in under an hour.'], [43200, 'A month a minute', '1 mo / min', 'A year in twelve minutes.']];
   const now = () => { const T = ST.T; return { day: T.day, hour: Math.floor((T.min || 0) / 60), min: Math.floor((T.min || 0) % 60) }; };
   const A = ST.APP = { S: S, V: V, SPEEDS: SPEEDS, BUILD: '__BUILD__', now: now };
-  const FX = ST.FX; FX.init(A);
+  const FX = ST.FX, W = ST.W; FX.init(A);
   // Room above the full-size map (style.css, .mapwrap svg), so a place in the top streets can sit below the map's header.
   const MAPTOP = 200;
   // The room above the map for its header: at least MAPTOP, more if the header is taller (bigger text, say).
@@ -388,11 +388,13 @@
     })();
   }
   // The town is ready: on the day you arrive, at the phone's time of day.
-  function arrived(T, d, msg) {
+  // land 'hello': a town founded from the name step or a code ends on the hello card, with Meet the town after it.
+  function arrived(T, d, msg, land) {
     awake(false);
     T.min = d.getHours() * 60 + d.getMinutes();
     V.busy = false; V.hc = null; S.lastReal = Date.now(); S.seen = null; S.paused = false; S.keptId = null; V.away = null; V.awayRead = false; V.brokenSave = false; lastTick = Date.now();
-    ['pq', 'q', 'pf', 'ps', 'mf', 'mz', 'mzBack', 'mapScroll', 'pr', 'range', 'more', 'talk', 'wi', 'scrub', 'plan', 'chart'].forEach((k) => { V[k] = null; }); V.mapReset = 1; S.clk = 0; alm = null; lapseClear();
+    ['pq', 'q', 'pf', 'ps', 'mf', 'mz', 'mzBack', 'mapScroll', 'pr', 'range', 'more', 'talk', 'wi', 'scrub', 'plan', 'chart', 'deck', 'deckSay', 'alertAsk'].forEach((k) => { V[k] = null; }); V.mapReset = 1; S.clk = 0; alm = null; lapseClear();
+    if (land === 'hello') { deckPr(true); saveSettings(); saveTown(); V.stack = []; V.screen = 'hello'; V.arg = null; closeSheet(); draw(true); haptic('confirm'); return; }
     saveSettings(); saveTown(); haptic('heavy'); tab('town'); toast(msg);
   }
   // The town that was kept before founding another is open again from the main save: it needs no place in Kept towns.
@@ -402,23 +404,26 @@
     if (ST.T) { S.keptId = V.keptId = null; saveSettings(); }
   }
   // Found a town. With a seed and a start day, the same town comes out again exactly as it first was.
-  function found(name, seed, realStart, tries) {
+  function found(name, seed, realStart, tries, land) {
     const d = new Date(), start0 = realStart != null ? realStart : ST.realDay(d.getFullYear(), d.getMonth(), d.getDate());
     clearAlerts();
     V.busy = true; V.screen = 'founding'; V.feye = 'Founding ' + name; V.fline = 'The first families are arriving.'; V.fyear = ''; V.fpct = 0; V.stack = []; V.talk = null; V.away = null; closeSheet(); draw(true);
     let T;
     // A founding that goes wrong starts again with new families, instead of stopping for good.
-    const again = (e) => { if (window.console) console.error(e); note(e, 'founding ' + name); ST.coarse = false; if ((tries || 0) < 3) found(name, null, realStart, (tries || 0) + 1); else { awake(false); ST.T = null; V.busy = false; if (loadTown() === 'ok') { syncClock(); S.paused = false; V.screen = 'town'; keptBack(); } else { ST.T = null; V.screen = 'welcome'; } draw(true); toast('The town couldn’t be founded. Please try again.'); } };
+    const again = (e) => { if (window.console) console.error(e); note(e, 'founding ' + name); ST.coarse = false; if ((tries || 0) < 3) found(name, null, realStart, (tries || 0) + 1, land); else { awake(false); ST.T = null; V.busy = false; if (loadTown() === 'ok') { syncClock(); S.paused = false; V.screen = 'town'; keptBack(); } else { ST.T = null; V.screen = 'welcome'; } draw(true); toast('The town couldn’t be founded. Please try again.'); } };
     try { T = ST.newTown(seed != null ? seed : (Date.now() % 2147483647) | 0, start0, name); T.sim = ST.SIM; } catch (e) { again(e); return; }
     const start = T.start;
     ST.coarse = true; const first = T.day, total = start - 1 - first; momentsReset(T); MOM.from = 0;
     awake(true);
+    // While the years go by the year rolls (E44), the town builds itself (E39), and each new decade buzzes once.
+    let lastY = null, lastDec = null;
     (function step() {
       try {
         const t0 = Date.now();
         while (T.day < start - 1 && Date.now() - t0 < 40) ST.stepDay();
-        const y = $('#fyear'), b = $('#fbar'), l = $('#fline');
-        if (y) y.textContent = ST.ymd(T.day).y; if (b) b.style.width = Math.round((T.day - first) / total * 100) + '%';
+        const y = $('#fyear'), b = $('#fbar'), l = $('#fline'), yr = ST.ymd(T.day).y;
+        if (y) FX.roll(y, String(yr)); if (b) b.style.width = Math.round((T.day - first) / total * 100) + '%';
+        if (yr !== lastY) { lastY = yr; FX.skyline(T); const dec = Math.floor(yr / 10); if (lastDec != null && dec !== lastDec) haptic('seg'); lastDec = dec; }
         if (l) momentsShow(T, null);
         if (T.day < start - 1) { setTimeout(step, 0); return; }
         ST.coarse = false; ST.stepDay();
@@ -428,7 +433,10 @@
       if (!V.keepFrom) S.w2wNew = firstKey(T);
       // Rewound from the seed: the kept copy above is the town as founded, and your people are followed again after it.
       const kf = V.keepFrom; V.keepFrom = null; const kept = kf && seed != null ? keepMine(kf, T) : 0;
-      arrived(T, d, (kf && seed != null ? 'Back to the day you arrived in ' : 'Welcome to ') + T.name + '. ' + T.live.length + ' people live here.' + (kept ? ' You still follow ' + kept + (kept === 1 ? ' person.' : ' people.') : ''));
+      const msg = (kf && seed != null ? 'Back to the day you arrived in ' : 'Welcome to ') + T.name + '. ' + T.live.length + ' people live here.' + (kept ? ' You still follow ' + kept + (kept === 1 ? ' person.' : ' people.') : '');
+      // A new town: every window comes on at once, then the hello.
+      if (land === 'hello') { FX.skyline(T, { all: true }); haptic('heavy'); setTimeout(() => { if (ST.T === T) arrived(T, d, msg, land); }, FX.calm() ? 200 : 900); }
+      else arrived(T, d, msg);
     })();
   }
   // Rewind from the kept copy of the day you arrived: exactly the same town, whatever has changed in the app since.
@@ -559,7 +567,7 @@
     const T = ST.T;
     clearAlerts(); lapseClear(); stash(); awake(false);
     if (T.min == null) T.min = 720;
-    ['pq', 'q', 'pf', 'ps', 'mf', 'mz', 'mzBack', 'mapScroll', 'pr', 'range', 'more', 'talk', 'wi', 'scrub', 'plan', 'chart', 'oldName', 'keptId', 'inFile'].forEach((k) => { V[k] = null; });
+    ['pq', 'q', 'pf', 'ps', 'mf', 'mz', 'mzBack', 'mapScroll', 'pr', 'range', 'more', 'talk', 'wi', 'scrub', 'plan', 'chart', 'oldName', 'keptId', 'inFile', 'deck', 'deckSay', 'alertAsk'].forEach((k) => { V[k] = null; });
     V.mapReset = 1; V.brokenSave = false; V.away = null; V.awayRead = false; V.stack = []; V.hc = null; alm = null; themeKey = ''; S.keptId = null;
     S.lastReal = Date.now(); S.seen = null; lastTick = Date.now(); anchor();
     saveSettings(); saveTown(); firstBack(T); haptic('heavy'); tab('town'); toast(msg);
@@ -839,6 +847,97 @@
   }
   // The whole-town map: a tap on a block zooms in there, with the block ringed.
   function mapTo(i, who) { if (!ST.T.L[i]) return; V.mz = 1; V.mzBack = null; V.mapAt = i; V.mhi = { i: i, who: who }; draw(false); }
+  // ---------- Meet the town: where you are in the deck ----------
+  // Kept per town in the settings (S.decks, by the town's key), four towns at most: { met (furthest card), at and atId
+  // (the card you were on), done (put aside: no more asking on Today), fin (seen to the end), cheered (the last goal
+  // cheered), metH (homes where everyone was met), and topAt, topId, topFin for the short tour of the twelve }.
+  function deckPr(make) {
+    const k = A.firstKey(); if (!k) return {};
+    if (!S.decks || typeof S.decks !== 'object') S.decks = {};
+    if (!S.decks[k] && make) { S.decks[k] = { met: 0, at: 0 }; const ks = Object.keys(S.decks); while (ks.length > 4) delete S.decks[ks.shift()]; }
+    return S.decks[k] || {};
+  }
+  // Open the deck where it was left (found again by who was on the card, as the town changes in between).
+  function meet(mode) {
+    if (!ST.T || V.busy) return;
+    mode = mode === 'top' ? 'top' : 'all';
+    const pr = deckPr(true);
+    V.deck = { mode: mode, idx: 0 }; V.deckSay = null; V.open = {};
+    const st = UI.deckState(A), at = mode === 'top' ? pr.topAt : pr.at, atId = mode === 'top' ? pr.topId : pr.atId, fin = mode === 'top' ? pr.topFin : pr.fin;
+    let idx = 0;
+    if (at != null && !fin) { const j = atId != null ? st.cards.findIndex((c) => c.id === atId) : -1; idx = j >= 0 ? j : Math.max(0, Math.min(st.N - 1, at)); }
+    if (fin) { if (mode === 'top') pr.topFin = 0; else pr.fin = 0; }
+    V.deck = { mode: mode, idx: idx, order: st.order };
+    deckMark();
+    keepGuide(); V.stack = []; V.arg = null; V.tipShown = null; closeSheet(); FX.page('push', screenEl); V.screen = 'deck'; draw(true);
+  }
+  // Note the card now on top. Answers the goal on the bar (25, 50, 100) reached just now, if any.
+  function deckMark() {
+    const st = UI.deckState(A), c = st.cards[st.idx]; if (!c) return 0;
+    const pr = deckPr(true); let goal = 0;
+    if (st.mode === 'top') { pr.topAt = st.idx; pr.topId = c.id; }
+    else {
+      pr.at = st.idx; pr.atId = c.id; pr.met = Math.max(pr.met || 0, st.idx + 1);
+      if (c.i === c.n - 1) { pr.metH = pr.metH || {}; pr.metH[c.h] = 1; }
+      W.MILESTONES.forEach((m) => { if (pr.met >= m && m > (pr.cheered || 0) && m < st.N) goal = m; });
+      if (goal) pr.cheered = goal;
+    }
+    saveSettings(); return goal;
+  }
+  // One card on (1) or back (-1). The deck is drawn again at once; fx.js moves the cards. Answers whether it moved.
+  A.deckStep = (delta) => {
+    if (V.screen !== 'deck' || !V.deck || V.deck.end || !ST.T) return false;
+    const st = UI.deckState(A), to = st.idx + delta;
+    if (to < 0) return false;
+    if (to >= st.N) { deckEnd(st, true); return true; }
+    if (!V.deckSay || V.deckSay.k !== to) V.deckSay = null;
+    V.deck = { mode: st.mode, idx: to, order: st.order };
+    const goal = deckMark();
+    if (goal) V.deckSay = { k: to, mode: st.mode, text: W.MILE[goal], pose: 'cheer', milestone: goal };
+    draw(false);
+    if (goal) FX.deckCheer();
+    return true;
+  };
+  // The end card. Seen to the end, it is marked so; the alerts offer, held back during the deck, comes now.
+  function deckEnd(st, real) {
+    const pr = deckPr(true);
+    if (real) { if (st.mode === 'top') pr.topFin = 1; else { pr.fin = 1; pr.done = 1; } }
+    V.deck = { mode: st.mode, end: true, skip: !real, order: st.order }; V.deckSay = null; saveSettings();
+    draw(true); haptic('confirm'); FX.hats();
+    setTimeout(() => { if (V.screen === 'deck') askAlerts(); }, FX.calm() ? 0 : 1400);
+  }
+  // Follow from the deck: Roger says it instead of a toast, and the alerts offer waits for the end of the deck.
+  // quiet: a swipe up, which moves on to the next card straight after, so Roger says it there.
+  function deckFollow(quiet, id) {
+    const st = UI.deckState(A), c = st.cards[st.idx]; if (!c && id == null) return;
+    const T = ST.T, p = ST.P(id != null ? id : c.id); if (!p) return;
+    const i = T.follow.indexOf(p.id); if (i >= 0 && quiet) return;
+    if (i >= 0) { T.follow.splice(i, 1); haptic('tick'); if (V.deckSay && V.deckSay.k === st.idx && !V.deckSay.milestone) V.deckSay = null; }
+    else {
+      T.follow.unshift(p.id); haptic('confirm');
+      const f = W.first(p), firstOne = !S.firstFollow;
+      if (firstOne) { S.firstFollow = true; FX.hats(); }
+      V.deckSay = { k: st.idx + (quiet ? 1 : 0), mode: st.mode, pose: 'cheer', text: firstOne ? 'Following ' + f + '. ' + (p.sex === 'f' ? 'Her' : 'His') + ' news will come first on Today.' : f + ' is on your Today now.' };
+      V.hasNew = true; tabEl.dataset.key = '';
+      if (S.alerts == null && window.Native && Native.schedule) V.alertAsk = 1;
+    }
+    if (W.cache) W.cache.clear();
+    unsaved = true; saveSettings();
+    if (quiet) return;
+    draw(false, true); FX.deckFollowed(i < 0);
+  }
+  A.deckFollow = (quiet) => deckFollow(!!quiet);
+  // "Want alerts?" after a first follow.
+  function alertsOffer(name) {
+    openSheet('<h2>Want alerts?</h2><p class="ctext">Get a notification when something big happens to ' + esc(name) + ' or anyone else you follow, even with the app closed.</p><button type="button" class="wide solid" data-act="alertson">Turn on alerts</button><button type="button" class="wide" data-act="alertsoff">Not now</button>');
+  }
+  function askAlerts() {
+    const ask = V.alertAsk; V.alertAsk = 0;
+    const f = ST.T && (ST.T.follow || [])[0] != null ? ST.P(ST.T.follow[0]) : null;
+    if (!ask || !f || S.alerts != null || !(window.Native && Native.schedule)) return false;
+    alertsOffer(f.fn); return true;
+  }
+
   // ---------- taps ----------
   const ACT = {
     // The tab bar (and every older way of saying "open a main screen"). Catch up opens as a page over Today.
@@ -937,6 +1036,7 @@
     tab: (a) => { V.tab = a; draw(false); screenEl.scrollTop = Math.min(screenEl.scrollTop, 150); },
     // Follow: a buzz to say it worked, the face flies to the Today tab, and the very first time, hats and a word from Roger.
     follow: (a, el) => {
+      if (V.screen === 'deck') { deckFollow(false, +a); return; }
       const T = ST.T, i = T.follow.indexOf(+a), p = ST.P(+a); if (!p) return;
       if (i >= 0) { T.follow.splice(i, 1); haptic('tick'); }
       else {
@@ -948,7 +1048,7 @@
       }
       if (ST.W && ST.W.cache) ST.W.cache.clear();
       unsaved = true; draw(false);
-      if (i < 0 && S.alerts == null && window.Native && Native.schedule) openSheet('<h2>Want alerts?</h2><p class="ctext">Get a notification when something big happens to ' + esc(ST.P(+a).fn) + ' or anyone else you follow, even with the app closed.</p><button type="button" class="wide solid" data-act="alertson">Turn on alerts</button><button type="button" class="wide" data-act="alertsoff">Not now</button>'); },
+      if (i < 0 && S.alerts == null && window.Native && Native.schedule) alertsOffer(ST.P(+a).fn); },
     // The clock pill: the Time sheet (pause, speeds, skip ahead, time-lapse, what if, the weather).
     speed: () => openSheet(UI.timeSheet(A)),
     setspeed: (a) => { S.speed = +a; S.paused = false; anchor(); saveSettings(); closeSheet(); draw(false); },
@@ -976,9 +1076,39 @@
     newtown: () => openSheet('<h2>Start a new town?</h2><p class="ctext">' + esc(ST.T.name) + ' and everyone in it will be gone for good. This can’t be undone.</p><button type="button" class="wide danger" data-act="newtown2">Yes, start over</button><button type="button" class="wide" data-act="closesheet">Keep ' + esc(ST.T.name) + '</button>'),
     newtown2: (sure) => { closeSheet(); if (ST.T && sure !== true) { guarded('Before a different town', () => ACT.newtown2(true)); return; } if (ST.T) { saveTown(); V.oldName = ST.T.name; V.keptId = null; S.keptId = null; } S.clk = null; clearAlerts(); widgetClear(); lapseClear(); ST.T = null; V.stack = []; V.screen = 'welcome'; V.away = null; V.awayRead = false; themeKey = ''; draw(true); },
     keepold: () => { if (loadTown() !== 'ok') { V.oldName = null; draw(true); return; } syncClock(); V.oldName = null; if (V.keptId) unkeep(V.keptId); V.keptId = null; S.keptId = null; saveSettings(); V.screen = 'town'; themeKey = ''; catchUp(() => draw(true)); },
-    // The start screen's two steps (stage 2A gives the bare step change; 2B adds Roger's lines and buzzes).
-    startnew: (a) => { V.wstep = a === 'start' ? null : 'name'; draw(true); },
-    found: () => { const v = ($('#tname').value || '').trim() || 'Harlow Creek'; V.oldName = null; V.wstep = null; found(v); },
+    // The start screen's two steps. Found: Roger says the name back (E7), then sixty years are written.
+    startnew: (a) => { V.wstep = a === 'start' ? null : 'name'; V.naming = false; draw(true); },
+    found: () => {
+      if (V.naming) return;
+      const inp = $('#tname'), v = ((inp && inp.value) || '').trim(), said = $('#screen .arrive-said');
+      if (!v) { haptic('reject'); if (said) said.textContent = 'Every town needs a name. Type one in.'; else toast('Give the town a name first.'); if (inp) inp.focus(); return; }
+      V.oldName = null; V.naming = true; haptic('click'); if (inp) inp.blur();
+      if (said) said.textContent = v + '. Good name.'; FX.react('welcome', 'cheer');
+      setTimeout(() => { V.naming = false; if (V.screen !== 'welcome' || V.wstep !== 'name' || ST.T) return; V.wstep = null; found(v, null, null, 0, 'hello'); }, FX.calm() ? 0 : 900);
+    },
+    namego: (a, el) => ACT.found(a, el),
+    // A tap on Roger on the arrival screens: he tips his hat.
+    hi: (a) => { FX.react(a || 'welcome', 'hattip'); haptic('tick'); },
+    // ---- Meet the town (the deck)
+    meet: (a) => meet(a),
+    meetskip: () => { if (!ST.T) return; deckPr(true); saveSettings(); tab('town'); },
+    deck: (a) => {
+      if (V.screen !== 'deck' || !ST.T) return;
+      if (a === 'next') FX.deckNext({ dir: 1 });
+      else if (a === 'prev') FX.deckPrev();
+      else if (a === 'follow') deckFollow(false);
+      else if (a === 'done') { const st = UI.deckState(A); if (st.mode === 'all') deckPr(true).done = 1; saveSettings(); tab('town'); if (!askAlerts()) toast('Carry on meeting them any time, from Today or People.', 'wave'); }
+      else if (a === 'end') { closeSheet(); const st = UI.deckState(A); if (st.mode === 'all') deckPr(true).done = 1; deckEnd(st, false); }
+    },
+    deckjump: (a) => {
+      closeSheet(); if (V.screen !== 'deck' || !V.deck) return;
+      let st = UI.deckState(A); if (st.mode === 'top') { V.deck = { mode: 'all' }; st = UI.deckState(A); }
+      const s = st.order.starts[+a]; if (!s) return;
+      V.deck = { mode: 'all', idx: s.at, order: st.order }; V.deckSay = null; V.open = {};
+      deckMark(); draw(false); FX.deckJumped(); haptic('tick');
+    },
+    jumpsheet: () => { if (V.screen !== 'deck') return; openSheet(UI.jumpSheet(A)); haptic('click'); const r = $('#sheet .jrow.on'); if (r) setTimeout(() => r.scrollIntoView({ block: 'center' }), 30); },
+    unlock: (a) => { if (!a) return; V.open = Object.assign({}, V.open); V.open[a] = 1; haptic('click'); draw(false, true); FX.react('deck', 'giggle'); },
     closesheet: () => closeSheet(),
     // ---- Your towns: restore points, kept towns, files and codes
     ptgo: (a) => { const e = kIndex().pts.find((x) => x.id === a); if (!e) return; openSheet('<h2>Go back to ' + UI.keptAs(e) + '?</h2><p class="ctext">' + esc(e.why || 'Kept') + '. ' + (ST.T ? 'The town you have now is kept as a restore point too, so you can change your mind.' : '') + '</p><button type="button" class="wide solid" data-act="ptgo2" data-arg="' + esc(a) + '">Go back</button><button type="button" class="wide" data-act="closesheet">Not now</button>'); },
@@ -1001,7 +1131,7 @@
       // short it opens from there, and the kept copy is let go again (at start, or below in found()).
       const id = ST.T ? keepTown() : null; if (ST.T && !id) return;
       if (id) { S.keptId = id; saveSettings(); }
-      V.keptId = null; V.oldName = null; found(name, r.seed, r.start); },
+      V.keptId = null; V.oldName = null; found(name, r.seed, r.start, 0, 'hello'); },
     // ---- a bug report, the health check, and what's new
     bugshare: () => { closeSheet(); shareText(A.report(), 'Sharing isn’t available here.'); },
     errgo: () => { closeSheet(); S.paused = false; anchor(); saveSettings(); draw(false); toast('Time is running again.'); },
@@ -1046,7 +1176,11 @@
     else if (e.target.id === 'sq') { V.q = e.target.value; V.more = null; clearTimeout(searchWait); searchWait = setTimeout(() => { const l = $('#sres'); if (l) l.innerHTML = UI.searchResults(A); }, 250); }
   });
   document.addEventListener('keydown', (e) => {
-    if (e.key === 'Enter' && e.target.tagName === 'INPUT') e.target.blur();
+    // In the deck, with a keyboard: arrows for back and next, up to follow.
+    if (V.screen === 'deck' && V.deck && !V.deck.end && sheetEl.hidden && !V.busy && !/^(INPUT|TEXTAREA)$/.test(e.target.tagName) && /^Arrow(Left|Right|Up)$/.test(e.key)) {
+      e.preventDefault(); ACT.deck(e.key === 'ArrowLeft' ? 'prev' : e.key === 'ArrowRight' ? 'next' : 'follow'); return;
+    }
+    if (e.key === 'Enter' && e.target.tagName === 'INPUT') { if (e.target.id === 'tname' && V.screen === 'welcome') ACT.found(); e.target.blur(); }
     // Rows that act as buttons (so the names in them can be buttons too) answer Enter and Space like a button.
     else if ((e.key === 'Enter' || e.key === ' ') && e.target.matches && e.target.matches('div[role="button"][data-act]')) { e.preventDefault(); e.target.click(); }
   });
