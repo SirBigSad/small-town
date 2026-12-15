@@ -35,8 +35,22 @@ try:
                     pg.screenshot(path=f'{out}/{n[0]:02d}-{name}-long.png'); pg.set_viewport_size({'width': W, 'height': H})
         def act(a, b=None): pg.evaluate(ACT, [a, b]); pg.wait_for_timeout(120)
         shot('welcome')
+        pg.click('[data-act="startnew"]'); pg.wait_for_timeout(300); shot('welcome-name')
         pg.click('[data-act="found"]'); pg.wait_for_timeout(1500); shot('founding')
         pg.wait_for_function("window.ST && ST.APP && ST.APP.V.screen === 'town'", timeout=120000)
+        # Stage 2: the hello and Meet the town (drawn straight onto the screen until 2B wires the buttons)
+        def screen_as(name, setup):
+            pg.evaluate("([n, js]) => { const A = ST.APP; (new Function('A', js))(A); A.V.screen = n; document.querySelector('#tabbar').style.display = 'none'; document.querySelector('#toast').hidden = true; document.querySelector('#screen').className = 'scroll s-' + n; document.querySelector('#screen').innerHTML = ST.UI.withHelp(A, ST.UI[n](A)); }", [name, setup])
+        screen_as('hello', ''); shot('hello')
+        screen_as('deck', "A.V.deck = { mode: 'top', idx: 0 };"); shot('deck-top')
+        screen_as('deck', "A.V.deck = { mode: 'all', idx: 0 };"); shot('deck-first')
+        screen_as('deck', "A.V.deck = { mode: 'all', idx: 26 }; A.S.decks = A.S.decks || {}; A.S.decks[A.firstKey()] = { met: 30, at: 26 };"); shot('deck-later')
+        screen_as('deck', "const W = ST.W, now = A.now(), cs = W.deckOrder(now).cards, sl = W.secretList(now); const k = cs.findIndex((c) => sl.some((s) => s.id === c.id)); A.V.deck = { mode: 'all', idx: Math.max(0, k) }; window.__sec = k;"); shot('deck-secret')
+        screen_as('deck', "const W = ST.W, now = A.now(), cs = W.deckOrder(now).cards, sl = W.secretList(now), s = sl.filter((x) => x.id === cs[A.V.deck.idx].id).sort((a, b) => b.w - a.w)[0]; A.V.open = {}; if (s) A.V.open[s.key] = 1;"); shot('deck-unlocked')
+        screen_as('deck', "A.V.deck = { mode: 'all', end: true };"); shot('deck-end')
+        screen_as('deck', "A.V.deck = { mode: 'all', idx: 26 }; A.V.open = {};")
+        pg.evaluate("() => { const b = document.createElement('div'); b.id = 'jumpshot'; b.className = 'card'; b.style.cssText = 'position:fixed;inset:80px 0 0;z-index:90;overflow:auto;background:#08130e;padding:20px'; b.innerHTML = ST.UI.jumpSheet(ST.APP); document.body.appendChild(b); }"); shot('deck-jump')
+        pg.evaluate("() => { const b = document.querySelector('#jumpshot'); if (b) b.remove(); const A = ST.APP; A.V.deck = null; A.V.screen = 'people'; document.querySelector('#tabbar').style.display = ''; }"); act('wheel', 'town')
         t0 = time.time(); shot('town', True)
         # real taps, the way a thumb does it: every tab, Catch up from Today, a person from the list, and back
         for k in ['people', 'map', 'paper', 'more', 'town']:

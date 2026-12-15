@@ -18,6 +18,7 @@ const A = { S: S, V: V, now: now, BUILD: 'test', SPEEDS: [[1, 'Real time', '1×'
 ST.Faces.seed(T.seed);
 const SEEN = [];
 const BAD = /undefined|NaN|\[object|null(?![-\w])/;
+const LOOK_esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 function draw(name, fn, setup) {
   if (setup) setup();
   let html;
@@ -591,6 +592,77 @@ ST.GUIDE.forEach((c, i) => draw('guide ' + c[0], () => UI.guide(A), () => { V.ar
   T.L.forEach((l) => { V.screen = 'place'; V.arg = l.i; if (UI.helpFor(A) == null) { fails++; console.log('FAIL the ? on ' + l.n + ' has no chapter'); } });
   V.screen = null; V.arg = null; V.tab = null;
   if (ST.pack() !== before1) { fails++; console.log('FAIL the stage 1C checks changed the town'); }
+}
+// Stage 2A: arriving (start, name, the past being written, the hello) and Meet the town. None of it may change the town.
+{
+  const before2 = ST.pack(), W = ST.W, n0 = now(), has = (name, html, x) => { if (String(html).indexOf(x) < 0) { fails++; console.log('FAIL ' + name + ' is missing ' + x); } };
+  W.use(A); W.cache.clear(); V.screen = null;
+  ['start', 'name'].forEach((st) => draw('welcome ' + st, () => UI.welcome(A), () => { V.wstep = st; }));
+  V.wstep = 'name'; has('the name step', UI.welcome(A), 'id="tname"'); has('the name step', UI.welcome(A), 'data-act="found"'); V.wstep = null;
+  has('the start step', UI.welcome(A), 'data-act="startnew"'); has('the start step', UI.welcome(A), 'data-act="fileopen"');
+  V.brokenSave = true; has('the start step with a broken save', UI.welcome(A), 'couldn’t be opened'); V.brokenSave = false;
+  [{ feye: 'Founding Test', fyear: 1966, fpct: 0 }, { feye: 'Catching up with ' + T.name, fyear: 2027, fpct: 40 }, { feye: 'Skipping ahead a week', fyear: 2027, fpct: 70 }].forEach((f) => draw('writing ' + f.feye, () => UI.founding(Object.assign({}, A, { V: Object.assign({}, V, f) }))));
+  has('the writing screen', UI.founding(A), 'id="fyear"'); has('the writing screen', UI.founding(A), 'id="fbar"'); has('the writing screen', UI.founding(A), 'id="fline"');
+  draw('hello', () => UI.hello(A)); has('the hello', UI.hello(A), 'people live here'); has('the hello', UI.hello(A), 'data-act="meet" data-arg="top"');
+  // The skyline grows with the town: more homes, more roofs; every window lit at the end.
+  { const wins = (h) => (h.match(/class="win"/g) || []).length, houses = (h) => (h.match(/class="house"/g) || []).length;
+    const a = UI.skyline(T, { id: 'a', empty: true }), b = UI.skyline(T, { id: 'b' }), c = UI.skyline(T, { id: 'c', all: true });
+    if (!(houses(a) < houses(b)) || !(wins(b) <= wins(c)) || /class="win off"/.test(c)) { fails++; console.log('FAIL the skyline does not grow: ' + houses(a) + ' / ' + houses(b) + ' houses, ' + wins(b) + ' / ' + wins(c) + ' windows'); }
+    if (UI.skyline(T, { id: 'b' }) !== b) { fails++; console.log('FAIL the skyline is not the same twice'); }
+    [1, 2, 3, 4, 5].forEach((y) => draw('skyline ' + y, () => UI.skyline(T, { id: 'y' + y, houses: y * 6, lit: y / 5 }))); }
+  draw('night sky', () => UI.sky() + '<p>sky</p>');
+  // The deck covers every living person exactly once; the twelve who matter are twelve different living people, the mayor first.
+  const ord = W.deckOrder(n0), ids = ord.cards.map((c) => c.id);
+  if (ids.length !== T.live.length || ids.some((id, i) => ids.indexOf(id) !== i) || T.live.some((id) => ids.indexOf(id) < 0)) { fails++; console.log('FAIL the deck has ' + ids.length + ' cards for ' + T.live.length + ' people, or someone twice'); }
+  if (ord.starts.some((s, i) => ord.cards[s.at].home !== i || s.ids.some((id, j) => ord.cards[s.at + j].id !== id))) { fails++; console.log('FAIL the deck\'s homes and cards do not line up'); }
+  const wm = W.whoMatters(n0, 12);
+  if (wm.length !== 12 || wm.some((id, i) => wm.indexOf(id) !== i || !ST.here(P(id)) || T.live.indexOf(id) < 0)) { fails++; console.log('FAIL the twelve who matter: ' + wm.length + ' people'); }
+  if (T.council.mayor >= 0 && wm[0] !== T.council.mayor) { fails++; console.log('FAIL the mayor is not first of the twelve'); }
+  wm.forEach((id) => { const t = W.whyMatters(P(id), n0); if (!t || BAD.test(t)) { fails++; console.log('FAIL why ' + ST.full(P(id)) + ' matters: ' + t); } });
+  // Every card, for every living person: no broken words, a face, and no secret words until it is unlocked.
+  const sl = W.secretList(n0), quotes = W.deckQuotes(ord.cards);
+  let opened = 0;
+  ord.cards.forEach((c, k) => {
+    const html = UI.deckCard(A, c.id, { k: k, quote: quotes[c.id] || '' }), text = html.replace(/<[^>]*>/g, ' ');
+    drawn++; SEEN.push(['card ' + c.id, text]);
+    if (BAD.test(text)) { fails++; console.log('FAIL the card for ' + ST.full(P(c.id)) + ' shows: ' + text.match(new RegExp('.{0,50}' + BAD.source + '.{0,30}'))[0].trim()); }
+    if (html.indexOf('data-face="' + c.id + '"') < 0 || html.indexOf('<svg') < 0) { fails++; console.log('FAIL the card for ' + ST.full(P(c.id)) + ' has no face'); }
+    const mine = sl.filter((x) => x.id === c.id);
+    mine.forEach((x) => { if (html.indexOf(LOOK_esc(x.text)) >= 0) { fails++; console.log('FAIL the card for ' + ST.full(P(c.id)) + ' shows a secret before it is unlocked'); } });
+    const fp = W.famParts(P(c.id)); if (!fp.text || BAD.test(fp.text)) { fails++; console.log('FAIL family line ' + fp.text); }
+    const say = W.deckSay(P(c.id), k, k + 1, { cards: ord.cards, mode: 'all', cheered: 0 }); if (say && (!say.text || BAD.test(say.text) || !say.pose)) { fails++; console.log('FAIL Roger in the deck says: ' + JSON.stringify(say)); }
+    if (mine.length && opened < 8) {
+      opened++; const top = mine.sort((a, b) => b.w - a.w)[0]; V.open = {}; V.open[top.key] = 1;
+      const open = UI.deckCard(A, c.id, { k: k }); if (open.indexOf(LOOK_esc(top.text)) < 0) { fails++; console.log('FAIL an unlocked secret does not show on ' + ST.full(P(c.id)) + '\'s card'); }
+      V.open = {};
+    }
+  });
+  if (!opened && sl.length) { fails++; console.log('FAIL no card had a secret to unlock'); }
+  // The deck screen in both modes, at the start, the middle, a goal and the end; the Jump sheet; the end card.
+  const keep = S.decks; S.decks = { test: { met: 60, at: 49, cheered: 25 } };
+  [['all', 0], ['all', 24], ['all', 49], ['all', ord.cards.length - 1], ['top', 0], ['top', 11]].forEach((x) => draw('deck ' + x.join(' '), () => UI.deck(A), () => { V.screen = 'deck'; V.deck = { mode: x[0], idx: x[1] }; }));
+  V.deck = { mode: 'all', idx: 3 }; const dk = UI.deck(A);
+  ['data-act="deck" data-arg="next"', 'data-act="deck" data-arg="prev"', 'data-act="deck" data-arg="follow"', 'data-act="deck" data-arg="done"', 'data-act="jumpsheet"', 'Home <b class="num">', 'Person <b class="num">4</b> of ' + ord.cards.length, 'data-m="25"', 'data-frog="deck"'].forEach((x) => has('the deck', dk, x));
+  if ((dk.match(/<article class="pcard/g) || []).length !== 3) { fails++; console.log('FAIL the deck keeps more or fewer than three cards'); }
+  V.deck = { mode: 'all' }; if (UI.deckState(A).idx !== 49) { fails++; console.log('FAIL the deck does not open where it was left'); }
+  V.deck = { mode: 'top', idx: 4 }; has('the short tour', UI.deck(A), 'Person <b class="num">5</b> of 12');
+  ['all', 'top'].forEach((m) => { draw('deck end ' + m, () => UI.deck(A), () => { V.deck = { mode: m, end: true }; }); draw('jump sheet ' + m, () => UI.jumpSheet(A), () => { V.deck = { mode: m, idx: 7 }; }); });
+  V.deck = { mode: 'all', idx: 7 }; const js = UI.jumpSheet(A);
+  if ((js.match(/data-act="deckjump"/g) || []).length !== ord.starts.length) { fails++; console.log('FAIL the Jump sheet does not list every home'); }
+  if (js.indexOf('Card <b class="num">') < 0 || js.indexOf('aria-label="Everyone met"') < 0) { fails++; console.log('FAIL the Jump sheet has no "Card n" or no tick'); }
+  S.roger = false; draw('deck, Roger off', () => UI.deck(A)); if (/data-frog=/.test(UI.deck(A) + UI.welcome(A) + UI.hello(A))) { fails++; console.log('FAIL Roger shows in the deck with Roger off'); } S.roger = true;
+  S.decks = keep; V.deck = null; V.open = null; V.screen = null;
+  // Words for every resident: Roger's links and the lines of history are plain and whole.
+  live.forEach((p) => { const l = W.linkLine(p, ids.slice(0, 12), n0); if (BAD.test(l)) { fails++; console.log('FAIL link line ' + l); } });
+  T.E.filter((e) => e.d > T.day - 365 && e.m >= 2).forEach((e) => { const h = W.historyLine(e); if (BAD.test(h) || h.length > 78) { fails++; console.log('FAIL history line ' + h); } });
+  // The dice may not be rolled by any of it.
+  const dice = { rnd: ST.rnd, ri: ST.ri, pick: ST.pick, ch: ST.ch }, rolled = [];
+  Object.keys(dice).forEach((k) => { ST[k] = () => { rolled.push(k); throw new Error('rolled ' + k); }; });
+  W.cache.clear(); V.deck = { mode: 'all', idx: 5 };
+  try { UI.deck(A); UI.hello(A); UI.welcome(A); UI.jumpSheet(A); V.deck = { mode: 'top', idx: 2 }; UI.deck(A); } catch (e) { fails++; console.log('FAIL the deck rolled the dice: ' + e.message); }
+  Object.keys(dice).forEach((k) => { ST[k] = dice[k]; }); V.deck = null;
+  if (rolled.length) { fails++; console.log('FAIL the deck rolled the town dice'); }
+  if (ST.pack() !== before2) { fails++; console.log('FAIL the stage 2A screens changed the town'); }
 }
 console.log(drawn + ' screens drawn.');
 if (fails) { console.log(fails + ' problems'); process.exit(1); }

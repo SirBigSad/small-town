@@ -976,7 +976,9 @@
     newtown: () => openSheet('<h2>Start a new town?</h2><p class="ctext">' + esc(ST.T.name) + ' and everyone in it will be gone for good. This can’t be undone.</p><button type="button" class="wide danger" data-act="newtown2">Yes, start over</button><button type="button" class="wide" data-act="closesheet">Keep ' + esc(ST.T.name) + '</button>'),
     newtown2: (sure) => { closeSheet(); if (ST.T && sure !== true) { guarded('Before a different town', () => ACT.newtown2(true)); return; } if (ST.T) { saveTown(); V.oldName = ST.T.name; V.keptId = null; S.keptId = null; } S.clk = null; clearAlerts(); widgetClear(); lapseClear(); ST.T = null; V.stack = []; V.screen = 'welcome'; V.away = null; V.awayRead = false; themeKey = ''; draw(true); },
     keepold: () => { if (loadTown() !== 'ok') { V.oldName = null; draw(true); return; } syncClock(); V.oldName = null; if (V.keptId) unkeep(V.keptId); V.keptId = null; S.keptId = null; saveSettings(); V.screen = 'town'; themeKey = ''; catchUp(() => draw(true)); },
-    found: () => { const v = ($('#tname').value || '').trim() || 'Harlow Creek'; V.oldName = null; found(v); },
+    // The start screen's two steps (stage 2A gives the bare step change; 2B adds Roger's lines and buzzes).
+    startnew: (a) => { V.wstep = a === 'start' ? null : 'name'; draw(true); },
+    found: () => { const v = ($('#tname').value || '').trim() || 'Harlow Creek'; V.oldName = null; V.wstep = null; found(v); },
     closesheet: () => closeSheet(),
     // ---- Your towns: restore points, kept towns, files and codes
     ptgo: (a) => { const e = kIndex().pts.find((x) => x.id === a); if (!e) return; openSheet('<h2>Go back to ' + UI.keptAs(e) + '?</h2><p class="ctext">' + esc(e.why || 'Kept') + '. ' + (ST.T ? 'The town you have now is kept as a restore point too, so you can change your mind.' : '') + '</p><button type="button" class="wide solid" data-act="ptgo2" data-arg="' + esc(a) + '">Go back</button><button type="button" class="wide" data-act="closesheet">Not now</button>'); },

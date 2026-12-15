@@ -33,6 +33,7 @@ const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) fails++
   const act = (a, b) => ev(([a, b]) => { const el = document.createElement('button'); el.dataset.act = a; if (b != null) el.dataset.arg = b; document.body.appendChild(el); el.click(); el.remove(); }, [a, b]);
   const toast = () => ev(() => document.querySelector('#toast').textContent);
 
+  await pg.click('[data-act="startnew"]'); await pg.waitForSelector('#tname');
   await pg.click('[data-act="found"]');
   await pg.waitForFunction(() => window.ST && ST.APP.V.screen === 'town' && !ST.APP.V.busy, null, { timeout: 180000 });
   ok(await ev(() => !!Native.files.first && ST.APP.S.first === ST.T.seed + ':' + ST.T.start), 'founding keeps a copy of the day you arrived');

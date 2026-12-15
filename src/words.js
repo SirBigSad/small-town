@@ -250,4 +250,190 @@
       + (p.ill ? 4 : 0) + (p.grief > 0 ? 3 : 0) + (p.drink >= 2 && (full || (ST.drinkPublic && ST.drinkPublic(p.id))) ? 3 : 0) + (p.jail ? 4 : 0) + (c.mayor === p.id ? 8 : 0) + ((c.seats || []).indexOf(p.id) >= 0 ? 3 : 0)
       + (p.job && p.job.role === 'owner' ? 3 : 0) + Math.min(4, p.kids.length) + (p.nk ? 2 : 0) + (age < 5 ? -6 : age < 14 ? -3 : 0) + Math.abs(p.rep) / 15);
   };
+
+  // ======== Stage 2: Meet the town (the deck, the twelve who matter, Roger's lines in the deck) ========
+  const nowOf = () => (W.A ? W.A.now() : { day: ST.T.day, hour: 12 });
+  const first = (p) => (p.nk && p.nk !== 'Little ' + p.fn ? p.nk : p.fn);
+  const she = (p) => (p.sex === 'f' ? 'she' : 'he'), her = (p) => (p.sex === 'f' ? 'her' : 'his'), him = (p) => (p.sex === 'f' ? 'her' : 'him');
+  const listAnd = (a) => (a.length <= 1 ? a[0] || '' : a.slice(0, -1).join(', ') + ' and ' + a[a.length - 1]);
+  const lcw = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve'];
+  const lw = (n) => (n < lcw.length ? lcw[n] : String(n));
+  W.first = first;
+
+  // The head of a home: the oldest grown-up living with their spouse, else the oldest grown-up, else the oldest.
+  W.hhHead = (h) => {
+    const ms = h.m.map(P).filter((p) => p && here(p)), day = ST.T.day;
+    const adults = ms.filter((p) => ST.age(p, day) >= 18).sort((a, b) => a.b - b.b || a.id - b.id);
+    return adults.filter((p) => p.sp >= 0 && ms.some((q) => q.id === p.sp))[0] || adults[0] || ms.slice().sort((a, b) => a.b - b.b || a.id - b.id)[0] || null;
+  };
+  // "The Keck home", or "The Roth and Bauer home" when two grown-up surnames live there.
+  W.hhName = (h) => {
+    const head = h ? W.hhHead(h) : null; if (!head) return 'The ' + (h ? ST.hhName(h) : '') + ' home';
+    const names = [head.ln], day = ST.T.day;
+    h.m.forEach((id) => { const p = P(id); if (p && here(p) && ST.age(p, day) >= 18 && names.indexOf(p.ln) < 0) names.push(p.ln); });
+    return 'The ' + names.slice(0, 2).join(' and ') + ' home';
+  };
+  W.hhStreet = (h) => { const l = h && h.pl >= 0 ? ST.T.L[h.pl] : null; return l && l.st ? l.st : ''; };
+
+  // Every living person once, home by home: the most interesting homes first (the mayor's home leads), and inside a
+  // home the head, their spouse, their children oldest first, then anyone else oldest first.
+  // cards: [{ id, h (household index or -1), i (place in the home), n (people in the home), home (index into starts) }]
+  // starts: [{ at (first card), h, ids }]. The deck freezes this in V.deck.order when it opens.
+  W.deckOrder = (now) => W.cache('deckOrder', () => {
+    const T = ST.T, mayor = (T.council || {}).mayor, seen = {};
+    const homes = [];
+    T.H.forEach((h) => {
+      if (h.gone) return;
+      const ms = h.m.map(P).filter((p) => p && here(p) && T.live.indexOf(p.id) >= 0 && !seen[p.id]); if (!ms.length) return;
+      ms.forEach((p) => { seen[p.id] = 1; });
+      let mx = -1e9; ms.forEach((p) => { mx = Math.max(mx, W.interest(p, true)); });
+      homes.push({ h: h, ms: ms, score: mx + (ms.some((p) => p.id === mayor) ? 100 : 0) });
+    });
+    // Anyone the town has no home for (it should not happen) still gets a card, one to a "home".
+    T.live.forEach((id) => { const p = P(id); if (p && !seen[id]) { seen[id] = 1; homes.push({ h: null, ms: [p], score: W.interest(p, true) }); } });
+    homes.sort((a, b) => b.score - a.score || (a.h ? a.h.i : 1e9) - (b.h ? b.h.i : 1e9) || a.ms[0].id - b.ms[0].id);
+    const cards = [], starts = [];
+    homes.forEach((x) => {
+      const head = x.h ? W.hhHead(x.h) : x.ms[0], order = [head], older = (a, b) => a.b - b.b || a.id - b.id;
+      const sp = head && head.sp >= 0 ? x.ms.find((p) => p.id === head.sp) : null; if (sp) order.push(sp);
+      const kidIds = head.kids.concat(sp ? sp.kids : []);
+      x.ms.filter((p) => order.indexOf(p) < 0 && kidIds.indexOf(p.id) >= 0).sort(older).forEach((p) => order.push(p));
+      x.ms.filter((p) => order.indexOf(p) < 0).sort(older).forEach((p) => order.push(p));
+      const home = starts.length;
+      starts.push({ at: cards.length, h: x.h ? x.h.i : -1, ids: order.map((p) => p.id) });
+      order.forEach((p, i) => cards.push({ id: p.id, h: x.h ? x.h.i : -1, i: i, n: order.length, home: home }));
+    });
+    return { cards: cards, starts: starts };
+  });
+
+  // The twelve who matter most (E13), from public facts only: the mayor, the council, people in the paper in the last
+  // three weeks, who to watch, feuds, the seriously ill, anyone in jail, business owners. Best known first in each group.
+  W.whoMatters = (now, n) => W.cache('whoMatters:' + (n || 12), () => {
+    n = n || 12; now = now || nowOf();
+    const T = ST.T, c = T.council || {}, out = [], ok = (id) => id != null && id >= 0 && P(id) && here(P(id)) && T.live.indexOf(id) >= 0 && out.indexOf(id) < 0;
+    const score = {}, sc = (id) => (score[id] != null ? score[id] : (score[id] = W.interest(P(id))));
+    const add = (ids) => { ids.filter(ok).filter((id, i, a) => a.indexOf(id) === i).sort((a, b) => sc(b) - sc(a) || a - b).forEach((id) => { if (out.length < n && ok(id)) out.push(id); }); };
+    add([c.mayor]);
+    add(c.seats || []);
+    const news = []; ST.news(now.day - 21, now.day, now, 2).forEach((e) => { if (!W.hushed(e)) e.w.forEach((id) => news.push(id)); }); add(news);
+    add(ST.whoToWatch(now, 12).filter((w) => !w.sec).map((w) => w.id));
+    add(T.live.filter((id) => { const p = P(id); return Object.keys(p.r).some((k) => p.r[k][4] && P(+k) && here(P(+k))); }));
+    add(T.live.filter((id) => P(id).ill)); add(T.live.filter((id) => P(id).jail));
+    add(T.live.filter((id) => { const p = P(id); return p.job && p.job.role === 'owner'; }));
+    add(T.live.slice());
+    return out;
+  });
+  // Why one of the twelve matters, in Roger's words. Public facts only.
+  W.whyMatters = (p, now) => {
+    now = now || nowOf(); const T = ST.T, c = T.council || {}, f = first(p), He = cap(she(p));
+    if (c.mayor === p.id) return f + ' is the mayor. Keep an eye on ' + him(p) + '.';
+    if ((c.seats || []).indexOf(p.id) >= 0) return f + ' sits on the town council. Votes there change everyone’s week.';
+    const news = ST.news(now.day - 21, now.day, now, 2).filter((e) => e.w.indexOf(p.id) >= 0 && !W.hushed(e))[0];
+    if (news) return 'In the paper lately: ' + firstSentences(say(news), 1, 120);
+    const w = ST.whoToWatch(now, 12).find((x) => x.id === p.id && !x.sec); if (w) return f + '. ' + w.why;
+    const fk = Object.keys(p.r).find((k) => p.r[k][4] && P(+k) && here(P(+k)));
+    if (fk) { const o = P(+fk), e = T.ei[p.r[fk][4]]; return f + ' and ' + ST.full(o) + ' are at odds' + (e ? ', since ' + ST.year(e.d) : '') + '.'; }
+    if (p.ill) return f + ' is seriously ill. People are rallying round.';
+    if (p.jail) return f + ' is in jail.';
+    if (p.job && p.job.role === 'owner') return f + ' owns ' + ST.plName(T.L[p.job.pl]) + '. Half the town shops there.';
+    const pw = W.publicWhy(p)[0]; if (pw) return He + '’s ' + pw.t.toLowerCase() + '. Everyone knows it.';
+    return f + ' is known all over town.';
+  };
+
+  // The family line on a deck card: "Married to Betty · Mom to Jeff and Sue", with up to three faces (E14 lite).
+  W.famParts = (p) => {
+    const out = [], ids = [], day = ST.T.day;
+    const sp = p.sp >= 0 ? P(p.sp) : null;
+    if (sp) { out.push('Married to ' + (here(sp) ? first(sp) : ST.full(sp)) + (sp.jail ? ', in jail' : !here(sp) ? ', who lives away' : '') + (p.sep ? ', separated' : '')); if (here(sp)) ids.push(sp.id); }
+    const kids = p.kids.map(P).filter((k) => k && here(k));
+    if (kids.length) {
+      const names = kids.sort((a, b) => a.b - b.b).map(first);
+      const shown = names.length > 3 ? names.slice(0, 2).concat([lw(names.length - 2) + ' more']) : names;
+      out.push((p.sex === 'f' ? 'Mom' : 'Dad') + ' to ' + listAnd(shown));
+      kids.slice(0, 3).forEach((k) => ids.push(k.id));
+    }
+    if (!sp && !kids.length) {
+      const pa = p.pa.filter((id) => id >= 0 && P(id)).map(P);
+      if (pa.length) {
+        const same = pa.length === 2 && pa[0].ln === pa[1].ln && here(pa[0]) && here(pa[1]);
+        const nm = pa.map((q, i) => (here(q) ? (same && i === 1 ? first(q) + ' ' + q.ln : first(q)) : 'the late ' + ST.full(q)));
+        out.push((p.sex === 'f' ? 'Daughter' : 'Son') + ' of ' + (same ? first(pa[0]) + ' and ' + nm[1] : listAnd(nm)));
+        pa.forEach((q) => { if (here(q)) ids.push(q.id); });
+      }
+    }
+    if (!out.length) out.push(ST.age(p, day) >= 18 ? 'No family left in town' : 'Living with family');
+    return { text: out.join(' · '), ids: ids.slice(0, 3) };
+  };
+
+  // For the very young, a line instead of traits.
+  W.littleLine = (p) => { const a = ST.age(p, ST.T.day); return a < 1 ? 'Eats, sleeps and keeps the house up at night.' : a < 3 ? 'Into everything, and walking into most of it.' : 'Asks why about everything.'; };
+  // How a baby's age reads: days, then months, then years.
+  W.ageParts = (p, day) => {
+    day = day == null ? ST.T.day : day; const d = day - p.b, a = ST.age(p, day);
+    if (a >= 1) return { n: String(a), u: a === 1 ? 'year old' : 'years old' };
+    if (d < 60) return { n: String(Math.max(0, d)), u: d === 1 ? 'day old' : 'days old' };
+    const m = Math.floor(d / 30.44); return { n: String(m), u: 'months old' };
+  };
+
+  // A quote, unless it was heard lately (seen: quote → true). ST.quote's lines repeat across the town.
+  W.quoteFor = (p, seen) => { const q = ST.quote(p); if (!q) return ''; const k = q.replace(/^Hm\. /, ''); return seen && seen[k] ? '' : q; };
+  // Quotes for a whole deck: never twice in one home, nor twice within 30 cards.
+  W.deckQuotes = (cards) => W.cache('deckQuotes:' + cards.length + ':' + (cards[0] ? cards[0].id : ''), () => {
+    const out = {}, last = {}, inHome = {};
+    cards.forEach((c, k) => {
+      const p = P(c.id), q = p ? ST.quote(p) : ''; if (!q) return;
+      const key = q.replace(/^Hm\. /, ''), hk = c.h + '|' + key;
+      if (inHome[hk] || (last[key] != null && k - last[key] < 30)) return;
+      inHome[hk] = 1; last[key] = k; out[c.id] = q;
+    });
+    return out;
+  });
+
+  // Roger points out how people are linked (E6): someone met a few cards ago is family of this one.
+  // recent: ids met just before this card, nearest first. People from the same home are left out (the family line says it).
+  W.linkLine = (p, recent, now) => {
+    now = now || nowOf(); recent = recent || [];
+    const d = now.day - p.b, baby = d >= 0 && d < 60 ? (d === 0 ? ' Born today.' : ' Just ' + lw(d) + (d === 1 ? ' day old.' : ' days old.')) : '';
+    for (let i = 0; i < Math.min(12, recent.length); i++) {
+      const q = P(recent[i]); if (!q || q.id === p.id || (q.hh === p.hh && p.hh >= 0)) continue;
+      const lab = ST.relLabel(q, p); if (!/^(Husband|Wife|Ex-husband|Ex-wife|Father|Mother|Son|Daughter|Brother|Sister|Half-brother|Half-sister|Grandfather|Grandmother|Grandson|Granddaughter)/.test(lab)) continue;
+      const rel = her(q) + ' ' + lab.toLowerCase().replace(/, separated$/, '');
+      return (i === 0 ? 'That was ' + first(q) + '. This is ' : first(q) + ', ' + lw(i + 1) + ' cards ago? This is ') + rel + ', ' + first(p) + '.' + baby;
+    }
+    return baby ? first(p) + '.' + baby : '';
+  };
+
+  // What Roger says on a card of the deck: { text, pose, milestone } or null for no line.
+  // o: { cards, mode, cheered, recent (ids met before, nearest first) }. Strong lines always come; the small ones
+  // only now and then (chosen by ST.hash), so he does not talk over every card.
+  const MILE = { 25: 'Twenty-five people. You are getting the hang of this.', 50: 'Fifty. Nobody on this street is a stranger now.', 100: 'A hundred. You know more of them than the mailman does.' };
+  W.MILESTONES = [25, 50, 100];
+  W.deckSay = (p, k, met, o) => {
+    o = o || {}; const T = ST.T, now = nowOf(), cards = o.cards || [], N = cards.length, f = first(p), age = ST.age(p, now.day);
+    if (o.mode === 'top') return { text: k === 0 ? 'I’m Roger. ' + W.whyMatters(p, now) : W.whyMatters(p, now), pose: k === 0 ? 'wave' : (T.council || {}).mayor === p.id ? 'point' : 'talk' };
+    if (MILE[k + 1] && k + 1 > (o.cheered || 0)) return { text: MILE[k + 1], pose: 'cheer', milestone: k + 1 };
+    if (k === 0) return { text: 'I’m Roger. I’ll introduce everyone, one home at a time.', pose: 'wave' };
+    if ((T.council || {}).mayor === p.id) return { text: f + ' is the mayor. Keep an eye on ' + him(p) + '.', pose: 'point' };
+    const link = W.linkLine(p, o.recent || cards.slice(Math.max(0, k - 12), k).map((c) => c.id).reverse(), now);
+    if (link && / ago\?|^That was /.test(link)) return { text: link, pose: 'point' };
+    const c = cards[k];
+    if (c && c.i === 2 && c.n >= 4 && cards[k - 1] && cards[k - 2] && [cards[k - 1], cards[k - 2]].every((x) => x.h === c.h && P(x.id).ln === p.ln)) return { text: 'Third ' + p.ln + ' in a row. Big family.', pose: 'talk' };
+    const sec = W.secretList(now).filter((s) => s.id === p.id && s.w >= 5)[0];
+    if (sec) return { text: 'Ooh. Tap ' + f + '’s secret.', pose: 'point' };
+    if (link) return { text: link, pose: 'cheer' };
+    if (ST.hash(T.seed, k, 41) > 0.45) return null;
+    if (p.grief > 60 && age >= 5) return { text: 'Go gently with ' + f + '. ' + cap(she(p)) + ' just lost someone.', pose: 'sad' };
+    if (age < 1) return { text: 'One of the newest people in town.', pose: 'cheer' };
+    if (ST.year(p.b) < T.founded && age >= 80) return { text: 'Older than the town itself.', pose: 'surprised' };
+    if (p.job && p.job.role === 'owner') return { text: f + ' owns ' + ST.plName(T.L[p.job.pl]) + '.', pose: 'talk' };
+    if (k % 11 === 0 && N) return { text: cap(lw(k)) + ' met. ' + (N - k) + ' to go. No rush.', pose: 'talk' };
+    return null;
+  };
+
+  // One line of history for the screen where the past is written: the first sentence, 78 characters at most, else none.
+  W.historyLine = (e) => {
+    let t = (say(e).match(/^[^.!?]+[.!?]/) || [say(e)])[0].trim();
+    if (t.length > 78) t = t.replace(/,[^,]*$/, '.');
+    return t.length <= 78 ? t : '';
+  };
 })(typeof window !== 'undefined' ? (window.ST = window.ST || {}) : (global.ST = global.ST || {}));
