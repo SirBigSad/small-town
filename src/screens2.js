@@ -319,7 +319,7 @@
     else if (k === 'mar') sets = [[st.map((s) => s.mar), 'var(--love)', 'Weddings'], [st.map((s) => s.div), 'var(--trouble)', 'Divorces']];
     else sets = [[st.map((s) => s[k]), 'var(--acc)', (UI.CHARTS.find((x) => x[0] === k) || [0, ''])[1]]];
     const ok = years.length >= 2 && sets[0][0].filter((v) => v != null).length >= 2;
-    let h = '<div class="card"><div class="fchips scrollx">' + UI.CHARTS.map((x) => btn('chart', x[0], 'fchip' + (k === x[0] ? ' on' : ''), x[1])).join('') + '</div>';
+    let h = '<div class="card"><div class="fchips scrollx fade-r">' + UI.CHARTS.map((x) => btn('chart', x[0], 'fchip' + (k === x[0] ? ' on' : ''), x[1])).join('') + '</div>';
     if (!ok) return h + '<p class="hint" style="padding:0">Not enough years on record yet.</p></div>';
     const all = [].concat.apply([], sets.map((s) => s[0])).filter((v) => v != null), mn = Math.min.apply(null, all.concat([0])), mx = Math.max.apply(null, all.concat([1])), W = 326, H = 80, n = years.length;
     const y = (v) => (H - (v - mn) / (mx - mn || 1) * H).toFixed(1), x = (i) => (i / (n - 1) * W).toFixed(1);

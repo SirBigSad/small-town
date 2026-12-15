@@ -7,16 +7,12 @@
     id: 'emerald3',
     title: 'People and stories with depth',
     items: [
-      'Under every name: who they belong to (“Married to Kathy · Dad to Travis”), with faces you can tap, and gold tags for Mayor, Council, owners and the town’s top jobs.',
-      'Moods that fit the life: Bitter, Newlywed, Staying dry, “Tired, happy”. Never from a secret.',
-      'Grudges in plain words, with names you can tap: “Hasn’t forgiven her sister Kim since Mom gave Kim the garage (2025).”',
-      'The Story tab tells a whole life: grandchildren, family deaths, and why each thing happened.',
-      'A story page shows who it touches and what came of it. The paper has real headlines, and Past years has a card for each decade.',
-      'Families show what is going on in each home, the busiest first.',
-      'Only you know: secrets in groups (Affairs, Money, Health, Crimes, Family) with your people first. Each stays sealed until you tap it.',
-      'A Bad blood page: every grudge and feud in town, grouped by what started it.',
-      'Town at a glance, on the Town tab: everyone who lives here and where they spend the day. Tap a group to see who.',
-      'Not yet tried on a real phone: how these pages fit a phone screen and the buzzes. If something feels wrong, say so.'
+      'Under every name: who they belong to, with faces you can tap, and gold tags for Mayor, Council and owners.',
+      'Moods that fit the life, and grudges in plain words you can tap.',
+      'The Story tab tells a whole life, and why each thing happened.',
+      'A story page shows who it touches and what came of it. Past years has a card for each decade.',
+      'Town tab: Only you know (secrets sealed until you tap), Bad blood, and Town at a glance.',
+      'Not yet tried on a real phone. If something looks wrong, say so.'
     ]
   };
   // The same list as plain text, for the Releases page.

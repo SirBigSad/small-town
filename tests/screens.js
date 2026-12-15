@@ -745,7 +745,7 @@ ST.GUIDE.forEach((c, i) => draw('guide ' + c[0], () => UI.guide(A), () => { V.ar
     draw('story all ' + ST.full(p), () => UI.person(A), () => { V.more = 80; });
     V.more = null;
   });
-  live.filter((p) => p.sp >= 0 || p.kids.length).slice(0, 10).forEach((p) => { V.arg = p.id; V.tab = 'now'; const ht = UI.person(A); if (ht.indexOf('class="famline"') < 0) bad('no family line under the name of', ST.full(p)); });
+  live.filter((p) => p.sp >= 0 || p.kids.length).slice(0, 10).forEach((p) => { V.arg = p.id; V.tab = 'now'; const ht = UI.person(A); if (ht.indexOf('class="famline') < 0) bad('no family line under the name of', ST.full(p)); });
   [adult, kid, dead, gone].filter(Boolean).forEach((p) => ['now', 'life', 'ties'].forEach((t) => draw('3A person ' + ST.full(p) + ' ' + t, () => UI.person(A), () => { V.arg = p.id; V.tab = t; })));
   // The deck card says the same family line.
   { const p = live.find((x) => x.sp >= 0 && x.kids.length) || adult; const c = UI.deckCard(A, p.id, { k: 0 }); if (c.indexOf(LOOK_esc(W.famLine(p).plain)) < 0) bad('the deck card does not show the family line of', ST.full(p)); }
@@ -873,6 +873,13 @@ ST.GUIDE.forEach((c, i) => draw('guide ' + c[0], () => UI.guide(A), () => { V.ar
   { const ht = UI.more(A); if (ht.indexOf('Town at a glance') < 0 || ht.indexOf('<b class="num">' + T.live.length + '</b>') < 0) bad('the Town tab has no Town at a glance card', '');
     gl.forEach((x) => { if (x.n && (ht.match(new RegExp('data-act="glance" data-arg="' + x.k + '"', 'g')) || []).length !== 2) bad('the glance ring and legend do not both open', x.k); }); }
   draw('glance', () => UI.glance(A));
+  // Stage 3 review: two people show on one Bad blood card at most; the mill's two numbers on the Town tab agree.
+  { const seen = {}; fs.forEach((f) => { if (f.ids.length !== 2) return; const k = f.ids.slice().sort((a, b) => a - b).join(':'); if (seen[k]) bad('the same two are on two Bad blood cards', f.plain + ' / ' + seen[k]); seen[k] = f.plain; }); }
+  { const mill = T.L[T.millId], g = gl.find((x) => x.k === 'mill'); if (mill && !T.flags.millClosed && g.n !== mill.biz.staff.length) bad('the mill in Town at a glance and the mill row disagree', g.n + ' / ' + mill.biz.staff.length); }
+  // Babies are never "Lonely" in a story's Who it touches.
+  T.E.filter((e) => e.k === 'birth' && T.day - e.d < 400).forEach((e) => { const x = W.touched(e, n0)[0]; if (x && /Lonely/.test(x.label)) bad('a baby is called', x.label); });
+  // A chip whose secrets are gone falls back to All, never a blank page.
+  { V.schip = 'nosuch'; const ht = UI.secrets(A); if (W.secretList(n0).length && ht.indexOf('data-act="unseal"') < 0 && ht.indexOf('data-key=') < 0) bad('an empty secret chip draws a blank page', ''); V.schip = null; }
   Object.keys(dice).forEach((k) => { ST[k] = dice[k]; });
   if (rolled.length) bad('the stage 3C words rolled the town dice', rolled.slice(0, 3).join(', '));
   if (ST.pack() !== before3) bad('the stage 3C words changed the town', '');

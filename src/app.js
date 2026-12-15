@@ -255,6 +255,7 @@
     keepGuide();
     const s = V.stack.pop();
     if (!s) { if (V.screen !== 'town' && ST.T && V.screen !== 'welcome' && V.screen !== 'founding') { tab('town'); return true; } return false; }
+    if (s.pf) V.pf = s.pf;
     V.screen = s.screen; V.arg = s.arg; V.tab = s.tab; V.talk = s.talk; V.more = s.more || null; V.gq = s.gq || null; V.w2w = null; V.tipShown = null; FX.page('back', screenEl); draw(true); screenEl.scrollTop = s.scroll; return true;
   }
   ST.back = () => (back() ? 'true' : 'false');
@@ -1051,7 +1052,7 @@
     planpeek: () => { const n = now(); V.plan = Object.assign(A.plan(Date.now(), false), { k: n.day * 24 + n.hour }); draw(false); },
     alertson: () => { S.alerts = true; saveSettings(); closeSheet(); try { if (window.Native && Native.askNotif) Native.askNotif(); } catch (e) { /* none */ } toast('Alerts are on.'); },
     alertsoff: () => { S.alerts = false; saveSettings(); closeSheet(); }, event: (a) => go('event', +a), hh: (a) => go('hh', +a), family: (a) => go('family', a), year: (a) => go('year', +a),
-    tab: (a) => { V.tab = a; draw(false); screenEl.scrollTop = Math.min(screenEl.scrollTop, 150); },
+    tab: (a) => { V.tab = a; V.more = null; draw(false); screenEl.scrollTop = Math.min(screenEl.scrollTop, 150); },
     // Follow: a buzz to say it worked, the face flies to the Today tab, and the very first time, hats and a word from Roger.
     follow: (a, el) => {
       if (V.screen === 'deck') { deckFollow(false, +a); return; }
@@ -1137,7 +1138,8 @@
     // Only you know: a chip (All, Affairs, Money...), or 'favs' for the folded favourite children.
     schip: (a) => { V.schip = a || 'all'; V.more = null; draw(false); },
     // Town at a glance: a group of the ring opens People with only that group.
-    glance: (a) => { V.pseg = 'people'; V.pf = 'g:' + a; V.pcap = 60; V.pq = null; tab('people'); },
+    // Back from there returns to the Town tab, and the People tab gets its old filter back.
+    glance: (a) => { const from = { screen: 'more', arg: null, scroll: screenEl.scrollTop, pf: V.pf || 'all' }; V.pseg = 'people'; V.pf = 'g:' + a; V.pcap = 60; V.pq = null; tab('people'); V.stack = [from]; },
     // ---- Your towns: restore points, kept towns, files and codes
     ptgo: (a) => { const e = kIndex().pts.find((x) => x.id === a); if (!e) return; openSheet('<h2>Go back to ' + UI.keptAs(e) + '?</h2><p class="ctext">' + esc(e.why || 'Kept') + '. ' + (ST.T ? 'The town you have now is kept as a restore point too, so you can change your mind.' : '') + '</p><button type="button" class="wide solid" data-act="ptgo2" data-arg="' + esc(a) + '">Go back</button><button type="button" class="wide" data-act="closesheet">Not now</button>'); },
     ptgo2: (a) => { closeSheet(); goBack(a); },

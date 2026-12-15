@@ -138,15 +138,17 @@
     // the header: face, what they do, roles, family names, follow
     const nl = ST.nameLine(p), q = gone ? '' : ST.quote(p), jl = ST.jobLine(p), fl = W.famLine(p);
     // Who they belong to, with faces you can tap (E14), and the names they have had (E49).
-    const famHtml = '<div class="famline">' + (fl.ids.length ? '<span class="famfaces">' + fl.ids.map((id) => btn('person', id, 'ff', face(P(id), 28, { ring: false }), ST.full(P(id)))).join('') + '</span>' : '') + '<span class="t">' + UI.linked(fl.text) + '</span></div>';
+    // One face sits inline with the words; several sit on their own line above them.
+    const famHtml = '<div class="famline' + (fl.ids.length === 1 ? ' one' : '') + '">' + (fl.ids.length ? '<span class="famfaces">' + fl.ids.map((id) => btn('person', id, 'ff', face(P(id), 28, { ring: false }), ST.full(P(id)))).join('') + '</span>' : '') + '<span class="t">' + UI.linked(fl.text) + '</span></div>';
     h += '<div class="ph">' + face(p, 104) + '<div class="sub">' + esc(jl) + LOOK.roleTags(p, jl) + '</div>' + famHtml + (nl ? '<div class="sub faint">' + esc(nl) + '</div>' : '')
       + (gone ? '' : '<div class="acts">' + btn('follow', p.id, 'btn ' + (fol ? 'following' : 'primary'), icon('heart', fol ? 'sm heart-fill' : 'sm') + '<span>' + (fol ? 'Following' : 'Follow') + '</span>', (fol ? 'Stop following ' : 'Follow ') + ST.full(p)) + '</div>') + '</div>';
     if (q) h += '<p class="quote-big center">' + esc(q) + '</p>';
     else if (p.d) h += '<div class="note">' + (p.dEv && T.ei[p.dEv] ? UI.linked(ST.text(T.ei[p.dEv], UI.LINK)) : 'Died away from here.') + '</div>';
     else if (p.aw) h += '<div class="note">' + (p.awEv && T.ei[p.awEv] ? UI.linked(ST.text(T.ei[p.awEv], UI.LINK)) : esc(ST.awayLine(p))) + '</div>';
     if (!gone) {
-      h += '<div class="two">' + [['Mood', mood.word], ['Standing', ST.repWord(p)]].map((x) => '<div class="stat"><span class="lbl">' + x[0] + '</span><span class="big sm">' + x[1] + '</span></div>').join('') + '</div>';
-      const tw = ST.traitWords(p); if (tw.length) h += '<div class="traits">' + tw.map((t) => '<span class="trait">' + esc(TRAITSAY[t] || t) + '</span>').join('') + (D.VOICEWORDS[p.v] ? '<span class="trait">' + esc(D.VOICEWORDS[p.v]) + '</span>' : '') + '</div>';
+      h += '<div class="two pstats">' + [['Mood', mood.word], ['Standing', ST.repWord(p)]].map((x) => '<div class="stat"><span class="lbl">' + x[0] + '</span><span class="big sm">' + x[1] + '</span></div>').join('') + '</div>';
+      // A trait that is the same word as the mood ("Content") is said once, in the mood.
+      const tw = ST.traitWords(p).filter((t) => t !== mood.word); if (tw.length) h += '<div class="traits">' + tw.map((t) => '<span class="trait">' + esc(TRAITSAY[t] || t) + '</span>').join('') + (D.VOICEWORDS[p.v] ? '<span class="trait">' + esc(D.VOICEWORDS[p.v]) + '</span>' : '') + '</div>';
     }
     h += UI.tip(A, 'person', 'This is one life. Now is how things stand, Story is everything that happened, People is family and friends.', 'right', UI.chapter('One person, in full'));
     h += LOOK.seg('tab', [['now', gone ? 'About' : 'Now'], ['life', 'Story'], ['ties', 'People']], tab === 'mind' ? '' : tab);
@@ -187,7 +189,7 @@
   // Story (E25, E49): a whole life, newest first, by year with the age; "Because:" under each; quiet years marked;
   // then school, the footprint, and where it began. On their own page the person is called by first name.
   const lifeRow = (p, it) => {
-    const e = it.e, c = ST.cat(e), col = 'var(--' + c + ')', bc = it.because ? firstLine(W.plainNames(W.selfText(p, it.because))) : '';
+    const e = it.e, c = ST.cat(e), col = 'var(--' + c + ')', bc = it.because && !W.sameStory(e, it.because) ? firstLine(W.plainNames(W.selfText(p, it.because))) : '';
     return '<div class="erow liferow" role="button" tabindex="0" data-act="event" data-arg="' + e.i + '"><span class="dot" style="background:' + col + '"></span><span class="ebody"><span class="etext">' + UI.linked(W.selfText(p, e)) + '</span>'
       + '<span class="emeta"><b style="color:' + col + '">' + (it.k === 'grandchild' ? 'Grandchild' : it.k === 'loss' && P(e.w[0]) ? esc(ST.relLabel(p, P(e.w[0])).replace(/^Late /, '').replace(/^./, (x) => x.toUpperCase())) : ST.CATS[c][0]) + '</b> · ' + ST.dateStr(e.d) + (W.hushed(e) ? ' <span class="tag sec">Only you know</span>' : '') + '</span>'
       + (bc ? '<span class="because">Because: ' + esc(bc) + '</span>' : '') + '</span></div>';
@@ -201,12 +203,17 @@
     if (L.came && !L.items.some((it) => it.e.k === 'arrived' && ST.year(it.e.d) === L.came)) rows.push({ d: p.arr, html: '<div class="erow liferow plain"><span class="dot" style="background:var(--town)"></span><span class="ebody"><span class="etext">' + esc(W.first(p)) + ' came to live in ' + esc(T.name) + '.</span><span class="emeta">' + ST.dateStr(p.arr) + '</span></span></div>' });
     rows.sort((a, b) => b.d - a.d);
     if (rows.length) {
+      // Quiet stretches come from the whole life, not just the rows shown, and stop at the year they came to town.
+      const full = L.hidden > 0 ? W.life(p, now, true) : L, busy = {};
+      full.items.forEach((it) => { busy[ST.year(it.e.d)] = 1; });
+      const quietLine = (hi, lo) => { for (let k = lo + 1; k < hi; k++) if (busy[k]) return ''; const t = W.quiet(hi - lo - 1); return t ? '<div class="quiet">' + t + '</div>' : ''; };
+      const start = p.nat || !p.arr ? ST.year(p.b) : ST.year(p.arr);
       let y = 0;
       h += '<div class="list life">' + rows.map((r) => {
-        const yy = ST.year(r.d), gap = y ? W.quiet(y - yy - 1) : ''; let s = gap ? '<div class="quiet">' + gap + '</div>' : '';
+        const yy = ST.year(r.d); let s = y ? quietLine(y, yy) : '';
         if (yy !== y) s += '<div class="yr">' + yy + (p.b && r.d >= p.b ? ' <span>· age ' + age(r.d) + '</span>' : '') + '</div>';
         y = yy; return s + r.html;
-      }).join('') + (W.quiet(y - ST.year(p.b) - 1) ? '<div class="quiet">' + W.quiet(y - ST.year(p.b) - 1) + '</div>' : '') + '</div>';
+      }).join('') + (y > start ? quietLine(y, start) : '') + '</div>';
       if (L.hidden > 0) h += btn('more', null, 'wide', 'Show all ' + L.all);
     } else h += empty('Nothing on record yet.');
     h += UI.schoolCard(A, p);

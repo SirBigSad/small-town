@@ -166,9 +166,12 @@ try:
           const wd = live.find((p) => ST.W.spouses(p).late.length && p.sp < 0) || live[0]; return { long: long.id, bb: bb.id, wd: wd.id }; }""")
         act('person', y['long']); act('tab', 'life'); pg.wait_for_timeout(300); shot('3a-story', True)
         act('person', y['bb']); act('tab', 'ties'); pg.wait_for_timeout(300); shot('3a-badblood', True)
+        # the Bad blood section itself is far down a long People tab: scroll to it so it is in the picture
+        pg.evaluate("() => { const b = document.querySelector('#screen [data-act=\"go\"][data-arg=\"badblood\"]'); if (b) b.scrollIntoView({ block: 'end' }); }"); shot('3a-badblood-section')
         act('person', y['wd']); pg.wait_for_timeout(300); shot('3a-widow-now'); act('tab', 'ties'); shot('3a-widow-family', True)
         act('wheel', 'people'); act('pseg', 'families'); pg.wait_for_timeout(300); shot('3a-homes'); act('pseg', 'people')
-        act('pf', 'g:mill'); pg.wait_for_timeout(300); shot('3a-people-mill'); act('pf', 'all')
+        # an empty search box first, or the mill chip shows "0 found" for a name typed earlier
+        pg.evaluate("() => { ST.APP.V.pq = null; }"); act('pf', 'g:mill'); pg.wait_for_timeout(300); shot('3a-people-mill'); act('pf', 'all')
         # Stage 3B: a death's story page (who it touches, what came of it), the Ledger's year, Past years as decades
         z = pg.evaluate("""() => { const T = ST.T, P = ST.P, now = ST.APP.now();
           const d = T.E.filter((e) => e.k === 'death' && P(e.w[0]) && P(e.w[0]).dEv === e.i && ST.visible(e, now) && P(e.w[0]).wid0 != null && P(P(e.w[0]).wid0) && !P(P(e.w[0]).wid0).d).pop() || T.E.filter((e) => e.k === 'death').pop();

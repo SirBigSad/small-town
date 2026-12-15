@@ -92,7 +92,7 @@
     stayed: (e, F) => F.p(e.w[0]) + ' and ' + F.p(e.w[1]) + ' decided to stay together.',
     divorce: (e, F) => F.p(e.w[0]) + ' and ' + F.p(e.w[1]) + ' divorced' + (e.x.yrs > 0 ? ' after ' + e.x.yrs + (e.x.yrs === 1 ? ' year' : ' years') : '') + '.',
     slander: (e, F) => F.p(e.w[0]) + ' found out ' + (e.w[1] != null ? F.p(e.w[1]) + ' had been spreading' : 'someone had spread') + ' a false story about ' + him(P(e.w[0])) + '.',
-    argue: (e, F, T) => F.p(e.w[0]) + ' and ' + F.p(e.w[1]) + ' argued about ' + e.x.t + (e.p != null && e.p >= 0 && T.L[e.p].n ? ' at ' + T.L[e.p].n : '') + '.',
+    argue: (e, F, T) => F.p(e.w[0]) + ' and ' + F.p(e.w[1]) + ' argued about ' + e.x.t + (e.p != null && e.p >= 0 && T.L[e.p].n ? ' at ' + (PUBN[T.L[e.p].n] || T.L[e.p].n) : '') + '.',
     feud: (e, F) => F.p(e.w[0]) + ' and ' + F.p(e.w[1]) + ' stopped speaking to each other.',
     peace: (e, F) => F.p(e.w[0]) + ' and ' + F.p(e.w[1]) + ' made peace.',
     favor: (e, F) => F.p(e.w[0]) + ' did ' + F.p(e.w[1]) + ' a good turn.',

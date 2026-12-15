@@ -180,7 +180,7 @@ const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) fails++
     ok(!(await screenText()).includes(st), 'a sealed secret’s words are not on the page');
     await ev((k) => document.querySelector('#screen [data-act="unseal"][data-arg="' + k + '"]').click(), sk);
     ok((await screenText()).includes(st) && await ev((k) => !!document.querySelector('#screen .scard[data-key="' + k + '"] .secret.open'), sk), 'tapping it unseals it');
-    await act('schip', 'money'); ok(await ev(() => [...document.querySelectorAll('#screen .scard')].every((c) => /^(Money)/.test(c.querySelector('.meta').textContent))), 'the Money chip shows only money');
+    await act('schip', 'money'); ok(await ev(() => [...document.querySelectorAll('#screen .scard')].every((c) => /^A money secret/.test(c.querySelector('.meta').textContent))), 'the Money chip shows only money');
     await act('schip', 'all');
   } else console.log('note: no secrets to unseal');
   await act('wheel', 'more');

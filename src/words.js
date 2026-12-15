@@ -40,11 +40,13 @@
     return ST.whyOf(p).filter((w) => {
       const e = ST.T.ei[w.ev]; if (!e || w.sec || W.hushed(e) || QUIET.test(w.t)) return false;
       if (w.t === 'Drinking hard' && !(ST.drinkPublic && ST.drinkPublic(p.id))) return false;
+      // A grudge over a private loan is only for the player (the Bad blood page tags it "Only you know").
+      if (e.k === 'unpaid' && /^A grudge against /.test(w.t)) return false;
       return true;
     });
   };
   // Names written as plain words (strips the link marks the screens use).
-  W.plainNames = (text) => String(text == null ? '' : text).replace(/\u0001\d+\|([^\u0002]*)\u0002/g, '$1');
+  W.plainNames = (text) => String(text == null ? '' : text).replace(/\u0001\d+\|([^\u0002]*)\u0002(\.?)/g, (m, l, d) => l + (d && /\.$/.test(l) ? '' : d));
   const say = (e) => W.plainNames(ST.text(e, PLAIN));
 
   // ---------- indexes (built once per town and length, never stored on the town) ----------
@@ -245,13 +247,16 @@
   // ---------- everything only you know, as one flat list (stage 1 helper, grouped in stage 3) ----------
   W.secretList = (now) => W.cache('secrets:' + now.hour, () => {
     const T = ST.T, S = ST.secrets(now), out = [];
-    const add = (key, id, other, cat, text, w) => { if (id == null || !P(id) || !here(P(id))) return; out.push({ key: key, id: id, other: other != null && other >= 0 && P(other) ? other : -1, cat: cat, text: text, w: w }); };
+    const add = (key, id, other, cat, text, w, more) => { if (id == null || !P(id) || !here(P(id))) return; out.push({ key: key, id: id, other: other != null && other >= 0 && P(other) ? other : -1, cat: cat, text: text, w: w, more: more || '' }); };
     S.rumors.forEach((r) => {
       if (r.k === 'drinking' && r.ab.every((id) => P(id).drink < 2)) return;
       const kn = Object.keys(r.kn).map(Number).filter((id) => P(id) && here(P(id)) && r.ab.indexOf(id) < 0).length;
       const t = W.plainNames(ST.rumorText(r, 0, PLAIN)) + '. ' + (kn === 0 ? 'Nobody else knows.' : kn === 1 ? 'One other person knows.' : kn >= 20 ? 'Plenty of people have heard.' : kn + ' others know.');
       const cat = r.k === 'affair' ? 'affair' : r.k === 'debt' ? 'money' : r.k === 'drinking' ? 'health' : r.k === 'theft' || r.k === 'jail' || r.k === 'arson' ? 'crime' : 'family';
-      add('r' + r.i, r.ab[0], r.ab[1], cat, t, r.k === 'affair' ? 5 : 3);
+      // Who it would hurt if it came out (not the one it is about), and since when.
+      const hurt = (ST.hurts ? ST.hurts(r) : []).filter((id) => r.ab.indexOf(id) < 0 && r.kn[id] == null && P(id));
+      const more = (hurt.length ? 'Would hurt ' + ST.list(hurt.slice(0, 3).map((id) => P(id).fn)) + ' · ' : '') + 'Since ' + ST.year(r.born);
+      add('r' + r.i, r.ab[0], r.ab[1], cat, t, r.k === 'affair' ? 5 : 3, more);
     });
     S.cases.forEach((c) => add('c' + c.i, c.cu, c.wrong ? c.def : -1, 'crime', 'Did the ' + ST.CASEWORD[c.k] + (c.pl != null && T.L[c.pl] ? ' at ' + ST.plName(T.L[c.pl]) : '') + ' in ' + ST.year(c.d) + (c.wrong && P(c.def) ? '. ' + ST.full(P(c.def)) + ' was convicted instead.' : c.st === 'cold' ? '. The case went cold.' : '. Nobody knows.'), 5));
     S.babies.forEach((p) => add('b' + p.id, p.id, p.sp, 'family', 'Expecting a baby, due in ' + ST.MON[ST.ymd(p.preg.due).m] + '. Has not told anyone.', 4));
@@ -531,7 +536,7 @@
   W.bitter = (p) => {
     const w = p.why || {};
     // A grudge from the last six years, or a feud that is still going.
-    if (Object.keys(w).some((k) => /^grudge\d+$/.test(k) && okEv(w[k]) && ST.T.ei[w[k]].d > ST.T.day - 2190 && P(+k.slice(6)) && !P(+k.slice(6)).d)) return true;
+    if (Object.keys(w).some((k) => /^grudge\d+$/.test(k) && okEv(w[k]) && ST.T.ei[w[k]].k !== 'unpaid' && ST.T.ei[w[k]].d > ST.T.day - 2190 && P(+k.slice(6)) && !P(+k.slice(6)).d)) return true;
     return Object.keys(p.r).some((k) => p.r[k][4] && P(+k) && here(P(+k)));
   };
   W.mood = (p) => {
@@ -654,7 +659,10 @@
     return { items: shown, all: total, hidden: total - shown.length, came: came };
   };
   // "Seven quieter years" between two years of a life (none for a gap under two years).
-  W.quiet = (n) => (n >= 2 ? (n < NUMW.length ? NUMW[n] : String(n)) + ' quieter years' : '');
+  // Always in words, so one life does not switch between "Five" and "20".
+  const TEENW = ['Thirteen', 'Fourteen', 'Fifteen', 'Sixteen', 'Seventeen', 'Eighteen', 'Nineteen'], TENSW = ['', '', 'Twenty', 'Thirty', 'Forty', 'Fifty', 'Sixty', 'Seventy', 'Eighty', 'Ninety'];
+  const wordsN = W.wordsN = (n) => (n < NUMW.length ? NUMW[n] : n < 20 ? TEENW[n - 13] : n < 100 ? TENSW[Math.floor(n / 10)] + (n % 10 ? '-' + NUMW[n % 10].toLowerCase() : '') : String(n));
+  W.quiet = (n) => (n >= 2 ? wordsN(n) + ' quieter years' : '');
 
   // E20: what is going on in a home, and how much. { hook, score }
   W.hhHook = (h) => {
@@ -666,7 +674,10 @@
     else if (ms.some((p) => (c.seats || []).indexOf(p.id) >= 0)) hooks.push([20, 'A council seat']);
     const baby = ms.filter((p) => ST.age(p, day) < 1)[0]; if (baby) hooks.push([30, 'New baby, ' + first(baby)]);
     const sad = ms.filter((p) => p.grief > 60)[0]; if (sad) hooks.push([25, 'Grieving']);
-    if (ms.some((p) => Object.keys(p.r).some((k) => p.r[k][4] && P(+k) && here(P(+k))))) hooks.push([18, 'A feud in the house']);
+    // A feud between two who share this roof, or else one of them feuding with someone elsewhere in town.
+    const feudWith = (p, inside) => Object.keys(p.r).some((k) => p.r[k][4] && P(+k) && here(P(+k)) && (h.m.indexOf(+k) >= 0) === inside);
+    if (ms.some((p) => feudWith(p, true))) hooks.push([18, 'A feud in the house']);
+    else if (ms.some((p) => feudWith(p, false))) hooks.push([7, 'Someone here has a feud']);
     if (ms.some((p) => p.ill)) hooks.push([16, 'Someone is ill']);
     const own = ms.find((p) => p.job && p.job.role === 'owner' && T.L[p.job.pl]); if (own) hooks.push([12, 'Owns ' + ST.plName(T.L[own.job.pl])]);
     if (h.pl >= 0 && T.L[h.pl] && T.L[h.pl].sale) hooks.push([10, 'House for sale']);
@@ -680,10 +691,10 @@
   W.hhScore = (h) => W.hhHook(h).score;
 
   // E35: where a person spends the day. One of W.DAYGROUPS.
-  W.DAYGROUPS = [['mill', 'The mill'], ['shops', 'Shops and businesses'], ['public', 'Town jobs'], ['away', 'Work out of town'], ['retired', 'Retired'], ['school', 'At school'], ['little', 'Little ones'], ['home', 'At home or out of work']];
+  W.DAYGROUPS = [['mill', 'The mill'], ['shops', 'Shops'], ['public', 'Town jobs'], ['away', 'Out of town'], ['retired', 'Retired'], ['school', 'At school'], ['little', 'Little ones'], ['home', 'At home']];
   W.dayGroup = (p) => {
     const T = ST.T, a = ST.age(p, T.day);
-    if (p.job && p.job.pl === T.millId) return 'mill';
+    if (p.job && p.job.pl === T.millId && p.job.role !== 'owner') return 'mill';
     if (p.job) { const l = T.L[p.job.pl]; return l && l.biz && l.biz.pub ? 'public' : 'shops'; }
     if (p.st === 'commute') return 'away';
     if (p.st === 'retired') return 'retired';
@@ -720,7 +731,18 @@
     const p = P(e.w[0]);
     if (e.k === 'death' && p && p.dEv === e.i) return W.obitLead(p, F);
     const all = sentences(ST.text(e, F)), top = firstOf(ST.text(e));
-    return (W.headline(e) === top ? all.slice(1) : all).join(' ');
+    // A wedding's first sentence ("Sierra and Kinsley were married") is its headline said again.
+    const same = W.headline(e) === top || (e.k === 'wedding' && /were married$/.test(top));
+    return (same ? all.slice(1) : all).join(' ');
+  };
+  // Two events that tell the same thing: a death and the accident or illness of the same person that caused it, or
+  // two of the same kind about the same person. Used to leave out a "Because:" or a cause that only says it again.
+  const SELFK = { millaccident: 1, crash: 1, diagnosed: 1, killing: 1, fire: 1, flood: 1, blizzard: 1, tornado: 1 };
+  W.sameStory = (a, b) => {
+    if (!a || !b) return false;
+    if (a.k === b.k && a.w[0] === b.w[0]) return true;
+    const d = a.k === 'death' ? a : b.k === 'death' ? b : null, o = d === a ? b : a;
+    return !!d && o.w[0] === d.w[0] && (!!SELFK[o.k] || (o.x && o.x.dead === d.w[0]));
   };
   // Births in a list become one item: "Three babies in three weeks" with the babies' first names.
   const spanWord = (days) => {
@@ -755,18 +777,19 @@
   const DEADK = { death: 1, millaccident: 1, killing: 1 };
   W.touched = (e, now) => {
     const main = P(e.w[0]); if (!main) return [];
-    const out = [], seen = {};
+    const out = [], seen = {}, dead = DEADK[e.k] ? main : e.k === 'crash' && e.x && e.x.dead != null ? P(e.x.dead) : null;
     const add = (p, isMain) => {
       if (!p || seen[p.id]) return; seen[p.id] = 1;
       let rel = isMain ? '' : ST.relLabel(main, p); if (HIDEREL.test(rel) || rel === 'Knows' || rel === 'Friendly') rel = '';
-      const m = !p.d && !p.aw ? W.mood(p).word : '';
+      // Little ones get no mood word (a newborn is not lonely), and grief reads the same as What came of it says.
+      const ag = !p.d && !p.aw ? ST.age(p, now.day) : 99, mourns = dead && p.grief > 40 && now.day - e.d < 3 * 365;
+      const m = p.d || p.aw ? '' : ag < 1 ? 'New baby' : ag < 5 ? 'Little one' : mourns ? 'Grieving' : W.mood(p).word;
       const st = p.d ? 'died ' + ST.year(p.d) : p.aw ? 'moved away' : m && m !== 'Content' ? m.toLowerCase() : '';
       const label = rel ? rel + (st ? ', ' + st : '') : st ? Cap(st) : '';
       out.push({ p: p, rel: rel, label: label });
     };
     add(main, true);
     e.w.slice(1).forEach((id) => add(P(id)));
-    const dead = DEADK[e.k] ? main : e.k === 'crash' && e.x && e.x.dead != null ? P(e.x.dead) : null;
     if (dead && dead.dEv === e.i && e.m >= 2) {
       const fam = [dead.wid0, dead.sp].concat(dead.kids, dead.pa, ST.sibs ? ST.sibs(dead) : []).filter((id) => id != null && id >= 0).map(P).filter((q) => q && here(q) && !q.d);
       fam.forEach((q) => { if (out.length < 9) add(q); });
@@ -817,6 +840,9 @@
     const fol = T.follow || [];
     T.P.forEach((p) => { if (!p.nat || p.b >= T.day) return; const D0 = get(dec(ST.year(p.b))); D0.bornN++; D0.born.push(p); });
     T.stats.forEach((s) => { const D0 = get(dec(s.y)); D0.b += s.b || 0; D0.died += s.d || 0; D0.mar += s.mar || 0; D0.pop = s.pop; D0.years.push(s.y); });
+    // The year still going has no numbers yet: its births count from the people born, so "born" and "Born here then" agree.
+    const done = {}; T.stats.forEach((s) => { done[s.y] = 1; });
+    T.P.forEach((p) => { if (p.nat && p.b < T.day && !done[ST.year(p.b)]) get(dec(ST.year(p.b))).b++; });
     const out = Object.keys(by).map(Number).filter((d) => d <= nowY && d >= dec(T.founded)).sort((a, b) => b - a).map((d) => {
       const D0 = by[d];
       D0.born = D0.born.map((p) => [(fol.indexOf(p.id) >= 0 ? 0 : 2) + (p.d || p.aw ? 1 : 0), p.b, p]).sort((a, b) => a[0] - b[0] || a[1] - b[1]).slice(0, 8).map((x) => x[2].id);
@@ -833,7 +859,9 @@
   // E21: the secrets in chips. Your people first, then the biggest kinds: affairs, wrong convictions, other crimes, money,
   // health, family. The favourite children (most of the list) fold into one row of their own ('favs').
   W.SECRETCATS = [['all', 'All'], ['affair', 'Affairs'], ['money', 'Money'], ['health', 'Health'], ['crime', 'Crimes'], ['family', 'Family']];
-  W.SECRETWORD = { affair: 'An affair', money: 'Money', health: 'Health', crime: 'A crime', family: 'Family' };
+  W.SECRETWORD = { affair: 'An affair', money: 'A money secret', health: 'A health secret', crime: 'A crime', family: 'A family secret' };
+  // Who the other person on an opened secret is to it, in a word or two.
+  W.secretOther = (s) => (s.key[0] === 'c' ? 'Convicted instead' : s.key[0] === 'l' ? 'Lent the money' : s.key[0] === 'w' ? 'Gets most of it' : s.key[0] === 'f' ? 'The favorite' : s.key[0] === 'b' ? 'Her husband' : s.cat === 'affair' ? 'The other one' : 'Also in it');
   const secRank = (s) => (s.cat === 'affair' ? 0 : s.key[0] === 'c' && s.other >= 0 ? 1 : s.cat === 'crime' ? 2 : s.cat === 'money' ? 3 : s.cat === 'health' ? 4 : s.key[0] === 'f' ? 6 : 5);
   W.secretGroups = (now) => W.cache('sgroups:' + now.hour, () => {
     const fol = ST.T.follow || [], yours = (s) => (fol.indexOf(s.id) >= 0 || (s.other >= 0 && fol.indexOf(s.other) >= 0) ? 1 : 0);
@@ -860,6 +888,8 @@
   // story), and every feud between two people still in town. Your people first, then the most people, then the newest.
   // [{ key, ev, year, holders, target (-1 for a feud), ids (faces), text (marked), plain, why (marked), sec, yours }]
   const MARKF = { p: (id, label) => mk(id, label || (P(id) ? ST.full(P(id)) : 'someone')), f: (id) => mk(id, P(id) ? P(id).fn : 'someone') };
+  // "It started when Wendy found out about Sharon and her husband."
+  const startWhen = (e) => { const t = (sentences(ST.text(e, MARKF))[0] || '').trim(); return t ? 'It started when ' + lc(t) : ''; };
   W.feuds = (now) => W.cache('feuds', () => {
     const T = ST.T, fol = T.follow || [], by = {}, list = [];
     const grp = (key, ev) => { if (!by[key]) { by[key] = { key: key, ev: ev, holders: [], lines: [], target: -1, feud: false }; list.push(by[key]); } return by[key]; };
@@ -875,16 +905,16 @@
       G.both = true; G.feud = true; M.gone = true;
     });
     for (let i = list.length - 1; i >= 0; i--) if (list[i].gone) list.splice(i, 1);
-    const pairs = {};
+    const pairs = {}, held = {};
+    // Any grudge card already about the same two people tells their story, whatever event it hangs on.
+    list.forEach((G) => { if (G.target < 0) return; G.holders.forEach((h) => { const pk = Math.min(h, G.target) + ':' + Math.max(h, G.target); if (!held[pk] || G.ev === held[pk].ev) held[pk] = G; }); });
     T.live.forEach((id) => {
       const p = P(id); if (!here(p)) return;
       Object.keys(p.r).forEach((k) => {
         const o = P(+k), f = p.r[k][4]; if (!o || !here(o) || !f || !T.ei[f]) return;
         const pk = Math.min(p.id, o.id) + ':' + Math.max(p.id, o.id); if (pairs[pk]) return; pairs[pk] = 1;
-        // A grudge between the same two over the same thing already tells it.
-        const a = by['g' + f + ':' + o.id], b = by['g' + f + ':' + p.id];
-        if (a && a.holders.indexOf(p.id) >= 0) { a.feud = true; return; }
-        if (b && b.holders.indexOf(o.id) >= 0) { b.feud = true; return; }
+        // A grudge between the same two already tells it.
+        if (held[pk]) { held[pk].feud = true; return; }
         const G = grp('f' + pk, f); G.holders = [p.id, o.id]; G.feud = true;
       });
     });
@@ -894,20 +924,20 @@
       if (q && G.both) {
         const a = P(G.holders[0]), lab = ST.relLabel(a, q), rel = FAMREL.test(lab) && !/^(Boss|Coworker)$/.test(lab) ? her(a) + ' ' + lab.toLowerCase().replace(/, separated$/, '') + ' ' : '';
         text = mk(a.id, ST.full(a)) + ' and ' + rel + mk(q.id, ST.full(q)) + ' haven’t forgiven each other since ' + yearOf(e) + '.';
-        why = 'It started with this: ' + lc((sentences(ST.text(e, MARKF))[0] || '').trim());
+        why = startWhen(e);
       } else if (!q) {
         const a = P(G.holders[0]), b = P(G.holders[1]); text = mk(a.id, ST.full(a)) + ' and ' + mk(b.id, ST.full(b)) + ' have been feuding since ' + yearOf(e) + '.';
         // What started it, when the record knows (the feud itself only says they stopped speaking).
         const c = e.k === 'feud' ? ST.causes(e).filter((x) => !ST.dupe(x) && x.k !== 'founded' && (!W.hushed(x) || W.hushed(e)))[0] : e;
-        why = c ? 'It started with this: ' + lc((sentences(ST.text(c, MARKF))[0] || '').trim()) : '';
+        why = c ? startWhen(c) : '';
       }
       else if (n === 1) { const g = G.lines[0]; text = g.named + (g.sober ? ' ' + g.sober : ''); }
       else {
         const hs = G.holders.map(P).sort((a, b) => (fol.indexOf(b.id) >= 0) - (fol.indexOf(a.id) >= 0) || a.b - b.b);
         const names = hs.slice(0, n > 3 ? 2 : 3).map((o) => mk(o.id, ST.full(o)));
         text = Cap(lw(n)) + ' people haven’t forgiven ' + mk(q.id, ST.full(q)) + ' since ' + yearOf(e) + ': ' + listAnd(names.concat(n > 3 ? [lw(n - 2) + ' more'] : [])) + '.';
-        // One of them says why, in the plain words of E23 (the others' reasons are the same thing seen from their side).
-        const g = G.lines[G.holders.indexOf(hs[0].id)] || G.lines[0]; why = g.named + (g.sober ? ' ' + g.sober : '');
+        // What started it, for all of them at once (one holder's own reason would leave the others out).
+        const g = G.lines.find((x) => x.sober); why = startWhen(e) + (g ? ' ' + g.sober : '');
         G.holders = hs.map((o) => o.id);
       }
       const ids = G.holders.concat(q ? [q.id] : []);

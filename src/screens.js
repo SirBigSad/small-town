@@ -17,7 +17,12 @@
   const svg = UI.svg = (n, s) => '<svg aria-hidden="true" width="' + (s || 22) + '" height="' + (s || 22) + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="' + ICON[n] + '"/></svg>';
   // Names inside a sentence become links to the person.
   const LINK = { p: (id, label) => '\u0001' + id + '|' + (label || (P(id) ? ST.full(P(id)) : 'someone')) + '\u0002', f: (id) => '\u0001' + id + '|' + (P(id) ? P(id).fn : 'someone') + '\u0002' };
-  const linked = (s) => esc(s).replace(/\u0001(\d+)\|([^\u0002]*)\u0002/g, (m, id, label) => '<button type="button" class="nm" data-act="person" data-arg="' + id + '">' + label + '</button>');
+  // A full stop or comma right after a name stays on the name's line, and "Jr." never gets a second full stop.
+  const linked = (s) => esc(s).replace(/\u0001(\d+)\|([^\u0002]*)\u0002([.,;:!?)\u2019\u201d]*)/g, (m, id, label, tail) => {
+    if (/\.$/.test(label) && tail.charAt(0) === '.') tail = tail.slice(1);
+    const b = '<button type="button" class="nm" data-act="person" data-arg="' + id + '">' + label + '</button>';
+    return tail ? '<span class="nw">' + b + tail + '</span>' : b;
+  });
   const textL = (e) => linked(ST.text(e, LINK));
   const ini = (p) => p.fn.charAt(0) + p.ln.charAt(0);
   const moodCol = (s) => (s > 70 ? 'var(--family)' : s > 56 ? 'var(--soft)' : s > 42 ? 'var(--work)' : 'var(--trouble)');
