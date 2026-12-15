@@ -309,7 +309,7 @@
     T.L.filter((l) => l.biz && l.biz.pub).forEach((l) => { ST.rolesOpen(l).forEach((role) => { const p = grown.find((x) => !x.job && (x.sex === 'm' || ch(0.5))); if (p) { ST.hire(p, l, role); if (D.COLLEGE[role]) p.edu = 2; } }); });
     grown.forEach((p) => {
       if (p.job) return;
-      if (p.sex === 'f' && p.sp >= 0 && ch(0.7)) { p.st = 'home'; return; }
+      if (p.sex === 'f' && p.sp >= 0 && !ST.wantsWork(p, ST.year(T.day))) { p.st = 'home'; return; }
       const open = T.L.filter((l) => l.biz && !l.biz.pub && l.biz.staff.length < l.biz.cap);
       if (open.length) { const l = open[0].k === 'mill' && ch(0.3) && open.length > 1 ? pick(open) : open[0]; ST.hire(p, l, ST.rolesOpen(l)[0]); } else p.st = 'jobless';
     });

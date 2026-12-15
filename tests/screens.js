@@ -994,7 +994,9 @@ ST.GUIDE.forEach((c, i) => draw('guide ' + c[0], () => UI.guide(A), () => { V.ar
   { V.chart = 'bank'; const yc = UI.yearChart(A); V.chart = null;
     if ((T.bud.hist || []).length >= 2 && yc.indexOf('in today’s dollars') < 0) bad('the town bank chart does not say what it is in today’s dollars', yc.replace(/<[^>]*>/g, ' ').slice(-200));
     const hall = T.L.find((l) => l.k === 'hall'); V.arg = hall.i; const hp = UI.place(A);
-    if (Math.abs(T.bud.net) >= 100 && hp.indexOf('in today’s dollars') < 0) bad('the town hall does not say last year in today’s dollars', ''); V.arg = null; }
+    // Only when prices have moved more than a tenth since last year; otherwise the line would only add noise.
+    const gap = ST.WY(ST.year(T.day)).px / ST.WY(ST.year(T.day) - 1).px > 1.1;
+    if (Math.abs(T.bud.net) >= 100 && gap !== (hp.indexOf('in today’s dollars') >= 0)) bad('the town hall says last year in today’s dollars ' + (gap ? 'not ' : '') + 'when it should', ''); V.arg = null; }
   // R67: the table is pure and reads like the real years.
   { const w = ST.WY(1981); if (w.econ !== -1 || w.draft !== 0 || ST.WY(1969).lot !== 1 || ST.WY(1970).px !== 0.297 || ST.WY(1966).shame.divorce !== 2 || ST.WY(2020).plague == null || ST.WY(1969).days.length !== 1 || ST.WY(2040).px <= ST.WY(2026).px) bad('the table of real years is wrong', JSON.stringify(w).slice(0, 120));
     if (ST.WY(1981) !== w) bad('the table of real years is not kept per year', ''); }
@@ -1081,7 +1083,23 @@ ST.GUIDE.forEach((c, i) => draw('guide ' + c[0], () => UI.guide(A), () => { V.ar
   fake({ k: 'rebuilt', w: [a.id], m: 2, p: HH(a).pl, x: {} }, (e) => { const t = pageOf(e); if (!/moved back into the house/.test(t)) bad('the rebuilt page reads wrong', t.slice(0, 160)); const c = W.catchSay(W.groupNews([e], [])[0], 0); if (c.pose !== 'cheer' || !/Home again/.test(c.text)) bad('Roger has no word for a family back home', c.text); });
   fake({ k: 'displaced', w: [a.id], m: 2, x: { k: 'motel', w: 'tornado', re: 1 } }, (e) => { const c = W.catchSay(W.groupNews([e], [])[0], 0); if (c.pose !== 'sad') bad('Roger is not sad for a family burned out', c.text); });
   { const lot = T.L.find((l) => l.k === 'lot') || T.L.find((l) => l.k === 'home'), k0 = lot.k, hh0 = lot.hh; lot.k = 'lot'; lot.hh = [];
-    { const was = lot.ruin; lot.ruin = { d: T.day - 10, ev: -1 }; V.mf = 'all'; V.mz = 1; V.scrub = null; const m = UI.map(A); drawn++; if (!/class="ruin"/.test(m) || m.indexOf('burned out') < 0) bad('the Map does not draw a burned-out lot', ''); lot.ruin = { d: T.day - 10, ev: -1, h: [0] }; if (UI.map(A).indexOf('being fixed') < 0) bad('the Map does not say a house is being fixed', ''); if (was) lot.ruin = was; else delete lot.ruin; } lot.k = k0; lot.hh = hh0; }
+    { const was = lot.ruin; lot.ruin = { d: T.day - 10, ev: -1 }; V.mf = 'all'; V.mz = 1; V.scrub = null; const m = UI.map(A); drawn++; if (!/class="ruin"/.test(m) || m.indexOf('burned out') < 0) bad('the Map does not draw a burned-out lot', ''); lot.ruin = { d: T.day - 10, ev: -1, h: [0] }; if (UI.map(A).indexOf('being fixed') < 0) bad('the Map does not say a house is being fixed', '');
+      // The lot's own page and sheet name whose house it was and agree with the Map (review fix).
+      { const w0 = lot.was; lot.was = ['Ward']; lot.ruin = { d: T.day - 10, ev: -1 }; const sh = txt(UI.placeSheet(A, lot)); drawn++;
+        if (!/Burned-out house/.test(sh) || !/The old Ward place, burned out/.test(sh) || !/Burned in \d{4}/.test(sh)) bad('a burned-out lot’s sheet reads wrong', sh.slice(0, 200));
+        lot.ruin.h = [0]; V.arg = lot.i; const pg = txt(UI.place(A)); drawn++; if (!/The Ward house, being fixed/.test(pg) || !/coming back/.test(pg)) bad('a lot being fixed reads wrong', pg.slice(0, 200)); V.arg = null; lot.was = w0; }
+      if (was) lot.ruin = was; else delete lot.ruin; } lot.k = k0; lot.hh = hh0; }
+  // Review fixes: wreck headlines and remembered wrecks use the spot's own little word; graduation and weddings in
+  // Coming up and town talk fall on the day and hour they really happen; the voice openers never stack up.
+  fake({ k: 'crash', w: [a.id], m: 3, x: { drunk: 0, at: 'creek' } }, (e) => { if (!/Wreck on the creek bridge/.test(W.headline(e))) bad('a wreck headline does not say "on"', W.headline(e)); });
+  for (let y = 2027; y <= 2034; y++) { const d0 = ST.dnum(y, 4, 25), g = ST.townSoon(d0).concat(ST.townSoon(d0 + 7), ST.townSoon(d0 + 14)).filter((x) => x.k === 'grad'); if (!g.length) bad('no graduation in town talk', y); g.forEach((x) => { const c = ST.ymd(x.d); if (c.dow !== 6 || c.m !== 5 || c.d > 7) bad('town talk puts graduation on the wrong day', y + '-' + (c.m + 1) + '-' + c.d); }); }
+  { const T0 = T.day, sch = T.flags.schoolClosed; T.flags.schoolClosed = 0; for (let y = 2027; y <= 2030; y++) { const d0 = ST.dnum(y, 4, 28); const g = ST.comingUp({ day: d0, hour: 0, min: 0 }, 14).filter((x) => /Graduation/.test(x.t)); if (g.length !== 1) bad('Coming up does not list graduation once', y + ' ' + g.length); g.forEach((x) => { const c = ST.ymd(x.d); if (c.dow !== 6 || x.h !== 14) bad('Coming up puts graduation on the wrong day or hour', y + '-' + (c.m + 1) + '-' + c.d + ' ' + x.h); }); } T.flags.schoolClosed = sch; T.day = T0; }
+  // A planned wedding is listed at the hour and place planned at the engagement.
+  { T.todo.push({ d: T.day + 5, k: 'wedding', a: a.id, b: b.id, ev: -1, hall: 1, hr: 11 }); const da = a.dt, db = b.dt; a.dt = b.id; b.dt = a.id;
+    const w = ST.comingUp({ day: T.day, hour: 0, min: 0 }, 10).filter((x) => /get married/.test(x.t)).pop(); if (!w || w.h !== 11 || !/town hall/.test(w.t)) bad('Coming up lists a planned wedding at the wrong hour or place', w ? w.h + ' ' + w.t : 'none');
+    T.todo.pop(); a.dt = da; b.dt = db; }
+  // Voice openers: never "..., and And" and never "Now, ... now".
+  { const fakeP = (v) => ({ id: 12345, v: v, fn: 'X' }); for (let sd = 0; sd < 300; sd++) [1, 3].forEach((v) => ['And you still left a nickel tip at the diner.', 'It’s $1.02 at the diner now, can you believe it.'].forEach((t) => { const o = ST.say ? ST.say(fakeP(v), t, sd) : null; if (o && (/, and And|, and It’s|Now, .*\bnow\b/i.test(o))) bad('a voice opener stacks up', o); })); }
   // I36: before 1990 the coffee shop is the lunch counter.
   if (ST.eraName('The Daily Grind', day(1980)) !== 'the lunch counter' || ST.eraName('The Daily Grind', day(1995)) !== 'The Daily Grind') bad('the coffee shop is not the lunch counter before 1990', ST.eraName('The Daily Grind', day(1980)));
   // I16 and I20: a town hall wedding says so; the parade led by the mayor says so.

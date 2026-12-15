@@ -124,7 +124,7 @@
     let h = LOOK.topbar({ back: true, eye: [cat(e), ST.dateStr(e.d), ST.clock(e.h)].map((x) => '<span class="nw">' + esc(x) + '</span>').join(' · '), title: 'What happened', right: UI.pinnable(e) ? UI.pinBtn(A, e, true) : '' });
     h += '<div class="bigtext">' + UI.linked(ST.text(e, UI.LINK)) + '</div>';
     if (ST.hushed(e)) h += '<div class="note">' + icon('lock', 'xs') + ' <span class="tag sec">Only you know</span> Only you and the people involved know this. It isn’t in the paper.</div>';
-    if (e.p != null && e.p >= 0 && T.L[e.p]) h += '<div class="chips">' + btn('place', e.p, 'chip', icon('pin', 'xs') + esc(ST.plName(T.L[e.p]))) + '</div>';
+    if (e.p != null && e.p >= 0 && T.L[e.p]) h += '<div class="chips">' + btn('place', e.p, 'chip', icon('pin', 'xs') + esc(ST.plName(T.L[e.p]).replace(/^./, (c) => c.toUpperCase()))) + '</div>';
     if (e.k === 'vote') h += UI.voteCard(A, e);
     if (e.k === 'election' && e.x) h += UI.electionCard(A, e);
     if (e.k === 'death' && P(e.w[0]) && P(e.w[0]).dEv === e.i) h += UI.obitCard(A, P(e.w[0]));

@@ -63,9 +63,12 @@
     for (let i = 0; i < n && spots.length; i++) gone.push(spots.splice(ri(spots.length), 1)[0]);
     const e = ev('tornado', [], { m: 5, x: { n: gone.length, siren: T.flags.siren ? 1 : 0, names: gone.map((l) => l.i) }, h: 17 });
     // The collection goes to the families who lost their houses, or to the owners of the places that were hit.
-    const hit = [];
-    gone.forEach((l) => { if (l.k === 'home') l.hh.forEach((i) => hit.push(i)); else if (l.own >= 0 && HH(P(l.own))) hit.push(HH(P(l.own)).i); });
+    // Families are looked up again after the storm: one staying with kin is then counted in the kin's household, and the
+    // fundraiser keeps that family's share apart for them (see fundraiser).
+    const hit = [], fams = [];
+    gone.forEach((l) => { if (l.k === 'home') l.hh.forEach((i) => { T.H[i].m.forEach((id) => fams.push(id)); }); else if (l.own >= 0 && HH(P(l.own))) hit.push(HH(P(l.own)).i); });
     gone.forEach((l) => ruin(l, e, 'tornado', !T.flags.siren));
+    fams.forEach((id) => { const p = P(id); if (p && here(p) && HH(p)) hit.push(HH(p).i); });
     T.live.map(P).forEach((p) => ST.mem(p, e, -2));
     if (!T.flags.siren && !T.council.issues.some((i) => i.k === 'siren')) ST.raise('siren', e);
     ST.todo(C.day + 10, 'fundraiser', { ev: e, hh: hit.filter((i, n) => hit.indexOf(i) === n) });
@@ -82,20 +85,25 @@
         h.sav -= 9000; h.m.map(P).forEach((p) => ST.mem(p, e, -3));
         if (deadly && ch(0.15)) { const v = P(pick(h.m)); ST.die(v, what === 'fire' ? 'the fire' : 'the tornado', [e]); if (!h.m.length) return; }
         if (h.gone) return;
-        const head = ST.adults(h)[0] || P(h.m[0]), rebuild = h.own && h.sav > -4000;
+        const head = ST.adults(h)[0] || P(h.m[0]), rebuild = h.own && h.sav > -4000, fam = h.m.slice();
         const kin = adultsHere().filter((o) => o.hh !== h.i && HH(o) && HH(o).pl >= 0 && HH(o).pl !== l.i && ['parent', 'child', 'sibling'].indexOf(ST.kin(head, o)) >= 0).sort((a, b) => (ST.kin(head, a) === 'parent' ? 0 : 1) - (ST.kin(head, b) === 'parent' ? 0 : 1) || a.id - b.id)[0];
         const home = T.L.find((x) => x.k === 'home' && !x.hh.length && !x.ab && !x.hold && x !== l) || ST.vacantHome();
         const motel = rebuild ? T.L.find((x) => x.k === 'motel' && x.biz && !x.biz.closed) : null;
         let where = '', d, stay = null;
         // Staying with kin, they live in the kin's household for now; who they are, their savings and their pets are
         // kept with the plan to move back, and they leave together when the house is fixed.
-        if (rebuild && kin) { const kh = HH(kin); stay = { m: h.m.slice(), kh: kh.i, sav: Math.max(0, h.sav), pets: h.pets.map((x) => x.n) }; kh.pets = kh.pets.concat(h.pets); h.pets = []; h.m.slice().map(P).forEach((p) => ST.joinHH(p, kh)); kh.ten += 10; where = 'kin'; }
+        if (rebuild && kin) { const kh = HH(kin); stay = { m: h.m.slice(), kh: kh.i, sav: Math.max(0, h.sav), pets: h.pets.map((x) => x.n), hl: (h.hl || []).map((x) => x.n + '|' + x.d) }; kh.pets = kh.pets.concat(h.pets); h.pets = []; h.m.slice().map(P).forEach((p) => ST.joinHH(p, kh)); kh.ten += 10; where = 'kin'; }
         else if (rebuild && home && home !== l) { ST.settle(h, home); where = 'house'; }
         else if (rebuild && motel) { ST.settle(h, motel); where = 'motel'; }
         else if (home && home !== l) { h.own = 0; ST.settle(h, home); where = 'moved'; }
         else if (kin) { const kh = HH(kin); h.m.slice().map(P).forEach((p) => ST.joinHH(p, kh)); kh.ten += 15; where = 'joined'; }
         else { ST.leaveHH(h, 'after losing the house', [e]); return; }
-        d = ev('displaced', [head.id].concat(kin && (where === 'kin' || where === 'joined') ? [kin.id] : []), { m: 2, c: [e], p: where === 'kin' || where === 'joined' ? HH(kin).pl : where === 'motel' ? motel.i : home ? home.i : -1, x: { k: where, w: what, re: where === 'kin' || where === 'house' || where === 'motel' ? 1 : 0 }, f: -2 });
+        // The family feels the loss; the kin who take them in are named, but it is not their loss to carry.
+        const x = { k: where, w: what, re: where === 'kin' || where === 'house' || where === 'motel' ? 1 : 0 };
+        if ((where === 'house' || where === 'moved') && home.k !== 'home') x.ap = home.k;
+        d = ev('displaced', [head.id].concat(kin && (where === 'kin' || where === 'joined') ? [kin.id] : []), { m: 2, c: [e], p: where === 'kin' || where === 'joined' ? HH(kin).pl : where === 'motel' ? motel.i : home ? home.i : -1, x: x });
+        const feel = (p, f) => { if (!p) return; const m = (p.mem || []).find((x) => x[0] === d); if (m) m[1] = f; else ST.mem(p, d, f); };
+        fam.forEach((id) => feel(P(id), -2)); if (kin && (where === 'kin' || where === 'joined')) feel(kin, 1);
         if (stay) { back.push(h.i); ST.todo(C.day + 120 + ri(121), 'rebuild', Object.assign({ h: h.i, l: l.i, ev: d }, stay)); }
         else if (where === 'house' || where === 'motel') { h.tmp = 1; h.own = 0; back.push(h.i); ST.todo(C.day + 120 + ri(121), 'rebuild', { h: h.i, l: l.i, ev: d }); }
       });
@@ -113,10 +121,25 @@
     let nh = h;
     if (t.m) {
       // Back out of the kin's house: the ones still living there, with their savings and pets.
+      // Anyone who joined the family while they stayed goes with them too: a baby born there, a new husband or wife, and
+      // their children.
       const kh = T.H[t.kh], who = t.m.map(P).filter((p) => here(p) && p.hh === t.kh);
       if (!who.length || !who.some((p) => age(p) >= 18)) return;
+      if (kh) {
+        const ids = {}; who.forEach((p) => { ids[p.id] = 1; });
+        for (let more = true; more;) {
+          more = false;
+          kh.m.forEach((id) => { const q = P(id); if (!q || ids[id] || !here(q)) return; if ((q.sp >= 0 && ids[q.sp]) || (age(q) < 18 && q.pa.some((x) => ids[x]))) { ids[id] = 1; who.push(q); more = true; } });
+        }
+      }
       nh = ST.mkHH(who);
-      if (kh && !kh.gone) { const take = Math.max(0, Math.min(t.sav, kh.sav)); kh.sav -= take; nh.sav += take; const mine = kh.pets.filter((x) => t.pets.indexOf(x.n) >= 0); kh.pets = kh.pets.filter((x) => mine.indexOf(x) < 0); nh.pets = nh.pets.concat(mine); }
+      if (kh && !kh.gone) {
+        const take = Math.max(0, Math.min(t.sav, kh.sav)); kh.sav -= take; nh.sav += take;
+        const mine = kh.pets.filter((x) => t.pets.indexOf(x.n) >= 0); kh.pets = kh.pets.filter((x) => mine.indexOf(x) < 0); nh.pets = nh.pets.concat(mine);
+        // Their family things come home with them.
+        const hl = t.hl || [], things = (kh.hl || []).filter((x) => hl.indexOf(x.n + '|' + x.d) >= 0);
+        if (things.length) { kh.hl = kh.hl.filter((x) => things.indexOf(x) < 0); nh.hl = (nh.hl || []).concat(things); }
+      }
     } else if (!h || h.gone || !h.m.some((id) => here(P(id))) || !h.tmp) { if (h) delete h.tmp; return; }
     else delete h.tmp;
     const was = l.was || []; ST.buildHome(nh, l); l.was = was; delete l.ruin;
@@ -156,6 +179,9 @@
     const e = ev('fundraiser', (pastor ? [pastor.id] : []).concat(givers.map((p) => p.id).filter((id) => !pastor || id !== pastor.id)), { m: 2, c: [t.ev], p: church ? church.i : -1, x: { amt: amt, hh: hs.map((h) => h.i), top: top ? top[0].id : -1, g: givers.length }, f: 2 });
     hs.forEach((h) => {
       h.sav += Math.round(amt / hs.length);
+      // A family staying with kin is counted in the kin's household for now; their share is kept for them, and goes with
+      // them when they move back into the fixed house.
+      T.todo.forEach((t2) => { if (t2.k === 'rebuild' && t2.m && t2.kh === h.i) t2.sav += Math.round(amt / hs.length); });
       h.m.map(P).forEach((p) => {
         p.n[2] = Math.min(100, p.n[2] + 20); ST.mem(p, e, 2);
         if (age(p) >= 16) givers.forEach((g) => { ST.bump1(p, g, 12, 10); ST.X.owe(g, p); });
@@ -375,7 +401,7 @@
         return;
       }
       // A place of their own: a down payment, and the bank holds the rest as a mortgage.
-      if (!h.own && h.sav > BUY && ad.length && ch(0.12)) {
+      if (!h.own && !h.tmp && h.sav > BUY && ad.length && ch(0.12)) {
         // Creek-side lots are cheap because of the water. Before there is a levee only some will risk it.
         const home = T.L.find((l) => l.k === 'home' && !l.hh.length && !l.ab && !l.hold), lot = home ? null : ST.emptyLot('res') || (T.flags.levee || ch(0.3) ? ST.emptyLot('creek') : null);
         if (home) { const was = home.was.length ? home.was[home.was.length - 1] : ''; ST.settle(h, home); h.own = 1; home.own = h.i; h.sav -= BUY - 3000; h.mort = 180; ev('boughthome', ad.map((p) => p.id), { m: 2, p: home.i, x: { was: was }, f: 2 }); }

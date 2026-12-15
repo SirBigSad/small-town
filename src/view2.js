@@ -149,9 +149,10 @@
       const fam = F.p(e.w[0]) + ' and family', lost = e.x.w === 'tornado' ? 'the storm' : 'the fire';
       if (e.x.k === 'kin') return fam + ' are staying with ' + F.p(e.w[1]) + ' until the house is fixed.';
       if (e.x.k === 'motel') return fam + ' are staying at the motel until the house is fixed.';
-      if (e.x.k === 'house') return fam + ' are staying in an empty house until theirs is fixed.';
+      const ap = e.x.ap === 'apts' ? 'in the apartments' : e.x.ap === 'trailer' ? 'at the trailer park' : '';
+      if (e.x.k === 'house') return fam + ' are staying ' + (ap || 'in an empty house') + ' until theirs is fixed.';
       if (e.x.k === 'joined') return fam + ' moved in with ' + F.p(e.w[1]) + ' after ' + lost + '. They won’t be rebuilding.';
-      return fam + ' found another house after ' + lost + '. They won’t be rebuilding.';
+      return fam + (ap ? ' moved ' + ap : ' found another house') + ' after ' + lost + '. They won’t be rebuilding.';
     },
     rebuilt: (e, F, T) => F.p(e.w[0]) + ' and family moved back into the house on ' + (T.L[e.p] ? T.L[e.p].st : 'their street') + '. It’s fixed, and it smells of new paint.'
   });
@@ -349,7 +350,7 @@
     fight: (e, p, o) => 'Came to blows with ' + (o ? o.fn : 'somebody') + '. My knuckles are telling me about it.',
     rescue: (e, p, o) => (mine(e, p) ? 'Pulled ' + (o ? o.fn : 'somebody') + ' out of the water. I don’t remember deciding to.' : (o ? o.fn : 'Someone') + ' pulled me out of the water. I’m alive because of ' + (o && o.sex === 'f' ? 'her' : 'him') + '.'),
     crash: (e, p) => (mine(e, p) ? 'The wreck ' + ST.spotAt(e.x && e.x.at) + '. I keep hearing it.' : e.x && e.x.pass ? 'I was in the car when it went off the road ' + ST.spotAt(e.x.at) + '. I’m sore all over.' : 'Somebody ran into me ' + ST.spotAt(e.x && e.x.at) + '. I’m sore all over.'),
-    displaced: (e, p) => (mine(e, p) ? (e.x.re ? 'Lost the house. We’re staying ' + (e.x.k === 'motel' ? 'at the motel' : e.x.k === 'kin' ? 'with family' : 'in somebody else’s empty house') + ' until it’s fixed.' : 'Lost the house. We won’t be building it back.') : 'Family whose house is gone are staying with us. Full house tonight.'),
+    displaced: (e, p) => (mine(e, p) ? (e.x.re ? 'Lost the house. We’re staying ' + (e.x.k === 'motel' ? 'at the motel' : e.x.k === 'kin' ? 'with family' : e.x.ap === 'apts' ? 'in the apartments' : e.x.ap === 'trailer' ? 'at the trailer park' : 'in somebody else’s empty house') + ' until it’s fixed.' : 'Lost the house. We won’t be building it back.') : 'Family whose house is gone are staying with us. Full house tonight.'),
     rebuilt: () => 'Back in our own house. It smells of new paint, and I can’t stop walking through the rooms.',
     orphans: (e, p) => (e.w[e.w.length - 1] === p.id ? 'The children are with me now. I’ll do my best by them.' : 'We have a new house to live in now. It doesn’t feel like ours yet.'),
     fading: () => '',
@@ -489,7 +490,7 @@
       // Nor give away what the clock hasn't reached: a funeral for a death later today, a wedding not yet announced.
       if (t.ev > 0 && T.ei[t.ev] && !ST.visible(T.ei[t.ev], now)) return;
       const p = ok(t.p) ? P(t.p) : null, sec = t.ev > 0 && T.ei[t.ev] && ST.isSecret(T.ei[t.ev]);
-      if (t.k === 'wedding' && ok(t.a) && ok(t.b) && here(P(t.a)) && here(P(t.b)) && P(t.a).dt === t.b) add(t.d, 14, F.p(t.a) + ' and ' + F.p(t.b) + ' get married.', { ev: t.ev, cat: 'love' });
+      if (t.k === 'wedding' && ok(t.a) && ok(t.b) && here(P(t.a)) && here(P(t.b)) && P(t.a).dt === t.b) { const hallW = t.hall != null ? !!t.hall : (P(t.a).t[D.TR.faith] <= 45 && P(t.b).t[D.TR.faith] <= 45) || P(t.a).ex.length > 0 || P(t.b).ex.length > 0; add(t.d, t.hr != null ? t.hr : hallW ? 11 : [11, 13, 14, 16][Math.floor(ST.hash(t.a, t.b, t.d) * 4)], F.p(t.a) + ' and ' + F.p(t.b) + ' get married' + (hallW ? ' at the town hall.' : ' at First Church.'), { ev: t.ev, cat: 'love' }); }
       else if (t.k === 'funeral' && p) add(t.d, 11, 'The funeral for ' + F.p(p.id) + ' at First Church.', { ev: t.ev, cat: 'loss' });
       else if (t.k === 'release' && p && p.jail && !p.d) add(t.d, 10, F.p(p.id) + ' is due home from the county jail.', { ev: t.ev, p: p.id });
       else if (t.k === 'jail' && p && here(p)) add(t.d, 9, F.p(p.id) + ' goes to the county jail' + (t.mo && t.mo < 200 ? ' for ' + (t.mo >= 24 && t.mo % 12 === 0 ? nw(t.mo / 12) + ' years' : nw(t.mo) + ' months') : '') + '.', { ev: t.ev, cat: 'trouble', sec: sec });
@@ -508,7 +509,7 @@
       if (c.y % 2 === 0 && c.m === 8 && c.d === 2) add(d, 9, 'The candidates for council and mayor announce.', { pl: hall ? hall.i : -1 });
       if (c.y % 2 === 0 && c.m === 10 && c.dow === 2 && c.d >= 2 && c.d <= 8) { const r = c0.race, ms = r ? r.m.filter(ok).filter((i) => here(P(i))) : []; add(d, 21, 'Election day.' + (ms.length >= 2 ? ' ' + F.p(ms[0]) + ' and ' + F.p(ms[1]) + ' are running for mayor.' : ms.length ? ' ' + F.p(ms[0]) + ' is running for mayor.' : ''), { pl: hall ? hall.i : -1, race: 1 }); }
       if (!T.flags.schoolClosed && sch && (c.m === 8 || c.m === 9) && c.dow === 5 && c.d > 3 && T.noTeam !== c.y) add(d, 19, c.m === 9 && c.d > 24 && T.N ? 'Friday football: the ' + T.N.name + ' game.' : 'Friday night football.', { pl: sch.i, cat: 'school' });
-      if (c.m === 5 && c.d === 3 && sch && !T.flags.schoolClosed) add(d, 18, 'Graduation at the school.', { pl: sch.i, cat: 'school' });
+      if (c.m === 5 && c.dow === 6 && c.d <= 7 && sch && !T.flags.schoolClosed) add(d, 14, 'Graduation at the school.', { pl: sch.i, cat: 'school' });
       if (c.m === 6 && c.d === 4) add(d, 10, 'The Fourth of July parade down Main St.', { ev: last('parade') });
       if (c.m === 7 && c.dow === 6 && c.d >= 8 && c.d <= 14) add(d, 14, 'The county fair, and the pie contest.', { ev: last('fair') });
       if (c.m === 11 && c.d === 24 && church) add(d, 19, 'The Christmas pageant at First Church.', { pl: church.i });

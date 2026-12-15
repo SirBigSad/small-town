@@ -141,7 +141,8 @@
   };
   const tidy0 = X.tidy; X.tidy = (T) => { tidy0(T); tidyOut(T); };
   X.upgrade = (T) => { if (T.v >= 2 && T.G) return; const s = T.s; X.init(T); T.v = 2; T.P.forEach((p) => { if (here(p)) X.seedPerson(p); }); T.s = s; };
-  const hcap = (p, k) => 55 + Math.round(ST.hash(p.id, HK.indexOf(k), 5) * 45);
+  let HKI = null; // each hobby's place in HK, looked up once (speed-up, same towns)
+  const hcap = (p, k) => { if (!HKI) { HKI = {}; HK.forEach((x, i) => { HKI[x] = i; }); } const i = HKI[k]; return 55 + Math.round(ST.hash(p.id, i == null ? -1 : i, 5) * 45); };
   X.seedPerson = (p) => {
     const a = age(p); p.hb = {}; p.hc = p.hc || []; p.ch = p.ch || {};
     if (a >= 9) { const n = 1 + (a >= 16 && ch(0.6) ? 1 : 0) + (a >= 30 && ch(0.3) ? 1 : 0); for (let i = 0; i < n; i++) { const k = pick(HK); if (!p.hb[k]) p.hb[k] = Math.round(Math.min(hcap(p, k), 12 + (a - 9) * (1.5 + rnd() * 3))); } }
@@ -157,21 +158,23 @@
   // A household's month: what comes in and what goes out. The town uses this each month and the household screen shows it,
   // so the two can never disagree (only a bill nobody planned for is left out). Jobless pay runs for six months; heavy drinking costs $160 a month a head.
   X.hhMoney = (h, day) => {
-    const T = ST.T, pl = h.pl >= 0 ? T.L[h.pl] : null; let inc = 0, drinkers = 0, cut = '';
-    // Short weeks at the mill take a fifth off a mill hand's pay; hard times cut everyone else's hours a little.
+    const T = ST.T, pl = h.pl >= 0 ? T.L[h.pl] : null; let inc = 0, drinkers = 0, cut = '', keeper = 0;
+    // Short weeks at the mill take a fifth off a mill hand's pay; hard times cut everyone else's hours a little. Someone
+    // keeping house still brings a little in: sewing taken in, other people's children minded, eggs and pies sold; and
+    // the house costs less to run (no sitter, cooking from scratch). (S0: more wives keep house in the early decades, I37.)
     const ml = T.L[T.millId], sw = ml && ml.biz && ml.biz.sw && !ml.biz.closed, rec = T.econ && T.econ.rec;
     h.m.forEach((id) => {
       const p = T.P[id];
       if (p.job) { let w = ST.wage(p); if (p.job.role !== 'owner') { if (sw && p.job.pl === T.millId) { w *= 0.8; cut = 'mill'; } else if (rec && !T.L[p.job.pl].biz.pub) { w *= 0.93; cut = cut || 'rec'; } } inc += w; }
-      else if (p.st === 'commute') { inc += rec ? 2190 : 2350; if (rec) cut = cut || 'rec'; } else if (p.st === 'retired') inc += 1150; else if (p.st === 'jobless' && p.jl && day - p.jl < 180) inc += 800;
+      else if (p.st === 'commute') { inc += rec ? 2190 : 2350; if (rec) cut = cut || 'rec'; } else if (p.st === 'retired') inc += 1150; else if (p.st === 'home' && h.m.length > 1) { inc += 900; keeper = 1; } else if (p.st === 'jobless' && p.jl && day - p.jl < 180) inc += 800;
       if (p.drink >= 2) drinkers++;
     });
     const j2 = h.j2 && h.m.indexOf(h.j2.p) >= 0 ? 650 : 0; inc += j2; inc = Math.round(inc);
     const housing = !pl ? 300 : pl.k === 'trailer' ? 240 : h.own ? (h.mort > 0 ? 520 : 70) : 430;
-    const out = 430 + 245 * h.m.length + housing + drinkers * 160 + (T.flags.levy ? 30 : 0);
-    // Most of what is left after the bills gets spent too, at the shops, on the kids, on a night out; careful families
-    // put more by, and money in the bank gets spent a little at a time.
-    const head = h.m.map((id) => T.P[id]).find((p) => age(p) >= 18) || T.P[h.m[0]], keep = head ? clamp(0.22 + (head.t[TR.trad] - 50) / 400 + (head.t[TR.amb] - 50) / 500, 0.02, 0.3) : 0.22;
+    const out = 430 + 245 * h.m.length + housing + drinkers * 160 + (T.flags.levy ? 30 : 0) - keeper * 150;
+    // Most of what is left after the bills gets spent too, at the shops, on the kids, on a night out; careful families,
+    // and homes where someone keeps house and the books, put more by, and money in the bank gets spent a little at a time.
+    const head = h.m.map((id) => T.P[id]).find((p) => age(p) >= 18) || T.P[h.m[0]], keep = head ? clamp(0.22 + (head.t[TR.trad] - 50) / 400 + (head.t[TR.amb] - 50) / 500 + keeper * 0.1, 0.02, 0.4) : 0.22;
     const spend = Math.max(0, inc - out) * (1 - keep) + Math.max(0, h.sav - 3000) * 0.01;
     return { inc: inc, out: out, spend: spend, drinkers: drinkers, cut: cut, j2: j2 };
   };

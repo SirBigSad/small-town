@@ -642,7 +642,7 @@
   // all (how many there are), hidden (how many "Show all" adds), came (year, when they came from somewhere else) }.
   // The person's own events (even ones only you know: the Story tab is your view), grandchildren born, parents, a
   // husband or wife and children dying. About twelve, keeping marriage, children and deaths; newest first.
-  const KEEPK = { wedding: 1, divorce: 1, birth: 1, death: 1, engaged: 1, arrived: 1, widowed: 1 };
+  const KEEPK = { wedding: 1, divorce: 1, birth: 1, death: 1, engaged: 1, arrived: 1, widowed: 1, crash: 1, displaced: 1 };
   W.life = (p, now, all) => {
     const T = ST.T, seen = {}, items = [];
     const add = (e, k) => { if (!e || seen[e.i] || !ST.visible(e, now) || ST.dupe(e)) return; seen[e.i] = 1; items.push({ e: e, k: k }); };
@@ -716,7 +716,7 @@
   const yrsW = (n) => (n === 1 ? 'a year' : n + ' years');
   const twn = () => ST.T.name.split(' ')[0];
   const score = (x) => x.us + '-' + x.them;
-  const crashAt = (x) => ST.spotName(x && x.at);
+  const crashAt = (x) => ST.spotAt(x && x.at);
   const kidsOf = (e) => e.w.slice(0, -1).map((id) => (P(id) ? P(id).fn : 'the children'));
   const HEADS = {
     arrest: (e, x, a) => a && a + ' arrested for theft',
@@ -727,7 +727,7 @@
     cleared: (e, x, a) => a && a + ' cleared, ' + (x.yrs >= 1 ? yrsW(x.yrs) + ' late' : 'at last'),
     closed: (e, x) => x.name && x.name + ' closes its doors' + (x.yrs >= 2 ? ' after ' + x.yrs + ' years' : ''),
     confess: (e, x, a) => a && a + ' owns up to the ' + ((ST.CASEWORD || {})[x.k] || 'crime'),
-    crash: (e, x, a, b) => (x.dead != null && P(x.dead) ? nameAt(x.dead, e) + ' killed in a wreck at ' + crashAt(x) : x.died && a ? a + ' killed in a wreck at ' + crashAt(x) : a && 'Wreck at ' + crashAt(x) + (x.drunk ? ': ' + a + ' was drunk' : b ? (x.pass ? ': ' + b + ' hurt riding with ' + a : ': ' + a + ' hits ' + b) : '')),
+    crash: (e, x, a, b) => (x.dead != null && P(x.dead) ? nameAt(x.dead, e) + ' killed in a wreck ' + crashAt(x) : x.died && a ? a + ' killed in a wreck ' + crashAt(x) : a && 'Wreck ' + crashAt(x) + (x.drunk ? ': ' + a + ' was drunk' : b ? (x.pass ? ': ' + b + ' hurt riding with ' + a : ': ' + a + ' hits ' + b) : '')),
     cuts: (e, x) => x.role && 'Town lets its ' + x.role + ' go to balance the books',
     divorce: (e, x, a, b) => a && b && a + ' and ' + b + ' split' + (x.yrs > 0 ? ' after ' + yrsW(x.yrs) : ''),
     dollaropen: () => 'Dollar Barn comes to Main St',

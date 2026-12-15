@@ -146,7 +146,7 @@
     if (ch(0.7)) {
       const sp = ST.mkPerson({ sex: lead.sex === 'm' ? 'f' : 'm', ln: ln, b: C.day - Math.round((ha - 3 + ri(6) + rnd()) * 365.25), arr: C.day });
       // The family name is the husband's: whoever of the two is the wife was born with another.
-      (sp.sex === 'f' ? sp : lead).bn = pick(D.L); sp.edu = 1; sp.st = sp.sex === 'f' && ch(0.4) ? 'home' : 'jobless'; lead.sp = sp.id; sp.sp = lead.id; lead.ms = sp.ms = C.day - ri(Math.max(1, ha - 21) * 365);
+      (sp.sex === 'f' ? sp : lead).bn = pick(D.L); sp.edu = 1; sp.st = sp.sex === 'f' && !wantsWork(sp, C.y) ? 'home' : 'jobless'; lead.sp = sp.id; sp.sp = lead.id; lead.ms = sp.ms = C.day - ri(Math.max(1, ha - 21) * 365);
       lead.r[sp.id] = [50 + ri(35), 55, C.day, C.day, 0]; sp.r[lead.id] = [50 + ri(35), 55, C.day, C.day, 0]; ST.rkDirty(lead); ST.rkDirty(sp); mem.push(sp);
       const mo = lead.sex === 'f' ? lead : sp, fa = lead.sex === 'f' ? sp : lead, wa = age(mo), nk = wa < 24 ? ri(2) : ri(4), kids = [];
       // Each child at least a year and a half from the next.
@@ -409,7 +409,7 @@
         return;
       }
       if (a >= 19 && age(q) >= 19 && yrs > 0.7 && mine > 50 && theirs > 50 && ch(0.03 + yrs * 0.01)) {
-        if (!p.eng) { p.eng = q.eng = 1; const e = ev('engaged', [p.id, q.id], { m: 2, f: 3 }); let d = C.day + 60 + ri(200); d += (6 - ST.ymd(d).dow + 7) % 7; ST.todo(d, 'wedding', { a: p.id, b: q.id, ev: e }); }
+        if (!p.eng) { p.eng = q.eng = 1; const e = ev('engaged', [p.id, q.id], { m: 2, f: 3 }); let d = C.day + 60 + ri(200); d += (6 - ST.ymd(d).dow + 7) % 7; const w = ST.wedPlan(p, q, d); ST.todo(d, 'wedding', { a: p.id, b: q.id, ev: e, hall: w[0], hr: w[1] }); }
       }
       return;
     }
@@ -427,6 +427,15 @@
       }
     }
   }
+  // Where and when a couple will marry, settled when they get engaged (I16). Neither a churchgoer, or one married before:
+  // maybe the town hall, late in the morning; that grew common only over the years (rare before
+  // the late seventies, nearly every such couple by 2015). Else First Church, at the hour the couple picked. Coming up reads it.
+  const hallShare = (y) => Math.max(0.08, Math.min(1, (y - 1965) / 50));
+  ST.wedPlan = (p, q, day) => {
+    const f = hallShare(ST.year(day)), again = p.ex.length > 0 || q.ex.length > 0;
+    const hall = (again || (p.t[TR.faith] <= 45 && q.t[TR.faith] <= 45)) && ch(f) ? 1 : 0;
+    return [hall, hall ? 11 : [11, 13, 14, 16][Math.floor(ST.hash(Math.min(p.id, q.id), Math.max(p.id, q.id), day) * 4)]];
+  };
   ST.wedding = (t) => {
     const T = ST.T, C = ST.C, p = P(t.a), q = P(t.b);
     if (!here(p) || !here(q) || p.dt !== q.id) return;
@@ -435,12 +444,12 @@
     // ln0 keeps the name she had before, so old news can use the name people had at the time (0: nobody's changed).
     let ln0 = 0;
     if (wife && wife !== hus && hus.sex === 'm' && !T.names[wife.fn + ' ' + hus.ln] && ch(ST.WY(C.y).name)) { ln0 = [wife.id, wife.ln]; ST.nameDrop(wife); wife.ln = hus.ln; ST.nameAdd(wife); }
-    // Neither of them a churchgoer, or one married before: the town hall, late in the morning (I16). Else the church,
-    // at the hour the couple picked.
-    const hallW = (p.t[TR.faith] <= 45 && q.t[TR.faith] <= 45) || p.ex.length > 0 || q.ex.length > 0;
+    // The town hall or the church, at the hour planned at the engagement (a wedding planned before S0 keeps the old rule).
+    const hallW = t.hall != null ? !!t.hall : (p.t[TR.faith] <= 45 && q.t[TR.faith] <= 45) || p.ex.length > 0 || q.ex.length > 0;
     const church = T.L.find((l) => l.k === (hallW ? 'hall' : 'church'));
-    const e = ev('wedding', [p.id, q.id], { m: 3, c: [t.ev], p: church ? church.i : -1, h: hallW ? 11 : [11, 13, 14, 16][Math.floor(ST.hash(p.id, q.id, C.day) * 4)], f: 3, x: { ln0: ln0 } });
+    const e = ev('wedding', [p.id, q.id], { m: 3, c: [t.ev], p: church ? church.i : -1, h: t.hr != null ? t.hr : hallW ? 11 : [11, 13, 14, 16][Math.floor(ST.hash(p.id, q.id, C.day) * 4)], f: 3, x: { ln0: ln0 } });
     ST.X.onWedding(p, q, e);
+    if (wife && wife !== hus) keepHouse(wife, 0.8);
     T.yr.mar++;
     ST.bump(p, q, 15, 15);
     // Where to live: a place of their own if there is one, else with family, else they go.
@@ -497,6 +506,7 @@
     const e = ev('birth', [kid.id, mo.id].concat(fa ? [fa.id] : []), { m: 2, x: after >= 0 ? { after: after } : null, f: 3, h: ri(24) });
     kid.bEv = e; T.yr.b++; ST.relive();
     { const hk = ST.HK.born; for (let i = 0; i < hk.length; i++) hk[i](kid, e); }
+    keepHouse(mo, 0.6);
     mo.n[0] = Math.max(10, mo.n[0] - 25); mo.n[3] = Math.min(100, mo.n[3] + 20); if (fa) fa.n[3] = Math.min(100, fa.n[3] + 15);
     return kid;
   };
@@ -638,6 +648,8 @@
   function work(p, a) {
     const T = ST.T, C = ST.C, h = HH(p);
     if (p.job) {
+      // A wife the years have not made room for at work gives it up now and then, if the family can do without the pay.
+      if (p.sex === 'f' && p.sp >= 0 && a < 55 && p.job.role !== 'owner' && h && h.sav > 0 && !wantsWork(p, C.y) && ch(0.012)) { ST.unhire(p); p.st = 'home'; return; }
       const pl = T.L[p.job.pl], yrs = (C.day - p.job.since) / 365;
       if (a >= 62 && ch((a - 60) * 0.004) && (p.job.role !== 'pastor' || a > 71)) {
         const owner = p.job.role === 'owner';
@@ -653,6 +665,8 @@
     } else if (p.st === 'jobless') {
       if (!p.jl) p.jl = C.day;
       const months = (C.day - p.jl) / 30;
+      // A wife out of work stays home instead, if the family can manage and the years have not made room for her to work.
+      if (p.sex === 'f' && p.sp >= 0 && a >= 22 && a < 55 && months > 1 && h && h.sav > 0 && !wantsWork(p, C.y) && ch(0.02)) { p.st = 'home'; p.jl = 0; delete p.why.jobless; return; }
       if (months > 2 && a < 60 && (!h || h.truck !== null) && ch(0.035 * T.econ.x * T.econ.x)) {
         p.st = 'commute'; p.com = { town: T.N && T.N.plant && ch(0.55) ? T.N.name : pick(D.RIVALS.slice(1, 4)), what: pick(D.COMMUTE.filter((x) => C.y >= x[1]))[0], since: C.day };
         if (months > 5 || followed(p)) ev('commute', [p.id], { m: months > 5 ? 2 : 1, c: [why(p, 'jobless')], x: { town: p.com.town, what: p.com.what, mo: Math.round(months) } });
@@ -667,12 +681,24 @@
       }
     } else if (p.st === 'commute') {
       if (a >= 63 && ch(0.02)) { p.st = 'retired'; return; }
+      if (p.sex === 'f' && p.sp >= 0 && a < 55 && h && h.sav > 0 && !wantsWork(p, C.y) && ch(0.012)) { p.st = 'home'; p.com = null; return; }
       if (T.econ.rec && ch(0.006)) { p.st = 'jobless'; p.jl = C.day; p.why.jobless = ev('laidoff', [p.id], { m: 2, c: [T.econ.rec], x: { yrs: Math.round((C.day - p.com.since) / 365), k: 'commute', town: p.com.town, what: p.com.what }, f: -2 }); }
     } else if (p.st === 'home' && a < 55) {
-      // More wives go out to work as the years go by (I37): rare in the sixties, common by the nineties.
-      if (h && ch(Math.max(h.sav < 0 ? 0.01 : 0, 0.01 * clamp((ST.WY(C.y).women - 0.3) / 0.3, 0, 1.2)))) { p.st = 'jobless'; p.jl = C.day; }
+      // More wives go out to work as the years go by (I37): about a third in the sixties, two in three by the nineties.
+      // Each wife has her own leaning (fixed by the town's seed and who she is); once the years make room for women like
+      // her, she goes looking for work. A family in debt sends her out whatever the year.
+      if (h && ch(wantsWork(p, C.y) ? 0.01 : h.sav < 0 ? 0.005 : 0)) { p.st = 'jobless'; p.jl = C.day; }
     }
   }
+  // A new wife, or a mother with a new baby, may give up work to keep house, if the years have not made room for a woman
+  // like her to work. Never the owner of a business.
+  const keepHouse = (p, odds) => {
+    const a = age(p); if (a < 18 || a >= 55 || p.sp < 0 || wantsWork(p, ST.C.y)) return;
+    if (p.st === 'jobless') { if (ch(odds)) { p.st = 'home'; p.jl = 0; delete p.why.jobless; } }
+    else if (p.st === 'work' && p.job && p.job.role !== 'owner' && ch(odds)) { ST.unhire(p); p.st = 'home'; }
+  };
+  // Whether the years have made room for a wife like her to work (WY.women is the share of wives at work that year).
+  const wantsWork = ST.wantsWork = (p, y) => ST.hash(p.id, ST.T.seed, 37) < ST.WY(y).women;
   // A grown son or daughter still living in the parents' house.
   const atHome = (p, h) => h.m[0] !== p.id && p.pa.some((id) => id >= 0 && P(id).hh === p.hh);
   ST.startBiz = (p, h) => {
@@ -760,11 +786,12 @@
     o = o || {};
     const T = ST.T, C = ST.C, a = age(p), h = HH(p);
     const hr = o.h != null ? o.h : drunk ? (ch(0.7) ? 23 : 21 + ri(3)) : ch(0.15) ? (21 + ri(8)) % 24 : 6 + ri(14);
-    const night = hr >= 21 || hr < 6, ice = C.m === 11 || C.m <= 1, teen = a < 20;
+    // Mill Rd is busy when the shifts change (about 6 am, 2 pm and 10 pm), and quiet once the mill is shut.
+    const night = hr >= 21 || hr < 6, ice = C.m === 11 || C.m <= 1, teen = a < 20, shift = hr === 5 || hr === 6 || hr === 13 || hr === 14 || hr === 21 || hr === 22;
     let sp = null;
     if (o.at) sp = D.SPOTS.find((x) => x[1] === o.at);
     if (!sp) {
-      const w = D.SPOTS.map((x) => { const f = x[2]; return (drunk ? f.drunk || 1 : 1) * (night ? f.night || 1 : 1) * (ice ? f.ice || 1 : 1) * (teen ? f.teen || 1 : 1) * (x[1] === 'main' && T.flags.stoplight ? 0.3 : 1); });
+      const w = D.SPOTS.map((x) => { const f = x[2]; return (drunk ? f.drunk || 1 : 1) * (night ? f.night || 1 : 1) * (ice ? f.ice || 1 : 1) * (teen ? f.teen || 1 : 1) * (x[1] === 'main' && T.flags.stoplight ? 0.3 : 1) * (f.shift ? (T.flags.millClosed ? 0.2 : shift ? f.shift : 0.4) : 1); });
       let r = rnd() * w.reduce((s, v) => s + v, 0); sp = D.SPOTS[D.SPOTS.length - 1];
       for (let i = 0; i < w.length; i++) { r -= w[i]; if (r < 0) { sp = D.SPOTS[i]; break; } }
     }
@@ -991,7 +1018,7 @@
     if (why(p, 'theft') >= 0 || (p.afr != null && p.afr >= 0)) f = 'found';
     else if (p.job && p.job.pl === T.millId && (T.econ.rec || ST.remembers(p, 'laidoff') >= 0)) f = T.flags.millShaky ? 'mill' : 'job';
     else if (h && h.sav < 500) f = 'money';
-    else if (ST.remembers(p, 'flood') >= 0 && h && T.L[h.pl] && T.L[h.pl].z === 'creek') f = 'creek';
+    else if (h && T.L[h.pl] && T.L[h.pl].z === 'creek' && ST.remembers(p, 'flood') >= 0) f = 'creek';
     else if (a > 62 && p.sp < 0) f = 'alone';
     else if (p.kids.length && p.kids.some((k) => { const c = P(k); return age(c) > 14 && age(c) < 24 && here(c); })) f = 'kids';
     else if (p.ill || a > 70) f = 'health';

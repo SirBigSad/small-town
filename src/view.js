@@ -29,9 +29,16 @@
     const T = ST.T;
     if (l.k === 'home') { if (l.hh.length) return 'the ' + ST.hhName(T.H[l.hh[0]]) + ' home'; return l.ab ? 'an abandoned house' : l.was.length ? 'the old ' + l.was[l.was.length - 1] + ' place' : 'an empty house'; }
     if (l.k === 'farm') return 'the ' + (l.was[l.was.length - 1] || 'old').replace(/ farm$/, '') + ' farm';
+    // A burned or flattened house: whose it was, and whether it is being fixed.
+    if (l.ruin) { const ln = l.was && l.was.length ? l.was[l.was.length - 1] : ''; return l.ruin.h ? (ln ? 'the ' + ln + ' house, being fixed' : 'a house being fixed') : (ln ? 'the old ' + ln + ' place' : 'a house') + (ST.ruinWord(l) === 'storm' ? ', wrecked by the storm' : ', burned out'); }
     return 'an empty lot';
   };
-  ST.plKind = (l) => (l.k === 'home' ? 'Home' : l.k === 'lot' ? (l.ruin ? 'Burned-out lot' : 'Empty lot') : l.k === 'cafe' && ST.year(ST.T.day) < 1990 ? 'Lunch counter' : D.BIZ[l.k] ? D.BIZ[l.k].label.replace(/^./, (c) => c.toUpperCase()) : { hall: 'Town hall', church: 'Church', clinic: 'Clinic', police: 'Police', bank: 'Bank', library: 'Library and post office', school: 'School', park: 'Park', cemetery: 'Cemetery', trailer: 'Trailer park', apts: 'Apartments' }[l.k] || l.k);
+  ST.ruinWord = (l) => { const e = l.ruin && ST.T.ei[l.ruin.ev]; return e && e.k === 'tornado' ? 'storm' : 'fire'; };
+  // One line for a burned or flattened house: when, and what comes next.
+  ST.ruinLine = (l) => {
+    return (ST.ruinWord(l) === 'storm' ? 'Wrecked by the storm in ' : 'Burned in ') + ST.year(l.ruin.d) + '. ' + (l.ruin.h ? 'The family is coming back once it’s fixed.' : 'Nobody is building it back.');
+  };
+  ST.plKind = (l) => (l.k === 'home' ? 'Home' : l.k === 'lot' ? (l.ruin ? (l.ruin.h ? 'Being fixed' : ST.ruinWord(l) === 'storm' ? 'Storm-wrecked house' : 'Burned-out house') : 'Empty lot') : l.k === 'cafe' && ST.year(ST.T.day) < 1990 ? 'Lunch counter' : D.BIZ[l.k] ? D.BIZ[l.k].label.replace(/^./, (c) => c.toUpperCase()) : { hall: 'Town hall', church: 'Church', clinic: 'Clinic', police: 'Police', bank: 'Bank', library: 'Library and post office', school: 'School', park: 'Park', cemetery: 'Cemetery', trailer: 'Trailer park', apts: 'Apartments' }[l.k] || l.k);
 
   // ---- what happened, in a sentence. F.p(id) writes a person's name (plain, or as a link on screen).
   const PLAIN = { p: (id, label) => { const p = P(id); return label || (p ? ST.full(p) : 'someone'); }, f: (id) => { const p = P(id); return p ? p.fn : 'someone'; } };
@@ -386,10 +393,12 @@
     if (p.v === 2) t = t.replace(/^(Well|You know|I think|I guess|Honestly),? /, '').replace(/ I guess\./, '.');
     if (t.length < 26) return t;
     // A name (or "I") keeps its capital after "Well, "; any other first word, contractions like "Don’t" included, does not.
-    if (h < 0.3) { const pre = v[0][Math.floor(h * 100) % v[0].length], w1 = t.split(' ')[0].replace(/[,.!?]$/, ''); if (pre) t = pre + (/, $/.test(pre) && w1 !== 'I' && !/^I’/.test(w1) && !(NAMES()[w1.replace(/’s$/, '')] && !/’(t|ll|re|ve|d|m)$/.test(w1)) ? t.charAt(0).toLowerCase() + t.slice(1) : t); }
+    // No opener in front of a line that starts "And" or "But", and no "Now, " in front of a line that says "now" itself.
+    if (h < 0.3 && !/^(And|But|So) /.test(t)) { let pre = v[0][Math.floor(h * 100) % v[0].length]; if (/^Now/.test(pre) && /\bnow\b/i.test(t)) pre = ''; const w1 = t.split(' ')[0].replace(/[,.!?]$/, ''); if (pre) t = pre + (/(, |, and )$/.test(pre) && w1 !== 'I' && !/^I’/.test(w1) && !(NAMES()[w1.replace(/’s$/, '')] && !/’(t|ll|re|ve|d|m)$/.test(w1)) ? t.charAt(0).toLowerCase() + t.slice(1) : t); }
     else if (h > 0.8 && /[.]$/.test(t)) { const suf = v[1][Math.floor(h * 100) % v[1].length]; if (suf) t = suf.charAt(0) === ',' ? t.replace(/\.$/, '') + suf : t + suf; }
     return t.replace(/^(.)/, (c) => c.toUpperCase());
   }
+  ST.say = say; // for tests/screens.js
   const opt = (arr, a, b, s) => arr[Math.floor(ST.hash(a, b, s) * arr.length)];
   // How many years someone worked before they retired, from their 'retired' event (0 when there is none on record).
   ST.workYears = (p) => { const E = ST.T.E; for (let i = E.length - 1; i >= 0; i--) { const e = E[i]; if (e.k === 'retired' && e.w[0] === p.id) return (e.x && e.x.yrs) || 0; } return 0; };
@@ -464,7 +473,7 @@
       if (c.m === 7 && c.dow === 6 && c.d >= 8 && c.d <= 14 && n <= 6) out.push({ k: 'fair', d: d, n: n });
       if (c.y % 2 === 0 && c.m === 10 && c.dow === 2 && c.d >= 2 && c.d <= 8 && T.council.race) out.push({ k: 'election', d: d, n: n });
       if (sch && T.N && c.m === 9 && c.dow === 5 && c.d > 24 && T.noTeam !== c.y && n <= 6) out.push({ k: 'milford', d: d, n: n });
-      if (sch && c.m === 5 && c.d === 3 && n >= 1) out.push({ k: 'grad', d: d, n: n });
+      if (sch && c.m === 5 && c.dow === 6 && c.d <= 7 && n >= 1) out.push({ k: 'grad', d: d, n: n });
       if (c.m === 6 && c.d === 4 && n >= 1 && n <= 5) out.push({ k: 'parade', d: d, n: n });
       if (c.m === 11 && c.d === 24 && n >= 1) out.push({ k: 'pageant', d: d, n: n });
     }
@@ -639,10 +648,10 @@
     }
     // 5. old times: one of the big days they both lived through, a different one from one day to the next
     const sharedAll = (a.mem || []).map((m) => T.ei[m[0]]).filter((e) => e && e.m >= 4 && day - e.d > 1500 && (b.mem || []).some((m) => m[0] === e.i));
-    const WHAT = { flood: 'the flood', tornado: 'the tornado', title: 'the year we won it all', millclosed: 'the day the mill closed', layoffs: 'the big layoff', blizzard: 'the blizzard', fire: 'the fire', millaccident: 'the accident at the mill', crash: 'the wreck at Main and Church', schoolclosed: 'the school closing', killing: 'that night at the bar', millreopen: 'the day the mill opened back up', drought: 'that dry summer', bypasscancel: 'the year we stopped the bypass', gtitle: 'the year the girls won state', millnotice: 'the summer of the notice on the mill gate', rivalry: 'the year we finally beat ' + (T.N ? T.N.name : 'Milford') };
+    const WHAT = { flood: 'the flood', tornado: 'the tornado', title: 'the year we won it all', millclosed: 'the day the mill closed', layoffs: 'the big layoff', blizzard: 'the blizzard', fire: 'the fire', millaccident: 'the accident at the mill', crash: 'the wreck', schoolclosed: 'the school closing', killing: 'that night at the bar', millreopen: 'the day the mill opened back up', drought: 'that dry summer', bypasscancel: 'the year we stopped the bypass', gtitle: 'the year the girls won state', millnotice: 'the summer of the notice on the mill gate', rivalry: 'the year we finally beat ' + (T.N ? T.N.name : 'Milford') };
     const sharedOk = sharedAll.filter((e) => WHAT[e.k]), shared = sharedOk.length ? pickOne(sharedOk, 11) : null;
     if (shared && ST.hash(a.id, b.id, seed + 4) < 0.5) {
-      const yr = String(ST.year(shared.d)).slice(2), what = WHAT[shared.k], ct = ST.cat(shared);
+      const yr = String(ST.year(shared.d)).slice(2), what = shared.k === 'crash' ? 'the wreck ' + ST.spotAt(shared.x && shared.x.at) : WHAT[shared.k], ct = ST.cat(shared);
       out.topic = 'Old times'; out.ev = shared.i;
       const lr = ST.loreFor ? ST.loreFor(shared.i) : null, was = (shared.d - b.b) / 365.25 > 12 && (b.arr || 0) <= shared.d;
       // The story has grown in the telling. Someone who was there may set it straight.
@@ -657,7 +666,9 @@
       const then = ST.dnum(ST.year(a.b) + 20, 5, 1);
       out.topic = 'Old times';
       A('Coffee was ' + ST.cents(0.4, then) + ' when I was twenty.');
-      B(pickOne(['It’s ' + ST.cash(0.4, day) + ' at the diner now.', 'And you still complained about it.', 'And you still left a nickel tip.'], 34));
+      // Only someone near their age knew them at twenty; the diner only while there is one open.
+      const diner = T.L.some((l) => (l.k === 'diner' || l.k === 'cafe') && l.biz && !l.biz.closed), cup = 'It’s ' + ST.cash(0.4, day) + (diner ? ' at the diner now.' : ' a cup now.');
+      B(Math.abs(aa - ab) <= 12 ? pickOne([cup, 'And you still complained about it.', 'And you still left a nickel tip.'], 34) : cup);
       return out;
     }
     // 6. family

@@ -325,6 +325,7 @@
     const nm = ST.plName(l);
     let h = head(ST.plKind(l) + ' · ' + esc(l.st), nm.replace(/^./, (c) => c.toUpperCase()), btn('showmap', l.i, 'rb', svg('map', 20), 'Show on the map'), true, nm.length > 16);
     const talkers = ids.filter((p) => ST.age(p, now.day) >= 5 && snap.where[p.id].act !== 'asleep');
+    if (l.ruin) h += '<div class="card"><div class="ctext">' + esc(ST.ruinLine(l)) + '</div></div>';
     h += shead('Here now · ' + ids.length);
     h += ids.length ? '<div class="list">' + ids.slice(0, lim(A, 10)).map((p) => prow(p, ST.nowLine(p, snap.where[p.id]))).join('') + '</div>' + moreBtn(A, ids.length, 10, 'people') : '<div class="note">' + (b && b.closed ? 'Closed. Nobody has been inside in a while.' : 'Nobody here right now.') + '</div>';
     if (talkers.length >= 2) h += btn('listenpl', l.i, 'wide solid', svg('ear', 20) + 'Listen in');
@@ -425,7 +426,7 @@
     h += '<div class="bigtext">' + textL(e) + '</div>';
     if (ST.hushed(e)) h += '<div class="note">' + svg('lock', 16) + ' Only you and the people involved know this. It isn’t in the paper.</div>';
     const ppl = e.w.map(P).filter((p) => p);
-    if (ppl.length || (e.p != null && e.p >= 0)) h += '<div class="chips">' + ppl.slice(0, 8).map((p) => pchip(p)).join('') + (e.p != null && e.p >= 0 ? btn('place', e.p, 'chip', svg('map', 16) + esc(ST.plName(T.L[e.p]))) : '') + '</div>';
+    if (ppl.length || (e.p != null && e.p >= 0)) h += '<div class="chips">' + ppl.slice(0, 8).map((p) => pchip(p)).join('') + (e.p != null && e.p >= 0 ? btn('place', e.p, 'chip', svg('map', 16) + esc(ST.plName(T.L[e.p]).replace(/^./, (c) => c.toUpperCase()))) : '') + '</div>';
     if (e.k === 'vote') h += UI.voteCard(A, e);
     if (e.k === 'election' && e.x) h += UI.electionCard(A, e);
     if (e.k === 'death' && P(e.w[0]) && P(e.w[0]).dEv === e.i) h += UI.obitCard(A, P(e.w[0]));
@@ -458,6 +459,7 @@
     let line = '';
     if (b && !b.pub) line = b.closed ? 'Closed since ' + ST.year(b.closed) + '.' : (l.own >= 0 ? 'Run by ' + ST.full(P(l.own)) + '. ' : 'Run by an outside company. ') + (l.k === 'mill' ? Math.round(b.ord) + '% of normal orders, ' + b.staff.length + ' working.' : b.cash < 0 ? 'In the red.' : b.red >= 3 ? 'Losing money ' + b.red + ' months running.' : 'Doing all right.');
     else if (l.hh.length) line = l.hh.length === 1 ? 'Home to ' + ST.list(T.H[l.hh[0]].m.map((id) => P(id).fn)) + '.' : l.hh.length + ' households live here.';
+    else if (l.ruin) line = ST.ruinLine(l);
     else if (l.k === 'home') line = l.ab ? 'Abandoned.' : l.hold ? 'Standing empty while the family argues over it.' : l.sold ? 'Sold in ' + ST.year(l.sold) + '. Nobody living there yet.' : l.sale ? 'For sale since ' + ST.year(l.sale) + '.' : 'Standing empty' + (l.v ? ' since ' + ST.year(l.v) : '') + '.';
     else if (l.k === 'hall') line = T.council.mayor >= 0 ? 'Mayor ' + ST.full(P(T.council.mayor)) + '. ' + T.council.issues.length + ' waiting for a vote.' : 'No mayor right now.';
     else if (l.k === 'school') line = T.flags.schoolClosed ? 'Closed.' : T.live.filter((id) => P(id).st === 'student').length + ' students.';
