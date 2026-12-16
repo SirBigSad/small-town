@@ -149,73 +149,146 @@
     return o.slice().sort((a, b) => a - b).join() === fresh.join() ? null : 'the list of people away (' + o.length + ') differs from a rebuild (' + fresh.length + ')';
   });
 
-  // ---------- where everyone is (moved here from view.js and view2.js, unchanged) ----------
-  // From stage 1 on, the simulation reads where people are, so ANY change to ST.whereIs, OPEN or ST.meetAt changes towns
-  // and needs ST.SIM raised (sim1.js). Display-only wording for "where" goes in ST.nowLine and the view code instead.
+  // ---------- where everyone is (moved here from view.js and view2.js) ----------
+  // The simulation reads these from build 16 on. Any change here changes towns: raise ST.SIM.
+  // (ST.whereIs, OPEN, ST.meetAt, ST.usualAt, ST.spotOf and the town's clock ST.atHour below.) Display-only wording for
+  // "where" goes in ST.nowLine and the view code instead.
   const OPEN = ST.OPEN = { bar: [15, 25], diner: [5, 15], grocery: [7, 20], cafe: [6, 15], alley: [16, 23], pizza: [11, 22], salon: [9, 17], school: [7, 16], mill: [6, 15], farm: [6, 18] };
   // One day's date and place lookups, kept while the day and the places stay the same.
   const dayLook = (T, day) => {
     const K = ST.K(T); let w = K.wd;
-    if (!w || w.day !== day || w.lv !== K.lv) w = K.wd = { day: day, lv: K.lv, ymd: ST.ymd(day), lot: {} };
+    if (!w || w.day !== day || w.lv !== K.lv) w = K.wd = { day: day, lv: K.lv, ymd: ST.ymd(day), lot: lotBlank() };
     return w;
   };
+  // The places whereIs looks up, all in one fixed shape (-9 until looked up): faster to read than a growing map.
+  const NOLOT = -9, lotBlank = () => ({ bar: NOLOT, church: NOLOT, school: NOLOT, park: NOLOT, pizza: NOLOT, diner: NOLOT, cafe: NOLOT, library: NOLOT, cemetery: NOLOT, grocery: NOLOT, hardware: NOLOT, hall: NOLOT, alley: NOLOT });
   const findLot = (T, k) => { const l = T.L.find((x) => x.k === k && !(x.biz && x.biz.closed)); return l ? l.i : -1; };
   ST.KCHK.push((T) => {
     const K = ST.K(T), w = K.wd; if (!w || w.lv !== K.lv) return null;
     if (JSON.stringify(w.ymd) !== JSON.stringify(ST.ymd(w.day))) return 'the date kept for day ' + w.day + ' is wrong';
-    for (const k in w.lot) if (w.lot[k] !== findLot(T, k)) return 'the kept place for ' + k + ' is ' + w.lot[k] + ', a rebuild says ' + findLot(T, k);
+    for (const k in w.lot) if (w.lot[k] !== NOLOT && w.lot[k] !== findLot(T, k)) return 'the kept place for ' + k + ' is ' + w.lot[k] + ', a rebuild says ' + findLot(T, k);
     return null;
   });
-  ST.whereIs = (p, day, hour) => {
-    const T = ST.T, h = HH(p), home = h ? h.pl : -1, look = dayLook(T, day), c = look.ymd, a = ageAt(p, day), wk = c.dow === 0 || c.dow === 6;
-    const r = ST.hash(p.id, day, hour >> 1), r2 = ST.hash(p.id, day, 77);
-    const find = (k) => { const m = look.lot; return k in m ? m[k] : (m[k] = findLot(T, k)); };
-    const at = (pl, act) => ({ pl: pl >= 0 ? pl : home, act: pl >= 0 ? act : 'at home' });
-    if (p.out && day <= p.out[0]) return { pl: -2, act: OUTWORDS[p.out[1]] || 'out of town' };
-    if (hour < 5 || hour >= 23) { if (p.drink >= 2 && hour >= 23 && r2 < 0.4 && find('bar') >= 0) return at(find('bar'), 'closing down the bar'); return { pl: home, act: 'asleep' }; }
-    if (a < 5) return { pl: home, act: 'at home' };
-    if (p.g && ST.meetAt) { const mt = ST.meetAt(p, c, hour); if (mt) return mt; }
+  // Kept as plain functions (no closures made on each call): the Map asks for everyone, and the town's clock (ST.atHour)
+  // asks for everyone three times a day.
+  const lotOf = (T, look, k) => { const m = look.lot; let v = m[k]; if (v === NOLOT || v === undefined) v = m[k] = findLot(T, k); return v; };
+  const spotFor = (T, look, p, day, c, hour) => { const sp = look.sp || (look.sp = {}); let pl = sp[p.id]; if (pl === undefined) pl = sp[p.id] = ST.spotOf(p, day, c, (k) => lotOf(T, look, k)); if (pl < 0) return null; const act = ST.spotAct(T.L[pl], hour); return act ? { pl: pl, act: act } : null; };
+  const hasDog = (h) => { const a = h.pets; for (let i = 0; i < a.length; i++) if (a[i].k === 'dog') return true; return false; };
+  const youngKid = (p, day) => { const k = p.kids, T = ST.T; for (let i = 0; i < k.length; i++) { const q = T.P[k[i]]; if (ageAt(q, day) < 12 && here(q)) return true; } return false; };
+  const WKOPEN = { diner: 1, grocery: 1, farm: 1, cafe: 1, pizza: 1, alley: 1, salon: 1, hardware: 1, motel: 1, dollar: 1, bakery: 1 };
+  // whereCore gives the place and leaves the words in wAct (and the circle in wG, a usual in wRt): no object is made, so
+  // the town's clock can ask for everyone three times a day cheaply. ST.whereIs wraps it.
+  let wAct = '', wG = -1, wRt = 0;
+  const ret = (pl, act) => { wAct = act; return pl; };
+  const retAt = (pl, act, home) => (pl >= 0 ? ret(pl, act) : ret(home, 'at home'));
+  const retO = (o) => { wAct = o.act; if (o.g != null) wG = o.g; if (o.rt) wRt = 1; return o.pl; };
+  const whereCore = (p, day, hour) => {
+    wG = -1; wRt = 0;
+    const T = ST.T;
+    const h = HH(p), home = h ? h.pl : -1, look = dayLook(T, day), c = look.ymd, a = ageAt(p, day), wk = c.dow === 0 || c.dow === 6;
+    if (p.out && day <= p.out[0]) return ret(-2, OUTWORDS[p.out[1]] || 'out of town');
+    const r2 = ST.hash(p.id, day, 77);
+    if (hour < 5 || hour >= 23) { if (p.drink >= 2 && hour >= 23 && r2 < 0.4 && lotOf(T, look, 'bar') >= 0) return retAt(lotOf(T, look, 'bar'), 'closing down the bar', home); return ret(home, 'asleep'); }
+    if (a < 5) return ret(home, 'at home');
+    if (p.g && ST.meetAt) { const mt = ST.meetAt(p, c, hour); if (mt) return retO(mt); }
     // A usual (S1-B): the Sunday grave, the dog walk, the stool at the counter, Friday night at the pizza place.
-    if (p.rt && a >= 10) { const u = ST.usualAt(p, c, day, hour, wk); if (u) return u; }
+    if (p.rt && a >= 10) { const u = ST.usualAt(p, c, day, hour, wk); if (u) return retO(u); }
     // Free time for someone with no usual and no circle goes to the month's spot (S1-B), not a new place every day.
-    const free = !p.rt && !(p.g && p.g.length) && a >= 16, spot = (rr) => { if (!free) return null; const sp = look.sp || (look.sp = {}); let pl = sp[p.id]; if (pl === undefined) pl = sp[p.id] = ST.spotOf(p, day, c, find); if (pl < 0) return null; const act = ST.spotAct(T.L[pl], hour); return act ? { pl: pl, act: act } : null; };
-    if (c.dow === 0 && hour >= 10 && hour < 12 && p.t[TR.faith] > 52) return at(find('church'), 'at church');
+    const free = !p.rt && !(p.g && p.g.length) && a >= 16, r = ST.hash(p.id, day, hour >> 1);
+    if (c.dow === 0 && hour >= 10 && hour < 12 && p.t[TR.faith] > 52) return retAt(lotOf(T, look, 'church'), 'at church', home);
     const fall = c.m === 8 || c.m === 9;
-    if (c.dow === 5 && fall && hour >= 19 && hour < 22 && !T.flags.schoolClosed && (p.st === 'student' ? a >= 12 : r2 < 0.35)) return at(find('school'), 'at the game');
+    if (c.dow === 5 && fall && hour >= 19 && hour < 22 && !T.flags.schoolClosed && (p.st === 'student' ? a >= 12 : r2 < 0.35)) return retAt(lotOf(T, look, 'school'), 'at the game', home);
     if (p.st === 'student') {
       const summer = c.m >= 5 && c.m <= 7 && !(c.m === 5 && c.d < 4);
-      if (!wk && !summer && hour >= 8 && hour < 15) return T.flags.schoolClosed ? { pl: -2, act: 'at school in Milford' } : at(find('school'), 'in class');
-      if (hour >= 15 && hour < 18 || (summer || wk) && hour >= 10 && hour < 18) { if (fall && p.sex === 'm' && a >= 14.4 && !wk && hour < 17) return at(find('school'), 'at practice'); return r < 0.4 ? at(find('park'), 'at the park') : r < 0.5 && a > 12 ? at(find('pizza') >= 0 ? find('pizza') : find('diner'), 'hanging around') : { pl: home, act: 'at home' }; }
-      return { pl: home, act: hour >= 21 ? 'asleep' : 'at home' };
+      if (!wk && !summer && hour >= 8 && hour < 15) return T.flags.schoolClosed ? ret(-2, 'at school in Milford') : retAt(lotOf(T, look, 'school'), 'in class', home);
+      if (hour >= 15 && hour < 18 || (summer || wk) && hour >= 10 && hour < 18) { if (fall && p.sex === 'm' && a >= 14.4 && !wk && hour < 17) return retAt(lotOf(T, look, 'school'), 'at practice', home); return r < 0.4 ? retAt(lotOf(T, look, 'park'), 'at the park', home) : r < 0.5 && a > 12 ? retAt(lotOf(T, look, 'pizza') >= 0 ? lotOf(T, look, 'pizza') : lotOf(T, look, 'diner'), 'hanging around', home) : ret(home, 'at home'); }
+      return ret(home, hour >= 21 ? 'asleep' : 'at home');
     }
     if (p.job) {
       const l = T.L[p.job.pl], o = OPEN[l.k] || [8, 17]; let s = o[0], e = o[1];
-      if (l.k === 'bar') { if (hour >= s || hour < 1) return { pl: l.i, act: p.job.role === 'owner' ? 'behind the bar' : 'working' }; }
+      if (l.k === 'bar') { if (hour >= s || hour < 1) return ret(l.i, p.job.role === 'owner' ? 'behind the bar' : 'working'); }
       else {
-        const works = !wk || ['diner', 'grocery', 'farm', 'cafe', 'pizza', 'alley', 'salon', 'hardware', 'motel', 'dollar', 'bakery'].indexOf(l.k) >= 0 && (c.dow === 6 || l.k === 'diner' || l.k === 'farm') || (l.k === 'church' && c.dow === 0) || (l.k === 'police' && r2 < 0.5);
-        if (works && hour >= s && hour < e) { if (hour === 12 && r < 0.25 && find('diner') >= 0 && l.k !== 'diner') return at(find('diner'), 'at lunch'); return { pl: l.i, act: p.job.role === 'owner' ? 'running the place' : 'working' }; }
+        const works = !wk || WKOPEN[l.k] === 1 && (c.dow === 6 || l.k === 'diner' || l.k === 'farm') || (l.k === 'church' && c.dow === 0) || (l.k === 'police' && r2 < 0.5);
+        if (works && hour >= s && hour < e) { if (hour === 12 && r < 0.25 && lotOf(T, look, 'diner') >= 0 && l.k !== 'diner') return retAt(lotOf(T, look, 'diner'), 'at lunch', home); return ret(l.i, p.job.role === 'owner' ? 'running the place' : 'working'); }
       }
-    } else if (p.st === 'commute' && !wk && hour >= 6 && hour < 18) return { pl: -2, act: 'at work in ' + p.com.town };
+    } else if (p.st === 'commute' && !wk && hour >= 6 && hour < 18) return ret(-2, 'at work in ' + p.com.town);
     else if (!p.job) {
-      if (hour >= 6 && hour < 9 && (p.t[TR.soc] > 48 || p.st === 'retired') && r2 < 0.6) return at(find('cafe') >= 0 && r2 < 0.2 ? find('cafe') : find('diner'), 'having coffee');
-      if (p.st === 'jobless' && p.drink >= 1 && hour >= 15 && hour < 18 && r2 < 0.7) return at(find('bar'), 'drinking early');
-      if (hour >= 9 && hour < 17) { if (r < 0.34 && free) { const s0 = spot(); if (s0) return s0; } if (r < 0.18) return at(find('grocery'), 'shopping'); if (r < 0.26) return at(find('library'), 'at the library'); if (r < 0.34 && a > 60) return at(find('park'), 'on a bench at the park'); if (r < 0.4 && p.wid != null) return at(find('cemetery'), 'visiting the grave'); }
+      if (hour >= 6 && hour < 9 && (p.t[TR.soc] > 48 || p.st === 'retired') && r2 < 0.6) return retAt(lotOf(T, look, 'cafe') >= 0 && r2 < 0.2 ? lotOf(T, look, 'cafe') : lotOf(T, look, 'diner'), 'having coffee', home);
+      if (p.st === 'jobless' && p.drink >= 1 && hour >= 15 && hour < 18 && r2 < 0.7) return retAt(lotOf(T, look, 'bar'), 'drinking early', home);
+      if (hour >= 9 && hour < 17) { if (r < 0.34 && free) { const s0 = spotFor(T, look, p, day, c, hour); if (s0) return retO(s0); } if (r < 0.18) return retAt(lotOf(T, look, 'grocery'), 'shopping', home); if (r < 0.26) return retAt(lotOf(T, look, 'library'), 'at the library', home); if (r < 0.34 && a > 60) return retAt(lotOf(T, look, 'park'), 'on a bench at the park', home); if (r < 0.4 && p.wid != null) return retAt(lotOf(T, look, 'cemetery'), 'visiting the grave', home); }
     }
-    if (hour >= 17 && hour < 19 && r < 0.2 && a >= 10 && h && h.pets.some((x) => x.k === 'dog') && find('park') >= 0) return at(find('park'), 'walking the dog');
+    if (hour >= 17 && hour < 19 && r < 0.2 && a >= 10 && h && hasDog(h) && lotOf(T, look, 'park') >= 0) return retAt(lotOf(T, look, 'park'), 'walking the dog', home);
     // evenings and days off
     if (hour >= 17 && hour < 23) {
-      if (p.drink >= 1 && r2 < (p.drink === 1 ? (c.dow >= 4 ? 0.16 : 0.05) : 0.2 + p.drink * 0.15) * (a > 74 ? 0.3 : 1)) return at(find('bar'), p.drink >= 2 ? 'drinking' : 'having a beer');
-      if (c.dow === 3 && hour >= 18 && hour < 20 && p.t[TR.faith] > 70) return at(find('church'), 'at Wednesday service');
-      if (c.dow === 1 && c.d <= 7 && hour >= 18 && hour < 21 && (T.council.seats.indexOf(p.id) >= 0 || (p.t[TR.nosy] > 72 && r2 < 0.5))) return at(find('hall'), 'at the council meeting');
-      if (hour < 21 && r < 0.1 && p.t[TR.soc] > 50) { const s0 = spot(); if (s0) return s0; }
-      if (hour < 21 && r < 0.1 && p.t[TR.soc] > 50) return at(find('alley') >= 0 ? find('alley') : find('diner'), find('alley') >= 0 ? 'bowling' : 'having supper out');
-      if (hour < 20 && r < 0.18) return at(find('grocery'), 'shopping');
+      if (p.drink >= 1 && r2 < (p.drink === 1 ? (c.dow >= 4 ? 0.16 : 0.05) : 0.2 + p.drink * 0.15) * (a > 74 ? 0.3 : 1)) return retAt(lotOf(T, look, 'bar'), p.drink >= 2 ? 'drinking' : 'having a beer', home);
+      if (c.dow === 3 && hour >= 18 && hour < 20 && p.t[TR.faith] > 70) return retAt(lotOf(T, look, 'church'), 'at Wednesday service', home);
+      if (c.dow === 1 && c.d <= 7 && hour >= 18 && hour < 21 && (T.council.seats.indexOf(p.id) >= 0 || (p.t[TR.nosy] > 72 && r2 < 0.5))) return retAt(lotOf(T, look, 'hall'), 'at the council meeting', home);
+      if (hour < 21 && r < 0.1 && p.t[TR.soc] > 50 && free) { const s0 = spotFor(T, look, p, day, c, hour); if (s0) return retO(s0); }
+      if (hour < 21 && r < 0.1 && p.t[TR.soc] > 50) return retAt(lotOf(T, look, 'alley') >= 0 ? lotOf(T, look, 'alley') : lotOf(T, look, 'diner'), lotOf(T, look, 'alley') >= 0 ? 'bowling' : 'having supper out', home);
+      if (hour < 20 && r < 0.18) return retAt(lotOf(T, look, 'grocery'), 'shopping', home);
     } else if (wk && hour >= 9 && hour < 17) {
-      if (r < 0.36 && free && !(r >= 0.2 && r < 0.3 && p.kids.length)) { const s0 = spot(); if (s0) return s0; }
-      if (r < 0.12) return at(find('grocery'), 'shopping'); if (r < 0.2) return at(find('hardware'), 'at the hardware store'); if (r < 0.3 && p.kids.some((k) => ageAt(P(k), day) < 12 && here(P(k)))) return at(find('park'), 'at the park with the kids'); if (r < 0.36) return at(find('diner'), 'having breakfast out');
+      if (r < 0.36 && free && !(r >= 0.2 && r < 0.3 && p.kids.length)) { const s0 = spotFor(T, look, p, day, c, hour); if (s0) return retO(s0); }
+      if (r < 0.12) return retAt(lotOf(T, look, 'grocery'), 'shopping', home); if (r < 0.2) return retAt(lotOf(T, look, 'hardware'), 'at the hardware store', home); if (r < 0.3 && youngKid(p, day)) return retAt(lotOf(T, look, 'park'), 'at the park with the kids', home); if (r < 0.36) return retAt(lotOf(T, look, 'diner'), 'having breakfast out', home);
     }
-    return { pl: home, act: hour >= 22 || hour < 6 ? 'asleep' : 'at home' };
+    return ret(home, hour >= 22 || hour < 6 ? 'asleep' : 'at home');
   };
+  // ---------- the town's clock (S1-C, R1) ----------
+  // The simulation reads this. Any change here changes towns: raise ST.SIM.
+  // Three sampled hours a day (8 in the morning, noon, 7 in the evening). ST.atHour(h) writes down where everyone living
+  // aged 16 and over is at that hour today (children only talk with children, and do that at school), the first time the
+  // simulation asks for it that day (only in play; never in the town's past). Each place is whereCore's, so the clock and
+  // the Map agree (tests/real.js compares them on 20 days); it costs about 0.15 ms an hour on a desktop. It is
+  // kept in ST.K(T).at = { day, h8, h12, h19 }, each { pos: [id] -> the place (-9 for someone not counted), by: [place] ->
+  // [ids] } with only the public places in by, and emptied at the top of every day. What it holds depends on when in the
+  // day it was written (someone hired at noon), so the screens never read it and never write it (PLAN 1.4): they call
+  // ST.whereIs.
+  // Talk (ST.interact) uses it: the people sitting together are the ones who talk, argue and pass news on.
+  const ATH = ST.ATHOURS = [8, 12, 19];
+  const PRIV = { home: 1, apts: 1, trailer: 1, lot: 1, farm: 1 };
+  // A place where people who do not live there meet: a shop, the church, the park, the school, the mill. Not a house.
+  const isPub = (l) => !!l && !PRIV[l.k] && !l.ruin;
+  ST.isPublic = (pl) => pl != null && pl >= 0 && isPub(ST.T.L[pl]);
+  // The same for every lot at once, kept until the places change (the place counter lv): 1 public, 0 not.
+  const pubLots = (T) => { const K = ST.K(T); let u = K.pub; if (!u || u.lv !== K.lv || u.a.length !== T.L.length) { const a = new Uint8Array(T.L.length); for (let i = 0; i < a.length; i++) a[i] = isPub(T.L[i]) ? 1 : 0; u = K.pub = { lv: K.lv, a: a }; } return u.a; };
+  ST.KCHK.push((T) => { const K = ST.K(T), u = K.pub; if (!u || u.lv !== K.lv || u.a.length !== T.L.length) return null; for (let i = 0; i < u.a.length; i++) if (!!u.a[i] !== isPub(T.L[i])) return 'the kept list of public places is wrong at ' + i; return null; });
+  const NOAT = -9, A16 = 16 * 365.25;
+  ST.atHour = (hour) => {
+    const T = ST.T, K = ST.K(T), day = T.day;
+    let a = K.at; if (!a || a.day !== day) a = K.at = { day: day };
+    const key = 'h' + hour; let x = a[key]; if (x) return x;
+    const live = T.live, pos = new Int32Array(T.P.length).fill(NOAT), by = new Array(T.L.length), pub = pubLots(T), look = dayLook(T, day), c = look.ymd, wk = c.dow === 0 || c.dow === 6;
+    x = a[key] = { pos: pos, by: by };
+    for (let i = 0; i < live.length; i++) {
+      const id = live[i], p = T.P[id]; if (day - p.b < A16) continue;
+      const pl = whereCore(p, day, hour);
+      pos[id] = pl;
+      if (pl >= 0 && pub[pl] === 1) { const b = by[pl]; if (b) b.push(id); else by[pl] = [id]; }
+    }
+    return x;
+  };
+  // Where the simulation has someone at one of the three hours today: the town's clock where it is written, else whereIs.
+  // Never writes the clock (a talk written down only because the player follows someone asks too).
+  ST.placeAt = (p, hour) => {
+    const T = ST.T, a = ST.K(T).at;
+    if (a && a.day === T.day) { const x = a['h' + hour]; if (x && p.id < x.pos.length && x.pos[p.id] !== NOAT) return x.pos[p.id]; }
+    return whereCore(p, T.day, hour);
+  };
+  // The kinds whose hour is set on purpose (the rest get a daytime hour from the dice): what a later day-by-hour view
+  // places at their hour. Talk's argue, favor, told and feud carry the hour the two of them were together (S1-C).
+  ST.HOURED = ['argue', 'favor', 'told', 'feud', 'usual', 'movedseats', 'birth', 'blizzard', 'burglary', 'cantata', 'cleared', 'crash', 'death', 'dui',
+    'election', 'fair', 'fender', 'fight', 'fire', 'flood', 'founded', 'funeral', 'game', 'ggame', 'graduated', 'gteam', 'homecoming', 'killing',
+    'license', 'millfight', 'pageant', 'pancake', 'parade', 'play', 'rescue', 'rivalry', 'titlerun', 'torch', 'tornado', 'vandal', 'verdict',
+    'vfdretire', 'vote', 'wander', 'wedding'];
+  ST.KCHK.push((T) => {
+    const a = ST.K(T).at; if (!a || a.day !== T.day) return null;
+    for (let n = 0; n < ATH.length; n++) {
+      const x = a['h' + ATH[n]]; if (!x) continue;
+      for (let pl = 0; pl < x.by.length; pl++) { const ids = x.by[pl]; if (ids) for (let i = 0; i < ids.length; i++) if (x.pos[ids[i]] !== pl) return 'the town\'s clock at ' + ATH[n] + ' has ' + ids[i] + ' in two places'; }
+    }
+    return null;
+  });
+  // Pure: the same answer whenever it is asked. The screens use it; the simulation asks ST.placeAt (the town's clock).
+  ST.whereIs = (p, day, hour) => { const pl = whereCore(p, day, hour), o = { pl: pl, act: wAct }; if (wG >= 0) o.g = wG; if (wRt) o.rt = 1; return o; };
   // Where a circle meets, if this person's circle is meeting right now.
   ST.meetAt = (p, c, hour) => { const T = ST.T; if (!p.g || !T.G) return null; for (let i = 0; i < p.g.length; i++) { const g = T.G[p.g[i]]; if (g && !g.gone && X.meets(g, c, hour)) { const pl = X.gplace(g); if (pl >= 0) return { pl: pl, act: D.GROUPS[g.k].act, g: g.i }; } } return null; };
 
@@ -463,14 +536,16 @@
     return out;
   };
   // One of the people p usually sees on this weekday (ST.interact's branch), with one roll; null and no roll when none.
-  const mateBuf = [];
+  // ST.slotHit: the slot key (place, hour, weekday) of the last pick, for the place and hour of the talk (S1-C).
+  const mateBuf = [], keyBuf = [];
   ST.slotPick = (p, dow) => {
     const T = ST.T; if (!p.rt && !(p.g && p.g.length)) return null;
     const ks = slotKeys(p, dow); if (!ks.length) return null;
     const m = ST.slots(T), buf = mateBuf; buf.length = 0;
-    for (let i = 0; i < ks.length; i++) { const ids = m[ks[i]]; if (ids) for (let j = 0; j < ids.length; j++) { const q = T.P[ids[j]]; if (q !== p && here(q) && !q.out) buf.push(q); } }
+    const kb = keyBuf; kb.length = 0;
+    for (let i = 0; i < ks.length; i++) { const ids = m[ks[i]]; if (ids) for (let j = 0; j < ids.length; j++) { const q = T.P[ids[j]]; if (q !== p && here(q) && !q.out) { buf.push(q); kb.push(ks[i]); } } }
     if (!buf.length) return null;
-    const q = buf[ST.ri(buf.length)]; buf.length = 0; return q;
+    const n = ST.ri(buf.length), q = buf[n]; ST.slotHit = kb[n]; buf.length = 0; kb.length = 0; return q;
   };
   // The others who share a slot key with p (here), in slot order. key: one key, or all of p's.
   ST.slotMates = (p, key) => {

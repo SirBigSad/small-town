@@ -258,7 +258,7 @@
   // ---- founding the town
   // The simulation's version. Raise it whenever a change makes the same seed give a different town:
   // Rewind can then rebuild a town from its seed only if it was founded with the same version.
-  ST.SIM = 4;
+  ST.SIM = 5;
   // The simulation files after sim4.js. Each one marks itself loaded on its last line; a town is never founded or opened
   // without all of them, because a missing file would quietly give a different town. Each stage adds its own file here.
   ST.SIMFILES = ['sim5'];

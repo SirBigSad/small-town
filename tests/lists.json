@@ -53,6 +53,8 @@
   "T.P[].will.c[]": { "cap": 6 },
   "T.R[]": { "hist": 5, "why": "every rumor; ones that died down over ten years ago forget who heard them in the light save" },
   "T.R[].ab[]": { "cap": 2 },
+  "T.R[].at{}": { "cap": 30, "why": "where and when the first 30 to hear a story heard it (S1-C)" },
+  "T.R[].at{}[]": { "fixed": 2 },
   "T.R[].kn{}": { "cap": 900 },
   "T.R[].v[]": { "cap": 6 },
   "T.R[].v[].w[]": { "cap": 2 },

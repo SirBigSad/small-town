@@ -40,7 +40,7 @@ const LAWTEST = {
   'b-twins': (ST, T) => { const m = first(T.P, (p) => p.sex === 'f' && ageOf(T, p) > 60 && !p.kids.length, 'older woman'); [30, 30.3].forEach((a) => { const k = addPerson(T, { pa: [m.id, -1], b: Math.round(m.b + a * YR) }); m.kids.push(k.id); }); },
   'b-preg': (ST, T) => { const p = addPerson(T, { sex: 'm', b: T.day - 30 * YR }); p.preg = { due: T.day + 100, fa: -1, told: 0 }; },
   'b-child-job': (ST, T) => { const k = first(live(T), (p) => ageOf(T, p) > 10 && ageOf(T, p) < 13 && !p.job, 'child'), l = first(T.L, (x) => x.biz && !x.biz.pub && !x.biz.closed && x.own >= 0, 'shop'); k.job = { pl: l.i, role: 'clerk' }; l.biz.staff.push(k.id); },
-  'b-child-marry': (ST, T) => { const g = first(unmarried(T, (p) => p.sex === 'f' && ageOf(T, p) >= 14 && ageOf(T, p) < 15), 'girl of 14'), b = first(unmarried(T, (p) => p.sex === 'm' && ageOf(T, p) >= 14 && ageOf(T, p) < 16 && nonKin(ST, p, g)), 'boy of 15'); g.sp = b.id; b.sp = g.id; g.ms = b.ms = 0; },
+  'b-child-marry': (ST, T) => { const g = first(unmarried(T, (p) => p.sex === 'f' && ageOf(T, p) >= 13 && ageOf(T, p) < 16), 'girl of 13 to 15'), b = first(unmarried(T, (p) => p.sex === 'm' && ageOf(T, p) >= 13 && ageOf(T, p) < 18 && nonKin(ST, p, g)), 'boy of 13 to 17'); g.sp = b.id; b.sp = g.id; g.ms = b.ms = 0; },
   'b-adult-under18': (ST, T) => { const a = first(live(T), (p) => ageOf(T, p) > 30, 'grown-up'), k = first(live(T), (p) => ageOf(T, p) > 14 && ageOf(T, p) < 16, 'teen'); addEv(T, 'dating', [a.id, k.id]); },
   // (Someone with no usual (S1-B): a usual's reason, such as being retired, would end with the change and p-regular see it.)
   'b-grown-student': (ST, T) => { first(live(T), (p) => ageOf(T, p) > 25 && !p.job && !p.rt, 'grown-up').st = 'student'; },
@@ -89,6 +89,7 @@ const LAWTEST = {
     if (!r) T.R.some((x, ri) => { const s = x.v && x.v[0] && T.P[x.v[0].w[0]], par = s && s.pa.map((id) => (id >= 0 ? T.P[id] : null)).find((q) => q && !q.d && !q.aw && x.kn[q.id] == null); if (!par) return false; x.kn[par.id] = 0; par.kn = (par.kn || []).concat([ri]); r = x; return true; });
     if (!r) throw new Error('no parent who heard talk about their child'); r.dead = 0; const st = ST.rumorStance; ST.rumorStance = () => 'yes'; return () => { ST.rumorStance = st; }; },
   'k-secret-open': (ST, T) => { const r = first(T.R, (x) => x.pub && T.ei[x.ev] && T.ei[x.ev].x, 'rumour everyone heard'); T.ei[r.ev].x.s = 1; },
+  'k-trail': (ST, T) => { const r = first(T.R, (x) => !x.dead && Object.keys(x.kn).length, 'living rumour'), q = first(live(T), (p) => r.kn[p.id] == null, 'someone who has not heard'); r.at = Object.assign({}, r.at || {}); r.at[q.id] = [-1, 12]; },
   'k-rumour-subject': (ST, T) => { T.R[0].ab = T.R[0].ab.concat([T.P.length + 50]); },
   'k-memory-event': (ST, T) => { first(live(T), (x) => x.mem && x.mem.length, 'person with memories').mem.push([T.eid + 5000, 0]); },
   // ---- Place ----

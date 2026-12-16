@@ -68,6 +68,20 @@
       return { when: when, what: what, since: ST.year(e[3]), pl: e[0], who: who, why: w };
     });
   };
+  // The rumour trail (S1-C): where and when the first 30 to hear a story heard it (r.at, kept from build 19 on).
+  // W.heardWhere(r, id): " · Heard it at the diner, at noon" for one of them; W.heardAt(r): the line over the list,
+  // "9 of the first 14 heard it at Mae’s Diner." Display only; reads r.at, never rolls.
+  const HOURWORD = { 8: 'in the morning', 12: 'at noon', 19: 'in the evening' };
+  const heardPl = (pl, id) => { const T = ST.T, l = pl >= 0 ? T.L[pl] : null, p = ST.P(id); if (!l) return 'out of town'; if (p && ST.HH(p) && ST.HH(p).pl === pl) return 'home'; return ST.plName(l); };
+  W.heardWhere = (r, id) => { const a = r && r.at && r.at[id]; if (!a) return ''; return ' · Heard it at ' + heardPl(a[0], id) + (HOURWORD[a[1]] ? ', ' + HOURWORD[a[1]] : ''); };
+  W.heardAt = (r) => {
+    const T = ST.T; if (!r || !r.at) return '';
+    const n = {}; let tot = 0, best = -1;
+    for (const k in r.at) { tot++; const pl = r.at[k][0]; if (pl >= 0 && ST.isPublic(pl)) { n[pl] = (n[pl] || 0) + 1; if (best < 0 || n[pl] > n[best]) best = pl; } }
+    if (tot < 3) return '';
+    if (best < 0 || n[best] < 2) return 'The first ' + tot + ' to hear it heard it all over town, mostly at home.';
+    return n[best] + ' of the first ' + tot + ' heard it at ' + ST.plName(T.L[best]) + '.';
+  };
   // The regulars of a place (S1-B), longest first: [{ p, since, when }].
   W.regulars = (l) => {
     const T = ST.T, out = [];
@@ -208,8 +222,11 @@
     if (l && /^at the counter, a regular$/.test(w.act)) line = 'A regular at the counter of ' + ST.plName(l);
     else if (l && w.act !== 'asleep' && !/^At |\bat |\bin /i.test(line) && l.k !== 'home') line += ' at ' + ST.plName(l);
     else if (l && l.k === 'home' && HHof(p) && HHof(p).pl !== l.i && w.act !== 'asleep') line += ' at the ' + ST.hhName(T.H.find((h) => h.pl === l.i) || HHof(p)) + ' house';
-    const others = l && l.k !== 'home' ? (snap.at[w.pl] || []).filter((id) => id !== p.id).length : 0;
-    if (others === 1) line += ', with one other'; else if (others > 1 && others < 20) line += ', with ' + others + ' others'; else if (others >= 20) line += '. It’s busy';
+    // The real company (S1-C): who else is there, by name when it is someone they know well enough.
+    const ids = l && l.k !== 'home' ? (snap.at[w.pl] || []).filter((id) => id !== p.id) : [], others = ids.length;
+    let pal = null; for (let i = 0; i < ids.length && others < 20; i++) { const q = T.P[ids[i]], r = p.r[ids[i]]; if (q && r && r[0] > 15 && (!pal || r[0] > p.r[pal.id][0])) pal = q; }
+    if (pal) line += ', with ' + ST.full(pal) + (others === 2 ? ' and one other' : others > 2 ? ' and ' + (others - 1) + ' others' : '');
+    else if (others === 1) line += ', with one other'; else if (others > 1 && others < 20) line += ', with ' + others + ' others'; else if (others >= 20) line += '. It’s busy';
     line += '.';
     const pw = W.publicWhy(p)[0];
     let why = '', ev = 0;

@@ -279,12 +279,15 @@
     h += '<div class="stats">' + [['Know it', tr.n], ['Versions', tr.vers.filter((x) => x.who.length).length], ['Haven’t heard', tr.waiting.length]].map((x) => '<div class="stat"><span class="lbl">' + x[0] + '</span><span class="big">' + x[1] + '</span></div>').join('') + '</div>';
     h += r.pub ? '<div class="note">Common knowledge now. The whole town has heard some version of it.</div>' : '<div class="note">' + svg('lock', 16) + ' Still a secret from most of the town. ' + secret + '</div>';
     if (e && ST.visible(e, now)) h += shead('What really happened') + '<div class="card tight">' + erow(e, now, true) + '</div>';
+    // Where the first to hear it heard it (S1-C, r.at: kept for the first 30, from build 19 on).
+    const ha = ST.W && ST.W.heardAt ? ST.W.heardAt(r) : null;
+    if (ha) h += '<div class="note">' + esc(ha) + '</div>';
     h += '<p class="hint">Nobody wrote down who told whom. This is the likeliest way it went, from who is closest to whom.</p>';
     tr.vers.forEach((x) => {
       if (!x.who.length && x.i > 0) return;
       const by = x.v.by >= 0 && P(x.v.by) ? P(x.v.by) : null;
       h += shead(x.i === 0 ? 'The true story · ' + x.who.length : 'A wrong story' + (by ? ', started by ' + esc(ST.full(by)) : '') + ' · ' + x.who.length);
-      h += '<div class="card"><div class="ctitle">“' + esc(ST.rumorText(r, x.i)) + '”</div>' + (x.i > 0 ? '<span class="tag bad">Not true</span>' : '<span class="tag ok">True</span>') + '<div class="list" style="padding:0">' + x.who.slice(0, UI.lim(A, 16)).map((w) => prow(P(w.id), w.own ? (r.ab.indexOf(w.id) >= 0 ? 'It’s about ' + him(P(w.id)) : 'Started this version') : w.from >= 0 ? '“I heard it from ' + P(w.from).fn + '.”' : 'Among the first to hear')).join('') + '</div>' + UI.moreBtn(A, x.who.length, 16, 'people') + '</div>';
+      h += '<div class="card"><div class="ctitle">“' + esc(ST.rumorText(r, x.i)) + '”</div>' + (x.i > 0 ? '<span class="tag bad">Not true</span>' : '<span class="tag ok">True</span>') + '<div class="list" style="padding:0">' + x.who.slice(0, UI.lim(A, 16)).map((w) => prow(P(w.id), (w.own ? (r.ab.indexOf(w.id) >= 0 ? 'It’s about ' + him(P(w.id)) : 'Started this version') : w.from >= 0 ? '“I heard it from ' + P(w.from).fn + '.”' : 'Among the first to hear') + (ST.W && ST.W.heardWhere ? ST.W.heardWhere(r, w.id) : ''))).join('') + '</div>' + UI.moreBtn(A, x.who.length, 16, 'people') + '</div>';
     });
     if (tr.waiting.length) h += shead('Who hasn’t heard yet') + '<div class="fchips scrollx">' + tr.waiting.slice(0, 12).map((id) => pchip(P(id), ST.relLabel(P(tr.of[id]), P(id)) + ' of ' + P(tr.of[id]).fn)).join('') + '</div>';
     return h;

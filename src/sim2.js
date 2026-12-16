@@ -36,7 +36,9 @@
     if (!r.pub && r.n > T.live.length * 0.3) { r.pub = 1; ST.X.out(r.ev); }
   };
   ST.gossip = (p, q) => gossip(p, q);
-  function gossip(p, q) {
+  const trailRoom = (r) => { if (!r.at) return true; let n = 0; for (const k in r.at) if (++n >= 30) return false; return true; };
+  // talk: 1 when it is passed on in a talk (ST.interact), whose place and hour go on the rumour trail (S1-C).
+  function gossip(p, q, talk) {
     const T = ST.T; if (!p.kn || !p.kn.length) return;
     const r = T.R[p.kn[ri(p.kn.length)]];
     if (!r || r.dead || r.kn[q.id] != null) return;
@@ -57,8 +59,10 @@
       }
       r.v.push(nv); ver = r.v.length - 1;
     }
+    // The rumour trail (S1-C, play only): where and when the first 30 to hear it heard it.
+    if (talk && !ST.coarse && trailRoom(r)) { const at = talkPlace(p, q); (r.at || (r.at = {}))[q.id] = [at[0], at[1]]; }
     ST.learn(q, r, ver, p);
-    if (spouseOf) ev('told', [p.id, q.id], { m: 1, c: [r.ev], x: { r: r.i } });
+    if (spouseOf) { const at = talkPlace(p, q); ev('told', [p.id, q.id], { m: 1, p: at[0], h: at[1], c: [r.ev], x: { r: r.i } }); }
   }
 
   // ---------- everyday contact ----------
@@ -67,9 +71,60 @@
   const NBTOPICS = { 'the fence line': 1, 'a parking spot': 1, 'the dog': 1 }, FAR = TOPICS.filter((t) => !NBTOPICS[t]);
   ST.NBTOPICS = NBTOPICS;
   const topics = (p, q) => (ST.isNb(p, q) ? TOPICS : FAR);
-  function meetPlace(p, q) { if (p.hh === q.hh && HH(p)) return HH(p).pl; if (p.job && q.job && p.job.pl === q.job.pl) return p.job.pl; const T = ST.T, c = T.hang; return c.length ? pick(c) : -1; }
-  // The same, without the dice: for a moment written down only because the player follows one of them (ST.fo).
-  function meetPlaceH(p, q) { if (p.hh === q.hh && HH(p)) return HH(p).pl; if (p.job && q.job && p.job.pl === q.job.pl) return p.job.pl; const c = ST.T.hang; return c.length ? c[Math.floor(ST.hash(p.id, q.id, ST.C.day + 7) * c.length)] : -1; }
+  // ---------- where a talk happens (S1-C, R1) ----------
+  // The simulation reads this. Any change here changes towns: raise ST.SIM.
+  // cx is the talk going on now (ST.interact): who with, and the place and hour they were together once it is known.
+  // A talk that came from the town's clock (both at the diner at noon) knows its place from the start, and in the town's
+  // past (no clock) so does one with the usual crowd (the slot's place and hour) or over the fence (home, in the evening);
+  // any other finds it in talkPlace below.
+  const cx = { p: null, q: null, pl: -1, h: -1 }, HRS = ST.ATHOURS || [8, 12, 19];
+  const sober = (p) => p.drink === 0 && p.t[TR.faith] > 60;
+  const setCx = (pl, h) => { cx.pl = pl; cx.h = h; };
+  // Where and when two people were together today: [place, hour]. Never rolls the dice and never writes the town's clock,
+  // because a talk written down only because the player follows someone asks too (PLAN S1-0): it reads the clock where it
+  // is written and whereIs elsewhere. In order: the talk's own place; in play, the first of the three hours both were at
+  // the same place, then a public place both were at some time today; home for one household, the job for coworkers;
+  // then, at an hour from a hash, wherever either of them was in public; and only when neither was anywhere public, one
+  // of the town's hangouts (never the bar for a sober churchgoer). In the town's past (coarse) there is no clock: the
+  // talk's own place, home, the job, or a hangout.
+  const tp = [-1, -1], tpa = [-1, -1, -1], tqa = [-1, -1, -1];
+  function talkPlace(p, q) {
+    const T = ST.T, day = ST.C.day;
+    if (cx.p === p && cx.q === q && cx.pl >= 0) { tp[0] = cx.pl; tp[1] = cx.h; return tp; }
+    if (!ST.coarse) {
+      const pa = tpa, qa = tqa; for (let i = 0; i < HRS.length; i++) { pa[i] = ST.placeAt(p, HRS[i]); qa[i] = ST.placeAt(q, HRS[i]); if (pa[i] >= 0 && pa[i] === qa[i]) { tp[0] = pa[i]; tp[1] = HRS[i]; return tp; } }
+      // Not at the same hour, but both at the same place some time today (the diner at eight and again at noon).
+      for (let i = 0; i < HRS.length; i++) if (ST.isPublic(pa[i]) && qa.indexOf(pa[i]) >= 0) { tp[0] = pa[i]; tp[1] = HRS[i]; return tp; }
+    }
+    const hr = HRS[Math.floor(ST.hashK(T.seed, p.id, q.id, day) * 3)];
+    if (p.hh === q.hh && HH(p) && HH(p).pl >= 0) { tp[0] = HH(p).pl; tp[1] = 19; return tp; }
+    if (p.job && q.job && p.job.pl === q.job.pl) { tp[0] = p.job.pl; tp[1] = 12; return tp; }
+    if (!ST.coarse) { const a = ST.placeAt(p, hr); if (ST.isPublic(a)) { tp[0] = a; tp[1] = hr; return tp; } const b = ST.placeAt(q, hr); if (ST.isPublic(b)) { tp[0] = b; tp[1] = hr; return tp; } }
+    const c = T.hang, no = sober(p) || sober(q); let n = 0;
+    for (let i = 0; i < c.length; i++) if (!(no && T.L[c[i]].k === 'bar')) n++;
+    tp[0] = -1; tp[1] = hr;
+    if (n) { let k = Math.floor(ST.hashK(T.seed, q.id, p.id, day, 'hang') * n); for (let i = 0; i < c.length; i++) if (!(no && T.L[c[i]].k === 'bar') && k-- === 0) { tp[0] = c[i]; break; } }
+    return tp;
+  }
+  ST.talkPlace = talkPlace;
+  // The town's clock (play) or, in the past, the usual crowd (else someone p knows): someone p is really with. One
+  // roll for the hour, one for the person; none when p is at home or alone. Sets the talk's place and hour.
+  const atJob = (p) => { for (let i = 0; i < HRS.length; i++) { ST.atHour(HRS[i]); if (ST.placeAt(p, HRS[i]) === p.job.pl) return true; } return false; };
+  const homeAt19 = (p, q) => { const A = ST.atHour(19), hp = HH(p), hq = HH(q); return !!hp && !!hq && A.pos[p.id] === hp.pl && A.pos[q.id] === hq.pl; };
+  function clockPick(p) {
+    const T = ST.T, C = ST.C;
+    if (ST.coarse) {
+      let q = ST.slotPick(p, C.dow); if (q) { const k = ST.slotHit; setCx(Math.floor(k / 10000), Math.floor(k % 10000 / 10)); return q; }
+      // A miss in the past is a talk with someone p knows, as before S1-C: next door on every miss cost founding 15%.
+      const k = ST.rkeys(p); if (k.length) { q = P(+k[ri(k.length)]); if (q && p.r[q.id][0] < -15 && !ch(0.15)) return null; return q; }
+      return null;
+    }
+    const hr = HRS[ri(HRS.length)], A = ST.atHour(hr), pl = p.id < A.pos.length ? A.pos[p.id] : -9;
+    if (!ST.isPublic(pl)) return null;
+    const ids = A.by[pl], me = ids ? ids.indexOf(p.id) : -1; if (!ids || ids.length < 2 || me < 0) return null;
+    let i = ri(ids.length - 1); if (i >= me) i++;
+    setCx(pl, hr); return T.P[ids[i]];
+  }
   function argument(p, q, forceTopic) {
     const r = ST.rel(p, q), drop = 7 + ri(9);
     ST.bump(p, q, -drop, -4);
@@ -79,10 +134,12 @@
     const willFeud = !r[4] && ST.aff(p, q) < -55 && ST.aff(q, p) < -55 && p.hh !== q.hh && (grudge >= 0 ? ch(0.6) : ch(0.12)) && feuds(p) < 2 && feuds(q) < 2;
     // The roll comes first and the follow after (PLAN S1-0): whoever the player follows, the dice fall the same way.
     const told = willFeud || ch(ST.coarse ? 0.12 : 0.5);
-    if (told) e = ev('argue', [p.id, q.id], { m: willFeud ? 2 : 1, p: meetPlace(p, q), c: [grudge], x: Object.assign({ t: forceTopic || pick(topics(p, q)) }, willFeud || ch(0.4) ? { sd: ri(D.SAID.length) } : null) });
-    else if (followed(p) || followed(q)) { const hs = (n) => ST.hash(p.id, q.id, ST.C.day + n); e = ev('argue', [p.id, q.id], ST.fo({ m: 1, p: meetPlaceH(p, q), c: [grudge], x: Object.assign({ t: forceTopic || ((tp) => tp[Math.floor(hs(1) * tp.length)])(topics(p, q)) }, hs(2) < 0.4 ? { sd: Math.floor(hs(3) * D.SAID.length) } : null) }, p.id, q.id)); }
+    // Where and when they were together (S1-C): the argument is at that place and that hour.
+    const at = told || followed(p) || followed(q) ? talkPlace(p, q) : null, apl = at ? at[0] : -1, ah = at ? at[1] : 19;
+    if (told) e = ev('argue', [p.id, q.id], { m: willFeud ? 2 : 1, p: apl, h: ah, c: [grudge], x: Object.assign({ t: forceTopic || pick(topics(p, q)) }, willFeud || ch(0.4) ? { sd: ri(D.SAID.length) } : null) });
+    else if (followed(p) || followed(q)) { const hs = (n) => ST.hash(p.id, q.id, ST.C.day + n); e = ev('argue', [p.id, q.id], ST.fo({ m: 1, p: apl, h: ah, c: [grudge], x: Object.assign({ t: forceTopic || ((tp) => tp[Math.floor(hs(1) * tp.length)])(topics(p, q)) }, hs(2) < 0.4 ? { sd: Math.floor(hs(3) * D.SAID.length) } : null) }, p.id, q.id)); }
     if (willFeud) {
-      const f = ev('feud', [p.id, q.id], { m: 3, c: [e, grudge], f: -2 });
+      const f = ev('feud', [p.id, q.id], { m: 3, h: ah, c: [e, grudge], f: -2 });
       r[4] = f; ST.rel(q, p)[4] = f;
       // Families take sides.
       const a = HH(p), b = HH(q);
@@ -90,21 +147,32 @@
     }
     return e;
   }
+  const TALKJOB = { diner: 1, bar: 1, salon: 1, barber: 1 };
   ST.interact = (p, mul) => {
     if (p.out) return; // away for a few days (in the hospital, on a trip)
     if (p.low && rnd() < 0.5) return; // keeping to themselves
-    const T = ST.T, C = ST.C, a = age(p); let q = null; const r = rnd();
+    const T = ST.T, C = ST.C, a = age(p); let q = null, clock = 0; const r = rnd();
+    cx.p = p; cx.q = null; cx.pl = -1; cx.h = -1;
     if (r < 0.3) { const h = HH(p); if (h && h.m.length > 1) q = P(h.m[ri(h.m.length)]); }
     else if (r < 0.58) {
-      if (p.job) { const s = T.L[p.job.pl].biz.staff; if (s.length > 1) q = P(s[ri(s.length)]); else if (T.L[p.job.pl].own >= 0) q = P(T.L[p.job.pl].own); }
+      // Coworkers talk on a day they are at work (S1-C: in play, the town's clock says whether p went in today).
+      if (p.job && (ST.coarse || atJob(p))) { const s = T.L[p.job.pl].biz.staff; if (s.length > 1) q = P(s[ri(s.length)]); else if (T.L[p.job.pl].own >= 0) q = P(T.L[p.job.pl].own); }
       else if (p.st === 'student' && C.students.length > 1) { q = P(C.students[ri(C.students.length)]); if (Math.abs(age(q) - a) > 3.5) q = null; }
-    } else if (r < 0.79) { const k = ST.rkeys(p); if (k.length) { q = P(+k[ri(k.length)]); if (q && p.r[q.id][0] < -15 && !ch(0.15)) return; } }
-    // Over the fence (S1-A): one of the grown-ups next door.
+    } else if (r < 0.685) { const k = ST.rkeys(p); if (k.length) { q = P(+k[ri(k.length)]); if (q && p.r[q.id][0] < -15 && !ch(0.15)) return; } }
+    // The town's clock (S1-C): whoever p is really with at one of the day's three hours (in the past, the usual crowd or
+    // next door). Half of what used to be a talk with anyone p knows, and the fallback below.
+    else if (r < 0.79) { clock = 1; q = clockPick(p); }
+    // Over the fence (S1-A): one of the grown-ups next door (in play, when both are home in the evening).
     // A neighbour never spoken to is mostly a wave over the fence; now and then it turns into a real talk.
-    else if (r < 0.9) { if (a >= 16) { q = ST.nbPick(p); if (q && !p.r[q.id] && !ch(0.12)) { p.n[2] = Math.min(100, p.n[2] + 2 * mul); return; } } }
+    else if (r < 0.9) { if (a >= 16) { q = ST.nbPick(p); if (q && !ST.coarse && !homeAt19(p, q)) q = null; if (q) { if (!p.r[q.id] && !ch(0.12)) { p.n[2] = Math.min(100, p.n[2] + 2 * mul); return; } if (ST.coarse) setCx(HH(p).pl, 19); } } }
     // The usual crowd (S1-B): someone who turns up at the same place and hour on this weekday, a usual or a circle.
-    else q = ST.slotPick(p, C.dow);
-    if (!q) { q = P(T.live[ri(T.live.length)]); if ((a < 16) !== (age(q) < 16)) return; if (!p.r[q.id] && !ch(0.12)) { p.n[2] = Math.min(100, p.n[2] + 2 * mul); return; } }
+    else { q = ST.slotPick(p, C.dow); if (q && ST.coarse) { const k = ST.slotHit; setCx(Math.floor(k / 10000), Math.floor(k % 10000 / 10)); } }
+    // Nobody yet: in play, whoever p is really with (once), and only when p is at home or alone, anyone in town. In the
+    // past (coarse) straight to anyone in town: the usual crowd and next door on every miss cost founding about 15%.
+    if (!q && !clock && !ST.coarse) { clock = 1; q = clockPick(p); }
+    if (q && clock) { if ((a < 16) !== (age(q) < 16)) return; if (!p.r[q.id] && !ch(0.12)) { p.n[2] = Math.min(100, p.n[2] + 2 * mul); return; } }
+    if (!q) { setCx(-1, -1); q = P(T.live[ri(T.live.length)]); if ((a < 16) !== (age(q) < 16)) return; if (!p.r[q.id] && !ch(0.12)) { p.n[2] = Math.min(100, p.n[2] + 2 * mul); return; } }
+    cx.q = q;
     if (!q || q === p || !here(q) || q.out || age(q) < 3 || a < 3) return;
     const rel = ST.rel(p, q);
     let d = (p.t[TR.kind] + q.t[TR.kind] - 88) / 12 + (rnd() - 0.42) * 8 - Math.abs(p.t[TR.soc] - q.t[TR.soc]) / 60;
@@ -119,8 +187,10 @@
     p.n[2] = Math.min(100, p.n[2] + 3 * mul); q.n[2] = Math.min(100, q.n[2] + 3 * mul);
     if (d < -2.2 && a >= 14 && age(q) >= 14 && p.t[TR.temper] + q.t[TR.temper] > 105 && ch(0.05 * mul)) argument(p, q);
     // A favor is done or not by the dice alone; following someone no longer makes them do more favors (PLAN S1-0).
-    else if (d > 3.5 && a >= 16 && ch(0.03 * mul) && ch(ST.coarse ? 0.25 : 0.7)) { const fe = ev('favor', [p.id, q.id], { m: 1, p: meetPlace(p, q) }); ST.bump(p, q, 5, 4); ST.X.owe(p, q, fe); }
-    if (a >= 13 && age(q) >= 13 && rnd() < p.t[TR.nosy] / 230 * mul && !(q.hc && q.hc.length && ST.X.hasCond(q, 'ears') && ch(0.5))) gossip(p, q);
+    else if (d > 3.5 && a >= 16 && ch(0.03 * mul) && ch(ST.coarse ? 0.25 : 0.7)) { const at = talkPlace(p, q), fe = ev('favor', [p.id, q.id], { m: 1, p: at[0], h: at[1] }); ST.bump(p, q, 5, 4); ST.X.owe(p, q, fe); }
+    // Whoever works the counter at the diner, the bar or the salon hears everything first and passes it on (S1-C).
+    if (a >= 13 && age(q) >= 13 && rnd() < p.t[TR.nosy] / 230 * mul * (p.job && TALKJOB[T.L[p.job.pl].k] ? 1.5 : 1) && !(q.hc && q.hc.length && ST.X.hasCond(q, 'ears') && ch(0.5))) gossip(p, q, 1);
+    cx.p = null;
   };
 
   // ---------- leaving and arriving ----------

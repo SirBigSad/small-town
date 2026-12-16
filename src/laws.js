@@ -228,6 +228,11 @@
   law('k-rumour-subject', 'k', 'Every rumor is about someone on record', 1, 'state', (T) => {
     const out = []; T.R.forEach((r) => { const ids = r.ab.concat.apply(r.ab, r.v.map((v) => v.w)); if (ids.some((id) => !T.P[id]) || Object.keys(r.kn).some((k) => !T.P[+k])) out.push({ who: [], what: 'talk about ' + (T.ei[r.ev] ? '“' + evName(T.ei[r.ev]) + '”' : 'something') + ' names someone nobody has on record' }); }); return out;
   });
+  // The rumour trail (S1-C): where and when the first 30 to hear a story heard it.
+  law('k-trail', 'k', 'A story’s trail keeps where the first 30 who heard it heard it, and only theirs', 5, 'state', (T) => {
+    const out = []; T.R.forEach((r) => { if (!r.at) return; let n = 0; for (const k in r.at) { n++; const a = r.at[k]; if (r.kn[k] == null && !(r.dead && !Object.keys(r.kn).length)) out.push({ who: T.P[+k] ? [+k] : [], what: (T.P[+k] ? nm(T.P[+k]) : 'someone not on record') + ' is on the trail of talk ' + (T.P[+k] ? (T.P[+k].sex === 'f' ? 'she' : 'he') + ' never heard' : 'about ' + (T.ei[r.ev] ? '“' + evName(T.ei[r.ev]) + '”' : 'something')) }); else if (!a || a.length !== 2 || !(a[0] === -1 || a[0] === -2 || T.L[a[0]])) out.push({ who: [+k], what: 'talk was heard at a place not on the map' }); } if (n > 30) out.push({ who: [], what: 'talk keeps ' + n + ' places on its trail' }); });
+    return out;
+  });
   law('k-memory-event', 'k', 'Every memory is of something on record', 6, 'state', (T) => {
     const out = []; T.P.forEach((p) => { (p.mem || []).forEach((m) => { if (!T.ei[m[0]]) out.push({ who: [p.id], what: nm(p) + ' remembers something the town no longer has on record' }); }); }); return out;
   });

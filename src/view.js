@@ -85,6 +85,8 @@
   const fam = (e, F) => (e.w.length > 2 ? 'The ' + LN(e.w[0]) + ' family' : list(e.w.map((id) => F.p(id))));
   // Town buildings read as ordinary words in a sentence: "at the police station", not "at Police Station".
   const PUBN = { 'Police Station': 'the police station', 'Town Hall': 'town hall', 'The Clinic': 'the clinic', 'Library & Post Office': 'the library' };
+  // " at the diner" for talk that happened somewhere public (S1-C: talk now carries where it happened); nothing for a home.
+  const atPub = (e, T) => (e.p != null && e.p >= 0 && T.L[e.p] && T.L[e.p].n && ST.isPublic && ST.isPublic(e.p) ? ' at ' + pn(e, T) : '');
   const pn = (e, T) => { const n = ST.eraName((e.x && e.x.pn) || ST.plName(T.L[e.p], e.d), e.d); return PUBN[n] || n; };
   ST.pnEv = pn;
   const oldName = (was) => String(was || '').replace(/^The /, '');
@@ -105,7 +107,7 @@
     engaged: (e, F) => pair(e, F) + ' got engaged.',
     wedding: (e, F, T) => pair(e, F) + ' were married' + (e.p != null && e.p >= 0 && T.L[e.p] && T.L[e.p].k === 'hall' ? ' at the town hall' : '') + '.',
     affair: (e, F) => F.p(e.w[0]) + ' and ' + F.p(e.w[1]) + ' began seeing each other in secret.',
-    told: (e, F) => F.p(e.w[0]) + ' told ' + F.p(e.w[1]) + ' what people were saying.',
+    told: (e, F, T) => F.p(e.w[0]) + ' told ' + F.p(e.w[1]) + ' what people were saying' + atPub(e, T) + '.',
     confront: (e, F) => (e.x.true ? F.p(e.w[0]) + ' confronted ' + F.p(e.w[1]) + ' about the affair. It was true.' : F.p(e.w[0]) + ' accused ' + F.p(e.w[1]) + ' of an affair. The story was wrong.'),
     stayed: (e, F) => F.p(e.w[0]) + ' and ' + F.p(e.w[1]) + ' decided to stay together.',
     divorce: (e, F) => F.p(e.w[0]) + ' and ' + F.p(e.w[1]) + ' divorced' + (e.x.yrs > 0 ? ' after ' + e.x.yrs + (e.x.yrs === 1 ? ' year' : ' years') : '') + '.',
@@ -113,7 +115,7 @@
     argue: (e, F, T) => F.p(e.w[0]) + ' and ' + F.p(e.w[1]) + ' argued about ' + e.x.t + (e.p != null && e.p >= 0 && T.L[e.p].n ? ' at ' + (PUBN[T.L[e.p].n] || T.L[e.p].n) : '') + '.',
     feud: (e, F) => F.p(e.w[0]) + ' and ' + F.p(e.w[1]) + ' stopped speaking to each other.',
     peace: (e, F) => F.p(e.w[0]) + ' and ' + F.p(e.w[1]) + ' made peace.',
-    favor: (e, F) => F.p(e.w[0]) + ' did ' + F.p(e.w[1]) + ' a good turn.',
+    favor: (e, F, T) => F.p(e.w[0]) + ' did ' + F.p(e.w[1]) + ' a good turn' + atPub(e, T) + '.',
     help: (e, F) => F.p(e.w[0]) + ({ ill: ' sat with ' + F.p(e.w[1]) + ' through a bad week', grief: ' brought supper to ' + F.p(e.w[1]) + ' all week', broke: ' quietly covered a bill for ' + F.p(e.w[1]), snow: ' dug ' + F.p(e.w[1]) + ' out after the storm' }[e.x.k] || ' helped ' + F.p(e.w[1])) + '.',
     hired: (e, F, T) => F.p(e.w[0]) + (e.x.back ? ' was hired back as ' : ' was hired as ') + e.x.role + ' at ' + pn(e, T) + (e.x.mo >= 4 ? ' after ' + e.x.mo + ' months out of work' : '') + '.',
     commute: (e, F) => F.p(e.w[0]) + ' took a job at ' + e.x.what + ' in ' + e.x.town + (e.x.mo >= 4 ? ' after ' + e.x.mo + ' months out of work' : '') + '.',
@@ -831,6 +833,11 @@
     const add = (t, ev, sec) => lines.push({ t: t, ev: ev != null && ev > 0 && T.ei[ev] ? ev : -1, sec: sec ? 1 : 0 });
     const yrs = (d) => Math.max(1, Math.round((now.day - d) / 365));
     const gone = !!(a.d || b.d);
+    // Where they met (S1-C): the first thing on record between the two of them, when it happened somewhere public within a
+    // year of their first meeting. Not for blood family.
+    { const k = ST.kin(a, b), r0 = a.r[b.id];
+      if ((!k || k === 'spouse') && r0 && ST.isPublic) { const e = T.E.find((x) => x.p != null && x.p >= 0 && x.w.indexOf(a.id) >= 0 && x.w.indexOf(b.id) >= 0 && !(x.x && x.x.s) && ST.isPublic(x.p) && T.L[x.p].n && ST.visible(x, now));
+        if (e && e.d - r0[2] <= 365) add('Met at ' + pn(e, T) + ' in ' + ST.year(e.d) + '.', e.i); } }
     if (lab === 'Feud') {
       const f = T.ei[r[4]];
       add(A + ' and ' + B + (gone ? ' never spoke again after ' : ' haven’t spoken since ') + (f ? ST.year(f.d) : 'years back') + '.', r[4]);

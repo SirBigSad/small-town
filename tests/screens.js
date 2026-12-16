@@ -408,7 +408,8 @@ if (ST.pack() !== before2 || ST.T !== T) { fails++; console.log('FAIL planning a
   const how = Object.assign({}, base, { fn: 'Howard', nk: '', ln: 'Smith', bn: 'Smith' }), wrd = Object.assign({}, base, { fn: 'Wendy', nk: '', ln: 'Ward', bn: 'Ward' });
   if (W.match(how, 'ward')) { fails++; console.log('FAIL "ward" matches a Howard'); }
   if (!W.match(wrd, 'ward')) { fails++; console.log('FAIL "ward" does not match a Ward'); }
-  const wed = live.find((p) => p.sex === 'f' && p.bn && p.bn !== p.ln && ST.age(p, T.day) > 25);
+  // (A birth name few people share, so she is among the first rows shown.)
+  const wed = live.find((p) => p.sex === 'f' && p.bn && p.bn !== p.ln && ST.age(p, T.day) > 25 && T.P.filter((o) => (o.fn + ' ' + o.ln + ' ' + o.bn).indexOf(p.bn) >= 0).length <= 8);
   if (wed) { const m = W.match(wed, wed.bn); if (!m || m.via.indexOf('born') !== 0) { fails++; console.log('FAIL a married woman is not found by her birth name ' + wed.bn); } }
   else console.log('note: no married woman with a different birth name to test');
   // (c) something only you know stays off every public line, and shows on the person's own life with "Only you know".
@@ -517,7 +518,8 @@ if (ST.pack() !== before2 || ST.T !== T) { fails++; console.log('FAIL planning a
   V.mf = 'all'; V.mz = 1; const mp = UI.map(A);
   if (inTown.length && mp.indexOf('class="fpin" data-act="person" data-arg="' + inTown[0] + '"') < 0) { fails++; console.log('FAIL a followed person in town has no face on the map'); }
   // Search: a married woman is found by her birth name, and a name matches only at the start of a word.
-  const wed = live.find((p) => p.sex === 'f' && p.bn && p.bn !== p.ln && ST.age(p, T.day) > 25);
+  // (A birth name few people share, so she is among the first rows shown.)
+  const wed = live.find((p) => p.sex === 'f' && p.bn && p.bn !== p.ln && ST.age(p, T.day) > 25 && T.P.filter((o) => (o.fn + ' ' + o.ln + ' ' + o.bn).indexOf(p.bn) >= 0).length <= 8);
   if (wed) { V.q = wed.bn; draw('search birth name', () => UI.searchResults(A)); if (UI.searchResults(A).indexOf('data-act="person" data-arg="' + wed.id + '"') < 0) { fails++; console.log('FAIL search for ' + wed.bn + ' does not find ' + ST.full(wed)); } }
   V.q = 'ward'; draw('search ward', () => UI.searchResults(A)); V.q = '';
   // Tips: shown to someone new, never for someone who has seen the app before.
@@ -708,10 +710,10 @@ ST.GUIDE.forEach((c, i) => draw('guide ' + c[0], () => UI.guide(A), () => { V.ar
   V.hsort = 'hot'; if (UI.people(A).indexOf('data-act="hsort"') < 0) bad('the Families sort chips are missing', '');
   V.pseg = 'people'; V.hsort = null;
   // Person pages: the family line in the header, the whole life, the late husband or wife, bad blood with names you can tap.
-  const widow = live.find((p) => W.spouses(p).late.length && p.sp < 0);
+  const widow = live.find((p) => !p.d && W.spouses(p).late.length && p.sp < 0);
   if (widow) { V.arg = widow.id; V.tab = 'ties'; const ht = UI.person(A); if (!/Late (husband|wife)/.test(ht)) bad('a late husband or wife is missing from the People tab of', ST.full(widow)); if (ht.indexOf('Widow') < 0) bad('the header does not say widow or widower for', ST.full(widow)); }
   else console.log('note: nobody widowed to test');
-  const holder = live.find((p) => W.grudges(p).length);
+  const holder = live.find((p) => !p.d && W.grudges(p).length);
   if (holder) { const g = W.grudges(holder)[0]; V.arg = holder.id; V.tab = 'ties'; const ht = UI.person(A); if (ht.indexOf('Bad blood') < 0 || ht.indexOf('class="nm" data-act="person" data-arg="' + g.id + '"') < 0) bad('the Bad blood part does not link the person in the grudge for', ST.full(holder)); }
   live.filter((p) => ST.lifeOf(p, n0).length > 12).slice(0, 4).forEach((p) => {
     draw('story ' + ST.full(p), () => UI.person(A), () => { V.arg = p.id; V.tab = 'life'; V.more = null; });
@@ -841,7 +843,7 @@ ST.GUIDE.forEach((c, i) => draw('guide ' + c[0], () => UI.guide(A), () => { V.ar
   draw('badblood first', () => UI.badblood(A));
   { V.screen = 'badblood'; const ht = UI.withHelp(A, UI.badblood(A)); if (ht.indexOf('data-act="ghelp"') < 0) bad('Bad blood has no "?"', ''); if (ST.GUIDE[UI.helpFor(A)][0] !== 'Secrets and bad blood') bad('the "?" on Bad blood opens', ST.GUIDE[UI.helpFor(A)][0]); V.screen = null; }
   { const ht = UI.more(A); if (ht.indexOf('data-act="go" data-arg="badblood"') < 0) bad('the Town tab has no Bad blood row', ''); }
-  { const holder = live.find((p) => W.grudges(p).length); if (holder) { V.arg = holder.id; V.tab = 'ties'; if (UI.person(A).indexOf('data-arg="badblood"') < 0) bad('the person Bad blood part does not lead to all the bad blood', ST.full(holder)); V.arg = null; V.tab = null; } }
+  { const holder = live.find((p) => !p.d && W.grudges(p).length); if (holder) { V.arg = holder.id; V.tab = 'ties'; if (UI.person(A).indexOf('data-arg="badblood"') < 0) bad('the person Bad blood part does not lead to all the bad blood', ST.full(holder)); V.arg = null; V.tab = null; } }
   // E35: the ring adds up to everyone living here, and each group opens People with that group.
   const gl = W.glance(); if (gl.reduce((t, x) => t + x.n, 0) !== T.live.length) bad('Town at a glance does not add up', JSON.stringify(gl));
   { const ht = UI.more(A); if (ht.indexOf('Town at a glance') < 0 || ht.indexOf('<b class="num">' + T.live.length + '</b>') < 0) bad('the Town tab has no Town at a glance card', '');
@@ -1042,7 +1044,7 @@ ST.GUIDE.forEach((c, i) => draw('guide ' + c[0], () => UI.guide(A), () => { V.ar
   // A made-up event, drawn on its own page and then taken away again.
   const fake = (o, fn) => { const e = Object.assign({ i: T.eid + 50000, d: T.day - 2, h: 15, m: 2, c: [] }, o); T.ei[e.i] = e; T.E.push(e); try { return fn(e); } finally { T.E.pop(); delete T.ei[e.i]; } };
   const pageOf = (e) => { V.arg = e.i; const h = UI.event(A); drawn++; if (BAD.test(txt(h))) bad('event page of ' + e.k, txt(h).match(new RegExp('.{0,50}' + BAD.source + '.{0,30}'))[0]); return txt(h); };
-  const a = live.find((p) => ST.age(p, T.day) > 25), b = live.find((p) => p !== a && ST.age(p, T.day) > 25 && p.hh !== a.hh);
+  const a = live.find((p) => !p.d && ST.age(p, T.day) > 25 && HH(p)), b = live.find((p) => !p.d && p !== a && ST.age(p, T.day) > 25 && p.hh !== a.hh);
   // I3: the crash page names its spot; an old wreck with no spot (or the old words) reads Main and Church.
   fake({ k: 'crash', w: [a.id, b.id], m: 3, x: { drunk: 0, at: 'creek', pass: 0 } }, (e) => { const t = pageOf(e); if (t.indexOf('the creek bridge') < 0) bad('the crash page does not show where it happened', t.slice(0, 160)); });
   fake({ k: 'crash', w: [a.id], m: 3, x: { drunk: 1, at: 'Main and Church' } }, (e) => { if (ST.text(e).indexOf('at Main and Church') < 0) bad('an old wreck does not read Main and Church', ST.text(e)); });
@@ -1221,6 +1223,62 @@ ST.GUIDE.forEach((c, i) => draw('guide ' + c[0], () => UI.guide(A), () => { V.ar
   } finally { Object.keys(dice).forEach((k) => { ST[k] = dice[k]; }); }
   if (rolled.length) bad('the S1-B words rolled the town dice', rolled.slice(0, 3).join(', '));
   if (ST.pack() !== before) bad('the S1-B screens changed the town', '');
+}
+// Stage S1-C (R1): a shared clock. Right now names the company someone really keeps; a tie's story starts with where
+// they met; talk carries where it happened; a story's page says where the first to hear it heard it; and the screens
+// never touch the town's clock: drawn before the day's step or not, the next day comes out the same.
+{
+  const W = ST.W, bad = (what, t) => { fails++; console.log('FAIL S1-C ' + what + ': ' + String(t).slice(0, 200)); }, txt = (h) => String(h).replace(/<[^>]*>/g, ' ');
+  const dice = { rnd: ST.rnd, ri: ST.ri, pick: ST.pick, ch: ST.ch }, rolled = [], before = ST.pack();
+  Object.keys(dice).forEach((k) => { ST[k] = () => { rolled.push(k); throw new Error('rolled ' + k); }; });
+  const fake = (o, fn) => { const e = Object.assign({ i: T.eid + 50000, d: T.day - 2, h: 12, m: 2, c: [] }, o); T.ei[e.i] = e; T.E.push(e); try { return fn(e); } finally { T.E.pop(); delete T.ei[e.i]; } };
+  const diner = T.L.find((l) => l.k === 'diner' && l.n && !(l.biz && l.biz.closed)) || T.L.find((l) => l.n && ST.isPublic(l.i));
+  try {
+    if (!ST.HOURED || ['argue', 'favor', 'told'].some((k) => ST.HOURED.indexOf(k) < 0)) bad('ST.HOURED does not list talk', '');
+    // Right now, with a friend at the diner: the line names the friend.
+    const a = live.find((p) => ST.age(p, T.day) >= 18 && ST.rkeys(p).some((k) => p.r[k][0] > 30 && ST.here(P(+k)) && ST.age(P(+k), T.day) >= 18));
+    if (!a || !diner) bad('no grown-up with a friend, or no public place with a name', '');
+    else {
+      const b = P(+ST.rkeys(a).find((k) => a.r[k][0] > 30 && ST.here(P(+k)) && ST.age(P(+k), T.day) >= 18));
+      const snap = { where: {}, at: {} }; snap.where[a.id] = { pl: diner.i, act: 'having coffee' }; snap.where[b.id] = { pl: diner.i, act: 'having coffee' }; snap.at[diner.i] = [a.id, b.id];
+      const rn = W.rightNow(a, now(), snap); if (rn.line.indexOf('with ' + ST.full(b)) < 0) bad('Right now does not name the friend there', rn.line);
+      // Talk carries where it happened.
+      fake({ k: 'favor', w: [a.id, b.id], m: 1, p: diner.i }, (e) => { const t = ST.text(e); if (t.indexOf(' at ') < 0) bad('a favor at a public place does not say where', t); V.arg = e.i; const h = txt(UI.event(A)); drawn++; if (BAD.test(h)) bad('the favor page shows', h.match(new RegExp('.{0,50}' + BAD.source + '.{0,30}'))[0]); });
+      fake({ k: 'told', w: [a.id, b.id], m: 1, p: diner.i, x: { r: 0 } }, (e) => { const t = ST.text(e); if (t.indexOf(' at ') < 0) bad('told at a public place does not say where', t); });
+      // Where they met: a stranger pair's first shared event, at the diner, starts the tie's story.
+      const c = ST.rkeys(a).map((k) => P(+k)).find((p) => p && p !== a && ST.here(p) && ST.age(p, T.day) >= 18 && !ST.kin(a, p) && !T.E.some((e) => e.w.indexOf(a.id) >= 0 && e.w.indexOf(p.id) >= 0));
+      if (!c) bad('nobody in the test town knows someone they share no event with', ST.full(a));
+      else {
+        const r0 = a.r[c.id], s0 = r0[2];
+        try { r0[2] = T.day - 30; fake({ k: 'favor', w: [a.id, c.id], m: 2, p: diner.i, d: T.day - 20 }, () => { const st = ST.tieStory(a, c, now()); if (!st.lines.length || !/^Met at .* in \d{4}\.$/.test(st.lines[0].t)) bad('the tie story does not start with where they met', st.lines.map((l) => l.t).join(' / ')); const sh = txt(UI.tieSheet(A, a, c)); drawn++; if (!/Met at /.test(sh)) bad('the tie sheet does not say where they met', sh.slice(0, 200)); }); }
+        finally { r0[2] = s0; }
+      }
+    }
+    // The rumour trail: Heard it at, and the line over it.
+    const r = T.R.find((x) => !x.dead && Object.keys(x.kn).filter((k) => ST.here(P(+k))).length >= 4);
+    if (!r || !diner) bad('no living rumour with four who heard it', '');
+    else {
+      const at0 = r.at, ids = Object.keys(r.kn).map(Number).filter((id) => ST.here(P(id))).slice(0, 5);
+      r.at = {}; ids.forEach((id, n) => { r.at[id] = [n < 3 ? diner.i : HH(P(id)) ? HH(P(id)).pl : -1, n % 2 ? 12 : 19]; });
+      try {
+        V.arg = r.i; const h = txt(UI.rumor(A)); drawn++;
+        if (!/Heard it at /.test(h)) bad('the story page has no Heard it at', h.slice(0, 300));
+        if (!new RegExp('3 of the first 5 heard it at ' + ST.plName(diner)).test(h)) bad('the story page does not say where most heard it', W.heardAt(r));
+        if (BAD.test(h)) bad('the story page shows', h.match(new RegExp('.{0,50}' + BAD.source + '.{0,30}'))[0]);
+      } finally { if (at0) r.at = at0; else delete r.at; }
+    }
+  } finally { Object.keys(dice).forEach((k) => { ST[k] = dice[k]; }); }
+  if (rolled.length) bad('the S1-C words rolled the town dice', rolled.slice(0, 3).join(', '));
+  if (ST.pack() !== before) bad('the S1-C screens changed the town', '');
+  // PLAN 1.4: draw every screen on a copy before the day's step, then step; step a second copy without drawing: the same.
+  {
+    const str = ST.pack(), T0 = ST.T, C0 = ST.C;
+    try {
+      const T1 = ST.unpack(str), H1 = DA.harness(ST, T1); DA.drawList(H1); drawn += H1.drawn; ST.stepDay(); const a1 = ST.pack();
+      ST.unpack(str); ST.stepDay(); const a2 = ST.pack();
+      if (a1 !== a2) bad('drawing every screen before the day\'s step changed the next day', '');
+    } finally { ST.T = T0; ST.C = C0; }
+  }
 }
 fails += H.fails; drawn += H.drawn;
 console.log(drawn + ' screens drawn.');
