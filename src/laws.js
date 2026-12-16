@@ -6,7 +6,8 @@
 //   from: the town rules version (ST.SIM) from which the law holds. A town is judged by the laws with from <= T.sim (the
 //         version it was founded in); the others are "not for this town". opts.sim overrides it (the tests use ST.SIM).
 //   on:   'state' (judges what is there now) or 'events' (judges the record). From S1 (T.vd) a town upgraded through a
-//         law's `from` is judged by it: a state law from the upgrade day on, an events law on events from T.vd[from].
+//         law's `from` is judged by it: a state law from the upgrade day on, an events law on events from T.vd[from]
+//         (the town's own record of the day each version step ran; opts.sim switches this off).
 //   ST.lawCheck(T, opts) -> { ok: [ids], broken: [{ id, words, who, what, n }], skipped: [ids], pc: [ids] } (at most 12
 //   who/what each; pc: laws this town cannot be judged by here, the ledger's laws without a ledger, counted neither way)
 // Display and tests only: index.html (after audit.js), tests/screens.js, check.js, many.js, real.js, bottle.js. Never
@@ -365,10 +366,15 @@
     try {
       L.forEach((x) => {
         if (only && only.indexOf(x.id) < 0) return;
-        if (x.from > sim) { res.skipped.push(x.id); return; }
+        // A law from a later version than the town's still holds once the town was upgraded through that version
+        // (T.vd[from], the day the step ran, sim4.js): a state law from then on, an events law on what happened since.
+        // Never a law newer than this code (from > ST.SIM: it waits for the stage that makes it true).
+        const up = x.from > sim && x.from <= ST.SIM && !(opts && opts.sim) && T.vd && T.vd[x.from] != null ? T.vd[x.from] : null;
+        if (x.from > sim && up == null) { res.skipped.push(x.id); return; }
         if (x.pc && !ledgerOf(T)) { res.pc.push(x.id); return; }
-        let got;
-        try { got = x.check(T) || []; } catch (e) { got = [{ who: [], what: 'the check itself went wrong: ' + (e && e.message || e) }]; }
+        let got, U = T;
+        if (up != null && x.on === 'events') { U = Object.assign({}, T); U.E = T.E.filter((e) => e.d >= up); ST.T = U; }
+        try { got = x.check(U) || []; } catch (e) { got = [{ who: [], what: 'the check itself went wrong: ' + (e && e.message || e) }]; } finally { ST.T = T; }
         if (!got.length) res.ok.push(x.id);
         else res.broken.push({ id: x.id, group: x.group, words: x.words, who: got.slice(0, 12).map((g) => g.who || []), what: got.slice(0, 12).map((g) => g.what), n: got.length });
       });

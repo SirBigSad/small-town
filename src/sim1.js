@@ -51,6 +51,9 @@
     const hk = ST.HK.ev; if (hk.length) for (let n = 0; n < hk.length; n++) hk[n](e);
     return e.i;
   };
+  // An event written down only because the player follows someone (PLAN S1-0). It must not roll the dice, or following
+  // would change the town: its hour comes from a hash of who and when instead. Returns the options it was given.
+  ST.fo = (o, a, b) => { if (o.h == null) o.h = 7 + Math.floor(ST.hash(a, b == null ? -1 : b, ST.C.day) * 14); return o; };
   // What a person carries with them. feel runs from -3 (worst) to 3 (best). The strongest memories are kept longest.
   ST.mem = (p, ei, feel) => {
     if (!p.mem) p.mem = [];
@@ -260,12 +263,13 @@
   // without all of them, because a missing file would quietly give a different town. Each stage adds its own file here.
   ST.SIMFILES = ['sim5'];
   ST.simCheck = () => { for (let i = 0; i < ST.SIMFILES.length; i++) { const f = ST.SIMFILES[i]; if (!(ST.simLoaded && ST.simLoaded[f])) throw new Error('Town rules file missing: ' + f); } };
+  // Every town knows the version it was founded in (T.sim), wherever it is founded (PLAN S1-0).
   ST.newTown = (seed, startDay, name) => {
     ST.simCheck();
     // startDay is the real calendar day (days since 1970) the town is first opened on.
     const OFF = 100000, y0 = new Date(startDay * DAYMS).getUTCFullYear() - 60;
     ST.T = { off: OFF };
-    const T = ST.T = { v: 1, off: OFF, seed: seed, s: seed | 0, name: name || 'Harlow Creek', founded: y0, day: ST.dnum(y0, 3, 1), start: startDay + OFF, P: [], H: [], L: [], E: [], ei: {}, eid: 1, R: [], names: {},
+    const T = ST.T = { v: 1, sim: ST.SIM, off: OFF, seed: seed, s: seed | 0, name: name || 'Harlow Creek', founded: y0, day: ST.dnum(y0, 3, 1), start: startDay + OFF, P: [], H: [], L: [], E: [], ei: {}, eid: 1, R: [], names: {},
       econ: { x: 1, rec: 0, until: 0 }, council: { mayor: -1, seats: [], issues: [], last: {} }, flags: {}, team: {}, stats: [], wx: { t: 50, k: 'clear', wet: 0 }, paper: 0, fair: {}, lastFlood: ST.dnum(y0, 3, 1) - 700, todo: [], hang: [], follow: [], need: {}, yr: { b: 0, d: 0, mar: 0, div: 0, inn: 0 } };
     ST.C = { day: T.day }; Object.assign(ST.C, ST.ymd(T.day));
     lots().forEach((l, i) => { T.L.push({ i: i, k: 'lot', n: '', x: l.x, y: l.y, w: l.w, h: l.h, st: l.st, z: l.z, own: -1, hh: [], was: [], b: 0, ab: 0, v: 0 }); });

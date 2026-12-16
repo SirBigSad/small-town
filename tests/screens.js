@@ -135,8 +135,9 @@ if (ST.pack() !== before2 || ST.T !== T) { fails++; console.log('FAIL planning a
     draw('health, laws newer than the town', () => UI.health(A), () => { V.hc = hcL(older); V.lawg = 'skip'; });
     if (UI.health(A).indexOf('Not for this town') < 0 || UI.health(A).indexOf('was founded in') < 0) { fails++; console.log('FAIL laws newer than the town are not folded into Not for this town'); }
     draw('health, laws for a later build', () => UI.health(A), () => { V.lawg = 'later'; });
-    // The guide and What's new give the number of laws a town is judged by in this build.
-    if (JSON.stringify(ST.GUIDE).indexOf(every + ' laws') < 0 || JSON.stringify(ST.GUIDE).indexOf('All ' + all + ' laws') < 0 || JSON.stringify(ST.NEWS.items).indexOf(all + ' laws') < 0) { fails++; console.log('FAIL the guide or What\'s new does not say ' + every + ' laws, ' + all + ' judged on the phone'); }
+    // The guide gives the number of laws a town is judged by in this build, and What's new too whenever it counts them.
+    const nw = JSON.stringify(ST.NEWS.items);
+    if (JSON.stringify(ST.GUIDE).indexOf(every + ' laws') < 0 || JSON.stringify(ST.GUIDE).indexOf('All ' + all + ' laws') < 0 || (/\d+ laws/.test(nw) && nw.indexOf(all + ' laws') < 0)) { fails++; console.log('FAIL the guide or What\'s new does not say ' + every + ' laws, ' + all + ' judged on the phone'); }
     // The bug report and the guide name the laws.
     if (!/The laws of the town/.test(JSON.stringify(ST.GUIDE.find((c) => c[0] === 'Settings and resetting')))) { fails++; console.log('FAIL the guide does not explain the laws'); }
     V.hc = null; V.lawg = null; }

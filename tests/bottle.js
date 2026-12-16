@@ -12,7 +12,7 @@
 //   node tests/bottle.js --remake <file> --out <file>   the same town remade from its seed and journal, with nothing
 //     private in it (no phone, settings, notes or held words): the way a real bottle is kept in tests/bottles/
 //   node tests/bottle.js --selftest   check.js: every bottle in tests/bottles/ opens, passes and plays 30 days, and the
-//     seed 7 bottle agrees; with its follow taken out of the journal, or with one family's savings changed in its middle
+//     seed 7 bottle agrees; with its journal (a follow and a rename) taken out, or with one family's savings changed in its middle
 //     start copy, the check names the stretch that differs.
 // A bottle is a zip (from the phone: header.json, town.json, first.json, tools/seg-*.gz and tools/flagm-*.gz) or a JSON
 // (from a desktop browser: { header, town }, maybe gzipped). Read with zlib only: no package.
@@ -230,13 +230,11 @@ function make(seed) {
   const log = (build) => dl.push([ST.T.day, build, ST.fpTown(ST.T), jr.filter((e) => e[0] === ST.T.day).length]);
   const to = (d) => { while (ST.T.day < d) ST.stepDay(); };
   log('make1');
-  // Someone whose follow on day 20 changes the town by day 30 (following skips a roll), so the test can see it go.
-  to(d0 + 20); const at20 = ST.pack(), adults = ST.T.live.filter((id) => (ST.T.day - ST.T.P[id].b) / 365.25 >= 18);
-  ST.unpack(at20); to(d0 + 30); const plain = ST.fpTown(ST.T);
-  let who = -1;
-  for (const id of adults) { ST.unpack(at20); ST.T.follow.unshift(id); to(d0 + 30); if (ST.fpTown(ST.T) !== plain) { who = id; break; } }
-  if (who < 0) throw new Error('nobody\'s follow changed the town in ten days');
-  ST.unpack(at20); ST.T.follow.unshift(who); jr.push([ST.T.day, 'f', who, 1]);
+  // On day 20 the player follows someone and renames the town. Since S1-0 a follow never changes the dice and only
+  // sometimes keeps an event, so the rename (its name is on the school and the mill) is what the test sees go.
+  to(d0 + 20); const who = ST.T.live.find((id) => (ST.T.day - ST.T.P[id].b) / 365.25 >= 18), nm = 'Harlow Falls';
+  ST.T.follow.unshift(who); jr.push([ST.T.day, 'f', who, 1]);
+  applyJ(ST.T, [ST.T.day, 'n', nm]); jr.push([ST.T.day, 'n', nm]);
   to(d0 + 30); log('make1');
   // The phone takes a new build here: its start copy is the town on this day.
   const k = jr.filter((e) => e[0] === ST.T.day).length, segName = 'seg-' + String(key).replace(/[^0-9a-z]+/g, '-') + '-bmake2', seg = ST.packLight();
@@ -276,9 +274,9 @@ function selftest() {
   const b = readBottle(s7), d0 = b.header.dl[0][0], ST = load(path.join(ROOT, 'src'));
   const a = agree(ST, b);
   ok(!a.bad && a.days === 60 && /^Phone and computer agree for 60 days/.test(a.lines[0]), 'the seed 7 bottle: phone and computer agree for 60 days, over two builds');
-  // Its follow on day 20 taken out of the journal: the first build's stretch (from the first day to day 30) differs.
+  // Its journal (the follow and the rename on day 20) taken out: the first build's stretch (the first day to day 30) differs.
   const b2 = Object.assign({}, b, { header: Object.assign({}, b.header, { jr: [] }) }), a2 = agree(ST, b2);
-  ok(!!a2.bad && a2.bad.build === 'make1' && a2.bad.from === d0 && a2.bad.to === d0 + 30 && /^They differ between /.test(a2.lines[0]), 'without its follow on day 20 the check names the stretch after day 20 (' + (a2.lines[0] || '') + ')');
+  ok(!!a2.bad && a2.bad.build === 'make1' && a2.bad.from === d0 && a2.bad.to === d0 + 30 && /^They differ between /.test(a2.lines[0]), 'without its journal of day 20 the check names the stretch after day 20 (' + (a2.lines[0] || '') + ')');
   // One family's savings changed in the middle start copy: the second build's stretch (day 30 to 60) differs.
   const seg = b.header.segs[0].n, o = JSON.parse(b.tools[seg]), hh = o.H.find((x) => x.m && x.m.length && !x.gone); hh.sav += 1234;
   const b3 = Object.assign({}, b, { tools: Object.assign({}, b.tools, { [seg]: JSON.stringify(o) }) }), a3 = agree(ST, b3);

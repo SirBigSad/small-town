@@ -60,7 +60,7 @@
 
   // ---------- starting points ----------
   X.init = (T) => {
-    T.v = X.VMAX; T.G = []; T.D = []; T.W = []; T.cases = []; T.lore = []; T.trad = []; T.roads = []; T.mapW = 760; T.mapN = 0; T.spent = {}; T.leak = 0; T.hv = 1;
+    T.v = X.VMAX; T.vd = {}; T.G = []; T.D = []; T.W = []; T.cases = []; T.lore = []; T.trad = []; T.roads = []; T.mapW = 760; T.mapN = 0; T.spent = {}; T.leak = 0; T.hv = 1;
     T.bud = { cash: 60000, rate: 1, net: 0, cut: 0, cl: [] };
     T.N = { name: 'Milford', pop: 2300 + ri(600), plant: 1, team: 50 + ri(20), rec: { w: 0, l: 0, st: 0 }, news: [] };
   };
@@ -78,7 +78,9 @@
     if (F.dollar && !F.dollarOpen && T.todo && !T.todo.some((t) => t.k === 'dollaropen')) { T.todo.push({ d: T.day + 30, k: 'dollaropen', ev: F.dollar, n: 0 }); noted('dollarlot', ['todo']); }
     // The data-version steps (PLAN 1.5): each takes a town from version n - 1 to n, rolls no dice and only fills in
     // what is missing, so running it twice changes nothing. Towns older than version 2 come here after X.init.
-    while ((T.v || 1) < X.VMAX) { const f = X.VSTEP[(T.v || 1) + 1]; if (f) f(T); T.v = (T.v || 1) + 1; }
+    // From build 19 each step also records the town day it ran on (T.vd[n], PLAN S1-0), so the laws of a later
+    // version judge an upgraded town from that day on (laws.js).
+    while ((T.v || 1) < X.VMAX) { const n = (T.v || 1) + 1, f = X.VSTEP[n]; if (f) f(T); T.vd = T.vd || {}; if (T.vd[n] == null) T.vd[n] = T.day; T.v = n; }
   }
   X.VSTEP = {
     3: (T) => {
@@ -92,10 +94,13 @@
     },
     // Stage S0 (build 15): nothing to convert. Every new field is read with a default: hc[3] (the event a condition
     // started with), x.at on wrecks (old ones read Main and Church), l.ruin and h.tmp (none in old towns).
-    4: () => {}
+    4: () => {},
+    // Stage S1 (build 19): T.vd, the day each later step ran (the loop above records it from this step on). b.rin (a
+    // shop's money in from outside the counter this month) is read with a default of 0.
+    5: (T) => { T.vd = T.vd || {}; }
   };
   // The newest data version.
-  X.VMAX = 4;
+  X.VMAX = 5;
   // A town from build 1 or 2 also gets the legends its big days have earned and a court record of the thefts it
   // remembers, so the Legends screen and the police station are not empty on the first day after the update.
   // Nothing is rolled: how far a legend has grown comes from its age, so opening the same save twice gives the same town.
@@ -600,7 +605,7 @@
     const T = ST.T, C = ST.C, t = h.truck, g = find('garage');
     if (!t) { if (h.sav > 5000 && ch(0.2)) { ST.mv('h', h, 'out', null, 3000, 'truck'); h.truck = { mk: pick(D.TRUCKS), y: C.y - 3 - ri(8), c: 60 + ri(30) }; } return; }
     t.c -= 0.5 + rnd();
-    if (rnd() < (100 - t.c) / 1100) { const cost = 250 + ri(8) * 100; ST.mv('h', h, 'out', null, cost, 'truck'); if (g) ST.mv('in', null, 'b', g, cost * 0.7, 'truck'); else T.leak += cost; t.c += 8; if (ad && ch(0.4)) mom([ad.id], '{0}’s ’' + String(t.y).slice(2) + ' ' + t.mk + ' broke down on the county road.', 'money'); }
+    if (rnd() < (100 - t.c) / 1100) { const cost = 250 + ri(8) * 100; ST.mv('h', h, 'out', null, cost, 'truck'); if (g) { ST.mv('in', null, 'b', g, cost * 0.7, 'truck'); g.biz.rin = (g.biz.rin || 0) + Math.round(cost * 0.7); } else T.leak += cost; t.c += 8; if (ad && ch(0.4)) mom([ad.id], '{0}’s ’' + String(t.y).slice(2) + ' ' + t.mk + ' broke down on the county road.', 'money'); }
     if ((t.c < 12 || C.y - t.y > 19) && h.sav > 7000) { ST.mv('h', h, 'out', null, 5000 + ri(5) * 1000, 'truck'); h.truck = { mk: pick(D.TRUCKS), y: C.y - ri(4), c: 88 + ri(10) }; if (ad && ch(0.5)) mom([ad.id], '{0} pulled up in a new ' + h.truck.mk + '. People noticed.', 'town'); }
     else if (h.sav < -6000 && ad && ch(0.06)) {
       ST.mv('in', null, 'h', h, 1200, 'soldtruck'); h.truck = null;
@@ -615,7 +620,7 @@
     if (h.own && pl.k === 'home') { const tx = X.value(pl) * 0.0165 * T.bud.rate / 12; ST.mv('h', h, 't', null, tx, 'proptax'); }
     if (h.own && pl.cd < 55 && h.sav > 7000 && ch(0.08)) {
       const handy = h.m.some((id) => P(id).hb && P(id).hb.wood > 55), cost = Math.round((2500 + ri(4) * 500) * (handy ? 0.55 : 1)), hw = find('hardware');
-      ST.mv('h', h, 'out', null, cost, 'repairs'); if (hw) ST.mv('in', null, 'b', hw, cost * 0.45, 'repairs'); else T.leak += cost * 0.45; pl.cd = Math.min(100, pl.cd + 30);
+      ST.mv('h', h, 'out', null, cost, 'repairs'); if (hw) { ST.mv('in', null, 'b', hw, cost * 0.45, 'repairs'); hw.biz.rin = (hw.biz.rin || 0) + Math.round(cost * 0.45); } else T.leak += cost * 0.45; pl.cd = Math.min(100, pl.cd + 30);
       if (ad && ch(0.5)) mom([ad.id], pick(['{0} put a new roof on the house.', '{0} rebuilt the front porch' + (handy ? ' with ' + his(ad) + ' own two hands.' : '.'), '{0} had the house painted. It was time.']), 'money', { p: pl.i });
     } else if (pl.cd < 30 && ad && ad.fv && ch(0.05)) {
       const o = owedBy(ad, (x) => x.hh !== h.i && x.hb && (x.hb.wood > 40 || x.hb.engine > 40) && age(x) < 70);

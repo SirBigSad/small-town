@@ -219,7 +219,10 @@
       if (pl.k === 'farm') f *= (C.m >= 8 && C.m <= 10 ? 1.7 : C.m <= 1 || C.m === 11 ? 0.6 : 0.95) * (T.droughtY === C.y ? 0.55 : 1);
       const profit = ref * (0.5 + 0.5 * Math.min(1, b.cap ? b.staff.length / b.cap : 1)) * f - need;
       ST.mv('in', null, 'b', pl, profit, 'trade'); b.hist.push(Math.round(b.cash)); if (b.hist.length > 36) b.hist.shift();
-      b.red = profit < 0 ? b.red + 1 : Math.max(0, b.red - 1);
+      // The month's result counts what the shop sold outside the counter too (the hardware store's repair jobs, the
+      // garage's truck work, b.rin from sim4), so a shop living on its repair jobs is not 'losing money' for years.
+      const got = profit + (b.rin || 0); if (b.rin) b.rin = 0;
+      b.red = got < 0 ? b.red + 1 : Math.max(0, b.red - 1);
       b.q = clamp(b.q + (owner ? (owner.t[TR.wit] - 50) / 120 : -0.3) + rnd() - 0.5, 10, 98);
       if (b.loan > 0 && b.cash > 6000) { const pay = Math.min(b.loan, 500); ST.mv('b', pl, 'out', null, pay, 'loanpay'); b.loan -= pay; }
       if (b.cash > 24000) { const take = Math.round((b.cash - 24000) * 0.5) + 600; ST.mv('b', pl, 'out', null, take, 'draw'); if (owner && HH(owner)) ST.mv('in', null, 'h', HH(owner), Math.round(take * 0.6), 'draw'); }
@@ -227,7 +230,11 @@
         const s = b.staff.map(P).sort((x, y) => y.job.since - x.job.since)[0];
         ST.lose(s, 'laidoff', hardCause(pl)); b.cap = Math.max(1, Math.min(b.cap - 1, b.staff.length));
       }
-      if (b.cash < -14000 || (b.red >= 10 && b.cash < -4000) || (b.red >= 30 && ch(0.08))) {
+      // Two years of losing money with less than three months of its costs in the till: nobody carries it any longer.
+      // It closes, and the closing says it was the red years (x.ry). Not a farm: its months run with the seasons, so
+      // its count of bad months says little.
+      if (pl.k !== 'farm' && b.red >= 24 && b.cash < 3 * need) ST.closeBiz(pl, hardCause(pl), 'red', b.red);
+      else if (b.cash < -14000 || (b.red >= 10 && b.cash < -4000) || (b.red >= 30 && ch(0.08))) {
         const oh = owner ? HH(owner) : null;
         if (oh && oh.sav > 9000 && ch(0.6)) ST.mv('h', oh, 'b', pl, 7000, 'propup');
         // The bank will carry a shop that is worth saving, up to a point.
@@ -358,7 +365,8 @@
         c.forEach((p) => { const v = (owner ? ST.aff(owner, p) / 2 + (ST.kin(owner, p) ? 25 : 0) : 0) + p.rep / 4 + p.t[TR.wit] / 10 + rnd() * 22 - p.drink * 10 - (p.rep < -30 ? 30 : 0) + (owner && ST.X.owes(owner, p) ? 18 : 0) + (owner && owner.g && p.g && owner.g.some((i) => p.g.indexOf(i) >= 0) ? 8 : 0) + (p.js || 30) / 12 + (pl.k === 'mill' && ((b.laid && b.laid.indexOf(p.id) >= 0) || (b.cev && fromMill(p, b.cev))) ? 30 : 0); if (v > bv) { bv = v; best = p; } });
         const mo = best.st === 'jobless' && best.jl ? Math.round((C.day - best.jl) / 30) : 0, cause = why(best, 'jobless');
         ST.hire(best, pl, role);
-        if (mo >= 4 || (T.follow && T.follow.indexOf(best.id) >= 0) || ch(0.25)) ev('hired', [best.id], { m: mo >= 4 ? 2 : 1, p: pl.i, c: [cause], x: { role: role, mo: mo }, f: 2 });
+        const told = mo >= 4 || ch(0.25), o = { m: mo >= 4 ? 2 : 1, p: pl.i, c: [cause], x: { role: role, mo: mo }, f: 2 };
+        if (told || (T.follow && T.follow.indexOf(best.id) >= 0)) ev('hired', [best.id], told ? o : ST.fo(o, best.id));
       });
     });
   }

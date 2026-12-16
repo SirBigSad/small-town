@@ -234,6 +234,19 @@ if (!fails) console.log('Reopened towns go the same way as towns left running.')
 });
 if (!fails) console.log('Lighter saves go the same way as towns left running.');
 
+// 3c. Following someone changes no one's life (PLAN S1-0). Seed 7 played a year with one person followed and with nobody
+// followed: the two towns differ only in which events naming that person are kept (and the event ids after them), never
+// in anyone's ties, money, home, work or life. The person is a young grown-up with many ties, so the follow writes things down.
+{
+  found(7); const str = ST.pack(), T0 = ST.T, YR = 365.25;
+  const A = T0.live.map((id) => T0.P[id]).filter((p) => (T0.day - p.b) / YR >= 16 && (T0.day - p.b) / YR < 24).sort((a, b) => Object.keys(b.r).length - Object.keys(a.r).length || a.id - b.id)[0];
+  const life = (T) => JSON.stringify([T.P.map((p) => [p.d || 0, p.aw || 0, p.hh, p.sp, p.dt, p.st, p.job ? [p.job.pl, p.job.role] : 0, p.kids.length, p.drink, p.rep, Object.keys(p.r).map((k) => [k, p.r[k][0], p.r[k][1], p.r[k][4] ? 1 : 0])]), T.H.map((h) => [h.sav, h.pl, h.m.length]), T.L.map((l) => (l.biz ? [l.biz.cash, l.biz.closed, l.own] : 0)), T.s]);
+  const run = (who) => { const T = ST.unpack(str); T.follow = who; for (let i = 0; i < 365; i++) ST.stepDay(); return { life: life(T), named: T.E.filter((e) => e.d >= T.start && e.w.indexOf(A.id) >= 0).length }; };
+  const a = run([]), b = run([A.id]);
+  if (a.life !== b.life) fail('following ' + ST.full(A) + ' changed somebody\'s life in seed 7 (ties, money, home, work or the dice)');
+  else console.log('Following someone changes no one\'s life (' + ST.full(A) + ': ' + a.named + ' events kept unfollowed, ' + b.named + ' followed).');
+}
+
 // 4. A town saved by build 4 (the last build before saves changed) still opens and keeps going.
 {
   const zlib = require('zlib'), str = zlib.gunzipSync(fs.readFileSync(path.join(__dirname, 'old-save-build4.json.gz'))).toString();

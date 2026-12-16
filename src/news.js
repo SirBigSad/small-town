@@ -8,12 +8,11 @@
 (function (ST) {
   'use strict';
   ST.NEWS = {
-    id: 'y3',
-    title: 'Every dollar counted',
+    id: 'real1',
+    title: 'Real places',
     items: [
-      { t: 'Two new Money laws: every dollar in town only moves, it never appears or vanishes. The checks on the computer judge them, so the Town health check shows them as Checked on the computer.', try: 'Run the Town health check: it says all 67 laws hold and 2 more are checked on the computer. Tap Money: 6 hold, and two say Checked on the computer.' },
-      { t: 'Every new build opens towns saved by earlier builds before it is released, so updates keep your town.', try: 'Install this build over the last one and check your town is still yours: the same people, families and day.' },
-      'Every night the computer plays three towns for 200 years and 500 towns for 5 years, taps buttons at random thousands of times, and writes what it finds in plain words in a note called Night shift under Issues on the app’s GitHub page.',
+      { t: 'A shop that loses money for years now closes instead of hanging on. The hardware store counts its repair jobs, and the garage its truck work, so a shop living on them is not called losing money.', try: 'Open a few shops from the Map or the Town tab. None should say "Losing money" for more than about 24 months; one that did should close within a while, and its closing says how long it lost money.' },
+      'Following someone never changes what happens in town any more. It only keeps more of their small moments for you.',
       'Not yet tried on a phone.'
     ]
   };

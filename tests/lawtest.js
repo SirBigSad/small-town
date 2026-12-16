@@ -24,6 +24,8 @@ function addEv(T, k, w, o) {
   e.i = T.eid++; e.d = o.d != null ? o.d : T.day; e.w = w; delete e.c; if (o.x) e.x = o.x; if (o.c) e.c = o.c;
   T.E.push(e); T.ei[e.i] = e; return e;
 }
+// An empty house for a made-up household: an empty home if the town has one, else the trailer park (which holds many).
+const emptyHome = (T) => T.L.find((x) => x.k === 'home' && !x.hh.length && !x.ruin) || first(T.L, (x) => x.k === 'trailer', 'empty house or trailer park');
 const unmarried = (T, f) => live(T).filter((p) => p.sp < 0 && p.dt < 0 && !p.sep && f(p));
 const nonKin = (ST, a, b) => !ST.kin(a, b) && !ST.step(a, b);
 
@@ -61,14 +63,14 @@ const LAWTEST = {
   'f-sibs-parent': (ST, T) => { const p = first(live(T), (x) => x.pa[0] >= 0 && x.kids.length === 0 && ageOf(T, x) > 20, 'grown child'), o = first(live(T), (x) => x.pa[0] >= 0 && x.pa[0] !== p.pa[0] && x.pa[1] !== p.pa[1] && x.id !== p.id && ageOf(T, x) > 20, 'unrelated person'); T.P[p.pa[0]].kids.push(o.id); },
   'f-two-parents': (ST, T) => { const p = first(live(T), (x) => x.pa[0] >= 0 && x.pa[1] >= 0, 'child of two'), o = first(live(T), (x) => ageOf(T, x) > ageOf(T, p) + 20 && p.pa.indexOf(x.id) < 0, 'grown-up'); o.kids.push(p.id); },
   'f-kids-both': (ST, T) => { const p = first(live(T), (x) => x.kids.length > 0, 'parent'); p.kids = p.kids.slice(1); },
-  'f-spouse-both': (ST, T) => { const p = first(live(T), (x) => x.sp >= 0 && ageOf(T, x) > 30, 'married'), q = first(unmarried(T, (x) => ageOf(T, x) > 30 && nonKin(ST, x, p)), 'single'); p.sp = q.id; },
+  'f-spouse-both': (ST, T) => { const p = first(live(T), (x) => x.sp >= 0 && ageOf(T, x) > 30 && x.ms && (x.ms - Math.max(x.b, T.P[x.sp].b)) / YR >= 18, 'married'), q = first(unmarried(T, (x) => ageOf(T, x) > 30 && nonKin(ST, x, p) && (!p.ms || (p.ms - x.b) / YR >= 18)), 'single'); p.sp = q.id; },
   'f-dead-spouse': (ST, T) => { const p = first(unmarried(T, (x) => ageOf(T, x) > 30), 'single'), d = first(T.P, (x) => x.d && x.sp < 0 && nonKin(ST, x, p), 'dead'); p.sp = d.id; d.sp = p.id; p.ms = d.ms = d.d - 400; },
   'f-widow': (ST, T) => { const p = first(live(T), (x) => x.wid == null && ageOf(T, x) > 30, 'person'); p.wid = first(live(T), (x) => x.id !== p.id, 'living').id; },
   'f-dating-both': (ST, T) => { const p = first(unmarried(T, (x) => ageOf(T, x) > 30), 'single'), q = first(unmarried(T, (x) => ageOf(T, x) > 30 && x.id > p.id && nonKin(ST, x, p)), 'single'); q.dt = p.id; },
   'f-step-dating': (ST, T) => { const L = unmarried(T, (x) => ageOf(T, x) >= 18); let a = null, b = null; L.some((x) => L.some((y) => { if (x.id < y.id && ST.step(x, y)) { a = x; b = y; return true; } return false; })); if (!a) throw new Error('no step pair'); a.dt = b.id; b.dt = a.id; a.dts = b.dts = T.start; },
   'f-sep': (ST, T) => { first(unmarried(T, (x) => ageOf(T, x) > 30), 'single').sep = T.day; },
   'f-child-alone': (ST, T) => {
-    const l = first(T.L, (x) => x.k === 'home' && !x.hh.length && !x.ruin, 'empty house'), k = first(live(T), (x) => ageOf(T, x) > 8 && ageOf(T, x) < 12 && x.hh >= 0, 'child'), oh = T.H[k.hh];
+    const l = emptyHome(T), k = first(live(T), (x) => ageOf(T, x) > 8 && ageOf(T, x) < 12 && x.hh >= 0, 'child'), oh = T.H[k.hh];
     const h = { i: T.H.length, m: [k.id], pl: l.i, sav: 0, own: 0, pets: [], ten: 0, since: T.day, gone: 0, why: {}, truck: null, hl: [], pg: [] };
     T.H.push(h); l.hh.push(h.i); oh.m.splice(oh.m.indexOf(k.id), 1); k.hh = h.i;
   },
@@ -124,7 +126,7 @@ const LAWTEST = {
   // ---- Population ----
   'n-range': (ST) => { const b = ST.LAWS.bounds; ST.LAWS.bounds = () => [1000, 2000]; return () => { ST.LAWS.bounds = b; }; },
   'n-floors': (ST, T) => { T.bud.hist = T.bud.hist.concat([-1, -1, -1, -1, -1, -1, -1, -1, -1, -1]); },
-  'n-households': (ST, T) => { const l = first(T.L, (x) => x.k === 'home' && !x.hh.length && !x.ruin, 'empty house'); T.H.push({ i: T.H.length, m: [], pl: l.i, sav: 0, own: 0, pets: [], ten: 0, since: T.day, gone: 0, why: {}, truck: null, hl: [], pg: [] }); l.hh.push(T.H.length - 1); },
+  'n-households': (ST, T) => { const l = emptyHome(T); T.H.push({ i: T.H.length, m: [], pl: l.i, sav: 0, own: 0, pets: [], ten: 0, since: T.day, gone: 0, why: {}, truck: null, hl: [], pg: [] }); l.hh.push(T.H.length - 1); },
   'n-groups': (ST, T) => { const p = first(live(T), (x) => ageOf(T, x) > 30, 'grown-up'), g = first(T.G, (x) => !x.gone && x.m.indexOf(p.id) < 0, 'circle'); p.g = (p.g || []).concat([g.i]); }
 };
 

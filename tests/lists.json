@@ -85,6 +85,7 @@
   "T.todo[].hl[]": { "cap": 12 },
   "T.todo[].m[]": { "cap": 16 },
   "T.todo[].pets[]": { "cap": 4 },
-  "T.trad[]": { "cap": 12 }
+  "T.trad[]": { "cap": 12 },
+  "T.vd{}": { "grows": 0, "why": "S1-0: the day each data-version step ran on an old town; empty on new towns, one key per version at most" }
  }
 }

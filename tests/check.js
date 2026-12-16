@@ -22,6 +22,14 @@ function audit(T, tag) { ST.audit(T).forEach((m) => fail(tag + ' ' + m)); }
 });
 if (fails) { console.log(fails + ' problems'); process.exit(1); }
 console.log('All checks passed.');
+// S1-0: every town knows the version it was founded in, wherever it is founded (ST.newTown sets T.sim), and a new town
+// has run no data-version step (T.vd is empty).
+{
+  const T = ST.newTown(4, ST.realDay(2026, 11, 13));
+  if (T.sim !== ST.SIM) { console.log('FAIL a town founded by ST.newTown is marked version ' + T.sim + ', not ' + ST.SIM); process.exitCode = 1; }
+  else if (!T.vd || Object.keys(T.vd).length) { console.log('FAIL a new town has version steps on record: ' + JSON.stringify(T.vd)); process.exitCode = 1; }
+  else console.log('A new town knows its version (' + T.sim + ') and has no version steps on record: ok.');
+}
 // The look-ahead used for phone alerts must match what really happens next: run a copy 10 days, then the real town.
 (() => {
   const T = ST.newTown(5, ST.realDay(2026, 11, 13)), start = T.start;
@@ -52,6 +60,9 @@ console.log('All checks passed.');
     const file = path.join(__dirname, f); if (!fs.existsSync(file)) return;
     try {
       ST.unpack(zlib.gunzipSync(fs.readFileSync(file)).toString()); const a = ST.pack();
+      // S1-0: the upgrade records the day each data-version step ran (T.vd), so later laws judge it from that day on.
+      const U = ST.T, v0 = JSON.parse(zlib.gunzipSync(fs.readFileSync(file)).toString()).v || 1;
+      for (let v = Math.max(3, v0 + 1); v <= ST.X.VMAX; v++) if (!U.vd || U.vd[v] !== U.day) { console.log('FAIL ' + f + ': the step to data version ' + v + ' left no day in T.vd'); process.exitCode = 1; }
       ST.unpack(a); const b = ST.pack();
       if (a !== b) { console.log('FAIL ' + f + ': opening the upgraded town again changed it'); process.exitCode = 1; }
       const T = ST.T; for (let i = 0; i < 365; i++) ST.stepDay();
@@ -90,6 +101,23 @@ console.log('All checks passed.');
   if (r1.skipped.slice().sort().join() !== later(1)) { console.log('FAIL a town of version 1 skips the wrong laws: ' + r1.skipped.join(', ')); process.exitCode = 1; }
   if (r.broken.length) { ST.lawLines(r).forEach((m) => console.log('FAIL seed 7: ' + m)); process.exitCode = 1; }
   const ids = {}; ST.LAWS.forEach((x) => { if (ids[x.id] || !/^(state|events)$/.test(x.on) || !(x.from >= 1) || !x.words) { console.log('FAIL law ' + x.id + ' is written wrong (a repeated id, no on, from or words)'); process.exitCode = 1; } ids[x.id] = 1; });
+  // S1-0: a town upgraded through a law's version (T.vd) is judged by it from that day on: an events law only on what
+  // happened since. Played out on a copy marked one version older, with the code taken to the law's version for a moment.
+  {
+    const U = ST.unpack(seven), x = ST.LAWS.find((l) => l.on === 'events' && l.from > 1 && l.from <= ST.SIM + 1), sim0 = ST.SIM;
+    if (x) {
+      ST.SIM = Math.max(sim0, x.from); U.sim = x.from - 1;
+      try {
+        const skip = ST.lawCheck(U).skipped.indexOf(x.id) >= 0;
+        U.vd = { [x.from]: U.day }; const now = ST.lawCheck(U, { only: x.id });
+        const E0 = U.E; U.E = E0.concat([]); const fake = U.E.find((e) => e.k === 'dating' && e.w.length >= 2); // a dating event moved to today must count
+        let caught = true; if (x.id === 'b-adult-under18' && fake) { const a = U.P[fake.w[0]], b = U.P[fake.w[1]], keep = [fake.d, a.b, b.b]; fake.d = U.day; a.b = U.day - 30 * 365.25; b.b = U.day - 16 * 365.25; caught = ST.lawCheck(U, { only: x.id }).broken.length > 0; fake.d = keep[0]; a.b = keep[1]; b.b = keep[2]; }
+        U.E = E0;
+        if (!skip || now.skipped.length || !caught) { console.log('FAIL a town upgraded through version ' + x.from + ' (T.vd) is not judged by ' + x.id + ' from that day on'); process.exitCode = 1; }
+        else console.log('Laws on upgraded towns: ' + x.id + ' applies from the day of the upgrade (T.vd): ok.');
+      } finally { ST.SIM = sim0; }
+    }
+  }
   if (!bad.length) console.log('The laws: ' + ST.LAWS.length + ' laws, each catches its own fault; ' + r.ok.length + ' hold on seed 7, ' + r.skipped.length + ' are for a later version (' + later(ST.SIM).replace(/,/g, ', ') + ').');
 }
 // S0.7-A (Y76): the ledger catches money written outside ST.mv: $100 added to a household on a set day is named with its

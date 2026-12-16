@@ -52,6 +52,17 @@ EXPECT.push(
   ['S0', (T) => { const e = T.E.find((x) => x.k === 'commute' && x.x && ((x.x.what === 'a call center' && ST.year(x.d) < 1990) || (x.x.what === 'the distribution center' && ST.year(x.d) < 1995))); return e ? 'commuting to ' + e.x.what + ' in ' + ST.year(e.d) : null; }, 'no call center before 1990']
 );
 
+// S1-0 (build 19): a shop that loses money for years closes instead of hanging on (owner's wish 12). No open shop (not
+// a farm, whose bad months come with the seasons, and not the mill) is more than 24 months in the red unless it closed,
+// changed hands or opened in the last 2 years. Seeds 3, 7 and 11 at arrival, seed 7 after its 10 played years here, and
+// seeds 3 and 11 after 10 played years below (REDPLAY).
+const redShops = (T) => {
+  const fresh = {}; T.E.forEach((e) => { if (e.p >= 0 && T.day - e.d <= 730 && (e.k === 'closed' || e.k === 'tookover' || e.k === 'opened')) fresh[e.p] = 1; });
+  const l = T.L.find((x) => x.biz && !x.biz.pub && !x.biz.closed && x.k !== 'farm' && x.k !== 'mill' && x.biz.red > 24 && !fresh[x.i]);
+  return l ? ST.plName(l) + ' has been losing money ' + l.biz.red + ' months running and is still open' : null;
+};
+EXPECT.push(['S1', redShops, 'no shop kept open for years in the red']);
+
 // Kinds too rare for 3 towns that must happen at least once in tests/many.js's 40 towns (its --kinds count).
 const MANYKINDS = ['displaced', 'rebuilt'];
 
@@ -252,9 +263,11 @@ if (prev && !FAST) {
   const line = [];
   Object.keys(dec).sort().forEach((d) => {
     const r = dec[d];
-    if (r.wed >= 20) { const got = r.name / r.wed, want = r.want / r.wed; line.push(d + 's names ' + Math.round(got * 100) + '% (table ' + Math.round(want * 100) + '%)'); if (Math.abs(got - want) > 0.1) fail('S0: in the ' + d + 's ' + Math.round(got * 100) + '% of brides took the name, the table says ' + Math.round(want * 100) + '%'); }
+    // Off by more than 10 points, or by more than 2.5 times the dice's own spread for that many weddings (a short decade
+    // such as the 2020s has few: 68% of 30 against a table of 79% is the dice, not the code).
+    if (r.wed >= 20) { const got = r.name / r.wed, want = r.want / r.wed; line.push(d + 's names ' + Math.round(got * 100) + '% (table ' + Math.round(want * 100) + '%)'); if (Math.abs(got - want) > Math.max(0.1, 2.5 * Math.sqrt(want * (1 - want) / r.wed))) fail('S0: in the ' + d + 's ' + Math.round(got * 100) + '% of brides took the name, the table says ' + Math.round(want * 100) + '%'); }
     const stay = r.grad - r.col;
-    if (stay >= 40) { const got = r.enl / stay, want = r.ewant / r.grad; line.push(d + 's enlisted ' + Math.round(got * 100) + '% (formula ' + Math.round(want * 100) + '%)'); if (Math.abs(got - want) > 0.1) fail('S0: in the ' + d + 's ' + Math.round(got * 100) + '% enlisted, the formula says ' + Math.round(want * 100) + '%'); }
+    if (stay >= 40) { const got = r.enl / stay, want = r.ewant / r.grad; line.push(d + 's enlisted ' + Math.round(got * 100) + '% (formula ' + Math.round(want * 100) + '%)'); if (Math.abs(got - want) > Math.max(0.1, 2.5 * Math.sqrt(want * (1 - want) / r.wed))) fail('S0: in the ' + d + 's ' + Math.round(got * 100) + '% enlisted, the formula says ' + Math.round(want * 100) + '%'); }
   });
   console.log('S0: ' + cited + ' of ' + sudden + ' sudden deaths name the condition; ' + line.join('; '));
   // Recessions (1.9): at least two thirds start in or next to a year the country was in one.
@@ -339,6 +352,16 @@ if (prev && !FAST) {
     if (/A\.TOOLS|TOOLS\.|toolPut|__errs/.test(src)) fail(f + ' names the tester\'s tools');
   });
   console.log('Determinism, screens and caches: checked.');
+}
+
+// ---- S1-0: seeds 3 and 11 after 10 played years, no shop kept open for years in the red (seed 7 is in step 4) ----
+if (!FAST) {
+  [3, 11].forEach((s) => {
+    ST.T = towns[s].T; const T = ST.unpack(ST.pack());
+    for (let i = 0; i < 3652; i++) ST.stepDay();
+    const m = redShops(T); if (m) fail('S1 seed ' + s + ' after 10 played years: ' + m);
+  });
+  console.log('Shops in the red: seeds 3 and 11 played 10 years, checked.');
 }
 
 // ---- Long play (S3, S10, S11): 30 years and the town still stands ----

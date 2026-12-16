@@ -122,7 +122,7 @@
     promoted: (e, F, T) => F.p(e.w[0]) + ' was made ' + e.x.role + ' at ' + pn(e, T) + '.',
     retired: (e, F, T) => F.p(e.w[0]) + ' retired' + (e.x.yrs >= 2 ? ' after ' + e.x.yrs + ' years' : '') + (e.x.role === 'owner' ? ' from running ' : ' as ' + e.x.role + ' at ') + pn(e, T) + '.',
     opened: (e, F, T) => (e.x.type === 'farm' ? F.p(e.w[0]) + (!e.x.was ? ' took over an old farm.' : / farm$/.test(e.x.was) ? ' took over the old ' + e.x.was + '.' : ' started a farm on the old ' + oldName(e.x.was) + ' place.') : opened(e, F, T)),
-    closed: (e) => e.x.name + ' closed' + (e.x.yrs >= 2 ? ' after ' + e.x.yrs + ' years' : '') + ({ noheir: ' with no one to take it over', fire: ' after the fire', tornado: ' after the tornado', left: '', sold: ' when the owner sold out to the Dollar Barn' }[e.x.k] || '') + '.',
+    closed: (e) => e.x.name + ' closed' + (e.x.yrs >= 2 ? ' after ' + e.x.yrs + ' years' : '') + (e.x.k === 'red' ? (e.x.ry >= e.x.yrs - 1 ? ', losing money most of that time' : ', the last ' + e.x.ry + ' losing money') : '') + ({ noheir: ' with no one to take it over', fire: ' after the fire', tornado: ' after the tornado', left: '', sold: ' when the owner sold out to the Dollar Barn' }[e.x.k] || '') + '.',
     tookover: (e, F, T) => (e.x.how === 'bought' ? F.p(e.w[0]) + ' bought ' + (e.x.was || pn(e, T)) + ' from the ' + LN(e.w[1]) + ' family' + (e.x.was ? ' and renamed it ' + pn(e, T) : '') + '.' : F.p(e.w[0]) + ' took over ' + pn(e, T) + ' from ' + F.p(e.w[1]) + '.'),
     millsold: () => 'The mill was sold to an outside company.',
     expand: () => 'The mill added a second line and started hiring.',

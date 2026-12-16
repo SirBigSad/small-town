@@ -64,6 +64,8 @@
   // ---------- everyday contact ----------
   const TOPICS = ['money', 'the kids', 'the fence line', 'the mill', 'the council', 'a loan never paid back', 'something said at church', 'a parking spot', 'the dog', 'an old slight', 'politics', 'who was owed an apology'];
   function meetPlace(p, q) { if (p.hh === q.hh && HH(p)) return HH(p).pl; if (p.job && q.job && p.job.pl === q.job.pl) return p.job.pl; const T = ST.T, c = T.hang; return c.length ? pick(c) : -1; }
+  // The same, without the dice: for a moment written down only because the player follows one of them (ST.fo).
+  function meetPlaceH(p, q) { if (p.hh === q.hh && HH(p)) return HH(p).pl; if (p.job && q.job && p.job.pl === q.job.pl) return p.job.pl; const c = ST.T.hang; return c.length ? c[Math.floor(ST.hash(p.id, q.id, ST.C.day + 7) * c.length)] : -1; }
   function argument(p, q, forceTopic) {
     const r = ST.rel(p, q), drop = 7 + ri(9);
     ST.bump(p, q, -drop, -4);
@@ -71,7 +73,10 @@
     let e = -1;
     const feuds = (x) => Object.keys(x.r).filter((id) => x.r[id][4]).length;
     const willFeud = !r[4] && ST.aff(p, q) < -55 && ST.aff(q, p) < -55 && p.hh !== q.hh && (grudge >= 0 ? ch(0.6) : ch(0.12)) && feuds(p) < 2 && feuds(q) < 2;
-    if (willFeud || followed(p) || followed(q) || ch(ST.coarse ? 0.12 : 0.5)) e = ev('argue', [p.id, q.id], { m: willFeud ? 2 : 1, p: meetPlace(p, q), c: [grudge], x: Object.assign({ t: forceTopic || pick(TOPICS) }, willFeud || ch(0.4) ? { sd: ri(D.SAID.length) } : null) });
+    // The roll comes first and the follow after (PLAN S1-0): whoever the player follows, the dice fall the same way.
+    const told = willFeud || ch(ST.coarse ? 0.12 : 0.5);
+    if (told) e = ev('argue', [p.id, q.id], { m: willFeud ? 2 : 1, p: meetPlace(p, q), c: [grudge], x: Object.assign({ t: forceTopic || pick(TOPICS) }, willFeud || ch(0.4) ? { sd: ri(D.SAID.length) } : null) });
+    else if (followed(p) || followed(q)) { const hs = (n) => ST.hash(p.id, q.id, ST.C.day + n); e = ev('argue', [p.id, q.id], ST.fo({ m: 1, p: meetPlaceH(p, q), c: [grudge], x: Object.assign({ t: forceTopic || TOPICS[Math.floor(hs(1) * TOPICS.length)] }, hs(2) < 0.4 ? { sd: Math.floor(hs(3) * D.SAID.length) } : null) }, p.id, q.id)); }
     if (willFeud) {
       const f = ev('feud', [p.id, q.id], { m: 3, c: [e, grudge], f: -2 });
       r[4] = f; ST.rel(q, p)[4] = f;
@@ -104,7 +109,8 @@
     ST.bump(p, q, d * mul, (d > 0 ? 0.8 : -0.8) * mul);
     p.n[2] = Math.min(100, p.n[2] + 3 * mul); q.n[2] = Math.min(100, q.n[2] + 3 * mul);
     if (d < -2.2 && a >= 14 && age(q) >= 14 && p.t[TR.temper] + q.t[TR.temper] > 105 && ch(0.05 * mul)) argument(p, q);
-    else if (d > 3.5 && a >= 16 && ch(0.03 * mul) && (followed(p) || followed(q) || ch(ST.coarse ? 0.25 : 0.7))) { const fe = ev('favor', [p.id, q.id], { m: 1, p: meetPlace(p, q) }); ST.bump(p, q, 5, 4); ST.X.owe(p, q, fe); }
+    // A favor is done or not by the dice alone; following someone no longer makes them do more favors (PLAN S1-0).
+    else if (d > 3.5 && a >= 16 && ch(0.03 * mul) && ch(ST.coarse ? 0.25 : 0.7)) { const fe = ev('favor', [p.id, q.id], { m: 1, p: meetPlace(p, q) }); ST.bump(p, q, 5, 4); ST.X.owe(p, q, fe); }
     if (a >= 13 && age(q) >= 13 && rnd() < p.t[TR.nosy] / 230 * mul && !(q.hc && q.hc.length && ST.X.hasCond(q, 'ears') && ch(0.5))) gossip(p, q);
   };
 
@@ -405,7 +411,7 @@
       ST.bump(p, q, (p.t[TR.kind] + q.t[TR.kind] - 80) / 25 + (rnd() - 0.4) * 5, 1);
       if ((mine < 12 || theirs < 12) && ch(0.5) || (a < 19 && ch(0.03))) {
         p.dt = -1; q.dt = -1; ST.bump(p, q, -15, -8);
-        if (yrs > 0.4 || followed(p) || followed(q)) ev('breakup', [p.id, q.id], { m: yrs > 1.5 ? 2 : 1, x: { yrs: Math.round(yrs * 10) / 10 }, f: -1 });
+        if (yrs > 0.4 || followed(p) || followed(q)) { const o = { m: yrs > 1.5 ? 2 : 1, x: { yrs: Math.round(yrs * 10) / 10 }, f: -1 }; ev('breakup', [p.id, q.id], yrs > 0.4 ? o : ST.fo(o, p.id, q.id)); }
         return;
       }
       if (a >= 19 && age(q) >= 19 && yrs > 0.7 && mine > 50 && theirs > 50 && ch(0.03 + yrs * 0.01)) {
@@ -423,7 +429,8 @@
       p.cr = best.id; ST.bump1(p, best, 12, 4);
       if (ST.aff(best, p) + rnd() * 40 > 28) {
         p.dt = best.id; best.dt = p.id; p.dts = best.dts = C.day; p.cr = -1; best.cr = -1; ST.bump(p, best, 14, 8);
-        if (a >= 18 || followed(p) || followed(best) || ch(0.3)) ev('dating', [p.id, best.id], { m: a >= 18 ? 2 : 1, f: 2 });
+        const told = a >= 18 || ch(0.3), o = { m: a >= 18 ? 2 : 1, f: 2 };
+        if (told || followed(p) || followed(best)) ev('dating', [p.id, best.id], told ? o : ST.fo(o, p.id, best.id));
       }
     }
   }
@@ -669,7 +676,7 @@
       if (p.sex === 'f' && p.sp >= 0 && a >= 22 && a < 55 && months > 1 && h && h.sav > 0 && !wantsWork(p, C.y) && ch(0.02)) { p.st = 'home'; p.jl = 0; delete p.why.jobless; return; }
       if (months > 2 && a < 60 && (!h || h.truck !== null) && ch(0.035 * T.econ.x * T.econ.x)) {
         p.st = 'commute'; p.com = { town: T.N && T.N.plant && ch(0.55) ? T.N.name : pick(D.RIVALS.slice(1, 4)), what: pick(D.COMMUTE.filter((x) => C.y >= x[1]))[0], since: C.day };
-        if (months > 5 || followed(p)) ev('commute', [p.id], { m: months > 5 ? 2 : 1, c: [why(p, 'jobless')], x: { town: p.com.town, what: p.com.what, mo: Math.round(months) } });
+        if (months > 5 || followed(p)) { const o = { m: months > 5 ? 2 : 1, c: [why(p, 'jobless')], x: { town: p.com.town, what: p.com.what, mo: Math.round(months) } }; ev('commute', [p.id], months > 5 ? o : ST.fo(o, p.id)); }
         delete p.why.jobless; return;
       }
       if (a >= 63) { p.st = 'retired'; return; }
@@ -744,9 +751,11 @@
     } else if (pl.k === 'mill') { pl.own = -1; T.flags.millCorp = ev('millsold', [old.id], { m: 4, c: [cause], p: pl.i }); }
     else ST.closeBiz(pl, [cause], 'noheir');
   };
-  ST.closeBiz = (pl, causes, kind) => {
+  // red: for kind 'red', the months the shop had been losing money (kept as x.ry, whole years, for the words).
+  ST.closeBiz = (pl, causes, kind, red) => {
     const T = ST.T, owner = pl.own >= 0 ? P(pl.own) : null, yrs = Math.round((ST.C.day - pl.biz.open) / 365);
-    const e = ev('closed', owner ? [owner.id] : [], { m: yrs > 15 || pl.k === 'grocery' ? 4 : 3, c: causes, p: pl.i, x: { name: pl.n, yrs: yrs, k: kind, n: pl.biz.staff.length }, f: kind === 'sold' ? -1 : -2 });
+    const x = { name: pl.n, yrs: yrs, k: kind, n: pl.biz.staff.length }; if (red) x.ry = Math.max(2, Math.floor(red / 12));
+    const e = ev('closed', owner ? [owner.id] : [], { m: yrs > 15 || pl.k === 'grocery' ? 4 : 3, c: causes, p: pl.i, x: x, f: kind === 'sold' ? -1 : -2 });
     pl.biz.staff.slice().map(P).forEach((s) => ST.lose(s, 'closed', [e], 2));
     ST.X.closed(pl, owner, e);
     if (owner && owner.job && owner.job.pl === pl.i) { ST.unhire(owner); owner.st = 'jobless'; owner.jl = ST.C.day; owner.why.jobless = e; owner.n[3] = 15; }
@@ -1105,7 +1114,7 @@
     // moving out of the parents' house
     if (a >= 19 && a < 34 && h && h.m[0] !== p.id && p.pa.some((id) => id >= 0 && P(id).hh === p.hh) && (p.job && C.day - p.job.since > 300 || p.sp >= 0) && ch(0.03)) {
       const home = ST.vacantHome();
-      if (home) { const mem = [p]; if (p.sp >= 0 && P(p.sp).hh === p.hh) mem.push(P(p.sp)); mem.slice().forEach((x) => x.kids.forEach((k) => { const c = P(k); if (c.hh === p.hh && mem.indexOf(c) < 0) mem.push(c); })); const nh = ST.mkHH(mem, home); ST.mvSet('h', nh, 800 + ri(2500), 'start'); h.ten = Math.max(5, h.ten - 10); if (followed(p) || ch(0.3)) ev('movedout', [p.id], { m: 1, p: home.i }); }
+      if (home) { const mem = [p]; if (p.sp >= 0 && P(p.sp).hh === p.hh) mem.push(P(p.sp)); mem.slice().forEach((x) => x.kids.forEach((k) => { const c = P(k); if (c.hh === p.hh && mem.indexOf(c) < 0) mem.push(c); })); const nh = ST.mkHH(mem, home); ST.mvSet('h', nh, 800 + ri(2500), 'start'); h.ten = Math.max(5, h.ten - 10); const told = ch(0.3); if (told || followed(p)) ev('movedout', [p.id], told ? { m: 1, p: home.i } : ST.fo({ m: 1, p: home.i }, p.id)); }
     }
     // a widow or widower past 78 moves in with family
     if (a > 78 && h && h.m.length === 1 && ch(0.01)) { const k = p.kids.map(P).filter((c) => here(c) && HH(c) && !(p.sep && p.sp >= 0 && P(p.sp).hh === c.hh))[0]; if (k) ST.moveInWith(h, HH(k), p, k, [p.wid != null && P(p.wid) ? P(p.wid).dEv : -1]); }
@@ -1113,7 +1122,7 @@
     if (p.t[TR.kind] > 68 && ch(0.01)) {
       // Reserve 7 (PLAN 1.7.1): one pass over the living, no copied list. Same people in the same order.
       const need = []; for (let i = 0, L = T.live; i < L.length; i++) { const o = P(L[i]); if (o !== p && o.hh !== p.hh && age(o) >= 18 && (o.grief > 80 || o.ill || (HH(o) && HH(o).sav < -3000)) && ST.aff(p, o) > -10) need.push(o); }
-      if (need.length) { const o = pick(need); ST.bump(o, p, 14, 12); p.rep = clamp(p.rep + 2, -100, 100); if (HH(o) && HH(o).sav < -3000 && h && h.sav > 4000) ST.mv('h', h, 'h', HH(o), 500, 'help'); ST.X.owe(p, o, followed(p) || followed(o) || ch(0.35) ? ev('help', [p.id, o.id], { m: 1, c: [why(o, 'grief'), o.ill ? o.ill.ev : -1, HH(o) ? why(HH(o), 'broke') : -1], x: { k: o.ill ? 'ill' : o.grief > 80 ? 'grief' : 'broke' } }) : -1); }
+      if (need.length) { const o = pick(need); ST.bump(o, p, 14, 12); p.rep = clamp(p.rep + 2, -100, 100); if (HH(o) && HH(o).sav < -3000 && h && h.sav > 4000) ST.mv('h', h, 'h', HH(o), 500, 'help'); const told = ch(0.35), eo = { m: 1, c: [why(o, 'grief'), o.ill ? o.ill.ev : -1, HH(o) ? why(HH(o), 'broke') : -1], x: { k: o.ill ? 'ill' : o.grief > 80 ? 'grief' : 'broke' } }; ST.X.owe(p, o, told || followed(p) || followed(o) ? ev('help', [p.id, o.id], told ? eo : ST.fo(eo, p.id, o.id)) : -1); }
     }
     // A father or mother who doesn't have the children has them for the weekend.
     if (p.ex.length && !ST.coarse && ch(0.04)) {
