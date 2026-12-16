@@ -190,11 +190,17 @@
     pet: (e, F) => (e.x.k === 'died' ? 'The ' + LN(e.w[0]) + ' family’s ' + e.x.a + ', ' + e.x.n + ', died at ' + e.x.yrs + '.' : F.p(e.w[1]) + ' found the ' + LN(e.w[0]) + ' family’s lost ' + e.x.a + ', ' + e.x.n + '.')
   };
   ST.TXT = TXT;
+  // The soft lines for the kinds in D.SOFT, used with Grown-up content off (S1-A). Later stages add theirs here.
+  const TXTSOFT = ST.TXTSOFT = {
+    affair: (e, F) => F.p(e.w[0]) + ' and ' + F.p(e.w[1]) + ' got close. Closer than they should have.'
+  };
   ST.text = (e, F) => {
-    const f = TXT[e.k]; if (!f) return e.k;
+    let f = TXT[e.k]; if (!f) return e.k;
+    const soft = ST.W && ST.W.soft && ST.W.soft();
+    if (soft && D.SOFT && D.SOFT[e.k] && TXTSOFT[e.k]) f = TXTSOFT[e.k];
     F = F || PLAIN; const G = { p: (id, label) => { const p = P(id); if (label || !p) return F.p(id, label); const ln = ST.lnAt(p, e.i); return ln === p.ln ? F.p(id) : F.p(id, p.fn + ' ' + ln + ST.sfx(p)); }, f: F.f };
     const was = curEv; curEv = e;
-    try { return f(e, G, ST.T); } catch (x) { return e.k; } finally { curEv = was; }
+    try { const t = f(e, G, ST.T); return soft ? adult(t, e.k) : t; } catch (x) { return e.k; } finally { curEv = was; }
   };
   ST.PLAIN = PLAIN;
   // Which color and label an event gets.
@@ -393,7 +399,11 @@
   ];
   let nameSet = null;
   const NAMES = () => { if (!nameSet) { nameSet = {}; D.M.concat(D.F).forEach((l) => l.forEach((n) => { nameSet[n] = 1; })); D.L.concat(D.RIVALS).forEach((n) => { nameSet[n.split(' ')[0]] = 1; }); } return nameSet; };
-  function say(p, text, seed, flat) {
+  // Every quote and talk line goes through W.adult (S1-A): with Grown-up content off, strong words become mild ones.
+  const adult = (t, k) => (ST.W && ST.W.adult ? ST.W.adult(t, k) : t);
+  ST.adultW = adult;
+  function say(p, text, seed, flat) { return adult(say0(p, text, seed, flat)); }
+  function say0(p, text, seed, flat) {
     if (flat) return text;
     const v = TIC[p.v] || TIC[0], h = ST.hash(p.id, seed, text.length);
     let t = text;
@@ -471,6 +481,7 @@
   const momOf = (p) => living(p.pa[0]), dadOf = (p) => living(p.pa[1]);
   // "the Vosses", "the Lowrys"
   const plural = (ln) => (/(s|x|z|ch|sh)$/.test(ln) ? ln + 'es' : ln + 's');
+  ST.plural = plural;
   // ---- the town calendar, as people talk about it: what is coming this week, and what just happened.
   // Returns [{k, d, n}] for the next week: n is how many days off it is.
   ST.townSoon = (day) => {
@@ -498,7 +509,7 @@
     let flat = false;
     // Someone going deaf misses the first thing said to them, and it has to be said again.
     const deafB = !!(b.hc && b.hc.some((x) => x[0] === 'ears')) && ST.hash(a.id, b.id, day + 11) < 0.5; let deafDone = false;
-    const A = (t) => L.push({ w: a.id, t: say(a, t, seed + L.length, flat) }), N = (t) => L.push({ w: -1, t: t });
+    const A = (t) => L.push({ w: a.id, t: say(a, t, seed + L.length, flat) }), N = (t) => L.push({ w: -1, t: adult(t) });
     const B = (t) => {
       const last = L.length ? L[L.length - 1] : null;
       if (deafB && !deafDone && last && last.w === a.id && last.t.length < 70) { deafDone = true; L.push({ w: b.id, t: 'What’s that?' }); L.push({ w: a.id, t: 'I said, ' + last.t.replace(/^./, (x) => x.toLowerCase()) }); }
@@ -737,7 +748,7 @@
       // I38: talk of prices going up only in a year they really did (more than 4% over the year before).
       const pricesUp = ST.pricesUp(c.y), gasUp = ST.gasUp(c.y);
       const sets = {
-        bar: [['Another?', 'One more. Then I mean it.'], ['You’re quiet ' + tod + '.', 'Long week.'], ['Whose truck is that out front?', 'New fella. Works over in ' + D.RIVALS[2] + '.'], ['They ever fix the jukebox?', 'It only plays the one song. I’ve made my peace with it.'], ['Who’s winning?', 'Not us.'],
+        bar: [['Another?', 'One more. Then I mean it.'], ['This damn town. I swear to God.', 'Easy. Drink your beer.', a.drink >= 2], ['Hell of a week.', 'They’re all a hell of a week.', a.drink >= 2], ['You’re quiet ' + tod + '.', 'Long week.'], ['Whose truck is that out front?', 'New fella. Works over in ' + D.RIVALS[2] + '.'], ['They ever fix the jukebox?', 'It only plays the one song. I’ve made my peace with it.'], ['Who’s winning?', 'Not us.'],
           ['Little early for you, isn’t it?', 'It’s five o’clock somewhere.', hr < 17], ['Busy ' + tod + '.', 'Payday.', c.d <= 2 || c.d === 15 || c.d === 16], ['You driving?', 'I’m walking. I learned.']],
         diner: [['Pie’s good today.', 'Pie’s good every day. That’s the trouble.', hr >= 11], ['You’re in my seat.', 'It’s been my seat for an hour.'], ['Coffee’s fresh.', 'That’d be a first.'], ['What’s the special?', 'Same as last ' + dl + '. It’s always the same as last ' + dl + '.'],
           ['Morning.', 'Is it? I haven’t had my coffee.', hr < 11], ['You want the rest of my toast?', 'I thought you’d never ask.', hr < 11], ['They still do the meatloaf on Thursdays?', 'Thursdays and whenever there’s leftovers.'], ['Who’s paying today?', 'You. I paid last time.'], ['Pass the ketchup?', 'Say please.']],

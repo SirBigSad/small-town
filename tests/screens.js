@@ -1133,6 +1133,65 @@ ST.GUIDE.forEach((c, i) => draw('guide ' + c[0], () => UI.guide(A), () => { V.ar
   if (rolled.length) bad('the words rolled the town dice', rolled.slice(0, 3).join(', '));
   if (ST.pack() !== before) bad('the S0.5-0 screens changed the town', '');
 }
+// Stage S1-A (R2, the owner's wishes 5, 7 and 11): next door on the person page, a house's page and the Map's preview;
+// the new family nobody has welcomed; the pages of welcomed, peaceoffer and drifted and Roger's lines on them; and
+// Grown-up content: with it off no screen shows a strong word, with it on a heavy drinker at the bar may say one.
+// Display only, with the dice made to throw.
+{
+  const W = ST.W, bad = (what, t) => { fails++; console.log('FAIL S1-A ' + what + ': ' + String(t).slice(0, 200)); }, txt = (h) => String(h).replace(/<[^>]*>/g, ' ');
+  const dice = { rnd: ST.rnd, ri: ST.ri, pick: ST.pick, ch: ST.ch }, rolled = [], before = ST.pack();
+  Object.keys(dice).forEach((k) => { ST[k] = () => { rolled.push(k); throw new Error('rolled ' + k); }; });
+  const fake = (o, fn) => { const e = Object.assign({ i: T.eid + 50000, d: T.day - 2, h: 15, m: 2, c: [] }, o); T.ei[e.i] = e; T.E.push(e); try { return fn(e); } finally { T.E.pop(); delete T.ei[e.i]; } };
+  const pageOf = (e) => { V.arg = e.i; const h = UI.event(A); drawn++; if (BAD.test(txt(h))) bad('event page of ' + e.k, txt(h).match(new RegExp('.{0,50}' + BAD.source + '.{0,30}'))[0]); return txt(h); };
+  try {
+    // Someone with grown-ups next door: their People tab starts with Next door; their house says who.
+    const nbP = live.find((p) => ST.age(p, T.day) >= 18 && ST.nbAdults(p).length >= 2);
+    if (!nbP) bad('nobody in the test town has two grown-ups next door', '');
+    else {
+      const o = ST.nbAdults(nbP)[0];
+      V.arg = nbP.id; V.tab = 'ties'; const pg = UI.person(A); drawn++;
+      if (!/Next door/.test(txt(pg)) || pg.indexOf('data-arg="' + o.id + '"') < 0) bad('the People tab has no Next door with a face to tap', ST.full(nbP));
+      const l = T.L[HH(nbP).pl]; V.arg = l.i; const ph = UI.place(A); drawn++;
+      if (!/Next door:\s+the /.test(txt(ph))) bad('a house\'s page does not say who lives next door', txt(ph).slice(0, 200));
+      const sh = UI.placeSheet(A, l); drawn++; if (!/Next door:\s+the /.test(txt(sh))) bad('the Map\'s preview of a house does not say who lives next door', txt(sh).slice(0, 200));
+      if (!ST.isNb(nbP, o)) bad('ST.isNb disagrees with ST.nbAdults', ST.full(nbP) + ' and ' + ST.full(o));
+      // A new family nobody has come by: Only you know, on a grown-up's Now tab.
+      const h0 = HH(nbP), u0 = h0.unw; h0.unw = T.day - 20;
+      try { V.arg = nbP.id; V.tab = 'now'; const t = txt(UI.person(A)); drawn++; if (!/Nobody on the street has come by yet/.test(t)) bad('the unwelcomed family\'s page does not say so', ''); } finally { if (u0 == null) delete h0.unw; else h0.unw = u0; }
+      // The three new kinds, their pages and Roger.
+      const arr = T.E.find((e) => e.k === 'arrived') || T.E[0], death = T.E.filter((e) => e.k === 'death').pop(), bliz = T.E.find((e) => e.k === 'blizzard');
+      fake({ k: 'welcomed', w: [o.id, nbP.id], m: 1, c: [arr.i] }, (e) => { const t = pageOf(e); if (!/over to the new family next door/.test(t) || t.indexOf(ST.plural(nbP.ln)) < 0) bad('the welcomed page reads wrong', t.slice(0, 200)); const c = W.catchSay(W.groupNews([e], [])[0], 0); if (!/pie/.test(c.text)) bad('Roger has no word for a welcome', c.text); });
+      if (death) fake({ k: 'peaceoffer', w: [o.id, nbP.id], m: 2, c: [death.i] }, (e) => { const t = pageOf(e); if (!/brought supper over/.test(t)) bad('a peace offering after a death reads wrong', t.slice(0, 200)); });
+      fake({ k: 'peaceoffer', w: [o.id, nbP.id], m: 2, c: bliz ? [bliz.i] : [] }, (e) => { const t = pageOf(e); if (!/shoveled .*walk without being asked/.test(t)) bad('a peace offering in the snow reads wrong', t.slice(0, 200)); const c = W.catchSay(W.groupNews([e], [])[0], 0); if (!/kindness/.test(c.text)) bad('Roger has no word for a peace offering', c.text); });
+      fake({ k: 'drifted', w: [o.id, nbP.id], m: 1, c: [] }, (e) => { const t = pageOf(e); if (!/drifted apart/.test(t)) bad('the drifted page reads wrong', t.slice(0, 200)); });
+      ['welcomed', 'peaceoffer', 'drifted'].forEach((k) => { if (!ST.CATMAP[k]) bad('no group for ' + k, k); });
+    }
+    // Settings has the switch.
+    { const se = UI.settings(A); drawn++; if (se.indexOf('data-act="adultset"') < 0 || !/Grown-up content/.test(txt(se))) bad('Settings has no Grown-up content switch', ''); }
+    // A heavy drinker at the bar, talking: with Grown-up content on, a strong word now and then; off, never.
+    const strongRe = new RegExp('\\b(' + ST.D.STRONG.map((x) => x[0]).join('|') + ')\\b', 'i'), bar = T.L.find((l) => l.k === 'bar');
+    const d = live.find((p) => ST.age(p, T.day) >= 25 && HH(p)), e2 = live.find((p) => p !== d && ST.age(p, T.day) >= 25 && p.hh !== d.hh);
+    if (bar && d && e2) {
+      const dr0 = d.drink, snap0 = ST.snapshot, had = Object.prototype.hasOwnProperty.call(T, 'heard'), heard0 = JSON.stringify(T.heard || {}); d.drink = 2;
+      // Listened to already on each of these days, so the talk changes nobody (only the first listen of a day is real).
+      T.heard = T.heard || {}; for (let k = 0; k < 6; k++) T.heard[Math.min(d.id, e2.id) + ':' + Math.max(d.id, e2.id) + ':' + (T.day + k)] = T.day;
+      ST.snapshot = (n) => { const s = snap0(n), w = Object.assign({}, s.where); w[d.id] = { pl: bar.i, act: 'drinking' }; w[e2.id] = { pl: bar.i, act: 'drinking' }; return Object.assign({}, s, { where: w }); };
+      const lines = (soft) => { W.softOn = soft; const out = []; for (let n = 0; n < 40; n++) for (let k = 0; k < 6; k++) ST.talk(d, e2, { day: T.day + k, hour: 20 }, n).lines.forEach((x) => out.push(x.t)); return out; };
+      try {
+        const on = lines(false), off = lines(true);
+        if (!on.some((t) => strongRe.test(t))) bad('a heavy drinker at the bar never says a strong word with Grown-up content on', on.slice(0, 3).join(' / '));
+        const o2 = off.find((t) => strongRe.test(t)); if (o2) bad('a strong word with Grown-up content off', o2);
+      } finally { W.softOn = false; ST.snapshot = snap0; d.drink = dr0; if (had) T.heard = JSON.parse(heard0); else delete T.heard; }
+    } else bad('no bar or no two grown-ups in the test town', '');
+    // Every screen again with Grown-up content off: no strong word anywhere (the soft affair line too).
+    { W.softOn = true; S.adult = false; if (W.cache && W.cache.clear) W.cache.clear(); const n0 = H.SEEN.length;
+      try { DA.drawList(H); } finally { W.softOn = false; S.adult = true; if (W.cache && W.cache.clear) W.cache.clear(); }
+      const hit = H.SEEN.slice(n0).find((x) => strongRe.test(x[1])); if (hit) bad('the ' + hit[0] + ' screen shows a strong word with Grown-up content off', hit[1].match(new RegExp('.{0,40}' + strongRe.source + '.{0,30}', 'i'))[0]);
+      const af = T.E.find((e) => e.k === 'affair'); if (af) { W.softOn = true; const t = ST.text(af); W.softOn = false; if (/seeing each other/.test(t) || !/got close/.test(t)) bad('an affair with Grown-up content off still reads as an affair', t); } }
+  } finally { Object.keys(dice).forEach((k) => { ST[k] = dice[k]; }); }
+  if (rolled.length) bad('the S1-A words rolled the town dice', rolled.slice(0, 3).join(', '));
+  if (ST.pack() !== before) bad('the S1-A screens changed the town', '');
+}
 fails += H.fails; drawn += H.drawn;
 console.log(drawn + ' screens drawn.');
 if (fails) { console.log(fails + ' problems'); process.exit(1); }

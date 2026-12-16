@@ -51,10 +51,14 @@
     const e = ev('blizzard', [], { m: 3, x: { inches: 10 + ri(14) }, h: 2 });
     const alone = T.live.map(P).filter((p) => age(p) > 76 && HH(p) && HH(p).m.length === 1);
     alone.forEach((p) => {
-      const nb = adultsHere().filter((o) => o.hh !== p.hh && ST.aff(o, p) > 5 && o.t[TR.kind] > 45);
+      // The one who checks is first a kind neighbour (S1-A), then any kind grown-up who likes them, as before.
+      const next = ST.nbAdults(p).filter((o) => ST.aff(o, p) > 5 && o.t[TR.kind] > 45);
+      const nb = next.length ? next : adultsHere().filter((o) => o.hh !== p.hh && ST.aff(o, p) > 5 && o.t[TR.kind] > 45);
       if (nb.length && ch(0.8)) { const o = pick(nb); ST.bump(p, o, 14, 12); if (ch(0.4)) ev('help', [o.id, p.id], { m: 1, c: [e], x: { k: 'snow' } }); }
       else if (ch(0.12)) ST.die(p, 'the cold, alone in the house', [e]);
     });
+    // Snowed in next to someone you have not spoken to in years: a shovel can end it.
+    T.live.forEach((id) => { const p = T.P[id]; if (here(p) && age(p) >= 18) ST.feudThaw(p, e); });
   }
   function tornado() {
     const T = ST.T, C = ST.C; if (T.lastTor && C.day - T.lastTor > 0 && C.day - T.lastTor < 5000) return; T.lastTor = C.day;
@@ -908,7 +912,9 @@
       else if (a > 74 && h.m.length === 1 && r < 0.4) { if (r < 0.2) mk([p.id], '{0} waited by the phone all afternoon. Nobody called.', 'loss', { s: 1, h: 17 }); else mk([p.id], '{0} told the one about the old days again at the diner. Everybody let ' + (p.sex === 'm' ? 'him' : 'her') + '.', 'town', { p: pl('diner'), h: 8 }); }
       else if (p.t[TR.nosy] > 62 && p.kn && p.kn.length && r < 0.5) { const ru = T.R[p.kn[ri(p.kn.length)]]; if (ru && !ru.dead && ru.k === 'mill') { const mb = T.L[T.millId].biz; if (ru.kn[p.id] != null && (mb.sw || mb.notice) && !mb.closed) mk([p.id], '{0} told everybody at ' + pick(['the salon', 'the diner', 'the church steps', 'the grocery']) + ' the mill is closing.', 'gossip', { h: 9 + ri(8) }); } else if (ru && !ru.dead && ru.ab.indexOf(p.id) < 0 && ru.k !== 'health' && ru.kn[p.id] != null) mk([p.id, ru.v[ru.kn[p.id]].w[0]], '{0} had plenty to say about {1} at ' + pick(['the salon', 'the diner', 'the church steps', 'the grocery']) + '.', 'gossip', { h: 9 + ri(8) }); }
       else if (r < 0.3) {
-        const ks = Object.keys(p.r).filter((k) => p.r[k][0] > 45 && here(P(+k)) && P(+k).hh !== p.hh && age(P(+k)) >= 19);
+        let ks = Object.keys(p.r).filter((k) => p.r[k][0] > 45 && here(P(+k)) && P(+k).hh !== p.hh && age(P(+k)) >= 19);
+        // A friend next door first, when there is one (S1-A; play only).
+        if (!ST.coarse && ks.length > 1) { const nb = ks.filter((k) => ST.isNb(p, P(+k))); if (nb.length) ks = nb; }
         if (ks.length) { const q = P(+ks[ri(ks.length)]), f = fits(PALS, ST.C.m, p, q); if (f) { mk([p.id, q.id], f[0], 'family', { h: f[1] != null ? f[1] : 16 + ri(5) }); ST.bump(p, q, 2, 1); } }
       } else if (r < 0.55 && p.job && WORKM[p.job.role] && when(Object.assign({ dow: [1, 2, 3, 4, 5] }, typeof WORKM[p.job.role] === 'string' ? null : WORKM[p.job.role][1]), p)) {
         const l = T.L[p.job.pl], w = typeof WORKM[p.job.role] === 'string' ? [WORKM[p.job.role], {}] : WORKM[p.job.role];

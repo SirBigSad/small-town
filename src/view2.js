@@ -167,6 +167,14 @@
     rebuilt: (e, F, T) => F.p(e.w[0]) + ' and family moved back into the house on ' + (T.L[e.p] ? T.L[e.p].st : 'their street') + '. It’s fixed, and it smells of new paint.'
   });
   Object.assign(CAT, { displaced: 'family', rebuilt: 'town' });
+  // Stage S1-A (R2, the owner's wish 11): the new family next door, help across an old feud, a teen couple who drift apart.
+  const DISH = ['a pie', 'a casserole', 'a loaf of bread still warm', 'a plate of cookies'];
+  Object.assign(TXT, {
+    welcomed: (e, F) => F.p(e.w[0]) + ' brought ' + DISH[Math.floor(ST.hash(e.i, 5, 1) * DISH.length)] + ' over to the new family next door' + (P(e.w[1]) ? ', the ' + ST.plural(P(e.w[1]).ln) : '') + '.',
+    peaceoffer: (e, F, T) => { const c = e.c && T.ei[e.c[0]]; return c && c.k === 'death' ? F.p(e.w[0]) + ' brought supper over to ' + F.f(e.w[1]) + '’s house without being asked.' : F.p(e.w[0]) + ' shoveled ' + F.f(e.w[1]) + '’s walk without being asked.'; },
+    drifted: (e, F) => F.p(e.w[0]) + ' and ' + F.p(e.w[1]) + ' drifted apart.'
+  });
+  Object.assign(CAT, { welcomed: 'family', peaceoffer: 'family', drifted: 'love' });
   Object.assign(CAT, { vfdretire: 'town', torch: 'town', pancake: 'town', rivalopen: 'work', pricewar: 'money', warover: 'work', farmback: 'work', farmsold: 'money', titlerun: 'school', gteam: 'school', ggame: 'school', gseason: 'school', gtitle: 'school' });
   Object.assign(CAT, { shortweeks: 'work', fullweeks: 'work', millrumor: 'gossip', millfight: 'town', millnotice: 'work', millreprieve: 'work', leanyear: 'money', shoplocal: 'town', shophit: 'work', petition: 'town', staked: 'town', newhouse: 'town', tight: 'money', secondjob: 'money', bill: 'money' });
 
@@ -1029,4 +1037,10 @@
     T.E.forEach((e) => { if (e.p === l.i && e.m >= 2 && ST.visible(e, now)) out.push({ d: e.d, t: '', ev: e.i }); });
     return out;
   };
+  // Grown-up content (S1-A): every quote and diary line goes through W.adult, so with it off strong words become mild ones.
+  {
+    const q0 = ST.quote, d0 = ST.diary;
+    ST.quote = (p) => ST.adultW(q0(p));
+    ST.diary = (p, day, now) => { const o = d0(p, day, now); if (ST.W && ST.W.soft && ST.W.soft()) o.forEach((x) => { if (x && typeof x.t === 'string') x.t = ST.adultW(x.t); }); return o; };
+  }
 })(typeof window !== 'undefined' ? (window.ST = window.ST || {}) : (global.ST = global.ST || {}));

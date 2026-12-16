@@ -8,12 +8,14 @@
   // a player from an older build (who has settings but no tips yet) from someone opening the app for the first time.
   const RAW = (() => { try { const o = JSON.parse(localStorage.getItem(KEY) || '{}'); return o && typeof o === 'object' ? o : {}; } catch (e) { return {}; } })();
   const S = Object.assign({ theme: { auto: true, month: 0 }, left: false, speed: 1, away: 1, paused: false, seen: null, lastReal: 0,
-    roger: true, buzz: true, calm: false, tips: {}, decks: {}, clist: false, firstFollow: false, tipsV: 0, gv: 3 }, RAW);
+    roger: true, buzz: true, calm: false, tips: {}, decks: {}, clist: false, firstFollow: false, tipsV: 0, gv: 3, adult: true }, RAW);
   const V = { screen: 'welcome', arg: null, stack: [], tab: 'now', away: null, open: {} };
   // ---------- settings from older builds ----------
   // Tips: someone who played an older build has seen the app, so only the four new tips show for them, once.
   if (!S.tipsV) { if (Object.keys(RAW).length && !RAW.tips) S.tips = { all: 1, today: 0, clock: 0, news: 0, town: 0 }; S.tipsV = 1; }
   if (!S.tips || typeof S.tips !== 'object') S.tips = {};
+  // Grown-up content (build 19, S1-A): on for everyone, old settings included; the switch is in Settings.
+  if (typeof S.adult !== 'boolean') S.adult = true;
   // The guide gained chapters: the chapters read and the place you stopped follow their titles to the new numbers.
   const OLD_GUIDE = ['The idea', 'Getting around', 'The Town screen', 'Time', 'Catching up', 'People', 'One person, in full', 'Why things happen', 'Between two people', 'Listening in', 'Diaries', 'The map and places', 'Money', 'Politics', 'Crime and justice', 'Circles and clubs', 'School and growing up', 'Health and old age', 'Legends and traditions', 'The town next door', 'The paper and the archive', 'Pets', 'Alerts', 'Settings and resetting', 'Ways to enjoy it'];
   // Build 15 added "The years going by" after "The town next door": guide version 3. Version 2 had these 27 chapters.
@@ -29,6 +31,7 @@
   const now = () => { const T = ST.T; return { day: T.day, hour: Math.floor((T.min || 0) / 60), min: Math.floor((T.min || 0) % 60) }; };
   const A = ST.APP = { S: S, V: V, SPEEDS: SPEEDS, BUILD: '__BUILD__', now: now, t0: Date.now() };
   const FX = ST.FX, W = ST.W; FX.init(A);
+  W.softOn = S.adult === false; // words.js W.adult: softer words with Grown-up content off
   // Room above the full-size map (style.css, .mapwrap svg), so a place in the top streets can sit below the map's header.
   const MAPTOP = 200;
   // The room above the map for its header: at least MAPTOP, more if the header is taller (bigger text, say).
@@ -1081,6 +1084,7 @@
     rogerset: () => { S.roger = S.roger === false; saveSettings(); if (S.roger === false) FX.toastFrogOff(); draw(false); },
     buzzset: () => { S.buzz = S.buzz === false; saveSettings(); haptic('click'); draw(false); },
     calmset: () => { S.calm = !S.calm; saveSettings(); applyTheme(); draw(false); },
+    adultset: () => { S.adult = S.adult === false; W.softOn = S.adult === false; if (W.cache) W.cache.clear(); saveSettings(); haptic('click'); draw(false); },
     // News: The Ledger, Your people, Past years (which is the old Archive).
     nseg: (a) => { if (a === 'past') V.pr = 'all'; else { V.nseg = a; if (V.pr === 'all') V.pr = null; } V.more = null; draw(false); screenEl.scrollTop = 0; },
     pseg: (a) => { V.pseg = a === 'families' ? 'families' : 'people'; V.more = null; draw(false); },

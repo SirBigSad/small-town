@@ -322,7 +322,8 @@
     });
     T.P.forEach((p) => { const a = (T.day - p.b) / 365.25; if (a >= 18) { if (!p.edu) p.edu = 1; if (p.st === 'child') p.st = 'jobless'; } else p.st = a >= 5 ? 'student' : 'child'; p.nat = 0; });
     // Neighbors already know each other a little.
-    hs.forEach((h) => { const o = pick(hs); if (o !== h) ST.adults(h).forEach((a) => ST.adults(o).forEach((b) => ST.bump(a, b, 10 + ri(20), 10))); });
+    // The nearest household next door with grown-ups in it (S1-A); with nobody next door, any family, as before.
+    hs.forEach((h) => { const nb = ST.nbHH(h).map((i) => T.H[i]).filter((o) => ST.adults(o).length), o = nb.length ? nb[0] : pick(hs); if (o !== h) ST.adults(h).forEach((a) => ST.adults(o).forEach((b) => ST.bump(a, b, 10 + ri(20), 10))); });
     T.council.mayor = men[0].id; T.council.seats = men.slice(0, 5).map((p) => p.id);
     T.foundEv = ST.ev('founded', men.slice(0, 5).map((p) => p.id), { m: 5, p: mill.i, h: 9, x: { n: T.P.length } });
     T.live = T.P.filter(here).map((p) => p.id);

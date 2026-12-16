@@ -20,6 +20,14 @@
   ST.placesChanged = () => { const T = ST.T; if (!T) return; const k = ST.K(T); k.lv = (k.lv || 0) + 1; k.nb = null; k.wd = null; k.find = null; k.slot = null; };
   // Each check returns a message when a cache differs from a fresh rebuild, or null. tests/real.js runs them every 30 days.
   ST.KCHK = [];
+  // The first lot of a kind (open or closed), as T.L.find((l) => l.k === k) gives it, kept in K.find until the places
+  // change (S1-A: health() looked up the clinic for every person every week). Same answer, so the same town.
+  ST.firstLot = (k) => {
+    const T = ST.T, K = ST.K(T), f = K.find || (K.find = {});
+    let i = f[k]; if (i === undefined) { const l = T.L.find((x) => x.k === k); i = f[k] = l ? l.i : -1; }
+    return i >= 0 ? T.L[i] : undefined;
+  };
+  ST.KCHK.push((T) => { const f = ST.K(T).find; if (!f) return null; for (const k in f) { const l = T.L.find((x) => x.k === k); if ((l ? l.i : -1) !== f[k]) return 'the kept first ' + k + ' lot differs from a rebuild'; } return null; });
 
   // The kept list of each person's ties (ST.rkeys, sim1.js) must always read like Object.keys(p.r).
   ST.KCHK.push((T) => {
@@ -209,6 +217,163 @@
   };
   // Where a circle meets, if this person's circle is meeting right now.
   ST.meetAt = (p, c, hour) => { const T = ST.T; if (!p.g || !T.G) return null; for (let i = 0; i < p.g.length; i++) { const g = T.G[p.g[i]]; if (g && !g.gone && X.meets(g, c, hour)) { const pl = X.gplace(g); if (pl >= 0) return { pl: pl, act: D.GROUPS[g.k].act, g: g.i }; } } return null; };
+
+  // ---------- hashing with any number of keys (PLAN 1.10, S1-A) ----------
+  // The simulation reads this. Any change here changes towns: raise ST.SIM.
+  // ST.hash (sim1.js) stays as it was for old towns and old screens: it takes three numbers, drops a fourth, turns a word
+  // into 0 and loses bits on a seed near 1e9. ST.hashK takes any number of keys (numbers or words), keeps a big seed's
+  // high bits, and mixes each key in turn, so neighbouring keys do not give neighbouring answers. Pure; 0 to 1.
+  // Every new hash from S1 on uses it, with T.seed first.
+  const hmix = (h, k) => { k = Math.imul(k, 0xcc9e2d51); k = (k << 15) | (k >>> 17); k = Math.imul(k, 0x1b873593); h ^= k; h = (h << 13) | (h >>> 19); return (Math.imul(h, 5) + 0xe6546b64) | 0; };
+  ST.hashK = function () {
+    let h = 0x2545f491, n = 0;
+    for (let i = 0; i < arguments.length; i++) {
+      const k = arguments[i];
+      if (typeof k === 'string') { let s = 0x811c9dc5; for (let j = 0; j < k.length; j++) s = Math.imul(s ^ k.charCodeAt(j), 0x01000193); h = hmix(h, s); h = hmix(h, k.length); n += 2; }
+      else { const v = +k || 0; h = hmix(h, v | 0); h = hmix(h, Math.floor(v / 4294967296) | 0); n += 2; }
+    }
+    h ^= n; h ^= h >>> 16; h = Math.imul(h, 0x85ebca6b); h ^= h >>> 13; h = Math.imul(h, 0xc2b2ae35); h ^= h >>> 16;
+    return (h >>> 0) / 4294967296;
+  };
+
+  // ---------- next door (S1-A, R2) ----------
+  // The simulation reads this. Any change here changes towns: raise ST.SIM.
+  // For a lot people live on (a house, the apartments, the trailer park, a farm): the 4 to 6 nearest such lots on the same
+  // street, then up to 2 back-to-back lots across the block (on another street, centres within 60 map units). Pure
+  // geometry, kept in ST.K(T).nb by lot index and cleared by ST.placesChanged() whenever a lot changes kind (lv).
+  // Households sharing a lot (the apartments, the trailer park) are next door to each other too.
+  const LIVES = { home: 1, apts: 1, trailer: 1, farm: 1 };
+  const cx = (l) => l.x + l.w / 2, cy = (l) => l.y + l.h / 2;
+  const nbOf = (T, i) => {
+    const l = T.L[i], same = [], back = [];
+    for (let j = 0; j < T.L.length; j++) {
+      const o = T.L[j]; if (j === i || !LIVES[o.k]) continue;
+      const dx = cx(o) - cx(l), dy = cy(o) - cy(l), d = Math.sqrt(dx * dx + dy * dy);
+      if (o.st === l.st) same.push([d, j]); else if (d <= 60) back.push([d, j]);
+    }
+    const by = (a, b) => a[0] - b[0] || a[1] - b[1];
+    same.sort(by); back.sort(by);
+    const out = [];
+    for (let n = 0; n < same.length && out.length < 6; n++) if (n < 4 || same[n][0] <= 130) out.push(same[n][1]);
+    for (let n = 0; n < back.length && n < 2; n++) out.push(back[n][1]);
+    return out;
+  };
+  ST.nbLots = (i) => {
+    const T = ST.T, K = ST.K(T), l = T.L[i]; if (!l || !LIVES[l.k]) return [];
+    const nb = K.nb || (K.nb = {});
+    return nb[i] || (nb[i] = nbOf(T, i));
+  };
+  // The households next door to household h (by index), in the order of the lots, nearest first. Never h itself.
+  ST.nbHH = (h) => {
+    const T = ST.T; if (!h || h.pl == null || h.pl < 0 || h.gone) return [];
+    const out = [], l = T.L[h.pl]; if (!l) return out;
+    for (let n = 0; n < l.hh.length; n++) if (l.hh[n] !== h.i) out.push(l.hh[n]);
+    const ls = ST.nbLots(h.pl);
+    for (let n = 0; n < ls.length; n++) { const o = T.L[ls[n]].hh; for (let m = 0; m < o.length; m++) if (o[m] !== h.i) out.push(o[m]); }
+    return out;
+  };
+  // The grown-ups (18 and over, in town) living next door to p, nearest house first.
+  ST.nbAdults = (p) => {
+    const T = ST.T, h = HH(p), out = []; if (!h) return out;
+    const hs = ST.nbHH(h), day = ST.C ? ST.C.day : T.day;
+    for (let n = 0; n < hs.length; n++) { const o = T.H[hs[n]]; if (!o || o.gone) continue; for (let m = 0; m < o.m.length; m++) { const q = T.P[o.m[m]]; if (here(q) && ageAt(q, day) >= 18) out.push(q); } }
+    return out;
+  };
+  // One grown-up next door to p, picked with one roll (ST.interact's branch): the same answer as
+  // ST.nbAdults(p)[ri(length)], without building the lists (it runs on about one talk in eight, in history too).
+  // null, and no roll, when nobody grown lives next door.
+  const pickBuf = [];
+  ST.nbPick = (p) => {
+    const T = ST.T, h = HH(p); if (!h || h.pl == null || h.pl < 0) return null;
+    const l = T.L[h.pl]; if (!l) return null;
+    const ls = ST.nbLots(h.pl), lim = (ST.C ? ST.C.day : T.day) - 18 * 365.25, buf = pickBuf; buf.length = 0;
+    for (let a = -1; a < ls.length; a++) {
+      const hh = a < 0 ? l.hh : T.L[ls[a]].hh;
+      for (let i = 0; i < hh.length; i++) {
+        const hi = hh[i]; if (hi === h.i) continue; const o = T.H[hi]; if (!o || o.gone) continue;
+        const m = o.m; for (let j = 0; j < m.length; j++) { const q = T.P[m[j]]; if (!q.d && !q.aw && q.b <= lim) buf.push(q); }
+      }
+    }
+    if (!buf.length) return null;
+    const q = buf[ST.ri(buf.length)]; buf.length = 0; return q;
+  };
+  // Do p and q live next door to each other? Either way round: the nearest six on a long street are not always mutual.
+  // (Read from the lots without building the lists: the same answer as looking in ST.nbHH either way round.)
+  ST.isNb = (p, q) => {
+    const a = HH(p), b = HH(q); if (!a || !b || a === b || a.gone || b.gone || a.pl == null || b.pl == null || a.pl < 0 || b.pl < 0) return false;
+    if (a.pl === b.pl) return true;
+    return ST.nbLots(a.pl).indexOf(b.pl) >= 0 || ST.nbLots(b.pl).indexOf(a.pl) >= 0;
+  };
+  ST.KCHK.push((T) => {
+    const nb = ST.K(T).nb; if (!nb) return null;
+    for (const i in nb) { const f = LIVES[T.L[i].k] ? nbOf(T, +i) : []; if (nb[i].join() !== f.join()) return 'the lots next door to lot ' + i + ' differ from a rebuild'; }
+    return null;
+  });
+
+  // A new family next door: the kindest grown-up on the street may bring something over. If nobody does, the household
+  // keeps h.unw (the day it came) until someone does, or for a year. Nobody rolls when nobody lives next door.
+  const kindest = (L) => { let b = null; for (let n = 0; n < L.length; n++) { const q = L[n]; if (!b || q.t[TR.kind] > b.t[TR.kind] || (q.t[TR.kind] === b.t[TR.kind] && q.id < b.id)) b = q; } return b; };
+  ST.welcome = (h, cause, rate) => {
+    const T = ST.T, ad = ST.adults(h); if (!ad.length) return -1;
+    const o = kindest(ST.nbAdults(ad[0]).filter((q) => q.hh !== h.i)); if (!o) { if (!h.unw) h.unw = ST.C.day; return -1; }
+    if (!ST.ch(o.t[TR.kind] / (rate || 150))) { if (!h.unw) h.unw = ST.C.day; return -1; }
+    const e = ST.ev('welcomed', [o.id, ad[0].id], { m: 1, c: [cause], f: 1 });
+    ad.forEach((q) => ST.bump(o, q, 8, 6));
+    delete h.unw; return e;
+  };
+  ST.hook('hh', (h) => {
+    if (!h.unw) return;
+    const T = ST.T;
+    if (h.gone || !h.m.length || T.day - h.unw > 365) { delete h.unw; return; }
+    // Later on, a neighbour may still come by: the first welcome cites the family's arrival when it is still on record.
+    const ad = ST.adults(h);
+    let cause = -1; for (let i = T.E.length - 1; i >= 0 && T.E[i].d >= h.unw; i--) { const e = T.E[i]; if (e.k === 'arrived' && e.d === h.unw && ad.some((q) => e.w.indexOf(q.id) >= 0)) { cause = e.i; break; } }
+    if (cause > 0) ST.welcome(h, cause, 600);
+  });
+  // An old feud next door can end: when trouble comes to one side (a death in the house, a blizzard), a kind neighbour on
+  // the other side may bring help without being asked, and the other may take the hand held out.
+  ST.feudThaw = (m, cause) => {
+    const T = ST.T; if (!here(m) || !m.r) return -1;
+    const ks = ST.rkeys(m);
+    for (let i = 0; i < ks.length; i++) {
+      const r = m.r[ks[i]]; if (!r[4]) continue;
+      const n = P(+ks[i]); if (!here(n) || ageAt(n) < 18 || n.t[TR.kind] <= 55 || !ST.isNb(m, n)) continue;
+      if (!ST.ch(n.t[TR.kind] / 200)) continue;
+      const e = ST.ev('peaceoffer', [n.id, m.id], { m: 2, c: [cause, r[4]], f: 1 });
+      if (ST.ch((m.t[TR.kind] + 50 - m.t[TR.temper]) / 150)) ST.peace(m, n, e); else ST.bump(m, n, 6, 3);
+      return e;
+    }
+    return -1;
+  };
+  ST.hook('die', (p, e) => {
+    const T = ST.T, h = p.hh0 != null ? T.H[p.hh0] : null; if (!h || !h.m.length) return;
+    for (let i = 0; i < h.m.length; i++) { const m = P(h.m[i]); if (here(m) && ageAt(m) >= 18 && ST.feudThaw(m, e) >= 0) return; }
+  });
+
+  // ---------- the age bands (S1-A item 11, the owner's wish 11; PLAN 1.15) ----------
+  // The simulation reads this. Any change here changes towns: raise ST.SIM.
+  // A dating pair (p.dt) with one partner 18 or over on `day` and the other under 18 today may go on only as the
+  // carry-over couple: together since before the older one's 18th birthday (p.dts), born at most 730 days apart.
+  // True when the pair has to end. Pure.
+  const Y18 = 18 * 365.25;
+  ST.carry = (p, q) => { const old = p.b <= q.b ? p : q, yo = old === p ? q : p; return !!(p.dts && p.dts < old.b + Y18 && yo.b - old.b <= 730); };
+  ST.crosses18 = (p, q, day) => {
+    const old = p.b <= q.b ? p : q, yo = old === p ? q : p, now = ST.C ? ST.C.day : ST.T.day;
+    if (day - old.b < Y18 || now - yo.b >= Y18) return false;
+    return !ST.carry(p, q);
+  };
+  // The pair ends quietly ('drifted'), and they stay on good terms, so they may start again once both are 18. The event
+  // cites the pair's 'dating' when it is still on record, else the older one's birth (the birthday that ended it).
+  ST.drift = (p, q) => {
+    const T = ST.T, old = p.b <= q.b ? p : q, yo = old === p ? q : p;
+    p.dt = q.dt = -1; p.dts = q.dts = 0;
+    ST.bump(p, q, 10, 4);
+    let c = -1;
+    for (let i = T.E.length - 1, n = 0; i >= 0 && n < 4000; i--, n++) { const e = T.E[i]; if (e.k === 'dating' && e.w.indexOf(p.id) >= 0 && e.w.indexOf(q.id) >= 0) { c = e.i; break; } if (e.d < old.b) break; }
+    const back = (x) => { for (let i = T.E.length - 1, n = 0; i >= 0 && n < 4000; i--, n++) { const e = T.E[i]; if (e.m >= 2 && e.w.indexOf(x.id) >= 0) return e.i; } return -1; };
+    const cs = [c, old.bEv || -1, yo.bEv || -1]; if (!cs.some((x) => x > 0 && T.ei[x])) cs.push(back(old), back(yo));
+    return ST.ev('drifted', [old.id, yo.id], { m: 1, c: cs, f: -1 });
+  };
 
   // ---------- the real years (R67) ----------
   // ST.WY(year): the row of D.ERA for that year. Numbers between two anchor rows are drawn on a straight line; before a

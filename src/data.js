@@ -123,6 +123,11 @@
   // Kinds of event that may name someone after their death (the law t-after-death, laws.js): what is done for the dead
   // and what they leave behind. 1: any such event; a word: only when the event's words have it. Written in S0.6 from the
   // kinds that do so in today's towns (40 towns, history and two years of play). Read by the laws only, never the sim.
+  // Grown-up content (S1-A, the owner's wishes 5 and 7). With Settings, Grown-up content off, words.js (W.adult) swaps each
+  // strong word for the mild one (longest first), and the kinds in D.SOFT use their soft line (ST.TXTSOFT, view.js).
+  // Display only: the simulation never reads either.
+  D.STRONG = [['goddamn', 'gosh-darn'], ['damned', 'darned'], ['damn', 'darn'], ['hell', 'heck'], ['bastard', 'so-and-so']];
+  D.SOFT = { affair: 1, hardhouse: 1, assault: 1, overdose: 1 };
   D.AFTERDEATH = {
     funeral: 1, // the burial, a few days after
     will: 1, inherit: 1, heirloom: 1, homeplace: 1, // what they leave behind

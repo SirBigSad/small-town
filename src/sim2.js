@@ -63,6 +63,10 @@
 
   // ---------- everyday contact ----------
   const TOPICS = ['money', 'the kids', 'the fence line', 'the mill', 'the council', 'a loan never paid back', 'something said at church', 'a parking spot', 'the dog', 'an old slight', 'politics', 'who was owed an apology'];
+  // The fence line, the dog and a parking spot are fights between neighbours (S1-A); everyone else argues about the rest.
+  const NBTOPICS = { 'the fence line': 1, 'a parking spot': 1, 'the dog': 1 }, FAR = TOPICS.filter((t) => !NBTOPICS[t]);
+  ST.NBTOPICS = NBTOPICS;
+  const topics = (p, q) => (ST.isNb(p, q) ? TOPICS : FAR);
   function meetPlace(p, q) { if (p.hh === q.hh && HH(p)) return HH(p).pl; if (p.job && q.job && p.job.pl === q.job.pl) return p.job.pl; const T = ST.T, c = T.hang; return c.length ? pick(c) : -1; }
   // The same, without the dice: for a moment written down only because the player follows one of them (ST.fo).
   function meetPlaceH(p, q) { if (p.hh === q.hh && HH(p)) return HH(p).pl; if (p.job && q.job && p.job.pl === q.job.pl) return p.job.pl; const c = ST.T.hang; return c.length ? c[Math.floor(ST.hash(p.id, q.id, ST.C.day + 7) * c.length)] : -1; }
@@ -75,8 +79,8 @@
     const willFeud = !r[4] && ST.aff(p, q) < -55 && ST.aff(q, p) < -55 && p.hh !== q.hh && (grudge >= 0 ? ch(0.6) : ch(0.12)) && feuds(p) < 2 && feuds(q) < 2;
     // The roll comes first and the follow after (PLAN S1-0): whoever the player follows, the dice fall the same way.
     const told = willFeud || ch(ST.coarse ? 0.12 : 0.5);
-    if (told) e = ev('argue', [p.id, q.id], { m: willFeud ? 2 : 1, p: meetPlace(p, q), c: [grudge], x: Object.assign({ t: forceTopic || pick(TOPICS) }, willFeud || ch(0.4) ? { sd: ri(D.SAID.length) } : null) });
-    else if (followed(p) || followed(q)) { const hs = (n) => ST.hash(p.id, q.id, ST.C.day + n); e = ev('argue', [p.id, q.id], ST.fo({ m: 1, p: meetPlaceH(p, q), c: [grudge], x: Object.assign({ t: forceTopic || TOPICS[Math.floor(hs(1) * TOPICS.length)] }, hs(2) < 0.4 ? { sd: Math.floor(hs(3) * D.SAID.length) } : null) }, p.id, q.id)); }
+    if (told) e = ev('argue', [p.id, q.id], { m: willFeud ? 2 : 1, p: meetPlace(p, q), c: [grudge], x: Object.assign({ t: forceTopic || pick(topics(p, q)) }, willFeud || ch(0.4) ? { sd: ri(D.SAID.length) } : null) });
+    else if (followed(p) || followed(q)) { const hs = (n) => ST.hash(p.id, q.id, ST.C.day + n); e = ev('argue', [p.id, q.id], ST.fo({ m: 1, p: meetPlaceH(p, q), c: [grudge], x: Object.assign({ t: forceTopic || ((tp) => tp[Math.floor(hs(1) * tp.length)])(topics(p, q)) }, hs(2) < 0.4 ? { sd: Math.floor(hs(3) * D.SAID.length) } : null) }, p.id, q.id)); }
     if (willFeud) {
       const f = ev('feud', [p.id, q.id], { m: 3, c: [e, grudge], f: -2 });
       r[4] = f; ST.rel(q, p)[4] = f;
@@ -95,6 +99,9 @@
       if (p.job) { const s = T.L[p.job.pl].biz.staff; if (s.length > 1) q = P(s[ri(s.length)]); else if (T.L[p.job.pl].own >= 0) q = P(T.L[p.job.pl].own); }
       else if (p.st === 'student' && C.students.length > 1) { q = P(C.students[ri(C.students.length)]); if (Math.abs(age(q) - a) > 3.5) q = null; }
     } else if (r < 0.8) { const k = ST.rkeys(p); if (k.length) { q = P(+k[ri(k.length)]); if (q && p.r[q.id][0] < -15 && !ch(0.15)) return; } }
+    // Over the fence (S1-A): one of the grown-ups next door.
+    // A neighbour never spoken to is mostly a wave over the fence; now and then it turns into a real talk.
+    else if (r < 0.93 && a >= 16) { q = ST.nbPick(p); if (q && !p.r[q.id] && !ch(0.12)) { p.n[2] = Math.min(100, p.n[2] + 2 * mul); return; } }
     if (!q) { q = P(T.live[ri(T.live.length)]); if ((a < 16) !== (age(q) < 16)) return; if (!p.r[q.id] && !ch(0.12)) { p.n[2] = Math.min(100, p.n[2] + 2 * mul); return; } }
     if (!q || q === p || !here(q) || q.out || age(q) < 3 || a < 3) return;
     const rel = ST.rel(p, q);
@@ -163,7 +170,9 @@
     const was = home.k === 'home' && home.was.length > 1 ? home.was[home.was.length - 2] : '';
     const e = ev('arrived', mem.filter((p) => age(p) >= 18).map((p) => p.id), { m: 2, p: home.i, x: { role: role || '', was: was, n: mem.length } });
     if (role && pl) ST.hire(lead, pl, role, e);
-    ST.relive(); T.yr.inn += mem.length; return h;
+    ST.relive(); T.yr.inn += mem.length;
+    ST.welcome(h, e); // a pie from next door, or nobody comes by (S1-A)
+    return h;
   };
   // Someone who left comes home, and the husband or wife and young children who went with them come too.
   ST.comeBack = (p, whyText, causes) => {
@@ -396,7 +405,10 @@
   function okPair(p, q) {
     if (p === q || !here(q) || q.sp >= 0 || q.dt >= 0) return false;
     const a = age(p), b = age(q);
-    if (a < 18 || b < 18) { if (a < 15 || b < 15 || a >= 19 || b >= 19 || Math.abs(a - b) > 2.2) return false; }
+    // The owner's rule (wish 11, S1-A): two teens of 15 to 17, at most 2.2 years apart, or two grown-ups. A grown-up never
+    // starts anything with someone under 18.
+    if ((a < 18) !== (b < 18)) return false;
+    if (a < 18) { if (a < 15 || b < 15 || Math.abs(a - b) > 2.2) return false; }
     else if (Math.abs(a - b) > 6 + a / 6) return false;
     const want = (x, y) => (x.or === 'b' ? true : x.or === 'o' ? x.sex !== y.sex : x.sex === y.sex);
     if (!want(p, q) || !want(q, p)) return false;
@@ -407,6 +419,9 @@
     if (p.dt >= 0) {
       const q = P(p.dt); if (!here(q)) { p.dt = -1; return; }
       if (p.id > q.id) return; // one of the pair runs the check
+      // The older one turns 18 (S1-A, the owner's wish 11). A couple together since before that birthday, two years apart at
+      // most, carries on (a senior and a junior). Any other pair ends quietly, the week before the birthday at the latest.
+      if (ST.crosses18(p, q, C.day + 8)) { ST.drift(p, q); return; }
       const mine = ST.aff(p, q), theirs = ST.aff(q, p), yrs = (C.day - p.dts) / 365;
       ST.bump(p, q, (p.t[TR.kind] + q.t[TR.kind] - 80) / 25 + (rnd() - 0.4) * 5, 1);
       if ((mine < 12 || theirs < 12) && ch(0.5) || (a < 19 && ch(0.03))) {
@@ -823,7 +838,7 @@
     return e;
   };
   function trouble(p, a) {
-    const T = ST.T, C = ST.C, h = HH(p), pol = T.L.find((l) => l.k === 'police');
+    const T = ST.T, C = ST.C, h = HH(p), pol = ST.firstLot('police');
     const cops = pol ? pol.biz.staff.length : 0;
     if (a >= 15 && a < 19) {
       if (p.t[TR.temper] > 60 && ch(0.0025 * (T.flags.curfew ? 0.4 : 1))) {
@@ -974,7 +989,7 @@
       }
       return;
     }
-    const doc = T.L.find((l) => l.k === 'clinic').biz.staff.some((id) => P(id).job.role === 'doctor');
+    const doc = ST.firstLot('clinic').biz.staff.some((id) => P(id).job.role === 'doctor');
     let q = a < 30 ? 0.0004 : 0.0005 * Math.exp(0.088 * (a - 30));
     q *= (1 + p.drink * 0.5) * (doc ? 1 : 1.25) * (p.grief > 150 && a > 70 ? 2 : 1) * ST.X.risk(p);
     if (!ch(q / 52)) return;

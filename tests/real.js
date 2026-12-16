@@ -63,11 +63,39 @@ const redShops = (T) => {
 };
 EXPECT.push(['S1', redShops, 'no shop kept open for years in the red']);
 
+// Counted as each event is made, per town seed (filled by the watcher below; CREATED.play for seed 7's played years).
+const CREATED = {}, cr = (T, w) => (w === 'play' ? CREATED.play : CREATED[T.seed]) || {};
+// S1-A (build 19): neighbours who are really next door (R2), the age bands (the owner's wish 11). Kinds are counted as
+// they are made (PLAN 1.8 step 9: a small event is forgotten in three weeks), by the watcher in step 1 below.
+EXPECT.push(
+  ['S1', 'welcomed', 30, 3, 'a new family welcomed by a neighbour'],
+  ['S1', 'peaceoffer', 1, 0, 'help across an old feud next door'],
+  ['S1', 'drifted', 1, 0, 'a teen couple drifted apart when one turned 18'],
+  ['S1', (T, w) => { if (w !== 'hist' || T.seed !== 11) return null; const n = [3, 7, 11].reduce((x, k) => x + ((CREATED[k] || {}).nbtopic || 0), 0); return n >= 5 ? null : 'only ' + n + ' arguments about the fence line, the dog or a parking spot in 3 towns\' history (at least 5)'; }, 'fence, dog and parking fights happen'],
+  ['S1', (T, w) => { const c = cr(T, w); return (c.nbbad || []).length ? 'fence, dog or parking fights between people who are not neighbours: ' + c.nbbad.slice(0, 2).join('; ') : null; }, 'fence, dog and parking fights only next door'],
+  ['S1', (T, w) => { const c = cr(T, w); return (c.welbad || []).length ? 'welcomes not from next door or not citing the arrival: ' + c.welbad.slice(0, 2).join('; ') : null; }, 'welcomed cites arrived, giver next door'],
+  ['S1', (T, w) => { const c = cr(T, w); return (c.datebad || []).length ? 'pairs started across 18: ' + c.datebad.slice(0, 2).join('; ') : null; }, 'no dating across 18'],
+  ['S1', (T) => { const Y = 365.25; const p = T.P.find((x) => !x.d && !x.aw && x.dt >= 0 && T.P[x.dt] && ((T.day - x.b) / Y >= 18) !== ((T.day - T.P[x.dt].b) / Y >= 18) && !ST.carry(x, T.P[x.dt])); return p ? ST.full(p) + ' is going with ' + ST.full(T.P[p.dt]) + ' across 18 and they are not a carry-over couple' : null; }, 'no pair across 18 but the carry-over couple']
+);
+
 // Kinds too rare for 3 towns that must happen at least once in tests/many.js's 40 towns (its --kinds count).
 const MANYKINDS = ['displaced', 'rebuilt'];
 
 module.exports = { ROOTS, OLDKINDS, EXPECT, FORCE, MANYKINDS };
 if (require.main !== module) return;
+
+// The watcher (PLAN 1.8 step 9): registered last on ST.HK.ev, counts each event as it is made while `phase` is set (the
+// first founding of each seed, then seed 7's 10 played years). It never rolls and never writes the town.
+let phase = null;
+const watch = (e) => {
+  if (!phase) return;
+  const T = ST.T, c = phase; c[e.k] = (c[e.k] || 0) + 1;
+  const a = ST.P(e.w[0]), b = e.w.length > 1 ? ST.P(e.w[1]) : null, nm = (p) => (p ? ST.full(p) : '?');
+  if (e.k === 'argue' && e.x && ST.NBTOPICS && ST.NBTOPICS[e.x.t]) { c.nbtopic = (c.nbtopic || 0) + 1; if (!(a && b && ST.isNb(a, b))) (c.nbbad = c.nbbad || []).push(nm(a) + ' and ' + nm(b) + ' about ' + e.x.t); }
+  if (e.k === 'welcomed') { const cause = e.c && T.ei[e.c[0]]; if (!(a && b && ST.isNb(a, b)) || !cause || cause.k !== 'arrived') (c.welbad = c.welbad || []).push(nm(a) + ' to ' + nm(b)); else c.welcite = (c.welcite || 0) + 1; }
+  if (e.k === 'dating' && a && b && ((e.d - a.b) / 365.25 >= 18) !== ((e.d - b.b) / 365.25 >= 18)) (c.datebad = c.datebad || []).push(nm(a) + ' and ' + nm(b) + ' in ' + ST.year(e.d));
+};
+ST.HK.ev.push(watch);
 
 const args = process.argv.slice(2), has = (a) => args.includes(a);
 const SOFT = has('--soft') || has('--fast'), BASE = has('--baseline'), PREV = has('--prev'), LONG = has('--long'), FAST = has('--fast');
@@ -103,7 +131,7 @@ const out = { when: 'SIM ' + ST.SIM, files: SIMS };
 const seeds = [3, 7, 11], towns = {}, found1 = {}, cost = {}, cals = [];
 seeds.forEach((seed) => {
   const runs = [], rat = [];
-  for (let n = 0; n < (FAST ? 1 : 3); n++) { const c = calibrate(); cals.push(c); const t = cpu(); found(seed); const f = cpu() - t; runs.push(f); rat.push(f / c); }
+  for (let n = 0; n < (FAST ? 1 : 3); n++) { const c = calibrate(); cals.push(c); phase = n === 0 ? (CREATED[seed] = {}) : null; const t = cpu(); found(seed); const f = cpu() - t; phase = null; runs.push(f); rat.push(f / c); }
   found1[seed] = Math.round(median(runs)); cost[seed] = r2(median(rat)); towns[seed] = townNumbers(ST.T); towns[seed].T = ST.T; towns[seed].packLight = seed === 7 ? ST.packLight() : null;
 });
 const cal = median(cals);
@@ -119,7 +147,9 @@ let playT = null;
   for (let n = 0; n < 3; n++) { const keep = []; const t = cpu(); ST.TIME.peek(90, (e) => { if (e.m >= 2) keep.push(ST.text(e)); }); peeks.push(cpu() - t); }
   out.peek = Math.round(median(peeks)); out.peekR = r2(out.peek / cal);
   const t = cpu(), days = 3652;
+  phase = CREATED.play = {};
   for (let i = 0; i < days; i++) ST.stepDay();
+  phase = null;
   const ms = (cpu() - t) / days, light2 = ST.packLight();
   playT = ST.T; out.msDay = r2(ms); out.msDayR = r2(ms / cal * 1000); out.kbYr = r2((light2.length - light.length) / 1024 / 10); out.play = townNumbers(ST.T);
   out.play.end = kb(light2);
@@ -201,7 +231,7 @@ if (prev && !FAST) {
 {
   const ms = [];
   [3, 7, 11].map((s) => [s + ' after its past', towns[s].T]).concat([['7 after 10 years', playT]]).forEach(([tag, T]) => {
-    const t = cpu(), r = ST.lawCheck(T, { sim: ST.SIM }); ms.push(cpu() - t);
+    const t = cpu(), r = ST.lawCheck(T, { sim: Math.max(ST.SIM, 5) }); ms.push(cpu() - t); // S1's laws hold from S1-A on
     ST.lawLines(r).forEach((m) => fail('seed ' + tag + ': ' + m));
   });
   out.lawMs = Math.round(median(ms));
@@ -211,9 +241,10 @@ if (prev && !FAST) {
 
 // ---- 4. Each stage's expectations ----
 {
-  const hist = {}; seeds.forEach((s) => { const T = ST.T = towns[s].T; T.E.forEach((e) => { hist[e.k] = (hist[e.k] || 0) + 1; }); EXPECT.forEach((x) => { if (typeof x[1] === 'function') { const m = x[1](T, 'hist'); if (m) fail('S' + x[0] + ' seed ' + s + ': ' + m); } }); });
+  // Kinds counted as they were made (step 9): a small event is forgotten in three weeks, so T.E at the end would miss it.
+  const hist = {}; seeds.forEach((s) => { const T = ST.T = towns[s].T; const c = CREATED[s] || {}; for (const k in c) if (typeof c[k] === 'number') hist[k] = (hist[k] || 0) + c[k]; EXPECT.forEach((x) => { if (typeof x[1] === 'function') { const m = x[1](T, 'hist'); if (m) fail('S' + x[0] + ' seed ' + s + ': ' + m); } }); });
   const T = ST.T = playT;
-  const play = {}; T.E.forEach((e) => { if (e.d >= T.start) play[e.k] = (play[e.k] || 0) + 1; });
+  const play = {}; for (const k in CREATED.play) if (typeof CREATED.play[k] === 'number') play[k] = CREATED.play[k];
   EXPECT.forEach((x) => {
     if (typeof x[1] === 'function') { const m = x[1](T, 'play'); if (m) fail(x[0] + ' after play: ' + m); return; }
     if ((hist[x[1]] || 0) < x[2]) fail(x[0] + ': ' + x[1] + ' happened ' + (hist[x[1]] || 0) + ' times in 3 towns\' history, expected ' + x[2] + ' (' + x[4] + ')');
@@ -352,6 +383,19 @@ if (prev && !FAST) {
     if (/A\.TOOLS|TOOLS\.|toolPut|__errs/.test(src)) fail(f + ' names the tester\'s tools');
   });
   console.log('Determinism, screens and caches: checked.');
+}
+
+// ---- 11. A real app seed (S1-A, PLAN 1.8 step 11): ST.hashK keeps a big seed's bits ----
+// The app founds with a seed near 1e9. Over 1,000 people and 365 days, ST.hashK(seed, id, day) gives at least 300,000
+// different answers (ST.hash gave 8 over a year for one person), and neighbouring keys do not give neighbouring answers.
+{
+  const seed = 1765432109, seen = new Set();
+  for (let id = 0; id < 1000; id++) for (let d = 0; d < 365; d++) seen.add(ST.hashK(seed, id, 100000 + d));
+  if (seen.size < 300000) fail('ST.hashK on seed ' + seed + ' gave only ' + seen.size + ' different values over 1,000 people and 365 days');
+  let near = 0; for (let i = 0; i < 1000; i++) if (Math.abs(ST.hashK(seed, 'spot', i) - ST.hashK(seed, 'spot', i + 1)) < 0.01) near++;
+  if (near > 40) fail('ST.hashK gives close answers for neighbouring keys ' + near + ' times in 1,000');
+  if (ST.hashK(7, 'tal') === ST.hashK(7, 0) || ST.hashK(7, 5) === ST.hashK(7, 5, 0)) fail('ST.hashK treats a word as 0, or drops a key');
+  console.log('A real app seed: ST.hashK gave ' + seen.size + ' different values over 1,000 people and 365 days.');
 }
 
 // ---- S1-0: seeds 3 and 11 after 10 played years, no shop kept open for years in the red (seed 7 is in step 4) ----

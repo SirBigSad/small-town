@@ -167,6 +167,8 @@
         + '<div class="acts">' + (others.length && w.pl >= 0 && w.act !== 'asleep' ? btn('listen', p.id, 'btn ghost small', icon('talk', 'sm') + 'Listen in') : '') + (pl ? btn('showmap', 'p:' + p.id, 'btn ghost small', icon('pin', 'sm') + 'On the map') : '') + '</div></div>';
     }
     if (!gone) h += UI.whyRows(A, p);
+    // A new family nobody on the street has welcomed yet (S1-A, h.unw).
+    if (!gone && h0 && h0.unw && ST.age(p, now.day) >= 18) h += '<div class="card secret-card"><span class="tag sec">Only you know</span><p class="ctext">Nobody on the street has come by yet.</p></div>';
     // Only you know: their own secrets, under a quiet Roger with a finger to his lips (E10).
     const own = gone ? [] : ST.knows(p).filter((k) => k.own);
     if (own.length) {
@@ -238,6 +240,9 @@
   // People: the web, everyone they are tied to, and the family by generation.
   const people = (A, p, now) => {
     const ts = ties(p); let h = '';
+    // Next door (S1-A): the grown-ups living on either side and across the block, above everyone else.
+    const nbs = p.d || p.aw ? [] : ST.nbAdults(p).slice(0, 8);
+    if (nbs.length) h += '<div class="gen"><span class="lbl">Next door</span><div class="chips">' + nbs.map((o) => chipP(o, 'Age ' + ST.age(o, now.day))).join('') + '</div></div>';
     if (ts.length) {
       h += '<div class="card">' + web(p, ts) + '<div class="chips">' + [['love', 'Love'], ['family', 'Family'], ['friend', 'Friends'], ['bad', 'Bad blood']].map((k) => '<span class="chip"><i class="dot" style="background:' + KCOL[k[0]] + '"></i>' + k[1] + '</span>').join('') + '</div></div>';
       h += '<p class="hint">Tap anyone to see how it got this way.</p><div class="list boxed">' + ts.slice(0, UI.lim(A, 40)).map((t) => btn('tie', p.id + ':' + t.o.id, 'row has-face', face(t.o, 40) + '<span class="body"><span class="name">' + esc(ST.full(t.o)) + '</span><span class="meta" style="color:' + KCOL[t.kind] + '">' + esc(t.label) + (t.o.d ? ' · died ' + ST.year(t.o.d) : t.o.aw ? ' · away' : '') + '</span></span><span class="end"><span class="meter"><i style="width:' + Math.max(6, Math.abs(t.v)) + '%;background:' + (t.v < 0 ? 'var(--trouble)' : KCOL[t.kind]) + '"></i></span></span>')).join('') + '</div>';

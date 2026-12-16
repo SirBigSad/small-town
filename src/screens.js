@@ -326,6 +326,8 @@
     let h = head(ST.plKind(l) + ' · ' + esc(l.st), nm.replace(/^./, (c) => c.toUpperCase()), btn('showmap', l.i, 'rb', svg('map', 20), 'Show on the map'), true, nm.length > 16);
     const talkers = ids.filter((p) => ST.age(p, now.day) >= 5 && snap.where[p.id].act !== 'asleep');
     if (l.ruin) h += '<div class="card"><div class="ctext">' + esc(ST.ruinLine(l)) + '</div></div>';
+    // Next door (S1-A): the families on either side and across the block.
+    if (ST.W && (l.k === 'home' || l.k === 'apts' || l.k === 'trailer' || l.k === 'farm')) { const nd = ST.W.nextDoorLine(l, true); if (nd) h += '<div class="card"><div class="ctext">' + linked(nd) + '</div></div>'; }
     h += shead('Here now · ' + ids.length);
     h += ids.length ? '<div class="list">' + ids.slice(0, lim(A, 10)).map((p) => prow(p, ST.nowLine(p, snap.where[p.id]))).join('') + '</div>' + moreBtn(A, ids.length, 10, 'people') : '<div class="note">' + (b && b.closed ? 'Closed. Nobody has been inside in a while.' : 'Nobody here right now.') + '</div>';
     if (talkers.length >= 2) h += btn('listenpl', l.i, 'wide solid', svg('ear', 20) + 'Listen in');
@@ -464,6 +466,8 @@
     else if (l.k === 'hall') line = T.council.mayor >= 0 ? 'Mayor ' + ST.full(P(T.council.mayor)) + '. ' + T.council.issues.length + ' waiting for a vote.' : 'No mayor right now.';
     else if (l.k === 'school') line = T.flags.schoolClosed ? 'Closed.' : T.live.filter((id) => P(id).st === 'student').length + ' students.';
     else if (l.k === 'cemetery') line = T.P.filter((p) => p.d && p.bur).length + ' people are buried here.';
+    // Next door (S1-A), the same line as on the place page.
+    if (ST.W && (l.k === 'home' || l.k === 'apts' || l.k === 'trailer' || l.k === 'farm')) { const nd = ST.W.nextDoorLine(l); if (nd) line = (line ? line + ' ' : '') + nd; }
     const awake = ids.filter((p) => ST.age(p, now.day) >= 5 && snap.where[p.id].act !== 'asleep');
     let h = '<div class="eye">' + ST.plKind(l) + ' · ' + esc(l.st) + '</div><h2>' + esc(nm) + '</h2>' + (line ? '<p class="ctext">' + esc(line) + '</p>' : '');
     h += '<div class="lbl" style="padding-top:4px">' + (A.scrub ? 'Here at ' + ST.clock(A.scrub.hour, 0) : 'Here now') + ' · ' + ids.length + '</div>' + (ids.length ? '<div class="chips">' + ids.slice(0, 6).map((p) => pchip(p, ST.nowLine(p, snap.where[p.id]))).join('') + (ids.length > 6 ? btn('place2', l.i, 'chip', 'and ' + (ids.length - 6) + ' more') : '') + '</div>' : '<p class="hint" style="padding:0">Nobody.</p>');

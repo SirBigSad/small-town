@@ -173,11 +173,30 @@ if (BIG) {
 }
 
 // ---------- the default run (build.yml) ----------
+// S1-A (R2), checked as each event is made (a small one is forgotten in three weeks): every 'welcomed' comes from a
+// grown-up living next door to the newcomer, and an argument about the fence line, the dog or a parking spot is between
+// neighbours. The age bands (the owner's wish 11): no 'dating' made between someone 18 or over and someone under 18.
+const nbBad = [], nbSeen = { welcomed: 0, nbtopic: 0, drifted: 0 };
+ST.HK.ev.push((e) => {
+  if (!ST.T || ST.T.seed < 1000 || ST.T.seed >= 1000 + n) return;
+  const a = ST.P(e.w[0]), b = e.w.length > 1 ? ST.P(e.w[1]) : null; if (!a || !b) return;
+  const age = (p) => (e.d - p.b) / 365.25;
+  if (e.k === 'welcomed') { nbSeen.welcomed++; if (!ST.isNb(a, b)) nbBad.push('town ' + ST.T.seed + ': ' + ST.full(a) + ' welcomed ' + ST.full(b) + ' without living next door'); }
+  if (e.k === 'argue' && e.x && ST.NBTOPICS[e.x.t]) { nbSeen.nbtopic++; if (!ST.isNb(a, b)) nbBad.push('town ' + ST.T.seed + ': ' + ST.full(a) + ' and ' + ST.full(b) + ' argued about ' + e.x.t + ' without being neighbours'); }
+  if (e.k === 'dating' && (age(a) >= 18) !== (age(b) >= 18)) nbBad.push('town ' + ST.T.seed + ': ' + ST.full(a) + ' (' + Math.floor(age(a)) + ') and ' + ST.full(b) + ' (' + Math.floor(age(b)) + ') started going together across 18');
+  if (e.k === 'drifted') nbSeen.drifted++;
+});
+// The laws of S1 hold from S1-A on, before the stage's last part raises ST.SIM to 5.
+const LAWSIM = Math.max(ST.SIM, 5);
+const laws5 = (T, seed, when) => ST.lawLines(ST.lawCheck(T, { sim: LAWSIM })).forEach((m) => fail('town ' + seed + (when ? ' ' + when : '') + ': ' + m));
 for (let seed = 1000; seed < 1000 + n; seed++) {
-  try { found(seed); laws(ST.T, seed, 'at the end of its past'); for (let i = 0; i < 730; i++) ST.stepDay(); ST.T.E.forEach((e) => { if (!oldK[e.k]) counts[e.k] = (counts[e.k] || 0) + 1; }); laws(ST.T, seed); sense(ST.T).slice(0, 3).forEach((m) => fail('town ' + seed + ': ' + m)); }
+  try { found(seed); laws5(ST.T, seed, 'at the end of its past'); for (let i = 0; i < 730; i++) ST.stepDay(); ST.T.E.forEach((e) => { if (!oldK[e.k]) counts[e.k] = (counts[e.k] || 0) + 1; }); laws5(ST.T, seed); sense(ST.T).slice(0, 3).forEach((m) => fail('town ' + seed + ': ' + m)); }
   catch (e) { fail('town ' + seed + ' broke on ' + ST.dateStr(ST.T.day) + ': ' + e.message); }
 }
 console.log(n + ' towns founded, played for two years, and checked.');
+nbBad.slice(0, 5).forEach((m) => fail(m)); if (nbBad.length > 5) fail((nbBad.length - 5) + ' more like that');
+if (n >= 40 && (nbSeen.welcomed < 20 || nbSeen.nbtopic < 5)) fail('next door hardly happened in ' + n + ' towns: ' + nbSeen.welcomed + ' welcomes, ' + nbSeen.nbtopic + ' fence, dog and parking arguments');
+console.log('Next door (S1-A): ' + nbSeen.welcomed + ' welcomes and ' + nbSeen.nbtopic + ' fence, dog and parking arguments, all between neighbours; ' + nbSeen.drifted + ' teen couples drifted apart at 18.');
 R.MANYKINDS.forEach((k) => { if (!counts[k]) fail('the kind ' + k + ' never happened in ' + n + ' towns'); });
 if (showKinds) console.log('Kinds with causes or added since build 14, over ' + n + ' towns: ' + Object.keys(counts).sort().map((k) => k + ' ' + counts[k]).join(', '));
 

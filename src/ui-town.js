@@ -171,6 +171,8 @@
       + srow('Less motion', 'Calmer screens, no bouncing.', sw('calmset', !!S.calm, 'Less motion'))
       + btn('tipsreset', null, 'wide', 'Show tips again');
     h += group('Roger and motion', x);
+    // Grown-up content (S1-A)
+    h += group('Words', srow('Grown-up content', 'Shows adult life as it is: drinking, affairs, crime and strong language. Off: softer words.', sw('adultset', S.adult !== false, 'Grown-up content')));
     // Text size
     h += group('Text size', LOOK.seg('textsize', [[0, 'Phone'], [1, 'Normal'], [1.15, 'Large'], [1.3, 'Larger']], S.tz || 0) + '<p class="hint">“Phone” follows the phone’s own text size.</p>');
     // Colours

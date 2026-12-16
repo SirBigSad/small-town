@@ -22,6 +22,35 @@
   // ---------- the cache ----------
   let cKey = null, cVals = {};
   const townKey = () => { const T = ST.T; if (!T) return ''; return (W.A && W.A.firstKey ? W.A.firstKey() : T.seed + ':' + T.start) + '|' + T.day; };
+  // Grown-up content (S1-A, the owner's wishes 5 and 7). W.softOn is set by app.js from Settings (S.adult === false) and
+  // by the tests. W.adult(text, kind) gives the softened wording when it is on: each strong word of D.STRONG becomes its
+  // mild one, keeping a capital. Event kinds in D.SOFT get their soft line in ST.text (view.js). Display only.
+  W.softOn = false;
+  W.soft = () => W.softOn === true;
+  const STRONGRE = (ST.D.STRONG || []).map(([w, m]) => [new RegExp('\\b' + w + '\\b', 'gi'), m]);
+  W.adult = (text, kind) => {
+    if (!W.softOn || typeof text !== 'string' || !text) return text;
+    let t = text;
+    STRONGRE.forEach(([re, m]) => { t = t.replace(re, (x) => (x.charAt(0) === x.charAt(0).toUpperCase() ? m.charAt(0).toUpperCase() + m.slice(1) : m)); });
+    return t;
+  };
+  W.strongIn = (text) => { for (let i = 0; i < STRONGRE.length; i++) { STRONGRE[i][0].lastIndex = 0; if (STRONGRE[i][0].test(text)) return (ST.D.STRONG[i] || [])[0]; } return ''; };
+  // Next door (S1-A): the households living next to a lot, nearest first, one per family name: [{ h, lead, name }].
+  // Display only; reads the same lots the simulation does (ST.nbLots, ST.nbHH), never rolls.
+  W.nextDoor = (l, max) => {
+    const T = ST.T, out = [], seen = {}, names = {}; if (!l || !l.hh) return out;
+    l.hh.forEach((i) => { seen[i] = 1; });
+    const hs = []; if (l.hh.length) l.hh.forEach((i) => { if (T.H[i]) ST.nbHH(T.H[i]).forEach((j) => hs.push(j)); }); else ST.nbLots(l.i).forEach((j) => T.L[j].hh.forEach((k) => hs.push(k)));
+    hs.forEach((j) => {
+      const h = T.H[j]; if (seen[j] || !h || h.gone || !h.m.length) return; seen[j] = 1;
+      const ms = h.m.map(ST.P).filter((x) => x && !x.d), lead = ms.find((x) => ST.age(x, T.day) >= 18) || ms[0]; if (!lead) return;
+      const name = 'the ' + (ST.plural ? ST.plural(lead.ln) : lead.ln + 's'); if (names[name]) return; names[name] = 1;
+      out.push({ h: h, lead: lead, name: name });
+    });
+    return out.slice(0, max || 6);
+  };
+  // "Next door: the Pikes, the Hales and the Dunns." With link, each family name is a link to the head of that house.
+  W.nextDoorLine = (l, link) => { const L = W.nextDoor(l); if (!L.length) return ''; return 'Next door: ' + ST.list(L.map((x) => (link ? W.mk(x.lead.id, x.name) : x.name))) + '.'; };
   W.cache = (key, fn) => {
     const k = townKey(); if (k !== cKey || W.cache.T !== ST.T) { cKey = k; cVals = {}; W.cache.T = ST.T; }
     if (!(key in cVals)) cVals[key] = fn();
@@ -1137,6 +1166,10 @@
     // A family burned out, or back home again (S0): Roger knows which.
     if (item.kind === 'one' && item.e.k === 'displaced') return { text: item.e.x && item.e.x.re ? 'No house to go home to, for now.' : 'They lost the house for good.', pose: 'sad' };
     if (item.kind === 'one' && item.e.k === 'rebuilt') return { text: 'Home again, and it smells like new paint.', pose: 'cheer' };
+    // Next door (S1-A): a hand held out across an old feud, a pie for the new family, a teen couple drifting apart.
+    if (item.kind === 'one' && item.e.k === 'peaceoffer') return { text: 'Years of not speaking, and then a kindness.', pose: 'blush' };
+    if (item.kind === 'one' && item.e.k === 'welcomed') return { text: 'Somebody brought the new folks a pie.', pose: 'cheer' };
+    if (item.kind === 'one' && item.e.k === 'drifted') return { text: 'Young love doesn’t always last.', pose: 'sad' };
     if (item.kind === 'small') { const l = SMALLSAY; return { text: l[Math.floor(ST.hash(item.e.i, k || 0, 37) * l.length) % l.length], pose: 'talk' }; }
     const l = CSAY[item.pose] || CSAY.talk;
     return { text: l[Math.floor(ST.hash(item.e.i, k || 0, 31) * l.length) % l.length], pose: item.pose };

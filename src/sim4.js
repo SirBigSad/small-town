@@ -97,7 +97,24 @@
     4: () => {},
     // Stage S1 (build 19): T.vd, the day each later step ran (the loop above records it from this step on). b.rin (a
     // shop's money in from outside the counter this month) is read with a default of 0.
-    5: (T) => { T.vd = T.vd || {}; }
+    // S1-A (the owner's wish 11): a dating pair's start day p.dts comes from its latest kept 'dating' event (0 when none is
+    // kept). A pair with one partner 18 or over and the other under 18 goes on only as the carry-over couple (together
+    // since before the older one's 18th birthday, born at most 730 days apart); every other such pair ends, with no event
+    // and no dice. A pair whose start is not on record ends, so no pair a grown-up started survives the step.
+    5: (T) => {
+      T.vd = T.vd || {};
+      const Y18 = 18 * 365.25, dating = {};
+      T.E.forEach((e) => { if (e.k === 'dating' && e.w.length >= 2) dating[Math.min(e.w[0], e.w[1]) + ':' + Math.max(e.w[0], e.w[1])] = e.d; });
+      T.P.forEach((p) => {
+        if (p.d || p.aw || p.dt == null || p.dt < 0 || p.dt < p.id) return;
+        const q = T.P[p.dt]; if (!q || q.d || q.aw || q.dt !== p.id) return;
+        if (!p.dts) { const d = dating[p.id + ':' + q.id]; p.dts = q.dts = d || 0; }
+        const old = p.b <= q.b ? p : q, yo = old === p ? q : p;
+        if (T.day - old.b < Y18 || T.day - yo.b >= Y18) return;
+        if (p.dts && p.dts < old.b + Y18 && yo.b - old.b <= 730) return;
+        p.dt = q.dt = -1; p.dts = q.dts = 0; p.eng = q.eng = 0;
+      });
+    }
   };
   // The newest data version.
   X.VMAX = 5;
@@ -241,7 +258,9 @@
   function childhood(p, a) {
     const T = ST.T, C = ST.C, c = p.ch;
     if (c.bf == null && a >= 7 && chw(0.04)) {
-      let b = null, bv = 8; for (const k in p.r) { const o = P(+k); if (o.st === 'student' && Math.abs(o.b - p.b) < 600 && p.r[k][0] > bv && !ST.kin(p, o)) { bv = p.r[k][0]; b = o; } }
+      // Children on the same street count twice (S1-A): the best friend is usually the kid down the road.
+      const st = HH(p) && HH(p).pl >= 0 ? T.L[HH(p).pl].st : '', w = (o) => (st && HH(o) && HH(o).pl >= 0 && T.L[HH(o).pl].st === st ? 2 : 1);
+      let b = null, bv = 8; for (const k in p.r) { const o = P(+k); if (o.st === 'student' && Math.abs(o.b - p.b) < 600 && p.r[k][0] * w(o) > bv && !ST.kin(p, o)) { bv = p.r[k][0] * w(o); b = o; } }
       if (b) { c.bf = b.id; ST.bump(p, b, 15, 10); if (ch(0.3)) mom([p.id, b.id], '{0} and {1} have been inseparable all year.', 'family'); }
     }
     if (c.bully == null) {

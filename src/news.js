@@ -13,6 +13,10 @@
     items: [
       { t: 'A shop that loses money for years now closes instead of hanging on. The hardware store counts its repair jobs, and the garage its truck work, so a shop living on them is not called losing money.', try: 'Open a few shops from the Map or the Town tab. None should say "Losing money" for more than about 24 months; one that did should close within a while, and its closing says how long it lost money.' },
       'Following someone never changes what happens in town any more. It only keeps more of their small moments for you.',
+      { t: 'Neighbours are really next door now: friendships and feuds start on your street. A person’s People tab and a house’s page say who lives next door.', try: 'Open a house from the Map. Its page and the Map’s preview should say "Next door:" with family names you can tap. Open a grown-up living there: the People tab starts with Next door.' },
+      { t: 'A new family may get a pie from next door. Until somebody comes by, their page says so under Only you know.', try: 'Find a family that just moved in (Catch up, comings and goings). If nobody has welcomed them, a grown-up\'s Now tab says "Nobody on the street has come by yet."' },
+      { t: 'Settings has a Grown-up content switch: on, adult life is told as it is; off, softer words.', try: 'Turn Grown-up content off in Settings (under Words). Listen in at the bar for a while: no swearing, "heck" instead. Turn it back on.' },
+      'Teens go together only with other teens. A couple together before the older one turned 18, two years apart at most, may stay together.',
       'Not yet tried on a phone.'
     ]
   };
