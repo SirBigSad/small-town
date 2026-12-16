@@ -71,7 +71,9 @@ console.log('All checks passed.');
 }
 // S0.7-B: the catch jar (a town made to throw is caught with a copy from the month before, and the replay reaches the
 // throw) and the old-saves museum (a name or family changed on opening is caught unless a counted repair says so).
-['many.js', 'museum.js'].forEach((f) => {
+// S0.7-C: the night shift's report (one new problem opened, one gone closed, one kept, the Night shift issue updated).
+// The monkey (tests/monkey.js --self-test) needs a browser and runs by hand and in the night shift, like tests/app.js.
+['many.js', 'museum.js', 'night.js'].forEach((f) => {
   const r = require('child_process').spawnSync(process.execPath, [require('path').join(__dirname, f), '--self-test'], { encoding: 'utf8' });
   process.stdout.write((r.stdout || '') + (r.stderr || ''));
   if (r.status !== 0) { console.log('FAIL node tests/' + f + ' --self-test'); process.exitCode = 1; }

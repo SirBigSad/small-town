@@ -1,0 +1,185 @@
+# The night shift (S0.7-C, Y90): every night it runs the slow checks that are too long for a release, and writes what it
+# found in plain words in ONE GitHub issue titled "Night shift" (label night), with one more issue per new kind of
+# problem (closed again when the problem is no longer seen). It never builds, releases or pushes anything, and the app's
+# own build (build.yml) never waits for it. The repo is public, so these minutes cost nothing.
+# GitHub pauses a scheduled workflow after 60 days with nothing pushed; from day 45 the issue says so. To switch it back
+# on: in the GitHub app, open the repo, then Actions, Night shift, and Enable workflow.
+name: Night shift
+on:
+  schedule:
+    - cron: '17 3 * * *'
+  workflow_dispatch:
+permissions:
+  contents: read
+  issues: write
+concurrency:
+  group: night-shift
+  cancel-in-progress: false
+jobs:
+  # 200 years day by day, with the ledger (every dollar accounted for).
+  long:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        seed: [3, 7, 11]
+    steps:
+      - uses: actions/checkout@v5
+      - name: 200 years of seed ${{ matrix.seed }}
+        shell: bash
+        run: |
+          set -o pipefail
+          node tests/long.js --seeds ${{ matrix.seed }} 2>&1 | tee long.log; code=${PIPESTATUS[0]}
+          node tests/night.js --wrap long-${{ matrix.seed }} long.log $code
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: night-long-${{ matrix.seed }}
+          path: |
+            night/
+            tests/long-out/
+          retention-days: 14
+  # 500 towns, 5 years each, in 8 parts; a broken town's last good copy goes in the catch jar (tests/caught/).
+  many:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [0, 1, 2, 3, 4, 5, 6, 7]
+    steps:
+      - uses: actions/checkout@v5
+      - name: Towns of part ${{ matrix.shard }}
+        shell: bash
+        run: |
+          set -o pipefail
+          node tests/many.js --towns 500 --years 5 --shard ${{ matrix.shard }}/8 --catch 2>&1 | tee many.log; code=${PIPESTATUS[0]}
+          node tests/night.js --wrap shard-${{ matrix.shard }} many.log $code
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: night-many-${{ matrix.shard }}
+          path: |
+            night/
+            tests/caught/
+          retention-days: 14
+  # The towns of the last 12 releases, the kept old saves and the bottles.
+  museum:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+      - name: Open the towns saved by earlier builds
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -o pipefail
+          node tests/museum.js 2>&1 | tee museum.log; code=${PIPESTATUS[0]}
+          node tests/night.js --wrap museum museum.log $code
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: night-museum
+          path: night/
+          retention-days: 14
+  # 2,000 random taps in a real browser, three seeds.
+  monkey:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        seed: [1, 2, 3]
+    steps:
+      - uses: actions/checkout@v5
+      - name: Install the browser
+        run: |
+          npm install --no-save --no-package-lock playwright
+          npx playwright install --with-deps chromium
+      - name: Random taps, seed ${{ matrix.seed }}
+        shell: bash
+        run: |
+          set -o pipefail
+          node tests/monkey.js --seed ${{ matrix.seed }} 2>&1 | tee monkey.log; code=${PIPESTATUS[0]}
+          node tests/night.js --wrap monkey-${{ matrix.seed }} monkey.log $code
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: night-monkey-${{ matrix.seed }}
+          path: night/
+          retention-days: 14
+  # Checks that later stages add. Each runs only once its test file is there, so this file is written once.
+  later:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - job: life
+            file: tests/life.js
+            run: node tests/life.js
+          - job: story
+            file: tests/story.js
+            need: --grade
+            run: node tests/story.js --grade
+          - job: text
+            file: tests/text.js
+            run: node tests/text.js
+          - job: slow
+            file: tests/slow.js
+            run: node tests/slow.js
+          - job: leak
+            file: tests/leak.js
+            weekly: 'yes'
+            run: node tests/leak.js
+          - job: hear
+            file: tests/hear.js
+            run: node tests/hear.js
+    steps:
+      - uses: actions/checkout@v5
+      - name: ${{ matrix.job }}, if it exists yet
+        shell: bash
+        run: |
+          set -o pipefail
+          if [ ! -f "${{ matrix.file }}" ]; then echo "Not built yet."; exit 0; fi
+          if [ "${{ matrix.weekly }}" = "yes" ] && [ "$(date -u +%u)" != "7" ] && [ "${{ github.event_name }}" = "schedule" ]; then echo "Only on Sundays."; exit 0; fi
+          if [ -n "${{ matrix.need }}" ] && ! grep -q -- "${{ matrix.need }}" "${{ matrix.file }}"; then echo "Not built yet."; exit 0; fi
+          ${{ matrix.run }} 2>&1 | tee job.log; code=${PIPESTATUS[0]}
+          node tests/night.js --wrap ${{ matrix.job }} job.log $code
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: night-later-${{ matrix.job }}
+          path: night/
+          if-no-files-found: ignore
+          retention-days: 14
+  # The report: one summary in the "Night shift" issue, one issue per new kind of problem.
+  report:
+    runs-on: ubuntu-latest
+    needs: [long, many, museum, monkey, later]
+    if: always()
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: night-*
+          path: dl
+      - name: Gather the results
+        run: |
+          mkdir -p night
+          find dl -name '*.json' -exec cp {} night/ \;
+          ls night
+      - name: Write the report
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node tests/night.js
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: night-summary
+          path: night/summary.md
+          retention-days: 30
