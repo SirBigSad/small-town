@@ -27,6 +27,16 @@ jobs:
             node tests/many.js
             node tests/real.js --soft
           } 2>&1 | tee check.log
+      # The old-saves museum (S0.7-B, Y86): this build's own town, played 2 years, goes out with the release so later
+      # builds can open it; then the towns of the last 12 releases, the kept old saves and the bottles must all open with
+      # this code, keep everyone's name and family, and play a year cleanly. A failure here stops the release.
+      - name: Open the towns saved by earlier builds
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -o pipefail
+          { node tests/museum.js --make town-2y.json.gz && node tests/museum.js --also town-2y.json.gz; } 2>&1 | tee -a check.log
       - uses: actions/setup-java@v5
         with:
           distribution: temurin
@@ -90,7 +100,9 @@ jobs:
           tag_name: build-${{ github.run_number }}
           name: Small Town build ${{ github.run_number }}
           body_path: release-notes.md
-          files: SmallTown.apk
+          files: |
+            SmallTown.apk
+            town-2y.json.gz
       # If the build breaks, keep the end of its log on a side branch so the cause can be read without signing in.
       - name: Save the build log if it failed
         if: failure()

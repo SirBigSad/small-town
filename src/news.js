@@ -13,6 +13,7 @@
     items: [
       'Behind the scenes: every dollar in town is now counted in the checks, so money can’t appear from nowhere.',
       { t: 'The Town health check now has 69 laws: two new Money laws about that, which the phone leaves to the checks on the computer.', try: 'Run the Town health check and tap Money: two laws say Checked on the computer.' },
+      { t: 'Every new build opens towns saved by earlier builds before it is released, so updates keep your town.', try: 'Install this build over the last one and check your town is still yours: the same people, families and day.' },
       'Not yet tried on a phone.'
     ]
   };

@@ -69,6 +69,13 @@ console.log('All checks passed.');
   process.stdout.write((r.stdout || '') + (r.stderr || ''));
   if (r.status !== 0) { console.log('FAIL the bottles (node tests/bottle.js --selftest)'); process.exitCode = 1; }
 }
+// S0.7-B: the catch jar (a town made to throw is caught with a copy from the month before, and the replay reaches the
+// throw) and the old-saves museum (a name or family changed on opening is caught unless a counted repair says so).
+['many.js', 'museum.js'].forEach((f) => {
+  const r = require('child_process').spawnSync(process.execPath, [require('path').join(__dirname, f), '--self-test'], { encoding: 'utf8' });
+  process.stdout.write((r.stdout || '') + (r.stderr || ''));
+  if (r.status !== 0) { console.log('FAIL node tests/' + f + ' --self-test'); process.exitCode = 1; }
+});
 // S0.6-A, the laws of the town (src/laws.js). Each law catches its own fault on a copy of seed 7 (tests/lawtest.js); a
 // town founded through tests/found.js is judged by every law of this version (none skipped but those from a later
 // version), and the same town marked version 1 skips exactly the laws from a later version than 1.

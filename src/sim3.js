@@ -913,6 +913,8 @@
   // ---------- one day ----------
   ST.stepDay = () => {
     const T = ST.T; T.day++;
+    // A planted fault for tests/many.js --self-test (S0.7-B): never set in the app, reads no dice, changes nothing.
+    if (ST.TEST.throwAt === T.day) throw new Error('a planted fault on day ' + T.day + ' (ST.TEST.throwAt, tests only)');
     // Nothing kept for one day may live into the next (PLAN 1.4).
     { const K = ST.K(T); K.day = {}; K.wd = null; }
     const C = ST.C = Object.assign({ day: T.day }, ST.ymd(T.day));

@@ -11,3 +11,7 @@ tests/shots-small/
 src/fonts/
 tests/.bt/
 tests/long-out/
+tests/caught/
+night/
+tests/.museum/
+town-2y.json.gz

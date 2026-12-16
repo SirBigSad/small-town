@@ -5,6 +5,8 @@
 //   node tests/many.js 200        more towns
 //   node tests/many.js --update   after a change that is meant to alter towns: write the new fingerprints
 //   node tests/many.js --kinds    also print how often each kind added by the realism stages happened in the 40 towns
+//   node tests/many.js --towns 500 --years 5 [--shard i/8] [--catch], --replay <file>, --merge <files>, --self-test:
+//     500 towns and the catch jar (S0.7-B, Y74; see below). The night shift runs them; the default run is unchanged.
 ['data', 'sim1', 'sim2', 'sim3', 'sim4', 'sim5', 'view', 'view2', 'audit', 'laws'].forEach((f) => require('../src/' + f + '.js'));
 const ST = global.ST, fs = require('fs'), path = require('path'), crypto = require('crypto'), F = require('./found.js');
 const update = process.argv.includes('--update'), showKinds = process.argv.includes('--kinds'), n = +(process.argv.find((a) => /^\d+$/.test(a)) || 40);
@@ -33,6 +35,144 @@ const sense = (T) => ST.audit(T, { laws: false });
 // MANYKINDS there must happen in at least one of the towns.
 const R = require('./real.js'), oldK = {}, counts = {};
 R.OLDKINDS.forEach((k) => { oldK[k] = 1; });
+
+// ---------- 500 towns and the catch jar (S0.7-B, Y74) ----------
+// node tests/many.js --towns 500 --years 5 [--shard i/8] [--catch]: founds seeds 1000, 1001, ... (a shard i of k takes
+// 1000+i, 1000+i+k, ..., so k machines split the towns with no overlap), plays each for the years given, and judges it by
+// the laws at the end of its past and after every played year (and the self-check at the end). --catch keeps the last
+// good packed copy of the town, one per played month, in memory; when a town throws or breaks a law, that copy goes to
+// tests/caught/<seed>-<day>.json.gz (gitignored) with the error and the law. A shard also writes night/many-<i>.json
+// (every town's kinds and numbers, and the failures) for the night shift; --merge <files> reads them back as one run.
+// node tests/many.js --replay <file>: opens a caught copy and plays day by day to the failure, with the stack.
+// node tests/many.js --self-test: a town made to throw on a fixed day (ST.TEST.throwAt) is caught with a copy from the
+// month before and --replay reaches the throw; the 8 shards of 500 towns take every seed once.
+const ARGV = process.argv.slice(2), opt = (k, d) => { const i = ARGV.indexOf(k); return i >= 0 && ARGV[i + 1] != null ? ARGV[i + 1] : d; };
+const BIG = ['--towns', '--replay', '--self-test', '--merge'].some((k) => ARGV.includes(k));
+const zlib = require('zlib'), ROOT = path.join(__dirname, '..'), CAUGHT = path.join(__dirname, 'caught');
+const shardSeeds = (towns, i, k) => { const s = []; for (let x = i; x < towns; x += k) s.push(1000 + x); return s; };
+// run.js's measures, the worst town for each: [key, words, number of a town, 'low' or 'high' is worst, unit].
+const MEASURES = [
+  ['pop', 'lowest population', (T) => T.live.length, 'low', 'people'],
+  ['popHi', 'highest population', (T) => T.live.length, 'high', 'people'],
+  ['budget', 'lowest town budget', (T) => Math.round(T.bud.cash), 'low', 'dollars (1990)'],
+  ['shops', 'fewest shops open', (T) => T.L.filter((l) => l.biz && !l.biz.pub && !l.biz.closed && l.k !== 'mill').length, 'low', 'shops'],
+  ['cases', 'most police cases', (T) => (T.cases || []).length, 'high', 'cases'],
+  ['wrong', 'most wrong convictions', (T) => (T.cases || []).filter((c) => c.wrong).length, 'high', 'wrong convictions']
+];
+const lawBad = (T) => ST.lawLines(ST.lawCheck(T, { sim: ST.SIM }));
+// The first function of ours in a stack ("in casework"), for the one-line message.
+const where = (err) => { const m = /at (?:Object\.)?([\w$.]+) \([^)]*src[\\/](\w+\.js):(\d+)/.exec((err && err.stack) || ''); return m ? ' in ' + m[1].replace(/^ST\./, '') + ' (' + m[2] + ':' + m[3] + ')' : ''; };
+const rel = (f) => path.relative(ROOT, f);
+
+// One town: founded, judged, played. Returns { seed, kinds, m, fail }.
+function playTown(seed, years, catchDir, onFound) {
+  const row = { seed: seed, kinds: {}, m: {}, fail: null };
+  let good = null, goodDay = null, d0 = null;
+  const caught = (day, err, law) => {
+    const f = { day: day, date: day != null ? ST.dateStr(day) : 'its founding', error: err ? err.message : null, at: err ? where(err) : '', stack: err ? String(err.stack || '').split('\n').slice(0, 8).join('\n') : null, law: law || null, file: null };
+    if (catchDir) {
+      fs.mkdirSync(catchDir, { recursive: true });
+      const file = path.join(catchDir, seed + '-' + (day != null ? day : 'found') + '.json.gz');
+      fs.writeFileSync(file, zlib.gzipSync(JSON.stringify({ seed: seed, start: F.START, day: day, copyDay: goodDay, error: f.error, stack: f.stack, law: f.law, town: good })));
+      f.file = rel(file);
+    }
+    row.fail = f;
+  };
+  try {
+    found(seed); const T = ST.T; d0 = T.day; if (onFound) onFound(T);
+    if (catchDir) { good = ST.pack(); goodDay = T.day; }
+    let bad = lawBad(T); if (bad.length) { caught(T.day, null, bad.slice(0, 3)); return row; }
+    for (let i = 1; i <= years * 365; i++) {
+      ST.stepDay();
+      if (i % 365 === 0) { bad = lawBad(T); if (bad.length) { caught(T.day, null, bad.slice(0, 3)); return row; } }
+      // The last day of a month: the town so far is good, and this copy is kept until the next month's.
+      if (catchDir && ST.ymd(T.day + 1).d === 1) { good = ST.pack(); goodDay = T.day; }
+    }
+    bad = ST.audit(T, { laws: false }); if (bad.length) { caught(T.day, null, bad.slice(0, 3).map((m) => 'the self-check: ' + m)); return row; }
+    T.E.forEach((e) => { if (e.d > d0) row.kinds[e.k] = (row.kinds[e.k] || 0) + 1; });
+    MEASURES.forEach((x) => { row.m[x[0]] = x[2](T); });
+  } catch (e) { caught(ST.T && d0 != null ? ST.T.day : null, e, null); }
+  return row;
+}
+const failLine = (r) => 'Town ' + r.seed + ' broke on ' + r.fail.date + ': ' + (r.fail.error ? r.fail.error + r.fail.at : r.fail.law.join('; ')) + '.' + (r.fail.file ? ' Replay with ' + r.fail.file : '');
+
+// The numbers over all towns: kinds, rare kinds, kinds that swing, the worst town for each measure. Advice only, except
+// that a failure fails the run and (over a whole run of 40 towns or more) a kind of MANYKINDS that never happened.
+function summarize(rows, whole) {
+  let bad = 0; const out = (m) => console.log(m);
+  rows.filter((r) => r.fail).forEach((r) => { bad++; out('FAIL ' + failLine(r)); });
+  const ok = rows.filter((r) => !r.fail), n = ok.length, tot = {}, towns = {};
+  ok.forEach((r) => Object.keys(r.kinds).forEach((k) => { tot[k] = (tot[k] || 0) + r.kinds[k]; towns[k] = (towns[k] || 0) + 1; }));
+  out(rows.length + ' towns founded and played; ' + (rows.length - n ? (rows.length - n) + ' broke.' : 'none broke.'));
+  if (!n) return bad;
+  out('Every kind over ' + n + ' towns: ' + Object.keys(tot).sort((a, b) => tot[b] - tot[a]).map((k) => k + ' ' + tot[k]).join(', '));
+  const few = Math.max(2, Math.round(n / 100)), rare = Object.keys(tot).filter((k) => towns[k] < few).sort();
+  if (rare.length) out('Kinds in fewer than ' + few + ' towns (advice): ' + rare.map((k) => k + ' (' + towns[k] + ')').join(', '));
+  const pc = (a, q) => a[Math.min(a.length - 1, Math.floor(q * (a.length - 1) + 0.5))];
+  const swing = Object.keys(tot).filter((k) => towns[k] >= few).map((k) => { const a = ok.map((r) => r.kinds[k] || 0).sort((x, y) => x - y), lo = pc(a, 0.1), hi = pc(a, 0.9); return [k, lo, hi]; }).filter((x) => x[2] >= 4 && x[2] > 4 * Math.max(x[1], 0.5));
+  if (swing.length) out('Kinds whose count per town swings more than 4 times between the 10th and 90th percentile (advice): ' + swing.map((x) => x[0] + ' ' + x[1] + '-' + x[2]).join(', '));
+  MEASURES.forEach((x) => { const w = ok.reduce((b, r) => (b == null || (x[3] === 'low' ? r.m[x[0]] < b.m[x[0]] : r.m[x[0]] > b.m[x[0]]) ? r : b), null); out('The ' + x[1] + ': seed ' + w.seed + ', ' + w.m[x[0]].toLocaleString('en-US') + ' ' + x[4]); });
+  if (whole && rows.length >= 40) R.MANYKINDS.forEach((k) => { if (!towns[k]) { bad++; out('FAIL the kind ' + k + ' never happened in ' + n + ' towns'); } });
+  return bad;
+}
+
+// A caught copy played day by day to its failure. Returns { threw, err, day, laws }.
+function replay(file, quiet) {
+  const c = JSON.parse(zlib.gunzipSync(fs.readFileSync(file)).toString()), say = (m) => { if (!quiet) console.log(m); };
+  say('Town ' + c.seed + (c.day != null ? ', caught on ' + ST.dateStr(c.day) : '') + ': ' + (c.error || (c.law || []).join('; ')));
+  try {
+    if (c.town) { ST.unpack(c.town); say('Opened the copy from ' + ST.dateStr(c.copyDay) + '; playing day by day.'); }
+    else { say('No copy (it broke while its past was written): founding it again.'); found(c.seed); }
+    while (c.day != null && ST.T.day < c.day) ST.stepDay();
+  } catch (e) { say('Replay: it broke on ' + ST.dateStr(ST.T.day) + ': ' + e.message + '\n' + String(e.stack || '').split('\n').slice(0, 10).join('\n')); return { threw: true, err: e, day: ST.T.day }; }
+  const laws = lawBad(ST.T).concat(ST.audit(ST.T, { laws: false }).map((m) => 'the self-check: ' + m));
+  say(laws.length ? 'Replay: on ' + ST.dateStr(ST.T.day) + ':\n  ' + laws.join('\n  ') : 'Replay reached ' + ST.dateStr(ST.T.day) + ' and nothing broke this time.');
+  return { threw: false, day: ST.T.day, laws: laws };
+}
+
+function selfTest() {
+  let bad = 0; const no = (m) => { bad++; console.log('FAIL many.js --self-test: ' + m); };
+  const all = []; for (let i = 0; i < 8; i++) all.push(...shardSeeds(500, i, 8));
+  const s = all.slice().sort((a, b) => a - b);
+  if (s.length !== 500 || s.some((x, i) => x !== 1000 + i)) no('the 8 shards of 500 towns do not take every seed once');
+  const dir = path.join(CAUGHT, 'self-test'); fs.rmSync(dir, { recursive: true, force: true });
+  let throwAt = null;
+  try {
+    const r = playTown(1000, 1, dir, (T) => { throwAt = ST.TEST.throwAt = T.day + 75; });
+    if (!r.fail || !/planted fault/.test(r.fail.error || '')) no('a town made to throw on ' + ST.dateStr(throwAt) + ' was not caught');
+    else if (r.fail.day !== throwAt || !r.fail.file) no('the throw was caught on the wrong day or without a copy');
+    else {
+      const file = path.join(ROOT, r.fail.file), c = JSON.parse(zlib.gunzipSync(fs.readFileSync(file)).toString());
+      if (!c.town || !(c.copyDay < throwAt && throwAt - c.copyDay <= 31 && ST.ymd(c.copyDay + 1).d === 1)) no('the kept copy is not from the end of the month before the throw');
+      const p = replay(file, true);
+      if (!p.threw || p.day !== throwAt || !/planted fault/.test(p.err.message)) no('--replay did not reach the throw');
+      if (!bad) console.log('many.js --self-test: ' + failLine(r).replace(/ Replay with .*/, '') + ' Caught with the copy from ' + ST.dateStr(c.copyDay) + '; the replay reached the throw. The 8 shards take each of 500 seeds once.');
+    }
+  } finally { delete ST.TEST.throwAt; fs.rmSync(dir, { recursive: true, force: true }); }
+  return bad;
+}
+
+if (BIG) {
+  let bad = 0;
+  if (ARGV.includes('--self-test')) bad = selfTest();
+  else if (ARGV.includes('--replay')) { const p = replay(path.resolve(opt('--replay'))); bad = p.threw || p.laws.length ? 0 : 1; }
+  else if (ARGV.includes('--merge')) {
+    const files = ARGV.slice(ARGV.indexOf('--merge') + 1).filter((a) => a[0] !== '-'), rows = [];
+    files.forEach((f) => { rows.push(...JSON.parse(fs.readFileSync(f, 'utf8')).rows); });
+    bad = summarize(rows, true);
+  } else {
+    const towns = +opt('--towns', 500), years = +opt('--years', 5), sh = /^(\d+)\/(\d+)$/.exec(opt('--shard', '') || '');
+    const seeds = sh ? shardSeeds(towns, +sh[1], +sh[2]) : shardSeeds(towns, 0, 1), dir = ARGV.includes('--catch') ? CAUGHT : null, rows = [], t0 = Date.now();
+    console.log((sh ? 'Shard ' + sh[1] + ' of ' + sh[2] + ': ' : '') + seeds.length + ' towns, ' + years + ' years each' + (dir ? ', broken ones kept in tests/caught/' : '') + '.');
+    seeds.forEach((seed, i) => { const r = playTown(seed, years, dir); rows.push(r); if (r.fail) console.log(failLine(r)); if ((i + 1) % 10 === 0) console.log('  ' + (i + 1) + ' towns, ' + Math.round((Date.now() - t0) / 1000) + ' s'); });
+    bad = summarize(rows, !sh);
+    if (sh) { const nd = path.join(ROOT, 'night'); fs.mkdirSync(nd, { recursive: true }); fs.writeFileSync(path.join(nd, 'many-' + sh[1] + '.json'), JSON.stringify({ shard: +sh[1], of: +sh[2], towns: towns, years: years, sim: ST.SIM, rows: rows })); console.log('Wrote night/many-' + sh[1] + '.json'); }
+  }
+  if (bad) { console.log(bad + ' problems'); process.exitCode = 1; }
+  return;
+}
+
+// ---------- the default run (build.yml) ----------
 for (let seed = 1000; seed < 1000 + n; seed++) {
   try { found(seed); laws(ST.T, seed, 'at the end of its past'); for (let i = 0; i < 730; i++) ST.stepDay(); ST.T.E.forEach((e) => { if (!oldK[e.k]) counts[e.k] = (counts[e.k] || 0) + 1; }); laws(ST.T, seed); sense(ST.T).slice(0, 3).forEach((m) => fail('town ' + seed + ': ' + m)); }
   catch (e) { fail('town ' + seed + ' broke on ' + ST.dateStr(ST.T.day) + ': ' + e.message); }
