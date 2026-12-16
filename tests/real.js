@@ -301,6 +301,23 @@ if (prev && !FAST) {
     if (/sort\(\s*\(\)\s*=>/.test(src)) fail(f + ' sorts with a random comparator');
     if (/Date\.now\(|new Date\(\)/.test(src)) fail(f + ' reads the real clock');
   });
+  // S0.7-A (Y76): money moves only through ST.mv / ST.mvSet (sim5.js): no sim file writes h.sav, a business's cash or the
+  // town budget by itself (any alias too: `B.cash` with B = T.bud). The only exceptions are the money functions' own bodies
+  // and a write that moves no money, marked `// mv-ok: why` and listed here.
+  const MVOK = ['sim3.js: t2.sav += Math.round(amt / hs.length)']; let mvok = 0;
+  fs.readdirSync(path.join(__dirname, '../src')).filter((f) => /^sim\d+\.js$/.test(f)).forEach((f) => {
+    let src = fs.readFileSync(path.join(__dirname, '../src', f), 'utf8');
+    if (f === 'sim5.js') { const i = src.indexOf('// ---------- every dollar'), j = src.indexOf('ST.mvHeld = '); src = src.slice(0, i) + src.slice(j); }
+    src.split('\n').forEach((ln, n) => {
+      const code = ln.replace(/\/\/.*$/, ''); if (!/\.(sav|cash)\s*([-+]?=)[^=]/.test(code) || /ST\.cash = \(/.test(code)) return;
+      if (/\/\/ mv-ok: \S/.test(ln) && MVOK.some((m) => m.indexOf(f + ': ') === 0 && ln.indexOf(m.slice(f.length + 2)) >= 0)) { mvok++; return; }
+      fail(f + ':' + (n + 1) + ' writes money outside ST.mv: ' + ln.trim().slice(0, 100));
+    });
+  });
+  if (mvok !== MVOK.length) fail('the money writes allowed without ST.mv (' + MVOK.length + ' listed) were found ' + mvok + ' times');
+  // And one year of seed 7 balances to the dollar with the ledger on (tests/ledger.js).
+  { ST.unpack(towns[7].packLight); const led = require('./ledger.js').start(ST); let r = null; for (let i = 0; i < 365; i++) { ST.stepDay(); r = led.step() || r; } const last = led.close(); led.off();
+    [r, last].forEach((x) => { if (x && !x.ok) x.lines.slice(0, 6).forEach((m) => fail('money: ' + m)); }); }
   // S0.5: the tester's tools stay outside: tools.js is in no node list, and no sim or view file names them.
   ['check', 'many', 'run', 'screens'].forEach((t) => { const f = path.join(__dirname, t + '.js'); if (fs.existsSync(f) && /['"]tools['"]|tools\.js/.test(fs.readFileSync(f, 'utf8').replace(/\/\/.*$/gm, ''))) fail('tests/' + t + '.js loads tools.js'); });
   { const fl = fs.readFileSync(path.join(__dirname, '../src/first.js'), 'utf8'); if (/tools\.js/.test(fl)) fail('first.js loads tools.js'); }

@@ -1,6 +1,7 @@
-// Founds a town and runs its 60 years of history, then prints what came of it. Run: node tests/run.js [seed]
+// Founds a town and runs its 60 years of history, then prints what came of it. Run: node tests/run.js [seed] [--ledger]
+// --ledger (S0.7-A): also plays a copy one more year with the ledger on (tests/ledger.js) and prints the money in and out.
 ['data', 'sim1', 'sim2', 'sim3', 'sim4', 'sim5', 'view', 'view2', 'laws'].forEach((f) => require('../src/' + f + '.js'));
-const ST = global.ST, seed = +(process.argv[2] || 7);
+const ST = global.ST, ARGS = process.argv.slice(2), seed = +(ARGS.filter((a) => a[0] !== '-')[0] || 7);
 const start0 = ST.realDay(2026, 11, 13);
 const t0 = Date.now();
 const T = ST.newTown(seed, start0), start = T.start;
@@ -39,5 +40,15 @@ console.log('hobby people', live.filter((p) => p.hb && Object.keys(p.hb).length)
   Object.keys(T).forEach((k) => { if (k !== 'P' && k !== 'ei' && Array.isArray(T[k])) add('T.' + k, T[k]); });
   T.P.forEach((p) => Object.keys(p).forEach((k) => { if (p[k] && typeof p[k] === 'object') add('T.P[].' + k, p[k]); }));
   console.log('Biggest lists: ' + Object.keys(kbs).sort((a, b) => kbs[b] - kbs[a]).slice(0, 3).map((k) => k + ' ' + Math.round(kbs[k] / 1024) + ' KB').join(', '));
+}
+// Money in and out of town last year (S0.7-A): a copy plays one year with the ledger on; the real town is left as it was.
+if (ARGS.indexOf('--ledger') >= 0) {
+  const LED = require('./ledger.js'), keepT = ST.T, keepC = ST.C;
+  try {
+    const C = ST.unpack(ST.pack()); while (ST.year(C.day + 1) === ST.year(C.day)) ST.stepDay();
+    const led = LED.start(ST, { replay: false }), first = C.day; while (C.day < first + 365 && !(ST.year(C.day + 1) !== ST.year(C.day) && C.day > first)) ST.stepDay();
+    const r = led.close(); led.off();
+    console.log('Money in and out of town last year (' + r.year + '): in ' + LED.dollars(ST, r.sumIn) + ', out ' + LED.dollars(ST, r.sumOut) + '; ' + LED.totals(ST, { in: r.totals.in, out: r.totals.out, mv: r.totals.mv }, 5) + '. ' + (r.ok ? 'Every dollar accounted for.' : r.lines.join(' | ')) + ' Richest tenth hold ' + Math.round(r.spread.top10 * 100) + '%, Gini ' + r.spread.gini.toFixed(2) + '.');
+  } finally { ST.T = keepT; ST.C = keepC; }
 }
 module.exports = { ST, T, start };

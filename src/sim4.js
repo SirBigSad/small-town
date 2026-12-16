@@ -320,11 +320,11 @@
     const ks = p.kids.map(P).filter((k) => !k.d), main = P(w.m); if (!main || main.d) return false;
     const pl = !guest && h.pl >= 0 ? T.L[h.pl] : null, owned = !guest && h.own && pl && pl.k === 'home', cut = w.c.map(P).filter((k) => k && !k.d);
     const rest = ks.filter((k) => k !== main && cut.indexOf(k) < 0 && here(k) && HH(k));
-    if (!guest && h.sav > 0) { const mh = here(main) ? HH(main) : null; if (mh) mh.sav += Math.round(h.sav * (rest.length ? 0.6 : 1)); rest.forEach((k) => { HH(k).sav += Math.round(h.sav * 0.4 / rest.length); }); }
+    if (!guest && h.sav > 0) { const mh = here(main) ? HH(main) : null; if (mh) ST.mv('in', null, 'h', mh, Math.round(h.sav * (rest.length ? 0.6 : 1)), 'estate'); rest.forEach((k) => { ST.mv('in', null, 'h', HH(k), Math.round(h.sav * 0.4 / rest.length), 'estate'); }); } // h's own savings leave with it below (S1.2 back-edit: move them from h)
     const things = guest ? (h.hl || []).filter((t) => t.of === p.id) : (h.hl || []).slice(); let moved = false, sold = false;
     if (guest && !things.length) return false; // nothing here was theirs to leave
-    if (guest) h.hl = h.hl.filter((t) => things.indexOf(t) < 0); else ST.dissolve(h);
-    if (owned && here(main) && HH(main)) { const mh = HH(main); if (!mh.own && age(main) >= 20) { ST.settle(mh, pl); mh.own = 1; pl.own = mh.i; moved = true; } else mh.sav += Math.round(X.value(pl) * 0.5); }
+    if (guest) h.hl = h.hl.filter((t) => things.indexOf(t) < 0); else ST.dissolve(h, 'estate');
+    if (owned && here(main) && HH(main)) { const mh = HH(main); if (!mh.own && age(main) >= 20) { ST.settle(mh, pl); mh.own = 1; pl.own = mh.i; moved = true; } else ST.mv('in', null, 'h', mh, Math.round(X.value(pl) * 0.5), 'housesale'); }
     else if (owned) sold = true; // the heir lives away and sells it; it stands empty until someone buys it
     if (things.length) { const keep = here(main) && HH(main) ? HH(main) : guest ? h : null; if (keep) keep.hl = (keep.hl || []).concat(things.map((t) => ({ n: t.n, by: t.by, d: t.d, from: p.id }))); }
     if (ks.length > 1 || cut.length) {
@@ -413,7 +413,7 @@
     const wk = h.m.map(P).find((x) => x.st === 'jobless' && x.why.jobless != null) || null;
     const ask = momc([p.id, q.id], '{0} sat at {1f}’s kitchen table and asked for a loan. It took ' + him(p) + ' an hour to get to it.', 'money', [h.why.broke, wk ? wk.why.jobless : -1], { h: 19 });
     if (q.t[TR.kind] + ST.aff(q, p) / 2 + rnd() * 40 > 70 && qh.sav > 4000) {
-      const amt = 1000 + ri(4) * 500; qh.sav -= amt; h.sav += amt;
+      const amt = 1000 + ri(4) * 500; ST.mv('h', qh, 'h', h, amt, 'loan');
       const e = ev('loan', [q.id, p.id], { m: 2, x: { amt: amt, s: 1 }, c: [ask, h.why.broke] });
       T.D.push({ i: T.D.length, a: q.id, b: p.id, bh: h.i, amt: amt, d: C.day, ev: e, paid: 0, bad: 0 });
       X.promise('pay', p, q, e, C.day + 1100, { amt: amt }); ST.bump(p, q, 8, 6);
@@ -499,7 +499,7 @@
       } else x.home = 1;
       return;
     }
-    kh.sav += val; x.sold = 1; delete pl.sale; pl.sold = C.day;
+    ST.mv('in', null, 'h', kh, val, 'housesale'); x.sold = 1; delete pl.sale; pl.sold = C.day;
     if (ks.length >= 2) x.ev = ev('homeplace', [who.id].concat(ks.slice(0, 4).map((k) => k.id)), { m: 1, p: pl.i, c: causes, x: { k: 'sold', amt: val * 2 } });
   };
   // A house the family is still arguing over: in time one of them buys the others out, or it is sold and the money split.
@@ -514,11 +514,11 @@
       delete l.hold;
       if (buyer) {
         const bh = HH(buyer), others = ks.filter((k) => k !== buyer), share = others.length ? Math.round(val * 0.5 / others.length) : 0;
-        others.forEach((k) => { HH(k).sav += share; bh.sav -= share; ST.bump(k, buyer, 4, 2); });
+        others.forEach((k) => { ST.mv('in', null, 'h', HH(k), share, 'buyout'); ST.mv('h', bh, 'out', null, share, 'buyout'); ST.bump(k, buyer, 4, 2); }); // two moves, in this order: the buyer may share a home with one of them
         ST.settle(bh, l); bh.own = 1; l.own = bh.i;
         ev('homeplace', [hd.o, buyer.id].concat(others.slice(0, 3).map((k) => k.id)), { m: 2, p: l.i, c: [hd.ev], x: { k: 'bought', yrs: Math.max(1, Math.round(mo / 12)) }, f: 1 });
       } else {
-        if (ks.length) ks.forEach((k) => { HH(k).sav += Math.round(val / ks.length); });
+        if (ks.length) ks.forEach((k) => { ST.mv('in', null, 'h', HH(k), Math.round(val / ks.length), 'housesale'); });
         delete l.sale; l.sold = C.day;
         ev('homeplace', [hd.o].concat(ks.slice(0, 4).map((k) => k.id)), { m: 2, p: l.i, c: [hd.ev], x: { k: 'sold', amt: val * 2, yrs: Math.max(1, Math.round(mo / 12)) } });
       }
@@ -589,7 +589,7 @@
     if (n[4] < 45 && p.job && a >= 57 && chw(0.008)) retireEarly(p, '{0}’s health isn’t what it was. The doctor said to slow down.');
     // Broke, or money going out faster than it comes in with little put by: something that mattered goes to a dealer from Milford.
     if (h && h.hl && h.hl.length && h.m[0] === p.id && (n[1] < 30 || h.why.broke != null || tight(h)) && chw(0.006)) {
-      const t = h.hl.shift(), amt = 300 + ri(8) * 100; h.sav += amt;
+      const t = h.hl.shift(), amt = 300 + ri(8) * 100; ST.mv('in', null, 'h', h, amt, 'heirloom');
       const e = ev('moment', [p.id], { m: 1, h: 15, x: { t: '{0} sold ' + t.n + ' to a dealer from Milford.', c: 'money' }, c: [h.why.broke].concat(h.m.map((id) => why(P(id), 'jobless')), h.m.map((id) => why(P(id), 'drinking'))) });
       p.kids.map(P).forEach((k) => { if (here(k) && k.t[TR.trad] > 50) { ST.bump1(k, p, -6, -3); ST.mem(k, e, -1); } });
     }
@@ -598,12 +598,12 @@
   // ---------- households, each month ----------
   function truck(h, ad) {
     const T = ST.T, C = ST.C, t = h.truck, g = find('garage');
-    if (!t) { if (h.sav > 5000 && ch(0.2)) { h.sav -= 3000; h.truck = { mk: pick(D.TRUCKS), y: C.y - 3 - ri(8), c: 60 + ri(30) }; } return; }
+    if (!t) { if (h.sav > 5000 && ch(0.2)) { ST.mv('h', h, 'out', null, 3000, 'truck'); h.truck = { mk: pick(D.TRUCKS), y: C.y - 3 - ri(8), c: 60 + ri(30) }; } return; }
     t.c -= 0.5 + rnd();
-    if (rnd() < (100 - t.c) / 1100) { const cost = 250 + ri(8) * 100; h.sav -= cost; if (g) g.biz.cash += cost * 0.7; else T.leak += cost; t.c += 8; if (ad && ch(0.4)) mom([ad.id], '{0}’s ’' + String(t.y).slice(2) + ' ' + t.mk + ' broke down on the county road.', 'money'); }
-    if ((t.c < 12 || C.y - t.y > 19) && h.sav > 7000) { h.sav -= 5000 + ri(5) * 1000; h.truck = { mk: pick(D.TRUCKS), y: C.y - ri(4), c: 88 + ri(10) }; if (ad && ch(0.5)) mom([ad.id], '{0} pulled up in a new ' + h.truck.mk + '. People noticed.', 'town'); }
+    if (rnd() < (100 - t.c) / 1100) { const cost = 250 + ri(8) * 100; ST.mv('h', h, 'out', null, cost, 'truck'); if (g) ST.mv('in', null, 'b', g, cost * 0.7, 'truck'); else T.leak += cost; t.c += 8; if (ad && ch(0.4)) mom([ad.id], '{0}’s ’' + String(t.y).slice(2) + ' ' + t.mk + ' broke down on the county road.', 'money'); }
+    if ((t.c < 12 || C.y - t.y > 19) && h.sav > 7000) { ST.mv('h', h, 'out', null, 5000 + ri(5) * 1000, 'truck'); h.truck = { mk: pick(D.TRUCKS), y: C.y - ri(4), c: 88 + ri(10) }; if (ad && ch(0.5)) mom([ad.id], '{0} pulled up in a new ' + h.truck.mk + '. People noticed.', 'town'); }
     else if (h.sav < -6000 && ad && ch(0.06)) {
-      h.sav += 1200; h.truck = null;
+      ST.mv('in', null, 'h', h, 1200, 'soldtruck'); h.truck = null;
       const e = ev('soldtruck', [ad.id], { m: 2, c: [h.why.broke], x: { mk: t.mk }, f: -2 });
       h.m.map(P).forEach((p) => { if (p.st === 'commute') { p.st = 'jobless'; p.jl = C.day; p.why.jobless = e; } });
     }
@@ -612,10 +612,10 @@
     const T = ST.T, pl = T.L[h.pl]; if (!pl || (pl.k !== 'home' && pl.k !== 'farm')) return;
     if (pl.cd == null) pl.cd = 60 + ri(40);
     pl.cd = r1(pl.cd - (h.own ? 0.22 + rnd() * 0.2 : 0.12));
-    if (h.own && pl.k === 'home') { const tx = X.value(pl) * 0.0165 * T.bud.rate / 12; h.sav -= tx; T.bud.cash += tx; }
+    if (h.own && pl.k === 'home') { const tx = X.value(pl) * 0.0165 * T.bud.rate / 12; ST.mv('h', h, 't', null, tx, 'proptax'); }
     if (h.own && pl.cd < 55 && h.sav > 7000 && ch(0.08)) {
       const handy = h.m.some((id) => P(id).hb && P(id).hb.wood > 55), cost = Math.round((2500 + ri(4) * 500) * (handy ? 0.55 : 1)), hw = find('hardware');
-      h.sav -= cost; if (hw) hw.biz.cash += cost * 0.45; else T.leak += cost * 0.45; pl.cd = Math.min(100, pl.cd + 30);
+      ST.mv('h', h, 'out', null, cost, 'repairs'); if (hw) ST.mv('in', null, 'b', hw, cost * 0.45, 'repairs'); else T.leak += cost * 0.45; pl.cd = Math.min(100, pl.cd + 30);
       if (ad && ch(0.5)) mom([ad.id], pick(['{0} put a new roof on the house.', '{0} rebuilt the front porch' + (handy ? ' with ' + his(ad) + ' own two hands.' : '.'), '{0} had the house painted. It was time.']), 'money', { p: pl.i });
     } else if (pl.cd < 30 && ad && ad.fv && ch(0.05)) {
       const o = owedBy(ad, (x) => x.hh !== h.i && x.hb && (x.hb.wood > 40 || x.hb.engine > 40) && age(x) < 70);
@@ -628,7 +628,7 @@
     let best = null, bv = 40;
     for (const k in ad.r) { const q = P(+k); if (!here(q) || q.hh === h.i || age(q) < 21) continue; const qh = HH(q); if (!qh || qh.sav < 6000 || q.t[TR.kind] < 48) continue; const tr = q.r[ad.id] ? q.r[ad.id][1] : 0; if (tr < -20) continue; const v = ST.aff(q, ad) + tr / 2 + X.owes(q, ad) * 25 + (ST.kin(q, ad) ? 15 : 0); if (v > bv) { bv = v; best = q; } }
     if (!best) return;
-    const amt = 1500 + ri(4) * 500; HH(best).sav -= amt; h.sav += amt;
+    const amt = 1500 + ri(4) * 500; ST.mv('h', HH(best), 'h', h, amt, 'loan');
     // The lender owed the borrower a favor: called in, out loud, and now used up.
     const ci = ad.fv && ad.fv[best.id] ? X.callIn(ad, best, 'lent ' + him(ad), [h.why.broke], amt) : -1;
     const e = ev('loan', [best.id, ad.id], { m: 2, x: { amt: amt, s: 1 }, c: [ci, h.why.broke] });
@@ -643,7 +643,7 @@
       const a = P(d.a), b = P(d.b), w = T.W.find((x) => x.k === 'pay' && x.ev === d.ev);
       if (!here(a) || !here(b)) { d.bad = 1; if (w) X.resolve(w, false, -1, true); return; }
       const bh = HH(b), ah = HH(a);
-      if (bh && bh.sav > 3000) { bh.sav -= d.amt; if (ah) ah.sav += d.amt; d.paid = C.day; ev('repaid', [b.id, a.id], { m: 1, c: [d.ev], x: { amt: d.amt }, f: 2 }); ST.bump(a, b, 12, 15); if (w) X.resolve(w, true); }
+      if (bh && bh.sav > 3000) { if (ah) ST.mv('h', bh, 'h', ah, d.amt, 'repaid'); else ST.mv('h', bh, 'out', null, d.amt, 'repaid'); d.paid = C.day; ev('repaid', [b.id, a.id], { m: 1, c: [d.ev], x: { amt: d.amt }, f: 2 }); ST.bump(a, b, 12, 15); if (w) X.resolve(w, true); }
       else if (C.day - d.d > 1100) { d.bad = 1; const e = ev('unpaid', [a.id, b.id], { m: 2, c: [d.ev], x: { amt: d.amt }, f: -2 }); ST.bump(a, b, -28, -35); a.why['grudge' + b.id] = e; if (w) { w.st = 2; w.rd = C.day; w.bev = e; } }
     });
   }
@@ -744,8 +744,8 @@
     const ms = g.m.map(P).filter(here); if (!ch(0.25 + ms.length * 0.035 + Math.min(0.06, (g.pan || 0) * 0.006))) return false;
     const hero = pick(ms); hero.rep = clamp(hero.rep + 8, -100, 100);
     ev('saved', [hero.id, g.lead], { m: 2, c: [e], p: l.i, x: { n: ms.length }, f: 2 });
-    (l.k === 'home' ? l.hh.map((i) => ST.T.H[i]) : []).forEach((h) => { h.sav -= 1500; h.m.map(P).forEach((p) => { ms.forEach((m) => { if (m !== p) ST.bump1(p, m, 6, 6); }); }); });
-    if (l.biz && l.biz.cash != null) l.biz.cash -= 3000;
+    (l.k === 'home' ? l.hh.map((i) => ST.T.H[i]) : []).forEach((h) => { ST.mv('h', h, 'out', null, 1500, 'disaster'); h.m.map(P).forEach((p) => { ms.forEach((m) => { if (m !== p) ST.bump1(p, m, 6, 6); }); }); });
+    if (l.biz && l.biz.cash != null) ST.mv('b', l, 'out', null, 3000, 'disaster');
     return true;
   };
 
@@ -844,7 +844,7 @@
     if (!cause.some((x) => x != null && x > 0 && ST.T.ei[x])) { const E = ST.T.E; for (let i = E.length - 1; i >= 0; i--) if (E[i].p === old.i && E[i].m >= 2) { cause.push(E[i].i); break; } }
     // Nothing on record at the old shop: the good times are why (the last recovery), or the town itself.
     if (!cause.some((x) => x != null && x > 0 && ST.T.ei[x])) { const E = ST.T.E; let r = -1; for (let i = E.length - 1; i >= 0 && r < 0; i--) if (E[i].k === 'recovery') r = E[i].i; cause.push(r > 0 ? r : T.foundEv); }
-    const put = Math.round(Math.min(22000, h.sav * 0.6)); h.sav -= put;
+    const put = Math.round(Math.min(22000, h.sav * 0.6)); ST.mv('h', h, 'out', null, put, 'newshop');
     const was = lot.biz && lot.biz.closed ? lot.n || '' : '';
     ST.openBiz(lot, old.k, p, put); lot.biz.pr = 92;
     const e = ev('rivalopen', [p.id, oo.id], { m: 3, p: lot.i, c: cause, x: { k: old.k, old: old.n, was: was }, f: 2 });
@@ -865,7 +865,7 @@
       const ad = ST.adults(h), shut = lastAt('closed', l.i), yrs = Math.max(1, Math.round((C.day - l.biz.closed) / 365));
       const fit = ad.filter((p) => age(p) >= 22 && age(p) < 58 && !(p.job && p.job.role === 'owner') && !p.jail && (p.t[TR.amb] > 45 || l.was.some((n) => n.indexOf(p.ln) === 0)) && (!p.job || D.WAGE[p.job.role] < 2600 || p.st === 'jobless'));
       if (fit.length && h.sav > 6000 && T.econ.x > 0.97 && T.droughtY !== C.y && !T.econ.rec && ch(0.22)) {
-        const p = ranked(fit, (x) => x.t[TR.amb] + (x.st === 'jobless' ? 20 : 0), 15)[0], put = Math.round(Math.min(12000, h.sav * 0.5)); h.sav -= put;
+        const p = ranked(fit, (x) => x.t[TR.amb] + (x.st === 'jobless' ? 20 : 0), 15)[0], put = Math.round(Math.min(12000, h.sav * 0.5)); ST.mv('h', h, 'out', null, put, 'newshop');
         const was = l.n; ST.openBiz(l, 'farm', p, put); h.own = 1;
         ev('farmback', [p.id], { m: 3, p: l.i, c: [shut, why(p, 'jobless')], x: { yrs: yrs, was: was }, f: 2 });
         return;
@@ -875,7 +875,7 @@
         const buy = T.L.filter((x) => x.k === 'farm' && x !== l && x.biz && !x.biz.closed && shopOwner(x) && HH(shopOwner(x)) && HH(shopOwner(x)).sav > 16000);
         if (!buy.length) return;
         const b = buy[ri(buy.length)], bo = shopOwner(b), amt = 14000 + ri(9) * 1000, seller = ad[0] || P(h.m[0]);
-        HH(bo).sav -= amt; h.sav += amt; l.sold = b.i; b.biz.cap = Math.min(b.biz.cap + 1, 4);
+        ST.mv('h', HH(bo), 'h', h, amt, 'farmsold'); l.sold = b.i; b.biz.cap = Math.min(b.biz.cap + 1, 4);
         ev('farmsold', [seller.id, bo.id], { m: 2, p: l.i, c: [shut, h.why && h.why.broke, h.why && h.why.tight], x: { amt: amt, to: b.n, old: old ? 1 : 0, was: l.n }, f: 0 });
         ST.bump(seller, bo, 6, 8);
       }
@@ -883,9 +883,9 @@
   }
   function budget() {
     const T = ST.T, B = T.bud; let pub = 0, biz = 0;
-    T.L.forEach((l) => { if (!l.biz) return; if (l.biz.pub) pub += l.biz.staff.length; else if (!l.biz.closed) { biz++; if (l.k === 'mill') B.cash += l.biz.staff.length * 50 * B.rate; else { const t = 150 * B.rate; l.biz.cash -= t; B.cash += t; } } });
+    T.L.forEach((l) => { if (!l.biz) return; if (l.biz.pub) pub += l.biz.staff.length; else if (!l.biz.closed) { biz++; if (l.k === 'mill') ST.mv('in', null, 't', null, l.biz.staff.length * 50 * B.rate, 'milltax'); else { const t = 150 * B.rate; ST.mv('b', l, 't', null, t, 'shoptax'); } } });
     const out = pub * 3000 * 0.12 + 2100;
-    B.cash = clamp(B.cash - out, -200000, 400000);
+    ST.mvSet('t', null, clamp(B.cash - out, -200000, 400000), 'clamp', -out, 'townpay');
   }
   function budgetYear() {
     const T = ST.T, B = T.bud, C = ST.C, net = Math.round(B.cash - (B.last != null ? B.last : B.cash));
@@ -901,18 +901,18 @@
       const pl = k ? find(k) : null;
       if (k && cl.indexOf(k) >= 0) cl.splice(cl.lastIndexOf(k), 1);
       // (A second deputy voted in since then already filled the gap.)
-      if (pl && (k === 'school' || pl.biz.cap < full[k])) { pl.biz.cap++; B.cash -= 15000; }
+      if (pl && (k === 'school' || pl.biz.cap < full[k])) { pl.biz.cap++; ST.mv('t', null, 'out', null, 15000, 'rehire'); }
       B.cut--;
     }
     if (B.cash < -70000 && C.y > T.founded + 8 && (!B.cy || C.y - B.cy >= 3)) {
       // No money left: somebody on the town's payroll goes.
       const pl = ['police', 'hall', 'school', 'library'].map(find).filter((l) => l && l.biz.staff.length > 1 && l.biz.cap > 1)[0];
-      if (pl) { const s = pl.biz.staff.map(P).sort((x, y) => y.job.since - x.job.since)[0]; pl.biz.cap--; B.cut++; (B.cl = B.cl || []).push(pl.k); B.cy = ST.C.y; const e = ev('cuts', [s.id], { m: 3, p: pl.i, c: [T.eid - 1, T.council.last.taxup], x: { role: s.job.role }, f: -2 }); ST.lose(s, 'laidoff', [e]); B.cash += 30000; }
+      if (pl) { const s = pl.biz.staff.map(P).sort((x, y) => y.job.since - x.job.since)[0]; pl.biz.cap--; B.cut++; (B.cl = B.cl || []).push(pl.k); B.cy = ST.C.y; const e = ev('cuts', [s.id], { m: 3, p: pl.i, c: [T.eid - 1, T.council.last.taxup], x: { role: s.job.role }, f: -2 }); ST.lose(s, 'laidoff', [e]); ST.mv('in', null, 't', null, 30000, 'cuts'); }
     } else if (B.cash > 125000 && B.rate > 1 && !has('taxdown') && !T.flags.taxdown) ST.raise('taxdown', T.eid - 1);
-    else if (B.cash > 130000) { const sp = Math.round((B.cash - 100000) * 0.5 / 1000) * 1000; B.cash -= sp; if (sp >= 15000) ev('spent', [], { m: 1, x: { amt: sp, on: pick(['repaving Elm St', 'a new roof for the school', 'a new truck for the road crew', 'fixing the bridge on Church St', 'new books for the library', 'lights for the ball field']) } }); }
+    else if (B.cash > 130000) { const sp = Math.round((B.cash - 100000) * 0.5 / 1000) * 1000; ST.mv('t', null, 'out', null, sp, 'townspend'); if (sp >= 15000) ev('spent', [], { m: 1, x: { amt: sp, on: pick(['repaving Elm St', 'a new roof for the school', 'a new truck for the road crew', 'fixing the bridge on Church St', 'new books for the library', 'lights for the ball field']) } }); }
     else if (B.cash > 90000 && !has('taxdown') && !T.flags.taxdown && ch(0.5)) ST.raise(ch(0.5) ? 'taxdown' : pick(['park', 'pool', 'sidewalks'].filter((k) => !T.flags[k]).concat(['taxdown'])), T.eid - 1);
   }
-  X.enact = (is, e) => { const B = ST.T.bud; if (is.k === 'taxup') { B.rate = r1(Math.min(1.9, B.rate + 0.2)); ST.todo(ST.C.day + 900, 'unflag', { flag: 'taxup' }); } else if (is.k === 'taxdown') { B.rate = r1(Math.max(0.6, B.rate - 0.15)); ST.todo(ST.C.day + 1800, 'unflag', { flag: 'taxdown' }); } else if (is.k === 'park' || is.k === 'pool' || is.k === 'sidewalks' || is.k === 'levee' || is.k === 'merge') B.cash -= is.k === 'pool' ? 60000 : is.k === 'levee' ? 45000 : is.k === 'merge' ? 30000 : 20000; };
+  X.enact = (is, e) => { const B = ST.T.bud; if (is.k === 'taxup') { B.rate = r1(Math.min(1.9, B.rate + 0.2)); ST.todo(ST.C.day + 900, 'unflag', { flag: 'taxup' }); } else if (is.k === 'taxdown') { B.rate = r1(Math.max(0.6, B.rate - 0.15)); ST.todo(ST.C.day + 1800, 'unflag', { flag: 'taxdown' }); } else if (is.k === 'park' || is.k === 'pool' || is.k === 'sidewalks' || is.k === 'levee' || is.k === 'merge') ST.mv('t', null, 'out', null, is.k === 'pool' ? 60000 : is.k === 'levee' ? 45000 : is.k === 'merge' ? 30000 : 20000, 'project'); };
 
   // ---------- crime and justice ----------
   X.caseOpen = (k, evId, culprit, victim, pl) => { const T = ST.T; T.cases.push({ i: T.cases.length, k: k, ev: evId, d: ST.C.day, cu: culprit, v: victim, pl: pl, sus: [], pts: 0, st: 'open' }); T.crime = (T.crime || 0) + 1; return T.cases[T.cases.length - 1]; };
@@ -922,7 +922,7 @@
     const rich = T.H.filter((x) => !x.gone && x.sav > 14000 && x.i !== h.i && !x.m.some((id) => ST.kin(p, P(id))));
     if (!rich.length) return;
     const vh = pick(rich), v = ST.adults(vh)[0]; if (!v) return;
-    const amt = 800 + ri(23) * 100; vh.sav -= amt; h.sav += amt;
+    const amt = 800 + ri(23) * 100; ST.mv('h', vh, 'h', h, amt, 'burglary');
     const e = ev('burglary', [v.id], { m: 2, p: vh.pl, h: 2, x: { amt: amt, cu: p.id }, c: [why(h, 'broke')], f: -2 });
     p.why.theft = e; X.caseOpen('burglary', e, p.id, v.id, vh.pl);
     vh.m.map(P).forEach((x) => { x.t[TR.nerve] = clamp(x.t[TR.nerve] + 3, 2, 98); });
@@ -1060,7 +1060,7 @@
     const T = ST.T, r = (T.roads || []).find((x) => x.n === t.n); if (!r) return;
     T.L.forEach((l) => { if (l.st === t.n && l.z === 'new') l.z = 'res'; });
     const may = T.council.mayor >= 0 && here(P(T.council.mayor)) ? P(T.council.mayor) : null;
-    T.bud.cash -= 20000; r.o = ST.C.day;
+    ST.mv('t', null, 'out', null, 20000, 'newstreet'); r.o = ST.C.day;
     r.ev = ev('newstreet', may ? [may.id] : [], { m: 3, c: [t.ev], x: { n: t.n, lots: 12, rib: 1 }, f: 2 });
   };
   // When every house is taken and times are good, a builder from Milford puts up a house to sell: on a new street

@@ -8,13 +8,11 @@
 (function (ST) {
   'use strict';
   ST.NEWS = {
-    id: 'y2',
-    title: 'The laws of the town',
+    id: 'y3',
+    title: 'Every dollar counted',
     items: [
-      { t: 'The Town health check now checks 67 laws of the town: bodies, time, family, knowing, places, money, stories and how many live here. More laws start in later builds.', try: 'Run the Town health check and tap a group of laws.' },
-      { t: 'A broken law shows who it’s about, a tap away.', try: 'Tap Bodies on the Town health check: each law says Holds.' },
-      { t: 'If a town from an older build needed small repairs when it opened on this phone, the health check says how many.', try: 'If you have a town from an older build (a kept town or a town saved to a file), open it and run the health check: a line at the bottom says how many small repairs it needed, or nothing if none.' },
-      'Behind the scenes: a test now plays towns for 200 years to find what only breaks after a century.',
+      'Behind the scenes: every dollar in town is now counted in the checks, so money can’t appear from nowhere.',
+      { t: 'The Town health check now has 69 laws: two new Money laws about that, which the phone leaves to the checks on the computer.', try: 'Run the Town health check and tap Money: two laws say Checked on the computer.' },
       'Not yet tried on a phone.'
     ]
   };

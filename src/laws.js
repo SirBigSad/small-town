@@ -278,6 +278,22 @@
   law('m-loan-living', 'm', 'Nobody dead still owes on an open loan', 1, 'state', (T) => T.D.filter((d) => !d.paid && !d.bad && T.P[d.b] && T.P[d.b].d && T.day - T.P[d.b].d > 40).map((d) => ({ who: [d.b, d.a], what: nm(T.P[d.b]) + ' died in ' + yr(T.P[d.b].d) + ' still owing ' + nm(T.P[d.a]) })));
   law('m-gone-cash', 'm', 'A household that left or ended holds no money', 6, 'state', (T) => T.H.filter((h) => h.gone && h.sav).map((h) => ({ who: h.m.slice(0, 2), what: hhName(T, h) + ' is gone but still holds ' + money(h.sav, T) })));
   law('m-closed-cash', 'm', 'A closed shop holds no cash', 6, 'state', (T) => T.L.filter((l) => l.biz && !l.biz.pub && l.biz.closed && l.biz.cash).map((l) => ({ who: [], what: ST.plName(l) + ' is closed but still holds ' + money(l.biz.cash, T) })));
+  // S0.7-A (Y76): every dollar accounted for. Both need the ledger, which only a test on the computer keeps
+  // (ST.TEST.ledger, tests/ledger.js); without it they find nothing, and the Town health check says "Checked on the
+  // computer" (pc) instead of Holds. m-ledger: every holder's money is what it had when the ledger started plus every move
+  // on record. m-holder-gone: a household that ended while the ledger ran had what it still held written down as it went.
+  const ledgerOf = (T) => { const L = ST.TEST && ST.TEST.ledger; return L && L.T === T && L.s0 ? L : null; };
+  const holderName = (T, key) => { if (key === 't') return 'the town budget'; if (key[0] === 'h') return hhName(T, T.H[+key.slice(1)]); const l = T.L[+key.slice(1).split('.')[0]]; return l ? ST.plName(l) : 'a shop'; };
+  law('m-ledger', 'm', 'Every dollar is accounted for: money only moves, it never appears or vanishes', 1, 'state', (T) => {
+    const L = ledgerOf(T); if (!L || !ST.mvGaps) return [];
+    return ST.mvGaps(T, L).map((g) => ({ who: g.key[0] === 'h' && T.H[+g.key.slice(1)] ? T.H[+g.key.slice(1)].m.slice(0, 2) : [], what: money(Math.abs(g.gap), T) + (g.gap > 0 ? ' appeared from nowhere at ' : ' vanished from ') + holderName(T, g.key) }));
+  });
+  L[L.length - 1].pc = 1;
+  law('m-holder-gone', 'm', 'When a household ends, what it still had is written down as leaving with it', 1, 'state', (T) => {
+    const L = ledgerOf(T); if (!L) return [];
+    return T.H.filter((h) => h.gone && h.gone >= L.since && h.sav && !(L.ends && L.ends['h' + h.i] && L.ends['h' + h.i][1] === h.sav)).map((h) => ({ who: h.m.slice(0, 2), what: hhName(T, h) + ' ended in ' + yr(h.gone) + ' holding ' + money(h.sav, T) + ' and nothing says where it went' }));
+  });
+  L[L.length - 1].pc = 1;
   law('m-negative', 'm', 'No household is deep in debt with nothing on record', 1, 'state', (T) => T.H.filter((h) => !h.gone && h.m.length && h.sav < -9500 && !(h.why && h.why.broke != null) && !T.D.some((d) => d.bh === h.i && !d.paid && !d.bad)).map((h) => ({ who: h.m.slice(0, 2), what: 'the household of ' + nm(T.P[h.m[0]]) + ' is ' + money(-h.sav, T) + ' in debt with no loan or hard times on record' })));
   law('m-price', 'm', 'No price is zero or less', 1, 'state', (T) => {
     const out = []; T.L.forEach((l) => { if (l.biz && l.biz.pr != null && !(l.biz.pr > 0)) out.push({ who: [], what: ST.plName(l) + '’s prices are zero or less' }); });

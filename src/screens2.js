@@ -677,14 +677,15 @@
   // (action lawg, A.V.lawg) to see its laws; a broken law lists the people it is about, each a tap away, with what is
   // wrong (the name is not said twice: a line that starts with it drops it under the person's row). Laws that start in a
   // later build (from > ST.SIM) fold into "Not yet"; laws of this build that are newer than the version the town was
-  // founded in fold into "Not for this town". res is ST.lawCheck's answer.
+  // founded in fold into "Not for this town". A law the phone cannot judge (pc: the ledger's laws, S0.7-A) says "Checked on
+  // the computer" instead of Holds. res is ST.lawCheck's answer.
   const LAWIC = { b: ['heart', 'family'], t: ['clock', 'town'], f: ['family', 'family'], k: ['ear', 'gossip'], p: ['home', 'town'], m: ['chart', 'money'], s: ['scroll', 'trouble'], n: ['group', 'school'] };
   UI.lawsCard = (A, res) => {
     const LOOK = ST.LOOK, open = A.V.lawg, LW = ST.LAWS || [], byId = {}, all = res.ok.length + res.broken.length;
     res.broken.forEach((b) => { byId[b.id] = b; });
     const lawRow = (x) => {
       const b = byId[x.id];
-      let r = '<div class="erow"><span class="ebody"><span class="etext">' + esc(x.words) + ' ' + (b ? '<span class="tag bad">Broken' + (b.n > 1 ? ' · ' + b.n : '') + '</span>' : '<span class="tag ok">Holds</span>') + '</span></span></div>';
+      let r = '<div class="erow"><span class="ebody"><span class="etext">' + esc(x.words) + ' ' + (b ? '<span class="tag bad">Broken' + (b.n > 1 ? ' · ' + b.n : '') + '</span>' : x.pc && !(ST.TEST && ST.TEST.ledger) ? '<span class="tag">Checked on the computer</span>' : '<span class="tag ok">Holds</span>') + '</span></span></div>';
       if (b) {
         const seen = {}, said = {}, cap = (w) => w.charAt(0).toUpperCase() + w.slice(1);
         b.what.forEach((w, i) => {

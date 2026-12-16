@@ -7,7 +7,9 @@
 // Founds each seed through tests/found.js on many.js's start day, plays day by day (ST.coarse = false) and every 5 years
 // writes a line to tests/long-out/seed-N.tsv (gitignored). Every 5 years: the list walk against tests/lists.json, the laws
 // (src/laws.js) and ST.audit. Every 25 years: saved and reopened goes like left running for 30 days, and the main screens
-// drawn by tests/drawall.js. Stops at the first sign of trouble with the year and the cause (exit 1). Never in build.yml:
+// drawn by tests/drawall.js. Every year (S0.7-A, Y76): the ledger (tests/ledger.js) balances to the dollar, its totals per
+// why go to tests/long-out/money-N.tsv, and savings, shop cash and the budget are neither flat 30 years nor run away, and
+// no shop's prices stand still 30 years. Stops at the first sign of trouble with the year and the cause (exit 1). Never in build.yml:
 // run on purpose and by the night shift. Tests only: nothing here is in the app, and it never changes a town's dice.
 const fs = require('fs'), path = require('path'), zlib = require('zlib');
 const args = process.argv.slice(2), has = (a) => args.includes(a), arg = (a, d) => { const i = args.indexOf(a); return i >= 0 && args[i + 1] != null ? args[i + 1] : d; };
@@ -127,7 +129,7 @@ module.exports = { walkLists, judgeLists, repeats, yearTables, fit };
 if (require.main !== module) return;
 
 // ---------- the run ----------
-const DA = require('./drawall.js'), ST = DA.load(), F = require('./found.js'), calibrate = require('./calib.js');
+const DA = require('./drawall.js'), ST = DA.load(), F = require('./found.js'), calibrate = require('./calib.js'), LED = require('./ledger.js');
 const rules = JSON.parse(fs.readFileSync(LISTS, 'utf8')).lists;
 const cpu = () => { const u = process.cpuUsage(); return (u.user + u.system) / 1000; };
 const median = (a) => a.slice().sort((x, y) => x - y)[a.length >> 1];
@@ -157,6 +159,28 @@ function run(seed) {
   const names = (o) => { const m = /^T\.P\[(\d+)\]$/.exec(o); if (!m) return o; const p = T.P[+m[1]]; return p ? ST.full(p) + (p.d ? ', dead since ' + ST.year(p.d) : p.aw ? ', moved away' : '') : o; };
   const kindsHere = () => { const o = {}; T.L.forEach((l) => { const store = l.biz && !l.biz.pub && l.k !== 'mill'; if (!(store || l.k === 'church' || l.k === 'school')) return; if (l.biz && l.biz.closed) return; (o[l.k] = o[l.k] || []).push(l.i); }); return o; };
   let had = kindsHere(); const gone = {};
+  // The ledger (S0.7-A): on from the arrival day; each year's result is judged after the played year it ends in.
+  const mfile = path.join(OUT, 'money-' + seed + '.tsv'); fs.writeFileSync(mfile, 'year\tok\tin\tout\theld\tmedian\tshops\tbudget\tpeople\ttop10\tgini\tin by why\tout by why\n');
+  let led = LED.start(ST, { top: 8 }); const money = [], priceYears = {};
+  const takeYear = (y, r) => {
+    if (!r.ok) if (!stopAll(y, r.lines.map((m) => 'money: ' + m))) return false;
+    const sp = r.spread, why = (o) => Object.keys(o).filter((k) => Math.abs(o[k]) >= 1).sort((a, c) => o[c] - o[a]).map((k) => k + ' ' + Math.round(o[k])).join(', ');
+    money.push({ y: r.year, median: sp.median, shops: r.shops, budget: r.budget, people: r.people, top10: sp.top10 });
+    fs.appendFileSync(mfile, [r.year, r.ok ? 1 : 0, Math.round(r.sumIn), Math.round(r.sumOut), Math.round(r.held), Math.round(sp.median), Math.round(r.shops), Math.round(r.budget), r.people, Math.round(sp.top10 * 100), sp.gini.toFixed(3), why(r.totals.in), why(r.totals.out)].join('\t') + '\n');
+    return true;
+  };
+  const moneyCheck = (y) => {
+    const bad = [], m = money, last = m[m.length - 1]; if (!last) return bad;
+    // Flat: under 1% change in 30 years (sim dollars are 1990 dollars: real terms). Runaway: over 50 times year 5, per person.
+    [['median', 'household median savings'], ['shops', 'the shops\' cash'], ['budget', 'the town budget']].forEach(([k, w]) => {
+      if (m.length >= 31) { const win = m.slice(-31).map((x) => x[k]), lo = Math.min.apply(null, win), hi = Math.max.apply(null, win), mid = Math.max(1, Math.abs(win.reduce((a, x) => a + x, 0) / win.length)); if (hi - lo < 0.01 * mid) bad.push(w + ' has stood still for 30 years (' + Math.round(lo) + ' to ' + Math.round(hi) + ')'); }
+      const y5 = m[Math.min(4, m.length - 1)]; if (m.length > 5 && y5[k] > 0 && last[k] / last.people > 50 * y5[k] / y5.people) bad.push(w + ' ran away: ' + Math.round(last[k] / last.people) + ' a person, over 50 times its ' + Math.round(y5[k] / y5.people) + ' in year 5');
+    });
+    // A shop kind whose prices have not moved in 30 years.
+    T.L.forEach((l) => { if (!l.biz || l.biz.pub || l.biz.closed || l.biz.pr == null) return; const p = priceYears[l.k] = priceYears[l.k] || []; if (p.length && p[p.length - 1][0] === y) p[p.length - 1][1].push(l.biz.pr); else p.push([y, [l.biz.pr]]); });
+    Object.keys(priceYears).forEach((k) => { const p = priceYears[k].slice(-30); if (p.length === 30 && p[29][0] === y && p[0][0] === y - 29) { const a = p.map((x) => x[1].reduce((s, v) => s + v, 0) / x[1].length); if (Math.max.apply(null, a) - Math.min.apply(null, a) < 1e-9) bad.push('the ' + k + '\'s prices have not moved in 30 years'); } });
+    return bad;
+  };
   const kin = (a, b) => { const gp = (p) => { const s = {}; (p.pa || []).forEach((x) => { const q = T.P[x]; if (q) (q.pa || []).forEach((g) => { if (g >= 0) s[g] = 1; }); }); return s; }; const A = gp(a), B = gp(b); return Object.keys(A).some((g) => B[g]); };
   const line = (y) => {
     const live = T.live.map(ST.P), ages = live.map((p) => ST.age(p, T.day));
@@ -170,7 +194,10 @@ function run(seed) {
   };
   for (let y = 1; y <= YEARS; y++) {
     const yStart = T.day; c0 = cpu();
-    try { while (T.day < start + y * YR) ST.stepDay(); } catch (e) { if (!stop(y, 'threw: ' + e.message + ' ' + ((e.stack || '').split('\n')[1] || '').trim())) return false; }
+    const yrs = [];
+    try { while (T.day < start + y * YR) { ST.stepDay(); const r = led.step(); if (r) yrs.push(r); } } catch (e) { if (!stop(y, 'threw: ' + e.message + ' ' + ((e.stack || '').split('\n')[1] || '').trim())) return false; }
+    for (const r of yrs) if (!takeYear(y, r)) return false;
+    if (!stopAll(y, moneyCheck(y))) return false;
     // This year's births, deaths and weddings (events are pruned, so read the new ones by id).
     const c = { birth: 0, death: 0, wedding: 0 }; for (let i = T.E.length - 1; i >= 0 && T.E[i].i > lastE; i--) if (c[T.E[i].k] != null && T.E[i].d >= yStart) c[T.E[i].k]++;
     lastE = T.E.length ? T.E[T.E.length - 1].i : lastE;
@@ -200,6 +227,7 @@ function run(seed) {
     const lb = judgeLists(rules, samples, { names: names });
     lb.filter((m) => /^KNOWN /.test(m)).forEach((m) => { const k = m.replace(/\d+/g, '#').slice(0, 60); if (!knownSeen[k]) { knownSeen[k] = 1; console.log('  ' + m); } });
     if (!stopAll(y, lb.filter((m) => !/^KNOWN /.test(m)))) return false;
+    { const mm = money[money.length - 1]; if (mm) console.log('    money ' + mm.y + ': every dollar accounted for; median savings ' + Math.round(mm.median) + ', shops ' + Math.round(mm.shops) + ', budget ' + Math.round(mm.budget) + ' (1990 dollars); richest tenth ' + Math.round(mm.top10 * 100) + '%'); }
     const r = ST.lawCheck(T, { sim: ST.SIM }); if (!stopAll(y, ST.lawLines(r).map((m) => 'broken ' + m))) return false;
     const au = ST.audit(T, { laws: false }); if (!stopAll(y, au.slice(0, 5).map((m) => 'the audit: ' + m))) return false;
     if (ms.length >= 10) { const base = median(ms.slice(0, 5)), cur = median(ms.slice(-5)); if (cur > base * 2.5) { if (CI) console.log('WARN seed ' + seed + ' year ' + y + ': a day takes ' + (cur / base).toFixed(1) + ' times as long as in year 5'); else if (!stop(y, 'a day takes ' + (cur / base).toFixed(1) + ' times as long as in year 5')) return false; } }
@@ -211,9 +239,10 @@ function run(seed) {
     }
     if (y % 25) continue;
     // Every 25 years: saved and reopened goes like left running, and the screens of the town's year.
-    const str = ST.pack();
-    for (let i = 0; i < 30; i++) ST.stepDay(); const kept = ST.pack();
-    ST.unpack(str); for (let i = 0; i < 30; i++) ST.stepDay();
+    // The ledger plays those 30 days twice too: kept before, put back after the reopen, and only the second run counts.
+    const str = ST.pack(), lk = led.keep();
+    for (let i = 0; i < 30; i++) { ST.stepDay(); led.step(); } const kept = ST.pack();
+    ST.unpack(str); led.back(lk); for (let i = 0; i < 30; i++) { ST.stepDay(); const r = led.step(); if (r && !takeYear(y, r)) return false; }
     if (ST.pack() !== kept) if (!stop(y, 'saved and reopened, the town went differently from one left running')) return false;
     T = ST.T; // carry on from the reopened town: the same town
     const dr = DA.quick(ST, T); if (dr.bad.length) if (!stop(y, 'the screens: ' + dr.bad.slice(0, 4).join('; '))) return false;

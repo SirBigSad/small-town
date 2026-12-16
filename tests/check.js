@@ -1,7 +1,7 @@
 // Checks that a town stays consistent: founds one, runs its history, runs 15 more years day by day,
 // saves and reloads it, and looks for anything that doesn't add up. Run: node tests/check.js
 ['data', 'sim1', 'sim2', 'sim3', 'sim4', 'sim5', 'view', 'view2', 'audit', 'laws'].forEach((f) => require('../src/' + f + '.js'));
-const ST = global.ST, { found } = require('./found.js'); let fails = 0, seven = null;
+const ST = global.ST, { found } = require('./found.js'), LED = require('./ledger.js'); let fails = 0, seven = null;
 const fail = (m) => { fails++; if (fails < 25) console.log('FAIL', m); };
 // The check itself is in src/audit.js, so the Town health check on the phone runs the very same one. It ends with the
 // laws of the town (src/laws.js), judged by the version the town was founded in: tests/found.js marks it ST.SIM.
@@ -12,7 +12,11 @@ function audit(T, tag) { ST.audit(T).forEach((m) => fail(tag + ' ' + m)); }
   const str = ST.pack(), T2 = ST.unpack(str); if (seed === 7) seven = str;
   if (ST.pack() !== str) fail('save, load, save changed the town');
   const now = { day: T2.day, hour: 12 };
-  for (let i = 0; i < 365 * 15; i++) { ST.stepDay(); if (i % 200 === 0) { now.day = T2.day; const s = ST.snapshot(now); Object.keys(s.at).slice(0, 30).forEach((k, n) => { const ids = s.at[k]; if (ids.length > 1 && +k >= 0) { const t = ST.talk(ST.P(ids[0]), ST.P(ids[1]), now, n); t.lines.forEach((l) => { if (/undefined|NaN|null/.test(l.t)) fail('bad line: ' + l.t); }); } }); T2.live.slice(0, 40).forEach((id) => { const p = ST.P(id); const q = ST.quote(p) + ST.jobLine(p) + ST.nowLine(p, s.where[id] || { act: 'at home', pl: -1 }) + ST.moodOf(p).word; if (/undefined|NaN|null/.test(q)) fail('bad words for ' + ST.full(p) + ': ' + q); Object.keys(p.r).slice(0, 5).forEach((k) => ST.relLabel(p, ST.P(+k))); ST.knows(p).forEach((k) => { if (/undefined/.test(ST.rumorText(k.r, k.ver))) fail('bad rumor text'); }); }); ST.townMood(now); ST.records(); T2.live.slice(0, 25).forEach((id) => { const p = ST.P(id); const dz = ST.diary(p, T2.day, now).map((x) => x.t).join(' ') + ST.nameOf(p); if (/undefined|NaN|null/.test(dz)) fail('bad diary for ' + ST.full(p) + ': ' + dz); Object.keys(p.r).slice(0, 4).forEach((k) => { const st = ST.tieStory(p, ST.P(+k), now); if (/undefined|NaN/.test(JSON.stringify(st.lines))) fail('bad relationship story: ' + JSON.stringify(st.lines)); }); }); (T2.lore || []).forEach((l) => { if (!ST.loreLine(l)) fail('legend without words'); }); } }
+  // S0.7-A (Y76): the ledger is on for these 15 years: every year balances to the dollar, per holder and for the town.
+  const led = LED.start(ST); let years = 0, lastYr = null;
+  for (let i = 0; i < 365 * 15; i++) { ST.stepDay(); { const yr = led.step(); if (yr) { years++; lastYr = yr; if (!yr.ok) yr.lines.forEach((m) => fail('seed ' + seed + ' money: ' + m)); } } if (i % 200 === 0) { now.day = T2.day; const s = ST.snapshot(now); Object.keys(s.at).slice(0, 30).forEach((k, n) => { const ids = s.at[k]; if (ids.length > 1 && +k >= 0) { const t = ST.talk(ST.P(ids[0]), ST.P(ids[1]), now, n); t.lines.forEach((l) => { if (/undefined|NaN|null/.test(l.t)) fail('bad line: ' + l.t); }); } }); T2.live.slice(0, 40).forEach((id) => { const p = ST.P(id); const q = ST.quote(p) + ST.jobLine(p) + ST.nowLine(p, s.where[id] || { act: 'at home', pl: -1 }) + ST.moodOf(p).word; if (/undefined|NaN|null/.test(q)) fail('bad words for ' + ST.full(p) + ': ' + q); Object.keys(p.r).slice(0, 5).forEach((k) => ST.relLabel(p, ST.P(+k))); ST.knows(p).forEach((k) => { if (/undefined/.test(ST.rumorText(k.r, k.ver))) fail('bad rumor text'); }); }); ST.townMood(now); ST.records(); T2.live.slice(0, 25).forEach((id) => { const p = ST.P(id); const dz = ST.diary(p, T2.day, now).map((x) => x.t).join(' ') + ST.nameOf(p); if (/undefined|NaN|null/.test(dz)) fail('bad diary for ' + ST.full(p) + ': ' + dz); Object.keys(p.r).slice(0, 4).forEach((k) => { const st = ST.tieStory(p, ST.P(+k), now); if (/undefined|NaN/.test(JSON.stringify(st.lines))) fail('bad relationship story: ' + JSON.stringify(st.lines)); }); }); (T2.lore || []).forEach((l) => { if (!ST.loreLine(l)) fail('legend without words'); }); } }
+  { const yr = led.close(); years++; if (!yr.ok) yr.lines.forEach((m) => fail('seed ' + seed + ' money: ' + m)); led.off();
+    if (lastYr) console.log('seed', seed, 'money: ' + years + ' years each balance to the dollar. ' + lastYr.year + ': ' + LED.totals(ST, { in: lastYr.totals.in, out: lastYr.totals.out, mv: lastYr.totals.mv }, 5) + '. Richest tenth hold ' + Math.round(lastYr.spread.top10 * 100) + '%, Gini ' + lastYr.spread.gini.toFixed(2) + '; ' + lastYr.loop + ' (advice only).'); }
   audit(T2, 'seed ' + seed + ' after 15 more years:');
   console.log('seed', seed, 'ok so far. people here', T2.live.length, 'events', T2.E.length, 'save KB', Math.round(ST.pack().length / 1024));
 });
@@ -78,6 +82,13 @@ console.log('All checks passed.');
   if (r.broken.length) { ST.lawLines(r).forEach((m) => console.log('FAIL seed 7: ' + m)); process.exitCode = 1; }
   const ids = {}; ST.LAWS.forEach((x) => { if (ids[x.id] || !/^(state|events)$/.test(x.on) || !(x.from >= 1) || !x.words) { console.log('FAIL law ' + x.id + ' is written wrong (a repeated id, no on, from or words)'); process.exitCode = 1; } ids[x.id] = 1; });
   if (!bad.length) console.log('The laws: ' + ST.LAWS.length + ' laws, each catches its own fault; ' + r.ok.length + ' hold on seed 7, ' + r.skipped.length + ' are for a later version (' + later(ST.SIM).replace(/,/g, ', ') + ').');
+}
+// S0.7-A (Y76): the ledger catches money written outside ST.mv: $100 added to a household on a set day is named with its
+// household and that very day (tests/ledger.js). In its own node, as it loads its own code.
+{
+  const r = require('child_process').spawnSync(process.execPath, [require('path').join(__dirname, 'ledger.js')], { encoding: 'utf8' });
+  process.stdout.write((r.stdout || '').split('\n').filter((l) => !/^ {2}\d{4} balances/.test(l)).join('\n') + (r.stderr || ''));
+  if (r.status !== 0) { console.log('FAIL the ledger\'s self-test (node tests/ledger.js)'); process.exitCode = 1; }
 }
 // S0.6-B: the 200-year run's own checks (tests/long.js --self-test): a list growing one item a year and a 5-year timer are
 // caught on a made-up town, history and a constant are not; every year table says what happens after its last year;

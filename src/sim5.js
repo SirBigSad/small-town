@@ -58,6 +58,70 @@
   // Multipliers the forced tests in tests/real.js set for a moment. Always empty in the app: the simulation reads (ST.TEST.k || 1).
   ST.TEST = {};
 
+  // ---------- every dollar (S0.7-A, Y76) ----------
+  // Money moves only through these three (and later ST.pay, which calls ST.mv). Holders: 'h' a household's h.sav (pass the
+  // household), 'b' a business's l.biz.cash (pass the lot), 't' the town's T.bud.cash; 'in' and 'out' are money from and
+  // to outside the town (wages from Milford, the bank, the state, goods from away, families leaving with their savings).
+  // ST.mv does exactly `from -= amt; to += amt` with the amount the caller worked out once, so every sum is the very
+  // same float the code had before it was routed here (same towns, no SIM raise). It returns nothing.
+  // ST.mvSet(kind, holder, value, why, amt1, why1, ...) is for a line that is not a plain move (a month's rounded sum, a
+  // cap, a clamp, start money): it assigns `value` exactly and records value minus the old amount as in or out; the
+  // optional pairs name the parts of it (signed: + in, - out), and the rest is recorded under `why`.
+  // ST.mvEnd(kind, holder, why) writes nothing: it records what a holder still holds as it ends (a household gone, a
+  // shop replaced), so the ledger knows that money left the town's books.
+  // The record is kept only while a test sets ST.TEST.ledger (tests/ledger.js; never in the app): totals per why in
+  // `in`, `out` and `mv` (inside the town), the net per holder in `net`, and with `where` the caller's line.
+  const mvKey = (k, o) => (k === 'h' ? 'h' + o.i : k === 'b' ? 'b' + o.i + '.' + o.biz.open : 't');
+  const mvNote = (L, k, o, amt, why) => {
+    if (k === 'in' || k === 'out') return;
+    const key = mvKey(k, o); L.net[key] = (L.net[key] || 0) + amt;
+    if (L.where) L.lines.push([ST.T.day, key, amt, why, ((new Error().stack || '').split('\n').slice(1).find((x) => x.indexOf('sim5.js') < 0) || '').trim()]);
+  };
+  const mvRec = (L, fk, f, tk, t, amt, why) => {
+    // A negative amount in is money out (a shop's month at a loss), and the other way round.
+    const box = fk === 'in' ? (amt < 0 ? L.out : L.in) : tk === 'out' ? (amt < 0 ? L.in : L.out) : L.mv;
+    box[why] = (box[why] || 0) + (box === L.mv ? amt : Math.abs(amt));
+    mvNote(L, fk, f, -amt, why); mvNote(L, tk, t, amt, why);
+  };
+  ST.mv = (fk, f, tk, t, amt, why) => {
+    if (fk === 'h') f.sav -= amt; else if (fk === 'b') f.biz.cash -= amt; else if (fk === 't') ST.T.bud.cash -= amt;
+    if (tk === 'h') t.sav += amt; else if (tk === 'b') t.biz.cash += amt; else if (tk === 't') ST.T.bud.cash += amt;
+    const L = ST.TEST.ledger; if (L && L.T === ST.T) mvRec(L, fk, f, tk, t, amt, why);
+  };
+  const mvSigned = (L, k, o, a, why) => { if (a > 0) mvRec(L, 'in', null, k, o, a, why); else if (a < 0) mvRec(L, k, o, 'out', null, -a, why); };
+  ST.mvSet = function (k, o, v, why) {
+    const old = k === 'h' ? o.sav : k === 'b' ? o.biz.cash : ST.T.bud.cash;
+    if (k === 'h') o.sav = v; else if (k === 'b') o.biz.cash = v; else ST.T.bud.cash = v;
+    const L = ST.TEST.ledger; if (!L || L.T !== ST.T) return;
+    let rest = v - old;
+    for (let i = 4; i + 1 < arguments.length; i += 2) { mvSigned(L, k, o, arguments[i], arguments[i + 1]); rest -= arguments[i]; }
+    mvSigned(L, k, o, rest, why);
+  };
+  // ST.mvNew(kind, holder, why) writes nothing: a holder made with money in it (a shop opened with the owner's stake).
+  ST.mvNew = (k, o, why) => { const L = ST.TEST.ledger; if (!L || L.T !== ST.T) return; mvSigned(L, k, o, k === 'h' ? o.sav : o.biz.cash, why); };
+  ST.mvEnd = (k, o, why) => {
+    const L = ST.TEST.ledger; if (!L || L.T !== ST.T) return;
+    const v = k === 'h' ? o.sav : o.biz.cash; if (!v) return;
+    mvSigned(L, k, o, -v, why); (L.ends = L.ends || {})[mvKey(k, o)] = [ST.T.day, v, why];
+  };
+  // NEVER CALLED BY THE SIMULATION (the ledger's checks: tests/ledger.js and the laws m-ledger, m-holder-gone). Pure.
+  // ST.mvHeld(T): every living holder's money by key: households not gone, every business with cash (open or closed:
+  // a closed shop still holds what it had), and the town. ST.mvGaps(T, L): the holders whose money now differs from
+  // what they held when the ledger started (L.s0) plus every move recorded since (L.net), by more than tol (50 cents).
+  ST.mvHeld = (T) => {
+    const o = {};
+    for (let i = 0; i < T.H.length; i++) { const h = T.H[i]; if (!h.gone) o['h' + h.i] = h.sav; }
+    for (let i = 0; i < T.L.length; i++) { const l = T.L[i]; if (l.biz && l.biz.cash != null) o[mvKey('b', l)] = l.biz.cash; }
+    o.t = T.bud.cash;
+    return o;
+  };
+  ST.mvGaps = (T, L, tol) => {
+    const now = ST.mvHeld(T), s0 = L.s0 || {}, out = [], seen = {};
+    const look = (k) => { if (seen[k]) return; seen[k] = 1; const a = (s0[k] || 0) + (L.net[k] || 0), b = now[k] || 0; if (Math.abs(a - b) > (tol == null ? 0.5 : tol)) out.push({ key: k, start: s0[k] || 0, net: L.net[k] || 0, now: b, gap: b - a }); };
+    Object.keys(now).forEach(look); Object.keys(s0).forEach(look); Object.keys(L.net).forEach(look);
+    return out;
+  };
+
   // ---------- short absences (PLAN 1.5) ----------
   // p.out = [last day away, kind]: in the hospital, on a trip, at deer camp. Jobs, roles and the household stay (p.aw is
   // leaving town for good). The day after the last day, they are back.

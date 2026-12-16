@@ -104,6 +104,9 @@ const LAWTEST = {
   'm-loan-people': (ST, T) => { T.D.push({ i: T.D.length, a: T.P.length + 50, b: T.live[0], bh: -1, amt: 100, d: T.day, ev: -1, paid: 0, bad: 0 }); },
   'm-loan-living': (ST, T) => { const d = first(T.P, (x) => x.d && T.day - x.d > 400, 'dead'); T.D.push({ i: T.D.length, a: T.live[0], b: d.id, bh: -1, amt: 100, d: d.d - 100, ev: -1, paid: 0, bad: 0 }); },
   'm-gone-cash': (ST, T) => { first(T.H, (x) => x.gone && !x.sav, 'household gone').sav = 5; },
+  // The ledger's laws judge a town only while a test keeps its ledger (ST.TEST.ledger); each test turns one on and off.
+  'm-ledger': (ST, T) => { ST.TEST.ledger = require('./ledger.js').fresh(ST, T); first(T.H, (x) => !x.gone && x.m.length, 'household').sav += 100; return () => { delete ST.TEST.ledger; }; },
+  'm-holder-gone': (ST, T) => { ST.TEST.ledger = require('./ledger.js').fresh(ST, T); const h = first(T.H, (x) => x.gone && !x.sav, 'household gone'); h.gone = T.day; h.sav = 5; return () => { delete ST.TEST.ledger; }; },
   'm-closed-cash': (ST, T) => { const l = first(T.L, (x) => x.biz && !x.biz.pub && x.biz.closed, 'closed shop'); l.biz.cash = (l.biz.cash || 0) + 100; },
   'm-negative': (ST, T) => { first(T.H, (x) => !x.gone && x.m.length && !(x.why && x.why.broke != null) && !T.D.some((d) => d.bh === x.i), 'household').sav = -20000; },
   'm-price': (ST, T) => { first(T.L, (x) => x.biz && x.biz.pr != null, 'shop with prices').biz.pr = 0; },

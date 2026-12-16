@@ -159,11 +159,12 @@
     const T = ST.T, old = p.hh >= 0 ? T.H[p.hh] : null;
     if (old === h) return;
     // The last one out brings what the household had: its savings and its family things.
-    if (old) { old.m = old.m.filter((x) => x !== p.id); if (!old.m.length) { if (old.sav > 0) { h.sav += old.sav; old.sav = 0; } if (old.hl && old.hl.length) { h.hl = (h.hl || []).concat(old.hl); old.hl = []; } ST.dissolve(old); } }
+    if (old) { old.m = old.m.filter((x) => x !== p.id); if (!old.m.length) { if (old.sav > 0) ST.mv('h', old, 'h', h, old.sav, 'joined'); if (old.hl && old.hl.length) { h.hl = (h.hl || []).concat(old.hl); old.hl = []; } ST.dissolve(old, 'joined'); } }
     p.hh = h.i; h.m.push(p.id);
   };
-  ST.dissolve = (h) => {
-    const T = ST.T; h.gone = ST.C.day;
+  // why: what the ledger (S0.7-A) writes for the money the household still holds as it ends ('movedaway', 'estate', ...).
+  ST.dissolve = (h, why) => {
+    const T = ST.T; ST.mvEnd('h', h, why || 'gone'); h.gone = ST.C.day;
     const pl = h.pl >= 0 ? T.L[h.pl] : null;
     if (pl) { pl.hh = pl.hh.filter((x) => x !== h.i); if (!pl.hh.length && pl.k === 'home') { pl.v = ST.C.day; pl.own = -1; delete pl.sold; if (h.own) pl.sale = ST.C.day; } }
     h.pl = -1;
@@ -216,8 +217,10 @@
     const T = ST.T, b = D.BIZ[type];
     ST.placesChanged();
     if (lot.n && lot.biz && lot.n !== '') lot.was.push(lot.n);
+    if (lot.biz && lot.biz.cash != null) ST.mvEnd('b', lot, 'oldshop'); // the ledger (S0.7-A): what the old shop still held leaves the books
     lot.k = type; lot.n = type === 'mill' ? T.name.split(' ')[0] + ' Mill' : ST.bizName(type, owner, T); lot.own = owner ? owner.id : -1; lot.b = lot.b || ST.C.day; lot.ab = 0; lot.v = 0;
     lot.biz = { type: type, cash: cash, cap: Math.max(1, Math.round(b.cap * (type === 'mill' ? 1 : 0.6 + rnd() * 0.5))), staff: [], q: 40 + ri(50), red: 0, hist: [], open: ST.C.day, closed: 0, ord: 100 };
+    ST.mvNew('b', lot, 'newshop');
     if (owner) { if (owner.job) ST.unhire(owner); owner.job = { pl: lot.i, role: 'owner', since: ST.C.day }; owner.st = 'work'; delete owner.why.jobless; }
     return lot;
   };
@@ -298,7 +301,7 @@
     const apt = ST.mkPlace(byZ('res').filter((l) => l.st === 'Maple St')[3], 'apts', 'Maple Court Apartments'); apt.cap = 12;
     // Homes for the first families, then jobs.
     const res = byZ('res').filter((l) => l.k === 'lot').concat(byZ('creek'));
-    const hs = fams.map((mem, i) => { const h = ST.mkHH(mem); h.sav = 3000 + ri(9000); ST.buildHome(h, res.splice(ri(Math.min(res.length, 30)), 1)[0]); h.since = T.day; return h; });
+    const hs = fams.map((mem, i) => { const h = ST.mkHH(mem); ST.mvSet('h', h, 3000 + ri(9000), 'start'); ST.buildHome(h, res.splice(ri(Math.min(res.length, 30)), 1)[0]); h.since = T.day; return h; });
     const men = fams.map((m) => m[0]).sort((a, b) => b.t[TR.amb] - a.t[TR.amb]);
     const mill = ST.openBiz(byZ('mill')[0], 'mill', men[0], 60000); T.millId = mill.i;
     ['diner', 'grocery', 'bar', 'hardware', 'garage'].forEach((type, i) => { ST.openBiz(main[6 + i], type, men[1 + i], 6000 + ri(6000)); });
