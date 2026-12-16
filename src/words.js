@@ -28,10 +28,11 @@
   W.softOn = false;
   W.soft = () => W.softOn === true;
   const STRONGRE = (ST.D.STRONG || []).map(([w, m]) => [new RegExp('\\b' + w + '\\b', 'gi'), m]);
+  const SOFTRE = STRONGRE.concat((ST.D.SOFTWORDS || []).map(([w, m]) => [new RegExp('\\b' + w + '\\b', 'gi'), m]));
   W.adult = (text, kind) => {
     if (!W.softOn || typeof text !== 'string' || !text) return text;
     let t = text;
-    STRONGRE.forEach(([re, m]) => { t = t.replace(re, (x) => (x.charAt(0) === x.charAt(0).toUpperCase() ? m.charAt(0).toUpperCase() + m.slice(1) : m)); });
+    SOFTRE.forEach(([re, m]) => { t = t.replace(re, (x) => (x.charAt(0) === x.charAt(0).toUpperCase() ? m.charAt(0).toUpperCase() + m.slice(1) : m)); });
     return t;
   };
   W.strongIn = (text) => { for (let i = 0; i < STRONGRE.length; i++) { STRONGRE[i][0].lastIndex = 0; if (STRONGRE[i][0].test(text)) return (ST.D.STRONG[i] || [])[0]; } return ''; };
@@ -56,23 +57,25 @@
   // Display only; reads p.rt, never rolls.
   W.usual = (p) => {
     const T = ST.T; if (!p || !p.rt) return [];
+    const seen = {}; // one row a place (an old town may hold two habits at the same diner)
     return p.rt.map((e) => {
       const l = T.L[e[0]], w = e[5], nm = l ? ST.plName(l) : 'somewhere', bar = l && l.k === 'bar';
       let when = 'Most days', what = 'At ' + nm, who = -1;
-      if (w === 'grave') { const c = e[4] > 0 ? T.ei[e[4]] : null, o = c && c.k === 'death' ? ST.P(c.w[0]) : null; when = 'Sundays after church'; what = o ? 'At ' + o.fn + '’s grave' : 'At ' + nm; if (o) who = o.id; }
-      else if (w === 'dog') { when = 'Evenings'; what = 'Walking the dog at ' + nm; }
-      else if (w === 'jobless') { when = 'Weekday afternoons'; what = 'At ' + nm + ', early'; }
+      if (w === 'grave') { const c = e[4] > 0 ? T.ei[e[4]] : null, o = c && c.k === 'death' ? ST.P(c.w[0]) : null; when = p.t[ST.D.TR.faith] > 52 ? 'Sundays after church' : 'Sunday afternoons'; what = o ? 'At ' + o.fn + '’s grave' : 'At ' + nm; if (o) who = o.id; }
+      else if (w === 'dog') { when = e[2] < 12 ? 'Mornings' : 'Evenings'; what = 'Walking the dog at ' + nm; }
+      else if (w === 'jobless') { when = 'Weekday afternoons'; what = (bar ? 'Drinking at ' : 'At ') + nm + ', before the evening crowd'; }
       else if (w === 'teen') { when = 'Friday nights'; what = 'At ' + nm + ' with friends'; }
       else if (w === 'retired') { when = 'Weekday mornings'; what = 'Coffee at ' + nm; }
-      else if (w === 'reg' || w === 'grief') { when = bar ? 'Most evenings' : 'Every morning'; what = bar ? 'The same stool at ' + nm : 'The same stool at the counter of ' + nm; }
+      else if (w === 'reg' || w === 'grief') { when = bar ? 'Most evenings' : 'Every morning'; what = (bar ? 'The same stool at ' : 'The same seat at ') + nm; }
+      if (seen[e[0]]) return null; seen[e[0]] = 1;
       return { when: when, what: what, since: ST.year(e[3]), pl: e[0], who: who, why: w };
-    });
+    }).filter((x) => x);
   };
   // The rumour trail (S1-C): where and when the first 30 to hear a story heard it (r.at, kept from build 19 on).
   // W.heardWhere(r, id): " · Heard it at the diner, at noon" for one of them; W.heardAt(r): the line over the list,
   // "9 of the first 14 heard it at Mae’s Diner." Display only; reads r.at, never rolls.
   const HOURWORD = { 8: 'in the morning', 12: 'at noon', 19: 'in the evening' };
-  const heardPl = (pl, id) => { const T = ST.T, l = pl >= 0 ? T.L[pl] : null, p = ST.P(id); if (!l) return 'out of town'; if (p && ST.HH(p) && ST.HH(p).pl === pl) return 'home'; return ST.plName(l); };
+  const heardPl = (pl, id) => { const T = ST.T, l = pl >= 0 ? T.L[pl] : null, p = ST.P(id); if (!l) return 'out of town'; if (p && ST.HH(p) && ST.HH(p).pl === pl) return 'home'; return ST.plWord ? ST.plWord(l) : ST.plName(l); };
   W.heardWhere = (r, id) => { const a = r && r.at && r.at[id]; if (!a) return ''; return ' · Heard it at ' + heardPl(a[0], id) + (HOURWORD[a[1]] ? ', ' + HOURWORD[a[1]] : ''); };
   W.heardAt = (r) => {
     const T = ST.T; if (!r || !r.at) return '';
@@ -80,12 +83,12 @@
     for (const k in r.at) { tot++; const pl = r.at[k][0]; if (pl >= 0 && ST.isPublic(pl)) { n[pl] = (n[pl] || 0) + 1; if (best < 0 || n[pl] > n[best]) best = pl; } }
     if (tot < 3) return '';
     if (best < 0 || n[best] < 2) return 'The first ' + tot + ' to hear it heard it all over town, mostly at home.';
-    return n[best] + ' of the first ' + tot + ' heard it at ' + ST.plName(T.L[best]) + '.';
+    return n[best] + ' of the first ' + tot + ' heard it at ' + (ST.plWord ? ST.plWord(T.L[best]) : ST.plName(T.L[best])) + '.';
   };
   // The regulars of a place (S1-B), longest first: [{ p, since, when }].
   W.regulars = (l) => {
     const T = ST.T, out = [];
-    T.live.forEach((id) => { const p = T.P[id]; if (!p.rt) return; const i = p.rt.findIndex((e) => e[0] === l.i); if (i < 0) return; const u = W.usual(p)[i]; out.push({ p: p, since: u.since, when: u.when, d: p.rt[i][3] }); });
+    T.live.forEach((id) => { const p = T.P[id]; if (!p.rt) return; const i = p.rt.findIndex((e) => e[0] === l.i); if (i < 0) return; const u = W.usual(p).find((x) => x.pl === l.i); out.push({ p: p, since: u.since, when: u.when, d: p.rt[i][3] }); });
     return out.sort((a, b) => a.d - b.d || a.p.id - b.p.id);
   };
   W.cache = (key, fn) => {
@@ -222,8 +225,9 @@
     if (l && /^at the counter, a regular$/.test(w.act)) line = 'A regular at the counter of ' + ST.plName(l);
     else if (l && w.act !== 'asleep' && !/^At |\bat |\bin /i.test(line) && l.k !== 'home') line += ' at ' + ST.plName(l);
     else if (l && l.k === 'home' && HHof(p) && HHof(p).pl !== l.i && w.act !== 'asleep') line += ' at the ' + ST.hhName(T.H.find((h) => h.pl === l.i) || HHof(p)) + ' house';
-    // The real company (S1-C): who else is there, by name when it is someone they know well enough.
-    const ids = l && l.k !== 'home' ? (snap.at[w.pl] || []).filter((id) => id !== p.id) : [], others = ids.length;
+    // The real company (S1-C): who else is there, by name when it is someone they know well enough. Only at a public
+    // place: in the apartments, the trailer park or on a farm the others "there" are the neighbors, at their own homes.
+    const ids = l && ST.isPublic(w.pl) ? (snap.at[w.pl] || []).filter((id) => id !== p.id) : [], others = ids.length;
     let pal = null; for (let i = 0; i < ids.length && others < 20; i++) { const q = T.P[ids[i]], r = p.r[ids[i]]; if (q && r && r[0] > 15 && (!pal || r[0] > p.r[pal.id][0])) pal = q; }
     if (pal) line += ', with ' + ST.full(pal) + (others === 2 ? ' and one other' : others > 2 ? ' and ' + (others - 1) + ' others' : '');
     else if (others === 1) line += ', with one other'; else if (others > 1 && others < 20) line += ', with ' + others + ' others'; else if (others >= 20) line += '. It’s busy';
@@ -933,7 +937,7 @@
   };
   // The people a story is about, each with how they stand to the first of them and how they are now: "Wife, grieving".
   // For a death, the close family in town is added. Never says Affair or Crush (only the player may know those).
-  const HIDEREL = /^(Affair|Crush)$/;
+  const HIDEREL = /^(Affair|Secret romance|Crush)$/;
   const DEADK = { death: 1, millaccident: 1, killing: 1 };
   W.touched = (e, now) => {
     const main = P(e.w[0]); if (!main) return [];
@@ -1194,6 +1198,7 @@
     giggle: ['Ha!', 'You’ll like this.', 'Small towns, eh?']
   };
   const SMALLSAY = ['Just the little things now.', 'Everyday stuff, but it adds up.', 'Nothing big here. Still worth a look.', 'The small stuff. I like the small stuff.'];
+  const scatterSay = (e) => { const l = ST.T.L[e.p]; return { text: 'The ' + (l ? ({ diner: 'diner', cafe: 'cafe', bar: 'bar', alley: 'bowling alley', pizza: 'pizza place' }[l.k] || 'old place') : 'old place') + '’s crowd has nowhere to go.', pose: 'sad' }; };
   W.catchSay = (item, k) => {
     if (!item) return { text: 'That’s everything. You’re all caught up.', pose: 'cheer' };
     const fol = (ST.T.follow || []), who = item.yours ? item.e.w.map(P).find((p) => p && fol.indexOf(p.id) >= 0) : null;
@@ -1201,17 +1206,18 @@
     if (item.kind === 'births') return { text: item.evs.length > 3 ? 'So many babies!' : 'More babies!', pose: 'cheer' };
     if (item.kind === 'deaths') return { text: 'We lost a few people.', pose: 'sad' };
     if (item.kind === 'weddings') return { text: 'Wedding bells, more than once.', pose: 'blush' };
-    if (item.kind === 'moves') return { text: 'People coming and going.', pose: 'talk' };
+    // A closing folded in with the comings and goings: Roger still says the crowd has nowhere to go.
+    if (item.kind === 'moves') { const sc = item.evs.find((e) => e.k === 'scattered'); return sc ? scatterSay(sc) : { text: 'People coming and going.', pose: 'talk' }; }
     if (item.kind === 'cases') return { text: 'Busy times for the police.', pose: 'squint' };
     // A family burned out, or back home again (S0): Roger knows which.
     if (item.kind === 'one' && item.e.k === 'displaced') return { text: item.e.x && item.e.x.re ? 'No house to go home to, for now.' : 'They lost the house for good.', pose: 'sad' };
     if (item.kind === 'one' && item.e.k === 'rebuilt') return { text: 'Home again, and it smells like new paint.', pose: 'cheer' };
     // Next door (S1-A): a hand held out across an old feud, a pie for the new family, a teen couple drifting apart.
     if (item.kind === 'one' && item.e.k === 'peaceoffer') return { text: 'Years of not speaking, and then a kindness.', pose: 'blush' };
-    if (item.kind === 'one' && item.e.k === 'welcomed') return { text: 'Somebody brought the new folks a pie.', pose: 'cheer' };
+    if (item.kind === 'one' && item.e.k === 'welcomed') return { text: 'Somebody brought the new folks ' + (ST.welcomeDish ? ST.welcomeDish(item.e) : 'a pie') + '.', pose: 'cheer' };
     if (item.kind === 'one' && item.e.k === 'drifted') return { text: 'Young love doesn’t always last.', pose: 'sad' };
     // Regulars (S1-B): a place closes and its crowd has nowhere to go; a seat stays empty after a death.
-    if (item.kind === 'one' && item.e.k === 'scattered') { const l = ST.T.L[item.e.p]; return { text: 'The ' + (l ? ({ diner: 'diner', cafe: 'cafe', bar: 'bar', alley: 'bowling alley', pizza: 'pizza place' }[l.k] || 'old place') : 'old place') + '’s crowd has nowhere to go.', pose: 'sad' }; }
+    if (item.kind === 'one' && item.e.k === 'scattered') return scatterSay(item.e);
     if (item.kind === 'one' && item.e.k === 'emptyseat') return { text: 'Somebody’s missing from the usual spot.', pose: 'sad' };
     if (item.kind === 'small') { const l = SMALLSAY; return { text: l[Math.floor(ST.hash(item.e.i, k || 0, 37) * l.length) % l.length], pose: 'talk' }; }
     const l = CSAY[item.pose] || CSAY.talk;

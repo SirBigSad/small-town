@@ -86,7 +86,7 @@
   const secCard = (A, s) => {
     const p = P(s.id), o = s.other >= 0 ? P(s.other) : null, open = A.V.open && A.V.open[s.key], fresh = open && A.V.justOpen === s.key;
     let h = '<div class="card scard' + (open ? ' isopen' : '') + '" data-key="' + esc(s.key) + '">';
-    h += LOOK.row({ act: 'person', arg: p.id, face: LOOK.face(p, 40), title: esc(ST.full(p)) + (s.yours ? ' <span class="tiny-heart">' + icon('heart', 'xs heart-fill') + '</span>' : ''), sub: esc(W.SECRETWORD[s.cat] || 'A secret') + ' · ' + esc(ST.jobLine(p)), cls: 'srow0' });
+    h += LOOK.row({ act: 'person', arg: p.id, face: LOOK.face(p, 40), title: esc(ST.full(p)) + (s.yours ? ' <span class="tiny-heart">' + icon('heart', 'xs heart-fill') + '</span>' : ''), sub: esc(W.adult(W.SECRETWORD[s.cat] || 'A secret')) + ' · ' + esc(ST.jobLine(p)), cls: 'srow0' });
     // Sealed, every card is the same height: a lock and "Tap to see", as in the mockup.
     if (!open) h += btn('unseal', s.key, 'secret sealed slim', icon('lock', 'sm') + '<span class="sbody"><span class="sh">Tap to see</span></span>', 'See this secret');
     else {
@@ -110,7 +110,7 @@
     h += '<p class="hint">Nobody in town can see this list. Who is hiding what, who else knows, and who it would hurt. Tap one to read it.</p>';
     if (!g.items.length) return h + '<div class="note">No secrets right now. That never lasts.</div>';
     // The chips stay put: Favorite child is always the last one while any are folded.
-    const chips = W.SECRETCATS.filter((c) => c[0] === 'all' || g.counts[c[0]]).map((c) => [c[0], c[1], g.counts[c[0]]]);
+    const chips = W.SECRETCATS.filter((c) => c[0] === 'all' || g.counts[c[0]]).map((c) => [c[0], W.adult(c[1]), g.counts[c[0]]]);
     if (g.folded.length) chips.push(['favs', 'Favorite child', g.folded.length]);
     h += LOOK.chips(chips, chip, 'schip', 'slide scrollx fade-r');
     if (chip === 'favs') h += '<p class="hint">' + esc(W.favLine(shown.items.length)) + '. The children mostly can tell.</p>';
@@ -179,7 +179,7 @@
     x = srow('Tint follows the month', 'A different colour each month.', sw('themeauto', S.theme.auto, 'Tint follows the month'));
     if (!S.theme.auto && PAL) x += '<div class="months">' + PAL.THEMES.map((t, i) => '<button type="button" data-act="month" data-arg="' + (i + 1) + '" style="background:' + t.bg + ';border-color:' + (S.theme.month === i + 1 ? t.acc : t.chipb) + ';color:' + t.acctext + '">' + t.key + '</button>').join('') + '</div>';
     x += srow('Left-handed', 'Buttons move to the left.', sw('lefty', S.left, 'Left-handed'));
-    h += group('Colours', x);
+    h += group('Colors', x);
     // The town
     x = '<div class="askrow"><input id="tname" class="inp" value="' + esc(T.name) + '" maxlength="22" aria-label="Town name">' + btn('rename', null, 'pill', 'Rename') + '</div>';
     x += btn('sharepaper', null, 'wide', icon('share', 'sm') + 'Share this week’s paper');

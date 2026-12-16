@@ -83,13 +83,14 @@ const CREATED = {}, cr = (T, w) => (w === 'play' ? CREATED.play : CREATED[T.seed
 // they are made (PLAN 1.8 step 9: a small event is forgotten in three weeks), by the watcher in step 1 below.
 EXPECT.push(
   ['S1', 'welcomed', 30, 3, 'a new family welcomed by a neighbour'],
-  // About one town in four makes one in its history (8 seeds at SIM 4 and at SIM 5 alike): too rare to ask of 3 towns'
-  // dice, so a forced run below proves it happens and this row only counts it.
-  ['S1', 'peaceoffer', 0, 0, 'help across an old feud next door'],
+  // The help mostly comes from the kinder half of the house next door (people in feuds are seldom kind themselves); the
+  // forced run below also proves the path on a made-up feud.
+  ['S1', 'peaceoffer', 1, 0, 'help across an old feud next door'],
   ['S1', 'drifted', 1, 0, 'a teen couple drifted apart when one turned 18'],
   ['S1', (T, w) => { if (w !== 'hist' || T.seed !== 11) return null; const n = [3, 7, 11].reduce((x, k) => x + ((CREATED[k] || {}).nbtopic || 0), 0); return n >= 5 ? null : 'only ' + n + ' arguments about the fence line, the dog or a parking spot in 3 towns\' history (at least 5)'; }, 'fence, dog and parking fights happen'],
   ['S1', (T, w) => { const c = cr(T, w); return (c.nbbad || []).length ? 'fence, dog or parking fights between people who are not neighbours: ' + c.nbbad.slice(0, 2).join('; ') : null; }, 'fence, dog and parking fights only next door'],
-  ['S1', (T, w) => { const c = cr(T, w); return (c.welbad || []).length ? 'welcomes not from next door or not citing the arrival: ' + c.welbad.slice(0, 2).join('; ') : null; }, 'welcomed cites arrived, giver next door'],
+  ['S1', (T, w) => { const c = cr(T, w); return (c.fencebad || []).length ? 'fence, dog or parking fights in play away from both homes: ' + c.fencebad.slice(0, 2).join('; ') : null; }, 'fence fights happen at home'],
+  ['S1', (T, w) => { const c = cr(T, w); return (c.welbad || []).length ? 'welcomes not from next door or not citing the arrival: ' + c.welbad.slice(0, 2).join('; ') : null; }, 'welcomed cites the move to the street, giver next door'],
   ['S1', (T, w) => { const c = cr(T, w); return (c.datebad || []).length ? 'pairs started across 18: ' + c.datebad.slice(0, 2).join('; ') : null; }, 'no dating across 18'],
   ['S1', (T) => { const Y = 365.25; const p = T.P.find((x) => !x.d && !x.aw && x.dt >= 0 && T.P[x.dt] && ((T.day - x.b) / Y >= 18) !== ((T.day - T.P[x.dt].b) / Y >= 18) && !ST.carry(x, T.P[x.dt])); return p ? ST.full(p) + ' is going with ' + ST.full(T.P[p.dt]) + ' across 18 and they are not a carry-over couple' : null; }, 'no pair across 18 but the carry-over couple']
 );
@@ -104,8 +105,14 @@ EXPECT.push(
   ['S1', (T, w) => { const c = cr(T, w); return (c.scbad || []).length ? 'scattered not citing the closing: ' + c.scbad.slice(0, 2).join('; ') : null; }, 'scattered cites closed'],
   ['S1', (T, w) => { if (w !== 'play') return null; const ad = T.live.map(ST.P).filter((p) => (T.day - p.b) / 365.25 >= 18), n = ad.filter((p) => p.rt).length; return n >= ad.length * 0.05 ? null : 'only ' + n + ' of ' + ad.length + ' grown-ups have a usual after 10 played years (at least 5%)'; }, 'grown-ups with a usual'],
   ['S1', (T, w) => { if (w !== 'play') return null; const c = cr(T, w); if (!c.friends) return 'no new friendships in 10 played years'; return c.slotf >= c.friends * 0.1 ? null : 'only ' + (c.slotf || 0) + ' of ' + c.friends + ' new friendships in play are between people with the same usual or circle (at least 10%)'; }, 'friendships start at the usual'],
-  ['S1', (T) => { const p = T.P.find((x) => x.reg >= 0); return p ? ST.full(p) + ' still has the old regular stool (p.reg)' : null; }, 'one regulars system']
+  ['S1', (T) => { const p = T.P.find((x) => x.reg >= 0); return p ? ST.full(p) + ' still has the old regular stool (p.reg)' : null; }, 'one regulars system'],
+  // Who moved seats once does not come back to the same seat (review, S1): no pair moves seats more than twice.
+  ['S1', (T, w) => { const c = cr(T, w), m = c.moved || {}, k = Object.keys(m).find((x) => m[x] > 2); return k ? 'the same two people moved seats ' + m[k] + ' times (' + k + ')' : null; }, 'moving seats is not a loop'],
+  // A habit cites what it began from (review, S1): the grave a death, the dog walk the dog or a move into the house (or
+  // the walker's birth), Friday nights the teen's birth, the morning coffee the retirement, the bar the lost job.
+  ['S1', (T, w) => { const c = cr(T, w); return (c.usbad || []).length ? 'habits citing something unrelated: ' + c.usbad.slice(0, 3).join('; ') : null; }, 'habits cite their reason']
 );
+const USUALCAUSE = { grave: { death: 1 }, dog: { pet: 1, moment: 1, arrived: 1, movedin: 1, boughthome: 1, builthome: 1, wedding: 1, returned: 1, birth: 1 }, teen: { birth: 1 }, retired: { retired: 1 } };
 
 // S1-C (build 19): a shared clock (R1). In seed 7's 10 played years: at least 60% of arguments and favors happen at a
 // public place where both people were, by the town's clock, that day (R1 -> interact, 1.12; at least 50 of them); no
@@ -134,14 +141,20 @@ const watch = (e) => {
   const T = ST.T, c = phase; c[e.k] = (c[e.k] || 0) + 1;
   const a = ST.P(e.w[0]), b = e.w.length > 1 ? ST.P(e.w[1]) : null, nm = (p) => (p ? ST.full(p) : '?');
   if (e.k === 'argue' && e.x && ST.NBTOPICS && ST.NBTOPICS[e.x.t]) { c.nbtopic = (c.nbtopic || 0) + 1; if (!(a && b && ST.isNb(a, b))) (c.nbbad = c.nbbad || []).push(nm(a) + ' and ' + nm(b) + ' about ' + e.x.t); }
-  if (e.k === 'welcomed') { const cause = e.c && T.ei[e.c[0]]; if (!(a && b && ST.isNb(a, b)) || !cause || cause.k !== 'arrived') (c.welbad = c.welbad || []).push(nm(a) + ' to ' + nm(b)); else c.welcite = (c.welcite || 0) + 1; }
+  if (e.k === 'welcomed') { const cause = e.c && T.ei[e.c[0]]; if (!(a && b && ST.isNb(a, b)) || !cause || !{ arrived: 1, boughthome: 1, builthome: 1 }[cause.k]) (c.welbad = c.welbad || []).push(nm(a) + ' to ' + nm(b)); else c.welcite = (c.welcite || 0) + 1; }
   if (e.k === 'scattered') { const cause = e.c && T.ei[e.c[0]]; if (!cause || cause.k !== 'closed') (c.scbad = c.scbad || []).push(ST.plName(T.L[e.p]) + ' in ' + ST.year(e.d)); }
   if ((e.k === 'argue' || e.k === 'favor' || e.k === 'told') && (!ST.HOURED || ST.HOURED.indexOf(e.k) < 0 || e.h == null)) (c.hourbad = c.hourbad || []).push(e.k + ' in ' + ST.year(e.d));
   if (e.k === 'argue') c.argue = (c.argue || 0) + 1;
+  if (e.k === 'movedseats' && b) { const k = Math.min(a.id, b.id) + '-' + Math.max(a.id, b.id); (c.moved = c.moved || {})[k] = (c.moved[k] || 0) + 1; }
+  if (e.k === 'usual' && e.x && USUALCAUSE[e.x.w]) { const cause = e.c && T.ei[e.c[0]]; if (!cause || !USUALCAUSE[e.x.w][cause.k]) (c.usbad = c.usbad || []).push(e.x.w + ' from ' + (cause ? cause.k : 'nothing') + ' in ' + ST.year(e.d)); }
+  // Over the fence (S1-A, review): a fence, dog or parking fight in play happens at one of their two homes, or at a place
+  // where both of them were that day; never at a hangout neither went to.
+  if (e.k === 'argue' && e.x && ST.NBTOPICS && ST.NBTOPICS[e.x.t] && !ST.coarse && a && b) { const ha = ST.HH(a), hb = ST.HH(b), H3 = ST.ATHOURS || [8, 12, 19], at = (p) => H3.some((h) => ST.placeAt(p, h) === e.p); if (!((ha && ha.pl === e.p) || (hb && hb.pl === e.p) || (at(a) && at(b)))) (c.fencebad = c.fencebad || []).push(nm(a) + ' and ' + nm(b) + ' about ' + e.x.t + ' at ' + (e.p >= 0 ? ST.plName(T.L[e.p]) : 'nowhere')); }
   if (e.k === 'argue' && e.p >= 0 && T.L[e.p] && T.L[e.p].k === 'bar' && a && b && [a, b].every((p) => p.drink === 0 && p.t[ST.D.TR.faith] > 60)) (c.soberbar = c.soberbar || []).push(nm(a) + ' and ' + nm(b) + ' in ' + ST.year(e.d));
   if ((e.k === 'argue' || e.k === 'favor') && a && b && phase === CREATED.play && !ST.coarse && e.w.length === 2) {
     c.af = (c.af || 0) + 1;
-    const H3 = ST.ATHOURS || [8, 12, 19], there = (p) => H3.some((h) => ST.placeAt(p, h) === e.p);
+    // At one of the clock's three hours, or at the talk's own hour (a usual at three in the afternoon).
+    const H3 = (ST.ATHOURS || [8, 12, 19]).concat(e.h != null ? [e.h] : []), there = (p) => H3.some((h) => ST.placeAt(p, h) === e.p);
     if (e.p >= 0 && ST.isPublic(e.p) && there(a) && there(b)) c.afok = (c.afok || 0) + 1;
   }
   if (e.k === 'dating' && a && b && ((e.d - a.b) / 365.25 >= 18) !== ((e.d - b.b) / 365.25 >= 18)) (c.datebad = c.datebad || []).push(nm(a) + ' and ' + nm(b) + ' in ' + ST.year(e.d));
@@ -495,7 +508,13 @@ if (LONG) {
   console.log('Long play: ' + T.live.length + ' people, ' + hh.length + ' households after 30 years.');
 }
 
-if (PREV) { fs.writeFileSync(PF, JSON.stringify(out, null, 1) + '\n'); console.log('Written ' + PF); }
+// Each stage's numbers are kept as the stage before is replaced (out.past, newest first, at most 12), so the numbers a
+// stage was held to stay on record after the next stage writes its own.
+if (PREV) {
+  let old = null; try { old = JSON.parse(fs.readFileSync(PF, 'utf8')); } catch (e) { old = null; }
+  if (old) { const keep = (o) => ({ when: o.when, cal: o.cal, costMean: o.costMean, kb: o.kb, gz: o.gz, peek: o.peek, peekR: o.peekR, msDay: o.msDay, msDayR: o.msDayR, kbYr: o.kbYr }); out.past = [keep(old)].concat((old.past || []).filter((x) => x.when !== old.when)).slice(0, 12); if (old.when === out.when && old.past) out.past = old.past; }
+  fs.writeFileSync(PF, JSON.stringify(out, null, 1) + '\n'); console.log('Written ' + PF);
+}
 if (warn.length) console.log(warn.length + ' limits over (soft): ' + warn.join('; '));
 if (fails) { console.log(fails + ' problems'); process.exit(1); }
 console.log('All realism checks passed.');

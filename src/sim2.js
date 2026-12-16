@@ -83,10 +83,10 @@
   // Where and when two people were together today: [place, hour]. Never rolls the dice and never writes the town's clock,
   // because a talk written down only because the player follows someone asks too (PLAN S1-0): it reads the clock where it
   // is written and whereIs elsewhere. In order: the talk's own place; in play, the first of the three hours both were at
-  // the same place, then a public place both were at some time today; home for one household, the job for coworkers;
-  // then, at an hour from a hash, wherever either of them was in public; and only when neither was anywhere public, one
+  // the same place, then a public place both were at some time today; home for one household, the job for coworkers,
+  // over the fence (p's home, at seven in the evening) for neighbors; then, at an hour from a hash, wherever either of them was in public; and only when neither was anywhere public, one
   // of the town's hangouts (never the bar for a sober churchgoer). In the town's past (coarse) there is no clock: the
-  // talk's own place, home, the job, or a hangout.
+  // talk's own place, home, the job, over the fence, or a hangout.
   const tp = [-1, -1], tpa = [-1, -1, -1], tqa = [-1, -1, -1];
   function talkPlace(p, q) {
     const T = ST.T, day = ST.C.day;
@@ -99,6 +99,8 @@
     const hr = HRS[Math.floor(ST.hashK(T.seed, p.id, q.id, day) * 3)];
     if (p.hh === q.hh && HH(p) && HH(p).pl >= 0) { tp[0] = HH(p).pl; tp[1] = 19; return tp; }
     if (p.job && q.job && p.job.pl === q.job.pl) { tp[0] = p.job.pl; tp[1] = 12; return tp; }
+    // Neighbors who were not out together talk over the fence, at home in the evening.
+    if (HH(p) && HH(p).pl >= 0 && ST.isNb(p, q)) { tp[0] = HH(p).pl; tp[1] = 19; return tp; }
     if (!ST.coarse) { const a = ST.placeAt(p, hr); if (ST.isPublic(a)) { tp[0] = a; tp[1] = hr; return tp; } const b = ST.placeAt(q, hr); if (ST.isPublic(b)) { tp[0] = b; tp[1] = hr; return tp; } }
     const c = T.hang, no = sober(p) || sober(q); let n = 0;
     for (let i = 0; i < c.length; i++) if (!(no && T.L[c[i]].k === 'bar')) n++;
@@ -109,8 +111,10 @@
   ST.talkPlace = talkPlace;
   // The town's clock (play) or, in the past, the usual crowd (else someone p knows): someone p is really with. One
   // roll for the hour, one for the person; none when p is at home or alone. Sets the talk's place and hour.
-  const atJob = (p) => { for (let i = 0; i < HRS.length; i++) { ST.atHour(HRS[i]); if (ST.placeAt(p, HRS[i]) === p.job.pl) return true; } return false; };
-  const homeAt19 = (p, q) => { const A = ST.atHour(19), hp = HH(p), hq = HH(q); return !!hp && !!hq && A.pos[p.id] === hp.pl && A.pos[q.id] === hq.pl; };
+  // Went in to work today, and both at home at seven in the evening: asked of one or two people, so these never write
+  // the whole town's clock (ST.placeAt reads it where it is written, else asks whereIs for just them).
+  const atJob = (p) => { const h0 = ST.clockHour(ST.T); if (ST.placeAt(p, h0) === p.job.pl) return true; for (let i = 0; i < HRS.length; i++) if (HRS[i] !== h0 && ST.placeAt(p, HRS[i]) === p.job.pl) return true; return false; };
+  const homeAt19 = (p, q) => { const hp = HH(p), hq = HH(q); return !!hp && !!hq && ST.placeAt(p, 19) === hp.pl && ST.placeAt(q, 19) === hq.pl; };
   function clockPick(p) {
     const T = ST.T, C = ST.C;
     if (ST.coarse) {
@@ -119,11 +123,23 @@
       const k = ST.rkeys(p); if (k.length) { q = P(+k[ri(k.length)]); if (q && p.r[q.id][0] < -15 && !ch(0.15)) return null; return q; }
       return null;
     }
-    const hr = HRS[ri(HRS.length)], A = ST.atHour(hr), pl = p.id < A.pos.length ? A.pos[p.id] : -9;
+    const hr = ST.clockHour(T), A = ST.atHour(hr), pl = p.id < A.pos.length ? A.pos[p.id] : -9;
     if (!ST.isPublic(pl)) return null;
     const ids = A.by[pl], me = ids ? ids.indexOf(p.id) : -1; if (!ids || ids.length < 2 || me < 0) return null;
     let i = ri(ids.length - 1); if (i >= me) i++;
     setCx(pl, hr); return T.P[ids[i]];
+  }
+  // One of the people p knows who sat at the same public place as p at the day's hour (the town's clock), with one roll;
+  // null and no roll when there is none. Sets the talk's place and hour.
+  const knBuf = [];
+  function knownThere(p) {
+    const T = ST.T, hr = ST.clockHour(T), A = ST.atHour(hr), pl = p.id < A.pos.length ? A.pos[p.id] : -9;
+    if (!ST.isPublic(pl)) return null;
+    const ids = A.by[pl]; if (!ids) return null;
+    const buf = knBuf; buf.length = 0;
+    for (let i = 0; i < ids.length; i++) if (ids[i] !== p.id && p.r[ids[i]]) buf.push(ids[i]);
+    if (!buf.length) return null;
+    const q = T.P[buf[ri(buf.length)]]; buf.length = 0; setCx(pl, hr); return q;
   }
   function argument(p, q, forceTopic) {
     const r = ST.rel(p, q), drop = 7 + ri(9);
@@ -156,17 +172,27 @@
     if (r < 0.3) { const h = HH(p); if (h && h.m.length > 1) q = P(h.m[ri(h.m.length)]); }
     else if (r < 0.58) {
       // Coworkers talk on a day they are at work (S1-C: in play, the town's clock says whether p went in today).
-      if (p.job && (ST.coarse || atJob(p))) { const s = T.L[p.job.pl].biz.staff; if (s.length > 1) q = P(s[ri(s.length)]); else if (T.L[p.job.pl].own >= 0) q = P(T.L[p.job.pl].own); }
+      if (p.job && (ST.coarse || atJob(p))) {
+        const s = T.L[p.job.pl].biz.staff; if (s.length > 1) q = P(s[ri(s.length)]); else if (T.L[p.job.pl].own >= 0) q = P(T.L[p.job.pl].own);
+        // In play, only with someone who came in today too (the one picked may have the day off).
+        if (q && q !== p && !ST.coarse && !(q.job && q.job.pl === p.job.pl && atJob(q))) q = null;
+      }
       else if (p.st === 'student' && C.students.length > 1) { q = P(C.students[ri(C.students.length)]); if (Math.abs(age(q) - a) > 3.5) q = null; }
-    } else if (r < 0.685) { const k = ST.rkeys(p); if (k.length) { q = P(+k[ri(k.length)]); if (q && p.r[q.id][0] < -15 && !ch(0.15)) return; } }
+    } else if (r < 0.685) {
+      // Someone p knows: in play, one of them who was at the same place as p at the day's hour, when there is one.
+      q = ST.coarse ? null : knownThere(p);
+      if (!q) { const k = ST.rkeys(p); if (k.length) q = P(+k[ri(k.length)]); }
+      if (q && p.r[q.id][0] < -15 && !ch(0.15)) return;
+    }
     // The town's clock (S1-C): whoever p is really with at one of the day's three hours (in the past, the usual crowd or
     // next door). Half of what used to be a talk with anyone p knows, and the fallback below.
     else if (r < 0.79) { clock = 1; q = clockPick(p); }
     // Over the fence (S1-A): one of the grown-ups next door (in play, when both are home in the evening).
     // A neighbour never spoken to is mostly a wave over the fence; now and then it turns into a real talk.
-    else if (r < 0.9) { if (a >= 16) { q = ST.nbPick(p); if (q && !ST.coarse && !homeAt19(p, q)) q = null; if (q) { if (!p.r[q.id] && !ch(0.12)) { p.n[2] = Math.min(100, p.n[2] + 2 * mul); return; } if (ST.coarse) setCx(HH(p).pl, 19); } } }
+    else if (r < 0.9) { if (a >= 16) { q = ST.nbPick(p); if (q && !ST.coarse && !homeAt19(p, q)) q = null; if (q) { if (!p.r[q.id] && !ch(0.12)) { p.n[2] = Math.min(100, p.n[2] + 2 * mul); return; } setCx(HH(p).pl, 19); } } }
     // The usual crowd (S1-B): someone who turns up at the same place and hour on this weekday, a usual or a circle.
-    else { q = ST.slotPick(p, C.dow); if (q && ST.coarse) { const k = ST.slotHit; setCx(Math.floor(k / 10000), Math.floor(k % 10000 / 10)); } }
+    // In play the talk is at that place and hour when both really turned up there today (a habit can be skipped).
+    else { q = ST.slotPick(p, C.dow); if (q) { const k = ST.slotHit, spl = Math.floor(k / 10000), sh = Math.floor(k % 10000 / 10); if (ST.coarse || (ST.placeAt(p, sh) === spl && ST.placeAt(q, sh) === spl)) setCx(spl, sh); } }
     // Nobody yet: in play, whoever p is really with (once), and only when p is at home or alone, anyone in town. In the
     // past (coarse) straight to anyone in town: the usual crowd and next door on every miss cost founding about 15%.
     if (!q && !clock && !ST.coarse) { clock = 1; q = clockPick(p); }

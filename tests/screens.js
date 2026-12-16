@@ -1162,7 +1162,7 @@ ST.GUIDE.forEach((c, i) => draw('guide ' + c[0], () => UI.guide(A), () => { V.ar
       try { V.arg = nbP.id; V.tab = 'now'; const t = txt(UI.person(A)); drawn++; if (!/Nobody on the street has come by yet/.test(t)) bad('the unwelcomed family\'s page does not say so', ''); } finally { if (u0 == null) delete h0.unw; else h0.unw = u0; }
       // The three new kinds, their pages and Roger.
       const arr = T.E.find((e) => e.k === 'arrived') || T.E[0], death = T.E.filter((e) => e.k === 'death').pop(), bliz = T.E.find((e) => e.k === 'blizzard');
-      fake({ k: 'welcomed', w: [o.id, nbP.id], m: 1, c: [arr.i] }, (e) => { const t = pageOf(e); if (!/over to the new family next door/.test(t) || t.indexOf(ST.plural(nbP.ln)) < 0) bad('the welcomed page reads wrong', t.slice(0, 200)); const c = W.catchSay(W.groupNews([e], [])[0], 0); if (!/pie/.test(c.text)) bad('Roger has no word for a welcome', c.text); });
+      fake({ k: 'welcomed', w: [o.id, nbP.id], m: 1, c: [arr.i] }, (e) => { const t = pageOf(e); if (!/over to the new family next door/.test(t) || t.indexOf(ST.plural(nbP.ln)) < 0) bad('the welcomed page reads wrong', t.slice(0, 200)); const c = W.catchSay(W.groupNews([e], [])[0], 0); if (c.text.indexOf(ST.welcomeDish(e)) < 0) bad('Roger has no word for a welcome, or names another dish than the story', c.text); });
       if (death) fake({ k: 'peaceoffer', w: [o.id, nbP.id], m: 2, c: [death.i] }, (e) => { const t = pageOf(e); if (!/brought supper over/.test(t)) bad('a peace offering after a death reads wrong', t.slice(0, 200)); });
       fake({ k: 'peaceoffer', w: [o.id, nbP.id], m: 2, c: bliz ? [bliz.i] : [] }, (e) => { const t = pageOf(e); if (!/shoveled .*walk without being asked/.test(t)) bad('a peace offering in the snow reads wrong', t.slice(0, 200)); const c = W.catchSay(W.groupNews([e], [])[0], 0); if (!/kindness/.test(c.text)) bad('Roger has no word for a peace offering', c.text); });
       fake({ k: 'drifted', w: [o.id, nbP.id], m: 1, c: [] }, (e) => { const t = pageOf(e); if (!/drifted apart/.test(t)) bad('the drifted page reads wrong', t.slice(0, 200)); });
@@ -1190,7 +1190,9 @@ ST.GUIDE.forEach((c, i) => draw('guide ' + c[0], () => UI.guide(A), () => { V.ar
     { W.softOn = true; S.adult = false; if (W.cache && W.cache.clear) W.cache.clear(); const n0 = H.SEEN.length;
       try { DA.drawList(H); } finally { W.softOn = false; S.adult = true; if (W.cache && W.cache.clear) W.cache.clear(); }
       const hit = H.SEEN.slice(n0).find((x) => strongRe.test(x[1])); if (hit) bad('the ' + hit[0] + ' screen shows a strong word with Grown-up content off', hit[1].match(new RegExp('.{0,40}' + strongRe.source + '.{0,30}', 'i'))[0]);
-      const af = T.E.find((e) => e.k === 'affair'); if (af) { W.softOn = true; const t = ST.text(af); W.softOn = false; if (/seeing each other/.test(t) || !/got close/.test(t)) bad('an affair with Grown-up content off still reads as an affair', t); } }
+      // No screen calls it an affair with it off (only the switch's own line in Settings says what it covers).
+      const ah = H.SEEN.slice(n0).find((x) => x[0] !== 'settings' && /\baffairs?\b/i.test(x[1])); if (ah) bad('the ' + ah[0] + ' screen says affair with Grown-up content off', ah[1].match(/.{0,40}\baffairs?\b.{0,30}/i)[0]);
+      const af = T.E.find((e) => e.k === 'affair'); if (af) { W.softOn = true; const t = ST.text(af); W.softOn = false; if (/\baffair/i.test(t) || !/seeing each other/.test(t)) bad('an affair with Grown-up content off still reads as an affair', t); } }
   } finally { Object.keys(dice).forEach((k) => { ST[k] = dice[k]; }); }
   if (rolled.length) bad('the S1-A words rolled the town dice', rolled.slice(0, 3).join(', '));
   if (ST.pack() !== before) bad('the S1-A screens changed the town', '');
@@ -1258,7 +1260,9 @@ ST.GUIDE.forEach((c, i) => draw('guide ' + c[0], () => UI.guide(A), () => { V.ar
     const r = T.R.find((x) => !x.dead && Object.keys(x.kn).filter((k) => ST.here(P(+k))).length >= 4);
     if (!r || !diner) bad('no living rumour with four who heard it', '');
     else {
-      const at0 = r.at, ids = Object.keys(r.kn).map(Number).filter((id) => ST.here(P(id))).slice(0, 5);
+      // Five who are shown at the top of the page's first list (the trail's own order), not the first five keys.
+      const tr0 = ST.trail(r), v0 = tr0.vers.find((x) => x.who.length) || { who: [] };
+      const at0 = r.at, ids = v0.who.filter((w) => !w.own && ST.here(P(w.id))).map((w) => w.id).slice(0, 5);
       r.at = {}; ids.forEach((id, n) => { r.at[id] = [n < 3 ? diner.i : HH(P(id)) ? HH(P(id)).pl : -1, n % 2 ? 12 : 19]; });
       try {
         V.arg = r.i; const h = txt(UI.rumor(A)); drawn++;

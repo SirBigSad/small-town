@@ -416,8 +416,8 @@
       if (!h.own && !h.tmp && h.sav > BUY && ad.length && ch(0.12)) {
         // Creek-side lots are cheap because of the water. Before there is a levee only some will risk it.
         const home = T.L.find((l) => l.k === 'home' && !l.hh.length && !l.ab && !l.hold), lot = home ? null : ST.emptyLot('res') || (T.flags.levee || ch(0.3) ? ST.emptyLot('creek') : null);
-        if (home) { const was = home.was.length ? home.was[home.was.length - 1] : ''; ST.settle(h, home); h.own = 1; home.own = h.i; ST.mv('h', h, 'out', null, BUY - 3000, 'downpay'); h.mort = 180; ev('boughthome', ad.map((p) => p.id), { m: 2, p: home.i, x: { was: was }, f: 2 }); }
-        else if (lot && h.sav > BUILD - (lot.z === 'creek' ? 3000 : 0)) { ST.buildHome(h, lot); ST.mv('h', h, 'out', null, BUILD - (lot.z === 'creek' ? 6000 : 3000), 'build'); h.mort = 200; ev('builthome', ad.map((p) => p.id), { m: 2, p: lot.i, f: 3 }); }
+        if (home) { const was = home.was.length ? home.was[home.was.length - 1] : ''; ST.settle(h, home); h.own = 1; home.own = h.i; ST.mv('h', h, 'out', null, BUY - 3000, 'downpay'); h.mort = 180; ST.welcome(h, ev('boughthome', ad.map((p) => p.id), { m: 2, p: home.i, x: { was: was }, f: 2 })); }
+        else if (lot && h.sav > BUILD - (lot.z === 'creek' ? 3000 : 0)) { ST.buildHome(h, lot); ST.mv('h', h, 'out', null, BUILD - (lot.z === 'creek' ? 6000 : 3000), 'build'); h.mort = 200; ST.welcome(h, ev('builthome', ad.map((p) => p.id), { m: 2, p: lot.i, f: 3 })); }
       }
       // pets
       if (!h.pets.length && ch(0.012)) ST.X.newPet(h, ad.length ? ad[0] : mem[0]);

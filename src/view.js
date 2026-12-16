@@ -89,6 +89,8 @@
   const atPub = (e, T) => (e.p != null && e.p >= 0 && T.L[e.p] && T.L[e.p].n && ST.isPublic && ST.isPublic(e.p) ? ' at ' + pn(e, T) : '');
   const pn = (e, T) => { const n = ST.eraName((e.x && e.x.pn) || ST.plName(T.L[e.p], e.d), e.d); return PUBN[n] || n; };
   ST.pnEv = pn;
+  // A place as an ordinary word in a sentence ("the police station", "town hall", "Mae’s Diner").
+  ST.plWord = (l, day) => { const n = ST.eraName(ST.plName(l, day), day); return PUBN[n] || n; };
   const oldName = (was) => String(was || '').replace(/^The /, '');
   // Two shop names are the same one, give or take "The" and capitals (S0.5-0: no diner opens "in the old" diner of its own name).
   ST.sameName = (a, b) => !!a && !!b && oldName(a).toLowerCase() === oldName(b).toLowerCase();
@@ -195,7 +197,8 @@
   ST.TXT = TXT;
   // The soft lines for the kinds in D.SOFT, used with Grown-up content off (S1-A). Later stages add theirs here.
   const TXTSOFT = ST.TXTSOFT = {
-    affair: (e, F) => F.p(e.w[0]) + ' and ' + F.p(e.w[1]) + ' got close. Closer than they should have.'
+    affair: (e, F) => F.p(e.w[0]) + ' and ' + F.p(e.w[1]) + ' started seeing each other, though they should not have.',
+    confront: (e, F) => (e.x.true ? F.p(e.w[0]) + ' asked ' + F.p(e.w[1]) + ' straight out about seeing someone else. It was true.' : F.p(e.w[0]) + ' asked ' + F.p(e.w[1]) + ' straight out about seeing someone else. It wasn’t true.')
   };
   ST.text = (e, F) => {
     let f = TXT[e.k]; if (!f) return e.k;
@@ -300,7 +303,7 @@
     if (a.wid === b.id || (b.d && b.wid0 === a.id)) return m ? 'Late husband' : 'Late wife';
     if (a.wid0 === b.id) return m ? 'Husband' : 'Wife';
     if (a.dt === b.id) return a.eng ? (m ? 'Fiancé' : 'Fiancée') : m ? 'Boyfriend' : 'Girlfriend';
-    if (a.afr === b.id) return 'Affair';
+    if (a.afr === b.id) return ST.W && ST.W.soft && ST.W.soft() ? 'Secret romance' : 'Affair';
     if (r && r[4]) return 'Feud';
     if (a.cr === b.id) return 'Crush';
     const boss = a.job && ST.T.L[a.job.pl].own === b.id, work = a.job && b.job && a.job.pl === b.job.pl;
@@ -313,7 +316,7 @@
     if (work) return 'Coworker';
     return v > 10 ? 'Friendly' : 'Knows';
   };
-  ST.relKind = (label) => (/Husband|Wife|Fianc|friend$|Girlfriend|Boyfriend|Affair|Crush/.test(label) && !/Ex-|Late/.test(label) ? (/friend/i.test(label) && !/Girl|Boy/.test(label) ? 'friend' : 'love') : /Father|Mother|Son|Daughter|Brother|Sister|Grand|Uncle|Aunt|Nephew|Niece|Cousin|Late|Ex-|Step|Half-/.test(label) ? 'family' : /Feud|stand|Dislikes/.test(label) ? 'bad' : /Friend/.test(label) ? 'friend' : 'other');
+  ST.relKind = (label) => (/Husband|Wife|Fianc|friend$|Girlfriend|Boyfriend|Affair|Secret romance|Crush/.test(label) && !/Ex-|Late/.test(label) ? (/friend/i.test(label) && !/Girl|Boy/.test(label) ? 'friend' : 'love') : /Father|Mother|Son|Daughter|Brother|Sister|Grand|Uncle|Aunt|Nephew|Niece|Cousin|Late|Ex-|Step|Half-/.test(label) ? 'family' : /Feud|stand|Dislikes/.test(label) ? 'bad' : /Friend/.test(label) ? 'friend' : 'other');
   ST.beliefs = (p) => {
     const T = ST.T, t = p.t, out = [];
     out.push(t[TR.faith] > 62 ? 'In church every Sunday' : t[TR.faith] < 30 ? 'Doesn’t go to church' : 'Goes to church at Christmas');

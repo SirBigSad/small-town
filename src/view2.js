@@ -169,9 +169,12 @@
   Object.assign(CAT, { displaced: 'family', rebuilt: 'town' });
   // Stage S1-A (R2, the owner's wish 11): the new family next door, help across an old feud, a teen couple who drift apart.
   const DISH = ['a pie', 'a casserole', 'a loaf of bread still warm', 'a plate of cookies'];
+  // What the neighbour brought over (the event's words and Roger's line over it agree). Display only.
+  ST.welcomeDish = (e) => DISH[Math.floor(ST.hash(e.i, 5, 1) * DISH.length)];
   Object.assign(TXT, {
-    welcomed: (e, F) => F.p(e.w[0]) + ' brought ' + DISH[Math.floor(ST.hash(e.i, 5, 1) * DISH.length)] + ' over to the new family next door' + (P(e.w[1]) ? ', the ' + ST.plural(P(e.w[1]).ln) : '') + '.',
-    peaceoffer: (e, F, T) => { const c = e.c && T.ei[e.c[0]]; return c && c.k === 'death' ? F.p(e.w[0]) + ' brought supper over to ' + F.f(e.w[1]) + '’s house without being asked.' : F.p(e.w[0]) + ' shoveled ' + F.f(e.w[1]) + '’s walk without being asked.'; },
+    welcomed: (e, F) => F.p(e.w[0]) + ' brought ' + ST.welcomeDish(e) + ' over to the new family next door' + (P(e.w[1]) ? ', the ' + ST.plural(P(e.w[1]).ln) : '') + '.',
+    // x.f: the one in the feud, when the help came from someone else in that house (a wife bringing supper).
+    peaceoffer: (e, F, T) => { const c = e.c && T.ei[e.c[0]], f = e.x && e.x.f != null && e.x.f !== e.w[0] ? ', for all the bad blood between the two houses' : ''; return (c && c.k === 'death' ? F.p(e.w[0]) + ' brought supper over to ' + F.f(e.w[1]) + '’s house without being asked' : F.p(e.w[0]) + ' shoveled ' + F.f(e.w[1]) + '’s walk without being asked') + f + '.'; },
     drifted: (e, F) => F.p(e.w[0]) + ' and ' + F.p(e.w[1]) + ' drifted apart.'
   });
   Object.assign(CAT, { welcomed: 'family', peaceoffer: 'family', drifted: 'love' });
@@ -180,8 +183,9 @@
   const USUALWHEN = { grave: 'every Sunday after church', dog: 'every evening with the dog', jobless: 'at three in the afternoon', teen: 'on Friday nights', retired: 'every morning', grief: 'every morning', reg: 'every morning' };
   ST.USUALWHEN = USUALWHEN;
   Object.assign(TXT, {
-    usual: (e, F, T) => { const x = e.x || {}, of = x.of != null ? P(x.of) : null; return F.p(e.w[0]) + ' has started going to ' + ST.pnEv(e, T) + ' ' + (USUALWHEN[x.w] || 'most days') + (x.w === 'grave' && of ? ', to sit by ' + F.f(of.id) + '’s grave' : '') + '.'; },
-    scattered: (e, F, T) => { const nm = e.w.slice(0, 3).map((id) => F.p(id)), rest = Math.max(0, ((e.x && e.x.n) || e.w.length) - nm.length); return 'When ' + ST.pnEv(e, T) + ' closed, its regulars scattered' + (nm.length ? ': ' + (rest ? nm.join(', ') + ' and ' + (rest === 1 ? 'one other' : rest + ' others') : list(nm)) : '') + '.'; },
+    usual: (e, F, T) => { const x = e.x || {}, of = x.of != null ? P(x.of) : null; return F.p(e.w[0]) + ' has started going to ' + ST.pnEv(e, T) + ' ' + (x.w === 'dog' && e.h != null && e.h < 12 ? 'every morning with the dog' : USUALWHEN[x.w] || 'most days') + (x.w === 'grave' && of ? ', to sit by ' + F.f(of.id) + '’s grave' : '') + '.'; },
+    scattered: (e, F, T) => { const nm = e.w.slice(0, 3).map((id) => F.p(id)), rest = Math.max(0, ((e.x && e.x.n) || e.w.length) - nm.length); if (nm.length === 1 && !rest) return 'When ' + ST.pnEv(e, T) + ' closed, its one regular, ' + nm[0] + ', had to find somewhere else to go.';
+      return 'When ' + ST.pnEv(e, T) + ' closed, its regulars scattered' + (nm.length ? ': ' + (rest ? nm.join(', ') + ' and ' + (rest === 1 ? 'one other' : rest + ' others') : list(nm)) : '') + '.'; },
     emptyseat: (e, F, T) => 'Nobody sat in ' + F.f(e.w[0]) + '’s seat at ' + ST.pnEv(e, T) + '.',
     movedseats: (e, F, T) => F.p(e.w[0]) + ' found somewhere else to sit' + (e.w[1] != null && P(e.w[1]) ? ', away from ' + F.p(e.w[1]) : '') + '.'
   });

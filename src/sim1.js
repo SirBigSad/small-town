@@ -45,7 +45,8 @@
     if (o.x) e.x = o.x;
     // Businesses change names and hands, so the name it had that day is kept with the event.
     if (o.p != null && o.p >= 0) { const l = T.L[o.p]; if (l && l.biz && !l.biz.pub && l.n) (e.x = e.x || {}).pn = l.n; }
-    if (o.c) { const c = o.c.filter((x, n, a) => x != null && x > 0 && a.indexOf(x) === n && T.ei[x]); if (c.length) { e.c = c; c.forEach((x) => { if (T.ei[x].m === 1) T.ei[x].keep = 1; }); } }
+    // A followed-only event (ST.fo) cites only what the town keeps anyway: it never saves a small event from being forgotten.
+    if (o.c) { const c = o.c.filter((x, n, a) => x != null && x > 0 && a.indexOf(x) === n && T.ei[x] && !(o.fo && T.ei[x].m === 1 && !T.ei[x].keep)); if (c.length) { e.c = c; c.forEach((x) => { if (T.ei[x].m === 1) T.ei[x].keep = 1; }); } }
     T.E.push(e); T.ei[e.i] = e;
     if (e.m >= 2) for (let n = 0; n < e.w.length; n++) { const p = T.P[e.w[n]]; if (p && !p.d) ST.mem(p, e.i, o.f != null ? o.f : 0); }
     const hk = ST.HK.ev; if (hk.length) for (let n = 0; n < hk.length; n++) hk[n](e);
@@ -53,7 +54,9 @@
   };
   // An event written down only because the player follows someone (PLAN S1-0). It must not roll the dice, or following
   // would change the town: its hour comes from a hash of who and when instead. Returns the options it was given.
-  ST.fo = (o, a, b) => { if (o.h == null) o.h = 7 + Math.floor(ST.hash(a, b == null ? -1 : b, ST.C.day) * 14); return o; };
+  // o.fo: written down only because the player follows someone, so it never keeps a small cause from being forgotten
+  // (ST.ev): what the town remembers, and so what it does next, is the same whoever is followed (PLAN S1-0).
+  ST.fo = (o, a, b) => { if (o.h == null) o.h = 7 + Math.floor(ST.hash(a, b == null ? -1 : b, ST.C.day) * 14); o.fo = 1; return o; };
   // What a person carries with them. feel runs from -3 (worst) to 3 (best). The strongest memories are kept longest.
   ST.mem = (p, ei, feel) => {
     if (!p.mem) p.mem = [];

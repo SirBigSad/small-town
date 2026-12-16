@@ -127,7 +127,10 @@
   // strong word for the mild one (longest first), and the kinds in D.SOFT use their soft line (ST.TXTSOFT, view.js).
   // Display only: the simulation never reads either.
   D.STRONG = [['goddamn', 'gosh-darn'], ['damned', 'darned'], ['damn', 'darn'], ['hell', 'heck'], ['bastard', 'so-and-so']];
-  D.SOFT = { affair: 1, hardhouse: 1, assault: 1, overdose: 1 };
+  D.SOFT = { affair: 1, confront: 1, hardhouse: 1, assault: 1, overdose: 1 };
+  // With it off, an affair is a romance everywhere else too (a chip, a tie, a secret's name): W.adult swaps these after
+  // the strong words.
+  D.SOFTWORDS = [['an affair', 'a romance'], ['affairs', 'romances'], ['affair', 'romance']];
   D.AFTERDEATH = {
     funeral: 1, // the burial, a few days after
     will: 1, inherit: 1, heirloom: 1, homeplace: 1, // what they leave behind

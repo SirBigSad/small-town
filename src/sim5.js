@@ -4,7 +4,7 @@
 (function (ST) {
   'use strict';
   const D = ST.D, TR = D.TR, X = ST.X;
-  const P = (id) => ST.T.P[id], here = ST.here, HH = ST.HH;
+  const P = (id) => ST.T.P[id], here = ST.here, HH = ST.HH, hash = ST.hash;
   const ageAt = (p, day) => ST.age(p, day != null ? day : ST.T.day);
 
   // ---------- caches beside the town (PLAN 1.4) ----------
@@ -182,19 +182,20 @@
   const ret = (pl, act) => { wAct = act; return pl; };
   const retAt = (pl, act, home) => (pl >= 0 ? ret(pl, act) : ret(home, 'at home'));
   const retO = (o) => { wAct = o.act; if (o.g != null) wG = o.g; if (o.rt) wRt = 1; return o.pl; };
-  const whereCore = (p, day, hour) => {
+  // look: the day's lookups when the caller already has them (the town's clock asks for everyone at once).
+  const whereCore = (p, day, hour, look0, T0) => {
     wG = -1; wRt = 0;
-    const T = ST.T;
-    const h = HH(p), home = h ? h.pl : -1, look = dayLook(T, day), c = look.ymd, a = ageAt(p, day), wk = c.dow === 0 || c.dow === 6;
+    const T = T0 || ST.T;
+    const h = p.hh >= 0 ? T.H[p.hh] : null, home = h ? h.pl : -1, look = look0 || dayLook(T, day), c = look.ymd, a = Math.floor(((p.d || day) - p.b) / 365.25), wk = c.dow === 0 || c.dow === 6;
     if (p.out && day <= p.out[0]) return ret(-2, OUTWORDS[p.out[1]] || 'out of town');
-    const r2 = ST.hash(p.id, day, 77);
+    const r2 = hash(p.id, day, 77);
     if (hour < 5 || hour >= 23) { if (p.drink >= 2 && hour >= 23 && r2 < 0.4 && lotOf(T, look, 'bar') >= 0) return retAt(lotOf(T, look, 'bar'), 'closing down the bar', home); return ret(home, 'asleep'); }
     if (a < 5) return ret(home, 'at home');
-    if (p.g && ST.meetAt) { const mt = ST.meetAt(p, c, hour); if (mt) return retO(mt); }
+    if (p.g) { const mt = meetAt(p, c, hour); if (mt) return retO(mt); }
     // A usual (S1-B): the Sunday grave, the dog walk, the stool at the counter, Friday night at the pizza place.
-    if (p.rt && a >= 10) { const u = ST.usualAt(p, c, day, hour, wk); if (u) return retO(u); }
+    if (p.rt && a >= 10) { const u = usualAt(p, c, day, hour, wk); if (u) return retO(u); }
     // Free time for someone with no usual and no circle goes to the month's spot (S1-B), not a new place every day.
-    const free = !p.rt && !(p.g && p.g.length) && a >= 16, r = ST.hash(p.id, day, hour >> 1);
+    const free = !p.rt && !(p.g && p.g.length) && a >= 16, r = hash(p.id, day, hour >> 1);
     if (c.dow === 0 && hour >= 10 && hour < 12 && p.t[TR.faith] > 52) return retAt(lotOf(T, look, 'church'), 'at church', home);
     const fall = c.m === 8 || c.m === 9;
     if (c.dow === 5 && fall && hour >= 19 && hour < 22 && !T.flags.schoolClosed && (p.st === 'student' ? a >= 12 : r2 < 0.35)) return retAt(lotOf(T, look, 'school'), 'at the game', home);
@@ -236,14 +237,19 @@
   // The simulation reads this. Any change here changes towns: raise ST.SIM.
   // Three sampled hours a day (8 in the morning, noon, 7 in the evening). ST.atHour(h) writes down where everyone living
   // aged 16 and over is at that hour today (children only talk with children, and do that at school), the first time the
-  // simulation asks for it that day (only in play; never in the town's past). Each place is whereCore's, so the clock and
-  // the Map agree (tests/real.js compares them on 20 days); it costs about 0.15 ms an hour on a desktop. It is
+  // simulation asks for it that day (only in play; never in the town's past). The simulation only ever asks for one hour
+  // a day (ST.clockHour, from a hash), so the clock is one pass over the town a day. Each place is whereCore's, so the
+  // clock and the Map agree (tests/real.js compares them on 20 days); a pass costs about 0.15-0.2 ms on a desktop. It is
   // kept in ST.K(T).at = { day, h8, h12, h19 }, each { pos: [id] -> the place (-9 for someone not counted), by: [place] ->
   // [ids] } with only the public places in by, and emptied at the top of every day. What it holds depends on when in the
   // day it was written (someone hired at noon), so the screens never read it and never write it (PLAN 1.4): they call
   // ST.whereIs.
   // Talk (ST.interact) uses it: the people sitting together are the ones who talk, argue and pass news on.
   const ATH = ST.ATHOURS = [8, 12, 19];
+  // Which of the three hours the town's clock writes down today (from a hash of the seed and the day, never the dice):
+  // only that hour's roster is built, so the clock costs one pass over the town a day, not three. Talk with whoever p is
+  // really with happens at that hour; talkPlace still looks at all three hours for two people (ST.placeAt).
+  ST.clockHour = (T) => { const K = ST.K(T); if (K.ch && K.ch[0] === T.day) return K.ch[1]; const h = ATH[Math.floor(ST.hashK(T.seed, T.day, 'clock') * ATH.length)]; K.ch = [T.day, h]; return h; };
   const PRIV = { home: 1, apts: 1, trailer: 1, lot: 1, farm: 1 };
   // A place where people who do not live there meet: a shop, the church, the park, the school, the mill. Not a house.
   const isPub = (l) => !!l && !PRIV[l.k] && !l.ruin;
@@ -260,7 +266,8 @@
     x = a[key] = { pos: pos, by: by };
     for (let i = 0; i < live.length; i++) {
       const id = live[i], p = T.P[id]; if (day - p.b < A16) continue;
-      const pl = whereCore(p, day, hour);
+      if (p.out && day <= p.out[0]) { pos[id] = -2; continue; } // away: whereCore's first answer, without the call
+      const pl = whereCore(p, day, hour, look, T);
       pos[id] = pl;
       if (pl >= 0 && pub[pl] === 1) { const b = by[pl]; if (b) b.push(id); else by[pl] = [id]; }
     }
@@ -290,7 +297,7 @@
   // Pure: the same answer whenever it is asked. The screens use it; the simulation asks ST.placeAt (the town's clock).
   ST.whereIs = (p, day, hour) => { const pl = whereCore(p, day, hour), o = { pl: pl, act: wAct }; if (wG >= 0) o.g = wG; if (wRt) o.rt = 1; return o; };
   // Where a circle meets, if this person's circle is meeting right now.
-  ST.meetAt = (p, c, hour) => { const T = ST.T; if (!p.g || !T.G) return null; for (let i = 0; i < p.g.length; i++) { const g = T.G[p.g[i]]; if (g && !g.gone && X.meets(g, c, hour)) { const pl = X.gplace(g); if (pl >= 0) return { pl: pl, act: D.GROUPS[g.k].act, g: g.i }; } } return null; };
+  const meetAt = ST.meetAt = (p, c, hour) => { const T = ST.T; if (!p.g || !T.G) return null; for (let i = 0; i < p.g.length; i++) { const g = T.G[p.g[i]]; if (g && !g.gone && X.meets(g, c, hour)) { const pl = X.gplace(g); if (pl >= 0) return { pl: pl, act: D.GROUPS[g.k].act, g: g.i }; } } return null; };
 
   // ---------- hashing with any number of keys (PLAN 1.10, S1-A) ----------
   // The simulation reads this. Any change here changes towns: raise ST.SIM.
@@ -356,20 +363,21 @@
   // One grown-up next door to p, picked with one roll (ST.interact's branch): the same answer as
   // ST.nbAdults(p)[ri(length)], without building the lists (it runs on about one talk in eight, in history too).
   // null, and no roll, when nobody grown lives next door.
-  const pickBuf = [];
+  const pickBuf = new Int32Array(4096);
   ST.nbPick = (p) => {
     const T = ST.T, h = HH(p); if (!h || h.pl == null || h.pl < 0) return null;
     const l = T.L[h.pl]; if (!l) return null;
-    const ls = ST.nbLots(h.pl), lim = (ST.C ? ST.C.day : T.day) - 18 * 365.25, buf = pickBuf; buf.length = 0;
+    const ls = ST.nbLots(h.pl), lim = (ST.C ? ST.C.day : T.day) - 18 * 365.25, buf = pickBuf, P0 = T.P, H0 = T.H, me = h.i;
+    let n = 0;
     for (let a = -1; a < ls.length; a++) {
       const hh = a < 0 ? l.hh : T.L[ls[a]].hh;
       for (let i = 0; i < hh.length; i++) {
-        const hi = hh[i]; if (hi === h.i) continue; const o = T.H[hi]; if (!o || o.gone) continue;
-        const m = o.m; for (let j = 0; j < m.length; j++) { const q = T.P[m[j]]; if (!q.d && !q.aw && q.b <= lim) buf.push(q); }
+        const hi = hh[i]; if (hi === me) continue; const o = H0[hi]; if (!o || o.gone) continue;
+        const m = o.m; for (let j = 0; j < m.length && n < buf.length; j++) { const q = P0[m[j]]; if (!q.d && !q.aw && q.b <= lim) buf[n++] = q.id; }
       }
     }
-    if (!buf.length) return null;
-    const q = buf[ST.ri(buf.length)]; buf.length = 0; return q;
+    if (!n) return null;
+    return P0[buf[ST.ri(n)]];
   };
   // Do p and q live next door to each other? Either way round: the nearest six on a long street are not always mutual.
   // (Read from the lots without building the lists: the same answer as looking in ST.nbHH either way round.)
@@ -387,6 +395,8 @@
   // A new family next door: the kindest grown-up on the street may bring something over. If nobody does, the household
   // keeps h.unw (the day it came) until someone does, or for a year. Nobody rolls when nobody lives next door.
   const kindest = (L) => { let b = null; for (let n = 0; n < L.length; n++) { const q = L[n]; if (!b || q.t[TR.kind] > b.t[TR.kind] || (q.t[TR.kind] === b.t[TR.kind] && q.id < b.id)) b = q; } return b; };
+  // A family new to the street: come to town, or bought or built a house here (a move across town is new to the street too).
+  const NEWHOME = { arrived: 1, boughthome: 1, builthome: 1 };
   ST.welcome = (h, cause, rate) => {
     const T = ST.T, ad = ST.adults(h); if (!ad.length) return -1;
     const o = kindest(ST.nbAdults(ad[0]).filter((q) => q.hh !== h.i)); if (!o) { if (!h.unw) h.unw = ST.C.day; return -1; }
@@ -401,19 +411,25 @@
     if (h.gone || !h.m.length || T.day - h.unw > 365) { delete h.unw; return; }
     // Later on, a neighbour may still come by: the first welcome cites the family's arrival when it is still on record.
     const ad = ST.adults(h);
-    let cause = -1; for (let i = T.E.length - 1; i >= 0 && T.E[i].d >= h.unw; i--) { const e = T.E[i]; if (e.k === 'arrived' && e.d === h.unw && ad.some((q) => e.w.indexOf(q.id) >= 0)) { cause = e.i; break; } }
+    let cause = -1; for (let i = T.E.length - 1; i >= 0 && T.E[i].d >= h.unw; i--) { const e = T.E[i]; if (NEWHOME[e.k] && e.d === h.unw && ad.some((q) => e.w.indexOf(q.id) >= 0)) { cause = e.i; break; } }
     if (cause > 0) ST.welcome(h, cause, 600);
   });
-  // An old feud next door can end: when trouble comes to one side (a death in the house, a blizzard), a kind neighbour on
-  // the other side may bring help without being asked, and the other may take the hand held out.
+  // An old feud next door can end: when trouble comes to one side (a death in the house, a blizzard), someone kind in the
+  // house next door, the one in the feud or someone living with them (families take sides, and a wife may still bring
+  // supper), may bring help without being asked, and the other may take the hand held out. People who fall into feuds are
+  // seldom kind themselves, so the help mostly comes from the rest of the house. The giver is the first kind grown-up of
+  // that house, the one in the feud first; one roll for them, one for the answer.
   ST.feudThaw = (m, cause) => {
     const T = ST.T; if (!here(m) || !m.r) return -1;
     const ks = ST.rkeys(m);
     for (let i = 0; i < ks.length; i++) {
       const r = m.r[ks[i]]; if (!r[4]) continue;
-      const n = P(+ks[i]); if (!here(n) || ageAt(n) < 18 || n.t[TR.kind] <= 55 || !ST.isNb(m, n)) continue;
-      if (!ST.ch(n.t[TR.kind] / 200)) continue;
-      const e = ST.ev('peaceoffer', [n.id, m.id], { m: 2, c: [cause, r[4]], f: 1 });
+      const n = P(+ks[i]); if (!here(n) || !ST.isNb(m, n)) continue;
+      const h = HH(n); let o = ageAt(n) >= 18 && n.t[TR.kind] > 55 ? n : null;
+      if (!o && h) for (let j = 0; j < h.m.length && !o; j++) { const x = P(h.m[j]); if (x !== n && here(x) && ageAt(x) >= 18 && x.t[TR.kind] > 55 && !(x.r[m.id] && x.r[m.id][4])) o = x; }
+      if (!o || !ST.ch(o.t[TR.kind] / 200)) continue;
+      const e = ST.ev('peaceoffer', [o.id, m.id], { m: 2, c: [cause, r[4]], f: 1, x: o !== n ? { f: n.id } : undefined });
+      if (o !== n) ST.bump(m, o, 8, 5);
       if (ST.ch((m.t[TR.kind] + 50 - m.t[TR.temper]) / 150)) ST.peace(m, n, e); else ST.bump(m, n, 6, 3);
       return e;
     }
@@ -464,11 +480,13 @@
   X.rtPlaceOk = (l) => !!l && (l.biz ? !l.biz.closed : !!RTPUB[l.k]) && !l.ruin;
   X.rtHas = (p, why) => { const rt = p.rt; if (rt) for (let i = 0; i < rt.length; i++) if (rt[i][5] === why) return rt[i]; return null; };
   X.rtReg = (p) => X.rtHas(p, 'reg') || X.rtHas(p, 'grief');
+  X.rtAt = (p, pl) => { const rt = p.rt; if (rt) for (let i = 0; i < rt.length; i++) if (rt[i][0] === pl) return rt[i]; return null; };
   // Every write of p.rt clears the slot index and keeps the list of who has a usual (K.rth) up to date.
   const rtDirty = (T, p) => { const K = ST.K(T); K.slot = null; if (K.rth && p) { const i = K.rth.indexOf(p.id); if (p.rt && i < 0) K.rth.push(p.id); else if (!p.rt && i >= 0) K.rth.splice(i, 1); } };
   X.setRt = (p, e) => {
     const T = ST.T; if (!p.rt) p.rt = [];
     for (let i = 0; i < p.rt.length; i++) if (p.rt[i][5] === e[5]) { p.rt.splice(i, 1); break; } // one habit per reason
+    for (let i = p.rt.length - 1; i >= 0; i--) if (p.rt[i][0] === e[0]) p.rt.splice(i, 1); // and one a place: the new one takes over
     if (p.rt.length >= RTMAX) p.rt.shift();
     p.rt.push(e); X.hold(e[4]); rtDirty(T, p);
     return e;
@@ -569,9 +587,42 @@
   };
   const openLot = (k) => { const l = ST.T.L.find((x) => x.k === k && !(x.biz && x.biz.closed) && !x.ruin); return l || null; };
   // A new habit, with its 'usual' event: "{0} has started going to {p} {when}." (town; m 1, not kept).
-  const MOVEIN = { arrived: 1, movedin: 1, boughthome: 1, builthome: 1 }, RETIRED = { retired: 1 };
+  const MOVEIN = { arrived: 1, movedin: 1, boughthome: 1, builthome: 1, wedding: 1, returned: 1 }, RETIRED = { retired: 1 };
+  // The people p is in a feud with, here in town (ids, smallest first; most people have none).
+  const feudBuf = [];
+  const feudsOf = (p) => { const T = ST.T, out = feudBuf, ks = ST.rkeys(p); out.length = 0; for (let i = 0; i < ks.length; i++) if (p.r[ks[i]][4]) { const q = T.P[+ks[i]]; if (q && here(q)) out.push(q); } return out; };
+  // Does q usually turn up at this place and hour on one of these weekdays (a habit, or a circle meeting there)? The same
+  // answer as looking for q in the slot index under those keys, without building it.
+  const usuallyAt = (q, pl, days, hour) => {
+    const T = ST.T, rt = q.rt;
+    if (rt) for (let i = 0; i < rt.length; i++) if (rt[i][0] === pl && rt[i][2] === hour && (rt[i][1] & days)) return true;
+    if (q.g) for (let i = 0; i < q.g.length; i++) {
+      const g = T.G[q.g[i]], gd = g && D.GROUPS[g.k]; if (!g || g.gone || !gd || gd.home || gd.hr !== hour || X.gplace(g) !== pl) continue;
+      for (let d = 0; d < gd.dow.length; d++) if (days & (1 << gd.dow[d])) return true;
+    }
+    return false;
+  };
+  // Someone p is in a feud with who already turns up at this place and hour on one of these weekdays.
+  const feudSlot = (p, pl, days, hour) => {
+    const fs = feudsOf(p);
+    for (let i = 0; i < fs.length; i++) if (usuallyAt(fs[i], pl, days, hour)) { fs.length = 0; return true; }
+    fs.length = 0; return false;
+  };
+  // Why the dog walk began: the dog's coming home when it is on record, else the day the walker (or the grown-ups of the
+  // house) moved in or married into it, else the walker's own birth in that house.
+  const dogCause = (p, h, pet) => {
+    const T = ST.T; if (pet.ev > 0 && T.ei[pet.ev]) return pet.ev;
+    let c = lastKept(p, MOVEIN); if (c > 0) return c;
+    const ad = ST.adults(h); for (let i = 0; i < ad.length; i++) if (ad[i] !== p) { c = lastKept(ad[i], MOVEIN); if (c > 0) return c; }
+    return p.bEv && T.ei[p.bEv] ? p.bEv : -1;
+  };
+  // A new habit begins with a cause on record, never at a place p already goes to, and never in the seat of someone p is
+  // in a feud with (who moved seats once does not come back to the same stool; the dog walk goes out in the morning).
+  // Returns the 'usual' event, or -1 when it does not begin.
   const startRt = (p, l, days, hour, cause, why, of) => {
     const T = ST.T;
+    if (!(cause > 0 && T.ei[cause]) || X.rtAt(p, l.i)) return -1;
+    if (feudSlot(p, l.i, days, hour)) { if (why !== 'dog' || feudSlot(p, l.i, days, 7)) return -1; hour = 7; }
     const e = ST.ev('usual', [p.id], { m: 1, p: l.i, h: hour, c: [cause], x: Object.assign({ w: why, dm: days }, of != null ? { of: of } : null) });
     X.setRt(p, [l.i, days, hour, ST.C.day, cause > 0 && T.ei[cause] ? cause : -1, why]);
     return e;
@@ -593,26 +644,25 @@
       if (a >= 18 && !X.rtHas(p, 'grave')) {
         let dead = null; const cand = p.kids.concat(p.wid != null ? [p.wid] : []);
         for (let i = 0; i < cand.length; i++) { const o = cand[i] >= 0 ? T.P[cand[i]] : null; if (o && o.d && o.bur && !o.aw && C.day - o.d < 1826 && o.dEv && T.ei[o.dEv] && (!dead || o.d > dead.d)) dead = o; }
-        if (dead) { const cem = openLot('cemetery'); if (cem && ST.ch(0.1 + p.t[TR.faith] / 500)) { startRt(p, cem, 1, 12, dead.dEv, 'grave', dead.id); continue; } }
+        if (dead) { const cem = openLot('cemetery'); if (cem && ST.ch(0.1 + p.t[TR.faith] / 500)) { if (startRt(p, cem, 1, 12, dead.dEv, 'grave', dead.id) >= 0) continue; } }
       }
       // 2. A dog at home: someone walks it to the park every evening (one walker a house).
       if (!dogWalk && a >= 10 && h.pets.some((x) => x.k === 'dog')) {
         const pet = h.pets.find((x) => x.k === 'dog'), park = openLot('park');
         const walker = pet.by != null && T.P[pet.by] && T.P[pet.by].hh === h.i && here(T.P[pet.by]) && ageAt(T.P[pet.by], C.day) >= 10 ? T.P[pet.by] : p;
         if (park && walker === p && ST.ch(0.3)) {
-          const c = pet.ev > 0 && T.ei[pet.ev] ? pet.ev : (lastKept(p, MOVEIN) > 0 ? lastKept(p, MOVEIN) : lastKept(p));
-          startRt(p, park, ALLDAYS, 19, c, 'dog'); dogWalk = true; continue;
+          if (startRt(p, park, ALLDAYS, 19, dogCause(p, h, pet), 'dog') >= 0) { dogWalk = true; continue; }
         }
       }
       // 3. Out of work and drinking: the bar at three on weekdays.
       if (p.st === 'jobless' && p.drink >= 1 && a >= 21 && !X.rtHas(p, 'jobless')) {
         const bar = openLot('bar'), c = p.why.jobless != null && T.ei[p.why.jobless] ? p.why.jobless : -1;
-        if (bar && c > 0 && ST.ch(0.3)) { startRt(p, bar, WEEKDAYS, 15, c, 'jobless'); continue; }
+        if (bar && c > 0 && ST.ch(0.3)) { if (startRt(p, bar, WEEKDAYS, 15, c, 'jobless') >= 0) continue; }
       }
       // 4. Teens: Friday night at the pizza place (with none in town, the bowling alley, else the park).
       if (a >= 14 && a < 18 && !X.rtHas(p, 'teen')) {
         const pz = openLot('pizza') || openLot('alley') || openLot('park');
-        if (pz && ST.ch(0.02 + p.t[TR.soc] / 1000)) { startRt(p, pz, 32, 19, lastKept(p), 'teen'); continue; }
+        if (pz && ST.ch(0.02 + p.t[TR.soc] / 1000)) { if (startRt(p, pz, 32, 19, p.bEv || -1, 'teen') >= 0) continue; }
       }
       // 5. Retired and not in the coffee crowd: the diner or the cafe every weekday morning, where friends already go.
       if (p.st === 'retired' && !p.job && p.t[TR.soc] > 40 && !X.rtHas(p, 'retired') && !X.rtReg(p) && !inCoffee(p)) {
@@ -620,7 +670,7 @@
           const din = openLot('diner'), caf = openLot('cafe');
           let l = din && caf ? null : din || caf;
           if (!l && din) { const f = (pl) => { let n2 = 0; for (const k in p.r) { if (p.r[k][0] > 40) { const o = T.P[+k]; if (here(o) && o.rt && o.rt.some((x) => x[0] === pl)) n2++; } } return n2; }; const fd = f(din.i), fc = f(caf.i); l = fd > fc ? din : fc > fd ? caf : p.t[TR.soc] > 55 ? din : caf; }
-          if (l) { const r0 = lastKept(p, RETIRED); startRt(p, l, WEEKDAYS, 7, r0 > 0 ? r0 : lastKept(p), 'retired'); continue; }
+          if (l && startRt(p, l, WEEKDAYS, 7, lastKept(p, RETIRED), 'retired') >= 0) continue;
         }
       }
     }
@@ -628,14 +678,14 @@
   const inCoffee = (p) => { const T = ST.T; if (!p.g) return false; for (let i = 0; i < p.g.length; i++) { const g = T.G[p.g[i]]; if (g && !g.gone && g.k === 'coffee') return true; } return false; };
   // 6. Two people in a feud with the same usual: the one with less nerve (the higher id on a tie) moves seats.
   const movedSeats = (p) => {
-    const T = ST.T, m = ST.slots(T);
+    const fs = feudsOf(p); if (!fs.length) return;
+    const qs = fs.slice(); fs.length = 0;
     for (let i = p.rt.length - 1; i >= 0; i--) {
-      const e = p.rt[i], ids = m[X.rtKey(e)]; if (!ids) continue;
-      for (let j = 0; j < ids.length; j++) {
-        const q = T.P[ids[j]]; if (q === p || !here(q)) continue;
-        const f = p.r[q.id] && p.r[q.id][4]; if (!f) continue;
+      const e = p.rt[i], days = 1 << firstDow(e);
+      for (let j = 0; j < qs.length; j++) {
+        const q = qs[j]; if (!usuallyAt(q, e[0], days, e[2])) continue;
         if (p.t[TR.nerve] > q.t[TR.nerve] || (p.t[TR.nerve] === q.t[TR.nerve] && p.id < q.id)) continue;
-        ST.ev('movedseats', [p.id, q.id], { m: 1, p: e[0], h: e[2], c: [f] });
+        ST.ev('movedseats', [p.id, q.id], { m: 1, p: e[0], h: e[2], c: [p.r[q.id][4]] });
         X.dropRt(p, i); break;
       }
       if (!p.rt) return;
@@ -661,7 +711,7 @@
       const r = ST.rnd();
       let to = null;
       if (r < 0.5) to = openLot(pl.k) || (ALT[pl.k] ? openLot(ALT[pl.k]) : null);
-      else if (r >= 0.8 && p.drink >= 1 && pl.k !== 'bar') { const bar = openLot('bar'); if (bar) { X.setRt(p, [bar.i, ALLDAYS, 18, C.day, sc, old[5] === 'teen' ? 'teen' : 'reg']); continue; } }
+      else if (r >= 0.8 && p.drink >= 1 && pl.k !== 'bar' && ageAt(p) >= 21) { const bar = openLot('bar'); if (bar) { X.setRt(p, [bar.i, ALLDAYS, 18, C.day, sc, old[5] === 'teen' ? 'teen' : 'reg']); continue; } }
       if (to && to.i !== pl.i) X.setRt(p, [to.i, old[1], old[2], C.day, sc, old[5]]);
       else p.n[2] = Math.max(0, p.n[2] - 15);
     }
@@ -685,7 +735,7 @@
   // at work, at work wins. Grave visits and the dog walk take an hour; the rest two, on most days.
   const RTACT = { grave: 'visiting the grave', dog: 'walking the dog', jobless: 'drinking early', teen: 'hanging around with friends', retired: 'having coffee, a regular', putter: 'puttering around' };
   const RTLEN = { grave: 1, dog: 1 };
-  ST.usualAt = (p, c, day, hour, wk) => {
+  const usualAt = ST.usualAt = (p, c, day, hour, wk) => {
     const T = ST.T, rt = p.rt; if (!rt || p.low || p.ill || p.aw || p.d) return null;
     for (let i = 0; i < rt.length; i++) {
       const e = rt[i], w = e[5]; if (!(e[1] & (1 << c.dow)) || hour < e[2] || hour >= e[2] + (RTLEN[w] || 2)) continue;
