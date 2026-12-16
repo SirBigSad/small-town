@@ -665,7 +665,11 @@
     L.push('Speed ' + S.speed + (S.paused ? ' (paused)' : '') + ' · while away ' + S.away + ' · last save ' + (S.saveFail ? 'FAILED' : 'ok') + ' · restore points ' + kIndex().pts.length + ' · kept towns ' + kIndex().towns.length);
     if (V.hc && V.hc.rows && V.hc.T === T) L.push('Health check: ' + V.hc.rows.map((r) => (r[0] === false ? 'PROBLEM ' : r[0] === 'na' ? 'not for this town ' : r[0] ? 'ok ' : '? ') + r[1]).join('; '));
     // The laws (S0.6): the broken ones' ids and counts, judged by the town's own version.
-    if (T && ST.lawCheck) { const lc = V.hc && V.hc.T === T && V.hc.laws ? V.hc.laws : ST.lawCheck(T); L.push('Laws: ' + lc.ok.length + ' hold, ' + lc.broken.length + ' broken' + (lc.broken.length ? ' (' + lc.broken.map((b) => b.id + ' ' + b.n).join(', ') + ')' : '') + ', ' + lc.skipped.length + ' not for this town'); }
+    // A check from an earlier town day is not reused: the laws are judged again on the town as it is now.
+    if (T && ST.lawCheck) {
+      const lc = V.hc && V.hc.T === T && V.hc.laws && V.hc.key === firstKey(T) + ':' + T.day ? V.hc.laws : ST.lawCheck(T), later = lc.skipped.filter((id) => ST.LAWS.byId(id) && ST.LAWS.byId(id).from > ST.SIM).length;
+      L.push('Laws: ' + lc.ok.length + ' hold, ' + lc.broken.length + ' broken' + (lc.broken.length ? ' (' + lc.broken.map((b) => b.id + ' ' + b.n).join(', ') + ')' : '') + ', ' + (lc.skipped.length - later) + ' not for this town, ' + later + ' for a later build');
+    }
     L.push('Phone: ' + (navigator.userAgent || '?') + ' · screen ' + window.innerWidth + '×' + window.innerHeight);
     if (e) L.push('', 'Last problem, ' + new Date(e.at).toISOString() + ', in ' + e.where + (e.when ? ' (town date ' + e.when + ')' : '') + ', build ' + e.build + ':', e.msg, e.stack || '');
     else L.push('', 'No problem on record.');
@@ -690,8 +694,9 @@
         const p = ST.audit ? ST.audit(T, { laws: false }) : [], L = ST.lawCheck ? ST.lawCheck(T) : null;
         if (!L) { row(!p.length, p.length ? p.length + ' things don’t add up' : 'Everyone and everything adds up', p.length ? p.slice(0, 4).join('. ') + '.' : 'People, families, homes, jobs, the council, circles, cases, loans and the causes of every event: the same check as the computer tests.'); return; }
         hc.laws = L; const all = L.ok.length + L.broken.length, nb = L.broken.length;
-        row(!nb && !p.length, 'The laws of the town: ' + (nb ? (all - nb) + ' of ' + all + ' hold' : all + ' hold'),
-          (nb ? 'Broken: ' + L.broken.slice(0, 3).map((b) => b.words.toLowerCase()).join('; ') + '. ' : 'Bodies, time, family, knowing, places, money, stories and how many live here: the same laws the computer tests. ') + (p.length ? p.length + ' other things don’t add up: ' + p.slice(0, 3).join('. ') + '.' : ''));
+        // The laws themselves are listed under this row (UI.lawsCard), so the row only sums them up.
+        row(!nb && !p.length, !nb && !p.length ? 'Everyone and everything adds up' : 'Something doesn’t add up',
+          (nb ? nb + ' of the ' + all + (nb === 1 ? ' laws is' : ' laws are') + ' broken: they are listed below. ' : 'All ' + all + ' laws of the town hold, and people, families, homes, jobs, money and the causes of every event add up. ') + (p.length ? p.length + ' other things don’t add up: ' + p.slice(0, 3).join('. ') + '.' : ''));
       },
       () => {
         const full = ST.pack(), light = (ST.packLight || ST.pack)(), kb = Math.round(light.length / 1024);

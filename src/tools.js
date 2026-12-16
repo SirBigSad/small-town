@@ -49,7 +49,19 @@
     dollarflag: 'an old council record about the dollar store', dollarlot: 'a dollar store permit that never found a lot', secretout: 'a secret everyone knew, still marked Only you know' };
   TOOLS.repairWord = (k) => REPW[k] || 'an old record';
   TOOLS.repairs = () => getJSON('repairs', {});
-  ST.noteRepair = (name) => { try { const r = TOOLS.repairs(), o = r[name] || [0, '']; r[name] = [o[0] + 1, String(A.BUILD)]; put('repairs', r); } catch (e) { /* the tools never stop the town */ } };
+  // Each town counts once per kind of repair: a copy that is opened again without being saved (the kept day you arrived,
+  // opened by every health check; a kept town or restore point opened twice) needs the same repairs again, and those are
+  // not counted twice. 'repairSeen' keeps the towns' seed:start:kind already counted (the last 200); every repair of a
+  // kind made while that one town is open still counts.
+  let openT = null, openK = {};
+  ST.noteRepair = (name) => {
+    try {
+      const T = ST.T, key = T ? T.seed + ':' + T.start + ':' + name : name;
+      if (T !== openT) { openT = T; openK = {}; }
+      if (!openK[key]) { const seen = getJSON('repairSeen', []); if (seen.indexOf(key) >= 0) return; seen.push(key); put('repairSeen', seen.slice(-200)); openK[key] = 1; }
+      const r = TOOLS.repairs(), o = r[name] || [0, '']; r[name] = [o[0] + 1, String(A.BUILD)]; put('repairs', r);
+    } catch (e) { /* the tools never stop the town */ }
+  };
   // Repairs made while the town opened, before this file was loaded.
   (ST.repairsWaiting || []).splice(0).forEach((x) => ST.noteRepair(x[0], x[1]));
 

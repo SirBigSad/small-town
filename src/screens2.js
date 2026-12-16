@@ -657,7 +657,7 @@
   UI.health = (A) => {
     const T = ST.T, hc = A.V.hc, mine = hc && T && hc.key.indexOf(T.seed + ':' + T.start + ':') === 0;
     let h = head('Your towns · health', 'Town health check');
-    h += '<p class="ctext">The same check the app gets on the computer before every build, run here on your town. It looks at everyone and everything, saves a copy and opens it again, and checks that Rewind gives the very same town on this build. Your town isn’t changed.</p>';
+    h += '<p class="ctext">The same check the app gets on the computer before every build, run here on your town. It checks the town’s laws, looks at everyone and everything, saves a copy and opens it again, and checks that Rewind gives the very same town on this build. Your town isn’t changed.</p>';
     if (!T) h += '<div class="note">There is no town to check.</div>';
     else if (mine && hc.rows.length) {
       h += shead(hc.busy ? 'Checking' : 'What it found') + '<div class="list">' + hc.rows.map((r) => '<div class="card"><div class="ctitle">' + esc(r[1]) + ' ' + (r[0] === true ? '<span class="tag ok">All good</span>' : r[0] === false ? '<span class="tag bad">Problem</span>' : r[0] === 'na' ? '<span class="tag">Not for this town</span>' : '<span class="tag">Not yet</span>') + '</div><div class="ctext">' + esc(r[2] || '') + '</div></div>').join('') + '</div>';
@@ -675,7 +675,9 @@
   };
   // The laws of the town (S0.6, Y75; src/laws.js): one row per group with a tick or how many are broken. Tap a group
   // (action lawg, A.V.lawg) to see its laws; a broken law lists the people it is about, each a tap away, with what is
-  // wrong. Laws from a newer version than the town fold into "Not for this town". res is ST.lawCheck's answer.
+  // wrong (the name is not said twice: a line that starts with it drops it under the person's row). Laws that start in a
+  // later build (from > ST.SIM) fold into "Not yet"; laws of this build that are newer than the version the town was
+  // founded in fold into "Not for this town". res is ST.lawCheck's answer.
   const LAWIC = { b: ['heart', 'family'], t: ['clock', 'town'], f: ['family', 'family'], k: ['ear', 'gossip'], p: ['home', 'town'], m: ['chart', 'money'], s: ['scroll', 'trouble'], n: ['group', 'school'] };
   UI.lawsCard = (A, res) => {
     const LOOK = ST.LOOK, open = A.V.lawg, LW = ST.LAWS || [], byId = {}, all = res.ok.length + res.broken.length;
@@ -684,10 +686,14 @@
       const b = byId[x.id];
       let r = '<div class="erow"><span class="ebody"><span class="etext">' + esc(x.words) + ' ' + (b ? '<span class="tag bad">Broken' + (b.n > 1 ? ' · ' + b.n : '') + '</span>' : '<span class="tag ok">Holds</span>') + '</span></span></div>';
       if (b) {
-        const seen = {};
+        const seen = {}, said = {}, cap = (w) => w.charAt(0).toUpperCase() + w.slice(1);
         b.what.forEach((w, i) => {
+          if (said[w]) return; said[w] = 1;
           const who = (b.who[i] || []).filter((id) => P(id) && !seen[id]);
-          if (who.length) { seen[who[0]] = 1; r += LOOK.personRow(P(who[0]), { sub: w, noMood: true }); } else r += '<p class="ctext">' + esc(w) + '</p>';
+          if (who.length) {
+            seen[who[0]] = 1; const n = ST.full(P(who[0])), rest = w.indexOf(n + ' ') === 0 ? w.slice(n.length + 1) : w.indexOf(n + ', ') === 0 ? w.slice(n.length + 2) : null;
+            r += LOOK.personRow(P(who[0]), { sub: rest ? cap(rest) : cap(w), noMood: true });
+          } else r += '<p class="ctext">' + esc(cap(w)) + '</p>';
         });
         if (b.n > b.what.length) r += '<p class="hint">And ' + (b.n - b.what.length) + ' more.</p>';
       }
@@ -702,14 +708,18 @@
       h += LOOK.numRow(ic[0], ic[1], name, nb ? nb + ' of ' + ls.length + ' broken' : 'All ' + ls.length + ' hold', nb ? nb : LOOK.icon('check', 'sm'), 'lawg', g);
       if (open === g) h += '<div class="card">' + ls.map(lawRow).join('') + '</div>';
     });
-    if (res.skipped.length) {
-      h += LOOK.numRow('lock', 'town', 'Not for this town', res.skipped.length + ' laws from a newer version than ' + esc(ST.T ? ST.T.name : 'this town') + '’s', res.skipped.length, 'lawg', 'skip');
-      if (open === 'skip') h += '<div class="card">' + LW.filter((x) => res.skipped.indexOf(x.id) >= 0).map((x) => '<div class="erow"><span class="ebody"><span class="etext">' + esc(x.words) + ' <span class="tag">Not for this town</span></span></span></div>').join('') + '</div>';
-    }
+    const fold = (ids, key, title, sub, tag) => {
+      if (!ids.length) return;
+      h += LOOK.numRow('lock', 'town', title, sub, ids.length, 'lawg', key);
+      if (open === key) h += '<div class="card">' + LW.filter((x) => ids.indexOf(x.id) >= 0).map((x) => '<div class="erow"><span class="ebody"><span class="etext">' + esc(x.words) + ' <span class="tag">' + tag + '</span></span></span></div>').join('') + '</div>';
+    };
+    const later = res.skipped.filter((id) => { const x = ST.LAWS.byId(id); return x && x.from > ST.SIM; }), older = res.skipped.filter((id) => later.indexOf(id) < 0);
+    fold(older, 'skip', 'Not for this town', older.length + (older.length === 1 ? ' law' : ' laws') + ' newer than the version ' + esc(ST.T ? ST.T.name : 'this town') + ' was founded in', 'Not for this town');
+    fold(later, 'later', 'Not yet', later.length + (later.length === 1 ? ' law that starts' : ' laws that start') + ' in a later build', 'Later build');
     h += '</div>';
-    // Repairs counted on this phone as older towns opened (tools.js; none in node).
-    const rp = A.TOOLS && A.TOOLS.repairs ? A.TOOLS.repairs() : null, ks = rp ? Object.keys(rp) : [];
-    if (rp) h += '<p class="hint">Repairs made on this phone: ' + (ks.length ? ks.reduce((a, k) => a + rp[k][0], 0) + ' (' + ks.map((k) => esc(A.TOOLS.repairWord(k)) + (rp[k][0] > 1 ? ' × ' + rp[k][0] : '')).join(', ') + '). That is normal for a town from an older version.' : 'none.') + '</p>';
+    // Repairs counted on this phone as older towns opened (tools.js; none in node). Said only when there were some.
+    const rp = A.TOOLS && A.TOOLS.repairs ? A.TOOLS.repairs() : null, ks = rp ? Object.keys(rp).filter((k) => rp[k][0] > 0) : [], nr = ks.reduce((a, k) => a + rp[k][0], 0);
+    if (nr) h += '<p class="hint">Older towns opened on this phone needed ' + (nr === 1 ? 'one small repair' : nr + ' small repairs') + ' (' + ks.map((k) => esc(A.TOOLS.repairWord(k)) + (rp[k][0] > 1 ? ' × ' + rp[k][0] : '')).join(', ') + '). That is normal: the app fixes old records as a town opens.</p>';
     return h;
   };
   // The last problem the app ran into, and the bug report.

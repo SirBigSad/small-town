@@ -120,13 +120,20 @@ if (ST.pack() !== before2 || ST.T !== T) { fails++; console.log('FAIL planning a
     draw('health, laws hold', () => UI.health(A), () => { V.hc = hcL(L); V.lawg = null; });
     const h0 = UI.health(A); if (h0.indexOf('data-act="lawg"') < 0 || h0.indexOf('All ' + all + ' laws of the town hold') < 0) { fails++; console.log('FAIL the health check does not show the laws holding'); }
     ST.LAWS.groups.forEach(([g]) => draw('health, laws group ' + g, () => UI.health(A), () => { V.lawg = g; }));
-    const who = T.live[5], fake = JSON.parse(JSON.stringify(L)); fake.ok = fake.ok.filter((id) => id !== 'b-grown-student'); fake.broken.push({ id: 'b-grown-student', group: 'b', words: ST.LAWS.byId('b-grown-student').words, who: [[who]], what: [ST.full(P(who)) + ' is 19 and still in school'], n: 1 });
+    const who = T.live[5], fake = JSON.parse(JSON.stringify(L)); fake.ok = fake.ok.filter((id) => id !== 'b-grown-student'); fake.broken.push({ id: 'b-grown-student', group: 'b', words: ST.LAWS.byId('b-grown-student').words, who: [[who]], what: [ST.full(P(who)) + ' is ' + ST.age(P(who), T.day) + ' and still in school'], n: 1 });
     draw('health, a law broken', () => UI.health(A), () => { V.hc = hcL(fake); V.lawg = 'b'; });
     const h1 = UI.health(A);
     if (h1.indexOf((all - 1) + ' of ' + all) < 0 || h1.indexOf('data-act="person" data-arg="' + who + '"') < 0 || h1.indexOf('still in school') < 0 || h1.indexOf('Broken') < 0) { fails++; console.log('FAIL a broken law on the health check: no count, no person to tap or no words'); }
     const s0 = T.sim; T.sim = 1; const old = ST.lawCheck(T); T.sim = s0;
     draw('health, an older town\'s laws', () => UI.health(A), () => { V.hc = hcL(old); V.lawg = 'skip'; });
-    if (!old.skipped.length || UI.health(A).indexOf('Not for this town') < 0) { fails++; console.log('FAIL laws from a later version are not folded away for an older town'); }
+    if (!old.skipped.length || UI.health(A).indexOf('Not yet') < 0 || UI.health(A).indexOf('newer version') >= 0) { fails++; console.log('FAIL laws that start in a later build are not folded into Not yet'); }
+    // A law of this build newer than the town's own version (none today: a fake answer) folds into "Not for this town".
+    const older = JSON.parse(JSON.stringify(old)); older.ok = older.ok.filter((id) => id !== 'b-mother-age'); older.skipped.push('b-mother-age');
+    draw('health, laws newer than the town', () => UI.health(A), () => { V.hc = hcL(older); V.lawg = 'skip'; });
+    if (UI.health(A).indexOf('Not for this town') < 0 || UI.health(A).indexOf('was founded in') < 0) { fails++; console.log('FAIL laws newer than the town are not folded into Not for this town'); }
+    draw('health, laws for a later build', () => UI.health(A), () => { V.lawg = 'later'; });
+    // The guide and What's new give the number of laws a town is judged by in this build.
+    if (JSON.stringify(ST.GUIDE).indexOf(all + ' laws') < 0 || JSON.stringify(ST.NEWS.items).indexOf(all + ' laws') < 0) { fails++; console.log('FAIL the guide or What\'s new does not say ' + all + ' laws'); }
     // The bug report and the guide name the laws.
     if (!/The laws of the town/.test(JSON.stringify(ST.GUIDE.find((c) => c[0] === 'Settings and resetting')))) { fails++; console.log('FAIL the guide does not explain the laws'); }
     V.hc = null; V.lawg = null; }

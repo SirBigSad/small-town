@@ -11,9 +11,9 @@
     id: 'y2',
     title: 'The laws of the town',
     items: [
-      { t: 'The Town health check now checks about 80 laws of the town: bodies, time, family, knowing, places, money and stories.', try: 'Run the Town health check and tap a group of laws.' },
-      { t: 'Tap a broken law to see who it’s about.', try: 'If a law is broken, tap the person under it: their page opens.' },
-      { t: 'If an older town needed repairs when it opened, the health check says how many.', try: 'Open an older town and run the health check: it says how many repairs this phone made.' },
+      { t: 'The Town health check now checks 67 laws of the town: bodies, time, family, knowing, places, money, stories and how many live here. More laws start in later builds.', try: 'Run the Town health check and tap a group of laws.' },
+      { t: 'A broken law shows who it’s about, a tap away.', try: 'Tap Bodies on the Town health check: each law says Holds.' },
+      { t: 'If a town from an older build needed small repairs when it opened on this phone, the health check says how many.', try: 'If you have a town from an older build (a kept town or a town saved to a file), open it and run the health check: a line at the bottom says how many small repairs it needed, or nothing if none.' },
       'Behind the scenes: a test now plays towns for 200 years to find what only breaks after a century.',
       'Not yet tried on a phone.'
     ]

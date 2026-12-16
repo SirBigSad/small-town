@@ -79,7 +79,8 @@ const LAWTEST = {
   'k-dead-learn': (ST, T) => { const r = T.R[T.R.length - 1], d = first(T.P, (x) => x.d && x.d < r.born - 30 && r.kn[x.id] == null, 'dead'); r.kn[d.id] = 0; },
   'k-unborn': (ST, T) => { const p = first(live(T), (x) => ageOf(T, x) > 10 && ageOf(T, x) < 20, 'young'), e = first(T.E, (x) => x.d < p.b - 100 && x.k !== 'birth', 'old event'); p.mem.push([e.i, 0]); },
   'k-own-gossip': (ST, T) => { const r = first(T.R, (x) => !x.dead && x.ab.length && x.kn[x.ab[0]] != null, 'rumour its subject knows'), by = first(live(T), (x) => r.ab.indexOf(x.id) < 0, 'teller'); r.v.push({ w: r.ab.slice(), tw: 1, by: by.id }); r.kn[r.ab[0]] = r.v.length - 1; },
-  // A parent who heard talk about their own child (kept alive here), with a display that would have them believe it.
+  // A parent who heard talk about their own child (kept alive here), with a stance that would have them believe it: the
+  // law reads the diary's words (ST.rumorReact), so it fails only because those words now say “I always thought so.”
   'k-parent-rumour': (ST, T) => { let r = null; live(T).some((p) => (p.kn || []).some((ri) => { const x = T.R[ri], s = T.P[x.v[x.kn[p.id]].w[0]]; if (s && s.pa.indexOf(p.id) >= 0) { r = x; return true; } return false; })); if (!r) throw new Error('no parent who heard talk about their child'); r.dead = 0; const st = ST.rumorStance; ST.rumorStance = () => 'yes'; return () => { ST.rumorStance = st; }; },
   'k-secret-open': (ST, T) => { const r = first(T.R, (x) => x.pub && T.ei[x.ev] && T.ei[x.ev].x, 'rumour everyone heard'); T.ei[r.ev].x.s = 1; },
   'k-rumour-subject': (ST, T) => { T.R[0].ab = T.R[0].ab.concat([T.P.length + 50]); },
@@ -128,6 +129,9 @@ const LAWTEST = {
 // what: the sorted lines; who: the sorted people (names change when a test renames someone, ids do not).
 function answers(ST, T) { const out = {}, keep = ST.T; ST.T = T; try { ST.LAWS.forEach((x) => { let r; try { r = x.check(T) || []; } catch (e) { r = [{ what: 'threw ' + e.message, who: [] }]; } out[x.id] = { what: r.map((g) => g.what).sort(), who: r.map((g) => (g.who || []).join(',')).sort().join(';') }; }); } finally { ST.T = keep; } return out; }
 
+// What a law's line must never hold: a missing value, an arrow, a raw number of an event or household, the old
+// "label: name" form, or "their" where the person's own his or her belongs.
+const UNPLAIN = /undefined|NaN|null|\[object|<-|\b(event|household|kind) \d|^[a-z -]+: |\btheir own\b/;
 // Runs every test on copies of the town in `pack`. Answers a list of failures (empty when every law catches its fault).
 function run(ST, pack) {
   const fails = [], keepT = ST.T, keepC = ST.C;
@@ -142,6 +146,8 @@ function run(ST, pack) {
       const was = {}; base[id].what.forEach((w) => { was[w] = (was[w] || 0) + 1; });
       const fresh = got[id].what.filter((w) => { if (was[w]) { was[w]--; return false; } return true; });
       if (!fresh.length) fails.push('law ' + id + ' did not catch its own fault');
+      // The lines are shown to the player under the law: plain words, no ids, codes or missing values.
+      fresh.forEach((w) => { if (UNPLAIN.test(w)) fails.push('law ' + id + ' says something that is not plain words: ' + w); });
       ST.LAWS.forEach((o) => { if (o.group === law.group || (t.also || []).indexOf(o.id) >= 0) return; if (got[o.id].who !== base[o.id].who) fails.push('law ' + id + '’s fault also changed ' + o.id + ' (another group): ' + (got[o.id].what.filter((w) => base[o.id].what.indexOf(w) < 0)[0] || 'fewer answers')); });
     });
   } finally { ST.T = keepT; ST.C = keepC; }

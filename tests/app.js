@@ -484,11 +484,16 @@ const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) fails++
   const hc = await ev(() => ST.APP.V.hc.rows);
   ok(hc.length === 4 && hc.every((r) => r[0] === true), 'it finds a healthy town, a save that opens the same, the kept first day, and Rewind giving the very same town (' + hc.map((r) => r[1]).join('; ') + ')');
   ok(/All is well/.test(await screenText()) && await ev(() => window.__strip() === window.__pack), 'it says so, and the town is unchanged');
-  // S0.6: the first row is the laws of the town; a group opens its laws; the bug report counts them.
-  ok(/^The laws of the town: \d+ hold$/.test(hc[0][1]) && await ev(() => !!document.querySelector('#screen [data-act="lawg"][data-arg="b"]')), 'the first row is the laws of the town, with a row for each group (' + hc[0][1] + ')');
+  // S0.6: the first row sums up the laws of the town, listed under it; a group opens its laws; the bug report counts them.
+  ok(/^Everyone and everything adds up$/.test(hc[0][1]) && /^All \d+ laws of the town hold/.test(hc[0][2]) && await ev(() => !!document.querySelector('#screen [data-act="lawg"][data-arg="b"]')), 'the first row sums up the laws of the town, with a row for each group (' + hc[0][1] + ')');
   await act('lawg', 'b'); ok(/Nobody 19 or older is still a schoolchild/.test(await screenText()), 'tapping Bodies shows its laws');
   await act('lawg', 'b'); ok(!/Nobody lives past 110/.test(await screenText()), 'and tapping it again folds them');
-  ok(await ev(() => /\nLaws: \d+ hold, 0 broken, \d+ not for this town/.test(ST.APP.report())), 'the bug report counts the laws');
+  ok(await ev(() => /\nLaws: \d+ hold, 0 broken, \d+ not for this town, \d+ for a later build/.test(ST.APP.report())), 'the bug report counts the laws');
+  // Repairs count once per town: the same unsaved copy opened again (a new town object, same seed and start) adds none.
+  ok(await ev(() => {
+    const TL = ST.APP.TOOLS, st = TL.store, r0 = st.get('repairs'), s0 = st.get('repairSeen'), real = ST.T; st.del('repairs'); st.del('repairSeen');
+    try { ST.T = { seed: 1, start: 2 }; ST.noteRepair('nickname'); ST.noteRepair('nickname'); ST.T = { seed: 1, start: 2 }; ST.noteRepair('nickname'); return TL.repairs().nickname[0] === 2; } finally { ST.T = real; if (r0) st.put('repairs', r0); else st.del('repairs'); if (s0) st.put('repairSeen', s0); else st.del('repairSeen'); }
+  }), 'repairs count once per town, not each time an unsaved copy opens');
   await act('back'); await ev(() => { ST.APP.S.paused = false; });
   // What's new: a card on the Town screen until it is read.
   const newsCard = () => ev(() => !!document.querySelector('#screen [data-act="newsok"]'));

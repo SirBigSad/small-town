@@ -28,13 +28,15 @@
   const blood = (a, b) => { const s = a.sp; if (s !== b.id) return ST.kin(a, b); a.sp = -1; try { return ST.kin(a, b); } finally { a.sp = s; } };
   const shops = (T) => T.L.filter((l) => l.z === 'main' && l.biz && !l.biz.pub && !l.biz.closed).length;
   // Which events are kept: the oldest kept id (events before it were let go by the town's memory).
+  const his = (p) => (p && p.sex === 'f' ? 'her' : 'his'), him = (p) => (p && p.sex === 'f' ? 'her' : 'him');
+  const hhName = (T, h) => (h && h.m.length && T.P[h.m[0]] ? 'the ' + T.P[h.m[0]].ln + ' household' : 'a household');
   const kept0 = (T) => { for (let i = 0; i < T.E.length; i++) if (T.ei[T.E[i].i]) return T.E[i].i; return Infinity; };
 
   // ---------- Bodies ----------
   law('b-mother-age', 'b', 'No mother is under 16 or over 50 when her baby is born', 1, 'state', (T) => {
     const out = []; T.P.forEach((c) => { const m = c.pa[0] >= 0 ? T.P[c.pa[0]] : null; if (!m) return; const a = ageAt(m, c.b); if (a < 16 || a >= 51) out.push({ who: [m.id, c.id], what: nm(m) + ' was ' + fl(a) + ' when ' + nm(c) + ' was born' }); }); return out;
   });
-  law('b-father-age', 'b', 'No father is under 16, and a mother under 18 has only a father of 16 to 19', 14, 'state', (T) => {
+  law('b-father-age', 'b', 'No father is under 16, and when the mother is under 18 the father is 16 to 19', 14, 'state', (T) => {
     const out = []; T.P.forEach((c) => {
       const f = c.pa[1] >= 0 ? T.P[c.pa[1]] : null, m = c.pa[0] >= 0 ? T.P[c.pa[0]] : null; if (!f) return; const a = ageAt(f, c.b);
       if (a < 16) out.push({ who: [f.id, c.id], what: nm(f) + ' was ' + fl(a) + ' when ' + nm(c) + ' was born' });
@@ -46,7 +48,7 @@
   law('b-old', 'b', 'Nobody lives past 110', 6, 'state', (T) => T.P.filter((p) => ((p.d || T.day) - p.b) / YR > 110).map((p) => ({ who: [p.id], what: nm(p) + ' reached ' + fl(((p.d || T.day) - p.b) / YR) })));
   law('b-born-dead', 'b', 'Nobody dies before being born', 1, 'state', (T) => T.P.filter((p) => p.d && p.d < p.b).map((p) => ({ who: [p.id], what: nm(p) + ' died ' + (p.b - p.d) + ' days before being born' })));
   law('b-one-death', 'b', 'Each person dies once', 1, 'events', (T) => {
-    const seen = {}, out = []; T.E.forEach((e) => { if (e.k !== 'death' || !e.w.length) return; const p = T.P[e.w[0]]; if (!p) return; if (seen[p.id]) out.push({ who: [p.id], what: nm(p) + ' died twice, in ' + yr(seen[p.id]) + ' and ' + yr(e.d) }); seen[p.id] = e.d; }); return out;
+    const seen = {}, out = []; T.E.forEach((e) => { if (e.k !== 'death' || !e.w.length) return; const p = T.P[e.w[0]]; if (!p) return; if (seen[p.id]) out.push({ who: [p.id], what: nm(p) + ' died twice, ' + (yr(seen[p.id]) === yr(e.d) ? 'both in ' + yr(e.d) : 'in ' + yr(seen[p.id]) + ' and ' + yr(e.d)) }); seen[p.id] = e.d; }); return out;
   });
   law('b-dead-flag', 'b', 'The dead are marked dead and are not counted among the living', 1, 'state', (T) => {
     const out = [], lv = {}; T.live.forEach((id) => { lv[id] = 1; });
@@ -60,8 +62,8 @@
   law('b-preg', 'b', 'Only women carry a baby, one at a time, by a father on record', 6, 'state', (T) => {
     const out = []; T.P.forEach((p) => { const g = p.preg; if (!g) return; if (p.sex !== 'f') out.push({ who: [p.id], what: nm(p) + ' is expecting but is not a woman' }); else if (Array.isArray(g) || !(g.due > 0)) out.push({ who: [p.id], what: nm(p) + ' is expecting more than once' }); else if (g.fa >= 0 && !T.P[g.fa]) out.push({ who: [p.id], what: nm(p) + '’s baby has a father nobody knows of' }); else if (p.d) out.push({ who: [p.id], what: nm(p) + ' died while expecting and is still expecting' }); }); return out;
   });
-  law('b-child-job', 'b', 'Nobody under 14 works', 1, 'state', (T) => live(T).filter((p) => p.job && ageAt(p, T.day) < 14).map((p) => ({ who: [p.id], what: nm(p) + ' works at ' + fl(ageAt(p, T.day)) })));
-  law('b-child-marry', 'b', 'Nobody marries under 16, and under 18 only to someone 16 to 19 with a baby on the way or born', 14, 'state', (T) => {
+  law('b-child-job', 'b', 'Nobody under 14 works', 1, 'state', (T) => live(T).filter((p) => p.job && ageAt(p, T.day) < 14).map((p) => ({ who: [p.id], what: nm(p) + ' is ' + fl(ageAt(p, T.day)) + ' and has a job' })));
+  law('b-child-marry', 'b', 'Nobody marries under 16. Under 18, only someone 16 to 19, with a baby on the way or born', 14, 'state', (T) => {
     const out = []; T.P.forEach((p) => {
       if (p.sp < 0 || p.sp < p.id && T.P[p.sp] && T.P[p.sp].sp === p.id) return; const q = T.P[p.sp]; if (!q) return; const d = p.ms || T.day, a = ageAt(p, d), b = ageAt(q, d);
       if (Math.min(a, b) >= 18) return;
@@ -73,7 +75,7 @@
   });
   // The owner's rule (wish 11): an adult never starts anything with someone under 18. The one tie across 18 is the couple
   // already together before the older one turned 18, two years apart at most, still going together.
-  law('b-adult-under18', 'b', 'No grown-up starts going with anyone under 18; a couple together before 18 may stay together if two years apart at most', 5, 'events', (T) => {
+  law('b-adult-under18', 'b', 'No grown-up starts going with anyone under 18. A couple who got together before the older one turned 18, two years apart at most, may stay together', 5, 'events', (T) => {
     const out = [], seen = {};
     const pair = (a, b, day, how) => {
       const k = Math.min(a.id, b.id) + ':' + Math.max(a.id, b.id) + ':' + day; if (seen[k]) return; seen[k] = 1;
@@ -90,24 +92,24 @@
     });
     return out;
   });
-  law('b-grown-student', 'b', 'Nobody 19 or older is still a schoolchild', 1, 'state', (T) => live(T).filter((p) => p.st === 'student' && ageAt(p, T.day) >= 19).map((p) => ({ who: [p.id], what: 'grown student: ' + nm(p) })));
+  law('b-grown-student', 'b', 'Nobody 19 or older is still a schoolchild', 1, 'state', (T) => live(T).filter((p) => p.st === 'student' && ageAt(p, T.day) >= 19).map((p) => ({ who: [p.id], what: nm(p) + ' is ' + fl(ageAt(p, T.day)) + ' and still in school' })));
 
   // ---------- Time ----------
   law('t-before-birth', 't', 'No event names someone before they were born', 1, 'events', (T) => {
     const out = []; T.E.forEach((e) => { e.w.forEach((id) => { const p = T.P[id]; if (p && e.d < p.b && !(e.k === 'birth' && id === e.w[0])) out.push({ who: [id], what: nm(p) + ' is in “' + evName(e) + '” (' + yr(e.d) + '), before being born in ' + yr(p.b) }); }); }); return out;
   });
   law('t-after-death', 't', 'No event names someone after their death, except what comes after a death', 6, 'events', (T) => {
-    const A = ST.D.AFTERDEATH || {}, out = []; T.E.forEach((e) => { const a = A[e.k]; if (a === 1 || (typeof a === 'string' && String(ST.text(e)).indexOf(a) >= 0)) return; e.w.forEach((id) => { const p = T.P[id]; if (p && p.d && e.d > p.d) out.push({ who: [id], what: nm(p) + ' is in “' + evName(e) + '” (' + e.k + ', ' + yr(e.d) + '), ' + (e.d - p.d) + ' days after dying' }); }); }); return out;
+    const A = ST.D.AFTERDEATH || {}, out = []; T.E.forEach((e) => { const a = A[e.k]; if (a === 1 || (typeof a === 'string' && String(ST.text(e)).indexOf(a) >= 0)) return; e.w.forEach((id) => { const p = T.P[id]; if (p && p.d && e.d > p.d) out.push({ who: [id], what: nm(p) + ' is in “' + evName(e) + '” (' + yr(e.d) + '), ' + (e.d - p.d) + ' days after dying' }); }); }); return out;
   });
   law('t-cause-order', 't', 'Causes come before what they cause', 1, 'events', (T) => {
-    const out = []; T.E.forEach((e) => { (e.c || []).forEach((c) => { const x = T.ei[c]; if (x && x.d > e.d) out.push({ who: e.w.slice(0, 2), what: 'cause after effect: ' + e.k + ' <- ' + x.k }); }); }); return out;
+    const out = []; T.E.forEach((e) => { (e.c || []).forEach((c) => { const x = T.ei[c]; if (x && x.d > e.d) out.push({ who: e.w.slice(0, 2), what: '“' + evName(e) + '” is put down to “' + evName(x) + '”, which came later' }); }); }); return out;
   });
   law('t-cause-kept', 't', 'Every cause is still on record', 1, 'events', (T) => {
-    const out = []; T.E.forEach((e) => { (e.c || []).forEach((c) => { if (!T.ei[c]) out.push({ who: e.w.slice(0, 2), what: 'cause was forgotten: ' + e.k + ' <- ' + c }); }); }); return out;
+    const out = []; T.E.forEach((e) => { (e.c || []).forEach((c) => { if (!T.ei[c]) out.push({ who: e.w.slice(0, 2), what: '“' + evName(e) + '” is put down to something the town no longer has on record' }); }); }); return out;
   });
-  law('t-future', 't', 'Nothing on record has happened yet', 1, 'events', (T) => T.E.filter((e) => e.d > T.day).map((e) => ({ who: e.w.slice(0, 2), what: '“' + evName(e) + '” is dated ' + (e.d - T.day) + ' days from now' })));
-  law('t-eid', 't', 'Events are numbered in the order of their days', 1, 'events', (T) => {
-    const out = []; for (let i = 1; i < T.E.length; i++) { const a = T.E[i - 1], b = T.E[i]; if (b.i <= a.i || b.d < a.d) out.push({ who: b.w.slice(0, 2), what: 'event ' + b.i + ' (' + b.k + ', ' + yr(b.d) + ') comes after event ' + a.i + ' (' + a.k + ', ' + ST.dateStr(a.d) + ')' }); } return out;
+  law('t-future', 't', 'Nothing on record is dated after today', 1, 'events', (T) => T.E.filter((e) => e.d > T.day).map((e) => ({ who: e.w.slice(0, 2), what: '“' + evName(e) + '” is dated ' + (e.d - T.day) + ' days from now' })));
+  law('t-eid', 't', 'Everything on record is kept in the order it happened', 1, 'events', (T) => {
+    const out = []; for (let i = 1; i < T.E.length; i++) { const a = T.E[i - 1], b = T.E[i]; if (b.i <= a.i || b.d < a.d) out.push({ who: b.w.slice(0, 2), what: '“' + evName(b) + '” (' + ST.dateStr(b.d) + ') is on record after “' + evName(a) + '” (' + ST.dateStr(a.d) + ')' }); } return out;
   });
   law('t-marry-after', 't', 'Nobody marries before turning 16', 1, 'events', (T) => {
     const out = []; T.E.forEach((e) => { if (e.k !== 'wedding') return; e.w.slice(0, 2).forEach((id) => { const p = T.P[id]; if (p && ageAt(p, e.d) < 16) out.push({ who: [id], what: nm(p) + ' married at ' + fl(ageAt(p, e.d)) + ' in ' + yr(e.d) }); }); });
@@ -128,9 +130,9 @@
   law('t-home-since', 't', 'A household is not older than its oldest member', 6, 'state', (T) => {
     const out = []; T.H.forEach((h) => { if (h.gone || !h.m.length || h.since == null) return; const b = Math.min.apply(null, h.m.map((id) => T.P[id].b)); if (h.since < b) out.push({ who: h.m.slice(0, 3), what: 'the household of ' + nm(T.P[h.m[0]]) + ' dates from ' + yr(h.since) + ', before any of them was born' }); }); return out;
   });
-  law('t-year-table', 't', 'The table of real years answers for every year of the town', 1, 'state', (T) => {
+  law('t-year-table', 't', 'Every year of the town has its prices and its news from the wider world', 1, 'state', (T) => {
     const out = []; if (!ST.WY) return out; const y1 = yr(T.day);
-    for (let y = Math.min(T.founded || y1, y1); y <= y1; y++) { const w = ST.WY(y), bad = Object.keys(w || {}).filter((k) => w[k] === undefined || (typeof w[k] === 'number' && !isFinite(w[k]))); if (!w || bad.length) out.push({ who: [], what: 'the year ' + y + ' has no ' + (w ? bad.join(', ') : 'row') }); }
+    for (let y = Math.min(T.founded || y1, y1); y <= y1; y++) { const w = ST.WY(y), bad = Object.keys(w || {}).filter((k) => w[k] === undefined || (typeof w[k] === 'number' && !isFinite(w[k]))); if (!w || bad.length) out.push({ who: [], what: 'the year ' + y + ' is missing ' + (w ? 'some of its facts' : 'everything') }); }
     return out;
   });
   law('t-date-words', 't', 'Today’s date reads right', 1, 'state', (T) => {
@@ -139,7 +141,7 @@
 
   // ---------- Family ----------
   law('f-own-ancestor', 'f', 'Nobody is their own ancestor', 1, 'state', (T) => {
-    const out = []; T.P.forEach((p) => { let front = p.pa.filter((id) => id >= 0); const seen = {}; for (let g = 0; g < 12 && front.length; g++) { const nx = []; for (let i = 0; i < front.length; i++) { const id = front[i]; if (id === p.id) { out.push({ who: [p.id], what: nm(p) + ' is their own ancestor' }); return; } if (seen[id] || !T.P[id]) continue; seen[id] = 1; T.P[id].pa.forEach((x) => { if (x >= 0) nx.push(x); }); } front = nx; } }); return out;
+    const out = []; T.P.forEach((p) => { let front = p.pa.filter((id) => id >= 0); const seen = {}; for (let g = 0; g < 12 && front.length; g++) { const nx = []; for (let i = 0; i < front.length; i++) { const id = front[i]; if (id === p.id) { out.push({ who: [p.id], what: nm(p) + ' is ' + his(p) + ' own ancestor' }); return; } if (seen[id] || !T.P[id]) continue; seen[id] = 1; T.P[id].pa.forEach((x) => { if (x >= 0) nx.push(x); }); } front = nx; } }); return out;
   });
   law('f-close-marriage', 'f', 'Nobody marries or goes with close family, first cousins included', 1, 'state', (T) => {
     const out = []; T.P.forEach((p) => { [['sp', 'is married to'], ['dt', 'is going with']].forEach(([f, how]) => { const id = p[f]; if (id < 0 || id < p.id || p.d) return; const q = T.P[id]; if (!q) return; const k = blood(p, q); if (k) out.push({ who: [p.id, q.id], what: nm(p) + ' ' + how + ' ' + nm(q) + ' (' + k + ')' }); }); }); return out;
@@ -157,30 +159,35 @@
       p.pa.forEach((x) => { if (x >= 0 && (!T.P[x] || T.P[x].kids.indexOf(p.id) < 0)) out.push({ who: [p.id, x], what: nm(p) + ' lists ' + nm(T.P[x]) + ' as a parent, but not the other way round' }); });
     }); return out;
   });
-  law('f-spouse-both', 'f', 'A marriage goes both ways', 1, 'state', (T) => T.P.filter((p) => p.sp >= 0 && (!T.P[p.sp] || T.P[p.sp].sp !== p.id)).map((p) => ({ who: [p.id], what: 'one-sided marriage: ' + nm(p) })));
-  law('f-dead-spouse', 'f', 'Nobody is married to the dead', 1, 'state', (T) => T.P.filter((p) => p.sp >= 0 && T.P[p.sp] && T.P[p.sp].d).map((p) => ({ who: [p.id, p.sp], what: 'married to the dead: ' + nm(p) })));
+  law('f-spouse-both', 'f', 'A marriage goes both ways', 1, 'state', (T) => T.P.filter((p) => p.sp >= 0 && (!T.P[p.sp] || T.P[p.sp].sp !== p.id)).map((p) => ({ who: [p.id], what: nm(p) + ' is married to ' + (T.P[p.sp] ? nm(T.P[p.sp]) : 'someone not on record') + ', but not the other way round' })));
+  law('f-dead-spouse', 'f', 'Nobody is married to the dead', 1, 'state', (T) => T.P.filter((p) => p.sp >= 0 && T.P[p.sp] && T.P[p.sp].d).map((p) => ({ who: [p.id, p.sp], what: nm(p) + ' is still married to ' + nm(T.P[p.sp]) + ', who died in ' + yr(T.P[p.sp].d) })));
   law('f-widow', 'f', 'Only someone whose husband or wife died is widowed', 1, 'state', (T) => T.P.filter((p) => p.wid != null && p.wid >= 0 && (!T.P[p.wid] || !T.P[p.wid].d)).map((p) => ({ who: [p.id, p.wid], what: nm(p) + ' is widowed, but ' + nm(T.P[p.wid]) + ' is alive' })));
-  law('f-dating-both', 'f', 'Going together goes both ways', 1, 'state', (T) => T.P.filter((p) => p.dt >= 0 && (!T.P[p.dt] || T.P[p.dt].dt !== p.id)).map((p) => ({ who: [p.id], what: 'one-sided dating: ' + nm(p) })));
+  law('f-dating-both', 'f', 'Going together goes both ways', 1, 'state', (T) => T.P.filter((p) => p.dt >= 0 && (!T.P[p.dt] || T.P[p.dt].dt !== p.id)).map((p) => ({ who: [p.id], what: nm(p) + ' is going with ' + (T.P[p.dt] ? nm(T.P[p.dt]) : 'someone not on record') + ', but not the other way round' })));
   law('f-step-dating', 'f', 'No stepbrothers, stepsisters or stepparents start going together', 1, 'state', (T) => live(T).filter((p) => p.dt >= 0 && p.dt > p.id && T.P[p.dt] && ST.step(p, T.P[p.dt]) && T.P[p.dt].dts >= T.start).map((p) => ({ who: [p.id, p.dt], what: nm(p) + ' is going with a step-relative' })));
   law('f-sep', 'f', 'A separated couple are both on record as married and separated', 1, 'state', (T) => live(T).filter((p) => p.sep && (p.sp < 0 || !T.P[p.sp].sep)).map((p) => ({ who: [p.id], what: nm(p) + ' is separated from nobody' })));
   law('f-child-alone', 'f', 'No child here lives without a grown-up at home', 1, 'state', (T) => {
     const out = [], adult = (id) => ageAt(T.P[id], T.day) >= 18;
-    T.H.forEach((h) => { if (h.gone || !h.m.length) return; if (!h.m.some((id) => ST.age(T.P[id], T.day) >= 16)) out.push({ who: h.m.slice(0, 3), what: 'children alone in household ' + h.i + ' ' + h.m.map((id) => nm(T.P[id]) + ' ' + ST.age(T.P[id], T.day)).join(', ') }); });
+    // (A home with nobody over 16 needs no line of its own: each child in it is named below.)
     live(T).forEach((p) => { if (ageAt(p, T.day) < 18 && !(p.hh >= 0 && T.H[p.hh] && T.H[p.hh].m.some(adult))) out.push({ who: [p.id], what: nm(p) + ' is a child with no grown-up at home' }); });
     return out;
   });
   law('f-names', 'f', 'No two people living here read the same', 1, 'state', (T) => {
     const out = [], full = {}, plain = {};
-    live(T).forEach((p) => { const k = ST.full(p); if (full[k]) out.push({ who: [full[k], p.id], what: 'two living people called ' + k }); else full[k] = p.id; });
-    live(T).forEach((p) => { if (p.after != null && p.after >= 0) return; const k = p.fn + ' ' + p.ln; if (plain[k] != null) out.push({ who: [plain[k], p.id], what: 'two people named ' + k }); else plain[k] = p.id; });
+    const twice = {};
+    live(T).forEach((p) => { const k = ST.full(p); if (full[k] != null) { twice[p.id] = 1; out.push({ who: [full[k], p.id], what: 'two people living here are called ' + k }); } else full[k] = p.id; });
+    live(T).forEach((p) => { if (p.after != null && p.after >= 0) return; const k = p.fn + ' ' + p.ln; if (plain[k] != null) { if (!twice[p.id]) out.push({ who: [plain[k], p.id], what: 'two people living here are both ' + k }); } else plain[k] = p.id; });
     return out;
   });
   law('f-sib-names', 'f', 'No two living brothers or sisters share a first name', 1, 'state', (T) => {
-    const out = []; live(T).forEach((p) => { ST.sibs(p).forEach((id) => { const o = T.P[id]; if (o.id > p.id && !o.d && o.fn === p.fn) out.push({ who: [p.id, o.id], what: 'brothers or sisters both named ' + p.fn + ' ' + p.ln }); }); }); return out;
+    const out = []; live(T).forEach((p) => { ST.sibs(p).forEach((id) => { const o = T.P[id]; if (o.id > p.id && !o.d && o.fn === p.fn) out.push({ who: [p.id, o.id], what: nm(p) + ' has a brother or sister here with the same first name' }); }); }); return out;
   });
 
   // ---------- Knowing ----------
-  law('k-before', 'k', 'Nobody knows about something before it happened', 1, 'events', (T) => {
+  // The town keeps no day for when each person heard a rumour (only the day it was born, r.born) or formed a memory, so
+  // k-before judges a rumour by its birth day (its memory half is t-future's test for memories), and k-dead-learn sees a
+  // dead knower only on a rumour born after the death. Both get the hearer's own day once a stage stores it (a back-edit
+  // to the stage that adds a hearing day: the plan's k-before "hearer day" wording).
+  law('k-before', 'k','Nobody knows about something before it happened', 1, 'events', (T) => {
     const out = []; T.R.forEach((r) => { const e = T.ei[r.ev]; if (e && r.born < e.d) out.push({ who: r.ab.slice(0, 2), what: 'word of “' + evName(e) + '” went round ' + (e.d - r.born) + ' days before it happened' }); });
     T.P.forEach((p) => { (p.mem || []).forEach((m) => { const e = T.ei[m[0]]; if (e && e.d > T.day) out.push({ who: [p.id], what: nm(p) + ' remembers “' + evName(e) + '” before it happened' }); }); });
     return out;
@@ -194,11 +201,20 @@
     const out = []; T.P.forEach((p) => { (p.mem || []).forEach((m) => { const e = T.ei[m[0]]; if (e && e.d < p.b + 3 * YR && !(e.k === 'birth' && e.w[0] === p.id)) out.push({ who: [p.id], what: nm(p) + ' remembers “' + evName(e) + '” from ' + (e.d < p.b ? 'before being born' : 'the age of ' + fl(ageAt(p, e.d))) }); }); }); return out;
   });
   law('k-own-gossip', 'k', 'Nobody is told their own news as gossip', 1, 'state', (T) => {
-    const out = []; T.R.forEach((r) => { r.ab.forEach((id) => { const v = r.kn[id]; if (v != null && v > 0 && r.v[v] && r.v[v].by >= 0) out.push({ who: [id], what: nm(T.P[id]) + ' was told their own news by ' + nm(T.P[r.v[v].by]) }); }); }); return out;
+    const out = []; T.R.forEach((r) => { r.ab.forEach((id) => { const v = r.kn[id]; if (v != null && v > 0 && r.v[v] && r.v[v].by >= 0) out.push({ who: [id], what: nm(T.P[id]) + ' was told ' + his(T.P[id]) + ' own news by ' + nm(T.P[r.v[v].by]) }); }); }); return out;
   });
-  law('k-parent-rumour', 'k', 'No mother, father, husband or wife believes a rumour about their own', 1, 'state', (T) => {
-    const out = []; if (!ST.rumorStance) return out;
-    T.live.forEach((id) => { const p = T.P[id]; (p.kn || []).forEach((ri) => { const r = T.R[ri]; if (!r || r.dead) return; const ver = r.kn[p.id]; if (ver == null || !r.v[ver]) return; const s = T.P[r.v[ver].w[0]]; if (!s || s === p) return; const mine = s.pa.indexOf(p.id) >= 0 || p.kids.indexOf(s.id) >= 0 || p.sp === s.id; if (mine && ST.rumorStance(p, r, ver) === 'yes') out.push({ who: [p.id, s.id], what: nm(p) + ' believes what they say about ' + nm(s) }); }); });
+  // Judged by the words a diary writes (ST.rumorReact, view2.js) on each of the next 7 days, not by the stance behind them:
+  // about one's own child, husband or wife, every line must be a denial.
+  const DENY = /isn’t true|don’t believe/;
+  law('k-parent-rumour', 'k', 'No mother or father believes a rumor about their own child, and no husband or wife one about the other', 1, 'state', (T) => {
+    const out = []; if (!ST.rumorReact) return out;
+    T.live.forEach((id) => {
+      const p = T.P[id]; (p.kn || []).forEach((ri) => {
+        const r = T.R[ri]; if (!r || r.dead) return; const ver = r.kn[p.id]; if (ver == null || !r.v[ver]) return; const s = T.P[r.v[ver].w[0]]; if (!s || s === p) return;
+        if (!(s.pa.indexOf(p.id) >= 0 || p.kids.indexOf(s.id) >= 0 || p.sp === s.id)) return;
+        for (let d = T.day; d < T.day + 7; d++) { const t = ST.rumorReact(p, r, ver, d); if (!DENY.test(t)) { out.push({ who: [p.id, s.id], what: nm(p) + '’s diary takes talk about ' + nm(s) + ' as true: “' + t + '”' }); break; } }
+      });
+    });
     return out;
   });
   law('k-secret-open', 'k', 'A secret that came out is no longer “Only you know”', 1, 'state', (T) => {
@@ -207,70 +223,70 @@
     (T.cases || []).forEach((c) => { if (c.fixed || (c.verdict && c.def === c.cu)) open(c.ev, 'the court found it out'); });
     return out;
   });
-  law('k-rumour-subject', 'k', 'Every rumour is about someone on record', 1, 'state', (T) => {
+  law('k-rumour-subject', 'k', 'Every rumor is about someone on record', 1, 'state', (T) => {
     const out = []; T.R.forEach((r) => { const ids = r.ab.concat.apply(r.ab, r.v.map((v) => v.w)); if (ids.some((id) => !T.P[id]) || Object.keys(r.kn).some((k) => !T.P[+k])) out.push({ who: [], what: 'talk about ' + (T.ei[r.ev] ? '“' + evName(T.ei[r.ev]) + '”' : 'something') + ' names someone nobody has on record' }); }); return out;
   });
   law('k-memory-event', 'k', 'Every memory is of something on record', 6, 'state', (T) => {
-    const out = []; T.P.forEach((p) => { (p.mem || []).forEach((m) => { if (!T.ei[m[0]]) out.push({ who: [p.id], what: nm(p) + ' remembers something the town has forgotten (event ' + m[0] + ')' }); }); }); return out;
+    const out = []; T.P.forEach((p) => { (p.mem || []).forEach((m) => { if (!T.ei[m[0]]) out.push({ who: [p.id], what: nm(p) + ' remembers something the town no longer has on record' }); }); }); return out;
   });
 
   // ---------- Place ----------
   law('p-closed-shop', 'p', 'Nobody works at a closed shop', 1, 'state', (T) => live(T).filter((p) => p.job && T.L[p.job.pl] && T.L[p.job.pl].biz && T.L[p.job.pl].biz.closed).map((p) => ({ who: [p.id], what: nm(p) + ' works at ' + ST.plName(T.L[p.job.pl]) + ', which is closed' })));
   law('p-job-books', 'p', 'Every job is on the books', 1, 'state', (T) => {
     const out = [];
-    T.P.forEach((p) => { if (!p.job) return; const l = T.L[p.job.pl]; if (!l || !l.biz) out.push({ who: [p.id], what: 'job at a non-employer: ' + nm(p) }); else if (p.job.role === 'owner' ? l.own !== p.id : l.biz.staff.indexOf(p.id) < 0) out.push({ who: [p.id], what: 'job not on the books: ' + nm(p) + ' ' + p.job.role + ' ' + ST.plName(l) }); if (p.d || p.aw) out.push({ who: [p.id], what: 'gone but employed: ' + nm(p) }); });
-    T.L.forEach((l) => { if (l.biz) l.biz.staff.forEach((id) => { const p = T.P[id]; if (!p.job || p.job.pl !== l.i) out.push({ who: [id], what: 'staff list out of date at ' + ST.plName(l) }); }); });
+    T.P.forEach((p) => { if (!p.job) return; const l = T.L[p.job.pl]; if (!l || !l.biz) out.push({ who: [p.id], what: nm(p) + ' works at a place that is not a business' }); else if (p.job.role === 'owner' ? l.own !== p.id : l.biz.staff.indexOf(p.id) < 0) out.push({ who: [p.id], what: nm(p) + ' works at ' + ST.plName(l) + ', which doesn’t have ' + him(p) + ' on its books' }); if (p.d || p.aw) out.push({ who: [p.id], what: nm(p) + ' is gone but still has a job' }); });
+    T.L.forEach((l) => { if (l.biz) l.biz.staff.forEach((id) => { const p = T.P[id]; if (!p.job || p.job.pl !== l.i) out.push({ who: [id], what: nm(p) + ' is on the staff of ' + ST.plName(l) + ' but works somewhere else' }); }); });
     return out;
   });
   law('p-owner', 'p', 'Every open business has its owner here', 1, 'state', (T) => {
-    const out = []; T.L.forEach((l) => { if (!l.biz) return; if (l.own >= 0 && l.biz.pub == null && (!herep(T.P[l.own]) || !T.P[l.own].job || T.P[l.own].job.pl !== l.i)) out.push({ who: [l.own], what: 'owner gone at ' + ST.plName(l) }); if (!l.biz.pub && !l.biz.closed && l.own < 0 && l.k !== 'mill' && l.k !== 'dollar') out.push({ who: [], what: 'open business with no owner: ' + ST.plName(l) }); }); return out;
+    const out = []; T.L.forEach((l) => { if (!l.biz) return; if (l.own >= 0 && l.biz.pub == null && (!herep(T.P[l.own]) || !T.P[l.own].job || T.P[l.own].job.pl !== l.i)) out.push({ who: [l.own], what: 'the owner of ' + ST.plName(l) + ', ' + nm(T.P[l.own]) + ', is gone or works somewhere else' }); if (!l.biz.pub && !l.biz.closed && l.own < 0 && l.k !== 'mill' && l.k !== 'dollar') out.push({ who: [], what: ST.plName(l) + ' is open with no owner' }); }); return out;
   });
-  law('p-overfull', 'p', 'No apartment house or trailer park holds more than it has room for', 1, 'state', (T) => T.L.filter((l) => (l.k === 'apts' || l.k === 'trailer') && l.hh.length > l.cap).map((l) => ({ who: [], what: 'overfull ' + ST.plName(l) })));
+  law('p-overfull', 'p', 'No apartment house or trailer park holds more than it has room for', 1, 'state', (T) => T.L.filter((l) => (l.k === 'apts' || l.k === 'trailer') && l.hh.length > l.cap).map((l) => ({ who: [], what: ST.plName(l) + ' holds ' + l.hh.length + ' households but has room for ' + l.cap })));
   law('p-two-hh', 'p', 'One household to a house', 1, 'state', (T) => T.L.filter((l) => l.k === 'home' && l.hh.length > 1).map((l) => ({ who: l.hh.map((i) => (T.H[i] ? T.H[i].m[0] : null)).filter((x) => x != null), what: 'two households in one house on ' + l.st })));
   law('p-ruin', 'p', 'Nobody lives in a burned-out house', 1, 'state', (T) => T.L.filter((l) => l.ruin && l.hh.length).map((l) => ({ who: [], what: 'a household lives on the burned-out lot on ' + l.st })));
   law('p-regular', 'p', 'A regular goes to a business', 1, 'state', (T) => live(T).filter((p) => p.reg >= 0 && !(T.L[p.reg] && T.L[p.reg].biz)).map((p) => ({ who: [p.id], what: nm(p) + ' is a regular somewhere that is not a business' })));
   law('p-one-kind', 'p', 'Main St has one shop of each kind (two only in a price war)', 1, 'state', (T) => {
-    const kinds = {}; T.L.forEach((l) => { if (l.biz && !l.biz.pub && !l.biz.closed && l.k !== 'farm') kinds[l.k] = (kinds[l.k] || 0) + 1; });
-    return Object.keys(kinds).filter((k) => kinds[k] > (T.war && T.war.k === k ? 2 : 1)).map((k) => ({ who: [], what: kinds[k] + ' shops of one kind: ' + k }));
+    const kinds = {}; T.L.forEach((l) => { if (l.biz && !l.biz.pub && !l.biz.closed && l.k !== 'farm') (kinds[l.k] = kinds[l.k] || []).push(ST.plName(l)); });
+    return Object.keys(kinds).filter((k) => kinds[k].length > (T.war && T.war.k === k ? 2 : 1)).map((k) => ({ who: [], what: kinds[k].slice(0, -1).join(', ') + ' and ' + kinds[k][kinds[k].length - 1] + ' are the same kind of shop' }));
   });
   law('p-home', 'p', 'Every household has a home and everyone has a household', 1, 'state', (T) => {
     const out = [];
-    T.live.forEach((id) => { const p = T.P[id]; if (p.hh < 0 || !T.H[p.hh] || T.H[p.hh].gone) out.push({ who: [id], what: 'no household: ' + nm(p) + ' ' + p.hh }); else if (T.H[p.hh].m.indexOf(id) < 0) out.push({ who: [id], what: 'not in own household list: ' + nm(p) }); });
-    T.H.forEach((h) => { if (h.gone) return; if (h.pl < 0 || !T.L[h.pl] || T.L[h.pl].hh.indexOf(h.i) < 0) out.push({ who: h.m.slice(0, 2), what: 'household without a home ' + h.i }); h.m.forEach((id) => { if (T.P[id].hh !== h.i) out.push({ who: [id], what: 'household lists a non-member ' + nm(T.P[id]) }); }); });
-    T.L.forEach((l) => { l.hh.forEach((i) => { if (!T.H[i] || T.H[i].gone || T.H[i].pl !== l.i) out.push({ who: [], what: 'place lists a household that left: ' + ST.plName(l) }); }); });
+    T.live.forEach((id) => { const p = T.P[id]; if (p.hh < 0 || !T.H[p.hh] || T.H[p.hh].gone) out.push({ who: [id], what: nm(p) + ' has no household' }); else if (T.H[p.hh].m.indexOf(id) < 0) out.push({ who: [id], what: nm(p) + '’s household doesn’t list ' + him(p) }); });
+    T.H.forEach((h) => { if (h.gone) return; if (h.pl < 0 || !T.L[h.pl] || T.L[h.pl].hh.indexOf(h.i) < 0) out.push({ who: h.m.slice(0, 2), what: hhName(T, h) + ' has no home' }); h.m.forEach((id) => { if (T.P[id].hh !== h.i) out.push({ who: [id], what: nm(T.P[id]) + ' is listed in a household that isn’t ' + his(T.P[id]) }); }); });
+    T.L.forEach((l) => { l.hh.forEach((i) => { if (!T.H[i] || T.H[i].gone || T.H[i].pl !== l.i) out.push({ who: [], what: ST.plName(l) + ' still lists a household that left' }); }); });
     return out;
   });
-  law('p-live-list', 'p', 'The list of the living is right', 1, 'state', (T) => {
-    const out = [], lv = {}; T.live.forEach((id) => { lv[id] = 1; const p = T.P[id]; if (!p || p.d || p.aw) out.push({ who: [id], what: 'live list has someone gone: ' + nm(p) }); });
-    T.P.forEach((p) => { if (!p.d && !p.aw && !lv[p.id]) out.push({ who: [p.id], what: 'missing from live list: ' + nm(p) }); });
+  law('p-live-list', 'p', 'Everyone living here is counted, and nobody else', 1, 'state', (T) => {
+    const out = [], lv = {}; T.live.forEach((id) => { lv[id] = 1; const p = T.P[id]; if (!p || p.d || p.aw) out.push({ who: [id], what: nm(p) + ' is gone but still counted as living here' }); });
+    T.P.forEach((p) => { if (!p.d && !p.aw && !lv[p.id]) out.push({ who: [p.id], what: nm(p) + ' lives here but isn’t counted' }); });
     return out;
   });
-  law('p-school', 'p', 'Children from 6 to 15 who live here are in school', 1, 'state', (T) => live(T).filter((p) => { const a = ageAt(p, T.day); return a >= 6 && a < 16 && p.st !== 'student'; }).map((p) => ({ who: [p.id], what: nm(p) + ', ' + fl(ageAt(p, T.day)) + ', is not in school (' + p.st + ')' })));
-  law('p-council', 'p', 'Everyone on the council lives here', 1, 'state', (T) => T.council.seats.filter((id) => !herep(T.P[id])).map((id) => ({ who: [id], what: 'council member gone: ' + nm(T.P[id]) })));
+  law('p-school', 'p', 'Children from 6 to 15 who live here are in school', 1, 'state', (T) => live(T).filter((p) => { const a = ageAt(p, T.day); return a >= 6 && a < 16 && p.st !== 'student'; }).map((p) => ({ who: [p.id], what: nm(p) + ' is ' + fl(ageAt(p, T.day)) + ' and not in school' })));
+  law('p-council', 'p', 'Everyone on the council lives here', 1, 'state', (T) => T.council.seats.filter((id) => !herep(T.P[id])).map((id) => ({ who: [id], what: nm(T.P[id]) + ' is on the council but no longer lives here' })));
 
   // ---------- Money ----------
-  law('m-finite', 'm', 'Every amount of money is a real number', 1, 'state', (T) => {
+  law('m-finite', 'm', 'Every amount of money is a proper number', 1, 'state', (T) => {
     const out = [], ok = (v) => typeof v === 'number' && isFinite(v);
-    T.H.forEach((h) => { if (!ok(h.sav)) out.push({ who: h.m.slice(0, 2), what: 'household ' + h.i + ' has savings of ' + h.sav }); });
-    T.L.forEach((l) => { if (l.biz && ((l.biz.cash != null && !ok(l.biz.cash)) || (l.biz.pr != null && !ok(l.biz.pr)))) out.push({ who: [], what: ST.plName(l) + ' has cash ' + l.biz.cash + ', prices ' + l.biz.pr }); });
-    if (!ok(T.bud.cash)) out.push({ who: [], what: 'the town budget is ' + T.bud.cash });
-    T.D.forEach((d) => { if (!ok(d.amt)) out.push({ who: [d.a, d.b], what: 'a loan of ' + d.amt }); });
+    T.H.forEach((h) => { if (!ok(h.sav)) out.push({ who: h.m.slice(0, 2), what: hhName(T, h) + '’s savings are not a proper number' }); });
+    T.L.forEach((l) => { if (l.biz && ((l.biz.cash != null && !ok(l.biz.cash)) || (l.biz.pr != null && !ok(l.biz.pr)))) out.push({ who: [], what: ST.plName(l) + '’s cash or prices are not a proper number' }); });
+    if (!ok(T.bud.cash)) out.push({ who: [], what: 'the town budget is not a proper number' });
+    T.D.forEach((d) => { if (!ok(d.amt)) out.push({ who: [d.a, d.b], what: 'a loan from ' + nm(T.P[d.a]) + ' to ' + nm(T.P[d.b]) + ' has no proper amount' }); });
     return out;
   });
-  law('m-budget', 'm', 'The town budget stays in range', 1, 'state', (T) => (Math.abs(T.bud.cash) > 400001 ? [{ who: [], what: 'budget out of range' }] : []));
-  law('m-loan-people', 'm', 'Loans are between people on record', 1, 'state', (T) => T.D.filter((d) => !T.P[d.a] || !T.P[d.b]).map(() => ({ who: [], what: 'loan between nobody' })));
+  law('m-budget', 'm', 'The town budget stays in range', 1, 'state', (T) => (Math.abs(T.bud.cash) > 400001 ? [{ who: [], what: 'the town budget is ' + money(T.bud.cash, T) + ', far out of range' }] : []));
+  law('m-loan-people', 'm', 'Loans are between people on record', 1, 'state', (T) => T.D.filter((d) => !T.P[d.a] || !T.P[d.b]).map(() => ({ who: [], what: 'a loan names someone nobody has on record' })));
   law('m-loan-living', 'm', 'Nobody dead still owes on an open loan', 1, 'state', (T) => T.D.filter((d) => !d.paid && !d.bad && T.P[d.b] && T.P[d.b].d && T.day - T.P[d.b].d > 40).map((d) => ({ who: [d.b, d.a], what: nm(T.P[d.b]) + ' died in ' + yr(T.P[d.b].d) + ' still owing ' + nm(T.P[d.a]) })));
-  law('m-gone-cash', 'm', 'A household that left or ended holds no money', 6, 'state', (T) => T.H.filter((h) => h.gone && h.sav).map((h) => ({ who: h.m.slice(0, 2), what: (h.m.length && T.P[h.m[0]] ? 'the ' + T.P[h.m[0]].ln + ' household' : 'household ' + h.i) + ' is gone but still holds ' + money(h.sav, T) })));
+  law('m-gone-cash', 'm', 'A household that left or ended holds no money', 6, 'state', (T) => T.H.filter((h) => h.gone && h.sav).map((h) => ({ who: h.m.slice(0, 2), what: hhName(T, h) + ' is gone but still holds ' + money(h.sav, T) })));
   law('m-closed-cash', 'm', 'A closed shop holds no cash', 6, 'state', (T) => T.L.filter((l) => l.biz && !l.biz.pub && l.biz.closed && l.biz.cash).map((l) => ({ who: [], what: ST.plName(l) + ' is closed but still holds ' + money(l.biz.cash, T) })));
   law('m-negative', 'm', 'No household is deep in debt with nothing on record', 1, 'state', (T) => T.H.filter((h) => !h.gone && h.m.length && h.sav < -9500 && !(h.why && h.why.broke != null) && !T.D.some((d) => d.bh === h.i && !d.paid && !d.bad)).map((h) => ({ who: h.m.slice(0, 2), what: 'the household of ' + nm(T.P[h.m[0]]) + ' is ' + money(-h.sav, T) + ' in debt with no loan or hard times on record' })));
   law('m-price', 'm', 'No price is zero or less', 1, 'state', (T) => {
-    const out = []; T.L.forEach((l) => { if (l.biz && l.biz.pr != null && !(l.biz.pr > 0)) out.push({ who: [], what: ST.plName(l) + ' charges ' + l.biz.pr }); });
-    if (ST.WY) { const w = ST.WY(yr(T.day)); if (!(w.px > 0) || !(w.gas > 0)) out.push({ who: [], what: 'prices in ' + yr(T.day) + ' are ' + w.px + ' and gas ' + w.gas }); }
+    const out = []; T.L.forEach((l) => { if (l.biz && l.biz.pr != null && !(l.biz.pr > 0)) out.push({ who: [], what: ST.plName(l) + '’s prices are zero or less' }); });
+    if (ST.WY) { const w = ST.WY(yr(T.day)); if (!(w.px > 0) || !(w.gas > 0)) out.push({ who: [], what: 'prices for ' + yr(T.day) + ' are missing' }); }
     return out;
   });
 
   // ---------- Story ----------
-  law('s-case-ends', 's', 'Every court case ends within 3 years', 1, 'state', (T) => (T.cases || []).filter((c) => c.st !== 'closed' && c.st !== 'cold' && T.day - c.d > 3 * YR).map((c) => ({ who: [c.cu], what: 'the ' + c.k + ' case from ' + yr(c.d) + ' is still ' + c.st })));
+  law('s-case-ends', 's', 'Every court case ends within 3 years', 1, 'state', (T) => (T.cases || []).filter((c) => c.st !== 'closed' && c.st !== 'cold' && T.day - c.d > 3 * YR).map((c) => ({ who: [c.cu], what: (T.ei[c.ev] ? 'the case over “' + evName(T.ei[c.ev]) + '”' : 'a court case') + ' from ' + yr(c.d) + ' is still open' })));
   law('s-engaged', 's', 'Every engagement ends in a wedding or is broken off within 3 years', 6, 'state', (T) => {
     const last = {}; T.E.forEach((e) => { if (e.k === 'engaged') e.w.forEach((id) => { last[id] = e.d; }); });
     return live(T).filter((p) => p.eng && p.dt > p.id && last[p.id] != null && T.day - last[p.id] > 3 * YR).map((p) => ({ who: [p.id, p.dt], what: nm(p) + ' has been engaged to ' + nm(T.P[p.dt]) + ' since ' + yr(last[p.id]) }));
@@ -282,26 +298,26 @@
   });
   law('s-feud-cause', 's', 'Every feud has a cause', 1, 'events', (T) => T.E.filter((e) => e.k === 'feud' && !(e.c && e.c.length)).map((e) => ({ who: e.w.slice(0, 2), what: 'the feud between ' + nm(T.P[e.w[0]]) + ' and ' + nm(T.P[e.w[1]]) + ' (' + yr(e.d) + ') has no cause' })));
   law('s-words', 's', 'Everything on record can be told in words', 1, 'events', (T) => {
-    const out = []; T.E.forEach((e) => { const t = ST.text(e); if (!t || t === e.k || /undefined|NaN|null|\[object/.test(t)) out.push({ who: e.w.slice(0, 2), what: 'bad text for ' + e.k + ': ' + t }); }); return out;
+    const out = []; T.E.forEach((e) => { const t = ST.text(e); if (!t || t === e.k || /undefined|NaN|null|\[object/.test(t)) out.push({ who: e.w.slice(0, 2), what: 'something from ' + ST.dateStr(e.d) + ' can’t be told in words' }); }); return out;
   });
-  law('s-cause-kinds', 's', 'Things that always have a reason have one', 1, 'events', (T) => T.E.filter((e) => (e.k === 'fender' || e.k === 'calledin' || e.k === 'homeplace') && !(e.c && e.c.length)).map((e) => ({ who: e.w.slice(0, 2), what: 'a ' + e.k + ' event with no cause' })));
+  law('s-cause-kinds', 's', 'Things that always have a reason have one', 1, 'events', (T) => T.E.filter((e) => (e.k === 'fender' || e.k === 'calledin' || e.k === 'homeplace') && !(e.c && e.c.length)).map((e) => ({ who: e.w.slice(0, 2), what: '“' + evName(e) + '” has no reason on record' })));
   law('s-wreck-witness', 's', 'The driver in a wreck could drive, and whoever else was hurt could have been there', 1, 'events', (T) => {
     const out = []; T.E.forEach((e) => {
       if ((e.k === 'crash' || e.k === 'dui' || e.k === 'fender') && T.P[e.w[0]] && T.P[e.w[0]].drv < 0) out.push({ who: [e.w[0]], what: nm(T.P[e.w[0]]) + ' drove without a license' });
       if (e.k !== 'crash' || e.w.length < 2 || !e.x || !e.x.at) return;
       const v = T.P[e.w[1]], a = ageAt(v, e.d), m = (v.hc || []).find((c) => c[0] === 'mem');
       if (a < 6 && !(e.x.pass && v.pa.indexOf(e.w[0]) >= 0)) out.push({ who: [v.id], what: nm(v) + ', ' + fl(a) + ', was hit in a wreck without a parent driving' });
-      if (m && e.d - m[1] > 560) out.push({ who: [v.id], what: nm(v) + ' was in a wreck long after losing their memory' });
+      if (m && e.d - m[1] > 560) out.push({ who: [v.id], what: nm(v) + ' was in a wreck long after losing ' + his(v) + ' memory' });
     }); return out;
   });
-  law('s-stoplight', 's', 'Only a wreck at Main and Church brings up the stoplight', 1, 'state', (T) => T.council.issues.filter((i) => i.k === 'stoplight' && i.ev > 0 && T.ei[i.ev] && !(T.ei[i.ev].k === 'crash' && T.ei[i.ev].x.at === 'main')).map((i) => ({ who: [], what: 'the stoplight came up after a ' + T.ei[i.ev].k + ' at ' + (T.ei[i.ev].x && T.ei[i.ev].x.at) })));
-  law('s-promise', 's', 'Every promise is kept or broken within its time and a year', 1, 'state', (T) => (T.W || []).filter((w) => !w.st && w.due != null && T.day > w.due + YR).map((w) => ({ who: [w.a, w.b].filter((x) => x >= 0), what: nm(T.P[w.a]) + '’s promise (' + w.k + ') from ' + yr(w.d) + ' was due in ' + yr(w.due) })));
-  law('s-alone-case', 's', 'No court case without its crime on record', 1, 'state', (T) => (T.cases || []).filter((c) => !T.ei[c.ev]).map((c) => ({ who: [c.cu], what: 'case without its crime' })));
+  law('s-stoplight', 's', 'Only a wreck at Main and Church brings up the stoplight', 1, 'state', (T) => T.council.issues.filter((i) => i.k === 'stoplight' && i.ev > 0 && T.ei[i.ev] && !(T.ei[i.ev].k === 'crash' && T.ei[i.ev].x.at === 'main')).map((i) => ({ who: [], what: 'the stoplight came up after “' + evName(T.ei[i.ev]) + '”, not a wreck at Main and Church' })));
+  law('s-promise', 's', 'Every promise is kept or broken within its time and a year', 1, 'state', (T) => (T.W || []).filter((w) => !w.st && w.due != null && T.day > w.due + YR).map((w) => ({ who: [w.a, w.b].filter((x) => x >= 0), what: nm(T.P[w.a]) + ' made a promise in ' + yr(w.d) + ' that was due in ' + yr(w.due) + ' and is still open' })));
+  law('s-alone-case', 's', 'No court case without its crime on record', 1, 'state', (T) => (T.cases || []).filter((c) => !T.ei[c.ev]).map((c) => ({ who: [c.cu], what: 'a court case from ' + yr(c.d) + ' has no crime on record' })));
 
   // ---------- Population ----------
   // How many may live here: 90 to 420 for the first 50 years after you arrive, then 120 to 900 (the 200-year run, tests/long.js, stops on the same numbers).
   const bounds = (T) => (T.day - T.start < 50 * YR ? [90, 420] : [120, 900]);
-  law('n-range', 'n', 'The town is neither empty nor overrun', 1, 'state', (T) => { const b = ST.LAWS.bounds(T), n = T.live.length; return n < b[0] || n > b[1] ? [{ who: [], what: 'population out of range: ' + n }] : []; });
+  law('n-range', 'n', 'The town is neither empty nor overrun', 1, 'state', (T) => { const b = ST.LAWS.bounds(T), n = T.live.length; return n < b[0] || n > b[1] ? [{ who: [], what: n + ' people live here; the town keeps ' + b[0] + ' to ' + b[1] }] : []; });
   law('n-floors', 'n', 'When its past is written the town has at least 150 people, 60 households and 3 shops, and was never 10 years in the red', 1, 'state', (T) => {
     const out = [], end = T.day < T.start;
     if (end && T.live.length < 150) out.push({ who: [], what: 'only ' + T.live.length + ' people at the end of history' });
@@ -311,10 +327,10 @@
     if (worst >= 10) out.push({ who: [], what: 'the town budget was in the red ' + worst + ' years running' });
     return out;
   });
-  law('n-households', 'n', 'No household is empty', 1, 'state', (T) => T.H.filter((h) => !h.gone && !h.m.length).map((h) => ({ who: [], what: 'empty household not dissolved ' + h.i })));
+  law('n-households', 'n', 'No household is empty', 1, 'state', (T) => T.H.filter((h) => !h.gone && !h.m.length).map((h) => ({ who: [], what: 'a household with nobody in it is still open' })));
   law('n-groups', 'n', 'Circles and their members list each other', 1, 'state', (T) => {
-    const out = []; T.G.forEach((g) => { if (g.gone) return; g.m.forEach((id) => { const p = T.P[id]; if (!p.g || p.g.indexOf(g.i) < 0) out.push({ who: [id], what: 'group member without the group on record: ' + ST.groupName(g) }); }); });
-    T.P.forEach((p) => { (p.g || []).forEach((gi) => { if (!T.G[gi] || T.G[gi].m.indexOf(p.id) < 0) out.push({ who: [p.id], what: 'person lists a group that does not list them: ' + nm(p) }); }); });
+    const out = []; T.G.forEach((g) => { if (g.gone) return; g.m.forEach((id) => { const p = T.P[id]; if (!p.g || p.g.indexOf(g.i) < 0) out.push({ who: [id], what: nm(p) + ' is in ' + ST.groupName(g) + ' but doesn’t have it on record' }); }); });
+    T.P.forEach((p) => { (p.g || []).forEach((gi) => { if (!T.G[gi] || T.G[gi].m.indexOf(p.id) < 0) out.push({ who: [p.id], what: nm(p) + ' lists a circle that doesn’t list ' + him(p) }); }); });
     return out;
   });
 

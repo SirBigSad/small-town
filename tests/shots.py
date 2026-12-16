@@ -208,7 +208,7 @@ try:
         pg.evaluate("() => ST.APP.TOOLS.store.put('repairs', { nickname: [2, String(ST.APP.BUILD)], secretout: [1, String(ST.APP.BUILD)] })")
         act('go', 'health'); act('hcgo'); pg.wait_for_function("() => ST.APP.V.hc && !ST.APP.V.hc.busy", timeout=180000)
         act('lawg', 'b'); shot('y2-health-laws', True)
-        pg.evaluate("() => { const V = ST.APP.V, L = JSON.parse(JSON.stringify(V.hc.laws)), id = ST.T.live[3]; L.ok = L.ok.filter((x) => x !== 'b-grown-student'); L.broken.push({ id: 'b-grown-student', group: 'b', words: ST.LAWS.byId('b-grown-student').words, who: [[id]], what: [ST.full(ST.P(id)) + ' is 19 and still in school'], n: 1 }); V.hc.laws = L; ST.APP.draw(false); }")
+        pg.evaluate("() => { const V = ST.APP.V, L = JSON.parse(JSON.stringify(V.hc.laws)), id = ST.T.live[3]; L.ok = L.ok.filter((x) => x !== 'b-grown-student'); L.broken.push({ id: 'b-grown-student', group: 'b', words: ST.LAWS.byId('b-grown-student').words, who: [[id]], what: [ST.full(ST.P(id)) + ' is ' + ST.age(ST.P(id), ST.T.day) + ' and still in school'], n: 1 }); V.hc.laws = L; ST.APP.draw(false); }")
         shot('y2-health-broken', True); act('lawg', 'b'); act('back')
         # S0.5-C: the tester's clipboard. Tester on, a few answers (one Wrong with a note), the page and the Settings row.
         pg.evaluate("() => { ST.APP.S.tester = true; const T = ST.APP.TOOLS; T.setStep('buzz', 'ok'); T.setStep('calm', 'skip'); T.setStep('lefty', 'wrong', 'The toast stayed on the right.'); T.setStep(T.allSteps()[0].id, 'ok'); }")
