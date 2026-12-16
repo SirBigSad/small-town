@@ -166,6 +166,8 @@
       h += '<div class="card rightnow"><div class="eyebrow live-line"><span class="dot live"></span>Right now</div><p class="ctext ink">' + esc(rn.line) + '</p>' + (rn.why ? '<p class="ctext">' + esc(rn.why) + '</p>' : '')
         + '<div class="acts">' + (others.length && w.pl >= 0 && w.act !== 'asleep' ? btn('listen', p.id, 'btn ghost small', icon('talk', 'sm') + 'Listen in') : '') + (pl ? btn('showmap', 'p:' + p.id, 'btn ghost small', icon('pin', 'sm') + 'On the map') : '') + '</div></div>';
     }
+    // Usually (S1-B): the habits that put them in the same place at the same hour, with the year each began.
+    if (!gone && p.rt) { const us = W.usual(p); if (us.length) h += LOOK.label('Usually') + '<div class="list boxed">' + us.map((u) => LOOK.row({ act: 'place', arg: u.pl, icon: 'pin', title: esc(u.when), sub: esc(u.what) + ' · since ' + u.since })).join('') + '</div>'; }
     if (!gone) h += UI.whyRows(A, p);
     // A new family nobody on the street has welcomed yet (S1-A, h.unw).
     if (!gone && h0 && h0.unw && ST.age(p, now.day) >= 18) h += '<div class="card secret-card"><span class="tag sec">Only you know</span><p class="ctext">Nobody on the street has come by yet.</p></div>';

@@ -20,7 +20,7 @@ function found(seed, sim) { return F.found(seed, START, { sim: sim }); }
 // The rules every town must keep are the laws of the town (src/laws.js), one place for every rule. many.js used to hold
 // three lists of its own, now laws: lives (no two living brothers or sisters with one name, no step-relatives starting to
 // go together, nobody behind a wheel without a license, separated couples both on record, no child here without a
-// grown-up at home, argued-over houses settled and kept in the family, regulars at a business, every living person
+// grown-up at home, argued-over houses settled and kept in the family, usuals at an open place for a reason that holds (S1-B), every living person
 // reads differently, fender benders, called-in favors and home places with a cause, wrecks whose people could have been
 // there, the stoplight only after a wreck at Main and Church, nobody in a ruin), sense (the self-check of src/audit.js,
 // one shop of each kind on Main St, two only in a price war) and floors (at the end of its past at least 150 people, 60

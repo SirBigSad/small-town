@@ -96,7 +96,7 @@
     // started with), x.at on wrecks (old ones read Main and Church), l.ruin and h.tmp (none in old towns).
     4: () => {},
     // Stage S1 (build 19): T.vd, the day each later step ran (the loop above records it from this step on). b.rin (a
-    // shop's money in from outside the counter this month) is read with a default of 0.
+    // shop's money in from outside the counter this month) is read with a default of 0. p.rt (S1-B) starts null.
     // S1-A (the owner's wish 11): a dating pair's start day p.dts comes from its latest kept 'dating' event (0 when none is
     // kept). A pair with one partner 18 or over and the other under 18 goes on only as the carry-over couple (together
     // since before the older one's 18th birthday, born at most 730 days apart); every other such pair ends, with no event
@@ -113,6 +113,20 @@
         if (T.day - old.b < Y18 || T.day - yo.b >= Y18) return;
         if (p.dts && p.dts < old.b + Y18 && yo.b - old.b <= 730) return;
         p.dt = q.dt = -1; p.dts = q.dts = 0; p.eng = q.eng = 0;
+      });
+      // S1-B (one regulars system): each regular p.reg becomes a usual in p.rt, the stool at the bar most evenings from
+      // six or the counter every morning at seven, since the day of the step, citing the person's latest event on
+      // record (kept from pruning). p.reg is -1 for everyone after. No dice.
+      T.P.forEach((p) => {
+        if (p.reg == null || p.reg < 0) return;
+        const l = T.L[p.reg], live = !p.d && !p.aw;
+        if (live && l && l.biz && !l.biz.closed && !(p.rt && p.rt.some((x) => x[0] === l.i))) {
+          let c = -1; if (p.mem) for (let i = p.mem.length - 1; i >= 0 && c < 0; i--) if (T.ei[p.mem[i][0]]) c = p.mem[i][0];
+          if (c > 0) T.ei[c].keep = 1;
+          (p.rt = p.rt || []).push([l.i, 127, l.k === 'bar' ? 18 : 7, T.day, c, p.wid != null ? 'grief' : 'reg']);
+          if (p.rt.length > 3) p.rt.shift();
+        }
+        p.reg = -1;
       });
     }
   };
@@ -414,18 +428,21 @@
   function regular(p, a) {
     const T = ST.T, wd = p.wid != null && P(p.wid) ? P(p.wid) : null;
     const bar = p.drink >= 1 && find('bar'), l = bar && ch(0.5) ? bar : find('diner') || find('cafe') || bar; if (!l) return false;
-    p.reg = l.i; p.n[2] = Math.min(100, p.n[2] + 10);
+    p.n[2] = Math.min(100, p.n[2] + 10);
     const t = l.k === 'bar' ? '{0} has started turning up at ' + pn(l) + ' most evenings. Same stool, same beer, and somebody to talk to.'
       : wd ? '{0} has been turning up at ' + pn(l) + ' every morning since ' + wd.fn + ' died. Same stool at the counter.' : '{0} has started turning up at ' + pn(l) + ' every morning. Same stool at the counter.';
-    momc([p.id], t, 'town', [why(p, 'grief'), wd ? wd.dEv : -1], { p: l.i, h: l.k === 'bar' ? 19 : 8 });
+    const m = momc([p.id], t, 'town', [why(p, 'grief'), wd ? wd.dEv : -1], { p: l.i, h: l.k === 'bar' ? 19 : 8 });
+    // One regulars system (S1-B): the stool is a usual in p.rt, written through X.setRt (p.reg stays -1).
+    const cause = m > 0 ? m : why(p, 'grief') >= 0 ? why(p, 'grief') : wd && wd.dEv ? wd.dEv : -1;
+    X.setRt(p, [l.i, 127, l.k === 'bar' ? 18 : 7, ST.C.day, cause, wd ? 'grief' : 'reg']);
     return true;
   }
-  // Reserve 6 (PLAN 1.7.1): the regular who shares a seat is found in one pass over the living, no copied list.
-  function regularWeek(p) {
-    const T = ST.T, l = T.L[p.reg];
-    if (!l || (l.biz && l.biz.closed) || !l.biz) { p.reg = -1; return; }
+  // The regular who shares a seat is found in the slot index (S1-B): the others at the same place and hour.
+  function regularWeek(p, e) {
+    const T = ST.T, l = T.L[e[0]];
+    if (!X.rtPlaceOk(l)) return;
     p.n[2] = Math.min(100, p.n[2] + 2 * WK);
-    if (chw(0.03)) { let o = null; for (let i = 0, L = T.live; i < L.length && !o; i++) { const q = P(L[i]); if (q !== p && q.reg === p.reg && (q.r[p.id] == null || q.r[p.id][0] < 50)) o = q; } if (o) { ST.bump(p, o, 6, 4); if (ch(0.3)) mom([p.id, o.id], l.k === 'bar' ? '{0} and {1} have the two stools at the end of the bar. Nobody else sits there.' : '{0} and {1} save each other a seat at the counter now.', 'town', { p: l.i }); } }
+    if (chw(0.03)) { let o = null; const ids = ST.slots(T)[X.rtKey(e)] || []; for (let i = 0; i < ids.length && !o; i++) { const q = P(ids[i]); if (q !== p && here(q) && q.rt && q.rt.some((x) => x[0] === e[0]) && (q.r[p.id] == null || q.r[p.id][0] < 50)) o = q; } if (o) { ST.bump(p, o, 6, 4); if (ch(0.3)) mom([p.id, o.id], l.k === 'bar' ? '{0} and {1} have the two stools at the end of the bar. Nobody else sits there.' : '{0} and {1} save each other a seat at the counter now.', 'town', { p: l.i }); } }
   }
   // Short of money: ask a brother, sister, parent or grown child for a loan, out loud. They say yes or they don't.
   function askKin(p, h) {
@@ -586,10 +603,10 @@
     if (!p.low && (n[2] < 60 ? chw(0.04) : h && h.m.length === 1 && a >= 25 && chw(0.02) && close(p) < 2)) {
       let joined = false;
       for (let i = 0; i < GK.length && !joined; i++) { const k = GK[i], d = D.GROUPS[k], g = X.group(k); if (g && k !== 'league' && g.m.length < d.max && g.m.indexOf(p.id) < 0 && d.ok(p, a) && (d.home || gplace(g) >= 0)) { joinG(g, p); joined = true; mom([p.id], '{0} has been lonely. Lately ' + (p.sex === 'm' ? 'he' : 'she') + ' turns up at ' + d.n + '.', 'town'); } }
-      if (!joined && p.reg < 0 && a >= 40 && (!h || h.m.length <= 2) && ch(0.45)) joined = regular(p, a);
+      if (!joined && !X.rtReg(p) && !(p.rt && p.rt.length >= 3) && a >= 40 && (!h || h.m.length <= 2) && ch(0.45)) joined = regular(p, a);
       if (!joined) { let f = null, fv = 10; for (const k in p.r) { const o = T.P[+k]; if (p.r[k][0] > fv && here(o) && o.hh !== p.hh) { fv = p.r[k][0]; f = o; } } if (f) { ST.bump(p, f, 3, 2); n[2] = Math.min(100, n[2] + 15); f.n[2] = Math.min(100, f.n[2] + 5); mom([p.id, f.id], '{0} called {1f} just to talk. They were on the phone an hour.', 'family'); } }
     }
-    if (p.reg >= 0) regularWeek(p);
+    if (p.rt) { const re = X.rtReg(p); if (re) regularWeek(p, re); }
     // Restless at work: the purpose bar is low, or years in the same job with ambition to spare, and nothing after hours.
     if (p.job && p.job.role !== 'owner' && a < 64 && !(p.g && p.g.length) && (n[3] < 50 || (p.t[TR.amb] > 62 && ST.C.day - p.job.since > 2500)) && chw(0.004)) restless(p, a);
     // Out of work a while: call in a favor from someone who owns a business.
@@ -676,8 +693,10 @@
   X.group = (k) => ST.T.G.find((g) => g.k === k && !g.gone);
   function gplace(g) { const T = ST.T, d = D.GROUPS[g.k]; if (d.home) { const l = P(g.lead); return l && HH(l) ? HH(l).pl : -1; } for (let i = 0; i < d.pl.length; i++) { const l = find(d.pl[i]); if (l) return l.i; } return -1; }
   X.gplace = gplace;
-  const joinG = (g, p) => { if (g.m.indexOf(p.id) >= 0) return; g.m.push(p.id); (p.g = p.g || []).push(g.i); if (g.k === 'vfd') (g.jd = g.jd || {})[p.id] = ST.C.day; };
-  const leaveG = (g, p) => { g.m = g.m.filter((x) => x !== p.id); if (p.g) p.g = p.g.filter((x) => x !== g.i); if (g.jd) delete g.jd[p.id]; };
+  // Every join, drop and end of a circle clears the slot index (who is usually where, sim5.js).
+  const slotGone = () => { ST.K(ST.T).slot = null; };
+  const joinG = (g, p) => { if (g.m.indexOf(p.id) >= 0) return; slotGone(); g.m.push(p.id); (p.g = p.g || []).push(g.i); if (g.k === 'vfd') (g.jd = g.jd || {})[p.id] = ST.C.day; };
+  const leaveG = (g, p) => { slotGone(); g.m = g.m.filter((x) => x !== p.id); if (p.g) p.g = p.g.filter((x) => x !== g.i); if (g.jd) delete g.jd[p.id]; };
   function groups() {
     const T = ST.T, C = ST.C, live = T.live.map(P);
     Object.keys(D.GROUPS).forEach((k) => {
@@ -693,7 +712,7 @@
           const pool = k === 'league' ? live.filter((p) => age(p) > 25 && p.kids.some((id) => g.m.indexOf(id) >= 0)) : g.m.map(P);
           if (pool.length) { g.lead = pool.sort((x, y) => y.rep + y.t[TR.soc] / 2 - x.rep - x.t[TR.soc] / 2)[0].id; if (k === 'vfd' || k === 'choir' || k === 'league') ev('grouplead', [g.lead], { m: 1, x: { g: g.i } }); }
         }
-        if (g.m.length < (d.min || 3)) { g.thin = (g.thin || 0) + 1; if (g.thin > 8) { g.gone = C.day; g.m.slice().map(P).forEach((p) => leaveG(g, p)); ev('groupend', [], { m: 2, x: { g: g.i, n: d.n, yrs: Math.round((C.day - g.since) / 365) } }); return; } } else g.thin = 0;
+        if (g.m.length < (d.min || 3)) { g.thin = (g.thin || 0) + 1; if (g.thin > 8) { g.gone = C.day; slotGone(); g.m.slice().map(P).forEach((p) => leaveG(g, p)); ev('groupend', [], { m: 2, x: { g: g.i, n: d.n, yrs: Math.round((C.day - g.since) / 365) } }); return; } } else g.thin = 0;
         if (gplace(g) < 0 && !d.home) return;
         if (g.m.length < d.max && ch(0.3)) {
           const cands = live.filter((p) => g.m.indexOf(p.id) < 0 && d.ok(p, age(p)) && !(p.low) && p.rep > -25);
@@ -711,7 +730,7 @@
         const leadPool = k === 'league' ? live.filter((p) => age(p) > 25 && p.kids.some((id) => core.some((c) => c.id === id))) : core;
         if (!leadPool.length) return;
         const lead = leadPool.sort((x, y) => y.rep + y.t[TR.soc] / 2 - x.rep - x.t[TR.soc] / 2)[0];
-        g = { i: T.G.length, k: k, m: [], lead: lead.id, since: C.day, gone: 0 }; T.G.push(g);
+        g = { i: T.G.length, k: k, m: [], lead: lead.id, since: C.day, gone: 0 }; T.G.push(g); slotGone();
         core.forEach((p) => joinG(g, p));
         g.ev = ev('groupnew', [lead.id], { m: 2, x: { g: g.i, n: d.n, k: k }, f: 1 });
       }

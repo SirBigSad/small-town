@@ -331,6 +331,8 @@
     h += shead('Here now · ' + ids.length);
     h += ids.length ? '<div class="list">' + ids.slice(0, lim(A, 10)).map((p) => prow(p, ST.nowLine(p, snap.where[p.id]))).join('') + '</div>' + moreBtn(A, ids.length, 10, 'people') : '<div class="note">' + (b && b.closed ? 'Closed. Nobody has been inside in a while.' : 'Nobody here right now.') + '</div>';
     if (talkers.length >= 2) h += btn('listenpl', l.i, 'wide solid', svg('ear', 20) + 'Listen in');
+    // Regulars (S1-B): who usually turns up here, and since when.
+    if (ST.W && ST.W.regulars) { const rg = ST.W.regulars(l); if (rg.length) h += shead('Regulars · ' + rg.length) + '<div class="list">' + rg.slice(0, lim(A, 12)).map((x) => prow(x.p, x.when + ', since ' + x.since)).join('') + '</div>' + moreBtn(A, rg.length, 12, 'people'); }
     if (b && !b.pub) {
       h += shead(l.k === 'mill' ? 'The mill' : 'The business');
       let c = '<div class="card"><div class="ctitle">' + (b.closed ? 'Closed ' + ST.year(b.closed) : l.k === 'mill' ? (b.ord > 105 ? 'Running flat out' : b.ord > 85 ? 'Steady' : b.ord > 68 ? 'Slow' : 'Barely running') : b.cash < 0 ? 'In the red' : b.red >= 3 ? 'Losing money ' + b.red + ' months running' : b.cash > 12000 ? 'Doing well' : 'Getting by') + '</div>';

@@ -175,6 +175,17 @@
     drifted: (e, F) => F.p(e.w[0]) + ' and ' + F.p(e.w[1]) + ' drifted apart.'
   });
   Object.assign(CAT, { welcomed: 'family', peaceoffer: 'family', drifted: 'love' });
+  // Stage S1-B (R3): everyone has a usual. A new habit, a closed place's regulars scattering, an empty seat after a death,
+  // and a feud that makes one of them sit somewhere else.
+  const USUALWHEN = { grave: 'every Sunday after church', dog: 'every evening with the dog', jobless: 'at three in the afternoon', teen: 'on Friday nights', retired: 'every morning', grief: 'every morning', reg: 'every morning' };
+  ST.USUALWHEN = USUALWHEN;
+  Object.assign(TXT, {
+    usual: (e, F, T) => { const x = e.x || {}, of = x.of != null ? P(x.of) : null; return F.p(e.w[0]) + ' has started going to ' + ST.pnEv(e, T) + ' ' + (USUALWHEN[x.w] || 'most days') + (x.w === 'grave' && of ? ', to sit by ' + F.f(of.id) + '’s grave' : '') + '.'; },
+    scattered: (e, F, T) => { const nm = e.w.slice(0, 3).map((id) => F.p(id)), rest = Math.max(0, ((e.x && e.x.n) || e.w.length) - nm.length); return 'When ' + ST.pnEv(e, T) + ' closed, its regulars scattered' + (nm.length ? ': ' + (rest ? nm.join(', ') + ' and ' + (rest === 1 ? 'one other' : rest + ' others') : list(nm)) : '') + '.'; },
+    emptyseat: (e, F, T) => 'Nobody sat in ' + F.f(e.w[0]) + '’s seat at ' + ST.pnEv(e, T) + '.',
+    movedseats: (e, F, T) => F.p(e.w[0]) + ' found somewhere else to sit' + (e.w[1] != null && P(e.w[1]) ? ', away from ' + F.p(e.w[1]) : '') + '.'
+  });
+  Object.assign(CAT, { usual: 'town', scattered: 'town', emptyseat: 'loss', movedseats: 'trouble' });
   Object.assign(CAT, { vfdretire: 'town', torch: 'town', pancake: 'town', rivalopen: 'work', pricewar: 'money', warover: 'work', farmback: 'work', farmsold: 'money', titlerun: 'school', gteam: 'school', ggame: 'school', gseason: 'school', gtitle: 'school' });
   Object.assign(CAT, { shortweeks: 'work', fullweeks: 'work', millrumor: 'gossip', millfight: 'town', millnotice: 'work', millreprieve: 'work', leanyear: 'money', shoplocal: 'town', shophit: 'work', petition: 'town', staked: 'town', newhouse: 'town', tight: 'money', secondjob: 'money', bill: 'money' });
 

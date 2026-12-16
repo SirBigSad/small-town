@@ -78,6 +78,19 @@ EXPECT.push(
   ['S1', (T) => { const Y = 365.25; const p = T.P.find((x) => !x.d && !x.aw && x.dt >= 0 && T.P[x.dt] && ((T.day - x.b) / Y >= 18) !== ((T.day - T.P[x.dt].b) / Y >= 18) && !ST.carry(x, T.P[x.dt])); return p ? ST.full(p) + ' is going with ' + ST.full(T.P[p.dt]) + ' across 18 and they are not a carry-over couple' : null; }, 'no pair across 18 but the carry-over couple']
 );
 
+// S1-B (build 19): everyone has a usual (R3). New habits begin in history's last five years and in play; a closed
+// place's regulars scatter (citing the closing); after 10 played years at least 5% of seed 7's grown-ups have a usual;
+// at least 10% of new friendships in play (affection crossing 40, not kin, not one household) are between people who
+// usually turn up at the same place and hour (R3 -> interact, 1.12); nobody keeps the old stool (p.reg) after step 5.
+EXPECT.push(
+  ['S1', 'usual', 40, 10, 'people starting a usual'],
+  ['S1', 'scattered', 1, 0, 'a closed place\'s regulars scattering'],
+  ['S1', (T, w) => { const c = cr(T, w); return (c.scbad || []).length ? 'scattered not citing the closing: ' + c.scbad.slice(0, 2).join('; ') : null; }, 'scattered cites closed'],
+  ['S1', (T, w) => { if (w !== 'play') return null; const ad = T.live.map(ST.P).filter((p) => (T.day - p.b) / 365.25 >= 18), n = ad.filter((p) => p.rt).length; return n >= ad.length * 0.05 ? null : 'only ' + n + ' of ' + ad.length + ' grown-ups have a usual after 10 played years (at least 5%)'; }, 'grown-ups with a usual'],
+  ['S1', (T, w) => { if (w !== 'play') return null; const c = cr(T, w); if (!c.friends) return 'no new friendships in 10 played years'; return c.slotf >= c.friends * 0.1 ? null : 'only ' + (c.slotf || 0) + ' of ' + c.friends + ' new friendships in play are between people with the same usual or circle (at least 10%)'; }, 'friendships start at the usual'],
+  ['S1', (T) => { const p = T.P.find((x) => x.reg >= 0); return p ? ST.full(p) + ' still has the old regular stool (p.reg)' : null; }, 'one regulars system']
+);
+
 // Kinds too rare for 3 towns that must happen at least once in tests/many.js's 40 towns (its --kinds count).
 const MANYKINDS = ['displaced', 'rebuilt'];
 
@@ -93,9 +106,20 @@ const watch = (e) => {
   const a = ST.P(e.w[0]), b = e.w.length > 1 ? ST.P(e.w[1]) : null, nm = (p) => (p ? ST.full(p) : '?');
   if (e.k === 'argue' && e.x && ST.NBTOPICS && ST.NBTOPICS[e.x.t]) { c.nbtopic = (c.nbtopic || 0) + 1; if (!(a && b && ST.isNb(a, b))) (c.nbbad = c.nbbad || []).push(nm(a) + ' and ' + nm(b) + ' about ' + e.x.t); }
   if (e.k === 'welcomed') { const cause = e.c && T.ei[e.c[0]]; if (!(a && b && ST.isNb(a, b)) || !cause || cause.k !== 'arrived') (c.welbad = c.welbad || []).push(nm(a) + ' to ' + nm(b)); else c.welcite = (c.welcite || 0) + 1; }
+  if (e.k === 'scattered') { const cause = e.c && T.ei[e.c[0]]; if (!cause || cause.k !== 'closed') (c.scbad = c.scbad || []).push(ST.plName(T.L[e.p]) + ' in ' + ST.year(e.d)); }
   if (e.k === 'dating' && a && b && ((e.d - a.b) / 365.25 >= 18) !== ((e.d - b.b) / 365.25 >= 18)) (c.datebad = c.datebad || []).push(nm(a) + ' and ' + nm(b) + ' in ' + ST.year(e.d));
 };
 ST.HK.ev.push(watch);
+// New friendships in play (S1-B): affection crossing 40 between two people not kin and not of one household, and how
+// many of them share a usual or a circle. Wraps ST.bump only to look; the town is unchanged.
+{
+  const b0 = ST.bump;
+  ST.bump = (a, b, da, dt) => {
+    if (!phase || phase !== CREATED.play || a === b) return b0(a, b, da, dt);
+    const x = a.r[b.id] ? a.r[b.id][0] : 0; b0(a, b, da, dt);
+    if (x < 40 && a.r[b.id] && a.r[b.id][0] >= 40 && a.hh !== b.hh && !ST.kin(a, b)) { phase.friends = (phase.friends || 0) + 1; if (ST.slotMate(a, b)) phase.slotf = (phase.slotf || 0) + 1; }
+  };
+}
 
 const args = process.argv.slice(2), has = (a) => args.includes(a);
 const SOFT = has('--soft') || has('--fast'), BASE = has('--baseline'), PREV = has('--prev'), LONG = has('--long'), FAST = has('--fast');

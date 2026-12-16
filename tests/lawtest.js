@@ -42,7 +42,8 @@ const LAWTEST = {
   'b-child-job': (ST, T) => { const k = first(live(T), (p) => ageOf(T, p) > 10 && ageOf(T, p) < 13 && !p.job, 'child'), l = first(T.L, (x) => x.biz && !x.biz.pub && !x.biz.closed && x.own >= 0, 'shop'); k.job = { pl: l.i, role: 'clerk' }; l.biz.staff.push(k.id); },
   'b-child-marry': (ST, T) => { const g = first(unmarried(T, (p) => p.sex === 'f' && ageOf(T, p) >= 14 && ageOf(T, p) < 15), 'girl of 14'), b = first(unmarried(T, (p) => p.sex === 'm' && ageOf(T, p) >= 14 && ageOf(T, p) < 16 && nonKin(ST, p, g)), 'boy of 15'); g.sp = b.id; b.sp = g.id; g.ms = b.ms = 0; },
   'b-adult-under18': (ST, T) => { const a = first(live(T), (p) => ageOf(T, p) > 30, 'grown-up'), k = first(live(T), (p) => ageOf(T, p) > 14 && ageOf(T, p) < 16, 'teen'); addEv(T, 'dating', [a.id, k.id]); },
-  'b-grown-student': (ST, T) => { first(live(T), (p) => ageOf(T, p) > 25 && !p.job, 'grown-up').st = 'student'; },
+  // (Someone with no usual (S1-B): a usual's reason, such as being retired, would end with the change and p-regular see it.)
+  'b-grown-student': (ST, T) => { first(live(T), (p) => ageOf(T, p) > 25 && !p.job && !p.rt, 'grown-up').st = 'student'; },
   // ---- Time ----
   't-before-birth': (ST, T) => { const p = addPerson(T, { b: T.day + 10 }); addEv(T, 'hired', [p.id]); },
   't-after-death': (ST, T) => { const p = addPerson(T, { b: T.day - 70 * YR, d: T.day - 100 }); addEv(T, 'hired', [p.id]); },
@@ -64,7 +65,7 @@ const LAWTEST = {
   'f-two-parents': (ST, T) => { const p = first(live(T), (x) => x.pa[0] >= 0 && x.pa[1] >= 0, 'child of two'), o = first(live(T), (x) => ageOf(T, x) > ageOf(T, p) + 20 && p.pa.indexOf(x.id) < 0, 'grown-up'); o.kids.push(p.id); },
   'f-kids-both': (ST, T) => { const p = first(live(T), (x) => x.kids.length > 0, 'parent'); p.kids = p.kids.slice(1); },
   'f-spouse-both': (ST, T) => { const p = first(live(T), (x) => x.sp >= 0 && ageOf(T, x) > 30 && x.ms && (x.ms - Math.max(x.b, T.P[x.sp].b)) / YR >= 18, 'married'), q = first(unmarried(T, (x) => ageOf(T, x) > 30 && nonKin(ST, x, p) && (!p.ms || (p.ms - x.b) / YR >= 18)), 'single'); p.sp = q.id; },
-  'f-dead-spouse': (ST, T) => { const p = first(unmarried(T, (x) => ageOf(T, x) > 30), 'single'), d = first(T.P, (x) => x.d && x.sp < 0 && nonKin(ST, x, p), 'dead'); p.sp = d.id; d.sp = p.id; p.ms = d.ms = d.d - 400; },
+  'f-dead-spouse': (ST, T) => { const p = first(unmarried(T, (x) => ageOf(T, x) > 30 && !x.rt), 'single'), d = first(T.P, (x) => x.d && x.sp < 0 && nonKin(ST, x, p), 'dead'); p.sp = d.id; d.sp = p.id; p.ms = d.ms = d.d - 400; },
   'f-widow': (ST, T) => { const p = first(live(T), (x) => x.wid == null && ageOf(T, x) > 30, 'person'); p.wid = first(live(T), (x) => x.id !== p.id, 'living').id; },
   'f-dating-both': (ST, T) => { const p = first(unmarried(T, (x) => ageOf(T, x) > 30), 'single'), q = first(unmarried(T, (x) => ageOf(T, x) > 30 && x.id > p.id && nonKin(ST, x, p)), 'single'); q.dt = p.id; },
   'f-step-dating': (ST, T) => { const L = unmarried(T, (x) => ageOf(T, x) >= 18); let a = null, b = null; L.some((x) => L.some((y) => { if (x.id < y.id && ST.step(x, y)) { a = x; b = y; return true; } return false; })); if (!a) throw new Error('no step pair'); a.dt = b.id; b.dt = a.id; a.dts = b.dts = T.start; },
@@ -83,7 +84,10 @@ const LAWTEST = {
   'k-own-gossip': (ST, T) => { const r = first(T.R, (x) => !x.dead && x.ab.length && x.kn[x.ab[0]] != null, 'rumour its subject knows'), by = first(live(T), (x) => r.ab.indexOf(x.id) < 0, 'teller'); r.v.push({ w: r.ab.slice(), tw: 1, by: by.id }); r.kn[r.ab[0]] = r.v.length - 1; },
   // A parent who heard talk about their own child (kept alive here), with a stance that would have them believe it: the
   // law reads the diary's words (ST.rumorReact), so it fails only because those words now say “I always thought so.”
-  'k-parent-rumour': (ST, T) => { let r = null; live(T).some((p) => (p.kn || []).some((ri) => { const x = T.R[ri], s = T.P[x.v[x.kn[p.id]].w[0]]; if (s && s.pa.indexOf(p.id) >= 0) { r = x; return true; } return false; })); if (!r) throw new Error('no parent who heard talk about their child'); r.dead = 0; const st = ST.rumorStance; ST.rumorStance = () => 'yes'; return () => { ST.rumorStance = st; }; },
+  'k-parent-rumour': (ST, T) => { let r = null; live(T).some((p) => (p.kn || []).some((ri) => { const x = T.R[ri], s = T.P[x.v[x.kn[p.id]].w[0]]; if (s && s.pa.indexOf(p.id) >= 0) { r = x; return true; } return false; }));
+    // A town where no parent has heard talk about their child yet: one hears the first version of a story about theirs.
+    if (!r) T.R.some((x, ri) => { const s = x.v && x.v[0] && T.P[x.v[0].w[0]], par = s && s.pa.map((id) => (id >= 0 ? T.P[id] : null)).find((q) => q && !q.d && !q.aw && x.kn[q.id] == null); if (!par) return false; x.kn[par.id] = 0; par.kn = (par.kn || []).concat([ri]); r = x; return true; });
+    if (!r) throw new Error('no parent who heard talk about their child'); r.dead = 0; const st = ST.rumorStance; ST.rumorStance = () => 'yes'; return () => { ST.rumorStance = st; }; },
   'k-secret-open': (ST, T) => { const r = first(T.R, (x) => x.pub && T.ei[x.ev] && T.ei[x.ev].x, 'rumour everyone heard'); T.ei[r.ev].x.s = 1; },
   'k-rumour-subject': (ST, T) => { T.R[0].ab = T.R[0].ab.concat([T.P.length + 50]); },
   'k-memory-event': (ST, T) => { first(live(T), (x) => x.mem && x.mem.length, 'person with memories').mem.push([T.eid + 5000, 0]); },
@@ -109,7 +113,8 @@ const LAWTEST = {
   // The ledger's laws judge a town only while a test keeps its ledger (ST.TEST.ledger); each test turns one on and off.
   'm-ledger': (ST, T) => { ST.TEST.ledger = require('./ledger.js').fresh(ST, T); first(T.H, (x) => !x.gone && x.m.length, 'household').sav += 100; return () => { delete ST.TEST.ledger; }; },
   'm-holder-gone': (ST, T) => { ST.TEST.ledger = require('./ledger.js').fresh(ST, T); const h = first(T.H, (x) => x.gone && !x.sav, 'household gone'); h.gone = T.day; h.sav = 5; return () => { delete ST.TEST.ledger; }; },
-  'm-closed-cash': (ST, T) => { const l = first(T.L, (x) => x.biz && !x.biz.pub && x.biz.closed, 'closed shop'); l.biz.cash = (l.biz.cash || 0) + 100; },
+  // (A town with no closed shop gets one: a copy of a shop, closed long ago, off the edge of the map, with nobody in it.)
+  'm-closed-cash': (ST, T) => { let l = T.L.find((x) => x.biz && !x.biz.pub && x.biz.closed); if (!l) { const src = first(T.L, (x) => x.biz && !x.biz.pub && x.k !== 'mill' && x.k !== 'farm', 'shop'); l = JSON.parse(JSON.stringify(src)); Object.assign(l, { i: T.L.length, n: 'Lawtest Shop', x: -400, y: -400, st: 'Lawtest Rd', z: 'edge', own: -1, hh: [], was: [] }); Object.assign(l.biz, { staff: [], closed: T.day - 900, cash: 0 }); T.L.push(l); } l.biz.cash = (l.biz.cash || 0) + 100; },
   'm-negative': (ST, T) => { first(T.H, (x) => !x.gone && x.m.length && !(x.why && x.why.broke != null) && !T.D.some((d) => d.bh === x.i), 'household').sav = -20000; },
   'm-price': (ST, T) => { first(T.L, (x) => x.biz && x.biz.pr != null, 'shop with prices').biz.pr = 0; },
   // ---- Story ----

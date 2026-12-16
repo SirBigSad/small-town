@@ -175,6 +175,10 @@
     if (hour < 5 || hour >= 23) { if (p.drink >= 2 && hour >= 23 && r2 < 0.4 && find('bar') >= 0) return at(find('bar'), 'closing down the bar'); return { pl: home, act: 'asleep' }; }
     if (a < 5) return { pl: home, act: 'at home' };
     if (p.g && ST.meetAt) { const mt = ST.meetAt(p, c, hour); if (mt) return mt; }
+    // A usual (S1-B): the Sunday grave, the dog walk, the stool at the counter, Friday night at the pizza place.
+    if (p.rt && a >= 10) { const u = ST.usualAt(p, c, day, hour, wk); if (u) return u; }
+    // Free time for someone with no usual and no circle goes to the month's spot (S1-B), not a new place every day.
+    const free = !p.rt && !(p.g && p.g.length) && a >= 16, spot = (rr) => { if (!free) return null; const sp = look.sp || (look.sp = {}); let pl = sp[p.id]; if (pl === undefined) pl = sp[p.id] = ST.spotOf(p, day, c, find); if (pl < 0) return null; const act = ST.spotAct(T.L[pl], hour); return act ? { pl: pl, act: act } : null; };
     if (c.dow === 0 && hour >= 10 && hour < 12 && p.t[TR.faith] > 52) return at(find('church'), 'at church');
     const fall = c.m === 8 || c.m === 9;
     if (c.dow === 5 && fall && hour >= 19 && hour < 22 && !T.flags.schoolClosed && (p.st === 'student' ? a >= 12 : r2 < 0.35)) return at(find('school'), 'at the game');
@@ -183,11 +187,6 @@
       if (!wk && !summer && hour >= 8 && hour < 15) return T.flags.schoolClosed ? { pl: -2, act: 'at school in Milford' } : at(find('school'), 'in class');
       if (hour >= 15 && hour < 18 || (summer || wk) && hour >= 10 && hour < 18) { if (fall && p.sex === 'm' && a >= 14.4 && !wk && hour < 17) return at(find('school'), 'at practice'); return r < 0.4 ? at(find('park'), 'at the park') : r < 0.5 && a > 12 ? at(find('pizza') >= 0 ? find('pizza') : find('diner'), 'hanging around') : { pl: home, act: 'at home' }; }
       return { pl: home, act: hour >= 21 ? 'asleep' : 'at home' };
-    }
-    // A regular: the same stool at the counter in the morning, or at the bar in the evening.
-    if (p.reg != null && p.reg >= 0 && a >= 18) {
-      const rl = T.L[p.reg], bar = rl && rl.k === 'bar', jo = p.job ? OPEN[T.L[p.job.pl].k] || [8, 17] : null;
-      if (rl && rl.biz && !rl.biz.closed && r2 < 0.8 && (bar ? hour >= 18 && hour < 21 : hour >= 7 && hour < 9 && (wk || (!jo || hour < jo[0]) && p.st !== 'commute'))) return { pl: rl.i, act: bar ? 'on the same stool as always' : 'at the counter, a regular' };
     }
     if (p.job) {
       const l = T.L[p.job.pl], o = OPEN[l.k] || [8, 17]; let s = o[0], e = o[1];
@@ -200,7 +199,7 @@
     else if (!p.job) {
       if (hour >= 6 && hour < 9 && (p.t[TR.soc] > 48 || p.st === 'retired') && r2 < 0.6) return at(find('cafe') >= 0 && r2 < 0.2 ? find('cafe') : find('diner'), 'having coffee');
       if (p.st === 'jobless' && p.drink >= 1 && hour >= 15 && hour < 18 && r2 < 0.7) return at(find('bar'), 'drinking early');
-      if (hour >= 9 && hour < 17) { if (r < 0.18) return at(find('grocery'), 'shopping'); if (r < 0.26) return at(find('library'), 'at the library'); if (r < 0.34 && a > 60) return at(find('park'), 'on a bench at the park'); if (r < 0.4 && p.wid != null) return at(find('cemetery'), 'visiting the grave'); }
+      if (hour >= 9 && hour < 17) { if (r < 0.34 && free) { const s0 = spot(); if (s0) return s0; } if (r < 0.18) return at(find('grocery'), 'shopping'); if (r < 0.26) return at(find('library'), 'at the library'); if (r < 0.34 && a > 60) return at(find('park'), 'on a bench at the park'); if (r < 0.4 && p.wid != null) return at(find('cemetery'), 'visiting the grave'); }
     }
     if (hour >= 17 && hour < 19 && r < 0.2 && a >= 10 && h && h.pets.some((x) => x.k === 'dog') && find('park') >= 0) return at(find('park'), 'walking the dog');
     // evenings and days off
@@ -208,9 +207,11 @@
       if (p.drink >= 1 && r2 < (p.drink === 1 ? (c.dow >= 4 ? 0.16 : 0.05) : 0.2 + p.drink * 0.15) * (a > 74 ? 0.3 : 1)) return at(find('bar'), p.drink >= 2 ? 'drinking' : 'having a beer');
       if (c.dow === 3 && hour >= 18 && hour < 20 && p.t[TR.faith] > 70) return at(find('church'), 'at Wednesday service');
       if (c.dow === 1 && c.d <= 7 && hour >= 18 && hour < 21 && (T.council.seats.indexOf(p.id) >= 0 || (p.t[TR.nosy] > 72 && r2 < 0.5))) return at(find('hall'), 'at the council meeting');
+      if (hour < 21 && r < 0.1 && p.t[TR.soc] > 50) { const s0 = spot(); if (s0) return s0; }
       if (hour < 21 && r < 0.1 && p.t[TR.soc] > 50) return at(find('alley') >= 0 ? find('alley') : find('diner'), find('alley') >= 0 ? 'bowling' : 'having supper out');
       if (hour < 20 && r < 0.18) return at(find('grocery'), 'shopping');
     } else if (wk && hour >= 9 && hour < 17) {
+      if (r < 0.36 && free && !(r >= 0.2 && r < 0.3 && p.kids.length)) { const s0 = spot(); if (s0) return s0; }
       if (r < 0.12) return at(find('grocery'), 'shopping'); if (r < 0.2) return at(find('hardware'), 'at the hardware store'); if (r < 0.3 && p.kids.some((k) => ageAt(P(k), day) < 12 && here(P(k)))) return at(find('park'), 'at the park with the kids'); if (r < 0.36) return at(find('diner'), 'having breakfast out');
     }
     return { pl: home, act: hour >= 22 || hour < 6 ? 'asleep' : 'at home' };
@@ -374,6 +375,272 @@
     const cs = [c, old.bEv || -1, yo.bEv || -1]; if (!cs.some((x) => x > 0 && T.ei[x])) cs.push(back(old), back(yo));
     return ST.ev('drifted', [old.id, yo.id], { m: 1, c: cs, f: -1 });
   };
+
+  // ---------- regulars: everyone has a usual (S1-B, R3) ----------
+  // The simulation reads this. Any change here changes towns: raise ST.SIM.
+  // p.rt holds up to 3 habits, each [place, days, hour, since, cause, why]: days is a bit per weekday (1 << dow, Sunday
+  // 0), hour the hour it starts, since the day it began, cause the event it came from (kept from pruning with X.hold),
+  // why a short word for the reason it exists: 'grave' (a husband, wife or child buried), 'dog' (the evening walk),
+  // 'jobless' (out of work and drinking), 'teen' (Friday nights), 'retired' (coffee every morning), 'reg' and 'grief'
+  // (the lonely regular of sim4's regular(), widowed for 'grief'), 'putter' (kept for later stages). A habit lasts while
+  // its reason holds; X.rtWhy says whether it does, and every day ends with the ones that lapsed dropped (no dice).
+  // Circles (D.GROUPS) stay the group habit; the slot index below holds both.
+  const RTMAX = 3, ALLDAYS = 127, WEEKDAYS = 62, Y18R = 18 * 365.25;
+  // Places that are not businesses but where a habit may still go.
+  const RTPUB = { cemetery: 1, park: 1, church: 1, library: 1 };
+  X.rtPlaceOk = (l) => !!l && (l.biz ? !l.biz.closed : !!RTPUB[l.k]) && !l.ruin;
+  X.rtHas = (p, why) => { const rt = p.rt; if (rt) for (let i = 0; i < rt.length; i++) if (rt[i][5] === why) return rt[i]; return null; };
+  X.rtReg = (p) => X.rtHas(p, 'reg') || X.rtHas(p, 'grief');
+  // Every write of p.rt clears the slot index and keeps the list of who has a usual (K.rth) up to date.
+  const rtDirty = (T, p) => { const K = ST.K(T); K.slot = null; if (K.rth && p) { const i = K.rth.indexOf(p.id); if (p.rt && i < 0) K.rth.push(p.id); else if (!p.rt && i >= 0) K.rth.splice(i, 1); } };
+  X.setRt = (p, e) => {
+    const T = ST.T; if (!p.rt) p.rt = [];
+    for (let i = 0; i < p.rt.length; i++) if (p.rt[i][5] === e[5]) { p.rt.splice(i, 1); break; } // one habit per reason
+    if (p.rt.length >= RTMAX) p.rt.shift();
+    p.rt.push(e); X.hold(e[4]); rtDirty(T, p);
+    return e;
+  };
+  X.dropRt = (p, i) => { const T = ST.T; if (!p.rt) return; p.rt.splice(i, 1); if (!p.rt.length) p.rt = null; rtDirty(T, p); };
+  // Does the reason for a habit still hold? Pure: a buried husband or wife stops being visited weekly once remarried and
+  // grief has faded (a child's grave never), the dog walk needs a dog at home, the afternoons at the bar a person still
+  // out of work, Friday nights someone under 18, the morning coffee someone retired and not back at work.
+  X.rtWhy = (p, e, day) => {
+    const T = ST.T, w = e[5];
+    if (w === 'jobless') return p.st === 'jobless';
+    if (w === 'teen') return day - p.b < Y18R;
+    if (w === 'dog') { const h = HH(p); return !!h && h.pets.some((x) => x.k === 'dog'); }
+    if (w === 'retired' || w === 'putter') return p.st === 'retired' && !p.job;
+    if (w === 'grave' || w === 'grief') {
+      if (!(p.sp >= 0 && (p.grief || 0) < 30)) return true;
+      const c = e[4] > 0 ? T.ei[e[4]] : null; return !!(c && c.k === 'death' && p.kids.indexOf(c.w[0]) >= 0);
+    }
+    return true;
+  };
+  // Who has a habit: kept beside the town (never saved), built once and kept up to date by every write of p.rt (any order).
+  const rtHolders = (T) => { const K = ST.K(T); if (!K.rth) { K.rth = []; for (let i = 0; i < T.P.length; i++) if (T.P[i].rt) K.rth.push(i); } return K.rth; };
+  ST.KCHK.push((T) => { const o = ST.K(T).rth; if (!o) return null; const f = []; for (let i = 0; i < T.P.length; i++) if (T.P[i].rt) f.push(i); return o.slice().sort((a, b) => a - b).join() === f.join() ? null : 'the list of people with a usual differs from a rebuild'; });
+  // The end of every day (sim3.js stepDay): habits whose reason or place is gone are dropped. Someone who left town for
+  // good, or died, keeps none; someone in jail keeps theirs for when they are back. No dice.
+  ST.rtEnd = () => {
+    const T = ST.T, ids = rtHolders(T); if (!ids.length) return;
+    for (let n = ids.length - 1; n >= 0; n--) {
+      const p = T.P[ids[n]]; if (!p.rt) continue;
+      if (p.d || (p.aw && !p.jail)) { p.rt = null; rtDirty(T, p); continue; }
+      if (p.aw) continue;
+      for (let i = p.rt.length - 1; i >= 0; i--) { const e = p.rt[i]; if (!X.rtPlaceOk(T.L[e[0]]) || !X.rtWhy(p, e, T.day)) X.dropRt(p, i); }
+    }
+  };
+
+  // The slot index: who is usually where, by place, hour and weekday (key place * 10000 + hour * 10 + weekday). Built
+  // from everyone living's habits and the circles that meet at a public place (a circle that meets in a home follows
+  // its leader's house, so it stays out). Kept for one list of the living (T.live is only ever replaced), cleared by
+  // every write of p.rt, every join, drop and end of a circle (sim4.js), and when the places change.
+  const slotKey = (pl, hr, dow) => pl * 10000 + hr * 10 + dow;
+  const slotBuild = (T) => {
+    const m = {}, add = (k, id) => { (m[k] || (m[k] = [])).push(id); };
+    for (let i = 0; i < T.live.length; i++) {
+      const p = T.P[T.live[i]], rt = p.rt; if (!rt) continue;
+      for (let j = 0; j < rt.length; j++) { const e = rt[j]; for (let d = 0; d < 7; d++) if (e[1] & (1 << d)) add(slotKey(e[0], e[2], d), p.id); }
+    }
+    for (let i = 0; i < (T.G || []).length; i++) {
+      const g = T.G[i], gd = D.GROUPS[g.k]; if (g.gone || !gd || gd.home) continue;
+      const pl = X.gplace(g); if (pl < 0) continue;
+      for (let d = 0; d < gd.dow.length; d++) { const k = slotKey(pl, gd.hr, gd.dow[d]); for (let j = 0; j < g.m.length; j++) add(k, g.m[j]); }
+    }
+    return m;
+  };
+  ST.slots = (T) => { T = T || ST.T; const K = ST.K(T); if (!K.slot || K.slot.live !== T.live) K.slot = { live: T.live, m: slotBuild(T) }; return K.slot.m; };
+  ST.KCHK.push((T) => { const s = ST.K(T).slot; if (!s || s.live !== T.live) return null; return JSON.stringify(s.m) === JSON.stringify(slotBuild(T)) ? null : 'the slot index (who is usually where) differs from a rebuild'; });
+  // Every slot key of a person on a weekday (dow) or on any day (dow null).
+  const slotKeys = (p, dow) => {
+    const T = ST.T, out = [];
+    if (p.rt) for (let j = 0; j < p.rt.length; j++) { const e = p.rt[j]; for (let d = 0; d < 7; d++) if ((e[1] & (1 << d)) && (dow == null || d === dow)) out.push(slotKey(e[0], e[2], d)); }
+    if (p.g && T.G) for (let j = 0; j < p.g.length; j++) {
+      const g = T.G[p.g[j]], gd = g && D.GROUPS[g.k]; if (!g || g.gone || !gd || gd.home) continue;
+      const pl = X.gplace(g); if (pl < 0) continue;
+      for (let d = 0; d < gd.dow.length; d++) if (dow == null || gd.dow[d] === dow) out.push(slotKey(pl, gd.hr, gd.dow[d]));
+    }
+    return out;
+  };
+  // One of the people p usually sees on this weekday (ST.interact's branch), with one roll; null and no roll when none.
+  const mateBuf = [];
+  ST.slotPick = (p, dow) => {
+    const T = ST.T; if (!p.rt && !(p.g && p.g.length)) return null;
+    const ks = slotKeys(p, dow); if (!ks.length) return null;
+    const m = ST.slots(T), buf = mateBuf; buf.length = 0;
+    for (let i = 0; i < ks.length; i++) { const ids = m[ks[i]]; if (ids) for (let j = 0; j < ids.length; j++) { const q = T.P[ids[j]]; if (q !== p && here(q) && !q.out) buf.push(q); } }
+    if (!buf.length) return null;
+    const q = buf[ST.ri(buf.length)]; buf.length = 0; return q;
+  };
+  // The others who share a slot key with p (here), in slot order. key: one key, or all of p's.
+  ST.slotMates = (p, key) => {
+    const T = ST.T, m = ST.slots(T), ks = key != null ? [key] : slotKeys(p, null), out = [], seen = {};
+    for (let i = 0; i < ks.length; i++) { const ids = m[ks[i]]; if (ids) for (let j = 0; j < ids.length; j++) { const q = T.P[ids[j]]; if (q !== p && here(q) && !seen[q.id]) { seen[q.id] = 1; out.push(q); } } }
+    return out;
+  };
+  // Do p and q usually turn up at the same place and hour (a habit or a circle)?
+  ST.slotMate = (p, q) => { const a = slotKeys(p, null); if (!a.length) return false; const b = slotKeys(q, null); for (let i = 0; i < a.length; i++) if (b.indexOf(a[i]) >= 0) return true; return false; };
+  ST.slotKey = slotKey;
+  // The first weekday of a habit (for its slot key when any day will do).
+  const firstDow = (e) => { for (let d = 0; d < 7; d++) if (e[1] & (1 << d)) return d; return 0; };
+  X.rtKey = (e) => slotKey(e[0], e[2], firstDow(e));
+
+  // The latest event on record a person remembers, or their birth: what a habit cites when nothing nearer is on record.
+  const lastKept = (p, kinds) => {
+    const T = ST.T;
+    if (p.mem) for (let i = p.mem.length - 1; i >= 0; i--) { const e = T.ei[p.mem[i][0]]; if (e && (!kinds || kinds[e.k])) return e.i; }
+    if (kinds) return -1;
+    return p.bEv && T.ei[p.bEv] ? p.bEv : -1;
+  };
+  const openLot = (k) => { const l = ST.T.L.find((x) => x.k === k && !(x.biz && x.biz.closed) && !x.ruin); return l || null; };
+  // A new habit, with its 'usual' event: "{0} has started going to {p} {when}." (town; m 1, not kept).
+  const MOVEIN = { arrived: 1, movedin: 1, boughthome: 1, builthome: 1 }, RETIRED = { retired: 1 };
+  const startRt = (p, l, days, hour, cause, why, of) => {
+    const T = ST.T;
+    const e = ST.ev('usual', [p.id], { m: 1, p: l.i, h: hour, c: [cause], x: Object.assign({ w: why, dm: days }, of != null ? { of: of } : null) });
+    X.setRt(p, [l.i, days, hour, ST.C.day, cause > 0 && T.ei[cause] ? cause : -1, why]);
+    return e;
+  };
+  // The month's look at each household (the hh hook): habits begin. In the town's past only in its last five years
+  // (the habits of long ago would all have ended); always in play. Gate, then roll.
+  ST.hook('hh', (h) => {
+    const T = ST.T, C = ST.C;
+    if (ST.coarse && T.day < T.start - 1826) return;
+    // One dog walker a house: when two walkers come to live together (a wedding), the later one stops.
+    let dogWalk = false;
+    for (let n = 0; n < h.m.length; n++) { const q = T.P[h.m[n]]; if (!q.rt) continue; for (let i = q.rt.length - 1; i >= 0; i--) if (q.rt[i][5] === 'dog') { if (dogWalk) X.dropRt(q, i); dogWalk = true; } }
+    for (let n = 0; n < h.m.length; n++) {
+      const p = T.P[h.m[n]]; if (!here(p) || p.low || p.out || p.ill) continue;
+      const a = ageAt(p, C.day);
+      // A feud on the same stool: the one with less nerve finds somewhere else to sit.
+      if (p.rt) { movedSeats(p); if (p.rt && p.rt.length >= RTMAX) continue; }
+      // 1. A husband, wife or child buried in the last five years: Sunday after church at the grave.
+      if (a >= 18 && !X.rtHas(p, 'grave')) {
+        let dead = null; const cand = p.kids.concat(p.wid != null ? [p.wid] : []);
+        for (let i = 0; i < cand.length; i++) { const o = cand[i] >= 0 ? T.P[cand[i]] : null; if (o && o.d && o.bur && !o.aw && C.day - o.d < 1826 && o.dEv && T.ei[o.dEv] && (!dead || o.d > dead.d)) dead = o; }
+        if (dead) { const cem = openLot('cemetery'); if (cem && ST.ch(0.1 + p.t[TR.faith] / 500)) { startRt(p, cem, 1, 12, dead.dEv, 'grave', dead.id); continue; } }
+      }
+      // 2. A dog at home: someone walks it to the park every evening (one walker a house).
+      if (!dogWalk && a >= 10 && h.pets.some((x) => x.k === 'dog')) {
+        const pet = h.pets.find((x) => x.k === 'dog'), park = openLot('park');
+        const walker = pet.by != null && T.P[pet.by] && T.P[pet.by].hh === h.i && here(T.P[pet.by]) && ageAt(T.P[pet.by], C.day) >= 10 ? T.P[pet.by] : p;
+        if (park && walker === p && ST.ch(0.3)) {
+          const c = pet.ev > 0 && T.ei[pet.ev] ? pet.ev : (lastKept(p, MOVEIN) > 0 ? lastKept(p, MOVEIN) : lastKept(p));
+          startRt(p, park, ALLDAYS, 19, c, 'dog'); dogWalk = true; continue;
+        }
+      }
+      // 3. Out of work and drinking: the bar at three on weekdays.
+      if (p.st === 'jobless' && p.drink >= 1 && a >= 21 && !X.rtHas(p, 'jobless')) {
+        const bar = openLot('bar'), c = p.why.jobless != null && T.ei[p.why.jobless] ? p.why.jobless : -1;
+        if (bar && c > 0 && ST.ch(0.3)) { startRt(p, bar, WEEKDAYS, 15, c, 'jobless'); continue; }
+      }
+      // 4. Teens: Friday night at the pizza place (with none in town, the bowling alley, else the park).
+      if (a >= 14 && a < 18 && !X.rtHas(p, 'teen')) {
+        const pz = openLot('pizza') || openLot('alley') || openLot('park');
+        if (pz && ST.ch(0.02 + p.t[TR.soc] / 1000)) { startRt(p, pz, 32, 19, lastKept(p), 'teen'); continue; }
+      }
+      // 5. Retired and not in the coffee crowd: the diner or the cafe every weekday morning, where friends already go.
+      if (p.st === 'retired' && !p.job && p.t[TR.soc] > 40 && !X.rtHas(p, 'retired') && !X.rtReg(p) && !inCoffee(p)) {
+        if (ST.ch(p.t[TR.soc] / 600)) {
+          const din = openLot('diner'), caf = openLot('cafe');
+          let l = din && caf ? null : din || caf;
+          if (!l && din) { const f = (pl) => { let n2 = 0; for (const k in p.r) { if (p.r[k][0] > 40) { const o = T.P[+k]; if (here(o) && o.rt && o.rt.some((x) => x[0] === pl)) n2++; } } return n2; }; const fd = f(din.i), fc = f(caf.i); l = fd > fc ? din : fc > fd ? caf : p.t[TR.soc] > 55 ? din : caf; }
+          if (l) { const r0 = lastKept(p, RETIRED); startRt(p, l, WEEKDAYS, 7, r0 > 0 ? r0 : lastKept(p), 'retired'); continue; }
+        }
+      }
+    }
+  });
+  const inCoffee = (p) => { const T = ST.T; if (!p.g) return false; for (let i = 0; i < p.g.length; i++) { const g = T.G[p.g[i]]; if (g && !g.gone && g.k === 'coffee') return true; } return false; };
+  // 6. Two people in a feud with the same usual: the one with less nerve (the higher id on a tie) moves seats.
+  const movedSeats = (p) => {
+    const T = ST.T, m = ST.slots(T);
+    for (let i = p.rt.length - 1; i >= 0; i--) {
+      const e = p.rt[i], ids = m[X.rtKey(e)]; if (!ids) continue;
+      for (let j = 0; j < ids.length; j++) {
+        const q = T.P[ids[j]]; if (q === p || !here(q)) continue;
+        const f = p.r[q.id] && p.r[q.id][4]; if (!f) continue;
+        if (p.t[TR.nerve] > q.t[TR.nerve] || (p.t[TR.nerve] === q.t[TR.nerve] && p.id < q.id)) continue;
+        ST.ev('movedseats', [p.id, q.id], { m: 1, p: e[0], h: e[2], c: [f] });
+        X.dropRt(p, i); break;
+      }
+      if (!p.rt) return;
+    }
+  };
+
+  // A place closes (ST.closeBiz, after the 'closed' event): its regulars, and the circles left with nowhere open to
+  // meet, scatter. One 'scattered' event names them (the first 12); then each, in id order, rolls once: half find the
+  // same kind of place elsewhere, three in ten stay home (lonelier), and the drinkers among the rest take to the bar.
+  const ALT = { diner: 'cafe', cafe: 'diner' };
+  ST.scatter = (pl, closed) => {
+    const T = ST.T, C = ST.C, who = {}, from = {};
+    for (let i = 0; i < T.live.length; i++) { const p = T.P[T.live[i]]; if (!p.rt) continue; for (let j = 0; j < p.rt.length; j++) if (p.rt[j][0] === pl.i) { who[p.id] = 1; from[p.id] = p.rt[j]; } }
+    for (let i = 0; i < (T.G || []).length; i++) {
+      const g = T.G[i], gd = D.GROUPS[g.k]; if (g.gone || !gd || gd.home || gd.pl.indexOf(pl.k) < 0 || X.gplace(g) >= 0) continue;
+      for (let j = 0; j < g.m.length; j++) { const p = T.P[g.m[j]]; if (here(p) && !who[p.id]) { who[p.id] = 1; from[p.id] = [pl.i, gd.dow.reduce((s, d) => s | (1 << d), 0), gd.hr, C.day, -1, 'reg']; } }
+    }
+    const ids = Object.keys(who).map(Number).sort((x, y) => x - y); if (!ids.length) return -1;
+    const sc = ST.ev('scattered', ids.slice(0, 12), { m: 2, p: pl.i, c: [closed], x: { n: ids.length } });
+    for (let i = 0; i < ids.length; i++) {
+      const p = T.P[ids[i]], old = from[p.id];
+      if (p.rt) for (let j = p.rt.length - 1; j >= 0; j--) if (p.rt[j][0] === pl.i) X.dropRt(p, j);
+      const r = ST.rnd();
+      let to = null;
+      if (r < 0.5) to = openLot(pl.k) || (ALT[pl.k] ? openLot(ALT[pl.k]) : null);
+      else if (r >= 0.8 && p.drink >= 1 && pl.k !== 'bar') { const bar = openLot('bar'); if (bar) { X.setRt(p, [bar.i, ALLDAYS, 18, C.day, sc, old[5] === 'teen' ? 'teen' : 'reg']); continue; } }
+      if (to && to.i !== pl.i) X.setRt(p, [to.i, old[1], old[2], C.day, sc, old[5]]);
+      else p.n[2] = Math.max(0, p.n[2] - 15);
+    }
+    return sc;
+  };
+  // A death: the others who shared a usual or a circle with them notice the empty seat (play only), and the dead keep
+  // no habits.
+  ST.hook('die', (p, e) => {
+    const T = ST.T;
+    if (!ST.coarse && (p.rt || (p.g && p.g.length))) {
+      const ks = slotKeys(p, null), m = ST.slots(T);
+      for (let i = 0; i < ks.length; i++) {
+        const ids = m[ks[i]]; if (!ids) continue;
+        const mates = []; for (let j = 0; j < ids.length && mates.length < 8; j++) { const q = T.P[ids[j]]; if (q !== p && here(q) && mates.indexOf(q.id) < 0) mates.push(q.id); }
+        if (mates.length) { ST.ev('emptyseat', [p.id].concat(mates), { m: 1, p: Math.floor(ks[i] / 10000), c: [e] }); break; }
+      }
+    }
+    if (p.rt) { p.rt = null; rtDirty(T, p); }
+  });
+  // Where a habit puts someone at this hour, if it does. A habit pauses while they are ill, in a low stretch or away;
+  // at work, at work wins. Grave visits and the dog walk take an hour; the rest two, on most days.
+  const RTACT = { grave: 'visiting the grave', dog: 'walking the dog', jobless: 'drinking early', teen: 'hanging around with friends', retired: 'having coffee, a regular', putter: 'puttering around' };
+  const RTLEN = { grave: 1, dog: 1 };
+  ST.usualAt = (p, c, day, hour, wk) => {
+    const T = ST.T, rt = p.rt; if (!rt || p.low || p.ill || p.aw || p.d) return null;
+    for (let i = 0; i < rt.length; i++) {
+      const e = rt[i], w = e[5]; if (!(e[1] & (1 << c.dow)) || hour < e[2] || hour >= e[2] + (RTLEN[w] || 2)) continue;
+      const l = T.L[e[0]]; if (!X.rtPlaceOk(l) || !X.rtWhy(p, e, day)) continue;
+      if (w === 'teen' && (c.m === 8 || c.m === 9) && !T.flags.schoolClosed) continue; // football Fridays: at the game
+      if (!wk && p.job) { const jo = OPEN[T.L[p.job.pl].k] || [8, 17]; if (hour >= jo[0] && hour < jo[1]) continue; }
+      if (!wk && p.st === 'commute' && hour >= 6 && hour < 18) continue;
+      if (!RTLEN[w] && ST.hash(p.id, day, 78) >= 0.85) continue;
+      const act = w === 'reg' || w === 'grief' ? (l.k === 'bar' ? 'on the same stool as always' : 'at the counter, a regular') : RTACT[w] || 'out';
+      return { pl: l.i, act: act, rt: 1 };
+    }
+    return null;
+  };
+  // Everyone with no habit and no circle has a spot for their free time, the same all month: a place that fits them
+  // (no bar for a sober churchgoer, no church for someone who never goes). Display reads it through ST.whereIs.
+  const SPOTK = ['diner', 'cafe', 'park', 'library', 'alley', 'grocery', 'hardware', 'bar', 'church'];
+  const SPOTACT = { diner: 'having coffee', cafe: 'having coffee', park: 'at the park', library: 'at the library', alley: 'bowling', grocery: 'shopping', hardware: 'at the hardware store', bar: 'having a beer', church: 'sitting quietly at church' };
+  const SPOTOPEN = { library: [9, 18], hardware: [8, 18], park: [6, 21], church: [8, 20] };
+  ST.spotOf = (p, day, c, find) => {
+    const T = ST.T, ok = [];
+    for (let i = 0; i < SPOTK.length; i++) {
+      const k = SPOTK[i];
+      if (k === 'bar' && (p.drink === 0 && p.t[TR.faith] > 60 || ageAt(p, day) < 21)) continue;
+      if (k === 'church' && p.t[TR.faith] < 40) continue;
+      const pl = find(k); if (pl >= 0) ok.push(pl);
+    }
+    if (!ok.length) return -1;
+    return ok[Math.floor(ST.hashK(T.seed, p.id, 'spot', c.y * 12 + c.m) * ok.length)];
+  };
+  ST.spotAct = (l, hour) => { const o = OPEN[l.k] || SPOTOPEN[l.k] || [8, 17]; return hour >= o[0] && hour < o[1] ? SPOTACT[l.k] || 'out' : null; };
 
   // ---------- the real years (R67) ----------
   // ST.WY(year): the row of D.ERA for that year. Numbers between two anchor rows are drawn on a straight line; before a

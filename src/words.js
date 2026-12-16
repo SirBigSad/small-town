@@ -51,6 +51,29 @@
   };
   // "Next door: the Pikes, the Hales and the Dunns." With link, each family name is a link to the head of that house.
   W.nextDoorLine = (l, link) => { const L = W.nextDoor(l); if (!L.length) return ''; return 'Next door: ' + ST.list(L.map((x) => (link ? W.mk(x.lead.id, x.name) : x.name))) + '.'; };
+  // Usually (S1-B): a person's habits (p.rt) in plain words, for the Now tab and the place page:
+  // [{ when, what, since, pl, who }] such as { when: 'Sundays after church', what: 'At Ruth’s grave', since: 2031 }.
+  // Display only; reads p.rt, never rolls.
+  W.usual = (p) => {
+    const T = ST.T; if (!p || !p.rt) return [];
+    return p.rt.map((e) => {
+      const l = T.L[e[0]], w = e[5], nm = l ? ST.plName(l) : 'somewhere', bar = l && l.k === 'bar';
+      let when = 'Most days', what = 'At ' + nm, who = -1;
+      if (w === 'grave') { const c = e[4] > 0 ? T.ei[e[4]] : null, o = c && c.k === 'death' ? ST.P(c.w[0]) : null; when = 'Sundays after church'; what = o ? 'At ' + o.fn + '’s grave' : 'At ' + nm; if (o) who = o.id; }
+      else if (w === 'dog') { when = 'Evenings'; what = 'Walking the dog at ' + nm; }
+      else if (w === 'jobless') { when = 'Weekday afternoons'; what = 'At ' + nm + ', early'; }
+      else if (w === 'teen') { when = 'Friday nights'; what = 'At ' + nm + ' with friends'; }
+      else if (w === 'retired') { when = 'Weekday mornings'; what = 'Coffee at ' + nm; }
+      else if (w === 'reg' || w === 'grief') { when = bar ? 'Most evenings' : 'Every morning'; what = bar ? 'The same stool at ' + nm : 'The same stool at the counter of ' + nm; }
+      return { when: when, what: what, since: ST.year(e[3]), pl: e[0], who: who, why: w };
+    });
+  };
+  // The regulars of a place (S1-B), longest first: [{ p, since, when }].
+  W.regulars = (l) => {
+    const T = ST.T, out = [];
+    T.live.forEach((id) => { const p = T.P[id]; if (!p.rt) return; const i = p.rt.findIndex((e) => e[0] === l.i); if (i < 0) return; const u = W.usual(p)[i]; out.push({ p: p, since: u.since, when: u.when, d: p.rt[i][3] }); });
+    return out.sort((a, b) => a.d - b.d || a.p.id - b.p.id);
+  };
   W.cache = (key, fn) => {
     const k = townKey(); if (k !== cKey || W.cache.T !== ST.T) { cKey = k; cVals = {}; W.cache.T = ST.T; }
     if (!(key in cVals)) cVals[key] = fn();
@@ -1090,7 +1113,7 @@
   // A story about one of your people is its own item, first. Two or more births, deaths, weddings, moves or police and
   // court stories make one item each, a step above the biggest of them. Small moments (two or more) come last, oldest
   // first, up to four to a card, each card saying which days it covers. Everything else stays one item per story.
-  const GROUPK = { birth: 'births', death: 'deaths', wedding: 'weddings', arrived: 'moves', left: 'moves', arrest: 'cases', charged: 'cases', verdict: 'cases', jailed: 'cases', questioned: 'cases', confess: 'cases', cold: 'cases' };
+  const GROUPK = { birth: 'births', death: 'deaths', wedding: 'weddings', arrived: 'moves', left: 'moves', scattered: 'moves', arrest: 'cases', charged: 'cases', verdict: 'cases', jailed: 'cases', questioned: 'cases', confess: 'cases', cold: 'cases' };
   const GROUPPOSE = { births: 'cheer', deaths: 'sad', weddings: 'blush', moves: 'talk', cases: 'squint', small: 'talk' };
   // The kind of card a story goes on when there are two or more like it: small moments all go together, last.
   const groupOf = (e) => GROUPK[e.k] || (e.m <= 1 ? 'small' : null);
@@ -1170,6 +1193,9 @@
     if (item.kind === 'one' && item.e.k === 'peaceoffer') return { text: 'Years of not speaking, and then a kindness.', pose: 'blush' };
     if (item.kind === 'one' && item.e.k === 'welcomed') return { text: 'Somebody brought the new folks a pie.', pose: 'cheer' };
     if (item.kind === 'one' && item.e.k === 'drifted') return { text: 'Young love doesn’t always last.', pose: 'sad' };
+    // Regulars (S1-B): a place closes and its crowd has nowhere to go; a seat stays empty after a death.
+    if (item.kind === 'one' && item.e.k === 'scattered') { const l = ST.T.L[item.e.p]; return { text: 'The ' + (l ? ({ diner: 'diner', cafe: 'cafe', bar: 'bar', alley: 'bowling alley', pizza: 'pizza place' }[l.k] || 'old place') : 'old place') + '’s crowd has nowhere to go.', pose: 'sad' }; }
+    if (item.kind === 'one' && item.e.k === 'emptyseat') return { text: 'Somebody’s missing from the usual spot.', pose: 'sad' };
     if (item.kind === 'small') { const l = SMALLSAY; return { text: l[Math.floor(ST.hash(item.e.i, k || 0, 37) * l.length) % l.length], pose: 'talk' }; }
     const l = CSAY[item.pose] || CSAY.talk;
     return { text: l[Math.floor(ST.hash(item.e.i, k || 0, 31) * l.length) % l.length], pose: item.pose };

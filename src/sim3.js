@@ -962,6 +962,8 @@
     const tl = ST.turns(live)[turn];
     for (let i = 0; i < tl.length; i++) { const p = T.P[tl[i]]; if (!p.d && !p.aw) ST.weekly(p); }
     if (T.seatGap) fillSeats();
+    // Usuals whose reason or place is gone end with the day (S1-B, sim5.js; no dice).
+    ST.rtEnd();
   };
   // The living split by id % 7, kept for one T.live array (never saved; a new array makes a new split).
   let turnsOf = null, turnsB = null;

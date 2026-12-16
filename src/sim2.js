@@ -98,10 +98,12 @@
     else if (r < 0.58) {
       if (p.job) { const s = T.L[p.job.pl].biz.staff; if (s.length > 1) q = P(s[ri(s.length)]); else if (T.L[p.job.pl].own >= 0) q = P(T.L[p.job.pl].own); }
       else if (p.st === 'student' && C.students.length > 1) { q = P(C.students[ri(C.students.length)]); if (Math.abs(age(q) - a) > 3.5) q = null; }
-    } else if (r < 0.8) { const k = ST.rkeys(p); if (k.length) { q = P(+k[ri(k.length)]); if (q && p.r[q.id][0] < -15 && !ch(0.15)) return; } }
+    } else if (r < 0.79) { const k = ST.rkeys(p); if (k.length) { q = P(+k[ri(k.length)]); if (q && p.r[q.id][0] < -15 && !ch(0.15)) return; } }
     // Over the fence (S1-A): one of the grown-ups next door.
     // A neighbour never spoken to is mostly a wave over the fence; now and then it turns into a real talk.
-    else if (r < 0.93 && a >= 16) { q = ST.nbPick(p); if (q && !p.r[q.id] && !ch(0.12)) { p.n[2] = Math.min(100, p.n[2] + 2 * mul); return; } }
+    else if (r < 0.9) { if (a >= 16) { q = ST.nbPick(p); if (q && !p.r[q.id] && !ch(0.12)) { p.n[2] = Math.min(100, p.n[2] + 2 * mul); return; } } }
+    // The usual crowd (S1-B): someone who turns up at the same place and hour on this weekday, a usual or a circle.
+    else q = ST.slotPick(p, C.dow);
     if (!q) { q = P(T.live[ri(T.live.length)]); if ((a < 16) !== (age(q) < 16)) return; if (!p.r[q.id] && !ch(0.12)) { p.n[2] = Math.min(100, p.n[2] + 2 * mul); return; } }
     if (!q || q === p || !here(q) || q.out || age(q) < 3 || a < 3) return;
     const rel = ST.rel(p, q);
@@ -482,7 +484,13 @@
       const home = ST.vacantHome();
       if (home) { const kids = [p, q].map((x) => x.kids.map(P).filter((c) => here(c) && age(c) < 18 && c.hh === x.hh)); const h = ST.mkHH([p, q], home); ST.mvSet('h', h, 1500 + ri(3000), 'start'); kids.forEach((ks) => ks.forEach((c) => ST.joinHH(c, h))); }
       else if (ch(0.6)) { ST.moveIn(q, ha, e); ha.ten += 12; }
-      else { ST.leave1(p, 'nowhere to live', [e], 2); ST.leave1(q, 'nowhere to live', [e], 1); q.aw = p.aw; }
+      else {
+        // Their children under 18 living with either of them go too (S1-B: a child was left alone in an empty house).
+        const kids = [HH(p), HH(q)].filter((h, n, a) => h && a.indexOf(h) === n).reduce((o, h) => o.concat(h.m.map(P).filter((c) => age(c) < 18 && (c.pa.indexOf(p.id) >= 0 || c.pa.indexOf(q.id) >= 0))), []);
+        const le = ST.leave1(p, 'nowhere to live', [e], 2); ST.leave1(q, 'nowhere to live', [e], 1); q.aw = p.aw;
+        kids.forEach((c) => { const h = HH(c); c.aw = ST.C.day; c.awWhy = 'nowhere to live'; c.awEv = le; if (c.dt >= 0) { P(c.dt).dt = -1; c.dt = -1; } if (h) { h.m = h.m.filter((x) => x !== c.id); if (!h.m.length) ST.dissolve(h, 'movedaway'); } c.hh = -1; });
+        if (kids.length) ST.relive();
+      }
     }
   };
   // Moving in with a husband or wife: the children come along, and so do the savings (joinHH carries them when the
@@ -775,6 +783,7 @@
     ST.X.closed(pl, owner, e);
     if (owner && owner.job && owner.job.pl === pl.i) { ST.unhire(owner); owner.st = 'jobless'; owner.jl = ST.C.day; owner.why.jobless = e; owner.n[3] = 15; }
     pl.biz.closed = ST.C.day; pl.own = -1; pl.v = ST.C.day; pl.was.push(pl.n); ST.placesChanged();
+    ST.scatter(pl, e); // its regulars, and circles left with nowhere to meet, scatter (S1-B)
     if (pl.k === 'farm') { /* the land stays; the house with it */ }
     return e;
   };

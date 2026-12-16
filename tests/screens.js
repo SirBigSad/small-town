@@ -322,7 +322,7 @@ if (ST.pack() !== before2 || ST.T !== T) { fails++; console.log('FAIL planning a
   [ci, cl, hp, hp2, hp3, hp4].concat(pe.map((e) => e.i)).forEach((i) => { const e = T2.ei[i]; if (ST.text(e) === e.k || !ST.CATMAP[e.k]) { fails++; console.log('FAIL no words or category for ' + e.k); } draw('event ' + e.k, () => UI.event(A), () => { V.arg = i; }); });
   // a regular at the counter
   const diner = T2.L.find((l) => (l.k === 'diner' || l.k === 'cafe') && l.biz && !l.biz.closed), idle = live2.find((p) => !p.job && p.st !== 'commute' && ST.age(p, day) >= 30);
-  if (diner && idle) { idle.reg = diner.i; let seen = 0; for (let d = day; d < day + 10; d++) if (ST.whereIs(idle, d, 8).act === 'at the counter, a regular') seen++; if (!seen) { fails++; console.log('FAIL a regular never turns up at the counter'); } }
+  if (diner && idle) { idle.rt = [[diner.i, 127, 7, day, -1, 'reg']]; idle.low = 0; idle.ill = null; let seen = 0; for (let d = day; d < day + 10; d++) if (ST.whereIs(idle, d, 8).act === 'at the counter, a regular') seen++; if (!seen) { fails++; console.log('FAIL a regular never turns up at the counter'); } }
   // the town's week: the fair is coming
   let fair = day; while (!(ST.ymd(fair).m === 7 && ST.ymd(fair).dow === 6 && ST.ymd(fair).d >= 8 && ST.ymd(fair).d <= 14)) fair++;
   if (!ST.townSoon(fair - 3).some((x) => x.k === 'fair')) { fails++; console.log('FAIL the week before the fair does not know the fair is coming'); }
@@ -1170,7 +1170,8 @@ ST.GUIDE.forEach((c, i) => draw('guide ' + c[0], () => UI.guide(A), () => { V.ar
     { const se = UI.settings(A); drawn++; if (se.indexOf('data-act="adultset"') < 0 || !/Grown-up content/.test(txt(se))) bad('Settings has no Grown-up content switch', ''); }
     // A heavy drinker at the bar, talking: with Grown-up content on, a strong word now and then; off, never.
     const strongRe = new RegExp('\\b(' + ST.D.STRONG.map((x) => x[0]).join('|') + ')\\b', 'i'), bar = T.L.find((l) => l.k === 'bar');
-    const d = live.find((p) => ST.age(p, T.day) >= 25 && HH(p)), e2 = live.find((p) => p !== d && ST.age(p, T.day) >= 25 && p.hh !== d.hh);
+    // (Not someone counting sober days: their talk is about that, whatever the town.)
+    const d = live.find((p) => ST.age(p, T.day) >= 25 && HH(p) && !p.why.sober && !(p.goal && p.goal.k === 'sober')), e2 = live.find((p) => p !== d && ST.age(p, T.day) >= 25 && p.hh !== d.hh);
     if (bar && d && e2) {
       const dr0 = d.drink, snap0 = ST.snapshot, had = Object.prototype.hasOwnProperty.call(T, 'heard'), heard0 = JSON.stringify(T.heard || {}); d.drink = 2;
       // Listened to already on each of these days, so the talk changes nobody (only the first listen of a day is real).
@@ -1191,6 +1192,35 @@ ST.GUIDE.forEach((c, i) => draw('guide ' + c[0], () => UI.guide(A), () => { V.ar
   } finally { Object.keys(dice).forEach((k) => { ST[k] = dice[k]; }); }
   if (rolled.length) bad('the S1-A words rolled the town dice', rolled.slice(0, 3).join(', '));
   if (ST.pack() !== before) bad('the S1-A screens changed the town', '');
+}
+// Stage S1-B (R3): everyone has a usual. A person with one shows Usually on the Now tab (tap: the place), the place lists
+// its Regulars, the four new kinds have words, a group and a page, Roger has a line for a place's crowd scattering and
+// an empty seat, and none of it rolls the dice or changes the town.
+{
+  const W = ST.W, bad = (what, t) => { fails++; console.log('FAIL S1-B ' + what + ': ' + String(t).slice(0, 200)); }, txt = (h) => String(h).replace(/<[^>]*>/g, ' ');
+  const dice = { rnd: ST.rnd, ri: ST.ri, pick: ST.pick, ch: ST.ch }, rolled = [], before = ST.pack();
+  Object.keys(dice).forEach((k) => { ST[k] = () => { rolled.push(k); throw new Error('rolled ' + k); }; });
+  const fake = (o, fn) => { const e = Object.assign({ i: T.eid + 50000, d: T.day - 2, h: 15, m: 2, c: [] }, o); T.ei[e.i] = e; T.E.push(e); try { return fn(e); } finally { T.E.pop(); delete T.ei[e.i]; } };
+  const pageOf = (e) => { V.arg = e.i; const h = UI.event(A); drawn++; if (BAD.test(txt(h))) bad('event page of ' + e.k, txt(h).match(new RegExp('.{0,50}' + BAD.source + '.{0,30}'))[0]); return txt(h); };
+  try {
+    const u0 = live.find((p) => p.rt && p.rt.length && ST.age(p, T.day) >= 18), u = u0 && W.regulars(T.L[u0.rt[0][0]]).map((x) => x.p).find((p) => p.rt[0][0] === u0.rt[0][0] && ST.age(p, T.day) >= 18);
+    if (!u) bad('nobody in the test town has a usual', '');
+    else {
+      V.arg = u.id; V.tab = 'now'; const pg = UI.person(A); drawn++;
+      if (!/Usually/.test(txt(pg)) || !/since \d{4}/.test(txt(pg)) || pg.indexOf('data-act="place" data-arg="' + u.rt[0][0] + '"') < 0) bad('the Now tab of someone with a usual has no Usually row to tap', ST.full(u));
+      V.arg = u.rt[0][0]; const ph = UI.place(A); drawn++;
+      if (!/Regulars/.test(txt(ph)) || ph.indexOf('data-arg="' + u.id + '"') < 0) bad('the place of a usual does not list its regulars', txt(ph).slice(0, 200));
+      const pl = u.rt[0][0], o = live.find((p) => p !== u && ST.age(p, T.day) >= 18), death = T.E.filter((e) => e.k === 'death').pop(), cl = T.E.filter((e) => e.k === 'closed').pop();
+      fake({ k: 'usual', w: [u.id], m: 1, p: pl, x: { w: 'retired', dm: 62 } }, (e) => { const t = pageOf(e); if (!/has started going to .* every morning/.test(t)) bad('the usual page reads wrong', t.slice(0, 200)); });
+      if (death) fake({ k: 'usual', w: [u.id], m: 1, p: pl, x: { w: 'grave', dm: 1, of: death.w[0] }, c: [death.i] }, (e) => { const t = pageOf(e); if (!/every Sunday after church, to sit by .*grave/.test(t)) bad('the grave usual reads wrong', t.slice(0, 200)); });
+      fake({ k: 'scattered', w: [u.id, o.id], m: 2, p: pl, x: { n: 5 }, c: cl ? [cl.i] : [] }, (e) => { const t = pageOf(e); if (!/closed, its regulars scattered: .* and 3 others/.test(t)) bad('the scattered page reads wrong', t.slice(0, 200)); const g = W.groupNews([e], [])[0], c = W.catchSay(g, 0); if (!/crowd has nowhere to go/.test(c.text)) bad('Roger has no word for regulars scattering', c.text); });
+      fake({ k: 'emptyseat', w: [u.id, o.id], m: 1, p: pl, c: death ? [death.i] : [] }, (e) => { const t = pageOf(e); if (!/Nobody sat in .*seat at /.test(t)) bad('the empty seat page reads wrong', t.slice(0, 200)); });
+      fake({ k: 'movedseats', w: [u.id, o.id], m: 1, p: pl }, (e) => { const t = pageOf(e); if (!/found somewhere else to sit, away from /.test(t)) bad('the moved seats page reads wrong', t.slice(0, 200)); });
+      ['usual', 'scattered', 'emptyseat', 'movedseats'].forEach((k) => { if (!ST.CATMAP[k]) bad('no group for ' + k, k); });
+    }
+  } finally { Object.keys(dice).forEach((k) => { ST[k] = dice[k]; }); }
+  if (rolled.length) bad('the S1-B words rolled the town dice', rolled.slice(0, 3).join(', '));
+  if (ST.pack() !== before) bad('the S1-B screens changed the town', '');
 }
 fails += H.fails; drawn += H.drawn;
 console.log(drawn + ' screens drawn.');

@@ -86,6 +86,7 @@
   // Town buildings read as ordinary words in a sentence: "at the police station", not "at Police Station".
   const PUBN = { 'Police Station': 'the police station', 'Town Hall': 'town hall', 'The Clinic': 'the clinic', 'Library & Post Office': 'the library' };
   const pn = (e, T) => { const n = ST.eraName((e.x && e.x.pn) || ST.plName(T.L[e.p], e.d), e.d); return PUBN[n] || n; };
+  ST.pnEv = pn;
   const oldName = (was) => String(was || '').replace(/^The /, '');
   // Two shop names are the same one, give or take "The" and capitals (S0.5-0: no diner opens "in the old" diner of its own name).
   ST.sameName = (a, b) => !!a && !!b && oldName(a).toLowerCase() === oldName(b).toLowerCase();

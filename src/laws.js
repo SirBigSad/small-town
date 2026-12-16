@@ -246,7 +246,21 @@
   law('p-overfull', 'p', 'No apartment house or trailer park holds more than it has room for', 1, 'state', (T) => T.L.filter((l) => (l.k === 'apts' || l.k === 'trailer') && l.hh.length > l.cap).map((l) => ({ who: [], what: ST.plName(l) + ' holds ' + l.hh.length + ' households but has room for ' + l.cap })));
   law('p-two-hh', 'p', 'One household to a house', 1, 'state', (T) => T.L.filter((l) => l.k === 'home' && l.hh.length > 1).map((l) => ({ who: l.hh.map((i) => (T.H[i] ? T.H[i].m[0] : null)).filter((x) => x != null), what: 'two households in one house on ' + l.st })));
   law('p-ruin', 'p', 'Nobody lives in a burned-out house', 1, 'state', (T) => T.L.filter((l) => l.ruin && l.hh.length).map((l) => ({ who: [], what: 'a household lives on the burned-out lot on ' + l.st })));
-  law('p-regular', 'p', 'A regular goes to a business', 1, 'state', (T) => live(T).filter((p) => p.reg >= 0 && !(T.L[p.reg] && T.L[p.reg].biz)).map((p) => ({ who: [p.id], what: nm(p) + ' is a regular somewhere that is not a business' })));
+  // S1-B: one regulars system. The old stool (p.reg) is gone after data version 5; every usual (p.rt) is at a place that
+  // is open (or the cemetery, the park, the church or the library), for a reason that still holds (X.rtWhy).
+  law('p-regular', 'p', 'A regular goes to a place that is open, for a reason that still holds', 1, 'state', (T) => {
+    const out = [], X = ST.X;
+    live(T).forEach((p) => {
+      if (p.reg >= 0) { out.push({ who: [p.id], what: nm(p) + ' is still a regular the old way (' + (T.L[p.reg] ? ST.plName(T.L[p.reg]) : 'nowhere') + ')' }); return; }
+      if (!p.rt || !X.rtWhy) return;
+      p.rt.forEach((e) => {
+        const l = T.L[e[0]];
+        if (!X.rtPlaceOk(l)) out.push({ who: [p.id], what: nm(p) + ' has a usual at ' + (l ? ST.plName(l) : 'a place that is gone') + ', which is not open' });
+        else if (!X.rtWhy(p, e, T.day)) out.push({ who: [p.id], what: nm(p) + ' still goes to ' + ST.plName(l) + ' (' + e[5] + ') though the reason has ended' });
+      });
+    });
+    return out;
+  });
   law('p-one-kind', 'p', 'Main St has one shop of each kind (two only in a price war)', 1, 'state', (T) => {
     const kinds = {}; T.L.forEach((l) => { if (l.biz && !l.biz.pub && !l.biz.closed && l.k !== 'farm') (kinds[l.k] = kinds[l.k] || []).push(ST.plName(l)); });
     return Object.keys(kinds).filter((k) => kinds[k].length > (T.war && T.war.k === k ? 2 : 1)).map((k) => ({ who: [], what: kinds[k].slice(0, -1).join(', ') + ' and ' + kinds[k][kinds[k].length - 1] + ' are the same kind of shop' }));

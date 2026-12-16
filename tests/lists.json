@@ -45,6 +45,8 @@
   "T.P[].n[]": { "fixed": 5 },
   "T.P[].pa[]": { "fixed": 2 },
   "T.P[].r{}": { "cap": 260 },
+  "T.P[].rt[]": { "cap": 3, "why": "a person's usuals (S1-B): place, days, hour, since, cause, why" },
+  "T.P[].rt[][]": { "fixed": 6 },
   "T.P[].r{}[]": { "fixed": 5 },
   "T.P[].sh[]": { "cap": 14 },
   "T.P[].t[]": { "fixed": 10 },
