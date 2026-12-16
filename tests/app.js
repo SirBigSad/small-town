@@ -488,7 +488,7 @@ const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) fails++
   ok(/^Everyone and everything adds up$/.test(hc[0][1]) && /^All \d+ laws of the town hold/.test(hc[0][2]) && await ev(() => !!document.querySelector('#screen [data-act="lawg"][data-arg="b"]')), 'the first row sums up the laws of the town, with a row for each group (' + hc[0][1] + ')');
   await act('lawg', 'b'); ok(/Nobody 19 or older is still a schoolchild/.test(await screenText()), 'tapping Bodies shows its laws');
   await act('lawg', 'b'); ok(!/Nobody lives past 110/.test(await screenText()), 'and tapping it again folds them');
-  ok(await ev(() => /\nLaws: \d+ hold, 0 broken, \d+ not for this town, \d+ for a later build/.test(ST.APP.report())), 'the bug report counts the laws');
+  ok(await ev(() => /\nLaws: \d+ hold, 0 broken, \d+ checked on the computer, \d+ not for this town, \d+ for a later build/.test(ST.APP.report())), 'the bug report counts the laws');
   // Repairs count once per town: the same unsaved copy opened again (a new town object, same seed and start) adds none.
   ok(await ev(() => {
     const TL = ST.APP.TOOLS, st = TL.store, r0 = st.get('repairs'), s0 = st.get('repairSeen'), real = ST.T; st.del('repairs'); st.del('repairSeen');

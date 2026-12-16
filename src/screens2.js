@@ -677,15 +677,18 @@
   // (action lawg, A.V.lawg) to see its laws; a broken law lists the people it is about, each a tap away, with what is
   // wrong (the name is not said twice: a line that starts with it drops it under the person's row). Laws that start in a
   // later build (from > ST.SIM) fold into "Not yet"; laws of this build that are newer than the version the town was
-  // founded in fold into "Not for this town". A law the phone cannot judge (pc: the ledger's laws, S0.7-A) says "Checked on
-  // the computer" instead of Holds. res is ST.lawCheck's answer.
+  // founded in fold into "Not for this town". A law the phone cannot judge (res.pc: the ledger's laws, S0.7-A) says
+  // "Checked on the computer" instead of Holds and is counted neither as holding nor as broken. res is ST.lawCheck's answer.
+  // "2 more are checked on the computer": the laws the phone leaves to the computer tests (UI.lawsCard and the health row).
+  UI.pcWords = (n) => (n === 1 ? 'One more is' : n + ' more are') + ' checked on the computer';
+  const pcWords = UI.pcWords;
   const LAWIC = { b: ['heart', 'family'], t: ['clock', 'town'], f: ['family', 'family'], k: ['ear', 'gossip'], p: ['home', 'town'], m: ['chart', 'money'], s: ['scroll', 'trouble'], n: ['group', 'school'] };
   UI.lawsCard = (A, res) => {
-    const LOOK = ST.LOOK, open = A.V.lawg, LW = ST.LAWS || [], byId = {}, all = res.ok.length + res.broken.length;
+    const LOOK = ST.LOOK, open = A.V.lawg, LW = ST.LAWS || [], byId = {}, all = res.ok.length + res.broken.length, pc = res.pc || [];
     res.broken.forEach((b) => { byId[b.id] = b; });
     const lawRow = (x) => {
       const b = byId[x.id];
-      let r = '<div class="erow"><span class="ebody"><span class="etext">' + esc(x.words) + ' ' + (b ? '<span class="tag bad">Broken' + (b.n > 1 ? ' · ' + b.n : '') + '</span>' : x.pc && !(ST.TEST && ST.TEST.ledger) ? '<span class="tag">Checked on the computer</span>' : '<span class="tag ok">Holds</span>') + '</span></span></div>';
+      let r = '<div class="erow"><span class="ebody"><span class="etext">' + esc(x.words) + ' ' + (b ? '<span class="tag bad">Broken' + (b.n > 1 ? ' · ' + b.n : '') + '</span>' : pc.indexOf(x.id) >= 0 ? '<span class="tag">Checked on the computer</span>' : '<span class="tag ok">Holds</span>') + '</span></span></div>';
       if (b) {
         const seen = {}, said = {}, cap = (w) => w.charAt(0).toUpperCase() + w.slice(1);
         b.what.forEach((w, i) => {
@@ -701,12 +704,12 @@
       return r;
     };
     let h = shead('The laws of the town', '<span class="num gold">' + (res.broken.length ? (all - res.broken.length) + ' of ' + all : all) + '</span>');
-    h += '<p class="hint">' + (res.broken.length ? (all - res.broken.length) + ' of the ' + all + ' laws hold. Tap a group to see its laws, and a person to see who a broken law is about.' : 'All ' + all + ' laws of the town hold. Tap a group to see its laws.') + '</p>';
+    h += '<p class="hint">' + (res.broken.length ? (all - res.broken.length) + ' of the ' + all + ' laws hold. Tap a group to see its laws, and a person to see who a broken law is about.' : 'All ' + all + ' laws of the town hold.') + (pc.length ? ' ' + pcWords(pc.length) + '.' : '') + (res.broken.length ? '' : ' Tap a group to see its laws.') + '</p>';
     h += '<div class="list">';
     ST.LAWS.groups.forEach(([g, name]) => {
       const ls = LW.filter((x) => x.group === g && res.skipped.indexOf(x.id) < 0); if (!ls.length) return;
-      const nb = ls.filter((x) => byId[x.id]).length, ic = LAWIC[g] || ['check', 'town'];
-      h += LOOK.numRow(ic[0], ic[1], name, nb ? nb + ' of ' + ls.length + ' broken' : 'All ' + ls.length + ' hold', nb ? nb : LOOK.icon('check', 'sm'), 'lawg', g);
+      const nb = ls.filter((x) => byId[x.id]).length, np = ls.filter((x) => pc.indexOf(x.id) >= 0).length, nj = ls.length - np, ic = LAWIC[g] || ['check', 'town'];
+      h += LOOK.numRow(ic[0], ic[1], name, (nb ? nb + ' of ' + nj + ' broken' : (np ? nj + ' hold' : 'All ' + nj + ' hold')) + (np ? ' · ' + np + ' checked on the computer' : ''), nb ? nb : LOOK.icon('check', 'sm'), 'lawg', g);
       if (open === g) h += '<div class="card">' + ls.map(lawRow).join('') + '</div>';
     });
     const fold = (ids, key, title, sub, tag) => {

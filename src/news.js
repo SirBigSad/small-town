@@ -11,10 +11,9 @@
     id: 'y3',
     title: 'Every dollar counted',
     items: [
-      'Behind the scenes: every dollar in town is now counted in the checks, so money can’t appear from nowhere.',
-      { t: 'The Town health check now has 69 laws: two new Money laws about that, which the phone leaves to the checks on the computer.', try: 'Run the Town health check and tap Money: two laws say Checked on the computer.' },
+      { t: 'Two new Money laws: every dollar in town only moves, it never appears or vanishes. The checks on the computer judge them, so the Town health check shows them as Checked on the computer.', try: 'Run the Town health check: it says all 67 laws hold and 2 more are checked on the computer. Tap Money: 6 hold, and two say Checked on the computer.' },
       { t: 'Every new build opens towns saved by earlier builds before it is released, so updates keep your town.', try: 'Install this build over the last one and check your town is still yours: the same people, families and day.' },
-      'A nightly check plays towns for 200 years, 500 towns at a time, and taps random buttons two thousand times, and writes what it finds in plain words on GitHub.',
+      'Every night the computer plays three towns for 200 years and 500 towns for 5 years, taps buttons at random thousands of times, and writes what it finds in plain words in a note called Night shift under Issues on the app’s GitHub page.',
       'Not yet tried on a phone.'
     ]
   };

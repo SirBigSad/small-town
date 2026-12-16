@@ -115,11 +115,14 @@ if (ST.pack() !== before2 || ST.T !== T) { fails++; console.log('FAIL planning a
   V.hc = null;
   // S0.6-A: the laws of the town on the health check. All holding; each group opened; one law broken (a fake answer) with
   // its person a tap away; and an older town, whose laws from later versions fold into "Not for this town".
-  { const L = ST.lawCheck(T, { sim: ST.SIM }), all = ST.LAWS.filter((x) => x.from <= ST.SIM).length, hcL = (laws) => ({ key: key, busy: false, rows: [[!laws.broken.length, 'The laws of the town', 'x']], laws: laws });
+  { const L = ST.lawCheck(T, { sim: ST.SIM }), every = ST.LAWS.filter((x) => x.from <= ST.SIM).length, npc = ST.LAWS.filter((x) => x.from <= ST.SIM && x.pc).length, all = every - npc, hcL = (laws) => ({ key: key, busy: false, rows: [[!laws.broken.length, 'The laws of the town', 'x']], laws: laws });
     if (L.broken.length) { fails++; console.log('FAIL a broken law in the screens town: ' + ST.lawLines(L).join('; ')); }
     draw('health, laws hold', () => UI.health(A), () => { V.hc = hcL(L); V.lawg = null; });
     const h0 = UI.health(A); if (h0.indexOf('data-act="lawg"') < 0 || h0.indexOf('All ' + all + ' laws of the town hold') < 0) { fails++; console.log('FAIL the health check does not show the laws holding'); }
+    // S0.7-A: the ledger's laws are not judged on the phone: counted neither way, said once, and tagged in their group.
+    if (L.pc.length !== npc || L.ok.some((id) => ST.LAWS.byId(id).pc) || h0.indexOf(npc + ' more are checked on the computer') < 0) { fails++; console.log('FAIL the laws checked on the computer are counted as holding, or not said'); }
     ST.LAWS.groups.forEach(([g]) => draw('health, laws group ' + g, () => UI.health(A), () => { V.lawg = g; }));
+    V.lawg = 'm'; { const hm = UI.health(A), nm = ST.LAWS.filter((x) => x.group === 'm' && x.from <= ST.SIM).length; if (hm.indexOf('Checked on the computer') < 0 || hm.indexOf((nm - npc) + ' hold · ' + npc + ' checked on the computer') < 0) { fails++; console.log('FAIL the Money group does not say which laws are checked on the computer'); } }
     const who = T.live[5], fake = JSON.parse(JSON.stringify(L)); fake.ok = fake.ok.filter((id) => id !== 'b-grown-student'); fake.broken.push({ id: 'b-grown-student', group: 'b', words: ST.LAWS.byId('b-grown-student').words, who: [[who]], what: [ST.full(P(who)) + ' is ' + ST.age(P(who), T.day) + ' and still in school'], n: 1 });
     draw('health, a law broken', () => UI.health(A), () => { V.hc = hcL(fake); V.lawg = 'b'; });
     const h1 = UI.health(A);
@@ -133,7 +136,7 @@ if (ST.pack() !== before2 || ST.T !== T) { fails++; console.log('FAIL planning a
     if (UI.health(A).indexOf('Not for this town') < 0 || UI.health(A).indexOf('was founded in') < 0) { fails++; console.log('FAIL laws newer than the town are not folded into Not for this town'); }
     draw('health, laws for a later build', () => UI.health(A), () => { V.lawg = 'later'; });
     // The guide and What's new give the number of laws a town is judged by in this build.
-    if (JSON.stringify(ST.GUIDE).indexOf(all + ' laws') < 0 || JSON.stringify(ST.NEWS.items).indexOf(all + ' laws') < 0) { fails++; console.log('FAIL the guide or What\'s new does not say ' + all + ' laws'); }
+    if (JSON.stringify(ST.GUIDE).indexOf(every + ' laws') < 0 || JSON.stringify(ST.GUIDE).indexOf('All ' + all + ' laws') < 0 || JSON.stringify(ST.NEWS.items).indexOf(all + ' laws') < 0) { fails++; console.log('FAIL the guide or What\'s new does not say ' + every + ' laws, ' + all + ' judged on the phone'); }
     // The bug report and the guide name the laws.
     if (!/The laws of the town/.test(JSON.stringify(ST.GUIDE.find((c) => c[0] === 'Settings and resetting')))) { fails++; console.log('FAIL the guide does not explain the laws'); }
     V.hc = null; V.lawg = null; }

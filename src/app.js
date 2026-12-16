@@ -668,7 +668,7 @@
     // A check from an earlier town day is not reused: the laws are judged again on the town as it is now.
     if (T && ST.lawCheck) {
       const lc = V.hc && V.hc.T === T && V.hc.laws && V.hc.key === firstKey(T) + ':' + T.day ? V.hc.laws : ST.lawCheck(T), later = lc.skipped.filter((id) => ST.LAWS.byId(id) && ST.LAWS.byId(id).from > ST.SIM).length;
-      L.push('Laws: ' + lc.ok.length + ' hold, ' + lc.broken.length + ' broken' + (lc.broken.length ? ' (' + lc.broken.map((b) => b.id + ' ' + b.n).join(', ') + ')' : '') + ', ' + (lc.skipped.length - later) + ' not for this town, ' + later + ' for a later build');
+      L.push('Laws: ' + lc.ok.length + ' hold, ' + lc.broken.length + ' broken' + (lc.broken.length ? ' (' + lc.broken.map((b) => b.id + ' ' + b.n).join(', ') + ')' : '') + ', ' + (lc.pc ? lc.pc.length : 0) + ' checked on the computer, ' + (lc.skipped.length - later) + ' not for this town, ' + later + ' for a later build');
     }
     L.push('Phone: ' + (navigator.userAgent || '?') + ' · screen ' + window.innerWidth + '×' + window.innerHeight);
     if (e) L.push('', 'Last problem, ' + new Date(e.at).toISOString() + ', in ' + e.where + (e.when ? ' (town date ' + e.when + ')' : '') + ', build ' + e.build + ':', e.msg, e.stack || '');
@@ -696,7 +696,7 @@
         hc.laws = L; const all = L.ok.length + L.broken.length, nb = L.broken.length;
         // The laws themselves are listed under this row (UI.lawsCard), so the row only sums them up.
         row(!nb && !p.length, !nb && !p.length ? 'Everyone and everything adds up' : 'Something doesn’t add up',
-          (nb ? nb + ' of the ' + all + (nb === 1 ? ' laws is' : ' laws are') + ' broken: they are listed below. ' : 'All ' + all + ' laws of the town hold, and people, families, homes, jobs, money and the causes of every event add up. ') + (p.length ? p.length + ' other things don’t add up: ' + p.slice(0, 3).join('. ') + '.' : ''));
+          (nb ? nb + ' of the ' + all + (nb === 1 ? ' laws is' : ' laws are') + ' broken: they are listed below. ' : 'All ' + all + ' laws of the town hold' + (L.pc && L.pc.length ? ' (' + (L.pc.length === 1 ? 'one more is' : L.pc.length + ' more are') + ' checked on the computer)' : '') + ', and people, families, homes, jobs, money and the causes of every event add up. ') + (p.length ? p.length + ' other things don’t add up: ' + p.slice(0, 3).join('. ') + '.' : ''));
       },
       () => {
         const full = ST.pack(), light = (ST.packLight || ST.pack)(), kb = Math.round(light.length / 1024);

@@ -29,7 +29,7 @@ jobs:
       - name: 200 years of seed ${{ matrix.seed }}
         shell: bash
         run: |
-          set -o pipefail
+          set +e -o pipefail   # keep going when the check fails, so its result is still written
           node tests/long.js --seeds ${{ matrix.seed }} 2>&1 | tee long.log; code=${PIPESTATUS[0]}
           node tests/night.js --wrap long-${{ matrix.seed }} long.log $code
       - uses: actions/upload-artifact@v4
@@ -53,7 +53,7 @@ jobs:
       - name: Towns of part ${{ matrix.shard }}
         shell: bash
         run: |
-          set -o pipefail
+          set +e -o pipefail   # keep going when the check fails, so its result is still written
           node tests/many.js --towns 500 --years 5 --shard ${{ matrix.shard }}/8 --catch 2>&1 | tee many.log; code=${PIPESTATUS[0]}
           node tests/night.js --wrap shard-${{ matrix.shard }} many.log $code
       - uses: actions/upload-artifact@v4
@@ -75,7 +75,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          set -o pipefail
+          set +e -o pipefail   # keep going when the check fails, so its result is still written
           node tests/museum.js 2>&1 | tee museum.log; code=${PIPESTATUS[0]}
           node tests/night.js --wrap museum museum.log $code
       - uses: actions/upload-artifact@v4
@@ -101,7 +101,7 @@ jobs:
       - name: Random taps, seed ${{ matrix.seed }}
         shell: bash
         run: |
-          set -o pipefail
+          set +e -o pipefail   # keep going when the check fails, so its result is still written
           node tests/monkey.js --seed ${{ matrix.seed }} 2>&1 | tee monkey.log; code=${PIPESTATUS[0]}
           node tests/night.js --wrap monkey-${{ matrix.seed }} monkey.log $code
       - uses: actions/upload-artifact@v4
@@ -143,7 +143,7 @@ jobs:
       - name: ${{ matrix.job }}, if it exists yet
         shell: bash
         run: |
-          set -o pipefail
+          set +e -o pipefail   # keep going when the check fails, so its result is still written
           if [ ! -f "${{ matrix.file }}" ]; then echo "Not built yet."; exit 0; fi
           if [ "${{ matrix.weekly }}" = "yes" ] && [ "$(date -u +%u)" != "7" ] && [ "${{ github.event_name }}" = "schedule" ]; then echo "Only on Sundays."; exit 0; fi
           if [ -n "${{ matrix.need }}" ] && ! grep -q -- "${{ matrix.need }}" "${{ matrix.file }}"; then echo "Not built yet."; exit 0; fi

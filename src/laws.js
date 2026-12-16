@@ -7,7 +7,8 @@
 //         version it was founded in); the others are "not for this town". opts.sim overrides it (the tests use ST.SIM).
 //   on:   'state' (judges what is there now) or 'events' (judges the record). From S1 (T.vd) a town upgraded through a
 //         law's `from` is judged by it: a state law from the upgrade day on, an events law on events from T.vd[from].
-//   ST.lawCheck(T, opts) -> { ok: [ids], broken: [{ id, words, who, what, n }], skipped: [ids] } (at most 12 who/what each)
+//   ST.lawCheck(T, opts) -> { ok: [ids], broken: [{ id, words, who, what, n }], skipped: [ids], pc: [ids] } (at most 12
+//   who/what each; pc: laws this town cannot be judged by here, the ledger's laws without a ledger, counted neither way)
 // Display and tests only: index.html (after audit.js), tests/screens.js, check.js, many.js, real.js, bottle.js. Never
 // loaded by a worker and never read by a sim file.
 (function (ST) {
@@ -279,9 +280,10 @@
   law('m-gone-cash', 'm', 'A household that left or ended holds no money', 6, 'state', (T) => T.H.filter((h) => h.gone && h.sav).map((h) => ({ who: h.m.slice(0, 2), what: hhName(T, h) + ' is gone but still holds ' + money(h.sav, T) })));
   law('m-closed-cash', 'm', 'A closed shop holds no cash', 6, 'state', (T) => T.L.filter((l) => l.biz && !l.biz.pub && l.biz.closed && l.biz.cash).map((l) => ({ who: [], what: ST.plName(l) + ' is closed but still holds ' + money(l.biz.cash, T) })));
   // S0.7-A (Y76): every dollar accounted for. Both need the ledger, which only a test on the computer keeps
-  // (ST.TEST.ledger, tests/ledger.js); without it they find nothing, and the Town health check says "Checked on the
-  // computer" (pc) instead of Holds. m-ledger: every holder's money is what it had when the ledger started plus every move
-  // on record. m-holder-gone: a household that ended while the ledger ran had what it still held written down as it went.
+  // (ST.TEST.ledger, tests/ledger.js); without one they are not judged, and the Town health check says "Checked on the
+  // computer" (pc): ST.lawCheck lists them in res.pc, neither holding nor broken. m-ledger: every holder's money is
+  // what it had when the ledger started plus every move on record. m-holder-gone: a household that ended while the
+  // ledger ran had what it still held written down as it went.
   const ledgerOf = (T) => { const L = ST.TEST && ST.TEST.ledger; return L && L.T === T && L.s0 ? L : null; };
   const holderName = (T, key) => { if (key === 't') return 'the town budget'; if (key[0] === 'h') return hhName(T, T.H[+key.slice(1)]); const l = T.L[+key.slice(1).split('.')[0]]; return l ? ST.plName(l) : 'a shop'; };
   law('m-ledger', 'm', 'Every dollar is accounted for: money only moves, it never appears or vanishes', 1, 'state', (T) => {
@@ -358,12 +360,13 @@
   ST.lawSim = (T, opts) => (opts && opts.sim) || T.sim || 1;
   ST.lawCheck = (T, opts) => {
     opts = opts || {};
-    const sim = ST.lawSim(T, opts), only = opts.only ? (Array.isArray(opts.only) ? opts.only : [opts.only]) : null, res = { ok: [], broken: [], skipped: [], sim: sim };
+    const sim = ST.lawSim(T, opts), only = opts.only ? (Array.isArray(opts.only) ? opts.only : [opts.only]) : null, res = { ok: [], broken: [], skipped: [], pc: [], sim: sim };
     const keepT = ST.T; ST.T = T;
     try {
       L.forEach((x) => {
         if (only && only.indexOf(x.id) < 0) return;
         if (x.from > sim) { res.skipped.push(x.id); return; }
+        if (x.pc && !ledgerOf(T)) { res.pc.push(x.id); return; }
         let got;
         try { got = x.check(T) || []; } catch (e) { got = [{ who: [], what: 'the check itself went wrong: ' + (e && e.message || e) }]; }
         if (!got.length) res.ok.push(x.id);
