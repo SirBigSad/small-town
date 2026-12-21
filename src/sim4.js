@@ -148,10 +148,12 @@
         T.P.forEach((p) => { if (!ST.livedOn(T, day, p)) return; n++; age[(p.sex === 'f' ? 18 : 0) + Math.min(17, Math.max(0, Math.floor((day - p.b) / 365.25 / 5)))]++; });
         T.cen.push({ y: y, part: 1, n: n, age: age });
       }
-    }
+    },
+    // S1.5 (build 22): nothing to fill. A place's book (l.db, sim13.js) starts itself the first Monday it is open.
+    7: () => {}
   };
   // The newest data version.
-  X.VMAX = 6;
+  X.VMAX = 7;
   // A town from build 1 or 2 also gets the legends its big days have earned and a court record of the thefts it
   // remembers, so the Legends screen and the police station are not empty on the first day after the update.
   // Nothing is rolled: how far a legend has grown comes from its age, so opening the same save twice gives the same town.
@@ -699,11 +701,11 @@
       h.m.map(P).forEach((p) => { if (p.st === 'commute') { p.st = 'jobless'; p.jl = C.day; p.why.jobless = e; } });
     }
   }
-  function house(h, ad) {
+  function house(h, ad, book) {
     const T = ST.T, pl = T.L[h.pl]; if (!pl || (pl.k !== 'home' && pl.k !== 'farm')) return;
     if (pl.cd == null) pl.cd = 60 + ri(40);
     pl.cd = r1(pl.cd - (h.own ? 0.22 + rnd() * 0.2 : 0.12));
-    if (h.own && pl.k === 'home') { const tx = X.value(pl) * 0.0165 * T.bud.rate / 12; ST.mv('h', h, 't', null, tx, 'proptax'); }
+    if (h.own && pl.k === 'home') { const tx = X.value(pl) * 0.0165 * T.bud.rate / 12; ST.mv('h', h, 't', null, tx, 'proptax'); if (book) book.tax += tx; }
     if (h.own && pl.cd < 55 && h.sav > 7000 && ch(0.08)) {
       const handy = h.m.some((id) => P(id).hb && P(id).hb.wood > 55), cost = Math.round((2500 + ri(4) * 500) * (handy ? 0.55 : 1)), hw = find('hardware');
       ST.mv('h', h, 'out', null, cost, 'repairs'); if (hw) { ST.mv('in', null, 'b', hw, cost * 0.45, 'repairs'); hw.biz.rin = (hw.biz.rin || 0) + Math.round(cost * 0.45); } else T.leak += cost * 0.45; pl.cd = Math.min(100, pl.cd + 30);
@@ -744,7 +746,7 @@
   function gplace(g) { const T = ST.T, d = D.GROUPS[g.k]; if (d.home) { const l = P(g.lead); return l && HH(l) ? HH(l).pl : -1; } for (let i = 0; i < d.pl.length; i++) { const l = find(d.pl[i]); if (l) return l.i; } return -1; }
   X.gplace = gplace;
   // Every join, drop and end of a circle clears the slot index (who is usually where, sim5.js).
-  const slotGone = () => { ST.K(ST.T).slot = null; };
+  const slotGone = () => { const K = ST.K(ST.T); K.slot = null; K.dbv = null; };
   const joinG = (g, p) => { if (g.m.indexOf(p.id) >= 0) return; slotGone(); g.m.push(p.id); (p.g = p.g || []).push(g.i); if (g.k === 'vfd') (g.jd = g.jd || {})[p.id] = ST.C.day; };
   const leaveG = (g, p) => { slotGone(); g.m = g.m.filter((x) => x !== p.id); if (p.g) p.g = p.g.filter((x) => x !== g.i); if (g.jd) delete g.jd[p.id]; };
   function groups() {
@@ -977,10 +979,14 @@
       }
     });
   }
-  function budget() {
+  function budget(ptax) {
     const T = ST.T, B = T.bud; let pub = 0, biz = 0;
-    T.L.forEach((l) => { if (!l.biz) return; if (l.biz.pub) pub += l.biz.staff.length; else if (!l.biz.closed) { biz++; if (l.k === 'mill') ST.mv('in', null, 't', null, l.biz.staff.length * 50 * B.rate, 'milltax'); else { const t = 150 * B.rate; ST.mv('b', l, 't', null, t, 'shoptax'); } } });
+    let tax = 0; const hall = find('hall');
+    T.L.forEach((l) => { if (!l.biz) return; if (l.biz.pub) { pub += l.biz.staff.length; X.dbAdd(l, 's', l.biz.staff.length, 'o', l.biz.staff.length * 3000 * 0.12); } else if (!l.biz.closed) { biz++; if (l.k === 'mill') { const t = l.biz.staff.length * 50 * B.rate; ST.mv('in', null, 't', null, t, 'milltax'); tax += t; } else { const t = 150 * B.rate; ST.mv('b', l, 't', null, t, 'shoptax'); tax += t; } } });
     const out = pub * 3000 * 0.12 + 2100;
+    // The town hall's book (S1.5-B, D111): the taxes in (with the month's property tax, summed in X.monthly), the running costs out;
+    // every town office's own pay out is in its own book above.
+    if (hall) X.dbAdd(hall, 'i', tax + (ptax || 0), 'o', 2100);
     ST.mvSet('t', null, clamp(B.cash - out, -200000, 400000), 'clamp', -out, 'townpay');
   }
   function budgetYear() {
@@ -1235,8 +1241,9 @@
   X.monthly = () => {
     const T = ST.T, C = ST.C;
     const hk = ST.HK.hh;
-    T.H.forEach((h) => { if (h.gone || !h.m.length) return; if (h.truck === undefined) seedHH(h); const ad = ST.adults(h)[0] || null; truck(h, ad); house(h, ad); loans(h, ad); for (let i = 0; i < hk.length; i++) hk[i](h); });
-    ledger(); groups(); priceWar(); prices(); budget(); builder(); ST.jailMonth(); ST.letters(); holds();
+    const book = { tax: 0 }; // the month's property tax, for the town hall's book (S1.5-B)
+    T.H.forEach((h) => { if (h.gone || !h.m.length) return; if (h.truck === undefined) seedHH(h); const ad = ST.adults(h)[0] || null; truck(h, ad); house(h, ad, book); loans(h, ad); for (let i = 0; i < hk.length; i++) hk[i](h); });
+    ledger(); groups(); priceWar(); prices(); budget(book.tax); builder(); ST.jailMonth(); ST.letters(); holds();
     // "This place will be yours someday."
     if (ch(0.15)) { const own = T.live.map(P).filter((p) => p.job && p.job.role === 'owner' && age(p) > 45); if (own.length) { const o = pick(own), pl = T.L[o.job.pl], s = pl.biz.staff.map(P).filter((x) => C.day - x.job.since > 2200 && x.t[TR.amb] > 58 && ST.aff(o, x) > 25 && !T.W.some((w) => w.k === 'job' && !w.st && w.b === x.id))[0]; if (s) X.promise('job', o, s, -1, C.day + 99999, { pl: pl.i, name: pl.n }); } }
     // A promise dies with the one who made it, or leaves town with them. Debts, Christmas and "someday this place

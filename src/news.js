@@ -13,6 +13,7 @@
     items: [
       'Looking closely never changes the town: whatever you open, and however often, the town goes on just the same.',
       { t: 'Town records write big counts with commas, so a count of people no longer looks like a year.', try: 'Open the Town tab, then Records: the last two rows count people, and a count over a thousand has a comma (1,234 people).' },
+      { t: 'Shops, farms, the mill, the school and the town offices keep books now. Open one to see this year: money in, money out and its regular visits.', try: 'Open the Map, tap the diner, then Open: under This year it shows money in, money out and regular visits, and a line for last year.' },
       'Not yet tried on a phone.'
     ]
   };

@@ -220,16 +220,18 @@
       if (pl.k !== 'farm' && b.staff.length) { let js = 0; b.staff.forEach((id) => { js += P(id).js || 40; }); f *= 0.94 + (js / b.staff.length) / 800; }
       if (owner) f *= 0.97 + owner.rep / 800 - owner.drink * 0.04;
       if (pl.k === 'farm') f *= (C.m >= 8 && C.m <= 10 ? 1.7 : C.m <= 1 || C.m === 11 ? 0.6 : 0.95) * (T.droughtY === C.y ? 0.55 : 1);
-      const profit = ref * (0.5 + 0.5 * Math.min(1, b.cap ? b.staff.length / b.cap : 1)) * f - need;
+      const takings = ref * (0.5 + 0.5 * Math.min(1, b.cap ? b.staff.length / b.cap : 1)) * f, profit = takings - need;
+      // The shop's book (S1.5-B, D111): the month's takings, its costs, who works there. No dice.
+      ST.X.dbAdd(pl, 'i', takings, 'o', need, 's', b.staff.length); if (ST.TEST.takings) ST.TEST.takings(pl, takings);
       ST.mv('in', null, 'b', pl, profit, 'trade'); b.hist.push(Math.round(b.cash)); if (b.hist.length > 36) b.hist.shift();
       // The month's result counts what the shop sold outside the counter too (the hardware store's repair jobs, the
       // garage's truck work, b.rin from sim4), so a shop living on its repair jobs is not 'losing money' for years.
       const got = profit + (b.rin || 0); if (b.rin) b.rin = 0;
       b.red = got < 0 ? b.red + 1 : Math.max(0, b.red - 1);
       b.q = clamp(b.q + (owner ? (owner.t[TR.wit] - 50) / 120 : -0.3) + rnd() - 0.5, 10, 98);
-      if (b.loan > 0 && b.cash > 6000) { const pay = Math.min(b.loan, 500); ST.mv('b', pl, 'out', null, pay, 'loanpay'); b.loan -= pay; }
+      if (b.loan > 0 && b.cash > 6000) { const pay = Math.min(b.loan, 500); ST.mv('b', pl, 'out', null, pay, 'loanpay'); b.loan -= pay; ST.X.dbAdd(pl, 'o', pay); }
       // The owner's draw (S1.2-C): 60% goes home, the rest is what the owner spends away from town (or all of it, with nobody home).
-      if (b.cash > 24000) { const take = Math.round((b.cash - 24000) * 0.5) + 600, home = owner && HH(owner) ? Math.round(take * 0.6) : 0; if (home) ST.mv('b', pl, 'h', HH(owner), home, 'draw'); ST.mv('b', pl, 'out', null, take - home, 'drawaway'); }
+      if (b.cash > 24000) { const take = Math.round((b.cash - 24000) * 0.5) + 600, home = owner && HH(owner) ? Math.round(take * 0.6) : 0; if (home) ST.mv('b', pl, 'h', HH(owner), home, 'draw'); ST.mv('b', pl, 'out', null, take - home, 'drawaway'); ST.X.dbAdd(pl, 'o', take); }
       if (b.cash < 0 && b.red >= 3 && b.staff.length && ch(0.5)) {
         const s = b.staff.map(P).sort((x, y) => y.job.since - x.job.since)[0];
         if (s.job.role !== 'owner') ST.lose(s, 'laidoff', hardCause(pl)); b.cap = Math.max(1, Math.min(b.cap - 1, b.staff.length));
@@ -296,6 +298,9 @@
       // The tax break goes to the top of the council's next agenda.
       if (!T.flags.taxOn) { const is = T.council.issues.find((i) => i.k === 'taxbreak'); if (is) is.next = 0; else { delete (T.council.rest || {}).taxbreak; ST.raise('taxbreak', e); } }
     }
+    // The mill's book (S1.5-B, D111): its hands' month of pay (a fifth less on short weeks, as at home) is what goes out;
+    // what comes in is the orders, where orders at 100 just cover the pay. No dice.
+    { let pay = 0; for (let i = 0; i < hands.length; i++) pay += ST.wage(hands[i]) * (b.sw ? 0.8 : 1); ST.X.dbAdd(pl, 's', hands.length, 'o', pay, 'i', pay * b.ord / 100); }
     b.hist.push(Math.round(b.ord)); if (b.hist.length > 36) b.hist.shift();
   }
   // The closing talk is over: it stops spreading, and nobody goes on saying it is true.
@@ -335,7 +340,7 @@
     if (owner) { ST.unhire(owner); owner.st = 'jobless'; owner.jl = C.day; owner.why.jobless = e; owner.rep = clamp(owner.rep - 20, -100, 100); }
     // The mill's money goes with whoever owned it: home to a local owner, else back to the company (S1.2-C, m-closed-cash).
     { const c = b.cash, oh = owner ? HH(owner) : null; if (c > 0 && oh) ST.mv('b', pl, 'h', oh, c, 'closed'); else if (c) ST.mv('b', pl, 'out', null, c, 'closed'); }
-    b.closed = C.day; ST.placesChanged(); b.sw = 0; b.cev = e; pl.own = -1; T.flags.millClosed = e; T.live.map(P).forEach((p) => ST.mem(p, e, -3));
+    b.closed = C.day; ST.placesChanged(); ST.X.dbClose(pl); b.sw = 0; b.cev = e; pl.own = -1; T.flags.millClosed = e; T.live.map(P).forEach((p) => ST.mem(p, e, -3));
   }
   // Each year the mill stays shut, the paper counts what it has cost.
   function leanYear() {
@@ -859,7 +864,7 @@
         T.council.issues = T.council.issues.filter((i) => i.k !== 'merge');
         if (C.students.length >= 40) { ev('mergeoff', [], { m: 3, c: [T.mergeEv], f: 2 }); return; }
         const s = find('school'), e = ev('schoolclosed', [], { m: 5, c: [T.mergeEv, T.council.last.merge], p: s.i, x: { n: C.students.length }, f: -3 });
-        s.biz.staff.slice().map(P).forEach((p) => ST.lose(p, 'closed', [e])); s.biz.cap = 0; s.biz.closed = C.day; ST.placesChanged(); T.flags.schoolClosed = e; T.live.map(P).forEach((p) => ST.mem(p, e, -2));
+        s.biz.staff.slice().map(P).forEach((p) => ST.lose(p, 'closed', [e])); s.biz.cap = 0; s.biz.closed = C.day; ST.placesChanged(); ST.X.dbClose(s); T.flags.schoolClosed = e; T.live.map(P).forEach((p) => ST.mem(p, e, -2));
       }
     });
   }
@@ -1011,6 +1016,7 @@
       if (k === 'ei' || k === 'rd') return;
       if (k === 'P') o.P = T.P.map((p) => { const q = ST.slim(short(p)); if (q.r) q.r = tiesOut(q.r, D); return q; });
       else if (k === 'R') o.R = T.R.map((r) => (r.dead && r.born < rcut && Object.keys(r.kn).length ? Object.assign({}, r, { kn: {} }) : r));
+      else if (k === 'L') o.L = T.L.map((l) => (l.db ? Object.assign({}, l, { db: ST.X.dbOut(l.db) }) : l)); // a book's months written short (S1.5-B)
       else o[k] = T[k];
     });
     o.rd = D;
@@ -1024,6 +1030,8 @@
     // Ties written short (ST.packLight). rd is left undefined, not deleted (a deleted key would make the town slower to
     // read): no save writes an undefined value.
     if (T.rd != null) { const D = T.rd; for (let i = 0; i < T.P.length; i++) if (T.P[i].r) tiesIn(T.P[i].r, D); T.rd = undefined; }
+    // A book's months written short (ST.packLight, S1.5-B) are read back into lines.
+    for (let i = 0; i < T.L.length; i++) { const db = T.L[i].db; if (db && typeof db.m === 'string') db.m = ST.X.dbParse(db.m); }
     const saved = T.names; T.ei = {}; T.names = {}; T.P = T.P.map(ST.fat);
     T.E.forEach((e) => { T.ei[e.i] = e; });
     if (saved && typeof saved === 'object') T.names = saved; else T.P.forEach((p) => { if (!p.d) T.names[p.fn + ' ' + p.ln] = 1; });

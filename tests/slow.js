@@ -18,7 +18,7 @@ const BUDGET = { start: 4000, tab: 300, people: 150, catch: 300, frame: 16 };
 // The town: seed 7 as founded, kept beside the monkey's (tests/.monkey/seed7.json, gitignored) for this version.
 function town() {
   const file = path.join(CACHE, 'seed7.json');
-  ['data', 'sim1', 'sim2', 'sim3', 'sim4', 'sim5'].forEach((f) => require('../src/' + f + '.js'));
+  ['data', 'sim1', 'sim2', 'sim3', 'sim4', 'sim5', 'sim13'].forEach((f) => require('../src/' + f + '.js'));
   const ST = global.ST;
   let str = fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : null;
   if (str) { try { if (JSON.parse(str).sim !== ST.SIM) str = null; } catch (e) { str = null; } }

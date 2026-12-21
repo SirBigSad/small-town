@@ -203,6 +203,13 @@ if (ST.pack() !== before2 || ST.T !== T) { fails++; console.log('FAIL planning a
     draw('secrets more ' + m, () => UI.secrets(A)); draw('year more ' + m, () => UI.year(A), () => { V.arg = T.stats[T.stats.length - 2].y; });
     ['died', 'Dunn', 'mill'].forEach((q) => draw('search ' + q + ' more ' + m, () => UI.searchResults(A), () => { V.q = q; }));
   });
+  // S1.5-B (D111): a shop's, the mill's and the school's page show their books for this year, from the daybook.
+  ['diner', 'mill', 'school', 'hall'].forEach((k) => {
+    const l = T.L.find((x) => x.k === k && x.biz && !x.biz.closed); if (!l) return;
+    V.arg = l.i; const html = UI.place(A), r = ST.dbYear(l, ST.ymd(A.now().day).y) || ST.dbYear(l, ST.ymd(A.now().day).y - 1);
+    if (!l.db) { fails++; console.log('FAIL S1.5-B: the ' + k + ' keeps no book'); return; }
+    if (!r || html.indexOf('>This year<') < 0 || (r.v > 0 && html.indexOf('Regular visits') < 0)) { fails++; console.log('FAIL S1.5-B: the ' + k + '\'s page does not show its books'); }
+  });
   const nDead = T.P.filter((p) => p.d && p.bur).length, rows = (h) => (h.match(/class="prow"/g) || []).length;
   V.arg = cem.i; V.more = null; const r0 = rows(UI.place(A)); V.more = 80; const r1 = rows(UI.place(A)); V.more = 100000; const r2 = rows(UI.place(A));
   if (!(r1 > r0 || nDead <= r0) || r2 < nDead || /Show \d+ more graves/.test(UI.place(A))) { fails++; console.log('FAIL Show more on the cemetery: ' + r0 + ', ' + r1 + ', ' + r2 + ' of ' + nDead + ' graves'); }
@@ -1342,7 +1349,7 @@ ST.GUIDE.forEach((c, i) => draw('guide ' + c[0], () => UI.guide(A), () => { V.ar
     [3, 7].forEach((seed) => check('seed ' + seed, require('./found.js').found(seed, ST.realDay(2026, 11, 13)), false));
     ST.T = T0; ST.C = C0; check('seed 11', T0, false);
     const old = ST.unpack(zlib.gunzipSync(fs.readFileSync(__dirname + '/old-save-build4.json.gz')).toString());
-    if (old.v !== 6) bad('the build-4 save did not reach data version 6', old.v);
+    if (old.v !== ST.X.VMAX) bad('the build-4 save did not reach the newest data version', old.v);
     check('build-4 save', old, true);
   } finally { ST.T = T0; ST.C = C0; W.cache.clear(); }
   if (rolled.length) bad('the census screens rolled the town dice', rolled.slice(0, 3).join(', '));

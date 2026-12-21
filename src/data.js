@@ -53,6 +53,12 @@
     dollar: { label: 'dollar store', cap: 3, up: 1200, roles: ['cashier', 'stocker', 'cashier'], fixed: ['Dollar Barn'] }
   };
   D.NEWBIZ = ['bakery', 'salon', 'alley', 'pizza', 'florist', 'thrift', 'cafe', 'feed', 'pharmacy', 'motel', 'diner', 'bar', 'grocery', 'hardware', 'garage'];
+  // Daybooks (PLAN-REAL S1.5-B, D111): the columns a place keeps in its books, by place kind; every kind has the base
+  // columns (regular visits from the slot index, staff on, money in, money out, whole sim dollars). Later stages add
+  // columns at the end, never remove one, and an old line reads a missing column as 0. MAX: columns that fold by their
+  // largest value (staff on), the rest by their sum.
+  D.DB = { base: ['v', 's', 'i', 'o'] };
+  D.DBMAX = { s: 1 };
   // Public employers: roles and how many of each.
   D.PUB = {
     school: { roles: ['principal', 'teacher', 'teacher', 'teacher', 'coach', 'janitor', 'teacher', 'teacher', 'cook'] },

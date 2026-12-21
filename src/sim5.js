@@ -18,7 +18,7 @@
   const KM = new WeakMap();
   let kT = null, kK = null;
   ST.K = (T) => { if (T === kT) return kK; let k = KM.get(T); if (!k) KM.set(T, (k = { lv: 0, day: {} })); kT = T; kK = k; return k; };
-  ST.placesChanged = () => { const T = ST.T; if (!T) return; const k = ST.K(T); k.lv = (k.lv || 0) + 1; k.nbChk = 1; k.wd = null; k.find = null; k.slot = null; };
+  ST.placesChanged = () => { const T = ST.T; if (!T) return; const k = ST.K(T); k.lv = (k.lv || 0) + 1; k.nbChk = 1; k.wd = null; k.find = null; k.slot = null; k.dbv = null; };
   // Each check returns a message when a cache differs from a fresh rebuild, or null. tests/real.js runs them every 30 days.
   ST.KCHK = [];
   // The first lot of a kind (open or closed), as T.L.find((l) => l.k === k) gives it, kept in K.find until the places
@@ -490,7 +490,7 @@
   X.rtReg = (p) => X.rtHas(p, 'reg') || X.rtHas(p, 'grief');
   X.rtAt = (p, pl) => { const rt = p.rt; if (rt) for (let i = 0; i < rt.length; i++) if (rt[i][0] === pl) return rt[i]; return null; };
   // Every write of p.rt clears the slot index and keeps the list of who has a usual (K.rth) up to date.
-  const rtDirty = (T, p) => { const K = ST.K(T); K.slot = null; if (K.rth && p) { const i = K.rth.indexOf(p.id); if (p.rt && i < 0) K.rth.push(p.id); else if (!p.rt && i >= 0) K.rth.splice(i, 1); } };
+  const rtDirty = (T, p) => { const K = ST.K(T); K.slot = null; K.dbv = null; if (K.rth && p) { const i = K.rth.indexOf(p.id); if (p.rt && i < 0) K.rth.push(p.id); else if (!p.rt && i >= 0) K.rth.splice(i, 1); } };
   X.setRt = (p, e) => {
     const T = ST.T; if (!p.rt) p.rt = [];
     for (let i = 0; i < p.rt.length; i++) if (p.rt[i][5] === e[5]) { p.rt.splice(i, 1); break; } // one habit per reason

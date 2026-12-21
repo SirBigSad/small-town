@@ -170,6 +170,34 @@ EXPECT.push(
   }, 'a decade\'s divorces are one count']
 );
 
+// S1.5-B (build 22): daybooks (D111). At founding every open business and public place keeps a book with one year line
+// per year it was open in the last 20 years of history (from the first month it was open on the 1st), the years before
+// in decade lines; after seed 7's 10 played years every one has 8 week lines (fewer only if its book began less than
+// 8 weeks ago). Nothing is kept for a closed place but its life line.
+const bookYears = (T, l) => { const db = l.db; return db ? ST.X.dbParse(db.y).map((r) => r[0]) : []; };
+EXPECT.push(
+  ['S1.5', (T, w) => {
+    const Y = ST.year(T.day), bad = [];
+    T.L.forEach((l) => {
+      const b = l.biz; if (!b) return;
+      if (b.closed) { if (l.db) bad.push(ST.plName(l) + ' is closed and still keeps a book'); return; }
+      const db = l.db; if (!db) { bad.push(ST.plName(l) + ' keeps no book'); return; }
+      if (w === 'hist') {
+        const ys = bookYears(T, l), first = Math.max(Y - 20, ST.year(Math.max(b.open, b.open2 || 0))), want = [];
+        for (let y = first; y < Y; y++) want.push(y);
+        // Opened after the 1st of December: its first year has no month line.
+        const got = ys.join(), ok = got === want.join() || got === want.slice(1).join();
+        if (!ok) bad.push(ST.plName(l) + ' has year lines ' + (ys.length ? ys[0] + '-' + ys[ys.length - 1] + ' (' + ys.length + ')' : 'none') + ', not ' + first + '-' + (Y - 1));
+        if (first === Y - 20 && ST.year(Math.max(b.open, b.open2 || 0)) < Y - 20 && !db.x) bad.push(ST.plName(l) + ' has no decade lines for the years before ' + (Y - 20));
+      } else {
+        const weeks = db.w.length ? Math.floor((T.day - db.w[0][0]) / 7) + 1 : 0;
+        if (db.w.length !== Math.min(8, weeks)) bad.push(ST.plName(l) + ' has ' + db.w.length + ' week lines');
+      }
+    });
+    return bad.length ? bad.length + ' places: ' + bad.slice(0, 3).join('; ') : null;
+  }, 'every open place keeps its book']
+);
+
 // Kinds too rare for 3 towns that must happen at least once in tests/many.js's 40 towns (its --kinds count).
 const MANYKINDS = ['displaced', 'rebuilt'];
 
@@ -655,6 +683,28 @@ if (ST.Z && ST.Z.LIST) {
   if (near > 40) fail('ST.hashK gives close answers for neighbouring keys ' + near + ' times in 1,000');
   if (ST.hashK(7, 'tal') === ST.hashK(7, 0) || ST.hashK(7, 5) === ST.hashK(7, 5, 0)) fail('ST.hashK treats a word as 0, or drops a key');
   console.log('A real app seed: ST.hashK gave ' + seen.size + ' different values over 1,000 people and 365 days.');
+}
+
+// ---- S1.5-B: daybooks (D111) and catching up only when touched (D110) ----
+{
+  // D110: a toy object settled every day for 400 days equals one settled once on day 400, and a copy settled for the
+  // screens (X.catchUpCopy) agrees with both and leaves the object alone. The step uses only its hash and its own history.
+  ST.unpack(towns[7].packLight); const T = ST.T, X = ST.X, d0 = T.day;
+  const step = (o, k, h, env) => { o.n += Math.floor(h * 10) + env(k); o.hx.push(k % 7 === 0 ? Math.round(h * 100) : 0); if (o.hx.length > 30) o.hx.shift(); };
+  const env = (k) => (k * 3) % 5, mk = () => ({ uid: 't1', b: d0 - 3, fx: { life: 900 }, n: 0, hx: [] });
+  const a = mk(), b = mk(); for (let d = 1; d <= 400; d++) X.catchUp(a, d0 + d, step, 1, env); X.catchUp(b, d0 + 400, step, 1, env);
+  const c = mk(), c2 = X.catchUpCopy(c, d0 + 400, step, 1, env);
+  if (JSON.stringify(a) !== JSON.stringify(b)) fail('S1.5-B (D110): settled daily and settled once give different objects');
+  if (JSON.stringify(c2) !== JSON.stringify(b) || JSON.stringify(c) !== JSON.stringify(mk())) fail('S1.5-B (D110): the screens\' copy differs, or changed the object');
+  const w1 = mk(), w2 = mk(); for (let d = 7; d <= 400; d += 7) X.catchUp(w1, d0 + d, step, 30, env); X.catchUp(w2, d0 + 400, step, 30, env);
+  if (JSON.stringify(w1) !== JSON.stringify(w2)) fail('S1.5-B (D110): monthly periods settled weekly and once differ');
+  // D111 <- businesses(): a shop's year line of money in is the sum of its takings that year, as businesses() decided them.
+  const take = {}, Y = ST.year(T.day) + 1; ST.TEST.takings = (l, n) => { if (ST.C.y === Y) take[l.i] = (take[l.i] || 0) + Math.round(n); };
+  try { while (ST.C.y < Y + 1 || ST.C.d < 3) ST.stepDay(); } finally { delete ST.TEST.takings; }
+  let n = 0;
+  Object.keys(take).forEach((i) => { const l = T.L[i]; if (!l.biz || l.biz.closed || !l.db || l.db.o >= ST.dnum(Y, 0, 1)) return; const r = l.db ? ST.dbYear(l, Y) : null; n++; if (!r || r.i !== take[i]) fail('S1.5-B (D111): ' + ST.plName(l) + '\'s money in for ' + Y + ' is ' + (r ? r.i : 'missing') + ', its takings ' + take[i]); });
+  if (n < 8) fail('S1.5-B (D111): only ' + n + ' shops had takings in ' + Y);
+  console.log('Daybooks: ' + n + ' shops\' money in for ' + Y + ' equals their takings; catching up daily, weekly and once agree.');
 }
 
 // ---- S1-0: seeds 3 and 11 after 10 played years, no shop kept open for years in the red (seed 7 is in step 4) ----

@@ -358,6 +358,16 @@
       else if (l.k === 'clinic') { const ill = T.live.map(P).filter((p) => p.ill); h += '<div class="card"><div class="ctitle">' + (staff.some((p) => p.job.role === 'doctor') ? 'A doctor in town' : 'No doctor right now') + '</div>' + kv('Seriously ill', ill.length ? ill.map((p) => linked(LINK.p(p.id))).join(', ') : 'Nobody') + '</div>'; }
       if (staff.length) h += shead('Works here') + '<div class="list">' + staff.map((p) => prow(p, p.job.role.replace(/^./, (c2) => c2.toUpperCase()) + ' since ' + ST.year(p.job.since))).join('') + '</div>';
     }
+    // Its books (S1.5-B, D111): this year so far, from the place's own daybook, and last year beside it.
+    if (b && !b.closed && l.db && ST.dbYear) {
+      const y = ST.ymd(now.day).y, r = ST.dbYear(l, y), r0 = ST.dbYear(l, y - 1);
+      if (r || r0) {
+        const x = r || { v: 0, i: 0, o: 0 }, pub = b.pub && l.k !== 'hall', vis = x.v > 0 || (r0 && r0.v > 0); // (a school's pupils are not regulars: no row of nothing)
+        h += shead('This year') + '<div class="card">' + (pub ? kv('Paid by the town', money(x.o, now.day)) : kv('Money in', money(x.i, now.day)) + kv('Money out', money(x.o, now.day))) + (vis ? kv('Regular visits', ST.num(x.v)) : '')
+          + (r0 ? '<p class="hint" style="padding:0">Last year: ' + (pub ? money(r0.o, now.day) + ' paid by the town' : money(r0.i, now.day) + ' in, ' + money(r0.o, now.day) + ' out') + (vis ? ', ' + ST.num(r0.v) + ' regular visits' : '') + '.</p>' : '')
+          + '<p class="hint" style="padding:0">From its books.' + (vis ? ' Regular visits count the people who usually come by, week by week.' : '') + '</p></div>';
+      }
+    }
     if (l.hh.length) { h += shead(l.k === 'home' || l.k === 'farm' ? 'Lives here' : 'Households · ' + l.hh.length + (l.cap ? ' of ' + l.cap : '')); h += '<div class="rows" style="display:flex;flex-direction:column;gap:8px">' + l.hh.map((i) => T.H[i]).map((x) => btn('hh', x.i, 'arow', '<span class="av">' + svg('home', 20) + '</span><span class="pb"><span class="pn">The ' + esc(ST.hhName(x)) + ' household</span><span class="sub1">' + x.m.map((id) => esc(P(id).fn)).join(', ') + '</span></span>' + svg('chev', 18))).join('') + '</div>'; }
     if (l.k === 'home') h += '<div class="card">' + kv('Built', l.b ? ST.year(l.b) : 'Unknown') + kv('Families who’ve lived here', esc(l.was.filter((x, i, a) => a.indexOf(x) === i).join(', ')) || 'None yet') + (l.hh.length ? '' : l.hold ? kv('Standing empty', 'while the ' + esc(P(l.hold.o) ? P(l.hold.o).ln : '') + ' children argue over it') : l.sold && !l.ab ? kv('Sold in', ST.year(l.sold) + ', nobody living there yet') : l.sale && !l.ab ? kv('For sale since', ST.year(l.sale)) : kv('Standing empty since', l.v ? ST.year(l.v) : '')) + '</div>';
     if (l.k === 'cemetery') { const dead = T.P.filter((p) => p.d && p.bur).sort((x, y) => y.d - x.d); h += shead('Buried here · ' + ST.num(dead.length)); const cap = lim(A, 80); h += '<div class="list">' + dead.slice(0, cap).map((p) => prow(p, ST.year(p.b) + ' to ' + ST.year(p.d) + ' · ' + (p.cz || '').replace('their', ST.pro(p, 'his')))).join('') + '</div>' + moreBtn(A, dead.length, 80, 'graves'); }

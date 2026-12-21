@@ -956,7 +956,7 @@
     if (owner && owner.job && owner.job.pl === pl.i) { ST.unhire(owner); owner.st = 'jobless'; owner.jl = ST.C.day; owner.why.jobless = e; owner.n[3] = 15; }
     // What the till still holds goes home with the owner; a debt is the bank's to write off (S1.2-C, m-closed-cash).
     { const c = pl.biz.cash, oh = owner ? HH(owner) : null; if (c > 0 && oh) ST.mv('b', pl, 'h', oh, c, 'closed'); else if (c) ST.mv('b', pl, 'out', null, c, 'closed'); }
-    pl.biz.closed = ST.C.day; pl.own = -1; pl.v = ST.C.day; pl.was.push(pl.n); ST.placesChanged();
+    pl.biz.closed = ST.C.day; pl.own = -1; pl.v = ST.C.day; pl.was.push(pl.n); ST.placesChanged(); ST.X.dbClose(pl); // its book folds into one life line (S1.5-B)
     ST.scatter(pl, e); // its regulars, and circles left with nowhere to meet, scatter (S1-B)
     if (pl.k === 'farm') { /* the land stays; the house with it */ }
     return e;

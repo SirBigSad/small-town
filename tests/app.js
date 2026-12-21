@@ -537,7 +537,7 @@ const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) fails++
 
   // Stage 5: keeping towns safe.
   // A light save writes ties short (ST.packLight, rd): read them back to compare with ST.pack.
-  const strip = (j) => { const o = JSON.parse(j); delete o.app; delete o.min; delete o.heard; if (o.rd != null) { o.P.forEach((p) => { for (const k in p.r || {}) { const x = p.r[k]; x[2] = o.rd - x[2]; x[3] = o.rd - x[3]; if (x.length === 4) x.push(0); } }); delete o.rd; } return JSON.stringify(o); };
+  const strip = (j) => { const o = JSON.parse(j); delete o.app; delete o.min; delete o.heard; if (o.rd != null) { o.P.forEach((p) => { for (const k in p.r || {}) { const x = p.r[k]; x[2] = o.rd - x[2]; x[3] = o.rd - x[3]; if (x.length === 4) x.push(0); } }); delete o.rd; (o.L || []).forEach((l) => { if (l.db && typeof l.db.m === 'string') l.db.m = l.db.m ? l.db.m.split(';').map((r) => { const kv = r.split(':'); return [+kv[0]].concat(kv[1].split(',').map((n) => parseInt(n, 36))); }) : []; }); } return JSON.stringify(o); }; // (the light save writes ties and a book's months short)
   const keptNow = () => ev(() => JSON.parse(JSON.stringify(ST.APP.kept())));
   let k = await keptNow();
   ok(await ev(() => { const k = ST.APP.kept(); return k.pts.length >= 3 && k.pts.length <= 6 && k.pts.every((e) => !!Native.keep[e.id]) && k.pts.some((e) => e.why === 'Before Rewind') && k.pts.some((e) => /^Before skipping/.test(e.why)); }), 'restore points are kept before Rewind and skipping ahead, six at most');
