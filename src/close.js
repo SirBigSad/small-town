@@ -576,4 +576,91 @@
     while (it.length > ZK.MAXI) it.shift();
     return nums;
   };
+
+  // ---------- How two people talk to each other (D24, S2-C) ----------
+  // Z.register(a, b, day): how a speaks to b. { k, call, pet } with k one of
+  //   tender  (husband and wife, or dating, love over 60),
+  //   careful (a peace made, or a hand held out, between them in the last three years),
+  //   curt    (love under -10, or a marriage gone cold: love under 20),
+  //   formal  (over 25 years apart, not family, trust under 40: "Mr. Eads"),
+  //   teasing (love over 40 and both outgoing),
+  //   plain.
+  // call: what a calls b ("Mr. Eads", "Gary", "Mom"); pet: a couple's pet name ("Hon"), kept while love stays at 30 or
+  // more. The love and trust are as they stand now; the years, the marriage and the peace are as they were on the day.
+  // Pure, display only: never rolls, never writes.
+  const PETS = ['Hon', 'Babe', 'Sweetheart', 'Darlin’', 'Sugar', 'Love'];
+  const peaceWithin = (T, a, b, day) => {
+    const E = T.E;
+    for (let i = E.length - 1; i >= 0; i--) { const e = E[i]; if (e.d > day) continue; if (e.d < day - 1096) break; if ((e.k === 'peace' || e.k === 'peaceoffer') && e.w.indexOf(a.id) >= 0 && e.w.indexOf(b.id) >= 0) return e; }
+    return null;
+  };
+  Z.register = (a, b, day) => {
+    const T = ST.T; if (!a || !b || a === b) return null;
+    if (day == null) day = T.day;
+    const r = a.r[b.id], aff = r ? r[0] : 0, tr = r ? r[1] : 0, k0 = ST.kin(a, b), adultA = day - a.b >= 6574, adultB = day - b.b >= 6574;
+    const wed = a.sp === b.id && (!a.ms || a.ms <= day), dating = a.dt === b.id && (!a.dts || a.dts <= day), couple = wed || dating;
+    const pet = couple && aff >= 30 && adultA && adultB ? Z.pick(PETS, 'pet', Math.min(a.id, b.id), Math.max(a.id, b.id), a.id) : '';
+    const parent = a.pa.indexOf(b.id) >= 0, child = b.pa.indexOf(a.id) >= 0;
+    let k = 'plain';
+    if (couple && aff > 60) k = 'tender';
+    else if (peaceWithin(T, a, b, day)) k = 'careful';
+    else if (aff < -10 || (wed && aff < 20)) k = 'curt';
+    else if (!k0 && Math.abs(a.b - b.b) > 9131 && tr < 40) k = 'formal';
+    else if (aff > 40 && a.t[ST.D.TR.soc] > 55 && b.t[ST.D.TR.soc] > 55) k = 'teasing';
+    // A son or daughter grown and on the outs with a parent calls them by their first name.
+    let call = b.fn;
+    if (parent) call = adultA && adultB && k === 'curt' ? b.fn : b.sex === 'f' ? 'Mom' : 'Dad';
+    else if (k === 'formal' && b.b < a.b) call = (b.sex === 'f' ? (b.sp >= 0 || b.wid != null || b.ex.length ? 'Mrs. ' : 'Miss ') : 'Mr. ') + b.ln;
+    else if (child && !adultB) call = b.nk || b.fn;
+    return { k: k, call: call, pet: pet };
+  };
+  // A line a might say to b in that register: "Hon, did you eat?" / "Did you eat." / "Morning, Mr. Eads."
+  Z.regLine = (a, b, g, day) => {
+    if (!g) return '';
+    const couple = a.sp === b.id || a.dt === b.id, home = couple || (a.hh === b.hh && a.hh >= 0);
+    if (home) {
+      if (g.k === 'tender') return (g.pet || g.call) + ', did you eat?';
+      if (g.k === 'curt') return g.call + '. There’s a plate in the oven.';
+      if (g.k === 'careful') return g.call + '. I made enough for two, if you want it.';
+      if (g.k === 'teasing') return 'You ate all of it again, didn’t you, ' + g.call + '?';
+      return g.pet ? g.pet + ', there’s supper on the stove.' : 'Did you eat?';
+    }
+    if (g.k === 'formal') return 'Morning, ' + g.call + '.';
+    if (g.k === 'curt') return g.call + '.';
+    if (g.k === 'careful') return g.call + '. Good to see you.';
+    if (g.k === 'teasing') return 'Well, look what the cat dragged in.';
+    if (g.k === 'tender') return (g.pet || g.call) + '. There you are.';
+    return 'Hi, ' + g.call + '.';
+  };
+  Z.REGWORD = { tender: 'tender', careful: 'careful with each other', curt: 'short with each other', formal: 'formal', teasing: 'always teasing', plain: '' };
+  // The register at up to three dates of a tie, oldest first, each where it changed: [[year, line]]. Display only.
+  Z.regStory = (a, b, day) => {
+    const T = ST.T, r = a.r[b.id]; if (!r) return [];
+    const both18 = Math.max(a.b, b.b) + 6574, t0 = Math.max(r[2] || 0, both18, a.ms && a.sp === b.id ? a.ms : 0);
+    if (t0 > day) return [];
+    const ds = [t0, Math.round((t0 + day) / 2), day], out = []; let last = '';
+    ds.forEach((d) => { const g = Z.register(a, b, d); if (!g) return; const l = Z.regLine(a, b, g, d), key = g.k + '|' + g.pet + '|' + g.call; if (key === last) return; last = key; out.push([ST.year(d), l]); });
+    return out;
+  };
+  // The tie story gets "How they talk" (and the day a grown child started using a first name).
+  const tieMore0 = ST.tieMore;
+  ST.tieMore = (a, b, now, F, add) => {
+    if (tieMore0) tieMore0(a, b, now, F, add);
+    if (a.d || b.d || now.day - a.b < 4748 || now.day - b.b < 4748) return;
+    const st = Z.regStory(a, b, now.day); if (!st.length) return;
+    add('How they talk: ' + st.map((x) => (st.length > 1 ? x[0] + ' ' : '') + '“' + (ST.W && ST.W.adult ? ST.W.adult(x[1]) : x[1]) + '”').join(' / '));
+    if (a.pa.indexOf(b.id) >= 0) { const g = Z.register(a, b, now.day); if (g.call === b.fn) { const gr = a.why['grudge' + b.id], gy = gr != null && ST.T.ei[gr] ? ST.year(ST.T.ei[gr].d) : ST.year(a.b + 6574); add(a.fn + ' started calling ' + (b.sex === 'f' ? 'Mom' : 'Dad') + ' “' + b.fn + '” in ' + gy + '.', gr); } }
+  };
+  // Talk: the first thing a says to b opens in their register ("Mr. Eads, ..." / "Hon, ...").
+  const talk0 = ST.talk;
+  if (talk0) ST.talk = (a, b, now, n) => {
+    const o = talk0(a, b, now, n);
+    if (!o || !o.lines || !o.lines.length || o.topic === 'A feud' || now.day - a.b < 4748 || now.day - b.b < 4748) return o;
+    const i = o.lines.findIndex((l) => l.w === a.id); if (i < 0) return o;
+    const g = Z.register(a, b, now.day); if (!g) return o; const L = o.lines[i], t = L.t;
+    const lead = g.k === 'formal' ? g.call : g.k === 'tender' && g.pet ? g.pet : g.k === 'curt' && a.pa.indexOf(b.id) >= 0 ? g.call : '';
+    if (lead && t && t.indexOf(lead) < 0 && /^[A-Z]/.test(t) && !/^(I|I’m|I’d|I’ll|I’ve)\b/.test(t)) L.t = lead + ', ' + t.charAt(0).toLowerCase() + t.slice(1);
+    else if (lead && t && t.indexOf(lead) < 0) L.t = lead + '. ' + t;
+    return o;
+  };
 })(typeof window !== 'undefined' ? (window.ST = window.ST || {}) : (global.ST = global.ST || {}));

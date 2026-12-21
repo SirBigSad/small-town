@@ -94,6 +94,48 @@
     const nt = w.lownote != null && T.ei[w.lownote] && T.ei[w.lownote].d >= p.low ? ST.P(T.ei[w.lownote].w[0]) : null;
     return { text: text, sub: nt ? nt.fn + ' has noticed.' : 'Keeping it from people. Nobody has noticed yet.', why: c0 ? firstSentences(ST.text(c0), 1, 140) : '', ev: c0 ? c0.i : -1 };
   };
+  // S2-C (R43): the pills, which only the player can see: { text, sub, why, ev } or null.
+  W.pills = (p) => {
+    const T = ST.T; if (!p || p.d || p.aw || !p.pill) return null;
+    const w = p.why || {}, e = w.pills != null ? T.ei[w.pills] : null, c0 = e && e.c ? e.c.map((i) => T.ei[i]).find((x) => x) : null;
+    const back = c0 && c0.x && c0.x.cd === 'back', since = c0 ? (back ? 'since the back went, in ' : 'since the accident, in ') + ST.year(c0.d) : e ? 'since ' + ST.year(e.d) : '';
+    const text = p.pill >= 3 ? 'Can’t get through a day without the pills now.' : p.pill === 2 ? 'Taking more of the pills than any doctor meant.' : 'Still taking the pain pills.';
+    const nt = w.pillhelp != null && T.ei[w.pillhelp] ? ST.P(T.ei[w.pillhelp].w[0]) : null;
+    return { text: W.adult(text), sub: (since ? 'Pills ' + since + '. ' : '') + (nt ? nt.fn + ' has noticed.' : 'Nobody knows how bad it is.'), why: c0 ? firstSentences(ST.text(c0), 1, 140) : '', ev: c0 ? c0.i : -1 };
+  };
+  // S2-C (D9): what is on someone's mind (ST.worry, sim6.js), in plain words: { text, ev } or null, such as "Whether
+  // the mill lasts until he is 62. He hasn’t said it to Pam." Only you know. Display only.
+  const CONDW = { back: 'back', hand: 'hand', heart: 'heart', lungs: 'lungs', sugar: 'sugar', bp: 'blood pressure', arth: 'joints', knees: 'knees', ears: 'hearing', mem: 'memory' };
+  W.worry = (p) => {
+    const T = ST.T; if (!p || !ST.worry) return null;
+    const wo = ST.worry(p); if (!wo) return null;
+    const o = wo.o >= 0 ? ST.P(wo.o) : null, his = ST.pro(p, 'his'), he = ST.pro(p, 'he'), a = Math.floor(ST.age(p, T.day)), on = o ? o.fn : '';
+    let t = '';
+    switch (wo.k) {
+      case 'layoff': t = a < 60 ? 'Whether the mill lasts until ' + he + ' is ' + Math.max(62, a + 5) + '.' : 'Whether the mill keeps going.'; break;
+      case 'sick': t = on + ', and how sick ' + ST.pro(o, 'he') + ' really is.'; break;
+      case 'grief': { const d = ST.P(T.ei[wo.ev] && T.ei[wo.ev].w[0]); t = d && d !== p ? d.fn + '. Still.' : 'Who is gone.'; break; }
+      case 'secret': { const e = T.ei[wo.ev]; t = e && e.k === 'painpills' ? 'The pills, and whether anyone has noticed.' : o ? on + ', and what happens if anyone finds out.' : e && p.why.guilt === wo.ev ? 'What happened, and the part ' + he + ' had in it.' : 'Whether people already know.'; break; }
+      case 'strain': t = 'Everything, all at once.'; break;
+      case 'work': t = 'Finding work. Any work.'; break;
+      case 'money': t = 'The bills. The house is behind on everything.'; break;
+      case 'shop': t = 'Whether the shop makes it through the year.'; break;
+      case 'marriage': t = on + ', and whether things will ever be right between them again.'; break;
+      case 'child': t = o && o.drink >= 2 ? on + '’s drinking.' : on + ', out of work.'; break;
+      case 'health': { const c = p.hc && p.hc.slice().reverse().find((x) => x[0] !== 'arm'); t = 'The ' + (c && CONDW[c[0]] ? CONDW[c[0]] : 'health') + ', and what the doctor will say next time.'; t = his.charAt(0).toUpperCase() + his.slice(1) + t.slice(3); break; }
+      case 'crush': t = on + '. Mostly ' + on + '.'; break;
+      case 'parent': t = (o && o.sex === 'f' ? 'Mom' : 'Dad') + ', getting older.'; break;
+      case 'mortgage': t = 'The house payment, every month.'; break;
+      case 'bills': t = 'Making the money last to the end of the month.'; break;
+      case 'staff': { const l = p.job ? T.L[p.job.pl] : null; t = 'Whether ' + (l ? ST.plName(l) : 'the shop') + ' can keep paying ' + ST.pro(p, 'him') + '.'; break; }
+      case 'alone': t = 'How quiet the house is since ' + on + ' died.'; break;
+      default: return null;
+    }
+    const s = p.sp >= 0 && !p.sep ? ST.P(p.sp) : null;
+    if (s && !s.d && !ST.worryShared(p, wo) && wo.o !== s.id) t += ' ' + cap1(he) + ' hasn’t said it to ' + s.fn + '.';
+    return { text: W.adult(t), ev: wo.ev > 0 && T.ei[wo.ev] && !(T.ei[wo.ev].x && T.ei[wo.ev].x.s && wo.k !== 'secret') ? wo.ev : -1, k: wo.k };
+  };
+  const cap1 = (x) => x.charAt(0).toUpperCase() + x.slice(1);
   // S2-B (R13, D14): why someone is the way they are now. Each trait that moved after something on record, and each fear
   // a bad memory left: [{ text, ev }] such as "Calmer since the wreck in 1994" or "Afraid of the water since the flood
   // of 1993". Display only.
@@ -1103,6 +1145,8 @@
   W.headline = (e) => {
     if (!e) return '';
     const x = e.x || {}, cw = ST.CASEWORD || {}, w0 = P(e.w[0]);
+    // S2-C (R43): from 2014 the paper says what it was (x.od 2); the town's first is news of its own.
+    if (e.k === 'death' && w0 && x.od === 2) return (x.first && !W.soft() ? 'The town’s first overdose death: ' : 'Pills claim ') + nameAt(w0.id, e) + ', ' + x.a;
     if (e.k === 'death' && w0 && x.a != null) return nameAt(w0.id, e) + ', ' + x.a;
     if (e.k === 'birth' && w0) return 'Welcome, ' + nameAt(w0.id, e);
     if (e.k === 'wedding' && w0 && P(e.w[1])) return nameAt(w0.id, e) + ' weds ' + nameAt(e.w[1], e);
@@ -1397,7 +1441,7 @@
   // A story about one of your people is its own item, first. Two or more births, deaths, weddings, moves or police and
   // court stories make one item each, a step above the biggest of them. Small moments (two or more) come last, oldest
   // first, up to four to a card, each card saying which days it covers. Everything else stays one item per story.
-  const GROUPK = { birth: 'births', death: 'deaths', wedding: 'weddings', arrived: 'moves', left: 'moves', scattered: 'moves', arrest: 'cases', charged: 'cases', verdict: 'cases', jailed: 'cases', questioned: 'cases', confess: 'cases', cold: 'cases', anniv: 'small', lifted: 'small' };
+  const GROUPK = { birth: 'births', death: 'deaths', wedding: 'weddings', arrived: 'moves', left: 'moves', scattered: 'moves', arrest: 'cases', charged: 'cases', verdict: 'cases', jailed: 'cases', questioned: 'cases', confess: 'cases', cold: 'cases', anniv: 'small', lifted: 'small', outburst: 'cases' };
   const GROUPPOSE = { births: 'cheer', deaths: 'sad', weddings: 'blush', moves: 'talk', cases: 'squint', small: 'talk' };
   // The kind of card a story goes on when there are two or more like it: small moments all go together, last.
   const groupOf = (e) => GROUPK[e.k] || (e.m <= 1 ? 'small' : null);
@@ -1490,6 +1534,9 @@
     // Grief and the low stretch (S2-B): the day comes round again; someone comes back to themselves.
     if (item.kind === 'one' && item.e.k === 'anniv') return { text: v('anniv', ['Some dates never get easier.', 'A hard day for somebody.', 'Flowers on a grave today.']), pose: 'sad' };
     if (item.kind === 'one' && item.e.k === 'lifted') return { text: v('lifted', ['Good to see them smiling again.', 'Coming out the other side.', 'The clouds are lifting.']), pose: 'cheer' };
+    // Pills (S2-C): the paper says what it was; Roger says it plainly, no joke. A trailer fire.
+    if (item.kind === 'one' && item.e.k === 'death' && item.e.x && item.e.x.od === 2) return { text: v('od', ['That one shouldn’t have happened.', 'The pills took another one.', 'A hard one. Go easy today.']), pose: 'sad' };
+    if (item.kind === 'one' && item.e.k === 'trailerfire') return { text: v('trailerfire', ['A trailer goes up fast.', 'Fire out at the trailer park.']), pose: 'squint' };
     if (item.kind === 'one' && item.e.k === 'defend') return { text: v('defend', ['Now that’s a friend.', 'Not everybody believes everything they hear.']), pose: 'cheer' };
     if (item.kind === 'small') return { text: v('small', SMALLSAY), pose: 'talk' };
     return { text: v(CSAY[item.pose] ? item.pose : 'talk', CSAY[item.pose] || CSAY.talk), pose: item.pose };

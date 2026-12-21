@@ -136,6 +136,7 @@
     wedding: (e, F, T) => pair(e, F) + ' were married' + (e.p != null && e.p >= 0 && T.L[e.p] && T.L[e.p].k === 'hall' ? ' at the town hall' : '') + '.',
     affair: (e, F) => F.p(e.w[0]) + ' and ' + F.p(e.w[1]) + ' began seeing each other in secret.',
     told: (e, F, T) => F.p(e.w[0]) + ' told ' + F.p(e.w[1]) + ' what people were saying' + atPub(e, T) + '.',
+    cook: (e, F) => F.p(e.w[0]) + ' has been making drugs in ' + ST.pro(P(e.w[0]), 'his') + ' trailer.',
     confront: (e, F) => (e.x.true ? F.p(e.w[0]) + ' confronted ' + F.p(e.w[1]) + ' about the affair. It was true.' : F.p(e.w[0]) + ' accused ' + F.p(e.w[1]) + ' of an affair. The story was wrong.'),
     stayed: (e, F) => F.p(e.w[0]) + ' and ' + F.p(e.w[1]) + ' decided to stay together.',
     divorce: (e, F) => F.p(e.w[0]) + ' and ' + F.p(e.w[1]) + ' divorced' + (e.x.yrs > 0 ? ' after ' + e.x.yrs + (e.x.yrs === 1 ? ' year' : ' years') : '') + '.',
@@ -237,6 +238,7 @@
   // The soft lines for the kinds in D.SOFT, used with Grown-up content off (S1-A). Later stages add theirs here.
   const TXTSOFT = ST.TXTSOFT = {
     affair: (e, F) => F.p(e.w[0]) + ' and ' + F.p(e.w[1]) + ' started seeing each other, though they should not have.',
+    cook: (e, F) => F.p(e.w[0]) + ' has been making drugs in ' + ST.pro(P(e.w[0]), 'his') + ' trailer.',
     confront: (e, F) => (e.x.true ? F.p(e.w[0]) + ' asked ' + F.p(e.w[1]) + ' straight out about seeing someone else. It was true.' : F.p(e.w[0]) + ' asked ' + F.p(e.w[1]) + ' straight out about seeing someone else. It wasn’t true.')
   };
   ST.text = (e, F) => {

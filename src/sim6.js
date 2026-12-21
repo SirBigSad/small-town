@@ -1,6 +1,7 @@
 // Small Town: inner life (PLAN-REAL S2). S2-A: who believes what they hear (R9), moods with momentum (R10), strain and
 // breaking points (R15). S2-B: grief with a shape (R11), the low stretch as an illness (R12), people who change (R13),
-// memories that fade and come back, and the fears they leave (D14).
+// memories that fade and come back, and the fears they leave (D14). S2-C: pills after the injury (R43), and what is on
+// someone's mind (D9).
 // The simulation reads this. Any change here changes towns: raise ST.SIM.
 (function (ST) {
   'use strict';
@@ -442,8 +443,149 @@
   // A kind foreman made to hand out the slips (sim3.js, each round of layoffs).
   ST.strainLayoff = (b, e) => { for (let i = 0; i < b.staff.length; i++) { const f = P(b.staff[i]); if (f && f.job && (f.job.role === 'foreman' || f.job.role === 'supervisor') && f.t[TR.kind] > 60) { f.sx = Math.min(100, f.sx + 15); f.why.strain = e; } } };
 
+  // ---------- Pills after the injury (R43) ----------
+  // A bad back or a hand hurt at the mill, in the years the doctors handed out pain pills freely (WY.pills, from 1996),
+  // can start someone on them: p.pill, 1 to 3, how deep they are in. Week by week (grown-ups) it gets worse with a low
+  // mood, pain that doesn't go away and drink, and better with a husband or wife who loves them and children at home;
+  // someone close may notice (the same people who notice a low stretch) and get them help, and they may come off them
+  // ('clean'). At 3 the job goes, and the money; once in a long while it kills them. Before 2014 the town is told it was
+  // the heart (the true cause is kept on the death, x.od 1, for Only you know); from 2014 half are called what they were
+  // (x.od 2, in the paper). The simulation reads this. Any change here changes towns: raise ST.SIM.
+  const pillsOf = (day) => ST.WY(ST.year(day)).pills || 0;
+  ST.pillsOf = pillsOf;
+  // Called by body() (sim4.js) when a bad back or a mill hand starts, with the event that names it.
+  X.pillStart = (p, e) => {
+    const C = ST.C, w = pillsOf(C.day);
+    if (p.pill || p.d || !(w > 0) || !okE(ST.T, e) || ST.age(p, C.day) < 18 || !ST.ch(0.25 * w)) return;
+    p.pill = 1; X.hold(e);
+    p.why.pills = ST.ev('painpills', [p.id], { m: 2, c: [e], x: { s: 1 }, f: -2 });
+  };
+  // Pain that doesn't go away.
+  const PAIN = ['back', 'hand', 'arth', 'knees'];
+  const inPain = (p) => { for (let i = 0; i < PAIN.length; i++) if (X.hasCond(p, PAIN[i])) return true; return false; };
+  const kidsHome = (p) => { const T = ST.T, h = p.hh >= 0 ? T.H[p.hh] : null; if (!h) return false; for (let i = 0; i < h.m.length; i++) { const k = T.P[h.m[i]]; if (k.pa.indexOf(p.id) >= 0 && ST.C.day - k.b < 6574) return true; } return false; };
+  ST.hook('week', (p) => { if (p.pill && !p.d && !p.aw) pillWeek(p); });
+  function pillWeek(p) {
+    const T = ST.T, C = ST.C, w = p.why, sp = p.sp >= 0 && !p.sep ? T.P[p.sp] : null;
+    const push = (p.md < -30 ? 1 : 0) + (inPain(p) ? 1 : 0) + (p.drink >= 1 ? 1 : 0);
+    const pull = (sp && !sp.d && p.r[sp.id] && p.r[sp.id][0] > 50 ? 1 : 0) + (kidsHome(p) ? 1 : 0);
+    const root = okE(T, w.pills) ? w.pills : -1;
+    // Someone close notices, once a month at most: the doctor, the pastor, or an afternoon away from it.
+    let helped = okE(T, w.pillhelp) && C.day - T.ei[w.pillhelp].d < 365;
+    if (!helped && p.pill >= 2 && root > 0 && (((C.day / 7) | 0) + p.id) % 4 === 0) {
+      const o = noticer(p, T);
+      if (o && ST.ch(0.2)) {
+        const k = roleIn('clinic', 'doctor') ? 'doctor' : p.t[TR.faith] > 45 && roleIn('church', 'pastor') ? 'pastor' : 'outing';
+        w.pillhelp = ST.ev('noticed', [o.id, p.id], { m: 2, c: [root], x: { s: 1, help: k, pill: 1 }, f: 1 }); helped = true; ST.bump(o, p, 3, 4);
+      }
+    }
+    // Coming off them.
+    if (ST.ch(0.0008 + pull * 0.0015 + (helped ? 0.015 : 0))) {
+      const cz = helped ? w.pillhelp : root;
+      if (okE(T, cz)) { const e = ST.ev('clean', [p.id], { m: 2, c: [cz], x: { s: 1 }, f: 2 }); w.clean = e; }
+      p.pill = 0; delete w.pills; delete w.pillhelp; p.n[4] = Math.min(100, p.n[4] + 10); return;
+    }
+    if (p.pill < 3 && ST.ch(Math.max(0.001, 0.004 + push * 0.007 - pull * 0.003))) p.pill++;
+    else if (p.pill > 1 && pull && ST.ch(0.004 * pull)) p.pill--;
+    // The worst of it.
+    if (p.pill >= 3 && ST.ch(0.003 * pillsOf(C.day) * (ST.TEST.od || 1)) && root > 0) {
+      const pub = ST.year(C.day) >= 2014 && ST.ch(0.5);
+      const d = ST.die(p, pub ? 'an overdose' : 'a heart attack', [root], pub ? (22 + ST.ri(6)) % 24 : 1 + ST.ri(5));
+      const e = d != null ? T.ei[d] : null;
+      if (e) { e.x.od = pub ? 2 : 1; if (pub) { e.m = Math.max(e.m, 4); if (!T.flags.od1) { T.flags.od1 = 1; e.x.first = 1; } } }
+    }
+  }
+  // Meth, in the years it came through towns like this one (WY.meth, 1997 to 2015): a household at the trailer park with
+  // someone out of work and dishonest (or not very honest and drinking or on the pills) may start cooking it ('cook', secret), money from outside each month, and about
+  // once a year the trailer burns ('trailerfire', sim3.js's fire, only that trailer) and the police open a case. h.ck is the
+  // cook's event while it goes on.
+  ST.hook('hh', (h) => {
+    const T = ST.T, C = ST.C, l = h.pl >= 0 ? T.L[h.pl] : null; if (!l || l.k !== 'trailer') { if (h.ck) h.ck = 0; return; }
+    const w = ST.TEST.meth || ST.WY(ST.year(C.day)).meth || 0; // ST.TEST.meth: tests/real.js's forced run only
+    if (h.ck) {
+      const e = T.ei[h.ck], cook = e ? T.P[e.w[0]] : null;
+      if (!e || !(w > 0) || !cook || cook.d || cook.aw || cook.hh !== h.i) { h.ck = 0; return; }
+      ST.mv('in', null, 'h', h, 250, 'cook');
+      if (ST.ch(1 / 12)) { h.ck = 0; ST.fireAt(l, 'a meth lab', h, e.i, cook); }
+      return;
+    }
+    if (!(w > 0)) return;
+    for (let i = 0; i < h.m.length; i++) {
+      const p = T.P[h.m[i]];
+      const hn = p.t[TR.honest]; if (p.st !== 'jobless' || !(hn < 30 || (hn < 45 && (p.drink >= 1 || p.pill))) || C.day - p.b < 6574 || !okE(T, p.why.jobless)) continue;
+      if (ST.ch(0.03 * w * (ST.TEST.cook || 1))) { h.ck = ST.ev('cook', [p.id], { m: 2, p: l.i, c: [p.why.jobless], x: { s: 1 }, f: -2 }); X.hold(h.ck); }
+      return;
+    }
+  });
+
+  // ---------- On their mind (D9) ----------
+  // ST.worry(p): the one thing weighing on a grown-up (or a teenager) most this week, with the event behind it, or null:
+  // { k, ev, o } (o: the person it is about, when there is one). Kinds: layoff (works at the mill while it is on short
+  // weeks or has just laid people off), sick (a husband or wife, a child or a parent who is ill), grief (a loss still
+  // deeper than 100), secret (their own: talk about them that has not come out, an affair, guilt, the pills), money (the
+  // household is in the red; bills: under $2,500 put by with children at home), staff (the shop they work at is losing
+  // money), alone (widowed, living alone), strain (over 60), work (out of work), shop (their shop is losing money), marriage (their
+  // husband or wife has gone cold on them), child (a grown child out of work or drinking), health (a condition of their
+  // own), crush (a teenager seeing someone), parent (a parent past 75), and the bills for anyone over 40 who owns a house
+  // with a mortgage. Pure (banner, PLAN 1.13 rule 8): kept per person for the week beside the town, never saved.
+  // Until S6 (R20) and S12 the simulation does not read it; from then on it does, and any change here changes towns.
+  const WORRYK = ['layoff', 'sick', 'grief', 'secret', 'money', 'strain', 'work', 'shop', 'marriage', 'child', 'health', 'crush', 'parent', 'mortgage', 'bills', 'staff', 'alone'];
+  ST.WORRYK = WORRYK;
+  const millWorry = (T) => {
+    const K = ST.K(T), wk = (T.day / 7) | 0; if (K.worM && K.worM[0] === wk) return K.worM[1];
+    const ml = T.millId >= 0 ? T.L[T.millId] : null, b = ml && ml.biz; let ev = 0;
+    if (b && !b.closed) { if (b.sw && T.ei[b.sw]) ev = b.sw; else { const f = T.flags.millShaky; if (f && T.ei[f] && T.day - T.ei[f].d < 365) ev = f; } }
+    K.worM = [wk, ev]; return ev;
+  };
+  ST.worry = (p) => {
+    const T = ST.T; if (!p || p.d || p.aw || p.jail) return null;
+    const a = (T.day - p.b) / 365.25; if (a < 13) return null;
+    const K = ST.K(T), c = K.wor || (K.wor = {}), wk = (T.day / 7) | 0, o = c[p.id];
+    if (o && o[0] === wk) return o[1];
+    const w = worryOf(p, T, a); c[p.id] = [wk, w]; return w;
+  };
+  const ok = (T, x) => (x != null && x > 0 && T.ei[x] ? x : -1);
+  function worryOf(p, T, a) {
+    let best = null, bs = 0;
+    const put = (k, sc, ev, o) => { if (sc > bs) { bs = sc; best = { k: k, ev: ev > 0 ? ev : -1, o: o != null ? o : -1 }; } };
+    const w = p.why, h = p.hh >= 0 ? T.H[p.hh] : null;
+    if (p.job && p.job.pl === T.millId && p.job.role !== 'owner') { const e = millWorry(T); if (e) put('layoff', 75, e); }
+    const kin = [p.sp >= 0 && !p.sep ? p.sp : -1].concat(p.kids, p.pa);
+    for (let i = 0; i < kin.length; i++) { const q = kin[i] >= 0 ? T.P[kin[i]] : null; if (q && !q.d && !q.aw && q.ill && ok(T, q.ill.ev) > 0) { put('sick', 80, q.ill.ev, q.id); break; } }
+    const gm = ST.griefMax(p); if (gm > 100 && ok(T, w.grief) > 0) put('grief', 50 + gm / 6, w.grief);
+    const r = secret(p);
+    if (p.pill && ok(T, w.pills) > 0) put('secret', 72, w.pills);
+    else if (p.afr != null && p.afr >= 0 && T.P[p.afr]) { const rr = (T.R || []).find((x) => x && x.k === 'affair' && !x.dead && x.ab.indexOf(p.id) >= 0); put('secret', 70, rr ? rr.ev : -1, p.afr); }
+    else if (r) put('secret', 66, r.ev);
+    else if (ok(T, w.guilt) > 0) put('secret', 62, w.guilt);
+    if (p.sx > 60) put('strain', 55 + (p.sx - 60) / 2, ST.strainCause(p));
+    if (p.st === 'jobless' && ok(T, w.jobless) > 0 && a >= 18) put('work', 64, w.jobless);
+    const head = !!h && a >= 18 && (ST.adults(h)[0] === p || (p.sp >= 0 && !p.sep && ST.adults(h)[0] === T.P[p.sp]));
+    if (head && h.sav < 0) { const e = ok(T, h.why.broke) > 0 ? h.why.broke : ok(T, h.why.tight); if (e > 0) put('money', 58 + Math.min(10, -h.sav / 1000), e); }
+    if (p.job && p.job.role === 'owner') { const l = T.L[p.job.pl], b = l && l.biz; if (b && !b.closed && b.red >= 2) put('shop', 54 + b.red, ok(T, w.biz)); }
+    if (p.sp >= 0 && !p.sep) { const s = T.P[p.sp]; if (s && !s.d && s.r[p.id] && s.r[p.id][0] < 15 && p.r[s.id] && p.r[s.id][0] > 25) put('marriage', 48, ok(T, w.strain) > 0 ? w.strain : -1, s.id); }
+    for (let i = 0; i < p.kids.length; i++) {
+      const k = T.P[p.kids[i]]; if (!k || k.d || k.aw || T.day - k.b < 6574) continue;
+      if (k.drink >= 2 && ok(T, k.why.drinking) > 0) { put('child', 52, k.why.drinking, k.id); break; }
+      if (k.st === 'jobless' && ok(T, k.why.jobless) > 0) { put('child', 46, k.why.jobless, k.id); break; }
+    }
+    if (p.hc && p.hc.length && a >= 35) { for (let i = p.hc.length - 1; i >= 0; i--) { const x = p.hc[i]; if (x[0] !== 'arm') { put('health', 34 + Math.min(16, (a - 35) / 3), ok(T, x[3]), -1); break; } } }
+    if (a < 20 && p.dt >= 0 && T.P[p.dt] && !T.P[p.dt].d) put('crush', 40, -1, p.dt);
+    for (let i = 0; i < p.pa.length; i++) { const q = p.pa[i] >= 0 ? T.P[p.pa[i]] : null; if (q && !q.d && !q.aw && T.day - q.b > 27393 && a >= 30) { put('parent', 30, q.bEv > 0 && T.ei[q.bEv] ? q.bEv : -1, q.id); break; } }
+    if (head && h.own && h.mort > 0 && a >= 25) put('mortgage', 24, -1);
+    else if (head && h.sav < 2500 && kidsHome(p)) put('bills', 26, -1);
+    if (p.job && p.job.role !== 'owner') { const l = T.L[p.job.pl], b = l && l.biz; if (b && !b.closed && !b.pub && b.red >= 3 && l.k !== 'mill') put('staff', 44, -1, l.own >= 0 ? l.own : -1); }
+    if (h && h.m.length === 1 && p.wid != null && T.P[p.wid] && T.P[p.wid].d) { const d = T.P[p.wid]; put('alone', 32, d.dEv > 0 && T.ei[d.dEv] ? d.dEv : -1, d.id); }
+    return best;
+  }
+  // Have they told the one closest to them (a husband or wife they trust)? Never for a secret. Pure.
+  ST.worryShared = (p, wo) => {
+    if (!wo || wo.k === 'secret' || p.sp < 0 || p.sep) return false;
+    const s = ST.T.P[p.sp], r = p.r[p.sp]; return !!(s && !s.d && r && r[1] > 60 && r[0] > 40);
+  };
+
   // The dead carry no mood line and no strain (the save stays small).
-  ST.hook('die', (p) => { p.mdh = ''; p.sx = 0; p.sxm = 0; p.md = 0; p.gl = null; p.grief = 0; p.low = 0; p.lw = 0; p.lwm = 0; });
+  ST.hook('die', (p) => { p.mdh = ''; p.sx = 0; p.sxm = 0; p.md = 0; p.gl = null; p.grief = 0; p.low = 0; p.lw = 0; p.lwm = 0; p.pill = 0; });
 
   (ST.simLoaded = ST.simLoaded || {}).sim6 = 1;
 })(typeof window !== 'undefined' ? (window.ST = window.ST || {}) : (global.ST = global.ST || {}));

@@ -4,6 +4,16 @@ const DA = require('./drawall.js'), ST = DA.load(), UI = ST.UI;
 let fails = 0, drawn = 0;
 const T = require('./found.js').found(11, ST.realDay(2026, 11, 13));
 for (let i = 0; i < 400; i++) ST.stepDay();
+// Few stories may be going round on this day, and the checks below play on for a year or two (talk dies down after
+// 520 days): they need a few fresh ones with listeners, so when there are under three born in the last two months, the test plants talk about money trouble: a grown son or daughter with a parent in town,
+// heard by six neighbours. Test setup only, before any check takes its copy of the town.
+{ const hereN = (r) => Object.keys(r.kn).filter((k) => ST.here(ST.P(+k))).length;
+  for (let n = T.R.filter((r) => !r.dead && hereN(r) >= 4 && T.day - r.born < 60).length, j = 0; n < 3 && j < T.live.length; j++) {
+    const kid = ST.P(T.live[j]); if (ST.age(kid, T.day) < 22 || kid.aw || !kid.pa.some((id) => id >= 0 && ST.here(ST.P(id)) && ST.P(id).hh !== kid.hh) || T.R.some((r) => !r.dead && r.ab.indexOf(kid.id) >= 0)) continue;
+    const ears = T.live.map(ST.P).filter((q) => q !== kid && !ST.kin(q, kid) && ST.age(q, T.day) >= 20 && !q.aw).slice(j % 40, j % 40 + 6).map((q) => q.id);
+    if (ears.length < 6) continue;
+    const e = ST.ev('broke', [kid.id], { m: 2, f: -2 }); ST.rumor('debt', [kid.id], e, ears); n++;
+  } }
 T.min = 600; T.follow = T.live.slice(3, 8);
 // What app.js gives the screens, draw() and the draw list itself are in tests/drawall.js (S0.6-B), so the 200-year run
 // (tests/long.js) can draw a town's screens too.
@@ -420,7 +430,7 @@ if (ST.pack() !== before2 || ST.T !== T) { fails++; console.log('FAIL planning a
   if (wed) { const m = W.match(wed, wed.bn); if (!m || m.via.indexOf('born') !== 0) { fails++; console.log('FAIL a married woman is not found by her birth name ' + wed.bn); } }
   else console.log('note: no married woman with a different birth name to test');
   // (c) something only you know stays off every public line, and shows on the person's own life with "Only you know".
-  const who = live.find((p) => ST.age(p, T.day) > 25 && !ST.drinkPublic(p.id) && !T.E.some((e) => (e.k === 'drinking' || e.k === 'relapse') && e.w[0] === p.id)) || adult;
+  const who = live.find((p) => !p.d && !p.aw && ST.age(p, T.day) > 25 && !ST.drinkPublic(p.id) && !T.E.some((e) => (e.k === 'drinking' || e.k === 'relapse') && e.w[0] === p.id)) || adult;
   const ix = T.E[T.E.length - 1].i + 1, hid = { i: ix, k: 'drinking', d: n0.day, h: Math.max(0, n0.hour - 1), w: [who.id], m: 3, x: { s: 0 } };
   const oldDrink = who.drink, oldWhy = who.why.drinking;
   T.E.push(hid); T.ei[ix] = hid; who.drink = 2; who.why.drinking = ix; W.cache.clear();
@@ -1038,7 +1048,8 @@ ST.GUIDE.forEach((c, i) => draw('guide ' + c[0], () => UI.guide(A), () => { V.ar
       const kid = r2 && P(r2.v[0].w[0]), par = kid && (live.find((q) => q !== kid && ST.age(q, T.day) >= ST.age(kid, T.day) + 20 && q.sp !== kid.id) || live.find((q) => q !== kid && ST.here(q) && ST.age(q, T.day) >= 18 && q.sp !== kid.id && kid.kids.indexOf(q.id) < 0));
       if (par) { lent = { kid: kid, pa: kid.pa.slice(), par: par, kids: par.kids.slice() }; kid.pa = [par.id, kid.pa[1]]; par.kids = par.kids.concat([kid.id]); r = r2; }
     }
-    if (!r) bad('no rumor about anyone with a parent in town', (T.R || []).length);
+    if (!r && !(T.R || []).some((x) => !x.dead)) console.log('note: no story going round today to test a parent’s diary with');
+    else if (!r) bad('no rumor about anyone with a parent in town', (T.R || []).length);
     else {
       const kid0 = P(r.v[0].w[0]), par = P(kid0.pa.find((id) => id >= 0 && P(id) && ST.here(P(id)))), had = r.kn[par.id], hadKn = (par.kn || []).slice();
       if (r.kn[par.id] == null) { r.kn[par.id] = 0; par.kn = (par.kn || []).concat([r.i]); }
@@ -1611,6 +1622,60 @@ ST.GUIDE.forEach((c, i) => draw('guide ' + c[0], () => UI.guide(A), () => { V.ar
   W.softOn = soft0;
   if (ST.pack() !== before) bad('the S2-B checks changed the town');
   console.log('S2-B: still grieving, the date in the diary and at the grave, a low stretch read Low, why they are like this, ' + evs.length + ' new lines checked.');
+}
+// S2-C (R43, D9, D24): the pills under Only you know, the true cause of a death the town was told was the heart, On his
+// mind, how two people talk (a couple whose love fell below 30 loses the pet name, strangers 30 years apart are formal),
+// and the new kinds' words.
+{
+  const bad = (w) => { fails++; console.log('FAIL S2-C: ' + w); }, W = ST.W, before = ST.pack(), Z = ST.Z;
+  const txt2 = (h) => h.replace(/<[^>]+>/g, ' ');
+  const page = (p, tab) => { const H2 = DA.harness(ST, T, { quiet: true }); W.use(H2.A); W.cache.clear(); try { return H2.draw('s2c ' + tab, () => UI.person(H2.A), () => { H2.V.arg = p.id; H2.V.tab = tab; }); } finally { W.use(A); W.cache.clear(); } };
+  const evPage = (e) => { const H2 = DA.harness(ST, T, { quiet: true }); W.use(H2.A); W.cache.clear(); try { return H2.draw('s2c event', () => UI.event(H2.A), () => { H2.V.arg = e.i; }); } finally { W.use(A); W.cache.clear(); } };
+  const L = T.live.map(P).filter((x) => ST.age(x, T.day) >= 30 && ST.age(x, T.day) < 60 && HH(x) && !x.ill && !x.pill), p = L[0], q = L[1];
+  const inj = T.E.find((e) => e.k === 'hurt' && T.ei[e.i]) || T.E.find((e) => e.k === 'moment' && T.ei[e.i]);
+  if (!p || !inj) bad('nobody to test');
+  else {
+    const keep = JSON.stringify({ pill: p.pill, why: p.why });
+    const fake = { i: T.eid + 62000, k: 'painpills', w: [p.id], d: T.day - 400, h: 12, m: 2, c: [inj.i], x: { s: 1 } };
+    T.ei[fake.i] = fake; T.E.push(fake);
+    try {
+      p.pill = 2; p.why.pills = fake.i; if (ST.K(T).wor) delete ST.K(T).wor[p.id];
+      const now = txt2(page(p, 'now'));
+      if (!/more of the pills/.test(now)) bad(ST.full(p) + '’s Now tab does not show the pills: ' + now.slice(0, 200));
+      if (!/On (his|her) mind/.test(now) || !/The pills, and whether anyone has noticed/.test(now)) bad(ST.full(p) + '’s Now tab does not say the pills are on ' + ST.pro(p, 'his') + ' mind');
+      if (BAD.test(now)) bad('the Now tab reads wrong: ' + now.match(new RegExp('.{0,50}' + BAD.source + '.{0,30}'))[0]);
+      // A death told as the heart: the true cause under Only you know on its page.
+      const dd = { i: T.eid + 62001, k: 'death', w: [q.id], d: T.day - 3, h: 2, m: 3, c: [fake.i], x: { c: 'a heart attack', a: 44, od: 1 } };
+      T.ei[dd.i] = dd; T.E.push(dd);
+      try { const ep = txt2(evPage(dd)); if (!/It wasn’t the heart/.test(ep) || !/Only you know/.test(ep)) bad('a hidden overdose’s page does not show the true cause'); dd.x.od = 2; dd.x.c = 'an overdose'; dd.x.first = 1; if (!/first overdose death/.test(W.headline(dd))) bad('the first public overdose has no headline of its own: ' + W.headline(dd)); W.softOn = true; if (/overdose/.test(ST.text(dd) + W.headline(dd))) bad('Grown-up content off still says overdose: ' + ST.text(dd)); W.softOn = false; }
+      finally { T.E.pop(); delete T.ei[dd.i]; W.softOn = false; }
+    } finally { T.E.pop(); delete T.ei[fake.i]; Object.assign(p, JSON.parse(keep)); if (ST.K(T).wor) delete ST.K(T).wor[p.id]; W.cache.clear(); }
+  }
+  // Most grown-ups have something on their mind, in words that read whole.
+  { const ad = T.live.map(P).filter((x) => ST.age(x, T.day) >= 18 && !x.aw), ws = ad.map((x) => W.worry(x)).filter(Boolean);
+    if (ws.length < ad.length * 0.5) bad('only ' + ws.length + ' of ' + ad.length + ' grown-ups have something on their mind');
+    ws.forEach((w) => { if (!w.text || BAD.test(w.text) || /undefined|NaN|null/.test(w.text)) bad('a worry reads “' + w.text + '”'); }); }
+  // How they talk: a couple in love has a pet name, which goes when love falls under 30; strangers 30 years apart are formal.
+  if (Z && Z.register) {
+    const cp = T.live.map(P).find((x) => x.sp >= 0 && !x.sep && P(x.sp) && !P(x.sp).d && x.r[x.sp] && ST.age(x, T.day) > 25);
+    if (!cp) bad('no couple to test');
+    else { const r = cp.r[cp.sp], a0 = r[0]; try { r[0] = 80; const g = Z.register(cp, P(cp.sp), T.day); if (g.k !== 'tender' || !g.pet) bad('a couple in love has no pet name: ' + JSON.stringify(g)); if (!/How they talk/.test(ST.tieStory(cp, P(cp.sp), A.now()).lines.map((l) => l.t).join(' '))) bad('the tie story has no How they talk');
+      r[0] = 20; const g2 = Z.register(cp, P(cp.sp), T.day); if (g2.pet || g2.k === 'tender') bad('a couple whose love fell under 30 keeps the pet name: ' + JSON.stringify(g2)); if (/Hon|Babe|Sweetheart|Sugar/.test(Z.regLine(cp, P(cp.sp), g2))) bad('the cold couple still says ' + Z.regLine(cp, P(cp.sp), g2)); } finally { r[0] = a0; } }
+    const L2 = T.live.map(P), yo = L2.find((x) => ST.age(x, T.day) >= 18 && ST.age(x, T.day) < 30), old = yo && L2.find((x) => x.b < yo.b - 30 * 365.25 && !ST.kin(yo, x) && !(yo.r[x.id] && yo.r[x.id][1] >= 40));
+    if (!old) bad('no strangers 30 years apart');
+    else { const g = Z.register(yo, old, T.day); if (g.k !== 'formal' || !/^(Mr|Mrs|Miss)\. /.test(g.call)) bad(ST.full(yo) + ' talks to ' + ST.full(old) + ' as ' + JSON.stringify(g)); if (!/^Morning, (Mr|Mrs|Miss)\. /.test(Z.regLine(yo, old, g))) bad('the formal line reads ' + Z.regLine(yo, old, g)); }
+  }
+  // The new kinds read whole, with Grown-up content on and off.
+  const tl = T.L.find((l) => l.k === 'trailer');
+  const evs = [{ k: 'painpills', w: [p.id], x: { s: 1 } }, { k: 'clean', w: [p.id], x: { s: 1 } }, { k: 'cook', w: [p.id], p: tl ? tl.i : -1, x: { s: 1 } }, { k: 'trailerfire', w: [p.id], p: tl ? tl.i : -1, m: 3, x: { cause: 'a meth lab' } },
+    { k: 'trailerfire', w: [p.id], p: tl ? tl.i : -1, m: 3, x: { cause: 'a meth lab', saved: 1 } }, { k: 'noticed', w: [q.id, p.id], x: { s: 1, help: 'doctor', pill: 1 } }];
+  const soft0 = W.softOn;
+  [true, false].forEach((adult) => { W.softOn = !adult; evs.forEach((o) => { const e = Object.assign({ i: T.eid + 61000, d: T.day - 2, h: 15, m: 2, c: [] }, o); T.ei[e.i] = e; T.E.push(e);
+    try { const t = ST.text(e); if (!t || t === e.k || BAD.test(t) || /undefined|NaN/.test(t)) bad(e.k + ' reads “' + t + '”'); if (!ST.CATMAP[e.k]) bad(e.k + ' has no group'); if (!adult && /meth/.test(t)) bad(e.k + ' says meth with Grown-up content off');
+      const fp = ST.diary(P(e.w[0]), e.d, { day: e.d, hour: 23 }).map((x) => x.t).join(' '); if (BAD.test(fp) || /undefined|NaN/.test(fp)) bad(e.k + '’s diary reads “' + fp + '”'); } finally { T.E.pop(); delete T.ei[e.i]; } }); });
+  W.softOn = soft0;
+  if (ST.pack() !== before) bad('the S2-C checks changed the town');
+  console.log('S2-C: the pills and the true cause under Only you know, on their mind, how two people talk, ' + evs.length + ' new lines checked.');
 }
 fails += H.fails; drawn += H.drawn;
 console.log(drawn + ' screens drawn.');

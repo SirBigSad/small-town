@@ -37,6 +37,7 @@ const LAWTEST = {
   'b-father-age': (ST, T) => { const f = first(T.P, (p) => p.sex === 'm' && !p.d && ageOf(T, p) > 30, 'man'), m = first(T.P, (p) => p.sex === 'f' && !p.d && Math.abs(p.b - f.b) < 3 * YR && p.kids.every((id) => Math.abs(T.P[id].b - (f.b + 14 * YR)) > 400), 'woman'); const k = addPerson(T, { pa: [m.id, f.id], b: f.b + 14 * YR }); m.kids.push(k.id); f.kids.push(k.id); },
   'b-mood': (ST, T) => { first(live(T), (p) => ageOf(T, p) > 30, 'grown-up').md = 140; },
   'b-grief': (ST, T) => { const p = first(live(T), (x) => ageOf(T, x) > 30, 'grown-up'); p.gl = [[p.id, 50, T.day, 'love']]; p.grief = 50; },
+  'b-pills': (ST, T) => { const p = first(live(T), (x) => ageOf(T, x) > 30 && !x.pill, 'grown-up'); p.pill = 2; delete p.why.pills; },
   'b-low': (ST, T) => { const p = first(live(T), (x) => ageOf(T, x) > 30 && !x.low, 'grown-up'); p.low = T.day - 30; p.lw = 0; },
   'b-old': (ST, T) => { addPerson(T, { b: T.day - 112 * YR }); },
   'b-born-dead': (ST, T) => { addPerson(T, { b: T.day - 1000, d: T.day - 2000 }); },

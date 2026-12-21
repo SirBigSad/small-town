@@ -6,7 +6,7 @@
   const his = (p) => ST.pro(p, 'his'), him = (p) => ST.pro(p, 'him'), he = (p) => ST.pro(p, 'he');
   const ord = (n) => n + (n % 10 === 1 && n !== 11 ? 'st' : n % 10 === 2 && n !== 12 ? 'nd' : n % 10 === 3 && n !== 13 ? 'rd' : 'th');
   const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
-  const CRIME = { theft: 'theft', burglary: 'burglary', arson: 'arson' }, CASE = { theft: 'missing money', burglary: 'break-in', arson: 'fire' };
+  const CRIME = { theft: 'theft', burglary: 'burglary', arson: 'arson', cook: 'making drugs' }, CASE = { theft: 'missing money', burglary: 'break-in', arson: 'fire', cook: 'trailer fire' };
   ST.CRIME = CRIME; ST.CASEWORD = CASE;
   const said = (e) => { const b = P(e.w[1]); return D.SAID[e.x.sd].replace(/\{1f\}/g, b.fn).replace(/\{1his\}/g, his(b)).replace(/\{1he\}/g, he(b)); };
   ST.saidLine = (e) => (e.x && e.x.sd != null && P(e.w[0]) ? P(e.w[0]).fn + ' ' + said(e) + '.' : '');
@@ -209,11 +209,19 @@
   const NOTICEDHOW = { doctor: (F, q) => ' and got ' + him(q) + ' in to see the doctor.', pastor: (F, q) => ' and asked the pastor to stop by.', outing: (F, q) => ' and took ' + him(q) + ' out for the afternoon.', drink: (F, q) => '. ' + F.f(q.id) + ' said it was nothing, and poured another.' };
   Object.assign(TXT, {
     anniv: (e, F) => F.p(e.w[0]) + ' went up to ' + F.f(e.w[1]) + '’s grave. It’s been ' + (e.x && e.x.n > 1 ? e.x.n + ' years.' : 'a year.'),
-    noticed: (e, F) => { const q = P(e.w[1]); return F.p(e.w[0]) + ' noticed ' + F.p(e.w[1]) + ' wasn’t right' + (q && e.x && NOTICEDHOW[e.x.help] ? NOTICEDHOW[e.x.help](F, q) : '.'); },
+    noticed: (e, F) => { const q = P(e.w[1]); return F.p(e.w[0]) + ' noticed ' + F.p(e.w[1]) + (e.x && e.x.pill ? ' was taking more of the pills than any doctor meant' : ' wasn’t right') + (q && e.x && NOTICEDHOW[e.x.help] ? NOTICEDHOW[e.x.help](F, q) : '.'); },
     lifted: (e, F) => F.p(e.w[0]) + ' is coming back to ' + ST.pro(P(e.w[0]), 'himself') + '.',
     hospital: (e, F) => F.p(e.w[0]) + ' spent some weeks in the hospital in Milford.'
   });
   Object.assign(CAT, { anniv: 'loss', noticed: 'family', lifted: 'family', hospital: 'loss' });
+  // Stage S2-C (R43): pills after an injury, coming off them, and meth at the trailer park.
+  Object.assign(TXT, {
+    painpills: (e, F) => F.p(e.w[0]) + ' is still taking the pills from the injury.',
+    clean: (e, F) => F.p(e.w[0]) + ' is off the pills.',
+    cook: (e, F, T) => F.p(e.w[0]) + ' has been cooking meth in ' + his(P(e.w[0])) + ' trailer' + (e.p >= 0 ? ' at ' + ST.pnEv(e, T) : '') + '.',
+    trailerfire: (e, F, T) => 'A trailer burned at ' + ST.pnEv(e, T) + (e.x && e.x.saved ? '. The fire department got there in time.' : '.') + (e.w.length && P(e.w[0]) ? ' It was ' + F.p(e.w[0]) + '’s.' : '')
+  });
+  Object.assign(CAT, { painpills: 'trouble', clean: 'family', cook: 'trouble', trailerfire: 'town' });
   Object.assign(CAT, { vfdretire: 'town', torch: 'town', pancake: 'town', rivalopen: 'work', pricewar: 'money', warover: 'work', farmback: 'work', farmsold: 'money', titlerun: 'school', gteam: 'school', ggame: 'school', gseason: 'school', gtitle: 'school' });
   Object.assign(CAT, { shortweeks: 'work', fullweeks: 'work', millrumor: 'gossip', millfight: 'town', millnotice: 'work', millreprieve: 'work', leanyear: 'money', shoplocal: 'town', shophit: 'work', petition: 'town', staked: 'town', newhouse: 'town', tight: 'money', secondjob: 'money', bill: 'money' });
 
@@ -426,6 +434,10 @@
     noticed: (e, p, o) => (mine(e, p) ? 'Something isn’t right with ' + nm1(e.w[1]) + '. I could see it the minute I walked in.' : nm1(e.w[0]) + ' asked me if I was all right. I said I was fine. I don’t think ' + (o && o.sex === 'f' ? 'she' : 'he') + ' believed me.'),
     lifted: (e, p) => (mine(e, p) ? 'Felt like myself today. First time in a long while.' : ''),
     hospital: (e, p) => (mine(e, p) ? 'They’re keeping me in Milford for a while. The nurses are kind. I sleep a lot.' : ''),
+    painpills: (e, p) => (mine(e, p) ? 'Took two more of the pills before lunch. My back’s fine. I just need them now.' : ''),
+    clean: (e, p) => (mine(e, p) ? 'Thirty days without the pills. The first week was the worst week of my life.' : ''),
+    cook: () => '',
+    trailerfire: (e, p) => (e.w.indexOf(p.id) >= 0 ? 'The trailer’s gone. Everything in it. I don’t want to talk about how.' : ''),
     stayed: () => 'We talked until the sun came up. We’re staying together.',
     fair: (e, p) => (mine(e, p) ? (e.x.n > 1 ? 'Won the pie contest again. That makes ' + e.x.n + '. I don’t mean to gloat. I do a little.' : 'Won the pie contest! The ribbon is on the refrigerator.') : 'Second at the fair, behind ' + nm1(e.w[0]) + '. Again.'),
     graduated: () => 'Graduated. Everybody keeps asking what’s next.',

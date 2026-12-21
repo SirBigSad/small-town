@@ -221,6 +221,12 @@
     // Strain nobody else can see (S2-A, R15), with what started it.
     const st = gone || !W.strain ? null : W.strain(p);
     if (st) h += '<div class="card secret-card"><span class="tag sec">Only you know</span><p class="ctext ink">' + esc(st.text) + '</p>' + (st.why ? (st.ev > 0 ? btn('event', st.ev, 'strainwhy', 'It started with this: ' + esc(st.why)) : '<p class="ctext">' + esc(st.why) + '</p>') : '') + '</div>';
+    // The pills (S2-C, R43): only the player can see them, with the injury they started with.
+    const pi = gone || !W.pills ? null : W.pills(p);
+    if (pi) h += '<div class="card secret-card"><span class="tag sec">Only you know</span><p class="ctext ink">' + esc(pi.text) + '</p><p class="ctext">' + esc(pi.sub) + '</p>' + (pi.why && pi.ev > 0 ? btn('event', pi.ev, 'strainwhy', 'It started with this: ' + esc(pi.why)) : '') + '</div>';
+    // On their mind (S2-C, D9): the one thing weighing on them most this week.
+    const wo = gone || !W.worry ? null : W.worry(p);
+    if (wo) h += '<div class="card secret-card worry"><div class="eyebrow">On ' + esc(ST.pro(p, 'his')) + ' mind <span class="tag sec">Only you know</span></div><p class="ctext ink">' + esc(wo.text) + '</p>' + (wo.ev > 0 ? btn('event', wo.ev, 'strainwhy', 'Why: ' + esc(W.firstSentences(ST.text(ST.T.ei[wo.ev]), 1, 120))) : '') + '</div>';
     // A new family nobody on the street has welcomed yet (S1-A, h.unw).
     if (!gone && h0 && h0.unw && ST.age(p, now.day) >= 18) h += '<div class="card secret-card"><span class="tag sec">Only you know</span><p class="ctext">Nobody on the street has come by yet.</p></div>';
     // Only you know: their own secrets, under a quiet Roger with a finger to his lips (E10).

@@ -28,6 +28,12 @@ console.log('groups', T.G.filter((g) => !g.gone).map((g) => g.k + ':' + g.m.leng
 // S2-B: grief, the low stretch, people who change, fears.
 { const cnt = (k) => T.E.filter((e) => e.k === k).length, o40 = live.filter((p) => ST.age(p, T.day) >= 40), low = live.filter((p) => p.low);
   console.log('grieving', live.filter((p) => p.gl).length, 'deep (over 60)', live.filter((p) => p.grief > 60).length, '| low now', low.length, 'depths', low.map((p) => p.lw).join('') || '-', '| low', cnt('low') + cnt('brokedown'), 'noticed', cnt('noticed'), 'lifted', cnt('lifted'), 'hospital', cnt('hospital'), '| changed over 40', Math.round(o40.filter((p) => p.chg).length / Math.max(1, o40.length) * 100) + '%', '| afraid', live.filter((p) => ST.fears(p).length).length); }
+// S2-C: pills, meth, what is on people's minds; divorces and drinkers per decade (PLAN S2 run.js adds).
+{ const cnt = (k) => T.E.filter((e) => e.k === k).length, od = T.E.filter((e) => e.k === 'death' && e.x && e.x.od), ad = live.filter((p) => ST.age(p, T.day) >= 18 && !p.aw), wk = {};
+  ad.forEach((p) => { const w = ST.worry(p); const k = w ? w.k : 'none'; wk[k] = (wk[k] || 0) + 1; });
+  const dec = {}; T.E.forEach((e) => { if (e.k !== 'divorce' && e.k !== 'drinking') return; const d = Math.floor(ST.year(e.d) / 10) * 10; (dec[d] = dec[d] || [0, 0])[e.k === 'divorce' ? 0 : 1]++; });
+  console.log('pills now', live.filter((p) => p.pill).map((p) => p.pill).join('') || '-', '| painpills', cnt('painpills'), 'clean', cnt('clean'), 'overdoses', od.length + ' (' + od.filter((e) => e.x.od === 2).length + ' public)', '| cook', cnt('cook'), 'trailerfire', cnt('trailerfire'), '| on their mind', Math.round((ad.length - (wk.none || 0)) / Math.max(1, ad.length) * 100) + '%', JSON.stringify(wk));
+  console.log('per decade (divorces/new drinkers)', Object.keys(dec).sort().map((d) => d + 's:' + dec[d][0] + '/' + dec[d][1]).join(' ')); }
 console.log('budget hist', (T.bud.hist || []).join(' '));
 console.log('budget', Math.round(T.bud.cash), 'rate', T.bud.rate, 'cuts', T.bud.cut, '| hv', T.hv, 'leak', T.leak, 'mapN', T.mapN, '| lore', T.lore.length, 'trad', T.trad.map((t) => t.n).join(','), '| milford', JSON.stringify(T.N.rec), T.N.plant);
 const bz = T.L.filter((l) => l.biz && !l.biz.pub && !l.biz.closed && l.k !== 'mill'); console.log('biz', bz.map((l) => l.k + ':' + Math.round(l.biz.cash / 1000) + 'k/r' + l.biz.red + '/p' + Math.round(l.biz.pr || 0)).join(' '));

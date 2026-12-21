@@ -252,7 +252,7 @@
   // A household's month: what comes in and what goes out. The town uses this each month and the household screen shows it,
   // so the two can never disagree (only a bill nobody planned for is left out). Jobless pay runs for six months; heavy drinking costs $160 a month a head.
   X.hhMoney = (h, day) => {
-    const T = ST.T, pl = h.pl >= 0 ? T.L[h.pl] : null; let inc = 0, drinkers = 0, cut = '', keeper = 0;
+    const T = ST.T, pl = h.pl >= 0 ? T.L[h.pl] : null; let inc = 0, drinkers = 0, pills = 0, cut = '', keeper = 0;
     // Short weeks at the mill take a fifth off a mill hand's pay; hard times cut everyone else's hours a little. Someone
     // keeping house still brings a little in: sewing taken in, other people's children minded, eggs and pies sold; and
     // the house costs less to run (no sitter, cooking from scratch). (S0: more wives keep house in the early decades, I37.)
@@ -262,10 +262,11 @@
       if (p.job) { let w = ST.wage(p); if (p.job.role !== 'owner') { if (sw && p.job.pl === T.millId) { w *= 0.8; cut = 'mill'; } else if (rec && !T.L[p.job.pl].biz.pub) { w *= 0.93; cut = cut || 'rec'; } } inc += w; }
       else if (p.st === 'commute') { inc += rec ? 2190 : 2350; if (rec) cut = cut || 'rec'; } else if (p.st === 'retired') inc += 1150; else if (p.st === 'home' && h.m.length > 1) { inc += 900; keeper = 1; } else if (p.st === 'jobless' && p.jl && day - p.jl < 180) inc += 800;
       if (p.drink >= 2) drinkers++;
+      if (p.pill) pills += p.pill; // the pills cost money too (S2-C, R43)
     });
     const j2 = h.j2 && h.m.indexOf(h.j2.p) >= 0 ? 650 : 0; inc += j2; inc = Math.round(inc);
     const housing = !pl ? 300 : pl.k === 'trailer' ? 240 : h.own ? (h.mort > 0 ? 520 : 70) : 430;
-    const out = 430 + 245 * h.m.length + housing + drinkers * 160 + (T.flags.levy ? 30 : 0) - keeper * 150;
+    const out = 430 + 245 * h.m.length + housing + drinkers * 160 + pills * 70 + (T.flags.levy ? 30 : 0) - keeper * 150;
     // Most of what is left after the bills gets spent too, at the shops, on the kids, on a night out; careful families,
     // and homes where someone keeps house and the books, put more by, and money in the bank gets spent a little at a time.
     const head = h.m.map((id) => T.P[id]).find((p) => age(p) >= 18) || T.P[h.m[0]], keep = head ? clamp(ST.TUNE.keep.v + (head.t[TR.trad] - 50) / 400 + (head.t[TR.amb] - 50) / 500 + keeper * 0.1, 0.02, 0.4) : ST.TUNE.keep.v;
@@ -376,10 +377,12 @@
         if (d.k === 'hand') {
           const e = ev('hurt', [p.id], { m: 2, p: T.millId, f: -2 }); c0[2] = 0; c0[3] = e; if (!p.nk && ch(0.35)) p.nk = 'Lefty';
           if (ch(0.35)) { const u = ev('unfit', [p.id], { m: 2, c: [e], p: T.millId, f: -2 }); ST.unhire(p); p.st = 'jobless'; p.jl = C.day; p.why.jobless = u; p.mv = clamp((p.mv || 0) - 30, -100, 100); }
+          X.pillStart(p, e); // pain pills for the hand (S2-C, R43)
         } else if (d.k === 'mem') { const e = ev('fading', [p.id], { m: 2, f: -2 }); c0[2] = 1; c0[3] = e; p.kids.map(P).forEach((k) => { if (!k.d) ST.mem(k, e, -2); }); }
         else {
           const e = ev('moment', [p.id], { m: 1, h: 13, x: { t: CONDSAY[d.k] || '{0} has started taking the stairs one at a time.', c: 'loss', cd: d.k } });
           c0[2] = 0; c0[3] = e; if (d.k === 'heart' || d.k === 'lungs' || d.k === 'bp') X.hold(e); // the ones a sudden death can name
+          if (d.k === 'back') X.pillStart(p, e); // pain pills for the back (S2-C, R43)
         }
         return;
       }
@@ -1086,7 +1089,7 @@
     pool.forEach((j) => { const yes = c.evd * 100 - ST.aff(j, def) / 2.5 + (def.rep < 0 ? 12 : 0) + (def.nat ? 0 : 8) + rnd() * 45 > 62; votes.push(yes ? 1 : 0); if (yes) g++; });
     const guilty = g >= 5; c.jury = pool.map((j) => j.id); c.votes = votes; c.g = g; c.st = 'closed'; c.verdict = guilty ? 1 : 0; c.wrong = guilty && def.id !== c.cu ? 1 : 0;
     c.vev = ev('verdict', [def.id].concat(c.jury), { m: 3, c: [c.cev], p: hall ? hall.i : undefined, h: 15, x: { k: c.k, cs: c.i, guilty: guilty ? 1 : 0, g: g, n: pool.length }, f: -2 });
-    if (guilty) { ST.todo(C.day + 1, 'jail', { p: def.id, ev: c.vev, mo: c.k === 'arson' ? 24 + ri(36) : c.k === 'burglary' ? 10 + ri(14) : 6 + ri(8) }); if (c.wrong) ST.X.shift(def, TR.faith, -10, c.vev); if (c.wrong && c.cu >= 0 && P(c.cu)) P(c.cu).why.guilt = c.vev; else if (!c.wrong) outCase(c); }
+    if (guilty) { ST.todo(C.day + 1, 'jail', { p: def.id, ev: c.vev, mo: c.k === 'arson' ? 24 + ri(36) : c.k === 'cook' ? 18 + ri(30) : c.k === 'burglary' ? 10 + ri(14) : 6 + ri(8) }); if (c.wrong) ST.X.shift(def, TR.faith, -10, c.vev); if (c.wrong && c.cu >= 0 && P(c.cu)) P(c.cu).why.guilt = c.vev; else if (!c.wrong) outCase(c); }
     else { def.rep = clamp(def.rep + 8, -100, 100); if (def.id === c.cu && c.v >= 0 && here(P(c.v))) { ST.bump1(P(c.v), def, -40, -50); P(c.v).why['grudge' + def.id] = c.vev; } }
   }
   // The crime is out in the open now: the event loses its "Only you know" and the story is public.

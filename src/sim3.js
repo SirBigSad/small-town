@@ -78,18 +78,19 @@
     ST.todo(C.day + 10, 'fundraiser', { ev: e, hh: hit.filter((i, n) => hit.indexOf(i) === n) });
   }
   // A building is lost, to fire or wind.
-  function ruin(l, e, what, deadly) {
+  // h1: only that household's home burns (a trailer at the park, S2-C); the lot and its other households stay.
+  function ruin(l, e, what, deadly, h1) {
     const T = ST.T, C = ST.C;
-    if (l.k === 'home') {
+    if (l.k === 'home' || h1) {
       // A burned or flattened house stands empty (I35). The family stays with their closest kin in town, else in an
       // empty house, else at the motel, while the house is fixed: owners with the money (insured, or saved enough)
       // rebuild in four to eight months. The rest find another place and the lot is sold.
       const back = [];
-      l.hh.slice().map((id) => T.H[id]).forEach((h) => {
-        ST.mv('h', h, 'out', null, 9000, 'disaster'); h.m.map(P).forEach((p) => ST.mem(p, e, -3));
+      (h1 ? [h1] : l.hh.slice().map((id) => T.H[id])).forEach((h) => {
+        ST.mv('h', h, 'out', null, h1 ? 3000 : 9000, 'disaster'); h.m.map(P).forEach((p) => ST.mem(p, e, -3));
         if (deadly && ch(0.15)) { const v = P(pick(h.m)); ST.die(v, what === 'fire' ? 'the fire' : 'the tornado', [e]); if (!h.m.length) return; }
         if (h.gone) return;
-        const head = ST.adults(h)[0] || P(h.m[0]), rebuild = h.own && h.sav > -4000, fam = h.m.slice();
+        const head = ST.adults(h)[0] || P(h.m[0]), rebuild = !h1 && h.own && h.sav > -4000, fam = h.m.slice();
         const kin = adultsHere().filter((o) => o.hh !== h.i && HH(o) && HH(o).pl >= 0 && HH(o).pl !== l.i && ['parent', 'child', 'sibling'].indexOf(ST.kin(head, o)) >= 0).sort((a, b) => (ST.kin(head, a) === 'parent' ? 0 : 1) - (ST.kin(head, b) === 'parent' ? 0 : 1) || a.id - b.id)[0];
         const home = T.L.find((x) => x.k === 'home' && !x.hh.length && !x.ab && !x.hold && x !== l) || ST.vacantHome();
         const motel = rebuild ? T.L.find((x) => x.k === 'motel' && x.biz && !x.biz.closed) : null;
@@ -111,7 +112,7 @@
         if (stay) { back.push(h.i); ST.todo(C.day + 120 + ri(121), 'rebuild', Object.assign({ h: h.i, l: l.i, ev: d }, stay)); }
         else if (where === 'house' || where === 'motel') { h.tmp = 1; h.own = 0; back.push(h.i); ST.todo(C.day + 120 + ri(121), 'rebuild', { h: h.i, l: l.i, ev: d }); }
       });
-      if (!l.hh.length) { l.k = 'lot'; l.own = -1; l.b = 0; l.v = 0; delete l.sale; delete l.sold; l.ruin = { d: C.day, ev: e }; if (back.length) l.ruin.h = back; ST.placesChanged(); }
+      if (!h1 && !l.hh.length) { l.k = 'lot'; l.own = -1; l.b = 0; l.v = 0; delete l.sale; delete l.sold; l.ruin = { d: C.day, ev: e }; if (back.length) l.ruin.h = back; ST.placesChanged(); }
     } else if (l.biz) {
       ST.mv('b', l, 'out', null, 18000, 'disaster');
       if (l.biz.cash < -6000) ST.closeBiz(l, [e], what);
@@ -151,12 +152,28 @@
     ev('rebuilt', [head.id], { m: 2, c: [t.ev], p: l.i, f: 2 });
     h2.m.map(P).forEach((p) => { p.n[2] = Math.min(100, p.n[2] + 15); });
   }
+  // A fire somewhere in town: a house seven times in ten, else a shop.
   function fire() {
     const T = ST.T;
     const homes = T.L.filter((l) => l.k === 'home' && l.hh.length), biz = T.L.filter((l) => l.biz && !l.biz.pub && !l.biz.closed && l.k !== 'mill');
     const l = ch(0.7) || !biz.length ? pick(homes) : pick(biz); if (!l) return;
-    const who = l.k === 'home' ? T.H[l.hh[0]].m.filter((id) => age(P(id)) >= 18) : l.own >= 0 ? [l.own] : [];
+    fireAt(l);
+  }
+  // A fire at one lot (S2-C: refactored to take the lot, a cause and, for a trailer at the park, the one household whose
+  // trailer burns, with the event that led to it and who is to blame: a meth lab, R43). Every roll in the same order as
+  // before for a fire with no cause given.
+  function fireAt(l, cause0, h1, cev, cook) {
+    const T = ST.T;
+    const who = h1 ? h1.m.filter((id) => age(P(id)) >= 18) : l.k === 'home' ? T.H[l.hh[0]].m.filter((id) => age(P(id)) >= 18) : l.own >= 0 ? [l.own] : [];
     const owner = who.length ? P(who[0]) : null;
+    if (h1) {
+      const e = ev('trailerfire', who.length ? who : h1.m.slice(), { m: 3, p: l.i, c: [cev], x: { cause: cause0 }, h: ri(24), f: -3 });
+      ST.X.caseOpen('cook', e, cook ? cook.id : -1, -1, l.i);
+      if (ST.X.fireCall(l, e)) { T.ei[e].x.saved = 1; return; }
+      ruin(l, e, 'fire', ch(0.5), h1);
+      if (!h1.gone && h1.m.length) ST.todo(ST.C.day + 9, 'fundraiser', { ev: e, hh: [h1.i] });
+      return;
+    }
     const foe = owner ? Object.keys(owner.r).map((id) => P(+id)).filter((o) => owner.r[o.id][4] && here(o))[0] : null;
     const insured = l.biz && l.biz.red >= 4 && owner && ch(0.3);
     const cause = insured || (foe && ch(0.35)) ? 'suspicious' : pick(['old wiring', 'a kitchen fire', 'a lightning strike', 'a space heater', 'a chimney fire']);
@@ -167,6 +184,7 @@
     ruin(l, e, 'fire', l.k === 'home' && ch(0.5));
     if (l.k === 'home' || l.k === 'lot') ST.todo(ST.C.day + 9, 'fundraiser', { ev: e, hh: who.length && P(who[0]) && HH(P(who[0])) ? [HH(P(who[0])).i] : [] });
   }
+  ST.fireAt = fireAt;
   function fundraiser(t) {
     const T = ST.T, church = find('church'), hs = (t.hh || []).map((i) => T.H[i]).filter((h) => h && !h.gone);
     if (!hs.length) return; // nobody left here to give it to
@@ -1016,7 +1034,7 @@
     Object.keys(T).forEach((k) => {
       if (k === 'ei' || k === 'rd') return;
       if (k === 'P') o.P = T.P.map((p) => { const q = ST.slim(short(p)); if (q.r) q.r = tiesOut(q.r, D); return q; });
-      else if (k === 'R') o.R = T.R.map((r) => (r.dead && r.born < rcut && Object.keys(r.kn).length ? Object.assign({}, r, { kn: {} }) : r));
+      else if (k === 'R') o.R = T.R.map((r) => (r.dead && r.born < rcut && Object.keys(r.kn).length ? Object.assign({}, r, { kn: {}, dq: undefined, no: undefined }) : r)); // who doubted it goes with who heard it (S2-C: the law k-doubt)
       else if (k === 'L') o.L = T.L.map((l) => (l.db ? Object.assign({}, l, { db: ST.X.dbOut(l.db) }) : l)); // a book's months written short (S1.5-B)
       else o[k] = T[k];
     });

@@ -55,6 +55,14 @@
       else if ((lo > 0) !== (lw > 0) || lw > 3 || lo > T.day) out.push({ who: [p.id], what: nm(p) + ' is in a low stretch ' + (lo > T.day ? 'that has not begun' : 'with no depth or no start') }); });
     return out;
   });
+  // Pills (S2-C, R43): 0 to 3, only for grown-ups, never for the dead, and with the event that started them on record.
+  law('b-pills', 'b', 'Nobody is on the pills before 18 or after dying, or without the injury that started it', 8, 'state', (T) => {
+    const out = []; T.P.forEach((p) => { const v = p.pill || 0; if (!v) return;
+      if (p.d) out.push({ who: [p.id], what: nm(p) + ' died but is still on the pills' });
+      else if (v > 3 || v < 0 || ageAt(p, T.day) < 18) out.push({ who: [p.id], what: nm(p) + ' is on the pills at ' + v + ', aged ' + fl(ageAt(p, T.day)) });
+      else if (p.why.pills == null || !T.ei[p.why.pills]) out.push({ who: [p.id], what: nm(p) + ' is on the pills with nothing on record that started it' }); });
+    return out;
+  });
   law('b-mother-age', 'b', 'No mother is under 16 or over 50 when her baby is born', 1, 'state', (T) => {
     const out = []; T.P.forEach((c) => { const m = c.pa[0] >= 0 ? T.P[c.pa[0]] : null; if (!m) return; const a = ageAt(m, c.b); if (a < 16 || a >= 51) out.push({ who: [m.id, c.id], what: nm(m) + ' was ' + fl(a) + ' when ' + nm(c) + ' was born' }); }); return out;
   });
@@ -191,7 +199,10 @@
   law('f-dead-spouse', 'f', 'Nobody is married to the dead', 1, 'state', (T) => T.P.filter((p) => p.sp >= 0 && T.P[p.sp] && T.P[p.sp].d).map((p) => ({ who: [p.id, p.sp], what: nm(p) + ' is still married to ' + nm(T.P[p.sp]) + ', who died in ' + yr(T.P[p.sp].d) })));
   law('f-widow', 'f', 'Only someone whose husband or wife died is widowed', 1, 'state', (T) => T.P.filter((p) => p.wid != null && p.wid >= 0 && (!T.P[p.wid] || !T.P[p.wid].d)).map((p) => ({ who: [p.id, p.wid], what: nm(p) + ' is widowed, but ' + nm(T.P[p.wid]) + ' is alive' })));
   law('f-dating-both', 'f', 'Going together goes both ways', 1, 'state', (T) => T.P.filter((p) => p.dt >= 0 && (!T.P[p.dt] || T.P[p.dt].dt !== p.id)).map((p) => ({ who: [p.id], what: nm(p) + ' is going with ' + (T.P[p.dt] ? nm(T.P[p.dt]) : 'someone not on record') + ', but not the other way round' })));
-  law('f-step-dating', 'f', 'No stepbrothers, stepsisters or stepparents start going together', 1, 'state', (T) => live(T).filter((p) => p.dt >= 0 && p.dt > p.id && T.P[p.dt] && ST.step(p, T.P[p.dt]) && T.P[p.dt].dts >= T.start).map((p) => ({ who: [p.id, p.dt], what: nm(p) + ' is going with a step-relative' })));
+  // (Two already going together whose parents marry later did not start as step-relatives: a parent's wedding after the
+  // day they started is left out.)
+  const stepLater = (T, p, q) => [p.id, q.id].concat(p.pa, q.pa).some((id) => id >= 0 && T.P[id] && T.P[id].ms > (p.dts || 0));
+  law('f-step-dating', 'f', 'No stepbrothers, stepsisters or stepparents start going together', 1, 'state', (T) => live(T).filter((p) => p.dt >= 0 && p.dt > p.id && T.P[p.dt] && ST.step(p, T.P[p.dt]) && T.P[p.dt].dts >= T.start && !stepLater(T, p, T.P[p.dt])).map((p) => ({ who: [p.id, p.dt], what: nm(p) + ' is going with a step-relative' })));
   law('f-sep', 'f', 'A separated couple are both on record as married and separated', 1, 'state', (T) => live(T).filter((p) => p.sep && (p.sp < 0 || !T.P[p.sp].sep)).map((p) => ({ who: [p.id], what: nm(p) + ' is separated from nobody' })));
   law('f-child-alone', 'f', 'No child here lives without a grown-up at home', 1, 'state', (T) => {
     const out = [], adult = (id) => ageAt(T.P[id], T.day) >= 18;

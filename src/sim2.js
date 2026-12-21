@@ -878,7 +878,7 @@
       }
       if (p.job.role !== 'owner' && pl.own >= 0) {
         const boss = P(pl.own);
-        if (boss && (ST.aff(boss, p) < -50 || p.drink >= 3) && ch(ST.TUNE.fired.v)) { const e = ST.lose(p, 'fired', [why(p, 'drinking'), why(boss, 'grudge' + p.id)]); ST.bump(p, boss, -25, -20); p.why['grudge' + boss.id] = e; return; }
+        if (boss && (ST.aff(boss, p) < -50 || p.drink >= 3 || p.pill >= 3) && ch(ST.TUNE.fired.v)) { const e = ST.lose(p, 'fired', [why(p, 'drinking'), why(p, 'pills'), why(boss, 'grudge' + p.id)]); ST.bump(p, boss, -25, -20); p.why['grudge' + boss.id] = e; return; }
       }
       // Striking out on their own.
       if (p.job.role !== 'owner' && a >= 24 && a < 56 && p.t[TR.amb] > 62 && h && h.sav > (atHome(p, h) ? 30000 : 16000) && ch(0.012)) ST.startBiz(p, h);
@@ -1063,10 +1063,11 @@
       }
     }
     // Stealing when the money runs out.
-    if (h && h.sav < (h.why.tight != null ? -1500 : -3000) && p.t[TR.honest] < 38 && ch(ST.TUNE.theft.v) && !p.jail) {
+    // (S2-C, R43: someone deep in the pills steals sooner, before the money has quite run out.)
+    if (h && h.sav < (p.pill >= 2 ? 0 : h.why.tight != null ? -1500 : -3000) && p.t[TR.honest] < 38 && ch(ST.TUNE.theft.v) && !p.jail) {
       const from = p.job ? T.L[p.job.pl] : T.L.find((l) => l.k === 'grocery' || l.k === 'hardware');
       // Only with a reason on record (broke, tight or out of work; S2-A: every theft has a cause).
-      const cz = [why(h, 'broke'), why(h, 'tight'), why(p, 'jobless'), why(p, 'drinking')].filter((x) => x >= 0 && T.ei[x]);
+      const cz = [why(h, 'broke'), why(h, 'tight'), why(p, 'jobless'), why(p, 'drinking'), p.pill >= 2 ? why(p, 'pills') : -1].filter((x) => x >= 0 && T.ei[x]);
       if (from && cz.length) {
         const amt = 200 + ri(30) * 100, e = ev('theft', [p.id], { m: 2, p: from.i, c: cz, x: { s: 1, amt: amt } });
         if (from.biz && from.biz.cash != null) ST.mv('b', from, 'h', h, amt, 'theft'); else ST.mv('in', null, 'h', h, amt, 'theft');
@@ -1183,7 +1184,7 @@
       const p = P(t.p); if (!p || p.d || !p.aw || (p.jail && age(p) < 104)) return;
       // With family still in town, the news comes home: a death in the paper and a funeral here.
       if (p.kids.concat(p.pa, ST.sibs(p), [p.sp]).some((id) => id >= 0 && here(P(id)))) { ST.die(p, pick(D.DEATHS_OLD), [], null, true); return; }
-      p.d = ST.C.day; p.cz = 'away from here'; p.md = 0; p.mdh = ''; p.sx = 0; p.sxm = 0; p.gl = null; p.grief = 0; p.low = 0; p.lw = 0; p.lwm = 0; // the dead carry no mood, grief or low stretch (S2-A, S2-B)
+      p.d = ST.C.day; p.cz = 'away from here'; p.md = 0; p.mdh = ''; p.sx = 0; p.sxm = 0; p.gl = null; p.grief = 0; p.low = 0; p.lw = 0; p.lwm = 0; p.pill = 0; // the dead carry no mood, grief, low stretch or pills (S2-A, S2-B, S2-C)
       if (p.sp >= 0) { const s = P(p.sp); s.sp = -1; s.sep = 0; s.wid = p.id; p.wid0 = s.id; p.sp = -1; p.sep = 0; }
       if (p.dt >= 0) { P(p.dt).dt = -1; p.dt = -1; }
     }
@@ -1320,7 +1321,7 @@
     if (p.sp < 0 && p.afr != null && p.afr >= 0) {
       // Free now: the secret either comes out into the open or ends.
       const o = P(p.afr);
-      if (o && here(o) && o.sp < 0 && p.dt < 0 && o.dt < 0) { p.afr = o.afr = -1; p.dt = o.id; o.dt = p.id; p.dts = o.dts = C.day; p.eng = o.eng = 0; ev('dating', [p.id, o.id], { m: 2, c: [why(p, 'divorce'), why(o, 'divorce')], f: 2 }); }
+      if (o && here(o) && o.sp < 0 && p.dt < 0 && o.dt < 0 && !ST.step(p, o)) { p.afr = o.afr = -1; p.dt = o.id; o.dt = p.id; p.dts = o.dts = C.day; p.eng = o.eng = 0; ev('dating', [p.id, o.id], { m: 2, c: [why(p, 'divorce'), why(o, 'divorce')], f: 2 }); }
       else if (!o || !here(o) || ch(0.03)) { if (o) o.afr = -1; p.afr = -1; }
     }
     if (a >= 13) { if (p.sp < 0) romance(p, a); }

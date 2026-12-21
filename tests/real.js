@@ -239,6 +239,31 @@ EXPECT.push(
   ['S2', (T) => { const e = T.E.find((x) => (x.k === 'anniv' || x.k === 'noticed' || x.k === 'lifted' || x.k === 'hospital') && !(x.c && x.c.length)); return e ? e.k + ' cites nothing: ' + ST.text(e) : null; }, 'grief and the low stretch cite their causes']
 );
 
+// S2-C (build 24): pills after the injury (R43), on their mind (D9).
+let worS2 = [0, 0];
+EXPECT.push(
+  ['S2', 'painpills', 3, 0, 'a bad back or a hand hurt at the mill starts someone on pain pills (only from 1996)'],
+  ['S2', (T) => { const e = T.E.find((x) => x.k === 'painpills' && !(ST.WY(ST.year(x.d)).pills > 0)); return e ? 'pain pills in ' + ST.year(e.d) + ', before the doctors handed them out' : null; }, 'no pills before their years'],
+  ['S2', (T) => { const e = T.E.find((x) => x.k === 'painpills' && !(x.c || []).some((c) => T.ei[c] && (T.ei[c].k === 'hurt' || (T.ei[c].k === 'moment' && T.ei[c].x && T.ei[c].x.cd === 'back')))); return e ? 'pain pills with no injury behind them: ' + ST.text(e) : null; }, 'painpills cites an injury'],
+  ['S2', (T) => { const e = T.E.find((x) => x.k === 'death' && x.x && x.x.od && !(x.c || []).some((c) => T.ei[c] && T.ei[c].k === 'painpills')); return e ? 'an overdose that cites no pills: ' + ST.text(e) : null; }, 'an overdose cites the pills'],
+  ['S2', (T) => { const e = T.E.find((x) => x.k === 'death' && x.x && x.x.od === 2 && ST.year(x.d) < 2014); return e ? 'the paper called a death an overdose in ' + ST.year(e.d) : null; }, 'before 2014 the town is told it was the heart'],
+  ['S2', (T, w) => { const L = T.live.map(ST.P).filter((p) => !p.aw && T.day - p.b >= 6574), n = L.filter((p) => ST.worry(p)).length; worS2[0] += n; worS2[1] += L.length; if (w === 'hist' && T.seed !== 11) return null; const a = worS2[0], b = worS2[1]; worS2 = [0, 0]; return a >= b * 0.6 ? null : 'only ' + a + ' of ' + b + ' grown-ups have something on their mind (at least 60%)'; }, 'most grown-ups have something on their mind'],
+  ['S2', (T) => { const p = T.live.map(ST.P).find((x) => { const w = ST.worry(x); return w && ((w.k === 'layoff' && !(x.job && x.job.pl === T.millId)) || (w.ev > 0 && !T.ei[w.ev]) || (w.o >= 0 && !T.P[w.o])); }); return p ? ST.full(p) + ' worries about ' + ST.worry(p).k + ' with nothing behind it' : null; }, 'every worry matches its cause']
+);
+// The worst of it, forced (1.8): twenty grown-ups deep in the pills, and the dice made to take one.
+FORCE.push(['S2', 'overdose', (C) => {
+  let n = 0; ST.TEST.od = 60;
+  for (const id of C.live) { const p = C.P[id], a = (C.day - p.b) / 365.25; if (p.aw || a < 25 || a > 60 || p.pill) continue; const inj = ST.ev('hurt', [p.id], { m: 2, p: C.millId, f: -2 }); p.pill = 3; p.why.pills = ST.ev('painpills', [p.id], { m: 2, c: [inj], x: { s: 1 }, f: -2 }); if (++n >= 20) break; }
+}, 1, (C) => (C.E.some((e) => e.k === 'death' && e.x && e.x.od) ? null : 'nobody deep in the pills died of them in a year')]);
+// Meth at the trailer park, forced into a played year (its own years are 1997 to 2015): a household moved there, the
+// one out of work in it dishonest; it cooks, and the trailer burns.
+FORCE.push(['S2', 'trailerfire', (C) => {
+  const TR = ST.D.TR, tl = C.L.find((l) => l.k === 'trailer'); if (!tl) return;
+  const h = C.H.find((x) => !x.gone && x.m.length && x.pl !== tl.i && C.L[x.pl] && C.L[x.pl].k === 'home' && ST.adults(x)[0] && C.day - ST.adults(x)[0].b < 50 * 365.25);
+  const p = ST.adults(h)[0]; ST.settle(h, tl); if (p.job) ST.unhire(p); p.st = 'jobless'; p.jl = C.day; p.t[TR.honest] = 10; p.why.jobless = ST.ev('laidoff', [p.id], { m: 2, f: -2 });
+  ST.TEST.meth = 1; ST.TEST.cook = 40;
+}, 2, (C) => { const f = C.E.find((e) => e.k === 'trailerfire'); return !f ? 'no trailer burned' : !(f.c || []).some((c) => C.ei[c] && C.ei[c].k === 'cook') ? 'the trailer fire does not cite the cooking' : !C.cases.some((c) => c.k === 'cook') ? 'no case opened' : null; }]);
+
 // Kinds too rare for 3 towns that must happen at least once in tests/many.js's 40 towns (its --kinds count).
 const MANYKINDS = ['displaced', 'rebuilt'];
 

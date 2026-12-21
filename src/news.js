@@ -22,6 +22,9 @@
       { t: 'A low stretch is an illness now: it lasts while its causes do, and someone close may notice and help, or it may end in the hospital in Milford.', try: 'Open the Town tab, then Only you know, and tap someone under Having a bad time of it: on their Now tab an Only you know card says how bad it is, since when and what started it. Their mood reads Low.' },
       { t: 'People change after what happens to them, and you can see why: “Calmer after prison”, “Stopped going to church after Jamie died”.', try: 'Open someone over 50, then Details: look for “Why she’s like this” (or he) above Shaped by, and tap a line to open what caused it.' },
       { t: 'People who lived through a flood or a wreck carry the fear, and you can see why.', try: 'Open someone who was in a wreck or whose house burned in the last year or two, then Details: “Why he’s like this” says what they are afraid of and since when.' },
+      { t: 'Pills after an injury: a bad back or a hand hurt at the mill can start someone on pain pills, and from 2014 the paper starts to say so.', try: 'Open the Town tab, then Only you know, and look for someone on the pills (or open a mill hand with a bad hand). Their Now tab has an Only you know card saying how deep in they are and since which injury. Tap “It started with this”.' },
+      { t: 'See what’s on someone’s mind (Only you know).', try: 'Open any grown-up, Now tab: a card “On his mind” or “On her mind” says what weighs on them most, and whether they have told their husband or wife. Open a mill worker while the mill is on short weeks: it is the mill.' },
+      { t: 'Couples, friends and parents have their own way of talking to each other.', try: 'Open a married couple, People tab, and tap the husband or wife: the story says How they talk, with a line such as “Hon, did you eat?”. Then Listen in on two people far apart in age: the younger one says Mr. or Mrs.' },
       'Not yet tried on a phone.'
     ]
   };
