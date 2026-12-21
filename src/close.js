@@ -382,6 +382,99 @@
     return { kind: 'l', ids: ids, day: day };
   }]);
 
+  // ---------- a life in numbers (S1.5-D, D17) ----------
+  // Z.counts(T, p, day): a few big numbers of a life, worked out from what the town keeps, as of that day (or the day
+  // they died). Each line { k, n, al, kept, pl, what }: n the count, al true when it can only say "at least" (earlier
+  // spells are not on record: in the town's past most hires were never written down, and small events are let go after
+  // three weeks), kept the number of kept events it stands on (n is never less), pl a place to tap. Kinds, most telling
+  // first: work (hours at a place of work: the kept 'retired' events' years and role, the last job, the job now, times
+  // that place's hours), coffee (cups at the diner or cafe from their usuals there and the coffee crowd), church
+  // (Sundays, for the faithful the town sends to church), commute (miles to work out of town), bar (nights), grave
+  // (Sunday visits), dog (evening walks), funerals (the family funerals on record), school (days in school here), then
+  // the ones every life has: days in town, birthdays here and hours asleep. Display only; it changes nothing.
+  const DPW = 5 / 7, YR = 365.25;
+  Z.MILES = { Milford: 14, 'Cedar Ridge': 22, Paxton: 18, Dunmore: 26, Ashby: 31, Lowell: 24, Griggs: 19, Fairmount: 28, Calloway: 35 };
+  Z.SHIFT = (l) => { if (!l) return 8; const o = ST.OPEN[l.k] || Z.HRS[l.k]; return o ? Math.max(6, Math.min(l.k === 'farm' ? 10 : 9, o[1] - o[0])) : 8; };
+  // The kept events a life in numbers stands on, by person: retired, funeral, usual. One pass a town and event counter.
+  let ckIdx = null;
+  const keptIdx = (T) => {
+    if (ckIdx && ckIdx.T === T && ckIdx.eid === T.eid && ckIdx.n === T.E.length) return ckIdx.by;
+    const by = {}, add = (id, k, e) => { const o = by[id] || (by[id] = { retired: [], funeral: [], usual: [] }); o[k].push(e); };
+    for (let i = 0; i < T.E.length; i++) {
+      const e = T.E[i];
+      if (e.k === 'retired') add(e.w[0], 'retired', e);
+      else if (e.k === 'funeral') for (let j = 1; j < e.w.length; j++) add(e.w[j], 'funeral', e);
+      else if (e.k === 'usual') add(e.w[0], 'usual', e);
+    }
+    ckIdx = { T: T, eid: T.eid, n: T.E.length, by: by };
+    return by;
+  };
+  const bits = (m) => { let n = 0; for (let d = 0; d < 7; d++) if (m & (1 << d)) n++; return n; };
+  Z.counts = (T, p, day) => {
+    p = typeof p === 'number' ? T.P[p] : p; day = day == null ? T.day : day;
+    const end = p.d ? Math.min(day, p.d) : day, out = { id: p.id, day: day, lines: [] };
+    if (end < p.b) return out;
+    const kept = keptIdx(T)[p.id] || { retired: [], funeral: [], usual: [] }, lines = out.lines, Y18 = p.b + 18 * YR;
+    const here0 = p.nat || !p.arr ? p.b : Math.max(p.b, p.arr), yrs = (a, b) => Math.max(0, (b - a) / YR);
+    // Work: one line a place, the biggest first.
+    const work = {}, spell = (pl, y, startDay, ev) => {
+      if (!(y > 0)) return; const l = T.L[pl], w = work[pl] || (work[pl] = { pl: pl, n: 0, kept: 0, first: startDay, l: l });
+      w.n += y * YR * DPW * Z.SHIFT(l); w.kept += ev ? 1 : 0; w.first = Math.min(w.first, startDay);
+    };
+    kept.retired.forEach((e) => { if (e.d <= end && e.x && e.x.yrs > 0 && e.p >= 0) spell(e.p, e.x.yrs, e.d - e.x.yrs * YR, e); });
+    if (p.last && p.last.pl >= 0 && p.last.yrs > 0 && !kept.retired.some((e) => e.p === p.last.pl && e.x && e.x.yrs === p.last.yrs)) spell(p.last.pl, p.last.yrs, end - p.last.yrs * YR, null);
+    if (p.job && p.job.pl >= 0 && p.job.since < end && p.job.role !== 'student') spell(p.job.pl, yrs(p.job.since, end), p.job.since, null);
+    const ws = Object.keys(work).map((k) => work[k]).sort((a, b) => b.n - a.n || a.pl - b.pl);
+    ws.slice(0, 2).forEach((w) => lines.push({ k: 'work', n: Math.round(w.n), kept: w.kept, al: w.first - Y18 > 4 * YR, pl: w.pl, what: w.l && w.l.k === 'mill' ? 'the mill' : ST.plName(w.l, end) }));
+    // Coffee at the counter: the usuals at the diner or cafe, two cups a visit, and the coffee crowd's weekday mornings.
+    let cups = 0, cupPl = -1, cupKept = 0;
+    (p.rt || []).forEach((r) => { const l = T.L[r[0]]; if (l && (l.k === 'diner' || l.k === 'cafe') && r[3] < end) { cups += yrs(r[3], end) * 52.18 * bits(r[1]) * 2; cupPl = r[0]; } });
+    (T.G || []).forEach((g) => { if (g.k === 'coffee' && !g.gone && g.m.indexOf(p.id) >= 0 && g.since < end) { cups += yrs(Math.max(g.since, here0), end) * 52.18 * 5 * 2; if (cupPl < 0 && ST.X.gplace) cupPl = ST.X.gplace(g); } });
+    kept.usual.forEach((e) => { const l = T.L[e.p]; if (l && (l.k === 'diner' || l.k === 'cafe') && e.d <= end) cupKept++; });
+    if (cups >= 1) { const l = cupPl >= 0 ? T.L[cupPl] : null; lines.push({ k: 'coffee', n: Math.max(cupKept, Math.round(cups)), kept: cupKept, al: true, pl: cupPl, what: l ? ST.plName(l, end) : 'the counter' }); }
+    // Sundays in church: the faithful go every Sunday (as ST.whereIs sends them), from the age of five or the year they came.
+    const ch = T.L.find((l) => l.k === 'church');
+    if (p.t[ST.D.TR.faith] > 52) { const from = Math.max(here0, p.b + 5 * YR), n = Math.round(yrs(from, end) * 52.18); if (n > 0) lines.push({ k: 'church', n: n, kept: 0, al: false, pl: ch ? ch.i : -1, what: 'church' }); }
+    // Miles to work out of town: there and back each working day since the commute began.
+    if (p.st === 'commute' && p.com && p.com.since < end) { const mi = Z.MILES[p.com.town] || 20, n = Math.round(yrs(p.com.since, end) * YR * DPW * mi * 2); if (n > 0) lines.push({ k: 'commute', n: n, kept: 0, al: false, pl: -1, what: p.com.town }); }
+    // The other usuals: nights at the bar, Sundays at a grave, evening walks with the dog.
+    (p.rt || []).forEach((r) => {
+      const l = T.L[r[0]]; if (!l || r[3] >= end) return; const n = Math.round(yrs(r[3], end) * 52.18 * bits(r[1])), k = r[5] === 'grave' ? 'grave' : r[5] === 'dog' ? 'dog' : l.k === 'bar' ? 'bar' : null;
+      if (k && n > 0) lines.push({ k: k, n: Math.max(n, kept.usual.filter((e) => e.p === r[0] && e.d <= end).length), kept: kept.usual.filter((e) => e.p === r[0] && e.d <= end).length, al: true, pl: r[0], what: ST.plName(l, end) });
+    });
+    const fun = kept.funeral.filter((e) => e.d <= end).length;
+    if (fun) lines.push({ k: 'funerals', n: fun, kept: fun, al: true, pl: -1, what: '' });
+    // School: about 180 days a year from six to eighteen, the years they lived here.
+    const sFrom = Math.max(here0, p.b + 6 * YR), sTo = Math.min(end, p.b + 18 * YR), sch = T.L.find((l) => l.k === 'school');
+    if (sTo > sFrom) { const n = Math.round(yrs(sFrom, sTo) * 180); if (n > 0) lines.push({ k: 'school', n: n, kept: 0, al: false, pl: sch ? sch.i : -1, what: 'school' }); }
+    // Every life has these: days in town, birthdays here, hours asleep.
+    const days = Math.max(0, Math.floor(end - here0));
+    lines.push({ k: 'days', n: days, kept: 0, al: false, pl: -1, what: T.name || 'town', base: 1 });
+    const bd = Math.max(0, Math.floor((end - p.b) / YR) - Math.floor((here0 - p.b) / YR));
+    if (bd > 0) lines.push({ k: 'birthdays', n: bd, kept: 0, al: false, pl: -1, what: '', base: 1 });
+    const kid = Math.min(days, Math.max(0, Y18 - here0)), sleep = Math.round(kid * 10 + (days - kid) * 7.5);
+    if (sleep > 0) lines.push({ k: 'sleep', n: sleep, kept: 0, al: false, pl: -1, what: '', base: 1 });
+    return out;
+  };
+  // Each count is at least the number of kept events it stands on, a whole number, not after the day, and asking twice
+  // gives the same.
+  Z.CHECK.counts = (T, out) => {
+    if (!out || !out.lines) return 'no counts';
+    for (let i = 0; i < out.lines.length; i++) {
+      const x = out.lines[i];
+      if (!(x.n >= 0) || x.n !== Math.round(x.n)) return x.k + ' is not a whole number: ' + x.n;
+      if (x.n < (x.kept || 0)) return x.k + ' counts ' + x.n + ', fewer than its ' + x.kept + ' kept events';
+    }
+    const p = T.P[out.id];
+    if (p) {
+      const fun = T.E.filter((e) => e.k === 'funeral' && e.d <= (p.d ? Math.min(out.day, p.d) : out.day) && e.w.indexOf(p.id) > 0).length, f = out.lines.find((x) => x.k === 'funerals');
+      if (fun && (!f || f.n < fun)) return 'funerals attended ' + (f ? f.n : 0) + ', the town keeps ' + fun;
+      ckIdx = null; if (JSON.stringify(Z.counts(T, p, out.day)) !== JSON.stringify(out)) return 'asked twice, the counts differ';
+    }
+    return null;
+  };
+  Z.LIST.push(['counts', (T, s, day) => ((s.kind || 'p') === 'p' && T.P[s.id] ? Z.counts(T, T.P[s.id], day) : { lines: [] })]);
+
   // ---------- kept close-ups (D112) ----------
   // ST.ZK.d = { [townKey]: { u: last use, items: [[zkey, day, line, ...numbers]] } }; items in the order they were last
   // read (the least recently read first, dropped first at the cap). At most 200 items a town and four towns (the least

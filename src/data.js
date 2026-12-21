@@ -81,6 +81,43 @@
     ['Main and Church', 'main', {}], ['the gravel pit road', 'pit', { night: 1.5, teen: 2 }], ['Mill Rd by the mill gate', 'mill', { shift: 3 }]];
   // Things that only exist from a certain year (I36): job titles [from, the word before], places people commute to.
   D.ROLEFROM = { barista: [1995, 'counter help'] };
+  // Little things (S1.5-D, D12): the lists ST.lt (sim13.js) picks from, each by a hash of the town's seed, the person and
+  // the day of the last reason for that fact (a heart condition turns the coffee to decaf and the eggs to egg whites;
+  // arthritis or a hurt hand makes the handwriting shaky). Words as the screens show them.
+  D.LT = {
+    coffee: ['black', 'black, no sugar', 'with cream', 'cream and two sugars', 'with milk', 'with a little sugar', 'black, and strong', 'with plenty of cream', 'weak, with milk', 'iced, even in winter'],
+    decaf: ['decaf now, black', 'decaf now, with cream', 'decaf now, with milk'],
+    young: ['hot chocolate', 'chocolate milk', 'root beer', 'orange soda', 'lemonade', 'milk'],
+    eggs: ['scrambled', 'over easy', 'sunny side up', 'hard-boiled', 'poached', 'fried hard', 'over medium', 'does not eat eggs'],
+    hand: ['neat as a pin', 'a scrawl nobody else can read', 'big and loopy', 'small and careful', 'all capitals', 'slanted hard to the right', 'round and tidy', 'quick and joined up'],
+    shaky: ['shaky now', 'shaky now, but still neat', 'harder to read than it used to be'],
+    pet: ['dog', 'dog', 'cat', 'cat', 'both', 'neither'],
+    color: ['red', 'blue', 'green', 'yellow', 'purple', 'orange', 'pink', 'black'],
+    cereal: ['corn flakes', 'oatmeal', 'puffed rice', 'the sugary kind', 'whatever has a prize in the box', 'toast instead'],
+    dream: ['a firefighter', 'a teacher', 'a doctor', 'a vet', 'a cowboy', 'an astronaut', 'a nurse', 'a baseball player', 'a truck driver', 'the mayor', 'a farmer', 'a singer', 'a police officer', 'a pilot'],
+    toy: ['a stuffed rabbit', 'the bath', 'being carried', 'a wooden spoon', 'the dog', 'a blanket that goes everywhere']
+  };
+  // Songs by the year they were on the radio, for the song from the year someone turned 16 (ST.lt 'song'). After the last
+  // year there is no song for them (nothing is made up for years still to come).
+  D.SONGS = [[1902, 'Bill Bailey'], [1903, 'In the Good Old Summertime'], [1908, 'Take Me Out to the Ball Game'], [1908, 'Shine On, Harvest Moon'], [1909, 'By the Light of the Silvery Moon'],
+    [1910, 'Let Me Call You Sweetheart'], [1910, 'Down by the Old Mill Stream'], [1911, 'Alexander\'s Ragtime Band'], [1914, 'It\'s a Long Way to Tipperary'], [1915, 'Pack Up Your Troubles'],
+    [1917, 'Over There'], [1918, 'Till We Meet Again'], [1919, 'Swanee'], [1921, 'Ain\'t We Got Fun'], [1921, 'April Showers'], [1922, 'Toot, Toot, Tootsie'],
+    [1923, 'Yes! We Have No Bananas'], [1926, 'Bye Bye Blackbird'], [1927, 'Ain\'t She Sweet'], [1927, 'Ol\' Man River'], [1928, 'Makin\' Whoopee'], [1929, 'Singin\' in the Rain'],
+    [1930, 'Georgia on My Mind'], [1931, 'Minnie the Moocher'], [1932, 'Brother, Can You Spare a Dime?'], [1933, 'Stormy Weather'], [1935, 'Cheek to Cheek'], [1936, 'Pennies from Heaven'],
+    [1937, 'Sing, Sing, Sing'], [1939, 'In the Mood'], [1939, 'Over the Rainbow'], [1941, 'Chattanooga Choo Choo'], [1941, 'Boogie Woogie Bugle Boy'], [1942, 'White Christmas'],
+    [1942, 'Don\'t Sit Under the Apple Tree'], [1944, 'Swinging on a Star'], [1945, 'Sentimental Journey'], [1945, 'Let It Snow'], [1948, 'Buttons and Bows'], [1949, 'Rudolph the Red-Nosed Reindeer'],
+    [1950, 'Goodnight, Irene'], [1950, 'Tennessee Waltz'], [1952, 'Jambalaya'], [1953, 'Your Cheatin\' Heart'], [1954, 'Rock Around the Clock'], [1956, 'Heartbreak Hotel'],
+    [1956, 'Blue Suede Shoes'], [1957, 'Peggy Sue'], [1957, 'Great Balls of Fire'], [1958, 'Johnny B. Goode'], [1959, 'Mack the Knife'], [1960, 'The Twist'], [1961, 'Stand by Me'],
+    [1962, 'Crazy'], [1963, 'Be My Baby'], [1964, 'I Want to Hold Your Hand'], [1965, 'My Girl'], [1965, 'Satisfaction'], [1966, 'Good Vibrations'], [1967, 'Respect'], [1968, 'Hey Jude'],
+    [1969, 'Proud Mary'], [1970, 'Bridge over Troubled Water'], [1971, 'American Pie'], [1971, 'Take Me Home, Country Roads'], [1972, 'Superstition'], [1973, 'Piano Man'],
+    [1974, 'Jolene'], [1975, 'Born to Run'], [1975, 'Bohemian Rhapsody'], [1977, 'Hotel California'], [1977, 'Stayin\' Alive'], [1978, 'Dreams'], [1979, 'Sweet Home Alabama'],
+    [1980, 'Another One Bites the Dust'], [1980, '9 to 5'], [1981, 'Jessie\'s Girl'], [1981, 'Don\'t Stop Believin\''], [1983, 'Billie Jean'], [1984, 'Jump'], [1985, 'Take On Me'],
+    [1986, 'Livin\' on a Prayer'], [1987, 'With or Without You'], [1988, 'Sweet Child o\' Mine'], [1989, 'Like a Prayer'], [1990, 'Friends in Low Places'], [1991, 'Smells Like Teen Spirit'],
+    [1992, 'Achy Breaky Heart'], [1992, 'I Will Always Love You'], [1994, 'I Swear'], [1995, 'Wonderwall'], [1996, 'Macarena'], [1997, 'My Heart Will Go On'], [1998, 'Baby One More Time'],
+    [1999, 'Smooth'], [2000, 'Breathe'], [2001, 'Hanging by a Moment'], [2002, 'Complicated'], [2003, 'Hey Ya!'], [2003, 'Crazy in Love'], [2004, 'Mr. Brightside'], [2005, 'Before He Cheats'],
+    [2006, 'Hips Don\'t Lie'], [2007, 'Umbrella'], [2008, 'Viva la Vida'], [2009, 'I Gotta Feeling'], [2010, 'Rolling in the Deep'], [2012, 'Call Me Maybe'], [2013, 'Wagon Wheel'],
+    [2013, 'Happy'], [2014, 'Uptown Funk'], [2015, 'Hello'], [2017, 'Shape of You'], [2017, 'Despacito'], [2018, 'Shallow'], [2019, 'Old Town Road'], [2020, 'Blinding Lights'],
+    [2021, 'drivers license'], [2022, 'As It Was'], [2023, 'Flowers'], [2024, 'Espresso']];
   D.COMMUTE = [['the warehouse', 0], ['the plant', 0], ['the hospital', 0], ['the distribution center', 1995], ['a call center', 1990], ['the county garage', 0], ['the feed mill', 0], ['a body shop', 0]];
   D.ISSUES = {
     stoplight: 'a stoplight at Main and Church', levy: 'the school levy', taxbreak: 'a tax break for the mill', curfew: 'a curfew for teenagers', levee: 'a levee along the creek',

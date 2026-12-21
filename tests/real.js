@@ -729,6 +729,20 @@ if (ST.Z && ST.Z.LIST) {
   console.log('Daybooks: ' + n + ' shops\' money in for ' + Y + ' equals their takings; catching up daily, weekly and once agree.');
 }
 
+// ---- S1.5-D: little things (D12) are pure, and a life in numbers (D17) stands on what the town keeps ----
+// ST.lt never rolls the dice or writes the town and its stamps come from saved fields (no search of the events); on
+// played seed 7 coffee orders vary; every life in numbers passes its check (Z.CHECK.counts is also in step 8).
+{
+  const T = ST.T = playT, src = fs.readFileSync(path.join(__dirname, '../src/sim13.js'), 'utf8'), lt = src.slice(src.indexOf('// ---------- Little things'), src.indexOf('(ST.simLoaded'));
+  if (!lt || /\b(rnd|ri|pick|ch)\(|ST\.(rnd|ri|pick|ch)\b|T\.E\b/.test(lt)) fail('S1.5-D (D12): ST.lt rolls the dice or searches the events');
+  const s0 = T.s, before = ST.pack(), cof = {}, keys = ST.LTKEYS; let n = 0;
+  T.live.forEach((id) => { const p = T.P[id]; keys.forEach((k) => ST.lt(p, k)); if (ST.age(p, T.day) >= 16) cof[ST.lt(p, 'coffee')] = 1; n++; });
+  if (Object.keys(cof).length < 5) fail('S1.5-D (D12): only ' + Object.keys(cof).length + ' coffee orders on played seed 7');
+  let bad = 0; if (ST.Z && ST.Z.counts) T.P.forEach((p) => { if (p.b > T.day) return; const m = ST.Z.CHECK.counts(T, ST.Z.counts(T, p)); if (m && bad++ < 3) fail('S1.5-D (D17): ' + ST.full(p) + ': ' + m); });
+  if (T.s !== s0 || ST.pack() !== before) fail('S1.5-D: little things or a life in numbers changed the town');
+  console.log('Little things: ' + n + ' people asked twice over, ' + Object.keys(cof).length + ' coffee orders; lives in numbers checked for ' + T.P.length + '.');
+}
+
 // ---- S1-0: seeds 3 and 11 after 10 played years, no shop kept open for years in the red (seed 7 is in step 4) ----
 if (!FAST) {
   [3, 11].forEach((s) => {

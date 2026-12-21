@@ -101,6 +101,9 @@ try:
             act('daymap', pin); pg.wait_for_timeout(300)
             if pg.evaluate("ST.APP.V.screen") != 'map': errors.append('the day strip pin did not open the map')
             shot('d1-map-at-hour')
+        # little things and a life in numbers (S1.5-D) on the Story tab
+        act('person', ids['adult']); act('tab', 'life'); pg.evaluate("document.querySelector('.lifenums') && document.querySelector('.lifenums').scrollIntoView()"); shot('d12-story-numbers')
+        if not pg.evaluate("!!document.querySelector('.lifenums') && !!document.querySelector('.little')"): errors.append('the Story tab has no life in numbers or no little things')
         act('hh', ids['hh']); shot('household', True)
         act('go', 'recap'); shot('recap', True)
         act('wheel', 'map'); shot('map'); pg.click('[data-act="place"][data-arg="%s"]' % ids['busy'], force=True) if ids['busy'] is not None else None; shot('map-preview'); act('closesheet'); act('mf', 'trouble'); shot('map-trouble'); act('mz'); shot('map-whole'); act('mz'); act('mf', 'all')

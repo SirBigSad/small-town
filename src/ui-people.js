@@ -262,10 +262,24 @@
       }).join('') + (y > start ? quietLine(y, start) : '') + '</div>';
       if (L.hidden > 0) h += btn('more', null, 'wide', 'Show all ' + L.all);
     } else h += empty('Nothing on record yet.');
+    h += UI.lifeNums(A, p) + UI.littleThings(A, p);
     h += UI.schoolCard(A, p);
     h += UI.footprintCard(A, p);
     h += '<div class="note">' + esc(p.fn) + ' was born ' + ST.dateStr(p.b) + (p.pa[0] >= 0 && P(p.pa[0]) ? ' to ' + UI.linked(UI.LINK.p(p.pa[0])) + (p.pa[1] >= 0 && P(p.pa[1]) ? ' and ' + UI.linked(UI.LINK.p(p.pa[1])) : '') : ', somewhere else') + (p.after != null && P(p.after) ? ', and named for ' + UI.linked(UI.LINK.p(p.after)) : '') + '.' + (ST.nameLine(p) ? ' ' + esc(ST.nameLine(p)) + '.' : '') + '</div>';
     return h;
+  };
+
+  // A life in numbers (S1.5-D, D17): three to five big numbers worked out from what the town keeps; a place to tap.
+  UI.lifeNums = (A, p) => {
+    if (p.aw && !p.d) return '';
+    const ls = W.lifeNums(p); if (!ls.length) return '';
+    const gold = (t) => esc(t).replace(/\d[\d,]*/, (n) => '<b class="gold num">' + n + '</b>');
+    return LOOK.label('A life in numbers') + '<div class="card lifenums">' + ls.map((x) => (x.pl >= 0 ? btn('place', x.pl, 'kv lnum', '<span>' + gold(x.t) + '</span>') : '<div class="kv lnum"><span>' + gold(x.t) + '</span></div>')).join('') + '</div>';
+  };
+  // Little things (S1.5-D, D12): coffee, eggs, a middle name, the song from when they were sixteen. Never empty.
+  UI.littleThings = (A, p) => {
+    const ls = W.little(p); if (!ls.length) return '';
+    return LOOK.label('Little things') + '<div class="card little">' + ls.map((x) => '<div class="kv"><span>' + esc(x.l) + '</span><b>' + esc(x.t) + '</b></div>').join('') + '</div>';
   };
 
   // Bad blood (E23, E24): grudges in plain words with names you can tap, who holds one against them, and feuds.

@@ -1,5 +1,5 @@
 // Small Town: the deep layer's sim side (PLAN-REAL S1.5). S1.5-B: daybooks that fold into years (D111, X.dbAdd) and
-// catching up only when touched (D110, X.catchUp). Later in the stage: the pure little things (D12, ST.lt).
+// catching up only when touched (D110, X.catchUp). S1.5-D: the pure little things (D12, ST.lt).
 // The simulation reads this. Any change here changes towns: raise ST.SIM.
 (function (ST) {
   'use strict';
@@ -173,6 +173,64 @@
     return o;
   };
   X.catchUpCopy = (o, day, step, period, env) => X.catchUp(JSON.parse(JSON.stringify(o)), day, step, period, env);
+
+
+  // ---------- Little things (S1.5-D, D12) ----------
+  // The simulation reads this (later stages: voices, dogs that bond faster with dog people, the usual at the counter).
+  // Any change here changes towns from then on: raise ST.SIM.
+  // ST.lt(p, key): one small fact about a person, the same every time it is asked, pure (never rolls the dice, never
+  // writes the town). Each is ST.hashK(seed, person, key, stamp), where stamp is the day of the last reason life gave
+  // for that fact, always from a saved field (never a search of the events, which are pruned): a heart condition
+  // (p.hc [kind, day, ...]) turns the coffee to decaf and the eggs to egg whites; arthritis or a hurt hand makes the
+  // handwriting shaky; growing up changes what a child wants to be. Keys:
+  //   coffee  how they take it (under 16: what they drink instead)   eggs   how they take their eggs
+  //   middle  their middle name (often a parent's or grandparent's)  hand   their handwriting
+  //   song    the song from the year they turned 16 (null before 16, or past the last year D.SONGS knows)
+  //   pet     'dog', 'cat', 'both' or 'neither' (never 'neither' while they walk the dog every evening, p.rt)
+//   early   'early' (an early riser) or 'late'
+  //   color, cereal, dream (what they want to be), toy (a baby's favourite): for children
+  // The truck is not hashed: from S6-B its line reads the household's own truck (simulation state).
+  const LTK = ['coffee', 'eggs', 'middle', 'hand', 'song', 'pet', 'early', 'color', 'cereal', 'dream', 'toy'];
+  ST.LTKEYS = LTK;
+  const condDay = (p, ks) => { const hc = p.hc; if (hc) for (let i = 0; i < hc.length; i++) if (ks.indexOf(hc[i][0]) >= 0) return hc[i][1] || 1; return 0; };
+  const ltH = (p, key, stamp) => ST.hashK(ST.T ? ST.T.seed : 0, p.id, key, stamp);
+  const from = (a, r) => a[Math.min(a.length - 1, Math.floor(r * a.length))];
+  const ageAt = (p) => { const T = ST.T, end = p.d || (T ? T.day : p.b); return Math.floor((end - p.b) / 365.25); };
+  ST.lt = (p, key) => {
+    if (!p || LTK.indexOf(key) < 0) return null;
+    const L = D.LT, a = ageAt(p);
+    switch (key) {
+      case 'coffee': { if (a < 16) return from(L.young, ltH(p, 'young', 0)); const s = condDay(p, ['heart']); return s ? from(L.decaf, ltH(p, key, s)) : from(L.coffee, ltH(p, key, 0)); }
+      case 'eggs': return condDay(p, ['heart']) ? 'egg whites' : from(L.eggs, ltH(p, key, 0));
+      case 'hand': { const s = condDay(p, ['arth', 'hand']); return s ? from(L.shaky, ltH(p, key, s)) : from(L.hand, ltH(p, key, 0)); }
+      case 'pet': { const v = from(L.pet, ltH(p, key, 0)); return v === 'neither' && X.rtHas && X.rtHas(p, 'dog') ? 'dog' : v; } // walks the dog every evening
+      case 'early': return ltH(p, key, 0) < 0.5 ? 'early' : 'late';
+      case 'color': return from(L.color, ltH(p, key, 0));
+      case 'cereal': return from(L.cereal, ltH(p, key, 0));
+      case 'toy': return from(L.toy, ltH(p, key, 0));
+      case 'dream': {
+        // Growing up is the reason it changes: one answer for each three years of childhood; now and then a parent's job.
+        const band = Math.floor(a / 3), r = ltH(p, key, band), T = ST.T, par = T ? p.pa.map((id) => (id >= 0 ? T.P[id] : null)).filter((q) => q && q.job && !q.d) : [];
+        if (par.length && r < 0.3) { const q = par[Math.floor(ltH(p, 'dreampa', band) * par.length)]; const role = q.job.role === 'owner' ? 'shop owner' : q.job.role; return (/^[aeiou]/.test(role) ? 'an ' : 'a ') + role + ', like ' + (q.sex === 'f' ? 'Mom' : 'Dad'); }
+        return from(L.dream, r);
+      }
+      case 'middle': {
+        const T = ST.T, r = ltH(p, key, 0), kin = [];
+        if (T) p.pa.forEach((id) => { const q = id >= 0 ? T.P[id] : null; if (!q) return; kin.push(q); q.pa.forEach((g) => { const o = g >= 0 ? T.P[g] : null; if (o) kin.push(o); }); });
+        const same = kin.filter((q) => q.sex === p.sex && q.fn !== p.fn);
+        if (same.length && r < 0.4) return same[Math.floor(ltH(p, 'midkin', 0) * same.length)].fn;
+        const list = (p.sex === 'm' ? D.M : D.F)[ST.era(p.b)].filter((n) => n !== p.fn);
+        return from(list, ltH(p, 'midera', 0));
+      }
+      case 'song': {
+        if (a < 16) return null;
+        const y = ST.year(p.b) + 16, S = D.SONGS, near = S.filter((x) => x[0] >= y - 2 && x[0] <= y);
+        const got = near.length ? near : y <= S[S.length - 1][0] + 1 && y >= S[0][0] ? S.filter((x) => Math.abs(x[0] - y) <= 3) : [];
+        return got.length ? from(got, ltH(p, key, 0))[1] : null;
+      }
+    }
+    return null;
+  };
 
   (ST.simLoaded = ST.simLoaded || {}).sim13 = 1;
 })(typeof window !== 'undefined' ? (window.ST = window.ST || {}) : (global.ST = global.ST || {}));

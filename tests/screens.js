@@ -1428,6 +1428,9 @@ ST.GUIDE.forEach((c, i) => draw('guide ' + c[0], () => UI.guide(A), () => { V.ar
         const ppl = T1.live.filter((id) => T1.day - T1.P[id].b > 30 * 365.25).slice(0, 50); let worst = 0;
         ppl.forEach((id) => { const seen = {}; for (let d = T1.day - 29; d <= T1.day; d++) { const x = Z.day(T1, T1.P[id], d), t = x.blocks.map((b) => b.from + b.act + b.mood).join('|'); seen[t] = (seen[t] || 0) + 1; } worst = Math.max(worst, ...Object.values(seen)); });
         if (worst > 3) bad(name + ': someone\'s day strip reads the same on ' + worst + ' of 30 days (at most 3)');
+        // S1.5-D (D12): little things vary on a seed like the app's: coffee orders are not all the same.
+        const cof = {}; T1.live.forEach((id) => { const q = T1.P[id]; if (ST.age(q, T1.day) >= 16) cof[ST.lt(q, 'coffee')] = 1; });
+        if (Object.keys(cof).length < 4) bad(name + ': only ' + Object.keys(cof).length + ' different coffee orders in town');
       }
     } catch (e) { bad(name + ' threw: ' + e.message + ' ' + ((e.stack || '').split('\n')[1] || '').trim()); }
     finally { Object.keys(dice).forEach((k) => { ST[k] = dice[k]; }); }
@@ -1483,6 +1486,36 @@ ST.GUIDE.forEach((c, i) => draw('guide ' + c[0], () => UI.guide(A), () => { V.ar
     ZK.d = {}; ZK.key = null; Z.clear();
   }
   console.log('S1.5-C: ' + n + ' hours of ' + people.length + ' people: the strip and the Map agree; ' + errN + ' errands in four weeks (' + Object.keys(kinds).join(', ') + ').');
+}
+// S1.5-D: little things (D12) and a life in numbers (D17). Everyone over 12 has at least 4 little things; a heart
+// condition turns the coffee to decaf and the eggs to egg whites and changes nothing else; a retired mill worker with 30
+// years or more shows over 50,000 hours at the mill; every count passes its check; the Story tab shows both cards.
+{
+  const bad = (w) => { fails++; console.log('FAIL S1.5-D: ' + w); }, W = ST.W, Z = ST.Z;
+  let few = 0;
+  T.live.map(P).forEach((p) => { if (ST.age(p, T.day) > 12 && W.little(p).length < 4) { if (few++ < 3) bad(ST.full(p) + ' has only ' + W.little(p).length + ' little things'); } });
+  T.live.map(P).filter((p) => ST.age(p, T.day) <= 12).forEach((p) => { if (!W.little(p).length) bad(ST.full(p) + ', a child, has no little things'); });
+  const q = T.live.map(P).find((p) => ST.age(p, T.day) >= 40 && !ST.X.hasCond(p, 'heart') && !/decaf/.test(ST.lt(p, 'coffee')));
+  if (!q) bad('nobody to give a heart condition');
+  else {
+    const before = ST.pack(), lt0 = ST.LTKEYS.map((k) => ST.lt(q, k));
+    q.hc.push(['heart', T.day - 30]);
+    let lt1; try { lt1 = ST.LTKEYS.map((k) => ST.lt(q, k)); } finally { q.hc.pop(); }
+    if (!/decaf/.test(lt1[ST.LTKEYS.indexOf('coffee')])) bad(ST.full(q) + ' has a heart condition but takes the coffee ' + lt1[0]);
+    if (lt1[ST.LTKEYS.indexOf('eggs')] !== 'egg whites') bad(ST.full(q) + ' has a heart condition but eats eggs ' + lt1[1]);
+    const other = ST.LTKEYS.filter((k, i) => k !== 'coffee' && k !== 'eggs' && lt0[i] !== lt1[i]);
+    if (other.length) bad('a heart condition changed ' + other.join(', '));
+    if (ST.pack() !== before) bad('asking little things changed the town');
+  }
+  const mill = T.E.filter((e) => e.k === 'retired' && e.p === T.millId && e.x && e.x.yrs >= 30 && P(e.w[0]));
+  if (!mill.length) bad('no retired mill worker with 30 years to test');
+  mill.forEach((e) => { const p = P(e.w[0]), w = Z.counts(T, p).lines.find((x) => x.k === 'work' && x.pl === T.millId); if (!w || w.n <= 50000) bad(ST.full(p) + ', ' + e.x.yrs + ' years at the mill, shows ' + (w ? w.n : 'no') + ' hours there'); else if (!W.lifeNums(p).some((x) => /hours at the mill/.test(x.t))) bad(ST.full(p) + '\'s life in numbers does not say hours at the mill'); });
+  let n = 0; T.P.forEach((p) => { if (p.b > T.day) return; const o = Z.counts(T, p), m = Z.CHECK.counts(T, o); n++; if (m) bad(ST.full(p) + ': ' + m); const k = W.lifeNums(p); if (!p.aw && (k.length < 1 || k.length > 5)) bad(ST.full(p) + ' has ' + k.length + ' numbers'); });
+  const adult = T.live.map(P).find((p) => ST.age(p, T.day) >= 40 && p.st === 'retired');
+  if (adult) { const H2 = DA.harness(ST, T, { quiet: true }); W.use(H2.A); const html = H2.draw('story', () => UI.person(H2.A), () => { H2.V.arg = adult.id; H2.V.tab = 'life'; }); W.use(A); if (!/Little things/.test(html) || !/A life in numbers/.test(html)) bad('the Story tab of ' + ST.full(adult) + ' has no Little things or no A life in numbers'); }
+  const dead = T.P.filter((p) => p.d && p.dEv && T.ei[p.dEv] && W.obitNums(p)).length;
+  if (!dead) bad('no obituary has its numbers');
+  console.log('S1.5-D: little things for ' + T.live.length + ' people, a heart condition turns the coffee to decaf, ' + mill.length + ' retired mill workers over 50,000 hours, ' + n + ' lives in numbers checked, ' + dead + ' obituaries with numbers.');
 }
 fails += H.fails; drawn += H.drawn;
 console.log(drawn + ' screens drawn.');

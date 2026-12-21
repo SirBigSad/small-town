@@ -286,6 +286,53 @@
   // The time span of a block: "6 am–3 pm", or one hour: "12 pm".
   W.daySpan = (b) => (b.to - b.from === 1 ? ST.clock(b.from) : ST.clock(b.from) + '–' + ST.clock(b.to % 24));
 
+  // ---------- little things (S1.5-D, D12) and a life in numbers (D17) ----------
+  // W.little(p): the Little things card's rows [{ l, t }], from ST.lt (the same every time, changing only when life gives
+  // a reason). Never empty: everyone has a middle name; a child has a favourite colour and what they want to be.
+  const PETW = { dog: 'A dog person', cat: 'A cat person', both: 'Likes cats and dogs both', neither: 'Not really an animal person' };
+  W.little = (p) => {
+    if (!p || !ST.lt) return [];
+    const a = Math.floor(((p.d || ST.T.day) - p.b) / 365.25), lt = (k) => ST.lt(p, k), out = [], add = (l, t) => { if (t) out.push({ l: l, t: cap(t) }); };
+    if (a < 4) { add('Middle name', lt('middle')); add('Favorite thing', lt('toy')); add('Favorite color', lt('color')); return out; }
+    if (a < 13) { add('Favorite color', lt('color')); add('Cereal', lt('cereal')); add('Wants to be', lt('dream')); add('Middle name', lt('middle')); add('Cats or dogs', PETW[lt('pet')]); add('To drink', lt('coffee')); return out; }
+    add(a < 16 ? 'To drink' : 'Coffee', lt('coffee'));
+    add('Eggs', lt('eggs'));
+    add('Middle name', lt('middle'));
+    add('Handwriting', lt('hand'));
+    const s = lt('song'); if (s) add(ST.pro(p, 'His') + ' song at 16', '“' + s + '”');
+    add('Cats or dogs', PETW[lt('pet')]);
+    add('Mornings', lt('early') === 'early' ? 'Up with the sun' : 'Not a morning person');
+    return out;
+  };
+  // A big number in words: exact under 100, then to the nearest ten, then two figures ("something like 64,000"); a count
+  // that can only say "at least" is rounded down, so it stays true.
+  const round2 = (n, down) => { if (n < 100) return n; const f = n < 1000 ? 10 : Math.pow(10, Math.floor(Math.log10(n)) - 1); return (down ? Math.floor(n / f) : Math.round(n / f)) * f; };
+  const NUMSAY = {
+    work: (x, n) => n + ' hours at ' + x.what, coffee: (x, n) => n + ' cups of coffee at ' + x.what, church: (x, n) => n + ' Sundays in church',
+    commute: (x, n) => n + ' miles driving to work in ' + x.what, bar: (x, n) => n + ' nights at ' + x.what, grave: (x, n) => n + ' Sunday visits to the cemetery',
+    dog: (x, n) => n + ' evening walks with the dog', funerals: (x, n) => n + (x.n === 1 ? ' family funeral' : ' family funerals'), school: (x, n) => n + ' days at school',
+    days: (x, n) => n + ' days in ' + x.what, birthdays: (x, n) => n + (x.n === 1 ? ' birthday' : ' birthdays') + ' in town', sleep: (x, n) => n + ' hours asleep'
+  };
+  W.numLine = (x) => {
+    const exact = x.k === 'funerals' || x.k === 'birthdays' || x.k === 'days', n = ST.num(exact ? x.n : round2(x.n, x.al));
+    return cap((x.al && !(x.k === 'funerals') ? 'at least ' : exact ? '' : 'something like ') + NUMSAY[x.k](x, n));
+  };
+  // W.lifeNums(p): 3 to 5 lines for the Story tab's "A life in numbers" [{ t, pl }]: the ones that tell this life first,
+  // then the ones every life has, to make at least three.
+  W.lifeNums = (p, day) => {
+    if (!p || !ST.Z || !ST.Z.counts) return [];
+    const ls = ST.Z.counts(ST.T, p, day).lines, own = ls.filter((x) => !x.base).slice(0, 4), base = ls.filter((x) => x.base);
+    const out = own.slice(); base.forEach((x) => { if (out.length < 3 || (x.k === 'days' && out.length < 5)) out.push(x); });
+    return out.map((x) => ({ t: W.numLine(x), pl: x.pl, k: x.k }));
+  };
+  // The two biggest for an obituary: "In numbers: something like 64,000 hours at the mill and 9,000 cups of coffee at the diner."
+  W.obitNums = (p) => {
+    const ls = ST.Z && ST.Z.counts && p && p.d ? ST.Z.counts(ST.T, p, p.d).lines.filter((x) => !x.base && x.k !== 'funerals').slice(0, 2) : [];
+    if (!ls.length) return '';
+    const parts = ls.map((x) => W.numLine(x).replace(/^./, (c) => c.toLowerCase()));
+    return 'In numbers: ' + parts.join(' and ') + '.';
+  };
+
   // ---------- right now (E51) ----------
   W.rightNow = (p, now, snap) => {
     const T = ST.T, w = snap && snap.where[p.id];

@@ -205,7 +205,8 @@
   };
 
   // ---------- the dead: the Ledger's obituary, and who still carries them ----------
-  UI.obitCard = (A, p) => (p && p.d && p.dEv ? '<div class="card"><div class="lbl">From the Ledger</div><div class="digest">' + linked(ST.obit(p, LINK)) + '</div></div>' : '');
+  // The obituary, with the two biggest numbers of the life under it (S1.5-D, D17).
+  UI.obitCard = (A, p) => { if (!(p && p.d && p.dEv)) return ''; const nums = ST.W.obitNums ? ST.W.obitNums(p) : ''; return '<div class="card"><div class="lbl">From the Ledger</div><div class="digest">' + linked(ST.obit(p, LINK)) + '</div>' + (nums ? '<p class="ctext obitnums">' + esc(nums) + '</p>' : '') + '</div>'; };
   UI.carriers = (A, p) => {
     const T = ST.T, out = [];
     T.live.map(P).forEach((o) => {
