@@ -3,10 +3,14 @@
 ['data', 'sim1', 'sim2', 'sim3', 'sim4', 'sim5', 'view', 'view2', 'laws'].forEach((f) => require('../src/' + f + '.js'));
 const ST = global.ST, ARGS = process.argv.slice(2), seed = +(ARGS.filter((a) => a[0] !== '-')[0] || 7);
 const start0 = ST.realDay(2026, 11, 13);
+// The real-life check (S1.2-B, tests/life.js) counts this town's past as it is written; its hooks only count.
+const LIFE = require('./life.js');
+LIFE.begin(seed);
 const t0 = Date.now();
 const T = ST.newTown(seed, start0), start = T.start;
 ST.coarse = true; ST.runTo(start - 1); ST.coarse = false;
 const ms = Date.now() - t0;
+const lifeTab = LIFE.end(T);
 const live = T.live.map(ST.P);
 const kinds = {}; T.E.forEach((e) => { kinds[e.k] = (kinds[e.k] || 0) + 1; });
 console.log('seed', seed, 'ms', ms, 'people ever', T.P.length, 'living here', live.length, 'households', T.H.filter((h) => !h.gone).length, 'events', T.E.length, 'rumors', T.R.length);
@@ -46,6 +50,12 @@ console.log('hobby people', live.filter((p) => p.hb && Object.keys(p.hb).length)
 {
   const pc = (a, b) => (b ? Math.round(a / b * 100) + '%' : '-');
   console.log('Census: ' + (T.cen || []).map((r) => r.none ? r.y + ' none' : r.y + (r.f ? ' (founding)' : '') + (r.part ? ' (rebuilt)' : '') + ' ' + r.n + ' people' + (r.hh != null ? ', ' + r.hh + ' homes, ' + pc(r.kinds.alone, r.hh) + ' alone, ' + pc(r.ms.married, r.ms.married + r.ms.widowed + r.ms.divorced + r.ms.never) + ' married' : '')).join('; '));
+}
+// The real-life check on this one town's past (S1.2-B): how its decades sit against the real numbers (tests/life.js;
+// one town is a small group, so most misses read SOFT). Judged as SIM 6 at least, the stage its rows start in.
+{
+  const sim = Math.max(ST.SIM, 6), J = LIFE.judge(LIFE.rowsFrom(ST.D.REAL), LIFE.aggregate([lifeTab]), { sim: sim }), n = (v) => J.filter((r) => r.verdict === v).length;
+  console.log('Real life (this past, judged as SIM ' + sim + '): ' + n('OK') + ' OK, ' + n('SOFT') + ' SOFT (' + J.filter((r) => r.verdict === 'SOFT' && r.far).length + ' would fail once checked), ' + n('FAIL') + ' FAIL, ' + n('SKIP') + ' SKIP');
 }
 // Money in and out of town last year (S0.7-A): a copy plays one year with the ledger on; the real town is left as it was.
 if (ARGS.indexOf('--ledger') >= 0) {

@@ -16,3 +16,4 @@ night/
 tests/.museum/
 town-2y.json.gz
 tests/.monkey/
+tests/life-runs/

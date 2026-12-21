@@ -148,6 +148,14 @@ console.log('All checks passed.');
   process.stdout.write((r.stdout || '') + (r.stderr || ''));
   if (r.status !== 0) { console.log('FAIL the 200-year run\'s checks (node tests/long.js --self-test)'); process.exitCode = 1; }
 }
+// S1.2-B (Y3, Y12): the real-life check's own verdicts on made-up numbers (tests/life.js --self): a divorce rate half the
+// band fails, one inside is fine, a tiny group is only SOFT, a later stage's row waits, divorce falling in the 1970s fails
+// the direction row, a 60% seam jump fails unless a recession explains it, a first-week burst is caught. In its own node.
+{
+  const r = require('child_process').spawnSync(process.execPath, [require('path').join(__dirname, 'life.js'), '--self'], { encoding: 'utf8' });
+  process.stdout.write((r.stdout || '') + (r.stderr || ''));
+  if (r.status !== 0) { console.log('FAIL the real-life check\'s own test (node tests/life.js --self)'); process.exitCode = 1; }
+}
 // S1.2-A (Y2): the census only counts. Made twice on the same day it is the same row, and the counting changes nothing in
 // the town; a town reopened from its save (the light one the app writes, and the full one) keeps T.cen to the byte; each
 // old save opens with its counts rebuilt from the dates (part rows), and making the step again changes nothing.

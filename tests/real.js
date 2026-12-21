@@ -375,6 +375,24 @@ if (prev && !FAST) {
   console.log('Yardstick: ' + out.realRows + ' rows over ' + Object.keys(last).length + ' measures, ' + out.realUnchecked + ' not yet checked against their source; census rows seen made in play and history: ' + cenSeen + '.');
 }
 
+// ---- 3a2. The real-life check (S1.2-B, Y3 and Y12; tests/life.js) ----
+// life.js knows how to measure every yardstick row (an unknown name stops it), every measure this stage judges has rows
+// for each decade from the 1960s, divorce has its rise-then-fall rows and the falling rows (people per home, married,
+// farms) their direction, and counting a town changes nothing in it (life.js --same: the same save to the byte).
+{
+  const LIFE = require('./life.js'), D = ST.D;
+  let rows = [];
+  try { rows = LIFE.rowsFrom(D.REAL || []); } catch (e) { fail('S1.2-B: ' + e.message); }
+  ['birth', 'tfr', 'death', 'wed', 'div', 'afm-m', 'afm-f', 'pph', 'alone', 'single', 'three', 'ms-married', 'ms-widowed', 'ms-divorced', 'ms-never', 'wwork', 'church', 'drink', 'burg', 'in', 'out', 'sav', 'red'].forEach((m) => {
+    const decs = (D.REAL || []).filter((r) => r.m === m).map((r) => r.dec);
+    [1960, 1970, 1980, 1990, 2000, 2010, 2020].forEach((d) => { if (decs.indexOf(d) < 0) fail('S1.2-B: the yardstick has no ' + d + 's row for ' + m + ' (the real-life check judges it)'); });
+  });
+  ['div-rise', 'div-fall', 'pph-dir', 'ms-married-dir', 'farms-dir'].forEach((id) => { if (!rows.some((r) => r.id === id)) fail('S1.2-B: the real-life check has no direction row ' + id); });
+  const r = require('child_process').spawnSync(process.execPath, [path.join(__dirname, 'life.js'), '--same'], { encoding: 'utf8' });
+  if (r.status !== 0) fail('S1.2-B: ' + ((r.stdout || '') + (r.stderr || '')).trim().split('\n').pop());
+  console.log('Real-life check: ' + rows.length + ' rows (' + rows.filter((x) => x.how === 'direction').length + ' directions), ' + (r.status === 0 ? 'counting changes nothing.' : 'counting changed the town.'));
+}
+
 // ---- 3b. The laws of the town (S0.6, src/laws.js) ----
 // Every law up to this version holds on the 3 founded towns and on seed 7 after 10 years of play; judging a town takes at
 // most 300 ms (CPU, after its past is written; the median of the 4 towns).

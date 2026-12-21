@@ -84,7 +84,16 @@
   // towns a year or two lower from the 1990s. Judged once S7-D models who dies, at what age, of what (Y4).
   M('e0', 'years', 'NCHS', 'United States life tables', { from: 13, adjSrc: 'NCHS: nonmetro life expectancy below metro from the 1990s' }, [[67.5, 72], [68.5, 73], [71.5, 76], [73, 77, 0.99], [74, 78.5, 0.985], [75.5, 80, 0.98], [74, 79, 0.98]]);
 
+  // Money (S1.2-B, the levels S0.7-A left for the real-life check). No published series maps cleanly onto a home's savings
+  // in the town, so both are wide and unchecked. sav: the middle home's savings in 1990 dollars (the town counts in 1990
+  // dollars), banded at a few weeks to several months of the Census median household income (about $29,900 in 1990 dollars
+  // through these decades). red: homes in the red, against the official poverty rate (1966 14.7%, 1973 11.1%, 1983 15.2%,
+  // 1993 15.1%, 2000 11.3%, 2010 15.1%, 2022 11.5%), the nearest published match.
+  const P60 = 'Current Population Reports P60: Income and Poverty in the United States';
+  M('sav', '1990 dollars (the middle home)', 'Census P60', P60 + ' (median household income; savings banded as weeks to months of it)', { note: 'no clean source: wide band' }, [[800, 25000], [800, 25000], [800, 25000], [800, 25000], [800, 25000], [800, 25000], [800, 25000]]);
+  M('red', 'share of homes', 'Census P60', P60 + ' (official poverty rate, the nearest match for homes in the red)', { note: 'nearest match only' }, [[0.09, 0.24], [0.07, 0.18], [0.08, 0.21], [0.08, 0.21], [0.07, 0.18], [0.08, 0.21], [0.06, 0.18]]);
+
   D.REAL = rows;
   // Every measure name a row may use. tests/life.js refuses a row with any other name, so a typo fails at once.
-  D.REALM = ['birth', 'tfr', 'death', 'wed', 'div', 'afm-m', 'afm-f', 'pph', 'alone', 'single', 'three', 'ms-married', 'ms-widowed', 'ms-divorced', 'ms-never', 'wwork', 'church', 'drink', 'smoke', 'farms', 'burg', 'in', 'out', 'e0'];
+  D.REALM = ['birth', 'tfr', 'death', 'wed', 'div', 'afm-m', 'afm-f', 'pph', 'alone', 'single', 'three', 'ms-married', 'ms-widowed', 'ms-divorced', 'ms-never', 'wwork', 'church', 'drink', 'smoke', 'farms', 'burg', 'in', 'out', 'e0', 'sav', 'red'];
 })(typeof window !== 'undefined' ? (window.ST = window.ST || {}) : (global.ST = global.ST || {}));

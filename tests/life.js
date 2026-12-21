@@ -1,0 +1,538 @@
+// The real-life check (S1.2-B, Y3) and the seam check (Y12). Towns are held up to real small-town numbers from the 1960s
+// to today (src/yard.js, ST.D.REAL): births, deaths, weddings, divorces, homes, marriages, work, church, moves, money.
+//   node tests/life.js              the full run: 40 towns (seeds 1-40), each founded with its past and played 10 years
+//   node tests/life.js --quick      seeds 3, 7 and 11 (about a minute; a warning in CI)
+//   node tests/life.js --seam       only the seam check (the last 10 years of the past against the first 10 played)
+//   node tests/life.js --prev [f]   also print every number that moved more than 10% since tests/life-last.json (or f)
+//   node tests/life.js --write      rewrite tests/life-last.json (each SIM stage, on purpose, with many.js --update)
+//   node tests/life.js --self       its own self-test (made-up numbers; under a second; run by check.js)
+//   --sim n       judge as if ST.SIM were n (rows wait for their stage's SIM: a row from 6 is SKIP while ST.SIM is 5)
+//   --seeds 1,2   --years n   --jobs n (towns are played in that many node processes; default: the machine's cores, at most 8)
+//   --all         print every row, not only the ones outside their band
+// Verdicts (PLAN 1.8, Y round): OK inside the band; SOFT outside it but within chance (p = 0.01: Poisson for counts,
+// binomial for shares, a sign test for medians), or by less than a quarter of the band's width, or the figure is unchecked
+// (chk: 0 in yard.js), or the group is small; FAIL otherwise; SKIP while the row's stage (from) is above ST.SIM; KNOWN when
+// a later stage is meant to fix it (known: 'S7'), until that stage's What's new id is in src/news.js. Exit 1 on any FAIL.
+// Everything is pooled over the towns. Births, deaths, weddings and divorces come from the town's own yearly numbers
+// (T.stats, kept for every year); moves from everyone's dates (arr, aw); homes and marriages from the census (T.cen); the
+// rest is counted as each event is made, by this file's own hooks, which only count and never write (the past keeps fewer
+// small events on purpose, ST.coarse, so kept events would read the past too low). Nothing here rolls the town's dice.
+// A run writes tests/life-runs/<date>.json (gitignored).
+const fs = require('fs'), path = require('path');
+const SRC = path.join(__dirname, '../src');
+const ARGS = process.argv.slice(2), has = (a) => ARGS.indexOf(a) >= 0, arg = (a, d) => { const i = ARGS.indexOf(a); return i >= 0 && ARGS[i + 1] != null && ARGS[i + 1][0] !== '-' ? ARGS[i + 1] : d; };
+const MAIN = require.main === module;
+if (MAIN || !global.ST || !global.ST.newTown) {
+  const SIMS = ['sim5', 'sim6', 'sim7', 'sim8', 'sim9', 'sim10', 'sim11', 'sim12'].filter((f) => fs.existsSync(path.join(SRC, f + '.js')));
+  ['data', 'yard', 'sim1', 'sim2', 'sim3', 'sim4'].concat(SIMS, ['view', 'view2']).forEach((f) => require('../src/' + f + '.js'));
+}
+const ST = global.ST;
+if (!ST.D.REAL) require('../src/yard.js');
+const D = ST.D;
+
+// ---------- the measures ----------
+// how: rate (per 1,000 people a year), pool (a rate for rare things), tfr (children per woman), median, share, ratio
+// (people per home), dir (direction only). minN: the least people-years (rates), homes or grown-ups (shares) or values
+// (medians) before a row is judged at all. soft: never worse than SOFT (no source maps cleanly). Measures judged only
+// from a later stage (e0, smoke) are named in LATER: their rows carry a from above this stage and are SKIP.
+const MEAS = {
+  birth: { how: 'rate', name: 'births', minN: 2000 },
+  tfr: { how: 'tfr', name: 'children per woman', minN: 2000 },
+  death: { how: 'rate', name: 'deaths', minN: 2000 },
+  wed: { how: 'rate', name: 'weddings', minN: 2000 },
+  div: { how: 'rate', name: 'divorces', minN: 2000 },
+  'afm-m': { how: 'median', name: 'men\'s age at their first wedding', minN: 30 },
+  'afm-f': { how: 'median', name: 'women\'s age at their first wedding', minN: 30 },
+  pph: { how: 'ratio', name: 'people per home', minN: 200 },
+  alone: { how: 'share', name: 'homes with one person', minN: 200 },
+  single: { how: 'share', name: 'homes with one parent and children', minN: 200 },
+  three: { how: 'share', name: 'homes with three generations', minN: 200 },
+  'ms-married': { how: 'share', name: 'grown-ups married', minN: 200 },
+  'ms-widowed': { how: 'share', name: 'grown-ups widowed', minN: 200 },
+  'ms-divorced': { how: 'share', name: 'grown-ups divorced', minN: 200 },
+  'ms-never': { how: 'share', name: 'grown-ups never married', minN: 200 },
+  wwork: { how: 'share', name: 'women 25 to 54 working or looking', minN: 100 },
+  church: { how: 'share', name: 'grown-ups at church on Sundays', minN: 200 },
+  drink: { how: 'share', name: 'grown-ups who drink hard', minN: 200, soft: 1 },
+  smoke: { how: 'share', name: 'grown-ups who smoke', minN: 200 },
+  farms: { how: 'dir', name: 'farms' },
+  burg: { how: 'pool', name: 'burglaries', minN: 0 },
+  in: { how: 'rate', name: 'people moving in', minN: 2000 },
+  out: { how: 'rate', name: 'people moving away', minN: 2000 },
+  e0: { how: 'later', name: 'life expectancy' },
+  sav: { how: 'median', name: 'the middle home\'s savings', minN: 30, soft: 1 },
+  red: { how: 'share', name: 'homes in the red', minN: 200 }
+};
+// Direction rows (beside the yardstick's level rows): the sign of the slope over at least 3 decades of data.
+const DIRS = [
+  { id: 'div-rise', m: 'div', decs: [1960, 1980], sign: 1, words: 'divorce rises from the 1960s to the 1980s' },
+  { id: 'div-fall', m: 'div', decs: [1980, 2020], sign: -1, words: 'divorce falls after the 1980s' }
+];
+// A later stage's What's new id, so a KNOWN row turns into FAIL once its stage has shipped.
+const STAGEID = (s) => { const m = /^S(\d+)(?:\.(\d+))?$/.exec(s || ''); if (!m) return null; if (m[2]) return { '1.2': 'y4', '1.3': 'y5', '1.5': 'deep0' }[m[1] + '.' + m[2]] || null; return +m[1] <= 11 ? 'real' + m[1] : null; };
+const shipped = (stage) => { const id = STAGEID(stage); if (!id) return false; try { return new RegExp("id: '" + id + "'").test(fs.readFileSync(path.join(SRC, 'news.js'), 'utf8')); } catch (e) { return false; } };
+
+// The table of rows to judge: one per yardstick row, the played 2030s judged against the 2020s band (after: 'hold'),
+// and the direction rows. A yardstick row naming an unknown measure stops the run at once.
+function rowsFrom(REAL) {
+  const out = [], byM = {};
+  REAL.forEach((r) => {
+    if (!MEAS[r.m] || (D.REALM && D.REALM.indexOf(r.m) < 0)) throw new Error('life.js: the yardstick (src/yard.js) has a row for "' + r.m + '", a measure life.js does not know. Fix the name or teach life.js to measure it.');
+    (byM[r.m] = byM[r.m] || []).push(r);
+    const M = MEAS[r.m]; if (M.how === 'dir' || M.how === 'later' && !r.from) return;
+    const row = { id: r.m + '-' + r.dec, m: r.m, dec: r.dec, lo: r.lo, hi: r.hi, chk: r.chk, from: Math.max(6, r.from || 0), how: M.how, minN: M.minN, known: r.known || null, src: r.src, ref: r.ref };
+    out.push(row);
+    if (r.after === 'hold') out.push(Object.assign({}, row, { id: r.m + '-' + (r.dec + 10), dec: r.dec + 10, held: r.dec }));
+  });
+  Object.keys(byM).forEach((m) => {
+    const rs = byM[m], d = rs.find((r) => r.dir); if (!d) return;
+    out.push({ id: m + '-dir', m: m, how: 'direction', decs: [rs[0].dec, rs[rs.length - 1].dec], sign: d.dir, chk: Math.min.apply(null, rs.map((r) => r.chk)), from: Math.max(6, d.from || 0), src: d.src, ref: d.ref, words: MEAS[m].name + (d.dir < 0 ? ' fall' : ' rise') + ' over the decades' });
+  });
+  DIRS.forEach((x) => { const rs = byM[x.m] || []; out.push(Object.assign({ how: 'direction', chk: rs.length ? Math.min.apply(null, rs.map((r) => r.chk)) : 0, from: 6, src: rs[0] && rs[0].src, ref: rs[0] && rs[0].ref }, x)); });
+  return out;
+}
+
+// ---------- chance (p = 0.01) ----------
+const lgamma = (x) => { const g = [76.18009172947146, -86.50532032941677, 24.01409824083091, -1.231739572450155, 0.1208650973866179e-2, -0.5395239384953e-5]; let y = x, t = x + 5.5; t -= (x + 0.5) * Math.log(t); let s = 1.000000000190015; for (let j = 0; j < 6; j++) s += g[j] / ++y; return -t + Math.log(2.5066282746310005 * s / x); };
+// The regularized lower incomplete gamma P(a, x).
+function gammp(a, x) {
+  if (x <= 0) return 0;
+  if (x < a + 1) { let ap = a, sum = 1 / a, del = sum; for (let n = 0; n < 10000; n++) { ap++; del *= x / ap; sum += del; if (Math.abs(del) < Math.abs(sum) * 1e-14) break; } return sum * Math.exp(-x + a * Math.log(x) - lgamma(a)); }
+  let b = x + 1 - a, c = 1 / 1e-300, d = 1 / b, h = d;
+  for (let i = 1; i < 10000; i++) { const an = -i * (i - a); b += 2; d = an * d + b; if (Math.abs(d) < 1e-300) d = 1e-300; c = b + an / c; if (Math.abs(c) < 1e-300) c = 1e-300; d = 1 / d; const del = d * c; h *= del; if (Math.abs(del - 1) < 1e-14) break; }
+  return 1 - Math.exp(-x + a * Math.log(x) - lgamma(a)) * h;
+}
+// Poisson tails: at most k, and at least k, when lam are expected.
+const poisLE = (k, lam) => (lam <= 0 ? 1 : 1 - gammp(Math.floor(k) + 1, lam));
+const poisGE = (k, lam) => (k <= 0 ? 1 : lam <= 0 ? 0 : gammp(Math.ceil(k), lam));
+// The regularized incomplete beta I_x(a, b), for binomial tails.
+function betacf(a, b, x) {
+  let c = 1, d = 1 - (a + b) * x / (a + 1); if (Math.abs(d) < 1e-300) d = 1e-300; d = 1 / d; let h = d;
+  for (let m = 1; m < 10000; m++) {
+    const m2 = 2 * m; let aa = m * (b - m) * x / ((a + m2 - 1) * (a + m2));
+    d = 1 + aa * d; if (Math.abs(d) < 1e-300) d = 1e-300; c = 1 + aa / c; if (Math.abs(c) < 1e-300) c = 1e-300; d = 1 / d; h *= d * c;
+    aa = -(a + m) * (a + b + m) * x / ((a + m2) * (a + m2 + 1));
+    d = 1 + aa * d; if (Math.abs(d) < 1e-300) d = 1e-300; c = 1 + aa / c; if (Math.abs(c) < 1e-300) c = 1e-300; d = 1 / d; const del = d * c; h *= del;
+    if (Math.abs(del - 1) < 1e-14) break;
+  }
+  return h;
+}
+function betai(a, b, x) {
+  if (x <= 0) return 0; if (x >= 1) return 1;
+  const bt = Math.exp(lgamma(a + b) - lgamma(a) - lgamma(b) + a * Math.log(x) + b * Math.log(1 - x));
+  return x < (a + 1) / (a + b + 2) ? bt * betacf(a, b, x) / a : 1 - bt * betacf(b, a, 1 - x) / b;
+}
+// Binomial tails: at least k of n, and at most k of n, at chance p.
+const binGE = (k, n, p) => (k <= 0 ? 1 : k > n ? 0 : betai(k, n - k + 1, p));
+const binLE = (k, n, p) => (k >= n ? 1 : k < 0 ? 0 : 1 - betai(k + 1, n - k, p));
+const P01 = 0.01;
+
+// ---------- counting a town (the test process's own hooks; they read and never write) ----------
+let cur = null, watching = false;
+const BANDS = 7; // mothers' ages 15-19 ... 45-49
+// Kinds counted as they are made, for the seam check and the first week. Each maps to a seam measure.
+const KCOUNT = { fight: 'fights', burglary: 'burglaries', feud: 'feuds', diagnosed: 'illnesses', laidoff: 'jobslost', fired: 'jobslost', argue: 'arguments' };
+function newCount(seed) { return { seed: seed, day0: null, start: null, Y: {}, afm: {}, ever: {}, first: {}, firstWho: {}, mid: {}, rumors: {} }; }
+const yr = (c, y) => c.Y[y] || (c.Y[y] = { py: 0, k: {}, wy: new Array(BANDS).fill(0), bb: new Array(BANDS).fill(0), ww: [0, 0], sv: null, farms: -1 });
+function markEver(T, c) { const L = T.live; for (let i = 0; i < L.length; i++) { const p = T.P[L[i]]; if (p.sp >= 0 || p.wid != null || (p.ex && p.ex.length)) c.ever[p.id] = 1; } }
+function snapshot(T, c, y) {
+  // April 1 every year: homes' savings (in 1990 dollars, the town's own), homes in the red, women 25-54 at work or looking,
+  // and farms still farming. Pure reads.
+  const Y = yr(c, y), seen = {}, sav = [];
+  let wn = 0, wl = 0;
+  for (let i = 0; i < T.live.length; i++) {
+    const p = T.P[T.live[i]], a = (T.day - p.b) / 365.25;
+    if (p.hh >= 0 && !seen[p.hh]) { seen[p.hh] = 1; sav.push(T.H[p.hh].sav || 0); }
+    if (p.sex === 'f' && a >= 25 && a < 55) { wn++; if (p.job || p.st === 'work' || p.st === 'commute' || p.st === 'jobless') wl++; }
+  }
+  sav.sort((a, b) => a - b);
+  const mid = sav.length ? (sav.length % 2 ? sav[(sav.length - 1) / 2] : (sav[sav.length / 2 - 1] + sav[sav.length / 2]) / 2) : 0;
+  Y.sv = [Math.round(mid), sav.filter((v) => v < 0).length, sav.length];
+  Y.ww = [wn, wl];
+  Y.farms = T.L.filter((l) => l.k === 'farm' && l.biz && !l.biz.closed).length;
+}
+function watch() {
+  if (watching) return; watching = true;
+  ST.hook('day', (C) => {
+    const c = cur; if (!c) return;
+    const T = ST.T;
+    if (c.day0 == null) { c.day0 = C.day; markEver(T, c); }
+    yr(c, C.y).py += T.live.length / 365.25;
+    if (C.d === 1) {
+      markEver(T, c);
+      const Y = yr(c, C.y);
+      for (let i = 0; i < T.live.length; i++) { const p = T.P[T.live[i]]; if (p.sex !== 'f') continue; const a = (C.day - p.b) / 365.25; if (a >= 15 && a < 50) Y.wy[Math.floor((a - 15) / 5)] += 1 / 12; }
+      if (C.m === 3) snapshot(T, c, C.y);
+    }
+  });
+  ST.hook('ev', (e) => {
+    const c = cur; if (!c) return;
+    const T = ST.T, C = ST.C, Y = yr(c, C.y), k = e.k;
+    let key = KCOUNT[k] || null;
+    if (k === 'drinking' && e.x && e.x.s === 0) key = 'drinkstart';
+    if (key) Y.k[key] = (Y.k[key] || 0) + 1;
+    if (k === 'birth') { const mo = T.P[e.w[1]]; if (mo) { const a = (C.day - mo.b) / 365.25; if (a >= 15 && a < 50) Y.bb[Math.floor((a - 15) / 5)]++; } }
+    else if (k === 'wedding') {
+      for (let i = 0; i < 2; i++) {
+        const p = T.P[e.w[i]]; if (!p) continue;
+        if (!c.ever[p.id] && !(p.ex && p.ex.length)) { const A = c.afm[C.y] || (c.afm[C.y] = { m: [], f: [] }); A[p.sex === 'f' ? 'f' : 'm'].push(Math.round((C.day - p.b) / 365.25 * 10) / 10); }
+        c.ever[p.id] = 1;
+      }
+    }
+    // The first year of play: kinds by day, for the first-week burst (day 0 is the first played day).
+    if (!ST.coarse && c.start != null) {
+      const dd = e.d - c.start;
+      if (dd >= 0 && dd < 7) { c.first[k] = (c.first[k] || 0) + 1; const w = c.firstWho[k] || (c.firstWho[k] = []); if (w.length < 5 && e.w && e.w.length && T.P[e.w[0]]) w.push(ST.full(T.P[e.w[0]]) + ' (town ' + c.seed + ')'); }
+      else if (dd >= 30 && dd < 365) c.mid[k] = (c.mid[k] || 0) + 1;
+    }
+  });
+  // New stories going round: counted as ST.rumor makes them (the wrapper only counts and hands everything through).
+  const rumor = ST.rumor;
+  ST.rumor = function () { const r = rumor.apply(this, arguments); if (cur) { const Y = yr(cur, ST.C.y); Y.k.rumors = (Y.k.rumors || 0) + 1; } return r; };
+}
+// After the town has played: the yearly numbers the town kept, moves from everyone's dates, the census.
+function finish(T, c) {
+  (T.stats || []).forEach((s) => { const Y = yr(c, s.y); Y.b = s.b; Y.d = s.d; Y.mar = s.mar; Y.div = s.div; });
+  if (T.yr) { const Y = yr(c, ST.C.y); Y.b = T.yr.b; Y.d = T.yr.d; Y.mar = T.yr.mar; Y.div = T.yr.div; }
+  for (let i = 0; i < T.P.length; i++) {
+    const p = T.P[i];
+    if (p.arr && p.arr > c.day0 && p.arr !== p.b) { const Y = yr(c, ST.year(p.arr)); Y.in = (Y.in || 0) + 1; }
+    if (p.aw && p.aw > c.day0) { const Y = yr(c, ST.year(p.aw)); Y.out = (Y.out || 0) + 1; }
+  }
+  return { seed: c.seed, founded: ST.year(c.day0), arrive: ST.year(c.start), Y: c.Y, afm: c.afm, cen: T.cen || [], first: c.first, firstWho: c.firstWho, mid: c.mid };
+}
+// One town: founded with its past (tests/found.js, judged as this version), then played `years` years live.
+function playTown(seed, years) {
+  const F = require('./found.js');
+  watch();
+  cur = newCount(seed);
+  try {
+    const T = F.found(seed, F.START);
+    cur.start = T.day; // the first played day
+    ST.runTo(T.day + Math.round(years * 365.25));
+    return finish(T, cur);
+  } finally { cur = null; }
+}
+
+// ---------- pooling the towns ----------
+const decOf = (y) => Math.floor(y / 10) * 10;
+const median = (a) => { if (!a.length) return NaN; const s = a.slice().sort((x, y) => x - y), n = s.length; return n % 2 ? s[(n - 1) / 2] : (s[n / 2 - 1] + s[n / 2]) / 2; };
+// AGG[m][dec] = { v, k, n, py, vals, towns } : the town's number for the decade and what it rests on.
+function aggregate(tabs) {
+  const A = {}, put = (m, dec) => ((A[m] = A[m] || {})[dec] = A[m][dec] || { k: 0, n: 0, py: 0, vals: [], towns: 0, wy: new Array(BANDS).fill(0), bb: new Array(BANDS).fill(0), years: 0 });
+  const RATE = { birth: 'b', death: 'd', wed: 'mar', div: 'div', in: 'in', out: 'out' };
+  tabs.forEach((t) => {
+    Object.keys(t.Y).forEach((ys) => {
+      const y = +ys, Y = t.Y[y], dec = decOf(y);
+      if (y === t.founded) return; // the founding year is a few days long, and its numbers are the town being set up
+      Object.keys(RATE).forEach((m) => { const a = put(m, dec); a.k += Y[RATE[m]] || 0; a.py += Y.py; });
+      { const a = put('burg', dec); a.k += Y.k.burglaries || 0; a.py += Y.py; }
+      { const a = put('tfr', dec); for (let i = 0; i < BANDS; i++) { a.wy[i] += Y.wy[i]; a.bb[i] += Y.bb[i]; } a.k += Y.bb.reduce((x, v) => x + v, 0); a.py += Y.py; }
+      if (Y.sv) {
+        const s = put('sav', dec); s.vals.push(Y.sv[0]); s.n++;
+        const r = put('red', dec); r.k += Y.sv[1]; r.n += Y.sv[2]; r.years++;
+        const w = put('wwork', dec); w.k += Y.ww[1]; w.n += Y.ww[0]; w.years++;
+        const f = put('farms', dec); f.k += Y.farms; f.n++;
+      }
+      const af = t.afm[y]; if (af) { put('afm-m', dec).vals.push.apply(put('afm-m', dec).vals, af.m); put('afm-f', dec).vals.push.apply(put('afm-f', dec).vals, af.f); }
+    });
+    // The census rows (T.cen): homes, marriages, church and drink. The founding count stands for the 1960s.
+    t.cen.forEach((r) => {
+      if (r.none || r.part || r.hh == null) return;
+      const dec = decOf(r.y), adults = r.ms.married + r.ms.widowed + r.ms.divorced + r.ms.never;
+      const sh = (m, k, n) => { const a = put(m, dec); a.k += k; a.n += n; a.years++; };
+      { const a = put('pph', dec); a.k += r.n; a.n += r.hh; a.years++; }
+      sh('alone', r.kinds.alone, r.hh); sh('single', r.kinds.single, r.hh); sh('three', r.kinds.three, r.hh);
+      ['married', 'widowed', 'divorced', 'never'].forEach((x) => sh('ms-' + x, r.ms[x], adults));
+      sh('church', r.church, adults); sh('drink', r.drink, adults);
+      if (r.smoke >= 0) sh('smoke', r.smoke, adults);
+    });
+  });
+  // The numbers. Rates per 1,000 people a year; shares of people counted once per year sampled (n and k averaged over the
+  // years, so a person seen ten times is not ten people to the chance test).
+  Object.keys(A).forEach((m) => Object.keys(A[m]).forEach((d) => {
+    const a = A[m][d], how = (MEAS[m] || {}).how;
+    a.towns = tabs.length;
+    if (how === 'rate' || how === 'pool') a.v = a.py ? a.k / a.py * 1000 : NaN;
+    else if (how === 'tfr') { let s = 0, any = 0; for (let i = 0; i < BANDS; i++) if (a.wy[i] > 0) { s += a.bb[i] / a.wy[i]; any = 1; } a.v = any ? 5 * s : NaN; a.n = a.wy.reduce((x, v) => x + v, 0); }
+    else if (how === 'median') { a.v = median(a.vals); a.n = a.vals.length; }
+    else if (how === 'ratio') a.v = a.n ? a.k / a.n : NaN;
+    else if (how === 'dir') a.v = a.n ? a.k / a.n : NaN;
+    else if (how === 'share') { if ((m === 'wwork' || m === 'red') && a.years) { const per = a.years / tabs.length; a.k = Math.round(a.k / per); a.n = Math.round(a.n / per); } a.v = a.n ? a.k / a.n : NaN; }
+  }));
+  return A;
+}
+
+// ---------- the verdicts ----------
+const pct = (x) => Math.round(x * 1000) / 10 + '%';
+const fmt = (m, v) => {
+  if (v == null || isNaN(v)) return 'no number';
+  const how = (MEAS[m] || {}).how;
+  if (how === 'rate' || how === 'pool') return (Math.round(v * 10) / 10) + ' per 1,000';
+  if (how === 'share') return pct(v);
+  if (m === 'sav') return '$' + String(Math.round(v / 10) * 10).replace(/\B(?=(\d{3})+(?!\d))/g, ',') + ' (1990 dollars)';
+  if (how === 'median') return (Math.round(v * 10) / 10) + ' years';
+  return String(Math.round(v * 100) / 100);
+};
+const DECW = (d) => d + 's';
+function judgeRow(row, A, opts) {
+  const sim = opts.sim, M = MEAS[row.m] || {}, out = { id: row.id, m: row.m, dec: row.dec, how: row.how, words: row.words, held: row.held, lo: row.lo, hi: row.hi, chk: row.chk, src: row.src, ref: row.ref };
+  if (row.from > sim) return Object.assign(out, { verdict: 'SKIP', why: 'from SIM ' + row.from });
+  if (row.how === 'direction') {
+    const pts = []; for (let d = row.decs[0]; d <= row.decs[1]; d += 10) { const a = A[row.m] && A[row.m][d]; if (a && !isNaN(a.v) && (a.py > 0 || a.n > 0)) pts.push([d, a.v]); }
+    out.pts = pts;
+    if (pts.length < 3) return Object.assign(out, { verdict: 'SOFT', why: 'only ' + pts.length + ' decades of numbers' });
+    const mx = pts.reduce((s, p) => s + p[0], 0) / pts.length, my = pts.reduce((s, p) => s + p[1], 0) / pts.length;
+    const slope = pts.reduce((s, p) => s + (p[0] - mx) * (p[1] - my), 0) / pts.reduce((s, p) => s + (p[0] - mx) * (p[0] - mx), 0);
+    out.v = slope;
+    if (Math.sign(slope) === row.sign) return Object.assign(out, { verdict: 'OK' });
+    const why = []; if (!row.chk) why.push('unchecked figure');
+    return Object.assign(out, why.length ? { verdict: 'SOFT', why: why.join(', '), far: 1 } : { verdict: row.known && !shipped(row.known) ? 'KNOWN' : 'FAIL' });
+  }
+  const a = A[row.m] && A[row.m][row.dec];
+  if (!a || isNaN(a.v)) return Object.assign(out, { verdict: 'SKIP', why: 'no numbers for the ' + DECW(row.dec) });
+  out.v = a.v; out.k = a.k; out.n = a.n; out.py = a.py; out.towns = a.towns;
+  if (a.v >= row.lo && a.v <= row.hi) return Object.assign(out, { verdict: 'OK' });
+  const low = a.v < row.lo, edge = low ? row.lo : row.hi, width = row.hi - row.lo, dist = Math.abs(a.v - edge);
+  let p = 1, size = 0;
+  if (row.how === 'rate' || row.how === 'pool') { out.E = edge * a.py / 1000; p = low ? poisLE(a.k, out.E) : poisGE(a.k, out.E); size = a.py; }
+  else if (row.how === 'tfr') { out.E = a.k * edge / a.v; p = low ? poisLE(a.k, out.E) : poisGE(a.k, out.E); size = a.py; }
+  else if (row.how === 'share') { out.E = edge * a.n; p = low ? binLE(a.k, a.n, edge) : binGE(a.k, a.n, edge); size = a.n; }
+  else if (row.how === 'median') { const above = a.vals.filter((v) => v >= edge).length, below = a.vals.length - above; p = low ? binLE(above, a.vals.length, 0.5) : binLE(below, a.vals.length, 0.5); size = a.vals.length; }
+  else if (row.how === 'ratio') { p = 0; size = a.n; }
+  out.p = p;
+  const why = [];
+  if (p > P01) why.push('could be chance (p ' + (Math.round(p * 1000) / 1000) + ')');
+  if (dist < width / 4) why.push('close to the band');
+  if (size < (row.minN || 0)) why.push('a small group');
+  if (!row.chk) why.push('unchecked figure');
+  if (M.soft) why.push('no clean source');
+  if (why.length) return Object.assign(out, { verdict: 'SOFT', why: why.join(', '), far: p <= P01 && dist >= width / 4 && size >= (row.minN || 0) ? 1 : 0 });
+  return Object.assign(out, { verdict: row.known && !shipped(row.known) ? 'KNOWN' : 'FAIL' });
+}
+function judge(rows, A, opts) { return rows.map((r) => judgeRow(r, A, opts)); }
+// One verdict in words: "FAIL 1970s divorces: town 1.1 per 1,000, real 2.8-5.6. About 560 expected across 40 towns, saw 131 (NCHS, ...)".
+function words(r) {
+  const nm = (MEAS[r.m] || {}).name || r.m;
+  if (r.how === 'direction') return r.verdict + ' ' + r.words + ': ' + (r.pts || []).map((p) => DECW(p[0]) + ' ' + fmt(r.m, p[1])).join(', ') + (r.why ? ' (' + r.why + ')' : '') + (r.src ? ' (' + r.src + ')' : '');
+  let s = r.verdict + ' ' + DECW(r.dec) + ' ' + nm + ': town ' + fmt(r.m, r.v) + ', real ' + fmt(r.m, r.lo) + ' to ' + fmt(r.m, r.hi);
+  if (r.held) s += ' (the ' + DECW(r.held) + ' band, held)';
+  if (r.verdict !== 'OK' && r.verdict !== 'SKIP') {
+    if (r.E != null && (r.how === 'rate' || r.how === 'pool' || r.how === 'tfr')) s += '. About ' + Math.round(r.E) + ' expected across ' + r.towns + ' town' + (r.towns === 1 ? '' : 's') + ', saw ' + r.k;
+    else if (r.E != null && r.how === 'share') s += '. About ' + Math.round(r.E) + ' of ' + r.n + ' expected, saw ' + r.k;
+    else if (r.how === 'median') s += ' (' + r.n + ' counted)';
+    if (r.why) s += ' (SOFT: ' + r.why + (r.far ? '; would fail once checked' : '') + ')';
+    s += ' (' + r.src + ', ' + r.ref + ')';
+  }
+  return s;
+}
+
+// ---------- the seam check (Y12) ----------
+// The past records fewer of some small things on purpose (ST.coarse): [chance in the past, chance in play]. From S1.2-C
+// the simulation reads ST.THIN itself; until then this copy says the same.
+const THIN0 = { arguments: [0.12, 0.5] };
+const THIN = () => { const t = ST.THIN || {}, o = Object.assign({}, THIN0); Object.keys(t).forEach((k) => { o[{ argue: 'arguments' }[k] || k] = t[k]; }); return o; };
+// A jump has a real-year reason when ST.WY names one in either stretch: a recession (econ below 0), the lockdown year, a
+// day the whole country stopped. Only the measures listed here may lean on it.
+const SEAM_OK = [{ m: 'out', wy: 'rec' }, { m: 'in', wy: 'rec' }, { m: 'jobslost', wy: 'rec' }, { m: 'deaths', wy: 'lockdown' }, { m: 'illnesses', wy: 'lockdown' }, { m: 'weddings', wy: 'lockdown' }];
+const SEAMS = [['births', (Y) => Y.b], ['deaths', (Y) => Y.d], ['weddings', (Y) => Y.mar], ['divorces', (Y) => Y.div], ['fights', (Y) => Y.k.fights], ['burglaries', (Y) => Y.k.burglaries],
+  ['drinkstart', (Y) => Y.k.drinkstart], ['in', (Y) => Y.in], ['out', (Y) => Y.out], ['jobslost', (Y) => Y.k.jobslost], ['illnesses', (Y) => Y.k.illnesses], ['rumors', (Y) => Y.k.rumors],
+  ['feuds', (Y) => Y.k.feuds], ['arguments', (Y) => Y.k.arguments]];
+const SEAMW = { births: 'births', deaths: 'deaths', weddings: 'weddings', divorces: 'divorces', fights: 'fights', burglaries: 'burglaries', drinkstart: 'people starting to drink hard', in: 'people moving in', out: 'people moving away', jobslost: 'jobs lost', illnesses: 'illnesses', rumors: 'new stories going round', feuds: 'feuds started', arguments: 'arguments' };
+const wyWhy = (y, key) => { const w = ST.WY(y); if (key === 'rec') return w.econ < 0 ? 'a recession in ' + y : null; if (key === 'lockdown') return w.plague || w.days.some((d) => d[4] === 'lockdown') ? 'the lockdown in ' + y : null; if (key === 'day') return w.days.length ? 'a day the country stopped in ' + y : null; return null; };
+// The stretches: each town's last 10 years of the past, and its first 10 played years (the arrival year, half and half, is left out).
+function seamCounts(tabs) {
+  const S = {};
+  SEAMS.forEach(([m]) => { S[m] = { kA: 0, pyA: 0, kB: 0, pyB: 0, yA: [], yB: [], towns: tabs.length }; });
+  tabs.forEach((t) => {
+    const a0 = t.arrive - 10, a1 = t.arrive - 1, b0 = t.arrive + 1, b1 = t.arrive + 10;
+    Object.keys(t.Y).forEach((ys) => {
+      const y = +ys, Y = t.Y[y], side = y >= a0 && y <= a1 ? 'A' : y >= b0 && y <= b1 ? 'B' : null; if (!side) return;
+      SEAMS.forEach(([m, f]) => { const s = S[m]; s['k' + side] += f(Y) || 0; s['py' + side] += Y.py; if (s['y' + side].indexOf(y) < 0) s['y' + side].push(y); });
+    });
+  });
+  return S;
+}
+function seamJudge(S, opts) {
+  const thin = (opts && opts.thin) || THIN(), out = [];
+  Object.keys(S).forEach((m) => {
+    const s = S[m], th = thin[m] || [1, 1], r = { m: m, kA: s.kA, kB: s.kB, pyA: s.pyA, pyB: s.pyB, towns: s.towns };
+    if (!th[0]) { out.push(Object.assign(r, { verdict: 'SKIP', why: 'not kept in the past' })); return; }
+    const scale = th[1] / th[0], rA = s.pyA ? s.kA * scale / s.pyA : 0, rB = s.pyB ? s.kB / s.pyB : 0;
+    r.rA = rA * 1000; r.rB = rB * 1000; r.scale = scale;
+    if (s.kA + s.kB < 5) { out.push(Object.assign(r, { verdict: 'OK', why: 'too few to tell' })); return; }
+    const jump = rA > 0 ? rB / rA - 1 : (rB > 0 ? Infinity : 0); r.jump = jump;
+    // Given all of them, how many fell in play: binomial with the play stretch's share of the (scaled) people-years.
+    const q = s.pyB / (s.pyB + s.pyA / scale), n = s.kA + s.kB, p = Math.min(1, 2 * Math.min(binGE(s.kB, n, q), binLE(s.kB, n, q)));
+    r.p = p;
+    if (Math.abs(jump) <= 0.4 || p > P01) { out.push(Object.assign(r, { verdict: 'OK' })); return; }
+    const ok = SEAM_OK.filter((x) => x.m === m).map((x) => s.yA.concat(s.yB).sort().map((y) => wyWhy(y, x.wy)).find((w) => w)).find((w) => w);
+    if (ok) { out.push(Object.assign(r, { verdict: 'OK', why: 'explained by ' + ok })); return; }
+    out.push(Object.assign(r, { verdict: 'FAIL' }));
+  });
+  return out;
+}
+function seamWords(r) {
+  const per = (k, py, sc) => (py ? Math.round(k * (sc || 1) / (r.towns * 10) * 10) / 10 : 0);
+  const a = per(r.kA, r.pyA, r.scale), b = per(r.kB, r.pyB);
+  return r.verdict + ' seam ' + SEAMW[r.m] + ': ' + a + ' a year in a town in the last 10 years of the past' + (r.scale && r.scale !== 1 ? ' (the past keeps ' + Math.round(1 / r.scale * 100) + '% of them, counted up)' : '') + ', ' + b + ' a year in the first 10 played' +
+    (r.jump != null && isFinite(r.jump) ? ' (' + (r.jump >= 0 ? 'up ' : 'down ') + Math.round(Math.abs(r.jump) * 100) + '%)' : '') + (r.why ? ' (' + r.why + ')' : '');
+}
+// The first-week burst: a kind with at least 5 in the first 7 played days over all towns and more than 4 times its
+// usual week (days 30 to 364) fired on everyone at once.
+function burstJudge(tabs) {
+  const first = {}, mid = {}, who = {};
+  tabs.forEach((t) => { Object.keys(t.first).forEach((k) => { first[k] = (first[k] || 0) + t.first[k]; (who[k] = who[k] || []).push.apply(who[k], t.firstWho[k] || []); }); Object.keys(t.mid).forEach((k) => { mid[k] = (mid[k] || 0) + t.mid[k]; }); });
+  const out = [];
+  Object.keys(first).forEach((k) => {
+    const week = (mid[k] || 0) / (335 / 7);
+    if (first[k] >= 5 && first[k] > 4 * week) out.push({ k: k, verdict: 'FAIL', first: first[k], week: week, who: (who[k] || []).slice(0, 5) });
+  });
+  return out;
+}
+const burstWords = (b) => 'FAIL first week ' + b.k + ': ' + b.first + ' in the first 7 played days across the towns, about ' + (Math.round(b.week * 10) / 10) + ' in a usual week later on. Fired on ' + b.who.join(', ') + '.';
+
+// ---------- comparing with the last run ----------
+function values(J) { const o = {}; J.forEach((r) => { if (r.v != null && !isNaN(r.v)) o[r.id] = r.v; }); return o; }
+function moved(prev, now) {
+  const lines = [];
+  Object.keys(now).forEach((id) => { const a = prev[id], b = now[id]; if (a == null || !isFinite(a) || !isFinite(b)) return; const d = a ? (b - a) / Math.abs(a) : (b ? 1 : 0); if (Math.abs(d) > 0.1) lines.push(id + ': ' + (Math.round(a * 1000) / 1000) + ' -> ' + (Math.round(b * 1000) / 1000) + ' (' + (d > 0 ? 'up ' : 'down ') + Math.round(Math.abs(d) * 100) + '%)'); });
+  return lines;
+}
+
+// ---------- the self-test (--self) ----------
+function self() {
+  const bad = [], want = (what, got, exp) => { if (got !== exp) bad.push(what + ': got ' + got + ', wanted ' + exp); };
+  const row = (o) => Object.assign({ m: 'div', dec: 1980, lo: 3.8, hi: 6.5, chk: 1, from: 6, how: 'rate', minN: 2000, src: 'NCHS', ref: 'test', id: 'div-1980' }, o);
+  const A = (py, k) => ({ div: { 1980: { v: k / py * 1000, k: k, py: py, n: 0, towns: 40 } } });
+  // Half the band's bottom over 40 towns: FAIL. Inside: OK. 10% under with a tiny group: SOFT. A later stage: SKIP.
+  want('divorce 50% under the band', judgeRow(row(), A(130000, Math.round(130 * 1.9)), { sim: 6 }).verdict, 'FAIL');
+  want('divorce inside the band', judgeRow(row(), A(130000, 130 * 5), { sim: 6 }).verdict, 'OK');
+  want('divorce 10% under, tiny group', judgeRow(row(), A(800, 3), { sim: 6 }).verdict, 'SOFT');
+  want('a row from SIM 99', judgeRow(row({ from: 99 }), A(130000, 10), { sim: 6 }).verdict, 'SKIP');
+  want('an unchecked figure never fails', judgeRow(row({ chk: 0 }), A(130000, Math.round(130 * 1.9)), { sim: 6 }).verdict, 'SOFT');
+  want('a known fault waits for its stage', judgeRow(row({ known: 'S7' }), A(130000, Math.round(130 * 1.9)), { sim: 6 }).verdict, shipped('S7') ? 'FAIL' : 'KNOWN');
+  // Direction: divorce falling through the 1970s fails the rise row.
+  const dir = { id: 'div-rise', m: 'div', how: 'direction', decs: [1960, 1980], sign: 1, chk: 1, from: 6 };
+  const AD = { div: { 1960: { v: 4, py: 1e5, n: 0 }, 1970: { v: 3, py: 1e5, n: 0 }, 1980: { v: 2.5, py: 1e5, n: 0 } } };
+  want('divorce falling in the 1970s', judgeRow(dir, AD, { sim: 6 }).verdict, 'FAIL');
+  AD.div[1980].v = 5; AD.div[1970].v = 4.5; AD.div[1960].v = 2;
+  want('divorce rising to the 1980s', judgeRow(dir, AD, { sim: 6 }).verdict, 'OK');
+  // A share and a median.
+  want('a share far over its band', judgeRow({ id: 'alone-1990', m: 'alone', dec: 1990, lo: 0.2, hi: 0.3, chk: 1, from: 6, how: 'share', minN: 200 }, { alone: { 1990: { v: 0.5, k: 2000, n: 4000 } } }, { sim: 6 }).verdict, 'FAIL');
+  const ages = []; for (let i = 0; i < 400; i++) ages.push(30 + (i % 5));
+  want('a median far over its band', judgeRow({ id: 'afm-m-1970', m: 'afm-m', dec: 1970, lo: 21.8, hi: 24.6, chk: 1, from: 6, how: 'median', minN: 30 }, { 'afm-m': { 1970: { v: median(ages), vals: ages, n: 400 } } }, { sim: 6 }).verdict, 'FAIL');
+  // A yardstick row with a measure nobody knows stops the run.
+  let threw = false; try { rowsFrom([{ m: 'divorse', dec: 1980, lo: 1, hi: 2, chk: 0 }]); } catch (e) { threw = /divorse/.test(e.message); }
+  want('an unknown measure name', threw, true);
+  // Every yardstick row has a measure life.js knows.
+  try { rowsFrom(D.REAL); } catch (e) { bad.push(e.message); }
+  // The seam: a 60% jump with no reason fails; the same in jobs lost with a recession year in a stretch is explained.
+  const fake = (m, yA) => ({ [m]: { kA: 500, pyA: 100000, kB: 800, pyB: 100000, yA: yA, yB: [2027, 2028], towns: 40 } });
+  want('a 60% jump with no reason', seamJudge(fake('fights', [2017, 2018]), { thin: {} })[0].verdict, 'FAIL');
+  want('a 60% jump in a recession', seamJudge(fake('jobslost', [2008, 2009]), { thin: {} })[0].verdict, 'OK');
+  want('a 10% move', seamJudge({ fights: { kA: 500, pyA: 100000, kB: 550, pyB: 100000, yA: [2017], yB: [2027], towns: 40 } }, { thin: {} })[0].verdict, 'OK');
+  // A kind the past keeps a quarter of reads the same once counted up.
+  want('a thinned kind counted up', seamJudge({ arguments: { kA: 120, pyA: 100000, kB: 500, pyB: 100000, yA: [2017], yB: [2027], towns: 40 } }, { thin: { arguments: [0.12, 0.5] } })[0].verdict, 'OK');
+  // The first week: 30 fights in the first 7 days against 2 a week later fails, and names who.
+  const bt = burstJudge([{ first: { fight: 30, birth: 2 }, firstWho: { fight: ['A B (town 1)'] }, mid: { fight: 96, birth: 100 } }]);
+  want('a first-week burst', bt.length === 1 && bt[0].k === 'fight' && bt[0].who.length === 1, true);
+  // Chance: the tails add up.
+  want('Poisson tails', Math.abs(poisLE(4, 4) + poisGE(5, 4) - 1) < 1e-9, true);
+  want('binomial tails', Math.abs(binLE(3, 10, 0.3) + binGE(4, 10, 0.3) - 1) < 1e-9, true);
+  bad.forEach((b) => console.log('FAIL life.js --self: ' + b));
+  console.log(bad.length ? 'life.js --self: ' + bad.length + ' problem(s)' : 'life.js --self: ok (verdicts, directions, the seam, the first week, chance)');
+  return bad.length === 0;
+}
+
+// ---------- running ----------
+function runSeeds(seeds, years) { return seeds.map((s) => playTown(s, years)); }
+function runParallel(seeds, years, jobs) {
+  const { spawn } = require('child_process');
+  return new Promise((resolve, reject) => {
+    const parts = []; for (let i = 0; i < jobs; i++) parts.push([]);
+    seeds.forEach((s, i) => parts[i % jobs].push(s));
+    const tabs = []; let left = 0, failed = null;
+    parts.filter((p) => p.length).forEach((p) => {
+      left++;
+      const ch = spawn(process.execPath, [__filename, '--child', p.join(','), '--years', String(years)], { stdio: ['ignore', 'pipe', 'inherit'] });
+      let buf = '';
+      ch.stdout.on('data', (d) => { buf += d; });
+      ch.on('close', (code) => {
+        if (code !== 0) failed = failed || new Error('a town process stopped (seeds ' + p.join(',') + ')');
+        else buf.split('\n').forEach((l) => { if (l[0] === '{') tabs.push(JSON.parse(l)); });
+        if (--left === 0) { if (failed) reject(failed); else resolve(tabs.sort((a, b) => a.seed - b.seed)); }
+      });
+    });
+  });
+}
+function report(tabs, opts) {
+  const rows = rowsFrom(D.REAL), A = aggregate(tabs), J = judge(rows, A, opts);
+  const count = (v) => J.filter((r) => r.verdict === v).length;
+  let fails = 0;
+  if (!opts.seamOnly) {
+    console.log('The real-life check: ' + tabs.length + ' towns (seeds ' + tabs.map((t) => t.seed).join(', ') + '), each with its past and ' + opts.years + ' played years, judged as SIM ' + opts.sim + (opts.sim !== ST.SIM ? ' (ST.SIM is ' + ST.SIM + ')' : '') + '.');
+    // The table: one line a measure, its decades in a row.
+    const ms = []; J.forEach((r) => { if (ms.indexOf(r.m) < 0) ms.push(r.m); });
+    ms.forEach((m) => {
+      const lv = J.filter((r) => r.m === m && r.how !== 'direction'), dr = J.filter((r) => r.m === m && r.how === 'direction');
+      const cell = (r) => DECW(r.dec).slice(2) + ' ' + r.verdict + (r.v != null && !isNaN(r.v) ? ' ' + fmt(m, r.v).replace(' per 1,000', '').replace(' years', '').replace(' (1990 dollars)', '') : '');
+      console.log(('  ' + ((MEAS[m] || {}).name || m)).padEnd(40).slice(0, 40) + ' ' + lv.map(cell).join(' | ') + (dr.length ? ' | dir ' + dr.map((r) => r.verdict).join('/') : ''));
+    });
+    J.filter((r) => opts.all ? r.verdict !== 'SKIP' : r.verdict === 'FAIL' || r.verdict === 'KNOWN' || (r.verdict === 'SOFT' && r.far)).forEach((r) => console.log(words(r)));
+    fails += count('FAIL');
+    console.log('Rows: ' + count('OK') + ' OK, ' + count('SOFT') + ' SOFT (' + J.filter((r) => r.verdict === 'SOFT' && r.far).length + ' of them would fail once their figure is checked), ' + count('FAIL') + ' FAIL, ' + count('KNOWN') + ' KNOWN, ' + count('SKIP') + ' SKIP. ' + D.REAL.filter((r) => !r.chk).length + ' of ' + D.REAL.length + ' yardstick rows are still unchecked.');
+    if (opts.sim < 6 && count('SKIP') === J.length) console.log('(Every row waits for SIM 6, the stage that tunes the town: run with --sim 6 to see them now.)');
+  }
+  const SJ = seamJudge(seamCounts(tabs)), B = burstJudge(tabs);
+  console.log('The seam check: the last 10 years of the past against the first 10 played, ' + tabs.length + ' towns.');
+  SJ.forEach((r) => { if (opts.all || r.verdict !== 'OK' || Math.abs(r.jump || 0) > 0.25) console.log(seamWords(r)); });
+  B.forEach((b) => console.log(burstWords(b)));
+  const sf = SJ.filter((r) => r.verdict === 'FAIL').length + B.length;
+  console.log('Seam: ' + SJ.filter((r) => r.verdict === 'OK').length + ' OK, ' + sf + ' FAIL (' + B.length + ' in the first week).');
+  fails += sf;
+  return { J, SJ, B, fails, counts: { OK: count('OK'), SOFT: count('SOFT'), FAIL: count('FAIL'), KNOWN: count('KNOWN'), SKIP: count('SKIP') } };
+}
+function save(res, tabs, opts) {
+  const now = new Date(), stamp = now.toISOString().slice(0, 19).replace(/[:T]/g, '-');
+  const o = { date: now.toISOString(), sim: ST.SIM, judgedAs: opts.sim, seeds: tabs.map((t) => t.seed), years: opts.years, counts: res.counts, values: values(res.J), seam: res.SJ.map((r) => ({ m: r.m, rA: r.rA, rB: r.rB, verdict: r.verdict })), burst: res.B, verdicts: res.J.map((r) => ({ id: r.id, verdict: r.verdict, v: r.v })) };
+  const dir = path.join(__dirname, 'life-runs'); fs.mkdirSync(dir, { recursive: true });
+  fs.writeFileSync(path.join(dir, stamp + '.json'), JSON.stringify(o, null, 1));
+  return o;
+}
+
+module.exports = { MEAS, DIRS, rowsFrom, aggregate, judge, judgeRow, words, seamCounts, seamJudge, burstJudge, watch, playTown, finish, newCount, self,
+  begin: (seed) => { watch(); cur = newCount(seed); }, end: (T) => { const c = cur; cur = null; c.start = c.start == null ? T.day : c.start; return finish(T, c); } };
+
+if (MAIN) {
+  if (has('--self')) process.exit(self() ? 0 : 1);
+  // --same: the counting changes nothing. Seed 7 founded and given 8 years of past and 1 played year, first with no
+  // hooks of this file, then counted: the two saves must be the same to the byte (tests/real.js runs it).
+  if (has('--same')) {
+    const once = (count) => { if (count) { watch(); cur = newCount(7); } try { const T = ST.newTown(7, ST.realDay(2026, 11, 13)); ST.coarse = true; try { ST.runTo(T.day + 8 * 365); } finally { ST.coarse = false; } cur && (cur.start = T.day); ST.runTo(T.day + 365); return ST.fp(ST.pack()); } finally { cur = null; } };
+    const a = once(false), b = once(true);
+    console.log(a === b ? 'life.js --same: counting the town changes nothing (' + a + ')' : 'FAIL life.js --same: the town counted by life.js differs from the same town left alone (' + a + ' / ' + b + ')');
+    process.exit(a === b ? 0 : 1);
+  }
+  const years = +arg('--years', 10);
+  if (has('--child')) {
+    const seeds = arg('--child').split(',').map(Number);
+    seeds.forEach((s) => { process.stdout.write(JSON.stringify(playTown(s, years)) + '\n'); });
+    process.exit(0);
+  }
+  const quick = has('--quick'), seeds = arg('--seeds') ? arg('--seeds').split(',').map(Number) : quick ? [3, 7, 11] : Array.from({ length: 40 }, (_, i) => i + 1);
+  const jobs = Math.max(1, Math.min(+arg('--jobs', Math.min(8, require('os').cpus().length)), seeds.length));
+  const opts = { sim: +arg('--sim', ST.SIM), years: years, all: has('--all'), seamOnly: has('--seam') };
+  const t0 = Date.now();
+  (jobs > 1 ? runParallel(seeds, years, jobs) : Promise.resolve(runSeeds(seeds, years))).then((tabs) => {
+    const res = report(tabs, opts), o = save(res, tabs, opts);
+    if (has('--prev')) {
+      const f = arg('--prev') || path.join(__dirname, 'life-last.json');
+      if (!fs.existsSync(f)) console.log('No earlier run to compare with (' + path.relative(process.cwd(), f) + ').');
+      else { const p = JSON.parse(fs.readFileSync(f, 'utf8')), ls = moved(p.values || {}, o.values); console.log('Moved more than 10% since ' + (p.date || '').slice(0, 10) + ' (SIM ' + p.sim + '): ' + (ls.length ? '\n  ' + ls.join('\n  ') : 'nothing.')); }
+    }
+    if (has('--write')) { fs.writeFileSync(path.join(__dirname, 'life-last.json'), JSON.stringify(o, null, 1) + '\n'); console.log('Wrote tests/life-last.json.'); }
+    console.log('life.js: ' + (res.fails ? res.fails + ' FAIL' : 'no FAIL') + ' (' + Math.round((Date.now() - t0) / 1000) + ' s, ' + jobs + ' process' + (jobs === 1 ? '' : 'es') + ').');
+    process.exit(res.fails ? 1 : 0);
+  }).catch((e) => { console.log('FAIL life.js: ' + (e && e.stack || e)); process.exit(1); });
+}

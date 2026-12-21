@@ -27,6 +27,24 @@ jobs:
             node tests/many.js
             node tests/real.js --soft
           } 2>&1 | tee check.log
+      # The real-life check (S1.2-B, tests/life.js): towns held up to real small-town numbers from the 1960s on. Seeds 3, 7
+      # and 11 on every push, as a warning only.
+      - name: Real-life check, three towns (a warning only)
+        continue-on-error: true
+        run: node tests/life.js --quick 2>&1 | tee life-quick.log
+      # A build whose simulation changed (ST.SIM differs from the last release's) must pass the full check, 40 towns, about
+      # two minutes on four cores: a FAIL stops the release.
+      - name: Real-life check, 40 towns (when the town's rules changed)
+        shell: bash
+        run: |
+          set -o pipefail
+          last=$(git tag -l 'build-*' --sort=-v:refname | head -1)
+          now=$(grep -o 'ST.SIM = [0-9]*' src/sim1.js)
+          was=$( [ -n "$last" ] && git show "$last:src/sim1.js" 2>/dev/null | grep -o 'ST.SIM = [0-9]*' )
+          if [ -z "$last" ]; then echo "No earlier release to compare with: the full real-life check is left to the night shift."; exit 0; fi
+          if [ "$now" = "$was" ]; then echo "The town's rules are the same as $last ($now): the full real-life check is not needed."; exit 0; fi
+          echo "The town's rules changed since $last ($was -> $now): the full real-life check."
+          node tests/life.js 2>&1 | tee -a check.log
       # The old-saves museum (S0.7-B, Y86): this build's own town, played 2 years, goes out with the release so later
       # builds can open it; then the towns of the last 12 releases, the kept old saves and the bottles must all open with
       # this code, keep everyone's name and family, and play a year cleanly. A failure here stops the release.
