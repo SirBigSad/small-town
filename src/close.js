@@ -633,13 +633,13 @@
     return 'Hi, ' + g.call + '.';
   };
   Z.REGWORD = { tender: 'tender', careful: 'careful with each other', curt: 'short with each other', formal: 'formal', teasing: 'always teasing', plain: '' };
-  // The register at up to three dates of a tie, oldest first, each where it changed: [[year, line]]. Display only.
+  // The register at up to three dates of a tie, oldest first, each where it changed: [[year, line, kind]]. Display only.
   Z.regStory = (a, b, day) => {
     const T = ST.T, r = a.r[b.id]; if (!r) return [];
     const both18 = Math.max(a.b, b.b) + 6574, t0 = Math.max(r[2] || 0, both18, a.ms && a.sp === b.id ? a.ms : 0);
     if (t0 > day) return [];
     const ds = [t0, Math.round((t0 + day) / 2), day], out = []; let last = '';
-    ds.forEach((d) => { const g = Z.register(a, b, d); if (!g) return; const l = Z.regLine(a, b, g, d), key = g.k + '|' + g.pet + '|' + g.call; if (key === last) return; last = key; out.push([ST.year(d), l]); });
+    ds.forEach((d) => { const g = Z.register(a, b, d); if (!g) return; const l = Z.regLine(a, b, g, d), key = g.k + '|' + g.pet + '|' + g.call; if (key === last) return; last = key; out.push([ST.year(d), l, g.k === 'plain' && g.pet ? 'pet' : g.k]); });
     return out;
   };
   // The tie story gets "How they talk" (and the day a grown child started using a first name).
@@ -647,9 +647,25 @@
   ST.tieMore = (a, b, now, F, add) => {
     if (tieMore0) tieMore0(a, b, now, F, add);
     if (a.d || b.d || now.day - a.b < 4748 || now.day - b.b < 4748) return;
-    const st = Z.regStory(a, b, now.day); if (!st.length) return;
+    // Only when they have a way of talking of their own, or it changed over the years (not a plain “Hi, Bonnie.”).
+    const st = Z.regStory(a, b, now.day); if (!st.length || (st.length === 1 && st[0][2] === 'plain')) return;
     add('How they talk: ' + st.map((x) => (st.length > 1 ? x[0] + ' ' : '') + '“' + (ST.W && ST.W.adult ? ST.W.adult(x[1]) : x[1]) + '”').join(' / '));
     if (a.pa.indexOf(b.id) >= 0) { const g = Z.register(a, b, now.day); if (g.call === b.fn) { const gr = a.why['grudge' + b.id], gy = gr != null && ST.T.ei[gr] ? ST.year(ST.T.ei[gr].d) : ST.year(a.b + 6574); add(a.fn + ' started calling ' + (b.sex === 'f' ? 'Mom' : 'Dad') + ' “' + b.fn + '” in ' + gy + '.', gr); } }
+  };
+  // Words always written with a capital: everyone's first and last names (kept per town and number of people), the
+  // places and the days. Display only.
+  const BIGW = ['Mom', 'Dad', 'God', 'Lord', 'Milford', 'Main', 'Christmas', 'Easter', 'Thanksgiving', 'Mr', 'Mrs', 'Miss', 'Dr', 'Doc',
+    'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday', 'January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+  let bigK = null, bigS = null;
+  const bigWord = (w) => {
+    const T = ST.T;
+    if (!bigS || bigK !== T || bigS.n !== T.P.length + T.L.length) {
+      const m = {}; BIGW.forEach((x) => { m[x] = 1; });
+      T.P.forEach((q) => { m[q.fn] = 1; m[q.ln] = 1; if (q.nk) m[q.nk] = 1; });
+      T.L.forEach((l) => { if (l.n) l.n.split(/[\s’']+/).forEach((x) => { if (/^[A-Z]/.test(x)) m[x] = 1; }); });
+      bigK = T; bigS = { n: T.P.length + T.L.length, m: m };
+    }
+    return !!bigS.m[w];
   };
   // Talk: the first thing a says to b opens in their register ("Mr. Eads, ..." / "Hon, ...").
   const talk0 = ST.talk;
@@ -659,8 +675,12 @@
     const i = o.lines.findIndex((l) => l.w === a.id); if (i < 0) return o;
     const g = Z.register(a, b, now.day); if (!g) return o; const L = o.lines[i], t = L.t;
     const lead = g.k === 'formal' ? g.call : g.k === 'tender' && g.pet ? g.pet : g.k === 'curt' && a.pa.indexOf(b.id) >= 0 ? g.call : '';
-    if (lead && t && t.indexOf(lead) < 0 && /^[A-Z]/.test(t) && !/^(I|I’m|I’d|I’ll|I’ve)\b/.test(t)) L.t = lead + ', ' + t.charAt(0).toLowerCase() + t.slice(1);
-    else if (lead && t && t.indexOf(lead) < 0) L.t = lead + '. ' + t;
+    // A line that opens with a number ("12163 days.") takes no lead; one that opens with a name or another word that is
+    // always written large ("Jack called Sunday.") keeps its capital: "Missy. Jack called Sunday."
+    if (!lead || !t || t.indexOf(lead) >= 0 || /^[0-9$]/.test(t)) return o;
+    const w0 = (t.match(/^[A-Z][A-Za-z’'.-]*/) || [''])[0].replace(/[’'].*$|\.$/, '');
+    if (w0 && !/^(I|I’m|I’d|I’ll|I’ve)\b/.test(t) && !bigWord(w0)) L.t = lead + ', ' + t.charAt(0).toLowerCase() + t.slice(1);
+    else L.t = lead + '. ' + t;
     return o;
   };
 })(typeof window !== 'undefined' ? (window.ST = window.ST || {}) : (global.ST = global.ST || {}));

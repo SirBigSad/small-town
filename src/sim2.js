@@ -27,8 +27,8 @@
     if (st === 0) v.w.forEach((id) => { const s = P(id); if (!s || s === q) return; ST.bump1(q, s, -sev, -sev); s.rep = clamp(s.rep - (sev > 0 ? 1 : -1), -100, 100); });
     else if (st === 1) { (r.dq || (r.dq = {}))[q.id] = 1; v.w.forEach((id) => { const s = P(id); if (!s || s === q) return; ST.bump1(q, s, -sev / 2, -sev / 2); }); }
     else ST.refused(q, r, ver, from, look);
-    // Told about your own husband or wife: that gets dealt with face to face, soon.
-    if (r.k === 'affair' && q.sp >= 0 && v.w.indexOf(q.sp) >= 0 && !q.cf) q.cf = [r.i, from ? from.id : -1, ver];
+    // Told about your own husband or wife: that gets dealt with face to face, soon (not by one who won't believe it).
+    if (st !== 2 && r.k === 'affair' && q.sp >= 0 && v.w.indexOf(q.sp) >= 0 && !q.cf) q.cf = [r.i, from ? from.id : -1, ver];
     // Told a false story about yourself: find out who started it.
     if (v.tw === 2 && v.w.indexOf(q.id) >= 0 && r.ab.indexOf(q.id) < 0 && !v.dead) {
       v.dead = 1;
@@ -471,7 +471,7 @@
     if (h) h.m.forEach((id) => { const o = P(id); if (o !== p && !o.d && ST.step(o, p) === 'stepparent') { ST.mem(o, e, -3); G(o, p, 90 + fa(o), e); } });
     // A child of theirs (a parent lost), a parent of theirs (a child lost: their faith breaks or deepens), a brother or sister.
     p.kids.forEach((id) => { const o = P(id); if (o && !o.d) { ST.mem(o, e, -3); G(o, p, 90 + fa(o), e); } });
-    p.pa.forEach((id) => { const o = id >= 0 ? P(id) : null; if (o && !o.d) { ST.mem(o, e, -3); G(o, p, 320, e); ST.X.shift(o, TR.faith, ch(0.5) ? -15 : 12, e); } });
+    p.pa.forEach((id) => { const o = id >= 0 ? P(id) : null; if (o && !o.d) { ST.mem(o, e, -3); G(o, p, 220 + o.t[TR.kind] + o.t[TR.nerve], e); ST.X.shift(o, TR.faith, ch(0.5) ? -15 : 12, e); } });
     ST.sibs(p).forEach((id) => { const o = id >= 0 ? P(id) : null; if (o && !o.d) { ST.mem(o, e, -3); G(o, p, 60 + fa(o) / 2, e); } });
     Object.keys(p.r).forEach((id) => { const o = P(+id); if (o && here(o) && p.r[id][0] > 50) { ST.mem(o, e, -2); G(o, p, 30 + fa(o) / 3, e); } });
     if (h) {
@@ -729,7 +729,7 @@
     const h = HH(p), aff = ST.aff(p, s);
     if (p.id < s.id) {
       // The marriage itself: money trouble, drink and crowding wear on it; kindness holds it up.
-      let d = (p.t[TR.kind] + s.t[TR.kind] - 84) / 30 + (rnd() - 0.5) * 3 - (h ? h.ten / 55 : 0) - (p.drink + s.drink) * 0.6 + (48 - (aff + ST.aff(s, p)) / 2) / 45 + Math.min(0, p.md + s.md) / 80; // a bad mood wears on it (S2-A, R10)
+      let d = (p.t[TR.kind] + s.t[TR.kind] - 84) / 30 + (rnd() - 0.5) * 3 - (h ? h.ten / 55 : 0) - (p.drink + s.drink) * 0.6 + (48 - (aff + ST.aff(s, p)) / 2) / 45 + Math.min(0, p.md + s.md) / 140; // a bad mood wears on it (S2-A, R10)
       ST.bump(p, s, d, d > 0 ? 0.5 : -0.5);
       const mo = p.sex === 'f' ? p : s.sex === 'f' ? s : null, fa = mo === p ? s : p;
       if (mo && fa.sex === 'm' && age(mo) < 43 && age(mo) >= 18) {

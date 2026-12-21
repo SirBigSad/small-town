@@ -109,7 +109,7 @@
     for (let i = 0; i < p.mem.length; i++) if (p.mem[i][0] === ei) return;
     p.mem.push([ei, feel]);
     // The feeling of it moves the mood (S2-A, R10): it fades back toward the set point week by week (sim6.js).
-    if (feel && !p.d) { const v = Math.round(p.md + feel * 9); p.md = v < -100 ? -100 : v > 100 ? 100 : v; }
+    if (feel && !p.d) { const v = Math.round(p.md + feel * 9) | 0; p.md = v < -100 ? -100 : v > 100 ? 100 : v; }
     if (p.mem.length > 26) {
       let worst = 0, wv = 99;
       for (let i = 0; i < p.mem.length - 4; i++) { const e = ST.T.ei[p.mem[i][0]], v = Math.abs(p.mem[i][1]) * 2 + (e ? e.m : 0); if (v < wv) { wv = v; worst = i; } }
@@ -131,7 +131,8 @@
   // (under 40) fades. Pure, so nothing is stored week by week.
   ST.memStr = (m, day) => {
     const e = ST.T.ei[m[0]]; if (!e) return 0;
-    const f = m[1] < 0 ? -m[1] : m[1], s = f * 30 + e.m * 10 - Math.floor((day - (m[2] || e.d)) / 7) * (m[1] > 0 && e.m <= 2 ? 2 : 1);
+    // The worst things fade slowest: a point every two weeks (S2 fix, so the fears they leave last a few years).
+    const f = m[1] < 0 ? -m[1] : m[1], wk = Math.floor((day - (m[2] || e.d)) / 7), s = f * 30 + e.m * 10 - (m[1] <= -3 ? wk >> 1 : wk * (m[1] > 0 && e.m <= 2 ? 2 : 1));
     return f >= 3 && s < 30 ? 30 : s;
   };
   // The newest memory of that kind that is still there (strength over 20). The simulation reads this.

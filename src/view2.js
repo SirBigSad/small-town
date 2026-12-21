@@ -216,7 +216,7 @@
   Object.assign(CAT, { anniv: 'loss', noticed: 'family', lifted: 'family', hospital: 'loss' });
   // Stage S2-C (R43): pills after an injury, coming off them, and meth at the trailer park.
   Object.assign(TXT, {
-    painpills: (e, F) => F.p(e.w[0]) + ' is still taking the pills from the injury.',
+    painpills: (e, F) => F.p(e.w[0]) + ' came home from the doctor with a bottle of pain pills.',
     clean: (e, F) => F.p(e.w[0]) + ' is off the pills.',
     cook: (e, F, T) => F.p(e.w[0]) + ' has been cooking meth in ' + his(P(e.w[0])) + ' trailer' + (e.p >= 0 ? ' at ' + ST.pnEv(e, T) : '') + '.',
     trailerfire: (e, F, T) => 'A trailer burned at ' + ST.pnEv(e, T) + (e.x && e.x.saved ? '. The fire department got there in time.' : '.') + (e.w.length && P(e.w[0]) ? ' It was ' + F.p(e.w[0]) + '’s.' : '')

@@ -1093,7 +1093,8 @@
     else { def.rep = clamp(def.rep + 8, -100, 100); if (def.id === c.cu && c.v >= 0 && here(P(c.v))) { ST.bump1(P(c.v), def, -40, -50); P(c.v).why['grudge' + def.id] = c.vev; } }
   }
   // The crime is out in the open now: the event loses its "Only you know" and the story is public.
-  function outCase(c) { X.out(c.ev); const r = ST.T.R.find((x) => x.ev === c.ev); if (r) { if (ST.goPub) ST.goPub(r); else r.pub = 1; } }
+  // A cook found guilty: the cooking itself (the event the trailer fire cites) is no longer a secret either.
+  function outCase(c) { X.out(c.ev); if (c.k === 'cook') { const fe = ST.T.ei[c.ev]; if (fe && fe.c) for (let i = 0; i < fe.c.length; i++) { const ce = ST.T.ei[fe.c[i]]; if (ce && ce.k === 'cook') X.out(ce.i); } } const r = ST.T.R.find((x) => x.ev === c.ev); if (r) { if (ST.goPub) ST.goPub(r); else r.pub = 1; } }
   function conscience() {
     const T = ST.T;
     T.cases.forEach((c) => {

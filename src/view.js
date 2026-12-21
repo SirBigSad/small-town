@@ -612,7 +612,7 @@
     }
     if (ra[4]) { out.topic = 'A feud'; out.ev = ra[4]; N(a.fn + ' and ' + b.fn + ' see each other at the same moment.'); A(b.ln + '.'); B(a.ln + '.'); N(pickOne(['Neither one says anything else.', 'One of them finds a reason to leave.', 'The room goes quiet until one of them is gone.'], 3)); return out; }
     // 1. gossip
-    const kn = ST.knows(a).filter((k) => !k.own && k.r.kn[b.id] == null && k.r.v[k.ver].w.indexOf(b.id) < 0 && k.r.k !== 'health');
+    const kn = ST.knows(a).filter((k) => !k.own && k.stance === 'believes' && k.r.kn[b.id] == null && k.r.v[k.ver].w.indexOf(b.id) < 0 && k.r.k !== 'health');
     if (kn.length && a.t[TR.nosy] > 45 && ST.hash(a.id, b.id, seed) < 0.6) {
       const k = kn[0], subj = P(k.r.v[k.ver].w[0]), likes = subj ? ST.aff(b, subj) : 0;
       if (!subj) {

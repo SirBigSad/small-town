@@ -59,11 +59,16 @@
   W.moodLine = (p) => {
     const s = (p && !p.d && p.mdh) || ''; if (s.length < 4 || !ST.mdVal) return null;
     const vals = s.split('').map(ST.mdVal), n = vals.length, avg = vals.reduce((a, b) => a + b, 0) / n, md = p.md || 0;
+    // In a low stretch: the line says so, from the month it began (its card below says what started it).
+    if (p.low) { const c = ST.ymd(p.low); return { vals: vals, since: MON[c.m] + ' ' + c.y, ev: -1, why: '', line: 'Low since ' + MON[c.m] + ' ' + c.y + '.' }; }
     let k = 0; while (k < n && vals[n - 1 - k] < -20) k++;
     if (md < -25 && k >= 1) {
-      // What started it: the latest memory that hurt (feel -2 or worse) that can be shown, as the plan's "since the layoff".
-      let ev = -1; const m = p.mem || []; for (let i = m.length - 1; i >= 0; i--) { const e = ST.T.ei[m[i][0]]; if (m[i][1] <= -2 && e && !W.hushed(e) && ST.T.day - e.d < 800) { ev = e.i; break; } }
-      return { vals: vals, since: monthBack(k - 1), ev: ev, why: ev > 0 ? firstSentences(ST.text(ST.T.ei[ev]), 1, 120) : '', line: 'Lower than usual since ' + monthBack(k - 1) + '.' };
+      // What weighs on them most, as the plan's "since the layoff": a loss still carried deep, being out of work, else the
+      // worst memory of the last two years or so (the newest of the worst) that can be shown.
+      const T = ST.T, w = p.why || {}, ok = (x) => x != null && x > 0 && T.ei[x] && !W.hushed(T.ei[x]);
+      let ev = ST.griefMax && ST.griefMax(p) > 100 && ok(w.grief) ? w.grief : p.st === 'jobless' && ok(w.jobless) ? w.jobless : -1;
+      if (ev < 0) { let f0 = 0; const m = p.mem || []; for (let i = m.length - 1; i >= 0; i--) { const e = T.ei[m[i][0]]; if (m[i][1] <= -2 && m[i][1] < f0 && e && !W.hushed(e) && T.day - e.d < 800) { ev = e.i; f0 = m[i][1]; } } }
+      return { vals: vals, since: monthBack(k - 1), ev: ev, why: ev > 0 ? firstSentences(ST.text(T.ei[ev]), 1, 120) : '', line: 'Lower than usual since ' + monthBack(k - 1) + '.' };
     }
     let lo = 0; for (let i = 1; i < n; i++) if (vals[i] < vals[lo]) lo = i;
     if (vals[lo] < -40 && md > -10) return { vals: vals, line: 'A hard stretch around ' + monthBack(n - 1 - lo) + ', better since.' };
@@ -73,7 +78,7 @@
   };
   // S2-A (R15): strain only the player can see. { text, why (marked words of what started it), ev } or null.
   W.strain = (p) => {
-    if (!p || p.d || p.aw || !(p.sx > 60)) return null;
+    if (!p || p.d || p.aw || !(p.sx > 50)) return null;
     const id = ST.strainCause ? ST.strainCause(p) : -1, e = id > 0 ? ST.T.ei[id] : null;
     return { text: p.sx > 85 ? 'At the end of ' + ST.pro(p, 'his') + ' rope.' : 'Under a lot of strain.', why: e ? firstSentences(ST.text(e), 1, 140) : '', ev: e ? e.i : -1 };
   };
@@ -90,7 +95,7 @@
   W.lowStretch = (p) => {
     const T = ST.T; if (!p || p.d || p.aw || !p.low) return null;
     const w = p.why || {}, st = T.ei[w.low], c0 = st && st.c ? st.c.map((i) => T.ei[i]).find((e) => e && !W.hushed(e)) : null, c = ST.ymd(p.low);
-    const lw = p.lw || 1, text = (lw >= 3 ? 'As low as it gets' : lw === 2 ? 'In a bad low stretch' : 'In a low stretch') + ', since ' + MON2[c.m] + ' ' + c.y + '.';
+    const lw = p.lw || 1, text = (lw >= 3 ? 'As low as it gets' : lw === 2 ? 'In a bad low stretch' : 'In a low stretch') + ' since ' + MON2[c.m] + ' ' + c.y + '.';
     const nt = w.lownote != null && T.ei[w.lownote] && T.ei[w.lownote].d >= p.low ? ST.P(T.ei[w.lownote].w[0]) : null;
     return { text: text, sub: nt ? nt.fn + ' has noticed.' : 'Keeping it from people. Nobody has noticed yet.', why: c0 ? firstSentences(ST.text(c0), 1, 140) : '', ev: c0 ? c0.i : -1 };
   };
@@ -122,7 +127,12 @@
       case 'shop': t = 'Whether the shop makes it through the year.'; break;
       case 'marriage': t = on + ', and whether things will ever be right between them again.'; break;
       case 'child': t = o && o.drink >= 2 ? on + '’s drinking.' : on + ', out of work.'; break;
-      case 'health': { const c = p.hc && p.hc.slice().reverse().find((x) => x[0] !== 'arm'); t = 'The ' + (c && CONDW[c[0]] ? CONDW[c[0]] : 'health') + ', and what the doctor will say next time.'; t = his.charAt(0).toUpperCase() + his.slice(1) + t.slice(3); break; }
+      case 'health': {
+        const hc = (p.hc || []).slice().reverse(), c = hc.find((x) => x[3] === wo.ev && wo.ev > 0) || hc.find((x) => x[0] !== 'arm' && x[0] !== 'low');
+        const k = c ? c[0] : '', what = CONDW[k] || 'health', new0 = c && ST.T.day - c[1] < 730;
+        const tail = k === 'heart' ? ', and every flight of stairs.' : k === 'lungs' ? ', and how the next winter will go.' : k === 'mem' ? ', and the names that slip away.' : new0 ? ', and what it will mean from now on.' : ', and what the doctor will say next time.';
+        t = his.charAt(0).toUpperCase() + his.slice(1) + ' ' + what + tail; break;
+      }
       case 'crush': t = on + '. Mostly ' + on + '.'; break;
       case 'parent': t = (o && o.sex === 'f' ? 'Mom' : 'Dad') + ', getting older.'; break;
       case 'mortgage': t = 'The house payment, every month.'; break;
@@ -167,8 +177,12 @@
       let t = c[1] > 0 ? w[0] : w[1];
       if (c[0] === 7 && c[1] < 0 && p.t[ST.D.TR.faith] >= 45) t = 'Lost some faith';
       const what = chgWhat(p, e), after = e.k === 'death' || e.k === 'released' || e.k === 'birth' || e.k === 'confront';
-      if (out.some((x) => x.text.indexOf(t + ' ') === 0)) return;
-      out.push({ text: t + (after ? ' after ' : ' since ') + what, ev: e.i });
+      if (out.some((x) => x.ts.indexOf(t) >= 0)) return;
+      // Two traits moved by one event make one line: "Softer and calmer after the first grandchild came, in 2008".
+      const same = out.find((x) => x.ev === e.i);
+      if (same) { same.ts.push(t); same.text = same.ts.map((x, i) => (i ? x.charAt(0).toLowerCase() + x.slice(1) : x)).join(' and ') + same.tail; return; }
+      const tail = (after ? ' after ' : ' since ') + what;
+      out.push({ text: t + tail, ev: e.i, ts: [t], tail: tail });
     });
     if (!p.d && ST.fears) ST.fears(p).forEach((f) => { const e = T.ei[f[1]]; if (e) out.push({ text: FEARW[f[0]] + ' since ' + chgWhat(p, e), ev: e.i, fear: 1 }); });
     return out;
@@ -472,7 +486,7 @@
     const l = w.pl >= 0 ? T.L[w.pl] : null;
     let line = ST.nowLine(p, w);
     if (l && /^on the usual stool at the counter$/.test(w.act)) line = 'A regular at the counter of ' + ST.plName(l);
-    else if (l && w.act !== 'asleep' && !/^At |\bat |\bin /i.test(line) && l.k !== 'home') line += ' at ' + ST.plName(l);
+    else if (l && w.act !== 'asleep' && !/^At |\bat( |$)|\bin( |$)/i.test(line) && l.k !== 'home') line += ' at ' + ST.plName(l);
     else if (l && l.k === 'home' && HHof(p) && HHof(p).pl !== l.i && w.act !== 'asleep') line += ' at the ' + ST.hhName(T.H.find((h) => h.pl === l.i) || HHof(p)) + ' house';
     // The real company (S1-C): who else is there, by name when it is someone they know well enough. Only at a public
     // place: in the apartments, the trailer park or on a farm the others "there" are the neighbors, at their own homes.
@@ -612,6 +626,12 @@
     S.loans.forEach((d) => add('l' + (T.D || []).indexOf(d), d.b, d.a, 'money', 'Owes ' + ST.full(P(d.a)) + ' ' + ST.cash(d.amt, d.d) + ' since ' + ST.year(d.d) + '. Nobody else knows.', 2));
     S.favs.forEach((p) => add('f' + p.id, p.id, p.fav, 'family', 'Has a favorite child: ' + P(p.fav).fn + '.', 1));
     S.low.forEach((p) => add('o' + p.id, p.id, -1, 'health', 'Having a bad time of it, quietly, and keeping away from people.', 2));
+    // On the pills, and under a lot of strain (S2), from everyone living here.
+    T.live.forEach((id) => {
+      const p = P(id); if (!p || p.d || p.aw) return;
+      const pl = p.pill ? W.pills(p) : null; if (pl) add('pp' + p.id, p.id, -1, 'health', pl.text + ' ' + pl.sub, p.pill >= 2 ? 3 : 2);
+      const sx = W.strain(p); if (sx) add('sx' + p.id, p.id, -1, 'health', sx.text + (sx.why ? ' It started with this: ' + sx.why : ''), 2);
+    });
     return out;
   });
 
@@ -1535,9 +1555,9 @@
     if (item.kind === 'one' && item.e.k === 'anniv') return { text: v('anniv', ['Some dates never get easier.', 'A hard day for somebody.', 'Flowers on a grave today.']), pose: 'sad' };
     if (item.kind === 'one' && item.e.k === 'lifted') return { text: v('lifted', ['Good to see them smiling again.', 'Coming out the other side.', 'The clouds are lifting.']), pose: 'cheer' };
     // Pills (S2-C): the paper says what it was; Roger says it plainly, no joke. A trailer fire.
-    if (item.kind === 'one' && item.e.k === 'death' && item.e.x && item.e.x.od === 2) return { text: v('od', ['That one shouldn’t have happened.', 'The pills took another one.', 'A hard one. Go easy today.']), pose: 'sad' };
+    if (item.kind === 'one' && item.e.k === 'death' && item.e.x && item.e.x.od === 2) return { text: v('od', item.e.x.first ? ['That one shouldn’t have happened.', 'The first time the paper has said it out loud.', 'A hard one. Go easy today.'] : ['That one shouldn’t have happened.', 'The pills took another one.', 'A hard one. Go easy today.']), pose: 'sad' };
     if (item.kind === 'one' && item.e.k === 'trailerfire') return { text: v('trailerfire', ['A trailer goes up fast.', 'Fire out at the trailer park.']), pose: 'squint' };
-    if (item.kind === 'one' && item.e.k === 'defend') return { text: v('defend', ['Now that’s a friend.', 'Not everybody believes everything they hear.']), pose: 'cheer' };
+    if (item.kind === 'one' && item.e.k === 'defend') { const d0 = P(item.e.w[0]), s0 = P(item.e.w[1]), fam = d0 && s0 && ST.kin(d0, s0); return { text: v('defend', fam ? ['Family sticks up for family.', 'Not everybody believes everything they hear.'] : ['Now that’s a friend.', 'Not everybody believes everything they hear.']), pose: 'cheer' }; }
     if (item.kind === 'small') return { text: v('small', SMALLSAY), pose: 'talk' };
     return { text: v(CSAY[item.pose] ? item.pose : 'talk', CSAY[item.pose] || CSAY.talk), pose: item.pose };
   };

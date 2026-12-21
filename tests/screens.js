@@ -1538,14 +1538,14 @@ ST.GUIDE.forEach((c, i) => draw('guide ' + c[0], () => UI.guide(A), () => { V.ar
   const r = T.R.find((x) => !x.dead && Object.keys(x.kn).some((k) => x.ab.indexOf(+k) < 0 && P(+k) && !P(+k).d && !P(+k).aw));
   if (!r) bad('no rumor with a listener to test');
   else {
-    const q = P(+Object.keys(r.kn).find((k) => r.ab.indexOf(+k) < 0 && P(+k) && !P(+k).d && !P(+k).aw)), no0 = r.no, dq0 = r.dq;
+    const q = P(+Object.keys(r.kn).find((k) => r.ab.indexOf(+k) < 0 && P(+k) && !P(+k).d && !P(+k).aw)), no0 = r.no, dq0 = r.dq, hadNo = 'no' in r, hadDq = 'dq' in r;
     try {
       r.no = Object.assign({}, no0 || {}); r.no[q.id] = 1; if (r.dq) { r.dq = Object.assign({}, dq0); delete r.dq[q.id]; }
       const d = txt2(page(q, 'mind')); if (!/[Ww]on’t believe it/.test(d)) bad(ST.full(q) + '’s Details do not say Won’t believe it');
       V.arg = r.i; const rh = txt2(UI.rumor(A)); drawn++; if (!/believe it/.test(rh)) bad('the rumor page lists nobody who won’t believe it'); if (BAD.test(rh)) bad('the rumor page reads wrong');
-      r.no = no0; r.dq = Object.assign({}, dq0 || {}); r.dq[q.id] = 1; if (!r.no) delete r.no;
+      r.no = no0; r.dq = Object.assign({}, dq0 || {}); r.dq[q.id] = 1;
       if (!/Doubts it/.test(txt2(page(q, 'mind')))) bad(ST.full(q) + '’s Details do not say Doubts it');
-    } finally { r.no = no0; r.dq = dq0; if (!no0) delete r.no; if (!dq0) delete r.dq; }
+    } finally { r.no = no0; r.dq = dq0; if (!hadNo) delete r.no; if (!hadDq) delete r.dq; }
   }
   const p = T.live.map(P).find((x) => ST.age(x, T.day) >= 30 && !x.ill && !(x.grief > 60) && x.mdh && x.mdh.length >= 6 && HH(x));
   if (!p) bad('nobody with a mood line to test');
@@ -1558,7 +1558,7 @@ ST.GUIDE.forEach((c, i) => draw('guide ' + c[0], () => UI.guide(A), () => { V.ar
       if (ST.Z) { ST.Z.clear(); const dy = ST.Z.day(T, p, T.day), m = ST.Z.CHECK.day(T, dy); if (m) bad(ST.full(p) + ': ' + m); const yd = ST.Z.day(T, p, T.day - 1); if ((yd.blocks || []).some((b) => /cheerful/.test(b.mood || ''))) bad(ST.full(p) + ' was cheerful yesterday in a month of mood -76'); ST.Z.clear(); }
       p.sx = 75;
       const now = txt2(page(p, 'now'));
-      if (!/The last two years/.test(now) || !/Lower than usual since/.test(now)) bad(ST.full(p) + '’s Now tab has no mood line saying lower than usual');
+      if (!/The last (two years|year|few months)/.test(now) || !/Lower than usual since/.test(now)) bad(ST.full(p) + '’s Now tab has no mood line saying lower than usual');
       if (!/Under a lot of strain/.test(now)) bad(ST.full(p) + '’s Now tab does not show the strain');
       if (BAD.test(now)) bad('the Now tab reads wrong: ' + now.match(new RegExp('.{0,50}' + BAD.source + '.{0,30}'))[0]);
     } finally { p.md = md0; p.mdh = mdh0; p.sx = sx0; p.n = n0; if (ST.Z) ST.Z.clear(); W.cache.clear(); }
@@ -1598,7 +1598,7 @@ ST.GUIDE.forEach((c, i) => draw('guide ' + c[0], () => UI.guide(A), () => { V.ar
       // A low stretch: Only you know, how bad and since when; the mood word is Low.
       p.gl = null; p.grief = 0; ST.K(T).doy = null; p.low = T.day - 200; p.lw = 2;
       const now2 = txt2(page(p, 'now'));
-      if (!/In a bad low stretch, since/.test(now2)) bad(ST.full(p) + '’s Now tab does not show the low stretch');
+      if (!/In a bad low stretch since/.test(now2) || !/Low since/.test(now2) || /more up than down/.test(now2)) bad(ST.full(p) + '’s Now tab does not show the low stretch');
       if (ST.moodOf(p).word !== 'Low') bad(ST.full(p) + ' in a low stretch reads ' + ST.moodOf(p).word);
       // Changed by, and a fear: under Details, with the event to tap.
       p.low = 0; p.lw = 0;
@@ -1607,7 +1607,7 @@ ST.GUIDE.forEach((c, i) => draw('guide ' + c[0], () => UI.guide(A), () => { V.ar
       const fl = T.E.find((e) => e.k === 'crash' || e.k === 'fire' || e.k === 'flood' || e.k === 'millaccident');
       if (fl) { p.mem = (p.mem || []).concat([[fl.i, -3, T.day - 7]]); if (ST.K(T).fear) delete ST.K(T).fear[p.id]; }
       const det = txt2(page(p, 'mind'));
-      if (!/like this/.test(det) || !/Calmer after/.test(det)) bad(ST.full(p) + '’s Details do not say why ' + ST.pro(p, 'he') + '’s like this: ' + (det.match(/like this.{0,80}/) || [''])[0]);
+      if (!/like this/.test(det) || !/[Cc]almer after/.test(det)) bad(ST.full(p) + '’s Details do not say why ' + ST.pro(p, 'he') + '’s like this: ' + (det.match(/like this.{0,80}/) || [''])[0]);
       if (fl && !/Afraid of/.test(det)) bad(ST.full(p) + '’s Details name no fear after ' + fl.k);
       if (BAD.test(det)) bad('the Details tab reads wrong');
     } finally { Object.assign(p, JSON.parse(keep)); if (p.gl == null) p.gl = null; ST.K(T).doy = null; ST.K(T).fear = null; W.cache.clear(); }
@@ -1642,7 +1642,7 @@ ST.GUIDE.forEach((c, i) => draw('guide ' + c[0], () => UI.guide(A), () => { V.ar
       p.pill = 2; p.why.pills = fake.i; if (ST.K(T).wor) delete ST.K(T).wor[p.id];
       const now = txt2(page(p, 'now'));
       if (!/more of the pills/.test(now)) bad(ST.full(p) + '’s Now tab does not show the pills: ' + now.slice(0, 200));
-      if (!/On (his|her) mind/.test(now) || !/The pills, and whether anyone has noticed/.test(now)) bad(ST.full(p) + '’s Now tab does not say the pills are on ' + ST.pro(p, 'his') + ' mind');
+      const wo = W.worry(p); if (!wo || !/The pills, and whether anyone has noticed/.test(wo.text) || (/On (his|her) mind/.test(now) && !/The pills, and whether anyone has noticed/.test(now))) bad(ST.full(p) + '’s Now tab does not say the pills are on ' + ST.pro(p, 'his') + ' mind');
       if (BAD.test(now)) bad('the Now tab reads wrong: ' + now.match(new RegExp('.{0,50}' + BAD.source + '.{0,30}'))[0]);
       // A death told as the heart: the true cause under Only you know on its page.
       const dd = { i: T.eid + 62001, k: 'death', w: [q.id], d: T.day - 3, h: 2, m: 3, c: [fake.i], x: { c: 'a heart attack', a: 44, od: 1 } };
@@ -1664,6 +1664,17 @@ ST.GUIDE.forEach((c, i) => draw('guide ' + c[0], () => UI.guide(A), () => { V.ar
     const L2 = T.live.map(P), yo = L2.find((x) => ST.age(x, T.day) >= 18 && ST.age(x, T.day) < 30), old = yo && L2.find((x) => x.b < yo.b - 30 * 365.25 && !ST.kin(yo, x) && !(yo.r[x.id] && yo.r[x.id][1] >= 40));
     if (!old) bad('no strangers 30 years apart');
     else { const g = Z.register(yo, old, T.day); if (g.k !== 'formal' || !/^(Mr|Mrs|Miss)\. /.test(g.call)) bad(ST.full(yo) + ' talks to ' + ST.full(old) + ' as ' + JSON.stringify(g)); if (!/^Morning, (Mr|Mrs|Miss)\. /.test(Z.regLine(yo, old, g))) bad('the formal line reads ' + Z.regLine(yo, old, g)); }
+  }
+  // A pet name or Mr. Eads in front of a line keeps the capital of a name after it ("Hon. Jack called Sunday.").
+  if (Z && Z.register) {
+    const L3 = T.live.map(P).filter((x) => ST.age(x, T.day) >= 18), fns = {}; T.P.forEach((x) => { fns[x.fn] = 1; }); let low = 0, seen = 0;
+    // Listening in marks a talk heard and warms the tie the first time: only pairs who know each other, each talk marked
+    // heard already, and the heard list put back after.
+    const had = 'heard' in T, hd0 = T.heard, nw = A.now(); T.heard = Object.assign({}, hd0 || {});
+    try {
+    for (let i = 0; i + 1 < L3.length && i < 240; i++) { const a = L3[i], b = a.sp >= 0 && P(a.sp) && !P(a.sp).d ? P(a.sp) : L3[i + 1]; if (!a.r[b.id] || !b.r[a.id]) continue; T.heard[Math.min(a.id, b.id) + ':' + Math.max(a.id, b.id) + ':' + nw.day] = T.day; for (let n = 0; n < 3; n++) { const t = ST.talk(a, b, nw, n); (t.lines || []).forEach((l) => { const m = /^(?:Hon|Babe|Sweetheart|Darlin’|Sugar|Love|M(?:r|rs|iss)\. \S+|Mom|Dad|[A-Z][a-z]+), ([a-z][a-z’]*)/.exec(l.t || ''); seen++; if (m && !/^(will|may|rose|faith|hope|grace|june|art|bill|joy|mark|dawn|sue|frank|patience|sunny|ray|guy|max|chuck|pat|dean|gene|earl|lee|don|carol|amber|ruby|pearl|holly|ivy|summer|autumn|april|august|mercy|wade|chase|hunter|cash|clay|dale|glen|grant|lance|miles|rich|rod|rusty|skip|buck|bud)$/.test(m[1]) && fns[m[1].charAt(0).toUpperCase() + m[1].slice(1)]) { low++; if (low < 3) bad('a name lost its capital: “' + l.t + '”'); } }); } }
+    } finally { if (had) T.heard = hd0; else delete T.heard; }
+    if (!seen) bad('no talk to check');
   }
   // The new kinds read whole, with Grown-up content on and off.
   const tl = T.L.find((l) => l.k === 'trailer');

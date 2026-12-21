@@ -8,7 +8,8 @@
   const D = ST.D, TR = D.TR, X = ST.X, clamp = ST.clamp, P = ST.P, here = ST.here;
 
   // ---------- Who believes it (R9) ----------
-  // Each rumour keeps, lazily, who doubts it (r.dq = { id: 1 }) and who will not believe it (r.no = { id: 1 }); everyone
+  // Each rumour keeps, lazily, who doubts it (r.dq = { id: 1 }) and who will not believe it (r.no = { id: 1 }); null or
+  // missing when nobody does (never deleted: a deleted key makes every rumour slow); everyone
   // else who heard it believes it. r.kn stays the version each one heard. A doubter takes half the hurt and passes
   // nothing on; a refuser takes none, holds it against whoever told them, and may stand up for the one it is about.
   // The story's own people (or someone who saw it, told by nobody) know it; a mother or father about their own child,
@@ -52,7 +53,7 @@
   // Someone who doubted it hears the same story again from someone else.
   ST.rehear = (q, r, ver, from) => {
     if (ST.stance0(q, r, ver, from, 1) !== 0) return;
-    delete r.dq[q.id]; if (!Object.keys(r.dq).length) delete r.dq;
+    delete r.dq[q.id]; if (!Object.keys(r.dq).length) r.dq = null;
     halfHurt(q, r, ver, 1);
   };
   // A refusal: the teller pays for it, and someone not family to the teller may stand up for the one it is about.
@@ -62,7 +63,9 @@
     if (!from || from === q || from.d) return;
     ST.bump1(q, from, -8, -10);
     const w = r.v[ver].w, s = P(w.find((id) => id !== q.id && P(id)));
-    if (!look && s && !s.d && SEVOF(r) >= 6 && !ST.kin(q, from) && ST.hashK(T.seed, q.id, r.i, 'defend') < 0.3) {
+    // One stands up for them in the open, once for each story (r.df): after that, the town knows where they stand.
+    if (!look && !r.df && s && !s.d && SEVOF(r) >= 6 && !ST.kin(q, from) && ST.hashK(T.seed, q.id, r.i, 'defend') < 0.3) {
+      r.df = 1;
       ST.ev('defend', [q.id, s.id, from.id], { m: ST.coarse ? 1 : 2, c: [r.ev], h: 9 + Math.floor(ST.hashK(T.seed, q.id, r.i, 'dh') * 12), x: { r: r.i }, f: -1 });
     }
   };
@@ -75,10 +78,10 @@
   ST.goPub = (r) => {
     if (!r || r.pub) return;
     r.pub = 1; ST.X.out(r.ev);
-    if (r.dq) { for (const k in r.dq) { const q = P(+k); if (q && !q.d) halfHurt(q, r, r.kn[k], 0); } delete r.dq; }
+    if (r.dq) { for (const k in r.dq) { const q = P(+k); if (q && !q.d) halfHurt(q, r, r.kn[k], 0); } r.dq = null; }
     if (r.no) {
       for (const k in r.no) { const q = P(+k); if (q && !q.d && kinOf(q, r, r.kn[k])) continue; delete r.no[k]; if (q && !q.d) halfHurt(q, r, r.kn[k], 0); }
-      if (!Object.keys(r.no).length) delete r.no;
+      if (!Object.keys(r.no).length) r.no = null;
     }
     if (r.v.length > 1) for (const k in r.kn) { const v = r.v[r.kn[k]]; if (!v || v.tw !== 2 || (r.no && r.no[k])) continue; const q = P(+k); if (q && !q.d) q.fool = Math.min(3, (q.fool || 0) + 1); }
   };
@@ -88,9 +91,10 @@
   // ---------- Grief with a shape (R11) ----------
   // p.gl: up to 4 losses still carried, [dead id, depth, day of the death, 'love' or 'torn']; p.grief stays their sum
   // (other code reads it) and p.why.grief the death behind the deepest. How deep it goes is set where the death happens
-  // (ST.die, sim2.js): a husband or wife 200 + 3 a year married, a child 320, a parent 90 + love, a brother or sister
+  // (ST.die, sim2.js): a husband or wife 200 + 3 a year married, a child 220 + kind + nerve (320 in the middle), a parent 90 + love, a brother or sister
   // 60 + love / 2, a friend 30 + love / 3. Someone on bad terms with the dead (love under -20) grieves torn: half as deep,
-  // with guilt. Each loss fades on its own, 1.5% a week (a point at least), and is let go under 10. Never rolls.
+  // with guilt. Each loss fades on its own, 1.5% a week (a point at least; faster for the steady, slower for the anxious),
+  // a husband, wife, child or parent under 40 only a point a month, and is let go under 10. Never rolls.
   // The simulation reads this. Any change here changes towns: raise ST.SIM.
   const GLMAX = 4;
   // The day of the year a death is remembered on: 29 February on the 28th.
@@ -138,14 +142,14 @@
     const d = T.P[e.w[0]]; if (!d || d === p) return false;
     p.gl = [[d.id, Math.round(p.grief), e.d, 'love']]; X.hold(e.i); glAdd(T, p.id, e.d); return true;
   };
-  // Husband and wife grieving the same child, one far deeper than the other (by more than 100): the death of that child,
-  // else -1. Pure.
+  // Husband and wife grieving the same child, one far deeper than the other (over 100, and more than half as deep again):
+  // the death of that child, else -1. Pure.
   ST.griefGap = (p, s) => {
     if (!p || !s || !p.gl || !s.gl) return -1;
     const T = ST.T;
     for (let i = 0; i < p.gl.length; i++) {
       const id = p.gl[i][0]; if (p.kids.indexOf(id) < 0 || s.kids.indexOf(id) < 0) continue;
-      for (let j = 0; j < s.gl.length; j++) if (s.gl[j][0] === id && Math.abs(p.gl[i][1] - s.gl[j][1]) > 100) { const d = T.P[id]; return d && d.dEv && T.ei[d.dEv] ? d.dEv : -1; }
+      for (let j = 0; j < s.gl.length; j++) { const a = p.gl[i][1], b = s.gl[j][1], hi = a > b ? a : b, lo = a > b ? b : a; if (s.gl[j][0] !== id || hi <= 100 || hi < lo * 1.5) continue; const d = T.P[id]; return d && d.dEv && T.ei[d.dEv] ? d.dEv : -1; }
     }
     return -1;
   };
@@ -155,10 +159,19 @@
     const T = ST.T;
     if (!p.gl && !lazyGl(p)) { const v = p.grief - Math.max(1, Math.round(p.grief * 0.015)); p.grief = v < 10 ? 0 : v; return; }
     const g = p.gl; let drop = false;
-    for (let i = g.length - 1; i >= 0; i--) { const v = g[i][1] - Math.max(1, Math.round(g[i][1] * 0.015)); if (v < 10) { g.splice(i, 1); drop = true; } else g[i][1] = v; }
+    // A husband or wife, a child or a parent is never quite let go: under 40 it fades a point a month, so the day still
+    // comes round for years.
+    const slow = (((ST.C.day / 7) | 0) + p.id) % 4 !== 0;
+    // A steady person gets back on their feet sooner (2% a week), an anxious one later (1%); 1.5% in the middle.
+    const rate = 0.02 - p.t[TR.nerve] / 10000;
+    for (let i = g.length - 1; i >= 0; i--) {
+      const x = g[i], id = x[0];
+      if (x[1] < 40 && slow && (id === p.wid || id === p.sp || p.kids.indexOf(id) >= 0 || p.pa.indexOf(id) >= 0)) continue;
+      const v = x[1] - Math.max(1, Math.round(x[1] * rate)); if (v < 10) { g.splice(i, 1); drop = true; } else x[1] = v;
+    }
     if (drop && !g.length) { p.gl = null; p.grief = 0; return; }
-    // The grief gap: every other week their love for each other slips a point (half a point a week).
-    if (p.sp >= 0 && p.id < p.sp && ((ST.C.day / 7) | 0) & 1) {
+    // The grief gap: every week their love for each other slips a point.
+    if (p.sp >= 0 && p.id < p.sp) {
       const s = T.P[p.sp];
       if (s && !s.d && ST.griefGap(p, s) > 0) { const a = p.r[s.id], b = s.r[p.id]; if (a && a[0] > -100) a[0]--; if (b && b[0] > -100) b[0]--; }
     }
@@ -174,7 +187,7 @@
   };
   // The day hook: on the date, the grief comes back (30 deeper for a week); in play, up to the grave in the afternoon.
   ST.hook('day', (C) => {
-    const T = ST.T, m = doyMap(T), k = doyLook(C.day), k7 = doyLook(C.day - 7);
+    const T = ST.T, m = doyMap(T), k = C.m === 1 && C.d === 29 ? -1 : C.m * 32 + C.d, k7 = doyLook(C.day - 7);
     const ids = k >= 0 ? m[k] : null, ids7 = k7 >= 0 ? m[k7] : null;
     if (ids) for (let n = 0; n < ids.length; n++) {
       const p = T.P[ids[n]], g = p.gl; if (!g || p.d) continue;
@@ -209,33 +222,37 @@
       for (let i = 0; i < m.length; i++) {
         const x = m[i]; if (x[0] === skip) continue; const e = T.ei[x[0]]; if (!e || e.k !== kind) continue;
         if (x.length < 3) x.push(day); else x[2] = day;
-        if (x[1]) { const v = Math.round(p.md + x[1] * 6); p.md = v < -100 ? -100 : v > 100 ? 100 : v; }
+        if (x[1]) { const v = Math.round(p.md + x[1] * 6) | 0; p.md = v < -100 ? -100 : v > 100 ? 100 : v; }
         if (K.fear) delete K.fear[p.id];
       }
     }
   };
-  ST.hook('ev', (e) => { if (e.k === 'millaccident' || e.k === 'flood' || e.k === 'crash') X.recall(e.k, e.i); });
+  ST.hook('ev', (e) => { if (e.k === 'millaccident' || e.k === 'flood') X.recall(e.k, e.i); });
 
   // ---------- Why she's like this: fears (D14) ----------
   // A memory of a flood, a fire, a wreck or an accident at the mill that was among the worst of their life (feel -3) and
   // still strong (over 40) leaves a fear: of the water, of fire, of the road, of the mill. So does the death of someone
   // close in one ("afraid of the road since Dad died on the county road"). It fades with the memory.
-  // Pure; kept per person for about a month beside the town (and dropped when a memory comes back).
+  // Pure; kept per person beside the town until it would change (and dropped when a memory comes back).
   // The simulation reads this. Any change here changes towns: raise ST.SIM.
   const FEARK = { flood: 'water', drowning: 'water', fire: 'fire', crash: 'road', millaccident: 'mill', dogbite: 'dog' };
   ST.FEARK = FEARK;
-  const NOF = [], DEATHF = (c) => (!c ? null : c === 'the flood' ? 'water' : c === 'an accident at the mill' ? 'mill' : /wreck/.test(c) ? 'road' : null);
+  const NOF = [], DEATHF = (c) => (!c ? null : c === 'the flood' ? 'water' : c === 'the fire' ? 'fire' : c === 'an accident at the mill' ? 'mill' : /wreck/.test(c) ? 'road' : null);
+  // The cache keeps the day the answer would next change (the first day a counted memory falls to 40), so it always
+  // gives what a fresh look would, whichever day filled it (a reopened save, the run-ahead copy, a screen).
   ST.fears = (p) => {
     const T = ST.T, m = p.mem; if (!m || !m.length) return NOF;
-    const K = ST.K(T), c = K.fear || (K.fear = {}), b = (T.day / 28) | 0, last = m[m.length - 1][0], o = c[p.id];
-    if (o && o[0] === b && o[1] === m.length && o[2] === last) return o[3];
-    let out = NOF;
+    const K = ST.K(T), c = K.fear || (K.fear = {}), last = m[m.length - 1][0], o = c[p.id];
+    if (o && T.day < o[0] && o[1] === m.length && o[2] === last && o[3].every((y) => T.ei[y[1]])) return o[3];
+    let out = NOF, until = Infinity;
     for (let i = m.length - 1; i >= 0; i--) {
       const x = m[i]; if (x[1] > -3) continue; const e = T.ei[x[0]]; if (!e) continue; const f = FEARK[e.k] || (e.k === 'death' && e.x ? DEATHF(e.x.c) : null);
-      if (!f || (out !== NOF && out.some((y) => y[0] === f))) continue;
-      if (ST.memStr(x, T.day) > 40) { if (out === NOF) out = []; out.push([f, e.i]); }
+      if (!f || ST.memStr(x, T.day) <= 40) continue;
+      const end = (x[2] || e.d) + 14 * (-x[1] * 30 + e.m * 10 - 40); if (end < until) until = end; // ST.memStr: a point every two weeks for these
+      if (out !== NOF && out.some((y) => y[0] === f)) continue;
+      if (out === NOF) out = []; out.push([f, e.i]);
     }
-    c[p.id] = [b, m.length, last, out];
+    c[p.id] = [until, m.length, last, out];
     return out;
   };
   ST.fearOf = (p, k) => { const f = ST.fears(p); for (let i = 0; i < f.length; i++) if (f[i][0] === k) return f[i][1]; return 0; };
@@ -294,6 +311,17 @@
     return null;
   };
   const roleIn = (k, role) => { const l = ST.firstLot(k); if (!l || !l.biz || l.biz.closed) return false; const s = l.biz.staff; for (let i = 0; i < s.length; i++) { const q = ST.T.P[s[i]]; if (q && q.job && q.job.role === role) return true; } return false; };
+  // What the one who noticed does about it, one roll among what fits: the doctor (when the clinic has one), the pastor
+  // (for someone with faith, when the church has one), or a day out with them (fishing, a drive, the game: what they
+  // like); for a drinker, as often as not, a drink together instead.
+  function helpFor(p, o, drinkOk) {
+    if (drinkOk && p.drink >= 1 && ST.ch(0.5)) return 'drink';
+    const ks = [];
+    if (roleIn('clinic', 'doctor')) ks.push('doctor');
+    if (p.t[TR.faith] > 45 && roleIn('church', 'pastor')) ks.push('pastor');
+    if (o.t[TR.soc] > 45) ks.push('outing');
+    return ks.length ? ks[ks.length > 1 ? ST.ri(ks.length) : 0] : 'outing';
+  }
   ST.hook('hh', (h) => {
     const T = ST.T, C = ST.C;
     for (let n = 0; n < h.m.length; n++) { const p = T.P[h.m[n]]; if (p.low && !p.d && !p.aw) lowMonth(p, T, C); }
@@ -308,7 +336,7 @@
     if (!noted && root > 0 && C.day - p.b >= 6574) {
       const o = noticer(p, T);
       if (o && ST.ch(0.25)) {
-        const k = p.drink >= 1 ? 'drink' : roleIn('clinic', 'doctor') ? 'doctor' : p.t[TR.faith] > 45 && roleIn('church', 'pastor') ? 'pastor' : 'outing';
+        const k = helpFor(p, o, true);
         const e = ST.ev('noticed', [o.id, p.id], { m: 2, c: [root], x: { s: 1, help: k }, f: 1 });
         w.lownote = e; w.lowhelp = e; noted = true; p.lwm = 0; ST.bump(o, p, 4, 4);
         if (k === 'drink') { p.drink = Math.min(3, p.drink + 1); if (p.drink >= 2 && p.why.drinking == null) p.why.drinking = e; } else ease = k === 'doctor' ? 2 : 1;
@@ -330,14 +358,14 @@
   }
   function lifted(p, T) {
     const w = p.why, cz = okE(T, w.lowhelp) && T.ei[w.lowhelp].d >= p.low ? w.lowhelp : p.job && okE(T, w.job) && T.ei[w.job].d >= p.low ? w.job : w.low;
-    if (okE(T, cz)) ST.ev('lifted', [p.id], { m: 2, c: [cz], f: 2 });
+    if (okE(T, cz)) ST.ev('lifted', [p.id], { m: ST.coarse ? 1 : 2, c: [cz], f: 2 }); // in the town's past, kept only when something cites it (the save stays small)
     p.low = 0; p.lw = 0; p.lwm = 0; p.n[3] = Math.min(100, p.n[3] + 15); delete w.lownote; delete w.lowhelp;
   }
 
   // ---------- Moods with momentum (R10) ----------
   // p.md runs from -100 to 100. The set point is worked out, never stored: kind and outgoing people bounce back high,
   // anxious and hot-headed ones low. The simulation reads this. Any change here changes towns: raise ST.SIM.
-  ST.setPoint = (p) => { const t = p.t; return clamp((t[TR.kind] + t[TR.soc] - t[TR.nerve] - t[TR.temper]) / 4, -40, 40); };
+  ST.setPoint = (p) => { const t = p.t; return clamp((t[TR.kind] + t[TR.soc] - t[TR.nerve] - t[TR.temper]) / 2, -40, 40); };
   // Needs that stand at MDMID on average leave the mood at the set point (the plan's 50, moved to where the town's
   // needs really stand, so the average mood of the living sits near +20 and not +30).
   ST.MDMID = 65;
@@ -346,9 +374,19 @@
   ST.hook('weekAll', (p) => {
     const n = p.n, t = p.t;
     // Grief, illness and a low stretch hold the mood down while they last (the needs alone don't carry them).
-    const tg = clamp((t[0] + t[1] - t[6] - t[2]) / 4, -40, 40) + (n[0] + n[1] + n[2] + n[3] + n[4]) / 5 - ST.MDMID
-      - (p.grief > 40 ? Math.min(35, (p.grief - 40) / 4) : 0) - (p.ill ? 12 : 0) - (p.low ? 20 : 0);
-    const md = p.md, v = Math.round(md + (tg - md) * (0.25 - t[6] / 600));
+    // So do the things that go on and on: out of work, drinking hard or deep in the pills, strain, a marriage gone cold.
+    // (Written out without helpers: this runs for everyone every week.)
+    let sp = (t[0] + t[1] - t[6] - t[2]) / 2; if (sp < -40) sp = -40; else if (sp > 40) sp = 40;
+    let tg = sp + (n[0] + n[1] + n[2] + n[3] + n[4]) / 5 - ST.MDMID;
+    const g = p.grief; if (g > 40) tg -= g > 200 ? 40 : (g - 40) / 4;
+    if (p.ill) tg -= 15;
+    if (p.low) tg -= 10 + 10 * p.lw;
+    if (p.st === 'jobless') tg -= 15;
+    if (p.drink >= 2 || p.pill >= 2) tg -= 10;
+    if (p.sx > 40) tg -= (p.sx - 40) / 2.4; // at most 25
+    if (p.sp >= 0 && !p.sep) { const r = p.r[p.sp]; if (r && r[0] < 0) tg -= 10; }
+    // (| 0: a whole number, never -0, so the field stays a small integer for the engine: people stay fast.)
+    const md = p.md, v = Math.round(md + (tg - md) * (0.25 - t[6] / 600)) | 0;
     if (v !== md) p.md = v < -100 ? -100 : v > 100 ? 100 : v;
   });
   // Two years of moods, one letter a month (A is -100, Z is 100), for the mood line on a person's page, from 13 on.
@@ -367,20 +405,36 @@
 
   // ---------- Strain and breaking points (R15) ----------
   // p.sx, 0 to 100, for grown-ups. It builds on an honest person carrying a secret, an owner whose shop has lost money
-  // three months running, the jobless, a shy council member, and a kind foreman made to hand out the slips (sim3.js);
+  // three months running, the jobless, a shy council member, a household behind on the bills, and a kind foreman made
+  // to hand out the slips (sim3.js);
   // a circle meeting that week, faith, a warm marriage and a hobby ease it (by at most half while the cause lasts). At 60, 80 and 95 (each once until it falls
-  // under 40, p.sxm) something gives, in a way that fits the person; after it, 40 less.
+  // under 20, p.sxm) something gives, in a way that fits the person and not the same way twice; after it, 40 less.
   const TH = [60, 80, 95];
   // The secret is still a secret, and theirs.
   const secret = (p) => { const r = p.sec >= 0 ? ST.T.R[p.sec] : null; return r && !r.pub && !r.dead && r.ab.indexOf(p.id) >= 0 ? r : null; };
   ST.strainSecret = secret;
-  // What weighs on them most: the kept event a break cites. The simulation reads this. Any change here changes towns.
+  // A shy council member's seat: the election (or the appointment) that put them there, newest first. Only looked up
+  // when a break or a worry needs it (rare), so a walk back through the record is cheap enough.
+  const seatEv = (p) => {
+    const T = ST.T; if (T.council.seats.indexOf(p.id) < 0) return -1;
+    for (let i = T.E.length - 1; i >= 0; i--) { const e = T.E[i]; if ((e.k === 'election' || e.k === 'seat') && e.w.indexOf(p.id) >= 0) return e.i; }
+    return -1;
+  };
+  // What weighs on them most: the kept event a break cites. Else the newest bad memory of something that happened to
+  // them or to their own family (never somebody else's trouble); else nothing, and a break passes quietly.
+  // The simulation reads this. Any change here changes towns.
   ST.strainCause = (p) => {
     const T = ST.T, w = p.why, ok = (x) => (x != null && x > 0 && T.ei[x] ? x : -1);
     const r = secret(p), own = p.job && p.job.role === 'owner' ? T.L[p.job.pl].biz : null;
-    const list = [w.strain, w.guilt, r && p.t[TR.honest] > 60 ? r.ev : -1, own && own.red >= 3 ? w.biz : -1, p.st === 'jobless' ? w.jobless : -1];
+    const h = p.hh >= 0 ? T.H[p.hh] : null;
+    const list = [w.strain, w.guilt, r && p.t[TR.honest] > 60 ? r.ev : -1, own && own.red >= 3 ? w.biz : -1, p.st === 'jobless' ? w.jobless : -1, h && h.sav < 0 ? h.why.broke : -1];
     for (let i = 0; i < list.length; i++) if (ok(list[i]) > 0) return list[i];
-    const m = p.mem; if (m) for (let i = m.length - 1; i >= 0; i--) if (m[i][1] <= -2 && T.ei[m[i][0]]) return m[i][0];
+    if (p.t[TR.soc] < 35) { const se = seatEv(p); if (se > 0) return se; }
+    const m = p.mem;
+    if (m) for (let i = m.length - 1; i >= 0; i--) {
+      if (m[i][1] > -2) continue; const e = T.ei[m[i][0]]; if (!e) continue;
+      for (let j = 0; j < e.w.length; j++) { const id = e.w[j]; if (id === p.id || id === p.sp || p.kids.indexOf(id) >= 0 || p.pa.indexOf(id) >= 0) return e.i; }
+    }
     return -1;
   };
   // A circle that meets this week: weekly ones every week, a first-of-the-month one in the month's first week, and only
@@ -391,6 +445,8 @@
     if (t[TR.honest] > 60 && ((p.afr != null && p.afr >= 0) || secret(p) || p.why.guilt != null)) d += 2;
     if (p.job) { if (p.job.role === 'owner') { const b = T.L[p.job.pl].biz; if (b && b.red >= 3) d += 2; } } else if (p.st === 'jobless') d += 1;
     if (t[TR.soc] < 35 && T.council.seats.indexOf(p.id) >= 0) d += 1;
+    // Behind on the bills, with the town knowing it (the household broke, still in the red).
+    { const h = p.hh >= 0 ? T.H[p.hh] : null; if (h && h.sav < 0 && okE(T, h.why.broke) && ST.C.day - p.b > 9131) d += 1; }
     // Afraid of the mill since the accident, and working there (D14).
     if (p.job && p.job.pl === T.millId && p.mem && ST.fearOf(p, 'mill')) d += 1;
     if (!d && !p.sx) return;
@@ -403,23 +459,31 @@
     // gone it all comes off, and time alone takes off one a week.
     d = d ? d - Math.floor(Math.min(f, d) / 2) : -(f || 1);
     const sx = clamp(p.sx + d, 0, 100); p.sx = sx;
-    if (sx < 40) { if (p.sxm) p.sxm = 0; return; }
+    // A stretch of strain ends only when it has nearly gone (under 20): until then each mark breaks once, and each way
+    // of breaking comes at most once (p.sxm: bits 0-2 the marks, bits 3-7 the ways used). A cause that never lets up
+    // breaks them at most three times, then they carry it, under a lot of strain.
+    if (sx < 20) { if (p.sxm) p.sxm = 0; return; }
     for (let i = 0; i < 3; i++) if (sx >= TH[i] && !(p.sxm & (1 << i))) { p.sxm |= 1 << i; snap(p); return; }
   });
-  // Something gives. One roll among the ways that fit the person, in a fixed order.
+  const WAYS = ['outburst', 'brokedown', 'binge', 'walkedoff', 'confessed'];
+  // Something gives. One roll among the ways that fit the person (and that they have not broken in yet this stretch),
+  // in a fixed order.
   function snap(p) {
     const T = ST.T, C = ST.C, t = p.t, cz = ST.strainCause(p);
     p.sx = Math.max(0, p.sx - 40);
     if (cz < 0) return; // nothing on record to name: it passes quietly
     const r = secret(p), wc = (T.cases || []).find((c) => c.wrong && !c.fixed && c.cu === p.id);
-    const ways = [];
-    if (t[TR.temper] > 65) ways.push('outburst');
-    if (t[TR.nerve] < 35 && !p.low) ways.push('brokedown');
-    if (p.drink >= 1 && p.drink < 3 && !p.dry) ways.push('binge');
-    if (t[TR.amb] > 65 && p.job && p.job.role !== 'owner' && C.day - p.job.since > 365) ways.push('walkedoff'); // not from a job just started
-    if (t[TR.honest] > 70 && (r || wc)) ways.push('confessed');
+    const ways = [], used = (k) => p.sxm & (8 << WAYS.indexOf(k));
+    if (t[TR.temper] > 65 && !used('outburst')) ways.push('outburst');
+    if (t[TR.nerve] < 35 && !p.low && !used('brokedown')) ways.push('brokedown');
+    if (p.drink >= 1 && p.drink < 3 && !p.dry && !used('binge')) ways.push('binge');
+    if (t[TR.amb] > 65 && p.job && p.job.role !== 'owner' && C.day - p.job.since > 365 && !used('walkedoff')) ways.push('walkedoff'); // not from a job just started
+    if (t[TR.honest] > 70 && (r || wc) && !used('confessed')) ways.push('confessed');
+    // None of those fits well: a short temper a little over the middle still flares, a nerve a little under it gives.
+    if (!ways.length) { if (t[TR.temper] > 50 && !used('outburst')) ways.push('outburst'); else if (t[TR.nerve] < 50 && !p.low && !used('brokedown')) ways.push('brokedown'); }
     if (!ways.length) return; // nothing in them breaks: it passes quietly
     const k = ways.length > 1 ? ways[ST.ri(ways.length)] : ways[0];
+    p.sxm |= 8 << WAYS.indexOf(k);
     delete p.why.strain;
     if (k === 'outburst') {
       const seat = T.council.seats.indexOf(p.id) >= 0, hall = seat ? T.L.find((l) => l.k === 'hall') : null, pl = hall ? hall.i : p.rt && p.rt[0] ? p.rt[0][0] : -1;
@@ -475,7 +539,7 @@
     if (!helped && p.pill >= 2 && root > 0 && (((C.day / 7) | 0) + p.id) % 4 === 0) {
       const o = noticer(p, T);
       if (o && ST.ch(0.2)) {
-        const k = roleIn('clinic', 'doctor') ? 'doctor' : p.t[TR.faith] > 45 && roleIn('church', 'pastor') ? 'pastor' : 'outing';
+        const k = helpFor(p, o, false);
         w.pillhelp = ST.ev('noticed', [o.id, p.id], { m: 2, c: [root], x: { s: 1, help: k, pill: 1 }, f: 1 }); helped = true; ST.bump(o, p, 3, 4);
       }
     }
@@ -524,7 +588,7 @@
   // weeks or has just laid people off), sick (a husband or wife, a child or a parent who is ill), grief (a loss still
   // deeper than 100), secret (their own: talk about them that has not come out, an affair, guilt, the pills), money (the
   // household is in the red; bills: under $2,500 put by with children at home), staff (the shop they work at is losing
-  // money), alone (widowed, living alone), strain (over 60), work (out of work), shop (their shop is losing money), marriage (their
+  // money), alone (widowed, living alone), strain (over 50), work (out of work), shop (their shop is losing money), marriage (their
   // husband or wife has gone cold on them), child (a grown child out of work or drinking), health (a condition of their
   // own), crush (a teenager seeing someone), parent (a parent past 75), and the bills for anyone over 40 who owns a house
   // with a mortgage. Pure (banner, PLAN 1.13 rule 8): kept per person for the week beside the town, never saved.
@@ -558,7 +622,7 @@
     else if (p.afr != null && p.afr >= 0 && T.P[p.afr]) { const rr = (T.R || []).find((x) => x && x.k === 'affair' && !x.dead && x.ab.indexOf(p.id) >= 0); put('secret', 70, rr ? rr.ev : -1, p.afr); }
     else if (r) put('secret', 66, r.ev);
     else if (ok(T, w.guilt) > 0) put('secret', 62, w.guilt);
-    if (p.sx > 60) put('strain', 55 + (p.sx - 60) / 2, ST.strainCause(p));
+    if (p.sx > 50) put('strain', 50 + (p.sx - 50) / 2, ST.strainCause(p));
     if (p.st === 'jobless' && ok(T, w.jobless) > 0 && a >= 18) put('work', 64, w.jobless);
     const head = !!h && a >= 18 && (ST.adults(h)[0] === p || (p.sp >= 0 && !p.sep && ST.adults(h)[0] === T.P[p.sp]));
     if (head && h.sav < 0) { const e = ok(T, h.why.broke) > 0 ? h.why.broke : ok(T, h.why.tight); if (e > 0) put('money', 58 + Math.min(10, -h.sav / 1000), e); }
@@ -569,7 +633,9 @@
       if (k.drink >= 2 && ok(T, k.why.drinking) > 0) { put('child', 52, k.why.drinking, k.id); break; }
       if (k.st === 'jobless' && ok(T, k.why.jobless) > 0) { put('child', 46, k.why.jobless, k.id); break; }
     }
-    if (p.hc && p.hc.length && a >= 35) { for (let i = p.hc.length - 1; i >= 0; i--) { const x = p.hc[i]; if (x[0] !== 'arm') { put('health', 34 + Math.min(16, (a - 35) / 3), ok(T, x[3]), -1); break; } } }
+    // Their own health: a weak heart or bad lungs, or something new in the last two years, weighs on them; an old ache
+    // they have long lived with hardly does (and a memory far gone cannot worry about itself).
+    if (p.hc && p.hc.length && a >= 35) { for (let i = p.hc.length - 1; i >= 0; i--) { const x = p.hc[i]; if (x[0] === 'arm' || x[0] === 'low' || (x[0] === 'mem' && x[2] >= 2)) continue; const big = x[0] === 'heart' || x[0] === 'lungs' || T.day - x[1] < 730; put('health', big ? 34 + Math.min(16, (a - 35) / 3) : 20, ok(T, x[3]), -1); break; } }
     if (a < 20 && p.dt >= 0 && T.P[p.dt] && !T.P[p.dt].d) put('crush', 40, -1, p.dt);
     for (let i = 0; i < p.pa.length; i++) { const q = p.pa[i] >= 0 ? T.P[p.pa[i]] : null; if (q && !q.d && !q.aw && T.day - q.b > 27393 && a >= 30) { put('parent', 30, q.bEv > 0 && T.ei[q.bEv] ? q.bEv : -1, q.id); break; } }
     if (head && h.own && h.mort > 0 && a >= 25) put('mortgage', 24, -1);

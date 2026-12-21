@@ -229,7 +229,7 @@
       if (p.st === 'jobless' && p.drink >= 1 && hour >= 15 && hour < 18 && r2 < 0.7) return retAt(lotOf(T, look, 'bar'), 'drinking early', home);
       if (hour >= 9 && hour < 17) { if (r < 0.34 && free) { const s0 = spotFor(T, look, p, day, c, hour); if (s0) return retO(s0); } if (r < 0.18) return retAt(lotOf(T, look, 'grocery'), 'shopping', home); if (r < 0.26) return retAt(lotOf(T, look, 'library'), 'at the library', home); if (r < 0.34 && a > 60 && !ST.fearOf(p, 'water')) return retAt(lotOf(T, look, 'park'), 'on a bench at the park', home); if (r < 0.4 && (p.wid != null || p.gl)) return retAt(lotOf(T, look, 'cemetery'), 'visiting the grave', home); }
     }
-    if (hour >= 17 && hour < 19 && r < 0.2 && a >= 10 && h && hasDog(h) && lotOf(T, look, 'park') >= 0) return retAt(lotOf(T, look, 'park'), 'walking the dog', home);
+    if (hour >= 17 && hour < 19 && r < 0.2 && a >= 10 && h && hasDog(h) && lotOf(T, look, 'park') >= 0 && !(p.mem && ST.fearOf(p, 'water'))) return retAt(lotOf(T, look, 'park'), 'walking the dog', home);
     // evenings and days off
     if (hour >= 17 && hour < 23) {
       if (p.drink >= 1 && r2 < (p.drink === 1 ? (c.dow >= 4 ? 0.16 : 0.05) : 0.2 + p.drink * 0.15) * (a > 74 ? 0.3 : 1)) return retAt(lotOf(T, look, 'bar'), p.drink >= 2 ? 'drinking' : 'having a beer', home);
@@ -764,6 +764,7 @@
     for (let i = 0; i < rt.length; i++) {
       const e = rt[i], w = e[5]; if (!(e[1] & (1 << c.dow)) || hour < e[2] || hour >= e[2] + (RTLEN[w] || 2)) continue;
       const l = T.L[e[0]]; if (!X.rtPlaceOk(l) || !X.rtWhy(p, e, day)) continue;
+      if (l.k === 'park' && p.mem && ST.fearOf(p, 'water')) continue; // afraid of the water since the flood: not down by the creek (D14)
       if (w === 'teen' && (c.m === 8 || c.m === 9) && !T.flags.schoolClosed) continue; // football Fridays: at the game
       if (!wk && p.job) { const jo = OPEN[T.L[p.job.pl].k] || [8, 17]; if (hour >= jo[0] && hour < jo[1]) continue; }
       if (!wk && p.st === 'commute' && hour >= 6 && hour < 18) continue;

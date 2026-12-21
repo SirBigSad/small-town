@@ -26,9 +26,9 @@
     }
     if (gone) return h;
     const hc = (p.hc || []).slice();
-    if (hc.length || p.preg || p.low) {
+    if (hc.length || p.preg) {
       h += shead('Health');
-      h += '<div class="card">' + (p.preg ? '<div class="kv"><span>Expecting' + (p.preg.told ? '' : ' ' + secret) + '</span><b>Due in ' + ST.MON[ST.ymd(p.preg.due).m] + '</b></div>' : '') + hc.map((c) => kv(D.COND[c[0]] + (c[0] === 'mem' ? (c[2] >= 3 ? ', badly' : c[2] === 2 ? ', and getting worse' : '') : ''), 'since ' + ST.year(c[1]))).join('') + (p.low ? '<div class="kv"><span>A low stretch ' + secret + '</span><b>keeping away from people</b></div>' : '') + '</div>';
+      h += '<div class="card">' + (p.preg ? '<div class="kv"><span>Expecting' + (p.preg.told ? '' : ' ' + secret) + '</span><b>Due in ' + ST.MON[ST.ymd(p.preg.due).m] + '</b></div>' : '') + hc.map((c) => kv(D.COND[c[0]] + (c[0] === 'mem' ? (c[2] >= 3 ? ', badly' : c[2] === 2 ? ', and getting worse' : '') : ''), 'since ' + ST.year(c[1]))).join('') + '</div>'; // a low stretch has its own card on the Now tab (S2)
     }
     if (p.st === 'student' && a >= 5) {
       const t = X.teacherOf(p);
@@ -197,8 +197,9 @@
   };
 
   // ---------- why a person is how they are ----------
-  UI.whyRows = (A, p) => {
-    const T = ST.T, ws = ST.whyOf(p); if (!ws.length) return '';
+  // keep (optional): which rows to show; seen (optional): the events shown, marked as each row is drawn.
+  UI.whyRows = (A, p, keep, seen) => {
+    const T = ST.T, ws = ST.whyOf(p).filter((w) => !keep || keep(w)); if (!ws.length) return ''; if (seen) ws.forEach((w) => { seen[w.ev] = 1; });
     // The player's own view: every reason stays. Ones the town can't see (secrets, private drinking, guilt) carry the Only you know tag.
     const pub = {}; (ST.W ? ST.W.publicWhy(p) : ws.filter((w) => !w.sec)).forEach((w) => { pub[w.ev] = 1; });
     return shead('Why') + '<div class="card tight">' + ws.map((w) => { const e = T.ei[w.ev]; return btn('event', w.ev, 'erow', '<span class="dot" style="background:var(--' + ST.cat(e) + ')"></span><span class="ebody"><span class="etext">' + esc(w.t) + '</span><span class="emeta">' + esc(ST.headline(e)) + ' · ' + ST.year(e.d) + (!pub[w.ev] ? ' ' + secret : '') + '</span></span>' + svg('chev', 16)); }).join('') + '</div>';

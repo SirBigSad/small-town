@@ -772,7 +772,7 @@
     else if (vac > 0 && ((open - idle >= 2 && ch(0.3 * T.econ.x)) || (T.live.length < 150 && ch(0.3)) || (vac > 1 && ch(ST.TUNE.arrivevac.v * T.econ.x * ST.WY(C.y).leavex)) || ch(ST.TUNE.arrive.v))) ST.arrive();
     if (ch(1 / 75)) fire();
     if (ch(0.004)) { const a = adultsHere().filter(ST.drives); if (a.length) ST.crash(pick(a), false); }
-    T.R.forEach((r) => { if (!r.dead && C.day - r.born > 520) { r.dead = 1; delete r.dq; delete r.no; } }); // talk that died down keeps no doubters (S2-A)
+    T.R.forEach((r) => { if (!r.dead && C.day - r.born > 520) { r.dead = 1; if (r.dq) r.dq = null; if (r.no) r.no = null; } }); // talk that died down keeps no doubters (S2-A)
     T.hang = T.L.filter((l) => ['diner', 'bar', 'church', 'park', 'grocery', 'alley', 'cafe', 'pizza', 'salon', 'library'].indexOf(l.k) >= 0 && !(l.biz && l.biz.closed)).map((l) => l.i);
     // forget the small stuff
     const cut = C.day - 21; let n = 0;

@@ -1918,5 +1918,5 @@ body.lefty .cdeck .dctrl { flex-direction: row; }
 .mdcard .mdline { display: flex; align-items: flex-end; gap: 3px; height: 38px; margin-bottom: var(--s-2); }
 .mdcard .mdline i { flex: 1; min-width: 3px; border-radius: 2px; background: var(--ink-3); opacity: .7; }
 .mdcard .mdline i.hi { background: var(--ink-2); opacity: .9; }
-.mdcard .mdline i.lo { background: var(--ink-3); opacity: .4; }
+.mdcard .mdline i.lo { background: var(--loss); opacity: 1; min-height: 6px; }
 .secret-card .strainwhy, .mdcard .strainwhy { display: block; width: 100%; text-align: left; margin-top: var(--s-2); padding: 0; background: none; border: 0; color: var(--frog); font: 600 14px/20px var(--f-ui); }
