@@ -103,7 +103,7 @@ module.exports = { start, fresh, spread, holder, totals, dollars };
 // Seed 7 with its past, two years with the ledger on: every year balances. Then on a copy a test hook adds $100 to a
 // household outside ST.mv on a set day: the year's check names that household, and its replay names that very day.
 if (require.main === module) {
-  ['data', 'sim1', 'sim2', 'sim3', 'sim4', 'sim5', 'sim13', 'view', 'view2'].forEach((f) => require('../src/' + f + '.js'));
+  ['data', 'sim1', 'sim2', 'sim3', 'sim4', 'sim5', 'sim6', 'sim13', 'view', 'view2'].forEach((f) => require('../src/' + f + '.js'));
   const ST = global.ST, { found } = require('./found.js');
   let bad = 0; const fail = (m) => { bad++; console.log('FAIL ledger: ' + m); };
   found(7); const pack = ST.pack();

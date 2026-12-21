@@ -16,7 +16,7 @@ function addPerson(T, o) {
   const base = first(T.P, (p) => p.aw && !p.d && p.sp < 0, 'person away');
   const p = JSON.parse(JSON.stringify(base)), id = T.P.length;
   Object.assign(p, { id: id, fn: 'Zed', ln: 'Lawtest' + id, bn: 'Lawtest' + id, pa: [-1, -1], sp: -1, ex: [], kids: [], hh: -1, job: null, r: {}, mem: [], kn: null,
-    dt: -1, dts: 0, g: null, preg: null, after: null, wid: null, wid0: null, reg: -1, d: 0, arr: T.day - 10, aw: T.day - 10, hc: null, eng: 0, sep: 0, fv: null, fe: null }, o || {});
+    dt: -1, dts: 0, g: null, preg: null, after: null, wid: null, wid0: null, reg: -1, d: 0, arr: T.day - 10, aw: T.day - 10, hc: null, eng: 0, sep: 0, fv: null, fe: null, md: 0, mdh: '', sx: 0, sxm: 0, fool: 0 }, o || {});
   T.P.push(p); return p;
 }
 // A new event at the end of the record (today, unless d is given), shaped like the last one of its kind.
@@ -35,6 +35,7 @@ const LAWTEST = {
   // ---- Bodies ----
   'b-mother-age': (ST, T) => { const m = first(T.P, (p) => p.sex === 'f' && p.d === 0 && ageOf(T, p) > 30 && !p.kids.length, 'woman'); const k = addPerson(T, { pa: [m.id, -1], b: m.b + 13 * YR }); m.kids.push(k.id); },
   'b-father-age': (ST, T) => { const f = first(T.P, (p) => p.sex === 'm' && !p.d && ageOf(T, p) > 30, 'man'), m = first(T.P, (p) => p.sex === 'f' && !p.d && Math.abs(p.b - f.b) < 3 * YR && p.kids.every((id) => Math.abs(T.P[id].b - (f.b + 14 * YR)) > 400), 'woman'); const k = addPerson(T, { pa: [m.id, f.id], b: f.b + 14 * YR }); m.kids.push(k.id); f.kids.push(k.id); },
+  'b-mood': (ST, T) => { first(live(T), (p) => ageOf(T, p) > 30, 'grown-up').md = 140; },
   'b-old': (ST, T) => { addPerson(T, { b: T.day - 112 * YR }); },
   'b-born-dead': (ST, T) => { addPerson(T, { b: T.day - 1000, d: T.day - 2000 }); },
   'b-one-death': (ST, T) => { const p = addPerson(T, { b: T.day - 70 * YR, d: T.day }); addEv(T, 'death', [p.id]); addEv(T, 'death', [p.id]); },
@@ -93,6 +94,13 @@ const LAWTEST = {
   'k-secret-open': (ST, T) => { const r = first(T.R, (x) => x.pub && T.ei[x.ev] && T.ei[x.ev].x, 'rumour everyone heard'); T.ei[r.ev].x.s = 1; },
   'k-trail': (ST, T) => { const r = first(T.R, (x) => !x.dead && Object.keys(x.kn).length, 'living rumour'), q = first(live(T), (p) => r.kn[p.id] == null, 'someone who has not heard'); r.at = Object.assign({}, r.at || {}); r.at[q.id] = [-1, 12]; },
   'k-rumour-subject': (ST, T) => { T.R[0].ab = T.R[0].ab.concat([T.P.length + 50]); },
+  // S2-A: who believes it.
+  'k-doubt': (ST, T) => { const r = first(T.R, (x) => !x.dead && Object.keys(x.kn).length, 'rumor'), q = first(live(T), (p) => r.kn[p.id] == null, 'someone who has not heard'); r.dq = r.dq || {}; r.dq[q.id] = 1; },
+  // A story that came out (made public here if none has: k-secret-open is of the same group), and someone who is no
+  // family of anyone in it still refusing it.
+  'k-refuse-out': (ST, T) => { const nk = (x, p) => r0(x, p), r0 = (x, p) => x.kn[p.id] != null && x.ab.indexOf(p.id) < 0 && x.ab.concat(x.v[x.kn[p.id]] ? x.v[x.kn[p.id]].w : []).every((a) => a === p.id || (p.sp !== a && !ST.kin(p, T.P[a])));
+    const r = first(T.R, (x) => !x.dead && live(T).some((p) => nk(x, p)), 'rumor with a hearer who is no kin'), q = live(T).find((p) => nk(r, p)); r.pub = 1; r.no = r.no || {}; r.no[q.id] = 1; },
+  'k-defend': (ST, T) => { const r = first(T.R, (x) => !x.dead && !x.pub && Object.keys(x.kn).some((k) => x.ab.indexOf(+k) < 0 && !(x.no && x.no[k]) && T.P[+k] && !T.P[+k].d), 'quiet rumor'), q = +Object.keys(r.kn).find((k) => r.ab.indexOf(+k) < 0 && !(r.no && r.no[k]) && T.P[+k] && !T.P[+k].d); addEv(T, 'defend', [q, r.ab[0], r.ab[0]], { x: { r: r.i }, c: [r.ev] }); },
   'k-memory-event': (ST, T) => { first(live(T), (x) => x.mem && x.mem.length, 'person with memories').mem.push([T.eid + 5000, 0]); },
   // ---- Place ----
   'p-closed-shop': (ST, T) => { const l = first(T.L, (x) => x.biz && !x.biz.pub && !x.biz.closed && x.biz.staff.length && x.k !== 'farm', 'shop with staff'); l.biz.closed = T.day; l.biz.cash = 0; },
@@ -169,7 +177,7 @@ function run(ST, pack) {
 }
 module.exports = { LAWTEST, run, answers };
 if (require.main === module) {
-  ['data', 'sim1', 'sim2', 'sim3', 'sim4', 'sim5', 'sim13', 'view', 'view2', 'words', 'audit', 'laws'].forEach((f) => require('../src/' + f + '.js'));
+  ['data', 'sim1', 'sim2', 'sim3', 'sim4', 'sim5', 'sim6', 'sim13', 'view', 'view2', 'words', 'audit', 'laws'].forEach((f) => require('../src/' + f + '.js'));
   const { found } = require('./found.js'); found(7); const t = Date.now(), f = run(global.ST, global.ST.pack());
   f.forEach((m) => console.log('FAIL', m));
   console.log(f.length ? f.length + ' problems' : 'Each of the ' + global.ST.LAWS.length + ' laws catches its own fault (' + ((Date.now() - t) / 1000).toFixed(1) + ' s).');

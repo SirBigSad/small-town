@@ -8,15 +8,15 @@
 (function (ST) {
   'use strict';
   ST.NEWS = {
-    id: 'deep0',
-    title: 'Deep where you look',
+    id: 'real2',
+    title: 'Inner life',
     items: [
-      { t: 'Open anyone’s page and see their day, hour by hour: it matches the map.', try: 'Open someone grown up, Now tab: under “Day with” their day runs from getting up to bed. Tap the pin beside an hour from this morning: the Map opens at that hour with them ringed where the day says. Then tap Yesterday: the strip shows that day instead.' },
-      'Looking closely never changes the town: whatever you open, and however often, the town goes on just the same.',
-      { t: 'Big counts in Town records now have commas (1,234 people).', try: 'Open the Town tab, then Records: the last two rows count people, and a count over a thousand has a comma (1,234 people).' },
-      { t: 'Shops, farms, the mill, the school and the town offices keep books now. Open one to see this year: money in, money out and its regular visits.', try: 'Open the Map, tap the diner, then Open: under This year it shows money in, money out and regular visits, and a line for last year.' },
-      { t: 'Little things: coffee order, how they take their eggs, the song from when they were sixteen.', try: 'Open anyone grown up, Story tab: under Little things are their coffee, eggs, middle name and the song from when they were 16. Open a child of school age: a favorite color, a cereal and what they want to be.' },
-      { t: 'A life in numbers: hours at work, cups of coffee at the diner, Sundays in church, worked out from their life.', try: 'Open someone retired, Story tab: A life in numbers says something like how many hours at their old work. Open someone who has died, About tab: the obituary ends with its biggest numbers.' },
+      { t: 'People weigh what they hear: a mother won’t believe it of her son, and some won’t believe a word of it even once everyone else does.', try: 'Open the Town tab, then Only you know, and open a rumor that several people know: under the versions, look for “Won’t believe it” or “Has doubts” with names. Open one of them, Details: under What she’s heard it says Won’t believe it.' },
+      { t: 'Someone who won’t believe a story may stand up for the person it’s about, and say so to whoever told them.', try: 'After a few weeks of play, look through Catch up and the News for a line saying someone “won’t hear a word against” someone. Tap it: it names who stood up for whom and who told them.' },
+      { t: 'Moods last. A grown-up’s page shows the last two years a month at a time, with a plain line such as “Lower than usual since March”.', try: 'Open anyone over 13, Now tab: under Usually, The last two years shows a row of bars and one line under it. Open someone grieving or out of work a long time: the line says lower than usual.' },
+      { t: 'Someone in a long bad mood is never called Content, and their day with them has quieter words.', try: 'Find someone whose last two years say “Lower than usual”: their mood under their name is not Content or Doing fine, and Day with them has no “cheerful”.' },
+      { t: 'Strain builds up and comes out: a temper lost at the council, a three-day drunk, walking off the job, or the truth told at last.', try: 'Skip a few weeks, then open Catch up: look for someone who walked off the job or told the truth about the talk. Roger has a line of his own for them.' },
+      { t: 'Only you can see who is under a lot of strain, and what started it.', try: 'Open the shop owner of a shop in the red, Now tab: if they are under strain, an Only you know card says “Under a lot of strain” with what started it. Tap it to open that event.' },
       'Not yet tried on a phone.'
     ]
   };

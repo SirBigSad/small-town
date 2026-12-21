@@ -210,7 +210,12 @@
     }
     // Usually (S1-B): the habits that put them in the same place at the same hour, with the year each began.
     if (!gone && p.rt) { const us = W.usual(p); if (us.length) h += LOOK.label('Usually') + '<div class="list boxed">' + us.map((u) => LOOK.row({ act: 'place', arg: u.pl, icon: 'pin', title: esc(u.when), sub: esc(u.what) + ' · since ' + u.since })).join('') + '</div>'; }
+    // The last two years (S2-A, R10): a month a bar from the mood line, with one plain line under it.
+    if (!gone && ST.age(p, now.day) >= 13 && W.moodLine) { const ml = W.moodLine(p); if (ml) h += LOOK.label('The last two years') + '<div class="card mdcard"><div class="mdline" aria-hidden="true">' + ml.vals.map((v) => '<i class="' + (v < -40 ? 'lo' : v > 30 ? 'hi' : '') + '" style="height:' + (4 + Math.round(Math.max(0, Math.min(1, (v + 60) / 120)) * 32)) + 'px"></i>').join('') + '</div><p class="ctext">' + esc(ml.line) + '</p>' + (ml.ev > 0 ? btn('event', ml.ev, 'strainwhy', 'What weighs on ' + esc(ST.pro(p, 'him')) + ': ' + esc(ml.why)) : '') + '</div>'; }
     if (!gone) h += UI.whyRows(A, p);
+    // Strain nobody else can see (S2-A, R15), with what started it.
+    const st = gone || !W.strain ? null : W.strain(p);
+    if (st) h += '<div class="card secret-card"><span class="tag sec">Only you know</span><p class="ctext ink">' + esc(st.text) + '</p>' + (st.why ? (st.ev > 0 ? btn('event', st.ev, 'strainwhy', 'It started with this: ' + esc(st.why)) : '<p class="ctext">' + esc(st.why) + '</p>') : '') + '</div>';
     // A new family nobody on the street has welcomed yet (S1-A, h.unw).
     if (!gone && h0 && h0.unw && ST.age(p, now.day) >= 18) h += '<div class="card secret-card"><span class="tag sec">Only you know</span><p class="ctext">Nobody on the street has come by yet.</p></div>';
     // Only you know: their own secrets, under a quiet Roger with a finger to his lips (E10).
@@ -317,6 +322,8 @@
     return h;
   };
 
+  // S2-A (R9): whether they believe what they heard. Someone who refuses a story that has come out "still won't believe it".
+  const STANCE = (k) => (k.stance === 'refuses' ? '<span class="tag bad">' + (k.r.pub ? 'Still won’t believe it' : 'Won’t believe it') + '</span> ' : k.stance === 'doubts' ? '<span class="tag sec">Doubts it</span> ' : '<span class="tag">Believes it</span> ');
   // Details (the old Mind tab): needs, wants and fears, beliefs, what shaped them, standing, what they have heard, memories.
   const details = (A, p, now) => {
     const T = ST.T, gone = !!(p.d || p.aw); let h = LOOK.label('Details');
@@ -328,7 +335,7 @@
     h += UI.standCard(A, p);
     const heard = ST.knows(p).filter((k) => !k.own);
     h += LOOK.label('What ' + ST.pro(p, 'he') + '’s heard', heard.length || null);
-    h += heard.length ? '<div class="list">' + heard.map((k) => btn('rumor', k.r.i, 'erow', '<span class="dot" style="background:var(--gossip)"></span><span class="ebody"><span class="etext">' + esc(ST.rumorText(k.r, k.ver)) + '</span><span class="emeta">' + (k.wrong ? (k.r.x && k.r.x.unproven ? '<span class="tag sec">Unproven</span>' : '<span class="tag bad">Wrong story</span>') : '<span class="tag ok">True</span>') + ' ' + (k.r.pub ? 'common knowledge' : Object.keys(k.r.kn).length + ' people know') + '</span></span>')).join('') + '</div>' : empty('No gossip has reached ' + him(p) + '.');
+    h += heard.length ? '<div class="list">' + heard.map((k) => btn('rumor', k.r.i, 'erow', '<span class="dot" style="background:var(--gossip)"></span><span class="ebody"><span class="etext">' + esc(ST.rumorText(k.r, k.ver)) + '</span><span class="emeta">' + (k.wrong ? (k.r.x && k.r.x.unproven ? '<span class="tag sec">Unproven</span>' : '<span class="tag bad">Wrong story</span>') : '<span class="tag ok">True</span>') + ' ' + STANCE(k) + (k.r.pub ? 'common knowledge' : Object.keys(k.r.kn).length + ' people know') + '</span></span>')).join('') + '</div>' : empty('No gossip has reached ' + him(p) + '.');
     const mem = (p.mem || []).map((m) => [m[1], T.ei[m[0]]]).filter((m) => m[1] && Math.abs(m[0]) >= 2 && !W.hushed(m[1])).sort((x, y) => Math.abs(y[0]) - Math.abs(x[0]) || y[1].d - x[1].d).slice(0, 8);
     h += LOOK.label('Carries with ' + him(p));
     h += mem.length ? '<div class="list">' + mem.map((m) => btn('event', m[1].i, 'erow', '<span class="dot" style="background:' + (m[0] > 0 ? 'var(--family)' : 'var(--loss)') + '"></span><span class="ebody"><span class="etext">' + esc(ST.text(m[1])) + '</span><span class="emeta">' + ST.year(m[1].d) + ' · ' + (m[0] >= 3 ? 'one of the best days' : m[0] > 0 ? 'a good memory' : m[0] <= -3 ? 'never got over it' : 'still stings') + '</span></span>')).join('') + '</div>' : empty('Nothing heavy.');

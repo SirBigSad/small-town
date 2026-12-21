@@ -192,6 +192,19 @@
     movedseats: (e, F, T) => F.p(e.w[0]) + ' found somewhere else to sit' + (e.w[1] != null && P(e.w[1]) ? ', away from ' + F.p(e.w[1]) : '') + '.'
   });
   Object.assign(CAT, { usual: 'town', scattered: 'town', emptyseat: 'loss', movedseats: 'trouble' });
+  // Stage S2-A (R9, R15): standing up for someone against a story, and the ways strain comes out.
+  const CONFESSED = { affair: (F, e) => F.p(e.w[0]) + ' owned up to it: ' + (e.w[1] != null && P(e.w[1]) ? he(P(e.w[0])) + ' has been seeing ' + F.p(e.w[1]) : 'the talk about ' + him(P(e.w[0])) + ' is true') + '.',
+    theft: (F, e) => F.p(e.w[0]) + ' owned up to the stealing everyone had been talking about.', drinking: (F, e) => F.p(e.w[0]) + ' said it straight out: the talk about the drinking is true.',
+    debt: (F, e) => F.p(e.w[0]) + ' admitted the family is behind on everything.', jail: (F, e) => F.p(e.w[0]) + ' owned up to the night in the county jail.', past: (F, e) => F.p(e.w[0]) + ' told people the truth about the past.' };
+  Object.assign(TXT, {
+    defend: (e, F) => F.p(e.w[0]) + ' won’t hear a word against ' + F.p(e.w[1]) + (e.w[2] != null && P(e.w[2]) ? ', and told ' + F.p(e.w[2]) + ' so to ' + his(P(e.w[2])) + ' face.' : '.'),
+    outburst: (e, F) => (e.x && e.x.seat ? F.p(e.w[0]) + ' stood up at the council meeting, said what nobody else would, and walked out.' : F.p(e.w[0]) + ' lost ' + his(P(e.w[0])) + ' temper in front of everyone and said things ' + he(P(e.w[0])) + ' can’t take back.'),
+    brokedown: (e, F) => F.p(e.w[0]) + ' came apart under it all, and hasn’t been right since.',
+    binge: (e, F) => F.p(e.w[0]) + ' was gone three days on a drunk and came home looking like death.',
+    walkedoff: (e, F, T) => F.p(e.w[0]) + ' walked off the job at ' + ST.pnEv(e, T) + (e.x && e.x.yrs >= 2 ? ' after ' + e.x.yrs + ' years' : '') + ' and didn’t go back.',
+    confessed: (e, F) => (CONFESSED[e.x && e.x.k] || ((F2, e2) => F2.p(e2.w[0]) + ' told the truth about what people had been saying.'))(F, e)
+  });
+  Object.assign(CAT, { defend: 'gossip', outburst: 'trouble', brokedown: 'loss', binge: 'trouble', walkedoff: 'work', confessed: 'gossip' });
   Object.assign(CAT, { vfdretire: 'town', torch: 'town', pancake: 'town', rivalopen: 'work', pricewar: 'money', warover: 'work', farmback: 'work', farmsold: 'money', titlerun: 'school', gteam: 'school', ggame: 'school', gseason: 'school', gtitle: 'school' });
   Object.assign(CAT, { shortweeks: 'work', fullweeks: 'work', millrumor: 'gossip', millfight: 'town', millnotice: 'work', millreprieve: 'work', leanyear: 'money', shoplocal: 'town', shophit: 'work', petition: 'town', staked: 'town', newhouse: 'town', tight: 'money', secondjob: 'money', bill: 'money' });
 
@@ -394,6 +407,12 @@
     cleared: (e, p) => (mine(e, p) ? 'It’s in the paper. I didn’t do it, and now everybody knows. I read it four times.' : 'It’s in the paper. We sent the wrong one to jail. I was on that jury.'),
     homeplace: (e, p) => { const k = e.x.k, me = e.w[0] === p.id; if (k === 'argue') return me ? 'The children are fighting over the house. Over my house, while I’m still here to hear it.' : 'We can’t agree about Mom and Dad’s house. Nobody’s speaking at Sunday dinner.'; if (k === 'took') return me ? 'One of the children has the house now. I’m glad somebody’s in it.' : e.w[1] === p.id ? 'Moved into the home place. My old room is the kids’ room now.' : 'The house went to ' + nm1(e.w[1]) + '. Nobody asked me.'; if (k === 'bought') return e.w[1] === p.id ? 'Bought the others out. The home place is ours now. It cost more than money.' : nm1(e.w[1]) + ' bought us out of the house. It’s done, anyway.'; return me ? 'They sold the house. Somebody else will hang curtains in my kitchen.' : 'The home place is sold. Drove by it one more time.'; },
     confess: (e, p) => (mine(e, p) ? 'I told them. It was me. I should have said so years ago.' : ''),
+    defend: (e, p, o) => (mine(e, p) ? 'Heard what they’re saying about ' + nm1(e.w[1]) + '. I told ' + nm1(e.w[2]) + ' to keep it to ' + ST.pro(P(e.w[2]), 'himself') + '.' : ''),
+    outburst: (e, p) => (mine(e, p) ? 'I said it. All of it, in front of everybody. I’m not sorry. I’m a little sorry.' : ''),
+    brokedown: (e, p) => (mine(e, p) ? 'I couldn’t get out of bed today. Or yesterday.' : ''),
+    binge: (e, p) => (mine(e, p) ? 'I don’t remember most of the last three days.' : ''),
+    walkedoff: (e, p) => (mine(e, p) ? 'Walked out in the middle of the shift. Didn’t even take my coat.' : ''),
+    confessed: (e, p) => (mine(e, p) ? 'I told the truth. Everyone knows now. I slept all night for the first time in months.' : ''),
     stayed: () => 'We talked until the sun came up. We’re staying together.',
     fair: (e, p) => (mine(e, p) ? (e.x.n > 1 ? 'Won the pie contest again. That makes ' + e.x.n + '. I don’t mean to gloat. I do a little.' : 'Won the pie contest! The ribbon is on the refrigerator.') : 'Second at the fair, behind ' + nm1(e.w[0]) + '. Again.'),
     graduated: () => 'Graduated. Everybody keeps asking what’s next.',

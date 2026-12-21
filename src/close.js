@@ -240,17 +240,27 @@
   // Children have their own words; nobody is grumpy before coffee while having it; the three o'clock slump is at three.
   const KIDMOODS = { early: ['sleepy', 'bright', 'wide awake'], mid: ['busy', 'cheerful', 'full of beans'], slump: ['fidgety', 'cheerful', 'a little tired'], eve: ['easy', 'tired', 'happy'], late: ['sleepy', 'yawning', 'restless'] };
   const COFFEE = /coffee|breakfast/;
-  const MOODS2 = { ill: ['poorly', 'worn out', 'aching', 'feverish'], grief: ['heavy-hearted', 'quiet', 'far away', 'teary'] };
+  // Many words, so someone sick in bed all day for weeks does not read the same day after day (PLAN 1.8 step 11).
+  const MOODS2 = { ill: ['poorly', 'worn out', 'aching', 'feverish', 'under the weather', 'laid up', 'weak', 'sore all over', 'resting', 'not up to much', 'dozing on and off', 'propped up on pillows'], grief: ['heavy-hearted', 'quiet', 'far away', 'teary', 'numb', 'lost in thought', 'red-eyed', 'hollow'] };
   // One word a block from a small curve through the day (grumpy before coffee, the three o'clock slump), hashed per hour;
   // someone ill or grieving has their own words. From S2-A it follows p.md.
+  const MOODSLOW = { early: ['heavy', 'flat', 'slow to get going', 'dragging', 'gray'], mid: ['quiet', 'going through the motions', 'distracted', 'short with people', 'flat'], slump: ['flat', 'tired', 'far away', 'heavy', 'staring at nothing'], eve: ['quiet', 'low', 'tired', 'withdrawn', 'heavy'], late: ['restless', 'lying awake', 'low', 'turning things over', 'wide awake and low'] };
+  const DIM = ['quiet', 'so-so', 'subdued'];
+  const BRIGHT = /^(cheerful|bright|content|full of beans|happy|wide awake)$/;
+  // The mood that lasts on a day: today p.md, a past month from the mood line p.mdh (one letter a month, newest last).
+  const mdOn = (T, p, day) => { const back = Math.floor((T.day - day) / 30.44); if (back <= 0 || !p.mdh || !ST.mdVal) return p.md || 0; return back < p.mdh.length ? ST.mdVal(p.mdh.charAt(p.mdh.length - 1 - back)) : p.md || 0; };
+  Z.mdOn = mdOn;
   const moodAt = (T, p, day, h, act) => {
     const r = Z.h('mood', p.id, day, h);
-    if (p.ill) return MOODS2.ill[Math.floor(r * 4)];
-    if (p.grief > 60) return MOODS2.grief[Math.floor(r * 4)];
+    if (p.ill) return MOODS2.ill[(Math.floor(Z.h('illw', p.id) * 12) + day * 5 + h) % 12]; // every word in turn, day by day
+    if (p.grief > 60) return MOODS2.grief[Math.floor(r * MOODS2.grief.length)];
     const part = h < 9 ? 'early' : h < 14 ? 'mid' : h < 17 ? 'slump' : h < 21 ? 'eve' : 'late';
-    const age = ST.age(p, day);
-    if (age < 14 || (age < 18 && part === 'early')) return KIDMOODS[part][Math.floor(r * 3)];
+    const age = ST.age(p, day), md = mdOn(T, p, day);
+    // A long bad mood (under -40) has its own words, never cheerful; a middling low one loses the bright words.
+    if (md < -40) return MOODSLOW[part][Math.floor(r * 5)];
+    if (age < 14 || (age < 18 && part === 'early')) { const k = KIDMOODS[part][Math.floor(r * 3)]; return md < -15 && BRIGHT.test(k) ? DIM[Math.floor(Z.h('dim', p.id, day, h) * 3)] : k; }
     const m = MOODS[part][Math.floor(r * 3)];
+    if (md < -15 && BRIGHT.test(m)) return DIM[Math.floor(Z.h('dim', p.id, day, h) * 3)];
     if (h === 15 && m === 'a little tired') return 'a three o’clock slump';
     return m === 'grumpy before coffee' && COFFEE.test(act || '') ? 'glad of the coffee' : m;
   };
@@ -351,6 +361,8 @@
     if (!out || !out.hours) return 'no day';
     if (out.none) return null;
     const p = T.P[out.id], day = out.day, an = Z.anchors(T, 'p', p.id, day), er = Z.errands(T, day).by[p.id] || [];
+    // S2-A (D1 back-edit): the mood words follow the mood that lasts; under -40 never cheerful.
+    if (mdOn(T, p, day) < -40 && !p.ill && !(p.grief > 60)) { const b = (out.blocks || []).find((x) => BRIGHT.test(x.mood || '')); if (b) return 'someone in a long bad mood is “' + b.mood + '” at ' + b.from; }
     for (let h = 6; h <= 22; h++) {
       const got = out.hours[h];
       if (out.fix[h] != null) {
@@ -468,7 +480,8 @@
     const ch = T.L.find((l) => l.k === 'church');
     if (p.t[ST.D.TR.faith] > 52) { const from = Math.max(here0, p.b + 5 * YR), n = Math.round(yrs(from, end) * 52.18); if (n > 0) lines.push({ k: 'church', n: n, kept: 0, al: false, pl: ch ? ch.i : -1, what: 'church' }); }
     // Miles to work out of town: there and back each working day since the commute began.
-    if (p.st === 'commute' && p.com && p.com.since < end) { const mi = Z.MILES[p.com.town] || 20, n = Math.round(yrs(p.com.since, end) * YR * DPW * mi * 2); if (n > 0) lines.push({ k: 'commute', n: n, kept: 0, al: false, pl: -1, what: p.com.town }); }
+    // The light save forgets the commute of someone dead 30 years (ST.packLight): so does this, either way.
+    if (p.st === 'commute' && p.com && p.com.since < end && !(p.d && T.day - p.d > ST.LONG)) { const mi = Z.MILES[p.com.town] || 20, n = Math.round(yrs(p.com.since, end) * YR * DPW * mi * 2); if (n > 0) lines.push({ k: 'commute', n: n, kept: 0, al: false, pl: -1, what: p.com.town }); }
     // The other usuals: nights at the bar, Sundays at a grave, evening walks with the dog.
     (p.rt || []).forEach((r) => {
       const l = T.L[r[0]]; if (!l || r[3] >= end) return; const n = Math.round(yrs(r[3], end) * 52.18 * bits(r[1])), k = r[5] === 'grave' ? 'grave' : r[5] === 'dog' ? 'dog' : l.k === 'bar' ? 'bar' : null;

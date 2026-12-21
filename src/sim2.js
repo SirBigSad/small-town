@@ -9,7 +9,7 @@
   const followed = (p) => ST.T.follow && ST.T.follow.indexOf(p.id) >= 0;
 
   // ---------- rumors: who knows what, and which version ----------
-  const SEV = { affair: 18, theft: 14, drinking: 6, debt: 5, pregnant: 5, fired: 6, health: -3, fight: 6, arson: 20, jail: 8, past: 7 };
+  const SEV = ST.SEV = { affair: 18, theft: 14, drinking: 6, debt: 5, pregnant: 5, fired: 6, health: -3, fight: 6, arson: 20, jail: 8, past: 7 };
   ST.rumor = (k, about, evId, knowers, x) => {
     const T = ST.T, r = { i: T.R.length, k: k, ev: evId, ab: about, born: ST.C.day, v: [{ w: about.slice(), tw: 0, by: -1 }], kn: {}, n: 0, pub: 0, dead: 0 };
     if (x) r.x = x;
@@ -17,11 +17,16 @@
     (knowers || []).forEach((id) => { const p = P(id); if (!p) return; r.kn[id] = 0; (p.kn = p.kn || []).push(r.i); });
     return r;
   };
-  ST.learn = (q, r, ver, from) => {
-    if (r.kn[q.id] != null) return;
+  // Who believes it (S2-A, R9, sim6.js): the listener believes it (the full hurt), doubts it (half, and passes nothing
+  // on) or will not believe it (none, and holds it against the teller). A doubter who hears the same story again from
+  // someone else may come round. look: told while the player listens in (view.js): no event is made.
+  ST.learn = (q, r, ver, from, look) => {
+    if (r.kn[q.id] != null) { if (from && r.dq && r.dq[q.id] && r.kn[q.id] === ver) ST.rehear(q, r, ver, from); return; }
     r.kn[q.id] = ver; (q.kn = q.kn || []).push(r.i); r.n++;
-    const v = r.v[ver], sev = SEV[r.k] || 5, T = ST.T;
-    v.w.forEach((id) => { const s = P(id); if (!s || s === q) return; ST.bump1(q, s, -sev, -sev); s.rep = clamp(s.rep - (sev > 0 ? 1 : -1), -100, 100); });
+    const v = r.v[ver], sev = SEV[r.k] || 5, T = ST.T, st = ST.stance0(q, r, ver, from, 0);
+    if (st === 0) v.w.forEach((id) => { const s = P(id); if (!s || s === q) return; ST.bump1(q, s, -sev, -sev); s.rep = clamp(s.rep - (sev > 0 ? 1 : -1), -100, 100); });
+    else if (st === 1) { (r.dq || (r.dq = {}))[q.id] = 1; v.w.forEach((id) => { const s = P(id); if (!s || s === q) return; ST.bump1(q, s, -sev / 2, -sev / 2); }); }
+    else ST.refused(q, r, ver, from, look);
     // Told about your own husband or wife: that gets dealt with face to face, soon.
     if (r.k === 'affair' && q.sp >= 0 && v.w.indexOf(q.sp) >= 0 && !q.cf) q.cf = [r.i, from ? from.id : -1, ver];
     // Told a false story about yourself: find out who started it.
@@ -33,8 +38,9 @@
       if (liar && here(liar)) { ST.bump(q, liar, -35, -40); q.why['grudge' + liar.id] = e; liar.rep = clamp(liar.rep - 6, -100, 100); }
       q.rep = clamp(q.rep + 8, -100, 100);
       Object.keys(r.kn).forEach((id) => { if (r.kn[id] === ver) { const o = P(+id); if (o && o !== q) ST.bump1(o, q, sev * 0.7, 4); } });
+      ST.fooled(r, ver);
     }
-    if (!r.pub && r.n > T.live.length * 0.3) { r.pub = 1; ST.X.out(r.ev); }
+    if (!r.pub && r.n > T.live.length * 0.3) ST.goPub(r);
   };
   ST.gossip = (p, q) => gossip(p, q);
   // How many are on the trail is kept on r.at under a symbol (never saved; counted again once after a save is opened).
@@ -44,7 +50,10 @@
   function gossip(p, q, talk) {
     const T = ST.T; if (!p.kn || !p.kn.length) return;
     const r = T.R[p.kn[ri(p.kn.length)]];
-    if (!r || r.dead || r.kn[q.id] != null) return;
+    if (!r || r.dead) return;
+    if ((r.dq && r.dq[p.id]) || (r.no && r.no[p.id])) return; // nobody passes on what they don't believe (S2-A)
+    // A doubter told the same story again by someone else (S2-A): it may stick this time.
+    if (r.kn[q.id] != null) { if (r.dq && r.dq[q.id] && r.kn[q.id] === r.kn[p.id] && r.ab.indexOf(p.id) < 0) ST.learn(q, r, r.kn[p.id], p); return; }
     if (r.ab.indexOf(p.id) >= 0) return; // people don't spread their own secrets
     let ver = r.kn[p.id];
     if (r.v[ver].dead) return;
@@ -173,7 +182,8 @@
   const TALKJOB = { diner: 1, bar: 1, salon: 1, barber: 1 };
   ST.interact = (p, mul) => {
     if (p.out) return; // away for a few days (in the hospital, on a trip)
-    if (p.low && rnd() < 0.5) return; // keeping to themselves
+    // Keeping to themselves: a low stretch, or a low mood (S2-A, R10).
+    { const sk = (p.low ? 0.5 : 0) + (p.md < -40 ? 0.15 : 0); if (sk && rnd() < sk) return; }
     const T = ST.T, C = ST.C, a = age(p); let q = null, clock = 0; const r = rnd();
     // The town's past before its last ten years talks as it did before S1 (someone p knows, else anyone): the usual
     // crowd and next door only from then on, the way habits begin only in the last five (founding cost, PLAN 1.7).
@@ -227,7 +237,7 @@
     // luck is shrunk by the same factor k the talk was scaled by (a newcomer, a close tie), or a close tie would swing more.
     ST.bump(p, q, (mul > 1 && !rel[4] ? d + nz * k * (1 / Math.sqrt(mul) - 1) : d) * mul, (d > 0 ? 0.8 : -0.8) * mul);
     p.n[2] = Math.min(100, p.n[2] + 3 * mul); q.n[2] = Math.min(100, q.n[2] + 3 * mul);
-    if (d < -2.2 && a >= 14 && age(q) >= 14 && p.t[TR.temper] + q.t[TR.temper] > 105 && ch(0.05 * mul)) argument(p, q);
+    if (d < -2.2 && a >= 14 && age(q) >= 14 && p.t[TR.temper] + q.t[TR.temper] > 105 && ch(0.05 * mul * (p.md < -30 ? 1.3 : 1))) argument(p, q);
     // A favor is done or not by the dice alone; following someone no longer makes them do more favors (PLAN S1-0).
     else if (d > 3.5 && a >= 16 && ch(0.03 * mul) && ch(ST.THIN.favor[ST.coarse ? 0 : 1])) { const at = talkPlace(p, q), fe = ev('favor', [p.id, q.id], { m: 1, p: at[0], h: at[1] }); ST.bump(p, q, 5, 4); ST.X.owe(p, q, fe); }
     // Whoever works the counter at the diner, the bar or the salon hears everything first and passes it on (S1-C).
@@ -713,7 +723,7 @@
     const h = HH(p), aff = ST.aff(p, s);
     if (p.id < s.id) {
       // The marriage itself: money trouble, drink and crowding wear on it; kindness holds it up.
-      let d = (p.t[TR.kind] + s.t[TR.kind] - 84) / 30 + (rnd() - 0.5) * 3 - (h ? h.ten / 55 : 0) - (p.drink + s.drink) * 0.6 + (48 - (aff + ST.aff(s, p)) / 2) / 45;
+      let d = (p.t[TR.kind] + s.t[TR.kind] - 84) / 30 + (rnd() - 0.5) * 3 - (h ? h.ten / 55 : 0) - (p.drink + s.drink) * 0.6 + (48 - (aff + ST.aff(s, p)) / 2) / 45 + Math.min(0, p.md + s.md) / 80; // a bad mood wears on it (S2-A, R10)
       ST.bump(p, s, d, d > 0 ? 0.5 : -0.5);
       const mo = p.sex === 'f' ? p : s.sex === 'f' ? s : null, fa = mo === p ? s : p;
       if (mo && fa.sex === 'm' && age(mo) < 43 && age(mo) >= 18) {
@@ -754,7 +764,7 @@
       if (teller) { ST.bump(p, teller, -25, -30); ST.bump(s, teller, -40, -40); s.why['grudge' + teller.id] = e; }
       return;
     }
-    r.pub = 1; ST.X.out(r.ev);
+    ST.goPub(r);
     const other = P(r.ab[0] === s.id ? r.ab[1] : r.ab[0]);
     if (other) { ST.bump(p, other, -70, -60); p.why['grudge' + other.id] = e; if (here(other) && ch(0.5)) { const r2 = ST.rel(p, other); if (!r2[4]) { const f = ev('feud', [p.id, other.id], { m: 3, c: [e], f: -2 }); r2[4] = f; ST.rel(other, p)[4] = f; } } }
     ST.bump1(p, s, -45, -70); s.afr = -1; if (other) other.afr = -1;
@@ -965,7 +975,7 @@
   // ---------- drink and trouble ----------
   function drink(p, a) {
     const T = ST.T, C = ST.C;
-    const push = (p.st === 'jobless' && p.jl && C.day - p.jl > 90 ? 1 : 0) + (p.grief > 60 ? 1 : 0) + (why(p, 'divorce') >= 0 && C.day - T.ei[p.why.divorce].d < 500 ? 1 : 0);
+    const push = (p.st === 'jobless' && p.jl && C.day - p.jl > 90 ? 1 : 0) + (p.grief > 60 ? 1 : 0) + (why(p, 'divorce') >= 0 && C.day - T.ei[p.why.divorce].d < 500 ? 1 : 0) + (p.md < -40 ? 1 : 0);
     if (p.drink < 3 && ch((ST.TUNE.drink.v + push * 0.003 + (p.drink === 1 ? 0.0004 : 0)) * (0.5 + p.t[TR.nerve] / 100))) {
       p.drink++;
       if (p.drink === 2) { const e = ev('drinking', [p.id], { m: 2, c: [why(p, 'jobless'), why(p, 'grief'), why(p, 'divorce')], x: { s: 0 } }); p.why.drinking = e; ST.rumor('drinking', [p.id], e, HH(p) ? HH(p).m.filter((id) => age(P(id)) > 12) : [p.id]); }
@@ -1045,13 +1055,15 @@
     // Stealing when the money runs out.
     if (h && h.sav < (h.why.tight != null ? -1500 : -3000) && p.t[TR.honest] < 38 && ch(ST.TUNE.theft.v) && !p.jail) {
       const from = p.job ? T.L[p.job.pl] : T.L.find((l) => l.k === 'grocery' || l.k === 'hardware');
-      if (from) {
-        const amt = 200 + ri(30) * 100, e = ev('theft', [p.id], { m: 2, p: from.i, c: [why(h, 'broke'), why(h, 'tight'), why(p, 'jobless')], x: { s: 1, amt: amt } });
+      // Only with a reason on record (broke, tight or out of work; S2-A: every theft has a cause).
+      const cz = [why(h, 'broke'), why(h, 'tight'), why(p, 'jobless'), why(p, 'drinking')].filter((x) => x >= 0 && T.ei[x]);
+      if (from && cz.length) {
+        const amt = 200 + ri(30) * 100, e = ev('theft', [p.id], { m: 2, p: from.i, c: cz, x: { s: 1, amt: amt } });
         if (from.biz && from.biz.cash != null) ST.mv('b', from, 'h', h, amt, 'theft'); else ST.mv('in', null, 'h', h, amt, 'theft');
         const r = ST.rumor('theft', [p.id], e, [p.id]); p.sec = r.i;
         T.crime = (T.crime || 0) + 1;
         if (!ch(0.15)) ST.X.caseOpen('theft', e, p.id, from.own >= 0 ? from.own : -1, from.i);
-        else if (ch(cops ? 0.9 : 0.4)) { T.ei[e].x.s = 0; r.pub = 1; const ar = ev('arrest', [p.id], { m: 3, c: [e], p: pol ? pol.i : -1, f: -3 }); p.rep = clamp(p.rep - 40, -100, 100); if (p.job && p.job.role !== 'owner') { const boss = T.L[p.job.pl].own; ST.lose(p, 'fired', [ar]); if (boss >= 0) ST.bump(P(boss), p, -50, -70); } if (ch(0.5)) ST.todo(C.day + 30, 'jail', { p: p.id, ev: ar, mo: 3 + ri(10) }); }
+        else if (ch(cops ? 0.9 : 0.4)) { T.ei[e].x.s = 0; ST.goPub(r); const ar = ev('arrest', [p.id], { m: 3, c: [e], p: pol ? pol.i : -1, f: -3 }); p.rep = clamp(p.rep - 40, -100, 100); if (p.job && p.job.role !== 'owner') { const boss = T.L[p.job.pl].own; ST.lose(p, 'fired', [ar]); if (boss >= 0) ST.bump(P(boss), p, -50, -70); } if (ch(0.5)) ST.todo(C.day + 30, 'jail', { p: p.id, ev: ar, mo: 3 + ri(10) }); }
       }
     }
     // Money that passes through one pair of hands.
@@ -1160,7 +1172,7 @@
       const p = P(t.p); if (!p || p.d || !p.aw || (p.jail && age(p) < 104)) return;
       // With family still in town, the news comes home: a death in the paper and a funeral here.
       if (p.kids.concat(p.pa, ST.sibs(p), [p.sp]).some((id) => id >= 0 && here(P(id)))) { ST.die(p, pick(D.DEATHS_OLD), [], null, true); return; }
-      p.d = ST.C.day; p.cz = 'away from here';
+      p.d = ST.C.day; p.cz = 'away from here'; p.md = 0; p.mdh = ''; p.sx = 0; p.sxm = 0; // the dead carry no mood (S2-A)
       if (p.sp >= 0) { const s = P(p.sp); s.sp = -1; s.sep = 0; s.wid = p.id; p.wid0 = s.id; p.sp = -1; p.sep = 0; }
       if (p.dt >= 0) { P(p.dt).dt = -1; p.dt = -1; }
     }

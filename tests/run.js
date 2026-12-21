@@ -1,6 +1,6 @@
 // Founds a town and runs its 60 years of history, then prints what came of it. Run: node tests/run.js [seed] [--ledger]
 // --ledger (S0.7-A): also plays a copy one more year with the ledger on (tests/ledger.js) and prints the money in and out.
-['data', 'sim1', 'sim2', 'sim3', 'sim4', 'sim5', 'sim13', 'view', 'view2', 'laws'].forEach((f) => require('../src/' + f + '.js'));
+['data', 'sim1', 'sim2', 'sim3', 'sim4', 'sim5', 'sim6', 'sim13', 'view', 'view2', 'laws'].forEach((f) => require('../src/' + f + '.js'));
 const ST = global.ST, ARGS = process.argv.slice(2), seed = +(ARGS.filter((a) => a[0] !== '-')[0] || 7);
 const start0 = ST.realDay(2026, 11, 13);
 // The real-life check (S1.2-B, tests/life.js) counts this town's past as it is written; its hooks only count.
@@ -21,6 +21,10 @@ const ages = live.map((p) => ST.age(p, T.day)); console.log('kids', ages.filter(
 const sz = (o) => Math.round(JSON.stringify(o).length / 1024);
 console.log('sizes P', sz(T.P), 'E', sz(T.E), 'R', sz(T.R), 'rel avg', Math.round(live.reduce((a, p) => a + Object.keys(p.r).length, 0) / live.length), 'commute', live.filter((p) => p.st === 'commute').length, 'feuds live', live.reduce((a, p) => a + Object.keys(p.r).filter((k) => p.r[k][4]).length, 0) / 2);
 console.log('groups', T.G.filter((g) => !g.gone).map((g) => g.k + ':' + g.m.length).join(' '), '| cases', T.cases.length, JSON.stringify(T.cases.reduce((a, c) => { a[c.st + (c.wrong ? '-wrong' : '')] = (a[c.st + (c.wrong ? '-wrong' : '')] || 0) + 1; return a; }, {})), '| loans', T.D.length, 'promises', JSON.stringify(T.W.reduce((a, w) => { a[w.k + w.st] = (a[w.k + w.st] || 0) + 1; return a; }, {})));
+// S2-A: moods, strain and who believes it.
+{ const avg = (L) => (L.length ? Math.round(L.reduce((a, p) => a + (p.md || 0), 0) / L.length * 10) / 10 : 0), kid = live.filter((p) => ST.age(p, T.day) < 18), ad = live.filter((p) => ST.age(p, T.day) >= 18);
+  const cnt = (k) => T.E.filter((e) => e.k === k).length, nr = T.R.reduce((a, r) => a + (r.no ? Object.keys(r.no).length : 0), 0), nd = T.R.reduce((a, r) => a + (r.dq ? Object.keys(r.dq).length : 0), 0);
+  console.log('mood avg', avg(live), 'adults', avg(ad), 'children', avg(kid), '| under -40', live.filter((p) => p.md < -40).length, 'under -60', live.filter((p) => p.md < -60).length, '| strain over 60', live.filter((p) => p.sx > 60).length, '| refusing', nr, 'doubting', nd, '| kept: defend', cnt('defend'), 'outburst', cnt('outburst'), 'brokedown', cnt('brokedown'), 'binge', cnt('binge'), 'walkedoff', cnt('walkedoff'), 'confessed', cnt('confessed')); }
 console.log('budget hist', (T.bud.hist || []).join(' '));
 console.log('budget', Math.round(T.bud.cash), 'rate', T.bud.rate, 'cuts', T.bud.cut, '| hv', T.hv, 'leak', T.leak, 'mapN', T.mapN, '| lore', T.lore.length, 'trad', T.trad.map((t) => t.n).join(','), '| milford', JSON.stringify(T.N.rec), T.N.plant);
 const bz = T.L.filter((l) => l.biz && !l.biz.pub && !l.biz.closed && l.k !== 'mill'); console.log('biz', bz.map((l) => l.k + ':' + Math.round(l.biz.cash / 1000) + 'k/r' + l.biz.red + '/p' + Math.round(l.biz.pr || 0)).join(' '));

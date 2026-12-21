@@ -302,7 +302,7 @@
     // Reserve 9 (PLAN 1.7.1): the cap is worked out only where it is read (it is pure: no dice), and a skill at its cap
     // of 100 or more is passed by without it. Same rolls in the same order.
     for (const k in hb) { n++; const v = hb[k]; if (stiff && HANDS[k]) { if (v > 10) hb[k] = r1(v - WK * 0.15); } else if (v < 100) { const c = hcap(p, k); if (v < c && rnd() < 0.5) hb[k] = r1(v + WK * (0.5 + p.t[TR.wit] / 200) * (1 - v / c)); } }
-    if (p.job && p.js < 92) p.js = r1(p.js + WK * (0.07 + p.t[TR.wit] / 1200));
+    if (p.job && p.js < 92) p.js = r1(p.js + WK * (0.07 + p.t[TR.wit] / 1200) * (p.md < -50 ? 0.5 : 1)); // a low mood learns half as fast (S2-A)
     if (a >= 9 && n < (a < 16 ? 1 : a < 35 ? 2 : 3) && chw(a < 18 ? 0.02 : 0.003)) {
       const par = p.pa.map((id) => (id >= 0 ? P(id) : null)).filter((x) => x && here(x) && x.hb);
       let k = null, by = null;
@@ -748,7 +748,7 @@
   // Every join, drop and end of a circle clears the slot index (who is usually where, sim5.js).
   const slotGone = () => { const K = ST.K(ST.T); K.slot = null; K.dbv = null; };
   const joinG = (g, p) => { if (g.m.indexOf(p.id) >= 0) return; slotGone(); g.m.push(p.id); (p.g = p.g || []).push(g.i); if (g.k === 'vfd') (g.jd = g.jd || {})[p.id] = ST.C.day; };
-  const leaveG = (g, p) => { slotGone(); g.m = g.m.filter((x) => x !== p.id); if (p.g) p.g = p.g.filter((x) => x !== g.i); if (g.jd) delete g.jd[p.id]; };
+  const leaveG = (g, p) => { slotGone(); g.m = g.m.filter((x) => x !== p.id); if (p.g) p.g = p.g.filter((x) => x !== g.i); if (g.jd) delete g.jd[p.id]; if (g.sk) { delete g.sk[p.id]; if (!Object.keys(g.sk).length) delete g.sk; } };
   function groups() {
     const T = ST.T, C = ST.C, live = T.live.map(P);
     Object.keys(D.GROUPS).forEach((k) => {
@@ -820,7 +820,15 @@
     const T = ST.T, C = ST.C;
     T.G.forEach((g) => {
       if (g.gone || !X.meets(g, C) || (ST.coarse && C.dow !== D.GROUPS[g.k].dow[0])) return;
-      const ms = g.m.map(P).filter((p) => here(p) && !p.out); if (ms.length < 2) return; // someone away misses it
+      // Someone away misses it, and so, half the time, does someone in a low mood (S2-A, R10): after three missed
+      // meetings in a row they are not counted on any more (g.sk, the misses in a row).
+      const ms = [], skip = [];
+      for (let i = 0; i < g.m.length; i++) { const p = P(g.m[i]); if (!here(p) || p.out) continue; if (p.md < -40 && rnd() < 0.5) { skip.push(p); continue; } ms.push(p); if (g.sk && g.sk[p.id]) delete g.sk[p.id]; }
+      for (let i = 0; i < skip.length; i++) {
+        const p = skip[i], n = (g.sk || (g.sk = {}))[p.id] = (g.sk[p.id] || 0) + 1;
+        if (n >= 3 && p.id !== g.lead) { leaveG(g, p); mom([p.id], '{0} stopped turning up at ' + D.GROUPS[g.k].n + '.', 'loss'); }
+      }
+      if (ms.length < 2) return;
       for (let i = 0; i < 3; i++) { const a = pick(ms), b = pick(ms); if (a !== b) { ST.bump(a, b, 1.5 + rnd() * 2, 1); if (g.k !== 'vfd' && g.k !== 'league' && ST.gossip && rnd() < a.t[TR.nosy] / 130 && !(b.hc && b.hc.length && X.hasCond(b, 'ears') && ch(0.5))) ST.gossip(a, b); } } // the deaf miss half of it
       ms.forEach((p) => { p.n[2] = Math.min(100, p.n[2] + 7); });
       if (g.k === 'league') {
@@ -1068,13 +1076,21 @@
     else { def.rep = clamp(def.rep + 8, -100, 100); if (def.id === c.cu && c.v >= 0 && here(P(c.v))) { ST.bump1(P(c.v), def, -40, -50); P(c.v).why['grudge' + def.id] = c.vev; } }
   }
   // The crime is out in the open now: the event loses its "Only you know" and the story is public.
-  function outCase(c) { X.out(c.ev); const r = ST.T.R.find((x) => x.ev === c.ev); if (r) r.pub = 1; }
+  function outCase(c) { X.out(c.ev); const r = ST.T.R.find((x) => x.ev === c.ev); if (r) { if (ST.goPub) ST.goPub(r); else r.pub = 1; } }
   function conscience() {
     const T = ST.T;
     T.cases.forEach((c) => {
       if (!c.wrong || c.fixed || c.cu < 0) return; const cu = P(c.cu), def = P(c.def);
       if (!here(cu) || !ch(0.04 + cu.t[TR.honest] / 900)) return;
-      c.fixed = 1; const e = ev('confess', [cu.id, def.id], { m: 4, c: [c.vev], x: { k: c.k, cs: c.i }, f: -2 });
+      X.confessCase(c);
+    });
+  }
+  // The one who really did it owns up, and the one convicted in their place is cleared. strain: the event that weighed
+  // on them, when the strain broke it out of them (S2-A, R15, sim6.js).
+  X.confessCase = (c, strain) => {
+    const T = ST.T, cu = P(c.cu), def = P(c.def);
+    {
+      c.fixed = 1; const e = ev('confess', [cu.id, def.id], { m: 4, c: [c.vev, strain != null ? strain : -1], x: { k: c.k, cs: c.i }, f: -2 });
       cu.rep = -70; ST.todo(ST.C.day + 5, 'jail', { p: cu.id, ev: e, mo: 12 + ri(20) });
       outCase(c);
       // Cleared: out of jail if still inside, and the name is given back either way.
@@ -1094,8 +1110,8 @@
         if (gone && def.aw && ch(0.35)) ST.comeBack(def, 'home', [ce]);
       }
       (c.jury || []).map(P).forEach((j) => { if (j && !j.d) ST.mem(j, e, -2); });
-    });
-  }
+    }
+  };
 
   // ---------- school ----------
   X.grade = (p, day) => { const c = ST.ymd(day || ST.T.day), a = Math.floor(((day || ST.T.day) - p.b) / 365.25 - (c.m >= 7 ? 0 : 0.6)); const g = a - 5; return g <= 0 ? 'Kindergarten' : g > 12 ? '12th grade' : g + (g === 1 ? 'st' : g === 2 ? 'nd' : g === 3 ? 'rd' : 'th') + ' grade'; };

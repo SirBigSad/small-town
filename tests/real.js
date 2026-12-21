@@ -188,7 +188,9 @@ EXPECT.push(
         // Opened after the 1st of December: its first year has no month line.
         const got = ys.join(), ok = got === want.join() || got === want.slice(1).join();
         if (!ok) bad.push(ST.plName(l) + ' has year lines ' + (ys.length ? ys[0] + '-' + ys[ys.length - 1] + ' (' + ys.length + ')' : 'none') + ', not ' + first + '-' + (Y - 1));
-        if (first === Y - 20 && ST.year(Math.max(b.open, b.open2 || 0)) < Y - 20 && !db.x) bad.push(ST.plName(l) + ' has no decade lines for the years before ' + (Y - 20));
+        const o0 = Math.max(b.open, b.open2 || 0), oc = ST.ymd(o0);
+        // Opened after the 1st of December of the year before: that year has no month line, so no decade line either.
+        if (first === Y - 20 && ST.year(o0) < Y - 20 && !db.x && !(oc.y === Y - 21 && oc.m === 11 && oc.d > 1)) bad.push(ST.plName(l) + ' has no decade lines for the years before ' + (Y - 20));
       } else {
         const weeks = db.w.length ? Math.floor((T.day - db.w[0][0]) / 7) + 1 : 0;
         if (db.w.length !== Math.min(8, weeks)) bad.push(ST.plName(l) + ' has ' + db.w.length + ' week lines');
@@ -197,6 +199,31 @@ EXPECT.push(
     return bad.length ? bad.length + ' places: ' + bad.slice(0, 3).join('; ') : null;
   }, 'every open place keeps its book']
 );
+
+// S2-A (build 24): who believes it (R9), moods with momentum (R10), strain that comes out (R15).
+const SNAPK = ['outburst', 'brokedown', 'binge', 'walkedoff', 'confessed'];
+const ages = (T, lo, hi) => T.live.map(ST.P).filter((p) => { const a = (T.day - p.b) / 365.25; return a >= lo && a < hi; });
+let noS2 = 0;
+const avgMd = (ps) => (ps.length ? ps.reduce((a, p) => a + (p.md || 0), 0) / ps.length : 0);
+EXPECT.push(
+  ['S2', 'defend', 5, 2, 'someone stands up for a person against a story they won\'t believe'],
+  ['S2', (T, w) => { if (w !== 'hist' || T.seed !== 11) return null; const n = [3, 7, 11].reduce((x, k) => x + SNAPK.reduce((y, q) => y + ((CREATED[k] || {})[q] || 0), 0), 0); return n >= 10 ? null : 'only ' + n + ' outbursts, breakdowns, benders, walkouts and confessions in 3 towns\' history (at least 10)'; }, 'strain comes out'],
+  ['S2', (T, w) => { if (w !== 'play') return null; const n = SNAPK.reduce((y, q) => y + ((CREATED.play || {})[q] || 0), 0); return n >= 3 ? null : 'only ' + n + ' outbursts, breakdowns, benders, walkouts and confessions in 10 played years (at least 3)'; }, 'strain comes out in play'],
+  ['S2', (T) => { const a = avgMd(T.live.map(ST.P)); return a >= -20 && a <= 25 ? null : 'the town\'s average mood is ' + a.toFixed(1) + ' (from -20 to 25)'; }, 'moods average out'],
+  ['S2', (T) => { const L = T.live.map(ST.P), n = L.filter((p) => p.md < -60).length; return n <= L.length * 0.15 ? null : n + ' of ' + L.length + ' have a mood under -60 (at most 15%)'; }, 'few in despair'],
+  ['S2', (T) => { const a = avgMd(ages(T, 0, 18)); return a >= -15 && a <= 25 ? null : 'children\'s average mood is ' + a.toFixed(1) + ' (from -15 to 25)'; }, 'children\'s moods'],
+  ['S2', (T, w) => { if (w !== 'play') return null; const L = ages(T, 14.1, 200).filter((p) => p.arr < T.day - 400), n = L.filter((p) => !p.mdh || p.mdh.length < 12).length; return n <= L.length * 0.02 ? null : n + ' of ' + L.length + ' people 14 and up who have lived here a year have under a year of mood line after 10 played years'; }, 'everyone 13 and up has a mood line'],
+  ['S2', (T, w) => { if (w !== 'hist') return null; noS2 += T.R.reduce((a, r) => a + (r.no ? Object.keys(r.no).length : 0) + (r.dq ? Object.keys(r.dq).length : 0), 0); if (T.seed !== 11) return null; const n = noS2; noS2 = 0; return n ? null : 'nobody in 3 towns doubts or refuses to believe any story'; }, 'someone won\'t believe it'],
+  ['S2', (T) => { const e = T.E.find((x) => x.k === 'defend' && (!x.c || !T.R[x.x.r] || x.c[0] !== T.R[x.x.r].ev)); return e ? 'standing up for someone does not cite the story (' + ST.text(e) + ')' : null; }, 'defend cites the rumour'],
+  ['S2', (T) => { const e = T.E.find((x) => SNAPK.indexOf(x.k) >= 0 && !(x.c && x.c.length)); return e ? e.k + ' cites nothing: ' + ST.text(e) : null; }, 'strain cites what caused it'],
+  ['S2', (T) => { const p = T.live.map(ST.P).find((x) => (x.md < -40 || (x.low && x.low > T.day) || x.drink >= 2) && /^(Content|Doing fine)$/.test(ST.moodOf(x).word)); return p ? ST.full(p) + ' is “' + ST.moodOf(p).word + '” with a mood of ' + p.md : null; }, 'a low mood is never Content'],
+  ['S2', (T) => { if (!ST.Z || !ST.Z.day) return null; const ps = T.live.map(ST.P).filter((x) => x.md < -40 && !x.ill && !(x.grief > 60)).slice(0, 12); for (const p of ps) { const m = ST.Z.CHECK.day(T, ST.Z.day(T, p, T.day)); if (m && /long bad mood/.test(m)) return ST.full(p) + ': ' + m; } return null; }, 'the day strip follows the mood'],
+  ['S2', (T) => { const g = (T.G || []).find((x) => x.sk && Object.keys(x.sk).some((k) => x.sk[k] >= 3 && x.m.indexOf(+k) >= 0 && x.lead !== +k)); return g ? 'a member still counted after 3 meetings missed in a row' : null; }, 'three missed meetings and they are out']
+);
+// S2-A: believing is not a wall. Stories of weight 6 and up that came out, summed over the 3 towns' history: at least 70
+// of build 23's 100 (41, 30 and 29 for seeds 3, 7 and 11).
+let pubS2 = 0;
+EXPECT.push(['S2', (T, w) => { if (w !== 'hist') return null; pubS2 += T.R.filter((r) => r.pub && (ST.SEV[r.k] || 5) >= 6).length; if (T.seed !== 11) return null; const n = pubS2; pubS2 = 0; return n >= 70 ? null : 'only ' + n + ' weighty stories came out in 3 towns\' history (at least 70, build 23 had 100)'; }, 'stories still come out']);
 
 // Kinds too rare for 3 towns that must happen at least once in tests/many.js's 40 towns (its --kinds count).
 const MANYKINDS = ['displaced', 'rebuilt'];

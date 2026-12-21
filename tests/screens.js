@@ -1034,7 +1034,7 @@ ST.GUIDE.forEach((c, i) => draw('guide ' + c[0], () => UI.guide(A), () => { V.ar
     let lent = null;
     if (!r) {
       const r2 = (T.R || []).find((x) => !x.dead && x.v && x.v[0] && x.v[0].w.length && P(x.v[0].w[0]) && ST.here(P(x.v[0].w[0])));
-      const kid = r2 && P(r2.v[0].w[0]), par = kid && live.find((q) => q !== kid && ST.age(q, T.day) >= ST.age(kid, T.day) + 20 && q.sp !== kid.id);
+      const kid = r2 && P(r2.v[0].w[0]), par = kid && (live.find((q) => q !== kid && ST.age(q, T.day) >= ST.age(kid, T.day) + 20 && q.sp !== kid.id) || live.find((q) => q !== kid && ST.here(q) && ST.age(q, T.day) >= 18 && q.sp !== kid.id && kid.kids.indexOf(q.id) < 0));
       if (par) { lent = { kid: kid, pa: kid.pa.slice(), par: par, kids: par.kids.slice() }; kid.pa = [par.id, kid.pa[1]]; par.kids = par.kids.concat([kid.id]); r = r2; }
     }
     if (!r) bad('no rumor about anyone with a parent in town', (T.R || []).length);
@@ -1516,6 +1516,51 @@ ST.GUIDE.forEach((c, i) => draw('guide ' + c[0], () => UI.guide(A), () => { V.ar
   const dead = T.P.filter((p) => p.d && p.dEv && T.ei[p.dEv] && W.obitNums(p)).length;
   if (!dead) bad('no obituary has its numbers');
   console.log('S1.5-D: little things for ' + T.live.length + ' people, a heart condition turns the coffee to decaf, ' + mill.length + ' retired mill workers over 50,000 hours, ' + n + ' lives in numbers checked, ' + dead + ' obituaries with numbers.');
+}
+// S2-A (R9, R10, R15): who believes it on the Details tab and a rumor's page; a long low mood is never Content and its
+// day strip has no cheerful hour; the last two years on the Now tab; strain under Only you know; the new kinds' words.
+{
+  const bad = (w) => { fails++; console.log('FAIL S2-A: ' + w); }, W = ST.W, before = ST.pack();
+  const txt2 = (h) => h.replace(/<[^>]+>/g, ' ');
+  const page = (p, tab) => { const H2 = DA.harness(ST, T, { quiet: true }); W.use(H2.A); W.cache.clear(); try { return H2.draw('s2a ' + tab, () => UI.person(H2.A), () => { H2.V.arg = p.id; H2.V.tab = tab; }); } finally { W.use(A); W.cache.clear(); } };
+  const r = T.R.find((x) => !x.dead && Object.keys(x.kn).some((k) => x.ab.indexOf(+k) < 0 && P(+k) && !P(+k).d && !P(+k).aw));
+  if (!r) bad('no rumor with a listener to test');
+  else {
+    const q = P(+Object.keys(r.kn).find((k) => r.ab.indexOf(+k) < 0 && P(+k) && !P(+k).d && !P(+k).aw)), no0 = r.no, dq0 = r.dq;
+    try {
+      r.no = Object.assign({}, no0 || {}); r.no[q.id] = 1; if (r.dq) { r.dq = Object.assign({}, dq0); delete r.dq[q.id]; }
+      const d = txt2(page(q, 'mind')); if (!/Won’t believe it/.test(d)) bad(ST.full(q) + '’s Details do not say Won’t believe it');
+      V.arg = r.i; const rh = txt2(UI.rumor(A)); drawn++; if (!/believe it/.test(rh)) bad('the rumor page lists nobody who won’t believe it'); if (BAD.test(rh)) bad('the rumor page reads wrong');
+      r.no = no0; r.dq = Object.assign({}, dq0 || {}); r.dq[q.id] = 1; if (!r.no) delete r.no;
+      if (!/Doubts it/.test(txt2(page(q, 'mind')))) bad(ST.full(q) + '’s Details do not say Doubts it');
+    } finally { r.no = no0; r.dq = dq0; if (!no0) delete r.no; if (!dq0) delete r.dq; }
+  }
+  const p = T.live.map(P).find((x) => ST.age(x, T.day) >= 30 && !x.ill && !(x.grief > 60) && x.mdh && x.mdh.length >= 6 && HH(x));
+  if (!p) bad('nobody with a mood line to test');
+  else {
+    const md0 = p.md, mdh0 = p.mdh, sx0 = p.sx, n0 = p.n.slice();
+    try {
+      p.md = -70; p.mdh = mdh0.slice(0, -3) + 'GGG'; p.n = [90, 90, 90, 90, 90];
+      if (/^(Content|Doing fine)$/.test(ST.moodOf(p).word)) bad(ST.full(p) + ' with a mood of -70 is ' + ST.moodOf(p).word);
+      if (/^(Content|Doing fine|Newlywed|Engaged|Tired, happy)$/.test(W.mood(p).word)) bad(ST.full(p) + ' with a mood of -70 reads ' + W.mood(p).word);
+      if (ST.Z) { ST.Z.clear(); const dy = ST.Z.day(T, p, T.day), m = ST.Z.CHECK.day(T, dy); if (m) bad(ST.full(p) + ': ' + m); const yd = ST.Z.day(T, p, T.day - 1); if ((yd.blocks || []).some((b) => /cheerful/.test(b.mood || ''))) bad(ST.full(p) + ' was cheerful yesterday in a month of mood -76'); ST.Z.clear(); }
+      p.sx = 75;
+      const now = txt2(page(p, 'now'));
+      if (!/The last two years/.test(now) || !/Lower than usual since/.test(now)) bad(ST.full(p) + '’s Now tab has no mood line saying lower than usual');
+      if (!/Under a lot of strain/.test(now)) bad(ST.full(p) + '’s Now tab does not show the strain');
+      if (BAD.test(now)) bad('the Now tab reads wrong: ' + now.match(new RegExp('.{0,50}' + BAD.source + '.{0,30}'))[0]);
+    } finally { p.md = md0; p.mdh = mdh0; p.sx = sx0; p.n = n0; if (ST.Z) ST.Z.clear(); W.cache.clear(); }
+  }
+  // The new kinds read whole, with Grown-up content on and off.
+  const L = T.live.map(P).filter((x) => ST.age(x, T.day) >= 25), shop = T.L.find((l) => l.biz && !l.biz.closed && l.k !== 'mill');
+  const evs = [{ k: 'defend', w: [L[0].id, L[1].id, L[2].id], x: { r: 0 } }, { k: 'outburst', w: [L[0].id], x: { seat: 1 } }, { k: 'outburst', w: [L[1].id], x: { seat: 0 } }, { k: 'brokedown', w: [L[0].id], x: { s: 1 } },
+    { k: 'binge', w: [L[0].id] }, { k: 'walkedoff', w: [L[0].id], p: shop ? shop.i : -1, x: { role: 'clerk', yrs: 6 } }, { k: 'confessed', w: [L[0].id, L[1].id], m: 3, x: { k: 'affair', r: 0 } }, { k: 'confessed', w: [L[0].id], m: 3, x: { k: 'theft', r: 0 } }];
+  const soft0 = W.softOn;
+  [true, false].forEach((adult) => { W.softOn = !adult; evs.forEach((o) => { const e = Object.assign({ i: T.eid + 60000, d: T.day - 2, h: 15, m: 2, c: [] }, o); T.ei[e.i] = e; T.E.push(e);
+    try { const t = ST.text(e); if (!t || t === e.k || BAD.test(t) || /undefined|NaN/.test(t)) bad(e.k + ' reads “' + t + '”'); if (e.m >= 3 && !W.headline(e)) bad(e.k + ' has no headline'); if (!ST.CATMAP[e.k]) bad(e.k + ' has no group'); } finally { T.E.pop(); delete T.ei[e.i]; } }); });
+  W.softOn = soft0;
+  if (ST.pack() !== before) bad('the S2-A checks changed the town');
+  console.log('S2-A: who believes it, the mood line, a low mood never Content, strain under Only you know, ' + evs.length + ' new lines checked.');
 }
 fails += H.fails; drawn += H.drawn;
 console.log(drawn + ' screens drawn.');

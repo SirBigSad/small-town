@@ -290,6 +290,10 @@
       h += shead(x.i === 0 ? 'The true story · ' + x.who.length : 'A wrong story' + (by ? ', started by ' + esc(ST.full(by)) : '') + ' · ' + x.who.length);
       h += '<div class="card"><div class="ctitle">“' + esc(ST.rumorText(r, x.i)) + '”</div>' + (x.i > 0 ? '<span class="tag bad">Not true</span>' : '<span class="tag ok">True</span>') + '<div class="list" style="padding:0">' + x.who.slice(0, UI.lim(A, 16)).map((w) => prow(P(w.id), (w.own ? (r.ab.indexOf(w.id) >= 0 ? 'It’s about ' + him(P(w.id)) : 'Started this version') : (ST.W && ST.W.heardWhere && ST.W.heardWhere(r, w.id) ? ST.W.heardWhere(r, w.id).replace(/^ · /, '') : w.from >= 0 ? 'Likely heard it from ' + P(w.from).fn : 'Among the first to hear')))).join('') + '</div>' + UI.moreBtn(A, x.who.length, 16, 'people') + '</div>';
     });
+    // Who won't believe it, and who has their doubts (S2-A, R9: r.no and r.dq).
+    const noB = Object.keys(r.no || {}).map(Number).filter((id) => P(id) && here(P(id))), dqB = Object.keys(r.dq || {}).map(Number).filter((id) => P(id) && here(P(id)));
+    if (noB.length) h += shead((r.pub ? 'Still won’t believe it' : 'Won’t believe it') + ' · ' + noB.length) + '<div class="fchips scrollx">' + noB.slice(0, 12).map((id) => { const q = P(id), of = r.ab.find((a) => a !== id && P(a) && (q.sp === a || q.kids.indexOf(a) >= 0 || ST.kin(q, P(a)))); return pchip(q, of != null ? ST.relLabel(P(of), q) + ' of ' + P(of).fn : 'Won’t hear it'); }).join('') + '</div>';
+    if (dqB.length) h += shead('Has doubts · ' + dqB.length) + '<div class="fchips scrollx">' + dqB.slice(0, 12).map((id) => pchip(P(id), 'Not sure it’s true')).join('') + '</div>';
     if (tr.waiting.length) h += shead('Who hasn’t heard yet') + '<div class="fchips scrollx">' + tr.waiting.slice(0, 12).map((id) => pchip(P(id), ST.relLabel(P(tr.of[id]), P(id)) + ' of ' + P(tr.of[id]).fn)).join('') + '</div>';
     return h;
   };

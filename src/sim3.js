@@ -273,6 +273,7 @@
       const e = ev('layoffs', owner ? [owner.id] : [], { m: cut.length >= 6 ? 4 : 3, p: pl.i, c: [T.econ.rec || -1, T.flags.millCorp || -1], x: { n: cut.length }, f: -1 });
       cut.forEach((p) => { ST.lose(p, 'laidoff', [e]); p.mv = clamp((p.mv || 0) - 25, -100, 100); if (owner) ST.bump1(p, owner, -10, -12); });
       b.cap = want; T.flags.millShaky = e;
+      ST.strainLayoff(b, e); // a kind foreman made to hand out the slips carries it (S2-A, R15)
     } else b.cap = b.staff.length < want ? Math.min(want, b.staff.length + 3) : want;
     if (b.ord > 116 && b.size < 1.5 && ch(0.04)) { b.size += 0.12; ev('expand', owner ? [owner.id] : [], { m: 3, p: pl.i, f: 2 }); T.flags.millShaky = 0; }
     // Short weeks: when orders fall off, the mill cuts everyone's hours before it cuts anyone. Mill families feel it
@@ -753,7 +754,7 @@
     else if (vac > 0 && ((open - idle >= 2 && ch(0.3 * T.econ.x)) || (T.live.length < 150 && ch(0.3)) || (vac > 1 && ch(ST.TUNE.arrivevac.v * T.econ.x * ST.WY(C.y).leavex)) || ch(ST.TUNE.arrive.v))) ST.arrive();
     if (ch(1 / 75)) fire();
     if (ch(0.004)) { const a = adultsHere().filter(ST.drives); if (a.length) ST.crash(pick(a), false); }
-    T.R.forEach((r) => { if (!r.dead && C.day - r.born > 520) r.dead = 1; });
+    T.R.forEach((r) => { if (!r.dead && C.day - r.born > 520) { r.dead = 1; delete r.dq; delete r.no; } }); // talk that died down keeps no doubters (S2-A)
     T.hang = T.L.filter((l) => ['diner', 'bar', 'church', 'park', 'grocery', 'alley', 'cafe', 'pizza', 'salon', 'library'].indexOf(l.k) >= 0 && !(l.biz && l.biz.closed)).map((l) => l.i);
     // forget the small stuff
     const cut = C.day - 21; let n = 0;
@@ -762,7 +763,7 @@
   }
   function yearly() {
     const T = ST.T, C = ST.C, y = C.y - 1;
-    T.stats.push({ y: y, pop: T.live.length, b: T.yr.b, d: T.yr.d, mar: T.yr.mar, div: T.yr.div, biz: T.L.filter((l) => l.biz && !l.biz.pub && !l.biz.closed).length, econ: Math.round(T.econ.x * 100), mill: T.flags.millClosed ? 0 : T.L[T.millId].biz.staff.length, kids: C.students.length, w: T.team[y] ? T.team[y].w : 0, l: T.team[y] ? T.team[y].l : 0 });
+    T.stats.push({ y: y, pop: T.live.length, b: T.yr.b, d: T.yr.d, mar: T.yr.mar, div: T.yr.div, biz: T.L.filter((l) => l.biz && !l.biz.pub && !l.biz.closed).length, econ: Math.round(T.econ.x * 100), mill: T.flags.millClosed ? 0 : T.L[T.millId].biz.staff.length, kids: C.students.length, w: T.team[y] ? T.team[y].w : 0, l: T.team[y] ? T.team[y].l : 0, md: (() => { let a = 0; for (let i = 0; i < T.live.length; i++) a += T.P[T.live[i]].md; return T.live.length ? Math.round(a / T.live.length) : 0; })() });
     T.yr = { b: 0, d: 0, mar: 0, div: 0, inn: 0 };
     if (!T.flags.bypassProp && y > T.founded + 16 && ch(0.07)) { T.flags.bypassProp = ev('bypassprop', [], { m: 3 }); ST.raise('bypass', T.flags.bypassProp); ST.todo(C.day + 1000 + ri(400), 'bypass'); }
     if (C.m === 0 && ch(0.07)) ST.todo(C.day + 190, 'drought');

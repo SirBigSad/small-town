@@ -52,6 +52,31 @@
   };
   // "Next door: the Pikes, the Hales and the Dunns." With link, each family name is a link to the head of that house.
   W.nextDoorLine = (l, link) => { const L = W.nextDoor(l); if (!L.length) return ''; return 'Next door: ' + ST.list(L.map((x) => (link ? W.mk(x.lead.id, x.name) : x.name))) + '.'; };
+  // S2-A (R10): two years of moods from the mood line p.mdh (one letter a month, newest last; ST.mdVal turns one back
+  // into -100 to 100). { vals, line, since } such as "Lower than usual since March 2031". Display only.
+  const MON = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+  const monthBack = (k) => { const c = ST.ymd(ST.T.day - Math.round(k * 30.44)); return MON[c.m] + ' ' + c.y; };
+  W.moodLine = (p) => {
+    const s = (p && !p.d && p.mdh) || ''; if (s.length < 4 || !ST.mdVal) return null;
+    const vals = s.split('').map(ST.mdVal), n = vals.length, avg = vals.reduce((a, b) => a + b, 0) / n, md = p.md || 0;
+    let k = 0; while (k < n && vals[n - 1 - k] < -20) k++;
+    if (md < -25 && k >= 1) {
+      // What started it: the latest memory that hurt (feel -2 or worse) that can be shown, as the plan's "since the layoff".
+      let ev = -1; const m = p.mem || []; for (let i = m.length - 1; i >= 0; i--) { const e = ST.T.ei[m[i][0]]; if (m[i][1] <= -2 && e && !W.hushed(e) && ST.T.day - e.d < 800) { ev = e.i; break; } }
+      return { vals: vals, since: monthBack(k - 1), ev: ev, why: ev > 0 ? firstSentences(ST.text(ST.T.ei[ev]), 1, 120) : '', line: 'Lower than usual since ' + monthBack(k - 1) + '.' };
+    }
+    let lo = 0; for (let i = 1; i < n; i++) if (vals[i] < vals[lo]) lo = i;
+    if (vals[lo] < -40 && md > -10) return { vals: vals, line: 'A hard stretch around ' + monthBack(n - 1 - lo) + ', better since.' };
+    const hi = Math.max.apply(null, vals), lo2 = Math.min.apply(null, vals);
+    if (hi - lo2 < 20) return { vals: vals, line: avg > 15 ? 'Steady, and mostly in good spirits.' : avg > -15 ? 'Steady, month to month.' : 'Steady, and mostly low.' };
+    return { vals: vals, line: avg > 30 ? 'Mostly good months.' : avg > 5 ? 'Ups and downs, more up than down.' : avg > -15 ? 'Ups and downs.' : 'More hard months than good ones.' };
+  };
+  // S2-A (R15): strain only the player can see. { text, why (marked words of what started it), ev } or null.
+  W.strain = (p) => {
+    if (!p || p.d || p.aw || !(p.sx > 60)) return null;
+    const id = ST.strainCause ? ST.strainCause(p) : -1, e = id > 0 ? ST.T.ei[id] : null;
+    return { text: p.sx > 85 ? 'At the end of ' + ST.pro(p, 'his') + ' rope.' : 'Under a lot of strain.', why: e ? firstSentences(ST.text(e), 1, 140) : '', ev: e ? e.i : -1 };
+  };
   // Usually (S1-B): a person's habits (p.rt) in plain words, for the Now tab and the place page:
   // [{ when, what, since, pl, who }] such as { when: 'Sundays after church', what: 'At Ruth’s grave', since: 2031 }.
   // Display only; reads p.rt, never rolls.
@@ -771,10 +796,12 @@
     const T = ST.T, day = T.day, age = ST.age(p, day), w = p.why || {}, say = (word) => ({ score: base.score, word: word, base: base.word });
     if (age < 5 || base.word === 'Grieving' || base.word === 'Sick and scared') return base;
     if (p.drink >= 2 && ST.drinkPublic(p.id)) return say('Drinking');
-    if (p.sp >= 0 && p.ms && day - p.ms >= 0 && day - p.ms <= 120) return say('Newlywed');
+    // S2-A: someone in a low spell or a long bad mood gets no happy word (the plain one says Low).
+    const down = (p.low && p.low > day) || (p.md || 0) < -40;
+    if (!down && p.sp >= 0 && p.ms && day - p.ms >= 0 && day - p.ms <= 120) return say('Newlywed');
     const h = ST.HH(p);
-    if (age >= 16 && h && h.m.some((id) => p.kids.indexOf(id) >= 0 && P(id) && !P(id).d && ST.age(P(id), day) < 1)) return say('Tired, happy');
-    if (p.eng && p.dt >= 0) return say('Engaged');
+    if (!down && age >= 16 && h && h.m.some((id) => p.kids.indexOf(id) >= 0 && P(id) && !P(id).d && ST.age(P(id), day) < 1)) return say('Tired, happy');
+    if (!down && p.eng && p.dt >= 0) return say('Engaged');
     if (p.sp >= 0 && p.sep && (!w.sep || okEv(w.sep))) return say('Separated');
     if (W.bitter(p)) return say('Bitter');
     if (p.drink === 0 && okEv(w.sober) && drankOpenly(p.id)) return say('Staying dry');
@@ -969,6 +996,7 @@
     ggame: (e, x) => x.opp && 'Girls ' + (x.us > x.them ? 'beat ' : 'fall to ') + x.opp + ', ' + score(x),
     gtitle: (e, x) => 'Girls are state champions' + (x.w != null ? ', ' + x.w + '-' + x.l : ''),
     title: (e, x) => 'Conference champions' + (x.w != null ? ', ' + x.w + '-' + x.l : ''),
+    confessed: (e, x, a) => a && a + ' comes clean about the talk',
     jailed: (e, x, a) => a && (x.mo >= 200 ? a + ' goes to prison' : a + ' gets ' + x.mo + ' months in the county jail'),
     killing: (e, x, a, b) => a && b && a + ' kills ' + b + ' outside the bar',
     layoffs: (e, x) => x.n && 'Mill lays off ' + x.n + (x.n === 1 ? ' worker' : ' workers'),
@@ -1401,6 +1429,11 @@
     // Regulars (S1-B): a place closes and its crowd has nowhere to go; a seat stays empty after a death.
     if (item.kind === 'one' && item.e.k === 'scattered') return scatterSay(item.e, v);
     if (item.kind === 'one' && item.e.k === 'emptyseat') return { text: v('emptyseat', ['Somebody’s missing from the usual spot.']), pose: 'sad' };
+    // Inner life (S2-A): the truth told at last, a temper lost in public, a job walked away from.
+    if (item.kind === 'one' && item.e.k === 'confessed') return { text: v('confessed', ['They came out and said it. That took nerve.', 'No more whispering: the truth is out.', 'Somebody finally told the truth.']), pose: 'squint' };
+    if (item.kind === 'one' && item.e.k === 'outburst') return { text: v('outburst', ['Somebody had been holding that in a long time.', 'That had been building for a while.']), pose: 'squint' };
+    if (item.kind === 'one' && item.e.k === 'walkedoff') return { text: v('walkedoff', ['Just walked out. Didn’t look back.', 'Some days you’ve had enough.']), pose: 'sad' };
+    if (item.kind === 'one' && item.e.k === 'defend') return { text: v('defend', ['Now that’s a friend.', 'Not everybody believes everything they hear.']), pose: 'cheer' };
     if (item.kind === 'small') return { text: v('small', SMALLSAY), pose: 'talk' };
     return { text: v(CSAY[item.pose] ? item.pose : 'talk', CSAY[item.pose] || CSAY.talk), pose: item.pose };
   };

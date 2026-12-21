@@ -268,9 +268,12 @@
   ST.chain = (e, max) => { const out = [], seen = {}; seen[e.i] = 1; const walk = (x, d) => { if (d > (max || 7)) return; ST.causes(x).forEach((c) => { if (seen[c.i]) return; seen[c.i] = 1; out.push({ e: c, depth: d, par: x.i }); walk(c, d + 1); }); }; walk(e, 1); return out; };
 
   // ---- how a person is doing
+  // S2-A (R10): the mood that lasts (p.md, -100 to 100) weighs in, and someone in a low spell (p.low), with a mood under
+  // -40 or drinking hard is never "Content" or "Doing fine".
   ST.moodOf = (p) => {
-    const n = p.n, s = (n[0] + n[1] + n[2] + n[3] + n[4]) / 5 - (p.grief > 0 ? 22 : 0) - (p.ill ? 15 : 0);
-    const word = p.grief > 60 ? 'Grieving' : p.ill ? 'Sick and scared' : n[1] < 25 ? 'Worried about money' : n[3] < 28 ? 'Adrift' : n[2] < 22 ? 'Lonely' : n[0] < 30 ? 'Worn out' : s > 74 ? 'Content' : s > 62 ? 'Doing fine' : s > 50 ? 'Getting by' : 'Low';
+    const n = p.n, down = (p.low && p.low > ST.T.day) || (p.md || 0) < -40 || p.drink >= 2;
+    const s = (n[0] + n[1] + n[2] + n[3] + n[4]) / 5 - (p.grief > 0 ? 22 : 0) - (p.ill ? 15 : 0) + (p.md || 0) / 4 - (p.low && p.low > ST.T.day ? 10 : 0);
+    const word = p.grief > 60 ? 'Grieving' : p.ill ? 'Sick and scared' : n[1] < 25 ? 'Worried about money' : n[3] < 28 ? 'Adrift' : n[2] < 22 ? 'Lonely' : n[0] < 30 ? 'Worn out' : down ? 'Low' : s > 74 ? 'Content' : s > 62 ? 'Doing fine' : s > 50 ? 'Getting by' : 'Low';
     return { score: Math.round(ST.clamp(s, 0, 100)), word: word };
   };
   ST.repWord = (p) => (p.rep > 45 ? 'Respected' : p.rep > 22 ? 'Well liked' : p.rep > -8 ? 'Known around town' : p.rep > -35 ? 'Talked about' : 'Shunned');
@@ -383,7 +386,7 @@
     }
     return F.p(w[0]) + ' has a secret';
   };
-  ST.knows = (p) => (p.kn || []).map((i) => ST.T.R[i]).filter((r) => r && !r.dead && r.kn[p.id] != null).map((r) => ({ r: r, ver: r.kn[p.id], wrong: r.v[r.kn[p.id]].tw === 2 || (r.x && r.x.unproven), own: r.ab.indexOf(p.id) >= 0 }));
+  ST.knows = (p) => (p.kn || []).map((i) => ST.T.R[i]).filter((r) => r && !r.dead && r.kn[p.id] != null).map((r) => ({ r: r, ver: r.kn[p.id], wrong: r.v[r.kn[p.id]].tw === 2 || (r.x && r.x.unproven), own: r.ab.indexOf(p.id) >= 0, stance: ST.stanceOf ? ST.stanceOf(p, r) : 'believes' }));
 
   // ---- where everyone is right now
   // ST.whereIs, OPEN and ST.meetAt live in sim5.js: from stage 1 on, the simulation reads them too.
@@ -614,14 +617,14 @@
         out.topic = 'Gossip'; out.ev = k.r.ev;
         A(opt(['Have you heard? The mill is going to close.', 'Word at the diner is the mill is closing.', 'I heard it from somebody on the line. The mill is closing.'], a.id, b.id, seed));
         B(b.job && b.job.pl === T.millId ? opt(['Don’t say that. I’ve got two kids and a mortgage.', 'They’d have told us. Wouldn’t they?'], b.id, a.id, seed) : opt(['People have been saying that for years.', 'Lord help this town if it does.', 'Who told you that?'], b.id, a.id, seed));
-        if (first && b.t[TR.nosy] >= 35) ST.learn(b, k.r, k.ver, a);
+        if (first && b.t[TR.nosy] >= 35) ST.learn(b, k.r, k.ver, a, 1);
         return out;
       }
       out.topic = 'Gossip'; out.ev = k.r.ev;
       A(opt(['You didn’t hear this from me. ', 'I shouldn’t say anything. But ', 'Keep this to yourself. ', 'Don’t look at me like that. ', 'I’m only telling you because you’ll find out. '], a.id, b.id, seed) + ST.rumorText(k.r, k.ver) + '.');
       B(likes > 35 ? 'No. ' + subj.fn + '? I don’t believe it.' : likes < -15 ? opt(['I always wondered about ' + him(subj) + '.', 'That doesn’t surprise me one bit.'], b.id, a.id, seed) : b.t[TR.nosy] < 35 ? 'That’s none of our business, ' + a.fn + '.' : opt(['Who told you that?', 'Since when?', 'Does anybody else know?'], b.id, a.id, seed));
       A(opt(['I’m only saying what I heard.', 'I have it from somebody who’d know.', 'Believe what you want.', 'Not from me, they don’t.'], a.id, b.id, seed + 1));
-      if (first && b.t[TR.nosy] >= 35) ST.learn(b, k.r, k.ver, a);
+      if (first && b.t[TR.nosy] >= 35) ST.learn(b, k.r, k.ver, a, 1);
       return out;
     }
     // 2. something that just happened. Never the speaker's own news told in the third person (I24): theirs is left out.

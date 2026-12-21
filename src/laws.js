@@ -35,6 +35,13 @@
   const kept0 = (T) => { for (let i = 0; i < T.E.length; i++) if (T.ei[T.E[i].i]) return T.E[i].i; return Infinity; };
 
   // ---------- Bodies ----------
+  // Moods and strain (S2-A, R10, R15): in range, and none carried by the dead.
+  law('b-mood', 'b', 'Every mood is between -100 and 100 and every strain between 0 and 100, and the dead carry neither', 8, 'state', (T) => {
+    const out = []; T.P.forEach((p) => { const md = p.md || 0, sx = p.sx || 0;
+      if (!(md >= -100 && md <= 100) || !(sx >= 0 && sx <= 100)) out.push({ who: [p.id], what: nm(p) + ' has a mood of ' + md + ' and a strain of ' + sx });
+      else if (p.d && (md || sx || p.mdh)) out.push({ who: [p.id], what: nm(p) + ' died but still carries a mood' }); });
+    return out;
+  });
   law('b-mother-age', 'b', 'No mother is under 16 or over 50 when her baby is born', 1, 'state', (T) => {
     const out = []; T.P.forEach((c) => { const m = c.pa[0] >= 0 ? T.P[c.pa[0]] : null; if (!m) return; const a = ageAt(m, c.b); if (a < 16 || a >= 51) out.push({ who: [m.id, c.id], what: nm(m) + ' was ' + fl(a) + ' when ' + nm(c) + ' was born' }); }); return out;
   });
@@ -237,6 +244,26 @@
   // The rumour trail (S1-C): where and when the first 30 to hear a story heard it.
   law('k-trail', 'k', 'A story’s trail keeps where the first 30 who heard it heard it, and only theirs', 5, 'state', (T) => {
     const out = []; T.R.forEach((r) => { if (!r.at) return; let n = 0; for (const k in r.at) { n++; const a = r.at[k]; if (r.kn[k] == null && !(r.dead && !Object.keys(r.kn).length)) out.push({ who: T.P[+k] ? [+k] : [], what: (T.P[+k] ? nm(T.P[+k]) : 'someone not on record') + ' is on the trail of talk ' + (T.P[+k] ? (T.P[+k].sex === 'f' ? 'she' : 'he') + ' never heard' : 'about ' + (T.ei[r.ev] ? '“' + evName(T.ei[r.ev]) + '”' : 'something')) }); else if (!a || a.length !== 2 || !(a[0] === -1 || a[0] === -2 || T.L[a[0]])) out.push({ who: [+k], what: 'talk was heard at a place not on the map' }); } if (n > 30) out.push({ who: [], what: 'talk keeps ' + n + ' places on its trail' }); });
+    return out;
+  });
+  // Who believes it (S2-A, R9): r.dq (doubts) and r.no (won't believe it), each only someone who heard it.
+  law('k-doubt', 'k', 'Only someone who heard a story doubts it or refuses to believe it, and never both', 8, 'state', (T) => {
+    const out = []; T.R.forEach((r) => { const dq = r.dq || {}, no = r.no || {};
+      for (const k in dq) { if (r.kn[k] == null) out.push({ who: T.P[+k] ? [+k] : [], what: (T.P[+k] ? nm(T.P[+k]) : 'someone not on record') + ' doubts talk ' + (T.P[+k] && T.P[+k].sex === 'f' ? 'she' : 'he') + ' never heard' }); else if (no[k]) out.push({ who: [+k], what: nm(T.P[+k]) + ' both doubts and refuses the same talk' }); }
+      for (const k in no) if (r.kn[k] == null) out.push({ who: T.P[+k] ? [+k] : [], what: (T.P[+k] ? nm(T.P[+k]) : 'someone not on record') + ' won’t believe talk ' + (T.P[+k] && T.P[+k].sex === 'f' ? 'she' : 'he') + ' never heard' }); });
+    return out;
+  });
+  // Once a story is out, the doubters come round and only family of the people in it still won't believe it.
+  law('k-refuse-out', 'k', 'Once a story is out, nobody doubts it any more, and only family of the people in it still refuse to believe it', 8, 'state', (T) => {
+    const out = []; T.R.forEach((r) => { if (!r.pub) return;
+      for (const k in r.dq || {}) out.push({ who: [+k], what: nm(T.P[+k]) + ' still doubts talk the whole town knows' });
+      for (const k in r.no || {}) { const q = T.P[+k], v = r.v[r.kn[k]], w = r.ab.concat(v ? v.w : []); if (q && !q.d && !w.some((a) => a !== q.id && T.P[a] && (q.sp === a || ST.kin(q, T.P[a])))) out.push({ who: [q.id], what: nm(q) + ' still won’t believe talk the whole town knows, and is no family of anyone in it' }); } });
+    return out;
+  });
+  // Standing up for someone (S2-A): only against a story one won't believe, while it is still talk.
+  law('k-defend', 'k', 'Nobody stands up for someone against a story they believe', 8, 'events', (T) => {
+    const out = []; T.E.forEach((e) => { if (e.k !== 'defend' || !e.x) return; const r = T.R[e.x.r]; if (!r || r.dead || r.pub || r.kn[e.w[0]] == null) return;
+      if (!(r.no && r.no[e.w[0]])) out.push({ who: e.w.slice(0, 2), what: nm(T.P[e.w[0]]) + ' stood up for ' + nm(T.P[e.w[1]]) + ' against talk ' + (T.P[e.w[0]] && T.P[e.w[0]].sex === 'f' ? 'she' : 'he') + ' believes' }); });
     return out;
   });
   law('k-memory-event', 'k', 'Every memory is of something on record', 6, 'state', (T) => {
