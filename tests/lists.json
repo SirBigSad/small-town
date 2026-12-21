@@ -30,7 +30,7 @@
   "T.L[].db.w[][]": { "cap": 12, "why": "a week line: its first day and its columns (D.DB; later stages add columns)" },
   "T.L[].db.m[]": { "cap": 12, "why": "a place's book: this year's months (written short in the light save)" },
   "T.L[].db.m[][]": { "cap": 12, "why": "a month line: the month and its columns" },
-  "T.L[].dbx[]": { "cap": 12, "why": "the books of businesses that closed on this lot, one life line each, kept 30 years" },
+  "T.L[].dbx[]": { "cap": 12, "why": "the books of businesses that closed on this lot, one life line each, kept 30 years and at most 12 (the oldest go first)" },
   "T.L[].dbx[][]": { "cap": 15, "why": "a life line: closed day, kind, open day and its columns" },
   "T.L[].biz.staff[]": { "cap": 80 },
   "T.L[].hh[]": { "cap": 24 },

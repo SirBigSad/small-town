@@ -186,6 +186,7 @@
   // the town's clock can ask for everyone three times a day cheaply. ST.whereIs wraps it.
   let wAct = '', wG = -1, wRt = 0;
   const ret = (pl, act) => { wAct = act; return pl; };
+  const illFrom = (T, p) => { const e = p.ill.ev != null ? T.ei[p.ill.ev] : null; return e ? e.d : -Infinity; };
   const retAt = (pl, act, home) => (pl >= 0 ? ret(pl, act) : ret(home, 'at home'));
   const retO = (o) => { wAct = o.act; if (o.g != null) wG = o.g; if (o.rt) wRt = 1; return o.pl; };
   // look: the day's lookups when the caller already has them (the town's clock asks for everyone at once).
@@ -196,6 +197,8 @@
     if (p.out && day <= p.out[0]) return ret(-2, OUTWORDS[p.out[1]] || 'out of town');
     const r2 = hash(p.id, day, 77);
     if (hour < 5 || hour >= 23) { if (p.drink >= 2 && hour >= 23 && r2 < 0.4 && lotOf(T, look, 'bar') >= 0) return retAt(lotOf(T, look, 'bar'), 'closing down the bar', home); return ret(home, 'asleep'); }
+    // Seriously ill (p.ill): home sick all day, from the day it began (S1.5, D1). Rare: a few at a time.
+    if (p.ill && !p.d && illFrom(T, p) <= day) return ret(home, 'home sick');
     if (a < 5) return ret(home, 'at home');
     if (p.g) { const mt = meetAt(p, c, hour); if (mt) return retO(mt); }
     // A usual (S1-B): the Sunday grave, the dog walk, the stool at the counter, Friday night at the pizza place.
@@ -746,7 +749,7 @@
   });
   // Where a habit puts someone at this hour, if it does. A habit pauses while they are ill, in a low stretch or away;
   // at work, at work wins. Grave visits and the dog walk take an hour; the rest two, on most days.
-  const RTACT = { grave: 'visiting the grave', dog: 'walking the dog', jobless: 'drinking early', teen: 'hanging around with friends', retired: 'having coffee, a regular', putter: 'puttering around' };
+  const RTACT = { grave: 'visiting the grave', dog: 'walking the dog', jobless: 'drinking early', teen: 'hanging around with friends', retired: 'having morning coffee', putter: 'puttering around' };
   const RTLEN = { grave: 1, dog: 1 };
   const usualAt = ST.usualAt = (p, c, day, hour, wk) => {
     const T = ST.T, rt = p.rt; if (!rt || p.low || p.ill || p.aw || p.d) return null;
@@ -757,7 +760,7 @@
       if (!wk && p.job) { const jo = OPEN[T.L[p.job.pl].k] || [8, 17]; if (hour >= jo[0] && hour < jo[1]) continue; }
       if (!wk && p.st === 'commute' && hour >= 6 && hour < 18) continue;
       if (!RTLEN[w] && ST.hash(p.id, day, 78) >= 0.85) continue;
-      const act = w === 'reg' || w === 'grief' ? (l.k === 'bar' ? 'on the same stool as always' : 'at the counter, a regular') : RTACT[w] || 'out';
+      const act = w === 'reg' || w === 'grief' ? (l.k === 'bar' ? 'on the same stool as always' : 'on the usual stool at the counter') : RTACT[w] || 'out';
       return { pl: l.i, act: act, rt: 1 };
     }
     return null;

@@ -176,7 +176,8 @@
       const p = T.P[T.live[i]]; if (!p || (p.d && day >= p.d)) continue;
       const hc = p.hc || [];
       if (lot('pharmacy') >= 0 && hc.some((x) => RXK[x[0]] && x[1] <= day) && onDay(cd, 1 + Math.floor(Z.h('rx', p.id, ym) * 27), 'pharmacy')) {
-        if (canGo(T, p, day) && ST.age(p, day) < 85) { if (firstGap(T, p, day, lot('pharmacy'), {}) >= 0) add(p, 'rx', lot('pharmacy'), -1); }
+        // They go themselves when they can and have a free hour; else someone they live with fetches it.
+        if (canGo(T, p, day) && ST.age(p, day) < 85 && firstGap(T, p, day, lot('pharmacy'), {}) >= 0) add(p, 'rx', lot('pharmacy'), -1);
         else if (p.hh >= 0 && T.H[p.hh]) byHH(T.H[p.hh], 'rxfor', lot('pharmacy'), 'rx', p.id);
       }
       if (p.ill && p.hh >= 0 && T.H[p.hh] && lot('pharmacy') >= 0) {
@@ -235,16 +236,23 @@
     const e = early != null ? !!early && early !== 'late' : Z.h('early', p.id) < 0.5;
     return p.st === 'retired' ? (e ? [6, 'up early, as always'] : [8, 'up']) : [e ? 6 : 7, 'up'];
   };
-  const MOODS = { early: ['groggy', 'grumpy before coffee', 'bright'], mid: ['steady', 'busy', 'cheerful'], slump: ['flagging', 'a three o’clock slump', 'steady'], eve: ['easy', 'tired', 'content'], late: ['winding down', 'sleepy', 'restless'] };
+  const MOODS = { early: ['groggy', 'grumpy before coffee', 'bright'], mid: ['steady', 'busy', 'cheerful'], slump: ['flagging', 'a little tired', 'steady'], eve: ['easy', 'tired', 'content'], late: ['winding down', 'sleepy', 'restless'] };
+  // Children have their own words; nobody is grumpy before coffee while having it; the three o'clock slump is at three.
+  const KIDMOODS = { early: ['sleepy', 'bright', 'wide awake'], mid: ['busy', 'cheerful', 'full of beans'], slump: ['fidgety', 'cheerful', 'a little tired'], eve: ['easy', 'tired', 'happy'], late: ['sleepy', 'yawning', 'restless'] };
+  const COFFEE = /coffee|breakfast/;
   const MOODS2 = { ill: ['poorly', 'worn out', 'aching', 'feverish'], grief: ['heavy-hearted', 'quiet', 'far away', 'teary'] };
   // One word a block from a small curve through the day (grumpy before coffee, the three o'clock slump), hashed per hour;
   // someone ill or grieving has their own words. From S2-A it follows p.md.
-  const moodAt = (T, p, day, h) => {
+  const moodAt = (T, p, day, h, act) => {
     const r = Z.h('mood', p.id, day, h);
     if (p.ill) return MOODS2.ill[Math.floor(r * 4)];
     if (p.grief > 60) return MOODS2.grief[Math.floor(r * 4)];
     const part = h < 9 ? 'early' : h < 14 ? 'mid' : h < 17 ? 'slump' : h < 21 ? 'eve' : 'late';
-    return MOODS[part][Math.floor(r * 3)];
+    const age = ST.age(p, day);
+    if (age < 14 || (age < 18 && part === 'early')) return KIDMOODS[part][Math.floor(r * 3)];
+    const m = MOODS[part][Math.floor(r * 3)];
+    if (h === 15 && m === 'a little tired') return 'a three o’clock slump';
+    return m === 'grumpy before coffee' && COFFEE.test(act || '') ? 'glad of the coffee' : m;
   };
   Z.day = (T, p, day) => {
     p = typeof p === 'number' ? T.P[p] : p; day = day == null ? T.day : day;
@@ -278,7 +286,7 @@
     // Wake and bed: no later than the first hour away from home, no earlier than the last.
     let [wake, up] = wakeOf(T, p, day, cd), bed = p.drink >= 2 ? 24 : ST.age(p, day) < 12 ? 20 : p.st === 'retired' ? 22 : 23;
     const athome = (h) => hours[h] === home || hours[h] === -1;
-    for (let h = 4; h < wake; h++) if (!athome(h) || (acts[h] !== 'at home' && acts[h] !== 'asleep')) { wake = h; up = 'up early'; break; }
+    for (let h = 4; h < wake; h++) if (!athome(h) || (acts[h] !== 'at home' && acts[h] !== 'asleep' && acts[h] !== 'home sick')) { wake = h; up = 'up early'; break; }
     for (let h = 23; h >= bed; h--) if (!athome(h)) { bed = h + 1; break; }
     for (let h = 0; h < 24; h++) {
       if ((h < wake || h >= bed) && athome(h)) acts[h] = 'asleep';
@@ -300,12 +308,23 @@
       }
       if (kept.length >= 21) { wake = kept[18]; bed = kept[19]; up = kept[20]; }
     }
-    // Blocks: the hours from waking to bed, joined where the place and the words stay the same.
+    // Blocks: the hours from waking to bed, joined where the place and the words stay the same (two hours of coffee at
+    // the same place are one sitting, whichever reason put them there).
+    const CUP = /^having (morning )?coffee$/;
+    for (let h = 1; h < 24; h++) if (hours[h] === hours[h - 1] && CUP.test(acts[h]) && CUP.test(acts[h - 1])) acts[h] = acts[h - 1];
     const blocks = [];
     for (let h = Math.max(4, wake); h < Math.min(24, bed); h++) {
       const b = blocks[blocks.length - 1];
       if (b && b.pl === hours[h] && b.act === acts[h]) b.to = h + 1;
-      else blocks.push({ from: h, to: h + 1, pl: hours[h], act: acts[h], src: src[h], mood: moodAt(T, p, day, h), ev: [] });
+      else blocks.push({ from: h, to: h + 1, pl: hours[h], act: acts[h], src: src[h], mood: moodAt(T, p, day, h, acts[h]), ev: [] });
+    }
+    // A second trip to the same shop in one day reads as going back for something; a second coffee as another cup; a
+    // shop of two hours or more as the big shop. Words only: the places stay the town's.
+    const seen = {};
+    for (let n = 0; n < blocks.length; n++) {
+      const b = blocks[n];
+      if (b.act === 'shopping') { if (seen['s' + b.pl]) b.act = 'back for something forgotten'; else if (b.to - b.from >= 2) b.act = 'doing the big shop'; seen['s' + b.pl] = 1; }
+      else if (/^having (morning )?coffee/.test(b.act)) { if (seen.c) b.act = 'another cup of coffee'; seen.c = 1; }
     }
     // That day's events go in the block they fall in: a houred one at its own hour, any other at the block its hour is
     // in (it happened wherever they were then; it is never moved anywhere else).
@@ -409,6 +428,15 @@
     ckIdx = { T: T, eid: T.eid, n: T.E.length, by: by };
     return by;
   };
+  // A place's name inside a sentence: "the mill", "the Police Station", "the Clinic", "Town Hall", "Cline's Diner".
+  const THE = { police: 1, library: 1, clinic: 1 };
+  const nameIn = Z.nameIn = (l, day) => {
+    if (!l) return 'the counter';
+    if (l.k === 'mill') return 'the mill';
+    const n = ST.plName(l, day);
+    if (/^The /.test(n)) return 'the ' + n.slice(4);
+    return THE[l.k] && !/^the /.test(n) ? 'the ' + n : n;
+  };
   const bits = (m) => { let n = 0; for (let d = 0; d < 7; d++) if (m & (1 << d)) n++; return n; };
   Z.counts = (T, p, day) => {
     p = typeof p === 'number' ? T.P[p] : p; day = day == null ? T.day : day;
@@ -425,13 +453,17 @@
     if (p.last && p.last.pl >= 0 && p.last.yrs > 0 && !kept.retired.some((e) => e.p === p.last.pl && e.x && e.x.yrs === p.last.yrs)) spell(p.last.pl, p.last.yrs, end - p.last.yrs * YR, null);
     if (p.job && p.job.pl >= 0 && p.job.since < end && p.job.role !== 'student') spell(p.job.pl, yrs(p.job.since, end), p.job.since, null);
     const ws = Object.keys(work).map((k) => work[k]).sort((a, b) => b.n - a.n || a.pl - b.pl);
-    ws.slice(0, 2).forEach((w) => lines.push({ k: 'work', n: Math.round(w.n), kept: w.kept, al: w.first - Y18 > 4 * YR, pl: w.pl, what: w.l && w.l.k === 'mill' ? 'the mill' : ST.plName(w.l, end) }));
+    ws.slice(0, 2).forEach((w) => lines.push({ k: 'work', n: Math.round(w.n), kept: w.kept, al: w.first - Y18 > 4 * YR, pl: w.pl, what: nameIn(w.l, end) }));
     // Coffee at the counter: the usuals at the diner or cafe, two cups a visit, and the coffee crowd's weekday mornings.
-    let cups = 0, cupPl = -1, cupKept = 0;
-    (p.rt || []).forEach((r) => { const l = T.L[r[0]]; if (l && (l.k === 'diner' || l.k === 'cafe') && r[3] < end) { cups += yrs(r[3], end) * 52.18 * bits(r[1]) * 2; cupPl = r[0]; } });
-    (T.G || []).forEach((g) => { if (g.k === 'coffee' && !g.gone && g.m.indexOf(p.id) >= 0 && g.since < end) { cups += yrs(Math.max(g.since, here0), end) * 52.18 * 5 * 2; if (cupPl < 0 && ST.X.gplace) cupPl = ST.X.gplace(g); } });
-    kept.usual.forEach((e) => { const l = T.L[e.p]; if (l && (l.k === 'diner' || l.k === 'cafe') && e.d <= end) cupKept++; });
-    if (cups >= 1) { const l = cupPl >= 0 ? T.L[cupPl] : null; lines.push({ k: 'coffee', n: Math.max(cupKept, Math.round(cups)), kept: cupKept, al: true, pl: cupPl, what: l ? ST.plName(l, end) : 'the counter' }); }
+    // Cups are counted by place (the coffee crowd at the place it meets), never from before that place opened, and the
+    // place with the most gets the line.
+    const cupAt = {}, opened = (l) => (l.biz && l.biz.open != null ? l.biz.open : -Infinity);
+    (p.rt || []).forEach((r) => { const l = T.L[r[0]]; if (l && (l.k === 'diner' || l.k === 'cafe') && r[3] < end) cupAt[r[0]] = (cupAt[r[0]] || 0) + yrs(Math.max(r[3], here0, opened(l)), end) * 52.18 * bits(r[1]) * 2; });
+    (T.G || []).forEach((g) => { if (g.k !== 'coffee' || g.gone || g.m.indexOf(p.id) < 0 || !(g.since < end) || !ST.X.gplace) return; const pl = ST.X.gplace(g), l = pl >= 0 ? T.L[pl] : null; if (l) cupAt[pl] = (cupAt[pl] || 0) + yrs(Math.max(g.since, here0, opened(l)), end) * 52.18 * 5 * 2; });
+    let cupPl = -1; Object.keys(cupAt).forEach((k) => { if (cupPl < 0 || cupAt[k] > cupAt[cupPl] || (cupAt[k] === cupAt[cupPl] && +k < cupPl)) cupPl = +k; });
+    const cups = cupPl >= 0 ? cupAt[cupPl] : 0; let cupKept = 0;
+    kept.usual.forEach((e) => { if (e.p === cupPl && e.d <= end) cupKept++; });
+    if (cups >= 1) lines.push({ k: 'coffee', n: Math.max(cupKept, Math.round(cups)), kept: cupKept, al: true, pl: cupPl, what: nameIn(T.L[cupPl], end) });
     // Sundays in church: the faithful go every Sunday (as ST.whereIs sends them), from the age of five or the year they came.
     const ch = T.L.find((l) => l.k === 'church');
     if (p.t[ST.D.TR.faith] > 52) { const from = Math.max(here0, p.b + 5 * YR), n = Math.round(yrs(from, end) * 52.18); if (n > 0) lines.push({ k: 'church', n: n, kept: 0, al: false, pl: ch ? ch.i : -1, what: 'church' }); }
@@ -440,7 +472,7 @@
     // The other usuals: nights at the bar, Sundays at a grave, evening walks with the dog.
     (p.rt || []).forEach((r) => {
       const l = T.L[r[0]]; if (!l || r[3] >= end) return; const n = Math.round(yrs(r[3], end) * 52.18 * bits(r[1])), k = r[5] === 'grave' ? 'grave' : r[5] === 'dog' ? 'dog' : l.k === 'bar' ? 'bar' : null;
-      if (k && n > 0) lines.push({ k: k, n: Math.max(n, kept.usual.filter((e) => e.p === r[0] && e.d <= end).length), kept: kept.usual.filter((e) => e.p === r[0] && e.d <= end).length, al: true, pl: r[0], what: ST.plName(l, end) });
+      if (k && n > 0) lines.push({ k: k, n: Math.max(n, kept.usual.filter((e) => e.p === r[0] && e.d <= end).length), kept: kept.usual.filter((e) => e.p === r[0] && e.d <= end).length, al: true, pl: r[0], what: nameIn(l, end) });
     });
     const fun = kept.funeral.filter((e) => e.d <= end).length;
     if (fun) lines.push({ k: 'funerals', n: fun, kept: fun, al: true, pl: -1, what: '' });
@@ -449,11 +481,15 @@
     if (sTo > sFrom) { const n = Math.round(yrs(sFrom, sTo) * 180); if (n > 0) lines.push({ k: 'school', n: n, kept: 0, al: false, pl: sch ? sch.i : -1, what: 'school' }); }
     // Every life has these: days in town, birthdays here, hours asleep.
     const days = Math.max(0, Math.floor(end - here0));
-    lines.push({ k: 'days', n: days, kept: 0, al: false, pl: -1, what: T.name || 'town', base: 1 });
+    // The first families came with the town itself (as the obituary says), so theirs count from its first day.
+    lines.push({ k: 'days', n: days, kept: 0, al: false, pl: -1, what: T.name || 'town', base: 1, found: !p.nat && p.arr != null && T.founded && p.arr <= ST.dnum(T.founded, 3, 1) ? 1 : 0 });
     const bd = Math.max(0, Math.floor((end - p.b) / YR) - Math.floor((here0 - p.b) / YR));
     if (bd > 0) lines.push({ k: 'birthdays', n: bd, kept: 0, al: false, pl: -1, what: '', base: 1 });
     const kid = Math.min(days, Math.max(0, Y18 - here0)), sleep = Math.round(kid * 10 + (days - kid) * 7.5);
     if (sleep > 0) lines.push({ k: 'sleep', n: sleep, kept: 0, al: false, pl: -1, what: '', base: 1 });
+    // A little one: about seven diapers a day under three, so a baby's numbers make three lines too.
+    const nap = Math.round(Math.min(end, p.b + 3 * YR) - Math.max(p.b, here0)) * 7;
+    if (end - p.b < 3 * YR && nap > 0) lines.push({ k: 'diapers', n: nap, kept: 0, al: false, pl: -1, what: '', base: 1 });
     return out;
   };
   // Each count is at least the number of kept events it stands on, a whole number, not after the day, and asking twice

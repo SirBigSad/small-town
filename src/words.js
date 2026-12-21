@@ -304,6 +304,14 @@
     add('Mornings', lt('early') === 'early' ? 'Up with the sun' : 'Not a morning person');
     return out;
   };
+  // For someone who has died the card tells them as they were: no "now", the past tense where a line needs it.
+  const PASTL = { 'Wants to be': 'Wanted to be' };
+  const PASTT = { 'Up with the sun': 'Always up with the sun', 'Not a morning person': 'Never a morning person', 'Likes cats and dogs both': 'Liked cats and dogs both', 'Harder to read than it used to be': 'Harder to read in later years' };
+  const little0 = W.little;
+  W.little = (p) => {
+    const out = little0(p); if (!p || !p.d) return out;
+    return out.map((x) => ({ l: PASTL[x.l] || x.l, t: PASTT[x.t] || x.t.replace(/ now(,|$)/, '$1') }));
+  };
   // A big number in words: exact under 100, then to the nearest ten, then two figures ("something like 64,000"); a count
   // that can only say "at least" is rounded down, so it stays true.
   const round2 = (n, down) => { if (n < 100) return n; const f = n < 1000 ? 10 : Math.pow(10, Math.floor(Math.log10(n)) - 1); return (down ? Math.floor(n / f) : Math.round(n / f)) * f; };
@@ -311,7 +319,7 @@
     work: (x, n) => n + ' hours at ' + x.what, coffee: (x, n) => n + ' cups of coffee at ' + x.what, church: (x, n) => n + ' Sundays in church',
     commute: (x, n) => n + ' miles driving to work in ' + x.what, bar: (x, n) => n + ' nights at ' + x.what, grave: (x, n) => n + ' Sunday visits to the cemetery',
     dog: (x, n) => n + ' evening walks with the dog', funerals: (x, n) => n + (x.n === 1 ? ' family funeral' : ' family funerals'), school: (x, n) => n + ' days at school',
-    days: (x, n) => n + ' days in ' + x.what, birthdays: (x, n) => n + (x.n === 1 ? ' birthday' : ' birthdays') + ' in town', sleep: (x, n) => n + ' hours asleep'
+    days: (x, n) => n + ' days in ' + x.what + (x.found ? ', since the first families came' : ''), diapers: (x, n) => n + ' diapers', birthdays: (x, n) => n + (x.n === 1 ? ' birthday' : ' birthdays') + ' in town', sleep: (x, n) => n + ' hours asleep'
   };
   W.numLine = (x) => {
     const exact = x.k === 'funerals' || x.k === 'birthdays' || x.k === 'days', n = ST.num(exact ? x.n : round2(x.n, x.al));
@@ -326,10 +334,13 @@
     return out.map((x) => ({ t: W.numLine(x), pl: x.pl, k: x.k }));
   };
   // The two biggest for an obituary: "In numbers: something like 64,000 hours at the mill and 9,000 cups of coffee at the diner."
+  // A child's obituary leaves out the school days; "something like" is said once.
   W.obitNums = (p) => {
-    const ls = ST.Z && ST.Z.counts && p && p.d ? ST.Z.counts(ST.T, p, p.d).lines.filter((x) => !x.base && x.k !== 'funerals').slice(0, 2) : [];
+    const kid = p && p.d && p.d - p.b < 18 * 365.25;
+    const ls = ST.Z && ST.Z.counts && p && p.d ? ST.Z.counts(ST.T, p, p.d).lines.filter((x) => !x.base && x.k !== 'funerals' && !(kid && x.k === 'school')).slice(0, 2) : [];
     if (!ls.length) return '';
     const parts = ls.map((x) => W.numLine(x).replace(/^./, (c) => c.toLowerCase()));
+    if (parts.length === 2 && /^something like /.test(parts[0]) && /^something like /.test(parts[1])) parts[1] = parts[1].slice(15);
     return 'In numbers: ' + parts.join(' and ') + '.';
   };
 
@@ -339,7 +350,7 @@
     if (!w) return { line: p.d ? 'Died in ' + ST.year(p.d) + '.' : p.aw ? 'No longer lives in town.' : '', why: '', ev: 0 };
     const l = w.pl >= 0 ? T.L[w.pl] : null;
     let line = ST.nowLine(p, w);
-    if (l && /^at the counter, a regular$/.test(w.act)) line = 'A regular at the counter of ' + ST.plName(l);
+    if (l && /^on the usual stool at the counter$/.test(w.act)) line = 'A regular at the counter of ' + ST.plName(l);
     else if (l && w.act !== 'asleep' && !/^At |\bat |\bin /i.test(line) && l.k !== 'home') line += ' at ' + ST.plName(l);
     else if (l && l.k === 'home' && HHof(p) && HHof(p).pl !== l.i && w.act !== 'asleep') line += ' at the ' + ST.hhName(T.H.find((h) => h.pl === l.i) || HHof(p)) + ' house';
     // The real company (S1-C): who else is there, by name when it is someone they know well enough. Only at a public

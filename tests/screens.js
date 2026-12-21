@@ -329,7 +329,7 @@ if (ST.pack() !== before2 || ST.T !== T) { fails++; console.log('FAIL planning a
   [ci, cl, hp, hp2, hp3, hp4].concat(pe.map((e) => e.i)).forEach((i) => { const e = T2.ei[i]; if (ST.text(e) === e.k || !ST.CATMAP[e.k]) { fails++; console.log('FAIL no words or category for ' + e.k); } draw('event ' + e.k, () => UI.event(A), () => { V.arg = i; }); });
   // a regular at the counter
   const diner = T2.L.find((l) => (l.k === 'diner' || l.k === 'cafe') && l.biz && !l.biz.closed), idle = live2.find((p) => !p.job && p.st !== 'commute' && ST.age(p, day) >= 30);
-  if (diner && idle) { idle.rt = [[diner.i, 127, 7, day, -1, 'reg']]; idle.low = 0; idle.ill = null; let seen = 0; for (let d = day; d < day + 10; d++) if (ST.whereIs(idle, d, 8).act === 'at the counter, a regular') seen++; if (!seen) { fails++; console.log('FAIL a regular never turns up at the counter'); } }
+  if (diner && idle) { idle.rt = [[diner.i, 127, 7, day, -1, 'reg']]; idle.low = 0; idle.ill = null; let seen = 0; for (let d = day; d < day + 10; d++) if (ST.whereIs(idle, d, 8).act === 'on the usual stool at the counter') seen++; if (!seen) { fails++; console.log('FAIL a regular never turns up at the counter'); } }
   // the town's week: the fair is coming
   let fair = day; while (!(ST.ymd(fair).m === 7 && ST.ymd(fair).dow === 6 && ST.ymd(fair).d >= 8 && ST.ymd(fair).d <= 14)) fair++;
   if (!ST.townSoon(fair - 3).some((x) => x.k === 'fair')) { fails++; console.log('FAIL the week before the fair does not know the fair is coming'); }

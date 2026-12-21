@@ -37,7 +37,7 @@
     bowl: { n: 'the Thursday league', pl: ['alley'], dow: [4], hr: 19, max: 12, act: 'bowling in the league', ok: (p, a) => a > 18 && p.hb && p.hb.bowl > 20 && !X.hasCond(p, 'knees') && !X.hasCond(p, 'back'), fit: (p) => !X.hasCond(p, 'knees') && !X.hasCond(p, 'back') },
     garden: { n: 'the garden club', pl: ['park'], dow: [6], hr: 9, mo: [3, 4, 5, 6, 7, 8], max: 9, act: 'with the garden club', ok: (p, a) => a > 25 && p.hb && p.hb.garden > 25 },
     hunt: { n: 'deer camp', home: 1, dow: [6], hr: 5, mo: [10], max: 7, act: 'at deer camp', ok: (p, a) => a > 17 && p.hb && p.hb.hunt > 25 },
-    vfd: { n: 'the volunteer fire department', pl: ['hall'], dow: [2], hr: 19, max: 12, min: 6, act: 'at fire drill', ok: (p, a) => a > 20 && a < 57 && p.t[TR.nerve] < 52 && p.t[TR.kind] > 40 && fitFor(p), fit: (p, a) => a < 62 && fitFor(p) },
+    vfd: { n: 'the volunteer fire department', pl: ['hall'], dow: [2], hr: 19, max: 12, min: 6, act: 'at the fire drill', ok: (p, a) => a > 20 && a < 57 && p.t[TR.nerve] < 52 && p.t[TR.kind] > 40 && fitFor(p), fit: (p, a) => a < 62 && fitFor(p) },
     lodge: { n: 'the Lodge', pl: ['hall'], dow: [4], hr: 19, first: 1, max: 14, act: 'at the Lodge', ok: (p, a) => a > 30 && p.sex === 'm' && p.t[TR.trad] > 52 && p.rep > 0 },
     choir: { n: 'the church choir', pl: ['church'], dow: [0], hr: 9, max: 12, act: 'at choir practice', ok: (p, a) => a > 13 && p.hb && p.hb.sing > 20 && p.t[TR.faith] > 38 },
     league: { n: 'Little League', pl: ['park'], dow: [6], hr: 10, mo: [5, 6], max: 14, min: 6, act: 'at the Little League game', ok: (p, a) => a >= 8 && a < 12.6 }

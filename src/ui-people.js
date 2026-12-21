@@ -145,7 +145,7 @@
     if (wd.pl >= 0) { const i = wd.t.indexOf(wd.name), pb = btn('place', wd.pl, 'nm', esc(wd.name)); words = i >= 0 ? esc(wd.t.slice(0, i)) + pb + esc(wd.t.slice(i + wd.name.length)) : words + (/\b(at|in)\b/i.test(wd.t) ? ', ' : ' at ') + pb; }
     const hr = cur ? now.hour : b.from, pin = today && b.pl >= 0 && b.from <= now.hour && T.L[b.pl] ? btn('daymap', p.id + ':' + hr, 'dpin', icon('pin', 'sm'), 'See on the map at ' + ST.clock(hr)) : '';
     const evs = full ? b.ev.map((i) => T.ei[i]).filter((e) => e) : [];
-    return '<div class="drow' + (cur ? ' cur' : '') + '"><span class="t">' + (full ? esc(W.daySpan(b)) : ST.clock(b.from)) + '</span><span class="w">' + words + ' <small class="faint">' + esc(b.mood) + '</small>'
+    return '<div class="drow' + (cur ? ' cur' : '') + '"><span class="t">' + (full ? esc(W.daySpan(b)) : ST.clock(b.from)) + '</span><span class="w">' + words + ' <small class="faint dmood">· ' + esc(b.mood) + '</small>'
       + (!full && b.ev.length ? ' <small class="gold" aria-label="Something happened">•</small>' : '') + '</span>' + pin + '</div>' + (evs.length ? '<div class="list devs">' + evs.map((e) => UI.erow(e, now)).join('') + '</div>' : '');
   };
   const bedRow = (d) => '<div class="drow"><span class="t">' + (d.bed >= 24 ? ST.clock(d.bed % 24) : ST.clock(d.bed)) + '</span><span class="w">' + (d.bed >= 24 ? 'Bed, after midnight' : 'Bed') + '</span></div>';
@@ -153,7 +153,7 @@
     const V = A.V, pick = W.dayPick(p, now.day); if (!pick.length || !ST.Z || !ST.Z.day) return '';
     const off = V.dday && V.dday[0] === p.id ? V.dday[1] : 0, sel = pick.find((x) => x[0] === off) || pick[0], d = ST.Z.day(ST.T, p, sel[2]);
     let h = LOOK.label('Day with ' + esc(p.fn));
-    if (pick.length > 1) h += LOOK.chips(pick.map((x) => [p.id + ':' + x[0], x[1]]), p.id + ':' + sel[0], 'dpick', 'scrollx fade-r');
+    if (pick.length > 1) h += LOOK.chips(pick.map((x) => [p.id + ':' + x[0], x[1]]), p.id + ':' + sel[0], 'dpick', 'slide scrollx fade-r');
     h += '<div class="card dstrip">' + d.blocks.map((b) => dayRow(A, p, d, b, now, false)).join('') + bedRow(d) + '</div>';
     return h + '<div class="acts">' + btn('dayof', p.id + ':' + sel[2], 'btn ghost small', icon('clock', 'sm') + 'The whole day') + '</div>';
   };

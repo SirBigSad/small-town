@@ -333,12 +333,30 @@
     if (talkers.length >= 2) h += btn('listenpl', l.i, 'wide solid', svg('ear', 20) + 'Listen in');
     // Regulars (S1-B): who usually turns up here, and since when.
     if (ST.W && ST.W.regulars) { const rg = ST.W.regulars(l); if (rg.length) h += shead('Regulars · ' + rg.length) + '<div class="list">' + rg.slice(0, lim(A, 12)).map((x) => prow(x.p, x.when + ', since ' + x.since)).join('') + '</div>' + moreBtn(A, rg.length, 12, 'people'); }
+    // Its books (S1.5-B, D111): this year so far, from the place's own daybook, and last year beside it. Shown above the
+    // staff lists, so it is not lost under a long list (the mill). A shop writes up its month on one day of the month, so
+    // early in January there may be nothing in yet: then it says so. The bank's own money is not in its books, only the
+    // town's pay for its staff, which reads oddly: it shows only its visits.
+    let books = '';
+    if (b && !b.closed && l.db && ST.dbYear) {
+      const y = ST.ymd(now.day).y, r = ST.dbYear(l, y), r0 = ST.dbYear(l, y - 1);
+      if (r || r0) {
+        const x = r || { v: 0, i: 0, o: 0 }, pub = b.pub && l.k !== 'hall', bank = l.k === 'bank', vis = x.v > 0 || (r0 && r0.v > 0); // (a school's pupils are not regulars: no row of nothing)
+        const has = x.i > 0 || x.o > 0, nst = b.staff.length + (b.staff.length === 1 ? ' person' : ' people'), paid = (n) => money(n, now.day) + ' paid by the town';
+        let rows = '';
+        if (!bank) rows += !has ? '<p class="hint" style="padding:0">No money in its books yet this year.</p>' : pub ? kv('Paid by the town', money(x.o, now.day) + ' · ' + nst) : kv('Money in', money(x.i, now.day)) + kv('Money out', money(x.o, now.day));
+        if (vis) rows += kv('Regular visits', ST.num(x.v));
+        const last = r0 && (!bank || vis) ? '<p class="hint" style="padding:0">Last year: ' + [bank ? '' : pub ? paid(r0.o) : money(r0.i, now.day) + ' in, ' + money(r0.o, now.day) + ' out', vis ? ST.num(r0.v) + ' regular visits' : ''].filter((t) => t).join(', ') + '.</p>' : '';
+        if (rows || last) books = shead('This year') + '<div class="card">' + rows + last
+          + '<p class="hint" style="padding:0">From its books.' + (vis ? ' Regular visits count the people who usually come by, week by week.' : '') + (pub && !bank ? ' The town pays the same for each person on its staff.' : '') + '</p></div>';
+      }
+    }
     if (b && !b.pub) {
       h += shead(l.k === 'mill' ? 'The mill' : 'The business');
       let c = '<div class="card"><div class="ctitle">' + (b.closed ? 'Closed ' + ST.year(b.closed) : l.k === 'mill' ? (b.ord > 105 ? 'Running flat out' : b.ord > 85 ? 'Steady' : b.ord > 68 ? 'Slow' : 'Barely running') : b.cash < 0 ? 'In the red' : b.red >= 3 ? 'Losing money ' + b.red + ' months running' : b.cash > 12000 ? 'Doing well' : 'Getting by') + '</div>';
       if (!b.closed) { c += line(b.hist, 'var(--acc)') + '<div class="axis hint" style="display:flex;justify-content:space-between;padding:0"><span>' + (b.hist.length ? (b.hist.length < 24 ? b.hist.length + (b.hist.length === 1 ? ' month ago' : ' months ago') : Math.round(b.hist.length / 12) + ' years ago') : '') + '</span><span>' + (l.k === 'mill' ? 'orders' : 'cash on hand') + '</span><span>now</span></div>'; c += l.k === 'mill' ? kv('Orders', Math.round(b.ord) + '% of normal') : kv('Cash on hand', money(Math.round(b.cash))) + kv('Reputation for quality', Math.round(b.q) + ' out of 100'); }
       c += kv('Owner', owner ? linked(LINK.p(owner.id)) : b.closed ? 'Nobody' : 'An outside company') + kv('Working here', b.staff.length + (b.staff.length === 1 ? ' person' : ' people') + (!b.closed && b.cap > b.staff.length ? ', hiring ' + (b.cap - b.staff.length) + ' more' : '')) + kv('Open since', ST.year(b.open)) + (l.was.length ? kv('Used to be', esc(l.was.filter((x, i, a) => a.indexOf(x) === i && x !== l.n).slice(-3).join(', ')) || 'Always this') : '') + '</div>';
-      h += c;
+      h += c + books;
       if (b.staff.length) h += shead('Staff') + '<div class="list">' + b.staff.map(P).sort((x, y) => x.job.since - y.job.since).slice(0, lim(A, 30)).map((p) => prow(p, p.job.role.replace(/^./, (c2) => c2.toUpperCase()) + ' since ' + ST.year(p.job.since))).join('') + '</div>' + moreBtn(A, b.staff.length, 30, 'people');
     } else if (b && b.pub) {
       const staff = b.staff.map(P);
@@ -356,17 +374,8 @@
         h += '<div class="card"><div class="ctitle">' + (T.flags.schoolClosed ? 'Closed. Kids ride the bus to Milford.' : kids.length + ' students') + '</div>' + (t ? kv('The team', (T.team[y] ? 'This fall: ' : 'Last fall: ') + t.w + ' and ' + t.l + (t.title ? ', conference champions' : '')) : '') + kv('Titles', Object.keys(T.team).filter((k) => T.team[k].title).join(', ') || 'None yet') + kv('Teaching', Math.round(b.q || 50) + ' out of 100') + '</div>';
       } else if (l.k === 'church') h += '<div class="card">' + kv('In the pews most Sundays', T.live.map(P).filter((p) => p.t[D.TR.faith] > 52).length + ' people') + '</div>';
       else if (l.k === 'clinic') { const ill = T.live.map(P).filter((p) => p.ill); h += '<div class="card"><div class="ctitle">' + (staff.some((p) => p.job.role === 'doctor') ? 'A doctor in town' : 'No doctor right now') + '</div>' + kv('Seriously ill', ill.length ? ill.map((p) => linked(LINK.p(p.id))).join(', ') : 'Nobody') + '</div>'; }
+      h += books;
       if (staff.length) h += shead('Works here') + '<div class="list">' + staff.map((p) => prow(p, p.job.role.replace(/^./, (c2) => c2.toUpperCase()) + ' since ' + ST.year(p.job.since))).join('') + '</div>';
-    }
-    // Its books (S1.5-B, D111): this year so far, from the place's own daybook, and last year beside it.
-    if (b && !b.closed && l.db && ST.dbYear) {
-      const y = ST.ymd(now.day).y, r = ST.dbYear(l, y), r0 = ST.dbYear(l, y - 1);
-      if (r || r0) {
-        const x = r || { v: 0, i: 0, o: 0 }, pub = b.pub && l.k !== 'hall', vis = x.v > 0 || (r0 && r0.v > 0); // (a school's pupils are not regulars: no row of nothing)
-        h += shead('This year') + '<div class="card">' + (pub ? kv('Paid by the town', money(x.o, now.day)) : kv('Money in', money(x.i, now.day)) + kv('Money out', money(x.o, now.day))) + (vis ? kv('Regular visits', ST.num(x.v)) : '')
-          + (r0 ? '<p class="hint" style="padding:0">Last year: ' + (pub ? money(r0.o, now.day) + ' paid by the town' : money(r0.i, now.day) + ' in, ' + money(r0.o, now.day) + ' out') + (vis ? ', ' + ST.num(r0.v) + ' regular visits' : '') + '.</p>' : '')
-          + '<p class="hint" style="padding:0">From its books.' + (vis ? ' Regular visits count the people who usually come by, week by week.' : '') + '</p></div>';
-      }
     }
     if (l.hh.length) { h += shead(l.k === 'home' || l.k === 'farm' ? 'Lives here' : 'Households · ' + l.hh.length + (l.cap ? ' of ' + l.cap : '')); h += '<div class="rows" style="display:flex;flex-direction:column;gap:8px">' + l.hh.map((i) => T.H[i]).map((x) => btn('hh', x.i, 'arow', '<span class="av">' + svg('home', 20) + '</span><span class="pb"><span class="pn">The ' + esc(ST.hhName(x)) + ' household</span><span class="sub1">' + x.m.map((id) => esc(P(id).fn)).join(', ') + '</span></span>' + svg('chev', 18))).join('') + '</div>'; }
     if (l.k === 'home') h += '<div class="card">' + kv('Built', l.b ? ST.year(l.b) : 'Unknown') + kv('Families who’ve lived here', esc(l.was.filter((x, i, a) => a.indexOf(x) === i).join(', ')) || 'None yet') + (l.hh.length ? '' : l.hold ? kv('Standing empty', 'while the ' + esc(P(l.hold.o) ? P(l.hold.o).ln : '') + ' children argue over it') : l.sold && !l.ab ? kv('Sold in', ST.year(l.sold) + ', nobody living there yet') : l.sale && !l.ab ? kv('For sale since', ST.year(l.sale)) : kv('Standing empty since', l.v ? ST.year(l.v) : '')) + '</div>';

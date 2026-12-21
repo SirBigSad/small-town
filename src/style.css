@@ -1117,7 +1117,7 @@ button.kv { width: 100%; } button.kv > span:first-child::after { content: " ›"
 .drow { display: flex; align-items: flex-start; gap: var(--s-3); padding: 6px 0; font: 400 15px/21px var(--f-ui); color: var(--ink-2); }
 .drow .t { width: 66px; flex-shrink: 0; color: var(--ink-3); font-variant-numeric: tabular-nums; }
 .dstrip.full .drow .t { width: 112px; white-space: nowrap; font-size: 14px; }
-.drow .w { flex: 1; min-width: 0; }
+.drow .w { flex: 1; min-width: 0; } .drow .dmood { white-space: nowrap; }
 .drow.cur { color: var(--ink); font-weight: 600; } .drow.cur .t { color: var(--gold); }
 .dpin { flex-shrink: 0; width: 34px; height: 30px; margin: -5px -6px -5px 0; display: grid; place-items: center; color: var(--frog); background: none; border: 0; border-radius: var(--r-sm); }
 .dpin:active { background: rgba(255, 255, 255, .06); }

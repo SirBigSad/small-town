@@ -229,7 +229,7 @@
     // or two in them: the first person's own goes through ST.pro again; the pastor's (not named in it) and the money are
     // marked as written for the text police (S1.3-A).
     moment: (e, F) => e.x.t.replace(/\{(\d)(f?)\}/g, (m, i, f) => (f ? F.f(e.w[+i]) : F.p(e.w[+i])))
-      .replace(/ with (his|her) hands\./, () => ' with ' + his(P(e.w[0])) + ' hands.').replace(/ question (he|she) couldn/, (m, w) => ' question ' + (ST.MARK ? '⟦o⟧' : '') + w + ' couldn')
+      .replace(/ with (his|her) hands\./, () => ' with ' + his(P(e.w[0])) + ' hands.').replace(/ more like (himself|herself) lately\./, () => ' more like ' + ST.pro(P(e.w[0]), 'himself') + ' lately.').replace(/ question (he|she) couldn/, (m, w) => ' question ' + (ST.MARK ? '⟦o⟧' : '') + w + ' couldn')
       .replace(/\$\d[\d,.]*/g, (m) => (ST.MARK ? '⟦$⟧' : '') + m),
     pet: (e, F) => (e.x.k === 'died' ? 'The ' + LN(e.w[0]) + ' family’s ' + e.x.a + ', ' + e.x.n + ', died at ' + e.x.yrs + '.' : F.p(e.w[1]) + ' found the ' + LN(e.w[0]) + ' family’s lost ' + e.x.a + ', ' + e.x.n + '.')
   };

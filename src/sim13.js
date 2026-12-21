@@ -13,11 +13,12 @@
   //     y: 'year:n,n,n,n;...' one line a year for the last 20 years, x: 'decade:n,n,n,n;...' the years before that }
   // Columns from D.DB[kind] (D.DB.base: regular visits, staff on, money in, money out), whole sim dollars or counts; in
   // the year and decade lines the numbers are written in base 36 (X.dbParse reads them back), to keep the save small.
-  // When a place closes its book folds into one life line in l.dbx ([closedDay, kind, openDay, ...columns]), kept 30 years.
+  // When a place closes its book folds into one life line in l.dbx ([closedDay, kind, openDay, ...columns]), kept 30 years
+  // and at most DBXMAX a lot (a bar that opens and closes again every two years would pass a dozen in 30 years).
   // Money is written where it is decided (businesses(), mill(), the town budget); regular visits come from the slot index
   // (the week's usuals and circles there), at the Monday close in play and once a month in history. Nothing in the town
   // reads a daybook yet (later stages do); it never rolls the dice.
-  const cols = (c) => D.DB[c] || D.DB.base;
+  const cols = (c) => D.DB[c] || D.DB.base, DBXMAX = 12;
   const keeps = (l) => !!(l.biz && !l.biz.closed);
   const line = (key, n) => { const a = [key]; for (let i = 0; i < n; i++) a.push(0); return a; };
   const put = (a, j, n, max) => { if (max) { if (n > (a[j] || 0)) a[j] = n; } else a[j] = (a[j] || 0) + n; };
@@ -43,6 +44,7 @@
     all[0] = l.biz && l.biz.closed ? l.biz.closed : ST.C.day;
     all.splice(1, 0, db.c, db.o);
     (l.dbx = l.dbx || []).push(all);
+    if (l.dbx.length > DBXMAX) l.dbx.splice(0, l.dbx.length - DBXMAX); // the oldest go first
     l.db = null; // (never deleted: a deleted key would make every lot slower to read)
   };
   X.dbClose = (l) => { if (l.db) close(l); };
