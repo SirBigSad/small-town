@@ -3,7 +3,7 @@
 //   const DA = require('./drawall.js'), ST = DA.load(); ... const H = DA.harness(ST, T); DA.drawList(H);
 //   DA.quick(ST, T) draws the main screens of a town once and returns { drawn, bad: [lines] } (long.js, every 25 years).
 // Display only: drawing may not change the town or roll its dice (screens.js checks both).
-const FILES = ['palettes', 'data', 'sim1', 'sim2', 'sim3', 'sim4', 'sim5', 'view', 'view2', 'words', 'audit', 'laws', 'faces', 'frog', 'screens', 'screens2', 'screens3', 'look', 'ui-today', 'ui-people', 'ui-map', 'ui-news', 'ui-town', 'arrive', 'time', 'news'];
+const FILES = ['palettes', 'data', 'yard', 'sim1', 'sim2', 'sim3', 'sim4', 'sim5', 'view', 'view2', 'words', 'audit', 'laws', 'faces', 'frog', 'screens', 'screens2', 'screens3', 'look', 'ui-today', 'ui-people', 'ui-map', 'ui-news', 'ui-town', 'arrive', 'time', 'news'];
 function load() { global.window = global; FILES.forEach((f) => require('../src/' + f + '.js')); return global.ST; }
 const BAD = /undefined|NaN|\[object|null(?![-\w])/;
 // What app.js gives the screens, kept minimal, and draw(name, fn, setup): draws one screen and counts what is wrong with
@@ -60,6 +60,9 @@ function drawList(H) {
   V.mz = 1; V.mf = 'all';
   ['day', 'week', 'year', 'all'].forEach((r) => draw('paper ' + r, () => UI.paper(A), () => { V.pr = r; }));
   T.stats.slice(-12).forEach((s) => draw('year ' + s.y, () => UI.year(A), () => { V.arg = s.y; }));
+  // S1.2-A: Past years with its census cards, and every count as a page.
+  draw('past years', () => UI.paper(A), () => { V.pr = 'all'; });
+  (T.cen || []).forEach((r) => draw('census ' + r.y, () => UI.census(A), () => { V.arg = r.y; }));
   T.E.filter((e) => e.m >= 2).slice(-60).forEach((e) => draw('event ' + e.k + ' ' + e.i, () => UI.event(A), () => { V.arg = e.i; }));
   ['recap', 'more', 'records', 'biz', 'families', 'settings', 'groups', 'legends', 'milford'].forEach((k) => draw(k, () => UI[k](A)));
   draw('family', () => UI.family(A), () => { V.arg = adult.bn; });
@@ -114,6 +117,7 @@ function quick(ST, T) {
   draw('Map', () => UI.map(A), () => { V.mf = 'all'; V.mz = 1; });
   ['week', 'year'].forEach((r) => draw('News ' + r, () => UI.paper(A), () => { V.pr = r; }));
   T.stats.slice(-2).forEach((s) => draw('year ' + s.y, () => UI.year(A), () => { V.arg = s.y; }));
+  (T.cen || []).slice(-2).forEach((r) => draw('census ' + r.y, () => UI.census(A), () => { V.arg = r.y; }));
   T.E.filter((e) => e.m >= 2).slice(-12).forEach((e) => draw('event ' + e.k + ' ' + e.i, () => UI.event(A), () => { V.arg = e.i; }));
   ['more', 'records', 'biz', 'families', 'groups', 'legends', 'milford', 'coming', 'secrets', 'badblood'].forEach((k) => { if (UI[k]) draw(k, () => UI[k](A)); });
   H.SEEN.forEach(([name, text]) => { if (!text.replace(/\s+/g, '').length) { H.fails++; H.bad.push('FAIL ' + name + ' is an empty screen'); return; }

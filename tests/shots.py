@@ -100,6 +100,11 @@ try:
             act('place', ids['busy']); act('listenpl', ids['busy']); shot('talk'); act('talknext', 'same'); shot('talk-2'); act('talknext', 'other'); shot('talk-3')
         act('wheel', 'paper'); shot('paper', True); act('pr', 'year'); shot('paper-year'); act('pr', 'all'); shot('paper-archive')
         act('year', ids['year']); shot('year', True)
+        # S1.2-A: a census card in Past years (scrolled to it) and the whole count
+        cy = pg.evaluate("() => { const c = (ST.T.cen || []).filter((r) => !r.none && !r.part); return c.length ? c[c.length - 1].y : null; }")
+        if cy is not None:
+            act('wheel', 'paper'); act('pr', 'all'); pg.evaluate("() => { const e = document.querySelector('.census'); if (e) e.scrollIntoView(); }"); pg.wait_for_timeout(150); shot('census-card')
+            act('census', cy); shot('census', True)
         act('event', ids['ev']); shot('event', True)
         if ids['vote']: act('event', ids['vote']); shot('event-vote')
         act('go', 'search'); pg.fill('#sq', 'flood'); shot('search'); pg.fill('#sq', 'mill 19'); shot('search-2')

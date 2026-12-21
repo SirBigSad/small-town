@@ -148,3 +148,22 @@ console.log('All checks passed.');
   process.stdout.write((r.stdout || '') + (r.stderr || ''));
   if (r.status !== 0) { console.log('FAIL the 200-year run\'s checks (node tests/long.js --self-test)'); process.exitCode = 1; }
 }
+// S1.2-A (Y2): the census only counts. Made twice on the same day it is the same row, and the counting changes nothing in
+// the town; a town reopened from its save (the light one the app writes, and the full one) keeps T.cen to the byte; each
+// old save opens with its counts rebuilt from the dates (part rows), and making the step again changes nothing.
+{
+  const T = ST.unpack(seven), y = ST.year(T.day), before = ST.pack();
+  const a = JSON.stringify(ST.X.census(T, y)), b = JSON.stringify(ST.X.census(T, y));
+  if (a !== b) { console.log('FAIL the census made twice on one day gives two different rows'); process.exitCode = 1; }
+  if (ST.pack() !== before) { console.log('FAIL making a census changed the town'); process.exitCode = 1; }
+  const c0 = JSON.stringify(T.cen), c1 = JSON.stringify(ST.unpack(ST.packLight()).cen), c2 = JSON.stringify(ST.unpack(before).cen);
+  if (c0 !== c1 || c0 !== c2) { console.log('FAIL a town reopened from its save has a different census'); process.exitCode = 1; }
+  if (!T.cen.length || !T.cen[0].f) { console.log('FAIL seed 7 has no founding count'); process.exitCode = 1; }
+  const fs = require('fs'), path = require('path'), zlib = require('zlib');
+  ['old-save-build4.json.gz', 'old-save-build14.json.gz', 'old-save-prev.json.gz'].forEach((f) => {
+    const U = ST.unpack(zlib.gunzipSync(fs.readFileSync(path.join(__dirname, f))).toString()), k = JSON.stringify(U.cen);
+    if (!U.cen || !U.cen.length || !U.cen.every((r) => r.part || r.none)) { console.log('FAIL ' + f + ': its counts were not rebuilt (' + k + ')'); process.exitCode = 1; return; }
+    ST.X.VSTEP[6](U); if (JSON.stringify(U.cen) !== k) { console.log('FAIL ' + f + ': the census step run twice changed the town'); process.exitCode = 1; }
+  });
+  if (!process.exitCode) console.log('The census: the same row made twice, kept to the byte through a save, old saves rebuilt (' + T.cen.length + ' counts on seed 7): ok.');
+}

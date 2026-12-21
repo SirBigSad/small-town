@@ -367,6 +367,23 @@
     if (worst >= 10) out.push({ who: [], what: 'the town budget was in the red ' + worst + ' years running' });
     return out;
   });
+  // S1.2-A (Y2): a census row counted on its April 1 matches who lived here then by the dates everyone keeps (born,
+  // arrived, died, moved away). Someone who left and came back, or was in jail, keeps only the latest of those dates, so
+  // they may be counted either way: the row lies between the sure count and the sure count plus them. Rebuilt rows
+  // (part, from an old save) and rows with no count are not judged.
+  law('census-n', 'n', 'Every ten-year count of the town matches who lived here that day', 6, 'state', (T) => {
+    const out = [];
+    (T.cen || []).forEach((r) => {
+      if (r.part || r.none) return;
+      const day = ST.dnum(r.y, 3, 1); // the founding count too: a town is founded on April 1 of its first year
+      let sure = 0, maybe = 0;
+      T.P.forEach((p) => { if (ST.unsure(p)) { if (p.b <= day) maybe++; } else if (ST.livedOn(T, day, p)) sure++; });
+      if (r.n < sure || r.n > sure + maybe) out.push({ who: [], what: 'the ' + r.y + ' count says ' + r.n + ' people, but ' + sure + (maybe ? ' to ' + (sure + maybe) : '') + ' lived here then' });
+      const a = (r.age || []).reduce((x, v) => x + v, 0); if (a !== r.n) out.push({ who: [], what: 'the ' + r.y + ' count\u2019s ages add up to ' + a + ', not ' + r.n });
+      if (r.kinds) { const k = r.kinds.couple + r.kinds.alone + r.kinds.single + r.kinds.three + r.kinds.other; if (k !== r.hh) out.push({ who: [], what: 'the ' + r.y + ' count has ' + r.hh + ' homes but ' + k + ' kinds of home' }); }
+    });
+    return out;
+  });
   law('n-households', 'n', 'No household is empty', 1, 'state', (T) => T.H.filter((h) => !h.gone && !h.m.length).map((h) => ({ who: [], what: 'a household with nobody in it is still open' })));
   law('n-groups', 'n', 'Circles and their members list each other', 1, 'state', (T) => {
     const out = []; T.G.forEach((g) => { if (g.gone) return; g.m.forEach((id) => { const p = T.P[id]; if (!p.g || p.g.indexOf(g.i) < 0) out.push({ who: [id], what: nm(p) + ' is in ' + ST.groupName(g) + ' but doesn’t have it on record' }); }); });

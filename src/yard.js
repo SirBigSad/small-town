@@ -1,0 +1,90 @@
+// Small Town: the yardstick (S1.2-A, Y1). Real small-town numbers from the 1960s to today, as bands, one row per measure
+// per decade: ST.D.REAL. Display and tests only: read by tests/life.js (the real-life check), tests/tune.js, tests/moved.js
+// and later the census card's "real" line (Towns like ours, S11-D). NEVER read by a sim file (tests/real.js greps every
+// src/sim*.js for it), never saved, no dice. Changing a band is a test change, never a town change (no SIM raise).
+//
+// A row (PLAN 1.16): { m, unit, dec, lo, hi, src, ref, yr, adj, adjSrc, chk, note, after } and, for a measure whose
+// system comes in a later stage, from (the ST.SIM it is judged from).
+//   m      the measure, named exactly as life.js and the census use it (ST.D.REALM lists them all)
+//   dec    the decade (1960 is the 1960s); lo, hi the band, already widened for a town of about 300 and multiplied by adj
+//   yr     the year the national figure was looked at; adj the country-town factor and adjSrc where it comes from
+//   chk    1 once the figure was checked against the named source; 0 written from memory (a 0 row only ever gives SOFT)
+//   after  on the last decade (the 2020s): what the band does after it, always 'hold' (tests/long.js reads it)
+// Every row below is chk: 0. The figures were written from the published national series named in each row, from
+// memory, while the sources could not be reached from where the stage was built; each becomes chk: 1 when someone
+// checks it there (the night shift prints how many are still unchecked).
+(function (ST) {
+  'use strict';
+  const D = ST.D = ST.D || {};
+  const DECS = [1960, 1970, 1980, 1990, 2000, 2010, 2020];
+  // One measure: its unit and source, and per decade [lo, hi] (and optionally the country-town factor and a note).
+  const rows = [];
+  const M = (m, unit, src, ref, opt, bands) => {
+    bands.forEach((b, i) => {
+      if (!b) return;
+      const dec = DECS[i], adj = b[2] != null ? b[2] : 1;
+      const r = { m: m, unit: unit, dec: dec, lo: Math.round(b[0] * adj * 1000) / 1000, hi: Math.round(b[1] * adj * 1000) / 1000, src: src, ref: ref, yr: dec === 2020 ? 2022 : dec + 5, adj: adj,
+        adjSrc: adj !== 1 ? (opt.adjSrc || '') : '', chk: 0, note: b[3] || opt.note || '' };
+      if (opt.from) r.from = opt.from;
+      if (opt.dir) r.dir = opt.dir;
+      if (dec === 2020) r.after = 'hold';
+      rows.push(r);
+    });
+  };
+  const NVSS = 'Vital Statistics of the United States; NVSS births, deaths, marriages and divorces', CEN = 'Decennial census and CPS household tables (nonmetro where given)';
+  const RURAL = 'NCHS Urban-Rural Classification: nonmetro crude death rates above metro from the 1990s';
+
+  // Births per 1,000 people a year (decade averages: 1960 23.7, 1970 18.4, 1980 15.9, 1990 16.7, 2000 14.4, 2010 13.0, 2020 10.9).
+  M('birth', 'per 1000 people a year', 'NCHS', NVSS + ' (birth rates)', {}, [[16, 25], [13, 20], [13, 18.5], [12.5, 18], [11.5, 16.5], [10, 15], [8.5, 13]]);
+  // Children per woman (total fertility: 1960 3.65, 1970 2.48, 1976 1.74, 1990 2.08, 2007 2.12, 2020 1.64); country towns a little higher.
+  M('tfr', 'children per woman', 'NCHS', NVSS + ' (total fertility rates)', {}, [[2.4, 3.8], [1.7, 2.6], [1.7, 2.2], [1.8, 2.3], [1.8, 2.3], [1.6, 2.1], [1.4, 1.9]]);
+  // Deaths per 1,000 people a year (crude: 1960 9.5, 1970 9.5, 1980 8.8, 1990 8.6, 2000 8.5, 2010 8.0, 2020 10.3, 2022 9.8).
+  M('death', 'per 1000 people a year', 'NCHS', NVSS + ' (crude death rates)', { adjSrc: RURAL }, [[7.5, 11.5], [7.5, 11.5], [7, 10.5], [7, 10.5, 1.12], [7, 10.5, 1.15], [6.8, 10, 1.18], [8, 11.5, 1.15]]);
+  // Marriages per 1,000 people a year (1960 8.5, 1970 10.6, 1980 10.6, 1990 9.8, 2000 8.2, 2010 6.8, 2020 5.1, 2022 6.2).
+  M('wed', 'per 1000 people a year', 'NCHS', NVSS + ' (marriage rates)', {}, [[6.5, 11], [8, 12.5], [8, 12.5], [7.5, 11.5], [6.2, 9.8], [5, 8.2], [4, 7.4]]);
+  // Divorces per 1,000 people a year (1960 2.2, 1965 2.5, 1970 3.5, 1975 4.8, 1980 5.2, 1990 4.7, 2000 4.0, 2010 3.6, 2020 2.3).
+  M('div', 'per 1000 people a year', 'NCHS', NVSS + ' (divorce rates)', { note: 'rises from the 1960s to the 1980s and falls after' }, [[1.5, 3.4], [2.8, 5.6], [3.8, 6.5], [3.2, 5.8], [2.8, 4.9], [2.2, 4.3], [1.6, 3.2]]);
+  // Median age at first marriage (Census table MS-2): men 22.8, 23.2, 24.7, 26.1, 26.8, 28.2, 30.5; women 20.3, 20.8, 22.0, 23.9, 25.1, 26.1, 28.1.
+  M('afm-m', 'years', 'Census CPS', 'Table MS-2, estimated median age at first marriage', { note: 'country towns marry a year or so younger' }, [[21.3, 24], [21.8, 24.6], [23, 26], [24.4, 27.4], [25, 28.2], [26.3, 29.6], [28.4, 31.6]]);
+  M('afm-f', 'years', 'Census CPS', 'Table MS-2, estimated median age at first marriage', { note: 'country towns marry a year or so younger' }, [[19, 21.6], [19.4, 22], [20.4, 23.2], [22, 25.2], [23.2, 26.4], [24.2, 27.4], [26.2, 29.4]]);
+  // People per home (1960 3.33, 1970 3.14, 1980 2.76, 1990 2.63, 2000 2.62, 2010 2.58, 2020 2.53).
+  M('pph', 'people per home', 'Census', CEN + ': average household size', { dir: -1 }, [[3, 3.65], [2.85, 3.45], [2.5, 3.05], [2.4, 2.9], [2.35, 2.85], [2.3, 2.8], [2.25, 2.75]]);
+  // Homes with one person (1960 13%, 1970 17%, 1980 23%, 1990 25%, 2000 26%, 2010 27%, 2020 28%).
+  M('alone', 'share of homes', 'Census', CEN + ': one-person households', {}, [[0.09, 0.17], [0.12, 0.21], [0.18, 0.27], [0.2, 0.3], [0.21, 0.31], [0.22, 0.32], [0.23, 0.33]]);
+  // Homes with one parent and children under 18 (about 4% in 1960, 6% in 1970, 8% in 1980, 9-10% from 1990).
+  M('single', 'share of homes', 'Census', CEN + ': one-parent family households with own children under 18', {}, [[0.02, 0.07], [0.03, 0.09], [0.05, 0.11], [0.06, 0.12], [0.06, 0.13], [0.06, 0.13], [0.05, 0.12]]);
+  // Three generations under one roof (about 6% of homes in the 1960s, 3-4% around 1990-2000, 4-5% since).
+  M('three', 'share of homes', 'Census', CEN + ': multigenerational households (three or more generations)', {}, [[0.03, 0.1], [0.025, 0.08], [0.02, 0.06], [0.015, 0.05], [0.015, 0.05], [0.02, 0.06], [0.02, 0.07]]);
+  // Adults 18 and over by marital status (Census table MS-1, adults; country towns more married, fewer never married).
+  const MS = 'Table MS-1, marital status of people 18 and over';
+  M('ms-married', 'share of adults', 'Census CPS', MS, { dir: -1 }, [[0.66, 0.8], [0.63, 0.77], [0.57, 0.71], [0.54, 0.68], [0.51, 0.65], [0.48, 0.62], [0.45, 0.6]]);
+  M('ms-widowed', 'share of adults', 'Census CPS', MS, {}, [[0.06, 0.12], [0.06, 0.11], [0.055, 0.105], [0.05, 0.1], [0.05, 0.095], [0.045, 0.09], [0.04, 0.085]]);
+  M('ms-divorced', 'share of adults', 'Census CPS', MS, {}, [[0.015, 0.045], [0.025, 0.055], [0.045, 0.085], [0.065, 0.11], [0.075, 0.125], [0.08, 0.13], [0.08, 0.13]]);
+  M('ms-never', 'share of adults', 'Census CPS', MS, {}, [[0.1, 0.2], [0.11, 0.21], [0.14, 0.25], [0.16, 0.28], [0.17, 0.29], [0.2, 0.32], [0.22, 0.35]]);
+  // Women 25 to 54 who work or look for work (1960 43%, 1970 50%, 1980 64%, 1990 74%, 2000 77%, 2010 75%, 2020 75%).
+  M('wwork', 'share of women 25-54', 'BLS', 'Current Population Survey, labor force participation of women 25 to 54', {}, [[0.33, 0.52], [0.42, 0.6], [0.55, 0.72], [0.66, 0.81], [0.69, 0.84], [0.67, 0.82], [0.66, 0.82]]);
+  // Adults at church in a given week (Gallup: about 49% in 1958, 40% from the 1970s to the 2000s, 37% in the 2010s, 31% now); country towns higher.
+  M('church', 'share of adults weekly', 'Gallup', 'Gallup church attendance in the last seven days, as published', { note: 'country towns above the national figure' }, [[0.4, 0.6], [0.35, 0.55], [0.35, 0.55], [0.35, 0.55], [0.33, 0.52], [0.3, 0.48], [0.25, 0.42]]);
+  // Problem drinking: no listed source maps cleanly onto the town's drinkers, so the band is wide and only ever gives SOFT.
+  M('drink', 'share of adults', 'Gallup', 'Gallup alcohol use, and NIAAA heavy drinking shares, as published (no clean match)', { note: 'no clean source: SOFT only' }, [[0.04, 0.16], [0.04, 0.16], [0.04, 0.16], [0.04, 0.15], [0.03, 0.14], [0.03, 0.14], [0.03, 0.14]]);
+  // Adults who smoke (NHIS: 1965 42%, 1970 37%, 1980 33%, 1990 25.5%, 2000 23%, 2010 19%, 2020 12.5%). Judged once S30 gives smoking a state.
+  M('smoke', 'share of adults', 'CDC NHIS', 'NHIS and MMWR adult cigarette smoking', { from: 37 }, [[0.36, 0.5], [0.32, 0.44], [0.28, 0.38], [0.22, 0.32], [0.19, 0.29], [0.15, 0.25], [0.1, 0.2]]);
+  // Farms: direction only, falling (US farms, millions: 1960 3.96, 1970 2.95, 1980 2.44, 1990 2.15, 2000 2.17, 2010 2.15, 2020 2.01).
+  M('farms', 'US farms, millions (direction only)', 'USDA', 'Census of Agriculture and ERS farm numbers', { dir: -1, note: 'direction only: falling' }, [[3.7, 4.2], [2.8, 3.1], [2.3, 2.6], [2.05, 2.25], [2.05, 2.25], [2.05, 2.25], [1.9, 2.1]]);
+  // Burglaries per 1,000 people a year in cities under 10,000 (national per 100,000: 1960 509, 1970 1085, 1980 1684, 1990 1236, 2000 729,
+  // 2010 701, 2019 341). Pooled over the 40 towns. The 2020s row: the FBI moved to NIBRS in 2021, coverage poor.
+  const UCR = 'FBI Uniform Crime Reports, Crime in the United States: cities under 10,000 (Table 16 from about 1995; earlier in the printed yearbooks)';
+  M('burg', 'per 1000 people a year', 'FBI UCR', UCR, { note: 'pooled over towns' }, [[3, 9], [6, 14], [8, 16], [6, 12], [4, 8], [2.5, 6.5], [1.5, 4.5, 1, 'NIBRS from 2021: poor coverage']]);
+  // People moving in and out of a small town, per 1,000 people a year (county-to-county movers were about 6% a year in the
+  // 1960s, 3.5% by the 2010s; a town of 300 also counts moves across its own line). Wide bands; the by-age rows are Y9's (S10-D).
+  const MIG = 'Census CPS geographic mobility (movers between counties) and the Applied Population Lab net migration estimates';
+  M('in', 'per 1000 people a year', 'Census CPS', MIG, {}, [[35, 90], [35, 90], [30, 85], [28, 80], [25, 75], [20, 65], [18, 60]]);
+  M('out', 'per 1000 people a year', 'Census CPS', MIG, { note: 'country towns lose more than they gain, most of all young adults' }, [[40, 100], [38, 95], [35, 90], [30, 85], [28, 80], [22, 70], [20, 65]]);
+  // Life expectancy at birth (1960 69.7, 1970 70.8, 1980 73.7, 1990 75.4, 2000 76.8, 2010 78.7, 2021 76.4, 2022 77.5); country
+  // towns a year or two lower from the 1990s. Judged once S7-D models who dies, at what age, of what (Y4).
+  M('e0', 'years', 'NCHS', 'United States life tables', { from: 13, adjSrc: 'NCHS: nonmetro life expectancy below metro from the 1990s' }, [[67.5, 72], [68.5, 73], [71.5, 76], [73, 77, 0.99], [74, 78.5, 0.985], [75.5, 80, 0.98], [74, 79, 0.98]]);
+
+  D.REAL = rows;
+  // Every measure name a row may use. tests/life.js refuses a row with any other name, so a typo fails at once.
+  D.REALM = ['birth', 'tfr', 'death', 'wed', 'div', 'afm-m', 'afm-f', 'pph', 'alone', 'single', 'three', 'ms-married', 'ms-widowed', 'ms-divorced', 'ms-never', 'wwork', 'church', 'drink', 'smoke', 'farms', 'burg', 'in', 'out', 'e0'];
+})(typeof window !== 'undefined' ? (window.ST = window.ST || {}) : (global.ST = global.ST || {}));

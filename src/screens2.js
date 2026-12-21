@@ -803,6 +803,65 @@
     return '<div class="card hot"><div class="lbl">Carry on reading</div><div class="ctitle">' + (g[0] + 1) + '. ' + esc(c[0]) + '</div><div class="ctext">' + esc(c[1]) + '.' + (g[1] > 0 ? ' Back to the spot where you stopped.' : '') + '</div>' + btn('gresume', null, 'wide solid', 'Carry on') + '</div>';
   };
   let guide0 = UI.guide;
+  // ---------- the census (S1.2-A, Y2) ----------
+  // UI.census(A, y): the census card in a decade chapter of Past years; UI.census(A) as a screen ('census', the year in
+  // V.arg): the whole count, every number. Built from W.census (words.js, from T.cen); no dice, nothing written.
+  const BANDS = ['0-4', '5-9', '10-14', '15-19', '20-24', '25-29', '30-34', '35-39', '40-44', '45-49', '50-54', '55-59', '60-64', '65-69', '70-74', '75-79', '80-84', '85+'];
+  // The age chart: one bar a band, men to the left and women to the right, the youngest at the bottom.
+  UI.pyramid = (age, w, bh) => {
+    w = w || 240; bh = bh || 5;
+    const mid = w / 2, max = Math.max(1, Math.max.apply(null, age)), H = 18 * bh, sc = (mid - 3) / max;
+    let r = '';
+    for (let i = 0; i < 18; i++) {
+      const y = (17 - i) * bh, m = age[i] * sc, f = age[18 + i] * sc;
+      if (m > 0) r += '<rect x="' + (mid - 1 - m).toFixed(1) + '" y="' + y + '" width="' + m.toFixed(1) + '" height="' + (bh - 1) + '" rx="1" fill="var(--town)"/>';
+      if (f > 0) r += '<rect x="' + (mid + 1).toFixed(1) + '" y="' + y + '" width="' + f.toFixed(1) + '" height="' + (bh - 1) + '" rx="1" fill="var(--love)"/>';
+    }
+    return '<svg class="pyr" viewBox="0 0 ' + w + ' ' + H + '" width="100%" height="' + H + '" preserveAspectRatio="none" role="img" aria-label="Ages: men on the left, women on the right, the youngest at the bottom">' + r + '</svg>'
+      + '<div class="pyr-key t-small faint"><span>Men</span><span>Women</span></div>';
+  };
+  const who = (n, one, many) => ST.num(n) + ' ' + (n === 1 ? one : many);
+  const cnum = (n) => '<b class="num gold">' + ST.num(n) + '</b>';
+  const censusCard = (A, y) => {
+    const c = W().census(y); if (!c) return '';
+    const r = c.row;
+    let h = '<div class="census"><div class="lbl"><span>' + esc(c.head) + '</span></div>';
+    if (r.none) return h + '<p class="hint">' + esc(c.title) + '</p></div>';
+    h += '<p class="cen-title">' + cnum(r.n) + ' people' + (r.hh != null ? ' in ' + cnum(r.hh) + ' homes' : '') + '</p>';
+    if (r.age) h += UI.pyramid(r.age);
+    if (c.alone) h += '<p class="cen-line">' + esc(c.alone) + '</p>';
+    if (r.ms) h += '<p class="dec-nums">' + cnum(r.ms.married) + ' married · ' + cnum(r.ms.widowed) + ' widowed · ' + cnum(r.ms.divorced) + ' divorced · ' + cnum(r.ms.never) + ' never married</p>';
+    if (r.born != null) h += '<p class="cen-line">' + (r.born ? cnum(r.born) + ' of them born here.' : 'None of them born here yet.') + (c.work ? ' ' + esc(c.work) : '') + '</p>';
+    if (c.note) h += '<p class="hint">' + esc(c.note) + '</p>';
+    return h + '<div class="list">' + ST.LOOK.row({ act: 'census', arg: y, icon: 'chart', title: 'The whole count', sub: 'Every number from ' + y }) + '</div></div>';
+  };
+  const W = () => ST.W;
+  UI.census = (A, y) => {
+    if (y != null) return censusCard(A, y);
+    const LOOK = ST.LOOK, yr = +A.V.arg, c = W().census(yr);
+    let h = LOOK.topbar({ back: true, eye: 'News · Past years', title: c ? c.head : 'The count' });
+    if (!c) return h + '<div class="note">No count was kept that year.</div>';
+    const r = c.row;
+    if (r.none) return h + '<div class="note">' + esc(c.title) + '. The town was saved before it kept its counts, and the people of that year can no longer all be found.</div>';
+    h += '<div class="stats">' + [['People', r.n], ['Homes', r.hh], ['Born here', r.born]].filter((x) => x[1] != null).map((x) => '<div class="stat"><span class="lbl">' + x[0] + '</span><span class="big">' + ST.num(x[1]) + '</span></div>').join('') + '</div>';
+    if (c.note) h += '<div class="note">' + esc(c.note) + '</div>';
+    if (r.age) {
+      h += shead('Ages') + '<div class="card">' + UI.pyramid(r.age, 300, 9);
+      for (let i = 17; i >= 0; i--) { const m = r.age[i], f = r.age[18 + i]; if (m || f) h += kv(BANDS[i] + (i === 17 ? '' : ' years'), i < 3 ? who(m, 'boy', 'boys') + ' · ' + who(f, 'girl', 'girls') : who(m, 'man', 'men') + ' · ' + who(f, 'woman', 'women')); }
+      h += '</div>';
+    }
+    if (r.kinds) {
+      h += shead('Kinds of home') + '<div class="card">' + kv('A couple, with or without children', ST.num(r.kinds.couple)) + kv('Someone living alone', ST.num(r.kinds.alone)) + kv('One parent with children', ST.num(r.kinds.single)) + kv('Three generations', ST.num(r.kinds.three)) + kv('Other homes', ST.num(r.kinds.other));
+      if (c.alone) h += '<p class="hint">' + esc(c.alone) + '</p>';
+      h += '</div>';
+    }
+    if (r.ms) h += shead('Grown-ups') + '<div class="card">' + kv('Married', ST.num(r.ms.married)) + kv('Widowed', ST.num(r.ms.widowed)) + kv('Divorced', ST.num(r.ms.divorced)) + kv('Never married', ST.num(r.ms.never)) + (r.church != null ? kv('At church on Sundays', ST.num(r.church)) : '') + (r.drink != null ? kv('Drinking too much', ST.num(r.drink)) : '') + (r.smoke >= 0 ? kv('Smoking', ST.num(r.smoke)) : '') + '</div>';
+    if (r.work) h += shead('Work') + '<div class="card">' + kv('At the mill', ST.num(r.work.mill)) + kv('In the shops on Main', ST.num(r.work.shops)) + kv('On the farms', ST.num(r.work.farm)) + kv('For the school and the town', ST.num(r.work.town)) + kv('Out of town', ST.num(r.work.commute)) + kv('Grown-ups with no job', ST.num(r.work.none)) + '</div>';
+    if (r.sav != null) h += shead('Money') + '<div class="card">' + kv('Savings of the middle home', ST.cash(r.sav / ST.WY(r.y).px, ST.dnum(r.y, 3, 1))) + '<p class="hint">In the dollars of ' + r.y + '.</p></div>';
+    if (c.prev && !r.part) h += '<p class="hint">The count before was in ' + c.prev.y + ': ' + ST.num(c.prev.n) + ' people in ' + ST.num(c.prev.hh) + ' homes.</p>';
+    return h;
+  };
+
   Object.defineProperty(UI, 'guide', {
     configurable: true, enumerable: true, set: (f) => { guide0 = f; },
     get: () => (guide0 ? (A) => { const h = guide0(A); if (A.V.arg != null && !isNaN(+A.V.arg)) return h; const i = h.indexOf('<div class="list">'); return i < 0 ? h : h.slice(0, i) + carryOn(A) + h.slice(i); } : undefined)

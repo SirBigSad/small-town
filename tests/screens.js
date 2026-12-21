@@ -1284,6 +1284,48 @@ ST.GUIDE.forEach((c, i) => draw('guide ' + c[0], () => UI.guide(A), () => { V.ar
     } finally { ST.T = T0; ST.C = C0; }
   }
 }
+// Stage S1.2-A (Y2): the census. Past years shows a census card in each decade with a count, and every count opens as a
+// page, for seeds 3, 7 and 11 and the build-4 save after its T.v 6 step (rebuilt rows: people and ages only); a row
+// with no count reads "No count was kept". Drawn with the dice made to throw; nothing drawn changes the town.
+{
+  const bad = (what, t) => { fails++; console.log('FAIL S1.2-A ' + what + ': ' + String(t).slice(0, 200)); }, txt = (h) => String(h).replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ');
+  const T0 = ST.T, C0 = ST.C, W = ST.W, zlib = require('zlib'), fs = require('fs');
+  const dice = { rnd: ST.rnd, ri: ST.ri, pick: ST.pick, ch: ST.ch }, rolled = [];
+  const check = (name, T1, part) => {
+    const H1 = DA.harness(ST, T1, { quiet: true }), before = ST.pack(); W.use(H1.A); W.cache.clear();
+    Object.keys(dice).forEach((k) => { ST[k] = () => { rolled.push(k); throw new Error('rolled ' + k); }; });
+    try {
+      if (!T1.cen || !T1.cen.length) { bad(name + ' has no census rows', ''); return; }
+      const past = txt(H1.draw(name + ' past years', () => H1.UI.paper(H1.A), () => { H1.V.pr = 'all'; }));
+      T1.cen.forEach((r) => {
+        const head = r.f ? 'When the story starts, ' + r.y : 'The ' + r.y + ' count';
+        if (past.indexOf(head) < 0) bad(name + ': Past years has no card for ' + r.y, head);
+        const pg = H1.draw(name + ' census ' + r.y, () => H1.UI.census(H1.A), () => { H1.V.arg = r.y; }), t = txt(pg);
+        if (r.none) { if (t.indexOf('No count was kept') < 0) bad(name + ' ' + r.y + ' with no count does not say so', t); return; }
+        if (String(pg).indexOf('class="pyr"') < 0) bad(name + ' ' + r.y + ' has no age chart', '');
+        if (t.indexOf(ST.num(r.n)) < 0) bad(name + ' ' + r.y + ' does not show its people', t.slice(0, 200));
+        if (part && r.part && t.indexOf('Only people and their ages') < 0) bad(name + ' ' + r.y + ' rebuilt count does not say so', t.slice(0, 200));
+        if (!r.part && t.indexOf('Kinds of home') < 0) bad(name + ' ' + r.y + ' has no kinds of home', t.slice(0, 200));
+      });
+      if (part && !T1.cen.some((r) => r.part)) bad(name + ' has no rebuilt rows', JSON.stringify(T1.cen.map((r) => r.y)));
+      if (!part && past.indexOf('someone living alone') < 0) bad(name + ': no census card says who lives alone', '');
+      // A row with no count, as an old save with someone missing would have.
+      const keep = T1.cen; T1.cen = keep.concat([{ y: 2090, none: 1 }]); W.cache.clear();
+      const t2 = txt(H1.draw(name + ' census none', () => H1.UI.census(H1.A), () => { H1.V.arg = 2090; })); if (t2.indexOf('No count was kept') < 0) bad(name + ': a row with no count does not say so', t2);
+      T1.cen = keep; W.cache.clear();
+    } finally { Object.keys(dice).forEach((k) => { ST[k] = dice[k]; }); }
+    if (ST.pack() !== before) bad(name + ': drawing the census changed the town', '');
+    fails += H1.fails; drawn += H1.drawn;
+  };
+  try {
+    [3, 7].forEach((seed) => check('seed ' + seed, require('./found.js').found(seed, ST.realDay(2026, 11, 13)), false));
+    ST.T = T0; ST.C = C0; check('seed 11', T0, false);
+    const old = ST.unpack(zlib.gunzipSync(fs.readFileSync(__dirname + '/old-save-build4.json.gz')).toString());
+    if (old.v !== 6) bad('the build-4 save did not reach data version 6', old.v);
+    check('build-4 save', old, true);
+  } finally { ST.T = T0; ST.C = C0; W.cache.clear(); }
+  if (rolled.length) bad('the census screens rolled the town dice', rolled.slice(0, 3).join(', '));
+}
 fails += H.fails; drawn += H.drawn;
 console.log(drawn + ' screens drawn.');
 if (fails) { console.log(fails + ' problems'); process.exit(1); }

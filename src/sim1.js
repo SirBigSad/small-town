@@ -336,7 +336,7 @@
     T.council.mayor = men[0].id; T.council.seats = men.slice(0, 5).map((p) => p.id);
     T.foundEv = ST.ev('founded', men.slice(0, 5).map((p) => p.id), { m: 5, p: mill.i, h: 9, x: { n: T.P.length } });
     T.live = T.P.filter(here).map((p) => p.id);
-    if (ST.X) ST.X.init(T);
+    if (ST.X) { ST.X.init(T); if (ST.X.census) T.cen.push(ST.X.census(T, y0, 1)); } // the founding count (S1.2-A, Y2)
     return T;
   };
 })(typeof window !== 'undefined' ? (window.ST = window.ST || {}) : (global.ST = global.ST || {}));

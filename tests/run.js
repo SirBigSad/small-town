@@ -41,6 +41,12 @@ console.log('hobby people', live.filter((p) => p.hb && Object.keys(p.hb).length)
   T.P.forEach((p) => Object.keys(p).forEach((k) => { if (p[k] && typeof p[k] === 'object') add('T.P[].' + k, p[k]); }));
   console.log('Biggest lists: ' + Object.keys(kbs).sort((a, b) => kbs[b] - kbs[a]).slice(0, 3).map((k) => k + ' ' + Math.round(kbs[k] / 1024) + ' KB').join(', '));
 }
+// The census (S1.2-A, Y2): each count of the town, its people, homes, the share of homes with one person and the share of
+// grown-ups married.
+{
+  const pc = (a, b) => (b ? Math.round(a / b * 100) + '%' : '-');
+  console.log('Census: ' + (T.cen || []).map((r) => r.none ? r.y + ' none' : r.y + (r.f ? ' (founding)' : '') + (r.part ? ' (rebuilt)' : '') + ' ' + r.n + ' people' + (r.hh != null ? ', ' + r.hh + ' homes, ' + pc(r.kinds.alone, r.hh) + ' alone, ' + pc(r.ms.married, r.ms.married + r.ms.widowed + r.ms.divorced + r.ms.never) + ' married' : '')).join('; '));
+}
 // Money in and out of town last year (S0.7-A): a copy plays one year with the ledger on; the real town is left as it was.
 if (ARGS.indexOf('--ledger') >= 0) {
   const LED = require('./ledger.js'), keepT = ST.T, keepC = ST.C;

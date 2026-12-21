@@ -60,7 +60,7 @@
 
   // ---------- starting points ----------
   X.init = (T) => {
-    T.v = X.VMAX; T.vd = {}; T.G = []; T.D = []; T.W = []; T.cases = []; T.lore = []; T.trad = []; T.roads = []; T.mapW = 760; T.mapN = 0; T.spent = {}; T.leak = 0; T.hv = 1;
+    T.v = X.VMAX; T.vd = {}; T.G = []; T.D = []; T.W = []; T.cases = []; T.lore = []; T.trad = []; T.roads = []; T.mapW = 760; T.mapN = 0; T.spent = {}; T.leak = 0; T.hv = 1; T.cen = [];
     T.bud = { cash: 60000, rate: 1, net: 0, cut: 0, cl: [] };
     T.N = { name: 'Milford', pop: 2300 + ri(600), plant: 1, team: 50 + ri(20), rec: { w: 0, l: 0, st: 0 }, news: [] };
   };
@@ -128,10 +128,27 @@
         }
         p.reg = -1;
       });
+    },
+    // Stage S1.2 (build 20): the census (Y2). A town saved before it gets one row per year ending in 0 between its first
+    // year and today, rebuilt from the dates every person keeps (born, arrived, died, moved away) when nobody was ever
+    // dropped from T.P (ids run 0 to length - 1 with no gap, true of every save from build 4 on): { y, part: 1, n, age },
+    // only people and ages, since homes, marriages and work were not kept; else { y, none: 1 }. A count still to come
+    // this decade is left for the day hook (sim5.js). No dice; it only fills a missing T.cen, so it is safe to run twice.
+    6: (T) => {
+      if (T.cen && T.cen.length) return;
+      T.cen = [];
+      const whole = T.P.every((p, i) => p && p.id === i), first = T.founded || ST.year(T.day);
+      for (let y = Math.ceil(first / 10) * 10; ; y += 10) {
+        const day = ST.dnum(y, 3, 1); if (day > T.day) break;
+        if (!whole) { T.cen.push({ y: y, none: 1 }); continue; }
+        const age = new Array(36).fill(0); let n = 0;
+        T.P.forEach((p) => { if (!ST.livedOn(T, day, p)) return; n++; age[(p.sex === 'f' ? 18 : 0) + Math.min(17, Math.max(0, Math.floor((day - p.b) / 365.25 / 5)))]++; });
+        T.cen.push({ y: y, part: 1, n: n, age: age });
+      }
     }
   };
   // The newest data version.
-  X.VMAX = 5;
+  X.VMAX = 6;
   // A town from build 1 or 2 also gets the legends its big days have earned and a court record of the thefts it
   // remembers, so the Legends screen and the police station are not empty on the first day after the update.
   // Nothing is rolled: how far a legend has grown comes from its age, so opening the same save twice gives the same town.

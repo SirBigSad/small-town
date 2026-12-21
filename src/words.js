@@ -1015,6 +1015,32 @@
     });
     return out;
   });
+  // The census (S1.2-A, Y2): every count the town has made, in plain words, keyed by year. Display only, from T.cen,
+  // kept in W.cache for the town day (never on T). Each: { row, prev (the town's previous count with the same numbers),
+  // title, head, alone (one home in four is someone living alone ...), work (the biggest kind of work), note (on a rebuilt count) }.
+  const CWORK = { mill: 'at the mill', shops: 'in the shops on Main', farm: 'on the farms', town: 'for the school and the town', commute: 'out of town' };
+  const oneIn = (part, all) => { if (!part) return 'no home'; const k = Math.max(1, Math.round(all / part)); return k === 1 ? 'nearly every home' : 'one home in ' + wordsN(k).toLowerCase(); };
+  W.censusRows = () => W.cache('census', () => {
+    const T = ST.T, rows = T.cen || [], out = {};
+    let prev = null;
+    rows.forEach((r) => {
+      const c = { row: r, prev: prev, y: r.y };
+      c.head = r.f ? 'When the story starts, ' + r.y : 'The ' + r.y + ' count';
+      if (r.none) c.title = 'No count was kept that year';
+      else c.title = ST.num(r.n) + ' people' + (r.hh != null ? ' in ' + ST.num(r.hh) + ' homes' : '');
+      if (r.kinds && r.hh) {
+        const a = oneIn(r.kinds.alone, r.hh);
+        c.alone = a.charAt(0).toUpperCase() + a.slice(1) + (r.kinds.alone ? ' is someone living alone.' : ' has someone living alone.');
+        if (prev && prev.kinds && prev.hh) c.alone += ' In ' + prev.y + ' it was ' + oneIn(prev.kinds.alone, prev.hh) + '.';
+      }
+      if (r.work) { let k = null; Object.keys(CWORK).forEach((x) => { if (r.work[x] > 0 && (!k || r.work[x] > r.work[k])) k = x; }); if (k) c.work = 'Most who work, work ' + CWORK[k] + ' (' + ST.num(r.work[k]) + ').'; }
+      if (r.part) c.note = 'Only people and their ages are known for this count.';
+      out[r.y] = c;
+      if (r.kinds) prev = r;
+    });
+    return out;
+  });
+  W.census = (y) => W.censusRows()[y] || null;
 
   // ======== Stage 3C: town lists (secrets grouped and sealed, bad blood, the town at a glance) ========
   // A number from a key like 'r12' or 'c3', for ST.hash (which wants numbers).

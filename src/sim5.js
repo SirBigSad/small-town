@@ -834,6 +834,77 @@
   ST.spotName = (key) => ST.spot(key)[0];
   ST.spotAt = (key) => { const s = ST.spot(key); return (ONSPOT[s[1]] ? 'on ' : 'at ') + s[0]; };
 
+  // ---------- the census every ten years (S1.2-A, Y2) ----------
+  // On April 1 of every year ending in 0 the town counts itself, and once more on the day it is founded (f: 1, the first
+  // year of its story). A row: { y, f, n, hh, age, kinds, ms, born, work, sav, church, drink, smoke }:
+  //   n people living here, hh homes with someone living in them, age 36 counts (18 five-year bands 0-4 ... 85+, men then
+  //   women), kinds { couple, alone, single, three, other } (one of each per home: three generations under one roof first,
+  //   then a married or living-together pair, then one grown-up with children under 18), ms { married, widowed, divorced,
+  //   never } of the grown-ups (18 and over), born how many were born here, work { mill, shops, farm, town, commute, none }
+  //   (town: the school, town hall, church, clinic, police, bank and library; none: grown-ups with no job), sav the middle
+  //   home's savings in that year's dollars (rounded to 100), church grown-ups who go to church on Sundays (the faithful, as ST.whereIs sends them) or have it as a usual, drink grown-ups who
+  //   drink hard (p.drink >= 2), smoke -1 until smoking has a state (S30).
+  // X.census only counts: no dice, no events, no writes; the day hook is the only writer, into T.cen. Rows made for an old
+  // save by the T.v 6 step (sim4.js) carry part: 1 (only n and age) or none: 1 (no count could be kept).
+  const CJOB = { mill: 'mill', farm: 'farm' };
+  X.census = (T, y, f) => {
+    const day = T.day, age = new Array(36).fill(0), kinds = { couple: 0, alone: 0, single: 0, three: 0, other: 0 }, ms = { married: 0, widowed: 0, divorced: 0, never: 0 };
+    const work = { mill: 0, shops: 0, farm: 0, town: 0, commute: 0, none: 0 }, homes = [], seen = {};
+    let born = 0, church = 0, drink = 0;
+    const L = T.live, hasChurch = T.L.some((l) => l.k === 'church' && !(l.biz && l.biz.closed));
+    for (let i = 0; i < L.length; i++) {
+      const p = T.P[L[i]], a = (day - p.b) / 365.25, band = Math.min(17, Math.max(0, Math.floor(a / 5)));
+      age[(p.sex === 'f' ? 18 : 0) + band]++;
+      if (p.nat) born++;
+      if (p.hh >= 0 && !seen[p.hh]) { seen[p.hh] = 1; homes.push(p.hh); }
+      const l = p.job ? T.L[p.job.pl] : null;
+      if (p.st === 'commute') work.commute++;
+      else if (l) work[CJOB[l.k] || (l.biz && l.biz.pub ? 'town' : 'shops')]++;
+      else if (a >= 18) work.none++;
+      if (a < 18) continue;
+      if (p.sp >= 0) ms.married++; else if (p.wid != null) ms.widowed++; else if (p.ex && p.ex.length) ms.divorced++; else ms.never++;
+      if (hasChurch && p.t[TR.faith] > 52) church++;
+      else if (p.rt) for (let j = 0; j < p.rt.length; j++) { const q = T.L[p.rt[j][0]]; if (q && q.k === 'church') { church++; break; } }
+      if (p.drink >= 2) drink++;
+    }
+    const savs = [];
+    for (let i = 0; i < homes.length; i++) {
+      const h = T.H[homes[i]], m = [];
+      for (let j = 0; j < h.m.length; j++) { const p = T.P[h.m[j]]; if (here(p)) m.push(p); }
+      if (!m.length) continue;
+      savs.push(h.sav || 0);
+      if (m.length === 1) { kinds.alone++; continue; }
+      const ids = {}; m.forEach((p) => { ids[p.id] = 1; });
+      let three = false, pair = false, grown = 0, kids = 0;
+      for (let j = 0; j < m.length; j++) {
+        const p = m[j], a = (day - p.b) / 365.25;
+        if (a >= 18) grown++; else kids++;
+        if ((p.sp >= 0 && ids[p.sp]) || (p.dt >= 0 && ids[p.dt])) pair = true;
+        for (let k = 0; k < 2 && !three; k++) { const q = p.pa[k] >= 0 ? T.P[p.pa[k]] : null; if (q && ((q.pa[0] >= 0 && ids[q.pa[0]]) || (q.pa[1] >= 0 && ids[q.pa[1]]))) three = true; }
+      }
+      kinds[three ? 'three' : pair ? 'couple' : grown === 1 && kids ? 'single' : 'other']++;
+    }
+    savs.sort((a, b) => a - b);
+    const mid = savs.length ? (savs.length % 2 ? savs[(savs.length - 1) / 2] : (savs[savs.length / 2 - 1] + savs[savs.length / 2]) / 2) : 0;
+    const sav = Math.round(mid * ST.WY(y).px / 100) * 100; // a count of money, not money: it moves nothing
+    const row = { y: y, f: 1, n: L.length, hh: savs.length, age: age, kinds: kinds, ms: ms, born: born, work: work, sav: sav, church: church, drink: drink, smoke: -1 };
+    if (!f) delete row.f;
+    return row;
+  };
+  // April 1 of a year ending in 0 (one date test on every other day, in the past too). A town founded on such a day has
+  // its founding count already, and the day's count is not made twice.
+  ST.hook('day', (C) => {
+    if (C.d !== 1 || C.m !== 3 || C.y % 10 !== 0) return;
+    const T = ST.T, cen = T.cen || (T.cen = []), last = cen[cen.length - 1];
+    if (last && last.y === C.y) return;
+    cen.push(X.census(T, C.y));
+  });
+  // Who lived here on a day, from the dates every person keeps (born, arrived, died, moved away): the T.v 6 step's
+  // rebuilt counts, and the check that a full count matches (laws.js census-n, tests/real.js). A person who left and came
+  // back, or who was in jail, keeps only the latest dates, so the count can only be close for them (they are listed apart).
+  ST.livedOn = (T, day, p) => p.b <= day && (p.arr || p.b) <= day && !(p.d && p.d <= day) && !(p.aw && p.aw <= day);
+  ST.unsure = (p) => !!(p.back || p.jail);
+
   // ---------- a town's fingerprint (S0.5-B, Y81 and Y82) ----------
   // NEVER CALLED BY THE SIMULATION. Pure: no dice, no clock. The phone's tools (tools.js), the twin check (first.js,
   // many.js) and tests/bottle.js use them to tell whether the phone and the computer made the very same town. The

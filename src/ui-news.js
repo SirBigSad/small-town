@@ -95,6 +95,8 @@
       if (may.length) h += '<div class="dec-may"><span class="t-small faint">' + (may.length > 1 ? 'Mayors' : 'Mayor') + '</span><div class="fchips fwrap">' + may.map((p) => btn('person', p.id, 'pchip', face(p, 28, { ring: false }) + '<span>' + esc(ST.full(p)) + '</span>')).join('') + '</div></div>';
       h += '<div class="list">' + (d.big ? evRow(d.big, 'star', 'The big story', true) : '') + (d.feud ? evRow(d.feud, 'flag', 'Bad blood started') : '') + (d.wed ? evRow(d.wed, 'heart', WEDW[Math.floor(ST.hash(d.d, ST.T.seed, 5) * WEDW.length)]) : '') + '</div>';
       if (d.born.length) h += '<div class="dec-born"><span class="t-small faint">Born here then · ' + ST.num(d.bornN) + '</span><div class="dec-faces">' + d.born.map((id) => btn('person', id, 'dface', face(P(id), 34, { ring: false }), ST.full(P(id)))).join('') + (d.bornN > d.born.length ? '<span class="face more" style="--sz:34px">+' + (d.bornN - d.born.length) + '</span>' : '') + '</div></div>';
+      // The census of the decade (S1.2-A): the founding count in the first decade, then each April 1 of a year ending in 0.
+      (ST.T.cen || []).forEach((r) => { if (Math.floor(r.y / 10) * 10 === d.d) h += UI.census(A, r.y); });
       if (d.years.length) h += LOOK.chips(d.years.map((y) => [y, String(y)]), null, 'year', 'dec-years');
       return h + '</div>';
     }).join('');

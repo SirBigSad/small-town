@@ -2,6 +2,8 @@
  "about": "Every list in a saved town (PLAN-REAL S0.6-B, Y73), by path: [] an array, {} a map keyed by ids or years. Each has one rule: cap (each one holds at most n), fixed (each one holds exactly n), grows (at most n per living person, all of them together), thin (how it is kept small, and by what; judged by its growth) or hist (history that grows by design: at most n KB a year). tests/long.js walks the light save every 5 years and stops on a list with no rule, a broken rule, or a list (not history) growing in a straight line for 100 years while the town stays the same size. known: a leak already found, waiting for the stage that fixes it (printed, never a stop). Written in S0.6 from seeds 3, 7 and 11 after their past and 50 played years; every stage adds its new lists here.",
  "lists": {
   "T.D[]": { "hist": 1, "why": "every loan ever made, paid or not" },
+  "T.cen[]": { "hist": 0.1, "why": "the census (S1.2-A): one row on April 1 of every year ending in 0 and one at founding, about 0.3 KB a row, so about 27 rows (8 KB) in 200 years; kept for good by design" },
+  "T.cen[].age[]": { "fixed": 36 },
   "T.E[]": { "hist": 20, "why": "the record of events; small ones are pruned, cited ones kept" },
   "T.E[].c[]": { "cap": 6 },
   "T.E[].w[]": { "cap": 16 },

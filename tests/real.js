@@ -14,7 +14,7 @@
 // calibrations. tests/real-baseline.json and tests/real-prev.json were measured again this way (their "meter").
 const fs = require('fs'), path = require('path'), zlib = require('zlib');
 const SIMS = ['sim5', 'sim6', 'sim7', 'sim8', 'sim9', 'sim10', 'sim11', 'sim12'].filter((f) => fs.existsSync(path.join(__dirname, '../src/' + f + '.js')));
-['data', 'sim1', 'sim2', 'sim3', 'sim4'].concat(SIMS, ['view', 'view2', 'words', 'audit', 'laws', 'time']).filter((f) => fs.existsSync(path.join(__dirname, '../src/' + f + '.js'))).forEach((f) => require('../src/' + f + '.js'));
+['data', 'yard', 'sim1', 'sim2', 'sim3', 'sim4'].concat(SIMS, ['view', 'view2', 'words', 'audit', 'laws', 'time']).filter((f) => fs.existsSync(path.join(__dirname, '../src/' + f + '.js'))).forEach((f) => require('../src/' + f + '.js'));
 const ST = global.ST, F = require('./found.js');
 
 // ---- kinds (1.6) ----
@@ -128,6 +128,29 @@ EXPECT.push(
   ['S1', (T, w) => { if (w !== 'play') return null; let n = 0, pub = 0; T.R.forEach((r) => { if (r.at) for (const k in r.at) { n++; if (ST.isPublic(r.at[k][0])) pub++; } }); if (n < 50) return 'only ' + n + ' places on the rumour trail after 10 played years (at least 50)'; return pub >= n * 0.4 ? null : 'only ' + pub + ' of ' + n + ' places on the rumour trail are public (at least 40%)'; }, 'the rumour trail runs through public places'],
   ['S1', (T, w) => { const c = cr(T, w); return (c.hourbad || []).length ? 'talk with no hour set on purpose: ' + c.hourbad.slice(0, 2).join('; ') : null; }, 'talk carries its hour'],
   ['S1', (T) => { const r = T.R.find((x) => x.at && Object.keys(x.at).length > 30); return r ? 'a rumour keeps ' + Object.keys(r.at).length + ' places on its trail (at most 30)' : null; }, 'the rumour trail stays short']
+);
+
+// S1.2-A (build 20): the census every ten years (Y2). At founding a town has its founding count and one count for each
+// April 1 of a year ending in 0 before it arrives (7 for a 2026 arrival); a full count's ages add up to its people and
+// its kinds of home to its homes, and on its own April 1 its people are exactly the living (T.live) and exactly who the
+// dates everyone keeps (born, arrived, died, moved away) say lived here that day (re-counted by the hook below, as the
+// count is made: later a returnee's dates are rewritten). The count only counts: made twice it is the same row.
+const CENBAD = [];
+let cenSeen = 0;
+if (ST.HK) ST.hook('day', (C) => {
+  if (C.d !== 1 || C.m !== 3 || C.y % 10 !== 0) return;
+  const T = ST.T, r = T.cen && T.cen[T.cen.length - 1]; if (!r || r.y !== C.y) { CENBAD.push('no count on April 1, ' + C.y); return; }
+  cenSeen++;
+  let n = 0; for (let i = 0; i < T.P.length; i++) if (ST.livedOn(T, T.day, T.P[i])) n++;
+  if (r.n !== n || r.n !== T.live.length) CENBAD.push('the ' + C.y + ' count of seed ' + T.seed + ' says ' + r.n + ' people; the dates say ' + n + ', the living ' + T.live.length);
+  if (JSON.stringify(ST.X.census(T, C.y)) !== JSON.stringify(r)) CENBAD.push('the ' + C.y + ' count of seed ' + T.seed + ' made again is a different row');
+});
+const cenRows = (T) => { let n = 1; for (let y = Math.floor(T.founded / 10) * 10 + 10; ST.dnum(y, 3, 1) < T.start; y += 10) n++; return n; };
+EXPECT.push(
+  ['S1.2', (T, w) => { if (w !== 'hist') return null; const want = cenRows(T); return T.cen && T.cen.length === want && T.cen[0].f && T.cen[0].y === T.founded ? null : 'seed ' + T.seed + ' has ' + (T.cen ? T.cen.length : 0) + ' census rows at founding, not ' + want + ' (the founding count first)'; }, 'census rows at founding'],
+  ['S1.2', (T) => { const r = (T.cen || []).find((x) => !x.part && !x.none && (x.age.reduce((a, v) => a + v, 0) !== x.n || x.kinds.couple + x.kinds.alone + x.kinds.single + x.kinds.three + x.kinds.other !== x.hh)); return r ? 'the ' + r.y + ' count: ages or kinds of home do not add up' : null; }, 'census sums'],
+  ['S1.2', () => (CENBAD.length ? CENBAD.slice(0, 3).join('; ') : null), 'census n equals the people living here that April 1'],
+  ['S1.2', (T, w) => { if (w !== 'play') return null; return T.cen.some((r) => r.y === 2030) ? null : 'no 2030 count in seed 7\'s 10 played years'; }, 'the count comes in play too']
 );
 
 // Kinds too rare for 3 towns that must happen at least once in tests/many.js's 40 towns (its --kinds count).
@@ -329,6 +352,27 @@ if (prev && !FAST) {
   // S0.6-B (PLAN 1.8 step 23): every table keyed to a real year says what each column does after its last year.
   require('./long.js').yearTables(ST.D).forEach((m) => fail(m));
   console.log('Kinds: ' + out.kinds + ' seen, ' + Object.keys(newk).length + ' held to the cause rule (not in OLDKINDS)' + (Object.keys(newk).length ? ' (' + Object.keys(newk).sort().map((k) => k + ' ' + newk[k]).join(', ') + ')' : '') + '.');
+}
+
+// ---- 3a. The yardstick (S1.2-A, Y1; PLAN 1.8 steps 22 and 23) ----
+// No sim file reads the yardstick; every row names a known measure and its source, has lo <= hi, and the last decade of
+// each measure says what comes after it.
+{
+  const D = ST.D;
+  if (!D.REAL || !D.REAL.length) fail('S1.2-A: ST.D.REAL (src/yard.js) is missing or empty');
+  fs.readdirSync(path.join(__dirname, '../src')).filter((f) => /^sim\d+\.js$/.test(f)).forEach((f) => { if (/D\.REAL|\bREALM\b/.test(fs.readFileSync(path.join(__dirname, '../src', f), 'utf8'))) fail('S1.2-A: ' + f + ' names D.REAL: the simulation never reads the yardstick'); });
+  const last = {}, known = {}; (D.REALM || []).forEach((m) => { known[m] = 1; });
+  (D.REAL || []).forEach((r) => {
+    const id = r.m + ' ' + r.dec + 's';
+    if (!known[r.m]) fail('S1.2-A: the yardstick row ' + id + ' names an unknown measure');
+    if (!r.src || !r.ref) fail('S1.2-A: the yardstick row ' + id + ' has no source');
+    if (!(r.lo <= r.hi)) fail('S1.2-A: the yardstick row ' + id + ' has lo ' + r.lo + ' over hi ' + r.hi);
+    ['unit', 'dec', 'yr', 'adj', 'chk'].forEach((k) => { if (r[k] == null) fail('S1.2-A: the yardstick row ' + id + ' has no ' + k); });
+    if (!last[r.m] || r.dec > last[r.m].dec) last[r.m] = r;
+  });
+  Object.keys(last).forEach((m) => { if (!last[m].after) fail('S1.2-A: the last row of ' + m + ' (' + last[m].dec + 's) does not say what comes after it'); });
+  out.realRows = (D.REAL || []).length; out.realUnchecked = (D.REAL || []).filter((r) => !r.chk).length;
+  console.log('Yardstick: ' + out.realRows + ' rows over ' + Object.keys(last).length + ' measures, ' + out.realUnchecked + ' not yet checked against their source; census rows seen made in play and history: ' + cenSeen + '.');
 }
 
 // ---- 3b. The laws of the town (S0.6, src/laws.js) ----
