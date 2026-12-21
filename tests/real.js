@@ -13,8 +13,8 @@
 // after it: a shared machine's speed drifts within seconds. Play is timed a year at a time, each year between two
 // calibrations. tests/real-baseline.json and tests/real-prev.json were measured again this way (their "meter").
 const fs = require('fs'), path = require('path'), zlib = require('zlib');
-const SIMS = ['sim5', 'sim6', 'sim7', 'sim8', 'sim9', 'sim10', 'sim11', 'sim12'].filter((f) => fs.existsSync(path.join(__dirname, '../src/' + f + '.js')));
-['data', 'yard', 'sim1', 'sim2', 'sim3', 'sim4'].concat(SIMS, ['view', 'view2', 'words', 'audit', 'laws', 'time']).filter((f) => fs.existsSync(path.join(__dirname, '../src/' + f + '.js'))).forEach((f) => require('../src/' + f + '.js'));
+const SIMS = ['sim5', 'sim6', 'sim7', 'sim8', 'sim9', 'sim10', 'sim11', 'sim12', 'sim13'].filter((f) => fs.existsSync(path.join(__dirname, '../src/' + f + '.js')));
+['data', 'yard', 'sim1', 'sim2', 'sim3', 'sim4'].concat(SIMS, ['view', 'view2', 'close', 'words', 'audit', 'laws', 'time']).filter((f) => fs.existsSync(path.join(__dirname, '../src/' + f + '.js'))).forEach((f) => require('../src/' + f + '.js'));
 const ST = global.ST, F = require('./found.js');
 
 // ---- kinds (1.6) ----
@@ -619,6 +619,30 @@ if (prev && !FAST) {
   }
   console.log('Determinism, screens and caches: checked.');
 }
+
+// ---- 8. Close-ups (S1.5-A, PLAN 1.8 step 8 and 1.13): every Z.CHECK on 300 sampled subjects of played seed 7 ----
+// Each close-up kind in ST.Z.LIST is drawn for 300 (person or place, day) pairs over the last 30 played days and must
+// pass its own check; none may change the town or roll its dice. No sim file calls ST.Z or reads ST.ZK (the kept
+// close-ups), and no display file settles anything with X.catchUp (only the simulation's touch points do, D110).
+if (ST.Z && ST.Z.LIST) {
+  const T = ST.T = playT, Z = ST.Z, s0 = T.s, before = ST.pack(); let n = 0, badN = 0;
+  const subs = T.live.map((id) => ({ kind: 'p', id: id })).concat(T.L.filter((l) => l.k !== 'lot' && (l.biz || l.k === 'church' || l.k === 'school')).map((l) => ({ kind: 'l', id: l.i })));
+  Z.LIST.forEach(([kind, fn]) => {
+    if (!Z.CHECK[kind]) { fail('S1.5-A: the close-up ' + kind + ' has no check (Z.CHECK)'); return; }
+    for (let i = 0; i < 300; i++) {
+      const sub = subs[Math.floor(ST.hashK(7, 'zs', kind, i) * subs.length)], day = T.day - Math.floor(ST.hashK(7, 'zd', kind, i) * 30);
+      Z.clear(); const m = Z.CHECK[kind](T, fn(T, sub, day)); n++;
+      if (m && badN++ < 5) fail('S1.5-A: ' + kind + ' for ' + sub.kind + sub.id + ' on day ' + day + ': ' + m);
+    }
+  });
+  if (T.s !== s0 || ST.pack() !== before) fail('S1.5-A: a close-up changed the town');
+  fs.readdirSync(path.join(__dirname, '../src')).forEach((f) => {
+    if (!/\.js$/.test(f)) return; const src = fs.readFileSync(path.join(__dirname, '../src', f), 'utf8');
+    if (/^sim\d+\.js$/.test(f) && /\bST\.Z\b|\bST\.ZK\b|\bZ\.keep\(/.test(src)) fail('S1.5-A: ' + f + ' calls the close-ups or reads the kept close-ups');
+    if (/^(close\d*|words|screens\d*|ui-[a-z]+|look|arrive|fx|faces|frog|view2?)\.js$/.test(f) && /catchUp\(/.test(src)) fail('S1.5-A: ' + f + ' settles something with X.catchUp');
+  });
+  console.log('Close-ups: ' + n + ' checked on played seed 7 (' + Z.LIST.map((x) => x[0]).join(', ') + ').');
+} else fail('S1.5-A: close.js is not loaded');
 
 // ---- 11. A real app seed (S1-A, PLAN 1.8 step 11): ST.hashK keeps a big seed's bits ----
 // The app founds with a seed near 1e9. Over 1,000 people and 365 days, ST.hashK(seed, id, day) gives at least 300,000

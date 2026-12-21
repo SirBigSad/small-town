@@ -24,7 +24,7 @@ const SRC = path.join(__dirname, '../src');
 const ARGS = process.argv.slice(2), has = (a) => ARGS.indexOf(a) >= 0, arg = (a, d) => { const i = ARGS.indexOf(a); return i >= 0 && ARGS[i + 1] != null && ARGS[i + 1][0] !== '-' ? ARGS[i + 1] : d; };
 const MAIN = require.main === module;
 if (MAIN || !global.ST || !global.ST.newTown) {
-  const SIMS = ['sim5', 'sim6', 'sim7', 'sim8', 'sim9', 'sim10', 'sim11', 'sim12'].filter((f) => fs.existsSync(path.join(SRC, f + '.js')));
+  const SIMS = ['sim5', 'sim6', 'sim7', 'sim8', 'sim9', 'sim10', 'sim11', 'sim12', 'sim13'].filter((f) => fs.existsSync(path.join(SRC, f + '.js')));
   ['data', 'yard', 'sim1', 'sim2', 'sim3', 'sim4'].concat(SIMS, ['view', 'view2']).forEach((f) => require('../src/' + f + '.js'));
 }
 const ST = global.ST;

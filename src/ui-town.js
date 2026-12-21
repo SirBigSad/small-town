@@ -190,7 +190,7 @@
     x += btn('reset', null, 'wide danger', 'Reset the town');
     h += group('The town', x);
     // The build number is a quiet button: tapped 7 times in 3 seconds it opens the tester's checklist (tools.js, Y85).
-    h += '<p class="hint">Town seed ' + T.seed + ' · founded ' + T.founded + ' · ' + T.P.length + ' people on record · <button type="button" class="buildtap" data-act="buildtap">build ' + esc(A.BUILD) + '</button></p>';
+    h += '<p class="hint">Town seed ' + T.seed + ' · founded ' + T.founded + ' · ' + ST.num(T.P.length) + ' people on record · <button type="button" class="buildtap" data-act="buildtap">build ' + esc(A.BUILD) + '</button></p>';
     return h;
   };
 })(typeof window !== 'undefined' ? (window.ST = window.ST || {}) : (global.ST = global.ST || {}));

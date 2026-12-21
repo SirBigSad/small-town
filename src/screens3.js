@@ -174,6 +174,8 @@
       ['h', 'Votes'],
       ['p', 'A council vote’s screen shows who voted for and against, each with their reason in a word: has kids in school, owns a shop on Main, promised the voters. An election’s screen shows the count, what each candidate ran on, who backs whom as the town stands now, and what tipped it.'],
       ['t', 'When something surprises you, open it and look under “How it came to this”. The top line is where it started. Tap any step to keep walking back.'],
+      ['h', 'Looking closely'],
+      ['p', 'Open anything closely and the app works out the detail behind what really happened. Looking never changes the town: whatever you open, and however often, the town goes on exactly as it would have.'],
     ]],
     ['Between two people', 'Relationship stories, feuds, debts and things said', [
       ['p', 'On a person’s People tab, tap anyone in the list. A sheet opens with the story between those two.'],

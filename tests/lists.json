@@ -92,6 +92,8 @@
   "T.todo[].hl[]": { "cap": 12 },
   "T.todo[].m[]": { "cap": 16 },
   "T.todo[].pets[]": { "cap": 4 },
+  "T.todo[].s[]": { "cap": 16, "why": "the Dollar Barn's 'hit' to-do: the shops it may hurt (grocery, hardware, pharmacy, thrift) and their trade on the day it opened; gone 120 days later" },
+  "T.todo[].s[][]": { "fixed": 2 },
   "T.trad[]": { "cap": 12 },
   "T.vd{}": { "grows": 0, "why": "S1-0: the day each data-version step ran on an old town; empty on new towns, one key per version at most" }
  }

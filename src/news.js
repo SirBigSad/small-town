@@ -8,17 +8,11 @@
 (function (ST) {
   'use strict';
   ST.NEWS = {
-    id: 'y5',
-    title: 'Words that read right',
+    id: 'deep0',
+    title: 'Deep where you look',
     items: [
-      'Every sentence on every screen is now checked by the computer: he and she, ages, dates, money, and “a” and “an”.',
-      { t: 'Fixed what it found: one year written as “years”, “lent him” for a woman, and ages on the years after someone died.', try: 'Open someone who died a while ago, then their Story tab: the year they died still shows their age, and the years after it have none.' },
-      'With Grown-up content off, the alert switches in Settings use the softer words too.',
-      { t: 'Roger mixes up his lines so the same one doesn’t come back every morning.', try: 'Open the app on three mornings in a row (or skip a day three times): Roger’s line on Today should not be word for word the same each time.' },
-      'If your phone can’t keep up at a speed, the app says so and suggests a slower one.',
-      { t: 'When the app is closed, it stops working in the background, apart from the alerts it planned. At most six alerts a day wake the phone, and the widget updates at most once an hour.', try: 'Lock the phone for an hour, then open Settings, Testing, While closed.', step: 'closed' },
-      'Keep the screen on now lets it sleep after ten minutes with no touch, until you touch it again.',
-      { t: 'People shows its first rows at once and the rest as you scroll.', try: 'Scroll People to the bottom: it should not stutter.' },
+      'Looking closely never changes the town: whatever you open, and however often, the town goes on just the same.',
+      { t: 'Town records write big counts with commas, so a count of people no longer looks like a year.', try: 'Open the Town tab, then Records: the last two rows count people, and a count over a thousand has a comma (1,234 people).' },
       'Not yet tried on a phone.'
     ]
   };

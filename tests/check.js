@@ -207,7 +207,9 @@ console.log('All checks passed.');
   if (!T.cen.length || !T.cen[0].f) { console.log('FAIL seed 7 has no founding count'); process.exitCode = 1; }
   const fs = require('fs'), path = require('path'), zlib = require('zlib');
   ['old-save-build4.json.gz', 'old-save-build14.json.gz', 'old-save-prev.json.gz'].forEach((f) => {
-    const U = ST.unpack(zlib.gunzipSync(fs.readFileSync(path.join(__dirname, f))).toString()), k = JSON.stringify(U.cen);
+    const raw = zlib.gunzipSync(fs.readFileSync(path.join(__dirname, f))).toString(), v0 = JSON.parse(raw).v || 0, U = ST.unpack(raw), k = JSON.stringify(U.cen);
+    // A save written at data version 6 or later kept its own counts (from S1.5 on, old-save-prev.json.gz is one).
+    if (v0 >= 6) { if (!U.cen || !U.cen.length || !U.cen[0].f || U.cen.some((r) => r.part)) { console.log('FAIL ' + f + ': its own counts did not come through (' + k.slice(0, 200) + ')'); process.exitCode = 1; } return; }
     if (!U.cen || !U.cen.length || !U.cen.every((r) => r.part || r.none)) { console.log('FAIL ' + f + ': its counts were not rebuilt (' + k + ')'); process.exitCode = 1; return; }
     ST.X.VSTEP[6](U); if (JSON.stringify(U.cen) !== k) { console.log('FAIL ' + f + ': the census step run twice changed the town'); process.exitCode = 1; }
   });

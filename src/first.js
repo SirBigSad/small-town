@@ -29,7 +29,7 @@
     try {
       const T = ST.newTown(a.seed, a.start, a.name); T.sim = ST.SIM;
       ST.coarse = true; ST.runTo(T.start - 1); ST.coarse = false; ST.stepDay();
-      postMessage({ ok: 1, str: ST.pack() });
+      postMessage({ ok: 1, str: a.light ? ST.packLight() : ST.pack() });
     } catch (e) {
       ST.coarse = false;
       postMessage({ ok: 0, err: String(e && e.message || e) });

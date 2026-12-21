@@ -997,8 +997,8 @@
     const lj = T.live.map(P).filter((p) => p.job).sort((a, b) => a.job.since - b.job.since)[0]; if (lj) out.push(['Longest in one job', lj.fn + ' ' + lj.ln + ', ' + Math.round((T.day - lj.job.since) / 365) + ' years', lj.id]);
     const best = Object.keys(T.team).sort((a, b) => T.team[b].w - T.team[a].w)[0]; if (best) out.push(['Best season', best + ', ' + T.team[best].w + ' and ' + T.team[best].l, -1]);
     const fam = {}; T.live.map(P).forEach((p) => { fam[p.ln] = (fam[p.ln] || 0) + 1; }); const bf = Object.keys(fam).sort((a, b) => fam[b] - fam[a])[0]; if (bf) out.push(['Biggest family', 'The ' + bf + ' family, ' + fam[bf] + ' in town', -1]);
-    out.push(['Buried at Hillside', dead.length + ' people', -1]);
-    out.push(['Everyone who ever lived here', T.P.length + ' people', -1]);
+    out.push(['Buried at Hillside', num(dead.length) + ' people', -1]);
+    out.push(['Everyone who ever lived here', num(T.P.length) + ' people', -1]);
     return out;
   };
 })(typeof window !== 'undefined' ? (window.ST = window.ST || {}) : (global.ST = global.ST || {}));

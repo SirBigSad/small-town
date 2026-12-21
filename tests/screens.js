@@ -1387,6 +1387,58 @@ ST.GUIDE.forEach((c, i) => draw('guide ' + c[0], () => UI.guide(A), () => { V.ar
   if (rolled.length) bad('rolled the town dice: ' + rolled.slice(0, 3).join(', '));
   if (ST.pack() !== before) bad('changed the town');
 }
+// S1.5-A (D109): looking never changes the town. Every screen of the draw list and every close-up (ST.Z.LIST) drawn twice
+// with the town's dice made to throw: the town is the same before and after, the second drawing equals the first, every
+// close-up passes its own check (Z.CHECK) and the slowest is under 15 ms. Then the same on a town with a seed like the
+// app's own (1765432109, PLAN 1.8 step 11).
+{
+  const bad = (w) => { fails++; console.log('FAIL S1.5-A (D109): ' + w); }, W = ST.W, Z = ST.Z, T0 = ST.T, C0 = ST.C;
+  const dice = { rnd: ST.rnd, ri: ST.ri, pick: ST.pick, ch: ST.ch }, rolled = [];
+  if (!Z || !Z.LIST || !Z.LIST.length) bad('close.js is not loaded, or has no close-ups');
+  let slow = 0, slowName = '', nZ = 0;
+  const twice = (name, T1) => {
+    ST.T = T1; const before = ST.pack();
+    const pass = () => { const H1 = DA.harness(ST, T1, { quiet: true }); H1.HTML = []; W.use(H1.A); W.cache.clear(); if (Z) Z.clear(); DA.drawList(H1); return H1; };
+    Object.keys(dice).forEach((k) => { ST[k] = () => { rolled.push(k); throw new Error('drawing rolled ST.' + k); }; });
+    try {
+      const a = pass(), b = pass();
+      drawn += a.drawn + b.drawn;
+      a.bad.slice(0, 5).forEach((m) => bad(name + ': ' + m)); if (a.bad.length > 5) bad(name + ': and ' + (a.bad.length - 5) + ' more');
+      if (a.HTML.length !== b.HTML.length) bad(name + ': the second drawing drew ' + b.HTML.length + ' screens, the first ' + a.HTML.length);
+      else { const diff = a.HTML.filter((x, i) => x[1] !== b.HTML[i][1]); if (diff.length) bad(name + ': ' + diff.length + ' screens read differently the second time, first ' + diff[0][0]); }
+      // The close-ups: 40 people over the last 7 days and every place with a business or a public role, each twice.
+      const people = T1.live.filter((id, i) => i % Math.max(1, Math.floor(T1.live.length / 40)) === 0).slice(0, 40).map((id) => ({ kind: 'p', id: id }));
+      const places = T1.L.filter((l) => l.k !== 'lot' && (l.biz || l.k === 'church' || l.k === 'school' || l.k === 'park')).map((l) => ({ kind: 'l', id: l.i }));
+      (Z ? Z.LIST : []).forEach(([kind, fn]) => people.concat(places).forEach((sub) => { for (let d = T1.day - 6; d <= T1.day; d++) {
+        Z.clear(); const t = process.hrtime.bigint(), o1 = fn(T1, sub, d), ms = Number(process.hrtime.bigint() - t) / 1e6; nZ++;
+        if (ms > slow) { slow = ms; slowName = kind + ' ' + sub.kind + sub.id + ' day ' + d; }
+        Z.clear(); const o2 = fn(T1, sub, d);
+        if (JSON.stringify(o1) !== JSON.stringify(o2)) bad(name + ': ' + kind + ' for ' + sub.kind + sub.id + ' reads differently the second time');
+        const m = Z.CHECK[kind] ? Z.CHECK[kind](T1, o1) : 'no check for ' + kind; if (m) bad(name + ': ' + kind + ' for ' + sub.kind + sub.id + ' on day ' + d + ': ' + m);
+      } }));
+    } catch (e) { bad(name + ' threw: ' + e.message + ' ' + ((e.stack || '').split('\n')[1] || '').trim()); }
+    finally { Object.keys(dice).forEach((k) => { ST[k] = dice[k]; }); }
+    if (ST.pack() !== before) bad(name + ': drawing changed the town');
+  };
+  try {
+    twice('seed 11', T0);
+    twice('seed 1765432109', require('./found.js').found(1765432109, ST.realDay(2026, 11, 13)));
+  } finally { ST.T = T0; ST.C = C0; W.use(A); W.cache.clear(); if (Z) Z.clear(); }
+  if (rolled.length) bad('drawing rolled the town dice: ' + rolled.slice(0, 5).join(', '));
+  if (slow > 15) bad('the slowest close-up took ' + slow.toFixed(1) + ' ms (' + slowName + '), more than 15');
+  console.log('S1.5-A: every screen and ' + nZ + ' close-ups drawn twice, the same each time; the slowest close-up ' + slow.toFixed(1) + ' ms.');
+  // The night shift (seeds 7 and 11 at 2176): Town records named "the year 2206", a count of everyone who ever lived
+  // there. Counts are written with commas, so none reads as a year.
+  { const r = ST.records(), all = r.find((x) => /^Everyone who ever/.test(x[0])), bur = r.find((x) => /^Buried/.test(x[0]));
+    if (!all || all[1] !== ST.num(T.P.length) + ' people' || !bur || !/^[\d,]+ people$/.test(bur[1]) || ST.num(2206) !== '2,206') bad('Town records counts are not written with commas: ' + JSON.stringify([all, bur])); }
+  // Kept close-ups (D112) live outside the town: Z.keep never writes T, and the town has no zk key.
+  { const before = ST.pack(), ZK = ST.ZK; ZK.open(T); const n0 = ZK.count(), a = Z.keep('test:a', T.day - 3, () => [7, 'x']), b = Z.keep('test:a', T.day - 3, () => [9, 'y']);
+    if (JSON.stringify(a) !== '[7,"x"]' || JSON.stringify(b) !== '[7,"x"]') bad('a kept close-up does not read back the same: ' + JSON.stringify([a, b]));
+    if (ZK.count() !== n0 + 1) bad('the store did not keep the item');
+    Z.keep('test:future', T.day + 5, () => [1]); if (ZK.count() !== n0 + 1) bad('a day after the town\'s day was kept');
+    if (ST.pack() !== before || 'zk' in T || 'ZK' in T) bad('keeping a close-up changed the town');
+    ZK.d = {}; ZK.key = null; }
+}
 fails += H.fails; drawn += H.drawn;
 console.log(drawn + ' screens drawn.');
 if (fails) { console.log(fails + ' problems'); process.exit(1); }

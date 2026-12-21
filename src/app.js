@@ -58,6 +58,8 @@
   const screenEl = $('#screen'), tabEl = $('#tabbar'), sheetEl = $('#sheet'), toastEl = $('#toast');
 
   // ---------- saving ----------
+  // Kept close-ups (S1.5-A, D112): a few numbers per close-up of a day gone by, kept by town, never in the town itself.
+  if (ST.ZK) { ST.ZK.io = { get: () => localStorage.getItem('smalltown.zk'), set: (v) => localStorage.setItem('smalltown.zk', v) }; ST.ZK.load(); }
   const saveSettings = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { /* private mode */ } };
   let unsaved = false;
   // The town carries the real time it was saved at, so after a crash the town and its clock always match.
@@ -68,6 +70,8 @@
     try { if (window.Native && Native.save) ok = Native.save(str) !== 'fail'; else localStorage.setItem(TKEY, str); } catch (e) { ok = false; }
     if (!ok && !S.saveFail) toast('The town couldn’t be saved. The phone may be out of storage space.');
     if (S.saveFail !== !ok) { S.saveFail = !ok; saveSettings(); }
+    // The kept close-ups (close.js, D112) go with the save: outside the town, in this browser's storage on Android too.
+    if (ST.ZK) ST.ZK.save();
     // The tester's tools keep their day log at a save (tools.js). Never in the way of the save itself.
     if (ok && A.onSave) { try { A.onSave(); } catch (e) { /* never in the way */ } }
   }
@@ -80,7 +84,7 @@
   let openedStr = null, openedBak = false, started = false; // the save the app opened with, kept only while it starts (A.open0)
   function openSave(str) {
     if (!str) return false;
-    try { ST.unpack(str); if (ST.T && ST.T.P) { if (!started) openedStr = str; return true; } } catch (e) { if (window.console) console.error(e); }
+    try { ST.unpack(str); if (ST.T && ST.T.P) { if (!started) openedStr = str; if (ST.ZK) ST.ZK.open(ST.T); return true; } } catch (e) { if (window.console) console.error(e); }
     ST.T = null; return false;
   }
   // 'ok', 'none' (never had a town) or 'broken' (a save that this version can't open; it is kept, never deleted).
@@ -92,19 +96,63 @@
   }
   // Where the town's clock stood when it was saved, taken from the town itself.
   function syncClock() { const a = ST.T && ST.T.app; if (a && a.rt) { S.lastReal = a.rt; S.seen = a.seen || null; } }
+  // ---------- the browser's store (S1.5-A) ----------
+  // In a desktop browser (no Native) the copy of the day you arrived, restore points and kept towns are kept gzipped and
+  // base64ed ('gz1:' first), so the town, its first copy, the points and the kept close-ups stay under the browser's
+  // storage limit (about 5M characters) as the town grows. Compressing takes a moment, so a copy being written is held in
+  // memory (ZMEM) until it is stored; reading one back is gunzipped first (bigGet, which calls back once it has it).
+  const GZ = 'gz1:', ZMEM = {}, ZTOK = {};
+  let ztok = 0;
+  const gzOk = () => typeof CompressionStream !== 'undefined' && typeof DecompressionStream !== 'undefined' && typeof Response !== 'undefined' && typeof Blob !== 'undefined';
+  async function gzip(str) {
+    const buf = new Uint8Array(await new Response(new Blob([str]).stream().pipeThrough(new CompressionStream('gzip'))).arrayBuffer());
+    let bin = ''; for (let i = 0; i < buf.length; i += 0x8000) bin += String.fromCharCode.apply(null, buf.subarray(i, i + 0x8000));
+    return GZ + btoa(bin);
+  }
+  async function gunzip(v) {
+    const bin = atob(v.slice(GZ.length)), buf = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) buf[i] = bin.charCodeAt(i);
+    return new Response(new Blob([buf]).stream().pipeThrough(new DecompressionStream('gzip'))).text();
+  }
+  // Store a big copy under a localStorage key. Answers false only when it can tell at once that there is no room.
+  function bigPut(k, str) {
+    if (!gzOk()) { localStorage.setItem(k, str); return true; }
+    const t = ZTOK[k] = ++ztok; ZMEM[k] = str;
+    gzip(str).then((v) => { if (ZTOK[k] !== t) return; try { localStorage.setItem(k, v); } catch (e) { toast('There wasn’t room to keep a copy of the town in this browser.'); } delete ZMEM[k]; delete ZTOK[k]; })
+      .catch(() => { if (ZTOK[k] !== t) return; try { localStorage.setItem(k, str); } catch (e) { /* no room */ } delete ZMEM[k]; delete ZTOK[k]; });
+    return true;
+  }
+  function bigDel(k) { delete ZMEM[k]; ZTOK[k] = ++ztok; localStorage.removeItem(k); }
+  const bigHas = (k) => ZMEM[k] != null || localStorage.getItem(k) != null;
+  // The copy under k, to cb (null if there is none or it can't be read).
+  function bigGet(k, cb) {
+    if (ZMEM[k] != null) { cb(ZMEM[k]); return; }
+    let v = null; try { v = localStorage.getItem(k); } catch (e) { v = null; }
+    if (!v || v.indexOf(GZ) !== 0) { cb(v || null); return; }
+    gunzip(v).then((s) => cb(s || null), () => cb(null));
+  }
+  // The same copy under another key, without opening it.
+  function bigCopy(from, to) { if (ZMEM[from] != null) return bigPut(to, ZMEM[from]); const v = localStorage.getItem(from); if (v == null) return false; localStorage.setItem(to, v); return true; }
+  // Whether a stored copy is the lighter save (every copy the browser compresses is): Rewind's health row compares like with like.
+  const bigLight = (k) => ZMEM[k] != null ? !!gzOk() : (localStorage.getItem(k) || '').indexOf(GZ) === 0;
+  A.bigStore = { put: bigPut, get: bigGet, del: bigDel, has: bigHas, light: bigLight, GZ: GZ, pending: () => Object.keys(ZMEM).length };
   // ---------- the day you arrived, kept for Rewind ----------
   const FKEY = 'smalltown.first';
   const firstKey = (T) => T.seed + ':' + T.start;
+  const nativeFirst = () => !!(window.Native && Native.saveFirst);
+  // In the browser the copy kept is the lighter save: str is then made from the town as it is (light), or is one already.
   function saveFirst(str, T) {
     let ok = true;
-    try { if (window.Native && Native.saveFirst) ok = Native.saveFirst(str) !== 'fail'; else localStorage.setItem(FKEY, str); } catch (e) { ok = false; }
+    if (!nativeFirst()) firstAside(firstKey(T));
+    try { if (nativeFirst()) ok = Native.saveFirst(str) !== 'fail'; else ok = bigPut(FKEY, str); } catch (e) { ok = false; }
     if (ok) { S.first = firstKey(T); S.noFirst = null; saveSettings(); }
   }
-  function loadFirst() {
-    let str = null;
-    try { if (window.Native && Native.loadFirst) str = Native.loadFirst(); else str = localStorage.getItem(FKEY); } catch (e) { /* none */ }
-    return str || null;
+  // The copy kept for Rewind, to cb. On the phone it is there at once; in the browser it may be unzipped first.
+  function loadFirst(cb) {
+    if (window.Native && Native.loadFirst) { let str = null; try { str = Native.loadFirst(); } catch (e) { /* none */ } cb(str || null); return; }
+    try { bigGet(FKEY, cb); } catch (e) { cb(null); }
   }
+  // Whether the copy kept is the lighter save (the browser's), so a copy founded again is made the same way to compare.
+  const firstLight = () => !nativeFirst() && bigLight(FKEY);
   // A town founded before the copy was kept gets one now, built again from its seed in the background.
   // It only counts if everyone who was there on that day comes out the same; towns from builds 1 and 2 won't.
   // Towns from builds 1 and 2 have no day offset; later towns carry the simulation version they were founded with.
@@ -124,7 +172,7 @@
       if (same) saveFirst(d.str, ST.T); else { S.noFirst = key; saveSettings(); }
     };
     w.onerror = () => { prepareFirst.busy = false; try { w.terminate(); } catch (e) { /* none */ } };
-    w.postMessage({ seed: seed, start: start, name: name });
+    w.postMessage({ seed: seed, start: start, name: name, light: !nativeFirst() && gzOk() });
   }
   const haptic = (k) => FX.buzz(k || 'tick');
   A.buzz = haptic;
@@ -503,7 +551,7 @@
         if (T.day < start - 1) { setTimeout(step, 0); return; }
         ST.coarse = false; ST.stepDay();
       } catch (e) { again(e); return; }
-      stash(); saveFirst(ST.pack(), T); idle();
+      stash(); saveFirst(nativeFirst() || !gzOk() ? ST.pack() : ST.packLight(), T); if (ST.ZK) ST.ZK.open(T); idle();
       // Who to watch is for a town you have just founded, not for a town opened from an older save.
       if (!V.keepFrom) S.w2wNew = firstKey(T);
       // Rewound from the seed: the kept copy above is the town as founded, and your people are followed again after it.
@@ -516,7 +564,13 @@
   }
   // Rewind from the kept copy of the day you arrived: exactly the same town, whatever has changed in the app since.
   function rewind() {
-    const T = ST.T, name = T.name, key = firstKey(T), str = S.first === key ? loadFirst() : null;
+    const T = ST.T, key = firstKey(T);
+    if (S.first !== key) { rewindWith(T, null); return; }
+    if (rewind.busy) return; rewind.busy = true;
+    loadFirst((str) => { rewind.busy = false; if (ST.T === T && !V.busy) rewindWith(T, str); });
+  }
+  function rewindWith(T, str) {
+    const name = T.name, key = firstKey(T);
     // The days start again from the first one, so the lines Roger said lately are forgotten (W.vary).
     S.said = []; S.saidK = key;
     if (!str) {
@@ -554,10 +608,12 @@
   // long catch-up; a kept town is one put aside to play another. Neither ever runs: they are saved towns, nothing more.
   const KK = 'smalltown.keep.', MAXP = A.MAXP = 6;
   A.canKeep = () => !window.Native || !!Native.keepPut;
-  function kPut(n, str) { try { if (window.Native) return !!Native.keepPut && Native.keepPut(n, str) !== 'fail'; localStorage.setItem(KK + n, str); return true; } catch (e) { return false; } }
+  // In a desktop browser every kept copy but the list itself is gzipped (bigPut, S1.5-A); reading one back calls back (kGetA).
+  function kPut(n, str) { try { if (window.Native) return !!Native.keepPut && Native.keepPut(n, str) !== 'fail'; if (n === 'index') localStorage.setItem(KK + n, str); else return bigPut(KK + n, str); return true; } catch (e) { return false; } }
   function kGet(n) { try { if (window.Native) return (Native.keepGet && Native.keepGet(n)) || null; return localStorage.getItem(KK + n); } catch (e) { return null; } }
-  function kDel(n) { try { if (window.Native) { if (Native.keepDel) Native.keepDel(n); } else localStorage.removeItem(KK + n); } catch (e) { /* gone */ } }
-  function kList() { try { if (window.Native) return Native.keepList ? JSON.parse(Native.keepList() || '[]') : []; return Object.keys(localStorage).filter((k) => k.indexOf(KK) === 0).map((k) => k.slice(KK.length)); } catch (e) { return []; } }
+  function kGetA(n, cb) { if (window.Native) { cb(kGet(n)); return; } try { bigGet(KK + n, cb); } catch (e) { cb(null); } }
+  function kDel(n) { try { if (window.Native) { if (Native.keepDel) Native.keepDel(n); } else bigDel(KK + n); } catch (e) { /* gone */ } }
+  function kList() { try { if (window.Native) return Native.keepList ? JSON.parse(Native.keepList() || '[]') : []; return Object.keys(localStorage).filter((k) => k.indexOf(KK) === 0).map((k) => k.slice(KK.length)).concat(Object.keys(ZMEM).filter((k) => k.indexOf(KK) === 0 && localStorage.getItem(k) == null).map((k) => k.slice(KK.length))); } catch (e) { return []; } }
   let KI = null, uidN = 0;
   const uid = (c) => c + Date.now().toString(36) + (++uidN).toString(36);
   const fname = (k) => 'first-' + String(k).replace(/[^0-9A-Za-z-]/g, '_');
@@ -590,12 +646,26 @@
   // Answers the name of the file it wrote, if it wrote one.
   function keepFirst(T, o) {
     const key = firstKey(T); if (o.f[key] || S.first !== key) return null;
-    const str = loadFirst(); if (str && kPut(fname(key), str)) { o.f[key] = 1; return fname(key); }
+    if (window.Native && Native.loadFirst) { let str = null; try { str = Native.loadFirst(); } catch (e) { str = null; } if (str && kPut(fname(key), str)) { o.f[key] = 1; return fname(key); } return null; }
+    // The browser keeps one copy only: it is copied aside (as it is, still gzipped) just before another town's first day
+    // takes its place (firstAside, from saveFirst).
     return null;
+  }
+  // In the browser, the copy of the day you arrived of the town before is put aside for its restore points and kept towns,
+  // when another town's copy is about to take its place.
+  function firstAside(next) {
+    try {
+      const was = S.first; if (!was || was === next || window.Native) return;
+      const o = kIndex(); if (o.f[was] || !o.pts.concat(o.towns).some((e) => e.k === was)) return;
+      if (bigCopy(FKEY, KK + fname(was))) { o.f[was] = 1; kSave(o); }
+    } catch (e) { /* no room: Rewind for that kept town founds it again from its seed */ }
   }
   function firstBack(T) {
     const key = firstKey(T), o = kIndex();
-    if (S.first !== key && o.f[key]) { const str = kGet(fname(key)); if (str) saveFirst(str, T); }
+    if (S.first !== key && o.f[key]) {
+      if (!window.Native && !nativeFirst()) { try { firstAside(key); if (bigCopy(KK + fname(key), FKEY)) { S.first = key; S.noFirst = null; saveSettings(); } } catch (e) { /* no room */ } }
+      else { const str = kGet(fname(key)); if (str) saveFirst(str, T); }
+    }
     setTimeout(prepareFirst, 2000);
   }
   function packNow() { ST.T.app = { rt: Date.now(), seen: S.seen || null }; return (ST.packLight || ST.pack)(); }
@@ -652,14 +722,20 @@
   }
   function goBack(id) {
     const e = kIndex().pts.find((x) => x.id === id); if (!e) return;
-    const str = kGet(id); if (!str) { toast('That restore point couldn’t be read.'); return; }
+    kGetA(id, (str) => { if (!V.busy) goBackWith(e, id, str); });
+  }
+  function goBackWith(e, id, str) {
+    if (!str) { toast('That restore point couldn’t be read.'); return; }
     const go = () => { if (!swapIn(str, 'Back to ' + e.name + ' as it was on ' + ST.dateAt(e.day, e.off) + '.')) toast('That restore point couldn’t be opened by this version of the app.'); };
     // The town you have now is kept as a restore point first. If there is no room for it, ask before replacing it.
     if (ST.T) guarded('Before going back', go, id); else go();
   }
   function switchTo(id) {
     const e = kIndex().towns.find((x) => x.id === id); if (!e) return;
-    const str = kGet(id); if (!str) { toast(e.name + ' couldn’t be read.'); return; }
+    kGetA(id, (str) => { if (!V.busy) switchWith(e, id, str); });
+  }
+  function switchWith(e, id, str) {
+    if (!str) { toast(e.name + ' couldn’t be read.'); return; }
     const mine = ST.T ? keepTown() : 'none'; if (!mine) return;
     if (!swapIn(str, 'Back in ' + e.name + '. Time stood still here while you were away.')) { if (mine !== 'none') unkeep(mine); toast(e.name + ' couldn’t be opened by this version of the app.'); return; }
     unkeep(id);
@@ -753,8 +829,12 @@
         if (!r) row(false, 'The save couldn’t be opened again', 'Share the details so it can be fixed.');
         else row(r.back && r.same, r.back && r.same ? 'The save opens as the very same town' : 'The save doesn’t open as the same town', 'Saved and opened again, it ' + (r.back ? 'is the same town' : 'is NOT the same town') + ', and the next week ' + (r.same ? 'goes exactly the same' : 'goes DIFFERENTLY') + '. The save is ' + (kb >= 1024 ? (kb / 1024).toFixed(1) + ' MB' : kb + ' KB') + (S.saveFail ? '. The last save FAILED: the phone may be out of space.' : '.'));
       },
-      () => {
-        const k = firstKey(T), str = S.first === k ? loadFirst() : null;
+      () => { if (S.first !== firstKey(T)) return firstStep(null); loadFirst((str) => { if (live()) firstStep(str); }); return false; }
+    ];
+    // Rewind's row: the kept copy opens, and founding the town again from its seed gives exactly that day.
+    function firstStep(str) {
+      {
+        const k = firstKey(T);
         const C = str ? sandbox(() => { const t = ST.unpack(str); return firstKey(t) === k ? { name: t.name, day: t.day } : null; }) : null;
         if (str && C) row(true, 'The day you arrived is kept', 'Rewind goes back to ' + ST.dateStr(C.day) + ' from the copy kept on this phone.');
         else if (str) row(false, 'The kept copy of the day you arrived won’t open', sameSim(T) ? 'Rewind would found the town again from its seed instead.' : 'Rewind isn’t possible for this town.');
@@ -775,10 +855,10 @@
           finish();
         };
         w.onerror = () => { try { w.terminate(); } catch (e) { /* gone */ } if (live()) { row(false, 'This build couldn’t found the town again', 'The background worker stopped.'); finish(); } };
-        w.postMessage({ seed: T.seed, start: T.start - (T.off || 0), name: C ? C.name : T.name });
+        w.postMessage({ seed: T.seed, start: T.start - (T.off || 0), name: C ? C.name : T.name, light: str ? firstLight() : !nativeFirst() && gzOk() });
         return false;
       }
-    ];
+    }
     function finish() { hc.busy = false; hc.step = null; hc.at = Date.now(); if (V.screen === 'health') draw(false); }
     let i = 0;
     (function next() {

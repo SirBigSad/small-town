@@ -3,7 +3,7 @@
 //   node tests/mkfixture.js tests/old-save-prev.json.gz
 // It only reads the simulation; it never changes a source file.
 const fs = require('fs'), path = require('path'), zlib = require('zlib');
-const SIMS = ['sim5', 'sim6', 'sim7', 'sim8', 'sim9', 'sim10', 'sim11', 'sim12'].filter((f) => fs.existsSync(path.join(__dirname, '../src/' + f + '.js')));
+const SIMS = ['sim5', 'sim6', 'sim7', 'sim8', 'sim9', 'sim10', 'sim11', 'sim12', 'sim13'].filter((f) => fs.existsSync(path.join(__dirname, '../src/' + f + '.js')));
 ['data', 'sim1', 'sim2', 'sim3', 'sim4'].concat(SIMS, ['view', 'view2']).forEach((f) => require('../src/' + f + '.js'));
 const ST = global.ST, out = process.argv[2];
 if (!out) { console.log('usage: node tests/mkfixture.js out.json.gz'); process.exit(1); }
