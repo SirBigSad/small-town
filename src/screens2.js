@@ -56,7 +56,7 @@
     const made = (T.W || []).filter((w) => w.a === p.id).slice(-6).reverse(), got = (T.W || []).filter((w) => w.b === p.id).slice(-6).reverse();
     if (made.length || got.length) {
       h += shead('Promises');
-      h += '<div class="card">' + made.map((w) => '<div class="kv"><span>' + (w.k === 'job' && w.b >= 0 && P(w.b) ? 'Told ' + nm(w.b) + ' that ' + esc(w.x.name) + ' would be ' + (P(w.b).sex === 'm' ? 'his' : 'hers') + ' someday' : esc(promLine(w)) + (w.b >= 0 ? ', to ' + nm(w.b) : ', to the voters')) + '</span><b>' + stTag(w) + '</b></div>').join('') + got.map((w) => '<div class="kv"><span>' + nm(w.a) + ' promised ' + (w.k === 'job' ? esc(w.x.name) + ' would be ' + (p.sex === 'm' ? 'his' : 'hers') : PW[w.k].replace('the place', w.x && w.x.name ? esc(w.x.name) : 'the place')) + '</span><b>' + stTag(w) + '</b></div>').join('') + '</div>';
+      h += '<div class="card">' + made.map((w) => '<div class="kv"><span>' + (w.k === 'job' && w.b >= 0 && P(w.b) ? 'Told ' + nm(w.b) + ' that ' + esc(w.x.name) + ' would be ' + ST.pro(P(w.b), 'his') + ' someday' : esc(promLine(w)) + (w.b >= 0 ? ', to ' + nm(w.b) : ', to the voters')) + '</span><b>' + stTag(w) + '</b></div>').join('') + got.map((w) => '<div class="kv"><span>' + nm(w.a) + ' promised ' + (w.k === 'job' ? esc(w.x.name) + ' would be ' + ST.pro(p, 'his') : PW[w.k].replace('the place', w.x && w.x.name ? esc(w.x.name) : 'the place')) + '</span><b>' + stTag(w) + '</b></div>').join('') + '</div>';
     }
     const loans = (T.D || []).filter((d) => (d.a === p.id || d.b === p.id)), owed = p.fv ? Object.keys(p.fv).filter((k) => p.fv[k] > 0 && P(+k) && !P(+k).d) : [], owes = T.live.map(P).filter((o) => o.fv && o.fv[p.id] > 0);
     if (loans.length || owed.length || owes.length) {
@@ -121,7 +121,7 @@
     const e = T.ei[c.ev], cu = c.cu >= 0 ? P(c.cu) : null;
     let h = head('Case · ' + ST.year(c.d), ST.CASEWORD[c.k].replace(/^./, (x) => x.toUpperCase()) + (c.pl != null && T.L[c.pl] ? ' at ' + ST.plName(T.L[c.pl]) : ''), null, true);
     if (e) h += '<div class="card tight">' + erow(e, now, true) + '</div>';
-    h += '<div class="card hot"><div>' + (c.fixed || (c.verdict && c.def === c.cu) ? '<span class="tag">The truth</span>' : secret) + '</div><div class="ctitle">' + (cu ? linked(LINK.p(cu.id)) + ' did it.' : 'Nobody did it. It was an accident.') + '</div>' + (c.wrong && c.fixed ? '<div class="ctext">' + linked(LINK.p(c.def)) + ' was convicted of it first. The truth came out later.</div>' : c.wrong ? '<div class="ctext">The wrong person was convicted.</div>' : c.st === 'cold' && cu ? '<div class="ctext">The police never worked it out.</div>' : c.verdict === 0 && c.def === c.cu ? '<div class="ctext">The jury let ' + (cu.sex === 'm' ? 'him' : 'her') + ' go.</div>' : '') + '</div>';
+    h += '<div class="card hot"><div>' + (c.fixed || (c.verdict && c.def === c.cu) ? '<span class="tag">The truth</span>' : secret) + '</div><div class="ctitle">' + (cu ? linked(LINK.p(cu.id)) + ' did it.' : 'Nobody did it. It was an accident.') + '</div>' + (c.wrong && c.fixed ? '<div class="ctext">' + linked(LINK.p(c.def)) + ' was convicted of it first. The truth came out later.</div>' : c.wrong ? '<div class="ctext">The wrong person was convicted.</div>' : c.st === 'cold' && cu ? '<div class="ctext">The police never worked it out.</div>' : c.verdict === 0 && c.def === c.cu ? '<div class="ctext">The jury let ' + ST.pro(cu, 'him') + ' go.</div>' : '') + '</div>';
     h += shead('What the police think');
     h += '<div class="card">' + kv('Status', c.st === 'open' ? 'Open' : c.st === 'trial' ? 'Charged, waiting for trial' : c.st === 'cold' ? 'Gone cold' : c.wrong && c.fixed ? 'Closed. The first conviction was wrong.' : c.verdict ? 'Closed with a conviction' : 'Closed, nobody convicted') + kv('Questioned', c.sus.length ? c.sus.map(nm).join(', ') : 'Nobody yet') + (c.def != null ? kv('Charged', nm(c.def)) : '') + (c.evd != null ? kv('The evidence', c.evd > 0.65 ? 'Strong' : c.evd > 0.4 ? 'Fair' : 'Thin') : '') + '</div>';
     if (c.jury) { h += shead('The jury · ' + c.g + ' of ' + c.jury.length + ' said guilty'); h += '<div class="list">' + c.jury.map(P).map((j, i) => prow(j, null, c.votes[i] ? '<span style="color:var(--trouble)">Guilty</span>' : 'Not guilty')).join('') + '</div>'; }
@@ -161,8 +161,8 @@
   UI.diary = (A) => {
     const now = A.now(), a = String(A.V.arg).split(':'), p = P(+a[0]); if (!p) return head('Diary', 'Nobody');
     const top = a[1] != null ? Math.min(now.day, +a[1]) : now.day;
-    let h = head('Diary · in ' + (p.sex === 'm' ? 'his' : 'her') + ' own words', ST.full(p), null, ST.full(p).length > 15);
-    h += '<p class="hint">What ' + esc(p.fn) + ' would write down each night, including what ' + (p.sex === 'm' ? 'he' : 'she') + ' has wrong. A line that names someone opens their diary for the same day.</p>';
+    let h = head('Diary · in ' + ST.pro(p, 'his') + ' own words', ST.full(p), null, ST.full(p).length > 15);
+    h += '<p class="hint">What ' + esc(p.fn) + ' would write down each night, including what ' + ST.pro(p, 'he') + ' has wrong. A line that names someone opens their diary for the same day.</p>';
     for (let d = top; d > top - 7 && d >= p.b + 3650; d--) {
       if (p.d && p.d < d) continue;
       const c = ST.ymd(d), es = ST.diary(p, d, now);
@@ -173,7 +173,7 @@
   // ======== Seeing more of what the town already knows (stage 4) ========
   const DAYN = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'], MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
   const cap = (s) => s.replace(/^./, (c) => c.toUpperCase());
-  const his = (p) => (p.sex === 'm' ? 'his' : 'her'), him = (p) => (p.sex === 'm' ? 'him' : 'her');
+  const his = (p) => ST.pro(p, 'his'), him = (p) => ST.pro(p, 'him');
   const feelWord = (f) => (f >= 2 ? 'A good memory' : f <= -3 ? 'Never got over it' : f < 0 ? 'Still stings' : 'Remembers');
 
   // ---------- coming up: what is already decided ----------
@@ -185,14 +185,14 @@
   };
   UI.comingCard = (A) => {
     const now = A.now(), all = ST.comingUp(now, 14); if (!all.length) return '';
-    return shead('Coming up', btn('go', 'coming', 'link', 'All')) + '<div class="card tight">' + all.slice(0, 4).map((x) => UI.comingRow(x, now)).join('') + '</div>';
+    return shead('Coming up', btn('go', 'coming', 'link', 'All')) + '<div class="card tight" data-future>' + all.slice(0, 4).map((x) => UI.comingRow(x, now)).join('') + '</div>';
   };
   UI.coming = (A) => {
     const now = A.now(), all = ST.comingUp(now, 92);
     let h = head('Town · the next three months', 'Coming up') + '<p class="hint">What is already set: weddings, trials, funerals, people due home, the town’s calendar. Plans can still fall through.</p>';
     if (!all.length) return h + '<div class="note">Nothing on the calendar yet.</div>';
     let m = -1;
-    all.forEach((x) => { const c = ST.ymd(x.d); if (c.m !== m) { if (m >= 0) h += '</div>'; m = c.m; h += shead(MONTHS[c.m] + (c.y !== ST.ymd(now.day).y ? ' ' + c.y : '')) + '<div class="card tight">'; } h += UI.comingRow(x, now); });
+    all.forEach((x) => { const c = ST.ymd(x.d); if (c.m !== m) { if (m >= 0) h += '</div>'; m = c.m; h += shead(MONTHS[c.m] + (c.y !== ST.ymd(now.day).y ? ' ' + c.y : '')) + '<div class="card tight" data-future>'; } h += UI.comingRow(x, now); });
     return h + '</div>';
   };
 
@@ -345,7 +345,7 @@
   const KCAT = { case: 'trouble', eng: 'love', baby: 'family', biz: 'work', feud: 'trouble', rumor: 'gossip', will: 'family' };
   UI.threadRow = (A, t, follow) => {
     const on = (ST.T.watch || []).indexOf(t.key) >= 0;
-    const row = actBtn(t.act, 'erow', '<span class="dot" style="background:var(--' + (KCAT[t.kind] || 'town') + ')"></span><span class="ebody"><span class="etext">' + esc(t.title) + '</span><span class="emeta">' + linked(t.line) + (t.done ? ' <span class="tag">Over</span>' : '') + (t.sec ? ' ' + secret : '') + '</span></span>');
+    const row = actBtn(t.act, 'erow', '<span class="dot" style="background:var(--' + (KCAT[t.kind] || 'town') + ')"></span><span class="ebody"><span class="etext">' + esc(t.title) + '</span><span class="emeta" data-future>' + linked(t.line) + (t.done ? ' <span class="tag">Over</span>' : '') + (t.sec ? ' ' + secret : '') + '</span></span>');
     return follow ? '<div class="trow">' + row + btn('watch', t.key, 'pill' + (on ? ' solid' : ''), on ? 'Following' : 'Follow', (on ? 'Stop following ' : 'Follow ') + t.title) + '</div>' : row;
   };
   UI.threads = (A) => {
@@ -380,7 +380,7 @@
   // ---------- where people stand ----------
   UI.standCard = (A, p) => {
     const T = ST.T, is = T.council.issues; if (!is.length || p.d || p.aw || ST.age(p) < 18) return '';
-    return shead('Where ' + (p.sex === 'm' ? 'he' : 'she') + ' stands') + '<div class="card">' + is.map((i) => { const s = ST.standOn(p, i.k); return kv(esc(cap(D.ISSUES[i.k])), (s.dir > 0 ? '<span style="color:var(--family)">For</span>' : s.dir < 0 ? '<span style="color:var(--trouble)">Against</span>' : 'Torn') + ' · ' + esc(s.why)); }).join('') + '<p class="hint" style="padding:6px 0 0">What the council has on the table, and why, in a word.</p></div>';
+    return shead('Where ' + ST.pro(p, 'he') + ' stands') + '<div class="card">' + is.map((i) => { const s = ST.standOn(p, i.k); return kv(esc(cap(D.ISSUES[i.k])), (s.dir > 0 ? '<span style="color:var(--family)">For</span>' : s.dir < 0 ? '<span style="color:var(--trouble)">Against</span>' : 'Torn') + ' · ' + esc(s.why)); }).join('') + '<p class="hint" style="padding:6px 0 0">What the council has on the table, and why, in a word.</p></div>';
   };
   UI.splitCard = (A) => {
     const T = ST.T, is = T.council.issues; if (!is.length) return '';
@@ -420,7 +420,7 @@
   UI.footprintCard = (A, p) => {
     const T = ST.T; if (T.follow.indexOf(p.id) < 0 || p.d) return '';
     const mine = T.E.filter((e) => e.w.indexOf(p.id) >= 0 && ST.footprint(e)).slice(-6).reverse();
-    return shead('Your footprint') + '<div class="card"><div class="ctext">Because you follow ' + esc(p.fn) + ', the town writes down more of ' + (p.sex === 'm' ? 'his' : 'her') + ' small moments: arguments, favors, first dates, a new job. Once written down they become memories and talk, so watching ' + (p.sex === 'm' ? 'him' : 'her') + ' changes ' + (p.sex === 'm' ? 'his' : 'her') + ' life a little.</div>' + (mine.length ? '<div class="lbl" style="padding-top:8px">On record only because you were watching</div><div class="list" style="padding:0">' + mine.map((e) => erow(e, A.now(), true)).join('') + '</div>' : '') + '</div>';
+    return shead('Your footprint') + '<div class="card"><div class="ctext">Because you follow ' + esc(p.fn) + ', the town writes down more of ' + ST.pro(p, 'his') + ' small moments: arguments, favors, first dates, a new job. Once written down they become memories and talk, so watching ' + ST.pro(p, 'him') + ' changes ' + ST.pro(p, 'his') + ' life a little.</div>' + (mine.length ? '<div class="lbl" style="padding-top:8px">On record only because you were watching</div><div class="list" style="padding:0">' + mine.map((e) => erow(e, A.now(), true)).join('') + '</div>' : '') + '</div>';
   };
   UI.footNote = (A, e) => { const f = ST.footprint(e); if (!f) return ''; const who = f.who.map((id) => P(id).fn); return '<div class="note">' + svg('star', 16) + ' <b>Your footprint.</b> This is only on record because you ' + (who.length ? 'follow ' + esc(ST.list(who)) : 'were following someone in it') + '. Unwatched, the town lets a moment this small pass.</div>'; };
 
@@ -486,14 +486,14 @@
     if (wi.busy) return h + '<div class="card"><div class="lbl">' + what + '</div><div class="ctitle">Playing the next year twice…</div><div class="ctext">This takes a few seconds. You can go back and come here again later.</div></div>';
     if (!wi.res) return h + '<div class="note">That didn’t work. ' + esc(wi.err || '') + '</div>' + btn('whatifnew', null, 'wide', 'Try another');
     const r = wi.res, a = r.a, b = r.b, link = (id, fn) => (id < T.P.length ? btn('person', id, 'nm', esc(fn)) : esc(fn));
-    h += '<div class="card hot"><div class="lbl">The turning point ' + secret + '</div><div class="ctitle">' + what + '</div><div class="ctext">From ' + ST.dateStr(r.from) + ' to ' + ST.dateStr(a.to) + '. The left side is what will really happen.</div></div>';
+    h += '<div class="card hot" data-future><div class="lbl">The turning point ' + secret + '</div><div class="ctitle">' + what + '</div><div class="ctext">From ' + ST.dateStr(r.from) + ' to ' + ST.dateStr(a.to) + '. The left side is what will really happen.</div></div>';
     const row = (k, x, y) => '<div class="vs"><span>' + k + '</span><b>' + x + '</b><b' + (x !== y ? ' class="diff"' : '') + '>' + y + '</b></div>';
     h += '<div class="card"><div class="vs vsh"><span></span><b>As it will be</b><b>What if</b></div>' + row('People in town', a.pop, b.pop) + row('Born', a.born, b.born) + row('Died', a.died, b.died) + row('Weddings', a.wed, b.wed) + row('Divorces', a.div, b.div) + row('Shops open', a.shops, b.shops) + row('Working at the mill', a.mill, b.mill) + '</div>';
     if (a.people.length) {
       h += shead('A year from now');
-      h += a.people.map((x, i) => { const y = b.people[i] || x; return '<div class="card"><div class="lbl">' + link(x.id, x.fn) + '</div><div class="two"><div class="ctext">' + esc(x.line) + '</div><div class="ctext' + (x.line !== y.line ? ' diff' : '') + '">' + esc(y.line) + '</div></div></div>'; }).join('');
+      h += a.people.map((x, i) => { const y = b.people[i] || x; return '<div class="card" data-future><div class="lbl">' + link(x.id, x.fn) + '</div><div class="two"><div class="ctext">' + esc(x.line) + '</div><div class="ctext' + (x.line !== y.line ? ' diff' : '') + '">' + esc(y.line) + '</div></div></div>'; }).join('');
     }
-    const col = (v) => '<div class="vcol">' + (v.events.length ? v.events.map((e) => '<div class="vev"><span class="emeta">' + ST.MON[ST.ymd(e.d).m] + ' ' + ST.year(e.d) + (e.sec ? ' · secret' : '') + '</span>' + esc(e.text) + '</div>').join('') : '<div class="ctext">A quiet year.</div>') + '</div>';
+    const col = (v) => '<div class="vcol" data-future>' + (v.events.length ? v.events.map((e) => '<div class="vev"><span class="emeta">' + ST.MON[ST.ymd(e.d).m] + ' ' + ST.year(e.d) + (e.sec ? ' · secret' : '') + '</span>' + esc(e.text) + '</div>').join('') : '<div class="ctext">A quiet year.</div>') + '</div>';
     h += shead('The big moments') + '<div class="two vcols"><div class="lbl">As it will be</div><div class="lbl">What if</div>' + col(a) + col(b) + '</div>';
     h += btn('whatifnew', null, 'wide', 'Try another turning point');
     return h;
@@ -569,7 +569,7 @@
     h += '<div class="seg five">' + [['off', 'Off'], [6, '6 am'], [7, '7 am'], [8, '8 am'], [9, '9 am']].map((x) => btn('paperat', x[0], (x[0] === 'off' ? S.paper == null : S.paper === x[0]) ? 'on' : '', x[1])).join('') + '</div>';
     h += '<p class="hint">One notification a day at that time, with the town’s biggest news since the day before and the weather. Tap it to open News.</p>';
     h += shead('What alerts are about');
-    h += ST.TIME.GROUPS.map((g) => '<div class="arow"><span class="pb"><span class="pn">' + g[1] + '</span><span class="sub1">' + GDESC[g[0]] + '</span></span>' + swa('aoff', g[0], !off[g[0]], g[1]) + '</div>').join('');
+    h += ST.TIME.GROUPS.map((g) => '<div class="arow"><span class="pb"><span class="pn">' + g[1] + '</span><span class="sub1">' + (ST.W ? ST.W.adult(GDESC[g[0]]) : GDESC[g[0]]) + '</span></span>' + swa('aoff', g[0], !off[g[0]], g[1]) + '</div>').join('');
     h += shead('Quiet hours');
     const q = S.quiet || ST.TIME.QUIET[0];
     h += '<div class="seg five">' + ST.TIME.QUIET.map((x, i) => btn('quiet', i, x[0] === q[0] && x[1] === q[1] ? 'on' : '', qLabel(x))).join('') + '</div>';

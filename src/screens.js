@@ -209,7 +209,7 @@
     } else if (tab === 'life') {
       const evs = ST.lifeOf(p, now); let y = 0;
       if (p.d && !(p.dEv && T.ei[p.dEv]) && ST.aliveAt && !ST.aliveAt(p, now)) h += '<div class="note">' + esc(p.fn) + ' died' + (p.cz === 'away from here' ? ' away from here' : '') + ' in ' + ST.year(p.d) + ', at ' + ST.age(p) + '.</div>';
-      h += '<div class="list">' + (p.bEv == null ? '' : '') + evs.map((e) => { const yy = ST.year(e.d), s = (yy !== y ? '<div class="yr">' + yy + (p.b ? ' · age ' + Math.max(0, Math.floor((e.d - p.b) / 365.25)) : '') + '</div>' : '') + erow(e, now, true); y = yy; return s; }).join('') + '</div>';
+      h += '<div class="list">' + (p.bEv == null ? '' : '') + evs.map((e) => { const yy = ST.year(e.d), s = (yy !== y ? '<div class="yr">' + yy + (p.b && (!p.d || e.d <= p.d) ? ' · age ' + ST.ageW(p, Math.max(0, Math.floor((e.d - p.b) / 365.25)), e.d) : '') + '</div>' : '') + erow(e, now, true); y = yy; return s; }).join('') + '</div>';
       if (!evs.length) h += empty('Nothing on record yet.');
       h += '<div class="note">' + esc(p.fn) + ' was born ' + ST.dateStr(p.b) + (p.pa[0] >= 0 ? ' to ' + linked(LINK.p(p.pa[0])) + (p.pa[1] >= 0 ? ' and ' + linked(LINK.p(p.pa[1])) : '') : ', somewhere else') + (p.after != null ? ', and named for ' + linked(LINK.p(p.after)) : '') + '.' + (ST.nameLine(p) ? ' ' + esc(ST.nameLine(p)) + '.' : '') + '</div>';
       h += UI.schoolCard(A, p);
@@ -218,7 +218,7 @@
       h += '<div class="card">' + web(p, ts) + '<div class="chips">' + [['love', 'Love'], ['family', 'Family'], ['friend', 'Friends'], ['bad', 'Bad blood']].map((k) => '<span class="chip"><i class="dot" style="background:' + KCOL[k[0]] + '"></i>' + k[1] + '</span>').join('') + '</div></div>';
       h += '<p class="hint">Tap anyone to see how it got this way.</p><div class="list">' + ts.slice(0, lim(A, 40)).map((t) => btn('tie', p.id + ':' + t.o.id, 'prow', av(t.o) + '<span class="pb"><span class="pn">' + esc(ST.full(t.o)) + '</span><span class="sub1" style="color:' + KCOL[t.kind] + '">' + t.label + (t.o.d ? ' · died ' + ST.year(t.o.d) : t.o.aw ? ' · away' : '') + '</span></span><span class="meter"><i style="width:' + Math.max(6, Math.abs(t.v)) + '%;background:' + (t.v < 0 ? 'var(--trouble)' : KCOL[t.kind]) + '"></i></span>')).join('') + '</div>';
       h += moreBtn(A, ts.length, 40, 'people');
-      if (!ts.length) h += empty('Keeps to ' + (p.sex === 'm' ? 'himself' : 'herself') + '.');
+      if (!ts.length) h += empty('Keeps to ' + ST.pro(p, 'himself') + '.');
     } else if (tab === 'mind') {
       if (p.goal && !gone) h += '<div class="card"><div class="lbl">Wants</div><div class="ctitle">' + D.GOALS[p.goal.k] + '</div><div class="ctext">Since ' + ST.dateStr(p.goal.since) + '</div></div>';
       if (!gone) h += '<div class="card"><div class="lbl">Fears</div><div class="ctitle">' + D.FEARS[p.fear] + '</div></div>';
@@ -228,10 +228,10 @@
       if (p.sh && p.sh.length) { h += shead('Shaped by'); h += '<div class="chips">' + p.sh.map((b) => { const t = ST.shapedBy(p, b); return t ? btn(t[0], t[1], 'chip', esc(b) + ' ›', b + ': what did it') : '<span class="chip">' + esc(b) + '</span>'; }).join('') + '</div>'; }
       h += UI.standCard(A, p);
       const heard = ST.knows(p).filter((k) => !k.own);
-      h += shead('What ' + (p.sex === 'm' ? 'he' : 'she') + '’s heard');
-      h += heard.length ? '<div class="list">' + heard.map((k) => btn('rumor', k.r.i, 'erow', '<span class="dot" style="background:var(--gossip)"></span><span class="ebody"><span class="etext">' + esc(ST.rumorText(k.r, k.ver)) + '</span><span class="emeta">' + (k.wrong ? (k.r.x && k.r.x.unproven ? '<span class="tag sec">Unproven</span>' : '<span class="tag bad">Wrong story</span>') : '<span class="tag ok">True</span>') + ' ' + (k.r.pub ? 'common knowledge' : Object.keys(k.r.kn).length + ' people know') + '</span></span>')).join('') + '</div>' : empty('No gossip has reached ' + (p.sex === 'm' ? 'him' : 'her') + '.');
+      h += shead('What ' + ST.pro(p, 'he') + '’s heard');
+      h += heard.length ? '<div class="list">' + heard.map((k) => btn('rumor', k.r.i, 'erow', '<span class="dot" style="background:var(--gossip)"></span><span class="ebody"><span class="etext">' + esc(ST.rumorText(k.r, k.ver)) + '</span><span class="emeta">' + (k.wrong ? (k.r.x && k.r.x.unproven ? '<span class="tag sec">Unproven</span>' : '<span class="tag bad">Wrong story</span>') : '<span class="tag ok">True</span>') + ' ' + (k.r.pub ? 'common knowledge' : Object.keys(k.r.kn).length + ' people know') + '</span></span>')).join('') + '</div>' : empty('No gossip has reached ' + ST.pro(p, 'him') + '.');
       const mem = (p.mem || []).map((m) => [m[1], T.ei[m[0]]]).filter((m) => m[1] && Math.abs(m[0]) >= 2).sort((x, y) => Math.abs(y[0]) - Math.abs(x[0]) || y[1].d - x[1].d).slice(0, 8);
-      h += shead('Carries with ' + (p.sex === 'm' ? 'him' : 'her'));
+      h += shead('Carries with ' + ST.pro(p, 'him'));
       h += mem.length ? '<div class="list">' + mem.map((m) => btn('event', m[1].i, 'erow', '<span class="dot" style="background:' + (m[0] > 0 ? 'var(--family)' : 'var(--loss)') + '"></span><span class="ebody"><span class="etext">' + esc(ST.text(m[1])) + '</span><span class="emeta">' + ST.year(m[1].d) + ' · ' + (m[0] >= 3 ? 'one of the best days' : m[0] > 0 ? 'a good memory' : m[0] <= -3 ? 'never got over it' : 'still stings') + '</span></span>')).join('') + '</div>' : empty('Nothing heavy.');
       h += UI.personMind(A, p);
     } else {
@@ -360,7 +360,7 @@
     }
     if (l.hh.length) { h += shead(l.k === 'home' || l.k === 'farm' ? 'Lives here' : 'Households · ' + l.hh.length + (l.cap ? ' of ' + l.cap : '')); h += '<div class="rows" style="display:flex;flex-direction:column;gap:8px">' + l.hh.map((i) => T.H[i]).map((x) => btn('hh', x.i, 'arow', '<span class="av">' + svg('home', 20) + '</span><span class="pb"><span class="pn">The ' + esc(ST.hhName(x)) + ' household</span><span class="sub1">' + x.m.map((id) => esc(P(id).fn)).join(', ') + '</span></span>' + svg('chev', 18))).join('') + '</div>'; }
     if (l.k === 'home') h += '<div class="card">' + kv('Built', l.b ? ST.year(l.b) : 'Unknown') + kv('Families who’ve lived here', esc(l.was.join(', ')) || 'None yet') + (l.hh.length ? '' : l.hold ? kv('Standing empty', 'while the ' + esc(P(l.hold.o) ? P(l.hold.o).ln : '') + ' children argue over it') : l.sold && !l.ab ? kv('Sold in', ST.year(l.sold) + ', nobody living there yet') : l.sale && !l.ab ? kv('For sale since', ST.year(l.sale)) : kv('Standing empty since', l.v ? ST.year(l.v) : '')) + '</div>';
-    if (l.k === 'cemetery') { const dead = T.P.filter((p) => p.d && p.bur).sort((x, y) => y.d - x.d); h += shead('Buried here · ' + dead.length); const cap = lim(A, 80); h += '<div class="list">' + dead.slice(0, cap).map((p) => prow(p, ST.year(p.b) + ' to ' + ST.year(p.d) + ' · ' + (p.cz || '').replace('their', p.sex === 'm' ? 'his' : 'her'))).join('') + '</div>' + moreBtn(A, dead.length, 80, 'graves'); }
+    if (l.k === 'cemetery') { const dead = T.P.filter((p) => p.d && p.bur).sort((x, y) => y.d - x.d); h += shead('Buried here · ' + dead.length); const cap = lim(A, 80); h += '<div class="list">' + dead.slice(0, cap).map((p) => prow(p, ST.year(p.b) + ' to ' + ST.year(p.d) + ' · ' + (p.cz || '').replace('their', ST.pro(p, 'his')))).join('') + '</div>' + moreBtn(A, dead.length, 80, 'graves'); }
     if (l.k !== 'hall') h += UI.wantedCard(A, l.i);
     h += UI.placeMore(A, l);
     const all = T.E.filter((e) => e.p === l.i && e.m >= 2 && ST.visible(e, now)), hcap = lim(A, 14), evs = all.slice(-hcap).reverse();
@@ -487,7 +487,7 @@
       const evs = week.filter((e) => e.w.indexOf(p.id) >= 0).sort((a, b) => b.m - a.m || b.d - a.d).slice(0, 6), fam = week.filter((e) => e.m >= 2 && e.w.indexOf(p.id) < 0 && e.w.some((id) => { const o = P(id); return o && (o.hh === p.hh && p.hh >= 0 || p.kids.indexOf(id) >= 0 || p.sp === id || p.wid === id || p.pa.indexOf(id) >= 0 || ST.sibs(p).indexOf(id) >= 0); })).sort((a, b) => b.m - a.m).slice(0, 3);
       const m = ST.moodOf(p);
       h += '<div class="card">' + btn('person', p.id, 'prow', av(p) + '<span class="pb"><span class="pn">' + esc(ST.full(p)) + ' <span>' + ST.age(p, now.day) + '</span></span><span class="sub1">' + esc(ST.jobLine(p)) + '</span></span><span class="pr">' + (p.d || p.aw ? '' : m.word) + '</span>');
-      h += evs.length ? '<div class="list" style="padding:0">' + evs.map((e) => erow(e, now)).join('') + '</div>' : '<div class="ctext">' + (p.d ? 'Gone.' : p.aw ? 'Away from town. No word.' : (fam.length ? 'Nothing of ' + (p.sex === 'm' ? 'his' : 'her') + ' own this week. ' : 'A quiet week. ') + (ST.quote(p) ? '“' + esc(ST.quote(p)) + '”' : '')) + '</div>';
+      h += evs.length ? '<div class="list" style="padding:0">' + evs.map((e) => erow(e, now)).join('') + '</div>' : '<div class="ctext">' + (p.d ? 'Gone.' : p.aw ? 'Away from town. No word.' : (fam.length ? 'Nothing of ' + ST.pro(p, 'his') + ' own this week. ' : 'A quiet week. ') + (ST.quote(p) ? '“' + esc(ST.quote(p)) + '”' : '')) + '</div>';
       if (fam.length) h += '<div class="lbl">Close to home</div><div class="list" style="padding:0">' + fam.map((e) => erow(e, now)).join('') + '</div>';
       h += '</div>';
     });

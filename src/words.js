@@ -358,7 +358,7 @@
   // ======== Stage 2: Meet the town (the deck, the twelve who matter, Roger's lines in the deck) ========
   const nowOf = () => (W.A ? W.A.now() : { day: ST.T.day, hour: 12 });
   const first = (p) => (p.nk && p.nk !== 'Little ' + p.fn ? p.nk : p.fn);
-  const she = (p) => (p.sex === 'f' ? 'she' : 'he'), her = (p) => (p.sex === 'f' ? 'her' : 'his'), him = (p) => (p.sex === 'f' ? 'her' : 'him');
+  const she = (p) => ST.pro(p, 'he'), her = (p) => ST.pro(p, 'his'), him = (p) => ST.pro(p, 'him');
   const listAnd = (a) => (a.length <= 1 ? a[0] || '' : a.slice(0, -1).join(', ') + ' and ' + a[a.length - 1]);
   const lcw = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve'];
   const lw = (n) => (n < lcw.length ? lcw[n] : String(n));
@@ -429,7 +429,7 @@
   });
   // Why one of the twelve matters, in Roger's words. Public facts only.
   W.whyMatters = (p, now) => {
-    now = now || nowOf(); const T = ST.T, c = T.council || {}, f = first(p), He = cap(she(p));
+    now = now || nowOf(); const T = ST.T, c = T.council || {}, f = first(p), He = ST.pro(p, 'He');
     if (c.mayor === p.id) return f + ' is the mayor. Keep an eye on ' + him(p) + '.';
     const seat = (c.seats || []).indexOf(p.id);
     if (seat >= 0) return [f + ' sits on the town council. Votes there change everyone’s week.', f + ' is on the council too, and gets a say in what the town spends.', 'Another council seat. When ' + f + ' votes, the whole town feels it.'][seat % 3];
@@ -461,7 +461,7 @@
       const pa = p.pa.filter((id) => id >= 0 && P(id)).map(P);
       if (pa.length) {
         const same = pa.length === 2 && pa[0].ln === pa[1].ln && here(pa[0]) && here(pa[1]);
-        const nm = pa.map((q, i) => (here(q) ? (same && i === 1 ? first(q) + ' ' + q.ln : first(q)) : 'the late ' + ST.full(q)));
+        const nm = pa.map((q, i) => (here(q) ? (same && i === 1 ? first(q) + ' ' + q.ln : first(q)) : (q.d ? ST.lateW(q) : '') + ST.full(q)));
         out.push((p.sex === 'f' ? 'Daughter' : 'Son') + ' of ' + (same ? first(pa[0]) + ' and ' + nm[1] : listAnd(nm)));
         pa.forEach((q) => { if (here(q)) ids.push(q.id); });
       }
@@ -529,7 +529,7 @@
     if (sec) return { text: 'Ooh. Tap ' + f + '’s secret.', pose: 'point' };
     if (link) return { text: link, pose: 'cheer' };
     if (ST.hash(T.seed, k, 41) > 0.45) return null;
-    if (p.grief > 60 && age >= 5) return { text: 'Go gently with ' + f + '. ' + cap(she(p)) + ' just lost someone.', pose: 'sad' };
+    if (p.grief > 60 && age >= 5) return { text: 'Go gently with ' + f + '. ' + ST.pro(p, 'He') + ' just lost someone.', pose: 'sad' };
     if (age < 1) return { text: 'One of the newest people in town.', pose: 'cheer' };
     if (ST.year(p.b) < T.founded && age >= 80) return { text: 'Older than the town itself.', pose: 'surprised' };
     if (p.job && p.job.role === 'owner') return { text: f + ' owns ' + ST.plName(T.L[p.job.pl]) + '.', pose: 'talk' };
@@ -578,7 +578,7 @@
       const pa = p.pa.filter((id) => id >= 0 && P(id)).map(P);
       if (pa.length) {
         const same = pa.length === 2 && pa[0].ln === pa[1].ln && !pa[0].d && !pa[1].d;
-        const one = (q) => (q.d && !p.d ? 'the late ' + mk(q.id, ST.full(q)) : nm(q));
+        const one = (q) => (q.d && !p.d ? ST.lateW(q) + mk(q.id, ST.full(q)) : nm(q));
         parts.push((f ? 'Daughter' : 'Son') + ' of ' + (same ? mk(pa[0].id, first(pa[0])) + ' and ' + mk(pa[1].id, first(pa[1]) + (pa[1].ln !== p.ln ? ' ' + pa[1].ln : '')) : listAnd(pa.map(one))));
         pa.forEach((q) => { if (!q.d) ids.push(q.id); });
       }
@@ -704,7 +704,7 @@
   };
   // A text about p's life, in p's own page's words (marked names; the self is plain).
   W.selfText = (p, e) => {
-    const F = W.selfF(p), He = p.sex === 'f' ? 'She' : 'He', His = p.sex === 'f' ? 'Her' : 'His';
+    const F = W.selfF(p), He = ST.pro(p, 'He'), His = ST.pro(p, 'His');
     return ST.text(e, F)
       .replace(/(^|[.!?]\s+)\u0003(’s|'s)/g, (m, a) => a + His)
       .replace(/(^|[.!?]\s+)\u0003/g, (m, a) => a + He)
@@ -835,7 +835,7 @@
     nplant: (e, x) => 'Milford plant closes' + (x.n ? ': ' + x.n + ' from here out of work' : ''),
     nplantopen: () => 'Milford plant opens again',
     opened: (e, x, a) => (x.type === 'farm' ? a && a + ' takes over a farm' : plOf(e) && 'New in town: ' + plOf(e)),
-    orphans: (e, x) => { const last = P(e.w[e.w.length - 1]); if (!last || e.w.length < 2) return ''; const kids = ST.list(kidsOf(e)); const one = e.w.length === 2, k0 = P(e.w[0]); return x.par ? kids + (one ? ' goes' : ' go') + ' to live with ' + (one ? (k0 && k0.sex === 'f' ? 'her' : 'his') : 'their') + ' ' + (last.sex === 'm' ? 'father' : 'mother') : nameAt(last.id, e) + ' takes in ' + kids; },
+    orphans: (e, x) => { const last = P(e.w[e.w.length - 1]); if (!last || e.w.length < 2) return ''; const kids = ST.list(kidsOf(e)); const one = e.w.length === 2, k0 = P(e.w[0]); return x.par ? kids + (one ? ' goes' : ' go') + ' to live with ' + (one ? ST.pro(k0, 'his') : 'their') + ' ' + (last.sex === 'm' ? 'father' : 'mother') : nameAt(last.id, e) + ' takes in ' + kids; },
     peace: (e, x, a, b) => a && b && a + ' and ' + b + ' end their feud',
     petition: (e, x) => x.n && x.n + ' sign against the bypass',
     recession: () => 'Hard times: orders dry up across the county',

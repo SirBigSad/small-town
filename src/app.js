@@ -1008,7 +1008,7 @@
       T.follow.unshift(p.id); haptic('confirm');
       const f = W.first(p), firstOne = !S.firstFollow;
       if (firstOne) { S.firstFollow = true; FX.hats(); }
-      V.deckSay = { k: st.idx + (quiet ? 1 : 0), mode: st.mode, pose: 'cheer', text: firstOne ? 'Following ' + f + '. ' + (p.sex === 'f' ? 'Her' : 'His') + ' news will come first on Today.' : f + ' is on your Today now.' };
+      V.deckSay = { k: st.idx + (quiet ? 1 : 0), mode: st.mode, pose: 'cheer', text: firstOne ? 'Following ' + f + '. ' + ST.pro(p, 'His') + ' news will come first on Today.' : f + ' is on your Today now.' };
       V.hasNew = true; tabEl.dataset.key = '';
       if (S.alerts == null && window.Native && Native.schedule) V.alertAsk = 1;
     }
@@ -1156,7 +1156,7 @@
       else {
         T.follow.unshift(+a); haptic('confirm');
         const from = el && el.isConnected ? (screenEl.querySelector('[data-face="' + p.id + '"]') || el) : null;
-        if (!S.firstFollow) { S.firstFollow = true; saveSettings(); FX.hats(); toast('Following ' + p.fn + '. ' + (p.sex === 'f' ? 'Her' : 'His') + ' news will show on Today, with Your people.', 'cheer'); }
+        if (!S.firstFollow) { S.firstFollow = true; saveSettings(); FX.hats(); toast('Following ' + p.fn + '. ' + ST.pro(p, 'His') + ' news will show on Today, with Your people.', 'cheer'); }
         else toast('Following ' + p.fn + '. Their news will show on Today.');
         if (V.screen !== 'town') { V.hasNew = true; tabEl.dataset.key = ''; FX.flyFace(p.id, from, () => drawTabbar()); }
       }

@@ -89,6 +89,14 @@ console.log('All checks passed.');
   process.stdout.write((r.stdout || '') + (r.stderr || ''));
   if (r.status !== 0) { console.log('FAIL node tests/' + f + ' --self-test'); process.exitCode = 1; }
 });
+// S1.3-A: the text police (tests/text.js --self): a planted template with "her" for a man, "1 years", "a apple", a
+// future date, a wrong age, a living man called late, money by hand and a sealed sentence outside its chip, each caught
+// by its own check number.
+{
+  const r = require('child_process').spawnSync(process.execPath, [require('path').join(__dirname, 'text.js'), '--self'], { encoding: 'utf8' });
+  process.stdout.write((r.stdout || '') + (r.stderr || ''));
+  if (r.status !== 0) { console.log('FAIL the text police\'s self-test (node tests/text.js --self)'); process.exitCode = 1; }
+}
 // S0.6-A, the laws of the town (src/laws.js). Each law catches its own fault on a copy of seed 7 (tests/lawtest.js); a
 // town founded through tests/found.js is judged by every law of this version (none skipped but those from a later
 // version), and the same town marked version 1 skips exactly the laws from a later version than 1.

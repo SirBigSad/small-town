@@ -11,7 +11,33 @@
   ST.dateAt = (day, o) => { if (o == null) o = day > 60000 ? 100000 : 0; const t = new Date((day - o) * 86400000); return MON[t.getUTCMonth()] + ' ' + t.getUTCDate() + ', ' + t.getUTCFullYear(); };
   ST.clock = (h, m) => (h % 12 === 0 ? 12 : h % 12) + (m != null ? ':' + String(m).padStart(2, '0') : '') + (h < 12 ? ' am' : ' pm');
   const ageAt = (p, day) => ST.age(p, day != null ? day : ST.T.day);
-  const his = (p) => (p.sex === 'm' ? 'his' : 'her'), him = (p) => (p.sex === 'm' ? 'him' : 'her'), he = (p) => (p.sex === 'm' ? 'he' : 'she');
+  // ---- the text police (S1.3-A, Y88). ST.pro(p, form): the right word for a person, form one of he, him, his, hers,
+  // himself, He, His, Him (capitals for the start of a sentence); "they" words when p is missing. Every template that
+  // writes a pronoun about a person writes it through here, never as a literal beside a name.
+  // ST.MARK (tests only, never in the app; tests/text.js sets it through ST.markOn) makes the words carry marks that
+  // text.js reads and strips: ⟦his:id⟧ before a pronoun, ⟦p:id⟧ before a name (ST.full), ⟦age:id:n:day⟧ before an age
+  // (ST.ageW), ⟦late:id⟧ before "the late" (ST.lateW), ⟦d:day⟧ before a date (ST.dateStr), ⟦$⟧ before money
+  // (ST.cash, ST.cents) and ⟦t:kind⟧ before an event's sentence (ST.text); ⟦o⟧ before a pronoun the simulation wrote
+  // into a moment about someone the sentence does not name (the pastor). Off, each is one flag test.
+  ST.MARK = false;
+  const PRO = { m: { he: 'he', him: 'him', his: 'his', hers: 'his', himself: 'himself', He: 'He', His: 'His', Him: 'Him' }, f: { he: 'she', him: 'her', his: 'her', hers: 'hers', himself: 'herself', He: 'She', His: 'Her', Him: 'Her' },
+    x: { he: 'they', him: 'them', his: 'their', hers: 'theirs', himself: 'themselves', He: 'They', His: 'Their', Him: 'Them' } };
+  ST.PRO = PRO;
+  ST.pro = (p, form) => { const w = PRO[p && (p.sex === 'm' || p.sex === 'f') ? p.sex : 'x'][form] || form; return ST.MARK && p ? '⟦' + form + ':' + p.id + '⟧' + w : w; };
+  ST.ageW = (p, n, day) => (ST.MARK && p ? '⟦age:' + p.id + ':' + n + ':' + (day != null ? day : ST.T.day) + '⟧' + n : String(n));
+  ST.lateW = (p, cap) => (ST.MARK && p ? '⟦late:' + p.id + '⟧' : '') + (cap ? 'The late ' : 'the late ');
+  // Tests only: switches the marks on (and back off). Wraps the name, date and money writers so they mark what they write.
+  let MK0 = null;
+  ST.markOn = (on) => {
+    if (on && !MK0) {
+      MK0 = { full: ST.full, dateStr: ST.dateStr, cash: ST.cash, cents: ST.cents }; ST.MARK = true;
+      ST.full = (p) => (p ? '⟦p:' + p.id + '⟧' : '') + MK0.full(p);
+      ST.dateStr = (day, long) => '⟦d:' + day + '⟧' + MK0.dateStr(day, long);
+      ST.cash = (n, day, c) => '⟦$⟧' + MK0.cash(n, day, c);
+      ST.cents = (n, day) => '⟦$⟧' + MK0.cents(n, day);
+    } else if (!on && MK0) { Object.assign(ST, MK0); MK0 = null; ST.MARK = false; }
+  };
+  const his = (p) => ST.pro(p, 'his'), him = (p) => ST.pro(p, 'him'), he = (p) => ST.pro(p, 'he');
   const ord = (n) => n + (n % 10 === 1 && n !== 11 ? 'st' : n % 10 === 2 && n !== 12 ? 'nd' : n % 10 === 3 && n !== 13 ? 'rd' : 'th');
   const num = (n) => String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
   const list = (a) => (a.length <= 1 ? a.join('') : a.slice(0, -1).join(', ') + ' and ' + a[a.length - 1]);
@@ -101,8 +127,8 @@
   };
   const TXT = {
     founded: (e, F, T) => e.x.n + ' people came to work the new mill, and ' + T.name + ' was founded.',
-    birth: (e, F) => F.p(e.w[0]) + ' was born to ' + F.p(e.w[1]) + (e.w[2] != null ? ' and ' + F.p(e.w[2]) : '') + (e.x && e.x.after != null ? ', named for ' + (e.x.after === e.w[2] ? 'his father' : e.x.after === e.w[1] ? 'her mother' : (P(e.w[0]).pa.some((q) => q >= 0 && P(q) && P(q).pa.indexOf(e.x.after) >= 0) ? (P(e.w[0]).sex === 'm' ? 'his grandfather, ' : 'her grandmother, ') : '') + F.p(e.x.after)) : '') + '.',
-    death: (e, F) => { const c = e.x.c; return F.p(e.w[0]) + (c === 'in their sleep' ? ' died in ' + his(P(e.w[0])) + ' sleep at ' + e.x.a : ' died at ' + e.x.a + (c.indexOf('the ') === 0 || c.indexOf('a ') === 0 || c.indexOf('an ') === 0 ? (/wreck|fall|accident|fight|flood|fire|tornado|cold/.test(c) ? ' in ' : ' of ') + c : ' of ' + c)) + '.'; },
+    birth: (e, F) => F.p(e.w[0]) + ' was born to ' + F.p(e.w[1]) + (e.w[2] != null ? ' and ' + F.p(e.w[2]) : '') + (e.x && e.x.after != null ? ', named for ' + (e.x.after === e.w[2] ? his(P(e.w[0])) + ' father' : e.x.after === e.w[1] ? his(P(e.w[0])) + ' mother' : (P(e.w[0]).pa.some((q) => q >= 0 && P(q) && P(q).pa.indexOf(e.x.after) >= 0) ? his(P(e.w[0])) + (P(e.x.after) && P(e.x.after).sex === 'f' ? ' grandmother, ' : ' grandfather, ') : '') + F.p(e.x.after)) : '') + '.',
+    death: (e, F) => { const c = e.x.c; return F.p(e.w[0]) + (c === 'in their sleep' ? ' died in ' + his(P(e.w[0])) + ' sleep at ' + ST.ageW(P(e.w[0]), e.x.a, e.d) : ' died at ' + ST.ageW(P(e.w[0]), e.x.a, e.d) + (c.indexOf('the ') === 0 || c.indexOf('a ') === 0 || c.indexOf('an ') === 0 ? (/wreck|fall|accident|fight|flood|fire|tornado|cold/.test(c) ? ' in ' : ' of ') + c : ' of ' + c)) + '.'; },
     funeral: (e, F) => (e.x.n <= 2 ? 'Hardly anyone came to bury ' : e.x.n < 12 ? 'Only ' + e.x.n + ' people came to bury ' : 'About ' + e.x.n + ' people came to bury ') + F.p(e.w[0]) + '.',
     dating: (e, F) => pair(e, F) + ' started going together.',
     breakup: (e, F) => pair(e, F) + ' broke up' + (e.x.yrs >= 1 ? ' after ' + Math.round(e.x.yrs) + (Math.round(e.x.yrs) === 1 ? ' year' : ' years') : '') + '.',
@@ -146,7 +172,7 @@
       if (e.x.why === 'a fresh start') {
         const c = e.c && T.ei[e.c[0]], from = !c ? '' : c.k === 'divorce' ? ' after the divorce' : c.k === 'death' ? ' after ' + F.p(c.w[0]) + '\'s death' : c.k === 'broke' ? ' after the money ran out' : c.k === 'tight' ? ' when money got tight' : '';
         const who = e.x.fam && e.x.n > 1 ? 'The ' + (P(e.w[0]) ? LN(e.w[0]) : '') + ' family' : F.p(e.w[0]);
-        return who + ' left town for a fresh start' + from + '.' + (e.x.yrs >= 3 ? ' ' + (e.x.fam && e.x.n > 1 ? 'They' : (P(e.w[0]) && P(e.w[0]).sex === 'f' ? 'She' : 'He')) + ' had lived here ' + e.x.yrs + ' years.' : '');
+        return who + ' left town for a fresh start' + from + '.' + (e.x.yrs >= 3 ? ' ' + (e.x.fam && e.x.n > 1 ? 'They' : ST.pro(P(e.w[0]), 'He')) + ' had lived here ' + e.x.yrs + ' years.' : '');
       }
       return e.x.fam && e.x.n > 1 ? 'The ' + (P(e.w[0]) ? LN(e.w[0]) : '') + ' family left town ' + (whyLeft[e.x.why] || '') + (e.x.yrs >= 3 ? ' after ' + e.x.yrs + ' years' : '') + '.' : F.p(e.w[0]) + ' left town ' + (whyLeft[e.x.why] || e.x.why) + '.';
     },
@@ -154,7 +180,7 @@
     enlisted: (e, F) => F.p(e.w[0]) + ' enlisted and shipped out.',
     returned: (e, F) => list(e.w.map((id) => F.p(id))) + ' came home' + [({ 'after college': 'from college', 'after the service': 'from the service', 'after the funeral': 'to stay after the funeral', 'to look after family': 'to look after family', home: '' }[e.x.why] || ''), e.x.yrs >= 3 ? 'after ' + e.x.yrs + ' years away' : ''].filter((x) => x).map((x) => ' ' + x).join('') + '.',
     arrived: (e, F, T) => (e.x.role ? F.p(e.w[0]) + ' came to town as the new ' + e.x.role + '.' : (e.x.n > 1 ? 'The ' + LN(e.w[0]) + ' family' : F.p(e.w[0])) + ' moved into ' + (e.x.was ? 'the old ' + e.x.was + ' place' : T.L[e.p].k === 'home' ? 'a house' : pn(e, T)) + ' on ' + T.L[e.p].st + '.'),
-    graduated: (e, F) => e.x.n + (e.x.n === 1 ? ' senior' : ' seniors') + ' graduated. ' + F.p(e.x.val) + ' was valedictorian.' + (e.x.away ? (e.x.n === 1 ? ' ' + (P(e.x.val) && P(e.x.val).sex === 'f' ? 'She' : 'He') + ' is leaving town.' : ' ' + (e.x.away === e.x.n ? 'All' : e.x.away) + ' of them ' + (e.x.away === 1 ? 'is' : 'are') + ' leaving town.') : ''),
+    graduated: (e, F) => e.x.n + (e.x.n === 1 ? ' senior' : ' seniors') + ' graduated. ' + F.p(e.x.val) + ' was valedictorian.' + (e.x.away ? (e.x.n === 1 ? ' ' + ST.pro(P(e.x.val), 'He') + ' is leaving town.' : ' ' + (e.x.away === e.x.n ? 'All' : e.x.away) + ' of them ' + (e.x.away === 1 ? 'is' : 'are') + ' leaving town.') : ''),
     drinking: (e, F) => F.p(e.w[0]) + ' started drinking hard.',
     sober: (e, F) => F.p(e.w[0]) + ' quit drinking.',
     relapse: (e, F) => F.p(e.w[0]) + ' started drinking again.',
@@ -196,10 +222,15 @@
     mergeplan: (e) => 'The state proposed merging the school with Milford. Only ' + e.x.n + ' students are enrolled.',
     mergeoff: () => 'Enrollment recovered and the school merger was dropped.',
     schoolclosed: () => 'The school closed. Students now ride the bus to Milford.',
-    parade: (e, F) => (e.w.length ? F.p(e.w[0]) + ', ' + e.x.a + ', led the Fourth of July parade' + (e.x.mayor ? ' as mayor.' : ' as the oldest resident.') : 'The Fourth of July parade went down Main St.'),
+    parade: (e, F) => (e.w.length ? F.p(e.w[0]) + ', ' + ST.ageW(P(e.w[0]), e.x.a, e.d) + ', led the Fourth of July parade' + (e.x.mayor ? ' as mayor.' : ' as the oldest resident.') : 'The Fourth of July parade went down Main St.'),
     fair: (e, F) => F.p(e.w[0]) + ' won the pie contest at the county fair' + (e.x.n > 1 ? ' for the ' + ord(e.x.n) + ' time' : '') + '.',
     pageant: (e) => e.x.n + ' people filled the church for the Christmas pageant.',
-    moment: (e, F) => e.x.t.replace(/\{(\d)(f?)\}/g, (m, i, f) => (f ? F.f(e.w[+i]) : F.p(e.w[+i]))),
+    // A moment's words were written by the simulation on the day, its money already in that day's dollars and a pronoun
+    // or two in them: the first person's own goes through ST.pro again; the pastor's (not named in it) and the money are
+    // marked as written for the text police (S1.3-A).
+    moment: (e, F) => e.x.t.replace(/\{(\d)(f?)\}/g, (m, i, f) => (f ? F.f(e.w[+i]) : F.p(e.w[+i])))
+      .replace(/ with (his|her) hands\./, () => ' with ' + his(P(e.w[0])) + ' hands.').replace(/ question (he|she) couldn/, (m, w) => ' question ' + (ST.MARK ? '⟦o⟧' : '') + w + ' couldn')
+      .replace(/\$\d[\d,.]*/g, (m) => (ST.MARK ? '⟦$⟧' : '') + m),
     pet: (e, F) => (e.x.k === 'died' ? 'The ' + LN(e.w[0]) + ' family’s ' + e.x.a + ', ' + e.x.n + ', died at ' + e.x.yrs + '.' : F.p(e.w[1]) + ' found the ' + LN(e.w[0]) + ' family’s lost ' + e.x.a + ', ' + e.x.n + '.')
   };
   ST.TXT = TXT;
@@ -212,11 +243,14 @@
     let f = TXT[e.k]; if (!f) return e.k;
     const soft = ST.W && ST.W.soft && ST.W.soft();
     if (soft && D.SOFT && D.SOFT[e.k] && TXTSOFT[e.k]) f = TXTSOFT[e.k];
-    F = F || PLAIN; const G = { p: (id, label) => { const p = P(id); if (label || !p) return F.p(id, label); const ln = ST.lnAt(p, e.i); return ln === p.ln ? F.p(id) : F.p(id, p.fn + ' ' + ln + ST.sfx(p)); }, f: F.f };
+    F = F || PLAIN; const G = { p: (id, label) => { const p = P(id); if (label || !p) return mkP(id, F.p(id, label)); const ln = ST.lnAt(p, e.i); return ln === p.ln ? F.p(id) : mkP(id, F.p(id, p.fn + ' ' + ln + ST.sfx(p))); }, f: (id) => mkP(id, F.f(id)) };
     const was = curEv; curEv = e;
-    try { const t = f(e, G, ST.T); return soft ? adult(t, e.k) : t; } catch (x) { return e.k; } finally { curEv = was; }
+    try { const t = f(e, G, ST.T); return (ST.MARK ? '⟦t:' + e.k + '⟧' : '') + (soft ? adult(t, e.k) : t); } catch (x) { return e.k; } finally { curEv = was; }
   };
   ST.PLAIN = PLAIN;
+  // In mark mode (tests only) a name written without ST.full still carries its person's mark.
+  const mkP = (id, s) => (ST.MARK && P(id) && String(s).indexOf('⟦p:') < 0 ? '⟦p:' + id + '⟧' + s : s);
+  ST.mkP = mkP;
   // Which color and label an event gets.
   const CAT = { birth: 'family', death: 'loss', funeral: 'loss', dating: 'love', breakup: 'love', engaged: 'love', wedding: 'love', affair: 'gossip', told: 'gossip', confront: 'gossip', stayed: 'love', divorce: 'love', slander: 'gossip', argue: 'trouble', feud: 'trouble', peace: 'family', favor: 'family', help: 'family',
     hired: 'work', commute: 'work', laidoff: 'work', layoffs: 'work', fired: 'work', promoted: 'work', retired: 'work', opened: 'work', closed: 'work', tookover: 'work', millsold: 'work', expand: 'work', millclosed: 'work', millreopen: 'work', broke: 'money', foreclosed: 'money', boughthome: 'money', builthome: 'money',
@@ -642,7 +676,7 @@
           ['Up. You’ll miss the bus.', 'Five more minutes.', schoolDay && hr < 9], ['Clean your room before you go anywhere.', 'It is clean. It’s organized.'], ['How was school?', 'Fine.', schoolDay && hr >= 15], ['Did you find a summer job yet?', 'I’m looking. Sort of.', summer && ka >= 15],
           ['Who’s driving you?', 'A friend. You don’t know them.', ka >= 15 && hr >= 17], ['Did you feed the dog?', 'I’m going to.', !!dog(par)], ['Your grandmother wants a call.', 'I’ll call her Sunday.', !!gm], ['Off the phone. Supper.', 'One minute.', hr >= 17 && hr < 20]], 6);
         else x = choose([['You could stay for supper.', 'I can’t tonight.', hr >= 15 && hr < 19 && kid.hh !== par.hh], ['When are you going to find a place of your own?', 'I’m working on it.', kid.hh === par.hh && ka >= 21 && kid.sp < 0],
-          [(par.sex === 'f' ? 'Your father' : 'Your mother') + ' worries. ' + (par.sex === 'f' ? 'He' : 'She') + ' won’t say it.', 'I know.', !!om && om.sex !== par.sex], ['You look tired.', 'I am tired.'], ['Are you eating enough?', 'Yes. I promise.'], ['How’s work?', 'It’s work.', !!kid.job || kid.st === 'commute'],
+          [(par.sex === 'f' ? 'Your father' : 'Your mother') + ' worries. ' + ST.pro(om, 'He') + ' won’t say it.', 'I know.', !!om && om.sex !== par.sex], ['You look tired.', 'I am tired.'], ['Are you eating enough?', 'Yes. I promise.'], ['How’s work?', 'It’s work.', !!kid.job || kid.st === 'commute'],
           ['I found your old report cards in the attic.', 'Burn them.'], ['You should come to church Sunday.', 'Maybe.', par.t[TR.faith] > 60 && kid.t[TR.faith] < 50], ['Did you remember your coat?', 'It’s not that cold.', winter], ['Let me look at you.', 'I’m fine. Really.']], 7);
         S(par, x[0]); S(kid, x[1]);
       } else {

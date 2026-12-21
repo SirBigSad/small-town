@@ -1347,6 +1347,17 @@ ST.GUIDE.forEach((c, i) => draw('guide ' + c[0], () => UI.guide(A), () => { V.ar
   } finally { ST.T = T0; ST.C = C0; W.cache.clear(); }
   if (rolled.length) bad('the census screens rolled the town dice', rolled.slice(0, 3).join(', '));
 }
+// S1.3-A, the text police's helper: ST.pro gives the right word for each form, "they" words with nobody, and the marks
+// are off in the app (tests/text.js switches them on and off around its drawing).
+{
+  const m = T.live.map(P).find((p) => p.sex === 'm'), f = T.live.map(P).find((p) => p.sex === 'f'), bad = (w) => { fails++; console.log('FAIL ST.pro: ' + w); };
+  const want = [[m, 'his', 'his'], [f, 'his', 'her'], [f, 'him', 'her'], [f, 'hers', 'hers'], [m, 'He', 'He'], [f, 'He', 'She'], [f, 'himself', 'herself'], [null, 'he', 'they'], [null, 'His', 'Their']];
+  want.forEach(([p, form, w]) => { if (ST.pro(p, form) !== w) bad(form + ' for ' + (p ? p.sex : 'nobody') + ' gives ' + ST.pro(p, form)); });
+  if (ST.MARK) bad('the marks are on outside the tests');
+  ST.markOn(true); const marked = ST.full(m) + ' ' + ST.pro(m, 'his') + ' ' + ST.cash(10) + ' ' + ST.dateStr(T.day); ST.markOn(false);
+  if (!/⟦p:\d+⟧/.test(marked) || !/⟦his:\d+⟧his/.test(marked) || ST.full(m).indexOf('⟦') >= 0 || ST.cash(10).indexOf('⟦') >= 0 || ST.dateStr(T.day).indexOf('⟦') >= 0) bad('markOn does not mark, or leaves marks behind: ' + marked);
+  H.SEEN.forEach(([name, text]) => { if (text.indexOf('⟦') >= 0) bad('a mark on the screen ' + name); });
+}
 fails += H.fails; drawn += H.drawn;
 console.log(drawn + ' screens drawn.');
 if (fails) { console.log(fails + ' problems'); process.exit(1); }

@@ -91,7 +91,7 @@
     return label('Decade by decade', ds.length) + ds.map((d) => {
       const may = d.mayors.map(P).filter(Boolean), last = d.years[d.years.length - 1];
       let h = '<div class="card decade"><div class="dec-top"><h3 class="h3">' + esc(d.title) + '</h3>' + (last ? '<span class="t-small faint">' + ST.num(d.pop) + ' people by ' + last + '</span>' : '') + '</div>';
-      h += '<p class="dec-nums"><b class="num gold">' + ST.num(d.b) + '</b> born · <b class="num gold">' + ST.num(d.died) + '</b> died · <b class="num gold">' + ST.num(d.mar) + '</b> weddings</p>';
+      h += '<p class="dec-nums"><b class="num gold">' + ST.num(d.b) + '</b> born · <b class="num gold">' + ST.num(d.died) + '</b> died · <b class="num gold">' + ST.num(d.mar) + '</b> ' + (d.mar === 1 ? 'wedding' : 'weddings') + '</p>';
       if (may.length) h += '<div class="dec-may"><span class="t-small faint">' + (may.length > 1 ? 'Mayors' : 'Mayor') + '</span><div class="fchips fwrap">' + may.map((p) => btn('person', p.id, 'pchip', face(p, 28, { ring: false }) + '<span>' + esc(ST.full(p)) + '</span>')).join('') + '</div></div>';
       h += '<div class="list">' + (d.big ? evRow(d.big, 'star', 'The big story', true) : '') + (d.feud ? evRow(d.feud, 'flag', 'Bad blood started') : '') + (d.wed ? evRow(d.wed, 'heart', WEDW[Math.floor(ST.hash(d.d, ST.T.seed, 5) * WEDW.length)]) : '') + '</div>';
       if (d.born.length) h += '<div class="dec-born"><span class="t-small faint">Born here then · ' + ST.num(d.bornN) + '</span><div class="dec-faces">' + d.born.map((id) => btn('person', id, 'dface', face(P(id), 34, { ring: false }), ST.full(P(id)))).join('') + (d.bornN > d.born.length ? '<span class="face more" style="--sz:34px">+' + (d.bornN - d.born.length) + '</span>' : '') + '</div></div>';

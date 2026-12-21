@@ -32,6 +32,11 @@ jobs:
       - name: Real-life check, three towns (a warning only)
         continue-on-error: true
         run: node tests/life.js --quick 2>&1 | tee life-quick.log
+      # The text police (S1.3-A, tests/text.js): every sentence on every screen of seeds 3, 7 and 11 read for he and she,
+      # ages, dates, money, "a" and "an", banned and sealed words. A warning only; the night shift reads 30 towns.
+      - name: Text police, three towns (a warning only)
+        continue-on-error: true
+        run: node tests/text.js --quick 2>&1 | tee text-quick.log
       # A build whose simulation changed (ST.SIM differs from the last release's) must pass the full check, 40 towns, about
       # two minutes on four cores: a FAIL stops the release.
       - name: Real-life check, 40 towns (when the town's rules changed)

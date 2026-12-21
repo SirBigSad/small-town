@@ -190,7 +190,7 @@
       + LOOK.row({ act: 'today', icon: 'chart', title: 'Today in numbers', sub: today ? (today === 1 ? 'One thing so far today' : today + ' things so far today') : 'Nothing yet today', end: today ? '<span class="link-ish">All ' + today + ' today</span>' : '' }) + '</div>';
     // coming up
     const up = ST.comingUp(now, 14);
-    if (up.length) h += label('Coming up', null, btn('go', 'coming', 'link', 'See all')) + '<div class="list boxed">' + up.slice(0, 3).map((x) => UI.comingRow2(x, now)).join('') + '</div>';
+    if (up.length) h += label('Coming up', null, btn('go', 'coming', 'link', 'See all')) + '<div class="list boxed" data-future>' + up.slice(0, 3).map((x) => UI.comingRow2(x, now)).join('') + '</div>';
     h += '<p class="t-small faint center foot"><span class="num">' + T.live.length + '</span> people · <span class="num">' + T.H.filter((x) => !x.gone && x.m.length).length + '</span> homes · founded <span class="num">' + T.founded + '</span></p>';
     return h;
   };
@@ -298,7 +298,7 @@
     let h = LOOK.topbar({ back: true, eye: 'The next three months', title: 'Coming up' }) + '<p class="hint">What is already set: weddings, trials, funerals, people due home, the town’s calendar. Plans can still fall through.</p>';
     if (!all.length) return h + '<div class="note">Nothing on the calendar yet.</div>';
     let m = -1; const y0 = ST.ymd(now.day).y;
-    all.forEach((x) => { const c = ST.ymd(x.d); if (c.m !== m) { if (m >= 0) h += '</div>'; m = c.m; h += label(MONTHS[c.m] + (c.y !== y0 ? ' ' + c.y : '')) + '<div class="list boxed">'; } h += UI.comingRow2(x, now); });
+    all.forEach((x) => { const c = ST.ymd(x.d); if (c.m !== m) { if (m >= 0) h += '</div>'; m = c.m; h += label(MONTHS[c.m] + (c.y !== y0 ? ' ' + c.y : '')) + '<div class="list boxed" data-future>'; } h += UI.comingRow2(x, now); });
     return h + '</div>';
   };
 
