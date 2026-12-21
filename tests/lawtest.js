@@ -10,11 +10,13 @@ const ageOf = (T, p) => (T.day - p.b) / YR;
 const live = (T) => T.live.map((id) => T.P[id]);
 const first = (arr, f, what) => { if (typeof f === 'string') { what = f; f = () => true; } const x = arr.find(f); if (!x) throw new Error('no ' + what + ' in the test town'); return x; };
 // Someone on record who lives away: in nobody's household and not among the living, so only the law under test sees them.
+// They came and went in the last ten days (arr and aw), so the ten-year counts, which are exact from S1.2-C (census-n),
+// never had them.
 function addPerson(T, o) {
   const base = first(T.P, (p) => p.aw && !p.d && p.sp < 0, 'person away');
   const p = JSON.parse(JSON.stringify(base)), id = T.P.length;
   Object.assign(p, { id: id, fn: 'Zed', ln: 'Lawtest' + id, bn: 'Lawtest' + id, pa: [-1, -1], sp: -1, ex: [], kids: [], hh: -1, job: null, r: {}, mem: [], kn: null,
-    dt: -1, dts: 0, g: null, preg: null, after: null, wid: null, wid0: null, reg: -1, d: 0, aw: T.day - 10, hc: null, eng: 0, sep: 0, fv: null, fe: null }, o || {});
+    dt: -1, dts: 0, g: null, preg: null, after: null, wid: null, wid0: null, reg: -1, d: 0, arr: T.day - 10, aw: T.day - 10, hc: null, eng: 0, sep: 0, fv: null, fe: null }, o || {});
   T.P.push(p); return p;
 }
 // A new event at the end of the record (today, unless d is given), shaped like the last one of its kind.

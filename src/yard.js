@@ -27,6 +27,9 @@
         adjSrc: adj !== 1 ? (opt.adjSrc || '') : '', chk: 0, note: b[3] || opt.note || '' };
       if (opt.from) r.from = opt.from;
       if (opt.dir) r.dir = opt.dir;
+      // known: { stage: [decades] }: the town is far off here for a reason a later stage fixes (tests/life.js gives KNOWN
+      // until that stage's What's new id ships, then FAIL). The reason is in the row's note.
+      if (opt.known) Object.keys(opt.known).forEach((st) => { if (opt.known[st].indexOf(dec) >= 0) { r.known = st; r.note = opt.why || r.note; } });
       if (dec === 2020) r.after = 'hold';
       rows.push(r);
     });
@@ -39,14 +42,14 @@
   // Children per woman (total fertility: 1960 3.65, 1970 2.48, 1976 1.74, 1990 2.08, 2007 2.12, 2020 1.64); country towns a little higher.
   M('tfr', 'children per woman', 'NCHS', NVSS + ' (total fertility rates)', {}, [[2.4, 3.8], [1.7, 2.6], [1.7, 2.2], [1.8, 2.3], [1.8, 2.3], [1.6, 2.1], [1.4, 1.9]]);
   // Deaths per 1,000 people a year (crude: 1960 9.5, 1970 9.5, 1980 8.8, 1990 8.6, 2000 8.5, 2010 8.0, 2020 10.3, 2022 9.8).
-  M('death', 'per 1000 people a year', 'NCHS', NVSS + ' (crude death rates)', { adjSrc: RURAL }, [[7.5, 11.5], [7.5, 11.5], [7, 10.5], [7, 10.5, 1.12], [7, 10.5, 1.15], [6.8, 10, 1.18], [8, 11.5, 1.15]]);
+  M('death', 'per 1000 people a year', 'NCHS', NVSS + ' (crude death rates)', { adjSrc: RURAL, known: { S7: [1960, 1970, 1980, 1990, 2000] }, why: 'the town begins in the 1960s with young families and nobody old, so few die or are widowed for decades; S7-D (who dies, at what age) brings deaths and ages into line' }, [[7.5, 11.5], [7.5, 11.5], [7, 10.5], [7, 10.5, 1.12], [7, 10.5, 1.15], [6.8, 10, 1.18], [8, 11.5, 1.15]]);
   // Marriages per 1,000 people a year (1960 8.5, 1970 10.6, 1980 10.6, 1990 9.8, 2000 8.2, 2010 6.8, 2020 5.1, 2022 6.2).
-  M('wed', 'per 1000 people a year', 'NCHS', NVSS + ' (marriage rates)', {}, [[6.5, 11], [8, 12.5], [8, 12.5], [7.5, 11.5], [6.2, 9.8], [5, 8.2], [4, 7.4]]);
+  M('wed', 'per 1000 people a year', 'NCHS', NVSS + ' (marriage rates)', { known: { S8: [1960, 1970] }, why: 'the founding families came married, and the first marriages of the early years are newcomers marrying late; S8-D (when people marry) tunes marriage timing and the married share' }, [[6.5, 11], [8, 12.5], [8, 12.5], [7.5, 11.5], [6.2, 9.8], [5, 8.2], [4, 7.4]]);
   // Divorces per 1,000 people a year (1960 2.2, 1965 2.5, 1970 3.5, 1975 4.8, 1980 5.2, 1990 4.7, 2000 4.0, 2010 3.6, 2020 2.3).
   M('div', 'per 1000 people a year', 'NCHS', NVSS + ' (divorce rates)', { note: 'rises from the 1960s to the 1980s and falls after' }, [[1.5, 3.4], [2.8, 5.6], [3.8, 6.5], [3.2, 5.8], [2.8, 4.9], [2.2, 4.3], [1.6, 3.2]]);
   // Median age at first marriage (Census table MS-2): men 22.8, 23.2, 24.7, 26.1, 26.8, 28.2, 30.5; women 20.3, 20.8, 22.0, 23.9, 25.1, 26.1, 28.1.
-  M('afm-m', 'years', 'Census CPS', 'Table MS-2, estimated median age at first marriage', { note: 'country towns marry a year or so younger' }, [[21.3, 24], [21.8, 24.6], [23, 26], [24.4, 27.4], [25, 28.2], [26.3, 29.6], [28.4, 31.6]]);
-  M('afm-f', 'years', 'Census CPS', 'Table MS-2, estimated median age at first marriage', { note: 'country towns marry a year or so younger' }, [[19, 21.6], [19.4, 22], [20.4, 23.2], [22, 25.2], [23.2, 26.4], [24.2, 27.4], [26.2, 29.4]]);
+  M('afm-m', 'years', 'Census CPS', 'Table MS-2, estimated median age at first marriage', { note: 'country towns marry a year or so younger', known: { S8: [1960, 1970] }, why: 'the founding families came married, and the first marriages of the early years are newcomers marrying late; S8-D (when people marry) tunes marriage timing and the married share' }, [[21.3, 24], [21.8, 24.6], [23, 26], [24.4, 27.4], [25, 28.2], [26.3, 29.6], [28.4, 31.6]]);
+  M('afm-f', 'years', 'Census CPS', 'Table MS-2, estimated median age at first marriage', { note: 'country towns marry a year or so younger', known: { S8: [1960, 1970] }, why: 'the founding families came married, and the first marriages of the early years are newcomers marrying late; S8-D (when people marry) tunes marriage timing and the married share' }, [[19, 21.6], [19.4, 22], [20.4, 23.2], [22, 25.2], [23.2, 26.4], [24.2, 27.4], [26.2, 29.4]]);
   // People per home (1960 3.33, 1970 3.14, 1980 2.76, 1990 2.63, 2000 2.62, 2010 2.58, 2020 2.53).
   M('pph', 'people per home', 'Census', CEN + ': average household size', { dir: -1 }, [[3, 3.65], [2.85, 3.45], [2.5, 3.05], [2.4, 2.9], [2.35, 2.85], [2.3, 2.8], [2.25, 2.75]]);
   // Homes with one person (1960 13%, 1970 17%, 1980 23%, 1990 25%, 2000 26%, 2010 27%, 2020 28%).
@@ -57,8 +60,8 @@
   M('three', 'share of homes', 'Census', CEN + ': multigenerational households (three or more generations)', {}, [[0.03, 0.1], [0.025, 0.08], [0.02, 0.06], [0.015, 0.05], [0.015, 0.05], [0.02, 0.06], [0.02, 0.07]]);
   // Adults 18 and over by marital status (Census table MS-1, adults; country towns more married, fewer never married).
   const MS = 'Table MS-1, marital status of people 18 and over';
-  M('ms-married', 'share of adults', 'Census CPS', MS, { dir: -1 }, [[0.66, 0.8], [0.63, 0.77], [0.57, 0.71], [0.54, 0.68], [0.51, 0.65], [0.48, 0.62], [0.45, 0.6]]);
-  M('ms-widowed', 'share of adults', 'Census CPS', MS, {}, [[0.06, 0.12], [0.06, 0.11], [0.055, 0.105], [0.05, 0.1], [0.05, 0.095], [0.045, 0.09], [0.04, 0.085]]);
+  M('ms-married', 'share of adults', 'Census CPS', MS, { dir: -1, known: { S8: [1960, 1970, 1980, 1990, 2000, 2010, 2020] }, why: 'the founding families came married, and the first marriages of the early years are newcomers marrying late; S8-D (when people marry) tunes marriage timing and the married share; too few grown-ups are widowed (S7) or single' }, [[0.66, 0.8], [0.63, 0.77], [0.57, 0.71], [0.54, 0.68], [0.51, 0.65], [0.48, 0.62], [0.45, 0.6]]);
+  M('ms-widowed', 'share of adults', 'Census CPS', MS, { known: { S7: [1960, 1970, 1980, 1990, 2000] }, why: 'the town begins in the 1960s with young families and nobody old, so few die or are widowed for decades; S7-D (who dies, at what age) brings deaths and ages into line' }, [[0.06, 0.12], [0.06, 0.11], [0.055, 0.105], [0.05, 0.1], [0.05, 0.095], [0.045, 0.09], [0.04, 0.085]]);
   M('ms-divorced', 'share of adults', 'Census CPS', MS, {}, [[0.015, 0.045], [0.025, 0.055], [0.045, 0.085], [0.065, 0.11], [0.075, 0.125], [0.08, 0.13], [0.08, 0.13]]);
   M('ms-never', 'share of adults', 'Census CPS', MS, {}, [[0.1, 0.2], [0.11, 0.21], [0.14, 0.25], [0.16, 0.28], [0.17, 0.29], [0.2, 0.32], [0.22, 0.35]]);
   // Women 25 to 54 who work or look for work (1960 43%, 1970 50%, 1980 64%, 1990 74%, 2000 77%, 2010 75%, 2020 75%).

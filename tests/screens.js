@@ -756,7 +756,7 @@ ST.GUIDE.forEach((c, i) => draw('guide ' + c[0], () => UI.guide(A), () => { V.ar
   T.P.filter((p) => p.d && p.dEv).forEach((p) => { const o = W.obitLead(p); if (!o || BAD.test(o) || W.sentences(o).length > 2 || o.indexOf(p.fn) !== 0) bad('obituary lead of ' + ST.full(p), o); });
   if (W.sentences('Frank Ritter Jr. died at 80. He was born here.').length !== 2) bad('a Jr. ends a sentence', W.sentences('Frank Ritter Jr. died at 80. He was born here.'));
   // Births merged into one item.
-  { const bs = T.E.filter((e) => e.k === 'birth' && P(e.w[0])).slice(-3), m = W.mergeBirths(bs.concat(recent.slice(-5)));
+  { const bs = T.E.filter((e) => e.k === 'birth' && P(e.w[0])).slice(-3), m = W.mergeBirths(bs.concat(recent.filter((e) => bs.indexOf(e) < 0 && e.k !== 'birth').slice(-5)));
     if (bs.length === 3 && (m.filter((x) => x.births).length !== 1 || m.length !== 6 || !/^Three babies in /.test(W.birthsHead(bs)))) bad('births are not merged', W.birthsHead(bs) + ' ' + m.length);
     if (bs.length === 3 && W.plainNames(W.birthsNames(bs)).split(/, | and /).length !== 3) bad('the merged births do not name each baby', W.plainNames(W.birthsNames(bs))); }
   // A week of news with two or more births shows them once, merged.
@@ -1180,10 +1180,12 @@ ST.GUIDE.forEach((c, i) => draw('guide ' + c[0], () => UI.guide(A), () => { V.ar
     // Settings has the switch.
     { const se = UI.settings(A); drawn++; if (se.indexOf('data-act="adultset"') < 0 || !/Grown-up content/.test(txt(se))) bad('Settings has no Grown-up content switch', ''); }
     // A heavy drinker at the bar, talking: with Grown-up content on, a strong word now and then; off, never.
-    const strongRe = new RegExp('\\b(' + ST.D.STRONG.map((x) => x[0]).join('|') + ')\\b', 'i'), bar = T.L.find((l) => l.k === 'bar');
+    const strongRe = new RegExp('\\b(' + ST.D.STRONG.map((x) => x[0]).join('|') + ')\\b', 'i'), bar0 = T.L.find((l) => l.k === 'bar'), bar = bar0 || T.L.find((l) => l.k === 'diner'), barK = bar && bar.k;
+    // (The test town's last bar can close for good, as seed 11's did in 2009, sold to the Dollar Barn: then the diner is
+    // made a bar for this check only, and put back after.)
     // (Not someone counting sober days: their talk is about that, whatever the town. Someone whose talk today is all about
     // a bigger thing in their life never gets to the bar's small talk, so the first few grown-ups are tried in turn.)
-    const cands = live.filter((p) => ST.age(p, T.day) >= 25 && HH(p) && !p.why.sober && !(p.goal && p.goal.k === 'sober')).slice(0, 12);
+    const cands = live.filter((p) => ST.age(p, T.day) >= 25 && HH(p) && !p.why.sober && !(p.goal && p.goal.k === 'sober')).slice(0, 40);
     let onAll = [], offHit = null, tried = 0;
     for (const d of cands) {
       // (Someone they already know: talk makes a tie between two who have none, which would change the town.)
@@ -1196,10 +1198,11 @@ ST.GUIDE.forEach((c, i) => draw('guide ' + c[0], () => UI.guide(A), () => { V.ar
       ST.snapshot = (n) => { const s = snap0(n), w = Object.assign({}, s.where); w[d.id] = { pl: bar.i, act: 'drinking' }; w[e2.id] = { pl: bar.i, act: 'drinking' }; return Object.assign({}, s, { where: w }); };
       const lines = (soft) => { W.softOn = soft; const out = []; for (let n = 0; n < 40; n++) for (let k = 0; k < 20; k++) ST.talk(d, e2, { day: T.day + k, hour: 20 }, n).lines.forEach((x) => out.push(x.t)); return out; };
       try {
+        if (!bar0) bar.k = 'bar';
         const on = lines(false), off = lines(true); onAll = onAll.concat(on.slice(0, 3));
         offHit = offHit || off.find((t) => strongRe.test(t));
         if (on.some((t) => strongRe.test(t))) { onAll = null; break; }
-      } finally { W.softOn = false; ST.snapshot = snap0; d.drink = dr0; T.wx = wx0; if (had) T.heard = JSON.parse(heard0); else delete T.heard; }
+      } finally { if (bar) bar.k = barK; W.softOn = false; ST.snapshot = snap0; d.drink = dr0; T.wx = wx0; if (had) T.heard = JSON.parse(heard0); else delete T.heard; }
     }
     if (!tried) bad('no bar or no two grown-ups in the test town', '');
     else if (onAll) bad('a heavy drinker at the bar never says a strong word with Grown-up content on', onAll.slice(0, 3).join(' / '));
@@ -1316,7 +1319,7 @@ ST.GUIDE.forEach((c, i) => draw('guide ' + c[0], () => UI.guide(A), () => { V.ar
       if (!T1.cen || !T1.cen.length) { bad(name + ' has no census rows', ''); return; }
       const past = txt(H1.draw(name + ' past years', () => H1.UI.paper(H1.A), () => { H1.V.pr = 'all'; }));
       T1.cen.forEach((r) => {
-        const head = r.f ? 'When the story starts, ' + r.y : 'The ' + r.y + ' count';
+        const head = 'The ' + r.y + ' count' + (r.f ? ' · When the story starts' : '');
         if (past.indexOf(head) < 0) bad(name + ': Past years has no card for ' + r.y, head);
         const pg = H1.draw(name + ' census ' + r.y, () => H1.UI.census(H1.A), () => { H1.V.arg = r.y; }), t = txt(pg);
         if (r.none) { if (t.indexOf('No count was kept') < 0) bad(name + ' ' + r.y + ' with no count does not say so', t); return; }

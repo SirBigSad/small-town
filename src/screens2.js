@@ -810,22 +810,24 @@
   // The age chart: one bar a band, men to the left and women to the right, the youngest at the bottom.
   UI.pyramid = (age, w, bh) => {
     w = w || 240; bh = bh || 5;
-    const mid = w / 2, max = Math.max(1, Math.max.apply(null, age)), H = 18 * bh, sc = (mid - 3) / max;
+    // Only the bands up to the oldest person are drawn (a young town's chart has no empty band over it), at least 8.
+    let top = 7; for (let i = 17; i > 7; i--) if (age[i] || age[18 + i]) { top = i; break; }
+    const nb = top + 1, mid = w / 2, max = Math.max(1, Math.max.apply(null, age)), H = nb * bh, sc = (mid - 3) / max;
     let r = '';
-    for (let i = 0; i < 18; i++) {
-      const y = (17 - i) * bh, m = age[i] * sc, f = age[18 + i] * sc;
+    for (let i = 0; i < nb; i++) {
+      const y = (top - i) * bh, m = age[i] * sc, f = age[18 + i] * sc;
       if (m > 0) r += '<rect x="' + (mid - 1 - m).toFixed(1) + '" y="' + y + '" width="' + m.toFixed(1) + '" height="' + (bh - 1) + '" rx="1" fill="var(--town)"/>';
       if (f > 0) r += '<rect x="' + (mid + 1).toFixed(1) + '" y="' + y + '" width="' + f.toFixed(1) + '" height="' + (bh - 1) + '" rx="1" fill="var(--love)"/>';
     }
     return '<svg class="pyr" viewBox="0 0 ' + w + ' ' + H + '" width="100%" height="' + H + '" preserveAspectRatio="none" role="img" aria-label="Ages: men on the left, women on the right, the youngest at the bottom">' + r + '</svg>'
-      + '<div class="pyr-key t-small faint"><span>Men</span><span>Women</span></div>';
+      + '<div class="pyr-key t-small faint"><span>Men</span><span class="pyr-mid">Ages 0 to ' + (top === 17 ? '85 and up' : BANDS[top].split('-')[1]) + ', youngest at the bottom</span><span>Women</span></div>';
   };
   const who = (n, one, many) => ST.num(n) + ' ' + (n === 1 ? one : many);
   const cnum = (n) => '<b class="num gold">' + ST.num(n) + '</b>';
   const censusCard = (A, y) => {
     const c = W().census(y); if (!c) return '';
     const r = c.row;
-    let h = '<div class="census"><div class="lbl"><span>' + esc(c.head) + '</span></div>';
+    let h = '<div class="census"><div class="lbl"><span>' + esc(c.head) + (c.sub ? ' · ' + esc(c.sub) : '') + '</span></div>';
     if (r.none) return h + '<p class="hint">' + esc(c.title) + '</p></div>';
     h += '<p class="cen-title">' + cnum(r.n) + ' people' + (r.hh != null ? ' in ' + cnum(r.hh) + ' homes' : '') + '</p>';
     if (r.age) h += UI.pyramid(r.age);
@@ -839,7 +841,7 @@
   UI.census = (A, y) => {
     if (y != null) return censusCard(A, y);
     const LOOK = ST.LOOK, yr = +A.V.arg, c = W().census(yr);
-    let h = LOOK.topbar({ back: true, eye: 'News · Past years', title: c ? c.head : 'The count' });
+    let h = LOOK.topbar({ back: true, eye: c && c.sub ? 'Past years · ' + c.sub : 'News · Past years', title: c ? c.head : 'The count' });
     if (!c) return h + '<div class="note">No count was kept that year.</div>';
     const r = c.row;
     if (r.none) return h + '<div class="note">' + esc(c.title) + '. The town was saved before it kept its counts, and the people of that year can no longer all be found.</div>';
@@ -856,7 +858,7 @@
       h += '</div>';
     }
     if (r.ms) h += shead('Grown-ups') + '<div class="card">' + kv('Married', ST.num(r.ms.married)) + kv('Widowed', ST.num(r.ms.widowed)) + kv('Divorced', ST.num(r.ms.divorced)) + kv('Never married', ST.num(r.ms.never)) + (r.church != null ? kv('At church on Sundays', ST.num(r.church)) : '') + (r.drink != null ? kv('Drinking too much', ST.num(r.drink)) : '') + (r.smoke >= 0 ? kv('Smoking', ST.num(r.smoke)) : '') + '</div>';
-    if (r.work) h += shead('Work') + '<div class="card">' + kv('At the mill', ST.num(r.work.mill)) + kv('In the shops on Main', ST.num(r.work.shops)) + kv('On the farms', ST.num(r.work.farm)) + kv('For the school and the town', ST.num(r.work.town)) + kv('Out of town', ST.num(r.work.commute)) + kv('Grown-ups with no job', ST.num(r.work.none)) + '</div>';
+    if (r.work) h += shead('Work') + '<div class="card">' + kv('At the mill', ST.num(r.work.mill)) + kv('In the shops on Main', ST.num(r.work.shops)) + kv('On the farms', ST.num(r.work.farm)) + kv('For the school and the town', ST.num(r.work.town)) + kv('Out of town', ST.num(r.work.commute)) + kv('Retired, at home or out of work', ST.num(r.work.none)) + '</div>';
     if (r.sav != null) h += shead('Money') + '<div class="card">' + kv('Savings of the middle home', ST.cash(r.sav / ST.WY(r.y).px, ST.dnum(r.y, 3, 1))) + '<p class="hint">In the dollars of ' + r.y + '.</p></div>';
     if (c.prev && !r.part) h += '<p class="hint">The count before was in ' + c.prev.y + ': ' + ST.num(c.prev.n) + ' people in ' + ST.num(c.prev.hh) + ' homes.</p>';
     return h;

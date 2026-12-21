@@ -1017,7 +1017,8 @@
   });
   // The census (S1.2-A, Y2): every count the town has made, in plain words, keyed by year. Display only, from T.cen,
   // kept in W.cache for the town day (never on T). Each: { row, prev (the town's previous count with the same numbers),
-  // title, head, alone (one home in four is someone living alone ...), work (the biggest kind of work), note (on a rebuilt count) }.
+  // title, head (the year's count), sub ("When the story starts" on the founding count), alone (one home in four is someone
+  // living alone ...), work (the biggest kind of work), note (on a rebuilt count) }.
   const CWORK = { mill: 'at the mill', shops: 'in the shops on Main', farm: 'on the farms', town: 'for the school and the town', commute: 'out of town' };
   const oneIn = (part, all) => { if (!part) return 'no home'; const k = Math.max(1, Math.round(all / part)); return k === 1 ? 'nearly every home' : 'one home in ' + wordsN(k).toLowerCase(); };
   W.censusRows = () => W.cache('census', () => {
@@ -1025,15 +1026,16 @@
     let prev = null;
     rows.forEach((r) => {
       const c = { row: r, prev: prev, y: r.y };
-      c.head = r.f ? 'When the story starts, ' + r.y : 'The ' + r.y + ' count';
+      // The year leads, so the counts tell apart even on a small phone; the founding count says so beside it.
+      c.head = 'The ' + r.y + ' count'; c.sub = r.f ? 'When the story starts' : '';
       if (r.none) c.title = 'No count was kept that year';
       else c.title = ST.num(r.n) + ' people' + (r.hh != null ? ' in ' + ST.num(r.hh) + ' homes' : '');
       if (r.kinds && r.hh) {
         const a = oneIn(r.kinds.alone, r.hh);
         c.alone = a.charAt(0).toUpperCase() + a.slice(1) + (r.kinds.alone ? ' is someone living alone.' : ' has someone living alone.');
-        if (prev && prev.kinds && prev.hh) c.alone += ' In ' + prev.y + ' it was ' + oneIn(prev.kinds.alone, prev.hh) + '.';
+        if (prev && prev.kinds && prev.hh) { const b = oneIn(prev.kinds.alone, prev.hh); c.alone = b === a ? c.alone.slice(0, -1) + ', the same as in ' + prev.y + '.' : c.alone + ' In ' + prev.y + ' it was ' + b + '.'; }
       }
-      if (r.work) { let k = null; Object.keys(CWORK).forEach((x) => { if (r.work[x] > 0 && (!k || r.work[x] > r.work[k])) k = x; }); if (k) c.work = 'Most who work, work ' + CWORK[k] + ' (' + ST.num(r.work[k]) + ').'; }
+      if (r.work) { let k = null; Object.keys(CWORK).forEach((x) => { if (r.work[x] > 0 && (!k || r.work[x] > r.work[k])) k = x; }); if (k) c.work = 'More work ' + CWORK[k] + ' than anywhere else (' + ST.num(r.work[k]) + ').'; }
       if (r.part) c.note = 'Only people and their ages are known for this count.';
       out[r.y] = c;
       if (r.kinds) prev = r;

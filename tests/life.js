@@ -11,7 +11,8 @@
 //   --all         print every row, not only the ones outside their band
 // Verdicts (PLAN 1.8, Y round): OK inside the band; SOFT outside it but within chance (p = 0.01: Poisson for counts,
 // binomial for shares, a sign test for medians), or by less than a quarter of the band's width, or the figure is unchecked
-// (chk: 0 in yard.js), or the group is small; FAIL otherwise; SKIP while the row's stage (from) is above ST.SIM; KNOWN when
+// (chk: 0 in yard.js) and outside by less than the band's whole width, or the group is small; FAIL otherwise (a wrong
+// direction always fails); SKIP while the row's stage (from) is above ST.SIM; KNOWN when
 // a later stage is meant to fix it (known: 'S7'), until that stage's What's new id is in src/news.js. Exit 1 on any FAIL.
 // Everything is pooled over the towns. Births, deaths, weddings and divorces come from the town's own yearly numbers
 // (T.stats, kept for every year); moves from everyone's dates (arr, aw); homes and marriages from the census (T.cen); the
@@ -286,8 +287,9 @@ function judgeRow(row, A, opts) {
     const slope = pts.reduce((s, p) => s + (p[0] - mx) * (p[1] - my), 0) / pts.reduce((s, p) => s + (p[0] - mx) * (p[0] - mx), 0);
     out.v = slope;
     if (Math.sign(slope) === row.sign) return Object.assign(out, { verdict: 'OK' });
-    const why = []; if (!row.chk) why.push('unchecked figure');
-    return Object.assign(out, why.length ? { verdict: 'SOFT', why: why.join(', '), far: 1 } : { verdict: row.known && !shipped(row.known) ? 'KNOWN' : 'FAIL' });
+    // Which way a number went over the decades is not in doubt even where a decade's figure is unchecked: a wrong direction
+    // fails (S1.2 review: with every row unchecked the check could never fail).
+    return Object.assign(out, { verdict: row.known && !shipped(row.known) ? 'KNOWN' : 'FAIL' });
   }
   const a = A[row.m] && A[row.m][row.dec];
   if (!a || isNaN(a.v)) return Object.assign(out, { verdict: 'SKIP', why: 'no numbers for the ' + DECW(row.dec) });
@@ -305,7 +307,9 @@ function judgeRow(row, A, opts) {
   if (p > P01) why.push('could be chance (p ' + (Math.round(p * 1000) / 1000) + ')');
   if (dist < width / 4) why.push('close to the band');
   if (size < (row.minN || 0)) why.push('a small group');
-  if (!row.chk) why.push('unchecked figure');
+  // A figure written from memory may be a little off, not a whole band: an unchecked row fails once the town is outside it
+  // by more than the band's own width (beyond chance, with enough people). Checked rows fail from a quarter of the width.
+  if (!row.chk && !(p <= P01 && dist >= width && size >= (row.minN || 0))) why.push('unchecked figure');
   if (M.soft) why.push('no clean source');
   if (why.length) return Object.assign(out, { verdict: 'SOFT', why: why.join(', '), far: p <= P01 && dist >= width / 4 && size >= (row.minN || 0) ? 1 : 0 });
   return Object.assign(out, { verdict: row.known && !shipped(row.known) ? 'KNOWN' : 'FAIL' });
@@ -410,7 +414,8 @@ function self() {
   want('divorce inside the band', judgeRow(row(), A(130000, 130 * 5), { sim: 6 }).verdict, 'OK');
   want('divorce 10% under, tiny group', judgeRow(row(), A(800, 3), { sim: 6 }).verdict, 'SOFT');
   want('a row from SIM 99', judgeRow(row({ from: 99 }), A(130000, 10), { sim: 6 }).verdict, 'SKIP');
-  want('an unchecked figure never fails', judgeRow(row({ chk: 0 }), A(130000, Math.round(130 * 1.9)), { sim: 6 }).verdict, 'SOFT');
+  want('an unchecked figure a little outside is soft', judgeRow(row({ chk: 0 }), A(130000, Math.round(130 * 1.9)), { sim: 6 }).verdict, 'SOFT');
+  want('an unchecked figure a whole band outside fails', judgeRow(row({ chk: 0 }), A(130000, Math.round(130 * 0.6)), { sim: 6 }).verdict, 'FAIL');
   want('a known fault waits for its stage', judgeRow(row({ known: 'S7' }), A(130000, Math.round(130 * 1.9)), { sim: 6 }).verdict, shipped('S7') ? 'FAIL' : 'KNOWN');
   // Direction: divorce falling through the 1970s fails the rise row.
   const dir = { id: 'div-rise', m: 'div', how: 'direction', decs: [1960, 1980], sign: 1, chk: 1, from: 6 };

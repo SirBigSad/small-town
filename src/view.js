@@ -141,7 +141,15 @@
     movedin: (e, F) => F.p(e.w[0]) + ' moved in with ' + F.p(e.w[1]) + '.' + (e.x && e.x.home ? ' The family moved into the old house.' : e.x && e.x.sold ? ' The old house was sold.' : ''),
     inherit: (e, F, T) => F.p(e.w[0]) + ' moved into the family home on ' + T.L[e.p].st + '.',
     orphans: (e, F) => F.p(e.w[e.w.length - 1]) + ' took in ' + list(e.w.slice(0, -1).map(F.f)) + '.',
-    left: (e, F) => (e.x.fam && e.x.n > 1 ? 'The ' + (P(e.w[0]) ? LN(e.w[0]) : '') + ' family left town ' + (whyLeft[e.x.why] || '') + (e.x.yrs >= 3 ? ' after ' + e.x.yrs + ' years' : '') + '.' : F.p(e.w[0]) + ' left town ' + (whyLeft[e.x.why] || e.x.why) + '.'),
+    left: (e, F, T) => {
+      // A fresh start names what it was a fresh start from: the divorce, a death, the money (its cause on record).
+      if (e.x.why === 'a fresh start') {
+        const c = e.c && T.ei[e.c[0]], from = !c ? '' : c.k === 'divorce' ? ' after the divorce' : c.k === 'death' ? ' after ' + F.p(c.w[0]) + '\'s death' : c.k === 'broke' ? ' after the money ran out' : c.k === 'tight' ? ' when money got tight' : '';
+        const who = e.x.fam && e.x.n > 1 ? 'The ' + (P(e.w[0]) ? LN(e.w[0]) : '') + ' family' : F.p(e.w[0]);
+        return who + ' left town for a fresh start' + from + '.' + (e.x.yrs >= 3 ? ' ' + (e.x.fam && e.x.n > 1 ? 'They' : (P(e.w[0]) && P(e.w[0]).sex === 'f' ? 'She' : 'He')) + ' had lived here ' + e.x.yrs + ' years.' : '');
+      }
+      return e.x.fam && e.x.n > 1 ? 'The ' + (P(e.w[0]) ? LN(e.w[0]) : '') + ' family left town ' + (whyLeft[e.x.why] || '') + (e.x.yrs >= 3 ? ' after ' + e.x.yrs + ' years' : '') + '.' : F.p(e.w[0]) + ' left town ' + (whyLeft[e.x.why] || e.x.why) + '.';
+    },
     college: (e, F) => F.p(e.w[0]) + ' left for college.',
     enlisted: (e, F) => F.p(e.w[0]) + ' enlisted and shipped out.',
     returned: (e, F) => list(e.w.map((id) => F.p(id))) + ' came home' + [({ 'after college': 'from college', 'after the service': 'from the service', 'after the funeral': 'to stay after the funeral', 'to look after family': 'to look after family', home: '' }[e.x.why] || ''), e.x.yrs >= 3 ? 'after ' + e.x.yrs + ' years away' : ''].filter((x) => x).map((x) => ' ' + x).join('') + '.',

@@ -110,8 +110,10 @@
       // Year curves for the tuning desk (S1.2-C, ST.TUNE in sim1.js): multipliers on a chance, so the town's divorces rise
       // from the 1960s to the 1980s and fall after, weddings and births fall, and families move less as the years go by.
       // Set by tests/tune.js against the real numbers in src/yard.js (tests/life.js); 1 is the chance as written.
-      divx: [[1966, .3], [1970, .45], [1978, 1.2], [1985, 2.6], [1995, 2.4], [2005, 2], [2015, 1.5], [2025, 1.25]],
-      wedx: [[1966, 3.5], [1972, 2.4], [1980, 1.6], [1990, 1.3], [2000, 1.05], [2010, .75], [2020, .55], [2026, .5]],
+      divx: [[1966, .05], [1970, .1], [1975, .2], [1980, 1.4], [1985, 4.5], [1995, 4.5], [2005, 3], [2015, 1.2], [2025, .35]],
+      wedx: [[1966, 3.5], [1972, 2.4], [1980, 1.6], [1990, 1.2], [2000, .9], [2010, .5], [2020, .22], [2026, .18], [2035, .15]],
+      // The age from which marrying is usual (S1.2-C): younger pairs get engaged far less often (ST.TUNE.wedyoung).
+      wedage: [[1966, 20], [1975, 21], [1985, 23.5], [1995, 25], [2005, 26], [2015, 27.5], [2025, 28.5]],
       birthx: [[1966, .55], [1972, .7], [1980, 1.05], [1990, .9], [2000, .88], [2010, .95], [2020, .85]],
       leavex: [[1966, 1.6], [1980, 1.5], [2000, 1.25], [2020, 1.15]],
       'shame.divorce': [[1966, 2], [2020, .6]], 'shame.pregnant': [[1966, 2.5], [2020, .5]], 'shame.gay': [[1966, 3], [2015, .6]], 'shame.drink': [[1966, 1]], 'shame.jail': [[1966, 1]]

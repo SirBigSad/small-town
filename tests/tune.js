@@ -1,13 +1,13 @@
-// The tuning desk's sweep (S1.2-C, Y15). For each value of one tuning key it founds 12 towns (seeds 1-12) with their
+// The tuning desk's sweep (S1.2-C, Y15). For each value of one tuning key it founds 12 towns (seeds 1-12, or --seeds) with their
 // past, plays each 10 years, and holds the results up to the real numbers (src/yard.js) the way tests/life.js does. It
 // shows how each measure the key moves (ST.TUNE[key].moves, or a year curve's own list below) goes from value to value,
 // names every other measure that moved more than 15% as "also moves", and suggests the value whose results land inside
-// the most bands, once it has held on seeds 13-24 too (tuning must not chase noise). It changes nothing in src/: the
+// the most bands, once it has held on the next 12 seeds too (tuning must not chase noise). It changes nothing in src/: the
 // value is set only in its own town processes (life.js --tune), and the builder copies the suggestion into sim1.js or
 // data.js by hand.
 //   node tests/tune.js <key> <v1,v2,...>   a key of ST.TUNE (div 0.02,0.03,0.04) or a year curve's factor (divx 0.8,1,1.2)
 //   node tests/tune.js <curve>@<year> <v1,...>   one anchor row of a year curve (divx@1985 2,2.5,3)
-//   --years n (10)   --seeds 1-12 by default; --jobs n
+//   --years n (10)   --seeds a-b (1-12 by default; the confirming seeds are the same number of seeds after them)   --jobs n
 //   node tests/tune.js --self   made-up results: the suggestion follows the value that lands in the band (check.js)
 const path = require('path');
 global.ST = global.ST || {};
@@ -50,7 +50,10 @@ function words(key, res, moves) {
       const r = first[id]; lines.push('  ' + (LIFE.MEAS[m] || { name: m }).name + ', ' + decW(r) + ': ' + res.map((x) => { const y = rowsOf(x.J)[id]; return y ? num(y.v) : '-'; }).join(', ') + ' (real ' + num(r.lo) + ' to ' + num(r.hi) + ')');
     });
   });
-  const also = {}; Object.keys(first).forEach((id) => { const a = first[id], b = last[id]; if (!b || moves.indexOf(a.m) >= 0 || !a.v) return; if (Math.abs(b.v / a.v - 1) > 0.15) also[a.m] = 1; });
+  // Also moves: more than 15%, and more than the towns' own luck would give (two standard errors of the difference), so a
+  // short sweep on a few towns does not name every measure.
+  const se = (r) => { if (r.how === 'share' && r.n > 0) return Math.sqrt(Math.max(1e-9, r.v * (1 - r.v)) / r.n); if (r.k > 0) return Math.abs(r.v) / Math.sqrt(r.k); return Infinity; };
+  const also = {}; Object.keys(first).forEach((id) => { const a = first[id], b = last[id]; if (!b || moves.indexOf(a.m) >= 0 || !a.v) return; if (Math.abs(b.v / a.v - 1) > 0.15 && Math.abs(b.v - a.v) > 2 * Math.sqrt(se(a) * se(a) + se(b) * se(b))) also[a.m] = 1; });
   return { lines: lines, also: Object.keys(also).map((m) => (LIFE.MEAS[m] || { name: m }).name) };
 }
 
@@ -74,21 +77,22 @@ if (require.main === module) {
   const moves = key && movesOf(key);
   if (!moves || !vals.length) { console.log('Usage: node tests/tune.js <key> <v1,v2,...>   (keys: ' + Object.keys(ST.TUNE).concat(Object.keys(CURVES)).join(', ') + ')'); process.exit(1); }
   const years = +arg('--years', 10), jobs = Math.max(1, +arg('--jobs', Math.min(8, require('os').cpus().length)));
-  const A = Array.from({ length: 12 }, (_, i) => i + 1), B = Array.from({ length: 12 }, (_, i) => i + 13);
+  const sr = /^(\d+)-(\d+)$/.exec(arg('--seeds', '1-12')); if (!sr || +sr[2] < +sr[1]) { console.log('--seeds wants a range like 1-12'); process.exit(1); }
+  const s0 = +sr[1], ns = +sr[2] - s0 + 1, A = Array.from({ length: ns }, (_, i) => i + s0), B = Array.from({ length: ns }, (_, i) => i + s0 + ns);
   const cur = ST.TUNE[key] ? ST.TUNE[key].v : 1; // a curve's factor 1 is the curve as written
   const t0 = Date.now();
   (async () => {
     const res = await sweep(key, vals, A, years, jobs);
     res.forEach((x) => { x.s = score(x.J, moves); });
     const w = words(key, res, moves), best = suggest(res);
-    console.log((NAMES[key.split('@')[0]] || key) + ' (' + key + '), ' + vals.length + ' steps (' + vals.join(', ') + '), seeds 1-12:');
+    console.log((NAMES[key.split('@')[0]] || key) + ' (' + key + '), ' + vals.length + ' steps (' + vals.join(', ') + '), seeds ' + A[0] + '-' + A[A.length - 1] + ':');
     w.lines.forEach((l) => console.log(l));
     res.forEach((x) => console.log('  ' + x.v + ': ' + x.s.inside + ' of ' + x.s.n + ' inside their band'));
-    // Confirmed on seeds 13-24 against the value in the code now.
+    // Confirmed on the next seeds (13-24 by default) against the value in the code now.
     const conf = await sweep(key, best.v === cur ? [cur] : [best.v, cur], B, years, jobs);
     conf.forEach((x) => { x.s = score(x.J, moves); });
     const held = conf.length === 1 || !better(conf[1].s, conf[0].s);
-    console.log(held ? 'Suggest ' + best.v + (best.v === cur ? ' (the value it has now)' : '') + ': it held on seeds 13-24 (' + conf[0].s.inside + ' of ' + conf[0].s.n + ' inside' + (conf[1] ? ', against ' + conf[1].s.inside + ' with ' + cur : '') + ').' : 'No change suggested: ' + best.v + ' did not hold on seeds 13-24 (' + conf[0].s.inside + ' inside against ' + conf[1].s.inside + ' with ' + cur + ').');
+    console.log(held ? 'Suggest ' + best.v + (best.v === cur ? ' (the value it has now)' : '') + ': it held on seeds 13-24 (' + conf[0].s.inside + ' of ' + conf[0].s.n + ' inside' + (conf[1] ? ', against ' + conf[1].s.inside + ' with ' + cur : '') + ').' : 'No change suggested: ' + best.v + ' did not hold on seeds ' + B[0] + '-' + B[B.length - 1] + ' (' + conf[0].s.inside + ' inside against ' + conf[1].s.inside + ' with ' + cur + ').');
     console.log('Also moves: ' + (w.also.length ? w.also.join(', ') : 'nothing else by more than 15%') + '. (' + Math.round((Date.now() - t0) / 1000) + ' s)');
   })().catch((e) => { console.log('FAIL tune.js: ' + (e && e.stack || e)); process.exit(1); });
 }

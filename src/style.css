@@ -659,7 +659,8 @@ body:has(#tabbar.gone) #toasts { bottom: calc(var(--safe-b) + 96px); }
 .census .cen-title { font: 600 20px/26px var(--f-display); color: var(--ink); margin: 0; }
 .census .cen-line { font: 400 15px/22px var(--f-ui); color: var(--ink-2); margin: 0; }
 .pyr { display: block; max-width: 320px; margin: 0 auto; }
-.pyr-key { display: flex; justify-content: space-between; max-width: 320px; width: 100%; margin: 2px auto 0; }
+.pyr-key { display: flex; justify-content: space-between; max-width: 320px; width: 100%; margin: 2px auto 0; flex-wrap: wrap; }
+.pyr-key .pyr-mid { order: 3; flex-basis: 100%; text-align: center; }
 .decade .dec-years .chip { min-height: 32px; padding: 4px 12px; font-size: 14px; }
 
 /* ---------- Map ---------- */

@@ -197,11 +197,11 @@
   function econ() {
     const T = ST.T, C = ST.C, E = T.econ;
     if (E.rec) { if (C.day >= E.until) { ev('recovery', [], { m: 3, c: [E.rec] }); E.rec = 0; } }
-    // Hard times follow the country's years (R67): in a year like 1980 about one month in 32, in a good year one in 320,
-    // in an ordinary one one in 400. About as many as before (five in sixty years), and four in five start in or next to
+    // Hard times follow the country's years (R67): in a year like 1980 about one month in 32, in a good year one in 640,
+    // in an ordinary one one in 800 (halved in S1.2's review, so even a town with few recessions has them in hard years). About as many as before (five in sixty years), and four in five start in or next to
     // a bad year for the country. (The plan's 3x and 0.5x on the old one in 115 gave a third more of them, with only
     // three in five near a bad year; tuned for PLAN 1.9's two thirds and the savings range.)
-    else if (ch((1 / 160) * (ST.WY(C.y).econ < 0 ? 1 - 4 * ST.WY(C.y).econ : ST.WY(C.y).econ > 0 ? 1 - ST.WY(C.y).econ : 0.4)) && C.y > T.founded + 4) { E.rec = ev('recession', [], { m: 4 }); E.until = C.day + 380 + ri(560); E.depth = 0.7 + rnd() * 0.14; }
+    else if (ch((1 / 160) * (ST.WY(C.y).econ < 0 ? 1 - 4 * ST.WY(C.y).econ : ST.WY(C.y).econ > 0 ? 0.5 * (1 - ST.WY(C.y).econ) : 0.2)) && C.y > T.founded + 4) { E.rec = ev('recession', [], { m: 4 }); E.until = C.day + 380 + ri(560); E.depth = 0.7 + rnd() * 0.14; }
     E.x = clamp(E.x + ((E.rec ? E.depth : 1.02) - E.x) * 0.16 + (rnd() - 0.5) * 0.03, 0.6, 1.15);
   }
   // What is hurting a business right now. The resolution against the bypass is not the bypass, a permit is not a store,
@@ -948,6 +948,7 @@
     const C = ST.C = Object.assign({ day: T.day }, ST.ymd(T.day));
     if (!T.yr) T.yr = { b: 0, d: 0, mar: 0, div: 0, inn: 0 };
     if (!T.todo) T.todo = [];
+    ST.cenCount(C); // the census, on April 1 of a year ending in 0, before anything else happens that day
     if (!T.hang) T.hang = [];
     C.students = [];
     for (let i = 0; i < T.live.length; i++) { const p = T.P[T.live[i]]; if (p.st === 'student') C.students.push(p.id); }

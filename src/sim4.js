@@ -253,7 +253,7 @@
     const out = 430 + 245 * h.m.length + housing + drinkers * 160 + (T.flags.levy ? 30 : 0) - keeper * 150;
     // Most of what is left after the bills gets spent too, at the shops, on the kids, on a night out; careful families,
     // and homes where someone keeps house and the books, put more by, and money in the bank gets spent a little at a time.
-    const head = h.m.map((id) => T.P[id]).find((p) => age(p) >= 18) || T.P[h.m[0]], keep = head ? clamp(0.22 + (head.t[TR.trad] - 50) / 400 + (head.t[TR.amb] - 50) / 500 + keeper * 0.1, 0.02, 0.4) : 0.22;
+    const head = h.m.map((id) => T.P[id]).find((p) => age(p) >= 18) || T.P[h.m[0]], keep = head ? clamp(ST.TUNE.keep.v + (head.t[TR.trad] - 50) / 400 + (head.t[TR.amb] - 50) / 500 + keeper * 0.1, 0.02, 0.4) : ST.TUNE.keep.v;
     const spend = Math.max(0, inc - out) * (1 - keep) + Math.max(0, h.sav - 3000) * 0.01;
     return { inc: inc, out: out, spend: spend, drinkers: drinkers, cut: cut, j2: j2 };
   };
@@ -421,8 +421,11 @@
   // Rolls no dice, so towns go on exactly as before.
   X.cold = (p, s, h, both) => {
     const e = p.why.cold != null ? ST.T.ei[p.why.cold] : null, ours = e && e.w.indexOf(s.id) >= 0 && e.w.indexOf(p.id) >= 0;
-    if (both < -6 && !ours) { p.why.cold = s.why.cold = cooled(p, s, h); return p.why.cold; }
-    if (both > 24 && ours) { delete p.why.cold; if (s.why.cold === e.i) delete s.why.cold; return -1; }
+    // A marriage goes cool well before it goes bitter (S1.2-C: the town's marriages hardly ever cooled, so divorce came only
+    // from affairs and the founding couples). The line is the tuning desk's coldat; it warms again 30 above it.
+    const at = ST.TUNE.coldat.v;
+    if (both < at && !ours) { p.why.cold = s.why.cold = cooled(p, s, h); return p.why.cold; }
+    if (both > at + 30 && ours) { delete p.why.cold; if (s.why.cold === e.i) delete s.why.cold; return -1; }
     return ours ? e.i : -1;
   };
   function cooled(p, s, h) {

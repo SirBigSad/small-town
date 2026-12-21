@@ -381,7 +381,9 @@
       if (r.part || r.none) return;
       const day = ST.dnum(r.y, 3, 1); // the founding count too: a town is founded on April 1 of its first year
       let sure = 0, maybe = 0;
-      T.P.forEach((p) => { if (ST.unsure(p)) { if (p.b <= day) maybe++; } else if (ST.livedOn(T, day, p)) sure++; });
+      // A count that kept who was away that day and came back later (o, from S1.2's review) is checked exactly.
+      if (Array.isArray(r.o)) T.P.forEach((p) => { if (ST.livedOn(T, day, p, r.f) && r.o.indexOf(p.id) < 0) sure++; });
+      else T.P.forEach((p) => { if (ST.unsure(p)) { if (p.b <= day) maybe++; } else if (ST.livedOn(T, day, p, r.f)) sure++; });
       if (r.n < sure || r.n > sure + maybe) out.push({ who: [], what: 'the ' + r.y + ' count says ' + r.n + ' people, but ' + sure + (maybe ? ' to ' + (sure + maybe) : '') + ' lived here then' });
       const a = (r.age || []).reduce((x, v) => x + v, 0); if (a !== r.n) out.push({ who: [], what: 'the ' + r.y + ' count\u2019s ages add up to ' + a + ', not ' + r.n });
       if (r.kinds) { const k = r.kinds.couple + r.kinds.alone + r.kinds.single + r.kinds.three + r.kinds.other; if (k !== r.hh) out.push({ who: [], what: 'the ' + r.y + ' count has ' + r.hh + ' homes but ' + k + ' kinds of home' }); }

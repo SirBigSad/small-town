@@ -894,23 +894,33 @@
     savs.sort((a, b) => a - b);
     const mid = savs.length ? (savs.length % 2 ? savs[(savs.length - 1) / 2] : (savs[savs.length / 2 - 1] + savs[savs.length / 2]) / 2) : 0;
     const sav = Math.round(mid * ST.WY(y).px / 100) * 100; // a count of money, not money: it moves nothing
-    const row = { y: y, f: 1, n: L.length, hh: savs.length, age: age, kinds: kinds, ms: ms, born: born, work: work, sav: sav, church: church, drink: drink, smoke: -1 };
+    const row = { y: y, f: 1, o: [], n: L.length, hh: savs.length, age: age, kinds: kinds, ms: ms, born: born, work: work, sav: sav, church: church, drink: drink, smoke: -1 };
     if (!f) delete row.f;
     return row;
   };
   // April 1 of a year ending in 0 (one date test on every other day, in the past too). A town founded on such a day has
-  // its founding count already, and the day's count is not made twice.
-  ST.hook('day', (C) => {
+  // its founding count already, and the day's count is not made twice. Called by ST.stepDay as the day begins, before
+  // anything happens that day (S1.2 review: a death or a baby earlier the same day made the count hard to check).
+  ST.cenCount = (C) => {
     if (C.d !== 1 || C.m !== 3 || C.y % 10 !== 0) return;
     const T = ST.T, cen = T.cen || (T.cen = []), last = cen[cen.length - 1];
     if (last && last.y === C.y) return;
     cen.push(X.census(T, C.y));
-  });
+  };
   // Who lived here on a day, from the dates every person keeps (born, arrived, died, moved away): the T.v 6 step's
   // rebuilt counts, and the check that a full count matches (laws.js census-n, tests/real.js). A person who left and came
   // back, or who was in jail, keeps only the latest dates, so the count can only be close for them (they are listed apart).
-  ST.livedOn = (T, day, p) => p.b <= day && (p.arr || p.b) <= day && !(p.d && p.d <= day) && !(p.aw && p.aw <= day);
+  // The count is made as the day begins, before anything that day: a baby born, a newcomer arriving, a death or a
+  // leaving on April 1 itself goes into the next count. The founding count (f) is made once the founders have arrived.
+  ST.livedOn = (T, day, p, f) => p.b < day && (f ? (p.arr || p.b) <= day : (p.arr || p.b) < day) && !(p.d && p.d < day) && !(p.aw && p.aw < day);
   ST.unsure = (p) => !!(p.back || p.jail);
+  // An absence ends (back home, out of jail): a full count made while they were away keeps their id in its list o, so
+  // the count can be checked exactly later (laws.js census-n), though the person keeps only their latest dates. Only
+  // counts; no dice. Called just before p.aw is cleared.
+  ST.cenAway = (p) => {
+    const T = ST.T, from = p.aw; if (!from || !T.cen) return;
+    for (let i = 0; i < T.cen.length; i++) { const r = T.cen[i]; if (!r.o) continue; const d = ST.dnum(r.y, 3, 1); if (d > from && d <= ST.C.day && r.o.indexOf(p.id) < 0) r.o.push(p.id); }
+  };
 
   // ---------- a town's fingerprint (S0.5-B, Y81 and Y82) ----------
   // NEVER CALLED BY THE SIMULATION. Pure: no dice, no clock. The phone's tools (tools.js), the twin check (first.js,
