@@ -464,9 +464,12 @@ const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) fails++
   const firstDay = await ev(() => JSON.parse(Native.files.first).day);
   await ev(() => { for (let i = 0; i < 30; i++) ST.stepDay(); ST.APP.lapse.cur = { i: 5, d: ST.T.day, m: 4, text: 'Old news' }; ST.APP.lapse.past = [ST.APP.lapse.cur]; });
   const keptF = await ev(() => { const n = JSON.parse(Native.files.first).P.length, f = ST.T.live.filter((id) => id < n).slice(0, 3); ST.T.follow = f.concat(ST.T.live.filter((id) => id >= n).slice(0, 1)); ST.T.notes = {}; ST.T.notes[f[0]] = { t: 'kept', d: ST.T.day }; return f; });
+  // Roger's recent lines (S1.3-B, Y78) are kept by town day: Rewind forgets them.
+  await ev(() => { ST.APP.S.said.push('zzzz:' + ST.T.day.toString(36)); });
   await act('reset2', 'rewind');
   await pg.waitForFunction(() => ST.APP.V.screen === 'town' && !ST.APP.V.busy, null, { timeout: 180000 });
   ok(await ev((d) => ST.T.day === d, firstDay), 'Rewind goes back to the first day');
+  ok(await ev(() => Array.isArray(ST.APP.S.said) && !ST.APP.S.said.some((x) => /^zzzz:/.test(x)) && ST.APP.S.saidK === ST.APP.firstKey() && ST.APP.S.said.length <= ST.W.SAIDMAX), 'and Roger’s recent lines start again');
   ok(await ev((f) => JSON.stringify(ST.T.follow) === JSON.stringify(f) && ST.T.notes[f[0]].t === 'kept', keptF), 'and keeps the people you follow and your notes, for people who were there');
   ok(await ev(() => !ST.APP.lapse.cur && !ST.APP.lapse.past.length && !ST.APP.lapse.q.length), 'and the time-lapse forgets the old town’s headlines');
   const same = await ev(() => { const a = JSON.parse(ST.pack()), b = JSON.parse(Native.files.first); delete a.app; delete a.min; delete b.min; delete a.heard; delete a.follow; delete b.follow; delete a.notes; return JSON.stringify(a) === JSON.stringify(b); });
@@ -585,9 +588,11 @@ const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) fails++
   { const keyA = await ev(() => ST.APP.firstKey());
     await act('meet', 'all'); await act('deckjump', 3); await act('deck', 'next'); await act('deck', 'done'); await act('closesheet'); const prA = await ev(() => JSON.stringify(ST.APP.S.decks[ST.APP.firstKey()]));
     const other = await ev(() => { const o = JSON.parse(ST.pack()); o.seed = o.seed + 1; o.name = 'Other Creek'; return JSON.stringify(o); });
+    await ev(() => { ST.APP.S.said.push('yyyy:' + ST.T.day.toString(36)); });
     await ev((j) => ST.APP.fileInText(j), other); await act('fileopen2'); await wait(300);
     const keyB = await ev(() => ST.APP.firstKey());
     ok(keyB !== keyA && await ev(() => ST.T.name === 'Other Creek'), 'a second town is open, with its own key');
+    ok(await ev(() => !ST.APP.S.said.some((x) => /^yyyy:/.test(x)) && ST.APP.S.saidK === ST.APP.firstKey()), 'another town: Roger’s recent lines from the last one are forgotten');
     await act('meet', 'all'); await act('deck', 'next'); await act('deck', 'next'); await act('deck', 'done'); await act('closesheet'); const prB = await ev(() => JSON.stringify(ST.APP.S.decks[ST.APP.firstKey()]));
     const idA = await ev((k) => (ST.APP.kept().towns.find((e) => e.k === k) || {}).id, keyA);
     await act('towngo2', idA); await wait(300);
@@ -639,6 +644,9 @@ const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) fails++
     await p5.addInitScript({ content: PHONE + ';Native.files = ' + JSON.stringify(o.files) + '; Native.keep = ' + JSON.stringify(o.keep) + '; localStorage.setItem("smalltown.settings", ' + JSON.stringify(o.s) + ');' });
     await p5.goto('http://127.0.0.1:' + PORT + '/index.html'); await p5.waitForFunction(() => window.ST && ST.T && ST.APP.V.screen === 'town' && !ST.APP.V.busy, null, { timeout: 60000 });
     ok(await p5.evaluate(() => !ST.APP.kept().towns.some((e) => e.k === ST.T.seed + ':' + ST.T.start && e.day === ST.T.day) && !ST.APP.S.keptId), 'closed on the welcome screen after keeping it: the town opens again and isn’t also in Kept towns');
+    // Roger's recent lines (Y78) are saved with the settings, never in the town file.
+    { const said = (JSON.parse(o.s).said || []).slice(-5), back = await p5.evaluate(() => ST.APP.S.said.slice());
+      ok(said.length > 0 && said.every((x) => back.indexOf(x) >= 0) && String(o.files.town).indexOf('"said"') < 0 && back.length <= 300, 'Roger’s recent lines are saved and opened again with the settings, and are not in the town file (' + said.length + ' kept)'); }
     await p5.close(); }
   await act('keepold'); await wait(500);
 

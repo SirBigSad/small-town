@@ -52,7 +52,8 @@ try:
         act('jumpsheet'); shot('deck-jump'); act('closesheet')
         act('deck', 'end'); pg.wait_for_timeout(1500); shot('deck-end')
         if pg.is_visible('#sheet .sbody'): act('closesheet')
-        pg.evaluate("() => { ST.T.follow = []; }")
+        # Roger's recent lines (Y78) start empty, so the pictures are the same each run.
+        pg.evaluate("() => { ST.T.follow = []; ST.APP.S.said = []; ST.W.cache.clear(); }")
         act('wheel', 'town')
         t0 = time.time(); shot('town', True)
         # real taps, the way a thumb does it: every tab, Catch up from Today, a person from the list, and back

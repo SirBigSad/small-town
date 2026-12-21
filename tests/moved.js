@@ -30,13 +30,21 @@ const KEYS = [
   { k: 'out', words: 'Moves out' },
   { k: 'lifeOK', words: 'Real-life rows inside their band' },
   { k: 'lifeSOFT', words: 'Real-life rows a little off' },
-  { k: 'lifeFAIL', words: 'Real-life rows failing' }
+  { k: 'lifeFAIL', words: 'Real-life rows failing' },
+  // The story report card (S1.3-B, Y77; tests/story.js): the share of each subject's items that pass, in percent.
+  { k: 'gLives', words: 'Story grade, lives (% passing)' },
+  { k: 'gCauses', words: 'Story grade, causes (% passing)' },
+  { k: 'gPayoffs', words: 'Story grade, payoffs (% passing)' },
+  { k: 'gRepeats', words: 'Story grade, repeats (% passing)' }
 ];
 
 // ---------- one town ----------
 function oneTown(seed, years) {
   const LIFE = require('./life.js'), ST = global.ST;
   const tab = LIFE.playTown(seed, years), T = ST.T, day0 = T.start;
+  // The story report card's grades of the played town (lives, causes, payoffs, the paper's repeats since the start).
+  ['view', 'view2', 'words'].forEach((f) => require('../src/' + f + '.js'));
+  const G = require('./story.js').gradeTown(ST, T, day0);
   const live = T.live.map(ST.P), cnt = (k) => T.E.filter((e) => e.k === k && e.d >= day0).length;
   const sav = T.H.filter((h) => !h.gone && h.m.length).map((h) => h.sav).sort((a, b) => a - b);
   const cases = T.cases.filter((c) => c.d >= day0), guilty = cases.filter((c) => c.verdict === 1), wrong = guilty.filter((c) => c.wrong);
@@ -51,7 +59,8 @@ function oneTown(seed, years) {
       budget: Math.round(T.bud.cash), cases: cases.length, guilty: guilty.length, wrongN: wrong.length,
       drinkers: live.filter((p) => p.drink >= 2).length, red: sav.filter((v) => v < 0).length,
       feuds: live.reduce((a, p) => a + Object.keys(p.r).filter((k) => p.r[k][4]).length, 0) / 2,
-      in: sumY('in'), out: sumY('out')
+      in: sumY('in'), out: sumY('out'),
+      gLives: G.lives, gCauses: G.causes, gPayoffs: G.payoffs, gRepeats: G.repeats
     },
     tab: tab
   };

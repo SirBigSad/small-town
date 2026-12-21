@@ -170,6 +170,10 @@ function report() {
     if (has('--all')) f.all.slice(1).forEach((x) => console.log('       also: "' + x.s.slice(0, 160) + '" (' + x.why + ')' + (x.tpl ? ' Template: ' + x.tpl + '.' : '') + ' Screen: ' + x.page + '.'));
   });
   if (R.screenFails) { console.log('FAIL Screens that failed to draw cleanly: ' + R.screenFails); bad += R.screenFails; }
+  // Y78 (S1.3-B): Roger's lines with one version only, shown 5 times or more in what was drawn (a warning). story.js
+  // --grade counts the same over 10 played years, a day at a time.
+  if (W.tally) { const one = Object.keys(W.tally).filter((id) => W.tally[id].versions === 1 && W.tally[id].n >= 5).sort((a, b) => W.tally[b].n - W.tally[a].n), many = Object.keys(W.tally).filter((id) => W.tally[id].versions > 1).length;
+    console.log('\nRoger\'s lines (Y78): ' + many + ' with more than one version' + (one.length ? '; with one version only, shown 5 times or more (write a second version, a warning): ' + one.map((id) => id + ' ' + W.tally[id].n).join(', ') : '; none with one version shown 5 times or more') + '.'); }
   if (R.hardest && R.hardest.length) { console.log('\nThe 20 hardest sentences (a warning, for rewriting):'); R.hardest.forEach((h, i) => console.log('  ' + (i + 1) + '. ' + h.s.slice(0, 200) + ' [' + (h.tpl || h.page) + ']')); }
   return bad;
 }
@@ -214,6 +218,7 @@ if (require.main === module) {
   const sv = val('--seeds'), seeds = sv ? (/-/.test(sv) ? (() => { const [a, b] = sv.split('-').map(Number), o = []; for (let i = a; i <= b; i++) o.push(i); return o; })() : sv.split(',').map(Number)) : has('--quick') ? [3, 7, 11] : Array.from({ length: 30 }, (x, i) => i + 1);
   const years = val('--years') != null ? +val('--years') : 2, t0 = Date.now(), hard = {};
   if (selfTest()) process.exit(1);
+  W.tally = {};
   seeds.forEach((seed) => {
     const T = F.found(seed, F.START); T.min = 600;
     [false, true].forEach((soft) => { R.towns++; drawTown(T, 'seed ' + seed + ' founded' + (soft ? ', soft' : ''), soft, hard); });

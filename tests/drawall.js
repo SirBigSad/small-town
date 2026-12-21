@@ -10,7 +10,7 @@ const BAD = /undefined|NaN|\[object|null(?![-\w])/;
 // it (threw, drew nothing, calls Roger "the frog", or shows undefined, NaN, [object or null).
 function harness(ST, T, opts) {
   opts = opts || {};
-  const S = { theme: { auto: true, month: 0 }, speed: 1, away: 1, alerts: true, tour: 1, read: {}, tips: { all: 1 }, roger: true, buzz: true, calm: false, decks: {} };
+  const S = { theme: { auto: true, month: 0 }, speed: 1, away: 1, alerts: true, tour: 1, read: {}, tips: { all: 1 }, roger: true, buzz: true, calm: false, decks: {}, said: [] }; // said: Roger's recent lines (Y78), empty so every run draws the same
   const V = { stack: [] };
   const mins = () => (T.min == null ? 600 : T.min); // a town played in node has no clock of its own: ten in the morning
   const now = () => ({ day: T.day, hour: Math.floor(mins() / 60), min: Math.floor(mins() % 60) });

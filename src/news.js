@@ -14,6 +14,7 @@
       'Every sentence on every screen is now checked by the computer: he and she, ages, dates, money, and "a" and "an".',
       { t: 'Fixed what it found: one year written as "years", "lent him" for a woman, and ages shown after a death.', try: 'Open someone who died a while ago, then their Story tab: the year lines after the death have no age on them.' },
       'With Grown-up content off, the alert switches in Settings use the softer words too.',
+      { t: 'Roger mixes up his lines so the same one doesn’t come back every morning.', try: 'Open the app on three mornings in a row (or skip a day three times): Roger’s line on Today should not be word for word the same each time.' },
       'Not yet tried on a phone.'
     ]
   };

@@ -97,6 +97,18 @@ console.log('All checks passed.');
   process.stdout.write((r.stdout || '') + (r.stderr || ''));
   if (r.status !== 0) { console.log('FAIL the text police\'s self-test (node tests/text.js --self)'); process.exitCode = 1; }
 }
+// S1.3-B: the story report card (tests/story.js --grade --self): a planted engagement with no ending is a loose end, a
+// headline shape printed six times in a month lowers repeats, Roger saying one line on four days fails two of them. And
+// story.js without --grade still prints its slice of seed 7 (for crashes only).
+{
+  const cp = require('child_process'), f = require('path').join(__dirname, 'story.js');
+  const g = cp.spawnSync(process.execPath, [f, '--grade', '--self'], { encoding: 'utf8' });
+  process.stdout.write((g.stdout || '') + (g.stderr || ''));
+  if (g.status !== 0) { console.log('FAIL the story report card\'s self-test (node tests/story.js --grade --self)'); process.exitCode = 1; }
+  const r = cp.spawnSync(process.execPath, [f, '7'], { encoding: 'utf8', maxBuffer: 64 << 20 });
+  if (r.status !== 0 || !/== every event text renders ==/.test(r.stdout || '') || !/== conversations ==/.test(r.stdout || '')) { console.log('FAIL node tests/story.js 7 did not print its slice: ' + String(r.stderr || '').slice(-400)); process.exitCode = 1; }
+  else console.log('node tests/story.js 7 prints its slice of the town as before (' + (r.stdout.match(/\n/g) || []).length + ' lines).');
+}
 // S0.6-A, the laws of the town (src/laws.js). Each law catches its own fault on a copy of seed 7 (tests/lawtest.js); a
 // town founded through tests/found.js is judged by every law of this version (none skipped but those from a later
 // version), and the same town marked version 1 skips exactly the laws from a later version than 1.

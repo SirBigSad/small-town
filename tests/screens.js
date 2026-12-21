@@ -1358,6 +1358,35 @@ ST.GUIDE.forEach((c, i) => draw('guide ' + c[0], () => UI.guide(A), () => { V.ar
   if (!/⟦p:\d+⟧/.test(marked) || !/⟦his:\d+⟧his/.test(marked) || ST.full(m).indexOf('⟦') >= 0 || ST.cash(10).indexOf('⟦') >= 0 || ST.dateStr(T.day).indexOf('⟦') >= 0) bad('markOn does not mark, or leaves marks behind: ' + marked);
   H.SEEN.forEach(([name, text]) => { if (text.indexOf('⟦') >= 0) bad('a mark on the screen ' + name); });
 }
+// S1.3-B (Y78): Roger doesn't say the same thing twice. The same day drawn twice gives the same line; fourteen days in a
+// row with only one story in town give at least three different lines (the story has its plain telling and four
+// leads); a three-version line gives all three over two weeks; S.said never passes W.SAIDMAX; none of it rolls the dice
+// or touches the town.
+{
+  const bad = (w) => { fails++; console.log('FAIL Roger’s lines (Y78): ' + w); }, W = ST.W;
+  const dice = { rnd: ST.rnd, ri: ST.ri, pick: ST.pick, ch: ST.ch }, rolled = [], T0 = ST.T, C0 = ST.C, before = ST.pack(), keep = A.S.said;
+  Object.keys(dice).forEach((k) => { ST[k] = () => { rolled.push(k); throw new Error('rolled ' + k); }; });
+  try {
+    W.use(A); A.S.said = []; W.cache.clear();
+    const a = JSON.stringify(W.rogerLine(A, 0)); W.cache.clear(); const b = JSON.stringify(W.rogerLine(A, 0));
+    if (a !== b) bad('the same day drawn twice gives two lines: ' + a + ' / ' + b);
+    const d0 = T.day, three = [];
+    for (let i = 0; i < 14; i++) three.push(W.vary('test:three', ['One.', 'Two.', 'Three.'], 'x', 14, { day: d0 + i }));
+    if (new Set(three).size < 3 || three.some((x, i) => i && x === three[i - 1])) bad('a three-version line over 14 days: ' + three.join(' '));
+    // A copy of the town where only one story exists, its days moved on with nothing else happening.
+    A.S.said = []; W.cache.clear();
+    const C = ST.unpack(before), one = C.E.filter((e) => e.m >= 2 && ST.printable(e) && !W.hushed(e) && e.d < C.day).pop(), lines = [];
+    C.E = one ? [one] : [];
+    for (let i = 1; i <= 14; i++) { C.day = (one ? one.d : C.day) + i; lines.push(W.rogerLine(A, 0).text); }
+    if (!one || new Set(lines).size < 3) bad('14 days with one story gave ' + new Set(lines).size + ' different lines: ' + lines.slice(0, 4).join(' | '));
+    ST.T = T0; ST.C = C0; W.cache.clear();
+    for (let i = 0; i < W.SAIDMAX + 100; i++) W.vary('test:many' + i, ['A ' + i, 'B ' + i], i, 14, { day: d0 + (i >> 4) });
+    if (A.S.said.length > W.SAIDMAX) bad('S.said grew to ' + A.S.said.length);
+    if (!A.S.said.every((x) => /^[0-9a-z]{4}:[0-9a-z]+$/.test(x))) bad('S.said holds something else: ' + A.S.said.find((x) => !/^[0-9a-z]{4}:[0-9a-z]+$/.test(x)));
+  } catch (e) { bad('threw: ' + e.message); } finally { Object.keys(dice).forEach((k) => { ST[k] = dice[k]; }); ST.T = T0; ST.C = C0; A.S.said = keep; W.cache.clear(); }
+  if (rolled.length) bad('rolled the town dice: ' + rolled.slice(0, 3).join(', '));
+  if (ST.pack() !== before) bad('changed the town');
+}
 fails += H.fails; drawn += H.drawn;
 console.log(drawn + ' screens drawn.');
 if (fails) { console.log(fails + ' problems'); process.exit(1); }

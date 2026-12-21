@@ -51,7 +51,7 @@
       ['h', 'The top'],
       ['p', 'A greeting, the town’s name, and the magnifier for search. Under it, the clock: it says Live, Fast or Paused, then the town’s date and time and the weather. Tap it for the Time sheet (see the Time chapter). Under the clock, one line about the town today, like “A cold, snowy Sunday in Harlow Creek.”'],
       ['h', 'Roger'],
-      ['p', 'Roger stands on the rooftops and says the one thing worth knowing now: what happened while you were away, today’s news, the biggest story, or how the town feels. His bubble has one button that takes you there. Tap Roger for his next line: something from this day in history, an old record, a legend, or what is coming up. When time is paused he sleeps; tap him to wake the town. In a new town, until you have met 25 people, he offers to introduce you first.'],
+      ['p', 'Roger stands on the rooftops and says the one thing worth knowing now: what happened while you were away, today’s news, the biggest story, or how the town feels. His bubble has one button that takes you there. Tap Roger for his next line: something from this day in history, an old record, a legend, or what is coming up. When time is paused he sleeps; tap him to wake the town. In a new town, until you have met 25 people, he offers to introduce you first. Roger mixes up his lines, so the same one doesn’t come back every morning.'],
       ['h', 'Since you left'],
       ['p', 'If time passed while the app was closed, a card starts with a short summary of what you missed, then the most important things. See all opens Catch up. It stays until you tap Done, so a quick look at another app doesn’t wipe it. Once you have opened Catch up, it clears the next time you leave.'],
       ['h', 'Look at this next'],

@@ -16,6 +16,8 @@
   if (!S.tips || typeof S.tips !== 'object') S.tips = {};
   // Grown-up content (build 19, S1-A): on for everyone, old settings included; the switch is in Settings.
   if (typeof S.adult !== 'boolean') S.adult = true;
+  // Roger's lines shown lately (build 21, S1.3-B; words.js W.vary): a list in the settings, never in the town.
+  if (!Array.isArray(S.said)) { S.said = []; S.saidK = ''; }
   // The guide gained chapters: the chapters read and the place you stopped follow their titles to the new numbers.
   const OLD_GUIDE = ['The idea', 'Getting around', 'The Town screen', 'Time', 'Catching up', 'People', 'One person, in full', 'Why things happen', 'Between two people', 'Listening in', 'Diaries', 'The map and places', 'Money', 'Politics', 'Crime and justice', 'Circles and clubs', 'School and growing up', 'Health and old age', 'Legends and traditions', 'The town next door', 'The paper and the archive', 'Pets', 'Alerts', 'Settings and resetting', 'Ways to enjoy it'];
   // Build 15 added "The years going by" after "The town next door": guide version 3. Version 2 had these 27 chapters.
@@ -426,6 +428,8 @@
   // land 'hello': a town founded from the name step or a code ends on the hello card, with Meet the town after it.
   function arrived(T, d, msg, land) {
     awake(false);
+    // Another town (or this one founded again): Roger's recent lines belong to the old one (W.vary).
+    if (S.saidK !== firstKey(T)) { S.said = []; S.saidK = firstKey(T); }
     T.min = d.getHours() * 60 + d.getMinutes();
     V.busy = false; V.hc = null; S.lastReal = Date.now(); S.seen = null; S.paused = false; S.keptId = null; V.away = null; V.awayRead = false; V.brokenSave = false; lastTick = Date.now();
     ['pq', 'q', 'pf', 'ps', 'mf', 'mz', 'mzBack', 'mapScroll', 'pr', 'range', 'more', 'talk', 'wi', 'scrub', 'plan', 'chart', 'deck', 'deckSay', 'alertAsk', 'schip', 'justOpen'].forEach((k) => { V[k] = null; }); V.open = {}; V.mapReset = 1; S.clk = 0; alm = null; lapseClear();
@@ -477,6 +481,8 @@
   // Rewind from the kept copy of the day you arrived: exactly the same town, whatever has changed in the app since.
   function rewind() {
     const T = ST.T, name = T.name, key = firstKey(T), str = S.first === key ? loadFirst() : null;
+    // The days start again from the first one, so the lines Roger said lately are forgotten (W.vary).
+    S.said = []; S.saidK = key;
     if (!str) {
       if (!sameSim(T)) { toast('This town can’t be rewound. It was founded in an older version of the app.'); return; }
       V.keepFrom = T; found(name, T.seed, T.start - (T.off || 0)); return;

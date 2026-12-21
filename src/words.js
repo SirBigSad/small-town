@@ -99,6 +99,57 @@
   W.cache.clear = () => { cKey = null; cVals = {}; };
   const use = W.use = (A) => { if (A) W.A = A; return A; };
 
+  // ---------- Roger doesn't say the same thing twice (S1.3-B, Y78) ----------
+  // W.vary(id, versions, fill, gap, o): one of a line's versions (strings, or objects with a text). It starts from the
+  // version ST.hash(day, id, fill) points at; if that one was shown within gap town days (14; 3 for headlines) it takes
+  // the next, and so on round the list (all shown lately: the one shown longest ago). What was shown is kept in the
+  // settings, never on the town: S.said, the last W.SAIDMAX lines as "hhhh:dddd" (a 4-character hash of the template id
+  // and the words, and the town day, both base 36). Only the days before today decide, so the same template, fill and
+  // day always give the same words, and redrawing a screen never changes them. S.said starts again for another town
+  // (S.saidK, the town's key) and forgets days after today (Rewind or a restore point went back in time).
+  // o.day: the day to choose for (a headline's own day); o.start: the version to try first (else the hash's).
+  // Display only: never rolls the dice, never touches T.
+  // W.tally (tests only, story.js and text.js): when set, counts each template id's lines and versions shown.
+  W.SAIDMAX = 300;
+  const strN = (s) => Math.floor(ST.hashK(String(s)) * 2147483647);
+  const strH = (s) => ('000' + Math.floor(ST.hashK(String(s)) * 1679616).toString(36)).slice(-4);
+  const vText = (v) => (v && typeof v === 'object' ? String(v.text || '') : String(v == null ? '' : v));
+  W.saidList = () => {
+    const A = W.A, S = A && A.S; if (!S) return null;
+    const k = A.firstKey ? A.firstKey() : '';
+    if (!Array.isArray(S.said) || S.saidK !== k) { S.said = []; S.saidK = k; }
+    return S.said;
+  };
+  W.saidHash = (id, text) => strH(id + '|' + text);
+  W.tally = null;
+  W.vary = (id, versions, fill, gap, o) => {
+    const vs = versions || [], n = vs.length; if (!n) return '';
+    const T = ST.T, day = o && o.day != null ? o.day : T ? T.day : 0, fk = fill == null ? '' : String(fill);
+    const pick = () => {
+      const start = n === 1 ? 0 : o && o.start != null ? o.start % n : Math.floor(ST.hash(day, strN(id), strN(fk)) * n) % n;
+      const said = n > 1 ? W.saidList() : null; if (!said) return start;
+      const hs = vs.map((v) => W.saidHash(id, vText(v))), last = {}; let ahead = false;
+      for (let j = 0; j < said.length; j++) {
+        const s = said[j], h = s.slice(0, 4), d = parseInt(s.slice(5), 36);
+        if (d > day) { ahead = true; continue; }
+        if (d < day && (last[h] == null || d > last[h])) last[h] = d;
+      }
+      if (ahead && !(o && o.day != null)) { const keep = said.filter((s) => parseInt(s.slice(5), 36) <= day); said.length = 0; keep.forEach((s) => said.push(s)); }
+      let best = start, bestD = Infinity;
+      for (let j = 0; j < n; j++) {
+        const i = (start + j) % n, d = last[hs[i]];
+        if (d == null || day - d > (gap == null ? 14 : gap)) { best = i; bestD = -1; break; }
+        if (d < bestD) { bestD = d; best = i; }
+      }
+      const rec = hs[best] + ':' + day.toString(36);
+      if (said.indexOf(rec) < 0) { said.push(rec); while (said.length > W.SAIDMAX) said.shift(); }
+      return best;
+    };
+    const i = W.cache('vary:' + id + '|' + fk + '|' + day, pick);
+    if (W.tally) { const t = W.tally[id] || (W.tally[id] = { n: 0, versions: n, days: {} }); if (!t.days[day + '|' + fk]) { t.days[day + '|' + fk] = 1; t.n++; } }
+    return vs[i];
+  };
+
   // ---------- what can be said out loud ----------
   W.hushed = (e) => (ST.hushed ? ST.hushed(e) : !!(e && e.x && e.x.s));
   // Reasons that are not secret, in a form anyone in town could tell you. Hidden: secret events, private drinking,
@@ -278,6 +329,12 @@
     out.forEach((r) => { const l = m[m.length - 1]; if (l && r[0] <= l[1] + 1) l[1] = Math.max(l[1], r[1]); else m.push(r); });
     return m;
   };
+  // Roger's ways of saying the same thing (Y78): W.vary picks one he has not said lately.
+  const LEAD1 = ['One thing made the paper today.', 'Just one story in the paper today.', 'Today’s paper has one story.'];
+  const LEADBIG = ['Another one for the books!', 'Well, I didn’t see that coming.', 'Somebody write that down.'];
+  const STILL = ['Still the talk of the town.', 'In case you missed it.', 'People are still talking about this one.', 'You heard about this, right?'];
+  const QUIETDAY = [{ text: 'Quiet day. Small towns have them.', pose: 'talk', act: null, arg: null, label: '' }, { text: 'Nothing much going on. I like it that way.', pose: 'talk', act: null, arg: null, label: '' }, { text: 'A slow day in town. Even the dogs are napping.', pose: 'idle', act: null, arg: null, label: '' }];
+  W.ROGERVARY = { LEAD1: LEAD1, LEADBIG: LEADBIG, STILL: STILL, QUIETDAY: QUIETDAY };
   W.rogerLine = (A, n) => {
     use(A); n = n || 0; const now = A.now(), T = ST.T, V = A.V || {};
     if (A.S.paused) return { text: 'Town’s on pause. Tap me to wake it up.', pose: 'sleep', act: 'roger', arg: 'wake', label: 'Wake it up' };
@@ -296,13 +353,21 @@
       return W.cache('roger0', () => {
         const today = T.E.filter((e) => e.d === now.day && e.m >= 2 && ST.visible(e, now) && ST.printable(e)).sort((a, b) => b.m - a.m || b.h - a.h);
         if (today.length) {
-          const lead = today.length === 1 ? 'One thing made the paper today.' : numw(today.length) + ' things made the paper today.';
-          return { text: firstSentences(lead + ' ' + say(today[0]), 2, 170), pose: W.poseFor(today[0]), act: 'event', arg: today[0].i, label: 'Read it' };
+          const N = numw(today.length), nl = N.toLowerCase(), t0 = today[0];
+          const lead = W.vary(today.length === 1 ? (t0.m >= 4 ? 'roger:big' : 'roger:one') : 'roger:many', today.length === 1 ? (t0.m >= 4 ? LEADBIG : LEAD1) : [N + ' things made the paper today.', nl === 'two' ? 'Two stories in the paper today.' : N + ' stories in today’s paper.', 'The paper has ' + nl + ' stories today.'], t0.i);
+          return { text: firstSentences(lead + ' ' + say(t0), 2, 170), pose: W.poseFor(t0), act: 'event', arg: t0.i, label: 'Read it' };
         }
         const e = nt.e;
-        if (e) return { text: firstSentences(say(e), 2, 160), pose: W.poseFor(e), act: 'event', arg: e.i, label: 'Read what happened' };
-        const m = ST.townMood(now);
-        return { text: 'The town feels ' + m.word.toLowerCase() + ' today.' + (m.why && !W.hushed(m.why) ? ' ' + firstSentences(say(m.why), 1, 120) : ''), pose: 'talk', act: m.why ? 'event' : null, arg: m.why ? m.why.i : null, label: m.why ? 'Why' : '' };
+        if (e) {
+          // The same stories on top for days (Y78): he goes round the top three, the biggest first, then tells them
+          // again a new way ("Still the talk of the town."), so no line comes back within two weeks while he can help it.
+          const picks = W.heroPicks(A, 3), vs = [];
+          [''].concat(STILL).forEach((lead) => picks.forEach((x) => { if (lead && x.d >= now.day) return; vs.push({ text: firstSentences((lead ? lead + ' ' : '') + say(x), lead ? 3 : 2, 170), pose: W.poseFor(x), act: 'event', arg: x.i, label: 'Read what happened' }); }));
+          return W.vary('roger:hero', vs, picks.map((x) => x.i).join(','), 14, { start: 0 });
+        }
+        const m = ST.townMood(now), mw = m.word.toLowerCase();
+        if (!m.why || W.hushed(m.why)) { const q = W.vary('roger:quiet', ['The town feels ' + mw + ' today.', 'Folks seem ' + mw + ' today.', 'The mood in town today: ' + mw + '.'], mw); return { text: q, pose: 'talk', act: m.why ? 'event' : null, arg: m.why ? m.why.i : null, label: m.why ? 'Why' : '' }; }
+        return { text: 'The town feels ' + mw + ' today. ' + firstSentences(say(m.why), 1, 120), pose: 'talk', act: 'event', arg: m.why.i, label: 'Why' };
       });
     }
     return W.cache('roger:' + n, () => {
@@ -313,8 +378,9 @@
       (ST.records() || []).forEach((r) => lines.push({ text: r[0] + ': ' + r[1] + '.', pose: 'cheer', act: r[2] >= 0 ? 'person' : 'go', arg: r[2] >= 0 ? r[2] : 'records', label: r[2] >= 0 ? 'Who?' : 'Records' }));
       (T.lore || []).forEach((l) => { const e = T.ei[l.ev], t = e && !W.hushed(e) ? ST.loreLine(l) : ''; if (t) lines.push({ text: 'People still say: “' + t + '”', pose: 'talk', act: 'event', arg: e.i, label: 'The real story' }); });
       ST.comingUp(now, 7).filter((x) => !x.sec).forEach((x) => lines.push({ text: 'Coming up ' + (ST.whenWord ? ST.whenWord(x.d - now.day, x.d) : ST.dateStr(x.d)).toLowerCase() + ': ' + W.plainNames(x.t), pose: 'point', act: 'go', arg: 'coming', label: 'Coming up' }));
-      if (!lines.length) return { text: 'Quiet day. Small towns have them.', pose: 'talk', act: null, arg: null, label: '' };
-      return lines[Math.floor(ST.hash(T.day, n, T.seed) * lines.length)];
+      if (!lines.length) return W.vary('roger:hush', QUIETDAY, n);
+      // Each tap tells another true thing; one told in the last two weeks waits its turn (Y78).
+      return W.vary('roger:tap', lines, n);
     });
   };
 
@@ -520,20 +586,20 @@
     if (o.mode === 'top') return { text: k === 0 ? 'I’m Roger. ' + W.whyMatters(p, now) : W.whyMatters(p, now), pose: k === 0 ? 'wave' : (T.council || {}).mayor === p.id ? 'point' : 'talk' };
     if (MILE[met] && met > (o.cheered || 0)) return { text: MILE[met], pose: 'cheer', milestone: met };
     if (k === 0) return { text: 'I’m Roger. I’ll introduce everyone, one home at a time.', pose: 'wave' };
-    if ((T.council || {}).mayor === p.id) return { text: f + ' is the mayor. Keep an eye on ' + him(p) + '.', pose: 'point' };
+    if ((T.council || {}).mayor === p.id) return { text: W.vary('deck:mayor', [f + ' is the mayor. Keep an eye on ' + him(p) + '.', 'Meet the mayor. ' + f + ' runs this town, more or less.', f + ' is the mayor. Every vote goes through ' + him(p) + '.'], p.id), pose: 'point' };
     const link = W.linkLine(p, o.recent || cards.slice(Math.max(0, k - 12), k).map((c) => c.id).reverse(), now);
     if (link && / ago\?|^That was /.test(link)) return { text: link, pose: 'point' };
     const c = cards[k];
-    if (c && c.i === 2 && c.n >= 4 && cards[k - 1] && cards[k - 2] && [cards[k - 1], cards[k - 2]].every((x) => x.h === c.h && P(x.id).ln === p.ln)) return { text: 'Third ' + p.ln + ' in a row. Big family.', pose: 'talk' };
+    if (c && c.i === 2 && c.n >= 4 && cards[k - 1] && cards[k - 2] && [cards[k - 1], cards[k - 2]].every((x) => x.h === c.h && P(x.id).ln === p.ln)) return { text: W.vary('deck:third', ['Third ' + p.ln + ' in a row. Big family.', 'Another ' + p.ln + '. That’s three in a row.', 'Three ' + ST.plural(p.ln) + ' and counting.'], p.id), pose: 'talk' };
     const sec = W.secretList(now).filter((s) => s.id === p.id && s.w >= 5)[0];
-    if (sec) return { text: 'Ooh. Tap ' + f + '’s secret.', pose: 'point' };
+    if (sec) return { text: W.vary('deck:secret', ['Ooh. Tap ' + f + '’s secret.', f + ' is hiding something. Tap the secret.', 'Psst. ' + f + ' has a secret. Tap it.'], p.id), pose: 'point' };
     if (link) return { text: link, pose: 'cheer' };
     if (ST.hash(T.seed, k, 41) > 0.45) return null;
-    if (p.grief > 60 && age >= 5) return { text: 'Go gently with ' + f + '. ' + ST.pro(p, 'He') + ' just lost someone.', pose: 'sad' };
-    if (age < 1) return { text: 'One of the newest people in town.', pose: 'cheer' };
-    if (ST.year(p.b) < T.founded && age >= 80) return { text: 'Older than the town itself.', pose: 'surprised' };
-    if (p.job && p.job.role === 'owner') return { text: f + ' owns ' + ST.plName(T.L[p.job.pl]) + '.', pose: 'talk' };
-    if (k % 11 === 0 && N && met > 1 && met < N) return { text: cap(lw(met)) + ' met. ' + (N - met) + ' to go. No rush.', pose: 'talk' };
+    if (p.grief > 60 && age >= 5) return { text: W.vary('deck:grief', ['Go gently with ' + f + '. ' + ST.pro(p, 'He') + ' just lost someone.', f + ' is grieving. Be kind.', 'A hard time for ' + f + '. ' + ST.pro(p, 'He') + ' just lost someone.'], p.id), pose: 'sad' };
+    if (age < 1) return { text: W.vary('deck:baby', ['One of the newest people in town.', 'Brand new. Hasn’t met anyone yet either.', 'The newest kind of neighbor.'], p.id), pose: 'cheer' };
+    if (ST.year(p.b) < T.founded && age >= 80) return { text: W.vary('deck:old', ['Older than the town itself.', 'Here before the town was.', 'Born before the town had a name.'], p.id), pose: 'surprised' };
+    if (p.job && p.job.role === 'owner') { const nm = ST.plName(T.L[p.job.pl]); return { text: W.vary('deck:owner', [f + ' owns ' + nm + '.', nm + ' is ' + f + '’s place.', f + ' runs ' + nm + '.'], p.id), pose: 'talk' }; }
+    if (k % 11 === 0 && N && met > 1 && met < N) return { text: W.vary('deck:count', [cap(lw(met)) + ' met. ' + (N - met) + ' to go. No rush.', cap(lw(met)) + ' down, ' + (N - met) + ' to go.', 'That’s ' + lw(met) + ' so far. Take your time.'], met), pose: 'talk' };
     return null;
   };
 
@@ -1226,30 +1292,30 @@
     giggle: ['Ha!', 'You’ll like this.', 'Small towns, eh?']
   };
   const SMALLSAY = ['Just the little things now.', 'Everyday stuff, but it adds up.', 'Nothing big here. Still worth a look.', 'The small stuff. I like the small stuff.'];
-  const scatterSay = (e) => { const l = ST.T.L[e.p]; return { text: 'The ' + (l ? ({ diner: 'diner', cafe: 'cafe', bar: 'bar', alley: 'bowling alley', pizza: 'pizza place' }[l.k] || 'old place') : 'old place') + '’s crowd has nowhere to go.', pose: 'sad' }; };
+  const scatterSay = (e, v) => { const l = ST.T.L[e.p]; return { text: v('scattered', ['The ' + (l ? ({ diner: 'diner', cafe: 'cafe', bar: 'bar', alley: 'bowling alley', pizza: 'pizza place' }[l.k] || 'old place') : 'old place') + '’s crowd has nowhere to go.']), pose: 'sad' }; };
   W.catchSay = (item, k) => {
     if (!item) return { text: 'That’s everything. You’re all caught up.', pose: 'cheer' };
     const fol = (ST.T.follow || []), who = item.yours ? item.e.w.map(P).find((p) => p && fol.indexOf(p.id) >= 0) : null;
-    if (who) return { text: 'This one’s about ' + who.fn + ', one of your people.', pose: item.pose };
-    if (item.kind === 'births') return { text: item.evs.length > 3 ? 'So many babies!' : 'More babies!', pose: 'cheer' };
-    if (item.kind === 'deaths') return { text: 'We lost a few people.', pose: 'sad' };
-    if (item.kind === 'weddings') return { text: 'Wedding bells, more than once.', pose: 'blush' };
+    const fk = (item.key || (item.e ? item.e.i : '')) + ':' + (k || 0), v = (id, l) => W.vary('catch:' + id, l, fk);
+    if (who) return { text: v('yours', ['This one’s about ' + who.fn + ', one of your people.', 'One for you: it’s about ' + who.fn + '.', who.fn + '! You follow ' + ST.pro(who, 'him') + '.']), pose: item.pose };
+    if (item.kind === 'births') return { text: item.evs.length > 3 ? v('births4', ['So many babies!', 'A baby boom!', 'Babies everywhere!']) : v('births', ['More babies!', 'New babies in town.', 'Some new little ones.']), pose: 'cheer' };
+    if (item.kind === 'deaths') return { text: v('deaths', ['We lost a few people.', 'Some goodbyes in this one.', 'A few people are gone.']), pose: 'sad' };
+    if (item.kind === 'weddings') return { text: v('weddings', ['Wedding bells, more than once.', 'More than one wedding!', 'A lot of “I do” going around.']), pose: 'blush' };
     // A closing folded in with the comings and goings: Roger still says the crowd has nowhere to go.
-    if (item.kind === 'moves') { const sc = item.evs.find((e) => e.k === 'scattered'); return sc ? scatterSay(sc) : { text: 'People coming and going.', pose: 'talk' }; }
-    if (item.kind === 'cases') return { text: 'Busy times for the police.', pose: 'squint' };
+    if (item.kind === 'moves') { const sc = item.evs.find((e) => e.k === 'scattered'); return sc ? scatterSay(sc, v) : { text: v('moves', ['People coming and going.', 'Some new faces, some gone.', 'Folks moving in and out.']), pose: 'talk' }; }
+    if (item.kind === 'cases') return { text: v('cases', ['Busy times for the police.', 'The police had their hands full.', 'A lot of trouble, all at once.']), pose: 'squint' };
     // A family burned out, or back home again (S0): Roger knows which.
-    if (item.kind === 'one' && item.e.k === 'displaced') return { text: item.e.x && item.e.x.re ? 'No house to go home to, for now.' : 'They lost the house for good.', pose: 'sad' };
-    if (item.kind === 'one' && item.e.k === 'rebuilt') return { text: 'Home again, and it smells like new paint.', pose: 'cheer' };
+    if (item.kind === 'one' && item.e.k === 'displaced') return { text: v('displaced', [item.e.x && item.e.x.re ? 'No house to go home to, for now.' : 'They lost the house for good.']), pose: 'sad' };
+    if (item.kind === 'one' && item.e.k === 'rebuilt') return { text: v('rebuilt', ['Home again, and it smells like new paint.']), pose: 'cheer' };
     // Next door (S1-A): a hand held out across an old feud, a pie for the new family, a teen couple drifting apart.
-    if (item.kind === 'one' && item.e.k === 'peaceoffer') return { text: 'Years of not speaking, and then a kindness.', pose: 'blush' };
-    if (item.kind === 'one' && item.e.k === 'welcomed') return { text: 'Somebody brought the new folks ' + (ST.welcomeDish ? ST.welcomeDish(item.e) : 'a pie') + '.', pose: 'cheer' };
-    if (item.kind === 'one' && item.e.k === 'drifted') return { text: 'Young love doesn’t always last.', pose: 'sad' };
+    if (item.kind === 'one' && item.e.k === 'peaceoffer') return { text: v('peaceoffer', ['Years of not speaking, and then a kindness.']), pose: 'blush' };
+    if (item.kind === 'one' && item.e.k === 'welcomed') return { text: v('welcomed', ['Somebody brought the new folks ' + (ST.welcomeDish ? ST.welcomeDish(item.e) : 'a pie') + '.']), pose: 'cheer' };
+    if (item.kind === 'one' && item.e.k === 'drifted') return { text: v('drifted', ['Young love doesn’t always last.']), pose: 'sad' };
     // Regulars (S1-B): a place closes and its crowd has nowhere to go; a seat stays empty after a death.
-    if (item.kind === 'one' && item.e.k === 'scattered') return scatterSay(item.e);
-    if (item.kind === 'one' && item.e.k === 'emptyseat') return { text: 'Somebody’s missing from the usual spot.', pose: 'sad' };
-    if (item.kind === 'small') { const l = SMALLSAY; return { text: l[Math.floor(ST.hash(item.e.i, k || 0, 37) * l.length) % l.length], pose: 'talk' }; }
-    const l = CSAY[item.pose] || CSAY.talk;
-    return { text: l[Math.floor(ST.hash(item.e.i, k || 0, 31) * l.length) % l.length], pose: item.pose };
+    if (item.kind === 'one' && item.e.k === 'scattered') return scatterSay(item.e, v);
+    if (item.kind === 'one' && item.e.k === 'emptyseat') return { text: v('emptyseat', ['Somebody’s missing from the usual spot.']), pose: 'sad' };
+    if (item.kind === 'small') return { text: v('small', SMALLSAY), pose: 'talk' };
+    return { text: v(CSAY[item.pose] ? item.pose : 'talk', CSAY[item.pose] || CSAY.talk), pose: item.pose };
   };
 
   // ======== Stage 4B: skipping ahead a day or a week (E40) ========
@@ -1281,9 +1347,10 @@
     if (!end) return { text: k === 7 ? 'Wake me when the week is over.' : 'Wake me tomorrow.', pose: 'sleep' };
     const lead = end.stopped ? 'Stopped after ' + (ST.UI && ST.UI.span ? ST.UI.span(Math.max(1, end.hrs || 1)) : 'a while') + '.' : gone(end.days);
     if (!end.e) {
-      const n = end.n || 0, h = ST.hash(end.days, end.hrs || 0, 41) < 0.5;
-      if (!n) return { text: lead + ' ' + (h ? 'Not a thing happened. Not one.' : 'Nothing happened at all.'), pose: 'idle' };
-      return { text: lead + ' Nothing big, but ' + (n === 1 ? 'one little thing' : numw(n).toLowerCase() + ' little things') + ' happened.', pose: 'talk' };
+      const n = end.n || 0;
+      if (!n) return { text: lead + ' ' + W.vary('skip:none', ['Not a thing happened. Not one.', 'Nothing happened at all.', 'Not a single thing happened.'], end.days + ':' + (end.hrs || 0)), pose: 'idle' };
+      const lt = n === 1 ? 'one little thing' : numw(n).toLowerCase() + ' little things';
+      return { text: lead + ' ' + W.vary('skip:small', ['Nothing big, but ' + lt + ' happened.', 'Nothing big. Just ' + lt + '.', 'Only ' + lt + ', nothing big.'], end.days + ':' + n), pose: 'talk' };
     }
     const t = W.historyLine(end.e) || W.headline(end.e);
     return { text: lead + ' ' + t, pose: W.poseFor(end.e) };

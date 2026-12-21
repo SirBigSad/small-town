@@ -603,6 +603,8 @@ if (prev && !FAST) {
   fs.readdirSync(path.join(__dirname, '../src')).filter((f) => /^(sim\d+|view2?)\.js$/.test(f)).forEach((f) => {
     const src = fs.readFileSync(path.join(__dirname, '../src', f), 'utf8');
     if (/A\.TOOLS|TOOLS\.|toolPut|__errs/.test(src)) fail(f + ' names the tester\'s tools');
+    // S1.3-B (Y78): Roger's recent lines live in the settings; no sim file reads them (they would change towns).
+    if (/\.said\b|saidList|W\.vary/.test(src) && /^sim/.test(f)) fail(f + ' reads S.said, Roger\'s recent lines');
   });
   console.log('Determinism, screens and caches: checked.');
 }

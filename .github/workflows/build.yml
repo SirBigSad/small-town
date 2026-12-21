@@ -37,6 +37,11 @@ jobs:
       - name: Text police, three towns (a warning only)
         continue-on-error: true
         run: node tests/text.js --quick 2>&1 | tee text-quick.log
+      # The story report card (S1.3-B, tests/story.js --grade): lives, causes, payoffs, repeats and ruts, A to F, for seed
+      # 7 after founding and after 10 played years. A warning only; the night shift grades seeds 1 to 12.
+      - name: Story report card, one town (a warning only)
+        continue-on-error: true
+        run: node tests/story.js --grade --seeds 7 2>&1 | tee story-grade.log
       # A build whose simulation changed (ST.SIM differs from the last release's) must pass the full check, 40 towns, about
       # two minutes on four cores: a FAIL stops the release.
       - name: Real-life check, 40 towns (when the town's rules changed)
