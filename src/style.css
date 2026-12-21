@@ -1112,6 +1112,16 @@ button.kv { width: 100%; } button.kv > span:first-child::after { content: " ›"
 .sched { display: flex; flex-direction: column; }
 .sched div { display: flex; gap: var(--s-3); padding: 6px 0; font: 400 15px/21px var(--f-ui); color: var(--ink-2); } .sched span { width: 66px; flex-shrink: 0; color: var(--ink-3); font-variant-numeric: tabular-nums; }
 .sched .cur { color: var(--ink); font-weight: 600; } .sched .cur span { color: var(--gold); }
+/* The day strip (S1.5-C): one row a block, the time in a column, the place a name button, a pin for the map. */
+.dstrip { display: flex; flex-direction: column; padding-top: var(--s-2); padding-bottom: var(--s-2); }
+.drow { display: flex; align-items: flex-start; gap: var(--s-3); padding: 6px 0; font: 400 15px/21px var(--f-ui); color: var(--ink-2); }
+.drow .t { width: 66px; flex-shrink: 0; color: var(--ink-3); font-variant-numeric: tabular-nums; }
+.dstrip.full .drow .t { width: 112px; white-space: nowrap; font-size: 14px; }
+.drow .w { flex: 1; min-width: 0; }
+.drow.cur { color: var(--ink); font-weight: 600; } .drow.cur .t { color: var(--gold); }
+.dpin { flex-shrink: 0; width: 34px; height: 30px; margin: -5px -6px -5px 0; display: grid; place-items: center; color: var(--frog); background: none; border: 0; border-radius: var(--r-sm); }
+.dpin:active { background: rgba(255, 255, 255, .06); }
+.devs { margin: 0 0 var(--s-2) var(--s-2); }
 .yr { padding: var(--s-4) 2px 2px; font: 700 17px/24px var(--f-display); color: var(--gold); }
 .web { width: 100%; height: auto; touch-action: pan-y; }
 .web text { font: 600 10px var(--f-ui); fill: var(--ink-2); } .web .me { fill: var(--gold); font: 700 12px var(--f-display); }

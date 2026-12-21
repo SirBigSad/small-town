@@ -1040,6 +1040,13 @@ const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) fails++
     // A past day's close-up reads the same after 30 more days, though the town it reads has changed.
     const k1 = await ez(() => { const d = ST.T.day, id = ST.T.live[3]; const a = ST.Z.keep('test:day:' + id, d, () => [ST.T.live.length, JSON.stringify(ST.Z.anchors(ST.T, 'p', id, d).hours)]); for (let i = 0; i < 30; i++) ST.stepDay(); const b = ST.Z.keep('test:day:' + id, d, () => [ST.T.live.length, 'x']); return { same: JSON.stringify(a) === JSON.stringify(b), a: a }; });
     ok(k1.same, 'a kept close-up of a past day reads the same after 30 more days');
+    // The real one (S1.5-C): yesterday's whole day for someone grown up, opened, then 30 days played, then opened again.
+    const dayText = () => ez(() => Array.prototype.map.call(document.querySelectorAll('.dstrip .drow'), (e) => e.textContent).join('|'));
+    const dId = await ez(() => { const T = ST.T, p = T.live.map((i) => T.P[i]).find((q) => T.day - q.b > 30 * 365.25 && q.job) || T.P[T.live[0]]; ST.APP.go('dayof', p.id + ':' + (T.day - 1)); return p.id + ':' + (T.day - 1); });
+    const dt1 = await dayText();
+    await ez(() => { ST.APP.tab('town'); for (let i = 0; i < 30; i++) ST.stepDay(); ST.Z.clear(); });
+    await ez((a) => { ST.APP.go('dayof', a); }, dId); const dt2 = await dayText(); await ez(() => { ST.APP.tab('town'); });
+    ok(dt1.length > 20 && dt1 === dt2, 'a day strip of a day gone by reads the same after 30 more days (' + dt1.split('|').length + ' rows)');
     const cap = await ez(() => {
       const T = ST.T, Z = ST.Z, ZK = ST.ZK, id = T.live[5], d0 = T.day - 25, mk = (d) => () => [JSON.stringify(Z.anchors(T, 'p', id, d).hours), Z.pick(['a', 'b', 'c'], 'fill', id, d)];
       const first = Z.keep('test:cap0', d0, mk(d0)); for (let i = 1; i <= 230; i++) Z.keep('test:cap' + i, d0 + (i % 20), mk(d0 + (i % 20)));

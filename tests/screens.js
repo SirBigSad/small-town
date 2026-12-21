@@ -1423,6 +1423,12 @@ ST.GUIDE.forEach((c, i) => draw('guide ' + c[0], () => UI.guide(A), () => { V.ar
         if (JSON.stringify(o1) !== JSON.stringify(o2)) bad(name + ': ' + kind + ' for ' + sub.kind + sub.id + ' reads differently the second time');
         const m = Z.CHECK[kind] ? Z.CHECK[kind](T1, o1) : 'no check for ' + kind; if (m) bad(name + ': ' + kind + ' for ' + sub.kind + sub.id + ' on day ' + d + ': ' + m);
       } }));
+      // PLAN 1.8 step 11: the day strip of 50 people over 30 days reads the same on no more than 3 days for anyone.
+      if (Z && Z.day && /1765432109/.test(name)) {
+        const ppl = T1.live.filter((id) => T1.day - T1.P[id].b > 30 * 365.25).slice(0, 50); let worst = 0;
+        ppl.forEach((id) => { const seen = {}; for (let d = T1.day - 29; d <= T1.day; d++) { const x = Z.day(T1, T1.P[id], d), t = x.blocks.map((b) => b.from + b.act + b.mood).join('|'); seen[t] = (seen[t] || 0) + 1; } worst = Math.max(worst, ...Object.values(seen)); });
+        if (worst > 3) bad(name + ': someone\'s day strip reads the same on ' + worst + ' of 30 days (at most 3)');
+      }
     } catch (e) { bad(name + ' threw: ' + e.message + ' ' + ((e.stack || '').split('\n')[1] || '').trim()); }
     finally { Object.keys(dice).forEach((k) => { ST[k] = dice[k]; }); }
     if (ST.pack() !== before) bad(name + ': drawing changed the town');
@@ -1439,12 +1445,44 @@ ST.GUIDE.forEach((c, i) => draw('guide ' + c[0], () => UI.guide(A), () => { V.ar
   { const r = ST.records(), all = r.find((x) => /^Everyone who ever/.test(x[0])), bur = r.find((x) => /^Buried/.test(x[0]));
     if (!all || all[1] !== ST.num(T.P.length) + ' people' || !bur || !/^[\d,]+ people$/.test(bur[1]) || ST.num(2206) !== '2,206') bad('Town records counts are not written with commas: ' + JSON.stringify([all, bur])); }
   // Kept close-ups (D112) live outside the town: Z.keep never writes T, and the town has no zk key.
-  { const before = ST.pack(), ZK = ST.ZK; ZK.open(T); const n0 = ZK.count(), a = Z.keep('test:a', T.day - 3, () => [7, 'x']), b = Z.keep('test:a', T.day - 3, () => [9, 'y']);
+  // (Emptied first: the day strips drawn above may have filled this town's 200.)
+  { const before = ST.pack(), ZK = ST.ZK; ZK.d = {}; ZK.key = null; ZK.open(T); const n0 = ZK.count(), a = Z.keep('test:a', T.day - 3, () => [7, 'x']), b = Z.keep('test:a', T.day - 3, () => [9, 'y']);
     if (JSON.stringify(a) !== '[7,"x"]' || JSON.stringify(b) !== '[7,"x"]') bad('a kept close-up does not read back the same: ' + JSON.stringify([a, b]));
     if (ZK.count() !== n0 + 1) bad('the store did not keep the item');
     Z.keep('test:future', T.day + 5, () => [1]); if (ZK.count() !== n0 + 1) bad('a day after the town\'s day was kept');
     if (ST.pack() !== before || 'zk' in T || 'ZK' in T) bad('keeping a close-up changed the town');
     ZK.d = {}; ZK.key = null; }
+}
+// S1.5-C (D1): the day hour by hour. Today, for everyone in town, the strip and the Map have them at the same place at
+// every hour from 6 to 22; the strip is never empty; a day gone by drops the job a later 'hired' says they did not have
+// yet (and says why), and keeps that day's places when the event is gone; errands only at open places, in gaps.
+{
+  const bad = (w) => { fails++; console.log('FAIL S1.5-C (D1): ' + w); }, Z = ST.Z, ZK = ST.ZK;
+  ZK.d = {}; ZK.key = null; Z.clear();
+  let n = 0, er = 0;
+  const people = T.live.map(P).filter((p) => ST.age(p, T.day) >= 5);
+  for (let h = 6; h <= 22; h++) {
+    const snap = ST.snapshot({ day: T.day, hour: h, min: 0 });
+    people.forEach((p) => { const d = Z.day(T, p, T.day), w = snap.where[p.id]; n++; if (w && w.pl !== d.hours[h] && n < 1e9) { if (er++ < 3) bad(ST.full(p) + ' at ' + h + ': the Map has ' + w.pl + ' (' + w.act + '), the strip ' + d.hours[h]); } });
+  }
+  people.forEach((p) => { const d = Z.day(T, p, T.day); if (!d.blocks.length) bad(ST.full(p) + ' has an empty day'); const m = Z.CHECK.day(T, d); if (m) bad(ST.full(p) + ': ' + m); });
+  const kinds = {};
+  let errN = 0; for (let d = T.day - 27; d <= T.day; d++) { const e = Z.errands(T, d); errN += e.n; Object.keys(e.by).forEach((id) => { e.by[id].forEach((x) => { kinds[x[2]] = 1; }); const m = Z.CHECK.errands(T, { id: +id, day: d, list: e.by[id] }); if (m) bad(m); }); }
+  if (errN < 60) bad('only ' + errN + ' errands in four weeks (at least 60)');
+  // A later 'hired' at their place of work: on the day before it, the strip has them at home in those hours.
+  const wk = people.find((p) => p.job && ST.age(p, T.day) >= 18 && [1, 2, 3, 4, 5].indexOf(ST.ymd(T.day - 3).dow) >= 0 && Z.day(T, p, T.day - 3).hours.some((pl, h) => h >= 9 && h <= 11 && pl === p.job.pl));
+  if (!wk) console.log('note: nobody at work three days ago to test a later hire');
+  else {
+    Z.clear(); ZK.d = {}; ZK.key = null;
+    const e = { i: T.eid + 50000, k: 'hired', w: [wk.id], p: wk.job.pl, d: T.day - 1, h: 9, m: 1, c: [] }; T.ei[e.i] = e; T.E.push(e);
+    let d1; try { d1 = Z.day(T, wk, T.day - 3); } finally { T.E.pop(); delete T.ei[e.i]; }
+    const hrs = d1.hours.map((pl, h) => (h >= 9 && h <= 11 ? pl : null)).filter((x) => x != null);
+    if (hrs.some((pl) => pl === wk.job.pl) || !Object.keys(d1.fix).some((h) => d1.fix[h] === e.i)) bad(ST.full(wk) + ' is at work three days ago though hired only yesterday: ' + JSON.stringify(d1.fix));
+    Z.clear(); const d2 = Z.day(T, wk, T.day - 3);
+    if (JSON.stringify(d2.hours) !== JSON.stringify(d1.hours) || !Object.keys(d2.fix).length) bad('the day gone by does not read the same once the hire is off the record');
+    ZK.d = {}; ZK.key = null; Z.clear();
+  }
+  console.log('S1.5-C: ' + n + ' hours of ' + people.length + ' people: the strip and the Map agree; ' + errN + ' errands in four weeks (' + Object.keys(kinds).join(', ') + ').');
 }
 fails += H.fails; drawn += H.drawn;
 console.log(drawn + ' screens drawn.');

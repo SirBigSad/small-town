@@ -516,7 +516,7 @@
     if (S.saidK !== firstKey(T)) { S.said = []; S.saidK = firstKey(T); }
     T.min = d.getHours() * 60 + d.getMinutes();
     V.busy = false; V.hc = null; S.lastReal = Date.now(); S.seen = null; S.paused = false; S.keptId = null; V.away = null; V.awayRead = false; V.brokenSave = false; lastTick = Date.now();
-    ['pq', 'q', 'pf', 'ps', 'mf', 'mz', 'mzBack', 'mapScroll', 'pr', 'range', 'more', 'talk', 'wi', 'scrub', 'plan', 'chart', 'deck', 'deckSay', 'alertAsk', 'schip', 'justOpen'].forEach((k) => { V[k] = null; }); V.open = {}; V.mapReset = 1; S.clk = 0; alm = null; lapseClear();
+    ['pq', 'q', 'pf', 'ps', 'mf', 'mz', 'mzBack', 'mapScroll', 'pr', 'range', 'more', 'talk', 'wi', 'scrub', 'plan', 'chart', 'deck', 'deckSay', 'alertAsk', 'schip', 'justOpen', 'dday'].forEach((k) => { V[k] = null; }); V.open = {}; V.mapReset = 1; S.clk = 0; alm = null; lapseClear();
     if (land === 'hello') { const pr = deckPr(true); if (!pr.done) pr.ask = 1; saveSettings(); saveTown(); V.stack = []; V.screen = 'hello'; V.arg = null; closeSheet(); draw(true); haptic('confirm'); return; }
     saveSettings(); saveTown(); haptic('heavy'); tab('town'); toast(msg);
   }
@@ -714,7 +714,7 @@
     const T = ST.T;
     clearAlerts(); lapseClear(); stash(); awake(false);
     if (T.min == null) T.min = 720;
-    ['pq', 'q', 'pf', 'ps', 'mf', 'mz', 'mzBack', 'mapScroll', 'pr', 'range', 'more', 'talk', 'wi', 'scrub', 'plan', 'chart', 'oldName', 'keptId', 'inFile', 'deck', 'deckSay', 'alertAsk', 'schip', 'justOpen'].forEach((k) => { V[k] = null; }); V.open = {};
+    ['pq', 'q', 'pf', 'ps', 'mf', 'mz', 'mzBack', 'mapScroll', 'pr', 'range', 'more', 'talk', 'wi', 'scrub', 'plan', 'chart', 'oldName', 'keptId', 'inFile', 'deck', 'deckSay', 'alertAsk', 'schip', 'justOpen', 'dday'].forEach((k) => { V[k] = null; }); V.open = {};
     V.mapReset = 1; V.brokenSave = false; V.away = null; V.awayRead = false; V.stack = []; V.hc = null; alm = null; themeKey = ''; S.keptId = null;
     S.lastReal = Date.now(); S.seen = null; lastTick = Date.now(); anchor();
     saveSettings(); saveTown(); firstBack(T); haptic('heavy'); tab('town'); toast(msg);
@@ -1184,6 +1184,16 @@
     place: (a) => { if (V.screen === 'map' && (V.mz || 1) < 1) { mapTo(+a, null); return; } if (V.screen === 'map' && sheetEl.hidden) openSheet(UI.placeSheet(UI.mapA ? UI.mapA(A) : A, ST.T.L[+a])); else go('place', +a); },
     place2: (a) => go('place', +a),
     // A person (p:<id>, wherever they are now) or a place, ringed on the map. Back returns here.
+    // The day strip (S1.5-C): pick one of the last seven days ("id:days back"), open the whole day ("id:day"), or see
+    // the Map at one hour of today ("id:hour"; the Map's clock goes back to that hour, or stays at now).
+    dpick: (a) => { const x = String(a).split(':').map(Number); V.dday = [x[0], x[1] || 0]; draw(false); },
+    dayof: (a) => go('dayof', String(a)),
+    daymap: (a) => {
+      const x = String(a).split(':').map(Number), p = ST.P(x[0]), n = now(), hr = Math.min(x[1], n.hour); if (!p) return;
+      const at = hr < n.hour ? { day: n.day, hour: hr, min: 0 } : n, w = ST.snapshot(at).where[p.id], i = w && w.pl >= 0 ? w.pl : -1;
+      if (!(i >= 0) || !ST.T.L[i]) { toast('Not on the map then.'); return; }
+      V.scrub = hr < n.hour ? { day: n.day, hour: hr } : null; V.mz = 1; V.mzBack = null; V.mapAt = i; V.mhi = { i: i, who: p.fn, id: p.id }; if (V.mf === 'follow' || V.mf === 'trouble') V.mf = 'all'; go('map');
+    },
     showmap: (a) => {
       const x = String(a); let i = +x, who = null, id = null;
       if (x.indexOf('p:') === 0) { const p = ST.P(+x.slice(2)), w = p && ST.snapshot(now()).where[p.id]; i = w && w.pl >= 0 ? w.pl : -1; who = p ? p.fn : null; id = p ? p.id : null; }

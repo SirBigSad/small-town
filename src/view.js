@@ -393,9 +393,12 @@
     const T = ST.T, key = T.seed + ':' + now.day + ':' + now.hour + ':' + T.live.length + ':' + T.eid;
     if (key === snapKey) return snap;
     const where = {}, at = {};
-    T.live.forEach((id) => { const p = T.P[id]; if (!ST.aliveAt(p, now)) return; where[id] = ST.whereIs(p, now.day, now.hour); });
+    // From S1.5-C the Map follows the day strip (close.js, Z.where): the town's clock at 8, 12 and 19, an event of theirs at
+    // its hour, an errand in a gap, else whereIs. Without close.js (a worker) it is whereIs and the events below.
+    const Z = ST.Z && ST.Z.where ? ST.Z : null;
+    T.live.forEach((id) => { const p = T.P[id]; if (!ST.aliveAt(p, now)) return; where[id] = Z ? Z.where(T, p, now.day, now.hour) : ST.whereIs(p, now.day, now.hour); });
     T.P.forEach((p) => { if (p.d === now.day && ST.aliveAt(p, now) && !where[p.id] && !p.aw) where[p.id] = { pl: p.hh0 != null && T.H[p.hh0] ? T.H[p.hh0].pl : -1, act: 'at home' }; });
-    for (let i = T.E.length - 1; i >= 0; i--) { const e = T.E[i]; if (e.d < now.day) break; if (e.d === now.day && e.p != null && e.p >= 0 && now.hour >= e.h && now.hour < e.h + 2 && ['wedding', 'funeral', 'vote', 'argue', 'fight', 'graduated', 'pageant', 'confront', 'election'].indexOf(e.k) >= 0) e.w.forEach((id) => { if (where[id]) where[id] = { pl: e.p, act: e.k === 'wedding' ? 'at the wedding' : e.k === 'funeral' ? 'at the funeral' : e.k === 'vote' ? 'at the council meeting' : e.k === 'argue' ? 'in an argument' : where[id].act, ev: e.i }; }); }
+    if (!Z) for (let i = T.E.length - 1; i >= 0; i--) { const e = T.E[i]; if (e.d < now.day) break; if (e.d === now.day && e.p != null && e.p >= 0 && now.hour >= e.h && now.hour < e.h + 2 && ['wedding', 'funeral', 'vote', 'argue', 'fight', 'graduated', 'pageant', 'confront', 'election'].indexOf(e.k) >= 0) e.w.forEach((id) => { if (where[id]) where[id] = { pl: e.p, act: e.k === 'wedding' ? 'at the wedding' : e.k === 'funeral' ? 'at the funeral' : e.k === 'vote' ? 'at the council meeting' : e.k === 'argue' ? 'in an argument' : where[id].act, ev: e.i }; }); }
     Object.keys(where).forEach((id) => { const pl = where[id].pl; (at[pl] = at[pl] || []).push(+id); });
     snapKey = key; snap = { where: where, at: at };
     return snap;

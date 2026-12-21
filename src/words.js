@@ -267,6 +267,25 @@
     return nx ? 'Next election in ' + ST.year(nx.day) + '.' : '';
   };
 
+  // ---------- a day hour by hour (S1.5-C, D1) ----------
+  // W.dayBlock(p, b, day): one block of ST.Z.day in words, { t, pl, name } with pl the place to tap (never their own
+  // home) and its name. "Working", "At the doctor for a check-up", "Lunch at home"; the screen puts the place beside it.
+  W.dayBlock = (p, b, day) => {
+    const T = ST.T, l = b.pl >= 0 ? T.L[b.pl] : null, h = ST.HH(p), own = !!l && !!h && h.pl === l.i;
+    let t = b.act.replace(/^./, (c) => c.toUpperCase());
+    if (b.act === 'asleep') t = 'Asleep';
+    const pl = l && !own && b.act !== 'asleep' ? l.i : -1;
+    return { t: t, pl: pl, name: pl >= 0 ? ST.plName(l, day) : '' };
+  };
+  // The days the strip can show: today and the six before, from the day they were born or came to town.
+  W.dayPick = (p, today) => {
+    const out = [], NAMES = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+    for (let n = 0; n < 7; n++) { const d = today - n; if (d < p.b || (p.arr != null && d < p.arr)) break; out.push([n, n === 0 ? 'Today' : n === 1 ? 'Yesterday' : NAMES[ST.ymd(d).dow], d]); }
+    return out;
+  };
+  // The time span of a block: "6 am–3 pm", or one hour: "12 pm".
+  W.daySpan = (b) => (b.to - b.from === 1 ? ST.clock(b.from) : ST.clock(b.from) + '–' + ST.clock(b.to % 24));
+
   // ---------- right now (E51) ----------
   W.rightNow = (p, now, snap) => {
     const T = ST.T, w = snap && snap.where[p.id];

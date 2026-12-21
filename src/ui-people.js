@@ -111,11 +111,6 @@
 
   // ---------- one person: the helpers ----------
   const NEEDS = [['Rest', 'var(--loss)'], ['Money', 'var(--work)'], ['Company', 'var(--family)'], ['Purpose', 'var(--town)'], ['Health', 'var(--love)']];
-  const schedule = (p, now) => {
-    const T = ST.T, seg = [];
-    for (let hr = 5; hr < 24; hr++) { const w = ST.whereIs(p, now.day, hr), key = w.act + '|' + w.pl, last = seg[seg.length - 1]; if (last && last.key === key) last.to = hr + 1; else seg.push({ key: key, from: hr, to: hr + 1, w: w }); }
-    return '<div class="sched">' + seg.filter((s) => s.w.act !== 'asleep' || s.from >= 20).map((s) => { const cur = now.hour >= s.from && now.hour < s.to; return '<div' + (cur ? ' class="cur"' : '') + '><span>' + ST.clock(s.from) + '</span>' + esc(s.w.act.replace(/^./, (c) => c.toUpperCase())) + (s.w.pl >= 0 && s.w.act !== 'at home' && s.w.act !== 'asleep' ? ', ' + esc(ST.plName(T.L[s.w.pl])) : '') + '</div>'; }).join('') + '</div>';
-  };
   const ties = (p) => {
     const out = [], seen = {};
     const add = (o, v) => { if (!o || o === p || seen[o.id]) return; seen[o.id] = 1; const lb = ST.relLabel(p, o); out.push({ o: o, v: v, label: lb, kind: ST.relKind(lb) }); };
@@ -139,6 +134,40 @@
     return '<svg class="web" viewBox="0 0 358 310" role="img" aria-label="Who ' + esc(p.fn) + ' is close to">' + lines + '<circle cx="' + cx + '" cy="' + cy + '" r="25" fill="#0c1a13" stroke="var(--gold)" stroke-width="2"/>' + me + nodes + '</svg>';
   };
   const chipP = (o, sub) => btn('person', o.id, 'pchip', face(o, 32, { ring: false }) + '<span>' + esc(ST.full(o)) + (sub ? '<small>' + esc(sub) + '</small>' : '') + '</span>');
+
+  // ---------- a day with them (S1.5-C, D1) ----------
+  // The day strip on the Now tab: one row a block from waking to bed, each place a button, the mood of the hour, and a
+  // pin for "See on the map" (today, an hour gone by or now: the Map's clock goes there). A day picker for the last
+  // seven days. Built by ST.Z.day (close.js), which agrees with the Map at every hour; words from W.dayBlock.
+  const dayRow = (A, p, d, b, now, full) => {
+    const T = ST.T, wd = W.dayBlock(p, b, d.day), today = d.day === now.day, cur = today && now.hour >= b.from && now.hour < b.to;
+    let words = esc(wd.t);
+    if (wd.pl >= 0) { const i = wd.t.indexOf(wd.name), pb = btn('place', wd.pl, 'nm', esc(wd.name)); words = i >= 0 ? esc(wd.t.slice(0, i)) + pb + esc(wd.t.slice(i + wd.name.length)) : words + (/\b(at|in)\b/i.test(wd.t) ? ', ' : ' at ') + pb; }
+    const hr = cur ? now.hour : b.from, pin = today && b.pl >= 0 && b.from <= now.hour && T.L[b.pl] ? btn('daymap', p.id + ':' + hr, 'dpin', icon('pin', 'sm'), 'See on the map at ' + ST.clock(hr)) : '';
+    const evs = full ? b.ev.map((i) => T.ei[i]).filter((e) => e) : [];
+    return '<div class="drow' + (cur ? ' cur' : '') + '"><span class="t">' + (full ? esc(W.daySpan(b)) : ST.clock(b.from)) + '</span><span class="w">' + words + ' <small class="faint">' + esc(b.mood) + '</small>'
+      + (!full && b.ev.length ? ' <small class="gold" aria-label="Something happened">•</small>' : '') + '</span>' + pin + '</div>' + (evs.length ? '<div class="list devs">' + evs.map((e) => UI.erow(e, now)).join('') + '</div>' : '');
+  };
+  const bedRow = (d) => '<div class="drow"><span class="t">' + (d.bed >= 24 ? ST.clock(d.bed % 24) : ST.clock(d.bed)) + '</span><span class="w">' + (d.bed >= 24 ? 'Bed, after midnight' : 'Bed') + '</span></div>';
+  UI.dayStrip = (A, p, now) => {
+    const V = A.V, pick = W.dayPick(p, now.day); if (!pick.length || !ST.Z || !ST.Z.day) return '';
+    const off = V.dday && V.dday[0] === p.id ? V.dday[1] : 0, sel = pick.find((x) => x[0] === off) || pick[0], d = ST.Z.day(ST.T, p, sel[2]);
+    let h = LOOK.label('Day with ' + esc(p.fn));
+    if (pick.length > 1) h += LOOK.chips(pick.map((x) => [p.id + ':' + x[0], x[1]]), p.id + ':' + sel[0], 'dpick', 'scrollx fade-r');
+    h += '<div class="card dstrip">' + d.blocks.map((b) => dayRow(A, p, d, b, now, false)).join('') + bedRow(d) + '</div>';
+    return h + '<div class="acts">' + btn('dayof', p.id + ':' + sel[2], 'btn ghost small', icon('clock', 'sm') + 'The whole day') + '</div>';
+  };
+  // The whole day ('dayof', V.arg "id:day"): every block with its hours, mood and what happened in it.
+  UI.dayof = (A) => {
+    W.use(A);
+    const T = ST.T, now = A.now(), a = String(A.V.arg || '').split(':'), p = P(+a[0]), day = +a[1];
+    if (!p || !ST.Z || !(day <= now.day) || day < p.b) return LOOK.topbar({ back: true, eye: 'A day', title: 'Nobody' });
+    const d = ST.Z.day(T, p, day), c = ST.ymd(day), dn = now.day - day, word = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'][c.dow];
+    let h = LOOK.topbar({ back: true, eye: 'A day · ' + esc(ST.dateStr(day)), title: p.fn + '’s ' + (dn === 0 ? 'day' : word), small: p.fn.length > 9 });
+    h += '<div class="card dstrip full">' + d.blocks.map((b) => dayRow(A, p, d, b, now, true)).join('') + bedRow(d) + '</div>';
+    if (Object.keys(d.fix).length) h += '<p class="hint">Some of this day is shown as it was then. Things have changed for ' + esc(p.fn) + ' since.</p>';
+    return h + '<p class="hint">Worked out from what really happened that day. It matches the map hour by hour. Looking never changes the town.</p>';
+  };
 
   // ---------- one person ----------
   UI.person = (A) => {
@@ -195,7 +224,7 @@
       const pl = T.L[h0.pl], mem = h0.m.map(P).filter((o) => o && o !== p);
       h += '<div class="list boxed">' + LOOK.row({ act: 'hh', arg: h0.i, face: LOOK.faceStack(mem.length ? mem : [p], 32, 3), title: 'The ' + esc(ST.hhName(h0)) + ' home', sub: (mem.length ? 'Lives with ' + esc(ST.list(mem.slice(0, 3).map((o) => o.fn)) + (mem.length > 3 ? ' and others' : '')) : 'Lives alone') + (pl ? ' · ' + esc(pl.st) : '') }) + '</div>';
     }
-    if (!gone) { h += LOOK.label('Today') + '<div class="card">' + schedule(p, now) + '</div>'; }
+    if (!gone) h += UI.dayStrip(A, p, now);
     h += UI.personNow(A, p);
     if (p.d) h += UI.obitCard(A, p);
     if (p.d && p.bur) { const cem = T.L.find((l) => l.k === 'cemetery'); h += '<div class="note">Buried at Hillside Cemetery.</div>' + (cem ? btn('showmap', cem.i, 'wide', icon('pin', 'sm') + 'Show on the map') : '') + UI.carriers(A, p); }

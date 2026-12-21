@@ -11,6 +11,7 @@
     id: 'deep0',
     title: 'Deep where you look',
     items: [
+      { t: 'Open anyone’s page and see their day, hour by hour: it matches the map.', try: 'Open someone grown up, Now tab: under “Day with” their day runs from getting up to bed. Tap Yesterday, then the pin beside an hour from this morning: the Map opens at that hour with them ringed where the day says.' },
       'Looking closely never changes the town: whatever you open, and however often, the town goes on just the same.',
       { t: 'Town records write big counts with commas, so a count of people no longer looks like a year.', try: 'Open the Town tab, then Records: the last two rows count people, and a count over a thousand has a comma (1,234 people).' },
       { t: 'Shops, farms, the mill, the school and the town offices keep books now. Open one to see this year: money in, money out and its regular visits.', try: 'Open the Map, tap the diner, then Open: under This year it shows money in, money out and regular visits, and a line for last year.' },

@@ -299,6 +299,7 @@ let playT = null;
   phase = CREATED.play = {};
   // Step 12 (S1-C): on 20 sampled days, the town's clock as the day built it against ST.whereIs for everyone on it.
   let probeN = 0, probeOk = 0, probeDays = 0; const probeBad = {};
+  let d1N = 0, d1Ok = 0, d1MapN = 0, d1MapOk = 0; const d1Bad = [];
   for (let i = 0; i < days; i++) {
     // A year at a time between two calibrations (the calibration's own time is not play).
     if (i > 0 && i % 365 === 0 && days - i >= 365) { const f = cpu() - t0 - watchMs, n = i - d0; watchMs = 0; phase = null; const c1 = calibrate(); phase = CREATED.play; yr.push(f / n / ((c0 + c1) / 2) * 1000); playMs += f; c0 = c1; t0 = cpu(); d0 = i; }
@@ -306,6 +307,20 @@ let playT = null;
     if (i % 182 === 91) {
       const T = ST.T, a = ST.K ? ST.K(T).at : null; if (!a || a.day !== T.day) continue; probeDays++;
       (ST.ATHOURS || []).forEach((h) => { const x = a['h' + h]; if (!x) return; T.live.forEach((id) => { if (id >= x.pos.length || x.pos[id] === -9) return; probeN++; const w = ST.whereIs(T.P[id], T.day, h); if (w.pl === x.pos[id]) probeOk++; else probeBad[w.act] = (probeBad[w.act] || 0) + 1; }); });
+      // S1.5-C (D1, 1.8 step 12): the day strip of 10 people at the hour the town's clock wrote down equals the clock
+      // (where no event of theirs is at that hour), and the Map at a non-anchor hour equals the strip. Display time is
+      // not play time.
+      if (ST.Z && ST.Z.day) {
+        const w0 = cpu(), Z = ST.Z; Z.clear();
+        const ids = T.live.filter((id) => T.day - T.P[id].b >= 16 * 365.25);
+        for (let n = 0; n < 10; n++) {
+          const id = ids[Math.floor(ST.hashK(7, 'd1', T.day, n) * ids.length)], p = T.P[id], d = Z.day(T, p, T.day), an = Z.anchors(T, 'p', id, T.day);
+          (ST.ATHOURS || []).forEach((h) => { const x = a['h' + h]; if (!x || id >= x.pos.length || x.pos[id] === -9 || an.ev.some((e) => e.h === h && e.pl != null)) return; d1N++; if (d.hours[h] === x.pos[id]) d1Ok++; });
+          const m = Z.CHECK.day(T, d); if (m && d1Bad.length < 3) d1Bad.push(ST.full(p) + ': ' + m);
+          [10, 15, 21].forEach((h) => { const s = ST.snapshot({ day: T.day, hour: h, min: 0 }).where[id]; d1MapN++; if (s && s.pl === d.hours[h]) d1MapOk++; else if (d1Bad.length < 3) d1Bad.push(ST.full(p) + ' at ' + h + ': the Map has ' + (s ? s.pl : 'nothing') + ', the strip ' + d.hours[h]); });
+        }
+        watchMs += cpu() - w0;
+      }
     }
   }
   phase = null;
@@ -313,6 +328,13 @@ let playT = null;
   if (probeDays < 15 || probeN < 3000) fail('S1-C: the town\'s clock was written on only ' + probeDays + ' of 20 sampled days (' + probeN + ' places)');
   else if (probeOk < probeN * 0.97) fail('S1-C: the town\'s clock agrees with whereIs for only ' + out.probe + '% (at least 97%); differs on ' + JSON.stringify(probeBad));
   console.log('Clock probe: ' + probeOk + ' of ' + probeN + ' places on ' + probeDays + ' days agree with whereIs (' + out.probe + '%)' + (probeN > probeOk ? '; the rest changed later that day: ' + JSON.stringify(probeBad) : ''));
+  if (ST.Z && ST.Z.day) {
+    out.d1 = d1N ? r2(d1Ok / d1N * 100) : null;
+    if (d1MapN < 150) fail('S1.5-C: the day strip was checked on only ' + d1MapN / 3 + ' (person, day) pairs (at least 50)');
+    if (d1Ok < d1N * 0.97) fail('S1.5-C (D1): the day strip agrees with the town\'s clock for only ' + out.d1 + '% (at least 97%)');
+    d1Bad.forEach((m) => fail('S1.5-C (D1): ' + m));
+    console.log('Day strip: ' + d1Ok + ' of ' + d1N + ' clock places agree (' + out.d1 + '%); the Map at 10, 15 and 21 equals the strip ' + d1MapOk + ' of ' + d1MapN + ' times.');
+  }
   { const f = cpu() - t0 - watchMs; yr.push(f / (days - d0) / ((c0 + calibrate()) / 2) * 1000); playMs += f; }
   const ms = playMs / days, light2 = ST.packLight();
   playT = ST.T; out.msDay = r2(ms); out.msDayR = r2(yr.reduce((a, x) => a + x, 0) / yr.length); out.years = yr.map(r2); out.meter = calibrate.meter; out.kbYr = r2((light2.length - light.length) / 1024 / 10); out.play = townNumbers(ST.T);

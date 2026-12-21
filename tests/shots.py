@@ -92,6 +92,15 @@ try:
         if feud: act('tie', feud); shot('tie-feud'); act('closesheet')
         act('person', ids['secret']); act('tab', 'mind'); shot('person-secret', True)
         act('person', ids['dead']); shot('person-dead')
+        # the day hour by hour (S1.5-C): yesterday on the strip, the whole day, and the Map from a pin on today's strip
+        act('person', ids['adult']); act('dpick', str(ids['adult']) + ':1'); pg.evaluate("document.querySelector('.dstrip') && document.querySelector('.dstrip').scrollIntoView()"); shot('d1-strip-yesterday')
+        act('dayof', str(ids['adult']) + ':' + str(pg.evaluate("ST.T.day") - 1)); shot('d1-whole-day', True)
+        act('person', ids['adult']); act('dpick', str(ids['adult']) + ':0')
+        pin = pg.evaluate("() => { const b = document.querySelector('#screen [data-act=\"daymap\"]'); return b ? b.dataset.arg : null; }")
+        if pin:
+            act('daymap', pin); pg.wait_for_timeout(300)
+            if pg.evaluate("ST.APP.V.screen") != 'map': errors.append('the day strip pin did not open the map')
+            shot('d1-map-at-hour')
         act('hh', ids['hh']); shot('household', True)
         act('go', 'recap'); shot('recap', True)
         act('wheel', 'map'); shot('map'); pg.click('[data-act="place"][data-arg="%s"]' % ids['busy'], force=True) if ids['busy'] is not None else None; shot('map-preview'); act('closesheet'); act('mf', 'trouble'); shot('map-trouble'); act('mz'); shot('map-whole'); act('mz'); act('mf', 'all')

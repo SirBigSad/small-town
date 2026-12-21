@@ -98,6 +98,290 @@
   Z.LIST = Z.LIST || [];
   Z.LIST.push(['anchors', (T, s, day) => Z.anchors(T, s.kind || 'p', s.id, day)]);
 
+  // ---------- the day hour by hour (S1.5-C, D1), with one shared fill of errands ----------
+  // One fill for the whole town a day (Z.errands): every close-up that puts people at hours reads it, so the day strip,
+  // the Map and later the till never disagree (PLAN 1.13 rules 10 and 11). An errand comes from a real need: the bills
+  // once a month at the bank, a prescription for a heart, blood pressure, sugar, lungs or joints (or for someone ill at
+  // home, fetched by someone they live with), a check-up at the clinic for anyone with a condition, the truck at the
+  // garage. It goes only into a gap: an hour the town has them at home and awake, never 8, 12 or 7 in the evening (the
+  // hours the town's clock writes down), never an hour of a usual or of an event of theirs, and only while the place is
+  // open (the bank shuts at 3, so it comes first).
+  // Opening hours the simulation does not keep (it keeps ST.OPEN, which wins where it has the kind), and the days a place
+  // is open (bit d for weekday d, Sunday 0).
+  Z.HRS = { bank: [9, 15], pharmacy: [9, 18], clinic: [8, 17], garage: [8, 17], hall: [8, 17] };
+  Z.DAYS = { bank: 62, hall: 62, clinic: 62, pharmacy: 126, garage: 126 };
+  Z.openAt = (l, h, dow) => {
+    if (!l || l.ruin || (l.biz && l.biz.closed)) return false;
+    if (Z.DAYS[l.k] != null && !(Z.DAYS[l.k] & (1 << dow))) return false;
+    const o = ST.OPEN[l.k] || Z.HRS[l.k] || [8, 17]; return h >= o[0] && h < o[1];
+  };
+  const RXK = { heart: 1, bp: 1, sugar: 1, lungs: 1, arth: 1 };
+  const ERK = { bill: ['bank', 'paying the bills'], rx: ['pharmacy', 'picking up a prescription'], rxfor: ['pharmacy', 'picking up medicine'], chk: ['clinic', 'at the doctor for a check-up'], truck: ['garage', 'getting the truck looked at'] };
+  Z.ERK = ERK;
+  // The first weekday a place of this kind is open on or after the target day of the month (target 1-28).
+  const onDay = (c, target, kind) => {
+    if (c.d < target || c.d > target + 3) return false;
+    let dow = ((c.dow - (c.d - target)) % 7 + 7) % 7, d = target; const ok = Z.DAYS[kind] || 127;
+    for (let n = 0; n < 4 && !(ok & (1 << dow)); n++) { d++; dow = (dow + 1) % 7; }
+    return d === c.d;
+  };
+  const lotK = (T, k) => { for (let i = 0; i < T.L.length; i++) { const l = T.L[i]; if (l.k === k && !(l.biz && l.biz.closed) && !l.ruin) return i; } return -1; };
+  // The houred events of each person that day: { id: [{ i, k, h, pl }] }, one pass over the day's events.
+  const LONGEV = { wedding: 1, funeral: 1, vote: 1, graduated: 1, pageant: 1, election: 1 };
+  Z.LONGEV = LONGEV;
+  const dayIdx = (T, day) => {
+    const c = cache(T), key = 'ix:' + day; let x = c.get(key); if (x) return x;
+    x = new Map(); const hs = HSET();
+    dayEvents(T, day).forEach((e) => { if (!hs.has(e.k) || e.p == null || e.p < 0 || e.h == null) return; e.w.forEach((id) => { let a = x.get(id); if (!a) x.set(id, a = []); a.push({ i: e.i, k: e.k, h: e.h, pl: e.p }); }); });
+    c.set(key, x); return x;
+  };
+  // The houred event that puts a person somewhere at this hour: at its own hour (the last one written wins, as in
+  // Z.anchors), or in the second hour of a wedding, a funeral, a council meeting or another long one.
+  const evAt = (T, id, day, h) => {
+    const a = dayIdx(T, day).get(id); if (!a) return null;
+    let own = null, long = null;
+    for (let n = 0; n < a.length; n++) { const e = a[n]; if (e.h === h) own = e; else if (e.h === h - 1 && LONGEV[e.k]) long = e; }
+    return own ? [own, 1] : long ? [long, 2] : null;
+  };
+  const ATSET = { 8: 1, 12: 1, 19: 1 };
+  // Is hour h a gap for p that day (at home and awake, nothing decided)? rt: the usuals due that weekday.
+  const gap = (T, p, day, h, home) => {
+    if (ATSET[h] || evAt(T, p.id, day, h)) return false;
+    const rt = p.rt; if (rt) { const dow = ST.ymd(day).dow; for (let i = 0; i < rt.length; i++) { const r = rt[i]; if ((r[1] & (1 << dow)) && h >= r[2] && h < r[2] + 2) return false; } }
+    const w = ST.whereIs(p, day, h); return w.pl === home && home >= 0 && w.act === 'at home';
+  };
+  const homeOf = (T, p) => { const h = p.hh >= 0 ? T.H[p.hh] : null; return h ? h.pl : -1; };
+  const canGo = (T, p, day) => !!p && (!p.d || day < p.d) && !p.aw && day >= p.b + 18 * 365.25 && !(p.out && day <= p.out[0]) && !p.ill && !p.jail;
+  // The first hour p could do an errand at lot pl that day, skipping hours already taken.
+  const firstGap = (T, p, day, pl, used) => {
+    const l = T.L[pl], dow = ST.ymd(day).dow, home = homeOf(T, p);
+    for (let h = 7; h <= 21; h++) if (!used[h] && Z.openAt(l, h, dow) && gap(T, p, day, h, home)) return h;
+    return -1;
+  };
+  // Z.errands(T, day): { day, by: { id: [[place, hour, kind, for whom or -1]] } }, every errand in town that day.
+  Z.errands = (T, day) => {
+    day = day == null ? T.day : day;
+    const c = cache(T), key = 'er:' + day; let out = c.get(key); if (out) return out;
+    const cd = ST.ymd(day), ym = cd.y * 12 + cd.m, need = new Map(), LOT = {};
+    const lot = (k) => (LOT[k] != null ? LOT[k] : (LOT[k] = lotK(T, k)));
+    const add = (p, k, pl, who) => { let a = need.get(p.id); if (!a) need.set(p.id, a = []); a.push([pl, k, who]); };
+    // A household's errand goes to the first grown-up (in an order hashed for that month) who has a gap for it.
+    const byHH = (h, k, pl, salt, who) => { const ids = Z.shuffle(h.m, k, salt, h.i, ym); for (let n = 0; n < ids.length; n++) { const q = T.P[ids[n]]; if (q.id !== who && canGo(T, q, day) && firstGap(T, q, day, pl, {}) >= 0) { add(q, k, pl, who == null ? -1 : who); return; } } };
+    for (let i = 0; i < T.H.length; i++) {
+      const h = T.H[i]; if (!h || h.gone || !h.m || !h.m.length) continue;
+      if (lot('bank') >= 0 && onDay(cd, 1 + Math.floor(Z.h('bill', h.i, ym) * 10), 'bank')) byHH(h, 'bill', lot('bank'), 0, null);
+      if (h.truck && lot('garage') >= 0 && (day + Math.floor(Z.h('truck', h.i) * 120)) % 120 === 0 && (Z.DAYS.garage & (1 << cd.dow))) byHH(h, 'truck', lot('garage'), 0, null);
+    }
+    for (let i = 0; i < T.live.length; i++) {
+      const p = T.P[T.live[i]]; if (!p || (p.d && day >= p.d)) continue;
+      const hc = p.hc || [];
+      if (lot('pharmacy') >= 0 && hc.some((x) => RXK[x[0]] && x[1] <= day) && onDay(cd, 1 + Math.floor(Z.h('rx', p.id, ym) * 27), 'pharmacy')) {
+        if (canGo(T, p, day) && ST.age(p, day) < 85) { if (firstGap(T, p, day, lot('pharmacy'), {}) >= 0) add(p, 'rx', lot('pharmacy'), -1); }
+        else if (p.hh >= 0 && T.H[p.hh]) byHH(T.H[p.hh], 'rxfor', lot('pharmacy'), 'rx', p.id);
+      }
+      if (p.ill && p.hh >= 0 && T.H[p.hh] && lot('pharmacy') >= 0) {
+        const e = p.ill.ev != null ? T.ei[p.ill.ev] : null;
+        if (e && day > e.d && (day - e.d) % 7 === 1 && (Z.DAYS.pharmacy & (1 << cd.dow))) byHH(T.H[p.hh], 'rxfor', lot('pharmacy'), 'ill', p.id);
+      }
+      if (hc.length && lot('clinic') >= 0 && canGo(T, p, day) && (day + Math.floor(Z.h('chk', p.id) * 91)) % 91 === 0 && (Z.DAYS.clinic & (1 << cd.dow))) add(p, 'chk', lot('clinic'), -1);
+    }
+    // Each person's errands in the order the places shut (the bank first), each at the first gap left.
+    const by = {}; let n = 0;
+    Array.from(need.keys()).sort((a, b) => a - b).forEach((id) => {
+      const p = T.P[id], a = need.get(id).slice(), used = {}, list = [];
+      const shut = (x) => { const l = T.L[x[0]], o = ST.OPEN[l.k] || Z.HRS[l.k] || [8, 17]; return o[1]; };
+      a.sort((x, y) => shut(x) - shut(y) || (x[1] < y[1] ? -1 : x[1] > y[1] ? 1 : 0) || x[2] - y[2]);
+      a.forEach((x) => { const h = firstGap(T, p, day, x[0], used); if (h >= 0) { used[h] = 1; list.push([x[0], h, x[1], x[2]]); } });
+      if (list.length) { list.sort((x, y) => x[1] - y[1]); by[id] = list; n += list.length; }
+    });
+    out = { day: day, by: by, n: n };
+    c.set(key, out); return out;
+  };
+  // The words for an errand: "picking up medicine for Ruth", "paying the bills".
+  Z.erAct = (x) => { const q = x[3] >= 0 ? ST.T.P[x[3]] : null; return ERK[x[2]][1] + (q ? ' for ' + q.fn : ''); };
+  const EVACT = { wedding: 'at the wedding', funeral: 'at the funeral', vote: 'at the council meeting', election: 'at the count', argue: 'in an argument', fight: 'in a fight', graduated: 'at graduation', pageant: 'at the pageant', game: 'at the game', ggame: 'at the game', homecoming: 'at homecoming', parade: 'at the parade', fair: 'at the fair', pancake: 'at the pancake breakfast', cantata: 'at the cantata', play: 'at the school play', crash: 'in a wreck', fender: 'in a fender bender', fire: 'at the fire', birth: 'a baby on the way', millfight: 'in a fight at the mill' };
+  // Z.where(T, p, day, hour): where the day strip and the Map have someone at that hour, and why (src):
+  //   'ev'  a houred event of theirs at its hour ('ev2' the second hour of a long one); it wins, as in Z.anchors
+  //   'at'  8, 12 or 19: where the town's clock has them (ST.whereIs, the same inputs)
+  //   'er'  an errand from Z.errands
+  //   ''    otherwise ST.whereIs
+  Z.where = (T, p, day, hour) => {
+    const w = ST.whereIs(p, day, hour);
+    if (w.pl === -2 || (p.d && day >= p.d)) return w;
+    const e = evAt(T, p.id, day, hour);
+    if (e && (e[1] === 1 || !ATSET[hour])) { const x = e[0]; return { pl: x.pl, act: x.pl === w.pl ? w.act : EVACT[x.k] || 'at ' + ST.plName(T.L[x.pl], day), ev: x.i, src: e[1] === 1 ? 'ev' : 'ev2' }; }
+    if (ATSET[hour]) { w.src = 'at'; return w; }
+    const er = Z.errands(T, day).by[p.id];
+    if (er) for (let n = 0; n < er.length; n++) if (er[n][1] === hour) return { pl: er[n][0], act: Z.erAct(er[n]), src: 'er', er: er[n][2] };
+    w.src = ''; return w;
+  };
+  // ---- Z.day(T, p, day): the day strip ----
+  // { id, day, past, wake, bed, up, hours[24], acts[24], fix: { hour: why }, blocks: [{ from, to, pl, act, mood, ev }] }.
+  // hours[h] is Z.where's place at every hour (6-22 are checked), except on a day gone by where a later event shows the
+  // town has changed since (fix): a job they did not have yet, a home they had not moved to, a usual not begun, a place
+  // not open yet becomes "at home"; a job they have lost since puts them back at work. That day's places are kept
+  // (Z.keep), so a strip read again later reads the same even after those events are gone from the record.
+  const JOBGOT = { hired: 1, promoted: 1, tookover: 1, secondjob: 1, commute: 1 }, JOBLOST = { laidoff: 1, retired: 1, layoffs: 1, jailed: 1 };
+  const MOVEK = { movedin: 1, movedout: 1, boughthome: 1, builthome: 1, newhouse: 1, displaced: 1, rebuilt: 1, foreclosed: 1, homeplace: 1, wedding: 1, divorce: 1, separated: 1 };
+  const RTK = { usual: 1, groupnew: 1, movedseats: 1 }, OPENK = { opened: 1, dollaropen: 1, rivalopen: 1, nplantopen: 1, millreopen: 1 };
+  Z.FIXK = { job: JOBGOT, lost: JOBLOST, move: MOVEK, rt: RTK, open: OPENK };
+  const wakeOf = (T, p, day, c) => {
+    const a = ST.age(p, day), h = p.hh >= 0 ? T.H[p.hh] : null, wk = c.dow === 0 || c.dow === 6;
+    if (a >= 16 && h && h.m.some((id) => { const q = T.P[id]; return q !== p && p.kids.indexOf(id) >= 0 && ST.here(q) && day - q.b < 365; })) return [5, 'up with the baby'];
+    if (a < 12) return [7, 'up'];
+    if (p.st === 'student') return [wk ? 9 : 7, 'up'];
+    if (p.job && !wk) { const o = ST.OPEN[T.L[p.job.pl].k] || [8, 17]; return [Math.max(4, Math.min(7, o[0] - 1)), 'up for work']; }
+    const early = ST.lt ? ST.lt(p, 'early') : null;
+    const e = early != null ? !!early && early !== 'late' : Z.h('early', p.id) < 0.5;
+    return p.st === 'retired' ? (e ? [6, 'up early, as always'] : [8, 'up']) : [e ? 6 : 7, 'up'];
+  };
+  const MOODS = { early: ['groggy', 'grumpy before coffee', 'bright'], mid: ['steady', 'busy', 'cheerful'], slump: ['flagging', 'a three o’clock slump', 'steady'], eve: ['easy', 'tired', 'content'], late: ['winding down', 'sleepy', 'restless'] };
+  const MOODS2 = { ill: ['poorly', 'worn out', 'aching', 'feverish'], grief: ['heavy-hearted', 'quiet', 'far away', 'teary'] };
+  // One word a block from a small curve through the day (grumpy before coffee, the three o'clock slump), hashed per hour;
+  // someone ill or grieving has their own words. From S2-A it follows p.md.
+  const moodAt = (T, p, day, h) => {
+    const r = Z.h('mood', p.id, day, h);
+    if (p.ill) return MOODS2.ill[Math.floor(r * 4)];
+    if (p.grief > 60) return MOODS2.grief[Math.floor(r * 4)];
+    const part = h < 9 ? 'early' : h < 14 ? 'mid' : h < 17 ? 'slump' : h < 21 ? 'eve' : 'late';
+    return MOODS[part][Math.floor(r * 3)];
+  };
+  Z.day = (T, p, day) => {
+    p = typeof p === 'number' ? T.P[p] : p; day = day == null ? T.day : day;
+    const c = cache(T), key = 'dy:' + p.id + ':' + day; let out = c.get(key); if (out) return out;
+    const cd = ST.ymd(day), home = homeOf(T, p), hours = [], acts = [], src = [], fix = {};
+    const via = []; // 1: the hour comes from a usual or a circle
+    for (let h = 0; h < 24; h++) { const w = Z.where(T, p, day, h); hours.push(w.pl); acts.push(w.act); src.push(w.src || ''); via.push(w.rt || w.g != null ? 1 : 0); }
+    const past = day < T.day;
+    if (past) {
+      // Later events of theirs that make today's state wrong for that day, the first of each kind (nearest the day).
+      const later = {}, E = T.E; let lo = 0, hi = E.length; while (lo < hi) { const m = (lo + hi) >> 1; if (E[m].d <= day) lo = m + 1; else hi = m; }
+      for (let i = lo; i < E.length; i++) {
+        const e = E[i]; const mine = e.w.indexOf(p.id) >= 0;
+        if (mine && JOBGOT[e.k] && !later.job) later.job = e; if (mine && JOBLOST[e.k] && !later.lost && !later.job) later.lost = e;
+        if (mine && MOVEK[e.k] && !later.move) later.move = e; if (mine && RTK[e.k] && e.p != null && !later['rt' + e.p]) later['rt' + e.p] = e;
+        if (mine && e.k === 'arrived' && !later.came) later.came = e;
+        if (OPENK[e.k] && e.p != null && e.p >= 0 && !later['op' + e.p]) later['op' + e.p] = e;
+      }
+      const jp = p.job ? p.job.pl : -1, wk = cd.dow === 0 || cd.dow === 6;
+      for (let h = 6; h <= 22; h++) {
+        let pl = hours[h], why = null; const s = src[h];
+        if (later.came) { pl = -2; why = later.came.i; acts[h] = 'not in town yet'; }
+        else if (s === 'ev' || s === 'ev2') continue; // that day's own events stand
+        else if (later.job && pl === jp && pl >= 0 && later.job.p === jp) { pl = home; why = later.job.i; acts[h] = 'at home'; }
+        else if (later.lost && pl === home && !wk && later.lost.p != null && later.lost.p >= 0 && T.L[later.lost.p] && h >= (ST.OPEN[T.L[later.lost.p].k] || [8, 17])[0] && h < (ST.OPEN[T.L[later.lost.p].k] || [8, 17])[1] && s !== 'at') { pl = later.lost.p; why = later.lost.i; acts[h] = 'working'; }
+        else if (later.move && pl === home && pl >= 0) { pl = -1; why = later.move.i; acts[h] = acts[h] === 'asleep' ? 'asleep' : 'at home'; }
+        else if (pl >= 0 && pl !== home && ((via[h] && later['rt' + pl]) || later['op' + pl])) { why = ((via[h] && later['rt' + pl]) || later['op' + pl]).i; pl = home; acts[h] = 'at home'; }
+        if (why != null) { hours[h] = pl; fix[h] = why; }
+      }
+    }
+    // Wake and bed: no later than the first hour away from home, no earlier than the last.
+    let [wake, up] = wakeOf(T, p, day, cd), bed = p.drink >= 2 ? 24 : ST.age(p, day) < 12 ? 20 : p.st === 'retired' ? 22 : 23;
+    const athome = (h) => hours[h] === home || hours[h] === -1;
+    for (let h = 4; h < wake; h++) if (!athome(h) || (acts[h] !== 'at home' && acts[h] !== 'asleep')) { wake = h; up = 'up early'; break; }
+    for (let h = 23; h >= bed; h--) if (!athome(h)) { bed = h + 1; break; }
+    for (let h = 0; h < 24; h++) {
+      if ((h < wake || h >= bed) && athome(h)) acts[h] = 'asleep';
+      else if (athome(h) && acts[h] === 'asleep') acts[h] = 'at home';
+    }
+    if (athome(wake) && acts[wake] === 'at home') acts[wake] = up;
+    if (athome(18) && acts[18] === 'at home') acts[18] = 'supper at home';
+    if (p.job && hours[12] === p.job.pl && /^(working|running the place)$/.test(acts[12])) acts[12] = 'lunch at work';
+    else if (athome(12) && acts[12] === 'at home' && ST.age(p, day) >= 5) acts[12] = 'lunch at home';
+    // A day gone by: keep its places, words, waking and bed (and say which hours the kept copy changed: those read as
+    // fixed too), so the day reads the same later, whatever changes in the town. The words run by run ("working~7|...").
+    if (past) {
+      const rle = () => { const r = []; for (let h = 6; h <= 22; h++) { const l = r[r.length - 1]; if (l && l[0] === acts[h]) l[1]++; else r.push([acts[h], 1]); } return r.map((x) => x[0] + '~' + x[1]).join('|'); };
+      const kept = Z.keep('day:' + p.id, day, () => hours.slice(6, 23).concat([rle(), wake, bed, up]));
+      const ka = []; String(kept[17] || '').split('|').forEach((x) => { const i = x.lastIndexOf('~'); for (let n = 0; n < +x.slice(i + 1); n++) ka.push(x.slice(0, i)); });
+      for (let h = 6; h <= 22; h++) {
+        const k = kept[h - 6]; if (k !== hours[h]) { hours[h] = k; fix[h] = 'kept'; }
+        if (ka.length === 17) acts[h] = ka[h - 6]; else if (fix[h] === 'kept') acts[h] = k === -2 ? 'out of town' : k === home || k === -1 ? 'at home' : T.L[k] ? 'at ' + ST.plName(T.L[k], day) : 'out';
+      }
+      if (kept.length >= 21) { wake = kept[18]; bed = kept[19]; up = kept[20]; }
+    }
+    // Blocks: the hours from waking to bed, joined where the place and the words stay the same.
+    const blocks = [];
+    for (let h = Math.max(4, wake); h < Math.min(24, bed); h++) {
+      const b = blocks[blocks.length - 1];
+      if (b && b.pl === hours[h] && b.act === acts[h]) b.to = h + 1;
+      else blocks.push({ from: h, to: h + 1, pl: hours[h], act: acts[h], src: src[h], mood: moodAt(T, p, day, h), ev: [] });
+    }
+    // That day's events go in the block they fall in: a houred one at its own hour, any other at the block its hour is
+    // in (it happened wherever they were then; it is never moved anywhere else).
+    const inBlock = (h) => { for (let n = 0; n < blocks.length; n++) if (h >= blocks[n].from && h < blocks[n].to) return blocks[n]; return h < (blocks[0] || {}).from ? blocks[0] : blocks[blocks.length - 1]; };
+    dayEvents(T, day).forEach((e) => { if (e.w.indexOf(p.id) < 0 || ST.hushed && ST.hushed(e)) return; const b = inBlock(e.h == null ? 12 : e.h); if (b) b.ev.push(e.i); });
+    out = { id: p.id, day: day, past: past, wake: wake, up: up, bed: bed, hours: hours, acts: acts, src: src, fix: fix, blocks: blocks };
+    c.set(key, out); return out;
+  };
+  // The checks (PLAN 1.13): the strip agrees with the town at every hour from 6 to 22.
+  Z.CHECK.errands = (T, out) => {
+    if (!out || !out.list) return 'no errands';
+    const day = out.day, dow = ST.ymd(day).dow, seen = {};
+    for (let n = 0; n < out.list.length; n++) {
+      const x = out.list[n], p = T.P[out.id != null ? out.id : x[4]], pl = x[0], h = x[1];
+      if (!ERK[x[2]]) return 'an errand of an unknown kind ' + x[2];
+      if (!Z.openAt(T.L[pl], h, dow)) return 'an errand at ' + ST.plName(T.L[pl]) + ' at ' + h + ', when it is shut';
+      if (T.L[pl].k !== ERK[x[2]][0]) return 'an errand for the ' + ERK[x[2]][0] + ' at ' + ST.plName(T.L[pl]);
+      if (!gap(T, p, day, h, homeOf(T, p))) return ST.full(p) + '’s errand at ' + h + ' is over something decided';
+      const k = p.id + ':' + h; if (seen[k]) return ST.full(p) + ' has two errands at ' + h; seen[k] = 1;
+    }
+    return null;
+  };
+  Z.CHECK.day = (T, out) => {
+    if (!out || !out.hours) return 'no day';
+    if (out.none) return null;
+    const p = T.P[out.id], day = out.day, an = Z.anchors(T, 'p', p.id, day), er = Z.errands(T, day).by[p.id] || [];
+    for (let h = 6; h <= 22; h++) {
+      const got = out.hours[h];
+      if (out.fix[h] != null) {
+        if (!out.past) return 'a fixed hour on today';
+        if (out.fix[h] !== 'kept' && !T.ei[out.fix[h]]) return 'hour ' + h + ' was changed for an event the town does not have';
+        if (out.fix[h] !== 'kept' && T.ei[out.fix[h]].d <= day) return 'hour ' + h + ' was changed for an event from before the day';
+        continue;
+      }
+      if (!an.at) { if (got !== -2 && !(p.d && day >= p.d)) return 'a day strip for someone not alive that day'; continue; }
+      const own = an.ev.filter((e) => e.h === h && e.pl != null), long = an.ev.filter((e) => e.h === h - 1 && e.pl != null && LONGEV[e.k]);
+      const x = er.find((y) => y[1] === h);
+      let want;
+      if (got === -2 && ST.whereIs(p, day, h).pl === -2) continue;
+      if (own.length) want = own[own.length - 1].pl;
+      else if (ATSET[h]) want = an.at[h];
+      else if (long.length) want = long[long.length - 1].pl;
+      else if (x) want = x[0];
+      else want = ST.whereIs(p, day, h).pl;
+      if (got !== want) return 'at ' + h + ' the strip has place ' + got + ', the town ' + want;
+    }
+    // The Map at the same hours shows the same place (today only: the Map has no other day).
+    if (day === T.day && ST.snapshot) for (let h = 6; h <= 22; h += 4) { const s = ST.snapshot({ day: day, hour: h, min: 0 }).where[p.id]; if (s && out.fix[h] == null && s.pl !== out.hours[h]) return 'at ' + h + ' the Map has place ' + s.pl + ', the strip ' + out.hours[h]; }
+    for (let n = 0; n < out.blocks.length; n++) { const b = out.blocks[n]; if (b.to <= b.from || (n && b.from !== out.blocks[n - 1].to)) return 'the blocks do not follow on'; }
+    return null;
+  };
+  // No person is in two close-ups at different places in the same hour: the strip, the errands and the Map.
+  Z.CHECK.cross = (T, out) => {
+    if (!out) return 'nothing to cross';
+    const day = out.day, ids = out.kind === 'p' ? [out.id] : (out.ids || []);
+    for (let n = 0; n < ids.length; n++) {
+      const p = T.P[ids[n]]; if (!p || (p.d && day >= p.d) || p.aw) continue;
+      const d = Z.day(T, p, day), er = Z.errands(T, day).by[p.id] || [];
+      for (let i = 0; i < er.length; i++) if (d.fix[er[i][1]] == null && d.hours[er[i][1]] !== er[i][0]) return ST.full(p) + ' is on an errand at ' + er[i][0] + ' at ' + er[i][1] + ' but the strip has ' + d.hours[er[i][1]];
+      if (day === T.day && ST.snapshot) { const h = 6 + Math.floor(Z.h('cross', p.id, day) * 17), s = ST.snapshot({ day: day, hour: h, min: 0 }).where[p.id]; if (s && s.pl !== d.hours[h]) return ST.full(p) + ' is at ' + s.pl + ' on the Map at ' + h + ' and at ' + d.hours[h] + ' on the strip'; }
+    }
+    return null;
+  };
+  Z.LIST.push(['errands', (T, s, day) => {
+    const all = Z.errands(T, day);
+    if ((s.kind || 'p') === 'p') return { id: s.id, day: day, list: all.by[s.id] || [] };
+    const list = []; Object.keys(all.by).forEach((id) => all.by[id].forEach((x) => { if (x[0] === s.id) list.push(x.concat([+id])); }));
+    return { day: day, list: list };
+  }]);
+  Z.LIST.push(['day', (T, s, day) => ((s.kind || 'p') === 'p' && T.P[s.id] && !T.P[s.id].aw && (!T.P[s.id].d || day < T.P[s.id].d) && day >= T.P[s.id].b ? Z.day(T, T.P[s.id], day) : { hours: [], none: 1, id: s.id, day: day })]);
+  Z.LIST.push(['cross', (T, s, day) => {
+    if ((s.kind || 'p') === 'p') return { kind: 'p', id: s.id, day: day };
+    const all = Z.errands(T, day), ids = []; Object.keys(all.by).forEach((id) => { if (all.by[id].some((x) => x[0] === s.id)) ids.push(+id); });
+    return { kind: 'l', ids: ids, day: day };
+  }]);
+
   // ---------- kept close-ups (D112) ----------
   // ST.ZK.d = { [townKey]: { u: last use, items: [[zkey, day, line, ...numbers]] } }; items in the order they were last
   // read (the least recently read first, dropped first at the cap). At most 200 items a town and four towns (the least

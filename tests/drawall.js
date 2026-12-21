@@ -54,6 +54,8 @@ function drawList(H) {
   ['all', 'follow', 'kids', 'work', 'idle', 'old', 'away', 'dead'].forEach((f) => ['name', 'age', 'mood', 'rep'].forEach((s) => draw('people ' + f + ' ' + s, () => UI.people(A), () => { V.pf = f; V.ps = s; })));
   [adult, kid, dead, gone].filter(Boolean).forEach((p) => ['now', 'life', 'ties', 'mind', 'fam'].forEach((t) => draw('person ' + ST.full(p) + ' ' + t, () => UI.person(A), () => { V.arg = p.id; V.tab = t; })));
   [adult, kid].forEach((p) => draw('diary ' + ST.full(p), () => UI.diary(A), () => { V.arg = p.id; }));
+  // The day strip (S1.5-C): each of the last seven days picked on the Now tab, and the whole day page for each.
+  [adult, kid].forEach((p) => { for (let n = 0; n < 7; n++) { draw('day strip ' + ST.full(p) + ' ' + n, () => UI.person(A), () => { V.arg = p.id; V.tab = 'now'; V.dday = [p.id, n]; }); draw('whole day ' + ST.full(p) + ' ' + n, () => UI.dayof(A), () => { V.arg = p.id + ':' + (T.day - n); }); } V.dday = null; });
   Object.keys(adult.r).slice(0, 6).forEach((k) => draw('tie ' + k, () => UI.tieSheet(A, adult, P(+k))));
   T.H.filter((h) => !h.gone).slice(0, 25).forEach((h) => draw('household ' + h.i, () => UI.hh(A), () => { V.arg = h.i; }));
   T.L.filter((l) => l.k !== 'lot').forEach((l) => { draw('place ' + l.i + ' ' + l.k, () => UI.place(A), () => { V.arg = l.i; }); draw('preview ' + l.i, () => UI.placeSheet(A, l)); });
