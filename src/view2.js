@@ -205,6 +205,15 @@
     confessed: (e, F) => (CONFESSED[e.x && e.x.k] || ((F2, e2) => F2.p(e2.w[0]) + ' told the truth about what people had been saying.'))(F, e)
   });
   Object.assign(CAT, { defend: 'gossip', outburst: 'trouble', brokedown: 'loss', binge: 'trouble', walkedoff: 'work', confessed: 'gossip' });
+  // Stage S2-B (R11, R12): the day a death comes round again, and a low stretch noticed, lifted, or ending in the hospital.
+  const NOTICEDHOW = { doctor: (F, q) => ' and got ' + him(q) + ' in to see the doctor.', pastor: (F, q) => ' and asked the pastor to stop by.', outing: (F, q) => ' and took ' + him(q) + ' out for the afternoon.', drink: (F, q) => '. ' + F.f(q.id) + ' said it was nothing, and poured another.' };
+  Object.assign(TXT, {
+    anniv: (e, F) => F.p(e.w[0]) + ' went up to ' + F.f(e.w[1]) + '’s grave. It’s been ' + (e.x && e.x.n > 1 ? e.x.n + ' years.' : 'a year.'),
+    noticed: (e, F) => { const q = P(e.w[1]); return F.p(e.w[0]) + ' noticed ' + F.p(e.w[1]) + ' wasn’t right' + (q && e.x && NOTICEDHOW[e.x.help] ? NOTICEDHOW[e.x.help](F, q) : '.'); },
+    lifted: (e, F) => F.p(e.w[0]) + ' is coming back to ' + ST.pro(P(e.w[0]), 'himself') + '.',
+    hospital: (e, F) => F.p(e.w[0]) + ' spent some weeks in the hospital in Milford.'
+  });
+  Object.assign(CAT, { anniv: 'loss', noticed: 'family', lifted: 'family', hospital: 'loss' });
   Object.assign(CAT, { vfdretire: 'town', torch: 'town', pancake: 'town', rivalopen: 'work', pricewar: 'money', warover: 'work', farmback: 'work', farmsold: 'money', titlerun: 'school', gteam: 'school', ggame: 'school', gseason: 'school', gtitle: 'school' });
   Object.assign(CAT, { shortweeks: 'work', fullweeks: 'work', millrumor: 'gossip', millfight: 'town', millnotice: 'work', millreprieve: 'work', leanyear: 'money', shoplocal: 'town', shophit: 'work', petition: 'town', staked: 'town', newhouse: 'town', tight: 'money', secondjob: 'money', bill: 'money' });
 
@@ -413,6 +422,10 @@
     binge: (e, p) => (mine(e, p) ? 'I don’t remember most of the last three days.' : ''),
     walkedoff: (e, p) => (mine(e, p) ? 'Walked out in the middle of the shift. Didn’t even take my coat.' : ''),
     confessed: (e, p) => (mine(e, p) ? 'I told the truth. Everyone knows now. I slept all night for the first time in months.' : ''),
+    anniv: () => '', // written on the date itself, below
+    noticed: (e, p, o) => (mine(e, p) ? 'Something isn’t right with ' + nm1(e.w[1]) + '. I could see it the minute I walked in.' : nm1(e.w[0]) + ' asked me if I was all right. I said I was fine. I don’t think ' + (o && o.sex === 'f' ? 'she' : 'he') + ' believed me.'),
+    lifted: (e, p) => (mine(e, p) ? 'Felt like myself today. First time in a long while.' : ''),
+    hospital: (e, p) => (mine(e, p) ? 'They’re keeping me in Milford for a while. The nurses are kind. I sleep a lot.' : ''),
     stayed: () => 'We talked until the sun came up. We’re staying together.',
     fair: (e, p) => (mine(e, p) ? (e.x.n > 1 ? 'Won the pie contest again. That makes ' + e.x.n + '. I don’t mean to gloat. I do a little.' : 'Won the pie contest! The ribbon is on the refrigerator.') : 'Second at the fair, behind ' + nm1(e.w[0]) + '. Again.'),
     graduated: () => 'Graduated. Everybody keeps asking what’s next.',
@@ -494,6 +507,8 @@
       const react = ST.rumorReact(p, kn.r, kn.ver, day);
       out.push({ t: vary(['They say ', 'I heard ', 'People are saying ', 'Word is ', 'Somebody told me ', 'It’s all over town that ', 'Heard at the store that '], 49) + ST.rumorText(kn.r, kn.ver).replace(/^The /, 'the ') + '. ' + react, wrong: kn.wrong ? 1 : 0 });
     }
+    // The day someone they still grieve died, a year or more ago (S2-B, R11).
+    if (p.gl && !p.d) { const k = ST.doyKey(day), g = p.gl.find((x) => day - x[2] >= 300 && ST.doyKey(x[2]) === k && P(x[0])); if (g && !(c.m === 1 && c.d === 29)) { const o = P(g[0]), n = Math.round((day - g[2]) / 365.25), rel = ST.relLabel(p, o).replace(/^Late /, '').toLowerCase(); out.push({ t: (n > 1 ? n + ' years' : 'A year') + ' today since ' + (/^(mother|father|husband|wife|son|daughter|brother|sister)$/.test(rel) ? (rel === 'mother' ? 'Mom' : rel === 'father' ? 'Dad' : 'my ' + rel + ' ' + o.fn) : o.fn) + ' died. ' + vary(['I went up to the grave after work.', 'I still pick up the phone to call.', 'Nobody else remembered. That’s all right.', 'I kept busy. It didn’t help.', 'Took flowers up to the cemetery.'], 71) }); } }
     // how the day sat
     const s = ST.hash(p.id, day, 9);
     let end = '';

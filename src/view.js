@@ -269,11 +269,12 @@
 
   // ---- how a person is doing
   // S2-A (R10): the mood that lasts (p.md, -100 to 100) weighs in, and someone in a low spell (p.low), with a mood under
-  // -40 or drinking hard is never "Content" or "Doing fine".
+  // -40 or drinking hard is never "Content" or "Doing fine". S2-B (R12): p.low is the day a low stretch began, and
+  // someone in one reads "Low" (after grief and serious illness).
   ST.moodOf = (p) => {
-    const n = p.n, down = (p.low && p.low > ST.T.day) || (p.md || 0) < -40 || p.drink >= 2;
-    const s = (n[0] + n[1] + n[2] + n[3] + n[4]) / 5 - (p.grief > 0 ? 22 : 0) - (p.ill ? 15 : 0) + (p.md || 0) / 4 - (p.low && p.low > ST.T.day ? 10 : 0);
-    const word = p.grief > 60 ? 'Grieving' : p.ill ? 'Sick and scared' : n[1] < 25 ? 'Worried about money' : n[3] < 28 ? 'Adrift' : n[2] < 22 ? 'Lonely' : n[0] < 30 ? 'Worn out' : down ? 'Low' : s > 74 ? 'Content' : s > 62 ? 'Doing fine' : s > 50 ? 'Getting by' : 'Low';
+    const n = p.n, down = !!p.low || (p.md || 0) < -40 || p.drink >= 2;
+    const s = (n[0] + n[1] + n[2] + n[3] + n[4]) / 5 - (p.grief > 0 ? 22 : 0) - (p.ill ? 15 : 0) + (p.md || 0) / 4 - (p.low ? 10 : 0);
+    const word = p.grief > 60 ? 'Grieving' : p.ill ? 'Sick and scared' : p.low ? 'Low' : n[1] < 25 ? 'Worried about money' : n[3] < 28 ? 'Adrift' : n[2] < 22 ? 'Lonely' : n[0] < 30 ? 'Worn out' : down ? 'Low' : s > 74 ? 'Content' : s > 62 ? 'Doing fine' : s > 50 ? 'Getting by' : 'Low';
     return { score: Math.round(ST.clamp(s, 0, 100)), word: word };
   };
   ST.repWord = (p) => (p.rep > 45 ? 'Respected' : p.rep > 22 ? 'Well liked' : p.rep > -8 ? 'Known around town' : p.rep > -35 ? 'Talked about' : 'Shunned');

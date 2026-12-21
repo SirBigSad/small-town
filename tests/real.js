@@ -216,7 +216,7 @@ EXPECT.push(
   ['S2', (T, w) => { if (w !== 'hist') return null; noS2 += T.R.reduce((a, r) => a + (r.no ? Object.keys(r.no).length : 0) + (r.dq ? Object.keys(r.dq).length : 0), 0); if (T.seed !== 11) return null; const n = noS2; noS2 = 0; return n ? null : 'nobody in 3 towns doubts or refuses to believe any story'; }, 'someone won\'t believe it'],
   ['S2', (T) => { const e = T.E.find((x) => x.k === 'defend' && (!x.c || !T.R[x.x.r] || x.c[0] !== T.R[x.x.r].ev)); return e ? 'standing up for someone does not cite the story (' + ST.text(e) + ')' : null; }, 'defend cites the rumour'],
   ['S2', (T) => { const e = T.E.find((x) => SNAPK.indexOf(x.k) >= 0 && !(x.c && x.c.length)); return e ? e.k + ' cites nothing: ' + ST.text(e) : null; }, 'strain cites what caused it'],
-  ['S2', (T) => { const p = T.live.map(ST.P).find((x) => (x.md < -40 || (x.low && x.low > T.day) || x.drink >= 2) && /^(Content|Doing fine)$/.test(ST.moodOf(x).word)); return p ? ST.full(p) + ' is “' + ST.moodOf(p).word + '” with a mood of ' + p.md : null; }, 'a low mood is never Content'],
+  ['S2', (T) => { const p = T.live.map(ST.P).find((x) => (x.md < -40 || x.low || x.drink >= 2) && /^(Content|Doing fine)$/.test(ST.moodOf(x).word)); return p ? ST.full(p) + ' is “' + ST.moodOf(p).word + '” with a mood of ' + p.md : null; }, 'a low mood is never Content'],
   ['S2', (T) => { if (!ST.Z || !ST.Z.day) return null; const ps = T.live.map(ST.P).filter((x) => x.md < -40 && !x.ill && !(x.grief > 60)).slice(0, 12); for (const p of ps) { const m = ST.Z.CHECK.day(T, ST.Z.day(T, p, T.day)); if (m && /long bad mood/.test(m)) return ST.full(p) + ': ' + m; } return null; }, 'the day strip follows the mood'],
   ['S2', (T) => { const g = (T.G || []).find((x) => x.sk && Object.keys(x.sk).some((k) => x.sk[k] >= 3 && x.m.indexOf(+k) >= 0 && x.lead !== +k)); return g ? 'a member still counted after 3 meetings missed in a row' : null; }, 'three missed meetings and they are out']
 );
@@ -224,6 +224,20 @@ EXPECT.push(
 // of build 23's 100 (41, 30 and 29 for seeds 3, 7 and 11).
 let pubS2 = 0;
 EXPECT.push(['S2', (T, w) => { if (w !== 'hist') return null; pubS2 += T.R.filter((r) => r.pub && (ST.SEV[r.k] || 5) >= 6).length; if (T.seed !== 11) return null; const n = pubS2; pubS2 = 0; return n >= 70 ? null : 'only ' + n + ' weighty stories came out in 3 towns\' history (at least 70, build 23 had 100)'; }, 'stories still come out']);
+
+// S2-B (build 24): grief with a shape (R11), the low stretch as an illness (R12), people who change (R13), fears (D14).
+let fearS2 = 0;
+EXPECT.push(
+  ['S2', 'anniv', 0, 15, 'on the date someone died, a year or more later, the people who still grieve go up to the grave'],
+  ['S2', 'noticed', 5, 0, 'someone close notices a low stretch'],
+  ['S2', 'lifted', 10, 0, 'a low stretch lifts when life gets better'],
+  ['S2', (T) => { const p = T.live.map(ST.P).find((x) => x.low && !x.aw && T.day - x.low > 1095 + 31); return p ? ST.full(p) + ' has been in a low stretch since ' + ST.dateStr(p.low) : null; }, 'no low stretch lasts more than three years'],
+  ['S2', (T) => { const p = T.P.find((x) => (x.low > 0) !== (x.lw > 0) || x.lw > 3 || x.low > T.day); return p ? ST.full(p) + ' has a low stretch from ' + p.low + ' at ' + p.lw : null; }, 'a low stretch has a start and a depth'],
+  ['S2', (T, w) => { if (w !== 'hist') return null; const L = ages(T, 40, 200), n = L.filter((p) => p.chg && p.chg.length).length; return n >= L.length * 0.03 ? null : 'only ' + n + ' of ' + L.length + ' grown-ups over 40 were changed by anything (at least 3%)'; }, 'people change'],
+  ['S2', (T, w) => { if (w !== 'hist') return null; const n = T.live.map(ST.P).filter((p) => ST.fears(p).length).length; fearS2 += n; if (T.seed !== 11) return null; const m = fearS2; fearS2 = 0; return m >= 3 ? null : 'only ' + m + ' people in 3 towns carry a fear from a bad memory (at least one a town)'; }, 'a bad memory leaves a fear'],
+  ['S2', (T) => { const p = T.P.find((x) => x.gl && (x.d || x.gl.length > 4 || x.gl.some((g) => g[1] < 10 || !T.P[g[0]] || !T.P[g[0]].d) || Math.abs(x.gl.reduce((a, g) => a + g[1], 0) - x.grief) > 0)); return p ? ST.full(p) + ' grieves ' + JSON.stringify(p.gl) + ' with a sum of ' + p.grief : null; }, 'grief is losses of the dead, adding up'],
+  ['S2', (T) => { const e = T.E.find((x) => (x.k === 'anniv' || x.k === 'noticed' || x.k === 'lifted' || x.k === 'hospital') && !(x.c && x.c.length)); return e ? e.k + ' cites nothing: ' + ST.text(e) : null; }, 'grief and the low stretch cite their causes']
+);
 
 // Kinds too rare for 3 towns that must happen at least once in tests/many.js's 40 towns (its --kinds count).
 const MANYKINDS = ['displaced', 'rebuilt'];
@@ -325,13 +339,15 @@ let playT = null;
   let c0 = calibrate(), t0 = cpu(), d0 = 0, playMs = 0; watchMs = 0;
   phase = CREATED.play = {};
   // Step 12 (S1-C): on 20 sampled days, the town's clock as the day built it against ST.whereIs for everyone on it.
-  let probeN = 0, probeOk = 0, probeDays = 0; const probeBad = {};
+  let probeN = 0, probeOk = 0, probeDays = 0, wfN = 0; const wfBad = []; const probeBad = {};
   let d1N = 0, d1Ok = 0, d1MapN = 0, d1MapOk = 0; const d1Bad = [];
   for (let i = 0; i < days; i++) {
     // A year at a time between two calibrations (the calibration's own time is not play).
     if (i > 0 && i % 365 === 0 && days - i >= 365) { const f = cpu() - t0 - watchMs, n = i - d0; watchMs = 0; phase = null; const c1 = calibrate(); phase = CREATED.play; yr.push(f / n / ((c0 + c1) / 2) * 1000); playMs += f; c0 = c1; t0 = cpu(); d0 = i; }
     ST.stepDay();
     if (i % 182 === 91) {
+      // S2-B (D14): nobody afraid of the water is out at the park on Creek Rd in their free time.
+      { const w0 = cpu(), T = ST.T; T.live.forEach((id) => { const p = T.P[id]; if (!ST.fearOf(p, 'water')) return; for (let h = 9; h < 21; h += 2) { wfN++; const w = ST.whereIs(p, T.day, h); if (/^(at the park|on a bench at the park)$/.test(w.act) && wfBad.length < 3) wfBad.push(ST.full(p) + ' is ' + w.act + ' at ' + h); } }); watchMs += cpu() - w0; }
       const T = ST.T, a = ST.K ? ST.K(T).at : null; if (!a || a.day !== T.day) continue; probeDays++;
       (ST.ATHOURS || []).forEach((h) => { const x = a['h' + h]; if (!x) return; T.live.forEach((id) => { if (id >= x.pos.length || x.pos[id] === -9) return; probeN++; const w = ST.whereIs(T.P[id], T.day, h); if (w.pl === x.pos[id]) probeOk++; else probeBad[w.act] = (probeBad[w.act] || 0) + 1; }); });
       // S1.5-C (D1, 1.8 step 12): the day strip of 10 people at the hour the town's clock wrote down equals the clock
@@ -351,6 +367,8 @@ let playT = null;
     }
   }
   phase = null;
+  wfBad.forEach((m) => fail('S2-B (D14): afraid of the water and still at the park: ' + m));
+  console.log('Fear of the water: ' + wfN + ' hours of people afraid of it looked at, ' + wfBad.length + ' at the park.');
   out.probe = probeN ? r2(probeOk / probeN * 100) : null;
   if (probeDays < 15 || probeN < 3000) fail('S1-C: the town\'s clock was written on only ' + probeDays + ' of 20 sampled days (' + probeN + ' places)');
   else if (probeOk < probeN * 0.97) fail('S1-C: the town\'s clock agrees with whereIs for only ' + out.probe + '% (at least 97%); differs on ' + JSON.stringify(probeBad));
@@ -557,6 +575,32 @@ if (prev && !FAST) {
     } catch (e) { fail(stage + ' forced (' + name + ') broke: ' + e.message); } finally { for (const k in ST.TEST) delete ST.TEST[k]; }
   });
   console.log('Expectations: ' + EXPECT.length + ' rows, ' + FORCE.length + ' forced runs.');
+}
+
+// ---- S2-B on the old-save fixture (a town from before S2, tests/old-save-prev.json.gz): a low stretch kept its end day;
+// opened with this code it keeps its start day and ends when life gets better, so someone low whose old end day falls in
+// the first year of play is still low that day, unless a 'lifted' event names them first. ----
+{
+  const fx = path.join(__dirname, 'old-save-prev.json.gz');
+  if (fs.existsSync(fx)) {
+    let str = zlib.gunzipSync(fs.readFileSync(fx)).toString(); const raw = JSON.parse(str), day0 = raw.day;
+    let want = (raw.P || []).filter((p) => p && p.low > day0 && p.low < day0 + 365 && !p.d && !p.aw && (raw.v || 1) < 8).map((p) => [p.id, p.low]);
+    // None in the fixture: three grown-ups living here are put in one (with its event, as the old code made), ending the old way 60, 150 and 300 days on.
+    if (!want.length && (raw.v || 1) < 8) { const ad = raw.P.filter((p) => p && !p.d && !p.aw && p.hh >= 0 && day0 - p.b > 25 * 365.25 && !p.low).slice(0, 3); ad.forEach((p, i) => { p.low = day0 + [60, 150, 300][i]; const e = { i: raw.eid++, k: 'low', w: [p.id], d: day0, h: 12, m: 2, x: { s: 1 }, f: -2 }; raw.E.push(e); p.why = p.why || {}; p.why.low = e.i; }); want = ad.map((p) => [p.id, p.low]); str = JSON.stringify(raw); }
+    if (want.length) {
+      const keepT = ST.T, keepC = ST.C; let held = 0, bad = [];
+      try {
+        const T = ST.unpack(str), until = Math.max.apply(null, want.map((x) => x[1]));
+        const chk = {}; want.forEach((x) => { (chk[x[1]] = chk[x[1]] || []).push(x[0]); });
+        while (T.day < until) {
+          ST.stepDay();
+          (chk[T.day] || []).forEach((id) => { const p = T.P[id]; if (p.d || p.aw) return; const up = T.E.some((e) => e.k === 'lifted' && e.w[0] === id); if (p.low || up) held++; else bad.push(ST.full(p)); });
+        }
+      } finally { ST.T = keepT; ST.C = keepC; }
+      bad.forEach((n) => fail('S2-B (R12): on the old save, ' + n + '’s low stretch ended on its old end day'));
+      console.log('Old save: ' + want.length + ' low stretches with an old end day in the first year of play, ' + held + ' still low that day (or lifted on record), ' + bad.length + ' ended on the old day.');
+    } else console.log('Old save: nobody in a low stretch ending in its first year (nothing to check for S2-B).');
+  }
 }
 
 // ---- S0-C over all three towns: sudden deaths name the heart, brides' names and enlisting follow the years, hard times

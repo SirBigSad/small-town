@@ -16,7 +16,7 @@ function addPerson(T, o) {
   const base = first(T.P, (p) => p.aw && !p.d && p.sp < 0, 'person away');
   const p = JSON.parse(JSON.stringify(base)), id = T.P.length;
   Object.assign(p, { id: id, fn: 'Zed', ln: 'Lawtest' + id, bn: 'Lawtest' + id, pa: [-1, -1], sp: -1, ex: [], kids: [], hh: -1, job: null, r: {}, mem: [], kn: null,
-    dt: -1, dts: 0, g: null, preg: null, after: null, wid: null, wid0: null, reg: -1, d: 0, arr: T.day - 10, aw: T.day - 10, hc: null, eng: 0, sep: 0, fv: null, fe: null, md: 0, mdh: '', sx: 0, sxm: 0, fool: 0 }, o || {});
+    dt: -1, dts: 0, g: null, preg: null, after: null, wid: null, wid0: null, reg: -1, d: 0, arr: T.day - 10, aw: T.day - 10, hc: null, eng: 0, sep: 0, fv: null, fe: null, md: 0, mdh: '', sx: 0, sxm: 0, fool: 0, gl: null, lw: 0, lwm: 0, chg: null }, o || {});
   T.P.push(p); return p;
 }
 // A new event at the end of the record (today, unless d is given), shaped like the last one of its kind.
@@ -36,6 +36,8 @@ const LAWTEST = {
   'b-mother-age': (ST, T) => { const m = first(T.P, (p) => p.sex === 'f' && p.d === 0 && ageOf(T, p) > 30 && !p.kids.length, 'woman'); const k = addPerson(T, { pa: [m.id, -1], b: m.b + 13 * YR }); m.kids.push(k.id); },
   'b-father-age': (ST, T) => { const f = first(T.P, (p) => p.sex === 'm' && !p.d && ageOf(T, p) > 30, 'man'), m = first(T.P, (p) => p.sex === 'f' && !p.d && Math.abs(p.b - f.b) < 3 * YR && p.kids.every((id) => Math.abs(T.P[id].b - (f.b + 14 * YR)) > 400), 'woman'); const k = addPerson(T, { pa: [m.id, f.id], b: f.b + 14 * YR }); m.kids.push(k.id); f.kids.push(k.id); },
   'b-mood': (ST, T) => { first(live(T), (p) => ageOf(T, p) > 30, 'grown-up').md = 140; },
+  'b-grief': (ST, T) => { const p = first(live(T), (x) => ageOf(T, x) > 30, 'grown-up'); p.gl = [[p.id, 50, T.day, 'love']]; p.grief = 50; },
+  'b-low': (ST, T) => { const p = first(live(T), (x) => ageOf(T, x) > 30 && !x.low, 'grown-up'); p.low = T.day - 30; p.lw = 0; },
   'b-old': (ST, T) => { addPerson(T, { b: T.day - 112 * YR }); },
   'b-born-dead': (ST, T) => { addPerson(T, { b: T.day - 1000, d: T.day - 2000 }); },
   'b-one-death': (ST, T) => { const p = addPerson(T, { b: T.day - 70 * YR, d: T.day }); addEv(T, 'death', [p.id]); addEv(T, 'death', [p.id]); },
@@ -68,10 +70,11 @@ const LAWTEST = {
   'f-two-parents': (ST, T) => { const p = first(live(T), (x) => x.pa[0] >= 0 && x.pa[1] >= 0, 'child of two'), o = first(live(T), (x) => ageOf(T, x) > ageOf(T, p) + 20 && p.pa.indexOf(x.id) < 0, 'grown-up'); o.kids.push(p.id); },
   'f-kids-both': (ST, T) => { const p = first(live(T), (x) => x.kids.length > 0, 'parent'); p.kids = p.kids.slice(1); },
   'f-spouse-both': (ST, T) => { const p = first(live(T), (x) => x.sp >= 0 && ageOf(T, x) > 30 && x.ms && (x.ms - Math.max(x.b, T.P[x.sp].b)) / YR >= 18, 'married'), q = first(unmarried(T, (x) => ageOf(T, x) > 30 && nonKin(ST, x, p) && (!p.ms || (p.ms - x.b) / YR >= 18)), 'single'); p.sp = q.id; },
-  'f-dead-spouse': (ST, T) => { const p = first(unmarried(T, (x) => ageOf(T, x) > 30 && !x.rt), 'single'), d = first(T.P, (x) => x.d && x.sp < 0 && nonKin(ST, x, p), 'dead'); p.sp = d.id; d.sp = p.id; p.ms = d.ms = d.d - 400; },
+  'f-dead-spouse': (ST, T) => { const p = first(unmarried(T, (x) => ageOf(T, x) > 30 && !x.rt), 'single'), d = first(T.P, (x) => x.d && x.sp < 0 && nonKin(ST, x, p) && x.d - 400 - p.b >= 18 * YR && x.d - 400 - x.b >= 18 * YR, 'dead'); p.sp = d.id; d.sp = p.id; p.ms = d.ms = d.d - 400; },
   'f-widow': (ST, T) => { const p = first(live(T), (x) => x.wid == null && ageOf(T, x) > 30, 'person'); p.wid = first(live(T), (x) => x.id !== p.id, 'living').id; },
   'f-dating-both': (ST, T) => { const p = first(unmarried(T, (x) => ageOf(T, x) > 30), 'single'), q = first(unmarried(T, (x) => ageOf(T, x) > 30 && x.id > p.id && nonKin(ST, x, p)), 'single'); q.dt = p.id; },
-  'f-step-dating': (ST, T) => { const L = unmarried(T, (x) => ageOf(T, x) >= 18); let a = null, b = null; L.some((x) => L.some((y) => { if (x.id < y.id && ST.step(x, y)) { a = x; b = y; return true; } return false; })); if (!a) throw new Error('no step pair'); a.dt = b.id; b.dt = a.id; a.dts = b.dts = T.start; },
+  'f-step-dating': (ST, T) => { const L = unmarried(T, (x) => ageOf(T, x) >= 18); let a = null, b = null; L.some((x) => L.some((y) => { if (x.id < y.id && ST.step(x, y)) { a = x; b = y; return true; } return false; })); if (!a) { const M = live(T).filter((x) => x.sp < 0 && !x.sep && ageOf(T, x) >= 18); M.some((x) => M.some((y) => { if (x.id < y.id && ST.step(x, y)) { a = x; b = y; return true; } return false; })); }
+    if (!a) throw new Error('no step pair'); [a, b].forEach((x) => { if (x.dt >= 0 && T.P[x.dt].dt === x.id) T.P[x.dt].dt = -1; }); a.dt = b.id; b.dt = a.id; a.dts = b.dts = T.start; },
   'f-sep': (ST, T) => { first(unmarried(T, (x) => ageOf(T, x) > 30), 'single').sep = T.day; },
   'f-child-alone': (ST, T) => {
     const l = emptyHome(T), k = first(live(T), (x) => ageOf(T, x) > 8 && ageOf(T, x) < 12 && x.hh >= 0, 'child'), oh = T.H[k.hh];
@@ -100,7 +103,7 @@ const LAWTEST = {
   // family of anyone in it still refusing it.
   'k-refuse-out': (ST, T) => { const nk = (x, p) => r0(x, p), r0 = (x, p) => x.kn[p.id] != null && x.ab.indexOf(p.id) < 0 && x.ab.concat(x.v[x.kn[p.id]] ? x.v[x.kn[p.id]].w : []).every((a) => a === p.id || (p.sp !== a && !ST.kin(p, T.P[a])));
     const r = first(T.R, (x) => !x.dead && live(T).some((p) => nk(x, p)), 'rumor with a hearer who is no kin'), q = live(T).find((p) => nk(r, p)); r.pub = 1; r.no = r.no || {}; r.no[q.id] = 1; },
-  'k-defend': (ST, T) => { const r = first(T.R, (x) => !x.dead && !x.pub && Object.keys(x.kn).some((k) => x.ab.indexOf(+k) < 0 && !(x.no && x.no[k]) && T.P[+k] && !T.P[+k].d), 'quiet rumor'), q = +Object.keys(r.kn).find((k) => r.ab.indexOf(+k) < 0 && !(r.no && r.no[k]) && T.P[+k] && !T.P[+k].d); addEv(T, 'defend', [q, r.ab[0], r.ab[0]], { x: { r: r.i }, c: [r.ev] }); },
+  'k-defend': (ST, T) => { const r = first(T.R, (x) => !x.dead && !x.pub && x.ab.every((id) => !T.P[id].d) && Object.keys(x.kn).some((k) => x.ab.indexOf(+k) < 0 && !(x.no && x.no[k]) && T.P[+k] && !T.P[+k].d), 'quiet rumor'), q = +Object.keys(r.kn).find((k) => r.ab.indexOf(+k) < 0 && !(r.no && r.no[k]) && T.P[+k] && !T.P[+k].d); addEv(T, 'defend', [q, r.ab[0], r.ab[0]], { x: { r: r.i }, c: [r.ev] }); },
   'k-memory-event': (ST, T) => { first(live(T), (x) => x.mem && x.mem.length, 'person with memories').mem.push([T.eid + 5000, 0]); },
   // ---- Place ----
   'p-closed-shop': (ST, T) => { const l = first(T.L, (x) => x.biz && !x.biz.pub && !x.biz.closed && x.biz.staff.length && x.k !== 'farm', 'shop with staff'); l.biz.closed = T.day; l.biz.cash = 0; },
@@ -158,6 +161,9 @@ const UNPLAIN = /undefined|NaN|null|\[object|<-|\b(event|household|kind) \d|^[a-
 function run(ST, pack) {
   const fails = [], keepT = ST.T, keepC = ST.C;
   try {
+    // A town whose talk has all died down (every rumour dead, as seed 7 can be just after its past) gets its newest few
+    // stories back on their feet first, so the Knowing laws have talk to break; the base answers use the same town.
+    { const T0 = ST.unpack(pack); if (T0.R && T0.R.length && !T0.R.some((r) => !r.dead)) { T0.R.filter((r) => r.ab.length && r.ab.every((id) => T0.P[id] && !T0.P[id].d)).slice(-6).forEach((r) => { r.dead = 0; }); pack = ST.pack(); } }
     const base = answers(ST, ST.unpack(pack));
     ST.LAWS.forEach((law) => { if (!LAWTEST[law.id]) fails.push('law ' + law.id + ' has no test that breaks it'); });
     Object.keys(LAWTEST).forEach((id) => {

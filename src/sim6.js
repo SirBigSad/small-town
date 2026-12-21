@@ -1,5 +1,6 @@
 // Small Town: inner life (PLAN-REAL S2). S2-A: who believes what they hear (R9), moods with momentum (R10), strain and
-// breaking points (R15).
+// breaking points (R15). S2-B: grief with a shape (R11), the low stretch as an illness (R12), people who change (R13),
+// memories that fade and come back, and the fears they leave (D14).
 // The simulation reads this. Any change here changes towns: raise ST.SIM.
 (function (ST) {
   'use strict';
@@ -83,6 +84,255 @@
   // A false story shown false (slander): whoever believed that version was taken in. Never rolls.
   ST.fooled = (r, ver) => { for (const k in r.kn) { if (r.kn[k] !== ver || (r.no && r.no[k]) || (r.dq && r.dq[k])) continue; const q = P(+k); if (q && !q.d && r.ab.indexOf(q.id) < 0 && r.v[ver].w.indexOf(q.id) < 0) q.fool = Math.min(3, (q.fool || 0) + 1); } };
 
+  // ---------- Grief with a shape (R11) ----------
+  // p.gl: up to 4 losses still carried, [dead id, depth, day of the death, 'love' or 'torn']; p.grief stays their sum
+  // (other code reads it) and p.why.grief the death behind the deepest. How deep it goes is set where the death happens
+  // (ST.die, sim2.js): a husband or wife 200 + 3 a year married, a child 320, a parent 90 + love, a brother or sister
+  // 60 + love / 2, a friend 30 + love / 3. Someone on bad terms with the dead (love under -20) grieves torn: half as deep,
+  // with guilt. Each loss fades on its own, 1.5% a week (a point at least), and is let go under 10. Never rolls.
+  // The simulation reads this. Any change here changes towns: raise ST.SIM.
+  const GLMAX = 4;
+  // The day of the year a death is remembered on: 29 February on the 28th.
+  const doyKey = (day) => { const c = ST.ymd(day); return c.m * 32 + (c.m === 1 && c.d === 29 ? 28 : c.d); };
+  // The days looked up: a 29 February looks up nothing (those dates are kept on the 28th).
+  const doyLook = (day) => { const c = ST.ymd(day); return c.m === 1 && c.d === 29 ? -1 : c.m * 32 + c.d; };
+  ST.doyKey = doyKey;
+  // Who has a death to remember on each day of the year, beside the town (never saved), rebuilt when a loss is added or
+  // let go.
+  const doyMap = (T) => {
+    const K = ST.K(T); if (K.doy) return K.doy;
+    const m = K.doy = {};
+    for (let i = 0; i < T.P.length; i++) { const g = T.P[i].gl; if (!g) continue; for (let j = 0; j < g.length; j++) { const k = doyKey(g[j][2]), a = m[k] || (m[k] = []); if (a[a.length - 1] !== i) a.push(i); } }
+    return m;
+  };
+  // A loss let go leaves its id on the day (every reader checks the loss itself), so the cache only has to hold every
+  // day a rebuild would.
+  ST.KCHK.push((T) => { const o = ST.K(T).doy; if (!o) return null; ST.K(T).doy = null; const n = doyMap(T); ST.K(T).doy = o; for (const k in o) for (let i = 1; i < o[k].length; i++) if (o[k][i - 1] >= o[k][i]) return 'the days of the year that bring back a death are out of order'; for (const k in n) if (n[k].some((id) => !o[k] || o[k].indexOf(id) < 0)) return 'the days of the year that bring back a death differ from a rebuild'; return null; });
+  // Kept in id order, as a rebuild has them (the day hook makes its moments in that order).
+  const glAdd = (T, id, day) => { const m = ST.K(T).doy; if (!m) return; const k = doyKey(day), a = m[k] || (m[k] = []); let i = a.length; while (i > 0 && a[i - 1] > id) i--; if (a[i - 1] !== id) a.splice(i, 0, id); };
+  // The sum, and the death behind the deepest loss.
+  const glUpd = (p) => {
+    const g = p.gl; if (!g) return;
+    let s = 0, top = null; for (let i = 0; i < g.length; i++) { s += g[i][1]; if (!top || g[i][1] > top[1]) top = g[i]; }
+    p.grief = s; const d = top ? ST.T.P[top[0]] : null; if (d && d.dEv && ST.T.ei[d.dEv]) p.why.grief = d.dEv;
+  };
+  ST.griefMax = (p) => { let m = 0; const g = p.gl; if (g) for (let i = 0; i < g.length; i++) if (g[i][1] > m) m = g[i][1]; return m; };
+  // How deep one loss still goes (a town from before S2 has only the sum).
+  ST.griefFor = (p, id) => { const g = p.gl; if (!g) return p.grief || 0; for (let i = 0; i < g.length; i++) if (g[i][0] === id) return g[i][1]; return 0; };
+  ST.grieve = (o, dead, depth, e) => {
+    if (!o || o.d || o === dead) return;
+    const T = ST.T, a = o.r[dead.id] ? o.r[dead.id][0] : 0;
+    let k = 'love';
+    if (a < -20) { k = 'torn'; depth /= 2; if (o.why.guilt == null) o.why.guilt = e; }
+    depth = Math.round(depth); if (depth < 10) return;
+    const g = o.gl || (o.gl = []);
+    for (let i = 0; i < g.length; i++) if (g[i][0] === dead.id) { if (depth > g[i][1]) g[i][1] = depth; glUpd(o); return; }
+    g.push([dead.id, depth, ST.C.day, k]);
+    if (g.length > GLMAX) { let lo = 0; for (let i = 1; i < g.length; i++) if (g[i][1] < g[lo][1]) lo = i; g.splice(lo, 1); }
+    X.hold(e); glUpd(o); glAdd(T, o.id, ST.C.day);
+  };
+  // A town saved before S2 kept one number: it becomes one loss, the death in p.why.grief, at its depth.
+  const lazyGl = (p) => {
+    const T = ST.T, e = p.why.grief != null ? T.ei[p.why.grief] : null; if (!e || e.k !== 'death') return false;
+    const d = T.P[e.w[0]]; if (!d || d === p) return false;
+    p.gl = [[d.id, Math.round(p.grief), e.d, 'love']]; X.hold(e.i); glAdd(T, p.id, e.d); return true;
+  };
+  // Husband and wife grieving the same child, one far deeper than the other (by more than 100): the death of that child,
+  // else -1. Pure.
+  ST.griefGap = (p, s) => {
+    if (!p || !s || !p.gl || !s.gl) return -1;
+    const T = ST.T;
+    for (let i = 0; i < p.gl.length; i++) {
+      const id = p.gl[i][0]; if (p.kids.indexOf(id) < 0 || s.kids.indexOf(id) < 0) continue;
+      for (let j = 0; j < s.gl.length; j++) if (s.gl[j][0] === id && Math.abs(p.gl[i][1] - s.gl[j][1]) > 100) { const d = T.P[id]; return d && d.dEv && T.ei[d.dEv] ? d.dEv : -1; }
+    }
+    return -1;
+  };
+  // Every week, every age (children's grief fades too). Before the mood's own weekly pull, which reads the sum.
+  ST.hook('weekAll', (p) => {
+    if (!p.grief) return;
+    const T = ST.T;
+    if (!p.gl && !lazyGl(p)) { const v = p.grief - Math.max(1, Math.round(p.grief * 0.015)); p.grief = v < 10 ? 0 : v; return; }
+    const g = p.gl; let drop = false;
+    for (let i = g.length - 1; i >= 0; i--) { const v = g[i][1] - Math.max(1, Math.round(g[i][1] * 0.015)); if (v < 10) { g.splice(i, 1); drop = true; } else g[i][1] = v; }
+    if (drop && !g.length) { p.gl = null; p.grief = 0; return; }
+    // The grief gap: every other week their love for each other slips a point (half a point a week).
+    if (p.sp >= 0 && p.id < p.sp && ((ST.C.day / 7) | 0) & 1) {
+      const s = T.P[p.sp];
+      if (s && !s.d && ST.griefGap(p, s) > 0) { const a = p.r[s.id], b = s.r[p.id]; if (a && a[0] > -100) a[0]--; if (b && b[0] > -100) b[0]--; }
+    }
+    glUpd(p);
+  });
+  // Is today, for them, the day someone they still grieve died (a year or more ago, buried here)? Pure (whereIs reads it).
+  ST.annivOn = (p, day, T0) => {
+    const T = T0 || ST.T, g = p.gl; if (!g) return null;
+    const k = doyLook(day); if (k < 0) return null;
+    const ids = doyMap(T)[k]; if (!ids || ids.indexOf(p.id) < 0) return null;
+    for (let i = 0; i < g.length; i++) { if (day - g[i][2] < 300 || doyKey(g[i][2]) !== k) continue; const d = T.P[g[i][0]]; if (d && d.bur) return g[i]; }
+    return null;
+  };
+  // The day hook: on the date, the grief comes back (30 deeper for a week); in play, up to the grave in the afternoon.
+  ST.hook('day', (C) => {
+    const T = ST.T, m = doyMap(T), k = doyLook(C.day), k7 = doyLook(C.day - 7);
+    const ids = k >= 0 ? m[k] : null, ids7 = k7 >= 0 ? m[k7] : null;
+    if (ids) for (let n = 0; n < ids.length; n++) {
+      const p = T.P[ids[n]], g = p.gl; if (!g || p.d) continue;
+      for (let i = 0; i < g.length; i++) {
+        if (C.day - g[i][2] < 300 || doyKey(g[i][2]) !== k) continue;
+        g[i][1] += 30; glUpd(p);
+        if (ST.coarse || p.aw || p.out || C.day - p.b < 3652) continue;
+        const d = T.P[g[i][0]], cem = d && d.bur && d.dEv && T.ei[d.dEv] ? ST.firstLot('cemetery') : null;
+        if (cem) ST.ev('anniv', [p.id, d.id], { m: 1, p: cem.i, h: 16, c: [d.dEv], x: { n: Math.round((C.day - g[i][2]) / 365.25) } });
+      }
+    }
+    if (ids7) for (let n = 0; n < ids7.length; n++) {
+      const p = T.P[ids7[n]], g = p.gl; if (!g || p.d) continue;
+      for (let i = 0; i < g.length; i++) if (C.day - 7 - g[i][2] >= 300 && doyKey(g[i][2]) === k7) { g[i][1] = Math.max(10, g[i][1] - 30); glUpd(p); }
+    }
+    // The creek coming up in spring (four wet days in a row) brings the flood back to whoever lived through one.
+    const w = T.wx; if (w && w.wet === 4 && C.m >= 2 && C.m <= 5) X.recall('flood', -1);
+  });
+
+  // ---------- Memories that come back (R11) ----------
+  // A memory's strength (ST.memStr, sim1.js) fades week by week; a new flood or a new accident at the mill brings back
+  // the old ones of the same kind, full strength again (m[2], the day), and with them the feeling: afraid again when the
+  // creek rises. Never rolls.
+  X.recall = (kind, skip) => {
+    const T = ST.T, day = T.day, K = ST.K(T);
+    // Nobody can remember a kind the record no longer holds (a quick look, kept until the next event).
+    const rk = K.rk || (K.rk = {}), seen = rk[kind];
+    if (!seen || seen[0] !== T.eid || seen[1] !== T.E.length) { let n = 0; for (let i = 0; i < T.E.length; i++) if (T.E[i].k === kind) { n = 1; break; } rk[kind] = [T.eid, T.E.length, n]; }
+    if (!rk[kind][2]) return;
+    for (let n = 0; n < T.live.length; n++) {
+      const p = T.P[T.live[n]], m = p.mem; if (!m) continue;
+      for (let i = 0; i < m.length; i++) {
+        const x = m[i]; if (x[0] === skip) continue; const e = T.ei[x[0]]; if (!e || e.k !== kind) continue;
+        if (x.length < 3) x.push(day); else x[2] = day;
+        if (x[1]) { const v = Math.round(p.md + x[1] * 6); p.md = v < -100 ? -100 : v > 100 ? 100 : v; }
+        if (K.fear) delete K.fear[p.id];
+      }
+    }
+  };
+  ST.hook('ev', (e) => { if (e.k === 'millaccident' || e.k === 'flood' || e.k === 'crash') X.recall(e.k, e.i); });
+
+  // ---------- Why she's like this: fears (D14) ----------
+  // A memory of a flood, a fire, a wreck or an accident at the mill that was among the worst of their life (feel -3) and
+  // still strong (over 40) leaves a fear: of the water, of fire, of the road, of the mill. So does the death of someone
+  // close in one ("afraid of the road since Dad died on the county road"). It fades with the memory.
+  // Pure; kept per person for about a month beside the town (and dropped when a memory comes back).
+  // The simulation reads this. Any change here changes towns: raise ST.SIM.
+  const FEARK = { flood: 'water', drowning: 'water', fire: 'fire', crash: 'road', millaccident: 'mill', dogbite: 'dog' };
+  ST.FEARK = FEARK;
+  const NOF = [], DEATHF = (c) => (!c ? null : c === 'the flood' ? 'water' : c === 'an accident at the mill' ? 'mill' : /wreck/.test(c) ? 'road' : null);
+  ST.fears = (p) => {
+    const T = ST.T, m = p.mem; if (!m || !m.length) return NOF;
+    const K = ST.K(T), c = K.fear || (K.fear = {}), b = (T.day / 28) | 0, last = m[m.length - 1][0], o = c[p.id];
+    if (o && o[0] === b && o[1] === m.length && o[2] === last) return o[3];
+    let out = NOF;
+    for (let i = m.length - 1; i >= 0; i--) {
+      const x = m[i]; if (x[1] > -3) continue; const e = T.ei[x[0]]; if (!e) continue; const f = FEARK[e.k] || (e.k === 'death' && e.x ? DEATHF(e.x.c) : null);
+      if (!f || (out !== NOF && out.some((y) => y[0] === f))) continue;
+      if (ST.memStr(x, T.day) > 40) { if (out === NOF) out = []; out.push([f, e.i]); }
+    }
+    c[p.id] = [b, m.length, last, out];
+    return out;
+  };
+  ST.fearOf = (p, k) => { const f = ST.fears(p); for (let i = 0; i < f.length; i++) if (f[i][0] === k) return f[i][1]; return 0; };
+
+  // ---------- People change (R13) ----------
+  // X.shift moves one trait (kept from 2 to 98) after something that would change a person, and writes it down:
+  // p.chg, up to 6 [trait, how much, the event]. Called from prison, a first grandchild, a deadly wreck, getting sober,
+  // being widowed, losing a child, getting well, a wrong conviction and finding out the truth about an affair.
+  X.shift = (p, ti, d, e) => {
+    if (!p || p.d) return;
+    const v = p.t[ti], n = clamp(Math.round(v + d), 2, 98); if (n === v) return;
+    p.t[ti] = n; const c = p.chg || (p.chg = []);
+    c.push([ti, n - v, e != null && e > 0 && ST.T.ei[e] ? e : -1]); if (c.length > 6) c.shift();
+    if (e > 0) X.hold(e);
+  };
+  // A first grandchild softens a grandparent.
+  ST.hook('born', (kid) => {
+    const T = ST.T;
+    for (let i = 0; i < 2; i++) {
+      const par = kid.pa[i] >= 0 ? T.P[kid.pa[i]] : null; if (!par) continue;
+      for (let j = 0; j < 2; j++) {
+        const g = par.pa[j] >= 0 ? T.P[par.pa[j]] : null; if (!g || g.d || g.aw) continue;
+        let n = 0; for (let k = 0; k < g.kids.length && n < 2; k++) { const c = T.P[g.kids[k]]; if (c) n += c.kids.length; }
+        if (n === 1 && kid.bEv > 0) { X.shift(g, TR.kind, 5, kid.bEv); X.shift(g, TR.temper, -4, kid.bEv); }
+      }
+    }
+  });
+  // Getting older, without anything happening: a temper cools after 45 (0.4 a year), a person sets in their ways after 50
+  // (0.3 a year), in whole points on the years the tenths add up. Never rolls.
+  ST.hook('year', () => {
+    const T = ST.T, day = T.day;
+    for (let n = 0; n < T.live.length; n++) {
+      const p = T.P[T.live[n]], a = (day - p.b) / 365.25; if (a < 46) continue;
+      if (Math.floor((a - 45) * 0.4) > Math.floor((a - 46) * 0.4) && p.t[TR.temper] > 2) p.t[TR.temper]--;
+      if (a >= 51 && Math.floor((a - 50) * 0.3) > Math.floor((a - 51) * 0.3) && p.t[TR.trad] < 98) p.t[TR.trad]++;
+    }
+  });
+
+  // ---------- The low stretch as an illness (R12) ----------
+  // p.low is the day a low stretch began (0 when there is none) and p.lw how bad it is, 1 to 3. Each month it gets worse
+  // while its causes last (out of work, a grief over 150, a divorce under a year old, a mood under -50) and eases with
+  // support (two people who love them seen in the last month, a job, a mood above 0; time, after nine months and two
+  // years): a month at a time, worse half the time and better a quarter of the time. Three years at most. Someone close may notice (a husband or wife, the best friend, a brother or sister, warm and outgoing enough):
+  // the doctor, the pastor or an afternoon out, or, for a drinker, more drink. At its worst with nobody noticing for three
+  // months: some weeks in the hospital in Milford. When it reaches 0 it lifts.
+  // The simulation reads this. Any change here changes towns: raise ST.SIM.
+  const okE = (T, x) => x != null && x > 0 && !!T.ei[x];
+  const warmSeen = (p, day) => { let n = 0; const T = ST.T; for (const k in p.r) { const r = p.r[k]; if (r[0] > 50 && day - r[3] <= 30) { const o = T.P[+k]; if (o && !o.d && !o.aw && ++n >= 2) return n; } } return n; };
+  const warm = (o) => o && !o.d && !o.aw && !o.jail && o.t[TR.soc] + o.t[TR.kind] > 110;
+  const noticer = (p, T) => {
+    if (p.sp >= 0 && !p.sep) { const s = T.P[p.sp]; if (warm(s)) return s; }
+    let best = null, bv = 50;
+    for (const k in p.r) { const v = p.r[k][0]; if (v > bv) { const o = T.P[+k]; if (o && !o.d && !o.aw && o.hh !== p.hh && !ST.kin(p, o) && (o.b < p.b ? p.b - o.b : o.b - p.b) < 7305) { best = o; bv = v; } } }
+    if (best && warm(best)) return best;
+    const sb = ST.sibs(p); for (let i = 0; i < sb.length; i++) { const o = sb[i] >= 0 ? T.P[sb[i]] : null; if (o && warm(o) && T.day - o.b > 6574) return o; }
+    return null;
+  };
+  const roleIn = (k, role) => { const l = ST.firstLot(k); if (!l || !l.biz || l.biz.closed) return false; const s = l.biz.staff; for (let i = 0; i < s.length; i++) { const q = ST.T.P[s[i]]; if (q && q.job && q.job.role === role) return true; } return false; };
+  ST.hook('hh', (h) => {
+    const T = ST.T, C = ST.C;
+    for (let n = 0; n < h.m.length; n++) { const p = T.P[h.m[n]]; if (p.low && !p.d && !p.aw) lowMonth(p, T, C); }
+  });
+  function lowMonth(p, T, C) {
+    const w = p.why;
+    if (!p.lw) p.lw = 1;
+    if (p.out && p.out[1] === 'hospital' && C.day <= p.out[0]) return;
+    let noted = okE(T, w.lownote) && T.ei[w.lownote].d >= p.low, ease = 0;
+    // What it began with (a town from before S2 may not have it on record: then what weighs on them most).
+    const root = okE(T, w.low) ? w.low : ST.strainCause(p);
+    if (!noted && root > 0 && C.day - p.b >= 6574) {
+      const o = noticer(p, T);
+      if (o && ST.ch(0.25)) {
+        const k = p.drink >= 1 ? 'drink' : roleIn('clinic', 'doctor') ? 'doctor' : p.t[TR.faith] > 45 && roleIn('church', 'pastor') ? 'pastor' : 'outing';
+        const e = ST.ev('noticed', [o.id, p.id], { m: 2, c: [root], x: { s: 1, help: k }, f: 1 });
+        w.lownote = e; w.lowhelp = e; noted = true; p.lwm = 0; ST.bump(o, p, 4, 4);
+        if (k === 'drink') { p.drink = Math.min(3, p.drink + 1); if (p.drink >= 2 && p.why.drinking == null) p.why.drinking = e; } else ease = k === 'doctor' ? 2 : 1;
+      }
+    }
+    const yrs = C.day - p.low;
+    const cause = (p.st === 'jobless' ? 1 : 0) + (ST.griefMax(p) > 150 ? 1 : 0) + (okE(T, w.divorce) && C.day - T.ei[w.divorce].d < 365 ? 1 : 0) + (p.md < -50 ? 1 : 0);
+    const sup = (warmSeen(p, C.day) >= 2 ? 1 : 0) + (p.job ? 1 : 0) + (p.md > 0 ? 1 : 0) + (yrs > 270 ? 1 : 0) + (yrs > 730 ? 1 : 0);
+    let d = -ease;
+    if (sup > cause) { if (ST.ch(0.25)) d -= 1; } else if (cause > sup && ST.ch(0.5)) d += 1;
+    const lw = clamp(p.lw + d, 0, 3);
+    // Three years is as long as one lasts.
+    if (lw === 0 || yrs > 1095) { lifted(p, T); return; }
+    p.lw = lw;
+    if (lw < 3 || noted) { p.lwm = 0; return; }
+    if (++p.lwm < 3 || root < 0) return;
+    const e = ST.ev('hospital', [p.id], { m: 2, c: [root], x: { s: 1 }, f: -1 });
+    ST.setOut(p, C.day + 14 + ST.ri(17), 'hospital'); p.lw = 2; p.lwm = 0; w.lowhelp = e;
+  }
+  function lifted(p, T) {
+    const w = p.why, cz = okE(T, w.lowhelp) && T.ei[w.lowhelp].d >= p.low ? w.lowhelp : p.job && okE(T, w.job) && T.ei[w.job].d >= p.low ? w.job : w.low;
+    if (okE(T, cz)) ST.ev('lifted', [p.id], { m: 2, c: [cz], f: 2 });
+    p.low = 0; p.lw = 0; p.lwm = 0; p.n[3] = Math.min(100, p.n[3] + 15); delete w.lownote; delete w.lowhelp;
+  }
+
   // ---------- Moods with momentum (R10) ----------
   // p.md runs from -100 to 100. The set point is worked out, never stored: kind and outgoing people bounce back high,
   // anxious and hot-headed ones low. The simulation reads this. Any change here changes towns: raise ST.SIM.
@@ -96,7 +346,7 @@
     const n = p.n, t = p.t;
     // Grief, illness and a low stretch hold the mood down while they last (the needs alone don't carry them).
     const tg = clamp((t[0] + t[1] - t[6] - t[2]) / 4, -40, 40) + (n[0] + n[1] + n[2] + n[3] + n[4]) / 5 - ST.MDMID
-      - (p.grief > 0 ? Math.min(35, p.grief / 3) : 0) - (p.ill ? 12 : 0) - (p.low ? 20 : 0);
+      - (p.grief > 40 ? Math.min(35, (p.grief - 40) / 4) : 0) - (p.ill ? 12 : 0) - (p.low ? 20 : 0);
     const md = p.md, v = Math.round(md + (tg - md) * (0.25 - t[6] / 600));
     if (v !== md) p.md = v < -100 ? -100 : v > 100 ? 100 : v;
   });
@@ -140,6 +390,8 @@
     if (t[TR.honest] > 60 && ((p.afr != null && p.afr >= 0) || secret(p) || p.why.guilt != null)) d += 2;
     if (p.job) { if (p.job.role === 'owner') { const b = T.L[p.job.pl].biz; if (b && b.red >= 3) d += 2; } } else if (p.st === 'jobless') d += 1;
     if (t[TR.soc] < 35 && T.council.seats.indexOf(p.id) >= 0) d += 1;
+    // Afraid of the mill since the accident, and working there (D14).
+    if (p.job && p.job.pl === T.millId && p.mem && ST.fearOf(p, 'mill')) d += 1;
     if (!d && !p.sx) return;
     let f = 0;
     if (p.g) for (let i = 0; i < p.g.length; i++) { const g = T.G[p.g[i]]; if (g && !g.gone && !(g.sk && g.sk[p.id]) && meetsWeek(g)) { f += 2; break; } }
@@ -172,7 +424,7 @@
       const seat = T.council.seats.indexOf(p.id) >= 0, hall = seat ? T.L.find((l) => l.k === 'hall') : null, pl = hall ? hall.i : p.rt && p.rt[0] ? p.rt[0][0] : -1;
       ST.ev('outburst', [p.id], { m: ST.coarse ? 1 : 2, p: pl, c: [cz], x: { seat: seat ? 1 : 0 }, f: -1 }); p.rep = clamp(p.rep - 3, -100, 100);
     } else if (k === 'brokedown') {
-      p.low = C.day + 140 + ST.ri(350); p.why.low = ST.ev('brokedown', [p.id], { m: 2, c: [cz], x: { s: 1 }, f: -2 });
+      p.low = C.day; p.lw = 2; p.why.low = ST.ev('brokedown', [p.id], { m: 2, c: [cz], x: { s: 1 }, f: -2 });
     } else if (k === 'binge') {
       p.drink = Math.min(3, p.drink + 1); const e = ST.ev('binge', [p.id], { m: 2, c: [cz], f: -2 }); if (p.drink >= 2 && p.why.drinking == null) p.why.drinking = e;
     } else if (k === 'walkedoff') {
@@ -191,7 +443,7 @@
   ST.strainLayoff = (b, e) => { for (let i = 0; i < b.staff.length; i++) { const f = P(b.staff[i]); if (f && f.job && (f.job.role === 'foreman' || f.job.role === 'supervisor') && f.t[TR.kind] > 60) { f.sx = Math.min(100, f.sx + 15); f.why.strain = e; } } };
 
   // The dead carry no mood line and no strain (the save stays small).
-  ST.hook('die', (p) => { p.mdh = ''; p.sx = 0; p.sxm = 0; p.md = 0; });
+  ST.hook('die', (p) => { p.mdh = ''; p.sx = 0; p.sxm = 0; p.md = 0; p.gl = null; p.grief = 0; p.low = 0; p.lw = 0; p.lwm = 0; });
 
   (ST.simLoaded = ST.simLoaded || {}).sim6 = 1;
 })(typeof window !== 'undefined' ? (window.ST = window.ST || {}) : (global.ST = global.ST || {}));

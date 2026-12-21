@@ -190,7 +190,8 @@
     brokeword: 1, // a promise made to them, broken after they are gone
     birth: 1, // a father who died before his baby was born
     confess: 1, // the true culprit clears a wrongly convicted man who has since died
-    moment: 'grave' // an hour at their grave
+    moment: 'grave', // an hour at their grave
+    anniv: 1 // up to their grave on the day they died, a year or more later (S2-B)
   };
   // Days the whole country stopped: [year, month (0-11), day, hour, key].
   D.WORLDDAYS = [[1969, 6, 20, 21, 'moon'], [1974, 7, 8, 21, 'nixon'], [1986, 0, 28, 11, 'shuttle'], [2001, 8, 11, 8, 'towers'], [2020, 2, 13, 18, 'lockdown']];

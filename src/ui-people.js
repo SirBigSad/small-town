@@ -212,7 +212,12 @@
     if (!gone && p.rt) { const us = W.usual(p); if (us.length) h += LOOK.label('Usually') + '<div class="list boxed">' + us.map((u) => LOOK.row({ act: 'place', arg: u.pl, icon: 'pin', title: esc(u.when), sub: esc(u.what) + ' · since ' + u.since })).join('') + '</div>'; }
     // The last two years (S2-A, R10): a month a bar from the mood line, with one plain line under it.
     if (!gone && ST.age(p, now.day) >= 13 && W.moodLine) { const ml = W.moodLine(p); if (ml) h += LOOK.label('The last two years') + '<div class="card mdcard"><div class="mdline" aria-hidden="true">' + ml.vals.map((v) => '<i class="' + (v < -40 ? 'lo' : v > 30 ? 'hi' : '') + '" style="height:' + (4 + Math.round(Math.max(0, Math.min(1, (v + 60) / 120)) * 32)) + 'px"></i>').join('') + '</div><p class="ctext">' + esc(ml.line) + '</p>' + (ml.ev > 0 ? btn('event', ml.ev, 'strainwhy', 'What weighs on ' + esc(ST.pro(p, 'him')) + ': ' + esc(ml.why)) : '') + '</div>'; }
+    // Still grieving (S2-B, R11): each loss still carried deep, with the years since.
+    if (!gone && W.grieving) { const gr = W.grieving(p); if (gr.length) h += '<div class="list boxed">' + gr.map((g) => LOOK.row({ act: g.ev > 0 ? 'event' : 'person', arg: g.ev > 0 ? g.ev : g.id, icon: 'heart', title: 'Still grieving ' + esc(g.name), sub: (g.rel && !/^(neighbor|friend of the family|knows|)$/.test(g.rel) ? esc(g.rel.replace(/^./, (x) => x.toUpperCase())) + ' · ' : '') + (g.years < 1 ? 'Not a year yet' : g.years === 1 ? 'A year now' : g.years + ' years now') + (g.torn ? ' · They were on bad terms' : '') })).join('') + '</div>'; }
     if (!gone) h += UI.whyRows(A, p);
+    // A low stretch (S2-B, R12): only the player can see it, with what brought it on.
+    const lo = gone || !W.lowStretch ? null : W.lowStretch(p);
+    if (lo) h += '<div class="card secret-card"><span class="tag sec">Only you know</span><p class="ctext ink">' + esc(lo.text) + '</p><p class="ctext">' + esc(lo.sub) + '</p>' + (lo.why && lo.ev > 0 ? btn('event', lo.ev, 'strainwhy', 'It started with this: ' + esc(lo.why)) : '') + '</div>';
     // Strain nobody else can see (S2-A, R15), with what started it.
     const st = gone || !W.strain ? null : W.strain(p);
     if (st) h += '<div class="card secret-card"><span class="tag sec">Only you know</span><p class="ctext ink">' + esc(st.text) + '</p>' + (st.why ? (st.ev > 0 ? btn('event', st.ev, 'strainwhy', 'It started with this: ' + esc(st.why)) : '<p class="ctext">' + esc(st.why) + '</p>') : '') + '</div>';
@@ -331,6 +336,8 @@
     if (p.goal && !gone) h += '<div class="card"><div class="lbl">Wants</div><div class="ctitle">' + D.GOALS[p.goal.k] + '</div><div class="ctext">Since ' + ST.dateStr(p.goal.since) + '</div></div>';
     if (!gone) h += '<div class="card"><div class="lbl">Fears</div><div class="ctitle">' + D.FEARS[p.fear] + '</div></div>';
     h += LOOK.label('Believes') + '<div class="chips">' + ST.beliefs(p).map((b) => '<span class="chip">' + b + '</span>').join('') + '</div>';
+    // Why he's like this (S2-B, R13 and D14): what changed them, and the fears a bad memory left, each with its cause.
+    { const wl = W.whyLike ? W.whyLike(p) : []; if (wl.length) h += LOOK.label('Why ' + ST.pro(p, 'he') + '’s like this') + '<div class="chips">' + wl.map((x) => btn('event', x.ev, 'chip', esc(x.text) + ' ›', x.text + ': what did it')).join('') + '</div>'; }
     if (p.sh && p.sh.length) h += LOOK.label('Shaped by') + '<div class="chips">' + p.sh.map((b) => { const t = ST.shapedBy(p, b); return t ? btn(t[0], t[1], 'chip', esc(b) + ' ›', b + ': what did it') : '<span class="chip">' + esc(b) + '</span>'; }).join('') + '</div>';
     h += UI.standCard(A, p);
     const heard = ST.knows(p).filter((k) => !k.own);

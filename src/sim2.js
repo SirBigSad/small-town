@@ -293,7 +293,7 @@
       const head = ad[0], kidsHere = head.kids.some((k) => here(P(k))), away = head.kids.map(P).filter((k) => k && !k.d && k.aw && !k.jail && k.awWhy !== 'college' && k.awWhy !== 'enlisted');
       let whyText = null, cz = -1, odds = 0;
       if (age(head) >= 50 && !kidsHere && away.length && away[0].awEv > 0 && T.ei[away[0].awEv]) { whyText = 'to be near family'; cz = away[0].awEv; odds = 2; }
-      else { const f = [why(head, 'divorce'), why(head, 'grief'), why(h, 'tight'), why(h, 'broke')].find((x) => x >= 0 && T.ei[x] && C.day - T.ei[x].d < 1100); if (f != null) { whyText = 'a fresh start'; cz = f; odds = h.own ? 0.7 : 1.5; } else if (head.st === 'commute' && why(head, 'commute') >= 0) { whyText = 'a job elsewhere'; cz = why(head, 'commute'); odds = 1; } }
+      else { const f = [why(head, 'divorce'), ST.griefMax(head) > 100 ? why(head, 'grief') : -1, why(h, 'tight'), why(h, 'broke')].find((x) => x >= 0 && T.ei[x] && C.day - T.ei[x].d < 1100); if (f != null) { whyText = 'a fresh start'; cz = f; odds = h.own ? 0.7 : 1.5; } else if (head.st === 'commute' && why(head, 'commute') >= 0) { whyText = 'a job elsewhere'; cz = why(head, 'commute'); odds = 1; } }
       if (!ch(U.away.v * odds * lx) || !whyText) return;
       ST.leaveHH(h, whyText, [cz]);
     });
@@ -461,13 +461,19 @@
     p.dEv = e; if (!away) T.yr.d++;
     const jobPl = p.job && p.job.role === 'owner' ? T.L[p.job.pl] : null;
     ST.dropRoles(p, true);
-    if (p.dt >= 0) { const o = P(p.dt); o.dt = -1; o.grief = 120; o.why.grief = e; ST.mem(o, e, -3); p.dt = -1; }
+    // Grief with a shape (S2-B, R11): how deep it goes depends on who they were to each other and how much love there was
+    // (ST.grieve, sim6.js); a death on bad terms is torn grief, half as deep, with guilt.
+    const G = ST.grieve, fa = (o) => (o.r[p.id] ? o.r[p.id][0] : 0);
+    if (p.dt >= 0) { const o = P(p.dt); o.dt = -1; G(o, p, 120, e); ST.mem(o, e, -3); p.dt = -1; }
     if (p.afr >= 0 && P(p.afr)) { P(p.afr).afr = -1; }
-    if (p.sp >= 0) { const s = P(p.sp); s.sp = -1; s.sep = 0; s.wid = p.id; p.wid0 = s.id; p.sp = -1; p.sep = 0; s.grief = 260; s.why.grief = e; ST.mem(s, e, -3); }
+    if (p.sp >= 0) { const s = P(p.sp); s.sp = -1; s.sep = 0; s.wid = p.id; p.wid0 = s.id; p.sp = -1; p.sep = 0; G(s, p, 200 + 3 * Math.max(0, Math.floor((C.day - (s.ms || C.day)) / 365)), e); ST.mem(s, e, -3); ST.X.shift(s, TR.trad, 4, e); }
     // Children raised in the same house by a stepparent grieve like their own.
-    if (h) h.m.forEach((id) => { const o = P(id); if (o !== p && !o.d && ST.step(o, p) === 'stepparent') { ST.mem(o, e, -3); o.grief = Math.max(o.grief || 0, 120); o.why.grief = e; } });
-    p.kids.concat(p.pa, ST.sibs(p)).forEach((id) => { const o = id >= 0 ? P(id) : null; if (o && !o.d) { ST.mem(o, e, -3); o.grief = Math.max(o.grief || 0, 150); o.why.grief = e; } });
-    Object.keys(p.r).forEach((id) => { const o = P(+id); if (o && here(o) && p.r[id][0] > 50) { ST.mem(o, e, -2); o.grief = Math.max(o.grief || 0, 40); } });
+    if (h) h.m.forEach((id) => { const o = P(id); if (o !== p && !o.d && ST.step(o, p) === 'stepparent') { ST.mem(o, e, -3); G(o, p, 90 + fa(o), e); } });
+    // A child of theirs (a parent lost), a parent of theirs (a child lost: their faith breaks or deepens), a brother or sister.
+    p.kids.forEach((id) => { const o = P(id); if (o && !o.d) { ST.mem(o, e, -3); G(o, p, 90 + fa(o), e); } });
+    p.pa.forEach((id) => { const o = id >= 0 ? P(id) : null; if (o && !o.d) { ST.mem(o, e, -3); G(o, p, 320, e); ST.X.shift(o, TR.faith, ch(0.5) ? -15 : 12, e); } });
+    ST.sibs(p).forEach((id) => { const o = id >= 0 ? P(id) : null; if (o && !o.d) { ST.mem(o, e, -3); G(o, p, 60 + fa(o) / 2, e); } });
+    Object.keys(p.r).forEach((id) => { const o = P(+id); if (o && here(o) && p.r[id][0] > 50) { ST.mem(o, e, -2); G(o, p, 30 + fa(o) / 3, e); } });
     if (h) {
       h.m = h.m.filter((x) => x !== p.id); p.hh0 = h.i; p.hh = -1; ST.hhSince(h);
       const left = h.m.map(P);
@@ -485,7 +491,7 @@
     if (jobPl) ST.succeed(jobPl, p, e);
     (p.kn || []).length = 0;
     ST.trimRel(p);
-    T.live.forEach((id) => { const o = T.P[id]; if (!o.ch) return; if (o.ch.teach === p.id) ST.mem(o, e, -2); else if (o.ch.bf === p.id) { ST.mem(o, e, -3); o.grief = Math.max(o.grief || 0, 120); o.why.grief = e; } });
+    T.live.forEach((id) => { const o = T.P[id]; if (!o.ch) return; if (o.ch.teach === p.id) ST.mem(o, e, -2); else if (o.ch.bf === p.id) { ST.mem(o, e, -3); G(o, p, 120, e); } });
     { const hk = ST.HK.die; for (let i = 0; i < hk.length; i++) hk[i](p, e); }
     ST.todo(C.day + 3, 'funeral', { p: p.id, ev: e });
     ST.relive(); return e;
@@ -764,7 +770,7 @@
       if (teller) { ST.bump(p, teller, -25, -30); ST.bump(s, teller, -40, -40); s.why['grudge' + teller.id] = e; }
       return;
     }
-    ST.goPub(r);
+    ST.goPub(r); ST.X.shift(p, TR.nerve, 5, e);
     const other = P(r.ab[0] === s.id ? r.ab[1] : r.ab[0]);
     if (other) { ST.bump(p, other, -70, -60); p.why['grudge' + other.id] = e; if (here(other) && ch(0.5)) { const r2 = ST.rel(p, other); if (!r2[4]) { const f = ev('feud', [p.id, other.id], { m: 3, c: [e], f: -2 }); r2[4] = f; ST.rel(other, p)[4] = f; } } }
     ST.bump1(p, s, -45, -70); s.afr = -1; if (other) other.afr = -1;
@@ -776,7 +782,9 @@
   }
   function divorce(p, s, causes, kind) {
     const T = ST.T, C = ST.C, h = HH(p);
-    const e = ev('divorce', [p.id, s.id], { m: 3, c: causes, x: { yrs: Math.round((C.day - (p.ms || C.day)) / 365), k: kind }, f: -3 });
+    // Two who grieve the same child very differently drift apart (S2-B, R11): the divorce names the death.
+    const gg = ST.griefGap(p, s); if (gg > 0) causes = causes.concat([gg]);
+    const e = ev('divorce', [p.id, s.id], { m: 3, c: causes, x: Object.assign({ yrs: Math.round((C.day - (p.ms || C.day)) / 365), k: kind }, gg > 0 ? { why: 'grief' } : null), f: -3 });
     T.yr.div++;
     p.sp = -1; s.sp = -1; p.sep = 0; s.sep = 0; p.ex.push(s.id); s.ex.push(p.id); ST.bump(p, s, -20, -20);
     p.why.divorce = e; s.why.divorce = e;
@@ -975,12 +983,13 @@
   // ---------- drink and trouble ----------
   function drink(p, a) {
     const T = ST.T, C = ST.C;
-    const push = (p.st === 'jobless' && p.jl && C.day - p.jl > 90 ? 1 : 0) + (p.grief > 60 ? 1 : 0) + (why(p, 'divorce') >= 0 && C.day - T.ei[p.why.divorce].d < 500 ? 1 : 0) + (p.md < -40 ? 1 : 0);
+    // (S2-B: grief now fades over years, so only a loss still deeper than 150 pushes toward the bottle.)
+    const push = (p.st === 'jobless' && p.jl && C.day - p.jl > 90 ? 1 : 0) + (why(p, 'divorce') >= 0 && C.day - T.ei[p.why.divorce].d < 500 ? 1 : 0) + (p.md < -40 ? 1 : 0) + (p.grief > 150 && ST.griefMax(p) > 150 ? 1 : 0);
     if (p.drink < 3 && ch((ST.TUNE.drink.v + push * 0.003 + (p.drink === 1 ? 0.0004 : 0)) * (0.5 + p.t[TR.nerve] / 100))) {
       p.drink++;
       if (p.drink === 2) { const e = ev('drinking', [p.id], { m: 2, c: [why(p, 'jobless'), why(p, 'grief'), why(p, 'divorce')], x: { s: 0 } }); p.why.drinking = e; ST.rumor('drinking', [p.id], e, HH(p) ? HH(p).m.filter((id) => age(P(id)) > 12) : [p.id]); }
     } else if (p.drink >= 2 && ch(ST.TUNE.sober.v + (p.sp >= 0 ? 0.004 : 0) + (p.kids.length ? 0.002 : 0))) {
-      p.drink = 0; const e = ev('sober', [p.id], { m: 2, c: [why(p, 'dui'), why(p, 'drinking')], f: 2 }); p.why.sober = e; delete p.why.drinking; p.goal = { k: 'sober', since: C.day }; ST.X.swore(p, e);
+      p.drink = 0; const e = ev('sober', [p.id], { m: 2, c: [why(p, 'dui'), why(p, 'drinking')], f: 2 }); p.why.sober = e; ST.X.shift(p, TR.honest, 4, e); delete p.why.drinking; p.goal = { k: 'sober', since: C.day }; ST.X.swore(p, e);
     } else if (p.drink === 0 && why(p, 'sober') >= 0 && ch(ST.TUNE.relapse.v + push * 0.003)) {
       p.drink = 2; const e = ev('relapse', [p.id], { m: 2, c: [why(p, 'sober'), why(p, 'jobless'), why(p, 'grief')], f: -2 }); p.why.drinking = e; delete p.why.sober; ST.X.relapsed(p, e);
     }
@@ -1002,7 +1011,8 @@
   ST.crash = (p, drunk, o) => {
     o = o || {};
     const T = ST.T, C = ST.C, a = age(p), h = HH(p);
-    const hr = o.h != null ? o.h : drunk ? (ch(0.7) ? 23 : 21 + ri(3)) : ch(0.15) ? (21 + ri(8)) % 24 : 6 + ri(14);
+    // Someone afraid of the road since a wreck drives less after dark (D14).
+    const hr = o.h != null ? o.h : drunk ? (ch(0.7) ? 23 : 21 + ri(3)) : ch(0.15 * (p.mem && ST.fearOf(p, 'road') ? 0.6 : 1)) ? (21 + ri(8)) % 24 : 6 + ri(14);
     // Mill Rd is busy when the shifts change (about 6 am, 2 pm and 10 pm), and quiet once the mill is shut.
     const night = hr >= 21 || hr < 6, ice = C.m === 11 || C.m <= 1, teen = a < 20, shift = hr === 5 || hr === 6 || hr === 13 || hr === 14 || hr === 21 || hr === 22;
     let sp = null;
@@ -1024,7 +1034,7 @@
     const e = ev('crash', [p.id].concat(other ? [other.id] : []), { m: other || o.fatal ? 4 : 3, c: cz, h: hr, x: { drunk: drunk ? 1 : 0, at: sp[1], pass: pass }, f: -3 });
     const at = ST.spotAt(sp[1]);
     if (o.fatal) { ST.die(p, 'a wreck ' + at, [e], hr); T.ei[e].x.died = 1; }
-    else if (other && ch(0.45)) { const fam0 = other.kids.concat(other.sp >= 0 ? [other.sp] : [], other.pa), d = ST.die(other, 'the wreck ' + at, [e], hr); T.ei[e].x.dead = other.id; if (drunk) { p.rep = clamp(p.rep - 50, -100, 100); p.why.guilt = d; const fam = fam0.map((id) => (id >= 0 ? P(id) : null)).filter((x) => x && here(x) && x !== p); fam.forEach((f) => { ST.bump(f, p, -80, -80); f.why['grudge' + p.id] = e; }); ST.todo(ST.C.day + 20, 'jail', { p: p.id, ev: e, mo: 18 + ri(30) }); } }
+    else if (other && ch(0.45)) { const fam0 = other.kids.concat(other.sp >= 0 ? [other.sp] : [], other.pa), d = ST.die(other, 'the wreck ' + at, [e], hr); T.ei[e].x.dead = other.id; if (drunk) { p.rep = clamp(p.rep - 50, -100, 100); p.why.guilt = d; ST.X.shift(p, TR.kind, 8, d); if (ch(0.4)) { p.dry = 1; p.drink = 0; } const fam = fam0.map((id) => (id >= 0 ? P(id) : null)).filter((x) => x && here(x) && x !== p); fam.forEach((f) => { ST.bump(f, p, -80, -80); f.why['grudge' + p.id] = e; }); ST.todo(ST.C.day + 20, 'jail', { p: p.id, ev: e, mo: 18 + ri(30) }); } }
     else if (ch(0.2) && !other) { ST.die(p, 'a wreck ' + at, [e], hr); T.ei[e].x.died = 1; }
     // Only a wreck at Main and Church brings up the stoplight.
     if (main && !T.flags.stoplight && !T.council.issues.some((i) => i.k === 'stoplight')) ST.raise('stoplight', e);
@@ -1124,6 +1134,7 @@
       ST.cenAway(p); p.aw = 0; ST.joinHH(p, home); if (kid) { kid.aw = 0; kid.arr = ST.C.day; ST.joinHH(kid, home); } p.st = 'jobless'; p.jl = ST.C.day;
       const e = ev('released', [p.id].concat(host ? [host.id] : []), { m: 2, c: [t.ev], x: { to: host ? (host === sp ? 'sp' : 'kin') : 'home' } });
       if (host) { ST.bump(host, p, 8, 4); ST.mem(host, e, 1); }
+      ST.X.shift(p, TR.temper, ch(0.5) ? -4 : 6, e); // inside, some cool down and some come out harder (S2-B, R13)
       ST.relive();
     }
     else {
@@ -1172,7 +1183,7 @@
       const p = P(t.p); if (!p || p.d || !p.aw || (p.jail && age(p) < 104)) return;
       // With family still in town, the news comes home: a death in the paper and a funeral here.
       if (p.kids.concat(p.pa, ST.sibs(p), [p.sp]).some((id) => id >= 0 && here(P(id)))) { ST.die(p, pick(D.DEATHS_OLD), [], null, true); return; }
-      p.d = ST.C.day; p.cz = 'away from here'; p.md = 0; p.mdh = ''; p.sx = 0; p.sxm = 0; // the dead carry no mood (S2-A)
+      p.d = ST.C.day; p.cz = 'away from here'; p.md = 0; p.mdh = ''; p.sx = 0; p.sxm = 0; p.gl = null; p.grief = 0; p.low = 0; p.lw = 0; p.lwm = 0; // the dead carry no mood, grief or low stretch (S2-A, S2-B)
       if (p.sp >= 0) { const s = P(p.sp); s.sp = -1; s.sep = 0; s.wid = p.id; p.wid0 = s.id; p.sp = -1; p.sep = 0; }
       if (p.dt >= 0) { P(p.dt).dt = -1; p.dt = -1; }
     }
@@ -1183,7 +1194,7 @@
     const T = ST.T, C = ST.C;
     if (p.ill) {
       if (C.day >= p.ill.until) {
-        if (age(p) < 106 && ch(ST.TUNE.recover.v * ST.WY(C.y).med)) { ev('recovered', [p.id], { m: 2, c: [p.ill.ev], f: 3 }); p.ill = null; p.n[4] = 60; }
+        if (age(p) < 106 && ch(ST.TUNE.recover.v * ST.WY(C.y).med)) { const e = ev('recovered', [p.id], { m: 2, c: [p.ill.ev], f: 3 }); p.ill = null; p.n[4] = 60; ST.X.shift(p, TR.faith, 6, e); }
         else ST.die(p, p.ill.k, [p.ill.ev]);
       }
       return;
@@ -1275,13 +1286,13 @@
   ST.weekly = (p) => {
     const T = ST.T, C = ST.C, a = age(p), h = HH(p), n = p.n;
     // needs
-    n[0] = clamp(Math.round(n[0] + (68 - n[0]) * 0.3 + (rnd() - 0.5) * 8 - p.drink * 4 - (p.grief > 0 ? 8 : 0) - (h && p.t[TR.nerve] > 65 && h.sav < 0 ? 7 : 0)), 3, 100);
+    n[0] = clamp(Math.round(n[0] + (68 - n[0]) * 0.3 + (rnd() - 0.5) * 8 - p.drink * 4 - (p.grief > 40 ? 8 : 0) - (h && p.t[TR.nerve] > 65 && h.sav < 0 ? 7 : 0)), 3, 100);
     n[1] = h ? clamp(Math.round(50 + h.sav / 200), 0, 100) : 50;
     n[2] = clamp(Math.round(n[2] - 3 - p.t[TR.soc] / 20 + (h && h.pets.length ? 2.5 : 0)), 0, 100);
     const pt = p.job ? (p.job.role === 'owner' ? 78 : 64) : p.st === 'commute' ? 55 : p.st === 'student' || p.st === 'child' ? 62 : p.st === 'retired' ? 52 : p.st === 'home' ? (p.kids.length ? 62 : 45) : 24;
     n[3] = clamp(Math.round(n[3] + (pt - n[3]) * 0.15 - (p.t[TR.amb] > 70 && p.job && p.job.role !== 'owner' && C.day - p.job.since > 3000 ? 1 : 0)), 0, 100);
     n[4] = clamp(Math.round(n[4] + (96 - Math.max(0, a - 40) * 0.9 - p.drink * 8 - (p.ill ? 40 : 0) - n[4]) * 0.2), 2, 100);
-    if (p.grief > 0) p.grief = Math.max(0, p.grief - 7);
+    // (Grief fades in the weekAll hook, sim6.js: each loss on its own, slowly; S2-B, R11.)
     { const hk = ST.HK.weekAll; for (let i = 0; i < hk.length; i++) hk[i](p, a); }
     p.rep += p.rep < 10 ? (ch(0.1) ? 1 : 0) : p.rep > 30 && ch(0.05) ? -1 : 0;
     // forget people not seen in years

@@ -77,6 +77,60 @@
     const id = ST.strainCause ? ST.strainCause(p) : -1, e = id > 0 ? ST.T.ei[id] : null;
     return { text: p.sx > 85 ? 'At the end of ' + ST.pro(p, 'his') + ' rope.' : 'Under a lot of strain.', why: e ? firstSentences(ST.text(e), 1, 140) : '', ev: e ? e.i : -1 };
   };
+  // S2-B (R11): the losses still carried deep (over 60), deepest first: [{ id, name, rel, years, ev }] such as
+  // { name: 'Ruth', rel: 'wife', years: 2 }. Display only.
+  W.grieving = (p) => {
+    const T = ST.T; if (!p || p.d || !p.gl) return [];
+    return p.gl.filter((g) => g[1] > 60 && ST.P(g[0])).sort((a, b) => b[1] - a[1]).map((g) => {
+      const o = ST.P(g[0]); return { id: o.id, name: o.fn + ' ' + o.ln, rel: ST.relLabel(p, o).replace(/^Late /, '').replace(/, separated$/, '').toLowerCase(), years: Math.floor((T.day - g[2]) / 365.25), torn: g[3] === 'torn', ev: o.dEv && T.ei[o.dEv] ? o.dEv : -1 };
+    });
+  };
+  // S2-B (R12): a low stretch, which only the player can see: { text, since, why, ev, noticed } or null.
+  const MON2 = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+  W.lowStretch = (p) => {
+    const T = ST.T; if (!p || p.d || p.aw || !p.low) return null;
+    const w = p.why || {}, st = T.ei[w.low], c0 = st && st.c ? st.c.map((i) => T.ei[i]).find((e) => e && !W.hushed(e)) : null, c = ST.ymd(p.low);
+    const lw = p.lw || 1, text = (lw >= 3 ? 'As low as it gets' : lw === 2 ? 'In a bad low stretch' : 'In a low stretch') + ', since ' + MON2[c.m] + ' ' + c.y + '.';
+    const nt = w.lownote != null && T.ei[w.lownote] && T.ei[w.lownote].d >= p.low ? ST.P(T.ei[w.lownote].w[0]) : null;
+    return { text: text, sub: nt ? nt.fn + ' has noticed.' : 'Keeping it from people. Nobody has noticed yet.', why: c0 ? firstSentences(ST.text(c0), 1, 140) : '', ev: c0 ? c0.i : -1 };
+  };
+  // S2-B (R13, D14): why someone is the way they are now. Each trait that moved after something on record, and each fear
+  // a bad memory left: [{ text, ev }] such as "Calmer since the wreck in 1994" or "Afraid of the water since the flood
+  // of 1993". Display only.
+  const yr2 = (e) => ST.year(e.d);
+  const chgWhat = (p, e) => {
+    if (!e) return '';
+    const o = e.w.length && ST.P(e.w[0]);
+    switch (e.k) {
+      case 'death': return o && o !== p ? o.fn + ' died in ' + yr2(e) : 'a death in ' + yr2(e);
+      case 'released': return 'prison, in ' + yr2(e);
+      case 'birth': return 'the first grandchild came, in ' + yr2(e);
+      case 'crash': return 'the wreck in ' + yr2(e);
+      case 'sober': return 'getting sober in ' + yr2(e);
+      case 'recovered': return 'getting well in ' + yr2(e);
+      case 'verdict': return 'the trial in ' + yr2(e);
+      case 'confront': return 'finding out, in ' + yr2(e);
+      case 'flood': return 'the flood of ' + yr2(e);
+      case 'fire': return 'the fire in ' + yr2(e);
+      case 'millaccident': return 'the accident at the mill in ' + yr2(e);
+      default: return firstSentences(ST.text(e), 1, 80).replace(/\.$/, '').replace(/^./, (x) => x.toLowerCase()) + ' (' + yr2(e) + ')';
+    }
+  };
+  const CHGW = { 0: ['Softer', 'Harder on people'], 2: ['Quicker to anger', 'Calmer'], 4: ['Straighter with people', 'Less honest'], 6: ['Steadier', 'Jumpier'], 7: ['Leans on faith more', 'Stopped going to church'], 8: ['Set in the old ways', 'Less set in the old ways'] };
+  const FEARW = { water: 'Afraid of the water', fire: 'Afraid of fire', road: 'Afraid of the road at night', mill: 'Afraid on the mill floor', dog: 'Afraid of dogs' };
+  W.whyLike = (p) => {
+    const T = ST.T, out = []; if (!p) return out;
+    (p.chg || []).forEach((c) => {
+      const e = c[2] > 0 ? T.ei[c[2]] : null, w = CHGW[c[0]]; if (!w || !e || W.hushed(e)) return;
+      let t = c[1] > 0 ? w[0] : w[1];
+      if (c[0] === 7 && c[1] < 0 && p.t[ST.D.TR.faith] >= 45) t = 'Lost some faith';
+      const what = chgWhat(p, e), after = e.k === 'death' || e.k === 'released' || e.k === 'birth' || e.k === 'confront';
+      if (out.some((x) => x.text.indexOf(t + ' ') === 0)) return;
+      out.push({ text: t + (after ? ' after ' : ' since ') + what, ev: e.i });
+    });
+    if (!p.d && ST.fears) ST.fears(p).forEach((f) => { const e = T.ei[f[1]]; if (e) out.push({ text: FEARW[f[0]] + ' since ' + chgWhat(p, e), ev: e.i, fear: 1 }); });
+    return out;
+  };
   // Usually (S1-B): a person's habits (p.rt) in plain words, for the Now tab and the place page:
   // [{ when, what, since, pl, who }] such as { when: 'Sundays after church', what: 'At Ruth’s grave', since: 2031 }.
   // Display only; reads p.rt, never rolls.
@@ -794,10 +848,10 @@
   W.mood = (p) => {
     const base = ST.moodOf(p); if (!p || p.d || p.aw) return base;
     const T = ST.T, day = T.day, age = ST.age(p, day), w = p.why || {}, say = (word) => ({ score: base.score, word: word, base: base.word });
-    if (age < 5 || base.word === 'Grieving' || base.word === 'Sick and scared') return base;
+    if (age < 5 || base.word === 'Grieving' || base.word === 'Sick and scared' || (p.low && base.word === 'Low')) return base;
     if (p.drink >= 2 && ST.drinkPublic(p.id)) return say('Drinking');
     // S2-A: someone in a low spell or a long bad mood gets no happy word (the plain one says Low).
-    const down = (p.low && p.low > day) || (p.md || 0) < -40;
+    const down = !!p.low || (p.md || 0) < -40;
     if (!down && p.sp >= 0 && p.ms && day - p.ms >= 0 && day - p.ms <= 120) return say('Newlywed');
     const h = ST.HH(p);
     if (!down && age >= 16 && h && h.m.some((id) => p.kids.indexOf(id) >= 0 && P(id) && !P(id).d && ST.age(P(id), day) < 1)) return say('Tired, happy');
@@ -1343,7 +1397,7 @@
   // A story about one of your people is its own item, first. Two or more births, deaths, weddings, moves or police and
   // court stories make one item each, a step above the biggest of them. Small moments (two or more) come last, oldest
   // first, up to four to a card, each card saying which days it covers. Everything else stays one item per story.
-  const GROUPK = { birth: 'births', death: 'deaths', wedding: 'weddings', arrived: 'moves', left: 'moves', scattered: 'moves', arrest: 'cases', charged: 'cases', verdict: 'cases', jailed: 'cases', questioned: 'cases', confess: 'cases', cold: 'cases' };
+  const GROUPK = { birth: 'births', death: 'deaths', wedding: 'weddings', arrived: 'moves', left: 'moves', scattered: 'moves', arrest: 'cases', charged: 'cases', verdict: 'cases', jailed: 'cases', questioned: 'cases', confess: 'cases', cold: 'cases', anniv: 'small', lifted: 'small' };
   const GROUPPOSE = { births: 'cheer', deaths: 'sad', weddings: 'blush', moves: 'talk', cases: 'squint', small: 'talk' };
   // The kind of card a story goes on when there are two or more like it: small moments all go together, last.
   const groupOf = (e) => GROUPK[e.k] || (e.m <= 1 ? 'small' : null);
@@ -1433,6 +1487,9 @@
     if (item.kind === 'one' && item.e.k === 'confessed') return { text: v('confessed', ['They came out and said it. That took nerve.', 'No more whispering: the truth is out.', 'Somebody finally told the truth.']), pose: 'squint' };
     if (item.kind === 'one' && item.e.k === 'outburst') return { text: v('outburst', ['Somebody had been holding that in a long time.', 'That had been building for a while.']), pose: 'squint' };
     if (item.kind === 'one' && item.e.k === 'walkedoff') return { text: v('walkedoff', ['Just walked out. Didn’t look back.', 'Some days you’ve had enough.']), pose: 'sad' };
+    // Grief and the low stretch (S2-B): the day comes round again; someone comes back to themselves.
+    if (item.kind === 'one' && item.e.k === 'anniv') return { text: v('anniv', ['Some dates never get easier.', 'A hard day for somebody.', 'Flowers on a grave today.']), pose: 'sad' };
+    if (item.kind === 'one' && item.e.k === 'lifted') return { text: v('lifted', ['Good to see them smiling again.', 'Coming out the other side.', 'The clouds are lifting.']), pose: 'cheer' };
     if (item.kind === 'one' && item.e.k === 'defend') return { text: v('defend', ['Now that’s a friend.', 'Not everybody believes everything they hear.']), pose: 'cheer' };
     if (item.kind === 'small') return { text: v('small', SMALLSAY), pose: 'talk' };
     return { text: v(CSAY[item.pose] ? item.pose : 'talk', CSAY[item.pose] || CSAY.talk), pose: item.pose };

@@ -200,6 +200,8 @@
     // Seriously ill (p.ill): home sick all day, from the day it began (S1.5, D1). Rare: a few at a time.
     if (p.ill && !p.d && illFrom(T, p) <= day) return ret(home, 'home sick');
     if (a < 5) return ret(home, 'at home');
+    // The day someone they still grieve died (S2-B, R11): up at the grave in the late afternoon.
+    if (hour >= 16 && hour < 18 && p.gl && a >= 10 && ST.annivOn(p, day, T)) { const cm = lotOf(T, look, 'cemetery'); if (cm >= 0) return ret(cm, 'at the grave'); }
     if (p.g) { const mt = meetAt(p, c, hour); if (mt) return retO(mt); }
     // A usual (S1-B): the Sunday grave, the dog walk, the stool at the counter, Friday night at the pizza place.
     if (p.rt && a >= 10) { const u = usualAt(p, c, day, hour, wk); if (u) return retO(u); }
@@ -211,7 +213,7 @@
     if (p.st === 'student') {
       const summer = c.m >= 5 && c.m <= 7 && !(c.m === 5 && c.d < 4);
       if (!wk && !summer && hour >= 8 && hour < 15) return T.flags.schoolClosed ? ret(-2, 'at school in Milford') : retAt(lotOf(T, look, 'school'), 'in class', home);
-      if (hour >= 15 && hour < 18 || (summer || wk) && hour >= 10 && hour < 18) { if (fall && p.sex === 'm' && a >= 14.4 && !wk && hour < 17) return retAt(lotOf(T, look, 'school'), 'at practice', home); return r < 0.4 ? retAt(lotOf(T, look, 'park'), 'at the park', home) : r < 0.5 && a > 12 ? retAt(lotOf(T, look, 'pizza') >= 0 ? lotOf(T, look, 'pizza') : lotOf(T, look, 'diner'), 'hanging around', home) : ret(home, 'at home'); }
+      if (hour >= 15 && hour < 18 || (summer || wk) && hour >= 10 && hour < 18) { if (fall && p.sex === 'm' && a >= 14.4 && !wk && hour < 17) return retAt(lotOf(T, look, 'school'), 'at practice', home); return r < 0.4 ? (p.mem && ST.fearOf(p, 'water') ? ret(home, 'at home') : retAt(lotOf(T, look, 'park'), 'at the park', home)) : r < 0.5 && a > 12 ? retAt(lotOf(T, look, 'pizza') >= 0 ? lotOf(T, look, 'pizza') : lotOf(T, look, 'diner'), 'hanging around', home) : ret(home, 'at home'); }
       return ret(home, hour >= 21 ? 'asleep' : 'at home');
     }
     if (p.job) {
@@ -225,7 +227,7 @@
     else if (!p.job) {
       if (hour >= 6 && hour < 9 && (p.t[TR.soc] > 48 || p.st === 'retired') && r2 < 0.6) return retAt(lotOf(T, look, 'cafe') >= 0 && r2 < 0.2 ? lotOf(T, look, 'cafe') : lotOf(T, look, 'diner'), 'having coffee', home);
       if (p.st === 'jobless' && p.drink >= 1 && hour >= 15 && hour < 18 && r2 < 0.7) return retAt(lotOf(T, look, 'bar'), 'drinking early', home);
-      if (hour >= 9 && hour < 17) { if (r < 0.34 && free) { const s0 = spotFor(T, look, p, day, c, hour); if (s0) return retO(s0); } if (r < 0.18) return retAt(lotOf(T, look, 'grocery'), 'shopping', home); if (r < 0.26) return retAt(lotOf(T, look, 'library'), 'at the library', home); if (r < 0.34 && a > 60) return retAt(lotOf(T, look, 'park'), 'on a bench at the park', home); if (r < 0.4 && p.wid != null) return retAt(lotOf(T, look, 'cemetery'), 'visiting the grave', home); }
+      if (hour >= 9 && hour < 17) { if (r < 0.34 && free) { const s0 = spotFor(T, look, p, day, c, hour); if (s0) return retO(s0); } if (r < 0.18) return retAt(lotOf(T, look, 'grocery'), 'shopping', home); if (r < 0.26) return retAt(lotOf(T, look, 'library'), 'at the library', home); if (r < 0.34 && a > 60 && !ST.fearOf(p, 'water')) return retAt(lotOf(T, look, 'park'), 'on a bench at the park', home); if (r < 0.4 && (p.wid != null || p.gl)) return retAt(lotOf(T, look, 'cemetery'), 'visiting the grave', home); }
     }
     if (hour >= 17 && hour < 19 && r < 0.2 && a >= 10 && h && hasDog(h) && lotOf(T, look, 'park') >= 0) return retAt(lotOf(T, look, 'park'), 'walking the dog', home);
     // evenings and days off
@@ -513,8 +515,13 @@
     if (w === 'dog') { const h = HH(p); return !!h && hasDog(h); }
     if (w === 'retired' || w === 'putter') return p.st === 'retired' && !p.job;
     if (w === 'grave' || w === 'grief') {
-      if (!(p.sp >= 0 && (p.grief || 0) < 30)) return true;
-      const c = e[4] > 0 ? T.ei[e[4]] : null; return !!(c && c.k === 'death' && p.kids.indexOf(c.w[0]) >= 0);
+      // S2-B: a child's grave is visited for good; a parent's while the grief lasts (30 or more); a husband's or wife's
+      // until the one left marries again and that grief is under 30. (The lonely regular reads the whole grief.)
+      const c = e[4] > 0 ? T.ei[e[4]] : null, dead = c && c.k === 'death' ? c.w[0] : -1;
+      if (dead >= 0 && p.kids.indexOf(dead) >= 0) return true;
+      const dep = w === 'grave' && dead >= 0 ? ST.griefFor(p, dead) : p.grief || 0;
+      if (w === 'grave' && dead >= 0 && p.pa.indexOf(dead) >= 0) return dep >= 30;
+      return !(p.sp >= 0 && dep < 30);
     }
     return true;
   };
@@ -658,7 +665,8 @@
       if (p.rt) { movedSeats(p); if (p.rt && p.rt.length >= RTMAX) continue; }
       // 1. A husband, wife or child buried in the last five years: Sunday after church at the grave.
       if (a >= 18 && !X.rtHas(p, 'grave')) {
-        let dead = null; const cand = p.kids.concat(p.wid != null ? [p.wid] : []);
+        // (S2-B: and a mother or father they still grieve, from p.gl.)
+        let dead = null; const cand = p.kids.concat(p.wid != null ? [p.wid] : []); if (p.gl) for (let i = 0; i < p.gl.length; i++) if (p.pa.indexOf(p.gl[i][0]) >= 0 && p.gl[i][1] >= 60) cand.push(p.gl[i][0]);
         for (let i = 0; i < cand.length; i++) { const o = cand[i] >= 0 ? T.P[cand[i]] : null; if (o && o.d && o.bur && !o.aw && C.day - o.d < 1826 && o.dEv && T.ei[o.dEv] && (!dead || o.d > dead.d)) dead = o; }
         if (dead) { const cem = openLot('cemetery'); if (cem && ST.ch(0.1 + p.t[TR.faith] / 500)) { if (startRt(p, cem, 1, 12, dead.dEv, 'grave', dead.id) >= 0) continue; } }
       }
@@ -774,7 +782,10 @@
     const T = ST.T, ok = [];
     for (let i = 0; i < SPOTK.length; i++) {
       const k = SPOTK[i];
-      if (k === 'bar' && (p.drink === 0 && p.t[TR.faith] > 60 || ageAt(p, day) < 21)) continue;
+      // Deep grief (over 150) makes even a sober churchgoer's spot the bar some months (S2-B, R11); fear of the water keeps
+      // someone from the park on Creek Rd (D14).
+      if (k === 'bar' && (p.drink === 0 && p.t[TR.faith] > 60 && !(p.grief > 150 && ST.griefMax(p) > 150) || ageAt(p, day) < 21)) continue;
+      if (k === 'park' && p.mem && ST.fearOf(p, 'water')) continue;
       if (k === 'church' && p.t[TR.faith] < 40) continue;
       const pl = find(k); if (pl >= 0) ok.push(pl);
     }

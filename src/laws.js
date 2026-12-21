@@ -42,6 +42,19 @@
       else if (p.d && (md || sx || p.mdh)) out.push({ who: [p.id], what: nm(p) + ' died but still carries a mood' }); });
     return out;
   });
+  // Grief and the low stretch (S2-B, R11, R12): grief is for the dead and adds up; a low stretch has a start and a depth.
+  law('b-grief', 'b', 'Everyone grieved is dead, nobody grieves more than four at once, and the grief adds up', 8, 'state', (T) => {
+    const out = []; T.P.forEach((p) => { const g = p.gl; if (!g) return;
+      if (p.d) out.push({ who: [p.id], what: nm(p) + ' died but still grieves' });
+      else if (g.length > 4 || g.some((x) => !T.P[x[0]] || !T.P[x[0]].d || x[1] < 10) || g.reduce((a, x) => a + x[1], 0) !== p.grief) out.push({ who: [p.id], what: nm(p) + ' grieves someone not dead, or more than four, or the grief does not add up' }); });
+    return out;
+  });
+  law('b-low', 'b', 'A low stretch began on a day that has come, is 1, 2 or 3 deep, and nobody dead is in one', 8, 'state', (T) => {
+    const out = []; T.P.forEach((p) => { const lo = p.low || 0, lw = p.lw || 0;
+      if (p.d && (lo || lw)) out.push({ who: [p.id], what: nm(p) + ' died in a low stretch that never ended' });
+      else if ((lo > 0) !== (lw > 0) || lw > 3 || lo > T.day) out.push({ who: [p.id], what: nm(p) + ' is in a low stretch ' + (lo > T.day ? 'that has not begun' : 'with no depth or no start') }); });
+    return out;
+  });
   law('b-mother-age', 'b', 'No mother is under 16 or over 50 when her baby is born', 1, 'state', (T) => {
     const out = []; T.P.forEach((c) => { const m = c.pa[0] >= 0 ? T.P[c.pa[0]] : null; if (!m) return; const a = ageAt(m, c.b); if (a < 16 || a >= 51) out.push({ who: [m.id, c.id], what: nm(m) + ' was ' + fl(a) + ' when ' + nm(c) + ' was born' }); }); return out;
   });

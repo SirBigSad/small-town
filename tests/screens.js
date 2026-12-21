@@ -364,7 +364,7 @@ if (ST.pack() !== before2 || ST.T !== T) { fails++; console.log('FAIL planning a
   let hs = T2.L.find((l) => l.k === 'home' && !l.hh.length && !l.ab && !l.hold);
   if (hs || (hs = T2.L.find((l) => l.k === 'home' && l.hh.length))) { hs.hh = []; hs.sold = T2.day; delete hs.sale; delete hs.hold; V.arg = hs.i; const h = UI.place(A); draw('house sold, nobody in it yet', () => UI.place(A), () => { V.arg = hs.i; }); if (h.indexOf('Sold in') < 0 || h.indexOf('For sale since') >= 0) { fails++; console.log('FAIL a house already sold still reads for sale'); } }
   let early = 0; T2.P.forEach((c) => ST.stepFam(c).forEach((id) => { const s = P(id); if (ST.relLabel(c, s) !== (s.sex === 'm' ? 'Stepfather' : 'Stepmother')) return;
-    c.pa.forEach((q) => { const pa = q >= 0 ? P(q) : null; if (pa && pa.ex.indexOf(s.id) >= 0 && pa.sp !== s.id) { const dv = T2.E.find((e) => e.k === 'divorce' && e.w.indexOf(pa.id) >= 0 && e.w.indexOf(s.id) >= 0); if (dv && dv.d < c.b && !(c.pa.some((z) => z >= 0 && P(z) && P(z).sp === s.id))) early++; } }); }));
+    c.pa.forEach((q) => { const pa = q >= 0 ? P(q) : null; if (pa && pa.ex.indexOf(s.id) >= 0 && pa.sp !== s.id) { const dvs = T2.E.filter((e) => e.k === 'divorce' && e.w.indexOf(pa.id) >= 0 && e.w.indexOf(s.id) >= 0), dv = dvs[dvs.length - 1]; if (dv && dv.d < c.b && !(c.pa.some((z) => z >= 0 && P(z) && P(z).sp === s.id))) early++; } }); }));
   if (early) { fails++; console.log('FAIL ' + early + ' stepparents divorced the parent before the child was born'); }
   const jr = T2.P.find((p) => ST.jr(p)); if (jr && ST.full(jr) === ST.full(P(jr.after))) { fails++; console.log('FAIL a junior reads the same as his father'); }
   ST.T = T0; ST.C = C0;
@@ -677,7 +677,8 @@ ST.GUIDE.forEach((c, i) => draw('guide ' + c[0], () => UI.guide(A), () => { V.ar
   W.use(A); W.cache.clear(); V.screen = null; V.more = null;
   const dice = { rnd: ST.rnd, ri: ST.ri, pick: ST.pick, ch: ST.ch }, rolled = [];
   Object.keys(dice).forEach((k) => { ST[k] = () => { rolled.push(k); throw new Error('rolled ' + k); }; });
-  const SECRETF = { low: 0, afr: -1, preg: null, fav: -1 };
+  // (A low stretch shows as the mood word Low, PLAN S2-B I7; what brought it on stays under Only you know.)
+  const SECRETF = { afr: -1, preg: null, fav: -1 };
   let lives = 0, grudges = 0;
   T.P.forEach((p) => {
     try {
@@ -785,7 +786,7 @@ ST.GUIDE.forEach((c, i) => draw('guide ' + c[0], () => UI.guide(A), () => { V.ar
     } catch (x) { bad('3B story words threw for ' + e.k + ' ' + e.i, x.message + ' ' + (x.stack || '').split('\n')[1]); }
   });
   if (!touched) bad('nobody touched by any story', 0);
-  { const e = T.E.filter((x) => x.m >= 3 && ST.chain(x).length >= 2 && ST.visible(x, n0)).pop(); if (e) { V.arg = e.i; const eh = UI.event(A); if (eh.indexOf('How it came to this') < 0 || eh.indexOf('What came of it') < 0 || !/ (later|The same day)/.test(eh)) bad('the story page has no steps with gaps', e.k); } }
+  { const e = T.E.filter((x) => x.m >= 3 && ST.chain(x).length >= 2 && ST.chain(x).some((c) => c.d < x.d) && ST.visible(x, n0)).pop(); if (e) { V.arg = e.i; const eh = UI.event(A); if (eh.indexOf('How it came to this') < 0 || eh.indexOf('What came of it') < 0 || !/ (later|The same day)/.test(eh)) bad('the story page has no steps with gaps', e.k); } }
   { const e = T.E.filter((x) => x.k === 'death' && P(x.w[0]) && P(x.w[0]).dEv === x.i && P(x.w[0]).wid0 != null && P(P(x.w[0]).wid0) && ST.here(P(P(x.w[0]).wid0)) && !P(P(x.w[0]).wid0).d).pop();
     if (e) { V.arg = e.i; const eh = UI.event(A); if (eh.indexOf('Who it touches') < 0 || !/(Husband|Wife)/.test(eh)) bad('a death page does not show the husband or wife', ST.full(P(e.w[0]))); } else console.log('note: no death with a living husband or wife to test'); }
   T.E.filter((e) => e.m >= 2).slice(-40).forEach((e) => draw('3B event ' + e.k + ' ' + e.i, () => UI.event(A), () => { V.arg = e.i; }));
@@ -1529,7 +1530,7 @@ ST.GUIDE.forEach((c, i) => draw('guide ' + c[0], () => UI.guide(A), () => { V.ar
     const q = P(+Object.keys(r.kn).find((k) => r.ab.indexOf(+k) < 0 && P(+k) && !P(+k).d && !P(+k).aw)), no0 = r.no, dq0 = r.dq;
     try {
       r.no = Object.assign({}, no0 || {}); r.no[q.id] = 1; if (r.dq) { r.dq = Object.assign({}, dq0); delete r.dq[q.id]; }
-      const d = txt2(page(q, 'mind')); if (!/Won’t believe it/.test(d)) bad(ST.full(q) + '’s Details do not say Won’t believe it');
+      const d = txt2(page(q, 'mind')); if (!/[Ww]on’t believe it/.test(d)) bad(ST.full(q) + '’s Details do not say Won’t believe it');
       V.arg = r.i; const rh = txt2(UI.rumor(A)); drawn++; if (!/believe it/.test(rh)) bad('the rumor page lists nobody who won’t believe it'); if (BAD.test(rh)) bad('the rumor page reads wrong');
       r.no = no0; r.dq = Object.assign({}, dq0 || {}); r.dq[q.id] = 1; if (!r.no) delete r.no;
       if (!/Doubts it/.test(txt2(page(q, 'mind')))) bad(ST.full(q) + '’s Details do not say Doubts it');
@@ -1561,6 +1562,55 @@ ST.GUIDE.forEach((c, i) => draw('guide ' + c[0], () => UI.guide(A), () => { V.ar
   W.softOn = soft0;
   if (ST.pack() !== before) bad('the S2-A checks changed the town');
   console.log('S2-A: who believes it, the mood line, a low mood never Content, strain under Only you know, ' + evs.length + ' new lines checked.');
+}
+// S2-B (R11, R12, R13, D14): Still grieving on the Now tab, a low stretch under Only you know with the mood word Low,
+// Why she's like this under Details, the diary on the date of a death, and the new kinds' words.
+{
+  const bad = (w) => { fails++; console.log('FAIL S2-B: ' + w); }, W = ST.W, before = ST.pack(), X = ST.X;
+  const txt2 = (h) => h.replace(/<[^>]+>/g, ' ');
+  const page = (p, tab) => { const H2 = DA.harness(ST, T, { quiet: true }); W.use(H2.A); W.cache.clear(); try { return H2.draw('s2b ' + tab, () => UI.person(H2.A), () => { H2.V.arg = p.id; H2.V.tab = tab; }); } finally { W.use(A); W.cache.clear(); } };
+  const L = T.live.map(P).filter((x) => ST.age(x, T.day) >= 30 && HH(x) && !x.ill), dead = T.P.find((x) => x.d && x.bur && x.dEv && T.ei[x.dEv] && x.d < T.day - 800);
+  const p = L[0], q = L[1];
+  if (!p || !dead) bad('nobody to test');
+  else {
+    const keep = JSON.stringify({ gl: p.gl, grief: p.grief, low: p.low, lw: p.lw, why: p.why, chg: p.chg, mem: p.mem, t: p.t, md: p.md });
+    try {
+      // A loss of two years ago, carried deep, on the date it happened.
+      p.gl = [[dead.id, 180, dead.d, 'love']]; p.grief = 180; ST.K(T).doy = null;
+      const now = txt2(page(p, 'now'));
+      if (!/Still grieving/.test(now) || now.indexOf(dead.fn) < 0) bad(ST.full(p) + '’s Now tab does not say Still grieving ' + dead.fn);
+      if (BAD.test(now)) bad('the Now tab reads wrong: ' + now.match(new RegExp('.{0,50}' + BAD.source + '.{0,30}'))[0]);
+      let day = T.day; while (ST.doyKey(day) !== ST.doyKey(dead.d) || day - dead.d < 300) day--;
+      const dy = ST.diary(p, day, { day: day, hour: 23 }).map((x) => x.t).join(' ');
+      if (!/today since/.test(dy)) bad(ST.full(p) + '’s diary on the day ' + dead.fn + ' died says nothing of it: ' + dy.slice(0, 120));
+      if (!ST.annivOn(p, day) || ST.whereIs(p, day, 17).act !== 'at the grave') bad(ST.full(p) + ' is not at the grave on the date: ' + ST.whereIs(p, day, 17).act);
+      // A low stretch: Only you know, how bad and since when; the mood word is Low.
+      p.gl = null; p.grief = 0; ST.K(T).doy = null; p.low = T.day - 200; p.lw = 2;
+      const now2 = txt2(page(p, 'now'));
+      if (!/In a bad low stretch, since/.test(now2)) bad(ST.full(p) + '’s Now tab does not show the low stretch');
+      if (ST.moodOf(p).word !== 'Low') bad(ST.full(p) + ' in a low stretch reads ' + ST.moodOf(p).word);
+      // Changed by, and a fear: under Details, with the event to tap.
+      p.low = 0; p.lw = 0;
+      const ce = T.E.find((e) => e.k === 'death' && e.w[0] !== p.id && T.ei[e.i]);
+      X.shift(p, ST.D.TR.temper, -6, ce.i);
+      const fl = T.E.find((e) => e.k === 'crash' || e.k === 'fire' || e.k === 'flood' || e.k === 'millaccident');
+      if (fl) { p.mem = (p.mem || []).concat([[fl.i, -3, T.day - 7]]); if (ST.K(T).fear) delete ST.K(T).fear[p.id]; }
+      const det = txt2(page(p, 'mind'));
+      if (!/like this/.test(det) || !/Calmer after/.test(det)) bad(ST.full(p) + '’s Details do not say why ' + ST.pro(p, 'he') + '’s like this: ' + (det.match(/like this.{0,80}/) || [''])[0]);
+      if (fl && !/Afraid of/.test(det)) bad(ST.full(p) + '’s Details name no fear after ' + fl.k);
+      if (BAD.test(det)) bad('the Details tab reads wrong');
+    } finally { Object.assign(p, JSON.parse(keep)); if (p.gl == null) p.gl = null; ST.K(T).doy = null; ST.K(T).fear = null; W.cache.clear(); }
+  }
+  // The new kinds read whole, with Grown-up content on and off.
+  const evs = [{ k: 'anniv', w: [p.id, dead ? dead.id : q.id], m: 1, x: { n: 3 } }, { k: 'anniv', w: [p.id, q.id], m: 1, x: { n: 1 } }, { k: 'lifted', w: [p.id] },
+    { k: 'hospital', w: [p.id], x: { s: 1 } }].concat(['doctor', 'pastor', 'outing', 'drink'].map((h) => ({ k: 'noticed', w: [q.id, p.id], x: { s: 1, help: h } })));
+  const soft0 = W.softOn;
+  [true, false].forEach((adult) => { W.softOn = !adult; evs.forEach((o) => { const e = Object.assign({ i: T.eid + 61000, d: T.day - 2, h: 15, m: 2, c: [] }, o); T.ei[e.i] = e; T.E.push(e);
+    try { const t = ST.text(e); if (!t || t === e.k || BAD.test(t) || /undefined|NaN/.test(t)) bad(e.k + ' reads “' + t + '”'); if (!ST.CATMAP[e.k]) bad(e.k + ' has no group');
+      const fp = ST.diary(P(e.w[0]), e.d, { day: e.d, hour: 23 }).map((x) => x.t).join(' '); if (BAD.test(fp) || /undefined|NaN/.test(fp)) bad(e.k + '’s diary reads “' + fp + '”'); } finally { T.E.pop(); delete T.ei[e.i]; } }); });
+  W.softOn = soft0;
+  if (ST.pack() !== before) bad('the S2-B checks changed the town');
+  console.log('S2-B: still grieving, the date in the diary and at the grave, a low stretch read Low, why they are like this, ' + evs.length + ' new lines checked.');
 }
 fails += H.fails; drawn += H.drawn;
 console.log(drawn + ' screens drawn.');

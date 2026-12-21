@@ -150,10 +150,23 @@
       }
     },
     // S1.5 (build 22): nothing to fill. A place's book (l.db, sim13.js) starts itself the first Monday it is open.
-    7: () => {}
+    7: () => {},
+    // Stage S2 (build 23): a low stretch kept its end day in p.low; now it keeps the day it began and how bad it is
+    // (p.lw), and ends when life gets better (sim6.js). Each one under way began with its 'low' or 'brokedown' event (the
+    // day of the town when that is gone), at severity 2; one whose old end day has passed (someone away then) is over. p.gl (grief, one loss at a time) is built the first week it is
+    // needed. No dice; a stretch already converted (p.lw set) is left alone, so it is safe to run twice.
+    8: (T) => {
+      T.P.forEach((p) => {
+        if (!p.low || p.lw) return;
+        // Someone away when it should have ended (the old end day already past) is over it.
+        if (p.d || p.low <= T.day) { p.low = 0; return; }
+        const e = p.why && p.why.low != null ? T.ei[p.why.low] : null;
+        p.low = e ? e.d : T.day; p.lw = 2;
+      });
+    }
   };
   // The newest data version.
-  X.VMAX = 7;
+  X.VMAX = 8;
   // A town from build 1 or 2 also gets the legends its big days have earned and a court record of the thefts it
   // remembers, so the Legends screen and the police station are not empty on the first day after the update.
   // Nothing is rolled: how far a legend has grown comes from its age, so opening the same save twice gives the same town.
@@ -346,7 +359,6 @@
   function body(p, a) {
     const T = ST.T, C = ST.C, hc = p.hc;
     for (let i = hc.length - 1; i >= 0; i--) if (hc[i][0] === 'arm' && C.day - hc[i][1] > 56) { hc.splice(i, 1); if (here(p) && a < 18) mom([p.id], pick(['{0} got the cast off. The arm came out pale and skinny, and the cast went on a shelf with everybody’s names on it.', '{0} got the cast off and went straight back up the oak. Halfway, anyway.', '{0} got the cast off. Kept it, names and all.']), 'family'); }
-    if (p.low && C.day >= p.low) { p.low = 0; p.n[3] = Math.min(100, p.n[3] + 15); mom([p.id], '{0} seems more like ' + (p.sex === 'm' ? 'himself' : 'herself') + ' lately.', 'family'); }
     if (p.preg) {
       const pr = p.preg;
       if (!pr.told && pr.due - C.day < 175) { pr.told = 1; ev('expecting', [p.id, pr.fa], { m: T.follow.indexOf(p.id) >= 0 || T.follow.indexOf(pr.fa) >= 0 ? 2 : 1, x: { mo: ST.ymd(pr.due).m }, f: 2 }); }
@@ -372,8 +384,10 @@
         return;
       }
     }
-    if (!p.low && (p.grief > 100 || (p.st === 'jobless' && p.jl && C.day - p.jl > 180) || (p.why.divorce != null && T.ei[p.why.divorce] && C.day - T.ei[p.why.divorce].d < 400)) && chw(0.004 * (0.5 + p.t[TR.nerve] / 100))) {
-      p.low = C.day + 140 + ri(350); p.why.low = ev('low', [p.id], { m: 2, x: { s: 1 }, c: [why(p, 'grief'), why(p, 'jobless'), why(p, 'divorce')], f: -2 });
+    // (S2-B: grief now fades over years, so it takes one loss deeper than 150 to bring on a low stretch.)
+    if (!p.low && ((p.grief > 150 && ST.griefMax(p) > 150) || (p.st === 'jobless' && p.jl && C.day - p.jl > 180) || (p.why.divorce != null && T.ei[p.why.divorce] && C.day - T.ei[p.why.divorce].d < 400)) && chw(0.004 * (0.5 + p.t[TR.nerve] / 100))) {
+      // A low stretch (S2-B, R12): p.low is the day it began and p.lw how bad it is; it ends when life gets better (sim6.js).
+      p.low = C.day; p.lw = 1; p.why.low = ev('low', [p.id], { m: 2, x: { s: 1 }, c: [why(p, 'grief'), why(p, 'jobless'), why(p, 'divorce')], f: -2 });
     }
     const m = hc.length ? hc.find((c) => c[0] === 'mem') : null;
     if (m) { m[2] = m[2] || 1; if (m[2] < 3 && C.day - m[1] > m[2] * 520) { m[2]++; if (m[2] === 2) wander(p); else { const h = HH(p), k = p.kids.map(P).filter((c) => here(c) && HH(c) && c.hh !== p.hh && !(p.sep && p.sp >= 0 && P(p.sp).hh === c.hh))[0]; if (h && k && h.m.every((id) => age(P(id)) > 70)) { const kh = HH(k); ST.moveInWith(h, kh, p, k, [ST.remembers(p, 'fading')]); kh.ten += 10; } } } }
@@ -1072,7 +1086,7 @@
     pool.forEach((j) => { const yes = c.evd * 100 - ST.aff(j, def) / 2.5 + (def.rep < 0 ? 12 : 0) + (def.nat ? 0 : 8) + rnd() * 45 > 62; votes.push(yes ? 1 : 0); if (yes) g++; });
     const guilty = g >= 5; c.jury = pool.map((j) => j.id); c.votes = votes; c.g = g; c.st = 'closed'; c.verdict = guilty ? 1 : 0; c.wrong = guilty && def.id !== c.cu ? 1 : 0;
     c.vev = ev('verdict', [def.id].concat(c.jury), { m: 3, c: [c.cev], p: hall ? hall.i : undefined, h: 15, x: { k: c.k, cs: c.i, guilty: guilty ? 1 : 0, g: g, n: pool.length }, f: -2 });
-    if (guilty) { ST.todo(C.day + 1, 'jail', { p: def.id, ev: c.vev, mo: c.k === 'arson' ? 24 + ri(36) : c.k === 'burglary' ? 10 + ri(14) : 6 + ri(8) }); if (c.wrong && c.cu >= 0 && P(c.cu)) P(c.cu).why.guilt = c.vev; else if (!c.wrong) outCase(c); }
+    if (guilty) { ST.todo(C.day + 1, 'jail', { p: def.id, ev: c.vev, mo: c.k === 'arson' ? 24 + ri(36) : c.k === 'burglary' ? 10 + ri(14) : 6 + ri(8) }); if (c.wrong) ST.X.shift(def, TR.faith, -10, c.vev); if (c.wrong && c.cu >= 0 && P(c.cu)) P(c.cu).why.guilt = c.vev; else if (!c.wrong) outCase(c); }
     else { def.rep = clamp(def.rep + 8, -100, 100); if (def.id === c.cu && c.v >= 0 && here(P(c.v))) { ST.bump1(P(c.v), def, -40, -50); P(c.v).why['grudge' + def.id] = c.vev; } }
   }
   // The crime is out in the open now: the event loses its "Only you know" and the story is public.
