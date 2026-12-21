@@ -1001,6 +1001,7 @@ const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) fails++
     ok(await e7(() => ST.APP.S.slowTip === 2 && ST.APP.S.speed === 10080 && !document.querySelector('#screen .slowcard')), 'its button sets a week a minute and puts it away');
     await e7(() => { ST.APP.S.speed = 43200; }); await lag(); await w7(200);
     ok(await e7(() => ST.APP.S.slowTip === 2 && !document.querySelector('#screen .slowcard')), 'and it never shows again');
+    ok(await e7(() => { const S = ST.APP.S, o = [S.slowTip, S.slowAt, S.speed, S.paused]; S.slowTip = 1; S.slowAt = 43200; S.paused = false; S.speed = 1; const a = ST.APP.slowTip(); S.speed = 43200; const b = ST.APP.slowTip(); S.paused = true; const c = ST.APP.slowTip(); [S.slowTip, S.slowAt, S.speed, S.paused] = o; return a === null && b && b.speed === 10080 && c === null; }), 'the tip hides once the clock is already slower or paused');
     await e7(() => { ST.APP.S.speed = 1; });
     // Keep the screen on: let go after 10 idle minutes, back at the next touch.
     await a7('awakeset'); ok(await e7(() => ST.APP.S.awake === true && Native.awake === 'true'), 'Keep the screen on turns the screen on');

@@ -224,7 +224,10 @@ try:
         # S1.3-C: Testing's This phone pages, with a speed log and a planning log made up for the pictures, and the slow tip on Today.
         pg.evaluate("() => { const T = ST.APP.TOOLS, now = Date.now(), sp = []; for (let i = 0; i < 40; i++) sp.push({ at: now - (40 - i) * 60000, speed: i < 25 ? 43200 : 10080, msDay: i < 25 ? 180 + (i % 7) * 20 : 60 + (i % 5) * 8, lag: i < 25 && i % 3 === 0 ? 0.3 : 0.05 }); T.store.put('speed', sp); T.store.put('plans', [{ at: now - 3600000, n: 4, p: 1, f: 12, ms: 900, days: 90, of: 90, cut: 0 }, { at: now - 600000, n: 2, p: 1, f: 6, ms: 2010, days: 31, of: 90, cut: 1 }]); }")
         act('go', 'testing'); shot('y5-testing', True); act('go', 'tclosed'); shot('y5-closed', True); act('back'); act('go', 'tspeed'); shot('y5-speed', True); act('back'); act('back')
-        pg.evaluate("() => { ST.APP.S.slowTip = 1; ST.APP.S.slowAt = 43200; }"); act('wheel', 'town'); shot('y5-slow-tip'); act('slowok'); act('wheel', 'more')
+        sp0 = pg.evaluate("() => ST.APP.S.paused ? -1 : ST.APP.S.speed"); act('setspeed', 43200)
+        pg.evaluate("() => { ST.APP.S.slowTip = 1; ST.APP.S.slowAt = 43200; }"); act('wheel', 'town'); shot('y5-slow-tip'); act('slowok')
+        if sp0 > 0: act('setspeed', sp0)
+        act('wheel', 'more')
         # What's new for this build (Town, Settings, What's new).
         act('go', 'news'); shot('y3-whatsnew', True); act('back')
         pg.evaluate("() => { ST.APP.t0 = Date.now(); }")

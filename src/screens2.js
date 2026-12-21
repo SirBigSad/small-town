@@ -56,7 +56,7 @@
     const made = (T.W || []).filter((w) => w.a === p.id).slice(-6).reverse(), got = (T.W || []).filter((w) => w.b === p.id).slice(-6).reverse();
     if (made.length || got.length) {
       h += shead('Promises');
-      h += '<div class="card">' + made.map((w) => '<div class="kv"><span>' + (w.k === 'job' && w.b >= 0 && P(w.b) ? 'Told ' + nm(w.b) + ' that ' + esc(w.x.name) + ' would be ' + ST.pro(P(w.b), 'his') + ' someday' : esc(promLine(w)) + (w.b >= 0 ? ', to ' + nm(w.b) : ', to the voters')) + '</span><b>' + stTag(w) + '</b></div>').join('') + got.map((w) => '<div class="kv"><span>' + nm(w.a) + ' promised ' + (w.k === 'job' ? esc(w.x.name) + ' would be ' + ST.pro(p, 'his') : PW[w.k].replace('the place', w.x && w.x.name ? esc(w.x.name) : 'the place')) + '</span><b>' + stTag(w) + '</b></div>').join('') + '</div>';
+      h += '<div class="card">' + made.map((w) => '<div class="kv"><span>' + (w.k === 'job' && w.b >= 0 && P(w.b) ? 'Told ' + nm(w.b) + ' that ' + esc(w.x.name) + ' would be ' + ST.pro(P(w.b), 'hers') + ' someday' : esc(promLine(w)) + (w.b >= 0 ? ', to ' + nm(w.b) : ', to the voters')) + '</span><b>' + stTag(w) + '</b></div>').join('') + got.map((w) => '<div class="kv"><span>' + nm(w.a) + ' promised ' + (w.k === 'job' ? esc(w.x.name) + ' would be ' + ST.pro(p, 'hers') : PW[w.k].replace('the place', w.x && w.x.name ? esc(w.x.name) : 'the place')) + '</span><b>' + stTag(w) + '</b></div>').join('') + '</div>';
     }
     const loans = (T.D || []).filter((d) => (d.a === p.id || d.b === p.id)), owed = p.fv ? Object.keys(p.fv).filter((k) => p.fv[k] > 0 && P(+k) && !P(+k).d) : [], owes = T.live.map(P).filter((o) => o.fv && o.fv[p.id] > 0);
     if (loans.length || owed.length || owes.length) {

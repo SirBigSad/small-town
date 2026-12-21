@@ -34,7 +34,7 @@
     loan: (e, F) => F.p(e.w[0]) + ' lent ' + F.p(e.w[1]) + ' ' + ST.cash(e.x.amt, e.d) + '.',
     repaid: (e, F) => F.p(e.w[0]) + ' paid ' + F.p(e.w[1]) + ' back the ' + ST.cash(e.x.amt, e.d) + '.',
     unpaid: (e, F) => F.p(e.w[0]) + ' asked ' + F.p(e.w[1]) + ' about the ' + ST.cash(e.x.amt, e.d) + '. It did not go well.',
-    brokeword: (e, F) => { const k = e.x.pk, a = F.p(e.w[0]), b = e.w[1] != null ? F.p(e.w[1]) : ''; return k === 'sober' ? a + ' had promised ' + b + ' the drinking was over.' : k === 'keep' ? a + ' had promised ' + b + ' to keep ' + e.x.name + ' going.' : k === 'job' ? a + ' had told ' + b + ' that ' + e.x.name + ' would be ' + ST.pro(P(e.w[1]), 'his') + ' someday.' : k === 'vote' ? a + (e.x.dir > 0 ? ' voted against ' + D.ISSUES[e.x.k] + ' after running on it.' : ' voted for ' + D.ISSUES[e.x.k] + ' after promising to stop it.') : a + ' broke a promise to ' + b + '.'; },
+    brokeword: (e, F) => { const k = e.x.pk, a = F.p(e.w[0]), b = e.w[1] != null ? F.p(e.w[1]) : ''; return k === 'sober' ? a + ' had promised ' + b + ' the drinking was over.' : k === 'keep' ? a + ' had promised ' + b + ' to keep ' + e.x.name + ' going.' : k === 'job' ? a + ' had told ' + b + ' that ' + e.x.name + ' would be ' + ST.pro(P(e.w[1]), 'hers') + ' someday.' : k === 'vote' ? a + (e.x.dir > 0 ? ' voted against ' + D.ISSUES[e.x.k] + ' after running on it.' : ' voted for ' + D.ISSUES[e.x.k] + ' after promising to stop it.') : a + ' broke a promise to ' + b + '.'; },
     groupnew: (e, F) => (e.x.k === 'vfd' ? 'The town formed a volunteer fire department, with ' + F.p(e.w[0]) + ' as chief.' : e.x.k === 'league' ? 'Little League started up, with ' + F.p(e.w[0]) + ' coaching.' : e.x.k === 'lodge' ? F.p(e.w[0]) + ' and a few others chartered the Lodge.' : F.p(e.w[0]) + ' started ' + e.x.n + '.'),
     groupend: (e) => e.x.n.replace(/^./, (c) => c.toUpperCase()) + ' stopped meeting' + (e.x.yrs >= 2 ? ' after ' + e.x.yrs + ' years' : '') + '.',
     grouplead: (e, F, T) => { const g = T.G[e.x.g]; return F.p(e.w[0]) + ' took over as ' + (g.k === 'vfd' ? 'fire chief' : g.k === 'choir' ? 'choir director' : g.k === 'league' ? 'Little League coach' : 'head of ' + D.GROUPS[g.k].n) + '.'; },
@@ -280,7 +280,7 @@
     (T.D || []).forEach((d) => { if (!((d.a === a.id && d.b === b.id) || (d.a === b.id && d.b === a.id))) return; const L = P(d.a).fn, Bo = P(d.b).fn; add(L + ' lent ' + Bo + ' ' + ST.cash(d.amt, d.d) + ' in ' + ST.year(d.d) + '. ' + (d.paid ? 'It was paid back.' : d.bad ? 'It was never paid back.' : 'It hasn’t been paid back yet.'), d.ev); });
     const oa = a.d || b.d ? 0 : X.owes(a, b), ob = a.d || b.d ? 0 : X.owes(b, a);
     if (oa) add(A + ' owes ' + B + ' ' + (oa > 1 ? 'more than one favor.' : 'a favor.')); if (ob) add(B + ' owes ' + A + ' ' + (ob > 1 ? 'more than one favor.' : 'a favor.'));
-    (T.W || []).forEach((w) => { if (w.k === 'vote' || w.k === 'pay' || !((w.a === a.id && w.b === b.id) || (w.a === b.id && w.b === a.id))) return; const pa = P(w.a).fn, pb = P(w.b).fn; const what = w.k === 'sober' ? 'to stop drinking' : w.k === 'home' ? 'to come home for Christmas' : w.k === 'keep' ? 'to keep ' + w.x.name + ' going' : w.k === 'job' ? 'that ' + w.x.name + ' would be ' + ST.pro(P(w.b), 'his') + ' someday' : ''; if (what) add(pa + ' promised ' + pb + ' ' + what + '. ' + (w.st === 1 ? 'Kept.' : w.st === 2 ? 'Broken.' : 'Still standing.'), w.bev || w.ev); });
+    (T.W || []).forEach((w) => { if (w.k === 'vote' || w.k === 'pay' || !((w.a === a.id && w.b === b.id) || (w.a === b.id && w.b === a.id))) return; const pa = P(w.a).fn, pb = P(w.b).fn; const what = w.k === 'sober' ? 'to stop drinking' : w.k === 'home' ? 'to come home for Christmas' : w.k === 'keep' ? 'to keep ' + w.x.name + ' going' : w.k === 'job' ? 'that ' + w.x.name + ' would be ' + ST.pro(P(w.b), 'hers') + ' someday' : ''; if (what) add(pa + ' promised ' + pb + ' ' + what + '. ' + (w.st === 1 ? 'Kept.' : w.st === 2 ? 'Broken.' : 'Still standing.'), w.bev || w.ev); });
     let argued = 0;
     for (let i = T.E.length - 1, n = 0; i >= 0 && n < 2; i--) { const e = T.E[i]; if (e.k === 'argue' && e.x.sd != null && e.w.indexOf(a.id) >= 0 && e.w.indexOf(b.id) >= 0) { n++; argued++; add('What was said in ' + ST.year(e.d) + ': ' + P(e.w[0]).fn + ' ' + D.SAID[e.x.sd].replace(/\{1f\}/g, P(e.w[1]).fn).replace(/\{1his\}/g, his(P(e.w[1]))).replace(/\{1he\}/g, he(P(e.w[1]))) + '.', e.i); } }
     const inlaw = (x, y) => x.kids.some((k) => P(k).sp === y.id);
@@ -782,12 +782,14 @@
 
   // ---- "while you were away", as a short paragraph in the voice of the daily digest
   const spanWords = (hrs) => { const d = Math.round(hrs / 24); if (hrs < 36) return hrs < 20 ? cap(nw(Math.max(2, hrs))) + ' hours' : 'A day'; if (d < 12) return cap(nw(d)) + ' days'; if (d < 45) return cap(nw(Math.round(d / 7))) + ' weeks'; if (d < 330) return cap(nw(Math.round(d / 30))) + ' months'; const y = Math.round(d / 365); return y <= 1 ? 'A year' : cap(nw(y)) + ' years'; };
-  ST.awayStory = (evs, w, F) => {
-    F = F || PLAIN; const T = ST.T, fol = T.follow || [];
-    let out = spanWords(w.hrs) + ' went by in ' + T.name + '.';
+  // o (Roger's line, Y78): other words for the same parts, picked by words.js so they change from one time away to the next:
+  // { went(span, name): the opening, quiet: the ending when nothing happened, big / most: the lead before the news }.
+  ST.awayStory = (evs, w, F, o) => {
+    F = F || PLAIN; o = o || {}; const T = ST.T, fol = T.follow || [];
+    let out = o.went ? o.went(spanWords(w.hrs), T.name) : spanWords(w.hrs) + ' went by in ' + T.name + '.';
     const pub = evs.filter((e) => !ST.hushed(e) && e.m >= 2 && !ST.dupe(e)), top = pub.slice(0, pub.length > 6 ? 3 : 2);
-    if (!top.length) return out + ' Nothing much happened. Small towns have long quiet stretches.';
-    out += ' ' + (top[0].m >= 4 ? 'The big news: ' : 'Mostly this: ') + top.map((e) => ST.text(e, F)).join(' ');
+    if (!top.length) return out + ' ' + (o.quiet || 'Nothing much happened. Small towns have long quiet stretches.');
+    out += ' ' + (top[0].m >= 4 ? o.big || 'The big news: ' : o.most || 'Mostly this: ') + top.map((e) => ST.text(e, F)).join(' ');
     const n = (k) => evs.filter((e) => e.k === k).length, bits = [];
     if (n('birth')) bits.push(n('birth') === 1 ? 'one baby was born' : nw(n('birth')) + ' babies were born');
     if (n('death')) bits.push(n('death') === 1 ? 'one person died' : nw(n('death')) + ' people died');

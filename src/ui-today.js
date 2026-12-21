@@ -162,13 +162,13 @@
     h += '<p class="townline">' + esc(W.townLine(now)) + '</p>';
     // Something went wrong the last time the app was open (the crash diary, tools.js): a quiet card, never Roger.
     if (UI.crashCard) h += UI.crashCard(A);
-    // The phone couldn't keep up at the speed picked (S1.3-C, Y84): a quiet card, once ever, never in the way.
-    h += UI.slowCard(A);
     // One tip at a time: Today's own first, then the clock's (E16). Roger is right below, so the tip comes without him.
     h += UI.tip(A, 'today', 'This is Today. Roger tells you what is going on. Tap him for more.', 'right', UI.chapter('Today'), true)
       || UI.tip(A, 'clock', 'Tap the clock to speed up time, pause it, or skip ahead.', 'left', UI.chapter('Time'), true);
     h += UI.rogerStrip(A);
     h += UI.awayCard(A);
+    // The phone couldn't keep up at the speed picked (S1.3-C, Y84): a quiet card under Roger, once ever, never in the way.
+    h += UI.slowCard(A);
     // The main story right under Roger, leaving out the one he is already talking about.
     const rl = W.rogerLine(A, V.rn || 0);
     h += UI.heroCards(A, rl && rl.act === 'event' ? +rl.arg : null);

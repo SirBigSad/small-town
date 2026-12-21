@@ -23,11 +23,11 @@ public class TownWidget extends AppWidgetProvider {
     /** The widget wakes itself at most once an hour (S1.3-C): a moment due sooner waits for the next hour. */
     static final long HOUR = 3600000L;
 
-    @Override public void onUpdate(Context c, AppWidgetManager m, int[] ids) { refresh(c); }
+    @Override public void onUpdate(Context c, AppWidgetManager m, int[] ids) { refresh(c, "self"); }
 
     @Override public void onReceive(Context c, Intent i) {
         super.onReceive(c, i);
-        if (i != null && REFRESH.equals(i.getAction())) refresh(c);
+        if (i != null && REFRESH.equals(i.getAction())) refresh(c, "self");
     }
 
     static int count(Context c) {
@@ -39,15 +39,16 @@ public class TownWidget extends AppWidgetProvider {
 
     static void save(Context c, String json) {
         try { c.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString("data", json == null ? "" : json).apply(); } catch (Throwable ignored) { }
-        refresh(c);
+        refresh(c, "app");
     }
 
     private static PendingIntent tick(Context c) {
         return PendingIntent.getBroadcast(c, 7, new Intent(c, TownWidget.class).setAction(REFRESH), PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
     }
 
-    /** Draw every Small Town widget from the saved moments, and wake again (without waking the phone) for the next one. */
-    static void refresh(Context c) {
+    /** Draw every Small Town widget from the saved moments, and wake again (without waking the phone) for the next one.
+     *  why: what asked for it, written in the While closed log: "self" (its own hourly wake), "alert" or "app" (left). */
+    static void refresh(Context c, String why) {
         try {
             AppWidgetManager m = AppWidgetManager.getInstance(c);
             int[] ids = m.getAppWidgetIds(new ComponentName(c, TownWidget.class));
@@ -80,7 +81,7 @@ public class TownWidget extends AppWidgetProvider {
             v.setTextViewText(R.id.whead, head);
             v.setOnClickPendingIntent(R.id.wroot, tap);
             m.updateAppWidget(ids, v);
-            AlertReceiver.closedLog(c, "widget", -1, -1, -1, null);
+            AlertReceiver.closedLog(c, "widget", -1, -1, -1, why);
             AlarmManager am = (AlarmManager) c.getSystemService(Context.ALARM_SERVICE);
             if (am != null) {
                 if (next > 0) am.set(AlarmManager.RTC, Math.max(next, now + HOUR), tick(c));

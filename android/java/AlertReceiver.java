@@ -46,7 +46,7 @@ public class AlertReceiver extends BroadcastReceiver {
             show(c, i.getIntExtra("id", 0), i.getStringExtra("title"), i.getStringExtra("text"), i.getStringExtra("open"), i.getStringExtra("ch"));
             closedLog(c, "alert", -1, -1, -1, PAPER.equals(i.getStringExtra("ch")) ? PAPER : CHANNEL);
             // The widget moves on with the town as each alert arrives.
-            TownWidget.refresh(c);
+            TownWidget.refresh(c, "alert");
         }
     }
 

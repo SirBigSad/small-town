@@ -528,8 +528,12 @@
   TOOLS.speedRow = (r) => { const l = TOOLS.speedLog(); l.push(r); put('speed', l.slice(-MAXSP)); };
   TOOLS.planRow = (r) => { const l = listOf('plans'); l.push(r); put('plans', l.slice(-MAXPL)); };
   const javaClosed = () => { try { const l = JSON.parse(A.nat('closedLog') || '[]'); return Array.isArray(l) ? l.filter((x) => x && typeof x === 'object' && x.at) : []; } catch (e) { return []; } };
-  const secs = (ms) => (ms < 1000 ? (Math.round(ms / 100) / 10 || 0.1) : Math.round(ms / 100) / 10) + ' s';
-  const many = (n, one, more) => (n === 1 ? 'one ' + one : n + ' ' + more);
+  // Times in plain words (no "ms" or "s"): "under a second", "2 seconds"; a town day's work as how many go by in a second.
+  const secs = (ms) => (ms < 1000 ? 'under a second' : Math.round(ms / 1000) === 1 ? 'a second' : Math.round(ms / 1000) + ' seconds');
+  const dayW = (ms) => (ms >= 1000 ? 'a town day takes ' + secs(ms) : ms > 500 ? 'about one town day a second' : 'about ' + Math.round(1000 / Math.max(1, ms)) + ' town days a second');
+  const NUMW = ['none', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve'];
+  const numW = (n) => NUMW[n] || String(n);
+  const many = (n, one, more) => (n === 1 ? 'one ' + one : numW(n) + ' ' + more);
   function closedWords(x) {
     if (x.src === 'js') {
       const parts = [];
@@ -537,9 +541,9 @@
       if (x.p) parts.push(many(x.p, 'morning paper', 'morning papers'));
       return ((parts.length ? parts.join(' and ') : 'Nothing') + ' planned').replace(/^(.)/, (c) => c.toUpperCase());
     }
-    if (x.k === 'set') return (x.n ? many(x.n, 'alert', 'alerts').replace(/^one/, 'One') + ' set' + (x.late ? ': ' + x.idle + ' can wake the phone, ' + x.late + ' come when it wakes' : '') : 'No alerts set');
+    if (x.k === 'set') return (x.n ? many(x.n, 'alert', 'alerts').replace(/^(.)/, (c) => c.toUpperCase()) + ' set' + (x.late ? ': ' + (x.idle === 1 ? 'one can' : (x.idle ? numW(x.idle) : 'none') + ' can') + ' wake the phone, ' + (x.late === 1 ? 'one comes' : numW(x.late) + ' come') + ' when it wakes' : '') : 'No alerts set');
     if (x.k === 'alert') return x.ch === 'paper' ? 'Morning paper made' : 'An alert shown';
-    if (x.k === 'widget') return 'Widget updated';
+    if (x.k === 'widget') return x.ch === 'alert' ? 'Widget updated with an alert' : x.ch === 'app' ? 'Widget updated as you left' : x.ch === 'self' ? 'Widget updated on its own' : 'Widget updated';
     if (x.k === 'boot') return 'Alerts set again after the phone restarted';
     return 'Something ran';
   }
@@ -555,7 +559,7 @@
     return h + '<div class="list boxed">' + l.map((x) => LOOK.row({ icon: x.src === 'js' ? 'clock' : x.k === 'widget' ? 'home' : 'note', title: esc(closedWords(x)), sub: esc(closedMore(x)), chev: false })).join('') + '</div>';
   };
   const spName = (v) => { const x = (A.SPEEDS || []).find((y) => y[0] === v); return x ? x[1] : 'Another speed'; };
-  TOOLS.speedLine = () => { const l = TOOLS.speedLog(); if (!l.length) return 'Nothing yet'; const x = l[l.length - 1]; return spName(x.speed) + ': ' + (x.msDay != null ? x.msDay + ' ms a town day' : 'no full day') + (x.lag > 0.2 ? ', falling behind' : ''); };
+  TOOLS.speedLine = () => { const l = TOOLS.speedLog(); if (!l.length) return 'Nothing yet'; const x = l[l.length - 1]; return spName(x.speed) + ': ' + (x.msDay != null ? dayW(x.msDay) : 'no full day') + (x.lag > 0.2 ? ', falling behind' : ''); };
   UI.tspeed = (A) => {
     const l = TOOLS.speedLog();
     let h = head('Settings · testing', 'Speed on this phone');
@@ -564,7 +568,7 @@
     const top = Math.max(1, ...l.map((x) => x.msDay || 0));
     h += label('The last ' + l.length + (l.length === 1 ? ' minute' : ' minutes')) + '<div class="card"><div class="spchart" aria-hidden="true">' + l.slice(-60).map((x) => '<i' + (x.lag > 0.2 ? ' class="late"' : '') + ' style="height:' + Math.max(4, Math.round((x.msDay || 0) / top * 100)) + '%"></i>').join('') + '</div><p class="hint">Taller is slower. Red: the clock fell behind.</p></div>';
     const by = {}; l.forEach((x) => { const b = by[x.speed] || (by[x.speed] = { n: 0, ms: 0, md: 0, lag: 0, late: 0 }); b.n++; b.lag += x.lag || 0; if (x.msDay != null) { b.ms += x.msDay; b.md++; } if (x.lag > 0.2) b.late++; });
-    h += label('By speed') + '<div class="list boxed">' + Object.keys(by).map(Number).sort((a, b) => a - b).map((k) => { const b = by[k]; return LOOK.row({ icon: 'clock', chev: false, title: esc(spName(k)), sub: esc((b.md ? Math.round(b.ms / b.md) + ' ms a town day' : 'No full day') + ' · ' + Math.round(b.lag / b.n * 100) + '% behind on average' + (b.late ? ' · fell behind in ' + many(b.late, 'minute', 'minutes') : '')) }); }).join('') + '</div>';
+    h += label('By speed') + '<div class="list boxed">' + Object.keys(by).map(Number).sort((a, b) => a - b).map((k) => { const b = by[k]; return LOOK.row({ icon: 'clock', chev: false, title: esc(spName(k)), sub: esc((b.md ? dayW(Math.round(b.ms / b.md)).replace(/^(.)/, (c) => c.toUpperCase()) : 'No full day') + ' · ' + Math.round(b.lag / b.n * 100) + '% behind on average' + (b.late ? ' · fell behind in ' + many(b.late, 'minute', 'minutes') : '')) }); }).join('') + '</div>';
     return h;
   };
 
@@ -642,7 +646,7 @@
     { id: 'lockskip', g: 'phone', t: 'Lock the phone mid-skip', how: 'Start skipping a week, lock the phone, then come back. The skip finishes or carries on, and nothing is lost.' },
     { id: 'forcestop', g: 'phone', t: 'Force stop mid-skip', how: 'Start skipping a week, then force stop the app in the phone’s settings and open it again. No “Something went wrong” card, and the town is where it was saved.', more: diaryLine },
     { id: 'widget', g: 'alerts', t: 'The widget', how: 'Add the Small Town widget to the home screen, leave the app and wait an hour. It should show the town’s date and news.', more: widgetLine },
-    { id: 'closed', g: 'alerts', t: 'Quiet while closed', how: 'Follow a few people, lock the phone for an hour, then open Settings, Testing, While closed. It lists the alerts set and shown, and the widget updated at most once an hour.', more: () => 'Last: ' + TOOLS.closedLine() + '.' },
+    { id: 'closed', g: 'alerts', t: 'Quiet while closed', how: 'Follow a few people, lock the phone for an hour, then open Settings, Testing, While closed. It lists the alerts set and shown, and the widget updating on its own at most once an hour.', more: () => 'Last: ' + TOOLS.closedLine() + '.' },
     { id: 'paper', g: 'alerts', t: 'The morning paper', how: 'Turn on the morning paper in Settings, leave the app overnight. It arrives at the hour you picked.' },
     { id: 'testalert', g: 'alerts', t: 'A test alert', how: 'Tap Send one. An alert should arrive within a few seconds.', more: () => window.Native ? '<div class="acts">' + btn('talert', null, 'btn small', 'Send one') + '</div>' : '' }
   ];

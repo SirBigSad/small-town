@@ -332,9 +332,12 @@
   // Roger's ways of saying the same thing (Y78): W.vary picks one he has not said lately.
   const LEAD1 = ['One thing made the paper today.', 'Just one story in the paper today.', 'Today’s paper has one story.'];
   const LEADBIG = ['Another one for the books!', 'Well, I didn’t see that coming.', 'Somebody write that down.'];
-  const STILL = ['Still the talk of the town.', 'In case you missed it.', 'People are still talking about this one.', 'You heard about this, right?'];
+  // Big news that is bad news gets no cheer (a death, a wreck, a fire): its own plain leads.
+  const BADK = { closed: 1, recession: 1, laidoff: 1, layoffs: 1, millclosed: 1, cuts: 1 };
+  const LEADBAD = ['Big news today, and not the good kind.', 'Hard news in the paper today.', 'Today’s paper has hard news.'];
+  const STILL = ['Still the talk of the town.', 'In case you missed it.', 'People are still talking about this one.', 'You heard about this, right?', 'Folks keep bringing this one up.', 'This one’s still going round.', 'Did you catch this one?', 'Everybody’s still on about this.'];
   const QUIETDAY = [{ text: 'Quiet day. Small towns have them.', pose: 'talk', act: null, arg: null, label: '' }, { text: 'Nothing much going on. I like it that way.', pose: 'talk', act: null, arg: null, label: '' }, { text: 'A slow day in town. Even the dogs are napping.', pose: 'idle', act: null, arg: null, label: '' }];
-  W.ROGERVARY = { LEAD1: LEAD1, LEADBIG: LEADBIG, STILL: STILL, QUIETDAY: QUIETDAY };
+  W.ROGERVARY = { LEAD1: LEAD1, LEADBIG: LEADBIG, LEADBAD: LEADBAD, STILL: STILL, QUIETDAY: QUIETDAY };
   W.rogerLine = (A, n) => {
     use(A); n = n || 0; const now = A.now(), T = ST.T, V = A.V || {};
     if (A.S.paused) return { text: 'Town’s on pause. Tap me to wake it up.', pose: 'sleep', act: 'roger', arg: 'wake', label: 'Wake it up' };
@@ -347,14 +350,19 @@
       }
       if (nt.k === 'catch' && ST.UI && ST.UI.awayEvents) {
         const evs = ST.UI.awayEvents(A).filter((e) => !W.hushed(e)), top = evs.find((e) => e.m >= 2);
-        const t = firstSentences(W.plainNames(ST.awayStory(evs, V.away, PLAIN)), 2, 170);
+        // The same words every morning would wear thin (Y78): the opening, the lead and the quiet ending each vary.
+        const fk = V.away ? V.away.from && V.away.from.day != null ? V.away.from.day + '.' + V.away.from.hour : String(V.away.from) : '';
+        const so = { went: (span, name) => W.vary('roger:went', [span + ' went by in ' + name + '.', span + ' passed in ' + name + '.', span + ' came and went in ' + name + '.'], fk),
+          quiet: W.vary('roger:awayq', ['Nothing much happened.', 'Not a lot to report.', 'All quiet, mostly.', 'Nobody did anything too exciting.', 'Small towns have their quiet spells.'], fk),
+          big: W.vary('roger:awayb', ['The big news: ', 'The biggest thing: ', 'Here’s the big one: '], fk), most: W.vary('roger:awaym', ['Mostly this: ', 'The main thing: ', 'Here’s what happened: '], fk) };
+        const t = firstSentences(W.plainNames(ST.awayStory(evs, V.away, PLAIN, so)), 2, 170);
         return { text: t, pose: top ? W.poseFor(top) : 'wave', act: 'wheel', arg: 'catch', label: 'See what happened' };
       }
       return W.cache('roger0', () => {
         const today = T.E.filter((e) => e.d === now.day && e.m >= 2 && ST.visible(e, now) && ST.printable(e)).sort((a, b) => b.m - a.m || b.h - a.h);
         if (today.length) {
-          const N = numw(today.length), nl = N.toLowerCase(), t0 = today[0];
-          const lead = W.vary(today.length === 1 ? (t0.m >= 4 ? 'roger:big' : 'roger:one') : 'roger:many', today.length === 1 ? (t0.m >= 4 ? LEADBIG : LEAD1) : [N + ' things made the paper today.', nl === 'two' ? 'Two stories in the paper today.' : N + ' stories in today’s paper.', 'The paper has ' + nl + ' stories today.'], t0.i);
+          const N = numw(today.length), nl = N.toLowerCase(), t0 = today[0], pz = W.poseFor(t0), ct = ST.cat(t0), bad = pz === 'sad' || pz === 'squint' || ct === 'loss' || ct === 'trouble' || ct === 'weather' || BADK[t0.k];
+          const lead = W.vary(today.length === 1 ? (t0.m >= 4 ? (bad ? 'roger:bad' : 'roger:big') : 'roger:one') : 'roger:many', today.length === 1 ? (t0.m >= 4 ? (bad ? LEADBAD : LEADBIG) : LEAD1) : [N + ' things made the paper today.', nl === 'two' ? 'Two stories in the paper today.' : N + ' stories in today’s paper.', 'The paper has ' + nl + ' stories today.'], t0.i);
           return { text: firstSentences(lead + ' ' + say(t0), 2, 170), pose: W.poseFor(t0), act: 'event', arg: t0.i, label: 'Read it' };
         }
         const e = nt.e;
@@ -362,7 +370,9 @@
           // The same stories on top for days (Y78): he goes round the top three, the biggest first, then tells them
           // again a new way ("Still the talk of the town."), so no line comes back within two weeks while he can help it.
           const picks = W.heroPicks(A, 3), vs = [];
-          [''].concat(STILL).forEach((lead) => picks.forEach((x) => { if (lead && x.d >= now.day) return; vs.push({ text: firstSentences((lead ? lead + ' ' : '') + say(x), lead ? 3 : 2, 170), pose: W.poseFor(x), act: 'event', arg: x.i, label: 'Read what happened' }); }));
+          // The leads start at a different one each day, so no one opener crowds out the rest.
+          const off = ((now.day % STILL.length) + STILL.length) % STILL.length, still = STILL.slice(off).concat(STILL.slice(0, off));
+          [''].concat(still).forEach((lead) => picks.forEach((x) => { if (lead && x.d >= now.day) return; vs.push({ text: firstSentences((lead ? lead + ' ' : '') + say(x), lead ? 3 : 2, 170), pose: W.poseFor(x), act: 'event', arg: x.i, label: 'Read what happened' }); }));
           return W.vary('roger:hero', vs, picks.map((x) => x.i).join(','), 14, { start: 0 });
         }
         const m = ST.townMood(now), mw = m.word.toLowerCase();
@@ -1283,13 +1293,13 @@
   };
   // What Roger says over a Catch up card: a few words that fit the news. k: where the card is in the stack.
   const CSAY = {
-    sad: ['Sad news, this one.', 'This one is hard.', 'A sad one, I’m afraid.'],
-    cheer: ['Good news!', 'Now this is nice.', 'A happy one.'],
-    blush: ['Oh, love!', 'Love is in the air.', 'Look at these two.'],
-    squint: ['Trouble.', 'Hmm. Not good.', 'This one smells funny.'],
-    megaphone: ['Town business.', 'Big news for the whole town.', 'Everyone’s talking about this.'],
-    talk: ['Here’s one.', 'Next up.', 'This happened too.'],
-    giggle: ['Ha!', 'You’ll like this.', 'Small towns, eh?']
+    sad: ['Sad news, this one.', 'This one is hard.', 'A sad one, I’m afraid.', 'Take a breath for this one.', 'Not an easy one to read.'],
+    cheer: ['Good news!', 'Now this is nice.', 'A happy one.', 'This one made me smile.', 'Some sunshine for you.'],
+    blush: ['Oh, love!', 'Love is in the air.', 'Look at these two.', 'Hearts all round.', 'Somebody’s smitten.'],
+    squint: ['Trouble.', 'Hmm. Not good.', 'This one smells funny.', 'Somebody’s in hot water.', 'Uh-oh.'],
+    megaphone: ['Town business.', 'Big news for the whole town.', 'Everyone’s talking about this.', 'This one’s for the whole town.', 'Hear ye, hear ye.'],
+    talk: ['Here’s one.', 'Next up.', 'This happened too.', 'And then there’s this.', 'One more for you.'],
+    giggle: ['Ha!', 'You’ll like this.', 'Small towns, eh?', 'You can’t make this up.', 'Oh, this one.']
   };
   const SMALLSAY = ['Just the little things now.', 'Everyday stuff, but it adds up.', 'Nothing big here. Still worth a look.', 'The small stuff. I like the small stuff.'];
   const scatterSay = (e, v) => { const l = ST.T.L[e.p]; return { text: v('scattered', ['The ' + (l ? ({ diner: 'diner', cafe: 'cafe', bar: 'bar', alley: 'bowling alley', pizza: 'pizza place' }[l.k] || 'old place') : 'old place') + '’s crowd has nowhere to go.']), pose: 'sad' }; };
@@ -1298,12 +1308,12 @@
     const fol = (ST.T.follow || []), who = item.yours ? item.e.w.map(P).find((p) => p && fol.indexOf(p.id) >= 0) : null;
     const fk = (item.key || (item.e ? item.e.i : '')) + ':' + (k || 0), v = (id, l) => W.vary('catch:' + id, l, fk);
     if (who) return { text: v('yours', ['This one’s about ' + who.fn + ', one of your people.', 'One for you: it’s about ' + who.fn + '.', who.fn + '! You follow ' + ST.pro(who, 'him') + '.']), pose: item.pose };
-    if (item.kind === 'births') return { text: item.evs.length > 3 ? v('births4', ['So many babies!', 'A baby boom!', 'Babies everywhere!']) : v('births', ['More babies!', 'New babies in town.', 'Some new little ones.']), pose: 'cheer' };
-    if (item.kind === 'deaths') return { text: v('deaths', ['We lost a few people.', 'Some goodbyes in this one.', 'A few people are gone.']), pose: 'sad' };
-    if (item.kind === 'weddings') return { text: v('weddings', ['Wedding bells, more than once.', 'More than one wedding!', 'A lot of “I do” going around.']), pose: 'blush' };
+    if (item.kind === 'births') return { text: item.evs.length > 3 ? v('births4', ['So many babies!', 'A baby boom!', 'Babies everywhere!']) : v('births', ['More babies!', 'New babies in town.', 'Some new little ones.', 'Tiny new neighbors!', 'The town got a little bigger.']), pose: 'cheer' };
+    if (item.kind === 'deaths') return { text: v('deaths', ['We lost a few people.', 'Some goodbyes in this one.', 'A few people are gone.', 'A few empty chairs now.', 'Some sad goodbyes.']), pose: 'sad' };
+    if (item.kind === 'weddings') return { text: v('weddings', ['Wedding bells, more than once.', 'More than one wedding!', 'A lot of “I do” going around.', 'Rice all over the church steps.', 'Weddings, plural!']), pose: 'blush' };
     // A closing folded in with the comings and goings: Roger still says the crowd has nowhere to go.
-    if (item.kind === 'moves') { const sc = item.evs.find((e) => e.k === 'scattered'); return sc ? scatterSay(sc, v) : { text: v('moves', ['People coming and going.', 'Some new faces, some gone.', 'Folks moving in and out.']), pose: 'talk' }; }
-    if (item.kind === 'cases') return { text: v('cases', ['Busy times for the police.', 'The police had their hands full.', 'A lot of trouble, all at once.']), pose: 'squint' };
+    if (item.kind === 'moves') { const sc = item.evs.find((e) => e.k === 'scattered'); return sc ? scatterSay(sc, v) : { text: v('moves', ['People coming and going.', 'Some new faces, some gone.', 'Folks moving in and out.', 'Boxes in, boxes out.', 'The moving trucks were busy.']), pose: 'talk' }; }
+    if (item.kind === 'cases') return { text: v('cases', ['Busy times for the police.', 'The police had their hands full.', 'A lot of trouble, all at once.', 'The police earned their pay.', 'Somebody call a lawyer.']), pose: 'squint' };
     // A family burned out, or back home again (S0): Roger knows which.
     if (item.kind === 'one' && item.e.k === 'displaced') return { text: v('displaced', [item.e.x && item.e.x.re ? 'No house to go home to, for now.' : 'They lost the house for good.']), pose: 'sad' };
     if (item.kind === 'one' && item.e.k === 'rebuilt') return { text: v('rebuilt', ['Home again, and it smells like new paint.']), pose: 'cheer' };

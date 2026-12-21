@@ -138,6 +138,8 @@
       for (let k = 0; k < 3 && p.getTime() <= end; k++, p.setDate(p.getDate() + 1)) {
         const at = p.getTime(), got = news.filter((n) => n.at <= at && n.at > at - 86400000).sort((a, b) => (b.mine ? 1 : 0) - (a.mine ? 1 : 0) || b.m - a.m || a.i - b.i);
         const d = Math.max(day0, dayAt(at)), f = dayFrames.filter((x) => x.d <= d).pop();
+        // Cut short by the deadline: a paper about a day the copy never reached would guess, so none is sent for it.
+        if (out.cut && d > day0 + out.days) break;
         out.papers.push({ at: at, title: 'The ' + word + ' Ledger · ' + ST.dateStr(d), text: (got.length ? got.slice(0, 4).map((n) => '• ' + n.text).join('\n') : 'A quiet day. Nothing made the front page.') + (f ? '\nWeather: ' + f.wx + '.' : ''), open: 'paper:' + dayAt(at - 86400000), ch: 'paper', w: 9 });
       }
     }

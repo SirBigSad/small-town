@@ -228,7 +228,7 @@
       let y = 0;
       h += '<div class="list life">' + rows.map((r) => {
         const yy = ST.year(r.d); let s = y ? quietLine(y, yy) : '';
-        if (yy !== y) s += '<div class="yr">' + yy + (p.b && r.d >= p.b && (!p.d || r.d <= p.d) ? ' <span>· age ' + ST.ageW(p, age(r.d), r.d) + '</span>' : '') + '</div>';
+        if (yy !== y) s += '<div class="yr">' + yy + (p.b && r.d >= p.b && (!p.d || r.d <= p.d || ST.year(p.d) === yy) ? ' <span>· age ' + ST.ageW(p, age(p.d ? Math.min(r.d, p.d) : r.d), p.d ? Math.min(r.d, p.d) : r.d) + '</span>' : '') + '</div>';
         y = yy; return s + r.html;
       }).join('') + (y > start ? quietLine(y, start) : '') + '</div>';
       if (L.hidden > 0) h += btn('more', null, 'wide', 'Show all ' + L.all);

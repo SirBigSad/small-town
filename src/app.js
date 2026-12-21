@@ -422,8 +422,9 @@
   }
   // The tip's words: the speed it couldn't keep up with, and the next slower one.
   A.slowTip = () => {
-    if (S.slowTip !== 1 || !ST.T) return null;
-    const i = SPEEDS.findIndex((x) => x[0] === S.slowAt); if (i <= 0) return null;
+    // Once the clock is already at or below the speed it would suggest (or paused), the tip has nothing to offer.
+    if (S.slowTip !== 1 || !ST.T || S.paused) return null;
+    const i = SPEEDS.findIndex((x) => x[0] === S.slowAt); if (i <= 0 || S.speed <= SPEEDS[i - 1][0]) return null;
     return { from: SPEEDS[i][1].toLowerCase(), to: SPEEDS[i - 1][1], speed: SPEEDS[i - 1][0] };
   };
   // Keep the screen on is let go after 10 minutes with no touch, and comes back at the next touch. Founding, a long
@@ -1209,7 +1210,7 @@
     // The slow tip on Today (Y84): switch to the speed it suggests, or keep this one. Either way it never comes back.
     slowgo: (a) => { S.slowTip = 2; ACT.setspeed(a); toast('The clock runs at ' + ((SPEEDS.find((x) => x[0] === +a) || SPEEDS[0])[1]).toLowerCase() + ' now.'); },
     slowok: () => { S.slowTip = 2; saveSettings(); draw(false); },
-    setspeed: (a) => { S.speed = +a; S.paused = false; anchor(); saveSettings(); closeSheet(); draw(false); },
+    setspeed: (a) => { if (S.slowTip === 1 && +a < (S.slowAt || 0)) S.slowTip = 2; S.speed = +a; S.paused = false; anchor(); saveSettings(); closeSheet(); draw(false); },
     pause: () => { S.paused = !S.paused; anchor(); saveSettings(); closeSheet(); draw(false); },
     // ---- moving through time
     skip: (a) => { const n = +a; openSheet('<h2>Skip ahead ' + (n === 1 ? 'a year' : n + ' years') + '?</h2><p class="ctext">The town runs on as fast as the phone can go. Everything that happens in ' + (n === 1 ? 'that year' : 'those years') + ' is real and stays. A restore point is kept first, in Your towns.</p><button type="button" class="wide solid" data-act="skip2" data-arg="' + n + '">Skip ' + (n === 1 ? 'a year' : n + ' years') + '</button><button type="button" class="wide" data-act="closesheet">Not now</button>'); },
