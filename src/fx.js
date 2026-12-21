@@ -109,7 +109,24 @@
   };
 
   // ---------- after every draw ----------
-  FX.after = (root) => { FX.frogs(root); FX.type(root); FX.segs(root); FX.deck(root); };
+  FX.after = (root) => { FX.frogs(root); FX.type(root); FX.segs(root); FX.deck(root); FX.lazy(root); };
+  // ---------- long lists drawn as you scroll (S1.3-C, Y84) ----------
+  // A list's marker at its end (.lazysent, from ui-people.js): when it comes near the screen, the next 40 rows go in
+  // before it, until none are left. One watcher at a time; a new draw replaces it.
+  let lazyIO = null;
+  FX.lazy = (root) => {
+    if (lazyIO) { lazyIO.disconnect(); lazyIO = null; }
+    const m = $('.lazysent', root || document); if (!m || typeof IntersectionObserver === 'undefined' || !ST.UI.lazyMore) return;
+    lazyIO = new IntersectionObserver((en) => {
+      if (!en.some((x) => x.isIntersecting) || !m.isConnected) return;
+      const r = ST.UI.lazyMore(ST.APP, 40);
+      m.insertAdjacentHTML('beforebegin', r.html);
+      if (!r.more) { lazyIO.disconnect(); lazyIO = null; m.remove(); return; }
+      // Still in view after the new rows (a tall screen): looked at again, which calls this once more.
+      lazyIO.unobserve(m); lazyIO.observe(m);
+    }, { root: m.closest('.scroll') || null, rootMargin: '400px 0px' });
+    lazyIO.observe(m);
+  };
   FX.rebind = (root) => FX.after(root || $('#screen'));
 
   // ---------- pages (E54): the old page stays under the new one while it slides in ----------
@@ -278,6 +295,8 @@
   function animateTo(el, s, target, k, c, done, W, H) {
     let last = performance.now();
     (function f(t) {
+      // Closed (S1.3-C): no more frames; the card goes straight to where it was going.
+      if (document.hidden) { Object.assign(s, { x: target.x, y: target.y, r: target.r, vx: 0, vy: 0, vr: 0 }); put(el, s); if (done) done(); return; }
       const dt = Math.min(0.032, Math.max(0, (t - last) / 1000)); last = t;
       ['x', 'y', 'r'].forEach((a) => { const F = -k * (s[a] - target[a]) - c * (s['v' + a] || 0); s['v' + a] = (s['v' + a] || 0) + F * dt; s[a] += s['v' + a] * dt; });
       put(el, s);

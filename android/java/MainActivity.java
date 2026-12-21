@@ -501,7 +501,7 @@ public class MainActivity extends Activity {
         return null;
     }
 
-    private static String read(File f) throws Exception {
+    static String read(File f) throws Exception {
         try (FileInputStream in = new FileInputStream(f); ByteArrayOutputStream out = new ByteArrayOutputStream()) {
             byte[] buf = new byte[65536];
             int n;
@@ -756,6 +756,10 @@ public class MainActivity extends Activity {
             }
             return a.toString();
         }
+
+        /** What ran while the app was closed (files/tools/closed.json, the last 100, oldest first): alerts set and shown,
+         *  the morning paper, the widget updated. Read by Settings, Testing, While closed. */
+        @JavascriptInterface public String closedLog() { return AlertReceiver.closedRead(MainActivity.this); }
 
         /** The Java side of the crash diary, for the page to merge in; then cleared. */
         @JavascriptInterface public String diaryJava() {

@@ -130,6 +130,7 @@ jobs:
             run: node tests/text.js
           - job: slow
             file: tests/slow.js
+            browser: 'yes'
             run: node tests/slow.js
           - job: leak
             file: tests/leak.js
@@ -140,6 +141,11 @@ jobs:
             run: node tests/hear.js
     steps:
       - uses: actions/checkout@v5
+      - name: Install the browser, for a check that needs one
+        if: matrix.browser == 'yes'
+        shell: bash
+        run: |
+          if [ -f "${{ matrix.file }}" ]; then npm install --no-save --no-package-lock playwright && npx playwright install --with-deps chromium; fi
       - name: ${{ matrix.job }}, if it exists yet
         shell: bash
         run: |

@@ -208,6 +208,11 @@ function check(file, o) {
   const di = h.diary || [];
   say('Problems: ' + (di.length || 'none'));
   di.forEach((x) => say('  ' + (x.n > 1 ? x.n + ' times · ' : '') + x.where + ' · build ' + x.build + (x.crash ? ' · stopped' : '') + ' · ' + String(x.msg || '').split('\n')[0].slice(0, 120)));
+  // The phone's speed log and what ran while it was closed (S1.3-C, Y84): read, never judged.
+  const sp = (h.speed || []).filter((x) => x && x.speed), by = {};
+  sp.forEach((x) => { const b = by[x.speed] || (by[x.speed] = { n: 0, ms: 0, md: 0, late: 0 }); b.n++; if (x.msDay != null) { b.ms += x.msDay; b.md++; } if (x.lag > 0.2) b.late++; });
+  say('Speed on the phone: ' + (sp.length ? Object.keys(by).map((k) => { const b = by[k]; return k + ' town minutes a minute, ' + (b.md ? Math.round(b.ms / b.md) + ' ms a town day' : 'no full day') + (b.late ? ', behind in ' + b.late + ' of ' + b.n + ' minutes' : ''); }).join('; ') : 'no rows'));
+  if ((h.closed || []).length) say('While closed: ' + h.closed.length + ' rows, the newest ' + new Date(h.closed[0].at).toISOString());
   // 5. Phone and computer
   ag.lines.forEach((l) => say(l));
   if (ag.bad) bad++;

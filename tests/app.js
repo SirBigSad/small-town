@@ -201,7 +201,7 @@ const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) fails++
   await act('wheel', 'people'); await act('pseg', 'families'); await act('hsort', 'az');
   ok(await ev(() => ST.APP.V.hsort === 'az' && !!document.querySelector('#screen .chip.on[data-act="hsort"][data-arg="az"]')), 'Families can be put A to Z');
   await act('hsort', 'hot'); await act('pseg', 'people'); await act('pf', 'g:school');
-  ok(await ev(() => { const n = ST.T.live.filter((id) => ST.W.dayGroup(ST.P(id)) === 'school').length; return document.querySelectorAll('#plist [data-act="person"]').length === Math.min(60, n) && /At school/.test(document.querySelector('#screen .chips').innerText); }), 'People can show just the ones at school');
+  ok(await ev(() => { const n = ST.T.live.filter((id) => ST.W.dayGroup(ST.P(id)) === 'school').length; const k = document.querySelectorAll('#plist [data-act="person"]').length; return k >= Math.min(20, n) && k <= Math.min(60, n) && /At school/.test(document.querySelector('#screen .chips').innerText); }), 'People can show just the ones at school');
   await act('pf', 'all');
   // Stage 3C: a sealed secret opens on a tap; Town at a glance opens People filtered; Bad blood leads to its story.
   await act('wheel', 'more'); await act('go', 'secrets');
@@ -219,7 +219,7 @@ const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) fails++
   ok(!!gk, 'the Town tab has Town at a glance');
   if (gk) {
     await ev((k) => document.querySelector('#screen .gring circle[data-arg="' + k + '"]').dispatchEvent(new MouseEvent('click', { bubbles: true })), gk);
-    ok(await ev((k) => { const n = ST.T.live.filter((id) => ST.W.dayGroup(ST.P(id)) === k).length; return ST.APP.V.screen === 'people' && ST.APP.V.pf === 'g:' + k && document.querySelectorAll('#plist [data-act="person"]').length === Math.min(60, n); }, gk), 'a part of the ring opens People with just that group');
+    ok(await ev((k) => { const n = ST.T.live.filter((id) => ST.W.dayGroup(ST.P(id)) === k).length; const m = document.querySelectorAll('#plist [data-act="person"]').length; return ST.APP.V.screen === 'people' && ST.APP.V.pf === 'g:' + k && m >= Math.min(20, n) && m <= Math.min(60, n); }, gk), 'a part of the ring opens People with just that group');
     await act('pf', 'all');
   }
   await act('wheel', 'more'); await act('go', 'badblood');
@@ -442,7 +442,7 @@ const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) fails++
   await act('wheel', 'town'); await ev(() => { ST.APP.V.away = null; });
 
   // A day that goes wrong while watching: back to the last save, time paused, no freeze.
-  await ev(() => { ST.APP.V.away = null; window.__hidden = true; document.dispatchEvent(new Event('visibilitychange')); window.__hidden = false; window.__saved = JSON.parse(Native.files.town).day; window.__step = ST.stepDay; ST.stepDay = () => { ST.T.E.push({ bad: 1 }); throw new Error('test fault'); }; ST.T.min = 1439.95; });
+  await ev(() => { ST.APP.V.away = null; window.__hidden = true; document.dispatchEvent(new Event('visibilitychange')); window.__hidden = false; document.dispatchEvent(new Event('visibilitychange')); window.__saved = JSON.parse(Native.files.town).day; window.__step = ST.stepDay; ST.stepDay = () => { ST.T.E.push({ bad: 1 }); throw new Error('test fault'); }; ST.T.min = 1439.95; });
   await wait(6000);
   ok(await ev(() => /went wrong/.test(document.querySelector('#toast').textContent) && ST.APP.S.paused && !ST.APP.V.busy && ST.APP.V.screen === 'town' && ST.T.day === window.__saved && !ST.T.E.some((e) => e.bad)), 'a bad day while watching: last save back, time paused');
   ok(await ev(() => !!document.querySelector('#sheet [data-act="bugshare"]') && ST.APP.S.err && ST.APP.lastErr().msg === 'test fault' && ST.APP.lastErr().crash === 1), 'and it offers to share the details of the problem');
@@ -961,6 +961,60 @@ const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) fails++
     await aA('wheel', 'more'); await aA('go', 'settings'); await taps(7); await wA(200);
     ok(await eA(() => ST.APP.V.screen === 'tester'), 'once Tester is on, 7 more taps open it');
     await pa.close(); }
+  // S1.3-C (Y84): quiet when closed, the plan's deadline, the slow tip, the screen let go, People drawn as you scroll.
+  { const t7 = await ev(() => { ST.APP.leaving(); return Native.files.town; });
+    const COUNT = 'window.__fired = { iv: 0, raf: 0 }; { const si = window.setInterval, ra = window.requestAnimationFrame;'
+      + ' window.setInterval = function (fn, ms) { return si.call(window, function () { window.__fired.iv++; return fn.apply(this, arguments); }, ms); };'
+      + ' window.requestAnimationFrame = function (fn) { return ra.call(window, function (t) { window.__fired.raf++; fn(t); }); }; }';
+    const p7 = await br.newPage({ viewport: { width: 390, height: 844 } }); p7.on('pageerror', (e) => errors.push(String(e)));
+    await p7.addInitScript({ content: PHONE + ';' + COUNT + ';Native.files.town = ' + JSON.stringify(t7) + ';' });
+    await p7.goto('http://127.0.0.1:' + PORT + '/index.html');
+    const e7 = (f, a) => p7.evaluate(f, a), w7 = (ms) => p7.waitForTimeout(ms);
+    const a7 = (a, b) => e7(([a, b]) => { const el = document.createElement('button'); el.dataset.act = a; if (b != null) el.dataset.arg = b; document.body.appendChild(el); el.click(); el.remove(); }, [a, b]);
+    await p7.waitForFunction(() => window.ST && ST.T && ST.APP.V.screen === 'town' && !ST.APP.V.busy, null, { timeout: 60000 });
+    await a7('wheel', 'town'); await w7(1500);
+    ok(await e7(() => window.__fired.iv > 0 && window.__fired.raf > 0 && (window.Frog || ST.Frog).count() <= 3), 'open on Today: the clock ticks and Roger moves');
+    // Hidden: for 5 s no interval and no animation frame fires.
+    await e7(() => { window.__hidden = true; document.dispatchEvent(new Event('visibilitychange')); }); await w7(300);
+    await e7(() => { window.__fired.iv = 0; window.__fired.raf = 0; }); await w7(5000);
+    const quiet = await e7(() => ({ iv: window.__fired.iv, raf: window.__fired.raf, on: ST.APP.timersOn() }));
+    ok(!quiet.iv && !quiet.raf && !quiet.on, 'closed: no timer and no animation frame for 5 s (' + JSON.stringify(quiet) + ')');
+    await e7(() => { window.__hidden = false; document.dispatchEvent(new Event('visibilitychange')); }); await w7(2500);
+    ok(await e7(() => window.__fired.iv > 0 && window.__fired.raf > 0 && ST.APP.timersOn()), 'back: the clock and Roger start again');
+    // Told only by the app (A.leaving, as MainActivity's onPause does): the timers stop too, and A.back starts them.
+    await e7(() => { ST.APP.leaving(); }); ok(await e7(() => !ST.APP.timersOn()), 'A.leaving alone stops the timers');
+    await e7(() => { ST.APP.back(); }); ok(await e7(() => ST.APP.timersOn()), 'and A.back starts them again');
+    // The plan's deadline: a copy that takes 250 ms a day stops after about a second, with what it found by then.
+    const pl = await e7(() => {
+      const S = ST.APP.S, was = { a: S.alerts, w: S.away }, sd = ST.stepDay, d0 = ST.T.day, n0 = ST.T.eid; S.alerts = true; S.away = 30;
+      ST.stepDay = function () { const t = Date.now(); while (Date.now() - t < 250); return sd.apply(this, arguments); };
+      const t0 = Date.now(); let r; try { r = ST.APP.plan(t0, true, false, t0 + 1000); } finally { ST.stepDay = sd; S.alerts = was.a; S.away = was.w; }
+      return { ms: Date.now() - t0, days: r.days, want: r.want, cut: r.cut, ok: Array.isArray(r.alerts) && r.frames.length > 0, same: ST.T.day === d0 && ST.T.eid === n0 };
+    });
+    ok(pl.cut && pl.days >= 1 && pl.days < pl.want && pl.ms < 2000 && pl.ok && pl.same, 'a slow plan stops at its deadline with a partial plan, the town untouched (' + JSON.stringify(pl) + ')');
+    // The slow tip: behind by more than a fifth for two minutes at a month a minute. Once, and never again.
+    const lag = async () => { for (let k = 0; k < 2; k++) { await e7(() => { const SP = ST.APP.SP; SP.t0 = Date.now() - 61000; SP.ticks = 20; SP.ms = 500; SP.days = 1; }); await w7(1300); } };
+    await e7(() => { ST.APP.S.slowTip = 0; ST.APP.S.speed = 43200; ST.APP.S.paused = false; }); await a7('wheel', 'town'); await lag(); await w7(200);
+    const tip = await e7(() => ({ st: ST.APP.S.slowTip, t: (document.querySelector('#screen .slowcard') || {}).innerText || '', log: ST.APP.TOOLS.speedLog().length }));
+    ok(tip.st === 1 && /can’t keep up at a month a minute\. A week a minute will run smoothly\./.test(tip.t) && tip.log >= 2, 'the slow tip shows on Today after two minutes behind (' + tip.t.split('\n')[0] + ')');
+    await a7('slowgo', 10080); await w7(100);
+    ok(await e7(() => ST.APP.S.slowTip === 2 && ST.APP.S.speed === 10080 && !document.querySelector('#screen .slowcard')), 'its button sets a week a minute and puts it away');
+    await e7(() => { ST.APP.S.speed = 43200; }); await lag(); await w7(200);
+    ok(await e7(() => ST.APP.S.slowTip === 2 && !document.querySelector('#screen .slowcard')), 'and it never shows again');
+    await e7(() => { ST.APP.S.speed = 1; });
+    // Keep the screen on: let go after 10 idle minutes, back at the next touch.
+    await a7('awakeset'); ok(await e7(() => ST.APP.S.awake === true && Native.awake === 'true'), 'Keep the screen on turns the screen on');
+    await e7(() => ST.APP.awakeCheck(Date.now() + 601000)); ok(await e7(() => Native.awake === 'false'), 'after 10 minutes with no touch it lets the screen sleep');
+    await e7(() => document.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }))); ok(await e7(() => Native.awake === 'true'), 'and the next touch keeps it on again');
+    await a7('awakeset');
+    // People: the first 40 rows at once, the rest as you scroll.
+    await a7('wheel', 'people'); await e7(() => { ST.APP.V.pcap = 400; ST.APP.redraw(); }); await w7(100);
+    const pr0 = await e7(() => ({ n: document.querySelectorAll('#screen .list.boxed .row').length, fol: (ST.T.follow || []).length, all: Math.min(400, ST.T.live.length), sent: !!document.querySelector('#screen .lazysent') }));
+    for (let k = 0; k < 20; k++) { await e7(() => { const s = document.querySelector('#screen'); s.scrollTop = s.scrollHeight; }); await w7(120); }
+    const pr1 = await e7(() => ({ n: document.querySelectorAll('#screen .list.boxed .row').length, sent: !!document.querySelector('#screen .lazysent') }));
+    ok(pr0.n <= 30 + pr0.fol && pr0.sent && pr1.n >= pr0.all && !pr1.sent, 'People draws 20 rows first, then the rest as you scroll (' + pr0.n + ', then ' + pr1.n + ' of ' + pr0.all + ')');
+    ok(await e7(() => (window.Frog || ST.Frog).count() <= 3), 'still at most three Rogers');
+    await p7.close(); }
   ok(!errors.length, 'no page errors' + (errors.length ? ': ' + errors.slice(0, 3).join(' | ') : ''));
   await br.close(); srv.close();
   console.log(fails ? fails + ' problems' : 'All app checks passed.');

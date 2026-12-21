@@ -15,6 +15,10 @@
       { t: 'Fixed what it found: one year written as "years", "lent him" for a woman, and ages shown after a death.', try: 'Open someone who died a while ago, then their Story tab: the year lines after the death have no age on them.' },
       'With Grown-up content off, the alert switches in Settings use the softer words too.',
       { t: 'Roger mixes up his lines so the same one doesn’t come back every morning.', try: 'Open the app on three mornings in a row (or skip a day three times): Roger’s line on Today should not be word for word the same each time.' },
+      'If your phone can’t keep up at a speed, the app says so and suggests a slower one.',
+      { t: 'When the app is closed, it stops working in the background, apart from the alerts it planned. At most six alerts a day wake the phone, and the widget updates at most once an hour.', try: 'Lock the phone for an hour, then open Settings, Testing, While closed.', step: 'closed' },
+      'Keep the screen on now lets the screen sleep after ten minutes with no touch, and keeps it on again from your next touch.',
+      { t: 'People shows its first rows at once and the rest as you scroll.', try: 'Scroll People to the bottom: it should not stutter.' },
       'Not yet tried on a phone.'
     ]
   };

@@ -20,6 +20,8 @@ import org.json.JSONObject;
  */
 public class TownWidget extends AppWidgetProvider {
     static final String PREFS = "widget", REFRESH = "com.sirbigsad.smalltown.WIDGET";
+    /** The widget wakes itself at most once an hour (S1.3-C): a moment due sooner waits for the next hour. */
+    static final long HOUR = 3600000L;
 
     @Override public void onUpdate(Context c, AppWidgetManager m, int[] ids) { refresh(c); }
 
@@ -78,9 +80,10 @@ public class TownWidget extends AppWidgetProvider {
             v.setTextViewText(R.id.whead, head);
             v.setOnClickPendingIntent(R.id.wroot, tap);
             m.updateAppWidget(ids, v);
+            AlertReceiver.closedLog(c, "widget", -1, -1, -1, null);
             AlarmManager am = (AlarmManager) c.getSystemService(Context.ALARM_SERVICE);
             if (am != null) {
-                if (next > 0) am.set(AlarmManager.RTC, next, tick(c));
+                if (next > 0) am.set(AlarmManager.RTC, Math.max(next, now + HOUR), tick(c));
                 else am.cancel(tick(c));
             }
         } catch (Throwable ignored) { }

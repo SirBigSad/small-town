@@ -606,6 +606,17 @@ if (prev && !FAST) {
     // S1.3-B (Y78): Roger's recent lines live in the settings; no sim file reads them (they would change towns).
     if (/\.said\b|saidList|W\.vary/.test(src) && /^sim/.test(f)) fail(f + ' reads S.said, Roger\'s recent lines');
   });
+  // S1.3-C (Y84): the speed log, the slow tip and the closed log are the phone's, never the town's; the plan's deadline
+  // only shortens how far a copy runs ahead (TIME.peek with a deadline far away finds the same as with none).
+  fs.readdirSync(path.join(__dirname, '../src')).filter((f) => /^sim\d+\.js$/.test(f)).forEach((f) => {
+    if (/slowTip|speedLog|speedRow|closedLog|planRow|Date\.now|performance\.now/.test(fs.readFileSync(path.join(__dirname, '../src', f), 'utf8'))) fail(f + ' reads the real clock or the phone\'s speed and closed logs');
+  });
+  if (ST.TIME && ST.TIME.peek && ST.T) {
+    const seen = (until) => { const l = []; ST.TIME.peek(3, (e) => l.push(e.k + e.d + e.w.join()), null, until); return l.join('|'); };
+    const a = seen(0), b = seen(Date.now() + 3600000);
+    if (a !== b || !a) fail('TIME.peek with a far deadline finds something else than with none');
+    const pk = ST.pack(); seen(Date.now() - 1); if (ST.TIME.peeked !== 1 || ST.pack() !== pk) fail('TIME.peek past its deadline does not stop after one day, or changes the town');
+  }
   console.log('Determinism, screens and caches: checked.');
 }
 

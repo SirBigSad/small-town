@@ -53,7 +53,20 @@
       const mine = list.filter((p) => fol.indexOf(p.id) >= 0), rest = list.filter((p) => fol.indexOf(p.id) < 0);
       if (mine.length) { h += label('Your people', mine.length) + '<div class="list boxed">' + mine.map(row).join('') + '</div>' + label('Everyone else'); list = rest; }
     }
-    return h + '<div class="list boxed">' + list.slice(0, cap).map(row).join('') + '</div>' + (list.length > cap ? btn('pmore', null, 'wide', 'Show more') : '');
+    // On a phone the first 20 rows (two screens) are drawn with their faces at once and the rest, 40 at a time, as you scroll to them (S1.3-C, Y84:
+    // FX.lazy watches the marker at the end). In node, with no scrolling, the whole list is drawn.
+    const shown = list.slice(0, cap), first = UI.LAZY && typeof IntersectionObserver !== 'undefined' ? Math.max(UI.LAZY, V.plaz || 0) : shown.length;
+    lazyQ = { rest: shown.slice(first), row: row };
+    return h + '<div class="list boxed">' + shown.slice(0, first).map(row).join('') + (shown.length > first ? '<div class="lazysent" data-lazy="people" aria-hidden="true"></div>' : '') + '</div>' + (list.length > cap ? btn('pmore', null, 'wide', 'Show more') : '');
+  };
+  // The next rows for the People list as they come into view: { html, more }. V.plaz counts the rows drawn, so a redraw
+  // (the clock's calm one included) draws as many again and the list never jumps back.
+  let lazyQ = { rest: [], row: null };
+  UI.LAZY = 20;
+  UI.lazyMore = (A, n) => {
+    const take = lazyQ.rest.splice(0, n || 40);
+    A.V.plaz = Math.max(UI.LAZY, A.V.plaz || 0) + take.length;
+    return { html: take.map(lazyQ.row).join(''), more: lazyQ.rest.length > 0 };
   };
   // Homes (E20): your people's homes first, then the ones with the most going on, each with its hook; or A to Z.
   const homes = (az) => {

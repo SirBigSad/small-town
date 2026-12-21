@@ -535,7 +535,7 @@
     const S = A.S, on = S.sync !== false, gap = A.clockGap ? A.clockGap() : 0;
     let x = '<div class="arow"><span class="pb"><span class="pn">Follow the phone’s clock</span><span class="sub1">At real time the town’s clock keeps step with your phone’s, even when the clocks change.</span></span>' + sw('syncset', on, 'Follow the phone’s clock') + '</div>';
     if (on && A.synced && A.synced() && Math.abs(gap) >= 2) x += '<p class="hint">The town is ' + span(gap) + (gap > 0 ? ' behind' : ' ahead of') + ' your phone.</p>' + btn('clockmatch', null, 'wide', gap > 0 ? 'Catch the town up to your phone’s time' : 'Run the town on to your phone’s time tomorrow');
-    x += '<div class="arow"><span class="pb"><span class="pn">Keep the screen on</span><span class="sub1">While the app is open, so you can watch without the phone going to sleep. It always stays on while the town is founded, catching up or skipping ahead.</span></span>' + sw('awakeset', S.awake, 'Keep the screen on') + '</div>';
+    x += '<div class="arow"><span class="pb"><span class="pn">Keep the screen on</span><span class="sub1">While the app is open, so you can watch without the phone going to sleep, until ten minutes with no touch. It always stays on while the town is founded, catching up or skipping ahead.</span></span>' + sw('awakeset', S.awake, 'Keep the screen on') + '</div>';
     x += btn('go', 'time', 'wide', svg('clock', 20) + 'Skip ahead, time-lapse, what if');
     return ins(settings0(A), '<div class="shead"><span class="lbl">While the app is closed', x);
   };

@@ -148,6 +148,11 @@
 
   // ---------- Today ----------
   const greeting = (h) => (h < 5 ? 'Late night' : h < 12 ? 'Good morning' : h < 17 ? 'Good afternoon' : h < 21 ? 'Good evening' : 'Late evening');
+  UI.slowCard = (A) => {
+    const t = A && A.slowTip ? A.slowTip() : null; if (!t) return '';
+    return '<div class="card hot slowcard"><p class="ctext">' + esc('Your phone can’t keep up at ' + t.from + '. ' + t.to + ' will run smoothly.') + '</p>'
+      + '<div class="acts">' + btn('slowgo', t.speed, 'btn small primary', esc('Switch to ' + t.to.toLowerCase())) + btn('slowok', null, 'btn small', 'Keep this speed') + '</div></div>';
+  };
   UI.town = (A) => {
     W.use(A);
     const T = ST.T, now = A.now(), V = A.V, c = ST.ymd(now.day), mood = ST.townMood(now), wx = ST.wxNow(now), yr = T.yr || {};
@@ -157,6 +162,8 @@
     h += '<p class="townline">' + esc(W.townLine(now)) + '</p>';
     // Something went wrong the last time the app was open (the crash diary, tools.js): a quiet card, never Roger.
     if (UI.crashCard) h += UI.crashCard(A);
+    // The phone couldn't keep up at the speed picked (S1.3-C, Y84): a quiet card, once ever, never in the way.
+    h += UI.slowCard(A);
     // One tip at a time: Today's own first, then the clock's (E16). Roger is right below, so the tip comes without him.
     h += UI.tip(A, 'today', 'This is Today. Roger tells you what is going on. Tap him for more.', 'right', UI.chapter('Today'), true)
       || UI.tip(A, 'clock', 'Tap the clock to speed up time, pause it, or skip ahead.', 'left', UI.chapter('Time'), true);

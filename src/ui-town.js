@@ -153,7 +153,7 @@
     const on = S.sync !== false, gap = A.clockGap ? A.clockGap() : 0;
     x += srow('Follow the phone’s clock', 'At real time the town’s clock keeps step with your phone’s.', sw('syncset', on, 'Follow the phone’s clock'));
     if (on && A.synced && A.synced() && Math.abs(gap) >= 2) x += '<p class="hint">The town is ' + UI.span(gap) + (gap > 0 ? ' behind' : ' ahead of') + ' your phone.</p>' + btn('clockmatch', null, 'wide', gap > 0 ? 'Catch the town up to your phone’s time' : 'Run the town on to your phone’s time tomorrow');
-    x += srow('Keep the screen on', 'While the app is open, so you can watch.', sw('awakeset', S.awake, 'Keep the screen on'));
+    x += srow('Keep the screen on', 'While the app is open, so you can watch. It sleeps after ten minutes with no touch.', sw('awakeset', S.awake, 'Keep the screen on'));
     x += btn('go', 'time', 'wide', icon('clock', 'sm') + 'Skip ahead, time-lapse, what if');
     h += group('Time', x);
     // While the app is closed

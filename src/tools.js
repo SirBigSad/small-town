@@ -87,7 +87,7 @@
     if (a === 'event') return 'A story';
     if (a === 'place' || a === 'place2') return 'A place';
     if (a === 'follow') return 'Follow';
-    if (a === 'speed' || a === 'setspeed') return 'The clock’s speed';
+    if (a === 'speed' || a === 'setspeed' || a === 'slowgo' || a === 'slowok') return 'The clock’s speed';
     if (a === 'pause') return 'Pause';
     if (a === 'closesheet') return 'Close';
     if (a === 'range') return 'Catch up, ' + (g === 'visit' ? 'since you left' : g);
@@ -187,7 +187,7 @@
     if (V.screen === 'town' && !V.busy && UI.crashCard(A)) A.draw(false);
   };
   // The phone's freeze watchdog asks every 2 s; an answer means the page is alive.
-  TOOLS.ping = (n) => { TOOLS.pinged = Date.now(); return n; };
+  TOOLS.ping = (n) => { TOOLS.pinged = Date.now(); if (A.timersGo) A.timersGo(); return n; };
   // The watchdog's late answer: the page was stuck for secs seconds (label: the long job it was in, if any).
   TOOLS.froze = (secs, label) => {
     const d = diary(); mergeJava(d);
@@ -325,6 +325,7 @@
     h += label('Flags', f.length || null);
     h += '<p class="hint">Hold any line, row or card that feels wrong for a moment, or tap the small flag beside the “?” at the top of a page.</p>';
     if (f.length) h += '<div class="list boxed">' + f.map(flagRow).join('') + '</div>' + btn('flagsend', null, 'wide', LOOK.icon('share', 'sm') + 'Send all') + btn('flagclear', null, 'wide danger', 'Clear all');
+    h += label('This phone') + '<div class="list boxed">' + LOOK.row({ act: 'go', arg: 'tclosed', icon: 'moon', title: 'While closed', sub: esc(TOOLS.closedLine()) }) + LOOK.row({ act: 'go', arg: 'tspeed', icon: 'chart', title: 'Speed on this phone', sub: esc(TOOLS.speedLine()) }) + '</div>';
     if (UI.testingMore) h += UI.testingMore();
     return h;
   };
@@ -363,7 +364,7 @@
   UI.testingLink = () => { const n = diary().length; return '<p class="hint">Problems kept: ' + n + '</p>' + btn('go', 'testing', 'wide', LOOK.icon('flag', 'sm') + 'Testing: problems and flags'); };
   // The "?" on these pages opens "Testing on your phone".
   const help0 = UI.helpFor;
-  UI.helpFor = (A) => { if (A && A.V && /^(testing|tproblem|tflag|tester)$/.test(A.V.screen)) { const i = ST.GUIDE.findIndex((c) => c[0] === 'Testing on your phone'); if (i >= 0) return i; } return help0 ? help0(A) : null; };
+  UI.helpFor = (A) => { if (A && A.V && /^(testing|tproblem|tflag|tester|tclosed|tspeed)$/.test(A.V.screen)) { const i = ST.GUIDE.findIndex((c) => c[0] === 'Testing on your phone'); if (i >= 0) return i; } return help0 ? help0(A) : null; };
 
   // ---------- sending ----------
   const header = () => A.report().split('\n\n')[0];
@@ -510,12 +511,62 @@
   // Once per build, by itself: open on Today, nothing touched for 20 s, and the phone charging. No toast unless it differs.
   let idleSince = Date.now();
   document.addEventListener('pointerdown', () => { idleSince = Date.now(); }, true);
-  setInterval(() => {
+  (A.every || setInterval)(() => {
     if (tw || !ST.T || V.busy || document.hidden || V.screen !== 'town' || !A.screens.health) { if (V.screen !== 'town') idleSince = Date.now(); return; }
     if (Date.now() - idleSince < 20000 || twinRes().some((x) => x.build === String(A.BUILD))) return;
     if (A.nat('charging') !== '1') return;
     TOOLS.twin(true);
   }, 5000);
+
+  // ---------- speed on this phone, and what ran while closed (S1.3-C, Y84) ----------
+  // The speed log (tools storage 'speed', the last 200): one row a minute while the clock runs fast, from app.js
+  // { at, speed, msDay, lag }. The planning log ('plans', the last 100): each time the app is left, what was planned and
+  // how long it took. The Java side keeps its own log of what ran while the app was closed (files/tools/closed.json,
+  // Native.closedLog): alerts set, alerts and papers shown, the widget updated. Neither touches the town or S.
+  const MAXSP = 200, MAXPL = 100;
+  TOOLS.speedLog = () => listOf('speed');
+  TOOLS.speedRow = (r) => { const l = TOOLS.speedLog(); l.push(r); put('speed', l.slice(-MAXSP)); };
+  TOOLS.planRow = (r) => { const l = listOf('plans'); l.push(r); put('plans', l.slice(-MAXPL)); };
+  const javaClosed = () => { try { const l = JSON.parse(A.nat('closedLog') || '[]'); return Array.isArray(l) ? l.filter((x) => x && typeof x === 'object' && x.at) : []; } catch (e) { return []; } };
+  const secs = (ms) => (ms < 1000 ? (Math.round(ms / 100) / 10 || 0.1) : Math.round(ms / 100) / 10) + ' s';
+  const many = (n, one, more) => (n === 1 ? 'one ' + one : n + ' ' + more);
+  function closedWords(x) {
+    if (x.src === 'js') {
+      const parts = [];
+      if (x.n) parts.push(many(x.n, 'alert', 'alerts'));
+      if (x.p) parts.push(many(x.p, 'morning paper', 'morning papers'));
+      return ((parts.length ? parts.join(' and ') : 'Nothing') + ' planned').replace(/^(.)/, (c) => c.toUpperCase());
+    }
+    if (x.k === 'set') return (x.n ? many(x.n, 'alert', 'alerts').replace(/^one/, 'One') + ' set' + (x.late ? ': ' + x.idle + ' can wake the phone, ' + x.late + ' come when it wakes' : '') : 'No alerts set');
+    if (x.k === 'alert') return x.ch === 'paper' ? 'Morning paper made' : 'An alert shown';
+    if (x.k === 'widget') return 'Widget updated';
+    if (x.k === 'boot') return 'Alerts set again after the phone restarted';
+    return 'Something ran';
+  }
+  // The smaller line under a row: when, and for planning how long it took (and how far it got when it was stopped).
+  const closedMore = (x) => whenWord(x.at).replace(/^(.)/, (c) => c.toUpperCase()) + (x.src === 'js' ? ' · planning took ' + secs(x.ms || 0) + (x.cut ? ', stopped after ' + x.days + ' of ' + x.of + ' town days' : '') : '');
+  TOOLS.closedRows = () => javaClosed().map((x) => Object.assign({ src: 'java' }, x)).concat(listOf('plans').map((x) => Object.assign({ src: 'js' }, x))).sort((a, b) => b.at - a.at).slice(0, 100);
+  TOOLS.closedLine = () => { const l = TOOLS.closedRows(); return l.length ? closedWords(l[0]) + ', ' + whenWord(l[0].at) : 'Nothing yet'; };
+  UI.tclosed = (A) => {
+    const l = TOOLS.closedRows();
+    let h = head('Settings · testing', 'While closed');
+    h += '<p class="ctext">When the app is closed it stops working, apart from the alerts and the morning paper it planned as you left. This is what ran, newest first.</p>';
+    if (!l.length) return h + '<p class="hint">Nothing yet. Lock the phone for an hour, then look again.</p>';
+    return h + '<div class="list boxed">' + l.map((x) => LOOK.row({ icon: x.src === 'js' ? 'clock' : x.k === 'widget' ? 'home' : 'note', title: esc(closedWords(x)), sub: esc(closedMore(x)), chev: false })).join('') + '</div>';
+  };
+  const spName = (v) => { const x = (A.SPEEDS || []).find((y) => y[0] === v); return x ? x[1] : 'Another speed'; };
+  TOOLS.speedLine = () => { const l = TOOLS.speedLog(); if (!l.length) return 'Nothing yet'; const x = l[l.length - 1]; return spName(x.speed) + ': ' + (x.msDay != null ? x.msDay + ' ms a town day' : 'no full day') + (x.lag > 0.2 ? ', falling behind' : ''); };
+  UI.tspeed = (A) => {
+    const l = TOOLS.speedLog();
+    let h = head('Settings · testing', 'Speed on this phone');
+    h += '<p class="ctext">While the clock runs fast, each minute is noted here: how long a town day took, and whether the clock kept up.</p>';
+    if (!l.length) return h + '<p class="hint">Nothing yet. Set the clock to a day, a week or a month a minute and leave it running for a few minutes.</p>';
+    const top = Math.max(1, ...l.map((x) => x.msDay || 0));
+    h += label('The last ' + l.length + (l.length === 1 ? ' minute' : ' minutes')) + '<div class="card"><div class="spchart" aria-hidden="true">' + l.slice(-60).map((x) => '<i' + (x.lag > 0.2 ? ' class="late"' : '') + ' style="height:' + Math.max(4, Math.round((x.msDay || 0) / top * 100)) + '%"></i>').join('') + '</div><p class="hint">Taller is slower. Red: the clock fell behind.</p></div>';
+    const by = {}; l.forEach((x) => { const b = by[x.speed] || (by[x.speed] = { n: 0, ms: 0, md: 0, lag: 0, late: 0 }); b.n++; b.lag += x.lag || 0; if (x.msDay != null) { b.ms += x.msDay; b.md++; } if (x.lag > 0.2) b.late++; });
+    h += label('By speed') + '<div class="list boxed">' + Object.keys(by).map(Number).sort((a, b) => a - b).map((k) => { const b = by[k]; return LOOK.row({ icon: 'clock', chev: false, title: esc(spName(k)), sub: esc((b.md ? Math.round(b.ms / b.md) + ' ms a town day' : 'No full day') + ' · ' + Math.round(b.lag / b.n * 100) + '% behind on average' + (b.late ? ' · fell behind in ' + many(b.late, 'minute', 'minutes') : '')) }); }).join('') + '</div>';
+    return h;
+  };
 
   // ---------- the town in a bottle (Y81) ----------
   // One file with the town, its first day, the logs, flags (with their town copies), problems, the twin's answers and
@@ -528,7 +579,7 @@
     return { v: 2, build: String(A.BUILD), sim: ST.SIM, at: Date.now(), device: dev, firstKey: key,
       town: T ? { name: T.name, day: T.day, people: T.live.length, seed: T.seed, start: T.start, off: T.off || 0, sim: T.sim || 1 } : null,
       dl: TOOLS.dayLog(key), jr: TOOLS.journal(key).concat(pend), segs: TOOLS.segs().filter((s) => s.key === key), flags: flags(), diary: diary(),
-      speed: [], tester: TOOLS.results(), repairs: TOOLS.repairs(), twin: twinRes(), settings: settings };
+      speed: TOOLS.speedLog(), closed: TOOLS.closedRows(), tester: TOOLS.results(), repairs: TOOLS.repairs(), twin: twinRes(), settings: settings };
   };
   function bottleOut() {
     if (!ST.T || V.busy) { A.toast('Try again once the town has finished.'); return; }
@@ -591,6 +642,7 @@
     { id: 'lockskip', g: 'phone', t: 'Lock the phone mid-skip', how: 'Start skipping a week, lock the phone, then come back. The skip finishes or carries on, and nothing is lost.' },
     { id: 'forcestop', g: 'phone', t: 'Force stop mid-skip', how: 'Start skipping a week, then force stop the app in the phone’s settings and open it again. No “Something went wrong” card, and the town is where it was saved.', more: diaryLine },
     { id: 'widget', g: 'alerts', t: 'The widget', how: 'Add the Small Town widget to the home screen, leave the app and wait an hour. It should show the town’s date and news.', more: widgetLine },
+    { id: 'closed', g: 'alerts', t: 'Quiet while closed', how: 'Follow a few people, lock the phone for an hour, then open Settings, Testing, While closed. It lists the alerts set and shown, and the widget updated at most once an hour.', more: () => 'Last: ' + TOOLS.closedLine() + '.' },
     { id: 'paper', g: 'alerts', t: 'The morning paper', how: 'Turn on the morning paper in Settings, leave the app overnight. It arrives at the hour you picked.' },
     { id: 'testalert', g: 'alerts', t: 'A test alert', how: 'Tap Send one. An alert should arrive within a few seconds.', more: () => window.Native ? '<div class="acts">' + btn('talert', null, 'btn small', 'Send one') + '</div>' : '' }
   ];

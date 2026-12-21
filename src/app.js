@@ -18,6 +18,8 @@
   if (typeof S.adult !== 'boolean') S.adult = true;
   // Roger's lines shown lately (build 21, S1.3-B; words.js W.vary): a list in the settings, never in the town.
   if (!Array.isArray(S.said)) { S.said = []; S.saidK = ''; }
+  // The tip for a phone that can't keep up at a speed (build 21, S1.3-C, Y84): 0 not yet, 1 showing on Today, 2 put away.
+  if (S.slowTip !== 1 && S.slowTip !== 2) S.slowTip = 0;
   // The guide gained chapters: the chapters read and the place you stopped follow their titles to the new numbers.
   const OLD_GUIDE = ['The idea', 'Getting around', 'The Town screen', 'Time', 'Catching up', 'People', 'One person, in full', 'Why things happen', 'Between two people', 'Listening in', 'Diaries', 'The map and places', 'Money', 'Politics', 'Crime and justice', 'Circles and clubs', 'School and growing up', 'Health and old age', 'Legends and traditions', 'The town next door', 'The paper and the archive', 'Pets', 'Alerts', 'Settings and resetting', 'Ways to enjoy it'];
   // Build 15 added "The years going by" after "The town next door": guide version 3. Version 2 had these 27 chapters.
@@ -256,7 +258,7 @@
   function tab(name) {
     const fromDeck = V.screen === 'deck';
     leaveCatch(true);
-    keepGuide(); const mw = $('#mapwrap'); if (mw) V.mapScroll = [mw.scrollLeft, mw.scrollTop]; V.stack = []; V.scrub = null; V.mhi = null; V.w2w = null; V.tipShown = null; V.open = {}; V.schip = null; V.screen = name; V.arg = null; V.more = null; V.gq = null; closeSheet(); FX.page(MAIN[name] && ST.T ? 'tab' : null, screenEl); draw(true);
+    keepGuide(); const mw = $('#mapwrap'); if (mw) V.mapScroll = [mw.scrollLeft, mw.scrollTop]; V.stack = []; V.scrub = null; V.mhi = null; V.w2w = null; V.tipShown = null; V.open = {}; V.schip = null; V.screen = name; V.arg = null; V.more = null; V.gq = null; V.plaz = 0; closeSheet(); FX.page(MAIN[name] && ST.T ? 'tab' : null, screenEl); draw(true);
     // However the deck is left (Done for now, Back, Go to Today), the alerts offer held back during it comes now.
     if (fromDeck) askAlerts();
   }
@@ -307,8 +309,9 @@
 
   // ---------- time ----------
   let lastTick = Date.now(), fails = 0, pending = false, fingers = 0, lastTouch = 0;
-  const touched = (e) => { fingers = e.touches ? e.touches.length : 0; lastTouch = Date.now(); };
+  const touched = (e) => { fingers = e.touches ? e.touches.length : 0; lastTouch = Date.now(); acted(); };
   ['touchstart', 'touchend', 'touchcancel'].forEach((k) => document.addEventListener(k, touched, { passive: true, capture: true }));
+  ['pointerdown', 'keydown'].forEach((k) => document.addEventListener(k, () => acted(), { passive: true, capture: true }));
   document.addEventListener('scroll', () => { lastTouch = Date.now(); }, { passive: true, capture: true });
   // One day of the town. If a day ever goes wrong, the app must not freeze: the half-finished day is thrown away,
   // the town goes back to its last save, and time is paused so the same day isn't tried again and again.
@@ -378,13 +381,16 @@
   }
   function tick() {
     const t = Date.now(), gap = t - lastTick, dt = Math.max(0, Math.min(30, gap / 1000)); lastTick = t;
-    if (!ST.T || V.busy || document.hidden) return;
+    if (!ST.T || V.busy || document.hidden) { spReset(t); return; }
+    awakeCheck(t);
     // The phone put the app to sleep without telling it: make up the time the same way as coming back.
-    if (gap > 30000) { if (!V.away) S.seen = now(); catchUp(() => { tabEl.dataset.key = ''; draw(false); }); return; }
+    if (gap > 30000) { spReset(t); if (!V.away) S.seen = now(); catchUp(() => { tabEl.dataset.key = ''; draw(false); }); return; }
     S.lastReal = t;
-    if (S.paused || LP.on) return;
-    const changed = advance(A.synced() ? syncMins() : dt * S.speed / 60);
+    if (S.paused || LP.on) { spReset(t); return; }
+    const a0 = performance.now(), d0 = ST.T.day, sync = A.synced();
+    const changed = advance(sync ? syncMins() : dt * S.speed / 60);
     if (!ST.T) return;
+    if (sync || S.speed <= 1) spReset(t); else spNote(t, performance.now() - a0, ST.T.day - d0);
     const c = $('#clock'), n = now(), scrubbing = V.screen === 'map' && UI.scrubAt && UI.scrubAt(A);
     if (c && V.screen === 'town') FX.roll(c, A.clockLine(n));
     else if (c && V.screen === 'map' && !scrubbing) c.textContent = A.mapLine(n);
@@ -397,6 +403,35 @@
     const due = A.fast() ? t - lastDraw > 4000 : t - lastDraw > 2500 || n.day !== lastDay;
     if (pending && sheetEl.hidden && !typing && live && !still && !fingers && t - lastTouch > 1200 && due) { pending = false; draw(false, true); }
   }
+  // ---------- keeping up on a cheap phone (S1.3-C, Y84) ----------
+  // While the clock runs faster than real time, each minute goes into the speed log (tools storage, never the town or S):
+  // { at, speed, msDay: ms of work per town day, lag: how far the clock fell behind real time, 0 to 1 }. The clock ticks
+  // once a second; a phone too slow for the speed makes the ticks come late. Behind by more than a fifth for two minutes
+  // in a row: a tip on Today, once ever (S.slowTip), suggesting the next slower speed. Display layer only: the town's day
+  // goes the same however long it took.
+  const SP = A.SP = { t0: Date.now(), ticks: 0, ms: 0, days: 0, behind: 0 };
+  function spReset(t) { SP.t0 = t; SP.ticks = 0; SP.ms = 0; SP.days = 0; SP.behind = 0; }
+  function spNote(t, ms, days) {
+    SP.ticks++; SP.ms += ms; SP.days += days;
+    const el = t - SP.t0; if (el < 60000) return;
+    const lag = Math.max(0, Math.min(1, 1 - SP.ticks * 1000 / el)), row = { at: t, speed: S.speed, msDay: SP.days ? Math.round(SP.ms / SP.days) : null, lag: Math.round(lag * 100) / 100 };
+    if (A.TOOLS && A.TOOLS.speedRow) { try { A.TOOLS.speedRow(row); } catch (e) { /* the tools never stop the town */ } }
+    SP.behind = lag > 0.2 ? SP.behind + 1 : 0; SP.t0 = t; SP.ticks = 0; SP.ms = 0; SP.days = 0;
+    const i = SPEEDS.findIndex((x) => x[0] === S.speed);
+    if (SP.behind >= 2 && S.slowTip === 0 && i > 0) { S.slowTip = 1; S.slowAt = S.speed; saveSettings(); if (V.screen === 'town' && sheetEl.hidden) draw(false); }
+  }
+  // The tip's words: the speed it couldn't keep up with, and the next slower one.
+  A.slowTip = () => {
+    if (S.slowTip !== 1 || !ST.T) return null;
+    const i = SPEEDS.findIndex((x) => x[0] === S.slowAt); if (i <= 0) return null;
+    return { from: SPEEDS[i][1].toLowerCase(), to: SPEEDS[i - 1][1], speed: SPEEDS[i - 1][0] };
+  };
+  // Keep the screen on is let go after 10 minutes with no touch, and comes back at the next touch. Founding, a long
+  // catch-up and Time-lapse keep the screen on as before.
+  let lastAct = Date.now(), awakeIdle = false;
+  function acted() { lastAct = Date.now(); if (awakeIdle) { awakeIdle = false; awake(false); } if (started && !timersOn && !document.hidden) { lastTick = Date.now(); timersGo(); } }
+  function awakeCheck(t) { if (S.awake && !awakeIdle && !V.busy && !LP.on && t - lastAct > 600000) { awakeIdle = true; try { if (window.Native && Native.keepAwake) Native.keepAwake('false'); } catch (e) { /* older shell */ } } }
+  A.awakeCheck = (t) => awakeCheck(t);
   // The town kept going while the app was closed. Every minute away counts, however short.
   // "Since you left" stays until you tap Done or have looked at it in Catch up and left again.
   // "Since you left" set again: it has news not seen to the end yet, and a new stretch starts from its first card.
@@ -507,7 +542,7 @@
   A.redraw = () => { if (!V.busy) draw(false); };
   A.blocked = () => { try { return !!(window.Native && Native.notifAllowed && Native.notifAllowed() === 'false'); } catch (e) { return false; } };
   // The screen stays on while the town is founded, caught up or run ahead, and always if Keep the screen on is set.
-  function awake(on) { try { if (window.Native && Native.keepAwake) Native.keepAwake(on || S.awake ? 'true' : 'false'); } catch (e) { /* older shell */ } }
+  function awake(on) { if (on) awakeIdle = false; try { if (window.Native && Native.keepAwake) Native.keepAwake(on || (S.awake && !awakeIdle) ? 'true' : 'false'); } catch (e) { /* older shell */ } }
   function clearAlerts() { try { if (window.Native && Native.schedule) Native.schedule('[]'); } catch (e) { /* none */ } }
   // Before a new town is saved over one this version couldn't open, the old one is moved aside instead of deleted.
   function stash() { if (!V.brokenSave) return; try { if (window.Native && Native.stash) Native.stash(); else { const o = localStorage.getItem(TKEY); if (o) localStorage.setItem(TKEY + '.old', o); } } catch (e) { /* none */ } }
@@ -1171,6 +1206,9 @@
       if (i < 0 && S.alerts == null && window.Native && Native.schedule) alertsOffer(ST.P(+a).fn); },
     // The clock pill: the Time sheet (pause, speeds, skip ahead, time-lapse, what if, the weather).
     speed: () => openSheet(UI.timeSheet(A)),
+    // The slow tip on Today (Y84): switch to the speed it suggests, or keep this one. Either way it never comes back.
+    slowgo: (a) => { S.slowTip = 2; ACT.setspeed(a); toast('The clock runs at ' + ((SPEEDS.find((x) => x[0] === +a) || SPEEDS[0])[1]).toLowerCase() + ' now.'); },
+    slowok: () => { S.slowTip = 2; saveSettings(); draw(false); },
     setspeed: (a) => { S.speed = +a; S.paused = false; anchor(); saveSettings(); closeSheet(); draw(false); },
     pause: () => { S.paused = !S.paused; anchor(); saveSettings(); closeSheet(); draw(false); },
     // ---- moving through time
@@ -1283,7 +1321,7 @@
       else if (a === 'prev') FX.deckPrev();
       else if (a === 'done') tab('town');
     },
-    pf: (a) => { V.pf = a; V.pcap = 60; V.more = null; draw(false); }, ps: (a) => { V.ps = a; closeSheet(); draw(false); }, pmore: () => { V.pcap = (V.pcap || 60) + 80; draw(false); },
+    pf: (a) => { V.pf = a; V.pcap = 60; V.plaz = 0; V.more = null; draw(false); }, ps: (a) => { V.ps = a; V.plaz = 0; closeSheet(); draw(false); }, pmore: () => { V.pcap = (V.pcap || 60) + 80; draw(false); },
     mf: (a) => { V.mf = a; V.more = null; draw(false); },
     mz: () => { V.mhi = null; if (!$('#mapwrap')) return; const w = $('#mapwrap'), z0 = V.mz || 1, z1 = z0 < 1 ? 1 : Math.min(1, window.innerWidth / (ST.T.mapW || 760)); const sx = w.scrollLeft, sy = w.scrollTop, m0 = mGap, cx = (w.scrollLeft + window.innerWidth / 2) / z0, cy = (w.scrollTop + window.innerHeight / 2 - m0) / z0; const b = V.mzBack; V.mz = z1; draw(false); const w2 = $('#mapwrap');
       // Zooming back in returns to the same spot, unless the map was moved while zoomed out.
@@ -1335,7 +1373,7 @@
   document.addEventListener('change', (e) => { if (e.target.id === 'scrub') { scrubTo(+e.target.value); draw(false); } });
   document.addEventListener('input', (e) => {
     if (e.target.id === 'scrub') { lastTouch = Date.now(); scrubTo(+e.target.value); }
-    else if (e.target.id === 'pq') { V.pq = e.target.value; V.pcap = 60; const l = $('#plist'); if (l) l.innerHTML = UI.peopleList(A); }
+    else if (e.target.id === 'pq') { V.pq = e.target.value; V.pcap = 60; V.plaz = 0; const l = $('#plist'); if (l) { l.innerHTML = UI.peopleList(A); FX.lazy(l); } }
     else if (e.target.id === 'sq') { V.q = e.target.value; V.more = null; clearTimeout(searchWait); searchWait = setTimeout(() => { const l = $('#sres'); if (l) l.innerHTML = UI.searchResults(A); }, 250); }
   });
   document.addEventListener('keydown', (e) => {
@@ -1356,14 +1394,16 @@
     if (!window.Native || !Native.schedule) return;
     // The widget's data is always kept, so a widget added after leaving shows the town at once.
     // With no widget on the home screen yet, that is only the moment of leaving, unless alerts run the town ahead anyway.
-    const w = !!Native.widget, still = w && widgets() === 0, r = A.plan(Date.now(), w, still);
+    // Planning stops after 2 s on a slow phone (TIME.plan's deadline): what it found by then is planned.
+    const w = !!Native.widget, still = w && widgets() === 0, t0 = Date.now(), r = A.plan(t0, w, still, t0 + 2000);
     try { Native.schedule(JSON.stringify(r.alerts.concat(r.papers))); } catch (e) { /* older shell */ }
+    if (A.TOOLS && A.TOOLS.planRow) { try { A.TOOLS.planRow({ at: t0, n: r.alerts.length, p: r.papers.length, f: r.frames.length, ms: Date.now() - t0, days: r.days, of: r.want, cut: r.cut ? 1 : 0 }); } catch (e) { /* never in the way */ } }
     if (w) try { Native.widget(JSON.stringify({ name: ST.T.name, until: Date.now() + (S.paused ? 365 * 86400000 : still && r.frames.length < 2 ? 12 * 3600000 : 3 * 86400000), frames: r.frames })); } catch (e) { /* older shell */ }
   }
   // How many Small Town widgets are on the home screen (none in older versions of the app).
   const widgets = () => { try { return window.Native && Native.widgetCount ? +Native.widgetCount() || 0 : 0; } catch (e) { return 0; } };
   // What the phone will be told if the app is closed at real time `t0`: alerts, the morning papers and the widget's moments.
-  A.plan = (t0, frames, still) => ST.TIME.plan({ t0: t0, still: !!still, away: S.away, paused: S.paused, alerts: !!S.alerts, off: S.aoff || {}, quiet: S.quiet || ST.TIME.QUIET[0], paper: S.paper != null ? S.paper : null, frames: !!frames });
+  A.plan = (t0, frames, still, until) => ST.TIME.plan({ t0: t0, until: until || 0, still: !!still, away: S.away, paused: S.paused, alerts: !!S.alerts, off: S.aoff || {}, quiet: S.quiet || ST.TIME.QUIET[0], paper: S.paper != null ? S.paper : null, frames: !!frames });
   // A tapped alert opens what it was about, once the town has caught up to it: 'e:<event>:<day>', 'p:<person>', 'paper:<first town day it covers>' or 'town'.
   function opened() {
     let o = ''; try { if (window.Native && Native.takeOpen) o = Native.takeOpen() || ''; } catch (e) { /* older shell */ }
@@ -1385,6 +1425,8 @@
   let leftAt = 0, backAt = 0;
   function leaving() {
     backAt = 0;
+    // Closed: the clock and the autosave stop instead of firing every second to do nothing (Y84).
+    timersStop();
     // The guide keeps the spot you were reading, even if the phone closes the app while it is in the background.
     keepGuide();
     if (!ST.T || V.busy) return;
@@ -1397,6 +1439,7 @@
   }
   function comeBack() {
     leftAt = 0;
+    if (!timersOn) { lastTick = Date.now(); timersGo(); }
     if (backAt && Date.now() - backAt < 2000) return;
     if (ST.T && !V.busy) { backAt = Date.now(); lastTick = Date.now(); clearAlerts(); catchUp(() => { tabEl.dataset.key = ''; if (!talkGone()) draw(false); opened(); fileWaiting(); }); }
   }
@@ -1407,13 +1450,24 @@
     else comeBack();
   });
   window.addEventListener('pagehide', leaving);
+  window.addEventListener('pageshow', () => { if (!document.hidden && !timersOn) { lastTick = Date.now(); timersGo(); } });
   window.addEventListener('resize', () => { themeKey = ''; applyTheme(); });
-  setInterval(tick, 1000);
+  // The app's own timers: they run only while the app is on screen (leaving stops them, coming back starts them again).
+  // tools.js adds its own through A.every.
+  const TIMERS = []; let timersOn = false;
+  function timersGo() { if (timersOn) return; timersOn = true; TIMERS.forEach((x) => { x.id = setInterval(x.fn, x.ms); }); }
+  function timersStop() { if (!timersOn) return; timersOn = false; TIMERS.forEach((x) => { clearInterval(x.id); x.id = 0; }); }
+  A.every = (fn, ms) => { const x = { fn: fn, ms: ms, id: 0 }; TIMERS.push(x); if (timersOn) x.id = setInterval(fn, ms); return x; };
+  A.timersOn = () => timersOn;
+  // The phone's watchdog pings every 2 s while the app is in front (tools.js): a clock left stopped starts again.
+  A.timersGo = () => { if (started && !timersOn && !document.hidden) { lastTick = Date.now(); timersGo(); } };
+  A.every(tick, 1000);
   // Saving the whole town takes a moment, so at the fast speeds it happens every two minutes instead of every 30 seconds.
   let lastSave = Date.now();
-  setInterval(() => { if (unsaved && !document.hidden && Date.now() - lastSave >= (S.speed >= 1440 ? 120000 : 30000)) { lastSave = Date.now(); saveSettings(); saveTown(); } }, 10000);
+  A.every(() => { if (unsaved && !document.hidden && Date.now() - lastSave >= (S.speed >= 1440 ? 120000 : 30000)) { lastSave = Date.now(); saveSettings(); saveTown(); } }, 10000);
 
   // ---------- start ----------
+  timersGo();
   applyTheme();
   clearAlerts();
   awake(false);
