@@ -113,6 +113,19 @@ console.log('All checks passed.');
         const E0 = U.E; U.E = E0.concat([]); const fake = U.E.find((e) => e.k === 'dating' && e.w.length >= 2); // a dating event moved to today must count
         let caught = true; if (x.id === 'b-adult-under18' && fake) { const a = U.P[fake.w[0]], b = U.P[fake.w[1]], keep = [fake.d, a.b, b.b]; fake.d = U.day; a.b = U.day - 30 * 365.25; b.b = U.day - 16 * 365.25; caught = ST.lawCheck(U, { only: x.id }).broken.length > 0; fake.d = keep[0]; a.b = keep[1]; b.b = keep[2]; }
         U.E = E0;
+        // A pair's start day (p.dts) is judged like an event: an 18 and a 17 who got together before the upgrade (under the
+        // old rules) and are both grown-ups now are not a broken law; the same start after the upgrade day is.
+        let old = true;
+        if (x.id === 'b-adult-under18') {
+          const two = U.live.map((i) => U.P[i]).filter((p) => p.dt < 0 && p.sp < 0).slice(0, 2);
+          if (two.length === 2) {
+            const [a, b] = two, keep = [a.dt, b.dt, a.dts, b.dts, a.b, b.b], at = (d) => { a.dts = b.dts = d; a.b = d - 18.2 * 365.25; b.b = d - 17.5 * 365.25; return ST.lawCheck(U, { only: x.id }).broken.length > 0; };
+            a.dt = b.id; b.dt = a.id;
+            old = !at(U.day - 400) && at(U.day);
+            [a.dt, b.dt, a.dts, b.dts, a.b, b.b] = keep;
+          }
+        }
+        if (!old) { console.log('FAIL law ' + x.id + ' judges a pair started before the upgrade by the new rules, or misses one started after'); process.exitCode = 1; }
         if (!skip || now.skipped.length || !caught) { console.log('FAIL a town upgraded through version ' + x.from + ' (T.vd) is not judged by ' + x.id + ' from that day on'); process.exitCode = 1; }
         else console.log('Laws on upgraded towns: ' + x.id + ' applies from the day of the upgrade (T.vd): ok.');
       } finally { ST.SIM = sim0; }

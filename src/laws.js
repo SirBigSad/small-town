@@ -7,7 +7,7 @@
 //         version it was founded in); the others are "not for this town". opts.sim overrides it (the tests use ST.SIM).
 //   on:   'state' (judges what is there now) or 'events' (judges the record). From S1 (T.vd) a town upgraded through a
 //         law's `from` is judged by it: a state law from the upgrade day on, an events law on events from T.vd[from]
-//         (the town's own record of the day each version step ran; opts.sim switches this off).
+//         (the town's own record of the day each version step ran, given to the law as T.lawFrom; opts.sim switches this off).
 //   ST.lawCheck(T, opts) -> { ok: [ids], broken: [{ id, words, who, what, n }], skipped: [ids], pc: [ids] } (at most 12
 //   who/what each; pc: laws this town cannot be judged by here, the ledger's laws without a ledger, counted neither way)
 // Display and tests only: index.html (after audit.js), tests/screens.js, check.js, many.js, real.js, bottle.js. Never
@@ -87,7 +87,9 @@
     T.E.forEach((e) => { if ((e.k === 'dating' || e.k === 'affair') && e.w.length >= 2 && T.P[e.w[0]] && T.P[e.w[1]]) pair(T.P[e.w[0]], T.P[e.w[1]], e.d, e.k === 'affair' ? 'an affair with' : 'going with'); });
     T.P.forEach((p) => {
       if (p.dt < 0 || p.dt < p.id || p.d) return; const q = T.P[p.dt]; if (!q || q.d) return;
-      if (p.dts) pair(p, q, p.dts, 'going with');
+      // A start day is on the record too: one from before the town was upgraded to these rules (T.lawFrom, set by
+      // lawCheck) was made under the old ones and is not judged, like the events before that day.
+      if (p.dts && !(T.lawFrom && p.dts < T.lawFrom)) pair(p, q, p.dts, 'going with');
       const a = ageAt(p, T.day), b = ageAt(q, T.day); if (Math.min(a, b) >= 18 || Math.max(a, b) < 18) return;
       const old = a >= b ? p : q, yo = old === p ? q : p, t18 = old.b + 18 * YR;
       if (!(p.dts && p.dts < t18) || Math.abs(p.b - q.b) > 2 * YR + 1) out.push({ who: [old.id, yo.id], what: nm(old) + ', ' + fl(Math.max(a, b)) + ', is going with ' + nm(yo) + ', ' + fl(Math.min(a, b)) });
@@ -392,7 +394,7 @@
         if (x.from > sim && up == null) { res.skipped.push(x.id); return; }
         if (x.pc && !ledgerOf(T)) { res.pc.push(x.id); return; }
         let got, U = T;
-        if (up != null && x.on === 'events') { U = Object.assign({}, T); U.E = T.E.filter((e) => e.d >= up); ST.T = U; }
+        if (up != null && x.on === 'events') { U = Object.assign({}, T); U.E = T.E.filter((e) => e.d >= up); U.lawFrom = up; ST.T = U; }
         try { got = x.check(U) || []; } catch (e) { got = [{ who: [], what: 'the check itself went wrong: ' + (e && e.message || e) }]; } finally { ST.T = T; }
         if (!got.length) res.ok.push(x.id);
         else res.broken.push({ id: x.id, group: x.group, words: x.words, who: got.slice(0, 12).map((g) => g.who || []), what: got.slice(0, 12).map((g) => g.what), n: got.length });
