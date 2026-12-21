@@ -1021,7 +1021,15 @@ ST.GUIDE.forEach((c, i) => draw('guide ' + c[0], () => UI.guide(A), () => { V.ar
     for (let k = 0; k < 30 && !n; k++) for (let i = 0; i < oldies.length && !n; i++) { const c = ST.talk(oldies[i], live[(i * 7 + k) % live.length], { day: T.day - k, hour: 15, min: 0 }, 0); if (c.lines.some((l) => /^Coffee was .* when I was twenty\./.test(l.t))) n++; }
     if (oldies.length && !n) bad('no old-timer remembers what coffee cost', oldies.length); }
   // I26: a parent's diary on the day a rumor about their own child is on their mind does not believe it.
-  { const r = (T.R || []).find((x) => !x.dead && x.v && x.v[0] && x.v[0].w.length && P(x.v[0].w[0]) && P(x.v[0].w[0]).pa.some((id) => id >= 0 && P(id) && ST.here(P(id))));
+  { let r = (T.R || []).find((x) => !x.dead && x.v && x.v[0] && x.v[0].w.length && P(x.v[0].w[0]) && P(x.v[0].w[0]).pa.some((id) => id >= 0 && P(id) && ST.here(P(id))));
+    // (No such story going round in this town today: for this check only, a story's subject is given a parent in town,
+    // put back below.)
+    let lent = null;
+    if (!r) {
+      const r2 = (T.R || []).find((x) => !x.dead && x.v && x.v[0] && x.v[0].w.length && P(x.v[0].w[0]) && ST.here(P(x.v[0].w[0])));
+      const kid = r2 && P(r2.v[0].w[0]), par = kid && live.find((q) => q !== kid && ST.age(q, T.day) >= ST.age(kid, T.day) + 20 && q.sp !== kid.id);
+      if (par) { lent = { kid: kid, pa: kid.pa.slice(), par: par, kids: par.kids.slice() }; kid.pa = [par.id, kid.pa[1]]; par.kids = par.kids.concat([kid.id]); r = r2; }
+    }
     if (!r) bad('no rumor about anyone with a parent in town', (T.R || []).length);
     else {
       const kid0 = P(r.v[0].w[0]), par = P(kid0.pa.find((id) => id >= 0 && P(id) && ST.here(P(id)))), had = r.kn[par.id], hadKn = (par.kn || []).slice();
@@ -1031,7 +1039,8 @@ ST.GUIDE.forEach((c, i) => draw('guide ' + c[0], () => UI.guide(A), () => { V.ar
       for (let d = T.day; d > T.day - 400 && !found; d--) { const ds = ST.diary(par, d, { day: d, hour: 23, min: 0 }); const l = ds.find((x) => x.t.indexOf(txt) >= 0); if (l) { found++; if (!/It isn’t true\.|I don’t believe a word of it\./.test(l.t)) bad('a parent believes the rumor about their own child', l.t); } }
       if (!found) bad('the parent never wrote about the rumor in 400 days', ST.full(par));
       if (had == null) { delete r.kn[par.id]; par.kn = hadKn; }
-    } }
+    }
+    if (lent) { lent.kid.pa = lent.pa; lent.par.kids = lent.kids; } }
   Object.keys(dice).forEach((k) => { ST[k] = dice[k]; });
   if (rolled.length) bad('the S0-B words rolled the town dice', rolled.slice(0, 3).join(', '));
 }
@@ -1172,20 +1181,29 @@ ST.GUIDE.forEach((c, i) => draw('guide ' + c[0], () => UI.guide(A), () => { V.ar
     { const se = UI.settings(A); drawn++; if (se.indexOf('data-act="adultset"') < 0 || !/Grown-up content/.test(txt(se))) bad('Settings has no Grown-up content switch', ''); }
     // A heavy drinker at the bar, talking: with Grown-up content on, a strong word now and then; off, never.
     const strongRe = new RegExp('\\b(' + ST.D.STRONG.map((x) => x[0]).join('|') + ')\\b', 'i'), bar = T.L.find((l) => l.k === 'bar');
-    // (Not someone counting sober days: their talk is about that, whatever the town.)
-    const d = live.find((p) => ST.age(p, T.day) >= 25 && HH(p) && !p.why.sober && !(p.goal && p.goal.k === 'sober')), e2 = live.find((p) => p !== d && ST.age(p, T.day) >= 25 && p.hh !== d.hh);
-    if (bar && d && e2) {
+    // (Not someone counting sober days: their talk is about that, whatever the town. Someone whose talk today is all about
+    // a bigger thing in their life never gets to the bar's small talk, so the first few grown-ups are tried in turn.)
+    const cands = live.filter((p) => ST.age(p, T.day) >= 25 && HH(p) && !p.why.sober && !(p.goal && p.goal.k === 'sober')).slice(0, 12);
+    let onAll = [], offHit = null, tried = 0;
+    for (const d of cands) {
+      // (Someone they already know: talk makes a tie between two who have none, which would change the town.)
+      const e2 = live.find((p) => p !== d && ST.age(p, T.day) >= 25 && p.hh !== d.hh && d.r[p.id] && p.r[d.id]); if (!bar) break; if (!e2) continue; tried++;
       const dr0 = d.drink, snap0 = ST.snapshot, had = Object.prototype.hasOwnProperty.call(T, 'heard'), heard0 = JSON.stringify(T.heard || {}); d.drink = 2;
+      // (A dry, mild day: in a wet week every word of small talk is about the creek.)
+      const wx0 = T.wx; T.wx = Object.assign({}, wx0, { wet: 0, k: 'clear', hi: 60 });
       // Listened to already on each of these days, so the talk changes nobody (only the first listen of a day is real).
-      T.heard = T.heard || {}; for (let k = 0; k < 6; k++) T.heard[Math.min(d.id, e2.id) + ':' + Math.max(d.id, e2.id) + ':' + (T.day + k)] = T.day;
+      T.heard = T.heard || {}; for (let k = 0; k < 20; k++) T.heard[Math.min(d.id, e2.id) + ':' + Math.max(d.id, e2.id) + ':' + (T.day + k)] = T.day;
       ST.snapshot = (n) => { const s = snap0(n), w = Object.assign({}, s.where); w[d.id] = { pl: bar.i, act: 'drinking' }; w[e2.id] = { pl: bar.i, act: 'drinking' }; return Object.assign({}, s, { where: w }); };
-      const lines = (soft) => { W.softOn = soft; const out = []; for (let n = 0; n < 40; n++) for (let k = 0; k < 6; k++) ST.talk(d, e2, { day: T.day + k, hour: 20 }, n).lines.forEach((x) => out.push(x.t)); return out; };
+      const lines = (soft) => { W.softOn = soft; const out = []; for (let n = 0; n < 40; n++) for (let k = 0; k < 20; k++) ST.talk(d, e2, { day: T.day + k, hour: 20 }, n).lines.forEach((x) => out.push(x.t)); return out; };
       try {
-        const on = lines(false), off = lines(true);
-        if (!on.some((t) => strongRe.test(t))) bad('a heavy drinker at the bar never says a strong word with Grown-up content on', on.slice(0, 3).join(' / '));
-        const o2 = off.find((t) => strongRe.test(t)); if (o2) bad('a strong word with Grown-up content off', o2);
-      } finally { W.softOn = false; ST.snapshot = snap0; d.drink = dr0; if (had) T.heard = JSON.parse(heard0); else delete T.heard; }
-    } else bad('no bar or no two grown-ups in the test town', '');
+        const on = lines(false), off = lines(true); onAll = onAll.concat(on.slice(0, 3));
+        offHit = offHit || off.find((t) => strongRe.test(t));
+        if (on.some((t) => strongRe.test(t))) { onAll = null; break; }
+      } finally { W.softOn = false; ST.snapshot = snap0; d.drink = dr0; T.wx = wx0; if (had) T.heard = JSON.parse(heard0); else delete T.heard; }
+    }
+    if (!tried) bad('no bar or no two grown-ups in the test town', '');
+    else if (onAll) bad('a heavy drinker at the bar never says a strong word with Grown-up content on', onAll.slice(0, 3).join(' / '));
+    if (offHit) bad('a strong word with Grown-up content off', offHit);
     // Every screen again with Grown-up content off: no strong word anywhere (the soft affair line too).
     { W.softOn = true; S.adult = false; if (W.cache && W.cache.clear) W.cache.clear(); const n0 = H.SEEN.length;
       try { DA.drawList(H); } finally { W.softOn = false; S.adult = true; if (W.cache && W.cache.clear) W.cache.clear(); }

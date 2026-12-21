@@ -134,6 +134,41 @@ jobs:
           git add -f last-build.log
           git commit -m "Build log for run ${GITHUB_RUN_NUMBER}"
           git push -f origin build-log
+  # What moved (S1.2-C, Y89): after the release, seeds 1-10 played 5 years; every number that moved more than a fifth since
+  # the previous release goes into this release's description under "Towns in this build", "(on purpose)" when a commit
+  # since then says "Moved-on-purpose:" naming it. moved.json goes out with the release for the next build to compare
+  # with. A warning only: it runs after the release and never delays the APK.
+  moved:
+    needs: build
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    timeout-minutes: 30
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+      - name: Play ten towns and compare with the last release
+        shell: bash
+        run: |
+          set -o pipefail
+          tag=build-${GITHUB_RUN_NUMBER}
+          node tests/moved.js --out moved.json
+          prev=$(git tag -l 'build-*' --sort=-v:refname | grep -vx "$tag" | head -1)
+          mkdir -p prev
+          if [ -n "$prev" ] && gh release download "$prev" --pattern moved.json --dir prev 2>/dev/null; then
+            purpose=$(git log --format=%B "$prev..HEAD" | grep -i '^Moved-on-purpose:' || true)
+            node tests/moved.js --compare prev/moved.json moved.json --purpose "$purpose" > lines.txt
+          else
+            echo "No earlier numbers to compare with." > lines.txt
+          fi
+          gh release view "$tag" --json body --jq .body > notes.md
+          { echo; echo "### Towns in this build"; echo; sed 's/^/- /' lines.txt; } >> notes.md
+          cat notes.md
+          gh release edit "$tag" --notes-file notes.md
+          gh release upload "$tag" moved.json --clobber
   # The picture test (tests/shots.py) on every push, at two phone sizes, with real taps on the tab bar. It runs beside
   # the build, not before it, and a failure here never stops the APK or the release: it shows as a warning on the run,
   # and the pictures are kept with the run (Artifacts: SmallTown-screens) so they can be looked at on the phone.

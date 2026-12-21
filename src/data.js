@@ -107,6 +107,13 @@
       lottery: [[1984, 0], [1985, 1]], pills: [[1995, 0], [2000, 1], [2020, .6]], meth: [[1996, 0], [1997, 1], [2015, 1], [2016, 0]],
       consol: [[1980, 0], [2010, 1]], hosp: [[1960, 0], [1975, 1]], amb: [[1966, .6], [1975, .8], [1990, 1], [2010, 1.2]], road: [[1966, 1]],
       land: [[1966, 1], [1973, 1.3], [1981, 2.3], [1987, 1.1], [1995, 1.3], [2005, 1.8], [2013, 2.8], [2020, 2.6], [2026, 2.7]],
+      // Year curves for the tuning desk (S1.2-C, ST.TUNE in sim1.js): multipliers on a chance, so the town's divorces rise
+      // from the 1960s to the 1980s and fall after, weddings and births fall, and families move less as the years go by.
+      // Set by tests/tune.js against the real numbers in src/yard.js (tests/life.js); 1 is the chance as written.
+      divx: [[1966, .3], [1970, .45], [1978, 1.2], [1985, 2.6], [1995, 2.4], [2005, 2], [2015, 1.5], [2025, 1.25]],
+      wedx: [[1966, 3.5], [1972, 2.4], [1980, 1.6], [1990, 1.3], [2000, 1.05], [2010, .75], [2020, .55], [2026, .5]],
+      birthx: [[1966, .55], [1972, .7], [1980, 1.05], [1990, .9], [2000, .88], [2010, .95], [2020, .85]],
+      leavex: [[1966, 1.6], [1980, 1.5], [2000, 1.25], [2020, 1.15]],
       'shame.divorce': [[1966, 2], [2020, .6]], 'shame.pregnant': [[1966, 2.5], [2020, .5]], 'shame.gay': [[1966, 3], [2015, .6]], 'shame.drink': [[1966, 1]], 'shame.jail': [[1966, 1]]
     };
     const rows = {};

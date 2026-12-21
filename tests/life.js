@@ -447,7 +447,9 @@ function self() {
 
 // ---------- running ----------
 function runSeeds(seeds, years) { return seeds.map((s) => playTown(s, years)); }
-function runParallel(seeds, years, jobs) {
+let TUNEARG = null; // set by runParallel's caller (tests/tune.js) or --tune: passed on to every town process
+function runParallel(seeds, years, jobs, tune) {
+  if (tune !== undefined) TUNEARG = tune;
   const { spawn } = require('child_process');
   return new Promise((resolve, reject) => {
     const parts = []; for (let i = 0; i < jobs; i++) parts.push([]);
@@ -455,7 +457,7 @@ function runParallel(seeds, years, jobs) {
     const tabs = []; let left = 0, failed = null;
     parts.filter((p) => p.length).forEach((p) => {
       left++;
-      const ch = spawn(process.execPath, [__filename, '--child', p.join(','), '--years', String(years)], { stdio: ['ignore', 'pipe', 'inherit'] });
+      const ch = spawn(process.execPath, [__filename, '--child', p.join(','), '--years', String(years)].concat(TUNEARG ? ['--tune', TUNEARG] : []), { stdio: ['ignore', 'pipe', 'inherit'] });
       let buf = '';
       ch.stdout.on('data', (d) => { buf += d; });
       ch.on('close', (code) => {
@@ -501,11 +503,26 @@ function save(res, tabs, opts) {
   return o;
 }
 
-module.exports = { MEAS, DIRS, rowsFrom, aggregate, judge, judgeRow, words, seamCounts, seamJudge, burstJudge, watch, playTown, finish, newCount, self,
+module.exports = { MEAS, DIRS, rowsFrom, aggregate, judge, judgeRow, words, seamCounts, seamJudge, burstJudge, watch, playTown, finish, newCount, self, runParallel,
   begin: (seed) => { watch(); cur = newCount(seed); }, end: (T) => { const c = cur; cur = null; c.start = c.start == null ? T.day : c.start; return finish(T, c); } };
+
+// --tune key=value (S1.2-C, tests/tune.js): set one tuning value in this process before any town is founded. A key of
+// ST.TUNE takes a number (or a JSON list); a year curve of D.ERA (divx, wedx, birthx, leavex) takes a factor its whole
+// curve is multiplied by ("divx=1.2"), or "divx@1980=1.5" for one anchor row. Never in the app.
+function applyTune(spec) {
+  if (!spec) return;
+  const m = /^([\w.]+)(?:@(\d+))?=(.+)$/.exec(spec); if (!m) throw new Error('--tune wants key=value, not ' + spec);
+  const k = m[1], v = JSON.parse(m[3]);
+  if (ST.TUNE[k]) { ST.TUNE[k].v = v; return; }
+  const rows = D.ERA.filter(([, r]) => typeof r[k] === 'number'); if (!rows.length) throw new Error('--tune: ' + k + ' is neither an ST.TUNE key nor a year curve');
+  rows.forEach(([y, r]) => { if (!m[2] || +m[2] === y) r[k] = m[2] ? v : r[k] * v; });
+  if (ST.WYreset) ST.WYreset();
+}
+module.exports.applyTune = applyTune;
 
 if (MAIN) {
   if (has('--self')) process.exit(self() ? 0 : 1);
+  applyTune(arg('--tune')); TUNEARG = arg('--tune') || null;
   // --same: the counting changes nothing. Seed 7 founded and given 8 years of past and 1 played year, first with no
   // hooks of this file, then counted: the two saves must be the same to the byte (tests/real.js runs it).
   if (has('--same')) {

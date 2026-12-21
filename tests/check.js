@@ -156,6 +156,24 @@ console.log('All checks passed.');
   process.stdout.write((r.stdout || '') + (r.stderr || ''));
   if (r.status !== 0) { console.log('FAIL the real-life check\'s own test (node tests/life.js --self)'); process.exitCode = 1; }
 }
+// S1.2-C (Y15, Y89): the tuning desk. Every ST.TUNE key has a value, a note and the real-life measures it moves (each one
+// a measure the real-life check knows); tune.js --self (a made-up measure: the suggestion follows the value) and moved.js
+// --self (two made-up files: "up a quarter", a 5% move left out, "(on purpose)") in their own nodes.
+{
+  const MEAS = require('./life.js').MEAS, bad = [];
+  Object.keys(ST.TUNE).forEach((k) => {
+    const t = ST.TUNE[k];
+    if (!t || t.v == null || !t.note || !Array.isArray(t.moves) || !t.moves.length) bad.push(k + ' lacks v, note or moves');
+    else t.moves.forEach((m) => { if (!MEAS[m]) bad.push(k + ' moves ' + m + ', which is not a real-life measure'); });
+  });
+  if (Object.keys(ST.TUNE).length < 25) bad.push('only ' + Object.keys(ST.TUNE).length + ' keys');
+  if (bad.length) { console.log('FAIL the tuning desk: ' + bad.join('; ')); process.exitCode = 1; } else console.log('The tuning desk: ' + Object.keys(ST.TUNE).length + ' keys, each with a value, a note and the measures it moves');
+  ['tune.js', 'moved.js'].forEach((f) => {
+    const r = require('child_process').spawnSync(process.execPath, [require('path').join(__dirname, f), '--self'], { encoding: 'utf8' });
+    process.stdout.write((r.stdout || '') + (r.stderr || ''));
+    if (r.status !== 0) { console.log('FAIL node tests/' + f + ' --self'); process.exitCode = 1; }
+  });
+}
 // S1.2-A (Y2): the census only counts. Made twice on the same day it is the same row, and the counting changes nothing in
 // the town; a town reopened from its save (the light one the app writes, and the full one) keeps T.cen to the byte; each
 // old save opens with its counts rebuilt from the dates (part rows), and making the step again changes nothing.

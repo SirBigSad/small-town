@@ -805,6 +805,8 @@
     w.days = D.WORLDDAYS.filter((d) => d[0] === y);
     return (WYM[y] = w);
   };
+  // NEVER CALLED BY THE SIMULATION: tests/tune.js scales a year curve of D.ERA in its own process and forgets the years.
+  ST.WYreset = () => { for (const y in WYM) delete WYM[y]; };
 
   // Did prices (or the pump price) go up by more than 4% on the year before? People only grumble when they did (I38).
   ST.pricesUp = (y) => ST.WY(y).px / ST.WY(y - 1).px > 1.04;

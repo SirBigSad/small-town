@@ -135,6 +135,9 @@
     // only people and ages, since homes, marriages and work were not kept; else { y, none: 1 }. A count still to come
     // this decade is left for the day hook (sim5.js). No dice; it only fills a missing T.cen, so it is safe to run twice.
     6: (T) => {
+      // S1.2-C: an engagement now holds its wedding day (p.eng, s-engaged), so a missed one can be set again. One from
+      // before keeps the day of its wedding still to come, else it is a courtship again (no dice; 1 means not yet looked at).
+      T.P.forEach((p) => { if (p.eng !== 1) return; const t = (T.todo || []).find((x) => x.k === 'wedding' && (x.a === p.id || x.b === p.id)); p.eng = t ? t.d : 0; });
       if (T.cen && T.cen.length) return;
       T.cen = [];
       const whole = T.P.every((p, i) => p && p.id === i), first = T.founded || ST.year(T.day);
@@ -194,7 +197,28 @@
     T.R.forEach((r) => { if (r.pub) out(r.ev); });
     (T.cases || []).forEach((c) => { if (c.fixed || (c.verdict && c.def === c.cu)) out(c.ev); });
   };
-  const tidy0 = X.tidy; X.tidy = (T) => { tidy0(T); tidyOut(T); };
+  // S1.2-C: what the laws S0.6 found the code breaking left in saves made before it was fixed. No dice; each only
+  // fixes what is still wrong, so running it twice changes nothing.
+  const tidy12 = (T) => {
+    const day = T.day;
+    T.P.forEach((p) => {
+      if (p.d && p.preg) { p.preg = null; noted('pregdead', ['preg']); } // b-preg: a woman who died expecting
+      // k-memory-event: memories of what the town has since let go.
+      if (p.mem && p.mem.some((m) => !T.ei[m[0]])) { p.mem = p.mem.filter((m) => T.ei[m[0]]); noted('memgone', ['mem']); }
+      // k-unborn: nobody remembers seeing what happened before they were 3 (their own birth aside).
+      const young = (m) => { const e = T.ei[m[0]]; return e.d < p.b + 1095.75 && !(e.k === 'birth' && e.w[0] === p.id); };
+      if (p.mem && p.mem.some(young)) { p.mem = p.mem.filter((m) => !young(m)); noted('memyoung', ['mem']); }
+      // b-old: someone who moved away long ago and was never heard of again has died away from here by now.
+      if (!p.d && p.aw && (day - p.b) / 365.25 > 106) { p.d = Math.min(day, Math.round(p.b + 106 * 365.25)); p.cz = 'away from here'; if (p.sp >= 0 && T.P[p.sp] && T.P[p.sp].sp === p.id) { const s = T.P[p.sp]; s.sp = -1; s.sep = 0; s.wid = p.id; p.wid0 = s.id; } p.sp = -1; p.sep = 0; if (p.dt >= 0 && T.P[p.dt]) T.P[p.dt].dt = -1; p.dt = -1; noted('oldaway', ['d', 'sp']); }
+    });
+    T.H.forEach((h) => {
+      if (h.gone) { if (h.sav) { ST.mvSet('h', h, 0, 'tidy'); noted('gonecash', ['H[].sav']); } return; } // m-gone-cash
+      const s = h.since; ST.hhSince(h, day); if (h.since !== s) noted('homesince', ['H[].since']); // t-home-since
+    });
+    T.L.forEach((l) => { if (l.biz && !l.biz.pub && l.biz.closed && l.biz.cash) { ST.mvSet('b', l, 0, 'tidy'); noted('closedcash', ['L[].biz.cash']); } }); // m-closed-cash
+    T.L.forEach((l) => { if (l.ruin && l.k === 'home') { delete l.ruin; noted('ruinhome', ['L[].ruin']); } }); // p-ruin: a house built on a ruin
+  };
+  const tidy0 = X.tidy; X.tidy = (T) => { tidy0(T); tidyOut(T); tidy12(T); };
   X.upgrade = (T) => { if (T.v >= 2 && T.G) return; const s = T.s; X.init(T); T.v = 2; T.P.forEach((p) => { if (here(p)) X.seedPerson(p); }); T.s = s; };
   let HKI = null; // each hobby's place in HK, looked up once (speed-up, same towns)
   const hcap = (p, k) => { if (!HKI) { HKI = {}; HK.forEach((x, i) => { HKI[x] = i; }); } const i = HKI[k]; return 55 + Math.round(ST.hash(p.id, i == null ? -1 : i, 5) * 45); };
@@ -375,7 +399,8 @@
     const ks = p.kids.map(P).filter((k) => !k.d), main = P(w.m); if (!main || main.d) return false;
     const pl = !guest && h.pl >= 0 ? T.L[h.pl] : null, owned = !guest && h.own && pl && pl.k === 'home', cut = w.c.map(P).filter((k) => k && !k.d);
     const rest = ks.filter((k) => k !== main && cut.indexOf(k) < 0 && here(k) && HH(k));
-    if (!guest && h.sav > 0) { const mh = here(main) ? HH(main) : null; if (mh) ST.mv('in', null, 'h', mh, Math.round(h.sav * (rest.length ? 0.6 : 1)), 'estate'); rest.forEach((k) => { ST.mv('in', null, 'h', HH(k), Math.round(h.sav * 0.4 / rest.length), 'estate'); }); } // h's own savings leave with it below (S1.2 back-edit: move them from h)
+    // Paid from the household's own savings (S1.2-C); what is left (a share for the main heir away, the rounding) leaves with it.
+    if (!guest && h.sav > 0) { const mh = here(main) ? HH(main) : null, sav = h.sav, a = Math.round(sav * (rest.length ? 0.6 : 1)), b = rest.length ? Math.round(sav * 0.4 / rest.length) : 0; if (mh) ST.mv('h', h, 'h', mh, a, 'estate'); rest.forEach((k) => { ST.mv('h', h, 'h', HH(k), b, 'estate'); }); }
     const things = guest ? (h.hl || []).filter((t) => t.of === p.id) : (h.hl || []).slice(); let moved = false, sold = false;
     if (guest && !things.length) return false; // nothing here was theirs to leave
     if (guest) h.hl = h.hl.filter((t) => things.indexOf(t) < 0); else ST.dissolve(h, 'estate');
@@ -800,7 +825,7 @@
         if (coach && par.length && ch(0.12)) { const q = pick(par); ev('argue', [q.id, coach.id], { m: 1, p: gplace(g), h: 11, x: { t: 'playing time' } }); ST.bump(q, coach, -9, -4); }
         if (C.m === 6 && C.d > 24) ev('llseason', coach ? [coach.id] : [], { m: 1, x: { w: s.w, l: s.l } });
       }
-      if (g.k === 'choir' && C.m === 11 && C.d > 17 && C.d < 25) ev('cantata', [g.lead], { m: 1, p: gplace(g), h: 18, x: { n: ms.length } });
+      if (g.k === 'choir' && C.m === 11 && C.d > 17 && C.d < 25) ev('cantata', g.lead >= 0 && P(g.lead) && !P(g.lead).d ? [g.lead] : [], { m: 1, p: gplace(g), h: 18, x: { n: ms.length } });
     });
   }
   // Does the fire department get there in time?
@@ -808,7 +833,7 @@
     const g = X.group('vfd'); if (!g || g.m.length < 6) return false;
     const ms = g.m.map(P).filter(here); if (!ch(0.25 + ms.length * 0.035 + Math.min(0.06, (g.pan || 0) * 0.006))) return false;
     const hero = pick(ms); hero.rep = clamp(hero.rep + 8, -100, 100);
-    ev('saved', [hero.id, g.lead], { m: 2, c: [e], p: l.i, x: { n: ms.length }, f: 2 });
+    ev('saved', g.lead !== hero.id && g.lead >= 0 && P(g.lead) && !P(g.lead).d ? [hero.id, g.lead] : [hero.id], { m: 2, c: [e], p: l.i, x: { n: ms.length }, f: 2 });
     (l.k === 'home' ? l.hh.map((i) => ST.T.H[i]) : []).forEach((h) => { ST.mv('h', h, 'out', null, 1500, 'disaster'); h.m.map(P).forEach((p) => { ms.forEach((m) => { if (m !== p) ST.bump1(p, m, 6, 6); }); }); });
     if (l.biz && l.biz.cash != null) ST.mv('b', l, 'out', null, 3000, 'disaster');
     return true;
@@ -876,8 +901,11 @@
   function priceWar() {
     const T = ST.T, C = ST.C, W = T.war;
     if (W) {
-      const a = T.L[W.a], b = T.L[W.b], aOut = !a.biz || a.biz.closed || a.k !== W.k, bOut = !b.biz || b.biz.closed || b.k !== W.k;
+      const a = T.L[W.a], b = T.L[W.b]; let aOut = !a.biz || a.biz.closed || a.k !== W.k, bOut = !b.biz || b.biz.closed || b.k !== W.k;
       if (aOut || bOut || C.day - W.d > 365 * 6) {
+        // Six years and neither gave in: the one with less in the till sells out (S1.2-C, the law p-one-kind: Main St
+        // never keeps two of a kind once the war is over).
+        if (!aOut && !bOut) { const weak = a.biz.cash < b.biz.cash ? a : b; ST.closeBiz(weak, [W.ev], 'sold'); if (weak === a) aOut = true; else bOut = true; }
         const loser = aOut ? a : bOut ? b : null, win = loser === a ? b : loser === b ? a : null, wo = win && !(win.biz.closed) ? shopOwner(win) : null;
         T.war = null; T.warY = C.y;
         if (aOut && bOut) return;
@@ -1139,7 +1167,8 @@
     const creek = T.flags.levee ? T.L.filter((l) => l.k === 'lot' && l.z === 'creek' && !(l.ruin && l.ruin.h)) : [];
     const pool = fresh.length ? fresh : lots.length ? lots : creek; if (!pool.length) return;
     const l = pool[ri(pool.length)], r = (T.roads || []).find((x) => x.n === l.st);
-    l.k = 'home'; ST.placesChanged(); l.b = C.day; l.hh = []; l.was = []; l.ab = 0; l.own = -1; l.v = C.day; l.cd = 92 + ri(8);
+    // A burned-out shell on the lot is cleared first (S1.2-C, the law p-ruin: a new house went up on a ruin, which stayed one).
+    delete l.ruin; l.k = 'home'; ST.placesChanged(); l.b = C.day; l.hh = []; l.was = []; l.ab = 0; l.own = -1; l.v = C.day; l.cd = 92 + ri(8);
     ev('newhouse', [], { m: 2, p: l.i, c: [r && r.ev != null ? r.ev : l.z === 'creek' ? T.flags.levee : lastFill()], x: { st: l.st } });
   }
   function streets() {

@@ -132,7 +132,7 @@ const LAWTEST = {
   // ---- Population ----
   'n-range': (ST) => { const b = ST.LAWS.bounds; ST.LAWS.bounds = () => [1000, 2000]; return () => { ST.LAWS.bounds = b; }; },
   'n-floors': (ST, T) => { T.bud.hist = T.bud.hist.concat([-1, -1, -1, -1, -1, -1, -1, -1, -1, -1]); },
-  'census-n': (ST, T) => { const r = T.cen[T.cen.length - 1]; r.n += 40; r.age[5] += 40; },
+  'census-n': (ST, T) => { const r = T.cen[T.cen.length - 1]; r.n += 400; r.age[5] += 400; },
   'n-households': (ST, T) => { const l = emptyHome(T); T.H.push({ i: T.H.length, m: [], pl: l.i, sav: 0, own: 0, pets: [], ten: 0, since: T.day, gone: 0, why: {}, truck: null, hl: [], pg: [] }); l.hh.push(T.H.length - 1); },
   'n-groups': (ST, T) => { const p = first(live(T), (x) => ageOf(T, x) > 30, 'grown-up'), g = first(T.G, (x) => !x.gone && x.m.indexOf(p.id) < 0, 'circle'); p.g = (p.g || []).concat([g.i]); }
 };

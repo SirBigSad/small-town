@@ -20,7 +20,7 @@
   const clamp = ST.clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
   // ---- the tuning desk (S1.2-C, Y15). Every chance the town is tuned by against real small-town numbers (src/yard.js,
   // tests/life.js) lives here as { v, note, moves }: v the value the code reads (ST.TUNE.<key>.v in place of the literal
-  // it replaced), note what it is, moves the real-life measures (ST.D.REALM) it moves. Only tests/tune.js changes a value,
+  // it replaced), note what it is, moves the real-life measures it moves (the names tests/life.js judges). Only tests/tune.js changes a value,
   // in its own process; no sim file writes here (tests/real.js greps). A value is a threshold only: moving it never
   // changes which dice are rolled or in what order. Year curves (divx, wedx, birthx, leavex) are D.ERA columns, read
   // through ST.WY(year), and multiply into the chance in the same way.
@@ -29,6 +29,7 @@
     wedyr: { v: 0.01, note: 'engagement chance added per year of courting', moves: ['wed', 'afm-m', 'afm-f'] },
     split: { v: 0.03, note: 'a teenage pair breaks up (a week)', moves: ['wed', 'afm-m', 'afm-f'] },
     div: { v: 0.03, note: 'a cold marriage comes apart (a week)', moves: ['div', 'ms-divorced', 'single', 'alone'] },
+    divcool: { v: 0.008, note: 'a marriage gone cool, not yet bitter, comes apart (a week, times divx)', moves: ['div', 'ms-divorced', 'single', 'alone'] },
     divsep: { v: 0.012, note: 'a separation becomes a divorce (a week, after six months)', moves: ['div', 'ms-divorced'] },
     affstay: { v: 0.5, note: 'how much faith and kindness keep a marriage together after an affair comes out', moves: ['div', 'ms-divorced'] },
     affair: { v: 0.0035, note: 'a cold marriage strays (a week)', moves: ['div'] },
@@ -47,8 +48,9 @@
     fired: { v: 0.012, note: 'a boss who hates you, or the drink, gets you fired (a week)', moves: ['wwork', 'out'] },
     retire: { v: 0.004, note: 'retiring, per year over 60 (a week)', moves: ['wwork'] },
     leave: { v: 0.012, note: 'a family long out of work leaves to find work (a week, grows with the months)', moves: ['out', 'in', 'pph'] },
-    away: { v: 0.012, note: 'a family moves away for a job, family or a fresh start (a year, times leavex)', moves: ['out', 'in', 'pph', 'alone'] },
-    goleave: { v: 0.02, note: 'someone set on getting out of town goes (a month, times leavex)', moves: ['out', 'pph', 'alone'] },
+    away: { v: 0.08, note: 'a family moves away for a job, family or a fresh start (a year, times leavex)', moves: ['out', 'in', 'pph', 'alone'] },
+    goleave: { v: 0.2, note: 'someone young set on getting out of town goes (a year, times leavex)', moves: ['out', 'pph', 'alone'] },
+    arrivevac: { v: 0.17, note: 'a newcomer family takes one of the empty houses (a month, times the economy and leavex)', moves: ['in', 'pph'] },
     arrive: { v: 0.015, note: 'a newcomer family takes an empty house on a quiet day', moves: ['in', 'pph'] },
     conceive: { v: 1, note: 'a married couple has a baby (times the week\'s chance and birthx)', moves: ['birth', 'tfr', 'pph'] },
     junior: { v: [0.12, 0.07, 0.04], note: 'a boy is named for his living father: before 1975, before 2000, after', moves: ['birth'] },
@@ -98,6 +100,8 @@
   // What a person carries with them. feel runs from -3 (worst) to 3 (best). The strongest memories are kept longest.
   ST.mem = (p, ei, feel) => {
     if (!p.mem) p.mem = [];
+    // Nobody remembers seeing what happened before they were 3 (S1.2-C, the law k-unborn); being told stays (rumours).
+    { const e = ST.T.ei[ei]; if (e && e.d < p.b + 1095.75 && !(e.k === 'birth' && e.w[0] === p.id)) return; }
     for (let i = 0; i < p.mem.length; i++) if (p.mem[i][0] === ei) return;
     p.mem.push([ei, feel]);
     if (p.mem.length > 26) {
@@ -106,6 +110,15 @@
       p.mem.splice(worst, 1);
     }
   };
+  // Someone long gone keeps only their n biggest memories (S1.2-C), by the same measure as above. No dice.
+  ST.trimMem = (p, n) => {
+    const m = p.mem; if (!m || m.length <= n) return;
+    const v = (x) => { const e = ST.T.ei[x[0]]; return Math.abs(x[1]) * 2 + (e ? e.m : 0); };
+    const keep = m.map((x, i) => [v(x), i]).sort((a, b) => b[0] - a[0] || a[1] - b[1]).slice(0, n).map((x) => x[1]).sort((a, b) => a - b);
+    p.mem = keep.map((i) => m[i]);
+  };
+  // Memories of what the town has let go go with it (S1.2-C, the law k-memory-event). Called after events are pruned. No dice.
+  ST.memPrune = (T) => { const ei = T.ei; for (let i = 0; i < T.P.length; i++) { const m = T.P[i].mem; if (!m || !m.length) continue; let bad = false; for (let j = 0; j < m.length; j++) if (!ei[m[j][0]]) { bad = true; break; } if (bad) T.P[i].mem = m.filter((x) => ei[x[0]]); } };
   ST.remembers = (p, kind) => { if (!p.mem) return -1; for (let i = p.mem.length - 1; i >= 0; i--) { const e = ST.T.ei[p.mem[i][0]]; if (e && e.k === kind) return e.i; } return -1; };
 
   // ---- how two people feel about each other: [affection, trust, since, last, feud event]
@@ -174,7 +187,10 @@
       if (mo && fa) v = (mo.t[i] + fa.t[i]) / 2 * 0.55 + v * 0.45; else if (mo || fa) v = (mo || fa).t[i] * 0.4 + v * 0.6;
       t.push(Math.round(clamp(v, 2, 98)));
     }
-    const p = { id: id, fn: o.fn || ST.firstName(o.sex, o.b, o.ln), ln: o.ln, bn: o.ln, sex: o.sex, b: o.b, d: 0, aw: 0, pa: o.pa || [-1, -1], sp: -1, ex: [], kids: [],
+    // Never the name of a living brother or sister (S1.2-C, the law f-sib-names: a baby born away was named like one).
+    let fn = o.fn;
+    if (!fn) { const sib = []; [mo, fa].forEach((x) => { if (x) x.kids.forEach((k) => { const c = T.P[k]; if (c && !c.d) sib.push(c.fn); }); }); fn = ST.firstName(o.sex, o.b, o.ln); for (let n = 0; n < 12 && sib.indexOf(fn) >= 0; n++) fn = ST.firstName(o.sex, o.b, o.ln); }
+    const p = { id: id, fn: fn, ln: o.ln, bn: o.ln, sex: o.sex, b: o.b, d: 0, aw: 0, pa: o.pa || [-1, -1], sp: -1, ex: [], kids: [],
       hh: -1, t: t, v: (mo || fa) && ch(0.4) ? (ch(0.5) && mo ? mo : (fa || mo)).v : ri(8), n: [70, 60, 60, 60, 85], job: null, st: 'child', edu: 0, drink: 0, rep: 10,
       r: {}, mem: [], why: {}, goal: null, fear: 'none', dt: -1, or: ch(0.94) ? 'o' : ch(0.6) ? 's' : 'b', nat: o.nat ? 1 : 0, arr: o.arr || o.b,
       dts: 0, cr: -1, eng: 0, ms: 0, afr: -1, afs: 0, sec: -1, cf: null, grief: 0, ill: null, jl: 0, com: null, last: null, sh: null, kn: null, wid: null, wid0: null, jail: 0, bur: 0, dh: 0, cz: '', dEv: 0, awEv: 0, awWhy: '', bEv: 0, mv: 0, dry: 0, drv: 0, back: 0,
@@ -205,19 +221,31 @@
     if (place) ST.settle(h, place);
     return h;
   };
+  // Households someone moved out of today (S1.2-C, the law f-child-alone): at the end of the day, children left with no
+  // grown-up at home go to family (ST.aloneEnd, sim2.js). Never saved; emptied at the start and end of every day.
+  ST.HQ = [];
   ST.joinHH = (p, h) => {
     const T = ST.T, old = p.hh >= 0 ? T.H[p.hh] : null;
     if (old === h) return;
     // The last one out brings what the household had: its savings and its family things.
-    if (old) { old.m = old.m.filter((x) => x !== p.id); if (!old.m.length) { if (old.sav > 0) ST.mv('h', old, 'h', h, old.sav, 'joined'); if (old.hl && old.hl.length) { h.hl = (h.hl || []).concat(old.hl); old.hl = []; } ST.dissolve(old, 'joined'); } }
+    if (old) { old.m = old.m.filter((x) => x !== p.id); ST.hhSince(old); if (old.m.length) ST.HQ.push([old.i, p.id]); if (!old.m.length) { if (old.sav > 0) ST.mv('h', old, 'h', h, old.sav, 'joined'); if (old.hl && old.hl.length) { h.hl = (h.hl || []).concat(old.hl); old.hl = []; } ST.dissolve(old, 'joined'); } }
     p.hh = h.i; h.m.push(p.id);
   };
   // why: what the ledger (S0.7-A) writes for the money the household still holds as it ends ('movedaway', 'estate', ...).
+  // What a household still holds as it ends goes with it (S1.2-C, the law m-gone-cash): out of town with whoever left, or,
+  // for an estate, what the heirs were not paid (they are paid from the household first). A debt goes with it too.
   ST.dissolve = (h, why) => {
-    const T = ST.T; ST.mvEnd('h', h, why || 'gone'); h.gone = ST.C.day;
+    const T = ST.T; if (h.sav) ST.mv('h', h, 'out', null, h.sav, why || 'gone'); ST.mvEnd('h', h, why || 'gone'); h.gone = ST.C.day;
     const pl = h.pl >= 0 ? T.L[h.pl] : null;
     if (pl) { pl.hh = pl.hh.filter((x) => x !== h.i); if (!pl.hh.length && pl.k === 'home') { pl.v = ST.C.day; pl.own = -1; delete pl.sold; if (h.own) pl.sale = ST.C.day; } }
     h.pl = -1;
+  };
+  // A household dates from its oldest member still in it (S1.2-C, the law t-home-since): once the last of the ones it began
+  // with is gone, it dates from when whoever has been with it longest came (born here, or arrived). No dice.
+  ST.hhSince = (h, day) => {
+    if (!h || h.since == null || !h.m.length) return;
+    let b = Infinity, a = Infinity; for (let i = 0; i < h.m.length; i++) { const p = ST.T.P[h.m[i]]; if (p.b < b) b = p.b; const t = p.arr != null && p.arr > p.b ? p.arr : p.b; if (t < a) a = t; }
+    if (h.since < b) h.since = Math.min(a, day != null ? day : ST.C ? ST.C.day : ST.T.day);
   };
   ST.settle = (h, pl) => {
     const T = ST.T, old = h.pl >= 0 ? T.L[h.pl] : null;
@@ -305,7 +333,7 @@
   // ---- founding the town
   // The simulation's version. Raise it whenever a change makes the same seed give a different town:
   // Rewind can then rebuild a town from its seed only if it was founded with the same version.
-  ST.SIM = 5;
+  ST.SIM = 6;
   // The simulation files after sim4.js. Each one marks itself loaded on its last line; a town is never founded or opened
   // without all of them, because a missing file would quietly give a different town. Each stage adds its own file here.
   ST.SIMFILES = ['sim5'];
@@ -335,9 +363,11 @@
         man.r[wife.id] = [55 + ri(30), 60, T.day, T.day, 0]; wife.r[man.id] = [55 + ri(30), 60, T.day, T.day, 0]; ST.rkDirty(man); ST.rkDirty(wife);
         mem.push(wife);
         const wa = (T.day - wife.b) / 365.25, nk = wa < 23 ? ri(2) : ri(4);
+        // Each child at least ten months from the next (S1.2-C, the law b-twins: no two born a few months apart).
+        const kas = [];
         for (let k = 0; k < nk; k++) {
-          const ka = ri(Math.max(1, Math.min(14, Math.floor(wa - 19))));
-          const kid = ST.mkPerson({ sex: ch(0.5) ? 'm' : 'f', ln: ln, b: T.day - Math.round((ka + rnd()) * 365.25), pa: [wife.id, man.id] }); kid.arr = T.day;
+          const ka = ri(Math.max(1, Math.min(14, Math.floor(wa - 19)))) + rnd(); if (kas.some((x) => Math.abs(x - ka) < 0.85)) continue; kas.push(ka);
+          const kid = ST.mkPerson({ sex: ch(0.5) ? 'm' : 'f', ln: ln, b: T.day - Math.round(ka * 365.25), pa: [wife.id, man.id] }); kid.arr = T.day;
           wife.kids.push(kid.id); man.kids.push(kid.id); mem.push(kid);
         }
       }

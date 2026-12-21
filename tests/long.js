@@ -286,7 +286,8 @@ function selfTest() {
   if (!yearTables({ OLD: [[1990, { a: 1 }], [2000, { a: 2 }]] }).length) no('a year table without after passed');
   if (!yearTables({ OLD: Object.assign([[1990, { a: 1, b: 2 }], [2000, { a: 2 }]], { after: { a: 'hold' } }) }).length) no('a year table with a column missing from after passed');
   const tb = yearTables(ST.D); if (tb.length) no(tb.join('; '));
-  const wy = []; for (let y = 1900; y <= 2300; y++) wy.push(ST.WY(y));
+  // (The year curves S1.2-C added, divx, wedx, birthx and leavex, are left out: the hash is of the columns before them.)
+  const wy = []; for (let y = 1900; y <= 2300; y++) { const o = Object.assign({}, ST.WY(y)); ['divx', 'wedx', 'birthx', 'leavex'].forEach((k) => delete o[k]); wy.push(o); }
   if (require('crypto').createHash('sha256').update(JSON.stringify(wy)).digest('hex').slice(0, 16) !== '4d9727526584afd4') no('ST.WY gives different answers for 1900-2300 than before after was written');
   // The old saves: their lists may be missing, never unruled.
   ['old-save-build4.json.gz', 'old-save-build14.json.gz', 'old-save-prev.json.gz'].forEach((f) => {

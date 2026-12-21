@@ -42,7 +42,7 @@
 
   // ---- what happened, in a sentence. F.p(id) writes a person's name (plain, or as a link on screen).
   const PLAIN = { p: (id, label) => { const p = P(id); return label || (p ? ST.full(p) : 'someone'); }, f: (id) => { const p = P(id); return p ? p.fn : 'someone'; } };
-  const whyLeft = { 'to find work': 'to find work', 'the city': 'for the city', 'nowhere to live': 'because there was nowhere to live', 'after the divorce': 'after the divorce', 'after losing the house': 'after losing the house', orphaned: 'to live with relatives', 'gone after jail': 'after jail' };
+  const whyLeft = { 'to find work': 'to find work', 'the city': 'for the city', 'nowhere to live': 'because there was nowhere to live', 'after the divorce': 'after the divorce', 'after losing the house': 'after losing the house', orphaned: 'to live with relatives', 'gone after jail': 'after jail', 'to be near family': 'to be near family', 'a fresh start': 'for a fresh start', 'a job elsewhere': 'to be nearer work' };
   ST.whyLeft = whyLeft;
   // ---- names as they were on the day. A wife may take her husband's name at a wedding and go back to her own after a
   // divorce; those events keep the name she had before (x.ln0), so old news names people as the town knew them then.

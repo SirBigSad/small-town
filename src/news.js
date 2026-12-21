@@ -14,6 +14,9 @@
       'Every ten years the town takes a census: who lives here, in what kind of home, married or not.',
       { t: 'Past years shows each census in its decade, with an age chart.', try: 'Open News, Past years, and tap a census card. Each decade should have one (the first decade says "When the story starts"), with a small chart of ages. Tap "The whole count": every number of that year, nothing blank or broken.' },
       'Before each build, 40 test towns are now held up to real small-town numbers from the 1960s on: births, deaths, weddings, divorces, homes, work and moves. The check also watches for the town changing character on the day you arrive.',
+      'The town is now tuned against real small-town numbers from the 1960s on: births, deaths, weddings, divorces and moves, so the years feel the way they really went. More people now move away for family, a fresh start or a job elsewhere, and more come to fill empty houses.',
+      'Fixes found by the nightly checks: children never left alone in a house, mothers of a sensible age, one hardware store in town after a price war, brothers and sisters with different names, money that went nowhere when a home or a shop ended, and stories about people after they died.',
+      'Each release on GitHub now says which of the test towns\' numbers moved since the last build.',
       'Not yet tried on a phone.'
     ]
   };

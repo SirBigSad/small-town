@@ -228,10 +228,11 @@
       b.red = got < 0 ? b.red + 1 : Math.max(0, b.red - 1);
       b.q = clamp(b.q + (owner ? (owner.t[TR.wit] - 50) / 120 : -0.3) + rnd() - 0.5, 10, 98);
       if (b.loan > 0 && b.cash > 6000) { const pay = Math.min(b.loan, 500); ST.mv('b', pl, 'out', null, pay, 'loanpay'); b.loan -= pay; }
-      if (b.cash > 24000) { const take = Math.round((b.cash - 24000) * 0.5) + 600; ST.mv('b', pl, 'out', null, take, 'draw'); if (owner && HH(owner)) ST.mv('in', null, 'h', HH(owner), Math.round(take * 0.6), 'draw'); }
+      // The owner's draw (S1.2-C): 60% goes home, the rest is what the owner spends away from town (or all of it, with nobody home).
+      if (b.cash > 24000) { const take = Math.round((b.cash - 24000) * 0.5) + 600, home = owner && HH(owner) ? Math.round(take * 0.6) : 0; if (home) ST.mv('b', pl, 'h', HH(owner), home, 'draw'); ST.mv('b', pl, 'out', null, take - home, 'drawaway'); }
       if (b.cash < 0 && b.red >= 3 && b.staff.length && ch(0.5)) {
         const s = b.staff.map(P).sort((x, y) => y.job.since - x.job.since)[0];
-        ST.lose(s, 'laidoff', hardCause(pl)); b.cap = Math.max(1, Math.min(b.cap - 1, b.staff.length));
+        if (s.job.role !== 'owner') ST.lose(s, 'laidoff', hardCause(pl)); b.cap = Math.max(1, Math.min(b.cap - 1, b.staff.length));
       }
       // Two years of losing money with less than three months of its costs in the till: nobody carries it any longer.
       // It closes, and the closing says it was the red years (x.ry). Not a farm: its months run with the seasons, so
@@ -252,6 +253,7 @@
       if (C.day - T.ei[T.flags.millClosed].d > 700 && T.econ.x > 0.9 && ch(0.05)) {
         const rich = adultsHere().filter((p) => HH(p) && HH(p).sav > 30000 && p.t[TR.amb] > 55 && !(p.job && p.job.role === 'owner'))[0];
         const e = ev('millreopen', rich ? [rich.id] : [], { m: 5, c: [T.flags.millClosed], p: pl.i, f: 3 });
+        ST.mv('in', null, 'b', pl, 60000, 'millopen'); // whoever reopens it starts it with what it had on its first day
         b.closed = 0; ST.placesChanged(); b.ord = 85; b.cap = 10; b.low = 0; b.mkt = 1; b.open2 = C.day; b.sw = 0; b.notice = 0; millHush(b); b.rum = -1; T.flags.millClosed = 0; T.flags.millShaky = 0;
         if (rich) { ST.mv('h', HH(rich), 'out', null, 25000, 'millbought'); ST.unhire(rich); rich.job = { pl: pl.i, role: 'owner', since: C.day }; rich.st = 'work'; pl.own = rich.id; T.flags.millCorp = 0; } else { pl.own = -1; T.flags.millCorp = e; }
         const back = callBack(pl, e); if (back) (T.ei[e].x = T.ei[e].x || {}).back = back;
@@ -331,6 +333,8 @@
     b.laid = b.staff.slice(); // kept so the mill knows whom to call first if it ever reopens
     b.staff.slice().map(P).forEach((p) => ST.lose(p, 'closed', [e]));
     if (owner) { ST.unhire(owner); owner.st = 'jobless'; owner.jl = C.day; owner.why.jobless = e; owner.rep = clamp(owner.rep - 20, -100, 100); }
+    // The mill's money goes with whoever owned it: home to a local owner, else back to the company (S1.2-C, m-closed-cash).
+    { const c = b.cash, oh = owner ? HH(owner) : null; if (c > 0 && oh) ST.mv('b', pl, 'h', oh, c, 'closed'); else if (c) ST.mv('b', pl, 'out', null, c, 'closed'); }
     b.closed = C.day; ST.placesChanged(); b.sw = 0; b.cev = e; pl.own = -1; T.flags.millClosed = e; T.live.map(P).forEach((p) => ST.mem(p, e, -3));
   }
   // Each year the mill stays shut, the paper counts what it has cost.
@@ -374,17 +378,20 @@
     });
   }
   const BUY = 12000, BUILD = 15000;
+  // Each household's month comes round on its own day, the 1st to the 28th by its number (S1.2-C: all of them on the
+  // 15th put a month's bills, hard times and house buying into the first week of play, which the seam check read as a burst).
   function households() {
     const T = ST.T, C = ST.C;
-    T.H.forEach((h) => {
-      if (h.gone || !h.m.length) return;
+    for (let i = C.d - 1, n = T.H.length; C.d <= 28 && i < n; i += 28) ((h) => {
+      if (h.gone || !h.m.length || 1 + h.i % 28 !== C.d) return;
       const mem = h.m.map(P), mo = ST.X.hhMoney(h, C.day), drinkers = mo.drinkers; // money in and out: sim4.js
       if (h.mort > 0) h.mort--;
       // The bills first. Most of what is left gets spent too, at the shops, on the kids, on a night out; careful families
       // put more by, and money in the bank gets spent a little at a time. Then, now and then, a bill nobody planned for.
       const bill = ch(0.03) ? 600 + ri(30) * 100 : 0;
       ST.mvSet('h', h, Math.round(h.sav + mo.inc - mo.out - mo.spend - bill), 'round', mo.inc, 'income', -mo.out, 'costs', -mo.spend, 'spending', -bill, 'bill');
-      if (h.sav > 60000) ST.mvSet('h', h, 60000 + Math.round((h.sav - 60000) * 0.5), 'cap');
+      // Savings past $60,000 (1990 dollars): half of what is over goes to the bank in Milford and to taxes (S1.2-C, a real flow).
+      if (h.sav > 60000) ST.mv('h', h, 'out', null, h.sav - (60000 + Math.round((h.sav - 60000) * 0.5)), 'banked');
       h.ten = clamp(h.ten + (h.sav < 0 ? 3 : -1.5) + drinkers * 2 + (mem.length > 6 ? 1 : 0), 0, 100);
       const ad = mem.filter((p) => age(p) >= 18);
       if (h.sav < -2500 && h.why.broke == null && ad.length) { h.why.broke = ev('broke', ad.map((p) => p.id), { m: 2, c: ad.map((p) => why(p, 'jobless')).concat(ad.map((p) => why(p, 'drinking'))), f: -2 }); ST.rumor('debt', ad.map((p) => p.id), h.why.broke, ad.map((p) => p.id)); }
@@ -418,14 +425,21 @@
         if (home) { const was = home.was.length ? home.was[home.was.length - 1] : ''; ST.settle(h, home); h.own = 1; home.own = h.i; ST.mv('h', h, 'out', null, BUY - 3000, 'downpay'); h.mort = 180; ST.welcome(h, ev('boughthome', ad.map((p) => p.id), { m: 2, p: home.i, x: { was: was }, f: 2 })); }
         else if (lot && h.sav > BUILD - (lot.z === 'creek' ? 3000 : 0)) { ST.buildHome(h, lot); ST.mv('h', h, 'out', null, BUILD - (lot.z === 'creek' ? 6000 : 3000), 'build'); h.mort = 200; ST.welcome(h, ev('builthome', ad.map((p) => p.id), { m: 2, p: lot.i, f: 3 })); }
       }
-      // pets
+    })(T.H[i]);
+  }
+  // Pets, on the household's own day of the month too.
+  function pets() {
+    const T = ST.T, C = ST.C;
+    for (let i = C.d - 1, n = T.H.length; C.d <= 28 && i < n; i += 28) ((h) => {
+      if (h.gone || !h.m.length || 1 + h.i % 28 !== C.d) return;
+      const mem = h.m.map(P), ad = ST.adults(h);
       if (!h.pets.length && ch(0.012)) ST.X.newPet(h, ad.length ? ad[0] : mem[0]);
       else if (h.pets.length) {
         const pet = h.pets[0];
         if (C.day - pet.b > 4200 && ch(0.03)) ST.X.petDied(h, pet, ad.length ? ad[0] : mem[0]);
         else if (ch(0.004)) { const finder = P(T.live[ri(T.live.length)]); if (finder.hh !== h.i && age(finder) > 8) { ev('pet', [mem[0].id, finder.id], { m: 1, x: { k: 'found', n: pet.n, a: pet.k } }); mem.forEach((p) => ST.bump(p, finder, 8, 8)); } }
       }
-    });
+    })(T.H[i]);
   }
 
   function tightCause(h, mem, ad) {
@@ -731,7 +745,7 @@
     const idle = adultsHere().filter((p) => p.st === 'jobless').length;
     const needs = Object.keys(T.need || {});
     if (needs.length && vac > 0 && ch(0.3)) { const k = needs[ri(needs.length)]; ST.arrive(T.need[k], T.L[+k]); }
-    else if (vac > 0 && ((open - idle >= 2 && ch(0.3 * T.econ.x)) || (T.live.length < 150 && ch(0.3)) || (vac > 3 && ch(0.1 * T.econ.x)) || ch(ST.TUNE.arrive.v))) ST.arrive();
+    else if (vac > 0 && ((open - idle >= 2 && ch(0.3 * T.econ.x)) || (T.live.length < 150 && ch(0.3)) || (vac > 1 && ch(ST.TUNE.arrivevac.v * T.econ.x * ST.WY(C.y).leavex)) || ch(ST.TUNE.arrive.v))) ST.arrive();
     if (ch(1 / 75)) fire();
     if (ch(0.004)) { const a = adultsHere().filter(ST.drives); if (a.length) ST.crash(pick(a), false); }
     T.R.forEach((r) => { if (!r.dead && C.day - r.born > 520) r.dead = 1; });
@@ -739,7 +753,7 @@
     // forget the small stuff
     const cut = C.day - 21; let n = 0;
     for (let i = 0; i < T.E.length; i++) { const e = T.E[i]; if (e.m === 1 && e.d < cut && !e.keep) { delete T.ei[e.i]; n++; } }
-    if (n) T.E = T.E.filter((e) => T.ei[e.i]);
+    if (n) { T.E = T.E.filter((e) => T.ei[e.i]); ST.memPrune(T); }
   }
   function yearly() {
     const T = ST.T, C = ST.C, y = C.y - 1;
@@ -749,6 +763,7 @@
     if (C.m === 0 && ch(0.07)) ST.todo(C.day + 190, 'drought');
     // People who left: a few come home, the old ones pass (sim2).
     T.P.forEach(ST.awayYear);
+    ST.moveAway(); // families moving away, and the young who swore they would (S1.2-C)
     // Empty houses go to seed.
     T.L.forEach((l) => {
       if (l.ruin && !l.ruin.h && C.day - l.ruin.d > 730) delete l.ruin; // the burned shell is cleared away after two years
@@ -909,7 +924,7 @@
       else if (p.job && p.job.role === 'owner' && T.L[p.job.pl].biz.red >= 3 && r < 0.6) mk([p.id], '{0} stayed late going over the books.', 'money', { p: p.job.pl, h: 21 });
       else if (p.dt >= 0 && here(P(p.dt)) && r < 0.6) mk([p.id, p.dt], pick(['{0} and {1} were seen together at the diner.', '{0} and {1} walked the creek road at sundown.', '{0} and {1} went to the county fairgrounds and came back late.']), 'love', { h: 18 + ri(3) });
       else if (a > 74 && h.m.length === 1 && r < 0.4) { if (r < 0.2) mk([p.id], '{0} waited by the phone all afternoon. Nobody called.', 'loss', { s: 1, h: 17 }); else mk([p.id], '{0} told the one about the old days again at the diner. Everybody let ' + (p.sex === 'm' ? 'him' : 'her') + '.', 'town', { p: pl('diner'), h: 8 }); }
-      else if (p.t[TR.nosy] > 62 && p.kn && p.kn.length && r < 0.5) { const ru = T.R[p.kn[ri(p.kn.length)]]; if (ru && !ru.dead && ru.k === 'mill') { const mb = T.L[T.millId].biz; if (ru.kn[p.id] != null && (mb.sw || mb.notice) && !mb.closed) mk([p.id], '{0} told everybody at ' + pick(['the salon', 'the diner', 'the church steps', 'the grocery']) + ' the mill is closing.', 'gossip', { h: 9 + ri(8) }); } else if (ru && !ru.dead && ru.ab.indexOf(p.id) < 0 && ru.k !== 'health' && ru.kn[p.id] != null) mk([p.id, ru.v[ru.kn[p.id]].w[0]], '{0} had plenty to say about {1} at ' + pick(['the salon', 'the diner', 'the church steps', 'the grocery']) + '.', 'gossip', { h: 9 + ri(8) }); }
+      else if (p.t[TR.nosy] > 62 && p.kn && p.kn.length && r < 0.5) { const ru = T.R[p.kn[ri(p.kn.length)]]; if (ru && !ru.dead && ru.k === 'mill') { const mb = T.L[T.millId].biz; if (ru.kn[p.id] != null && (mb.sw || mb.notice) && !mb.closed) mk([p.id], '{0} told everybody at ' + pick(['the salon', 'the diner', 'the church steps', 'the grocery']) + ' the mill is closing.', 'gossip', { h: 9 + ri(8) }); } else if (ru && !ru.dead && ru.ab.indexOf(p.id) < 0 && ru.k !== 'health' && ru.kn[p.id] != null && T.P[ru.v[ru.kn[p.id]].w[0]] && !T.P[ru.v[ru.kn[p.id]].w[0]].d) mk([p.id, ru.v[ru.kn[p.id]].w[0]], '{0} had plenty to say about {1} at ' + pick(['the salon', 'the diner', 'the church steps', 'the grocery']) + '.', 'gossip', { h: 9 + ri(8) }); }
       else if (r < 0.3) {
         let ks = Object.keys(p.r).filter((k) => p.r[k][0] > 45 && here(P(+k)) && P(+k).hh !== p.hh && age(P(+k)) >= 19);
         // A friend next door first, when there is one (S1-A; play only).
@@ -925,7 +940,7 @@
 
   // ---------- one day ----------
   ST.stepDay = () => {
-    const T = ST.T; T.day++;
+    const T = ST.T; T.day++; ST.HQ.length = 0;
     // A planted fault for tests/many.js --self-test (S0.7-B): never set in the app, reads no dice, changes nothing.
     if (ST.TEST.throwAt === T.day) throw new Error('a planted fault on day ' + T.day + ' (ST.TEST.throwAt, tests only)');
     // Nothing kept for one day may live into the next (PLAN 1.4).
@@ -945,7 +960,7 @@
     if (C.d === 1) { econ(); ST.X.spend(); mill(); ST.X.monthly(); }
     if (C.d <= 28) businesses();
     if (C.d === 8) hiring();
-    if (C.d === 15) households();
+    households(); pets();
     if (C.d === 22) { world(); issues(); }
     calendar();
     ST.X.daily();
@@ -962,7 +977,7 @@
     for (let i = 0; i < tl.length; i++) { const p = T.P[tl[i]]; if (!p.d && !p.aw) ST.weekly(p); }
     if (T.seatGap) fillSeats();
     // Usuals whose reason or place is gone end with the day (S1-B, sim5.js; no dice).
-    ST.rtEnd();
+    ST.rtEnd(); ST.aloneEnd();
   };
   // The living split by id % 7, kept for one T.live array (never saved; a new array makes a new split).
   let turnsOf = null, turnsB = null;

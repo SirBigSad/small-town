@@ -45,8 +45,9 @@
       else if (m && ageAt(m, c.b) < 18 && a >= 20) out.push({ who: [f.id, m.id, c.id], what: nm(c) + '’s mother ' + nm(m) + ' was ' + fl(ageAt(m, c.b)) + ' and the father, ' + nm(f) + ', ' + fl(a) });
     }); return out;
   });
-  // b-old and t-after-death hold in 40 towns after two years, but the 200-year run (tests/long.js, S0.6-B) breaks them:
-  // someone reaches 111-133 (seeds 3, 7, 11), and talk names the dead at the diner (seed 7, year 20). From 6 (S1.2-C).
+  // b-old and t-after-death held in 40 towns after two years, but the 200-year run (tests/long.js, S0.6-B) broke them:
+  // someone reached 111-133 (seeds 3, 7, 11), and talk named the dead at the diner (seed 7, year 20). From 6: S1.2-C ends
+  // every life by the 106th birthday (away too) and talk, gossip, the fire brigade and the choir no longer name the dead.
   law('b-old', 'b', 'Nobody lives past 110', 6, 'state', (T) => T.P.filter((p) => ((p.d || T.day) - p.b) / YR > 110).map((p) => ({ who: [p.id], what: nm(p) + ' reached ' + fl(((p.d || T.day) - p.b) / YR) })));
   law('b-born-dead', 'b', 'Nobody dies before being born', 1, 'state', (T) => T.P.filter((p) => p.d && p.d < p.b).map((p) => ({ who: [p.id], what: nm(p) + ' died ' + (p.b - p.d) + ' days before being born' })));
   law('b-one-death', 'b', 'Each person dies once', 1, 'events', (T) => {
@@ -59,7 +60,10 @@
     return out;
   });
   law('b-twins', 'b', 'A mother’s babies born less than 280 days apart are twins, born the same day', 6, 'state', (T) => {
-    const out = []; T.P.forEach((m) => { if (m.sex !== 'f' || m.kids.length < 2) return; const ks = m.kids.map((id) => T.P[id]).filter((k) => k && k.pa[0] === m.id).sort((a, b) => a.b - b.b); for (let i = 1; i < ks.length; i++) { const g = ks[i].b - ks[i - 1].b; if (g > 0 && g < 280) out.push({ who: [m.id, ks[i - 1].id, ks[i].id], what: nm(m) + ' had ' + nm(ks[i - 1]) + ' and ' + nm(ks[i]) + ' ' + g + ' days apart' }); } }); return out;
+    // A town upgraded to these rules is judged on the children who came after (born, or arrived with a family): the ones
+    // made before were made under the old ones (S1.2-C fixed how founding and newcomer families space their children).
+    const up = (T.sim || 1) < 6 && T.vd && T.vd[6] != null ? T.vd[6] : -Infinity, came = (k) => Math.max(k.b, k.arr || k.b);
+    const out = []; T.P.forEach((m) => { if (m.sex !== 'f' || m.kids.length < 2) return; const ks = m.kids.map((id) => T.P[id]).filter((k) => k && k.pa[0] === m.id).sort((a, b) => a.b - b.b); for (let i = 1; i < ks.length; i++) { const g = ks[i].b - ks[i - 1].b; if (g > 0 && g < 280 && came(ks[i]) >= up) out.push({ who: [m.id, ks[i - 1].id, ks[i].id], what: nm(m) + ' had ' + nm(ks[i - 1]) + ' and ' + nm(ks[i]) + ' ' + g + ' days apart' }); } }); return out;
   });
   law('b-preg', 'b', 'Only women carry a baby, one at a time, by a father on record', 6, 'state', (T) => {
     const out = []; T.P.forEach((p) => { const g = p.preg; if (!g) return; if (p.sex !== 'f') out.push({ who: [p.id], what: nm(p) + ' is expecting but is not a woman' }); else if (Array.isArray(g) || !(g.due > 0)) out.push({ who: [p.id], what: nm(p) + ' is expecting more than once' }); else if (g.fa >= 0 && !T.P[g.fa]) out.push({ who: [p.id], what: nm(p) + '’s baby has a father nobody knows of' }); else if (p.d) out.push({ who: [p.id], what: nm(p) + ' died while expecting and is still expecting' }); }); return out;
