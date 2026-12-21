@@ -76,8 +76,11 @@
   // added or dropped. Listing the keys of a big sparse object is slow, and the weekly look and every talk need them.
   // Every place that adds or drops a key of p.r calls ST.rkDirty(p) (ST.rel does it itself); a new p.r object starts fresh.
   // Never change the list this returns.
-  const RK = new WeakMap();
-  ST.rkeys = (p) => { const r = p.r; let k = RK.get(r); if (!k) RK.set(r, (k = Object.keys(r))); return k; };
+  // The list is kept on p.r itself under a symbol: JSON, Object.keys and for...in never see a symbol key, and reading it
+  // is quicker than a WeakMap. Nothing copies a p.r object with Object.assign (that would carry the list along).
+  const RKS = Symbol('rkeys');
+  const RK = { get: (r) => r[RKS] || undefined, set: (r, k) => { r[RKS] = k; }, delete: (r) => { if (r[RKS]) r[RKS] = null; } };
+  ST.rkeys = (p) => { const r = p.r; let k = r[RKS]; if (!k) r[RKS] = k = Object.keys(r); return k; };
   ST.rkDirty = (p) => { RK.delete(p.r); };
   ST.rkPeek = (p) => RK.get(p.r) || null; // for the cache check in tests/real.js
   // A new tie goes into a fresh copy of the kept list at its place in id order (a list already handed out never changes).
@@ -146,7 +149,10 @@
   const PDEF = ST.PDEF = { dts: 0, cr: -1, eng: 0, ms: 0, afr: -1, afs: 0, sec: -1, cf: null, grief: 0, ill: null, jl: 0, com: null, last: null, sh: null, kn: null, wid: null, wid0: null, jail: 0, bur: 0, dh: 0, cz: '', dEv: 0, awEv: 0, awWhy: '', bEv: 0, mv: 0, dry: 0, drv: 0, back: 0,
     hb: null, hc: null, ch: null, js: 0, nk: '', low: 0, preg: null, fav: null, will: null, g: null, fv: null, gp: null, hbBy: null, after: null, hh0: null, hh1: null, sep: 0, reg: -1, fe: null, out: null, rt: null };
   ST.slim = (p) => { const o = {}; for (const k in p) { if (k in PDEF && p[k] === PDEF[k]) continue; o[k] = p[k]; } return o; };
-  ST.fat = (p) => { const o = {}; for (const k in p) if (!(k in PDEF)) o[k] = p[k]; for (const k in PDEF) o[k] = k in p ? p[k] : PDEF[k]; return o; };
+  // A person rebuilt from a save through one object literal per key order (same keys, same order as before): an object
+  // filled key by key with computed names ends up in V8's slow dictionary mode, and every later read of it is a hash lookup.
+  const FATG = {}, fatGen = (ks) => new Function('p', 'D', 'return {' + ks.map((k) => { const q = JSON.stringify(k); return q + ': ' + (k in PDEF ? '(' + q + ' in p) ? p[' + q + '] : D[' + q + ']' : 'p[' + q + ']'); }).join(', ') + '};');
+  ST.fat = (p) => { let sig = ''; const ks = []; for (const k in p) if (!(k in PDEF)) { ks.push(k); sig += k + ','; } let f = FATG[sig]; if (!f) f = FATG[sig] = fatGen(ks.concat(Object.keys(PDEF))); return f(p, PDEF); };
   ST.traitWords = (p) => {
     const out = [];
     p.t.map((v, i) => [Math.abs(v - 50), i, v]).sort((a, b) => b[0] - a[0]).slice(0, 4).forEach((x) => { if (x[0] > 14) out.push(D.TRAITWORDS[x[1]][x[2] > 50 ? 1 : 0]); });

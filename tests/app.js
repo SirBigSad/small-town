@@ -529,7 +529,8 @@ const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) fails++
   ok(await ev((n) => ST.APP.V.screen === 'town' && ST.T && ST.T.name === n, name), 'and "Go back to" brings it back');
 
   // Stage 5: keeping towns safe.
-  const strip = (j) => { const o = JSON.parse(j); delete o.app; delete o.min; delete o.heard; return JSON.stringify(o); };
+  // A light save writes ties short (ST.packLight, rd): read them back to compare with ST.pack.
+  const strip = (j) => { const o = JSON.parse(j); delete o.app; delete o.min; delete o.heard; if (o.rd != null) { o.P.forEach((p) => { for (const k in p.r || {}) { const x = p.r[k]; x[2] = o.rd - x[2]; x[3] = o.rd - x[3]; if (x.length === 4) x.push(0); } }); delete o.rd; } return JSON.stringify(o); };
   const keptNow = () => ev(() => JSON.parse(JSON.stringify(ST.APP.kept())));
   let k = await keptNow();
   ok(await ev(() => { const k = ST.APP.kept(); return k.pts.length >= 3 && k.pts.length <= 6 && k.pts.every((e) => !!Native.keep[e.id]) && k.pts.some((e) => e.why === 'Before Rewind') && k.pts.some((e) => /^Before skipping/.test(e.why)); }), 'restore points are kept before Rewind and skipping ahead, six at most');

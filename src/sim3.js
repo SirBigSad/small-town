@@ -209,8 +209,7 @@
   const hardCause = (pl) => { const T = ST.T, F = T.flags; return [T.econ.rec || -1, F.bypassOpen && ['diner', 'garage', 'motel', 'cafe', 'bar'].indexOf(pl.k) >= 0 ? F.bypassOpen : -1, F.dollarOpen && ['grocery', 'hardware', 'thrift', 'pharmacy'].indexOf(pl.k) >= 0 && T.L.some((l) => l.k === 'dollar' && l.biz && !l.biz.closed) ? F.dollarOpen : -1, F.millClosed || -1, T.droughtEv && pl.k === 'farm' && T.droughtY >= ST.C.y - 1 ? T.droughtEv : -1, T.war && (T.war.a === pl.i || T.war.b === pl.i) ? T.war.ev : -1]; };
   const KTRADE = 1.03;
   function businesses() {
-    const T = ST.T, C = ST.C, pop = T.live.length, count = {};
-    T.L.forEach((l) => { if (l.biz && !l.biz.pub && !l.biz.closed) count[l.k] = (count[l.k] || 0) + 1; });
+    const T = ST.T, C = ST.C, pop = T.live.length;
     T.L.forEach((pl) => {
       const b = pl.biz; if (!b || b.pub || b.closed || pl.k === 'mill' || (pl.i * 11) % 28 + 1 !== C.d) return;
       const def = D.BIZ[pl.k], owner = pl.own >= 0 ? P(pl.own) : null;
@@ -983,26 +982,38 @@
   // heard it. The screens are the same whether or not the app has been reopened (tests/screens.js compares them;
   // UI.rumor says so for old talk either way). A town opened from it goes on exactly like one left running
   // (tests/many.js). The town in memory is never changed.
+  // Ties are written shorter too (S1): the day two people met and the day they last spoke counted back from the day in
+  // rd (the save's own day), and no feud left out ([affection, trust, days since met, days since last] and the feud
+  // event only when there is one). ST.unpack turns them back; a save without rd (every older one) is read as it is.
   ST.LONG = 365 * 30;
+  const tiesOut = (r, D) => { const o = {}; for (const k in r) { const x = r[k]; o[k] = x.length === 5 && !x[4] ? [x[0], x[1], D - x[2], D - x[3]] : [x[0], x[1], D - x[2], D - x[3], x[4]]; } return o; };
+  const tiesIn = (r, D) => { for (const k in r) { const x = r[k]; x[2] = D - x[2]; x[3] = D - x[3]; if (x.length === 4) x.push(0); } };
   ST.packLight = () => {
-    const T = ST.T, o = {}, cut = T.day - ST.LONG, rcut = T.day - 3650;
+    const T = ST.T, o = {}, cut = T.day - ST.LONG, rcut = T.day - 3650, D = T.day;
     const short = (p) => { if (!p.d || p.d > cut || p.aw) return p; const q = Object.assign({}, p); q.why = {}; q.goal = null; q.com = null; return q; };
     Object.keys(T).forEach((k) => {
-      if (k === 'ei') return;
-      if (k === 'P') o.P = T.P.map((p) => ST.slim(short(p)));
+      if (k === 'ei' || k === 'rd') return;
+      if (k === 'P') o.P = T.P.map((p) => { const q = ST.slim(short(p)); if (q.r) q.r = tiesOut(q.r, D); return q; });
       else if (k === 'R') o.R = T.R.map((r) => (r.dead && r.born < rcut && Object.keys(r.kn).length ? Object.assign({}, r, { kn: {} }) : r));
       else o[k] = T[k];
     });
+    o.rd = D;
     return JSON.stringify(o);
   };
   ST.unpack = (str) => {
     ST.simCheck();
-    const T = JSON.parse(str), saved = T.names; T.ei = {}; T.names = {}; T.P = T.P.map(ST.fat);
+    return opened(JSON.parse(str));
+  };
+  function opened(T) {
+    // Ties written short (ST.packLight). rd is left undefined, not deleted (a deleted key would make the town slower to
+    // read): no save writes an undefined value.
+    if (T.rd != null) { const D = T.rd; for (let i = 0; i < T.P.length; i++) if (T.P[i].r) tiesIn(T.P[i].r, D); T.rd = undefined; }
+    const saved = T.names; T.ei = {}; T.names = {}; T.P = T.P.map(ST.fat);
     T.E.forEach((e) => { T.ei[e.i] = e; });
     if (saved && typeof saved === 'object') T.names = saved; else T.P.forEach((p) => { if (!p.d) T.names[p.fn + ' ' + p.ln] = 1; });
     ST.T = T; ST.C = Object.assign({ day: T.day }, ST.ymd(T.day));
     if (ST.X) ST.X.upgrade(T); ST.X.tidy(T);
     ST.C.students = T.live.filter((id) => T.P[id].st === 'student');
     return T;
-  };
+  }
 })(typeof window !== 'undefined' ? (window.ST = window.ST || {}) : (global.ST = global.ST || {}));

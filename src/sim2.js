@@ -36,7 +36,9 @@
     if (!r.pub && r.n > T.live.length * 0.3) { r.pub = 1; ST.X.out(r.ev); }
   };
   ST.gossip = (p, q) => gossip(p, q);
-  const trailRoom = (r) => { if (!r.at) return true; let n = 0; for (const k in r.at) if (++n >= 30) return false; return true; };
+  // How many are on the trail is kept on r.at under a symbol (never saved; counted again once after a save is opened).
+  const ATN = Symbol('atn');
+  const trailRoom = (r) => { const o = r.at; if (!o) return true; let n = o[ATN]; if (n === undefined) { n = 0; for (const k in o) n++; o[ATN] = n; } return n < 30; };
   // talk: 1 when it is passed on in a talk (ST.interact), whose place and hour go on the rumour trail (S1-C).
   function gossip(p, q, talk) {
     const T = ST.T; if (!p.kn || !p.kn.length) return;
@@ -60,7 +62,7 @@
       r.v.push(nv); ver = r.v.length - 1;
     }
     // The rumour trail (S1-C, play only): where and when the first 30 to hear it heard it.
-    if (talk && !ST.coarse && trailRoom(r)) { const at = talkPlace(p, q); (r.at || (r.at = {}))[q.id] = [at[0], at[1]]; }
+    if (talk && !ST.coarse && trailRoom(r)) { const at = talkPlace(p, q), o = r.at || (r.at = {}); if (o[q.id] === undefined && o[ATN] !== undefined) o[ATN]++; o[q.id] = [at[0], at[1]]; }
     ST.learn(q, r, ver, p);
     if (spouseOf) { const at = talkPlace(p, q); ev('told', [p.id, q.id], { m: 1, p: at[0], h: at[1], c: [r.ev], x: { r: r.i } }); }
   }
@@ -137,7 +139,10 @@
     if (!ST.isPublic(pl)) return null;
     const ids = A.by[pl]; if (!ids) return null;
     const buf = knBuf; buf.length = 0;
-    for (let i = 0; i < ids.length; i++) if (ids[i] !== p.id && p.r[ids[i]]) buf.push(ids[i]);
+    // Walk the shorter list: the people there, or the people p knows (both in id order, so the same list either way).
+    const ks = ST.rkeys(p);
+    if (ks.length < ids.length) { const pos = A.pos; for (let i = 0; i < ks.length; i++) { const id = +ks[i]; if (id !== p.id && id < pos.length && pos[id] === pl) buf.push(id); } }
+    else for (let i = 0; i < ids.length; i++) if (ids[i] !== p.id && p.r[ids[i]]) buf.push(ids[i]);
     if (!buf.length) return null;
     const q = T.P[buf[ri(buf.length)]]; buf.length = 0; setCx(pl, hr); return q;
   }
@@ -168,6 +173,9 @@
     if (p.out) return; // away for a few days (in the hospital, on a trip)
     if (p.low && rnd() < 0.5) return; // keeping to themselves
     const T = ST.T, C = ST.C, a = age(p); let q = null, clock = 0; const r = rnd();
+    // The town's past before its last ten years talks as it did before S1 (someone p knows, else anyone): the usual
+    // crowd and next door only from then on, the way habits begin only in the last five (founding cost, PLAN 1.7).
+    const old = ST.coarse && C.day < T.start - 3652;
     cx.p = p; cx.q = null; cx.pl = -1; cx.h = -1;
     if (r < 0.3) { const h = HH(p); if (h && h.m.length > 1) q = P(h.m[ri(h.m.length)]); }
     else if (r < 0.58) {
@@ -184,6 +192,7 @@
       if (!q) { const k = ST.rkeys(p); if (k.length) q = P(+k[ri(k.length)]); }
       if (q && p.r[q.id][0] < -15 && !ch(0.15)) return;
     }
+    else if (old) { if (r < 0.8) { const k = ST.rkeys(p); if (k.length) { q = P(+k[ri(k.length)]); if (q && p.r[q.id][0] < -15 && !ch(0.15)) return; } } }
     // The town's clock (S1-C): whoever p is really with at one of the day's three hours (in the past, the usual crowd or
     // next door). Half of what used to be a talk with anyone p knows, and the fallback below.
     else if (r < 0.79) { clock = 1; q = clockPick(p); }
@@ -1133,7 +1142,7 @@
     else if (p.drink === 0 && why(p, 'sober') >= 0) g = 'sober';
     else if (p.st === 'jobless') g = 'work';
     else if (h && h.sav < -1500) g = 'debt';
-    else if (ST.rkeys(p).some((id) => p.r[id][4] && here(P(+id))) && p.t[TR.kind] > 62) g = 'peace';
+    else if (p.t[TR.kind] > 62 && ST.rkeys(p).some((id) => p.r[id][4] && here(P(+id)))) g = 'peace';
     else if (a < 30 && p.t[TR.amb] > 72 && !p.kids.length && !(p.job && p.job.role === 'owner')) g = 'leave';
     else if (p.sp < 0 && a < 40 && a >= 19 && p.t[TR.soc] > 45) g = 'marry';
     else if (p.job && p.job.role !== 'owner' && p.t[TR.amb] > 66 && a < 50) g = p.job.pl === T.millId && p.job.role !== 'foreman' ? 'promo' : 'biz';

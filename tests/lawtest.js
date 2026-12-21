@@ -120,7 +120,7 @@ const LAWTEST = {
   'm-price': (ST, T) => { first(T.L, (x) => x.biz && x.biz.pr != null, 'shop with prices').biz.pr = 0; },
   // ---- Story ----
   's-case-ends': (ST, T) => { first(T.cases, (c) => T.day - c.d > 4 * YR, 'old case').st = 'trial'; },
-  's-engaged': (ST, T) => { const e = first(T.E, (x) => x.k === 'engaged' && T.day - x.d > 4 * YR, 'old engagement'), ok = (x) => x.b < e.d - 25 * YR && !x.eng, p = first(unmarried(T, ok), 'single'), q = first(unmarried(T, (x) => ok(x) && x.id > p.id && x.sex !== p.sex && nonKin(ST, x, p)), 'single'); e.w = [p.id, q.id]; p.dt = q.id; q.dt = p.id; p.dts = q.dts = e.d; p.eng = q.eng = 1; },
+  's-engaged': (ST, T) => { const e = first(T.E.slice().reverse(), (x) => x.k === 'engaged' && T.day - x.d > 4 * YR, 'old engagement'), ok = (x) => x.b < e.d - 25 * YR && !x.eng, p = first(unmarried(T, ok), 'single'), q = first(unmarried(T, (x) => ok(x) && x.id > p.id && x.sex !== p.sex && nonKin(ST, x, p)), 'single'); e.w = [p.id, q.id]; p.dt = q.id; q.dt = p.id; p.dts = q.dts = e.d; p.eng = q.eng = 1; },
   's-house-argue': (ST, T) => { first(T.L, (x) => x.k === 'home', 'house').hold = { d: T.day - 2000 }; },
   's-feud-cause': (ST, T) => { delete first(T.E, (x) => x.k === 'feud' && x.c && x.c.length, 'feud').c; },
   's-words': (ST, T) => { addEv(T, 'nosuchkind', [T.live[0]]); },

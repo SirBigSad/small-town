@@ -216,7 +216,7 @@
     const spend = Math.max(0, inc - out) * (1 - keep) + Math.max(0, h.sav - 3000) * 0.01;
     return { inc: inc, out: out, spend: spend, drinkers: drinkers, cut: cut, j2: j2 };
   };
-  X.hasCond = (p, k) => !!(p.hc && p.hc.some((c) => c[0] === k));
+  X.hasCond = (p, k) => { const a = p.hc; if (!a) return false; for (let i = 0; i < a.length; i++) if (a[i][0] === k) return true; return false; };
   X.risk = (p) => { if (!p.hc || !p.hc.length) return 1; let m = 1; p.hc.forEach((c) => { m += c[0] === 'heart' ? 0.6 : c[0] === 'lungs' ? 0.4 : c[0] === 'sugar' ? 0.2 : c[0] === 'bp' ? 0.15 : c[0] === 'mem' && c[2] >= 3 ? 0.6 : 0; }); return m; };
   X.skillWord = (p, k) => { const v = p.hb[k], T = ST.T; if (v >= 78) { let best = true; for (let i = 0; i < T.live.length; i++) { const o = T.P[T.live[i]]; if (o !== p && o.hb && o.hb[k] > v) { best = false; break; } } if (best) return 'best in town'; } return v < 28 ? 'learning' : v < 52 ? 'decent' : v < 76 ? 'good' : 'very good'; };
   X.value = (l) => Math.round(38000 * (0.45 + (l.cd == null ? 60 : l.cd) / 110) * (l.st === 'Maple St' ? 1.15 : l.z === 'creek' ? (ST.T.flags.levee ? 0.9 : 0.75) : l.st === 'Ridge Rd' || l.st === 'Sunset Dr' || l.st === 'Orchard Ln' ? 1.2 : 1) * (ST.T.hv || 1) / 500) * 500;
@@ -428,6 +428,8 @@
   function regular(p, a) {
     const T = ST.T, wd = p.wid != null && P(p.wid) ? P(p.wid) : null;
     const bar = p.drink >= 1 && find('bar'), l = bar && ch(0.5) ? bar : find('diner') || find('cafe') || bar; if (!l) return false;
+    // Never the stool of someone p is in a feud with (who moved seats once does not come back to the same seat).
+    if (X.feudSlot(p, l.i, 127, l.k === 'bar' ? 18 : 7)) return false;
     p.n[2] = Math.min(100, p.n[2] + 10);
     const t = l.k === 'bar' ? '{0} has started turning up at ' + pn(l) + ' most evenings. Same stool, same beer, and somebody to talk to.'
       : wd ? '{0} has been turning up at ' + pn(l) + ' every morning since ' + wd.fn + ' died. Same stool at the counter.' : '{0} has started turning up at ' + pn(l) + ' every morning. Same stool at the counter.';

@@ -1,6 +1,9 @@
 // The calibration loop shared by tests/real.js and tests/long.js: CPU ms for a fixed piece of work, so speeds measured
-// on different machines (or the same machine under load) compare. Divide a CPU time by it.
-const cpu = () => { const u = process.cpuUsage(); return (u.user + u.system) / 1000; };
+// on different machines (or the same machine under load) compare. Divide a CPU time by it, measured with calibrate.cpu.
+// The meter is the main thread's CPU time (S1): the whole process's CPU also counts V8's background threads (the
+// optimizing compiler, the garbage collector's helpers), which ran to 1.8 times the main thread in play and swung by a
+// fifth from run to run, so a stage with more code to compile read slower than it ran. Older Node: the process's.
+const cpu = process.threadCpuUsage ? () => { const u = process.threadCpuUsage(); return (u.user + u.system) / 1000; } : () => { const u = process.cpuUsage(); return (u.user + u.system) / 1000; };
 // A fixed piece of work, about half a second, shaped like the simulation's own: objects of a few shapes read through one
 // place (like people), sparse maps keyed by id (like ties) listed and grown, short arrays made and dropped.
 function calibrate() {
@@ -15,4 +18,6 @@ function calibrate() {
   if (s < 0) console.log(s);
   return cpu() - t;
 }
+calibrate.cpu = cpu;
+calibrate.meter = process.threadCpuUsage ? 'thread' : 'process';
 module.exports = calibrate;

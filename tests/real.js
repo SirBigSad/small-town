@@ -8,10 +8,13 @@
 //   node tests/real.js --long       also play seed 7 for 30 years and check the town still stands
 //   node tests/real.js --fast       skip the timing (one founding per seed): for quick checks while building
 // Speed is CPU time divided by a fixed calibration loop, the median of three foundings per seed, so a busier or slower
-// machine cancels out. Sizes are the lighter save the app writes (ST.packLight).
+// machine cancels out. Sizes are the lighter save the app writes (ST.packLight). From S1 the meter is the main thread's
+// CPU time (tests/calib.js says why), and each piece of work is divided by the calibrations run just before and just
+// after it: a shared machine's speed drifts within seconds. Play is timed a year at a time, each year between two
+// calibrations. tests/real-baseline.json and tests/real-prev.json were measured again this way (their "meter").
 const fs = require('fs'), path = require('path'), zlib = require('zlib');
 const SIMS = ['sim5', 'sim6', 'sim7', 'sim8', 'sim9', 'sim10', 'sim11', 'sim12'].filter((f) => fs.existsSync(path.join(__dirname, '../src/' + f + '.js')));
-['data', 'sim1', 'sim2', 'sim3', 'sim4'].concat(SIMS, ['view', 'view2', 'words', 'audit', 'laws', 'time']).forEach((f) => require('../src/' + f + '.js'));
+['data', 'sim1', 'sim2', 'sim3', 'sim4'].concat(SIMS, ['view', 'view2', 'words', 'audit', 'laws', 'time']).filter((f) => fs.existsSync(path.join(__dirname, '../src/' + f + '.js'))).forEach((f) => require('../src/' + f + '.js'));
 const ST = global.ST, F = require('./found.js');
 
 // ---- kinds (1.6) ----
@@ -135,7 +138,7 @@ if (require.main !== module) return;
 
 // The watcher (PLAN 1.8 step 9): registered last on ST.HK.ev, counts each event as it is made while `phase` is set (the
 // first founding of each seed, then seed 7's 10 played years). It never rolls and never writes the town.
-let phase = null;
+let phase = null, watchMs = 0;
 const watch = (e) => {
   if (!phase) return;
   const T = ST.T, c = phase; c[e.k] = (c[e.k] || 0) + 1;
@@ -147,19 +150,22 @@ const watch = (e) => {
   if (e.k === 'argue') c.argue = (c.argue || 0) + 1;
   if (e.k === 'movedseats' && b) { const k = Math.min(a.id, b.id) + '-' + Math.max(a.id, b.id); (c.moved = c.moved || {})[k] = (c.moved[k] || 0) + 1; }
   if (e.k === 'usual' && e.x && USUALCAUSE[e.x.w]) { const cause = e.c && T.ei[e.c[0]]; if (!cause || !USUALCAUSE[e.x.w][cause.k]) (c.usbad = c.usbad || []).push(e.x.w + ' from ' + (cause ? cause.k : 'nothing') + ' in ' + ST.year(e.d)); }
+  // (Two who work at the bar may argue there, at work.)
   // Over the fence (S1-A, review): a fence, dog or parking fight in play happens at one of their two homes, or at a place
   // where both of them were that day; never at a hangout neither went to.
+  const w0 = (e.k === 'argue' || e.k === 'favor') && !ST.coarse ? cpu() : 0; // the watcher's own time in play is not play (below)
   if (e.k === 'argue' && e.x && ST.NBTOPICS && ST.NBTOPICS[e.x.t] && !ST.coarse && a && b) { const ha = ST.HH(a), hb = ST.HH(b), H3 = ST.ATHOURS || [8, 12, 19], at = (p) => H3.some((h) => ST.placeAt(p, h) === e.p); if (!((ha && ha.pl === e.p) || (hb && hb.pl === e.p) || (at(a) && at(b)))) (c.fencebad = c.fencebad || []).push(nm(a) + ' and ' + nm(b) + ' about ' + e.x.t + ' at ' + (e.p >= 0 ? ST.plName(T.L[e.p]) : 'nowhere')); }
-  if (e.k === 'argue' && e.p >= 0 && T.L[e.p] && T.L[e.p].k === 'bar' && a && b && [a, b].every((p) => p.drink === 0 && p.t[ST.D.TR.faith] > 60)) (c.soberbar = c.soberbar || []).push(nm(a) + ' and ' + nm(b) + ' in ' + ST.year(e.d));
-  if ((e.k === 'argue' || e.k === 'favor') && a && b && phase === CREATED.play && !ST.coarse && e.w.length === 2) {
+  if (e.k === 'argue' && e.p >= 0 && T.L[e.p] && T.L[e.p].k === 'bar' && a && b && [a, b].every((p) => p.drink === 0 && p.t[ST.D.TR.faith] > 60) && ![a, b].every((p) => p.job && p.job.pl === e.p)) (c.soberbar = c.soberbar || []).push(nm(a) + ' and ' + nm(b) + ' in ' + ST.year(e.d));
+  if ((e.k === 'argue' || e.k === 'favor') && a && b && phase === CREATED.play && !ST.coarse && e.w.length === 2 && ST.placeAt) {
     c.af = (c.af || 0) + 1;
     // At one of the clock's three hours, or at the talk's own hour (a usual at three in the afternoon).
     const H3 = (ST.ATHOURS || [8, 12, 19]).concat(e.h != null ? [e.h] : []), there = (p) => H3.some((h) => ST.placeAt(p, h) === e.p);
     if (e.p >= 0 && ST.isPublic(e.p) && there(a) && there(b)) c.afok = (c.afok || 0) + 1;
   }
+  if (w0) watchMs += cpu() - w0;
   if (e.k === 'dating' && a && b && ((e.d - a.b) / 365.25 >= 18) !== ((e.d - b.b) / 365.25 >= 18)) (c.datebad = c.datebad || []).push(nm(a) + ' and ' + nm(b) + ' in ' + ST.year(e.d));
 };
-ST.HK.ev.push(watch);
+if (ST.HK) ST.HK.ev.push(watch); // (older code under --speed has no hook lists)
 // New friendships in play (S1-B): affection crossing 40 between two people not kin and not of one household, and how
 // many of them share a usual or a circle. Wraps ST.bump only to look; the town is unchanged.
 {
@@ -167,17 +173,17 @@ ST.HK.ev.push(watch);
   ST.bump = (a, b, da, dt) => {
     if (!phase || phase !== CREATED.play || a === b) return b0(a, b, da, dt);
     const x = a.r[b.id] ? a.r[b.id][0] : 0; b0(a, b, da, dt);
-    if (x < 40 && a.r[b.id] && a.r[b.id][0] >= 40 && a.hh !== b.hh && !ST.kin(a, b)) { phase.friends = (phase.friends || 0) + 1; if (ST.slotMate(a, b)) phase.slotf = (phase.slotf || 0) + 1; }
+    if (x < 40 && a.r[b.id] && a.r[b.id][0] >= 40 && a.hh !== b.hh && !ST.kin(a, b)) { phase.friends = (phase.friends || 0) + 1; if (ST.slotMate && ST.slotMate(a, b)) phase.slotf = (phase.slotf || 0) + 1; }
   };
 }
 
 const args = process.argv.slice(2), has = (a) => args.includes(a);
-const SOFT = has('--soft') || has('--fast'), BASE = has('--baseline'), PREV = has('--prev'), LONG = has('--long'), FAST = has('--fast');
+const SPEED = has('--speed'), SOFT = has('--soft') || has('--fast') || SPEED, BASE = has('--baseline'), PREV = has('--prev'), LONG = has('--long'), FAST = has('--fast');
 const START = ST.realDay(2026, 11, 13), BF = path.join(__dirname, 'real-baseline.json'), PF = path.join(__dirname, 'real-prev.json');
 let fails = 0; const warn = [];
 const fail = (m) => { fails++; console.log('FAIL', m); };
 const gate = (m) => { if (SOFT || BASE) { warn.push(m); console.log('OVER (soft)', m); } else fail(m); };
-const cpu = () => { const u = process.cpuUsage(); return (u.user + u.system) / 1000; };
+const cpu = require('./calib.js').cpu;
 const median = (a) => a.slice().sort((x, y) => x - y)[a.length >> 1];
 const r2 = (x) => Math.round(x * 100) / 100;
 
@@ -205,7 +211,7 @@ const out = { when: 'SIM ' + ST.SIM, files: SIMS };
 const seeds = [3, 7, 11], towns = {}, found1 = {}, cost = {}, cals = [];
 seeds.forEach((seed) => {
   const runs = [], rat = [];
-  for (let n = 0; n < (FAST ? 1 : 3); n++) { const c = calibrate(); cals.push(c); phase = n === 0 ? (CREATED[seed] = {}) : null; const t = cpu(); found(seed); const f = cpu() - t; phase = null; runs.push(f); rat.push(f / c); }
+  for (let n = 0; n < (FAST ? 1 : 3); n++) { const c = calibrate(); cals.push(c); phase = n === 0 ? (CREATED[seed] = {}) : null; const t = cpu(); found(seed); const f = cpu() - t; phase = null; const c2 = calibrate(); cals.push(c2); runs.push(f); rat.push(f / ((c + c2) / 2)); }
   found1[seed] = Math.round(median(runs)); cost[seed] = r2(median(rat)); towns[seed] = townNumbers(ST.T); towns[seed].T = ST.T; towns[seed].packLight = seed === 7 ? ST.packLight() : null;
 });
 const cal = median(cals);
@@ -217,17 +223,20 @@ let playT = null;
 {
   const light = towns[7].packLight; out.kb = kb(light); out.gz = gzkb(light);
   ST.unpack(light);
-  const peeks = [];
-  for (let n = 0; n < 3; n++) { const keep = []; const t = cpu(); ST.TIME.peek(90, (e) => { if (e.m >= 2) keep.push(ST.text(e)); }); peeks.push(cpu() - t); }
-  out.peek = Math.round(median(peeks)); out.peekR = r2(out.peek / cal);
-  const t = cpu(), days = 3652;
+  const peeks = [], peekR = [];
+  for (let n = 0; n < 3; n++) { const keep = [], c = calibrate(), t = cpu(); ST.TIME.peek(90, (e) => { if (e.m >= 2) keep.push(ST.text(e)); }); const f = cpu() - t; peeks.push(f); peekR.push(f / ((c + calibrate()) / 2)); }
+  out.peek = Math.round(median(peeks)); out.peekR = r2(median(peekR));
+  const days = 3652, yr = [];
+  let c0 = calibrate(), t0 = cpu(), d0 = 0, playMs = 0; watchMs = 0;
   phase = CREATED.play = {};
   // Step 12 (S1-C): on 20 sampled days, the town's clock as the day built it against ST.whereIs for everyone on it.
   let probeN = 0, probeOk = 0, probeDays = 0; const probeBad = {};
   for (let i = 0; i < days; i++) {
+    // A year at a time between two calibrations (the calibration's own time is not play).
+    if (i > 0 && i % 365 === 0 && days - i >= 365) { const f = cpu() - t0 - watchMs, n = i - d0; watchMs = 0; phase = null; const c1 = calibrate(); phase = CREATED.play; yr.push(f / n / ((c0 + c1) / 2) * 1000); playMs += f; c0 = c1; t0 = cpu(); d0 = i; }
     ST.stepDay();
     if (i % 182 === 91) {
-      const T = ST.T, a = ST.K(T).at; if (!a || a.day !== T.day) continue; probeDays++;
+      const T = ST.T, a = ST.K ? ST.K(T).at : null; if (!a || a.day !== T.day) continue; probeDays++;
       (ST.ATHOURS || []).forEach((h) => { const x = a['h' + h]; if (!x) return; T.live.forEach((id) => { if (id >= x.pos.length || x.pos[id] === -9) return; probeN++; const w = ST.whereIs(T.P[id], T.day, h); if (w.pl === x.pos[id]) probeOk++; else probeBad[w.act] = (probeBad[w.act] || 0) + 1; }); });
     }
   }
@@ -236,8 +245,9 @@ let playT = null;
   if (probeDays < 15 || probeN < 3000) fail('S1-C: the town\'s clock was written on only ' + probeDays + ' of 20 sampled days (' + probeN + ' places)');
   else if (probeOk < probeN * 0.97) fail('S1-C: the town\'s clock agrees with whereIs for only ' + out.probe + '% (at least 97%); differs on ' + JSON.stringify(probeBad));
   console.log('Clock probe: ' + probeOk + ' of ' + probeN + ' places on ' + probeDays + ' days agree with whereIs (' + out.probe + '%)' + (probeN > probeOk ? '; the rest changed later that day: ' + JSON.stringify(probeBad) : ''));
-  const ms = (cpu() - t) / days, light2 = ST.packLight();
-  playT = ST.T; out.msDay = r2(ms); out.msDayR = r2(ms / cal * 1000); out.kbYr = r2((light2.length - light.length) / 1024 / 10); out.play = townNumbers(ST.T);
+  { const f = cpu() - t0 - watchMs; yr.push(f / (days - d0) / ((c0 + calibrate()) / 2) * 1000); playMs += f; }
+  const ms = playMs / days, light2 = ST.packLight();
+  playT = ST.T; out.msDay = r2(ms); out.msDayR = r2(yr.reduce((a, x) => a + x, 0) / yr.length); out.years = yr.map(r2); out.meter = calibrate.meter; out.kbYr = r2((light2.length - light.length) / 1024 / 10); out.play = townNumbers(ST.T);
   out.play.end = kb(light2);
 }
 out.events = seeds.reduce((o, s) => { o[s] = towns[s].events; return o; }, {});
@@ -250,6 +260,11 @@ console.log('save ' + out.kb + ' KB (' + out.gz + ' KB gzipped) after founding s
 console.log('events ' + JSON.stringify(out.events) + '; households in the red % ' + JSON.stringify(out.red) + '; median savings ' + JSON.stringify(out.medSav) + '; drinkers ' + JSON.stringify(out.drinkers) + '; recessions ' + JSON.stringify(out.rec));
 console.log('per decade (mean of 3 towns): ' + JSON.stringify(out.decade));
 
+// --speed: only the speed numbers, printed as JSON; nothing is judged or written. This is how the references are
+// measured again when the meter changes: copy this file, calib.js and found.js into a worktree of that build's code
+// (build 14 is 2b59e5e, stage S0 is 68c859c), run it there a few times next to this build, and put the medians of
+// these fields into tests/real-baseline.json or tests/real-prev.json with "meter".
+if (SPEED) { console.log('SPEED ' + JSON.stringify({ meter: calibrate.meter, cal: out.cal, cost: out.cost, costMean: out.costMean, peek: out.peek, peekR: out.peekR, msDay: out.msDay, msDayR: out.msDayR, years: out.years })); process.exit(0); }
 if (BASE) {
   const empty = {}; seeds.forEach((s) => towns[s].empty.forEach((k) => { empty[k] = 1; })); out.play.empty.forEach((k) => { empty[k] = 1; });
   out.oldkinds = Object.keys(empty).sort();
@@ -259,6 +274,8 @@ if (BASE) {
 
 // The limits (1.7, 1.9).
 const lim = (name, v, max) => { if (v > max) gate(name + ' ' + v + ' is over ' + r2(max)); };
+// Speeds only compare on one meter (tests/calib.js): a reference measured on another is measured again (--speed).
+[['tests/real-baseline.json', base], ['tests/real-prev.json', prev]].forEach((x) => { if (x[1] && (x[1].meter || 'process') !== calibrate.meter) gate(x[0] + ' was measured on the ' + (x[1].meter || 'process') + ' meter, this run on the ' + calibrate.meter + ' meter: measure it again (see --speed)'); });
 if (base) {
   lim('founding cost (vs build 14, +15% at most)', out.costMean, base.costMean * 1.15);
   lim('ms per play day (vs build 14, 1.6x at most)', out.msDayR, base.msDayR * 1.6);
@@ -274,7 +291,10 @@ if (base) {
 } else console.log('No tests/real-baseline.json: run with --baseline at build 14 first.');
 if (prev && !FAST) {
   lim('founding cost (vs the last stage, +3% at most)', out.costMean, prev.costMean * 1.03);
-  lim('ms per play day (vs the last stage, +10% at most)', out.msDayR, prev.msDayR * 1.1);
+  // S1 sets its own play cap (PLAN S1-C step 2): the whole of S1, the town's clock included, may add 0.3 ms a day of
+  // play over stage S0 (in calibration units, at S0's calibration). Every later stage: +10% over the last.
+  if (prev.when === 'SIM 4' && ST.SIM === 5) lim('ms per play day (vs stage S0, +0.3 ms a day at most for S1)', out.msDayR, prev.msDayR + 0.3 / prev.cal * 1000);
+  else lim('ms per play day (vs the last stage, +10% at most)', out.msDayR, prev.msDayR * 1.1);
   lim('save KB after founding (last stage + 15)', out.kb, prev.kb + 15);
   lim('KB a year of play (last stage + 4)', out.kbYr, prev.kbYr + 4);
   console.log('Against the last stage (' + prev.when + '): founding ' + r2(out.costMean / prev.costMean) + 'x, play ' + r2(out.msDayR / prev.msDayR) + 'x.');

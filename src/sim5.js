@@ -16,8 +16,9 @@
   //   K.wd    whereIs's lookups for one day: { day, lv, ymd, lot: { kind: lot index } } (display cost only for now)
   //   K.out   the people away for a short while (p.out set), rebuilt from T.P when null
   const KM = new WeakMap();
-  ST.K = (T) => { let k = KM.get(T); if (!k) KM.set(T, (k = { lv: 0, day: {} })); return k; };
-  ST.placesChanged = () => { const T = ST.T; if (!T) return; const k = ST.K(T); k.lv = (k.lv || 0) + 1; k.nb = null; k.wd = null; k.find = null; k.slot = null; };
+  let kT = null, kK = null;
+  ST.K = (T) => { if (T === kT) return kK; let k = KM.get(T); if (!k) KM.set(T, (k = { lv: 0, day: {} })); kT = T; kK = k; return k; };
+  ST.placesChanged = () => { const T = ST.T; if (!T) return; const k = ST.K(T); k.lv = (k.lv || 0) + 1; k.nbChk = 1; k.wd = null; k.find = null; k.slot = null; };
   // Each check returns a message when a cache differs from a fresh rebuild, or null. tests/real.js runs them every 30 days.
   ST.KCHK = [];
   // The first lot of a kind (open or closed), as T.L.find((l) => l.k === k) gives it, kept in K.find until the places
@@ -341,7 +342,9 @@
   };
   ST.nbLots = (i) => {
     const T = ST.T, K = ST.K(T), l = T.L[i]; if (!l || !LIVES[l.k]) return [];
-    const nb = K.nb || (K.nb = {});
+    if (K.nbChk) { K.nbChk = 0; const n = T.L.length, o = K.nbSig; let same = !!o && o.length === n; const sg = new Uint8Array(n); for (let j = 0; j < n; j++) { sg[j] = LIVES[T.L[j].k] ? 1 : 0; if (same && o[j] !== sg[j]) same = false; } if (!same) K.nb = null; K.nbSig = sg; }
+    else if (!K.nbSig) { const n = T.L.length, sg = new Uint8Array(n); for (let j = 0; j < n; j++) sg[j] = LIVES[T.L[j].k] ? 1 : 0; K.nbSig = sg; }
+    const nb = K.nb || (K.nb = []);
     return nb[i] || (nb[i] = nbOf(T, i));
   };
   // The households next door to household h (by index), in the order of the lots, nearest first. Never h itself.
@@ -387,7 +390,7 @@
     return ST.nbLots(a.pl).indexOf(b.pl) >= 0 || ST.nbLots(b.pl).indexOf(a.pl) >= 0;
   };
   ST.KCHK.push((T) => {
-    const nb = ST.K(T).nb; if (!nb) return null;
+    const K = ST.K(T), nb = K.nb; if (!nb || K.nbChk) return null;
     for (const i in nb) { const f = LIVES[T.L[i].k] ? nbOf(T, +i) : []; if (nb[i].join() !== f.join()) return 'the lots next door to lot ' + i + ' differ from a rebuild'; }
     return null;
   });
@@ -499,7 +502,7 @@
     const T = ST.T, w = e[5];
     if (w === 'jobless') return p.st === 'jobless';
     if (w === 'teen') return day - p.b < Y18R;
-    if (w === 'dog') { const h = HH(p); return !!h && h.pets.some((x) => x.k === 'dog'); }
+    if (w === 'dog') { const h = HH(p); return !!h && hasDog(h); }
     if (w === 'retired' || w === 'putter') return p.st === 'retired' && !p.job;
     if (w === 'grave' || w === 'grief') {
       if (!(p.sp >= 0 && (p.grief || 0) < 30)) return true;
@@ -558,7 +561,10 @@
   const mateBuf = [], keyBuf = [];
   ST.slotPick = (p, dow) => {
     const T = ST.T; if (!p.rt && !(p.g && p.g.length)) return null;
-    const ks = slotKeys(p, dow); if (!ks.length) return null;
+    const K = ST.K(T), S = K.slot && K.slot.live === T.live ? K.slot : null;
+    let ks;
+    if (S) { const pk = S.pk || (S.pk = []); let a = pk[p.id]; if (!a) a = pk[p.id] = [null, null, null, null, null, null, null]; ks = a[dow] || (a[dow] = slotKeys(p, dow)); } else ks = slotKeys(p, dow);
+    if (!ks.length) return null;
     const m = ST.slots(T), buf = mateBuf; buf.length = 0;
     const kb = keyBuf; kb.length = 0;
     for (let i = 0; i < ks.length; i++) { const ids = m[ks[i]]; if (ids) for (let j = 0; j < ids.length; j++) { const q = T.P[ids[j]]; if (q !== p && here(q) && !q.out) { buf.push(q); kb.push(ks[i]); } } }
@@ -585,7 +591,7 @@
     if (kinds) return -1;
     return p.bEv && T.ei[p.bEv] ? p.bEv : -1;
   };
-  const openLot = (k) => { const l = ST.T.L.find((x) => x.k === k && !(x.biz && x.biz.closed) && !x.ruin); return l || null; };
+  const openLot = (k) => { const L = ST.T.L; for (let i = 0; i < L.length; i++) { const x = L[i]; if (x.k === k && !(x.biz && x.biz.closed) && !x.ruin) return x; } return null; };
   // A new habit, with its 'usual' event: "{0} has started going to {p} {when}." (town; m 1, not kept).
   const MOVEIN = { arrived: 1, movedin: 1, boughthome: 1, builthome: 1, wedding: 1, returned: 1 }, RETIRED = { retired: 1 };
   // The people p is in a feud with, here in town (ids, smallest first; most people have none).
@@ -608,6 +614,8 @@
     for (let i = 0; i < fs.length; i++) if (usuallyAt(fs[i], pl, days, hour)) { fs.length = 0; return true; }
     fs.length = 0; return false;
   };
+  X.feudSlot = feudSlot; // regular() in sim4.js asks it too
+
   // Why the dog walk began: the dog's coming home when it is on record, else the day the walker (or the grown-ups of the
   // house) moved in or married into it, else the walker's own birth in that house.
   const dogCause = (p, h, pet) => {
@@ -647,7 +655,7 @@
         if (dead) { const cem = openLot('cemetery'); if (cem && ST.ch(0.1 + p.t[TR.faith] / 500)) { if (startRt(p, cem, 1, 12, dead.dEv, 'grave', dead.id) >= 0) continue; } }
       }
       // 2. A dog at home: someone walks it to the park every evening (one walker a house).
-      if (!dogWalk && a >= 10 && h.pets.some((x) => x.k === 'dog')) {
+      if (!dogWalk && a >= 10 && hasDog(h)) {
         const pet = h.pets.find((x) => x.k === 'dog'), park = openLot('park');
         const walker = pet.by != null && T.P[pet.by] && T.P[pet.by].hh === h.i && here(T.P[pet.by]) && ageAt(T.P[pet.by], C.day) >= 10 ? T.P[pet.by] : p;
         if (park && walker === p && ST.ch(0.3)) {
