@@ -18,6 +18,44 @@
   const pick = ST.pick = (a) => a[ri(a.length)];
   const ch = ST.ch = (p) => rnd() < p;
   const clamp = ST.clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
+  // ---- the tuning desk (S1.2-C, Y15). Every chance the town is tuned by against real small-town numbers (src/yard.js,
+  // tests/life.js) lives here as { v, note, moves }: v the value the code reads (ST.TUNE.<key>.v in place of the literal
+  // it replaced), note what it is, moves the real-life measures (ST.D.REALM) it moves. Only tests/tune.js changes a value,
+  // in its own process; no sim file writes here (tests/real.js greps). A value is a threshold only: moving it never
+  // changes which dice are rolled or in what order. Year curves (divx, wedx, birthx, leavex) are D.ERA columns, read
+  // through ST.WY(year), and multiply into the chance in the same way.
+  ST.TUNE = {
+    wed: { v: 0.03, note: 'a long-courting pair gets engaged (a week), base', moves: ['wed', 'afm-m', 'afm-f', 'ms-married', 'ms-never'] },
+    wedyr: { v: 0.01, note: 'engagement chance added per year of courting', moves: ['wed', 'afm-m', 'afm-f'] },
+    split: { v: 0.03, note: 'a teenage pair breaks up (a week)', moves: ['wed', 'afm-m', 'afm-f'] },
+    div: { v: 0.03, note: 'a cold marriage comes apart (a week)', moves: ['div', 'ms-divorced', 'single', 'alone'] },
+    divsep: { v: 0.012, note: 'a separation becomes a divorce (a week, after six months)', moves: ['div', 'ms-divorced'] },
+    affstay: { v: 0.5, note: 'how much faith and kindness keep a marriage together after an affair comes out', moves: ['div', 'ms-divorced'] },
+    affair: { v: 0.0035, note: 'a cold marriage strays (a week)', moves: ['div'] },
+    fight: { v: 0.004, note: 'a fight at the bar (a week)', moves: ['drink'] },
+    kill: { v: 0.012, note: 'a feud fight ends in a killing', moves: ['death'] },
+    drink: { v: 0.00013, note: 'someone starts drinking more (a week, base)', moves: ['drink'] },
+    sober: { v: 0.004, note: 'a hard drinker sobers up (a week, base)', moves: ['drink'] },
+    relapse: { v: 0.0006, note: 'someone sober goes back to the bottle (a week, base)', moves: ['drink'] },
+    dui: { v: 0.0007, note: 'driving home drunk (a week, per level of drinking)', moves: ['drink', 'death'] },
+    ill: { v: 0.0004, note: 'a serious illness under 30 (a year)', moves: ['death', 'e0'] },
+    illo: { v: 0.0005, note: 'a serious illness at 30 (a year), rising with age', moves: ['death', 'e0'] },
+    illk: { v: 0.088, note: 'how fast illness rises with age (per year of age)', moves: ['death', 'e0'] },
+    recover: { v: 0.16, note: 'a serious illness is beaten (times the years\' medicine)', moves: ['death', 'e0', 'ms-widowed'] },
+    burg: { v: 0.004, note: 'someone broke and dishonest breaks into a house (a week)', moves: ['burg'] },
+    theft: { v: 0.006, note: 'stealing when the money runs out (a week)', moves: ['burg'] },
+    fired: { v: 0.012, note: 'a boss who hates you, or the drink, gets you fired (a week)', moves: ['wwork', 'out'] },
+    retire: { v: 0.004, note: 'retiring, per year over 60 (a week)', moves: ['wwork'] },
+    leave: { v: 0.012, note: 'a family long out of work leaves to find work (a week, grows with the months)', moves: ['out', 'in', 'pph'] },
+    away: { v: 0.012, note: 'a family moves away for a job, family or a fresh start (a year, times leavex)', moves: ['out', 'in', 'pph', 'alone'] },
+    goleave: { v: 0.02, note: 'someone set on getting out of town goes (a month, times leavex)', moves: ['out', 'pph', 'alone'] },
+    arrive: { v: 0.015, note: 'a newcomer family takes an empty house on a quiet day', moves: ['in', 'pph'] },
+    conceive: { v: 1, note: 'a married couple has a baby (times the week\'s chance and birthx)', moves: ['birth', 'tfr', 'pph'] },
+    junior: { v: [0.12, 0.07, 0.04], note: 'a boy is named for his living father: before 1975, before 2000, after', moves: ['birth'] },
+    wage: { v: 1, note: 'one multiplier on every wage', moves: ['sav', 'red'] },
+    college: { v: 0.6, note: 'a good student goes off to college at graduation', moves: ['out', 'pph'] },
+    city: { v: 0.08, note: 'a graduate with no reason to stay leaves for the city', moves: ['out', 'pph'] }
+  };
   // A fixed "random" number from 0 to 1 for a set of numbers: used for things that must not change when looked at twice.
   ST.hash = (a, b, c) => { let h = (a * 374761393 + (b | 0) * 668265263 + (c | 0) * 2147483647) | 0; h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
 
@@ -250,7 +288,7 @@
     p.last = { role: p.job.role, pl: p.job.pl, yrs: Math.round((ST.C.day - p.job.since) / 365) };
     p.job = null;
   };
-  ST.wage = (p) => (p.job ? D.WAGE[p.job.role] || 1800 : 0);
+  ST.wage = (p) => (p.job ? (D.WAGE[p.job.role] || 1800) * ST.TUNE.wage.v : 0);
   ST.rolesOpen = (pl) => {
     // Which roles this employer still needs filled.
     const def = pl.biz.pub ? D.PUB[pl.k].roles : D.BIZ[pl.k].roles, T = ST.T, have = {};

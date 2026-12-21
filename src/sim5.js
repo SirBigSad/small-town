@@ -56,6 +56,11 @@
   //   born (kid, e)  after a birth is written down
   //   ev (e)         after every event (keep it to one quick test)
   ST.HK = { day: [], weekAll: [], week: [], month: [], hh: [], year: [], die: [], born: [], ev: [] };
+  // The thin past (S1.2-C): the past is written in coarse steps and keeps fewer small events on purpose. Each entry is
+  // [chance in the past, chance in play]; the simulation reads it in place of the literals (tests/real.js greps that no
+  // `ST.coarse ?` chance is written anywhere else), and tests/life.js scales the past's counts by it so a recording
+  // artifact never reads as a jump at the seam. talk: the share of the town that talks on a day.
+  ST.THIN = { argue: [0.12, 0.5], favor: [0.25, 0.7], talk: [0.2, 0.6] };
   ST.hook = (name, fn) => { ST.HK[name].push(fn); };
 
   // ---------- causes kept from pruning (PLAN 1.6) ----------

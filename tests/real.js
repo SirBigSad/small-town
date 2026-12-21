@@ -393,6 +393,25 @@ if (prev && !FAST) {
   console.log('Real-life check: ' + rows.length + ' rows (' + rows.filter((x) => x.how === 'direction').length + ' directions), ' + (r.status === 0 ? 'counting changes nothing.' : 'counting changed the town.'));
 }
 
+// ---- 3a3. The tuning desk (S1.2-C, Y15) ----
+// Every ST.TUNE key has v, note and moves naming real yardstick measures; no sim file assigns to ST.TUNE or ST.THIN
+// (only tests/tune.js does, in its own process); every chance the past thins out reads ST.THIN, not a literal
+// (`ST.coarse ? 0.12 : 0.5`), so the real-life check's scaling cannot drift from the code; the year curves are D.ERA
+// columns and read 1 where the town had no curve before.
+{
+  const D = ST.D, known = {}; (D.REALM || []).forEach((m) => { known[m] = 1; });
+  const keys = Object.keys(ST.TUNE || {});
+  if (keys.length < 25) fail('S1.2-C: ST.TUNE has only ' + keys.length + ' keys (about 30 expected)');
+  keys.forEach((k) => { const t = ST.TUNE[k]; if (!t || t.v == null || !t.note || !Array.isArray(t.moves) || !t.moves.length) fail('S1.2-C: ST.TUNE.' + k + ' lacks v, note or moves'); else t.moves.forEach((m) => { if (!known[m]) fail('S1.2-C: ST.TUNE.' + k + ' moves ' + m + ', which is not a yardstick measure'); }); });
+  fs.readdirSync(path.join(__dirname, '../src')).filter((f) => /^(sim\d+|first|time|twin)\.js$/.test(f)).forEach((f) => {
+    const src = fs.readFileSync(path.join(__dirname, '../src', f), 'utf8');
+    if (/ST\.(TUNE|THIN)(\.[\w]+)*(\[[^\]]*\])?\s*=[^=]/.test(src.replace(/ST\.(TUNE|THIN) = \{/g, ''))) fail('S1.2-C: ' + f + ' assigns to ST.TUNE or ST.THIN');
+    if (/ST\.coarse \? *0?\.\d/.test(src)) fail('S1.2-C: ' + f + ' has a chance thinned for the past that does not read ST.THIN');
+  });
+  ['divx', 'wedx', 'birthx', 'leavex'].forEach((k) => { if (!D.ERA.some(([, r]) => typeof r[k] === 'number')) fail('S1.2-C: D.ERA has no year curve ' + k); else if (!D.ERA.after[k]) fail('S1.2-C: the year curve ' + k + ' does not say what comes after its last year'); });
+  console.log('Tuning desk: ' + keys.length + ' keys, year curves ' + ['divx', 'wedx', 'birthx', 'leavex'].map((k) => k + ' ' + ST.WY(1975)[k] + '/' + ST.WY(2025)[k]).join(', ') + ' (1975/2025).');
+}
+
 // ---- 3b. The laws of the town (S0.6, src/laws.js) ----
 // Every law up to this version holds on the 3 founded towns and on seed 7 after 10 years of play; judging a town takes at
 // most 300 ms (CPU, after its past is written; the median of the 4 towns).

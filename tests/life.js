@@ -328,8 +328,8 @@ function words(r) {
 }
 
 // ---------- the seam check (Y12) ----------
-// The past records fewer of some small things on purpose (ST.coarse): [chance in the past, chance in play]. From S1.2-C
-// the simulation reads ST.THIN itself; until then this copy says the same.
+// The past records fewer of some small things on purpose (ST.coarse): [chance in the past, chance in play]. The
+// simulation reads ST.THIN (sim5.js) itself since S1.2-C; this copy only stands in for code from before it.
 const THIN0 = { arguments: [0.12, 0.5] };
 const THIN = () => { const t = ST.THIN || {}, o = Object.assign({}, THIN0); Object.keys(t).forEach((k) => { o[{ argue: 'arguments' }[k] || k] = t[k]; }); return o; };
 // A jump has a real-year reason when ST.WY names one in either stretch: a recession (econ below 0), the lockdown year, a

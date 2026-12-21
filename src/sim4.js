@@ -983,7 +983,7 @@
   X.caseOpen = (k, evId, culprit, victim, pl) => { const T = ST.T; T.cases.push({ i: T.cases.length, k: k, ev: evId, d: ST.C.day, cu: culprit, v: victim, pl: pl, sus: [], pts: 0, st: 'open' }); T.crime = (T.crime || 0) + 1; return T.cases[T.cases.length - 1]; };
   function burglary(p, a) {
     const T = ST.T, h = HH(p); if (!h || p.t[TR.honest] > 38) return;
-    if (!(h.sav < 500 ? chw(0.004) : a < 28 && p.t[TR.temper] > 58 && chw(0.0012))) return;
+    if (!(h.sav < 500 ? chw(ST.TUNE.burg.v) : a < 28 && p.t[TR.temper] > 58 && chw(0.0012))) return;
     const rich = T.H.filter((x) => !x.gone && x.sav > 14000 && x.i !== h.i && !x.m.some((id) => ST.kin(p, P(id))));
     if (!rich.length) return;
     const vh = pick(rich), v = ST.adults(vh)[0]; if (!v) return;

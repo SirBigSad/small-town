@@ -617,9 +617,9 @@
     grads.forEach((p) => {
       const h = HH(p); p.edu = 1; p.st = 'jobless'; p.jl = C.day;
       const famBiz = p.pa.map((id) => (id >= 0 ? P(id) : null)).some((x) => x && x.job && x.job.role === 'owner');
-      if ((p.gp != null ? p.gp > 2.85 : p.t[TR.wit] > 60) && ch(0.6 - (h && h.sav < 0 ? 0.25 : 0))) { ST.leave1(p, 'college', [e], 1, 1380 + ri(60)); away++; }
+      if ((p.gp != null ? p.gp > 2.85 : p.t[TR.wit] > 60) && ch(ST.TUNE.college.v - (h && h.sav < 0 ? 0.25 : 0))) { ST.leave1(p, 'college', [e], 1, 1380 + ri(60)); away++; }
       else if (ch(0.04 + 0.03 * ST.WY(C.y).war + 0.02 * ST.WY(C.y).draft)) { ST.leave1(p, 'enlisted', [e], 1, 1460 + ri(700)); away++; }
-      else if (!famBiz && (p.t[TR.amb] > 70 ? ch(0.4) : idle > 12 ? ch(0.3) : ch(0.08))) { ST.leave1(p, 'the city', [e], 1); away++; }
+      else if (!famBiz && (p.t[TR.amb] > 70 ? ch(0.4) : idle > 12 ? ch(0.3) : ch(ST.TUNE.city.v))) { ST.leave1(p, 'the city', [e], 1); away++; }
     });
     T.ei[e].x.away = away;
   }
@@ -731,7 +731,7 @@
     const idle = adultsHere().filter((p) => p.st === 'jobless').length;
     const needs = Object.keys(T.need || {});
     if (needs.length && vac > 0 && ch(0.3)) { const k = needs[ri(needs.length)]; ST.arrive(T.need[k], T.L[+k]); }
-    else if (vac > 0 && ((open - idle >= 2 && ch(0.3 * T.econ.x)) || (T.live.length < 150 && ch(0.3)) || (vac > 3 && ch(0.1 * T.econ.x)) || ch(0.015))) ST.arrive();
+    else if (vac > 0 && ((open - idle >= 2 && ch(0.3 * T.econ.x)) || (T.live.length < 150 && ch(0.3)) || (vac > 3 && ch(0.1 * T.econ.x)) || ch(ST.TUNE.arrive.v))) ST.arrive();
     if (ch(1 / 75)) fire();
     if (ch(0.004)) { const a = adultsHere().filter(ST.drives); if (a.length) ST.crash(pick(a), false); }
     T.R.forEach((r) => { if (!r.dead && C.day - r.born > 520) r.dead = 1; });
@@ -952,7 +952,7 @@
     ST.outDay(C);
     { const hk = ST.HK.day; for (let i = 0; i < hk.length; i++) hk[i](C); }
     if (!ST.coarse) moments();
-    const mul = ST.coarse ? 3 : 1, rate = ST.coarse ? 0.2 : 0.6, live = T.live;
+    const mul = ST.coarse ? 3 : 1, rate = ST.THIN.talk[ST.coarse ? 0 : 1], live = T.live;
     // Some people talk to someone today; a seventh of the town gets its weekly look.
     const n = live.length, talks = Math.floor(n * rate + rnd()), turn = (7 - C.day % 7) % 7;
     for (let i = 0; i < talks; i++) { const p = T.P[live[ri(n)]]; if (!p.d && !p.aw) ST.interact(p, mul); }
