@@ -429,7 +429,10 @@
     const pl = !guest && h.pl >= 0 ? T.L[h.pl] : null, owned = !guest && h.own && pl && pl.k === 'home', cut = w.c.map(P).filter((k) => k && !k.d);
     const rest = ks.filter((k) => k !== main && cut.indexOf(k) < 0 && here(k) && HH(k));
     // Paid from the household's own savings (S1.2-C); what is left (a share for the main heir away, the rounding) leaves with it.
-    if (!guest && h.sav > 0) { const mh = here(main) ? HH(main) : null, sav = h.sav, a = Math.round(sav * (rest.length ? 0.6 : 1)), b = rest.length ? Math.round(sav * 0.4 / rest.length) : 0; if (mh) ST.mv('h', h, 'h', mh, a, 'estate'); rest.forEach((k) => { ST.mv('h', h, 'h', HH(k), b, 'estate'); }); }
+    // A child who forgot the round birthday (S5-B, R31: p.why.forgot, the birthday with x.forgot) gets a fifth less of the rest.
+    const fe = p.why.forgot != null ? T.ei[p.why.forgot] : null, fg = fe && fe.x && fe.x.forgot ? fe.x.forgot : null, fw = (k) => (fg && fg.indexOf(k.id) >= 0 ? 0.8 : 1);
+    let forgotCut = false;
+    if (!guest && h.sav > 0) { const mh = here(main) ? HH(main) : null, sav = h.sav, a = Math.round(sav * (rest.length ? 0.6 : 1)); let wt = 0; rest.forEach((k) => { wt += fw(k); }); if (mh) ST.mv('h', h, 'h', mh, a, 'estate'); rest.forEach((k) => { if (fw(k) < 1) forgotCut = true; ST.mv('h', h, 'h', HH(k), Math.round(sav * 0.4 * fw(k) / wt), 'estate'); }); }
     const things = guest ? (h.hl || []).filter((t) => t.of === p.id) : (h.hl || []).slice(); let moved = false, sold = false;
     if (guest && !things.length) return false; // nothing here was theirs to leave
     if (guest) h.hl = h.hl.filter((t) => things.indexOf(t) < 0); else ST.dissolve(h, 'estate');
@@ -437,7 +440,7 @@
     else if (owned) sold = true; // the heir lives away and sells it; it stands empty until someone buys it
     if (things.length) { const keep = here(main) && HH(main) ? HH(main) : guest ? h : null; if (keep) keep.hl = (keep.hl || []).concat(things.map((t) => ({ n: t.n, by: t.by, d: t.d, from: p.id }))); }
     if (ks.length > 1 || cut.length) {
-      const we = ev('will', [p.id, main.id].concat(cut.map((k) => k.id)), { m: cut.length ? 3 : 2, c: [e], p: pl ? pl.i : undefined, x: { cut: cut.length, house: owned ? 1 : 0, moved: moved ? 1 : 0, sold: sold ? 1 : 0, thing: things.length ? things[0].n : '' }, f: -1 });
+      const we = ev('will', [p.id, main.id].concat(cut.map((k) => k.id)), { m: cut.length ? 3 : 2, c: forgotCut ? [e, fe.i] : [e], p: pl ? pl.i : undefined, x: { cut: cut.length, house: owned ? 1 : 0, moved: moved ? 1 : 0, sold: sold ? 1 : 0, thing: things.length ? things[0].n : '', fg: forgotCut ? rest.filter((k) => fw(k) < 1).map((k) => k.id) : undefined }, f: -1 });
       cut.forEach((k) => { ST.bump1(k, main, -35, -30); k.why['grudge' + main.id] = we; ST.mem(k, we, -3); });
       rest.forEach((k) => { if (k.t[TR.amb] > 58) { ST.bump1(k, main, -12, -8); if (k.why['grudge' + main.id] == null) k.why['grudge' + main.id] = we; } }); // (the will is the reason on record: two Thanksgivings may cite it, S5-A)
       const sore = rest.filter((k) => things.length && k.t[TR.trad] > 50)[0];

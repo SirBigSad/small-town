@@ -2166,6 +2166,60 @@ ST.GUIDE.forEach((c, i) => draw('guide ' + c[0], () => UI.guide(A), () => { V.ar
   if (ST.pack() !== before) bad('the S5-A checks changed the town');
   console.log('S5-A: Thanksgiving, ' + ST.dateStr(ST.dnum(want[0], want[1], want[2])) + ': ' + nT + ' tables on Today, ' + nSeat + ' at the host’s house at four by the strip, Thanksgiving at on the People tab, ' + made.length + ' new lines checked.');
 }
+// S5-B (R31, R4): round birthdays and anniversaries (Coming up for your people, "Turns 80 on Saturday" on the Now tab),
+// a fall at home and who found them, a death found days later, a will that gave less to a child who forgot; the new
+// kinds' words, diary lines, Roger's lines and pages. On a copy of the town.
+{
+  const bad = (w) => { fails++; console.log('FAIL S5-B: ' + w); }, W = ST.W, before = ST.pack(), T0 = ST.T, C0 = ST.C;
+  const txt2 = (h) => h.replace(/<[^>]+>/g, ' ');
+  const made = []; let nRow = 0;
+  try {
+    const TC = ST.unpack(ST.pack()), day = TC.day;
+    const dr = (name, fn, set) => { const H2 = DA.harness(ST, TC, { quiet: true }); W.use(H2.A); W.cache.clear(); try { return H2.draw(name, () => fn(H2.A), () => set && set(H2.V)); } finally { W.use(A); W.cache.clear(); } };
+    const ppl = TC.live.map(P), old = ppl.find((q) => ST.age(q, day) > 70 && q.sp >= 0 && P(q.sp) && ST.here(P(q.sp))) || ppl.find((q) => ST.age(q, day) > 60);
+    const b = ppl.find((q) => q !== old && ST.age(q, day) > 30), c = ppl.find((q) => q !== old && q !== b && ST.age(q, day) > 30), hp = ST.HH(old).pl;
+    // A round birthday in four days: move the birthday there (the copy only).
+    const want = day + 4, cw = ST.ymd(want), age80 = 80, b0 = old.b; old.b = ST.dnum(cw.y - age80, cw.m, Math.min(cw.d, 28));
+    if (cw.d <= 28) {
+      const rl = W.roundLine(old, day); if (!/^Turns 80 on [A-Z][a-z]+day$/.test(rl)) bad('the round birthday in four days reads “' + rl + '”');
+      TC.follow = [old.id]; const rows = ST.comingUp({ day: day, hour: 8, min: 0 }, 14).filter((x) => x.p === old.id && /turns 80/.test(x.t)); nRow = rows.length; if (rows.length !== 1) bad(rows.length + ' Coming up rows for a followed person turning 80');
+      const pg = txt2(dr('s5b now', (A2) => UI.person(A2), (V2) => { V2.arg = old.id; V2.tab = 'now'; })); if (pg.indexOf('Turns 80 on ') < 0) bad(ST.full(old) + '’s Now tab does not say Turns 80');
+      TC.follow = [];
+    }
+    old.b = b0;
+    if (W.roundLine(c, day) && !/^(Turns \d+|\d+ years married) (today|tomorrow|on [A-Z][a-z]+day)$/.test(W.roundLine(c, day))) bad('a round line reads “' + W.roundLine(c, day) + '”');
+    const sp = old.sp >= 0 ? P(old.sp) : b;
+    const evs = [
+      { k: 'bday', w: [old.id, b.id, c.id], m: 2, p: hp, x: { n: 80, k: 2, called: [c.id] } }, { k: 'bday', w: [b.id], m: 1, p: hp, x: { n: 16, k: 0, forgot: [c.id] } },
+      { k: 'bday', w: [old.id, b.id], m: 4, p: hp, x: { n: 100, k: 1 } },
+      { k: 'wedanniv', w: [old.id, sp.id, c.id], m: 3, p: hp, x: { n: 50, k: 1 } }, { k: 'wedanniv', w: [old.id, sp.id], m: 2, p: hp, x: { n: 10, k: 0 } },
+      { k: 'fell', w: [old.id], m: 2, p: hp, x: { s: 1 } },
+      { k: 'checked', w: [b.id, old.id], m: 3, p: hp, x: { by: 'coffee', pl: -1, n: 2, k: 2 } }, { k: 'checked', w: [b.id, old.id], m: 3, p: hp, x: { by: 'nb', pl: -1, n: 3, k: 4 } },
+      { k: 'checked', w: [b.id, old.id], m: 3, p: hp, x: { by: 'rt', pl: hp, n: 1, k: 1 } }, { k: 'checked', w: [b.id, old.id], m: 3, p: hp, x: { by: 'lodge', pl: -1, n: 1, k: 3 } },
+      { k: 'death', w: [c.id], m: 3, p: hp, x: { c: 'a stroke', a: 81, late: 6, fb: b.id } }, { k: 'death', w: [c.id], m: 3, p: hp, x: { c: 'a fall at home', a: 84, late: 1 } },
+      { k: 'will', w: [c.id, b.id], m: 2, p: hp, x: { cut: 0, house: 1, moved: 0, sold: 0, thing: '', fg: [old.id] } }];
+    evs.forEach((x) => { const e = Object.assign({ i: TC.eid + 69500 + made.length, d: day, h: 15, c: [] }, x); TC.ei[e.i] = e; TC.E.push(e); made.push(e); });
+    made.forEach((e) => {
+      const tx = ST.text(e); if (!tx || tx === e.k || BAD.test(tx) || /undefined|NaN|\[object/.test(tx)) bad(e.k + ' reads “' + tx + '”');
+      if (!ST.CATMAP[e.k]) bad(e.k + ' has no group');
+      if (e.k === 'death' || e.k === 'will') return;
+      const fp = e.w.map((id) => ST.diary(P(id), e.d, { day: e.d, hour: 23 }).map((x) => x.t).join(' ')).join(' '); if (BAD.test(fp) || /undefined|NaN/.test(fp)) bad(e.k + '’s diary reads “' + fp + '”');
+      const say = W.catchSay({ kind: 'one', e: e, evs: [e], pose: 'talk' }, 0).text; if (!say || /undefined|NaN/.test(say)) bad('Roger over ' + e.k + ' reads “' + say + '”');
+      const pg = txt2(dr('s5b event', (A2) => UI.event(A2), (V2) => { V2.arg = e.i; })); if (/undefined|NaN|\[object/.test(pg)) bad(e.k + '’s page reads “undefined”');
+      if (e.m >= 3 && !W.headline(e)) bad(e.k + ' has no headline');
+    });
+    if (!/turned 80\. Two people came\. .* called\./.test(ST.text(made[0]))) bad('a birthday reads “' + ST.text(made[0]) + '”');
+    if (!/missed coffee twice/.test(ST.text(made[6]))) bad('found by the coffee crowd reads “' + ST.text(made[6]) + '”');
+    if (!/paper still on/.test(ST.text(made[7]))) bad('found by a neighbour reads “' + ST.text(made[7]) + '”');
+    if (!/was found several days later, by /.test(ST.text(made[10]))) bad('a death found late reads “' + ST.text(made[10]) + '”');
+    if (!/found the next day\./.test(ST.text(made[11]))) bad('a fall found the next day reads “' + ST.text(made[11]) + '”');
+    if (!/got a little less than the others/.test(ST.text(made[12]))) bad('a will that remembers who forgot reads “' + ST.text(made[12]) + '”');
+    if (W.headline(made[2]) !== ST.full(old).replace(/ Jr\.$| III$/, '') + ' turns 100' && !/turns 100$/.test(W.headline(made[2]))) bad('a 100th birthday’s headline reads “' + W.headline(made[2]) + '”');
+    const ds = txt2(dr('s5b death', (A2) => UI.event(A2), (V2) => { V2.arg = made[10].i; })); if (ds.indexOf('found several days later') < 0) bad('the death page does not say when they were found');
+  } finally { ST.T = T0; ST.C = C0; W.cache.clear(); }
+  if (ST.pack() !== before) bad('the S5-B checks changed the town');
+  console.log('S5-B: a round birthday on the Now tab and ' + nRow + ' Coming up row, ' + made.length + ' new lines checked (birthdays, anniversaries, a fall, who found them, found late, the will).');
+}
 fails += H.fails; drawn += H.drawn;
 console.log(drawn + ' screens drawn.');
 if (fails) { console.log(fails + ' problems'); process.exit(1); }

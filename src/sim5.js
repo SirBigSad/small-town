@@ -234,6 +234,8 @@
     if (hour < 5 || hour >= 23) { if (p.drink >= 2 && hour >= 23 && r2 < 0.4 && lotOf(T, look, 'bar') >= 0) return retAt(lotOf(T, look, 'bar'), 'closing down the bar', home); return ret(home, 'asleep'); }
     // Seriously ill (p.ill): home sick all day, from the day it began (S1.5, D1). Rare: a few at a time.
     if (p.ill && !p.d && illFrom(T, p) <= day) return ret(home, 'home sick');
+    // Fallen at home and not yet found (S5-B, R4): nobody sees them anywhere.
+    if (p.fell && !p.d && day >= p.fell) return ret(home, 'at home');
     if (a < 5 && !(look.tb && hour >= 12 && hour < 19 && look.tb[p.id] >= 0)) return ret(home, 'at home'); // (the little ones go to the family table too)
     // Nobody goes to work dying, newly widowed, with a new baby or deep in a low stretch (S4-A, I23): home all day.
     if (a >= 16) { const hb = ST.homeBound ? ST.homeBound(p, day, T) : null; if (hb) return ret(home, hb); }

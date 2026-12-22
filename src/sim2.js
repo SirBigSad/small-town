@@ -411,18 +411,22 @@
   // from before build 6 never took it on record (drv 0) and drive anyway; -1 is someone who gave up on it.
   ST.drives = (p) => p.drv > 0 || (p.drv === 0 && (ST.C.day - p.b) / 365.25 >= 19);
   // Sixteen and the driving test. A wreck in the first couple of years is usually only the ditch, and a story for good.
+  // The test itself (S5-B: in play a sixteenth birthday sends them to take it that week, from sim8.js; cause: the birthday).
+  ST.drivingTest = (p, a, cause) => {
+    const T = ST.T;
+    if (ch(0.5 + p.t[TR.wit] / 250 - (p.t[TR.nerve] > 70 ? 0.15 : 0))) {
+      const tries = p.why.drvfail != null ? 2 : 1;
+      p.drv = ST.coarse ? 1 : ev('license', [p.id], { m: 1, h: 10 + ri(6), c: cause != null ? [cause] : [], x: { n: tries } });
+      if (p.drv > 1 && T.ei[p.drv]) T.ei[p.drv].keep = 1; // kept: a first wreck goes back to it
+      delete p.why.drvfail;
+    } else if (a > 18 && ch(0.3)) { p.drv = -1; if (!ST.coarse) ev('moment', [p.id], { m: 1, x: { t: '{0} gave up on the driving test and bought a bicycle.', c: 'family' } }); }
+    else if (p.why.drvfail == null) p.why.drvfail = ST.coarse ? 0 : ev('moment', [p.id], { m: 1, x: { t: '{0} failed the driving test. The cones never stood a chance.', c: 'family' } });
+  };
   function driving(p, a) {
     const T = ST.T, C = ST.C;
-    if (p.drv === 0 && a >= 16 && a < 19.5 && ch(0.03)) {
-      if (ch(0.5 + p.t[TR.wit] / 250 - (p.t[TR.nerve] > 70 ? 0.15 : 0))) {
-        const tries = p.why.drvfail != null ? 2 : 1;
-        p.drv = ST.coarse ? 1 : ev('license', [p.id], { m: 1, h: 10 + ri(6), x: { n: tries } });
-        if (p.drv > 1 && T.ei[p.drv]) T.ei[p.drv].keep = 1; // kept: a first wreck goes back to it
-        delete p.why.drvfail;
-      } else if (a > 18 && ch(0.3)) { p.drv = -1; if (!ST.coarse) ev('moment', [p.id], { m: 1, x: { t: '{0} gave up on the driving test and bought a bicycle.', c: 'family' } }); }
-      else if (p.why.drvfail == null) p.why.drvfail = ST.coarse ? 0 : ev('moment', [p.id], { m: 1, x: { t: '{0} failed the driving test. The cones never stood a chance.', c: 'family' } });
-      return;
-    }
+    // (In play the sixteenth birthday takes the first test, S5-B; the weeks after it are the old path, for a second try
+    // and for anyone who never took it.)
+    if (p.drv === 0 && a >= 16 && a < 19.5 && (ST.coarse || a >= 16.05) && ch(0.03)) { ST.drivingTest(p, a); return; }
     if (p.drv > 0 && a < 20 && ch(0.0022)) {
       const h = HH(p), par = p.pa.map((id) => (id >= 0 ? P(id) : null)).filter((x) => x && here(x) && x.hh === p.hh), whose = par[0] || null;
       const lic = T.ei[p.drv] && T.ei[p.drv].k === 'license' ? p.drv : p.bEv != null ? p.bEv : -1;
@@ -466,6 +470,7 @@
     if (SUDDEN[cause]) causes = (causes || []).concat(condEv(p, ['heart', 'lungs', 'bp'])); p.bur = 1; ST.nameDrop(p);
     const e = ev('death', [p.id], { m: notable ? 4 : 3, c: causes, h: p.dh, x: { c: cause, a: Math.floor(a) } });
     p.dEv = e; if (!away) T.yr.d++;
+    if (ST.foundLate) ST.foundLate(p, e, away); // found days later, living alone (S5-B, sim8.js)
     const jobPl = p.job && p.job.role === 'owner' ? T.L[p.job.pl] : null;
     if (!away) ST.jobGone(p); // a skill nobody there has: Help wanted (S4-C, sim8.js)
     ST.dropRoles(p, true);
@@ -501,7 +506,7 @@
     ST.trimRel(p);
     T.live.forEach((id) => { const o = T.P[id]; if (!o.ch) return; if (o.ch.teach === p.id) ST.mem(o, e, -2); else if (o.ch.bf === p.id) { ST.mem(o, e, -3); G(o, p, 120, e); } });
     { const hk = ST.HK.die; for (let i = 0; i < hk.length; i++) hk[i](p, e); }
-    ST.todo(C.day + 3, 'funeral', { p: p.id, ev: e });
+    ST.todo(C.day + 3 + ((T.ei[e] && T.ei[e].x && T.ei[e].x.late) || 0), 'funeral', { p: p.id, ev: e }); // (found days later, S5-B: the funeral waits)
     ST.relive(); return e;
   };
   function inherit(p, h, e) {

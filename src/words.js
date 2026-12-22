@@ -1038,6 +1038,13 @@
     const y = ST.year(T.day); if (!best || best.y < y - 1) return null;
     const host = P(best.h); return host ? { host: host, n: best.n || best.g.length, y: best.y, own: host.id === p.id } : null;
   };
+  // A round birthday or wedding anniversary in the next week (S5-B, R31): "Turns 80 on Saturday", "25 years married
+  // tomorrow". '' when none.
+  W.roundLine = (p, day) => {
+    const r = ST.roundNext ? ST.roundNext(p, day, 7) : null; if (!r) return '';
+    const dd = r.day - day, when = dd === 0 ? 'today' : dd === 1 ? 'tomorrow' : 'on ' + ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'][ST.ymd(r.day).dow];
+    return r.k === 'bday' ? 'Turns ' + r.n + ' ' + when : r.n + ' years married ' + when;
+  };
   // This year's tables, biggest first: [{ host, n, guests }] (for the holiday card on Today).
   W.tables = (y, max) => {
     const T = ST.T, out = [];
@@ -1290,7 +1297,11 @@
     windfall: (e, x, a) => a && x.amt && (x.k === 'ticket' ? a + ' wins ' + ST.cash(x.amt, e.d) + ' on a scratch ticket' : x.k === 'gravel' ? a + ' sells gravel rights for ' + ST.cash(x.amt, e.d) : a + ' inherits ' + ST.cash(x.amt, e.d)),
     livedown: (e, x, a) => a && x.ln && a + ' turns the ' + x.ln + ' name around',
     // S5-A (R30): a family that could not sit at one table.
-    twodinners: (e, x, a, b) => a && b && 'Two Thanksgiving tables for the family: ' + a + '’s and ' + b + '’s'
+    twodinners: (e, x, a, b) => a && b && 'Two Thanksgiving tables for the family: ' + a + '’s and ' + b + '’s',
+    // S5-B (R31, R4): round birthdays, anniversaries, and somebody who went looking.
+    bday: (e, x, a) => a && x.n && (x.n >= 100 ? a + ' turns 100' : a + ' turns ' + x.n),
+    wedanniv: (e, x, a, b) => a && b && x.n && a + ' and ' + b + ' mark ' + x.n + ' years',
+    checked: (e, x, a, b) => a && b && a + ' finds ' + b + ' after a fall'
   };
   // E28: a short headline, the way a small paper would set it. Falls back to the first sentence of the story.
   W.headline = (e) => {
@@ -1732,6 +1743,10 @@
     if (item.kind === 'one' && item.e.k === 'drovealone') return { text: v('drovealone', ['A long drive alone.', 'The truck’s quiet now.']), pose: 'sad' };
     // Holidays and the family table (S5-A, R30).
     if (item.kind === 'one' && item.e.k === 'thanks') { const t = item.e.x && item.e.x.top && item.e.x.top[0], h = t && P(t[0]); return { text: h ? v('thanks', [cap(numw(t[1]).toLowerCase()) + ' people at ' + h.fn + '’s table.', 'The biggest table in town was ' + h.fn + '’s: ' + numw(t[1]).toLowerCase() + ' chairs.']) : v('thanks0', ['Turkey all over town.']), pose: 'cheer' }; }
+    // Birthdays, anniversaries, and somebody who noticed (S5-B, R31, R4).
+    if (item.kind === 'one' && item.e.k === 'bday') { const q = P(item.e.w[0]), n = (item.e.x && item.e.x.n) || 0; return { text: n >= 100 ? v('bday100', ['A hundred years! Somebody get a bigger cake.', 'One hundred candles. The fire department was on standby.']) : v('bday', [q ? q.fn + ' is ' + n + ' today.' : 'Somebody’s birthday.', 'Cake and candles.', n >= 80 ? n + ' and still going.' : 'Happy birthday, ' + (q ? q.fn : 'friend') + '.']), pose: 'cheer' }; }
+    if (item.kind === 'one' && item.e.k === 'wedanniv') { const n = (item.e.x && item.e.x.n) || 0; return { text: v('wedanniv', n >= 50 ? [cap(numw(n).toLowerCase()) + ' years. Imagine that.', 'Half a century, side by side.'] : [cap(numw(n).toLowerCase()) + ' years married.', 'Still together after ' + numw(n).toLowerCase() + ' years.']), pose: 'blush' }; }
+    if (item.kind === 'one' && item.e.k === 'checked') { const q = P(item.e.w[0]); return { text: v('checked', [(q ? q.fn : 'Somebody') + ' went looking. Good thing ' + ST.pro(q, 'he') + ' did.', 'Somebody noticed. That’s a small town for you.', 'Found in time, because somebody noticed.']), pose: 'talk' }; }
     if (item.kind === 'one' && item.e.k === 'tablefight') return { text: v('tablefight', ['Every family has one Thanksgiving like this.', 'Pass the pie, and duck.']), pose: 'squint' };
     if (item.kind === 'one' && item.e.k === 'twodinners') return { text: v('twodinners', ['One family, two turkeys.', 'Some families can’t sit at one table any more.']), pose: 'sad' };
     if (item.kind === 'one' && item.e.k === 'emptychair') return { text: v('emptychair', ['Somebody’s missing at the table this year.', 'The first holiday with an empty chair is the hardest.']), pose: 'sad' };

@@ -856,6 +856,195 @@
     }
   });
 
+  // ---------- Birthdays and anniversaries (S5-B, R31) ----------
+  // In play only (the past keeps no birthdays): each day the day of the year's index (ST.K(T).bdoy, built from the
+  // living's births and wedding days, rebuilt when the list of the living changes or someone marries; February 29 is
+  // kept on the 28th) gives the round birthdays and wedding anniversaries. Who came: the household and everyone here
+  // fond of them (over 40), 20 at most, nearest first; children away came (a promise to come home, or how much they
+  // miss home), called, or forgot (the parent thinks less of them, p.why.forgot: the will remembers). A sixteenth
+  // birthday sends them to take the driving test that week (ST.drivingTest, sim2.js).
+  const ROUNDB = { 16: 1, 18: 1, 21: 1, 30: 1, 40: 1, 50: 1, 60: 1, 70: 1, 75: 1, 80: 1, 90: 1, 100: 1 }, ROUNDW = { 10: 1, 25: 1, 40: 1, 50: 1, 60: 1 };
+  ST.ROUNDB = ROUNDB; ST.ROUNDW = ROUNDW;
+  const bdoyBuild = (T) => {
+    const b = {}, w = {}, add = (m, k, id) => { (m[k] || (m[k] = [])).push(id); };
+    for (let i = 0; i < T.live.length; i++) { const p = T.P[T.live[i]]; add(b, ST.doyKey(p.b), p.id); if (p.sp >= 0 && p.ms && p.id < p.sp) add(w, ST.doyKey(p.ms), p.id); }
+    return { b: b, w: w };
+  };
+  ST.bdoy = (T) => { const K = ST.K(T); if (!K.bdoy || K.bdoy.live !== T.live) K.bdoy = { live: T.live, m: bdoyBuild(T) }; return K.bdoy.m; };
+  ST.hook('ev', (e) => { if (e.k === 'wedding' || e.k === 'divorce') { const K = ST.K(ST.T); K.bdoy = null; } });
+  ST.KCHK.push((T) => { const o = ST.K(T).bdoy; if (!o || o.live !== T.live) return null; return JSON.stringify(o.m) === JSON.stringify(bdoyBuild(T)) ? null : 'the birthday index differs from a rebuild'; });
+  // The round birthday or anniversary in the next days (display: Coming up, "Turns 80 on Saturday"). Pure:
+  // { k: 'bday' or 'wedanniv', n, day } or null.
+  ST.roundNext = (p, day, span) => {
+    if (!p || p.d || p.aw) return null;
+    for (let d = day; d < day + (span || 7); d++) {
+      const c = ST.ymd(d); if (c.m === 1 && c.d === 29) continue; const k = ST.doyKey(d);
+      if (ST.doyKey(p.b) === k) { const n = c.y - ST.year(p.b); if (ROUNDB[n]) return { k: 'bday', n: n, day: d }; }
+      const s = p.sp >= 0 ? ST.T.P[p.sp] : null;
+      if (s && here(s) && !p.sep && p.ms && ST.doyKey(p.ms) === k) { const n = c.y - ST.year(p.ms); if (ROUNDW[n]) return { k: 'wedanniv', n: n, day: d }; }
+    }
+    return null;
+  };
+  // The wedding of a couple, on its day (T.E is in day order: a binary search to the day).
+  const wedEv = (T, p) => {
+    const E = T.E; let lo = 0, hi = E.length; while (lo < hi) { const m = (lo + hi) >> 1; if (E[m].d < p.ms) lo = m + 1; else hi = m; }
+    for (let i = lo; i < E.length && E[i].d === p.ms; i++) if (E[i].k === 'wedding' && E[i].w.indexOf(p.id) >= 0) return E[i].i;
+    return -1;
+  };
+  // Who came, for the people the day is for (ps): the household and those fond of them, closest first; children away.
+  const guests = (T, ps, C) => {
+    const seen = {}, out = [], sc = new Map();
+    for (let n = 0; n < ps.length; n++) seen[ps[n].id] = 1;
+    for (let n = 0; n < ps.length; n++) {
+      const p = ps[n], h = HH(p);
+      if (h) for (let i = 0; i < h.m.length; i++) { const q = T.P[h.m[i]]; if (!seen[q.id] && here(q)) { seen[q.id] = 1; out.push(q); sc.set(q, 200 + ST.aff(q, p)); } }
+      const ks = ST.rkeys(p);
+      for (let i = 0; i < ks.length; i++) { const q = T.P[+ks[i]]; if (!q || seen[q.id] || !here(q)) continue; const v = ST.aff(q, p); if (v > 40 && ageAt(q, C.day) >= 5) { seen[q.id] = 1; out.push(q); sc.set(q, v + (ST.kin(q, p) ? 30 : 0)); } }
+    }
+    out.sort((a, b) => sc.get(b) - sc.get(a) || a.id - b.id);
+    return out.slice(0, 20 - ps.length);
+  };
+  // Children away: a promise to come home, or how much they miss home; else they called, or forgot.
+  const awayKids = (T, ps, C) => {
+    const came = [], called = [], forgot = [], seen = {};
+    for (let n = 0; n < ps.length; n++) for (let i = 0; i < ps[n].kids.length; i++) {
+      const q = T.P[ps[n].kids[i]]; if (!q || seen[q.id] || q.d || !q.aw || q.jail || ageAt(q, C.day) < 18) continue; seen[q.id] = 1;
+      const v = Math.max(0, ST.aff(q, ps[0])), pr = T.W && T.W.some((w) => w.k === 'home' && !w.st && w.a === q.id);
+      if (pr || ch(v / 220)) came.push(q.id); else if (ch(0.35 + v / 140)) called.push(q.id); else forgot.push(q.id);
+    }
+    return { came: came, called: called, forgot: forgot };
+  };
+  const bdayOf = (T, p, n, C) => {
+    const g = guests(T, [p], C), ak = awayKids(T, [p], C), w = [p.id].concat(ak.came, g.map((q) => q.id)).slice(0, 20), h = HH(p);
+    const c = p.bEv > 0 && T.ei[p.bEv] ? [p.bEv] : [];
+    const x = { n: n, k: w.length - 1 }; if (ak.called.length) x.called = ak.called; if (ak.forgot.length) x.forgot = ak.forgot;
+    const e = ev('bday', w, { m: n >= 100 ? 4 : n >= 80 ? 2 : 1, h: n >= 18 && n < 70 ? 19 : 15, p: h && h.pl >= 0 ? h.pl : undefined, c: c, x: x, f: 2 });
+    p.n[2] = Math.min(100, p.n[2] + 10);
+    for (let i = 1; i < Math.min(w.length, 4); i++) { const q = T.P[w[i]]; if (here(q)) ST.bump(p, q, 2, 1); }
+    if (ak.forgot.length) { for (let i = 0; i < ak.forgot.length; i++) ST.bump1(p, T.P[ak.forgot[i]], -10, -4); p.why.forgot = X.hold(e); }
+    if (n === 16 && p.drv === 0 && ST.drivingTest) ST.drivingTest(p, 16, e);
+  };
+  const annivOf = (T, p, s, n, C) => {
+    const we = wedEv(T, p); if (we < 0) return; // (a wedding from before the town's story begins: no anniversary on record)
+    const g = guests(T, [p, s], C), ak = awayKids(T, [p, s], C), w = [p.id, s.id].concat(ak.came, g.map((q) => q.id)).slice(0, 20);
+    const x = { n: n, k: w.length - 2 }; if (ak.called.length) x.called = ak.called; if (ak.forgot.length) x.forgot = ak.forgot;
+    const h = HH(p), e = ev('wedanniv', w, { m: n >= 50 ? 3 : 2, h: 18, p: h && h.pl >= 0 ? h.pl : undefined, c: [we], x: x, f: 2 });
+    ST.bump(p, s, 4, 2);
+    if (ak.forgot.length) for (let k = 0; k < 2; k++) { const a = k ? s : p; for (let i = 0; i < ak.forgot.length; i++) { const q = T.P[ak.forgot[i]]; if (a.kids.indexOf(q.id) >= 0) { ST.bump1(a, q, -10, -4); a.why.forgot = X.hold(e); } } }
+  };
+  ST.hook('day', (C) => {
+    if (ST.coarse || (C.m === 1 && C.d === 29)) return;
+    const T = ST.T, m = ST.bdoy(T), k = ST.doyKey(C.day), b = m.b[k], w = m.w[k];
+    if (b) for (let i = 0; i < b.length; i++) { const p = T.P[b[i]]; if (!here(p)) continue; const n = C.y - ST.year(p.b); if (ROUNDB[n]) bdayOf(T, p, n, C); }
+    if (w) for (let i = 0; i < w.length; i++) { const p = T.P[w[i]], s = p.sp >= 0 ? T.P[p.sp] : null; if (!here(p) || !s || !here(s) || p.sep || ST.doyKey(p.ms) !== k) continue; const n = C.y - ST.year(p.ms); if (ROUNDW[n] && n > 0) annivOf(T, p, s, n, C); }
+  });
+
+  // ---------- Somebody notices (S5-B, R4) ----------
+  // Someone over 80 who lives alone can fall at home and not get up (about one in 120 a week, ST.TEST.fell for the
+  // tests; the plan's 1 in 400 gave about four falls a town in 60 years, since most who are widowed past 78 move in with family, so 1 in 120). Who notices is whoever would have seen them on an ordinary day: their circles (the coffee crowd most of all),
+  // the people at their usual place and hour, and the neighbours who are fond of them. In play the fall waits, lying
+  // there, for 3 to 7 days (p.fell the day, p.fld the last day they can last): each day those whose meeting or usual came
+  // round without them, and the neighbours from the second day, look in with a chance of kindness / 100 times the days
+  // missed / 3, the fondest first; found, it is 'checked' and a broken hip (p.ill, longer the later they were found);
+  // not found by the last day, a death. In the past the fall is settled with one roll: 0.15, +0.35 in a circle, +0.25
+  // with a usual, +0.2 with a kind neighbour, 0.85 at most; the one who would most likely have come is named.
+  const FRAIL = { knees: 1, back: 1, arth: 1, heart: 1, bp: 1, mem: 1, lungs: 1 };
+  const fallCause = (T, p) => {
+    const hc = p.hc || []; for (let i = 0; i < hc.length; i++) if (FRAIL[hc[i][0]] && hc[i][3] > 0 && T.ei[hc[i][3]]) return hc[i][3];
+    const w = p.wid != null ? T.P[p.wid] : null; if (w && w.dEv > 0 && T.ei[w.dEv]) return w.dEv;
+    const r = p.why.retired; if (r != null && T.ei[r]) return r;
+    return p.bEv > 0 && T.ei[p.bEv] ? p.bEv : -1;
+  };
+  const inGroup = (T, p) => { if (!p.g) return null; for (let i = 0; i < p.g.length; i++) { const g = T.G[p.g[i]]; if (g && !g.gone && g.m.length > 1) return g; } return null; };
+  const kindNb = (T, p) => { const ns = ST.nbAdults(p); for (let i = 0; i < ns.length; i++) if (ST.aff(ns[i], p) > 20 && ns[i].t[TR.kind] > 50) return ns[i]; return null; };
+  const canLook = (q, C) => here(q) && !q.jail && !q.fell && ageAt(q, C.day) >= 14;
+  // Everyone who might come looking: [person, how they know (a circle's key, 'rt' a usual, 'nb' next door), place].
+  const lookers = (T, p, C) => {
+    const out = [], seen = {}; seen[p.id] = 1;
+    const add = (q, by, pl) => { if (q && !seen[q.id] && canLook(q, C)) { seen[q.id] = 1; out.push([q, by, pl]); } };
+    if (p.g) for (let i = 0; i < p.g.length; i++) { const g = T.G[p.g[i]]; if (!g || g.gone) continue; const pl = X.gplace(g); for (let j = 0; j < g.m.length; j++) add(T.P[g.m[j]], g.k, pl); }
+    if (p.rt) for (let i = 0; i < p.rt.length; i++) { const e = p.rt[i], ms = ST.slotMates(p, X.rtKey(e)); for (let j = 0; j < ms.length; j++) add(ms[j], 'rt', e[0]); }
+    const ns = ST.nbAdults(p); for (let i = 0; i < ns.length; i++) if (ST.aff(ns[i], p) > 20) add(ns[i], 'nb', -1);
+    return out;
+  };
+  const brokenHip = (T, p, ce, k, C) => { p.ill = { k: 'a broken hip', until: C.day + 40 + 20 * k + ri(30), ev: ce }; };
+  const checkedEv = (T, p, q, by, pl, n, k, fe, C) => {
+    const h = HH(p), ce = ev('checked', [q.id, p.id], { m: 3, h: 8 + ri(10), p: h && h.pl >= 0 ? h.pl : undefined, c: [fe], x: { by: by, pl: pl, n: n, k: k } });
+    ST.bump(p, q, 20, 15); q.rep = clamp(q.rep + 3, -100, 100);
+    return ce;
+  };
+  const fallNow = (T, p, C) => {
+    const cz = fallCause(T, p); if (cz < 0) return;
+    const h = HH(p), hr = 6 + ri(16), fe = X.hold(ev('fell', [p.id], { m: 2, h: hr, p: h.pl >= 0 ? h.pl : undefined, c: [cz], x: { s: 1 } }));
+    if (!ST.coarse) { p.fell = C.day; p.fld = C.day + 3 + ri(5); p.why.fell = fe; const K = ST.K(T); K.wd = null; K.at = null; if (K.fl) K.fl.push(p.id); return; }
+    const g = inGroup(T, p), nb = kindNb(T, p), surv = Math.min(0.85, 0.15 + (g ? 0.35 : 0) + (p.rt && p.rt.length ? 0.25 : 0) + (nb ? 0.2 : 0));
+    if (!ch(surv)) { ST.die(p, 'a fall at home', [fe], hr); return; }
+    const ls = lookers(T, p, C);
+    let best = null, bv = -1e9; for (let i = 0; i < ls.length; i++) { const v = ls[i][0].t[TR.kind] + ST.aff(ls[i][0], p); if (v > bv) { bv = v; best = ls[i]; } }
+    // (Nobody to name: they got to the telephone themselves.)
+    const k = 1 + ri(2), ce = best ? checkedEv(T, p, best[0], best[1], best[2], best[1] === 'nb' ? k - 1 : best[1] === 'rt' || best[1] === 'coffee' ? 2 : 1, k, fe, C) : fe;
+    brokenHip(T, p, ce, k, C);
+  };
+  ST.hook('week', (p) => {
+    if (p.fell || p.ill || p.d || p.aw) return;
+    const C = ST.C; if (C.day - p.b < 80 * 365.25) return;
+    const h = HH(p); if (!h || h.m.length !== 1 || h.pl < 0) return;
+    if (ch((ST.TEST.fell || 1) / 120)) fallNow(ST.T, p, C);
+  });
+  // Each day in play: the days the meetings and usuals came round without them, and who looks in.
+  const missed = (g, e, from, to) => {
+    let n = 0; for (let d = from + 1; d <= to; d++) { const c = ST.ymd(d); if (g ? X.meets(g, c) : (e[1] & (1 << c.dow))) n++; } return n;
+  };
+  const fallDay = (T, p, C) => {
+    const fe = p.why.fell != null && T.ei[p.why.fell] ? p.why.fell : -1, k = C.day - p.fell;
+    if (k <= 0) return;
+    const ls = lookers(T, p, C), cand = [];
+    for (let i = 0; i < ls.length; i++) {
+      const q = ls[i][0], by = ls[i][1]; let n = 0;
+      if (by === 'nb') n = k - 1;
+      else if (by === 'rt') { for (let j = 0; j < p.rt.length; j++) if (p.rt[j][0] === ls[i][2] && (p.rt[j][1] & (1 << C.dow))) n = Math.max(n, missed(null, p.rt[j], p.fell, C.day)); }
+      else { for (let j = 0; j < p.g.length; j++) { const g = T.G[p.g[j]]; if (g && !g.gone && g.k === by && X.meets(g, C)) n = missed(g, null, p.fell, C.day); } }
+      if (n > 0) cand.push([q, by, ls[i][2], n]);
+    }
+    cand.sort((a, b) => ST.aff(b[0], p) - ST.aff(a[0], p) || a[0].id - b[0].id);
+    for (let i = 0; i < cand.length; i++) {
+      const c = cand[i]; if (!ch(c[0].t[TR.kind] / 100 * c[3] / 3)) continue;
+      p.fell = 0; p.fld = 0; delete p.why.fell;
+      brokenHip(T, p, fe > 0 ? checkedEv(T, p, c[0], c[1], c[2], c[3], k, fe, C) : -1, k, C);
+      const K = ST.K(T); K.wd = null; K.at = null; return;
+    }
+    if (C.day >= p.fld) { p.fell = 0; p.fld = 0; delete p.why.fell; ST.die(p, 'a fall at home', fe > 0 ? [fe] : [], 6 + ri(16)); }
+  };
+  // (Who is lying there, kept beside the town as ST.K(T).fl and rebuilt from T.P when empty: never a daily walk of everyone.)
+  const fallen = (T) => { const K = ST.K(T); if (!K.fl) { K.fl = []; for (let i = 0; i < T.P.length; i++) if (T.P[i].fell) K.fl.push(i); } return K.fl; };
+  ST.KCHK.push((T) => { const o = ST.K(T).fl; if (!o) return null; const f = []; for (let i = 0; i < T.P.length; i++) if (T.P[i].fell) f.push(i); return o.slice().sort((a, b) => a - b).join() === f.join() ? null : 'the list of people lying where they fell differs from a rebuild'; });
+  ST.hook('day', (C) => {
+    if (ST.coarse) return;
+    const T = ST.T, fl = fallen(T); if (!fl.length) return;
+    const ids = fl.slice(); for (let i = 0; i < ids.length; i++) { const p = T.P[ids[i]]; if (p.fell) fallDay(T, p, C); }
+    for (let i = fl.length - 1; i >= 0; i--) if (!T.P[fl[i]].fell) fl.splice(i, 1);
+  });
+  // Found days later (S5-B): someone living alone who dies of something natural, in no circle and with no neighbour fond
+  // of them, and whom no one in the family checked on within two days, is found 2 to 9 days later (x.late; x.fb who
+  // found them, a neighbour or family, when anyone did), and the family here carries it (why.guilt). Called by ST.die
+  // (sim2.js) right after the death is written, while the household is still theirs.
+  const UNNAT = /wreck|mill|fight|flood|fire|tornado|prison|farm accident|overdose/;
+  ST.foundLate = (p, e, away) => {
+    const T = ST.T, C = ST.C, h = HH(p), x = T.ei[e];
+    if (p.fell) { p.fell = 0; const fl = ST.K(T).fl, i = fl ? fl.indexOf(p.id) : -1; if (i >= 0) fl.splice(i, 1); } p.fld = 0;
+    if (away || !x || !h || h.m.length !== 1 || h.pl < 0 || UNNAT.test(p.cz || '') || ageAt(p, C.day) < 40) return;
+    // (A fall nobody found in time is always found after: soon by those who would have come, later with nobody.)
+    const fall = p.cz === 'a fall at home', ns = ST.nbAdults(p); let near = !!inGroup(T, p);
+    for (let i = 0; i < ns.length && !near; i++) if (ST.aff(ns[i], p) > 20) near = true;
+    if (near && !fall) return;
+    const kin = [], fam = p.kids.concat(ST.sibs(p)); for (let i = 0; i < fam.length; i++) { const q = T.P[fam[i]]; if (q && here(q) && !q.jail && kin.indexOf(q) < 0) kin.push(q); }
+    kin.sort((a, b) => ST.aff(b, p) - ST.aff(a, p) || a.id - b.id);
+    if (!fall) for (let i = 0; i < kin.length; i++) if (ST.aff(kin[i], p) > 30 && ch(0.3 + ST.aff(kin[i], p) / 200)) return; // (called, and drove over when nobody answered)
+    const fb = kin[0] || ns[0] || null, xx = x.x || (x.x = {});
+    xx.late = near ? 1 + ri(3) : 2 + ri(8); if (fb) xx.fb = fb.id;
+    for (let i = 0; i < kin.length; i++) { kin[i].why.guilt = e; }
+  };
+
   // ---------- New towns and old saves ----------
   const init0 = X.init;
   X.init = (T) => { init0(T); T.wxl = ''; T.tg = {}; T.council.block = {}; };

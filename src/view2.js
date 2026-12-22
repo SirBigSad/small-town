@@ -319,6 +319,27 @@
     firstholiday: (e, F) => F.p(e.w[0]) + '’s first Thanksgiving without ' + F.f(e.w[1]) + '.'
   });
   Object.assign(CAT, { thanks: 'town', tablefight: 'trouble', twodinners: 'family', emptychair: 'loss', firsttable: 'family', firstholiday: 'loss' });
+  // Stage S5-B (R31, R4): round birthdays and anniversaries, a fall at home, and somebody who noticed.
+  const cameW = (k) => (k <= 0 ? '' : ' ' + (k === 1 ? 'One person came.' : nwT(k).replace(/^./, (c) => c.toUpperCase()) + ' people came.'));
+  const timesW = (n) => (n <= 1 ? 'once' : n === 2 ? 'twice' : nwT(n) + ' times');
+  const calledW = (e, F) => { const c = (e.x && e.x.called) || []; const ns = c.filter((id) => P(id)).map((id) => F.f(id)); return ns.length ? ' ' + list(ns) + ' called.' : ''; };
+  Object.assign(TXT, {
+    bday: (e, F) => F.p(e.w[0]) + ' turned ' + ((e.x && e.x.n) || '') + '.' + cameW((e.x && e.x.k) || 0) + calledW(e, F),
+    wedanniv: (e, F) => F.p(e.w[0]) + ' and ' + F.p(e.w[1]) + ': ' + ((e.x && e.x.n) || '') + ' years married.' + cameW((e.x && e.x.k) || 0) + calledW(e, F),
+    fell: (e, F) => F.p(e.w[0]) + ' fell at home and couldn’t get up.',
+    checked: (e, F, T) => {
+      const x = e.x || {}, q = P(e.w[1]), g = D.GROUPS && D.GROUPS[x.by], him = ST.pro(q, 'him'), found = ', and found ' + him + ' on the kitchen floor.';
+      if (x.by === 'nb') return F.p(e.w[0]) + ' saw the paper still on ' + F.f(e.w[1]) + '’s porch' + (x.n > 1 ? ' ' + nwT(x.n) + ' mornings running' : '') + ', knocked, and found ' + him + ' on the kitchen floor.';
+      if (x.by === 'coffee') return F.p(e.w[0]) + ' drove out to ' + F.f(e.w[1]) + '’s when ' + F.f(e.w[1]) + ' missed coffee ' + timesW(x.n || 1) + found;
+      if (x.by === 'rt') { const l = x.pl != null && x.pl >= 0 && T.L[x.pl] ? ST.plName(T.L[x.pl]) : 'the usual place'; return F.p(e.w[0]) + ' went looking when ' + F.f(e.w[1]) + ' didn’t turn up at ' + l + ' ' + timesW(x.n || 1) + found; }
+      return F.p(e.w[0]) + ' went looking when ' + F.f(e.w[1]) + ' missed ' + (g ? g.n : 'the meeting') + (x.n > 1 ? ' ' + timesW(x.n) : '') + found;
+    }
+  });
+  // A death found days later (x.late, x.fb): the death page says who found them and when.
+  { const d0 = TXT.death; TXT.death = (e, F, T) => { const s = d0(e, F, T), x = e.x || {}; if (!x.late) return s; const q = P(e.w[0]); return s + ' ' + ST.pro(q, 'He') + ' was found ' + (x.late <= 1 ? 'the next day' : x.late <= 3 ? 'a few days later' : 'several days later') + (x.fb != null && P(x.fb) ? ', by ' + F.f(x.fb) : '') + '.'; }; }
+  // A will that gave a little less to a child who forgot the birthday.
+  { const w0 = TXT.will; TXT.will = (e, F, T) => { const s = w0(e, F, T), fg = e.x && e.x.fg; if (!fg || !fg.length) return s; const ns = fg.filter((id) => P(id)).map((id) => F.f(id)); return ns.length ? s + ' ' + list(ns) + ' got a little less than the others.' : s; }; }
+  Object.assign(CAT, { bday: 'family', wedanniv: 'love', fell: 'loss', checked: 'family' });
   Object.assign(CAT, { vfdretire: 'town', torch: 'town', pancake: 'town', rivalopen: 'work', pricewar: 'money', warover: 'work', farmback: 'work', farmsold: 'money', titlerun: 'school', gteam: 'school', ggame: 'school', gseason: 'school', gtitle: 'school' });
   Object.assign(CAT, { shortweeks: 'work', fullweeks: 'work', millrumor: 'gossip', millfight: 'town', millnotice: 'work', millreprieve: 'work', leanyear: 'money', shoplocal: 'town', shophit: 'work', petition: 'town', staked: 'town', newhouse: 'town', tight: 'money', secondjob: 'money', bill: 'money' });
 
@@ -570,6 +591,10 @@
     emptychair: (e, p) => (e.w[0] === p.id ? 'Set one place too many out of habit. Left it.' : ''),
     firsttable: (e, p) => (e.w[0] === p.id ? (e.x && e.x.ok ? 'First Thanksgiving with the whole family. They made room for me.' : 'First Thanksgiving with the whole family. I kept quiet and passed the rolls.') : e.w[1] === p.id ? 'A new face at the table this year.' : ''),
     firstholiday: (e, p) => (e.w[0] === p.id ? 'First Thanksgiving without ' + nm1(e.w[1]) + '. I made the stuffing the way ' + ST.pro(P(e.w[1]), 'he') + ' liked it.' : ''),
+    bday: (e, p) => { const x = e.x || {}; if (!mine(e, p)) return e.w.indexOf(p.id) > 0 ? (x.n >= 80 ? nm1(e.w[0]) + ' turned ' + x.n + '. Still sharp as a tack.' : 'Cake for ' + nm1(e.w[0]) + '. ' + x.n + '.') : ''; return x.forgot && x.forgot.length ? 'Turned ' + x.n + '. ' + nm1(x.forgot[0]) + ' didn’t call. I kept the phone by my chair all day.' : x.n === 16 ? 'Sixteen. The driving test is next week.' : x.n >= 80 ? 'Turned ' + x.n + '. I don’t know where it all went.' : 'Turned ' + x.n + '. ' + (x.k > 4 ? 'The house was full.' : 'A quiet one.'); },
+    wedanniv: (e, p) => (e.w[0] === p.id || e.w[1] === p.id ? (e.x && e.x.n >= 50 ? (e.x.n) + ' years. People keep asking the secret. There isn’t one.' : (e.x && e.x.n) + ' years married today. ' + nm1(e.w[e.w[0] === p.id ? 1 : 0]) + ' remembered.') : ''),
+    fell: (e, p) => (mine(e, p) ? 'Slipped in the kitchen. Couldn’t get up. The clock was so loud.' : ''),
+    checked: (e, p) => (mine(e, p) ? 'Something told me to go over. I’m glad I listened.' : e.w[1] === p.id ? 'I don’t know how long I’d have been there. ' + nm1(e.w[0]) + ' came.' : ''),
     spotted: (e, p) => (mine(e, p) ? 'Saw a glow out the window at three in the morning. Called it in and ran over with a hose.' : 'They say ' + nm1(e.w[0]) + ' saw the fire first. We owe ' + (P(e.w[0]) ? ST.pro(P(e.w[0]), 'him') : 'them') + ' everything.')
   });
   // A small moment told by someone in it: "{0} brought {1} a pie" becomes "Shelby brought me a pie" in the diary of {1}.
@@ -731,6 +756,8 @@
       else if (t.k === 'merge' && !T.flags.keepSchool && !T.flags.schoolClosed) add(t.d, 9, 'The county decides whether the school is merged away.', { ev: T.mergeEv, cat: 'school' });
     });
     T.live.forEach((id) => { const p = T.P[id]; if (p.preg && p.preg.due >= now.day) add(p.preg.due, 12, F.p(p.id) + (ok(p.preg.fa) && !P(p.preg.fa).aw && ST.aliveAt(P(p.preg.fa), now) ? ' and ' + F.p(p.preg.fa) + ' have' : ' has') + ' a baby due.', { p: p.id, cat: 'family', sec: !p.preg.told, about: 1 }); });
+    // Round birthdays and anniversaries of your people this week (S5-B, R31).
+    if (ST.roundNext) (T.follow || []).forEach((id) => { const p = P(id); if (!p || !here(p)) return; let d = now.day; for (let n = 0; n < 2; n++) { const r = ST.roundNext(p, d, now.day + 8 - d); if (!r) break; if (r.k === 'bday') add(r.day, 15, F.p(p.id) + ' turns ' + r.n + '.', { p: p.id, cat: 'family' }); else if (p.id < p.sp || (T.follow || []).indexOf(p.sp) < 0) add(r.day, 18, F.p(p.id) + ' and ' + F.p(p.sp) + ': ' + r.n + ' years married.', { p: p.id, cat: 'love' }); d = r.day + 1; } });
     const c0 = T.council, hall = T.L.find((l) => l.k === 'hall'), sch = T.L.find((l) => l.k === 'school'), church = T.L.find((l) => l.k === 'church');
     for (let d = now.day; d <= end; d++) {
       const c = ST.ymd(d);

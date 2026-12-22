@@ -13,6 +13,8 @@
     items: [
       { t: 'Holidays: school’s out at Christmas, the mill shuts, and families gather at Grandma’s table.', try: 'Skip to Thanksgiving: Today lists the biggest family tables. Tap one: the Map shows the house at four in the afternoon with the family inside. Open someone at a table: the People tab says “Thanksgiving at” and the host.' },
       { t: 'At the table: a new husband or wife the first time, an empty chair, a fight over the pie, and a family that splits into two dinners after the will.', try: 'After Thanksgiving, open Catch up: the family stories from the day are there with Roger’s lines.' },
+      { t: 'Round birthdays and big anniversaries: who came, who called from away, and who forgot (the will remembers). At sixteen, the driving test that week.', try: 'Follow someone with a round birthday coming up: Coming up on Today and their Now tab say “Turns 80 on Saturday”. After the day, Catch up shows who came.' },
+      { t: 'Somebody notices: an old person living alone who falls at home is found by the coffee crowd, a regular at the same place or a neighbor. Someone nobody looks in on may not be found for days.', try: 'Open a death of someone old who lived alone: when it took days to find them, the story says so and who found them.' },
       'Not yet tried on a phone.'
     ]
   };

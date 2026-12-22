@@ -213,6 +213,9 @@
       h += '<div class="card rightnow"><div class="eyebrow live-line"><span class="dot live"></span>Right now</div><p class="ctext ink">' + esc(rn.line) + '</p>' + (rn.why ? '<p class="ctext">' + esc(rn.why) + '</p>' : '')
         + '<div class="acts">' + (others.some((id) => snap.where[id] && snap.where[id].act !== 'asleep') && w.pl >= 0 && w.act !== 'asleep' ? btn('listen', p.id, 'btn ghost small', icon('talk', 'sm') + 'Listen in') : '') + (pl ? btn('showmap', 'p:' + p.id, 'btn ghost small', icon('pin', 'sm') + 'On the map') : '') + '</div></div>';
     }
+    // A round birthday or anniversary this week (S5-B, R31).
+    const rl = !gone && W.roundLine ? W.roundLine(p, now.day) : '';
+    if (rl) h += '<div class="card"><p class="ctext ink">' + esc(rl) + '.</p></div>';
     // Usually (S1-B): the habits that put them in the same place at the same hour, with the year each began.
     if (!gone && p.rt) { const us = W.usual(p); if (us.length) h += LOOK.label('Usually') + '<div class="list boxed">' + us.map((u) => LOOK.row({ act: 'place', arg: u.pl, icon: 'pin', title: esc(u.when), sub: esc(u.what) + ' · since ' + u.since })).join('') + '</div>'; }
     // Trained by (S4-C, R8), under Usually: the old hand they were put with at the job they have now; the line under the
