@@ -1266,7 +1266,7 @@
     opened: (e, x, a) => (x.type === 'farm' ? a && a + ' takes over a farm' : plOf(e) && 'New in town: ' + plOf(e)),
     orphans: (e, x) => { const last = P(e.w[e.w.length - 1]); if (!last || e.w.length < 2) return ''; const kids = ST.list(kidsOf(e)); const one = e.w.length === 2, k0 = P(e.w[0]); return x.par ? kids + (one ? ' goes' : ' go') + ' to live with ' + (one ? ST.pro(k0, 'his') : 'their') + ' ' + (last.sex === 'm' ? 'father' : 'mother') : nameAt(last.id, e) + ' takes in ' + kids; },
     peace: (e, x, a, b) => a && b && a + ' and ' + b + ' end their feud',
-    petition: (e, x) => x.n && x.n + ' sign against the bypass',
+    petition: (e, x, a, b) => x.n && (x.rc != null ? (b ? ST.num(x.n) + ' sign to recall ' + b : '') : x.n + ' sign against the bypass'),
     recession: () => 'Hard times: orders dry up across the county',
     recovery: () => 'Business picks up again',
     rescue: (e, x, a, b) => a && b && a + ' saves ' + b + ' from the flood',
@@ -1301,7 +1301,14 @@
     // S5-B (R31, R4): round birthdays, anniversaries, and somebody who went looking.
     bday: (e, x, a) => a && x.n && (x.n >= 100 ? a + ' turns 100' : a + ' turns ' + x.n),
     wedanniv: (e, x, a, b) => a && b && x.n && a + ' and ' + b + ' mark ' + x.n + ' years',
-    checked: (e, x, a, b) => a && b && a + ' finds ' + b + ' after a fall'
+    checked: (e, x, a, b) => a && b && a + ' finds ' + b + ' after a fall',
+    // S5-C (R61, R66): the working year and the porch.
+    buck: (e, x, a) => a && x.pts && a + ' bags a ' + x.pts + '-point buck',
+    huntaccident: (e, x, a) => a && a + ' shot in a hunting accident',
+    dogbite: (e, x, a, b) => b && 'Dog bites ' + b,
+    truckclip: (e, x, a) => a && 'Mill truck clips ' + a + '’s bike',
+    sidewalkfall: (e, x, a) => a && a + ' hurt on a broken sidewalk',
+    recall: (e, x, a) => a && (x.out ? a + ' recalled, ' + x.yes + ' to ' + x.no : a + ' survives the recall')
   };
   // E28: a short headline, the way a small paper would set it. Falls back to the first sentence of the story.
   W.headline = (e) => {
@@ -1603,7 +1610,7 @@
   // A story about one of your people is its own item, first. Two or more births, deaths, weddings, moves or police and
   // court stories make one item each, a step above the biggest of them. Small moments (two or more) come last, oldest
   // first, up to four to a card, each card saying which days it covers. Everything else stays one item per story.
-  const GROUPK = { birth: 'births', death: 'deaths', wedding: 'weddings', arrived: 'moves', left: 'moves', scattered: 'moves', arrest: 'cases', charged: 'cases', verdict: 'cases', jailed: 'cases', questioned: 'cases', confess: 'cases', cold: 'cases', anniv: 'small', lifted: 'small', outburst: 'cases', windfall: 'money', keptit: 'money', brokeagain: 'money', loandenied: 'money', boughtrent: 'money', evicted: 'money', underwater: 'money', askedmoney: 'money' };
+  const GROUPK = { birth: 'births', death: 'deaths', wedding: 'weddings', arrived: 'moves', left: 'moves', scattered: 'moves', arrest: 'cases', charged: 'cases', verdict: 'cases', jailed: 'cases', questioned: 'cases', confess: 'cases', cold: 'cases', anniv: 'small', lifted: 'small', outburst: 'cases', buck: 'small', firstdeer: 'small', trip: 'small', hens: 'small', rooster: 'small', dogbite: 'cases', windfall: 'money', keptit: 'money', brokeagain: 'money', loandenied: 'money', boughtrent: 'money', evicted: 'money', underwater: 'money', askedmoney: 'money' };
   const GROUPPOSE = { births: 'cheer', deaths: 'sad', weddings: 'blush', moves: 'talk', cases: 'squint', small: 'talk', money: 'cheer' };
   const MONEYBAD = { loandenied: 1, evicted: 1, underwater: 1, brokeagain: 1 };
   // The kind of card a story goes on when there are two or more like it: small moments all go together, last.
@@ -1747,6 +1754,20 @@
     if (item.kind === 'one' && item.e.k === 'bday') { const q = P(item.e.w[0]), n = (item.e.x && item.e.x.n) || 0; return { text: n >= 100 ? v('bday100', ['A hundred years! Somebody get a bigger cake.', 'One hundred candles. The fire department was on standby.']) : v('bday', [q ? q.fn + ' is ' + n + ' today.' : 'Somebody’s birthday.', 'Cake and candles.', n >= 80 ? n + ' and still going.' : 'Happy birthday, ' + (q ? q.fn : 'friend') + '.']), pose: 'cheer' }; }
     if (item.kind === 'one' && item.e.k === 'wedanniv') { const n = (item.e.x && item.e.x.n) || 0; return { text: v('wedanniv', n >= 50 ? [cap(numw(n).toLowerCase()) + ' years. Imagine that.', 'Half a century, side by side.'] : [cap(numw(n).toLowerCase()) + ' years married.', 'Still together after ' + numw(n).toLowerCase() + ' years.']), pose: 'blush' }; }
     if (item.kind === 'one' && item.e.k === 'checked') { const q = P(item.e.w[0]); return { text: v('checked', [(q ? q.fn : 'Somebody') + ' went looking. Good thing ' + ST.pro(q, 'he') + ' did.', 'Somebody noticed. That’s a small town for you.', 'Found in time, because somebody noticed.']), pose: 'talk' }; }
+    // The working year and the porch (S5-C, R61, R66).
+    if (item.kind === 'one' && item.e.k === 'buck') { const q = P(item.e.w[0]), n = (item.e.x && item.e.x.pts) || 8; return { text: v('buck', [(q ? q.fn + '’s' : 'A') + ' ' + numw(n).toLowerCase() + '-pointer. They’ll be talking about it at the diner all winter.', 'Opening day, and somebody’s buck is going up on the wall.', 'Orange hats all over town this week.']), pose: 'cheer' }; }
+    if (item.kind === 'one' && item.e.k === 'opener') { const n = (item.e.x && item.e.x.n) || 0; return { text: v('opener', [cap(numw(n).toLowerCase()) + ' hunters up at deer camp. The woods are full of orange hats.', 'Deer season! ' + cap(numw(n).toLowerCase()) + ' hunters went up to camp.']), pose: 'talk' }; }
+    if (item.kind === 'one' && item.e.k === 'firstdeer') return { text: v('firstdeer', ['A first deer. That’s a day you remember.', 'Somebody’s first deer. Proud family tonight.']), pose: 'cheer' };
+    if (item.kind === 'one' && item.e.k === 'huntaccident') return { text: v('huntaccident', ['A hunting accident. The worst kind of news from camp.', 'Somebody got shot in the woods. Wear your orange, everybody.']), pose: 'sad' };
+    if (item.kind === 'one' && item.e.k === 'trip') return { text: v('trip', ['Shutdown week. Somebody went somewhere nice.', 'A week off from the mill, and out of town.']), pose: 'cheer' };
+    if (item.kind === 'one' && item.e.k === 'shutdown') return { text: v('shutdown', ['The mill is quiet this week.', 'Shutdown week. You can hear the creek from Main St.']), pose: 'talk' };
+    if (item.kind === 'one' && item.e.k === 'dogbite') return { text: v('dogbite', ['A dog bite next door. That will be a long winter on that street.', 'Somebody’s dog bit the neighbor’s kid. Now it’s a council thing.']), pose: 'squint' };
+    if (item.kind === 'one' && item.e.k === 'rooster') return { text: v('rooster', ['That rooster again.', 'Cock-a-doodle-don’t.']), pose: 'giggle' };
+    if (item.kind === 'one' && item.e.k === 'hens') return { text: v('hens', ['Fresh eggs on that street now.', 'Hens! And a rooster. The neighbors will hear about it.']), pose: 'giggle' };
+    if (item.kind === 'one' && item.e.k === 'truckclip') return { text: v('truckclip', ['A mill truck and a kid’s bike. Somebody will be at the next council meeting.', 'Those trucks go too fast down Mill Rd.']), pose: 'squint' };
+    if (item.kind === 'one' && item.e.k === 'sidewalkfall') return { text: v('sidewalkfall', ['That sidewalk has needed fixing for years.', 'A fall on a broken sidewalk. The council will hear about it.']), pose: 'sad' };
+    if (item.kind === 'one' && item.e.k === 'petition' && item.e.x && item.e.x.rc != null) return { text: v('petition', ['A recall petition. Things are getting serious at the town hall.', 'People are signing to throw somebody off the council.']), pose: 'megaphone' };
+    if (item.kind === 'one' && item.e.k === 'recall') return { text: item.e.x && item.e.x.out ? v('recall1', ['The town voted them out.', 'Recalled. That doesn’t happen often.']) : v('recall0', ['The recall failed. They keep the seat.', 'Survived the recall, just.']), pose: 'megaphone' };
     if (item.kind === 'one' && item.e.k === 'tablefight') return { text: v('tablefight', ['Every family has one Thanksgiving like this.', 'Pass the pie, and duck.']), pose: 'squint' };
     if (item.kind === 'one' && item.e.k === 'twodinners') return { text: v('twodinners', ['One family, two turkeys.', 'Some families can’t sit at one table any more.']), pose: 'sad' };
     if (item.kind === 'one' && item.e.k === 'emptychair') return { text: v('emptychair', ['Somebody’s missing at the table this year.', 'The first holiday with an empty chair is the hardest.']), pose: 'sad' };

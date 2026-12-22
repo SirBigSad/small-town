@@ -68,7 +68,7 @@
   X.hold = (id) => { const T = ST.T, e = id != null && id > 0 ? T.ei[id] : null; if (e) e.keep = 1; return id; };
   // The kinds that may start a chain with no cause of their own. tests/real.js holds the same list (ROOTS).
   ST.ROOTKINDS = ['millshift', 'worldday', 'lockdown', 'draftnight', 'gasprices', 'bigbox', 'recordwx', 'snowday', 'heatwave', 'icestorm', 'thanks', 'opener',
-    'shutdown', 'decoration', 'firsttv', 'pit', 'jubilee', 'cutback', 'stranger', 'bday', 'summerjob', 'bankbought', 'windfall'];
+    'shutdown', 'decoration', 'firsttv', 'pit', 'jubilee', 'cutback', 'stranger', 'bday', 'summerjob', 'bankbought', 'windfall', 'hens'];
   // Multipliers the forced tests in tests/real.js set for a moment. Always empty in the app: the simulation reads (ST.TEST.k || 1).
   ST.TEST = {};
 
@@ -179,7 +179,7 @@
     const K = ST.K(T); let w = K.wd;
     if (!w || w.day !== day || w.lv !== K.lv || w.wxd !== T.wxd) {
       const c = ST.ymd(day), hol = ST.hol ? ST.hol(day, c) : null;
-      w = K.wd = { day: day, lv: K.lv, wxd: T.wxd, ymd: c, lot: lotBlank(), w: null, hol: hol, hp: ST.hol ? ST.hol(day - 1) : null, so: ST.schoolOff ? ST.schoolOff(day, c) : '', hs: null, tb: null };
+      w = K.wd = { day: day, lv: K.lv, wxd: T.wxd, ymd: c, lot: lotBlank(), w: null, hol: hol, hp: ST.hol ? ST.hol(day - 1) : null, so: ST.schoolOff ? ST.schoolOff(day, c) : '', hs: null, tb: null, sw: !!(ST.shutWk && ST.shutWk(day, c)), swp: !!(ST.shutWk && ST.shutWk(day - 1)) };
       // A holiday (S5-A, sim8.js): the places closed to everyone read as not there, and the family tables.
       if (hol) { const hs = w.hs = ST.holShutKinds(hol); if (hs) for (const k in hs) w.lot[k] = -1; if (hol === 'thanks' || hol === 'xmas') w.tb = tableSeats(T, c.y); }
     }
@@ -228,7 +228,7 @@
     const r2 = hash(p.id, day, 77), wx = look.w;
     // The night shift at the mill (S4-B, R6): at work through the small hours, Sunday night to Thursday night, unless
     // ill, just widowed or with a new baby (the snow shuts only the day shift).
-    if ((hour < 6 || hour >= 22) && nightHand(T, p) && ST.nightOn(c.dow, hour) && !(look.hol && hour >= 22 && ST.holOff('mill', look.hol)) && !(look.hp && hour < 6 && ST.holOff('mill', look.hp)) && !(p.ill && !p.d && illFrom(T, p) <= day) && !(ST.homeBound && ST.homeBound(p, day, T))) return ret(p.job.pl, 'working the night shift');
+    if ((hour < 6 || hour >= 22) && nightHand(T, p) && ST.nightOn(c.dow, hour) && !(look.hol && hour >= 22 && ST.holOff('mill', look.hol)) && !(look.hp && hour < 6 && ST.holOff('mill', look.hp)) && !(look.sw && hour >= 22) && !(look.swp && hour < 6) && !(p.ill && !p.d && illFrom(T, p) <= day) && !(ST.homeBound && ST.homeBound(p, day, T))) return ret(p.job.pl, 'working the night shift');
     // The power out on their street (S4-A): the night at kin's, or at the church.
     if (wx.out && (hour >= 20 || hour < 7) && home >= 0 && ST.outOn(T.L[home].st, hour < 7 ? day - 1 : day, T)) { const k = ST.kinRefuge(T, p, wx.out); if (k >= 0) return ret(k, hour >= 22 || hour < 6 ? 'asleep at family’s, the power out at home' : 'at family’s, the power out at home'); const cl = lotOf(T, look, 'church'); if (cl >= 0) return ret(cl, hour >= 22 || hour < 6 ? 'sleeping at the church' : 'at the church, the power out at home'); }
     if (hour < 5 || hour >= 23) { if (p.drink >= 2 && hour >= 23 && r2 < 0.4 && lotOf(T, look, 'bar') >= 0) return retAt(lotOf(T, look, 'bar'), 'closing down the bar', home); return ret(home, 'asleep'); }
@@ -269,6 +269,8 @@
       const summer = ST.schoolOff ? !!look.so : (c.m >= 5 && c.m <= 7 && !(c.m === 5 && c.d < 4)) || (c.m === 11 && c.d > 21) || (c.m === 0 && c.d === 1); // the summer, the breaks and the holidays (S5-A, ST.schoolOff in sim8.js)
       // A snow day: no school; sledding on the hill in the park, or at home.
       if (wx.sd && hour >= 8 && hour < 15) return a >= 6 && hour >= 10 && r < 0.5 && !(p.mem && ST.fearOf(p, 'water')) ? retAt(lotOf(T, look, 'park'), 'sledding', home) : ret(home, 'home for the snow day');
+      // The harvest (S5-C, p.sj): after school and on Saturdays at the farm until November.
+      if (p.sj && day <= p.sj.until && T.L[p.sj.pl] && T.L[p.sj.pl].k === 'farm' && ((!wk && hour >= 15 && hour < 18) || (c.dow === 6 && hour >= 7 && hour < 17))) return ret(p.sj.pl, 'helping with the harvest');
       if (!wk && !summer && hour >= 8 && hour < 15) return T.flags.schoolClosed ? ret(-2, 'at school in Milford') : retAt(lotOf(T, look, 'school'), 'in class', home);
       if (hour >= 15 && hour < 18 || (summer || wk) && hour >= 10 && hour < 18) { if (fall && p.sex === 'm' && a >= 14.4 && !wk && hour < 17 && !wx.gbad) return retAt(lotOf(T, look, 'school'), 'at practice', home); return r < 0.4 ? (p.mem && ST.fearOf(p, 'water') || wx.bad ? ret(home, 'at home') : retAt(lotOf(T, look, 'park'), 'at the park', home)) : r < 0.5 && a > 12 ? retAt(lotOf(T, look, 'pizza') >= 0 ? lotOf(T, look, 'pizza') : lotOf(T, look, 'diner'), 'hanging around', home) : ret(home, 'at home'); }
       return ret(home, hour >= 21 ? 'asleep' : 'at home');
@@ -277,7 +279,7 @@
       const l = T.L[p.job.pl], o = ST.jobHrs(p, l); let s = o[0], e = o[1];
       if (wx.sd && l.k === 'school' && hour >= 7 && hour < 16) return ret(home, 'home, no school today');
       // A holiday (S5-A): the mill, the offices and the shops closed; the school out for the summer, a break or a holiday.
-      const hoff = (look.hol && !ST.holWork(l.k, look.hol, hour)) || (l.k === 'school' && !!look.so);
+      const hoff = (look.hol && !ST.holWork(l.k, look.hol, hour)) || (l.k === 'school' && !!look.so) || (l.k === 'mill' && look.sw); // (and the mill's shutdown week, S5-C)
       if (look.hol === 'xmaseve' && !ST.HOLOFFK[l.k] && e > 17) e = 17; // the shops close early on Christmas Eve
       // After the night shift (S4-B): breakfast at the diner at half past six now and then, home by seven, asleep till three.
       if (hoff) { /* the day off: free time below */ }

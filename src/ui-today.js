@@ -162,6 +162,26 @@
       return LOOK.row({ act: 'daymap', arg: t.host.id + ':16', face: face(t.host, 40), title: esc(numw(t.n) + ' at ' + ST.full(t.host) + '’s table'), sub: esc(nm.length ? 'With ' + ST.list(nm.concat(g.length > 3 ? [numw(g.length - 3).toLowerCase() + ' more'] : [])) : 'Just the family'), end: '<span class="t-small faint">4 pm</span>' }); });
     return label(h === 'xmas' ? 'Christmas dinner' : 'Thanksgiving', all.length) + '<div class="list boxed tablecard">' + rows.join('') + '</div>';
   };
+  // The working year on Today (S5-C, R61): opening day of deer season (Saturday to Monday, while the hunters are at
+  // camp), and the mill's shutdown week.
+  UI.seasonCard = (A, now) => {
+    const T = ST.T, c = ST.ymd(now.day), rows = [];
+    if (c.m === 10 && c.d <= 9) {
+      const camp = T.live.map(P).filter((p) => p.out && p.out[1] === 'camp' && now.day <= p.out[0]);
+      if (camp.length) {
+        const ml = T.L[T.millId], b = ml && ml.biz, hands = b && !b.closed ? b.staff.filter((id) => camp.some((p) => p.id === id)).length : 0;
+        const op = T.flags.opener > 0 && T.ei[T.flags.opener] ? T.flags.opener : -1;
+        const sub = c.dow === 1 && hands ? (hands * 2 >= b.staff.length ? 'The mill is half empty today.' : 'The mill is short ' + numw(hands).toLowerCase() + (hands === 1 ? ' hand' : ' hands') + ' today.') : 'Back Monday night.';
+        rows.push(LOOK.row({ act: op > 0 ? 'event' : 'go', arg: op > 0 ? op : 'paper', icon: 'pin', title: esc('Opening day: ' + numw(camp.length).toLowerCase() + ' at deer camp'), sub: esc(sub) }));
+      }
+    }
+    if (ST.shutWk && ST.shutWk(now.day, c) && T.L[T.millId] && T.L[T.millId].biz && !T.L[T.millId].biz.closed) {
+      const away = {}; T.live.forEach((id) => { const p = P(id); if (p.out && p.out[1] === 'trip' && now.day <= p.out[0] && p.hh >= 0) away[p.hh] = 1; });
+      const n = Object.keys(away).length;
+      rows.push(LOOK.row({ act: 'place', arg: T.millId, icon: 'pin', title: 'Shutdown week: the mill is closed', sub: esc(n ? numw(n) + (n === 1 ? ' family is' : ' families are') + ' away on a trip.' : 'The hands are home this week.') }));
+    }
+    return rows.length ? label('The working year') + '<div class="list boxed">' + rows.join('') + '</div>' : '';
+  };
   UI.town = (A) => {
     W.use(A);
     const T = ST.T, now = A.now(), V = A.V, c = ST.ymd(now.day), mood = ST.townMood(now), wx = ST.wxNow(now), yr = T.yr || {};
@@ -192,6 +212,7 @@
     if (wxn.length) h += '<div class="list boxed">' + wxn.map((x) => LOOK.row({ act: 'go', arg: 'weather', icon: x.k === 'heat' ? 'sun' : x.k === 'power' ? 'storm' : 'snow', title: esc(x.t) })).join('') + '</div>';
     // The family tables on Thanksgiving and Christmas (S5-A).
     h += UI.tableCard(A, now);
+    h += UI.seasonCard(A, now); // (S5-C)
     // your people (E17)
     const fol = (T.follow || []).map(P).filter((p) => p), snap = ST.snapshot(now);
     h += label('Your people', fol.length || null, fol.length ? btn('wheel', 'people', 'link', 'See all') : '');

@@ -2220,6 +2220,56 @@ ST.GUIDE.forEach((c, i) => draw('guide ' + c[0], () => UI.guide(A), () => { V.ar
   if (ST.pack() !== before) bad('the S5-B checks changed the town');
   console.log('S5-B: a round birthday on the Now tab and ' + nRow + ' Coming up row, ' + made.length + ' new lines checked (birthdays, anniversaries, a fall, who found them, found late, the will).');
 }
+// S5-C (R61, R66): the working year (the opener, the buck on the diner wall, a first deer, shutdown week) and incidents
+// that bring an issue to the council ("Raised after" on the town hall, the two families). On a copy of the town.
+{
+  const bad = (w) => { fails++; console.log('FAIL S5-C: ' + w); }, W = ST.W, before = ST.pack(), T0 = ST.T, C0 = ST.C;
+  const txt2 = (h) => h.replace(/<[^>]+>/g, ' ');
+  const made = [];
+  try {
+    const TC = ST.unpack(ST.pack()), day = TC.day;
+    const dr = (name, fn, set) => { const H2 = DA.harness(ST, TC, { quiet: true }); W.use(H2.A); W.cache.clear(); try { return H2.draw(name, () => fn(H2.A), () => set && set(H2.V)); } finally { W.use(A); W.cache.clear(); } };
+    const ppl = TC.live.map(P), a = ppl.find((q) => ST.age(q, day) > 30 && q.hh >= 0), b = ppl.find((q) => q !== a && q.hh !== a.hh && ST.age(q, day) > 30 && q.hh >= 0), kid = ppl.find((q) => ST.age(q, day) > 8 && ST.age(q, day) < 14) || b;
+    const diner = TC.L.find((l) => l.k === 'diner' && l.biz && !l.biz.closed) || TC.L.find((l) => l.biz && !l.biz.pub && !l.biz.closed && l.k !== 'mill'), hall = TC.L.find((l) => l.k === 'hall');
+    const evs = [
+      { k: 'opener', w: [], m: 1, x: { n: 41 } }, { k: 'buck', w: [a.id], m: 2, p: diner.i, x: { pts: 10, wall: 1 } }, { k: 'firstdeer', w: [kid.id], m: 2, x: { rf: a.id } }, { k: 'firstdeer', w: [kid.id, a.id], m: 2, x: {} },
+      { k: 'huntaccident', w: [b.id, a.id], m: 3, x: {} }, { k: 'shutdown', w: [], m: 1, p: TC.millId, x: { n: 60 } }, { k: 'trip', w: [a.id, b.id], m: 1, x: { to: 'the lake', n: 3, amt: 400 } },
+      { k: 'hens', w: [a.id], m: 1 }, { k: 'rooster', w: [a.id, b.id], m: 2 }, { k: 'dogbite', w: [a.id, kid.id], m: 3, x: { n: 'Tucker' } }, { k: 'truckclip', w: [kid.id], m: 3, x: { hurt: 1 } },
+      { k: 'sidewalkfall', w: [b.id], m: 2, x: { st: 'Elm St' } }, { k: 'petition', w: [b.id, a.id], m: 3, x: { rc: a.id, n: 120, of: 220, sg: [b.id, kid.id] } },
+      { k: 'recall', w: [a.id], m: 4, p: hall && hall.i, x: { yes: 130, no: 90, out: 1, mayor: 1 } }, { k: 'recall', w: [a.id], m: 3, x: { yes: 90, no: 130, out: 0, mayor: 0 } },
+      { k: 'crash', w: [b.id], m: 3, x: { at: 'county', deer: 1 } }];
+    evs.forEach((x) => { const e = Object.assign({ i: TC.eid + 69700 + made.length, d: day, h: 15, c: [] }, x); TC.ei[e.i] = e; TC.E.push(e); made.push(e); });
+    made.forEach((e) => {
+      const tx = ST.text(e); if (!tx || tx === e.k || BAD.test(tx) || /undefined|NaN|\[object/.test(tx)) bad(e.k + ' reads “' + tx + '”');
+      if (!ST.CATMAP[e.k]) bad(e.k + ' has no group');
+      const fp = e.w.map((id) => ST.diary(P(id), e.d, { day: e.d, hour: 23 }).map((x) => x.t).join(' ')).join(' '); if (BAD.test(fp) || /undefined|NaN/.test(fp)) bad(e.k + '’s diary reads “' + fp + '”');
+      const say = W.catchSay({ kind: 'one', e: e, evs: [e], pose: 'talk' }, 0).text; if (!say || /undefined|NaN/.test(say)) bad('Roger over ' + e.k + ' reads “' + say + '”');
+      const pg = txt2(dr('s5c event', (A2) => UI.event(A2), (V2) => { V2.arg = e.i; })); if (/undefined|NaN|\[object/.test(pg)) bad(e.k + '’s page reads “undefined”');
+      if (e.m >= 3 && !W.headline(e)) bad(e.k + ' has no headline');
+    });
+    if (!/10-point buck\. It’s going up on the wall at /.test(ST.text(made[1]))) bad('the buck reads “' + ST.text(made[1]) + '”');
+    if (!/old rifle\.$/.test(ST.text(made[2]))) bad('a first deer with the rifle reads “' + ST.text(made[2]) + '”');
+    if (!/120 people signed to recall /.test(ST.text(made[12]))) bad('the recall petition reads “' + ST.text(made[12]) + '”');
+    if (!/A deer ran out/.test(ST.text(made[15]))) bad('a deer wreck reads “' + ST.text(made[15]) + '”');
+    // The wall on the diner's page.
+    diner.wall = [[a.id, 10, 1998, made[1].i]];
+    const dp = txt2(dr('s5c diner', (A2) => UI.place(A2), (V2) => { V2.arg = diner.i; })); if (dp.indexOf('On the wall') < 0 || dp.indexOf(a.fn + '’s 10-point, 1998') < 0) bad('the diner page does not show the buck on the wall');
+    delete diner.wall;
+    // An issue raised after a dog bite on the town hall: Raised after, and the two families.
+    if (hall) {
+      const is0 = TC.council.issues.slice(); TC.council.issues.push({ k: 'leash', ev: made[9].i, tries: 0, last: -1, inc: 1, fam: [kid.hh, a.hh] });
+      const hp = txt2(dr('s5c hall', (A2) => UI.place(A2), (V2) => { V2.arg = hall.i; })); if (hp.indexOf('Raised after') < 0) bad('the town hall does not say what raised the leash law'); if (hp.indexOf('The families') < 0) bad('the town hall does not name the two families');
+      TC.council.issues = is0;
+    }
+    // Opening day on Today, the Monday.
+    let dd = day; while (ST.ymd(dd).m !== 10 || ST.ymd(dd).dow !== 1 || ST.ymd(dd).d > 9 || ST.ymd(dd).d < 3) dd++;
+    const keepD = TC.day; TC.day = dd; const hunters = ppl.filter((q) => ST.age(q, day) > 20).slice(0, 12); const out0 = hunters.map((q) => q.out); hunters.forEach((q) => { q.out = [dd, 'camp']; });
+    const tp = txt2(dr('s5c today', (A2) => UI.town(A2))); if (tp.indexOf('Opening day: twelve at deer camp') < 0) bad('Today on the opener’s Monday does not say who is at deer camp');
+    hunters.forEach((q, i) => { q.out = out0[i]; }); TC.day = keepD;
+  } finally { ST.T = T0; ST.C = C0; W.cache.clear(); }
+  if (ST.pack() !== before) bad('the S5-C checks changed the town');
+  console.log('S5-C: ' + made.length + ' new lines checked (the opener, the buck and its wall, a first deer, a hunting accident, shutdown week, the porch incidents, the recall), Raised after and opening day on Today.');
+}
 fails += H.fails; drawn += H.drawn;
 console.log(drawn + ' screens drawn.');
 if (fails) { console.log(fails + ' problems'); process.exit(1); }

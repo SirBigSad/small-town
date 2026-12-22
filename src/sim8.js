@@ -387,6 +387,8 @@
     if (ch(0.5)) { const hot = (p.t[TR.temper] + q.t[TR.temper]) / 400; if (ch(hot)) ST.bump(p, q, -2, -1); else ST.bump(p, q, 2, 1); }
   });
 
+  // The night shift is off the night of a mill holiday and of each day of shutdown week (S5-A, S5-C), as in whereIs.
+  const millNightOff = (d) => (ST.hol ? ST.holOff('mill', ST.hol(d)) : false) || (ST.shutWk ? ST.shutWk(d) : false);
   // ---------- Who is awake at 3 am (D2) ----------
   // Worked out, never saved: the night hands at work, one parent of a baby under one (by a hash of the night), the deeply
   // grieving most nights, someone under a lot of strain or with something on their mind some nights, the bartender until
@@ -405,7 +407,7 @@
       const hk = (k) => ST.hashK(T.seed, p.id, night, k);
       if (p.job) {
         const l = T.L[p.job.pl];
-        if (l.k === 'mill' && p.job.sh === 2 && ST.nightOn(c.dow, hour) && !p.ill && !ST.homeBound(p, day, T)) { put(p, 'shift'); continue; } // as whereIs: not ill, not kept home
+        if (l.k === 'mill' && p.job.sh === 2 && ST.nightOn(c.dow, hour) && !p.ill && !ST.homeBound(p, day, T) && !millNightOff(hour < 6 ? day - 1 : day)) { put(p, 'shift'); continue; } // as whereIs: not ill, not kept home, not a mill holiday or shutdown week (S5)
         if (l.k === 'bar' && (hour < 3 || hour >= 23) && (p.job.role === 'bartender' || p.job.role === 'owner')) { put(p, 'bar'); continue; }
         if (l.k === 'police' && p.job.role === 'deputy') { const st = l.biz.staff.filter((id) => T.P[id] && T.P[id].job.role === 'deputy'); if (st.length && st[Math.floor(ST.hashK(T.seed, l.i, night, 'cop') * st.length)] === p.id) { put(p, 'police'); continue; } }
         if (l.k === 'farm' && cal && hour >= 1 && hour < 5 && hk('calf') < 0.5) { put(p, 'calving'); continue; }
@@ -1028,7 +1030,7 @@
   // of them, and whom no one in the family checked on within two days, is found 2 to 9 days later (x.late; x.fb who
   // found them, a neighbour or family, when anyone did), and the family here carries it (why.guilt). Called by ST.die
   // (sim2.js) right after the death is written, while the household is still theirs.
-  const UNNAT = /wreck|mill|fight|flood|fire|tornado|prison|farm accident|overdose/;
+  const UNNAT = /wreck|mill|fight|flood|fire|tornado|prison|farm accident|overdose|hunting/;
   ST.foundLate = (p, e, away) => {
     const T = ST.T, C = ST.C, h = HH(p), x = T.ei[e];
     if (p.fell) { p.fell = 0; const fl = ST.K(T).fl, i = fl ? fl.indexOf(p.id) : -1; if (i >= 0) fl.splice(i, 1); } p.fld = 0;
@@ -1043,6 +1045,242 @@
     const fb = kin[0] || ns[0] || null, xx = x.x || (x.x = {});
     xx.late = near ? 1 + ri(3) : 2 + ri(8); if (fb) xx.fb = fb.id;
     for (let i = 0; i < kin.length; i++) { kin[i].why.guilt = e; }
+  };
+
+  // ---------- The working year (S5-C, R61) ----------
+  // The seasonal-job helper (R62 in S9 reuses it): p.sj = { pl, until, k } for work that is not a job (p.job, b.staff):
+  // never promoted, never laid off, over on its last day. whereIs (sim5.js) reads it.
+  X.sj = (p, pl, until, k) => { p.sj = { pl: pl.i, until: until, k: k }; const K = ST.K(ST.T); K.wd = null; K.at = null; };
+  X.sjEnd = (p) => { p.sj = null; const K = ST.K(ST.T); K.wd = null; K.at = null; };
+  // The harvest (hiring(), sim3.js, on September 8): each farm still working takes up to two students of 14 and over
+  // until November 1, its own family's first, then a farm hand's children, then whoever wants the money; their grades
+  // slip a little for the term, and the farm pays the household at the end ($180 a month in 1990 dollars).
+  ST.harvest = (T, C) => {
+    const until = ST.dnum(C.y, 10, 1), studs = C.students.map(P).filter((p) => { const a = ageAt(p, C.day); return a >= 14 && a < 19 && !p.sj && !p.jail && !p.ill && HH(p); });
+    if (!studs.length) return;
+    for (let i = 0; i < T.L.length && studs.length; i++) {
+      const l = T.L[i]; if (l.k !== 'farm' || !l.biz || l.biz.closed) continue;
+      const hands = l.biz.staff, rk = X.ranked(studs, (p) => (HH(p).pl === l.i ? 60 : 0) + (p.pa.some((id) => hands.indexOf(id) >= 0) ? 30 : 0) + p.t[TR.amb] / 2, 40);
+      for (let n = 0; n < 2 && n < rk.length; n++) { const p = rk[n]; if (HH(p).pl !== l.i && p.t[TR.amb] < 35) continue; X.sj(p, l, until, 'harvest'); studs.splice(studs.indexOf(p), 1); }
+    }
+  };
+  const harvestEnd = (T, C) => {
+    for (let i = 0; i < T.live.length; i++) {
+      const p = T.P[T.live[i]]; if (!p.sj || p.sj.k !== 'harvest') continue;
+      const l = T.L[p.sj.pl], h = HH(p); X.sjEnd(p);
+      if (p.gp != null) p.gp = Math.max(0.3, Math.round((p.gp - 0.05) * 10) / 10);
+      if (l && l.biz && !l.biz.closed && h && HH(p).pl !== l.i) { const amt = 360; ST.mv('b', l, 'h', h, amt, 'harvest'); X.dbAdd(l, 'o', amt); }
+    }
+  };
+  ST.hook('day', (C) => { if (C.m === 10 && C.d === 1) harvestEnd(ST.T, C); });
+  // Shutdown week at the mill: Monday to Friday of the week of the Fourth (the week after, when the Fourth falls on a
+  // weekend). Pure. The mill's hands have the week off (whereIs); a household with a mill hand and more than $1,500 put
+  // by goes away for it, in play ('trip', citing the 'shutdown' of that year).
+  ST.shutMon = (y) => { const d = ST.dnum(y, 6, 4), w = ST.ymd(d).dow; return d + (w === 0 ? 1 : w === 6 ? 2 : 1 - w); };
+  ST.shutWk = (day, c0) => { const c = c0 || ST.ymd(day); if (c.m < 5 || c.m > 6) return false; const m = ST.shutMon(c.y); return day >= m && day <= m + 4; };
+  const TRIPS = ['the lake', 'the beach', 'Gatlinburg', 'the state park', 'the Smokies', 'Myrtle Beach', 'family in Ohio', 'Niagara Falls', 'a cabin on the river', 'the Dells'];
+  ST.TRIPS = TRIPS;
+  const shutdown = (T, C) => {
+    const ml = T.L[T.millId]; if (!ml || !ml.biz || ml.biz.closed || T.flags.millClosed) return;
+    const e = ev('shutdown', [], { m: 1, p: ml.i, h: 6, x: { n: ml.biz.staff.length } }), seen = {};
+    for (let i = 0; i < ml.biz.staff.length; i++) {
+      const q = T.P[ml.biz.staff[i]], h = HH(q); if (!h || seen[h.i] || h.pl < 0) continue; seen[h.i] = 1;
+      if (h.sav <= 1500 || !ch(0.5)) continue;
+      const go = h.m.map(P).filter((p) => here(p) && !p.jail && !p.ill && !p.out && !p.fell && !(p.low && p.lw >= 2));
+      const ad = go.filter((p) => ageAt(p, C.day) >= 18); if (!ad.length) continue;
+      const amt = 250 + ri(6) * 50; ST.mv('h', h, 'out', null, amt, 'trip');
+      for (let n = 0; n < go.length; n++) ST.setOut(go[n], C.day + 5, 'trip');
+      ev('trip', ad.slice(0, 2).map((p) => p.id), { m: 1, h: 7, c: [e], x: { to: TRIPS[Math.floor(ST.hashK(T.seed, h.i, C.y, 'trip') * TRIPS.length)], n: go.length, amt: amt } });
+    }
+  };
+  ST.hook('day', (C) => { if (!ST.coarse && ((C.m === 6 && C.d <= 7) || (C.m === 5 && C.d >= 29)) && C.dow === 1 && C.day === ST.shutMon(C.y)) shutdown(ST.T, C); });
+  // Opening day of deer season: the first Saturday of November, the day deer camp first meets. The 'opener' is the
+  // day's own event (the root: a meeting makes none). Every hunter (deer camp's members, and grown-ups who hunt well,
+  // hb.hunt over 25) is at camp Saturday to Monday (p.out 'camp', so the mill and the school are short on Monday).
+  // The best roll by skill gets the buck that goes up on the diner wall (l.wall, the last eight); the feed store
+  // sells $40 a hunter; a child of 12 to 14 someone taught to hunt gets a first deer (with a grandparent's good rifle,
+  // when one who has died left it to the family); about one opener in a hundred someone is shot.
+  const wallLot = (T) => { for (const k of ['diner', 'cafe', 'bar']) { const l = T.L.find((x) => x.k === k && x.biz && !x.biz.closed); if (l) return l; } return null; };
+  const rifleOf = (T, p) => {
+    const gps = []; for (let i = 0; i < p.pa.length; i++) { const a = p.pa[i] >= 0 ? T.P[p.pa[i]] : null; if (a) for (let j = 0; j < a.pa.length; j++) if (a.pa[j] >= 0) gps.push(a.pa[j]); }
+    if (!gps.length) return null;
+    const hs = [HH(p)].concat(p.pa.map((id) => (id >= 0 && T.P[id] && here(T.P[id]) ? HH(T.P[id]) : null)));
+    for (let i = 0; i < hs.length; i++) { const h = hs[i]; if (!h || !h.hl) continue; for (let j = 0; j < h.hl.length; j++) { const t = h.hl[j]; if (t.n === 'the good rifle' && t.from != null && gps.indexOf(t.from) >= 0 && T.P[t.from] && T.P[t.from].d && t.kid == null) return t; } }
+    return null;
+  };
+  // A buck of the past taken down from the wall, and its opener unless a first deer or a shooting cites it.
+  const letGo = (T, id) => { const b = T.ei[id]; if (!b || b.m !== 1 || b.keep !== 2) return; b.keep = 0; const o = b.c && T.ei[b.c[0]]; if (o && o.m === 1 && !(o.x && o.x.u)) o.keep = 0; };
+  const opener = (T, C) => {
+    const g = X.group('hunt'), seen = {}, hunters = [], kids = [];
+    const ok = (p) => here(p) && !p.jail && !p.ill && !p.out && !p.fell && !(ST.homeBound && ST.homeBound(p, C.day)) && !(p.low && p.lw >= 2);
+    if (g) for (let i = 0; i < g.m.length; i++) { const p = T.P[g.m[i]]; if (p && ok(p) && !seen[p.id]) { seen[p.id] = 1; hunters.push(p); } }
+    for (let i = 0; i < T.live.length; i++) {
+      const p = T.P[T.live[i]]; if (seen[p.id] || !p.hb || !p.hb.hunt || !ok(p)) continue; const a = ageAt(p, C.day);
+      if (a >= 18 && a < 78 && p.hb.hunt > 25) { seen[p.id] = 1; hunters.push(p); }
+      else if (a >= 12 && a < 15 && p.hbBy && p.hbBy.hunt != null && p.why.firstdeer == null) kids.push(p);
+    }
+    if (!hunters.length) return;
+    const e = ev('opener', [], { m: 1, h: 5, x: { n: hunters.length } });
+    T.flags.opener = e; // (this year's: deer on the county road in November and December)
+    for (let i = 0; i < hunters.length; i++) ST.setOut(hunters[i], C.day + 2, 'camp');
+    // The buck.
+    let best = null, bv = -1; for (let i = 0; i < hunters.length; i++) { const v = hunters[i].hb.hunt * (0.3 + 1.2 * ST.rnd()); if (v > bv) { bv = v; best = hunters[i]; } }
+    const pts = clamp(5 + Math.round(bv / 35) + ri(3), 6, 12), wl = wallLot(T);
+    // (In the past a buck is m 1: kept while it is on the wall, let go with its opener once it comes down.)
+    const be = ev('buck', [best.id], { m: ST.coarse ? 1 : 2, p: wl ? wl.i : undefined, h: 7, c: [e], x: { pts: pts, wall: wl ? 1 : 0 } });
+    best.rep = clamp(best.rep + 3, -100, 100); best.n[3] = Math.min(100, best.n[3] + 15);
+    if (wl) { const w = wl.wall || (wl.wall = []); if (!T.ei[be].keep) T.ei[be].keep = 2; /* (2: kept for the wall alone; anything citing it makes it 1) */ w.push([best.id, pts, C.y, be]); if (w.length > 8) letGo(T, w.shift()[3]); }
+    // The feed store's day (corn, salt licks, orange vests).
+    const fd = T.L.find((x) => x.k === 'feed' && x.biz && !x.biz.closed);
+    if (fd) { const amt = 40 * hunters.length; ST.mv('in', null, 'b', fd, amt, 'hunt'); fd.biz.rin = (fd.biz.rin || 0) + amt; X.dbAdd(fd, 'i', amt); if (ST.TEST.takings) ST.TEST.takings(fd, amt); }
+    // A first deer.
+    for (let i = 0; i < kids.length; i++) {
+      const p = kids[i]; ST.setOut(p, C.day + 2, 'camp'); if (!ch(0.4 + p.hb.hunt / 200)) continue;
+      const rf = rifleOf(T, p), by = rf ? T.P[rf.from] : T.P[p.hbBy.hunt], te = p.why.huntby != null && T.ei[p.why.huntby] ? p.why.huntby : -1;
+      if (!by) continue;
+      // (The rifle's late owner is named in x.rf, not among those it names: the dead are not in an event, law t-after-death.)
+      const fe = ev('firstdeer', here(by) ? [p.id, by.id] : [p.id], { m: 2, h: 8, c: [te > 0 ? te : e], x: rf ? { rf: rf.from } : {} }); if (te < 0) T.ei[e].x.u = 1;
+      p.why.firstdeer = X.hold(fe); p.hb.hunt = Math.min(100, p.hb.hunt + 10); p.n[3] = Math.min(100, p.n[3] + 20);
+      if (rf) rf.kid = p.id;
+      if (here(by)) ST.bump(p, by, 8, 5);
+    }
+    if (ST.coarse && !wl && !T.ei[e].x.u) T.ei[e].keep = 0;
+    // About one opener in a hundred: someone is shot.
+    if (hunters.length >= 2 && ch(0.01 * (ST.TEST.hunt || 1))) {
+      const rk = X.ranked(hunters, (p) => -p.hb.hunt - p.t[TR.nerve] / 3, 30), sh = rk[0], vic = rk.filter((p) => p !== sh)[ri(hunters.length - 1)];
+      T.ei[e].x.u = 1; const dead = ch(0.12), ae = ev('huntaccident', [vic.id, sh.id], { m: 4, h: 7, c: [e], x: { dead: dead ? 1 : 0 }, f: -3 });
+      sh.why.guilt = ae; sh.rep = clamp(sh.rep - 10, -100, 100); ST.mem(sh, ae, -3); X.hold(ae);
+      if (dead) { const fam = vic.kids.concat(vic.sp >= 0 ? [vic.sp] : [], vic.pa); ST.die(vic, 'a hunting accident', [ae], 7); fam.forEach((id) => { const q = id >= 0 ? T.P[id] : null; if (q && here(q) && q !== sh && ch(0.6)) { ST.bump1(q, sh, -40, -30); q.why['grudge' + sh.id] = ae; } }); }
+      else { X.cast(vic); ST.mem(vic, ae, -3); if (ch(0.35)) { ST.bump1(vic, sh, -30, -20); vic.why['grudge' + sh.id] = ae; } else ST.bump1(vic, sh, -8, -4); }
+    }
+  };
+  ST.hook('day', (C) => { if (C.m === 10 && C.dow === 6 && C.d <= 7) opener(ST.T, C); });
+  // A deer on the county road after dark, in November and December (rare): a wreck at the bend.
+  ST.hook('month', (C) => {
+    if (C.m !== 10 && C.m !== 11) return; const T = ST.T; if (!ch(0.06)) return;
+    const p = T.P[T.live[ri(T.live.length)]]; if (!here(p) || p.jail || ageAt(p, C.day) < 17 || ageAt(p, C.day) > 80 || !ST.drives(p)) return;
+    const e = ST.crash(p, false, { at: 'county', h: 17 + ri(6) }); if (e > 0 && T.ei[e]) T.ei[e].x.deer = 1;
+  });
+
+  // ---------- Every argument starts on a porch (S5-C, R66) ----------
+  // The leash law, backyard chickens, the mill trucks and the sidewalks come before the council only after something
+  // happens (sim3.js's issues() no longer picks them out of the air): a dog bites the child next door, a rooster wakes the
+  // street, a mill truck clips a child's bike, someone old falls on a broken sidewalk. The issue keeps the two households
+  // (is.fam: the one it happened to for the rule by 30, the other against by 30, sim3.js's stance) and who brought it up
+  // (is.by); voted down, it rests five years (T.council.block). A council member in a scandal whose standing falls under
+  // -40 can be petitioned against, and at 30% of the grown-ups signed, recalled ('recall'), unless an election is within
+  // 90 days.
+  ST.INCK = { leash: 'dogbite', chickens: 'rooster', trucks: 'truckclip' }; // (the sidewalks also come up when the town has money to spare)
+  // The year's budget is kept while a street is worn under 30: a fall on its sidewalk cites it.
+  ST.hook('ev', (e) => { if (e.k !== 'budget') return; const T = ST.T, s = T.sts; if (!s) return; for (const k in s) if (s[k].cd < 30) { e.keep = 1; T.flags.bdg = e.i; return; } });
+  const BACK = { arrived: 1, movedin: 1, boughthome: 1, builthome: 1, returned: 1, wedding: 1 };
+  // What a household's dog (or hens) goes back to: the dog's own event, else the family's arrival here, else the town's founding.
+  const hhRoot = (T, h, pet) => {
+    if (pet && pet.ev > 0 && T.ei[pet.ev]) return pet.ev;
+    const ids = h.m; const lim = (h.since != null ? h.since : 0) - 1;
+    for (let i = T.E.length - 1; i >= 0 && T.E[i].d >= lim; i--) { const e = T.E[i]; if (BACK[e.k]) for (let j = 0; j < e.w.length; j++) if (ids.indexOf(e.w[j]) >= 0) return e.i; }
+    if (T.foundEv > 0 && T.ei[T.foundEv]) return T.foundEv;
+    return -1;
+  };
+  const famOf = (T, a, b) => { const out = []; [a, b].forEach((h) => { if (h) for (let i = 0; i < h.m.length; i++) { const p = T.P[h.m[i]]; if (here(p) && ageAt(p, ST.C.day) >= 16) out.push(p); } }); return out; };
+  const dogBite = (T, h, dog, nb, kid, C) => {
+    const ow = ST.adults(h)[0]; if (!ow) return;
+    const cz = hhRoot(T, h, dog); if (cz < 0) return;
+    const e = ev('dogbite', [ow.id, kid.id], { m: 3, p: nb.pl >= 0 ? nb.pl : undefined, h: 16 + ri(3), c: [cz], x: { n: dog.n } });
+    const A = famOf(T, h, null), B = famOf(T, nb, null).concat([kid]);
+    for (let i = 0; i < A.length; i++) for (let j = 0; j < B.length; j++) if (A[i] !== B[j]) { ST.bump(A[i], B[j], -30, -15); }
+    const par = B.filter((q) => kid.pa.indexOf(q.id) >= 0)[0] || B[0];
+    if (par && par !== kid) par.why['grudge' + ow.id] = e;
+    ST.mem(kid, e, -2);
+    ST.raise('leash', e, { fam: [nb.i, h.i], by: par ? par.id : kid.id, inc: 1 });
+  };
+  const rooster = (T, h, nb, C) => {
+    const ow = ST.adults(h)[0], q = ST.adults(nb)[0]; if (!ow || !q || !(h.hens[1] > 0) || !T.ei[h.hens[1]]) return;
+    const e = ev('rooster', [ow.id, q.id], { m: 1, p: nb.pl, h: 5, c: [h.hens[1]] });
+    ST.bump(q, ow, -8, -4);
+    if (ST.raise('chickens', e, { fam: [h.i, nb.i], by: q.id, inc: 1 })) { T.ei[e].m = 2; q.why['grudge' + ow.id] = e; } // (the morning it went to the council is kept)
+  };
+  ST.hook('hh', (h) => {
+    const T = ST.T, C = ST.C; if (h.pl < 0) { if (h.hens) h.hens = null; return; }
+    const l = T.L[h.pl];
+    // Hens on a farm or down on Creek Rd (one household in about 20 a year that has none), a rooster among them.
+    if (h.hens && h.hens[2] !== h.pl) h.hens = null;
+    if (!h.hens && (l.k === 'farm' || l.z === 'creek') && ch(0.004)) { const ad = ST.adults(h)[0]; if (ad) h.hens = [C.day, X.hold(ev('hens', [ad.id], { m: 1, p: l.i, h: 10 })), h.pl]; }
+    const nbs = (h.hens || h.pets.length) ? ST.nbHH(h) : null;
+    if (h.hens && nbs) for (let i = 0; i < nbs.length; i++) { const o = T.H[nbs[i]]; if (o && !o.gone && o.m.length && !o.hens && o.pl >= 0 && T.L[o.pl].k !== 'farm' && ch((ST.TEST.rooster || 1) / 300)) { rooster(T, h, o, C); break; } }
+    if (nbs && h.pets.length) {
+      let dog = null; for (let i = 0; i < h.pets.length; i++) if (h.pets[i].k === 'dog') dog = h.pets[i];
+      if (dog) for (let i = 0; i < nbs.length; i++) {
+        const o = T.H[nbs[i]]; if (!o || o.gone) continue; let kid = null;
+        for (let j = 0; j < o.m.length; j++) { const q = T.P[o.m[j]], a = ageAt(q, C.day); if (here(q) && a >= 2 && a < 12) { kid = q; break; } }
+        if (kid && ch((ST.TEST.bite || 1) / 4000)) { dogBite(T, h, dog, o, kid, C); break; }
+      }
+    }
+    // Someone over 70 on a street worn under 30 (S3-C) falls on the broken sidewalk.
+    if (ST.stCd(l.st) < 30) for (let i = 0; i < h.m.length; i++) {
+      const p = T.P[h.m[i]]; if (!here(p) || p.ill || p.jail || ageAt(p, C.day) < 70 || !ch(0.002 * (ST.TEST.walk || 1))) continue;
+      const s = T.sts && T.sts[l.st], cz = s && s.ev > 0 && T.ei[s.ev] ? s.ev : T.flags.bdg > 0 && T.ei[T.flags.bdg] ? T.flags.bdg : -1;
+      if (cz < 0) continue;
+      const e = ev('sidewalkfall', [p.id], { m: 2, h: 9 + ri(8), c: [cz], x: { st: l.st } });
+      p.ill = { k: 'a broken wrist', until: C.day + 30 + ri(30), ev: e }; ST.mem(p, e, -2);
+      const kin = p.kids.map(P).filter((q) => here(q) && ageAt(q, C.day) >= 21)[0];
+      ST.raise('sidewalks', e, { fam: [h.i, -1], by: kin ? kin.id : p.id, inc: 1 });
+      break;
+    }
+  });
+  // A mill truck clips a child's bike on Mill Rd, in a month when orders are over 110 (the trucks run day and night).
+  ST.hook('month', (C) => {
+    const T = ST.T, ml = T.L[T.millId], b = ml && ml.biz; if (!b || b.closed || T.flags.millClosed || b.ord <= 110 || !ch(0.03 * (ST.TEST.clip || 1))) return;
+    let cz = b.so > 0 && T.ei[b.so] ? b.so : -1;
+    if (cz < 0) for (let j = T.E.length - 1; j >= 0 && T.E[j].d > C.day - 1100; j--) if (T.E[j].k === 'expand' || T.E[j].k === 'fullweeks') { cz = T.E[j].i; break; }
+    if (cz < 0) return;
+    const kids = []; for (let i = 0; i < T.live.length; i++) { const p = T.P[T.live[i]], a = ageAt(p, C.day), h = HH(p); if (a >= 7 && a < 16 && here(p) && h && h.pl >= 0 && !p.ill) kids.push(p); }
+    if (!kids.length) return;
+    // (The houses at the west end, nearest Mill Rd, first.)
+    const near = kids.filter((p) => T.L[HH(p).pl].x < 260), k = (near.length ? near : kids)[ri((near.length ? near : kids).length)];
+    const e = ev('truckclip', [k.id], { m: 3, h: 15 + ri(4), c: [cz], x: { hurt: ch(0.5) ? 1 : 0 } });
+    if (T.ei[e].x.hurt) X.cast(k); ST.mem(k, e, -2);
+    const par = k.pa.map((id) => (id >= 0 ? T.P[id] : null)).filter((q) => q && here(q))[0];
+    const own = ml.own >= 0 && T.P[ml.own] && here(T.P[ml.own]) ? T.P[ml.own] : null;
+    if (par && own) { ST.bump1(par, own, -12, -6); par.why['grudge' + own.id] = e; }
+    ST.raise('trucks', e, { fam: [k.hh, own ? own.hh : -1], by: par ? par.id : -1, inc: 1 });
+  });
+  // A council member in a scandal (a kept event of theirs among these kinds): marked, and at the month, if the town's
+  // view of them has fallen under -40 within the year, a petition goes round.
+  const SCANDAL = { arrest: 1, dui: 1, embezzle: 1, jailed: 1, confessed: 1, charged: 1, fight: 1, killing: 1, outburst: 1, slander: 1 };
+  ST.hook('ev', (e) => {
+    if (!SCANDAL[e.k] || !e.w.length) return; const T = ST.T, c = T.council; if (!c || !c.seats) return;
+    for (let i = 0; i < e.w.length && i < 2; i++) if (c.seats.indexOf(e.w[i]) >= 0) { const p = T.P[e.w[i]]; p.why.scandal = X.hold(e.i); }
+  });
+  // The day of the nearest regular election (the first Tuesday after the first Monday of November, in an even year).
+  const elecDay = (y) => { const d = ST.dnum(y, 10, 2), w = ST.ymd(d).dow; return d + ((2 - w + 7) % 7); };
+  ST.nearElection = (day) => { const y = ST.ymd(day).y; for (let k = y - 1; k <= y + 1; k++) if (k % 2 === 0 && Math.abs(elecDay(k) - day) < 90) return true; return false; };
+  ST.hook('month', (C) => {
+    const T = ST.T, c = T.council; if (!c || !c.seats) return;
+    for (let i = 0; i < c.seats.length; i++) {
+      const o = T.P[c.seats[i]]; if (!o || !here(o)) continue; const s = o.why.scandal;
+      if (s == null || !T.ei[s] || C.day - T.ei[s].d > 365 || o.rep >= -40 || o.why.petition === s) continue;
+      o.why.petition = s; petition(T, o, s, C); break;
+    }
+  });
+  const petition = (T, o, s, C) => {
+    const ad = [], sg = [];
+    for (let i = 0; i < T.live.length; i++) { const q = T.P[T.live[i]]; if (q !== o && here(q) && !q.jail && ageAt(q, C.day) >= 18) ad.push(q); }
+    for (let i = 0; i < ad.length; i++) { const q = ad[i]; if (-ST.aff(q, o) + (-o.rep - 40) / 2 + (ST.rnd() - 0.5) * 40 > 15) sg.push(q); }
+    if (sg.length < 5) return;
+    const rk = X.ranked(sg, (q) => -ST.aff(q, o) + q.t[TR.nerve] / 2, 20), lead = rk[0];
+    const pe = ev('petition', [lead.id, o.id], { m: 3, c: [s], x: { rc: o.id, n: sg.length, of: ad.length, sg: rk.slice(0, 30).map((q) => q.id) } });
+    ST.bump1(o, lead, -20, -10); o.why['grudge' + lead.id] = pe;
+    if (sg.length >= 0.3 * ad.length && !ST.nearElection(C.day)) ST.todo(C.day + 30, 'recall', { id: o.id, ev: pe });
+  };
+  (ST.TODO = ST.TODO || {}).recall = (t) => {
+    const T = ST.T, C = ST.C, c = T.council, o = T.P[t.id]; if (!o || !here(o) || c.seats.indexOf(o.id) < 0 || !T.ei[t.ev]) return;
+    let yes = 0, no = 0;
+    for (let i = 0; i < T.live.length; i++) { const v = T.P[T.live[i]]; if (v === o || !here(v) || v.jail || ageAt(v, C.day) < 18) continue; if (-ST.aff(v, o) + (-o.rep) / 3 + (ST.rnd() - 0.5) * 40 > 5) yes++; else no++; }
+    const out = yes > no, wasM = c.mayor === o.id, hall = T.L.find((l) => l.k === 'hall');
+    const e = ev('recall', [o.id], { m: out ? 4 : 3, p: hall ? hall.i : undefined, h: 21, c: [t.ev], x: { yes: yes, no: no, out: out ? 1 : 0, mayor: wasM ? 1 : 0 }, f: out ? -2 : 1 });
+    if (out) { c.seats = c.seats.filter((id) => id !== o.id); if (wasM) c.mayor = -1; (c.dec = c.dec || []).push(o.id); T.seatGap = 1; o.rep = clamp(o.rep - 10, -100, 100); o.n[3] = Math.max(0, o.n[3] - 30); ST.mem(o, e, -3); }
+    else o.rep = clamp(o.rep + 5, -100, 100);
   };
 
   // ---------- New towns and old saves ----------

@@ -668,7 +668,7 @@
     // (nc: she kept her name because the town already had someone by the name she would take; tests/real.js leaves
     // those weddings out when it holds brides' names to the years.)
     let ln0 = 0, nc = 0;
-    if (wife && wife !== hus && hus.sex === 'm' && T.names[wife.fn + ' ' + hus.ln]) { if (wife.ln !== hus.ln) nc = 1; }
+    if (wife && wife !== hus && hus.sex === 'm' && (T.names[wife.fn + ' ' + hus.ln] || wife.fn === hus.ln)) { if (wife.ln !== hus.ln) nc = 1; } // (nor Nolan Nolan: night issue #35)
     else if (wife && wife !== hus && hus.sex === 'm' && ch(ST.WY(C.y).name)) { ln0 = [wife.id, wife.ln]; ST.nameDrop(wife); wife.ln = hus.ln; ST.nameAdd(wife); }
     // The town hall or the church, at the hour planned at the engagement (a wedding planned before S0 keeps the old rule).
     const hallW = t.hall != null ? !!t.hall : (p.t[TR.faith] <= 45 && q.t[TR.faith] <= 45) || p.ex.length > 0 || q.ex.length > 0;

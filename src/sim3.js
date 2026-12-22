@@ -402,6 +402,7 @@
   function hiring() {
     const T = ST.T, C = ST.C;
     T.need = {}; ST.hwSweep(T); // Help wanted from away (S4-C, sim8.js)
+    if (C.m === 8 && ST.harvest) ST.harvest(T, C); // students on the farms for the harvest (S5-C, sim8.js)
     const pool = adultsHere().filter((p) => (p.st === 'jobless' || (p.st === 'commute' && ch(0.25))) && age(p) < 64);
     T.L.forEach((pl) => {
       const b = pl.biz; if (!b || b.closed) return;
@@ -549,8 +550,22 @@
 
   // ---------- the council ----------
   // An issue voted down three times is put to rest for years, unless something happens that brings it back (a flood, a tornado).
-  ST.raise = (k, cause) => { const c = ST.T.council; if (c.issues.some((i) => i.k === k) || ST.T.flags[k] || (!(cause > 0) && c.rest && c.rest[k] > ST.C.day)) return; c.issues.push({ k: k, born: ST.C.day, ev: cause != null ? cause : -1, tries: 0, next: 0 }); if (cause > 0 && ST.T.ei[cause]) ST.T.ei[cause].keep = 1; };
-  function stance(p, k) {
+  // (S5-C, R66: an issue raised by an incident and voted down rests five years, c.block, even when something happens
+  // again; only the ones an activist carries ('cleanup', and 'guardrail' when it comes) are never blocked. o: { fam: [the
+  // household for it, the one against], by: who brought it up, inc: 1 for an incident's issue }.)
+  const NOBLOCK = { cleanup: 1, guardrail: 1 };
+  ST.raise = (k, cause, o) => {
+    const c = ST.T.council; if (c.issues.some((i) => i.k === k) || ST.T.flags[k] || (!(cause > 0) && c.rest && c.rest[k] > ST.C.day)) return false;
+    if (c.block && c.block[k] > ST.C.day && !NOBLOCK[k]) return false;
+    const is = { k: k, born: ST.C.day, ev: cause != null ? cause : -1, tries: 0, next: 0 };
+    if (o) { if (o.fam) is.fam = o.fam; if (o.by != null) is.by = o.by; if (o.inc) is.inc = 1; }
+    c.issues.push(is); if (cause > 0 && ST.T.ei[cause]) ST.T.ei[cause].keep = 1; return true;
+  };
+  // The two families an incident set against each other (S5-C, is.fam): the one it happened to wants the rule, by 30;
+  // the other is against it, by 30. Every other stance is the person's own (stance0).
+  const famLean = (p, k) => { const c = ST.T.council, is = c.issues.length ? c.issues.find((i) => i.k === k) : null; if (!is || !is.fam || p.hh < 0) return 0; return p.hh === is.fam[0] ? 30 : p.hh === is.fam[1] ? -30 : 0; };
+  const stance = (p, k) => stance0(p, k) + famLean(p, k);
+  function stance0(p, k) {
     const T = ST.T, t = p.t, h = HH(p), kid = (lo, hi) => p.kids.some((id) => { const c = P(id); return here(c) && age(c) >= lo && age(c) < hi; });
     const ownsMain = p.job && p.job.role === 'owner' && T.L[p.job.pl].z === 'main';
     switch (k) {
@@ -598,7 +613,12 @@
       (pass ? ay : nay).forEach((id) => { if (id !== p.id) ST.bump1(p, P(id), won ? 3 : -5, 0); });
     });
     if (pass) { c.issues = c.issues.filter((i) => i !== is); enact(is, e); }
-    else { is.tries++; is.last = e; is.next = C.day + 200 + ri(200); c.lastFail = e; if (is.tries >= 3 && is.k !== 'cleanup') { c.issues = c.issues.filter((i) => i !== is); (c.rest = c.rest || {})[is.k] = C.day + 365 * (6 + ri(10)); } }
+    else {
+      is.tries++; is.last = e; is.next = C.day + 200 + ri(200); c.lastFail = e;
+      // An incident's issue voted down rests five years, whatever happens next (S5-C, R66).
+      if (is.inc && !NOBLOCK[is.k]) { c.issues = c.issues.filter((i) => i !== is); (c.block = c.block || {})[is.k] = C.day + 1826; }
+      else if (is.tries >= 3 && is.k !== 'cleanup') { c.issues = c.issues.filter((i) => i !== is); (c.rest = c.rest || {})[is.k] = C.day + 365 * (6 + ri(10)); }
+    }
   }
   // The night the tax break comes up, mill families fill the hall. Someone from the mill speaks for it and someone
   // who thinks the town can't afford it speaks against, and the two of them don't forget it.
@@ -653,7 +673,11 @@
     c.race = { c: stay.concat(ch2).map((p) => p.id), m: [mayor, rival].filter((x) => x).map((p) => p.id) };
     if (!mayor && c.race.m.length < 2) { const o = stay.concat(ch2).filter((p) => c.race.m.indexOf(p.id) < 0)[0]; if (o) c.race.m.push(o.id); }
     ST.X.campaign(c.race);
-    if (ch2.length) ev('announce', ch2.map((p) => p.id), { m: 2, c: [c.lastFail], x: { mayor: rival ? rival.id : -1, prom: rival && c.race.prom[rival.id] ? c.race.prom[rival.id] : null } });
+    // (With no failed vote yet, now that the random sidewalks issue is gone (S5-C), the race follows the last election.)
+    let cz = c.lastFail != null && T.ei[c.lastFail] ? c.lastFail : -1;
+    if (cz < 0) for (let j = T.E.length - 1; j >= 0; j--) if (T.E[j].k === 'election') { cz = T.E[j].i; break; }
+    if (cz < 0) cz = T.foundEv;
+    if (ch2.length) ev('announce', ch2.map((p) => p.id), { m: 2, c: [cz], x: { mayor: rival ? rival.id : -1, prom: rival && c.race.prom[rival.id] ? c.race.prom[rival.id] : null } });
   }
   function election() {
     const T = ST.T, c = T.council, race = c.race; if (!race) return;
@@ -685,12 +709,14 @@
     if (!T.flags.levy && ch(0.03)) opts.push('levy');
     if (!T.flags.park && ch(0.012)) opts.push('park');
     if (!T.flags.pool && C.y > T.founded + 20 && ch(0.008)) opts.push('pool');
-    if (!T.flags.sidewalks && ch(0.01)) opts.push('sidewalks');
     if (!T.flags.sundays && C.y > T.founded + 10 && ch(0.012)) opts.push('sundays');
     if (!T.flags.deputy && (T.crime || 0) >= 3) { opts.push('deputy'); T.crime = 0; }
     if (!T.flags.dollar && C.y > T.founded + 34 && ch(0.02)) opts.push('dollar');
     if (!T.flags.keepSchool && !T.flags.schoolClosed && n < 34 && C.y > T.founded + 25 && ch(0.1)) { T.mergeEv = ev('mergeplan', [], { m: 4, x: { n: n } }); ST.raise('merge', T.mergeEv); ST.todo(C.day + 900, 'merge'); return; }
-    if (!opts.length && ch(0.1)) { const g = ['fireworks', 'leash', 'trucks', 'chickens', 'noise'].concat(C.y > 1996 ? ['tower'] : []).filter((k) => !T.flags[k]); if (g.length) opts.push(pick(g)); }
+    // (S5-C, R66: the leash law, backyard chickens, the mill trucks and the sidewalks come up only after something happens:
+    // a dog bite, a rooster, a clipped bike, a fall, sim8.js; the noise rule waits for its own. The fireworks and the cell
+    // tower still just come up.)
+    if (!opts.length && ch(0.1)) { const g = ['fireworks'].concat(C.y > 1996 ? ['tower'] : []).filter((k) => !T.flags[k]); if (g.length) opts.push(pick(g)); }
     if (opts.length) ST.raise(pick(opts), -1);
   }
 

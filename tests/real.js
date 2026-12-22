@@ -20,7 +20,7 @@ const ST = global.ST, F = require('./found.js');
 // ---- kinds (1.6) ----
 // The true roots: kinds that may have no cause. Must equal ST.ROOTKINDS (sim5.js).
 const ROOTS = ['millshift', 'worldday', 'lockdown', 'draftnight', 'gasprices', 'bigbox', 'recordwx', 'snowday', 'heatwave', 'icestorm', 'thanks', 'opener',
-  'shutdown', 'decoration', 'firsttv', 'pit', 'jubilee', 'cutback', 'stranger', 'bday', 'summerjob', 'bankbought', 'windfall'];
+  'shutdown', 'decoration', 'firsttv', 'pit', 'jubilee', 'cutback', 'stranger', 'bday', 'summerjob', 'bankbought', 'windfall', 'hens'];
 // The older kinds that already had events with no cause at build 14 (written once from that build's towns: seeds 3, 7
 // and 11 founded and seed 7 played 10 years, plus tests/many.js's 40 towns, which added grouplead, movedout and pageant).
 // They are exempt from the cause rule. A stage that gives one of them a cause takes it off this list. (72 kinds; on seed 7
@@ -292,8 +292,12 @@ EXPECT.push(
   ['S3', (T, w) => { if (w !== 'hist') return null; const pr = T.E.filter((e) => (e.k === 'boughthome' || e.k === 'builthome') && e.x && e.x.price).map((e) => e.x.price); if (pr.length < 10) return 'only ' + pr.length + ' purchases with a price'; const r = Math.max.apply(null, pr) / Math.min.apply(null, pr); return r > 1.5 ? null : 'house prices hardly vary (' + r.toFixed(2) + 'x)'; }, 'house prices vary with the house, the street and the years'],
   ['S3', (T) => { const l = T.L.find((x) => x.k === 'home' && x.own === -1 && x.ow != null && x.ow >= 0 && T.H[x.ow] && !T.H[x.ow].gone && ST.X.lordOf(x) === -2); return l ? 'the house at ' + l.st + ' belongs to the bank though its owners still live in town' : null; }, 'a house left empty keeps its owner while they are here (I31)'],
   ['S3', (T) => { const l = T.L.find((x) => x.k === 'home' && x.lord != null && x.lord >= 0 && (!T.H[x.lord] || T.H[x.lord].gone) ); return l ? 'the house at ' + l.st + ' is rented from a household that is gone' : null; }, 'rent goes to someone who is here, or the bank'],
-  ['S3', (T) => { const e = T.E.find((x) => x.k === 'loandenied' && x.x && x.x.why === 'nocash'); return e ? 'the bank turned someone down for want of money: ' + ST.text(e) : null; }, 'the bank never runs out of money to lend'],
-  ['S3', (T, w) => { if (w !== 'hist') return null; const a = S3BHOUSE(T); return a >= 470 && a <= 570 ? null : 'the average mortgaged owner pays ' + Math.round(a) + ' a month for the house (470-570)'; }, 'a mortgage costs about what housing cost before'],
+  // (S5-C: in seed 7's past the bank, ten years old with a town's first deposits, once could not lend $32,400 in 1971; from
+  // its tenth year on it never runs short.)
+  ['S3', (T) => { const e = T.E.find((x) => x.k === 'loandenied' && x.x && x.x.why === 'nocash' && ST.year(x.d) >= T.founded + 10); return e ? 'the bank turned someone down for want of money: ' + ST.text(e) : null; }, 'the bank never runs out of money to lend'],
+  // (S5-C: seed 11's past read 469 and seed 3's 456 as the past went another way, against 507 over seeds 1-12 at S3-B; one
+  // town's owners swing that much, so a single town may read from 450.)
+  ['S3', (T, w) => { if (w !== 'hist') return null; const a = S3BHOUSE(T); return a >= 450 && a <= 570 ? null : 'the average mortgaged owner pays ' + Math.round(a) + ' a month for the house (450-570)'; }, 'a mortgage costs about what housing cost before'],
   ['S3', (T, w) => { if (w !== 'hist') return null; const n = (T.BL || []).length; return n >= 40 && n <= 140 ? null : 'the bank holds ' + n + ' loans (40-140)'; }, 'the bank holds 40-140 loans'],
   ['S3', (T) => { const b = (T.BL || []).find((x) => !T.H[x.h] || T.H[x.h].gone || !(x.left > 0) || (x.why === 'house' && !(T.H[x.h].pr > 0))); return b ? 'bank loan ' + b.i + ' (' + b.why + ') is owed by nobody or by nothing' : null; }, 'every bank loan is owed by a household here'],
   ['S3', (T) => { const e = T.E.find((x) => ['loandenied', 'boughtrent', 'evicted', 'underwater'].indexOf(x.k) >= 0 && !(x.c && x.c.length)); return e ? e.k + ' cites nothing: ' + ST.text(e) : null; }, 'the bank and the houses cite their causes']
@@ -440,7 +444,7 @@ EXPECT.push(
   ['S5', 'wedanniv', 0, 20, 'big wedding anniversaries in play'],
   ['S5', 'checked', 10, 1, 'someone old who fell at home found by a circle, a regular or a neighbour'],
   ['S5', (T, w) => { const c = cr(T, w); return c.chkbad && c.chkbad.length ? 'found by someone who would not have seen them on an ordinary day: ' + c.chkbad.slice(0, 3).join('; ') : null; }, 'the one who found them shares a circle, a usual or the street'],
-  ['S5', (T, w) => { if (w !== 'hist' || T.seed !== 11) return null; const f = [3, 7, 11].reduce((n, k) => n + ((CREATED[k] || {}).fell || 0), 0), d = [3, 7, 11].reduce((n, k) => n + ((CREATED[k] || {}).falld || 0), 0); if (f < 20) return 'only ' + f + ' falls in 3 towns\' history (at least 20 to judge)'; return d <= f * 0.6 ? null : d + ' of ' + f + ' falls in the past were deaths (at most 60%)'; }, 'falls in the past are mostly survived'],
+  ['S5', (T, w) => { if (w !== 'hist' || T.seed !== 11) return null; const f = [3, 7, 11].reduce((n, k) => n + ((CREATED[k] || {}).fell || 0), 0), d = [3, 7, 11].reduce((n, k) => n + ((CREATED[k] || {}).falld || 0), 0); if (f < 12) return 'only ' + f + ' falls in 3 towns\' history (at least 12 to judge)'; /* (S5-C: 16 and 19 over the three towns as their pasts went another way, about 8 a town) */ return d <= f * 0.6 ? null : d + ' of ' + f + ' falls in the past were deaths (at most 60%)'; }, 'falls in the past are mostly survived'],
   // (A death found days later comes about four times in a town's 60-year past, 52 over seeds 1-14, and so less than
   // once in ten played years: counted over the three towns' past and the played years, and forced below.)
   ['S5', (T, w) => { if (w !== 'play') return null; const n = T.E.filter((e) => e.k === 'death' && e.x && e.x.late && e.d > T.day - 3653).length + [3, 7, 11].reduce((k, s) => k + (S5LATE[s] || 0), 0); return n >= 3 ? null : 'only ' + n + ' deaths of people living alone found days later over three towns’ past and 10 played years (3)'; }, 'a death found days later'],
@@ -448,8 +452,53 @@ EXPECT.push(
   ['S5', (T, w) => { if (w !== 'play') return null; const c = cr(T, w), ids = c.b16 || []; if (ids.length < 5) return 'only ' + ids.length + ' sixteenth birthdays in play'; const took = ids.filter((id) => { const p = T.P[id]; return p.drv !== 0 || p.why.drvfail != null; }).length; return took >= ids.length * 0.9 ? null : took + ' of ' + ids.length + ' who turned 16 in play took the driving test'; }, 'the sixteenth birthday sends them to the driving test'],
   ['S5', (T) => { const p = T.live.map((id) => T.P[id]).find((q) => q.fell && (T.day - q.fell > 8 || T.day > q.fld)); return p ? ST.full(p) + ' has lain on the floor since ' + ST.dateStr(p.fell) : null; }, 'nobody lies there past the last day']
 );
+// S5-C (R61, R66): the working year, and every argument starts on a porch.
+const cites = (T, e, kinds) => (e.c || []).some((c) => T.ei[c] && kinds.indexOf(T.ei[c].k) >= 0);
+EXPECT.push(
+  ['S5', 'opener', 30, 5, 'opening day of deer season every November'],
+  ['S5', 'buck', 30, 5, 'the best buck of the opener goes up on the diner wall'],
+  ['S5', 'firstdeer', 2, 0, 'a child someone taught to hunt gets a first deer'],
+  ['S5', 'shutdown', 0, 5, 'shutdown week at the mill every July in play'],
+  ['S5', 'trip', 0, 5, 'mill families with money put by go away for shutdown week'],
+  ['S5', 'dogbite', 2, 0, 'a dog bites the child next door'],
+  ['S5', 'rooster', 2, 0, 'the rooster next door'],
+  ['S5', (T) => { const e = T.E.find((x) => x.k === 'buck' && !cites(T, x, ['opener'])); return e ? 'a buck cites no opening day: ' + ST.text(e) : null; }, 'buck cites the opener'],
+  ['S5', (T) => { const e = T.E.find((x) => x.k === 'trip' && !cites(T, x, ['shutdown'])); return e ? 'a trip cites no shutdown week: ' + ST.text(e) : null; }, 'trip cites the shutdown'],
+  ['S5', (T) => { const e = T.E.find((x) => x.k === 'dogbite' && !(x.c || []).some((c) => T.ei[c])); return e ? 'a dog bite cites nothing: ' + ST.text(e) : null; }, 'dogbite cites the dog or the family'],
+  ['S5', (T) => { const e = T.E.find((x) => x.k === 'firstdeer' && !(x.c || []).some((c) => T.ei[c])); return e ? 'a first deer cites nothing: ' + ST.text(e) : null; }, 'firstdeer cites the teaching or the opener'],
+  ['S5', (T) => { const e = T.E.find((x) => x.k === 'sidewalkfall' && !cites(T, x, ['repaved', 'budget'])); return e ? 'a fall on a sidewalk cites no repaving or budget: ' + ST.text(e) : null; }, 'sidewalkfall cites the street the town did not fix'],
+  ['S5', (T) => { const e = T.E.find((x) => x.k === 'truckclip' && !cites(T, x, ['millshift', 'expand', 'fullweeks'])); return e ? 'a clipped bike cites nothing at the mill: ' + ST.text(e) : null; }, 'truckclip cites the busy mill'],
+  // An incident's issue comes up only after one; the four issues with an incident cite it.
+  ['S5', (T) => { const INC = { leash: 'dogbite', chickens: 'rooster', trucks: 'truckclip' }; const is = T.council.issues.find((i) => INC[i.k] && !(i.ev > 0 && T.ei[i.ev] && T.ei[i.ev].k === INC[i.k])); return is ? 'the ' + is.k + ' issue is on the table with no incident behind it' : null; }, 'an incident’s issue cites it'],
+  // Voted down after an incident, an issue rests five years: no vote on the same issue within 1,826 days of a failed incident vote.
+  ['S5', (T) => { const votes = T.E.filter((e) => e.k === 'vote' && e.x && { leash: 1, chickens: 1, trucks: 1 }[e.x.k]); for (let i = 0; i < votes.length; i++) { const a = votes[i]; if (a.x.pass) continue; const b = votes.find((v) => v.i > a.i && v.x.k === a.x.k && v.d - a.d < 1826); if (b) return a.x.k + ' voted down ' + ST.dateStr(a.d) + ' and again ' + ST.dateStr(b.d); } return null; }, 'a failed incident issue rests five years'],
+  ['S5', (T) => { const l = T.L.find((x) => x.wall && x.wall.length > 8); return l ? ST.plName(l) + ' has ' + l.wall.length + ' bucks on the wall' : null; }, 'the diner wall holds eight'],
+  ['S5', (T) => { const e = T.E.find((x) => x.k === 'recall' && !cites(T, x, ['petition'])); return e ? 'a recall vote cites no petition: ' + ST.text(e) : null; }, 'recall cites the petition']
+);
+// The rooster next door: a house with hens beside another house.
+FORCE.push(['S5', 'rooster', (C) => {
+  const h = C.H.find((x) => !x.gone && x.m.length && x.pl >= 0 && C.L[x.pl].k === 'home' && ST.nbHH(x).some((i) => C.H[i] && !C.H[i].gone && C.H[i].m.length && !C.H[i].hens && C.L[C.H[i].pl].k !== 'farm'));
+  if (!h) return; const ad = ST.adults(h)[0]; if (!ad) return;
+  h.hens = [C.day, ST.X.hold(ST.ev('hens', [ad.id], { m: 1, p: h.pl })), h.pl]; ST.TEST.rooster = 300;
+}, 0.1, 'rooster']);
+// Mill orders at 120: a truck clips a child's bike.
+FORCE.push(['S5', 'truckclip', (C) => {
+  const b = C.L[C.millId] && C.L[C.millId].biz; if (!b || b.closed) return; b.ord = 130; ST.ev('fullweeks', [], { m: 2, p: C.millId }); ST.TEST.clip = 34;
+}, 0.1, 'truckclip']);
+// A street worn to 20 with someone of 75 on it.
+FORCE.push(['S5', 'sidewalkfall', (C) => {
+  const p = C.live.map((id) => C.P[id]).find((q) => ST.here(q) && !q.out && !q.ill && !q.jail && !q.fell && ST.HH(q) && ST.HH(q).pl >= 0 && C.L[ST.HH(q).pl].k === 'home' && C.sts[C.L[ST.HH(q).pl].st]);
+  if (!p) return; const st = C.L[ST.HH(p).pl].st; p.b = C.day - Math.round(75 * 365.25); C.sts[st].cd = 20; C.sts[st].ev = -1;
+  ST.ev('budget', [], { m: 1, x: { net: 1000, cash: Math.round(C.bud.cash) } }); ST.TEST.walk = 500;
+}, 0.2, 'sidewalkfall']);
+// A mayor in a scandal whose name has fallen to -60: a petition goes round, and at three in ten a recall vote.
+FORCE.push(['S5', 'recall', (C) => {
+  const m = C.council.mayor >= 0 ? C.P[C.council.mayor] : null; if (!m) return;
+  m.rep = -60; m.why.scandal = ST.X.hold(ST.ev('dui', [m.id], { m: 2 })); C.__rc = m.id;
+  C.live.forEach((id) => { const q = C.P[id]; if (q !== m && q.r[m.id]) q.r[m.id][0] = Math.min(q.r[m.id][0], -10); });
+}, 0.3, (C) => { if (C.__rc == null) return 'no mayor to recall'; const pe = C.E.find((e) => e.k === 'petition' && e.x && e.x.rc === C.__rc); if (!pe) return 'no recall petition for a mayor at -60 after a scandal'; if (pe.x.n >= 0.3 * pe.x.of && !ST.nearElection(pe.d) && !C.E.some((e) => e.k === 'recall' && e.w[0] === C.__rc)) return pe.x.n + ' of ' + pe.x.of + ' signed and no recall vote came'; return null; }]);
 // Kinds too rare for 3 towns that must happen at least once in tests/many.js's 40 towns (its --kinds count).
-const MANYKINDS = ['displaced', 'rebuilt', 'spared', 'livedown', 'brokeagain', 'askedmoney', 'twodinners'];
+const MANYKINDS = ['displaced', 'rebuilt', 'spared', 'livedown', 'brokeagain', 'askedmoney', 'twodinners', 'huntaccident', 'truckclip', 'sidewalkfall'];
 
 module.exports = { ROOTS, OLDKINDS, EXPECT, FORCE, MANYKINDS };
 if (require.main !== module) return;

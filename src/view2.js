@@ -340,6 +340,28 @@
   // A will that gave a little less to a child who forgot the birthday.
   { const w0 = TXT.will; TXT.will = (e, F, T) => { const s = w0(e, F, T), fg = e.x && e.x.fg; if (!fg || !fg.length) return s; const ns = fg.filter((id) => P(id)).map((id) => F.f(id)); return ns.length ? s + ' ' + list(ns) + ' got a little less than the others.' : s; }; }
   Object.assign(CAT, { bday: 'family', wedanniv: 'love', fell: 'loss', checked: 'family' });
+  // Stage S5-C (R61, R66): the working year, and arguments that start on a porch.
+  const cap1 = (x) => String(x).replace(/^./, (c) => c.toUpperCase());
+  const plN = (T, i) => (i != null && i >= 0 && T.L[i] ? ST.plName(T.L[i]) : '');
+  Object.assign(TXT, {
+    opener: (e) => 'Opening day of deer season. ' + cap1(nwT((e.x && e.x.n) || 0)) + ((e.x && e.x.n) === 1 ? ' hunter' : ' hunters') + ' went up to deer camp.',
+    buck: (e, F, T) => F.p(e.w[0]) + ' got a ' + ((e.x && e.x.pts) || 8) + '-point buck.' + (e.x && e.x.wall && plN(T, e.p) ? ' It’s going up on the wall at ' + plN(T, e.p) + '.' : ' It’s hanging in the garage.'),
+    firstdeer: (e, F) => { const x = e.x || {}, rf = x.rf != null && P(x.rf) ? x.rf : x.rf ? e.w[1] : -1; return F.p(e.w[0]) + ' got a first deer' + (rf != null && rf >= 0 ? ', with ' + (P(e.w[0]).pa.some((id) => id >= 0 && P(id) && P(id).pa.indexOf(rf) >= 0) ? ST.pro(P(e.w[0]), 'his') + (P(rf).sex === 'f' ? ' grandmother ' : ' grandfather ') : '') + F.f(rf) + '’s old rifle.' : e.w[1] != null ? '. ' + F.f(e.w[1]) + ' taught ' + ST.pro(P(e.w[0]), 'him') + ' to hunt.' : '.'); },
+    huntaccident: (e, F) => F.p(e.w[0]) + ' was shot by ' + F.p(e.w[1]) + ' in the woods on opening day.' + (e.x && e.x.dead ? '' : ' ' + ST.pro(P(e.w[0]), 'He') + ' will live.'),
+    shutdown: (e) => 'Shutdown week at the mill: the line is quiet until Monday' + ((e.x && e.x.n) ? ', and ' + nwT(e.x.n) + ' hands have the week off' : '') + '.',
+    trip: (e, F) => (e.w.length > 1 ? F.p(e.w[0]) + ' and ' + F.p(e.w[1]) : F.p(e.w[0])) + ' went to ' + ((e.x && e.x.to) || 'the lake') + ' for shutdown week.',
+    hens: (e, F) => F.p(e.w[0]) + ' got a few laying hens, and a rooster.',
+    rooster: (e, F) => F.p(e.w[0]) + '’s rooster woke ' + F.p(e.w[1]) + ' at five in the morning again.',
+    dogbite: (e, F) => F.p(e.w[0]) + '’s dog' + (e.x && e.x.n ? ', ' + e.x.n + ',' : '') + ' bit ' + F.p(e.w[1]) + '.',
+    truckclip: (e, F) => 'A mill truck clipped ' + F.p(e.w[0]) + '’s bike on Mill Rd.' + (e.x && e.x.hurt ? ' ' + F.f(e.w[0]) + ' broke an arm.' : ' ' + F.f(e.w[0]) + ' walked away with scrapes.'),
+    sidewalkfall: (e, F) => F.p(e.w[0]) + ' fell on the broken sidewalk on ' + ((e.x && e.x.st) || 'the street') + ' and broke a wrist.',
+    recall: (e, F) => (e.x && e.x.out ? 'The town voted ' + (e.x.mayor ? 'Mayor ' : '') + F.p(e.w[0]) + ' out, ' + e.x.yes + ' to ' + e.x.no + '.' : F.p(e.w[0]) + ' kept ' + ST.pro(P(e.w[0]), 'his') + ' seat. The recall failed, ' + e.x.no + ' to ' + e.x.yes + '.')
+  });
+  // A petition to recall someone (S5-C) rather than the one against the bypass.
+  { const p0 = TXT.petition; TXT.petition = (e, F, T) => { const x = e.x || {}; if (x.rc == null) return p0(e, F, T); const sg = (x.sg || []).filter((id) => P(id) && id !== e.w[0]).slice(0, 3).map((id) => F.f(id)); return F.p(e.w[0]) + ' went door to door: ' + num(x.n) + ' people signed to recall ' + F.p(x.rc) + '.' + (sg.length ? ' Among them: ' + list(sg) + '.' : ''); }; }
+  // A deer on the county road (S5-C).
+  { const c0 = TXT.crash; TXT.crash = (e, F, T) => { const s = c0(e, F, T); return e.x && e.x.deer ? s + ' A deer ran out in front of ' + ST.pro(P(e.w[0]), 'him') + '.' : s; }; }
+  Object.assign(CAT, { opener: 'town', buck: 'town', firstdeer: 'family', huntaccident: 'trouble', shutdown: 'work', trip: 'family', hens: 'family', rooster: 'trouble', dogbite: 'trouble', truckclip: 'town', sidewalkfall: 'town', recall: 'town' });
   Object.assign(CAT, { vfdretire: 'town', torch: 'town', pancake: 'town', rivalopen: 'work', pricewar: 'money', warover: 'work', farmback: 'work', farmsold: 'money', titlerun: 'school', gteam: 'school', ggame: 'school', gseason: 'school', gtitle: 'school' });
   Object.assign(CAT, { shortweeks: 'work', fullweeks: 'work', millrumor: 'gossip', millfight: 'town', millnotice: 'work', millreprieve: 'work', leanyear: 'money', shoplocal: 'town', shophit: 'work', petition: 'town', staked: 'town', newhouse: 'town', tight: 'money', secondjob: 'money', bill: 'money' });
 
@@ -594,6 +616,15 @@
     bday: (e, p) => { const x = e.x || {}; if (!mine(e, p)) return e.w.indexOf(p.id) > 0 ? (x.n >= 80 ? nm1(e.w[0]) + ' turned ' + x.n + '. Still sharp as a tack.' : 'Cake for ' + nm1(e.w[0]) + '. ' + x.n + '.') : ''; return x.forgot && x.forgot.length ? 'Turned ' + x.n + '. ' + nm1(x.forgot[0]) + ' didn’t call. I kept the phone by my chair all day.' : x.n === 16 ? 'Sixteen. The driving test is next week.' : x.n >= 80 ? 'Turned ' + x.n + '. I don’t know where it all went.' : 'Turned ' + x.n + '. ' + (x.k > 4 ? 'The house was full.' : 'A quiet one.'); },
     wedanniv: (e, p) => (e.w[0] === p.id || e.w[1] === p.id ? (e.x && e.x.n >= 50 ? (e.x.n) + ' years. People keep asking the secret. There isn’t one.' : (e.x && e.x.n) + ' years married today. ' + nm1(e.w[e.w[0] === p.id ? 1 : 0]) + ' remembered.') : ''),
     fell: (e, p) => (mine(e, p) ? 'Slipped in the kitchen. Couldn’t get up. The clock was so loud.' : ''),
+    buck: (e, p) => (mine(e, p) ? 'Got my buck. ' + ((e.x && e.x.pts) || 8) + ' points. My hands didn’t stop shaking till noon.' : ''),
+    firstdeer: (e, p) => (mine(e, p) ? 'Got my first deer. ' + nm1(e.x && e.x.rf != null && P(e.x.rf) ? e.x.rf : e.w[1]) + ' would have been proud.' : e.w[1] === p.id ? nm1(e.w[0]) + ' got a first deer today. I didn’t say much. Didn’t have to.' : ''),
+    huntaccident: (e, p) => (mine(e, p) ? 'I keep hearing the shot.' : e.w[1] === p.id ? 'I thought it was a deer. I will never stop seeing it.' : ''),
+    trip: (e, p) => (e.w.indexOf(p.id) >= 0 ? 'A week at ' + ((e.x && e.x.to) || 'the lake') + '. Nobody said the word mill once.' : ''),
+    dogbite: (e, p) => (mine(e, p) ? 'The dog bit the neighbor’s kid. I don’t know what got into him.' : e.w[1] === p.id ? 'The dog next door bit me. I’m scared to go in the yard now.' : ''),
+    rooster: (e, p) => (e.w[1] === p.id ? 'That rooster again. Five in the morning. Every morning.' : ''),
+    truckclip: (e, p) => (mine(e, p) ? 'A truck from the mill hit my bike. It didn’t even stop.' : ''),
+    sidewalkfall: (e, p) => (mine(e, p) ? 'Tripped on the sidewalk out front. The town has been saying it would fix it for years.' : ''),
+    recall: (e, p) => (mine(e, p) ? (e.x && e.x.out ? 'They voted me out. I’ll keep my head up in the grocery store if it kills me.' : 'The recall failed. I know who signed.') : ''),
     checked: (e, p) => (mine(e, p) ? 'Something told me to go over. I’m glad I listened.' : e.w[1] === p.id ? 'I don’t know how long I’d have been there. ' + nm1(e.w[0]) + ' came.' : ''),
     spotted: (e, p) => (mine(e, p) ? 'Saw a glow out the window at three in the morning. Called it in and ran over with a hose.' : 'They say ' + nm1(e.w[0]) + ' saw the fire first. We owe ' + (P(e.w[0]) ? ST.pro(P(e.w[0]), 'him') : 'them') + ' everything.')
   });
@@ -653,7 +684,7 @@
     const a = ST.age(p, day), dow = c.dow, hbs = Object.keys(p.hb || {});
     const term = c.m !== 5 && c.m !== 6 && c.m !== 7 && !(ST.schoolOff && ST.schoolOff(day, c));
     // A day off for the holiday (S5-A): nobody writes "Long day at work" on a day the place was shut.
-    const jk = p.job && T.L[p.job.pl] ? T.L[p.job.pl].k : '', hd = ST.hol ? ST.hol(day, c) : null, worked = !!jk && !(hd && !ST.holWork(jk, hd, 11)) && !(jk === 'school' && ST.schoolOff && ST.schoolOff(day, c));
+    const jk = p.job && T.L[p.job.pl] ? T.L[p.job.pl].k : '', hd = ST.hol ? ST.hol(day, c) : null, worked = !!jk && !(hd && !ST.holWork(jk, hd, 11)) && !(jk === 'school' && ST.schoolOff && ST.schoolOff(day, c)) && !(jk === 'mill' && ST.shutWk && ST.shutWk(day, c));
     if (p.job && worked && dow >= 1 && dow <= 5 && hour >= 16 && ST.hash(p.id, day, 31) < 0.3) out.push({ t: vary(['Long day at work.', 'Work was work.', 'Slow day at ' + ST.plName(T.L[p.job.pl]) + '. Watched the clock.', 'Busy at ' + ST.plName(T.L[p.job.pl]) + '. Didn’t sit down once.', n[3] < 35 ? 'I don’t know how much longer I can do this job.' : 'Good day at work. I’m good at this.', 'Somebody said thank you at work today. It stayed with me.', 'Ate lunch standing up again.'], 32) });
     else if (p.st === 'student' && a >= 10 && dow >= 1 && dow <= 5 && term && hour >= 15 && ST.hash(p.id, day, 31) < 0.3) out.push({ t: vary(['School was boring.', 'Test today. I think I did okay.', 'Got called on and didn’t know the answer.', X.subject(p) + ' was the only good part of today.', p.ch && p.ch.bully >= 0 && P(p.ch.bully) ? P(p.ch.bully).fn + ' wouldn’t leave me alone again.' : 'Ate lunch with the usual table.', 'So much homework.', 'The bus was late again.'], 32) });
     if (hbs.length && hour >= 21 && ST.hash(p.id, day, 33) < 0.22) { const k = vary(hbs, 34); out.push({ t: vary(['Lost the whole evening to ' + D.HOBBY[k].toLowerCase() + '. No regrets.', D.HOBBY[k] + ' tonight. ' + (p.hb[k] > 60 ? 'I’m getting good.' : 'Still not much good at it.'), 'Got an hour of ' + D.HOBBY[k].toLowerCase() + ' in before bed.', 'Wanted to get to the ' + D.HOBBY[k].toLowerCase() + ' all day. Finally did.', D.HOBBY[k] + ' after supper. Kept my mind off things.', 'Stayed up too late with the ' + D.HOBBY[k].toLowerCase() + '.', 'A little ' + D.HOBBY[k].toLowerCase() + ' before bed. Best hour of the day.'], 35) }); }
@@ -861,7 +892,7 @@
   // ---- the council and elections: why people stand where they stand, in a word or two
   const kidsAged = (p, lo, hi) => p.kids.some((id) => { const c = P(id); return c && here(c) && ST.age(c) >= lo && ST.age(c) < hi; });
   // Each reason: [how much it pushes for, word when it pushes for, word when it pushes against]. Mirrors how the town decides (sim3 stance).
-  const REASONS = (p, k) => {
+  let REASONS = (p, k) => {
     const T = ST.T, t = p.t, TR = D.TR, h = HH(p), home = h && h.pl >= 0 ? T.L[h.pl] : null, job = p.job ? T.L[p.job.pl] : null, owner = p.job && p.job.role === 'owner';
     const rem = (x) => ST.remembers(p, x) >= 0, broke = h && h.sav < 0, trad = t[TR.trad], a = ST.age(p), kidsSchool = kidsAged(p, 4, 18), B = T.bud || { cash: 50000 };
     const OLD = 'set in old ways', NEW = 'wants change';
@@ -891,6 +922,9 @@
     }
     return [];
   };
+  // The two families an incident set against each other (S5-C, is.fam; sim3.js gives them 30 either way).
+  const FAMWHY = { leash: ['the dog bit one of the family', 'it was the family’s dog'], chickens: ['keeps the hens', 'the rooster wakes the house'], trucks: ['a mill truck hit one of the family', 'runs the mill'], sidewalks: ['fell on that sidewalk', ''] };
+  { const R0 = REASONS; REASONS = (p, k) => { const r = R0(p, k), is = ST.T.council.issues.find((i) => i.k === k); if (is && is.fam && p.hh >= 0 && FAMWHY[k]) { if (p.hh === is.fam[0]) r.push([30, FAMWHY[k][0], '']); else if (p.hh === is.fam[1]) r.push([-30, '', FAMWHY[k][1]]); } return r; }; }
   // Why p stands for (dir 1) or against (dir -1) issue k. A promise made to the voters comes first.
   // open: only a promise still open counts (how they stand now); an old vote's card also accepts one since kept.
   ST.stanceWhy = (p, k, dir, open) => {

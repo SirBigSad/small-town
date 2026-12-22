@@ -55,6 +55,7 @@
     schoolclosed: ['The last class left their names inside the lockers.', 'The bell still rings on its own, some mornings.', 'They say the janitor never turned in his keys.'],
     gtitle: ['The girls won it on a free throw with no time left.', 'The girls won it by thirty, and the other coach shook every hand.', 'The girls won it in Milford’s own gym, and Milford still won’t talk about it.'],
     bypasscancel: ['The town signed a petition, the council stood firm, and the state gave up on the bypass.', 'They say the mayor sat on the hood of the surveyor’s truck until it turned around.', 'They say the governor ate one slice of pie at the diner and tore up the bypass plans himself.'],
+    huntaccident: ['He was wearing brown in the woods, and that was all it took.', 'They say the shot went clean through two trees first.', 'Nobody from that camp has hunted the north ridge since.'],
     founded: ['A handful of families came for the mill.', 'The first families arrived in one long line of trucks.', 'They say the founder won the land in a card game.']
   };
 
@@ -333,7 +334,7 @@
       if (par.length && ch(0.5)) { by = pick(par); const ks = Object.keys(by.hb).filter((x) => by.hb[x] > 40 && !hb[x]); if (ks.length) k = pick(ks); else by = null; }
       if (!k) { k = pick(HK); if (hb[k] || (stiff && HANDS[k]) || (k === 'bowl' && (X.hasCond(p, 'knees') || X.hasCond(p, 'back')))) return; }
       hb[k] = 8;
-      if (by) { (p.hbBy = p.hbBy || {})[k] = by.id; ST.bump(p, by, 6, 4); mom([p.id, by.id], D.TEACH[k], 'family'); }
+      if (by) { (p.hbBy = p.hbBy || {})[k] = by.id; ST.bump(p, by, 6, 4); const te = mom([p.id, by.id], D.TEACH[k], 'family'); if (k === 'hunt' && te > 0) p.why.huntby = X.hold(te); } // (a first deer cites who taught them, S5-C)
     }
   }
   function childhood(p, a) {
@@ -1203,7 +1204,7 @@
   X.voteScore = (v, c, race) => { const pr = race && race.prom ? race.prom[c.id] : null; return (ST.lordPts ? ST.lordPts(v, c) : 0) + (ST.streetPts ? ST.streetPts(v, c) : 0) + (pr ? clamp(ST.stance(v, pr[0]) * pr[1] / 6, -12, 12) : 0) + (X.owes(v, c) ? 10 : 0) + (X.lean(v) !== 'swing' && X.lean(v) === X.lean(c) ? 5 : 0) + (v.r[c.id] ? clamp(v.r[c.id][1] / 4, -15, 15) : 0); }; // trust counts
   X.afterElection = (e) => {
     const T = ST.T, c = T.council;
-    T.W.forEach((w) => { if (w.k === 'vote' && !w.st) { if (c.seats.indexOf(w.a) < 0) w.st = 3; else { w.ev = e; if (w.a === c.mayor && w.x.dir > 0 && !T.flags[w.x.k]) ST.raise(w.x.k, e); } } });
+    T.W.forEach((w) => { if (w.k === 'vote' && !w.st) { if (c.seats.indexOf(w.a) < 0) w.st = 3; else { w.ev = e; if (w.a === c.mayor && w.x.dir > 0 && !T.flags[w.x.k] && !(ST.INCK && ST.INCK[w.x.k])) ST.raise(w.x.k, e); /* (an incident's issue comes up only after one, S5-C) */ } } });
   };
   X.promiseLean = (p, k) => { const w = ST.T.W.find((x) => x.k === 'vote' && x.a === p.id && !x.st && x.x.k === k); return w ? w.x.dir * 38 : 0; };
   X.afterVote = (is, e, ay, pass) => {
