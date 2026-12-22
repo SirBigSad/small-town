@@ -19,6 +19,7 @@
       { t: 'Old houses wear out, fires start where the wiring is oldest, a run-down house costs more to heat, and the council really repaves streets.', try: 'Open a house that says “Needs work” in gold, then Streets on the Town tab: the worst streets are dashed on the Map.' },
       { t: 'Houses remember who lived there: a fire, the creek coming in, a death, children’s pencil marks on a doorframe, and “the Weems place” long after the Weems are gone.', try: 'Open an old house on the Map: This house lists what it has been through and every family who lived there, with the years.' },
       { t: 'The creek below the mill: dead fish, sick neighbours, and a fight with the mill.', try: 'Hard to see on purpose: in a town whose mill a company owns, look for dead fish in Catch up over a few years of skipping.' },
+      { t: 'Names repeat the way real names do: popular names, Juniors, and no Jayden born in 1962.', try: 'Open People, sort A to Z, and look at the names by age: the old folks have names like Ruth and Earl, the children names like Liam and Harper, and a few boys carry their father’s name with Jr.' },
       'Not yet tried on a phone.'
     ]
   };

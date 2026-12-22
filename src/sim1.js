@@ -56,7 +56,7 @@
     arrivevac: { v: 0.3, note: 'a newcomer family takes one of the empty houses (a month, times the economy and leavex)', moves: ['in', 'pph'] },
     arrive: { v: 0.015, note: 'a newcomer family takes an empty house on a quiet day', moves: ['in', 'pph'] },
     conceive: { v: 1, note: 'a married couple has a baby (times the week\'s chance and birthx)', moves: ['birth', 'tfr', 'pph'] },
-    junior: { v: [0.12, 0.07, 0.04], note: 'a boy is named for his living father: before 1975, before 2000, after', moves: ['birth'] },
+    junior: { v: [0.12, 0.07, 0.04], note: 'a boy is named for his living father: before 1975, before 2000, after', moves: ['junior'] },
     keep: { v: 0.26, note: 'the share of what is left after the bills a family puts by (a month, before the head\'s nature)', moves: ['sav', 'red'] },
     wage: { v: 1, note: 'one multiplier on every wage', moves: ['sav', 'red'] },
     college: { v: 0.6, note: 'a good student goes off to college at graduation', moves: ['out', 'pph'] },
@@ -184,16 +184,28 @@
   ST.sibs = (a) => { const T = ST.T, out = []; for (let i = 0; i < 2; i++) { const p = a.pa[i] >= 0 ? T.P[a.pa[i]] : null; if (p) p.kids.forEach((k) => { if (k !== a.id && out.indexOf(k) < 0) out.push(k); }); } return out; };
 
   // ---- people
-  // Names go in and out of fashion: five eras of twenty years. Most babies get a name of their own time,
-  // some an old-fashioned one, a few one that is only just catching on.
-  ST.era = (day) => { const y = ST.year(day); return y < 1945 ? 0 : y < 1965 ? 1 : y < 1985 ? 2 : y < 2005 ? 3 : 4; };
+  // Names go in and out of fashion (S3-D, Y8): one list a birth decade, the 1890s to the 2020s (data.js D.M / D.F, with
+  // their weights D.MW / D.FW from the Social Security lists). Most babies get a name of their own decade, some an
+  // old-fashioned one from the decade before, a few one just catching on from the decade after, but never a name that
+  // had not been given yet (D.FYM / D.FYF). ST.era is the birth decade's index (0 the 1890s or before, 13 the 2020s on).
+  ST.era = (day) => { const y = ST.year(day), e = Math.floor((y - D.NDEC) / 10); return e < 0 ? 0 : e > D.M.length - 1 ? D.M.length - 1 : e; };
+  // A weighted pick with one roll (roll: a fixed one, for tests/check.js), against cumulative weights built once at load (the data never changes).
+  ST.wpick = (L, roll) => { const c = L.c, r = (roll == null ? rnd() : roll) * c[c.length - 1]; let lo = 0, hi = c.length - 1; while (lo < hi) { const mid = (lo + hi) >> 1; if (c[mid] > r) hi = mid; else lo = mid + 1; } return L.n[lo]; };
+  // NAMEL.m.own[e]: decade e's list; NAMEL.m.next[e]: decade e's list for a baby born the decade before (no name whose
+  // first decade is e).
+  const nameList = (n, w, keep) => { const N = [], c = []; let t = 0; n.forEach((x, i) => { if (!keep(x)) return; t += w[i]; N.push(x); c.push(t); }); return { n: N, c: c }; };
+  const NAMEL = {};
+  [['m', D.M, D.MW, D.FYM], ['f', D.F, D.FW, D.FYF]].forEach((a) => {
+    NAMEL[a[0]] = { own: a[1].map((n, e) => nameList(n, a[2][e], () => true)), next: a[1].map((n, e) => nameList(n, a[2][e], (x) => !(a[3][x] > D.NDEC + (e - 1) * 10))) };
+  });
+  ST.NAMEL = NAMEL;
   ST.firstName = (sex, bday, ln) => {
-    const L = sex === 'm' ? D.M : D.F, e = ST.era(bday), T = ST.T, r = rnd();
-    const list = L[r < 0.14 && e > 0 ? e - 1 : r > 0.94 && e < L.length - 1 ? e + 1 : e];
-    for (let n = 0; n < 12; n++) { const fn = pick(list); if (!T.names[fn + ' ' + ln]) return fn; }
+    const L = NAMEL[sex === 'm' ? 'm' : 'f'], e = ST.era(bday), T = ST.T, r = rnd(), top = L.own.length - 1;
+    const list = r < 0.14 && e > 0 ? L.own[e - 1] : r > 0.94 && e < top ? L.next[e + 1] : L.own[e];
+    for (let n = 0; n < 12; n++) { const fn = ST.wpick(list); if (!T.names[fn + ' ' + ln]) return fn; }
     // A common surname can use up most of the list: take the first name still free before giving up.
-    const k = ri(list.length); for (let n = 0; n < list.length; n++) { const fn = list[(k + n) % list.length]; if (!T.names[fn + ' ' + ln]) return fn; }
-    return pick(list);
+    const k = ri(list.n.length); for (let n = 0; n < list.n.length; n++) { const fn = list.n[(k + n) % list.n.length]; if (!T.names[fn + ' ' + ln]) return fn; }
+    return ST.wpick(list);
   };
   ST.mkPerson = (o) => {
     const T = ST.T, id = T.P.length;
@@ -256,7 +268,7 @@
     const pl = h.pl >= 0 ? T.L[h.pl] : null;
     // An owned house left empty keeps its last owner on record (S3-B, R47: l.ow); with the family gone it is the bank's
     // to sell (l.lord -2). A landlord's rentals go to the heirs or the bank (ST.lordGone, sim7.js).
-    if (pl) { pl.hh = pl.hh.filter((x) => x !== h.i); if (!pl.hh.length && pl.k === 'home') { pl.v = ST.C.day; if (h.own) { pl.ow = h.i; pl.lord = -2; } pl.own = -1; delete pl.sold; if (h.own) pl.sale = ST.C.day; } }
+    if (pl) { pl.hh = pl.hh.filter((x) => x !== h.i); if (!pl.hh.length && pl.k === 'home') { pl.v = ST.C.day; if (ST.wyClose) ST.wyClose(pl); if (h.own) { pl.ow = h.i; pl.lord = -2; } pl.own = -1; delete pl.sold; if (h.own) pl.sale = ST.C.day; } }
     h.pl = -1; if (ST.lordGone) ST.lordGone(h);
   };
   // A household dates from its oldest member still in it (S1.2-C, the law t-home-since): once the last of the ones it began
@@ -271,7 +283,7 @@
     if (old === pl) return;
     // A house its owners move out of goes up for sale; whoever moves in next takes the sign down.
     // (S3-B, R47/R48: a family still in town that moves out of the house it owns keeps it, to sell or to rent: l.ow and l.lord.)
-    if (old) { old.hh = old.hh.filter((x) => x !== h.i); if (!old.hh.length && old.k === 'home') { old.v = ST.C.day; if (h.own && old.own === h.i) { old.ow = h.i; old.lord = h.i; } old.own = -1; delete old.sold; if (h.own) old.sale = ST.C.day; } }
+    if (old) { old.hh = old.hh.filter((x) => x !== h.i); if (!old.hh.length && old.k === 'home') { old.v = ST.C.day; if (ST.wyClose) ST.wyClose(old); if (h.own && old.own === h.i) { old.ow = h.i; old.lord = h.i; } old.own = -1; delete old.sold; if (h.own) old.sale = ST.C.day; } }
     h.pl = pl.i; pl.hh.push(h.i); pl.v = 0; if (pl.sale) delete pl.sale; if (pl.sold) delete pl.sold;
     if (pl.k === 'home') {
       const head = T.P[h.m[0]]; if (head && pl.was[pl.was.length - 1] !== head.ln) pl.was.push(head.ln);
@@ -362,7 +374,7 @@
   // ---- founding the town
   // The simulation's version. Raise it whenever a change makes the same seed give a different town:
   // Rewind can then rebuild a town from its seed only if it was founded with the same version.
-  ST.SIM = 8;
+  ST.SIM = 9;
   // The simulation files after sim4.js. Each one marks itself loaded on its last line; a town is never founded or opened
   // without all of them, because a missing file would quietly give a different town. Each stage adds its own file here.
   ST.SIMFILES = ['sim5', 'sim6', 'sim7', 'sim13'];

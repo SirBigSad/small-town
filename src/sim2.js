@@ -308,7 +308,9 @@
   ST.arrive = (role, pl) => {
     const T = ST.T, C = ST.C, home = ST.vacantHome(null, 6000, pl); if (!home) return null;
     // Once the town's own list is used up, a newcomer family takes a surname nobody living here has (never a made-up one).
-    const ln = T.sn < T.surn.length ? T.surn[T.sn++] : (() => { const used = {}; T.live.forEach((id) => { used[T.P[id].ln] = 1; used[T.P[id].bn] = 1; }); const free = D.L.filter((x) => !used[x]); return pick(free.length ? free : D.L); })();
+    // The names already given are let go (S3-D: 500 surnames; the list only shrinks, and an old save's index is folded in).
+    if (T.sn) { T.surn = T.surn.slice(T.sn); T.sn = 0; }
+    const ln = T.surn.length ? T.surn.shift() : (() => { const used = {}; T.live.forEach((id) => { used[T.P[id].ln] = 1; used[T.P[id].bn] = 1; }); const free = D.L.filter((x) => !used[x]); return pick(free.length ? free : D.L); })();
     const ha = (role ? 30 : 23) + ri(role ? 18 : 13), lead = ST.mkPerson({ sex: role === 'nurse' || role === 'teacher' ? (ch(0.6) ? 'f' : 'm') : ch(0.75) ? 'm' : 'f', ln: ln, b: C.day - Math.round((ha + rnd()) * 365.25), arr: C.day });
     const mem = [lead]; lead.edu = role && D.COLLEGE[role] ? 2 : 1; lead.st = 'jobless';
     if (ch(0.7)) {

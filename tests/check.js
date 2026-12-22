@@ -194,6 +194,29 @@ console.log('All checks passed.');
     if (r.status !== 0) { console.log('FAIL node tests/' + f + ' --self'); process.exitCode = 1; }
   });
 }
+// S3-D (Y8): names by birth decade. Every list entry has a weight above 0 and no list repeats a name; every first
+// decade (D.FYM / D.FYF) names a name in a list of that decade or later and none before; ST.wpick with a fixed roll
+// returns the name whose share the roll falls in; a baby of the 1980s is never given a name first given in the 1990s.
+{
+  const D = ST.D, bad = [];
+  [['boys', D.M, D.MW, D.FYM], ['girls', D.F, D.FW, D.FYF]].forEach(([w, L, W, FY]) => {
+    if (L.length !== 14) bad.push(w + ': ' + L.length + ' decade lists, not 14');
+    L.forEach((n, e) => {
+      const dec = D.NDEC + e * 10;
+      if (n.length < 80 || n.length > 150) bad.push(w + ' ' + dec + 's: ' + n.length + ' names');
+      n.forEach((x, i) => { if (!(W[e][i] > 0)) bad.push(w + ' ' + dec + 's ' + x + ' has no weight'); if (n.indexOf(x) !== i) bad.push(w + ' ' + dec + 's lists ' + x + ' twice'); if (FY[x] > dec) bad.push(w + ' ' + dec + 's lists ' + x + ', first given in the ' + FY[x] + 's'); });
+    });
+    Object.keys(FY).forEach((x) => { if (!L.some((n) => n.indexOf(x) >= 0)) bad.push(w + ': ' + x + ' has a first decade and is in no list'); });
+  });
+  const U = new Set(D.L); if (U.size !== D.L.length) bad.push('a surname is listed twice'); if (D.L.length < 450) bad.push('only ' + D.L.length + ' surnames');
+  // A fixed roll (wpick's second argument; the town's dice are not touched).
+  const L = { n: ['Ann', 'Bea', 'Cy'], c: [2, 3, 6] };
+  const got = [0, 0.3, 0.34, 0.49, 0.5, 0.99].map((r) => { try { return ST.wpick(L, r); } catch (e) { return 'threw'; } });
+  if (got.join(',') !== 'Ann,Ann,Bea,Bea,Cy,Cy') bad.push('ST.wpick with fixed rolls gave ' + got.join(','));
+  const N = ST.NAMEL, e80 = ST.era(ST.dnum(1985, 5, 1));
+  ['m', 'f'].forEach((sx) => { const FY = sx === 'm' ? D.FYM : D.FYF; N[sx].next[e80 + 1].n.forEach((x) => { if (FY[x] > D.NDEC + e80 * 10) bad.push('a ' + (sx === 'm' ? 'boy' : 'girl') + ' of the 1980s could be named ' + x); }); });
+  if (bad.length) { console.log('FAIL names: ' + bad.slice(0, 8).join('; ')); process.exitCode = 1; } else console.log('Names: 14 decades of boys\' and girls\' names with weights, ' + D.L.length + ' surnames, the weighted pick and first decades hold');
+}
 // S1.2-A (Y2): the census only counts. Made twice on the same day it is the same row, and the counting changes nothing in
 // the town; a town reopened from its save (the light one the app writes, and the full one) keeps T.cen to the byte; each
 // old save opens with its counts rebuilt from the dates (part rows), and making the step again changes nothing.

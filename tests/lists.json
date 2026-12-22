@@ -111,7 +111,7 @@
   "T.roads[]": { "cap": 8 },
   "T.spent{}": { "cap": 16 },
   "T.stats[]": { "hist": 0.3, "why": "one row of numbers a year" },
-  "T.surn[]": { "cap": 300 },
+  "T.surn[]": { "cap": 520, "why": "the town's own shuffled copy of the surnames (S3-D: 500), for families who arrive; each name given is let go, so it only shrinks" },
   "T.team{}": { "hist": 0.3, "why": "the team's season each year" },
   "T.todo[]": { "cap": 60 },
   "T.todo[].hl[]": { "cap": 12 },

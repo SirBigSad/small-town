@@ -1352,6 +1352,14 @@ ST.GUIDE.forEach((c, i) => draw('guide ' + c[0], () => UI.guide(A), () => { V.ar
         if (part && r.part && t.indexOf('Only people and their ages') < 0) bad(name + ' ' + r.y + ' rebuilt count does not say so', t.slice(0, 200));
         if (!r.part && t.indexOf('Kinds of home') < 0) bad(name + ' ' + r.y + ' has no kinds of home', t.slice(0, 200));
       });
+      // S3-D (Y8): People sorted A to Z on seed 7 reads with no undefined, and every Junior shows his Jr. (or III).
+      if (name === 'seed 7') {
+        const pg = txt(H1.draw(name + ' people by name', () => H1.UI.peopleList(H1.A), () => { H1.V.ps = 'name'; H1.V.pf = 'all'; H1.V.pq = ''; H1.V.pcap = 2000; }));
+        if (/undefined|NaN|\[object/.test(pg)) bad(name + ': People by name shows undefined', pg.slice(0, 200));
+        const jr = T1.live.map((id) => T1.P[id]).filter((p) => ST.sfx(p));
+        jr.forEach((p) => { if (pg.indexOf(p.ln + ST.sfx(p)) < 0) bad(name + ': People by name leaves out ' + ST.full(p) + '’s ' + ST.sfx(p).trim(), ''); });
+        if (!jr.length) console.log('  (seed 7 has no Junior living: nothing to check for Jr.)');
+      }
       if (part && !T1.cen.some((r) => r.part)) bad(name + ' has no rebuilt rows', JSON.stringify(T1.cen.map((r) => r.y)));
       if (!part && past.indexOf('someone living alone') < 0) bad(name + ': no census card says who lives alone', '');
       // A row with no count, as an old save with someone missing would have.

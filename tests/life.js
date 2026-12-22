@@ -62,7 +62,18 @@ const MEAS = {
   out: { how: 'rate', name: 'people moving away', minN: 2000 },
   e0: { how: 'later', name: 'life expectancy' },
   sav: { how: 'median', name: 'the middle home\'s savings', minN: 30, soft: 1 },
-  red: { how: 'share', name: 'homes in the red', minN: 200 }
+  red: { how: 'share', name: 'homes in the red', minN: 200 },
+  // Names (S3-D, Y8). By the decade of birth, babies born here: the share given one of that decade's 10 commonest names
+  // in the pooled towns, and boys named for their living father (Juniors). Among the living each April: people sharing a
+  // first and last name with someone (Juniors aside), distinct surnames per 300 people, and the biggest surname's share.
+  // hard: a rule, not a figure: outside the band is FAIL whatever the chance or the source (name-fy: nobody born before
+  // their name was given at all, less ten years; name-same: at most one pair in 300).
+  'name-top10': { how: 'share', name: 'babies given one of the ten commonest names', minN: 200 },
+  'name-same': { how: 'share', name: 'people sharing a full name with someone', minN: 200, hard: 1 },
+  'name-fy': { how: 'share', name: 'babies with a name not given yet', minN: 0, hard: 1 },
+  junior: { how: 'share', name: 'boys named for their father', minN: 100, soft: 1 },
+  'surname-n': { how: 'ratio', name: 'surnames per 300 people', minN: 200 },
+  'surname-top': { how: 'share', name: 'the biggest surname\'s share of the town', minN: 200 }
 };
 // Direction rows (beside the yardstick's level rows): the sign of the slope over at least 3 decades of data.
 const DIRS = [
@@ -151,6 +162,15 @@ function snapshot(T, c, y) {
   Y.sv = [Math.round(mid), sav.filter((v) => v < 0).length, sav.length];
   Y.ww = [wn, wl];
   Y.farms = T.L.filter((l) => l.k === 'farm' && l.biz && !l.biz.closed).length;
+  // Names among the living (S3-D): [living, distinct surnames, the biggest surname's count, pairs sharing a full name
+  // with Juniors and their fathers apart (ST.full carries the Jr.)].
+  const sn = {}, full = {}; let top = 0, pairs = 0;
+  for (let i = 0; i < T.live.length; i++) {
+    const p = T.P[T.live[i]], f = ST.full(p);
+    sn[p.ln] = (sn[p.ln] || 0) + 1; if (sn[p.ln] > top) top = sn[p.ln];
+    pairs += full[f] || 0; full[f] = (full[f] || 0) + 1;
+  }
+  Y.nm = [T.live.length, Object.keys(sn).length, top, pairs];
 }
 function watch() {
   if (watching) return; watching = true;
@@ -200,7 +220,18 @@ function finish(T, c) {
     if (p.arr && p.arr > c.day0 && p.arr !== p.b) { const Y = yr(c, ST.year(p.arr)); Y.in = (Y.in || 0) + 1; }
     if (p.aw && p.aw > c.day0) { const Y = yr(c, ST.year(p.aw)); Y.out = (Y.out || 0) + 1; }
   }
-  return { seed: c.seed, founded: ST.year(c.day0), arrive: ST.year(c.start), Y: c.Y, afm: c.afm, cen: T.cen || [], first: c.first, firstWho: c.firstWho, mid: c.mid };
+  // Babies born here, by the decade of birth (S3-D): their first names by sex, boys named for their living father, and
+  // names given before the name's first decade less ten years (D.FYM / D.FYF).
+  const nb = {};
+  for (let i = 0; i < T.P.length; i++) {
+    const p = T.P[i]; if (p.arr !== p.b || p.b <= c.day0) continue;
+    const y = ST.year(p.b), dec = decOf(y), o = nb[dec] || (nb[dec] = { m: {}, f: {}, n: 0, boys: 0, jr: 0, early: 0 });
+    const sx = p.sex === 'm' ? 'm' : 'f'; o[sx][p.fn] = (o[sx][p.fn] || 0) + 1; o.n++;
+    const fy = (sx === 'm' ? D.FYM : D.FYF) || {};
+    if (fy[p.fn] && y < fy[p.fn] - 10) o.early++;
+    if (sx === 'm') { o.boys++; const fa = p.pa[1] >= 0 ? T.P[p.pa[1]] : null; if (fa && p.after === fa.id && fa.fn === p.fn) o.jr++; }
+  }
+  return { seed: c.seed, founded: ST.year(c.day0), arrive: ST.year(c.start), Y: c.Y, afm: c.afm, cen: T.cen || [], first: c.first, firstWho: c.firstWho, mid: c.mid, nb: nb };
 }
 // One town: founded with its past (tests/found.js, judged as this version), then played `years` years live.
 function playTown(seed, years) {
@@ -235,7 +266,19 @@ function aggregate(tabs) {
         const w = put('wwork', dec); w.k += Y.ww[1]; w.n += Y.ww[0]; w.years++;
         const f = put('farms', dec); f.k += Y.farms; f.n++;
       }
+      if (Y.nm) {
+        const pa = put('name-same', dec); pa.k += Y.nm[3]; pa.n += Y.nm[0]; pa.years++;
+        const sn = put('surname-n', dec); sn.k += Y.nm[1] * 300; sn.n += Y.nm[0];
+        const st = put('surname-top', dec); st.k += Y.nm[2]; st.n += Y.nm[0]; st.years++;
+      }
       const af = t.afm[y]; if (af) { put('afm-m', dec).vals.push.apply(put('afm-m', dec).vals, af.m); put('afm-f', dec).vals.push.apply(put('afm-f', dec).vals, af.f); }
+    });
+    // Babies' names (S3-D): counts pooled over the towns, the top ten taken after (below).
+    Object.keys(t.nb || {}).forEach((ds) => {
+      const o = t.nb[ds], dec = +ds;
+      const a = put('name-top10', dec); a.pool = a.pool || { m: {}, f: {} }; ['m', 'f'].forEach((sx) => Object.keys(o[sx]).forEach((fn) => { a.pool[sx][fn] = (a.pool[sx][fn] || 0) + o[sx][fn]; })); a.n += o.n;
+      const j = put('junior', dec); j.k += o.jr; j.n += o.boys;
+      const e = put('name-fy', dec); e.k += o.early; e.n += o.n;
     });
     // The census rows (T.cen): homes, marriages, church and drink. The founding count stands for the 1960s.
     t.cen.forEach((r) => {
@@ -259,7 +302,7 @@ function aggregate(tabs) {
     else if (how === 'median') { a.v = median(a.vals); a.n = a.vals.length; }
     else if (how === 'ratio') a.v = a.n ? a.k / a.n : NaN;
     else if (how === 'dir') a.v = a.n ? a.k / a.n : NaN;
-    else if (how === 'share') { if ((m === 'wwork' || m === 'red') && a.years) { const per = a.years / tabs.length; a.k = Math.round(a.k / per); a.n = Math.round(a.n / per); } a.v = a.n ? a.k / a.n : NaN; }
+    else if (how === 'share') { if (m === 'name-top10' && a.pool) { a.k = 0; ['m', 'f'].forEach((sx) => { const c = Object.keys(a.pool[sx]).map((fn) => a.pool[sx][fn]).sort((x, y) => y - x); for (let i = 0; i < 10 && i < c.length; i++) a.k += c[i]; }); } if ((m === 'wwork' || m === 'red' || m === 'name-same' || m === 'surname-top') && a.years) { const per = a.years / tabs.length; a.k = Math.round(a.k / per); a.n = Math.round(a.n / per); } a.v = a.n ? a.k / a.n : NaN; }
   }));
   return A;
 }
@@ -295,6 +338,8 @@ function judgeRow(row, A, opts) {
   if (!a || isNaN(a.v)) return Object.assign(out, { verdict: 'SKIP', why: 'no numbers for the ' + DECW(row.dec) });
   out.v = a.v; out.k = a.k; out.n = a.n; out.py = a.py; out.towns = a.towns;
   if (a.v >= row.lo && a.v <= row.hi) return Object.assign(out, { verdict: 'OK' });
+  // A rule (MEAS hard): outside is wrong whatever the chance or the figure's source.
+  if (M.hard) return Object.assign(out, { verdict: row.known && !shipped(row.known) ? 'KNOWN' : 'FAIL', why: 'a rule' });
   const low = a.v < row.lo, edge = low ? row.lo : row.hi, width = row.hi - row.lo, dist = Math.abs(a.v - edge);
   let p = 1, size = 0;
   if (row.how === 'rate' || row.how === 'pool') { out.E = edge * a.py / 1000; p = low ? poisLE(a.k, out.E) : poisGE(a.k, out.E); size = a.py; }

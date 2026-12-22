@@ -584,7 +584,7 @@
       const e = T.ei[h.ck], cook = e ? T.P[e.w[0]] : null;
       if (!e || !(w > 0) || !cook || cook.d || cook.aw || cook.hh !== h.i) { h.ck = 0; return; }
       ST.mv('in', null, 'h', h, 250, 'cook');
-      if (ST.ch(1 / 12)) { h.ck = 0; ST.fireAt(l, 'a meth lab', h, e.i, cook); }
+      if (ST.ch(ST.TEST.cookFire ? Math.min(1, ST.TEST.cookFire / 12) : 1 / 12)) { h.ck = 0; ST.fireAt(l, 'a meth lab', h, e.i, cook); } // ST.TEST.cookFire: tests/real.js's forced run only
       return;
     }
     if (!(w > 0)) return;

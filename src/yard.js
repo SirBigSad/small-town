@@ -96,7 +96,24 @@
   M('sav', '1990 dollars (the middle home)', 'Census P60', P60 + ' (median household income; savings banded as weeks to months of it)', { note: 'no clean source: wide band' }, [[800, 25000], [800, 25000], [800, 25000], [800, 25000], [800, 25000], [800, 25000], [800, 25000]]);
   M('red', 'share of homes', 'Census P60', P60 + ' (official poverty rate, the nearest match for homes in the red)', { note: 'nearest match only' }, [[0.09, 0.24], [0.07, 0.18], [0.08, 0.21], [0.08, 0.21], [0.07, 0.18], [0.08, 0.21], [0.06, 0.18]]);
 
+  // Names (S3-D, Y8), judged from SIM 9. name-top10: the share of a decade's babies given one of that decade's ten
+  // commonest names (boys and girls each, added), from the Social Security baby-name lists' decade tables (boys' top ten
+  // about 26% of boys in the 1960s, 8% in the 2020s; girls' about 20% and 7%); a town of 300 draws from a short list, so
+  // the band leans high, and the share falls over the decades. name-same: at most one pair of living people sharing a
+  // first and last name in 300 (Juniors aside); name-fy: nobody born before their name was given at all, less ten
+  // years (both rules: life.js fails at one). junior: boys named for their father; no listed source counts Juniors, so
+  // SOFT only. surname-n: distinct surnames per 300 living, from the Census surname files (2000 and 2010) for a county
+  // of a few thousand; today a town founded by 34 families has about 60, and only newcomers (S10) can move it.
+  // surname-top: the biggest surname's share of the town (about 2-5% in a real small town).
+  const SSA = 'Social Security Administration, Popular baby names (ssa.gov/oact/babynames), decade tables';
+  M('name-top10', 'share of babies', 'SSA', SSA, { from: 9, dir: -1 }, [[0.17, 0.32], [0.16, 0.3], [0.15, 0.28], [0.11, 0.23], [0.08, 0.18], [0.06, 0.13], [0.05, 0.12]]);
+  M('name-same', 'pairs per person', 'rule', 'PLAN S3-D (Y8): at most 1 pair in 300', { from: 9 }, [[0, 0.0034], [0, 0.0034], [0, 0.0034], [0, 0.0034], [0, 0.0034], [0, 0.0034], [0, 0.0034]]);
+  M('name-fy', 'share of babies', 'rule', 'PLAN S3-D (Y8): no name before its first decade less ten years', { from: 9 }, [[0, 0], [0, 0], [0, 0], [0, 0], [0, 0], [0, 0], [0, 0]]);
+  M('junior', 'share of boys', 'none', 'no listed source counts Juniors (estimates of 3-5% of men)', { from: 9, note: 'no clean source' }, [[0.03, 0.12], [0.02, 0.1], [0.02, 0.09], [0.015, 0.08], [0.01, 0.07], [0.01, 0.06], [0.01, 0.06]]);
+  M('surname-n', 'surnames per 300 people', 'Census', 'Census surname files, 2000 and 2010 (frequently occurring surnames)', { from: 9, known: { S10: [1960, 1970, 1980, 1990, 2000, 2010, 2020] }, why: 'a town founded by 34 families has about 60 surnames; only newcomers marrying in and moving in (S10, Y9) can bring more' }, [[120, 180], [120, 180], [120, 180], [120, 180], [120, 180], [120, 180], [120, 180]]);
+  M('surname-top', 'share of the living', 'Census', 'Census surname files, 2000 and 2010 (frequently occurring surnames)', { from: 9 }, [[0.01, 0.06], [0.01, 0.06], [0.01, 0.06], [0.01, 0.06], [0.01, 0.06], [0.01, 0.06], [0.01, 0.06]]);
+
   D.REAL = rows;
   // Every measure name a row may use. tests/life.js refuses a row with any other name, so a typo fails at once.
-  D.REALM = ['birth', 'tfr', 'death', 'wed', 'div', 'afm-m', 'afm-f', 'pph', 'alone', 'single', 'three', 'ms-married', 'ms-widowed', 'ms-divorced', 'ms-never', 'wwork', 'church', 'drink', 'smoke', 'farms', 'burg', 'in', 'out', 'e0', 'sav', 'red'];
+  D.REALM = ['birth', 'tfr', 'death', 'wed', 'div', 'afm-m', 'afm-f', 'pph', 'alone', 'single', 'three', 'ms-married', 'ms-widowed', 'ms-divorced', 'ms-never', 'wwork', 'church', 'drink', 'smoke', 'farms', 'burg', 'in', 'out', 'e0', 'sav', 'red', 'name-top10', 'name-same', 'name-fy', 'junior', 'surname-n', 'surname-top'];
 })(typeof window !== 'undefined' ? (window.ST = window.ST || {}) : (global.ST = global.ST || {}));
