@@ -159,7 +159,7 @@
 
   // ---------- top bars and the clock ----------
   // The clock pill (E16): run state, the clock line (exactly A.clockLine, tests read #clock) and the weather.
-  const WXI = { clear: 'sun', cloud: 'cloud', rain: 'rain', snow: 'snow', storm: 'storm', fog: 'fog' };
+  const WXI = { clear: 'sun', cloud: 'cloud', rain: 'rain', snow: 'snow', storm: 'storm', fog: 'fog', ice: 'rain' };
   LOOK.clockPill = (A) => {
     const now = A.now(), st = ST.W ? ST.W.speedWord(A) : (A.S.paused ? 'Paused' : 'Live'), wx = ST.wxNow(now);
     const ic = wx.k === 'clear' && (now.hour < 6 || now.hour > 20) ? 'moon' : WXI[wx.k] || 'sun';

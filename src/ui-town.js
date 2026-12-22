@@ -103,8 +103,8 @@
     const s = W.streets ? W.streets() : { all: [] };
     if (!s.all || !s.all.length) return '';
     const T = ST.T, at = (st) => { const l = T.L.find((x) => x.st === st && x.k === 'home') || T.L.find((x) => x.st === st && x.k !== 'lot'); return l ? l.i : -1; };
-    const row = (x) => { const i = at(x.st); return LOOK.row({ act: i >= 0 ? 'showmap' : 'wheel', arg: i >= 0 ? i : 'map', icon: 'map', iconCls: x.cd < 30 ? '' : x.cd > 80 ? 'gold' : '', title: esc(x.st), sub: esc(W.streetWord(x.cd)) + ' · ' + (x.fix ? 'repaved ' + ST.year(x.fix) : 'not repaved in years') }); };
-    return label('Streets') + '<p class="hint">Worst first. The town repaves one street a year when it has the money. Streets full of potholes are dashed on the map.</p>'
+    const row = (x) => { const i = at(x.st); return LOOK.row({ act: i >= 0 ? 'showmap' : 'wheel', arg: i >= 0 ? i : 'map', icon: 'map', iconCls: x.cd < 30 ? '' : x.cd > 80 ? 'gold' : '', title: esc(x.st), sub: esc(W.streetWord(x.cd)) + ' · ' + (x.fix ? 'repaved ' + ST.year(x.fix) : 'not repaved in years') + (x.ph ? ' · ' + (x.ph === 1 ? 'a pothole open now' : x.ph + ' potholes open now') : '') }); };
+    return label('Streets') + '<p class="hint">Worst first. The town repaves one street a year when it has the money. Streets full of potholes are dashed on the map. Every pothole counts when the council picks the street.</p>'
       + '<div class="list boxed">' + s.all.map(row).join('') + '</div>';
   };
 

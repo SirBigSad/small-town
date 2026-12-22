@@ -9,6 +9,8 @@
   // A date from another town (a kept town, a restore point, a file), counted with that town's own day offset, not the open town's.
   // Entries kept without one: towns since build 4 count days from 100000, older ones from 0.
   ST.dateAt = (day, o) => { if (o == null) o = day > 60000 ? 100000 : 0; const t = new Date((day - o) * 86400000); return MON[t.getUTCMonth()] + ' ' + t.getUTCDate() + ', ' + t.getUTCFullYear(); };
+  // A game put off by the weather (S4-A): ", moved to Saturday", ", played in the snow".
+  ST.gameWx = (e) => { const x = e.x || {}; return (x.mv ? ', moved to Saturday' : '') + (x.sn ? (x.sn === 't' ? ', played through the storm' : x.sn === 'i' ? ', played on the ice' : ', played in the snow') : ''); };
   ST.clock = (h, m) => (h % 12 === 0 ? 12 : h % 12) + (m != null ? ':' + String(m).padStart(2, '0') : '') + (h < 12 ? ' am' : ' pm');
   const ageAt = (p, day) => ST.age(p, day != null ? day : ST.T.day);
   // ---- the text police (S1.3-A, Y88). ST.pro(p, form): the right word for a person, form one of he, him, his, hers,
@@ -154,7 +156,7 @@
     feud: (e, F) => F.p(e.w[0]) + ' and ' + F.p(e.w[1]) + ' stopped speaking to each other.',
     peace: (e, F) => F.p(e.w[0]) + ' and ' + F.p(e.w[1]) + ' made peace.',
     favor: (e, F, T) => F.p(e.w[0]) + ' did ' + F.p(e.w[1]) + ' a good turn' + atPub(e, T) + '.',
-    help: (e, F) => F.p(e.w[0]) + ({ ill: ' sat with ' + F.p(e.w[1]) + ' through a bad week', grief: ' brought supper to ' + F.p(e.w[1]) + ' all week', broke: ' quietly covered a bill for ' + F.p(e.w[1]), snow: ' dug ' + F.p(e.w[1]) + ' out after the storm', house: ' came over and fixed up the house for ' + F.p(e.w[1]) }[e.x.k] || ' helped ' + F.p(e.w[1])) + '.',
+    help: (e, F) => F.p(e.w[0]) + ({ ill: ' sat with ' + F.p(e.w[1]) + ' through a bad week', grief: ' brought supper to ' + F.p(e.w[1]) + ' all week', broke: ' quietly covered a bill for ' + F.p(e.w[1]), snow: ' dug ' + F.p(e.w[1]) + ' out after the storm', heat: ' looked in on ' + F.p(e.w[1]) + ' every day of the heat wave', house: ' came over and fixed up the house for ' + F.p(e.w[1]) }[e.x.k] || ' helped ' + F.p(e.w[1])) + '.',
     hired: (e, F, T) => F.p(e.w[0]) + (e.x.back ? ' was hired back as ' : ' was hired as ') + e.x.role + ' at ' + pn(e, T) + (e.x.mo >= 4 ? ' after ' + e.x.mo + ' months out of work' : '') + '.',
     commute: (e, F) => F.p(e.w[0]) + ' took a job at ' + e.x.what + ' in ' + e.x.town + (e.x.mo >= 4 ? ' after ' + e.x.mo + ' months out of work' : '') + '.',
     laidoff: (e, F, T) => (e.x.k === 'commute' ? F.p(e.w[0]) + ' lost the job at ' + e.x.what + ' in ' + e.x.town + '.' : e.x.k === 'closed' ? F.p(e.w[0]) + ' lost ' + his(P(e.w[0])) + ' job when ' + pn(e, T) + ' closed.' : F.p(e.w[0]) + ' was laid off from ' + pn(e, T) + (e.x.yrs >= 2 ? ' after ' + e.x.yrs + ' years' : '') + '.'),
@@ -225,15 +227,15 @@
     mayor: (e, F) => F.p(e.w[0]) + ' became mayor.',
     announce: (e, F) => list(e.w.map((id) => F.p(id))) + ' announced ' + (e.w.length > 1 ? 'runs' : 'a run') + ' for council.' + (e.x.mayor >= 0 ? ' ' + F.p(e.x.mayor) + ' is running for mayor.' : ''),
     election: (e, F) => (e.x.changed ? F.p(e.w[0]) + ' was elected mayor' + (e.x.lose >= 0 ? ', ' + e.x.mv + ' to ' + e.x.lv + ', over ' + F.p(e.x.lose) : '') + '.' : F.p(e.w[0]) + ' was re-elected mayor' + (e.x.lose >= 0 ? ', beating ' + F.p(e.x.lose) + ' ' + e.x.mv + ' to ' + e.x.lv : ' unopposed') + '.') + (e.x.inn.length ? ' New on the council: ' + list(e.x.inn.filter((id) => id !== e.w[0]).map((id) => F.p(id))) + '.' : '').replace(' New on the council: .', ''),
-    game: (e, F, T) => T.name.split(' ')[0] + (e.x.us > e.x.them ? ' beat ' : ' lost to ') + e.x.opp + ', ' + e.x.us + ' to ' + e.x.them + '.',
+    game: (e, F, T) => T.name.split(' ')[0] + (e.x.us > e.x.them ? ' beat ' : ' lost to ') + e.x.opp + ', ' + e.x.us + ' to ' + e.x.them + ST.gameWx(e) + '.',
     homecoming: (e, F) => F.p(e.w[0]) + ' and ' + F.p(e.w[1]) + ' were crowned at homecoming.',
     season: (e) => 'The team finished ' + e.x.w + ' and ' + e.x.l + '.',
     title: (e) => 'The team won the conference title, finishing ' + e.x.w + ' and ' + e.x.l + '.',
     mergeplan: (e) => 'The state proposed merging the school with Milford. Only ' + e.x.n + ' students are enrolled.',
     mergeoff: () => 'Enrollment recovered and the school merger was dropped.',
     schoolclosed: () => 'The school closed. Students now ride the bus to Milford.',
-    parade: (e, F) => (e.w.length ? F.p(e.w[0]) + ', ' + ST.ageW(P(e.w[0]), e.x.a, e.d) + ', led the Fourth of July parade' + (e.x.mayor ? ' as mayor.' : ' as the oldest resident.') : 'The Fourth of July parade went down Main St.'),
-    fair: (e, F) => F.p(e.w[0]) + ' won the pie contest at the county fair' + (e.x.n > 1 ? ' for the ' + ord(e.x.n) + ' time' : '') + '.',
+    parade: (e, F) => (e.w.length ? F.p(e.w[0]) + ', ' + ST.ageW(P(e.w[0]), e.x.a, e.d) + ', led the Fourth of July parade' + (e.x.mv ? ', a day late for the storm,' : '') + (e.x.mayor ? ' as mayor.' : ' as the oldest resident.') : 'The Fourth of July parade went down Main St' + (e.x.mv ? ', a day late for the storm.' : '.')),
+    fair: (e, F) => F.p(e.w[0]) + ' won the pie contest at the county fair' + (e.x.n > 1 ? ' for the ' + ord(e.x.n) + ' time' : '') + (e.x.mv ? ', held over to Sunday for the storm' : '') + '.',
     pageant: (e) => e.x.n + ' people filled the church for the Christmas pageant.',
     // A moment's words were written by the simulation on the day, its money already in that day's dollars and a pronoun
     // or two in them: the first person's own goes through ST.pro again; the pastor's (not named in it) and the money are
@@ -432,6 +434,10 @@
     if (w.act === 'working' && pl && pl.biz && pl.biz.red >= 3) return 'Working, and watching the till';
     if (w.act === 'running the place' && pl && pl.biz && pl.biz.red >= 3) return 'Going over the books again';
     if (w.act === 'at home' && p.ill) return 'Resting at home';
+    // Who stays home and the weather (S4-A, I23, R5).
+    if (w.act === 'at home, just widowed') { const s = P(p.wid), now = ST.T.day; return s && s.d ? 'At home: lost ' + ST.pro(p, 'his') + ' ' + (s.sex === 'f' ? 'wife' : 'husband') + (now - s.d < 1 ? ' today' : now - s.d < 2 ? ' yesterday' : ' on ' + ST.DOW[ST.ymd(s.d).dow]) : 'At home, just widowed'; }
+    if (w.act === 'sledding') return 'Sledding on the hill';
+    if (w.act === 'sleeping at the church') return 'Sleeping at the church: the power is out';
     return w.act.replace(/^./, (c) => c.toUpperCase());
   };
 
@@ -451,7 +457,7 @@
   };
   ST.wxNow = (now) => {
     const T = ST.T, w = T.wx, f = Math.sin(Math.PI * Math.max(0, Math.min(1, (now.hour - 5) / 15)));
-    return { t: Math.round(w.lo + (w.hi - w.lo) * f), k: w.k, text: { clear: now.hour < 6 || now.hour > 20 ? 'clear night' : 'clear', cloud: 'cloudy', rain: 'rain', snow: 'snow', storm: 'thunderstorms', fog: 'fog' }[w.k] };
+    return { t: Math.round(w.lo + (w.hi - w.lo) * f), k: w.k, text: { clear: now.hour < 6 || now.hour > 20 ? 'clear night' : 'clear', cloud: 'cloudy', rain: 'rain', snow: 'snow', storm: 'thunderstorms', fog: 'fog', ice: 'freezing rain' }[w.k] };
   };
 
   // ---- what they'd say. Each voice has its own habits.
@@ -879,7 +885,7 @@
   ST.digest = (now, F) => {
     const T = ST.T, c = ST.ymd(now.day), w = T.wx, fol = T.follow || [];
     const temp = w.hi < 32 ? 'A bitter' : w.hi < 45 ? 'A cold' : w.hi < 60 ? 'A cool' : w.hi < 75 ? 'A mild' : w.hi < 86 ? 'A warm' : 'A hot';
-    const sky = { rain: 'rainy', snow: 'snowy', storm: 'stormy', fog: 'foggy', cloud: 'gray', clear: 'clear' }[w.k];
+    const sky = { rain: 'rainy', snow: 'snowy', storm: 'stormy', fog: 'foggy', cloud: 'gray', clear: 'clear', ice: 'icy' }[w.k];
     const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
     let out = temp + ', ' + sky + ' ' + DAYS[c.dow] + ' in ' + T.name + '.';
     // Secrets stay out of the town's paragraph: it is what anyone could tell you about today.

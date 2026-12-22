@@ -377,7 +377,7 @@
   ST.SIM = 9;
   // The simulation files after sim4.js. Each one marks itself loaded on its last line; a town is never founded or opened
   // without all of them, because a missing file would quietly give a different town. Each stage adds its own file here.
-  ST.SIMFILES = ['sim5', 'sim6', 'sim7', 'sim13'];
+  ST.SIMFILES = ['sim5', 'sim6', 'sim7', 'sim8', 'sim13'];
   ST.simCheck = () => { for (let i = 0; i < ST.SIMFILES.length; i++) { const f = ST.SIMFILES[i]; if (!(ST.simLoaded && ST.simLoaded[f])) throw new Error('Town rules file missing: ' + f); } };
   // Every town knows the version it was founded in (T.sim), wherever it is founded (PLAN S1-0).
   ST.newTown = (seed, startDay, name) => {

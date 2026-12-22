@@ -173,11 +173,14 @@
     const rl = W.rogerLine(A, V.rn || 0);
     h += UI.heroCards(A, rl && rl.act === 'event' ? +rl.arg : null);
     h += UI.newsCard(A) + UI.pastDoors(A) + UI.whoCard(A);
-    // three tiles: people, the mood and its cause, the weather
+    // three tiles: people, the mood and its cause, the weather (with tomorrow under it, S4-A)
+    const wxa = W.wxNotes(now), tmw = wxa.find((x) => x.k === 'tomorrow'), wxn = wxa.filter((x) => x.k !== 'tomorrow');
     h += '<div class="stats tiles3">'
       + btn('wheel', 'people', 'stat', '<span class="lbl">People</span><span class="big num">' + T.live.length + '</span><span class="sub">' + (yr.b || yr.d ? (yr.b || 0) + ' born, ' + (yr.d || 0) + ' died this year' : 'A quiet year so far') + '</span>')
       + btn(mood.why ? 'event' : 'go', mood.why ? mood.why.i : 'catch', 'stat', '<span class="lbl">Town mood</span><span class="big">' + mood.word + '</span><span class="sub">' + esc(mood.why ? ST.CATS[ST.cat(mood.why)][0] + ', ' + when(mood.why, now) : 'Nothing much going on') + '</span>')
-      + btn('go', 'weather', 'stat', '<span class="lbl">Weather</span><span class="big num">' + wx.t + '°</span><span class="sub">' + esc(cap(wx.text)) + '</span>') + '</div>';
+      + btn('go', 'weather', 'stat', '<span class="lbl">Weather</span><span class="big num">' + wx.t + '°</span><span class="sub">' + esc(cap(wx.text)) + '</span>' + (tmw ? '<span class="sub">' + esc(tmw.t) + '</span>' : '')) + '</div>';
+    // What the weather is doing to the town today (S4-A): no school, the power out, the plow, a heat wave.
+    if (wxn.length) h += '<div class="list boxed">' + wxn.map((x) => LOOK.row({ act: 'go', arg: 'weather', icon: x.k === 'heat' ? 'sun' : x.k === 'power' ? 'storm' : 'snow', title: esc(x.t) })).join('') + '</div>';
     // your people (E17)
     const fol = (T.follow || []).map(P).filter((p) => p), snap = ST.snapshot(now);
     h += label('Your people', fol.length || null, fol.length ? btn('wheel', 'people', 'link', 'See all') : '');

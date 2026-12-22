@@ -36,7 +36,7 @@ const LAWTEST = {
   'b-mother-age': (ST, T) => { const m = first(T.P, (p) => p.sex === 'f' && p.d === 0 && ageOf(T, p) > 30 && !p.kids.length, 'woman'); const k = addPerson(T, { pa: [m.id, -1], b: m.b + 13 * YR }); m.kids.push(k.id); },
   'b-father-age': (ST, T) => { const f = first(T.P, (p) => p.sex === 'm' && !p.d && ageOf(T, p) > 30, 'man'), m = first(T.P, (p) => p.sex === 'f' && !p.d && Math.abs(p.b - f.b) < 3 * YR && p.kids.every((id) => Math.abs(T.P[id].b - (f.b + 14 * YR)) > 400), 'woman'); const k = addPerson(T, { pa: [m.id, f.id], b: f.b + 14 * YR }); m.kids.push(k.id); f.kids.push(k.id); },
   'b-mood': (ST, T) => { first(live(T), (p) => ageOf(T, p) > 30, 'grown-up').md = 140; },
-  'b-grief': (ST, T) => { const p = first(live(T), (x) => ageOf(T, x) > 30, 'grown-up'); p.gl = [[p.id, 50, T.day, 'love']]; p.grief = 50; },
+  'b-grief': (ST, T) => { const p = first(live(T), (x) => ageOf(T, x) > 30 && !(x.gl && x.gl.length) && !(x.rt && x.rt.length), 'grown-up with no grief and no usual'); p.gl = [[p.id, 50, T.day, 'love']]; p.grief = 50; }, // (a grave usual would end with the grief it stands on: p-regular)
   'b-pills': (ST, T) => { const p = first(live(T), (x) => ageOf(T, x) > 30 && !x.pill, 'grown-up'); p.pill = 2; delete p.why.pills; },
   'b-low': (ST, T) => { const p = first(live(T), (x) => ageOf(T, x) > 30 && !x.low, 'grown-up'); p.low = T.day - 30; p.lw = 0; },
   'b-old': (ST, T) => { addPerson(T, { b: T.day - 112 * YR }); },
@@ -185,7 +185,7 @@ function run(ST, pack) {
 }
 module.exports = { LAWTEST, run, answers };
 if (require.main === module) {
-  ['data', 'sim1', 'sim2', 'sim3', 'sim4', 'sim5', 'sim6', 'sim7', 'sim13', 'view', 'view2', 'words', 'audit', 'laws'].forEach((f) => require('../src/' + f + '.js'));
+  ['data', 'sim1', 'sim2', 'sim3', 'sim4', 'sim5', 'sim6', 'sim7', 'sim8', 'sim13', 'view', 'view2', 'words', 'audit', 'laws'].forEach((f) => require('../src/' + f + '.js'));
   const { found } = require('./found.js'); found(7); const t = Date.now(), f = run(global.ST, global.ST.pack());
   f.forEach((m) => console.log('FAIL', m));
   console.log(f.length ? f.length + ' problems' : 'Each of the ' + global.ST.LAWS.length + ' laws catches its own fault (' + ((Date.now() - t) / 1000).toFixed(1) + ' s).');

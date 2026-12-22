@@ -59,7 +59,7 @@
     nplant: (e) => 'The plant in Milford closed.' + (e.x.n ? ' ' + e.x.n + (e.x.n === 1 ? ' person' : ' people') + ' from here worked there.' : ''),
     nplantopen: () => 'The plant in Milford reopened.',
     nnews: (e) => e.x.t,
-    rivalry: (e, F, T) => { const st = Math.abs(e.x.st); return T.name.split(' ')[0] + (e.x.win ? ' beat ' : ' lost to ') + e.x.n + ', ' + e.x.us + ' to ' + e.x.them + (e.x.broke ? (e.x.win ? ', for the first time in ' + (e.x.broke + 1) + ' years' : ', ending a ' + e.x.broke + '-year run') : st >= 2 ? ', ' + st + ' years running' : '') + '.'; },
+    rivalry: (e, F, T) => { const st = Math.abs(e.x.st); return T.name.split(' ')[0] + (e.x.win ? ' beat ' : ' lost to ') + e.x.n + ', ' + e.x.us + ' to ' + e.x.them + ST.gameWx(e) + (e.x.broke ? (e.x.win ? ', for the first time in ' + (e.x.broke + 1) + ' years' : ', ending a ' + e.x.broke + '-year run') : st >= 2 ? ', ' + st + ' years running' : '') + '.'; },
     llseason: (e) => 'Little League finished ' + e.x.w + ' and ' + e.x.l + '.',
     cantata: (e) => e.x.n + ' voices sang the Christmas cantata.',
     visit: (e, F) => F.p(e.w[0]) + ' came home for Christmas.',
@@ -272,6 +272,19 @@
     settled: (e, F) => { const p = P(e.w[0]); return F.p(e.w[0]) + ' signed the papers with the mill and said ' + ST.pro(p, 'he') + '’d never talk about it.'; }
   });
   Object.assign(CAT, { rundown: 'family', heightmarks: 'family', repaved: 'town', fishkill: 'town', fined: 'work', settled: 'money' });
+  // Stage S4-A (R5, I22, I23, D97): weather people live through, the plow and the potholes.
+  Object.assign(TXT, {
+    snowday: (e) => (e.x && e.x.i ? 'No school: ice on every road.' : 'No school: ' + ((e.x && e.x.n) || 6) + ' inches of snow.'),
+    icestorm: () => 'Ice on everything this morning.',
+    outage: (e) => 'The power is out on ' + ST.list(e.x.sts) + '.',
+    heatwave: (e) => ((e.x && e.x.n) || 3) + ' days over 95.',
+    shelter: (e) => e.x.n + (e.x.n === 1 ? ' person' : ' people') + ' slept at the church.',
+    heater: (e, F) => F.p(e.w[0]) + ' carried a heater over to ' + F.p(e.w[1]) + '.',
+    pothole: (e) => 'A pothole opened on ' + e.x.st + (e.x.ln ? ' by the ' + e.x.ln + ' place' : '') + '.',
+    axle: (e, F) => F.p(e.w[0]) + ' broke an axle in the pothole on ' + e.x.st + '.',
+    plowedlast: (e, F) => e.x.st + ' was plowed last again, not till ' + ST.clock(e.x.hr) + '. ' + F.p(e.w[0]) + ' has had enough.'
+  });
+  Object.assign(CAT, { snowday: 'weather', icestorm: 'weather', outage: 'weather', heatwave: 'weather', shelter: 'town', heater: 'family', pothole: 'town', axle: 'money', plowedlast: 'town' });
   Object.assign(CAT, { vfdretire: 'town', torch: 'town', pancake: 'town', rivalopen: 'work', pricewar: 'money', warover: 'work', farmback: 'work', farmsold: 'money', titlerun: 'school', gteam: 'school', ggame: 'school', gseason: 'school', gtitle: 'school' });
   Object.assign(CAT, { shortweeks: 'work', fullweeks: 'work', millrumor: 'gossip', millfight: 'town', millnotice: 'work', millreprieve: 'work', leanyear: 'money', shoplocal: 'town', shophit: 'work', petition: 'town', staked: 'town', newhouse: 'town', tight: 'money', secondjob: 'money', bill: 'money' });
 
@@ -1114,8 +1127,11 @@
   // ---- the weather: the coming days the way the Ledger would print them, from how the weather really runs (sim3).
   // A forecast, not a promise: it can be wrong, as forecasts are.
   ST.forecast = (now, days) => {
-    const w = ST.T.wx || {}, out = []; let a = w.a || 0, pw = 0;
-    for (let i = 1; i <= days; i++) {
+    const T = ST.T, w = T.wx || {}, out = [], n = T.wxn; let a = w.a || 0, pw = 0;
+    // Tomorrow was rolled a day early (S4-A): it is printed as it will be, and the guess for the days after starts there.
+    const sure = n && n.d === now.day + 1 ? n : null;
+    if (sure) { const c = ST.ymd(sure.d); a = sure.a || 0; pw = sure.wet ? 1 : 0; out.push({ d: sure.d, hi: sure.hi, lo: sure.lo, wet: sure.wet ? 100 : 0, sure: 1, word: { clear: 'Clear', cloud: 'Cloudy', fog: 'Fog', rain: 'Rain', storm: 'Thunderstorms', snow: 'Snow', ice: 'Freezing rain' }[sure.k] || 'Mostly dry' }); }
+    for (let i = sure ? 2 : 1; i <= days; i++) {
       const d = now.day + i, c = ST.ymd(d), mean = 52 + 24 * Math.sin(2 * Math.PI * (c.doy - 110) / 365), base = 0.22 + (c.m >= 2 && c.m <= 5 ? 0.08 : 0);
       a *= 0.7; pw = i === 1 ? (w.wet ? 0.5 : base) : pw * 0.5 + (1 - pw) * base;
       const hi = Math.round(mean + 9 + a), lo = Math.round(mean - 9 + a * 0.8), snow = hi < 35, wet = Math.round(pw * 100);

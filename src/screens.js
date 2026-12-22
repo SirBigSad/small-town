@@ -271,7 +271,9 @@
     g += '<path d="M-20 792 C 120 760, 240 818, 380 786 S 640 760, 790 800" stroke="#12304A" stroke-width="26" fill="none" stroke-linecap="round"/>' + ((T.mapW || 760) > 760 ? '<path d="M780 798 C 900 780, 1000 812, ' + ((T.mapW || 760) + 40) + ' 790" stroke="#12304A" stroke-width="26" fill="none" stroke-linecap="round"/>' : '') + '<text class="st" x="250" y="826" style="fill:#7FB2FF">' + esc(T.name.split(' ')[0]) + ' Creek</text>';
     const MW = T.mapW || 760;
     // A street full of potholes (S3-C, R53: under 30) has a dashed edge.
-    const worn = (st) => (T.sts && T.sts[st] && T.sts[st].cd < 30 ? ' class="worn"' : '');
+    // On a snow or ice day a street the plow has not reached yet at this hour is white (S4-A, D97).
+    const snowy = (st) => { const h = ST.plowAt ? ST.plowAt(st, now.day) : 0; return h > 0 && now.hour < h; };
+    const worn = (st) => { const c = [T.sts && T.sts[st] && T.sts[st].cd < 30 ? 'worn' : '', snowy(st) ? 'snowed' : ''].filter((x) => x).join(' '); return c ? ' class="' + c + '"' : ''; };
     // A new street is a dashed line while the road crew grades it, and a real street from the day the ribbon is cut.
     (T.roads || []).forEach((r) => { if (r.d && now.day < r.d) return; const open = !(r.o > now.day); g += (open ? '<rect' + worn(r.n) + ' x="' + (r.x - 6) + '" y="196" width="12" height="414" fill="var(--ring)"/>' : '<path d="M' + r.x + ' 196 V610" stroke="var(--ring)" stroke-width="10" stroke-dasharray="14 10" fill="none"/>') + '<text class="st" transform="translate(' + (r.x + 3) + ' 300) rotate(-90)">' + r.n + (open ? '' : ' (coming)') + '</text>'; });
     S.h.forEach((s) => { g += '<rect' + worn(s[1]) + ' x="0" y="' + (s[0] - 6) + '" width="' + (s[1] === 'Main St' ? MW : 760) + '" height="12" fill="var(--ring)"/><text class="st" x="' + (s[1] === 'Main St' ? 150 : 196) + '" y="' + (s[0] + 3) + '">' + s[1] + '</text>'; });

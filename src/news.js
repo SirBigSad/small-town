@@ -8,18 +8,14 @@
 (function (ST) {
   'use strict';
   ST.NEWS = {
-    id: 'real3',
-    title: 'Money and houses',
+    id: 'real4',
+    title: 'Working days and weather',
     items: [
-      { t: 'Your family name follows you: it helps or hurts at work, at the polls, with the in-laws and in front of a jury.', try: 'Open anyone: under the family line it says “The Hale name: well thought of”, “mixed” or “a hard name”. Tap it: People shows everyone born with that name. Then open the Town tab: Family names lists the best and the hardest, each with what the town brings up.' },
-      { t: 'A head start: families with money help their children with a first place and a wedding, families with little start them with little, and grown children send money home to a parent getting by on little.', try: 'Open a young grown-up who moved out of the parents’ house, Story tab: look for “folks helped with the first place”. Open a home whose household sends money home: the row says “Sends home” and how much a month.' },
-      { t: 'Luck: a scratch ticket, money from a relative nobody met, gravel under a farm, and the one who was supposed to be on that shift.', try: 'Skip a few months, then open Catch up: a windfall goes on the money card with the relatives who came asking. Tap it: “Out of the blue”, and whether the money was kept.' },
-      { t: 'Houses cost what they are worth, prices follow the mill, and the bank lends the rest: its manager decides who gets a loan for a house, a shop or college, and the town remembers who was turned down.', try: 'Open a house on the Map: it says when it was bought, for how much, and about what it is worth now. Open Farmers Bank on the Map: it says who decides the loans and how many the bank holds. Skip a few months and look in Catch up for someone turned down at the bank.' },
-      { t: 'Rent goes to a landlord with a name, who fixes the roof or doesn’t, and can put a family out. People move near their family and their work.', try: 'Open a rented house: it says who it is rented from, with a name to tap. A landlord’s own page says “Owns three houses on Creek Rd”. Open a household that rents: “Rent goes to” names them.' },
-      { t: 'Old houses wear out, fires start where the wiring is oldest, a run-down house costs more to heat, and the council really repaves streets.', try: 'Open a house that says “Needs work” in gold, then Streets on the Town tab: the worst streets are dashed on the Map.' },
-      { t: 'Houses remember who lived there: a fire, the creek coming in, a death, children’s pencil marks on a doorframe, and “the Weems place” long after the Weems are gone.', try: 'Open an old house on the Map: This house lists what it has been through and every family who lived there, with the years.' },
-      { t: 'The creek below the mill: dead fish, sick neighbours, and a fight with the mill.', try: 'Slow on purpose: when the mill runs hard for years, look for dead fish in Catch up, and later a creek-side family taking the mill to the council.' },
-      { t: 'Names repeat the way real names do: popular names, Juniors, and no Jayden born in 1962.', try: 'Open People, sort A to Z, and look at the names by age: the old folks have names like Ruth and Earl, the children names like Liam and Harper, and a few boys carry their father’s name with Jr.' },
+      { t: 'Snow days, ice, power outages and heat waves that people really live through: kids on the sledding hill, families sleeping at the church, neighbours carrying heaters over, and the old checked on in the heat.', try: 'In winter, skip days until the Today screen says “No school today”: open a child, Day with them shows the sledding hill or home, not school. If the power goes out, the line under the weather tile names the street.' },
+      { t: 'Tomorrow’s weather is never wrong: the weather tile and the forecast say what tomorrow will really be.', try: 'Read “Tomorrow” under the weather tile, skip a day, and check the weather is what it said.' },
+      { t: 'Nobody dying goes to work any more, and a new widow or a new mother stays home.', try: 'Open someone seriously ill at ten in the morning: Day with them says home sick, never at work.' },
+      { t: 'Friday games, the Fourth of July parade and the fair move a day when a storm or deep snow comes.', try: 'Slow on purpose: after a stormy Friday in the fall, the game in Catch up says it was moved to Saturday.' },
+      { t: 'The plow has an order (his mother’s street first, Creek Rd last), and potholes break axles.', try: 'On a snow day, open the Map early in the morning: streets not plowed yet are white, and the line under the weather tile says which are done. The Town tab’s Streets card counts potholes open in spring.' },
       'Not yet tried on a phone.'
     ]
   };

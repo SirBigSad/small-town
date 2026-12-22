@@ -682,6 +682,7 @@ body:has(#tabbar.gone) #toasts { bottom: calc(var(--safe-b) + 96px); }
 .map .pin:active rect, .map .pin.sel rect { fill: #2a5a3c; }
 .map .street.sel .road:not(.hit) { stroke: var(--frog); }
 .map rect.worn { stroke: rgba(231, 196, 127, .5); stroke-width: 1.5; stroke-dasharray: 6 5; } /* a street full of potholes (S3-C) */
+.map rect.snowed { fill: rgba(236, 244, 255, .82); } /* not plowed yet (S4-A) */
 .map-legend { display: flex; gap: var(--s-4); flex-wrap: wrap; padding: var(--s-3) var(--s-4); font: 600 14px/20px var(--f-ui); color: var(--ink-2); border-top: 1px solid var(--edge); }
 .map-legend span { display: inline-flex; align-items: center; gap: var(--s-2); }
 .map-legend .h { width: 8px; height: 8px; border-radius: 2px; background: var(--gold); }

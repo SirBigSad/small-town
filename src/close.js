@@ -162,6 +162,8 @@
   Z.errands = (T, day) => {
     day = day == null ? T.day : day;
     const c = cache(T), key = 'er:' + day; let out = c.get(key); if (out) return out;
+    // A day the town is snowed shut (S4-A): no errands (the shops are closed and the streets are bad).
+    if (ST.shutOn && ST.shutOn(day, T)) { out = { day: day, by: {}, n: 0 }; c.set(key, out); return out; }
     const cd = ST.ymd(day), ym = cd.y * 12 + cd.m, need = new Map(), LOT = {};
     const lot = (k) => (LOT[k] != null ? LOT[k] : (LOT[k] = lotK(T, k)));
     const add = (p, k, pl, who) => { let a = need.get(p.id); if (!a) need.set(p.id, a = []); a.push([pl, k, who]); };
@@ -304,6 +306,8 @@
     }
     if (athome(wake) && acts[wake] === 'at home') acts[wake] = up;
     if (athome(18) && acts[18] === 'at home') acts[18] = 'supper at home';
+    // Tomorrow's weather is known a day early (S4-A, the D1 back-edit): the shovel by the door, the fans set out.
+    { const tw = ST.wxOn ? ST.wxOn(day + 1, T) : null; if (athome(20) && acts[20] === 'at home' && ST.age(p, day) >= 16) { if (tw === 'S' || tw === 'i') acts[20] = 'at home, the shovel by the door for tomorrow'; else if (tw === 'h') acts[20] = 'at home, fans set out for tomorrow’s heat'; } }
     if (p.job && hours[12] === p.job.pl && /^(working|running the place)$/.test(acts[12])) acts[12] = 'lunch at work';
     else if (athome(12) && acts[12] === 'at home' && ST.age(p, day) >= 5) acts[12] = 'lunch at home';
     // A day gone by: keep its places, words, waking and bed (and say which hours the kept copy changed: those read as
@@ -386,6 +390,11 @@
     // The Map at the same hours shows the same place (today only: the Map has no other day).
     if (day === T.day && ST.snapshot) for (let h = 6; h <= 22; h += 4) { const s = ST.snapshot({ day: day, hour: h, min: 0 }).where[p.id]; if (s && out.fix[h] == null && s.pl !== out.hours[h]) return 'at ' + h + ' the Map has place ' + s.pl + ', the strip ' + out.hours[h]; }
     for (let n = 0; n < out.blocks.length; n++) { const b = out.blocks[n]; if (b.to <= b.from || (n && b.from !== out.blocks[n - 1].to)) return 'the blocks do not follow on'; }
+    // S4-A (the D1 back-edit): no hour out in the park on a day of storms, deep snow, ice, bitter cold or heat (sledding
+    // on a snow day aside), and no errand on a day the town is snowed shut.
+    const wc = ST.wxOn ? ST.wxOn(day, T) : null;
+    if (ST.WXBAD && ST.WXBAD[wc]) for (let h = 6; h <= 22; h++) { const pl = out.hours[h]; if (out.fix[h] == null && pl >= 0 && T.L[pl] && T.L[pl].k === 'park' && out.acts[h] !== 'sledding' && !an.ev.some((e) => e.h === h)) return 'out at the park at ' + h + ' on a day of ' + ST.WXWORD[wc]; }
+    if (ST.shutOn && ST.shutOn(day, T) && er.length) return 'an errand on a day the town is snowed shut';
     return null;
   };
   // No person is in two close-ups at different places in the same hour: the strip, the errands and the Map.

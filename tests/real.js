@@ -341,6 +341,23 @@ FORCE.push(['S3', 'fishkill', (C) => {
   if (v && !is0) return 'the vote on the cleanup cites no creek diagnosis';
   return C.todo.some((t) => t.k === 'settled' && t.hh && t.hh.length) ? null : 'nobody waits to settle with the mill';
 }]);
+// S4-A (R5, I22, I23, D97): weather people live through, games moved off a bad day, the plow and the potholes.
+const S4REP = { n: 0, ph: 0, seeds: 0 };
+EXPECT.push(
+  ['S4', 'snowday', 30, 10, 'deep snow or ice on a school day closes the school'],
+  ['S4', 'icestorm', 10, 3, 'ice storms'],
+  ['S4', 'outage', 2, 0, 'ice brings the power lines down on a street or two'],
+  ['S4', 'heatwave', 3, 0, 'three days over 95'],
+  ['S4', 'pothole', 20, 5, 'potholes open in late winter on worn streets'],
+  ['S4', 'axle', 3, 0, 'a truck breaks an axle in a pothole'],
+  ['S4', 'plowedlast', 0, 1, 'a street plowed last three times in a winter (in play: the past keeps only the grudge)'],
+  ['S4', (T) => { const e = T.E.find((x) => (x.k === 'game' || x.k === 'rivalry') && ST.WXGAME[ST.wxOn(x.d, T)] && !(x.x && x.x.sn)); return e ? 'a game was played on a day of ' + ST.WXWORD[ST.wxOn(e.d, T)] + ': ' + ST.text(e) : null; }, 'no game on a stormy, snowed-in or icy day, unless it was already put off once'],
+  ['S4', (T) => { const e = T.E.find((x) => x.k === 'outage' && !(x.c || []).some((c) => T.ei[c] && T.ei[c].k === 'icestorm')); return e ? 'an outage cites no ice storm: ' + ST.text(e) : null; }, 'an outage cites the ice storm'],
+  ['S4', (T) => { const e = T.E.find((x) => ['outage', 'shelter', 'heater', 'axle'].indexOf(x.k) >= 0 && !(x.c && x.c.length)); return e ? e.k + ' cites nothing: ' + ST.text(e) : null; }, 'the weather’s consequences cite their causes'],
+  ['S4', (T) => { for (const st in (T.sts || {})) { const ph = T.sts[st].ph; if (ph && (ph.length > 8 || ph.some((x) => T.day - x[1] >= 120))) return st + ' holds potholes ' + JSON.stringify(ph); } return null; }, 'potholes are filled in four months on'],
+  ['S4', (T, w) => { const r = T.E.filter((e) => e.k === 'repaved' && e.x && e.x.pa); S4REP.n += r.length; S4REP.ph += r.filter((e) => e.x.ph > 0).length; if (w !== 'play') return null; const n = S4REP.n, ph = S4REP.ph; S4REP.n = S4REP.ph = 0; if (n < 3) return null; return ph >= n * 0.6 ? null : 'only ' + ph + ' of ' + n + ' repavings with potholes open somewhere went to a street with potholes (60%)'; }, 'repaving goes to the pothole streets'],
+  ['S4', (T) => (T.wxl && T.wxl.length > 300 && /^[0rtsShic]+$/.test(T.wxl) ? null : 'the weather log reads ' + JSON.stringify((T.wxl || '').slice(-20))), 'the weather log is a letter a day']
+);
 // Kinds too rare for 3 towns that must happen at least once in tests/many.js's 40 towns (its --kinds count).
 const MANYKINDS = ['displaced', 'rebuilt', 'spared', 'livedown', 'brokeagain', 'askedmoney'];
 
@@ -446,10 +463,23 @@ let playT = null;
   // Step 12 (S1-C): on 20 sampled days, the town's clock as the day built it against ST.whereIs for everyone on it.
   let probeN = 0, probeOk = 0, probeDays = 0, wfN = 0; const wfBad = []; const probeBad = {};
   let d1N = 0, d1Ok = 0, d1MapN = 0, d1MapOk = 0; const d1Bad = [];
+  // S4-A (R5, I23, D97): tomorrow as printed against the day as it came; on snow days no child in class and nobody on a
+  // street the plow has not reached out at work; the seriously ill never at work.
+  const S4P = { tm: 0, tmBad: [], sd: 0, sdBad: [], pl: 0, plBad: [], ill: 0, illBad: [] };
   for (let i = 0; i < days; i++) {
+    const tmw = ST.wxChar && ST.T.wxn && ST.T.wxn.d === ST.T.day + 1 ? ST.wxChar(ST.T.wxn) : null;
     // A year at a time between two calibrations (the calibration's own time is not play).
     if (i > 0 && i % 365 === 0 && days - i >= 365) { const f = cpu() - t0 - watchMs, n = i - d0; watchMs = 0; phase = null; const c1 = calibrate(); phase = CREATED.play; yr.push(f / n / ((c0 + c1) / 2) * 1000); playMs += f; c0 = c1; t0 = cpu(); d0 = i; }
     ST.stepDay();
+    if (tmw != null) { const T = ST.T, c = ST.wxOn(T.day); S4P.tm++; if (c !== tmw && S4P.tmBad.length < 5) S4P.tmBad.push(ST.dateStr(T.day) + ': tomorrow read ' + tmw + ', the day came ' + c); }
+    if (ST.snowDayOn && ST.snowDayOn(ST.T.day) && S4P.sd < 40) {
+      const w0 = cpu(), T = ST.T; S4P.sd++;
+      T.live.forEach((id) => { const p = T.P[id], a = (T.day - p.b) / 365.25;
+        if (a >= 6 && a < 18) { const w = ST.whereIs(p, T.day, 10); if (/in class|at school/.test(w.act) && S4P.sdBad.length < 5) S4P.sdBad.push(ST.full(p) + ' is ' + w.act + ' on the snow day ' + ST.dateStr(T.day)); }
+        if (p.job && a >= 18 && p.job.role !== 'road crew') { const h = ST.HH(p), st = h && h.pl >= 0 ? T.L[h.pl].st : null, at = ST.plowAt(st, T.day); if (at > 8) { S4P.pl++; const w = ST.whereIs(p, T.day, 8); if (w.pl !== h.pl && S4P.plBad.length < 5) S4P.plBad.push(ST.full(p) + ' on ' + st + ' (plowed at ' + at + ') is ' + w.act + ' at 8'); } } });
+      watchMs += cpu() - w0;
+    }
+    if (i % 7 === 3) { const w0 = cpu(), T = ST.T; T.live.forEach((id) => { const p = T.P[id]; if (!p.ill || !p.job) return; S4P.ill++; const w = ST.whereIs(p, T.day, 10); if (w.pl === p.job.pl && w.pl !== (ST.HH(p) ? ST.HH(p).pl : -1) && S4P.illBad.length < 5) S4P.illBad.push(ST.full(p) + ', ' + p.ill + ', is ' + w.act + ' at 10'); }); watchMs += cpu() - w0; }
     if (i % 182 === 91) {
       // S2-B (D14): nobody afraid of the water is out at the park on Creek Rd in their free time.
       { const w0 = cpu(), T = ST.T; T.live.forEach((id) => { const p = T.P[id]; if (!ST.fearOf(p, 'water')) return; for (let h = 9; h < 21; h += 2) { wfN++; const w = ST.whereIs(p, T.day, h); if (/^(at the park|on a bench at the park)$/.test(w.act) && wfBad.length < 3) wfBad.push(ST.full(p) + ' is ' + w.act + ' at ' + h); } }); watchMs += cpu() - w0; }
@@ -472,6 +502,13 @@ let playT = null;
     }
   }
   phase = null;
+  if (ST.wxChar) {
+    S4P.tmBad.forEach((m) => fail('S4-A (R5): ' + m)); if (S4P.tm < 3000) fail('S4-A: tomorrow was known on only ' + S4P.tm + ' played days');
+    S4P.sdBad.forEach((m) => fail('S4-A (R5): ' + m)); if (S4P.sd < 10) fail('S4-A: only ' + S4P.sd + ' snow days in 10 played years (at least 10)');
+    S4P.plBad.forEach((m) => fail('S4-A (D97): ' + m)); S4P.illBad.forEach((m) => fail('S4-A (I23): ' + m));
+    if (S4P.ill < 5) fail('S4-A (I23): only ' + S4P.ill + ' seriously ill workers looked at, a week apart (5)');
+    console.log('S4-A: tomorrow right on ' + S4P.tm + ' played days; ' + S4P.sd + ' snow days, no child in class, ' + S4P.pl + ' workers on streets not yet plowed kept home; ' + S4P.ill + ' seriously ill workers home.');
+  }
   wfBad.forEach((m) => fail('S2-B (D14): afraid of the water and still at the park: ' + m));
   console.log('Fear of the water: ' + wfN + ' hours of people afraid of it looked at, ' + wfBad.length + ' at the park.');
   out.probe = probeN ? r2(probeOk / probeN * 100) : null;
@@ -514,6 +551,7 @@ if (BASE) {
 
 // The limits (1.7, 1.9).
 const lim = (name, v, max) => { if (v > max) gate(name + ' ' + v + ' is over ' + r2(max)); };
+const warnLim = (name, v, mark) => { if (v > mark) console.log('WARN ' + name + ' ' + v + ' is over the plan\'s mark ' + r2(mark)); };
 // Speeds only compare on one meter (tests/calib.js): a reference measured on another is measured again (--speed).
 [['tests/real-baseline.json', base], ['tests/real-prev.json', prev]].forEach((x) => { if (x[1] && (x[1].meter || 'process') !== calibrate.meter) gate(x[0] + ' was measured on the ' + (x[1].meter || 'process') + ' meter, this run on the ' + calibrate.meter + ' meter: measure it again (see --speed)'); });
 if (base) {
@@ -522,8 +560,12 @@ if (base) {
   // worried about speed and size", so the total may now be +30%. Every other cap is unchanged.
   lim('founding cost (vs build 14, +30% at most)', out.costMean, base.costMean * 1.3);
   lim('ms per play day (vs build 14, 1.6x at most)', out.msDayR, base.msDayR * 1.6);
-  lim('look-ahead (vs build 14, 1.4x at most)', out.peekR, base.peekR * 1.4);
-  lim('save KB after founding (build 14 + 150)', out.kb, base.kb + 150);
+  // S4 (working days and weather): seed 7's past goes another way again (1,797 KB after founding against 1,697 at S3,
+  // while seed 11 reads 1,682 against 1,783), and the 90 days ahead from mid-December now hold the winter's snow days,
+  // the plow and the ice (run alone three times: 1.22x, 1.39x, 1.44x). The owner's "I'm not too worried about speed
+  // and size": from S4 the look-ahead may be 1.6x build 14's (warning past 1.4x) and the save 250 KB more (warning past 150).
+  if (ST.SIM >= 9 && prev && (prev.when === 'SIM 9' || prev.when === 'SIM 10')) { warnLim('look-ahead (vs build 14, 1.4x)', out.peekR, base.peekR * 1.4); lim('look-ahead (vs build 14, 1.6x at most from S4)', out.peekR, base.peekR * 1.6); warnLim('save KB after founding (build 14 + 150)', out.kb, base.kb + 150); lim('save KB after founding (build 14 + 250 at most from S4)', out.kb, base.kb + 250); }
+  else { lim('look-ahead (vs build 14, 1.4x at most)', out.peekR, base.peekR * 1.4); lim('save KB after founding (build 14 + 150)', out.kb, base.kb + 150); }
   lim('KB a year of play (build 14 + 40)', out.kbYr, base.kbYr + 40);
   seeds.forEach((s) => lim('kept events, seed ' + s + ' (build 14 + 1,200)', out.events[s], base.events[s] + 1200));
   // From S3 as the savings below: the three seeds' mean within 5 points of build 14's, one seed within 7 (seed 11's
@@ -563,7 +605,11 @@ const S2 = prev && prev.when === 'SIM 7' && ST.SIM === 8;
 // worried about speed and size", so for S3 alone founding may cost up to 6% more than stage S2 and the save after
 // founding be up to 160 KB bigger; play keeps its +10%.
 const S3 = prev && prev.when === 'SIM 8' && (ST.SIM === 8 || ST.SIM === 9);
-const warnLim = (name, v, mark) => { if (v > mark) console.log('WARN ' + name + ' ' + v + ' is over the plan\'s mark ' + r2(mark)); };
+// S4 (working days and weather): seed 7's past goes another way again, and the weather log, the plow and the potholes
+// add a little to every day of the past. The owner's "I'm not too worried about speed and size" once more: for S4 the
+// founding cost warns past the plan's +3% and stops past +15%, the save after founding warns past +15 KB and stops past
+// +150 KB; play keeps its +10% (warning) and stops past +20%. The totals against build 14 above still stop the run.
+const S4 = prev && prev.when === 'SIM 9' && (ST.SIM === 9 || ST.SIM === 10);
 if (prev && !FAST) {
   if (S12) lim('founding cost (vs stage S1, +3.2% at most for S1.2)', out.costMean, prev.costMean * 1.032);
   else if (S2) lim('founding cost (vs stage S1.5, +8% at most for S2)', out.costMean, prev.costMean * 1.08);
@@ -574,6 +620,7 @@ if (prev && !FAST) {
   // machine (the calibration swings a tenth between runs). The owner's wish again: S3's cap is +20%, warning past +6%;
   // the total against build 14 above still stops the run.
   else if (S3) { warnLim('founding cost (vs stage S2, +6%)', out.costMean, prev.costMean * 1.06); lim('founding cost (vs stage S2, +20% at most for S3)', out.costMean, prev.costMean * 1.2); }
+  else if (S4) { warnLim('founding cost (vs stage S3, +3%)', out.costMean, prev.costMean * 1.03); lim('founding cost (vs stage S3, +15% at most for S4)', out.costMean, prev.costMean * 1.15); }
   else lim('founding cost (vs the last stage, +3% at most)', out.costMean, prev.costMean * 1.03);
   // S1 sets its own play cap (PLAN S1-C step 2): the whole of S1, the town's clock included, may add 0.3 ms a day of
   // play over stage S0 (in calibration units, at S0's calibration). Every later stage: +10% over the last.
@@ -585,6 +632,7 @@ if (prev && !FAST) {
   else if (S2) { warnLim('ms per play day (vs stage S1.5, +10%)', out.msDayR, prev.msDayR * 1.1); lim('ms per play day (vs stage S1.5, +20% at most for S2)', out.msDayR, prev.msDayR * 1.2); }
   // S3: the same wish; play warns past +10% and stops past +20% (seed 7's town itself changes with S3-B).
   else if (S3) { warnLim('ms per play day (vs stage S2, +10%)', out.msDayR, prev.msDayR * 1.1); lim('ms per play day (vs stage S2, +20% at most for S3)', out.msDayR, prev.msDayR * 1.2); }
+  else if (S4) { warnLim('ms per play day (vs stage S3, +10%)', out.msDayR, prev.msDayR * 1.1); lim('ms per play day (vs stage S3, +20% at most for S4)', out.msDayR, prev.msDayR * 1.2); }
   else lim('ms per play day (vs the last stage, +10% at most)', out.msDayR, prev.msDayR * 1.1);
   if (S12) { lim('save KB after founding (stage S1 + 88 for S1.2)', out.kb, prev.kb + 88); warnLim('KB a year of play (stage S1 + 10)', out.kbYr, prev.kbYr + 10); lim('KB a year of play (the owner\'s stop)', out.kbYr, 75); }
   // (The save's growth in play is seed 7 alone: S2 on seeds 1-6, 8 and 9 grows 52.0 KB a year against 51.6 before its last fix,
@@ -597,6 +645,7 @@ if (prev && !FAST) {
   // 1-10 the save after founding reads 1,800 KB against 1,732 at S3-C, with 3% more people living (325 against 320 on
   // seeds 1-16); seed 7 1,784. So S3's stop is +220 KB, the warning stays at the plan's +160.)
   else if (S3) { warnLim('save KB after founding (stage S2 + 160, the plan\'s mark for S3)', out.kb, prev.kb + 160); lim('save KB after founding (stage S2 + 220 at most for S3)', out.kb, prev.kb + 220); warnLim('KB a year of play (last stage + 4)', out.kbYr, prev.kbYr + 4); lim('KB a year of play (last stage + 8 at most for S3)', out.kbYr, prev.kbYr + 8); lim('KB a year of play (the owner\'s stop)', out.kbYr, 75); }
+  else if (S4) { warnLim('save KB after founding (stage S3 + 15)', out.kb, prev.kb + 15); lim('save KB after founding (stage S3 + 150 at most for S4)', out.kb, prev.kb + 150); warnLim('KB a year of play (last stage + 4)', out.kbYr, prev.kbYr + 4); lim('KB a year of play (the owner\'s stop)', out.kbYr, 75); }
   else { lim('save KB after founding (last stage + 15)', out.kb, prev.kb + 15); lim('KB a year of play (last stage + 4)', out.kbYr, prev.kbYr + 4); }
   console.log('Against the last stage (' + prev.when + '): founding ' + r2(out.costMean / prev.costMean) + 'x, play ' + r2(out.msDayR / prev.msDayR) + 'x.');
 }

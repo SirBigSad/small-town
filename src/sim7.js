@@ -759,15 +759,18 @@
     const live = {}; T.council.seats.forEach((id) => { const p = P(id), h = p && HH(p); if (h && h.pl >= 0) (live[T.L[h.pl].st] = live[T.L[h.pl].st] || []).push(id); });
     const c = Object.keys(T.sts).filter((st) => st !== COUNTY && T.sts[st].cd < 60 && !(T.roads || []).some((r) => r.n === st && r.o > T.day));
     if (!c.length) return -1;
-    const st = X.ranked(c, (x) => 100 - T.sts[x].cd + 25 * (live[x] || []).length, 10)[0], amt = 7000;
+    // (S4-A, D97: each pothole open on a street adds 10 points; repaving fills them in.)
+    const nph = (x) => (T.sts[x].ph ? T.sts[x].ph.length : 0), anyph = c.some((x) => nph(x) > 0);
+    const st = X.ranked(c, (x) => 100 - T.sts[x].cd + 25 * (live[x] || []).length + 10 * nph(x), 10)[0], amt = 7000, ph = nph(st);
     ST.mv('t', null, 'out', null, amt, 'repave');
-    T.sts[st].cd = 95; T.sts[st].fix = T.day;
+    T.sts[st].cd = 95; T.sts[st].fix = T.day; if (T.sts[st].ph) T.sts[st].ph = null;
     // (In the town's past only its last ten years keep the repaving on record: a kept event a year, and the budget it
     // cites, for sixty years. The street's last repaving is kept on the street all the same.)
     if (ST.coarse && T.day < T.start - 3653) return -1;
     // (x.nw: a street a council member lives on was done ahead of a worse one.)
     const x = { st: st, amt: amt }; if ((live[st] || []).length && c.some((o) => T.sts[o].cd < T.sts[st].cd && o !== st)) x.nw = 1;
-    return ev('repaved', live[st] || [], { m: 2, c: [cause], x: x });
+    if (anyph) { x.pa = 1; if (ph) x.ph = ph; }
+    return (T.sts[st].ev = ev('repaved', live[st] || [], { m: 2, c: [cause], x: x }));
   };
   // At the polls (X.voteScore): a voter on a street under 30 holds it against a council member whose own street was
   // repaved in the last four years (6 points).

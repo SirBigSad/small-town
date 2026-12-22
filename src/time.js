@@ -105,7 +105,7 @@
     const note = (e, at) => { if (e.m >= 2 && ST.printable(e)) news.push({ at: at, i: e.i, d: e.d, m: e.m, mine: has(e, fol), text: ST.text(e) }); };
     const back = Math.max(7, Math.ceil(away) + 1);
     for (let i = R.E.length - 1; i >= 0 && R.E[i].d >= day0 - back; i--) if (R.E[i].d < day0) note(R.E[i], atOf(R.E[i].d, R.E[i].h));
-    const wxOf = (T) => 'High ' + T.wx.hi + '° · ' + ({ clear: 'clear', cloud: 'cloudy', rain: 'rain', snow: 'snow', storm: 'storms', fog: 'fog' }[T.wx.k] || T.wx.k);
+    const wxOf = (T) => 'High ' + T.wx.hi + '° · ' + ({ clear: 'clear', cloud: 'cloudy', rain: 'rain', snow: 'snow', storm: 'storms', fog: 'fog', ice: 'freezing rain' }[T.wx.k] || T.wx.k);
     let wx0 = wxOf(R);
     const dayFrames = [{ at: t0, d: day0, wx: wx0 }];
     TIME.peek(days, (e, T) => {

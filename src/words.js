@@ -1167,6 +1167,7 @@
   const HEADS = {
     arrest: (e, x, a) => a && a + ' arrested for theft',
     blizzard: (e, x) => (x.inches ? x.inches + ' inches of snow shut the town' : 'Blizzard shuts the town'),
+    outage: (e, x) => 'Ice knocks out the power on ' + ST.list(x.sts || []),
     bypassbuilt: () => 'Bypass opens; Main St goes quiet',
     bypasscancel: (e, x) => (x.won ? 'Town wins: state drops the bypass' : 'State drops the bypass'),
     bypassprop: () => 'State plans a highway around town',
@@ -1663,6 +1664,14 @@
     if (item.kind === 'one' && item.e.k === 'heightmarks') return { text: v('heightmarks', ['Houses remember.', 'Somebody grew up in that kitchen.']), pose: 'talk' };
     if (item.kind === 'one' && item.e.k === 'rundown') return { text: v('rundown', ['That house needs more than one pair of hands.', 'Old houses and old knees.']), pose: 'sad' };
     if (item.kind === 'one' && item.e.k === 'livedown') return { text: v('livedown', ['A name can change, if you work at it.', 'Proved them all wrong.']), pose: 'cheer' };
+    // The weather the town lived through (S4-A, R5, D97).
+    if (item.kind === 'one' && item.e.k === 'snowday') return { text: v('snowday', ['Snow day! Every kid in town is on the hill.', 'No school! Sleds out.', 'Snow day. The hill behind the school is packed.']), pose: 'cheer' };
+    if (item.kind === 'one' && item.e.k === 'icestorm') return { text: v('icestorm', ['Ice on everything. Mind the steps.', 'The whole town is glazed like a donut.']), pose: 'talk' };
+    if (item.kind === 'one' && item.e.k === 'outage') return { text: v('outage', ['Lights out. Somebody find the candles.', 'No power, and it’s cold out.', 'A long cold night on those streets.']), pose: 'sad' };
+    if (item.kind === 'one' && item.e.k === 'shelter') return { text: v('shelter', ['The church kept the doors open all night.', 'Cots in the church basement.']), pose: 'talk' };
+    if (item.kind === 'one' && item.e.k === 'heater') return { text: v('heater', ['Now that’s a neighbor.', 'A warm house, thanks to next door.']), pose: 'cheer' };
+    if (item.kind === 'one' && item.e.k === 'heatwave') return { text: v('heatwave', ['Too hot to hop.', 'Hot enough to fry an egg on Main St.', 'Somebody check on the old folks.']), pose: 'talk' };
+    if (item.kind === 'one' && item.e.k === 'axle') return { text: v('axle', ['That pothole won.', 'Somebody should fix that street.']), pose: 'squint' };
     if (item.kind === 'small') return { text: v('small', SMALLSAY), pose: 'talk' };
     return { text: v(CSAY[item.pose] ? item.pose : 'talk', CSAY[item.pose] || CSAY.talk), pose: item.pose };
   };
@@ -1697,10 +1706,38 @@
   // The streets (S3-C, R53): how one is, in a word, and the town's worst and best with when each was last repaved.
   W.streetWord = (cd) => (cd > 80 ? 'Smooth' : cd > 55 ? 'Fair' : cd >= 30 ? 'Patched' : 'Full of potholes');
   W.streets = () => {
-    const T = ST.T, S = T.sts || {}, all = Object.keys(S).filter((st) => st !== 'the county road' && T.L.some((l) => l.st === st && l.k !== 'lot')).map((st) => ({ st: st, cd: S[st].cd, fix: S[st].fix })).sort((a, b) => a.cd - b.cd || (a.st < b.st ? -1 : 1));
+    const T = ST.T, S = T.sts || {}, all = Object.keys(S).filter((st) => st !== 'the county road' && T.L.some((l) => l.st === st && l.k !== 'lot')).map((st) => ({ st: st, cd: S[st].cd, fix: S[st].fix, ph: S[st].ph ? S[st].ph.length : 0 })).sort((a, b) => a.cd - b.cd || (a.st < b.st ? -1 : 1));
     if (all.length < 2) return { worst: all, best: [], all: all };
     const n = Math.min(3, Math.floor(all.length / 2));
     return { worst: all.slice(0, n), best: all.slice(-n).reverse(), all: all };
+  };
+  // The weather card's lines (S4-A, R5, D97): tomorrow (decided a day early, so it is never wrong), no school, the
+  // power out, the town snowed shut, the plow's progress at this hour, a heat wave. [{ t, k }], k one of tomorrow,
+  // school, power, shut, plow, heat.
+  const WXK = { clear: 'clear', cloud: 'cloudy', rain: 'rain', snow: 'snow', storm: 'storms', fog: 'fog', ice: 'freezing rain' };
+  W.wxNotes = (now) => {
+    const T = ST.T, out = [], day = now.day, n = T.wxn;
+    if (ST.snowDayOn && ST.snowDayOn(day)) { const w = T.wx; out.push({ k: 'school', t: 'No school today: ' + (w.k === 'ice' ? 'ice on every road.' : (w.sf || 6) + ' inches of snow.') }); }
+    if (ST.shutOn && ST.shutOn(day)) out.push({ k: 'shut', t: 'The town is snowed shut today.' });
+    const o = T.flags.out;
+    if (o && day >= o.from && day <= o.until) out.push({ k: 'power', t: 'Power out on ' + ST.list(o.sts) + (o.until > day ? ', till ' + ST.DOW[ST.ymd(o.until).dow] : '') + '.' });
+    const pl = ST.plowOrder ? ST.plowOrder(T, day) : null;
+    if (pl && pl.ord.length) {
+      const done = pl.ord.filter((x) => x[1] <= now.hour), wait = pl.ord.filter((x) => x[1] > now.hour);
+      if (!done.length) out.push({ k: 'plow', t: 'The plow is out. ' + pl.ord[0][0] + ' is first.' });
+      else if (!wait.length) out.push({ k: 'plow', t: 'Every street plowed by ' + ST.clock(pl.ord[pl.ord.length - 1][1]) + '.' });
+      else out.push({ k: 'plow', t: done[0][0] + ' plowed at ' + ST.clock(done[0][1]) + '. ' + wait[wait.length - 1][0] + ' still waiting.' });
+    }
+    const h = T.flags.heat; if (h) { const d = day - h.from + 1; out.push({ k: 'heat', t: cap(numw(d).toLowerCase()) + ' days over 95. Check on the old folks.' }); }
+    if (n && n.d === day + 1) out.push({ k: 'tomorrow', t: 'Tomorrow: ' + (WXK[n.k] || n.k) + ', ' + n.hi + '°' });
+    return out;
+  };
+  // Two weeks of the weather log in a line: "Mostly dry, with rain on three days and one day of storms."
+  W.wxLately = (cs) => {
+    const n = {}; cs.forEach((c) => { n[c] = (n[c] || 0) + 1; });
+    const part = [['r', 'rain'], ['t', 'storms'], ['s', 'snow'], ['S', 'deep snow'], ['i', 'freezing rain'], ['h', 'heat over 95'], ['c', 'bitter cold']].filter((x) => n[x[0]]).map((x) => x[1] + ' on ' + (n[x[0]] === 1 ? 'one day' : numw(n[x[0]]).toLowerCase() + ' days'));
+    const dry = (n['0'] || 0) / cs.length;
+    return (dry >= 0.6 ? 'Mostly dry' : dry >= 0.35 ? 'A mixed two weeks' : 'A wet two weeks') + (part.length ? ', with ' + ST.list(part) : '') + '.';
   };
   W.skipBig = (T, from, follow, now) => {
     const ok = (e) => e && ST.visible(e, now) && ST.printable(e) && !W.hushed(e) && !ST.dupe(e);

@@ -1238,7 +1238,10 @@
       const road = c === 'a car wreck on Route 9' ? 'route9' : c === 'a wreck on the county road' ? 'county' : '';
       if (road && ST.drives(p)) { ST.crash(p, false, { at: road, fatal: 1 }); return; }
       if (road) c = 'a sudden illness';
-      ST.die(p, c, []);
+      // In a heat wave someone over 75 dies of the heat, and the death says so (S4-A, R5).
+      const hc = ST.heatCite ? ST.heatCite(p) : [];
+      if (hc.length) c = 'the heat';
+      ST.die(p, c, hc);
     }
   }
   // The events that started someone's conditions of these kinds, kept in hc[3] (old saves have none).

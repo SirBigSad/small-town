@@ -860,10 +860,13 @@
     const T = ST.T, C = ST.C;
     T.G.forEach((g) => {
       if (g.gone || !X.meets(g, C) || (ST.coarse && C.dow !== D.GROUPS[g.k].dow[0])) return;
+      // Rained out, snowed out or too hot (S4-A): a circle that meets in the park does not meet; on a day the town is
+      // snowed shut nobody meets anywhere but at home.
+      if (ST.wxOn) { const wc = ST.wxOn(C.day); if ((ST.WXBAD[wc] && (D.GROUPS[g.k].pl || []).indexOf('park') >= 0) || (ST.shutOn(C.day) && !D.GROUPS[g.k].home)) return; }
       // Someone away misses it, and so, half the time, does someone in a low mood (S2-A, R10): after three missed
       // meetings in a row they are not counted on any more (g.sk, the misses in a row).
       const ms = [], skip = [];
-      for (let i = 0; i < g.m.length; i++) { const p = P(g.m[i]); if (!here(p) || p.out) continue; if (p.md < -40 && rnd() < 0.5) { skip.push(p); continue; } ms.push(p); if (g.sk && g.sk[p.id]) delete g.sk[p.id]; }
+      for (let i = 0; i < g.m.length; i++) { const p = P(g.m[i]); if (!here(p) || p.out || (ST.homeBound && ST.homeBound(p, C.day))) continue; if (p.md < -40 && rnd() < 0.5) { skip.push(p); continue; } ms.push(p); if (g.sk && g.sk[p.id]) delete g.sk[p.id]; }
       for (let i = 0; i < skip.length; i++) {
         const p = skip[i], n = (g.sk || (g.sk = {}))[p.id] = (g.sk[p.id] || 0) + 1;
         if (n >= 3 && p.id !== g.lead) { leaveG(g, p); mom([p.id], '{0} stopped turning up at ' + D.GROUPS[g.k].n + '.', 'loss'); }

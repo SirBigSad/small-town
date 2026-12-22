@@ -9,19 +9,36 @@
   const adultsHere = () => ST.T.live.map(P).filter((p) => age(p) >= 18);
 
   // ---------- weather ----------
+  // Tomorrow is decided a day early (S4-A, R5): each day takes the weather rolled yesterday (T.wxn), then rolls the next
+  // day's from it, so the town (and Today's "Tomorrow" line) knows tomorrow for sure. Every past day is one letter in
+  // T.wxl (the last 400 days; ST.wxOn in sim8.js reads it). Freezing rain comes from the same roll as the wet day: a
+  // wet day in December to February with a high of 30 to 36. The rare bad days (flood, blizzard, tornado) still roll on
+  // the day itself, from today's values.
+  // The simulation reads this. Any change here changes towns: raise ST.SIM.
+  const ICE = 0.3;
+  const rollDay = (w, d) => {
+    const c = ST.ymd(d), mean = 52 + 24 * Math.sin(2 * Math.PI * (c.doy - 110) / 365);
+    const a = (w.a || 0) * 0.7 + (rnd() - 0.5) * 16, hi = Math.round(mean + 9 + a), lo = Math.round(mean - 9 + a * 0.8);
+    const pw = w.wet ? 0.5 : 0.22 + (c.m >= 2 && c.m <= 5 ? 0.08 : 0), r = rnd(), wet = r < pw;
+    const ice = wet && (c.m === 11 || c.m <= 1) && hi >= 30 && hi <= 36 && r < pw * ICE;
+    const k = wet ? (ice ? 'ice' : hi < 35 ? 'snow' : c.m >= 4 && c.m <= 8 && ch(0.3) ? 'storm' : 'rain') : ch(0.08) ? 'fog' : ch(0.4) ? 'cloud' : 'clear';
+    const fall = k === 'snow' ? 1 + ri(5) : 0;
+    return { a: a, hi: hi, lo: lo, wet: wet ? (w.wet || 0) + 1 : 0, k: k, snow: k === 'snow' ? (w.snow || 0) + fall : Math.max(0, (w.snow || 0) - (hi > 34 && k !== 'ice' ? 3 : 0)), sf: k === 'snow' ? (w.k === 'snow' ? w.sf || 0 : 0) + fall : 0 };
+  };
+  ST.rollDay = rollDay;
   function weather() {
     const T = ST.T, C = ST.C, w = T.wx;
-    const mean = 52 + 24 * Math.sin(2 * Math.PI * (C.doy - 110) / 365);
-    w.a = (w.a || 0) * 0.7 + (rnd() - 0.5) * 16;
-    w.hi = Math.round(mean + 9 + w.a); w.lo = Math.round(mean - 9 + w.a * 0.8);
-    const wet = ch(w.wet ? 0.5 : 0.22 + (C.m >= 2 && C.m <= 5 ? 0.08 : 0));
-    w.wet = wet ? (w.wet || 0) + 1 : 0;
-    w.k = wet ? (w.hi < 35 ? 'snow' : C.m >= 4 && C.m <= 8 && ch(0.3) ? 'storm' : 'rain') : ch(0.08) ? 'fog' : ch(0.4) ? 'cloud' : 'clear';
-    w.snow = w.k === 'snow' ? (w.snow || 0) + 1 + ri(5) : Math.max(0, (w.snow || 0) - (w.hi > 34 ? 3 : 0));
+    if (!T.wxn || T.wxn.d !== C.day) { const n = rollDay(w, C.day); n.d = C.day; T.wxn = n; } // (a town from before S4: today is rolled as before)
+    const t = T.wxn; w.a = t.a; w.hi = t.hi; w.lo = t.lo; w.wet = t.wet; w.k = t.k; w.snow = t.snow; w.sf = t.sf;
+    const n = rollDay(w, C.day + 1); n.d = C.day + 1; T.wxn = n;
+    let l = (T.wxl || '') + ST.wxChar(w); if (l.length > 400) l = l.slice(l.length - 400); T.wxl = l; T.wxd = C.day;
     // the rare bad days
+    let bliz = false;
     if (w.wet >= 4 && C.m >= 2 && C.m <= 5 && (!T.lastFlood || C.day - T.lastFlood > 2200) && ch(0.1)) flood();
-    else if (w.k === 'snow' && C.m !== 2 && ch(0.012) && (!T.lastBliz || C.day - T.lastBliz > 600)) blizzard();
+    else if (w.k === 'snow' && C.m !== 2 && ch(0.012) && (!T.lastBliz || C.day - T.lastBliz > 600)) { blizzard(); bliz = true; }
     else if (w.k === 'storm' && C.m >= 3 && C.m <= 5 && ch(0.0022)) tornado();
+    // 16 inches or more, or a blizzard: the mill, the church and the shops close for the day (S4-A, T.flags.shut).
+    if (bliz || (w.k === 'snow' && w.sf >= 16)) ST.shutDay(C.day);
   }
   function flood() {
     const T = ST.T, C = ST.C; T.lastFlood = C.day;
@@ -690,8 +707,9 @@
     if (ch(pr)) ST.comeBack(p, t.why === 'college' ? 'after college' : 'after the service', []);
     else p.awWhy = t.why === 'college' ? 'stayed away after college' : 'stayed away after the service';
   }
-  function game() {
+  function game(mv) {
     const T = ST.T, C = ST.C, sch = find('school'); if (T.flags.schoolClosed || !sch) return;
+    const gx = mv || {}, gh = gx.mv ? 13 : 0; // put off to Saturday at one (S4-A); gx.sn: played in the snow or the storm
     const boys = C.students.map(P).filter((p) => p.sex === 'm' && age(p) >= 14.4);
     // No boys of high school age: no team this fall. Fewer than eleven: they play as one team with a small school nearby.
     const lastGrad = () => { for (let i = T.E.length - 1; i >= 0 && T.E[i].d > C.day - 500; i--) if (T.E[i].k === 'graduated') return T.E[i].i; return -1; };
@@ -706,13 +724,14 @@
     s.g++; if (win) s.w++; else s.l++;
     const star = boys.length ? boys.sort((a, b) => ST.hash(a.id, C.y, 3) - ST.hash(b.id, C.y, 3))[0] : null;
     // The Milford game is told once, as the rivalry.
-    const ge = !rv ? ev('game', star ? [star.id] : [], { m: 1, p: sch.i, h: 21, x: { opp: opp, us: us, them: Math.max(0, them), home: s.g % 2 } })
-    : ev('rivalry', star ? [star.id] : [], { m: rv.broke ? 3 : Math.abs(T.N.rec.st) >= 3 ? 2 : 1, p: sch.i, h: 22, x: { win: win ? 1 : 0, us: us, them: Math.max(0, them), st: T.N.rec.st, broke: rv.broke, n: T.N.name }, f: win ? 2 : -1 });
+    const gw = (x) => { if (gx.mv) x.mv = 1; if (gx.sn) x.sn = gx.sn; return x; };
+    const ge = !rv ? ev('game', star ? [star.id] : [], { m: 1, p: sch.i, h: gh || 21, x: gw({ opp: opp, us: us, them: Math.max(0, them), home: s.g % 2 }) })
+    : ev('rivalry', star ? [star.id] : [], { m: rv.broke ? 3 : Math.abs(T.N.rec.st) >= 3 ? 2 : 1, p: sch.i, h: gh ? gh + 1 : 22, x: gw({ win: win ? 1 : 0, us: us, them: Math.max(0, them), st: T.N.rec.st, broke: rv.broke, n: T.N.name }), f: win ? 2 : -1 });
     // Unbeaten after five games: the whole town starts driving to the away games.
     if (win && s.w === 6 && !s.l && !s.run && boys.length >= 11) { s.run = ev('titlerun', star ? [star.id] : [], { m: 2, p: sch.i, h: 21, c: [ge], x: { w: s.w, n: boys.length, co: s.co ? 1 : 0 }, f: 2 }); T.live.forEach((id) => { const p = P(id); p.n[2] = Math.min(100, p.n[2] + 5); }); }
     if (s.g === 6 && C.students.length > 6) {
       const sen = C.students.map(P).filter((p) => age(p) >= 16.5), q = sen.filter((p) => p.sex === 'f').sort((a, b) => b.t[TR.soc] - a.t[TR.soc])[0], k = sen.filter((p) => p.sex === 'm').sort((a, b) => b.t[TR.soc] - a.t[TR.soc])[0];
-      if (q && k) ev('homecoming', [q.id, k.id], { m: 1, p: sch.i, h: 20, f: 2 });
+      if (q && k) ev('homecoming', [q.id, k.id], { m: 1, p: sch.i, h: gh ? 18 : 20, f: 2 });
     }
   }
   function seasonEnd() {
@@ -754,26 +773,31 @@
     const T = ST.T, C = ST.C;
     if (C.m === 5 && C.dow === 6 && C.d <= 7) graduation(); // the first Saturday in June (I20)
     if (C.m === 8 && C.d === 1) { const s = find('school'); if (s && !T.flags.schoolClosed) s.biz.cap = clamp(Math.ceil(C.students.length / 20) + 3 - ((T.bud && T.bud.cl) || []).filter((k) => k === 'school').length, 3, 10); }
-    if ((C.m === 8 || C.m === 9) && C.dow === 5 && C.d > 3) game();
+    // A storm, deep snow or ice on a Friday puts the game off to Saturday at one; then it is played whatever the weather
+    // (S4-A, I22). The fair and the Fourth of July parade move a day the same way.
+    const bad = (d) => !!(ST.WXGAME && ST.WXGAME[ST.wxOn(d)]);
+    if ((C.m === 8 || C.m === 9) && C.dow === 5 && C.d > 3) { if (bad(C.day)) T.flags.gmv = C.day + 1; else game(); }
+    if (T.flags.gmv === C.day) { T.flags.gmv = 0; game({ mv: 1, sn: bad(C.day) ? ST.wxOn(C.day) : 0 }); }
     if (C.m === 10 && C.dow === 5 && C.d <= 7) seasonEnd();
     if (C.m <= 1 && C.dow === 5) girls();
     if (C.m === 2 && C.dow === 5 && C.d <= 7) girlsEnd();
     if (C.dow === 1 && C.d <= 7) meeting();
     if (C.y % 2 === 0) { if (C.m === 8 && C.d === 2) announce(); if (C.m === 10 && C.dow === 2 && C.d >= 2 && C.d <= 8) election(); }
-    if (C.m === 6 && C.d === 4) {
+    if (C.m === 6 && (C.d === 4 || C.d === 5) && (C.d === 5) === bad(C.day - (C.d === 5 ? 1 : 0))) {
+      // (Rained out on the Fourth: the parade goes down Main St on the fifth, whatever the weather.)
       // Led by the oldest who is up to it (I20): not sick, not lost in their memory, not in a low stretch. Else the mayor.
       let old = T.live.map(P).filter((p) => !p.ill && !p.low && ST.memStage(p) < 2).sort((a, b) => a.b - b.b)[0], mayor = 0;
       if (!old && T.council.mayor >= 0 && here(P(T.council.mayor))) { old = P(T.council.mayor); mayor = 1; }
-      ev('parade', old ? [old.id] : [], { m: 1, h: 10, x: { a: old ? Math.floor(age(old)) : 0, mayor: mayor } });
+      ev('parade', old ? [old.id] : [], { m: 1, h: 10, x: { a: old ? Math.floor(age(old)) : 0, mayor: mayor, mv: C.d === 5 ? 1 : 0 } });
       T.live.forEach((id) => { const p = P(id); p.n[2] = Math.min(100, p.n[2] + 8); });
     }
-    if (C.m === 7 && C.dow === 6 && C.d >= 8 && C.d <= 14) {
+    if (C.m === 7 && ((C.dow === 6 && C.d >= 8 && C.d <= 14 && !bad(C.day)) || (C.dow === 0 && C.d >= 9 && C.d <= 15 && bad(C.day - 1)))) {
       const bakers = adultsHere().filter((p) => p.t[TR.soc] > 40 && age(p) > 25), F = T.fair;
       if (bakers.length) {
         const w = bakers.map((p) => [(p.hb && p.hb.bake ? p.hb.bake * 0.8 : ST.hash(p.id, 7, 7) * 20) + rnd() * 50, p]).sort((a, b) => b[0] - a[0]);
         const win = w[0][1], second = w[1] ? w[1][1] : null;
         F[win.id] = (F[win.id] || 0) + 1;
-        ev('fair', [win.id].concat(second ? [second.id] : []), { m: F[win.id] >= 3 ? 2 : 1, h: 14, x: { n: F[win.id] }, f: 2 });
+        ev('fair', [win.id].concat(second ? [second.id] : []), { m: F[win.id] >= 3 ? 2 : 1, h: 14, x: { n: F[win.id], mv: C.dow === 0 ? 1 : 0 }, f: 2 });
         win.rep = clamp(win.rep + 3, -100, 100);
         if (second && (F[second.id] || 0) >= 1) { ST.bump(second, win, -7, -3); }
       }

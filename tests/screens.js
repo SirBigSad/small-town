@@ -1896,6 +1896,75 @@ ST.GUIDE.forEach((c, i) => draw('guide ' + c[0], () => UI.guide(A), () => { V.ar
   if (ST.pack() !== before) bad('the S3-C checks changed the town');
   console.log('S3-C: a house’s condition, marks and families with years, Streets on the Town tab, worn streets on the Map, ' + evs.length + ' new lines checked.');
 }
+// S4-A (R5, I22, I23, D97): tomorrow under the weather tile, the weather's lines on Today and the weather page, the plow's
+// order and the Map's white streets, who stays home, and the new kinds' words, headlines and Roger's lines.
+{
+  const bad = (w) => { fails++; console.log('FAIL S4-A: ' + w); }, W = ST.W, before = ST.pack();
+  const txt2 = (h) => h.replace(/<[^>]+>/g, ' ');
+  const drawIt = (name, fn, set, now) => { const H2 = DA.harness(ST, T, { quiet: true }); if (now) H2.A.now = () => now; W.use(H2.A); W.cache.clear(); try { return H2.draw(name, () => fn(H2.A), () => set && set(H2.V)); } finally { W.use(A); W.cache.clear(); } };
+  const K = ST.K(T), fresh = () => { K.day = {}; K.wd = null; W.cache.clear(); };
+  if (!T.wxn || T.wxn.d !== T.day + 1) bad('the town has no weather for tomorrow');
+  if (!T.wxl || T.wxl.length < 30) bad('the town has no weather log');
+  // Tomorrow on Today and first in the forecast, as it will be.
+  { const now = { day: T.day, hour: 12, min: 0 }, tw = txt2(drawIt('s4a today', (A2) => UI.town(A2), null, now)), n = T.wxn;
+    if (tw.indexOf('Tomorrow: ') < 0 || tw.indexOf(n.hi + '°') < 0) bad('the weather tile does not say tomorrow: ' + JSON.stringify(n));
+    const f = ST.forecast(now, 3)[0]; if (!f || f.hi !== n.hi || f.lo !== n.lo || !f.sure) bad('the forecast’s tomorrow is not tomorrow’s weather: ' + JSON.stringify(f) + ' / ' + JSON.stringify(n));
+    const wp = txt2(drawIt('s4a weather', (A2) => UI.weather(A2), null, now)); if (wp.indexOf('Tomorrow is sure') < 0 || wp.indexOf('The last two weeks') < 0) bad('the weather page has no sure tomorrow or last two weeks'); }
+  // A snow day: the plow's order (his mother's street first when she lives here, Creek Rd last), the lines under the tile,
+  // the Map's white streets before the plow comes.
+  const keep = { wxl: T.wxl, wx: Object.assign({}, T.wx), flags: JSON.stringify({ out: T.flags.out, heat: T.flags.heat, shuts: T.flags.shuts }) };
+  try {
+    T.wxl = T.wxl.slice(0, -1) + 'S'; T.wx.k = 'snow'; T.wx.sf = 9; fresh();
+    const o = ST.plowOrder(T, T.day);
+    if (!o || o.ord.length < 4) bad('no plow order on a day of deep snow');
+    else {
+      const sts = o.ord.map((x) => x[0]); if (sts.indexOf('Creek Rd') >= 0 && sts[sts.length - 1] !== 'Creek Rd') bad('Creek Rd is not plowed last: ' + sts.join(', '));
+      for (let i = 1; i < o.ord.length; i++) if (o.ord[i][1] < o.ord[i - 1][1]) bad('the plow goes back in time: ' + JSON.stringify(o.ord));
+      const drv = o.drv >= 0 ? P(o.drv) : null, mo = drv ? drv.pa.map((id) => (id >= 0 ? P(id) : null)).find((q) => q && q.sex === 'f' && ST.here(q) && !q.d) : null;
+      if (mo && HH(mo) && HH(mo).pl >= 0 && T.L[HH(mo).pl].st !== 'Creek Rd' && sts[0] !== T.L[HH(mo).pl].st) bad('the driver’s mother’s street is not first: ' + sts[0]);
+      const early = W.wxNotes({ day: T.day, hour: 4, min: 0 }).find((x) => x.k === 'plow'), mid = W.wxNotes({ day: T.day, hour: o.ord[0][1], min: 0 }).find((x) => x.k === 'plow');
+      if (!early || !/The plow is out/.test(early.t)) bad('no plow line before the plow reaches anyone: ' + JSON.stringify(early));
+      if (o.ord.length > 1 && o.ord[o.ord.length - 1][1] > o.ord[0][1] && (!mid || !/plowed at .* still waiting\.$/.test(mid.t))) bad('the plow line midway reads “' + (mid && mid.t) + '”');
+      const last = o.ord[o.ord.length - 1], mp = drawIt('s4a map', (A2) => UI.map(A2), null, { day: T.day, hour: 4, min: 0 });
+      if (mp.indexOf('snowed') < 0) bad('no street is white on the Map before the plow comes');
+      // Nobody on a street the plow has not reached is out at work.
+      let n = 0; T.live.map(P).forEach((q) => { const h = HH(q); if (!h || h.pl < 0 || !q.job) return; const st = T.L[h.pl].st, at = ST.plowAt(st, T.day); if (!(at > 9)) return; const w = ST.whereIs(q, T.day, 8); if (w.pl !== h.pl && !(q.job.role === 'road crew')) bad(ST.full(q) + ' on ' + st + ' (plowed at ' + at + ') is out at 8: ' + w.act); n++; });
+      if (!last) bad('no last street');
+    }
+    // The power out and a heat wave read under the tile.
+    const st0 = T.L[HH(T.live.map(P).find((q) => HH(q) && HH(q).pl >= 0)).pl].st;
+    T.flags.out = { sts: [st0], from: T.day, until: T.day + 1, ev: -1 }; T.flags.heat = { from: T.day - 2, ev: -1 }; fresh();
+    const nt = W.wxNotes({ day: T.day, hour: 12, min: 0 }).map((x) => x.t).join(' | ');
+    if (nt.indexOf('Power out on ' + st0) < 0) bad('the outage line reads “' + nt + '”');
+    if (!/Three days over 95/.test(nt)) bad('the heat line reads “' + nt + '”');
+  } finally { T.wxl = keep.wxl; Object.assign(T.wx, keep.wx); if (keep.wx.sf == null) delete T.wx.sf; const f = JSON.parse(keep.flags); ['out', 'heat', 'shuts'].forEach((k) => { if (f[k] === undefined) delete T.flags[k]; else T.flags[k] = f[k]; }); fresh(); }
+  // Who stays home (I23): a new widow at ten, someone sick in bed.
+  { const sick = T.live.map(P).find((q) => q.job && ST.age(q, T.day) > 25 && !q.ill && q.wid < 0 && !(q.kids.length && T.day - P(q.kids[q.kids.length - 1]).b < 30));
+    if (sick) { const i0 = sick.ill; sick.ill = 'cancer'; fresh(); try { const w = ST.whereIs(sick, T.day, 10); if (w.act === 'working' || (sick.job && w.pl === sick.job.pl && w.pl !== HH(sick).pl)) bad('someone seriously ill is at work at ten'); } finally { sick.ill = i0; fresh(); } } }
+  // The new kinds read whole, in a group, with a headline for the news ones and a line from Roger.
+  const ad = T.live.map(P).filter((x) => ST.age(x, T.day) >= 25 && HH(x) && HH(x).pl >= 0), p = ad[0], q = ad[1], home = HH(p).pl;
+  const evs = [
+    { k: 'snowday', w: [], x: { n: 9 } }, { k: 'snowday', w: [], x: { n: 0, i: 1 } }, { k: 'icestorm', w: [] }, { k: 'outage', w: [], m: 3, x: { sts: ['Elm St', 'Maple St'], n: 2 } },
+    { k: 'heatwave', w: [], x: { n: 4 } }, { k: 'shelter', w: [], x: { n: 7 } }, { k: 'heater', w: [p.id, q.id] }, { k: 'pothole', w: [], p: home, x: { st: T.L[home].st, b: 0, ln: p.ln } },
+    { k: 'axle', w: [p.id], x: { st: T.L[home].st, amt: 500 } }, { k: 'plowedlast', w: [p.id, q.id], x: { st: 'Creek Rd', hr: 11 } }, { k: 'help', w: [p.id, q.id], m: 1, x: { k: 'heat' } },
+    { k: 'game', w: [], x: { opp: 'Milford', us: 21, them: 14, home: 1, mv: 1, sn: 'S' } }];
+  const made = [];
+  evs.forEach((o) => { const e = Object.assign({ i: T.eid + 66000 + made.length, d: T.day - 2, h: 15, m: 2, c: [] }, o); T.ei[e.i] = e; T.E.push(e); made.push(e); });
+  try {
+    made.forEach((e) => {
+      const t = ST.text(e); if (!t || t === e.k || BAD.test(t) || /undefined|NaN|\[object/.test(t)) bad(e.k + ' reads “' + t + '”');
+      if (!ST.CATMAP[e.k]) bad(e.k + ' has no group');
+      if (e.m >= 3 && (!W.headline(e) || /undefined|NaN/.test(W.headline(e)) || W.headline(e) === t)) bad(e.k + ' has no headline of its own: ' + W.headline(e));
+      const fp = ST.diary(P(e.w[0] != null ? e.w[0] : p.id), e.d, { day: e.d, hour: 23 }).map((x) => x.t).join(' '); if (BAD.test(fp) || /undefined|NaN/.test(fp)) bad(e.k + '’s diary reads “' + fp + '”');
+      const say = W.catchSay({ kind: 'one', e: e, evs: [e], pose: 'talk' }, 0).text; if (!say || /undefined|NaN/.test(say)) bad('Roger over ' + e.k + ' reads “' + say + '”');
+      const pg = txt2(drawIt('s4a event', (A2) => UI.event(A2), (V2) => { V2.arg = e.i; })); if (/undefined|NaN|\[object/.test(pg)) bad(e.k + '’s page reads “undefined”');
+    });
+    if (!/moved to Saturday, played in the snow\.$/.test(ST.text(made[11]))) bad('a moved game reads “' + ST.text(made[11]) + '”');
+    if (!/9 inches/.test(ST.text(made[0])) || !/ice/.test(ST.text(made[1]))) bad('the snow day reads “' + ST.text(made[0]) + '” / “' + ST.text(made[1]) + '”');
+  } finally { made.forEach(() => { const e = T.E.pop(); delete T.ei[e.i]; }); W.cache.clear(); }
+  if (ST.pack() !== before) bad('the S4-A checks changed the town');
+  console.log('S4-A: tomorrow on Today and in the forecast, the plow’s order and the Map, the power out and the heat, who stays home, ' + evs.length + ' new lines checked.');
+}
 fails += H.fails; drawn += H.drawn;
 console.log(drawn + ' screens drawn.');
 if (fails) { console.log(fails + ' problems'); process.exit(1); }
