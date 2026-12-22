@@ -29,7 +29,7 @@
   const schoolLot = (T) => { for (let i = 0; i < T.L.length; i++) { const l = T.L[i]; if (l.k === 'school' && !(l.biz && l.biz.closed)) return l; } return null; };
   // A school day with deep snow or ice: no school (T.flags.snowday is the day the town last had one). Pure.
   ST.snowDayOn = (day, T0) => {
-    const T = T0 || ST.T, c = ST.ymd(day); if (c.dow === 0 || c.dow === 6 || SUMMER(c) || T.flags.schoolClosed) return false;
+    const T = T0 || ST.T, c = ST.ymd(day); if (c.dow === 0 || c.dow === 6 || (ST.schoolOff ? ST.schoolOff(day, c) : SUMMER(c)) || T.flags.schoolClosed) return false;
     return !!SNOWK[ST.wxOn(day, T)] && !!schoolLot(T);
   };
   // 16 inches or a blizzard: the mill, the church and the shops close (T.flags.shut; the last 12 such days in shuts).
@@ -253,7 +253,9 @@
   ST.shiftHire = (p, e, cause) => {
     const T = ST.T; if (!p.job || !p.job.sh) return;
     if (e >= 0 && T.ei[e]) (T.ei[e].x = T.ei[e].x || {}).sh = p.job.sh;
-    else if (!ST.coarse || (wedHere(T, p) && recent(T, 12))) e = ev('hired', [p.id], { m: 1, p: p.job.pl, c: [cause], x: { role: p.job.role, sh: p.job.sh, mo: 0 } });
+    // (Its hour from a hash, never the dice: a followed hand already has a hire on record, so rolling here would make
+    // following change the town, PLAN S1-0.)
+    else if (!ST.coarse || (wedHere(T, p) && recent(T, 12))) e = ev('hired', [p.id], { m: 1, h: 7 + Math.floor(ST.hash(p.id, p.job.pl, ST.C.day) * 14), p: p.job.pl, c: [cause], x: { role: p.job.role, sh: p.job.sh, mo: 0 } });
     else e = -1;
     p.job.se = e >= 0 && (!ST.coarse || (wedHere(T, p) && recent(T, 12))) ? X.hold(e) : -1;
   };
@@ -639,15 +641,232 @@
     }
   };
 
+  // ---------- Holidays (S5-A, I21) ----------
+  // ST.hol(day) names the day's holiday (pure, no dice): New Year's Day, Easter (the Gregorian computus), Memorial Day
+  // (the last Monday of May), the Fourth of July, Labor Day (the first Monday of September), Thanksgiving (the fourth
+  // Thursday of November), Christmas Eve and Christmas. ST.schoolOff(day) says why there is no school: the summer, the
+  // winter break (December 23 to January 2), the spring break (the week after Easter) or a holiday (Memorial Day, Labor
+  // Day, Thanksgiving and the Friday after it).
+  const EAST = new Map();
+  ST.easter = (y) => {
+    const k = y + ':' + ((ST.T && ST.T.off) || 0); let d = EAST.get(k); if (d != null) return d;
+    const a = y % 19, b = Math.floor(y / 100), c = y % 100, dd = Math.floor(b / 4), e = b % 4, f = Math.floor((b + 8) / 25), g = Math.floor((b - f + 1) / 3);
+    const h = (19 * a + b - dd - g + 15) % 30, i = Math.floor(c / 4), k2 = c % 4, l = (32 + 2 * e + 2 * i - h - k2) % 7, m = Math.floor((a + 11 * h + 22 * l) / 451);
+    const mo = Math.floor((h + l - 7 * m + 114) / 31), da = ((h + l - 7 * m + 114) % 31) + 1;
+    d = ST.dnum(y, mo - 1, da); EAST.set(k, d); return d;
+  };
+  const holC = (c, day) => {
+    const m = c.m, d = c.d, w = c.dow;
+    if (m === 0) return d === 1 ? 'newyear' : null;
+    if (m === 6) return d === 4 ? 'july4' : null;
+    if (m === 11) return d === 25 ? 'xmas' : d === 24 ? 'xmaseve' : null;
+    if (m === 4) return w === 1 && d > 24 ? 'memorial' : null;
+    if (m === 8) return w === 1 && d <= 7 ? 'labor' : null;
+    if (m === 10) return w === 4 && d >= 22 && d <= 28 ? 'thanks' : null;
+    if ((m === 2 || m === 3) && w === 0 && day === ST.easter(c.y)) return 'easter';
+    return null;
+  };
+  ST.hol = (day, c0) => holC(c0 || ST.ymd(day), day);
+  ST.HOLWORD = { newyear: 'New Year’s Day', easter: 'Easter', memorial: 'Memorial Day', july4: 'the Fourth of July', labor: 'Labor Day', thanks: 'Thanksgiving', xmaseve: 'Christmas Eve', xmas: 'Christmas' };
+  ST.schoolOff = (day, c0) => {
+    const c = c0 || ST.ymd(day), m = c.m, d = c.d;
+    if ((m >= 5 && m <= 7 && !(m === 5 && d < 4))) return 'summer';
+    if ((m === 11 && d >= 23) || (m === 0 && d <= 2)) return 'winter';
+    if ((m === 2 || m === 3) && c.dow >= 1 && c.dow <= 5) { const e = ST.easter(c.y); if (day > e && day <= e + 5) return 'spring'; }
+    const h = holC(c, day); if (h === 'memorial' || h === 'labor' || h === 'thanks') return 'holiday';
+    if (m === 10 && c.dow === 5 && d >= 23 && d <= 29) return 'holiday'; // the Friday after Thanksgiving
+    return '';
+  };
+  // Who has the day off (a job's place by kind): the mill on Christmas, New Year's, Thanksgiving and the Fourth; the
+  // town hall, the library and the bank on every holiday but Easter and Christmas Eve; the clinic on Christmas, New
+  // Year's and Thanksgiving; the shops on Christmas, Easter and Thanksgiving; the bar on Christmas; the church's staff
+  // on the weekday holidays but Christmas. The police, the motel and the farms never close (the farms stop at noon on
+  // Thanksgiving and Christmas). ST.holShut(kind, hol): no one goes there that day, staff or customers.
+  const OFFICE = { newyear: 1, memorial: 1, july4: 1, labor: 1, thanks: 1, xmas: 1 }, SHOP = { xmas: 1, easter: 1, thanks: 1 };
+  const HOLOFF = { mill: { xmas: 1, newyear: 1, thanks: 1, july4: 1 }, hall: OFFICE, library: OFFICE, bank: OFFICE, clinic: { newyear: 1, thanks: 1, xmas: 1 }, bar: { xmas: 1 },
+    church: { newyear: 1, memorial: 1, july4: 1, labor: 1, thanks: 1 }, police: {}, motel: {}, farm: {}, school: {} };
+  ST.holOff = (k, hol) => !!hol && !!(HOLOFF[k] || SHOP)[hol];
+  ST.holShut = (k, hol) => !!hol && k !== 'church' && !!(HOLOFF[k] || SHOP)[hol];
+  // The kinds closed to everyone on a holiday, for whereIs's lookups (sim5.js): null on an ordinary day.
+  const SHUTK = ['bar', 'pizza', 'diner', 'cafe', 'grocery', 'hardware', 'alley', 'library'];
+  ST.HOLOFFK = HOLOFF;
+  ST.holShutKinds = (hol) => { if (!hol) return null; let o = null; for (let i = 0; i < SHUTK.length; i++) if (ST.holShut(SHUTK[i], hol)) (o || (o = {}))[SHUTK[i]] = 1; return o; };
+  // A job's place closed this hour for the holiday (whereIs): the farms work the morning, then go to the table.
+  ST.holWork = (k, hol, hour) => (k === 'farm' ? !((hol === 'thanks' || hol === 'xmas') && hour >= 12) : !ST.holOff(k, hol));
+
+  // ---------- The family table (S5-A, R30) ----------
+  // T.tg = { bloodline: { h: host, y: the year of the last table, g: who sat at it, n: how many came (away children
+  // home for it too), s: 1 once the family split, pt: the other half's bloodline, in: 1 once handed down, dh / dd: the host who died
+  // and the death, until the next Thanksgiving hands the table on } }. A bloodline's key is the id of the first host, the eldest of the family here.
+  // On Thanksgiving (in play and in the past): elders over 60 with grown family here host, 30 tables at most; each
+  // table seats the host's children, grandchildren and great-grandchildren here, their husbands and wives and whoever
+  // they are going with, and children away who promised to come home (or miss their mother enough). Two at the same
+  // table who are feuding: the one with less nerve stays home, else one roll that they get into it. Everyone at a
+  // table warms to two others. Christmas dinner is the same table (whereIs puts them at the host's from noon to seven).
+  const TABLES = 30;
+  const descHere = (T, p, sp, out, seen) => {
+    const st = p.kids.slice(); if (sp) for (let i = 0; i < sp.kids.length; i++) if (st.indexOf(sp.kids[i]) < 0) st.push(sp.kids[i]);
+    while (st.length) { const id = st.shift(); if (seen[id]) continue; seen[id] = 1; const q = T.P[id]; if (!q) continue; if (here(q) && !q.jail) out.push(q); for (let i = 0; i < q.kids.length; i++) st.push(q.kids[i]); }
+    return out;
+  };
+  // (A new table needs a host over 60; a table handed down, any grown child with a house of their own.)
+  const canHost = (T, p, C, t) => here(p) && !p.jail && !p.ill && ageAt(p, C.day) > (t && t.in ? 25 : 60) && p.hh >= 0 && T.H[p.hh] && T.H[p.hh].pl >= 0;
+  const SEATS = 24;
+  // A table: the host and husband or wife, then their family here; a table handed down (t.in) also seats the host's
+  // brothers and sisters and theirs, unless the family split. 24 chairs at most.
+  const tableOf = (T, t, host, seated, C) => {
+    const g = [], add = (q) => { if (g.length < SEATS && q && here(q) && !q.jail && !seated[q.id] && q.hh >= 0) { seated[q.id] = 1; g.push(q.id); return true; } return false; };
+    add(host); const sp = host.sp >= 0 ? T.P[host.sp] : null; if (sp) add(sp);
+    if (t.in) for (let i = 0; i < 2; i++) if (host.pa[i] >= 0) add(T.P[host.pa[i]]); // the old mother at her daughter's table
+    const seen = {}, ds = descHere(T, host, sp, [], seen);
+    // (A family that split: the brothers and sisters go to the side they are closer to; the two who fell out never sit together.)
+    const rv = t.s && t.pt != null && T.tg[t.pt] ? T.P[T.tg[t.pt].h] : null;
+    if (t.in) { const sb = ST.sibs(host); for (let i = 0; i < sb.length; i++) { const q = T.P[sb[i]]; if (!q || seen[q.id] || (t.s && (!rv || q === rv || ST.aff(q, host) < ST.aff(q, rv)))) continue; seen[q.id] = 1; if (here(q) && !q.jail) ds.push(q); descHere(T, q, q.sp >= 0 ? T.P[q.sp] : null, ds, seen); } }
+    for (let i = 0; i < ds.length; i++) { const q = ds[i]; if (!add(q)) continue; if (q.sp >= 0) add(T.P[q.sp]); if (q.dt >= 0 && ageAt(q, C.day) >= 16) add(T.P[q.dt]); }
+    return g;
+  };
+  const awayHome = (T, host, C) => {
+    // Children away: those who promised to come home this year come, the others by how much they miss home.
+    const sp = host.sp >= 0 ? T.P[host.sp] : null, kids = host.kids.concat(sp ? sp.kids.filter((k) => host.kids.indexOf(k) < 0) : []), out = [];
+    for (let i = 0; i < kids.length; i++) {
+      const q = T.P[kids[i]]; if (!q || q.d || !q.aw || q.jail || ageAt(q, C.day) < 18) continue;
+      const pr = T.W && T.W.some((w) => w.k === 'home' && !w.st && w.a === q.id);
+      if (pr || ch(Math.max(0, ST.aff(q, host)) / 250)) out.push(q.id);
+    }
+    return out;
+  };
+  const lastWed = (T, p) => { for (let i = T.E.length - 1; i >= 0 && T.E[i].d >= p.ms; i--) { const e = T.E[i]; if (e.k === 'wedding' && e.d === p.ms && e.w.indexOf(p.id) >= 0) return e.i; } return -1; };
+  const isDesc = (T, host, q) => { const seen = {}, st = [q.id]; while (st.length) { const id = st.pop(); if (seen[id]) continue; seen[id] = 1; const x = T.P[id]; if (!x) continue; for (let i = 0; i < 2; i++) { const a = x.pa[i]; if (a === host.id || (host.sp >= 0 && a === host.sp)) return true; if (a >= 0) st.push(a); } } return false; };
+  // Bad blood between two at a table: a feud (its event), or a grudge that still has its reason on record. Returns the
+  // event to cite, or -1.
+  const rub = (T, a, b) => {
+    const r = a.r[b.id], q = b.r[a.id]; if (!r && !q) return -1;
+    if (r && r[4] && T.ei[r[4]]) return r[4];
+    if (Math.min(r ? r[0] : 0, q ? q[0] : 0) >= -10) return -1;
+    const g = a.why['grudge' + b.id] != null ? a.why['grudge' + b.id] : b.why['grudge' + a.id];
+    return g != null && T.ei[g] ? g : -1;
+  };
+  // A host who died since last year (t.h -1, t.dd the death): the child the family gathers round (kind and friendly)
+  // takes the table and seats the brothers and sisters too; two of them with bad blood between them (a feud, or the
+  // will): two dinners; no grown child here: the table is gone.
+  const succeed = (T, k, t, C, two) => {
+    const dead = T.P[t.dh], kids = dead ? dead.kids.map((id) => T.P[id]).filter((q) => q && here(q) && !q.jail && ageAt(q, C.day) >= 25 && q.hh >= 0 && T.H[q.hh] && T.H[q.hh].pl >= 0) : [];
+    if (!kids.length) { delete T.tg[k]; return; }
+    let worst = null;
+    // (Bad blood with no reason on record still splits a family when it runs deep: under -25.)
+    for (let i = 0; i < kids.length; i++) for (let j = i + 1; j < kids.length; j++) { const c = rub(T, kids[i], kids[j]), v = Math.min(ST.aff(kids[i], kids[j]), ST.aff(kids[j], kids[i])); if ((c >= 0 || v < -25) && (!worst || v < worst[0])) worst = [v, kids[i], kids[j], c]; }
+    const ord = X.ranked(kids, (q) => q.t[TR.kind] + q.t[TR.soc], 20);
+    t.in = 1; const dd = t.dd; t.dd = null; t.dh = null;
+    // (Each side needs a family of its own here to sit down with, else the one alone just stays home.)
+    const fam = (q) => 1 + (q.sp >= 0 && here(T.P[q.sp]) ? 1 : 0) + q.kids.filter((id) => here(T.P[id])).length;
+    if (worst && dd != null && T.ei[dd] && fam(worst[1]) >= 2 && fam(worst[2]) >= 2) {
+      const a = ord.indexOf(worst[1]) < ord.indexOf(worst[2]) ? worst[1] : worst[2], b = a === worst[1] ? worst[2] : worst[1];
+      t.h = a.id; t.s = 1; t.pt = b.id;
+      T.tg[b.id] = { h: b.id, y: 0, g: [], n: 0, s: 1, pt: +k, in: 1 };
+      two.push([k, b.id, dd, worst[3]]);
+    } else t.h = ord[0].id;
+  };
+  function thanksgiving(T, C) {
+    const tg = T.tg || (T.tg = {}), seated = new Uint8Array(T.P.length), firsts = [], fights = [];
+    // Last year's tables, for the empty chair and the first time at the table.
+    const lastG = {}; for (const k in tg) lastG[k] = tg[k].g || [];
+    const two = []; for (const k of Object.keys(tg)) if (tg[k].h === -1) succeed(T, k, tg[k], C, two);
+    // The tables already kept.
+    // (The eldest host first: a host whose mother still hosts sits at her table, and that table goes.)
+    const hb = (k) => { const q = T.P[tg[k].h]; return q ? q.b : Infinity; };
+    const keys = Object.keys(tg).sort((a, b) => hb(a) - hb(b) || a - b);
+    const done = {}, seat1 = (k) => {
+      done[k] = 1; const t = tg[k], host = t.h >= 0 ? T.P[t.h] : null;
+      if (!host || !canHost(T, host, C, t)) { if (host && here(host)) { t.h = -1; t.dh = host.id; t.dd = host.ill && host.ill.ev != null && T.ei[host.ill.ev] ? X.hold(host.ill.ev) : null; succeed(T, k, t, C, two); } if (!tg[k] || tg[k].h < 0 || !canHost(T, T.P[tg[k].h], C, t)) { delete tg[k]; return; } }
+      const h2 = T.P[t.h];
+      t.g = tableOf(T, t, h2, seated, C); t.y = C.y;
+      if (t.g.length < (t.s ? 2 : 3)) { t.g.forEach((id) => { seated[id] = 0; }); delete tg[k]; } // (half a family that split: two is a table)
+    };
+    for (const k of keys) seat1(k);
+    for (const k of Object.keys(tg)) if (!done[k]) seat1(k); // (the other half of a family that split just now)
+    // New tables: the eldest with grown family here, the biggest families and the friendliest first.
+    let n = Object.keys(tg).length;
+    if (n < TABLES) {
+      const cands = [];
+      for (let i = 0; i < T.live.length; i++) { const p = T.P[T.live[i]]; if (seated[p.id] || !canHost(T, p, C)) continue; const sp = p.sp >= 0 ? T.P[p.sp] : null, ds = descHere(T, p, sp, [], {}).filter((q) => !seated[q.id] && ageAt(q, C.day) >= 18); if (ds.length) cands.push([p, ds.length]); }
+      const sc = new Map(); cands.forEach((x) => sc.set(x[0], x[1] * 4 + x[0].t[TR.soc] / 10));
+      const order = X.ranked(cands.map((x) => x[0]), (p) => sc.get(p), 6);
+      for (let i = 0; i < order.length && n < TABLES; i++) {
+        const p = order[i]; if (seated[p.id]) continue;
+        const t = { h: p.id, y: C.y, g: [], n: 0, s: 0 };
+        t.g = tableOf(T, t, p, seated, C);
+        if (t.g.length < 3) { t.g.forEach((id) => { seated[id] = 0; }); continue; }
+        tg[p.id] = t; n++;
+      }
+    }
+    // At each table: the children away who came home, feuds, warming, the firsts.
+    let people = 0; const top = [];
+    for (const k in tg) {
+      const t = tg[k], host = T.P[t.h]; if (!t.g || t.y !== C.y) continue;
+      // Two at the table who are feuding: the one with less nerve stays home; else one roll that they get into it.
+      let fought = 0;
+      for (let i = 0; i < t.g.length; i++) {
+        const a = T.P[t.g[i]];
+        for (let j = i + 1; j < t.g.length; j++) {
+          const b = T.P[t.g[j]], c = rub(T, a, b); if (c < 0) continue;
+          const fe = !!(a.r[b.id] && a.r[b.id][4]), lo = a.t[TR.nerve] <= b.t[TR.nerve] ? a : b;
+          if (lo.t[TR.nerve] < (fe ? 50 : 30) && lo !== host) { t.g.splice(t.g.indexOf(lo.id), 1); if (lo === a) { i--; break; } j--; continue; }
+          if (!fought && ch(fe ? 0.35 : 0.2)) { fought = 1; ST.bump(a, b, -8, -4); fights.push([a.id, b.id, host.id, c]); }
+        }
+      }
+      const hm = awayHome(T, host, C); t.n = t.g.length + hm.length; people += t.g.length;
+      // Everyone at the table warms to two others, and the day lifts them.
+      for (let i = 0; i < t.g.length; i++) {
+        const a = T.P[t.g[i]]; a.n[2] = Math.min(100, a.n[2] + 10);
+        for (let m = 0; m < 2; m++) { const b = T.P[t.g[ri(t.g.length)]]; if (b !== a) ST.bump(a, b, 3, 1); }
+      }
+      // A family that split: cousins at the other table drift apart faster (a tenth a year).
+      if (t.s && t.pt != null && tg[t.pt] && tg[t.pt].y === C.y) { const o = tg[t.pt].g; for (let i = 0; i < t.g.length; i++) { const a = T.P[t.g[i]]; for (let j = 0; j < o.length; j++) { const r = a.r[o[j]]; if (r && r[0] > 0 && ST.kin(a, T.P[o[j]]) === 'cousin') r[0] = Math.round(r[0] * 0.9); } } }
+      top.push([host.id, t.n]);
+      if (ST.coarse) continue;
+      // The firsts (play only): a new husband or wife at the table, an empty chair, the first holiday as a widow.
+      // (A husband or wife who died is told once, as the widow's first holiday, not as an empty chair too.)
+      const lg = lastG[k] || [], wd = {};
+      for (let i = 0; i < t.g.length; i++) {
+        const q = T.P[t.g[i]];
+        if (q !== host && q.sp >= 0 && q.ms > C.day - 366 && !isDesc(T, host, q) && isDesc(T, host, T.P[q.sp])) { const we = lastWed(T, q); if (we >= 0) firsts.push(['firsttable', [q.id, host.id], [we], { ok: ST.aff(host, q) >= 0 ? 1 : 0 }, T.H[host.hh].pl]); }
+        if (q.wid != null && T.P[q.wid] && T.P[q.wid].d > C.day - 366 && T.ei[T.P[q.wid].dEv]) { wd[q.wid] = 1; firsts.push(['firstholiday', [q.id, q.wid], [T.P[q.wid].dEv], { host: q === host ? 1 : 0 }, T.H[host.hh].pl]); }
+      }
+      for (let i = 0; i < lg.length; i++) { const q = T.P[lg[i]]; if (q && q.d && !wd[q.id] && q.d > C.day - 366 && q.dEv && T.ei[q.dEv]) { firsts.push(['emptychair', [host.id, q.id], [q.dEv], {}, T.H[host.hh].pl]); break; } }
+    }
+    top.sort((a, b) => b[1] - a[1] || a[0] - b[0]);
+    ev('thanks', [], { m: 1, h: 12, x: { tables: top.length, n: people, top: top.slice(0, 5) } });
+    // Two Thanksgivings this year: the host died, and the children could not sit at one table.
+    for (let i = 0; i < two.length; i++) { const a = tg[two[i][0]], b = tg[two[i][1]]; if (a && b && a.y === C.y && b.y === C.y) ev('twodinners', [a.h, b.h], { m: 3, h: 15, p: T.H[T.P[a.h].hh].pl, c: two[i][3] >= 0 ? [two[i][2], two[i][3]] : [two[i][2]], x: { a: a.n, b: b.n } }); }
+    for (let i = 0; i < fights.length; i++) { const f = fights[i]; ev('tablefight', [f[0], f[1], f[2]], { m: 2, h: 16, p: T.H[T.P[f[2]].hh].pl, c: [f[3]] }); }
+    for (let i = 0; i < firsts.length; i++) { const f = firsts[i]; ev(f[0], f[1], { m: 1, h: 14, p: f[4], c: f[2], x: f[3] }); }
+    // whereIs reads the tables: forget the day's lookups made before they were set.
+    const K = ST.K(T); K.wd = null; K.at = null;
+  }
+  ST.hook('day', (C) => { if (C.m === 10 && C.dow === 4 && C.d >= 22 && C.d <= 28) thanksgiving(ST.T, C); });
+  // When a host dies: the widow or widower keeps the table; else it waits for Thanksgiving (the will may yet set the
+  // children against each other), when succeed() above hands it on.
+  ST.hook('die', (p, e) => {
+    const T = ST.T, tg = T.tg; if (!tg) return;
+    for (const k in tg) {
+      const t = tg[k]; if (t.h !== p.id) continue;
+      const w = p.wid0 != null ? T.P[p.wid0] : null;
+      if (w && here(w) && !w.d) { t.h = w.id; continue; }
+      t.h = -1; t.dh = p.id; t.dd = e != null && e > 0 ? X.hold(e) : null;
+    }
+  });
+
   // ---------- New towns and old saves ----------
   const init0 = X.init;
-  X.init = (T) => { init0(T); T.wxl = ''; };
+  X.init = (T) => { init0(T); T.wxl = ''; T.tg = {}; T.council.block = {}; };
   // Data version 10 (S4): the weather log starts with today, and tomorrow is today's weather again (no dice).
   X.VSTEP[10] = (T) => {
     if (T.wxl == null) { T.wxl = T.wx && T.wx.k ? ST.wxChar(T.wx) : ''; T.wxd = T.day; }
     if (!T.wxn && T.wx) T.wxn = { a: (T.wx.a || 0) * 0.7, hi: T.wx.hi, lo: T.wx.lo, wet: T.wx.wet || 0, k: T.wx.k || 'clear', snow: T.wx.snow || 0, sf: T.wx.sf || 0, d: T.day + 1 };
   };
-  X.VMAX = 10;
+  // Data version 11 (S5): no family tables yet (the first Thanksgiving picks the hosts), no issue resting yet.
+  X.VSTEP[11] = (T) => { if (!T.tg) T.tg = {}; if (T.council && !T.council.block) T.council.block = {}; };
+  X.VMAX = 11;
 
   (ST.simLoaded = ST.simLoaded || {}).sim8 = 1;
 })(typeof window !== 'undefined' ? (window.ST = window.ST || {}) : (global.ST = global.ST || {}));

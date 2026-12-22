@@ -597,7 +597,7 @@
     const S = (p, t) => L.push({ w: p.id, t: say(p, t, seed + L.length, flat) });
     const aa = ageAt(a), ab = ageAt(b), ra = ST.rel(a, b), key = Math.min(a.id, b.id) + ':' + Math.max(a.id, b.id) + ':' + day, heard = heardList(T), first = !heard[key]; heard[key] = T.day;
     const c = ST.ymd(day), wx = T.wx, summer = c.m >= 5 && c.m <= 7 && !(c.m === 5 && c.d < 4), wkday = c.dow >= 1 && c.dow <= 5;
-    const term = !summer && !(c.m === 11 && c.d > 21) && !(c.m === 0 && c.d < 3), schoolDay = wkday && term && !T.flags.schoolClosed, nextSchool = term && c.dow <= 4 && !T.flags.schoolClosed;
+    const term = !summer && !(c.m === 11 && c.d > 21) && !(c.m === 0 && c.d < 3) && !(ST.schoolOff && ST.schoolOff(day, c)), schoolDay = wkday && term && !T.flags.schoolClosed, nextSchool = term && c.dow <= 4 && !T.flags.schoolClosed;
     const tod = hr >= 17 ? 'tonight' : hr < 12 ? 'this morning' : 'today', winter = c.m === 11 || c.m <= 1, fall = c.m >= 8 && c.m <= 10;
     const snap = ST.snapshot(now), wa = snap.where[a.id], pl = wa && wa.pl >= 0 ? T.L[wa.pl] : null, pk = pl ? pl.k : '';
     const hh = HH(a), atHome = !!(hh && pl && pl.i === hh.pl);

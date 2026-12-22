@@ -10,6 +10,7 @@
   const lc = (s) => String(s || '').replace(/^(The|A|An|His|Her|Their)\b/, (c) => c.toLowerCase());
   const NUMW = ['No', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten', 'Eleven', 'Twelve'];
   const numw = (n) => (n < NUMW.length ? NUMW[n] : String(n));
+  W.numw = numw;
   // The first sentence or two of a text, cut at a sentence end, never mid-word.
   const firstSentences = (t, n, max) => {
     const parts = String(t || '').match(/[^.!?]+[.!?]+(\s|$)/g) || [String(t || '')];
@@ -1030,6 +1031,20 @@
     return out;
   };
   // A sign in the yard (S4-C, R17): "Small engines, since 2031".
+  // The family table (S5-A, R30): the table someone sat at last Thanksgiving, as { host, n (how many came), y, home }.
+  W.tableOf = (p) => {
+    const T = ST.T, tg = T.tg; if (!p || !tg) return null; let best = null;
+    for (const k in tg) { const t = tg[k]; if (t.g && t.g.indexOf(p.id) >= 0 && (!best || t.y > best.y)) best = t; }
+    const y = ST.year(T.day); if (!best || best.y < y - 1) return null;
+    const host = P(best.h); return host ? { host: host, n: best.n || best.g.length, y: best.y, own: host.id === p.id } : null;
+  };
+  // This year's tables, biggest first: [{ host, n, guests }] (for the holiday card on Today).
+  W.tables = (y, max) => {
+    const T = ST.T, out = [];
+    for (const k in T.tg || {}) { const t = T.tg[k], host = P(t.h); if (t.y === y && host && t.g && t.g.length) out.push({ host: host, n: t.n || t.g.length, guests: t.g.map(P).filter((q) => q) }); }
+    out.sort((a, b) => b.n - a.n || a.host.id - b.host.id);
+    return max ? out.slice(0, max) : out;
+  };
   W.sideShop = (l) => { if (!l || !l.side) return null; const by = P(l.side.by); return { t: l.side.k, sub: (by ? by.fn + '’s, since ' : 'Since ') + ST.year(l.side.since), ev: l.side.ev, by: by ? by.id : -1 }; };
   // E23: a grudge in plain words. "Hasn’t forgiven her sister Kim Cline since Mom handed Kim the garage (2025)."
   // { id, ev, year, text (marked), plain, named (with the holder's name first), sober, sec }
@@ -1273,7 +1288,9 @@
     seat: (e, x, a) => a && a + ' gets a council seat',
     // S3-A (R57, R26): luck, and a family name turned around.
     windfall: (e, x, a) => a && x.amt && (x.k === 'ticket' ? a + ' wins ' + ST.cash(x.amt, e.d) + ' on a scratch ticket' : x.k === 'gravel' ? a + ' sells gravel rights for ' + ST.cash(x.amt, e.d) : a + ' inherits ' + ST.cash(x.amt, e.d)),
-    livedown: (e, x, a) => a && x.ln && a + ' turns the ' + x.ln + ' name around'
+    livedown: (e, x, a) => a && x.ln && a + ' turns the ' + x.ln + ' name around',
+    // S5-A (R30): a family that could not sit at one table.
+    twodinners: (e, x, a, b) => a && b && 'Two Thanksgiving tables for the family: ' + a + '’s and ' + b + '’s'
   };
   // E28: a short headline, the way a small paper would set it. Falls back to the first sentence of the story.
   W.headline = (e) => {
@@ -1713,6 +1730,13 @@
     if (item.kind === 'one' && item.e.k === 'sideshop') return { text: v('sideshop', ['A sign in the yard. Retired, but not done.', (item.e.x && /engine/i.test(item.e.x.k) ? 'Bring your mower by. ' : 'Got a wobbly chair? ') + (P(item.e.w[0]) ? P(item.e.w[0]).fn : 'Somebody') + ' will fix it.']), pose: 'cheer' };
     if (item.kind === 'one' && item.e.k === 'spotted') return { text: v('spotted', ['Good thing somebody was up.', 'Up at three, and in the right place.']), pose: 'talk' };
     if (item.kind === 'one' && item.e.k === 'drovealone') return { text: v('drovealone', ['A long drive alone.', 'The truck’s quiet now.']), pose: 'sad' };
+    // Holidays and the family table (S5-A, R30).
+    if (item.kind === 'one' && item.e.k === 'thanks') { const t = item.e.x && item.e.x.top && item.e.x.top[0], h = t && P(t[0]); return { text: h ? v('thanks', [cap(numw(t[1]).toLowerCase()) + ' people at ' + h.fn + '’s table.', 'The biggest table in town was ' + h.fn + '’s: ' + numw(t[1]).toLowerCase() + ' chairs.']) : v('thanks0', ['Turkey all over town.']), pose: 'cheer' }; }
+    if (item.kind === 'one' && item.e.k === 'tablefight') return { text: v('tablefight', ['Every family has one Thanksgiving like this.', 'Pass the pie, and duck.']), pose: 'squint' };
+    if (item.kind === 'one' && item.e.k === 'twodinners') return { text: v('twodinners', ['One family, two turkeys.', 'Some families can’t sit at one table any more.']), pose: 'sad' };
+    if (item.kind === 'one' && item.e.k === 'emptychair') return { text: v('emptychair', ['Somebody’s missing at the table this year.', 'The first holiday with an empty chair is the hardest.']), pose: 'sad' };
+    if (item.kind === 'one' && item.e.k === 'firsttable') return { text: v('firsttable', item.e.x && item.e.x.ok ? ['A new face at the family table.', 'Welcome to the family. Pass the gravy.'] : ['A new face at the table, and a few cool looks.', 'Meeting the whole family at once. Brave.']), pose: item.e.x && item.e.x.ok ? 'blush' : 'talk' };
+    if (item.kind === 'one' && item.e.k === 'firstholiday') return { text: v('firstholiday', ['The first holiday alone is a hard one.', 'Thanksgiving without them.']), pose: 'sad' };
     if (item.kind === 'small') return { text: v('small', SMALLSAY), pose: 'talk' };
     return { text: v(CSAY[item.pose] ? item.pose : 'talk', CSAY[item.pose] || CSAY.talk), pose: item.pose };
   };

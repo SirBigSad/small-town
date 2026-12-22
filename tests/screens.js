@@ -2112,6 +2112,60 @@ ST.GUIDE.forEach((c, i) => draw('guide ' + c[0], () => UI.guide(A), () => { V.ar
   if (ST.pack() !== before) bad('the S4-C checks changed the town');
   console.log('S4-C: Trained by and trained N, gifts (' + nGift.kid + ' child, ' + nGift.grown + ' wasted), a sign in the yard on the page and the Map, a newlywed’s mood, ' + evs.length + ' new lines checked.');
 }
+// S5-A (I21, R30): on Thanksgiving (tests/dated.js plays a copy there) Today lists the biggest tables and a row opens the
+// host's house on the Map at four; someone at a table reads "Thanksgiving at ...'s" on the People tab; the strip at four
+// puts them at the host's house; the new kinds' words, diary lines, Roger's lines and pages.
+{
+  const bad = (w) => { fails++; console.log('FAIL S5-A: ' + w); }, W = ST.W, before = ST.pack(), T0 = ST.T, C0 = ST.C;
+  const txt2 = (h) => h.replace(/<[^>]+>/g, ' ');
+  const DT = require('./dated.js'), want = DT.nextHoliday(T, 'thanks');
+  let nT = 0, nSeat = 0; const made = [];
+  try {
+    const TC = DT.atDate(T, want[0], want[1], want[2]);
+    // Run Thanksgiving itself: the copy stands at its first hour, the tables are set while the day is played.
+    ST.stepDay(); const day = TC.day - 1;
+    const dr = (name, fn, set) => { const H2 = DA.harness(ST, TC, { quiet: true }); W.use(H2.A); W.cache.clear(); try { return H2.draw(name, () => fn(H2.A), () => set && set(H2.V)); } finally { W.use(A); W.cache.clear(); } };
+    const tabs = W.tables(want[0]); nT = tabs.length;
+    if (tabs.length < 5) bad('only ' + tabs.length + ' family tables on Thanksgiving ' + want[0]);
+    // Today on the day itself: put the copy back a day for the card (ST.hol reads the clock's day).
+    const cardDay = { day: day, hour: 14, min: 0 };
+    const card = UI.tableCard({ now: () => cardDay }, cardDay);
+    if (!/Thanksgiving/.test(card) || !/ at .*’s table/.test(txt2(card))) bad('no Thanksgiving card on Today: “' + txt2(card).slice(0, 200) + '”');
+    if (!/data-act="daymap" data-arg="\d+:16"/.test(card)) bad('a Thanksgiving row does not open the Map at four');
+    if (/undefined|NaN|\[object/.test(card)) bad('the Thanksgiving card reads undefined');
+    if (UI.tableCard({}, { day: day + 3, hour: 14 })) bad('a Thanksgiving card on an ordinary day');
+    // Someone at a table (not the host): the People tab, and the strip at four.
+    const t = tabs[0], g = t.guests.find((q) => q !== t.host && !q.job), hp = ST.HH(t.host).pl;
+    if (g) {
+      const pg = txt2(dr('s5a ties', (A2) => UI.person(A2), (V2) => { V2.arg = g.id; V2.tab = 'ties'; }));
+      if (pg.indexOf('Thanksgiving at ' + t.host.fn + '’s') < 0) bad(ST.full(g) + '’s People tab does not say Thanksgiving at ' + t.host.fn + '’s');
+      const hpg = txt2(dr('s5a host', (A2) => UI.person(A2), (V2) => { V2.arg = t.host.id; V2.tab = 'ties'; }));
+      if (hpg.indexOf('Hosts Thanksgiving') < 0) bad(ST.full(t.host) + '’s People tab does not say Hosts Thanksgiving');
+    }
+    tabs.forEach((x) => x.guests.forEach((q) => { if (q.aw || (q.job && ST.whereIs(q, day, 16).pl === q.job.pl) || (q.ill && !q.d) || (ST.age(q, day) >= 16 && ST.homeBound(q, day, TC))) return; nSeat++; const z = ST.Z.where(TC, q, day, 16); if (!z || z.pl !== ST.HH(x.host).pl) bad(ST.full(q) + ' at ' + ST.full(x.host) + '’s table is ' + (z && z.act) + ' at four'); }));
+    const st = ST.Z.day(TC, t.host, day); if (!st || !JSON.stringify(st).match(/Thanksgiving dinner/)) bad('the host’s day strip on Thanksgiving has no dinner');
+    // The new kinds.
+    const ppl = TC.live.map(P), a = t.host, b = t.guests.find((q) => q !== a) || ppl.find((q) => q !== a), c = ppl.find((q) => q !== a && q !== b && ST.age(q, day) > 30);
+    const evs = [
+      { k: 'thanks', w: [], m: 1, x: { tables: 3, n: 31, top: [[a.id, 14], [c.id, 9]] } }, { k: 'thanks', w: [], m: 1, x: { tables: 0, n: 0, top: [] } },
+      { k: 'tablefight', w: [b.id, c.id, a.id], m: 2, p: hp }, { k: 'tablefight', w: [a.id, c.id, a.id], m: 2, p: hp },
+      { k: 'twodinners', w: [a.id, c.id], m: 3, p: hp, x: { a: 9, b: 4 } }, { k: 'emptychair', w: [a.id, c.id], m: 1, p: hp },
+      { k: 'firsttable', w: [b.id, a.id], m: 1, p: hp, x: { ok: 1 } }, { k: 'firsttable', w: [b.id, a.id], m: 1, p: hp, x: { ok: 0 } },
+      { k: 'firstholiday', w: [b.id, c.id], m: 1, p: hp, x: { host: 0 } }];
+    evs.forEach((x) => { const e = Object.assign({ i: TC.eid + 69000 + made.length, d: day, h: 15, c: [] }, x); TC.ei[e.i] = e; TC.E.push(e); made.push(e); });
+    made.forEach((e) => {
+      const tx = ST.text(e); if (!tx || tx === e.k || BAD.test(tx) || /undefined|NaN|\[object/.test(tx)) bad(e.k + ' reads “' + tx + '”');
+      if (!ST.CATMAP[e.k]) bad(e.k + ' has no group');
+      if (e.w.length) { const fp = ST.diary(P(e.w[0]), e.d, { day: e.d, hour: 23 }).map((x) => x.t).join(' '); if (BAD.test(fp) || /undefined|NaN/.test(fp)) bad(e.k + '’s diary reads “' + fp + '”'); }
+      const say = W.catchSay({ kind: 'one', e: e, evs: [e], pose: 'talk' }, 0).text; if (!say || /undefined|NaN/.test(say)) bad('Roger over ' + e.k + ' reads “' + say + '”');
+      const pg = txt2(dr('s5a event', (A2) => UI.event(A2), (V2) => { V2.arg = e.i; })); if (/undefined|NaN|\[object/.test(pg)) bad(e.k + '’s page reads “undefined”');
+    });
+    if (!/own table/.test(ST.text(made[3]))) bad('a fight at the host’s own table reads “' + ST.text(made[3]) + '”');
+    if (W.headline && !W.headline(made[4])) bad('two dinners have no headline');
+  } finally { ST.T = T0; ST.C = C0; W.cache.clear(); }
+  if (ST.pack() !== before) bad('the S5-A checks changed the town');
+  console.log('S5-A: Thanksgiving, ' + ST.dateStr(ST.dnum(want[0], want[1], want[2])) + ': ' + nT + ' tables on Today, ' + nSeat + ' at the host’s house at four by the strip, Thanksgiving at on the People tab, ' + made.length + ' new lines checked.');
+}
 fails += H.fails; drawn += H.drawn;
 console.log(drawn + ' screens drawn.');
 if (fails) { console.log(fails + ' problems'); process.exit(1); }

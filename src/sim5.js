@@ -177,9 +177,20 @@
   // One day's date and place lookups, kept while the day and the places stay the same.
   const dayLook = (T, day) => {
     const K = ST.K(T); let w = K.wd;
-    if (!w || w.day !== day || w.lv !== K.lv || w.wxd !== T.wxd) w = K.wd = { day: day, lv: K.lv, wxd: T.wxd, ymd: ST.ymd(day), lot: lotBlank(), w: null };
+    if (!w || w.day !== day || w.lv !== K.lv || w.wxd !== T.wxd) {
+      const c = ST.ymd(day), hol = ST.hol ? ST.hol(day, c) : null;
+      w = K.wd = { day: day, lv: K.lv, wxd: T.wxd, ymd: c, lot: lotBlank(), w: null, hol: hol, hp: ST.hol ? ST.hol(day - 1) : null, so: ST.schoolOff ? ST.schoolOff(day, c) : '', hs: null, tb: null };
+      // A holiday (S5-A, sim8.js): the places closed to everyone read as not there, and the family tables.
+      if (hol) { const hs = w.hs = ST.holShutKinds(hol); if (hs) for (const k in hs) w.lot[k] = -1; if (hol === 'thanks' || hol === 'xmas') w.tb = tableSeats(T, c.y); }
+    }
     if (!w.w) w.w = ST.wxDay ? ST.wxDay(T, day) : NOWX; // the day's weather (S4-A, sim8.js)
     return w;
+  };
+  // Who sits at which family table this year (S5-A, R30, T.tg): the host's home for each guest, -1 for the rest.
+  const tableSeats = (T, y) => {
+    const tg = T.tg; if (!tg) return null; let a = null;
+    for (const k in tg) { const t = tg[k], host = T.P[t.h]; if (t.y !== y || !t.g || !host || host.hh < 0 || !T.H[host.hh]) continue; const pl = T.H[host.hh].pl; if (pl < 0) continue; if (!a) a = new Int32Array(T.P.length).fill(-1); for (let i = 0; i < t.g.length; i++) if (t.g[i] < a.length) a[t.g[i]] = pl; }
+    return a;
   };
   const NOWX = { wx: null, bad: false, gbad: false, snow: false, sd: false, shut: false, out: null, sat: false, plow: null };
   // The places whereIs looks up, all in one fixed shape (-9 until looked up): faster to read than a growing map.
@@ -188,7 +199,7 @@
   ST.KCHK.push((T) => {
     const K = ST.K(T), w = K.wd; if (!w || w.lv !== K.lv) return null;
     if (JSON.stringify(w.ymd) !== JSON.stringify(ST.ymd(w.day))) return 'the date kept for day ' + w.day + ' is wrong';
-    for (const k in w.lot) if (w.lot[k] !== NOLOT && w.lot[k] !== findLot(T, k)) return 'the kept place for ' + k + ' is ' + w.lot[k] + ', a rebuild says ' + findLot(T, k);
+    for (const k in w.lot) if (w.lot[k] !== NOLOT && w.lot[k] !== (w.hs && w.hs[k] ? -1 : findLot(T, k))) return 'the kept place for ' + k + ' is ' + w.lot[k] + ', a rebuild says ' + findLot(T, k);
     return null;
   });
   // Kept as plain functions (no closures made on each call): the Map asks for everyone, and the town's clock (ST.atHour)
@@ -217,13 +228,13 @@
     const r2 = hash(p.id, day, 77), wx = look.w;
     // The night shift at the mill (S4-B, R6): at work through the small hours, Sunday night to Thursday night, unless
     // ill, just widowed or with a new baby (the snow shuts only the day shift).
-    if ((hour < 6 || hour >= 22) && nightHand(T, p) && ST.nightOn(c.dow, hour) && !(p.ill && !p.d && illFrom(T, p) <= day) && !(ST.homeBound && ST.homeBound(p, day, T))) return ret(p.job.pl, 'working the night shift');
+    if ((hour < 6 || hour >= 22) && nightHand(T, p) && ST.nightOn(c.dow, hour) && !(look.hol && hour >= 22 && ST.holOff('mill', look.hol)) && !(look.hp && hour < 6 && ST.holOff('mill', look.hp)) && !(p.ill && !p.d && illFrom(T, p) <= day) && !(ST.homeBound && ST.homeBound(p, day, T))) return ret(p.job.pl, 'working the night shift');
     // The power out on their street (S4-A): the night at kin's, or at the church.
     if (wx.out && (hour >= 20 || hour < 7) && home >= 0 && ST.outOn(T.L[home].st, hour < 7 ? day - 1 : day, T)) { const k = ST.kinRefuge(T, p, wx.out); if (k >= 0) return ret(k, hour >= 22 || hour < 6 ? 'asleep at family’s, the power out at home' : 'at family’s, the power out at home'); const cl = lotOf(T, look, 'church'); if (cl >= 0) return ret(cl, hour >= 22 || hour < 6 ? 'sleeping at the church' : 'at the church, the power out at home'); }
     if (hour < 5 || hour >= 23) { if (p.drink >= 2 && hour >= 23 && r2 < 0.4 && lotOf(T, look, 'bar') >= 0) return retAt(lotOf(T, look, 'bar'), 'closing down the bar', home); return ret(home, 'asleep'); }
     // Seriously ill (p.ill): home sick all day, from the day it began (S1.5, D1). Rare: a few at a time.
     if (p.ill && !p.d && illFrom(T, p) <= day) return ret(home, 'home sick');
-    if (a < 5) return ret(home, 'at home');
+    if (a < 5 && !(look.tb && hour >= 12 && hour < 19 && look.tb[p.id] >= 0)) return ret(home, 'at home'); // (the little ones go to the family table too)
     // Nobody goes to work dying, newly widowed, with a new baby or deep in a low stretch (S4-A, I23): home all day.
     if (a >= 16) { const hb = ST.homeBound ? ST.homeBound(p, day, T) : null; if (hb) return ret(home, hb); }
     // Deep snow or ice (S4-A, D97): the road crew is out on the plow from four; everyone else stays in until their street
@@ -234,22 +245,26 @@
       if (hour < op) return ret(home, 'snowed in, waiting on the plow');
     }
     if (wx.shut) { if (p.job && SHUTOK[T.L[p.job.pl].k] && hour >= 8 && hour < 17) return ret(p.job.pl, 'working'); return ret(home, hour >= 22 ? 'asleep' : 'snowed in'); }
+    // Thanksgiving and Christmas dinner (S5-A, R30): at the family table, at the host's, from noon to seven.
+    if (look.tb && hour >= 12 && hour < 19 && look.tb[p.id] >= 0) { const tp = look.tb[p.id], hn = look.hol === 'xmas' ? 'Christmas' : 'Thanksgiving'; return ret(tp, tp === home ? 'having ' + hn + ' dinner at home' : 'at ' + hn + ' dinner'); }
     // The day someone they still grieve died (S2-B, R11): up at the grave in the late afternoon.
     if (hour >= 16 && hour < 18 && p.gl && a >= 10 && ST.annivOn(p, day, T)) { const cm = lotOf(T, look, 'cemetery'); if (cm >= 0) return ret(cm, 'at the grave'); }
     // Laid off from the mill this month (S4-C, R17): he still drives to the gate at seven on Monday.
     if (hour === 7 && c.dow === 1 && p.aft && ST.atGate && ST.atGate(p, day, T)) return ret(T.millId, 'at the mill gate');
-    if (p.g) { const mt = meetAt(p, c, hour); if (mt && !(wx.bad && OUTK[T.L[mt.pl].k])) return retO(mt); }
+    if (p.g) { const mt = meetAt(p, c, hour); if (mt && !(wx.bad && OUTK[T.L[mt.pl].k]) && !(look.hs && look.hs[T.L[mt.pl].k])) return retO(mt); }
     // A usual (S1-B): the Sunday grave, the dog walk, the stool at the counter, Friday night at the pizza place.
-    if (p.rt && a >= 10) { const u = usualAt(p, c, day, hour, wk); if (u && !(wx.bad && OUTK[T.L[u.pl].k])) return retO(u); }
+    if (p.rt && a >= 10) { const u = usualAt(p, c, day, hour, wk); if (u && !(wx.bad && OUTK[T.L[u.pl].k]) && !(look.hs && look.hs[T.L[u.pl].k])) return retO(u); }
     // Free time for someone with no usual and no circle goes to the month's spot (S1-B), not a new place every day.
     const free = !p.rt && !(p.g && p.g.length) && a >= 16, r = hash(p.id, day, hour >> 1);
-    if (c.dow === 0 && hour >= 10 && hour < 12 && p.t[TR.faith] > 52) return retAt(lotOf(T, look, 'church'), 'at church', home);
+    if (c.dow === 0 && hour >= 10 && hour < 12 && p.t[TR.faith] > (look.hol === 'easter' ? 38 : 52)) return retAt(lotOf(T, look, 'church'), look.hol === 'easter' ? 'at church for Easter' : 'at church', home);
+    // Christmas Eve (S5-A): the service at seven.
+    if (look.hol === 'xmaseve' && hour >= 19 && hour < 21 && p.t[TR.faith] > 45 && !(p.job && ST.jobBusy(T, p, c.dow, hour))) return retAt(lotOf(T, look, 'church'), 'at the Christmas Eve service', home);
     const fall = c.m === 8 || c.m === 9;
     // The Friday game, unless the weather put it off to Saturday at one (S4-A).
     if (c.dow === 5 && fall && hour >= 19 && hour < 22 && !T.flags.schoolClosed && !wx.gbad && (p.st === 'student' ? a >= 12 : r2 < 0.35)) return retAt(lotOf(T, look, 'school'), 'at the game', home);
     if (wx.sat && hour >= 13 && hour < 16 && (p.st === 'student' ? a >= 12 : r2 < 0.35)) return retAt(lotOf(T, look, 'school'), 'at the game', home);
     if (p.st === 'student') {
-      const summer = (c.m >= 5 && c.m <= 7 && !(c.m === 5 && c.d < 4)) || (c.m === 11 && c.d > 21) || (c.m === 0 && c.d === 1); // (and the Christmas break, S4)
+      const summer = ST.schoolOff ? !!look.so : (c.m >= 5 && c.m <= 7 && !(c.m === 5 && c.d < 4)) || (c.m === 11 && c.d > 21) || (c.m === 0 && c.d === 1); // the summer, the breaks and the holidays (S5-A, ST.schoolOff in sim8.js)
       // A snow day: no school; sledding on the hill in the park, or at home.
       if (wx.sd && hour >= 8 && hour < 15) return a >= 6 && hour >= 10 && r < 0.5 && !(p.mem && ST.fearOf(p, 'water')) ? retAt(lotOf(T, look, 'park'), 'sledding', home) : ret(home, 'home for the snow day');
       if (!wk && !summer && hour >= 8 && hour < 15) return T.flags.schoolClosed ? ret(-2, 'at school in Milford') : retAt(lotOf(T, look, 'school'), 'in class', home);
@@ -259,14 +274,18 @@
     if (p.job) {
       const l = T.L[p.job.pl], o = ST.jobHrs(p, l); let s = o[0], e = o[1];
       if (wx.sd && l.k === 'school' && hour >= 7 && hour < 16) return ret(home, 'home, no school today');
+      // A holiday (S5-A): the mill, the offices and the shops closed; the school out for the summer, a break or a holiday.
+      const hoff = (look.hol && !ST.holWork(l.k, look.hol, hour)) || (l.k === 'school' && !!look.so);
+      if (look.hol === 'xmaseve' && !ST.HOLOFFK[l.k] && e > 17) e = 17; // the shops close early on Christmas Eve
       // After the night shift (S4-B): breakfast at the diner at half past six now and then, home by seven, asleep till three.
-      if (e > 24) { if (c.dow >= 1 && c.dow <= 5 && hour >= 6 && hour < 16) { if (hour === 6 && r2 < 0.45 && lotOf(T, look, 'diner') >= 0) return ret(lotOf(T, look, 'diner'), 'breakfast after the night shift'); return ret(home, hour < 8 ? 'home from the night shift' : hour < 15 ? 'asleep after the night shift' : 'up after sleeping the day'); } }
+      if (hoff) { /* the day off: free time below */ }
+      else if (e > 24) { if (c.dow >= 1 && c.dow <= 5 && hour >= 6 && hour < 16) { if (hour === 6 && r2 < 0.45 && lotOf(T, look, 'diner') >= 0) return ret(lotOf(T, look, 'diner'), 'breakfast after the night shift'); return ret(home, hour < 8 ? 'home from the night shift' : hour < 15 ? 'asleep after the night shift' : 'up after sleeping the day'); } }
       else if (l.k === 'bar') { if (hour >= s || hour < 1) return ret(l.i, p.job.role === 'owner' ? 'behind the bar' : 'working'); }
       else {
         const works = !wk || WKOPEN[l.k] === 1 && (c.dow === 6 || l.k === 'diner' || l.k === 'farm') || (l.k === 'church' && c.dow === 0) || (l.k === 'police' && r2 < 0.5);
         if (works && hour >= s && hour < e) { if (hour === 12 && r < 0.25 && lotOf(T, look, 'diner') >= 0 && l.k !== 'diner') return retAt(lotOf(T, look, 'diner'), 'at lunch', home); return ret(l.i, p.job.role === 'owner' ? 'running the place' : 'working'); }
       }
-    } else if (p.st === 'commute' && !wk && hour >= 6 && hour < 18) return ret(-2, 'at work in ' + p.com.town);
+    } else if (p.st === 'commute' && !wk && !(look.hol && ST.holOff('hall', look.hol)) && hour >= 6 && hour < 18) return ret(-2, 'at work in ' + p.com.town);
     else if (!p.job) {
       if (hour >= 6 && hour < 9 && (p.t[TR.soc] > 48 || p.st === 'retired') && r2 < 0.6) return retAt(lotOf(T, look, 'cafe') >= 0 && r2 < 0.2 ? lotOf(T, look, 'cafe') : lotOf(T, look, 'diner'), 'having coffee', home);
       if (p.st === 'jobless' && p.drink >= 1 && hour >= 15 && hour < 18 && r2 < 0.7) return retAt(lotOf(T, look, 'bar'), 'drinking early', home);
@@ -281,7 +300,7 @@
       if (hour < 21 && r < 0.1 && p.t[TR.soc] > 50 && free) { const s0 = spotFor(T, look, p, day, c, hour); if (s0) return retO(s0); }
       if (hour < 21 && r < 0.1 && p.t[TR.soc] > 50) return retAt(lotOf(T, look, 'alley') >= 0 ? lotOf(T, look, 'alley') : lotOf(T, look, 'diner'), lotOf(T, look, 'alley') >= 0 ? 'bowling' : 'having supper out', home);
       if (hour < 20 && r < 0.18) return retAt(lotOf(T, look, 'grocery'), 'shopping', home);
-    } else if (wk && hour >= 9 && hour < 17) {
+    } else if ((wk || (look.hol && look.hol !== 'xmaseve')) && hour >= 9 && hour < 17) {
       if (r < 0.36 && free && !(r >= 0.2 && r < 0.3 && p.kids.length)) { const s0 = spotFor(T, look, p, day, c, hour); if (s0) return retO(s0); }
       if (r < 0.12) return retAt(lotOf(T, look, 'grocery'), 'shopping', home); if (r < 0.2) return retAt(lotOf(T, look, 'hardware'), 'at the hardware store', home); if (r < 0.3 && youngKid(p, day) && !wx.bad) return retAt(lotOf(T, look, 'park'), 'at the park with the kids', home); if (r < 0.36) return retAt(lotOf(T, look, 'diner'), 'having breakfast out', home);
     }

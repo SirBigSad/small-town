@@ -153,6 +153,15 @@
     return '<div class="card hot slowcard"><p class="ctext">' + esc('Your phone can’t keep up at ' + t.from + '. ' + t.to + ' will run smoothly.') + '</p>'
       + '<div class="acts">' + btn('slowgo', t.speed, 'btn small primary', esc('Switch to ' + t.to.toLowerCase())) + btn('slowok', null, 'btn small', 'Keep this speed') + '</div></div>';
   };
+  // Thanksgiving and Christmas dinner (S5-A, R30): the biggest family tables; a tap shows the host's house on the Map
+  // at four in the afternoon (or now, before then), with everyone at the table there.
+  UI.tableCard = (A, now) => {
+    const h = ST.hol ? ST.hol(now.day) : null; if (h !== 'thanks' && h !== 'xmas') return '';
+    const all = W.tables(ST.ymd(now.day).y), top = all.slice(0, 4); if (!top.length) return '';
+    const rows = top.map((t) => { const g = t.guests.filter((q) => q !== t.host), nm = g.slice(0, 3).map((q) => q.fn);
+      return LOOK.row({ act: 'daymap', arg: t.host.id + ':16', face: face(t.host, 40), title: esc(numw(t.n) + ' at ' + ST.full(t.host) + '’s table'), sub: esc(nm.length ? 'With ' + ST.list(nm.concat(g.length > 3 ? [numw(g.length - 3).toLowerCase() + ' more'] : [])) : 'Just the family'), end: '<span class="t-small faint">4 pm</span>' }); });
+    return label(h === 'xmas' ? 'Christmas dinner' : 'Thanksgiving', all.length) + '<div class="list boxed tablecard">' + rows.join('') + '</div>';
+  };
   UI.town = (A) => {
     W.use(A);
     const T = ST.T, now = A.now(), V = A.V, c = ST.ymd(now.day), mood = ST.townMood(now), wx = ST.wxNow(now), yr = T.yr || {};
@@ -181,6 +190,8 @@
       + btn('go', 'weather', 'stat', '<span class="lbl">Weather</span><span class="big num">' + wx.t + '°</span><span class="sub">' + esc(cap(wx.text)) + '</span>' + (tmw ? '<span class="sub">' + esc(tmw.t) + '</span>' : '')) + '</div>';
     // What the weather is doing to the town today (S4-A): no school, the power out, the plow, a heat wave.
     if (wxn.length) h += '<div class="list boxed">' + wxn.map((x) => LOOK.row({ act: 'go', arg: 'weather', icon: x.k === 'heat' ? 'sun' : x.k === 'power' ? 'storm' : 'snow', title: esc(x.t) })).join('') + '</div>';
+    // The family tables on Thanksgiving and Christmas (S5-A).
+    h += UI.tableCard(A, now);
     // your people (E17)
     const fol = (T.follow || []).map(P).filter((p) => p), snap = ST.snapshot(now);
     h += label('Your people', fol.length || null, fol.length ? btn('wheel', 'people', 'link', 'See all') : '');

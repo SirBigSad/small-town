@@ -308,6 +308,17 @@
     sideshop: (e, F) => F.p(e.w[0]) + ' hung a sign in the yard: ' + e.x.k + '.'
   });
   Object.assign(CAT, { lastshift: 'work', passedover: 'work', sideshop: 'work' });
+  // Stage S5-A (I21, R30): holidays and the family table.
+  const nwT = (n) => (n > 0 && n < 21 ? ['', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve', 'thirteen', 'fourteen', 'fifteen', 'sixteen', 'seventeen', 'eighteen', 'nineteen', 'twenty'][n] : String(n));
+  Object.assign(TXT, {
+    thanks: (e, F) => { const x = e.x || {}, t = x.top && x.top[0]; if (!x.tables) return 'Thanksgiving: every family at its own table this year.'; return 'Thanksgiving: ' + (x.tables === 1 ? 'one family table' : nwT(x.tables || 0) + ' family tables') + ' around town.' + (t ? ' The biggest was at ' + F.p(t[0]) + '’s, with ' + nwT(t[1]) + '.' : ''); },
+    tablefight: (e, F) => F.p(e.w[0]) + ' and ' + F.p(e.w[1]) + ' got into it over the pie at ' + (e.w[2] === e.w[0] || e.w[2] === e.w[1] ? ST.pro(P(e.w[2]), 'his') + ' own table.' : F.p(e.w[2]) + '’s table.'),
+    twodinners: (e, F) => 'Two Thanksgivings this year: one at ' + F.p(e.w[0]) + '’s, one at ' + F.p(e.w[1]) + '’s.',
+    emptychair: (e, F) => 'There was an empty chair at ' + F.p(e.w[0]) + '’s table this Thanksgiving: ' + F.f(e.w[1]) + '’s.',
+    firsttable: (e, F) => F.p(e.w[0]) + '’s first Thanksgiving at ' + F.p(e.w[1]) + '’s table.' + (e.x && e.x.ok ? ' ' + F.f(e.w[1]) + ' made room.' : ' It was a long afternoon.'),
+    firstholiday: (e, F) => F.p(e.w[0]) + '’s first Thanksgiving without ' + F.f(e.w[1]) + '.'
+  });
+  Object.assign(CAT, { thanks: 'town', tablefight: 'trouble', twodinners: 'family', emptychair: 'loss', firsttable: 'family', firstholiday: 'loss' });
   Object.assign(CAT, { vfdretire: 'town', torch: 'town', pancake: 'town', rivalopen: 'work', pricewar: 'money', warover: 'work', farmback: 'work', farmsold: 'money', titlerun: 'school', gteam: 'school', ggame: 'school', gseason: 'school', gtitle: 'school' });
   Object.assign(CAT, { shortweeks: 'work', fullweeks: 'work', millrumor: 'gossip', millfight: 'town', millnotice: 'work', millreprieve: 'work', leanyear: 'money', shoplocal: 'town', shophit: 'work', petition: 'town', staked: 'town', newhouse: 'town', tight: 'money', secondjob: 'money', bill: 'money' });
 
@@ -554,6 +565,11 @@
     lastshift: (e, p) => { const T = ST.T, mill = T.L[e.p] && T.L[e.p].k === 'mill', q = P(e.w[0]); return mine(e, p) ? (mill ? 'They stopped the line for me. I didn’t know what to do with my hands.' : 'Last day. There was cake. I didn’t know what to do with my hands.') : e.w[1] === p.id ? 'Gave the speech for ' + nm1(e.w[0]) + ' today. Got through it, mostly.' : (mill ? 'They stopped the line for ' + nm1(e.w[0]) + '’s last shift. ' : nm1(e.w[0]) + '’s last day at work. ') + 'Hard to picture the place without ' + (q ? ST.pro(q, 'him') : 'them') + '.'; },
     passedover: (e, p) => (mine(e, p) ? (e.w.length > 1 ? 'They gave it to ' + nm1(e.w[1]) + '.' : 'They gave it to somebody else.') + ' I was there first.' : e.w[1] === p.id ? 'Got the job. ' + nm1(e.w[0]) + ' won’t look at me.' : ''),
     sideshop: (e, p) => (mine(e, p) ? 'Put the sign up by the mailbox. Had two people stop by before supper.' : ''),
+    tablefight: (e, p) => (e.w[2] === p.id ? 'Two of them at my table, and they couldn’t hold it till the pie.' : e.w[0] === p.id || e.w[1] === p.id ? 'I said I wouldn’t start anything. I didn’t start it.' : ''),
+    twodinners: (e, p) => (e.w.indexOf(p.id) >= 0 ? 'Set the table for half the family. The other half ate across town.' : ''),
+    emptychair: (e, p) => (e.w[0] === p.id ? 'Set one place too many out of habit. Left it.' : ''),
+    firsttable: (e, p) => (e.w[0] === p.id ? (e.x && e.x.ok ? 'First Thanksgiving with the whole family. They made room for me.' : 'First Thanksgiving with the whole family. I kept quiet and passed the rolls.') : e.w[1] === p.id ? 'A new face at the table this year.' : ''),
+    firstholiday: (e, p) => (e.w[0] === p.id ? 'First Thanksgiving without ' + nm1(e.w[1]) + '. I made the stuffing the way ' + ST.pro(P(e.w[1]), 'he') + ' liked it.' : ''),
     spotted: (e, p) => (mine(e, p) ? 'Saw a glow out the window at three in the morning. Called it in and ran over with a hose.' : 'They say ' + nm1(e.w[0]) + ' saw the fire first. We owe ' + (P(e.w[0]) ? ST.pro(P(e.w[0]), 'him') : 'them') + ' everything.')
   });
   // A small moment told by someone in it: "{0} brought {1} a pie" becomes "Shelby brought me a pie" in the diary of {1}.
@@ -610,8 +626,10 @@
     if (af && DAFT[af] && ST.hash(p.id, day, 47) < 0.5) out.push({ t: vary(af === 'laid' && p.last && p.last.pl === T.millId ? ['Drove past the mill gate this morning. Didn’t stop.', 'Up at six for no reason. The truck didn’t need warming up.'] : DAFT[af], 48) });
     // the ordinary middle of the day
     const a = ST.age(p, day), dow = c.dow, hbs = Object.keys(p.hb || {});
-    const term = c.m !== 5 && c.m !== 6 && c.m !== 7;
-    if (p.job && dow >= 1 && dow <= 5 && hour >= 16 && ST.hash(p.id, day, 31) < 0.3) out.push({ t: vary(['Long day at work.', 'Work was work.', 'Slow day at ' + ST.plName(T.L[p.job.pl]) + '. Watched the clock.', 'Busy at ' + ST.plName(T.L[p.job.pl]) + '. Didn’t sit down once.', n[3] < 35 ? 'I don’t know how much longer I can do this job.' : 'Good day at work. I’m good at this.', 'Somebody said thank you at work today. It stayed with me.', 'Ate lunch standing up again.'], 32) });
+    const term = c.m !== 5 && c.m !== 6 && c.m !== 7 && !(ST.schoolOff && ST.schoolOff(day, c));
+    // A day off for the holiday (S5-A): nobody writes "Long day at work" on a day the place was shut.
+    const jk = p.job && T.L[p.job.pl] ? T.L[p.job.pl].k : '', hd = ST.hol ? ST.hol(day, c) : null, worked = !!jk && !(hd && !ST.holWork(jk, hd, 11)) && !(jk === 'school' && ST.schoolOff && ST.schoolOff(day, c));
+    if (p.job && worked && dow >= 1 && dow <= 5 && hour >= 16 && ST.hash(p.id, day, 31) < 0.3) out.push({ t: vary(['Long day at work.', 'Work was work.', 'Slow day at ' + ST.plName(T.L[p.job.pl]) + '. Watched the clock.', 'Busy at ' + ST.plName(T.L[p.job.pl]) + '. Didn’t sit down once.', n[3] < 35 ? 'I don’t know how much longer I can do this job.' : 'Good day at work. I’m good at this.', 'Somebody said thank you at work today. It stayed with me.', 'Ate lunch standing up again.'], 32) });
     else if (p.st === 'student' && a >= 10 && dow >= 1 && dow <= 5 && term && hour >= 15 && ST.hash(p.id, day, 31) < 0.3) out.push({ t: vary(['School was boring.', 'Test today. I think I did okay.', 'Got called on and didn’t know the answer.', X.subject(p) + ' was the only good part of today.', p.ch && p.ch.bully >= 0 && P(p.ch.bully) ? P(p.ch.bully).fn + ' wouldn’t leave me alone again.' : 'Ate lunch with the usual table.', 'So much homework.', 'The bus was late again.'], 32) });
     if (hbs.length && hour >= 21 && ST.hash(p.id, day, 33) < 0.22) { const k = vary(hbs, 34); out.push({ t: vary(['Lost the whole evening to ' + D.HOBBY[k].toLowerCase() + '. No regrets.', D.HOBBY[k] + ' tonight. ' + (p.hb[k] > 60 ? 'I’m getting good.' : 'Still not much good at it.'), 'Got an hour of ' + D.HOBBY[k].toLowerCase() + ' in before bed.', 'Wanted to get to the ' + D.HOBBY[k].toLowerCase() + ' all day. Finally did.', D.HOBBY[k] + ' after supper. Kept my mind off things.', 'Stayed up too late with the ' + D.HOBBY[k].toLowerCase() + '.', 'A little ' + D.HOBBY[k].toLowerCase() + ' before bed. Best hour of the day.'], 35) }); }
     const gs = (p.g || []).map((i) => T.G[i]).filter((g) => g && !g.gone && X.meets(g, c));

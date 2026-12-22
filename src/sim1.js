@@ -202,9 +202,10 @@
   ST.firstName = (sex, bday, ln) => {
     const L = NAMEL[sex === 'm' ? 'm' : 'f'], e = ST.era(bday), T = ST.T, r = rnd(), top = L.own.length - 1;
     const list = r < 0.14 && e > 0 ? L.own[e - 1] : r > 0.94 && e < top ? L.next[e + 1] : L.own[e];
-    for (let n = 0; n < 12; n++) { const fn = ST.wpick(list); if (!T.names[fn + ' ' + ln]) return fn; }
+    // (Never the surname twice: no Nolan Nolan.)
+    for (let n = 0; n < 12; n++) { const fn = ST.wpick(list); if (!T.names[fn + ' ' + ln] && fn !== ln) return fn; }
     // A common surname can use up most of the list: take the first name still free before giving up.
-    const k = ri(list.n.length); for (let n = 0; n < list.n.length; n++) { const fn = list.n[(k + n) % list.n.length]; if (!T.names[fn + ' ' + ln]) return fn; }
+    const k = ri(list.n.length); for (let n = 0; n < list.n.length; n++) { const fn = list.n[(k + n) % list.n.length]; if (!T.names[fn + ' ' + ln] && fn !== ln) return fn; }
     return ST.wpick(list);
   };
   ST.mkPerson = (o) => {

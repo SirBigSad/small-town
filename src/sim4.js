@@ -439,7 +439,7 @@
     if (ks.length > 1 || cut.length) {
       const we = ev('will', [p.id, main.id].concat(cut.map((k) => k.id)), { m: cut.length ? 3 : 2, c: [e], p: pl ? pl.i : undefined, x: { cut: cut.length, house: owned ? 1 : 0, moved: moved ? 1 : 0, sold: sold ? 1 : 0, thing: things.length ? things[0].n : '' }, f: -1 });
       cut.forEach((k) => { ST.bump1(k, main, -35, -30); k.why['grudge' + main.id] = we; ST.mem(k, we, -3); });
-      rest.forEach((k) => { if (k.t[TR.amb] > 58) { ST.bump1(k, main, -12, -8); } });
+      rest.forEach((k) => { if (k.t[TR.amb] > 58) { ST.bump1(k, main, -12, -8); if (k.why['grudge' + main.id] == null) k.why['grudge' + main.id] = we; } }); // (the will is the reason on record: two Thanksgivings may cite it, S5-A)
       const sore = rest.filter((k) => things.length && k.t[TR.trad] > 50)[0];
       if (sore && ch(0.4)) { const he = ev('heirloom', [sore.id, main.id], { m: 2, c: [we], x: { thing: things[0].n }, f: -2 }); ST.bump(sore, main, -15, -10); sore.why['grudge' + main.id] = he; }
     }

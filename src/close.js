@@ -110,8 +110,10 @@
   // is open (bit d for weekday d, Sunday 0).
   Z.HRS = { bank: [9, 15], pharmacy: [9, 18], clinic: [8, 17], garage: [8, 17], hall: [8, 17] };
   Z.DAYS = { bank: 62, hall: 62, clinic: 62, pharmacy: 126, garage: 126 };
-  Z.openAt = (l, h, dow) => {
+  Z.openAt = (l, h, dow, day) => {
     if (!l || l.ruin || (l.biz && l.biz.closed)) return false;
+    // Shut for the holiday (S5-A): the bank and the shops on Christmas, the pharmacy on Thanksgiving.
+    if (day != null && ST.hol) { const hd = ST.hol(day); if (hd && ST.holShut(l.k, hd)) return false; }
     if (Z.DAYS[l.k] != null && !(Z.DAYS[l.k] & (1 << dow))) return false;
     const o = ST.OPEN[l.k] || Z.HRS[l.k] || [8, 17]; return h >= o[0] && h < o[1];
   };
@@ -155,7 +157,7 @@
   // The first hour p could do an errand at lot pl that day, skipping hours already taken.
   const firstGap = (T, p, day, pl, used) => {
     const l = T.L[pl], dow = ST.ymd(day).dow, home = homeOf(T, p);
-    for (let h = 7; h <= 21; h++) if (!used[h] && Z.openAt(l, h, dow) && gap(T, p, day, h, home)) return h;
+    for (let h = 7; h <= 21; h++) if (!used[h] && Z.openAt(l, h, dow, day) && gap(T, p, day, h, home)) return h;
     return -1;
   };
   // Z.errands(T, day): { day, by: { id: [[place, hour, kind, for whom or -1]] } }, every errand in town that day.
@@ -358,7 +360,7 @@
     for (let n = 0; n < out.list.length; n++) {
       const x = out.list[n], p = T.P[out.id != null ? out.id : x[4]], pl = x[0], h = x[1];
       if (!ERK[x[2]]) return 'an errand of an unknown kind ' + x[2];
-      if (!Z.openAt(T.L[pl], h, dow)) return 'an errand at ' + ST.plName(T.L[pl]) + ' at ' + h + ', when it is shut';
+      if (!Z.openAt(T.L[pl], h, dow, day)) return 'an errand at ' + ST.plName(T.L[pl]) + ' at ' + h + ', when it is shut';
       if (T.L[pl].k !== ERK[x[2]][0]) return 'an errand for the ' + ERK[x[2]][0] + ' at ' + ST.plName(T.L[pl]);
       if (!gap(T, p, day, h, homeOf(T, p))) return ST.full(p) + '’s errand at ' + h + ' is over something decided';
       const k = p.id + ':' + h; if (seen[k]) return ST.full(p) + ' has two errands at ' + h; seen[k] = 1;

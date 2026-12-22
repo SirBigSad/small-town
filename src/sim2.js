@@ -598,7 +598,9 @@
     // The owner's rule (wish 11, S1-A): two teens of 15 to 17, at most 2.2 years apart, or two grown-ups. A grown-up never
     // starts anything with someone under 18.
     if ((a < 18) !== (b < 18)) return false;
-    if (a < 18) { if (a < 15 || b < 15 || Math.abs(a - b) > 2.2) return false; }
+    // (Not in the last week before the older one turns 18 unless two years apart at most: they would drift apart before
+    // romance() saw them again, and the law b-adult-under18 caught the days between, S5-A.)
+    if (a < 18) { if (a < 15 || b < 15 || Math.abs(a - b) > 2.2 || (Math.max(a, b) > 17.97 && Math.abs(p.b - q.b) > 730)) return false; }
     else if (Math.abs(a - b) > 6 + a / 6) return false;
     const want = (x, y) => (x.or === 'b' ? true : x.or === 'o' ? x.sex !== y.sex : x.sex === y.sex);
     if (!want(p, q) || !want(q, p)) return false;
