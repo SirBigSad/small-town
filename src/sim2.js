@@ -53,7 +53,8 @@
     if (!r || r.dead) return;
     if ((r.dq && r.dq[p.id]) || (r.no && r.no[p.id])) return; // nobody passes on what they don't believe (S2-A)
     // A doubter told the same story again by someone else (S2-A): it may stick this time.
-    if (r.kn[q.id] != null) { if (r.dq && r.dq[q.id] && r.kn[q.id] === r.kn[p.id] && r.ab.indexOf(p.id) < 0) ST.learn(q, r, r.kn[p.id], p); return; }
+    // A husband or wife who would not believe an affair, told it again by someone else: they can't keep it from themselves.
+    if (r.kn[q.id] != null) { if (r.dq && r.dq[q.id] && r.kn[q.id] === r.kn[p.id] && r.ab.indexOf(p.id) < 0) ST.learn(q, r, r.kn[p.id], p); else if (r.k === 'affair' && r.no && r.no[q.id] && r.ab.indexOf(p.id) < 0 && ((ST.aff(p, q) > 35 && p.t[TR.honest] > 50) || ch(0.05))) ST.faceIt(q, r, r.kn[q.id], p.id); return; }
     if (r.ab.indexOf(p.id) >= 0) return; // people don't spread their own secrets
     let ver = r.kn[p.id];
     if (r.v[ver].dead) return;

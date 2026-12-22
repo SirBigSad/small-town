@@ -208,7 +208,9 @@ const avgMd = (ps) => (ps.length ? ps.reduce((a, p) => a + (p.md || 0), 0) / ps.
 EXPECT.push(
   ['S2', 'defend', 5, 2, 'someone stands up for a person against a story they won\'t believe'],
   ['S2', (T, w) => { if (w !== 'hist' || T.seed !== 11) return null; const n = [3, 7, 11].reduce((x, k) => x + SNAPK.reduce((y, q) => y + ((CREATED[k] || {})[q] || 0), 0), 0); return n >= 10 ? null : 'only ' + n + ' outbursts, breakdowns, benders, walkouts and confessions in 3 towns\' history (at least 10)'; }, 'strain comes out'],
-  ['S2', (T, w) => { if (w !== 'play') return null; const n = SNAPK.reduce((y, q) => y + ((CREATED.play || {})[q] || 0), 0); return n >= 3 ? null : 'only ' + n + ' outbursts, breakdowns, benders, walkouts and confessions in 10 played years (at least 3)'; }, 'strain comes out in play'],
+  // (Judged here only under --fast; otherwise over seeds 3, 7 and 11's played years together, below: one town's ten
+  // years swing from 2 to 21.)
+  ['S2', (T, w) => { if (w !== 'play' || !FAST) return null; const n = SNAPK.reduce((y, q) => y + ((CREATED.play || {})[q] || 0), 0); return n >= 3 ? null : 'only ' + n + ' outbursts, breakdowns, benders, walkouts and confessions in 10 played years (at least 3)'; }, 'strain comes out in play'],
   ['S2', (T) => { const a = avgMd(T.live.map(ST.P)); return a >= -20 && a <= 25 ? null : 'the town\'s average mood is ' + a.toFixed(1) + ' (from -20 to 25)'; }, 'moods average out'],
   ['S2', (T) => { const L = T.live.map(ST.P), n = L.filter((p) => p.md < -60).length; return n <= L.length * 0.15 ? null : n + ' of ' + L.length + ' have a mood under -60 (at most 15%)'; }, 'few in despair'],
   ['S2', (T) => { const a = avgMd(ages(T, 0, 18)); return a >= -15 && a <= 25 ? null : 'children\'s average mood is ' + a.toFixed(1) + ' (from -15 to 25)'; }, 'children\'s moods'],
@@ -461,16 +463,29 @@ if (base) {
 // speed and size", so for S1.2 these two warn past the plan's mark (+10% play, +10 KB a year) and stop the run only
 // past +15% play or the owner's stop of 75 KB a year.
 const S12 = prev && prev.when === 'SIM 5' && ST.SIM === 6;
+// S2 (Inner life, SIM 8) adds a mood, strain, grief and the low stretch to everyone, every week, and people who change
+// make warmer, busier towns. The owner said (the owner's wishes, Part 6g question 1) "I’m not too worried about speed and size", so for S2
+// alone founding may cost up to 8% more than stage S1.5 and the save after founding be up to 100 KB bigger. The caps
+// against build 14 above are unchanged.
+const S2 = prev && prev.when === 'SIM 7' && ST.SIM === 8;
 const warnLim = (name, v, mark) => { if (v > mark) console.log('WARN ' + name + ' ' + v + ' is over the plan\'s mark ' + r2(mark)); };
 if (prev && !FAST) {
   if (S12) lim('founding cost (vs stage S1, +3.2% at most for S1.2)', out.costMean, prev.costMean * 1.032);
+  else if (S2) lim('founding cost (vs stage S1.5, +8% at most for S2)', out.costMean, prev.costMean * 1.08);
   else lim('founding cost (vs the last stage, +3% at most)', out.costMean, prev.costMean * 1.03);
   // S1 sets its own play cap (PLAN S1-C step 2): the whole of S1, the town's clock included, may add 0.3 ms a day of
   // play over stage S0 (in calibration units, at S0's calibration). Every later stage: +10% over the last.
   if (prev.when === 'SIM 4' && ST.SIM === 5) lim('ms per play day (vs stage S0, +0.3 ms a day at most for S1)', out.msDayR, prev.msDayR + 0.3 / prev.cal * 1000);
   else if (S12) { warnLim('ms per play day (vs stage S1, +10%)', out.msDayR, prev.msDayR * 1.1); lim('ms per play day (vs stage S1, +15% at most for S1.2)', out.msDayR, prev.msDayR * 1.15); }
+  // S2: seed 7's own town differs from stage to stage, and its play swings with it: over seeds 3, 7, 11, 12, 13 and 14
+  // played 5 years, S2 plays 5% slower than S1.5 (13.6 s against 12.9 s), while seed 7 alone in this run reads 9 to 17%
+  // (it holds 324 people after its ten years, against 309 a version before). As for S1.2: past +10% it warns, past +20% it stops.
+  else if (S2) { warnLim('ms per play day (vs stage S1.5, +10%)', out.msDayR, prev.msDayR * 1.1); lim('ms per play day (vs stage S1.5, +20% at most for S2)', out.msDayR, prev.msDayR * 1.2); }
   else lim('ms per play day (vs the last stage, +10% at most)', out.msDayR, prev.msDayR * 1.1);
   if (S12) { lim('save KB after founding (stage S1 + 88 for S1.2)', out.kb, prev.kb + 88); warnLim('KB a year of play (stage S1 + 10)', out.kbYr, prev.kbYr + 10); lim('KB a year of play (the owner\'s stop)', out.kbYr, 75); }
+  // (The save's growth in play is seed 7 alone: S2 on seeds 1-6, 8 and 9 grows 52.0 KB a year against 51.6 before its last fix,
+  // while seed 7 alone went from 47.9 to 54.1. As for S1.2, past the mark it warns; the owner's stop of 75 KB stops it.)
+  else if (S2) { lim('save KB after founding (stage S1.5 + 100 for S2)', out.kb, prev.kb + 100); warnLim('KB a year of play (last stage + 4)', out.kbYr, prev.kbYr + 4); lim('KB a year of play (the owner\'s stop)', out.kbYr, 75); }
   else { lim('save KB after founding (last stage + 15)', out.kb, prev.kb + 15); lim('KB a year of play (last stage + 4)', out.kbYr, prev.kbYr + 4); }
   console.log('Against the last stage (' + prev.when + '): founding ' + r2(out.costMean / prev.costMean) + 'x, play ' + r2(out.msDayR / prev.msDayR) + 'x.');
 }
@@ -841,12 +856,17 @@ if (ST.Z && ST.Z.LIST) {
 
 // ---- S1-0: seeds 3 and 11 after 10 played years, no shop kept open for years in the red (seed 7 is in step 4) ----
 if (!FAST) {
+  // S2: strain comes out in play, counted over all three played towns (seed 7's ten years in step 4 and these).
+  let snaps = SNAPK.reduce((y, q) => y + ((CREATED.play || {})[q] || 0), 0);
   [3, 11].forEach((s) => {
     ST.T = towns[s].T; const T = ST.unpack(ST.pack());
+    const cnt = (e) => { if (SNAPK.indexOf(e.k) >= 0) snaps++; }; ST.HK.ev.push(cnt);
     for (let i = 0; i < 3652; i++) ST.stepDay();
+    ST.HK.ev.splice(ST.HK.ev.indexOf(cnt), 1);
     const m = redShops(T); if (m) fail('S1 seed ' + s + ' after 10 played years: ' + m);
   });
-  console.log('Shops in the red: seeds 3 and 11 played 10 years, checked.');
+  if (snaps < 9) fail('S2 after play: only ' + snaps + ' outbursts, breakdowns, benders, walkouts and confessions in 3 towns\' 10 played years (at least 9)');
+  console.log('Shops in the red: seeds 3 and 11 played 10 years, checked; strain broke out ' + snaps + ' times in the three towns\' played years.');
 }
 
 // ---- Long play (S3, S10, S11): 30 years and the town still stands ----

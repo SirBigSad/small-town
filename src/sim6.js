@@ -84,6 +84,17 @@
       if (!Object.keys(r.no).length) r.no = null;
     }
     if (r.v.length > 1) for (const k in r.kn) { const v = r.v[r.kn[k]]; if (!v || v.tw !== 2 || (r.no && r.no[k])) continue; const q = P(+k); if (q && !q.d) q.fool = Math.min(3, (q.fool || 0) + 1); }
+    // An affair the whole town knows about: a husband or wife who would not believe it cannot go on not knowing, and it
+    // is dealt with face to face (sim2.js confront).
+    if (r.k === 'affair') for (let i = 0; i < r.ab.length; i++) { const a = P(r.ab[i]), q = a && a.sp >= 0 ? P(a.sp) : null; if (q && !q.d && r.kn[q.id] != null) ST.faceIt(q, r, r.kn[q.id], -1); }
+  };
+  // A husband or wife who would not believe the affair has to face it now (told again by someone else, or it is out):
+  // the refusal ends and a confrontation is coming. Never rolls.
+  ST.faceIt = (q, r, ver, from) => {
+    if (q.cf || !r.no || !r.no[q.id] || r.ab.indexOf(q.id) >= 0) return;
+    const v = r.v[ver]; if (!v || v.w.indexOf(q.sp) < 0) return;
+    delete r.no[q.id]; if (!Object.keys(r.no).length) r.no = null;
+    q.cf = [r.i, from, ver];
   };
   // A false story shown false (slander): whoever believed that version was taken in. Never rolls.
   ST.fooled = (r, ver) => { for (const k in r.kn) { if (r.kn[k] !== ver || (r.no && r.no[k]) || (r.dq && r.dq[k])) continue; const q = P(+k); if (q && !q.d && r.ab.indexOf(q.id) < 0 && r.v[ver].w.indexOf(q.id) < 0) q.fool = Math.min(3, (q.fool || 0) + 1); } };
@@ -214,8 +225,10 @@
   X.recall = (kind, skip) => {
     const T = ST.T, day = T.day, K = ST.K(T);
     // Nobody can remember a kind the record no longer holds (a quick look, kept until the next event).
+    // (One event of the kind still on record is remembered beside the town; the record is searched again only once it
+    // is gone, or when nothing of the kind was found and events have been made since.)
     const rk = K.rk || (K.rk = {}), seen = rk[kind];
-    if (!seen || seen[0] !== T.eid || seen[1] !== T.E.length) { let n = 0; for (let i = 0; i < T.E.length; i++) if (T.E[i].k === kind) { n = 1; break; } rk[kind] = [T.eid, T.E.length, n]; }
+    if (!seen || (seen[2] ? !(T.ei[seen[2]] && T.ei[seen[2]].k === kind) : seen[0] !== T.eid || seen[1] !== T.E.length)) { let n = 0; for (let i = 0; i < T.E.length; i++) if (T.E[i].k === kind) { n = T.E[i].i; break; } rk[kind] = [T.eid, T.E.length, n]; }
     if (!rk[kind][2]) return;
     for (let n = 0; n < T.live.length; n++) {
       const p = T.P[T.live[n]], m = p.mem; if (!m) continue;
@@ -243,7 +256,7 @@
   ST.fears = (p) => {
     const T = ST.T, m = p.mem; if (!m || !m.length) return NOF;
     const K = ST.K(T), c = K.fear || (K.fear = {}), last = m[m.length - 1][0], o = c[p.id];
-    if (o && T.day < o[0] && o[1] === m.length && o[2] === last && o[3].every((y) => T.ei[y[1]])) return o[3];
+    if (o && T.day < o[0] && o[1] === m.length && o[2] === last) { const f = o[3]; let ok = true; for (let i = 0; i < f.length; i++) if (!T.ei[f[i][1]]) { ok = false; break; } if (ok) return f; }
     let out = NOF, until = Infinity;
     for (let i = m.length - 1; i >= 0; i--) {
       const x = m[i]; if (x[1] > -3) continue; const e = T.ei[x[0]]; if (!e) continue; const f = FEARK[e.k] || (e.k === 'death' && e.x ? DEATHF(e.x.c) : null);
@@ -268,7 +281,8 @@
     c.push([ti, n - v, e != null && e > 0 && ST.T.ei[e] ? e : -1]); if (c.length > 6) c.shift();
     if (e > 0) X.hold(e);
   };
-  // A first grandchild softens a grandparent.
+  // A first grandchild softens a grandparent: calmer (temper -4) and a little kinder (+2; at +5 it warmed the old
+  // marriages enough to take a tenth of the town's divorces away, and with them the homes that fall behind).
   ST.hook('born', (kid) => {
     const T = ST.T;
     for (let i = 0; i < 2; i++) {
@@ -276,7 +290,7 @@
       for (let j = 0; j < 2; j++) {
         const g = par.pa[j] >= 0 ? T.P[par.pa[j]] : null; if (!g || g.d || g.aw) continue;
         let n = 0; for (let k = 0; k < g.kids.length && n < 2; k++) { const c = T.P[g.kids[k]]; if (c) n += c.kids.length; }
-        if (n === 1 && kid.bEv > 0) { X.shift(g, TR.kind, 5, kid.bEv); X.shift(g, TR.temper, -4, kid.bEv); }
+        if (n === 1 && kid.bEv > 0) { X.shift(g, TR.kind, 2, kid.bEv); X.shift(g, TR.temper, -4, kid.bEv); }
       }
     }
   });

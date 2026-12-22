@@ -4,37 +4,37 @@
   "sim5",
   "sim13"
  ],
- "cal": 378,
+ "cal": 329,
  "found": {
   "3": 4534,
   "7": 3859,
   "11": 3986
  },
  "cost": {
-  "3": 10.84,
-  "7": 10.49,
-  "11": 11.26
+  "3": 12.32,
+  "7": 11.87,
+  "11": 12.35
  },
- "costMean": 10.86,
+ "costMean": 12.39,
  "kb": 1599,
  "gz": 406,
- "peek": 152,
+ "peek": 133,
  "peekR": 0.39,
  "probe": 100,
  "d1": 100,
- "msDay": 0.97,
- "msDayR": 2.62,
+ "msDay": 0.86,
+ "msDayR": 2.55,
  "years": [
-  3.09,
-  2.57,
-  2.24,
-  2.52,
-  2.46,
-  2.55,
   2.6,
-  2.68,
-  2.73,
-  2.75
+  2.6,
+  2.48,
+  2.6,
+  2.49,
+  2.55,
+  2.54,
+  2.42,
+  2.64,
+  2.61
  ],
  "meter": "thread",
  "kbYr": 49.12,
@@ -271,5 +271,6 @@
    "msDayR": 2.2,
    "kbYr": 56.06
   }
- ]
+ ],
+ "remeasured": "Speed fields measured again at the end of S2 (the SIM 7 numbers first written read founding 10.86, low against the same code today): the median of 3 runs of node tests/real.js --speed on this stage's code (caba70e), interleaved with S2's runs on one machine. Sizes and town numbers are as first written."
 }

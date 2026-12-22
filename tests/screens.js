@@ -1096,7 +1096,10 @@ ST.GUIDE.forEach((c, i) => draw('guide ' + c[0], () => UI.guide(A), () => { V.ar
   // Review fixes: wreck headlines and remembered wrecks use the spot's own little word; graduation and weddings in
   // Coming up and town talk fall on the day and hour they really happen; the voice openers never stack up.
   fake({ k: 'crash', w: [a.id], m: 3, x: { drunk: 0, at: 'creek' } }, (e) => { if (!/Wreck on the creek bridge/.test(W.headline(e))) bad('a wreck headline does not say "on"', W.headline(e)); });
+  // (With the school open: the test town may have closed it, as the next check does.)
+  { const sch0 = T.flags.schoolClosed; T.flags.schoolClosed = 0;
   for (let y = 2027; y <= 2034; y++) { const d0 = ST.dnum(y, 4, 25), g = ST.townSoon(d0).concat(ST.townSoon(d0 + 7), ST.townSoon(d0 + 14)).filter((x) => x.k === 'grad'); if (!g.length) bad('no graduation in town talk', y); g.forEach((x) => { const c = ST.ymd(x.d); if (c.dow !== 6 || c.m !== 5 || c.d > 7) bad('town talk puts graduation on the wrong day', y + '-' + (c.m + 1) + '-' + c.d); }); }
+    T.flags.schoolClosed = sch0; }
   { const T0 = T.day, sch = T.flags.schoolClosed; T.flags.schoolClosed = 0; for (let y = 2027; y <= 2030; y++) { const d0 = ST.dnum(y, 4, 28); const g = ST.comingUp({ day: d0, hour: 0, min: 0 }, 14).filter((x) => /Graduation/.test(x.t)); if (g.length !== 1) bad('Coming up does not list graduation once', y + ' ' + g.length); g.forEach((x) => { const c = ST.ymd(x.d); if (c.dow !== 6 || x.h !== 14) bad('Coming up puts graduation on the wrong day or hour', y + '-' + (c.m + 1) + '-' + c.d + ' ' + x.h); }); } T.flags.schoolClosed = sch; T.day = T0; }
   // A planned wedding is listed at the hour and place planned at the engagement.
   { T.todo.push({ d: T.day + 5, k: 'wedding', a: a.id, b: b.id, ev: -1, hall: 1, hr: 11 }); const da = a.dt, db = b.dt; a.dt = b.id; b.dt = a.id;
