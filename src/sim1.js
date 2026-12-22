@@ -273,7 +273,11 @@
     // (S3-B, R47/R48: a family still in town that moves out of the house it owns keeps it, to sell or to rent: l.ow and l.lord.)
     if (old) { old.hh = old.hh.filter((x) => x !== h.i); if (!old.hh.length && old.k === 'home') { old.v = ST.C.day; if (h.own && old.own === h.i) { old.ow = h.i; old.lord = h.i; } old.own = -1; delete old.sold; if (h.own) old.sale = ST.C.day; } }
     h.pl = pl.i; pl.hh.push(h.i); pl.v = 0; if (pl.sale) delete pl.sale; if (pl.sold) delete pl.sold;
-    if (pl.k === 'home') { const head = T.P[h.m[0]]; if (head && pl.was[pl.was.length - 1] !== head.ln) pl.was.push(head.ln); }
+    if (pl.k === 'home') {
+      const head = T.P[h.m[0]]; if (head && pl.was[pl.was.length - 1] !== head.ln) pl.was.push(head.ln);
+      // Who lived here and when (S3-C, R51): l.wy, up to 8 [surname, from, to (0 while they are here)].
+      if (head) { const wy = pl.wy || (pl.wy = []), last = wy[wy.length - 1]; if (!last || last[0] !== head.ln || last[2] !== 0) { const d = ST.C.day != null ? ST.C.day : T.day; if (last && last[2] === 0) last[2] = d; wy.push([head.ln, d, 0]); if (wy.length > 8) wy.shift(); } }
+    }
   };
   ST.adults = (h) => h.m.map(P).filter((p) => ST.age(p, ST.C.day) >= 18);
   ST.hhName = (h) => { const a = h.m.map(P); const head = a.filter((p) => ST.age(p, ST.C.day) >= 18)[0] || a[0]; return head ? head.ln : '?'; };
@@ -291,7 +295,7 @@
   };
   // A lot kept for a family rebuilding after a fire or a storm (l.ruin.h) is not for sale.
   ST.emptyLot = (zone) => { const T = ST.T, c = T.L.filter((l) => l.k === 'lot' && l.z === zone && !(l.ruin && l.ruin.h)); return c.length ? pick(c) : null; };
-  ST.buildHome = (h, lot) => { ST.placesChanged(); delete lot.ruin; lot.k = 'home'; lot.b = ST.C.day; lot.hh = []; lot.was = []; lot.ab = 0; ST.settle(h, lot); h.own = 1; lot.own = h.i; };
+  ST.buildHome = (h, lot) => { ST.placesChanged(); delete lot.ruin; lot.k = 'home'; lot.b = ST.C.day; lot.hh = []; lot.was = []; delete lot.wy; delete lot.mk; lot.ab = 0; ST.settle(h, lot); h.own = 1; lot.own = h.i; }; // (a new house: no past, S3-C)
 
   // ---- places and the map
   function lots() {
@@ -411,7 +415,7 @@
     const men = fams.map((m) => m[0]).sort((a, b) => b.t[TR.amb] - a.t[TR.amb]);
     const mill = ST.openBiz(byZ('mill')[0], 'mill', men[0], 60000); T.millId = mill.i;
     ['diner', 'grocery', 'bar', 'hardware', 'garage'].forEach((type, i) => { ST.openBiz(main[6 + i], type, men[1 + i], 6000 + ri(6000)); });
-    byZ('farm').forEach((l, i) => { const o = men[6 + i]; ST.openBiz(l, 'farm', o, 8000); const h = T.H[o.hh], old = T.L[h.pl]; ST.settle(h, l); old.k = 'lot'; ST.placesChanged(); old.b = 0; old.was = []; old.own = -1; h.own = 1; l.was = [o.ln]; });
+    byZ('farm').forEach((l, i) => { const o = men[6 + i]; ST.openBiz(l, 'farm', o, 8000); const h = T.H[o.hh], old = T.L[h.pl]; ST.settle(h, l); old.k = 'lot'; ST.placesChanged(); old.b = 0; old.was = []; delete old.wy; old.own = -1; h.own = 1; l.was = [o.ln]; });
     // Public jobs go to the sharpest; the rest work the mill or keep house.
     const grown = T.P.filter((p) => (T.day - p.b) / 365.25 >= 18 && !p.job);
     grown.sort((a, b) => b.t[TR.wit] - a.t[TR.wit]);

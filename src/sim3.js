@@ -147,7 +147,10 @@
       }
     } else if (!h || h.gone || !h.m.some((id) => here(P(id))) || !h.tmp) { if (h) delete h.tmp; return; }
     else delete h.tmp;
-    const was = l.was || []; ST.buildHome(nh, l); l.was = was; delete l.ruin;
+    const was = l.was || [], wy = l.wy || []; ST.buildHome(nh, l); l.was = was; delete l.ruin;
+    // The rebuilt house keeps who lived there (S3-C), and its marks are gone with the old walls; the family coming back
+    // goes on with the stay they had.
+    { const n = l.wy || [], p0 = wy[wy.length - 1], n0 = n[0]; if (p0 && n0 && p0[0] === n0[0]) { p0[2] = 0; l.wy = wy; } else l.wy = wy.concat(n).slice(-8); }
     const head = ST.adults(nh)[0] || P(nh.m[0]), h2 = nh;
     ev('rebuilt', [head.id], { m: 2, c: [t.ev], p: l.i, f: 2 });
     h2.m.map(P).forEach((p) => { p.n[2] = Math.min(100, p.n[2] + 15); });
@@ -156,7 +159,8 @@
   function fire() {
     const T = ST.T;
     const homes = T.L.filter((l) => l.k === 'home' && l.hh.length), biz = T.L.filter((l) => l.biz && !l.biz.pub && !l.biz.closed && l.k !== 'mill');
-    const l = ch(0.7) || !biz.length ? pick(homes) : pick(biz); if (!l) return;
+    // (S3-C, R50: a house is picked by how run-down it is, one roll as before.)
+    const l = ch(0.7) || !biz.length ? (ST.firePick ? ST.firePick(homes) : pick(homes)) : pick(biz); if (!l) return;
     fireAt(l);
   }
   // A fire at one lot (S2-C: refactored to take the lot, a cause and, for a trailer at the park, the one household whose
@@ -176,8 +180,10 @@
     }
     const foe = owner ? Object.keys(owner.r).map((id) => P(+id)).filter((o) => owner.r[o.id][4] && here(o))[0] : null;
     const insured = l.biz && l.biz.red >= 4 && owner && ch(0.3);
-    const cause = insured || (foe && ch(0.35)) ? 'suspicious' : pick(['old wiring', 'a kitchen fire', 'a lightning strike', 'a space heater', 'a chimney fire']);
-    const e = ev('fire', who, { m: l.k === 'home' ? 3 : 4, p: l.i, x: { cause: cause, name: l.n || '' }, h: ri(24), f: -3 });
+    // (S3-C, R50: old wiring or a space heater only in a house gone downhill; ST.fireCause, sim7.js.)
+    const cause = insured || (foe && ch(0.35)) ? 'suspicious' : (ST.fireCause && ST.fireCause(l)) || pick(['old wiring', 'a kitchen fire', 'a lightning strike', 'a space heater', 'a chimney fire']);
+    const fx = { cause: cause, name: l.n || '' }; if (l.k === 'home' && l.cd != null) fx.cd = Math.round(l.cd);
+    const e = ev('fire', who, { m: l.k === 'home' ? 3 : 4, p: l.i, x: fx, h: ri(24), f: -3 });
     if (cause === 'suspicious' && foe && !insured) { const r = ST.rumor('arson', [foe.id], e, who, { unproven: 1 }); who.forEach((id) => { ST.bump1(P(id), foe, -30, -40); }); r.pub = 0; }
     if (cause === 'suspicious') ST.X.caseOpen('arson', e, insured ? owner.id : ch(0.5) ? foe.id : -1, insured ? -1 : owner ? owner.id : -1, l.i);
     if (ST.X.fireCall(l, e)) { T.ei[e].x.saved = 1; return; }
@@ -321,6 +327,7 @@
     // The mill's book (S1.5-B, D111): its hands' month of pay (a fifth less on short weeks, as at home) is what goes out;
     // what comes in is the orders, where orders at 100 just cover the pay. No dice.
     { let pay = 0; for (let i = 0; i < hands.length; i++) pay += ST.wage(hands[i]) * (b.sw ? 0.8 : 1); ST.X.dbAdd(pl, 's', hands.length, 'o', pay, 'i', pay * b.ord / 100); }
+    if (ST.millDirt) ST.millDirt(pl, b); // the creek below the mill (S3-C, R56)
     b.hist.push(Math.round(b.ord)); if (b.hist.length > 36) b.hist.shift();
   }
   // The closing talk is over: it stops spreading, and nobody goes on saying it is true.
@@ -417,7 +424,7 @@
       const rm = h.rem ? ST.remitDue(h) : 0; if (rm) mo.spend = Math.max(0, mo.spend - rm);
       // Rent to a landlord in town goes to their household; the bank's loans are paid (S3-B, sim7.js).
       const rent = mo.lord ? mo.rent : 0;
-      ST.mvSet('h', h, Math.round(h.sav + mo.inc - (mo.out - rent) - mo.spend - bill - mo.bank), 'round', mo.inc, 'income', -(mo.out - rent), 'costs', -mo.spend, 'spending', -bill, 'bill', -mo.bank, 'loanpay');
+      ST.mvSet('h', h, Math.round(h.sav + mo.inc - (mo.out - rent) - mo.spend - bill - mo.bank - mo.heat), 'round', mo.inc, 'income', -(mo.out - rent), 'costs', -mo.spend, 'spending', -bill, 'bill', -mo.bank, 'loanpay', -mo.heat, 'heat');
       if (rent) ST.mv('h', h, 'h', mo.lord, rent, 'rent');
       ST.bankPaid(h, mo);
       // Savings past $60,000 (1990 dollars): half of what is over goes to the bank in Milford and to taxes (S1.2-C, a real flow).
@@ -536,6 +543,7 @@
       case 'tower': return (55 - t[TR.trad]) / 1.5 + (age(p) < 40 ? 15 : -8);
       case 'noise': return (t[TR.trad] - 45) / 2 + (age(p) > 55 ? 14 : -10);
       case 'taxup': return -22 - (h && h.sav < 0 ? 20 : 0) + (p.job && T.L[p.job.pl].biz.pub ? 42 : 0) + (kid(4, 18) ? 12 : 0) + (T.bud && T.bud.cash < 20000 ? 22 : 0) + (T.bud && T.bud.cash < -50000 ? 18 : 0);
+      case 'eyesore': case 'cleanup': return ST.stance3(p, k); // (S3-C, sim7.js)
       case 'taxdown': return 16 + (h && h.own ? 10 : 0) - (p.job && T.L[p.job.pl].biz.pub ? 30 : 0) - (T.bud && T.bud.cash < 70000 ? 45 : 0);
     }
     return 0;
@@ -558,7 +566,7 @@
       (pass ? ay : nay).forEach((id) => { if (id !== p.id) ST.bump1(p, P(id), won ? 3 : -5, 0); });
     });
     if (pass) { c.issues = c.issues.filter((i) => i !== is); enact(is, e); }
-    else { is.tries++; is.last = e; is.next = C.day + 200 + ri(200); c.lastFail = e; if (is.tries >= 3) { c.issues = c.issues.filter((i) => i !== is); (c.rest = c.rest || {})[is.k] = C.day + 365 * (6 + ri(10)); } }
+    else { is.tries++; is.last = e; is.next = C.day + 200 + ri(200); c.lastFail = e; if (is.tries >= 3 && is.k !== 'cleanup') { c.issues = c.issues.filter((i) => i !== is); (c.rest = c.rest || {})[is.k] = C.day + 365 * (6 + ri(10)); } }
   }
   // The night the tax break comes up, mill families fill the hall. Someone from the mill speaks for it and someone
   // who thinks the town can't afford it speaks against, and the two of them don't forget it.
@@ -805,7 +813,7 @@
       if (l.ruin && !l.ruin.h && C.day - l.ruin.d > 730) delete l.ruin; // the burned shell is cleared away after two years
       if (l.k !== 'home' || l.hh.length) return;
       if (!l.ab && l.v && C.day - l.v > 2600) { l.ab = C.day; }
-      else if (l.ab && C.day - l.ab > 2200) { l.k = 'lot'; l.ab = 0; l.own = -1; l.b = 0; l.was = []; l.v = 0; ST.placesChanged(); }
+      else if (l.ab && C.day - l.ab > 2200) { l.k = 'lot'; l.ab = 0; l.own = -1; l.b = 0; l.was = []; delete l.wy; delete l.mk; l.v = 0; ST.placesChanged(); }
     });
     T.P.forEach((p) => { if (p.kn && p.kn.length > 10) p.kn = p.kn.filter((i) => !T.R[i].dead); });
     if (T.flags.millClosed) leanYear();

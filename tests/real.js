@@ -296,6 +296,39 @@ EXPECT.push(
   ['S3', (T) => { const b = (T.BL || []).find((x) => !T.H[x.h] || T.H[x.h].gone || !(x.left > 0) || (x.why === 'house' && !(T.H[x.h].pr > 0))); return b ? 'bank loan ' + b.i + ' (' + b.why + ') is owed by nobody or by nothing' : null; }, 'every bank loan is owed by a household here'],
   ['S3', (T) => { const e = T.E.find((x) => ['loandenied', 'boughtrent', 'evicted', 'underwater'].indexOf(x.k) >= 0 && !(x.c && x.c.length)); return e ? e.k + ' cites nothing: ' + ST.text(e) : null; }, 'the bank and the houses cite their causes']
 );
+// S3-C (R50, R51, R53, R56): old houses, houses with a past, streets, the creek. S3CREC pools the three towns' fires
+// (their condition when they burned, and the town's houses after its past) so one town's few fires are not judged alone.
+const S3CREC = { n: 0, fire: 0, town: 0, seeds: 0 };
+EXPECT.push(
+  ['S3', 'repaved', 20, 0, 'the town repaves its worst street when it has the money'],
+  ['S3', 'heightmarks', 0, 1, 'a new family finds the last family’s pencil marks'],
+  ['S3', (T, w) => { if (w !== 'hist') return null; const st = {}; T.E.forEach((e) => { if (e.k === 'repaved') st[e.x.st] = 1; }); return Object.keys(st).length >= 3 ? null : 'only ' + Object.keys(st).length + ' streets were ever repaved (3)'; }, 'more than one street gets repaved'],
+  ['S3', (T) => { const miss = []; T.L.forEach((l) => { if (l.st && !(T.sts && T.sts[l.st]) && miss.indexOf(l.st) < 0) miss.push(l.st); }); return miss.length ? 'no street record for ' + miss.join(', ') : null; }, 'every street has its record'],
+  ['S3', (T) => (T.L.some((l) => l.k === 'home' && l.hh.length && / place$/.test(ST.plName(l))) ? null : 'no house is called after the family that lived there longest'), 'a house is “the Weems place”'],
+  ['S3', (T, w) => { if (w !== 'hist') return null; const f = T.E.filter((e) => e.k === 'fire' && e.x && e.x.cd != null), hs = T.L.filter((l) => l.k === 'home' && l.cd != null); S3CREC.n += f.length; S3CREC.fire += f.reduce((a, e) => a + e.x.cd, 0); S3CREC.town += f.length * hs.reduce((a, l) => a + l.cd, 0) / Math.max(1, hs.length); if (++S3CREC.seeds < 3) return null; if (S3CREC.n < 10) return 'only ' + S3CREC.n + ' house fires with a condition on record in 3 towns'; const a = S3CREC.fire / S3CREC.n, b = S3CREC.town / S3CREC.n; return a < b ? null : 'burned houses averaged ' + a.toFixed(1) + ', the town ' + b.toFixed(1) + ' (they should be the run-down ones)'; }, 'fires start in the run-down houses (I33)'],
+  ['S3', (T) => { const e = T.E.find((x) => x.k === 'fire' && x.x && x.x.cd >= 35 && /wiring|space heater/.test(x.x.cause)); return e ? 'old wiring in a house in good shape: ' + ST.text(e) : null; }, 'old wiring only in an old house'],
+  ['S3', (T) => { const l = T.L.find((x) => x.mk && (x.mk.length > 6 || x.mk.some((m) => m[1] > 0 && !T.ei[m[1]]))); return l ? 'the house at ' + l.st + ' has marks ' + JSON.stringify(l.mk) : null; }, 'a house’s marks are kept with their events'],
+  ['S3', (T) => { const l = T.L.find((x) => x.wy && (x.wy.length > 8 || x.wy.filter((w) => w[2] === 0).length > 1 || (x.wy.length && x.wy[x.wy.length - 1][2] === 0 && !x.hh.length && x.k === 'home'))); return l ? 'who lived at ' + l.st + ' reads ' + JSON.stringify(l.wy) : null; }, 'one family at a time lives in a house'],
+  ['S3', (T) => { const e = T.E.find((x) => ['repaved', 'rundown', 'heightmarks', 'fishkill', 'fined', 'settled'].indexOf(x.k) >= 0 && !(x.c && x.c.length)); return e ? e.k + ' cites nothing: ' + ST.text(e) : null; }, 'the houses, the streets and the creek cite their causes'],
+  ['S3', (T) => { const i = (T.creekIll || []).find((id) => T.ei[id] && T.ei[id].k !== 'diagnosed'); return i ? 'the creek list holds ' + T.ei[i].k : null; }, 'the creek list holds diagnoses']
+);
+// The creek, forced (1.8): a company's mill running flat out with a dirty creek (the dice made to kill the fish), and
+// three cancers on the creek side: dead fish, the cleanup at the council citing a diagnosis, and the state's fine.
+FORCE.push(['S3', 'fishkill', (C) => {
+  const ml = C.L[C.millId], b = ml.biz; if (b.closed) return;
+  C.flags.millCorp = ST.ev('millsold', [], { m: 4, p: ml.i }); b.dirt = 80; b.dev = C.flags.millCorp; ST.TEST.fish = 1;
+  let h = C.H.find((x) => !x.gone && x.m.length && x.pl >= 0 && C.L[x.pl].z === 'creek' && ST.adults(x).length);
+  if (!h) { const l = C.L.find((x) => x.k === 'home' && x.z === 'creek' && !x.hh.length); h = C.H.find((x) => !x.gone && x.m.length && ST.adults(x).length && x.pl >= 0 && C.L[x.pl].k === 'home'); if (l && h) ST.settle(h, l); }
+  if (!h) return;
+  ST.adults(h).concat(C.live.map(ST.P).filter((p) => p.hh !== h.i && !p.aw && (C.day - p.b) / 365.25 > 40)).slice(0, 3).forEach((p) => { const e = ST.ev('diagnosed', [p.id], { m: 2, x: { k: 'cancer' }, f: -3 }); C.creekIll.push(e); });
+}, 3, (C) => {
+  const k = C.E.find((e) => e.k === 'fishkill'), f = C.E.find((e) => e.k === 'fined');
+  if (!k) return 'no dead fish'; if (!(k.c || []).some((c) => C.ei[c] && C.ei[c].k === 'millsold')) return 'the dead fish do not cite the company';
+  if (!f) return 'the mill was never fined (the cleanup ' + (C.council.issues.some((i) => i.k === 'cleanup') ? 'is still on the table' : 'never came up') + ')';
+  const v = C.E.find((e) => e.k === 'vote' && e.x && e.x.k === 'cleanup'), is0 = v ? (v.c || []).map((c) => C.ei[c]).find((x) => x && x.k === 'diagnosed') : null;
+  if (v && !is0) return 'the vote on the cleanup cites no creek diagnosis';
+  return C.todo.some((t) => t.k === 'settled' && t.hh && t.hh.length) ? null : 'nobody waits to settle with the mill';
+}]);
 // Kinds too rare for 3 towns that must happen at least once in tests/many.js's 40 towns (its --kinds count).
 const MANYKINDS = ['displaced', 'rebuilt', 'spared', 'livedown', 'brokeagain', 'askedmoney'];
 
@@ -538,7 +571,10 @@ if (prev && !FAST) {
   // (The save's growth in play is seed 7 alone: S2 on seeds 1-6, 8 and 9 grows 52.0 KB a year against 51.6 before its last fix,
   // while seed 7 alone went from 47.9 to 54.1. As for S1.2, past the mark it warns; the owner's stop of 75 KB stops it.)
   else if (S2) { lim('save KB after founding (stage S1.5 + 100 for S2)', out.kb, prev.kb + 100); warnLim('KB a year of play (last stage + 4)', out.kbYr, prev.kbYr + 4); lim('KB a year of play (the owner\'s stop)', out.kbYr, 75); }
-  else if (S3) { lim('save KB after founding (stage S2 + 160 for S3)', out.kb, prev.kb + 160); lim('KB a year of play (last stage + 4)', out.kbYr, prev.kbYr + 4); }
+  // (S3-C adds the houses' marks, who lived where, the streets and the repaving: about 15 KB at founding and 1 KB a year
+  // on seed 7. The owner: "I'm not too worried about speed and size", so S3's own caps were loosened, warning past the
+  // plan's marks; the totals against build 14 and the owner's stop of 75 KB a year still stop the run.)
+  else if (S3) { warnLim('save KB after founding (stage S2 + 160, the plan\'s mark for S3)', out.kb, prev.kb + 160); lim('save KB after founding (stage S2 + 190 at most for S3)', out.kb, prev.kb + 190); warnLim('KB a year of play (last stage + 4)', out.kbYr, prev.kbYr + 4); lim('KB a year of play (last stage + 8 at most for S3)', out.kbYr, prev.kbYr + 8); lim('KB a year of play (the owner\'s stop)', out.kbYr, 75); }
   else { lim('save KB after founding (last stage + 15)', out.kb, prev.kb + 15); lim('KB a year of play (last stage + 4)', out.kbYr, prev.kbYr + 4); }
   console.log('Against the last stage (' + prev.when + '): founding ' + r2(out.costMean / prev.costMean) + 'x, play ' + r2(out.msDayR / prev.msDayR) + 'x.');
 }

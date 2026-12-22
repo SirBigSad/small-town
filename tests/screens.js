@@ -1300,7 +1300,9 @@ ST.GUIDE.forEach((c, i) => draw('guide ' + c[0], () => UI.guide(A), () => { V.ar
       }
     }
     // The rumour trail: Heard it at, and the line over it.
-    const r = T.R.find((x) => !x.dead && Object.keys(x.kn).filter((k) => ST.here(P(+k))).length >= 4);
+    // (S3-C: a story whose trail shows at least three living people who heard it from someone, so three can be at the diner.)
+    const trIds = (x) => { const t = ST.trail(x), v = t.vers.find((y) => y.who.length) || { who: [] }; return v.who.filter((w) => !w.own && ST.here(P(w.id))).length; };
+    const r = T.R.find((x) => !x.dead && Object.keys(x.kn).filter((k) => ST.here(P(+k))).length >= 4 && trIds(x) >= 3);
     if (!r || !diner) bad('no living rumour with four who heard it', '');
     else {
       // Five who are shown at the top of the page's first list (the trail's own order), not the first five keys.
@@ -1818,6 +1820,72 @@ ST.GUIDE.forEach((c, i) => draw('guide ' + c[0], () => UI.guide(A), () => { V.ar
   } finally { made.forEach(() => { const e = T.E.pop(); delete T.ei[e.i]; }); W.cache.clear(); }
   if (ST.pack() !== before) bad('the S3-B checks changed the town');
   console.log('S3-B: a house’s price and worth, its owner or landlord, the bank’s page, a landlord’s houses, where the rent goes, ' + evs.length + ' new lines checked.');
+}
+// S3-C (R50, R51, R53, R56): a house's condition, its marks and the families who lived there with years, "the X place",
+// Streets on the Town tab, worn streets dashed on the Map, and the new kinds' words, headlines and Roger's lines.
+{
+  const bad = (w) => { fails++; console.log('FAIL S3-C: ' + w); }, W = ST.W, before = ST.pack();
+  const txt2 = (h) => h.replace(/<[^>]+>/g, ' ');
+  const drawIt = (name, fn, set) => { const H2 = DA.harness(ST, T, { quiet: true }); W.use(H2.A); W.cache.clear(); try { return H2.draw(name, () => fn(H2.A), () => set && set(H2.V)); } finally { W.use(A); W.cache.clear(); } };
+  const place = (l) => txt2(drawIt('s3c place', (A2) => UI.place(A2), (V2) => { V2.arg = l.i; }));
+  if (!T.sts || !Object.keys(T.sts).length) bad('the test town has no streets');
+  const homes = T.L.filter((l) => l.k === 'home' && l.hh.length && l.wy && l.wy.length >= 2);
+  if (!homes.length) bad('no lived-in house with two families on record');
+  const l = homes[0], keep = JSON.stringify({ mk: l.mk, cd: l.cd, wy: l.wy });
+  try {
+    const kid = T.P.find((p) => p && p.d && p.ln && (p.d - p.b) / 365.25 < 17);
+    const ad = T.live.map(P).find((x) => ST.age(x, T.day) > 30);
+    const de = T.E.find((e) => e.k === 'death' && kid && e.w[0] === kid.id) || T.E.find((e) => e.k === 'death');
+    l.cd = 30; l.mk = [['fire', -1, T.day - 4000, -1], ['death', de ? de.i : -1, T.day - 2000, de ? de.w[0] : -1], ['heights', -1, T.day - 3000, [ad.id]]];
+    const fam = l.wy[0][0];
+    l.wy[0][1] = T.day - 30 * 365; l.wy[0][2] = T.day - 5 * 365; l.wy[l.wy.length - 1][1] = T.day - 5 * 365 + 3;
+    const pg = place(l);
+    if (pg.indexOf('This house') < 0) bad('a house’s page has no This house section');
+    if (pg.indexOf('Needs work') < 0) bad('a house at 30 does not say Needs work');
+    if (pg.indexOf('Pencil marks on the kitchen doorframe') < 0) bad('the pencil marks are not on the house’s page: ' + pg.slice(0, 300));
+    if (de && !/(boy|girl|man|woman) died here, \d{4}/.test(pg)) bad('a death in the house does not read “The X boy died here, 1986”');
+    if (!new RegExp(fam + ', \\d{4} to \\d{4}').test(pg)) bad('the families who lived there do not show their years: ' + pg.slice(pg.indexOf('Families'), pg.indexOf('Families') + 200));
+    if (ST.plName(l) !== 'the ' + fam + ' place' && ST.longStay(l) === fam) bad('a house where the ' + fam + ' family lived 25 years is “' + ST.plName(l) + '”');
+    if (!ST.darkMark(l)) bad('a death in the house is not a dark mark');
+    const v0 = ST.X.value(Object.assign({}, l, { mk: null })), v1 = ST.X.value(l); if (!(v1 < v0)) bad('a dark mark does not take anything off the house: ' + v0 + ' / ' + v1);
+    if (/undefined|NaN|\[object/.test(pg)) bad('the house’s page reads “undefined”');
+  } finally { Object.assign(l, JSON.parse(keep)); if (!l.mk) delete l.mk; W.cache.clear(); }
+  // Streets on the Town tab; a worn street dashed on the Map.
+  const st0 = Object.keys(T.sts).filter((s) => s !== 'the county road')[0], cd0 = T.sts[st0].cd;
+  try {
+    T.sts[st0].cd = 12;
+    const tw = txt2(drawIt('s3c town', (A2) => UI.more(A2)));
+    if (tw.indexOf('Streets') < 0 || tw.indexOf(st0) < 0 || tw.indexOf('Full of potholes') < 0) bad('Streets on the Town tab does not list the worst street');
+    const mp = drawIt('s3c map', (A2) => UI.map(A2));
+    if (mp.indexOf('class="worn"') < 0) bad('a street full of potholes is not dashed on the Map');
+  } finally { T.sts[st0].cd = cd0; W.cache.clear(); }
+  // The new kinds read whole, in a group, with a headline for the news ones and a line from Roger.
+  const ad = T.live.map(P).filter((x) => ST.age(x, T.day) >= 25 && HH(x) && HH(x).pl >= 0), p = ad[0], q = ad[1], home = HH(p).pl;
+  const evs = [
+    { k: 'rundown', w: [p.id], p: home, x: { st: T.L[home].st } }, { k: 'heightmarks', w: [p.id], p: home, x: { ln: q.ln, y0: 1971, y1: 1983, kept: 1 } }, { k: 'heightmarks', w: [p.id], p: home, x: { ln: q.ln, y0: 1990, y1: 1990, kept: 0 } },
+    { k: 'repaved', w: [p.id], x: { st: 'Elm St', amt: 7000 } }, { k: 'repaved', w: [], x: { st: 'Elm St', amt: 7000 } }, { k: 'fishkill', w: [], m: 3, p: T.millId, x: { d: 70 } },
+    { k: 'fined', w: [], m: 3, p: T.millId, x: { amt: 80000 } }, { k: 'settled', w: [q.id], x: { s: 1, amt: 30000 } }, { k: 'help', w: [p.id, q.id], m: 1, x: { k: 'house' } }];
+  const made = [];
+  evs.forEach((o) => { const e = Object.assign({ i: T.eid + 65000 + made.length, d: T.day - 2, h: 15, m: 2, c: [] }, o); T.ei[e.i] = e; T.E.push(e); made.push(e); });
+  try {
+    made.forEach((e) => {
+      const t = ST.text(e); if (!t || t === e.k || BAD.test(t) || /undefined|NaN|\[object/.test(t)) bad(e.k + ' reads “' + t + '”');
+      if (!ST.CATMAP[e.k]) bad(e.k + ' has no group');
+      if (e.m >= 3 && (!W.headline(e) || /undefined|NaN/.test(W.headline(e)) || W.headline(e) === t)) bad(e.k + ' has no headline of its own: ' + W.headline(e));
+      const fp = ST.diary(P(e.w[0] != null ? e.w[0] : p.id), e.d, { day: e.d, hour: 23 }).map((x) => x.t).join(' '); if (BAD.test(fp) || /undefined|NaN/.test(fp)) bad(e.k + '’s diary reads “' + fp + '”');
+      if (e.k !== 'help' && e.k !== 'settled') { const say = W.catchSay({ kind: 'one', e: e, evs: [e], pose: 'talk' }, 0).text; if (!say || /undefined|NaN/.test(say)) bad('Roger over ' + e.k + ' reads “' + say + '”'); }
+    });
+    if (!/kids, 1971 to 1983\. They left them there\./.test(ST.text(made[1]))) bad('heightmarks reads “' + ST.text(made[1]) + '”');
+    if (!/where .* lives\.$/.test(ST.text(made[3]))) bad('a street repaved where a council member lives reads “' + ST.text(made[3]) + '”');
+    if (!/\$[\d,]+/.test(ST.text(made[6]))) bad('the fine does not say how much: ' + ST.text(made[6]));
+    { const qh = HH(q), w0 = qh.why.settled; qh.why.settled = made[7].i; W.cache.clear();
+      try { const pg = txt2(drawIt('s3c settled', (A2) => UI.person(A2), (V2) => { V2.arg = q.id; V2.tab = 'now'; })); if (!/settled with the mill over the creek in \d{4}/.test(pg)) bad('a family that settled with the mill has no Only you know card');
+        if (!W.secretList({ day: T.day, hour: 12 }).some((x) => x.key === 'se' + q.id)) bad('the settlement is not in Only you know'); }
+      finally { if (w0 == null) delete qh.why.settled; else qh.why.settled = w0; W.cache.clear(); } }
+    if (!ST.TXTS || true) { const r = { k: 'house', ab: [p.id], v: [{ w: [p.id] }], x: { mk: 'death' } }; const rt = ST.rumorText(r, 0); if (!/moved into the house where somebody died/.test(rt)) bad('the house story reads “' + rt + '”'); }
+  } finally { made.forEach(() => { const e = T.E.pop(); delete T.ei[e.i]; }); W.cache.clear(); }
+  if (ST.pack() !== before) bad('the S3-C checks changed the town');
+  console.log('S3-C: a house’s condition, marks and families with years, Streets on the Town tab, worn streets on the Map, ' + evs.length + ' new lines checked.');
 }
 fails += H.fails; drawn += H.drawn;
 console.log(drawn + ' screens drawn.');

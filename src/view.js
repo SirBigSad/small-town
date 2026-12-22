@@ -53,11 +53,20 @@
     if (!l) return 'out of town';
     if (l.n) return l.k === 'cafe' ? ST.eraName(l.n, day) : l.n;
     const T = ST.T;
-    if (l.k === 'home') { if (l.hh.length) return 'the ' + ST.hhName(T.H[l.hh[0]]) + ' home'; return l.ab ? 'an abandoned house' : l.was.length ? 'the old ' + l.was[l.was.length - 1] + ' place' : 'an empty house'; }
+    if (l.k === 'home') { if (l.hh.length) { const lg = ST.longStay(l, day); return lg && lg !== ST.hhName(T.H[l.hh[0]]) ? 'the ' + lg + ' place' : 'the ' + ST.hhName(T.H[l.hh[0]]) + ' home'; } return l.ab ? 'an abandoned house' : l.was.length ? 'the old ' + l.was[l.was.length - 1] + ' place' : 'an empty house'; }
     if (l.k === 'farm') return 'the ' + (l.was[l.was.length - 1] || 'old').replace(/ farm$/, '') + ' farm';
     // A burned or flattened house: whose it was, and whether it is being fixed.
     if (l.ruin) { const ln = l.was && l.was.length ? l.was[l.was.length - 1] : ''; return l.ruin.h ? (ln ? 'the ' + ln + ' house, being fixed' : 'a house being fixed') : (ln ? 'the old ' + ln + ' place' : 'a house') + (ST.ruinWord(l) === 'storm' ? ', wrecked by the storm' : ', burned out'); }
     return 'an empty lot';
+  };
+  // The family a house is still called after (S3-C, R51): the one that lived there longest, 15 years or more, until the
+  // family there now has stayed longer ("the Weems place"). Stays with unknown days (an old save's) don't count.
+  ST.longStay = (l, day) => {
+    const w = l.wy; if (!w || w.length < 2) return '';
+    const now = day != null ? day : ST.T.day, tot = {};
+    for (let i = 0; i < w.length; i++) { if (!(w[i][1] > 0)) continue; const to = w[i][2] > 0 ? w[i][2] : w[i][2] === 0 ? now : -1; if (to < 0) continue; tot[w[i][0]] = (tot[w[i][0]] || 0) + Math.max(0, to - w[i][1]); }
+    let best = '', bv = 15 * 365.25; for (const k in tot) if (tot[k] > bv) { bv = tot[k]; best = k; }
+    const cur = w[w.length - 1]; return best && !(cur[0] === best) ? best : '';
   };
   ST.ruinWord = (l) => { const e = l.ruin && ST.T.ei[l.ruin.ev]; return e && e.k === 'tornado' ? 'storm' : 'fire'; };
   // One line for a burned or flattened house: when, and what comes next.
@@ -145,7 +154,7 @@
     feud: (e, F) => F.p(e.w[0]) + ' and ' + F.p(e.w[1]) + ' stopped speaking to each other.',
     peace: (e, F) => F.p(e.w[0]) + ' and ' + F.p(e.w[1]) + ' made peace.',
     favor: (e, F, T) => F.p(e.w[0]) + ' did ' + F.p(e.w[1]) + ' a good turn' + atPub(e, T) + '.',
-    help: (e, F) => F.p(e.w[0]) + ({ ill: ' sat with ' + F.p(e.w[1]) + ' through a bad week', grief: ' brought supper to ' + F.p(e.w[1]) + ' all week', broke: ' quietly covered a bill for ' + F.p(e.w[1]), snow: ' dug ' + F.p(e.w[1]) + ' out after the storm' }[e.x.k] || ' helped ' + F.p(e.w[1])) + '.',
+    help: (e, F) => F.p(e.w[0]) + ({ ill: ' sat with ' + F.p(e.w[1]) + ' through a bad week', grief: ' brought supper to ' + F.p(e.w[1]) + ' all week', broke: ' quietly covered a bill for ' + F.p(e.w[1]), snow: ' dug ' + F.p(e.w[1]) + ' out after the storm', house: ' came over and fixed up the house for ' + F.p(e.w[1]) }[e.x.k] || ' helped ' + F.p(e.w[1])) + '.',
     hired: (e, F, T) => F.p(e.w[0]) + (e.x.back ? ' was hired back as ' : ' was hired as ') + e.x.role + ' at ' + pn(e, T) + (e.x.mo >= 4 ? ' after ' + e.x.mo + ' months out of work' : '') + '.',
     commute: (e, F) => F.p(e.w[0]) + ' took a job at ' + e.x.what + ' in ' + e.x.town + (e.x.mo >= 4 ? ' after ' + e.x.mo + ' months out of work' : '') + '.',
     laidoff: (e, F, T) => (e.x.k === 'commute' ? F.p(e.w[0]) + ' lost the job at ' + e.x.what + ' in ' + e.x.town + '.' : e.x.k === 'closed' ? F.p(e.w[0]) + ' lost ' + his(P(e.w[0])) + ' job when ' + pn(e, T) + ' closed.' : F.p(e.w[0]) + ' was laid off from ' + pn(e, T) + (e.x.yrs >= 2 ? ' after ' + e.x.yrs + ' years' : '') + '.'),
@@ -387,6 +396,7 @@
       case 'arson': return F.p(w[0]) + ' set the fire';
       case 'mill': return 'The mill is going to close';
       case 'windfall': return 'The ' + P(w[0]).ln + ' family came into money';
+      case 'house': return 'The ' + P(w[0]).ln + ' family moved into the house where ' + (r.x && r.x.mk === 'killing' ? 'somebody was killed' : 'somebody died');
     }
     return F.p(w[0]) + ' has a secret';
   };

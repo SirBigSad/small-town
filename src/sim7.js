@@ -416,8 +416,11 @@
     const wl = work || (who && who.job ? T.L[who.job.pl] : null), money = sav != null ? Math.max(0, sav) : who && HH(who) ? Math.max(0, HH(who).sav) : 0;
     const want = 22000 + money * 1.5;
     let best = null, bv = -1e9, bk = null;
+    // (S3-C, R51: someone born here won't take a house with a dark mark while another will do; the roll is still made.)
+    const skip = who && who.nat && ST.localSkip && c.some((l) => !ST.localSkip(who, l));
     for (let i = 0; i < c.length; i++) {
       const l = c[i], v = X.value(l), r = rnd() * 3;
+      if (skip && ST.localSkip(who, l)) continue;
       let s, nk = null;
       if (!kin.length && !wl) s = -v / 5000 + r;
       else {
@@ -542,9 +545,291 @@
     return true;
   };
 
+  // ---------- S3-C: houses wear out (R50), houses with a past (R51), streets (R53), the creek (R56) ----------
+  // The simulation reads this. Any change here changes towns: raise ST.SIM.
+  const cdOf = (l) => (l.cd == null ? 60 : l.cd);
+  // A fire at a house (sim3.js fire()): the house is picked with one roll, the more run-down the likelier (100 - cd,
+  // and a point more, so a house just fixed up can still burn). The town's fires come as often as before.
+  ST.firePick = (homes) => {
+    if (!homes.length) return null;
+    let tot = 0; for (let i = 0; i < homes.length; i++) tot += 101 - cdOf(homes[i]);
+    let r = rnd() * tot;
+    for (let i = 0; i < homes.length; i++) { r -= 101 - cdOf(homes[i]); if (r < 0) return homes[i]; }
+    return homes[homes.length - 1];
+  };
+  // How it started: old wiring or a space heater only in a house that has gone downhill (cd under 35).
+  ST.fireCause = (l) => (l.k === 'home' && l.cd != null ? (l.cd < 35 ? ST.pick(['old wiring', 'a space heater']) : ST.pick(['a kitchen fire', 'a lightning strike'])) : null);
+  // Heat in the three cold months (X.hhMoney, sim4.js): 60 a month and 2 more for every point the house is run down.
+  // It comes out of the month's spending first (S3-B's rule), then out of savings.
+  ST.heatBill = (pl, day) => {
+    if (!pl || (pl.k !== 'home' && pl.k !== 'farm' && pl.k !== 'trailer')) return 0;
+    const m = ST.ymd(day).m; return m === 11 || m <= 1 ? 60 + (100 - cdOf(pl)) * 2 : 0;
+  };
+  // An owner over 75 with little money and no hands for it (house(), sim4.js): a son or daughter, else a neighbour, who
+  // is good with wood does the work ('help', a favor owed), or nobody does.
+  ST.oldFix = (h, pl, ad) => {
+    const T = ST.T, ok = (q) => q && here(q) && q.hh !== h.i && q.hb && q.hb.wood > 40 && age(q) >= 18 && age(q) < 70;
+    let o = null;
+    for (let i = 0; i < ad.kids.length; i++) { const k = P(ad.kids[i]); if (ok(k) && (!o || k.hb.wood > o.hb.wood)) o = k; }
+    if (!o) { const nb = ST.nbAdults(ad); for (let i = 0; i < nb.length; i++) if (ok(nb[i]) && (!o || nb[i].hb.wood > o.hb.wood)) o = nb[i]; }
+    if (!o) return false;
+    // (It cites the widowing, else the household's last kept event: a house let go has a reason on record.)
+    const cz = ad.wid != null && P(ad.wid) && T.ei[P(ad.wid).dEv] ? P(ad.wid).dEv : lastHH(T, h); if (!(cz > 0)) return false;
+    const e = ev('help', [o.id, ad.id], { m: 1, p: pl.i, c: [cz], x: { k: 'house' } });
+    X.owe(o, ad, e); pl.cd = Math.min(100, pl.cd + 25);
+    return true;
+  };
+  // The house gets away from them (cd under 15, the owner over 75): written down once, citing the widowing or the
+  // family's last kept event, and a son or daughter takes them in (the move-in of sim2.js, citing it).
+  ST.rundown = (h, pl, ad) => {
+    const T = ST.T; if (h.why.rundown != null) return;
+    const w = ad.wid != null && P(ad.wid) && T.ei[P(ad.wid).dEv] ? P(ad.wid).dEv : lastHH(T, h); if (!(w > 0)) return;
+    const e = h.why.rundown = ev('rundown', [ad.id], { m: 1, p: pl.i, c: [w], x: { st: pl.st } });
+    const k = ad.kids.map(P).filter((c) => c && here(c) && HH(c) && c.hh !== h.i && !HH(c).tmp)[0];
+    if (k && h.m.every((id) => age(P(id)) >= 18)) { const kh = HH(k); ST.moveInWith(h, kh, ad, k, [e]); kh.ten += 10; }
+  };
+  // Three or more houses under 25 on one street: someone who likes things kept up (trad over 60) living there takes it
+  // to the council ('eyesore'; the issue knows its street and who raised it). Once a year.
+  function eyesore(T) {
+    const c = T.council; if (c.issues.some((i) => i.k === 'eyesore') || T.flags.eyesore || (c.rest && c.rest.eyesore > T.day)) return;
+    const by = {};
+    for (let i = 0; i < T.L.length; i++) { const l = T.L[i]; if (l.k === 'home' && l.cd != null && l.cd < 25) (by[l.st] = by[l.st] || []).push(l); }
+    for (const st in by) {
+      if (by[st].length < 3) continue;
+      let who = null;
+      for (let i = 0; i < T.live.length; i++) { const p = T.P[T.live[i]], h = HH(p); if (!h || h.pl < 0 || age(p) < 18 || p.t[TR.trad] <= 60) continue; const l = T.L[h.pl]; if (l.k !== 'home' || l.st !== st || by[st].indexOf(l) >= 0) continue; if (!who || p.t[TR.trad] > who.t[TR.trad]) who = p; }
+      if (!who) continue;
+      let cz = -1; by[st].forEach((l) => { l.hh.forEach((hi) => { const w = T.H[hi].why.rundown; if (w != null && T.ei[w] && w > cz) cz = w; }); });
+      ST.raise('eyesore', cz);
+      const is = c.issues.find((i) => i.k === 'eyesore'); if (is) { is.st = st; is.by = who.id; }
+      return;
+    }
+  }
+  // The council orders the run-down houses on the street fixed: owners with the money do it; the rest can't.
+  function eyesoreDone(is) {
+    const T = ST.T, hw = ST.firstLot('hardware');
+    for (let i = 0; i < T.L.length; i++) {
+      const l = T.L[i]; if (l.k !== 'home' || l.st !== is.st || !(l.cd < 25) || !l.hh.length) continue;
+      const h = T.H[l.hh[0]];
+      if (h.sav > 4000) { ST.mv('h', h, 'out', null, 2500, 'repairs'); if (hw && hw.biz && !hw.biz.closed) ST.mv('in', null, 'b', hw, 1125, 'repairs'); l.cd = Math.min(100, l.cd + 30); }
+      else h.ten = clamp(h.ten + 10, 0, 100);
+    }
+    ST.todo(ST.C.day + 1800, 'unflag', { flag: 'eyesore' });
+  }
+
+  // ---- Houses with a past (R51): l.mk, up to 6 [kind, event, day, who], and l.wy, up to 8 [surname, from, to].
+  // A killing, a fire, a foreclosure, a flood on the creek side, and the death of someone under 50 at home leave a mark
+  // on the house (the event is kept). A killing or a death there is a dark mark: the house is worth up to 30% less for
+  // 25 years, people born here won't buy it, and a family from away who moves in hears about it from next door.
+  const DARK = { killing: 0.3, death: 0.15 };
+  const AWAYC = /wreck|crash|mill|fight|war|fire|tornado|flood|storm|road|Route|bar/i;
+  const addMark = (l, k, id, who) => {
+    const mk = l.mk || (l.mk = []);
+    mk.push([k, id, ST.C.day, who]);
+    if (mk.length > 6) { let lo = 0; for (let i = 0; i < mk.length; i++) if (!DARK[mk[i][0]] && mk[i][0] !== 'heights') { lo = i; break; } mk.splice(lo, 1); }
+  };
+  ST.hook('ev', (e) => {
+    const k = e.k; if (k !== 'killing' && k !== 'death' && k !== 'fire' && k !== 'foreclosed' && k !== 'flood') return;
+    const T = ST.T;
+    if (k === 'flood') {
+      for (let i = 0; i < T.L.length; i++) { const l = T.L[i]; if (l.k !== 'home' || l.z !== 'creek' || !l.hh.length) continue; const last = (l.mk || []).filter((m) => m[0] === 'flood').pop(); if (last && T.day - last[2] < 3653) continue; addMark(l, 'flood', e.i, -1); e.keep = 1; }
+      return;
+    }
+    let l = e.p != null && e.p >= 0 ? T.L[e.p] : null, who = e.w.length ? e.w[0] : -1;
+    if (k === 'death') { const p = T.P[e.w[0]], x = e.x || {}; if (!p || p.aw || !(x.a < 50) || AWAYC.test(x.c || '')) return; const h = p.hh >= 0 ? T.H[p.hh] : null; l = h && h.pl >= 0 && !h.tmp ? T.L[h.pl] : null; }
+    if (k === 'killing') who = e.w.length > 1 ? e.w[1] : -1;
+    if (!l || l.k !== 'home') return;
+    addMark(l, k, e.i, who); e.keep = 1;
+  });
+  // The darkest mark of the last 25 years (as a share off the house's worth), and that mark.
+  ST.darkMark = (l) => {
+    const mk = l && l.mk; if (!mk) return null;
+    let best = null, bv = 0;
+    for (let i = 0; i < mk.length; i++) { const d = DARK[mk[i][0]]; if (!d) continue; const y = (ST.T.day - mk[i][2]) / 365.25; if (y >= 25) continue; const v = d * (1 - y / 25); if (v > bv) { bv = v; best = mk[i]; } }
+    return best ? { off: bv, mk: best } : null;
+  };
+  // What a house is worth (X.value, sim4.js) after its marks and its street: a dark mark takes up to 30% off, a street
+  // under 30 another 10%.
+  ST.valueF = (l) => {
+    const T = ST.T, s = T.sts && l.st ? T.sts[l.st] : null, d = l.mk ? ST.darkMark(l) : null;
+    return (s && s.cd < 30 ? 0.9 : 1) * (d ? 1 - Math.min(0.3, d.off) : 1);
+  };
+  // Children growing up in a house leave pencil marks on a doorframe: one mark a family, with every child counted on it.
+  function heights(T) {
+    for (let i = 0; i < T.H.length; i++) {
+      const h = T.H[i]; if (h.gone || h.pl < 0 || h.tmp || !h.m.length) continue;
+      const l = T.L[h.pl]; if (l.k !== 'home') continue;
+      for (let j = 0; j < h.m.length; j++) {
+        const c = P(h.m[j]), a = age(c); if (a < 3 || a >= 16) continue;
+        const mk = l.mk || (l.mk = []);
+        let m = null; for (let n = 0; n < mk.length; n++) if (mk[n][0] === 'heights' && P(mk[n][3][0]) && P(mk[n][3][0]).ln === c.ln) { m = mk[n]; break; }
+        if (!m) addMark(l, 'heights', -1, [c.id]);
+        else if (m[3].indexOf(c.id) < 0 && m[3].length < 8) m[3].push(c.id);
+      }
+      if (l.mk && !l.mk.length) delete l.mk;
+    }
+  }
+  // The years a family's marks cover: from the first child at 3 to the last at 15 or the day the family left.
+  ST.heightYears = (l, m) => {
+    const kids = m[3].map(P).filter((x) => x); if (!kids.length) return null;
+    const ln = kids[0].ln, stay = (l.wy || []).filter((w) => w[0] === ln && w[2] > 0).pop(), end = stay ? stay[2] : ST.T.day;
+    let y0 = 1e9, y1 = 0; kids.forEach((c) => { y0 = Math.min(y0, ST.year(c.b) + 3); y1 = Math.max(y1, Math.min(ST.year(c.b) + 15, ST.year(end))); });
+    return { ln: ln, y0: y0, y1: Math.max(y0, y1) };
+  };
+  // Moving in (wrapping ST.welcome, sim5.js, on its first call for a family new to the house): a family from away in a
+  // house with a dark mark hears about it from next door ('house', a story with a neighbour as the first to know); and
+  // the new family may find the last family's pencil marks on the kitchen doorframe ('heightmarks'), and keep them
+  // (trad over 50) or paint over them.
+  const welcome0 = ST.welcome;
+  ST.welcome = (h, cause, rate) => {
+    const r = welcome0(h, cause, rate);
+    if (rate == null && cause > 0) moveIn(h, cause);
+    return r;
+  };
+  function moveIn(h, cause) {
+    const T = ST.T, l = h.pl >= 0 ? T.L[h.pl] : null; if (!l || l.k !== 'home' || !l.mk) return;
+    const ad = ST.adults(h), head = ad[0]; if (!head) return;
+    const ce = T.ei[cause], dk = ST.darkMark(l);
+    if (ce && ce.k === 'arrived' && dk && T.ei[dk.mk[1]]) {
+      const nb = ST.nbAdults(head).filter((q) => q.hh !== h.i); let o = null; for (let i = 0; i < nb.length; i++) if (!o || nb[i].t[TR.nosy] > o.t[TR.nosy]) o = nb[i];
+      if (o) ST.rumor('house', [head.id], dk.mk[1], [o.id], { pl: l.i, mk: dk.mk[0] });
+    }
+    const hm = l.mk.find((m) => m[0] === 'heights' && P(m[3][0]) && P(m[3][0]).ln !== head.ln && h.m.indexOf(m[3][0]) < 0);
+    if (!hm || !ch(0.6)) return;
+    const y = ST.heightYears(l, hm); if (!y) return;
+    const kept = head.t[TR.trad] > 50;
+    ev('heightmarks', [head.id], { m: 1, p: l.i, c: [cause], x: { ln: y.ln, y0: y.y0, y1: y.y1, kept: kept ? 1 : 0 } });
+    if (!kept) { l.mk.splice(l.mk.indexOf(hm), 1); if (!l.mk.length) delete l.mk; }
+  }
+  // A house a family has left: its stay ends on the day the house stood empty (each month), and people born here who
+  // are buying won't take a house with a dark mark (ST.buyHome).
+  ST.wyClose = (l) => { const w = l.wy; if (w && w.length && w[w.length - 1][2] === 0) w[w.length - 1][2] = ST.C.day; };
+  ST.localSkip = (who, l) => !!(who && who.nat && l.mk && ST.darkMark(l));
+
+  // ---- Streets (R53): T.sts = { street: { cd 0-100, fix: the day it was last repaved } }.
+  // Every street on the map, the county road too; a new street comes in new.
+  const COUNTY = 'the county road';
+  const stsFill = (T) => {
+    if (!T.sts) T.sts = {};
+    for (let i = 0; i < T.L.length; i++) { const st = T.L[i].st; if (st && !T.sts[st]) T.sts[st] = { cd: (T.roads || []).some((r) => r.n === st) ? 95 : 70, fix: 0 }; } // (a street new since last year comes in new)
+  };
+  ST.stCd = (st) => { const s = ST.T.sts && ST.T.sts[st]; return s ? s.cd : 70; };
+  // Once a year the streets wear: 6 points; Creek Rd 10 more after a flood that year; Mill Rd 4 more while the mill
+  // runs over its usual orders. The county keeps its own road up (it sends a crew when it falls under 25).
+  function streetsYear(T) {
+    stsFill(T);
+    const ml = T.L[T.millId], busy = ml && ml.biz && !ml.biz.closed && ml.biz.ord > 100, flood = T.lastFlood && T.day - T.lastFlood < 366;
+    for (const st in T.sts) {
+      const s = T.sts[st];
+      s.cd = Math.max(0, s.cd - 6 - (st === 'Creek Rd' && flood ? 10 : 0) - (st === 'Mill Rd' && busy ? 4 : 0));
+      if (st === COUNTY && s.cd < 25) { s.cd = 90; s.fix = T.day; } // the county's crew, not the town's money or news
+    }
+  }
+  // The town repaves one street a year when the budget allows (budgetYear, sim4.js, after its 'budget' event): the
+  // worst, where a council member living on it counts 25 points, ranked once. Returns the 'repaved' event or -1.
+  ST.repave = (cause) => {
+    const T = ST.T, B = T.bud; stsFill(T);
+    if (!(cause > 0) || !T.ei[cause] || B.cash < 25000) return -1;
+    const live = {}; T.council.seats.forEach((id) => { const p = P(id), h = p && HH(p); if (h && h.pl >= 0) (live[T.L[h.pl].st] = live[T.L[h.pl].st] || []).push(id); });
+    const c = Object.keys(T.sts).filter((st) => st !== COUNTY && T.sts[st].cd < 60 && !(T.roads || []).some((r) => r.n === st && r.o > T.day));
+    if (!c.length) return -1;
+    const st = X.ranked(c, (x) => 100 - T.sts[x].cd + 25 * (live[x] || []).length, 10)[0], amt = 7000;
+    ST.mv('t', null, 'out', null, amt, 'repave');
+    T.sts[st].cd = 95; T.sts[st].fix = T.day;
+    return ev('repaved', live[st] || [], { m: 2, c: [cause], x: { st: st, amt: amt } });
+  };
+  // At the polls (X.voteScore): a voter on a street under 30 holds it against a council member whose own street was
+  // repaved in the last four years (6 points).
+  ST.streetPts = (v, c) => {
+    const T = ST.T; if (!T.sts || T.council.seats.indexOf(c.id) < 0) return 0;
+    const vh = HH(v), ch2 = HH(c); if (!vh || !ch2 || vh.pl < 0 || ch2.pl < 0) return 0;
+    const vs = T.sts[T.L[vh.pl].st], cs = T.sts[T.L[ch2.pl].st];
+    return vs && cs && vs !== cs && vs.cd < 30 && cs.fix && T.day - cs.fix < 1461 ? -6 : 0;
+  };
+
+  // ---- The creek below the mill (R56): b.dirt on the mill, T.creekIll (up to 12 cancer diagnoses on the creek side).
+  // A company-owned mill running over its usual orders dumps into the creek: 2 a month. Over 60, now and then the fish
+  // die ('fishkill', citing the company's purchase or the mill's expansion).
+  ST.millDirt = (pl, b) => {
+    const T = ST.T;
+    if (b.ord > 100 && T.flags.millCorp) { b.dirt = Math.min(100, (b.dirt || 0) + 2); if (!(b.dev > 0) || !T.ei[b.dev]) { b.dev = T.ei[T.flags.millCorp] ? T.flags.millCorp : lastAt(pl, 'expand'); if (b.dev > 0) X.hold(b.dev); } }
+    if ((b.dirt || 0) > 60 && b.dev > 0 && T.ei[b.dev] && ch(ST.TEST.fish || 1 / 24)) ev('fishkill', [], { m: 3, p: pl.i, c: [b.dev], x: { d: b.dirt } });
+  };
+  const lastAt = (pl, k) => { const T = ST.T; for (let i = T.E.length - 1; i >= 0; i--) if (T.E[i].k === k && T.E[i].p === pl.i) return T.E[i].i; return -1; };
+  const creekSide = (p) => { const h = HH(p), l = h && h.pl >= 0 ? ST.T.L[h.pl] : null; return !!(l && l.z === 'creek'); };
+  // The illness (health(), sim2.js): on the creek side, cancer is likelier the dirtier the creek (one roll as before).
+  ST.illPick = (p) => {
+    const T = ST.T, ml = T.L[T.millId], d = ml && ml.biz ? ml.biz.dirt || 0 : 0;
+    if (!d || !creekSide(p)) return ST.pick(D.ILLS);
+    const w0 = 1 + d / 100, tot = w0 + D.ILLS.length - 1; let r = rnd() * tot;
+    if (r < w0) return D.ILLS[0]; r -= w0; return D.ILLS[Math.min(D.ILLS.length - 1, 1 + Math.floor(r))];
+  };
+  ST.creekCase = (p, e) => { const T = ST.T; if (!creekSide(p) || !T.creekIll) return; T.creekIll.push(e); X.hold(e); if (T.creekIll.length > 12) T.creekIll.shift(); };
+  // Each month: three creek-side cancers in eight years and someone in those families with the nerve for it (ranked by
+  // nerve) takes it to the council ('cleanup', citing the newest), and falls out with the mill's owner or foreman. If it
+  // passes, or after two years on the table, the state fines the mill; three to eight years later the families settle.
+  ST.hook('month', () => {
+    const T = ST.T;
+    for (let i = 0; i < T.L.length; i++) { const l = T.L[i]; if (l.wy && !l.hh.length) ST.wyClose(l); }
+    const c = T.council, CI = T.creekIll; if (!CI) return;
+    const is = c.issues.find((i) => i.k === 'cleanup');
+    if (is) { if (T.day - is.born > 730) { c.issues.splice(c.issues.indexOf(is), 1); creekFine(is.last > 0 && T.ei[is.last] ? is.last : is.ev); } return; }
+    if (T.flags.cleanup || T.flags.millClosed || (c.rest && c.rest.cleanup > T.day)) return;
+    const recent = CI.filter((id) => T.ei[id] && T.day - T.ei[id].d < 2922); if (recent.length < 3) return;
+    const kin = [];
+    recent.forEach((id) => { const s = P(T.ei[id].w[0]); if (!s) return; [s.id, s.sp].concat(s.pa, s.kids, ST.sibs(s)).forEach((k) => { const q = k >= 0 ? P(k) : null; if (q && here(q) && age(q) >= 21 && !(q.job && q.job.pl === T.millId) && kin.indexOf(q) < 0) kin.push(q); }); });
+    if (!kin.length) return;
+    const act = X.ranked(kin, (q) => q.t[TR.nerve], 20)[0], newest = recent[recent.length - 1];
+    ST.raise('cleanup', newest);
+    const is2 = c.issues.find((i) => i.k === 'cleanup'); if (!is2) return; is2.by = act.id;
+    const ml = T.L[T.millId], own = ml.own >= 0 && here(P(ml.own)) ? P(ml.own) : ml.biz.staff.map(P).find((q) => q.job.role === 'foreman');
+    if (own && own !== act) { ST.bump(act, own, -25, -15); act.why['grudge' + own.id] = newest; own.why['grudge' + act.id] = newest; }
+  });
+  function creekFine(cause) {
+    const T = ST.T, pl = T.L[T.millId], b = pl.biz;
+    T.flags.cleanup = cause; ST.todo(ST.C.day + 3650, 'unflag', { flag: 'cleanup' });
+    if (T.flags.millClosed || b.closed || !(cause > 0)) { T.creekIll = []; return; }
+    const amt = 80000, own = pl.own >= 0 && here(P(pl.own)) ? P(pl.own) : null;
+    ST.mv('b', pl, 'out', null, amt, 'fine'); b.ord = Math.round(b.ord * 0.9); b.dirt = Math.max(0, (b.dirt || 0) - 30);
+    const e = ev('fined', own ? [own.id] : [], { m: 3, p: pl.i, c: [cause], x: { amt: amt } });
+    T.flags.cleanup = e;
+    // The families who sue: each one with a creek cancer on record, or the family left behind.
+    const hs = [];
+    T.creekIll.forEach((id) => { const s = T.ei[id] ? P(T.ei[id].w[0]) : null; if (!s) return; const who = here(s) ? s : [s.sp].concat(s.kids).map((k) => (k >= 0 ? P(k) : null)).find((q) => q && here(q) && age(q) >= 18); const h = who && HH(who); if (h && hs.indexOf(h.i) < 0) hs.push(h.i); });
+    T.creekIll = [];
+    if (hs.length) ST.todo(ST.C.day + 1095 + ri(1826), 'settled', { ev: e, hh: hs.slice(0, 12) });
+  }
+  ST.creekFine = creekFine;
+  ST.TODO.settled = (t) => {
+    const T = ST.T; if (!T.ei[t.ev]) return;
+    (t.hh || []).forEach((i) => {
+      const h = T.H[i]; if (!h || h.gone) return; const head = ST.adults(h)[0]; if (!head) return;
+      const amt = 20000 + ri(41) * 1000; ST.mv('in', null, 'h', h, amt, 'settled');
+      const e = ev('settled', [head.id], { m: 2, c: [t.ev], x: { s: 1, amt: amt } }); h.why.settled = e;
+    });
+  };
+  // Where people stand on the two new issues (stance(), sim3.js).
+  ST.stance3 = (p, k) => {
+    const T = ST.T, h = HH(p), l = h && h.pl >= 0 ? T.L[h.pl] : null;
+    if (k === 'eyesore') {
+      const is = T.council.issues.find((i) => i.k === 'eyesore'), st = is ? is.st : null;
+      if (l && l.st === st && l.k === 'home' && h.own) return l.cd < 25 ? -40 : (p.t[TR.trad] - 50) / 2 + 10;
+      return (p.t[TR.trad] - 55) / 4;
+    }
+    if (k === 'cleanup') {
+      let mill = 0; if (h) h.m.forEach((id) => { const q = P(id); if (q.job && q.job.pl === T.millId) mill++; });
+      return 4 + (p.t[TR.kind] - 50) / 5 - 20 * mill + (l && l.z === 'creek' ? 25 : 0) + (ST.remembers(p, 'fishkill') >= 0 ? 10 : 0);
+    }
+    return 0;
+  };
+  const enact0 = X.enact;
+  X.enact = (is, e) => { enact0(is, e); if (is.k === 'cleanup') creekFine(e); else if (is.k === 'eyesore') eyesoreDone(is); };
+  // Once a year: the streets wear, pencil marks go on the doorframes, and the run-down houses come up at the council.
+  ST.hook('year', () => { const T = ST.T; streetsYear(T); heights(T); eyesore(T); });
+
   // ---------- New towns and old saves ----------
   const init0 = X.init;
-  X.init = (T) => { init0(T); T.fam = {}; T.bank = { cash: 400000, rule: 0, n: 0 }; T.BL = []; };
+  X.init = (T) => { init0(T); T.fam = {}; T.bank = { cash: 400000, rule: 0, n: 0 }; T.BL = []; T.creekIll = []; T.sts = {}; stsFill(T); };
   // Data version 9 (S3): the family names, built once from the events the town still keeps and its grown-ups' standing
   // (no dice; a name already built is left alone, so it is safe to run twice).
   X.VSTEP[9] = (T) => {
@@ -563,6 +848,21 @@
     // the months left (so nobody starts owing more than the house is worth), citing the purchase if the town still has
     // it ("an old mortgage" if not). Every empty or rented house belongs to the bank until someone buys it.
     bankStep(T);
+    s3cStep(T);
+  };
+  // The streets, the creek and who lived where (S3-C): every street at 70, nobody sick from the creek yet, and each
+  // house's families from the names it has gone by, with the days not known (-1; shown without years). The family
+  // living there now is still there. Marks start from now. No dice; a town that has them is left alone.
+  const s3cStep = (T) => {
+    if (T.sts) return;
+    if (T.v >= 9 && ST.noteRepair) ST.noteRepair('streets', []);
+    T.sts = {}; T.L.forEach((l) => { if (l.st && !T.sts[l.st]) T.sts[l.st] = { cd: 70, fix: 0 }; });
+    T.creekIll = [];
+    T.L.forEach((l) => {
+      if (l.k !== 'home' || !l.was || !l.was.length || l.wy) return;
+      const cur = l.hh.length && T.H[l.hh[0]] ? T.P[T.H[l.hh[0]].m[0]] : null;
+      l.wy = l.was.slice(-8).map((n, i, a) => [n, -1, i === a.length - 1 && cur && cur.ln === n ? 0 : -1]);
+    });
   };
   // (Also run by X.tidy: a save made by S3-A's code is already at version 9 but has no bank yet.)
   const bankStep = (T) => {
@@ -582,7 +882,7 @@
     }
   };
   X.VMAX = 9;
-  const tidy9 = X.tidy; X.tidy = (T) => { tidy9(T); if ((T.v || 1) >= 9) bankStep(T); };
+  const tidy9 = X.tidy; X.tidy = (T) => { tidy9(T); if ((T.v || 1) >= 9) { bankStep(T); s3cStep(T); } };
 
   (ST.simLoaded = ST.simLoaded || {}).sim7 = 1;
 })(typeof window !== 'undefined' ? (window.ST = window.ST || {}) : (global.ST = global.ST || {}));

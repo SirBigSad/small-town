@@ -30,6 +30,7 @@
       + (who.length ? '<span class="faces">' + who.slice(0, 5).map((id) => LOOK.face(P(id), 32, { ring: false })).join('') + '</span>' : ''));
     h += UI.glance(A);
     h += UI.famNames(A);
+    h += UI.streets(A);
     // The town in numbers (E34).
     const mayor = T.council.mayor >= 0 ? P(T.council.mayor) : null, cases = W.caseCount(), kids = T.live.filter((id) => P(id).st === 'student').length;
     h += label('The town') + '<div class="list boxed">'
@@ -91,6 +92,16 @@
     return label('Family names') + '<p class="hint">A family name follows you: at work, at the polls, in front of a jury and when you marry. Tap one for everyone born with it.</p>'
       + (fn.best.length ? '<div class="list boxed">' + fn.best.map((x) => row(x, true)).join('') + '</div>' : '')
       + (fn.worst.length ? '<div class="list boxed">' + fn.worst.map((x) => row(x, false)).join('') + '</div>' : '');
+  };
+
+  // ---------- Streets (S3-C, R53): the worst three and the best three, and when each was last repaved ----------
+  UI.streets = (A) => {
+    W.use(A);
+    const s = W.streets ? W.streets() : { worst: [], best: [] };
+    if (!s.worst.length) return '';
+    const row = (x) => LOOK.row({ act: 'wheel', arg: 'map', icon: 'map', iconCls: x.cd < 30 ? '' : x.cd > 80 ? 'gold' : '', title: esc(x.st), sub: esc(W.streetWord(x.cd)) + ' · ' + (x.fix ? 'repaved ' + ST.year(x.fix) : 'not repaved in years') });
+    return label('Streets') + '<p class="hint">The town repaves one street a year when it has the money. Streets full of potholes are dashed on the map.</p>'
+      + '<div class="list boxed">' + s.worst.map(row).join('') + '</div>' + (s.best.length ? '<div class="list boxed">' + s.best.map(row).join('') + '</div>' : '');
   };
 
   // ---------- Only you know (E21, E36): chips, the favourite children folded, every secret sealed until tapped ----------

@@ -234,6 +234,9 @@
     // The pills (S2-C, R43): only the player can see them, with the injury they started with.
     const pi = gone || !W.pills ? null : W.pills(p);
     if (pi) h += '<div class="card secret-card"><span class="tag sec">Only you know</span><p class="ctext ink">' + esc(pi.text) + '</p><p class="ctext">' + esc(pi.sub) + '</p>' + (pi.why && once(pi.ev) ? btn('event', pi.ev, 'strainwhy', 'It started with this: ' + esc(pi.why)) : '') + '</div>';
+    // Settled with the mill (S3-C, R56): only the player knows what they got.
+    const se = gone || !W.settled ? null : W.settled(p);
+    if (se) h += '<div class="card secret-card"><span class="tag sec">Only you know</span><p class="ctext ink">' + esc(se.text) + '</p><p class="ctext">' + esc(se.sub) + '</p>' + (once(se.ev) ? btn('event', se.ev, 'strainwhy', 'See it') : '') + '</div>';
     // On their mind (S2-C, D9): the one thing weighing on them most this week.
     // (The pills already have their card: their worry would only say it again.)
     const wo0 = gone || !W.worry ? null : W.worry(p), wo = wo0 && !(pi && wo0.ev > 0 && (p.why || {}).pills === wo0.ev) ? wo0 : null;

@@ -69,7 +69,7 @@
   UI.hhMore = (A, h0, pl) => {
     const now = A.now(); let h = '<div class="shead"><span class="lbl">Belongings</span></div><div class="card">';
     h += kv('In the driveway', h0.truck ? 'A ’' + String(h0.truck.y).slice(2) + ' ' + h0.truck.mk + (h0.truck.c < 25 ? ', on its last legs' : h0.truck.c < 55 ? ', rough but running' : ', runs fine') : 'Nothing. They walk or catch rides.');
-    if (pl && (pl.k === 'home' || pl.k === 'farm') && pl.cd != null) h += kv('The house', pl.cd > 75 ? 'Well kept' : pl.cd > 50 ? 'Lived in' : pl.cd > 25 ? 'Needs work' : 'Falling apart') + bar(pl.cd, pl.cd < 30 ? 'var(--trouble)' : 'var(--family)') + (pl.k === 'home' ? kv('Worth about', money(X.value(pl))) + (h0.own ? kv('Property tax', money(Math.round(X.value(pl) * 0.0165 * ST.T.bud.rate)) + ' a year') : '') : '');
+    if (pl && (pl.k === 'home' || pl.k === 'farm') && pl.cd != null) h += kv('The house', pl.cd > 75 ? 'Well kept' : pl.cd > 50 ? 'Lived in' : pl.cd >= 35 ? 'Showing its age' : '<span class="tag role" style="margin-left:0">' + (pl.cd > 25 ? 'Needs work' : 'Falling apart') + '</span>') + bar(pl.cd, pl.cd < 30 ? 'var(--trouble)' : 'var(--family)') + (pl.k === 'home' ? kv('Worth about', money(X.value(pl))) + (h0.own ? kv('Property tax', money(Math.round(X.value(pl) * 0.0165 * ST.T.bud.rate)) + ' a year') : '') : '');
     (h0.hl || []).forEach((t) => { h += UI.heirRow(A, t, h0); });
     return h + '</div>';
   };

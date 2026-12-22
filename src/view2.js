@@ -262,6 +262,16 @@
     underwater: (e, F) => F.p(e.w[0]) + (e.w.length > 1 && P(e.w[1]) ? ' and ' + F.p(e.w[1]) : '') + ' owe more on the house than it’s worth.'
   });
   Object.assign(CAT, { loandenied: 'money', boughtrent: 'money', evicted: 'money', underwater: 'money' });
+  // Stage S3-C (R50, R51, R53, R56): houses that wear out and remember, the streets, the creek below the mill.
+  Object.assign(TXT, {
+    rundown: (e, F, T) => 'The house on ' + ((e.x && e.x.st) || (e.p >= 0 && T.L[e.p] ? T.L[e.p].st : 'the street')) + ' is getting away from ' + F.p(e.w[0]) + '.',
+    heightmarks: (e, F) => { const x = e.x || {}; return F.p(e.w[0]) + ' found pencil marks on the kitchen doorframe: the ' + x.ln + ' kids, ' + (x.y0 === x.y1 ? x.y0 : x.y0 + ' to ' + x.y1) + '. ' + (x.kept ? 'They left them there.' : 'They painted over them.'); },
+    repaved: (e, F) => 'The town repaved ' + e.x.st + (e.w.length ? ', where ' + (e.w.length === 1 ? F.p(e.w[0]) + ' lives' : e.w.map((id) => F.p(id)).join(' and ') + ' live') : '') + '.',
+    fishkill: () => 'Dead fish washed up at the creek bridge below the mill.',
+    fined: (e) => 'The state fined the mill ' + ST.cash(e.x.amt, e.d) + ' for what it put in the creek.',
+    settled: (e, F) => { const p = P(e.w[0]); return F.p(e.w[0]) + ' signed the papers with the mill and said ' + ST.pro(p, 'he') + '’d never talk about it.'; }
+  });
+  Object.assign(CAT, { rundown: 'family', heightmarks: 'family', repaved: 'town', fishkill: 'town', fined: 'work', settled: 'money' });
   Object.assign(CAT, { vfdretire: 'town', torch: 'town', pancake: 'town', rivalopen: 'work', pricewar: 'money', warover: 'work', farmback: 'work', farmsold: 'money', titlerun: 'school', gteam: 'school', ggame: 'school', gseason: 'school', gtitle: 'school' });
   Object.assign(CAT, { shortweeks: 'work', fullweeks: 'work', millrumor: 'gossip', millfight: 'town', millnotice: 'work', millreprieve: 'work', leanyear: 'money', shoplocal: 'town', shophit: 'work', petition: 'town', staked: 'town', newhouse: 'town', tight: 'money', secondjob: 'money', bill: 'money' });
 
@@ -486,6 +496,10 @@
     loandenied: (e, p) => (mine(e, p) ? 'Wore my good shirt to the bank. Didn’t matter. He’d made up his mind before I sat down.' : e.w[1] === p.id ? 'Had to turn one down at the bank today. It’s the job.' : ''),
     boughtrent: (e, p) => (mine(e, p) ? 'Signed for another house today. Rent pays the note, and then some.' : ''),
     evicted: (e, p) => (mine(e, p) ? 'We have till Friday to be out. The kids keep asking where we’re going.' : e.w[1] === p.id ? 'Had to put the renters out. I gave them more chances than most would.' : ''),
+    rundown: (e, p) => (mine(e, p) ? 'The porch step gave way under me today. I used to fix a thing like that in an afternoon.' : ''),
+    heightmarks: (e, p) => (mine(e, p) ? (e.x.kept ? 'Found somebody’s children on the kitchen doorframe, in pencil. We’re leaving them.' : 'Pencil marks on the kitchen doorframe. Somebody’s kids. We painted it Saturday.') : ''),
+    fishkill: () => 'You could smell the creek from the bridge. Dead fish all along the bank.',
+    settled: (e, p) => (mine(e, p) ? 'Signed it. The lawyer says it’s a good number. It doesn’t feel like anything.' : ''),
     underwater: (e, p) => (e.w.indexOf(p.id) >= 0 ? 'Looked at what the house would sell for. We owe more than that. We can’t even sell it and walk away.' : ''),
     stayed: () => 'We talked until the sun came up. We’re staying together.',
     fair: (e, p) => (mine(e, p) ? (e.x.n > 1 ? 'Won the pie contest again. That makes ' + e.x.n + '. I don’t mean to gloat. I do a little.' : 'Won the pie contest! The ribbon is on the refrigerator.') : 'Second at the fair, behind ' + nm1(e.w[0]) + '. Again.'),

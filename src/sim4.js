@@ -275,13 +275,15 @@
     // Most of what is left after the bills gets spent too, at the shops, on the kids, on a night out; careful families,
     // and homes where someone keeps house and the books, put more by, and money in the bank gets spent a little at a time.
     const head = h.m.map((id) => T.P[id]).find((p) => age(p) >= 18) || T.P[h.m[0]], keep = head ? clamp(ST.TUNE.keep.v + (head.t[TR.trad] - 50) / 400 + (head.t[TR.amb] - 50) / 500 + keeper * 0.1, 0.02, 0.4) : ST.TUNE.keep.v;
-    const spend0 = Math.max(0, inc - out) * (1 - keep) + Math.max(0, h.sav - 3000) * 0.01, bank = bk ? bk.other : 0, spend = Math.max(0, spend0 - bank);
-    return { inc: inc, out: out, spend: spend, drinkers: drinkers, cut: cut, j2: j2, bank: bank, mort: mb ? bk.mort : 0, miss: bk ? bk.miss : 0, m0: h.mort, rent: rent, lord: lord, rb: rent && !lord ? 1 : 0 };
+    // Heat in the cold months (S3-C, R50: ST.heatBill, sim7.js) comes out of the spending first, like the bank's loans.
+    const heat = ST.heatBill ? ST.heatBill(pl, day) : 0;
+    const spend0 = Math.max(0, inc - out) * (1 - keep) + Math.max(0, h.sav - 3000) * 0.01, bank = bk ? bk.other : 0, spend = Math.max(0, spend0 - bank - heat);
+    return { inc: inc, out: out, spend: spend, heat: heat, drinkers: drinkers, cut: cut, j2: j2, bank: bank, mort: mb ? bk.mort : 0, miss: bk ? bk.miss : 0, m0: h.mort, rent: rent, lord: lord, rb: rent && !lord ? 1 : 0 };
   };
   X.hasCond = (p, k) => { const a = p.hc; if (!a) return false; for (let i = 0; i < a.length; i++) if (a[i][0] === k) return true; return false; };
   X.risk = (p) => { if (!p.hc || !p.hc.length) return 1; let m = 1; p.hc.forEach((c) => { m += c[0] === 'heart' ? 0.6 : c[0] === 'lungs' ? 0.4 : c[0] === 'sugar' ? 0.2 : c[0] === 'bp' ? 0.15 : c[0] === 'mem' && c[2] >= 3 ? 0.6 : 0; }); return m; };
   X.skillWord = (p, k) => { const v = p.hb[k], T = ST.T; if (v >= 78) { let best = true; for (let i = 0; i < T.live.length; i++) { const o = T.P[T.live[i]]; if (o !== p && o.hb && o.hb[k] > v) { best = false; break; } } if (best) return 'best in town'; } return v < 28 ? 'learning' : v < 52 ? 'decent' : v < 76 ? 'good' : 'very good'; };
-  X.value = (l) => Math.round(38000 * (0.45 + (l.cd == null ? 60 : l.cd) / 110) * (l.st === 'Maple St' ? 1.15 : l.z === 'creek' ? (ST.T.flags.levee ? 0.9 : 0.75) : l.st === 'Ridge Rd' || l.st === 'Sunset Dr' || l.st === 'Orchard Ln' ? 1.2 : 1) * (ST.T.hv || 1) / 500) * 500;
+  X.value = (l) => Math.round(38000 * (0.45 + (l.cd == null ? 60 : l.cd) / 110) * (l.st === 'Maple St' ? 1.15 : l.z === 'creek' ? (ST.T.flags.levee ? 0.9 : 0.75) : l.st === 'Ridge Rd' || l.st === 'Sunset Dr' || l.st === 'Orchard Ln' ? 1.2 : 1) * (ST.T.hv || 1) * (ST.valueF ? ST.valueF(l) : 1) / 500) * 500; // (S3-C: its marks and its street, sim7.js)
   // A favor owed. The good turn itself (an event, if one was written down) is kept, so it can be named when called in.
   // The day of the good turn is kept, and the event itself while the town still remembers it (help in a hard week is kept for good).
   X.owe = (helper, helped, evId) => { helper.fv = helper.fv || {}; helper.fv[helped.id] = (helper.fv[helped.id] || 0) + 1; const e = evId > 0 ? ST.T.ei[evId] : null; (helper.fe = helper.fe || {})[helped.id] = [e ? evId : -1, ST.C.day]; if (e && e.k === 'help' && !ST.coarse) e.keep = 1; };
@@ -711,7 +713,7 @@
   function truck(h, ad) {
     const T = ST.T, C = ST.C, t = h.truck, g = find('garage');
     if (!t) { if (h.sav > 5000 && ch(0.2)) { ST.mv('h', h, 'out', null, 3000, 'truck'); h.truck = { mk: pick(D.TRUCKS), y: C.y - 3 - ri(8), c: 60 + ri(30) }; } return; }
-    t.c -= 0.5 + rnd();
+    t.c -= (0.5 + rnd()) * (ST.stCd && h.pl >= 0 && ST.stCd(T.L[h.pl].st) < 30 ? 1.4 : 1); // a bad street wears a truck out (S3-C)
     if (rnd() < (100 - t.c) / 1100) { const cost = 250 + ri(8) * 100; ST.mv('h', h, 'out', null, cost, 'truck'); if (g) { ST.mv('in', null, 'b', g, cost * 0.7, 'truck'); g.biz.rin = (g.biz.rin || 0) + Math.round(cost * 0.7); } else T.leak += cost; t.c += 8; if (ad && ch(0.4)) mom([ad.id], '{0}’s ’' + String(t.y).slice(2) + ' ' + t.mk + ' broke down on the county road.', 'money'); }
     if ((t.c < 12 || C.y - t.y > 19) && h.sav > 7000) { ST.mv('h', h, 'out', null, 5000 + ri(5) * 1000, 'truck'); h.truck = { mk: pick(D.TRUCKS), y: C.y - ri(4), c: 88 + ri(10) }; if (ad && ch(0.5)) mom([ad.id], '{0} pulled up in a new ' + h.truck.mk + '. People noticed.', 'town'); }
     else if (h.sav < -6000 && ad && ch(0.06)) {
@@ -734,6 +736,9 @@
       const handy = h.m.some((id) => P(id).hb && P(id).hb.wood > 55), cost = Math.round((2500 + ri(4) * 500) * (handy ? 0.55 : 1)), hw = find('hardware');
       ST.mv('h', h, 'out', null, cost, 'repairs'); if (hw) { ST.mv('in', null, 'b', hw, cost * 0.45, 'repairs'); hw.biz.rin = (hw.biz.rin || 0) + Math.round(cost * 0.45); } else T.leak += cost * 0.45; pl.cd = Math.min(100, pl.cd + 30);
       if (ad && ch(0.5)) mom([ad.id], pick(['{0} put a new roof on the house.', '{0} rebuilt the front porch' + (handy ? ' with ' + his(ad) + ' own two hands.' : '.'), '{0} had the house painted. It was time.']), 'money', { p: pl.i });
+    } else if (h.own && pl.k === 'home' && ad && ST.oldFix && age(ad) > 75 && pl.cd < 55 && h.sav <= 7000 && !h.m.some((id) => P(id).hb && P(id).hb.wood > 40) && ch(0.08)) {
+      // An owner over 75 with little money and no hands for it: family or a neighbour may do it, or nobody (S3-C, R50).
+      ST.oldFix(h, pl, ad);
     } else if (!h.own && pl.k === 'home' && ST.lordFix && pl.cd < 55) {
       // A rented house: the landlord fixes it, or doesn't (S3-B, R48).
       ST.lordFix(h, pl, (cost) => { const hw = find('hardware'); if (hw) { ST.mv('in', null, 'b', hw, cost * 0.45, 'repairs'); hw.biz.rin = (hw.biz.rin || 0) + Math.round(cost * 0.45); } else T.leak += cost * 0.45; });
@@ -741,6 +746,7 @@
       const o = owedBy(ad, (x) => x.hh !== h.i && x.hb && (x.hb.wood > 40 || x.hb.engine > 40) && age(x) < 70);
       if (o) { pl.cd = Math.min(100, pl.cd + 25); X.callIn(ad, o, 'came over with a ladder and fixed the roof', []); }
     } else if (pl.cd < 22 && ad && ch(0.05)) { h.ten = clamp(h.ten + 6, 0, 100); mom([ad.id], '{0} put a bucket under the leak in the kitchen again.', 'money', { s: 1 }); }
+    if (h.own && pl.k === 'home' && ad && ST.rundown && pl.cd < 15 && age(ad) > 75) ST.rundown(h, pl, ad); // (S3-C, R50)
   }
   function loans(h, ad) {
     const T = ST.T, C = ST.C;
@@ -1027,9 +1033,12 @@
   function budgetYear() {
     const T = ST.T, B = T.bud, C = ST.C, net = Math.round(B.cash - (B.last != null ? B.last : B.cash));
     B.net = net; B.last = B.cash; (B.hist = B.hist || []).push(Math.round(B.cash / 1000)); if (B.hist.length > 40) B.hist.shift();
-    if (C.y > T.founded + 3) ev('budget', [], { m: Math.abs(net) > 25000 ? 2 : 1, x: { net: net, cash: Math.round(B.cash) } });
+    const be = C.y > T.founded + 3 ? ev('budget', [], { m: Math.abs(net) > 25000 ? 2 : 1, x: { net: net, cash: Math.round(B.cash) } }) : -1;
+    // The worst street gets repaved when the money is there (S3-C, R53: ST.repave, sim7.js; it used to be a line in 'spent').
+    const bc = T.eid - 1; // (what the raises below cite: the budget event when there was one, as before)
+    if (ST.repave && be > 0) ST.repave(be);
     const has = (k) => T.council.issues.some((i) => i.k === k);
-    if ((B.cash < -25000 || (B.cash < 20000 && net < -6000)) && !has('taxup') && !T.flags.taxup) ST.raise('taxup', T.eid - 1);
+    if ((B.cash < -25000 || (B.cash < 20000 && net < -6000)) && !has('taxup') && !T.flags.taxup) ST.raise('taxup', bc);
     if (B.cash > 45000 && B.cut > 0 && ch(0.5)) {
       // Money is back: the job that was cut comes back, the police first. B.cl lists what was cut, oldest first.
       // A town saved before that list was kept looks for whatever is below its usual size instead.
@@ -1044,10 +1053,10 @@
     if (B.cash < -70000 && C.y > T.founded + 8 && (!B.cy || C.y - B.cy >= 3)) {
       // No money left: somebody on the town's payroll goes.
       const pl = ['police', 'hall', 'school', 'library'].map(find).filter((l) => l && l.biz.staff.length > 1 && l.biz.cap > 1)[0];
-      if (pl) { const s = pl.biz.staff.map(P).sort((x, y) => y.job.since - x.job.since)[0]; pl.biz.cap--; B.cut++; (B.cl = B.cl || []).push(pl.k); B.cy = ST.C.y; const e = ev('cuts', [s.id], { m: 3, p: pl.i, c: [T.eid - 1, T.council.last.taxup], x: { role: s.job.role }, f: -2 }); ST.lose(s, 'laidoff', [e]); ST.mv('in', null, 't', null, 30000, 'cuts'); }
-    } else if (B.cash > 125000 && B.rate > 1 && !has('taxdown') && !T.flags.taxdown) ST.raise('taxdown', T.eid - 1);
-    else if (B.cash > 130000) { const sp = Math.round((B.cash - 100000) * 0.5 / 1000) * 1000; ST.mv('t', null, 'out', null, sp, 'townspend'); if (sp >= 15000) ev('spent', [], { m: 1, x: { amt: sp, on: pick(['repaving Elm St', 'a new roof for the school', 'a new truck for the road crew', 'fixing the bridge on Church St', 'new books for the library', 'lights for the ball field']) } }); }
-    else if (B.cash > 90000 && !has('taxdown') && !T.flags.taxdown && ch(0.5)) ST.raise(ch(0.5) ? 'taxdown' : pick(['park', 'pool', 'sidewalks'].filter((k) => !T.flags[k]).concat(['taxdown'])), T.eid - 1);
+      if (pl) { const s = pl.biz.staff.map(P).sort((x, y) => y.job.since - x.job.since)[0]; pl.biz.cap--; B.cut++; (B.cl = B.cl || []).push(pl.k); B.cy = ST.C.y; const e = ev('cuts', [s.id], { m: 3, p: pl.i, c: [bc, T.council.last.taxup], x: { role: s.job.role }, f: -2 }); ST.lose(s, 'laidoff', [e]); ST.mv('in', null, 't', null, 30000, 'cuts'); }
+    } else if (B.cash > 125000 && B.rate > 1 && !has('taxdown') && !T.flags.taxdown) ST.raise('taxdown', bc);
+    else if (B.cash > 130000) { const sp = Math.round((B.cash - 100000) * 0.5 / 1000) * 1000; ST.mv('t', null, 'out', null, sp, 'townspend'); if (sp >= 15000) ev('spent', [], { m: 1, x: { amt: sp, on: pick(['a new roof for the town hall', 'a new roof for the school', 'a new truck for the road crew', 'fixing the bridge on Church St', 'new books for the library', 'lights for the ball field']) } }); }
+    else if (B.cash > 90000 && !has('taxdown') && !T.flags.taxdown && ch(0.5)) ST.raise(ch(0.5) ? 'taxdown' : pick(['park', 'pool', 'sidewalks'].filter((k) => !T.flags[k]).concat(['taxdown'])), bc);
   }
   X.enact = (is, e) => { const B = ST.T.bud; if (is.k === 'taxup') { B.rate = r1(Math.min(1.9, B.rate + 0.2)); ST.todo(ST.C.day + 900, 'unflag', { flag: 'taxup' }); } else if (is.k === 'taxdown') { B.rate = r1(Math.max(0.6, B.rate - 0.15)); ST.todo(ST.C.day + 1800, 'unflag', { flag: 'taxdown' }); } else if (is.k === 'park' || is.k === 'pool' || is.k === 'sidewalks' || is.k === 'levee' || is.k === 'merge') ST.mv('t', null, 'out', null, is.k === 'pool' ? 60000 : is.k === 'levee' ? 45000 : is.k === 'merge' ? 30000 : 20000, 'project'); };
 
@@ -1174,7 +1183,7 @@
       if (bk) { race.prom[p.id] = bk; X.promise('vote', p, null, -1, ST.C.day + 800, { k: bk[0], dir: bk[1] }); }
     });
   };
-  X.voteScore = (v, c, race) => { const pr = race && race.prom ? race.prom[c.id] : null; return (ST.lordPts ? ST.lordPts(v, c) : 0) + (pr ? clamp(ST.stance(v, pr[0]) * pr[1] / 6, -12, 12) : 0) + (X.owes(v, c) ? 10 : 0) + (X.lean(v) !== 'swing' && X.lean(v) === X.lean(c) ? 5 : 0) + (v.r[c.id] ? clamp(v.r[c.id][1] / 4, -15, 15) : 0); }; // trust counts
+  X.voteScore = (v, c, race) => { const pr = race && race.prom ? race.prom[c.id] : null; return (ST.lordPts ? ST.lordPts(v, c) : 0) + (ST.streetPts ? ST.streetPts(v, c) : 0) + (pr ? clamp(ST.stance(v, pr[0]) * pr[1] / 6, -12, 12) : 0) + (X.owes(v, c) ? 10 : 0) + (X.lean(v) !== 'swing' && X.lean(v) === X.lean(c) ? 5 : 0) + (v.r[c.id] ? clamp(v.r[c.id][1] / 4, -15, 15) : 0); }; // trust counts
   X.afterElection = (e) => {
     const T = ST.T, c = T.council;
     T.W.forEach((w) => { if (w.k === 'vote' && !w.st) { if (c.seats.indexOf(w.a) < 0) w.st = 3; else { w.ev = e; if (w.a === c.mayor && w.x.dir > 0 && !T.flags[w.x.k]) ST.raise(w.x.k, e); } } });
@@ -1221,7 +1230,7 @@
     const pool = fresh.length ? fresh : lots.length ? lots : creek; if (!pool.length) return;
     const l = pool[ri(pool.length)], r = (T.roads || []).find((x) => x.n === l.st);
     // A burned-out shell on the lot is cleared first (S1.2-C, the law p-ruin: a new house went up on a ruin, which stayed one).
-    delete l.ruin; l.k = 'home'; ST.placesChanged(); l.b = C.day; l.hh = []; l.was = []; l.ab = 0; l.own = -1; l.v = C.day; l.cd = 92 + ri(8);
+    delete l.ruin; l.k = 'home'; ST.placesChanged(); l.b = C.day; l.hh = []; l.was = []; delete l.wy; delete l.mk; l.ab = 0; l.own = -1; l.v = C.day; l.cd = 92 + ri(8);
     ev('newhouse', [], { m: 2, p: l.i, c: [r && r.ev != null ? r.ev : l.z === 'creek' ? T.flags.levee : lastFill()], x: { st: l.st } });
   }
   function streets() {

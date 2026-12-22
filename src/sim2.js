@@ -9,7 +9,7 @@
   const followed = (p) => ST.T.follow && ST.T.follow.indexOf(p.id) >= 0;
 
   // ---------- rumors: who knows what, and which version ----------
-  const SEV = ST.SEV = { affair: 18, theft: 14, drinking: 6, debt: 5, pregnant: 5, fired: 6, health: -3, fight: 6, arson: 20, jail: 8, past: 7 };
+  const SEV = ST.SEV = { affair: 18, theft: 14, drinking: 6, debt: 5, pregnant: 5, fired: 6, health: -3, fight: 6, arson: 20, jail: 8, past: 7, house: 3 };
   ST.rumor = (k, about, evId, knowers, x) => {
     const T = ST.T, r = { i: T.R.length, k: k, ev: evId, ab: about, born: ST.C.day, v: [{ w: about.slice(), tw: 0, by: -1 }], kn: {}, n: 0, pub: 0, dead: 0 };
     if (x) r.x = x;
@@ -1023,7 +1023,7 @@
     let sp = null;
     if (o.at) sp = D.SPOTS.find((x) => x[1] === o.at);
     if (!sp) {
-      const w = D.SPOTS.map((x) => { const f = x[2]; return (drunk ? f.drunk || 1 : 1) * (night ? f.night || 1 : 1) * (ice ? f.ice || 1 : 1) * (teen ? f.teen || 1 : 1) * (x[1] === 'main' && T.flags.stoplight ? 0.3 : 1) * (f.shift ? (T.flags.millClosed ? 0.2 : shift ? f.shift : 0.4) : 1); });
+      const w = D.SPOTS.map((x) => { const f = x[2]; return (drunk ? f.drunk || 1 : 1) * (night ? f.night || 1 : 1) * (ice ? f.ice || 1 : 1) * (teen ? f.teen || 1 : 1) * (x[1] === 'main' && T.flags.stoplight ? 0.3 : 1) * (f.shift ? (T.flags.millClosed ? 0.2 : shift ? f.shift : 0.4) : 1) * (x[1] === 'county' && T.sts && T.sts['the county road'] ? 1 + Math.max(0, 40 - T.sts['the county road'].cd) / 40 : 1); }); // (S3-C: the county road worn)
       let r = rnd() * w.reduce((s, v) => s + v, 0); sp = D.SPOTS[D.SPOTS.length - 1];
       for (let i = 0; i < w.length; i++) { r -= w[i]; if (r < 0) { sp = D.SPOTS[i]; break; } }
     }
@@ -1213,7 +1213,8 @@
     if (a > 45 && ch(0.5)) {
       // A long illness follows a long condition (I28): a weak heart gives out, bad lungs get worse.
       const fit = ST.X.hasCond(p, 'heart') ? ['a bad heart', 'heart'] : ST.X.hasCond(p, 'lungs') ? ['lung trouble', 'lungs'] : null, follows = fit && ch(0.7);
-      const k = follows ? fit[0] : pick(D.ILLS), e = ev('diagnosed', [p.id], { m: 2, c: follows ? condEv(p, [fit[1]]) : [], x: { k: k }, f: -3 });
+      const k = follows ? fit[0] : ST.illPick ? ST.illPick(p) : pick(D.ILLS), e = ev('diagnosed', [p.id], { m: 2, c: follows ? condEv(p, [fit[1]]) : [], x: { k: k }, f: -3 });
+      if (k === 'cancer' && ST.creekCase) ST.creekCase(p, e); // on the creek side below the mill (S3-C, R56)
       p.ill = { k: k, until: C.day + 60 + ri(260), ev: e };
       ST.rumor('health', [p.id], e, HH(p) ? HH(p).m.slice() : [p.id]);
       if (HH(p)) ST.mv('h', HH(p), 'out', null, 2500, 'doctor');

@@ -108,6 +108,13 @@
     const nt = w.pillhelp != null && T.ei[w.pillhelp] ? ST.P(T.ei[w.pillhelp].w[0]) : null;
     return { text: W.adult(text), sub: (since ? 'Pills ' + since + '. ' : '') + (nt ? nt.fn + ' has noticed.' : 'Nobody knows how bad it is.'), why: c0 ? firstSentences(ST.text(c0), 1, 140) : '', ev: c0 ? c0.i : -1 };
   };
+  // S3-C (R56): a family that settled with the mill over the creek, which only the player can see: { text, ev } or null.
+  W.settled = (p) => {
+    const T = ST.T; if (!p || p.d || p.aw || p.hh < 0) return null;
+    const h = T.H[p.hh], id = h && h.why ? h.why.settled : null, e = id != null ? T.ei[id] : null; if (!e || e.k !== 'settled') return null;
+    const amt = e.x && e.x.amt ? ' for ' + ST.cash(e.x.amt, e.d) : '';
+    return { text: 'The family settled with the mill over the creek in ' + ST.year(e.d) + amt + '.', sub: 'They signed a paper never to talk about it.', ev: e.i };
+  };
   // S2-C (D9): what is on someone's mind (ST.worry, sim6.js), in plain words: { text, ev } or null, such as "Whether
   // the mill lasts until he is 62. He hasn’t said it to Pam." Only you know. Display only.
   const CONDW = { back: 'back', hand: 'hand', heart: 'heart', lungs: 'lungs', sugar: 'sugar', bp: 'blood pressure', arth: 'joints', knees: 'knees', ears: 'hearing', mem: 'memory' };
@@ -631,6 +638,7 @@
       const p = P(id); if (!p || p.d || p.aw) return;
       const pl = p.pill ? W.pills(p) : null; if (pl) add('pp' + p.id, p.id, -1, 'health', pl.text + ' ' + pl.sub, p.pill >= 2 ? 3 : 2);
       const sx = W.strain(p); if (sx) add('sx' + p.id, p.id, -1, 'health', sx.text + (sx.why ? ' It started with this: ' + sx.why : ''), 2);
+      const se = W.settled(p); if (se && T.ei[se.ev].w[0] === p.id) add('se' + p.id, p.id, -1, 'money', se.text + ' ' + se.sub, 2);
     });
     return out;
   });
@@ -1165,6 +1173,8 @@
     fire: (e, x) => { const where = x.name || (e.w.length && P(e.w[0]) ? 'the ' + ST.lnAt(P(e.w[0]), e.i) + ' home' : 'a house'); return x.saved ? 'Fire at ' + where + '; the volunteers save it' : 'Fire destroys ' + where; },
     flood: (e, x) => (x.levee ? 'Levee holds as the creek rises' : 'Creek floods Creek Rd and the trailer park'),
     foreclosed: (e, x) => P(e.w[0]) && (x.own ? 'Bank takes the ' + ST.lnAt(P(e.w[0]), e.i) + ' house' : 'The ' + ST.lnAt(P(e.w[0]), e.i) + ' family put out'),
+    fishkill: () => 'Dead fish in the creek below the mill',
+    fined: (e, x) => 'State fines the mill ' + ST.cash(x.amt, e.d) + ' over the creek',
     trailerfire: (e, x) => 'Trailer burns at ' + ST.pnEv(e, ST.T) + (x.saved ? '; the volunteers get there in time' : ''),
     evicted: (e, x) => P(e.w[0]) && P(e.w[1]) && ST.full(P(e.w[1])) + ' puts the ' + ST.lnAt(P(e.w[0]), e.i) + ' family out' + (x.st ? ' on ' + x.st : ''),
     founded: (e, x) => ST.T.name + ' is founded' + (x.n ? ': ' + x.n + ' come to work the new mill' : ''),
@@ -1632,6 +1642,12 @@
     if (item.kind === 'one' && item.e.k === 'loandenied') return { text: v('loandenied', ['The bank said no.', 'Turned down at the bank. That stings.', 'It’s who you know, down at the bank.']), pose: 'squint' };
     if (item.kind === 'one' && item.e.k === 'underwater') return { text: v('underwater', ['Owing more than it’s worth. Ouch.', 'Bad time to have bought.']), pose: 'sad' };
     if (item.kind === 'one' && item.e.k === 'boughtrent') return { text: v('boughtrent', ['Somebody’s turning landlord.', 'One more house with a landlord.']), pose: 'talk' };
+    // Old houses, the streets and the creek (S3-C, R50-R56).
+    if (item.kind === 'one' && item.e.k === 'fishkill') return { text: v('fishkill', ['That creek smells wrong.', 'Dead fish below the mill. Not good.', 'Somebody should ask the mill about that.']), pose: 'squint' };
+    if (item.kind === 'one' && item.e.k === 'fined') return { text: v('fined', ['The state finally stepped in.', 'The mill has to pay for the creek.']), pose: 'squint' };
+    if (item.kind === 'one' && item.e.k === 'repaved') return { text: v('repaved', ['Smooth road at last.', 'No more potholes on that one.', 'Funny which street got done first.']), pose: 'cheer' };
+    if (item.kind === 'one' && item.e.k === 'heightmarks') return { text: v('heightmarks', ['Houses remember.', 'Somebody grew up in that kitchen.']), pose: 'talk' };
+    if (item.kind === 'one' && item.e.k === 'rundown') return { text: v('rundown', ['That house needs more than one pair of hands.', 'Old houses and old knees.']), pose: 'sad' };
     if (item.kind === 'one' && item.e.k === 'livedown') return { text: v('livedown', ['A name can change, if you work at it.', 'Proved them all wrong.']), pose: 'cheer' };
     if (item.kind === 'small') return { text: v('small', SMALLSAY), pose: 'talk' };
     return { text: v(CSAY[item.pose] ? item.pose : 'talk', CSAY[item.pose] || CSAY.talk), pose: item.pose };
@@ -1640,6 +1656,35 @@
   // ======== Stage 4B: skipping ahead a day or a week (E40) ========
   // The biggest thing that happened while skipping, as ST.TIME.biggest picks it (bigger first, your people first), but
   // only something that can be seen by now and said out loud. A quiet stretch: the biggest public story it had.
+  // A house's past (S3-C, R51): its marks, newest first, as { t, ev, s (Only you know) }, and the families who lived there.
+  W.houseMarks = (l) => {
+    const T = ST.T, out = [];
+    (l.mk || []).slice().reverse().forEach((m) => {
+      const e = m[1] > 0 ? T.ei[m[1]] : null, y = ST.year(m[2]), who = typeof m[3] === 'number' && m[3] >= 0 ? P(m[3]) : null;
+      const one = (p, a) => 'The ' + ST.lnAt(p, e ? e.i : null) + ' ' + (a < 18 ? (p.sex === 'f' ? 'girl' : 'boy') : p.sex === 'f' ? 'woman' : 'man');
+      let t = '';
+      if (m[0] === 'heights') { const hy = ST.heightYears(l, m); if (hy) t = 'Pencil marks on the kitchen doorframe: the ' + hy.ln + ' kids, ' + (hy.y0 === hy.y1 ? hy.y0 : hy.y0 + ' to ' + hy.y1); }
+      else if (m[0] === 'death' && who) t = one(who, e && e.x ? e.x.a : 30) + ' died here, ' + y;
+      else if (m[0] === 'killing' && who) t = one(who, Math.floor((m[2] - who.b) / 365.25)) + ' was killed here, ' + y;
+      else if (m[0] === 'fire') t = 'A fire, ' + y + (e && e.x && e.x.saved ? '. The volunteers saved the house' : '');
+      else if (m[0] === 'flood') t = 'The creek came into the house, ' + y;
+      else if (m[0] === 'foreclosed') t = 'The bank took it' + (who ? ' from the ' + ST.lnAt(who, e ? e.i : null) + ' family' : '') + ', ' + y;
+      if (t) out.push({ t: t, ev: e ? e.i : -1, s: !!(e && e.x && e.x.s) });
+    });
+    return out;
+  };
+  W.houseFamilies = (l) => {
+    const w = l.wy; if (!w || !w.length) return (l.was || []).filter((x, i, a) => a.indexOf(x) === i).map((n) => ({ ln: n, t: n }));
+    return w.slice().reverse().map((x) => ({ ln: x[0], t: x[0] + (x[1] > 0 ? (x[2] === 0 ? ', since ' + ST.year(x[1]) : x[2] > 0 ? ', ' + (ST.year(x[1]) === ST.year(x[2]) ? ST.year(x[1]) : ST.year(x[1]) + ' to ' + ST.year(x[2])) : '') : x[2] === 0 ? ', living here now' : '') }));
+  };
+  // The streets (S3-C, R53): how one is, in a word, and the town's worst and best with when each was last repaved.
+  W.streetWord = (cd) => (cd > 80 ? 'Smooth' : cd > 55 ? 'Fair' : cd >= 30 ? 'Patched' : 'Full of potholes');
+  W.streets = () => {
+    const T = ST.T, S = T.sts || {}, all = Object.keys(S).filter((st) => st !== 'the county road' && T.L.some((l) => l.st === st && l.k !== 'lot')).map((st) => ({ st: st, cd: S[st].cd, fix: S[st].fix })).sort((a, b) => a.cd - b.cd || (a.st < b.st ? -1 : 1));
+    if (all.length < 2) return { worst: all, best: [] };
+    const n = Math.min(3, Math.floor(all.length / 2));
+    return { worst: all.slice(0, n), best: all.slice(-n).reverse() };
+  };
   W.skipBig = (T, from, follow, now) => {
     const ok = (e) => e && ST.visible(e, now) && ST.printable(e) && !W.hushed(e) && !ST.dupe(e);
     const e = ST.TIME && ST.TIME.biggest ? ST.TIME.biggest(T, from, follow) : null;
