@@ -1720,6 +1720,7 @@ ST.GUIDE.forEach((c, i) => draw('guide ' + c[0], () => UI.guide(A), () => { V.ar
       if (!new RegExp('The ' + p.bn + ' name: well thought of').test(now)) bad(ST.full(p) + '’s page does not say the ' + p.bn + ' name is well thought of');
       f.s = -30; now = txt2(page(p, 'now'));
       if (!new RegExp('The ' + p.bn + ' name: a hard name').test(now)) bad(ST.full(p) + '’s page does not say the ' + p.bn + ' name is a hard name');
+      f.s = -60; // (the hardest name in town: S4-C's towns may hold another name under -30)
       const town = txt2(drawIt('s3a town', (A2) => UI.more(A2)));
       if (!/Family names/.test(town) || town.indexOf('The ' + p.bn + ' name') < 0) bad('the Town tab’s Family names does not list the ' + p.bn + ' name');
       if (BAD.test(town)) bad('the Town tab reads wrong');
@@ -2010,7 +2011,9 @@ ST.GUIDE.forEach((c, i) => draw('guide ' + c[0], () => UI.guide(A), () => { V.ar
     } finally { a.cp = k[0]; b.cp = k[1]; a.com.town = k[2]; b.com.town = k[3]; }
   } else console.log('note: fewer than two commuters to test the carpool');
   // Three in the morning: a baby in a house lights its window, and the place sheet says why.
-  { const fam = T.live.map(P).find((x) => ST.age(x, T.day) > 20 && ST.age(x, T.day) < 40 && x.kids.length && HH(x) && HH(x).pl >= 0 && x.hh === P(x.kids[x.kids.length - 1]).hh);
+  // (Neither parent at work in the night: the one whose turn it is would be at the mill, the bar or on patrol.)
+  const nightJob = (x) => !!x && !!x.job && (x.job.sh === 2 || /^(bar|police|farm)$/.test(T.L[x.job.pl].k));
+  { const fam = T.live.map(P).find((x) => ST.age(x, T.day) > 20 && ST.age(x, T.day) < 40 && x.kids.length && HH(x) && HH(x).pl >= 0 && x.hh === P(x.kids[x.kids.length - 1]).hh && !nightJob(x) && !(x.sp >= 0 && nightJob(P(x.sp))));
     if (fam) {
       const kid = P(fam.kids[fam.kids.length - 1]), b0 = kid.b;
       try { kid.b = T.day - 100; fresh();
@@ -2046,6 +2049,64 @@ ST.GUIDE.forEach((c, i) => draw('guide ' + c[0], () => UI.guide(A), () => { V.ar
   } finally { made.forEach(() => { const e = T.E.pop(); delete T.ei[e.i]; }); W.cache.clear(); }
   if (ST.pack() !== before) bad('the S4-B checks changed the town');
   console.log('S4-B: ' + hands.length + ' mill hands on their shifts, a night hand’s day (' + nh + ' blocks) and numbers, the carpool, lit windows at three, the legend, ' + evs.length + ' new lines checked.');
+}
+// S4-C (R8, R17, D14): Trained by on the Now tab, trained N in a staff list, Gifts on the Story tab, a sign in the yard on
+// the house's page and the Map, the weeks after in the mood, and the new kinds' words.
+{
+  const bad = (w) => { fails++; console.log('FAIL S4-C: ' + w); }, W = ST.W, before = ST.pack();
+  const txt2 = (h) => h.replace(/<[^>]+>/g, ' ');
+  const drawIt = (name, fn, set) => { const H2 = DA.harness(ST, T, { quiet: true }); W.use(H2.A); W.cache.clear(); try { return H2.draw(name, () => fn(H2.A), () => set && set(H2.V)); } finally { W.use(A); W.cache.clear(); } };
+  const ppl = T.live.map(P), nGift = { kid: 0, grown: 0 };
+  // Trained by: someone at work with a mentor at the same place.
+  const ap = ppl.find((q) => q.job && q.ment >= 0 && P(q.ment) && !P(q.ment).d);
+  const keep = [];
+  const tmp = (o, k, v) => { keep.push([o, k, o[k]]); o[k] = v; };
+  try {
+    let a = ap;
+    if (!a) { const w = ppl.filter((q) => q.job && q.job.role !== 'owner'); const m = w.find((q) => w.some((r) => r !== q && r.job.pl === q.job.pl)); a = w.find((r) => r !== m && r.job.pl === m.job.pl); tmp(a, 'ment', m.id); }
+    const m = P(a.ment);
+    const now = txt2(drawIt('s4c now', (A2) => UI.person(A2), (V2) => { V2.arg = a.id; V2.tab = 'now'; }));
+    if (now.indexOf('Trained by') < 0 || now.indexOf(ST.full(m)) < 0) bad('the Now tab has no “Trained by ' + ST.full(m) + '”');
+    const pl = txt2(drawIt('s4c place', (A2) => UI.place(A2), (V2) => { V2.arg = a.job.pl; }));
+    if (!/trained \d/.test(pl)) bad('the staff list at ' + ST.plName(T.L[a.job.pl]) + ' does not say who trained how many');
+    // Gifts: a child shown by a parent, and a grown-up who could have been.
+    const kid = ppl.find((q) => ST.age(q, T.day) >= 8 && ST.age(q, T.day) < 17 && ST.tal(q).length);
+    if (kid) { tmp(kid, 'tl', 30); const g = W.gifts(kid); if (!g.length || !/^A gift for /.test(g[0].t)) bad('a child’s gift reads ' + JSON.stringify(g)); else nGift.kid++;
+      const st = txt2(drawIt('s4c story', (A2) => UI.person(A2), (V2) => { V2.arg = kid.id; V2.tab = 'life'; })); if (st.indexOf('Gifts') < 0) bad('the Story tab has no Gifts card'); }
+    const gr = ppl.find((q) => ST.age(q, T.day) > 30 && ST.tal(q).some((x) => x[1] > 70) && !(q.job && ST.tal(q).some((x) => ST.TALJOB[x[0]].indexOf(q.job.role) >= 0)));
+    if (gr) { tmp(gr, 'tl', 5); const g = W.gifts(gr); if (!g.some((x) => x.sec && /^Could have been a fine .*\. Nobody showed (him|her)\.$/.test(x.t))) bad('a wasted gift reads ' + JSON.stringify(g)); else nGift.grown++;
+      if (gr.sex === 'f' && g.some((x) => / him\./.test(x.t))) bad('a woman’s wasted gift says “him”'); }
+    // A sign in the yard.
+    const h = T.H.find((x) => !x.gone && x.m.length && x.pl >= 0 && T.L[x.pl].k === 'home' && !T.L[x.pl].side), l = T.L[h.pl], by = P(h.m[0]);
+    tmp(l, 'side', { k: 'Small engines', since: T.day - 400, ev: -1, by: by.id });
+    const hp = txt2(drawIt('s4c house', (A2) => UI.place(A2), (V2) => { V2.arg = l.i; }));
+    if (hp.indexOf('A sign in the yard') < 0 || hp.indexOf('Small engines') < 0) bad('the house’s page does not show its sign');
+    const mp = drawIt('s4c map', (A2) => UI.map(A2), null); if (mp.indexOf('sidesign') < 0) bad('the Map draws no sign in the yard');
+    // The weeks after: a newlywed's mood.
+    const nw = ppl.find((q) => ST.age(q, T.day) > 25 && ST.age(q, T.day) < 60 && !q.low && !q.lw && !q.ill && (q.md || 0) > -10);
+    if (nw) { tmp(nw, 'aft', ['wed', -1, T.day + 100]); const md = W.mood(nw); if (md.word !== 'Newlywed') bad('a newlywed’s mood reads ' + md.word); }
+  } finally { keep.reverse().forEach(([o, k, v]) => { if (v === undefined) delete o[k]; else o[k] = v; }); W.cache.clear(); }
+  // The new kinds' words, diary lines, Roger's lines and pages.
+  const p = ppl.find((q) => q.job && ST.age(q, T.day) > 40), o = ppl.find((q) => q !== p && q.job && ST.age(q, T.day) > 30);
+  const home = ST.HH(p).pl;
+  const evs = [
+    { k: 'lastshift', w: [p.id, o.id], m: 3, p: T.millId, x: { yrs: 34, role: 'machinist', n: 1 } }, { k: 'lastshift', w: [p.id, o.id], m: 3, p: p.job.pl, x: { yrs: 22, role: p.job.role, n: 1 } },
+    { k: 'passedover', w: [p.id, o.id], p: p.job.pl, x: { role: 'foreman' } }, { k: 'sideshop', w: [p.id], p: home, x: { k: 'Furniture repair' } }];
+  const made = [];
+  evs.forEach((x) => { const e = Object.assign({ i: T.eid + 68000 + made.length, d: T.day - 2, h: 15, m: 2, c: [] }, x); T.ei[e.i] = e; T.E.push(e); made.push(e); });
+  try {
+    made.forEach((e) => {
+      const t = ST.text(e); if (!t || t === e.k || BAD.test(t) || /undefined|NaN|\[object/.test(t)) bad(e.k + ' reads “' + t + '”');
+      if (!ST.CATMAP[e.k]) bad(e.k + ' has no group');
+      const fp = ST.diary(P(e.w[0]), e.d, { day: e.d, hour: 23 }).map((x) => x.t).join(' '); if (BAD.test(fp) || /undefined|NaN/.test(fp)) bad(e.k + '’s diary reads “' + fp + '”');
+      const say = W.catchSay({ kind: 'one', e: e, evs: [e], pose: 'talk' }, 0).text; if (!say || /undefined|NaN/.test(say)) bad('Roger over ' + e.k + ' reads “' + say + '”');
+      const pg = txt2(drawIt('s4c event', (A2) => UI.event(A2), (V2) => { V2.arg = e.i; })); if (/undefined|NaN|\[object/.test(pg)) bad(e.k + '’s page reads “undefined”');
+    });
+    if (!/last shift/.test(ST.text(made[0]))) bad('a last shift at the mill reads “' + ST.text(made[0]) + '”');
+    if (W.headline && !W.headline(made[0])) bad('a last shift has no headline');
+  } finally { made.forEach(() => { const e = T.E.pop(); delete T.ei[e.i]; }); W.cache.clear(); }
+  if (ST.pack() !== before) bad('the S4-C checks changed the town');
+  console.log('S4-C: Trained by and trained N, gifts (' + nGift.kid + ' child, ' + nGift.grown + ' wasted), a sign in the yard on the page and the Map, a newlywed’s mood, ' + evs.length + ' new lines checked.');
 }
 fails += H.fails; drawn += H.drawn;
 console.log(drawn + ' screens drawn.');

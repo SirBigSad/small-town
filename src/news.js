@@ -19,6 +19,9 @@
       { t: 'The mill runs shifts when orders are good. Night men sleep at noon, earn a little more, and some marriages feel it.', try: 'Open a mill hand: the job line says “second shift” or “nights”, and Day with them on a weekday shows the night shift and sleep in the day.' },
       { t: 'Commuters feel the price of gas, and some carpool.', try: 'Open someone who drives to work out of town: the People tab may say “Rides to work with” and a name.' },
       { t: 'Night is a real time: the map shows who is up at 3 am, and why.', try: 'Set the Map to three in the morning: a few windows are lit, and tapping a lit house says who is up and why.' },
+      { t: 'Old hands train the young ones, and a long career ends with a last shift.', try: 'Open a mill hand hired in the last few years: under Usually the Now tab says “Trained by” and a name. The mill’s staff list says “trained 2” beside the old hands.' },
+      { t: 'The weeks after a big change: newlyweds, new babies, the first months of retirement, a sign in the yard for small engines.', try: 'Open someone just married or just retired: the mood says Newlywed or Adrift, and their quote and diary are about it. On the Map a small gold sign marks a side shop.' },
+      { t: 'Every child has gifts; whether they grow depends on who shows them (Only you know what was wasted).', try: 'Open a child of ten or so: the Story tab’s Gifts card says what they have a gift for and who is showing them how.' },
       'Not yet tried on a phone.'
     ]
   };

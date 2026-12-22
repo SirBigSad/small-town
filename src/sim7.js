@@ -182,7 +182,7 @@
   const grown0 = X.grown;
   X.grown = (p, sh) => {
     grown0(p, sh);
-    const s = ST.famS(p); if (Math.abs(s) > 20) sh.push('Raised a ' + p.bn);
+    const s = ST.famS(p); if (Math.abs(s) > 20) sh.push('Raised ' + (/^[aeiou]/i.test(p.bn) && !/^(uni|use|usu|uti|ure|eu|ewe|one|once)/i.test(p.bn) ? 'an ' : 'a ') + p.bn);
     const h = ST.HH(p); if (!h) return;
     if (h.sav > LEGUP) sh.push('Had a leg up');
     else if (h.sav < LITTLE && sh.indexOf('Raised without much') < 0) sh.push('Started with nothing');

@@ -236,6 +236,8 @@
     if (wx.shut) { if (p.job && SHUTOK[T.L[p.job.pl].k] && hour >= 8 && hour < 17) return ret(p.job.pl, 'working'); return ret(home, hour >= 22 ? 'asleep' : 'snowed in'); }
     // The day someone they still grieve died (S2-B, R11): up at the grave in the late afternoon.
     if (hour >= 16 && hour < 18 && p.gl && a >= 10 && ST.annivOn(p, day, T)) { const cm = lotOf(T, look, 'cemetery'); if (cm >= 0) return ret(cm, 'at the grave'); }
+    // Laid off from the mill this month (S4-C, R17): he still drives to the gate at seven on Monday.
+    if (hour === 7 && c.dow === 1 && p.aft && ST.atGate && ST.atGate(p, day, T)) return ret(T.millId, 'at the mill gate');
     if (p.g) { const mt = meetAt(p, c, hour); if (mt && !(wx.bad && OUTK[T.L[mt.pl].k])) return retO(mt); }
     // A usual (S1-B): the Sunday grave, the dog walk, the stool at the counter, Friday night at the pizza place.
     if (p.rt && a >= 10) { const u = usualAt(p, c, day, hour, wk); if (u && !(wx.bad && OUTK[T.L[u.pl].k])) return retO(u); }
@@ -691,6 +693,7 @@
     X.setRt(p, [l.i, days, hour, ST.C.day, cause > 0 && T.ei[cause] ? cause : -1, why]);
     return e;
   };
+  X.startRt = startRt; // the retiree's mornings at the diner (S4-C, sim8.js)
   // The month's look at each household (the hh hook): habits begin. In the town's past only in its last five years
   // (the habits of long ago would all have ended); always in play. Gate, then roll.
   ST.hook('hh', (h) => {
@@ -799,7 +802,7 @@
   // Where a habit puts someone at this hour, if it does. A habit pauses while they are ill, in a low stretch or away;
   // at work, at work wins. Grave visits and the dog walk take an hour; the rest two, on most days.
   const RTACT = { grave: 'visiting the grave', dog: 'walking the dog', jobless: 'drinking early', teen: 'hanging around with friends', retired: 'having morning coffee', putter: 'puttering around' };
-  const RTLEN = { grave: 1, dog: 1 };
+  const RTLEN = { grave: 1, dog: 1, putter: 3 }; // (puttering: the diner from nine till noon, S4-C)
   const usualAt = ST.usualAt = (p, c, day, hour, wk) => {
     const T = ST.T, rt = p.rt; if (!rt || p.low || p.ill || p.aw || p.d) return null;
     for (let i = 0; i < rt.length; i++) {
@@ -809,7 +812,7 @@
       if (w === 'teen' && (c.m === 8 || c.m === 9) && !T.flags.schoolClosed) continue; // football Fridays: at the game
       if (p.job && ST.jobBusy(T, p, c.dow, hour)) continue; // at work (a shift at the mill: S4-B)
       if (!wk && p.st === 'commute' && hour >= 6 && hour < 18) continue;
-      if (!RTLEN[w] && ST.hash(p.id, day, 78) >= 0.85) continue;
+      if ((!RTLEN[w] || w === 'putter') && ST.hash(p.id, day, 78) >= 0.85) continue; // (a retiree's morning at the diner too, S4-C)
       const act = w === 'reg' || w === 'grief' ? (l.k === 'bar' ? 'on the same stool as always' : 'on the usual stool at the counter') : RTACT[w] || 'out';
       return { pl: l.i, act: act, rt: 1 };
     }

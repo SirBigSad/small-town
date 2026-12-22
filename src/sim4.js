@@ -326,7 +326,7 @@
     // Reserve 9 (PLAN 1.7.1): the cap is worked out only where it is read (it is pure: no dice), and a skill at its cap
     // of 100 or more is passed by without it. Same rolls in the same order.
     for (const k in hb) { n++; const v = hb[k]; if (stiff && HANDS[k]) { if (v > 10) hb[k] = r1(v - WK * 0.15); } else if (v < 100) { const c = hcap(p, k); if (v < c && rnd() < 0.5) hb[k] = r1(v + WK * (0.5 + p.t[TR.wit] / 200) * (1 - v / c)); } }
-    if (p.job && p.js < 92) p.js = r1(p.js + WK * (0.07 + p.t[TR.wit] / 1200) * (p.md < -50 ? 0.5 : 1)); // a low mood learns half as fast (S2-A)
+    if (p.job && p.js < 92) p.js = r1(p.js + WK * (0.07 + p.t[TR.wit] / 1200) * (p.md < -50 ? 0.5 : 1) * (p.tl > 40 ? ST.talFit(p, p.job.role) : 1)); // a low mood learns half as fast (S2-A); a gift for it a fifth faster (S4-C)
     if (a >= 9 && n < (a < 16 ? 1 : a < 35 ? 2 : 3) && chw(a < 18 ? 0.02 : 0.003)) {
       const par = p.pa.map((id) => (id >= 0 ? P(id) : null)).filter((x) => x && here(x) && x.hb);
       let k = null, by = null;
@@ -659,6 +659,7 @@
     const T = ST.T, pl = T.L[p.job.pl], owner = p.job.role === 'owner', yrs = (ST.C.day - p.job.since) / 365;
     const c = ev('moment', [p.id], { m: 1, h: 18, x: { t: t, c: 'loss' }, c: [p.ill ? p.ill.ev : -1] });
     const e = ev('retired', [p.id], { m: owner || yrs > 25 ? 3 : 2, p: pl.i, c: [c], x: { yrs: Math.round(yrs), role: p.job.role }, f: 0 });
+    ST.lastShift(p, e); // (S4-C, sim8.js)
     ST.unhire(p); p.st = 'retired'; if (owner) ST.succeed(pl, p, e);
   }
   // What a body that has started to fail changes in a life.

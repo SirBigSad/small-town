@@ -307,7 +307,7 @@
     if (ST.hash(p.id, (C.day / 7) | 0, 94) < 0.33 * gap / 2 + 0.17) { ST.bump1(p, s, -1); ST.bump1(s, p, -1); }
     const since = Math.max(p.job.ss || p.job.since, p.ms || 0, s.ms || 0); if (C.day - since < 365) return;
     const last = p.why.shifts != null && T.ei[p.why.shifts] ? T.ei[p.why.shifts].d : -1e9;
-    if (C.day - last < (ST.coarse ? 1096 : 365) || !recent(T, 10)) return;
+    if (C.day - last < (ST.coarse || last < T.start ? 1096 : 365) || !recent(T, 10)) return; // (one told in the past waits its three years: no burst on arrival, S4-C)
     const se = p.job.se; if (!(se > 0 && T.ei[se])) return;
     const e = ev('shifts', [p.id, s.id], { m: 2, c: [se], h: 18, x: { sh: p.job.sh }, f: -1 });
     p.why.shifts = e; s.why.shifts = e;
@@ -346,6 +346,12 @@
     }
   });
   ST.hook('die', (p, e) => { if (p.cp >= 0) endPool(ST.T, p, e); });
+  // (S4-C) A rider who stops driving to work mid-month (hired here, laid off, retired, staying home) ends the pair that
+  // day, not on the first of the month, so nobody "rides to work with" someone who no longer does.
+  ST.hook('day', () => {
+    const T = ST.T;
+    for (let i = 0; i < T.live.length; i++) { const p = T.P[T.live[i]]; if (p.cp < 0) continue; const q = T.P[p.cp]; if (p.st !== 'commute' || p.aw || !q || q.cp !== p.id) endPool(T, p, p.st === 'retired' ? p.cpe : null); }
+  });
   // Monthly: pairs that stop (one no longer drives to the same town, or moved too far) break up; then commuters to the
   // same town who live within 150 of each other on the map pair up in id order. Weekday mornings in the truck (week hook).
   const homeXY = (T, p) => { const h = p.hh >= 0 ? T.H[p.hh] : null, l = h && h.pl >= 0 ? T.L[h.pl] : null; return l ? [l.x + l.w / 2, l.y + l.h / 2] : null; };
@@ -425,6 +431,201 @@
       ev('spotted', [p.id].concat(f.w.slice(0, 1)), { m: 2, p: l.i, h: f.h, c: [e], x: { why: aw[i][1], ln: f.x.name || '' } });
       if (f.w.length) ST.bump(T.P[f.w[0]], p, 15, 12);
       return;
+    }
+  };
+
+  // ---------- The trade passed on (S4-C, R8) ----------
+  // A new hand is put with an old one: the coworker at the place with the most skill and a kind streak (p.js over 60,
+  // kind over 45, five years there or more) becomes their mentor (p.ment; on the hire event as x.ment). While the two
+  // work together the young one learns faster (+0.15 a week) and they warm to each other once a month. A promotion goes
+  // by years and skill both (sim3.js); one who was passed over takes it hard ('passedover'). A long career (20 years or
+  // more) ends with a last shift ('lastshift'); a skilled hand nobody there can replace leaves Help wanted, filled from away.
+  const MENTDAYS = 1826, r1 = (x) => Math.round(x * 10) / 10;
+  const hire2 = ST.hire;
+  ST.hire = (p, pl, role, cause) => {
+    hire2(p, pl, role, cause);
+    p.ment = -1;
+    if (!pl.biz || role === 'owner') return;
+    const T = ST.T, C = ST.C, s = pl.biz.staff, c = [];
+    for (let i = 0; i < s.length; i++) { const q = T.P[s[i]]; if (q && q !== p && !q.d && !q.aw && q.job && q.job.role !== 'owner' && (q.js || 0) > 60 && q.t[TR.kind] > 45 && C.day - q.job.since >= MENTDAYS) c.push(q); }
+    if (!c.length) return;
+    p.ment = c.length === 1 ? c[0].id : X.ranked(c, (q) => q.js + q.t[TR.kind] / 2, 20)[0].id;
+  };
+  // Mentor and apprentice: both living and at the same place.
+  ST.mentNow = (p, T0) => { const T = T0 || ST.T, m = p.ment >= 0 ? T.P[p.ment] : null; return !!m && !m.d && !m.aw && !!p.job && !!m.job && m.job.pl === p.job.pl ? m : null; };
+  // How many at their place this one trained (the place page's "trained 3").
+  ST.trained = (q, T0) => { const T = T0 || ST.T; if (!q.job) return 0; const s = T.L[q.job.pl] && T.L[q.job.pl].biz ? T.L[q.job.pl].biz.staff : []; let n = 0; for (let i = 0; i < s.length; i++) if (T.P[s[i]] && T.P[s[i]].ment === q.id) n++; return n; };
+  ST.hook('week', (p) => {
+    const C = ST.C;
+    if (p.aft && C.day > p.aft[2]) p.aft = null; // the weeks after are over
+    if (p.ment < 0 || !p.job) return;
+    const m = ST.mentNow(p); if (!m) return;
+    if (p.js < 92) p.js = r1(p.js + 0.15);
+    if ((((C.day / 7) | 0) + p.id) % 4 === 0) { ST.bump1(p, m, 2, 1); ST.bump1(m, p, 2, 1); }
+  });
+  // The end of a working life at a place (a retirement, or a death): when the one leaving was skilled (js over 70) and
+  // nobody left there is over 50, the job is posted as Help wanted (T.flags.hw: { place: [role, day] }) and filled from
+  // away (sim3.js world(), through T.need) within the year.
+  ST.jobGone = (p) => {
+    const T = ST.T, C = ST.C; if (!p.job || p.job.role === 'owner' || (p.js || 0) <= 70) return;
+    const pl = T.L[p.job.pl]; if (!pl || !pl.biz || pl.biz.closed) return;
+    const s = pl.biz.staff; for (let i = 0; i < s.length; i++) { const q = T.P[s[i]]; if (q && q !== p && (q.js || 0) > 50) return; }
+    const hw = T.flags.hw || (T.flags.hw = {}); if (!hw[pl.i]) hw[pl.i] = [p.job.role, C.day];
+  };
+  // hiring() (sim3.js): at the start of each round, a posting a year old, or for a job no longer open, comes down; the
+  // rest go into T.need (where world() finds them, and the Help wanted card reads them). A job posted is not filled from
+  // town (ST.hwHold): it waits for someone from away.
+  ST.hwSweep = (T) => {
+    const hw = T.flags.hw; if (!hw) return;
+    for (const k in hw) { const l = T.L[+k], x = hw[k]; if (!l || !l.biz || l.biz.closed || ST.C.day - x[1] > 365 || ST.rolesOpen(l).indexOf(x[0]) < 0) delete hw[k]; else T.need[k] = x[0]; }
+    if (!Object.keys(hw).length) T.flags.hw = null;
+  };
+  ST.hwHold = (T, pl, role) => { const hw = T.flags.hw, x = hw && hw[pl.i]; return !!x && x[0] === role; };
+  // A last shift (called just before the one retiring is let go, with the 'retired' event): 20 years or more at a place.
+  // The coworkers who think well of them (over 20) are there, the warmest gives the speech; each is a little closer for it.
+  // The apprentices carry "Taught by ..." in their Shaped by.
+  ST.lastShift = (p, re) => {
+    const T = ST.T, C = ST.C; if (!p.job) return -1;
+    const pl = T.L[p.job.pl], yrs = (C.day - p.job.since) / 365;
+    ST.jobGone(p);
+    if (yrs < 20 || !pl || !pl.biz) return -1;
+    const s = pl.biz.staff, cw = [];
+    for (let i = 0; i < s.length; i++) { const q = T.P[s[i]]; if (q && q !== p && !q.d && !q.aw && ST.aff(q, p) > 20) cw.push(q); }
+    if (pl.own >= 0 && pl.own !== p.id) { const o = T.P[pl.own]; if (o && here(o) && cw.indexOf(o) < 0 && ST.aff(o, p) > 20) cw.push(o); }
+    if (!cw.length) return -1;
+    cw.sort((a, b) => ST.aff(b, p) - ST.aff(a, p) || a.id - b.id); cw.length = Math.min(cw.length, 12);
+    const e = ev('lastshift', [p.id].concat(cw.map((q) => q.id)), { m: 3, p: pl.i, h: 15, c: [X.hold(re)], x: { yrs: Math.round(yrs), role: p.job.role, n: cw.length }, f: 2 });
+    for (let i = 0; i < cw.length; i++) ST.bump(cw[i], p, 6, 4);
+    for (let i = 0; i < s.length; i++) { const q = T.P[s[i]]; if (q && q.ment === p.id && !q.d) { const t = 'Taught by ' + ST.full(p); const sh = q.sh || (q.sh = []); if (sh.indexOf(t) < 0 && sh.length < 9) sh.push(t); } }
+    return e;
+  };
+
+  // ---------- The weeks after a big change (S4-C, R17) ----------
+  // p.aft = [kind, event, until]: set from the event itself (the ev hook) for a wedding (180 days), a new baby (120), a
+  // job after six months or more out of work (90), a layoff (120), retiring (240), a divorce (180), getting out of jail
+  // (180), coming back to town (120) and moving in with a grown child (120). Read by talk (sim2.js interact), the mood
+  // word, the quote and the diary, the mill gate on Mondays, and the first months of retirement below.
+  const AFT = { wedding: ['wed', 180], birth: ['baby', 120], hired: ['job', 90], laidoff: ['laid', 120], retired: ['ret', 240], divorce: ['div', 180], released: ['rel', 180], returned: ['back', 120], movedin: ['kid', 120] };
+  ST.AFTK = AFT;
+  const setAft = (T, id, k, e) => { const p = T.P[id]; if (!p || p.d || p.aw) return; p.aft = [k[0], X.hold(e.i), e.d + k[1]]; };
+  ST.hook('ev', (e) => {
+    const k = AFT[e.k]; if (!k) return;
+    const T = ST.T, w = e.w;
+    switch (e.k) {
+      case 'wedding': case 'divorce': if (w.length > 1) setAft(T, w[1], k, e); setAft(T, w[0], k, e); return;
+      case 'birth': { const b = T.P[w[0]]; if (b) for (let i = 0; i < b.pa.length; i++) if (b.pa[i] >= 0) setAft(T, b.pa[i], k, e); return; }
+      case 'hired': if (e.x && e.x.mo >= 6 && !e.x.mv) setAft(T, w[0], k, e); return;
+      case 'laidoff': if (!(e.x && e.x.k === 'commute')) setAft(T, w[0], k, e); return;
+      case 'movedin': { const a = T.P[w[0]], b = T.P[w[1]]; if (a && b && a.kids.indexOf(b.id) >= 0) setAft(T, w[0], k, e); return; }
+      default: setAft(T, w[0], k, e);
+    }
+  });
+  ST.aftOf = (p, day) => (p && p.aft && day <= p.aft[2] ? p.aft[0] : '');
+  // The day the weeks after began.
+  ST.aftFrom = (p) => p.aft[2] - AFT[{ wed: 'wedding', baby: 'birth', job: 'hired', laid: 'laidoff', ret: 'retired', div: 'divorce', rel: 'released', back: 'returned', kid: 'movedin' }[p.aft[0]]][1];
+  // Laid off from the mill a month ago at most: a man still drives to the gate at seven on Mondays (ST.whereIs).
+  ST.atGate = (p, day, T) => !!p.aft && p.aft[0] === 'laid' && p.sex === 'm' && p.st === 'jobless' && !!p.last && p.last.pl === T.millId && day - ST.aftFrom(p) <= 31 && day <= p.aft[2] && !!T.L[T.millId] && !!T.L[T.millId].biz && !T.L[T.millId].biz.closed;
+  // The first months of retirement: with no usual and no circle, the days are long (purpose -5 a month for three
+  // months). Then they find something: a sign in the yard for someone good with engines or wood who owns the house
+  // ('sideshop': l.side on their lot, $150 a month), else mornings at the diner till noon (the 'putter' usual).
+  const SIDEK = { engine: 'Small engines', wood: 'Furniture repair' };
+  ST.SIDEK = SIDEK;
+  const sideCount = (T) => { let n = 0; for (let i = 0; i < T.L.length; i++) if (T.L[i].side) n++; return n; };
+  const sideFor = (p) => { const hb = p.hb || {}; return (hb.engine || 0) > 50 && (hb.engine || 0) >= (hb.wood || 0) ? 'engine' : (hb.wood || 0) > 50 ? 'wood' : null; };
+  ST.hook('hh', (h) => {
+    const T = ST.T, C = ST.C, l = h.pl >= 0 ? T.L[h.pl] : null;
+    // A side shop in the yard brings in a little each month while its owner lives here and works it.
+    if (l && l.side && sideOk(T, l, C.day)) ST.mv('in', null, 'h', h, 150, 'sideshop');
+    for (let i = 0; i < h.m.length; i++) {
+      const p = T.P[h.m[i]]; if (!p.aft || p.aft[0] !== 'ret' || p.st !== 'retired' || p.job) continue;
+      if (p.rt || (p.g && p.g.length)) continue;
+      const days = C.day - ST.aftFrom(p);
+      if (days < 90) { p.n[3] = Math.max(0, p.n[3] - 5); continue; }
+      if (days >= 120) continue; // once, in the fourth month
+      const re = p.aft[1] > 0 && T.ei[p.aft[1]] ? p.aft[1] : -1; if (re < 0) continue;
+      const sk = sideFor(p);
+      if (sk && l && l.k === 'home' && h.own && !l.side && !l.ruin && sideCount(T) < 3) { // (a town has work for three at most)
+        const e = ev('sideshop', [p.id], { m: 2, p: l.i, h: 10, c: [re], x: { k: SIDEK[sk] } });
+        l.side = { k: SIDEK[sk], since: C.day, ev: X.hold(e), by: p.id }; p.n[3] = Math.min(100, p.n[3] + 20); ST.placesChanged();
+        continue;
+      }
+      if (ST.coarse && C.day < T.start - 1826) continue; // (habits of long ago would have ended: sim5.js)
+      const din = ST.firstLot('diner'); if (!din || (din.biz && din.biz.closed) || !X.startRt) continue;
+      if (X.startRt(p, din, 62, 9, re, 'putter') >= 0) p.n[3] = Math.min(100, p.n[3] + 10);
+    }
+  });
+  // The sign comes down when its owner dies (the die hook), and on the first of the month once they have moved away, taken
+  // a job, moved out of the house or turned 86.
+  const sideOk = (T, l, day) => { const by = T.P[l.side.by], h = by && by.hh >= 0 ? T.H[by.hh] : null; return !!by && !by.d && !by.aw && !!h && h.pl === l.i && !by.job && ageAt(by, day) <= 86; };
+  ST.hook('month', (C) => { const T = ST.T; for (let i = 0; i < T.L.length; i++) { const l = T.L[i]; if (l.side && !sideOk(T, l, C.day)) { delete l.side; ST.placesChanged(); } } });
+  ST.hook('die', (p) => { const T = ST.T; for (let i = 0; i < T.L.length; i++) { const l = T.L[i]; if (l.side && l.side.by === p.id) { delete l.side; ST.placesChanged(); } } });
+
+  // ---------- The child who could have been (S4-C, D14) ----------
+  // Up to two gifts each, from a hash of the town's seed and the person (never saved, never the dice): engines, music,
+  // numbers, drawing, words, sports, healing, building, each with how far it could go (0-100). p.tl is how much has
+  // grown: a child of 6 to 17 grows it, a little each month, for each of a mentor who shares it (a parent, grandparent,
+  // aunt or uncle, or a neighbour, with that skill over 50; at work, their own mentor), a steady home (no parent in a low
+  // stretch or drinking hard, money in the bank) and a good school (q over 60); with none of the three it slips back.
+  // A grown gift makes a grown-up learn their job a fifth faster, and a fifth more likely to be hired for it.
+  const TAL = D.TALENTS = ['mechanic', 'music', 'numbers', 'drawing', 'words', 'sport', 'healing', 'building'];
+  ST.TALHB = { mechanic: ['engine'], music: ['guitar', 'piano', 'sing'], numbers: ['cards'], drawing: ['paint'], words: ['read'], sport: ['bowl', 'hunt'], healing: [], building: ['wood'] };
+  ST.TALJOB = { mechanic: ['mechanic', 'machinist', 'driver'], music: [], numbers: ['office clerk', 'teller', 'bank manager', 'town clerk', 'secretary', 'cashier'], drawing: ['stylist'], words: ['teacher', 'librarian', 'pastor', 'secretary'], sport: ['coach'], healing: ['doctor', 'nurse', 'pharmacy tech'], building: ['road crew', 'line worker', 'farmhand', 'janitor'] };
+  ST.tal = (p, T0) => {
+    const T = T0 || ST.T, K = ST.K(T), c = K.tal || (K.tal = {}); let t = c[p.id]; if (t) return t;
+    const r = ST.hashK(T.seed, p.id, 'tal'), n = r < 0.3 ? 0 : r < 0.82 ? 1 : 2; t = [];
+    for (let i = 0; i < n; i++) { const k = TAL[Math.floor(ST.hashK(T.seed, p.id, 'tal', i + 1) * TAL.length)]; if (t.some((x) => x[0] === k)) continue; t.push([k, Math.round(20 + 80 * ST.hashK(T.seed, p.id, 'talp', i + 1))]); }
+    return (c[p.id] = t);
+  };
+  ST.KCHK.push((T) => { const c = ST.K(T).tal; if (!c) return null; for (const id in c) { const p = T.P[+id]; if (!p) return 'a kept gift for someone not in the town'; const a = c[id]; delete c[id]; const b = JSON.stringify(ST.tal(p, T)); c[id] = a; if (b !== JSON.stringify(a)) return 'the kept gifts of ' + ST.full(p) + ' differ from a rebuild'; } return null; });
+  // How far a gift has grown: up to its potential.
+  ST.talGrown = (p, i) => { const t = ST.tal(p)[i]; return t ? Math.min(p.tl || 0, t[1]) : 0; };
+  // The one who shows a child a gift (kin or next door with the skill), else the work mentor, else null. Pure.
+  const talSkill = (q, k) => { const hs = ST.TALHB[k], hb = q.hb; if (hb) for (let i = 0; i < hs.length; i++) if ((hb[hs[i]] || 0) > 50) return true; return !!q.job && ST.TALJOB[k].indexOf(q.job.role) >= 0 && (q.js || 0) > 50; };
+  ST.talShow = (p, k, T0) => {
+    const T = T0 || ST.T, ok = (q) => q && q !== p && here(q) && !q.d && talSkill(q, k);
+    for (let i = 0; i < p.pa.length; i++) { const a = p.pa[i] >= 0 ? T.P[p.pa[i]] : null; if (!a) continue; if (ok(a)) return a;
+      for (let j = 0; j < a.pa.length; j++) { const g = a.pa[j] >= 0 ? T.P[a.pa[j]] : null; if (ok(g)) return g; }
+      const sb = ST.sibs(a); for (let j = 0; j < sb.length; j++) { const u = T.P[sb[j]]; if (ok(u)) return u; } }
+    if (p.hh >= 0) { const nb = ST.nbAdults(p); for (let i = 0; i < nb.length; i++) if (ok(nb[i])) return nb[i]; }
+    const m = ST.mentNow(p, T); return m && ok(m) ? m : null;
+  };
+  ST.talSteady = (p, T0) => {
+    const T = T0 || ST.T, h = p.hh >= 0 ? T.H[p.hh] : null; if (!h || h.sav <= 0) return false;
+    for (let i = 0; i < p.pa.length; i++) { const a = p.pa[i] >= 0 ? T.P[p.pa[i]] : null; if (a && !a.d && a.hh === p.hh && (a.lw || a.low || a.drink >= 2)) return false; }
+    return true;
+  };
+  const goodSchool = (T) => { const s = schoolLot(T); return !!s && !!s.biz && s.biz.q > 60 && !T.flags.schoolClosed; };
+  ST.hook('weekAll', (p, a) => {
+    if (a < 6 || a >= 18) return;
+    const C = ST.C; if ((((C.day / 7) | 0) + p.id) % 4) return; // once in four weeks, four weeks' worth
+    const t = ST.tal(p); if (!t.length) return;
+    const T = ST.T; let n = 0, top = 0;
+    for (let i = 0; i < t.length; i++) top = Math.max(top, t[i][1]);
+    for (let i = 0; i < t.length; i++) if (ST.talShow(p, t[i][0], T)) { n++; break; }
+    if (ST.talSteady(p, T)) n++;
+    if (goodSchool(T)) n++;
+    p.tl = n ? Math.min(top, r1((p.tl || 0) + 0.2 * n)) : Math.max(0, r1((p.tl || 0) - 0.2));
+  });
+  // A grown gift (over 40) that fits the job: 1.2, else 1. Pure.
+  ST.talFit = (p, role) => { if ((p.tl || 0) <= 40 || !role) return 1; const t = ST.tal(p); for (let i = 0; i < t.length; i++) if (Math.min(p.tl, t[i][1]) > 40 && ST.TALJOB[t[i][0]].indexOf(role) >= 0) return 1.2; return 1; };
+  // Shaped by at 18: "Had a gift for engines, shown by an uncle". (A "Taught by" from work before 18 is kept.)
+  ST.TALWORD = { mechanic: 'engines', music: 'music', numbers: 'numbers', drawing: 'drawing', words: 'words', sport: 'sports', healing: 'looking after people', building: 'building things' };
+  ST.TALFINE = { mechanic: 'mechanic', music: 'musician', numbers: 'bookkeeper', drawing: 'artist', words: 'writer', sport: 'athlete', healing: 'nurse', building: 'carpenter' };
+  ST.showWord = (p, q) => {
+    if (!q) return '';
+    if (p.pa.indexOf(q.id) >= 0) return q.sex === 'f' ? 'Mom' : 'Dad';
+    if (p.pa.some((id) => id >= 0 && ST.P(id) && ST.P(id).pa.indexOf(q.id) >= 0)) return q.sex === 'f' ? 'Grandma' : 'Grandpa';
+    if (p.pa.some((id) => id >= 0 && ST.P(id) && ST.sibs(ST.P(id)).indexOf(q.id) >= 0)) return q.sex === 'f' ? 'an aunt' : 'an uncle';
+    if (p.ment === q.id) return 'an old hand at work';
+    return 'a neighbor';
+  };
+  const grown1 = X.grown;
+  X.grown = (p, sh) => {
+    if (p.sh) for (let i = 0; i < p.sh.length; i++) if (/^Taught by /.test(p.sh[i])) sh.push(p.sh[i]);
+    grown1(p, sh);
+    if ((p.tl || 0) > 60) {
+      const t = ST.tal(p).filter((x) => x[1] > 60).sort((a, b) => b[1] - a[1])[0];
+      if (t) { const q = ST.talShow(p, t[0]), w = ST.showWord(p, q); sh.push('Had a gift for ' + ST.TALWORD[t[0]] + (w ? ', shown by ' + w : '')); }
     }
   };
 

@@ -245,7 +245,7 @@
   const KIDMOODS = { early: ['sleepy', 'bright', 'wide awake'], mid: ['busy', 'cheerful', 'full of beans'], slump: ['fidgety', 'cheerful', 'a little tired'], eve: ['easy', 'tired', 'happy'], late: ['sleepy', 'yawning', 'restless'] };
   const COFFEE = /coffee|breakfast/;
   // Many words, so someone sick in bed all day for weeks does not read the same day after day (PLAN 1.8 step 11).
-  const MOODS2 = { ill: ['poorly', 'worn out', 'aching', 'feverish', 'under the weather', 'laid up', 'weak', 'sore all over', 'resting', 'not up to much', 'dozing on and off', 'propped up on pillows'], grief: ['heavy-hearted', 'quiet', 'far away', 'teary', 'numb', 'lost in thought', 'red-eyed', 'hollow'] };
+  const MOODS2 = { ill: ['poorly', 'worn out', 'aching', 'feverish', 'under the weather', 'laid up', 'weak', 'sore all over', 'resting', 'not up to much', 'dozing on and off', 'propped up on pillows'], grief: ['heavy-hearted', 'quiet', 'far away', 'teary', 'numb', 'lost in thought', 'red-eyed', 'hollow', 'worn thin', 'staring out the window', 'slow to answer', 'aching inside'] };
   // One word a block from a small curve through the day (grumpy before coffee, the three o'clock slump), hashed per hour;
   // someone ill or grieving has their own words. From S2-A it follows p.md.
   const MOODSLOW = { early: ['heavy', 'flat', 'slow to get going', 'dragging', 'gray'], mid: ['quiet', 'going through the motions', 'distracted', 'short with people', 'flat'], slump: ['flat', 'tired', 'far away', 'heavy', 'staring at nothing'], eve: ['quiet', 'low', 'tired', 'withdrawn', 'heavy'], late: ['restless', 'lying awake', 'low', 'turning things over', 'wide awake and low'] };
@@ -257,7 +257,7 @@
   const moodAt = (T, p, day, h, act) => {
     const r = Z.h('mood', p.id, day, h);
     if (p.ill) return MOODS2.ill[(Math.floor(Z.h('illw', p.id) * 12) + day * 5 + h) % 12]; // every word in turn, day by day
-    if (p.grief > 60) return MOODS2.grief[Math.floor(r * MOODS2.grief.length)];
+    if (p.grief > 60) return MOODS2.grief[(Math.floor(Z.h('grw', p.id) * 12) + day * 5 + h) % 12]; // (in turn too: someone home all day in a low stretch, S4-C)
     const part = h < 9 ? 'early' : h < 14 ? 'mid' : h < 17 ? 'slump' : h < 21 ? 'eve' : 'late';
     const age = ST.age(p, day), md = mdOn(T, p, day);
     // A long bad mood (under -40) has its own words, never cheerful; a middling low one loses the bright words.

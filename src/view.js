@@ -648,6 +648,21 @@
       if (first && b.t[TR.nosy] >= 35) ST.learn(b, k.r, k.ver, a, 1);
       return out;
     }
+    // 1b. The weeks after a big change (S4-C, R17): "How's married life?"
+    const af = ST.aftOf ? ST.aftOf(b, day) : '';
+    if (af && a.hh !== b.hh && ra[0] > -10 && ST.hash(a.id, b.id, seed + 31) < 0.35) {
+      const AFTQ = { wed: [['How’s married life?', 'Ask me in a year.'], ['How’s married life?', 'Good. Real good.'], ['How’s married life?', 'We still haven’t had a fight. Give it time.']],
+        baby: [['Getting any sleep?', 'What’s sleep?'], ['How’s the baby?', 'Loud. Perfect. Loud.'], ['You look tired.', 'Three in the morning, every morning.']],
+        job: [['How’s the new job?', 'It’s work. I’ll take it.'], ['I heard you’re working again.', 'Feels good to have somewhere to be.']],
+        laid: [['Anything turn up?', 'Not yet. I keep looking.'], ['Hanging in there?', 'Trying to. The bills don’t stop.']],
+        ret: [['How’s retirement treating you?', 'The days are long. Ask me in the spring.'], ['Don’t miss the place?', 'I miss the people. Not the place.'], ['What do you do all day now?', 'Same as before. Slower.']],
+        div: [['How are you holding up?', 'Some days better than others.'], ['You doing all right?', 'I’m getting there.']],
+        rel: [['Good to see you out.', 'Good to be out.'], ['You keeping out of trouble?', 'Trying. It’s harder than it sounds.']],
+        back: [['Look who’s back.', 'Couldn’t stay away.'], ['Back for good?', 'For good. This place grows on you.']],
+        kid: [['How’s living with the kids?', 'They mean well.'], ['Settled in at the new place?', 'It isn’t home. But it’s close.']] };
+      const q = AFTQ[af] && !(af === 'rel' && ra[0] < 10) ? pickOne(AFTQ[af], 41) : null;
+      if (q) { out.topic = 'How it’s going'; out.ev = b.aft[1] > 0 && T.ei[b.aft[1]] ? b.aft[1] : -1; A(q[0]); B(q[1]); return out; }
+    }
     // 2. something that just happened. Never the speaker's own news told in the third person (I24): theirs is left out.
     let recent = null; const rc = [];
     for (let i = T.E.length - 1; i >= 0; i--) { const e = T.E[i]; if (e.d < day - 14) break; if (ST.visible(e, now) && e.m >= 3 && !ST.isSecret(e) && e.w.indexOf(a.id) < 0) rc.push(e); }

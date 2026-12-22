@@ -17,6 +17,7 @@ function addPerson(T, o) {
   const p = JSON.parse(JSON.stringify(base)), id = T.P.length;
   Object.assign(p, { id: id, fn: 'Zed', ln: 'Lawtest' + id, bn: 'Lawtest' + id, pa: [-1, -1], sp: -1, ex: [], kids: [], hh: -1, job: null, r: {}, mem: [], kn: null,
     dt: -1, dts: 0, g: null, preg: null, after: null, wid: null, wid0: null, reg: -1, d: 0, arr: T.day - 10, aw: T.day - 10, hc: null, eng: 0, sep: 0, fv: null, fe: null, md: 0, mdh: '', sx: 0, sxm: 0, fool: 0, gl: null, lw: 0, lwm: 0, chg: null }, o || {});
+  Object.assign(p, { low: 0, lw: 0, lwm: 0, aft: null, ment: -1 }); // (the one copied may be in a low stretch, S4-C's towns)
   T.P.push(p); return p;
 }
 // A new event at the end of the record (today, unless d is given), shaped like the last one of its kind.
@@ -110,6 +111,9 @@ const LAWTEST = {
   // ---- Place ----
   'p-closed-shop': (ST, T) => { const l = first(T.L, (x) => x.biz && !x.biz.pub && !x.biz.closed && x.biz.staff.length && x.k !== 'farm', 'shop with staff'); l.biz.closed = T.day; l.biz.cash = 0; },
   'p-job-books': (ST, T) => { const l = first(T.L, (x) => x.biz && x.biz.staff.length, 'staffed place'); l.biz.staff = l.biz.staff.slice(1); },
+  'p-mentor': (ST, T) => { const p = first(live(T), (x) => x.job && x.ment < 0, 'worker'); p.ment = p.id; },
+  'p-side': (ST, T) => { const l = first(T.L, (x) => x.k === 'home' && !x.side, 'house'), d = first(T.P, (x) => x.d, 'dead person'); l.side = { k: 'Small engines', since: T.day - 400, ev: -1, by: d.id }; },
+  'k-after': (ST, T) => { const p = first(live(T), (x) => ageOf(T, x) > 30 && !x.aft, 'grown-up'); p.aft = ['wed', T.eid + 9999, T.day + 100]; },
   'p-owner': (ST, T) => { const l = first(T.L, (x) => x.biz && !x.biz.pub && !x.biz.closed && x.own >= 0 && x.k !== 'mill' && x.k !== 'dollar', 'owned shop'); l.own = -1; },
   'p-overfull': (ST, T) => { const l = first(T.L, (x) => (x.k === 'apts' || x.k === 'trailer') && x.hh.length, 'apartments'); l.cap = l.hh.length - 1; },
   'p-two-hh': (ST, T) => { const a = first(T.L, (x) => x.k === 'home' && x.hh.length === 1, 'house'), b = first(T.L, (x) => x.k === 'home' && x.hh.length === 1 && x !== a, 'house'); a.hh.push(b.hh[0]); },

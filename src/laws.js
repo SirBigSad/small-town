@@ -226,6 +226,8 @@
   // k-before judges a rumour by its birth day (its memory half is t-future's test for memories), and k-dead-learn sees a
   // dead knower only on a rumour born after the death. Both get the hearer's own day once a stage stores it (a back-edit
   // to the stage that adds a hearing day: the plan's k-before "hearer day" wording).
+  // S4-C (R17): the weeks after a big change name the change, and it is on record.
+  law('k-after', 'k', 'The weeks after a big change name what happened, and it is on record', 10, 'state', (T) => live(T).filter((p) => p.aft && p.aft[2] >= T.day && !(p.aft[1] > 0 && T.ei[p.aft[1]] && T.ei[p.aft[1]].d <= T.day)).map((p) => ({ who: [p.id], what: nm(p) + ' is still in the weeks after something not on record' })));
   law('k-before', 'k','Nobody knows about something before it happened', 1, 'events', (T) => {
     const out = []; T.R.forEach((r) => { const e = T.ei[r.ev]; if (e && r.born < e.d) out.push({ who: r.ab.slice(0, 2), what: 'word of “' + evName(e) + '” went round ' + (e.d - r.born) + ' days before it happened' }); });
     T.P.forEach((p) => { (p.mem || []).forEach((m) => { const e = T.ei[m[0]]; if (e && e.d > T.day) out.push({ who: [p.id], what: nm(p) + ' remembers “' + evName(e) + '” before it happened' }); }); });
@@ -323,6 +325,9 @@
     });
     return out;
   });
+  // S4-C (R8, R17): a mentor is someone else on record; a sign in the yard is a living person's.
+  law('p-mentor', 'p', 'Whoever trained someone is someone else on record', 10, 'state', (T) => T.P.filter((p) => p.ment != null && p.ment >= 0 && (p.ment === p.id || !T.P[p.ment])).map((p) => ({ who: [p.id], what: nm(p) + ' is down as trained by ' + (p.ment === p.id ? 'themselves' : 'nobody on record') })));
+  law('p-side', 'p', 'A sign in the yard belongs to someone living', 10, 'state', (T) => T.L.filter((l) => l.side && (!T.P[l.side.by] || T.P[l.side.by].d || l.k !== 'home')).map((l) => ({ who: T.P[l.side.by] ? [l.side.by] : [], what: 'a sign for ' + l.side.k.toLowerCase() + ' still stands at ' + ST.plName(l) + (T.P[l.side.by] && T.P[l.side.by].d ? ', and ' + nm(T.P[l.side.by]) + ' has died' : '') })));
   law('p-one-kind', 'p', 'Main St has one shop of each kind (two only in a price war)', 1, 'state', (T) => {
     const kinds = {}; T.L.forEach((l) => { if (l.biz && !l.biz.pub && !l.biz.closed && l.k !== 'farm') (kinds[l.k] = kinds[l.k] || []).push(ST.plName(l)); });
     return Object.keys(kinds).filter((k) => kinds[k].length > (T.war && T.war.k === k ? 2 : 1)).map((k) => ({ who: [], what: kinds[k].slice(0, -1).join(', ') + ' and ' + kinds[k][kinds[k].length - 1] + ' are the same kind of shop' }));

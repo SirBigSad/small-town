@@ -208,6 +208,7 @@
       else if (w === 'jobless') { when = 'Weekday afternoons'; what = (bar ? 'Drinking at ' : 'At ') + nm + ', before the evening crowd'; }
       else if (w === 'teen') { when = 'Friday nights'; what = 'At ' + nm + ' with friends'; }
       else if (w === 'retired') { when = 'Weekday mornings'; what = 'Coffee at ' + nm; }
+      else if (w === 'putter') { when = 'Weekday mornings'; what = 'At ' + nm + ' till noon, since retiring'; }
       else if (w === 'reg' || w === 'grief') { when = bar ? 'Most evenings' : 'Every morning'; what = (bar ? 'The same stool at ' : 'The same seat at ') + nm; }
       if (seen[e[0]]) return null; seen[e[0]] = 1;
       return { when: when, what: what, since: ST.year(e[3]), pl: e[0], who: who, why: w };
@@ -975,7 +976,9 @@
   // E27: a mood word that fits the life, from things the town can see. Never from a secret: no affair, no low stretch
   // nobody sees, no baby not yet told, no theft or guilt, no favourite child, no drinking that is not public talk.
   W.MOODS = ['Content', 'Doing fine', 'Getting by', 'Worn out', 'Low', 'Lonely', 'Adrift', 'Grieving', 'Sick and scared', 'Worried about money',
-    'Drinking', 'Staying dry', 'Bitter', 'Sleepless', 'Separated', 'Restless', 'Newlywed', 'Tired, happy', 'Engaged'];
+    'Drinking', 'Staying dry', 'Bitter', 'Sleepless', 'Separated', 'Restless', 'Newlywed', 'Tired, happy', 'Engaged', 'Settling in'];
+  // The weeks after a big change (S4-C, R17): the mood word has its real cause (p.aft). Happy words never for someone down.
+  const AFTMOOD = { wed: 'Newlywed', baby: 'Tired, happy', job: 'Settling in', laid: 'Restless', ret: 'Adrift', div: 'Getting by', rel: 'Getting by', back: 'Settling in', kid: 'Settling in' }, AFTHAPPY = { Newlywed: 1, 'Tired, happy': 1, 'Settling in': 1 };
   const drankOpenly = (id) => (ST.T.R || []).some((r) => r.k === 'drinking' && r.pub && r.ab.indexOf(id) >= 0);
   const okEv = (id) => id > 0 && ST.T.ei[id] && !W.hushed(ST.T.ei[id]);
   W.bitter = (p) => {
@@ -991,6 +994,8 @@
     if (p.drink >= 2 && ST.drinkPublic(p.id)) return say('Drinking');
     // S2-A: someone in a low spell or a long bad mood gets no happy word (the plain one says Low).
     const down = !!p.low || (p.md || 0) < -40;
+    const af = ST.aftOf ? ST.aftOf(p, day) : '';
+    if (af && AFTMOOD[af]) { let wd = AFTMOOD[af]; if (wd === 'Adrift' && (p.rt || (p.g && p.g.length) || (ST.T.L[(ST.HH(p) || {}).pl] || {}).side)) wd = 'Settling in'; if (!(down && AFTHAPPY[wd])) return say(wd); }
     if (!down && p.sp >= 0 && p.ms && day - p.ms >= 0 && day - p.ms <= 120) return say('Newlywed');
     const h = ST.HH(p);
     if (!down && age >= 16 && h && h.m.some((id) => p.kids.indexOf(id) >= 0 && P(id) && !P(id).d && ST.age(P(id), day) < 1)) return say('Tired, happy');
@@ -1003,6 +1008,24 @@
     return base;
   };
 
+  // The trade passed on (S4-C, R8): who trained them at the job they have now. { id, text }
+  W.trainedBy = (p) => { if (!p || !p.job || !(p.ment >= 0)) return null; const m = P(p.ment); return m ? { id: m.id, text: 'Trained by ' + mk(m.id, ST.full(m)), plain: 'Trained by ' + ST.full(m) } : null; };
+  // Gifts (S4-C, D14): what each was born with and how far it grew, in plain words. A child's gift says who shows them;
+  // a grown-up's gift that was never shown is for Only you know. [{ t, sub, sec, id }]
+  W.gifts = (p) => {
+    if (!p || !ST.tal) return [];
+    const day = ST.T.day, a = ST.age(p, day), out = [];
+    ST.tal(p).forEach((x) => {
+      const k = x[0], g = Math.min(p.tl || 0, x[1]), word = ST.TALWORD[k];
+      if (a >= 6 && a < 18 && !p.d) { if (g < 10) return; const q = ST.talShow(p, k), w = q ? ST.showWord(p, q) : ''; out.push({ t: 'A gift for ' + word, sub: q ? cap(w) + ' is showing ' + ST.pro(p, 'him') + ' how' : 'Coming along', id: q ? q.id : -1 }); return; }
+      if (a < 18) return;
+      if (g >= 40) out.push({ t: (g >= 75 ? 'A real gift for ' : 'A gift for ') + word, sub: g >= 75 ? 'As good as anyone in town' : 'Grew up with it', id: -1 });
+      else if (a > 25 && x[1] > 70 && (p.tl || 0) < 30 && !(p.job && ST.TALJOB[k].indexOf(p.job.role) >= 0)) out.push({ t: 'Could have been a fine ' + ST.TALFINE[k] + '. Nobody showed ' + ST.pro(p, 'him') + '.', sub: '', sec: 1, id: -1 });
+    });
+    return out;
+  };
+  // A sign in the yard (S4-C, R17): "Small engines, since 2031".
+  W.sideShop = (l) => { if (!l || !l.side) return null; const by = P(l.side.by); return { t: l.side.k, sub: 'A sign in the yard since ' + ST.year(l.side.since) + (by ? ', ' + by.fn + '’s' : ''), ev: l.side.ev, by: by ? by.id : -1 }; };
   // E23: a grudge in plain words. "Hasn’t forgiven her sister Kim Cline since Mom handed Kim the garage (2025)."
   // { id, ev, year, text (marked), plain, named (with the holder's name first), sober, sec }
   const FAMREL = /^(Husband|Wife|Ex-husband|Ex-wife|Late husband|Late wife|Father|Mother|Son|Daughter|Brother|Sister|Half-brother|Half-sister|Grandfather|Grandmother|Grandson|Granddaughter|Uncle|Aunt|Nephew|Niece|Cousin|Stepfather|Stepmother|Stepson|Stepdaughter|Stepbrother|Stepsister|Boss|Coworker|Fiancé|Fiancée)/;
@@ -1229,6 +1252,7 @@
     tornado: (e, x) => 'Tornado ' + (x.n ? 'flattens ' + (x.n === 1 ? 'a building' : x.n + ' buildings') : 'hits town') + (x.siren ? '' : ', with no warning'),
     vandal: (e, x, a) => a && x.what && 'Vandals hit ' + x.what + '; ' + a + ' blamed',
     warover: (e, x) => (x.truce ? 'Price war ends in a truce' : x.lost ? 'Price war over: ' + x.lost + ' closes' : ''),
+    lastshift: (e, x, a) => a && (ST.T.L[e.p] && ST.T.L[e.p].k === 'mill' ? 'The line stops for ' + a + ' after ' + x.yrs + ' years' : a + '’s last day after ' + x.yrs + ' years' + (plOf(e) ? ' at ' + plOf(e) : '')),
     retired: (e, x, a) => a && (x.yrs >= 30 ? a + ' retires after ' + x.yrs + ' years' + (plOf(e) ? ' at ' + plOf(e) : '') : a + ' retires' + (plOf(e) ? ' from ' + plOf(e) : '')),
     returned: (e) => { const ns = e.w.filter((id) => P(id)).map((id) => nameAt(id, e)); return ns.length ? ST.list(ns) + (ns.length === 1 ? ' comes home' : ' come home') : ''; },
     will: (e, x, a, b) => a && b && a + '’s will: ' + (x.house ? 'the house' : 'most of it') + ' goes to ' + b,
@@ -1677,6 +1701,10 @@
     if (item.kind === 'one' && item.e.k === 'gasprices') return { text: v('gasprices', ['Gas went up again. Ouch.', 'Glad I hop everywhere.', 'Fill-ups just got pricey.']), pose: 'squint' };
     if (item.kind === 'one' && item.e.k === 'quitcommute') return { text: v('quitcommute', ['When the drive costs more than the job pays.', 'The gas won that one.']), pose: 'sad' };
     if (item.kind === 'one' && item.e.k === 'carpool') return { text: v('carpool', ['Two in the truck, half the gas.', 'Somebody to talk to on the drive.']), pose: 'cheer' };
+    // The trade passed on (S4-C, R8): a last shift, a promotion that went to someone else, a sign in the yard.
+    if (item.kind === 'one' && item.e.k === 'lastshift') { const q = P(item.e.w[0]), y = cap(numw((item.e.x && item.e.x.yrs) || 20).toLowerCase()), mill = ST.T.L[item.e.p] && ST.T.L[item.e.p].k === 'mill'; return { text: v('lastshift', [y + ' years. They stopped the line for ' + (q ? ST.pro(q, 'him') : 'them') + '.', y + ' years in one place. That’s a life’s work.', 'Somebody brought a cake' + (mill ? ' to the break room.' : '.')]), pose: 'cheer' }; }
+    if (item.kind === 'one' && item.e.k === 'passedover') return { text: v('passedover', ['Years of showing up, and it went to someone else.', 'That one is going to sting a while.']), pose: 'sad' };
+    if (item.kind === 'one' && item.e.k === 'sideshop') return { text: v('sideshop', ['A sign in the yard. Retired, but not done.', (item.e.x && /engine/i.test(item.e.x.k) ? 'Bring your mower by. ' : 'Got a wobbly chair? ') + (P(item.e.w[0]) ? P(item.e.w[0]).fn : 'Somebody') + ' will fix it.']), pose: 'cheer' };
     if (item.kind === 'one' && item.e.k === 'spotted') return { text: v('spotted', ['Good thing somebody was up.', 'Up at three, and in the right place.']), pose: 'talk' };
     if (item.kind === 'one' && item.e.k === 'drovealone') return { text: v('drovealone', ['A long drive alone.', 'The truck’s quiet now.']), pose: 'sad' };
     if (item.kind === 'small') return { text: v('small', SMALLSAY), pose: 'talk' };

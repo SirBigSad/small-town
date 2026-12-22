@@ -2,5 +2,5 @@
 // Seed 7 founded on many.js's start day: ST.fp(ST.pack()) at history years 10, 20, 40 and 60 (60 is the day before
 // arrival). first.js's job 'twin' founds the same town on the phone and the Town health check compares (tools.js).
 (function (ST) {
-  ST.TWIN = {"sim":9,"seed":7,"start":20800,"days":{"10":102324,"20":106019,"40":113409,"60":120799},"at":{"10":"bfe4da7bceaa2414","20":"7874b9f5dae40e88","40":"3593651c84120850","60":"63ec89de4d77cb26"}};
+  ST.TWIN = {"sim":10,"seed":7,"start":20800,"days":{"10":102324,"20":106019,"40":113409,"60":120799},"at":{"10":"8a54fd1f9cd50100","20":"511ff7e42ec02fda","40":"63e7f430331d89ee","60":"1c4501905964a474"}};
 })(typeof window !== 'undefined' ? (window.ST = window.ST || {}) : (global.ST = global.ST || {}));

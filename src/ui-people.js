@@ -214,6 +214,9 @@
         + '<div class="acts">' + (others.length && w.pl >= 0 && w.act !== 'asleep' ? btn('listen', p.id, 'btn ghost small', icon('talk', 'sm') + 'Listen in') : '') + (pl ? btn('showmap', 'p:' + p.id, 'btn ghost small', icon('pin', 'sm') + 'On the map') : '') + '</div></div>';
     }
     // Usually (S1-B): the habits that put them in the same place at the same hour, with the year each began.
+    // Trained by (S4-C, R8): the old hand they were put with at the job they have now.
+    const tb = !gone && W.trainedBy ? W.trainedBy(p) : null;
+    if (tb) h += '<div class="list boxed">' + LOOK.row({ act: 'person', arg: tb.id, face: face(P(tb.id), 32), title: esc(tb.plain), sub: esc(ST.jobLine(p)) + (ST.mentNow(p) ? ' · they still work together' : '') }) + '</div>';
     if (!gone && p.rt) { const us = W.usual(p); if (us.length) h += LOOK.label('Usually') + '<div class="list boxed">' + us.map((u) => LOOK.row({ act: 'place', arg: u.pl, icon: 'pin', title: esc(u.when), sub: esc(u.what) + ' · since ' + u.since })).join('') + '</div>'; }
     // The last two years (S2-A, R10): a month a bar from the mood line, with one plain line under it.
     // Each event is linked once on this tab, the first place it fits (S2 fix): the losses still carried, then the mood
@@ -292,7 +295,7 @@
       }).join('') + (y > start ? quietLine(y, start) : '') + '</div>';
       if (L.hidden > 0) h += btn('more', null, 'wide', 'Show all ' + L.all);
     } else h += empty('Nothing on record yet.');
-    h += UI.lifeNums(A, p) + UI.littleThings(A, p);
+    h += UI.lifeNums(A, p) + UI.littleThings(A, p) + UI.gifts(A, p);
     h += UI.schoolCard(A, p);
     h += UI.footprintCard(A, p);
     h += '<div class="note">' + esc(p.fn) + ' was born ' + ST.dateStr(p.b) + (p.pa[0] >= 0 && P(p.pa[0]) ? ' to ' + UI.linked(UI.LINK.p(p.pa[0])) + (p.pa[1] >= 0 && P(p.pa[1]) ? ' and ' + UI.linked(UI.LINK.p(p.pa[1])) : '') : ', somewhere else') + (p.after != null && P(p.after) ? ', and named for ' + UI.linked(UI.LINK.p(p.after)) : '') + '.' + (ST.nameLine(p) ? ' ' + esc(ST.nameLine(p)) + '.' : '') + '</div>';
@@ -305,6 +308,13 @@
     const ls = W.lifeNums(p); if (!ls.length) return '';
     const gold = (t) => esc(t).replace(/\d[\d,]*/, (n) => '<b class="gold num">' + n + '</b>');
     return LOOK.label('A life in numbers') + '<div class="card lifenums">' + ls.map((x) => (x.pl >= 0 ? btn('place', x.pl, 'kv lnum', '<span>' + gold(x.t) + '</span>') : '<div class="kv lnum"><span>' + gold(x.t) + '</span></div>')).join('') + '</div>';
+  };
+  // Gifts (S4-C, D14): what they were born with and how far it grew; a gift never shown is for Only you know.
+  UI.gifts = (A, p) => {
+    const gs = W.gifts ? W.gifts(p) : []; if (!gs.length) return '';
+    const rows = gs.filter((g) => !g.sec), sec = gs.filter((g) => g.sec);
+    return LOOK.label('Gifts') + (rows.length ? '<div class="list boxed">' + rows.map((g) => LOOK.row(Object.assign(g.id >= 0 ? { act: 'person', arg: g.id } : { chev: false }, { icon: 'star', title: esc(g.t), sub: esc(g.sub) }))).join('') + '</div>' : '')
+      + sec.map((g) => '<div class="card secret-card"><span class="tag sec">Only you know</span><p class="ctext ink">' + esc(g.t) + '</p></div>').join('');
   };
   // Little things (S1.5-D, D12): coffee, eggs, a middle name, the song from when they were sixteen. Never empty.
   UI.littleThings = (A, p) => {

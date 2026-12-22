@@ -380,7 +380,7 @@
   // ---------- help wanted ----------
   UI.wantedCard = (A, pl) => {
     const ws = ST.helpWanted(A.now()).filter((w) => pl == null || w.pl === pl); if (!ws.length) return '';
-    return shead('Help wanted' + (ws.length > 1 ? ' · ' + ws.length : '')) + '<div class="card tight">' + ws.map((w) => actBtn(w.ev ? ['event', w.ev] : ['place', w.pl], 'erow', '<span class="dot" style="background:var(--work)"></span><span class="ebody"><span class="etext">' + esc(ST.wantedLine(w)) + '</span><span class="emeta">' + (w.who >= 0 && P(w.who) ? 'Empty since ' + esc(ST.full(P(w.who))) + ' ' + w.how + ', ' + ST.dateStr(w.since) : 'Never filled') + (w.col ? ' · it takes college, and nobody in town has it' : ' · nobody in town will take it') + '</span></span>')).join('') + '</div>';
+    return shead('Help wanted' + (ws.length > 1 ? ' · ' + ws.length : '')) + '<div class="card tight">' + ws.map((w) => actBtn(w.ev ? ['event', w.ev] : ['place', w.pl], 'erow', '<span class="dot" style="background:var(--work)"></span><span class="ebody"><span class="etext">' + esc(ST.wantedLine(w)) + '</span><span class="emeta">' + (w.who >= 0 && P(w.who) ? 'Empty since ' + esc(ST.full(P(w.who))) + ' ' + w.how + ', ' + ST.dateStr(w.since) : 'Never filled') + (w.away ? ' · nobody left here has the skill, so they are looking out of town' : w.col ? ' · it takes college, and nobody in town has it' : ' · nobody in town will take it') + '</span></span>')).join('') + '</div>';
   };
 
   // ---------- where people stand ----------

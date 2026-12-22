@@ -401,7 +401,7 @@
   const SENIOR = { foreman: 1, principal: 1, 'police chief': 1, 'bank manager': 1 };
   function hiring() {
     const T = ST.T, C = ST.C;
-    T.need = {};
+    T.need = {}; ST.hwSweep(T); // Help wanted from away (S4-C, sim8.js)
     const pool = adultsHere().filter((p) => (p.st === 'jobless' || (p.st === 'commute' && ch(0.25))) && age(p) < 64);
     T.L.forEach((pl) => {
       const b = pl.biz; if (!b || b.closed) return;
@@ -411,21 +411,31 @@
         if (SENIOR[role]) {
           const inside = b.staff.map(P).filter((p) => !SENIOR[p.job.role] && p.job.role !== 'janitor' && p.job.role !== 'cook').sort((x, y) => x.job.since - y.job.since);
           if (inside.length) {
-            const up = inside[0].t[TR.amb] < 25 && inside[1] ? inside[1] : inside[0];
-            const e = ev('promoted', [up.id], { m: 2, p: pl.i, x: { role: role }, f: 3 }); up.job.role = role; up.n[3] = Math.min(100, up.n[3] + 20);
-            const sore = inside.find((x) => x !== up && x.t[TR.amb] > 58 && x.job.since <= up.job.since + 400);
+            // S4-C (R8): years and skill both, with some luck (years + skill / 3 + 0 to 10), not years alone. Whoever has
+            // been there longest and is passed over takes it hard ('passedover').
+            const yrs = (x) => (C.day - x.job.since) / 365, rk = inside.length > 1 ? ST.X.ranked(inside, (x) => yrs(x) + (x.js || 30) / 3, 10) : inside;
+            const up = rk[0].t[TR.amb] < 25 && rk[1] ? rk[1] : rk[0], old = inside[0];
+            const e = ev('promoted', [up.id], { m: 2, p: pl.i, x: { role: role, sk: up !== old ? 1 : 0 }, f: 3 }); up.job.role = role; up.n[3] = Math.min(100, up.n[3] + 20);
+            if (up !== old && old.t[TR.amb] >= 25 && old.job.since < up.job.since - 180) {
+              const pe = ev('passedover', [old.id, up.id], { m: 2, p: pl.i, c: [e], x: { role: role }, f: -2 });
+              ST.bump1(old, up, -20, -8); old.why['grudge' + up.id] = pe; old.n[3] = Math.max(0, old.n[3] - 15);
+            }
+            const sore = inside.find((x) => x !== up && x !== old && x.t[TR.amb] > 58 && x.job.since <= up.job.since + 400);
             if (sore) { ST.bump(sore, up, -16, -8); sore.why['grudge' + up.id] = e; ST.mem(sore, e, -2); }
             return;
           }
         }
+        // Help wanted (S4-C, R8): a skilled hand nobody there could replace is looked for from away (world()).
+        if (ST.hwHold(T, pl, role)) return;
         const col = D.COLLEGE[role];
         const c = pool.filter((p) => !p.job && (!col || p.edu === 2) && !ST.cutFrom(p, pl));
         if (!c.length) { if (col || b.pub) T.need[pl.i] = role; return; }
         let best = null, bv = -1e9;
-        c.forEach((p) => { const v = (owner ? ST.aff(owner, p) / 2 + (ST.kin(owner, p) ? 25 : 0) : 0) + p.rep / 4 + p.t[TR.wit] / 10 + rnd() * 22 - p.drink * 10 - (p.rep < -30 ? 30 : 0) + (owner && ST.X.owes(owner, p) ? 18 : 0) + (owner && owner.g && p.g && owner.g.some((i) => p.g.indexOf(i) >= 0) ? 8 : 0) + (p.js || 30) / 12 + ST.famPts(p, 10) + (pl.k === 'mill' && ((b.laid && b.laid.indexOf(p.id) >= 0) || (b.cev && fromMill(p, b.cev))) ? 30 : 0); if (v > bv) { bv = v; best = p; } });
+        c.forEach((p) => { const v = (owner ? ST.aff(owner, p) / 2 + (ST.kin(owner, p) ? 25 : 0) : 0) + p.rep / 4 + p.t[TR.wit] / 10 + rnd() * 22 - p.drink * 10 - (p.rep < -30 ? 30 : 0) + (owner && ST.X.owes(owner, p) ? 18 : 0) + (owner && owner.g && p.g && owner.g.some((i) => p.g.indexOf(i) >= 0) ? 8 : 0) + (p.js || 30) / 12 + ST.famPts(p, 10) + (pl.k === 'mill' && ((b.laid && b.laid.indexOf(p.id) >= 0) || (b.cev && fromMill(p, b.cev))) ? 30 : 0); const v2 = v > 0 && p.tl > 40 ? v * ST.talFit(p, role) : v; if (v2 > bv) { bv = v2; best = p; } }); // a gift that fits the job: a fifth more (S4-C, D14)
         const mo = best.st === 'jobless' && best.jl ? Math.round((C.day - best.jl) / 30) : 0, cause = why(best, 'jobless');
         ST.hire(best, pl, role);
         const told = mo >= 4 || ch(0.25), o = { m: mo >= 4 ? 2 : 1, p: pl.i, c: [cause], x: { role: role, mo: mo }, f: 2 };
+        if (best.ment >= 0) o.x.ment = best.ment; // put with an old hand (S4-C, R8)
         const he = told || (T.follow && T.follow.indexOf(best.id) >= 0) ? ev('hired', [best.id], told ? o : ST.fo(o, best.id)) : -1;
         if (pl.k === 'mill' && ST.shiftHire) ST.shiftHire(best, he, cause); // a later shift at the mill (S4-B, sim8.js)
       });

@@ -303,6 +303,8 @@
         g += '<text class="cnt" x="' + (l.x + 5) + '" y="' + (l.y + l.h - 5) + '">' + shown.length + '</text>';
         shown.slice(0, l.w > 60 ? 10 : 4).forEach((p, i) => { g += '<circle cx="' + (l.x + l.w - 7 - i * 8) + '" cy="' + (l.y + l.h - 8) + '" r="' + (f === 'follow' ? 3.6 : 2.8) + '" fill="' + (f === 'follow' ? 'var(--acc)' : trouble(p) ? 'var(--work)' : 'var(--soft)') + '"/>'; });
       }
+      // A small sign on a post in the yard (S4-C, R17): a retiree's side shop.
+      if (l.side) g += '<g class="sidesign" aria-hidden="true"><rect x="' + (l.x + l.w - 16) + '" y="' + (l.y + 13) + '" width="11" height="7" rx="1" fill="var(--gold)"/><rect x="' + (l.x + l.w - 11) + '" y="' + (l.y + 20) + '" width="1.4" height="6" fill="var(--gold)"/></g>';
       g += '</g>';
     });
     // In the small hours a lit window on a house where someone is up (S4-B, D2: a baby, grief, a lot on their mind).
@@ -370,7 +372,7 @@
       if (!b.closed) { c += line(b.hist, 'var(--acc)') + '<div class="axis hint" style="display:flex;justify-content:space-between;padding:0"><span>' + (b.hist.length ? (b.hist.length < 24 ? b.hist.length + (b.hist.length === 1 ? ' month ago' : ' months ago') : Math.round(b.hist.length / 12) + ' years ago') : '') + '</span><span>' + (l.k === 'mill' ? 'orders' : 'cash on hand') + '</span><span>now</span></div>'; c += l.k === 'mill' ? kv('Orders', Math.round(b.ord) + '% of normal') : kv('Cash on hand', money(Math.round(b.cash))) + kv('Reputation for quality', Math.round(b.q) + ' out of 100'); }
       c += kv('Owner', owner ? linked(LINK.p(owner.id)) : b.closed ? 'Nobody' : 'An outside company') + kv('Working here', b.staff.length + (b.staff.length === 1 ? ' person' : ' people') + (!b.closed && b.cap > b.staff.length ? ', hiring ' + (b.cap - b.staff.length) + ' more' : '')) + kv('Open since', ST.year(b.open)) + (l.was.length ? kv('Used to be', esc(l.was.filter((x, i, a) => a.indexOf(x) === i && x !== l.n).slice(-3).join(', ')) || 'Always this') : '') + '</div>';
       h += c + books;
-      if (b.staff.length) h += shead('Staff') + '<div class="list">' + b.staff.map(P).sort((x, y) => x.job.since - y.job.since).slice(0, lim(A, 30)).map((p) => prow(p, p.job.role.replace(/^./, (c2) => c2.toUpperCase()) + ' since ' + ST.year(p.job.since))).join('') + '</div>' + moreBtn(A, b.staff.length, 30, 'people');
+      if (b.staff.length) h += shead('Staff') + '<div class="list">' + b.staff.map(P).sort((x, y) => x.job.since - y.job.since).slice(0, lim(A, 30)).map((p) => { const tr = ST.trained ? ST.trained(p) : 0; return prow(p, p.job.role.replace(/^./, (c2) => c2.toUpperCase()) + ' since ' + ST.year(p.job.since) + (tr ? ' · trained ' + tr : '')); }).join('') + '</div>' + moreBtn(A, b.staff.length, 30, 'people');
     } else if (b && b.pub) {
       const staff = b.staff.map(P);
       if (l.k === 'hall') {
@@ -388,9 +390,12 @@
       } else if (l.k === 'church') h += '<div class="card">' + kv('In the pews most Sundays', T.live.map(P).filter((p) => p.t[D.TR.faith] > 52).length + ' people') + '</div>';
       else if (l.k === 'clinic') { const ill = T.live.map(P).filter((p) => p.ill); h += '<div class="card"><div class="ctitle">' + (staff.some((p) => p.job.role === 'doctor') ? 'A doctor in town' : 'No doctor right now') + '</div>' + kv('Seriously ill', ill.length ? ill.map((p) => linked(LINK.p(p.id))).join(', ') : 'Nobody') + '</div>'; }
       h += books;
-      if (staff.length) h += shead('Works here') + '<div class="list">' + staff.map((p) => prow(p, p.job.role.replace(/^./, (c2) => c2.toUpperCase()) + ' since ' + ST.year(p.job.since))).join('') + '</div>';
+      if (staff.length) h += shead('Works here') + '<div class="list">' + staff.map((p) => { const tr = ST.trained ? ST.trained(p) : 0; return prow(p, p.job.role.replace(/^./, (c2) => c2.toUpperCase()) + ' since ' + ST.year(p.job.since) + (tr ? ' · trained ' + tr : '')); }).join('') + '</div>';
     }
     if (l.hh.length) { h += shead(l.k === 'home' || l.k === 'farm' ? 'Lives here' : 'Households · ' + l.hh.length + (l.cap ? ' of ' + l.cap : '')); h += '<div class="rows" style="display:flex;flex-direction:column;gap:8px">' + l.hh.map((i) => T.H[i]).map((x) => btn('hh', x.i, 'arow', '<span class="av">' + svg('home', 20) + '</span><span class="pb"><span class="pn">The ' + esc(ST.hhName(x)) + ' household</span><span class="sub1">' + x.m.map((id) => esc(P(id).fn)).join(', ') + (ST.W && ST.W.sendsHome(x) ? ' · ' + esc(ST.W.sendsHome(x)) : '') + '</span></span>' + svg('chev', 18))).join('') + '</div>'; }
+    // A sign in the yard (S4-C, R17): a retiree's side shop.
+    const ss = ST.W && ST.W.sideShop ? ST.W.sideShop(l) : null;
+    if (ss) h += shead('A sign in the yard') + '<div class="list">' + (ss.ev > 0 && T.ei[ss.ev] ? btn('event', ss.ev, 'kv', '<span>' + esc(ss.t) + '</span><b>' + esc(ss.sub) + ' ›</b>') : '<div class="kv"><span>' + esc(ss.t) + '</span><b>' + esc(ss.sub) + '</b></div>') + '</div>';
     // What it cost and is worth, and whose it is (S3-B, R47, R48).
     const ho = l.k === 'home' && ST.W && ST.W.houseOwner ? ST.W.houseOwner(l) : null, deal = ho ? ST.W.houseDeal(l) : null;
     if (l.k === 'home') h += '<div class="card">' + (deal ? '<div class="ctext">' + esc(deal.line) + '</div>' : '') + (ho ? kv(ho.k, ho.who >= 0 ? btn('person', ho.who, 'nm', esc(ho.text)) : esc(ho.text)) : '') + kv('Built', l.b ? ST.year(l.b) : 'Unknown') + (ST.W && ST.W.houseFamilies ? '' : kv('Families who’ve lived here', esc(l.was.filter((x, i, a) => a.indexOf(x) === i).join(', ')) || 'None yet')) + (l.hh.length ? '' : l.hold ? kv('Standing empty', 'while the ' + esc(P(l.hold.o) ? P(l.hold.o).ln : '') + ' children argue over it') : l.sold && !l.ab ? kv('Sold in', ST.year(l.sold) + ', nobody living there yet') : l.sale && !l.ab ? kv('For sale since', ST.year(l.sale)) : kv('Standing empty since', l.v ? ST.year(l.v) : '')) + '</div>';

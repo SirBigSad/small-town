@@ -48,6 +48,14 @@ if (ST.MILLSH) { const ml = T.L[T.millId], b = ml && ml.biz, cnt = (k) => T.E.fi
   if (b && !b.closed) b.staff.forEach((id) => { const q = ST.P(id); if (q.job && ST.SHIFTROLE[q.job.role]) by[q.job.sh || 0]++; });
   console.log('mill shifts', b ? (b.closed ? 'closed' : (b.shifts || 1) + ' (days/second/nights ' + by.join('/') + ')' + (b.sh2 ? ', has run two' : ', never two')) : 'none', '| carpools', live.filter((p) => p.cp >= 0).length / 2, '| kept: gas', cnt('gasprices'), 'shifts', cnt('shifts'), 'quitcommute', cnt('quitcommute'), 'spotted', cnt('spotted'), 'carpool', cnt('carpool'));
 }
+// S4-C: the trade passed on (who was trained, last shifts and the passed over by decade, promotions that went to skill over
+// years), the weeks after, side shops, gifts grown and wasted.
+if (ST.lastShift) { const cnt = (k) => T.E.filter((e) => e.k === k).length, dec = {}, wk = live.filter((p) => p.job && p.job.role !== 'owner');
+  T.E.forEach((e) => { if (e.k !== 'lastshift' && e.k !== 'passedover') return; const d = Math.floor(ST.year(e.d) / 10) * 10; (dec[d] = dec[d] || [0, 0])[e.k === 'lastshift' ? 0 : 1]++; });
+  const pr = T.E.filter((e) => e.k === 'promoted' && e.x && e.x.sk != null), aft = {}; live.forEach((p) => { if (p.aft && p.aft[2] >= T.day) aft[p.aft[0]] = (aft[p.aft[0]] || 0) + 1; });
+  const gw = live.filter((p) => ST.age(p, T.day) >= 18 && (p.tl || 0) > 40).length, ws = live.filter((p) => ST.age(p, T.day) > 25 && (p.tl || 0) < 30 && ST.tal(p).some((x) => x[1] > 70)).length;
+  console.log('trained', wk.filter((p) => p.ment >= 0).length + '/' + wk.length, '| last shifts/passed over by decade', Object.keys(dec).sort().map((d) => d + 's:' + dec[d].join('/')).join(' '), '| promotions to skill over years', pr.filter((e) => e.x.sk).length + '/' + pr.length, '| weeks after', JSON.stringify(aft), '| side shops', T.L.filter((l) => l.side).map((l) => l.side.k).join(', ') || 'none', '(kept ' + cnt('sideshop') + ')', '| gifts grown', gw, 'wasted', ws);
+}
 console.log('budget hist', (T.bud.hist || []).join(' '));
 console.log('budget', Math.round(T.bud.cash), 'rate', T.bud.rate, 'cuts', T.bud.cut, '| hv', T.hv, 'leak', T.leak, 'mapN', T.mapN, '| lore', T.lore.length, 'trad', T.trad.map((t) => t.n).join(','), '| milford', JSON.stringify(T.N.rec), T.N.plant);
 const bz = T.L.filter((l) => l.biz && !l.biz.pub && !l.biz.closed && l.k !== 'mill'); console.log('biz', bz.map((l) => l.k + ':' + Math.round(l.biz.cash / 1000) + 'k/r' + l.biz.red + '/p' + Math.round(l.biz.pr || 0)).join(' '));

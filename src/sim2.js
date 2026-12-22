@@ -185,7 +185,9 @@
     if (p.out) return; // away for a few days (in the hospital, on a trip)
     // Keeping to themselves: a low stretch, or a low mood (S2-A, R10).
     { const sk = (p.low ? 0.5 : 0) + (p.md < -40 ? 0.15 : 0); if (sk && rnd() < sk) return; }
-    const T = ST.T, C = ST.C, a = age(p); let q = null, clock = 0; const r = rnd();
+    const T = ST.T, C = ST.C, a = age(p); let q = null, clock = 0; let r = rnd();
+    // The weeks after (S4-C, R17): newlyweds talk at home half again as often, the newly divorced with friends.
+    if (p.aft) { const k = p.aft[0]; if (k === 'wed' && C.day <= p.aft[2]) r = r < 0.45 ? r * 0.3 / 0.45 : 0.3 + (r - 0.45) * 0.7 / 0.55; else if (k === 'div' && C.day <= p.aft[2]) r = r < 0.58 ? r : r < 0.7375 ? 0.58 + (r - 0.58) / 1.5 : 0.685 + (r - 0.7375) * 0.315 / 0.2625; }
     // The town's past before its last ten years talks as it did before S1 (someone p knows, else anyone): the usual
     // crowd and next door only from then on, the way habits begin only in the last five (founding cost, PLAN 1.7).
     const old = ST.coarse && C.day < T.start - 3652;
@@ -222,6 +224,8 @@
     if (!q) { setCx(-1, -1); q = P(T.live[ri(T.live.length)]); if ((a < 16) !== (age(q) < 16)) return; if (!p.r[q.id] && !ch(0.12)) { p.n[2] = Math.min(100, p.n[2] + 2 * mul); return; } }
     cx.q = q;
     if (!q || q === p || !here(q) || q.out || age(q) < 3 || a < 3) return;
+    // Just out of jail (S4-C, R17): some steer clear, fewer the better thought of the one released is.
+    if (q.aft && q.aft[0] === 'rel' && C.day <= q.aft[2] && !ST.kin(p, q) && rnd() < 0.2 * clamp(1 - q.rep / 50, 0, 1.5)) return;
     const rel = ST.rel(p, q);
     const nz = (rnd() - 0.5) * 8;
     let k = 1, d = (p.t[TR.kind] + q.t[TR.kind] - 88) / 12 + 0.64 + nz - Math.abs(p.t[TR.soc] - q.t[TR.soc]) / 60;
@@ -463,6 +467,7 @@
     const e = ev('death', [p.id], { m: notable ? 4 : 3, c: causes, h: p.dh, x: { c: cause, a: Math.floor(a) } });
     p.dEv = e; if (!away) T.yr.d++;
     const jobPl = p.job && p.job.role === 'owner' ? T.L[p.job.pl] : null;
+    if (!away) ST.jobGone(p); // a skill nobody there has: Help wanted (S4-C, sim8.js)
     ST.dropRoles(p, true);
     // Grief with a shape (S2-B, R11): how deep it goes depends on who they were to each other and how much love there was
     // (ST.grieve, sim6.js); a death on bad terms is torn grief, half as deep, with guilt.
@@ -881,6 +886,7 @@
       if (a >= 62 && ch((a - 60) * ST.TUNE.retire.v) && (p.job.role !== 'pastor' || a > 71)) {
         const owner = p.job.role === 'owner';
         const e = ev('retired', [p.id], { m: owner || yrs > 25 ? 3 : 2, p: pl.i, x: { yrs: Math.round(yrs), role: p.job.role }, f: 1 });
+        ST.lastShift(p, e); // the last shift after 20 years, Help wanted for a skill nobody else has (S4-C, sim8.js)
         ST.unhire(p); p.st = 'retired'; if (owner) ST.succeed(pl, p, e); return;
       }
       if (p.job.role !== 'owner' && pl.own >= 0) {
@@ -1374,7 +1380,7 @@
     if (p.t[TR.kind] > 68 && ch(0.01)) {
       // Reserve 7 (PLAN 1.7.1): one pass over the living, no copied list. Same people in the same order.
       const need = []; for (let i = 0, L = T.live; i < L.length; i++) { const o = P(L[i]); if (o !== p && o.hh !== p.hh && age(o) >= 18 && (o.grief > 80 || o.ill || (HH(o) && HH(o).sav < -3000)) && ST.aff(p, o) > -10) need.push(o); }
-      if (need.length) { const o = pick(need); ST.bump(o, p, 14, 12); p.rep = clamp(p.rep + 2, -100, 100); if (HH(o) && HH(o).sav < -3000 && h && h.sav > 4000) ST.mv('h', h, 'h', HH(o), 500, 'help'); const told = ch(0.35), eo = { m: 1, c: [why(o, 'grief'), o.ill ? o.ill.ev : -1, HH(o) ? why(HH(o), 'broke') : -1], x: { k: o.ill ? 'ill' : o.grief > 80 ? 'grief' : 'broke' } }; ST.X.owe(p, o, told || followed(p) || followed(o) ? ev('help', [p.id, o.id], told ? eo : ST.fo(eo, p.id, o.id)) : -1); }
+      if (need.length) { const o = pick(need); ST.bump(o, p, 14, 12); p.rep = clamp(p.rep + 2, -100, 100); if (HH(o) && HH(o).sav < -3000 && h && h.sav > 4000) ST.mv('h', h, 'h', HH(o), 500, 'help'); const told = ch(0.35), eo = { m: 1, c: [why(o, 'grief'), o.ill ? o.ill.ev : -1, HH(o) ? why(HH(o), 'broke') : -1, HH(o) ? why(HH(o), 'tight') : -1], x: { k: o.ill ? 'ill' : o.grief > 80 ? 'grief' : 'broke' } }; const cz = eo.c.some((x) => x >= 0 && T.ei[x]); ST.X.owe(p, o, cz && (told || followed(p) || followed(o)) ? ev('help', [p.id, o.id], told ? eo : ST.fo(eo, p.id, o.id)) : -1); } // (no help event without its reason on record, S4-C)
     }
     // A father or mother who doesn't have the children has them for the weekend.
     if (p.ex.length && !ST.coarse && ch(0.04)) {

@@ -182,7 +182,7 @@
   Object.assign(CAT, { welcomed: 'family', peaceoffer: 'family', drifted: 'love' });
   // Stage S1-B (R3): everyone has a usual. A new habit, a closed place's regulars scattering, an empty seat after a death,
   // and a feud that makes one of them sit somewhere else.
-  const USUALWHEN = { grave: 'every Sunday after church', dog: 'every evening with the dog', jobless: 'at three in the afternoon', teen: 'on Friday nights', retired: 'every morning', grief: 'every morning', reg: 'every morning' };
+  const USUALWHEN = { grave: 'every Sunday after church', dog: 'every evening with the dog', jobless: 'at three in the afternoon', teen: 'on Friday nights', retired: 'every morning', grief: 'every morning', reg: 'every morning', putter: 'every weekday morning until noon, now that work is over' };
   ST.USUALWHEN = USUALWHEN;
   Object.assign(TXT, {
     usual: (e, F, T) => { const x = e.x || {}, of = x.of != null ? P(x.of) : null; return F.p(e.w[0]) + ' has started going to ' + ST.pnEv(e, T) + ' ' + (x.w === 'dog' && e.h != null && e.h < 12 ? 'every morning with the dog' : USUALWHEN[x.w] || 'most days') + (x.w === 'grave' && of ? ', to sit by ' + F.f(of.id) + '’s grave' : '') + '.'; },
@@ -297,6 +297,14 @@
     spotted: (e, F) => { const w = { shift: ' was coming off the night shift', baby: ' was up with the baby', grief: ' couldn’t sleep again', strain: ' was up with a lot on ' + ST.pro(P(e.w[0]), 'his') + ' mind', worry: ' was up worrying', bar: ' was walking home from the bar', police: ' was out on the night patrol', calving: ' was out in the barn with a calving cow' }[e.x && e.x.why] || ' was up late'; return F.p(e.w[0]) + w + ' and saw the flames' + (e.x && e.x.ln ? ' at ' + e.x.ln : e.w.length > 1 ? ' at the ' + ST.lnAt(P(e.w[1]), e.i) + ' place' : '') + '. The trucks got there in time to save half of it.'; }
   });
   Object.assign(CAT, { shifts: 'love', backtodays: 'work', gasprices: 'money', carpool: 'work', quitcommute: 'work', drovealone: 'loss', spotted: 'town' });
+  // Stage S4-C (R8, R17): the trade passed on, and the weeks after a big change.
+  Object.assign(TXT, {
+    lastshift: (e, F, T) => { const l = e.p != null && e.p >= 0 ? T.L[e.p] : null, sp = e.w.length > 1 ? F.p(e.w[1]) : '';
+      return (l && l.k === 'mill' ? 'The line stopped at three for ' + F.p(e.w[0]) + '’s last shift.' : 'There was cake at ' + ST.pnEv(e, T) + ' for ' + F.p(e.w[0]) + '’s last day.') + (sp ? ' ' + sp + ' gave the speech.' : ''); },
+    passedover: (e, F) => F.p(e.w[0]) + ' was passed over for ' + e.x.role + '. ' + (e.w.length > 1 ? F.p(e.w[1]) + ' got it.' : ''),
+    sideshop: (e, F) => F.p(e.w[0]) + ' hung a sign in the yard: ' + e.x.k + '.'
+  });
+  Object.assign(CAT, { lastshift: 'work', passedover: 'work', sideshop: 'work' });
   Object.assign(CAT, { vfdretire: 'town', torch: 'town', pancake: 'town', rivalopen: 'work', pricewar: 'money', warover: 'work', farmback: 'work', farmsold: 'money', titlerun: 'school', gteam: 'school', ggame: 'school', gseason: 'school', gtitle: 'school' });
   Object.assign(CAT, { shortweeks: 'work', fullweeks: 'work', millrumor: 'gossip', millfight: 'town', millnotice: 'work', millreprieve: 'work', leanyear: 'money', shoplocal: 'town', shophit: 'work', petition: 'town', staked: 'town', newhouse: 'town', tight: 'money', secondjob: 'money', bill: 'money' });
 
@@ -540,6 +548,9 @@
     quitcommute: (e, p) => (mine(e, p) ? 'Did the math at the kitchen table. The drive cost more than the job paid. So that’s that.' : ''),
     carpool: (e, p) => (mine(e, p) ? 'Rode in with ' + nm1(e.w[1]) + ' today. ' + ST.pro(P(e.w[1]), 'He') + ' talks the whole way, but it halves the gas.' : 'Rode in with ' + nm1(e.w[0]) + ' today. Cheaper, and the drive goes quicker with company.'),
     drovealone: (e, p) => (mine(e, p) ? 'Drove in by myself. Didn’t turn the radio on.' : ''),
+    lastshift: (e, p) => (mine(e, p) ? 'They stopped the line for me. I didn’t know what to do with my hands.' : e.w[1] === p.id ? 'Gave the speech for ' + nm1(e.w[0]) + ' today. Got through it, mostly.' : 'They stopped the line for ' + nm1(e.w[0]) + '’s last shift. Hard to picture the place without ' + (P(e.w[0]) ? ST.pro(P(e.w[0]), 'him') : 'them') + '.'),
+    passedover: (e, p) => (mine(e, p) ? 'They gave it to ' + nm1(e.w[1]) + '. I was there first.' : e.w[1] === p.id ? 'Got the job. ' + nm1(e.w[0]) + ' won’t look at me.' : ''),
+    sideshop: (e, p) => (mine(e, p) ? 'Put the sign up by the mailbox. Had two people stop by before supper.' : ''),
     spotted: (e, p) => (mine(e, p) ? 'Saw a glow out the window at three in the morning. Called it in and ran over with a hose.' : 'They say ' + nm1(e.w[0]) + ' saw the fire first. We owe ' + (P(e.w[0]) ? ST.pro(P(e.w[0]), 'him') : 'them') + ' everything.')
   });
   // A small moment told by someone in it: "{0} brought {1} a pie" becomes "Shelby brought me a pie" in the diary of {1}.
@@ -564,6 +575,15 @@
     // A moment's money was written in its year's dollars when it happened (sim3.js); marked as ST.text marks it.
     return 'Today: ' + t.replace(/^My\b/, 'my').replace(/\$\d[\d,.]*/g, (m) => (ST.MARK ? '⟦$⟧' : '') + m);
   };
+  const DAFT = { ret: ['Woke at five. Nowhere to be.', 'Up before the sun out of habit. The body doesn’t know I quit.', 'Fixed the screen door. Then I didn’t know what to do with the afternoon.'],
+    wed: ['Still not used to the ring.', 'Two toothbrushes in the cup now.', 'We ate supper on the good plates for no reason at all.'],
+    baby: ['Up three times last night. Wouldn’t trade it.', 'The baby smiled at me. I swear it was a smile.', 'Fell asleep sitting up. Again.'],
+    job: ['Somewhere to be in the morning again. I’d forgotten how that feels.', 'First paycheck in a long time. Bought the good coffee.'],
+    laid: ['Looked at the want ads again. Nothing.', 'Up at six for no reason.'],
+    div: ['The house is quiet now. Too quiet.', 'Cooked for two again out of habit.'],
+    rel: ['People look at me different now. I can feel it.', 'Slept in my own bed. Couldn’t get used to the quiet.'],
+    back: ['Drove down Main St like I never left.', 'Everybody keeps asking how long I’m staying.'],
+    kid: ['Living under my own kid’s roof. Strange way round.', 'They gave me the room with the good window.'] };
   ST.diary = (p, day, now) => {
     const T = ST.T, out = [], c = ST.ymd(day), wx = day === T.day ? T.wx : null, n = p.n, h = HH(p);
     const hour = day === now.day ? now.hour : 23, t = { day: day, hour: hour };
@@ -582,6 +602,9 @@
     if (met) out.push({ t: met[1][4] ? met[0].fn + ' ' + met[0].ln + ' was at ' + ST.plName(met[2]) + '. ' + vary(['I left.', 'We didn’t look at each other.', 'I stayed anyway. I was there first.', 'I turned around and went home.', 'Ruined the whole afternoon.', 'I made sure I was the one who stayed.', 'Neither of us said a word.'], 21)
       : met[1][0] > 0 ? vary(['Saw ' + met[0].fn + ' at ' + ST.plName(met[2]) + '.', 'Ran into ' + met[0].fn + ' at ' + ST.plName(met[2]) + '.', met[0].fn + ' was at ' + ST.plName(met[2]) + '.', 'Sat with ' + met[0].fn + ' a while at ' + ST.plName(met[2]) + '.', 'Bumped into ' + met[0].fn + ' at ' + ST.plName(met[2]) + '.', met[0].fn + ' waved me over at ' + ST.plName(met[2]) + '.', 'Stopped to talk with ' + met[0].fn + ' at ' + ST.plName(met[2]) + '.'], 22) + ' ' + (met[1][0] > 60 ? vary(['Best part of the day.', 'We talked longer than I meant to.', 'I don’t know what I’d do without ' + him(met[0]) + '.', 'Laughed until my side hurt.', 'Made my whole week.', 'Some people just make things easier.', 'Came home in a better mood than I left.'], 23) : vary(['Good to see ' + him(met[0]) + '.', 'We caught up.', 'Nothing new, but it was nice.', 'Talked about nothing much.', 'Said we should get together. We always say that.', 'Talked about the weather, mostly.', 'Heard all the news I’d missed.'], 23))
       : met[0].fn + ' was at ' + ST.plName(met[2]) + '. ' + vary([met[2].k === 'church' ? 'I kept my eyes on the hymnal.' : /diner|cafe|bar/.test(met[2].k) ? 'I kept my eyes on my plate.' : 'I kept my eyes down.', 'I nodded. That was all.', 'I have nothing to say to ' + him(met[0]) + '.', 'I made it quick.', 'We were polite. Barely.', 'I pretended not to see ' + him(met[0]) + '.', 'Some people you just don’t warm to.'], 24) });
+    // The weeks after a big change (S4-C, R17) come first: "Woke at five. Nowhere to be."
+    const af = ST.aftOf ? ST.aftOf(p, day) : '';
+    if (af && DAFT[af] && ST.hash(p.id, day, 47) < 0.5) out.push({ t: vary(af === 'laid' && p.last && p.last.pl === T.millId ? ['Drove past the mill gate this morning. Didn’t stop.', 'Up at six for no reason. The truck didn’t need warming up.'] : DAFT[af], 48) });
     // the ordinary middle of the day
     const a = ST.age(p, day), dow = c.dow, hbs = Object.keys(p.hb || {});
     const term = c.m !== 5 && c.m !== 6 && c.m !== 7;
@@ -639,6 +662,10 @@
   };
   // A line for what weighs on them, including the new things that can.
   const oldQuote = ST.quote;
+  const QAFT = { ret: ['I don’t know how I ever had time to work.', 'Still wake up at five. The body doesn’t know I quit.'], wed: ['Still getting used to the ring.', 'Married. Can you believe it?'],
+    baby: ['Ask me anything except how I slept.', 'Have you seen the baby? Here, I have a picture.'], laid: ['Something will turn up. It has to.', 'I’ll find something. I always have.'],
+    job: ['Somewhere to be in the morning again.', 'It’s good to be working.'], div: ['I’m doing fine. Really.', 'One day at a time.'],
+    rel: ['I paid for it. I’d like to be done paying.', 'I’m keeping my head down.'], back: ['Same old town. I missed it.', 'It’s good to be home.'], kid: ['It’s their house now. I try to remember that.', 'A full house again. I like a full house.'] };
   ST.quote = (p) => {
     const m = p.hc ? p.hc.find((c) => c[0] === 'mem') : null;
     if (m && m[2] >= 2 && p.wid != null && P(p.wid)) return 'Is ' + P(p.wid).fn + ' home yet? ' + ST.pro(P(p.wid), 'He') + ' said ' + ST.pro(P(p.wid), 'he') + '’d be home by now.';
@@ -646,6 +673,9 @@
     // Only once she has told people, and "any day now" only in the last weeks.
     if (p.preg && p.preg.told && ST.hash(p.id, ST.T.day >> 3, 5) < 0.6) return p.preg.due - ST.T.day < 21 ? 'Any day now. Everybody keeps telling me how to do it.' : 'Due in ' + MONTHS[ST.ymd(p.preg.due).m] + '. Everybody has advice. Everybody.';
     if (p.why && p.why.guilt != null && ST.T.ei[p.why.guilt] && ST.hash(p.id, ST.T.day >> 3, 6) < 0.5) return 'I don’t sleep much. Don’t ask me why.';
+    // The weeks after a big change (S4-C, R17).
+    const af = ST.aftOf ? ST.aftOf(p, ST.T.day) : '', qa = af && QAFT[af];
+    if (qa && ST.hash(p.id, ST.T.day >> 3, 7) < 0.5) return qa[Math.floor(ST.hash(p.id, ST.T.day >> 3, 8) * qa.length)];
     return oldQuote(p);
   };
   // ======== Seeing more of what the town already knows (stage 4). Words only: nothing here rolls the dice or changes the town. ========
@@ -1084,7 +1114,7 @@
       const ids = {}; T.P.forEach((p) => { if (p.last && p.last.pl === l.i && p.last.role === role && !(p.job && p.job.pl === l.i && p.job.role === role)) ids[p.id] = 1; });
       const got = {}; for (let i = T.E.length - 1; i >= 0; i--) { const e = T.E[i]; if (!ids[e.w[0]] || !LEFTJOB[e.k] || !ST.visible(e, now)) continue; const g = got[e.w[0]] = got[e.w[0]] || {}; if (e.k === 'death') { if (!g.d) g.d = e; } else if (!g.o) g.o = e; }
       let left = null; Object.keys(got).forEach((id) => { const e = got[id].o || got[id].d; if (!left || e.d > left.d) left = e; });
-      out.push({ pl: l.i, role: role, ev: left ? left.i : 0, who: left ? left.w[0] : -1, how: left ? LEFTJOB[left.k] : '', since: left ? left.d : null, mo: left ? Math.max(0, Math.floor((now.day - left.d) / 30.4)) : 0, col: !!D.COLLEGE[role] });
+      out.push({ pl: l.i, role: role, ev: left ? left.i : 0, who: left ? left.w[0] : -1, how: left ? LEFTJOB[left.k] : '', since: left ? left.d : null, mo: left ? Math.max(0, Math.floor((now.day - left.d) / 30.4)) : 0, col: !!D.COLLEGE[role], away: !!(T.flags.hw && T.flags.hw[k]) });
     });
     return out.sort((x, y) => y.mo - x.mo || x.pl - y.pl);
   };
@@ -1117,6 +1147,8 @@
     if (/^Came here/.test(s)) { const e = lastEv((x) => x.k === 'arrived' && Math.abs(x.d - p.arr) < 2 && x.w.some((id) => id === p.id || p.pa.indexOf(id) >= 0), null, p.arr - 2); return e && e.d <= p.arr + 1 ? ['event', e.i] : null; }
     if (s === 'Has never lived anywhere else') return p.bEv && T.ei[p.bEv] ? ['event', p.bEv] : null;
     if (/came back|came home/.test(s)) { const e = lastEv((x) => x.k === 'returned' && x.w.indexOf(p.id) >= 0, null, p.b); return e ? ['event', e.i] : null; }
+    if (/^Taught by /.test(s)) { const e = lastEv((x) => x.k === 'lastshift' && x.w.indexOf(p.id) > 0, null, p.b); if (e) return ['event', e.i]; return ok(p.ment) ? ['person', p.ment] : null; }
+    if (/^Had a gift for /.test(s)) { const k = Object.keys(ST.TALWORD || {}).find((x) => s.indexOf('for ' + ST.TALWORD[x]) >= 0), q = k && ST.talShow ? ST.talShow(p, k) : null; return q ? ['person', q.id] : null; }
     if (/^Best friends with/.test(s)) return ok(c.bf) ? ['person', c.bf] : null;
     if (/^Bullied by/.test(s)) return ok(c.bully) ? ['person', c.bully] : null;
     if (/believed in/.test(s)) return ok(c.teach) ? ['person', c.teach] : null;
