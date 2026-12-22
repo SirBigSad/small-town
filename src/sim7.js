@@ -691,9 +691,11 @@
     }
   }
   // The years a family's marks cover: from the first child at 3 to the last at 15 or the day the family left.
-  ST.heightYears = (l, m) => {
+  // bn (the screens only): name the family by the first child's birth surname, not a married daughter's new one. The
+  // simulation's 'heightmarks' calls it without, so towns are unchanged (S3 final check).
+  ST.heightYears = (l, m, bn) => {
     const kids = m[3].map(P).filter((x) => x); if (!kids.length) return null;
-    const ln = kids[0].ln, ws = (l.wy || []).filter((w) => w[0] === ln), stay = ws.filter((w) => w[2] > 0).pop(), end = stay ? stay[2] : ST.T.day;
+    const ln = bn ? kids[0].bn || kids[0].ln : kids[0].ln, ws = (l.wy || []).filter((w) => w[0] === ln), stay = ws.filter((w) => w[2] > 0).pop(), end = stay ? stay[2] : ST.T.day;
     // (S3 review: never before the family moved in, or before the house was built.)
     const st = ws.length ? ws[ws.length - 1][1] : -1, from = Math.max(st > 0 ? ST.year(st) : 0, l.b ? ST.year(l.b) : 0);
     let y0 = 1e9, y1 = 0; kids.forEach((c) => { y0 = Math.min(y0, ST.year(c.b) + 3); y1 = Math.max(y1, Math.min(ST.year(c.b) + 15, ST.year(end))); });

@@ -1678,7 +1678,7 @@
       const e = m[1] > 0 ? T.ei[m[1]] : null, y = ST.year(m[2]), who = typeof m[3] === 'number' && m[3] >= 0 ? P(m[3]) : null;
       const one = (p) => ST.full(p); // (S3 review: the person, by name; once "The Potts woman")
       let t = '';
-      if (m[0] === 'heights') { const hy = ST.heightYears(l, m); if (hy) hts.push(hy); return; }
+      if (m[0] === 'heights') { const hy = ST.heightYears(l, m, true); if (hy) hts.push(hy); return; }
       else if (m[0] === 'death' && who) t = one(who) + ' died here, ' + y;
       else if (m[0] === 'killing' && who) t = one(who) + ' was killed here, ' + y;
       else if (m[0] === 'fire') t = 'A fire, ' + y + (e && e.x && e.x.saved ? '. The volunteers saved the house' : '');
