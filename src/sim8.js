@@ -11,9 +11,9 @@
 
   // ---------- The weather log (R5) ----------
   // One letter a day: '0' clear, 'r' rain, 't' storm, 's' snow with under 6 inches down in the spell, 'S' 6 inches or
-  // more, 'h' a high over 95, 'c' a low below 0, 'i' freezing rain. Kept in T.wxl (the last 400 days) up to T.wxd; the
+  // more, 'h' a high over 95, 'c' a low below 10 (this town's winters rarely go below 5), 'i' freezing rain. Kept in T.wxl (the last 400 days) up to T.wxd; the
   // day after it is T.wxn, rolled a day early (sim3.js weather()).
-  ST.wxChar = (w) => (!w || !w.k ? '0' : w.k === 'snow' ? ((w.sf || 0) >= 6 ? 'S' : 's') : w.k === 'ice' ? 'i' : w.k === 'storm' ? 't' : w.k === 'rain' ? 'r' : w.hi > 95 ? 'h' : w.lo < 0 ? 'c' : '0');
+  ST.wxChar = (w) => (!w || !w.k ? '0' : w.k === 'snow' ? ((w.sf || 0) >= 6 ? 'S' : 's') : w.k === 'ice' ? 'i' : w.k === 'storm' ? 't' : w.k === 'rain' ? 'r' : w.hi > 95 ? 'h' : w.lo < 10 ? 'c' : '0');
   // The letter for a day: a past day or today from the log, tomorrow from T.wxn; null for a day not known. Pure.
   ST.wxOn = (day, T0) => {
     const T = T0 || ST.T, l = T.wxl, d0 = T.wxd;
@@ -25,7 +25,7 @@
   // or the heat); a game moves (storm, deep snow, ice); the plow goes out and school closes (deep snow, ice).
   const BAD = ST.WXBAD = { t: 1, S: 1, i: 1, c: 1, h: 1 }, GAMEBAD = ST.WXGAME = { t: 1, S: 1, i: 1 }, SNOWK = ST.WXSNOW = { S: 1, i: 1 };
   ST.WXWORD = { 0: 'clear', r: 'rain', t: 'storms', s: 'snow', S: 'deep snow', h: 'hot', c: 'bitter cold', i: 'freezing rain' };
-  const SUMMER = (c) => c.m >= 5 && c.m <= 7 && !(c.m === 5 && c.d < 4);
+  const SUMMER = (c) => (c.m >= 5 && c.m <= 7 && !(c.m === 5 && c.d < 4)) || (c.m === 11 && c.d > 21) || (c.m === 0 && c.d === 1); // and the Christmas break (as sim3.js's school term)
   const schoolLot = (T) => { for (let i = 0; i < T.L.length; i++) { const l = T.L[i]; if (l.k === 'school' && !(l.biz && l.biz.closed)) return l; } return null; };
   // A school day with deep snow or ice: no school (T.flags.snowday is the day the town last had one). Pure.
   ST.snowDayOn = (day, T0) => {
@@ -218,7 +218,7 @@
 
 
   // ---------- Shifts at the mill (R6; I29) ----------
-  // The mill runs one, two or three shifts by its orders (b.shifts: two once orders pass 90, three past 120, with a little
+  // The mill runs one, two or three shifts by its orders (b.shifts: two once orders pass 90, three past 110, with a little
   // give so it does not change every month; b.sh2 once it has ever run two). A hand's shift is p.job.sh (0 days 6 to 2,
   // 1 second 2 to 10, 2 nights 10 to 6, Sunday night to Thursday night: ST.MILLSH in sim5.js). A new hand fills the shift
   // that needs one most; once a month one hand moves toward the shares (a day slot open goes to the longest-serving hand
@@ -263,7 +263,7 @@
     const from = q.job.sh || 0; if (from === to) return;
     q.job.sh = to; q.job.ss = C.day;
     if (to > 0) {
-      if (!ST.coarse || (wedHere(T, q) && recent(T, 12))) { const e = ev('hired', [q.id], { m: 1, p: pl.i, c: [cz], x: { role: q.job.role, sh: to, mv: 1 } }); q.job.se = X.hold(e); } else q.job.se = -1;
+      if (cz > 0 && T.ei[cz] && (!ST.coarse || (wedHere(T, q) && recent(T, 12)))) { const e = ev('hired', [q.id], { m: 1, p: pl.i, c: [cz], x: { role: q.job.role, sh: to, mv: 1 } }); q.job.se = X.hold(e); } else q.job.se = -1;
     } else {
       const c = [cz, q.job.se].filter((x) => x != null && x > 0 && T.ei[x]);
       if (!ST.coarse && c.length) ev('backtodays', [q.id], { m: 1, p: pl.i, c: c, x: { sh: from } });
@@ -272,11 +272,15 @@
   };
   ST.millShifts = (pl, b) => {
     const T = ST.T, C = ST.C, n0 = b.shifts || 1, o = b.ord;
-    let n = o > 120 ? 3 : o > 90 ? 2 : 1;
-    if (n < n0 && o > (n0 === 3 ? 114 : 84)) n = n0; // a few points' give before a shift is cut
+    let n = o > 110 ? 3 : o > 90 ? 2 : 1;
+    if (n < n0 && o > (n0 === 3 ? 104 : 84)) n = n0; // a few points' give before a shift is cut
     if (n >= 2) b.sh2 = 1;
     b.shifts = n;
-    const hs = handsOf(T, b).sort((x, y) => x.job.since - y.job.since || x.id - y.id), cz = b.sw || T.flags.millShaky || -1;
+    // A shift started or cut is the town's news ('millshift', kept as b.so): the moves it brings cite it.
+    if (n !== n0 && recent(T, 12)) { const c = [b.sw, T.flags.millShaky, T.econ.rec].filter((x) => x > 0 && T.ei[x]); b.so = X.hold(ev('millshift', pl.own >= 0 ? [pl.own] : [], { m: 2, p: pl.i, c: c, x: { n: n, from: n0 }, f: n > n0 ? 1 : -1 })); }
+    // The foreman and the office are on days: anyone promoted off the line comes back from a later shift.
+    for (let i = 0; i < b.staff.length; i++) { const q = T.P[b.staff[i]]; if (q && q.job && q.job.sh && !SHR[q.job.role]) { q.job.sh = 0; q.job.ss = C.day; q.job.se = -1; } }
+    const hs = handsOf(T, b).sort((x, y) => x.job.since - y.job.since || x.id - y.id), cz = b.sw || T.flags.millShaky || (b.so > 0 && T.ei[b.so] ? b.so : -1);
     if (n < n0) { for (let i = 0; i < hs.length; i++) if ((hs[i].job.sh || 0) >= n) setShift(T, C, pl, hs[i], needShift(T, b, n, hs[i]), cz); return; }
     for (let i = 0; i < hs.length; i++) if ((hs[i].job.sh || 0) >= n) hs[i].job.sh = 0; // (a hand from an old save on a shift that does not run)
     if (n < 2 || !hs.length) return;
@@ -386,6 +390,7 @@
   // grieving most nights, someone under a lot of strain or with something on their mind some nights, the bartender until
   // half past two, one deputy on nights, farmers in calving season (February and March). [person, why] for an hour
   // from 11 at night to 5 in the morning; the night is the one that began the evening before (hour < 6: day - 1).
+  const WAKEW = { layoff: 1, sick: 1, secret: 1, money: 1, work: 1, shop: 1, marriage: 1, child: 1 };
   ST.AWAKEWHY = ['shift', 'baby', 'grief', 'strain', 'worry', 'bar', 'police', 'calving'];
   ST.awake = (T, day, hour) => {
     T = T || ST.T; const out = []; if (!(hour >= 23 || hour < 6)) return out;
@@ -398,7 +403,7 @@
       const hk = (k) => ST.hashK(T.seed, p.id, night, k);
       if (p.job) {
         const l = T.L[p.job.pl];
-        if (l.k === 'mill' && p.job.sh === 2 && ST.nightOn(c.dow, hour) && !p.ill) { put(p, 'shift'); continue; }
+        if (l.k === 'mill' && p.job.sh === 2 && ST.nightOn(c.dow, hour) && !p.ill && !ST.homeBound(p, day, T)) { put(p, 'shift'); continue; } // as whereIs: not ill, not kept home
         if (l.k === 'bar' && (hour < 3 || hour >= 23) && (p.job.role === 'bartender' || p.job.role === 'owner')) { put(p, 'bar'); continue; }
         if (l.k === 'police' && p.job.role === 'deputy') { const st = l.biz.staff.filter((id) => T.P[id] && T.P[id].job.role === 'deputy'); if (st.length && st[Math.floor(ST.hashK(T.seed, l.i, night, 'cop') * st.length)] === p.id) { put(p, 'police'); continue; } }
         if (l.k === 'farm' && cal && hour >= 1 && hour < 5 && hk('calf') < 0.5) { put(p, 'calving'); continue; }
@@ -407,8 +412,10 @@
       if (p.gl && ST.griefMax(p) > 100 && hk('grief') < 0.7) { put(p, 'grief'); continue; }
       if (p.sx > 70 && hk('sx') < 0.35) { put(p, 'strain'); continue; }
     }
-    // Something on their mind: a share of nights (ST.worry is kept for the week; only asked of grown-ups not yet up).
-    for (let i = 0; i < T.live.length; i++) { const p = T.P[T.live[i]]; if (seen[p.id] || (day - p.b) < 18 * 365.25 || (p.out && day <= p.out[0])) continue; if (ST.hashK(T.seed, p.id, night, 'wor') < 0.12 && ST.worry && ST.worry(p)) put(p, 'worry'); }
+    // Something heavy on their mind: a share of nights. The simulation reads this list, so the worry is worked out fresh
+    // (ST.worryNow), never from the week's display cache (whoever looked first must not change the town); only the
+    // heavy kinds keep someone up, so a few windows are lit, not a quarter of the town.
+    for (let i = 0; i < T.live.length; i++) { const p = T.P[T.live[i]]; if (seen[p.id] || (day - p.b) < 18 * 365.25 || (p.out && day <= p.out[0])) continue; if (ST.hashK(T.seed, p.id, night, 'wor') < 0.08 && ST.worryNow) { const w = ST.worryNow(p, T); if (w && WAKEW[w.k]) put(p, 'worry'); } }
     return (kd[key] = out);
   };
   // Why someone is up at that hour, or ''.
@@ -421,12 +428,14 @@
     const f = a.find((x) => x[0] === p0.id); if (f) return [p0, f[1]];
     const x = a[Math.floor(ST.hashK(T.seed, day, hour, 'drv') * a.length)]; return [T.P[x[0]], x[1]];
   };
-  // A fire in the small hours: someone awake next door sees the flames ('spotted'): half the loss (sim3.js ruin()).
+  // A fire in the small hours: someone awake at home next door sees the flames ('spotted'): half the loss (sim3.js
+  // ruin()). Only those up at home (a baby, grief, strain, worry): the night hand, the bartender and the deputy are at work.
+  const ATHOMEW = { baby: 1, grief: 1, strain: 1, worry: 1 };
   ST.spotFire = (l, e) => {
     const T = ST.T, f = T.ei[e]; if (!f || !(f.h < 5 || f.h >= 23)) return;
     const nb = ST.nbLots(l.i), day = ST.C.day, aw = ST.awake(T, day, f.h); if (!aw.length) return;
     for (let i = 0; i < aw.length; i++) {
-      const p = T.P[aw[i][0]], h = p.hh >= 0 ? T.H[p.hh] : null; if (!h || h.pl < 0 || h.pl === l.i || nb.indexOf(h.pl) < 0 || f.w.indexOf(p.id) >= 0) continue;
+      if (!ATHOMEW[aw[i][1]]) continue; const p = T.P[aw[i][0]], h = p.hh >= 0 ? T.H[p.hh] : null; if (!h || h.pl < 0 || h.pl === l.i || nb.indexOf(h.pl) < 0 || f.w.indexOf(p.id) >= 0) continue;
       (f.x = f.x || {}).sp = 1;
       ev('spotted', [p.id].concat(f.w.slice(0, 1)), { m: 2, p: l.i, h: f.h, c: [e], x: { why: aw[i][1], ln: f.x.name || '' } });
       if (f.w.length) ST.bump(T.P[f.w[0]], p, 15, 12);
@@ -580,18 +589,19 @@
   // How far a gift has grown: up to its potential.
   ST.talGrown = (p, i) => { const t = ST.tal(p)[i]; return t ? Math.min(p.tl || 0, t[1]) : 0; };
   // The one who shows a child a gift (kin or next door with the skill), else the work mentor, else null. Pure.
-  const talSkill = (q, k) => { const hs = ST.TALHB[k], hb = q.hb; if (hb) for (let i = 0; i < hs.length; i++) if ((hb[hs[i]] || 0) > 50) return true; return !!q.job && ST.TALJOB[k].indexOf(q.job.role) >= 0 && (q.js || 0) > 50; };
+  // Real skill (over 65), not a passing hobby, so whether a child grows depends on who is around them.
+  const talSkill = (q, k) => { const hs = ST.TALHB[k], hb = q.hb; if (hb) for (let i = 0; i < hs.length; i++) if ((hb[hs[i]] || 0) > 65) return true; return !!q.job && ST.TALJOB[k].indexOf(q.job.role) >= 0 && (q.js || 0) > 65; };
   ST.talShow = (p, k, T0) => {
     const T = T0 || ST.T, ok = (q) => q && q !== p && here(q) && !q.d && talSkill(q, k);
     for (let i = 0; i < p.pa.length; i++) { const a = p.pa[i] >= 0 ? T.P[p.pa[i]] : null; if (!a) continue; if (ok(a)) return a;
       for (let j = 0; j < a.pa.length; j++) { const g = a.pa[j] >= 0 ? T.P[a.pa[j]] : null; if (ok(g)) return g; }
-      const sb = ST.sibs(a); for (let j = 0; j < sb.length; j++) { const u = T.P[sb[j]]; if (ok(u)) return u; } }
-    if (p.hh >= 0) { const nb = ST.nbAdults(p); for (let i = 0; i < nb.length; i++) if (ok(nb[i])) return nb[i]; }
+      const sb = ST.sibs(a); for (let j = 0; j < sb.length; j++) { const u = T.P[sb[j]], r = u && u.r[p.id]; if (r && r[0] >= 30 && ok(u)) return u; } } // an uncle or aunt who is close to them
+    if (p.hh >= 0) { const nb = ST.nbAdults(p); for (let i = 0; i < nb.length; i++) { const r = nb[i].r[p.id]; if (r && r[0] >= 20 && ok(nb[i])) return nb[i]; } } // a neighbor who has taken to them
     const m = ST.mentNow(p, T); return m && ok(m) ? m : null;
   };
   ST.talSteady = (p, T0) => {
-    const T = T0 || ST.T, h = p.hh >= 0 ? T.H[p.hh] : null; if (!h || h.sav <= 0) return false;
-    for (let i = 0; i < p.pa.length; i++) { const a = p.pa[i] >= 0 ? T.P[p.pa[i]] : null; if (a && !a.d && a.hh === p.hh && (a.lw || a.low || a.drink >= 2)) return false; }
+    const T = T0 || ST.T, h = p.hh >= 0 ? T.H[p.hh] : null; if (!h || h.sav <= 1500) return false; // something put by, not just out of the red
+    for (let i = 0; i < p.pa.length; i++) { const a = p.pa[i] >= 0 ? T.P[p.pa[i]] : null; if (a && !a.d && a.hh === p.hh && (a.lw || a.low || a.drink >= 2 || a.sx > 70 || a.pill >= 2)) return false; }
     return true;
   };
   const goodSchool = (T) => { const s = schoolLot(T); return !!s && !!s.biz && s.biz.q > 60 && !T.flags.schoolClosed; };

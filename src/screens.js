@@ -309,7 +309,7 @@
     });
     // In the small hours a lit window on a house where someone is up (S4-B, D2: a baby, grief, a lot on their mind).
     const lit = UI.litHomes(now);
-    Object.keys(lit).forEach((k) => { const l = T.L[+k]; if (l) g += '<rect class="lit" x="' + (l.x + l.w - 14) + '" y="' + (l.y + 6) + '" width="8" height="8" rx="1.5"/>'; });
+    Object.keys(lit).forEach((k) => { const l = T.L[+k]; if (l) g += '<rect class="lit" x="' + (l.x + l.w - 13) + '" y="' + Math.round(l.y + l.h / 2 - 5) + '" width="8" height="8" rx="1.5" fill="#E7C47F"/>'; });
     // "Show on the map" and a tap on the whole-town map ring the place, with the person's name over it.
     // A person is followed as they move about; once they can't be seen on the map, only the place they were is ringed.
     const mw = V.mhi && V.mhi.id != null ? snap.where[V.mhi.id] : null, mon = mw && mw.pl >= 0 && T.L[mw.pl];
@@ -372,7 +372,7 @@
       if (!b.closed) { c += line(b.hist, 'var(--acc)') + '<div class="axis hint" style="display:flex;justify-content:space-between;padding:0"><span>' + (b.hist.length ? (b.hist.length < 24 ? b.hist.length + (b.hist.length === 1 ? ' month ago' : ' months ago') : Math.round(b.hist.length / 12) + ' years ago') : '') + '</span><span>' + (l.k === 'mill' ? 'orders' : 'cash on hand') + '</span><span>now</span></div>'; c += l.k === 'mill' ? kv('Orders', Math.round(b.ord) + '% of normal') : kv('Cash on hand', money(Math.round(b.cash))) + kv('Reputation for quality', Math.round(b.q) + ' out of 100'); }
       c += kv('Owner', owner ? linked(LINK.p(owner.id)) : b.closed ? 'Nobody' : 'An outside company') + kv('Working here', b.staff.length + (b.staff.length === 1 ? ' person' : ' people') + (!b.closed && b.cap > b.staff.length ? ', hiring ' + (b.cap - b.staff.length) + ' more' : '')) + kv('Open since', ST.year(b.open)) + (l.was.length ? kv('Used to be', esc(l.was.filter((x, i, a) => a.indexOf(x) === i && x !== l.n).slice(-3).join(', ')) || 'Always this') : '') + '</div>';
       h += c + books;
-      if (b.staff.length) h += shead('Staff') + '<div class="list">' + b.staff.map(P).sort((x, y) => x.job.since - y.job.since).slice(0, lim(A, 30)).map((p) => { const tr = ST.trained ? ST.trained(p) : 0; return prow(p, p.job.role.replace(/^./, (c2) => c2.toUpperCase()) + ' since ' + ST.year(p.job.since) + (tr ? ' · trained ' + tr : '')); }).join('') + '</div>' + moreBtn(A, b.staff.length, 30, 'people');
+      if (b.staff.length) h += shead('Staff') + '<div class="list">' + b.staff.map(P).sort((x, y) => x.job.since - y.job.since).slice(0, lim(A, 30)).map((p) => { const tr = ST.trained ? ST.trained(p) : 0; return prow(p, p.job.role.replace(/^./, (c2) => c2.toUpperCase()) + ' since ' + ST.year(p.job.since) + (tr ? ' · has trained ' + tr : '')); }).join('') + '</div>' + moreBtn(A, b.staff.length, 30, 'people');
     } else if (b && b.pub) {
       const staff = b.staff.map(P);
       if (l.k === 'hall') {
@@ -390,12 +390,12 @@
       } else if (l.k === 'church') h += '<div class="card">' + kv('In the pews most Sundays', T.live.map(P).filter((p) => p.t[D.TR.faith] > 52).length + ' people') + '</div>';
       else if (l.k === 'clinic') { const ill = T.live.map(P).filter((p) => p.ill); h += '<div class="card"><div class="ctitle">' + (staff.some((p) => p.job.role === 'doctor') ? 'A doctor in town' : 'No doctor right now') + '</div>' + kv('Seriously ill', ill.length ? ill.map((p) => linked(LINK.p(p.id))).join(', ') : 'Nobody') + '</div>'; }
       h += books;
-      if (staff.length) h += shead('Works here') + '<div class="list">' + staff.map((p) => { const tr = ST.trained ? ST.trained(p) : 0; return prow(p, p.job.role.replace(/^./, (c2) => c2.toUpperCase()) + ' since ' + ST.year(p.job.since) + (tr ? ' · trained ' + tr : '')); }).join('') + '</div>';
+      if (staff.length) h += shead('Works here') + '<div class="list">' + staff.map((p) => { const tr = ST.trained ? ST.trained(p) : 0; return prow(p, p.job.role.replace(/^./, (c2) => c2.toUpperCase()) + ' since ' + ST.year(p.job.since) + (tr ? ' · has trained ' + tr : '')); }).join('') + '</div>';
     }
     if (l.hh.length) { h += shead(l.k === 'home' || l.k === 'farm' ? 'Lives here' : 'Households · ' + l.hh.length + (l.cap ? ' of ' + l.cap : '')); h += '<div class="rows" style="display:flex;flex-direction:column;gap:8px">' + l.hh.map((i) => T.H[i]).map((x) => btn('hh', x.i, 'arow', '<span class="av">' + svg('home', 20) + '</span><span class="pb"><span class="pn">The ' + esc(ST.hhName(x)) + ' household</span><span class="sub1">' + x.m.map((id) => esc(P(id).fn)).join(', ') + (ST.W && ST.W.sendsHome(x) ? ' · ' + esc(ST.W.sendsHome(x)) : '') + '</span></span>' + svg('chev', 18))).join('') + '</div>'; }
     // A sign in the yard (S4-C, R17): a retiree's side shop.
     const ss = ST.W && ST.W.sideShop ? ST.W.sideShop(l) : null;
-    if (ss) h += shead('A sign in the yard') + '<div class="list">' + (ss.ev > 0 && T.ei[ss.ev] ? btn('event', ss.ev, 'kv', '<span>' + esc(ss.t) + '</span><b>' + esc(ss.sub) + ' ›</b>') : '<div class="kv"><span>' + esc(ss.t) + '</span><b>' + esc(ss.sub) + '</b></div>') + '</div>';
+    if (ss) h += shead('A sign in the yard') + '<div class="list">' + (ss.ev > 0 && T.ei[ss.ev] ? btn('event', ss.ev, 'kv', '<span>' + esc(ss.t) + '</span><b>' + esc(ss.sub) + '</b>') : '<div class="kv"><span>' + esc(ss.t) + '</span><b>' + esc(ss.sub) + '</b></div>') + '</div>';
     // What it cost and is worth, and whose it is (S3-B, R47, R48).
     const ho = l.k === 'home' && ST.W && ST.W.houseOwner ? ST.W.houseOwner(l) : null, deal = ho ? ST.W.houseDeal(l) : null;
     if (l.k === 'home') h += '<div class="card">' + (deal ? '<div class="ctext">' + esc(deal.line) + '</div>' : '') + (ho ? kv(ho.k, ho.who >= 0 ? btn('person', ho.who, 'nm', esc(ho.text)) : esc(ho.text)) : '') + kv('Built', l.b ? ST.year(l.b) : 'Unknown') + (ST.W && ST.W.houseFamilies ? '' : kv('Families who’ve lived here', esc(l.was.filter((x, i, a) => a.indexOf(x) === i).join(', ')) || 'None yet')) + (l.hh.length ? '' : l.hold ? kv('Standing empty', 'while the ' + esc(P(l.hold.o) ? P(l.hold.o).ln : '') + ' children argue over it') : l.sold && !l.ab ? kv('Sold in', ST.year(l.sold) + ', nobody living there yet') : l.sale && !l.ab ? kv('For sale since', ST.year(l.sale)) : kv('Standing empty since', l.v ? ST.year(l.v) : '')) + '</div>';
@@ -528,7 +528,7 @@
     let h = '<div class="eye">' + ST.plKind(l) + ' · ' + esc(l.st) + '</div><h2>' + esc(nm) + '</h2>' + (line ? '<p class="ctext">' + esc(line) + '</p>' : '');
     // A light on in the small hours (S4-B, D2): who is up, and why.
     const up = (UI.litHomes(A.scrub ? { day: A.scrub.day, hour: A.scrub.hour } : now)[l.i] || []).filter((x) => ST.W && ST.W.awakeLine);
-    if (up.length) h += '<p class="ctext">' + up.map((x) => esc(ST.W.awakeLine(P(x[0]), x[1], now.hour))).join(' ') + '</p>';
+    if (up.length) h += '<p class="ctext">' + up.map((x) => esc(ST.W.adult(ST.W.awakeLine(P(x[0]), x[1], A.scrub ? A.scrub.hour : now.hour)))).join(' ') + '</p>';
     h += '<div class="lbl" style="padding-top:4px">' + (A.scrub ? 'Here at ' + ST.clock(A.scrub.hour, 0) : 'Here now') + ' · ' + ids.length + '</div>' + (ids.length ? '<div class="chips">' + ids.slice(0, 6).map((p) => pchip(p, ST.nowLine(p, snap.where[p.id]))).join('') + (ids.length > 6 ? btn('place2', l.i, 'chip', 'and ' + (ids.length - 6) + ' more') : '') + '</div>' : '<p class="hint" style="padding:0">Nobody.</p>');
     return h + '<div class="two">' + btn('place2', l.i, 'wide solid', 'Open') + (awake.length >= 2 && !A.scrub ? btn('listenpl', l.i, 'wide', svg('ear', 20) + 'Listen in') : '<span></span>') + '</div>';
   };

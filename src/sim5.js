@@ -67,7 +67,7 @@
   // A small event (m 1) is forgotten after three weeks unless kept. Anything that stores an event id to cite later keeps it.
   X.hold = (id) => { const T = ST.T, e = id != null && id > 0 ? T.ei[id] : null; if (e) e.keep = 1; return id; };
   // The kinds that may start a chain with no cause of their own. tests/real.js holds the same list (ROOTS).
-  ST.ROOTKINDS = ['worldday', 'lockdown', 'draftnight', 'gasprices', 'bigbox', 'recordwx', 'snowday', 'heatwave', 'icestorm', 'thanks', 'opener',
+  ST.ROOTKINDS = ['millshift', 'worldday', 'lockdown', 'draftnight', 'gasprices', 'bigbox', 'recordwx', 'snowday', 'heatwave', 'icestorm', 'thanks', 'opener',
     'shutdown', 'decoration', 'firsttv', 'pit', 'jubilee', 'cutback', 'stranger', 'bday', 'summerjob', 'bankbought', 'windfall'];
   // Multipliers the forced tests in tests/real.js set for a moment. Always empty in the app: the simulation reads (ST.TEST.k || 1).
   ST.TEST = {};
@@ -249,7 +249,7 @@
     if (c.dow === 5 && fall && hour >= 19 && hour < 22 && !T.flags.schoolClosed && !wx.gbad && (p.st === 'student' ? a >= 12 : r2 < 0.35)) return retAt(lotOf(T, look, 'school'), 'at the game', home);
     if (wx.sat && hour >= 13 && hour < 16 && (p.st === 'student' ? a >= 12 : r2 < 0.35)) return retAt(lotOf(T, look, 'school'), 'at the game', home);
     if (p.st === 'student') {
-      const summer = c.m >= 5 && c.m <= 7 && !(c.m === 5 && c.d < 4);
+      const summer = (c.m >= 5 && c.m <= 7 && !(c.m === 5 && c.d < 4)) || (c.m === 11 && c.d > 21) || (c.m === 0 && c.d === 1); // (and the Christmas break, S4)
       // A snow day: no school; sledding on the hill in the park, or at home.
       if (wx.sd && hour >= 8 && hour < 15) return a >= 6 && hour >= 10 && r < 0.5 && !(p.mem && ST.fearOf(p, 'water')) ? retAt(lotOf(T, look, 'park'), 'sledding', home) : ret(home, 'home for the snow day');
       if (!wk && !summer && hour >= 8 && hour < 15) return T.flags.schoolClosed ? ret(-2, 'at school in Milford') : retAt(lotOf(T, look, 'school'), 'in class', home);

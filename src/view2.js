@@ -287,21 +287,24 @@
   Object.assign(CAT, { snowday: 'weather', icestorm: 'weather', outage: 'weather', heatwave: 'weather', shelter: 'town', heater: 'family', pothole: 'town', axle: 'money', plowedlast: 'town' });
   // Stage S4-B (R6, R7, D2): shifts at the mill, gas and the carpool, who is up at three in the morning.
   const SHW = (sh) => (sh === 2 ? 'nights' : 'second shift');
+  // The fire a 'spotted' cites was put out before it did harm (x.saved, sim3.js fireCall).
+  const spotSaved = (e) => { const f = e.c && e.c[0] > 0 ? ST.T.ei[e.c[0]] : null; return !!(f && f.x && f.x.saved); };
   Object.assign(TXT, {
-    shifts: (e, F) => F.p(e.w[0]) + ' and ' + F.p(e.w[1]) + ' haven’t eaten supper together in a year. ' + ST.pro(P(e.w[0]), 'He') + '’s on ' + SHW(e.x && e.x.sh) + '.',
+    shifts: (e, F, T) => { const c = e.c && e.c[0] > 0 ? (T || ST.T).ei[e.c[0]] : null, y = c ? Math.floor((e.d - c.d) / 365.25) : 1; return F.p(e.w[0]) + ' and ' + F.p(e.w[1]) + ' haven’t eaten supper together in ' + (y >= 2 ? (y > 9 ? y : ['', '', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine'][y]) + ' years' : 'a year') + '. ' + ST.pro(P(e.w[0]), 'He') + '’s on ' + SHW(e.x && e.x.sh) + '.'; },
     backtodays: (e, F) => F.p(e.w[0]) + ' is back on days.',
+    millshift: (e) => { const n = e.x ? e.x.n : 2, fr = e.x ? e.x.from : 1; return n > fr ? (n === 3 ? 'The mill started running nights: the orders are in.' : 'The mill started a second shift: the orders are up.') : n === 1 ? 'The mill is down to one shift. The second shift went home.' : 'The mill stopped running nights.'; },
     gasprices: (e) => 'Gas is up again: ' + ST.cash(e.x.n, e.d, true) + ' a gallon.',
     carpool: (e, F) => F.p(e.w[0]) + ' and ' + F.p(e.w[1]) + ' started driving to ' + e.x.town + ' together.',
     quitcommute: (e, F) => F.p(e.w[0]) + ' quit the job in ' + e.x.town + ': the gas was eating the paycheck.',
     drovealone: (e, F) => F.p(e.w[0]) + ' drives to work alone now. The seat where ' + F.p(e.w[1]) + ' sat is still pushed back.',
-    spotted: (e, F) => { const w = { shift: ' was coming off the night shift', baby: ' was up with the baby', grief: ' couldn’t sleep again', strain: ' was up with a lot on ' + ST.pro(P(e.w[0]), 'his') + ' mind', worry: ' was up worrying', bar: ' was walking home from the bar', police: ' was out on the night patrol', calving: ' was out in the barn with a calving cow' }[e.x && e.x.why] || ' was up late'; return F.p(e.w[0]) + w + ' and saw the flames' + (e.x && e.x.ln ? ' at ' + e.x.ln : e.w.length > 1 ? ' at the ' + ST.lnAt(P(e.w[1]), e.i) + ' place' : '') + '. The trucks got there in time to save half of it.'; }
+    spotted: (e, F) => { const w = { shift: ' was coming off the night shift', baby: ' was up with the baby', grief: ' couldn’t sleep again', strain: ' was up with a lot on ' + ST.pro(P(e.w[0]), 'his') + ' mind', worry: ' was up worrying', bar: ' was walking home from the bar', police: ' was out on the night patrol', calving: ' was out in the barn with a calving cow' }[e.x && e.x.why] || ' was up late'; return F.p(e.w[0]) + w + ' and saw the flames' + (e.x && e.x.ln ? ' at ' + e.x.ln : e.w.length > 1 ? ' at the ' + ST.lnAt(P(e.w[1]), e.i) + ' place' : '') + '. ' + (spotSaved(e) ? 'The trucks got there in time to save it.' : 'The trucks got there in time to save half of it.'); }
   });
-  Object.assign(CAT, { shifts: 'love', backtodays: 'work', gasprices: 'money', carpool: 'work', quitcommute: 'work', drovealone: 'loss', spotted: 'town' });
+  Object.assign(CAT, { shifts: 'love', backtodays: 'work', millshift: 'work', gasprices: 'money', carpool: 'work', quitcommute: 'work', drovealone: 'loss', spotted: 'town' });
   // Stage S4-C (R8, R17): the trade passed on, and the weeks after a big change.
   Object.assign(TXT, {
     lastshift: (e, F, T) => { const l = e.p != null && e.p >= 0 ? T.L[e.p] : null, sp = e.w.length > 1 ? F.p(e.w[1]) : '';
       return (l && l.k === 'mill' ? 'The line stopped at three for ' + F.p(e.w[0]) + '’s last shift.' : 'There was cake at ' + ST.pnEv(e, T) + ' for ' + F.p(e.w[0]) + '’s last day.') + (sp ? ' ' + sp + ' gave the speech.' : ''); },
-    passedover: (e, F) => F.p(e.w[0]) + ' was passed over for ' + e.x.role + '. ' + (e.w.length > 1 ? F.p(e.w[1]) + ' got it.' : ''),
+    passedover: (e, F) => F.p(e.w[0]) + ' was passed over for ' + e.x.role + '.' + (e.w.length > 1 ? ' ' + F.p(e.w[1]) + ' got it.' : ''),
     sideshop: (e, F) => F.p(e.w[0]) + ' hung a sign in the yard: ' + e.x.k + '.'
   });
   Object.assign(CAT, { lastshift: 'work', passedover: 'work', sideshop: 'work' });
@@ -548,8 +551,8 @@
     quitcommute: (e, p) => (mine(e, p) ? 'Did the math at the kitchen table. The drive cost more than the job paid. So that’s that.' : ''),
     carpool: (e, p) => (mine(e, p) ? 'Rode in with ' + nm1(e.w[1]) + ' today. ' + ST.pro(P(e.w[1]), 'He') + ' talks the whole way, but it halves the gas.' : 'Rode in with ' + nm1(e.w[0]) + ' today. Cheaper, and the drive goes quicker with company.'),
     drovealone: (e, p) => (mine(e, p) ? 'Drove in by myself. Didn’t turn the radio on.' : ''),
-    lastshift: (e, p) => (mine(e, p) ? 'They stopped the line for me. I didn’t know what to do with my hands.' : e.w[1] === p.id ? 'Gave the speech for ' + nm1(e.w[0]) + ' today. Got through it, mostly.' : 'They stopped the line for ' + nm1(e.w[0]) + '’s last shift. Hard to picture the place without ' + (P(e.w[0]) ? ST.pro(P(e.w[0]), 'him') : 'them') + '.'),
-    passedover: (e, p) => (mine(e, p) ? 'They gave it to ' + nm1(e.w[1]) + '. I was there first.' : e.w[1] === p.id ? 'Got the job. ' + nm1(e.w[0]) + ' won’t look at me.' : ''),
+    lastshift: (e, p) => { const T = ST.T, mill = T.L[e.p] && T.L[e.p].k === 'mill', q = P(e.w[0]); return mine(e, p) ? (mill ? 'They stopped the line for me. I didn’t know what to do with my hands.' : 'Last day. There was cake. I didn’t know what to do with my hands.') : e.w[1] === p.id ? 'Gave the speech for ' + nm1(e.w[0]) + ' today. Got through it, mostly.' : (mill ? 'They stopped the line for ' + nm1(e.w[0]) + '’s last shift. ' : nm1(e.w[0]) + '’s last day at work. ') + 'Hard to picture the place without ' + (q ? ST.pro(q, 'him') : 'them') + '.'; },
+    passedover: (e, p) => (mine(e, p) ? (e.w.length > 1 ? 'They gave it to ' + nm1(e.w[1]) + '.' : 'They gave it to somebody else.') + ' I was there first.' : e.w[1] === p.id ? 'Got the job. ' + nm1(e.w[0]) + ' won’t look at me.' : ''),
     sideshop: (e, p) => (mine(e, p) ? 'Put the sign up by the mailbox. Had two people stop by before supper.' : ''),
     spotted: (e, p) => (mine(e, p) ? 'Saw a glow out the window at three in the morning. Called it in and ran over with a hose.' : 'They say ' + nm1(e.w[0]) + ' saw the fire first. We owe ' + (P(e.w[0]) ? ST.pro(P(e.w[0]), 'him') : 'them') + ' everything.')
   });

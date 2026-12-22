@@ -34,6 +34,7 @@
   "T.L[].dbx[]": { "cap": 12, "why": "the books of businesses that closed on this lot, one life line each, kept 30 years and at most 12 (the oldest go first)" },
   "T.L[].dbx[][]": { "cap": 15, "why": "a life line: closed day, kind, open day and its columns" },
   "T.L[].biz.staff[]": { "cap": 80 },
+  "T.L[].biz.laid[]": { "cap": 80, "why": "the hands when the mill closed, kept for its reopening and dropped two years after it (sim3.js)" },
   "T.L[].hh[]": { "cap": 24 },
   "T.L[].hold.k[]": { "cap": 6 },
   "T.L[].ruin.h[]": { "cap": 16 },

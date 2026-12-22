@@ -1859,7 +1859,7 @@ ST.GUIDE.forEach((c, i) => draw('guide ' + c[0], () => UI.guide(A), () => { V.ar
     if (!ST.darkMark(l)) bad('a death in the house is not a dark mark');
     const v0 = ST.X.value(Object.assign({}, l, { mk: null })), v1 = ST.X.value(l); if (!(v1 < v0)) bad('a dark mark does not take anything off the house: ' + v0 + ' / ' + v1);
     if (/undefined|NaN|\[object/.test(pg)) bad('the house’s page reads “undefined”');
-  } finally { Object.assign(l, JSON.parse(keep)); if (!l.mk) delete l.mk; W.cache.clear(); }
+  } finally { const k0 = JSON.parse(keep); ['mk', 'cd', 'wy'].forEach((k) => { if (k0[k] === undefined) delete l[k]; else l[k] = k0[k]; }); W.cache.clear(); }
   // Streets on the Town tab; a worn street dashed on the Map.
   const st0 = Object.keys(T.sts).filter((s) => s !== 'the county road')[0], cd0 = T.sts[st0].cd;
   try {
@@ -2019,8 +2019,12 @@ ST.GUIDE.forEach((c, i) => draw('guide ' + c[0], () => UI.guide(A), () => { V.ar
       try { kid.b = T.day - 100; fresh();
         const lit = UI.litHomes({ day: T.day, hour: 3, min: 0 }); if (!lit[HH(fam).pl]) bad('no light on at three in a house with a new baby');
         const mp = drawIt('s4b map', (A2) => UI.map(A2), null, { day: T.day, hour: 3, min: 0 }); if (mp.indexOf('class="lit"') < 0 || mp.indexOf('someone is up') < 0) bad('the Map at three shows no lit window and no key for it');
-        const sh = txt2(UI.placeSheet(Object.assign({}, A, { now: () => ({ day: T.day, hour: 3, min: 0 }) }), T.L[HH(fam).pl])); if (!/up with the baby again/.test(sh)) bad('the place sheet at three does not say who is up: ' + sh.slice(0, 200));
+        const sh = txt2(UI.placeSheet(Object.assign({}, A, { now: () => ({ day: T.day, hour: 3, min: 0 }) }), T.L[HH(fam).pl])); if (!/with the baby|baby is up/.test(sh)) bad('the place sheet at three does not say who is up: ' + sh.slice(0, 200));
         if (!ST.awake(T, T.day, 3).length) bad('nobody is awake at three');
+        // The one up is not listed as asleep (S4 review): the snapshot and the line under their name agree with the light.
+        const up = ST.awake(T, T.day, 3).find((x) => x[1] === 'baby' && HH(P(x[0])) && HH(P(x[0])).pl === HH(fam).pl);
+        if (up) { const w = ST.snapshot({ day: T.day, hour: 3, min: 0 }).where[up[0]]; if (!w || w.act !== 'awake' || ST.nowLine(P(up[0]), w) === 'Asleep') bad('the parent up with the baby reads ' + (w ? ST.nowLine(P(up[0]), w) : 'nowhere')); }
+        if (!/rect class="lit"[^>]*fill=/.test(mp)) bad('a lit window has no fill of its own');
       } finally { kid.b = b0; fresh(); }
     } }
   // The legend: "Second shift says..." only where the mill has run a second shift.
@@ -2058,7 +2062,7 @@ ST.GUIDE.forEach((c, i) => draw('guide ' + c[0], () => UI.guide(A), () => { V.ar
   const drawIt = (name, fn, set) => { const H2 = DA.harness(ST, T, { quiet: true }); W.use(H2.A); W.cache.clear(); try { return H2.draw(name, () => fn(H2.A), () => set && set(H2.V)); } finally { W.use(A); W.cache.clear(); } };
   const ppl = T.live.map(P), nGift = { kid: 0, grown: 0 };
   // Trained by: someone at work with a mentor at the same place.
-  const ap = ppl.find((q) => q.job && q.ment >= 0 && P(q.ment) && !P(q.ment).d);
+  const ap = ppl.find((q) => q.job && q.job.role !== 'owner' && q.ment >= 0 && P(q.ment) && !P(q.ment).d);
   const keep = [];
   const tmp = (o, k, v) => { keep.push([o, k, o[k]]); o[k] = v; };
   try {
@@ -2083,7 +2087,7 @@ ST.GUIDE.forEach((c, i) => draw('guide ' + c[0], () => UI.guide(A), () => { V.ar
     if (hp.indexOf('A sign in the yard') < 0 || hp.indexOf('Small engines') < 0) bad('the house’s page does not show its sign');
     const mp = drawIt('s4c map', (A2) => UI.map(A2), null); if (mp.indexOf('sidesign') < 0) bad('the Map draws no sign in the yard');
     // The weeks after: a newlywed's mood.
-    const nw = ppl.find((q) => ST.age(q, T.day) > 25 && ST.age(q, T.day) < 60 && !q.low && !q.lw && !q.ill && (q.md || 0) > -10);
+    const nw = ppl.find((q) => ST.age(q, T.day) > 25 && ST.age(q, T.day) < 60 && !q.low && !q.lw && !q.ill && !q.gl && !(q.grief > 0) && (q.md || 0) > -10);
     if (nw) { tmp(nw, 'aft', ['wed', -1, T.day + 100]); const md = W.mood(nw); if (md.word !== 'Newlywed') bad('a newlywed’s mood reads ' + md.word); }
   } finally { keep.reverse().forEach(([o, k, v]) => { if (v === undefined) delete o[k]; else o[k] = v; }); W.cache.clear(); }
   // The new kinds' words, diary lines, Roger's lines and pages.

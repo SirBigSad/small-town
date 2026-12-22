@@ -494,7 +494,7 @@
     const l = w.pl >= 0 ? T.L[w.pl] : null;
     let line = ST.nowLine(p, w);
     if (l && /^on the usual stool at the counter$/.test(w.act)) line = 'A regular at the counter of ' + ST.plName(l);
-    else if (l && w.act !== 'asleep' && !/^At |\bat( |$)|\bin( |$)/i.test(line) && l.k !== 'home') line += ' at ' + ST.plName(l);
+    else if (l && w.act !== 'asleep' && w.act !== 'awake' && !/^At |\bat( |$)|\bin( |$)/i.test(line) && l.k !== 'home') line += ' at ' + ST.plName(l);
     else if (l && l.k === 'home' && HHof(p) && HHof(p).pl !== l.i && w.act !== 'asleep') line += ' at the ' + ST.hhName(T.H.find((h) => h.pl === l.i) || HHof(p)) + ' house';
     // The real company (S1-C): who else is there, by name when it is someone they know well enough. Only at a public
     // place: in the apartments, the trailer park or on a farm the others "there" are the neighbors, at their own homes.
@@ -1009,7 +1009,12 @@
   };
 
   // The trade passed on (S4-C, R8): who trained them at the job they have now. { id, text }
-  W.trainedBy = (p) => { if (!p || !p.job || !(p.ment >= 0)) return null; const m = P(p.ment); return m ? { id: m.id, text: 'Trained by ' + mk(m.id, ST.full(m)), plain: 'Trained by ' + ST.full(m) } : null; };
+  // sub: who the trainer is (a husband or wife says so) and the trainer's own work, so it never reads as the trainee's.
+  W.trainedBy = (p) => {
+    if (!p || !p.job || p.job.role === 'owner' || !(p.ment >= 0)) return null; const m = P(p.ment); if (!m) return null;
+    const rel = p.sp === m.id ? ST.pro(p, 'His') + ' ' + (m.sex === 'f' ? 'wife' : 'husband') : '', job = m.d ? 'Died in ' + ST.year(m.d) : m.aw ? 'Moved away' : m.job ? ST.jobLine(m) : m.st === 'retired' ? 'Retired' : '';
+    return { id: m.id, text: 'Trained by ' + mk(m.id, ST.full(m)), plain: 'Trained by ' + ST.full(m), sub: [rel, job].filter((x) => x).join(' · ') };
+  };
   // Gifts (S4-C, D14): what each was born with and how far it grew, in plain words. A child's gift says who shows them;
   // a grown-up's gift that was never shown is for Only you know. [{ t, sub, sec, id }]
   W.gifts = (p) => {
@@ -1025,7 +1030,7 @@
     return out;
   };
   // A sign in the yard (S4-C, R17): "Small engines, since 2031".
-  W.sideShop = (l) => { if (!l || !l.side) return null; const by = P(l.side.by); return { t: l.side.k, sub: 'A sign in the yard since ' + ST.year(l.side.since) + (by ? ', ' + by.fn + '’s' : ''), ev: l.side.ev, by: by ? by.id : -1 }; };
+  W.sideShop = (l) => { if (!l || !l.side) return null; const by = P(l.side.by); return { t: l.side.k, sub: (by ? by.fn + '’s, since ' : 'Since ') + ST.year(l.side.since), ev: l.side.ev, by: by ? by.id : -1 }; };
   // E23: a grudge in plain words. "Hasn’t forgiven her sister Kim Cline since Mom handed Kim the garage (2025)."
   // { id, ev, year, text (marked), plain, named (with the holder's name first), sober, sec }
   const FAMREL = /^(Husband|Wife|Ex-husband|Ex-wife|Late husband|Late wife|Father|Mother|Son|Daughter|Brother|Sister|Half-brother|Half-sister|Grandfather|Grandmother|Grandson|Granddaughter|Uncle|Aunt|Nephew|Niece|Cousin|Stepfather|Stepmother|Stepson|Stepdaughter|Stepbrother|Stepsister|Boss|Coworker|Fiancé|Fiancée)/;
@@ -1695,14 +1700,15 @@
     if (item.kind === 'one' && item.e.k === 'shelter') return { text: v('shelter', ['The church kept the doors open all night.', 'Cots in the church basement.']), pose: 'talk' };
     if (item.kind === 'one' && item.e.k === 'heater') return { text: v('heater', ['Now that’s a neighbor.', 'A warm house, thanks to next door.']), pose: 'cheer' };
     if (item.kind === 'one' && item.e.k === 'heatwave') return { text: v('heatwave', ['Too hot to hop.', 'Hot enough to fry an egg on Main St.', 'Somebody check on the old folks.']), pose: 'talk' };
+    if (item.kind === 'one' && item.e.k === 'plowedlast') return { text: v('plowedlast', ['Last on the list again.', 'Somebody’s writing a letter to the council.']), pose: 'squint' };
     if (item.kind === 'one' && item.e.k === 'axle') return { text: v('axle', ['That pothole won.', 'Somebody should fix that street.']), pose: 'squint' };
     // Shifts, gas and the small hours (S4-B, R6, R7, D2).
-    if (item.kind === 'one' && item.e.k === 'shifts') return { text: v('shifts', ['Ships passing in the night. Literally.', 'One coming in the door as the other goes out.']), pose: 'sad' };
+    if (item.kind === 'one' && item.e.k === 'shifts') return { text: v('shifts', ['Ships passing in the night.', 'One coming in the door as the other goes out.']), pose: 'sad' };
     if (item.kind === 'one' && item.e.k === 'gasprices') return { text: v('gasprices', ['Gas went up again. Ouch.', 'Glad I hop everywhere.', 'Fill-ups just got pricey.']), pose: 'squint' };
     if (item.kind === 'one' && item.e.k === 'quitcommute') return { text: v('quitcommute', ['When the drive costs more than the job pays.', 'The gas won that one.']), pose: 'sad' };
     if (item.kind === 'one' && item.e.k === 'carpool') return { text: v('carpool', ['Two in the truck, half the gas.', 'Somebody to talk to on the drive.']), pose: 'cheer' };
     // The trade passed on (S4-C, R8): a last shift, a promotion that went to someone else, a sign in the yard.
-    if (item.kind === 'one' && item.e.k === 'lastshift') { const q = P(item.e.w[0]), y = cap(numw((item.e.x && item.e.x.yrs) || 20).toLowerCase()), mill = ST.T.L[item.e.p] && ST.T.L[item.e.p].k === 'mill'; return { text: v('lastshift', [y + ' years. They stopped the line for ' + (q ? ST.pro(q, 'him') : 'them') + '.', y + ' years in one place. That’s a life’s work.', 'Somebody brought a cake' + (mill ? ' to the break room.' : '.')]), pose: 'cheer' }; }
+    if (item.kind === 'one' && item.e.k === 'lastshift') { const q = P(item.e.w[0]), y = cap(numw((item.e.x && item.e.x.yrs) || 20).toLowerCase()), mill = ST.T.L[item.e.p] && ST.T.L[item.e.p].k === 'mill'; return { text: v('lastshift', [mill ? y + ' years. They stopped the line for ' + (q ? ST.pro(q, 'him') : 'them') + '.' : y + ' years. They’ll keep ' + (q ? ST.pro(q, 'his') : 'their') + ' mug on the hook.', y + ' years in one place. That’s a life’s work.', 'Somebody brought a cake' + (mill ? ' to the break room.' : '.')]), pose: 'cheer' }; }
     if (item.kind === 'one' && item.e.k === 'passedover') return { text: v('passedover', ['Years of showing up, and it went to someone else.', 'That one is going to sting a while.']), pose: 'sad' };
     if (item.kind === 'one' && item.e.k === 'sideshop') return { text: v('sideshop', ['A sign in the yard. Retired, but not done.', (item.e.x && /engine/i.test(item.e.x.k) ? 'Bring your mower by. ' : 'Got a wobbly chair? ') + (P(item.e.w[0]) ? P(item.e.w[0]).fn : 'Somebody') + ' will fix it.']), pose: 'cheer' };
     if (item.kind === 'one' && item.e.k === 'spotted') return { text: v('spotted', ['Good thing somebody was up.', 'Up at three, and in the right place.']), pose: 'talk' };
@@ -1742,10 +1748,15 @@
   // neighbour could see through the window, said plainly.
   W.awakeLine = (p, why, hour) => {
     const T = ST.T, fn = p.fn, at = hour === 23 ? 'this late' : 'at ' + (hour === 0 ? 'midnight' : ST.clock(hour).replace(' am', '') + ' in the morning');
-    if (why === 'baby') return fn + ' is up with the baby again.';
-    if (why === 'grief') { const g = ST.griefMax && p.gl ? p.gl.reduce((m, x) => (x[1] > m[1] ? x : m), p.gl[0]) : null, d = g ? T.P[g[0]] : null; return fn + ' is up again. ' + ST.pro(p, 'He') + ' has been up ' + at + ' most nights since ' + (d ? d.fn + '’s funeral' : 'the funeral') + '.'; }
-    if (why === 'strain') return fn + ' can’t sleep. Too much on ' + ST.pro(p, 'his') + ' mind.';
-    if (why === 'worry') return fn + ' is lying awake, turning something over.';
+    const hv = (n) => Math.floor(ST.hash(p.id, T.day, 31) * n);
+    if (why === 'baby') return [fn + ' is up with the baby again.', fn + ' is walking the floor with the baby.', 'The baby is up, so ' + fn + ' is up.'][hv(3)];
+    if (why === 'grief') { const g = ST.griefMax && p.gl ? p.gl.reduce((m, x) => (x[1] > m[1] ? x : m), p.gl[0]) : null, d = g ? T.P[g[0]] : null; return [fn + ' is up again. ' + ST.pro(p, 'He') + ' has been up ' + at + ' most nights since ' + (d ? d.fn + '’s funeral' : 'the funeral') + '.', fn + ' is sitting in the kitchen with the light on. ' + (d ? d.fn + '’s chair is across the table.' : 'The house is too quiet.'), fn + ' can’t sleep. ' + (d ? 'Not since ' + d.fn + ' died.' : 'Not since the funeral.')][hv(3)]; }
+    if (why === 'strain') return [fn + ' can’t sleep. Too much on ' + ST.pro(p, 'his') + ' mind.', fn + ' is up, pacing.', fn + ' gave up on sleep an hour ago.'][hv(3)];
+    if (why === 'worry') {
+      const w = ST.worry ? ST.worry(p) : null, k = w && w.k, o = w && w.o >= 0 ? T.P[w.o] : null;
+      const by = { layoff: 'the talk of layoffs at the mill', sick: o ? o.fn + ' being sick' : 'someone sick in the family', money: 'the money', work: 'finding work', shop: 'the shop’s books', marriage: o ? o.fn : 'the marriage', child: o ? o.fn : 'one of the kids' }[k];
+      return by ? [fn + ' is lying awake, thinking about ' + by + '.', fn + ' is up at the kitchen table, thinking about ' + by + '.'][hv(2)] : fn + ' is lying awake, turning something over.';
+    }
     if (why === 'shift') return fn + ' is at the mill on nights.';
     if (why === 'bar') return fn + ' is closing up the bar.';
     if (why === 'police') return fn + ' is out on the night patrol.';

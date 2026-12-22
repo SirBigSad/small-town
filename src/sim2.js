@@ -1032,9 +1032,11 @@
     // Someone afraid of the road since a wreck drives less after dark (D14).
     let hr = o.h != null ? o.h : drunk ? (ch(0.7) ? 23 : 21 + ri(3)) : ch(0.15 * (p.mem && ST.fearOf(p, 'road') ? 0.6 : 1)) ? (21 + ri(8)) % 24 : 6 + ri(14);
     // In the small hours the one on the road is someone who is up (S4-B, D2): a night hand, the bartender going home, the
-    // deputy on nights. With nobody up, it was late in the evening instead.
+    // deputy on nights. With nobody up, it was late in the evening instead. A wreck that is someone's death roll (o.fatal,
+    // o.dr) stays theirs: it moves to late in the evening instead of to someone else.
     let awake = '';
-    if (!drunk && hr < 5 && o.h == null && ST.awakeDriver) { const d = ST.awakeDriver(T, C.day, hr, p); if (d) { p = d[0]; awake = d[1]; } else hr = 23; }
+    if (!drunk && hr < 5 && o.h == null && (o.fatal || o.dr)) hr = 23;
+    else if (!drunk && hr < 5 && o.h == null && ST.awakeDriver) { const d = ST.awakeDriver(T, C.day, hr, p); if (d) { p = d[0]; awake = d[1]; } else hr = 23; }
     const a = age(p), h = HH(p);
     // Mill Rd is busy when the shifts change (about 6 am, 2 pm and 10 pm), and quiet once the mill is shut.
     const night = hr >= 21 || hr < 6, ice = C.m === 11 || C.m <= 1, teen = a < 20, shift = hr === 5 || hr === 6 || hr === 13 || hr === 14 || hr === 21 || hr === 22;
@@ -1243,7 +1245,7 @@
       ST.spared(p, e); // the one who was supposed to be on that shift (S3-A, R57)
       for (let i = 0, L = T.live; i < L.length; i++) { const o = P(L[i]); if (o.job && o.job.pl === T.millId) o.mv = clamp((o.mv || 0) - 20, -100, 100); } // reserve 8: no copied list
       if (owner && here(owner)) { owner.rep = clamp(owner.rep - 12, -100, 100); p.kids.concat(p.wid0 != null ? [p.wid0] : []).map(P).forEach((f) => { if (f && here(f) && f !== owner) { ST.bump1(f, owner, -45, -50); f.why['grudge' + owner.id] = e; } }); }
-    } else if (a < 60 && ch(0.35)) { if (ST.drives(p)) ST.crash(p, false); } // only those who passed the driving test
+    } else if (a < 60 && ch(0.35)) { if (ST.drives(p)) ST.crash(p, false, { dr: 1 }); } // only those who passed the driving test
     else {
       // A sudden death cites what was wrong with the heart, the lungs or the blood pressure (I28). A wreck on the road is
       // a real wreck, at a real place (I3); someone who does not drive dies of something else.

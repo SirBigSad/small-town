@@ -609,11 +609,11 @@
   // Until S6 (R20) and S12 the simulation does not read it; from then on it does, and any change here changes towns.
   const WORRYK = ['layoff', 'sick', 'grief', 'secret', 'money', 'strain', 'work', 'shop', 'marriage', 'child', 'health', 'crush', 'parent', 'mortgage', 'bills', 'staff', 'alone'];
   ST.WORRYK = WORRYK;
-  const millWorry = (T) => {
-    const K = ST.K(T), wk = (T.day / 7) | 0; if (K.worM && K.worM[0] === wk) return K.worM[1];
+  const millWorry = (T, fresh) => {
+    const K = ST.K(T), wk = (T.day / 7) | 0; if (!fresh && K.worM && K.worM[0] === wk) return K.worM[1];
     const ml = T.millId >= 0 ? T.L[T.millId] : null, b = ml && ml.biz; let ev = 0;
     if (b && !b.closed) { if (b.sw && T.ei[b.sw]) ev = b.sw; else { const f = T.flags.millShaky; if (f && T.ei[f] && T.day - T.ei[f].d < 365) ev = f; } }
-    K.worM = [wk, ev]; return ev;
+    if (!fresh) K.worM = [wk, ev]; return ev;
   };
   ST.worry = (p) => {
     const T = ST.T; if (!p || p.d || p.aw || p.jail) return null;
@@ -622,12 +622,19 @@
     if (o && o[0] === wk) return o[1];
     const w = worryOf(p, T, a); c[p.id] = [wk, w]; return w;
   };
+  // The same answer worked out fresh, never kept: for the simulation (ST.awake, sim8.js), so a screen that asked first
+  // can never change the town.
+  ST.worryNow = (p, T0) => {
+    const T = T0 || ST.T; if (!p || p.d || p.aw || p.jail) return null;
+    const a = (T.day - p.b) / 365.25; if (a < 13) return null;
+    return worryOf(p, T, a, 1);
+  };
   const ok = (T, x) => (x != null && x > 0 && T.ei[x] ? x : -1);
-  function worryOf(p, T, a) {
+  function worryOf(p, T, a, fresh) {
     let best = null, bs = 0;
     const put = (k, sc, ev, o) => { if (sc > bs) { bs = sc; best = { k: k, ev: ev > 0 ? ev : -1, o: o != null ? o : -1 }; } };
     const w = p.why, h = p.hh >= 0 ? T.H[p.hh] : null;
-    if (p.job && p.job.pl === T.millId && p.job.role !== 'owner') { const e = millWorry(T); if (e) put('layoff', 75, e); }
+    if (p.job && p.job.pl === T.millId && p.job.role !== 'owner') { const e = millWorry(T, fresh); if (e) put('layoff', 75, e); }
     const kin = [p.sp >= 0 && !p.sep ? p.sp : -1].concat(p.kids, p.pa);
     for (let i = 0; i < kin.length; i++) { const q = kin[i] >= 0 ? T.P[kin[i]] : null; if (q && !q.d && !q.aw && q.ill && ok(T, q.ill.ev) > 0) { put('sick', 80, q.ill.ev, q.id); break; } }
     const gm = ST.griefMax(p); if (gm > 100 && ok(T, w.grief) > 0) put('grief', 50 + gm / 6, w.grief);

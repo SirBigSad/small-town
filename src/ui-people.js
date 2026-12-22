@@ -97,7 +97,7 @@
     }
     const counts = {}; FILTERS.forEach((x) => { counts[x[0]] = whoIn(x[0], now).length; });
     h += '<label class="search-field">' + icon('search', 'sm') + '<input id="pq" type="search" placeholder="Find someone by name" value="' + esc(V.pq || '') + '" autocomplete="off" aria-label="Find someone by name"></label>';
-    const gl = /^g:fam:/.test(f) ? 'Born a ' + f.slice(6) : /^g:/.test(f) ? (W.DAYGROUPS.find((x) => 'g:' + x[0] === f) || [0, 'One group'])[1] : '';
+    const gl = /^g:fam:/.test(f) ? 'Born ' + (/^[AEIOU]/.test(f.slice(6)) ? 'an ' : 'a ') + f.slice(6) : /^g:/.test(f) ? (W.DAYGROUPS.find((x) => 'g:' + x[0] === f) || [0, 'One group'])[1] : '';
     h += LOOK.chips((gl ? [[f, gl, whoIn(f, now).length]] : []).concat(FILTERS.map((x) => [x[0], x[1], counts[x[0]]])), f, 'pf', 'slide scrollx fade-r');
     return h + '<div id="plist">' + UI.peopleList(A) + '</div>';
   };
@@ -211,13 +211,14 @@
     if (!gone && w) {
       const rn = W.rightNow(p, now, snap), pl = w.pl >= 0 ? T.L[w.pl] : null, others = (snap.at[w.pl] || []).filter((id) => id !== p.id && ST.age(P(id), now.day) >= 5);
       h += '<div class="card rightnow"><div class="eyebrow live-line"><span class="dot live"></span>Right now</div><p class="ctext ink">' + esc(rn.line) + '</p>' + (rn.why ? '<p class="ctext">' + esc(rn.why) + '</p>' : '')
-        + '<div class="acts">' + (others.length && w.pl >= 0 && w.act !== 'asleep' ? btn('listen', p.id, 'btn ghost small', icon('talk', 'sm') + 'Listen in') : '') + (pl ? btn('showmap', 'p:' + p.id, 'btn ghost small', icon('pin', 'sm') + 'On the map') : '') + '</div></div>';
+        + '<div class="acts">' + (others.some((id) => snap.where[id] && snap.where[id].act !== 'asleep') && w.pl >= 0 && w.act !== 'asleep' ? btn('listen', p.id, 'btn ghost small', icon('talk', 'sm') + 'Listen in') : '') + (pl ? btn('showmap', 'p:' + p.id, 'btn ghost small', icon('pin', 'sm') + 'On the map') : '') + '</div></div>';
     }
     // Usually (S1-B): the habits that put them in the same place at the same hour, with the year each began.
-    // Trained by (S4-C, R8): the old hand they were put with at the job they have now.
-    const tb = !gone && W.trainedBy ? W.trainedBy(p) : null;
-    if (tb) h += '<div class="list boxed">' + LOOK.row({ act: 'person', arg: tb.id, face: face(P(tb.id), 32), title: esc(tb.plain), sub: esc(ST.jobLine(p)) + (ST.mentNow(p) ? ' · they still work together' : '') }) + '</div>';
     if (!gone && p.rt) { const us = W.usual(p); if (us.length) h += LOOK.label('Usually') + '<div class="list boxed">' + us.map((u) => LOOK.row({ act: 'place', arg: u.pl, icon: 'pin', title: esc(u.when), sub: esc(u.what) + ' · since ' + u.since })).join('') + '</div>'; }
+    // Trained by (S4-C, R8), under Usually: the old hand they were put with at the job they have now; the line under the
+    // name is the trainer's own (a husband or wife, their work).
+    const tb = !gone && W.trainedBy ? W.trainedBy(p) : null;
+    if (tb) { const sub = [tb.sub, ST.mentNow(p) ? 'they still work together' : ''].filter((x) => x).join(' · '); h += '<div class="list boxed">' + LOOK.row({ act: 'person', arg: tb.id, face: face(P(tb.id), 32), title: esc(tb.plain), sub: esc(sub.replace(/^./, (c) => c.toUpperCase())) }) + '</div>'; }
     // The last two years (S2-A, R10): a month a bar from the mood line, with one plain line under it.
     // Each event is linked once on this tab, the first place it fits (S2 fix): the losses still carried, then the mood
     // line, the Why rows, and the Only you know cards.

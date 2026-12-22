@@ -89,7 +89,7 @@
     const fn = W.famNames ? W.famNames() : { best: [], worst: [] };
     if (!fn.best.length && !fn.worst.length) return '';
     // What the town brings up, and who: someone who married out of the name is "born a Hale" (S3 review).
-    const born = (x) => { const p = x.e ? x.e.w.map(P).find((q) => q && q.bn === x.ln && q.ln !== x.ln) : null; return p ? ' (' + esc(p.fn) + ' was born a ' + esc(x.ln) + ')' : ''; };
+    const born = (x) => { const p = x.e ? x.e.w.map(P).find((q) => q && q.bn === x.ln && q.ln !== x.ln) : null; return p ? ' (' + esc(p.fn) + ' was born ' + (/^[AEIOU]/.test(x.ln) ? 'an ' : 'a ') + esc(x.ln) + ')' : ''; };
     const row = (x, good) => LOOK.row({ act: 'glance', arg: 'fam:' + x.ln, icon: good ? 'star' : 'bolt', iconCls: good ? 'gold' : '', title: 'The ' + esc(x.ln) + ' name', sub: esc(x.word.replace(/^./, (c) => c.toUpperCase())) + ' · ' + W.numLow(x.n) + ' here' + (x.e ? ' · ' + esc(W.headline(x.e)) + ', ' + ST.year(x.e.d) + born(x) : x.why ? ' · ' + esc(x.why) : '') });
     return label('Family names') + '<p class="hint">A family name follows you: at work, at the polls, in front of a jury and when you marry. Tap one for everyone born with it.</p>'
       + (fn.best.length ? '<div class="list boxed">' + fn.best.map((x) => row(x, true)).join('') + '</div>' : '')

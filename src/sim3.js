@@ -415,7 +415,7 @@
             // been there longest and is passed over takes it hard ('passedover').
             const yrs = (x) => (C.day - x.job.since) / 365, rk = inside.length > 1 ? ST.X.ranked(inside, (x) => yrs(x) + (x.js || 30) / 3, 10) : inside;
             const up = rk[0].t[TR.amb] < 25 && rk[1] ? rk[1] : rk[0], old = inside[0];
-            const e = ev('promoted', [up.id], { m: 2, p: pl.i, x: { role: role, sk: up !== old ? 1 : 0 }, f: 3 }); up.job.role = role; up.n[3] = Math.min(100, up.n[3] + 20);
+            const e = ev('promoted', [up.id], { m: 2, p: pl.i, x: { role: role, sk: up !== old ? 1 : 0 }, f: 3 }); up.job.role = role; if (up.job.sh && ST.SHIFTROLE && !ST.SHIFTROLE[role]) { up.job.sh = 0; up.job.ss = C.day; up.job.se = -1; } up.n[3] = Math.min(100, up.n[3] + 20); // the foreman is on days (S4-B)
             if (up !== old && old.t[TR.amb] >= 25 && old.job.since < up.job.since - 180) {
               const pe = ev('passedover', [old.id, up.id], { m: 2, p: pl.i, c: [e], x: { role: role }, f: -2 });
               ST.bump1(old, up, -20, -8); old.why['grudge' + up.id] = pe; old.n[3] = Math.max(0, old.n[3] - 15);

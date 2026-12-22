@@ -25,7 +25,7 @@
   const lead = (A, e, now) => {
     // A cause or an outcome that only says the lead again (a death and the accident behind it) is left out.
     const cz = ST.causes(e).filter((x) => ST.printable(x) && !W.sameStory(e, x)), ef = W.effects(e).filter((x) => ST.printable(x) && ST.visible(x, now) && !W.sameStory(e, x));
-    const lc = (t) => t.replace(/^(The|A|An|His|Her|Their)\b/, (c) => c.toLowerCase());
+    const lc = (t) => t.replace(/^(The|A|An|His|Her|Their|Nobody|No|Someone|Somebody|Everyone|It|There|This|That)\b/, (c) => c.toLowerCase());
     const ppl = e.w.map(P).filter((p) => p).slice(0, 3);
     // The big first letter needs plain text: a name at the very start is not a button.
     const body = (W.leadText(e, UI.LINK).replace(/^\u0001\d+\|([^\u0002]*)\u0002/, '$1') + (cz.length ? ' It came after ' + lc(W.sentences(ST.text(cz[0], UI.LINK))[0] || '') : '') + (ef.length ? ' Since then, ' + lc(W.sentences(ST.text(ef[0], UI.LINK))[0] || '') : '')).trim();

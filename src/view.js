@@ -157,7 +157,7 @@
     peace: (e, F) => F.p(e.w[0]) + ' and ' + F.p(e.w[1]) + ' made peace.',
     favor: (e, F, T) => F.p(e.w[0]) + ' did ' + F.p(e.w[1]) + ' a good turn' + atPub(e, T) + '.',
     help: (e, F) => F.p(e.w[0]) + ({ ill: ' sat with ' + F.p(e.w[1]) + ' through a bad week', grief: ' brought supper to ' + F.p(e.w[1]) + ' all week', broke: ' quietly covered a bill for ' + F.p(e.w[1]), snow: ' dug ' + F.p(e.w[1]) + ' out after the storm', heat: ' looked in on ' + F.p(e.w[1]) + ' every day of the heat wave', house: ' came over and fixed up the house for ' + F.p(e.w[1]) }[e.x.k] || ' helped ' + F.p(e.w[1])) + '.',
-    hired: (e, F, T) => (e.x.mv ? F.p(e.w[0]) + ' went on ' + (e.x.sh === 2 ? 'nights' : 'second shift') + ' at ' + pn(e, T) + '.' : F.p(e.w[0]) + (e.x.back ? ' was hired back as ' : ' was hired as ') + e.x.role + ' at ' + pn(e, T) + (e.x.sh ? (e.x.sh === 2 ? ', on nights' : ', on second shift') : '') + (e.x.mo >= 4 ? ' after ' + e.x.mo + ' months out of work' : '') + '.'),
+    hired: (e, F, T) => (e.x.mv ? F.p(e.w[0]) + ' went on ' + (e.x.sh === 2 ? 'nights' : 'second shift') + ' at ' + pn(e, T) + '.' : F.p(e.w[0]) + (e.x.back ? ' was hired back ' : ' was hired ') + (e.x.role === 'road crew' ? 'on the road crew' : 'as ' + e.x.role) + ' at ' + pn(e, T) + (e.x.sh ? (e.x.sh === 2 ? ', on nights' : ', on second shift') : '') + (e.x.mo >= 4 ? ' after ' + e.x.mo + ' months out of work' : '') + '.'),
     commute: (e, F) => F.p(e.w[0]) + ' took a job at ' + e.x.what + ' in ' + e.x.town + (e.x.mo >= 4 ? ' after ' + e.x.mo + ' months out of work' : '') + '.',
     laidoff: (e, F, T) => (e.x.k === 'commute' ? F.p(e.w[0]) + ' lost the job at ' + e.x.what + ' in ' + e.x.town + '.' : e.x.k === 'closed' ? F.p(e.w[0]) + ' lost ' + his(P(e.w[0])) + ' job when ' + pn(e, T) + ' closed.' : F.p(e.w[0]) + ' was laid off from ' + pn(e, T) + (e.x.yrs >= 2 ? ' after ' + e.x.yrs + ' years' : '') + '.'),
     layoffs: (e, F) => 'The mill laid off ' + e.x.n + ' workers.',
@@ -409,6 +409,7 @@
   // ST.whereIs, OPEN and ST.meetAt live in sim5.js: from stage 1 on, the simulation reads them too.
   // Everyone's place at one moment: { where: {id: {pl, act}}, at: {place: [ids]} }. Events happening this hour pull people to them.
   let snapKey = '', snap = null;
+  const AWAKEW = { baby: 'Up with the baby', grief: 'Up again, can’t sleep', strain: 'Awake, too wound up to sleep', worry: 'Lying awake, worrying' };
   ST.snapshot = (now) => {
     const T = ST.T, key = T.seed + ':' + now.day + ':' + now.hour + ':' + T.live.length + ':' + T.eid;
     if (key === snapKey) return snap;
@@ -419,6 +420,8 @@
     T.live.forEach((id) => { const p = T.P[id]; if (!ST.aliveAt(p, now)) return; where[id] = Z ? Z.where(T, p, now.day, now.hour) : ST.whereIs(p, now.day, now.hour); });
     T.P.forEach((p) => { if (p.d === now.day && ST.aliveAt(p, now) && !where[p.id] && !p.aw) where[p.id] = { pl: p.hh0 != null && T.H[p.hh0] ? T.H[p.hh0].pl : -1, act: 'at home' }; });
     if (!Z) for (let i = T.E.length - 1; i >= 0; i--) { const e = T.E[i]; if (e.d < now.day) break; if (e.d === now.day && e.p != null && e.p >= 0 && now.hour >= e.h && now.hour < e.h + 2 && ['wedding', 'funeral', 'vote', 'argue', 'fight', 'graduated', 'pageant', 'confront', 'election'].indexOf(e.k) >= 0) e.w.forEach((id) => { if (where[id]) where[id] = { pl: e.p, act: e.k === 'wedding' ? 'at the wedding' : e.k === 'funeral' ? 'at the funeral' : e.k === 'vote' ? 'at the council meeting' : e.k === 'argue' ? 'in an argument' : where[id].act, ev: e.i }; }); }
+    // In the small hours someone up at home is not asleep (S4-B, D2: the lit window on the Map says the same).
+    if ((now.hour >= 23 || now.hour < 6) && ST.awake) ST.awake(T, now.day, now.hour).forEach((x) => { const w = where[x[0]]; if (w && w.act === 'asleep' && AWAKEW[x[1]]) where[x[0]] = Object.assign({}, w, { act: 'awake', aw: x[1] }); });
     Object.keys(where).forEach((id) => { const pl = where[id].pl; (at[pl] = at[pl] || []).push(+id); });
     snapKey = key; snap = { where: where, at: at };
     return snap;
@@ -427,9 +430,10 @@
   ST.nowLine = (p, w) => {
     const T = ST.T, pl = w.pl >= 0 ? T.L[w.pl] : null;
     if (w.act === 'asleep') return p.n[0] < 35 ? 'Lying awake' : 'Asleep';
+    if (w.act === 'awake') return AWAKEW[w.aw] || 'Awake';
     if (w.act === 'drinking early') return 'Drinking alone, early';
     if (w.act === 'walking the dog') { const hh = HH(p), dog = hh ? hh.pets.find((x) => x.k === 'dog') : null; return 'Walking ' + (dog ? dog.n : 'the dog'); }
-    if (w.act === 'visiting the grave') return 'At ' + (P(p.wid) ? P(p.wid).fn : 'the') + '’s grave';
+    if (w.act === 'visiting the grave') { const g = P(p.wid) && P(p.wid).d ? P(p.wid) : p.kids.concat(p.pa).map(P).filter((q) => q && q.d).sort((a, b) => b.d - a.d)[0]; return g ? 'At ' + g.fn + '’s grave' : 'At a family grave'; }
     if (w.act === 'at home' && p.st === 'jobless' && p.jl && T.day - p.jl > 120) return 'Home again, nowhere to be';
     if (w.act === 'at home' && p.grief > 60) return 'Home, keeping the curtains shut';
     if (w.act === 'working' && pl && pl.biz && pl.biz.red >= 3) return 'Working, and watching the till';
