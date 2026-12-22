@@ -184,8 +184,11 @@ const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) fails++
   await pg.setViewportSize({ width: 390, height: 844 });
   const rid = await ev(() => { const r = ST.T.R.filter((x) => !x.dead && Object.keys(x.kn).length > 2).pop(); return r ? r.i : -1; });
   if (rid >= 0) { await act('rumor', rid); ok(await ev(() => ST.APP.V.screen === 'rumor') && /How the story spread/.test(await screenText()) && /likeliest way/.test(await screenText()), 'a rumor opens with how it spread, said to be the likeliest way'); await act('back'); }
-  const wid = await ev(() => { const p = ST.T.live.map(ST.P).find((x) => ST.whyOf(x).length); return p ? p.id : -1; });
-  if (wid >= 0) { await act('person', wid); await ev(() => [...document.querySelectorAll('.shead')].find((x) => x.innerText.trim() === 'WHY' || x.innerText.trim() === 'Why').nextElementSibling.querySelector('[data-act="event"]').click()); ok(await ev(() => ST.APP.V.screen === 'event'), 'a reason on a person’s page opens the event behind it'); await act('back'); }
+  // A reason already linked higher on the Now tab is not shown again under Why (S2 review), so take someone whose page shows the Why head.
+  const whyHead = () => ev(() => !![...document.querySelectorAll('.shead')].find((x) => /^why$/i.test(x.innerText.trim()) && x.nextElementSibling && x.nextElementSibling.querySelector('[data-act="event"]')));
+  const wids = await ev(() => ST.T.live.map(ST.P).filter((x) => ST.whyOf(x).length).slice(0, 40).map((x) => x.id));
+  let wid = -1; for (const id of wids) { await act('person', id); if (await whyHead()) { wid = id; break; } await act('back'); }
+  if (wid >= 0) { await ev(() => [...document.querySelectorAll('.shead')].find((x) => /^why$/i.test(x.innerText.trim()) && x.nextElementSibling && x.nextElementSibling.querySelector('[data-act="event"]')).nextElementSibling.querySelector('[data-act="event"]').click()); ok(await ev(() => ST.APP.V.screen === 'event'), 'a reason on a person’s page opens the event behind it'); await act('back'); }
   const vote = await ev(() => { const e = ST.T.E.filter((x) => x.k === 'vote').pop(); return e ? e.i : -1; });
   if (vote >= 0) { await act('event', vote); ok(/Why each one voted/.test(await screenText()), 'a council vote shows why each one voted'); await act('back'); }
   const fam = await ev(() => ST.T.P[0].bn); await act('family', fam); ok(/generation/.test(await screenText()), 'the family tree names generations');
