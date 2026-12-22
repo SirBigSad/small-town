@@ -190,7 +190,7 @@
     // crowd and next door only from then on, the way habits begin only in the last five (founding cost, PLAN 1.7).
     const old = ST.coarse && C.day < T.start - 3652;
     cx.p = p; cx.q = null; cx.pl = -1; cx.h = -1;
-    if (r < 0.3) { const h = HH(p); if (h && h.m.length > 1) q = P(h.m[ri(h.m.length)]); }
+    if (r < 0.3) { const h = HH(p); if (h && h.m.length > 1) q = P(h.m[ri(h.m.length)]); if (q && q.id === p.sp && ST.shiftGap && ST.shiftGap(p, q) >= 2 && ST.hash(p.id, C.day, 93) < 0.5) return; } // nights and days: half the talks at home (S4-B, R6)
     else if (r < 0.58) {
       // Coworkers talk on a day they are at work (S1-C: in play, the town's clock says whether p went in today).
       if (p.job && (ST.coarse || atJob(p))) {
@@ -746,9 +746,9 @@
       }
       const both = ST.aff(p, s) + ST.aff(s, p);
       const cold = ST.X.cold(p, s, h, both); // the day the marriage went cold is written down (sim4.js)
-      if (both < -24 && ch(ST.TUNE.div.v * ST.WY(C.y).divx) && !p.cf && !s.cf) { const cz = [cold, why(p, 'drinking'), why(s, 'drinking'), h ? why(h, 'broke') : -1]; if (ch(Math.min(0.95, 0.55 * ST.WY(C.y).shame.divorce))) separate(p, s, cz); else divorce(p, s, cz, 'apart'); return; }
+      if (both < -24 && ch(ST.TUNE.div.v * ST.WY(C.y).divx) && !p.cf && !s.cf) { const cz = [cold, why(p, 'drinking'), why(s, 'drinking'), h ? why(h, 'broke') : -1, ST.shiftWhy ? ST.shiftWhy(p, s) : -1]; if (ch(Math.min(0.95, 0.55 * ST.WY(C.y).shame.divorce))) separate(p, s, cz); else divorce(p, s, cz, 'apart'); return; }
       // A marriage gone cool, not yet bitter, ends more often in the years when that was done (S1.2-C, D.ERA divx).
-      if (both >= -24 && cold >= 0 && !p.cf && !s.cf && ch(ST.TUNE.divcool.v * ST.WY(C.y).divx)) { const cz = [cold, why(p, 'drinking'), why(s, 'drinking'), h ? why(h, 'broke') : -1]; if (ch(Math.min(0.95, 0.55 * ST.WY(C.y).shame.divorce))) separate(p, s, cz); else divorce(p, s, cz, 'apart'); return; }
+      if (both >= -24 && cold >= 0 && !p.cf && !s.cf && ch(ST.TUNE.divcool.v * ST.WY(C.y).divx)) { const cz = [cold, why(p, 'drinking'), why(s, 'drinking'), h ? why(h, 'broke') : -1, ST.shiftWhy ? ST.shiftWhy(p, s) : -1]; if (ch(Math.min(0.95, 0.55 * ST.WY(C.y).shame.divorce))) separate(p, s, cz); else divorce(p, s, cz, 'apart'); return; }
     }
     // An affair needs a cold marriage, someone warm nearby, and a loose conscience.
     if (p.afr == null || p.afr < 0) {
@@ -896,7 +896,9 @@
       if (p.sex === 'f' && p.sp >= 0 && a >= 22 && a < 55 && months > 1 && h && h.sav > 0 && !wantsWork(p, C.y) && ch(0.02)) { p.st = 'home'; p.jl = 0; delete p.why.jobless; return; }
       if (months > 2 && a < 60 && (!h || h.truck !== null) && ch(0.035 * T.econ.x * T.econ.x)) {
         p.st = 'commute'; p.com = { town: T.N && T.N.plant && ch(0.55) ? T.N.name : pick(D.RIVALS.slice(1, 4)), what: pick(D.COMMUTE.filter((x) => C.y >= x[1]))[0], since: C.day };
-        if (months > 5 || followed(p)) { const o = { m: months > 5 ? 2 : 1, c: [why(p, 'jobless')], x: { town: p.com.town, what: p.com.what, mo: Math.round(months) } }, ce = ev('commute', [p.id], months > 5 ? o : ST.fo(o, p.id)); if (months > 5) p.why.commute = ce; }
+        // (S4-B: a short spell out of work is written down too, as a small event, so a carpool can cite it while it is there:
+        // in play, and in the past's last ten years.)
+        if (months > 5 || followed(p) || !ST.coarse || C.day >= T.start - 3652) { const o = { m: months > 5 ? 2 : 1, c: [why(p, 'jobless')], h: 7, x: { town: p.com.town, what: p.com.what, mo: Math.round(months) } }, ce = ev('commute', [p.id], months > 5 || !followed(p) ? o : ST.fo(o, p.id)); p.why.commute = ce; }
         delete p.why.jobless; return;
       }
       if (a >= 63) { p.st = 'retired'; return; }
@@ -994,7 +996,7 @@
   function drink(p, a) {
     const T = ST.T, C = ST.C;
     // (S2-B: grief now fades over years, so only a loss still deeper than 150 pushes toward the bottle.)
-    const push = (p.st === 'jobless' && p.jl && C.day - p.jl > 90 ? 1 : 0) + (why(p, 'divorce') >= 0 && C.day - T.ei[p.why.divorce].d < 500 ? 1 : 0) + (p.md < -40 ? 1 : 0) + (p.grief > 150 && ST.griefMax(p) > 150 ? 1 : 0);
+    const push = (p.st === 'jobless' && p.jl && C.day - p.jl > 90 ? 1 : 0) + (why(p, 'divorce') >= 0 && C.day - T.ei[p.why.divorce].d < 500 ? 1 : 0) + (p.md < -40 ? 1 : 0) + (p.grief > 150 && ST.griefMax(p) > 150 ? 1 : 0) + (p.job && p.job.sh === 2 ? 0.1 : 0); // nights (S4-B)
     if (p.drink < 3 && ch((ST.TUNE.drink.v + push * 0.003 + (p.drink === 1 ? 0.0004 : 0)) * (0.5 + p.t[TR.nerve] / 100))) {
       p.drink++;
       if (p.drink === 2) { const e = ev('drinking', [p.id], { m: 2, c: [why(p, 'jobless'), why(p, 'grief'), why(p, 'divorce')], x: { s: 0 } }); p.why.drinking = e; ST.rumor('drinking', [p.id], e, HH(p) ? HH(p).m.filter((id) => age(P(id)) > 12) : [p.id]); }
@@ -1020,9 +1022,14 @@
   const walker = (o) => here(o) && !o.ill && memStage(o) < 2 && age(o) >= 16 && age(o) <= 85;
   ST.crash = (p, drunk, o) => {
     o = o || {};
-    const T = ST.T, C = ST.C, a = age(p), h = HH(p);
+    const T = ST.T, C = ST.C;
     // Someone afraid of the road since a wreck drives less after dark (D14).
-    const hr = o.h != null ? o.h : drunk ? (ch(0.7) ? 23 : 21 + ri(3)) : ch(0.15 * (p.mem && ST.fearOf(p, 'road') ? 0.6 : 1)) ? (21 + ri(8)) % 24 : 6 + ri(14);
+    let hr = o.h != null ? o.h : drunk ? (ch(0.7) ? 23 : 21 + ri(3)) : ch(0.15 * (p.mem && ST.fearOf(p, 'road') ? 0.6 : 1)) ? (21 + ri(8)) % 24 : 6 + ri(14);
+    // In the small hours the one on the road is someone who is up (S4-B, D2): a night hand, the bartender going home, the
+    // deputy on nights. With nobody up, it was late in the evening instead.
+    let awake = '';
+    if (!drunk && hr < 5 && o.h == null && ST.awakeDriver) { const d = ST.awakeDriver(T, C.day, hr, p); if (d) { p = d[0]; awake = d[1]; } else hr = 23; }
+    const a = age(p), h = HH(p);
     // Mill Rd is busy when the shifts change (about 6 am, 2 pm and 10 pm), and quiet once the mill is shut.
     const night = hr >= 21 || hr < 6, ice = C.m === 11 || C.m <= 1, teen = a < 20, shift = hr === 5 || hr === 6 || hr === 13 || hr === 14 || hr === 21 || hr === 22;
     let sp = null;
@@ -1041,7 +1048,7 @@
       else for (let n = 0; n < 8 && !other; n++) { const q = P(T.live[ri(T.live.length)]); if (q !== p && walker(q)) other = q; }
     }
     const cz = [why(p, 'drinking'), main && T.council.last.stoplight != null && !T.flags.stoplight ? T.council.last.stoplight : -1].concat(o.c || []);
-    const e = ev('crash', [p.id].concat(other ? [other.id] : []), { m: other || o.fatal ? 4 : 3, c: cz, h: hr, x: { drunk: drunk ? 1 : 0, at: sp[1], pass: pass }, f: -3 });
+    const e = ev('crash', [p.id].concat(other ? [other.id] : []), { m: other || o.fatal ? 4 : 3, c: cz, h: hr, x: awake ? { drunk: drunk ? 1 : 0, at: sp[1], pass: pass, aw: awake } : { drunk: drunk ? 1 : 0, at: sp[1], pass: pass }, f: -3 });
     const at = ST.spotAt(sp[1]);
     if (o.fatal) { ST.die(p, 'a wreck ' + at, [e], hr); T.ei[e].x.died = 1; }
     else if (other && ch(0.45)) { const fam0 = other.kids.concat(other.sp >= 0 ? [other.sp] : [], other.pa), d = ST.die(other, 'the wreck ' + at, [e], hr); T.ei[e].x.dead = other.id; if (drunk) { p.rep = clamp(p.rep - 50, -100, 100); p.why.guilt = d; ST.X.shift(p, TR.kind, 8, d); if (ch(0.4)) { p.dry = 1; p.drink = 0; } const fam = fam0.map((id) => (id >= 0 ? P(id) : null)).filter((x) => x && here(x) && x !== p); fam.forEach((f) => { ST.bump(f, p, -80, -80); f.why['grudge' + p.id] = e; }); ST.todo(ST.C.day + 20, 'jail', { p: p.id, ev: e, mo: 18 + ri(30) }); } }

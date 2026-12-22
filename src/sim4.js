@@ -277,8 +277,11 @@
     const head = h.m.map((id) => T.P[id]).find((p) => age(p) >= 18) || T.P[h.m[0]], keep = head ? clamp(ST.TUNE.keep.v + (head.t[TR.trad] - 50) / 400 + (head.t[TR.amb] - 50) / 500 + keeper * 0.1, 0.02, 0.4) : ST.TUNE.keep.v;
     // Heat in the cold months (S3-C, R50: ST.heatBill, sim7.js) comes out of the spending first, like the bank's loans.
     const heat = ST.heatBill ? ST.heatBill(pl, day) : 0;
-    const spend0 = Math.max(0, inc - out) * (1 - keep) + Math.max(0, h.sav - 3000) * 0.01, bank = bk ? bk.other : 0, spend = Math.max(0, spend0 - bank - heat);
-    return { inc: inc, out: out, spend: spend, heat: heat, drinkers: drinkers, cut: cut, j2: j2, bank: bank, mort: mb ? bk.mort : 0, miss: bk ? bk.miss : 0, m0: h.mort, rent: rent, lord: lord, rb: rent && !lord ? 1 : 0 };
+    // Gas for the drive to a job out of town (S4-B, R7: ST.fuelBill, sim8.js), half for someone in a carpool; out of the
+    // spending first, like the heat.
+    const fuel = ST.fuelBill ? ST.fuelBill(h, day) : 0;
+    const spend0 = Math.max(0, inc - out) * (1 - keep) + Math.max(0, h.sav - 3000) * 0.01, bank = bk ? bk.other : 0, spend = Math.max(0, spend0 - bank - heat - fuel);
+    return { inc: inc, out: out, spend: spend, heat: heat, fuel: fuel, drinkers: drinkers, cut: cut, j2: j2, bank: bank, mort: mb ? bk.mort : 0, miss: bk ? bk.miss : 0, m0: h.mort, rent: rent, lord: lord, rb: rent && !lord ? 1 : 0 };
   };
   X.hasCond = (p, k) => { const a = p.hc; if (!a) return false; for (let i = 0; i < a.length; i++) if (a[i][0] === k) return true; return false; };
   X.risk = (p) => { if (!p.hc || !p.hc.length) return 1; let m = 1; p.hc.forEach((c) => { m += c[0] === 'heart' ? 0.6 : c[0] === 'lungs' ? 0.4 : c[0] === 'sugar' ? 0.2 : c[0] === 'bp' ? 0.15 : c[0] === 'mem' && c[2] >= 3 ? 0.6 : 0; }); return m; };

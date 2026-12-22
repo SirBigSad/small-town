@@ -1965,6 +1965,88 @@ ST.GUIDE.forEach((c, i) => draw('guide ' + c[0], () => UI.guide(A), () => { V.ar
   if (ST.pack() !== before) bad('the S4-A checks changed the town');
   console.log('S4-A: tomorrow on Today and in the forecast, the plow’s order and the Map, the power out and the heat, who stays home, ' + evs.length + ' new lines checked.');
 }
+// S4-B (R6, R7, D2): the mill's shifts on the job line, the schedule, the day strip and a life in numbers; the carpool on
+// the People tab; lit windows at three in the morning and why; the legend's second shift; the new kinds' words.
+{
+  const bad = (w) => { fails++; console.log('FAIL S4-B: ' + w); }, W = ST.W, before = ST.pack();
+  const txt2 = (h) => h.replace(/<[^>]+>/g, ' ');
+  const drawIt = (name, fn, set, now) => { const H2 = DA.harness(ST, T, { quiet: true }); if (now) H2.A.now = () => now; W.use(H2.A); W.cache.clear(); try { return H2.draw(name, () => fn(H2.A), () => set && set(H2.V)); } finally { W.use(A); W.cache.clear(); } };
+  const K = ST.K(T), fresh = () => { K.day = {}; K.wd = null; W.cache.clear(); if (ST.Z && ST.Z.clear) ST.Z.clear(T); };
+  const mill = T.L[T.millId], hands = mill && mill.biz && !mill.biz.closed ? mill.biz.staff.map(P).filter((q) => ST.SHIFTROLE[q.job.role]) : [];
+  hands.forEach((q) => { if ([0, 1, 2].indexOf(q.job.sh || 0) < 0) bad(ST.full(q) + ' has shift ' + q.job.sh); });
+  // A hand put on nights for the check: the job line, whereIs through a weekday, the strip, the schedule and a life in numbers.
+  let nh = 0;
+  const q = hands.find((x) => !x.ill && !x.d && !x.aw && !(ST.homeBound && ST.homeBound(x, T.day)) && !x.out && HH(x) && HH(x).pl >= 0);
+  if (q) {
+    const keep = { sh: q.job.sh, ss: q.job.ss };
+    try {
+      q.job.sh = 2; q.job.ss = T.day - 800; fresh();
+      if (!/, nights$/.test(ST.jobLine(q))) bad('a night hand’s job line reads “' + ST.jobLine(q) + '”');
+      let wd = T.day; while (ST.ymd(wd).dow !== 2) wd--; // a Tuesday gone by
+      const at = (h) => ST.whereIs(q, wd, h);
+      if (at(3).pl !== mill.i || at(23).pl !== mill.i) bad('a night hand is not at the mill at 3 and 11: ' + at(3).act + ' / ' + at(23).act);
+      if (at(11).pl !== HH(q).pl || !/asleep/.test(at(11).act)) bad('a night hand is not asleep at home at 11: ' + at(11).act);
+      if (ST.wage(q) <= 0 || Math.abs(ST.wage(q) / (q.job.sh = 0, ST.wage(q)) - 1.12) > 1e-9) bad('nights do not pay 12% more'); q.job.sh = 2;
+      const d = ST.Z.day(T, q, wd); nh = d.blocks.length;
+      if (!d.night) bad('the strip of a night hand on a Tuesday does not end at the night shift');
+      if (!d.blocks.some((b) => b.pl === mill.i && b.from <= 4)) bad('the strip of a night hand does not start at the mill: ' + JSON.stringify(d.blocks.map((b) => [b.from, b.to, b.act])));
+      if (!d.blocks.some((b) => b.act === 'asleep after the night shift')) bad('the strip of a night hand has no sleep after the shift');
+      const sp = txt2(drawIt('s4b dayof', (A2) => UI.dayof(A2), (V2) => { V2.arg = q.id + ':' + wd; }));
+      if (sp.indexOf('Home from the night shift') < 0) bad('the whole day of a night hand does not end with the night shift');
+      const ln = ST.W.lifeNums(q, T.day).map((x) => x.t).join(' | '); if (!/of them on nights/.test(ln)) bad('a life in numbers does not count the nights: ' + ln);
+      // The second shift: on at two, off at ten.
+      q.job.sh = 1; fresh(); if (ST.whereIs(q, wd, 15).pl !== mill.i || ST.whereIs(q, wd, 10).pl === mill.i || ST.whereIs(q, wd, 21).pl !== mill.i) bad('a second-shift hand is not at the mill 2 to 10');
+    } finally { q.job.sh = keep.sh; q.job.ss = keep.ss; if (keep.sh === undefined) delete q.job.sh; if (keep.ss === undefined) delete q.job.ss; fresh(); }
+  } else console.log('note: no mill hand to test');
+  // The carpool on the People tab and in the tie story.
+  const cm = T.live.map(P).filter((x) => x.st === 'commute' && x.com && HH(x));
+  if (cm.length >= 2) {
+    const a = cm[0], b = cm[1], k = [a.cp, b.cp, a.com.town, b.com.town];
+    try { a.cp = b.id; b.cp = a.id; b.com.town = a.com.town;
+      const pg = txt2(drawIt('s4b people', (A2) => UI.person(A2), (V2) => { V2.arg = a.id; V2.tab = 'ties'; }));
+      if (pg.indexOf('Rides to work with') < 0) bad('the People tab has no “Rides to work with”');
+      const t = []; ST.tieMore(a, b, { day: T.day, hour: 12 }, null, (x) => t.push(x)); if (!t.some((x) => /drive to .* together every weekday/.test(x))) bad('the tie story has no carpool: ' + t.join(' | '));
+      if (ST.fuelBill(HH(a), T.day) <= 0) bad('a commuter’s house pays no gas');
+    } finally { a.cp = k[0]; b.cp = k[1]; a.com.town = k[2]; b.com.town = k[3]; }
+  } else console.log('note: fewer than two commuters to test the carpool');
+  // Three in the morning: a baby in a house lights its window, and the place sheet says why.
+  { const fam = T.live.map(P).find((x) => ST.age(x, T.day) > 20 && ST.age(x, T.day) < 40 && x.kids.length && HH(x) && HH(x).pl >= 0 && x.hh === P(x.kids[x.kids.length - 1]).hh);
+    if (fam) {
+      const kid = P(fam.kids[fam.kids.length - 1]), b0 = kid.b;
+      try { kid.b = T.day - 100; fresh();
+        const lit = UI.litHomes({ day: T.day, hour: 3, min: 0 }); if (!lit[HH(fam).pl]) bad('no light on at three in a house with a new baby');
+        const mp = drawIt('s4b map', (A2) => UI.map(A2), null, { day: T.day, hour: 3, min: 0 }); if (mp.indexOf('class="lit"') < 0 || mp.indexOf('someone is up') < 0) bad('the Map at three shows no lit window and no key for it');
+        const sh = txt2(UI.placeSheet(Object.assign({}, A, { now: () => ({ day: T.day, hour: 3, min: 0 }) }), T.L[HH(fam).pl])); if (!/up with the baby again/.test(sh)) bad('the place sheet at three does not say who is up: ' + sh.slice(0, 200));
+        if (!ST.awake(T, T.day, 3).length) bad('nobody is awake at three');
+      } finally { kid.b = b0; fresh(); }
+    } }
+  // The legend: "Second shift says..." only where the mill has run a second shift.
+  { const lore = (T.lore || []).find((l) => T.ei[l.ev] && T.ei[l.ev].k === 'millaccident');
+    if (lore && mill && mill.biz) { const k0 = mill.biz.sh2, lv = lore.lv; try { lore.lv = 1; mill.biz.sh2 = 0; const a = ST.loreLine(lore); mill.biz.sh2 = 1; const b = ST.loreLine(lore); if (/^Second shift/.test(a) || (/^The night watchman/.test(b))) bad('the legend reads “' + a + '” / “' + b + '”'); } finally { mill.biz.sh2 = k0; lore.lv = lv; } } }
+  // The new kinds read whole, in a group, with a line from Roger.
+  const ad = T.live.map(P).filter((x) => ST.age(x, T.day) >= 25 && HH(x) && HH(x).pl >= 0), p = ad[0], o = ad[1], home = HH(p).pl;
+  const evs = [
+    { k: 'shifts', w: [p.id, o.id], x: { sh: 2 } }, { k: 'shifts', w: [p.id, o.id], x: { sh: 1 } }, { k: 'backtodays', w: [p.id], m: 1, p: T.millId, x: { sh: 2 } },
+    { k: 'gasprices', w: [], x: { n: 2.04 } }, { k: 'carpool', w: [p.id, o.id], m: 1, x: { town: 'Milford' } }, { k: 'quitcommute', w: [p.id], x: { town: 'Milford', what: 'the plant' } },
+    { k: 'drovealone', w: [p.id, o.id], m: 1 }, { k: 'spotted', w: [p.id, o.id], p: home, x: { why: 'baby', ln: '' } }, { k: 'spotted', w: [p.id], p: home, x: { why: 'shift', ln: 'the Dollar Barn' } },
+    { k: 'hired', w: [p.id], m: 1, p: T.millId, x: { role: 'line worker', sh: 2, mv: 1 } }, { k: 'hired', w: [p.id], m: 1, p: T.millId, x: { role: 'line worker', sh: 1, mo: 0 } }];
+  const made = [];
+  evs.forEach((x) => { const e = Object.assign({ i: T.eid + 67000 + made.length, d: T.day - 2, h: 15, m: 2, c: [] }, x); T.ei[e.i] = e; T.E.push(e); made.push(e); });
+  try {
+    made.forEach((e) => {
+      const t = ST.text(e); if (!t || t === e.k || BAD.test(t) || /undefined|NaN|\[object/.test(t)) bad(e.k + ' reads “' + t + '”');
+      if (!ST.CATMAP[e.k]) bad(e.k + ' has no group');
+      const fp = ST.diary(P(e.w[0] != null ? e.w[0] : p.id), e.d, { day: e.d, hour: 23 }).map((x) => x.t).join(' '); if (BAD.test(fp) || /undefined|NaN/.test(fp)) bad(e.k + '’s diary reads “' + fp + '”');
+      const say = W.catchSay({ kind: 'one', e: e, evs: [e], pose: 'talk' }, 0).text; if (!say || /undefined|NaN/.test(say)) bad('Roger over ' + e.k + ' reads “' + say + '”');
+      const pg = txt2(drawIt('s4b event', (A2) => UI.event(A2), (V2) => { V2.arg = e.i; })); if (/undefined|NaN|\[object/.test(pg)) bad(e.k + '’s page reads “undefined”');
+    });
+    if (!/went on nights at/.test(ST.text(made[9])) || !/, on second shift\.$/.test(ST.text(made[10]))) bad('the shift hires read “' + ST.text(made[9]) + '” / “' + ST.text(made[10]) + '”');
+    if (!/^Gas is up again: \$[0-9.]+ a gallon\.$/.test(ST.text(made[3]))) bad('gas prices read “' + ST.text(made[3]) + '”');
+    ['baby', 'grief', 'strain', 'worry', 'shift', 'bar', 'police', 'calving'].forEach((w) => { const t = W.awakeLine(p, w, 3); if (!t || /undefined|NaN/.test(t)) bad('the awake line for ' + w + ' reads “' + t + '”'); });
+  } finally { made.forEach(() => { const e = T.E.pop(); delete T.ei[e.i]; }); W.cache.clear(); }
+  if (ST.pack() !== before) bad('the S4-B checks changed the town');
+  console.log('S4-B: ' + hands.length + ' mill hands on their shifts, a night hand’s day (' + nh + ' blocks) and numbers, the carpool, lit windows at three, the legend, ' + evs.length + ' new lines checked.');
+}
 fails += H.fails; drawn += H.drawn;
 console.log(drawn + ' screens drawn.');
 if (fails) { console.log(fails + ' problems'); process.exit(1); }

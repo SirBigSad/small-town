@@ -216,6 +216,218 @@
     ev('axle', [p.id], { m: ST.coarse ? 1 : 2, c: [cite], x: { st: st, amt: cost } });
   };
 
+
+  // ---------- Shifts at the mill (R6; I29) ----------
+  // The mill runs one, two or three shifts by its orders (b.shifts: two once orders pass 90, three past 120, with a little
+  // give so it does not change every month; b.sh2 once it has ever run two). A hand's shift is p.job.sh (0 days 6 to 2,
+  // 1 second 2 to 10, 2 nights 10 to 6, Sunday night to Thursday night: ST.MILLSH in sim5.js). A new hand fills the shift
+  // that needs one most; once a month one hand moves toward the shares (a day slot open goes to the longest-serving hand
+  // on a later shift, too many on days sends the newest day hand to the later shift short of one); when a shift is cut
+  // its hands go to the shifts left, longest-serving first. Nights pay 12% more. The foreman and the office stay on days.
+  const SHR = ST.SHIFTROLE = { 'line worker': 1, machinist: 1 };
+  const SHARE = ST.SHIFTSHARE = [[1], [0.6, 0.4], [0.45, 0.33, 0.22]];
+  ST.SHIFTWORD = ['days', 'second shift', 'nights'];
+  ST.shiftOf = (p, T0) => { const T = T0 || ST.T; return p && p.job && p.job.pl === T.millId && !p.d && !p.aw ? p.job.sh || 0 : 0; };
+  // How far apart two people's working hours are: 0 the same, 1 a shift apart, 2 nights against days (anyone not on a
+  // later shift at the mill keeps day hours).
+  ST.shiftGap = (a, b) => { const x = ST.shiftOf(a), y = ST.shiftOf(b); return Math.abs(x - y); };
+  const handsOf = (T, b) => { const a = []; for (let i = 0; i < b.staff.length; i++) { const q = T.P[b.staff[i]]; if (q && q.job && SHR[q.job.role]) a.push(q); } return a; };
+  const needShift = (T, b, n, skip) => {
+    const hs = handsOf(T, b), cnt = [0, 0, 0]; let tot = 0;
+    for (let i = 0; i < hs.length; i++) if (hs[i] !== skip) { cnt[hs[i].job.sh || 0]++; tot++; }
+    const sh = SHARE[n - 1]; let best = 0, bv = -1e9;
+    for (let s = 0; s < n; s++) { const v = sh[s] * (tot + 1) - cnt[s]; if (v > bv + 1e-9) { bv = v; best = s; } }
+    return best;
+  };
+  // The past before its last twelve years keeps none of this (founding cost and the save, PLAN 1.7): the shifts and the
+  // strain still run, only the events and the kept causes wait for the years the player can reach back to.
+  const recent = (T, yrs) => !ST.coarse || ST.C.day >= T.start - yrs * 365.25;
+  const wedHere = (T, p) => { const s = p.sp >= 0 ? T.P[p.sp] : null; return !!s && here(s) && s.hh === p.hh; };
+  const hire0 = ST.hire;
+  ST.hire = (p, pl, role, cause) => {
+    hire0(p, pl, role, cause);
+    if (pl.k === 'mill' && pl.biz) { p.job.sh = SHR[role] ? needShift(ST.T, pl.biz, pl.biz.shifts || 1, p) : 0; p.job.ss = ST.C.day; p.job.se = -1; }
+  };
+  // The hire event of a hand put on a later shift says so (x.sh); one married is kept, as the shifts may come between
+  // them (in play every one is, as anything stored to be cited later is: PLAN 1.6).
+  ST.shiftHire = (p, e, cause) => {
+    const T = ST.T; if (!p.job || !p.job.sh) return;
+    if (e >= 0 && T.ei[e]) (T.ei[e].x = T.ei[e].x || {}).sh = p.job.sh;
+    else if (!ST.coarse || (wedHere(T, p) && recent(T, 12))) e = ev('hired', [p.id], { m: 1, p: p.job.pl, c: [cause], x: { role: p.job.role, sh: p.job.sh, mo: 0 } });
+    else e = -1;
+    p.job.se = e >= 0 && (!ST.coarse || (wedHere(T, p) && recent(T, 12))) ? X.hold(e) : -1;
+  };
+  // A hand moved to another shift. Onto a later one: an event like a hire's (x.mv, kept as above). Back on days from a
+  // later one: 'backtodays' in play, citing the cut and the move that put them there.
+  const setShift = (T, C, pl, q, to, cz) => {
+    const from = q.job.sh || 0; if (from === to) return;
+    q.job.sh = to; q.job.ss = C.day;
+    if (to > 0) {
+      if (!ST.coarse || (wedHere(T, q) && recent(T, 12))) { const e = ev('hired', [q.id], { m: 1, p: pl.i, c: [cz], x: { role: q.job.role, sh: to, mv: 1 } }); q.job.se = X.hold(e); } else q.job.se = -1;
+    } else {
+      const c = [cz, q.job.se].filter((x) => x != null && x > 0 && T.ei[x]);
+      if (!ST.coarse && c.length) ev('backtodays', [q.id], { m: 1, p: pl.i, c: c, x: { sh: from } });
+      q.job.se = -1;
+    }
+  };
+  ST.millShifts = (pl, b) => {
+    const T = ST.T, C = ST.C, n0 = b.shifts || 1, o = b.ord;
+    let n = o > 120 ? 3 : o > 90 ? 2 : 1;
+    if (n < n0 && o > (n0 === 3 ? 114 : 84)) n = n0; // a few points' give before a shift is cut
+    if (n >= 2) b.sh2 = 1;
+    b.shifts = n;
+    const hs = handsOf(T, b).sort((x, y) => x.job.since - y.job.since || x.id - y.id), cz = b.sw || T.flags.millShaky || -1;
+    if (n < n0) { for (let i = 0; i < hs.length; i++) if ((hs[i].job.sh || 0) >= n) setShift(T, C, pl, hs[i], needShift(T, b, n, hs[i]), cz); return; }
+    for (let i = 0; i < hs.length; i++) if ((hs[i].job.sh || 0) >= n) hs[i].job.sh = 0; // (a hand from an old save on a shift that does not run)
+    if (n < 2 || !hs.length) return;
+    const tgt = SHARE[n - 1].map((x) => x * hs.length);
+    for (let k = 0; k < 3; k++) { // up to three moves a month
+      const cnt = [0, 0, 0]; hs.forEach((q) => cnt[q.job.sh || 0]++);
+      if (cnt[0] < tgt[0] - 1) { const q = hs.find((x) => (x.job.sh || 0) > 0); if (q) setShift(T, C, pl, q, 0, cz); else break; }
+      else if (cnt[0] > tgt[0] + 1) {
+        let to = 1, bv = -1e9; for (let s = 1; s < n; s++) { const v = tgt[s] - cnt[s]; if (v > bv) { bv = v; to = s; } }
+        let q = null; for (let i = hs.length - 1; i >= 0 && !q; i--) if (!hs[i].job.sh) q = hs[i];
+        if (q) setShift(T, C, pl, q, to, cz); else break;
+      } else if (n === 3 && cnt[1] < tgt[1] - 1 && cnt[2] > 0) { const q = hs.find((x) => x.job.sh === 2); if (q) setShift(T, C, pl, q, 1, cz); else break; }
+      else break;
+    }
+  };
+  // Night pay: 12% more.
+  const wage0 = ST.wage;
+  ST.wage = (p) => (p.job && p.job.sh === 2 ? wage0(p) * 1.12 : wage0(p));
+  // Married to someone on another shift: a point of warmth lost every few weeks, and, after a year of it, the town hears it
+  // ('shifts': once a year in play, once in three years in the past, citing the move or hire that put them there).
+  // Divorce cites it while it is fresh (ST.shiftWhy). Nights also cost sleep.
+  ST.hook('week', (p) => {
+    if (!p.job || !p.job.sh) return;
+    const T = ST.T, C = ST.C; if (p.job.pl !== T.millId) return;
+    if (p.job.sh === 2) p.n[0] = clamp(p.n[0] - 5, 3, 100);
+    if (!wedHere(T, p)) return;
+    const s = T.P[p.sp], gap = ST.shiftGap(p, s); if (!gap || (ST.shiftOf(s) > p.job.sh)) return; // (once a couple: from the later shift)
+    if (ST.hash(p.id, (C.day / 7) | 0, 94) < 0.33 * gap / 2 + 0.17) { ST.bump1(p, s, -1); ST.bump1(s, p, -1); }
+    const since = Math.max(p.job.ss || p.job.since, p.ms || 0, s.ms || 0); if (C.day - since < 365) return;
+    const last = p.why.shifts != null && T.ei[p.why.shifts] ? T.ei[p.why.shifts].d : -1e9;
+    if (C.day - last < (ST.coarse ? 1096 : 365) || !recent(T, 10)) return;
+    const se = p.job.se; if (!(se > 0 && T.ei[se])) return;
+    const e = ev('shifts', [p.id, s.id], { m: 2, c: [se], h: 18, x: { sh: p.job.sh }, f: -1 });
+    p.why.shifts = e; s.why.shifts = e;
+  });
+  ST.shiftWhy = (p, s) => { const T = ST.T; for (const q of [p, s]) { const e = q.why.shifts; if (e != null && T.ei[e] && ST.C.day - T.ei[e].d < 1096) return e; } return -1; };
+
+  // ---------- Gas, the drive to work and the carpool (R7) ----------
+  // A gallon costs 1.2 x WY.gas in 1990 dollars; a commuter's month of gas is 120 x WY.gas, half in a carpool. In a year
+  // the price jumps (gas at 1.3 or more and up 3% on the year before) the town hears it ('gasprices', a ROOT, in the year
+  // hook); in a month gas is dear and the house has under $2,000, a commuter may give the job up ('quitcommute').
+  ST.GALLON = 1.2;
+  ST.fuelBill = (h, day) => {
+    const T = ST.T; let n = 0;
+    for (let i = 0; i < h.m.length; i++) { const p = T.P[h.m[i]]; if (p.st === 'commute' && p.com) n += p.cp >= 0 ? 0.5 : 1; }
+    return n ? Math.round(120 * ST.WY(ST.year(day)).gas * n) : 0;
+  };
+  ST.hook('year', (y) => {
+    const T = ST.T, w = ST.WY(y), v = ST.WY(y - 1); // (the hook runs on 1 January: the price for the year starting)
+    if (w.gas >= 1.3 && w.gas > v.gas * 1.03) T.flags.gasEv = ev('gasprices', [], { m: 2, h: 8, x: { n: Math.round(ST.GALLON * w.gas * 100) / 100 } });
+  });
+  const gasCite = (T) => (T.flags.gasEv != null && T.ei[T.flags.gasEv] && ST.C.day - T.ei[T.flags.gasEv].d < 1100 ? T.flags.gasEv : -1);
+  const endPool = (T, p, why) => {
+    const q = p.cp >= 0 ? T.P[p.cp] : null; p.cp = -1; const pe = p.cpe; p.cpe = 0;
+    if (!q || q.cp !== p.id) return;
+    q.cp = -1; q.cpe = 0;
+    // The one left driving alone, when the other retired or died (in play the retirement cites the carpool itself).
+    if (why != null && here(q) && q.st === 'commute') { const c = [why, pe].filter((x) => x != null && x > 0 && T.ei[x]); if (c.length) ev('drovealone', [q.id, p.id], { m: 1, h: 7, c: [c[0]] }); }
+  };
+  ST.hook('hh', (h) => {
+    const T = ST.T, C = ST.C, g = ST.WY(C.y).gas; if (g <= 1.3 || h.sav >= 2000) return;
+    const cz = gasCite(T); if (cz < 0) return;
+    for (let i = 0; i < h.m.length; i++) {
+      const p = T.P[h.m[i]]; if (p.st !== 'commute' || !p.com || !ch(0.08)) continue;
+      const town = p.com.town, e = ev('quitcommute', [p.id], { m: 2, c: [cz], x: { town: town, what: p.com.what }, f: -1 });
+      p.st = 'jobless'; p.jl = C.day; p.why.jobless = e; endPool(T, p, null); p.com = null;
+    }
+  });
+  ST.hook('die', (p, e) => { if (p.cp >= 0) endPool(ST.T, p, e); });
+  // Monthly: pairs that stop (one no longer drives to the same town, or moved too far) break up; then commuters to the
+  // same town who live within 150 of each other on the map pair up in id order. Weekday mornings in the truck (week hook).
+  const homeXY = (T, p) => { const h = p.hh >= 0 ? T.H[p.hh] : null, l = h && h.pl >= 0 ? T.L[h.pl] : null; return l ? [l.x + l.w / 2, l.y + l.h / 2] : null; };
+  ST.hook('month', (C) => {
+    const T = ST.T, cm = [];
+    for (let i = 0; i < T.live.length; i++) { const p = T.P[T.live[i]]; if (p.st === 'commute' && p.com && !p.aw) cm.push(p); else if (p.cp >= 0) endPool(T, p, p.st === 'retired' ? p.cpe : null); }
+    const near = (a, b) => { const x = homeXY(T, a), y = homeXY(T, b); return !!x && !!y && Math.abs(x[0] - y[0]) + Math.abs(x[1] - y[1]) <= 150; };
+    for (let i = 0; i < cm.length; i++) { const p = cm[i]; if (p.cp < 0) continue; const q = T.P[p.cp]; if (!q || !here(q) || q.cp !== p.id || q.st !== 'commute' || !q.com || q.com.town !== p.com.town || !near(p, q)) { p.cp = -1; p.cpe = 0; } }
+    for (let i = 0; i < cm.length; i++) {
+      const p = cm[i]; if (p.cp >= 0) continue;
+      for (let j = i + 1; j < cm.length; j++) {
+        const q = cm[j]; if (q.cp >= 0 || q.hh === p.hh || q.com.town !== p.com.town || !near(p, q)) continue;
+        p.cp = q.id; q.cp = p.id;
+        const late = p.com.since >= q.com.since ? p : q, early = late === p ? q : p;
+        const c = [why(late, 'commute'), why(early, 'commute'), gasCite(T)].filter((x) => x >= 0);
+        const e = c.length && recent(T, 10) ? ev('carpool', [p.id, q.id], { m: 1, h: 7, c: [c[0]], x: { town: p.com.town } }) : 0;
+        p.cpe = q.cpe = e && !ST.coarse ? X.hold(e) : 0;
+        break;
+      }
+    }
+  });
+  const why = (o, k) => { const x = o.why[k]; return x != null && ST.T.ei[x] ? x : -1; };
+  ST.hook('week', (p) => {
+    if (p.cp < 0 || p.cp < p.id) return;
+    const T = ST.T, q = T.P[p.cp]; if (!q || !here(q) || q.cp !== p.id) return;
+    // Forty minutes in the truck every weekday: one talk a week, now and then an argument (by temper).
+    if (ch(0.5)) { const hot = (p.t[TR.temper] + q.t[TR.temper]) / 400; if (ch(hot)) ST.bump(p, q, -2, -1); else ST.bump(p, q, 2, 1); }
+  });
+
+  // ---------- Who is awake at 3 am (D2) ----------
+  // Worked out, never saved: the night hands at work, one parent of a baby under one (by a hash of the night), the deeply
+  // grieving most nights, someone under a lot of strain or with something on their mind some nights, the bartender until
+  // half past two, one deputy on nights, farmers in calving season (February and March). [person, why] for an hour
+  // from 11 at night to 5 in the morning; the night is the one that began the evening before (hour < 6: day - 1).
+  ST.AWAKEWHY = ['shift', 'baby', 'grief', 'strain', 'worry', 'bar', 'police', 'calving'];
+  ST.awake = (T, day, hour) => {
+    T = T || ST.T; const out = []; if (!(hour >= 23 || hour < 6)) return out;
+    const K = ST.K(T), kd = K.day || (K.day = {}), key = 'aw' + day + ':' + hour; if (kd[key]) return kd[key];
+    const night = hour < 6 ? day - 1 : day, c = ST.ymd(day), cal = (c.m === 1 || c.m === 2);
+    const seen = {}, put = (p, w) => { if (!seen[p.id]) { seen[p.id] = 1; out.push([p.id, w]); } };
+    for (let i = 0; i < T.live.length; i++) {
+      const p = T.P[T.live[i]]; if (p.out && day <= p.out[0]) continue;
+      const a = (day - p.b) / 365.25; if (a < 16) continue;
+      const hk = (k) => ST.hashK(T.seed, p.id, night, k);
+      if (p.job) {
+        const l = T.L[p.job.pl];
+        if (l.k === 'mill' && p.job.sh === 2 && ST.nightOn(c.dow, hour) && !p.ill) { put(p, 'shift'); continue; }
+        if (l.k === 'bar' && (hour < 3 || hour >= 23) && (p.job.role === 'bartender' || p.job.role === 'owner')) { put(p, 'bar'); continue; }
+        if (l.k === 'police' && p.job.role === 'deputy') { const st = l.biz.staff.filter((id) => T.P[id] && T.P[id].job.role === 'deputy'); if (st.length && st[Math.floor(ST.hashK(T.seed, l.i, night, 'cop') * st.length)] === p.id) { put(p, 'police'); continue; } }
+        if (l.k === 'farm' && cal && hour >= 1 && hour < 5 && hk('calf') < 0.5) { put(p, 'calving'); continue; }
+      }
+      if (p.kids.length) { const k = T.P[p.kids[p.kids.length - 1]]; if (k && !k.d && k.hh === p.hh && day - k.b >= 0 && day - k.b < 365) { const o = k.pa[0] === p.id ? k.pa[1] : k.pa[0], other = o >= 0 ? T.P[o] : null, two = other && other.hh === p.hh && !other.d; if (!two || (ST.hashK(T.seed, k.id, night, 'baby') < 0.5) === (k.pa[0] === p.id)) { put(p, 'baby'); continue; } } }
+      if (p.gl && ST.griefMax(p) > 100 && hk('grief') < 0.7) { put(p, 'grief'); continue; }
+      if (p.sx > 70 && hk('sx') < 0.35) { put(p, 'strain'); continue; }
+    }
+    // Something on their mind: a share of nights (ST.worry is kept for the week; only asked of grown-ups not yet up).
+    for (let i = 0; i < T.live.length; i++) { const p = T.P[T.live[i]]; if (seen[p.id] || (day - p.b) < 18 * 365.25 || (p.out && day <= p.out[0])) continue; if (ST.hashK(T.seed, p.id, night, 'wor') < 0.12 && ST.worry && ST.worry(p)) put(p, 'worry'); }
+    return (kd[key] = out);
+  };
+  // Why someone is up at that hour, or ''.
+  ST.awakeWhy = (T, p, day, hour) => { const a = ST.awake(T, day, hour); for (let i = 0; i < a.length; i++) if (a[i][0] === p.id) return a[i][1]; return ''; };
+  // Who is on the road in the small hours (a night crash, sim2.js): someone up for a reason that has them driving.
+  const DRIVEW = { shift: 1, bar: 1, police: 1, calving: 1 };
+  ST.awakeDriver = (T, day, hour, p0) => {
+    const a = ST.awake(T, day, hour).filter((x) => DRIVEW[x[1]] && ST.drives(T.P[x[0]]));
+    if (!a.length) return null;
+    const f = a.find((x) => x[0] === p0.id); if (f) return [p0, f[1]];
+    const x = a[Math.floor(ST.hashK(T.seed, day, hour, 'drv') * a.length)]; return [T.P[x[0]], x[1]];
+  };
+  // A fire in the small hours: someone awake next door sees the flames ('spotted'): half the loss (sim3.js ruin()).
+  ST.spotFire = (l, e) => {
+    const T = ST.T, f = T.ei[e]; if (!f || !(f.h < 5 || f.h >= 23)) return;
+    const nb = ST.nbLots(l.i), day = ST.C.day, aw = ST.awake(T, day, f.h); if (!aw.length) return;
+    for (let i = 0; i < aw.length; i++) {
+      const p = T.P[aw[i][0]], h = p.hh >= 0 ? T.H[p.hh] : null; if (!h || h.pl < 0 || h.pl === l.i || nb.indexOf(h.pl) < 0 || f.w.indexOf(p.id) >= 0) continue;
+      (f.x = f.x || {}).sp = 1;
+      ev('spotted', [p.id].concat(f.w.slice(0, 1)), { m: 2, p: l.i, h: f.h, c: [e], x: { why: aw[i][1], ln: f.x.name || '' } });
+      if (f.w.length) ST.bump(T.P[f.w[0]], p, 15, 12);
+      return;
+    }
+  };
+
   // ---------- New towns and old saves ----------
   const init0 = X.init;
   X.init = (T) => { init0(T); T.wxl = ''; };

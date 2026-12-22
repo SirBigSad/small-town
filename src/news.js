@@ -16,6 +16,9 @@
       { t: 'Nobody dying goes to work any more, and a new widow or a new mother stays home.', try: 'Open someone seriously ill at ten in the morning: Day with them says home sick, never at work.' },
       { t: 'Friday games, the Fourth of July parade and the fair move a day when a storm or deep snow comes.', try: 'Slow on purpose: after a stormy Friday in the fall, the game in Catch up says it was moved to Saturday.' },
       { t: 'The plow has an order (his mother’s street first, Creek Rd last), and potholes break axles.', try: 'On a snow day, open the Map early in the morning: streets not plowed yet are white, and the line under the weather tile says which are done. The Town tab’s Streets card counts potholes open in spring.' },
+      { t: 'The mill runs shifts when orders are good. Night men sleep at noon, earn a little more, and some marriages feel it.', try: 'Open a mill hand: the job line says “second shift” or “nights”, and Day with them on a weekday shows the night shift and sleep in the day.' },
+      { t: 'Commuters feel the price of gas, and some carpool.', try: 'Open someone who drives to work out of town: the People tab may say “Rides to work with” and a name.' },
+      { t: 'Night is a real time: the map shows who is up at 3 am, and why.', try: 'Set the Map to three in the morning: a few windows are lit, and tapping a lit house says who is up and why.' },
       'Not yet tried on a phone.'
     ]
   };

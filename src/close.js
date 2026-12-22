@@ -233,7 +233,9 @@
     if (a >= 16 && h && h.m.some((id) => { const q = T.P[id]; return q !== p && p.kids.indexOf(id) >= 0 && ST.here(q) && day - q.b < 365; })) return [5, 'up with the baby'];
     if (a < 12) return [7, 'up'];
     if (p.st === 'student') return [wk ? 9 : 7, 'up'];
-    if (p.job && !wk) { const o = ST.OPEN[T.L[p.job.pl].k] || [8, 17]; return [Math.max(4, Math.min(7, o[0] - 1)), 'up for work']; }
+    // A shift at the mill (S4-B, the D1 back-edit): days up at five, second shift a late morning; a night hand is at work
+    // through the small hours (the strip starts there).
+    if (p.job && !wk) { const o = ST.jobHrs ? ST.jobHrs(p, T.L[p.job.pl]) : ST.OPEN[T.L[p.job.pl].k] || [8, 17]; if (o[0] >= 12) return [8, 'up, on second shift later']; return [Math.max(4, Math.min(7, o[0] - 1)), 'up for work']; }
     const early = ST.lt ? ST.lt(p, 'early') : null;
     const e = early != null ? !!early && early !== 'late' : Z.h('early', p.id) < 0.5;
     return p.st === 'retired' ? (e ? [6, 'up early, as always'] : [8, 'up']) : [e ? 6 : 7, 'up'];
@@ -344,7 +346,9 @@
     // in (it happened wherever they were then; it is never moved anywhere else).
     const inBlock = (h) => { for (let n = 0; n < blocks.length; n++) if (h >= blocks[n].from && h < blocks[n].to) return blocks[n]; return h < (blocks[0] || {}).from ? blocks[0] : blocks[blocks.length - 1]; };
     dayEvents(T, day).forEach((e) => { if (e.w.indexOf(p.id) < 0 || ST.hushed && ST.hushed(e)) return; const b = inBlock(e.h == null ? 12 : e.h); if (b) b.ev.push(e.i); });
-    out = { id: p.id, day: day, past: past, wake: wake, up: up, bed: bed, hours: hours, acts: acts, src: src, fix: fix, blocks: blocks };
+    // Out the door to the night shift: no bed that night (S4-B).
+    const night = !!p.job && p.job.sh === 2 && hours[22] === p.job.pl && hours[23] === p.job.pl;
+    out = { id: p.id, day: day, past: past, wake: wake, up: up, bed: bed, night: night, hours: hours, acts: acts, src: src, fix: fix, blocks: blocks };
     c.set(key, out); return out;
   };
   // The checks (PLAN 1.13): the strip agrees with the town at every hour from 6 to 22.
@@ -473,8 +477,10 @@
     kept.retired.forEach((e) => { if (e.d <= end && e.x && e.x.yrs > 0 && e.p >= 0) spell(e.p, e.x.yrs, e.d - e.x.yrs * YR, e); });
     if (p.last && p.last.pl >= 0 && p.last.yrs > 0 && !kept.retired.some((e) => e.p === p.last.pl && e.x && e.x.yrs === p.last.yrs)) spell(p.last.pl, p.last.yrs, end - p.last.yrs * YR, null);
     if (p.job && p.job.pl >= 0 && p.job.since < end && p.job.role !== 'student') spell(p.job.pl, yrs(p.job.since, end), p.job.since, null);
+    // The night shift (S4-B, the D17 back-edit): the hours of this spell on nights, since the move to it.
+    if (p.job && p.job.sh === 2 && work[p.job.pl] && T.L[p.job.pl] && T.L[p.job.pl].k === 'mill') work[p.job.pl].nt = yrs(Math.max(p.job.ss || p.job.since, p.job.since), end) * YR * DPW * 8;
     const ws = Object.keys(work).map((k) => work[k]).sort((a, b) => b.n - a.n || a.pl - b.pl);
-    ws.slice(0, 2).forEach((w) => lines.push({ k: 'work', n: Math.round(w.n), kept: w.kept, al: w.first - Y18 > 4 * YR, pl: w.pl, what: nameIn(w.l, end) }));
+    ws.slice(0, 2).forEach((w) => lines.push({ k: 'work', n: Math.round(w.n), nt: Math.round(w.nt || 0), kept: w.kept, al: w.first - Y18 > 4 * YR, pl: w.pl, what: nameIn(w.l, end) }));
     // Coffee at the counter: the usuals at the diner or cafe, two cups a visit, and the coffee crowd's weekday mornings.
     // Cups are counted by place (the coffee crowd at the place it meets), never from before that place opened, and the
     // place with the most gets the line.

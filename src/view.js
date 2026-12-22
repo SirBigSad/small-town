@@ -157,7 +157,7 @@
     peace: (e, F) => F.p(e.w[0]) + ' and ' + F.p(e.w[1]) + ' made peace.',
     favor: (e, F, T) => F.p(e.w[0]) + ' did ' + F.p(e.w[1]) + ' a good turn' + atPub(e, T) + '.',
     help: (e, F) => F.p(e.w[0]) + ({ ill: ' sat with ' + F.p(e.w[1]) + ' through a bad week', grief: ' brought supper to ' + F.p(e.w[1]) + ' all week', broke: ' quietly covered a bill for ' + F.p(e.w[1]), snow: ' dug ' + F.p(e.w[1]) + ' out after the storm', heat: ' looked in on ' + F.p(e.w[1]) + ' every day of the heat wave', house: ' came over and fixed up the house for ' + F.p(e.w[1]) }[e.x.k] || ' helped ' + F.p(e.w[1])) + '.',
-    hired: (e, F, T) => F.p(e.w[0]) + (e.x.back ? ' was hired back as ' : ' was hired as ') + e.x.role + ' at ' + pn(e, T) + (e.x.mo >= 4 ? ' after ' + e.x.mo + ' months out of work' : '') + '.',
+    hired: (e, F, T) => (e.x.mv ? F.p(e.w[0]) + ' went on ' + (e.x.sh === 2 ? 'nights' : 'second shift') + ' at ' + pn(e, T) + '.' : F.p(e.w[0]) + (e.x.back ? ' was hired back as ' : ' was hired as ') + e.x.role + ' at ' + pn(e, T) + (e.x.sh ? (e.x.sh === 2 ? ', on nights' : ', on second shift') : '') + (e.x.mo >= 4 ? ' after ' + e.x.mo + ' months out of work' : '') + '.'),
     commute: (e, F) => F.p(e.w[0]) + ' took a job at ' + e.x.what + ' in ' + e.x.town + (e.x.mo >= 4 ? ' after ' + e.x.mo + ' months out of work' : '') + '.',
     laidoff: (e, F, T) => (e.x.k === 'commute' ? F.p(e.w[0]) + ' lost the job at ' + e.x.what + ' in ' + e.x.town + '.' : e.x.k === 'closed' ? F.p(e.w[0]) + ' lost ' + his(P(e.w[0])) + ' job when ' + pn(e, T) + ' closed.' : F.p(e.w[0]) + ' was laid off from ' + pn(e, T) + (e.x.yrs >= 2 ? ' after ' + e.x.yrs + ' years' : '') + '.'),
     layoffs: (e, F) => 'The mill laid off ' + e.x.n + ' workers.',
@@ -295,7 +295,8 @@
     const T = ST.T, a = ageAt(p);
     if (p.d) return 'Died ' + ST.year(p.d) + ' at ' + ST.age(p);
     if (p.aw) return p.jail ? 'In the county jail' : ({ college: 'Away at college', enlisted: 'In the service' }[p.awWhy] || 'Moved away in ' + ST.year(p.aw));
-    if (p.job) return p.job.role === 'owner' ? 'Owns ' + ST.plName(T.L[p.job.pl]) : p.job.role.replace(/^./, (c) => c.toUpperCase()) + ' at ' + ST.plName(T.L[p.job.pl]);
+    // A later shift at the mill (S4-B, R6): "Line worker at Ashby Mill, nights".
+    if (p.job) return p.job.role === 'owner' ? 'Owns ' + ST.plName(T.L[p.job.pl]) : p.job.role.replace(/^./, (c) => c.toUpperCase()) + ' at ' + ST.plName(T.L[p.job.pl]) + (p.job.sh && T.L[p.job.pl].k === 'mill' ? (p.job.sh === 2 ? ', nights' : ', second shift') : '');
     if (p.st === 'commute') return 'Works at ' + p.com.what + ' in ' + p.com.town;
     if (p.st === 'student') return a < 11 ? 'Grade school' : a < 14 ? 'Middle school' : 'High school';
     if (p.st === 'child') return 'At home';

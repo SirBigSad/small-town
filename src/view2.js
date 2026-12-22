@@ -285,6 +285,18 @@
     plowedlast: (e, F) => e.x.st + ' was plowed last again, not till ' + ST.clock(e.x.hr) + '. ' + F.p(e.w[0]) + ' has had enough.'
   });
   Object.assign(CAT, { snowday: 'weather', icestorm: 'weather', outage: 'weather', heatwave: 'weather', shelter: 'town', heater: 'family', pothole: 'town', axle: 'money', plowedlast: 'town' });
+  // Stage S4-B (R6, R7, D2): shifts at the mill, gas and the carpool, who is up at three in the morning.
+  const SHW = (sh) => (sh === 2 ? 'nights' : 'second shift');
+  Object.assign(TXT, {
+    shifts: (e, F) => F.p(e.w[0]) + ' and ' + F.p(e.w[1]) + ' haven’t eaten supper together in a year. ' + ST.pro(P(e.w[0]), 'He') + '’s on ' + SHW(e.x && e.x.sh) + '.',
+    backtodays: (e, F) => F.p(e.w[0]) + ' is back on days.',
+    gasprices: (e) => 'Gas is up again: ' + ST.cash(e.x.n, e.d, true) + ' a gallon.',
+    carpool: (e, F) => F.p(e.w[0]) + ' and ' + F.p(e.w[1]) + ' started driving to ' + e.x.town + ' together.',
+    quitcommute: (e, F) => F.p(e.w[0]) + ' quit the job in ' + e.x.town + ': the gas was eating the paycheck.',
+    drovealone: (e, F) => F.p(e.w[0]) + ' drives to work alone now. The seat where ' + F.p(e.w[1]) + ' sat is still pushed back.',
+    spotted: (e, F) => { const w = { shift: ' was coming off the night shift', baby: ' was up with the baby', grief: ' couldn’t sleep again', strain: ' was up with a lot on ' + ST.pro(P(e.w[0]), 'his') + ' mind', worry: ' was up worrying', bar: ' was walking home from the bar', police: ' was out on the night patrol', calving: ' was out in the barn with a calving cow' }[e.x && e.x.why] || ' was up late'; return F.p(e.w[0]) + w + ' and saw the flames' + (e.x && e.x.ln ? ' at ' + e.x.ln : e.w.length > 1 ? ' at the ' + ST.lnAt(P(e.w[1]), e.i) + ' place' : '') + '. The trucks got there in time to save half of it.'; }
+  });
+  Object.assign(CAT, { shifts: 'love', backtodays: 'work', gasprices: 'money', carpool: 'work', quitcommute: 'work', drovealone: 'loss', spotted: 'town' });
   Object.assign(CAT, { vfdretire: 'town', torch: 'town', pancake: 'town', rivalopen: 'work', pricewar: 'money', warover: 'work', farmback: 'work', farmsold: 'money', titlerun: 'school', gteam: 'school', ggame: 'school', gseason: 'school', gtitle: 'school' });
   Object.assign(CAT, { shortweeks: 'work', fullweeks: 'work', millrumor: 'gossip', millfight: 'town', millnotice: 'work', millreprieve: 'work', leanyear: 'money', shoplocal: 'town', shophit: 'work', petition: 'town', staked: 'town', newhouse: 'town', tight: 'money', secondjob: 'money', bill: 'money' });
 
@@ -347,7 +359,9 @@
     // The stoplight and the corner belong only to wrecks at Main and Church; one anywhere else is told by its own spot (I3).
     if (e.k === 'crash' && ST.spot(e.x && e.x.at)[1] !== 'main') { const at = ST.spotName(e.x.at); sets[0] = CRASHAWAY[0].map((x) => x.replace('{s}', at)); sets[1] = CRASHAWAY[1].map((x) => x.replace('{s}', at)); }
     const raw = n < sets.length ? sets[n] : [0, 1, 2].map((i) => sets[(n + i) % sets.length][i]);
-    const set = raw.map((x) => x.replace(/\{w\}/g, w).replace(/^./, (c) => c.toUpperCase()));
+    // "Second shift says..." only where the mill has really run a second shift (S4-B, I29); else the night watchman tells it.
+    const ml = T.L[T.millId], two = ml && ml.biz && ml.biz.sh2;
+    const set = raw.map((x) => x.replace(/\{w\}/g, w).replace(/^Second shift says/, two ? 'Second shift says' : 'The night watchman says').replace(/^./, (c) => c.toUpperCase()));
     return n >= 2 ? set.map((x) => 'The one in ’' + String(ST.year(e.d)).slice(2) + ': ' + x.charAt(0).toLowerCase() + x.slice(1)) : set;
   };
   ST.loreLine = (l) => { const set = loreSet(l); return set ? set[Math.min(2, l.lv - 1)] : ''; };
@@ -380,6 +394,9 @@
     if (inlaw(a, b)) add(B + ' married ' + A + '’s ' + (P(a.kids.find((k) => P(k).sp === b.id)).sex === 'm' ? 'son' : 'daughter') + '.' + (ST.aff(a, b) < -12 ? ' ' + A + ' has never warmed to ' + him(b) + '.' : ''));
     else if (inlaw(b, a)) add(B + ' is ' + A + '’s ' + (b.sex === 'm' ? 'father' : 'mother') + '-in-law.');
     if (a.g && b.g) a.g.forEach((gi) => { if (b.g.indexOf(gi) >= 0 && T.G[gi] && !T.G[gi].gone) add('Both are in ' + D.GROUPS[T.G[gi].k].n + '.'); });
+    // Shifts that keep a couple apart, and the ride to work (S4-B, R6, R7).
+    if (a.sp === b.id && !a.d && !b.d && ST.shiftGap && ST.shiftGap(a, b)) { const w = ST.shiftOf(a) > ST.shiftOf(b) ? a : b, o = w === a ? b : a; add(w.fn + ' works ' + ST.SHIFTWORD[ST.shiftOf(w)] + ' at the mill. ' + (ST.shiftOf(w) === 2 ? 'They pass each other in the doorway, one going to bed as the other gets up.' : o.fn + ' eats supper alone most nights.')); }
+    if (a.cp === b.id && !a.d && !b.d) add(A + ' and ' + B + ' drive to ' + (a.com ? a.com.town : 'work') + ' together every weekday.');
     // Bad blood with no single event behind it: everyday friction did it. Say where it comes from, as the town works it out:
     // two people short on kindness, very different temperaments, or a tense house they share.
     const r = a.r[b.id];
@@ -517,7 +534,13 @@
     stayed: () => 'We talked until the sun came up. We’re staying together.',
     fair: (e, p) => (mine(e, p) ? (e.x.n > 1 ? 'Won the pie contest again. That makes ' + e.x.n + '. I don’t mean to gloat. I do a little.' : 'Won the pie contest! The ribbon is on the refrigerator.') : 'Second at the fair, behind ' + nm1(e.w[0]) + '. Again.'),
     graduated: () => 'Graduated. Everybody keeps asking what’s next.',
-    hired: (e) => (e.x.back ? 'The mill called me back. ' : '') + 'I start as ' + e.x.role + ' on Monday.' + (e.x.mo >= 4 ? ' ' + e.x.mo + ' months out of work. It’s over.' : '')
+    hired: (e) => (e.x.mv ? (e.x.sh === 2 ? 'They put me on nights. ' : 'They put me on second shift. ') + 'More money, they say. Less sleep, I say.' : (e.x.back ? 'The mill called me back. ' : '') + 'I start as ' + e.x.role + ' on Monday.' + (e.x.sh === 2 ? ' Nights, to start.' : '') + (e.x.mo >= 4 ? ' ' + e.x.mo + ' months out of work. It’s over.' : '')),
+    shifts: (e, p) => (mine(e, p) ? 'Came home at seven, and ' + nm1(e.w[1]) + ' was already gone. A note on the table again.' : nm1(e.w[0]) + '’s plate is in the oven again. I ate at the counter.'),
+    backtodays: (e, p) => (mine(e, p) ? 'Back on days. I saw the sun come up from the right side for once.' : ''),
+    quitcommute: (e, p) => (mine(e, p) ? 'Did the math at the kitchen table. The drive cost more than the job paid. So that’s that.' : ''),
+    carpool: (e, p) => (mine(e, p) ? 'Rode in with ' + nm1(e.w[1]) + ' today. ' + ST.pro(P(e.w[1]), 'He') + ' talks the whole way, but it halves the gas.' : 'Rode in with ' + nm1(e.w[0]) + ' today. Cheaper, and the drive goes quicker with company.'),
+    drovealone: (e, p) => (mine(e, p) ? 'Drove in by myself. Didn’t turn the radio on.' : ''),
+    spotted: (e, p) => (mine(e, p) ? 'Saw a glow out the window at three in the morning. Called it in and ran over with a hose.' : 'They say ' + nm1(e.w[0]) + ' saw the fire first. We owe ' + (P(e.w[0]) ? ST.pro(P(e.w[0]), 'him') : 'them') + ' everything.')
   });
   // A small moment told by someone in it: "{0} brought {1} a pie" becomes "Shelby brought me a pie" in the diary of {1}.
   const VERB1 = { is: 'am', has: 'have', was: 'was', seems: 'seem', does: 'do', 'doesn’t': 'don’t', 'isn’t': 'am not', 'hasn’t': 'haven’t' };

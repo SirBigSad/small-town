@@ -161,7 +161,10 @@
   function schedule(p, now) {
     const T = ST.T, seg = [];
     for (let h = 5; h < 24; h++) { const w = ST.whereIs(p, now.day, h), key = w.act + '|' + w.pl, last = seg[seg.length - 1]; if (last && last.key === key) last.to = h + 1; else seg.push({ key: key, from: h, to: h + 1, w: w }); }
-    return '<div class="sched">' + seg.filter((s) => s.w.act !== 'asleep' || s.from >= 20).map((s) => { const cur = now.hour >= s.from && now.hour < s.to; return '<div' + (cur ? ' class="cur"' : '') + '><span>' + ST.clock(s.from) + '</span>' + esc(s.w.act.replace(/^./, (c) => c.toUpperCase())) + (s.w.pl >= 0 && s.w.act !== 'at home' && s.w.act !== 'asleep' ? ', ' + esc(ST.plName(T.L[s.w.pl])) : '') + '</div>'; }).join('') + '</div>';
+    // The shift at the mill (S4-B, R6): "On nights at the mill, 10 at night to 6 in the morning."
+    const sh = p.job && p.job.sh && T.L[p.job.pl].k === 'mill' && ST.MILLSH ? ST.MILLSH[p.job.sh] : null;
+    const shl = sh ? '<p class="hint" style="padding:0 0 6px">On ' + (p.job.sh === 2 ? 'nights' : 'second shift') + ' at the mill, ' + ST.clock(sh[0] % 24) + ' to ' + ST.clock(sh[1] % 24) + '.</p>' : '';
+    return shl + '<div class="sched">' + seg.filter((s) => s.w.act !== 'asleep' || s.from >= 20).map((s) => { const cur = now.hour >= s.from && now.hour < s.to; return '<div' + (cur ? ' class="cur"' : '') + '><span>' + ST.clock(s.from) + '</span>' + esc(s.w.act.replace(/^./, (c) => c.toUpperCase())) + (s.w.pl >= 0 && s.w.act !== 'at home' && s.w.act !== 'asleep' ? ', ' + esc(ST.plName(T.L[s.w.pl])) : '') + '</div>'; }).join('') + '</div>';
   }
   function ties(p) {
     const out = [], seen = {};
@@ -302,6 +305,9 @@
       }
       g += '</g>';
     });
+    // In the small hours a lit window on a house where someone is up (S4-B, D2: a baby, grief, a lot on their mind).
+    const lit = UI.litHomes(now);
+    Object.keys(lit).forEach((k) => { const l = T.L[+k]; if (l) g += '<rect class="lit" x="' + (l.x + l.w - 14) + '" y="' + (l.y + 6) + '" width="8" height="8" rx="1.5"/>'; });
     // "Show on the map" and a tap on the whole-town map ring the place, with the person's name over it.
     // A person is followed as they move about; once they can't be seen on the map, only the place they were is ringed.
     const mw = V.mhi && V.mhi.id != null ? snap.where[V.mhi.id] : null, mon = mw && mw.pl >= 0 && T.L[mw.pl];
@@ -313,7 +319,7 @@
     const away = Object.keys(snap.where).filter((id) => snap.where[id].pl === -2).length, c = ST.ymd(now.day);
     let h = '<div class="mapwrap" id="mapwrap" data-drag><svg' + (z < 1 ? ' class="zoomed"' : '') + ' width="' + Math.round(MW * z) + '" height="' + Math.round(1080 * z) + '" viewBox="0 -150 ' + MW + ' 1080" role="img" aria-label="Map of ' + esc(T.name) + '">' + g + '</svg></div>';
     h += '<div class="maptop">' + head('<span id="clock">' + A.mapLine(now) + '</span>', 'Where everyone is', btn('mz', null, 'rb' + (z < 1 ? ' on' : ''), svg('zoom', 20), 'Whole town')) + '<div class="fchips scrollx">' + [['all', 'Everyone'], ['follow', 'Your people'], ['trouble', 'Having a hard time']].map((x) => btn('mf', x[0], 'fchip' + (f === x[0] ? ' on' : ''), x[1])).join('') + '</div></div>';
-    h += '<div class="maplegend"><span><i style="background:var(--soft)"></i>Going about their day</span><span><i style="background:var(--work)"></i>Having a hard time</span>' + (away ? '<span>' + (away === 1 ? 'One person is' : away + ' people are') + ' at work out of town</span>' : '') + (z < 1 ? '<span>Tap a block to zoom in there.</span>' : '') + '</div>';
+    h += '<div class="maplegend">' + (Object.keys(lit).length ? '<span><i style="background:var(--gold)"></i>A light on: someone is up</span>' : '') + '<span><i style="background:var(--soft)"></i>Going about their day</span><span><i style="background:var(--work)"></i>Having a hard time</span>' + (away ? '<span>' + (away === 1 ? 'One person is' : away + ' people are') + ' at work out of town</span>' : '') + (z < 1 ? '<span>Tap a block to zoom in there.</span>' : '') + '</div>';
     return h;
   };
 
@@ -494,6 +500,13 @@
     return h + btn('person', b.id, 'wide solid', 'Open ' + esc(ST.full(b)));
   };
   // ---------- a building, at a glance (a sheet on the map) ----------
+  // Who is up at this hour in each house (S4-B, D2): { lot: [[person, why]] }, from 11 at night to 5 in the morning.
+  const ATHOMEW = { baby: 1, grief: 1, strain: 1, worry: 1 };
+  UI.litHomes = (now) => {
+    const T = ST.T, out = {}; if (!ST.awake || !(now.hour >= 23 || now.hour < 6)) return out;
+    ST.awake(T, now.day, now.hour).forEach((x) => { const p = P(x[0]), h = p && ST.HH(p); if (!h || h.pl < 0 || !ATHOMEW[x[1]]) return; (out[h.pl] = out[h.pl] || []).push(x); });
+    return out;
+  };
   UI.placeSheet = (A, l) => {
     const T = ST.T, now = A.now(), snap = ST.snapshot(now), ids = (snap.at[l.i] || []).map(P), b = l.biz, nm = ST.plName(l).replace(/^./, (c) => c.toUpperCase());
     let line = '';
@@ -508,6 +521,9 @@
     if (ST.W && (l.k === 'home' || l.k === 'apts' || l.k === 'trailer' || l.k === 'farm')) { const nd = ST.W.nextDoorLine(l); if (nd) line = (line ? line + ' ' : '') + nd; }
     const awake = ids.filter((p) => ST.age(p, now.day) >= 5 && snap.where[p.id].act !== 'asleep');
     let h = '<div class="eye">' + ST.plKind(l) + ' · ' + esc(l.st) + '</div><h2>' + esc(nm) + '</h2>' + (line ? '<p class="ctext">' + esc(line) + '</p>' : '');
+    // A light on in the small hours (S4-B, D2): who is up, and why.
+    const up = (UI.litHomes(A.scrub ? { day: A.scrub.day, hour: A.scrub.hour } : now)[l.i] || []).filter((x) => ST.W && ST.W.awakeLine);
+    if (up.length) h += '<p class="ctext">' + up.map((x) => esc(ST.W.awakeLine(P(x[0]), x[1], now.hour))).join(' ') + '</p>';
     h += '<div class="lbl" style="padding-top:4px">' + (A.scrub ? 'Here at ' + ST.clock(A.scrub.hour, 0) : 'Here now') + ' · ' + ids.length + '</div>' + (ids.length ? '<div class="chips">' + ids.slice(0, 6).map((p) => pchip(p, ST.nowLine(p, snap.where[p.id]))).join('') + (ids.length > 6 ? btn('place2', l.i, 'chip', 'and ' + (ids.length - 6) + ' more') : '') + '</div>' : '<p class="hint" style="padding:0">Nobody.</p>');
     return h + '<div class="two">' + btn('place2', l.i, 'wide solid', 'Open') + (awake.length >= 2 && !A.scrub ? btn('listenpl', l.i, 'wide', svg('ear', 20) + 'Listen in') : '<span></span>') + '</div>';
   };

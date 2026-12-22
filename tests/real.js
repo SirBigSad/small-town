@@ -358,6 +358,25 @@ EXPECT.push(
   ['S4', (T, w) => { const r = T.E.filter((e) => e.k === 'repaved' && e.x && e.x.pa); S4REP.n += r.length; S4REP.ph += r.filter((e) => e.x.ph > 0).length; if (w !== 'play') return null; const n = S4REP.n, ph = S4REP.ph; S4REP.n = S4REP.ph = 0; if (n < 3) return null; return ph >= n * 0.6 ? null : 'only ' + ph + ' of ' + n + ' repavings with potholes open somewhere went to a street with potholes (60%)'; }, 'repaving goes to the pothole streets'],
   ['S4', (T) => (T.wxl && T.wxl.length > 300 && /^[0rtsShic]+$/.test(T.wxl) ? null : 'the weather log reads ' + JSON.stringify((T.wxl || '').slice(-20))), 'the weather log is a letter a day']
 );
+// S4-B (R6, R7, D2): shifts at the mill, gas and the carpool, who is up at three in the morning.
+EXPECT.push(
+  ['S4', 'gasprices', 3, 0, 'gas prices jump in 1974, 1979, 2008 and the like'],
+  ['S4', 'carpool', 5, 1, 'commuters to the same town who live near each other drive together'],
+  ['S4', 'shifts', 3, 1, 'a couple kept apart by the shifts'],
+  ['S4', 'quitcommute', 1, 0, 'a commuter gives up a job when gas eats the pay'],
+  ['S4', (T) => { const e = T.E.find((x) => x.k === 'quitcommute' && !(x.c || []).some((c) => T.ei[c] && T.ei[c].k === 'gasprices')); return e ? 'quitting a commute cites no gas prices: ' + ST.text(e) : null; }, 'quitcommute cites gasprices'],
+  ['S4', (T) => { const e = T.E.find((x) => x.k === 'spotted' && !(x.c || []).some((c) => T.ei[c] && T.ei[c].k === 'fire')); return e ? 'a fire spotted cites no fire: ' + ST.text(e) : null; }, 'spotted cites the fire'],
+  ['S4', (T) => { const e = T.E.find((x) => x.k === 'shifts' && !(x.c || []).some((c) => T.ei[c] && T.ei[c].k === 'hired' && T.ei[c].x && T.ei[c].x.sh)); return e ? 'a couple’s shifts cite no move or hire to a later shift: ' + ST.text(e) : null; }, 'shifts cites the night-shift hire'],
+  ['S4', (T) => { const ml = T.L[T.millId]; if (!ml || !ml.biz || ml.biz.closed) return null; const b = ml.biz.staff.map((id) => T.P[id]).find((q) => [0, 1, 2].indexOf(q.job.sh || 0) < 0 || (q.job.sh || 0) >= (ml.biz.shifts || 1)); return b ? ST.full(b) + ' works shift ' + b.job.sh + ' at a mill running ' + (ml.biz.shifts || 1) : null; }, 'every mill hand works a shift the mill runs'],
+  ['S4', (T, w) => { const c = w === 'play' ? CREATED.play : CREATED[T.seed]; const b = c && c.nightbad; return b && b.length ? 'a wreck in the small hours with nobody up to drive it: ' + b.slice(0, 3).join('; ') : null; }, 'night crashes have a driver who was up'],
+  ['S4', (T) => { const p = T.live.map((id) => T.P[id]).find((q) => q.cp >= 0 && (!T.P[q.cp] || T.P[q.cp].cp !== q.id || q.st !== 'commute')); return p ? ST.full(p) + ' rides with someone who does not ride with them' : null; }, 'carpools pair two commuters both ways']
+);
+FORCE.push(['S4', 'spotted', (C) => {
+  // A night fire on a house next door to a household with a baby: someone is up with it and sees the flames.
+  const par = C.live.map((id) => C.P[id]).find((q) => q.kids.length && ST.HH(q) && ST.HH(q).pl >= 0 && C.P[q.kids[q.kids.length - 1]].hh === q.hh && (C.day - C.P[q.kids[q.kids.length - 1]].b) / 365.25 < 6 && ST.nbLots(ST.HH(q).pl).some((i) => C.L[i].k === 'home' && C.L[i].hh.length));
+  if (!par) return; const kid = C.P[par.kids[par.kids.length - 1]], h = ST.HH(par), nb = ST.nbLots(h.pl).map((i) => C.L[i]).find((l) => l.k === 'home' && l.hh.length && l.i !== h.pl);
+  if (!nb) return; kid.b = C.day - 60; ST.K(C).day = {}; ST.TEST.fireHr = 3; ST.fireAt(nb);
+}, 0.02, 'spotted']);
 // Kinds too rare for 3 towns that must happen at least once in tests/many.js's 40 towns (its --kinds count).
 const MANYKINDS = ['displaced', 'rebuilt', 'spared', 'livedown', 'brokeagain', 'askedmoney'];
 
@@ -392,11 +411,16 @@ const watch = (e) => {
   }
   if (w0) watchMs += cpu() - w0;
   if (e.k === 'dating' && a && b && ((e.d - a.b) / 365.25 >= 18) !== ((e.d - b.b) / 365.25 >= 18)) (c.datebad = c.datebad || []).push(nm(a) + ' and ' + nm(b) + ' in ' + ST.year(e.d));
+  // S4-B (D2): a wreck in the small hours, not a drunk one, has a driver who was up for a reason (x.aw); a divorce that
+  // names the shifts (R6).
+  if (e.k === 'crash' && e.h < 5 && !(e.x && (e.x.drunk || e.x.aw))) (c.nightbad = c.nightbad || []).push(nm(a) + ' at ' + e.h + ' in ' + ST.year(e.d));
+  if (e.k === 'crash' && e.h < 5) c.night = (c.night || 0) + 1;
+  if (e.k === 'divorce' && (e.c || []).some((x) => T.ei[x] && T.ei[x].k === 'shifts')) c.divshift = (c.divshift || 0) + 1;
 };
 if (ST.HK) ST.HK.ev.push(watch); // (older code under --speed has no hook lists)
 // S3-A: a grown child's start next to the parents' savings, and hires by the family name (only looking).
 if (ST.headStart) { const h0 = ST.headStart; ST.headStart = (p, h, nh) => { const s = h.sav, r = h0(p, h, nh); if (phase && phase !== CREATED.play) S3REC.hs.push([s, nh.sav]); return r; }; }
-if (ST.famS) { const h0 = ST.hire; ST.hire = (p, pl, role) => { if (phase && phase !== CREATED.play) { const s = ST.famS(p); if (s >= 8) S3REC.hire.g++; else if (s <= -8) S3REC.hire.b++; } return h0(p, pl, role); }; ST.hook('year', () => { if (!phase || phase === CREATED.play) return; const T = ST.T; for (const id of T.live) { const p = T.P[id]; if ((T.day - p.b) / 365.25 < 18 || (T.day - p.b) / 365.25 >= 64) continue; const s = ST.famS(p); if (s >= 8) S3REC.hire.ga++; else if (s <= -8) S3REC.hire.ba++; } }); }
+if (ST.famS) { const h0 = ST.hire; ST.hire = (p, pl, role, cause) => { if (phase && phase !== CREATED.play) { const s = ST.famS(p); if (s >= 8) S3REC.hire.g++; else if (s <= -8) S3REC.hire.b++; } return h0(p, pl, role, cause); }; ST.hook('year', () => { if (!phase || phase === CREATED.play) return; const T = ST.T; for (const id of T.live) { const p = T.P[id]; if ((T.day - p.b) / 365.25 < 18 || (T.day - p.b) / 365.25 >= 64) continue; const s = ST.famS(p); if (s >= 8) S3REC.hire.ga++; else if (s <= -8) S3REC.hire.ba++; } }); }
 // New friendships in play (S1-B): affection crossing 40 between two people not kin and not of one household, and how
 // many of them share a usual or a circle. Wraps ST.bump only to look; the town is unchanged.
 {
@@ -466,6 +490,8 @@ let playT = null;
   // S4-A (R5, I23, D97): tomorrow as printed against the day as it came; on snow days no child in class and nobody on a
   // street the plow has not reached out at work; the seriously ill never at work.
   const S4P = { tm: 0, tmBad: [], sd: 0, sdBad: [], pl: 0, plBad: [], ill: 0, illBad: [] };
+  // S4-B (D2, R6): who is up at three on sampled nights; the strip's job hours of mill hands equal their shift's.
+  const S4B = { nights: 0, up: 0, z: 0, zBad: [] };
   for (let i = 0; i < days; i++) {
     const tmw = ST.wxChar && ST.T.wxn && ST.T.wxn.d === ST.T.day + 1 ? ST.wxChar(ST.T.wxn) : null;
     // A year at a time between two calibrations (the calibration's own time is not play).
@@ -477,6 +503,17 @@ let playT = null;
       T.live.forEach((id) => { const p = T.P[id], a = (T.day - p.b) / 365.25;
         if (a >= 6 && a < 18) { const w = ST.whereIs(p, T.day, 10); if (/in class|at school/.test(w.act) && S4P.sdBad.length < 5) S4P.sdBad.push(ST.full(p) + ' is ' + w.act + ' on the snow day ' + ST.dateStr(T.day)); }
         if (p.job && a >= 18 && p.job.role !== 'road crew') { const h = ST.HH(p), st = h && h.pl >= 0 ? T.L[h.pl].st : null, at = ST.plowAt(st, T.day); if (at > 8) { S4P.pl++; const w = ST.whereIs(p, T.day, 8); if (w.pl !== h.pl && S4P.plBad.length < 5) S4P.plBad.push(ST.full(p) + ' on ' + st + ' (plowed at ' + at + ') is ' + w.act + ' at 8'); } } });
+      watchMs += cpu() - w0;
+    }
+    if (ST.awake && i % 61 === 7) {
+      const w0 = cpu(), T = ST.T; S4B.nights++; if (ST.awake(T, T.day, 3).length) S4B.up++;
+      // The strip (close.js) of every mill hand on a plain weekday: at the mill exactly in the shift's hours from 4 to 11 pm.
+      const c = ST.ymd(T.day), wx = ST.wxOn(T.day, T);
+      if (ST.Z && c.dow >= 1 && c.dow <= 4 && !ST.WXSNOW[wx] && !ST.shutOn(T.day, T) && T.L[T.millId].biz && !T.L[T.millId].biz.closed) T.L[T.millId].biz.staff.forEach((id) => {
+        const p = T.P[id]; if (!ST.SHIFTROLE[p.job.role] || p.ill || p.out || (ST.homeBound && ST.homeBound(p, T.day, T)) || p.job.since >= T.day) return;
+        const d = ST.Z.day(T, p, T.day), o = ST.MILLSH[p.job.sh || 0]; S4B.z++;
+        for (let h = 4; h < 24; h++) { if (d.src[h] === 'ev' || d.src[h] === 'ev2') continue; const inS = (h >= o[0] && h < o[1]) || (o[1] > 24 && h < o[1] - 24); if ((d.hours[h] === T.millId) !== inS && !(h === 12 && /lunch/.test(d.acts[h])) && S4B.zBad.length < 5) { S4B.zBad.push(ST.full(p) + ' (shift ' + (p.job.sh || 0) + ') at ' + h + ': ' + d.acts[h]); break; } }
+      });
       watchMs += cpu() - w0;
     }
     if (i % 7 === 3) { const w0 = cpu(), T = ST.T; T.live.forEach((id) => { const p = T.P[id]; if (!p.ill || !p.job) return; S4P.ill++; const w = ST.whereIs(p, T.day, 10); if (w.pl === p.job.pl && w.pl !== (ST.HH(p) ? ST.HH(p).pl : -1) && S4P.illBad.length < 5) S4P.illBad.push(ST.full(p) + ', ' + p.ill + ', is ' + w.act + ' at 10'); }); watchMs += cpu() - w0; }
@@ -508,6 +545,11 @@ let playT = null;
     S4P.plBad.forEach((m) => fail('S4-A (D97): ' + m)); S4P.illBad.forEach((m) => fail('S4-A (I23): ' + m));
     if (S4P.ill < 5) fail('S4-A (I23): only ' + S4P.ill + ' seriously ill workers looked at, a week apart (5)');
     console.log('S4-A: tomorrow right on ' + S4P.tm + ' played days; ' + S4P.sd + ' snow days, no child in class, ' + S4P.pl + ' workers on streets not yet plowed kept home; ' + S4P.ill + ' seriously ill workers home.');
+  }
+  if (ST.awake) {
+    if (S4B.up < Math.min(30, S4B.nights)) fail('S4-B (D2): somebody was up at three on only ' + S4B.up + ' of ' + S4B.nights + ' sampled nights');
+    S4B.zBad.forEach((m) => fail('S4-B (R6, D1): the strip is not the shift: ' + m)); if (S4B.z < 50) fail('S4-B: only ' + S4B.z + ' mill hands’ days looked at (50)');
+    const pc = CREATED.play || {}; console.log('S4-B: somebody up at three on ' + S4B.up + ' of ' + S4B.nights + ' nights; ' + S4B.z + ' mill hands’ strips on their shift; ' + (pc.night || 0) + ' wrecks in the small hours in play; divorces naming the shifts: ' + [3, 7, 11].reduce((n, k) => n + ((CREATED[k] || {}).divshift || 0), 0) + ' in the past, ' + (pc.divshift || 0) + ' in play.');
   }
   wfBad.forEach((m) => fail('S2-B (D14): afraid of the water and still at the park: ' + m));
   console.log('Fear of the water: ' + wfN + ' hours of people afraid of it looked at, ' + wfBad.length + ' at the park.');
@@ -571,7 +613,11 @@ if (base) {
   if (ST.SIM >= 9 && prev && (prev.when === 'SIM 9' || prev.when === 'SIM 10')) { warnLim('look-ahead (vs build 14, 1.4x)', out.peekR, base.peekR * 1.4); lim('look-ahead (vs build 14, 1.6x at most from S4)', out.peekR, base.peekR * 1.6); warnLim('save KB after founding (build 14 + 150)', out.kb, base.kb + 150); lim('save KB after founding (build 14 + 250 at most from S4)', out.kb, base.kb + 250); }
   else { lim('look-ahead (vs build 14, 1.4x at most)', out.peekR, base.peekR * 1.4); lim('save KB after founding (build 14 + 150)', out.kb, base.kb + 150); }
   lim('KB a year of play (build 14 + 40)', out.kbYr, base.kbYr + 40);
-  seeds.forEach((s) => lim('kept events, seed ' + s + ' (build 14 + 1,200)', out.events[s], base.events[s] + 1200));
+  // (S4-B: seed 3's past goes another way, 52 more births and the weddings and hires with them, 5,167 kept against 5,015
+  // with S4-A's code; seeds 7 and 11 read 4,789 and 4,947. The owner's "I'm not too worried about speed and size": from
+  // S4 the kept events may be build 14 + 1,400, warning past + 1,200.)
+  if (ST.SIM >= 9 && ST.MILLSH) seeds.forEach((s) => { warnLim('kept events, seed ' + s + ' (build 14 + 1,200)', out.events[s], base.events[s] + 1200); lim('kept events, seed ' + s + ' (build 14 + 1,400 at most from S4)', out.events[s], base.events[s] + 1400); });
+  else seeds.forEach((s) => lim('kept events, seed ' + s + ' (build 14 + 1,200)', out.events[s], base.events[s] + 1200));
   // From S3 as the savings below: the three seeds' mean within 5 points of build 14's, one seed within 7 (seed 11's
   // 136 homes read 0% with S3-A against 2.9% with S2 and 5.9% in build 14; over seeds 1-12, 1.2% against S2's 1.3%).
   if (ST.SIM < 8 || !ST.headStart) seeds.forEach((s) => { if (Math.abs(out.red[s] - base.red[s]) > 5) fail('households in the red, seed ' + s + ': ' + out.red[s] + '% against ' + base.red[s] + '%'); });

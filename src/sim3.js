@@ -104,8 +104,9 @@
       // rebuild in four to eight months. The rest find another place and the lot is sold.
       const back = [];
       (h1 ? [h1] : l.hh.slice().map((id) => T.H[id])).forEach((h) => {
-        ST.mv('h', h, 'out', null, h1 ? 3000 : 9000, 'disaster'); h.m.map(P).forEach((p) => ST.mem(p, e, -3));
-        if (deadly && ch(0.15)) { const v = P(pick(h.m)); ST.die(v, what === 'fire' ? 'the fire' : 'the tornado', [e]); if (!h.m.length) return; }
+        const sp = T.ei[e] && T.ei[e].x && T.ei[e].x.sp; // seen early (S4-B, D2): half the damage, and less danger
+        ST.mv('h', h, 'out', null, (h1 ? 3000 : 9000) * (sp ? 0.5 : 1), 'disaster'); h.m.map(P).forEach((p) => ST.mem(p, e, -3));
+        if (deadly && ch(sp ? 0.075 : 0.15)) { const v = P(pick(h.m)); ST.die(v, what === 'fire' ? 'the fire' : 'the tornado', [e]); if (!h.m.length) return; }
         if (h.gone) return;
         const head = ST.adults(h)[0] || P(h.m[0]), rebuild = !h1 && h.own && h.sav > -4000, fam = h.m.slice();
         const kin = adultsHere().filter((o) => o.hh !== h.i && HH(o) && HH(o).pl >= 0 && HH(o).pl !== l.i && ['parent', 'child', 'sibling'].indexOf(ST.kin(head, o)) >= 0).sort((a, b) => (ST.kin(head, a) === 'parent' ? 0 : 1) - (ST.kin(head, b) === 'parent' ? 0 : 1) || a.id - b.id)[0];
@@ -200,7 +201,9 @@
     // (S3-C, R50: old wiring or a space heater only in a house gone downhill; ST.fireCause, sim7.js.)
     const cause = insured || (foe && ch(0.35)) ? 'suspicious' : (ST.fireCause && ST.fireCause(l)) || pick(['old wiring', 'a kitchen fire', 'a lightning strike', 'a space heater', 'a chimney fire']);
     const fx = { cause: cause, name: l.n || '' }; if (l.k === 'home' && l.cd != null) fx.cd = Math.round(l.cd);
-    const e = ev('fire', who, { m: l.k === 'home' ? 3 : 4, p: l.i, x: fx, h: ri(24), f: -3 });
+    const e = ev('fire', who, { m: l.k === 'home' ? 3 : 4, p: l.i, x: fx, h: ST.TEST.fireHr != null ? ST.TEST.fireHr : ri(24), f: -3 }); // (ST.TEST.fireHr: tests/real.js's forced night fire)
+    // A fire in the small hours next to someone awake (S4-B, D2: the night shift, a baby, grief) is seen early: half the loss.
+    if (ST.spotFire) ST.spotFire(l, e);
     if (cause === 'suspicious' && foe && !insured) { const r = ST.rumor('arson', [foe.id], e, who, { unproven: 1 }); who.forEach((id) => { ST.bump1(P(id), foe, -30, -40); }); r.pub = 0; }
     if (cause === 'suspicious') ST.X.caseOpen('arson', e, insured ? owner.id : ch(0.5) ? foe.id : -1, insured ? -1 : owner ? owner.id : -1, l.i);
     if (ST.X.fireCall(l, e)) { T.ei[e].x.saved = 1; return; }
@@ -344,6 +347,7 @@
     // The mill's book (S1.5-B, D111): its hands' month of pay (a fifth less on short weeks, as at home) is what goes out;
     // what comes in is the orders, where orders at 100 just cover the pay. No dice.
     { let pay = 0; for (let i = 0; i < hands.length; i++) pay += ST.wage(hands[i]) * (b.sw ? 0.8 : 1); ST.X.dbAdd(pl, 's', hands.length, 'o', pay, 'i', pay * b.ord / 100); }
+    if (ST.millShifts) ST.millShifts(pl, b); // how many shifts the orders keep running, and who works which (S4-B, sim8.js)
     if (ST.millDirt) ST.millDirt(pl, b); // the creek below the mill (S3-C, R56)
     b.hist.push(Math.round(b.ord)); if (b.hist.length > 36) b.hist.shift();
   }
@@ -422,7 +426,8 @@
         const mo = best.st === 'jobless' && best.jl ? Math.round((C.day - best.jl) / 30) : 0, cause = why(best, 'jobless');
         ST.hire(best, pl, role);
         const told = mo >= 4 || ch(0.25), o = { m: mo >= 4 ? 2 : 1, p: pl.i, c: [cause], x: { role: role, mo: mo }, f: 2 };
-        if (told || (T.follow && T.follow.indexOf(best.id) >= 0)) ev('hired', [best.id], told ? o : ST.fo(o, best.id));
+        const he = told || (T.follow && T.follow.indexOf(best.id) >= 0) ? ev('hired', [best.id], told ? o : ST.fo(o, best.id)) : -1;
+        if (pl.k === 'mill' && ST.shiftHire) ST.shiftHire(best, he, cause); // a later shift at the mill (S4-B, sim8.js)
       });
     });
   }
@@ -441,7 +446,7 @@
       const rm = h.rem ? ST.remitDue(h) : 0; if (rm) mo.spend = Math.max(0, mo.spend - rm);
       // Rent to a landlord in town goes to their household; the bank's loans are paid (S3-B, sim7.js).
       const rent = mo.lord ? mo.rent : 0;
-      ST.mvSet('h', h, Math.round(h.sav + mo.inc - (mo.out - rent) - mo.spend - bill - mo.bank - mo.heat), 'round', mo.inc, 'income', -(mo.out - rent), 'costs', -mo.spend, 'spending', -bill, 'bill', -mo.bank, 'loanpay', -mo.heat, 'heat');
+      ST.mvSet('h', h, Math.round(h.sav + mo.inc - (mo.out - rent) - mo.spend - bill - mo.bank - mo.heat - mo.fuel), 'round', mo.inc, 'income', -(mo.out - rent), 'costs', -mo.spend, 'spending', -bill, 'bill', -mo.bank, 'loanpay', -mo.heat, 'heat', -mo.fuel, 'fuel');
       if (rent) ST.mv('h', h, 'h', mo.lord, rent, 'rent');
       ST.bankPaid(h, mo);
       // Savings past $60,000 (1990 dollars): half of what is over goes to the bank in Milford and to taxes (S1.2-C, a real flow).

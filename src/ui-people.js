@@ -150,7 +150,7 @@
     return '<div class="drow' + (cur ? ' cur' : '') + '"><span class="t">' + (full ? esc(W.daySpan(b)) : ST.clock(b.from)) + '</span><span class="w">' + words + ' <small class="faint dmood">· ' + esc(b.mood) + '</small>'
       + (!full && b.ev.length ? ' <small class="gold" aria-label="Something happened">•</small>' : '') + '</span>' + pin + '</div>' + (evs.length ? '<div class="list devs">' + evs.map((e) => UI.erow(e, now)).join('') + '</div>' : '');
   };
-  const bedRow = (d) => '<div class="drow"><span class="t">' + (d.bed >= 24 ? ST.clock(d.bed % 24) : ST.clock(d.bed)) + '</span><span class="w">' + (d.bed >= 24 ? 'Bed, after midnight' : 'Bed') + '</span></div>';
+  const bedRow = (d) => (d.night ? '<div class="drow"><span class="t">' + ST.clock(6) + '</span><span class="w">Home from the night shift in the morning</span></div>' : '<div class="drow"><span class="t">' + (d.bed >= 24 ? ST.clock(d.bed % 24) : ST.clock(d.bed)) + '</span><span class="w">' + (d.bed >= 24 ? 'Bed, after midnight' : 'Bed') + '</span></div>');
   UI.dayStrip = (A, p, now) => {
     const V = A.V, pick = W.dayPick(p, now.day); if (!pick.length || !ST.Z || !ST.Z.day) return '';
     const off = V.dday && V.dday[0] === p.id ? V.dday[1] : 0, sel = pick.find((x) => x[0] === off) || pick[0], d = ST.Z.day(ST.T, p, sel[2]);
@@ -331,6 +331,9 @@
     // Next door (S1-A): the grown-ups living on either side and across the block, above everyone else.
     const nbs = p.d || p.aw ? [] : ST.nbAdults(p).slice(0, 8);
     if (nbs.length) h += '<div class="gen"><span class="lbl">Next door</span><div class="chips">' + nbs.map((o) => chipP(o, 'Age ' + ST.ageW(o, ST.age(o, now.day), now.day))).join('') + '</div></div>';
+    // The carpool (S4-B, R7): who rides to work with them.
+    const cp = !p.d && !p.aw && p.cp >= 0 ? P(p.cp) : null;
+    if (cp && !cp.d && !cp.aw && cp.cp === p.id) h += '<div class="gen"><span class="lbl">Rides to work with</span><div class="chips">' + chipP(cp, p.com ? 'To ' + p.com.town : 'Carpool') + '</div></div>';
     if (ts.length) {
       h += '<div class="card">' + web(p, ts) + '<div class="chips">' + [['love', 'Love'], ['family', 'Family'], ['friend', 'Friends'], ['bad', 'Bad blood']].map((k) => '<span class="chip"><i class="dot" style="background:' + KCOL[k[0]] + '"></i>' + k[1] + '</span>').join('') + '</div></div>';
       h += '<p class="hint">Tap anyone to see how it got this way.</p><div class="list boxed">' + ts.slice(0, UI.lim(A, 40)).map((t) => btn('tie', p.id + ':' + t.o.id, 'row has-face', face(t.o, 40) + '<span class="body"><span class="name">' + esc(ST.full(t.o)) + '</span><span class="meta" style="color:' + KCOL[t.kind] + '">' + esc(t.label) + (t.o.d ? ' · died ' + ST.year(t.o.d) : t.o.aw ? ' · away' : '') + '</span></span><span class="end"><span class="meter"><i style="width:' + Math.max(6, Math.abs(t.v)) + '%;background:' + (t.v < 0 ? 'var(--trouble)' : KCOL[t.kind]) + '"></i></span></span>')).join('') + '</div>';

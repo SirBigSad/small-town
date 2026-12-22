@@ -458,7 +458,7 @@
   // that can only say "at least" is rounded down, so it stays true.
   const round2 = (n, down) => { if (n < 100) return n; const f = n < 1000 ? 10 : Math.pow(10, Math.floor(Math.log10(n)) - 1); return (down ? Math.floor(n / f) : Math.round(n / f)) * f; };
   const NUMSAY = {
-    work: (x, n) => n + ' hours at ' + x.what, coffee: (x, n) => n + ' cups of coffee at ' + x.what, church: (x, n) => n + ' Sundays in church',
+    work: (x, n) => n + ' hours at ' + x.what + (x.nt >= 100 ? ', ' + ST.num(round2(x.nt, false)) + ' of them on nights' : ''), coffee: (x, n) => n + ' cups of coffee at ' + x.what, church: (x, n) => n + ' Sundays in church',
     commute: (x, n) => n + ' miles driving to work in ' + x.what, bar: (x, n) => n + ' nights at ' + x.what, grave: (x, n) => n + ' Sunday visits to the cemetery',
     dog: (x, n) => n + ' evening walks with the dog', funerals: (x, n) => n + (x.n === 1 ? ' family funeral' : ' family funerals'), school: (x, n) => n + ' days at school',
     days: (x, n) => n + ' days in ' + x.what + (x.found ? ', since the first families came' : ''), diapers: (x, n) => n + ' diapers', birthdays: (x, n) => n + (x.n === 1 ? ' birthday' : ' birthdays') + ' in town', sleep: (x, n) => n + ' hours asleep'
@@ -1672,6 +1672,13 @@
     if (item.kind === 'one' && item.e.k === 'heater') return { text: v('heater', ['Now that’s a neighbor.', 'A warm house, thanks to next door.']), pose: 'cheer' };
     if (item.kind === 'one' && item.e.k === 'heatwave') return { text: v('heatwave', ['Too hot to hop.', 'Hot enough to fry an egg on Main St.', 'Somebody check on the old folks.']), pose: 'talk' };
     if (item.kind === 'one' && item.e.k === 'axle') return { text: v('axle', ['That pothole won.', 'Somebody should fix that street.']), pose: 'squint' };
+    // Shifts, gas and the small hours (S4-B, R6, R7, D2).
+    if (item.kind === 'one' && item.e.k === 'shifts') return { text: v('shifts', ['Ships passing in the night. Literally.', 'One coming in the door as the other goes out.']), pose: 'sad' };
+    if (item.kind === 'one' && item.e.k === 'gasprices') return { text: v('gasprices', ['Gas went up again. Ouch.', 'Glad I hop everywhere.', 'Fill-ups just got pricey.']), pose: 'squint' };
+    if (item.kind === 'one' && item.e.k === 'quitcommute') return { text: v('quitcommute', ['When the drive costs more than the job pays.', 'The gas won that one.']), pose: 'sad' };
+    if (item.kind === 'one' && item.e.k === 'carpool') return { text: v('carpool', ['Two in the truck, half the gas.', 'Somebody to talk to on the drive.']), pose: 'cheer' };
+    if (item.kind === 'one' && item.e.k === 'spotted') return { text: v('spotted', ['Good thing somebody was up.', 'Up at three, and in the right place.']), pose: 'talk' };
+    if (item.kind === 'one' && item.e.k === 'drovealone') return { text: v('drovealone', ['A long drive alone.', 'The truck’s quiet now.']), pose: 'sad' };
     if (item.kind === 'small') return { text: v('small', SMALLSAY), pose: 'talk' };
     return { text: v(CSAY[item.pose] ? item.pose : 'talk', CSAY[item.pose] || CSAY.talk), pose: item.pose };
   };
@@ -1702,6 +1709,20 @@
   W.houseFamilies = (l) => {
     const w = l.wy; if (!w || !w.length) return (l.was || []).filter((x, i, a) => a.indexOf(x) === i).map((n) => ({ ln: n, t: n }));
     return w.slice().reverse().map((x) => ({ ln: x[0], t: x[0] + (x[1] > 0 ? (x[2] === 0 ? ', since ' + ST.year(x[1]) : x[2] > 0 ? ', ' + (ST.year(x[1]) === ST.year(x[2]) ? ST.year(x[1]) : ST.year(x[1]) + ' to ' + ST.year(x[2])) : '') : x[2] === 0 ? ', living here now' : '') }));
+  };
+  // Up in the small hours (S4-B, D2): why a light is on. Never from a secret: grief, a baby, strain and worry are what a
+  // neighbour could see through the window, said plainly.
+  W.awakeLine = (p, why, hour) => {
+    const T = ST.T, fn = p.fn, at = hour === 23 ? 'this late' : 'at ' + (hour === 0 ? 'midnight' : ST.clock(hour).replace(' am', '') + ' in the morning');
+    if (why === 'baby') return fn + ' is up with the baby again.';
+    if (why === 'grief') { const g = ST.griefMax && p.gl ? p.gl.reduce((m, x) => (x[1] > m[1] ? x : m), p.gl[0]) : null, d = g ? T.P[g[0]] : null; return fn + ' is up again. ' + ST.pro(p, 'He') + ' has been up ' + at + ' most nights since ' + (d ? d.fn + '’s funeral' : 'the funeral') + '.'; }
+    if (why === 'strain') return fn + ' can’t sleep. Too much on ' + ST.pro(p, 'his') + ' mind.';
+    if (why === 'worry') return fn + ' is lying awake, turning something over.';
+    if (why === 'shift') return fn + ' is at the mill on nights.';
+    if (why === 'bar') return fn + ' is closing up the bar.';
+    if (why === 'police') return fn + ' is out on the night patrol.';
+    if (why === 'calving') return fn + ' is out in the barn with a cow calving.';
+    return fn + ' is up ' + at + '.';
   };
   // The streets (S3-C, R53): how one is, in a word, and the town's worst and best with when each was last repaved.
   W.streetWord = (cd) => (cd > 80 ? 'Smooth' : cd > 55 ? 'Fair' : cd >= 30 ? 'Patched' : 'Full of potholes');

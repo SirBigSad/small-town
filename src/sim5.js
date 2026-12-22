@@ -159,7 +159,21 @@
   // The simulation reads these from build 16 on. Any change here changes towns: raise ST.SIM.
   // (ST.whereIs, OPEN, ST.meetAt, ST.usualAt, ST.spotOf and the town's clock ST.atHour below.) Display-only wording for
   // "where" goes in ST.nowLine and the view code instead.
-  const OPEN = ST.OPEN = { bar: [15, 25], diner: [5, 15], grocery: [7, 20], cafe: [6, 15], alley: [16, 23], pizza: [11, 22], salon: [9, 17], school: [7, 16], mill: [6, 15], farm: [6, 18] };
+  const OPEN = ST.OPEN = { bar: [15, 25], diner: [5, 15], grocery: [7, 20], cafe: [6, 15], alley: [16, 23], pizza: [11, 22], salon: [9, 17], school: [7, 16], mill: [6, 14], farm: [6, 18] };
+  // The mill's shifts (S4-B, R6): days 6 to 2, second 2 to 10, nights 10 to 6 (Sunday night to Thursday night; a hand's
+  // shift is p.job.sh, sim8.js). OPEN.mill is the day shift.
+  const MILLSH = ST.MILLSH = [[6, 14], [14, 22], [22, 30]];
+  // A job's hours: the shift at the mill, else the place's opening hours.
+  ST.jobHrs = (p, l) => (l.k === 'mill' && p.job.sh ? MILLSH[p.job.sh] : OPEN[l.k] || [8, 17]);
+  // A night hand is at work from 10 at night (Sunday to Thursday) to 6 the next morning, and asleep 8 to 3 after it.
+  ST.nightOn = (dow, hour) => (hour >= 22 ? dow <= 4 : hour < 6 && dow >= 1 && dow <= 5);
+  const nightHand = (T, p) => !!p.job && p.job.sh === 2 && T.L[p.job.pl].k === 'mill';
+  // The hours a job holds someone on a weekday (a night hand's sleep after the shift too): a usual waits for them.
+  ST.jobBusy = (T, p, dow, hour) => {
+    if (nightHand(T, p)) return ST.nightOn(dow, hour) || (dow >= 1 && dow <= 5 && hour >= 6 && hour < 16);
+    if (dow === 0 || dow === 6) return false;
+    const o = ST.jobHrs(p, T.L[p.job.pl]); return hour >= o[0] && hour < o[1];
+  };
   // One day's date and place lookups, kept while the day and the places stay the same.
   const dayLook = (T, day) => {
     const K = ST.K(T); let w = K.wd;
@@ -201,6 +215,9 @@
     const h = p.hh >= 0 ? T.H[p.hh] : null, home = h ? h.pl : -1, look = look0 || dayLook(T, day), c = look.ymd, a = Math.floor(((p.d || day) - p.b) / 365.25), wk = c.dow === 0 || c.dow === 6;
     if (p.out && day <= p.out[0]) return ret(-2, OUTWORDS[p.out[1]] || 'out of town');
     const r2 = hash(p.id, day, 77), wx = look.w;
+    // The night shift at the mill (S4-B, R6): at work through the small hours, Sunday night to Thursday night, unless
+    // ill, just widowed or with a new baby (the snow shuts only the day shift).
+    if ((hour < 6 || hour >= 22) && nightHand(T, p) && ST.nightOn(c.dow, hour) && !(p.ill && !p.d && illFrom(T, p) <= day) && !(ST.homeBound && ST.homeBound(p, day, T))) return ret(p.job.pl, 'working the night shift');
     // The power out on their street (S4-A): the night at kin's, or at the church.
     if (wx.out && (hour >= 20 || hour < 7) && home >= 0 && ST.outOn(T.L[home].st, hour < 7 ? day - 1 : day, T)) { const k = ST.kinRefuge(T, p, wx.out); if (k >= 0) return ret(k, hour >= 22 || hour < 6 ? 'asleep at family’s, the power out at home' : 'at family’s, the power out at home'); const cl = lotOf(T, look, 'church'); if (cl >= 0) return ret(cl, hour >= 22 || hour < 6 ? 'sleeping at the church' : 'at the church, the power out at home'); }
     if (hour < 5 || hour >= 23) { if (p.drink >= 2 && hour >= 23 && r2 < 0.4 && lotOf(T, look, 'bar') >= 0) return retAt(lotOf(T, look, 'bar'), 'closing down the bar', home); return ret(home, 'asleep'); }
@@ -238,9 +255,11 @@
       return ret(home, hour >= 21 ? 'asleep' : 'at home');
     }
     if (p.job) {
-      const l = T.L[p.job.pl], o = OPEN[l.k] || [8, 17]; let s = o[0], e = o[1];
+      const l = T.L[p.job.pl], o = ST.jobHrs(p, l); let s = o[0], e = o[1];
       if (wx.sd && l.k === 'school' && hour >= 7 && hour < 16) return ret(home, 'home, no school today');
-      if (l.k === 'bar') { if (hour >= s || hour < 1) return ret(l.i, p.job.role === 'owner' ? 'behind the bar' : 'working'); }
+      // After the night shift (S4-B): breakfast at the diner at half past six now and then, home by seven, asleep till three.
+      if (e > 24) { if (c.dow >= 1 && c.dow <= 5 && hour >= 6 && hour < 16) { if (hour === 6 && r2 < 0.45 && lotOf(T, look, 'diner') >= 0) return ret(lotOf(T, look, 'diner'), 'breakfast after the night shift'); return ret(home, hour < 8 ? 'home from the night shift' : hour < 15 ? 'asleep after the night shift' : 'up after sleeping the day'); } }
+      else if (l.k === 'bar') { if (hour >= s || hour < 1) return ret(l.i, p.job.role === 'owner' ? 'behind the bar' : 'working'); }
       else {
         const works = !wk || WKOPEN[l.k] === 1 && (c.dow === 6 || l.k === 'diner' || l.k === 'farm') || (l.k === 'church' && c.dow === 0) || (l.k === 'police' && r2 < 0.5);
         if (works && hour >= s && hour < e) { if (hour === 12 && r < 0.25 && lotOf(T, look, 'diner') >= 0 && l.k !== 'diner') return retAt(lotOf(T, look, 'diner'), 'at lunch', home); return ret(l.i, p.job.role === 'owner' ? 'running the place' : 'working'); }
@@ -330,7 +349,7 @@
   // Pure: the same answer whenever it is asked. The screens use it; the simulation asks ST.placeAt (the town's clock).
   ST.whereIs = (p, day, hour) => { const pl = whereCore(p, day, hour), o = { pl: pl, act: wAct }; if (wG >= 0) o.g = wG; if (wRt) o.rt = 1; return o; };
   // Where a circle meets, if this person's circle is meeting right now.
-  const meetAt = ST.meetAt = (p, c, hour) => { const T = ST.T; if (!p.g || !T.G) return null; for (let i = 0; i < p.g.length; i++) { const g = T.G[p.g[i]]; if (g && !g.gone && X.meets(g, c, hour)) { const pl = X.gplace(g); if (pl >= 0) return { pl: pl, act: D.GROUPS[g.k].act, g: g.i }; } } return null; };
+  const meetAt = ST.meetAt = (p, c, hour) => { const T = ST.T; if (!p.g || !T.G) return null; if (hour != null && p.job && ST.jobBusy(T, p, c.dow, hour)) return null; /* at work, at work wins, as for a usual (S4-B: a shift at the mill) */ for (let i = 0; i < p.g.length; i++) { const g = T.G[p.g[i]]; if (g && !g.gone && X.meets(g, c, hour)) { const pl = X.gplace(g); if (pl >= 0) return { pl: pl, act: D.GROUPS[g.k].act, g: g.i }; } } return null; };
 
   // ---------- hashing with any number of keys (PLAN 1.10, S1-A) ----------
   // The simulation reads this. Any change here changes towns: raise ST.SIM.
@@ -788,7 +807,7 @@
       const l = T.L[e[0]]; if (!X.rtPlaceOk(l) || !X.rtWhy(p, e, day)) continue;
       if (l.k === 'park' && p.mem && ST.fearOf(p, 'water')) continue; // afraid of the water since the flood: not down by the creek (D14)
       if (w === 'teen' && (c.m === 8 || c.m === 9) && !T.flags.schoolClosed) continue; // football Fridays: at the game
-      if (!wk && p.job) { const jo = OPEN[T.L[p.job.pl].k] || [8, 17]; if (hour >= jo[0] && hour < jo[1]) continue; }
+      if (p.job && ST.jobBusy(T, p, c.dow, hour)) continue; // at work (a shift at the mill: S4-B)
       if (!wk && p.st === 'commute' && hour >= 6 && hour < 18) continue;
       if (!RTLEN[w] && ST.hash(p.id, day, 78) >= 0.85) continue;
       const act = w === 'reg' || w === 'grief' ? (l.k === 'bar' ? 'on the same stool as always' : 'on the usual stool at the counter') : RTACT[w] || 'out';
