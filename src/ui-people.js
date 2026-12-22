@@ -186,7 +186,8 @@
     const famHtml = '<div class="famline' + (fl.ids.length === 1 ? ' one' : '') + '">' + (fl.ids.length ? '<span class="famfaces">' + fl.ids.map((id) => btn('person', id, 'ff', face(P(id), 28, { ring: false }), ST.full(P(id)))).join('') + '</span>' : '') + '<span class="t">' + UI.linked(fl.text) + '</span></div>';
     // The family name they were born with (S3-A, R26): tap it for everyone born with it.
     const fn = W.famName ? W.famName(p) : null, fnHtml = fn ? '<div class="famname">' + btn('glance', 'fam:' + fn.ln, 'fnlink', esc(fn.line)) + '</div>' : '';
-    h += '<div class="ph">' + face(p, 104) + '<div class="sub">' + esc(jl) + LOOK.roleTags(p, jl) + '</div>' + famHtml + fnHtml + (nl ? '<div class="sub faint">' + esc(nl) + '</div>' : '')
+    const ll = W.landlord ? W.landlord(p) : null; // a landlord's houses (S3-B, R48)
+    h += '<div class="ph">' + face(p, 104) + '<div class="sub">' + esc(jl) + LOOK.roleTags(p, jl) + '</div>' + (ll ? '<div class="sub faint">' + esc(ll) + '</div>' : '') + famHtml + fnHtml + (nl ? '<div class="sub faint">' + esc(nl) + '</div>' : '')
       + (gone ? '' : '<div class="acts">' + btn('follow', p.id, 'btn ' + (fol ? 'following' : 'primary'), icon('heart', fol ? 'sm heart-fill' : 'sm') + '<span>' + (fol ? 'Following' : 'Follow') + '</span>', (fol ? 'Stop following ' : 'Follow ') + ST.full(p)) + '</div>') + '</div>';
     if (q) h += '<p class="quote-big center">' + esc(q) + '</p>';
     else if (p.d) h += '<div class="note">' + (p.dEv && T.ei[p.dEv] ? UI.linked(ST.text(T.ei[p.dEv], UI.LINK)) : 'Died away from here.') + '</div>';

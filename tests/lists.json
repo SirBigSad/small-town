@@ -91,6 +91,7 @@
   "T.council.seats[]": { "fixed": 5 },
   "T.fam{}": { "cap": 600, "why": "the family names (S3-A, R26): one per birth surname with someone living here, or a standing that has not yet faded; a name with nobody left and nothing to it is forgotten" },
   "T.fam{}.ev[]": { "cap": 6, "why": "the events a family name is known for (S3-A): the six that moved it most" },
+  "T.BL[]": { "cap": 400, "why": "the bank's loans to households (S3-B, R49): a mortgage per owner still paying one, college and shop loans; paid-off ones are dropped" },
   "T.fam{}.u{}": { "cap": 40, "why": "the year each member with a hard name began standing well (S3-A, livedown): only while they keep it up" },
   "T.fair{}": { "hist": 0.1, "why": "the fair's winner each year" },
   "T.follow[]": { "cap": 900 },

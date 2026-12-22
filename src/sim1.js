@@ -211,14 +211,14 @@
       hh: -1, t: t, v: (mo || fa) && ch(0.4) ? (ch(0.5) && mo ? mo : (fa || mo)).v : ri(8), n: [70, 60, 60, 60, 85], job: null, st: 'child', edu: 0, drink: 0, rep: ST.famRep0 ? ST.famRep0(o.ln) : 10,
       r: {}, mem: [], why: {}, goal: null, fear: 'none', dt: -1, or: ch(0.94) ? 'o' : ch(0.6) ? 's' : 'b', nat: o.nat ? 1 : 0, arr: o.arr || o.b,
       dts: 0, cr: -1, eng: 0, ms: 0, afr: -1, afs: 0, sec: -1, cf: null, grief: 0, ill: null, jl: 0, com: null, last: null, sh: null, kn: null, wid: null, wid0: null, jail: 0, bur: 0, dh: 0, cz: '', dEv: 0, awEv: 0, awWhy: '', bEv: 0, mv: 0, dry: 0, drv: 0, back: 0,
-      hb: null, hc: null, ch: null, js: 0, nk: '', low: 0, preg: null, fav: null, will: null, g: null, fv: null, gp: null, hbBy: null, after: null, hh0: null, hh1: null, sep: 0, reg: -1, fe: null, out: null, rt: null, md: 0, mdh: '', sx: 0, sxm: 0, fool: 0, gl: null, lw: 0, lwm: 0, chg: null, pill: 0 };
+      hb: null, hc: null, ch: null, js: 0, nk: '', low: 0, preg: null, fav: null, will: null, g: null, fv: null, gp: null, hbBy: null, after: null, hh0: null, hh1: null, sep: 0, reg: -1, fe: null, out: null, rt: null, md: 0, mdh: '', sx: 0, sxm: 0, fool: 0, gl: null, lw: 0, lwm: 0, chg: null, pill: 0, cl: 0, evb: -1 };
     T.P.push(p); ST.nameAdd(p);
     return p;
   };
   // Every person carries the same set of fields from birth, which keeps the simulation fast.
   // These are the ones that start out empty; a save leaves them out while they still are.
   const PDEF = ST.PDEF = { dts: 0, cr: -1, eng: 0, ms: 0, afr: -1, afs: 0, sec: -1, cf: null, grief: 0, ill: null, jl: 0, com: null, last: null, sh: null, kn: null, wid: null, wid0: null, jail: 0, bur: 0, dh: 0, cz: '', dEv: 0, awEv: 0, awWhy: '', bEv: 0, mv: 0, dry: 0, drv: 0, back: 0,
-    hb: null, hc: null, ch: null, js: 0, nk: '', low: 0, preg: null, fav: null, will: null, g: null, fv: null, gp: null, hbBy: null, after: null, hh0: null, hh1: null, sep: 0, reg: -1, fe: null, out: null, rt: null, md: 0, mdh: '', sx: 0, sxm: 0, fool: 0, gl: null, lw: 0, lwm: 0, chg: null, pill: 0 };
+    hb: null, hc: null, ch: null, js: 0, nk: '', low: 0, preg: null, fav: null, will: null, g: null, fv: null, gp: null, hbBy: null, after: null, hh0: null, hh1: null, sep: 0, reg: -1, fe: null, out: null, rt: null, md: 0, mdh: '', sx: 0, sxm: 0, fool: 0, gl: null, lw: 0, lwm: 0, chg: null, pill: 0, cl: 0, evb: -1 };
   ST.slim = (p) => { const o = {}; for (const k in p) { if (k in PDEF && p[k] === PDEF[k]) continue; o[k] = p[k]; } return o; };
   // A person rebuilt from a save through one object literal per key order (same keys, same order as before): an object
   // filled key by key with computed names ends up in V8's slow dictionary mode, and every later read of it is a hash lookup.
@@ -254,8 +254,10 @@
   ST.dissolve = (h, why) => {
     const T = ST.T; if (h.sav) ST.mv('h', h, 'out', null, h.sav, why || 'gone'); ST.mvEnd('h', h, why || 'gone'); h.gone = ST.C.day;
     const pl = h.pl >= 0 ? T.L[h.pl] : null;
-    if (pl) { pl.hh = pl.hh.filter((x) => x !== h.i); if (!pl.hh.length && pl.k === 'home') { pl.v = ST.C.day; pl.own = -1; delete pl.sold; if (h.own) pl.sale = ST.C.day; } }
-    h.pl = -1;
+    // An owned house left empty keeps its last owner on record (S3-B, R47: l.ow); with the family gone it is the bank's
+    // to sell (l.lord -2). A landlord's rentals go to the heirs or the bank (ST.lordGone, sim7.js).
+    if (pl) { pl.hh = pl.hh.filter((x) => x !== h.i); if (!pl.hh.length && pl.k === 'home') { pl.v = ST.C.day; if (h.own) { pl.ow = h.i; pl.lord = -2; } pl.own = -1; delete pl.sold; if (h.own) pl.sale = ST.C.day; } }
+    h.pl = -1; if (ST.lordGone) ST.lordGone(h);
   };
   // A household dates from its oldest member still in it (S1.2-C, the law t-home-since): once the last of the ones it began
   // with is gone, it dates from when whoever has been with it longest came (born here, or arrived). No dice.
@@ -268,16 +270,22 @@
     const T = ST.T, old = h.pl >= 0 ? T.L[h.pl] : null;
     if (old === pl) return;
     // A house its owners move out of goes up for sale; whoever moves in next takes the sign down.
-    if (old) { old.hh = old.hh.filter((x) => x !== h.i); if (!old.hh.length && old.k === 'home') { old.v = ST.C.day; old.own = -1; delete old.sold; if (h.own) old.sale = ST.C.day; } }
+    // (S3-B, R47/R48: a family still in town that moves out of the house it owns keeps it, to sell or to rent: l.ow and l.lord.)
+    if (old) { old.hh = old.hh.filter((x) => x !== h.i); if (!old.hh.length && old.k === 'home') { old.v = ST.C.day; if (h.own && old.own === h.i) { old.ow = h.i; old.lord = h.i; } old.own = -1; delete old.sold; if (h.own) old.sale = ST.C.day; } }
     h.pl = pl.i; pl.hh.push(h.i); pl.v = 0; if (pl.sale) delete pl.sale; if (pl.sold) delete pl.sold;
     if (pl.k === 'home') { const head = T.P[h.m[0]]; if (head && pl.was[pl.was.length - 1] !== head.ln) pl.was.push(head.ln); }
   };
   ST.adults = (h) => h.m.map(P).filter((p) => ST.age(p, ST.C.day) >= 18);
   ST.hhName = (h) => { const a = h.m.map(P); const head = a.filter((p) => ST.age(p, ST.C.day) >= 18)[0] || a[0]; return head ? head.ln : '?'; };
-  ST.vacantHome = (creekOk) => {
-    const T = ST.T, c = [];
+  // Where someone moving finds a place (S3-B, I35): an empty house near their family and their work, at about what they
+  // can manage (ST.homeScore, sim7.js; one roll per house, then the best); a newcomer with no family here and no job
+  // yet takes the cheapest. who: the person moving (or null); sav: what they have, when it is not their household's.
+  // ST.vacantNear is the family member the house is near (within 100), for the move's words, or -1.
+  ST.vacantNear = -1;
+  ST.vacantHome = (who, sav, work) => {
+    const T = ST.T, c = []; ST.vacantNear = -1;
     for (let i = 0; i < T.L.length; i++) { const l = T.L[i]; if (l.k === 'home' && !l.hh.length && !l.ab && !l.hold) c.push(l); }
-    if (c.length) return pick(c);
+    if (c.length) return ST.homeScore ? ST.homeScore(c, who, sav, work) : pick(c);
     for (let i = 0; i < T.L.length; i++) { const l = T.L[i]; if ((l.k === 'apts' || l.k === 'trailer') && l.hh.length < l.cap) c.push(l); }
     return c.length ? pick(c) : null;
   };

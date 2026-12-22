@@ -265,13 +265,18 @@
       if (p.pill) pills += p.pill; // the pills cost money too (S2-C, R43)
     });
     const j2 = h.j2 && h.m.indexOf(h.j2.p) >= 0 ? 650 : 0; inc += j2; inc = Math.round(inc);
-    const housing = !pl ? 300 : pl.k === 'trailer' ? 240 : h.own ? (h.mort > 0 ? 520 : 70) : 430;
+    // A mortgage from the bank (S3-B, R47) costs its payment and the insurance and upkeep (ST.ESC); a month the family
+    // cannot pay, only the upkeep. Rent for a house goes to whoever owns it (rent, lord: their household, or none for the
+    // bank, rb), and the bank's other loans (a college loan) come out of the month's spending first (bank).
+    const bk = ST.bankOwed ? ST.bankOwed(h) : null, mb = h.own && h.mort > 0 && h.pay > 0;
+    const housing = !pl ? 300 : pl.k === 'trailer' ? 240 : h.own ? (h.mort > 0 ? (mb ? bk.mort + ST.ESC : 520) : 70) : 430;
+    const rent = !h.own && pl && pl.k === 'home' ? housing : 0, lord = rent && ST.lordHH ? ST.lordHH(pl, h) : null;
     const out = 430 + 245 * h.m.length + housing + drinkers * 160 + pills * 70 + (T.flags.levy ? 30 : 0) - keeper * 150;
     // Most of what is left after the bills gets spent too, at the shops, on the kids, on a night out; careful families,
     // and homes where someone keeps house and the books, put more by, and money in the bank gets spent a little at a time.
     const head = h.m.map((id) => T.P[id]).find((p) => age(p) >= 18) || T.P[h.m[0]], keep = head ? clamp(ST.TUNE.keep.v + (head.t[TR.trad] - 50) / 400 + (head.t[TR.amb] - 50) / 500 + keeper * 0.1, 0.02, 0.4) : ST.TUNE.keep.v;
-    const spend = Math.max(0, inc - out) * (1 - keep) + Math.max(0, h.sav - 3000) * 0.01;
-    return { inc: inc, out: out, spend: spend, drinkers: drinkers, cut: cut, j2: j2 };
+    const spend0 = Math.max(0, inc - out) * (1 - keep) + Math.max(0, h.sav - 3000) * 0.01, bank = bk ? bk.other : 0, spend = Math.max(0, spend0 - bank);
+    return { inc: inc, out: out, spend: spend, drinkers: drinkers, cut: cut, j2: j2, bank: bank, mort: mb ? bk.mort : 0, miss: bk ? bk.miss : 0, m0: h.mort, rent: rent, lord: lord, rb: rent && !lord ? 1 : 0 };
   };
   X.hasCond = (p, k) => { const a = p.hc; if (!a) return false; for (let i = 0; i < a.length; i++) if (a[i][0] === k) return true; return false; };
   X.risk = (p) => { if (!p.hc || !p.hc.length) return 1; let m = 1; p.hc.forEach((c) => { m += c[0] === 'heart' ? 0.6 : c[0] === 'lungs' ? 0.4 : c[0] === 'sugar' ? 0.2 : c[0] === 'bp' ? 0.15 : c[0] === 'mem' && c[2] >= 3 ? 0.6 : 0; }); return m; };
@@ -723,10 +728,15 @@
     if (pl.cd == null) pl.cd = 60 + ri(40);
     pl.cd = r1(pl.cd - (h.own ? 0.22 + rnd() * 0.2 : 0.12));
     if (h.own && pl.k === 'home') { const tx = X.value(pl) * 0.0165 * T.bud.rate / 12; ST.mv('h', h, 't', null, tx, 'proptax'); if (book) book.tax += tx; }
+    // A rented house pays its tax too, from whoever owns it (S3-B, R48): the landlord, or the bank (from its tally).
+    else if (!h.own && pl.k === 'home' && ST.lordHH) { const tx = X.value(pl) * 0.0165 * T.bud.rate / 12, lh = ST.lordHH(pl, h); if (lh) ST.mv('h', lh, 't', null, tx, 'proptax'); else { ST.mv('in', null, 't', null, tx, 'proptax'); ST.bankIn(-tx); } if (book) book.tax += tx; }
     if (h.own && pl.cd < 55 && h.sav > 7000 && ch(0.08)) {
       const handy = h.m.some((id) => P(id).hb && P(id).hb.wood > 55), cost = Math.round((2500 + ri(4) * 500) * (handy ? 0.55 : 1)), hw = find('hardware');
       ST.mv('h', h, 'out', null, cost, 'repairs'); if (hw) { ST.mv('in', null, 'b', hw, cost * 0.45, 'repairs'); hw.biz.rin = (hw.biz.rin || 0) + Math.round(cost * 0.45); } else T.leak += cost * 0.45; pl.cd = Math.min(100, pl.cd + 30);
       if (ad && ch(0.5)) mom([ad.id], pick(['{0} put a new roof on the house.', '{0} rebuilt the front porch' + (handy ? ' with ' + his(ad) + ' own two hands.' : '.'), '{0} had the house painted. It was time.']), 'money', { p: pl.i });
+    } else if (!h.own && pl.k === 'home' && ST.lordFix && pl.cd < 55) {
+      // A rented house: the landlord fixes it, or doesn't (S3-B, R48).
+      ST.lordFix(h, pl, (cost) => { const hw = find('hardware'); if (hw) { ST.mv('in', null, 'b', hw, cost * 0.45, 'repairs'); hw.biz.rin = (hw.biz.rin || 0) + Math.round(cost * 0.45); } else T.leak += cost * 0.45; });
     } else if (pl.cd < 30 && ad && ad.fv && ch(0.05)) {
       const o = owedBy(ad, (x) => x.hh !== h.i && x.hb && (x.hb.wood > 40 || x.hb.engine > 40) && age(x) < 70);
       if (o) { pl.cd = Math.min(100, pl.cd + 25); X.callIn(ad, o, 'came over with a ladder and fixed the roof', []); }
@@ -1164,7 +1174,7 @@
       if (bk) { race.prom[p.id] = bk; X.promise('vote', p, null, -1, ST.C.day + 800, { k: bk[0], dir: bk[1] }); }
     });
   };
-  X.voteScore = (v, c, race) => { const pr = race && race.prom ? race.prom[c.id] : null; return (pr ? clamp(ST.stance(v, pr[0]) * pr[1] / 6, -12, 12) : 0) + (X.owes(v, c) ? 10 : 0) + (X.lean(v) !== 'swing' && X.lean(v) === X.lean(c) ? 5 : 0) + (v.r[c.id] ? clamp(v.r[c.id][1] / 4, -15, 15) : 0); }; // trust counts
+  X.voteScore = (v, c, race) => { const pr = race && race.prom ? race.prom[c.id] : null; return (ST.lordPts ? ST.lordPts(v, c) : 0) + (pr ? clamp(ST.stance(v, pr[0]) * pr[1] / 6, -12, 12) : 0) + (X.owes(v, c) ? 10 : 0) + (X.lean(v) !== 'swing' && X.lean(v) === X.lean(c) ? 5 : 0) + (v.r[c.id] ? clamp(v.r[c.id][1] / 4, -15, 15) : 0); }; // trust counts
   X.afterElection = (e) => {
     const T = ST.T, c = T.council;
     T.W.forEach((w) => { if (w.k === 'vote' && !w.st) { if (c.seats.indexOf(w.a) < 0) w.st = 3; else { w.ev = e; if (w.a === c.mayor && w.x.dir > 0 && !T.flags[w.x.k]) ST.raise(w.x.k, e); } } });
@@ -1220,7 +1230,10 @@
     T.emp = T.emp || {};
     Object.keys(by).forEach((st) => { const s = by[st]; if (s[0] >= 6 && s[1] / s[0] >= 0.5 && (!T.emp[st] || C.y - T.emp[st] > 12)) { T.emp[st] = C.y; ev('emptied', [], { m: 2, x: { st: st, n: s[1], of: s[0] }, f: -2 }); } });
     // What houses are worth follows how the town is doing.
-    const pop = T.live.length; T.hv = r1(clamp((T.hv || 1) * 0.7 + 0.3 * (pop / 235) * (T.flags.millClosed ? 0.7 : 1) * T.econ.x, 0.5, 1.5));
+    // (S3-B, R47: and the mill: prices rise when it has the orders and fall in a year it laid people off.)
+    const ml = T.L[T.millId] && T.L[T.millId].biz, ord = ml && !ml.closed && ml.ord != null ? 1 + 0.1 * (ml.ord - 100) / 100 : 1;
+    let lay = 1; for (let i = T.E.length - 1; i >= 0 && T.E[i].d > C.day - 365; i--) if (T.E[i].k === 'layoffs') { lay = 0.9; break; }
+    const pop = T.live.length; T.hv = r1(clamp((T.hv || 1) * 0.7 + 0.3 * (pop / 235) * (T.flags.millClosed ? 0.7 : 1) * T.econ.x * ord * lay, 0.5, 1.5));
   }
 
   // ---------- legends and traditions ----------

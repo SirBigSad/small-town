@@ -306,7 +306,7 @@
   };
   // A family from somewhere else. role: a job the town needs filled (doctor, pastor, teacher...).
   ST.arrive = (role, pl) => {
-    const T = ST.T, C = ST.C, home = ST.vacantHome(); if (!home) return null;
+    const T = ST.T, C = ST.C, home = ST.vacantHome(null, 6000, pl); if (!home) return null;
     // Once the town's own list is used up, a newcomer family takes a surname nobody living here has (never a made-up one).
     const ln = T.sn < T.surn.length ? T.surn[T.sn++] : (() => { const used = {}; T.live.forEach((id) => { used[T.P[id].ln] = 1; used[T.P[id].bn] = 1; }); const free = D.L.filter((x) => !used[x]); return pick(free.length ? free : D.L); })();
     const ha = (role ? 30 : 23) + ri(role ? 18 : 13), lead = ST.mkPerson({ sex: role === 'nurse' || role === 'teacher' ? (ch(0.6) ? 'f' : 'm') : ch(0.75) ? 'm' : 'f', ln: ln, b: C.day - Math.round((ha + rnd()) * 365.25), arr: C.day });
@@ -334,7 +334,7 @@
     const T = ST.T, C = ST.C; if (p.d || !p.aw || p.jail) return false;
     const yrs = Math.round((C.day - p.aw) / 365);
     const sp0 = p.sp >= 0 ? P(p.sp) : null, spHere = sp0 && here(sp0) && HH(sp0) ? sp0 : null;
-    const home0 = spHere ? null : ST.vacantHome(), par0 = p.pa.map((id) => (id >= 0 ? P(id) : null)).filter((x) => x && here(x) && HH(x))[0];
+    const home0 = spHere ? null : ST.vacantHome(p, 1500), near0 = ST.vacantNear, par0 = p.pa.map((id) => (id >= 0 ? P(id) : null)).filter((x) => x && here(x) && HH(x))[0];
     if (!spHere && !home0 && !par0) {
       // No house and no family to take them in: they stay where they are.
       if (p.awWhy === 'college' || p.awWhy === 'enlisted') p.awWhy = p.awWhy === 'college' ? 'stayed away after college' : 'stayed away after the service';
@@ -365,7 +365,7 @@
     let h;
     if (spHere) { h = HH(spHere); mem.forEach((m) => ST.joinHH(m, h)); }
     else if (home) { h = ST.mkHH(mem, home); ST.mvSet('h', h, 1000 + ri(9000), 'start'); } else { h = HH(par); mem.forEach((m) => ST.joinHH(m, h)); h.ten += 10; }
-    const e = ev('returned', mem.filter((m) => age(m) >= 18).map((m) => m.id), { m: yrs > 8 ? 3 : 2, c: causes.concat([awE]), p: h.pl, x: { why: whyText, yrs: yrs, was: was } });
+    const e = ev('returned', mem.filter((m) => age(m) >= 18).map((m) => m.id), { m: yrs > 8 ? 3 : 2, c: causes.concat([awE]), p: h.pl, x: home && near0 >= 0 ? { why: whyText, yrs: yrs, was: was, nr: near0 } : { why: whyText, yrs: yrs, was: was } });
     if (par) ST.mem(par, e, 2);
     if (spHere) ST.mem(spHere, e, 2);
     // Back from college or the service: the family makes a day of it.
@@ -666,7 +666,7 @@
     if (solo(ha, p)) ST.moveIn(q, ha, e);
     else if (solo(hb, q)) ST.moveIn(p, hb, e);
     else {
-      const home = ST.vacantHome();
+      const home = ST.vacantHome(p, (ha ? Math.max(0, ha.sav) : 0) + (hb ? Math.max(0, hb.sav) : 0));
       if (home) { const kids = [p, q].map((x) => x.kids.map(P).filter((c) => here(c) && age(c) < 18 && c.hh === x.hh)); const h = ST.mkHH([p, q], home); ST.mvSet('h', h, 1500 + ri(3000), 'start'); kids.forEach((ks) => ks.forEach((c) => ST.joinHH(c, h))); }
       else if (ch(0.6)) { ST.moveIn(q, ha, e); ha.ten += 12; }
       else {
@@ -812,7 +812,7 @@
   function split(h, out, keep, e, whyText) {
     const mine = out.kids.map(P).filter((c) => here(c) && c.hh === h.i && age(c) < 18 && c.pa.indexOf(keep.id) < 0);
     const ours = out.kids.map(P).filter((c) => here(c) && c.hh === h.i && age(c) < 18 && c.pa.indexOf(keep.id) >= 0);
-    const home = ST.vacantHome(), par = out.pa.map((id) => (id >= 0 ? P(id) : null)).filter((x) => x && here(x) && x.hh !== h.i && HH(x))[0];
+    const home = ST.vacantHome(out, h.sav * 0.35), par = out.pa.map((id) => (id >= 0 ? P(id) : null)).filter((x) => x && here(x) && x.hh !== h.i && HH(x))[0];
     const take = ours.length && (home || par) && whyText === 'after the divorce' && fitness(out, keep) > fitness(keep, keep) ? ours : [];
     if (home) { const nh = ST.mkHH([out].concat(mine, take), home); ST.mv('h', h, 'h', nh, Math.round(h.sav * 0.35), 'split'); ST.mvSet('h', h, Math.round(h.sav), 'round'); }
     else if (par) { const ph = HH(par); ST.joinHH(out, ph); mine.concat(take).forEach((c) => ST.joinHH(c, ph)); ph.ten += 8; }
@@ -947,6 +947,8 @@
     ST.openBiz(lot, type, p, put);
     const e = ev('opened', [p.id], { m: 3, p: lot.i, x: sk ? { type: type, was: old || '', stake: sk.amt, sb: sk.by } : { type: type, was: old || '' }, c: [why(p, 'jobless')], f: 3 });
     lot.biz.ev = e; p.why.biz = e; p.n[3] = 90;
+    // Short of what a shop needs to start (12,000): the rest from the bank, if the manager says yes (S3-B, R49).
+    if (put < 12000 && ST.shopLoan) ST.shopLoan(p, lot, Math.round((12000 - put) / 500) * 500, e);
   };
   // Who takes over when an owner dies or retires.
   ST.succeed = (pl, old, cause) => {
@@ -1083,7 +1085,7 @@
     // Money that passes through one pair of hands.
     if (p.job && (p.job.role === 'town clerk' || p.job.role === 'secretary' || p.job.role === 'bank manager' || p.job.role === 'teller') && h && h.sav < -1500 && p.t[TR.honest] < 30 && ch(0.004)) {
       const amt = 4000 + ri(30) * 1000, wp = T.L[p.job.pl], e = ev('embezzle', [p.id], { m: 4, p: p.job.pl, c: [why(h, 'broke')], x: { amt: amt }, f: -3 });
-      if (wp.biz.pub) ST.mv('t', null, 'h', h, amt, 'embezzle'); else ST.mv('b', wp, 'h', h, amt, 'embezzle'); // it went on the debts, and it is not coming back
+      if (wp.k === 'bank' && ST.bankIn) { ST.mv('in', null, 'h', h, amt, 'embezzle'); ST.bankIn(-amt); } else if (wp.biz.pub) ST.mv('t', null, 'h', h, amt, 'embezzle'); else ST.mv('b', wp, 'h', h, amt, 'embezzle'); // (S3-B: at the bank it comes out of the vault) // it went on the debts, and it is not coming back
       p.rep = -80; ST.lose(p, 'fired', [e]); ST.todo(C.day + 40, 'jail', { p: p.id, ev: e, mo: 12 + ri(24) });
     }
   }
@@ -1347,8 +1349,8 @@
     if (p.d || p.aw) return;
     // moving out of the parents' house
     if (a >= 19 && a < 34 && h && h.m[0] !== p.id && p.pa.some((id) => id >= 0 && P(id).hh === p.hh) && (p.job && C.day - p.job.since > 300 || p.sp >= 0) && ch(0.03)) {
-      const home = ST.vacantHome();
-      if (home) { const mem = [p]; if (p.sp >= 0 && P(p.sp).hh === p.hh) mem.push(P(p.sp)); mem.slice().forEach((x) => x.kids.forEach((k) => { const c = P(k); if (c.hh === p.hh && mem.indexOf(c) < 0) mem.push(c); })); const nh = ST.mkHH(mem, home), hs = ST.headStart(p, h, nh); h.ten = Math.max(5, h.ten - 10); const told = (hs && ST.headStartTold(hs)) || ch(0.3); if (told || followed(p)) { const me = ev('movedout', [p.id], told ? { m: 1, p: home.i } : ST.fo({ m: 1, p: home.i }, p.id)); if (hs) ST.headStartEv(p, h, nh, me, hs); } }
+      const home = ST.vacantHome(p, h.sav > 8000 ? h.sav * 0.15 : 2000), near = ST.vacantNear;
+      if (home) { const mem = [p]; if (p.sp >= 0 && P(p.sp).hh === p.hh) mem.push(P(p.sp)); mem.slice().forEach((x) => x.kids.forEach((k) => { const c = P(k); if (c.hh === p.hh && mem.indexOf(c) < 0) mem.push(c); })); const nh = ST.mkHH(mem, home), hs = ST.headStart(p, h, nh); h.ten = Math.max(5, h.ten - 10); const told = (hs && ST.headStartTold(hs)) || ch(0.3); if (told || followed(p)) { const mo = near >= 0 ? { m: 1, p: home.i, x: { nr: near } } : { m: 1, p: home.i }, me = ev('movedout', [p.id], told ? mo : ST.fo(mo, p.id)); if (hs) ST.headStartEv(p, h, nh, me, hs); } }
     }
     // a widow or widower past 78 moves in with family
     if (a > 78 && h && h.m.length === 1 && ch(0.01)) { const k = p.kids.map(P).filter((c) => here(c) && HH(c) && !(p.sep && p.sp >= 0 && P(p.sp).hh === c.hh))[0]; if (k) ST.moveInWith(h, HH(k), p, k, [p.wid != null && P(p.wid) ? P(p.wid).dEv : -1]); }

@@ -545,7 +545,7 @@
   const LEAD1 = ['One thing made the paper today.', 'Just one story in the paper today.', 'Today’s paper has one story.'];
   const LEADBIG = ['Another one for the books!', 'Well, I didn’t see that coming.', 'Somebody write that down.'];
   // Big news that is bad news gets no cheer (a death, a wreck, a fire): its own plain leads.
-  const BADK = { closed: 1, recession: 1, laidoff: 1, layoffs: 1, millclosed: 1, cuts: 1 };
+  const BADK = { closed: 1, recession: 1, laidoff: 1, layoffs: 1, millclosed: 1, cuts: 1, foreclosed: 1, evicted: 1 };
   const LEADBAD = ['Big news today, and not the good kind.', 'Hard news in the paper today.', 'Today’s paper has hard news.'];
   const STILL = ['Still the talk of the town.', 'In case you missed it.', 'People are still talking about this one.', 'You heard about this, right?', 'Folks keep bringing this one up.', 'This one’s still going round.', 'Did you catch this one?', 'Everybody’s still on about this.'];
   const QUIETDAY = [{ text: 'Quiet day. Small towns have them.', pose: 'talk', act: null, arg: null, label: '' }, { text: 'Nothing much going on. I like it that way.', pose: 'talk', act: null, arg: null, label: '' }, { text: 'A slow day in town. Even the dogs are napping.', pose: 'idle', act: null, arg: null, label: '' }];
@@ -898,6 +898,36 @@
     const kid = (x) => { const a = ST.adults(x).find((p) => p.pa.some((id) => h.m.indexOf(id) >= 0)) || P(x.m[0]); return a ? a.fn : 'family'; };
     return 'Gets ' + ST.cash(from.reduce((s, x) => s + x.rem, 0)) + ' a month from ' + ST.list(from.map(kid));
   };
+  // S3-B (R47, R48, R49): a house's price then and its worth now, who owns it, landlords, the bank.
+  // The latest purchase of a house that says what was paid: 'Bought in 1971 for $14,000', with its worth today.
+  W.houseDeal = (l) => W.cache('deal:' + l.i, () => {
+    const T = ST.T; let e = null;
+    for (let i = T.E.length - 1; i >= 0; i--) { const x = T.E[i]; if (x.p === l.i && (x.k === 'boughthome' || x.k === 'builthome') && x.x && x.x.price) { e = x; break; } }
+    const worth = ST.X.value(l), now = 'worth about ' + ST.cash(worth, T.day) + ' now';
+    return { e: e, line: e ? (e.k === 'builthome' ? 'Built' : 'Bought') + ' in ' + ST.year(e.d) + ' for ' + ST.cash(e.x.price, e.d) + ' · ' + now : cap(now) };
+  });
+  // Who a house belongs to: { k: 'Owned by' | 'Rented from' | 'Held by', who: person id or -1, text }.
+  W.houseOwner = (l) => {
+    const T = ST.T; if (l.k !== 'home') return null;
+    if (l.own >= 0 && T.H[l.own] && !T.H[l.own].gone) { const a = ST.adults(T.H[l.own])[0] || P(T.H[l.own].m[0]); return { k: 'Owned by', who: a ? a.id : -1, text: 'The ' + ST.hhName(T.H[l.own]) + ' family' }; }
+    const o = ST.X.lordOf ? ST.X.lordOf(l) : -2, oh = o >= 0 ? T.H[o] : null, a = oh ? ST.adults(oh)[0] || P(oh.m[0]) : null;
+    const k = l.hh.length ? 'Rented from' : 'Held by';
+    return a ? { k: k, who: a.id, text: ST.full(a) } : { k: k, who: -1, text: 'the bank' };
+  };
+  // A landlord's houses, for the person page: 'Owns 3 houses on Creek Rd' (their own home counted), or null.
+  W.landlord = (p) => {
+    const h = p && !p.d && !p.aw ? ST.HH(p) : null; if (!h || !ST.rentals || ST.adults(h)[0] !== p) return null;
+    const r = ST.rentals(h); if (!r.length) return null;
+    const T = ST.T, all = r.concat(h.own && h.pl >= 0 && T.L[h.pl].k === 'home' ? [T.L[h.pl]] : []), sts = all.map((l) => l.st).filter((x, i, a) => a.indexOf(x) === i);
+    if (all.length === 1) return 'Owns a house on ' + r[0].st + ' and rents it out';
+    return 'Owns ' + numw(all.length).toLowerCase() + ' houses ' + (sts.length === 1 ? 'on ' + sts[0] : 'around town');
+  };
+  // The bank's page: who runs it, how many loans it holds, and whether it is stretched.
+  W.bankLine = (LK) => {
+    const T = ST.T; if (!T.bank) return null;
+    const m = ST.X.bankMgr(), L = T.BL || [], hs = L.filter((b) => b.why === 'house').length;
+    return (m >= 0 && P(m) ? (LK ? LK.p(m) : ST.full(P(m))) + ' decides who gets a loan. ' : 'Loans are decided in Milford. ') + 'The bank holds ' + numw(L.length).toLowerCase() + ' loan' + (L.length === 1 ? '' : 's') + (hs ? ', ' + numw(hs).toLowerCase() + ' of them on houses' : '') + '.' + (T.bank.cash < 0 ? ' The bank is stretched.' : '');
+  };
   // Town at a glance (S3-A): the five best and five worst names of families with someone living here, each with the
   // event the town brings up first. { best: [{ ln, s, word, n, e }], worst: [...] }
   W.famNames = () => W.cache('famnames', () => {
@@ -1135,6 +1165,8 @@
     fire: (e, x) => { const where = x.name || (e.w.length && P(e.w[0]) ? 'the ' + ST.lnAt(P(e.w[0]), e.i) + ' home' : 'a house'); return x.saved ? 'Fire at ' + where + '; the volunteers save it' : 'Fire destroys ' + where; },
     flood: (e, x) => (x.levee ? 'Levee holds as the creek rises' : 'Creek floods Creek Rd and the trailer park'),
     foreclosed: (e, x) => P(e.w[0]) && (x.own ? 'Bank takes the ' + ST.lnAt(P(e.w[0]), e.i) + ' house' : 'The ' + ST.lnAt(P(e.w[0]), e.i) + ' family put out'),
+    trailerfire: (e, x) => 'Trailer burns at ' + ST.pnEv(e, ST.T) + (x.saved ? '; the volunteers get there in time' : ''),
+    evicted: (e, x) => P(e.w[0]) && P(e.w[1]) && ST.full(P(e.w[1])) + ' puts the ' + ST.lnAt(P(e.w[0]), e.i) + ' family out' + (x.st ? ' on ' + x.st : ''),
     founded: (e, x) => ST.T.name + ' is founded' + (x.n ? ': ' + x.n + ' come to work the new mill' : ''),
     game: (e, x) => x.opp && twn() + (x.us > x.them ? ' beats ' : ' falls to ') + x.opp + ', ' + score(x),
     ggame: (e, x) => x.opp && 'Girls ' + (x.us > x.them ? 'beat ' : 'fall to ') + x.opp + ', ' + score(x),
@@ -1492,7 +1524,7 @@
   // A story about one of your people is its own item, first. Two or more births, deaths, weddings, moves or police and
   // court stories make one item each, a step above the biggest of them. Small moments (two or more) come last, oldest
   // first, up to four to a card, each card saying which days it covers. Everything else stays one item per story.
-  const GROUPK = { birth: 'births', death: 'deaths', wedding: 'weddings', arrived: 'moves', left: 'moves', scattered: 'moves', arrest: 'cases', charged: 'cases', verdict: 'cases', jailed: 'cases', questioned: 'cases', confess: 'cases', cold: 'cases', anniv: 'small', lifted: 'small', outburst: 'cases', windfall: 'money', keptit: 'money', brokeagain: 'money' };
+  const GROUPK = { birth: 'births', death: 'deaths', wedding: 'weddings', arrived: 'moves', left: 'moves', scattered: 'moves', arrest: 'cases', charged: 'cases', verdict: 'cases', jailed: 'cases', questioned: 'cases', confess: 'cases', cold: 'cases', anniv: 'small', lifted: 'small', outburst: 'cases', windfall: 'money', keptit: 'money', brokeagain: 'money', loandenied: 'money', boughtrent: 'money', evicted: 'money', underwater: 'money' };
   const GROUPPOSE = { births: 'cheer', deaths: 'sad', weddings: 'blush', moves: 'talk', cases: 'squint', small: 'talk', money: 'cheer' };
   // The kind of card a story goes on when there are two or more like it: small moments all go together, last.
   const groupOf = (e) => GROUPK[e.k] || (e.m <= 1 ? 'small' : null);
@@ -1595,6 +1627,11 @@
     if (item.kind === 'one' && item.e.k === 'windfall') return { text: v('windfall', ['Somebody’s buying the next round.', 'Well, would you look at that.', 'Somebody got lucky.']), pose: 'cheer' };
     if (item.kind === 'one' && item.e.k === 'brokeagain') return { text: v('brokeagain', ['Easy come, easy go.', 'All gone, just like that.']), pose: 'sad' };
     if (item.kind === 'one' && item.e.k === 'spared') return { text: v('spared', ['That was close. Too close.', 'It could have been anyone on that line.']), pose: 'sad' };
+    // The bank and the houses (S3-B, R47-R49).
+    if (item.kind === 'one' && item.e.k === 'evicted') return { text: v('evicted', ['Out of the house, just like that.', 'A landlord with a long memory, now.', 'That’ll be remembered at election time.']), pose: 'sad' };
+    if (item.kind === 'one' && item.e.k === 'loandenied') return { text: v('loandenied', ['The bank said no.', 'Turned down at the bank. That stings.', 'It’s who you know, down at the bank.']), pose: 'squint' };
+    if (item.kind === 'one' && item.e.k === 'underwater') return { text: v('underwater', ['Owing more than it’s worth. Ouch.', 'Bad time to have bought.']), pose: 'sad' };
+    if (item.kind === 'one' && item.e.k === 'boughtrent') return { text: v('boughtrent', ['Somebody’s turning landlord.', 'One more house with a landlord.']), pose: 'talk' };
     if (item.kind === 'one' && item.e.k === 'livedown') return { text: v('livedown', ['A name can change, if you work at it.', 'Proved them all wrong.']), pose: 'cheer' };
     if (item.kind === 'small') return { text: v('small', SMALLSAY), pose: 'talk' };
     return { text: v(CSAY[item.pose] ? item.pose : 'talk', CSAY[item.pose] || CSAY.talk), pose: item.pose };

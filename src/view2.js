@@ -238,6 +238,30 @@
     livedown: (e, F) => F.p(e.w[0]) + ' has turned the ' + ((e.x && e.x.ln) || P(e.w[0]).bn) + ' name around.'
   });
   Object.assign(CAT, { gift: 'money', sendhome: 'family', windfall: 'money', askedmoney: 'gossip', brokeagain: 'money', keptit: 'money', spared: 'loss', livedown: 'family' });
+  // Stage S3-B (R47, R48, R49, I35): what a house costs, landlords, the bank's manager, moving near family.
+  const KINW = { parent: ['mother', 'father'], child: ['daughter', 'son'], sibling: ['sister', 'brother'] };
+  // "near her mother": the family member a new place is near (x.nr), in the mover's words.
+  const nearW = (e, F) => {
+    const q = e.x && e.x.nr != null ? P(e.x.nr) : null, p = P(e.w[0]); if (!q || !p) return '';
+    const k = KINW[ST.kin(p, q)]; return k ? ', near ' + ST.pro(p, 'his') + ' ' + k[q.sex === 'f' ? 0 : 1] : '';
+  };
+  ST.nearW = nearW;
+  const FORW = { house: 'a loan on a house', shop: 'a loan for the shop', college: 'a loan for college' };
+  const at = (e, T) => (e.p != null && e.p >= 0 && T.L[e.p] ? ' on ' + T.L[e.p].st : '');
+  const base0 = { boughthome: TXT.boughthome, builthome: TXT.builthome, movedout: TXT.movedout, returned: TXT.returned, foreclosed: TXT.foreclosed, loan: TXT.loan };
+  Object.assign(TXT, {
+    boughthome: (e, F, T) => { const t = e.x && e.x.rent ? (e.w.length > 2 ? 'The ' + ST.LN(e.w[0]) + ' family' : e.w.map((id) => F.p(id)).join(' and ')) + ' bought the house ' + (e.w.length === 1 ? ST.pro(P(e.w[0]), 'he') : 'they') + ' had been renting on ' + T.L[e.p].st + '.' : base0.boughthome(e, F, T); return e.x && e.x.price ? t.slice(0, -1) + ' for ' + ST.cash(e.x.price, e.d) + '.' : t; },
+    builthome: (e, F, T) => { const t = base0.builthome(e, F, T); return e.x && e.x.price ? t.slice(0, -1) + ' for ' + ST.cash(e.x.price, e.d) + '.' : t; },
+    movedout: (e, F, T) => { const t = base0.movedout(e, F, T), n = nearW(e, F); return n ? t.slice(0, -1) + n + '.' : t; },
+    returned: (e, F, T) => { const t = base0.returned(e, F, T), n = nearW(e, F); return n && t.slice(-1) === '.' ? t.slice(0, -1) + n + '.' : t; },
+    foreclosed: (e, F, T) => base0.foreclosed(e, F, T) + (e.x && e.x.mgr && P(e.w[1]) ? ' ' + F.p(e.w[1]) + ' at the bank signed the papers.' : ''),
+    loan: (e, F, T) => (e.x && e.x.bank ? F.p(e.w[0]) + ' at the bank lent ' + F.p(e.w[1]) + ' ' + ST.cash(e.x.amt, e.d) + ' for the business.' : base0.loan(e, F, T)),
+    loandenied: (e, F) => (e.w.length > 1 && P(e.w[1]) ? F.p(e.w[1]) + ' at the bank turned ' + F.p(e.w[0]) + ' down' : 'The bank turned ' + F.p(e.w[0]) + ' down') + ' for ' + (FORW[e.x && e.x.for] || 'a loan') + '.',
+    boughtrent: (e, F, T) => F.p(e.w[0]) + ' bought the house' + at(e, T) + ' to rent out.',
+    evicted: (e, F, T) => F.p(e.w[1]) + ' put ' + F.p(e.w[0]) + '’s family out of the house' + at(e, T) + '.',
+    underwater: (e, F) => F.p(e.w[0]) + (e.w.length > 1 && P(e.w[1]) ? ' and ' + F.p(e.w[1]) : '') + ' owe more on the house than it’s worth.'
+  });
+  Object.assign(CAT, { loandenied: 'money', boughtrent: 'money', evicted: 'money', underwater: 'money' });
   Object.assign(CAT, { vfdretire: 'town', torch: 'town', pancake: 'town', rivalopen: 'work', pricewar: 'money', warover: 'work', farmback: 'work', farmsold: 'money', titlerun: 'school', gteam: 'school', ggame: 'school', gseason: 'school', gtitle: 'school' });
   Object.assign(CAT, { shortweeks: 'work', fullweeks: 'work', millrumor: 'gossip', millfight: 'town', millnotice: 'work', millreprieve: 'work', leanyear: 'money', shoplocal: 'town', shophit: 'work', petition: 'town', staked: 'town', newhouse: 'town', tight: 'money', secondjob: 'money', bill: 'money' });
 
@@ -383,7 +407,7 @@
     diagnosed: () => 'The doctor used the word. I drove around a while before I came home.',
     sober: () => 'Poured it all down the sink.',
     relapse: () => 'I had one. Then I had the rest.',
-    loan: (e, p, o) => (e.w[0] === p.id ? 'Lent ' + (o ? o.fn : 'them') + ' some money. Told nobody.' : (o ? o.fn : 'Someone') + ' lent me money. I’ll pay it back. I will.'),
+    loan: (e, p, o) => (e.x && e.x.bank ? (e.w[1] === p.id ? 'The bank said yes. Now the business has to make it.' : '') : e.w[0] === p.id ? 'Lent ' + (o ? o.fn : 'them') + ' some money. Told nobody.' : (o ? o.fn : 'Someone') + ' lent me money. I’ll pay it back. I will.'),
     verdict: (e, p) => (e.w[0] === p.id ? (e.x.guilty ? 'Guilty, they said.' : 'They let me go. Half the town still thinks I did it.') : 'Jury duty. We voted. I hope we got it right.'),
     charged: () => 'They think it was me.',
     questioned: () => 'The police came by with questions. People saw the car out front.',
@@ -459,6 +483,10 @@
     brokeagain: (e, p) => (e.w.indexOf(p.id) >= 0 ? 'I don’t know where it all went. That’s the truth.' : ''),
     spared: (e, p) => (mine(e, p) ? 'It should have been me on that line. I keep thinking it.' : ''),
     livedown: (e, p) => (mine(e, p) ? 'Somebody at the diner said my name like it meant something good. I sat in the truck a while after.' : ''),
+    loandenied: (e, p) => (mine(e, p) ? 'Wore my good shirt to the bank. Didn’t matter. He’d made up his mind before I sat down.' : e.w[1] === p.id ? 'Had to turn one down at the bank today. It’s the job.' : ''),
+    boughtrent: (e, p) => (mine(e, p) ? 'Signed for another house today. Rent pays the note, and then some.' : ''),
+    evicted: (e, p) => (mine(e, p) ? 'We have till Friday to be out. The kids keep asking where we’re going.' : e.w[1] === p.id ? 'Had to put the renters out. I gave them more chances than most would.' : ''),
+    underwater: (e, p) => (e.w.indexOf(p.id) >= 0 ? 'Looked at what the house would sell for. We owe more than that. We can’t even sell it and walk away.' : ''),
     stayed: () => 'We talked until the sun came up. We’re staying together.',
     fair: (e, p) => (mine(e, p) ? (e.x.n > 1 ? 'Won the pie contest again. That makes ' + e.x.n + '. I don’t mean to gloat. I do a little.' : 'Won the pie contest! The ribbon is on the refrigerator.') : 'Second at the fair, behind ' + nm1(e.w[0]) + '. Again.'),
     graduated: () => 'Graduated. Everybody keeps asking what’s next.',

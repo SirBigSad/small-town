@@ -1310,7 +1310,7 @@ ST.GUIDE.forEach((c, i) => draw('guide ' + c[0], () => UI.guide(A), () => { V.ar
       try {
         V.arg = r.i; const h = txt(UI.rumor(A)); drawn++;
         if (!/Heard it at /.test(h)) bad('the story page has no Heard it at', h.slice(0, 300));
-        if (!new RegExp('3 of the first 5 heard it at ' + ST.plName(diner)).test(h)) bad('the story page does not say where most heard it', W.heardAt(r));
+        if (!new RegExp('3 of the first ' + ids.length + ' heard it at ' + ST.plName(diner)).test(h)) bad('the story page does not say where most heard it', W.heardAt(r));
         if (BAD.test(h)) bad('the story page shows', h.match(new RegExp('.{0,50}' + BAD.source + '.{0,30}'))[0]);
       } finally { if (at0) r.at = at0; else delete r.at; }
     }
@@ -1756,6 +1756,68 @@ ST.GUIDE.forEach((c, i) => draw('guide ' + c[0], () => UI.guide(A), () => { V.ar
   } finally { made.forEach(() => { const e = T.E.pop(); delete T.ei[e.i]; }); W.cache.clear(); }
   if (ST.pack() !== before) bad('the S3-A checks changed the town');
   console.log('S3-A: the family name on a page, the Town tab and People, money sent home, the help with a first place, the money card, ' + evs.length + ' new lines checked.');
+}
+// S3-B (R47, R48, R49, I35): a house's price and worth, whose it is, the bank's page, a landlord's line, the household's
+// rent and what is owed, the new kinds' words, and the money card in Catch up.
+{
+  const bad = (w) => { fails++; console.log('FAIL S3-B: ' + w); }, W = ST.W, before = ST.pack();
+  const txt2 = (h) => h.replace(/<[^>]+>/g, ' ');
+  const drawIt = (name, fn, set) => { const H2 = DA.harness(ST, T, { quiet: true }); W.use(H2.A); W.cache.clear(); try { return H2.draw(name, () => fn(H2.A), () => set && set(H2.V)); } finally { W.use(A); W.cache.clear(); } };
+  const place = (l) => txt2(drawIt('s3b place', (A2) => UI.place(A2), (V2) => { V2.arg = l.i; }));
+  const own = T.H.find((h) => !h.gone && h.m.length && h.own && h.pl >= 0 && T.L[h.pl].k === 'home' && T.E.some((e) => e.p === h.pl && (e.k === 'boughthome' || e.k === 'builthome') && e.x && e.x.price));
+  if (!T.bank || !T.BL) bad('the test town has no bank');
+  if (!own) bad('no household in the test town bought its house with a price on record');
+  else {
+    const pg = place(T.L[own.pl]);
+    if (!/(Bought|Built) in \d{4} for \$[\d,]+ · worth about \$[\d,]+ now/.test(pg)) bad('a bought house does not say when, for how much and its worth: ' + pg.slice(0, 200));
+    if (!/Owned by/.test(pg)) bad('an owned house does not say who owns it');
+    if (BAD.test(pg)) bad('a house page reads wrong');
+  }
+  // A rented house with a landlord here: the house, the landlord's page and the household's page name them.
+  const ren = T.H.find((h) => !h.gone && h.m.length && !h.own && h.pl >= 0 && T.L[h.pl].k === 'home');
+  const lordH = T.H.find((h) => !h.gone && h.m.length && h.own && ST.adults(h).length && (!ren || h.i !== ren.i));
+  if (!ren || !lordH) bad('no renter and landlord to test');
+  else {
+    const l = T.L[ren.pl], keep = JSON.stringify({ lord: l.lord, lp: l.lp, ow: l.ow }), boss = ST.adults(lordH)[0];
+    try {
+      l.lord = lordH.i; l.lp = boss.id; l.ow = lordH.i; W.cache.clear();
+      const pg = place(l);
+      if (pg.indexOf('Rented from') < 0 || pg.indexOf(ST.full(boss)) < 0) bad('a rented house does not name its landlord: ' + pg.slice(0, 200));
+      const hh = txt2(drawIt('s3b hh', (A2) => UI.hh(A2), (V2) => { V2.arg = ren.i; }));
+      if (hh.indexOf('Rent goes to') < 0 || hh.indexOf(ST.full(boss)) < 0) bad('the renters’ household page does not say where the rent goes');
+      const ll = W.landlord(boss); if (!ll || !/^Owns ((two|three|four|five|six|seven|eight|nine|ten|\d+) houses (on |around town)|a house on .* and rents it out$)/.test(ll)) bad('the landlord line reads “' + ll + '”');
+      const pp = txt2(drawIt('s3b person', (A2) => UI.person(A2), (V2) => { V2.arg = boss.id; V2.tab = 'now'; }));
+      if (pp.indexOf(ll) < 0) bad(ST.full(boss) + '’s page does not say “' + ll + '”');
+      l.lord = -2; W.cache.clear();
+      if (place(l).indexOf('Rented from') < 0 || !/Rented from\s+the bank/.test(place(l))) bad('a house rented from the bank does not say so');
+    } finally { Object.assign(l, JSON.parse(keep)); W.cache.clear(); }
+  }
+  const bk = T.L.find((l) => l.k === 'bank' && l.biz && !l.biz.closed);
+  if (bk) { const pg = place(bk); if (!/(decides who gets a loan|Loans are decided in Milford)\. The bank holds/.test(pg)) bad('the bank’s page does not say who decides or how many loans it holds: ' + pg.slice(0, 200)); }
+  // The new kinds read whole, with a group and a diary line; evicted has a headline of its own; the money card.
+  const ad = T.live.map(P).filter((x) => ST.age(x, T.day) >= 25 && HH(x) && HH(x).pl >= 0), p = ad[0], q = ad[1], mgr = ST.X.bankMgr();
+  const home = HH(p).pl, evs = [
+    { k: 'loandenied', w: mgr >= 0 ? [p.id, mgr] : [p.id], x: { for: 'house', amt: 20000 } }, { k: 'loandenied', w: mgr >= 0 ? [p.id, mgr] : [p.id], x: { for: 'college', amt: 9000 } },
+    { k: 'loandenied', w: [p.id], x: { for: 'shop', amt: 6000 } }, { k: 'boughtrent', w: [p.id], p: home, x: { price: 30000 } },
+    { k: 'evicted', w: [q.id, p.id], m: 3, p: home }, { k: 'underwater', w: [p.id], p: home },
+    { k: 'boughthome', w: [p.id], p: home, x: { price: 42000 } }, { k: 'boughthome', w: [p.id], p: home, x: { price: 42000, rent: 1 } }, { k: 'movedout', w: [p.id], p: home, x: { nr: q.id } }];
+  const made = [];
+  evs.forEach((o) => { const e = Object.assign({ i: T.eid + 64000 + made.length, d: T.day - 2, h: 15, m: 2, c: [] }, o); T.ei[e.i] = e; T.E.push(e); made.push(e); });
+  try {
+    made.forEach((e) => {
+      const t = ST.text(e); if (!t || t === e.k || BAD.test(t) || /undefined|NaN|\[object/.test(t)) bad(e.k + ' reads “' + t + '”');
+      if (!ST.CATMAP[e.k]) bad(e.k + ' has no group');
+      if (e.m >= 3 && (!W.headline(e) || /undefined|NaN/.test(W.headline(e)) || W.headline(e) === t)) bad(e.k + ' has no headline of its own: ' + W.headline(e));
+      const fp = ST.diary(P(e.w[0]), e.d, { day: e.d, hour: 23 }).map((x) => x.t).join(' '); if (BAD.test(fp) || /undefined|NaN/.test(fp)) bad(e.k + '’s diary reads “' + fp + '”');
+    });
+    if (!/\$[\d,]+/.test(ST.text(made[6]))) bad('a purchase does not say its price: ' + ST.text(made[6]));
+    if (!/had been renting/.test(ST.text(made[7]))) bad('buying the house they rent reads “' + ST.text(made[7]) + '”');
+    const mm = made.filter((e) => ['loandenied', 'boughtrent', 'evicted', 'underwater'].indexOf(e.k) >= 0), items = W.groupNews(mm, []), card = items.find((x) => x.kind === 'money');
+    if (!card) bad('the bank’s and the houses’ news has no money card in Catch up');
+    else { const say = W.catchSay(card, 0).text; if (!say || /undefined|NaN/.test(say)) bad('Roger’s line over the money card reads “' + say + '”'); }
+  } finally { made.forEach(() => { const e = T.E.pop(); delete T.ei[e.i]; }); W.cache.clear(); }
+  if (ST.pack() !== before) bad('the S3-B checks changed the town');
+  console.log('S3-B: a house’s price and worth, its owner or landlord, the bank’s page, a landlord’s houses, where the rent goes, ' + evs.length + ' new lines checked.');
 }
 fails += H.fails; drawn += H.drawn;
 console.log(drawn + ' screens drawn.');

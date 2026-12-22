@@ -281,6 +281,21 @@ EXPECT.push(
   ['S3', (T) => { const e = T.E.find((x) => ['gift', 'sendhome', 'windfall', 'askedmoney', 'brokeagain', 'keptit', 'spared', 'livedown'].indexOf(x.k) >= 0 && !(x.c && x.c.length)); return e ? e.k + ' cites nothing: ' + ST.text(e) : null; }, 'luck and the family cite their causes'],
   ['S3', (T) => { const h = T.H.find((x) => x.rem && (x.remTo == null || !T.H[x.remTo] || x.remTo === x.i)); return h ? 'household ' + h.i + ' sends money home to nobody' : null; }, 'money home goes to a home']
 );
+// S3-B (R47, R48, R49, I35): what a house costs, landlords, the bank, where people move.
+const S3BHOUSE = (T) => { const m = T.H.filter((h) => !h.gone && h.m.length && h.own && h.mort > 0 && h.pay > 0); return m.length ? m.reduce((s, h) => s + h.pay + ST.ESC, 0) / m.length : 0; };
+EXPECT.push(
+  ['S3', 'loandenied', 5, 0, 'the bank’s manager turns some people down'],
+  ['S3', 'boughtrent', 3, 0, 'families with money buy houses to rent out'],
+  ['S3', 'evicted', 1, 0, 'a landlord in town puts a family out by name'],
+  ['S3', (T, w) => { if (w !== 'hist') return null; const pr = T.E.filter((e) => (e.k === 'boughthome' || e.k === 'builthome') && e.x && e.x.price).map((e) => e.x.price); if (pr.length < 10) return 'only ' + pr.length + ' purchases with a price'; const r = Math.max.apply(null, pr) / Math.min.apply(null, pr); return r > 1.5 ? null : 'house prices hardly vary (' + r.toFixed(2) + 'x)'; }, 'house prices vary with the house, the street and the years'],
+  ['S3', (T) => { const l = T.L.find((x) => x.k === 'home' && x.own === -1 && x.ow != null && x.ow >= 0 && T.H[x.ow] && !T.H[x.ow].gone && ST.X.lordOf(x) === -2); return l ? 'the house at ' + l.st + ' belongs to the bank though its owners still live in town' : null; }, 'a house left empty keeps its owner while they are here (I31)'],
+  ['S3', (T) => { const l = T.L.find((x) => x.k === 'home' && x.lord != null && x.lord >= 0 && (!T.H[x.lord] || T.H[x.lord].gone) ); return l ? 'the house at ' + l.st + ' is rented from a household that is gone' : null; }, 'rent goes to someone who is here, or the bank'],
+  ['S3', (T) => { const e = T.E.find((x) => x.k === 'loandenied' && x.x && x.x.why === 'nocash'); return e ? 'the bank turned someone down for want of money: ' + ST.text(e) : null; }, 'the bank never runs out of money to lend'],
+  ['S3', (T, w) => { if (w !== 'hist') return null; const a = S3BHOUSE(T); return a >= 470 && a <= 570 ? null : 'the average mortgaged owner pays ' + Math.round(a) + ' a month for the house (470-570)'; }, 'a mortgage costs about what housing cost before'],
+  ['S3', (T, w) => { if (w !== 'hist') return null; const n = (T.BL || []).length; return n >= 40 && n <= 140 ? null : 'the bank holds ' + n + ' loans (40-140)'; }, 'the bank holds 40-140 loans'],
+  ['S3', (T) => { const b = (T.BL || []).find((x) => !T.H[x.h] || T.H[x.h].gone || !(x.left > 0) || (x.why === 'house' && !(T.H[x.h].pr > 0))); return b ? 'bank loan ' + b.i + ' (' + b.why + ') is owed by nobody or by nothing' : null; }, 'every bank loan is owed by a household here'],
+  ['S3', (T) => { const e = T.E.find((x) => ['loandenied', 'boughtrent', 'evicted', 'underwater'].indexOf(x.k) >= 0 && !(x.c && x.c.length)); return e ? e.k + ' cites nothing: ' + ST.text(e) : null; }, 'the bank and the houses cite their causes']
+);
 // Kinds too rare for 3 towns that must happen at least once in tests/many.js's 40 towns (its --kinds count).
 const MANYKINDS = ['displaced', 'rebuilt', 'spared', 'livedown', 'brokeagain', 'askedmoney'];
 
@@ -504,7 +519,9 @@ const warnLim = (name, v, mark) => { if (v > mark) console.log('WARN ' + name + 
 if (prev && !FAST) {
   if (S12) lim('founding cost (vs stage S1, +3.2% at most for S1.2)', out.costMean, prev.costMean * 1.032);
   else if (S2) lim('founding cost (vs stage S1.5, +8% at most for S2)', out.costMean, prev.costMean * 1.08);
-  else if (S3) lim('founding cost (vs stage S2, +6% at most for S3)', out.costMean, prev.costMean * 1.06);
+  // S3-B (the bank, mortgages, landlords, people moving near family) adds its own work to every month of the past; with
+  // the owner's "I'm not too worried about speed and size" the S3 cap is +12%, warning past the plan's +6%.
+  else if (S3) { warnLim('founding cost (vs stage S2, +6%)', out.costMean, prev.costMean * 1.06); lim('founding cost (vs stage S2, +12% at most for S3)', out.costMean, prev.costMean * 1.12); }
   else lim('founding cost (vs the last stage, +3% at most)', out.costMean, prev.costMean * 1.03);
   // S1 sets its own play cap (PLAN S1-C step 2): the whole of S1, the town's clock included, may add 0.3 ms a day of
   // play over stage S0 (in calibration units, at S0's calibration). Every later stage: +10% over the last.
@@ -514,6 +531,8 @@ if (prev && !FAST) {
   // played 5 years, S2 plays 5% slower than S1.5 (13.6 s against 12.9 s), while seed 7 alone in this run reads 9 to 17%
   // (it holds 324 people after its ten years, against 309 a version before). As for S1.2: past +10% it warns, past +20% it stops.
   else if (S2) { warnLim('ms per play day (vs stage S1.5, +10%)', out.msDayR, prev.msDayR * 1.1); lim('ms per play day (vs stage S1.5, +20% at most for S2)', out.msDayR, prev.msDayR * 1.2); }
+  // S3: the same wish; play warns past +10% and stops past +20% (seed 7's town itself changes with S3-B).
+  else if (S3) { warnLim('ms per play day (vs stage S2, +10%)', out.msDayR, prev.msDayR * 1.1); lim('ms per play day (vs stage S2, +20% at most for S3)', out.msDayR, prev.msDayR * 1.2); }
   else lim('ms per play day (vs the last stage, +10% at most)', out.msDayR, prev.msDayR * 1.1);
   if (S12) { lim('save KB after founding (stage S1 + 88 for S1.2)', out.kb, prev.kb + 88); warnLim('KB a year of play (stage S1 + 10)', out.kbYr, prev.kbYr + 10); lim('KB a year of play (the owner\'s stop)', out.kbYr, 75); }
   // (The save's growth in play is seed 7 alone: S2 on seeds 1-6, 8 and 9 grows 52.0 KB a year against 51.6 before its last fix,
@@ -651,6 +670,24 @@ if (prev && !FAST) {
   console.log('Expectations: ' + EXPECT.length + ' rows, ' + FORCE.length + ' forced runs.');
 }
 
+// ---- S3-B on the old-save fixture: a town from before S3 opens with a mortgage for every owner still paying one, and
+// nobody owes more on the house than it is worth. ----
+{
+  const fx = path.join(__dirname, 'old-save-prev.json.gz');
+  if (fs.existsSync(fx)) {
+    const keepT = ST.T, keepC = ST.C;
+    try {
+      const T = ST.unpack(zlib.gunzipSync(fs.readFileSync(fx)).toString());
+      const own = T.H.filter((h) => !h.gone && h.m.length && h.own && h.mort > 0 && h.pl >= 0 && T.L[h.pl].k === 'home');
+      const under = own.filter((h) => h.pr > ST.X.value(T.L[h.pl]) || h.under), none = own.filter((h) => !ST.mortOf(h));
+      if (!T.bank || !T.BL) fail('S3-B: the old save opened without the bank');
+      if (under.length) fail('S3-B: on the old save ' + under.length + ' owners start out owing more than the house is worth');
+      if (none.length) fail('S3-B: on the old save ' + none.length + ' owners paying a mortgage have no loan at the bank');
+      if (T.E.some((e) => e.k === 'underwater')) fail('S3-B: the old save\'s step made an underwater event');
+      console.log('Old save: ' + own.length + ' mortgages at the bank, ' + under.length + ' underwater.');
+    } finally { ST.T = keepT; ST.C = keepC; }
+  }
+}
 // ---- S2-B on the old-save fixture (a town from before S2, tests/old-save-prev.json.gz): a low stretch kept its end day;
 // opened with this code it keeps its start day and ends when life gets better, so someone low whose old end day falls in
 // the first year of play is still low that day, unless a 'lifted' event names them first. ----
@@ -765,7 +802,7 @@ if (prev && !FAST) {
   // S0.7-A (Y76): money moves only through ST.mv / ST.mvSet (sim5.js): no sim file writes h.sav, a business's cash or the
   // town budget by itself (any alias too: `B.cash` with B = T.bud). The only exceptions are the money functions' own bodies
   // and a write that moves no money, marked `// mv-ok: why` and listed here.
-  const MVOK = ['sim3.js: t2.sav += Math.round(amt / hs.length)']; let mvok = 0;
+  const MVOK = ['sim3.js: t2.sav += Math.round(amt / hs.length)', 'sim7.js: B.cash = Math.round(B.cash + n)']; let mvok = 0;
   fs.readdirSync(path.join(__dirname, '../src')).filter((f) => /^sim\d+\.js$/.test(f)).forEach((f) => {
     let src = fs.readFileSync(path.join(__dirname, '../src', f), 'utf8');
     if (f === 'sim5.js') { const i = src.indexOf('// ---------- every dollar'), j = src.indexOf('ST.mvHeld = '); src = src.slice(0, i) + src.slice(j); }

@@ -92,7 +92,7 @@
         if (h.gone) return;
         const head = ST.adults(h)[0] || P(h.m[0]), rebuild = !h1 && h.own && h.sav > -4000, fam = h.m.slice();
         const kin = adultsHere().filter((o) => o.hh !== h.i && HH(o) && HH(o).pl >= 0 && HH(o).pl !== l.i && ['parent', 'child', 'sibling'].indexOf(ST.kin(head, o)) >= 0).sort((a, b) => (ST.kin(head, a) === 'parent' ? 0 : 1) - (ST.kin(head, b) === 'parent' ? 0 : 1) || a.id - b.id)[0];
-        const home = T.L.find((x) => x.k === 'home' && !x.hh.length && !x.ab && !x.hold && x !== l) || ST.vacantHome();
+        const home = ST.vacantHome(head, Math.max(0, h.sav)); // (S3-B, I35: near family and work; the burned house still has them in it)
         const motel = rebuild ? T.L.find((x) => x.k === 'motel' && x.biz && !x.biz.closed) : null;
         let where = '', d, stay = null;
         // Staying with kin, they live in the kin's household for now; who they are, their savings and their pets are
@@ -100,7 +100,7 @@
         if (rebuild && kin) { const kh = HH(kin); stay = { m: h.m.slice(), kh: kh.i, sav: Math.max(0, h.sav), pets: h.pets.map((x) => x.n), hl: (h.hl || []).map((x) => x.n + '|' + x.d) }; kh.pets = kh.pets.concat(h.pets); h.pets = []; h.m.slice().map(P).forEach((p) => ST.joinHH(p, kh)); kh.ten += 10; where = 'kin'; }
         else if (rebuild && home && home !== l) { ST.settle(h, home); where = 'house'; }
         else if (rebuild && motel) { ST.settle(h, motel); where = 'motel'; }
-        else if (home && home !== l) { h.own = 0; ST.settle(h, home); where = 'moved'; }
+        else if (home && home !== l) { if (h.own) ST.bankEnd(h, 'house'); h.own = 0; ST.settle(h, home); where = 'moved'; } // (the insurance pays off the mortgage, S3-B)
         else if (kin) { const kh = HH(kin); h.m.slice().map(P).forEach((p) => ST.joinHH(p, kh)); kh.ten += 15; where = 'joined'; }
         else { ST.leaveHH(h, 'after losing the house', [e]); return; }
         // The family feels the loss; the kin who take them in are named, but it is not their loss to carry.
@@ -247,7 +247,7 @@
       const got = profit + (b.rin || 0); if (b.rin) b.rin = 0;
       b.red = got < 0 ? b.red + 1 : Math.max(0, b.red - 1);
       b.q = clamp(b.q + (owner ? (owner.t[TR.wit] - 50) / 120 : -0.3) + rnd() - 0.5, 10, 98);
-      if (b.loan > 0 && b.cash > 6000) { const pay = Math.min(b.loan, 500); ST.mv('b', pl, 'out', null, pay, 'loanpay'); b.loan -= pay; ST.X.dbAdd(pl, 'o', pay); }
+      if (b.loan > 0 && b.cash > 6000) { const pay = Math.min(b.loan, 500); ST.mv('b', pl, 'out', null, pay, 'loanpay'); b.loan -= pay; ST.X.dbAdd(pl, 'o', pay); ST.bankIn(pay); }
       // The owner's draw (S1.2-C): 60% goes home, the rest is what the owner spends away from town (or all of it, with nobody home).
       if (b.cash > 24000) { const take = Math.round((b.cash - 24000) * 0.5) + 600, home = owner && HH(owner) ? Math.round(take * 0.6) : 0; if (home) ST.mv('b', pl, 'h', HH(owner), home, 'draw'); ST.mv('b', pl, 'out', null, take - home, 'drawaway'); ST.X.dbAdd(pl, 'o', take); }
       if (b.cash < 0 && b.red >= 3 && b.staff.length && ch(0.5)) {
@@ -262,7 +262,8 @@
         const oh = owner ? HH(owner) : null;
         if (oh && oh.sav > 9000 && ch(0.6)) ST.mv('h', oh, 'b', pl, 7000, 'propup');
         // The bank will carry a shop that is worth saving, up to a point.
-        else if (owner && (b.loan || 0) < 16000 && b.q > 35 && owner.rep > -30 && ch(0.7)) { ST.mv('in', null, 'b', pl, 8000, 'bankloan'); b.loan = (b.loan || 0) + 8000; }
+        // (S3-B, R49: the manager decides, X.bankAsk, sim7.js.)
+        else if (owner && HH(owner) && (b.loan || 0) + ST.shopOwed(HH(owner)) < 16000 && b.q > 35 && owner.rep > -30 && ST.shopLoan(owner, pl, 8000, hardCause(pl).concat([b.ev, owner.why.biz]).find((x) => x != null && x > 0 && T.ei[x]) || -1)) { /* carried */ }
         else ST.closeBiz(pl, hardCause(pl), 'broke');
       } else if (profit > 0 && b.cash > 14000 && b.red === 0 && b.cap < def.cap + 2 && ch(0.07)) b.cap++;
     });
@@ -401,7 +402,6 @@
       });
     });
   }
-  const BUY = 12000, BUILD = 15000;
   // Each household's month comes round on its own day, the 1st to the 28th by its number (S1.2-C: all of them on the
   // 15th put a month's bills, hard times and house buying into the first week of play, which the seam check read as a burst).
   function households() {
@@ -415,7 +415,11 @@
       const bill = ch(0.03) ? 600 + ri(30) * 100 : 0;
       // Money sent home to a parent (S3-A, R36, sim7.js) comes out of the month's spending first.
       const rm = h.rem ? ST.remitDue(h) : 0; if (rm) mo.spend = Math.max(0, mo.spend - rm);
-      ST.mvSet('h', h, Math.round(h.sav + mo.inc - mo.out - mo.spend - bill), 'round', mo.inc, 'income', -mo.out, 'costs', -mo.spend, 'spending', -bill, 'bill');
+      // Rent to a landlord in town goes to their household; the bank's loans are paid (S3-B, sim7.js).
+      const rent = mo.lord ? mo.rent : 0;
+      ST.mvSet('h', h, Math.round(h.sav + mo.inc - (mo.out - rent) - mo.spend - bill - mo.bank), 'round', mo.inc, 'income', -(mo.out - rent), 'costs', -mo.spend, 'spending', -bill, 'bill', -mo.bank, 'loanpay');
+      if (rent) ST.mv('h', h, 'h', mo.lord, rent, 'rent');
+      ST.bankPaid(h, mo);
       // Savings past $60,000 (1990 dollars): half of what is over goes to the bank in Milford and to taxes (S1.2-C, a real flow).
       if (rm) ST.mv('h', h, 'h', T.H[h.remTo], rm, 'sendhome');
       if (h.blow != null) ST.blowMonth(h); // a windfall being run through (S3-A, R57)
@@ -437,9 +441,15 @@
         if (!p || p.hh !== h.i || !here(p) || (!p.job && p.st !== 'commute') || h.sav > 12000 || C.day - h.j2.d > 1100) { if (p && here(p) && p.hh === h.i) ev('moment', [p.id], { m: 1, x: { t: '{0} gave up the second job. ' + (h.sav > 12000 ? 'The family is back on its feet.' : 'It was wearing ' + (p.sex === 'm' ? 'him' : 'her') + ' down.'), c: 'money' }, c: [h.j2.ev] }); h.j2 = null; }
         else p.n[0] = Math.max(0, p.n[0] - 6);
       } else if (h.why.tight != null && h.sav < mo.out * 2 && ad.length && ch(0.05)) secondJob(h, ad);
-      if (h.sav < -9500 && ad.length) {
-        // The bank takes the house, or the landlord has had enough.
-        const e = ev('foreclosed', ad.map((p) => p.id), { m: 3, c: [h.why.broke], p: h.pl, x: { own: h.own ? 1 : 0 }, f: -3 });
+      // A landlord in town who is not so kind puts a family out sooner (S3-B, R48: deep behind on the rent).
+      const hard = !h.own && mo.lord && h.sav < -5000 && ST.adults(mo.lord).length && ST.adults(mo.lord)[0].t[TR.kind] < 55;
+      if ((h.sav < -9500 || hard || ST.behind(h) >= 3) && ad.length && h.why.broke != null) {
+        // The bank takes the house (its manager named, S3-B), or the landlord has had enough: a landlord in town puts
+        // them out by name ('evicted').
+        const lh = !h.own && h.pl >= 0 ? ST.lordHH(T.L[h.pl], h) : null, mgr = h.own && h.pr > 0 ? ST.X.bankMgr() : -1;
+        const e = lh && ST.adults(lh).length ? ST.evict(h, lh, ad) : ev('foreclosed', mgr >= 0 && h.m.indexOf(mgr) < 0 ? [ad[0].id, mgr] : ad.map((p) => p.id), { m: 3, c: [h.why.broke, h.why.under], p: h.pl, x: mgr >= 0 && h.m.indexOf(mgr) < 0 ? { own: h.own ? 1 : 0, mgr: 1 } : { own: h.own ? 1 : 0 }, f: -3 });
+        if (mgr >= 0 && h.m.indexOf(mgr) < 0) { ad.forEach((p) => { ST.bump1(p, P(mgr), -20, -10); p.why['grudge' + mgr] = e; }); }
+        if (h.own) ST.bankEnd(h, 'house', 1);
         const kin = adultsHere().filter((o) => o.hh !== h.i && HH(o) && HH(o).m.length < 6 && ['parent', 'child', 'sibling'].indexOf(ST.kin(ad[0], o)) >= 0)[0];
         ST.mvSet('h', h, -1500, 'forgiven');
         if (kin && ch(0.6)) { const kh = HH(kin); mem.forEach((p) => ST.joinHH(p, kh)); kh.ten += 20; ev('movedin', [ad[0].id, kin.id], { m: 2, c: [e], p: kh.pl, x: { from: -1 } }); }
@@ -447,12 +457,8 @@
         return;
       }
       // A place of their own: a down payment, and the bank holds the rest as a mortgage.
-      if (!h.own && !h.tmp && h.sav > BUY && ad.length && ch(0.12)) {
-        // Creek-side lots are cheap because of the water. Before there is a levee only some will risk it.
-        const home = T.L.find((l) => l.k === 'home' && !l.hh.length && !l.ab && !l.hold), lot = home ? null : ST.emptyLot('res') || (T.flags.levee || ch(0.3) ? ST.emptyLot('creek') : null);
-        if (home) { const was = home.was.length ? home.was[home.was.length - 1] : ''; ST.settle(h, home); h.own = 1; home.own = h.i; ST.mv('h', h, 'out', null, BUY - 3000, 'downpay'); h.mort = 180; ST.welcome(h, ev('boughthome', ad.map((p) => p.id), { m: 2, p: home.i, x: { was: was }, f: 2 })); }
-        else if (lot && h.sav > BUILD - (lot.z === 'creek' ? 3000 : 0)) { ST.buildHome(h, lot); ST.mv('h', h, 'out', null, BUILD - (lot.z === 'creek' ? 6000 : 3000), 'build'); h.mort = 200; ST.welcome(h, ev('builthome', ad.map((p) => p.id), { m: 2, p: lot.i, f: 3 })); }
-      }
+      // (S3-B, R47: at what the house is worth, a fifth down and a mortgage from the bank, ST.buyHome in sim7.js.)
+      if (!h.own && !h.tmp && h.sav > 6000 && ad.length && ch(0.12)) ST.buyHome(h, ad);
     })(T.H[i]);
   }
   // Pets, on the household's own day of the month too.
@@ -659,7 +665,9 @@
     grads.forEach((p) => {
       const h = HH(p); p.edu = 1; p.st = 'jobless'; p.jl = C.day;
       const famBiz = p.pa.map((id) => (id >= 0 ? P(id) : null)).some((x) => x && x.job && x.job.role === 'owner');
-      if ((p.gp != null ? p.gp > 2.85 : p.t[TR.wit] > 60) && ch(ST.TUNE.college.v - (h && h.sav < 0 ? 0.25 : 0))) { ST.leave1(p, 'college', [e], 1, 1380 + ri(60)); away++; }
+      // College costs 4,000 a year (S3-B, R36): the parents pay up to 30% of what they have, the rest is a loan from the
+      // bank; turned down, half of them do not go after all (the mill, or the city).
+      if ((p.gp != null ? p.gp > 2.85 : p.t[TR.wit] > 60) && ch(ST.TUNE.college.v - (h && h.sav < 0 ? 0.25 : 0)) && ST.collegeGo(p, h, e)) away++;
       else if (ch(0.04 + 0.03 * ST.WY(C.y).war + 0.02 * ST.WY(C.y).draft)) { ST.leave1(p, 'enlisted', [e], 1, 1460 + ri(700)); away++; }
       else if (!famBiz && (p.t[TR.amb] > 70 ? ch(0.4) : idle > 12 ? ch(0.3) : ch(ST.TUNE.city.v))) { ST.leave1(p, 'the city', [e], 1); away++; }
     });
