@@ -882,6 +882,34 @@
     return { text: text, plain: plain, short: W.plainNames(parts[0]), ids: ids.filter((id, i, a) => a.indexOf(id) === i).slice(0, 3) };
   };
 
+  // S3-A (R26): what the town thinks of the family name someone was born with. { ln, s, word, line } or null.
+  W.famWord = (s) => (s >= 8 ? 'well thought of' : s <= -8 ? 'a hard name' : 'mixed');
+  W.famName = (p) => {
+    const T = ST.T, f = p && T.fam ? T.fam[p.bn] : null; if (!f) return null;
+    return { ln: p.bn, s: f.s, word: W.famWord(f.s), line: 'The ' + p.bn + ' name: ' + W.famWord(f.s) };
+  };
+  // Money sent home every month (S3-A, R36): 'Sends home $150 a month', or for the parents' home 'Gets $150 a month
+  // from Tammy'. Null when neither.
+  W.sendsHome = (h) => {
+    const T = ST.T; if (!h) return null;
+    if (h.rem && h.remTo != null && T.H[h.remTo] && !T.H[h.remTo].gone) return 'Sends home ' + ST.cash(h.rem) + ' a month';
+    const from = T.H.filter((x) => !x.gone && x.rem && x.remTo === h.i && x.m.length);
+    if (!from.length) return null;
+    const kid = (x) => { const a = ST.adults(x).find((p) => p.pa.some((id) => h.m.indexOf(id) >= 0)) || P(x.m[0]); return a ? a.fn : 'family'; };
+    return 'Gets ' + ST.cash(from.reduce((s, x) => s + x.rem, 0)) + ' a month from ' + ST.list(from.map(kid));
+  };
+  // Town at a glance (S3-A): the five best and five worst names of families with someone living here, each with the
+  // event the town brings up first. { best: [{ ln, s, word, n, e }], worst: [...] }
+  W.famNames = () => W.cache('famnames', () => {
+    const T = ST.T, n = {}, out = { best: [], worst: [] }; if (!T.fam) return out;
+    T.live.forEach((id) => { const p = P(id); if (p) n[p.bn] = (n[p.bn] || 0) + 1; });
+    const all = Object.keys(T.fam).filter((ln) => n[ln]).map((ln) => ({ ln: ln, s: T.fam[ln].s, word: W.famWord(T.fam[ln].s), n: n[ln] }));
+    const ev = (x, best) => { const id = ST.famWorst ? ST.famWorst(T, x.ln, best) : -1; return id > 0 && T.ei[id] && ST.printable(T.ei[id]) ? T.ei[id] : null; };
+    out.best = all.filter((x) => x.s >= 8).sort((a, b) => b.s - a.s || (a.ln < b.ln ? -1 : 1)).slice(0, 5).map((x) => Object.assign(x, { e: ev(x, true) }));
+    out.worst = all.filter((x) => x.s <= -8).sort((a, b) => a.s - b.s || (a.ln < b.ln ? -1 : 1)).slice(0, 5).map((x) => Object.assign(x, { e: ev(x, false) }));
+    return out;
+  });
+
   // E15: public roles, as gold tags. Mayor, Council, the town's top jobs, owners, and who leads the circles.
   const POSTS = { principal: 'Principal', doctor: 'Doctor', 'police chief': 'Police chief', pastor: 'Pastor', 'bank manager': 'Bank manager', 'town clerk': 'Town clerk', librarian: 'Librarian' };
   const LEADW = { vfd: 'Fire chief', choir: 'Leads the choir', league: 'Little League coach', lodge: 'Heads the Lodge' };
@@ -1011,7 +1039,7 @@
   // all (how many there are), hidden (how many "Show all" adds), came (year, when they came from somewhere else) }.
   // The person's own events (even ones only you know: the Story tab is your view), grandchildren born, parents, a
   // husband or wife and children dying. About twelve, keeping marriage, children and deaths; newest first.
-  const KEEPK = { wedding: 1, divorce: 1, birth: 1, death: 1, engaged: 1, arrived: 1, widowed: 1, crash: 1, displaced: 1 };
+  const KEEPK = { wedding: 1, divorce: 1, birth: 1, death: 1, engaged: 1, arrived: 1, widowed: 1, crash: 1, displaced: 1, gift: 1, windfall: 1 };
   W.life = (p, now, all) => {
     const T = ST.T, seen = {}, items = [];
     const add = (e, k) => { if (!e || seen[e.i] || !ST.visible(e, now) || ST.dupe(e)) return; seen[e.i] = 1; items.push({ e: e, k: k }); };
@@ -1159,7 +1187,10 @@
     budget: (e, x) => 'Town ends the year ' + (x.net < 0 ? 'in the red' : 'ahead'),
     spent: (e, x) => x.on && 'Town pays for ' + x.on,
     vote: (e, x) => ST.D.ISSUES[x.k] && 'Council ' + (x.pass ? 'says yes to ' : 'says no to ') + ST.D.ISSUES[x.k] + (x.ay ? ', ' + (x.pass ? x.ay.length + '-' + x.nay.length : x.nay.length + '-' + x.ay.length) : ''),
-    seat: (e, x, a) => a && a + ' gets a council seat'
+    seat: (e, x, a) => a && a + ' gets a council seat',
+    // S3-A (R57, R26): luck, and a family name turned around.
+    windfall: (e, x, a) => a && x.amt && (x.k === 'ticket' ? a + ' wins ' + ST.cash(x.amt, e.d) + ' on a scratch ticket' : x.k === 'gravel' ? a + ' sells gravel rights for ' + ST.cash(x.amt, e.d) : a + ' inherits ' + ST.cash(x.amt, e.d)),
+    livedown: (e, x, a) => a && x.ln && a + ' turns the ' + x.ln + ' name around'
   };
   // E28: a short headline, the way a small paper would set it. Falls back to the first sentence of the story.
   W.headline = (e) => {
@@ -1461,8 +1492,8 @@
   // A story about one of your people is its own item, first. Two or more births, deaths, weddings, moves or police and
   // court stories make one item each, a step above the biggest of them. Small moments (two or more) come last, oldest
   // first, up to four to a card, each card saying which days it covers. Everything else stays one item per story.
-  const GROUPK = { birth: 'births', death: 'deaths', wedding: 'weddings', arrived: 'moves', left: 'moves', scattered: 'moves', arrest: 'cases', charged: 'cases', verdict: 'cases', jailed: 'cases', questioned: 'cases', confess: 'cases', cold: 'cases', anniv: 'small', lifted: 'small', outburst: 'cases' };
-  const GROUPPOSE = { births: 'cheer', deaths: 'sad', weddings: 'blush', moves: 'talk', cases: 'squint', small: 'talk' };
+  const GROUPK = { birth: 'births', death: 'deaths', wedding: 'weddings', arrived: 'moves', left: 'moves', scattered: 'moves', arrest: 'cases', charged: 'cases', verdict: 'cases', jailed: 'cases', questioned: 'cases', confess: 'cases', cold: 'cases', anniv: 'small', lifted: 'small', outburst: 'cases', windfall: 'money', keptit: 'money', brokeagain: 'money' };
+  const GROUPPOSE = { births: 'cheer', deaths: 'sad', weddings: 'blush', moves: 'talk', cases: 'squint', small: 'talk', money: 'cheer' };
   // The kind of card a story goes on when there are two or more like it: small moments all go together, last.
   const groupOf = (e) => GROUPK[e.k] || (e.m <= 1 ? 'small' : null);
   const groupHead = (kind, n) => {
@@ -1471,6 +1502,7 @@
     if (kind === 'deaths') return N + ' people died';
     if (kind === 'weddings') return N + ' weddings';
     if (kind === 'moves') return N + ' people coming and going';
+    if (kind === 'money') return N + ' money stories';
     return N + ' police and court stories';
   };
   const groupNames = (kind, evs) => {
@@ -1558,6 +1590,12 @@
     if (item.kind === 'one' && item.e.k === 'death' && item.e.x && item.e.x.od === 2) return { text: v('od', item.e.x.first ? ['That one shouldn’t have happened.', 'The first time the paper has said it out loud.', 'A hard one. Go easy today.'] : ['That one shouldn’t have happened.', 'The pills took another one.', 'A hard one. Go easy today.']), pose: 'sad' };
     if (item.kind === 'one' && item.e.k === 'trailerfire') return { text: v('trailerfire', ['A trailer goes up fast.', 'Fire out at the trailer park.']), pose: 'squint' };
     if (item.kind === 'one' && item.e.k === 'defend') { const d0 = P(item.e.w[0]), s0 = P(item.e.w[1]), fam = d0 && s0 && ST.kin(d0, s0); return { text: v('defend', fam ? ['Family sticks up for family.', 'Not everybody believes everything they hear.'] : ['Now that’s a friend.', 'Not everybody believes everything they hear.']), pose: 'cheer' }; }
+    // Luck (S3-A, R57): money from nowhere, kept or run through; a near miss at the mill; a name turned around.
+    if (item.kind === 'money') return { text: item.evs.some((e) => e.k === 'windfall') ? v('money', ['Somebody’s buying the next round.', 'Money, money, money.', 'Somebody got lucky.']) : v('money2', ['Money comes, money goes.', 'Easy come, easy go.']), pose: item.evs.some((e) => e.k === 'windfall') ? 'cheer' : 'talk' };
+    if (item.kind === 'one' && item.e.k === 'windfall') return { text: v('windfall', ['Somebody’s buying the next round.', 'Well, would you look at that.', 'Somebody got lucky.']), pose: 'cheer' };
+    if (item.kind === 'one' && item.e.k === 'brokeagain') return { text: v('brokeagain', ['Easy come, easy go.', 'All gone, just like that.']), pose: 'sad' };
+    if (item.kind === 'one' && item.e.k === 'spared') return { text: v('spared', ['That was close. Too close.', 'It could have been anyone on that line.']), pose: 'sad' };
+    if (item.kind === 'one' && item.e.k === 'livedown') return { text: v('livedown', ['A name can change, if you work at it.', 'Proved them all wrong.']), pose: 'cheer' };
     if (item.kind === 'small') return { text: v('small', SMALLSAY), pose: 'talk' };
     return { text: v(CSAY[item.pose] ? item.pose : 'talk', CSAY[item.pose] || CSAY.talk), pose: item.pose };
   };

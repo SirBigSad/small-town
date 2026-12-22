@@ -29,6 +29,7 @@
     h += btn('go', 'secrets', 'secret-hero', '<span class="eyebrow">' + icon('lock', 'xs') + ' Nobody in town can see this</span><span class="t-h2">Only you know</span><p>' + (sec.length ? sec.length + (sec.length === 1 ? ' secret' : ' secrets') + ': who is hiding what, who else knows, and who it would hurt.' : 'No secrets right now. That never lasts.') + '</p>'
       + (who.length ? '<span class="faces">' + who.slice(0, 5).map((id) => LOOK.face(P(id), 32, { ring: false })).join('') + '</span>' : ''));
     h += UI.glance(A);
+    h += UI.famNames(A);
     // The town in numbers (E34).
     const mayor = T.council.mayor >= 0 ? P(T.council.mayor) : null, cases = W.caseCount(), kids = T.live.filter((id) => P(id).st === 'student').length;
     h += label('The town') + '<div class="list boxed">'
@@ -79,6 +80,17 @@
     return label('Town at a glance') + '<div class="card glance"><div class="gtop"><svg class="gring" viewBox="0 0 120 120" width="120" height="120" aria-hidden="false"><g transform="rotate(-90 60 60)">' + ring + '</g></svg>'
       + '<div class="gbig"><b class="num">' + T.live.length + '</b><span>people live here</span><small>Where they spend the day. Tap a group to see who.</small></div></div>'
       + '<div class="glegend">' + legend + '</div></div>';
+  };
+
+  // ---------- Family names (S3-A, R26): the best thought of and the hardest, with what the town brings up ----------
+  UI.famNames = (A) => {
+    W.use(A);
+    const fn = W.famNames ? W.famNames() : { best: [], worst: [] };
+    if (!fn.best.length && !fn.worst.length) return '';
+    const row = (x, good) => LOOK.row({ act: 'glance', arg: 'fam:' + x.ln, icon: good ? 'star' : 'bolt', iconCls: good ? 'gold' : '', title: 'The ' + esc(x.ln) + ' name', sub: esc(x.word.replace(/^./, (c) => c.toUpperCase())) + ' · ' + (x.n === 1 ? 'one here' : x.n + ' here') + (x.e ? ' · ' + esc(W.headline(x.e)) + ', ' + ST.year(x.e.d) : '') });
+    return label('Family names') + '<p class="hint">A family name follows you: at work, at the polls, in front of a jury and when you marry. Tap one for everyone born with it.</p>'
+      + (fn.best.length ? '<div class="list boxed">' + fn.best.map((x) => row(x, true)).join('') + '</div>' : '')
+      + (fn.worst.length ? '<div class="list boxed">' + fn.worst.map((x) => row(x, false)).join('') + '</div>' : '');
   };
 
   // ---------- Only you know (E21, E36): chips, the favourite children folded, every secret sealed until tapped ----------

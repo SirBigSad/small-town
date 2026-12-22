@@ -20,6 +20,8 @@ const YR = 365, CI = !!process.env.CI;
 // Every list in a saved town by path: arrays as [] and maps whose keys are all numbers (ids, years) as {}; other objects
 // are walked by key. For each path: items n, JSON bytes b, instances, the biggest instance, the same counted inside living
 // people only (nL, bL; for paths under T.P[]) and the 5 biggest holders (the top-level owner, e.g. a person).
+// Maps keyed by a name rather than an id (S3-A: T.fam, by birth surname) are walked as maps too.
+const NAMEKEYED = { 'T.fam': 1 };
 const isMap = (o) => { const k = Object.keys(o); if (!k.length) return false; for (let i = 0; i < k.length; i++) if (!/^-?\d+$/.test(k[i])) return false; return true; };
 function walkLists(T, opts) {
   opts = opts || {};
@@ -36,7 +38,7 @@ function walkLists(T, opts) {
       const q = p + '[]'; add(q, o, o.length, owner, live);
       const top = owner == null && q.indexOf('[]') === q.length - 2 && q.split('[]').length === 2;
       for (let i = 0; i < o.length; i++) walk(o[i], q, top ? q.slice(0, -2) + '[' + i + ']' : owner, top && p === 'T.P' ? !!liveSet[i] && !o[i].d && !o[i].aw : live);
-    } else if (isMap(o)) {
+    } else if (isMap(o) || (NAMEKEYED[p] && Object.keys(o).length)) {
       const q = p + '{}', k = Object.keys(o); add(q, o, k.length, owner, live);
       for (let i = 0; i < k.length; i++) walk(o[k[i]], q, owner == null && p.indexOf('[]') < 0 && p.indexOf('{}') < 0 ? q.slice(0, -2) + '{' + k[i] + '}' : owner, live);
     } else { const k = Object.keys(o); for (let i = 0; i < k.length; i++) walk(o[k[i]], p + '.' + k[i], owner, live); }

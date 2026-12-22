@@ -39,7 +39,7 @@ function fixedTown() {
   const file = path.join(CACHE, 'seed7.json');
   let str = fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : null;
   // The cache belongs to this version of the simulation: a town founded by older rules is founded again.
-  ['data', 'sim1', 'sim2', 'sim3', 'sim4', 'sim5', 'sim6', 'sim13'].forEach((f) => require('../src/' + f + '.js'));
+  ['data', 'sim1', 'sim2', 'sim3', 'sim4', 'sim5', 'sim6', 'sim7', 'sim13'].forEach((f) => require('../src/' + f + '.js'));
   const ST = global.ST;
   if (str) { try { const o = JSON.parse(str); if (o.sim !== ST.SIM) str = null; } catch (e) { str = null; } }
   if (!str) {

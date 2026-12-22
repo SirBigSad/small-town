@@ -104,7 +104,8 @@ const LAWTEST = {
   // family of anyone in it still refusing it.
   'k-refuse-out': (ST, T) => { const nk = (x, p) => r0(x, p), r0 = (x, p) => x.kn[p.id] != null && x.ab.indexOf(p.id) < 0 && x.ab.concat(x.v[x.kn[p.id]] ? x.v[x.kn[p.id]].w : []).every((a) => a === p.id || (p.sp !== a && !ST.kin(p, T.P[a])));
     const r = first(T.R, (x) => !x.dead && live(T).some((p) => nk(x, p)), 'rumor with a hearer who is no kin'), q = live(T).find((p) => nk(r, p)); r.pub = 1; r.no = r.no || {}; r.no[q.id] = 1; },
-  'k-defend': (ST, T) => { const r = first(T.R, (x) => !x.dead && !x.pub && x.ab.every((id) => !T.P[id].d) && Object.keys(x.kn).some((k) => x.ab.indexOf(+k) < 0 && !(x.no && x.no[k]) && T.P[+k] && !T.P[+k].d), 'quiet rumor'), q = +Object.keys(r.kn).find((k) => r.ab.indexOf(+k) < 0 && !(r.no && r.no[k]) && T.P[+k] && !T.P[+k].d); addEv(T, 'defend', [q, r.ab[0], r.ab[0]], { x: { r: r.i }, c: [r.ev] }); },
+  // (A quiet story about someone living; if nobody but them has heard it in the test town, someone living hears it.)
+  'k-defend': (ST, T) => { const r = first(T.R, (x) => !x.dead && !x.pub && x.ab.length && x.ab.every((id) => !T.P[id].d), 'quiet rumor'); if (!Object.keys(r.kn).some((k) => r.ab.indexOf(+k) < 0 && !(r.no && r.no[k]) && T.P[+k] && !T.P[+k].d)) { const o = T.P[T.live.find((id) => r.ab.indexOf(id) < 0 && !T.P[id].aw)]; r.kn[o.id] = 0; (o.kn = o.kn || []).push(r.i); } const q = +Object.keys(r.kn).find((k) => r.ab.indexOf(+k) < 0 && !(r.no && r.no[k]) && T.P[+k] && !T.P[+k].d); addEv(T, 'defend', [q, r.ab[0], r.ab[0]], { x: { r: r.i }, c: [r.ev] }); },
   'k-memory-event': (ST, T) => { first(live(T), (x) => x.mem && x.mem.length, 'person with memories').mem.push([T.eid + 5000, 0]); },
   // ---- Place ----
   'p-closed-shop': (ST, T) => { const l = first(T.L, (x) => x.biz && !x.biz.pub && !x.biz.closed && x.biz.staff.length && x.k !== 'farm', 'shop with staff'); l.biz.closed = T.day; l.biz.cash = 0; },
@@ -184,7 +185,7 @@ function run(ST, pack) {
 }
 module.exports = { LAWTEST, run, answers };
 if (require.main === module) {
-  ['data', 'sim1', 'sim2', 'sim3', 'sim4', 'sim5', 'sim6', 'sim13', 'view', 'view2', 'words', 'audit', 'laws'].forEach((f) => require('../src/' + f + '.js'));
+  ['data', 'sim1', 'sim2', 'sim3', 'sim4', 'sim5', 'sim6', 'sim7', 'sim13', 'view', 'view2', 'words', 'audit', 'laws'].forEach((f) => require('../src/' + f + '.js'));
   const { found } = require('./found.js'); found(7); const t = Date.now(), f = run(global.ST, global.ST.pack());
   f.forEach((m) => console.log('FAIL', m));
   console.log(f.length ? f.length + ' problems' : 'Each of the ' + global.ST.LAWS.length + ' laws catches its own fault (' + ((Date.now() - t) / 1000).toFixed(1) + ' s).');

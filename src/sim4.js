@@ -336,7 +336,7 @@
     }
     if (c.bully == null) {
       if (a >= 14) c.bully = -1;
-      else if (a >= 8 && C.students.length > 4 && chw(0.006)) { const q = P(C.students[ri(C.students.length)]), d = age(q) - a; if (q !== p && d > 0.8 && d < 4.5 && q.t[TR.temper] > 58 && q.t[TR.kind] < 46) { c.bully = q.id; ST.bump1(p, q, -35, -30); ST.bump1(q, p, -5, 0); p.t[TR.nerve] = clamp(p.t[TR.nerve] + 6, 2, 98); mom([q.id, p.id], '{0} has been waiting for {1f} behind the gym after school.', 'trouble', { s: 1 }); } }
+      else if (a >= 8 && C.students.length > 4 && chw(0.006 * X.bullyX(p))) { const q = P(C.students[ri(C.students.length)]), d = age(q) - a; if (q !== p && d > 0.8 && d < 4.5 && q.t[TR.temper] > 58 && q.t[TR.kind] < 46) { c.bully = q.id; ST.bump1(p, q, -35, -30); ST.bump1(q, p, -5, 0); p.t[TR.nerve] = clamp(p.t[TR.nerve] + 6, 2, 98); mom([q.id, p.id], '{0} has been waiting for {1f} behind the gym after school.', 'trouble', { s: 1 }); } }
     }
     if (c.teach == null && a >= 11 && chw(0.01) && !T.flags.schoolClosed) {
       const sch = find('school'), ts = sch ? sch.biz.staff.map(P).filter((t) => t.job.role !== 'janitor' && t.job.role !== 'cook') : [];
@@ -458,7 +458,7 @@
     [[p, q], [q, p]].forEach((x) => { const kid = x[0], inl = x[1]; kid.pa.map((id) => (id >= 0 ? P(id) : null)).forEach((par) => {
       if (!par || !here(par)) return;
       const fam = inl.pa.some((id) => id >= 0 && par.r[id] && par.r[id][4]);
-      const v = inl.rep / 3 + inl.t[TR.kind] / 5 - (inl.nat ? 0 : 8) - (fam ? 40 : 0) - (inl.drink >= 2 ? 15 : 0) + rnd() * 34 - 20;
+      const v = inl.rep / 3 + ST.famPts(inl, 10) + inl.t[TR.kind] / 5 - (inl.nat ? 0 : 8) - (fam ? 40 : 0) - (inl.drink >= 2 ? 15 : 0) + rnd() * 34 - 20;
       ST.bump1(par, inl, v, v / 2);
       if (v < -14) { mom([par.id, inl.id], '{0} did not smile in a single wedding photo.', 'love'); par.why['grudge' + inl.id] = e; }
     }); });
@@ -1065,7 +1065,7 @@
       if (c.sus.length < 3 && ch(0.2)) {
         const cu = c.cu >= 0 ? P(c.cu) : null, v = c.v >= 0 ? P(c.v) : null; let s = null;
         if (cu && here(cu) && c.sus.indexOf(cu.id) < 0 && ch(0.5 + skill * 0.45)) s = cu;
-        else { let bv = -1e9; for (let i = 0; i < 14; i++) { const x = pick(adults); if (x === v || c.sus.indexOf(x.id) >= 0 || (chief && x === chief)) continue; const sc = (v ? -ST.aff(v, x) : 0) + (x.rep < 0 ? -x.rep : 0) + (!x.nat && C.day - x.arr < 1100 ? 18 : 0) + (x.why.theft != null || x.why.dui != null ? 14 : 0) + rnd() * 30; if (sc > bv) { bv = sc; s = x; } } }
+        else { let bv = -1e9; for (let i = 0; i < 14; i++) { const x = pick(adults); if (x === v || c.sus.indexOf(x.id) >= 0 || (chief && x === chief)) continue; const sc = (v ? -ST.aff(v, x) : 0) + (x.rep < 0 ? -x.rep : 0) + (!x.nat && C.day - x.arr < 1100 ? 18 : 0) + (x.why.theft != null || x.why.dui != null ? 14 : 0) - ST.famPts(x, 5) + rnd() * 30; if (sc > bv) { bv = sc; s = x; } } }
         if (s) { c.sus.push(s.id); s.rep = clamp(s.rep - 3, -100, 100); ev('questioned', [s.id], { m: 1, c: [c.ev], x: { k: c.k, cs: c.i } }); }
       }
       if (c.pts > 1.1 && c.sus.length) {
@@ -1086,7 +1086,7 @@
     const v = c.v >= 0 ? P(c.v) : null;
     const pool = ranked(T.live.map(P).filter((p) => age(p) >= 25 && p !== def && p !== v && !ST.kin(p, def) && !ST.step(p, def) && !(p.ex && p.ex.indexOf(def.id) >= 0) && !(v && (ST.kin(p, v) || ST.step(p, v) || (p.ex && p.ex.indexOf(v.id) >= 0) || p.hh === v.hh)) && !p.jail && !(p.job && T.L[p.job.pl].k === 'police')), () => 0, 1).slice(0, 6);
     let g = 0; const votes = [];
-    pool.forEach((j) => { const yes = c.evd * 100 - ST.aff(j, def) / 2.5 + (def.rep < 0 ? 12 : 0) + (def.nat ? 0 : 8) + rnd() * 45 > 62; votes.push(yes ? 1 : 0); if (yes) g++; });
+    pool.forEach((j) => { const yes = c.evd * 100 - ST.aff(j, def) / 2.5 + (def.rep < 0 ? 12 : 0) + (def.nat ? 0 : 8) - ST.famPts(def, 5) + rnd() * 45 > 62; votes.push(yes ? 1 : 0); if (yes) g++; });
     const guilty = g >= 5; c.jury = pool.map((j) => j.id); c.votes = votes; c.g = g; c.st = 'closed'; c.verdict = guilty ? 1 : 0; c.wrong = guilty && def.id !== c.cu ? 1 : 0;
     c.vev = ev('verdict', [def.id].concat(c.jury), { m: 3, c: [c.cev], p: hall ? hall.i : undefined, h: 15, x: { k: c.k, cs: c.i, guilty: guilty ? 1 : 0, g: g, n: pool.length }, f: -2 });
     if (guilty) { ST.todo(C.day + 1, 'jail', { p: def.id, ev: c.vev, mo: c.k === 'arson' ? 24 + ri(36) : c.k === 'cook' ? 18 + ri(30) : c.k === 'burglary' ? 10 + ri(14) : 6 + ri(8) }); if (c.wrong) ST.X.shift(def, TR.faith, -10, c.vev); if (c.wrong && c.cu >= 0 && P(c.cu)) P(c.cu).why.guilt = c.vev; else if (!c.wrong) outCase(c); }

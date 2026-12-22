@@ -1644,6 +1644,8 @@ body.lefty .dctrl { flex-direction: row-reverse; }
 .famline .ff + .ff { margin-left: -7px; }
 .famline .ff .face { box-shadow: 0 0 0 2px var(--bg); }
 .famline .t { min-width: 0; }
+.famname { margin: var(--s-1) auto 0; text-align: center; }
+.famname .fnlink { background: none; border: 0; padding: 4px 8px; min-height: 32px; font: 600 13px/18px var(--f-ui); color: var(--frog); }
 /* a whole life: "Because:" under a row, and the quiet years between */
 .liferow .because { font: 400 13px/18px var(--f-ui); color: var(--ink-3); }
 .liferow.plain { cursor: default; }

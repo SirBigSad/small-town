@@ -266,8 +266,23 @@ FORCE.push(['S2', 'trailerfire', (C) => {
   ST.TEST.meth = 1; ST.TEST.cook = 40;
 }, 2, (C) => { const f = C.E.find((e) => e.k === 'trailerfire'); return !f ? 'no trailer burned' : !(f.c || []).some((c) => C.ei[c] && C.ei[c].k === 'cook') ? 'the trailer fire does not cite the cooking' : !C.cases.some((c) => c.k === 'cook') ? 'no case opened' : null; }]);
 
+// S3-A (R26, R36, R57): the family name, a head start, luck. S3REC is filled by the watchers below (tests only):
+// each move out of the parents' house as [the parents' savings, the new home's], and each hire by the name's standing.
+const S3REC = { hs: [], hire: { g: 0, b: 0, ga: 0, ba: 0 } };
+const famSpread = (T) => Object.keys(T.fam || {}).filter((k) => Math.abs(T.fam[k].s) > 5).length;
+EXPECT.push(
+  ['S3', 'gift', 30, 0, 'folks with money help a grown child with the first place'],
+  ['S3', 'windfall', 1, 0, 'now and then luck: a scratch ticket, an inheritance, gravel under a farm'],
+  ['S3', (T) => { const n = famSpread(T); return n >= 10 ? null : 'only ' + n + ' family names stand above 5 or below -5 (at least 10)'; }, 'family names are spread out'],
+  ['S3', (T) => { const k = Object.keys(T.fam || {}).find((x) => !T.fam[x].ev.every((id) => !T.ei[id] || ST.FAMD[T.ei[id].k] !== undefined) || T.fam[x].ev.length > 6); return k ? 'the ' + k + ' name holds ' + JSON.stringify(T.fam[k].ev) : null; }, 'a name holds only the events that moved it'],
+  ['S3', (T, w) => { if (w !== 'play') return null; const L = T.live.map(ST.P).filter((p) => T.day - p.b < 3650 && T.day - p.b > 30 && T.fam[p.bn]).sort((x, y) => T.fam[y.bn].s - T.fam[x.bn].s), n3 = Math.floor(L.length / 3), g = L.slice(0, n3), b = L.slice(-n3); const av = (a) => a.reduce((s, p) => s + p.rep, 0) / a.length, avs = (a) => a.reduce((s, p) => s + T.fam[p.bn].s, 0) / a.length; if (n3 < 10 || avs(g) - avs(b) < 8) return 'too few children born in play (' + L.length + ') across names far enough apart (' + (n3 ? (avs(g) - avs(b)).toFixed(1) : 0) + ')'; return av(g) > av(b) + 1 ? null : 'children of the best names stand at ' + av(g).toFixed(1) + ', of the worst at ' + av(b).toFixed(1); }, 'a baby starts where the family name stands (the best third of names against the worst)'],
+  ['S3', (T, w) => { if (w !== 'hist' || T.seed !== 11) return null; const a = S3REC.hs.slice().sort((x, y) => x[0] - y[0]), q = Math.floor(a.length / 4); if (q < 20) return 'only ' + a.length + ' moves out of the parents\' house recorded (80)'; const av = (l) => l.reduce((s, x) => s + x[1], 0) / l.length, lo = av(a.slice(0, q)), hi = av(a.slice(-q)); return hi >= 2 * lo ? null : 'children of the top quarter start with ' + Math.round(hi) + ', of the bottom quarter ' + Math.round(lo) + ' (at least twice)'; }, 'a head start: richer parents, a bigger start'],
+  ['S3', (T, w) => { if (w !== 'hist' || T.seed !== 11) return null; const h = S3REC.hire; if (h.g < 20 || h.b < 20) return 'too few hires from the best (' + h.g + ') and the worst (' + h.b + ') names (20 each)'; return h.g / h.ga > h.b / h.ba ? null : 'hires per grown-up: best names ' + (h.g / h.ga).toFixed(2) + ', worst ' + (h.b / h.ba).toFixed(2); }, 'at work, the best names are hired more'],
+  ['S3', (T) => { const e = T.E.find((x) => ['gift', 'sendhome', 'windfall', 'askedmoney', 'brokeagain', 'keptit', 'spared', 'livedown'].indexOf(x.k) >= 0 && !(x.c && x.c.length)); return e ? e.k + ' cites nothing: ' + ST.text(e) : null; }, 'luck and the family cite their causes'],
+  ['S3', (T) => { const h = T.H.find((x) => x.rem && (x.remTo == null || !T.H[x.remTo] || x.remTo === x.i)); return h ? 'household ' + h.i + ' sends money home to nobody' : null; }, 'money home goes to a home']
+);
 // Kinds too rare for 3 towns that must happen at least once in tests/many.js's 40 towns (its --kinds count).
-const MANYKINDS = ['displaced', 'rebuilt'];
+const MANYKINDS = ['displaced', 'rebuilt', 'spared', 'livedown', 'brokeagain', 'askedmoney'];
 
 module.exports = { ROOTS, OLDKINDS, EXPECT, FORCE, MANYKINDS };
 if (require.main !== module) return;
@@ -280,7 +295,7 @@ const watch = (e) => {
   const T = ST.T, c = phase; c[e.k] = (c[e.k] || 0) + 1;
   const a = ST.P(e.w[0]), b = e.w.length > 1 ? ST.P(e.w[1]) : null, nm = (p) => (p ? ST.full(p) : '?');
   if (e.k === 'argue' && e.x && ST.NBTOPICS && ST.NBTOPICS[e.x.t]) { c.nbtopic = (c.nbtopic || 0) + 1; if (!(a && b && ST.isNb(a, b))) (c.nbbad = c.nbbad || []).push(nm(a) + ' and ' + nm(b) + ' about ' + e.x.t); }
-  if (e.k === 'welcomed') { const cause = e.c && T.ei[e.c[0]]; if (!(a && b && ST.isNb(a, b)) || !cause || !{ arrived: 1, boughthome: 1, builthome: 1 }[cause.k]) (c.welbad = c.welbad || []).push(nm(a) + ' to ' + nm(b)); else c.welcite = (c.welcite || 0) + 1; }
+  if (e.k === 'welcomed') { const cause = e.c && T.ei[e.c[0]]; if (!(a && b && ST.isNb(a, b)) || !cause || !({ arrived: 1, boughthome: 1, builthome: 1 }[cause.k] || (cause.k === 'keptit' && cause.x && cause.x.k === 'house'))) (c.welbad = c.welbad || []).push(nm(a) + ' to ' + nm(b)); else c.welcite = (c.welcite || 0) + 1; }
   if (e.k === 'scattered') { const cause = e.c && T.ei[e.c[0]]; if (!cause || cause.k !== 'closed') (c.scbad = c.scbad || []).push(ST.plName(T.L[e.p]) + ' in ' + ST.year(e.d)); }
   if ((e.k === 'argue' || e.k === 'favor' || e.k === 'told') && (!ST.HOURED || ST.HOURED.indexOf(e.k) < 0 || e.h == null)) (c.hourbad = c.hourbad || []).push(e.k + ' in ' + ST.year(e.d));
   if (e.k === 'argue') c.argue = (c.argue || 0) + 1;
@@ -302,6 +317,9 @@ const watch = (e) => {
   if (e.k === 'dating' && a && b && ((e.d - a.b) / 365.25 >= 18) !== ((e.d - b.b) / 365.25 >= 18)) (c.datebad = c.datebad || []).push(nm(a) + ' and ' + nm(b) + ' in ' + ST.year(e.d));
 };
 if (ST.HK) ST.HK.ev.push(watch); // (older code under --speed has no hook lists)
+// S3-A: a grown child's start next to the parents' savings, and hires by the family name (only looking).
+if (ST.headStart) { const h0 = ST.headStart; ST.headStart = (p, h, nh) => { const s = h.sav, r = h0(p, h, nh); if (phase && phase !== CREATED.play) S3REC.hs.push([s, nh.sav]); return r; }; }
+if (ST.famS) { const h0 = ST.hire; ST.hire = (p, pl, role) => { if (phase && phase !== CREATED.play) { const s = ST.famS(p); if (s >= 8) S3REC.hire.g++; else if (s <= -8) S3REC.hire.b++; } return h0(p, pl, role); }; ST.hook('year', () => { if (!phase || phase === CREATED.play) return; const T = ST.T; for (const id of T.live) { const p = T.P[id]; if ((T.day - p.b) / 365.25 < 18 || (T.day - p.b) / 365.25 >= 64) continue; const s = ST.famS(p); if (s >= 8) S3REC.hire.ga++; else if (s <= -8) S3REC.hire.ba++; } }); }
 // New friendships in play (S1-B): affection crossing 40 between two people not kin and not of one household, and how
 // many of them share a usual or a circle. Wraps ST.bump only to look; the town is unchanged.
 {
@@ -445,11 +463,18 @@ if (base) {
   lim('save KB after founding (build 14 + 150)', out.kb, base.kb + 150);
   lim('KB a year of play (build 14 + 40)', out.kbYr, base.kbYr + 40);
   seeds.forEach((s) => lim('kept events, seed ' + s + ' (build 14 + 1,200)', out.events[s], base.events[s] + 1200));
-  seeds.forEach((s) => { if (Math.abs(out.red[s] - base.red[s]) > 5) fail('households in the red, seed ' + s + ': ' + out.red[s] + '% against ' + base.red[s] + '%'); });
+  // From S3 as the savings below: the three seeds' mean within 5 points of build 14's, one seed within 7 (seed 11's
+  // 136 homes read 0% with S3-A against 2.9% with S2 and 5.9% in build 14; over seeds 1-12, 1.2% against S2's 1.3%).
+  if (ST.SIM < 8 || !ST.headStart) seeds.forEach((s) => { if (Math.abs(out.red[s] - base.red[s]) > 5) fail('households in the red, seed ' + s + ': ' + out.red[s] + '% against ' + base.red[s] + '%'); });
+  else { const dm = seeds.reduce((a, s) => a + out.red[s] - base.red[s], 0) / seeds.length; if (Math.abs(dm) > 5) fail('households in the red: ' + r2(dm) + ' points from build 14 on the mean of seeds ' + seeds.join(', ')); seeds.forEach((s) => { if (Math.abs(out.red[s] - base.red[s]) > 7) fail('households in the red, seed ' + s + ': ' + out.red[s] + '% against ' + base.red[s] + '%'); }); }
   // The middle home's savings stay within 70-140% of build 14 (PLAN 1.9; S1.2-C's ST.TUNE.keep brought them back there
   // after the money back-edits stopped estates paying from nowhere). tests/life.js holds them to real numbers too.
-  const savLo = 0.7;
-  seeds.forEach((s) => { const r = out.medSav[s] / base.medSav[s]; if (base.medSav[s] > 0 && (r < savLo || r > 1.4)) fail('median savings, seed ' + s + ': ' + out.medSav[s] + ' against ' + base.medSav[s]); });
+  // From S3 (the head start, R36) the band is the three seeds' mean; one seed alone may read 60-160%. One seed's middle
+  // home swings with its own past: with the same S3-A code, seeds 1-24 read 0.79x to 1.58x stage S2's own town (mean
+  // 1.12x), and seed 11 alone went from 1.29x to 1.43x of build 14 between two changes that moved no money.
+  const savLo = 0.7, savR = seeds.map((s) => out.medSav[s] / base.medSav[s]), savM = savR.reduce((a, x) => a + x, 0) / savR.length;
+  if (ST.SIM < 8 || !ST.headStart) seeds.forEach((s) => { const r = out.medSav[s] / base.medSav[s]; if (base.medSav[s] > 0 && (r < savLo || r > 1.4)) fail('median savings, seed ' + s + ': ' + out.medSav[s] + ' against ' + base.medSav[s]); });
+  else { if (savM < savLo || savM > 1.4) fail('median savings at ' + r2(savM) + 'x build 14 (the mean of seeds ' + seeds.join(', ') + ')'); seeds.forEach((s, i) => { if (savR[i] < 0.6 || savR[i] > 1.6) fail('median savings, seed ' + s + ': ' + out.medSav[s] + ' against ' + base.medSav[s]); }); }
   const dr = seeds.reduce((a, s) => a + out.drinkers[s], 0) / seeds.reduce((a, s) => a + base.drinkers[s], 0); if (dr < 0.5 || dr > 2) fail('living drinkers at ' + r2(dr) + 'x build 14');
   DECADE.forEach((k) => { const r = out.decade[k] / base.decade[k]; if (r < 0.6 || r > 1.7) fail(k + ' per decade at ' + r2(r) + 'x build 14'); });
   console.log('Against build 14: founding ' + r2(out.costMean / base.costMean) + 'x, play ' + r2(out.msDayR / base.msDayR) + 'x, look-ahead ' + r2(out.peekR / base.peekR) + 'x, save ' + (out.kb - base.kb >= 0 ? '+' : '') + (out.kb - base.kb) + ' KB, ' + (out.kbYr - base.kbYr >= 0 ? '+' : '') + r2(out.kbYr - base.kbYr) + ' KB a year.');
@@ -468,10 +493,18 @@ const S12 = prev && prev.when === 'SIM 5' && ST.SIM === 6;
 // alone founding may cost up to 8% more than stage S1.5 and the save after founding be up to 100 KB bigger. The caps
 // against build 14 above are unchanged.
 const S2 = prev && prev.when === 'SIM 7' && ST.SIM === 8;
+// S3 (Money and houses): every new head start and windfall sends seed 7's own past another way. Over seeds 1, 2, 4, 5,
+// 6, 8, 9 and 10 the save after founding is smaller than stage S2's (1,676 KB against 1,699 on average), while seed 7
+// alone reads 1,724 against 1,581 (729 people on record against 653). Founding costs 1.04x on seeds 3, 7 and 11 for the
+// same reason (seed 3 now holds 664 people on record against 561). The owner said (Part 6g question 1) "I'm not too
+// worried about speed and size", so for S3 alone founding may cost up to 6% more than stage S2 and the save after
+// founding be up to 160 KB bigger; play keeps its +10%.
+const S3 = prev && prev.when === 'SIM 8' && (ST.SIM === 8 || ST.SIM === 9);
 const warnLim = (name, v, mark) => { if (v > mark) console.log('WARN ' + name + ' ' + v + ' is over the plan\'s mark ' + r2(mark)); };
 if (prev && !FAST) {
   if (S12) lim('founding cost (vs stage S1, +3.2% at most for S1.2)', out.costMean, prev.costMean * 1.032);
   else if (S2) lim('founding cost (vs stage S1.5, +8% at most for S2)', out.costMean, prev.costMean * 1.08);
+  else if (S3) lim('founding cost (vs stage S2, +6% at most for S3)', out.costMean, prev.costMean * 1.06);
   else lim('founding cost (vs the last stage, +3% at most)', out.costMean, prev.costMean * 1.03);
   // S1 sets its own play cap (PLAN S1-C step 2): the whole of S1, the town's clock included, may add 0.3 ms a day of
   // play over stage S0 (in calibration units, at S0's calibration). Every later stage: +10% over the last.
@@ -486,6 +519,7 @@ if (prev && !FAST) {
   // (The save's growth in play is seed 7 alone: S2 on seeds 1-6, 8 and 9 grows 52.0 KB a year against 51.6 before its last fix,
   // while seed 7 alone went from 47.9 to 54.1. As for S1.2, past the mark it warns; the owner's stop of 75 KB stops it.)
   else if (S2) { lim('save KB after founding (stage S1.5 + 100 for S2)', out.kb, prev.kb + 100); warnLim('KB a year of play (last stage + 4)', out.kbYr, prev.kbYr + 4); lim('KB a year of play (the owner\'s stop)', out.kbYr, 75); }
+  else if (S3) { lim('save KB after founding (stage S2 + 160 for S3)', out.kb, prev.kb + 160); lim('KB a year of play (last stage + 4)', out.kbYr, prev.kbYr + 4); }
   else { lim('save KB after founding (last stage + 15)', out.kb, prev.kb + 15); lim('KB a year of play (last stage + 4)', out.kbYr, prev.kbYr + 4); }
   console.log('Against the last stage (' + prev.when + '): founding ' + r2(out.costMean / prev.costMean) + 'x, play ' + r2(out.msDayR / prev.msDayR) + 'x.');
 }

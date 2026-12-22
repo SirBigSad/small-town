@@ -1103,7 +1103,7 @@ ST.GUIDE.forEach((c, i) => draw('guide ' + c[0], () => UI.guide(A), () => { V.ar
   { const T0 = T.day, sch = T.flags.schoolClosed; T.flags.schoolClosed = 0; for (let y = 2027; y <= 2030; y++) { const d0 = ST.dnum(y, 4, 28); const g = ST.comingUp({ day: d0, hour: 0, min: 0 }, 14).filter((x) => /Graduation/.test(x.t)); if (g.length !== 1) bad('Coming up does not list graduation once', y + ' ' + g.length); g.forEach((x) => { const c = ST.ymd(x.d); if (c.dow !== 6 || x.h !== 14) bad('Coming up puts graduation on the wrong day or hour', y + '-' + (c.m + 1) + '-' + c.d + ' ' + x.h); }); } T.flags.schoolClosed = sch; T.day = T0; }
   // A planned wedding is listed at the hour and place planned at the engagement.
   { T.todo.push({ d: T.day + 5, k: 'wedding', a: a.id, b: b.id, ev: -1, hall: 1, hr: 11 }); const da = a.dt, db = b.dt; a.dt = b.id; b.dt = a.id;
-    const w = ST.comingUp({ day: T.day, hour: 0, min: 0 }, 10).filter((x) => /get married/.test(x.t)).pop(); if (!w || w.h !== 11 || !/town hall/.test(w.t)) bad('Coming up lists a planned wedding at the wrong hour or place', w ? w.h + ' ' + w.t : 'none');
+    const w = ST.comingUp({ day: T.day, hour: 0, min: 0 }, 10).filter((x) => /get married/.test(x.t) && x.t.indexOf(a.fn) >= 0 && x.t.indexOf(b.fn) >= 0).pop(); if (!w || w.h !== 11 || !/town hall/.test(w.t)) bad('Coming up lists a planned wedding at the wrong hour or place', w ? w.h + ' ' + w.t : 'none');
     T.todo.pop(); a.dt = da; b.dt = db; }
   // Voice openers: never "..., and And" and never "Now, ... now".
   { const fakeP = (v) => ({ id: 12345, v: v, fn: 'X' }); for (let sd = 0; sd < 300; sd++) [1, 3].forEach((v) => ['And you still left a nickel tip at the diner.', 'It’s $1.02 at the diner now, can you believe it.'].forEach((t) => { const o = ST.say ? ST.say(fakeP(v), t, sd) : null; if (o && (/, and And|, and It’s|Now, .*\bnow\b/i.test(o))) bad('a voice opener stacks up', o); })); }
@@ -1538,7 +1538,7 @@ ST.GUIDE.forEach((c, i) => draw('guide ' + c[0], () => UI.guide(A), () => { V.ar
   const bad = (w) => { fails++; console.log('FAIL S2-A: ' + w); }, W = ST.W, before = ST.pack();
   const txt2 = (h) => h.replace(/<[^>]+>/g, ' ');
   const page = (p, tab) => { const H2 = DA.harness(ST, T, { quiet: true }); W.use(H2.A); W.cache.clear(); try { return H2.draw('s2a ' + tab, () => UI.person(H2.A), () => { H2.V.arg = p.id; H2.V.tab = tab; }); } finally { W.use(A); W.cache.clear(); } };
-  const r = T.R.find((x) => !x.dead && Object.keys(x.kn).some((k) => x.ab.indexOf(+k) < 0 && P(+k) && !P(+k).d && !P(+k).aw));
+  const r = T.R.find((x) => !x.dead && !x.pub && Object.keys(x.kn).some((k) => x.ab.indexOf(+k) < 0 && P(+k) && !P(+k).d && !P(+k).aw)); // a story still told in whispers (a windfall is out from the start, S3-A)
   if (!r) bad('no rumor with a listener to test');
   else {
     const q = P(+Object.keys(r.kn).find((k) => r.ab.indexOf(+k) < 0 && P(+k) && !P(+k).d && !P(+k).aw)), no0 = r.no, dq0 = r.dq, hadNo = 'no' in r, hadDq = 'dq' in r;
@@ -1546,7 +1546,7 @@ ST.GUIDE.forEach((c, i) => draw('guide ' + c[0], () => UI.guide(A), () => { V.ar
       r.no = Object.assign({}, no0 || {}); r.no[q.id] = 1; if (r.dq) { r.dq = Object.assign({}, dq0); delete r.dq[q.id]; }
       const d = txt2(page(q, 'mind')); if (!/[Ww]on’t believe it/.test(d)) bad(ST.full(q) + '’s Details do not say Won’t believe it');
       V.arg = r.i; const rh = txt2(UI.rumor(A)); drawn++; if (!/believe it/.test(rh)) bad('the rumor page lists nobody who won’t believe it'); if (BAD.test(rh)) bad('the rumor page reads wrong');
-      r.no = no0; r.dq = Object.assign({}, dq0 || {}); r.dq[q.id] = 1;
+      r.no = Object.assign({}, no0 || {}); delete r.no[q.id]; r.dq = Object.assign({}, dq0 || {}); r.dq[q.id] = 1; // (q may be one who already won't believe it)
       if (!/Doubts it/.test(txt2(page(q, 'mind')))) bad(ST.full(q) + '’s Details do not say Doubts it');
     } finally { r.no = no0; r.dq = dq0; if (!hadNo) delete r.no; if (!hadDq) delete r.dq; }
   }
@@ -1634,7 +1634,8 @@ ST.GUIDE.forEach((c, i) => draw('guide ' + c[0], () => UI.guide(A), () => { V.ar
   const txt2 = (h) => h.replace(/<[^>]+>/g, ' ');
   const page = (p, tab) => { const H2 = DA.harness(ST, T, { quiet: true }); W.use(H2.A); W.cache.clear(); try { return H2.draw('s2c ' + tab, () => UI.person(H2.A), () => { H2.V.arg = p.id; H2.V.tab = tab; }); } finally { W.use(A); W.cache.clear(); } };
   const evPage = (e) => { const H2 = DA.harness(ST, T, { quiet: true }); W.use(H2.A); W.cache.clear(); try { return H2.draw('s2c event', () => UI.event(H2.A), () => { H2.V.arg = e.i; }); } finally { W.use(A); W.cache.clear(); } };
-  const L = T.live.map(P).filter((x) => ST.age(x, T.day) >= 30 && ST.age(x, T.day) < 60 && HH(x) && !x.ill && !x.pill), p = L[0], q = L[1];
+  const wNow = (x) => { if (ST.K(T).wor) delete ST.K(T).wor[x.id]; return ST.worry(x); }; // (this week's, not one kept from before the tests above)
+  const L = T.live.map(P).filter((x) => ST.age(x, T.day) >= 30 && ST.age(x, T.day) < 60 && HH(x) && !x.ill && !x.pill && !/^(layoff|sick|grief)$/.test((wNow(x) || {}).k)), p = L[0], q = L[1]; // (a layoff, someone ill at home or a deep grief weighs more than the pills)
   const inj = T.E.find((e) => e.k === 'hurt' && T.ei[e.i]) || T.E.find((e) => e.k === 'moment' && T.ei[e.i]);
   if (!p || !inj) bad('nobody to test');
   else {
@@ -1690,6 +1691,71 @@ ST.GUIDE.forEach((c, i) => draw('guide ' + c[0], () => UI.guide(A), () => { V.ar
   W.softOn = soft0;
   if (ST.pack() !== before) bad('the S2-C checks changed the town');
   console.log('S2-C: the pills and the true cause under Only you know, on their mind, how two people talk, ' + evs.length + ' new lines checked.');
+}
+// S3-A (R26, R36, R57): the family name under a name and on the Town tab, People by the name born with, money sent
+// home on a house's page and the household's, the parents' help on the Story tab, the money card in Catch up, the new
+// kinds' words.
+{
+  const bad = (w) => { fails++; console.log('FAIL S3-A: ' + w); }, W = ST.W, before = ST.pack();
+  const txt2 = (h) => h.replace(/<[^>]+>/g, ' ');
+  const page = (p, tab) => { const H2 = DA.harness(ST, T, { quiet: true }); W.use(H2.A); W.cache.clear(); try { return H2.draw('s3a ' + tab, () => UI.person(H2.A), () => { H2.V.arg = p.id; H2.V.tab = tab; }); } finally { W.use(A); W.cache.clear(); } };
+  const drawIt = (name, fn, set) => { const H2 = DA.harness(ST, T, { quiet: true }); W.use(H2.A); W.cache.clear(); try { return H2.draw(name, () => fn(H2.A), () => set && set(H2.V)); } finally { W.use(A); W.cache.clear(); } };
+  const ad = T.live.map(P).filter((x) => ST.age(x, T.day) >= 25 && HH(x) && T.fam && T.fam[x.bn]);
+  const p = ad[0], q = ad.find((x) => x.hh !== (p && p.hh) && HH(x) && HH(x).pl >= 0);
+  if (!T.fam || !p || !q) bad('no family names to test');
+  else {
+    const f = T.fam[p.bn], s0 = f.s;
+    try {
+      f.s = 30; let now = txt2(page(p, 'now'));
+      if (!new RegExp('The ' + p.bn + ' name: well thought of').test(now)) bad(ST.full(p) + '’s page does not say the ' + p.bn + ' name is well thought of');
+      f.s = -30; now = txt2(page(p, 'now'));
+      if (!new RegExp('The ' + p.bn + ' name: a hard name').test(now)) bad(ST.full(p) + '’s page does not say the ' + p.bn + ' name is a hard name');
+      const town = txt2(drawIt('s3a town', (A2) => UI.more(A2)));
+      if (!/Family names/.test(town) || town.indexOf('The ' + p.bn + ' name') < 0) bad('the Town tab’s Family names does not list the ' + p.bn + ' name');
+      if (BAD.test(town)) bad('the Town tab reads wrong');
+      const ppl = drawIt('s3a people', (A2) => UI.people(A2), (V2) => { V2.pf = 'g:fam:' + p.bn; V2.pseg = 'people'; });
+      const others = T.live.map(P).filter((x) => x.bn !== p.bn && ST.age(x, T.day) >= 18).slice(0, 40);
+      if (ppl.indexOf(ST.full(p)) < 0 && ppl.indexOf(p.fn) < 0) bad('People filtered to the ' + p.bn + ' name does not list ' + ST.full(p));
+      if (others.some((x) => ppl.indexOf('data-arg="' + x.id + '"') >= 0 && x.bn !== p.bn)) bad('People filtered to the ' + p.bn + ' name lists someone born with another name');
+      if (!/Born a /.test(txt2(ppl))) bad('People filtered to a family name has no chip saying so');
+    } finally { f.s = s0; W.cache.clear(); }
+    // Money sent home: the sender's house and household page say how much; the parents' household page says from whom.
+    const hq = HH(q), hp = HH(p), keep = JSON.stringify({ rem: hq.rem, remTo: hq.remTo });
+    try {
+      hq.rem = 150; hq.remTo = hp.i;
+      const pl = txt2(drawIt('s3a place', (A2) => UI.place(A2), (V2) => { V2.arg = hq.pl; }));
+      if (!/Sends home \$[\d,]+ a month/.test(pl)) bad('the house of a household sending money home does not say so: ' + pl.slice(0, 160));
+      const hh = txt2(drawIt('s3a hh', (A2) => UI.hh(A2), (V2) => { V2.arg = hq.i; }));
+      if (!/Sends home \$[\d,]+ a month/.test(hh)) bad('the household page does not say it sends money home');
+      const hh2 = txt2(drawIt('s3a hh2', (A2) => UI.hh(A2), (V2) => { V2.arg = hp.i; }));
+      if (!/Gets \$[\d,]+ a month from/.test(hh2)) bad('the parents’ household page does not say who sends money');
+    } finally { const k = JSON.parse(keep); if (k.rem == null) { delete hq.rem; delete hq.remTo; } else Object.assign(hq, k); }
+    // The parents' help on the Story tab.
+    const kid = T.live.map(P).find((x) => x.why && x.why.gift != null && T.ei[x.why.gift]);
+    if (!kid) bad('nobody in the test town was helped with a first place');
+    else if (!/helped with the first place/.test(txt2(page(kid, 'life')))) bad(ST.full(kid) + '’s Story tab does not show the help with the first place');
+  }
+  // The new kinds read whole, a windfall's headline, and the money card in Catch up with Roger's line.
+  const farm = T.L.find((l) => l.k === 'farm'), ml = T.L[T.millId];
+  const evs = [{ k: 'gift', w: [p.id], x: { amt: 2400 } }, { k: 'sendhome', w: [p.id], x: { amt: 150 } }, { k: 'windfall', w: [p.id], m: 3, x: { k: 'ticket', amt: 40000 } },
+    { k: 'windfall', w: [p.id], m: 3, x: { k: 'inherit', amt: 60000, from: 'Aunt Opal in Ohio' } }, { k: 'windfall', w: [p.id], m: 3, p: farm ? farm.i : -1, x: { k: 'gravel', amt: 90000 } },
+    { k: 'askedmoney', w: [p.id, q.id], x: { amt: 0 } }, { k: 'askedmoney', w: [p.id, q.id], x: { amt: 1600 } }, { k: 'brokeagain', w: [p.id] }, { k: 'keptit', w: [p.id], p: HH(p).pl, x: { k: 'house', amt: 30000 } },
+    { k: 'keptit', w: [p.id], x: { k: 'bank' } }, { k: 'spared', w: [q.id], p: ml ? ml.i : -1, x: { dead: p.id } }, { k: 'livedown', w: [p.id], m: 3, x: { ln: p.bn } }];
+  const made = [];
+  evs.forEach((o) => { const e = Object.assign({ i: T.eid + 63000 + made.length, d: T.day - 2, h: 15, m: 2, c: [] }, o); T.ei[e.i] = e; T.E.push(e); made.push(e); });
+  try {
+    made.forEach((e) => {
+      const t = ST.text(e); if (!t || t === e.k || BAD.test(t) || /undefined|NaN|\[object/.test(t)) bad(e.k + ' reads “' + t + '”');
+      if (!ST.CATMAP[e.k]) bad(e.k + ' has no group');
+      if (e.m >= 3 && (!W.headline(e) || /undefined|NaN/.test(W.headline(e)) || W.headline(e) === t)) bad(e.k + ' has no headline of its own: ' + W.headline(e));
+      const fp = ST.diary(P(e.w[0]), e.d, { day: e.d, hour: 23 }).map((x) => x.t).join(' '); if (BAD.test(fp) || /undefined|NaN/.test(fp)) bad(e.k + '’s diary reads “' + fp + '”');
+    });
+    const wf = made.filter((e) => e.k === 'windfall' || e.k === 'brokeagain'), items = W.groupNews(wf, []), card = items.find((x) => x.kind === 'money');
+    if (!card) bad('two windfalls do not share a money card in Catch up');
+    else if (!/next round|lucky|Money/.test(W.catchSay(card, 0).text)) bad('Roger’s line over the money card reads “' + W.catchSay(card, 0).text + '”');
+  } finally { made.forEach(() => { const e = T.E.pop(); delete T.ei[e.i]; }); W.cache.clear(); }
+  if (ST.pack() !== before) bad('the S3-A checks changed the town');
+  console.log('S3-A: the family name on a page, the Town tab and People, money sent home, the help with a first place, the money card, ' + evs.length + ' new lines checked.');
 }
 fails += H.fails; drawn += H.drawn;
 console.log(drawn + ' screens drawn.');

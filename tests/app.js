@@ -1071,7 +1071,7 @@ const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) fails++
     const pz1 = await ez(() => { ST.APP.S.paused = true; for (let i = 0; i < 30; i++) ST.stepDay(); const o = JSON.parse(ST.packLight()); ST.PLAYERKEYS.concat(['rd']).forEach((k) => { delete o[k]; }); return JSON.stringify(o); });
     const node = require('child_process').execFileSync(process.execPath, ['-e', `
       global.window = global; const fs = require('fs');
-      ['data', 'yard', 'sim1', 'sim2', 'sim3', 'sim4', 'sim5', 'sim6', 'sim13', 'view', 'view2'].filter((f) => fs.existsSync(${JSON.stringify(SRC)} + '/' + f + '.js')).forEach((f) => require(${JSON.stringify(SRC)} + '/' + f + '.js'));
+      ['data', 'yard', 'sim1', 'sim2', 'sim3', 'sim4', 'sim5', 'sim6', 'sim7', 'sim13', 'view', 'view2'].filter((f) => fs.existsSync(${JSON.stringify(SRC)} + '/' + f + '.js')).forEach((f) => require(${JSON.stringify(SRC)} + '/' + f + '.js'));
       const T = ST.newTown(${f0.seed}, ${f0.start}, 'Glass Jar'); T.sim = ST.SIM; ST.coarse = true; ST.runTo(T.start - 1); ST.coarse = false; ST.stepDay();
       ST.unpack(ST.pack()); for (let i = 0; i < 30; i++) ST.stepDay(); const o = JSON.parse(ST.packLight()); ST.PLAYERKEYS.concat(['rd']).forEach((k) => { delete o[k]; }); process.stdout.write(JSON.stringify(o));`], { maxBuffer: 64 << 20 }).toString();
     ok(pz1 === node, 'Rewind from the gzipped lighter copy is the same town as from a full copy, 30 days on (' + pz1.length + ' / ' + node.length + ' characters)');

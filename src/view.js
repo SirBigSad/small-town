@@ -133,7 +133,7 @@
     dating: (e, F) => pair(e, F) + ' started going together.',
     breakup: (e, F) => pair(e, F) + ' broke up' + (e.x.yrs >= 1 ? ' after ' + Math.round(e.x.yrs) + (Math.round(e.x.yrs) === 1 ? ' year' : ' years') : '') + '.',
     engaged: (e, F) => pair(e, F) + ' got engaged.',
-    wedding: (e, F, T) => pair(e, F) + ' were married' + (e.p != null && e.p >= 0 && T.L[e.p] && T.L[e.p].k === 'hall' ? ' at the town hall' : '') + '.',
+    wedding: (e, F, T) => pair(e, F) + ' were married' + (e.p != null && e.p >= 0 && T.L[e.p] && T.L[e.p].k === 'hall' ? ' at the town hall' : '') + '.' + (e.x && e.x.gift ? ' The families gave them ' + ST.cash(e.x.gift, e.d) + ' to start out.' : ''),
     affair: (e, F) => F.p(e.w[0]) + ' and ' + F.p(e.w[1]) + ' began seeing each other in secret.',
     told: (e, F, T) => F.p(e.w[0]) + ' told ' + F.p(e.w[1]) + ' what people were saying' + atPub(e, T) + '.',
     cook: (e, F) => F.p(e.w[0]) + ' has been making drugs in ' + ST.pro(P(e.w[0]), 'his') + ' trailer.',
@@ -153,7 +153,7 @@
     fired: (e, F, T) => F.p(e.w[0]) + ' was fired from ' + pn(e, T) + '.',
     promoted: (e, F, T) => F.p(e.w[0]) + ' was made ' + e.x.role + ' at ' + pn(e, T) + '.',
     retired: (e, F, T) => F.p(e.w[0]) + ' retired' + (e.x.yrs >= 2 ? ' after ' + e.x.yrs + ' years' : '') + (e.x.role === 'owner' ? ' from running ' : ' as ' + e.x.role + ' at ') + pn(e, T) + '.',
-    opened: (e, F, T) => (e.x.type === 'farm' ? F.p(e.w[0]) + (!e.x.was ? ' took over an old farm.' : / farm$/.test(e.x.was) ? ' took over the old ' + e.x.was + '.' : ' started a farm on the old ' + oldName(e.x.was) + ' place.') : opened(e, F, T)),
+    opened: (e, F, T) => (e.x.type === 'farm' ? F.p(e.w[0]) + (!e.x.was ? ' took over an old farm.' : / farm$/.test(e.x.was) ? ' took over the old ' + e.x.was + '.' : ' started a farm on the old ' + oldName(e.x.was) + ' place.') : opened(e, F, T)) + (e.x.stake && P(e.x.sb) && P(e.w[0]) ? ' ' + ST.pro(P(e.w[0]), 'His') + ' ' + (P(e.x.sb).sex === 'm' ? 'father' : 'mother') + ' put up ' + ST.cash(e.x.stake, e.d) + ' of it.' : ''),
     closed: (e) => e.x.name + ' closed' + (e.x.yrs >= 2 ? ' after ' + e.x.yrs + ' years' : '') + (e.x.k === 'red' ? (e.x.ry >= e.x.yrs - 1 ? ', losing money most of that time' : ', the last ' + e.x.ry + ' losing money') : '') + ({ noheir: ' with no one to take it over', fire: ' after the fire', tornado: ' after the tornado', left: '', sold: ' when the owner sold out to the Dollar Barn' }[e.x.k] || '') + '.',
     tookover: (e, F, T) => (e.x.how === 'bought' ? F.p(e.w[0]) + ' bought ' + (e.x.was || pn(e, T)) + ' from the ' + LN(e.w[1]) + ' family' + (e.x.was ? ' and renamed it ' + pn(e, T) : '') + '.' : F.p(e.w[0]) + ' took over ' + pn(e, T) + ' from ' + F.p(e.w[1]) + '.'),
     millsold: () => 'The mill was sold to an outside company.',
@@ -386,6 +386,7 @@
       case 'jail': return F.p(w[0]) + ' got picked up drunk';
       case 'arson': return F.p(w[0]) + ' set the fire';
       case 'mill': return 'The mill is going to close';
+      case 'windfall': return 'The ' + P(w[0]).ln + ' family came into money';
     }
     return F.p(w[0]) + ' has a secret';
   };

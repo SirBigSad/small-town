@@ -677,6 +677,7 @@
         if (kids.length) ST.relive();
       }
     }
+    ST.wedGift(p, q, e); // the parents' gift to a couple staying in town (S3-A, R36)
   };
   // Moving in with a husband or wife: the children come along, and so do the savings (joinHH carries them when the
   // old household empties). A house of their own that now stands empty is sold.
@@ -926,10 +927,11 @@
     const T = ST.T, kid = atHome(p, h), share = kid ? 0.25 : 1; // the family stakes a grown child, but not everything it has
     const farm = T.L.find((l) => l.k === 'farm' && l.z === 'farm' && l.biz.closed && !l.hh.length && !l.sold);
     if (farm && ch(0.5)) {
-      const put = Math.round(h.sav * 0.6 * share); ST.mv('h', h, 'out', null, put, 'newshop'); ST.openBiz(farm, 'farm', p, put);
+      // A parent with money may put up part of it (S3-A, R36: x.stake on the opening).
+      const put = Math.round(h.sav * 0.6 * share), sk = kid ? null : ST.stake(p, h, put); ST.mv('h', h, 'out', null, put - (sk ? sk.amt : 0), 'newshop'); ST.openBiz(farm, 'farm', p, put);
       if (kid) { const mem = [p]; if (p.sp >= 0 && P(p.sp).hh === p.hh) mem.push(P(p.sp)); mem.slice().forEach((x) => x.kids.forEach((k) => { const c = P(k); if (c.hh === p.hh && mem.indexOf(c) < 0) mem.push(c); })); const nh = ST.mkHH(mem, farm); nh.own = 1; ST.mvSet('h', nh, 500, 'start'); }
       else { ST.settle(h, farm); h.own = 1; }
-      const e = ev('opened', [p.id], { m: 3, p: farm.i, x: { type: 'farm', was: farm.was[farm.was.length - 1] || '' }, c: [why(p, 'jobless')], f: 3 }); p.why.biz = e; return;
+      const e = ev('opened', [p.id], { m: 3, p: farm.i, x: sk ? { type: 'farm', was: farm.was[farm.was.length - 1] || '', stake: sk.amt, sb: sk.by } : { type: 'farm', was: farm.was[farm.was.length - 1] || '' }, c: [why(p, 'jobless')], f: 3 }); p.why.biz = e; return;
     }
     // A shop goes on Main St, in an empty storefront nobody lives in.
     let lot = T.L.find((l) => l.z === 'main' && l.biz && l.biz.closed && !l.biz.pub && !l.hh.length) || ST.emptyLot('main'); if (!lot) return;
@@ -940,10 +942,10 @@
     let type = need.length ? need[0] : opts[ri(Math.min(opts.length, 5))];
     const lastK = p.last && T.L[p.last.pl] ? T.L[p.last.pl].k : '';
     if (D.NEWBIZ.indexOf(lastK) >= 0 && !have[lastK]) type = lastK; // their old line of work, if it is a Main St one
-    const put = Math.round(h.sav * 0.7 * share); ST.mv('h', h, 'out', null, put, 'newshop');
+    const put = Math.round(h.sav * 0.7 * share), sk = kid ? null : ST.stake(p, h, put); ST.mv('h', h, 'out', null, put - (sk ? sk.amt : 0), 'newshop');
     const old = lot.n;
     ST.openBiz(lot, type, p, put);
-    const e = ev('opened', [p.id], { m: 3, p: lot.i, x: { type: type, was: old || '' }, c: [why(p, 'jobless')], f: 3 });
+    const e = ev('opened', [p.id], { m: 3, p: lot.i, x: sk ? { type: type, was: old || '', stake: sk.amt, sb: sk.by } : { type: type, was: old || '' }, c: [why(p, 'jobless')], f: 3 });
     lot.biz.ev = e; p.why.biz = e; p.n[3] = 90;
   };
   // Who takes over when an owner dies or retires.
@@ -1217,6 +1219,7 @@
       const e = ev('millaccident', [p.id], { m: 4, p: T.millId, f: -3 });
       const own0 = T.L[T.millId].own, owner = own0 >= 0 && own0 !== p.id ? P(own0) : null;
       ST.die(p, 'an accident at the mill', [e], 10 + ri(6));
+      ST.spared(p, e); // the one who was supposed to be on that shift (S3-A, R57)
       for (let i = 0, L = T.live; i < L.length; i++) { const o = P(L[i]); if (o.job && o.job.pl === T.millId) o.mv = clamp((o.mv || 0) - 20, -100, 100); } // reserve 8: no copied list
       if (owner && here(owner)) { owner.rep = clamp(owner.rep - 12, -100, 100); p.kids.concat(p.wid0 != null ? [p.wid0] : []).map(P).forEach((f) => { if (f && here(f) && f !== owner) { ST.bump1(f, owner, -45, -50); f.why['grudge' + owner.id] = e; } }); }
     } else if (a < 60 && ch(0.35)) { if (ST.drives(p)) ST.crash(p, false); } // only those who passed the driving test
@@ -1296,7 +1299,8 @@
     n[4] = clamp(Math.round(n[4] + (96 - Math.max(0, a - 40) * 0.9 - p.drink * 8 - (p.ill ? 40 : 0) - n[4]) * 0.2), 2, 100);
     // (Grief fades in the weekAll hook, sim6.js: each loss on its own, slowly; S2-B, R11.)
     { const hk = ST.HK.weekAll; for (let i = 0; i < hk.length; i++) hk[i](p, a); }
-    p.rep += p.rep < 10 ? (ch(0.1) ? 1 : 0) : p.rep > 30 && ch(0.05) ? -1 : 0;
+    // Standing drifts back toward where the family name puts it (S3-A, R26: 10 + s/4, sim7.js), not toward 10.
+    { const r0 = ST.famRep0(p.bn); p.rep += p.rep < r0 ? (ch(0.1) ? 1 : 0) : p.rep > r0 + 20 && ch(0.05) ? -1 : 0; }
     // forget people not seen in years
     // Every eight weeks, fading as four weeks did twice (S1.2 review: the walk over everyone's ties was a tenth of the
     // town's time, and the tuning's newcomers made founding and play slower than the stage's budget).
@@ -1344,7 +1348,7 @@
     // moving out of the parents' house
     if (a >= 19 && a < 34 && h && h.m[0] !== p.id && p.pa.some((id) => id >= 0 && P(id).hh === p.hh) && (p.job && C.day - p.job.since > 300 || p.sp >= 0) && ch(0.03)) {
       const home = ST.vacantHome();
-      if (home) { const mem = [p]; if (p.sp >= 0 && P(p.sp).hh === p.hh) mem.push(P(p.sp)); mem.slice().forEach((x) => x.kids.forEach((k) => { const c = P(k); if (c.hh === p.hh && mem.indexOf(c) < 0) mem.push(c); })); const nh = ST.mkHH(mem, home); ST.mvSet('h', nh, 800 + ri(2500), 'start'); h.ten = Math.max(5, h.ten - 10); const told = ch(0.3); if (told || followed(p)) ev('movedout', [p.id], told ? { m: 1, p: home.i } : ST.fo({ m: 1, p: home.i }, p.id)); }
+      if (home) { const mem = [p]; if (p.sp >= 0 && P(p.sp).hh === p.hh) mem.push(P(p.sp)); mem.slice().forEach((x) => x.kids.forEach((k) => { const c = P(k); if (c.hh === p.hh && mem.indexOf(c) < 0) mem.push(c); })); const nh = ST.mkHH(mem, home), hs = ST.headStart(p, h, nh); h.ten = Math.max(5, h.ten - 10); const told = (hs && ST.headStartTold(hs)) || ch(0.3); if (told || followed(p)) { const me = ev('movedout', [p.id], told ? { m: 1, p: home.i } : ST.fo({ m: 1, p: home.i }, p.id)); if (hs) ST.headStartEv(p, h, nh, me, hs); } }
     }
     // a widow or widower past 78 moves in with family
     if (a > 78 && h && h.m.length === 1 && ch(0.01)) { const k = p.kids.map(P).filter((c) => here(c) && HH(c) && !(p.sep && p.sp >= 0 && P(p.sp).hh === c.hh))[0]; if (k) ST.moveInWith(h, HH(k), p, k, [p.wid != null && P(p.wid) ? P(p.wid).dEv : -1]); }

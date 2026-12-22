@@ -393,7 +393,7 @@
         const c = pool.filter((p) => !p.job && (!col || p.edu === 2) && !ST.cutFrom(p, pl));
         if (!c.length) { if (col || b.pub) T.need[pl.i] = role; return; }
         let best = null, bv = -1e9;
-        c.forEach((p) => { const v = (owner ? ST.aff(owner, p) / 2 + (ST.kin(owner, p) ? 25 : 0) : 0) + p.rep / 4 + p.t[TR.wit] / 10 + rnd() * 22 - p.drink * 10 - (p.rep < -30 ? 30 : 0) + (owner && ST.X.owes(owner, p) ? 18 : 0) + (owner && owner.g && p.g && owner.g.some((i) => p.g.indexOf(i) >= 0) ? 8 : 0) + (p.js || 30) / 12 + (pl.k === 'mill' && ((b.laid && b.laid.indexOf(p.id) >= 0) || (b.cev && fromMill(p, b.cev))) ? 30 : 0); if (v > bv) { bv = v; best = p; } });
+        c.forEach((p) => { const v = (owner ? ST.aff(owner, p) / 2 + (ST.kin(owner, p) ? 25 : 0) : 0) + p.rep / 4 + p.t[TR.wit] / 10 + rnd() * 22 - p.drink * 10 - (p.rep < -30 ? 30 : 0) + (owner && ST.X.owes(owner, p) ? 18 : 0) + (owner && owner.g && p.g && owner.g.some((i) => p.g.indexOf(i) >= 0) ? 8 : 0) + (p.js || 30) / 12 + ST.famPts(p, 10) + (pl.k === 'mill' && ((b.laid && b.laid.indexOf(p.id) >= 0) || (b.cev && fromMill(p, b.cev))) ? 30 : 0); if (v > bv) { bv = v; best = p; } });
         const mo = best.st === 'jobless' && best.jl ? Math.round((C.day - best.jl) / 30) : 0, cause = why(best, 'jobless');
         ST.hire(best, pl, role);
         const told = mo >= 4 || ch(0.25), o = { m: mo >= 4 ? 2 : 1, p: pl.i, c: [cause], x: { role: role, mo: mo }, f: 2 };
@@ -413,8 +413,12 @@
       // The bills first. Most of what is left gets spent too, at the shops, on the kids, on a night out; careful families
       // put more by, and money in the bank gets spent a little at a time. Then, now and then, a bill nobody planned for.
       const bill = ch(0.03) ? 600 + ri(30) * 100 : 0;
+      // Money sent home to a parent (S3-A, R36, sim7.js) comes out of the month's spending first.
+      const rm = h.rem ? ST.remitDue(h) : 0; if (rm) mo.spend = Math.max(0, mo.spend - rm);
       ST.mvSet('h', h, Math.round(h.sav + mo.inc - mo.out - mo.spend - bill), 'round', mo.inc, 'income', -mo.out, 'costs', -mo.spend, 'spending', -bill, 'bill');
       // Savings past $60,000 (1990 dollars): half of what is over goes to the bank in Milford and to taxes (S1.2-C, a real flow).
+      if (rm) ST.mv('h', h, 'h', T.H[h.remTo], rm, 'sendhome');
+      if (h.blow != null) ST.blowMonth(h); // a windfall being run through (S3-A, R57)
       if (h.sav > 60000) ST.mv('h', h, 'out', null, h.sav - (60000 + Math.round((h.sav - 60000) * 0.5)), 'banked');
       h.ten = clamp(h.ten + (h.sav < 0 ? 3 : -1.5) + drinkers * 2 + (mem.length > 6 ? 1 : 0), 0, 100);
       const ad = mem.filter((p) => age(p) >= 18);
@@ -609,7 +613,7 @@
     const T = ST.T, c = T.council, race = c.race; if (!race) return;
     const voters = adultsHere(), tally = {}, mt = {};
     const cands = race.c.map(P).filter(here), mc = race.m.map(P).filter(here);
-    const score = (v, x) => ST.X.voteScore(v, x, race) + x.rep / 3 + ST.aff(v, x) * 0.8 + rnd() * 34 + (x.nat ? 4 : 0) - (v.mv < -20 && x.job && x.job.role === 'owner' && x.job.pl === T.millId ? 20 : 0);
+    const score = (v, x) => ST.X.voteScore(v, x, race) + x.rep / 3 + ST.famPts(x, 10) + ST.aff(v, x) * 0.8 + rnd() * 34 + (x.nat ? 4 : 0) - (v.mv < -20 && x.job && x.job.role === 'owner' && x.job.pl === T.millId ? 20 : 0);
     voters.forEach((v) => {
       if (mc.length) { let b = mc[0], bv = -1e9; mc.forEach((x) => { const s = score(v, x); if (s > bv) { bv = s; b = x; } }); mt[b.id] = (mt[b.id] || 0) + 1; }
       cands.map((x) => [score(v, x), x.id]).sort((a, b) => b[0] - a[0]).slice(0, 3).forEach((s) => { tally[s[1]] = (tally[s[1]] || 0) + 1; });

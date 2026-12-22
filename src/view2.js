@@ -222,6 +222,22 @@
     trailerfire: (e, F, T) => 'A trailer burned at ' + ST.pnEv(e, T) + (e.x && e.x.saved ? '. The fire department got there in time.' : '.') + (e.w.length && P(e.w[0]) ? ' It was ' + F.p(e.w[0]) + '’s.' : '')
   });
   Object.assign(CAT, { painpills: 'trouble', clean: 'family', cook: 'trouble', trailerfire: 'town' });
+  // Stage S3-A (R26, R36, R57): the family name, a head start from the family, and luck.
+  const folks = (e, F) => F.p(e.w[0]) + '’s folks';
+  const WINDFALL = { ticket: (e, F) => F.p(e.w[0]) + ' won ' + ST.cash(e.x.amt, e.d) + ' on a scratch ticket.',
+    inherit: (e, F) => F.p(e.w[0]) + ' came into ' + ST.cash(e.x.amt, e.d) + ' from ' + (e.x.from || 'a relative back East') + ', whom nobody here had ever met.',
+    gravel: (e, F) => F.p(e.w[0]) + ' sold the gravel under the back field for ' + ST.cash(e.x.amt, e.d) + '.' };
+  Object.assign(TXT, {
+    gift: (e, F) => folks(e, F) + ' helped with the first place: ' + ST.cash(e.x.amt, e.d) + ' to start out.',
+    sendhome: (e, F) => F.p(e.w[0]) + ' sends money home every month.',
+    windfall: (e, F) => (WINDFALL[e.x && e.x.k] || WINDFALL.inherit)(e, F),
+    askedmoney: (e, F) => F.p(e.w[1]) + ' asked ' + F.p(e.w[0]) + ' for a share of the money' + (e.x && e.x.amt ? ' and got ' + ST.cash(e.x.amt, e.d) + '.' : ' and was turned down.'),
+    brokeagain: (e, F) => F.p(e.w[0]) + (e.w.length > 1 && P(e.w[1]) ? ' and ' + F.p(e.w[1]) : '') + ' went through the money. It’s all gone.',
+    keptit: (e, F, T) => (e.x && e.x.k === 'house' ? F.p(e.w[0]) + ' paid cash for the house on ' + T.L[e.p].st + '.' : e.x && e.x.k === 'shop' ? F.p(e.w[0]) + ' put the money into a shop of ' + his(P(e.w[0])) + ' own.' : F.p(e.w[0]) + ' put the money in the bank and kept on working.'),
+    spared: (e, F) => F.p(e.w[0]) + ' was supposed to be on that shift.',
+    livedown: (e, F) => F.p(e.w[0]) + ' has turned the ' + ((e.x && e.x.ln) || P(e.w[0]).bn) + ' name around.'
+  });
+  Object.assign(CAT, { gift: 'money', sendhome: 'family', windfall: 'money', askedmoney: 'gossip', brokeagain: 'money', keptit: 'money', spared: 'loss', livedown: 'family' });
   Object.assign(CAT, { vfdretire: 'town', torch: 'town', pancake: 'town', rivalopen: 'work', pricewar: 'money', warover: 'work', farmback: 'work', farmsold: 'money', titlerun: 'school', gteam: 'school', ggame: 'school', gseason: 'school', gtitle: 'school' });
   Object.assign(CAT, { shortweeks: 'work', fullweeks: 'work', millrumor: 'gossip', millfight: 'town', millnotice: 'work', millreprieve: 'work', leanyear: 'money', shoplocal: 'town', shophit: 'work', petition: 'town', staked: 'town', newhouse: 'town', tight: 'money', secondjob: 'money', bill: 'money' });
 
@@ -438,6 +454,11 @@
     clean: (e, p) => (mine(e, p) ? 'Thirty days without the pills. The first week was the worst week of my life.' : ''),
     cook: () => '',
     trailerfire: (e, p) => (e.w.indexOf(p.id) >= 0 ? 'The trailer’s gone. Everything in it. I don’t want to talk about how.' : ''),
+    gift: (e, p) => (mine(e, p) ? 'Mom and Dad pressed a check into my hand at the door. I told them no twice.' : 'Gave the kid something toward the new place. Don’t tell anyone.'),
+    windfall: (e, p) => (e.w.indexOf(p.id) >= 0 ? 'I keep looking at the number. It doesn’t look real.' : ''),
+    brokeagain: (e, p) => (e.w.indexOf(p.id) >= 0 ? 'I don’t know where it all went. That’s the truth.' : ''),
+    spared: (e, p) => (mine(e, p) ? 'It should have been me on that line. I keep thinking it.' : ''),
+    livedown: (e, p) => (mine(e, p) ? 'Somebody at the diner said my name like it meant something good. I sat in the truck a while after.' : ''),
     stayed: () => 'We talked until the sun came up. We’re staying together.',
     fair: (e, p) => (mine(e, p) ? (e.x.n > 1 ? 'Won the pie contest again. That makes ' + e.x.n + '. I don’t mean to gloat. I do a little.' : 'Won the pie contest! The ribbon is on the refrigerator.') : 'Second at the fair, behind ' + nm1(e.w[0]) + '. Again.'),
     graduated: () => 'Graduated. Everybody keeps asking what’s next.',
@@ -462,7 +483,8 @@
     t = t.replace(/\bI have kept (his|her) word/, 'I have kept my word');
     t = t.replace(/ and I (.*) between them\./, ' and I $1 between us.');
     if (/^I /.test(t)) t = t.replace(/ and (now )?has /, ' and $1have ').replace(/ and is /, ' and am ');
-    return 'Today: ' + t.replace(/^My\b/, 'my');
+    // A moment's money was written in its year's dollars when it happened (sim3.js); marked as ST.text marks it.
+    return 'Today: ' + t.replace(/^My\b/, 'my').replace(/\$\d[\d,.]*/g, (m) => (ST.MARK ? '⟦$⟧' : '') + m);
   };
   ST.diary = (p, day, now) => {
     const T = ST.T, out = [], c = ST.ymd(day), wx = day === T.day ? T.wx : null, n = p.n, h = HH(p);

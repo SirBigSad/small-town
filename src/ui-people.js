@@ -22,6 +22,8 @@
     const T = ST.T, a = (p) => ST.age(p, now.day);
     const live = T.live.map(P);
     // From Town at a glance (E35): everyone who spends the day in one place, 'g:mill', 'g:school' and so on.
+    // A family name (S3-A, 'g:fam:Hale'): everyone living here who was born with it.
+    if (/^g:fam:/.test(f)) { const ln = f.slice(6); return live.filter((p) => p.bn === ln); }
     if (/^g:/.test(f)) { const g = f.slice(2); return live.filter((p) => W.dayGroup(p) === g); }
     if (f === 'away') return T.P.filter((p) => p.aw && !p.d);
     if (f === 'dead') return T.P.filter((p) => p.d && p.bur);
@@ -95,7 +97,7 @@
     }
     const counts = {}; FILTERS.forEach((x) => { counts[x[0]] = whoIn(x[0], now).length; });
     h += '<label class="search-field">' + icon('search', 'sm') + '<input id="pq" type="search" placeholder="Find someone by name" value="' + esc(V.pq || '') + '" autocomplete="off" aria-label="Find someone by name"></label>';
-    const gl = /^g:/.test(f) ? (W.DAYGROUPS.find((x) => 'g:' + x[0] === f) || [0, 'One group'])[1] : '';
+    const gl = /^g:fam:/.test(f) ? 'Born a ' + f.slice(6) : /^g:/.test(f) ? (W.DAYGROUPS.find((x) => 'g:' + x[0] === f) || [0, 'One group'])[1] : '';
     h += LOOK.chips((gl ? [[f, gl, whoIn(f, now).length]] : []).concat(FILTERS.map((x) => [x[0], x[1], counts[x[0]]])), f, 'pf', 'slide scrollx fade-r');
     return h + '<div id="plist">' + UI.peopleList(A) + '</div>';
   };
@@ -182,7 +184,9 @@
     // Who they belong to, with faces you can tap (E14), and the names they have had (E49).
     // One face sits inline with the words; several sit on their own line above them.
     const famHtml = '<div class="famline' + (fl.ids.length === 1 ? ' one' : '') + '">' + (fl.ids.length ? '<span class="famfaces">' + fl.ids.map((id) => btn('person', id, 'ff', face(P(id), 28, { ring: false }), ST.full(P(id)))).join('') + '</span>' : '') + '<span class="t">' + UI.linked(fl.text) + '</span></div>';
-    h += '<div class="ph">' + face(p, 104) + '<div class="sub">' + esc(jl) + LOOK.roleTags(p, jl) + '</div>' + famHtml + (nl ? '<div class="sub faint">' + esc(nl) + '</div>' : '')
+    // The family name they were born with (S3-A, R26): tap it for everyone born with it.
+    const fn = W.famName ? W.famName(p) : null, fnHtml = fn ? '<div class="famname">' + btn('glance', 'fam:' + fn.ln, 'fnlink', esc(fn.line)) + '</div>' : '';
+    h += '<div class="ph">' + face(p, 104) + '<div class="sub">' + esc(jl) + LOOK.roleTags(p, jl) + '</div>' + famHtml + fnHtml + (nl ? '<div class="sub faint">' + esc(nl) + '</div>' : '')
       + (gone ? '' : '<div class="acts">' + btn('follow', p.id, 'btn ' + (fol ? 'following' : 'primary'), icon('heart', fol ? 'sm heart-fill' : 'sm') + '<span>' + (fol ? 'Following' : 'Follow') + '</span>', (fol ? 'Stop following ' : 'Follow ') + ST.full(p)) + '</div>') + '</div>';
     if (q) h += '<p class="quote-big center">' + esc(q) + '</p>';
     else if (p.d) h += '<div class="note">' + (p.dEv && T.ei[p.dEv] ? UI.linked(ST.text(T.ei[p.dEv], UI.LINK)) : 'Died away from here.') + '</div>';
