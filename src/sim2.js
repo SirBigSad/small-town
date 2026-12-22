@@ -653,12 +653,15 @@
     const wife = p.sex === 'f' ? p : q.sex === 'f' ? q : null, hus = wife === p ? q : p;
     // ln0 keeps the name she had before, so old news can use the name people had at the time (0: nobody's changed; same:
     // she already had his family name, from an earlier marriage).
-    let ln0 = 0;
-    if (wife && wife !== hus && hus.sex === 'm' && !T.names[wife.fn + ' ' + hus.ln] && ch(ST.WY(C.y).name)) { ln0 = [wife.id, wife.ln]; ST.nameDrop(wife); wife.ln = hus.ln; ST.nameAdd(wife); }
+    // (nc: she kept her name because the town already had someone by the name she would take; tests/real.js leaves
+    // those weddings out when it holds brides' names to the years.)
+    let ln0 = 0, nc = 0;
+    if (wife && wife !== hus && hus.sex === 'm' && T.names[wife.fn + ' ' + hus.ln]) { if (wife.ln !== hus.ln) nc = 1; }
+    else if (wife && wife !== hus && hus.sex === 'm' && ch(ST.WY(C.y).name)) { ln0 = [wife.id, wife.ln]; ST.nameDrop(wife); wife.ln = hus.ln; ST.nameAdd(wife); }
     // The town hall or the church, at the hour planned at the engagement (a wedding planned before S0 keeps the old rule).
     const hallW = t.hall != null ? !!t.hall : (p.t[TR.faith] <= 45 && q.t[TR.faith] <= 45) || p.ex.length > 0 || q.ex.length > 0;
     const church = T.L.find((l) => l.k === (hallW ? 'hall' : 'church'));
-    const e = ev('wedding', [p.id, q.id], { m: 3, c: [t.ev], p: church ? church.i : -1, h: t.hr != null ? t.hr : hallW ? 11 : [11, 13, 14, 16][Math.floor(ST.hash(p.id, q.id, C.day) * 4)], f: 3, x: wife && wife.ln === hus.ln && !ln0 ? { ln0: 0, same: 1 } : { ln0: ln0 } });
+    const e = ev('wedding', [p.id, q.id], { m: 3, c: [t.ev], p: church ? church.i : -1, h: t.hr != null ? t.hr : hallW ? 11 : [11, 13, 14, 16][Math.floor(ST.hash(p.id, q.id, C.day) * 4)], f: 3, x: wife && wife.ln === hus.ln && !ln0 ? { ln0: 0, same: 1 } : nc ? { ln0: 0, nc: 1 } : { ln0: ln0 } });
     ST.X.onWedding(p, q, e);
     if (wife && wife !== hus) keepHouse(wife, 0.8);
     T.yr.mar++;
@@ -1209,7 +1212,7 @@
     }
     const doc = ST.firstLot('clinic').biz.staff.some((id) => P(id).job.role === 'doctor');
     let q = a < 30 ? ST.TUNE.ill.v : ST.TUNE.illo.v * Math.exp(ST.TUNE.illk.v * (a - 30));
-    q *= (1 + p.drink * 0.5) * (doc ? 1 : 1.25) * (p.grief > 150 && a > 70 ? 2 : 1) * ST.X.risk(p);
+    q *= (1 + p.drink * 0.5) * (doc ? 1 : 1.25) * (p.grief > 150 && a > 70 ? 2 : 1) * ST.X.risk(p) * (ST.creekRisk ? ST.creekRisk(p) : 1); // (the creek below the mill, S3 review)
     if (a >= 106) q = 52; // past 106 the body gives out within weeks (S1.2-C, the law b-old: nobody lives past 110)
     if (!ch(q / 52)) return;
     if (a > 45 && ch(0.5)) {

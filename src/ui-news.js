@@ -144,7 +144,7 @@
     h += label('How it came to this');
     h += ch.length ? '<div class="chain story">' + ch.map((x, n) => step(x, n && x.d > ch[n - 1].d ? W.gap(x.d - ch[n - 1].d) : '')).join('')
       + (e.d > ch[ch.length - 1].d ? '<div class="gap">' + esc(W.gap(e.d - ch[ch.length - 1].d)) + '</div>' : '') + '<div class="it now"><span class="t-small num frog">' + ST.dateStr(e.d) + ' · This story</span><span class="etext">' + UI.linked(W.sentences(ST.text(e, UI.LINK))[0] || '') + '</span></div></div>'
-      : note('No single cause on record. Some things just happen.');
+      : note(e.k === 'windfall' ? 'Out of the blue. Luck has no cause.' : 'No single cause on record. Some things just happen.');
     // What came of it (E26): how things stand now, then what it led to, each with how long after.
     const af = W.after(e, now);
     h += label('What came of it');

@@ -1762,7 +1762,7 @@ ST.GUIDE.forEach((c, i) => draw('guide ' + c[0], () => UI.guide(A), () => { V.ar
     });
     const wf = made.filter((e) => e.k === 'windfall' || e.k === 'brokeagain'), items = W.groupNews(wf, []), card = items.find((x) => x.kind === 'money');
     if (!card) bad('two windfalls do not share a money card in Catch up');
-    else if (!/next round|lucky|Money/.test(W.catchSay(card, 0).text)) bad('Roger’s line over the money card reads “' + W.catchSay(card, 0).text + '”');
+    else if (!/next round|lucky|Money|Good news and bad|Money troubles|Not everybody/.test(W.catchSay(card, 0).text)) bad('Roger’s line over the money card reads “' + W.catchSay(card, 0).text + '”');
   } finally { made.forEach(() => { const e = T.E.pop(); delete T.ei[e.i]; }); W.cache.clear(); }
   if (ST.pack() !== before) bad('the S3-A checks changed the town');
   console.log('S3-A: the family name on a page, the Town tab and People, money sent home, the help with a first place, the money card, ' + evs.length + ' new lines checked.');
@@ -1774,7 +1774,8 @@ ST.GUIDE.forEach((c, i) => draw('guide ' + c[0], () => UI.guide(A), () => { V.ar
   const txt2 = (h) => h.replace(/<[^>]+>/g, ' ');
   const drawIt = (name, fn, set) => { const H2 = DA.harness(ST, T, { quiet: true }); W.use(H2.A); W.cache.clear(); try { return H2.draw(name, () => fn(H2.A), () => set && set(H2.V)); } finally { W.use(A); W.cache.clear(); } };
   const place = (l) => txt2(drawIt('s3b place', (A2) => UI.place(A2), (V2) => { V2.arg = l.i; }));
-  const own = T.H.find((h) => !h.gone && h.m.length && h.own && h.pl >= 0 && T.L[h.pl].k === 'home' && T.E.some((e) => e.p === h.pl && (e.k === 'boughthome' || e.k === 'builthome') && e.x && e.x.price));
+  // (A purchase the family living there made: a house shows only its holder's own purchase, S3 review.)
+  const own = T.H.find((h) => !h.gone && h.m.length && h.own && h.pl >= 0 && T.L[h.pl].k === 'home' && (() => { for (let i = T.E.length - 1; i >= 0; i--) { const e = T.E[i]; if (e.p === h.pl && ['boughthome', 'builthome', 'boughtrent', 'keptit'].indexOf(e.k) >= 0 && e.x && (e.x.price || e.x.amt)) return e.w.some((id) => h.m.indexOf(id) >= 0) && (e.k === 'boughthome' || e.k === 'builthome'); } return false; })());
   if (!T.bank || !T.BL) bad('the test town has no bank');
   if (!own) bad('no household in the test town bought its house with a price on record');
   else {
@@ -1800,7 +1801,7 @@ ST.GUIDE.forEach((c, i) => draw('guide ' + c[0], () => UI.guide(A), () => { V.ar
       if (pp.indexOf(ll) < 0) bad(ST.full(boss) + '’s page does not say “' + ll + '”');
       l.lord = -2; W.cache.clear();
       if (place(l).indexOf('Rented from') < 0 || !/Rented from\s+the bank/.test(place(l))) bad('a house rented from the bank does not say so');
-    } finally { Object.assign(l, JSON.parse(keep)); W.cache.clear(); }
+    } finally { const k0 = JSON.parse(keep); ['lord', 'lp', 'ow'].forEach((k) => { if (k in k0) l[k] = k0[k]; else delete l[k]; }); W.cache.clear(); }
   }
   const bk = T.L.find((l) => l.k === 'bank' && l.biz && !l.biz.closed);
   if (bk) { const pg = place(bk); if (!/(decides who gets a loan|Loans are decided in Milford)\. The bank holds/.test(pg)) bad('the bank’s page does not say who decides or how many loans it holds: ' + pg.slice(0, 200)); }
@@ -1851,7 +1852,7 @@ ST.GUIDE.forEach((c, i) => draw('guide ' + c[0], () => UI.guide(A), () => { V.ar
     if (pg.indexOf('This house') < 0) bad('a house’s page has no This house section');
     if (pg.indexOf('Needs work') < 0) bad('a house at 30 does not say Needs work');
     if (pg.indexOf('Pencil marks on the kitchen doorframe') < 0) bad('the pencil marks are not on the house’s page: ' + pg.slice(0, 300));
-    if (de && !/(boy|girl|man|woman) died here, \d{4}/.test(pg)) bad('a death in the house does not read “The X boy died here, 1986”');
+    if (de && !(pg.indexOf(ST.full(P(de.w[0])) + ' died here, ') >= 0)) bad('a death in the house does not read “Eleanor Hinkle died here, 1986”');
     if (!new RegExp(fam + ', \\d{4} to \\d{4}').test(pg)) bad('the families who lived there do not show their years: ' + pg.slice(pg.indexOf('Families'), pg.indexOf('Families') + 200));
     if (ST.plName(l) !== 'the ' + fam + ' place' && ST.longStay(l) === fam) bad('a house where the ' + fam + ' family lived 25 years is “' + ST.plName(l) + '”');
     if (!ST.darkMark(l)) bad('a death in the house is not a dark mark');

@@ -88,20 +88,24 @@
     W.use(A);
     const fn = W.famNames ? W.famNames() : { best: [], worst: [] };
     if (!fn.best.length && !fn.worst.length) return '';
-    const row = (x, good) => LOOK.row({ act: 'glance', arg: 'fam:' + x.ln, icon: good ? 'star' : 'bolt', iconCls: good ? 'gold' : '', title: 'The ' + esc(x.ln) + ' name', sub: esc(x.word.replace(/^./, (c) => c.toUpperCase())) + ' · ' + (x.n === 1 ? 'one here' : x.n + ' here') + (x.e ? ' · ' + esc(W.headline(x.e)) + ', ' + ST.year(x.e.d) : '') });
+    // What the town brings up, and who: someone who married out of the name is "born a Hale" (S3 review).
+    const born = (x) => { const p = x.e ? x.e.w.map(P).find((q) => q && q.bn === x.ln && q.ln !== x.ln) : null; return p ? ' (' + esc(p.fn) + ' was born a ' + esc(x.ln) + ')' : ''; };
+    const row = (x, good) => LOOK.row({ act: 'glance', arg: 'fam:' + x.ln, icon: good ? 'star' : 'bolt', iconCls: good ? 'gold' : '', title: 'The ' + esc(x.ln) + ' name', sub: esc(x.word.replace(/^./, (c) => c.toUpperCase())) + ' · ' + W.numLow(x.n) + ' here' + (x.e ? ' · ' + esc(W.headline(x.e)) + ', ' + ST.year(x.e.d) + born(x) : x.why ? ' · ' + esc(x.why) : '') });
     return label('Family names') + '<p class="hint">A family name follows you: at work, at the polls, in front of a jury and when you marry. Tap one for everyone born with it.</p>'
       + (fn.best.length ? '<div class="list boxed">' + fn.best.map((x) => row(x, true)).join('') + '</div>' : '')
       + (fn.worst.length ? '<div class="list boxed">' + fn.worst.map((x) => row(x, false)).join('') + '</div>' : '');
   };
 
   // ---------- Streets (S3-C, R53): the worst three and the best three, and when each was last repaved ----------
+  // (S3 review: one list, worst first; a tap shows the street on the Map.)
   UI.streets = (A) => {
     W.use(A);
-    const s = W.streets ? W.streets() : { worst: [], best: [] };
-    if (!s.worst.length) return '';
-    const row = (x) => LOOK.row({ act: 'wheel', arg: 'map', icon: 'map', iconCls: x.cd < 30 ? '' : x.cd > 80 ? 'gold' : '', title: esc(x.st), sub: esc(W.streetWord(x.cd)) + ' · ' + (x.fix ? 'repaved ' + ST.year(x.fix) : 'not repaved in years') });
-    return label('Streets') + '<p class="hint">The town repaves one street a year when it has the money. Streets full of potholes are dashed on the map.</p>'
-      + '<div class="list boxed">' + s.worst.map(row).join('') + '</div>' + (s.best.length ? '<div class="list boxed">' + s.best.map(row).join('') + '</div>' : '');
+    const s = W.streets ? W.streets() : { all: [] };
+    if (!s.all || !s.all.length) return '';
+    const T = ST.T, at = (st) => { const l = T.L.find((x) => x.st === st && x.k === 'home') || T.L.find((x) => x.st === st && x.k !== 'lot'); return l ? l.i : -1; };
+    const row = (x) => { const i = at(x.st); return LOOK.row({ act: i >= 0 ? 'showmap' : 'wheel', arg: i >= 0 ? i : 'map', icon: 'map', iconCls: x.cd < 30 ? '' : x.cd > 80 ? 'gold' : '', title: esc(x.st), sub: esc(W.streetWord(x.cd)) + ' · ' + (x.fix ? 'repaved ' + ST.year(x.fix) : 'not repaved in years') }); };
+    return label('Streets') + '<p class="hint">Worst first. The town repaves one street a year when it has the money. Streets full of potholes are dashed on the map.</p>'
+      + '<div class="list boxed">' + s.all.map(row).join('') + '</div>';
   };
 
   // ---------- Only you know (E21, E36): chips, the favourite children folded, every secret sealed until tapped ----------

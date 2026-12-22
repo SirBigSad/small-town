@@ -307,7 +307,7 @@
   };
   // A lot kept for a family rebuilding after a fire or a storm (l.ruin.h) is not for sale.
   ST.emptyLot = (zone) => { const T = ST.T, c = T.L.filter((l) => l.k === 'lot' && l.z === zone && !(l.ruin && l.ruin.h)); return c.length ? pick(c) : null; };
-  ST.buildHome = (h, lot) => { ST.placesChanged(); delete lot.ruin; lot.k = 'home'; lot.b = ST.C.day; lot.hh = []; lot.was = []; delete lot.wy; delete lot.mk; lot.ab = 0; ST.settle(h, lot); h.own = 1; lot.own = h.i; }; // (a new house: no past, S3-C)
+  ST.buildHome = (h, lot) => { ST.placesChanged(); delete lot.ruin; lot.k = 'home'; lot.b = ST.C.day; lot.cd = 95; lot.hh = []; lot.was = []; delete lot.wy; delete lot.mk; lot.ab = 0; ST.settle(h, lot); h.own = 1; lot.own = h.i; }; // (a new house: no past, S3-C; new, so worth what it cost to build)
 
   // ---- places and the map
   function lots() {

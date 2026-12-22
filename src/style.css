@@ -956,7 +956,7 @@ mark { background: rgba(231, 196, 127, .22); color: var(--ink); border-radius: 3
 #screen > .head { position: sticky; top: calc(-12px - var(--safe-t)); z-index: 4; margin: calc(-12px - var(--safe-t)) calc(var(--side) * -1) 0; padding: calc(var(--safe-t) + 12px) var(--side) var(--s-2);
   background: linear-gradient(180deg, var(--bg) 0%, var(--bg) 78%, rgba(5, 11, 8, 0)); animation: none; }
 .htext { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
-.head h1 { font: 700 30px/36px var(--f-display); letter-spacing: -0.01em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.head h1 { font: 700 30px/36px var(--f-display); letter-spacing: -0.01em; overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; } /* (two lines before it cuts off: "The Rhodes place" on a small phone, S3 review) */
 .head h1.sm { font-size: 24px; line-height: 30px; }
 /* the one section label (E33): sentence case, faint, an optional gold count */
 .lbl, .eye { font: 600 13px/18px var(--f-ui); letter-spacing: 0; text-transform: none; color: var(--ink-3); }
@@ -1107,6 +1107,10 @@ div.lbl { display: flex; align-items: baseline; justify-content: space-between; 
 .bar { height: 5px; background: rgba(160, 230, 190, .1); }
 .kv { display: flex; justify-content: space-between; align-items: baseline; gap: var(--s-4); padding: var(--s-3) 0; border-top: 1px solid var(--edge); font: 400 15px/21px var(--f-ui); color: var(--ink-2); }
 .kv:first-child { border-top: 0; }
+/* A row of words that reads left to right, with an optional label above (a house's marks and families, S3 review). */
+.krow { padding: var(--s-3) 0; border-top: 1px solid var(--edge); font: 400 15px/21px var(--f-ui); color: var(--ink-2); }
+.krow:first-child { border-top: 0; }
+.krow > .lbl { display: block; margin-bottom: 2px; }
 .kv b { color: var(--ink); font-weight: 600; text-align: right; }
 button.kv { width: 100%; } button.kv > span:first-child::after { content: " ›"; color: var(--ink-3); }
 .list > .kv + .kv::before { display: none; }

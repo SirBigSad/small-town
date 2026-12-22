@@ -908,11 +908,19 @@
   };
   // S3-B (R47, R48, R49): a house's price then and its worth now, who owns it, landlords, the bank.
   // The latest purchase of a house that says what was paid: 'Bought in 1971 for $14,000', with its worth today.
+  // (S3 review: only a purchase by whoever holds it now, the family living there or the landlord, so a rented house never
+  // shows the sale to a family long gone, and a house that came down in the family shows its worth alone.)
+  const DEALK = { boughthome: 'Bought', builthome: 'Built', boughtrent: 'Bought to rent out', keptit: 'Paid for in cash' };
   W.houseDeal = (l) => W.cache('deal:' + l.i, () => {
-    const T = ST.T; let e = null;
-    for (let i = T.E.length - 1; i >= 0; i--) { const x = T.E[i]; if (x.p === l.i && (x.k === 'boughthome' || x.k === 'builthome') && x.x && x.x.price) { e = x; break; } }
+    const T = ST.T, o = l.own >= 0 ? l.own : ST.X.lordOf ? ST.X.lordOf(l) : -2, oh = o >= 0 && T.H[o] && !T.H[o].gone ? T.H[o] : null;
+    let e = null;
+    if (oh) for (let i = T.E.length - 1; i >= 0; i--) {
+      const x = T.E[i]; if (x.p !== l.i || !DEALK[x.k] || !x.x || !(x.x.price || x.x.amt) || (x.k === 'keptit' && x.x.k !== 'house')) continue;
+      if (x.w.some((id) => oh.m.indexOf(id) >= 0)) e = x;
+      break;
+    }
     const worth = ST.X.value(l), now = 'worth about ' + ST.cash(worth, T.day) + ' now';
-    return { e: e, line: e ? (e.k === 'builthome' ? 'Built' : 'Bought') + ' in ' + ST.year(e.d) + ' for ' + ST.cash(e.x.price, e.d) + ' · ' + now : cap(now) };
+    return { e: e, line: e ? DEALK[e.k] + ' in ' + ST.year(e.d) + ' for ' + ST.cash(e.x.price || e.x.amt, e.d) + ' · ' + now : cap(now) };
   });
   // Who a house belongs to: { k: 'Owned by' | 'Rented from' | 'Held by', who: person id or -1, text }.
   W.houseOwner = (l) => {
@@ -943,10 +951,13 @@
     T.live.forEach((id) => { const p = P(id); if (p) n[p.bn] = (n[p.bn] || 0) + 1; });
     const all = Object.keys(T.fam).filter((ln) => n[ln]).map((ln) => ({ ln: ln, s: T.fam[ln].s, word: W.famWord(T.fam[ln].s), n: n[ln] }));
     const ev = (x, best) => { const id = ST.famWorst ? ST.famWorst(T, x.ln, best) : -1; return id > 0 && T.ei[id] && ST.printable(T.ei[id]) ? T.ei[id] : null; };
-    out.best = all.filter((x) => x.s >= 8).sort((a, b) => b.s - a.s || (a.ln < b.ln ? -1 : 1)).slice(0, 5).map((x) => Object.assign(x, { e: ev(x, true) }));
-    out.worst = all.filter((x) => x.s <= -8).sort((a, b) => a.s - b.s || (a.ln < b.ln ? -1 : 1)).slice(0, 5).map((x) => Object.assign(x, { e: ev(x, false) }));
+    // (S3 review: a name with no event the town brings up stands where it does for how its people stand: say so.)
+    const why = (x, best) => { const e = ev(x, best); return Object.assign(x, { e: e, why: e ? null : best ? 'its people are well liked' : 'its people are not well liked' }); };
+    out.best = all.filter((x) => x.s >= 8).sort((a, b) => b.s - a.s || (a.ln < b.ln ? -1 : 1)).slice(0, 5).map((x) => why(x, true));
+    out.worst = all.filter((x) => x.s <= -8).sort((a, b) => a.s - b.s || (a.ln < b.ln ? -1 : 1)).slice(0, 5).map((x) => why(x, false));
     return out;
   });
+  W.numLow = (n) => numw(n).toLowerCase();
 
   // E15: public roles, as gold tags. Mayor, Council, the town's top jobs, owners, and who leads the circles.
   const POSTS = { principal: 'Principal', doctor: 'Doctor', 'police chief': 'Police chief', pastor: 'Pastor', 'bank manager': 'Bank manager', 'town clerk': 'Town clerk', librarian: 'Librarian' };
@@ -1534,8 +1545,9 @@
   // A story about one of your people is its own item, first. Two or more births, deaths, weddings, moves or police and
   // court stories make one item each, a step above the biggest of them. Small moments (two or more) come last, oldest
   // first, up to four to a card, each card saying which days it covers. Everything else stays one item per story.
-  const GROUPK = { birth: 'births', death: 'deaths', wedding: 'weddings', arrived: 'moves', left: 'moves', scattered: 'moves', arrest: 'cases', charged: 'cases', verdict: 'cases', jailed: 'cases', questioned: 'cases', confess: 'cases', cold: 'cases', anniv: 'small', lifted: 'small', outburst: 'cases', windfall: 'money', keptit: 'money', brokeagain: 'money', loandenied: 'money', boughtrent: 'money', evicted: 'money', underwater: 'money' };
+  const GROUPK = { birth: 'births', death: 'deaths', wedding: 'weddings', arrived: 'moves', left: 'moves', scattered: 'moves', arrest: 'cases', charged: 'cases', verdict: 'cases', jailed: 'cases', questioned: 'cases', confess: 'cases', cold: 'cases', anniv: 'small', lifted: 'small', outburst: 'cases', windfall: 'money', keptit: 'money', brokeagain: 'money', loandenied: 'money', boughtrent: 'money', evicted: 'money', underwater: 'money', askedmoney: 'money' };
   const GROUPPOSE = { births: 'cheer', deaths: 'sad', weddings: 'blush', moves: 'talk', cases: 'squint', small: 'talk', money: 'cheer' };
+  const MONEYBAD = { loandenied: 1, evicted: 1, underwater: 1, brokeagain: 1 };
   // The kind of card a story goes on when there are two or more like it: small moments all go together, last.
   const groupOf = (e) => GROUPK[e.k] || (e.m <= 1 ? 'small' : null);
   const groupHead = (kind, n) => {
@@ -1582,7 +1594,7 @@
       if (!g || by[g].length < 2) { out.push({ key: 'e' + e.i, kind: 'one', yours: false, e: e, evs: [e], pose: W.poseFor(e) }); return; }
       if (put[g]) return; put[g] = 1;
       if (g === 'small') { smallCards(by.small).forEach((x) => out.push(x)); return; }
-      out.push({ key: 'g' + g, kind: g, yours: false, e: by[g][0], evs: by[g], head: groupHead(g, by[g].length), names: groupNames(g, by[g]), pose: GROUPPOSE[g] });
+      out.push({ key: 'g' + g, kind: g, yours: false, e: by[g][0], evs: by[g], head: groupHead(g, by[g].length), names: groupNames(g, by[g]), pose: g === 'money' && by[g].some((e) => MONEYBAD[e.k]) ? 'talk' : GROUPPOSE[g] });
     });
     // Several stories in one card weigh a step more than their biggest one alone (the sort keeps the order otherwise).
     const rank = (x) => (x.kind === 'one' ? x.e.m : x.kind === 'small' ? 0 : Math.max.apply(null, x.evs.map((e) => e.m)) + 1);
@@ -1633,7 +1645,8 @@
     if (item.kind === 'one' && item.e.k === 'trailerfire') return { text: v('trailerfire', ['A trailer goes up fast.', 'Fire out at the trailer park.']), pose: 'squint' };
     if (item.kind === 'one' && item.e.k === 'defend') { const d0 = P(item.e.w[0]), s0 = P(item.e.w[1]), fam = d0 && s0 && ST.kin(d0, s0); return { text: v('defend', fam ? ['Family sticks up for family.', 'Not everybody believes everything they hear.'] : ['Now that’s a friend.', 'Not everybody believes everything they hear.']), pose: 'cheer' }; }
     // Luck (S3-A, R57): money from nowhere, kept or run through; a near miss at the mill; a name turned around.
-    if (item.kind === 'money') return { text: item.evs.some((e) => e.k === 'windfall') ? v('money', ['Somebody’s buying the next round.', 'Money, money, money.', 'Somebody got lucky.']) : v('money2', ['Money comes, money goes.', 'Easy come, easy go.']), pose: item.evs.some((e) => e.k === 'windfall') ? 'cheer' : 'talk' };
+    // (S3 review: no cheer over a card that also holds an eviction, a turn-down, a house underwater or money gone.)
+    if (item.kind === 'money') { const bad = item.evs.some((e) => MONEYBAD[e.k]), luck = item.evs.some((e) => e.k === 'windfall'); return { text: bad ? v('money3', ['Good news and bad, money-wise.', 'Money troubles for some.', 'Not everybody’s month went well.']) : luck ? v('money', ['Somebody’s buying the next round.', 'Money, money, money.', 'Somebody got lucky.']) : v('money2', ['Money comes, money goes.', 'Easy come, easy go.']), pose: bad ? 'talk' : luck ? 'cheer' : 'talk' }; }
     if (item.kind === 'one' && item.e.k === 'windfall') return { text: v('windfall', ['Somebody’s buying the next round.', 'Well, would you look at that.', 'Somebody got lucky.']), pose: 'cheer' };
     if (item.kind === 'one' && item.e.k === 'brokeagain') return { text: v('brokeagain', ['Easy come, easy go.', 'All gone, just like that.']), pose: 'sad' };
     if (item.kind === 'one' && item.e.k === 'spared') return { text: v('spared', ['That was close. Too close.', 'It could have been anyone on that line.']), pose: 'sad' };
@@ -1645,7 +1658,8 @@
     // Old houses, the streets and the creek (S3-C, R50-R56).
     if (item.kind === 'one' && item.e.k === 'fishkill') return { text: v('fishkill', ['That creek smells wrong.', 'Dead fish below the mill. Not good.', 'Somebody should ask the mill about that.']), pose: 'squint' };
     if (item.kind === 'one' && item.e.k === 'fined') return { text: v('fined', ['The state finally stepped in.', 'The mill has to pay for the creek.']), pose: 'squint' };
-    if (item.kind === 'one' && item.e.k === 'repaved') return { text: v('repaved', ['Smooth road at last.', 'No more potholes on that one.', 'Funny which street got done first.']), pose: 'cheer' };
+    // (A hint at favours only when a council member lives on the street and it was not the worst: S3 review.)
+    if (item.kind === 'one' && item.e.k === 'repaved') return { text: item.e.w.length && item.e.x && item.e.x.nw ? v('repaved2', ['Funny which street got done first.', 'It helps to have a council member on your street.']) : v('repaved', ['Smooth road at last.', 'No more potholes on that one.']), pose: item.e.w.length && item.e.x && item.e.x.nw ? 'squint' : 'cheer' };
     if (item.kind === 'one' && item.e.k === 'heightmarks') return { text: v('heightmarks', ['Houses remember.', 'Somebody grew up in that kitchen.']), pose: 'talk' };
     if (item.kind === 'one' && item.e.k === 'rundown') return { text: v('rundown', ['That house needs more than one pair of hands.', 'Old houses and old knees.']), pose: 'sad' };
     if (item.kind === 'one' && item.e.k === 'livedown') return { text: v('livedown', ['A name can change, if you work at it.', 'Proved them all wrong.']), pose: 'cheer' };
@@ -1657,20 +1671,23 @@
   // The biggest thing that happened while skipping, as ST.TIME.biggest picks it (bigger first, your people first), but
   // only something that can be seen by now and said out loud. A quiet stretch: the biggest public story it had.
   // A house's past (S3-C, R51): its marks, newest first, as { t, ev, s (Only you know) }, and the families who lived there.
+  // (S3 review: every family's pencil marks in one line, newest first.)
   W.houseMarks = (l) => {
-    const T = ST.T, out = [];
+    const T = ST.T, out = [], hts = [];
     (l.mk || []).slice().reverse().forEach((m) => {
       const e = m[1] > 0 ? T.ei[m[1]] : null, y = ST.year(m[2]), who = typeof m[3] === 'number' && m[3] >= 0 ? P(m[3]) : null;
-      const one = (p, a) => 'The ' + ST.lnAt(p, e ? e.i : null) + ' ' + (a < 18 ? (p.sex === 'f' ? 'girl' : 'boy') : p.sex === 'f' ? 'woman' : 'man');
+      const one = (p) => ST.full(p); // (S3 review: the person, by name; once "The Potts woman")
       let t = '';
-      if (m[0] === 'heights') { const hy = ST.heightYears(l, m); if (hy) t = 'Pencil marks on the kitchen doorframe: the ' + hy.ln + ' kids, ' + (hy.y0 === hy.y1 ? hy.y0 : hy.y0 + ' to ' + hy.y1); }
-      else if (m[0] === 'death' && who) t = one(who, e && e.x ? e.x.a : 30) + ' died here, ' + y;
-      else if (m[0] === 'killing' && who) t = one(who, Math.floor((m[2] - who.b) / 365.25)) + ' was killed here, ' + y;
+      if (m[0] === 'heights') { const hy = ST.heightYears(l, m); if (hy) hts.push(hy); return; }
+      else if (m[0] === 'death' && who) t = one(who) + ' died here, ' + y;
+      else if (m[0] === 'killing' && who) t = one(who) + ' was killed here, ' + y;
       else if (m[0] === 'fire') t = 'A fire, ' + y + (e && e.x && e.x.saved ? '. The volunteers saved the house' : '');
       else if (m[0] === 'flood') t = 'The creek came into the house, ' + y;
       else if (m[0] === 'foreclosed') t = 'The bank took it' + (who ? ' from the ' + ST.lnAt(who, e ? e.i : null) + ' family' : '') + ', ' + y;
       if (t) out.push({ t: t, ev: e ? e.i : -1, s: !!(e && e.x && e.x.s) });
     });
+    const yr = (hy) => (hy.y0 === hy.y1 ? hy.y0 : hy.y0 + ' to ' + hy.y1);
+    if (hts.length) out.push({ t: 'Pencil marks on the kitchen doorframe: ' + (hts.length === 1 ? 'the ' + hts[0].ln + ' kids, ' + yr(hts[0]) : ST.list(hts.map((hy) => 'the ' + hy.ln + ' kids (' + yr(hy) + ')'))), ev: -1, s: false });
     return out;
   };
   W.houseFamilies = (l) => {
@@ -1681,9 +1698,9 @@
   W.streetWord = (cd) => (cd > 80 ? 'Smooth' : cd > 55 ? 'Fair' : cd >= 30 ? 'Patched' : 'Full of potholes');
   W.streets = () => {
     const T = ST.T, S = T.sts || {}, all = Object.keys(S).filter((st) => st !== 'the county road' && T.L.some((l) => l.st === st && l.k !== 'lot')).map((st) => ({ st: st, cd: S[st].cd, fix: S[st].fix })).sort((a, b) => a.cd - b.cd || (a.st < b.st ? -1 : 1));
-    if (all.length < 2) return { worst: all, best: [] };
+    if (all.length < 2) return { worst: all, best: [], all: all };
     const n = Math.min(3, Math.floor(all.length / 2));
-    return { worst: all.slice(0, n), best: all.slice(-n).reverse() };
+    return { worst: all.slice(0, n), best: all.slice(-n).reverse(), all: all };
   };
   W.skipBig = (T, from, follow, now) => {
     const ok = (e) => e && ST.visible(e, now) && ST.printable(e) && !W.hushed(e) && !ST.dupe(e);

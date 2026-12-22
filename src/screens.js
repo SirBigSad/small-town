@@ -390,8 +390,8 @@
     if (l.k === 'home' && ST.W && ST.W.houseFamilies) {
       const mk = ST.W.houseMarks(l), fam = ST.W.houseFamilies(l);
       let c = l.cd != null ? kv('Condition', (l.cd > 75 ? 'Well kept' : l.cd > 50 ? 'Lived in' : l.cd >= 35 ? 'Showing its age' : '<span class="tag role" style="margin-left:0">Needs work</span>')) : '';
-      c += mk.map((m) => '<div class="kv"><span>' + (m.ev > 0 ? btn('event', m.ev, 'nm', esc(m.t)) : esc(m.t)) + '</span>' + (m.s ? '<b><span class="tag sec">Only you know</span></b>' : '') + '</div>').join('');
-      c += kv('Families who’ve lived here', fam.length ? fam.map((f) => esc(f.t)).join('; ') : 'None yet');
+      c += mk.map((m) => '<div class="krow">' + (m.ev > 0 ? btn('event', m.ev, 'nm', esc(m.t)) : esc(m.t)) + (m.s ? ' <span class="tag sec">Only you know</span>' : '') + '</div>').join('');
+      c += '<div class="krow"><span class="lbl">Families who’ve lived here</span> ' + (fam.length ? fam.map((f) => esc(f.t)).join('; ') : 'None yet') + '</div>';
       h += shead('This house') + '<div class="card">' + c + '</div>';
     }
     if (l.k === 'cemetery') { const dead = T.P.filter((p) => p.d && p.bur).sort((x, y) => y.d - x.d); h += shead('Buried here · ' + ST.num(dead.length)); const cap = lim(A, 80); h += '<div class="list">' + dead.slice(0, cap).map((p) => prow(p, ST.year(p.b) + ' to ' + ST.year(p.d) + ' · ' + (p.cz || '').replace('their', ST.pro(p, 'his')))).join('') + '</div>' + moreBtn(A, dead.length, 80, 'graves'); }

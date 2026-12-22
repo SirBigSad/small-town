@@ -20,7 +20,7 @@ const ST = global.ST, F = require('./found.js');
 // ---- kinds (1.6) ----
 // The true roots: kinds that may have no cause. Must equal ST.ROOTKINDS (sim5.js).
 const ROOTS = ['worldday', 'lockdown', 'draftnight', 'gasprices', 'bigbox', 'recordwx', 'snowday', 'heatwave', 'icestorm', 'thanks', 'opener',
-  'shutdown', 'decoration', 'firsttv', 'pit', 'jubilee', 'cutback', 'stranger', 'bday', 'summerjob', 'bankbought'];
+  'shutdown', 'decoration', 'firsttv', 'pit', 'jubilee', 'cutback', 'stranger', 'bday', 'summerjob', 'bankbought', 'windfall'];
 // The older kinds that already had events with no cause at build 14 (written once from that build's towns: seeds 3, 7
 // and 11 founded and seed 7 played 10 years, plus tests/many.js's 40 towns, which added grouplead, movedout and pageant).
 // They are exempt from the cause rule. A stage that gives one of them a cause takes it off this list. (72 kinds; on seed 7
@@ -278,7 +278,7 @@ EXPECT.push(
   ['S3', (T, w) => { if (w !== 'play') return null; const L = T.live.map(ST.P).filter((p) => T.day - p.b < 3650 && T.day - p.b > 30 && T.fam[p.bn]).sort((x, y) => T.fam[y.bn].s - T.fam[x.bn].s), n3 = Math.floor(L.length / 3), g = L.slice(0, n3), b = L.slice(-n3); const av = (a) => a.reduce((s, p) => s + p.rep, 0) / a.length, avs = (a) => a.reduce((s, p) => s + T.fam[p.bn].s, 0) / a.length; if (n3 < 10 || avs(g) - avs(b) < 8) return 'too few children born in play (' + L.length + ') across names far enough apart (' + (n3 ? (avs(g) - avs(b)).toFixed(1) : 0) + ')'; return av(g) > av(b) + 1 ? null : 'children of the best names stand at ' + av(g).toFixed(1) + ', of the worst at ' + av(b).toFixed(1); }, 'a baby starts where the family name stands (the best third of names against the worst)'],
   ['S3', (T, w) => { if (w !== 'hist' || T.seed !== 11) return null; const a = S3REC.hs.slice().sort((x, y) => x[0] - y[0]), q = Math.floor(a.length / 4); if (q < 20) return 'only ' + a.length + ' moves out of the parents\' house recorded (80)'; const av = (l) => l.reduce((s, x) => s + x[1], 0) / l.length, lo = av(a.slice(0, q)), hi = av(a.slice(-q)); return hi >= 2 * lo ? null : 'children of the top quarter start with ' + Math.round(hi) + ', of the bottom quarter ' + Math.round(lo) + ' (at least twice)'; }, 'a head start: richer parents, a bigger start'],
   ['S3', (T, w) => { if (w !== 'hist' || T.seed !== 11) return null; const h = S3REC.hire; if (h.g < 20 || h.b < 20) return 'too few hires from the best (' + h.g + ') and the worst (' + h.b + ') names (20 each)'; return h.g / h.ga > h.b / h.ba ? null : 'hires per grown-up: best names ' + (h.g / h.ga).toFixed(2) + ', worst ' + (h.b / h.ba).toFixed(2); }, 'at work, the best names are hired more'],
-  ['S3', (T) => { const e = T.E.find((x) => ['gift', 'sendhome', 'windfall', 'askedmoney', 'brokeagain', 'keptit', 'spared', 'livedown'].indexOf(x.k) >= 0 && !(x.c && x.c.length)); return e ? e.k + ' cites nothing: ' + ST.text(e) : null; }, 'luck and the family cite their causes'],
+  ['S3', (T) => { const e = T.E.find((x) => ['gift', 'sendhome', 'askedmoney', 'brokeagain', 'keptit', 'spared', 'livedown'].indexOf(x.k) >= 0 && !(x.c && x.c.length)); return e ? e.k + ' cites nothing: ' + ST.text(e) : null; }, 'the family and what came of luck cite their causes (a windfall itself is luck: a root)'],
   ['S3', (T) => { const h = T.H.find((x) => x.rem && (x.remTo == null || !T.H[x.remTo] || x.remTo === x.i)); return h ? 'household ' + h.i + ' sends money home to nobody' : null; }, 'money home goes to a home']
 );
 // S3-B (R47, R48, R49, I35): what a house costs, landlords, the bank, where people move.
@@ -325,15 +325,19 @@ EXPECT.push(
 FORCE.push(['S3', 'fishkill', (C) => {
   const ml = C.L[C.millId], b = ml.biz; if (b.closed) return;
   C.flags.millCorp = ST.ev('millsold', [], { m: 4, p: ml.i }); b.dirt = 80; b.dev = C.flags.millCorp; ST.TEST.fish = 1;
+  // (From the S3 review a town's own past may already have had its fight with the mill: start this one afresh.)
+  delete C.flags.cleanup; if (C.council.rest) delete C.council.rest.cleanup; C.council.issues = C.council.issues.filter((i) => i.k !== 'cleanup'); C.creekIll = []; C.todo = C.todo.filter((t) => t.k !== 'settled');
   let h = C.H.find((x) => !x.gone && x.m.length && x.pl >= 0 && C.L[x.pl].z === 'creek' && ST.adults(x).length);
   if (!h) { const l = C.L.find((x) => x.k === 'home' && x.z === 'creek' && !x.hh.length); h = C.H.find((x) => !x.gone && x.m.length && ST.adults(x).length && x.pl >= 0 && C.L[x.pl].k === 'home'); if (l && h) ST.settle(h, l); }
   if (!h) return;
   ST.adults(h).concat(C.live.map(ST.P).filter((p) => p.hh !== h.i && !p.aw && (C.day - p.b) / 365.25 > 40)).slice(0, 3).forEach((p) => { const e = ST.ev('diagnosed', [p.id], { m: 2, x: { k: 'cancer' }, f: -3 }); C.creekIll.push(e); });
 }, 3, (C) => {
-  const k = C.E.find((e) => e.k === 'fishkill'), f = C.E.find((e) => e.k === 'fined');
+  const ff = C.E.filter((e) => e.k === 'fined'), f = ff.length && ff[ff.length - 1].i > C.flags.millCorp ? ff[ff.length - 1] : null;
+  // (The last dead fish: from the S3 review the creek also fouls in a town's own past, citing the mill's expansion.)
+  const kk = C.E.filter((e) => e.k === 'fishkill'), k = kk[kk.length - 1];
   if (!k) return 'no dead fish'; if (!(k.c || []).some((c) => C.ei[c] && C.ei[c].k === 'millsold')) return 'the dead fish do not cite the company';
   if (!f) return 'the mill was never fined (the cleanup ' + (C.council.issues.some((i) => i.k === 'cleanup') ? 'is still on the table' : 'never came up') + ')';
-  const v = C.E.find((e) => e.k === 'vote' && e.x && e.x.k === 'cleanup'), is0 = v ? (v.c || []).map((c) => C.ei[c]).find((x) => x && x.k === 'diagnosed') : null;
+  const v = C.E.filter((e) => e.k === 'vote' && e.x && e.x.k === 'cleanup' && e.i > C.flags.millCorp)[0], is0 = v ? (v.c || []).map((c) => C.ei[c]).find((x) => x && x.k === 'diagnosed') : null;
   if (v && !is0) return 'the vote on the cleanup cites no creek diagnosis';
   return C.todo.some((t) => t.k === 'settled' && t.hh && t.hh.length) ? null : 'nobody waits to settle with the mill';
 }]);
@@ -780,7 +784,9 @@ if (prev && !FAST) {
         const p = ST.P(e.w[0]), has = (p.hc || []).some((c) => c[3] > 0 && ['heart', 'lungs', 'bp'].indexOf(c[0]) >= 0 && c[1] <= e.d && T.ei[c[3]]);
         if (has) { sudden++; if (e.c && e.c.length) cited++; else fail('S0 seed ' + s + ': a sudden death with a known condition names no cause (' + ST.text(e) + ')'); }
       }
-      if (e.k === 'wedding') { const a = ST.P(e.w[0]), b = ST.P(e.w[1]); if (a && b && a.sex !== b.sex && !(e.x && e.x.same)) { const r = row(y); r.wed++; r.want += ST.WY(y).name; if (e.x && e.x.ln0) r.name++; } }
+      // (A bride keeps her name when the town already has someone by the name she would take, x.nc: since S3-D's names
+      // clump by decade that is about one bride in sixteen, so those weddings are left out.)
+      if (e.k === 'wedding') { const a = ST.P(e.w[0]), b = ST.P(e.w[1]); if (a && b && a.sex !== b.sex && !(e.x && (e.x.same || e.x.nc))) { const r = row(y); r.wed++; r.want += ST.WY(y).name; if (e.x && e.x.ln0) r.name++; } }
       if (e.k === 'college' && e.x && e.x.why === 'college' && ST.year(e.d) >= T.founded) row(y).col++;
       if (e.k === 'enlisted') row(y).enl++;
       if ((e.k === 'hired' || e.k === 'promoted') && e.p >= 0 && T.L[e.p].k === 'cafe') hires++;
@@ -792,13 +798,17 @@ if (prev && !FAST) {
   if (!sudden) fail('S0: no sudden death of anyone with a known heart, lung or blood-pressure condition in 3 towns (the cause rule is never tried)');
   if (!hires) console.log('note: no hires at a coffee shop in 3 towns, so the barista rule was not tried');
   if (!commutes) fail('S0: nobody commuted in 3 towns (the commute years are never tried)');
+  // The chance of k or fewer (k under n p), or k or more, in n tries at p: the dice's own odds.
+  const binTail = (k, n, p) => { const lg = (x) => { let s = 0; for (let i = 2; i <= x; i++) s += Math.log(i); return s; }, pr = (j) => Math.exp(lg(n) - lg(j) - lg(n - j) + j * Math.log(p) + (n - j) * Math.log(1 - p)); let t = 0; if (k <= n * p) for (let j = 0; j <= k; j++) t += pr(j); else for (let j = k; j <= n; j++) t += pr(j); return t; };
   // Brides' names (WY.name) and enlisting (0.04 + 0.03 war + 0.02 draft, of those who did not go to college), within 10 points by decade.
   const line = [];
   Object.keys(dec).sort().forEach((d) => {
     const r = dec[d];
     // Off by more than 10 points, or by more than 2.5 times the dice's own spread for that many weddings (a short decade
     // such as the 2020s has few: 68% of 30 against a table of 79% is the dice, not the code).
-    if (r.wed >= 20) { const got = r.name / r.wed, want = r.want / r.wed; line.push(d + 's names ' + Math.round(got * 100) + '% (table ' + Math.round(want * 100) + '%)'); if (Math.abs(got - want) > Math.max(0.1, 2.5 * Math.sqrt(want * (1 - want) / r.wed))) fail('S0: in the ' + d + 's ' + Math.round(got * 100) + '% of brides took the name, the table says ' + Math.round(want * 100) + '%'); }
+    // (S3 review: and the dice's own odds, worked out exactly, under 1 in 1,000; near 95% the spread is lopsided, and 25
+    // of 31 brides against a table of 95% is 1 in 220, which seeds 3, 7 and 11 drew while the other seeds read 95%.)
+    if (r.wed >= 20) { const got = r.name / r.wed, want = r.want / r.wed; line.push(d + 's names ' + Math.round(got * 100) + '% (table ' + Math.round(want * 100) + '%)'); if (Math.abs(got - want) > Math.max(0.1, 2.5 * Math.sqrt(want * (1 - want) / r.wed)) && binTail(r.name, r.wed, want) < 0.001) fail('S0: in the ' + d + 's ' + Math.round(got * 100) + '% of brides took the name, the table says ' + Math.round(want * 100) + '%'); }
     const stay = r.grad - r.col;
     if (stay >= 40) { const got = r.enl / stay, want = r.ewant / r.grad; line.push(d + 's enlisted ' + Math.round(got * 100) + '% (formula ' + Math.round(want * 100) + '%)'); if (Math.abs(got - want) > Math.max(0.1, 2.5 * Math.sqrt(want * (1 - want) / r.wed))) fail('S0: in the ' + d + 's ' + Math.round(got * 100) + '% enlisted, the formula says ' + Math.round(want * 100) + '%'); }
   });

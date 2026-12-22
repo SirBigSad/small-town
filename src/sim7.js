@@ -73,7 +73,7 @@
       const f = T.fam[bn]; let s = f.s;
       if (n[bn]) s = 0.8 * s + 0.2 * (sum[bn] / n[bn] - 10);
       // A name with nobody left here fades three times as fast and is forgotten under 2 (about 20 years from the worst).
-      f.s = r1(s * (any[bn] ? 0.95 : 0.85));
+      f.s = r1(clamp(s * (any[bn] ? 0.95 : 0.85), -60, 60));
       if (!any[bn] && Math.abs(f.s) < 2) { delete T.fam[bn]; continue; }
       if (f.u) { for (const id in f.u) if (!T.P[id] || T.P[id].d || T.P[id].aw) delete f.u[id]; if (!Object.keys(f.u).length) delete f.u; }
     }
@@ -101,12 +101,16 @@
   // have, one roll); a child of a family with little starts with little; and the child of broke parents with one over 60
   // sends money home each month (h.rem, to the household h.remTo). Returns what happened, for the event once the move is
   // written down ({ k: 'gift' | 'rem', amt }), or null. h: the parents' household, nh: the new one.
+  // (S3 review: the plan's 8,000 and 1,500 sat below the middle home's 30,000 and the poorest tenth's 8,000, so half the
+  // town had a leg up and almost nobody started with nothing. Measured against the town: over 50,000 is about its top
+  // quarter, under 10,000 its bottom tenth or so.)
+  const LEGUP = 50000, LITTLE = 10000;
   ST.headStart = (p, h, nh) => {
-    if (h.sav > 8000) { const amt = Math.round(h.sav * (0.1 + rnd() * 0.1)); ST.mv('h', h, 'h', nh, amt, 'gift'); return { k: 'gift', amt: amt }; }
-    if (h.sav < 1500) {
+    if (h.sav > LEGUP) { const amt = Math.round(h.sav * (0.08 + rnd() * 0.07)); ST.mv('h', h, 'h', nh, amt, 'gift'); return { k: 'gift', amt: amt }; }
+    if (h.sav < LITTLE) {
       ST.mvSet('h', nh, 300 + ri(800), 'start');
       const old = p.pa.some((id) => { const q = id >= 0 ? P(id) : null; return q && here(q) && q.hh === h.i && age(q) > 60; });
-      if (h.sav < 1000 && old) { nh.rem = 100 + ri(16) * 10; nh.remTo = h.i; return { k: 'rem', amt: nh.rem }; }
+      if (h.sav < 5000 && old) { nh.rem = 100 + ri(16) * 10; nh.remTo = h.i; return { k: 'rem', amt: nh.rem }; }
       return null;
     }
     ST.mvSet('h', nh, 800 + ri(2500), 'start');
@@ -130,8 +134,10 @@
         const c = ad[j];
         for (let k = 0; k < c.pa.length; k++) {
           const q = c.pa[k] >= 0 ? P(c.pa[k]) : null; if (!q || !here(q) || q.hh === h.i || q.hh < 0 || age(q) <= 60) continue;
-          const qh = T.H[q.hh]; if (!qh || qh.sav >= 1000) continue;
-          const why = qh.why.broke != null && T.ei[qh.why.broke] ? qh.why.broke : qh.why.tight != null && T.ei[qh.why.tight] ? qh.why.tight : -1;
+          const qh = T.H[q.hh]; if (!qh || qh.sav >= 4000) continue;
+          // (S3 review: also a widowed parent getting by on little, citing the death; under 4,000 rather than 1,000.)
+          const wd = q.sp < 0 && q.wid != null && P(q.wid) && T.ei[P(q.wid).dEv] ? P(q.wid).dEv : -1;
+          const why = qh.why.broke != null && T.ei[qh.why.broke] ? qh.why.broke : qh.why.tight != null && T.ei[qh.why.tight] ? qh.why.tight : wd;
           if (why > 0) { to = qh; cause = why; who = c; break; }
         }
       }
@@ -156,7 +162,7 @@
     let tot = 0; const seen = {};
     p.pa.concat(q.pa).forEach((id) => {
       const par = id >= 0 ? P(id) : null; if (!par || !here(par) || par.hh < 0 || par.hh === dest.i || seen[par.hh]) return;
-      seen[par.hh] = 1; const ph = T.H[par.hh]; if (ph.sav <= 6000) return;
+      seen[par.hh] = 1; const ph = T.H[par.hh]; if (ph.sav <= 30000) return; // (S3 review: 6,000 gave a gift at two weddings in three)
       const amt = Math.round(ph.sav * 0.05); ST.mv('h', ph, 'h', dest, amt, 'wedgift'); tot += amt;
     });
     if (tot && T.ei[e]) (T.ei[e].x = T.ei[e].x || {}).gift = tot;
@@ -178,8 +184,8 @@
     grown0(p, sh);
     const s = ST.famS(p); if (Math.abs(s) > 20) sh.push('Raised a ' + p.bn);
     const h = ST.HH(p); if (!h) return;
-    if (h.sav > 8000) sh.push('Had a leg up');
-    else if (h.sav < 1500 && sh.indexOf('Raised without much') < 0) sh.push('Started with nothing');
+    if (h.sav > LEGUP) sh.push('Had a leg up');
+    else if (h.sav < LITTLE && sh.indexOf('Raised without much') < 0) sh.push('Started with nothing');
   };
 
   // ---------- Luck (R57) ----------
@@ -193,8 +199,6 @@
     const r = ST.hashK(T.seed, h.i, day, 'inherit'), rel = REL[Math.floor(r * REL.length)], f = rel === 'Uncle' || rel === 'Great-uncle' ? D.M[0] : rel === 'Cousin' ? (ST.hashK(T.seed, h.i, day, 'sex') < 0.5 ? D.M[0] : D.F[0]) : D.F[0];
     return rel + ' ' + f[Math.floor(ST.hashK(T.seed, h.i, day, 'name') * f.length)] + ' ' + WHERE[Math.floor(ST.hashK(T.seed, h.i, day, 'where') * WHERE.length)];
   };
-  // The latest event the town keeps about someone in the household: what the money came to.
-  const lastOf = (T, h) => { for (let i = T.E.length - 1; i >= 0; i--) { const e = T.E[i]; if ((e.m >= 2 || e.keep) && e.w.some((id) => h.m.indexOf(id) >= 0)) return e.i; } return -1; };
   ST.hook('hh', (h) => {
     if (!(rnd() < (1 / 3000) * (ST.TEST.luck || 1))) return;
     if (h.blow != null) return;
@@ -207,10 +211,11 @@
     if (pl && pl.k === 'farm') ks.push('gravel');
     const k = ks[ri(ks.length)], r = rnd();
     const amt = Math.round((k === 'ticket' ? 15000 + r * r * r * 235000 : k === 'gravel' ? 40000 + r * 210000 : 15000 + r * r * 105000) / 1000) * 1000;
-    const cause = lastOf(T, h); if (!(cause > 0)) return;
+    // (Luck has no cause: a windfall starts its own chain, ST.ROOTKINDS. It once cited the family's last kept event, so
+    // a scratch ticket read as if it came of a loan.)
     const head = ad[0], ids = ad.map((p) => p.id).slice(0, 2), old = h.sav;
     const x = { k: k, amt: amt }; if (k === 'inherit') x.from = fromWho(T, h, C.day);
-    const e = ev('windfall', ids, { m: 3, c: [cause], p: h.pl, x: x, f: 3 });
+    const e = ev('windfall', ids, { m: 3, p: h.pl, x: x, f: 3 });
     ST.mv('in', null, 'h', h, amt, 'windfall'); h.why.windfall = e;
     const r0 = ST.rumor('windfall', ids, e, h.m.slice()); r0.pub = 1;
     // Kin who are not close come asking. A kind head gives a little; a refusal is held against them.
@@ -229,11 +234,14 @@
   function keptIt(h, head, ad, e) {
     const T = ST.T, C = ST.C;
     if (!h.own && !h.tmp) {
-      const home = T.L.find((l) => l.k === 'home' && !l.hh.length && !l.ab && !l.hold);
+      // (Not a landlord's rental, which is kept for renting, as in ST.buyHome. The price goes to the family selling it,
+      // else to the bank's tally, as a sale by the bank does.)
+      const home = T.L.find((l) => l.k === 'home' && !l.hh.length && !l.ab && !l.hold && !(l.lp != null && X.lordOf(l) >= 0));
       const price = home ? X.value(home) : 0;
       if (home && h.sav > price + 3000) {
-        const was = home.was.length ? home.was[home.was.length - 1] : '';
-        ST.settle(h, home); h.own = 1; home.own = h.i; h.mort = 0; ST.mv('h', h, 'out', null, price, 'keptit');
+        const was = home.was.length ? home.was[home.was.length - 1] : '', sell = ST.lordHH(home, h);
+        ST.settle(h, home); h.own = 1; home.own = h.i; delete home.lord; delete home.lp; h.mort = 0;
+        if (sell) ST.mv('h', h, 'h', sell, price, 'keptit'); else { ST.mv('h', h, 'out', null, price, 'keptit'); bankIn(price); }
         const k = ev('keptit', ad.map((p) => p.id).slice(0, 2), { m: 2, c: [e], p: home.i, x: { k: 'house', amt: price, was: was }, f: 2 });
         ST.welcome(h, k); return;
       }
@@ -319,7 +327,9 @@
     // grudge is held all the same.
     if (c > 0 && ST.coarse && T.day < T.start - 3653) { if (m) ST.bump1(p, m, -15, -6); return false; }
     if (c > 0) {
-      const e = X.denied = ev('loandenied', m ? [p.id, m.id] : [p.id], { m: 2, c: [c], x: { for: why, amt: Math.round(amt) }, f: -2 });
+      // What told against them, where the town has it: the drink, else the worst their family name is known for.
+      const no = p.drink >= 2 && p.why.drinking != null && T.ei[p.why.drinking] ? p.why.drinking : ST.famS(p) < -10 ? ST.famWorst(T, p.bn) : -1;
+      const e = X.denied = ev('loandenied', m ? [p.id, m.id] : [p.id], { m: 2, c: [c, no], x: { for: why, amt: Math.round(amt) }, f: -2 });
       if (m) { ST.bump1(p, m, -15, -6); p.why['grudge' + m.id] = e; }
       const h = HH(p); if (h) h.why.denied = e;
     }
@@ -378,7 +388,7 @@
     const T = ST.T, pl = h.pl >= 0 ? T.L[h.pl] : null; if (!pl || pl.k !== 'home') return;
     if (X.value(pl) >= h.pr) { if (h.under) delete h.under; return; }
     if (h.under) return; h.under = 1;
-    if (h.why.under != null) return;
+    if (h.why.under != null || (ST.coarse && T.day < T.start - 3653)) return; // (the past keeps only its last ten years' on record)
     const ad = ST.adults(h); if (!ad.length) return;
     let c = -1; for (let i = T.E.length - 1; i >= 0 && T.E[i].d > ST.C.day - 730; i--) if (T.E[i].k === 'layoffs' || T.E[i].k === 'millclosed') { c = T.E[i].i; break; }
     if (c < 0) { const b = ST.mortOf(h); c = b && b.ev > 0 && T.ei[b.ev] ? b.ev : -1; }
@@ -386,6 +396,10 @@
   }
   // The latest event the town keeps about someone in the household (looking back at most 3,000 events).
   const lastHH = (T, h) => { for (let i = T.E.length - 1, n = 0; i >= 0 && n < 3000; i--, n++) { const e = T.E[i]; if ((e.m >= 2 || e.keep) && e.w.some((id) => h.m.indexOf(id) >= 0)) return e.i; } return -1; };
+  // Why a family wants a place of its own (S3 review: a turn-down cited whatever the family did last, a birth or getting
+  // sober): the latest wedding, baby, new job, arrival or move of their own, else their last kept event.
+  const WANTK = { wedding: 1, birth: 1, hired: 1, promoted: 1, arrived: 1, movedout: 1, returned: 1, engaged: 1 };
+  const wantHH = (T, h) => { for (let i = T.E.length - 1, n = 0; i >= 0 && n < 3000; i--, n++) { const e = T.E[i]; if (WANTK[e.k] && e.w.some((id) => h.m.indexOf(id) >= 0)) return e.i; } return lastHH(T, h); };
 
   // Who the rent goes to (R48): the household that owns the house, if it is still here; else the bank (-2). The
   // apartments and the trailer park belong to owners from away (-1).
@@ -406,7 +420,7 @@
   };
   // How a family weighs an empty house (I35): near their nearest family here (a point for every 50) and their work (for
   // every 80), about what they can manage, and a roll of up to 3 (one per house; the best is taken). With no family here
-  // and no job yet, the cheapest. ST.vacantNear: the family member within 100 of it, or -1.
+  // and no job yet, the cheapest. ST.vacantNear: the family member within 250 of it (the same end of town), or -1.
   const mid = (l) => [l.x + l.w / 2, l.y + l.h / 2];
   const dist = (a, b) => { const x = mid(a), y = mid(b); return Math.hypot(x[0] - y[0], x[1] - y[1]); };
   ST.homeScore = (c, who, sav, work) => {
@@ -426,7 +440,7 @@
       else {
         let dk = 1e9; for (let j = 0; j < kin.length; j++) { const d = dist(l, T.L[T.H[kin[j].hh].pl]); if (d < dk) { dk = d; nk = kin[j]; } }
         s = (kin.length ? -dk / 50 : 0) - (wl ? dist(l, wl) / 80 : 0) - Math.abs(v - want) / 8000 + r;
-        if (dk > 100) nk = null;
+        if (dk > 250) nk = null; // (S3 review: 100 on a map 1,400 wide was the house next door; 250 is the same end of town)
       }
       if (s > bv) { bv = s; best = l; bk = nk; }
     }
@@ -452,7 +466,7 @@
       price = X.value({ cd: 95, st: lot.st, z: lot.z });
       if (h.sav <= price * 0.2 + 3000) return false;
     }
-    const down = Math.round(price * 0.2), loan = price - down, why = lastHH(T, h);
+    const down = Math.round(price * 0.2), loan = price - down, why = wantHH(T, h);
     if (!X.bankAsk(head, loan, 'house', why)) return false;
     if (home) {
       const was = home.was.length ? home.was[home.was.length - 1] : '', sell = ST.lordHH(home, h), rb = !sell;
@@ -477,13 +491,16 @@
     const ad = ST.adults(h), head = ad[0]; if (!head || !((head.job && head.job.role === 'owner') || head.t[TR.amb] > 60) || age(head) > 75) return;
     if (!ch(0.03)) return;
     let best = null, bv = 1e9;
-    for (let i = 0; i < T.L.length; i++) { const l = T.L[i]; if (l.k !== 'home' || l.hh.length || l.ab || l.hold || X.lordOf(l) === h.i) continue; const v = X.value(l); if (v < bv) { bv = v; best = l; } }
+    // (Never another landlord's rental, or one bought to rent in the last two years: a house is not passed from landlord
+    // to landlord month after month. A family selling the house it moved out of is paid; else the bank is.)
+    for (let i = 0; i < T.L.length; i++) { const l = T.L[i]; if (l.k !== 'home' || l.hh.length || l.ab || l.hold || X.lordOf(l) === h.i || (l.lp != null && X.lordOf(l) >= 0) || (l.sold && T.day - l.sold < 730)) continue; const v = X.value(l); if (v < bv) { bv = v; best = l; } }
     if (!best || h.sav <= 10000 + bv) return;
     const cz = [h.why.windfall, head.why.biz, lastHH(T, h)].find((x) => x != null && x > 0 && T.ei[x]); if (!cz) return;
-    const sell = ST.lordHH(best, h);
+    const sell = ST.lordHH(best, h), sp = sell ? ST.adults(sell)[0] : null;
     if (sell) ST.mv('h', h, 'h', sell, bv, 'boughtrent'); else { ST.mv('h', h, 'out', null, bv, 'boughtrent'); bankIn(bv); }
     best.lord = h.i; best.lp = head.id; best.ow = h.i; delete best.sale; best.sold = T.day;
-    ev('boughtrent', [head.id], { m: 2, c: [cz], p: best.i, x: { st: best.st, amt: bv }, f: 1 });
+    const x = { st: best.st, amt: bv }; if (sp) x.from = sp.id; else x.bank = 1;
+    ev('boughtrent', [head.id], { m: 2, c: [cz], p: best.i, x: x, f: 1 });
   });
   // A college graduate's loan (R36, graduation in sim3.js) waits on them (p.cl) until they have a home of their own here.
   ST.hook('hh', (h) => {
@@ -514,7 +531,7 @@
     const T = ST.T, o = X.lordOf(pl), lh = o >= 0 && o !== h.i ? T.H[o] : null, lord = lh ? ST.adults(lh)[0] : null;
     if (pl.cd >= 55 || !ch(0.08)) return;
     const cost = 2500 + ri(4) * 500;
-    const fix = lord ? lh.sav > cost + 2000 && ch((lord.t[TR.kind] + lord.t[TR.wit]) / 200) : o === -2 && ch(0.5);
+    const fix = lord ? lh.sav > cost + 2000 && ch((lord.t[TR.kind] + lord.t[TR.wit]) / 200) : o === -2 && ch(0.35); // (the bank: 0.5 before the S3 review)
     if (!fix) { h.ten = clamp(h.ten + 5, 0, 100); return; }
     if (lh) ST.mv('h', lh, 'out', null, cost, 'repairs'); else bankIn(-cost);
     hwPay(cost); pl.cd = Math.min(100, pl.cd + 30);
@@ -548,13 +565,16 @@
   // ---------- S3-C: houses wear out (R50), houses with a past (R51), streets (R53), the creek (R56) ----------
   // The simulation reads this. Any change here changes towns: raise ST.SIM.
   const cdOf = (l) => (l.cd == null ? 60 : l.cd);
-  // A fire at a house (sim3.js fire()): the house is picked with one roll, the more run-down the likelier (100 - cd,
-  // and a point more, so a house just fixed up can still burn). The town's fires come as often as before.
+  // A fire at a house (sim3.js fire()): the house is picked with one roll, the more run-down the likelier (101 - cd,
+  // so a house just fixed up can still burn). The town's fires come as often as before.
+  // (S3 review: weighted by the square, so a house at 30 is four times as likely as one at 65; the plain 100 - cd hardly
+  // told them apart.)
+  const fw = (l) => { const v = 101 - cdOf(l); return v * v; };
   ST.firePick = (homes) => {
     if (!homes.length) return null;
-    let tot = 0; for (let i = 0; i < homes.length; i++) tot += 101 - cdOf(homes[i]);
+    let tot = 0; for (let i = 0; i < homes.length; i++) tot += fw(homes[i]);
     let r = rnd() * tot;
-    for (let i = 0; i < homes.length; i++) { r -= 101 - cdOf(homes[i]); if (r < 0) return homes[i]; }
+    for (let i = 0; i < homes.length; i++) { r -= fw(homes[i]); if (r < 0) return homes[i]; }
     return homes[homes.length - 1];
   };
   // How it started: old wiring or a space heater only in a house that has gone downhill (cd under 35).
@@ -588,14 +608,15 @@
     const k = ad.kids.map(P).filter((c) => c && here(c) && HH(c) && c.hh !== h.i && !HH(c).tmp)[0];
     if (k && h.m.every((id) => age(P(id)) >= 18)) { const kh = HH(k); ST.moveInWith(h, kh, ad, k, [e]); kh.ten += 10; }
   };
-  // Three or more houses under 25 on one street: someone who likes things kept up (trad over 60) living there takes it
-  // to the council ('eyesore'; the issue knows its street and who raised it). Once a year.
+  // Two or more houses under 30 on one street: someone who likes things kept up (trad over 60) living there takes it
+  // to the council ('eyesore'; the issue knows its street and who raised it). Once a year. (The plan said three under
+  // 25; with most owners keeping their houses up, that never happened in 900 town-years.)
   function eyesore(T) {
     const c = T.council; if (c.issues.some((i) => i.k === 'eyesore') || T.flags.eyesore || (c.rest && c.rest.eyesore > T.day)) return;
     const by = {};
-    for (let i = 0; i < T.L.length; i++) { const l = T.L[i]; if (l.k === 'home' && l.cd != null && l.cd < 25) (by[l.st] = by[l.st] || []).push(l); }
+    for (let i = 0; i < T.L.length; i++) { const l = T.L[i]; if (l.k === 'home' && l.cd != null && l.cd < 30) (by[l.st] = by[l.st] || []).push(l); }
     for (const st in by) {
-      if (by[st].length < 3) continue;
+      if (by[st].length < 2) continue;
       let who = null;
       for (let i = 0; i < T.live.length; i++) { const p = T.P[T.live[i]], h = HH(p); if (!h || h.pl < 0 || age(p) < 18 || p.t[TR.trad] <= 60) continue; const l = T.L[h.pl]; if (l.k !== 'home' || l.st !== st || by[st].indexOf(l) >= 0) continue; if (!who || p.t[TR.trad] > who.t[TR.trad]) who = p; }
       if (!who) continue;
@@ -609,7 +630,7 @@
   function eyesoreDone(is) {
     const T = ST.T, hw = ST.firstLot('hardware');
     for (let i = 0; i < T.L.length; i++) {
-      const l = T.L[i]; if (l.k !== 'home' || l.st !== is.st || !(l.cd < 25) || !l.hh.length) continue;
+      const l = T.L[i]; if (l.k !== 'home' || l.st !== is.st || !(l.cd < 30) || !l.hh.length) continue;
       const h = T.H[l.hh[0]];
       if (h.sav > 4000) { ST.mv('h', h, 'out', null, 2500, 'repairs'); if (hw && hw.biz && !hw.biz.closed) ST.mv('in', null, 'b', hw, 1125, 'repairs'); l.cd = Math.min(100, l.cd + 30); }
       else h.ten = clamp(h.ten + 10, 0, 100);
@@ -672,8 +693,11 @@
   // The years a family's marks cover: from the first child at 3 to the last at 15 or the day the family left.
   ST.heightYears = (l, m) => {
     const kids = m[3].map(P).filter((x) => x); if (!kids.length) return null;
-    const ln = kids[0].ln, stay = (l.wy || []).filter((w) => w[0] === ln && w[2] > 0).pop(), end = stay ? stay[2] : ST.T.day;
+    const ln = kids[0].ln, ws = (l.wy || []).filter((w) => w[0] === ln), stay = ws.filter((w) => w[2] > 0).pop(), end = stay ? stay[2] : ST.T.day;
+    // (S3 review: never before the family moved in, or before the house was built.)
+    const st = ws.length ? ws[ws.length - 1][1] : -1, from = Math.max(st > 0 ? ST.year(st) : 0, l.b ? ST.year(l.b) : 0);
     let y0 = 1e9, y1 = 0; kids.forEach((c) => { y0 = Math.min(y0, ST.year(c.b) + 3); y1 = Math.max(y1, Math.min(ST.year(c.b) + 15, ST.year(end))); });
+    y0 = Math.max(y0, from);
     return { ln: ln, y0: y0, y1: Math.max(y0, y1) };
   };
   // Moving in (wrapping ST.welcome, sim5.js, on its first call for a family new to the house): a family from away in a
@@ -736,7 +760,12 @@
     const st = X.ranked(c, (x) => 100 - T.sts[x].cd + 25 * (live[x] || []).length, 10)[0], amt = 7000;
     ST.mv('t', null, 'out', null, amt, 'repave');
     T.sts[st].cd = 95; T.sts[st].fix = T.day;
-    return ev('repaved', live[st] || [], { m: 2, c: [cause], x: { st: st, amt: amt } });
+    // (In the town's past only its last ten years keep the repaving on record: a kept event a year, and the budget it
+    // cites, for sixty years. The street's last repaving is kept on the street all the same.)
+    if (ST.coarse && T.day < T.start - 3653) return -1;
+    // (x.nw: a street a council member lives on was done ahead of a worse one.)
+    const x = { st: st, amt: amt }; if ((live[st] || []).length && c.some((o) => T.sts[o].cd < T.sts[st].cd && o !== st)) x.nw = 1;
+    return ev('repaved', live[st] || [], { m: 2, c: [cause], x: x });
   };
   // At the polls (X.voteScore): a voter on a street under 30 holds it against a council member whose own street was
   // repaved in the last four years (6 points).
@@ -750,18 +779,28 @@
   // ---- The creek below the mill (R56): b.dirt on the mill, T.creekIll (up to 12 cancer diagnoses on the creek side).
   // A company-owned mill running over its usual orders dumps into the creek: 2 a month. Over 60, now and then the fish
   // die ('fishkill', citing the company's purchase or the mill's expansion).
+  // (S3 review: the plan's fallback, orders over 110, now holds for a mill run from here too: a company bought the mill
+  // in almost no town, so the creek never fouled. The cause is the company's purchase, else the mill's last expansion,
+  // else the last time it went back to full weeks. With the orders back under 100 the creek clears a point a month.)
   ST.millDirt = (pl, b) => {
     const T = ST.T;
-    if (b.ord > 100 && T.flags.millCorp) { b.dirt = Math.min(100, (b.dirt || 0) + 2); if (!(b.dev > 0) || !T.ei[b.dev]) { b.dev = T.ei[T.flags.millCorp] ? T.flags.millCorp : lastAt(pl, 'expand'); if (b.dev > 0) X.hold(b.dev); } }
+    if (b.ord > (T.flags.millCorp ? 100 : 110)) {
+      b.dirt = Math.min(100, (b.dirt || 0) + 2);
+      if (!(b.dev > 0) || !T.ei[b.dev]) { b.dev = T.flags.millCorp && T.ei[T.flags.millCorp] ? T.flags.millCorp : [lastAt(pl, 'expand'), lastAt(pl, 'fullweeks')].find((x) => x > 0) || -1; if (b.dev > 0) X.hold(b.dev); }
+    } else if (b.dirt && b.ord < 100) b.dirt = Math.max(0, b.dirt - 1);
     if ((b.dirt || 0) > 60 && b.dev > 0 && T.ei[b.dev] && ch(ST.TEST.fish || 1 / 24)) ev('fishkill', [], { m: 3, p: pl.i, c: [b.dev], x: { d: b.dirt } });
   };
   const lastAt = (pl, k) => { const T = ST.T; for (let i = T.E.length - 1; i >= 0; i--) if (T.E[i].k === k && T.E[i].p === pl.i) return T.E[i].i; return -1; };
   const creekSide = (p) => { const h = HH(p), l = h && h.pl >= 0 ? ST.T.L[h.pl] : null; return !!(l && l.z === 'creek'); };
   // The illness (health(), sim2.js): on the creek side, cancer is likelier the dirtier the creek (one roll as before).
+  // (S3 review: the plan's 1 + dirt/100 gave about one creek-side cancer a town in 60 years, so the council never heard
+  // of it. The weight is 1 + dirt/30, and ST.creekRisk makes falling ill at all up to three times as likely there.)
+  const millDirtNow = () => { const T = ST.T, ml = T.L[T.millId]; return ml && ml.biz && !ml.biz.closed ? ml.biz.dirt || 0 : 0; };
+  ST.creekRisk = (p) => { const d = millDirtNow(); return d && creekSide(p) ? 1 + d / 50 : 1; };
   ST.illPick = (p) => {
-    const T = ST.T, ml = T.L[T.millId], d = ml && ml.biz ? ml.biz.dirt || 0 : 0;
+    const d = millDirtNow();
     if (!d || !creekSide(p)) return ST.pick(D.ILLS);
-    const w0 = 1 + d / 100, tot = w0 + D.ILLS.length - 1; let r = rnd() * tot;
+    const w0 = 1 + d / 30, tot = w0 + D.ILLS.length - 1; let r = rnd() * tot;
     if (r < w0) return D.ILLS[0]; r -= w0; return D.ILLS[Math.min(D.ILLS.length - 1, 1 + Math.floor(r))];
   };
   ST.creekCase = (p, e) => { const T = ST.T; if (!creekSide(p) || !T.creekIll) return; T.creekIll.push(e); X.hold(e); if (T.creekIll.length > 12) T.creekIll.shift(); };
@@ -813,7 +852,7 @@
     const T = ST.T, h = HH(p), l = h && h.pl >= 0 ? T.L[h.pl] : null;
     if (k === 'eyesore') {
       const is = T.council.issues.find((i) => i.k === 'eyesore'), st = is ? is.st : null;
-      if (l && l.st === st && l.k === 'home' && h.own) return l.cd < 25 ? -40 : (p.t[TR.trad] - 50) / 2 + 10;
+      if (l && l.st === st && l.k === 'home' && h.own) return l.cd < 30 ? -40 : (p.t[TR.trad] - 50) / 2 + 10;
       return (p.t[TR.trad] - 55) / 4;
     }
     if (k === 'cleanup') {

@@ -728,15 +728,22 @@
   function house(h, ad, book) {
     const T = ST.T, pl = T.L[h.pl]; if (!pl || (pl.k !== 'home' && pl.k !== 'farm')) return;
     if (pl.cd == null) pl.cd = 60 + ri(40);
-    pl.cd = r1(pl.cd - (h.own ? 0.22 + rnd() * 0.2 : 0.12));
+    // (S3 review, R50: a house over 50 years old wears a third faster; a rented one wears faster than before, so a
+    // landlord who puts repairs off shows.)
+    pl.cd = r1(Math.max(0, pl.cd - (h.own ? 0.22 + rnd() * 0.2 : 0.18) * (pl.b && ST.C.day - pl.b > 18262 ? 1.3 : 1)));
+    // An owner over 72 with nobody handy at home, or one drinking hard, puts the repairs off (S3 review, R50): only once
+    // the house is under 30, and then seldom; an old owner without much put by (under 20,000) waits on family or a
+    // neighbour.
+    const slow = !!(ad && h.own && ((age(ad) > 72 && !h.m.some((id) => P(id).hb && P(id).hb.wood > 40)) || ad.drink >= 2));
     if (h.own && pl.k === 'home') { const tx = X.value(pl) * 0.0165 * T.bud.rate / 12; ST.mv('h', h, 't', null, tx, 'proptax'); if (book) book.tax += tx; }
     // A rented house pays its tax too, from whoever owns it (S3-B, R48): the landlord, or the bank (from its tally).
     else if (!h.own && pl.k === 'home' && ST.lordHH) { const tx = X.value(pl) * 0.0165 * T.bud.rate / 12, lh = ST.lordHH(pl, h); if (lh) ST.mv('h', lh, 't', null, tx, 'proptax'); else { ST.mv('in', null, 't', null, tx, 'proptax'); ST.bankIn(-tx); } if (book) book.tax += tx; }
-    if (h.own && pl.cd < 55 && h.sav > 7000 && ch(0.08)) {
+    // (A family with under 15,000 put by lets it go to 35 before spending on it.)
+    if (h.own && pl.cd < (slow ? 30 : h.sav < 15000 ? 35 : 55) && h.sav > (slow && age(ad) > 72 ? 20000 : 7000) && ch(slow ? 0.03 : 0.08)) {
       const handy = h.m.some((id) => P(id).hb && P(id).hb.wood > 55), cost = Math.round((2500 + ri(4) * 500) * (handy ? 0.55 : 1)), hw = find('hardware');
       ST.mv('h', h, 'out', null, cost, 'repairs'); if (hw) { ST.mv('in', null, 'b', hw, cost * 0.45, 'repairs'); hw.biz.rin = (hw.biz.rin || 0) + Math.round(cost * 0.45); } else T.leak += cost * 0.45; pl.cd = Math.min(100, pl.cd + 30);
       if (ad && ch(0.5)) mom([ad.id], pick(['{0} put a new roof on the house.', '{0} rebuilt the front porch' + (handy ? ' with ' + his(ad) + ' own two hands.' : '.'), '{0} had the house painted. It was time.']), 'money', { p: pl.i });
-    } else if (h.own && pl.k === 'home' && ad && ST.oldFix && age(ad) > 75 && pl.cd < 55 && h.sav <= 7000 && !h.m.some((id) => P(id).hb && P(id).hb.wood > 40) && ch(0.08)) {
+    } else if (h.own && pl.k === 'home' && ad && ST.oldFix && age(ad) > 75 && pl.cd < 55 && h.sav <= 20000 && !h.m.some((id) => P(id).hb && P(id).hb.wood > 40) && ch(0.04)) {
       // An owner over 75 with little money and no hands for it: family or a neighbour may do it, or nobody (S3-C, R50).
       ST.oldFix(h, pl, ad);
     } else if (!h.own && pl.k === 'home' && ST.lordFix && pl.cd < 55) {

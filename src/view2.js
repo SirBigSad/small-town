@@ -232,7 +232,7 @@
     sendhome: (e, F) => F.p(e.w[0]) + ' sends money home every month.',
     windfall: (e, F) => (WINDFALL[e.x && e.x.k] || WINDFALL.inherit)(e, F),
     askedmoney: (e, F) => F.p(e.w[1]) + ' asked ' + F.p(e.w[0]) + ' for a share of the money' + (e.x && e.x.amt ? ' and got ' + ST.cash(e.x.amt, e.d) + '.' : ' and was turned down.'),
-    brokeagain: (e, F) => F.p(e.w[0]) + (e.w.length > 1 && P(e.w[1]) ? ' and ' + F.p(e.w[1]) : '') + ' went through the money. It’s all gone.',
+    brokeagain: (e, F) => { const two = e.w.length > 1 && P(e.w[1]), he = two ? 'they' : ST.pro(P(e.w[0]), 'he'); return F.p(e.w[0]) + (two ? ' and ' + F.p(e.w[1]) : '') + ' went through the money. ' + (two ? 'They’re' : ST.pro(P(e.w[0]), 'He') + '’s') + ' back where ' + he + ' started.'; },
     keptit: (e, F, T) => (e.x && e.x.k === 'house' ? F.p(e.w[0]) + ' paid cash for the house on ' + T.L[e.p].st + '.' : e.x && e.x.k === 'shop' ? F.p(e.w[0]) + ' put the money into a shop of ' + his(P(e.w[0])) + ' own.' : F.p(e.w[0]) + ' put the money in the bank and kept on working.'),
     spared: (e, F) => F.p(e.w[0]) + ' was supposed to be on that shift.',
     livedown: (e, F) => F.p(e.w[0]) + ' has turned the ' + ((e.x && e.x.ln) || P(e.w[0]).bn) + ' name around.'
@@ -257,16 +257,16 @@
     foreclosed: (e, F, T) => base0.foreclosed(e, F, T) + (e.x && e.x.mgr && P(e.w[1]) ? ' ' + F.p(e.w[1]) + ' at the bank signed the papers.' : ''),
     loan: (e, F, T) => (e.x && e.x.bank ? F.p(e.w[0]) + ' at the bank lent ' + F.p(e.w[1]) + ' ' + ST.cash(e.x.amt, e.d) + ' for the business.' : base0.loan(e, F, T)),
     loandenied: (e, F) => (e.w.length > 1 && P(e.w[1]) ? F.p(e.w[1]) + ' at the bank turned ' + F.p(e.w[0]) + ' down' : 'The bank turned ' + F.p(e.w[0]) + ' down') + ' for ' + (FORW[e.x && e.x.for] || 'a loan') + '.',
-    boughtrent: (e, F, T) => F.p(e.w[0]) + ' bought the house' + at(e, T) + ' to rent out.',
+    boughtrent: (e, F, T) => F.p(e.w[0]) + ' bought the house' + at(e, T) + (e.x && e.x.from != null && P(e.x.from) ? ' from ' + F.p(e.x.from) : e.x && e.x.bank ? ' from the bank' : '') + ' to rent out.',
     evicted: (e, F, T) => F.p(e.w[1]) + ' put ' + F.p(e.w[0]) + '’s family out of the house' + at(e, T) + '.',
-    underwater: (e, F) => F.p(e.w[0]) + (e.w.length > 1 && P(e.w[1]) ? ' and ' + F.p(e.w[1]) : '') + ' owe more on the house than it’s worth.'
+    underwater: (e, F) => { const two = e.w.length > 1 && P(e.w[1]); return F.p(e.w[0]) + (two ? ' and ' + F.p(e.w[1]) + ' owe' : ' owes') + ' more on the house than it’s worth.'; }
   });
   Object.assign(CAT, { loandenied: 'money', boughtrent: 'money', evicted: 'money', underwater: 'money' });
   // Stage S3-C (R50, R51, R53, R56): houses that wear out and remember, the streets, the creek below the mill.
   Object.assign(TXT, {
     rundown: (e, F, T) => 'The house on ' + ((e.x && e.x.st) || (e.p >= 0 && T.L[e.p] ? T.L[e.p].st : 'the street')) + ' is getting away from ' + F.p(e.w[0]) + '.',
     heightmarks: (e, F) => { const x = e.x || {}; return F.p(e.w[0]) + ' found pencil marks on the kitchen doorframe: the ' + x.ln + ' kids, ' + (x.y0 === x.y1 ? x.y0 : x.y0 + ' to ' + x.y1) + '. ' + (x.kept ? 'They left them there.' : 'They painted over them.'); },
-    repaved: (e, F) => 'The town repaved ' + e.x.st + (e.w.length ? ', where ' + (e.w.length === 1 ? F.p(e.w[0]) + ' lives' : e.w.map((id) => F.p(id)).join(' and ') + ' live') : '') + '.',
+    repaved: (e, F) => 'The town repaved ' + e.x.st + (e.w.length ? ', where council member' + (e.w.length === 1 ? ' ' + F.p(e.w[0]) + ' lives' : 's ' + ST.list(e.w.map((id) => F.p(id))) + ' live') : '') + '.',
     fishkill: () => 'Dead fish washed up at the creek bridge below the mill.',
     fined: (e) => 'The state fined the mill ' + ST.cash(e.x.amt, e.d) + ' for what it put in the creek.',
     settled: (e, F) => { const p = P(e.w[0]); return F.p(e.w[0]) + ' signed the papers with the mill and said ' + ST.pro(p, 'he') + '’d never talk about it.'; }
@@ -488,19 +488,19 @@
     clean: (e, p) => (mine(e, p) ? 'Thirty days without the pills. The first week was the worst week of my life.' : ''),
     cook: () => '',
     trailerfire: (e, p) => (e.w.indexOf(p.id) >= 0 ? 'The trailer’s gone. Everything in it. I don’t want to talk about how.' : ''),
-    gift: (e, p) => (mine(e, p) ? 'Mom and Dad pressed a check into my hand at the door. I told them no twice.' : 'Gave the kid something toward the new place. Don’t tell anyone.'),
+    gift: (e, p) => { if (!mine(e, p)) return 'Gave the kid something toward the new place. Don’t tell anyone.'; const pa = e.w.slice(1).map(P).filter((q) => q), one = pa.length === 1 ? pa[0] : null; return (one ? (one.sex === 'f' ? 'Mom' : 'Dad') + ' pressed a check into my hand at the door. I told ' + ST.pro(one, 'him') : 'Mom and Dad pressed a check into my hand at the door. I told them') + ' no twice.'; },
     windfall: (e, p) => (e.w.indexOf(p.id) >= 0 ? 'I keep looking at the number. It doesn’t look real.' : ''),
     brokeagain: (e, p) => (e.w.indexOf(p.id) >= 0 ? 'I don’t know where it all went. That’s the truth.' : ''),
     spared: (e, p) => (mine(e, p) ? 'It should have been me on that line. I keep thinking it.' : ''),
     livedown: (e, p) => (mine(e, p) ? 'Somebody at the diner said my name like it meant something good. I sat in the truck a while after.' : ''),
-    loandenied: (e, p) => (mine(e, p) ? 'Wore my good shirt to the bank. Didn’t matter. He’d made up his mind before I sat down.' : e.w[1] === p.id ? 'Had to turn one down at the bank today. It’s the job.' : ''),
+    loandenied: (e, p) => { if (mine(e, p)) { const m = e.w.length > 1 ? P(e.w[1]) : null; return 'Wore my good shirt to the bank. Didn’t matter. ' + (m ? ST.pro(m, 'He') + '’d made up ' + ST.pro(m, 'his') + ' mind' : 'They’d made up their minds') + ' before I sat down.'; } return e.w[1] === p.id ? 'Had to turn one down at the bank today. It’s the job.' : ''; },
     boughtrent: (e, p) => (mine(e, p) ? 'Signed for another house today. Rent pays the note, and then some.' : ''),
     evicted: (e, p) => (mine(e, p) ? 'We have till Friday to be out. The kids keep asking where we’re going.' : e.w[1] === p.id ? 'Had to put the renters out. I gave them more chances than most would.' : ''),
     rundown: (e, p) => (mine(e, p) ? 'The porch step gave way under me today. I used to fix a thing like that in an afternoon.' : ''),
     heightmarks: (e, p) => (mine(e, p) ? (e.x.kept ? 'Found somebody’s children on the kitchen doorframe, in pencil. We’re leaving them.' : 'Pencil marks on the kitchen doorframe. Somebody’s kids. We painted it Saturday.') : ''),
     fishkill: () => 'You could smell the creek from the bridge. Dead fish all along the bank.',
     settled: (e, p) => (mine(e, p) ? 'Signed it. The lawyer says it’s a good number. It doesn’t feel like anything.' : ''),
-    underwater: (e, p) => (e.w.indexOf(p.id) >= 0 ? 'Looked at what the house would sell for. We owe more than that. We can’t even sell it and walk away.' : ''),
+    underwater: (e, p) => { if (e.w.indexOf(p.id) < 0) return ''; const we = e.w.length > 1 ? 'We' : 'I'; return 'Looked at what the house would sell for. ' + we + ' owe more than that. ' + we + ' can’t even sell it and walk away.'; },
     stayed: () => 'We talked until the sun came up. We’re staying together.',
     fair: (e, p) => (mine(e, p) ? (e.x.n > 1 ? 'Won the pie contest again. That makes ' + e.x.n + '. I don’t mean to gloat. I do a little.' : 'Won the pie contest! The ribbon is on the refrigerator.') : 'Second at the fair, behind ' + nm1(e.w[0]) + '. Again.'),
     graduated: () => 'Graduated. Everybody keeps asking what’s next.',
