@@ -35,7 +35,7 @@
     repaid: (e, F) => F.p(e.w[0]) + ' paid ' + F.p(e.w[1]) + ' back the ' + ST.cash(e.x.amt, e.d) + '.',
     unpaid: (e, F) => F.p(e.w[0]) + ' asked ' + F.p(e.w[1]) + ' about the ' + ST.cash(e.x.amt, e.d) + '. It did not go well.',
     brokeword: (e, F) => { const k = e.x.pk, a = F.p(e.w[0]), b = e.w[1] != null ? F.p(e.w[1]) : ''; return k === 'sober' ? a + ' had promised ' + b + ' the drinking was over.' : k === 'keep' ? a + ' had promised ' + b + ' to keep ' + e.x.name + ' going.' : k === 'job' ? a + ' had told ' + b + ' that ' + e.x.name + ' would be ' + ST.pro(P(e.w[1]), 'hers') + ' someday.' : k === 'vote' ? a + (e.x.dir > 0 ? ' voted against ' + D.ISSUES[e.x.k] + ' after running on it.' : ' voted for ' + D.ISSUES[e.x.k] + ' after promising to stop it.') : a + ' broke a promise to ' + b + '.'; },
-    groupnew: (e, F) => (e.x.k === 'vfd' ? 'The town formed a volunteer fire department, with ' + F.p(e.w[0]) + ' as chief.' : e.x.k === 'league' ? 'Little League started up, with ' + F.p(e.w[0]) + ' coaching.' : e.x.k === 'lodge' ? F.p(e.w[0]) + ' and a few others chartered the Lodge.' : F.p(e.w[0]) + ' started ' + e.x.n + '.'),
+    groupnew: (e, F) => (e.x.k === 'vfd' ? 'The town formed a volunteer fire department, with ' + F.p(e.w[0]) + ' as chief.' : e.x.k === 'league' ? 'Little League started up, with ' + F.p(e.w[0]) + ' coaching.' : e.x.k === 'lodge' ? F.p(e.w[0]) + ' and a few others chartered the Lodge.' : e.x.k === 'aa' ? 'A meeting for people trying to stop drinking started on Tuesday nights in the church basement.' : F.p(e.w[0]) + ' started ' + e.x.n + '.'),
     groupend: (e) => e.x.n.replace(/^./, (c) => c.toUpperCase()) + ' stopped meeting' + (e.x.yrs >= 2 ? ' after ' + e.x.yrs + ' years' : '') + '.',
     grouplead: (e, F, T) => { const g = T.G[e.x.g]; return F.p(e.w[0]) + ' took over as ' + (g.k === 'vfd' ? 'fire chief' : g.k === 'choir' ? 'choir director' : g.k === 'league' ? 'Little League coach' : 'head of ' + D.GROUPS[g.k].n) + '.'; },
     dropped: (e, F) => F.p(e.w[0]) + ' was quietly dropped from ' + e.x.n + '.',
@@ -206,7 +206,7 @@
   });
   Object.assign(CAT, { defend: 'gossip', outburst: 'trouble', brokedown: 'loss', binge: 'trouble', walkedoff: 'work', confessed: 'gossip' });
   // Stage S2-B (R11, R12): the day a death comes round again, and a low stretch noticed, lifted, or ending in the hospital.
-  const NOTICEDHOW = { doctor: (F, q) => ' and got ' + him(q) + ' in to see the doctor.', pastor: (F, q) => ' and asked the pastor to stop by.', outing: (F, q) => ' and took ' + him(q) + ' out for the afternoon.', drink: (F, q) => '. ' + F.f(q.id) + ' said it was nothing, and poured another.' };
+  const NOTICEDHOW = { doctor: (F, q) => ' and got ' + him(q) + ' in to see the doctor.', pastor: (F, q) => ' and asked the pastor to stop by.', outing: (F, q) => ' and took ' + him(q) + ' out for the afternoon.', drink: (F, q) => '. ' + F.f(q.id) + ' said it was nothing, and poured another.', aa: (F, q) => ' and drove ' + him(q) + ' to the Tuesday meeting at the church.' };
   Object.assign(TXT, {
     anniv: (e, F) => F.p(e.w[0]) + ' went up to ' + F.f(e.w[1]) + '’s grave. It’s been ' + (e.x && e.x.n > 1 ? e.x.n + ' years.' : 'a year.'),
     noticed: (e, F) => { const q = P(e.w[1]); return F.p(e.w[0]) + ' noticed ' + F.p(e.w[1]) + (e.x && e.x.pill ? ' was taking more of the pills than any doctor meant' : ' wasn’t right') + (q && e.x && NOTICEDHOW[e.x.help] ? NOTICEDHOW[e.x.help](F, q) : '.'); },
@@ -441,6 +441,22 @@
     spoke: (e, F) => F.p(e.w[0]) + ' spoke up at the council again, ' + (e.x && e.x.for ? 'for ' : 'against ') + ((e.x && ST.D.ISSUES[e.x.k]) || 'the question') + '.'
   });
   Object.assign(CAT, { tagdropped: 'gossip', lastofkind: 'loss', newchar: 'gossip', spoke: 'town' });
+  // Wants, drink, care and endings, part A (S7-A, R14, R16, sim10.js): a dream made or given up, the bottle or me, the
+  // flu that wasn't, the Tuesday meeting and a sponsor, years sober. Every pronoun through ST.pro.
+  const DREAMDONE = { foreman: () => 'made foreman at the mill', shop: (p) => 'has a place of ' + his(p) + ' own', seat: () => 'won a seat on the council', leave: () => 'got out of town at last', farm: (p) => 'has a farm of ' + his(p) + ' own', family: (p) => 'has the big family ' + he(p) + ' always wanted' };
+  const DREAMOF = { foreman: () => 'making foreman', shop: (p) => 'a place of ' + his(p) + ' own', seat: () => 'running for the council', leave: () => 'getting out of this town', farm: (p) => 'a farm of ' + his(p) + ' own', family: () => 'a big family' };
+  ST.DREAMDONE = DREAMDONE; ST.DREAMOF = DREAMOF;
+  const yrsOf = (n) => (n === 1 ? 'a year' : n + ' years');
+  Object.assign(TXT, {
+    dream: (e, F) => { const p = P(e.w[0]), k = e.x && e.x.k, y = e.x && e.x.yrs; return F.p(e.w[0]) + ' ' + (DREAMDONE[k] ? DREAMDONE[k](p) : 'did what ' + he(p) + ' always said ' + he(p) + ' would') + (y >= 2 ? ', after ' + yrsOf(y) + ' of wanting it' : '') + '.'; },
+    gaveup: (e, F) => { const p = P(e.w[0]), k = e.x && e.x.k; return F.p(e.w[0]) + ' stopped talking about ' + (DREAMOF[k] ? DREAMOF[k](p) : 'what ' + he(p) + ' used to want') + '.'; },
+    saidflu: (e, F) => F.p(e.w[1]) + ' told the neighbors ' + F.f(e.w[0]) + ' had the flu. It wasn’t the flu.',
+    ultimatum: (e, F) => F.p(e.w[1]) + ' told ' + F.p(e.w[0]) + ': the bottle or me.',
+    sponsor: (e, F) => F.p(e.w[1]) + ' is sponsoring ' + F.p(e.w[0]) + ' at the Tuesday meeting.',
+    joinedaa: (e, F) => F.p(e.w[0]) + ' went to the Tuesday meeting at the church for the first time.',
+    soberyears: (e, F) => { const n = (e.x && e.x.n) || 1; return F.p(e.w[0]) + ': ' + (n === 1 ? 'one year' : n + ' years') + ' sober.'; }
+  });
+  Object.assign(CAT, { dream: 'family', gaveup: 'loss', saidflu: 'family', ultimatum: 'love', sponsor: 'family', joinedaa: 'family', soberyears: 'family' });
   Object.assign(CAT, { vfdretire: 'town', torch: 'town', pancake: 'town', rivalopen: 'work', pricewar: 'money', warover: 'work', farmback: 'work', farmsold: 'money', titlerun: 'school', gteam: 'school', ggame: 'school', gseason: 'school', gtitle: 'school' });
   Object.assign(CAT, { shortweeks: 'work', fullweeks: 'work', millrumor: 'gossip', millfight: 'town', millnotice: 'work', millreprieve: 'work', leanyear: 'money', shoplocal: 'town', shophit: 'work', petition: 'town', staked: 'town', newhouse: 'town', tight: 'money', secondjob: 'money', bill: 'money' });
 
@@ -732,6 +748,13 @@
     lieout: (e, p) => (e.w[1] === p.id ? 'I asked once and was told no. I believed it. I won’t make that mistake twice.' : mine(e, p) ? 'It came out. All of it. The lie is worse than the rest, ' + nm1(e.w[1]) + ' says.' : ''),
     planted: (e, p) => (mine(e, p) ? 'Let them look at ' + nm1(e.w[1]) + ' for a change.' : ''),
     covered: (e, p) => (mine(e, p) ? 'Told them ' + nm1(e.w[1]) + ' was at my house. That’s what friends do.' : ''),
+    dream: (e, p) => (mine(e, p) ? 'I did it. All those years, and I did it.' : ''),
+    gaveup: (e, p) => (mine(e, p) ? 'Some things just aren’t going to happen. I can live with that. I think.' : ''),
+    saidflu: (e, p) => (e.w[1] === p.id ? 'Told the neighbors ' + nm1(e.w[0]) + ' has the flu. God forgive me.' : mine(e, p) ? 'Heard what got told next door. The flu.' : ''),
+    ultimatum: (e, p) => (e.w[1] === p.id ? 'I said it. The bottle or me. I meant every word.' : mine(e, p) ? nm1(e.w[1]) + ' said it tonight: the bottle or ' + (P(e.w[1]) ? ST.pro(P(e.w[1]), 'him') : 'them') + '.' : ''),
+    sponsor: (e, p) => (mine(e, p) ? nm1(e.w[1]) + ' gave me a phone number. Said call any hour.' : e.w[1] === p.id ? 'Somebody did it for me once. My turn.' : ''),
+    joinedaa: (e, p) => (mine(e, p) ? 'Sat in the back at the church tonight. Didn’t say a word. Went anyway.' : ''),
+    soberyears: (e, p) => (mine(e, p) ? 'Another year. One day at a time, they say. They’re right.' : ''),
     seen: (e, p) => (mine(e, p) ? (e.x && e.x.at === 'lover' ? 'That truck was behind ' + (e.x.ln ? 'the ' + e.x.ln + ' place' : 'that house') + ' again. I know what I saw.' : 'Saw ' + nm1(e.w[1]) + ' again today. I won’t say anything. Not yet.') : ''),
     witness: (e, p) => (mine(e, p) ? 'Told the police what I saw. ' + (e.x && e.x.t ? 'I’m sure of it.' : 'Pretty sure, anyway.') : e.w[1] === p.id ? 'The police came by. Somebody says they saw me. I don’t know what to say.' : ''),
     alibi: (e, p) => (mine(e, p) ? 'They asked where I was that night. Good thing I wasn’t alone.' : ''),
@@ -755,6 +778,7 @@
     // "{0} and {1} went fishing" -> "Rob and I went fishing"
     t = t.replace(new RegExp('^\\{(\\d)f?\\} and \\{(\\d)f?\\}'), (m, x, y) => (+x === i ? other(y) + ' and I' : +y === i ? other(x) + ' and I' : m));
     t = t.replace(new RegExp(me + '’s', 'g'), 'my');
+    t = t.replace(new RegExp('\\{' + i + 'h\\}', 'g'), 'my').replace(/\{(\d)h\}/g, (m, j) => (P(e.w[+j]) ? ST.pro(P(e.w[+j]), 'his') : 'their'));
     // as the one doing it (at the start, or after "but", "until", "and" or a full stop): "I", and the verb to match
     t = t.replace(new RegExp('(^|\\. |\\bbut |\\buntil |\\band )' + me + ' (\\S+)', 'g'), (m, pre, v) => pre + 'I ' + (VERB1[v] || v));
     t = t.replace(new RegExp(me, 'g'), 'me');
@@ -862,6 +886,8 @@
     baby: ['Ask me anything except how I slept.', 'Have you seen the baby? Here, I have a picture.'], laid: ['Something will turn up. It has to.', 'I’ll find something. I always have.'],
     job: ['Somewhere to be in the morning again.', 'It’s good to be working.'], div: ['I’m doing fine. Really.', 'One day at a time.'],
     rel: ['I paid for it. I’d like to be done paying.', 'I’m keeping my head down.'], back: ['Same old town. I missed it.', 'It’s good to be home.'], kid: ['It’s their house now. I try to remember that.', 'A full house again. I like a full house.'] };
+  const QREG = { leave: ['I almost went to Nashville once. Had the bus fare and everything.', 'I was going to see the ocean. Then there was always next year.'], shop: ['I had the name picked out for the shop. Still do.', 'There was an empty storefront on Main St once. I walked past it every day.'],
+    seat: ['I’d have done a better job than that council. Nobody asked me.'], foreman: ['They gave foreman to somebody else. Twice.'], farm: ['I always wanted a few acres. Never had the money at the right time.'], family: ['I wanted a houseful. It didn’t work out that way.'] };
   ST.quote = (p) => {
     const m = p.hc ? p.hc.find((c) => c[0] === 'mem') : null;
     if (m && m[2] >= 2 && p.wid != null && P(p.wid)) return 'Is ' + P(p.wid).fn + ' home yet? ' + ST.pro(P(p.wid), 'He') + ' said ' + ST.pro(P(p.wid), 'he') + '’d be home by now.';
@@ -869,6 +895,9 @@
     // Only once she has told people, and "any day now" only in the last weeks.
     if (p.preg && p.preg.told && ST.hash(p.id, ST.T.day >> 3, 5) < 0.6) return p.preg.due - ST.T.day < 21 ? 'Any day now. Everybody keeps telling me how to do it.' : 'Due in ' + MONTHS[ST.ymd(p.preg.due).m] + '. Everybody has advice. Everybody.';
     if (p.why && p.why.guilt != null && ST.T.ei[p.why.guilt] && ST.hash(p.id, ST.T.day >> 3, 6) < 0.5) return 'I don’t sleep much. Don’t ask me why.';
+    // A dream given up, said out loud only past 60 (S7-A, R14).
+    const rg = p.rg && p.rg.length && ST.age(p, ST.T.day) >= 60 ? p.rg[p.rg.length - 1][0] : '', qr = rg && QREG[rg];
+    if (qr && ST.hash(p.id, ST.T.day >> 3, 9) < 0.3) return qr[Math.floor(ST.hash(p.id, ST.T.day >> 3, 10) * qr.length)];
     // The weeks after a big change (S4-C, R17).
     const af = ST.aftOf ? ST.aftOf(p, ST.T.day) : '', qa = af && QAFT[af];
     if (qa && ST.hash(p.id, ST.T.day >> 3, 7) < 0.5) return qa[Math.floor(ST.hash(p.id, ST.T.day >> 3, 8) * qa.length)];

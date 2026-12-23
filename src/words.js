@@ -103,6 +103,20 @@
     return { text: text, sub: nt ? nt.fn + ' has noticed.' : 'Keeping it from people. Nobody has noticed yet.', why: c0 ? firstSentences(ST.text(c0), 1, 140) : '', ev: c0 ? c0.i : -1 };
   };
   // S2-C (R43): the pills, which only the player can see: { text, sub, why, ev } or null.
+  // A dream for life (S7-A, R14, sim10.js): what it is, since when, how many times they tried; made, given up (Only
+  // you know), or none. regrets: what someone over 60 gave up on, in their own words, with the event.
+  W.dream = (p) => {
+    const T = ST.T, D = ST.D, d = p && p.dr; if (!d || !D.DREAMS[d.k]) return null;
+    const e = d.ev > 0 ? T.ei[d.ev] : null, tries = d.tries || 0;
+    const title = D.DREAMS[d.k].replace(/\btheir\b/, ST.pro(p, 'his'));
+    if (d.ok === 1) return { k: d.k, title: title, sub: e && e.k === 'dream' ? 'Made it in ' + ST.year(e.d) : 'Has it now', ev: e && e.k === 'dream' ? e.i : -1, ok: 1 };
+    if (d.ok === -1) return { k: d.k, title: title, sub: e && e.k === 'gaveup' ? 'Gave up on it in ' + ST.year(e.d) : 'Gave up on it', ev: e && e.k === 'gaveup' ? e.i : -1, ok: -1 };
+    return { k: d.k, title: title, sub: 'Since ' + ST.year(d.since) + (tries === 1 ? ' · tried once' : tries > 1 ? ' · tried ' + numw(tries).toLowerCase() + ' times' : ''), ev: e ? e.i : -1, ok: 0 };
+  };
+  const REGRET = { leave: (p) => 'Always meant to get out of this town. Never did.', shop: (p) => 'Wanted a place of ' + ST.pro(p, 'his') + ' own on Main St.', seat: () => 'Wanted a seat on the council. Never got one.', foreman: () => 'Should have made foreman at the mill.', farm: (p) => 'Wanted a farm of ' + ST.pro(p, 'his') + ' own.', family: () => 'Wanted a big family.' };
+  W.regrets = (p) => (p && p.rg ? p.rg : []).filter((r) => REGRET[r[0]]).map((r) => ({ text: REGRET[r[0]](p), ev: r[1] > 0 && ST.T.ei[r[1]] ? r[1] : -1 }));
+  // Sober since (S7-A, R16): the year of the 'sober' still standing, or ''.
+  W.soberSince = (p) => { const T = ST.T, e = p && p.drink < 2 && p.why && p.why.sober != null ? T.ei[p.why.sober] : null; return e && e.k === 'sober' ? 'Sober since ' + ST.year(e.d) : ''; };
   W.pills = (p) => {
     const T = ST.T; if (!p || p.d || p.aw || !p.pill) return null;
     const w = p.why || {}, e = w.pills != null ? T.ei[w.pills] : null, c0 = e && e.c ? e.c.map((i) => T.ei[i]).find((x) => x) : null;
@@ -402,7 +416,7 @@
   };
 
   // ---------- Roger's face for a piece of news (E3) ----------
-  const POSE = { death: 'sad', funeral: 'sad', killing: 'sad', crash: 'sad', millaccident: 'sad', fire: 'sad', diagnosed: 'sad', breakup: 'sad', divorce: 'sad', separated: 'sad', birth: 'cheer', expecting: 'cheer', title: 'cheer', homecoming: 'cheer',
+  const POSE = { dream: 'cheer', soberyears: 'cheer', ultimatum: 'sad', death: 'sad', funeral: 'sad', killing: 'sad', crash: 'sad', millaccident: 'sad', fire: 'sad', diagnosed: 'sad', breakup: 'sad', divorce: 'sad', separated: 'sad', birth: 'cheer', expecting: 'cheer', title: 'cheer', homecoming: 'cheer',
     displaced: 'sad', rebuilt: 'cheer', wedding: 'blush', engaged: 'blush', dating: 'blush', stayed: 'blush', reunited: 'blush', vote: 'megaphone', seat: 'megaphone', mayor: 'megaphone', announce: 'megaphone', election: 'megaphone', budget: 'megaphone', cuts: 'megaphone' };
   W.poseFor = (e) => {
     if (!e) return 'talk';
@@ -686,6 +700,9 @@
       const pl = p.pill ? W.pills(p) : null; if (pl) add('pp' + p.id, p.id, -1, 'health', pl.text + ' ' + pl.sub, p.pill >= 2 ? 3 : 2);
       const sx = W.strain(p); if (sx) add('sx' + p.id, p.id, -1, 'health', sx.text + (sx.why ? ' It started with this: ' + sx.why : ''), 2);
       const se = W.settled(p); if (se && T.ei[se.ev].w[0] === p.id) add('se' + p.id, p.id, -1, 'money', se.text + ' ' + se.sub, 2);
+      // A dream given up (S7-A, R14), and who goes to the Tuesday meeting.
+      const dm = p.dr && p.dr.ok === -1 ? W.dream(p) : null; if (dm && dm.ev > 0) add('dg' + p.id, p.id, -1, 'family', ST.text(T.ei[dm.ev]), 1);
+      if (ST.aaOf && ST.aaOf(T, p)) add('aa' + p.id, p.id, p.spn, 'health', ST.full(p) + ' goes to the Tuesday meeting at the church' + (p.spn >= 0 && P(p.spn) ? ', sponsored by ' + ST.full(P(p.spn)) : '') + '.', 1);
     });
     return out;
   });
@@ -1346,6 +1363,8 @@
     tornado: (e, x) => 'Tornado ' + (x.n ? 'flattens ' + (x.n === 1 ? 'a building' : x.n + ' buildings') : 'hits town') + (x.siren ? '' : ', with no warning'),
     vandal: (e, x, a) => a && x.what && 'Vandals hit ' + x.what + '; ' + a + ' blamed',
     warover: (e, x) => (x.truce ? 'Price war ends in a truce' : x.lost ? 'Price war over: ' + x.lost + ' closes' : ''),
+    // S7-A (R14): a dream made, in the paper's words.
+    dream: (e, x, a) => a && ({ foreman: a + ' makes foreman at the mill', shop: a + ' opens a place of ' + (P(e.w[0]) ? ST.pro(P(e.w[0]), 'his') : 'their') + ' own', seat: a + ' wins a seat on the council', leave: a + ' leaves town at last', farm: a + ' buys a farm of ' + (P(e.w[0]) ? ST.pro(P(e.w[0]), 'his') : 'their') + ' own', family: 'A full house at last for ' + a })[x.k],
     lastshift: (e, x, a) => a && (ST.T.L[e.p] && ST.T.L[e.p].k === 'mill' ? 'The line stops for ' + a + ' after ' + x.yrs + ' years' : a + '’s last day after ' + x.yrs + ' years' + (plOf(e) ? ' at ' + plOf(e) : '')),
     retired: (e, x, a) => a && (x.yrs >= 30 ? a + ' retires after ' + x.yrs + ' years' + (plOf(e) ? ' at ' + plOf(e) : '') : a + ' retires' + (plOf(e) ? ' from ' + plOf(e) : '')),
     returned: (e) => { const ns = e.w.filter((id) => P(id)).map((id) => nameAt(id, e)); return ns.length ? ST.list(ns) + (ns.length === 1 ? ' comes home' : ' come home') : ''; },
@@ -1826,6 +1845,11 @@
     if (item.kind === 'one' && item.e.k === 'gasprices') return { text: v('gasprices', ['Gas went up again. Ouch.', 'Glad I hop everywhere.', 'Fill-ups just got pricey.']), pose: 'squint' };
     if (item.kind === 'one' && item.e.k === 'quitcommute') return { text: v('quitcommute', ['When the drive costs more than the job pays.', 'The gas won that one.']), pose: 'sad' };
     if (item.kind === 'one' && item.e.k === 'carpool') return { text: v('carpool', ['Two in the truck, half the gas.', 'Somebody to talk to on the drive.']), pose: 'cheer' };
+    // Wants and the drink (S7-A, R14, R16): a dream made at last, the bottle or me, years sober. (Roger says nothing of
+    // a dream given up, a sponsor or the meeting: those are secrets.)
+    if (item.kind === 'one' && item.e.k === 'dream') { const q = P(item.e.w[0]), y = item.e.x && item.e.x.yrs; return { text: v('dream', [y >= 5 ? cap(numw(y).toLowerCase()) + ' years ' + (q ? ST.pro(q, 'he') : 'they') + ' wanted that.' : 'Wanted it, worked for it, got it.', 'Some dreams come true. This one did.', 'Good for ' + (q ? ST.pro(q, 'him') : 'them') + '. Really.']), pose: 'cheer' }; }
+    if (item.kind === 'one' && item.e.k === 'soberyears') { const q = P(item.e.w[0]), n = (item.e.x && item.e.x.n) || 1; return { text: v('soberyears', [(n === 1 ? 'One year' : cap(numw(n).toLowerCase()) + ' years') + '. Good for ' + (q ? ST.pro(q, 'him') : 'them') + '.', 'One day at a time, and they add up.', 'That took doing.']), pose: 'cheer' }; }
+    if (item.kind === 'one' && item.e.k === 'ultimatum') return { text: v('ultimatum', ['Hard words in that kitchen.', 'Somebody’s had enough.']), pose: 'sad' };
     // The trade passed on (S4-C, R8): a last shift, a promotion that went to someone else, a sign in the yard.
     if (item.kind === 'one' && item.e.k === 'lastshift') { const q = P(item.e.w[0]), y = cap(numw((item.e.x && item.e.x.yrs) || 20).toLowerCase()), mill = ST.T.L[item.e.p] && ST.T.L[item.e.p].k === 'mill'; return { text: v('lastshift', [mill ? y + ' years. They stopped the line for ' + (q ? ST.pro(q, 'him') : 'them') + '.' : y + ' years. They’ll keep ' + (q ? ST.pro(q, 'his') : 'their') + ' mug on the hook.', y + ' years in one place. That’s a life’s work.', 'Somebody brought a cake' + (mill ? ' to the break room.' : '.')]), pose: 'cheer' }; }
     if (item.kind === 'one' && item.e.k === 'passedover') return { text: v('passedover', ['Years of showing up, and it went to someone else.', 'That one is going to sting a while.']), pose: 'sad' };

@@ -39,7 +39,7 @@
     fight: { v: 0.004, note: 'a fight at the bar (a week)', moves: ['drink'] },
     kill: { v: 0.012, note: 'a feud fight ends in a killing', moves: ['death'] },
     drink: { v: 0.00013, note: 'someone starts drinking more (a week, base)', moves: ['drink'] },
-    sober: { v: 0.004, note: 'a hard drinker sobers up (a week, base)', moves: ['drink'] },
+    sober: { v: 0.002, note: 'a hard drinker sobers up (a week, base; S7-A: twelve times as likely in the 90 days after a bottom)', moves: ['drink'] },
     relapse: { v: 0.0006, note: 'someone sober goes back to the bottle (a week, base)', moves: ['drink'] },
     dui: { v: 0.0007, note: 'driving home drunk (a week, per level of drinking)', moves: ['drink', 'death'] },
     ill: { v: 0.0004, note: 'a serious illness under 30 (a year)', moves: ['death', 'e0'] },
@@ -226,14 +226,14 @@
       hh: -1, t: t, v: (mo || fa) && ch(0.4) ? (ch(0.5) && mo ? mo : (fa || mo)).v : ri(8), n: [70, 60, 60, 60, 85], job: null, st: 'child', edu: 0, drink: 0, rep: ST.famRep0 ? ST.famRep0(o.ln) : 10,
       r: {}, mem: [], why: {}, goal: null, fear: 'none', dt: -1, or: ch(0.94) ? 'o' : ch(0.6) ? 's' : 'b', nat: o.nat ? 1 : 0, arr: o.arr || o.b,
       dts: 0, cr: -1, eng: 0, ms: 0, afr: -1, afs: 0, sec: -1, cf: null, grief: 0, ill: null, jl: 0, com: null, last: null, sh: null, kn: null, wid: null, wid0: null, jail: 0, bur: 0, dh: 0, cz: '', dEv: 0, awEv: 0, awWhy: '', bEv: 0, mv: 0, dry: 0, drv: 0, back: 0,
-      hb: null, hc: null, ch: null, js: 0, nk: '', low: 0, preg: null, fav: null, will: null, g: null, fv: null, gp: null, hbBy: null, after: null, hh0: null, hh1: null, sep: 0, reg: -1, fe: null, out: null, rt: null, md: 0, mdh: '', sx: 0, sxm: 0, fool: 0, gl: null, lw: 0, lwm: 0, chg: null, pill: 0, cl: 0, evb: -1, cp: -1, cpe: 0, ment: -1, aft: null, tl: 0, fell: 0, fld: 0, sj: null, ko: null, lean: 0, tag: null, spk: 0, bz: 0 };
+      hb: null, hc: null, ch: null, js: 0, nk: '', low: 0, preg: null, fav: null, will: null, g: null, fv: null, gp: null, hbBy: null, after: null, hh0: null, hh1: null, sep: 0, reg: -1, fe: null, out: null, rt: null, md: 0, mdh: '', sx: 0, sxm: 0, fool: 0, gl: null, lw: 0, lwm: 0, chg: null, pill: 0, cl: 0, evb: -1, cp: -1, cpe: 0, ment: -1, aft: null, tl: 0, fell: 0, fld: 0, sj: null, ko: null, lean: 0, tag: null, spk: 0, bz: 0, dr: null, rg: null, bot: 0, spn: -1 };
     T.P.push(p); ST.nameAdd(p);
     return p;
   };
   // Every person carries the same set of fields from birth, which keeps the simulation fast.
   // These are the ones that start out empty; a save leaves them out while they still are.
   const PDEF = ST.PDEF = { dts: 0, cr: -1, eng: 0, ms: 0, afr: -1, afs: 0, sec: -1, cf: null, grief: 0, ill: null, jl: 0, com: null, last: null, sh: null, kn: null, wid: null, wid0: null, jail: 0, bur: 0, dh: 0, cz: '', dEv: 0, awEv: 0, awWhy: '', bEv: 0, mv: 0, dry: 0, drv: 0, back: 0,
-    hb: null, hc: null, ch: null, js: 0, nk: '', low: 0, preg: null, fav: null, will: null, g: null, fv: null, gp: null, hbBy: null, after: null, hh0: null, hh1: null, sep: 0, reg: -1, fe: null, out: null, rt: null, md: 0, mdh: '', sx: 0, sxm: 0, fool: 0, gl: null, lw: 0, lwm: 0, chg: null, pill: 0, cl: 0, evb: -1, cp: -1, cpe: 0, ment: -1, aft: null, tl: 0, fell: 0, fld: 0, sj: null, ko: null, lean: 0, tag: null, spk: 0, bz: 0 };
+    hb: null, hc: null, ch: null, js: 0, nk: '', low: 0, preg: null, fav: null, will: null, g: null, fv: null, gp: null, hbBy: null, after: null, hh0: null, hh1: null, sep: 0, reg: -1, fe: null, out: null, rt: null, md: 0, mdh: '', sx: 0, sxm: 0, fool: 0, gl: null, lw: 0, lwm: 0, chg: null, pill: 0, cl: 0, evb: -1, cp: -1, cpe: 0, ment: -1, aft: null, tl: 0, fell: 0, fld: 0, sj: null, ko: null, lean: 0, tag: null, spk: 0, bz: 0, dr: null, rg: null, bot: 0, spn: -1 };
   ST.slim = (p) => { const o = {}; for (const k in p) { if (k in PDEF && p[k] === PDEF[k]) continue; o[k] = p[k]; } return o; };
   // A person rebuilt from a save through one object literal per key order (same keys, same order as before): an object
   // filled key by key with computed names ends up in V8's slow dictionary mode, and every later read of it is a hash lookup.
@@ -380,7 +380,7 @@
   ST.SIM = 12;
   // The simulation files after sim4.js. Each one marks itself loaded on its last line; a town is never founded or opened
   // without all of them, because a missing file would quietly give a different town. Each stage adds its own file here.
-  ST.SIMFILES = ['sim5', 'sim6', 'sim7', 'sim8', 'sim9', 'sim13'];
+  ST.SIMFILES = ['sim5', 'sim6', 'sim7', 'sim8', 'sim9', 'sim10', 'sim13'];
   ST.simCheck = () => { for (let i = 0; i < ST.SIMFILES.length; i++) { const f = ST.SIMFILES[i]; if (!(ST.simLoaded && ST.simLoaded[f])) throw new Error('Town rules file missing: ' + f); } };
   // Every town knows the version it was founded in (T.sim), wherever it is founded (PLAN S1-0).
   ST.newTown = (seed, startDay, name) => {

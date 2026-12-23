@@ -611,6 +611,27 @@ EXPECT.push(
   ['S6', (T) => { const c = T.chars || {}, seen = {}; for (const k of ST.CHK) { const id = c[k]; if (id == null || id < 0) continue; const p = T.P[id]; if (!p || p.d) return 'the ' + k + ' is dead or nobody'; if (seen[id]) return ST.full(p) + ' holds two titles'; seen[id] = 1; } return null; }, 'each character is someone living, one title each'],
   ['S6', (T) => { const e = T.E.find((x) => (x.k === 'lastofkind' && !cites(T, x, ['death'])) || (x.k === 'newchar' && !(x.c || []).some((c) => T.ei[c] && x.x && T.ei[c].w.indexOf(x.x.was) >= 0)) || (x.k === 'tagdropped' && !cites(T, x, ['rescue', 'checked', 'cleared', 'spotted']))); return e ? e.k + ' cites nothing it says: ' + ST.text(e) : null; }, 'lastofkind cites the death, newchar the last one, tagdropped the good turn']
 );
+// S7-A (R14, I10, R16): a dream for life, made or given up; drinking with a turning point, the Tuesday meeting and a
+// sponsor. S7A pools the three founded towns' pasts: the 'sober' events and how many cite a bottom, the towns with the
+// meeting. (Judged after play, from the pooled counts.)
+const S7A = { sober: 0, bot: 0, aa: 0, towns: 0 };
+const BOTTOMK = { dui: 1, crash: 1, fired: 1, divorce: 1, broke: 1, binge: 1, ultimatum: 1, left: 1, college: 1, enlisted: 1, movedout: 1, noticed: 1 };
+EXPECT.push(
+  ['S7', 'dream', 10, 0, 'someone makes the dream of a lifetime'],
+  ['S7', 'gaveup', 10, 0, 'someone stops talking about the dream'],
+  ['S7', 'sponsor', 5, 0, 'someone at the Tuesday meeting takes on a newcomer'],
+  ['S7', 'ultimatum', 2, 0, 'a husband or wife says the bottle or me'],
+  ['S7', (T, w) => {
+    if (w === 'hist') { S7A.towns++; if ((T.G || []).some((g) => g.k === 'aa' && !g.gone)) S7A.aa++; T.E.forEach((e) => { if (e.k !== 'sober') return; S7A.sober++; if ((e.c || []).some((c) => T.ei[c] && BOTTOMK[T.ei[c].k])) S7A.bot++; }); return null; }
+    if (S7A.sober < 20) return null;
+    return S7A.bot * 100 >= S7A.sober * 40 ? null : 'only ' + S7A.bot + ' of ' + S7A.sober + ' getting sober cite a bottom (40% or more)';
+  }, 'four in ten who get sober do it after a bottom'],
+  ['S7', (T, w) => (w !== 'play' || S7A.towns < 3 || S7A.aa >= 2 ? null : 'the Tuesday meeting runs in only ' + S7A.aa + ' of ' + S7A.towns + ' towns at the end of the past'), 'the Tuesday meeting in two towns of three'],
+  ['S7', (T) => { const e = T.E.find((x) => x.k === 'left' && x.x && x.x.dr && !(T.P[x.w[0]] && T.P[x.w[0]].dr && T.P[x.w[0]].dr.k === 'leave')); return e ? 'a leaving marked as the dream by someone whose dream was something else: ' + ST.text(e) : null; }, 'a leaving for the dream is by someone who dreamed of leaving'],
+  ['S7', (T) => { for (const id of T.live) { const p = T.P[id]; if (p.spn >= 0 && !p.aw && !(T.P[p.spn] && T.P[p.spn].why && (T.P[p.spn].why.sober != null || T.P[p.spn].d || T.P[p.spn].aw))) return ST.full(p) + '’s sponsor ' + ST.full(T.P[p.spn]) + ' never got sober'; } return null; }, 'a sponsor got sober once'],
+  ['S7', (T) => { for (const id of T.live) { const p = T.P[id], d = p.dr; if (!d) continue; if (!ST.D.DREAMS[d.k]) return ST.full(p) + ' dreams of ' + d.k; if (d.ok === 1 && !(d.ev > 0 && T.ei[d.ev] && T.ei[d.ev].k === 'dream') && d.ev > 0) return ST.full(p) + ' made the dream with no event'; } return null; }, 'every dream is one of six, and one made has its day'],
+  ['S7', (T) => { const e = T.E.find((x) => (x.k === 'saidflu' && !cites(T, x, ['drinking'])) || (x.k === 'ultimatum' && !cites(T, x, ['drinking', 'relapse', 'binge', 'noticed'])) || (x.k === 'soberyears' && !cites(T, x, ['sober'])) || (x.k === 'dream' && !(x.c || []).some((c) => T.ei[c]))); return e ? 'a ' + e.k + ' with no cause on record: ' + ST.text(e) : null; }, 'the flu cover and the bottle-or-me cite the drinking, years sober the sobriety, a dream its day']
+);
 // An officer fond of a hard drinker drives him home; when he later crashes drunk the crash names the night he was let off.
 FORCE.push(['S6', 'letoff', (C) => {
   const pol = ST.firstLot('police'); if (!pol || !pol.biz.staff.length) return;
@@ -913,7 +934,7 @@ if (base) {
   // (S5-A: Thanksgiving itself costs 0.2 s of seed 7's 26 s past, under 1%; its past goes another way and ends with
   // 322 living against 278 at S4, so the three seeds read 1.39x to 1.46x on a busy machine. The owner's wish again:
   // with S4's numbers as the last stage, the total may be +55%, warning past +30%.)
-  if (ST.SIM >= 10 && prev && (prev.when === 'SIM 10' || prev.when === 'SIM 11')) { warnLim('founding cost (vs build 14, +30%)', out.costMean, base.costMean * 1.3); if (ST.SIM >= 12) lim('founding cost (vs build 14, +85% at most from S6)', out.costMean, base.costMean * 1.85); else lim('founding cost (vs build 14, +70% at most from S5)', out.costMean, base.costMean * 1.7); } // (S6-C: the same code read 21.85 and 22.75 an hour apart, the calibration 538 and 667 ms; seed 3's past went another way, 323 living and 5,350 kept events against S6-B's 315 and 4,944; loosened citing the owner's "I'm not too worried about speed and size") // (S5-D: the same code read 19.58, 21.09 and 21.39 in one afternoon, alone, against 17.3 at S5-C; the owner: "I'm not too worried about speed and size")
+  if (ST.SIM >= 10 && prev && (prev.when === 'SIM 10' || prev.when === 'SIM 11' || prev.when === 'SIM 12')) { warnLim('founding cost (vs build 14, +30%)', out.costMean, base.costMean * 1.3); if (ST.SIM >= 12) lim('founding cost (vs build 14, +85% at most from S6)', out.costMean, base.costMean * 1.85); else lim('founding cost (vs build 14, +70% at most from S5)', out.costMean, base.costMean * 1.7); } // (S6-C: the same code read 21.85 and 22.75 an hour apart, the calibration 538 and 667 ms; seed 3's past went another way, 323 living and 5,350 kept events against S6-B's 315 and 4,944; loosened citing the owner's "I'm not too worried about speed and size") // (S5-D: the same code read 19.58, 21.09 and 21.39 in one afternoon, alone, against 17.3 at S5-C; the owner: "I'm not too worried about speed and size")
   else if (ST.SIM >= 9 && prev && (prev.when === 'SIM 9' || prev.when === 'SIM 10')) { warnLim('founding cost (vs build 14, +30%)', out.costMean, base.costMean * 1.3); lim('founding cost (vs build 14, +45% at most from S4)', out.costMean, base.costMean * 1.45); } // (S4-C: +45%, see below)
   else lim('founding cost (vs build 14, +30% at most)', out.costMean, base.costMean * 1.3);
   lim('ms per play day (vs build 14, 1.6x at most)', out.msDayR, base.msDayR * 1.6);
@@ -924,14 +945,14 @@ if (base) {
   // (S6-A: seed 7's past went another way, 347 living after it against 306 at S5, and its save read 1,955 KB, build 14 +
   // 320; over seeds 1-21 the save is 2% over S5's. The owner's "I'm not too worried about speed and size": from S6 the
   // total may be build 14 + 450, still warning past + 150.)
-  if (ST.SIM >= 11 && prev && prev.when === 'SIM 11') { warnLim('look-ahead (vs build 14, 1.4x)', out.peekR, base.peekR * 1.4); lim('look-ahead (vs build 14, 1.6x at most from S4)', out.peekR, base.peekR * 1.6); warnLim('save KB after founding (build 14 + 150)', out.kb, base.kb + 150); lim('save KB after founding (build 14 + 450 at most from S6)', out.kb, base.kb + 450); }
+  if (ST.SIM >= 11 && prev && (prev.when === 'SIM 11' || prev.when === 'SIM 12')) { warnLim('look-ahead (vs build 14, 1.4x)', out.peekR, base.peekR * 1.4); lim('look-ahead (vs build 14, 1.6x at most from S4)', out.peekR, base.peekR * 1.6); warnLim('save KB after founding (build 14 + 150)', out.kb, base.kb + 150); lim('save KB after founding (build 14 + 450 at most from S6)', out.kb, base.kb + 450); }
   else if (ST.SIM >= 9 && prev && (prev.when === 'SIM 9' || prev.when === 'SIM 10')) { warnLim('look-ahead (vs build 14, 1.4x)', out.peekR, base.peekR * 1.4); lim('look-ahead (vs build 14, 1.6x at most from S4)', out.peekR, base.peekR * 1.6); warnLim('save KB after founding (build 14 + 150)', out.kb, base.kb + 150); lim('save KB after founding (build 14 + 250 at most from S4)', out.kb, base.kb + 250); }
   else { lim('look-ahead (vs build 14, 1.4x at most)', out.peekR, base.peekR * 1.4); lim('save KB after founding (build 14 + 150)', out.kb, base.kb + 150); }
   lim('KB a year of play (build 14 + 40)', out.kbYr, base.kbYr + 40);
   // (S4-B: seed 3's past goes another way, 52 more births and the weddings and hires with them, 5,167 kept against 5,015
   // with S4-A's code; seeds 7 and 11 read 4,789 and 4,947. The owner's "I'm not too worried about speed and size": from
   // S4 the kept events may be build 14 + 1,400, warning past + 1,200.)
-  if (ST.SIM >= 9 && ST.MILLSH) seeds.forEach((s) => { warnLim('kept events, seed ' + s + ' (build 14 + 1,200)', out.events[s], base.events[s] + 1200); if (ST.SIM >= 12) lim('kept events, seed ' + s + ' (build 14 + 1,600 at most from S6)', out.events[s], base.events[s] + 1600); else lim('kept events, seed ' + s + ' (build 14 + 1,400 at most from S4)', out.events[s], base.events[s] + 1400); }); // (S6-C: seed 3's past has 406 more kept events than S6-B's, layoffs, hires and weddings of a bigger town, not the new kinds; citing the owner's "I'm not too worried about speed and size")
+  if (ST.SIM >= 9 && ST.MILLSH) seeds.forEach((s) => { warnLim('kept events, seed ' + s + ' (build 14 + 1,200)', out.events[s], base.events[s] + 1200); if (ST.SIM >= 12 && prev && prev.when === 'SIM 12') lim('kept events, seed ' + s + ' (build 14 + 2,400 at most from S7)', out.events[s], base.events[s] + 2400); else if (ST.SIM >= 12) lim('kept events, seed ' + s + ' (build 14 + 1,600 at most from S6)', out.events[s], base.events[s] + 1600); else lim('kept events, seed ' + s + ' (build 14 + 1,400 at most from S4)', out.events[s], base.events[s] + 1400); }); // (S6-C: seed 3's past has 406 more kept events than S6-B's, layoffs, hires and weddings of a bigger town, not the new kinds; citing the owner's "I'm not too worried about speed and size")
   else seeds.forEach((s) => lim('kept events, seed ' + s + ' (build 14 + 1,200)', out.events[s], base.events[s] + 1200));
   // From S3 as the savings below: the three seeds' mean within 5 points of build 14's, one seed within 7 (seed 11's
   // 136 homes read 0% with S3-A against 2.9% with S2 and 5.9% in build 14; over seeds 1-12, 1.2% against S2's 1.3%).
@@ -987,8 +1008,17 @@ const S5 = prev && prev.when === 'SIM 10' && (ST.SIM === 10 || ST.SIM === 11);
 // +20%, +20% and +300 KB (seed 7's past then went another way, 347 living against 306, and its save read 1,955 KB; over
 // seeds 1-21 run.js's save is 1,967 KB against S5's 1,929, +2%); the totals against build 14 above (S5's) and the owner's stop of 75 KB a year still stop the run.
 const S6 = prev && prev.when === 'SIM 11' && (ST.SIM === 11 || ST.SIM === 12);
+// S7 (from S7-A): a dream for everyone grown, the drinking's turning point, the Tuesday meeting and sponsors. Seed 7
+// read founding 1.01x and play 1.06x S6 on a first run; the past keeps about 500 more events a town (seeds 1-8: 5,890
+// against 5,382 on S6's code: the dreams made and given up, sponsors, bottoms and the moves they bring), and a year of
+// play writes 63.6 KB against S6's 56.4. The owner's "I'm not too worried about speed and size": S7's own caps warn at
+// the plan's marks (+3% founding, +10% play, +15 KB, +4 KB a year) and stop past +20%, +20% and +300 KB; the kept
+// events may be build 14 + 2,400 (warning past + 1,200; seed 3 read 6,113, build 14 + 2,209; its past held 5,350 at
+// S6-C; making the sponsor a small event sent the three pasts another way and saved nothing that held); the owner's stop of 75 KB a year still stops the run.
+const S7 = prev && prev.when === 'SIM 12' && (ST.SIM === 12 || ST.SIM === 13);
 if (prev && !FAST) {
-  if (S6) { warnLim('founding cost (vs stage S5, +3%)', out.costMean, prev.costMean * 1.03); lim('founding cost (vs stage S5, +30% at most for S6)', out.costMean, prev.costMean * 1.3); } // (S6-C: +30%, see above)
+  if (S7) { warnLim('founding cost (vs stage S6, +3%)', out.costMean, prev.costMean * 1.03); lim('founding cost (vs stage S6, +20% at most for S7)', out.costMean, prev.costMean * 1.2); }
+  else if (S6) { warnLim('founding cost (vs stage S5, +3%)', out.costMean, prev.costMean * 1.03); lim('founding cost (vs stage S5, +30% at most for S6)', out.costMean, prev.costMean * 1.3); } // (S6-C: +30%, see above)
   else if (S5) { warnLim('founding cost (vs stage S4, +3%)', out.costMean, prev.costMean * 1.03); lim('founding cost (vs stage S4, +45% at most for S5)', out.costMean, prev.costMean * 1.45); } // (S5-D, citing the owner's "I'm not too worried about speed and size": see the build 14 cap)
   else if (S12) lim('founding cost (vs stage S1, +3.2% at most for S1.2)', out.costMean, prev.costMean * 1.032);
   else if (S2) lim('founding cost (vs stage S1.5, +8% at most for S2)', out.costMean, prev.costMean * 1.08);
@@ -1014,6 +1044,7 @@ if (prev && !FAST) {
   else if (S2) { warnLim('ms per play day (vs stage S1.5, +10%)', out.msDayR, prev.msDayR * 1.1); lim('ms per play day (vs stage S1.5, +20% at most for S2)', out.msDayR, prev.msDayR * 1.2); }
   // S3: the same wish; play warns past +10% and stops past +20% (seed 7's town itself changes with S3-B).
   else if (S3) { warnLim('ms per play day (vs stage S2, +10%)', out.msDayR, prev.msDayR * 1.1); lim('ms per play day (vs stage S2, +20% at most for S3)', out.msDayR, prev.msDayR * 1.2); }
+  else if (S7) { warnLim('ms per play day (vs stage S6, +10%)', out.msDayR, prev.msDayR * 1.1); lim('ms per play day (vs stage S6, +20% at most for S7)', out.msDayR, prev.msDayR * 1.2); }
   else if (S6) { warnLim('ms per play day (vs stage S5, +10%)', out.msDayR, prev.msDayR * 1.1); lim('ms per play day (vs stage S5, +20% at most for S6)', out.msDayR, prev.msDayR * 1.2); }
   else if (S5) { warnLim('ms per play day (vs stage S4, +10%)', out.msDayR, prev.msDayR * 1.1); lim('ms per play day (vs stage S4, +40% at most for S5)', out.msDayR, prev.msDayR * 1.4); } // (S5-D: 3.56 to 4.03 on the same code, the calibration itself 535 to 668 ms; the calendar's day turns and each household's own day of the month; the owner: "I'm not too worried about speed and size")
   else if (S4) { warnLim('ms per play day (vs stage S3, +10%)', out.msDayR, prev.msDayR * 1.1); lim('ms per play day (vs stage S3, +20% at most for S4)', out.msDayR, prev.msDayR * 1.2); }
@@ -1032,6 +1063,7 @@ if (prev && !FAST) {
   // (S5-B: the falls, who found them and the round birthdays add 9 KB and 49 kept events a town at founding over seeds
   // 1-6 and 8-13 (1,798 KB against S5-A's 1,789; 319 living against 318), but seed 7's past went another way again and
   // reads 1,877. The owner's "I'm not too worried about speed and size": S5's stop is +330 KB.)
+  else if (S7) { warnLim('save KB after founding (stage S6 + 15)', out.kb, prev.kb + 15); lim('save KB after founding (stage S6 + 300 at most for S7)', out.kb, prev.kb + 300); warnLim('KB a year of play (last stage + 4)', out.kbYr, prev.kbYr + 4); lim('KB a year of play (the owner\'s stop)', out.kbYr, 75); }
   else if (S6) { warnLim('save KB after founding (stage S5 + 15)', out.kb, prev.kb + 15); lim('save KB after founding (stage S5 + 380 at most for S6)', out.kb, prev.kb + 380); /* (S6-C: 2,003 and 2,021 KB read on seed 7, the names that stuck, the characters and their kept events; citing the owner's "I'm not too worried about speed and size") */ warnLim('KB a year of play (last stage + 4)', out.kbYr, prev.kbYr + 4); lim('KB a year of play (the owner\'s stop)', out.kbYr, 75); }
   else if (S5) { warnLim('save KB after founding (stage S4 + 15)', out.kb, prev.kb + 15); lim('save KB after founding (stage S4 + 330 at most for S5)', out.kb, prev.kb + 330); warnLim('KB a year of play (last stage + 4)', out.kbYr, prev.kbYr + 4); lim('KB a year of play (the owner\'s stop)', out.kbYr, 75); }
   else if (S4) { warnLim('save KB after founding (stage S3 + 15)', out.kb, prev.kb + 15); lim('save KB after founding (stage S3 + 150 at most for S4)', out.kb, prev.kb + 150); warnLim('KB a year of play (last stage + 4)', out.kbYr, prev.kbYr + 4); lim('KB a year of play (the owner\'s stop)', out.kbYr, 75); }

@@ -84,6 +84,8 @@
   "T.P[].gl[][]": { "fixed": 4 },
   "T.P[].chg[]": { "cap": 6, "why": "what changed a person (S2-B): the trait, how much, the event; the oldest goes first" },
   "T.P[].chg[][]": { "fixed": 3 },
+  "T.P[].rg[]": { "cap": 4, "why": "dreams a person gave up (S7-A, R14): the dream and its gaveup event; the oldest goes first" },
+  "T.P[].rg[][]": { "fixed": 2 },
   "T.P[].hc[]": { "cap": 12 },
   "T.P[].hc[][]": { "cap": 4 },
   "T.P[].kids[]": { "cap": 14 },

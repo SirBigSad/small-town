@@ -118,14 +118,20 @@
   const doyMap = (T) => {
     const K = ST.K(T); if (K.doy) return K.doy;
     const m = K.doy = {};
-    for (let i = 0; i < T.P.length; i++) { const g = T.P[i].gl; if (!g) continue; for (let j = 0; j < g.length; j++) { const k = doyKey(g[j][2]), a = m[k] || (m[k] = []); if (a[a.length - 1] !== i) a.push(i); } }
+    for (let i = 0; i < T.P.length; i++) {
+      const g = T.P[i].gl; if (g) for (let j = 0; j < g.length; j++) { const k = doyKey(g[j][2]), a = m[k] || (m[k] = []); if (a[a.length - 1] !== i) a.push(i); }
+      // The day someone got sober is on the same index (S7-A, R16: sober anniversaries, sim10.js).
+      const w = T.P[i].why, se = w && w.sober != null && !T.P[i].d ? T.ei[w.sober] : null; if (se) { const k = doyKey(se.d), a = m[k] || (m[k] = []); if (a[a.length - 1] !== i) a.push(i); }
+    }
     return m;
   };
+  ST.doyMap = doyMap;
   // A loss let go leaves its id on the day (every reader checks the loss itself), so the cache only has to hold every
   // day a rebuild would.
   ST.KCHK.push((T) => { const o = ST.K(T).doy; if (!o) return null; ST.K(T).doy = null; const n = doyMap(T); ST.K(T).doy = o; for (const k in o) for (let i = 1; i < o[k].length; i++) if (o[k][i - 1] >= o[k][i]) return 'the days of the year that bring back a death are out of order'; for (const k in n) if (n[k].some((id) => !o[k] || o[k].indexOf(id) < 0)) return 'the days of the year that bring back a death differ from a rebuild'; return null; });
   // Kept in id order, as a rebuild has them (the day hook makes its moments in that order).
   const glAdd = (T, id, day) => { const m = ST.K(T).doy; if (!m) return; const k = doyKey(day), a = m[k] || (m[k] = []); let i = a.length; while (i > 0 && a[i - 1] > id) i--; if (a[i - 1] !== id) a.splice(i, 0, id); };
+  ST.doyAdd = glAdd;
   // The sum, and the death behind the deepest loss.
   const glUpd = (p) => {
     const g = p.gl; if (!g) return;
@@ -331,6 +337,8 @@
   function helpFor(p, o, drinkOk) {
     if (drinkOk && p.drink >= 1 && ST.ch(0.5)) return 'drink';
     const ks = [];
+    // The Tuesday meeting in the church basement (S7-A, R16), for a drinker or someone deep in the pills, once it meets.
+    if ((p.drink >= 2 || p.pill >= 2) && X.group('aa')) ks.push('aa');
     if (roleIn('clinic', 'doctor')) ks.push('doctor');
     if (p.t[TR.faith] > 45 && roleIn('church', 'pastor')) ks.push('pastor');
     if (o.t[TR.soc] > 45) ks.push('outing');
@@ -354,6 +362,7 @@
         const e = ST.ev('noticed', [o.id, p.id], { m: 2, c: [root], x: { s: 1, help: k }, f: 1 });
         w.lownote = e; w.lowhelp = e; noted = true; p.lwm = 0; ST.bump(o, p, 4, 4);
         if (k === 'drink') { p.drink = Math.min(3, p.drink + 1); if (p.drink >= 2 && p.why.drinking == null) p.why.drinking = e; } else ease = k === 'doctor' ? 2 : 1;
+        if (k === 'aa') { if (ST.bottom) ST.bottom(p, e); if (X.aaHelp) X.aaHelp(p); }
       }
     }
     const yrs = C.day - p.low;
@@ -555,10 +564,11 @@
       if (o && ST.ch(0.2)) {
         const k = helpFor(p, o, false);
         w.pillhelp = ST.ev('noticed', [o.id, p.id], { m: 2, c: [root], x: { s: 1, help: k, pill: 1 }, f: 1 }); helped = true; ST.bump(o, p, 3, 4);
+        if (k === 'aa' && X.aaHelp) X.aaHelp(p);
       }
     }
     // Coming off them.
-    if (ST.ch(0.0008 + pull * 0.0015 + (helped ? 0.015 : 0))) {
+    if (ST.ch(0.0008 + pull * 0.0015 + (helped ? 0.015 : 0) + (ST.aaOf && ST.aaOf(T, p) ? 0.004 : 0))) { // (the Tuesday meeting, S7-A)
       const cz = helped ? w.pillhelp : root;
       if (okE(T, cz)) { const e = ST.ev('clean', [p.id], { m: 2, c: [cz], x: { s: 1 }, f: 2 }); w.clean = e; }
       p.pill = 0; delete w.pills; delete w.pillhelp; p.n[4] = Math.min(100, p.n[4] + 10); return;

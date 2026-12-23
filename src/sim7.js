@@ -552,12 +552,12 @@
   // have; the rest is a loan from the bank, kept on the graduate (p.cl) until they have a home of their own here.
   // Turned down, half stay (they look for work here or leave for the city); the rest go anyway and work their way
   // through. Returns true if they left for college.
-  ST.collegeGo = (p, h, e) => {
+  ST.collegeGo = (p, h, e, pr) => {
     const cost = 16000, pay = h && h.sav > 0 ? Math.round(Math.min(h.sav * 0.3, cost)) : 0, loan = cost - pay;
     const ok = loan > 0 ? X.bankAsk(p, loan, 'college', e) : true, no = X.denied;
     if (!ok && ch(0.5)) return false;
     if (pay) ST.mv('h', h, 'out', null, pay, 'college');
-    const le = ST.leave1(p, 'college', no > 0 ? [e, no] : [e], 1, 1380 + ri(60));
+    const le = ST.leave1(p, 'college', [e].concat(no > 0 ? [no] : [], pr > 0 ? [pr] : []), 1, 1380 + ri(60)); // (pr: a parent's regret, S7-A)
     if (ok && loan > 0) { p.cl = loan; bankIn(-loan); const x = ST.T.ei[le]; if (x) x.x.loan = loan; }
     return true;
   };

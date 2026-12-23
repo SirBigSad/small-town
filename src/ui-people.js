@@ -205,7 +205,9 @@
     if (!gone) {
       h += '<div class="two pstats">' + [['Mood', mood.word], ['Standing', ST.repWord(p)]].map((x) => '<div class="stat"><span class="lbl">' + x[0] + '</span><span class="big sm">' + x[1] + '</span></div>').join('') + '</div>';
       // A trait that is the same word as the mood ("Content") is said once, in the mood.
-      const tw = ST.traitWords(p).filter((t) => t !== mood.word); if (tw.length) h += '<div class="traits">' + tw.map((t) => '<span class="trait">' + esc(TRAITSAY[t] || t) + '</span>').join('') + (D.VOICEWORDS[p.v] ? '<span class="trait">' + esc(D.VOICEWORDS[p.v]) + '</span>' : '') + '</div>';
+      // (S7-A, R16: "Sober since 2027" for someone who got sober and stayed so, a chip to its event.)
+      const tw = ST.traitWords(p).filter((t) => t !== mood.word), sob = W.soberSince ? W.soberSince(p) : '';
+      if (tw.length || sob) h += '<div class="traits">' + tw.map((t) => '<span class="trait">' + esc(TRAITSAY[t] || t) + '</span>').join('') + (D.VOICEWORDS[p.v] ? '<span class="trait">' + esc(D.VOICEWORDS[p.v]) + '</span>' : '') + (sob ? btn('event', p.why.sober, 'trait', esc(sob) + '\u00a0›', sob + ': how it happened') : '') + '</div>';
     }
     h += UI.tip(A, 'person', 'This is one life. Now is how things stand, Story is everything that happened, People is family and friends.', 'right', UI.chapter('One person, in full'));
     h += LOOK.seg('tab', [['now', gone ? 'About' : 'Now'], ['life', 'Story'], ['ties', 'People']], tab === 'mind' ? '' : tab);
@@ -386,13 +388,27 @@
     return h;
   };
 
+  // Wants (S7-A, R14, I10): the dream they keep for life, since when and how often they tried, then what they want now.
+  // A dream given up shows only under Only you know.
+  UI.wantsCard = (A, p) => {
+    const dr = W.dream ? W.dream(p) : null, g = p.goal && D.GOALS[p.goal.k] ? p.goal : null;
+    if (!g && !(dr && dr.ok >= 0)) return '';
+    let h = '<div class="card"><div class="lbl">Wants</div>';
+    if (dr && dr.ok >= 0) h += '<div class="ctitle">' + esc(dr.title) + '</div><div class="ctext">' + 'The dream of a lifetime · ' + esc(dr.sub) + '</div>' + (dr.ok === 1 && dr.ev > 0 ? btn('event', dr.ev, 'strainwhy', 'The day ' + esc(ST.pro(p, 'he')) + ' made it') : '');
+    if (g && !(dr && dr.ok === 0 && g.k === 'leave' && dr.k === 'leave')) h += '<div class="ctitle' + (dr && dr.ok >= 0 ? ' sm' : '') + '">' + (dr && dr.ok >= 0 ? 'For now: ' : '') + D.GOALS[g.k] + '</div><div class="ctext">Since ' + ST.dateStr(g.since) + '</div>';
+    h += '</div>';
+    if (dr && dr.ok === -1) h += '<div class="card secret-card"><span class="tag sec">Only you know</span><p class="ctext ink">' + esc(dr.title) + ': ' + esc(dr.sub.replace(/^Gave/, 'gave')) + '.</p>' + (dr.ev > 0 ? btn('event', dr.ev, 'strainwhy', 'See it') : '') + '</div>';
+    return h;
+  };
   // S2-A (R9): whether they believe what they heard. Someone who refuses a story that has come out "still won't believe it".
   const STANCE = (k) => (k.stance === 'refuses' ? '<span class="tag bad">' + (k.r.pub ? 'Still won’t believe it' : 'Won’t believe it') + '</span> ' : k.stance === 'doubts' ? '<span class="tag sec">Doubts it</span> ' : '<span class="tag">Believes it</span> ');
   // Details (the old Mind tab): needs, wants and fears, beliefs, what shaped them, standing, what they have heard, memories.
   const details = (A, p, now) => {
     const T = ST.T, gone = !!(p.d || p.aw); let h = LOOK.label('Details');
     if (!gone) h += '<div class="needs">' + NEEDS.map((n, i) => '<div class="need"><div><span>' + n[0] + '</span><b>' + p.n[i] + '</b></div>' + bar(p.n[i], p.n[i] < 30 ? 'var(--trouble)' : n[1]) + '</div>').join('') + '</div>';
-    if (p.goal && !gone) h += '<div class="card"><div class="lbl">Wants</div><div class="ctitle">' + D.GOALS[p.goal.k] + '</div><div class="ctext">Since ' + ST.dateStr(p.goal.since) + '</div></div>';
+    if (!gone) h += UI.wantsCard(A, p);
+    // Regrets (S7-A, R14): what someone over 60 gave up on, in their own words.
+    { const rg = !gone && ST.age(p, now.day) >= 60 && W.regrets ? W.regrets(p) : []; if (rg.length) h += '<div class="card secret-card"><span class="tag sec">Only you know</span><div class="lbl">Regrets</div>' + rg.map((r) => '<p class="ctext ink">“' + esc(r.text) + '”</p>' + (r.ev > 0 ? btn('event', r.ev, 'strainwhy', 'When ' + esc(ST.pro(p, 'he')) + ' stopped talking about it') : '')).join('') + '</div>'; }
     if (!gone) h += '<div class="card"><div class="lbl">Fears</div><div class="ctitle">' + D.FEARS[p.fear] + '</div></div>';
     h += LOOK.label('Believes') + '<div class="chips">' + ST.beliefs(p).map((b) => '<span class="chip">' + b + '</span>').join('') + '</div>';
     // Why he's like this (S2-B, R13 and D14): what changed them, and the fears a bad memory left, each with its cause.

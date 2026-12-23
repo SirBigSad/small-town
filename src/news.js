@@ -8,17 +8,11 @@
 (function (ST) {
   'use strict';
   ST.NEWS = {
-    id: 'real6',
-    title: 'Secrets and talk',
+    id: 'real7',
+    title: 'Wants, the drink, care and endings',
     items: [
-      { t: 'The town never forgets: old talk comes back at the worst time.', try: 'Open the Town tab: under Town at a glance, tap Old talk. Each row says what the town remembers (“Back in 1998: …”). Open someone on the list: their Details page has What the town still remembers about them, faded. Around an election or a wedding, Catch up may show someone asking if they remember a certain year (this is rare).' },
-      { t: 'Secrets told to a friend can come out when the friendship breaks, and people lie: a denial, a rumor planted on a rival.', try: 'Open someone with a secret of their own: on their Now tab, under Only you know, the secret says who they told (“Told Kim in 2026”). Open Bad blood: a friend who told everyone says they told a secret.' },
-      { t: 'Somebody always notices a truck, and somebody can use what they know to change a vote.', try: 'Open the Town tab, then Only you know: look for a story that began with someone noticing a truck. Someone holding a secret over a council member or a shop owner is rare, a few times a town: when it happens, Only you know on the Now tab says who has something on them, and how they voted.' },
-      { t: 'Break-ins and fires have witnesses and alibis, and the officer knows your dad.', try: 'Open the Town tab, Crime and courts, and a break-in: the case file lists Witnesses, with an Only you know mark on one who couldn’t have seen it. Open a police officer: Only you know may say how many drunk drivers they let off (not every officer has).' },
-      { t: 'Who can see whose porch matters: a hedge after a fight blocks the view.', try: 'Open a house on the Map: This house says what you can see from the kitchen window. The household page says what is in the driveway, with its color.' },
-      { t: 'Some people get a name that sticks, and the town has its characters.', try: 'Open the Town tab: under Characters, open the town drunk, the crank, the busybody, the storyteller or the saint. Their page says Town character under the name (a town may have only three or four of the five). Open someone the town calls “The one who…”: under the name it reads People call him (or her), and the line opens the story; when it was never true, Only you know says so.' },
-      { t: 'Diaries tell the story people tell themselves: tap Not how it was.', try: 'Open the diary of someone who drinks hard, is on the pills or is having an affair (Only you know lists them) and look back over a few weeks for a line with a Not how it was tag (not every day has one). Tap it: it opens what really happened.' },
-      { t: 'What people say about someone, and why they disagree.', try: 'Open anyone with a few friends and an enemy, then their People tab: What people say has up to five lines: a friend, someone who can’t stand them, someone at work, family, and someone who only heard the talk (or, when there is no talk, a neighbor). Someone who doubts a story says so. Tap a face to open that person.' },
+      { t: 'Everyone grown keeps one big dream for life. Some make it; some quietly give up.', try: 'Open anyone between 20 and 55, then Details: the Wants card says the dream of a lifetime, since when and how many times they tried, and what they want for now. Open someone over 60 who gave up: a Regrets card under Only you know.' },
+      { t: 'Getting sober has a turning point, a Tuesday meeting at the church and a sponsor.', try: 'Open the Town tab, Circles, and the Tuesday meeting: it says Members are private, then under Only you know who comes and who sponsors them. Open someone sober: “Sober since …” under their name opens the day it happened.' },
       'Not yet tried on a phone.'
     ]
   };

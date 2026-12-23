@@ -759,7 +759,7 @@
     if (h.own && pl.cd < (slow ? 30 : h.sav < 15000 ? 35 : 55) && h.sav > (slow && age(ad) > 72 ? 20000 : 7000) && ch(slow ? 0.03 : 0.08)) {
       const handy = h.m.some((id) => P(id).hb && P(id).hb.wood > 55), cost = Math.round((2500 + ri(4) * 500) * (handy ? 0.55 : 1)), hw = find('hardware');
       ST.mv('h', h, 'out', null, cost, 'repairs'); if (hw) { ST.mv('in', null, 'b', hw, cost * 0.45, 'repairs'); hw.biz.rin = (hw.biz.rin || 0) + Math.round(cost * 0.45); } else T.leak += cost * 0.45; pl.cd = Math.min(100, pl.cd + 30);
-      if (ad && ch(0.5)) mom([ad.id], pick(['{0} put a new roof on the house.', '{0} rebuilt the front porch' + (handy ? ' with ' + his(ad) + ' own two hands.' : '.'), '{0} had the house painted. It was time.']), 'money', { p: pl.i });
+      if (ad && ch(0.5)) mom([ad.id], pick(['{0} put a new roof on the house.', '{0} rebuilt the front porch' + (handy ? ' with {0h} own two hands.' : '.'), '{0} had the house painted. It was time.']), 'money', { p: pl.i });
     } else if (h.own && pl.k === 'home' && ad && ST.oldFix && age(ad) > 75 && pl.cd < 55 && h.sav <= 20000 && !h.m.some((id) => P(id).hb && P(id).hb.wood > 40) && ch(0.04)) {
       // An owner over 75 with little money and no hands for it: family or a neighbour may do it, or nobody (S3-C, R50).
       ST.oldFix(h, pl, ad);
@@ -805,6 +805,7 @@
   // Every join, drop and end of a circle clears the slot index (who is usually where, sim5.js).
   const slotGone = () => { const K = ST.K(ST.T); K.slot = null; K.dbv = null; };
   const joinG = (g, p) => { if (g.m.indexOf(p.id) >= 0) return; slotGone(); g.m.push(p.id); (p.g = p.g || []).push(g.i); if (g.k === 'vfd') (g.jd = g.jd || {})[p.id] = ST.C.day; };
+  X.joinG = (g, p) => { const was = g.m.indexOf(p.id) >= 0; joinG(g, p); if (!was && D.GROUPS[g.k].priv && X.aaJoin) X.aaJoin(g, p); };
   const leaveG = (g, p) => { slotGone(); g.m = g.m.filter((x) => x !== p.id); if (p.g) p.g = p.g.filter((x) => x !== g.i); if (g.jd) delete g.jd[p.id]; if (g.sk) { delete g.sk[p.id]; if (!Object.keys(g.sk).length) delete g.sk; } };
   function groups() {
     const T = ST.T, C = ST.C, live = T.live.map(P);
@@ -825,10 +826,10 @@
         if (gplace(g) < 0 && !d.home) return;
         if (g.m.length < d.max && ch(0.3)) {
           const cands = live.filter((p) => g.m.indexOf(p.id) < 0 && d.ok(p, age(p)) && !(p.low) && p.rep > -25);
-          if (cands.length) { const lead = P(g.lead), c = ranked(cands, (x) => (lead ? ST.aff(lead, x) : 0), 28)[0]; if (!lead || ST.aff(lead, c) > -20) { joinG(g, c); if (!(k === 'vfd' && torch(g, c)) && k !== 'league' && ch(0.4)) mom([c.id], '{0} started turning up at ' + d.n + '.', 'town'); } }
+          if (cands.length) { const lead = P(g.lead), c = ranked(cands, (x) => (lead ? ST.aff(lead, x) : 0), 28)[0]; if (!lead || ST.aff(lead, c) > -20) { joinG(g, c); if (d.priv) X.aaJoin(g, c); else if (!(k === 'vfd' && torch(g, c)) && k !== 'league' && ch(0.4)) mom([c.id], '{0} started turning up at ' + d.n + '.', 'town'); } } // (a private circle, the Tuesday meeting, S7-A: no public moment; sim10.js)
         }
         // Someone is quietly no longer invited.
-        if (k !== 'league' && k !== 'vfd' && ch(0.1)) {
+        if (k !== 'league' && k !== 'vfd' && !d.priv && ch(0.1)) {
           const lead = P(g.lead), out = g.m.map(P).filter((p) => p !== lead && (p.rep < -25 || (lead && lead.r[p.id] && (lead.r[p.id][4] || lead.r[p.id][0] < -45))))[0];
           if (out) { leaveG(g, out); const e = ev('dropped', lead ? [out.id, lead.id] : [out.id], { m: 2, x: { g: g.i, n: d.n }, c: [lead && lead.r[out.id] ? lead.r[out.id][4] : -1, why(out, 'theft'), why(out, 'dui')], f: -2 }); out.n[2] = Math.max(0, out.n[2] - 25); if (lead) { ST.bump1(out, lead, -20, -15); out.why['grudge' + lead.id] = e; } }
         }
@@ -841,7 +842,10 @@
         const lead = leadPool.sort((x, y) => y.rep + y.t[TR.soc] / 2 - x.rep - x.t[TR.soc] / 2)[0];
         g = { i: T.G.length, k: k, m: [], lead: lead.id, since: C.day, gone: 0 }; T.G.push(g); slotGone();
         core.forEach((p) => joinG(g, p));
-        g.ev = ev('groupnew', [lead.id], { m: 2, x: { g: g.i, n: d.n, k: k }, f: 1 });
+        // The Tuesday meeting starts with nobody named (its members are private), and each of its first members joins as
+        // anyone does later (sim10.js: who sponsors whom).
+        g.ev = ev('groupnew', d.priv ? [] : [lead.id], { m: 2, x: { g: g.i, n: d.n, k: k }, f: 1 });
+        if (d.priv) core.forEach((p) => X.aaJoin(g, p));
       }
     });
   }

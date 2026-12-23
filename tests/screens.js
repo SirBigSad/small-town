@@ -2501,6 +2501,54 @@ ST.GUIDE.forEach((c, i) => draw('guide ' + c[0], () => UI.guide(A), () => { V.ar
   if (ST.pack() !== before) bad('the S6-C checks changed the town');
   console.log('S6-C: a name that sticks (and one never true), the characters on the Town tab, a page and People, a diary’s Not how it was, What people say, ' + n + ' checks.');
 }
+// S7-A (R14, I10, R16): the Wants card's dream with its year and tries, a dream given up under Only you know, Regrets
+// over 60, "Sober since" under the name, the Tuesday meeting's page (members private, then under Only you know), and the
+// new kinds read whole with a diary line. On a copy of the town.
+{
+  const bad = (w) => { fails++; console.log('FAIL S7-A: ' + w); }, W = ST.W, before = ST.pack(), T0 = ST.T, C0 = ST.C, txt2 = (h) => h.replace(/<[^>]+>/g, ' ');
+  let n = 0;
+  try {
+    const TC = ST.T = ST.unpack(ST.pack()), day = TC.day, live = TC.live.map(P).filter((q) => ST.here(q) && !q.aw && ST.age(q, day) >= 25 && ST.age(q, day) < 55);
+    const dr = (name, fn, set) => { const H2 = DA.harness(ST, TC, { quiet: true }); W.use(H2.A); W.cache.clear(); try { return H2.draw(name, () => fn(H2.A), () => set && set(H2.V)); } finally { W.use(A); W.cache.clear(); } };
+    const withDr = TC.live.map(P).filter((q) => q.dr && !q.aw);
+    if (withDr.length < 20) bad('only ' + withDr.length + ' people in the test town have a dream'); else n++;
+    const a = live[0], b = live[1], c = TC.live.map(P).find((q) => ST.here(q) && !q.aw && ST.age(q, day) >= 65);
+    a.dr = { k: 'shop', since: day - 365 * 14, tries: 2, ev: -1, ok: 0 };
+    let pg = txt2(dr('s7a wants', (A2) => UI.person(A2), (V2) => { V2.arg = a.id; V2.tab = 'mind'; }));
+    if (pg.indexOf('A place of ' + ST.pro(a, 'his') + ' own on Main St') < 0 || pg.indexOf('Since ' + ST.year(day - 365 * 14)) < 0 || pg.indexOf('tried two times') < 0) bad('the Wants card does not show the dream, its year and tries: ' + pg.slice(0, 400)); else n++;
+    const ge = ST.ev('gaveup', [b.id], { m: 2, x: { s: 1, k: 'leave', tries: 0 }, c: [] });
+    b.dr = { k: 'leave', since: day - 365 * 20, tries: 0, ev: ge, ok: -1 };
+    pg = txt2(dr('s7a gave', (A2) => UI.person(A2), (V2) => { V2.arg = b.id; V2.tab = 'mind'; }));
+    if (!/Only you know\s+Get out of this town: gave up on it in/.test(pg)) bad('a dream given up is not under Only you know'); else n++;
+    if (c) { c.rg = [['leave', ge]]; pg = txt2(dr('s7a regret', (A2) => UI.person(A2), (V2) => { V2.arg = c.id; V2.tab = 'mind'; }));
+      if (pg.indexOf('Regrets') < 0 || pg.indexOf('Always meant to get out of this town') < 0) bad('someone over 60 has no Regrets card'); else n++; }
+    // Sober since, under the name.
+    const so = ST.ev('sober', [a.id], { m: 2, c: [] }); a.drink = 0; a.why.sober = so;
+    pg = txt2(dr('s7a sober', (A2) => UI.person(A2), (V2) => { V2.arg = a.id; V2.tab = 'now'; }));
+    if (pg.indexOf('Sober since ' + ST.year(day)) < 0) bad('no Sober since under the name'); else n++;
+    // The Tuesday meeting: members private, then under Only you know.
+    let g = (TC.G || []).find((x) => x.k === 'aa' && !x.gone);
+    if (!g) { g = { i: TC.G.length, k: 'aa', since: day - 400, m: [], lead: -1 }; TC.G.push(g); }
+    if (g.m.indexOf(a.id) < 0) { g.m.push(a.id); (a.g = a.g || []).push(g.i); }
+    pg = txt2(dr('s7a aa', (A2) => UI.group(A2), (V2) => { V2.arg = g.i; }));
+    if (pg.indexOf('Members are private') < 0 || pg.indexOf('Only you know') < 0 || pg.indexOf(ST.full(a)) < 0) bad('the Tuesday meeting page: ' + pg.slice(0, 300)); else n++;
+    if (/Runs it/.test(pg)) bad('the Tuesday meeting names who runs it'); else n++;
+    const gl = dr('s7a groups', (A2) => UI.groups(A2));
+    if (/The Tuesday meeting<\/span><span class="sub1">[^<]*<\/span><\/span><span class="pr">\d/.test(gl)) bad('the circles list counts the Tuesday meeting'); else n++;
+    // The new kinds read whole, with Grown-up content on and off, and each has a diary line.
+    const sp = live[2], d0 = live[3];
+    const evs = [{ k: 'dream', w: [a.id], x: { k: 'foreman', yrs: 12 } }, { k: 'dream', w: [a.id], x: { k: 'family', yrs: 3 } }, { k: 'gaveup', w: [a.id], x: { s: 1, k: 'seat', tries: 2 } },
+      { k: 'saidflu', w: [d0.id, sp.id], x: { s: 1 } }, { k: 'ultimatum', w: [d0.id, sp.id] }, { k: 'sponsor', w: [d0.id, sp.id], x: { s: 1 } }, { k: 'joinedaa', w: [d0.id], x: { s: 1 } }, { k: 'soberyears', w: [a.id], x: { n: 5 } }];
+    const soft0 = W.softOn;
+    [true, false].forEach((adult) => { W.softOn = !adult; evs.forEach((o) => { const e = Object.assign({ i: TC.eid + 65000, d: day - 1, h: 21, m: 2, c: [] }, o); TC.ei[e.i] = e; TC.E.push(e);
+      try { const t = ST.text(e); if (!t || t === e.k || BAD.test(t) || /undefined|NaN/.test(t)) bad(e.k + ' reads “' + t + '”'); else n++; if (!ST.CATMAP[e.k]) bad(e.k + ' has no group');
+        const fp = ST.diary(P(e.w[0]), e.d, { day: e.d, hour: 23 }).map((x) => x.t).join(' '); if (!fp || BAD.test(fp) || /undefined|NaN/.test(fp)) bad(e.k + '’s diary reads “' + fp + '”');
+        if (e.k === 'dream') { const hl = W.headline(e); if (!hl || /undefined/.test(hl)) bad('a dream has no headline'); } } finally { TC.E.pop(); delete TC.ei[e.i]; } }); });
+    W.softOn = soft0;
+  } catch (x) { bad('threw: ' + x.message + ' ' + (x.stack || '').split('\n')[1]); } finally { ST.T = T0; ST.C = C0; W.cache.clear(); }
+  if (ST.pack() !== before) bad('the S7-A checks changed the town');
+  console.log('S7-A: the Wants card’s dream, one given up, Regrets, Sober since, the Tuesday meeting, the new kinds, ' + n + ' checks.');
+}
 fails += H.fails; drawn += H.drawn;
 console.log(drawn + ' screens drawn.');
 if (fails) { console.log(fails + ' problems'); process.exit(1); }

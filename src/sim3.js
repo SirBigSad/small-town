@@ -738,9 +738,12 @@
       const famBiz = p.pa.map((id) => (id >= 0 ? P(id) : null)).some((x) => x && x.job && x.job.role === 'owner');
       // College costs 4,000 a year (S3-B, R36): the parents pay up to 30% of what they have, the rest is a loan from the
       // bank; turned down, half of them do not go after all (the mill, or the city).
-      if ((p.gp != null ? p.gp > 2.85 : p.t[TR.wit] > 60) && ch(ST.TUNE.college.v - (h && h.sav < 0 ? 0.25 : 0)) && ST.collegeGo(p, h, e)) away++;
+      // A mother or father who never got out, or never had the shop (S7-A, R14): the child is pushed out, 15 points likelier
+      // to go to college or to the city, and the leaving cites the parent's giving up.
+      const pr = ST.parentRegret(p), push = pr >= 0 ? 0.15 : 0, cz = pr > 0 ? [e, pr] : [e];
+      if ((p.gp != null ? p.gp > 2.85 : p.t[TR.wit] > 60) && ch(ST.TUNE.college.v + push - (h && h.sav < 0 ? 0.25 : 0)) && ST.collegeGo(p, h, e, pr)) away++;
       else if (ch(0.04 + 0.03 * ST.WY(C.y).war + 0.02 * ST.WY(C.y).draft)) { ST.leave1(p, 'enlisted', [e], 1, 1460 + ri(700)); away++; }
-      else if (!famBiz && (p.t[TR.amb] > 70 ? ch(0.4) : idle > 12 ? ch(0.3) : ch(ST.TUNE.city.v))) { ST.leave1(p, 'the city', [e], 1); away++; }
+      else if (!famBiz && (p.t[TR.amb] > 70 ? ch(0.4 + push) : idle > 12 ? ch(0.3 + push) : ch(ST.TUNE.city.v + push))) { ST.leave1(p, 'the city', cz, 1); away++; }
     });
     T.ei[e].x.away = away;
   }

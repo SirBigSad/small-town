@@ -240,7 +240,8 @@
     // A moment's words were written by the simulation on the day, its money already in that day's dollars and a pronoun
     // or two in them: the first person's own goes through ST.pro again; the pastor's (not named in it) and the money are
     // marked as written for the text police (S1.3-A).
-    moment: (e, F) => e.x.t.replace(/\{(\d)(f?)\}/g, (m, i, f) => (f ? F.f(e.w[+i]) : F.p(e.w[+i])))
+    // ({0h}: that person's his or her through ST.pro, S7-A, night issue #41.)
+    moment: (e, F) => e.x.t.replace(/\{(\d)([fh]?)\}/g, (m, i, f) => (f === 'f' ? F.f(e.w[+i]) : f === 'h' ? ST.pro(P(e.w[+i]), 'his') : F.p(e.w[+i])))
       .replace(/ with (his|her) hands\./, () => ' with ' + his(P(e.w[0])) + ' hands.').replace(/ more like (himself|herself) lately\./, () => ' more like ' + ST.pro(P(e.w[0]), 'himself') + ' lately.').replace(/ question (he|she) couldn/, (m, w) => ' question ' + (ST.MARK ? '⟦o⟧' : '') + w + ' couldn')
       .replace(/\$\d[\d,.]*/g, (m) => (ST.MARK ? '⟦$⟧' : '') + m),
     pet: (e, F) => (e.x.k === 'died' ? 'The ' + LN(e.w[0]) + ' family’s ' + e.x.a + ', ' + e.x.n + ', died at ' + e.x.yrs + '.' : F.p(e.w[1]) + ' found the ' + LN(e.w[0]) + ' family’s lost ' + e.x.a + ', ' + e.x.n + '.')
@@ -976,7 +977,7 @@
   ST.headline = (e) => ST.text(e).replace(/\.$/, '').replace(/\. .*$/, '');
   // What a small-town paper would print: no secrets, and nothing that is a family's private business
   // (a loan paid back, a promise broken at home, someone dropped from a card game).
-  const PRIVATE = { funeral: 1, moment: 1, argue: 1, favor: 1, help: 1, told: 1, dropped: 1, loan: 1, repaid: 1, unpaid: 1, heirloom: 1, soldtruck: 1, fading: 1, low: 1, confront: 1, stayed: 1, slander: 1, feud: 1, broke: 1, will: 1, drinking: 1, relapse: 1, tight: 1, secondjob: 1, millrumor: 1, bill: 1 };
+  const PRIVATE = { funeral: 1, moment: 1, argue: 1, favor: 1, help: 1, told: 1, dropped: 1, loan: 1, repaid: 1, unpaid: 1, heirloom: 1, soldtruck: 1, fading: 1, low: 1, confront: 1, stayed: 1, slander: 1, feud: 1, broke: 1, will: 1, drinking: 1, relapse: 1, tight: 1, secondjob: 1, millrumor: 1, bill: 1, ultimatum: 1, soberyears: 1, gaveup: 1, saidflu: 1, sponsor: 1, joinedaa: 1 };
   // Towns saved before build 5 wrote the Milford game twice: as a game, and again as the rivalry. The game is the copy.
   ST.dupe = (e) => e.k === 'game' && !!ST.T.ei[e.i + 1] && ST.T.ei[e.i + 1].k === 'rivalry' && ST.T.ei[e.i + 1].d === e.d;
   // Hushed: what nobody in town is supposed to know yet. A secret event; an event behind talk that has not gone public
@@ -995,7 +996,10 @@
     if (ST.isSecret(e)) return true;
     const r = e.i != null ? rumorIdx()[e.i] : null;
     if (r && !r.dead && !r.pub && HUSHK[r.k]) return true;
-    if ((e.k === 'drinking' || e.k === 'relapse') && !(r && r.pub) && !ST.drinkPublic(e.w[0])) return true;
+    // (S7-A: the bottle-or-me and years sober say the same about the drinking.)
+    if ((e.k === 'drinking' || e.k === 'relapse' || e.k === 'ultimatum') && !(r && r.pub) && !ST.drinkPublic(e.w[0])) return true;
+    // Years sober is told only where the drinking was once common talk (long dead talk counts: the town remembers).
+    if (e.k === 'soberyears' && !(ST.T.R || []).some((q) => q.k === 'drinking' && q.pub && q.ab.indexOf(e.w[0]) >= 0)) return true;
     return false;
   };
   ST.printable = (e) => !ST.hushed(e) && !ST.dupe(e) && !PRIVATE[e.k] && !(e.k === 'brokeword' && e.x.pk !== 'vote');

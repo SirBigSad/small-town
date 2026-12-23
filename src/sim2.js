@@ -56,6 +56,7 @@
     // A husband or wife who would not believe an affair, told it again by someone else: they can't keep it from themselves.
     if (r.kn[q.id] != null) { if (r.dq && r.dq[q.id] && r.kn[q.id] === r.kn[p.id] && r.ab.indexOf(p.id) < 0) ST.learn(q, r, r.kn[p.id], p); else if (r.k === 'affair' && r.no && r.no[q.id] && r.ab.indexOf(p.id) < 0 && ((ST.aff(p, q) > 35 && p.t[TR.honest] > 50) || ch(0.05))) ST.faceIt(q, r, r.kn[q.id], p.id); return; }
     if (r.ab.indexOf(p.id) >= 0) return; // people don't spread their own secrets
+    if (r.cv && !r.pub && ch(0.7)) return; // "It's the flu" (S7-A, R16): a covered drinking story spreads a third as fast
     let ver = r.kn[p.id];
     if (r.v[ver].dead) return;
     // A secret told in confidence (S6-A, R20): kept, unless the two fell out or it slips; a pastor never tells.
@@ -314,9 +315,13 @@
   ST.moveAway1 = (p) => {
     const T = ST.T, C = ST.C, lx = ST.WY(C.y).leavex, U = ST.TUNE;
     {
-      if (!here(p) || !p.goal || p.goal.k !== 'leave' || p.kids.length || age(p) < 18 || (p.job && p.job.role === 'owner') || (p.sp >= 0 && here(P(p.sp)))) return;
-      const cz = [why(p, 'jobless'), why(p, 'job'), why(p, 'divorce'), why(p, 'grief'), HH(p) ? why(HH(p), 'tight') : -1].filter((x) => x >= 0 && T.ei[x]);
-      if (ch(U.goleave.v * lx) && cz.length) ST.leave1(p, 'the city', cz, 2);
+      // (S7-A, R14) The one who says "I'm getting out" is the one who goes: the dream of getting out (the goal 'leave'
+      // reads it, mind()), single, no children, 20 to 40, with something put by. The leaving cites the dream's last
+      // try and whatever pushed them, and makes the dream come true (sim10.js).
+      const a = age(p), h = HH(p);
+      if (!here(p) || !p.goal || p.goal.k !== 'leave' || !p.dr || p.dr.k !== 'leave' || p.dr.ok || p.kids.length || a < 20 || a > 40 || p.sp >= 0 || (p.job && p.job.role === 'owner') || !h || h.sav <= 3000) return;
+      const cz = [p.dr.ev, why(p, 'jobless'), why(p, 'job'), why(p, 'divorce'), why(p, 'grief'), why(h, 'tight')].filter((x) => x >= 0 && T.ei[x]);
+      if (ch(U.goleave.v * lx)) { const e = ST.leave1(p, 'the city', cz, 2); if (T.ei[e]) T.ei[e].x.dr = 1; }
     }
   };
   // A family from somewhere else. role: a job the town needs filled (doctor, pastor, teacher...).
@@ -816,6 +821,7 @@
     else { ev('stayed', [p.id, s.id], { m: 2, c: [e] }); HH(p).ten += 25; }
     if (other && other.sp >= 0 && here(P(other.sp)) && !P(other.sp).cf && ch(0.7)) P(other.sp).cf = [r.i, p.id, 0];
   }
+  ST.divorceX = (p, s, causes, kind) => divorce(p, s, causes, kind);
   function divorce(p, s, causes, kind) {
     const T = ST.T, C = ST.C, h = HH(p);
     // Two who grieve the same child very differently drift apart (S2-B, R11): the divorce names the death.
@@ -1029,11 +1035,13 @@
     const push = (p.st === 'jobless' && p.jl && C.day - p.jl > 90 ? 1 : 0) + (why(p, 'divorce') >= 0 && C.day - T.ei[p.why.divorce].d < 500 ? 1 : 0) + (p.md < -40 ? 1 : 0) + (p.grief > 150 && ST.griefMax(p) > 150 ? 1 : 0) + (p.job && p.job.sh === 2 ? 0.1 : 0); // nights (S4-B)
     if (p.drink < 3 && ch((ST.TUNE.drink.v + push * 0.003 + (p.drink === 1 ? 0.0004 : 0)) * (0.5 + p.t[TR.nerve] / 100))) {
       p.drink++;
-      if (p.drink === 2) { const e = ev('drinking', [p.id], { m: 2, c: [why(p, 'jobless'), why(p, 'grief'), why(p, 'divorce')], x: { s: 0 } }); p.why.drinking = e; ST.rumor('drinking', [p.id], e, HH(p) ? HH(p).m.filter((id) => age(P(id)) > 12) : [p.id]); }
-    } else if (p.drink >= 2 && ch(ST.TUNE.sober.v + (p.sp >= 0 ? 0.004 : 0) + (p.kids.length ? 0.002 : 0))) {
-      p.drink = 0; const e = ev('sober', [p.id], { m: 2, c: [why(p, 'dui'), why(p, 'drinking')], f: 2 }); p.why.sober = e; ST.X.shift(p, TR.honest, 4, e); delete p.why.drinking; p.goal = { k: 'sober', since: C.day }; ST.X.swore(p, e);
-    } else if (p.drink === 0 && why(p, 'sober') >= 0 && ch(ST.TUNE.relapse.v + push * 0.003)) {
-      p.drink = 2; const e = ev('relapse', [p.id], { m: 2, c: [why(p, 'sober'), why(p, 'jobless'), why(p, 'grief')], f: -2 }); p.why.drinking = e; delete p.why.sober; ST.X.relapsed(p, e);
+      if (p.drink === 2) { const e = ev('drinking', [p.id], { m: 2, c: [why(p, 'jobless'), why(p, 'grief'), why(p, 'divorce')], x: { s: 0 } }); p.why.drinking = e; const r = ST.rumor('drinking', [p.id], e, HH(p) ? HH(p).m.filter((id) => age(P(id)) > 12) : [p.id]); ST.coverDrink(p, e, r); }
+    // Getting sober has a turning point (S7-A, R16, sim10.js): twelve times likelier in the 90 days after a bottom, and the
+    // 'sober' cites it; a relapse cites what started it again (the sponsor's death, a job lost, a divorce, the date).
+    } else if (p.drink >= 2 && ch((ST.TUNE.sober.v + (p.sp >= 0 ? 0.004 : 0) + (p.kids.length ? 0.002 : 0)) * ST.soberX(p))) {
+      p.drink = 0; const e = ev('sober', [p.id], { m: 2, c: [ST.soberWhy(p), why(p, 'dui'), why(p, 'drinking')], f: 2 }); p.why.sober = e; ST.X.shift(p, TR.honest, 4, e); delete p.why.drinking; p.goal = { k: 'sober', since: C.day }; ST.X.swore(p, e); ST.soberAt(p);
+    } else if (p.drink === 0 && why(p, 'sober') >= 0 && ch((ST.TUNE.relapse.v + push * 0.003) * ST.relapseX(p))) {
+      p.drink = 2; const e = ev('relapse', [p.id], { m: 2, c: [ST.relapseWhy(), why(p, 'sober'), why(p, 'jobless'), why(p, 'grief')], f: -2 }); p.why.drinking = e; delete p.why.sober; ST.X.relapsed(p, e);
     }
     if (p.drink >= 2 && ST.drives(p) && ch(ST.TUNE.dui.v * p.drink)) {
       // Driving home drunk.
@@ -1305,23 +1313,48 @@
   const condEv = (p, ks) => { const out = []; (p.hc || []).forEach((c) => { if (c[3] > 0 && ks.indexOf(c[0]) >= 0 && ST.T.ei[c[3]]) out.push(c[3]); }); return out; };
 
   // ---------- what a person wants and fears ----------
+  // What someone wants stays put (S7-A, I10): a goal is kept until it is met or can no longer be (married, the shop
+  // open, out of work no more, too old), and otherwise changes at most once a year. A line such as debt or standing
+  // must be crossed by a fifth more to let go of the goal it set. The county fair is someone's or not (a hash, as if
+  // rolled once). Getting out of town is the dream of getting out (sim10.js), never a roll of its own.
+  const goalDone = (p, k, a, h) => {
+    const T = ST.T;
+    switch (k) {
+      case 'home': return !h || !!h.own;
+      case 'biz': return !!(p.job && p.job.role === 'owner');
+      case 'promo': return !(p.job && p.job.pl === T.millId && p.job.role !== 'foreman');
+      case 'leave': return !(p.dr && p.dr.k === 'leave' && !p.dr.ok) || p.kids.length > 0 || a >= 45;
+      case 'marry': return p.sp >= 0 || a >= 40;
+      case 'sober': return p.drink > 0 || why(p, 'sober') < 0;
+      case 'office': return T.council.seats.indexOf(p.id) >= 0;
+      case 'peace': return !ST.rkeys(p).some((id) => p.r[id][4] && here(P(+id)));
+      case 'debt': return !h || h.sav >= 0;
+      case 'work': return p.st !== 'jobless';
+      case 'retire': return !p.job;
+      case 'kids': return !p.kids.some((k2) => age(P(k2)) < 18);
+      case 'grad': case 'team': return p.st !== 'student';
+      default: return false;
+    }
+  };
+  ST.goalDone = goalDone;
   function mind(p, a) {
-    const T = ST.T, C = ST.C, h = HH(p);
+    const T = ST.T, C = ST.C, h = HH(p), cur = p.goal ? p.goal.k : '';
     let g = 'stay';
     if (p.st === 'student') g = p.sex === 'm' && a >= 14 && p.t[TR.amb] > 50 ? 'team' : 'grad';
     else if (p.drink === 0 && why(p, 'sober') >= 0) g = 'sober';
     else if (p.st === 'jobless') g = 'work';
-    else if (h && h.sav < -1500) g = 'debt';
+    else if (h && h.sav < (cur === 'debt' ? -1200 : -1500)) g = 'debt';
     else if (p.t[TR.kind] > 62 && ST.rkeys(p).some((id) => p.r[id][4] && here(P(+id)))) g = 'peace';
-    else if (a < 30 && p.t[TR.amb] > 72 && !p.kids.length && !(p.job && p.job.role === 'owner')) g = 'leave';
+    else if (p.dr && p.dr.k === 'leave' && !p.dr.ok && a < 45 && !p.kids.length && !(p.job && p.job.role === 'owner')) g = 'leave';
     else if (p.sp < 0 && a < 40 && a >= 19 && p.t[TR.soc] > 45) g = 'marry';
     else if (p.job && p.job.role !== 'owner' && p.t[TR.amb] > 66 && a < 50) g = p.job.pl === T.millId && p.job.role !== 'foreman' ? 'promo' : 'biz';
-    else if (p.t[TR.amb] > 60 && a > 30 && p.rep > 20 && T.council.seats.indexOf(p.id) < 0) g = 'office';
+    else if (p.t[TR.amb] > 60 && a > 30 && p.rep > (cur === 'office' ? 16 : 20) && T.council.seats.indexOf(p.id) < 0) g = 'office';
     else if (h && !h.own && a < 50) g = 'home';
     else if (p.kids.some((k) => age(P(k)) < 18)) g = 'kids';
     else if (a > 58 && p.job) g = 'retire';
-    else if (a > 40 && p.t[TR.soc] > 55 && ch(0.3)) g = 'fair';
-    if (!p.goal || p.goal.k !== g) p.goal = { k: g, since: C.day };
+    else if (a > 40 && p.t[TR.soc] > 55 && ST.hashK(T.seed, p.id, 'fair') < 0.3) g = 'fair';
+    if (!p.goal) p.goal = { k: g, since: C.day };
+    else if (cur !== g && (goalDone(p, cur, a, h) || C.day - p.goal.since >= 365)) p.goal = { k: g, since: C.day };
     let f = 'none';
     if (why(p, 'theft') >= 0 || (p.afr != null && p.afr >= 0)) f = 'found';
     else if (p.job && p.job.pl === T.millId && (T.econ.rec || ST.remembers(p, 'laidoff') >= 0)) f = T.flags.millShaky ? 'mill' : 'job';
@@ -1338,6 +1371,7 @@
   // Growing up leaves marks. Run once at 18.
   ST.comeOfAge = (p) => {
     const T = ST.T, sh = [], h = HH(p), adj = (i, d) => { p.t[i] = clamp(p.t[i] + d, 2, 98); };
+    ST.dreamPick(p); // one dream for life (S7-A, R14, sim10.js)
     const lost = p.pa.map((id) => (id >= 0 ? P(id) : null)).filter((x) => x && x.d && x.d - p.b < 6570);
     if (lost.length) { const at = Math.floor((lost[0].d - p.b) / 365.25), who = lost[0].sex === 'm' ? 'father' : 'mother'; sh.push(lost[0].d <= p.b ? 'Never knew ' + (p.sex === 'm' ? 'his ' : 'her ') + who : at < 1 ? 'Lost ' + who + ' as a baby' : 'Lost ' + who + ' at ' + at); adj(TR.nerve, 10); adj(TR.kind, 8); }
     if (h && (h.sav < -1000 || why(h, 'broke') >= 0)) { sh.push('Raised without much'); adj(TR.amb, ch(0.5) ? 14 : -8); adj(TR.nerve, 6); }

@@ -36,7 +36,7 @@
       h += '<div class="card">' + kv('Grade', X.grade(p, now.day)) + (p.gp != null ? kv('Marks', (p.gp >= 3.5 ? 'A' : p.gp >= 2.7 ? 'B' : p.gp >= 1.8 ? 'C' : p.gp >= 1.2 ? 'D' : 'Failing') + ' student') : '') + kv('Best at', X.subject(p)) + (t ? kv('Teacher', nm(t.id)) : T.flags.schoolClosed ? kv('School', 'Rides the bus to Milford') : '') + '</div>';
     }
     const gs = (p.g || []).map((i) => T.G[i]).filter((g) => g && !g.gone);
-    if (gs.length) { h += shead('Circles'); h += '<div class="chips">' + gs.map((g) => btn('group', g.i, 'chip', esc(ST.groupName(g)) + (g.lead === p.id ? ' · runs it' : ''))).join('') + '</div>'; }
+    if (gs.length) { h += shead('Circles'); h += '<div class="chips">' + gs.map((g) => btn('group', g.i, 'chip', esc(ST.groupName(g)) + (D.GROUPS[g.k].priv ? ' · only you know' : g.lead === p.id ? ' · runs it' : ''))).join('') + '</div>'; }
     if (a >= 10) h += btn('diary', p.id, 'wide', svg('paper', 20) + esc(p.fn) + '’s diary');
     return h;
   };
@@ -103,6 +103,15 @@
     const T = ST.T, now = A.now(), g = T.G[+A.V.arg]; if (!g) return head('Circles', 'Gone');
     const lead = P(g.lead), pl = X.gplace(g), k = g.k;
     let h = head('Circle · since ' + ST.year(g.since), ST.groupName(g), null, true);
+    // The Tuesday meeting (S7-A, R16): nobody runs it and its members are private; only the player sees who comes.
+    const priv = D.GROUPS[k] && D.GROUPS[k].priv;
+    if (priv) {
+      h += '<div class="card">' + kv('Meets', ST.groupWhen(g)) + kv('Where', pl >= 0 ? btn('place', pl, 'nm', esc(ST.plName(T.L[pl]) + ', in the basement')) : 'Nowhere right now') + kv('For', 'People trying to stop drinking') + '</div>';
+      h += '<div class="note">Members are private. Nobody in town says who goes.</div>';
+      h += '<div class="card secret-card"><span class="tag sec">Only you know</span><p class="ctext ink">' + (g.m.length === 1 ? 'One person comes' : ST.W.numw(g.m.length) + ' people come') + ' on Tuesday nights.</p></div>';
+      h += '<div class="list">' + g.m.map(P).map((p) => prow(p, (p.spn >= 0 && P(p.spn) ? 'Sponsored by ' + P(p.spn).fn : (p.why && p.why.sober != null && T.ei[p.why.sober] ? 'Sober since ' + ST.year(T.ei[p.why.sober].d) : 'Still drinking')))).join('') + '</div>';
+      return h;
+    }
     h += '<div class="card">' + kv('Meets', ST.groupWhen(g)) + kv('Where', pl >= 0 ? btn('place', pl, 'nm', esc(ST.plName(T.L[pl]))) : 'Nowhere right now') + (lead ? kv(k === 'vfd' ? 'Chief' : k === 'choir' ? 'Director' : k === 'league' ? 'Coach' : 'Runs it', nm(lead.id)) : '') + (k === 'league' && T.ll && T.ll.y === ST.ymd(now.day).y ? kv('This summer', T.ll.w + ' and ' + T.ll.l) : '') + (g.gone ? kv('Stopped meeting', ST.year(g.gone)) : '') + '</div>';
     h += shead('Members · ' + g.m.length);
     h += '<div class="list">' + g.m.map(P).map((p) => prow(p, (p === lead ? 'Runs it · ' : '') + ST.jobLine(p))).join('') + '</div>';
@@ -112,7 +121,7 @@
   };
   UI.groups = (A) => {
     const T = ST.T, live = (T.G || []).filter((g) => !g.gone), gone = (T.G || []).filter((g) => g.gone);
-    const row = (g) => btn('group', g.i, 'prow', '<span class="av">' + svg('people', 18) + '</span><span class="pb"><span class="pn">' + esc(ST.groupName(g)) + '</span><span class="sub1">' + (g.gone ? ST.year(g.since) + ' to ' + ST.year(g.gone) : esc(ST.groupWhen(g))) + '</span></span><span class="pr">' + (g.gone ? '' : g.m.length + ' in it') + '</span>');
+    const row = (g) => btn('group', g.i, 'prow', '<span class="av">' + svg('people', 18) + '</span><span class="pb"><span class="pn">' + esc(ST.groupName(g)) + '</span><span class="sub1">' + (g.gone ? ST.year(g.since) + ' to ' + ST.year(g.gone) : esc(ST.groupWhen(g))) + '</span></span><span class="pr">' + (g.gone || D.GROUPS[g.k].priv ? '' : g.m.length + ' in it') + '</span>');
     return head('Town · circles', 'Who sits with whom') + (live.length ? '<div class="list">' + live.map(row).join('') + '</div>' : '<div class="note">Nobody has started anything yet. Give it a few months.</div>') + (gone.length ? shead('Stopped meeting') + '<div class="list">' + gone.map(row).join('') + '</div>' : '');
   };
   // ---------- a case ----------

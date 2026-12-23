@@ -223,7 +223,7 @@
       h += moreBtn(A, ts.length, 40, 'people');
       if (!ts.length) h += empty('Keeps to ' + ST.pro(p, 'himself') + '.');
     } else if (tab === 'mind') {
-      if (p.goal && !gone) h += '<div class="card"><div class="lbl">Wants</div><div class="ctitle">' + D.GOALS[p.goal.k] + '</div><div class="ctext">Since ' + ST.dateStr(p.goal.since) + '</div></div>';
+      if (!gone) h += UI.wantsCard ? UI.wantsCard(A, p) : '';
       if (!gone) h += '<div class="card"><div class="lbl">Fears</div><div class="ctitle">' + D.FEARS[p.fear] + '</div></div>';
       const own = ST.knows(p).filter((k) => k.own);
       own.forEach((k) => { const n = Object.keys(k.r.kn).length - k.r.ab.length; h += btn('rumor', k.r.i, 'card hot', '<span class="lbl">Secret</span><span class="ctitle">' + esc(ST.rumorText(k.r, 0)) + '</span><span class="ctext">' + (k.r.pub ? 'Everybody knows now.' : n <= 0 ? 'Nobody else knows.' : n + (n === 1 ? ' other person knows.' : ' other people know.')) + '</span>'); });
