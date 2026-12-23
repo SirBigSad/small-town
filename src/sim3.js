@@ -457,7 +457,7 @@
       const rm = h.rem ? ST.remitDue(h) : 0; if (rm) mo.spend = Math.max(0, mo.spend - rm);
       // Rent to a landlord in town goes to their household; the bank's loans are paid (S3-B, sim7.js).
       const rent = mo.lord ? mo.rent : 0;
-      ST.mvSet('h', h, Math.round(h.sav + mo.inc - (mo.out - rent) - mo.spend - bill - mo.bank - mo.heat - mo.fuel), 'round', mo.inc, 'income', -(mo.out - rent), 'costs', -mo.spend, 'spending', -bill, 'bill', -mo.bank, 'loanpay', -mo.heat, 'heat', -mo.fuel, 'fuel');
+      ST.mvSet('h', h, Math.round(h.sav + mo.inc - (mo.out - rent) - mo.spend - bill - mo.bank - mo.heat - mo.fuel - mo.med), 'round', mo.inc, 'income', -(mo.out - rent), 'costs', -mo.spend, 'spending', -bill, 'bill', -mo.bank, 'loanpay', -mo.heat, 'heat', -mo.fuel, 'fuel', -mo.med, 'medbills');
       if (rent) ST.mv('h', h, 'h', mo.lord, rent, 'rent');
       ST.bankPaid(h, mo);
       // Savings past $60,000 (1990 dollars): half of what is over goes to the bank in Milford and to taxes (S1.2-C, a real flow).

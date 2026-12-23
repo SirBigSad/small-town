@@ -206,7 +206,7 @@
     jailed: (e, F) => F.p(e.w[0]) + (e.x.mo >= 200 ? ' was sent to prison.' : ' was sent to the county jail for ' + e.x.mo + ' months.'),
     released: (e, F) => F.p(e.w[0]) + ' came home from jail.',
     vandal: (e, F) => F.p(e.w[0]) + ' vandalized ' + e.x.what + '.' + (e.x.cg ? ' The police worked out who it was and brought ' + ST.pro(P(e.w[0]), 'him') + ' home.' : ''),
-    diagnosed: (e, F) => F.p(e.w[0]) + ' was diagnosed with ' + e.x.k + '.',
+    diagnosed: (e, F) => F.p(e.w[0]) + ' was diagnosed with ' + e.x.k + '.' + (e.x.early ? ' The doctor caught it early.' : ''), // (S7-B, R41)
     recovered: (e, F) => F.p(e.w[0]) + ' was given a clean bill of health.',
     millaccident: (e, F) => F.p(e.w[0]) + ' was killed in an accident at the mill.',
     fire: (e, F, T) => 'Fire destroyed ' + (e.x.name || (e.w.length ? 'the ' + LN(e.w[0]) + ' home on ' + T.L[e.p].st : 'a house on ' + T.L[e.p].st)) + '. ' + (e.x.cause === 'suspicious' ? 'Nobody could say how it started.' : 'The cause was ' + e.x.cause + '.'),
@@ -977,7 +977,7 @@
   ST.headline = (e) => ST.text(e).replace(/\.$/, '').replace(/\. .*$/, '');
   // What a small-town paper would print: no secrets, and nothing that is a family's private business
   // (a loan paid back, a promise broken at home, someone dropped from a card game).
-  const PRIVATE = { funeral: 1, moment: 1, argue: 1, favor: 1, help: 1, told: 1, dropped: 1, loan: 1, repaid: 1, unpaid: 1, heirloom: 1, soldtruck: 1, fading: 1, low: 1, confront: 1, stayed: 1, slander: 1, feud: 1, broke: 1, will: 1, drinking: 1, relapse: 1, tight: 1, secondjob: 1, millrumor: 1, bill: 1, ultimatum: 1, soberyears: 1, gaveup: 1, saidflu: 1, sponsor: 1, joinedaa: 1 };
+  const PRIVATE = { funeral: 1, moment: 1, argue: 1, favor: 1, help: 1, told: 1, dropped: 1, loan: 1, repaid: 1, unpaid: 1, heirloom: 1, soldtruck: 1, fading: 1, low: 1, confront: 1, stayed: 1, slander: 1, feud: 1, broke: 1, will: 1, drinking: 1, relapse: 1, tight: 1, secondjob: 1, millrumor: 1, bill: 1, ultimatum: 1, soberyears: 1, gaveup: 1, saidflu: 1, sponsor: 1, joinedaa: 1, medbills: 1, sentfor: 1, cameback: 1, stayedaway: 1, regret: 1, caring: 1, soup: 1, nobodycame: 1 };
   // Towns saved before build 5 wrote the Milford game twice: as a game, and again as the rivalry. The game is the copy.
   ST.dupe = (e) => e.k === 'game' && !!ST.T.ei[e.i + 1] && ST.T.ei[e.i + 1].k === 'rivalry' && ST.T.ei[e.i + 1].d === e.d;
   // Hushed: what nobody in town is supposed to know yet. A secret event; an event behind talk that has not gone public

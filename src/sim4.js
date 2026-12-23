@@ -289,8 +289,11 @@
     // Gas for the drive to a job out of town (S4-B, R7: ST.fuelBill, sim8.js), half for someone in a carpool; out of the
     // spending first, like the heat.
     const fuel = ST.fuelBill ? ST.fuelBill(h, day) : 0;
-    const spend0 = Math.max(0, inc - out) * (1 - keep) + Math.max(0, h.sav - 3000) * 0.01, bank = bk ? bk.other : 0, spend = Math.max(0, spend0 - bank - heat - fuel);
-    return { inc: inc, out: out, spend: spend, heat: heat, fuel: fuel, drinkers: drinkers, cut: cut, j2: j2, bank: bank, mort: mb ? bk.mort : 0, miss: bk ? bk.miss : 0, m0: h.mort, rent: rent, lord: lord, rb: rent && !lord ? 1 : 0 };
+    // Doctor and hospital bills while someone is seriously ill (S7-B, R41: ST.medBill, sim10.js), unless someone in the
+    // house works where there is insurance; out of the spending first, like the heat.
+    const med = ST.medBill ? ST.medBill(h) : 0;
+    const spend0 = Math.max(0, inc - out) * (1 - keep) + Math.max(0, h.sav - 3000) * 0.01, bank = bk ? bk.other : 0, spend = Math.max(0, spend0 - bank - heat - fuel - med);
+    return { inc: inc, out: out, spend: spend, heat: heat, fuel: fuel, med: med, drinkers: drinkers, cut: cut, j2: j2, bank: bank, mort: mb ? bk.mort : 0, miss: bk ? bk.miss : 0, m0: h.mort, rent: rent, lord: lord, rb: rent && !lord ? 1 : 0 };
   };
   X.hasCond = (p, k) => { const a = p.hc; if (!a) return false; for (let i = 0; i < a.length; i++) if (a[i][0] === k) return true; return false; };
   X.risk = (p) => { if (!p.hc || !p.hc.length) return 1; let m = 1; p.hc.forEach((c) => { m += c[0] === 'heart' ? 0.6 : c[0] === 'lungs' ? 0.4 : c[0] === 'sugar' ? 0.2 : c[0] === 'bp' ? 0.15 : c[0] === 'mem' && c[2] >= 3 ? 0.6 : 0; }); return m; };
@@ -427,7 +430,9 @@
   X.writeWill = (p) => {
     const ks = p.kids.map(P).filter((k) => !k.d); if (!ks.length) return;
     let main = p.fav >= 0 && P(p.fav) && !P(p.fav).d && ST.aff(p, P(p.fav)) > 0 ? P(p.fav) : null;
-    if (!main) main = ks.slice().sort((x, y) => ST.aff(p, y) + (here(y) ? 25 : 0) - ST.aff(p, x) - (here(x) ? 25 : 0))[0];
+    // (S7-B, R32: the one who looked after them counts for 30 more.)
+    const cg = (k) => (p.care === k.id ? 30 : 0);
+    if (!main) main = ks.slice().sort((x, y) => ST.aff(p, y) + (here(y) ? 25 : 0) + cg(y) - ST.aff(p, x) - (here(x) ? 25 : 0) - cg(x))[0];
     p.will = { m: main.id, c: ks.filter((k) => k !== main && (ST.aff(p, k) < -15 || (p.r[k.id] && p.r[k.id][4]))).map((k) => k.id), d: ST.C.day };
   };
   // The last parent is gone: who gets the house, the money, and the things that mattered. Returns true if a will decided it.
@@ -439,9 +444,10 @@
     const rest = ks.filter((k) => k !== main && cut.indexOf(k) < 0 && here(k) && HH(k));
     // Paid from the household's own savings (S1.2-C); what is left (a share for the main heir away, the rounding) leaves with it.
     // A child who forgot the round birthday (S5-B, R31: p.why.forgot, the birthday with x.forgot) gets a fifth less of the rest.
-    const fe = p.why.forgot != null ? T.ei[p.why.forgot] : null, fg = fe && fe.x && fe.x.forgot ? fe.x.forgot : null, fw = (k) => (fg && fg.indexOf(k.id) >= 0 ? 0.8 : 1);
+    // The child who looked after them (S7-B, R32: p.care) gets 30% more of the rest.
+    const fe = p.why.forgot != null ? T.ei[p.why.forgot] : null, fg = fe && fe.x && fe.x.forgot ? fe.x.forgot : null, fw = (k) => (fg && fg.indexOf(k.id) >= 0 ? 0.8 : 1) * (p.care === k.id ? 1.3 : 1);
     let forgotCut = false;
-    if (!guest && h.sav > 0) { const mh = here(main) ? HH(main) : null, sav = h.sav, a = Math.round(sav * (rest.length ? 0.6 : 1)); let wt = 0; rest.forEach((k) => { wt += fw(k); }); if (mh) ST.mv('h', h, 'h', mh, a, 'estate'); rest.forEach((k) => { if (fw(k) < 1) forgotCut = true; ST.mv('h', h, 'h', HH(k), Math.round(sav * 0.4 * fw(k) / wt), 'estate'); }); }
+    if (!guest && h.sav > 0) { const mh = here(main) ? HH(main) : null, sav = h.sav, a = Math.round(sav * (rest.length ? 0.6 : 1)); let wt = 0; rest.forEach((k) => { wt += fw(k); }); if (mh) ST.mv('h', h, 'h', mh, a, 'estate'); rest.forEach((k) => { if (fg && fg.indexOf(k.id) >= 0) forgotCut = true; ST.mv('h', h, 'h', HH(k), Math.round(sav * 0.4 * fw(k) / wt), 'estate'); }); }
     const things = guest ? (h.hl || []).filter((t) => t.of === p.id) : (h.hl || []).slice(); let moved = false, sold = false;
     if (guest && !things.length) return false; // nothing here was theirs to leave
     if (guest) h.hl = h.hl.filter((t) => things.indexOf(t) < 0); else ST.dissolve(h, 'estate');
@@ -449,7 +455,10 @@
     else if (owned) sold = true; // the heir lives away and sells it; it stands empty until someone buys it
     if (things.length) { const keep = here(main) && HH(main) ? HH(main) : guest ? h : null; if (keep) keep.hl = (keep.hl || []).concat(things.map((t) => ({ n: t.n, by: t.by, d: t.d, from: p.id }))); }
     if (ks.length > 1 || cut.length) {
-      const we = ev('will', [p.id, main.id].concat(cut.map((k) => k.id)), { m: cut.length ? 3 : 2, c: forgotCut ? [e, fe.i] : [e], p: pl ? pl.i : undefined, x: { cut: cut.length, house: owned ? 1 : 0, moved: moved ? 1 : 0, sold: sold ? 1 : 0, thing: things.length ? things[0].n : '', fg: forgotCut ? rest.filter((k) => fw(k) < 1).map((k) => k.id) : undefined }, f: -1 });
+      // The one who looked after them and was passed over (S7-B, R32): the will says so (x.carer), and it is not forgiven.
+      const carer = p.care >= 0 && p.care !== main.id && ks.indexOf(P(p.care)) >= 0 ? P(p.care) : null, cge = carer && carer.why.caring != null && T.ei[carer.why.caring] ? carer.why.caring : -1;
+      const we = ev('will', [p.id, main.id].concat(cut.map((k) => k.id)), { m: cut.length || carer ? 3 : 2, c: (forgotCut ? [e, fe.i] : [e]).concat(cge > 0 ? [cge] : []), p: pl ? pl.i : undefined, x: { cut: cut.length, house: owned ? 1 : 0, moved: moved ? 1 : 0, sold: sold ? 1 : 0, thing: things.length ? things[0].n : '', fg: forgotCut ? rest.filter((k) => fg.indexOf(k.id) >= 0).map((k) => k.id) : undefined, carer: carer ? carer.id : undefined }, f: -1 });
+      if (carer && here(carer)) { ST.bump1(carer, main, -50, -30); carer.why['grudge' + main.id] = we; ST.mem(carer, we, -3); }
       cut.forEach((k) => { ST.bump1(k, main, -35, -30); k.why['grudge' + main.id] = we; ST.mem(k, we, -3); });
       rest.forEach((k) => { if (k.t[TR.amb] > 58) { ST.bump1(k, main, -12, -8); if (k.why['grudge' + main.id] == null) k.why['grudge' + main.id] = we; } }); // (the will is the reason on record: two Thanksgivings may cite it, S5-A)
       const sore = rest.filter((k) => things.length && k.t[TR.trad] > 50)[0];
@@ -733,7 +742,14 @@
     t.c -= (0.5 + rnd()) * (ST.stCd && h.pl >= 0 && ST.stCd(T.L[h.pl].st) < 30 ? 1.4 : 1); // a bad street wears a truck out (S3-C)
     if (rnd() < (100 - t.c) / 1100) { const cost = 250 + ri(8) * 100; ST.mv('h', h, 'out', null, cost, 'truck'); if (g) { ST.mv('in', null, 'b', g, cost * 0.7, 'truck'); g.biz.rin = (g.biz.rin || 0) + Math.round(cost * 0.7); } else T.leak += cost; t.c += 8; if (ad && ch(0.4)) mom([ad.id], '{0}’s ’' + String(t.y).slice(2) + ' ' + ST.truckMk(t.mk, t.y) + ' broke down on the county road.', 'money'); }
     if ((t.c < 12 || C.y - t.y > 19) && h.sav > 7000) { ST.mv('h', h, 'out', null, 5000 + ri(5) * 1000, 'truck'); h.truck = newTruck(pick(D.TRUCKS), C.y - ri(4), 88 + ri(10)); if (ad && ch(0.5)) mom([ad.id], '{0} pulled up in a new ' + h.truck.mk + '. People noticed.', 'town'); }
-    else if (h.sav < -6000 && ad && ch(0.06)) {
+    else if (ST.medAhead && h.sav < 1.5 * ST.medAhead(h) && ad && ST.medOf(h) > 0 && ch(0.3)) {
+      // The doctor bills (S7-B, R41): when what is put by is under one and a half times the bills still to come, the truck goes to pay
+      // them ('medbills', citing the diagnosis).
+      const ie = ST.medOf(h);
+      ST.mv('in', null, 'h', h, 1200, 'soldtruck'); h.truck = null;
+      const e = ev('medbills', [ad.id], { m: 2, c: [ie], x: { mk: t.mk, of: T.ei[ie].w[0] }, f: -2 });
+      h.m.map(P).forEach((p) => { if (p.st === 'commute') { p.st = 'jobless'; p.jl = C.day; p.why.jobless = e; } });
+    } else if (h.sav < -6000 && ad && ch(0.06)) {
       // What sold it: the household going broke, else a job lost or the drink (S1-C: a town without either keeps the truck).
       const cz = [h.why && h.why.broke, h.why && h.why.tight].concat(h.m.map((id) => why(P(id), 'jobless')), h.m.map((id) => why(P(id), 'drinking'))).filter((x) => x != null && x >= 0 && T.ei[x]);
       if (!cz.length) return;
@@ -1347,7 +1363,7 @@
     T.trad.forEach((t) => { if (!t.own && t.m === C.m && t.d === C.d && C.y > t.since) { ev('tradition', [], { m: 1, c: [t.ev], x: { n: t.n, yrs: C.y - t.since } }); T.live.forEach((id) => { const p = T.P[id]; p.n[2] = Math.min(100, p.n[2] + 6); }); } });
     // Christmas: who said they'd come home, and who did.
     if (C.m === 10 && C.d === 20) T.P.forEach((p) => { if (p.d || !p.aw || p.jail || age(p) > 46 || (age(p) < 19 && p.awWhy !== 'college' && p.awWhy !== 'enlisted')) return; const par = p.pa.map((id) => (id >= 0 ? P(id) : null)).filter((x) => x && here(x))[0]; if (par && ch(0.45)) X.promise('home', p, par, -1, C.day + 35); });
-    if (C.m === 11 && C.d === 24) T.W.forEach((w) => { if (w.k !== 'home' || w.st) return; const p = P(w.a), par = P(w.b); if (!here(par) || p.d) { w.st = 3; return; } if (ch(0.5 + p.t[TR.kind] / 300)) { w.st = 1; w.rd = C.day; ev('visit', [p.id, par.id], { m: 1, f: 2 }); par.n[2] = Math.min(100, par.n[2] + 30); } else { w.st = 2; w.rd = C.day; par.n[2] = Math.max(0, par.n[2] - 10); w.bev = mom([par.id, p.id], '{0} set a place for {1f} anyway.', 'loss', { s: 1 }); } });
+    if (C.m === 11 && C.d === 24) T.W.forEach((w) => { if (w.k !== 'home' || w.st || w.x) return; /* (a promise to come to the bedside, S7-B, is settled in sim10.js) */ const p = P(w.a), par = P(w.b); if (!here(par) || p.d) { w.st = 3; return; } if (ch(0.5 + p.t[TR.kind] / 300)) { w.st = 1; w.rd = C.day; ev('visit', [p.id, par.id], { m: 1, f: 2 }); par.n[2] = Math.min(100, par.n[2] + 30); } else { w.st = 2; w.rd = C.day; par.n[2] = Math.max(0, par.n[2] - 10); w.bev = mom([par.id, p.id], '{0} set a place for {1f} anyway.', 'loss', { s: 1 }); } });
   };
   // Each household's month: its truck, its house, its loans and the hh hooks, on the household's own day, the 1st to the
   // 28th by its number, as its bills in sim3.js households() (S5-D, Y11: all of them on the 1st put every month's house

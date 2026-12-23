@@ -378,6 +378,7 @@
     if (++p.lwm < 3 || root < 0) return;
     const e = ST.ev('hospital', [p.id], { m: 2, c: [root], x: { s: 1 }, f: -1 });
     ST.setOut(p, C.day + 14 + ST.ri(17), 'hospital'); p.lw = 2; p.lwm = 0; w.lowhelp = e;
+    ST.T.ei[e].x.u = p.out[0]; // (the day home again, for who brings the soup, S7-B)
   }
   function lifted(p, T) {
     const w = p.why, cz = okE(T, w.lowhelp) && T.ei[w.lowhelp].d >= p.low ? w.lowhelp : p.job && okE(T, w.job) && T.ei[w.job].d >= p.low ? w.job : w.low;
@@ -450,7 +451,7 @@
     const T = ST.T, w = p.why, ok = (x) => (x != null && x > 0 && T.ei[x] ? x : -1);
     const r = secret(p), own = p.job && p.job.role === 'owner' ? T.L[p.job.pl].biz : null;
     const h = p.hh >= 0 ? T.H[p.hh] : null;
-    const list = [w.strain, w.guilt, r && p.t[TR.honest] > 60 ? r.ev : -1, own && own.red >= 3 ? w.biz : -1, p.st === 'jobless' ? w.jobless : -1, h && h.sav < 0 ? h.why.broke : -1];
+    const list = [w.strain, w.guilt, r && p.t[TR.honest] > 60 ? r.ev : -1, own && own.red >= 3 ? w.biz : -1, p.st === 'jobless' ? w.jobless : -1, h && h.sav < 0 ? h.why.broke : -1, ST.caringNow && ST.caringNow(p) ? w.caring : -1];
     for (let i = 0; i < list.length; i++) if (ok(list[i]) > 0) return list[i];
     if (p.t[TR.soc] < 35) { const se = seatEv(p); if (se > 0) return se; }
     const m = p.mem;
@@ -472,6 +473,8 @@
     { const h = p.hh >= 0 ? T.H[p.hh] : null; if (h && h.sav < 0 && okE(T, h.why.broke) && ST.C.day - p.b > 9131) d += 1; }
     // Afraid of the mill since the accident, and working there (D14).
     if (p.job && p.job.pl === T.millId && p.mem && ST.fearOf(p, 'mill')) d += 1;
+    // Looking after a mother or father, or a husband or wife (S7-B, R32: the caregiver, sim10.js).
+    if (p.why.caring != null && ST.careLoad) d += ST.careLoad(p);
     if (!d && !p.sx) return;
     let f = 0;
     if (p.g) for (let i = 0; i < p.g.length; i++) { const g = T.G[p.g[i]]; if (g && !g.gone && !(g.sk && g.sk[p.id]) && meetsWeek(g)) { f += 2; break; } }

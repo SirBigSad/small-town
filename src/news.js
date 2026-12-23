@@ -13,6 +13,10 @@
     items: [
       { t: 'Everyone grown keeps one big dream for life. Some make it; some quietly give up.', try: 'Open anyone between 20 and 55, then Details: the Wants card says the dream of a lifetime, since when and how many times they tried, and what they want for now. Open someone over 60 who gave up: a Regrets card under Only you know.' },
       { t: 'Getting sober has a turning point, a Tuesday meeting at the church and a sponsor.', try: 'Open the Town tab, Circles, and the Tuesday meeting: it says Members are private, then under Only you know who comes and who sponsors them. Open someone sober: “Sober since …” under their name opens the day it happened.' },
+      { t: 'Being sick costs money now: insurance through the mill, the school or the town hall, doctor bills every month for those without, a truck sold to pay them, and a benefit supper when the money runs out.', try: 'Open News and look for a benefit supper: its page lists who came and who gave the most. Open the household page of someone sick to see the money go.' },
+      { t: 'The last weeks: the dying send for the ones they fell out with, children come home or don’t, and some tell the truth at last. Last words on the death’s page.', try: 'Open someone seriously ill, Now tab: under Only you know, The last weeks. After a death, its page shows the last words and to whom.' },
+      { t: 'Somebody looks after Mom: the carer is picked the way families pick, some leave work to do it, and the will remembers who did.', try: 'Open someone old or sick: “Looked after by …” on the Now tab, and on the carer’s page “Caring for her mother since …”.' },
+      { t: 'When someone is laid up, the town decides who brings the soup, and remembers.', try: 'Open someone just home from the hospital or just widowed: Who came by on the Now tab, with what each brought. A life in numbers counts the dishes taken to a family after a death.' },
       'Not yet tried on a phone.'
     ]
   };

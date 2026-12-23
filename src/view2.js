@@ -457,6 +457,22 @@
     soberyears: (e, F) => { const n = (e.x && e.x.n) || 1; return F.p(e.w[0]) + ': ' + (n === 1 ? 'one year' : n + ' years') + ' sober.'; }
   });
   Object.assign(CAT, { dream: 'family', gaveup: 'loss', saidflu: 'family', ultimatum: 'love', sponsor: 'family', joinedaa: 'family', soberyears: 'family' });
+  // Being sick, the last weeks, caring and the soup (S7-B, R41, R33, R32, D6, sim10.js). Every pronoun through ST.pro.
+  const BENBY = { lodge: 'The Lodge held a spaghetti supper', vfd: 'The fire department held a pancake supper', church: 'The church held a potluck supper' };
+  const quitAt = (e) => { const l = e.x && e.x.qp != null ? ST.T.L[e.x.qp] : null; return l ? ST.plName(l) : (e.x && e.x.quit) || 'work'; };
+  Object.assign(TXT, {
+    benefit: (e, F) => (BENBY[e.x && e.x.by] || BENBY.church) + ' for ' + F.p(e.w[0]) + ': ' + ST.num((e.x && e.x.n) || 0) + ' plates and ' + ST.cash((e.x && e.x.raised) || 0, e.d) + '.',
+    medbills: (e, F) => { const of = e.x && e.x.of != null && e.x.of !== e.w[0] && P(e.x.of) ? e.x.of : -1; return of >= 0 ? F.p(e.w[0]) + ' sold the truck to pay ' + F.f(of) + '’s doctor bills.' : F.p(e.w[0]) + ' sold the truck to pay the doctor bills.'; },
+    sentfor: (e, F) => F.p(e.w[0]) + ' sent for ' + F.p(e.w[1]) + '.',
+    cameback: (e, F) => (e.x && e.x.k === 'home' ? F.p(e.w[1]) + ' came home to sit with ' + F.f(e.w[0]) + '.' : F.p(e.w[1]) + ' came. They talked for an hour.'),
+    stayedaway: (e, F) => (e.x && e.x.k === 'home' ? F.p(e.w[1]) + ' said ' + he(P(e.w[1])) + ' would come home to see ' + F.f(e.w[0]) + ', and never came.' : F.p(e.w[1]) + ' sat in the truck in the hospital lot, then drove home.'),
+    regret: (e, F) => F.p(e.w[0]) + ' never made it right with ' + F.f(e.w[1]) + '.',
+    caring: (e, F) => (e.x && e.x.quit ? F.p(e.w[1]) + ' quit ' + quitAt(e) + ' to look after ' + F.f(e.w[0]) + '.' : e.x && e.x.sp ? F.p(e.w[1]) + ' looks after ' + F.f(e.w[0]) + ' at home now.' : F.p(e.w[1]) + ' took on looking after ' + F.f(e.w[0]) + '.'),
+    soup: (e, F) => F.p(e.w[0]) + ' brought ' + (D.SOUPS[e.x && e.x.d] || 'supper') + ' over to ' + F.f(e.w[1]) + '’s.',
+    nobodycame: (e, F) => F.p(e.w[1]) + ' never came by while ' + F.f(e.w[0]) + ' was laid up.',
+    backatdiner: (e, F) => F.p(e.w[0]) + ' was back at the diner. They clapped.'
+  });
+  Object.assign(CAT, { benefit: 'town', medbills: 'money', sentfor: 'family', cameback: 'family', stayedaway: 'family', regret: 'loss', caring: 'family', soup: 'family', nobodycame: 'family', backatdiner: 'town' });
   Object.assign(CAT, { vfdretire: 'town', torch: 'town', pancake: 'town', rivalopen: 'work', pricewar: 'money', warover: 'work', farmback: 'work', farmsold: 'money', titlerun: 'school', gteam: 'school', ggame: 'school', gseason: 'school', gtitle: 'school' });
   Object.assign(CAT, { shortweeks: 'work', fullweeks: 'work', millrumor: 'gossip', millfight: 'town', millnotice: 'work', millreprieve: 'work', leanyear: 'money', shoplocal: 'town', shophit: 'work', petition: 'town', staked: 'town', newhouse: 'town', tight: 'money', secondjob: 'money', bill: 'money' });
 
@@ -550,6 +566,9 @@
     (T.W || []).forEach((w) => { if (w.k === 'vote' || w.k === 'pay' || !((w.a === a.id && w.b === b.id) || (w.a === b.id && w.b === a.id))) return; const pa = P(w.a).fn, pb = P(w.b).fn; const what = w.k === 'sober' ? 'to stop drinking' : w.k === 'home' ? 'to come home for Christmas' : w.k === 'keep' ? 'to keep ' + w.x.name + ' going' : w.k === 'job' ? 'that ' + w.x.name + ' would be ' + ST.pro(P(w.b), 'hers') + ' someday' : ''; if (what) add(pa + ' promised ' + pb + ' ' + what + '. ' + (w.st === 1 ? 'Kept.' : w.st === 2 ? 'Broken.' : 'Still standing.'), w.bev || w.ev); });
     let argued = 0;
     for (let i = T.E.length - 1, n = 0; i >= 0 && n < 2; i--) { const e = T.E[i]; if (e.k === 'argue' && e.x.sd != null && e.w.indexOf(a.id) >= 0 && e.w.indexOf(b.id) >= 0) { n++; argued++; add('What was said in ' + ST.year(e.d) + ': ' + P(e.w[0]).fn + ' ' + D.SAID[e.x.sd].replace(/\{1f\}/g, P(e.w[1]).fn).replace(/\{1his\}/g, his(P(e.w[1]))).replace(/\{1he\}/g, he(P(e.w[1]))) + '.', e.i); } }
+    // Last saw each other (S7-B, R33): for two on the outs who haven't spoken in half a year, or the dying and someone
+    // who stayed away, from the tie's last contact day.
+    { const r = a.r[b.id], ls = r ? r[3] : -1, cold = r && (r[4] || r[0] < -20); if (cold && ls > 0 && now.day - ls > 180 && !(a.d && b.d)) { const end = a.d || b.d || now.day; if (end - ls > 180) add(A + ' and ' + B + ' last saw each other in ' + MONTHS[ST.ymd(ls).m] + ' ' + ST.year(ls) + '.'); } }
     const inlaw = (x, y) => x.kids.some((k) => P(k).sp === y.id);
     if (inlaw(a, b)) add(B + ' married ' + A + '’s ' + (P(a.kids.find((k) => P(k).sp === b.id)).sex === 'm' ? 'son' : 'daughter') + '.' + (ST.aff(a, b) < -12 ? ' ' + A + ' has never warmed to ' + him(b) + '.' : ''));
     else if (inlaw(b, a)) add(B + ' is ' + A + '’s ' + (b.sex === 'm' ? 'father' : 'mother') + '-in-law.');
@@ -755,6 +774,16 @@
     sponsor: (e, p) => (mine(e, p) ? nm1(e.w[1]) + ' gave me a phone number. Said call any hour.' : e.w[1] === p.id ? 'Somebody did it for me once. My turn.' : ''),
     joinedaa: (e, p) => (mine(e, p) ? 'Sat in the back at the church tonight. Didn’t say a word. Went anyway.' : ''),
     soberyears: (e, p) => (mine(e, p) ? 'Another year. One day at a time, they say. They’re right.' : ''),
+    benefit: (e, p) => (mine(e, p) ? 'Half the town came to the supper. I didn’t know what to say, so I ate.' : 'Went to the supper. Put what we could in the jar.'),
+    medbills: (e, p) => (mine(e, p) ? 'Sold the truck today. The bills don’t stop coming.' : ''),
+    sentfor: (e, p) => (mine(e, p) ? 'Told them to send for ' + nm1(e.w[1]) + '. Before it’s too late.' : e.w[1] === p.id ? 'Word came that ' + nm1(e.w[0]) + ' is asking for me.' : ''),
+    cameback: (e, p) => (e.w[1] === p.id ? (e.x && e.x.k === 'home' ? 'Came home. Sat by the bed all afternoon.' : 'Went. We talked. I’m glad I went.') : mine(e, p) ? nm1(e.w[1]) + ' came. I didn’t think ' + (P(e.w[1]) ? ST.pro(P(e.w[1]), 'he') : 'they') + ' would.' : ''),
+    stayedaway: (e, p) => (e.w[1] === p.id ? (e.x && e.x.k === 'home' ? 'I should have gone home. I know that.' : 'Drove to the hospital. Couldn’t make myself go in.') : ''),
+    regret: (e, p) => (mine(e, p) ? 'I never said it. Now I can’t.' : ''),
+    caring: (e, p) => (e.w[1] === p.id ? 'Somebody has to look after ' + nm1(e.w[0]) + '. So it’s me.' : ''),
+    soup: (e, p) => (mine(e, p) ? 'Took a dish over to ' + nm1(e.w[1]) + '’s.' : e.w[1] === p.id ? 'Didn’t have to cook tonight. ' + nm1(e.w[0]) + ' came by with supper.' : ''),
+    nobodycame: (e, p) => (mine(e, p) ? 'Not one visit from ' + nm1(e.w[1]) + '. Not one.' : ''),
+    backatdiner: (e, p) => (mine(e, p) ? 'Back at the diner. They clapped. I nearly turned around and went home.' : ''),
     seen: (e, p) => (mine(e, p) ? (e.x && e.x.at === 'lover' ? 'That truck was behind ' + (e.x.ln ? 'the ' + e.x.ln + ' place' : 'that house') + ' again. I know what I saw.' : 'Saw ' + nm1(e.w[1]) + ' again today. I won’t say anything. Not yet.') : ''),
     witness: (e, p) => (mine(e, p) ? 'Told the police what I saw. ' + (e.x && e.x.t ? 'I’m sure of it.' : 'Pretty sure, anyway.') : e.w[1] === p.id ? 'The police came by. Somebody says they saw me. I don’t know what to say.' : ''),
     alibi: (e, p) => (mine(e, p) ? 'They asked where I was that night. Good thing I wasn’t alone.' : ''),

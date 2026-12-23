@@ -1261,10 +1261,15 @@
   function health(p, a) {
     const T = ST.T, C = ST.C;
     if (p.ill) {
+      // The last weeks (S7-B, R33, sim10.js): a month before the end the family knows which way it is going.
+      if (!p.ill.inj && !p.ill.lw && p.ill.until - C.day <= 30 && ST.lastWeeks && !/^a broken /.test(p.ill.k)) ST.lastWeeks(p);
       if (C.day >= p.ill.until) {
         // A broken hip or wrist (S5-B, S5-C) mends: an injury has no death roll (S5 review; old p.ill without inj by its words).
         if (p.ill.inj || /^a broken /.test(p.ill.k)) { p.ill = null; return; }
-        if (age(p) < 106 && ch(ST.TUNE.recover.v * ST.WY(C.y).med / (age(p) >= 60 ? ST.cal('die', C.m) : 1))) { /* fewer of the old get over it in January (S5-D) */ const e = ev('recovered', [p.id], { m: 2, c: [p.ill.ev], f: 3 }); p.ill = null; p.n[4] = 60; ST.X.shift(p, TR.faith, 6, e); }
+        // Whether they live was decided at the diagnosis (S7-B, R41: p.ill.fate, sim10.js); an older save's illness without
+        // one rolls it now, once.
+        const fate = p.ill.fate != null ? p.ill.fate : ST.illFate(p, age(p), true, p.ill.until);
+        if (age(p) < 106 && fate > 0) { const e = ev('recovered', [p.id], { m: 2, c: [p.ill.ev], f: 3 }); p.ill = null; p.n[4] = 60; ST.X.shift(p, TR.faith, 6, e); }
         else ST.die(p, p.ill.k, [p.ill.ev]);
       }
       return;
@@ -1283,11 +1288,14 @@
     if (a > 45 && ch(0.5 / (cw * cw))) {
       // A long illness follows a long condition (I28): a weak heart gives out, bad lungs get worse.
       const fit = ST.X.hasCond(p, 'heart') ? ['a bad heart', 'heart'] : ST.X.hasCond(p, 'lungs') ? ['lung trouble', 'lungs'] : null, follows = fit && ch(0.7);
-      const k = follows ? fit[0] : ST.illPick ? ST.illPick(p) : pick(D.ILLS), e = ev('diagnosed', [p.id], { m: 2, c: follows ? condEv(p, [fit[1]]) : [], x: { k: k }, f: -3 });
+      const k = follows ? fit[0] : ST.illPick ? ST.illPick(p) : pick(D.ILLS);
+      // Medicine by the decade (S7-B, R41): whether they will live is set now, from the years' medicine, their age and a
+      // doctor at the clinic ("caught early"); the bills come each month (p.ill.cost, X.hhMoney), not all at once.
+      const until = C.day + 60 + ri(260), fate = ST.illFate(p, a, doc, until);
+      const e = ev('diagnosed', [p.id], { m: 2, c: follows ? condEv(p, [fit[1]]) : [], x: doc ? { k: k, early: 1 } : { k: k }, f: -3 });
       if (k === 'cancer' && ST.creekCase) ST.creekCase(p, e); // on the creek side below the mill (S3-C, R56)
-      p.ill = { k: k, until: C.day + 60 + ri(260), ev: e };
+      p.ill = { k: k, until: until, ev: e, fate: fate, cost: ST.illCost(k) };
       ST.rumor('health', [p.id], e, HH(p) ? HH(p).m.slice() : [p.id]);
-      if (HH(p)) ST.mv('h', HH(p), 'out', null, 2500, 'doctor');
     } else if (a < 55 && p.job && p.job.pl === T.millId && ch(0.4)) {
       const e = ev('millaccident', [p.id], { m: 4, p: T.millId, f: -3 });
       const own0 = T.L[T.millId].own, owner = own0 >= 0 && own0 !== p.id ? P(own0) : null;

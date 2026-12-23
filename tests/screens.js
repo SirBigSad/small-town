@@ -1036,7 +1036,8 @@ ST.GUIDE.forEach((c, i) => draw('guide ' + c[0], () => UI.guide(A), () => { V.ar
     if (!years) bad('no retired person talks about the years at work', olds.length); }
   // Elders remember what coffee cost.
   { let n = 0; const oldies = live.filter((p) => ST.age(p, T.day) > 70);
-    for (let k = 0; k < 30 && !n; k++) for (let i = 0; i < oldies.length && !n; i++) { const c = ST.talk(oldies[i], live[(i * 7 + k) % live.length], { day: T.day - k, hour: 15, min: 0 }, 0); if (c.lines.some((l) => /^Coffee was .* when I was twenty\./.test(l.t))) n++; }
+    // (120 tries: an old memory shared with the listener comes first, and the coffee line is one roll in five after it)
+    for (let k = 0; k < 120 && !n; k++) for (let i = 0; i < oldies.length && !n; i++) { const c = ST.talk(oldies[i], live[(i * 7 + k * 3) % live.length], { day: T.day - (k % 30), hour: 15, min: 0 }, 0); if (c.lines.some((l) => /^Coffee was .* when I was twenty\./.test(l.t))) n++; }
     if (oldies.length && !n) bad('no old-timer remembers what coffee cost', oldies.length); }
   // I26: a parent's diary on the day a rumor about their own child is on their mind does not believe it.
   { let r = (T.R || []).find((x) => !x.dead && !x.old && x.v && x.v[0] && x.v[0].w.length && P(x.v[0].w[0]) && P(x.v[0].w[0]).pa.some((id) => id >= 0 && P(id) && ST.here(P(id))));
@@ -1498,7 +1499,8 @@ ST.GUIDE.forEach((c, i) => draw('guide ' + c[0], () => UI.guide(A), () => { V.ar
   let errN = 0; for (let d = T.day - 27; d <= T.day; d++) { const e = Z.errands(T, d); errN += e.n; Object.keys(e.by).forEach((id) => { e.by[id].forEach((x) => { kinds[x[2]] = 1; }); const m = Z.CHECK.errands(T, { id: +id, day: d, list: e.by[id] }); if (m) bad(m); }); }
   if (errN < 60) bad('only ' + errN + ' errands in four weeks (at least 60)');
   // A later 'hired' at their place of work: on the day before it, the strip has them at home in those hours.
-  const wk = people.find((p) => p.job && ST.age(p, T.day) >= 18 && [1, 2, 3, 4, 5].indexOf(ST.ymd(T.day - 3).dow) >= 0 && Z.day(T, p, T.day - 3).hours.some((pl, h) => h >= 9 && h <= 11 && pl === p.job.pl));
+  // (someone whose work is not at home: a farm hand at home is home either way)
+  const wk = people.find((p) => p.job && ST.HH(p) && p.job.pl !== ST.HH(p).pl && ST.age(p, T.day) >= 18 && [1, 2, 3, 4, 5].indexOf(ST.ymd(T.day - 3).dow) >= 0 && Z.day(T, p, T.day - 3).hours.some((pl, h) => h >= 9 && h <= 11 && pl === p.job.pl));
   if (!wk) console.log('note: nobody at work three days ago to test a later hire');
   else {
     Z.clear(); ZK.d = {}; ZK.key = null;
@@ -2145,7 +2147,8 @@ ST.GUIDE.forEach((c, i) => draw('guide ' + c[0], () => UI.guide(A), () => { V.ar
       if (hpg.indexOf('Hosts Thanksgiving') < 0) bad(ST.full(t.host) + '’s People tab does not say Hosts Thanksgiving');
     }
     tabs.forEach((x) => x.guests.forEach((q) => { if (q.aw || (q.job && ST.whereIs(q, day, 16).pl === q.job.pl) || (q.ill && !q.d) || (ST.age(q, day) >= 16 && ST.homeBound(q, day, TC))) return; nSeat++; const z = ST.Z.where(TC, q, day, 16); if (!z || z.pl !== ST.HH(x.host).pl) bad(ST.full(q) + ' at ' + ST.full(x.host) + '’s table is ' + (z && z.act) + ' at four'); }));
-    const st = ST.Z.day(TC, t.host, day); if (!st || !JSON.stringify(st).match(/Thanksgiving dinner/)) bad('the host’s day strip on Thanksgiving has no dinner');
+    // (a host just widowed or kept home is at home that day by ST.homeBound, as a guest is: the first host who is not)
+    const th = (tabs.find((x) => !ST.homeBound(x.host, day, TC) && !x.host.ill) || t).host, st = ST.Z.day(TC, th, day); if (!st || !JSON.stringify(st).match(/Thanksgiving dinner/)) bad('the host’s day strip on Thanksgiving has no dinner: ' + ST.full(th) + ' ' + JSON.stringify(st && st.blocks).slice(0, 400));
     // The new kinds.
     const ppl = TC.live.map(P), a = t.host, b = t.guests.find((q) => q !== a) || ppl.find((q) => q !== a), c = ppl.find((q) => q !== a && q !== b && ST.age(q, day) > 30);
     const evs = [
@@ -2548,6 +2551,64 @@ ST.GUIDE.forEach((c, i) => draw('guide ' + c[0], () => UI.guide(A), () => { V.ar
   } catch (x) { bad('threw: ' + x.message + ' ' + (x.stack || '').split('\n')[1]); } finally { ST.T = T0; ST.C = C0; W.cache.clear(); }
   if (ST.pack() !== before) bad('the S7-A checks changed the town');
   console.log('S7-A: the Wants card’s dream, one given up, Regrets, Sober since, the Tuesday meeting, the new kinds, ' + n + ' checks.');
+}
+// S7-B (R41, R33, R32, D6): looked after by and caring for on the Now tab, the last weeks under Only you know, Who came
+// by, a benefit supper's page, last words on a death's page, a regret over a bedside never gone to, the last time two on
+// the outs saw each other, the dishes in A life in numbers, and the new kinds read whole with a diary line. On a copy.
+{
+  const bad = (w) => { fails++; console.log('FAIL S7-B: ' + w); }, W = ST.W, before = ST.pack(), T0 = ST.T, C0 = ST.C, txt2 = (h) => h.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
+  let n = 0;
+  try {
+    const TC = ST.T = ST.unpack(ST.pack()), day = TC.day, live = TC.live.map(P).filter((q) => ST.here(q) && !q.aw && !q.ill && ST.age(q, day) >= 25 && ST.age(q, day) < 55);
+    const dr = (name, fn, set) => { const H2 = DA.harness(ST, TC, { quiet: true }); W.use(H2.A); W.cache.clear(); try { return H2.draw(name, () => fn(H2.A), () => set && set(H2.V)); } finally { W.use(A); W.cache.clear(); } };
+    const page = (p, tab) => txt2(dr('s7b ' + tab, (A2) => UI.person(A2), (V2) => { V2.arg = p.id; V2.tab = tab; }));
+    const a = live[0], b = live[1], c = live[2];
+    // a is seriously ill, b looks after a (the carer), c brought soup two days ago.
+    const de = ST.ev('diagnosed', [a.id], { m: 2, x: { k: 'cancer', early: 1 }, c: [] });
+    a.ill = { k: 'cancer', until: day + 20, ev: de, fate: -1, cost: 900, lw: 1 };
+    const ce = ST.ev('caring', [a.id, b.id], { m: 3, x: { k: 'ill' }, c: [de] }); a.care = b.id; b.why.caring = ce;
+    const se = ST.ev('soup', [c.id, a.id], { m: 1, x: { k: 'diagnosed', d: 0, pb: 0 }, c: [de] }); TC.ei[se].d = day - 2;
+    let pg = page(a, 'now');
+    if (pg.indexOf('Looked after by ' + b.fn) < 0) bad('no Looked after by on the Now tab: ' + pg.slice(0, 300)); else n++;
+    if (pg.indexOf('The last weeks') < 0 || pg.indexOf('won’t be long') < 0) bad('no The last weeks under Only you know'); else n++;
+    if (pg.indexOf('Who came by') < 0 || pg.indexOf(c.fn) < 0 || pg.indexOf('Chicken and noodles') < 0) bad('no Who came by with the dish'); else n++;
+    pg = page(b, 'now');
+    if (!/Caring for \S+ since \d{4}|Caring for (his|her) (mother|father|wife|husband) since \d{4}/.test(pg)) bad('the carer’s page has no Caring for'); else n++;
+    // A benefit supper's page lists who came, with who gave the most.
+    const be = ST.ev('benefit', [a.id, c.id], { m: 3, x: { n: 140, raised: 2300, by: 'lodge', cm: [c.id, b.id], top: c.id, tg: 0 }, c: [de] });
+    pg = txt2(dr('s7b benefit', (A2) => UI.event(A2), (V2) => { V2.arg = be; }));
+    if (pg.indexOf('spaghetti supper') < 0 || pg.indexOf('Who came') < 0 || pg.indexOf('Gave the most') < 0 || pg.indexOf(ST.full(b)) < 0) bad('the benefit page: ' + pg.slice(0, 300)); else n++;
+    if (!/^Supper for .* raises \$/.test(W.headline(TC.ei[be]))) bad('the benefit headline: ' + W.headline(TC.ei[be])); else n++;
+    // Last words on a death's page.
+    const dd = ST.ev('death', [a.id], { m: 4, x: { a: ST.age(a, day), cause: 'cancer', lw: 4, lwt: b.id }, c: [de] });
+    pg = txt2(dr('s7b death', (A2) => UI.event(A2), (V2) => { V2.arg = dd; }));
+    if (pg.indexOf('Last words') < 0 || pg.indexOf(ST.D.LASTW[4]) < 0 || pg.indexOf('Said to ' + ST.full(b)) < 0) bad('no last words on the death’s page'); else n++;
+    // A regret over a bedside never gone to shows under 60.
+    const sa = ST.ev('stayedaway', [a.id, c.id], { m: 2, x: { s: 1, k: 'home' }, c: [de] }); c.rg = [['never', sa]];
+    pg = page(c, 'mind');
+    if (pg.indexOf('Should have gone to see ' + a.fn + ' at the end') < 0) bad('no regret for the bedside never gone to'); else n++;
+    // Two on the outs: when they last saw each other.
+    const r = ST.rel(b, c); r[0] = -50; r[3] = day - 400;
+    const ts = ST.tieStory(b, c, { day: day, hour: 12, min: 0 }).lines.map((l) => l.t).join(' ');
+    if (!/last saw each other in [A-Z][a-z]+ \d{4}\./.test(ts)) bad('the tie story has no Last saw each other: ' + ts.slice(0, 300)); else n++;
+    // The dishes in A life in numbers.
+    c.pie = 7; ST.Z.clear && ST.Z.clear();
+    const pl = ST.Z.counts(TC, c, day).lines.find((x) => x.k === 'pies');
+    if (!pl || W.numLine(pl) !== 'At least 7 dishes taken to a family after a death') bad('A life in numbers has no dishes: ' + (pl ? W.numLine(pl) : 'none')); else n++;
+    // The new kinds read whole, Grown-up content on and off, and someone in each has a diary line.
+    const evs = [{ k: 'benefit', w: [a.id], x: { n: 60, raised: 900, by: 'church' } }, { k: 'medbills', w: [b.id], x: { of: a.id } }, { k: 'medbills', w: [a.id], x: { of: a.id } }, { k: 'sentfor', w: [a.id, c.id] },
+      { k: 'cameback', w: [a.id, c.id], x: { k: 'home' } }, { k: 'cameback', w: [a.id, c.id] }, { k: 'stayedaway', w: [a.id, c.id], x: { s: 1, k: 'home' } }, { k: 'stayedaway', w: [a.id, c.id], x: { s: 1 } },
+      { k: 'regret', w: [c.id, a.id], x: { s: 1 } }, { k: 'caring', w: [a.id, b.id], x: { k: 'ill', quit: 'the diner' } }, { k: 'caring', w: [a.id, b.id], x: { k: 'old', sp: 1 } }, { k: 'caring', w: [a.id, b.id], x: { k: 'mem' } },
+      { k: 'soup', w: [c.id, a.id], x: { k: 'death', d: 5, pb: 1 } }, { k: 'nobodycame', w: [a.id, c.id], x: { s: 1 } }, { k: 'backatdiner', w: [a.id] }];
+    const soft0 = W.softOn;
+    [true, false].forEach((adult) => { W.softOn = !adult; evs.forEach((o) => { const e = Object.assign({ i: TC.eid + 65000, d: day - 1, h: 17, m: 2, c: [de] }, o); TC.ei[e.i] = e; TC.E.push(e);
+      try { const t = ST.text(e); if (!t || t === e.k || BAD.test(t) || /undefined|NaN/.test(t)) bad(e.k + ' reads “' + t + '”'); else n++; if (!ST.CATMAP[e.k]) bad(e.k + ' has no group');
+        const fp = e.w.map((id) => ST.diary(P(id), e.d, { day: e.d, hour: 23 }).map((x) => x.t).join(' ')).join(' '); if (!fp.trim() || BAD.test(fp) || /undefined|NaN/.test(fp)) bad(e.k + '’s diary reads “' + fp + '”');
+        if (/^(benefit|cameback|caring)$/.test(e.k)) { const hl = W.headline(e); if (!hl || /undefined/.test(hl)) bad(e.k + ' has no headline'); } } finally { TC.E.pop(); delete TC.ei[e.i]; } }); });
+    W.softOn = soft0;
+  } catch (x) { bad('threw: ' + x.message + ' ' + (x.stack || '').split('\n')[1]); } finally { ST.T = T0; ST.C = C0; W.cache.clear(); }
+  if (ST.pack() !== before) bad('the S7-B checks changed the town');
+  console.log('S7-B: looked after by, caring for, the last weeks, who came by, a benefit supper, last words, a bedside regret, last saw each other, the dishes, the new kinds, ' + n + ' checks.');
 }
 fails += H.fails; drawn += H.drawn;
 console.log(drawn + ' screens drawn.');

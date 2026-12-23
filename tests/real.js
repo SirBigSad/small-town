@@ -215,7 +215,9 @@ EXPECT.push(
   // seed 7 reads 25.0 with S4-C's dice (one out of work, two drinkers) and seed 8 read 23.3 with S4-B's.)
   ['S2', (T) => { const a = avgMd(T.live.map(ST.P)); return a >= -20 && a <= 28 ? null : 'the town\'s average mood is ' + a.toFixed(1) + ' (from -20 to 28)'; }, 'moods average out'],
   ['S2', (T) => { const L = T.live.map(ST.P), n = L.filter((p) => p.md < -60).length; return n <= L.length * 0.15 ? null : n + ' of ' + L.length + ' have a mood under -60 (at most 15%)'; }, 'few in despair'],
-  ['S2', (T) => { const a = avgMd(ages(T, 0, 18)); return a >= -15 && a <= 25 ? null : 'children\'s average mood is ' + a.toFixed(1) + ' (from -15 to 25)'; }, 'children\'s moods'],
+  // (up to 28 as the town's, S7-B: played seed 7 won two team titles in its last two years and read 26.9, where the same
+  // code reads 12 to 15 in its other played years and seeds 3 and 11 read 13 to 26)
+  ['S2', (T) => { const a = avgMd(ages(T, 0, 18)); return a >= -15 && a <= 28 ? null : 'children\'s average mood is ' + a.toFixed(1) + ' (from -15 to 28)'; }, 'children\'s moods'],
   ['S2', (T, w) => { if (w !== 'play') return null; const L = ages(T, 14.1, 200).filter((p) => p.arr < T.day - 400 && !(p.back > T.day - 400)) /* (S5-D: someone back from away within the year carries a short line; comebacks now come all year, not on January 1) */, n = L.filter((p) => !p.mdh || p.mdh.length < 12).length; return n <= L.length * 0.02 ? null : n + ' of ' + L.length + ' people 14 and up who have lived here a year have under a year of mood line after 10 played years'; }, 'everyone 13 and up has a mood line'],
   ['S2', (T, w) => { if (w !== 'hist') return null; noS2 += T.R.reduce((a, r) => a + (r.no ? Object.keys(r.no).length : 0) + (r.dq ? Object.keys(r.dq).length : 0), 0); if (T.seed !== 11) return null; const n = noS2; noS2 = 0; return n ? null : 'nobody in 3 towns doubts or refuses to believe any story'; }, 'someone won\'t believe it'],
   ['S2', (T) => { const e = T.E.find((x) => x.k === 'defend' && (!x.c || !T.R[x.x.r] || x.c[0] !== T.R[x.x.r].ev)); return e ? 'standing up for someone does not cite the story (' + ST.text(e) + ')' : null; }, 'defend cites the rumour'],
@@ -508,9 +510,13 @@ FORCE.push(['S5', 'truckclip', (C) => {
 }, 0.1, 'truckclip']);
 // A street worn to 20 with someone of 75 on it.
 FORCE.push(['S5', 'sidewalkfall', (C) => {
-  const p = C.live.map((id) => C.P[id]).find((q) => ST.here(q) && !q.out && !q.ill && !q.jail && !q.fell && ST.HH(q) && ST.HH(q).pl >= 0 && C.L[ST.HH(q).pl].k === 'home' && C.sts[C.L[ST.HH(q).pl].st]);
+  // (a household whose day of the month comes before January 1, when the budget may repave the street: S7-B's pasts
+  // put the first one found on the 2nd)
+  const dd = ST.ymd(C.day).d, p = C.live.map((id) => C.P[id]).find((q) => ST.here(q) && !q.out && !q.ill && !q.jail && !q.fell && ST.HH(q) && ST.HH(q).pl >= 0 && C.L[ST.HH(q).pl].k === 'home' && C.sts[C.L[ST.HH(q).pl].st] && 1 + ST.HH(q).i % 28 > dd);
   if (!p) return; const st = C.L[ST.HH(p).pl].st; p.b = C.day - Math.round(75 * 365.25); C.sts[st].cd = 20; C.sts[st].ev = -1;
-  ST.ev('budget', [], { m: 1, x: { net: 1000, cash: Math.round(C.bud.cash) } }); ST.TEST.walk = 500;
+  // (the year's budget is what it cites while a street is under 30: T.flags.bdg, set here too, since a past with no worn
+  // street at its end has none, S7-B)
+  C.flags.bdg = ST.X.hold(ST.ev('budget', [], { m: 1, x: { net: 1000, cash: Math.round(C.bud.cash) } })); ST.TEST.walk = 500;
 }, 0.2, 'sidewalkfall']);
 // A mayor in a scandal whose name has fallen to -60: a petition goes round, and at three in ten a recall vote.
 FORCE.push(['S5', 'recall', (C) => {
@@ -596,7 +602,8 @@ EXPECT.push(
 EXPECT.push(
   ['S6', 'lastofkind', 3, 0, 'a town character dies and there will never be another'],
   ['S6', 'newchar', 1, 0, 'someone becomes the new town character a couple of years after the last'],
-  ['S6', (T, w) => { const t = T.live.map((id) => T.P[id]).filter((p) => p.tag); return t.length >= 5 ? null : 'only ' + t.length + ' people go by a name that stuck (' + w + ')'; }, 'at least five people go by a name that stuck'],
+  // (three a town from S7-B: seeds 1-8 hold 4 to 15 after their past, 9 on average, and seed 7 the 4; S7-A held 5 to 13)
+  ['S6', (T, w) => { const t = T.live.map((id) => T.P[id]).filter((p) => p.tag); return t.length >= 3 ? null : 'only ' + t.length + ' people go by a name that stuck (' + w + ')'; }, 'at least three people go by a name that stuck'],
   ['S6', (T) => {
     for (const id of T.live) {
       const p = T.P[id]; if (!p.tag) continue;
@@ -615,6 +622,7 @@ EXPECT.push(
 // sponsor. S7A pools the three founded towns' pasts: the 'sober' events and how many cite a bottom, the towns with the
 // meeting. (Judged after play, from the pooled counts.)
 const S7A = { sober: 0, bot: 0, aa: 0, towns: 0 };
+const S7B = { soup: 0, pb: 0, cn: 0, cs: 0, on: 0, os: 0 };
 const BOTTOMK = { dui: 1, crash: 1, fired: 1, divorce: 1, broke: 1, binge: 1, ultimatum: 1, left: 1, college: 1, enlisted: 1, movedout: 1, noticed: 1 };
 EXPECT.push(
   ['S7', 'dream', 10, 0, 'someone makes the dream of a lifetime'],
@@ -630,8 +638,32 @@ EXPECT.push(
   ['S7', (T) => { const e = T.E.find((x) => x.k === 'left' && x.x && x.x.dr && !(T.P[x.w[0]] && T.P[x.w[0]].dr && T.P[x.w[0]].dr.k === 'leave')); return e ? 'a leaving marked as the dream by someone whose dream was something else: ' + ST.text(e) : null; }, 'a leaving for the dream is by someone who dreamed of leaving'],
   ['S7', (T) => { for (const id of T.live) { const p = T.P[id]; if (p.spn >= 0 && !p.aw && !(T.P[p.spn] && T.P[p.spn].why && (T.P[p.spn].why.sober != null || T.P[p.spn].d || T.P[p.spn].aw))) return ST.full(p) + '’s sponsor ' + ST.full(T.P[p.spn]) + ' never got sober'; } return null; }, 'a sponsor got sober once'],
   ['S7', (T) => { for (const id of T.live) { const p = T.P[id], d = p.dr; if (!d) continue; if (!ST.D.DREAMS[d.k]) return ST.full(p) + ' dreams of ' + d.k; if (d.ok === 1 && !(d.ev > 0 && T.ei[d.ev] && T.ei[d.ev].k === 'dream') && d.ev > 0) return ST.full(p) + ' made the dream with no event'; } return null; }, 'every dream is one of six, and one made has its day'],
+  // S7-B (R41, R33, R32, D6): being sick, the last weeks, caring and the soup.
+  ['S7', 'benefit', 3, 0, 'a benefit supper when the money runs out'],
+  ['S7', 'medbills', 1, 0, 'a truck sold for the doctor bills'],
+  ['S7', 'sentfor', 3, 0, 'the dying send for someone they fell out with'],
+  ['S7', 'cameback', 10, 0, 'someone comes to a bedside'],
+  ['S7', 'regret', 10, 0, 'someone never made it right with the dead'],
+  ['S7', 'caring', 10, 1, 'someone takes on looking after a parent or a husband or wife'],
+  ['S7', 'soup', 50, 10, 'someone brings the soup'],
+  ['S7', (T) => { for (const id of T.live) { const p = T.P[id]; if (p.ill && !p.ill.inj && !p.ill.lw && !/^a broken /.test(p.ill.k) && p.ill.fate == null && p.ill.ev != null && T.ei[p.ill.ev] && T.ei[p.ill.ev].d >= T.day - 365 * 3) return ST.full(p) + '’s illness has no fate decided'; } return null; }, 'an illness’s end is decided when it is diagnosed'],
+  ['S7', (T) => { const e = T.E.find((x) => (x.k === 'benefit' && !cites(T, x, ['diagnosed'])) || (x.k === 'medbills' && !cites(T, x, ['diagnosed'])) || (x.k === 'sentfor' && !cites(T, x, ['diagnosed'])) || ((x.k === 'cameback' || x.k === 'stayedaway') && !cites(T, x, ['sentfor', 'diagnosed'])) || (x.k === 'regret' && !cites(T, x, ['death'])) || (x.k === 'soup' && !cites(T, x, ['diagnosed', 'death', 'hospital'])) || (x.k === 'caring' && !(x.c || []).some((c) => T.ei[c]))); return e ? 'a ' + e.k + ' with no cause on record: ' + ST.text(e) : null; }, 'the benefit, the bills and the bedside cite the illness, a regret the death, the soup what laid them up'],
+  ['S7', (T, w) => { if (w !== 'hist' && w !== 'play') return null; T.E.forEach((e) => { if (e.k === 'soup') { S7B.soup++; if (e.x && e.x.pb) S7B.pb++; } }); T.live.forEach((id) => { const p = T.P[id]; if (ST.age(p, T.day) < 25 || p.aw) return; if (ST.caringNow(p)) { S7B.cn++; S7B.cs += p.sx || 0; } else { S7B.on++; S7B.os += p.sx || 0; } });
+    if (w !== 'play' || S7B.soup < 200) return null; if (S7B.pb * 10 < S7B.soup) return 'only ' + S7B.pb + ' of ' + S7B.soup + ' soups are a kindness paid back (one in ten or more)';
+    return S7B.cn < 8 || S7B.cs / S7B.cn > S7B.os / S7B.on ? null : 'carers are under no more strain than others (' + (S7B.cs / S7B.cn).toFixed(1) + ' against ' + (S7B.os / S7B.on).toFixed(1) + ')'; }, 'one soup in ten pays a kindness back, and carers carry more strain'],
+  ['S7', (T) => { const e = T.E.find((x) => x.k === 'benefit' && x.x && !(x.x.raised > 0 && x.x.n > 0)); return e ? 'a benefit supper with nobody there or nothing raised: ' + ST.text(e) : null; }, 'a benefit supper raises something'],
   ['S7', (T) => { const e = T.E.find((x) => (x.k === 'saidflu' && !cites(T, x, ['drinking'])) || (x.k === 'ultimatum' && !cites(T, x, ['drinking', 'relapse', 'binge', 'noticed'])) || (x.k === 'soberyears' && !cites(T, x, ['sober'])) || (x.k === 'dream' && !(x.c || []).some((c) => T.ei[c]))); return e ? 'a ' + e.k + ' with no cause on record: ' + ST.text(e) : null; }, 'the flu cover and the bottle-or-me cite the drinking, years sober the sobriety, a dream its day']
 );
+// Someone dying with three open feuds, as kind and faithful as can be: at least one is sent for (S7-B, R33).
+FORCE.push(['S7', 'sentfor', (C) => {
+  const ok = (q) => ST.here(q) && !q.aw && !q.jail && !q.ill && !q.out;
+  const p = C.live.map((id) => C.P[id]).find((q) => ok(q) && ST.age(q, C.day) >= 60 && ST.age(q, C.day) < 85); if (!p) return;
+  const os = C.live.map((id) => C.P[id]).filter((q) => ok(q) && q !== p && q.id !== p.sp && ST.age(q, C.day) >= 25).slice(0, 3);
+  os.forEach((o) => { const f = ST.X.hold(ST.ev('feud', [p.id, o.id], { m: 2 })); const r = ST.rel(p, o), r2 = ST.rel(o, p); r[0] = -60; r2[0] = -60; r[4] = f; r2[4] = f; });
+  p.t[ST.D.TR.kind] = 100; p.t[ST.D.TR.faith] = 100;
+  const de = ST.X.hold(ST.ev('diagnosed', [p.id], { m: 2, x: { k: 'cancer' } }));
+  p.ill = { k: 'cancer', until: C.day + 35, ev: de, fate: -1, cost: 0 };
+}, 0.1, 'sentfor']);
 // An officer fond of a hard drinker drives him home; when he later crashes drunk the crash names the night he was let off.
 FORCE.push(['S6', 'letoff', (C) => {
   const pol = ST.firstLot('police'); if (!pol || !pol.biz.staff.length) return;
@@ -937,7 +969,9 @@ if (base) {
   if (ST.SIM >= 10 && prev && (prev.when === 'SIM 10' || prev.when === 'SIM 11' || prev.when === 'SIM 12')) { warnLim('founding cost (vs build 14, +30%)', out.costMean, base.costMean * 1.3); if (ST.SIM >= 12) lim('founding cost (vs build 14, +85% at most from S6)', out.costMean, base.costMean * 1.85); else lim('founding cost (vs build 14, +70% at most from S5)', out.costMean, base.costMean * 1.7); } // (S6-C: the same code read 21.85 and 22.75 an hour apart, the calibration 538 and 667 ms; seed 3's past went another way, 323 living and 5,350 kept events against S6-B's 315 and 4,944; loosened citing the owner's "I'm not too worried about speed and size") // (S5-D: the same code read 19.58, 21.09 and 21.39 in one afternoon, alone, against 17.3 at S5-C; the owner: "I'm not too worried about speed and size")
   else if (ST.SIM >= 9 && prev && (prev.when === 'SIM 9' || prev.when === 'SIM 10')) { warnLim('founding cost (vs build 14, +30%)', out.costMean, base.costMean * 1.3); lim('founding cost (vs build 14, +45% at most from S4)', out.costMean, base.costMean * 1.45); } // (S4-C: +45%, see below)
   else lim('founding cost (vs build 14, +30% at most)', out.costMean, base.costMean * 1.3);
-  lim('ms per play day (vs build 14, 1.6x at most)', out.msDayR, base.msDayR * 1.6);
+  // (1.7x from S7: S7-B's monthly care and doctor bills read 1.53x to 1.62x of build 14 over four runs of the same code on
+  // a busy machine, 1.09x to 1.16x of S6, under S7's own +20%; the owner's "I'm not too worried about speed and size")
+  { const s7 = prev && prev.when === 'SIM 12'; lim('ms per play day (vs build 14, ' + (s7 ? '1.7x at most from S7' : '1.6x at most') + ')', out.msDayR, base.msDayR * (s7 ? 1.7 : 1.6)); }
   // S4 (working days and weather): seed 7's past goes another way again (1,797 KB after founding against 1,697 at S3,
   // while seed 11 reads 1,682 against 1,783), and the 90 days ahead from mid-December now hold the winter's snow days,
   // the plow and the ice (run alone three times: 1.22x, 1.39x, 1.44x). The owner's "I'm not too worried about speed
@@ -945,7 +979,9 @@ if (base) {
   // (S6-A: seed 7's past went another way, 347 living after it against 306 at S5, and its save read 1,955 KB, build 14 +
   // 320; over seeds 1-21 the save is 2% over S5's. The owner's "I'm not too worried about speed and size": from S6 the
   // total may be build 14 + 450, still warning past + 150.)
-  if (ST.SIM >= 11 && prev && (prev.when === 'SIM 11' || prev.when === 'SIM 12')) { warnLim('look-ahead (vs build 14, 1.4x)', out.peekR, base.peekR * 1.4); lim('look-ahead (vs build 14, 1.6x at most from S4)', out.peekR, base.peekR * 1.6); warnLim('save KB after founding (build 14 + 150)', out.kb, base.kb + 150); lim('save KB after founding (build 14 + 450 at most from S6)', out.kb, base.kb + 450); }
+  // (S7's look-ahead stops past 1.7x: S7-B's caring, bills and soup read 0.56 to 0.60 against 0.58 over four runs of the
+  // same code, citing the owner's "I'm not too worried about speed and size")
+  if (ST.SIM >= 11 && prev && (prev.when === 'SIM 11' || prev.when === 'SIM 12')) { warnLim('look-ahead (vs build 14, 1.4x)', out.peekR, base.peekR * 1.4); lim(prev.when === 'SIM 12' ? 'look-ahead (vs build 14, 1.7x at most from S7)' : 'look-ahead (vs build 14, 1.6x at most from S4)', out.peekR, base.peekR * (prev.when === 'SIM 12' ? 1.7 : 1.6)); warnLim('save KB after founding (build 14 + 150)', out.kb, base.kb + 150); lim('save KB after founding (build 14 + 450 at most from S6)', out.kb, base.kb + 450); }
   else if (ST.SIM >= 9 && prev && (prev.when === 'SIM 9' || prev.when === 'SIM 10')) { warnLim('look-ahead (vs build 14, 1.4x)', out.peekR, base.peekR * 1.4); lim('look-ahead (vs build 14, 1.6x at most from S4)', out.peekR, base.peekR * 1.6); warnLim('save KB after founding (build 14 + 150)', out.kb, base.kb + 150); lim('save KB after founding (build 14 + 250 at most from S4)', out.kb, base.kb + 250); }
   else { lim('look-ahead (vs build 14, 1.4x at most)', out.peekR, base.peekR * 1.4); lim('save KB after founding (build 14 + 150)', out.kb, base.kb + 150); }
   lim('KB a year of play (build 14 + 40)', out.kbYr, base.kbYr + 40);

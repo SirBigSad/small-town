@@ -413,7 +413,9 @@
   ST.lordGone = (h) => {
     const T = ST.T; bankEnd(h);
     for (let i = 0; i < T.L.length; i++) {
-      const l = T.L[i]; if (l.lord !== h.i || l.k !== 'home') continue;
+      const l = T.L[i]; if (l.lord !== h.i) continue;
+      // (a burned-out house is a lot until it is rebuilt, and keeps its landlord: the bank's, S7-B; it had kept a gone one)
+      if (l.k !== 'home') { l.lord = -2; delete l.lp; continue; }
       const lp = l.lp != null ? P(l.lp) : null, kid = lp ? lp.kids.map(P).find((k) => k && here(k) && HH(k) && !HH(k).gone && HH(k) !== h && age(k) >= 21) : null;
       if (kid) { l.lord = kid.hh; l.lp = kid.id; } else { l.lord = -2; delete l.lp; }
     }

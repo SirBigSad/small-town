@@ -445,12 +445,13 @@
   let ckIdx = null;
   const keptIdx = (T) => {
     if (ckIdx && ckIdx.T === T && ckIdx.eid === T.eid && ckIdx.n === T.E.length) return ckIdx.by;
-    const by = {}, add = (id, k, e) => { const o = by[id] || (by[id] = { retired: [], funeral: [], usual: [] }); o[k].push(e); };
+    const by = {}, add = (id, k, e) => { const o = by[id] || (by[id] = { retired: [], funeral: [], usual: [], pie: [] }); o[k].push(e); };
     for (let i = 0; i < T.E.length; i++) {
       const e = T.E[i];
       if (e.k === 'retired') add(e.w[0], 'retired', e);
       else if (e.k === 'funeral') for (let j = 1; j < e.w.length; j++) add(e.w[j], 'funeral', e);
       else if (e.k === 'usual') add(e.w[0], 'usual', e);
+      else if (e.k === 'soup' && e.x && e.x.k === 'death') add(e.w[0], 'pie', e); // (S7-B, D6)
     }
     ckIdx = { T: T, eid: T.eid, n: T.E.length, by: by };
     return by;
@@ -469,7 +470,7 @@
     p = typeof p === 'number' ? T.P[p] : p; day = day == null ? T.day : day;
     const end = p.d ? Math.min(day, p.d) : day, out = { id: p.id, day: day, lines: [] };
     if (end < p.b) return out;
-    const kept = keptIdx(T)[p.id] || { retired: [], funeral: [], usual: [] }, lines = out.lines, Y18 = p.b + 18 * YR;
+    const kept = keptIdx(T)[p.id] || { retired: [], funeral: [], usual: [], pie: [] }, lines = out.lines, Y18 = p.b + 18 * YR;
     const here0 = p.nat || !p.arr ? p.b : Math.max(p.b, p.arr), yrs = (a, b) => Math.max(0, (b - a) / YR);
     // Work: one line a place, the biggest first.
     const work = {}, spell = (pl, y, startDay, ev) => {
@@ -506,6 +507,10 @@
     });
     const fun = kept.funeral.filter((e) => e.d <= end).length;
     if (fun) lines.push({ k: 'funerals', n: fun, kept: fun, al: true, pl: -1, what: '' });
+    // Dishes taken to a house after a death (S7-B, the D17 back-edit): p.pie counts them all (the past keeps few of its
+    // soups), the kept ones say at least as many; a day gone by counts only those on record by then.
+    const pk = kept.pie.filter((e) => e.d <= end).length, pie = end >= T.day ? Math.max(p.pie || 0, pk) : pk;
+    if (pie >= 2) lines.push({ k: 'pies', n: pie, kept: pk, al: true, pl: -1, what: '' });
     // School: about 180 days a year from six to eighteen, the years they lived here.
     const sFrom = Math.max(here0, p.b + 6 * YR), sTo = Math.min(end, p.b + 18 * YR), sch = T.L.find((l) => l.k === 'school');
     if (sTo > sFrom) { const n = Math.round(yrs(sFrom, sTo) * 180); if (n > 0) lines.push({ k: 'school', n: n, kept: 0, al: false, pl: sch ? sch.i : -1, what: 'school' }); }

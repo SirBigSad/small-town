@@ -234,6 +234,11 @@
     // name is the trainer's own (a husband or wife, their work).
     const tb = !gone && W.trainedBy ? W.trainedBy(p) : null;
     if (tb) { const sub = [tb.sub, ST.mentNow(p) ? 'they still work together' : ''].filter((x) => x).join(' · '); h += '<div class="list boxed">' + LOOK.row({ act: 'person', arg: tb.id, face: face(P(tb.id), 32), title: esc(tb.plain), sub: esc(sub.replace(/^./, (c) => c.toUpperCase())) }) + '</div>'; }
+    // Caring (S7-B, R32): who looks after them, or whom they look after; who came by while they were laid up (D6).
+    const cf = !gone && W.caringFor ? W.caringFor(p) : null, co = !gone && W.careOf ? W.careOf(p) : null;
+    if (cf || co) h += '<div class="list boxed">' + (cf ? LOOK.row({ act: 'person', arg: cf.id, face: face(P(cf.id), 32), title: esc(cf.text), sub: cf.quit ? 'Gave up work to do it' : esc(ST.full(P(cf.id))) }) : '') + (co ? LOOK.row({ act: 'person', arg: co.id, face: face(P(co.id), 32), title: esc(co.text), sub: 'Since ' + co.since }) : '') + '</div>';
+    const cb = !gone && W.cameBy ? W.cameBy(p, now.day) : [];
+    if (cb.some((x) => now.day - x.d <= 21)) h += LOOK.label('Who came by', cb.length) + '<div class="fchips scrollx">' + cb.slice(0, 12).map((x) => btn('event', x.ev, 'pchip', face(P(x.id), 28, { ring: false }) + '<span>' + esc(P(x.id).fn) + '<small>' + esc(x.what.replace(/^./, (c) => c.toUpperCase())) + '</small></span>')).join('') + '</div>';
     // The last two years (S2-A, R10): a month a bar from the mood line, with one plain line under it.
     // Each event is linked once on this tab, the first place it fits (S2 fix): the losses still carried, then the mood
     // line, the Why rows, and the Only you know cards.
@@ -247,6 +252,9 @@
     // A low stretch (S2-B, R12): only the player can see it, with what brought it on.
     const lo = gone || !W.lowStretch ? null : W.lowStretch(p);
     if (lo) h += '<div class="card secret-card"><span class="tag sec">Only you know</span><p class="ctext ink">' + esc(lo.text) + '</p><p class="ctext">' + esc(lo.sub) + '</p>' + (lo.why && once(lo.ev) ? btn('event', lo.ev, 'strainwhy', 'It started with this: ' + esc(lo.why)) : '') + '</div>';
+    // The last weeks (S7-B, R33): only the player knows how it stands, who was sent for and how that went.
+    const lwk = gone || !W.lastWeeks ? null : W.lastWeeks(p);
+    if (lwk) h += '<div class="card secret-card"><span class="tag sec">Only you know</span><div class="lbl">The last weeks</div><p class="ctext ink">' + esc(lwk.text) + '</p><p class="ctext">' + esc(lwk.sub) + '</p>' + lwk.evs.filter(once).map((i) => btn('event', i, 'strainwhy', esc(W.sentences(ST.text(ST.T.ei[i]))[0] || ''))).join('') + '</div>';
     // Strain nobody else can see (S2-A, R15), with what started it.
     const st = gone || !W.strain ? null : W.strain(p);
     if (st) h += '<div class="card secret-card"><span class="tag sec">Only you know</span><p class="ctext ink">' + esc(st.text) + '</p>' + (st.why ? (st.ev > 0 ? (once(st.ev) ? btn('event', st.ev, 'strainwhy', 'It started with this: ' + esc(st.why)) : '') : '<p class="ctext">' + esc(st.why) + '</p>') : '') + '</div>';
@@ -408,7 +416,7 @@
     if (!gone) h += '<div class="needs">' + NEEDS.map((n, i) => '<div class="need"><div><span>' + n[0] + '</span><b>' + p.n[i] + '</b></div>' + bar(p.n[i], p.n[i] < 30 ? 'var(--trouble)' : n[1]) + '</div>').join('') + '</div>';
     if (!gone) h += UI.wantsCard(A, p);
     // Regrets (S7-A, R14): what someone over 60 gave up on, in their own words.
-    { const rg = !gone && ST.age(p, now.day) >= 60 && W.regrets ? W.regrets(p) : []; if (rg.length) h += '<div class="card secret-card"><span class="tag sec">Only you know</span><div class="lbl">Regrets</div>' + rg.map((r) => '<p class="ctext ink">“' + esc(r.text) + '”</p>' + (r.ev > 0 ? btn('event', r.ev, 'strainwhy', 'When ' + esc(ST.pro(p, 'he')) + ' stopped talking about it') : '')).join('') + '</div>'; }
+    { const rg = !gone && W.regrets ? W.regrets(p).filter((r) => r.late || ST.age(p, now.day) >= 60) : []; if (rg.length) h += '<div class="card secret-card"><span class="tag sec">Only you know</span><div class="lbl">Regrets</div>' + rg.map((r) => '<p class="ctext ink">“' + esc(r.text) + '”</p>' + (r.ev > 0 ? btn('event', r.ev, 'strainwhy', 'When ' + esc(ST.pro(p, 'he')) + ' stopped talking about it') : '')).join('') + '</div>'; }
     if (!gone) h += '<div class="card"><div class="lbl">Fears</div><div class="ctitle">' + D.FEARS[p.fear] + '</div></div>';
     h += LOOK.label('Believes') + '<div class="chips">' + ST.beliefs(p).map((b) => '<span class="chip">' + b + '</span>').join('') + '</div>';
     // Why he's like this (S2-B, R13 and D14): what changed them, and the fears a bad memory left, each with its cause.

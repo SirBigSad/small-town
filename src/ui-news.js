@@ -132,6 +132,10 @@
     if (e.k === 'death' && P(e.w[0]) && P(e.w[0]).dEv === e.i) h += UI.obitCard(A, P(e.w[0]));
     // An overdose the town was told was the heart (S2-C, R43): the true cause, for the player only.
     if (e.k === 'death' && e.x && e.x.od === 1) { const pe = (e.c || []).map((i) => T.ei[i]).find((x) => x && x.k === 'painpills'), inj = pe && pe.c ? T.ei[pe.c[0]] : null; h += '<div class="card secret-card"><span class="tag sec">Only you know</span><p class="ctext ink">' + esc(W.adult('It wasn’t the heart. It was the pills' + (inj ? ', the ones from the injury in ' + ST.year(inj.d) : '') + '.')) + '</p><p class="ctext">The town was told it was a heart attack.</p>' + (pe ? btn('event', pe.i, 'strainwhy', 'How it started') : '') + '</div>'; }
+    // Last words (S7-B, R33): for someone who knew it was coming, what they said, and to whom.
+    if (e.k === 'death' && W.lastWords) { const lw = W.lastWords(e); if (lw) h += '<div class="card"><div class="lbl">Last words</div><p class="quote-big">' + esc(lw.text) + '</p>' + (lw.to >= 0 ? '<p class="ctext">' + esc('Said to ' + ST.full(P(lw.to))) + '</p>' : '') + '</div>'; }
+    // The benefit supper (S7-B, R41): who came and who gave the most.
+    if (e.k === 'benefit' && W.benefit) { const b = W.benefit(e); if (b.cm.length) h += LOOK.label('Who came', b.n) + '<div class="fchips scrollx">' + b.cm.slice(0, UI.lim(A, 20)).map((id) => btn('person', id, 'pchip', face(P(id), 28, { ring: false }) + '<span>' + esc(ST.full(P(id))) + (id === b.top ? '<small>Gave the most</small>' : '') + '</span>')).join('') + (b.n > b.cm.length ? '<span class="chip">' + esc(ST.num(b.n - b.cm.length) + ' more') + '</span>' : '') + '</div>'; }
     h += UI.footNote(A, e);
     const ru = ST.rumorFor(e.i); if (ru) h += btn('rumor', ru.i, 'wide', icon('ear', 'sm') + (ru.pub ? 'How the talk spread' : 'Who knows about this'));
     // Who it touches (E26): each person with how they stand to the first one, and how they are now ("Wife, grieving").
