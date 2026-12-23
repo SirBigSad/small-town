@@ -50,7 +50,10 @@
     const head = '<div class="list-label"><span><span class="num">' + list.length + '</span> ' + (q ? 'found' : list.length === 1 ? 'person' : 'people') + ' · <span class="faint">rings show mood</span></span>'
       + btn('sortsheet', null, 'link', esc(sort) + icon('down', 'xs'), 'Sort: ' + sort) + '</div>';
     if (!list.length) return head + (f === 'follow' ? peek(A, 'You are not following anyone yet. Tap Follow on anyone’s page and they show up here and on Today.') : peek(A, q ? 'Nobody called that. Try a first name?' : 'Nobody here right now.'));
-    const sub = (p) => (via[p.id] ? ST.jobLine(p) + ' · ' + via[p.id] : s === 'rep' ? ST.repWord(p) + ' · ' + ST.jobLine(p) : null);
+    // Old talk (S6-A): each row says what the town remembers ("Back in 1998: was drinking hard").
+    const ot = f === 'g:oldtalk' ? W.oldTalk().by : null;
+    const otSub = (p) => { const r = ot && ot[p.id] ? T.R[ot[p.id][ot[p.id].length - 1]] : null; return r ? 'Back in ' + ST.year(r.born) + ': ' + ST.oldText(r, 0) : null; };
+    const sub = (p) => (via[p.id] ? ST.jobLine(p) + ' · ' + via[p.id] : s === 'rep' ? ST.repWord(p) + ' · ' + ST.jobLine(p) : ot ? otSub(p) : null);
     const row = (p) => LOOK.personRow(p, { q: q, sub: sub(p) });
     const cap = V.pcap || 60;
     let h = head;
@@ -193,7 +196,7 @@
     const ll = W.landlord ? W.landlord(p) : null; // a landlord's houses (S3-B, R48)
     // What the town calls them (S6-C, R27): a tag chip under the name; tap it for the story. Only you know when it was never true.
     const tl = gone || !W.tagLine ? null : W.tagLine(p);
-    const tagHtml = tl ? '<div class="nametag">' + (tl.r >= 0 ? btn('rumor', tl.r, 'tagchip', esc(tl.text)) : tl.ev > 0 && T.ei[tl.ev] ? btn('event', tl.ev, 'tagchip', esc(tl.text)) : '<span class="tagchip">' + esc(tl.text) + '</span>') + (tl.wrong ? '<div class="sub"><span class="tag sec">Only you know</span> It was never true.</div>' : '') + '</div>' : '';
+    const tagHtml = tl ? '<div class="nametag"><span class="faint">People call ' + him(p) + '</span> ' + (tl.r >= 0 ? btn('rumor', tl.r, 'tagchip', esc(tl.text)) : tl.ev > 0 && T.ei[tl.ev] ? btn('event', tl.ev, 'tagchip', esc(tl.text)) : '<span class="tagchip">' + esc(tl.text) + '</span>') + (tl.wrong ? '<div class="sub"><span class="tag sec">Only you know</span> It was never true.</div>' : '') + '</div>' : '';
     h += '<div class="ph">' + face(p, 104) + '<div class="sub">' + esc(jl) + LOOK.roleTags(p, jl) + '</div>' + (ll ? '<div class="sub faint">' + esc(ll) + '</div>' : '') + famHtml + fnHtml + tagHtml + (nl ? '<div class="sub faint">' + esc(nl) + '</div>' : '')
       + (gone ? '' : '<div class="acts">' + btn('follow', p.id, 'btn ' + (fol ? 'following' : 'primary'), icon('heart', fol ? 'sm heart-fill' : 'sm') + '<span>' + (fol ? 'Following' : 'Follow') + '</span>', (fol ? 'Stop following ' : 'Follow ') + ST.full(p)) + '</div>') + '</div>';
     if (q) h += '<p class="quote-big center">' + esc(q) + '</p>';
@@ -351,7 +354,7 @@
   };
 
   // People: the web, everyone they are tied to, and the family by generation.
-  const SAYWHO = { friend: 'a close friend', enemy: 'no friend', work: 'at work', kin: 'family', heard: 'only heard the talk' };
+  const SAYWHO = { friend: 'a close friend', enemy: 'no friend', work: 'at work', kin: 'family', heard: 'only heard the talk', nb: 'lives next door' };
   const people = (A, p, now) => {
     const ts = ties(p); let h = '';
     // What people say (S6-C, D21): five who know them in different ways, one line each, each from what that one
@@ -398,10 +401,16 @@
     h += UI.standCard(A, p);
     const heard = ST.knows(p).filter((k) => !k.own);
     h += LOOK.label('What ' + ST.pro(p, 'he') + '’s heard', heard.length || null);
-    h += heard.length ? '<div class="list">' + heard.map((k) => btn('rumor', k.r.i, 'erow', '<span class="dot" style="background:var(--gossip)"></span><span class="ebody"><span class="etext">' + esc(ST.rumorText(k.r, k.ver)) + '</span><span class="emeta">' + (k.wrong ? (k.r.x && k.r.x.unproven ? '<span class="tag sec">Unproven</span>' : '<span class="tag bad">Wrong story</span>') : '<span class="tag ok">True</span>') + ' ' + STANCE(k) + (k.r.pub ? 'common knowledge' : Object.keys(k.r.kn).length + ' people know') + '</span></span>')).join('') + '</div>' : empty('No gossip has reached ' + him(p) + '.');
-    // Old talk (S6-A, R19): stories that died down long ago, still remembered.
-    const old = (p.ko || []).map((i) => T.R[i]).filter((r) => r && !r.dead && r.kn[p.id] != null && !(p.kn && p.kn.indexOf(r.i) >= 0));
-    if (old.length) h += LOOK.label('Old talk', old.length) + '<div class="list oldtalk">' + old.map((r) => btn('rumor', r.i, 'erow faded', '<span class="dot" style="background:var(--ink-3)"></span><span class="ebody"><span class="etext">' + esc(ST.rumorText(r, r.kn[p.id])) + '</span><span class="emeta">From ' + ST.year(r.born) + ' · ' + (r.v[r.kn[p.id]].tw === 2 ? '<span class="tag bad">Wrong story</span> ' : '') + 'still remembers it</span></span>')).join('') + '</div>';
+    // (Old talk is listed below: nothing new is what the empty line says when they still remember old stories.)
+    h += heard.length ? '<div class="list">' + heard.map((k) => btn('rumor', k.r.i, 'erow', '<span class="dot" style="background:var(--gossip)"></span><span class="ebody"><span class="etext">' + esc(ST.rumorText(k.r, k.ver)) + '</span><span class="emeta">' + (k.wrong ? (k.r.x && k.r.x.unproven ? '<span class="tag sec">Unproven</span>' : '<span class="tag bad">Wrong story</span>') : '<span class="tag ok">True</span>') + ' ' + STANCE(k) + (k.r.pub ? 'common knowledge' : Object.keys(k.r.kn).length + ' people know') + '</span></span>')).join('') + '</div>' : empty(((p.ko || []).length ? 'Nothing new has reached ' : 'No gossip has reached ') + him(p) + '.');
+    // Old talk (S6-A, R19): stories that died down long ago, still remembered, told in the past, one row a story (the
+    // same words twice, two stories about the same thing, show once).
+    const oldRow = (r, ver, meta) => btn('rumor', r.i, 'erow faded', '<span class="dot" style="background:var(--ink-3)"></span><span class="ebody"><span class="etext">' + esc('Back in ' + ST.year(r.born) + ': ' + ST.oldText(r, ver)) + '</span><span class="emeta">' + (r.v[ver].tw === 2 ? '<span class="tag bad">Wrong story</span> ' : '') + meta + '</span></span>');
+    const seenT = {}, old = (p.ko || []).map((i) => T.R[i]).filter((r) => { if (!r || r.dead || r.kn[p.id] == null || (p.kn && p.kn.indexOf(r.i) >= 0)) return false; const t = ST.oldText(r, r.kn[p.id]); if (seenT[t]) return false; seenT[t] = 1; return true; });
+    if (old.length) h += LOOK.label('Old talk ' + ST.pro(p, 'he') + ' remembers', old.length) + '<div class="list oldtalk">' + old.map((r) => oldRow(r, r.kn[p.id], 'Still on ' + ST.pro(p, 'his') + ' mind')).join('') + '</div>';
+    // The old talk about them (what the Town tab's Old talk list leads to): the version most of the town heard.
+    const seenA = {}, about = ((W.oldTalk().by || {})[p.id] || []).map((i) => T.R[i]).filter((r) => { if (!r || !r.old) return false; const t = ST.oldText(r, 0); if (seenA[t]) return false; seenA[t] = 1; return true; });
+    if (about.length) h += LOOK.label('What the town still remembers about ' + him(p), about.length) + '<div class="list oldtalk">' + about.map((r) => { const n = ST.remembered ? ST.remembered(r) : 0; return oldRow(r, 0, n ? (n === 1 ? 'One person still thinks about it' : W.numw(n) + ' still think about it') : 'Hardly anyone thinks about it now'); } /* (the same count as the story's page, S6 review) */).join('') + '</div>';
     const mem = (p.mem || []).map((m) => [m[1], T.ei[m[0]]]).filter((m) => m[1] && Math.abs(m[0]) >= 2 && !W.hushed(m[1])).sort((x, y) => Math.abs(y[0]) - Math.abs(x[0]) || y[1].d - x[1].d).slice(0, 8);
     h += LOOK.label('Carries with ' + him(p));
     h += mem.length ? '<div class="list">' + mem.map((m) => btn('event', m[1].i, 'erow', '<span class="dot" style="background:' + (m[0] > 0 ? 'var(--family)' : 'var(--loss)') + '"></span><span class="ebody"><span class="etext">' + esc(ST.text(m[1])) + '</span><span class="emeta">' + ST.year(m[1].d) + ' · ' + (m[0] >= 3 ? 'one of the best days' : m[0] > 0 ? 'a good memory' : m[0] <= -3 ? 'never got over it' : 'still stings') + '</span></span>')).join('') + '</div>' : empty('Nothing heavy.');

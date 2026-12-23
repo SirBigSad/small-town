@@ -205,7 +205,7 @@
     embezzle: (e, F, T) => F.p(e.w[0]) + ' was caught taking ' + ST.cash(e.x.amt, e.d) + ' from ' + pn(e, T) + '.',
     jailed: (e, F) => F.p(e.w[0]) + (e.x.mo >= 200 ? ' was sent to prison.' : ' was sent to the county jail for ' + e.x.mo + ' months.'),
     released: (e, F) => F.p(e.w[0]) + ' came home from jail.',
-    vandal: (e, F) => F.p(e.w[0]) + ' vandalized ' + e.x.what + '.',
+    vandal: (e, F) => F.p(e.w[0]) + ' vandalized ' + e.x.what + '.' + (e.x.cg ? ' The police worked out who it was and brought ' + ST.pro(P(e.w[0]), 'him') + ' home.' : ''),
     diagnosed: (e, F) => F.p(e.w[0]) + ' was diagnosed with ' + e.x.k + '.',
     recovered: (e, F) => F.p(e.w[0]) + ' was given a clean bill of health.',
     millaccident: (e, F) => F.p(e.w[0]) + ' was killed in an accident at the mill.',
@@ -409,6 +409,9 @@
     }
     return F.p(w[0]) + ' has a secret';
   };
+  // Old talk told as the past (S6-A): "Carl Kessler was drinking hard". Kinds already in the past tense keep their words.
+  const PASTW = [[/ has been seeing /, ' was seeing '], [/ has been stealing$/, ' had been stealing'], [/ is drinking hard$/, ' was drinking hard'], [/ household is behind on /, ' household was behind on '], [/ is seriously ill$/, ' was seriously ill'], [/ blames /, ' blamed '], [/ has been in a bad way/, ' was in a bad way'], [/ is hooked on /, ' was hooked on '], [/ is expecting$/, ' was expecting'], [/ is going to close$/, ' was going to close'], [/ has a secret$/, ' had a secret']];
+  ST.oldText = (r, ver, F) => { let t = ST.rumorText(r, ver, F); for (let i = 0; i < PASTW.length; i++) t = t.replace(PASTW[i][0], PASTW[i][1]); return t; };
   ST.knows = (p) => (p.kn || []).map((i) => ST.T.R[i]).filter((r) => r && !r.dead && r.kn[p.id] != null).map((r) => ({ r: r, ver: r.kn[p.id], wrong: r.v[r.kn[p.id]].tw === 2 || (r.x && r.x.unproven), own: r.ab.indexOf(p.id) >= 0, stance: ST.stanceOf ? ST.stanceOf(p, r) : 'believes' }));
 
   // ---- where everyone is right now

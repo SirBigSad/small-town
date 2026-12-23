@@ -59,7 +59,8 @@
     let ver = r.kn[p.id];
     if (r.v[ver].dead) return;
     // A secret told in confidence (S6-A, R20): kept, unless the two fell out or it slips; a pastor never tells.
-    let bt = null; if (r.cf && r.cf[p.id] >= 0) { const k = ST.keepsIt(p, q, r); if (k === true) return; bt = k; }
+    // (A story the whole town already knows is no confidence to betray.)
+    let bt = null; if (r.cf && r.cf[p.id] >= 0 && !r.pub) { const k = ST.keepsIt(p, q, r); if (k === true) return; bt = k; }
     const aboutQ = r.v[ver].w.indexOf(q.id) >= 0;
     if (aboutQ && r.ab.indexOf(q.id) >= 0) return; // nobody tells the guilty to their face
     const spouseOf = q.sp >= 0 && r.v[ver].w.indexOf(q.sp) >= 0;
@@ -1098,7 +1099,9 @@
     if (a >= 15 && a < 19) {
       if (p.t[TR.temper] > 60 && ch(0.0025 * (T.flags.curfew ? 0.4 : 1))) {
         const e = ev('vandal', [p.id], { m: 1 + (ch(0.4) ? 1 : 0), h: 23, x: { what: pick(['the water tower', 'the school windows', 'mailboxes on Maple St', 'the park benches', 'the mill fence']) } });
-        ST.coverUp(p, e); // a best friend swears they were together (S6-A, R21)
+        // A best friend swears they were together (S6-A, R21); else the police may work out who it was and bring them
+        // home to their parents (x.cg), which the covering friend saves them from.
+        if (ST.coverUp(p, e) < 0 && cops && ch(0.35)) { T.ei[e].x.cg = 1; p.rep = clamp(p.rep - 6, -100, 100); p.pa.forEach((id) => { const q = id >= 0 ? P(id) : null; if (q && here(q)) ST.bump1(q, p, -6, -8); }); }
         T.vand = (T.vand || 0) + 1; if (T.vand >= 3 && !T.flags.curfew && !T.council.issues.some((i) => i.k === 'curfew')) { ST.raise('curfew', e); T.vand = 0; }
       }
       return;

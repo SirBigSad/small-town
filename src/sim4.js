@@ -21,6 +21,10 @@
     back: '{0}’s back went out again.', heart: '{0} came home from the doctor with pills for the heart and was told to take it easy.', lungs: '{0} has a cough that won’t quit. The doctor listened a long time.' };
   const CONDS = [{ k: 'back', from: 35, rate: 0.0005, ok: (p) => p.job && (p.job.pl === ST.T.millId || ST.T.L[p.job.pl].k === 'farm') }, { k: 'sugar', from: 45, rate: 0.00022 }, { k: 'bp', from: 45, rate: 0.0003 }, { k: 'arth', from: 55, rate: 0.00045 }, { k: 'knees', from: 50, rate: 0.00028 }, { k: 'ears', from: 68, rate: 0.0007 }, { k: 'mem', from: 74, rate: 0.00075 }, { k: 'heart', from: 55, rate: 0.00022, mul: (p) => 1 + p.drink * 0.5 }, { k: 'lungs', from: 45, rate: 0.0003, ok: (p) => p.job && p.job.pl === ST.T.millId && ST.C.day - p.job.since > 5400 }, { k: 'hand', from: 19, rate: 0.00022, ok: (p) => p.job && p.job.pl === ST.T.millId && (p.job.role === 'line worker' || p.job.role === 'machinist') }];
   D.TRUCKS = ['Ford', 'Chevy', 'Dodge', 'GMC', 'Jeep', 'Buick', 'Olds', 'Plymouth'];
+  // Makes that stopped being made: a newer one of that make is the one that took its place (S6 review: "a black '23 Olds").
+  // Pure; the screens read it too, for trucks bought before this.
+  D.TRUCKEND = { Olds: [2004, 'Buick'], Plymouth: [2001, 'Dodge'] };
+  ST.truckMk = (mk, y) => { const e = D.TRUCKEND[mk]; return e && y > e[0] ? e[1] : mk; };
   D.HEIR = ['the family Bible', 'a pocket watch', 'the good rifle', 'a recipe box', 'the wedding quilt', 'a cedar chest', 'Grandma’s ring', 'the mantel clock', 'a cast-iron skillet', 'the upright piano'];
   D.SAID = ['called {1f} a drunk like {1his} father', 'said {1f} had never really been one of us', 'told {1f} the wrong one came home', 'said {1f} only got where {1he} is because of the family name', 'told {1f} that {1he}’d die alone in that house', 'said {1f}’s kids were running wild and everyone knew it', 'brought up something from twenty years ago', 'said {1f} never did an honest day’s work', 'told {1f} to stay away from the family', 'laughed at {1f} in front of everybody'];
   // Nicknames anyone can have, then ones only men get, then ones only women get.
@@ -247,7 +251,7 @@
   };
   // A truck as bought (S6-B, R24): its colour with one roll and the day it was bought, read by the town (a truck seen) and
   // by Little things.
-  const newTruck = (mk, y, c) => ({ mk: mk, y: y, c: c, col: ri(D.COLORS.length), d: ST.C.day });
+  const newTruck = (mk, y, c) => ({ mk: ST.truckMk(mk, y), y: y, c: c, col: ri(D.COLORS.length), d: ST.C.day });
   X.newTruck = newTruck;
   function seedHH(h) {
     const T = ST.T, y = ST.C.y;
@@ -727,7 +731,7 @@
     const T = ST.T, C = ST.C, t = h.truck, g = find('garage');
     if (!t) { if (h.sav > 5000 && ch(0.2)) { ST.mv('h', h, 'out', null, 3000, 'truck'); h.truck = newTruck(pick(D.TRUCKS), C.y - 3 - ri(8), 60 + ri(30)); } return; }
     t.c -= (0.5 + rnd()) * (ST.stCd && h.pl >= 0 && ST.stCd(T.L[h.pl].st) < 30 ? 1.4 : 1); // a bad street wears a truck out (S3-C)
-    if (rnd() < (100 - t.c) / 1100) { const cost = 250 + ri(8) * 100; ST.mv('h', h, 'out', null, cost, 'truck'); if (g) { ST.mv('in', null, 'b', g, cost * 0.7, 'truck'); g.biz.rin = (g.biz.rin || 0) + Math.round(cost * 0.7); } else T.leak += cost; t.c += 8; if (ad && ch(0.4)) mom([ad.id], '{0}’s ’' + String(t.y).slice(2) + ' ' + t.mk + ' broke down on the county road.', 'money'); }
+    if (rnd() < (100 - t.c) / 1100) { const cost = 250 + ri(8) * 100; ST.mv('h', h, 'out', null, cost, 'truck'); if (g) { ST.mv('in', null, 'b', g, cost * 0.7, 'truck'); g.biz.rin = (g.biz.rin || 0) + Math.round(cost * 0.7); } else T.leak += cost; t.c += 8; if (ad && ch(0.4)) mom([ad.id], '{0}’s ’' + String(t.y).slice(2) + ' ' + ST.truckMk(t.mk, t.y) + ' broke down on the county road.', 'money'); }
     if ((t.c < 12 || C.y - t.y > 19) && h.sav > 7000) { ST.mv('h', h, 'out', null, 5000 + ri(5) * 1000, 'truck'); h.truck = newTruck(pick(D.TRUCKS), C.y - ri(4), 88 + ri(10)); if (ad && ch(0.5)) mom([ad.id], '{0} pulled up in a new ' + h.truck.mk + '. People noticed.', 'town'); }
     else if (h.sav < -6000 && ad && ch(0.06)) {
       // What sold it: the household going broke, else a job lost or the drink (S1-C: a town without either keeps the truck).
@@ -1111,7 +1115,7 @@
       c.pts += rnd() * skill * (0.5 + 0.25 * staff.length);
       if (c.sus.length < 3 && ch(0.2)) {
         const cu = c.cu >= 0 ? P(c.cu) : null, v = c.v >= 0 ? P(c.v) : null; let s = null;
-        if (cu && here(cu) && c.sus.indexOf(cu.id) < 0 && ch(0.5 + skill * 0.45)) s = cu;
+        if (cu && here(cu) && c.sus.indexOf(cu.id) < 0 && ch(0.5 + skill * 0.45 + 0.1 * ST.witPts(c, cu))) s = cu; // (a witness who saw them: the police go to them sooner, S6-B)
         else {
           // (S6-A: old talk of stealing or jail about someone counts against them when nothing on record does, and so does a
           // story a culprit planted naming them once three or more believe it, ST.caseLeads, two points of 6 at most.)
@@ -1130,9 +1134,9 @@
       if (c.pts > 1.1 && c.sus.length) {
         const cu = c.cu >= 0 && c.sus.indexOf(c.cu) >= 0 ? P(c.cu) : null, other = c.sus.find((id) => id !== c.cu);
         if (!cu && c.pts < 1.9) return; // not enough to charge anyone yet
-        const def = cu && (other == null || ch(0.75 + skill * 0.2)) ? cu : P(other != null ? other : c.sus[0]);
+        const def = cu && (other == null || ch(0.75 + skill * 0.2 + 0.05 * (ST.witPts(c, cu) - ST.witPts(c, P(other))))) ? cu : P(other != null ? other : c.sus[0]);
         if (!here(def)) return;
-        c.st = 'trial'; c.def = def.id; c.evd = clamp(c.pts / 3.2 + (def.id === c.cu ? 0.32 : 0) + 0.04 * ST.witPts(c, def), 0.05, 1); // (S6-B: the witnesses)
+        c.st = 'trial'; c.def = def.id; c.evd = clamp(c.pts / 3.2 + (def.id === c.cu ? 0.32 : 0) + 0.06 * ST.witPts(c, def), 0.05, 1); // (S6-B: the witnesses)
         c.cev = ev('charged', [def.id], { m: 3, c: [c.ev], p: pol ? pol.i : undefined, x: { k: c.k, cs: c.i }, f: -3 });
         def.rep = clamp(def.rep - 15, -100, 100);
         ST.todo(C.day + 30 + ri(50), 'trial', { cs: c.i });
@@ -1145,7 +1149,7 @@
     const v = c.v >= 0 ? P(c.v) : null;
     const pool = ranked(T.live.map(P).filter((p) => age(p) >= 25 && p !== def && p !== v && !ST.kin(p, def) && !ST.step(p, def) && !(p.ex && p.ex.indexOf(def.id) >= 0) && !(v && (ST.kin(p, v) || ST.step(p, v) || (p.ex && p.ex.indexOf(v.id) >= 0) || p.hh === v.hh)) && !p.jail && !(p.job && T.L[p.job.pl].k === 'police')), () => 0, 1).slice(0, 6);
     let g = 0; const votes = [];
-    pool.forEach((j) => { const yes = c.evd * 100 - ST.aff(j, def) / 2.5 + (def.rep < 0 ? 12 : 0) + (def.nat ? 0 : 8) - ST.famPts(def, 5) - ST.tagPts(j, def, 5) + Math.min(12, 3 * ST.witPts(c, def)) + rnd() * 45 > 62; votes.push(yes ? 1 : 0); if (yes) g++; });
+    pool.forEach((j) => { const yes = c.evd * 100 - ST.aff(j, def) / 2.5 + (def.rep < 0 ? 12 : 0) + (def.nat ? 0 : 8) - ST.famPts(def, 5) - ST.tagPts(j, def, 5) + Math.min(16, 4 * ST.witPts(c, def)) + rnd() * 45 > 62; votes.push(yes ? 1 : 0); if (yes) g++; });
     const guilty = g >= 5; c.jury = pool.map((j) => j.id); c.votes = votes; c.g = g; c.st = 'closed'; c.verdict = guilty ? 1 : 0; c.wrong = guilty && def.id !== c.cu ? 1 : 0;
     c.vev = ev('verdict', [def.id].concat(c.jury), { m: 3, c: [c.cev], p: hall ? hall.i : undefined, h: 15, x: { k: c.k, cs: c.i, guilty: guilty ? 1 : 0, g: g, n: pool.length }, f: -2 });
     if (guilty) { ST.todo(C.day + 1, 'jail', { p: def.id, ev: c.vev, mo: c.k === 'arson' ? 24 + ri(36) : c.k === 'cook' ? 18 + ri(30) : c.k === 'burglary' ? 10 + ri(14) : 6 + ri(8) }); if (c.wrong) ST.X.shift(def, TR.faith, -10, c.vev); if (c.wrong && c.cu >= 0 && P(c.cu)) P(c.cu).why.guilt = c.vev; else if (!c.wrong) outCase(c); }

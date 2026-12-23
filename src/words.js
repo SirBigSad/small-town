@@ -13,7 +13,9 @@
   W.numw = numw;
   // The first sentence or two of a text, cut at a sentence end, never mid-word.
   const firstSentences = (t, n, max) => {
-    const parts = String(t || '').match(/[^.!?]+[.!?]+(\s|$)/g) || [String(t || '')];
+    const raw = String(t || '').match(/[^.!?]+[.!?]+[\u0002”"’)]*(\s|$)/g) || [String(t || '')], parts = []; // (a name's end mark or a closing quote may follow the stop)
+    // "Carl Tharp Jr. down for a loan" is one sentence: a part ending in a short title or Jr. joins the next.
+    for (let i = 0; i < raw.length; i++) { if (parts.length && /\b(Jr|Sr|Mr|Mrs|Ms|Dr|St)\.\S*\s*$/.test(parts[parts.length - 1])) parts[parts.length - 1] += raw[i]; else parts.push(raw[i]); }
     let out = ''; for (let i = 0; i < parts.length && i < (n || 1); i++) { if (out && (out + parts[i]).length > (max || 200)) break; out += parts[i]; }
     out = out.trim(); if (out.length > (max || 200)) out = out.slice(0, out.lastIndexOf(' ', (max || 200) - 1)) + '…';
     return out;
@@ -118,7 +120,7 @@
   };
   // ---------- S6-B: the truck, the kitchen window, the officer, leverage ----------
   // The household's truck as the town knows it: "A red ’09 Ford" (R24), or ''.
-  W.truck = (h) => { if (!h || h.gone || !h.truck) return ''; const c = ST.truckCol ? ST.truckCol(h) : 0; return cap(ST.D.COLORS[c] + ' ’' + String(h.truck.y).slice(2) + ' ' + h.truck.mk); };
+  W.truck = (h) => { if (!h || h.gone || !h.truck) return ''; const c = ST.truckCol ? ST.truckCol(h) : 0; return cap(ST.D.COLORS[c] + ' ’' + String(h.truck.y).slice(2) + ' ' + (ST.truckMk ? ST.truckMk(h.truck.mk, h.truck.y) : h.truck.mk)); };
   // From the kitchen window (D85): the doors a house can see, nearest first, three at most: "the Lowry back door, the
   // Pike porch"; and a hedge on either side: "A hedge along the Pike side since 2031".
   const DOORW = ['back door', 'porch', 'front step', 'drive', 'kitchen window'];
@@ -1023,7 +1025,7 @@
     if (l && POSTS[p.job.role] && l.biz && l.biz.pub) out.push(POSTS[p.job.role]);
     if (l && p.job.role === 'owner') out.push('Owns ' + ST.plName(l));
     (T.G || []).forEach((g) => { if (g && !g.gone && g.lead === p.id && ST.D.GROUPS[g.k]) out.push(LEADW[g.k] || 'Runs ' + ST.D.GROUPS[g.k].n); });
-    const ck = ST.charOf ? ST.charOf(p) : ''; if (ck) out.push('Town character: ' + ST.CHARW[ck]); // (S6-C, R28)
+    const ck = ST.charOf ? ST.charOf(p) : ''; if (ck) out.push('Town character: ' + ST.CHARW[ck].replace(/^the town /, 'the ')); // (S6-C, R28)
     return out;
   };
 

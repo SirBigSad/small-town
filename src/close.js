@@ -548,12 +548,14 @@
   // it, R9) and says it the way they hold it, even when it is not true (wrong: the page says Only you know). Otherwise
   // the name that stuck to p (R27), the family name (R26) or how the speaker feels. Never a secret the speaker does not
   // hold. Display only: never rolls, never writes. { id, day, lines: [{ id, role, t, r, stance, wrong }] }.
-  const SAYROLE = ['friend', 'enemy', 'work', 'kin', 'heard'];
+  const SAYROLE = ['friend', 'enemy', 'work', 'kin', 'heard', 'nb']; // (nb only when nobody only heard the talk)
   const okSpk = (T, q, p, day) => !!q && q !== p && !q.d && !q.aw && !q.jail && day - q.b >= 5113; // 14 and up
-  const storyOf = (T, q, p) => {
-    if (!q.kn) return null; let best = null;
-    for (let i = 0; i < q.kn.length; i++) {
-      const r = T.R[q.kn[i]]; if (!r || r.dead || r.old) continue; const ver = r.kn[q.id]; if (ver == null || !r.v[ver] || r.v[ver].w.indexOf(p.id) < 0) continue;
+  // The story about p that q tells: live talk they hold, and with old (an enemy, someone who only heard the talk) the
+  // old talk they still think about (q.ko).
+  const storyOf = (T, q, p, old) => {
+    const list = (q.kn || []).concat(old && q.ko ? q.ko : []); if (!list.length) return null; let best = null;
+    for (let i = 0; i < list.length; i++) {
+      const r = T.R[list[i]]; if (!r || r.dead || (r.old && !old)) continue; const ver = r.kn[q.id]; if (ver == null || !r.v[ver] || r.v[ver].w.indexOf(p.id) < 0) continue;
       if (r.ab.indexOf(q.id) >= 0) continue; // their own story is not theirs to tell
       if (!best || (ST.SEV[r.k] || 5) > (ST.SEV[best[0].k] || 5)) best = [r, ver];
     }
@@ -579,34 +581,47 @@
     sp.kin = pick('kin', p.pa.concat(p.kids).concat(p.sp >= 0 ? [p.sp] : []).concat(ST.sibs ? ST.sibs(p) : []).map((id) => (id >= 0 ? T.P[id] : null)).filter((q) => q));
     // Someone who only heard talk about them: holds a story about p, hardly knows them.
     const heard = [];
-    (T.R || []).forEach((r) => { if (r.dead || r.old || r.ab.indexOf(p.id) < 0) return; for (const k in r.kn) { const q = T.P[+k]; if (q && (!q.r[p.id] || Math.abs(q.r[p.id][0]) < 15) && heard.indexOf(q) < 0) heard.push(q); } });
+    (T.R || []).forEach((r) => { if (r.dead || r.ab.indexOf(p.id) < 0) return; for (const k in r.kn) { const q = T.P[+k]; if (q && (!r.old || (q.ko && q.ko.indexOf(r.i) >= 0)) && (!q.r[p.id] || Math.abs(q.r[p.id][0]) < 15) && heard.indexOf(q) < 0) heard.push(q); } });
     heard.sort((a, b) => a.id - b.id);
     sp.heard = pick('heard', heard);
+    // Nobody who only heard talk: someone from next door who hardly knows them says what they know of the name.
+    if (!sp.heard && ST.nbAdults) sp.nb = pick('nb', ST.nbAdults(p).filter((q) => !q.r[p.id] || Math.abs(q.r[p.id][0]) < 25).sort((a, b) => a.id - b.id));
     const fn = p.fn, nm = ST.full(p), him = ST.pro(p, 'him'), he = ST.pro(p, 'he');
     SAYROLE.forEach((role) => {
       const q = sp[role]; if (!q) return;
       const v = (list, n) => Z.pick(list, 'sayl', role, q.id, p.id, n || 0);
       const a = q.r[p.id] ? q.r[p.id][0] : 0;
-      const st = storyOf(T, q, p);
+      const st = storyOf(T, q, p, role === 'heard' || role === 'enemy');
       const line = { id: q.id, role: role, t: '', r: -1, stance: null, wrong: false };
-      if (st && (role === 'heard' || role === 'enemy' || (ST.SEV[st[0].k] || 5) >= 6)) {
-        const r = st[0], ver = st[1], stance = ST.stanceOf ? ST.stanceOf(q, r) : 'believes';
+      // A story: whoever only heard the talk and an enemy always tell theirs; anyone who doubts it or won't believe it
+      // says so; the rest only something that matters (ST.SEV 5 and up).
+      const stance0 = st ? (ST.stanceOf ? ST.stanceOf(q, st[0]) : 'believes') : null;
+      if (st && (role === 'heard' || role === 'enemy' || stance0 !== 'believes' || (ST.SEV[st[0].k] || 5) >= 5)) {
+        const r = st[0], ver = st[1], stance = stance0;
         line.r = r.i; line.stance = stance; line.wrong = r.v[ver].tw === 2 || !!(r.x && r.x.unproven);
-        const near = role === 'kin' || role === 'friend', said = near && stance === 'believes' ? ((t) => [t + '. I wish it weren’t so.', t + '. We all know it.']) : SAYW[stance];
-        line.t = v(said(lower1(ST.rumorText(r, ver))).map((t) => t.charAt(0).toUpperCase() + t.slice(1)));
+        if (r.old && stance === 'believes') line.t = v(['Back in ' + ST.year(r.born) + ', ' + lower1(ST.oldText(r, ver)) + '. People don’t forget.', 'Folks still remember ' + ST.year(r.born) + '. ' + ST.oldText(r, ver) + '.']);
+        else {
+          const near = role === 'kin' || role === 'friend', said = near && stance === 'believes' ? ((t) => [t + '. I wish it weren’t so.', t + '. We all know it.']) : SAYW[stance];
+          line.t = v(said(lower1(r.old ? ST.oldText(r, ver) : ST.rumorText(r, ver))).map((t) => t.charAt(0).toUpperCase() + t.slice(1)));
+        }
       } else if (p.tag && ST.tagWords && role !== 'kin' && role !== 'friend' && ST.tagPts(q, p, 1)) {
         const w = ST.tagWords(p.tag, p); if (w) line.t = 'That’s ' + nm + '. ' + w[1];
       }
       if (!line.t) {
         // What is between them on record: a favour p did them, a grudge with its year.
         const fe = p.fe && p.fe[q.id], gr = q.why['grudge' + p.id], ge = gr != null ? T.ei[gr] : null;
-        if ((role === 'friend' || role === 'kin' || role === 'work') && fe && a > 0) line.t = v([fn + ' was there for me when I needed it.', 'I still owe ' + fn + ' one.', fn + ' helped me out once. I don’t forget a thing like that.']);
+        const pg = p.why['grudge' + q.id], pge = pg != null ? T.ei[pg] : null, pub = (e) => e && e.d <= day && !(e.x && e.x.s);
+        if ((role === 'kin' || role === 'friend') && pub(pge)) line.t = v(['We had a falling-out in ' + ST.year(pge.d) + '. I hope ' + he + ' forgives me someday.', 'Things haven’t been right between us since ' + ST.year(pge.d) + '. That’s on me.']);
+        else if ((role === 'friend' || role === 'work') && fe && a > 0) line.t = v([fn + ' was there for me when I needed it.', 'I still owe ' + fn + ' one.', fn + ' helped me out once. I don’t forget a thing like that.']);
         else if (role === 'enemy' && ge && ge.d <= day && !(ge.x && ge.x.s && ge.w.indexOf(q.id) < 0)) line.t = v(['Not since ' + ST.year(ge.d) + '. I haven’t forgotten.', 'We haven’t been right since ' + ST.year(ge.d) + '.', 'Ask anybody what happened in ' + ST.year(ge.d) + '.']);
         else if (role === 'friend') line.t = v(['Best friend I’ve got.', 'I’d do anything for ' + fn + '.', fn + '? One of the good ones.', 'You won’t find better than ' + fn + '.']);
         else if (role === 'enemy') line.t = (q.r[p.id] && q.r[p.id][4]) ? v(['We don’t speak. That’s all I’ll say.', 'Don’t get me started on ' + fn + '.']) : v(['Don’t get me started on ' + fn + '.', 'I keep my distance from ' + him + '.', 'Let’s just say we don’t see eye to eye.']);
         else if (role === 'work') line.t = a > 20 ? v(['Good to work with. Shows up.', fn + ' pulls ' + ST.pro(p, 'his') + ' weight.']) : a < -10 ? v(['Does the least ' + he + ' can get away with.', 'I don’t say much to ' + him + ' at work.']) : v(['Keeps to ' + ST.pro(p, 'himself') + ' at work.', 'Does the job.']);
         else if (role === 'kin') { const rel = ST.relLabel ? ST.relLabel(q, p) : ''; line.t = (rel && !/^(Knows|Neighbor)/.test(rel) ? 'That’s my ' + rel.toLowerCase().replace(/^late /, '') + '. ' : '') + (a > 30 ? v(['Proud of ' + him + '.', 'I worry about ' + him + ' some.', 'Wouldn’t trade ' + him + ' for anything.']) : a < -10 ? v(['We don’t talk much these days.', 'Family is family. That’s all.']) : v(['We get along.', 'Family. You know how it is.'])); }
-        else {
+        else if (role === 'nb') {
+          const f = ST.W && ST.W.famName ? ST.W.famName(p) : null;
+          line.t = f && f.s >= 8 ? v(['Lives just down from us. The ' + p.bn + 's are good people.', 'Waves when ' + he + ' goes by. Good family, the ' + p.bn + 's.']) : f && f.s <= -8 ? v(['Lives next door. You know how the ' + p.bn + 's are.', 'We keep to our side of the fence.']) : v(['Lives next door. Keeps to ' + ST.pro(p, 'himself') + ', mostly.', 'I see ' + him + ' over the fence now and then. Seems all right.']);
+        } else {
           const f = ST.W && ST.W.famName ? ST.W.famName(p) : null;
           line.t = f ? (f.s >= 8 ? 'The ' + p.bn + 's? Good people, always have been.' : f.s <= -8 ? 'You know how the ' + p.bn + 's are.' : 'Don’t really know ' + him + '. ' + p.bn + ', isn’t it?') : 'Don’t really know ' + him + '.';
         }

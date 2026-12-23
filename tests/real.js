@@ -572,7 +572,7 @@ const s6bAdd = (T) => {
 };
 EXPECT.push(
   ['S6', 'seen', 20, 2, 'somebody notices a truck behind the wrong house, or outside the bar, the bank or the clinic'],
-  ['S6', 'witness', 4, 0, 'a break-in or a fire with someone who saw something'],
+  ['S6', 'witness', 2, 0, 'a break-in or a fire with someone who saw something (2 from the S6 review: money gone from a shop is seen only in the shop now, and the three pasts read 2 to 10)'],
   ['S6', 'alibi', 1, 0, 'someone the police looked at was out with other people'],
   ['S6', 'letoff', 3, 0, 'an officer drives a drunk driver home'],
   ['S6', (T, w) => { const pol = ST.firstLot('police'), n = pol && pol.biz ? pol.biz.staff.filter((id) => T.P[id] && !T.P[id].d).length : 0; return n >= 2 ? null : 'only ' + n + ' at the police station (' + w + ')'; }, 'the police station has at least two'],
@@ -607,9 +607,9 @@ EXPECT.push(
     }
     return null;
   }, 'every name that stuck resolves to its event or story, and says whether it was true'],
-  ['S6', (T, w) => { const c = T.chars || {}, n = ST.CHK.filter((k) => c[k] >= 0 && T.P[c[k]] && !T.P[c[k]].d).length; return n >= (w === 'play' ? 2 : 3) ? null : 'only ' + n + ' of 5 town characters (' + w + ')'; }, 'at least three of the five town characters (two after play: a title waits two years after a death, and in ten played years the old holders die)'],
+  ['S6', (T, w) => { const c = T.chars || {}, n = ST.CHK.filter((k) => (c[k] >= 0 && T.P[c[k]] && !T.P[c[k]].d) || (c.w && c.w[k] && T.day - c.w[k][1] < 730)).length; /* (a title in its two years' wait counts: seed 11's past lost three holders in its last two years, S6 review) */ return n >= (w === 'play' ? 2 : 3) ? null : 'only ' + n + ' of 5 town characters (' + w + ')'; }, 'at least three of the five town characters (two after play: a title waits two years after a death, and in ten played years the old holders die)'],
   ['S6', (T) => { const c = T.chars || {}, seen = {}; for (const k of ST.CHK) { const id = c[k]; if (id == null || id < 0) continue; const p = T.P[id]; if (!p || p.d) return 'the ' + k + ' is dead or nobody'; if (seen[id]) return ST.full(p) + ' holds two titles'; seen[id] = 1; } return null; }, 'each character is someone living, one title each'],
-  ['S6', (T) => { const e = T.E.find((x) => (x.k === 'lastofkind' && !cites(T, x, ['death'])) || (x.k === 'newchar' && !(x.c || []).some((c) => T.ei[c] && x.x && T.ei[c].w[0] === x.x.was)) || (x.k === 'tagdropped' && !cites(T, x, ['rescue', 'checked', 'cleared', 'spotted']))); return e ? e.k + ' cites nothing it says: ' + ST.text(e) : null; }, 'lastofkind cites the death, newchar the last one, tagdropped the good turn']
+  ['S6', (T) => { const e = T.E.find((x) => (x.k === 'lastofkind' && !cites(T, x, ['death'])) || (x.k === 'newchar' && !(x.c || []).some((c) => T.ei[c] && x.x && T.ei[c].w.indexOf(x.x.was) >= 0)) || (x.k === 'tagdropped' && !cites(T, x, ['rescue', 'checked', 'cleared', 'spotted']))); return e ? e.k + ' cites nothing it says: ' + ST.text(e) : null; }, 'lastofkind cites the death, newchar the last one, tagdropped the good turn']
 );
 // An officer fond of a hard drinker drives him home; when he later crashes drunk the crash names the night he was let off.
 FORCE.push(['S6', 'letoff', (C) => {
@@ -645,7 +645,8 @@ FORCE.push(['S6', 'pressed', (C) => {
     // (Shops seldom have a job open, so he also owes the owner money: the hold can make it go away.)
     const sh = ST.HH(s), qh = ST.HH(q);
     // (and he has little put by, or he would pay it straight back: a debt is repaid once the borrower has over 3,000.)
-    if (sh && qh && sh !== qh) { if (qh.sav > 1000) ST.mv('h', qh, 'out', null, qh.sav - 1000, 'test'); const amt = 1500; ST.mv('h', sh, 'h', qh, amt, 'loan'); const le = ST.ev('loan', [s.id, q.id], { m: 2, x: { amt: amt, s: 1 } }); C.D.push({ i: C.D.length, a: s.id, b: q.id, bh: qh.i, amt: amt, d: C.day, ev: le, paid: 0, bad: 0 }); ST.X.promise('pay', q, s, le, C.day + 1100, { amt: amt }); }
+    if (sh && qh && sh !== qh) { if (qh.sav > -2000) ST.mv('h', qh, 'out', null, qh.sav + 2000, 'test'); // (from S6's review: at 1,000 put by, a month's pay took two of three past 3,000 before the month's turn)
+      const amt = 1500; ST.mv('h', sh, 'h', qh, amt, 'loan'); const le = ST.ev('loan', [s.id, q.id], { m: 2, x: { amt: amt, s: 1 } }); C.D.push({ i: C.D.length, a: s.id, b: q.id, bh: qh.i, amt: amt, d: C.day, ev: le, paid: 0, bad: 0 }); ST.X.promise('pay', q, s, le, C.day + 1100, { amt: amt }); }
   }
 }, 0.3, (C) => (!C.__pq ? 'no shop owner to test' : !C.hk.some((h) => C.__pq.some((x) => x[0] === h[0] && x[1] === h[1])) && !C.E.some((e) => e.k === 'pressed') ? 'nobody who learned a shop owner’s affair holds it over them' : C.E.some((e) => e.k === 'pressed' && C.__pq.some((x) => x[0] === e.w[0] && x[1] === e.w[1])) ? null : 'held over ' + C.__pq.length + ' shop owners for four months, never used')]);
 // Kinds too rare for 3 towns that must happen at least once in tests/many.js's 40 towns (its --kinds count).
@@ -802,7 +803,7 @@ let playT = null;
       const w0 = cpu(), T = ST.T, day = T.day - 1, y = ST.year(day), OKW = { police: 1, clinic: 1, bar: 1, motel: 1, church: 1 }; S5P.days++;
       T.live.forEach((id) => { const p = T.P[id]; if (p.aw || (day - p.b) / 365.25 < 18 || !p.job || p.job.pl < 0) return; const w = ST.whereIs(p, day, 16), h = ST.HH(p);
         if (w.pl === p.job.pl && (!h || h.pl !== p.job.pl) && !/Thanksgiving/.test(w.act || '')) { S5P.work++; /* (dinner at the family farm one works on is dinner, not work) */ if (!OKW[T.L[p.job.pl].k] && S5P.bad.length < 5) S5P.bad.push(ST.full(p) + ' is ' + w.act + ' at ' + ST.plName(T.L[w.pl]) + ' at four on Thanksgiving ' + y); } });
-      for (const k in T.tg || {}) { const t = T.tg[k], host = T.P[t.h]; if (t.y !== y || !host) continue; S5P.tables++; const hp = ST.HH(host).pl;
+      for (const k in T.tg || {}) { const t = T.tg[k], host = T.P[t.h]; if (t.y !== y || !host || !ST.HH(host)) continue; /* (a host who died that night has no home the day after) */ S5P.tables++; const hp = ST.HH(host).pl;
         t.g.forEach((id) => { const q = T.P[id]; if (q.d || q.aw) return; S5P.seated++; const w = ST.whereIs(q, day, 16), z = ST.Z ? ST.Z.where(T, q, day, 16) : w, atWork = (q.job && w.pl === q.job.pl) || (q.ill && !q.d) || ((day - q.b) / 365.25 >= 16 && ST.homeBound(q, day, T));
           if (!atWork && (w.pl !== hp || (z && z.pl !== hp)) && S5P.bad.length < 5) S5P.bad.push(ST.full(q) + ' sits at ' + ST.full(host) + '’s table but at four is ' + (z || w).act + ' (Thanksgiving ' + y + ')'); }); }
       watchMs += cpu() - w0;

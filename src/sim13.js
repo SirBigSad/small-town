@@ -212,7 +212,7 @@
       case 'color': return from(L.color, ltH(p, key, 0));
       case 'cereal': return from(L.cereal, ltH(p, key, 0));
       case 'toy': return from(L.toy, ltH(p, key, 0));
-      case 'truck': { if (a < 16 || p.d || p.aw) return null; const T = ST.T, h = T && p.hh >= 0 ? T.H[p.hh] : null, t = h && !h.gone ? h.truck : null; if (!t) return null; const c = ST.truckCol ? ST.truckCol(h) : 0; return 'a ' + D.COLORS[c] + ' ’' + String(t.y).slice(2) + ' ' + t.mk; }
+      case 'truck': { if (a < 16 || p.d || p.aw) return null; const T = ST.T, h = T && p.hh >= 0 ? T.H[p.hh] : null, t = h && !h.gone ? h.truck : null; if (!t) return null; const c = ST.truckCol ? ST.truckCol(h) : 0; return 'a ' + D.COLORS[c] + ' ’' + String(t.y).slice(2) + ' ' + (ST.truckMk ? ST.truckMk(t.mk, t.y) : t.mk); }
       case 'dream': {
         // Growing up is the reason it changes: one answer for each three years of childhood; now and then a parent's job.
         const band = Math.floor(a / 3), r = ltH(p, key, band), T = ST.T, par = T ? p.pa.map((id) => (id >= 0 ? T.P[id] : null)).filter((q) => q && q.job && !q.d) : [];

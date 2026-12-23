@@ -2136,7 +2136,8 @@ ST.GUIDE.forEach((c, i) => draw('guide ' + c[0], () => UI.guide(A), () => { V.ar
     if (/undefined|NaN|\[object/.test(card)) bad('the Thanksgiving card reads undefined');
     if (UI.tableCard({}, { day: day + 3, hour: 14 })) bad('a Thanksgiving card on an ordinary day');
     // Someone at a table (not the host): the People tab, and the strip at four.
-    const t = tabs[0], g = t.guests.find((q) => q !== t.host && !q.job), hp = ST.HH(t.host).pl;
+    const hosts = {}; for (const k in TC.tg) if (TC.tg[k].y === want[0]) hosts[TC.tg[k].h] = 1; // (a guest who hosts a table of their own reads Hosts Thanksgiving)
+    const t = tabs[0], g = t.guests.find((q) => q !== t.host && !q.job && !hosts[q.id]), hp = ST.HH(t.host).pl;
     if (g) {
       const pg = txt2(dr('s5a ties', (A2) => UI.person(A2), (V2) => { V2.arg = g.id; V2.tab = 'ties'; }));
       if (pg.indexOf('Thanksgiving at ' + t.host.fn + '’s') < 0) bad(ST.full(g) + '’s People tab does not say Thanksgiving at ' + t.host.fn + '’s');
@@ -2312,13 +2313,15 @@ ST.GUIDE.forEach((c, i) => draw('guide ' + c[0], () => UI.guide(A), () => { V.ar
     else {
       const q = live.find((x) => (x.ko || []).indexOf(r.i) >= 0 && r.ab.indexOf(x.id) < 0) || live.find((x) => (x.ko || []).indexOf(r.i) >= 0);
       const det = txt2(dr('s6a mind', (A2) => UI.person(A2), (V2) => { V2.arg = q.id; V2.tab = 'mind'; }));
-      if (!/Old talk/.test(det) || !/still remembers it/.test(det)) bad(ST.full(q) + '’s Details do not list the old talk'); else n++;
+      if (!/Old talk/.test(det) || !/Still on (his|her|their) mind/.test(det) || !/Back in \d{4}: /.test(det)) bad(ST.full(q) + '’s Details do not list the old talk'); else n++;
+      { const s0 = P(r.ab.find((id) => P(id) && ST.here(P(id)))); const ds = s0 ? txt2(dr('s6a about', (A2) => UI.person(A2), (V2) => { V2.arg = s0.id; V2.tab = 'mind'; })) : ''; if (s0 && !/What the town still remembers about/.test(ds)) bad(ST.full(s0) + '’s Details do not say what the town remembers about ' + ST.pro(s0, 'him')); else n++; }
       const rp = txt2(dr('s6a rumor', (A2) => UI.rumor(A2), (V2) => { V2.arg = r.i; }));
-      if (!/Old talk now/.test(rp) || !/still remembered by/.test(rp)) bad('an old story’s page does not say it is still remembered'); else n++;
+      if (!/Old talk now/.test(rp) || !/Nobody brings it up any more/.test(rp) || /Common knowledge now/.test(rp) || /remembered by 0/.test(rp)) bad('an old story’s page does not say it is old talk, or says it is common knowledge too'); else n++;
       const tw = txt2(dr('s6a town', (A2) => UI.more(A2)));
       if (!/Old talk/.test(tw)) bad('the Town tab has no Old talk row'); else n++;
       const pl = dr('s6a people', (A2) => UI.people(A2), (V2) => { V2.pf = 'g:oldtalk'; });
       if (r.ab.filter((id) => P(id) && ST.here(P(id))).some((id) => pl.indexOf(ST.full(P(id))) < 0)) bad('People’s Old talk group leaves out someone the old talk is about'); else n++;
+      if (!/Back in \d{4}: /.test(pl)) bad('People’s Old talk rows do not say what the story was'); else n++;
       [det, rp, tw, pl].forEach((h) => { if (BAD.test(h)) bad('an S6-A screen reads wrong'); });
     }
     // Told in confidence, then betrayed: the chip under the secret and the line on Bad blood.
@@ -2398,9 +2401,10 @@ ST.GUIDE.forEach((c, i) => draw('guide ' + c[0], () => UI.guide(A), () => { V.ar
     const pol = ST.firstLot('police'), off = pol && pol.biz.staff.map(P).find((q) => q && !q.d), drv = live.find((q) => !off || q.id !== off.id);
     if (!off) bad('no officer');
     else {
+      const lo0 = ST.T.E.filter((e) => e.k === 'letoff' && e.w[1] === off.id).length, low = W.numw(lo0 + 2).toLowerCase(); // (the officer may have let some off already)
       ST.ev('letoff', [drv.id, off.id], { m: 2, h: 23, x: { s: 1 } }); ST.ev('letoff', [live[3].id, off.id], { m: 2, h: 23, x: { s: 1 } }); ST.ev('dui', [live[4].id], { m: 2, x: { of: off.id } });
       const op = txt2(dr('s6b officer', (A2) => UI.person(A2), (V2) => { V2.arg = off.id; V2.tab = 'now'; }));
-      if (!/Let off two drivers, booked (one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|[0-9,]+)\./.test(op)) bad('the officer’s Now tab does not count the drivers let off'); else n++;
+      if (!new RegExp('Let off ' + low + ' drivers, booked (one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|[0-9,]+)\\.').test(op)) bad('the officer’s Now tab does not count the drivers let off'); else n++;
     }
     const s = live.find((q) => q.job && q.job.role === 'owner'), q = live.find((x) => s && x !== s && x.hh !== s.hh);
     if (!s) bad('no shop owner');

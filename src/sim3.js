@@ -615,6 +615,7 @@
       const won = (s > 0) === pass;
       (pass ? ay : nay).forEach((id) => { if (id !== p.id) ST.bump1(p, P(id), won ? 3 : -5, 0); });
     });
+    ST.crankAt(e, is); // the crank's words in the paper (S6-C, R28)
     if (pass) { c.issues = c.issues.filter((i) => i !== is); enact(is, e); }
     else {
       is.tries++; is.last = e; is.next = C.day + 200 + ri(200); c.lastFail = e;

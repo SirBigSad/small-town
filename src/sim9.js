@@ -31,7 +31,7 @@
   ST.KCHK.push((T) => { const o = ST.K(T).rev; if (!o || o.R !== T.R) return null; for (const k in o.m) for (let i = 0; i < o.m[k].length; i++) { const r = T.R[o.m[k][i]]; if (!r || String(r.ev) !== k) return 'the talk-by-event list names a rumour another event started'; } return null; });
 
   // ---------- The town never forgets (R19; I4) ----------
-  // Talk dies down 520 days after it started or was last dredged up (r.re). Serious talk (ST.SEV 6 or more) that came
+  // Talk dies down 520 days after it started or was last dredged up (r.re). Serious talk (ST.SEV 7 or more) that came
   // out or reached five people, about someone still here, becomes old talk instead (r.old = 1): each who heard it
   // moves it from what they talk about (p.kn) to what they remember (p.ko, the last 8; oldest first out). Nobody passes
   // old talk on (gossip reads p.kn only); it comes back when someone raises it (dredged). Old talk is never also dead.
@@ -50,7 +50,9 @@
     const R = T.R;
     for (let i = 0; i < R.length; i++) {
       const r = R[i]; if (r.dead || r.old || day - (r.re || r.born) <= 520) continue;
-      if ((ST.SEV[r.k] || 5) >= 6 && (r.pub || r.n >= 5) && aboutHere(T, r)) toOld(T, r);
+      // (SEV 7 and up: the plan's fallback once the stage's save passed its budget, S6 review: old talk keeps everyone who
+      // heard it for good, and the drinking, a firing and fights were most of it.)
+      if ((ST.SEV[r.k] || 5) >= 7 && (r.pub || r.n >= 5) && aboutHere(T, r)) toOld(T, r);
       else { r.dead = 1; if (r.dq) r.dq = null; if (r.no) r.no = null; for (const k in r.kn) { const q = T.P[+k]; if (q && q.ko) koDel(q, r.i); } } // talk that died down keeps no doubters (S2-A), and nobody remembers it as old talk (law k-old: old talk made live again and then let die)
     }
   };
@@ -89,13 +91,16 @@
   // of everyone, if they remember. The candidate loses standing and votes (X.voteScore, race.dr).
   ST.dredgeRace = (race, cz) => {
     const T = ST.T; if (!race) return;
+    // (Only a real candidates' night: a race announced or following an election. The first race of a new town has
+    // only the founding to follow, S6 review.)
+    const ce = cz != null && cz >= 0 ? T.ei[cz] : null; if (!ce || (ce.k !== 'announce' && ce.k !== 'election')) return;
     const ids = {}, cands = [];
     race.c.concat(race.m).forEach((id) => { const p = T.P[id]; if (p && here(p) && !ids[id]) { ids[id] = 1; cands.push(p); } });
     if (!cands.length) return;
     const best = oldTalkAbout(T, ids, -10), hall = ST.firstLot('hall');
     for (let i = 0; i < cands.length; i++) {
       const c = cands[i], b = best[c.id]; if (!b || !ch(0.5)) continue;
-      dredge(T, b[0], c, b[1], [b[1].ev, cz], 'race', hall ? hall.i : -1, 19);
+      dredge(T, b[0], c, b[1], [X.hold(b[1].ev), X.hold(cz)], 'race', hall ? hall.i : -1, 19); // (kept, so the question still names its race)
       c.rep = clamp(c.rep - 8, -100, 100); (race.dr || (race.dr = {}))[c.id] = 1;
     }
   };
@@ -169,10 +174,11 @@
     }
     return best;
   };
-  ST.hook('month', (C) => {
-    const T = ST.T;
-    for (let i = 0; i < T.live.length; i++) {
-      const p = T.P[T.live[i]]; if (p.aw || p.jail || C.day - p.b < 5844) continue; // 16 and up
+  // (On each household's own day of the month, S5-D's calendar: on the 1st every month's confidings piled on January 1.)
+  ST.hook('hh', (h) => {
+    const T = ST.T, C = ST.C, m = h.m.slice();
+    for (let i = 0; i < m.length; i++) {
+      const p = T.P[m[i]]; if (!p || p.d || p.aw || p.jail || C.day - p.b < 5844) continue; // 16 and up
       const s = ownSecret(T, p); if (!s) continue;
       let r = s[2] || rumourOf(T, s[1], p);
       if (r && (r.pub || r.dead || r.old)) continue; // out already, or old news
@@ -265,7 +271,7 @@
   ST.coverUp = (p, e) => {
     const T = ST.T, b = p.ch && p.ch.bf >= 0 ? T.P[p.ch.bf] : null;
     if (!b || !here(b) || b.jail || Math.abs(b.b - p.b) > 1500 || ST.aff(b, p) < 30 || !ch(0.5)) return -1;
-    const c = ev('covered', [b.id, p.id], { m: 1, h: 23, c: [e], x: { s: 1 } });
+    const c = ev('covered', [b.id, p.id], { m: 2, h: 23, c: [e], x: { s: 1 } });
     ST.bump(p, b, 4, 8);
     return c;
   };
@@ -364,10 +370,11 @@
     ST.learn(q, r, 0, null);
     return e;
   };
-  ST.hook('month', (C) => {
-    const T = ST.T;
-    for (let i = 0; i < T.live.length; i++) {
-      const p = T.P[T.live[i]]; if (p.aw || p.jail || p.d) continue;
+  // (On each household's own day of the month, as the confidings above.)
+  ST.hook('hh', (h0) => {
+    const T = ST.T, C = ST.C, m = h0.m.slice();
+    for (let i = 0; i < m.length; i++) {
+      const p = T.P[m[i]]; if (!p || p.aw || p.jail || p.d) continue;
       if (p.afr != null && p.afr >= 0) {
         const o = T.P[p.afr]; if (!o || !here(o) || o.aw || o.jail || !ch(0.15)) continue;
         const oh = HH(o); if (!oh || oh.pl < 0) continue;
@@ -393,7 +400,7 @@
     // A loan from the bank in the last three months (not a mortgage): seen going into the bank.
     const bk = ST.firstLot('bank');
     if (bk && T.BL) for (let i = 0; i < T.BL.length; i++) {
-      const b = T.BL[i]; if (b.why === 'house' || C.day - b.d > 90 || !okE(T, b.ev)) continue;
+      const b = T.BL[i]; if (b.h !== h0.i || b.why === 'house' || C.day - b.d > 90 || !okE(T, b.ev)) continue;
       const p = T.P[b.p], h = T.H[b.h]; if (!p || !here(p) || p.aw || !h || h.gone || !ch(0.08)) continue;
       const ad = ST.adults(h).map((q) => q.id); if (!ad.length) continue;
       sawIt(T, p, liveTalk(T, 'debt', ad, b.ev, ad), bk.i, 'bank', [b.ev], { why: b.why });
@@ -403,32 +410,36 @@
   // ---------- Witnesses and alibis (R25) ----------
   // A break-in, a fire someone set, a theft from a shop: everyone whereIs puts at home with a line to the place (and up,
   // at night), out on the same street, or at the bar at closing time may have seen something. Each rolls for a true clue
-  // (nerve and wit); someone nosy who is not very honest, or who hates someone, may name that one instead. c.wit holds
-  // [witness, named, 1 true or 0 false] (6 at most).
+  // (nerve and wit); someone nosy who is not very honest, or who hates someone, may name that one instead. Money gone
+  // from a shop (theft) is seen only by someone in the shop at that hour ('shop'). One witness a household, each with
+  // their own event. c.wit holds [witness, named, 1 true or 0 false] (4 at most).
   const WITK = { burglary: 1, arson: 1, theft: 1 };
   const witnesses = (T, c) => {
     const e = T.ei[c.ev], l = T.L[c.pl]; if (!e || !l) return;
     const day = e.d, hr = e.h, night = hr >= 23 || hr < 6, seesL = ST.sightlines(l.i), up = {};
     if (night && ST.awake) { const a = ST.awake(T, day, hr); for (let i = 0; i < a.length; i++) up[a[i][0]] = 1; }
-    const v = c.v >= 0 ? T.P[c.v] : null, vh = v ? HH(v) : null, wit = [];
-    for (let i = 0; i < T.live.length && wit.length < 6; i++) {
-      const q = T.P[T.live[i]]; if (q.aw || q.jail || q.d || ageAt(q, day) < 14 || q.id === c.cu || (vh && q.hh === vh.i)) continue;
+    const v = c.v >= 0 ? T.P[c.v] : null, vh = v ? HH(v) : null, wit = [], hhs = {}, shop = c.k === 'theft';
+    for (let i = 0; i < T.live.length && wit.length < 4; i++) {
+      const q = T.P[T.live[i]]; if (q.aw || q.jail || q.d || ageAt(q, day) < 14 || q.id === c.cu || (vh && q.hh === vh.i) || hhs[q.hh]) continue;
       const h = HH(q), home = h ? h.pl : -1, at = ST.whereIs(q, day, hr).pl;
       let how = '';
-      if (at >= 0 && at === home) { if (seesL.indexOf(home) >= 0 && (!night || up[q.id])) how = 'home'; }
+      if (shop) { if (at === l.i) how = 'shop'; }
+      else if (at >= 0 && at === home) { if (seesL.indexOf(home) >= 0 && (!night || up[q.id])) how = 'home'; }
       else if (at >= 0) { const o = T.L[at]; if (o && ((o.st === l.st && ST.isPublic(at)) || (o.k === 'bar' && (hr >= 23 || hr < 2)))) how = o.k === 'bar' ? 'bar' : 'out'; }
       if (!how) continue;
       const cu = c.cu >= 0 ? T.P[c.cu] : null;
+      const n0 = wit.length;
       if (cu && !cu.d && ch((q.t[TR.nerve] + q.t[TR.wit]) / 400)) wit.push([q.id, cu.id, 1, how]);
       else if (q.t[TRN] > 60 && ch(0.25)) {
         let foe = null, fv = q.t[TR.honest] < 40 ? 0 : -30;
         for (const k in q.r) { const a = q.r[k][0]; if (a >= fv) continue; const o = T.P[+k]; if (!o || !here(o) || o.jail || ageAt(o, day) < 16 || o.id === c.cu || (v && o.id === v.id) || ST.kin(q, o)) continue; foe = o; fv = a; }
         if (foe && fv < -10) wit.push([q.id, foe.id, 0, how]);
       }
+      if (wit.length > n0) hhs[q.hh] = 1;
     }
     if (!wit.length) return;
     c.wit = wit.map((x) => [x[0], x[1], x[2]]);
-    for (let i = 0; i < wit.length && i < 3; i++) ev('witness', [wit[i][0], wit[i][1]], { m: 2, p: c.pl, h: Math.min(23, hr + 10), c: [c.ev], x: { cs: c.i, k: c.k, t: wit[i][2], how: wit[i][3], st: l.st || '' } });
+    for (let i = 0; i < wit.length; i++) ev('witness', [wit[i][0], wit[i][1]], { m: 2, p: c.pl, h: Math.min(23, hr + 10), c: [c.ev], x: { cs: c.i, k: c.k, t: wit[i][2], how: wit[i][3], st: l.st || '' } });
   };
   const caseOpen0 = X.caseOpen;
   X.caseOpen = (k, evId, cu, v, pl) => { const c = caseOpen0(k, evId, cu, v, pl); if (WITK[k]) witnesses(ST.T, c); return c; };
@@ -441,9 +452,9 @@
     const at = ST.whereIs(s, e.d, e.h).pl, h = HH(s); if (at < 0) return false;
     let n = 0;
     if (h && at === h.pl) {
-      // At home: only with two or more grown-ups of the house home too, and the police believe a family half the time.
+      // At home: only with another grown-up of the house home too, and the police believe a family half the time.
       for (let i = 0; i < h.m.length; i++) { const q = T.P[h.m[i]]; if (q && q !== s && !q.aw && !q.jail && !q.d && ageAt(q, e.d) >= 16 && ST.whereIs(q, e.d, e.h).pl === at) n++; }
-      if (n < 2 || ST.hashK(T.seed, s.id, c.i, 'fam') < 0.5) return false;
+      if (n < 1 || ST.hashK(T.seed, s.id, c.i, 'fam') < 0.5) return false;
     } else {
       for (let i = 0; i < T.live.length && n < 8; i++) { const q = T.P[T.live[i]]; if (q === s || q.aw || q.jail || q.d || ageAt(q, e.d) < 6) continue; if (ST.whereIs(q, e.d, e.h).pl === at) n++; }
       if (n < 2) return false;
@@ -457,13 +468,15 @@
   // Each officer leans one way or the other (p.lean, -30 to 30, one roll when hired). A driver pulled over drunk may be
   // driven home instead of booked: the officer's kindness, how he feels about them, kin, their standing and their
   // family's name, his lean and a roll, against 55 ('letoff', Only you know). The town's count of who gets let off
-  // (pol.biz.fair: +1 for someone well thought of, -1 for someone who isn't) past 5 brings the police before the council.
+  // (pol.biz.fair: +1 for someone well thought of, kin or from a good name, -1 for someone who isn't) past 3 brings the
+  // police before the council, and so does a driver let off who later kills someone (ST.letoffOut).
   const hire0 = ST.hire;
   ST.hire = (p, pl, role, cause) => { hire0(p, pl, role, cause); if (pl && pl.k === 'police' && role !== 'owner' && !p.lean) p.lean = ST.ri(61) - 30; };
   Object.assign(ST.SEV, { letoff: 6 });
   // (The plan's bar of 55 let nobody off in 54 stops over the pasts of seeds 3, 7 and 11: a driver who drinks hard has
-  // a low standing, so the sum before the roll is about -15. At 40 about one stop in nine ends in a ride home.)
-  const LETOFF = 40;
+  // a low standing, so the sum before the roll is about -15. At 40 about one stop in nine ended in a ride home, 0 to 4 in
+  // a town's past; at 30 about one in five.)
+  const LETOFF = 30;
   ST.stopped = (p) => {
     const T = ST.T, pol = ST.firstLot('police'); if (!pol || !pol.biz || !pol.biz.staff.length) return { e: -1, o: null };
     const st = pol.biz.staff.map((id) => T.P[id]).filter((q) => q && here(q) && q.job && q !== p); if (!st.length) return { e: -1, o: null };
@@ -473,8 +486,8 @@
     const e = ev('letoff', [p.id, o.id], { m: 2, h: 23, c: [X.hold(p.why.drinking)], x: { s: 1 }, f: 1 });
     X.owe(o, p, e); p.why.letoff = e;
     const r = ST.rumor('letoff', [p.id, o.id], e, [p.id, o.id]); T.ei[e].x.r = r.i;
-    pol.biz.fair = (pol.biz.fair || 0) + (p.rep > 30 ? 1 : p.rep < 0 ? -1 : 0);
-    if (pol.biz.fair > 5) ST.raise('police', e, { inc: 1, by: -1 });
+    pol.biz.fair = (pol.biz.fair || 0) + (p.rep > 10 || kin || (ST.famS && ST.famS(p) > 10) ? 1 : p.rep < -20 ? -1 : 0);
+    if (pol.biz.fair > 3) ST.raise('police', e, { inc: 1, by: -1 });
     return { e: e, o: o };
   };
   // Booked by an officer who never liked the family: they remember it as being picked on.
@@ -490,6 +503,7 @@
     X.out(le.i);
     const r = le.x.r != null ? T.R[le.x.r] : null; if (r && !r.pub) ST.goPub(r);
     const o = T.P[le.w[1]]; if (o && !o.d) o.rep = clamp(o.rep - 30, -100, 100);
+    ST.raise('police', le.i, { inc: 1, by: -1 }); // a stop that went wrong comes before the council
   };
   // Where they stand on looking into the police: anyone picked on, or who knows of a driver let off, is for it; the
   // police and their families, and anyone who was let off, against.
@@ -516,10 +530,11 @@
     const had = r.kn[q.id] != null; learn0(q, r, ver, from, look);
     if (had || !LEVK[r.k] || r.kn[q.id] !== ver || r.pub) return;
     const T = ST.T; if (!T.hk || !isTrue(T, r, ver) || ageAt(q, ST.C.day) < 21) return;
+    if ((r.dq && r.dq[q.id]) || (r.no && r.no[q.id])) return; // only a story they believe
     const w = r.v[ver].w;
     for (let i = 0; i < w.length; i++) {
       const s = T.P[w[i]]; if (!s || s === q || !here(s) || s.sp === q.id || s.hh === q.hh || !placed(T, s)) continue;
-      if (!(q.t[TR.honest] < 35 || ST.aff(q, s) < -30)) continue;
+      if (!(q.t[TR.honest] < 40 || ST.aff(q, s) < -30)) continue; // (35 held almost nothing over anyone)
       let dup = false; for (let n = 0; n < T.hk.length; n++) if (T.hk[n][0] === q.id && T.hk[n][1] === s.id) { dup = true; break; }
       if (dup) continue;
       T.hk.push([q.id, s.id, r.i, 0, 0]); if (T.hk.length > HKMAX) T.hk.shift();
@@ -582,11 +597,14 @@
   // ---------- A name that sticks (R27) ----------
   // Once a year, the story most of the town believes about each grown-up becomes what people call them (p.tag: [key,
   // since, sign, true]): a big event of the last 25 years about them (key 'e' and its id) or public talk (key 'r', the
-  // rumour, ':' and the version believed). Its weight is m times those who believe it (for news, everyone who was
-  // here), less half its years, and it has to pass a line; it lasts 15 years, up to 25 for the heaviest. A big act of
+  // rumour, ':' and the version believed). Its weight is m times how far it reached (100 for news everyone who was here
+  // heard; for talk, 100 once a quarter of the grown-ups believe it), times the kind's weight, less half its years, and
+  // it has to pass a line (120): it lasts 15 years, up to 25 for the heaviest. (The plan's m times the believers put every
+  // event at 750 or more, so every one lasted 25 years and the line never mattered.) Someone jailed for what they did not
+  // do carries the name all the same, and only you know it was never true. A big act of
   // goodness ends a shameful one ('tagdropped'). Owners hiring, parents at a wedding, voters, jurors and strangers
   // meeting them read it (ST.tagPts), kin at a third.
-  const TAGE = { rescue: [1, 0, 1], checked: [1, 0, 1], crash: [-1, 0, 1], jailed: [-1, 0, 1], killing: [-1, 0, 1.5], embezzle: [-1, 0, 1], huntaccident: [-1, 1, 1], dogbite: [-1, 0, 0.35] };
+  const TAGE = { rescue: [1, 0, 1], checked: [1, 0, 1], crash: [-1, 0, 1], jailed: [-1, 0, 1], killing: [-1, 0, 1.5], embezzle: [-1, 0, 1], huntaccident: [-1, 1, 1], dogbite: [-1, 0, 0.45] };
   const TAGR = { affair: 1, theft: 1, arson: 1 };
   const HERO = { rescue: 1, checked: 1, cleared: 1, spotted: 1 };
   const TAGLINE = 120;
@@ -610,23 +628,29 @@
     for (let i = 0; i < ks.length; i++) { const k = ks[i] >= 0 ? T.P[ks[i]] : null; if (k && k.tag && !k.d && !k.aw && k !== o && tagBel(o, k.tag)) return k.tag[2] * cap / 3; }
     return 0;
   };
-  ST.hook('year', (C) => {
-    const T = ST.T, day = ST.C.day, from = day - 9131, best = {};
+  // (Once a year on a day of its own from a hash, not January 1: S5-D's calendar.)
+  const yearDay = (T, k, y) => Math.floor(ST.hashK(T.seed, k, y) * 365);
+  ST.hook('day', (C) => {
+    const T = ST.T; if (C.doy !== yearDay(T, 'tags', C.y)) return;
+    const day = ST.C.day, from = day - 9131, best = {};
     const offer = (id, w, key, sign, tr) => { const b = best[id]; if (!b || w > b[0]) best[id] = [w, key, sign, tr]; };
     const blocked = (p, d, sign) => { if (sign > 0) return false; const x = p.why.tagdrop; const de = x != null ? T.ei[x] : null; return !!de && d <= de.d; };
-    const cnt = (d) => { let n = 0; for (let i = 0; i < T.live.length; i++) { const q = T.P[T.live[i]]; if (!q.aw && q.arr <= d && q.b <= d - 3652) n++; } return n; };
+    let ad = 0; for (let i = 0; i < T.live.length; i++) { const q = T.P[T.live[i]]; if (!q.aw && ageAt(q, day) >= 18) ad++; }
+    const quarter = Math.max(8, ad / 4);
+    // A jailing for a case the wrong one was found guilty of (its verdict cited): true that they were jailed, never what for.
+    const wrongJail = (e) => { const v = e.c && e.c.length ? T.ei[e.c[0]] : null; if (!v || v.k !== 'verdict' || !v.x) return false; const c = T.cases[v.x.cs]; return !!(c && c.wrong); };
     for (let i = T.E.length - 1; i >= 0; i--) {
       const e = T.E[i]; if (e.d < from) break; const tk = TAGE[e.k]; if (!tk || e.m < 3 || !tagOk(e)) continue;
       const p = T.P[e.w[tk[1]]]; if (!p || !here(p) || p.aw || ageAt(p, day) < 18 || ageAt(p, e.d) < 16 || blocked(p, e.d, tk[0])) continue;
-      const yrs = (day - e.d) / 365.25, w = e.m * cnt(e.d) * tk[2] - yrs / 2;
-      if (w > TAGLINE && yrs < 15 + Math.min(10, (w - TAGLINE) / 40)) offer(p.id, w, 'e' + e.i, tk[0], 1);
+      const yrs = (day - e.d) / 365.25, w = e.m * 100 * tk[2] - yrs / 2;
+      if (w > TAGLINE && yrs < 15 + Math.min(10, (w - TAGLINE) / 40)) offer(p.id, w, 'e' + e.i, tk[0], e.k === 'jailed' && wrongJail(e) ? 0 : 1);
     }
     for (let i = 0; i < T.R.length; i++) {
       const r = T.R[i]; if (!r.pub || r.dead || !TAGR[r.k] || r.born < from) continue;
       const yrs = (day - (r.re || r.born)) / 365.25, nb = [];
       for (const k in r.kn) { const q = T.P[+k]; if (q && !q.d && !q.aw && believesR(r, r.kn[k], q)) nb[r.kn[k]] = (nb[r.kn[k]] || 0) + 1; }
       for (let v = 0; v < r.v.length; v++) {
-        if (!nb[v] || r.v[v].dead) continue; const w = 3 * nb[v] - yrs / 2; if (w <= TAGLINE || yrs >= 15 + Math.min(10, (w - TAGLINE) / 40)) continue;
+        if (!nb[v] || r.v[v].dead) continue; const w = 3 * 100 * Math.min(1, nb[v] / quarter) - yrs / 2; if (w <= TAGLINE || yrs >= 15 + Math.min(10, (w - TAGLINE) / 40)) continue;
         const tr = isTrue(T, r, v) ? 1 : 0;
         for (let n = 0; n < r.v[v].w.length; n++) { const p = T.P[r.v[v].w[n]]; if (p && here(p) && !p.aw && ageAt(p, day) >= 18 && !blocked(p, r.born, -1)) offer(p.id, w, 'r' + r.i + ':' + v, -1, tr); }
       }
@@ -656,7 +680,8 @@
   // wrecks), the crank's words make the paper ('spoke'), the busybody passes talk on half again as often.
   const CHK = ['drunk', 'crank', 'busybody', 'teller', 'saint'];
   ST.CHK = CHK;
-  const inCoffee = (T, p) => { if (!p.g) return false; for (let i = 0; i < p.g.length; i++) { const g = T.G[p.g[i]]; if (g && g.k === 'coffee' && !g.gone) return true; } return false; };
+  // (The coffee circle alone left the storyteller empty in two towns of three: a usual at the diner or the cafe counts too.)
+  const inCoffee = (T, p) => { if (p.g) for (let i = 0; i < p.g.length; i++) { const g = T.G[p.g[i]]; if (g && g.k === 'coffee' && !g.gone) return true; } if (p.rt) for (let i = 0; i < p.rt.length; i++) { const l = T.L[p.rt[i][0]]; if (l && (l.k === 'diner' || l.k === 'cafe')) return true; } return false; };
   const favs = (p) => { let n = 0; if (p.fv) for (const k in p.fv) n += p.fv[k]; return n; };
   const CHS = {
     drunk: (T, p, day) => (p.drink >= 2 ? (okE(T, p.why.drinking) ? (day - T.ei[p.why.drinking].d) / 365.25 : 2) + (p.why.dui != null ? 2 : 0) - 1 : -1), // (a drinking start no longer on record counts as two years)
@@ -667,18 +692,18 @@
   };
   ST.charOf = (p) => { const c = ST.T.chars; if (!c || !p) return ''; for (let i = 0; i < CHK.length; i++) if (c[CHK[i]] === p.id) return CHK[i]; return ''; };
   ST.isChar = (p, k) => { const c = ST.T.chars; return !!c && !!p && c[k] === p.id; };
-  ST.hook('year', () => {
-    const T = ST.T, c = T.chars, day = ST.C.day; if (!c) return; const w = c.w || (c.w = {});
+  ST.hook('day', (C) => {
+    const T = ST.T, c = T.chars, day = ST.C.day; if (!c || C.doy !== yearDay(T, 'chars', C.y)) return; const w = c.w || (c.w = {});
     const taken = {}; for (let i = 0; i < CHK.length; i++) if (c[CHK[i]] >= 0) taken[c[CHK[i]]] = 1;
     for (let n = 0; n < CHK.length; n++) {
       const k = CHK[n];
-      if (c[k] >= 0) { const p = T.P[c[k]]; if (p && here(p) && !p.aw) continue; c[k] = -1; if (p && !p.d && okE(T, p.awEv)) w[k] = [X.hold(p.awEv), day]; continue; }
+      if (c[k] >= 0) { const p = T.P[c[k]]; if (p && here(p) && !p.aw) continue; c[k] = -1; if (p && !p.d && okE(T, p.awEv)) w[k] = [X.hold(p.awEv), day, p.id]; continue; } // (the holder's id: a household's 'left' names every grown-up in it)
       if (w[k] && day - w[k][1] < 730) continue;
       let best = null, bv = 0; // (a new name for a title goes to someone with years in front of them: under 79, the storyteller under 85)
       for (let i = 0; i < T.live.length; i++) { const p = T.P[T.live[i]]; if (p.aw || p.jail || taken[p.id] || ageAt(p, day) < 21 || ageAt(p, day) > (k === 'teller' ? 84 : 78)) continue; const v = CHS[k](T, p, day); if (v > bv) { bv = v; best = p; } }
       if (!best) continue;
       c[k] = best.id; taken[best.id] = 1;
-      if (w[k] && okE(T, w[k][0])) ev('newchar', [best.id], { m: 2, h: 8, c: [w[k][0]], x: { k: k, was: T.ei[w[k][0]].w[0] } });
+      if (w[k] && okE(T, w[k][0])) ev('newchar', [best.id], { m: 2, h: 8, c: [w[k][0]], x: { k: k, was: w[k][2] != null ? w[k][2] : T.ei[w[k][0]].w[0] } });
       delete w[k];
     }
   });
@@ -686,16 +711,21 @@
     const T = ST.T, c = T.chars; if (!c) return; const k = ST.charOf(p); if (!k) return;
     c[k] = -1; const w = c.w || (c.w = {});
     if (p.aw || !okE(T, e)) return;
-    w[k] = [X.hold(ev('lastofkind', [p.id], { m: 3, h: Math.min(23, (T.ei[e].h != null ? T.ei[e].h : 12) + 1), c: [e], x: { k: k } })), ST.C.day];
+    w[k] = [X.hold(ev('lastofkind', [p.id], { m: 3, h: Math.min(23, (T.ei[e].h != null ? T.ei[e].h : 12) + 1), c: [e], x: { k: k } })), ST.C.day, p.id];
   });
   // Among the first three to hear a story (the busybody's record).
   const learn1 = ST.learn;
   ST.learn = (q, r, ver, from, look) => { const had = r.kn[q.id] != null; learn1(q, r, ver, from, look); if (!had && r.kn[q.id] != null && r.n <= 3 && !look) q.bz = (q.bz || 0) + 1; };
-  // Spoke up at a council meeting (sim3.js meeting, for anyone who cares a great deal and has the nerve). In play the
-  // crank's words make the paper.
-  ST.spokeUp = (p, s, e, is) => {
+  // Spoke up at a council meeting (sim3.js meeting, for anyone who cares a great deal and has the nerve).
+  ST.spokeUp = (p, s, e, is) => { p.spk = (p.spk || 0) + 1; };
+  // In play the crank has something to say about anything the council votes on (sim3.js meeting, after the vote), and
+  // the paper prints it. (Only once their own feeling about the question passed 45 it came about none in 30 played years.)
+  ST.crankAt = (e, is) => {
+    const T = ST.T, c = T.chars; if (ST.coarse || !c || c.crank < 0) return;
+    const p = T.P[c.crank]; if (!p || !here(p) || p.aw || p.jail || p.d) return;
+    const s = ST.stance(p, is.k); if (Math.abs(s) < 10) return;
     p.spk = (p.spk || 0) + 1;
-    if (!ST.coarse && ST.isChar(p, 'crank')) { const ve = ST.T.ei[e]; ev('spoke', [p.id], { m: 1, p: ve ? ve.p : -1, h: 19, c: [e], x: { k: is.k, for: s > 0 ? 1 : 0 } }); }
+    const ve = T.ei[e]; ev('spoke', [p.id], { m: 1, p: ve ? ve.p : -1, h: 19, c: [e], x: { k: is.k, for: s > 0 ? 1 : 0 } });
   };
 
   // Data version 12 (PLAN S6): the leverage list and the town characters (filled in S6-B and S6-C). Never rolls.

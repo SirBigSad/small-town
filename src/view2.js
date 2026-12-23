@@ -372,9 +372,9 @@
   Object.assign(CAT, { opener: 'town', buck: 'town', firstdeer: 'family', huntaccident: 'trouble', shutdown: 'work', trip: 'family', hens: 'family', rooster: 'trouble', dogbite: 'trouble', truckclip: 'town', sidewalkfall: 'town', recall: 'town' });
   // Stage S6-A (R19-R21): old talk raised again, secrets told to a friend and told on, lies.
   // What a secret is, in a few words: "the affair", "the money he took", "the pills".
-  ST.secretWord = (k, p) => ({ affair: 'the affair', theft: 'the money ' + he(p) + ' took', pills: 'the pills', low: 'how low ' + he(p) + '’s been', guilt: 'what ' + he(p) + ' can’t forgive ' + ST.pro(p, 'himself') + ' for', pregnant: 'the baby', drinking: 'the drinking', debt: 'the money trouble' })[k] || 'a secret';
+  ST.secretWord = (k, p) => ({ affair: (p ? ST.pro(p, 'his') : 'the') + ' affair', theft: 'the money ' + he(p) + ' took', pills: 'the pills', low: 'how low ' + he(p) + '’s been', guilt: 'what ' + he(p) + ' can’t forgive ' + ST.pro(p, 'himself') + ' for', pregnant: 'the baby', drinking: 'the drinking', debt: 'the money trouble' })[k] || 'a secret';
   Object.assign(TXT, {
-    dredged: (e, F) => (e.x && e.x.at === 'wed' ? 'At the wedding, ' + F.p(e.w[0]) + ' asked ' + F.p(e.w[1]) + ' if ' + he(P(e.w[1])) + ' remembered ' + e.x.y + '.' : 'At candidates’ night, ' + F.p(e.w[0]) + ' asked ' + F.p(e.w[1]) + ' if ' + he(P(e.w[1])) + ' remembered ' + (e.x && e.x.y) + '.'),
+    dredged: (e, F) => { const r = e.x && e.x.r != null ? ST.T.R[e.x.r] : null, what = r && r.v[0] ? ', the year people said ' + ST.oldText(r, 0, F).replace(/^The /, 'the ') : ''; return (e.x && e.x.at === 'wed' ? 'At the wedding, ' : 'At candidates’ night, ') + F.p(e.w[0]) + ' asked ' + F.p(e.w[1]) + ' if ' + he(P(e.w[1])) + ' remembered ' + (e.x && e.x.y) + what + '.'; },
     confided: (e, F) => F.p(e.w[0]) + ' told ' + F.p(e.w[1]) + ' about ' + ST.secretWord(e.x && e.x.k, P(e.w[0])) + '.',
     betrayed: (e, F) => F.p(e.w[1]) + ' told everyone what ' + F.p(e.w[0]) + ' had told ' + him(P(e.w[1])) + ' in confidence.',
     denied: (e, F) => F.p(e.w[0]) + ' looked ' + F.p(e.w[1]) + ' in the eye and said it wasn’t true.',
@@ -385,7 +385,7 @@
   Object.assign(CAT, { dredged: 'gossip', confided: 'gossip', betrayed: 'gossip', denied: 'love', lieout: 'love', planted: 'trouble', covered: 'trouble' });
   // Stage S6-B (R24, R25, R22, R29, D85): a truck seen, witnesses and alibis, leaning on someone, an officer's favour, a hedge.
   // "a red ’09 Ford" (x.col, x.y, x.mk on a 'seen' event).
-  ST.truckW = (x) => (x && x.mk ? (ST.D.COLORS[x.col] || '') + (x.y ? ' ’' + String(x.y).slice(2) : '') + ' ' + x.mk : 'truck').replace(/^ /, '');
+  ST.truckW = (x) => (x && x.mk ? (ST.D.COLORS[x.col] || '') + (x.y ? ' ’' + String(x.y).slice(2) : '') + ' ' + (ST.truckMk ? ST.truckMk(x.mk, x.y) : x.mk) : 'truck').replace(/^ /, '');
   const SEENAT = { bar: ['outside the bar again in the middle of the afternoon', 'going into the bar again in the middle of the afternoon'], clinic: ['at the clinic again', 'going into the clinic again'] };
   const NIGHTW = (h) => (h >= 21 || h < 6 ? 'that night' : 'that day');
   const ALIBIAT = { bar: 'at the bar', mill: 'on shift at the mill', church: 'at church', diner: 'at the diner', school: 'at the school', home: 'at home with the family' };
@@ -397,15 +397,15 @@
       const at = SEENAT[x.at] || SEENAT.clinic;
       return x.walk ? F.p(e.w[0]) + ' saw ' + F.p(e.w[1]) + ' ' + at[1] + '.' : F.p(e.w[0]) + ' noticed ' + F.p(e.w[1]) + '’s ' + ST.truckW(x) + ' ' + at[0] + '.';
     },
-    witness: (e, F, T) => { const x = e.x || {}, ce = T && e.c ? T.ei[e.c[0]] : null, nt = NIGHTW(ce ? ce.h : 23); return F.p(e.w[0]) + ' told the police ' + he(P(e.w[0])) + ' saw ' + F.p(e.w[1]) + (x.how === 'bar' ? ' on the way home from the bar ' + nt : x.st ? ' on ' + x.st + ' ' + nt : ' nearby ' + nt) + '.'; },
-    alibi: (e, F, T) => { const x = e.x || {}, ce = T && e.c ? T.ei[e.c[0]] : null, nt = NIGHTW(ce ? ce.h : 23), n = x.n || 2; return x.at === 'home' ? F.p(e.w[0]) + ' was at home with the family ' + nt + ', and they all said so.' : F.p(e.w[0]) + ' was ' + (ALIBIAT[x.at] || 'out') + ' with ' + (n >= 8 ? 'a crowd of people' : (NUMW[n] || n) + ' people') + ' ' + nt + ', so it couldn’t have been ' + him(P(e.w[0])) + '.'; },
+    witness: (e, F, T) => { const x = e.x || {}, ce = T && e.c ? T.ei[e.c[0]] : null, nt = NIGHTW(ce ? ce.h : 23); if (x.how === 'shop') return F.p(e.w[0]) + ' told the police ' + he(P(e.w[0])) + ' saw ' + F.p(e.w[1]) + ' by the till at ' + (T && T.L[e.p] ? ST.plName(T.L[e.p], e.d) : 'the shop') + ' when nobody else was near it.'; return F.p(e.w[0]) + ' told the police ' + he(P(e.w[0])) + ' saw ' + F.p(e.w[1]) + (x.how === 'bar' ? ' on the way home from the bar ' + nt : x.st ? ' on ' + x.st + ' ' + nt : ' nearby ' + nt) + '.'; },
+    alibi: (e, F, T) => { const x = e.x || {}, ce = T && e.c ? T.ei[e.c[0]] : null, nt = NIGHTW(ce ? ce.h : 23), n = x.n || 2; return x.at === 'home' ? F.p(e.w[0]) + ' was at home with the family ' + nt + ', and ' + (n >= 2 ? 'they all said so.' : 'the family said so.') : F.p(e.w[0]) + ' was ' + (ALIBIAT[x.at] || 'out') + ' with ' + (n >= 8 ? 'a crowd of people' : (NUMW[n] || n) + ' people') + ' ' + nt + ', so it couldn’t have been ' + him(P(e.w[0])) + '.'; },
     pressed: (e, F) => {
       const x = e.x || {}, a = P(e.w[0]), b = P(e.w[1]), what = ST.secretWord(x.k, b), why = ' ' + F.p(e.w[0]) + ' knows about ' + what + '.';
       if (x.u === 'vote') return F.p(e.w[1]) + ' voted ' + F.p(e.w[0]) + '’s way on ' + (ST.D.ISSUES[x.is] || 'the question') + '.' + why;
       if (x.u === 'hire') return F.p(e.w[1]) + ' gave ' + (x.kid != null && x.kid !== e.w[0] && P(x.kid) ? F.p(x.kid) : F.p(e.w[0])) + ' a job.' + why;
       return F.p(e.w[1]) + ' let ' + F.p(e.w[0]) + ' off the money ' + he(a) + ' owed.' + why;
     },
-    letoff: (e, F) => F.p(e.w[1]) + ' pulled ' + F.p(e.w[0]) + ' over drunk one night and drove ' + him(P(e.w[0])) + ' home instead of writing it up.',
+    letoff: (e, F) => F.p(e.w[1]) + ' pulled ' + F.p(e.w[0]) + ' over for driving drunk one night and drove ' + him(P(e.w[0])) + ' home instead of writing it up.',
     hedge: (e, F) => F.p(e.w[0]) + ' planted a hedge along the ' + ((e.x && e.x.ln) || 'neighbors’') + ' side.'
   });
   Object.assign(CAT, { seen: 'gossip', witness: 'trouble', alibi: 'trouble', pressed: 'trouble', letoff: 'trouble', hedge: 'trouble' });
@@ -437,7 +437,7 @@
   Object.assign(TXT, {
     tagdropped: (e, F) => { const w = ST.tagWords(e.x && e.x.tg, P(e.w[0])); return 'People stopped calling ' + F.p(e.w[0]) + ' “' + (w ? w[0].replace(/^The/, 'the') : 'what they used to') + '.”'; },
     lastofkind: (e, F) => { const p = P(e.w[0]), k = e.x && e.x.k; return 'There’ll never be another ' + F.f(e.w[0]) + '. For years ' + (CHARWHO[k] || 'HE was part of the town').replace(/HIM/, him(p)).replace(/HE/, he(p)) + '.'; },
-    newchar: (e, F) => F.p(e.w[0]) + ' is getting to be the new ' + (e.x && e.x.was != null && P(e.x.was) ? F.f(e.x.was) : (ST.CHARW[e.x && e.x.k] || 'character').replace(/^the /, '')) + ', people say.',
+    newchar: (e, F) => F.p(e.w[0]) + ' is getting to be the new ' + (e.x && e.x.was != null && P(e.x.was) ? F.f(e.x.was) + ', ' + (ST.CHARW[e.x.k] || 'the town character') : (ST.CHARW[e.x && e.x.k] || 'character').replace(/^the /, '')) + ', people say.',
     spoke: (e, F) => F.p(e.w[0]) + ' spoke up at the council again, ' + (e.x && e.x.for ? 'for ' : 'against ') + ((e.x && ST.D.ISSUES[e.x.k]) || 'the question') + '.'
   });
   Object.assign(CAT, { tagdropped: 'gossip', lastofkind: 'loss', newchar: 'gossip', spoke: 'town' });
@@ -578,7 +578,10 @@
     if (p.d && p.d <= day) return null;
     const lo = w.letoff != null ? T.ei[w.letoff] : null;
     if (lo && lo.d === day) return { t: 'Roads were bad tonight. Took it slow.', self: 1, ev: lo.i };
-    if (p.drink >= 2 && p.t[ST.D.TR.honest] < 55) { const rec = recordOn(p, day, DRUNKREC); if (rec) return { t: 'Had a couple with supper. That’s all.', self: 1, ev: rec.i }; if (h(71) < 0.12) return { t: 'Had a couple with supper.' }; }
+    if (p.drink >= 2 && p.t[ST.D.TR.honest] < 55) { const rec = recordOn(p, day, DRUNKREC); if (rec) return { t: 'Had a couple with supper. That’s all.', self: 1, ev: rec.i }; if (h(71) < 0.2) return Object.assign({ t: 'Had a couple with supper.' }, w.drinking != null && T.ei[w.drinking] ? { self: 1, ev: w.drinking } : {}); }
+    // A thief the town never caught, someone deep in the pills: what they tell themselves, marked against the record.
+    if (w.theft != null && T.ei[w.theft] && T.ei[w.theft].d <= day && T.ei[w.theft].x && T.ei[w.theft].x.s && h(76) < 0.12) return { t: 'Money’s tight, but we get by honest. We always have.', self: 1, ev: w.theft };
+    if (p.pill >= 1 && w.pills != null && T.ei[w.pills] && T.ei[w.pills].d <= day && h(77) < 0.15) return { t: 'Back’s a little better. I only take them on the bad days.', self: 1, ev: w.pills };
     if (p.afr != null && p.afr >= 0 && P(p.afr) && h(72) < 0.15) { const ae = ST.affairEv ? ST.affairEv(p, P(p.afr)) : -1; return Object.assign({ t: p.sex === 'f' ? 'I’m a good wife. I am.' : 'I’m a good husband. I am.' }, ae > 0 && T.ei[ae] ? { self: 1, ev: ae } : {}); }
     if (p.kn && h(73) < 0.15) for (let i = 0; i < p.kn.length; i++) { const r = T.R[p.kn[i]]; if (!r || r.dead || !r.no || !r.no[p.id]) continue; const v = r.v[r.kn[p.id]], s = v ? P(v.w[0]) : null; if (!s || p.kids.indexOf(s.id) < 0) continue; const tru = v.tw !== 2 && !(r.x && r.x.unproven); return Object.assign({ t: 'My ' + (s.sex === 'm' ? 'boy' : 'girl') + ' is misunderstood. That’s all it is.' }, tru && r.ev > 0 && T.ei[r.ev] ? { self: 1, ev: r.ev } : {}); }
     if (p.rep < -20 && p.t[ST.D.TR.kind] < 40 && h(74) < 0.1) return { t: 'People are jealous. They always have been.' };
@@ -729,14 +732,14 @@
     lieout: (e, p) => (e.w[1] === p.id ? 'I asked once and was told no. I believed it. I won’t make that mistake twice.' : mine(e, p) ? 'It came out. All of it. The lie is worse than the rest, ' + nm1(e.w[1]) + ' says.' : ''),
     planted: (e, p) => (mine(e, p) ? 'Let them look at ' + nm1(e.w[1]) + ' for a change.' : ''),
     covered: (e, p) => (mine(e, p) ? 'Told them ' + nm1(e.w[1]) + ' was at my house. That’s what friends do.' : ''),
-    seen: (e, p) => (mine(e, p) ? (e.x && e.x.at === 'lover' ? 'That truck was behind the ' + (e.x.ln || '') + ' place again. I know what I saw.' : 'Saw ' + nm1(e.w[1]) + ' again today. I won’t say anything. Not yet.') : ''),
+    seen: (e, p) => (mine(e, p) ? (e.x && e.x.at === 'lover' ? 'That truck was behind ' + (e.x.ln ? 'the ' + e.x.ln + ' place' : 'that house') + ' again. I know what I saw.' : 'Saw ' + nm1(e.w[1]) + ' again today. I won’t say anything. Not yet.') : ''),
     witness: (e, p) => (mine(e, p) ? 'Told the police what I saw. ' + (e.x && e.x.t ? 'I’m sure of it.' : 'Pretty sure, anyway.') : e.w[1] === p.id ? 'The police came by. Somebody says they saw me. I don’t know what to say.' : ''),
     alibi: (e, p) => (mine(e, p) ? 'They asked where I was that night. Good thing I wasn’t alone.' : ''),
     pressed: (e, p) => (e.w[1] === p.id ? nm1(e.w[0]) + ' came to see me again. I did what ' + (P(e.w[0]) ? ST.pro(P(e.w[0]), 'he') : 'they') + ' wanted. I can’t look at myself.' : mine(e, p) ? nm1(e.w[1]) + ' knows what’s good for ' + (P(e.w[1]) ? ST.pro(P(e.w[1]), 'him') : 'them') + '.' : ''),
     letoff: (e, p) => (mine(e, p) ? 'Got pulled over. Got a ride home instead. Won’t happen again.' : e.w[1] === p.id ? 'Drove ' + nm1(e.w[0]) + ' home tonight. Didn’t write it up.' : ''),
     hedge: (e, p) => (mine(e, p) ? 'The hedge went in today. Let them look at that.' : ''),
     tagdropped: (e, p) => (mine(e, p) ? 'Somebody called me by my name today. Just my name.' : ''),
-    newchar: (e, p) => (mine(e, p) ? 'Somebody said I was getting to be the new ' + nm1(e.x && e.x.was) + '. I laughed. Then I thought about it.' : ''),
+    newchar: (e, p) => (mine(e, p) ? 'Somebody said I was getting to be the new ' + (e.x && e.x.was != null && P(e.x.was) ? nm1(e.x.was) : (ST.CHARW[e.x && e.x.k] || 'character').replace(/^the /, '')) + '. I laughed. Then I thought about it.' : ''),
     spoke: (e, p) => (mine(e, p) ? 'Said my piece at the town hall. Somebody has to.' : ''),
     lastofkind: (e, p) => (mine(e, p) ? '' : 'Went to see them off. Everybody did.'),
     spotted: (e, p) => (mine(e, p) ? 'Saw a glow out the window at three in the morning. Called it in and ran over with a hose.' : 'They say ' + nm1(e.w[0]) + ' saw the fire first. We owe ' + (P(e.w[0]) ? ST.pro(P(e.w[0]), 'him') : 'them') + ' everything.')
