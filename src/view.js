@@ -399,6 +399,10 @@
       case 'arson': return F.p(w[0]) + ' set the fire';
       case 'mill': return 'The mill is going to close';
       case 'windfall': return 'The ' + P(w[0]).ln + ' family came into money';
+      case 'guilt': return F.p(w[0]) + ' blames ' + ST.pro(P(w[0]), 'himself') + ' for ' + (T.ei[r.ev] && T.ei[r.ev].k === 'verdict' ? 'someone else doing time' : 'a death');
+      case 'low': return F.p(w[0]) + ' has been in a bad way for a while';
+      case 'pills': return F.p(w[0]) + ' is hooked on pain pills';
+      case 'pregnant': return F.p(w[0]) + ' is expecting';
       case 'house': return 'The ' + P(w[0]).ln + ' family moved into the house where ' + (r.x && r.x.mk === 'killing' ? 'somebody was killed' : 'somebody died');
     }
     return F.p(w[0]) + ' has a secret';

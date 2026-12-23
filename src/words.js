@@ -1066,6 +1066,8 @@
     if (tk && P(tk.w[1])) { const l = T.L[tk.p], b = l && ST.D.BIZ[l.k]; return 'since ' + who(P(tk.w[1])) + ' handed ' + (l && l.k === 'mill' ? 'the mill' : b && b.label ? 'the ' + b.label : 'the business') + ' to ' + qf; }
     switch (e.k) {
       case 'slander': return 'since ' + qf + ' spread a story about ' + him(p) + ' that wasn’t true';
+      case 'betrayed': return 'since ' + qf + ' told a secret ' + she(p) + ' had trusted ' + ST.pro(q, 'him') + ' with';
+      case 'denied': return 'since ' + qf + ' told ' + him(p) + ' a story ' + she(p) + ' wouldn’t believe';
       case 'confront': { const s = P(e.w[1]); return e.w[0] === p.id && s ? 'since finding out about ' + qf + ' and ' + her(p) + (s.sex === 'm' ? ' husband' : ' wife') : 'since ' + qf + ' carried tales about ' + him(p) + ' that weren’t true'; }
       case 'fired': return 'since ' + qf + ' fired ' + him(p);
       case 'crash': { const v = x.dead != null ? P(x.dead) : null; return 'since ' + qf + (x.drunk ? ' drove drunk and' : '') + (v ? ' killed ' + who(v) + ' in a wreck' : ' wrecked a car'); }
@@ -1247,6 +1249,9 @@
     gtitle: (e, x) => 'Girls are state champions' + (x.w != null ? ', ' + x.w + '-' + x.l : ''),
     title: (e, x) => 'Conference champions' + (x.w != null ? ', ' + x.w + '-' + x.l : ''),
     confessed: (e, x, a) => a && a + ' comes clean about the talk',
+    dredged: (e, x, a, b) => b && (x.at === 'wed' ? 'An old story comes up at ' + b + '’s child’s wedding' : 'An old story follows ' + b + ' to candidates’ night'),
+    betrayed: (e, x, a, b) => a && b && b + ' tells what ' + a + ' said in confidence',
+    lieout: (e, x, a, b) => a && b && b + ' finds out ' + a + ' lied',
     jailed: (e, x, a) => a && (x.mo >= 200 ? a + ' goes to prison' : a + ' gets ' + x.mo + ' months in the county jail'),
     killing: (e, x, a, b) => a && b && a + ' kills ' + b + ' outside the bar',
     layoffs: (e, x) => x.n && 'Mill lays off ' + x.n + (x.n === 1 ? ' worker' : ' workers'),
@@ -1599,6 +1604,23 @@
     return out.sort((a, b) => b.yours - a.yours || b.holders.length - a.holders.length || b.d - a.d || (a.key < b.key ? -1 : 1));
   });
 
+  // Old talk (S6-A, R19): everyone the town still remembers a story about, { by: { id: [rumour indexes] }, n }.
+  W.oldTalk = () => W.cache('oldtalk', () => {
+    const T = ST.T, by = {}; let n = 0;
+    (T.R || []).forEach((r) => { if (!r.old) return; r.ab.forEach((id) => { const p = P(id); if (!p || !here(p)) return; if (!by[id]) { by[id] = []; n++; } by[id].push(r.i); }); });
+    return { by: by, n: n };
+  });
+  // Who someone told a secret to, and when (S6-A, R20): "Told Kim in 2026", and "Kim told everyone" once betrayed.
+  W.toldChips = (p, r) => {
+    const T = ST.T, out = [];
+    if (!r || !r.cf) return out;
+    for (let i = T.E.length - 1; i >= 0 && out.length < 4; i--) {
+      const e = T.E[i]; if (e.k !== 'confided' || e.w[0] !== p.id || !e.x || e.x.r !== r.i) continue;
+      const q = P(e.w[1]); if (!q) continue;
+      out.push(r.cf[q.id] === -1 ? q.fn + ' told everyone' : 'Told ' + q.fn + ' in ' + ST.year(e.d));
+    }
+    return out;
+  };
   // E35: where the town spends its days, for the ring on the Town tab. [{ k, label, n, ids }] in W.DAYGROUPS order.
   W.glance = () => W.cache('glance', () => {
     const by = {}; W.DAYGROUPS.forEach((g) => { by[g[0]] = { k: g[0], label: g[1], n: 0 }; });
@@ -1770,6 +1792,9 @@
     if (item.kind === 'one' && item.e.k === 'sidewalkfall') return { text: v('sidewalkfall', ['That sidewalk has needed fixing for years.', 'A fall on a broken sidewalk. The council will hear about it.']), pose: 'sad' };
     if (item.kind === 'one' && item.e.k === 'petition' && item.e.x && item.e.x.rc != null) return { text: v('petition', ['A recall petition. Things are getting serious at the town hall.', 'People are signing to throw somebody off the council.']), pose: 'megaphone' };
     if (item.kind === 'one' && item.e.k === 'recall') return { text: item.e.x && item.e.x.out ? v('recall1', ['The town voted them out.', 'Recalled. That doesn’t happen often.']) : v('recall0', ['The recall failed. They keep the seat.', 'Survived the recall, just.']), pose: 'megaphone' };
+    if (item.kind === 'one' && item.e.k === 'dredged') return { text: v('dredged', ['This town never forgets anything.', 'Somebody brought up something from years ago. Out loud.', 'Old talk never really dies here.']), pose: 'squint' };
+    if (item.kind === 'one' && item.e.k === 'betrayed') return { text: v('betrayed', ['Tell one friend, and the whole town knows.', 'A secret didn’t stay a secret. Somebody’s hurt.', 'Some friends can’t keep their mouths shut.']), pose: 'sad' };
+    if (item.kind === 'one' && item.e.k === 'lieout') return { text: v('lieout', ['The lie came out. The lie is always worse.', 'Somebody got caught in a lie at home.']), pose: 'sad' };
     if (item.kind === 'one' && item.e.k === 'tablefight') return { text: v('tablefight', ['Every family has one Thanksgiving like this.', 'Pass the pie, and duck.']), pose: 'squint' };
     if (item.kind === 'one' && item.e.k === 'twodinners') return { text: v('twodinners', ['One family, two turkeys.', 'Some families can’t sit at one table any more.']), pose: 'sad' };
     if (item.kind === 'one' && item.e.k === 'emptychair') return { text: v('emptychair', ['Somebody’s missing at the table this year.', 'The first holiday with an empty chair is the hardest.']), pose: 'sad' };

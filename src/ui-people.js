@@ -24,6 +24,8 @@
     // From Town at a glance (E35): everyone who spends the day in one place, 'g:mill', 'g:school' and so on.
     // A family name (S3-A, 'g:fam:Hale'): everyone living here who was born with it.
     if (/^g:fam:/.test(f)) { const ln = f.slice(6); return live.filter((p) => p.bn === ln); }
+    // Old talk (S6-A): everyone the town still remembers a story about.
+    if (f === 'g:oldtalk') { const m = W.oldTalk().by; return live.filter((p) => m[p.id]); }
     if (/^g:/.test(f)) { const g = f.slice(2); return live.filter((p) => W.dayGroup(p) === g); }
     if (f === 'away') return T.P.filter((p) => p.aw && !p.d);
     if (f === 'dead') return T.P.filter((p) => p.d && p.bur);
@@ -97,7 +99,7 @@
     }
     const counts = {}; FILTERS.forEach((x) => { counts[x[0]] = whoIn(x[0], now).length; });
     h += '<label class="search-field">' + icon('search', 'sm') + '<input id="pq" type="search" placeholder="Find someone by name" value="' + esc(V.pq || '') + '" autocomplete="off" aria-label="Find someone by name"></label>';
-    const gl = /^g:fam:/.test(f) ? 'Born ' + (/^[AEIOU]/.test(f.slice(6)) ? 'an ' : 'a ') + f.slice(6) : /^g:/.test(f) ? (W.DAYGROUPS.find((x) => 'g:' + x[0] === f) || [0, 'One group'])[1] : '';
+    const gl = /^g:fam:/.test(f) ? 'Born ' + (/^[AEIOU]/.test(f.slice(6)) ? 'an ' : 'a ') + f.slice(6) : f === 'g:oldtalk' ? 'Old talk' : /^g:/.test(f) ? (W.DAYGROUPS.find((x) => 'g:' + x[0] === f) || [0, 'One group'])[1] : '';
     h += LOOK.chips((gl ? [[f, gl, whoIn(f, now).length]] : []).concat(FILTERS.map((x) => [x[0], x[1], counts[x[0]]])), f, 'pf', 'slide scrollx fade-r');
     return h + '<div id="plist">' + UI.peopleList(A) + '</div>';
   };
@@ -254,7 +256,7 @@
     const own = gone ? [] : ST.knows(p).filter((k) => k.own);
     if (own.length) {
       h += '<div class="shead shh"><span class="lbl">' + (A.S.roger === false ? '' : '<span class="shhfrog">' + LOOK.still('shh', 40, null, A) + '</span>') + 'Only you know</span></div>';
-      h += '<div class="list">' + own.map((k) => { const n = Object.keys(k.r.kn).length - k.r.ab.length; return btn('rumor', k.r.i, 'card secret-card', '<span class="ctext ink">' + esc(ST.rumorText(k.r, 0)) + '</span><span class="t-small faint">' + (k.r.pub ? 'Everybody knows now.' : n <= 0 ? 'Nobody else knows.' : n + (n === 1 ? ' other person knows.' : ' other people know.')) + '</span>'); }).join('') + '</div>';
+      h += '<div class="list">' + own.map((k) => { const n = Object.keys(k.r.kn).length - k.r.ab.length; return btn('rumor', k.r.i, 'card secret-card', '<span class="ctext ink">' + esc(ST.rumorText(k.r, 0)) + '</span><span class="t-small faint">' + (k.r.pub ? 'Everybody knows now.' : n <= 0 ? 'Nobody else knows.' : n + (n === 1 ? ' other person knows.' : ' other people know.')) + '</span>' + (W.toldChips ? W.toldChips(p, k.r).map((c) => '<span class="chip told">' + esc(c) + '</span>').join('') : '')); }).join('') + '</div>';
     }
     h += UI.noteCard(A, p);
     if (h0 && !gone) {
@@ -383,6 +385,9 @@
     const heard = ST.knows(p).filter((k) => !k.own);
     h += LOOK.label('What ' + ST.pro(p, 'he') + '’s heard', heard.length || null);
     h += heard.length ? '<div class="list">' + heard.map((k) => btn('rumor', k.r.i, 'erow', '<span class="dot" style="background:var(--gossip)"></span><span class="ebody"><span class="etext">' + esc(ST.rumorText(k.r, k.ver)) + '</span><span class="emeta">' + (k.wrong ? (k.r.x && k.r.x.unproven ? '<span class="tag sec">Unproven</span>' : '<span class="tag bad">Wrong story</span>') : '<span class="tag ok">True</span>') + ' ' + STANCE(k) + (k.r.pub ? 'common knowledge' : Object.keys(k.r.kn).length + ' people know') + '</span></span>')).join('') + '</div>' : empty('No gossip has reached ' + him(p) + '.');
+    // Old talk (S6-A, R19): stories that died down long ago, still remembered.
+    const old = (p.ko || []).map((i) => T.R[i]).filter((r) => r && !r.dead && r.kn[p.id] != null && !(p.kn && p.kn.indexOf(r.i) >= 0));
+    if (old.length) h += LOOK.label('Old talk', old.length) + '<div class="list oldtalk">' + old.map((r) => btn('rumor', r.i, 'erow faded', '<span class="dot" style="background:var(--ink-3)"></span><span class="ebody"><span class="etext">' + esc(ST.rumorText(r, r.kn[p.id])) + '</span><span class="emeta">From ' + ST.year(r.born) + ' · ' + (r.v[r.kn[p.id]].tw === 2 ? '<span class="tag bad">Wrong story</span> ' : '') + 'still remembers it</span></span>')).join('') + '</div>';
     const mem = (p.mem || []).map((m) => [m[1], T.ei[m[0]]]).filter((m) => m[1] && Math.abs(m[0]) >= 2 && !W.hushed(m[1])).sort((x, y) => Math.abs(y[0]) - Math.abs(x[0]) || y[1].d - x[1].d).slice(0, 8);
     h += LOOK.label('Carries with ' + him(p));
     h += mem.length ? '<div class="list">' + mem.map((m) => btn('event', m[1].i, 'erow', '<span class="dot" style="background:' + (m[0] > 0 ? 'var(--family)' : 'var(--loss)') + '"></span><span class="ebody"><span class="etext">' + esc(ST.text(m[1])) + '</span><span class="emeta">' + ST.year(m[1].d) + ' · ' + (m[0] >= 3 ? 'one of the best days' : m[0] > 0 ? 'a good memory' : m[0] <= -3 ? 'never got over it' : 'still stings') + '</span></span>')).join('') + '</div>' : empty('Nothing heavy.');

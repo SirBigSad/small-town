@@ -15,7 +15,7 @@ const first = (arr, f, what) => { if (typeof f === 'string') { what = f; f = () 
 function addPerson(T, o) {
   const base = first(T.P, (p) => p.aw && !p.d && p.sp < 0, 'person away');
   const p = JSON.parse(JSON.stringify(base)), id = T.P.length;
-  Object.assign(p, { id: id, fn: 'Zed', ln: 'Lawtest' + id, bn: 'Lawtest' + id, pa: [-1, -1], sp: -1, ex: [], kids: [], hh: -1, job: null, r: {}, mem: [], kn: null,
+  Object.assign(p, { id: id, fn: 'Zed', ln: 'Lawtest' + id, bn: 'Lawtest' + id, pa: [-1, -1], sp: -1, ex: [], kids: [], hh: -1, job: null, r: {}, mem: [], kn: null, ko: null,
     dt: -1, dts: 0, g: null, preg: null, after: null, wid: null, wid0: null, reg: -1, d: 0, arr: T.day - 10, aw: T.day - 10, hc: null, eng: 0, sep: 0, fv: null, fe: null, md: 0, mdh: '', sx: 0, sxm: 0, fool: 0, gl: null, lw: 0, lwm: 0, chg: null }, o || {});
   Object.assign(p, { low: 0, lw: 0, lwm: 0, aft: null, ment: -1 }); // (the one copied may be in a low stretch, S4-C's towns)
   T.P.push(p); return p;
@@ -97,6 +97,8 @@ const LAWTEST = {
     if (!r) T.R.some((x, ri) => { const s = x.v && x.v[0] && T.P[x.v[0].w[0]], par = s && s.pa.map((id) => (id >= 0 ? T.P[id] : null)).find((q) => q && !q.d && !q.aw && x.kn[q.id] == null); if (!par) return false; x.kn[par.id] = 0; par.kn = (par.kn || []).concat([ri]); r = x; return true; });
     if (!r) throw new Error('no parent who heard talk about their child'); r.dead = 0; const st = ST.rumorStance; ST.rumorStance = () => 'yes'; return () => { ST.rumorStance = st; }; },
   'k-secret-open': (ST, T) => { const r = first(T.R, (x) => x.pub && T.ei[x.ev] && T.ei[x.ev].x, 'rumour everyone heard'); T.ei[r.ev].x.s = 1; },
+  'k-old': (ST, T) => { const r = first(T.R, (x) => x.ab.length && T.P[x.ab[0]], 'rumour'), q = first(live(T), (p) => r.kn[p.id] == null, 'someone who has not heard'); r.old = 1; r.dead = 1; q.ko = (q.ko || []).concat([r.i]); },
+  'k-confided': (ST, T) => { const r = first(T.R, (x) => !x.dead, 'living rumour'), q = first(live(T), (p) => r.kn[p.id] == null, 'someone who has not heard'); r.cf = Object.assign({}, r.cf || {}); r.cf[q.id] = r.ab[0] != null ? r.ab[0] : 0; },
   'k-trail': (ST, T) => { const r = first(T.R, (x) => !x.dead && Object.keys(x.kn).length, 'living rumour'), q = first(live(T), (p) => r.kn[p.id] == null, 'someone who has not heard'); r.at = Object.assign({}, r.at || {}); r.at[q.id] = [-1, 12]; },
   'k-rumour-subject': (ST, T) => { T.R[0].ab = T.R[0].ab.concat([T.P.length + 50]); },
   // S2-A: who believes it.
@@ -193,7 +195,7 @@ function run(ST, pack) {
 }
 module.exports = { LAWTEST, run, answers };
 if (require.main === module) {
-  ['data', 'sim1', 'sim2', 'sim3', 'sim4', 'sim5', 'sim6', 'sim7', 'sim8', 'sim13', 'view', 'view2', 'words', 'audit', 'laws'].forEach((f) => require('../src/' + f + '.js'));
+  ['data', 'sim1', 'sim2', 'sim3', 'sim4', 'sim5', 'sim6', 'sim7', 'sim8', 'sim9', 'sim13', 'view', 'view2', 'words', 'audit', 'laws'].forEach((f) => require('../src/' + f + '.js'));
   const { found } = require('./found.js'); found(7); const t = Date.now(), f = run(global.ST, global.ST.pack());
   f.forEach((m) => console.log('FAIL', m));
   console.log(f.length ? f.length + ' problems' : 'Each of the ' + global.ST.LAWS.length + ' laws catches its own fault (' + ((Date.now() - t) / 1000).toFixed(1) + ' s).');

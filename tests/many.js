@@ -7,7 +7,7 @@
 //   node tests/many.js --kinds    also print how often each kind added by the realism stages happened in the 40 towns
 //   node tests/many.js --towns 500 --years 5 [--shard i/8] [--catch], --replay <file>, --merge <files>, --self-test:
 //     500 towns and the catch jar (S0.7-B, Y74; see below). The night shift runs them; the default run is unchanged.
-['data', 'sim1', 'sim2', 'sim3', 'sim4', 'sim5', 'sim6', 'sim7', 'sim8', 'sim13', 'view', 'view2', 'audit', 'laws'].forEach((f) => require('../src/' + f + '.js'));
+['data', 'sim1', 'sim2', 'sim3', 'sim4', 'sim5', 'sim6', 'sim7', 'sim8', 'sim9', 'sim13', 'view', 'view2', 'audit', 'laws'].forEach((f) => require('../src/' + f + '.js'));
 const ST = global.ST, fs = require('fs'), path = require('path'), crypto = require('crypto'), F = require('./found.js');
 const update = process.argv.includes('--update'), showKinds = process.argv.includes('--kinds'), n = +(process.argv.find((a) => /^\d+$/.test(a)) || 40);
 const START = ST.realDay(2026, 11, 13), md5 = (s) => crypto.createHash('md5').update(s).digest('hex').slice(0, 12);

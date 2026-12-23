@@ -58,6 +58,8 @@
     if (r.ab.indexOf(p.id) >= 0) return; // people don't spread their own secrets
     let ver = r.kn[p.id];
     if (r.v[ver].dead) return;
+    // A secret told in confidence (S6-A, R20): kept, unless the two fell out or it slips; a pastor never tells.
+    let bt = null; if (r.cf && r.cf[p.id] >= 0) { const k = ST.keepsIt(p, q, r); if (k === true) return; bt = k; }
     const aboutQ = r.v[ver].w.indexOf(q.id) >= 0;
     if (aboutQ && r.ab.indexOf(q.id) >= 0) return; // nobody tells the guilty to their face
     const spouseOf = q.sp >= 0 && r.v[ver].w.indexOf(q.sp) >= 0;
@@ -75,6 +77,7 @@
     // The rumour trail (S1-C, play only): where and when the first 30 to hear it heard it.
     if (talk && !ST.coarse && trailRoom(r)) { const at = talkPlace(p, q), o = r.at || (r.at = {}); if (o[q.id] === undefined && o[ATN] !== undefined) o[ATN]++; o[q.id] = [at[0], at[1]]; }
     ST.learn(q, r, ver, p);
+    if (bt) ST.betrayed(p, bt, r);
     if (spouseOf) { const at = talkPlace(p, q); ev('told', [p.id, q.id], { m: 1, p: at[0], h: at[1], c: [r.ev], x: { r: r.i } }); }
   }
 
@@ -164,7 +167,7 @@
     const grudge = why(p, 'grudge' + q.id) >= 0 ? why(p, 'grudge' + q.id) : why(q, 'grudge' + p.id);
     let e = -1;
     const feuds = (x) => Object.keys(x.r).filter((id) => x.r[id][4]).length;
-    const willFeud = !r[4] && ST.aff(p, q) < -55 && ST.aff(q, p) < -55 && p.hh !== q.hh && (grudge >= 0 ? ch(0.6) : ch(0.12)) && feuds(p) < 2 && feuds(q) < 2;
+    const willFeud = !r[4] && ST.aff(p, q) < -55 && ST.aff(q, p) < -55 && p.hh !== q.hh && (grudge >= 0 ? ch(ST.T.ei[grudge] && ST.T.ei[grudge].k === 'betrayed' ? 1 : 0.6) : ch(0.12)) && feuds(p) < 2 && feuds(q) < 2;
     // The roll comes first and the follow after (PLAN S1-0): whoever the player follows, the dice fall the same way.
     const told = willFeud || ch(ST.THIN.argue[ST.coarse ? 0 : 1]);
     // Where and when they were together (S1-C): the argument is at that place and that hour.
@@ -783,7 +786,14 @@
       }
     } else if (ch(0.02)) {
       const o = P(p.afr); if (o) o.afr = -1; p.afr = -1;
-    } else if (ch(0.03)) { const r = T.R[p.sec]; if (r && !r.dead) { const w = P(T.live[ri(T.live.length)]); if (w.id !== p.id && w.id !== p.afr && w.id !== p.sp && age(w) > 14) ST.learn(w, r, 0, null); } }
+    } else if (ch(0.03)) {
+      // (I4, S6-A: the affair still going on is what can be found out, whether or not the talk about it has died down. Talk
+      // that died: a new story; old talk: alive again.)
+      let r = T.R[p.sec]; const o = P(p.afr);
+      if (o && (!r || r.dead || r.k !== 'affair')) { r = ST.rumor('affair', [p.id, o.id], r && r.k === 'affair' && T.ei[r.ev] ? r.ev : ST.affairEv(p, o), [p.id, o.id]); p.sec = o.sec = r.i; }
+      if (r && r.old) { r.old = 0; r.re = C.day; }
+      const w = P(T.live[ri(T.live.length)]); if (r && w.id !== p.id && w.id !== p.afr && w.id !== p.sp && age(w) > 14) { if (r.kn[w.id] != null) { if (w.ko && w.ko.indexOf(r.i) >= 0) { w.ko.splice(w.ko.indexOf(r.i), 1); if (!w.ko.length) w.ko = null; } if (!w.kn || w.kn.indexOf(r.i) < 0) (w.kn = w.kn || []).push(r.i); } else ST.learn(w, r, 0, null); }
+    }
   }
   function confront(p) {
     const T = ST.T, cf = p.cf; p.cf = null;
@@ -796,13 +806,17 @@
       if (teller) { ST.bump(p, teller, -25, -30); ST.bump(s, teller, -40, -40); s.why['grudge' + teller.id] = e; }
       return;
     }
+    // (S6-A, R21) Caught out in a lie told before: trust falls twice as far, and staying is half as likely. A first
+    // confrontation may be met with a lie, and believed.
+    const lo = ST.lieOut(p, s, r, e);
+    if (lo < 0 && !(p.why.denied != null && T.ei[p.why.denied] && T.ei[p.why.denied].x.r === r.i) && ST.denyIt(p, s, r, e, teller) >= 0) return;
     ST.goPub(r); ST.X.shift(p, TR.nerve, 5, e);
     const other = P(r.ab[0] === s.id ? r.ab[1] : r.ab[0]);
     if (other) { ST.bump(p, other, -70, -60); p.why['grudge' + other.id] = e; if (here(other) && ch(0.5)) { const r2 = ST.rel(p, other); if (!r2[4]) { const f = ev('feud', [p.id, other.id], { m: 3, c: [e], f: -2 }); r2[4] = f; ST.rel(other, p)[4] = f; } } }
     ST.bump1(p, s, -45, -70); s.afr = -1; if (other) other.afr = -1;
-    const stay = (p.t[TR.faith] + p.t[TR.kind]) / 200 * ST.TUNE.affstay.v + (p.kids.some((k) => age(P(k)) < 16) ? 0.2 : 0) + (ST.aff(p, s) > 10 ? 0.15 : 0);
+    const stay = ((p.t[TR.faith] + p.t[TR.kind]) / 200 * ST.TUNE.affstay.v + (p.kids.some((k) => age(P(k)) < 16) ? 0.2 : 0) + (ST.aff(p, s) > 10 ? 0.15 : 0)) * (lo >= 0 ? 0.5 : 1);
     // In the years when a divorce was a disgrace (WY.shame.divorce, 2 in the 1960s, 0.6 today) more stayed after it all came out.
-    if (ch(Math.min(1, (1 - stay) / ST.WY(ST.C.y).shame.divorce))) divorce(p, s, [e], 'affair');
+    if (ch(Math.min(1, (1 - stay) / ST.WY(ST.C.y).shame.divorce))) divorce(p, s, [lo >= 0 ? lo : e], 'affair');
     else { ev('stayed', [p.id, s.id], { m: 2, c: [e] }); HH(p).ten += 25; }
     if (other && other.sp >= 0 && here(P(other.sp)) && !P(other.sp).cf && ch(0.7)) P(other.sp).cf = [r.i, p.id, 0];
   }
@@ -1085,6 +1099,7 @@
     if (a >= 15 && a < 19) {
       if (p.t[TR.temper] > 60 && ch(0.0025 * (T.flags.curfew ? 0.4 : 1))) {
         const e = ev('vandal', [p.id], { m: 1 + (ch(0.4) ? 1 : 0), h: 23, x: { what: pick(['the water tower', 'the school windows', 'mailboxes on Maple St', 'the park benches', 'the mill fence']) } });
+        ST.coverUp(p, e); // a best friend swears they were together (S6-A, R21)
         T.vand = (T.vand || 0) + 1; if (T.vand >= 3 && !T.flags.curfew && !T.council.issues.some((i) => i.k === 'curfew')) { ST.raise('curfew', e); T.vand = 0; }
       }
       return;
@@ -1111,6 +1126,7 @@
         const amt = 200 + ri(30) * 100, e = ev('theft', [p.id], { m: 2, p: from.i, c: cz, x: { s: 1, amt: amt } });
         if (from.biz && from.biz.cash != null) ST.mv('b', from, 'h', h, amt, 'theft'); else ST.mv('in', null, 'h', h, amt, 'theft');
         const r = ST.rumor('theft', [p.id], e, [p.id]); p.sec = r.i;
+        ST.plant(p, e, r); // blame put on a rival (S6-A, R21)
         T.crime = (T.crime || 0) + 1;
         if (!ch(0.15)) ST.X.caseOpen('theft', e, p.id, from.own >= 0 ? from.own : -1, from.i);
         else if (ch(cops ? 0.9 : 0.4)) { T.ei[e].x.s = 0; ST.goPub(r); const ar = ev('arrest', [p.id], { m: 3, c: [e], p: pol ? pol.i : -1, f: -3 }); p.rep = clamp(p.rep - 40, -100, 100); if (p.job && p.job.role !== 'owner') { const boss = T.L[p.job.pl].own; ST.lose(p, 'fired', [ar]); if (boss >= 0) ST.bump(P(boss), p, -50, -70); } if (ch(0.5)) ST.todo(C.day + 30, 'jail', { p: p.id, ev: ar, mo: 3 + ri(10) }); }

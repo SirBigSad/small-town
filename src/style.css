@@ -1929,3 +1929,6 @@ body.lefty .cdeck .dctrl { flex-direction: row; }
 .mdcard .mdline i.hi { background: var(--ink-2); opacity: .9; }
 .mdcard .mdline i.lo { background: var(--loss); opacity: 1; min-height: 6px; }
 .secret-card .strainwhy, .mdcard .strainwhy { display: block; width: 100%; text-align: left; margin-top: var(--s-2); padding: 0; background: none; border: 0; color: var(--frog); font: 600 14px/20px var(--f-ui); }
+/* S6-A: old talk on a person's Details (faded), and who a secret was told to (a chip under the Only you know card) */
+.erow.faded { opacity: .62; }
+.secret-card .chip.told { display: inline-block; margin: 6px 6px 0 0; font-size: 12px; color: var(--moon); border-color: rgba(255,255,255,.14); }

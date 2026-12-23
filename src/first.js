@@ -9,7 +9,7 @@
   'use strict';
   if (typeof importScripts !== 'function') return; // only ever runs inside a worker
   g.global = g;
-  importScripts('data.js', 'sim1.js', 'sim2.js', 'sim3.js', 'sim4.js', 'sim5.js', 'sim6.js', 'sim7.js', 'sim8.js', 'sim13.js', 'view.js', 'view2.js', 'time.js', 'twin.js');
+  importScripts('data.js', 'sim1.js', 'sim2.js', 'sim3.js', 'sim4.js', 'sim5.js', 'sim6.js', 'sim7.js', 'sim8.js', 'sim9.js', 'sim13.js', 'view.js', 'view2.js', 'time.js', 'twin.js');
   g.onmessage = (m) => {
     const a = m.data || {}, ST = g.ST;
     if (a.job === 'whatif') {

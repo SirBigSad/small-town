@@ -279,6 +279,9 @@
       return h;
     }
     h += '<div class="stats">' + [['Know it', tr.n], ['Versions', tr.vers.filter((x) => x.who.length).length], ['Haven’t heard', tr.waiting.length]].map((x) => '<div class="stat"><span class="lbl">' + x[0] + '</span><span class="big">' + x[1] + '</span></div>').join('') + '</div>';
+    // Old talk (S6-A, R19): died down, but not forgotten.
+    if (r.old) { const n = ST.remembered ? ST.remembered(r) : 0; h += '<div class="note">Old talk now. Nobody brings it up, but it is still remembered by ' + (n === 1 ? 'one person' : n + ' people') + '. It can come back.</div>'; }
+    else if (r.re) h += '<div class="note">Old talk that came back: somebody brought it up again in ' + ST.year(r.re) + '.</div>';
     h += r.pub ? '<div class="note">Common knowledge now. The whole town has heard some version of it.</div>' : '<div class="note">' + svg('lock', 16) + ' Still a secret from most of the town. ' + secret + '</div>';
     if (e && ST.visible(e, now)) h += shead('What really happened') + '<div class="card tight">' + erow(e, now, true) + '</div>';
     // Where the first to hear it heard it (S1-C, r.at: kept for the first 30, from build 19 on).

@@ -29,6 +29,7 @@
     h += btn('go', 'secrets', 'secret-hero', '<span class="eyebrow">' + icon('lock', 'xs') + ' Nobody in town can see this</span><span class="t-h2">Only you know</span><p>' + (sec.length ? sec.length + (sec.length === 1 ? ' secret' : ' secrets') + ': who is hiding what, who else knows, and who it would hurt.' : 'No secrets right now. That never lasts.') + '</p>'
       + (who.length ? '<span class="faces">' + who.slice(0, 5).map((id) => LOOK.face(P(id), 32, { ring: false })).join('') + '</span>' : ''));
     h += UI.glance(A);
+    h += UI.oldTalk(A);
     h += UI.famNames(A);
     h += UI.streets(A);
     // The town in numbers (E34).
@@ -81,6 +82,13 @@
     return label('Town at a glance') + '<div class="card glance"><div class="gtop"><svg class="gring" viewBox="0 0 120 120" width="120" height="120" aria-hidden="false"><g transform="rotate(-90 60 60)">' + ring + '</g></svg>'
       + '<div class="gbig"><b class="num">' + T.live.length + '</b><span>people live here</span><small>Where they spend the day. Tap a group to see who.</small></div></div>'
       + '<div class="glegend">' + legend + '</div></div>';
+  };
+
+  // ---------- Old talk (S6-A, R19): stories the town has not forgotten ----------
+  UI.oldTalk = (A) => {
+    W.use(A);
+    const o = W.oldTalk(); if (!o.n) return '';
+    return '<div class="list boxed">' + LOOK.row({ act: 'glance', arg: 'oldtalk', icon: 'talk', title: 'Old talk', sub: 'The town still remembers old stories about ' + (o.n === 1 ? 'one person' : W.numLow(o.n) + ' people') + '. Somebody can bring one up again.' }) + '</div>';
   };
 
   // ---------- Family names (S3-A, R26): the best thought of and the hardest, with what the town brings up ----------

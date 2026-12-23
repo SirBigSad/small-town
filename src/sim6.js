@@ -425,7 +425,7 @@
   // under 20, p.sxm) something gives, in a way that fits the person and not the same way twice; after it, 40 less.
   const TH = [60, 80, 95];
   // The secret is still a secret, and theirs.
-  const secret = (p) => { const r = p.sec >= 0 ? ST.T.R[p.sec] : null; return r && !r.pub && !r.dead && r.ab.indexOf(p.id) >= 0 ? r : null; };
+  const secret = (p) => { const r = p.sec >= 0 ? ST.T.R[p.sec] : null; return r && !r.pub && !r.dead && !r.old && r.ab.indexOf(p.id) >= 0 ? r : null; }; // (S6-A: old talk weighs no more than talk that died down did)
   ST.strainSecret = secret;
   // A shy council member's seat: the election (or the appointment) that put them there, newest first. Only looked up
   // when a break or a worry needs it (rare), so a walk back through the record is cheap enough.

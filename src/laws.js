@@ -283,8 +283,9 @@
   law('k-refuse-out', 'k', 'Once a story is out, nobody doubts it any more, and only family of the people in it still refuse to believe it', 8, 'state', (T) => {
     const out = []; T.R.forEach((r) => { if (!r.pub) return;
       for (const k in r.dq || {}) out.push({ who: [+k], what: nm(T.P[+k]) + ' still doubts talk the whole town knows' });
-      // (Night #31: an ex-husband or ex-wife is still family to the story they would not believe.)
-      for (const k in r.no || {}) { const q = T.P[+k], v = r.v[r.kn[k]], w = r.ab.concat(v ? v.w : []); if (q && !q.d && !w.some((a) => a !== q.id && T.P[a] && (q.sp === a || (q.ex && q.ex.indexOf(a) >= 0) || ST.kin(q, T.P[a])))) out.push({ who: [q.id], what: nm(q) + ' still won’t believe talk the whole town knows, and is no family of anyone in it' }); } });
+      // (Night #31: an ex-husband or ex-wife is still family to the story they would not believe; S6-A: so is a widow, even one
+      // who married again, now that old talk outlives the one it is about.)
+      for (const k in r.no || {}) { const q = T.P[+k], v = r.v[r.kn[k]], w = r.ab.concat(v ? v.w : []); if (q && !q.d && !w.some((a) => a !== q.id && T.P[a] && (q.sp === a || q.wid === a || (q.ex && q.ex.indexOf(a) >= 0) || ST.kin(q, T.P[a]) || (T.P[a].d && ST.relLabel && /^Late (husband|wife)/.test(ST.relLabel(q, T.P[a])))))) out.push({ who: [q.id], what: nm(q) + ' still won’t believe talk the whole town knows, and is no family of anyone in it' }); } });
     return out;
   });
   // Standing up for someone (S2-A): only against a story one won't believe, while it is still talk.
@@ -293,6 +294,17 @@
       // (Night #34: a husband or wife who refused an affair and stood up for someone in it, then had to face it, ST.faceIt.)
       const q = T.P[e.w[0]]; if (q && (q.cf || (r.k === 'affair' && r.ab.some((a) => T.P[a] && (T.P[a].sp === q.id || (q.ex && q.ex.indexOf(a) >= 0)))))) return;
       if (!(r.no && r.no[e.w[0]])) out.push({ who: e.w.slice(0, 2), what: nm(T.P[e.w[0]]) + ' stood up for ' + nm(T.P[e.w[1]]) + ' against talk ' + (T.P[e.w[0]] && T.P[e.w[0]].sex === 'f' ? 'she' : 'he') + ' believes' }); });
+    return out;
+  });
+  // Old talk (S6-A, R19): a story that died down but is still remembered is never also dead, and whoever remembers it heard it.
+  law('k-old', 'k', 'Old talk is still remembered: it is never dead too, and only someone who heard a story remembers it', 12, 'state', (T) => {
+    const out = []; T.R.forEach((r) => { if (r.old && r.dead) out.push({ who: r.ab.filter((id) => T.P[id]), what: 'Old talk about ' + (T.P[r.ab[0]] ? nm(T.P[r.ab[0]]) : 'someone') + ' is both remembered and forgotten' }); });
+    T.P.forEach((p) => { if (p.d || !p.ko) return; p.ko.forEach((i) => { const r = T.R[i]; if (!r || r.dead || r.kn[p.id] == null) out.push({ who: [p.id], what: nm(p) + ' remembers old talk ' + (p.sex === 'f' ? 'she' : 'he') + ' never heard, or that is forgotten' }); }); });
+    return out;
+  });
+  // Told in confidence (S6-A, R20): whoever a secret was told to has heard it.
+  law('k-confided', 'k', 'Someone told a secret in confidence has heard it', 12, 'state', (T) => {
+    const out = []; T.R.forEach((r) => { if (!r.cf || r.dead) return; for (const k in r.cf) { const q = T.P[+k]; if (q && !q.d && r.kn[k] == null) out.push({ who: [q.id], what: nm(q) + ' was told a secret in confidence and never heard it' }); } });
     return out;
   });
   law('k-memory-event', 'k', 'Every memory is of something on record', 6, 'state', (T) => {

@@ -59,7 +59,7 @@
     nplant: (e) => 'The plant in Milford closed.' + (e.x.n ? ' ' + e.x.n + (e.x.n === 1 ? ' person' : ' people') + ' from here worked there.' : ''),
     nplantopen: () => 'The plant in Milford reopened.',
     nnews: (e) => e.x.t,
-    rivalry: (e, F, T) => { const st = Math.abs(e.x.st); return T.name.split(' ')[0] + (e.x.win ? ' beat ' : ' lost to ') + e.x.n + ', ' + e.x.us + ' to ' + e.x.them + ST.gameWx(e) + (e.x.broke ? (e.x.win ? ', for the first time in ' + (e.x.broke + 1) + ' years' : ', ending a ' + e.x.broke + '-year run') : st >= 2 ? ', ' + st + ' years running' : '') + '.'; },
+    rivalry: (e, F, T) => { const st = Math.abs(e.x.st); return T.name.split(' ')[0] + (e.x.win ? ' beat ' : ' lost to ') + e.x.n + ', ' + e.x.us + ' to ' + e.x.them + ST.gameWx(e) + (e.x.broke ? (e.x.win ? ', for the first time in ' + (e.x.broke + 1) + ' years' : ', ending ' + (/^(8|11|18)$/.test(String(e.x.broke)) || /^8\d$/.test(String(e.x.broke)) ? 'an ' : 'a ') + e.x.broke + '-year run') : st >= 2 ? ', ' + st + ' years running' : '') + '.'; },
     llseason: (e) => 'Little League finished ' + e.x.w + ' and ' + e.x.l + '.',
     cantata: (e) => e.x.n + ' voices sang the Christmas cantata.',
     visit: (e, F) => F.p(e.w[0]) + ' came home for Christmas.',
@@ -320,12 +320,17 @@
   });
   Object.assign(CAT, { thanks: 'town', tablefight: 'trouble', twodinners: 'family', emptychair: 'loss', firsttable: 'family', firstholiday: 'loss' });
   // Stage S5-B (R31, R4): round birthdays and anniversaries, a fall at home, and somebody who noticed.
-  const cameW = (k) => (k <= 0 ? '' : ' ' + (k === 1 ? 'One person came.' : k > 20 ? 'The house was full: ' + k + ' people came.' : nwT(k).replace(/^./, (c) => c.toUpperCase()) + ' people came.'));
+  // (S6-A: the count read the same on every card; four versions, the same each time an event is drawn.)
+  const CAMEW = [(n) => n + ' people came.', (n) => n + ' came by.', (n) => n + ' people stopped in.', (n) => n + ' turned up to celebrate.'];
+  // (One life's round birthdays, or anniversaries, take the versions in turn: the place of the number among the round
+  // ones picks it, so two in a row never read the same.)
+  const cameI = (e) => { const n = e && e.x ? e.x.n : 0, L = e && e.k === 'wedanniv' ? ST.ROUNDW : ST.ROUNDB, ks = L ? Object.keys(L).map(Number).sort((a, b) => a - b) : [], i = ks.indexOf(n); return i >= 0 ? i % CAMEW.length : Math.floor(ST.hash(e ? e.i : 0, n, 61) * CAMEW.length); };
+  const cameW = (k, e) => (k <= 0 ? '' : ' ' + (k === 1 ? 'One person came.' : k > 20 ? 'The house was full: ' + k + ' people came.' : CAMEW[cameI(e)](nwT(k).replace(/^./, (c) => c.toUpperCase()))));
   const timesW = (n) => (n <= 1 ? 'once' : n === 2 ? 'twice' : nwT(n) + ' times');
   const calledW = (e, F) => { const c = (e.x && e.x.called) || []; const ns = c.filter((id) => P(id)).map((id) => F.f(id)); return ns.length ? ' ' + list(ns) + ' called.' : ''; };
   Object.assign(TXT, {
-    bday: (e, F) => F.p(e.w[0]) + ' turned ' + ((e.x && e.x.n) || '') + '.' + cameW((e.x && e.x.k) || 0) + calledW(e, F),
-    wedanniv: (e, F) => F.p(e.w[0]) + ' and ' + F.p(e.w[1]) + ': ' + ((e.x && e.x.n) || '') + ' years married.' + cameW((e.x && e.x.k) || 0) + calledW(e, F),
+    bday: (e, F) => F.p(e.w[0]) + ' turned ' + ((e.x && e.x.n) || '') + '.' + cameW((e.x && e.x.k) || 0, e) + calledW(e, F),
+    wedanniv: (e, F) => F.p(e.w[0]) + ' and ' + F.p(e.w[1]) + ': ' + ((e.x && e.x.n) || '') + ' years married.' + cameW((e.x && e.x.k) || 0, e) + calledW(e, F),
     fell: (e, F) => F.p(e.w[0]) + ' fell at home and couldn’t get up.',
     checked: (e, F, T) => {
       // (S5 review: the name once, then he or she; "didn't come", not "missed coffee once"; where they lay varies.)
@@ -365,6 +370,19 @@
   // A deer on the county road (S5-C).
   { const c0 = TXT.crash; TXT.crash = (e, F, T) => { const s = c0(e, F, T); return e.x && e.x.deer ? s + ' A deer ran out in front of ' + ST.pro(P(e.w[0]), 'him') + '.' : s; }; }
   Object.assign(CAT, { opener: 'town', buck: 'town', firstdeer: 'family', huntaccident: 'trouble', shutdown: 'work', trip: 'family', hens: 'family', rooster: 'trouble', dogbite: 'trouble', truckclip: 'town', sidewalkfall: 'town', recall: 'town' });
+  // Stage S6-A (R19-R21): old talk raised again, secrets told to a friend and told on, lies.
+  // What a secret is, in a few words: "the affair", "the money he took", "the pills".
+  ST.secretWord = (k, p) => ({ affair: 'the affair', theft: 'the money ' + he(p) + ' took', pills: 'the pills', low: 'how low ' + he(p) + '’s been', guilt: 'what ' + he(p) + ' can’t forgive ' + ST.pro(p, 'himself') + ' for', pregnant: 'the baby', drinking: 'the drinking', debt: 'the money trouble' })[k] || 'a secret';
+  Object.assign(TXT, {
+    dredged: (e, F) => (e.x && e.x.at === 'wed' ? 'At the wedding, ' + F.p(e.w[0]) + ' asked ' + F.p(e.w[1]) + ' if ' + he(P(e.w[1])) + ' remembered ' + e.x.y + '.' : 'At candidates’ night, ' + F.p(e.w[0]) + ' asked ' + F.p(e.w[1]) + ' if ' + he(P(e.w[1])) + ' remembered ' + (e.x && e.x.y) + '.'),
+    confided: (e, F) => F.p(e.w[0]) + ' told ' + F.p(e.w[1]) + ' about ' + ST.secretWord(e.x && e.x.k, P(e.w[0])) + '.',
+    betrayed: (e, F) => F.p(e.w[1]) + ' told everyone what ' + F.p(e.w[0]) + ' had told ' + him(P(e.w[1])) + ' in confidence.',
+    denied: (e, F) => F.p(e.w[0]) + ' looked ' + F.p(e.w[1]) + ' in the eye and said it wasn’t true.',
+    lieout: (e, F) => F.p(e.w[1]) + ' found out ' + F.p(e.w[0]) + ' had lied.',
+    planted: (e, F) => F.p(e.w[0]) + ' made sure people thought it was ' + F.p(e.w[1]) + '.',
+    covered: (e, F) => F.p(e.w[0]) + ' swore ' + F.p(e.w[1]) + ' was at ' + his(P(e.w[0])) + ' house all night.'
+  });
+  Object.assign(CAT, { dredged: 'gossip', confided: 'gossip', betrayed: 'gossip', denied: 'love', lieout: 'love', planted: 'trouble', covered: 'trouble' });
   Object.assign(CAT, { vfdretire: 'town', torch: 'town', pancake: 'town', rivalopen: 'work', pricewar: 'money', warover: 'work', farmback: 'work', farmsold: 'money', titlerun: 'school', gteam: 'school', ggame: 'school', gseason: 'school', gtitle: 'school' });
   Object.assign(CAT, { shortweeks: 'work', fullweeks: 'work', millrumor: 'gossip', millfight: 'town', millnotice: 'work', millreprieve: 'work', leanyear: 'money', shoplocal: 'town', shophit: 'work', petition: 'town', staked: 'town', newhouse: 'town', tight: 'money', secondjob: 'money', bill: 'money' });
 
@@ -629,6 +647,13 @@
     sidewalkfall: (e, p) => (mine(e, p) ? 'Tripped on the sidewalk out front. The town has been saying it would fix it for years.' : ''),
     recall: (e, p) => (mine(e, p) ? (e.x && e.x.out ? 'They voted me out. I’ll keep my head up in the grocery store if it kills me.' : 'The recall failed. I know who signed.') : ''),
     checked: (e, p) => (mine(e, p) ? 'Something told me to go over. I’m glad I listened.' : e.w[1] === p.id ? 'I don’t know how long I’d have been there. ' + nm1(e.w[0]) + ' came.' : ''),
+    dredged: (e, p) => (mine(e, p) ? 'Somebody had to say it. ' + (e.x && e.x.y) + ' happened.' : e.w[1] === p.id ? 'Brought up ' + (e.x && e.x.y) + ' in front of everybody. After all these years.' : ''),
+    confided: (e, p) => (mine(e, p) ? 'Told ' + nm1(e.w[1]) + '. I had to tell somebody.' : e.w[1] === p.id ? nm1(e.w[0]) + ' told me something tonight. I won’t say a word.' : ''),
+    betrayed: (e, p) => (mine(e, p) ? 'I told ' + nm1(e.w[1]) + ' one thing. One thing. Now the whole town knows.' : ''),
+    denied: (e, p) => (mine(e, p) ? 'I said it wasn’t true. ' + nm1(e.w[1]) + ' believed me.' : e.w[1] === p.id ? 'I asked. ' + nm1(e.w[0]) + ' said it isn’t true, and I believe ' + (P(e.w[0]) ? ST.pro(P(e.w[0]), 'him') : 'them') + '.' : ''),
+    lieout: (e, p) => (e.w[1] === p.id ? 'I asked once and was told no. I believed it. I won’t make that mistake twice.' : mine(e, p) ? 'It came out. All of it. The lie is worse than the rest, ' + nm1(e.w[1]) + ' says.' : ''),
+    planted: (e, p) => (mine(e, p) ? 'Let them look at ' + nm1(e.w[1]) + ' for a change.' : ''),
+    covered: (e, p) => (mine(e, p) ? 'Told them ' + nm1(e.w[1]) + ' was at my house. That’s what friends do.' : ''),
     spotted: (e, p) => (mine(e, p) ? 'Saw a glow out the window at three in the morning. Called it in and ran over with a hose.' : 'They say ' + nm1(e.w[0]) + ' saw the fire first. We owe ' + (P(e.w[0]) ? ST.pro(P(e.w[0]), 'him') : 'them') + ' everything.')
   });
   // A small moment told by someone in it: "{0} brought {1} a pie" becomes "Shelby brought me a pie" in the diary of {1}.
@@ -1125,7 +1150,7 @@
     } else if (kind === 'rumor') {
       const r = (T.R || [])[a]; if (!r) return null; out.ppl = r.ab.slice(); out.title = cap(ST.rumorText(r, 0)); out.act = ['rumor', r.i];
       const n = Object.keys(r.kn).filter((id) => P(+id) && here(P(+id))).length;
-      if (r.pub) { out.done = true; out.line = 'Everybody knows now.'; } else if (r.dead) { out.done = true; out.line = 'The talk died down.'; } else { out.sec = true; out.line = nw(n).replace(/^./, (c) => c.toUpperCase()) + (n === 1 ? ' person knows.' : ' people know.') + (n < T.live.length / 2 ? ' Most of the town hasn’t heard.' : ''); }
+      if (r.pub) { out.done = true; out.line = 'Everybody knows now.'; } else if (r.dead) { out.done = true; out.line = 'The talk died down.'; } else if (r.old) { out.done = true; out.line = 'Old talk now: nobody brings it up, but people remember.'; } else { out.sec = true; out.line = nw(n).replace(/^./, (c) => c.toUpperCase()) + (n === 1 ? ' person knows.' : ' people know.') + (n < T.live.length / 2 ? ' Most of the town hasn’t heard.' : ''); }
     } else if (kind === 'will') {
       const p = P(a); if (!p) return null; out.ppl = [a]; out.title = fullAt(p) + '’s will'; out.act = ['person', a];
       const heir = p.will && P(p.will.m) && ST.aliveAt(P(p.will.m), now) ? P(p.will.m) : null;
@@ -1146,7 +1171,7 @@
     T.L.forEach((l) => { const b = l.biz; if (b && !b.pub && !b.closed && (b.cash < 0 || b.red >= 3)) add('biz:' + l.i, 30 + b.red); });
     const fs = {}; T.live.forEach((id) => { const p = T.P[id]; Object.keys(p.r).forEach((k) => { const o = P(+k); if (!p.r[k][4] || !o || !here(o)) return; const e = feudEv(p, o), key = Math.min(id, o.id) + ':' + Math.max(id, o.id); if (e && !fs[key]) fs[key] = e.d; }); });
     Object.keys(fs).sort((x, y) => fs[x] - fs[y] || (x < y ? -1 : 1)).slice(0, 12).forEach((k) => add('feud:' + k, 25));
-    (T.R || []).filter((r) => !r.pub && !r.dead && r.k !== 'health' && r.ab.some((id) => P(id) && here(P(id))) && (!T.ei[r.ev] || ST.visible(T.ei[r.ev], now)) && Object.keys(r.kn).length - r.ab.length >= 2)
+    (T.R || []).filter((r) => !r.pub && !r.dead && !r.old && r.k !== 'health' && r.ab.some((id) => P(id) && here(P(id))) && (!T.ei[r.ev] || ST.visible(T.ei[r.ev], now)) && Object.keys(r.kn).length - r.ab.length >= 2)
       .sort((x, y) => y.born - x.born || x.i - y.i).slice(0, 12).forEach((r) => add('rumor:' + r.i, 28));
     T.live.forEach((id) => { const p = T.P[id]; if (p.will && P(p.will.m) && !P(p.will.m).d && (ST.age(p, now.day) >= 78 || p.ill) && (p.will.c.length || (p.will.m !== p.sp && p.kids.indexOf(p.will.m) < 0))) add('will:' + id, 26); });
     return out;

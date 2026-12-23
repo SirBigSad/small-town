@@ -677,7 +677,8 @@
     let cz = c.lastFail != null && T.ei[c.lastFail] ? c.lastFail : -1;
     if (cz < 0) for (let j = T.E.length - 1; j >= 0; j--) if (T.E[j].k === 'election') { cz = T.E[j].i; break; }
     if (cz < 0) cz = T.foundEv;
-    if (ch2.length) ev('announce', ch2.map((p) => p.id), { m: 2, c: [cz], x: { mayor: rival ? rival.id : -1, prom: rival && c.race.prom[rival.id] ? c.race.prom[rival.id] : null } });
+    const ae = ch2.length ? ev('announce', ch2.map((p) => p.id), { m: 2, c: [cz], x: { mayor: rival ? rival.id : -1, prom: rival && c.race.prom[rival.id] ? c.race.prom[rival.id] : null } }) : cz;
+    ST.dredgeRace(c.race, ae); // old talk raised at candidates' night (S6-A, R19)
   }
   function election() {
     const T = ST.T, c = T.council, race = c.race; if (!race) return;
@@ -857,7 +858,7 @@
     else if (vac > 0 && ((open - idle >= 2 && ch(0.3 * T.econ.x)) || (T.live.length < 150 && ch(0.3)) || (vac > 1 && ch(ST.TUNE.arrivevac.v * T.econ.x * ST.WY(C.y).leavex)) || ch(ST.TUNE.arrive.v))) ST.arrive();
     if (ch(1 / 75)) fire();
     if (ch(0.004)) { const a = adultsHere().filter(ST.drives); if (a.length) ST.crash(pick(a), false); }
-    T.R.forEach((r) => { if (!r.dead && C.day - r.born > 520) { r.dead = 1; if (r.dq) r.dq = null; if (r.no) r.no = null; } }); // talk that died down keeps no doubters (S2-A)
+    ST.talkAges(T, C.day); // talk dies down after 520 days; serious talk becomes old talk (S6-A, sim9.js)
     T.hang = T.L.filter((l) => ['diner', 'bar', 'church', 'park', 'grocery', 'alley', 'cafe', 'pizza', 'salon', 'library'].indexOf(l.k) >= 0 && !(l.biz && l.biz.closed)).map((l) => l.i);
     // forget the small stuff
     const cut = C.day - 21; let n = 0;
@@ -1131,7 +1132,7 @@
     Object.keys(T).forEach((k) => {
       if (k === 'ei' || k === 'rd') return;
       if (k === 'P') o.P = T.P.map((p) => { const q = ST.slim(short(p)); if (q.r) q.r = tiesOut(q.r, D); return q; });
-      else if (k === 'R') o.R = T.R.map((r) => (r.dead && r.born < rcut && Object.keys(r.kn).length ? Object.assign({}, r, { kn: {}, dq: undefined, no: undefined }) : r)); // who doubted it goes with who heard it (S2-C: the law k-doubt)
+      else if (k === 'R') o.R = T.R.map((r) => (r.dead && r.born < rcut && Object.keys(r.kn).length ? Object.assign({}, r, { kn: {}, dq: undefined, no: undefined, cf: undefined }) : r)); // who doubted it (and who was told it in confidence, S6-A) goes with who heard it (S2-C: the law k-doubt)
       else if (k === 'L') o.L = T.L.map((l) => (l.db ? Object.assign({}, l, { db: ST.X.dbOut(l.db) }) : l)); // a book's months written short (S1.5-B)
       else o[k] = T[k];
     });

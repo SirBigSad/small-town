@@ -476,6 +476,7 @@
       ST.bump1(par, inl, v, v / 2);
       if (v < -14) { mom([par.id, inl.id], '{0} did not smile in a single wedding photo.', 'love'); par.why['grudge' + inl.id] = e; }
     }); });
+    ST.dredgeWed(p, q, e); // old talk about the other side's mother or father (S6-A, R19)
   };
   // ---------- stage 6: lives, second half ----------
   const pn = (l) => (l && l.n ? l.n : 'work'), he = (p) => (p.sex === 'm' ? 'he' : 'she'), cap1 = (s) => s.replace(/^./, (c) => c.toUpperCase());
@@ -1057,7 +1058,10 @@
     const bc = T.eid - 1; // (what the raises below cite: the budget event when there was one, as before)
     if (ST.repave && be > 0) ST.repave(be);
     const has = (k) => T.council.issues.some((i) => i.k === k);
-    if ((B.cash < -25000 || (B.cash < 20000 && net < -6000)) && !has('taxup') && !T.flags.taxup) ST.raise('taxup', bc);
+    // (S6-A: a town a little in the red three years running also asks for a tax rise; seed 3 once sat 4,000 to 15,000
+    // under for eleven years with nobody raising it, law n-floors.)
+    const red3 = B.cash < 0 && B.hist && B.hist.length >= 3 && B.hist.slice(-3).every((v) => v < 0);
+    if ((B.cash < -25000 || (B.cash < 20000 && net < -6000) || red3) && !has('taxup') && !T.flags.taxup) ST.raise('taxup', bc);
     if (B.cash > 45000 && B.cut > 0 && ch(0.5)) {
       // Money is back: the job that was cut comes back, the police first. B.cl lists what was cut, oldest first.
       // A town saved before that list was kept looks for whatever is below its usual size instead.
@@ -1090,6 +1094,7 @@
     const amt = 800 + ri(23) * 100; ST.mv('h', vh, 'h', h, amt, 'burglary');
     const e = ev('burglary', [v.id], { m: 2, p: vh.pl, h: 2, x: { amt: amt, cu: p.id }, c: [why(h, 'broke')], f: -2 });
     p.why.theft = e; X.caseOpen('burglary', e, p.id, v.id, vh.pl);
+    ST.plant(p, e, null); // blame put on a rival (S6-A, R21)
     vh.m.map(P).forEach((x) => { x.t[TR.nerve] = clamp(x.t[TR.nerve] + 3, 2, 98); });
   }
   function casework() {
@@ -1103,7 +1108,14 @@
       if (c.sus.length < 3 && ch(0.2)) {
         const cu = c.cu >= 0 ? P(c.cu) : null, v = c.v >= 0 ? P(c.v) : null; let s = null;
         if (cu && here(cu) && c.sus.indexOf(cu.id) < 0 && ch(0.5 + skill * 0.45)) s = cu;
-        else { let bv = -1e9; for (let i = 0; i < 14; i++) { const x = pick(adults); if (x === v || c.sus.indexOf(x.id) >= 0 || (chief && x === chief)) continue; const sc = (v ? -ST.aff(v, x) : 0) + (x.rep < 0 ? -x.rep : 0) + (!x.nat && C.day - x.arr < 1100 ? 18 : 0) + (x.why.theft != null || x.why.dui != null ? 14 : 0) - ST.famPts(x, 5) + rnd() * 30; if (sc > bv) { bv = sc; s = x; } } }
+        else {
+          // (S6-A: old talk of stealing or jail about someone counts against them when nothing on record does, and so does a
+          // story a culprit planted naming them once three or more believe it, ST.caseLeads, two points of 6 at most.)
+          const leads = ST.caseLeads(c), lp = (x) => { if (!leads) return 0; for (let n = 0; n < leads.length; n++) if (leads[n][0] === x.id) return leads[n][1] * 6; return 0; };
+          const score = (x) => (v ? -ST.aff(v, x) : 0) + (x.rep < 0 ? -x.rep : 0) + (!x.nat && C.day - x.arr < 1100 ? 18 : 0) + (x.why.theft != null || x.why.dui != null ? 14 : ST.oldTalkPts(x)) - ST.famPts(x, 5) + lp(x) + rnd() * 30;
+          let bv = -1e9; for (let i = 0; i < 14; i++) { const x = pick(adults); if (x === v || c.sus.indexOf(x.id) >= 0 || (chief && x === chief)) continue; const sc = score(x); if (sc > bv) { bv = sc; s = x; } }
+          if (leads) for (let n = 0; n < leads.length; n++) { const x = P(leads[n][0]); if (!x || !here(x) || x === v || c.sus.indexOf(x.id) >= 0 || (chief && x === chief) || age(x) < 17) continue; const sc = score(x); if (sc > bv) { bv = sc; s = x; } }
+        }
         if (s) { c.sus.push(s.id); s.rep = clamp(s.rep - 3, -100, 100); ev('questioned', [s.id], { m: 1, c: [c.ev], x: { k: c.k, cs: c.i } }); }
       }
       if (c.pts > 1.1 && c.sus.length) {
@@ -1202,7 +1214,7 @@
       if (bk) { race.prom[p.id] = bk; X.promise('vote', p, null, -1, ST.C.day + 800, { k: bk[0], dir: bk[1] }); }
     });
   };
-  X.voteScore = (v, c, race) => { const pr = race && race.prom ? race.prom[c.id] : null; return (ST.lordPts ? ST.lordPts(v, c) : 0) + (ST.streetPts ? ST.streetPts(v, c) : 0) + (pr ? clamp(ST.stance(v, pr[0]) * pr[1] / 6, -12, 12) : 0) + (X.owes(v, c) ? 10 : 0) + (X.lean(v) !== 'swing' && X.lean(v) === X.lean(c) ? 5 : 0) + (v.r[c.id] ? clamp(v.r[c.id][1] / 4, -15, 15) : 0); }; // trust counts
+  X.voteScore = (v, c, race) => { const pr = race && race.prom ? race.prom[c.id] : null; return (race && race.dr && race.dr[c.id] ? -5 : 0) + (ST.lordPts ? ST.lordPts(v, c) : 0) + (ST.streetPts ? ST.streetPts(v, c) : 0) + (pr ? clamp(ST.stance(v, pr[0]) * pr[1] / 6, -12, 12) : 0) + (X.owes(v, c) ? 10 : 0) + (X.lean(v) !== 'swing' && X.lean(v) === X.lean(c) ? 5 : 0) + (v.r[c.id] ? clamp(v.r[c.id][1] / 4, -15, 15) : 0); }; // trust counts
   X.afterElection = (e) => {
     const T = ST.T, c = T.council;
     T.W.forEach((w) => { if (w.k === 'vote' && !w.st) { if (c.seats.indexOf(w.a) < 0) w.st = 3; else { w.ev = e; if (w.a === c.mayor && w.x.dir > 0 && !T.flags[w.x.k] && !(ST.INCK && ST.INCK[w.x.k])) ST.raise(w.x.k, e); /* (an incident's issue comes up only after one, S5-C) */ } } });

@@ -1039,12 +1039,12 @@ ST.GUIDE.forEach((c, i) => draw('guide ' + c[0], () => UI.guide(A), () => { V.ar
     for (let k = 0; k < 30 && !n; k++) for (let i = 0; i < oldies.length && !n; i++) { const c = ST.talk(oldies[i], live[(i * 7 + k) % live.length], { day: T.day - k, hour: 15, min: 0 }, 0); if (c.lines.some((l) => /^Coffee was .* when I was twenty\./.test(l.t))) n++; }
     if (oldies.length && !n) bad('no old-timer remembers what coffee cost', oldies.length); }
   // I26: a parent's diary on the day a rumor about their own child is on their mind does not believe it.
-  { let r = (T.R || []).find((x) => !x.dead && x.v && x.v[0] && x.v[0].w.length && P(x.v[0].w[0]) && P(x.v[0].w[0]).pa.some((id) => id >= 0 && P(id) && ST.here(P(id))));
+  { let r = (T.R || []).find((x) => !x.dead && !x.old && x.v && x.v[0] && x.v[0].w.length && P(x.v[0].w[0]) && P(x.v[0].w[0]).pa.some((id) => id >= 0 && P(id) && ST.here(P(id))));
     // (No such story going round in this town today: for this check only, a story's subject is given a parent in town,
     // put back below.)
     let lent = null;
     if (!r) {
-      const r2 = (T.R || []).find((x) => !x.dead && x.v && x.v[0] && x.v[0].w.length && P(x.v[0].w[0]) && ST.here(P(x.v[0].w[0])));
+      const r2 = (T.R || []).find((x) => !x.dead && !x.old && x.v && x.v[0] && x.v[0].w.length && P(x.v[0].w[0]) && ST.here(P(x.v[0].w[0])));
       const kid = r2 && P(r2.v[0].w[0]), par = kid && (live.find((q) => q !== kid && ST.age(q, T.day) >= ST.age(kid, T.day) + 20 && q.sp !== kid.id) || live.find((q) => q !== kid && ST.here(q) && ST.age(q, T.day) >= 18 && q.sp !== kid.id && kid.kids.indexOf(q.id) < 0));
       if (par) { lent = { kid: kid, pa: kid.pa.slice(), par: par, kids: par.kids.slice() }; kid.pa = [par.id, kid.pa[1]]; par.kids = par.kids.concat([kid.id]); r = r2; }
     }
@@ -1548,7 +1548,7 @@ ST.GUIDE.forEach((c, i) => draw('guide ' + c[0], () => UI.guide(A), () => { V.ar
   const bad = (w) => { fails++; console.log('FAIL S2-A: ' + w); }, W = ST.W, before = ST.pack();
   const txt2 = (h) => h.replace(/<[^>]+>/g, ' ');
   const page = (p, tab) => { const H2 = DA.harness(ST, T, { quiet: true }); W.use(H2.A); W.cache.clear(); try { return H2.draw('s2a ' + tab, () => UI.person(H2.A), () => { H2.V.arg = p.id; H2.V.tab = tab; }); } finally { W.use(A); W.cache.clear(); } };
-  const r = T.R.find((x) => !x.dead && !x.pub && Object.keys(x.kn).some((k) => x.ab.indexOf(+k) < 0 && P(+k) && !P(+k).d && !P(+k).aw)); // a story still told in whispers (a windfall is out from the start, S3-A)
+  const r = T.R.find((x) => !x.dead && !x.old && !x.pub && Object.keys(x.kn).some((k) => x.ab.indexOf(+k) < 0 && P(+k) && !P(+k).d && !P(+k).aw)); // a story still told in whispers (a windfall is out from the start, S3-A)
   if (!r) bad('no rumor with a listener to test');
   else {
     const q = P(+Object.keys(r.kn).find((k) => r.ab.indexOf(+k) < 0 && P(+k) && !P(+k).d && !P(+k).aw)), no0 = r.no, dq0 = r.dq, hadNo = 'no' in r, hadDq = 'dq' in r;
@@ -2209,7 +2209,7 @@ ST.GUIDE.forEach((c, i) => draw('guide ' + c[0], () => UI.guide(A), () => { V.ar
       const pg = txt2(dr('s5b event', (A2) => UI.event(A2), (V2) => { V2.arg = e.i; })); if (/undefined|NaN|\[object/.test(pg)) bad(e.k + '’s page reads “undefined”');
       if (e.m >= 3 && !W.headline(e)) bad(e.k + ' has no headline');
     });
-    if (!/turned 80\. Two people came\. .* called\./.test(ST.text(made[0]))) bad('a birthday reads “' + ST.text(made[0]) + '”');
+    if (!/turned 80\. Two (people came|came by|people stopped in|turned up to celebrate)\. .* called\./.test(ST.text(made[0]))) bad('a birthday reads “' + ST.text(made[0]) + '”');
     if (!/didn’t come to coffee two days running/.test(ST.text(made[6]))) bad('found by the coffee crowd reads “' + ST.text(made[6]) + '”');
     if (!/paper still on/.test(ST.text(made[7]))) bad('found by a neighbour reads “' + ST.text(made[7]) + '”');
     if (!/was found several days later, by /.test(ST.text(made[10]))) bad('a death found late reads “' + ST.text(made[10]) + '”');
@@ -2296,6 +2296,60 @@ ST.GUIDE.forEach((c, i) => draw('guide ' + c[0], () => UI.guide(A), () => { V.ar
   } finally { ST.T = T0; ST.C = C0; W.cache.clear(); }
   if (ST.pack() !== before) bad('the S5-D checks changed the town');
   console.log('S5-D: ' + n + ' wedding weekdays read as ST.ymd gives them (Coming up and Catch up).');
+}
+// S6-A (R19, R20, R21): old talk on Details, an old story's page, the Town tab and People; who a secret was told to under
+// Only you know; a betrayal on Bad blood; the new kinds read whole. On a copy of the town.
+{
+  const bad = (w) => { fails++; console.log('FAIL S6-A: ' + w); }, W = ST.W, before = ST.pack(), T0 = ST.T, C0 = ST.C, txt2 = (h) => h.replace(/<[^>]+>/g, ' ');
+  let n = 0;
+  try {
+    const TC = ST.T = ST.unpack(ST.pack()), day = TC.day, live = TC.live.map(P).filter((q) => ST.here(q) && !q.aw && ST.age(q, day) >= 18);
+    const dr = (name, fn, set) => { const H2 = DA.harness(ST, TC, { quiet: true }); W.use(H2.A); W.cache.clear(); try { return H2.draw(name, () => fn(H2.A), () => set && set(H2.V)); } finally { W.use(A); W.cache.clear(); } };
+    // Old talk: a story about someone here, remembered by a grown-up who is not in it.
+    let r = TC.R.find((x) => x.old && x.ab.some((id) => P(id) && ST.here(P(id))) && live.some((q) => (q.ko || []).indexOf(x.i) >= 0));
+    if (!r) { r = TC.R.find((x) => !x.pub && x.v[0] && x.ab.length && x.ab.every((id) => P(id) && ST.here(P(id)))); if (r) { const q0 = live.find((q) => r.ab.indexOf(q.id) < 0); r.dead = 0; r.old = 1; r.kn[q0.id] = 0; q0.kn = (q0.kn || []).filter((i) => i !== r.i); q0.ko = (q0.ko || []).concat([r.i]); } }
+    if (!r) bad('no story to make old talk of');
+    else {
+      const q = live.find((x) => (x.ko || []).indexOf(r.i) >= 0 && r.ab.indexOf(x.id) < 0) || live.find((x) => (x.ko || []).indexOf(r.i) >= 0);
+      const det = txt2(dr('s6a mind', (A2) => UI.person(A2), (V2) => { V2.arg = q.id; V2.tab = 'mind'; }));
+      if (!/Old talk/.test(det) || !/still remembers it/.test(det)) bad(ST.full(q) + '’s Details do not list the old talk'); else n++;
+      const rp = txt2(dr('s6a rumor', (A2) => UI.rumor(A2), (V2) => { V2.arg = r.i; }));
+      if (!/Old talk now/.test(rp) || !/still remembered by/.test(rp)) bad('an old story’s page does not say it is still remembered'); else n++;
+      const tw = txt2(dr('s6a town', (A2) => UI.more(A2)));
+      if (!/Old talk/.test(tw)) bad('the Town tab has no Old talk row'); else n++;
+      const pl = dr('s6a people', (A2) => UI.people(A2), (V2) => { V2.pf = 'g:oldtalk'; });
+      if (r.ab.filter((id) => P(id) && ST.here(P(id))).some((id) => pl.indexOf(ST.full(P(id))) < 0)) bad('People’s Old talk group leaves out someone the old talk is about'); else n++;
+      [det, rp, tw, pl].forEach((h) => { if (BAD.test(h)) bad('an S6-A screen reads wrong'); });
+    }
+    // Told in confidence, then betrayed: the chip under the secret and the line on Bad blood.
+    const ow = live.find((x) => x.sp < 0 && ST.age(x, day) < 70), fr = ow && live.find((x) => x !== ow && x.hh !== ow.hh && !ST.kin(ow, x) && x.sex !== ow.sex);
+    if (!ow || !fr) bad('no two people for a confiding');
+    else {
+      const se = ST.ev('drinking', [ow.id], { m: 2, x: { s: 1 } }), sr = ST.rumor('drinking', [ow.id], se, [ow.id]); ow.sec = sr.i;
+      ST.learn(fr, sr, 0, ow); sr.cf = {}; sr.cf[fr.id] = ow.id;
+      const ce = ST.ev('confided', [ow.id, fr.id], { m: 2, h: 20, c: [se], x: { s: 1, r: sr.i, k: 'drinking', wo: 0 } });
+      const now1 = txt2(dr('s6a now', (A2) => UI.person(A2), (V2) => { V2.arg = ow.id; V2.tab = 'now'; }));
+      if (now1.indexOf('Told ' + fr.fn + ' in ' + ST.year(day)) < 0) bad(ST.full(ow) + '’s secret does not say who was told'); else n++;
+      ST.betrayed(fr, ow, sr);
+      const bb = txt2(dr('s6a badblood', (A2) => UI.badblood(A2)));
+      if (!/told a secret/.test(bb)) bad('Bad blood does not say a friend told a secret'); else n++;
+      const now2 = txt2(dr('s6a now2', (A2) => UI.person(A2), (V2) => { V2.arg = ow.id; V2.tab = 'now'; }));
+      if (now2.indexOf(fr.fn + ' told everyone') < 0 && !sr.pub) bad('a betrayed secret does not say the friend told everyone'); else n++;
+      [now1, bb, now2].forEach((h) => { if (BAD.test(h)) bad('an S6-A screen reads wrong'); });
+      if (!TC.ei[ce]) bad('the confiding is not on record');
+    }
+    // The new kinds read whole, with Grown-up content on and off, and each has a diary line.
+    const a = live[0], b = live[1], rr = TC.R.find((x) => x.v[0]) || { i: 0 };
+    const evs = [{ k: 'dredged', w: [a.id, b.id], x: { r: rr.i, y: 1987, at: 'race' } }, { k: 'dredged', w: [a.id, b.id], x: { r: rr.i, y: 1987, at: 'wed' } }, { k: 'confided', w: [a.id, b.id], x: { s: 1, r: rr.i, k: 'affair' } },
+      { k: 'betrayed', w: [a.id, b.id], x: { r: rr.i, k: 'affair' } }, { k: 'denied', w: [a.id, b.id], x: { s: 1, r: rr.i } }, { k: 'lieout', w: [a.id, b.id] }, { k: 'planted', w: [a.id, b.id], x: { s: 1, r: rr.i } }, { k: 'covered', w: [a.id, b.id], x: { s: 1 } }];
+    const soft0 = W.softOn;
+    [true, false].forEach((adult) => { W.softOn = !adult; evs.forEach((o) => { const e = Object.assign({ i: TC.eid + 62000, d: day - 1, h: 21, m: 2, c: [] }, o); TC.ei[e.i] = e; TC.E.push(e);
+      try { const t = ST.text(e); if (!t || t === e.k || BAD.test(t) || /undefined|NaN/.test(t)) bad(e.k + ' reads “' + t + '”'); else n++; if (!ST.CATMAP[e.k]) bad(e.k + ' has no group');
+        const fp = ST.diary(P(e.w[0]), e.d, { day: e.d, hour: 23 }).map((x) => x.t).join(' '); if (!fp || BAD.test(fp) || /undefined|NaN/.test(fp)) bad(e.k + '’s diary reads “' + fp + '”'); } finally { TC.E.pop(); delete TC.ei[e.i]; } }); });
+    W.softOn = soft0;
+  } finally { ST.T = T0; ST.C = C0; W.cache.clear(); }
+  if (ST.pack() !== before) bad('the S6-A checks changed the town');
+  console.log('S6-A: old talk on Details, its page, the Town tab and People, who a secret was told to, a betrayal on Bad blood, ' + n + ' checks.');
 }
 fails += H.fails; drawn += H.drawn;
 console.log(drawn + ' screens drawn.');
