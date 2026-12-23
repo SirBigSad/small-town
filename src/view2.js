@@ -320,11 +320,11 @@
   });
   Object.assign(CAT, { thanks: 'town', tablefight: 'trouble', twodinners: 'family', emptychair: 'loss', firsttable: 'family', firstholiday: 'loss' });
   // Stage S5-B (R31, R4): round birthdays and anniversaries, a fall at home, and somebody who noticed.
-  // (S6-A: the count read the same on every card; four versions, the same each time an event is drawn.)
-  const CAMEW = [(n) => n + ' people came.', (n) => n + ' came by.', (n) => n + ' people stopped in.', (n) => n + ' turned up to celebrate.'];
+  // (S6-A: the count read the same on every card; six versions from S6-C, the same each time an event is drawn.)
+  const CAMEW = [(n) => n + ' people came.', (n) => n + ' came by.', (n) => n + ' people stopped in.', (n) => n + ' turned up to celebrate.', (n) => 'There were ' + n.toLowerCase() + ' around the cake.', (n) => n + ' squeezed into the kitchen.'];
   // (One life's round birthdays, or anniversaries, take the versions in turn: the place of the number among the round
   // ones picks it, so two in a row never read the same.)
-  const cameI = (e) => { const n = e && e.x ? e.x.n : 0, L = e && e.k === 'wedanniv' ? ST.ROUNDW : ST.ROUNDB, ks = L ? Object.keys(L).map(Number).sort((a, b) => a - b) : [], i = ks.indexOf(n); return i >= 0 ? i % CAMEW.length : Math.floor(ST.hash(e ? e.i : 0, n, 61) * CAMEW.length); };
+  const cameI = (e) => { const n = e && e.x ? e.x.n : 0, L = e && e.k === 'wedanniv' ? ST.ROUNDW : ST.ROUNDB, ks = L ? Object.keys(L).map(Number).sort((a, b) => a - b) : [], i = ks.indexOf(n), o = Math.floor(ST.hash(e && e.w ? e.w[0] : 0, 61, 7) * CAMEW.length); return i >= 0 ? (i + o) % CAMEW.length : Math.floor(ST.hash(e ? e.i : 0, n, 61) * CAMEW.length); }; // (S6-C: each life starts at its own version, so not every 80th reads the same)
   const cameW = (k, e) => (k <= 0 ? '' : ' ' + (k === 1 ? 'One person came.' : k > 20 ? 'The house was full: ' + k + ' people came.' : CAMEW[cameI(e)](nwT(k).replace(/^./, (c) => c.toUpperCase()))));
   const timesW = (n) => (n <= 1 ? 'once' : n === 2 ? 'twice' : nwT(n) + ' times');
   const calledW = (e, F) => { const c = (e.x && e.x.called) || []; const ns = c.filter((id) => P(id)).map((id) => F.f(id)); return ns.length ? ' ' + list(ns) + ' called.' : ''; };
@@ -409,6 +409,38 @@
     hedge: (e, F) => F.p(e.w[0]) + ' planted a hedge along the ' + ((e.x && e.x.ln) || 'neighbors’') + ' side.'
   });
   Object.assign(CAT, { seen: 'gossip', witness: 'trouble', alibi: 'trouble', pressed: 'trouble', letoff: 'trouble', hedge: 'trouble' });
+  // Stage S6-C (R27, R28): what the town calls someone, and its characters.
+  // A tag in words: "The one who set the Dollar Barn fire" (long) and "The fire." (short, for talk). t: p.tag.
+  const TAGW = {
+    rescue: (e) => ['The one who pulled ' + (P(e.w[1]) ? ST.full(P(e.w[1])) : 'someone') + ' out of the flood water', 'The flood.'],
+    checked: (e) => ['The one who found ' + (P(e.w[1]) ? ST.full(P(e.w[1])) : 'someone') + ' after the fall', 'The one who went and checked.'],
+    crash: (e) => { const x = e.x || {}, d = x.dead != null && x.dead !== e.w[0] && P(x.dead) ? P(x.dead) : null; return [d ? 'The one in the wreck that killed ' + ST.full(d) : 'The one who wrecked drunk ' + ST.spotAt(x.at), 'The wreck.']; },
+    jailed: (e) => [(e.x && e.x.mo >= 200 ? 'The one who went to prison' : 'The one who did time in the county jail'), 'Did time.'],
+    killing: (e) => ['The one who killed ' + (P(e.w[1]) ? ST.full(P(e.w[1])) : 'a man') + ' outside the bar', 'The killing.'],
+    embezzle: (e, T) => ['The one who took money from ' + (e.p >= 0 && T.L[e.p] ? ST.plName(T.L[e.p], e.d) : 'work'), 'The money.'],
+    huntaccident: (e) => ['The one who shot ' + (P(e.w[0]) ? ST.full(P(e.w[0])) : 'someone') + ' on opening day', 'The hunting accident.'],
+    dogbite: (e) => ['The one whose dog bit ' + (P(e.w[1]) ? ST.full(P(e.w[1])) : 'a child'), 'The dog.']
+  };
+  const TAGRW = {
+    affair: (r, v, p) => { const o = r.v[v].w.map(P).find((q) => q && q !== p); return ['The one who ran around with ' + (o ? ST.full(o) : 'somebody else'), 'The affair.']; },
+    theft: () => ['The one who took the money', 'The money.'],
+    arson: (r) => { const e = ST.T.ei[r.ev], n = e && e.x && e.x.name; return ['The one who set the ' + (n ? n + ' ' : '') + 'fire', 'The fire.']; }
+  };
+  ST.tagWords = (t, p) => {
+    const f = ST.tagRef ? ST.tagRef(t) : null; if (!f) return null;
+    if (f.e) { const g = TAGW[f.e.k]; return g ? g(f.e, ST.T) : null; }
+    const g = TAGRW[f.r.k]; return g ? g(f.r, f.v, p) : null;
+  };
+  // A town character's title, plain: "the busybody".
+  ST.CHARW = { drunk: 'the town drunk', crank: 'the crank', busybody: 'the busybody', teller: 'the storyteller', saint: 'the town saint' };
+  const CHARWHO = { drunk: 'the bartender drove ' + 'HIM home every night at closing', crank: 'HE spoke up at every council meeting', busybody: 'HE always knew first', teller: 'HE had a story for everything at the coffee table', saint: 'HE showed up for everybody' };
+  Object.assign(TXT, {
+    tagdropped: (e, F) => { const w = ST.tagWords(e.x && e.x.tg, P(e.w[0])); return 'People stopped calling ' + F.p(e.w[0]) + ' “' + (w ? w[0].replace(/^The/, 'the') : 'what they used to') + '.”'; },
+    lastofkind: (e, F) => { const p = P(e.w[0]), k = e.x && e.x.k; return 'There’ll never be another ' + F.f(e.w[0]) + '. For years ' + (CHARWHO[k] || 'HE was part of the town').replace(/HIM/, him(p)).replace(/HE/, he(p)) + '.'; },
+    newchar: (e, F) => F.p(e.w[0]) + ' is getting to be the new ' + (e.x && e.x.was != null && P(e.x.was) ? F.f(e.x.was) : (ST.CHARW[e.x && e.x.k] || 'character').replace(/^the /, '')) + ', people say.',
+    spoke: (e, F) => F.p(e.w[0]) + ' spoke up at the council again, ' + (e.x && e.x.for ? 'for ' : 'against ') + ((e.x && ST.D.ISSUES[e.x.k]) || 'the question') + '.'
+  });
+  Object.assign(CAT, { tagdropped: 'gossip', lastofkind: 'loss', newchar: 'gossip', spoke: 'town' });
   Object.assign(CAT, { vfdretire: 'town', torch: 'town', pancake: 'town', rivalopen: 'work', pricewar: 'money', warover: 'work', farmback: 'work', farmsold: 'money', titlerun: 'school', gteam: 'school', ggame: 'school', gseason: 'school', gtitle: 'school' });
   Object.assign(CAT, { shortweeks: 'work', fullweeks: 'work', millrumor: 'gossip', millfight: 'town', millnotice: 'work', millreprieve: 'work', leanyear: 'money', shoplocal: 'town', shophit: 'work', petition: 'town', staked: 'town', newhouse: 'town', tight: 'money', secondjob: 'money', bill: 'money' });
 
@@ -536,6 +568,23 @@
     }
   };
 
+  // ---- what they tell themselves (S6-C, R18): one line or null, from state and ST.hash only. { t, self: 1, ev } when the
+  // record that day shows it is not how it was (a stop for drunk driving, a wreck, the affair, a story about their child
+  // that is true). Display only: never rolls.
+  const recordOn = (p, day, ks) => { const E = ST.T.E; for (let i = E.length - 1; i >= 0; i--) { const e = E[i]; if (e.d < day) break; if (e.d === day && ks[e.k] && e.w[0] === p.id && (e.k !== 'crash' || (e.x && e.x.drunk))) return e; } return null; };
+  const DRUNKREC = { dui: 1, letoff: 1, crash: 1 };
+  ST.selfView = (p, day) => {
+    const T = ST.T, h = (n) => ST.hash(p.id, day, n), w = p.why || {};
+    if (p.d && p.d <= day) return null;
+    const lo = w.letoff != null ? T.ei[w.letoff] : null;
+    if (lo && lo.d === day) return { t: 'Roads were bad tonight. Took it slow.', self: 1, ev: lo.i };
+    if (p.drink >= 2 && p.t[ST.D.TR.honest] < 55) { const rec = recordOn(p, day, DRUNKREC); if (rec) return { t: 'Had a couple with supper. That’s all.', self: 1, ev: rec.i }; if (h(71) < 0.12) return { t: 'Had a couple with supper.' }; }
+    if (p.afr != null && p.afr >= 0 && P(p.afr) && h(72) < 0.15) { const ae = ST.affairEv ? ST.affairEv(p, P(p.afr)) : -1; return Object.assign({ t: p.sex === 'f' ? 'I’m a good wife. I am.' : 'I’m a good husband. I am.' }, ae > 0 && T.ei[ae] ? { self: 1, ev: ae } : {}); }
+    if (p.kn && h(73) < 0.15) for (let i = 0; i < p.kn.length; i++) { const r = T.R[p.kn[i]]; if (!r || r.dead || !r.no || !r.no[p.id]) continue; const v = r.v[r.kn[p.id]], s = v ? P(v.w[0]) : null; if (!s || p.kids.indexOf(s.id) < 0) continue; const tru = v.tw !== 2 && !(r.x && r.x.unproven); return Object.assign({ t: 'My ' + (s.sex === 'm' ? 'boy' : 'girl') + ' is misunderstood. That’s all it is.' }, tru && r.ev > 0 && T.ei[r.ev] ? { self: 1, ev: r.ev } : {}); }
+    if (p.rep < -20 && p.t[ST.D.TR.kind] < 40 && h(74) < 0.1) return { t: 'People are jealous. They always have been.' };
+    if (w.guilt != null && T.ei[w.guilt] && h(75) < 0.1) return { t: 'Didn’t sleep.' };
+    return null;
+  };
   // ---- a diary: the day as this person would write it down. Returns [{t, wrong}].
   const FP = {
     birth: (e, p) => (e.w[0] === p.id ? '' : 'The baby came. ' + P(e.w[0]).fn + '. I have never been so tired or so sure of anything.'),
@@ -686,6 +735,10 @@
     pressed: (e, p) => (e.w[1] === p.id ? nm1(e.w[0]) + ' came to see me again. I did what ' + (P(e.w[0]) ? ST.pro(P(e.w[0]), 'he') : 'they') + ' wanted. I can’t look at myself.' : mine(e, p) ? nm1(e.w[1]) + ' knows what’s good for ' + (P(e.w[1]) ? ST.pro(P(e.w[1]), 'him') : 'them') + '.' : ''),
     letoff: (e, p) => (mine(e, p) ? 'Got pulled over. Got a ride home instead. Won’t happen again.' : e.w[1] === p.id ? 'Drove ' + nm1(e.w[0]) + ' home tonight. Didn’t write it up.' : ''),
     hedge: (e, p) => (mine(e, p) ? 'The hedge went in today. Let them look at that.' : ''),
+    tagdropped: (e, p) => (mine(e, p) ? 'Somebody called me by my name today. Just my name.' : ''),
+    newchar: (e, p) => (mine(e, p) ? 'Somebody said I was getting to be the new ' + nm1(e.x && e.x.was) + '. I laughed. Then I thought about it.' : ''),
+    spoke: (e, p) => (mine(e, p) ? 'Said my piece at the town hall. Somebody has to.' : ''),
+    lastofkind: (e, p) => (mine(e, p) ? '' : 'Went to see them off. Everybody did.'),
     spotted: (e, p) => (mine(e, p) ? 'Saw a glow out the window at three in the morning. Called it in and ran over with a hose.' : 'They say ' + nm1(e.w[0]) + ' saw the fire first. We owe ' + (P(e.w[0]) ? ST.pro(P(e.w[0]), 'him') : 'them') + ' everything.')
   });
   // A small moment told by someone in it: "{0} brought {1} a pie" becomes "Shelby brought me a pie" in the diary of {1}.
@@ -779,6 +832,9 @@
       const react = ST.rumorReact(p, kn.r, kn.ver, day);
       out.push({ t: vary(['They say ', 'I heard ', 'People are saying ', 'Word is ', 'Somebody told me ', 'It’s all over town that ', 'Heard at the store that '], 49) + ST.rumorText(kn.r, kn.ver).replace(/^The /, 'the ') + '. ' + react, wrong: kn.wrong ? 1 : 0 });
     }
+    // What they tell themselves (S6-C, R18): a line from the story they tell about their own life. On a day the record
+    // says otherwise it is marked (self, ev: the record), and the diary page shows Not how it was.
+    { const sv = ST.selfView(p, day); if (sv) out.push(sv); }
     // The day someone they still grieve died, a year or more ago (S2-B, R11).
     if (p.gl && !p.d) { const k = ST.doyKey(day), g = p.gl.find((x) => day - x[2] >= 300 && ST.doyKey(x[2]) === k && P(x[0])); if (g && !(c.m === 1 && c.d === 29)) { const o = P(g[0]), n = Math.round((day - g[2]) / 365.25), rel = ST.relLabel(p, o).replace(/^Late /, '').toLowerCase(); out.push({ t: (n > 1 ? n + ' years' : 'A year') + ' today since ' + (/^(mother|father|husband|wife|son|daughter|brother|sister)$/.test(rel) ? (rel === 'mother' ? 'Mom' : rel === 'father' ? 'Dad' : 'my ' + rel + ' ' + o.fn) : o.fn) + ' died. ' + vary(['I went up to the grave after work.', 'I still pick up the phone to call.', 'Nobody else remembered. That’s all right.', 'I kept busy. It didn’t help.', 'Took flowers up to the cemetery.'], 71) }); } }
     // how the day sat
@@ -1037,6 +1093,9 @@
   ST.rumorStance = (p, r, ver) => {
     const s = r && r.v[ver] ? P(r.v[ver].w[0]) : null; if (!s || s === p) return 'maybe';
     if (p.kids.indexOf(s.id) >= 0 || (p.sp >= 0 && p.sp === s.id)) return 'no';
+    // (S6-C, I26) their own stance on the story (S2-A, R9): one who won't believe it, one who doubts it.
+    if (r.no && r.no[p.id]) return 'no';
+    if (r.dq && r.dq[p.id]) return 'doubt';
     return ST.aff(p, s) < -30 ? 'yes' : 'maybe';
   };
   // The words a diary writes after a rumour on a given day, from the stance above. The law k-parent-rumour (laws.js) reads
@@ -1046,6 +1105,7 @@
     const subj = P(r.v[ver].w[0]), st = ST.rumorStance(p, r, ver);
     return st === 'no' ? vary([p.kids.indexOf(subj.id) >= 0 ? 'It isn’t true. I know my ' + (subj.sex === 'm' ? 'boy' : 'girl') + '.' : 'It isn’t true. I know ' + ST.pro(subj, 'him') + '.', 'I don’t believe a word of it.'], 64)
       : st === 'yes' ? 'I always thought so.'
+      : st === 'doubt' ? vary(['I don’t know if I believe it.', 'Doesn’t sound like ' + ST.pro(subj, 'him') + ' to me.', 'People will say anything.'], 66)
       : vary(['I always thought so.', 'I didn’t want to believe it.', 'I don’t know what to think.', 'I’m not repeating it.', 'I told ' + (p.sp >= 0 && P(p.sp) && !P(p.sp).d ? P(p.sp).fn : 'nobody') + '.', 'Wouldn’t surprise me.', 'Hard to believe.'], 50);
   };
   // ---- how a rumor travelled: each version, who believes it, who most likely told them, and who hasn't heard

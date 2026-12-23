@@ -30,6 +30,7 @@
       + (who.length ? '<span class="faces">' + who.slice(0, 5).map((id) => LOOK.face(P(id), 32, { ring: false })).join('') + '</span>' : ''));
     h += UI.glance(A);
     h += UI.oldTalk(A);
+    h += UI.chars(A);
     h += UI.famNames(A);
     h += UI.streets(A);
     // The town in numbers (E34).
@@ -89,6 +90,14 @@
     W.use(A);
     const o = W.oldTalk(); if (!o.n) return '';
     return '<div class="list boxed">' + LOOK.row({ act: 'glance', arg: 'oldtalk', icon: 'talk', title: 'Old talk', sub: 'The town still remembers old stories about ' + (o.n === 1 ? 'one person' : W.numLow(o.n) + ' people') + '. Somebody can bring one up again.' }) + '</div>';
+  };
+
+  // ---------- Town characters (S6-C, R28): the drunk, the crank, the busybody, the storyteller, the saint ----------
+  UI.chars = (A) => {
+    W.use(A);
+    const cs = W.chars(); if (!cs.length) return '';
+    return label('Characters', cs.length) + '<div class="list boxed">' + cs.map((c) => LOOK.row({ act: 'person', arg: c.id, face: LOOK.face(P(c.id), 32, { ring: false }), title: esc(ST.full(P(c.id))), sub: esc(c.word.replace(/^./, (x) => x.toUpperCase())) })).join('')
+      + LOOK.row({ act: 'glance', arg: 'chars', icon: 'people', title: 'Everyone on the list', sub: 'Every town has its characters. When one dies, people say there will never be another.' }) + '</div>';
   };
 
   // ---------- Family names (S3-A, R26): the best thought of and the hardest, with what the town brings up ----------

@@ -941,6 +941,15 @@
     const T = ST.T, f = p && T.fam ? T.fam[p.bn] : null; if (!f) return null;
     return { ln: p.bn, s: f.s, word: W.famWord(f.s), line: 'The ' + p.bn + ' name: ' + W.famWord(f.s) };
   };
+  // S6-C (R27): what the town calls someone: { text, short, ev (the event, or the rumour's), r (a rumour index), wrong
+  // (it was never true: Only you know), sign }. Null with no tag.
+  W.tagLine = (p) => {
+    if (!p || !p.tag || !ST.tagWords) return null;
+    const w = ST.tagWords(p.tag, p), f = ST.tagRef(p.tag); if (!w || !f) return null;
+    return { text: w[0], short: w[1], ev: f.e ? f.e.i : f.r.ev, r: f.r ? f.r.i : -1, wrong: !p.tag[3], sign: p.tag[2], since: p.tag[1] };
+  };
+  // S6-C (R28): the town's characters, [{ k, id, word }] in their order.
+  W.chars = () => { const c = ST.T.chars, out = []; if (!c || !ST.CHK) return out; ST.CHK.forEach((k) => { const p = c[k] >= 0 ? P(c[k]) : null; if (p && here(p)) out.push({ k: k, id: p.id, word: ST.CHARW[k] }); }); return out; };
   // Money sent home every month (S3-A, R36): 'Sends home $150 a month', or for the parents' home 'Gets $150 a month
   // from Tammy'. Null when neither.
   W.sendsHome = (h) => {
@@ -1014,6 +1023,7 @@
     if (l && POSTS[p.job.role] && l.biz && l.biz.pub) out.push(POSTS[p.job.role]);
     if (l && p.job.role === 'owner') out.push('Owns ' + ST.plName(l));
     (T.G || []).forEach((g) => { if (g && !g.gone && g.lead === p.id && ST.D.GROUPS[g.k]) out.push(LEADW[g.k] || 'Runs ' + ST.D.GROUPS[g.k].n); });
+    const ck = ST.charOf ? ST.charOf(p) : ''; if (ck) out.push('Town character: ' + ST.CHARW[ck]); // (S6-C, R28)
     return out;
   };
 
@@ -1077,7 +1087,7 @@
   // The family table (S5-A, R30): the table someone sat at last Thanksgiving, as { host, n (how many came), y, home }.
   W.tableOf = (p) => {
     const T = ST.T, tg = T.tg; if (!p || !tg) return null; let best = null;
-    for (const k in tg) { const t = tg[k]; if (t.g && t.g.indexOf(p.id) >= 0 && (!best || t.y > best.y)) best = t; }
+    for (const k in tg) { const t = tg[k]; if (t.g && (t.g.indexOf(p.id) >= 0 || t.h === p.id) && (!best || t.y > best.y || (t.y === best.y && t.h === p.id && best.h !== p.id))) best = t; } // (their own table first, S6-C)
     const y = ST.year(T.day); if (!best || best.y < y - 1) return null;
     const host = P(best.h); return host && ST.here(host) ? { host: host, n: best.n || best.g.length, y: best.y, own: host.id === p.id } : null; // (not a late host's table, S5 review)
   };
@@ -1295,6 +1305,8 @@
     dredged: (e, x, a, b) => b && (x.at === 'wed' ? 'An old story comes up at ' + b + '’s child’s wedding' : 'An old story follows ' + b + ' to candidates’ night'),
     betrayed: (e, x, a, b) => a && b && b + ' tells what ' + a + ' said in confidence',
     pressed: (e, x, a, b) => a && b && b + ' gives in to ' + a,
+    lastofkind: (e, x, a) => a && 'There will never be another ' + a,
+    tagdropped: (e, x, a) => a && 'The town gives ' + a + ' a second look',
     witness: (e, x, a, b) => a && b && a + ' tells the police about ' + b,
     alibi: (e, x, a) => a && a + ' is in the clear',
     lieout: (e, x, a, b) => a && b && b + ' finds out ' + a + ' lied',
@@ -1835,6 +1847,10 @@
     // secrets and never reach Catch up, so Roger has no line for them.
     if (item.kind === 'one' && item.e.k === 'witness') return { text: v('witness', ['Somebody saw something. Or says so.', 'A witness! The police perk up.', 'Somebody was looking out the window that night.']), pose: 'squint' };
     if (item.kind === 'one' && item.e.k === 'alibi') return { text: v('alibi', ['Cleared. A room full of people says so.', 'Good thing they weren’t home alone.']), pose: 'talk' };
+    // S6-C: a character's goodbye, the next one, a name that stopped sticking. Never from a secret.
+    if (item.kind === 'one' && item.e.k === 'lastofkind') { const q = P(item.e.w[0]), fn = q ? q.fn : 'them'; return { text: v('lastofkind', ['Everybody knew ' + fn + '.', 'There was only one ' + fn + '.', 'The town won’t be the same without ' + fn + '.']), pose: 'sad' }; }
+    if (item.kind === 'one' && item.e.k === 'newchar') return { text: v('newchar', ['Every town needs one.', 'Somebody always steps into those shoes.', 'Funny how that happens.']), pose: 'giggle' };
+    if (item.kind === 'one' && item.e.k === 'tagdropped') return { text: v('tagdropped', ['It took a long time, but people stopped saying it.', 'A good deed can change what a whole town calls you.']), pose: 'cheer' };
     if (item.kind === 'one' && item.e.k === 'hedge') return { text: v('hedge', ['A hedge. That’s one way to end an argument.', 'Good fences, they say. This is a hedge.']), pose: 'talk' };
     if (item.kind === 'one' && item.e.k === 'dogbite') return { text: v('dogbite', ['A dog bite next door. That will be a long winter on that street.', 'Somebody’s dog bit the neighbor’s kid. Now it’s a council thing.']), pose: 'squint' };
     if (item.kind === 'one' && item.e.k === 'rooster') return { text: v('rooster', ['That rooster again.', 'Cock-a-doodle-don’t.']), pose: 'giggle' };

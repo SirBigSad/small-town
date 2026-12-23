@@ -26,6 +26,8 @@
     if (/^g:fam:/.test(f)) { const ln = f.slice(6); return live.filter((p) => p.bn === ln); }
     // Old talk (S6-A): everyone the town still remembers a story about.
     if (f === 'g:oldtalk') { const m = W.oldTalk().by; return live.filter((p) => m[p.id]); }
+    // Town characters (S6-C, R28).
+    if (f === 'g:chars') return live.filter((p) => ST.charOf && ST.charOf(p));
     if (/^g:/.test(f)) { const g = f.slice(2); return live.filter((p) => W.dayGroup(p) === g); }
     if (f === 'away') return T.P.filter((p) => p.aw && !p.d);
     if (f === 'dead') return T.P.filter((p) => p.d && p.bur);
@@ -99,7 +101,7 @@
     }
     const counts = {}; FILTERS.forEach((x) => { counts[x[0]] = whoIn(x[0], now).length; });
     h += '<label class="search-field">' + icon('search', 'sm') + '<input id="pq" type="search" placeholder="Find someone by name" value="' + esc(V.pq || '') + '" autocomplete="off" aria-label="Find someone by name"></label>';
-    const gl = /^g:fam:/.test(f) ? 'Born ' + (/^[AEIOU]/.test(f.slice(6)) ? 'an ' : 'a ') + f.slice(6) : f === 'g:oldtalk' ? 'Old talk' : /^g:/.test(f) ? (W.DAYGROUPS.find((x) => 'g:' + x[0] === f) || [0, 'One group'])[1] : '';
+    const gl = /^g:fam:/.test(f) ? 'Born ' + (/^[AEIOU]/.test(f.slice(6)) ? 'an ' : 'a ') + f.slice(6) : f === 'g:oldtalk' ? 'Old talk' : f === 'g:chars' ? 'Characters' : /^g:/.test(f) ? (W.DAYGROUPS.find((x) => 'g:' + x[0] === f) || [0, 'One group'])[1] : '';
     h += LOOK.chips((gl ? [[f, gl, whoIn(f, now).length]] : []).concat(FILTERS.map((x) => [x[0], x[1], counts[x[0]]])), f, 'pf', 'slide scrollx fade-r');
     return h + '<div id="plist">' + UI.peopleList(A) + '</div>';
   };
@@ -189,7 +191,10 @@
     // The family name they were born with (S3-A, R26): tap it for everyone born with it.
     const fn = W.famName ? W.famName(p) : null, fnHtml = fn ? '<div class="famname">' + btn('glance', 'fam:' + fn.ln, 'fnlink', esc(fn.line)) + '</div>' : '';
     const ll = W.landlord ? W.landlord(p) : null; // a landlord's houses (S3-B, R48)
-    h += '<div class="ph">' + face(p, 104) + '<div class="sub">' + esc(jl) + LOOK.roleTags(p, jl) + '</div>' + (ll ? '<div class="sub faint">' + esc(ll) + '</div>' : '') + famHtml + fnHtml + (nl ? '<div class="sub faint">' + esc(nl) + '</div>' : '')
+    // What the town calls them (S6-C, R27): a tag chip under the name; tap it for the story. Only you know when it was never true.
+    const tl = gone || !W.tagLine ? null : W.tagLine(p);
+    const tagHtml = tl ? '<div class="nametag">' + (tl.r >= 0 ? btn('rumor', tl.r, 'tagchip', esc(tl.text)) : tl.ev > 0 && T.ei[tl.ev] ? btn('event', tl.ev, 'tagchip', esc(tl.text)) : '<span class="tagchip">' + esc(tl.text) + '</span>') + (tl.wrong ? '<div class="sub"><span class="tag sec">Only you know</span> It was never true.</div>' : '') + '</div>' : '';
+    h += '<div class="ph">' + face(p, 104) + '<div class="sub">' + esc(jl) + LOOK.roleTags(p, jl) + '</div>' + (ll ? '<div class="sub faint">' + esc(ll) + '</div>' : '') + famHtml + fnHtml + tagHtml + (nl ? '<div class="sub faint">' + esc(nl) + '</div>' : '')
       + (gone ? '' : '<div class="acts">' + btn('follow', p.id, 'btn ' + (fol ? 'following' : 'primary'), icon('heart', fol ? 'sm heart-fill' : 'sm') + '<span>' + (fol ? 'Following' : 'Follow') + '</span>', (fol ? 'Stop following ' : 'Follow ') + ST.full(p)) + '</div>') + '</div>';
     if (q) h += '<p class="quote-big center">' + esc(q) + '</p>';
     else if (p.d) h += '<div class="note">' + (p.dEv && T.ei[p.dEv] ? UI.linked(ST.text(T.ei[p.dEv], UI.LINK)) : 'Died away from here.') + '</div>';
@@ -346,8 +351,13 @@
   };
 
   // People: the web, everyone they are tied to, and the family by generation.
+  const SAYWHO = { friend: 'a close friend', enemy: 'no friend', work: 'at work', kin: 'family', heard: 'only heard the talk' };
   const people = (A, p, now) => {
     const ts = ties(p); let h = '';
+    // What people say (S6-C, D21): five who know them in different ways, one line each, each from what that one
+    // believes. A story that isn't true is said anyway; Only you know says so.
+    const say = p.d || p.aw || !ST.Z || !ST.Z.sayAbout ? null : ST.Z.sayAbout(ST.T, p, now.day);
+    if (say && say.lines.length) h += LOOK.label('What people say') + '<div class="list boxed">' + say.lines.map((x) => { const q = P(x.id), rel = x.role === 'enemy' ? 'no friend of ' + ST.pro(p, 'his') : SAYWHO[x.role] || ''; return LOOK.row({ act: 'person', arg: q.id, face: face(q, 32), title: '“' + esc(x.t) + '”', sub: esc(q.fn + ' ' + q.ln + (rel ? ', ' + rel : '')) + (x.stance === 'doubts' ? ' · has doubts' : x.stance === 'refuses' ? ' · won’t believe it' : '') + (x.wrong && x.stance === 'believes' ? ' <span class="tag sec">Only you know</span> It isn’t true.' : '') }); }).join('') + '</div>';
     // Next door (S1-A): the grown-ups living on either side and across the block, above everyone else.
     const nbs = p.d || p.aw ? [] : ST.nbAdults(p).slice(0, 8);
     if (nbs.length) h += '<div class="gen"><span class="lbl">Next door</span><div class="chips">' + nbs.map((o) => chipP(o, 'Age ' + ST.ageW(o, ST.age(o, now.day), now.day))).join('') + '</div></div>';

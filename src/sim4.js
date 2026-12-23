@@ -476,7 +476,7 @@
     [[p, q], [q, p]].forEach((x) => { const kid = x[0], inl = x[1]; kid.pa.map((id) => (id >= 0 ? P(id) : null)).forEach((par) => {
       if (!par || !here(par)) return;
       const fam = inl.pa.some((id) => id >= 0 && par.r[id] && par.r[id][4]);
-      const v = inl.rep / 3 + ST.famPts(inl, 10) + inl.t[TR.kind] / 5 - (inl.nat ? 0 : 8) - (fam ? 40 : 0) - (inl.drink >= 2 ? 15 : 0) + rnd() * 34 - 20;
+      const v = inl.rep / 3 + ST.famPts(inl, 10) + inl.t[TR.kind] / 5 - (inl.nat ? 0 : 8) - (fam ? 40 : 0) - (inl.drink >= 2 ? 15 : 0) + ST.tagPts(par, inl, 10) + rnd() * 34 - 20;
       ST.bump1(par, inl, v, v / 2);
       if (v < -14) { mom([par.id, inl.id], '{0} did not smile in a single wedding photo.', 'love'); par.why['grudge' + inl.id] = e; }
     }); });
@@ -1145,7 +1145,7 @@
     const v = c.v >= 0 ? P(c.v) : null;
     const pool = ranked(T.live.map(P).filter((p) => age(p) >= 25 && p !== def && p !== v && !ST.kin(p, def) && !ST.step(p, def) && !(p.ex && p.ex.indexOf(def.id) >= 0) && !(v && (ST.kin(p, v) || ST.step(p, v) || (p.ex && p.ex.indexOf(v.id) >= 0) || p.hh === v.hh)) && !p.jail && !(p.job && T.L[p.job.pl].k === 'police')), () => 0, 1).slice(0, 6);
     let g = 0; const votes = [];
-    pool.forEach((j) => { const yes = c.evd * 100 - ST.aff(j, def) / 2.5 + (def.rep < 0 ? 12 : 0) + (def.nat ? 0 : 8) - ST.famPts(def, 5) + Math.min(12, 3 * ST.witPts(c, def)) + rnd() * 45 > 62; votes.push(yes ? 1 : 0); if (yes) g++; });
+    pool.forEach((j) => { const yes = c.evd * 100 - ST.aff(j, def) / 2.5 + (def.rep < 0 ? 12 : 0) + (def.nat ? 0 : 8) - ST.famPts(def, 5) - ST.tagPts(j, def, 5) + Math.min(12, 3 * ST.witPts(c, def)) + rnd() * 45 > 62; votes.push(yes ? 1 : 0); if (yes) g++; });
     const guilty = g >= 5; c.jury = pool.map((j) => j.id); c.votes = votes; c.g = g; c.st = 'closed'; c.verdict = guilty ? 1 : 0; c.wrong = guilty && def.id !== c.cu ? 1 : 0;
     c.vev = ev('verdict', [def.id].concat(c.jury), { m: 3, c: [c.cev], p: hall ? hall.i : undefined, h: 15, x: { k: c.k, cs: c.i, guilty: guilty ? 1 : 0, g: g, n: pool.length }, f: -2 });
     if (guilty) { ST.todo(C.day + 1, 'jail', { p: def.id, ev: c.vev, mo: c.k === 'arson' ? 24 + ri(36) : c.k === 'cook' ? 18 + ri(30) : c.k === 'burglary' ? 10 + ri(14) : 6 + ri(8) }); if (c.wrong) ST.X.shift(def, TR.faith, -10, c.vev); if (c.wrong && c.cu >= 0 && P(c.cu)) P(c.cu).why.guilt = c.vev; else if (!c.wrong) outCase(c); }
@@ -1223,7 +1223,7 @@
       if (bk) { race.prom[p.id] = bk; X.promise('vote', p, null, -1, ST.C.day + 800, { k: bk[0], dir: bk[1] }); }
     });
   };
-  X.voteScore = (v, c, race) => { const pr = race && race.prom ? race.prom[c.id] : null; return (race && race.dr && race.dr[c.id] ? -5 : 0) + (ST.lordPts ? ST.lordPts(v, c) : 0) + (ST.streetPts ? ST.streetPts(v, c) : 0) + (pr ? clamp(ST.stance(v, pr[0]) * pr[1] / 6, -12, 12) : 0) + (X.owes(v, c) ? 10 : 0) + (X.lean(v) !== 'swing' && X.lean(v) === X.lean(c) ? 5 : 0) + (v.r[c.id] ? clamp(v.r[c.id][1] / 4, -15, 15) : 0); }; // trust counts
+  X.voteScore = (v, c, race) => { const pr = race && race.prom ? race.prom[c.id] : null; return (race && race.dr && race.dr[c.id] ? -5 : 0) + ST.tagPts(v, c, 5) + (ST.lordPts ? ST.lordPts(v, c) : 0) + (ST.streetPts ? ST.streetPts(v, c) : 0) + (pr ? clamp(ST.stance(v, pr[0]) * pr[1] / 6, -12, 12) : 0) + (X.owes(v, c) ? 10 : 0) + (X.lean(v) !== 'swing' && X.lean(v) === X.lean(c) ? 5 : 0) + (v.r[c.id] ? clamp(v.r[c.id][1] / 4, -15, 15) : 0); }; // trust counts
   X.afterElection = (e) => {
     const T = ST.T, c = T.council;
     T.W.forEach((w) => { if (w.k === 'vote' && !w.st) { if (c.seats.indexOf(w.a) < 0) w.st = 3; else { w.ev = e; if (w.a === c.mayor && w.x.dir > 0 && !T.flags[w.x.k] && !(ST.INCK && ST.INCK[w.x.k])) ST.raise(w.x.k, e); /* (an incident's issue comes up only after one, S5-C) */ } } });

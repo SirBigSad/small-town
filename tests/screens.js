@@ -729,7 +729,7 @@ ST.GUIDE.forEach((c, i) => draw('guide ' + c[0], () => UI.guide(A), () => { V.ar
   V.pseg = 'people'; V.hsort = null;
   // Person pages: the family line in the header, the whole life, the late husband or wife, bad blood with names you can tap.
   const widow = live.find((p) => !p.d && W.spouses(p).late.length && p.sp < 0);
-  if (widow) { V.arg = widow.id; V.tab = 'ties'; const ht = UI.person(A); if (!/Late (husband|wife)/.test(ht)) bad('a late husband or wife is missing from the People tab of', ST.full(widow)); if (ht.indexOf('Widow') < 0) bad('the header does not say widow or widower for', ST.full(widow)); }
+  if (widow) { V.arg = widow.id; V.tab = 'ties'; const ht = UI.person(A); if (!/Late (husband|wife)/.test(ht)) bad('a late husband or wife is missing from the People tab of', ST.full(widow) + (process.env.DBG ? ' ' + JSON.stringify(W.spouses(widow)) + ' ' + ht.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').slice(0, 3000) : '')); if (ht.indexOf('Widow') < 0) bad('the header does not say widow or widower for', ST.full(widow)); }
   else console.log('note: nobody widowed to test');
   const holder = live.find((p) => !p.d && W.grudges(p).length);
   if (holder) { const g = W.grudges(holder)[0]; V.arg = holder.id; V.tab = 'ties'; const ht = UI.person(A); if (ht.indexOf('Bad blood') < 0 || ht.indexOf('class="nm" data-act="person" data-arg="' + g.id + '"') < 0) bad('the Bad blood part does not link the person in the grudge for', ST.full(holder)); }
@@ -1616,7 +1616,7 @@ ST.GUIDE.forEach((c, i) => draw('guide ' + c[0], () => UI.guide(A), () => { V.ar
       // Changed by, and a fear: under Details, with the event to tap.
       p.low = 0; p.lw = 0;
       const ce = T.E.find((e) => e.k === 'death' && e.w[0] !== p.id && T.ei[e.i]);
-      X.shift(p, ST.D.TR.temper, -6, ce.i);
+      p.chg = null; p.t[ST.D.TR.temper] = Math.max(p.t[ST.D.TR.temper], 50); X.shift(p, ST.D.TR.temper, -6, ce.i); // (alone: someone already changed three ways shows those first)
       const fl = T.E.find((e) => e.k === 'crash' || e.k === 'fire' || e.k === 'flood' || e.k === 'millaccident');
       if (fl) { p.mem = (p.mem || []).concat([[fl.i, -3, T.day - 7]]); if (ST.K(T).fear) delete ST.K(T).fear[p.id]; }
       const det = txt2(page(p, 'mind'));
@@ -1645,7 +1645,7 @@ ST.GUIDE.forEach((c, i) => draw('guide ' + c[0], () => UI.guide(A), () => { V.ar
   const page = (p, tab) => { const H2 = DA.harness(ST, T, { quiet: true }); W.use(H2.A); W.cache.clear(); try { return H2.draw('s2c ' + tab, () => UI.person(H2.A), () => { H2.V.arg = p.id; H2.V.tab = tab; }); } finally { W.use(A); W.cache.clear(); } };
   const evPage = (e) => { const H2 = DA.harness(ST, T, { quiet: true }); W.use(H2.A); W.cache.clear(); try { return H2.draw('s2c event', () => UI.event(H2.A), () => { H2.V.arg = e.i; }); } finally { W.use(A); W.cache.clear(); } };
   const wNow = (x) => { if (ST.K(T).wor) delete ST.K(T).wor[x.id]; return ST.worry(x); }; // (this week's, not one kept from before the tests above)
-  const L = T.live.map(P).filter((x) => ST.age(x, T.day) >= 30 && ST.age(x, T.day) < 60 && HH(x) && !x.ill && !x.pill && !/^(layoff|sick|grief)$/.test((wNow(x) || {}).k)), p = L[0], q = L[1]; // (a layoff, someone ill at home or a deep grief weighs more than the pills)
+  const L = T.live.map(P).filter((x) => ST.age(x, T.day) >= 30 && ST.age(x, T.day) < 60 && HH(x) && !x.ill && !x.pill && !/^(layoff|sick|grief|strain)$/.test((wNow(x) || {}).k)), p = L[0], q = L[1]; // (a layoff, someone ill at home or a deep grief weighs more than the pills)
   const inj = T.E.find((e) => e.k === 'hurt' && T.ei[e.i]) || T.E.find((e) => e.k === 'moment' && T.ei[e.i]);
   if (!p || !inj) bad('nobody to test');
   else {
@@ -1656,7 +1656,7 @@ ST.GUIDE.forEach((c, i) => draw('guide ' + c[0], () => UI.guide(A), () => { V.ar
       p.pill = 2; p.why.pills = fake.i; if (ST.K(T).wor) delete ST.K(T).wor[p.id];
       const now = txt2(page(p, 'now'));
       if (!/more of the pills/.test(now)) bad(ST.full(p) + '’s Now tab does not show the pills: ' + now.slice(0, 200));
-      const wo = W.worry(p); if (!wo || !/The pills, and whether anyone has noticed/.test(wo.text) || (/On (his|her) mind/.test(now) && !/The pills, and whether anyone has noticed/.test(now))) bad(ST.full(p) + '’s Now tab does not say the pills are on ' + ST.pro(p, 'his') + ' mind');
+      const wo = W.worry(p); if (!wo || !/The pills, and whether anyone has noticed/.test(wo.text) || (/On (his|her) mind/.test(now) && !/The pills, and whether anyone has noticed/.test(now))) bad(ST.full(p) + '’s Now tab does not say the pills are on ' + ST.pro(p, 'his') + ' mind' + (process.env.DBG ? JSON.stringify(wo) + ST.worry(p).k : ''));
       if (BAD.test(now)) bad('the Now tab reads wrong: ' + now.match(new RegExp('.{0,50}' + BAD.source + '.{0,30}'))[0]);
       // A death told as the heart: the true cause under Only you know on its page.
       const dd = { i: T.eid + 62001, k: 'death', w: [q.id], d: T.day - 3, h: 2, m: 3, c: [fake.i], x: { c: 'a heart attack', a: 44, od: 1 } };
@@ -2209,7 +2209,7 @@ ST.GUIDE.forEach((c, i) => draw('guide ' + c[0], () => UI.guide(A), () => { V.ar
       const pg = txt2(dr('s5b event', (A2) => UI.event(A2), (V2) => { V2.arg = e.i; })); if (/undefined|NaN|\[object/.test(pg)) bad(e.k + '’s page reads “undefined”');
       if (e.m >= 3 && !W.headline(e)) bad(e.k + ' has no headline');
     });
-    if (!/turned 80\. Two (people came|came by|people stopped in|turned up to celebrate)\. .* called\./.test(ST.text(made[0]))) bad('a birthday reads “' + ST.text(made[0]) + '”');
+    if (!/turned 80\. (Two (people came|came by|people stopped in|turned up to celebrate|squeezed into the kitchen)|There were two around the cake)\. .* called\./.test(ST.text(made[0]))) bad('a birthday reads “' + ST.text(made[0]) + '”');
     if (!/didn’t come to coffee two days running/.test(ST.text(made[6]))) bad('found by the coffee crowd reads “' + ST.text(made[6]) + '”');
     if (!/paper still on/.test(ST.text(made[7]))) bad('found by a neighbour reads “' + ST.text(made[7]) + '”');
     if (!/was found several days later, by /.test(ST.text(made[10]))) bad('a death found late reads “' + ST.text(made[10]) + '”');
@@ -2425,6 +2425,77 @@ ST.GUIDE.forEach((c, i) => draw('guide ' + c[0], () => UI.guide(A), () => { V.ar
   } catch (x) { bad('threw: ' + x.message + ' ' + (x.stack || '').split('\n')[1]); } finally { ST.T = T0; ST.C = C0; W.cache.clear(); }
   if (ST.pack() !== before) bad('the S6-B checks changed the town');
   console.log('S6-B: the truck on the household page and in Little things, the kitchen window and a hedge, witnesses and an alibi on a case, the officer and a hold under Only you know, ' + n + ' checks.');
+}
+// S6-C (R27, R28, R18, D21): a name that sticks under the name (and Only you know when it was never true), the town's
+// characters on the Town tab, the page and People, a diary's Not how it was, What people say, and the new kinds read
+// whole. On a copy of the town.
+{
+  const bad = (w) => { fails++; console.log('FAIL S6-C: ' + w); }, W = ST.W, before = ST.pack(), T0 = ST.T, C0 = ST.C, txt2 = (h) => h.replace(/<[^>]+>/g, ' ');
+  let n = 0;
+  try {
+    const TC = ST.T = ST.unpack(ST.pack()), day = TC.day, live = TC.live.map(P).filter((q) => ST.here(q) && !q.aw && ST.age(q, day) >= 25);
+    const dr = (name, fn, set) => { const H2 = DA.harness(ST, TC, { quiet: true }); W.use(H2.A); W.cache.clear(); try { return H2.draw(name, () => fn(H2.A), () => set && set(H2.V)); } finally { W.use(A); W.cache.clear(); } };
+    const tagged = TC.live.map(P).filter((q) => q.tag);
+    if (tagged.length < 3) bad('only ' + tagged.length + ' people in the test town go by a name that stuck');
+    tagged.forEach((q) => { if (!ST.tagRef(q.tag) || !ST.tagWords(q.tag, q)) bad(ST.full(q) + '’s tag does not resolve'); });
+    // A name that sticks: a rescue, true; then a story that was never true.
+    const a = live[0], b = live[1], c = live[2];
+    const re = ST.ev('rescue', [a.id, b.id], { m: 3, h: 5, c: [] });
+    a.tag = ['e' + re, day - 30, 1, 1];
+    let pg = txt2(dr('s6c tag', (A2) => UI.person(A2), (V2) => { V2.arg = a.id; V2.tab = 'now'; }));
+    if (pg.indexOf('The one who pulled ' + ST.full(b) + ' out of the flood water') < 0) bad('the person page does not show the name that stuck'); else n++;
+    if (/never true/.test(pg)) bad('a true name says it was never true'); else n++;
+    const fe = ST.ev('moment', [c.id], { m: 2, h: 2, x: { name: 'Test Barn', t: '{0} was near the barn.', c: 'trouble' }, c: [] }), r = ST.rumor('arson', [c.id], fe, [a.id]);
+    r.v.push({ w: [b.id], tw: 2, by: c.id }); r.kn[a.id] = 1; r.pub = 1;
+    b.tag = ['r' + r.i + ':1', day - 30, -1, 0];
+    pg = txt2(dr('s6c tag2', (A2) => UI.person(A2), (V2) => { V2.arg = b.id; V2.tab = 'now'; }));
+    if (pg.indexOf('The one who set the Test Barn fire') < 0) bad('a name from talk does not show: ' + pg.slice(0, 300)); else n++;
+    if (pg.indexOf('It was never true') < 0) bad('a name that was never true does not say so under Only you know'); else n++;
+    { const out = live.filter((x) => x !== b && !ST.kin(x, b) && x.sp !== b.id && x.id !== b.sp), o1 = out.find((x) => r.kn[x.id] == null), o2 = out.find((x) => x !== o1 && r.kn[x.id] == null);
+      if (o1 && o2) { r.kn[o1.id] = 1; const v1 = ST.tagPts(o1, b, 5), v2 = ST.tagPts(o2, b, 5); delete r.kn[o1.id]; if (v1 !== -5 || v2 !== 0) bad('only those who believe the talk go by its name: ' + v1 + ' ' + v2); else n++; } }
+    // A town character: the Town tab, the page and People.
+    ST.CHK.forEach((k) => { if (TC.chars[k] === c.id) TC.chars[k] = -1; }); TC.chars.busybody = c.id;
+    const tt = txt2(dr('s6c town', (A2) => UI.more(A2)));
+    if (tt.indexOf('Characters') < 0 || !/The busybody/.test(tt)) bad('the Town tab does not list the characters'); else n++;
+    pg = txt2(dr('s6c char', (A2) => UI.person(A2), (V2) => { V2.arg = c.id; V2.tab = 'now'; }));
+    if (pg.indexOf('Town character: the busybody') < 0) bad('a character’s page does not say so: ' + JSON.stringify(W.roles(c)) + ST.charOf(c) + pg.slice(0, 400)); else n++;
+    const pp = txt2(dr('s6c people', (A2) => UI.people(A2), (V2) => { V2.pf = 'g:chars'; V2.pseg = 'people'; }));
+    if (pp.indexOf(ST.full(c)) < 0 || pp.indexOf('Characters') < 0) bad('People with Characters does not list them'); else n++;
+    // A diary that lies: a drinker stopped that night writes he had a couple with supper; Not how it was opens the stop.
+    const dk = live[3]; dk.drink = 2; dk.t[ST.D.TR.honest] = 40;
+    const du = ST.ev('dui', [dk.id], { m: 2, h: 23, c: [] });
+    const dl = ST.diary(dk, day, { day: day, hour: 23 }), sv = dl.find((x) => x.self);
+    if (!sv || sv.ev !== du) bad('a drinker’s diary on the night of a stop does not tell it his way: ' + JSON.stringify(dl)); else n++;
+    const dp = dr('s6c diary', (A2) => UI.diary(A2), (V2) => { V2.arg = dk.id + ':' + day; });
+    if (!/Not how it was/.test(dp) || dp.indexOf('data-arg="' + du + '"') < 0) bad('the diary page has no Not how it was tag to the record'); else n++;
+    // What people say: a friend and an enemy say different things, each line from what that one holds.
+    const p = live.find((x) => { const ks = Object.keys(x.r).map((k) => TC.P[+k]).filter((q) => q && ST.here(q) && !q.aw && q.r[x.id] && ST.age(q, day) >= 14); return ks.some((q) => q.r[x.id][0] > 35 && !ST.kin(q, x) && q.id !== x.sp) && ks.some((q) => q.r[x.id][0] < -25); });
+    if (!p) bad('nobody with a friend and an enemy');
+    else {
+      const say = ST.Z.sayAbout(TC, p, day), f = say.lines.find((x) => x.role === 'friend'), e = say.lines.find((x) => x.role === 'enemy');
+      if (!f || !e) bad('What people say about ' + ST.full(p) + ' has no friend or no enemy: ' + JSON.stringify(say.lines));
+      else if (f.t === e.t) bad('a friend and an enemy say the same thing'); else n++;
+      const ck = ST.Z.CHECK.sayAbout(TC, say); if (ck) bad('What people say: ' + ck); else n++;
+      const tp = txt2(dr('s6c say', (A2) => UI.person(A2), (V2) => { V2.arg = p.id; V2.tab = 'ties'; }));
+      if (tp.indexOf('What people say') < 0) bad('the People tab has no What people say'); else n++;
+      say.lines.forEach((x) => { if (x.r >= 0 && TC.R[x.r].kn[x.id] == null) bad('a line tells a story its speaker never heard'); });
+      if (BAD.test(tp)) bad('What people say reads wrong');
+    }
+    // A story line in the speaker's own stance: one who won't believe it says so.
+    { const s2 = live[5], q2 = live[6], ev2 = ST.ev('affair', [s2.id, live[7].id], { m: 2, x: { s: 1 }, c: [] }), r2 = ST.rumor('affair', [s2.id, live[7].id], ev2, []);
+      r2.kn[q2.id] = 0; (q2.kn = q2.kn || []).push(r2.i); (r2.no = {})[q2.id] = 1; q2.r[s2.id] = q2.r[s2.id] || [0, 0, day, day, 0]; q2.r[s2.id][0] = -40; s2.r[q2.id] = s2.r[q2.id] || [0, 0, day, day, 0];
+      const say2 = ST.Z.sayAbout(TC, s2, day), l2 = say2.lines.find((x) => x.id === q2.id);
+      if (!l2 || l2.stance !== 'refuses' || !/isn’t true/.test(l2.t)) bad('one who won’t believe a story does not say so: ' + JSON.stringify(l2)); else n++; }
+    // The new kinds read whole, with Grown-up content on and off, and each has a diary line.
+    const evs = [{ k: 'tagdropped', w: [a.id], x: { tg: a.tag.slice() } }, { k: 'lastofkind', w: [c.id], x: { k: 'drunk' } }, { k: 'lastofkind', w: [c.id], x: { k: 'saint' } }, { k: 'newchar', w: [a.id], x: { k: 'crank', was: c.id } }, { k: 'spoke', w: [c.id], x: { k: 'levy', for: 1 } }];
+    const soft0 = W.softOn;
+    [true, false].forEach((adult) => { W.softOn = !adult; evs.forEach((o) => { const e = Object.assign({ i: TC.eid + 64000, d: day - 1, h: 21, m: 2, c: [] }, o); TC.ei[e.i] = e; TC.E.push(e);
+      try { const t = ST.text(e); if (!t || t === e.k || BAD.test(t) || /undefined|NaN/.test(t)) bad(e.k + ' reads “' + t + '”'); else n++; if (!ST.CATMAP[e.k]) bad(e.k + ' has no group');
+        const fp = ST.diary(P(e.w[0]), e.d, { day: e.d, hour: 23 }).map((x) => x.t).join(' '); if (!fp || BAD.test(fp) || /undefined|NaN/.test(fp)) bad(e.k + '’s diary reads “' + fp + '”'); } finally { TC.E.pop(); delete TC.ei[e.i]; } }); });
+    W.softOn = soft0;
+  } catch (x) { bad('threw: ' + x.message + ' ' + (x.stack || '').split('\n')[1]); } finally { ST.T = T0; ST.C = C0; W.cache.clear(); }
+  if (ST.pack() !== before) bad('the S6-C checks changed the town');
+  console.log('S6-C: a name that sticks (and one never true), the characters on the Town tab, a page and People, a diary’s Not how it was, What people say, ' + n + ' checks.');
 }
 fails += H.fails; drawn += H.drawn;
 console.log(drawn + ' screens drawn.');

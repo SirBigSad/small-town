@@ -541,6 +541,98 @@
   };
   Z.LIST.push(['counts', (T, s, day) => ((s.kind || 'p') === 'p' && T.P[s.id] ? Z.counts(T, T.P[s.id], day) : { lines: [] })]);
 
+  // ---------- What people say (D21, S6-C) ----------
+  // Z.sayAbout(T, p, day): up to five people who know p in different ways each say one line, from what that speaker
+  // knows and believes: their closest friend, their worst enemy, someone they work with, a relative and someone who
+  // only heard the talk. A line about a story carries the speaker's own stance on it (believes, doubts, won't believe
+  // it, R9) and says it the way they hold it, even when it is not true (wrong: the page says Only you know). Otherwise
+  // the name that stuck to p (R27), the family name (R26) or how the speaker feels. Never a secret the speaker does not
+  // hold. Display only: never rolls, never writes. { id, day, lines: [{ id, role, t, r, stance, wrong }] }.
+  const SAYROLE = ['friend', 'enemy', 'work', 'kin', 'heard'];
+  const okSpk = (T, q, p, day) => !!q && q !== p && !q.d && !q.aw && !q.jail && day - q.b >= 5113; // 14 and up
+  const storyOf = (T, q, p) => {
+    if (!q.kn) return null; let best = null;
+    for (let i = 0; i < q.kn.length; i++) {
+      const r = T.R[q.kn[i]]; if (!r || r.dead || r.old) continue; const ver = r.kn[q.id]; if (ver == null || !r.v[ver] || r.v[ver].w.indexOf(p.id) < 0) continue;
+      if (r.ab.indexOf(q.id) >= 0) continue; // their own story is not theirs to tell
+      if (!best || (ST.SEV[r.k] || 5) > (ST.SEV[best[0].k] || 5)) best = [r, ver];
+    }
+    return best;
+  };
+  const SAYW = {
+    believes: (t) => [t + '. Everybody knows it.', 'You heard? ' + t + '.', t + '. I’d bet money on it.'],
+    doubts: (t) => ['People say ' + t + '. I don’t know.', 'Supposedly ' + t + '. I’m not so sure.'],
+    refuses: (t) => ['Some people say ' + t + '. It isn’t true.', 'I don’t care what they say. It isn’t true.']
+  };
+  const lower1 = (t) => t.replace(/^The /, 'the ');
+  Z.sayAbout = (T, p, day) => {
+    const out = { id: p ? p.id : -1, day: day, lines: [] }; if (!p || p.d || p.aw) return out;
+    const used = {}; used[p.id] = 1;
+    const pick = (role, list) => { const c = list.filter((q) => okSpk(T, q, p, day) && !used[q.id]); if (!c.length) return null; const q = role === 'heard' || role === 'work' || role === 'kin' ? Z.pick(c, 'say', role, p.id, ST.year(day)) : c[0]; used[q.id] = 1; return q; };
+    const ties = Object.keys(p.r).map((k) => [T.P[+k], p.r[k]]).filter((x) => x[0]);
+    const byAff = ties.filter((x) => x[0].r[p.id]).sort((a, b) => b[0].r[p.id][0] - a[0].r[p.id][0] || a[0].id - b[0].id);
+    const sp = {};
+    sp.friend = pick('friend', byAff.filter((x) => x[0].r[p.id][0] > 30 && !ST.kin(x[0], p) && x[0].id !== p.sp).map((x) => x[0]));
+    sp.enemy = pick('enemy', byAff.slice().reverse().filter((x) => x[0].r[p.id][0] < -20 || x[0].r[p.id][4]).map((x) => x[0]));
+    const job = p.job && T.L[p.job.pl] && T.L[p.job.pl].biz ? T.L[p.job.pl].biz.staff.map((id) => T.P[id]) : [];
+    sp.work = pick('work', job);
+    sp.kin = pick('kin', p.pa.concat(p.kids).concat(p.sp >= 0 ? [p.sp] : []).concat(ST.sibs ? ST.sibs(p) : []).map((id) => (id >= 0 ? T.P[id] : null)).filter((q) => q));
+    // Someone who only heard talk about them: holds a story about p, hardly knows them.
+    const heard = [];
+    (T.R || []).forEach((r) => { if (r.dead || r.old || r.ab.indexOf(p.id) < 0) return; for (const k in r.kn) { const q = T.P[+k]; if (q && (!q.r[p.id] || Math.abs(q.r[p.id][0]) < 15) && heard.indexOf(q) < 0) heard.push(q); } });
+    heard.sort((a, b) => a.id - b.id);
+    sp.heard = pick('heard', heard);
+    const fn = p.fn, nm = ST.full(p), him = ST.pro(p, 'him'), he = ST.pro(p, 'he');
+    SAYROLE.forEach((role) => {
+      const q = sp[role]; if (!q) return;
+      const v = (list, n) => Z.pick(list, 'sayl', role, q.id, p.id, n || 0);
+      const a = q.r[p.id] ? q.r[p.id][0] : 0;
+      const st = storyOf(T, q, p);
+      const line = { id: q.id, role: role, t: '', r: -1, stance: null, wrong: false };
+      if (st && (role === 'heard' || role === 'enemy' || (ST.SEV[st[0].k] || 5) >= 6)) {
+        const r = st[0], ver = st[1], stance = ST.stanceOf ? ST.stanceOf(q, r) : 'believes';
+        line.r = r.i; line.stance = stance; line.wrong = r.v[ver].tw === 2 || !!(r.x && r.x.unproven);
+        const near = role === 'kin' || role === 'friend', said = near && stance === 'believes' ? ((t) => [t + '. I wish it weren’t so.', t + '. We all know it.']) : SAYW[stance];
+        line.t = v(said(lower1(ST.rumorText(r, ver))).map((t) => t.charAt(0).toUpperCase() + t.slice(1)));
+      } else if (p.tag && ST.tagWords && role !== 'kin' && role !== 'friend' && ST.tagPts(q, p, 1)) {
+        const w = ST.tagWords(p.tag, p); if (w) line.t = 'That’s ' + nm + '. ' + w[1];
+      }
+      if (!line.t) {
+        // What is between them on record: a favour p did them, a grudge with its year.
+        const fe = p.fe && p.fe[q.id], gr = q.why['grudge' + p.id], ge = gr != null ? T.ei[gr] : null;
+        if ((role === 'friend' || role === 'kin' || role === 'work') && fe && a > 0) line.t = v([fn + ' was there for me when I needed it.', 'I still owe ' + fn + ' one.', fn + ' helped me out once. I don’t forget a thing like that.']);
+        else if (role === 'enemy' && ge && ge.d <= day && !(ge.x && ge.x.s && ge.w.indexOf(q.id) < 0)) line.t = v(['Not since ' + ST.year(ge.d) + '. I haven’t forgotten.', 'We haven’t been right since ' + ST.year(ge.d) + '.', 'Ask anybody what happened in ' + ST.year(ge.d) + '.']);
+        else if (role === 'friend') line.t = v(['Best friend I’ve got.', 'I’d do anything for ' + fn + '.', fn + '? One of the good ones.', 'You won’t find better than ' + fn + '.']);
+        else if (role === 'enemy') line.t = (q.r[p.id] && q.r[p.id][4]) ? v(['We don’t speak. That’s all I’ll say.', 'Don’t get me started on ' + fn + '.']) : v(['Don’t get me started on ' + fn + '.', 'I keep my distance from ' + him + '.', 'Let’s just say we don’t see eye to eye.']);
+        else if (role === 'work') line.t = a > 20 ? v(['Good to work with. Shows up.', fn + ' pulls ' + ST.pro(p, 'his') + ' weight.']) : a < -10 ? v(['Does the least ' + he + ' can get away with.', 'I don’t say much to ' + him + ' at work.']) : v(['Keeps to ' + ST.pro(p, 'himself') + ' at work.', 'Does the job.']);
+        else if (role === 'kin') { const rel = ST.relLabel ? ST.relLabel(q, p) : ''; line.t = (rel && !/^(Knows|Neighbor)/.test(rel) ? 'That’s my ' + rel.toLowerCase().replace(/^late /, '') + '. ' : '') + (a > 30 ? v(['Proud of ' + him + '.', 'I worry about ' + him + ' some.', 'Wouldn’t trade ' + him + ' for anything.']) : a < -10 ? v(['We don’t talk much these days.', 'Family is family. That’s all.']) : v(['We get along.', 'Family. You know how it is.'])); }
+        else {
+          const f = ST.W && ST.W.famName ? ST.W.famName(p) : null;
+          line.t = f ? (f.s >= 8 ? 'The ' + p.bn + 's? Good people, always have been.' : f.s <= -8 ? 'You know how the ' + p.bn + 's are.' : 'Don’t really know ' + him + '. ' + p.bn + ', isn’t it?') : 'Don’t really know ' + him + '.';
+        }
+      }
+      if (ST.W && ST.W.adult) line.t = ST.W.adult(line.t);
+      out.lines.push(line);
+    });
+    return out;
+  };
+  // Each story line is the speaker's own: they hold that story, in the stance they say it with; no line from a secret
+  // event the speaker was not part of.
+  Z.CHECK.sayAbout = (T, out) => {
+    if (!out || !out.lines) return 'no lines';
+    for (let i = 0; i < out.lines.length; i++) {
+      const x = out.lines[i], q = T.P[x.id]; if (!q) return 'a speaker who is nobody';
+      if (x.r >= 0) {
+        const r = T.R[x.r]; if (!r || r.kn[q.id] == null) return q.fn + ' tells a story ' + ST.pro(q, 'he') + ' never heard';
+        const st = ST.stanceOf ? ST.stanceOf(q, r) : 'believes'; if (st !== x.stance) return q.fn + ' says it as ' + x.stance + ' but ' + st;
+      }
+      if (!x.t) return 'an empty line';
+    }
+    const ids = out.lines.map((x) => x.id); if (ids.some((id, i) => ids.indexOf(id) !== i)) return 'one speaker twice';
+    return null;
+  };
+  Z.LIST.push(['sayAbout', (T, s, day) => ((s.kind || 'p') === 'p' && T.P[s.id] ? Z.sayAbout(T, T.P[s.id], day) : { lines: [] })]);
+
   // ---------- kept close-ups (D112) ----------
   // ST.ZK.d = { [townKey]: { u: last use, items: [[zkey, day, line, ...numbers]] } }; items in the order they were last
   // read (the least recently read first, dropped first at the cap). At most 200 items a town and four towns (the least

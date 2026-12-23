@@ -16,6 +16,9 @@
       { t: 'Somebody always notices a truck, and somebody can use what they know to change a vote.', try: 'Open the Town tab, then Only you know: look for a story that began with someone noticing a truck. Open a council member with a secret: under Only you know on the Now tab it may say who has something on them, and how they voted.' },
       { t: 'Break-ins and fires have witnesses and alibis, and the officer knows your dad.', try: 'Open the Town tab, Crime and courts, and a break-in: the case file lists Witnesses, with an Only you know mark on one who couldn’t have seen it. Open a police officer: Only you know may say how many drunk drivers they let off.' },
       { t: 'Who can see whose porch matters: a hedge after a fight blocks the view.', try: 'Open a house on the Map: This house says what you can see from the kitchen window. The household page says what is in the driveway, with its color.' },
+      { t: 'Some people get a name that sticks, and the town has its characters.', try: 'Open the Town tab: under Characters, open the town drunk, the crank, the busybody, the storyteller or the saint. Their page says Town character under the name. Open someone the town calls “The one who…”: the line under the name opens the story; when it was never true, Only you know says so.' },
+      { t: 'Diaries tell the story people tell themselves: tap Not how it was.', try: 'Open the diary of someone who drinks hard or is having an affair (Only you know lists them) and look for a line with a Not how it was tag. Tap it: it opens what really happened.' },
+      { t: 'What people say about someone, and why they disagree.', try: 'Open anyone with a few friends and an enemy, then their People tab: What people say has a line each from a friend, someone who can’t stand them, someone at work, family and someone who only heard the talk. Tap a face to open that person.' },
       'Not yet tried on a phone.'
     ]
   };

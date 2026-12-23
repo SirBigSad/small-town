@@ -56,6 +56,12 @@ if (ST.lastShift) { const cnt = (k) => T.E.filter((e) => e.k === k).length, dec 
   const gw = live.filter((p) => ST.age(p, T.day) >= 18 && (p.tl || 0) > 40).length, ws = live.filter((p) => ST.age(p, T.day) > 25 && (p.tl || 0) < 30 && ST.tal(p).some((x) => x[1] > 70)).length;
   console.log('trained', wk.filter((p) => p.ment >= 0).length + '/' + wk.length, '| last shifts/passed over by decade', Object.keys(dec).sort().map((d) => d + 's:' + dec[d].join('/')).join(' '), '| promotions to skill over years', pr.filter((e) => e.x.sk).length + '/' + pr.length, '| weeks after', JSON.stringify(aft), '| side shops', T.L.filter((l) => l.side).map((l) => l.side.k).join(', ') || 'none', '(kept ' + cnt('sideshop') + ')', '| gifts grown', gw, 'wasted', ws);
 }
+// S6: old talk kept, secrets told and betrayed, hooks held, drivers let off, wrong convictions, names that stuck and the
+// town's characters.
+if (ST.tagRef) { const cnt = (k) => T.E.filter((e) => e.k === k).length, c = T.chars || {};
+  console.log('old talk', T.R.filter((r) => r.old && !r.dead).length, '| confided/betrayed', cnt('confided') + '/' + cnt('betrayed'), '| hooks', (T.hk || []).length, 'pressed', cnt('pressed'), '| let off', cnt('letoff'), 'booked', cnt('dui'), '| wrong convictions', T.cases.filter((x) => x.wrong).length, 'of', T.cases.length,
+    '| tags', live.filter((p) => p.tag).length + ' (' + live.filter((p) => p.tag && p.tag[2] > 0).length + ' good, ' + live.filter((p) => p.tag && !p.tag[3]).length + ' never true)', 'dropped', cnt('tagdropped'),
+    '| characters', ST.CHK.map((k) => k + ':' + (c[k] >= 0 && T.P[c[k]] ? T.P[c[k]].fn : '-')).join(' '), 'lastofkind', cnt('lastofkind'), 'newchar', cnt('newchar'), 'spoke', cnt('spoke')); }
 console.log('budget hist', (T.bud.hist || []).join(' '));
 console.log('budget', Math.round(T.bud.cash), 'rate', T.bud.rate, 'cuts', T.bud.cut, '| hv', T.hv, 'leak', T.leak, 'mapN', T.mapN, '| lore', T.lore.length, 'trad', T.trad.map((t) => t.n).join(','), '| milford', JSON.stringify(T.N.rec), T.N.plant);
 const bz = T.L.filter((l) => l.biz && !l.biz.pub && !l.biz.closed && l.k !== 'mill'); console.log('biz', bz.map((l) => l.k + ':' + Math.round(l.biz.cash / 1000) + 'k/r' + l.biz.red + '/p' + Math.round(l.biz.pr || 0)).join(' '));

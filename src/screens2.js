@@ -169,7 +169,7 @@
     for (let d = top; d > top - 7 && d >= p.b + 3650; d--) {
       if (p.d && p.d < d) continue;
       const c = ST.ymd(d), es = ST.diary(p, d, now);
-      h += '<div class="card"><div class="lbl">' + (d === now.day ? 'Today · ' : '') + ST.DOW[c.dow] + ' · ' + ST.MON[c.m] + ' ' + c.d + (c.y !== ST.ymd(now.day).y ? ', ' + c.y : '') + '</div>' + es.map((x) => { const o = named(p, x.t, d); return '<div class="digest">' + esc(x.t) + (x.wrong ? ' <span class="tag bad">Not true</span>' : '') + (o ? ' ' + btn('diary', o.id + ':' + d, 'link', esc(o.fn) + '’s day', esc(o.fn) + '’s diary for the same day') : '') + '</div>'; }).join('') + '</div>';
+      h += '<div class="card"><div class="lbl">' + (d === now.day ? 'Today · ' : '') + ST.DOW[c.dow] + ' · ' + ST.MON[c.m] + ' ' + c.d + (c.y !== ST.ymd(now.day).y ? ', ' + c.y : '') + '</div>' + es.map((x) => { const o = named(p, x.t, d); return '<div class="digest">' + esc(x.t) + (x.wrong ? ' <span class="tag bad">Not true</span>' : '') + (x.self && x.ev > 0 && ST.T.ei[x.ev] ? ' ' + btn('event', x.ev, 'tag bad notso', 'Not how it was', 'Not how it was: see what really happened') : '') + (o ? ' ' + btn('diary', o.id + ':' + d, 'link', esc(o.fn) + '’s day', esc(o.fn) + '’s diary for the same day') : '') + '</div>'; }).join('') + '</div>';
     }
     return h;
   };

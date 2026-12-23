@@ -229,7 +229,7 @@
     if (!q || q === p || !here(q) || q.out || q.fell || age(q) < 3 || a < 3) return;
     // Just out of jail (S4-C, R17): some steer clear, fewer the better thought of the one released is.
     if (q.aft && q.aft[0] === 'rel' && C.day <= q.aft[2] && !ST.kin(p, q) && rnd() < 0.2 * clamp(1 - q.rep / 50, 0, 1.5)) return;
-    const rel = ST.rel(p, q);
+    const fresh = !p.r[q.id], rel = ST.rel(p, q);
     const nz = (rnd() - 0.5) * 8;
     let k = 1, d = (p.t[TR.kind] + q.t[TR.kind] - 88) / 12 + 0.64 + nz - Math.abs(p.t[TR.soc] - q.t[TR.soc]) / 60;
     if (rel[4]) d = -1 - rnd() * 2;
@@ -244,12 +244,14 @@
     // would be, not multiplied by mul (S1.2-C: the past's ties swung three times as wide and made twice the feuds). The
     // luck is shrunk by the same factor k the talk was scaled by (a newcomer, a close tie), or a close tie would swing more.
     ST.bump(p, q, (mul > 1 && !rel[4] ? d + nz * k * (1 / Math.sqrt(mul) - 1) : d) * mul, (d > 0 ? 0.8 : -0.8) * mul);
+    // Meeting someone for the first time: what the town calls them comes with them (S6-C, R27).
+    if (fresh) { const tp = ST.tagPts(p, q, 5); if (tp) ST.bump1(p, q, tp, 0); }
     p.n[2] = Math.min(100, p.n[2] + 3 * mul); q.n[2] = Math.min(100, q.n[2] + 3 * mul);
     if (d < -2.2 && a >= 14 && age(q) >= 14 && p.t[TR.temper] + q.t[TR.temper] > 105 && ch(0.05 * mul * (p.md < -30 ? 1.3 : 1))) argument(p, q);
     // A favor is done or not by the dice alone; following someone no longer makes them do more favors (PLAN S1-0).
     else if (d > 3.5 && a >= 16 && ch(0.03 * mul) && ch(ST.THIN.favor[ST.coarse ? 0 : 1])) { const at = talkPlace(p, q), fe = ev('favor', [p.id, q.id], { m: 1, p: at[0], h: at[1] }); ST.bump(p, q, 5, 4); ST.X.owe(p, q, fe); }
     // Whoever works the counter at the diner, the bar or the salon hears everything first and passes it on (S1-C).
-    if (a >= 13 && age(q) >= 13 && rnd() < p.t[TR.nosy] / 230 * mul * (p.job && TALKJOB[T.L[p.job.pl].k] ? 1.5 : 1) && !(q.hc && q.hc.length && ST.X.hasCond(q, 'ears') && ch(0.5))) gossip(p, q, 1);
+    if (a >= 13 && age(q) >= 13 && rnd() < p.t[TR.nosy] / 230 * mul * (p.job && TALKJOB[T.L[p.job.pl].k] ? 1.5 : 1) * (T.chars && T.chars.busybody === p.id ? 1.3 : 1) && !(q.hc && q.hc.length && ST.X.hasCond(q, 'ears') && ch(0.5))) gossip(p, q, 1);
     cx.p = null;
   };
 
@@ -1035,7 +1037,8 @@
     if (p.drink >= 2 && ST.drives(p) && ch(ST.TUNE.dui.v * p.drink)) {
       // Driving home drunk.
       const chief = T.L.find((l) => l.k === 'police');
-      if (ch(0.08)) { ST.crash(p, true); return; }
+      // The town drunk (S6-C, R28): the bartender drives him home at closing, so half the wrecks.
+      if (ch(T.chars && T.chars.drunk === p.id ? 0.04 : 0.08)) { ST.crash(p, true); return; }
       // Pulled over (S6-B, R29): the officer may drive them home instead ('letoff', sim9.js).
       const stop = ST.stopped(p); if (stop.e >= 0) return;
       const e = ev('dui', [p.id], { m: 2, c: [why(p, 'drinking')], p: chief ? chief.i : -1, h: 23, f: -2, x: stop.o ? { of: stop.o.id } : undefined }); p.why.dui = e; p.rep = clamp(p.rep - 8, -100, 100);

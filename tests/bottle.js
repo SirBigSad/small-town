@@ -231,7 +231,7 @@ function make(seed) {
   const ST = load(path.join(ROOT, 'src')), T0 = ST.newTown(seed, START); T0.sim = ST.SIM; // founded as the app does
   ST.coarse = true; try { ST.runTo(T0.start - 1); } finally { ST.coarse = false; }
   ST.stepDay();
-  const first = ST.pack(), key = ST.T.seed + ':' + ST.T.start, d0 = ST.T.day, jr = [], dl = [];
+  const first = ST.packLight(), key = ST.T.seed + ':' + ST.T.start, d0 = ST.T.day, jr = [], dl = []; // (the lighter save, S6-C: seed 7's full copy took the bottle past 1 MB; it goes the same way, many.js)
   const log = (build) => dl.push([ST.T.day, build, ST.fpTown(ST.T), jr.filter((e) => e[0] === ST.T.day).length]);
   const to = (d) => { while (ST.T.day < d) ST.stepDay(); };
   log('make1');

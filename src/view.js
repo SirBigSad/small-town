@@ -359,8 +359,9 @@
     if (st === 'stepparent') return m ? 'Stepfather' : 'Stepmother';
     if (st === 'stepchild') return m ? 'Stepson' : 'Stepdaughter';
     if (st === 'stepsibling') return m ? 'Stepbrother' : 'Stepsister';
-    if (a.ex.indexOf(b.id) >= 0) return m ? 'Ex-husband' : 'Ex-wife';
+    // (Two who divorced and married each other again: widowed is the last word.)
     if (a.wid === b.id || (b.d && b.wid0 === a.id)) return m ? 'Late husband' : 'Late wife';
+    if (a.ex.indexOf(b.id) >= 0) return m ? 'Ex-husband' : 'Ex-wife';
     if (a.wid0 === b.id) return m ? 'Husband' : 'Wife';
     if (a.dt === b.id) return a.eng ? (m ? 'Fiancé' : 'Fiancée') : m ? 'Boyfriend' : 'Girlfriend';
     if (a.afr === b.id) return ST.W && ST.W.soft && ST.W.soft() ? 'Secret romance' : 'Affair';

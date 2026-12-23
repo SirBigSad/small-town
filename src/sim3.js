@@ -432,7 +432,7 @@
         const c = pool.filter((p) => !p.job && (!col || p.edu === 2) && !ST.cutFrom(p, pl));
         if (!c.length) { if (col || b.pub) T.need[pl.i] = role; return; }
         let best = null, bv = -1e9;
-        c.forEach((p) => { const v = (owner ? ST.aff(owner, p) / 2 + (ST.kin(owner, p) ? 25 : 0) : 0) + p.rep / 4 + p.t[TR.wit] / 10 + rnd() * 22 - p.drink * 10 - (p.rep < -30 ? 30 : 0) + (owner && ST.X.owes(owner, p) ? 18 : 0) + (owner && owner.g && p.g && owner.g.some((i) => p.g.indexOf(i) >= 0) ? 8 : 0) + (p.js || 30) / 12 + ST.famPts(p, 10) + (pl.k === 'mill' && ((b.laid && b.laid.indexOf(p.id) >= 0) || (b.cev && fromMill(p, b.cev))) ? 30 : 0); const v2 = v > 0 && p.tl > 40 ? v * ST.talFit(p, role) : v; if (v2 > bv) { bv = v2; best = p; } }); // a gift that fits the job: a fifth more (S4-C, D14)
+        c.forEach((p) => { const v = (owner ? ST.aff(owner, p) / 2 + (ST.kin(owner, p) ? 25 : 0) : 0) + p.rep / 4 + p.t[TR.wit] / 10 + rnd() * 22 - p.drink * 10 - (p.rep < -30 ? 30 : 0) + (owner && ST.X.owes(owner, p) ? 18 : 0) + (owner && owner.g && p.g && owner.g.some((i) => p.g.indexOf(i) >= 0) ? 8 : 0) + (p.js || 30) / 12 + ST.famPts(p, 10) + (owner ? ST.tagPts(owner, p, 8) : 0) + (pl.k === 'mill' && ((b.laid && b.laid.indexOf(p.id) >= 0) || (b.cev && fromMill(p, b.cev))) ? 30 : 0); const v2 = v > 0 && p.tl > 40 ? v * ST.talFit(p, role) : v; if (v2 > bv) { bv = v2; best = p; } }); // a gift that fits the job: a fifth more (S4-C, D14)
         const mo = best.st === 'jobless' && best.jl ? Math.round((C.day - best.jl) / 30) : 0, cause = why(best, 'jobless');
         ST.hire(best, pl, role);
         const told = mo >= 4 || ch(0.25), o = { m: mo >= 4 ? 2 : 1, p: pl.i, c: [cause], x: { role: role, mo: mo }, f: 2 };
@@ -611,6 +611,7 @@
     // People who wanted it remember who stood in the way.
     adultsHere().forEach((p) => {
       const s = stance(p, is.k); if (Math.abs(s) < 38) return;
+      if (Math.abs(s) >= 45 && p.t[TR.nerve] > 55) ST.spokeUp(p, s, e, is); // (S6-C, R28: the crank's record)
       const won = (s > 0) === pass;
       (pass ? ay : nay).forEach((id) => { if (id !== p.id) ST.bump1(p, P(id), won ? 3 : -5, 0); });
     });

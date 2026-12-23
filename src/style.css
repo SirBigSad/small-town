@@ -1932,3 +1932,8 @@ body.lefty .cdeck .dctrl { flex-direction: row; }
 /* S6-A: old talk on a person's Details (faded), and who a secret was told to (a chip under the Only you know card) */
 .erow.faded { opacity: .62; }
 .secret-card .chip.told { display: inline-block; margin: 6px 6px 0 0; font-size: 12px; color: var(--moon); border-color: rgba(255,255,255,.14); }
+/* What the town calls someone (S6-C, R27): a chip with no gold, under the name. */
+.nametag { margin: var(--s-1) auto 0; text-align: center; }
+.nametag .tagchip { display: inline-block; background: var(--bg-3); border: 1px solid var(--line, rgba(255,255,255,.12)); border-radius: 999px; padding: 4px 12px; min-height: 32px; font: 500 13px/22px var(--f-ui); color: var(--ink-2); }
+.nametag button.tagchip { color: var(--frog); }
+.nametag .sub { margin-top: 4px; }

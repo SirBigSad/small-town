@@ -2,7 +2,7 @@
 // becomes old talk and can be dredged up again; secrets told to a friend (R20) and betrayed when the friendship breaks;
 // lies (R21): an affair denied and found out, blame planted on a rival, a friend who covers for a teenager. S6-B:
 // everybody knows your truck (R24; I14) and who can see whose porch (D85), witnesses and alibis (R25), leverage (R22),
-// the officer (R29).
+// the officer (R29). S6-C: a name that sticks (R27), town characters (R28).
 // The simulation reads this. Any change here changes towns: raise ST.SIM.
 (function (ST) {
   'use strict';
@@ -51,7 +51,7 @@
     for (let i = 0; i < R.length; i++) {
       const r = R[i]; if (r.dead || r.old || day - (r.re || r.born) <= 520) continue;
       if ((ST.SEV[r.k] || 5) >= 6 && (r.pub || r.n >= 5) && aboutHere(T, r)) toOld(T, r);
-      else { r.dead = 1; if (r.dq) r.dq = null; if (r.no) r.no = null; } // talk that died down keeps no doubters (S2-A)
+      else { r.dead = 1; if (r.dq) r.dq = null; if (r.no) r.no = null; for (const k in r.kn) { const q = T.P[+k]; if (q && q.ko) koDel(q, r.i); } } // talk that died down keeps no doubters (S2-A), and nobody remembers it as old talk (law k-old: old talk made live again and then let die)
     }
   };
   // Old talk heard again: it is live talk again, and whoever was there (it is in what they talk about again, and those
@@ -131,7 +131,7 @@
   // The yearly trim: old talk about people who are all dead or gone is over (dead, and nobody remembers it any more).
   ST.hook('year', () => {
     const T = ST.T;
-    for (let i = 0; i < T.R.length; i++) { const r = T.R[i]; if (r.old && !aboutHere(T, r)) { r.old = 0; r.dead = 1; if (r.dq) r.dq = null; if (r.no) r.no = null; } }
+    for (let i = 0; i < T.R.length; i++) { const r = T.R[i]; if (r.old && !aboutHere(T, r)) { r.old = 0; r.dead = 1; if (r.dq) r.dq = null; if (r.no) r.no = null; for (const k in r.kn) { const q = T.P[+k]; if (q && q.ko) koDel(q, r.i); } } } // (those away too: law k-old once they come back)
     for (let i = 0; i < T.live.length; i++) { const q = T.P[T.live[i]], ko = q.ko; if (!ko) continue; const k2 = ko.filter((n) => T.R[n] && !T.R[n].dead); q.ko = k2.length ? k2 : null; }
   });
   ST.hook('die', (p) => { p.ko = null; });
@@ -578,15 +578,135 @@
     }
   });
 
+  // ======================= S6-C =======================
+  // ---------- A name that sticks (R27) ----------
+  // Once a year, the story most of the town believes about each grown-up becomes what people call them (p.tag: [key,
+  // since, sign, true]): a big event of the last 25 years about them (key 'e' and its id) or public talk (key 'r', the
+  // rumour, ':' and the version believed). Its weight is m times those who believe it (for news, everyone who was
+  // here), less half its years, and it has to pass a line; it lasts 15 years, up to 25 for the heaviest. A big act of
+  // goodness ends a shameful one ('tagdropped'). Owners hiring, parents at a wedding, voters, jurors and strangers
+  // meeting them read it (ST.tagPts), kin at a third.
+  const TAGE = { rescue: [1, 0, 1], checked: [1, 0, 1], crash: [-1, 0, 1], jailed: [-1, 0, 1], killing: [-1, 0, 1.5], embezzle: [-1, 0, 1], huntaccident: [-1, 1, 1], dogbite: [-1, 0, 0.35] };
+  const TAGR = { affair: 1, theft: 1, arson: 1 };
+  const HERO = { rescue: 1, checked: 1, cleared: 1, spotted: 1 };
+  const TAGLINE = 120;
+  ST.TAGE = TAGE;
+  const tagOk = (e) => { if (e.k !== 'crash') return true; const x = e.x || {}; return !!x.drunk || (x.dead != null && x.dead !== e.w[0]); };
+  // The thing a tag names: { e } an event, or { r, v } a rumour and its version. Null when it no longer resolves.
+  ST.tagRef = (t) => {
+    const T = ST.T; if (!t || typeof t[0] !== 'string') return null;
+    if (t[0][0] === 'e') { const e = T.ei[+t[0].slice(1)]; return e ? { e: e } : null; }
+    const a = t[0].slice(1).split(':'), r = T.R[+a[0]]; return r && r.v[+a[1]] ? { r: r, v: +a[1] } : null;
+  };
+  const believesR = (r, ver, o) => r.kn[o.id] === ver && !(r.dq && r.dq[o.id]) && !(r.no && r.no[o.id]);
+  // Whether o goes by p's tag: news everybody heard; talk only those who believe it.
+  const tagBel = (o, t) => { const f = ST.tagRef(t); if (!f) return false; return f.e ? true : !f.r.dead && believesR(f.r, f.v, o); }; // (talk that died down names nobody: the light save keeps no listeners for it)
+  // How much p's name counts with o, up to cap either way (a third for a parent's, child's, brother's or sister's).
+  ST.tagPts = (o, p, cap) => {
+    if (!o || !p || o === p) return 0;
+    const T = ST.T;
+    if (p.tag) { if (ST.kin(o, p) || o.sp === p.id) return 0; return tagBel(o, p.tag) ? p.tag[2] * cap : 0; }
+    const ks = p.pa.concat(p.kids);
+    for (let i = 0; i < ks.length; i++) { const k = ks[i] >= 0 ? T.P[ks[i]] : null; if (k && k.tag && !k.d && !k.aw && k !== o && tagBel(o, k.tag)) return k.tag[2] * cap / 3; }
+    return 0;
+  };
+  ST.hook('year', (C) => {
+    const T = ST.T, day = ST.C.day, from = day - 9131, best = {};
+    const offer = (id, w, key, sign, tr) => { const b = best[id]; if (!b || w > b[0]) best[id] = [w, key, sign, tr]; };
+    const blocked = (p, d, sign) => { if (sign > 0) return false; const x = p.why.tagdrop; const de = x != null ? T.ei[x] : null; return !!de && d <= de.d; };
+    const cnt = (d) => { let n = 0; for (let i = 0; i < T.live.length; i++) { const q = T.P[T.live[i]]; if (!q.aw && q.arr <= d && q.b <= d - 3652) n++; } return n; };
+    for (let i = T.E.length - 1; i >= 0; i--) {
+      const e = T.E[i]; if (e.d < from) break; const tk = TAGE[e.k]; if (!tk || e.m < 3 || !tagOk(e)) continue;
+      const p = T.P[e.w[tk[1]]]; if (!p || !here(p) || p.aw || ageAt(p, day) < 18 || ageAt(p, e.d) < 16 || blocked(p, e.d, tk[0])) continue;
+      const yrs = (day - e.d) / 365.25, w = e.m * cnt(e.d) * tk[2] - yrs / 2;
+      if (w > TAGLINE && yrs < 15 + Math.min(10, (w - TAGLINE) / 40)) offer(p.id, w, 'e' + e.i, tk[0], 1);
+    }
+    for (let i = 0; i < T.R.length; i++) {
+      const r = T.R[i]; if (!r.pub || r.dead || !TAGR[r.k] || r.born < from) continue;
+      const yrs = (day - (r.re || r.born)) / 365.25, nb = [];
+      for (const k in r.kn) { const q = T.P[+k]; if (q && !q.d && !q.aw && believesR(r, r.kn[k], q)) nb[r.kn[k]] = (nb[r.kn[k]] || 0) + 1; }
+      for (let v = 0; v < r.v.length; v++) {
+        if (!nb[v] || r.v[v].dead) continue; const w = 3 * nb[v] - yrs / 2; if (w <= TAGLINE || yrs >= 15 + Math.min(10, (w - TAGLINE) / 40)) continue;
+        const tr = isTrue(T, r, v) ? 1 : 0;
+        for (let n = 0; n < r.v[v].w.length; n++) { const p = T.P[r.v[v].w[n]]; if (p && here(p) && !p.aw && ageAt(p, day) >= 18 && !blocked(p, r.born, -1)) offer(p.id, w, 'r' + r.i + ':' + v, -1, tr); }
+      }
+    }
+    for (let i = 0; i < T.live.length; i++) {
+      const p = T.P[T.live[i]], b = best[p.id];
+      if (!b) { p.tag = null; continue; }
+      if (p.tag && p.tag[0] === b[1]) { p.tag[3] = b[3]; continue; }
+      p.tag = [b[1], day, b[2], b[3]];
+      const f = ST.tagRef(p.tag); X.hold(f.e ? f.e.i : f.r.ev);
+    }
+  });
+  ST.hook('ev', (e) => {
+    if (!HERO[e.k] || (e.k === 'cleared' && !e.w.length)) return;
+    const p = ST.T.P[e.w[0]]; if (!p || p.d || !p.tag || p.tag[2] > 0) return;
+    const d = ev('tagdropped', [p.id], { m: 2, h: Math.min(23, (e.h != null ? e.h : 12) + 2), c: [e.i], x: { tg: p.tag.slice() } });
+    p.why.tagdrop = d; p.tag = null;
+  });
+  ST.hook('die', (p) => { p.tag = null; });
+
+  // ---------- Town characters (R28) ----------
+  // The town's drunk, crank, busybody, teller of old stories and saint (T.chars: ids, -1 for none; T.chars.w the event
+  // that left a title empty and its day), read from the record once a year: years of hard drinking and a DUI, times
+  // they spoke up at council (p.spk), times they were among the first three to hear a story (p.bz), an old-timer at the
+  // coffee table with a head full of memories, favors done for others. A title changes hands only when its holder dies
+  // ('lastofkind') or leaves; two years on, the next one ('newchar'). The bartender drives the drunk home (half the
+  // wrecks), the crank's words make the paper ('spoke'), the busybody passes talk on half again as often.
+  const CHK = ['drunk', 'crank', 'busybody', 'teller', 'saint'];
+  ST.CHK = CHK;
+  const inCoffee = (T, p) => { if (!p.g) return false; for (let i = 0; i < p.g.length; i++) { const g = T.G[p.g[i]]; if (g && g.k === 'coffee' && !g.gone) return true; } return false; };
+  const favs = (p) => { let n = 0; if (p.fv) for (const k in p.fv) n += p.fv[k]; return n; };
+  const CHS = {
+    drunk: (T, p, day) => (p.drink >= 2 ? (okE(T, p.why.drinking) ? (day - T.ei[p.why.drinking].d) / 365.25 : 2) + (p.why.dui != null ? 2 : 0) - 1 : -1), // (a drinking start no longer on record counts as two years)
+    crank: (T, p) => p.spk - 1,
+    busybody: (T, p) => p.bz - 3 + p.t[TRN] / 100,
+    teller: (T, p, day) => (ageAt(p, day) > 65 && inCoffee(T, p) && p.mem.length >= 5 ? p.mem.length - 4 + (ageAt(p, day) - 65) / 4 : -1),
+    saint: (T, p) => favs(p) - 15
+  };
+  ST.charOf = (p) => { const c = ST.T.chars; if (!c || !p) return ''; for (let i = 0; i < CHK.length; i++) if (c[CHK[i]] === p.id) return CHK[i]; return ''; };
+  ST.isChar = (p, k) => { const c = ST.T.chars; return !!c && !!p && c[k] === p.id; };
+  ST.hook('year', () => {
+    const T = ST.T, c = T.chars, day = ST.C.day; if (!c) return; const w = c.w || (c.w = {});
+    const taken = {}; for (let i = 0; i < CHK.length; i++) if (c[CHK[i]] >= 0) taken[c[CHK[i]]] = 1;
+    for (let n = 0; n < CHK.length; n++) {
+      const k = CHK[n];
+      if (c[k] >= 0) { const p = T.P[c[k]]; if (p && here(p) && !p.aw) continue; c[k] = -1; if (p && !p.d && okE(T, p.awEv)) w[k] = [X.hold(p.awEv), day]; continue; }
+      if (w[k] && day - w[k][1] < 730) continue;
+      let best = null, bv = 0; // (a new name for a title goes to someone with years in front of them: under 79, the storyteller under 85)
+      for (let i = 0; i < T.live.length; i++) { const p = T.P[T.live[i]]; if (p.aw || p.jail || taken[p.id] || ageAt(p, day) < 21 || ageAt(p, day) > (k === 'teller' ? 84 : 78)) continue; const v = CHS[k](T, p, day); if (v > bv) { bv = v; best = p; } }
+      if (!best) continue;
+      c[k] = best.id; taken[best.id] = 1;
+      if (w[k] && okE(T, w[k][0])) ev('newchar', [best.id], { m: 2, h: 8, c: [w[k][0]], x: { k: k, was: T.ei[w[k][0]].w[0] } });
+      delete w[k];
+    }
+  });
+  ST.hook('die', (p, e) => {
+    const T = ST.T, c = T.chars; if (!c) return; const k = ST.charOf(p); if (!k) return;
+    c[k] = -1; const w = c.w || (c.w = {});
+    if (p.aw || !okE(T, e)) return;
+    w[k] = [X.hold(ev('lastofkind', [p.id], { m: 3, h: Math.min(23, (T.ei[e].h != null ? T.ei[e].h : 12) + 1), c: [e], x: { k: k } })), ST.C.day];
+  });
+  // Among the first three to hear a story (the busybody's record).
+  const learn1 = ST.learn;
+  ST.learn = (q, r, ver, from, look) => { const had = r.kn[q.id] != null; learn1(q, r, ver, from, look); if (!had && r.kn[q.id] != null && r.n <= 3 && !look) q.bz = (q.bz || 0) + 1; };
+  // Spoke up at a council meeting (sim3.js meeting, for anyone who cares a great deal and has the nerve). In play the
+  // crank's words make the paper.
+  ST.spokeUp = (p, s, e, is) => {
+    p.spk = (p.spk || 0) + 1;
+    if (!ST.coarse && ST.isChar(p, 'crank')) { const ve = ST.T.ei[e]; ev('spoke', [p.id], { m: 1, p: ve ? ve.p : -1, h: 19, c: [e], x: { k: is.k, for: s > 0 ? 1 : 0 } }); }
+  };
+
   // Data version 12 (PLAN S6): the leverage list and the town characters (filled in S6-B and S6-C). Never rolls.
   X.VSTEP[12] = (T) => {
-    if (!T.hk) T.hk = []; if (!T.chars) T.chars = { drunk: -1, crank: -1, busybody: -1, teller: -1, saint: -1 };
+    if (!T.hk) T.hk = []; if (!T.chars) T.chars = { drunk: -1, crank: -1, busybody: -1, teller: -1, saint: -1, w: {} };
     // (S6-B) A truck from before has a colour from a hash and the day of this step as the day it was bought.
     for (let i = 0; i < T.H.length; i++) { const h = T.H[i], t = h.truck; if (!t) continue; if (t.col == null) t.col = Math.floor(ST.hashK(T.seed, h.i, 'col') * D.COLORS.length) % D.COLORS.length; if (t.d == null) t.d = T.day; }
   };
   X.VMAX = 12;
   const init0 = X.init;
-  X.init = (T) => { init0(T); T.hk = []; T.chars = { drunk: -1, crank: -1, busybody: -1, teller: -1, saint: -1 }; };
+  X.init = (T) => { init0(T); T.hk = []; T.chars = { drunk: -1, crank: -1, busybody: -1, teller: -1, saint: -1, w: {} }; };
 
   (ST.simLoaded = ST.simLoaded || {}).sim9 = 1;
 })(typeof window !== 'undefined' ? (window.ST = window.ST || {}) : (global.ST = global.ST || {}));
