@@ -373,7 +373,7 @@
     for (let i = hc.length - 1; i >= 0; i--) if (hc[i][0] === 'arm' && C.day - hc[i][1] > 56) { hc.splice(i, 1); if (here(p) && a < 18) mom([p.id], pick(['{0} got the cast off. The arm came out pale and skinny, and the cast went on a shelf with everybody’s names on it.', '{0} got the cast off and went straight back up the oak. Halfway, anyway.', '{0} got the cast off. Kept it, names and all.']), 'family'); }
     if (p.preg) {
       const pr = p.preg;
-      if (!pr.told && pr.due - C.day < 175) { pr.told = 1; ev('expecting', [p.id, pr.fa], { m: T.follow.indexOf(p.id) >= 0 || T.follow.indexOf(pr.fa) >= 0 ? 2 : 1, x: { mo: ST.ymd(pr.due).m }, f: 2 }); }
+      if (!pr.told && pr.due - C.day < 175) { pr.told = 1; const fa = pr.fa >= 0 ? P(pr.fa) : null; ev('expecting', fa && !fa.d ? [p.id, pr.fa] : [p.id], /* (a father who died since is not named: law t-after-death, many.js town 1036) */ { m: T.follow.indexOf(p.id) >= 0 || T.follow.indexOf(pr.fa) >= 0 ? 2 : 1, x: { mo: ST.ymd(pr.due).m }, f: 2 }); }
       if (C.day >= pr.due) { p.preg = null; if (here(p) && HH(p)) ST.birth(p, P(pr.fa)); }
     }
     if (a < 19) return;

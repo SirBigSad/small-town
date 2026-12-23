@@ -22,7 +22,7 @@
     fire: (e, F, T) => (e.x.saved ? 'Fire broke out at ' + (e.x.name || (e.w.length ? 'the ' + ST.LN(e.w[0]) + ' home on ' + T.L[e.p].st : 'a house on ' + T.L[e.p].st)) + '.' + (e.x.cause === 'suspicious' ? ' Nobody could say how it started.' : ' The cause was ' + e.x.cause + '.') : oldFire(e, F, T)),
     election: (e, F, T) => oldElection(e, F, T) + (e.x.prom ? ' ' + F.f(e.w[0]) + ' ran on a promise to ' + promText(e.x.prom) + '.' : ''),
     announce: (e, F, T) => oldAnnounce(e, F, T) + (e.x.prom ? ' ' + ST.pro(P(e.x.mayor), 'He') + ' promises to ' + promText(e.x.prom) + '.' : ''),
-    expecting: (e, F) => F.p(e.w[0]) + ' and ' + F.p(e.w[1]) + ' are expecting a baby in ' + MONTHS[e.x.mo] + '.',
+    expecting: (e, F) => (e.w.length > 1 ? F.p(e.w[0]) + ' and ' + F.p(e.w[1]) + ' are' : F.p(e.w[0]) + ' is') + ' expecting a baby in ' + MONTHS[e.x.mo] + '.',
     low: (e, F) => F.p(e.w[0]) + ' hasn’t been ' + ST.pro(P(e.w[0]), 'himself') + ' lately, and is keeping away from people.',
     hurt: (e, F) => F.p(e.w[0]) + ' lost two fingers to the line at the mill.',
     unfit: (e, F) => F.p(e.w[0]) + ' couldn’t work the line anymore and was let go.',
@@ -312,7 +312,7 @@
   const nwT = (n) => (n > 0 && n < 21 ? ['', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve', 'thirteen', 'fourteen', 'fifteen', 'sixteen', 'seventeen', 'eighteen', 'nineteen', 'twenty'][n] : String(n));
   Object.assign(TXT, {
     thanks: (e, F) => { const x = e.x || {}, t = x.top && x.top[0]; if (!x.tables) return 'Thanksgiving: every family at its own table this year.'; return 'Thanksgiving: ' + (x.tables === 1 ? 'one family table' : nwT(x.tables || 0) + ' family tables') + ' around town.' + (t ? ' The biggest was at ' + F.p(t[0]) + '’s, with ' + nwT(t[1]) + '.' : ''); },
-    tablefight: (e, F) => F.p(e.w[0]) + ' and ' + F.p(e.w[1]) + ' got into it over the pie at ' + (e.w[2] === e.w[0] || e.w[2] === e.w[1] ? ST.pro(P(e.w[2]), 'his') + ' own table.' : F.p(e.w[2]) + '’s table.'),
+    tablefight: (e, F) => F.p(e.w[0]) + ' and ' + F.p(e.w[1]) + ' got into it' + (e.x && e.x.ag ? ' again' : '') + ' ' + ['over the pie', 'before the turkey was carved', 'over the dishes', 'during the football game'][Math.floor(ST.hash(e.i, 43, 5) * 4)] + ' at ' + (e.w[2] === e.w[0] || e.w[2] === e.w[1] ? (P(e.w[0]) && P(e.w[1]) && P(e.w[0]).sex !== P(e.w[1]).sex ? ST.pro(P(e.w[2]), 'his') + ' own table.' : F.f(e.w[2]) + '’s own table.') : F.p(e.w[2]) + '’s table.'), // (two women or two men: whose table, by name, S5 review)
     twodinners: (e, F) => 'Two Thanksgivings this year: one at ' + F.p(e.w[0]) + '’s, one at ' + F.p(e.w[1]) + '’s.',
     emptychair: (e, F) => 'There was an empty chair at ' + F.p(e.w[0]) + '’s table this Thanksgiving: ' + F.f(e.w[1]) + '’s.',
     firsttable: (e, F) => F.p(e.w[0]) + '’s first Thanksgiving at ' + F.p(e.w[1]) + '’s table.' + (e.x && e.x.ok ? ' ' + F.f(e.w[1]) + ' made room.' : ' It was a long afternoon.'),
@@ -320,7 +320,7 @@
   });
   Object.assign(CAT, { thanks: 'town', tablefight: 'trouble', twodinners: 'family', emptychair: 'loss', firsttable: 'family', firstholiday: 'loss' });
   // Stage S5-B (R31, R4): round birthdays and anniversaries, a fall at home, and somebody who noticed.
-  const cameW = (k) => (k <= 0 ? '' : ' ' + (k === 1 ? 'One person came.' : nwT(k).replace(/^./, (c) => c.toUpperCase()) + ' people came.'));
+  const cameW = (k) => (k <= 0 ? '' : ' ' + (k === 1 ? 'One person came.' : k > 20 ? 'The house was full: ' + k + ' people came.' : nwT(k).replace(/^./, (c) => c.toUpperCase()) + ' people came.'));
   const timesW = (n) => (n <= 1 ? 'once' : n === 2 ? 'twice' : nwT(n) + ' times');
   const calledW = (e, F) => { const c = (e.x && e.x.called) || []; const ns = c.filter((id) => P(id)).map((id) => F.f(id)); return ns.length ? ' ' + list(ns) + ' called.' : ''; };
   Object.assign(TXT, {
@@ -328,11 +328,14 @@
     wedanniv: (e, F) => F.p(e.w[0]) + ' and ' + F.p(e.w[1]) + ': ' + ((e.x && e.x.n) || '') + ' years married.' + cameW((e.x && e.x.k) || 0) + calledW(e, F),
     fell: (e, F) => F.p(e.w[0]) + ' fell at home and couldn’t get up.',
     checked: (e, F, T) => {
-      const x = e.x || {}, q = P(e.w[1]), g = D.GROUPS && D.GROUPS[x.by], him = ST.pro(q, 'him'), found = ', and found ' + him + ' on the kitchen floor.';
-      if (x.by === 'nb') return F.p(e.w[0]) + ' saw the paper still on ' + F.f(e.w[1]) + '’s porch' + (x.n > 1 ? ' ' + nwT(x.n) + ' mornings running' : '') + ', knocked, and found ' + him + ' on the kitchen floor.';
-      if (x.by === 'coffee') return F.p(e.w[0]) + ' drove out to ' + F.f(e.w[1]) + '’s when ' + F.f(e.w[1]) + ' missed coffee ' + timesW(x.n || 1) + found;
-      if (x.by === 'rt') { const l = x.pl != null && x.pl >= 0 && T.L[x.pl] ? ST.plName(T.L[x.pl]) : 'the usual place'; return F.p(e.w[0]) + ' went looking when ' + F.f(e.w[1]) + ' didn’t turn up at ' + l + ' ' + timesW(x.n || 1) + found; }
-      return F.p(e.w[0]) + ' went looking when ' + F.f(e.w[1]) + ' missed ' + (g ? g.n : 'the meeting') + (x.n > 1 ? ' ' + timesW(x.n) : '') + found;
+      // (S5 review: the name once, then he or she; "didn't come", not "missed coffee once"; where they lay varies.)
+      const x = e.x || {}, q = P(e.w[1]), g = D.GROUPS && D.GROUPS[x.by], him = ST.pro(q, 'him'), he = ST.pro(q, 'he'), n = x.n || 1;
+      const where = ['on the kitchen floor', 'at the foot of the stairs', 'on the bathroom floor', 'by the back door', 'on the floor by the bed', 'in the hallway'][Math.floor(ST.hash(e.i, 41, 7) * 6)];
+      const run = n > 1 ? ' ' + nwT(n) + ' days running' : '', found = ', and found ' + him + ' ' + where + '.';
+      if (x.by === 'nb') return F.p(e.w[0]) + ' saw the paper still on ' + F.f(e.w[1]) + '’s porch' + (n > 1 ? ' ' + nwT(n) + ' mornings running' : '') + ', knocked, and found ' + him + ' ' + where + '.';
+      if (x.by === 'coffee') return F.p(e.w[0]) + ' drove out to ' + F.f(e.w[1]) + '’s when ' + he + ' didn’t come to coffee' + run + found;
+      if (x.by === 'rt') { const l = x.pl != null && x.pl >= 0 && T.L[x.pl] ? ST.plName(T.L[x.pl]) : 'the usual place'; return F.p(e.w[0]) + ' went to look in on ' + F.f(e.w[1]) + ' when ' + he + ' didn’t turn up at ' + l + run + found; }
+      return F.p(e.w[0]) + ' went to look in on ' + F.f(e.w[1]) + ' when ' + he + ' didn’t come to ' + (g ? g.n : 'the meeting') + (n > 1 ? ' ' + timesW(n) + ' running' : '') + found;
     }
   });
   // A death found days later (x.late, x.fb): the death page says who found them and when.
@@ -345,7 +348,7 @@
   const plN = (T, i) => (i != null && i >= 0 && T.L[i] ? ST.plName(T.L[i]) : '');
   Object.assign(TXT, {
     opener: (e) => 'Opening day of deer season. ' + cap1(nwT((e.x && e.x.n) || 0)) + ((e.x && e.x.n) === 1 ? ' hunter' : ' hunters') + ' went up to deer camp.',
-    buck: (e, F, T) => F.p(e.w[0]) + ' got a ' + ((e.x && e.x.pts) || 8) + '-point buck.' + (e.x && e.x.wall && plN(T, e.p) ? ' It’s going up on the wall at ' + plN(T, e.p) + '.' : ' It’s hanging in the garage.'),
+    buck: (e, F, T) => { const n = (e.x && e.x.pts) || 8; return F.p(e.w[0]) + (n === 8 || n === 11 || n === 18 ? ' got an ' : ' got a ') + n + '-point buck.' + (e.x && e.x.wall && plN(T, e.p) ? ' It’s going up on the wall at ' + plN(T, e.p) + '.' : ' It’s hanging in the garage.'); },
     firstdeer: (e, F) => { const x = e.x || {}, rf = x.rf != null && P(x.rf) ? x.rf : x.rf ? e.w[1] : -1; return F.p(e.w[0]) + ' got a first deer' + (rf != null && rf >= 0 ? ', with ' + (P(e.w[0]).pa.some((id) => id >= 0 && P(id) && P(id).pa.indexOf(rf) >= 0) ? ST.pro(P(e.w[0]), 'his') + (P(rf).sex === 'f' ? ' grandmother ' : ' grandfather ') : '') + F.f(rf) + '’s old rifle.' : e.w[1] != null ? '. ' + F.f(e.w[1]) + ' taught ' + ST.pro(P(e.w[0]), 'him') + ' to hunt.' : '.'); },
     huntaccident: (e, F) => F.p(e.w[0]) + ' was shot by ' + F.p(e.w[1]) + ' in the woods on opening day.' + (e.x && e.x.dead ? '' : ' ' + ST.pro(P(e.w[0]), 'He') + ' will live.'),
     shutdown: (e) => 'Shutdown week at the mill: the line is quiet until Monday' + ((e.x && e.x.n) ? ', and ' + nwT(e.x.n) + ' hands have the week off' : '') + '.',

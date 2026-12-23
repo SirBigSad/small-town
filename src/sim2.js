@@ -182,7 +182,7 @@
   }
   const TALKJOB = { diner: 1, bar: 1, salon: 1, barber: 1 };
   ST.interact = (p, mul) => {
-    if (p.out) return; // away for a few days (in the hospital, on a trip)
+    if (p.out || p.fell) return; // away for a few days (in the hospital, on a trip), or lying where they fell (S5 review)
     // Keeping to themselves: a low stretch, or a low mood (S2-A, R10).
     { const sk = (p.low ? 0.5 : 0) + (p.md < -40 ? 0.15 : 0); if (sk && rnd() < sk) return; }
     const T = ST.T, C = ST.C, a = age(p); let q = null, clock = 0; let r = rnd();
@@ -223,7 +223,7 @@
     if (q && clock) { if ((a < 16) !== (age(q) < 16)) return; if (!p.r[q.id] && !ch(0.12)) { p.n[2] = Math.min(100, p.n[2] + 2 * mul); return; } }
     if (!q) { setCx(-1, -1); q = P(T.live[ri(T.live.length)]); if ((a < 16) !== (age(q) < 16)) return; if (!p.r[q.id] && !ch(0.12)) { p.n[2] = Math.min(100, p.n[2] + 2 * mul); return; } }
     cx.q = q;
-    if (!q || q === p || !here(q) || q.out || age(q) < 3 || a < 3) return;
+    if (!q || q === p || !here(q) || q.out || q.fell || age(q) < 3 || a < 3) return;
     // Just out of jail (S4-C, R17): some steer clear, fewer the better thought of the one released is.
     if (q.aft && q.aft[0] === 'rel' && C.day <= q.aft[2] && !ST.kin(p, q) && rnd() < 0.2 * clamp(1 - q.rep / 50, 0, 1.5)) return;
     const rel = ST.rel(p, q);
@@ -1234,6 +1234,8 @@
     const T = ST.T, C = ST.C;
     if (p.ill) {
       if (C.day >= p.ill.until) {
+        // A broken hip or wrist (S5-B, S5-C) mends: an injury has no death roll (S5 review; old p.ill without inj by its words).
+        if (p.ill.inj || /^a broken /.test(p.ill.k)) { p.ill = null; return; }
         if (age(p) < 106 && ch(ST.TUNE.recover.v * ST.WY(C.y).med / (age(p) >= 60 ? ST.cal('die', C.m) : 1))) { /* fewer of the old get over it in January (S5-D) */ const e = ev('recovered', [p.id], { m: 2, c: [p.ill.ev], f: 3 }); p.ill = null; p.n[4] = 60; ST.X.shift(p, TR.faith, 6, e); }
         else ST.die(p, p.ill.k, [p.ill.ev]);
       }

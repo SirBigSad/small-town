@@ -81,6 +81,10 @@ function checkSentence(s, o) {
       const w = m[2], an = /^an$/i.test(m[1]); if (/^[A-Z]{2,}/.test(w) || /^[A-Z]$/.test(w)) continue;
       const vowel = /^[aeiou]/i.test(w) ? !A_OK.test(w) : AN_OK.test(w);
       if (an !== vowel) { out.push([2, '"' + m[1] + ' ' + w + '"']); break; } } }
+  // (and before a number: an 8-point, an 11-point, an 18, an 80-year-old; a 1-, a 100; S5 review)
+  { const re = /(?:^|[^A-Za-z’'-])(a|an|A|An) (\d[\d,]*)(?![\d.])/g; let m; while ((m = re.exec(plain))) {
+      const n = m[2].replace(/,/g, ''), an = /^an$/i.test(m[1]), vowel = /^(8|11|18)$/.test(n) || /^8/.test(n) || /^(11|18)\d{3}$/.test(n) || /^(11|18)\d{6}$/.test(n);
+      if (an !== vowel) { out.push([2, '"' + m[1] + ' ' + m[2] + '"']); break; } } }
   // 3
   { let m; ONE.lastIndex = 0; while ((m = ONE.exec(plain))) { if (/s$/.test(m[1]) && !ONE_OK.test(m[1]) && !/[$.,]\s?$/.test(plain.slice(0, m.index))) { out.push([3, '"1 ' + m[1] + '"']); break; } } ONE.lastIndex = 0; }
   // 4
@@ -201,7 +205,7 @@ function selfTest() {
     t(caught('It cost $1234 in all.', 8) && !caught('It cost ' + ST.cash(1234) + '.', 8), 'money written by hand is not caught by check 8');
   } finally { ST.markOn(false); delete ST.TXT.zzself; delete ST.TXT.zzgood; }
   t(caught('She waited 1 years.', 3), '"1 years" is not caught by check 3');
-  t(caught('She ate a apple.', 2) && !caught('She waited an hour.', 2) && !caught('A union man.', 2) && caught('It was an big day.', 2), '"a apple" is not caught by check 2');
+  t(caught('She ate a apple.', 2) && !caught('She waited an hour.', 2) && !caught('A union man.', 2) && caught('It was an big day.', 2) && caught('She got a 11-point buck.', 2) && !caught('She got an 8-point buck.', 2) && !caught('A 10-point buck.', 2), '"a apple" is not caught by check 2');
   t(caught('It was the the end.', 1) && !caught('She had had enough.', 1), 'a doubled word is not caught by check 1');
   t(caught('Open the Town screen.', 9), 'a banned word is not caught by check 9');
   t(caught('Well, damn.', 12, { soft: true }) && !caught('Well, damn.', 12), 'a strong word with Grown-up content off is not caught by check 12');

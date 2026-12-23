@@ -158,9 +158,12 @@
   UI.tableCard = (A, now) => {
     const h = ST.hol ? ST.hol(now.day) : null; if (h !== 'thanks' && h !== 'xmas') return '';
     const all = W.tables(ST.ymd(now.day).y), top = all.slice(0, 4); if (!top.length) return '';
+    // (Before four the Map can only show now: the row says so, and before noon nobody has sat down yet. One number style
+    // in the card, digits. S5 review.)
+    const hr = now.hour >= 16 ? 16 : now.hour, end = now.hour >= 16 ? '4 pm' : now.hour >= 12 ? 'Now' : 'From noon';
     const rows = top.map((t) => { const g = t.guests.filter((q) => q !== t.host), nm = g.slice(0, 3).map((q) => q.fn);
-      return LOOK.row({ act: 'daymap', arg: t.host.id + ':16', face: face(t.host, 40), title: esc(numw(t.n) + ' at ' + ST.full(t.host) + '’s table'), sub: esc(nm.length ? 'With ' + ST.list(nm.concat(g.length > 3 ? [numw(g.length - 3).toLowerCase() + ' more'] : [])) : 'Just the family'), end: '<span class="t-small faint">4 pm</span>' }); });
-    return label(h === 'xmas' ? 'Christmas dinner' : 'Thanksgiving', all.length) + '<div class="list boxed tablecard">' + rows.join('') + '</div>';
+      return LOOK.row({ act: 'daymap', arg: t.host.id + ':' + hr, face: face(t.host, 40), title: esc(t.n + ' at ' + ST.full(t.host) + '’s table'), sub: esc(nm.length ? 'With ' + ST.list(nm.concat(g.length > 3 ? [(g.length - 3) + ' more'] : [])) : 'Just the family'), end: '<span class="t-small faint">' + end + '</span>' }); });
+    return label((h === 'xmas' ? 'Christmas' : 'Thanksgiving') + ' tables', all.length) + '<div class="list boxed tablecard">' + rows.join('') + '</div>';
   };
   // The working year on Today (S5-C, R61): opening day of deer season (Saturday to Monday, while the hunters are at
   // camp), and the mill's shutdown week.
@@ -172,7 +175,7 @@
         const ml = T.L[T.millId], b = ml && ml.biz, hands = b && !b.closed ? b.staff.filter((id) => camp.some((p) => p.id === id)).length : 0;
         const op = T.flags.opener > 0 && T.ei[T.flags.opener] ? T.flags.opener : -1;
         const sub = c.dow === 1 && hands ? (hands * 2 >= b.staff.length ? 'The mill is half empty today.' : 'The mill is short ' + numw(hands).toLowerCase() + (hands === 1 ? ' hand' : ' hands') + ' today.') : 'Back Monday night.';
-        rows.push(LOOK.row({ act: op > 0 ? 'event' : 'go', arg: op > 0 ? op : 'paper', icon: 'pin', title: esc('Opening day: ' + numw(camp.length).toLowerCase() + ' at deer camp'), sub: esc(sub) }));
+        rows.push(LOOK.row({ act: op > 0 ? 'event' : 'go', arg: op > 0 ? op : 'paper', icon: 'pin', title: esc((c.dow === 6 ? 'Opening day: ' : 'Deer season: ') + numw(camp.length).toLowerCase() + (c.dow === 6 ? ' at deer camp' : ' still at camp')), sub: esc(sub) }));
       }
     }
     if (ST.shutWk && ST.shutWk(now.day, c) && T.L[T.millId] && T.L[T.millId].biz && !T.L[T.millId].biz.closed) {

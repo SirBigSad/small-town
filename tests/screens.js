@@ -2062,7 +2062,7 @@ ST.GUIDE.forEach((c, i) => draw('guide ' + c[0], () => UI.guide(A), () => { V.ar
   const drawIt = (name, fn, set) => { const H2 = DA.harness(ST, T, { quiet: true }); W.use(H2.A); W.cache.clear(); try { return H2.draw(name, () => fn(H2.A), () => set && set(H2.V)); } finally { W.use(A); W.cache.clear(); } };
   const ppl = T.live.map(P), nGift = { kid: 0, grown: 0 };
   // Trained by: someone at work with a mentor at the same place.
-  const ap = ppl.find((q) => q.job && q.job.role !== 'owner' && q.ment >= 0 && P(q.ment) && !P(q.ment).d);
+  const ap = ppl.find((q) => q.job && q.job.role !== 'owner' && q.ment >= 0 && P(q.ment) && !P(q.ment).d && P(q.ment).job && P(q.ment).job.pl === q.job.pl && ST.trained(P(q.ment)) > 0); // (a trainer still on the staff there)
   const keep = [];
   const tmp = (o, k, v) => { keep.push([o, k, o[k]]); o[k] = v; };
   try {
@@ -2128,10 +2128,11 @@ ST.GUIDE.forEach((c, i) => draw('guide ' + c[0], () => UI.guide(A), () => { V.ar
     const tabs = W.tables(want[0]); nT = tabs.length;
     if (tabs.length < 5) bad('only ' + tabs.length + ' family tables on Thanksgiving ' + want[0]);
     // Today on the day itself: put the copy back a day for the card (ST.hol reads the clock's day).
-    const cardDay = { day: day, hour: 14, min: 0 };
+    const cardDay = { day: day, hour: 17, min: 0 };
     const card = UI.tableCard({ now: () => cardDay }, cardDay);
     if (!/Thanksgiving/.test(card) || !/ at .*’s table/.test(txt2(card))) bad('no Thanksgiving card on Today: “' + txt2(card).slice(0, 200) + '”');
     if (!/data-act="daymap" data-arg="\d+:16"/.test(card)) bad('a Thanksgiving row does not open the Map at four');
+    { const c2 = UI.tableCard({ now: () => ({ day: day, hour: 14, min: 0 }) }, { day: day, hour: 14, min: 0 }); if (!/data-arg="\d+:14"/.test(c2) || txt2(c2).indexOf('Now') < 0) bad('before four a Thanksgiving row does not open the Map as it is now'); }
     if (/undefined|NaN|\[object/.test(card)) bad('the Thanksgiving card reads undefined');
     if (UI.tableCard({}, { day: day + 3, hour: 14 })) bad('a Thanksgiving card on an ordinary day');
     // Someone at a table (not the host): the People tab, and the strip at four.
@@ -2209,7 +2210,7 @@ ST.GUIDE.forEach((c, i) => draw('guide ' + c[0], () => UI.guide(A), () => { V.ar
       if (e.m >= 3 && !W.headline(e)) bad(e.k + ' has no headline');
     });
     if (!/turned 80\. Two people came\. .* called\./.test(ST.text(made[0]))) bad('a birthday reads “' + ST.text(made[0]) + '”');
-    if (!/missed coffee twice/.test(ST.text(made[6]))) bad('found by the coffee crowd reads “' + ST.text(made[6]) + '”');
+    if (!/didn’t come to coffee two days running/.test(ST.text(made[6]))) bad('found by the coffee crowd reads “' + ST.text(made[6]) + '”');
     if (!/paper still on/.test(ST.text(made[7]))) bad('found by a neighbour reads “' + ST.text(made[7]) + '”');
     if (!/was found several days later, by /.test(ST.text(made[10]))) bad('a death found late reads “' + ST.text(made[10]) + '”');
     if (!/found the next day\./.test(ST.text(made[11]))) bad('a fall found the next day reads “' + ST.text(made[11]) + '”');
@@ -2258,13 +2259,13 @@ ST.GUIDE.forEach((c, i) => draw('guide ' + c[0], () => UI.guide(A), () => { V.ar
     // An issue raised after a dog bite on the town hall: Raised after, and the two families.
     if (hall) {
       const is0 = TC.council.issues.slice(); TC.council.issues.push({ k: 'leash', ev: made[9].i, tries: 0, last: -1, inc: 1, fam: [kid.hh, a.hh] });
-      const hp = txt2(dr('s5c hall', (A2) => UI.place(A2), (V2) => { V2.arg = hall.i; })); if (hp.indexOf('Raised after') < 0) bad('the town hall does not say what raised the leash law'); if (hp.indexOf('The families') < 0) bad('the town hall does not name the two families');
+      const hp = txt2(dr('s5c hall', (A2) => UI.place(A2), (V2) => { V2.arg = hall.i; })); if (hp.indexOf('Raised after') < 0) bad('the town hall does not say what raised the leash law'); if (hp.indexOf('For it') < 0 || hp.indexOf('Against it') < 0) bad('the town hall does not name the two families and their sides');
       TC.council.issues = is0;
     }
     // Opening day on Today, the Monday.
     let dd = day; while (ST.ymd(dd).m !== 10 || ST.ymd(dd).dow !== 1 || ST.ymd(dd).d > 9 || ST.ymd(dd).d < 3) dd++;
     const keepD = TC.day; TC.day = dd; const hunters = ppl.filter((q) => ST.age(q, day) > 20).slice(0, 12); const out0 = hunters.map((q) => q.out); hunters.forEach((q) => { q.out = [dd, 'camp']; });
-    const tp = txt2(dr('s5c today', (A2) => UI.town(A2))); if (tp.indexOf('Opening day: twelve at deer camp') < 0) bad('Today on the opener’s Monday does not say who is at deer camp');
+    const tp = txt2(dr('s5c today', (A2) => UI.town(A2))); if (tp.indexOf('Deer season: twelve still at camp') < 0) bad('Today on the opener’s Monday does not say who is at deer camp');
     hunters.forEach((q, i) => { q.out = out0[i]; }); TC.day = keepD;
   } finally { ST.T = T0; ST.C = C0; W.cache.clear(); }
   if (ST.pack() !== before) bad('the S5-C checks changed the town');

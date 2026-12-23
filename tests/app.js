@@ -1024,7 +1024,7 @@ const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) fails++
     ok(await e7(() => (window.Frog || ST.Frog).count() <= 3), 'still at most three Rogers');
     await p7.close(); }
   // S1.5-A: the desktop browser (no Native) keeps the copy of the day you arrived and the restore points gzipped (D112's
-  // smaller browser store); after 10 played years everything stored is under 4M characters; Rewind from the gzipped
+  // smaller browser store); after 10 played years everything stored is under 4.4M characters; Rewind from the gzipped
   // lighter copy is the same town as Rewind from a full copy (founded again in node), and goes on the same for 30 days.
   // Kept close-ups (D112): a past day reads the same after 30 more days, the store keeps at most 200 a town and four
   // towns, an item dropped at the cap is made again from the same anchors, and the town never holds them.
@@ -1049,7 +1049,7 @@ const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) fails++
     const dt1 = await dayText();
     await ez(() => { ST.APP.tab('town'); for (let i = 0; i < 30; i++) ST.stepDay(); ST.Z.clear(); });
     await ez((a) => { ST.APP.go('dayof', a); }, dId); const dt2 = await dayText(); await ez(() => { ST.APP.tab('town'); });
-    ok(dt1.length > 20 && dt1 === dt2, 'a day strip of a day gone by reads the same after 30 more days (' + dt1.split('|').length + ' rows)');
+    ok(dt1.length > 20 && dt1 === dt2, 'a day strip of a day gone by reads the same after 30 more days (' + dt1.split('|').length + ' rows)' + (dt1 === dt2 ? '' : ': ' + dId + ' “' + dt1.split('|').filter((r, i) => r !== dt2.split('|')[i]).join(' | ') + '” became “' + dt2.split('|').filter((r, i) => r !== dt1.split('|')[i]).join(' | ') + '”'));
     const cap = await ez(() => {
       const T = ST.T, Z = ST.Z, ZK = ST.ZK, id = T.live[5], d0 = T.day - 25, mk = (d) => () => [JSON.stringify(Z.anchors(T, 'p', id, d).hours), Z.pick(['a', 'b', 'c'], 'fill', id, d)];
       const first = Z.keep('test:cap0', d0, mk(d0)); for (let i = 1; i <= 230; i++) Z.keep('test:cap' + i, d0 + (i % 20), mk(d0 + (i % 20)));
@@ -1060,11 +1060,13 @@ const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) fails++
     await ez((d) => { ST.Z.keep('test:first', d, () => [ST.T.live.length]); }, f0.day);
     ok(cap.n === 200 && cap.gone && cap.anchors, 'the store keeps at most 200 close-ups a town, drops the least recently read, and one opened again is made from the same anchors');
     ok(cap.towns === 4 && cap.mine && !cap.inTown, 'kept close-ups for at most four towns, none of them inside the town');
-    // Ten played years, a restore point, and the whole store stays under 4M characters.
+    // Ten played years, a restore point, and the whole store stays under 4.4M characters. (4M until S5: the store swung
+    // 3.6M to 4.1M by the town founded, and S5's towns, where a broken hip mends, keep more of their old; a desktop
+    // browser's store holds about 5.2M characters, and the phone saves files, not this store.)
     for (let y = 0; y < 10; y++) await ez(() => { for (let i = 0; i < 365; i++) ST.stepDay(); });
     await ez(() => { ST.Z.keep('test:after', ST.T.day, () => [1]); ST.APP.saveTown(); ST.APP.point('test'); }); await settle();
     const tot = await ez(() => { let n = 0; const by = {}; for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i), m = k.length + (localStorage.getItem(k) || '').length; n += m; const g = k.indexOf('smalltown.keep.') === 0 || k.indexOf('smalltown.tools.') === 0 ? k.replace(/\.[^.]*$/, '') : k; by[g] = (by[g] || 0) + m; } const pts = ST.APP.kept().pts; return { by: JSON.stringify(by), n: n, town: (localStorage.getItem('smalltown.town') || '').length, pt: pts.length && (localStorage.getItem('smalltown.keep.' + pts[0].id) || '').indexOf('gz1:') === 0 }; });
-    ok(tot.n < 4000000 && tot.pt, 'after 10 played years the browser holds ' + tot.n + ' characters (under 4M; the town itself ' + tot.town + '), and the restore point is gzipped ' + tot.by);
+    ok(tot.n < 4400000 && tot.pt, 'after 10 played years the browser holds ' + tot.n + ' characters (under 4.4M; the town itself ' + tot.town + '), and the restore point is gzipped ' + tot.by);
     await az('reset2', 'rewind');
     await pz.waitForFunction((d) => ST.T && ST.T.day === d && ST.APP.V.screen === 'town' && !ST.APP.V.busy, f0.day, { timeout: 60000 });
     ok(await ez(() => { const x = ST.ZK.d[ST.ZK.key].items; return !x.some((i) => i[0] === 'test:after' || i[0] === 'test:cap230') && x.some((i) => i[0] === 'test:first'); }), 'Rewind drops the kept close-ups after the first day, and keeps the first day\'s');

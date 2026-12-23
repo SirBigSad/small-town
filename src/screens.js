@@ -382,9 +382,9 @@
         h += shead('Council');
         h += '<div class="list">' + cn.seats.map(P).map((p) => prow(p, (p === mayor ? 'Mayor · ' : 'Council · ') + ST.jobLine(p))).join('') + '</div>';
         h += shead('On the table');
-        h += cn.issues.length ? '<div class="card">' + cn.issues.map((i) => { const k = D.ISSUES[i.k].replace(/^./, (c) => c.toUpperCase()), v = i.tries ? 'Failed ' + i.tries + (i.tries === 1 ? ' time' : ' times') : 'Not voted on yet'; const inc = i.inc && i.ev > 0 && T.ei[i.ev] ? T.ei[i.ev] : null, fam = inc && i.fam ? i.fam.filter((x) => x >= 0 && T.H[x] && !T.H[x].gone).map((x) => 'the ' + ST.hhName(T.H[x]) + 's') : [];
+        h += cn.issues.length ? '<div class="card">' + cn.issues.map((i) => { const k = D.ISSUES[i.k].replace(/^./, (c) => c.toUpperCase()), v = i.tries ? 'Failed ' + i.tries + (i.tries === 1 ? ' time' : ' times') : 'Not voted on yet'; const inc = i.inc && i.ev > 0 && T.ei[i.ev] ? T.ei[i.ev] : null, fam = inc && i.fam ? i.fam.map((x) => (x >= 0 && T.H[x] && !T.H[x].gone ? 'The ' + ST.hhName(T.H[x]) + 's' : '')) : [];
           // (S5-C, R66: an issue an incident brought up says what happened, and the families it set against each other.)
-          const why = inc ? btn('event', inc.i, 'kv', '<span>Raised after</span><b>' + esc(ST.W.headline(inc)) + ' ›</b>', k + ': what brought it up') + (fam.length ? kv('The families', esc(ST.list(fam).replace(/^./, (x) => x.toUpperCase()))) : '') : '';
+          const why = inc ? btn('event', inc.i, 'kv', '<span>Raised after</span><b>' + esc(ST.W.headline(inc)) + ' ›</b>', k + ': what brought it up') + (fam[0] ? kv('For it', esc(fam[0])) : '') + (fam[1] ? kv('Against it', esc(fam[1])) : '') : ''; // (which family is on which side, S5 review)
           return (i.last > 0 && T.ei[i.last] ? btn('event', i.last, 'kv', '<span>' + k + '</span><b>' + v + ' ›</b>', k + ': the vote that sank it') : i.ev > 0 && T.ei[i.ev] && !inc ? btn('event', i.ev, 'kv', '<span>' + k + '</span><b>' + v + ' ›</b>', k + ': how it came up') : kv(k, v)) + why; }).join('') + '<p class="hint" style="padding:0">The council meets the first Monday of the month at 7.</p></div>' : '<div class="note">Nothing waiting for a vote.</div>';
         h += UI.splitCard(A) + UI.raceCard(A) + UI.wantedCard(A);
         const done = Object.keys(T.flags).filter((k) => D.ISSUES[k] && T.ei[T.flags[k]]);

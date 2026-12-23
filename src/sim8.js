@@ -363,7 +363,7 @@
   const homeXY = (T, p) => { const h = p.hh >= 0 ? T.H[p.hh] : null, l = h && h.pl >= 0 ? T.L[h.pl] : null; return l ? [l.x + l.w / 2, l.y + l.h / 2] : null; };
   // (On the month's first working day, as the mill's month, S5-D: not New Year's Day.)
   ST.hook('day', (C) => {
-    if (!ST.firstWork(C)) return;
+    if (!ST.firstWork(C) || ST.upSkip(ST.T, C)) return;
     const T = ST.T, cm = [];
     for (let i = 0; i < T.live.length; i++) { const p = T.P[T.live[i]]; if (p.st === 'commute' && p.com && !p.aw) cm.push(p); else if (p.cp >= 0) endPool(T, p, p.st === 'retired' ? p.cpe : null); }
     const near = (a, b) => { const x = homeXY(T, a), y = homeXY(T, b); return !!x && !!y && Math.abs(x[0] - y[0]) + Math.abs(x[1] - y[1]) <= 150; };
@@ -842,7 +842,11 @@
     ev('thanks', [], { m: 1, h: 12, x: { tables: top.length, n: people, top: top.slice(0, 5) } });
     // Two Thanksgivings this year: the host died, and the children could not sit at one table.
     for (let i = 0; i < two.length; i++) { const a = tg[two[i][0]], b = tg[two[i][1]]; if (a && b && a.y === C.y && b.y === C.y) ev('twodinners', [a.h, b.h], { m: 3, h: 15, p: T.H[T.P[a.h].hh].pl, c: two[i][3] >= 0 ? [two[i][2], two[i][3]] : [two[i][2]], x: { a: a.n, b: b.n } }); }
-    for (let i = 0; i < fights.length; i++) { const f = fights[i]; ev('tablefight', [f[0], f[1], f[2]], { m: 2, h: 16, p: T.H[T.P[f[2]].hh].pl, c: [f[3]] }); }
+    for (let i = 0; i < fights.length; i++) {
+      const f = fights[i]; let ag = 0; // (the same two at it again: x.ag, so the words say so, S5 review)
+      for (let j = T.E.length - 1; j >= 0 && !ag; j--) { const o = T.E[j]; if (o.k === 'tablefight' && o.w.indexOf(f[0]) >= 0 && o.w.indexOf(f[1]) >= 0 && o.w.indexOf(f[0]) < 2 && o.w.indexOf(f[1]) < 2) ag = 1; }
+      ev('tablefight', [f[0], f[1], f[2]], { m: 2, h: 16, p: T.H[T.P[f[2]].hh].pl, c: [f[3]], x: ag ? { ag: 1 } : undefined });
+    }
     for (let i = 0; i < firsts.length; i++) { const f = firsts[i]; ev(f[0], f[1], { m: 1, h: 14, p: f[4], c: f[2], x: f[3] }); }
     // whereIs reads the tables: forget the day's lookups made before they were set.
     const K = ST.K(T); K.wd = null; K.at = null;
@@ -906,7 +910,7 @@
       for (let i = 0; i < ks.length; i++) { const q = T.P[+ks[i]]; if (!q || seen[q.id] || !here(q)) continue; const v = ST.aff(q, p); if (v > 40 && ageAt(q, C.day) >= 5) { seen[q.id] = 1; out.push(q); sc.set(q, v + (ST.kin(q, p) ? 30 : 0)); } }
     }
     out.sort((a, b) => sc.get(b) - sc.get(a) || a.id - b.id);
-    return out.slice(0, 20 - ps.length);
+    return out; // (all of them: the event keeps the first 20, x.k the true count, S5 review: 'Eighteen people came' on every anniversary)
   };
   // Children away: a promise to come home, or how much they miss home; else they called, or forgot.
   const awayKids = (T, ps, C) => {
@@ -919,9 +923,9 @@
     return { came: came, called: called, forgot: forgot };
   };
   const bdayOf = (T, p, n, C) => {
-    const g = guests(T, [p], C), ak = awayKids(T, [p], C), w = [p.id].concat(ak.came, g.map((q) => q.id)).slice(0, 20), h = HH(p);
+    const g = guests(T, [p], C), ak = awayKids(T, [p], C), all = [p.id].concat(ak.came, g.map((q) => q.id)), w = all.slice(0, 20), h = HH(p);
     const c = p.bEv > 0 && T.ei[p.bEv] ? [p.bEv] : [];
-    const x = { n: n, k: w.length - 1 }; if (ak.called.length) x.called = ak.called; if (ak.forgot.length) x.forgot = ak.forgot;
+    const x = { n: n, k: all.length - 1 }; if (ak.called.length) x.called = ak.called; if (ak.forgot.length) x.forgot = ak.forgot;
     const e = ev('bday', w, { m: n >= 100 ? 4 : n >= 80 ? 2 : 1, h: n >= 18 && n < 70 ? 19 : 15, p: h && h.pl >= 0 ? h.pl : undefined, c: c, x: x, f: 2 });
     p.n[2] = Math.min(100, p.n[2] + 10);
     for (let i = 1; i < Math.min(w.length, 4); i++) { const q = T.P[w[i]]; if (here(q)) ST.bump(p, q, 2, 1); }
@@ -930,8 +934,8 @@
   };
   const annivOf = (T, p, s, n, C) => {
     const we = wedEv(T, p); if (we < 0) return; // (a wedding from before the town's story begins: no anniversary on record)
-    const g = guests(T, [p, s], C), ak = awayKids(T, [p, s], C), w = [p.id, s.id].concat(ak.came, g.map((q) => q.id)).slice(0, 20);
-    const x = { n: n, k: w.length - 2 }; if (ak.called.length) x.called = ak.called; if (ak.forgot.length) x.forgot = ak.forgot;
+    const g = guests(T, [p, s], C), ak = awayKids(T, [p, s], C), all = [p.id, s.id].concat(ak.came, g.map((q) => q.id)), w = all.slice(0, 20);
+    const x = { n: n, k: all.length - 2 }; if (ak.called.length) x.called = ak.called; if (ak.forgot.length) x.forgot = ak.forgot;
     const h = HH(p), e = ev('wedanniv', w, { m: n >= 50 ? 3 : 2, h: 18, p: h && h.pl >= 0 ? h.pl : undefined, c: [we], x: x, f: 2 });
     ST.bump(p, s, 4, 2);
     if (ak.forgot.length) for (let k = 0; k < 2; k++) { const a = k ? s : p; for (let i = 0; i < ak.forgot.length; i++) { const q = T.P[ak.forgot[i]]; if (a.kids.indexOf(q.id) >= 0) { ST.bump1(a, q, -10, -4); a.why.forgot = X.hold(e); } } }
@@ -952,9 +956,11 @@
   // missed / 3, the fondest first; found, it is 'checked' and a broken hip (p.ill, longer the later they were found);
   // not found by the last day, a death. In the past the fall is settled with one roll: 0.15, +0.35 in a circle, +0.25
   // with a usual, +0.2 with a kind neighbour, 0.85 at most; the one who would most likely have come is named.
-  const FRAIL = { knees: 1, back: 1, arth: 1, heart: 1, bp: 1, mem: 1, lungs: 1 };
+  // (The latest frailty on record, not a cough from thirty years before: S5 review.)
+  const FRAIL = { knees: 1, back: 1, arth: 1, heart: 1, bp: 1, mem: 1 };
   const fallCause = (T, p) => {
-    const hc = p.hc || []; for (let i = 0; i < hc.length; i++) if (FRAIL[hc[i][0]] && hc[i][3] > 0 && T.ei[hc[i][3]]) return hc[i][3];
+    const hc = p.hc || []; let best = -1; for (let i = 0; i < hc.length; i++) if (FRAIL[hc[i][0]] && hc[i][3] > best && T.ei[hc[i][3]]) best = hc[i][3];
+    if (best > 0) return best;
     const w = p.wid != null ? T.P[p.wid] : null; if (w && w.dEv > 0 && T.ei[w.dEv]) return w.dEv;
     const r = p.why.retired; if (r != null && T.ei[r]) return r;
     return p.bEv > 0 && T.ei[p.bEv] ? p.bEv : -1;
@@ -966,12 +972,20 @@
   const lookers = (T, p, C) => {
     const out = [], seen = {}; seen[p.id] = 1;
     const add = (q, by, pl) => { if (q && !seen[q.id] && canLook(q, C)) { seen[q.id] = 1; out.push([q, by, pl]); } };
-    if (p.g) for (let i = 0; i < p.g.length; i++) { const g = T.G[p.g[i]]; if (!g || g.gone) continue; const pl = X.gplace(g); for (let j = 0; j < g.m.length; j++) add(T.P[g.m[j]], g.k, pl); }
+    if (p.g) for (let i = 0; i < p.g.length; i++) { const g = T.G[p.g[i]]; if (!g || g.gone || g.k === 'hunt') continue; const pl = X.gplace(g); /* (deer camp is miles off: nobody there looks in, S5 review) */ for (let j = 0; j < g.m.length; j++) add(T.P[g.m[j]], g.k, pl); }
     if (p.rt) for (let i = 0; i < p.rt.length; i++) { const e = p.rt[i], ms = ST.slotMates(p, X.rtKey(e)); for (let j = 0; j < ms.length; j++) add(ms[j], 'rt', e[0]); }
     const ns = ST.nbAdults(p); for (let i = 0; i < ns.length; i++) if (ST.aff(ns[i], p) > 20) add(ns[i], 'nb', -1);
     return out;
   };
-  const brokenHip = (T, p, ce, k, C) => { p.ill = { k: 'a broken hip', until: C.day + 40 + 20 * k + ri(30), ev: ce }; };
+  // An injury, not an illness (S5 review): p.ill.inj marks it, so health() lets it heal with no death roll; a long illness
+  // already on record is never overwritten by it.
+  // After the fall, half the time a son or daughter here takes them in (S5 review: the same people fell again and again).
+  const brokenHip = (T, p, ce, k, C) => {
+    if (!p.ill) p.ill = { k: 'a broken hip', until: C.day + 40 + 20 * k + ri(30), ev: ce, inj: 1 };
+    const h = HH(p); if (!(ce > 0) || !h || h.m.length !== 1 || !ch(0.5)) return;
+    const kid = p.kids.map((id) => T.P[id]).filter((c) => c && here(c) && !c.jail && HH(c) && c.hh !== h.i && !HH(c).tmp && ageAt(c, C.day) >= 21 && ST.aff(c, p) > -20)[0];
+    if (kid) ST.moveInWith(h, HH(kid), p, kid, [ce]);
+  };
   const checkedEv = (T, p, q, by, pl, n, k, fe, C) => {
     const h = HH(p), ce = ev('checked', [q.id, p.id], { m: 3, h: 8 + ri(10), p: h && h.pl >= 0 ? h.pl : undefined, c: [fe], x: { by: by, pl: pl, n: n, k: k } });
     ST.bump(p, q, 20, 15); q.rep = clamp(q.rep + 3, -100, 100);
@@ -1002,6 +1016,10 @@
   const missed = (g, e, from, to) => {
     let n = 0; for (let d = from + 1; d <= to; d++) { const c = ST.ymd(d); if (g ? X.meets(g, c) : (e[1] & (1 << c.dow))) n++; } return n;
   };
+  // (S5 review: the plan's / 3 found all 17 falls in 30 played town-years and none died, where the past's one roll lets
+  // about four in ten die; missing someone once is seldom enough to go and look. FINDK 14, with only the three fondest
+  // looking, let about one in four die in 30 played town-years at twice the fall rate.)
+  const FINDK = 14;
   const fallDay = (T, p, C) => {
     const fe = p.why.fell != null && T.ei[p.why.fell] ? p.why.fell : -1, k = C.day - p.fell;
     if (k <= 0) return;
@@ -1014,8 +1032,8 @@
       if (n > 0) cand.push([q, by, ls[i][2], n]);
     }
     cand.sort((a, b) => ST.aff(b[0], p) - ST.aff(a[0], p) || a[0].id - b[0].id);
-    for (let i = 0; i < cand.length; i++) {
-      const c = cand[i]; if (!ch(c[0].t[TR.kind] / 100 * c[3] / 3)) continue;
+    for (let i = 0; i < cand.length && i < 3; i++) { // (only the three fondest think to go and look: a whole church crowd does not)
+      const c = cand[i]; if (!ch(c[0].t[TR.kind] / 100 * c[3] / FINDK)) continue;
       p.fell = 0; p.fld = 0; delete p.why.fell;
       brokenHip(T, p, fe > 0 ? checkedEv(T, p, c[0], c[1], c[2], c[3], k, fe, C) : -1, k, C);
       const K = ST.K(T); K.wd = null; K.at = null; return;
@@ -1228,7 +1246,7 @@
       const s = T.sts && T.sts[l.st], cz = s && s.ev > 0 && T.ei[s.ev] ? s.ev : T.flags.bdg > 0 && T.ei[T.flags.bdg] ? T.flags.bdg : -1;
       if (cz < 0) continue;
       const e = ev('sidewalkfall', [p.id], { m: 2, h: 9 + ri(8), c: [cz], x: { st: l.st } });
-      p.ill = { k: 'a broken wrist', until: C.day + 30 + ri(30), ev: e }; ST.mem(p, e, -2);
+      p.ill = { k: 'a broken wrist', until: C.day + 30 + ri(30), ev: e, inj: 1 }; ST.mem(p, e, -2);
       const kin = p.kids.map(P).filter((q) => here(q) && ageAt(q, C.day) >= 21)[0];
       ST.raise('sidewalks', e, { fam: [h.i, -1], by: kin ? kin.id : p.id, inc: 1 });
       break;
@@ -1344,9 +1362,10 @@
   };
   ST.hook('die', (p) => { p.fv = null; p.fe = null; });
   ST.hook('day', (C) => {
-    const T = ST.T, A = ST.calDays(T, C.y), ps = A.p[C.doy], hs = A.h[C.doy];
-    if (ps) for (let i = 0; i < ps.length; i++) { const p = T.P[ps[i]]; if (p.d) continue; favTidy(T, p); if (p.aw) ST.awayYear(p); else ST.moveAway1(p); }
-    if (hs) for (let i = 0; i < hs.length; i++) { const h = T.H[hs[i]]; ST.moveAwayHH(h); ST.sendHomeYear(T, h); }
+    const T = ST.T, A = ST.calDays(T, C.y), ps = A.p[C.doy], hs = A.h[C.doy], old = ST.upSkip(T, C, true); // (a save from before S5-D had them on January 1)
+    if (ps) for (let i = 0; i < ps.length; i++) { const p = T.P[ps[i]]; if (p.d) continue; favTidy(T, p); if (old) continue; if (p.aw) ST.awayYear(p); else ST.moveAway1(p); }
+    if (hs && !old) for (let i = 0; i < hs.length; i++) { const h = T.H[hs[i]]; ST.moveAwayHH(h); ST.sendHomeYear(T, h); }
+    if (old) return;
     if (C.doy === A.hwy) ST.highway();
     if (C.doy === A.farm) X.farms();
     if (C.doy === A.cons) X.conscience();

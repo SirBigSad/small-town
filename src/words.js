@@ -1036,7 +1036,7 @@
     const T = ST.T, tg = T.tg; if (!p || !tg) return null; let best = null;
     for (const k in tg) { const t = tg[k]; if (t.g && t.g.indexOf(p.id) >= 0 && (!best || t.y > best.y)) best = t; }
     const y = ST.year(T.day); if (!best || best.y < y - 1) return null;
-    const host = P(best.h); return host ? { host: host, n: best.n || best.g.length, y: best.y, own: host.id === p.id } : null;
+    const host = P(best.h); return host && ST.here(host) ? { host: host, n: best.n || best.g.length, y: best.y, own: host.id === p.id } : null; // (not a late host's table, S5 review)
   };
   // A round birthday or wedding anniversary in the next week (S5-B, R31): "Turns 80 on Saturday", "25 years married
   // tomorrow". '' when none.
@@ -1048,7 +1048,9 @@
   // This year's tables, biggest first: [{ host, n, guests }] (for the holiday card on Today).
   W.tables = (y, max) => {
     const T = ST.T, out = [];
-    for (const k in T.tg || {}) { const t = T.tg[k], host = P(t.h); if (t.y === y && host && t.g && t.g.length) out.push({ host: host, n: t.n || t.g.length, guests: t.g.map(P).filter((q) => q) }); }
+    // (Christmas reuses November's table: those who have died or moved away since are left out and the count with them;
+    // t.n - t.g.length are the ones home from away, S5 review.)
+    for (const k in T.tg || {}) { const t = T.tg[k], host = P(t.h); if (t.y !== y || !host || !ST.here(host) || !t.g || !t.g.length) continue; const g = t.g.map(P).filter((q) => q && ST.here(q)); if (g.length) out.push({ host: host, n: g.length + Math.max(0, (t.n || 0) - t.g.length), guests: g }); }
     out.sort((a, b) => b.n - a.n || a.host.id - b.host.id);
     return max ? out.slice(0, max) : out;
   };
@@ -1303,7 +1305,7 @@
     wedanniv: (e, x, a, b) => a && b && x.n && a + ' and ' + b + ' mark ' + x.n + ' years',
     checked: (e, x, a, b) => a && b && a + ' finds ' + b + ' after a fall',
     // S5-C (R61, R66): the working year and the porch.
-    buck: (e, x, a) => a && x.pts && a + ' bags a ' + x.pts + '-point buck',
+    buck: (e, x, a) => a && x.pts && a + (x.pts === 8 || x.pts === 11 || x.pts === 18 ? ' bags an ' : ' bags a ') + x.pts + '-point buck',
     huntaccident: (e, x, a) => a && a + ' shot in a hunting accident',
     dogbite: (e, x, a, b) => b && 'Dog bites ' + b,
     truckclip: (e, x, a) => a && 'Mill truck clips ' + a + '’s bike',

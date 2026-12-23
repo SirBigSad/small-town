@@ -1069,8 +1069,8 @@
     if (C.d === 1) { econ(); ST.X.spend(); ST.X.monthly(); }
     // The mill's month (orders, layoffs, hiring, shifts) on its first working day, never New Year's Day or a weekend
     // (S5-D, Y11: on the 1st it put a twelfth of the year's layoffs on January 1, when the mill is shut).
-    if (ST.firstWork(C)) mill();
-    if (C.d <= 28) { ST.X.hhMonth(C); businesses(); }
+    if (ST.firstWork(C) && !ST.upSkip(T, C)) mill();
+    if (C.d <= 28) { if (!ST.upSkip(T, C)) ST.X.hhMonth(C); businesses(); }
     if (C.d === 8) hiring();
     households(); pets();
     if (C.d === 22) { world(); issues(); }
@@ -1086,7 +1086,7 @@
     // Reserve 15 (PLAN 1.7.2): the ids whose turn it is, split once per list of the living (T.live is only ever replaced,
     // never changed in place, so the split stays true until the next one). Same people in the same order: same town.
     const tl = ST.turns(live)[turn];
-    for (let i = 0; i < tl.length; i++) { const p = T.P[tl[i]]; if (!p.d && !p.aw) ST.weekly(p); }
+    for (let i = 0; i < tl.length; i++) { const p = T.P[tl[i]]; if (!p.d && !p.aw && !p.fell) ST.weekly(p); } // (lying where they fell: no turn that week, S5 review)
     if (T.seatGap) fillSeats();
     // Usuals whose reason or place is gone end with the day (S1-B, sim5.js; no dice).
     ST.rtEnd(); ST.aloneEnd();
@@ -1103,6 +1103,10 @@
     if (C.m === 0) return (C.d === 2 && C.dow >= 2 && wk) || (C.dow === 1 && C.d >= 2 && C.d <= 4);
     return (C.d === 1 && wk) || (C.dow === 1 && (C.d === 2 || C.d === 3));
   };
+  // A save from before S5-D (T.vd[11], the day the data step ran: the last day its old code played) already had this
+  // month's mill and households on the 1st and this year's yearly turns on January 1: the rest of that month (or year)
+  // skips them instead of running them twice (S5 review). New towns have no T.vd[11].
+  ST.upSkip = (T, C, yearly) => { const u = T.vd ? T.vd[11] : null; if (u == null || C.day <= u) return false; const c = ST.ymd(u); return c.y === C.y && (yearly || c.m === C.m); };
   ST.runTo = (day) => { while (ST.T.day < day) ST.stepDay(); };
 
   // ---------- saving ----------

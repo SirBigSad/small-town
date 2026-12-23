@@ -189,7 +189,7 @@
   // Who sits at which family table this year (S5-A, R30, T.tg): the host's home for each guest, -1 for the rest.
   const tableSeats = (T, y) => {
     const tg = T.tg; if (!tg) return null; let a = null;
-    for (const k in tg) { const t = tg[k], host = T.P[t.h]; if (t.y !== y || !t.g || !host || host.hh < 0 || !T.H[host.hh]) continue; const pl = T.H[host.hh].pl; if (pl < 0) continue; if (!a) a = new Int32Array(T.P.length).fill(-1); for (let i = 0; i < t.g.length; i++) if (t.g[i] < a.length) a[t.g[i]] = pl; }
+    for (const k in tg) { const t = tg[k], host = T.P[t.h]; if (t.y !== y || !t.g || !host || host.hh < 0 || !T.H[host.hh]) continue; const pl = T.H[host.hh].pl; if (pl < 0) continue; if (!a) a = new Int32Array(T.P.length).fill(-1); for (let i = 0; i < t.g.length; i++) { const q = T.P[t.g[i]]; if (q && !q.d && !q.aw) a[q.id] = pl; } } // (Christmas reuses November's table: nobody who has died or moved away since, S5 review)
     return a;
   };
   const NOWX = { wx: null, bad: false, gbad: false, snow: false, sd: false, shut: false, out: null, sat: false, plow: null };

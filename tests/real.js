@@ -386,7 +386,7 @@ FORCE.push(['S4', 'spotted', (C) => {
   if (!nb) return; kid.b = C.day - 60; ST.K(C).day = {}; ST.TEST.fireHr = 3; ST.fireAt(nb);
 }, 0.02, 'spotted']);
 // S4-C (R8, R17, D14): the trade passed on, the weeks after, the child who could have been.
-const S4C = { a: [0, 0], b: [0, 0], ma: [0, 0], mb: [0, 0] };
+const S4C = { a: [0, 0], b: [0, 0], ma: [], mb: [] };
 EXPECT.push(
   ['S4', 'lastshift', 10, 3, 'a career of twenty years or more ends with a last shift'],
   ['S4', 'passedover', 5, 0, 'the longest-serving passed over for a promotion'],
@@ -405,10 +405,16 @@ EXPECT.push(
     const ra = a[0] / a[1], rb = b[0] / b[1], want = b[1] < 10 ? 1.25 : 1.5; return ra >= want * rb ? null : 'children shown their gift in a steady home grew it to ' + ra.toFixed(1) + ' (' + a[1] + '), those with neither ' + rb.toFixed(1) + ' (' + b[1] + ') (' + want + 'x)'; }, 'a gift grows with someone to show it and a steady home'],
   ['S4', (T, w) => {
     // Hands at the mill or the garage with a grown gift for engines know the job better than the rest (D14 link).
-    T.live.map((id) => T.P[id]).forEach((p) => { if (!p.job || ST.TALJOB.mechanic.indexOf(p.job.role) < 0) return; const t = ST.tal(p, T), i = t.findIndex((x) => x[0] === 'mechanic'), g = i >= 0 && Math.min(p.tl || 0, t[i][1]) > 40 ? S4C.ma : S4C.mb; g[0] += p.js || 0; g[1]++; });
-    if (w !== 'play') return null; const a = S4C.ma, b = S4C.mb; S4C.ma = [0, 0]; S4C.mb = [0, 0]; if (a[1] < 3 || b[1] < 5) return null;
-    // (S5-A: a dozen gifted hands over three towns is a small group; within two points of the rest reads as chance.)
-    return a[0] / a[1] > b[0] / b[1] - (a[1] < 15 ? 2 : 0) ? null : 'hands with a gift for engines know the job ' + (a[0] / a[1]).toFixed(0) + ' (' + a[1] + ' hands), the rest ' + (b[0] / b[1]).toFixed(0) + ' (' + b[1] + ')'; }, 'a gift for engines shows in the job'],
+    // (S5 review: the gifted hands are mostly young and new to the job, so each is set against the rest who have been at it
+    // about as long, within three years: the played gifted hands, mostly 25 with one to four years in, read 68 against
+    // the whole rest's 83 on seeds 3, 7 and 11.)
+    T.live.map((id) => T.P[id]).forEach((p) => { if (!p.job || ST.TALJOB.mechanic.indexOf(p.job.role) < 0) return; const t = ST.tal(p, T), i = t.findIndex((x) => x[0] === 'mechanic'), g = i >= 0 && Math.min(p.tl || 0, t[i][1]) > 40 ? S4C.ma : S4C.mb; g.push([p.js || 0, (T.day - p.job.since) / 365.25]); });
+    if (w !== 'play') return null; const a = S4C.ma, b = S4C.mb; S4C.ma = []; S4C.mb = []; if (a.length < 3 || b.length < 5) return null;
+    let d = 0, n = 0; a.forEach((x) => { const m = b.filter((y) => Math.abs(y[1] - x[1]) <= 3); if (!m.length) return; d += x[0] - m.reduce((s2, y) => s2 + y[0], 0) / m.length; n++; });
+    if (n < 3) return null;
+    // (One hand swings 20 points either way: over seeds 1-14 after founding, 11 gifted hands read +1.2 on average, from -19
+    // to +23. Under ten hands, only a gap past 10 points is judged.)
+    return d / n > (n < 10 ? -10 : -2) ? null : 'hands with a gift for engines know the job ' + (d / n).toFixed(0) + ' points less than the rest as long in the job (' + n + ' hands)'; }, 'a gift for engines shows in the job'],
   ['S4', (T) => { const p = T.live.map((id) => T.P[id]).find((q) => q.aft && q.aft[2] < T.day - 400); return p ? ST.full(p) + ' is still marked in the weeks after something over a year gone' : null; }, 'the weeks after end'],
   ['S4', (T) => { const n = T.L.filter((l) => l.side).length; return n > 3 ? n + ' side shops in town (at most 3)' : null; }, 'a town has work for three side shops at most']
 );
@@ -426,6 +432,8 @@ EXPECT.push(
   ['S5', 'twodinners', 0, 0, 'the host dies and the children who fell out sit at two tables'],
   ['S5', 'firsttable', 0, 1, 'a new husband or wife at the family table the first time'],
   ['S5', 'emptychair', 0, 1, 'someone at last year’s table has died'],
+  // (S5 review: a broken hip or wrist mends; it once went through the illness roll, and four in five of those found died of it.)
+  ['S5', (T) => { const p = T.P.find((q) => q.d && /^a broken /.test(q.cz || '')); return p ? ST.full(p) + ' died of ' + p.cz : null; }, 'nobody dies of a broken bone'],
   ['S5', (T) => { const e = T.E.find((x) => x.k === 'twodinners' && !((x.c || []).length && T.ei[x.c[0]] && T.ei[x.c[0]].w.some((id) => T.P[id] && (T.P[id].d || T.P[id].ill)))); return e ? 'two dinners cite no death or illness of the old host: ' + ST.text(e) : null; }, 'twodinners cites the death'],
   ['S5', (T) => { const e = T.E.find((x) => x.k === 'tablefight' && !((x.c || []).length && T.ei[x.c[0]])); return e ? 'a fight at the table cites no feud or grudge: ' + ST.text(e) : null; }, 'tablefight cites the bad blood'],
   ['S5', (T) => { for (const k in T.tg || {}) { const t = T.tg[k]; if (t.g && t.g.length > 24) return 'a table of ' + t.g.length; const seen = {}; for (const id of t.g || []) { if (seen[id]) return ST.full(T.P[id]) + ' twice at one table'; seen[id] = 1; } } const by = {}; for (const k in T.tg || {}) { const t = T.tg[k]; if (t.y !== ST.year(T.day) && t.y !== ST.year(T.day) - 1) continue; for (const id of t.g || []) { if (by[id] && by[id] !== k && T.tg[by[id]].y === t.y) return ST.full(T.P[id]) + ' at two tables in ' + t.y; by[id] = k; } } return null; }, 'one table each, 24 chairs at most']
