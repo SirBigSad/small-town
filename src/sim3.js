@@ -200,7 +200,7 @@
     const insured = l.biz && l.biz.red >= 4 && owner && ch(0.3);
     // (S3-C, R50: old wiring or a space heater only in a house gone downhill; ST.fireCause, sim7.js.)
     const cause = insured || (foe && ch(0.35)) ? 'suspicious' : (ST.fireCause && ST.fireCause(l)) || pick(['old wiring', 'a kitchen fire', 'a lightning strike', 'a space heater', 'a chimney fire']);
-    const fx = { cause: cause, name: l.n || '' }; if (l.k === 'home' && l.cd != null) fx.cd = Math.round(l.cd);
+    const fx = { cause: cause, name: l.n || '' }; if (l.k === 'home' && l.cd != null) fx.cd = Math.floor(l.cd); // (floor: 34.6 is under 35, as ST.fireCause read it)
     const e = ev('fire', who, { m: l.k === 'home' ? 3 : 4, p: l.i, x: fx, h: ST.TEST.fireHr != null ? ST.TEST.fireHr : ri(24), f: -3 }); // (ST.TEST.fireHr: tests/real.js's forced night fire)
     // A fire in the small hours next to someone awake (S4-B, D2: the night shift, a baby, grief) is seen early: half the loss.
     if (ST.spotFire) ST.spotFire(l, e);
@@ -591,6 +591,7 @@
       case 'noise': return (t[TR.trad] - 45) / 2 + (age(p) > 55 ? 14 : -10);
       case 'taxup': return -22 - (h && h.sav < 0 ? 20 : 0) + (p.job && T.L[p.job.pl].biz.pub ? 42 : 0) + (kid(4, 18) ? 12 : 0) + (T.bud && T.bud.cash < 20000 ? 22 : 0) + (T.bud && T.bud.cash < -50000 ? 18 : 0);
       case 'eyesore': case 'cleanup': return ST.stance3(p, k); // (S3-C, sim7.js)
+      case 'police': return ST.stancePol(p); // (S6-B, R29, sim9.js)
       case 'taxdown': return 16 + (h && h.own ? 10 : 0) - (p.job && T.L[p.job.pl].biz.pub ? 30 : 0) - (T.bud && T.bud.cash < 70000 ? 45 : 0);
     }
     return 0;
@@ -601,11 +602,12 @@
     const is = c.issues.find((i) => i.next <= C.day); if (!is || c.seats.length < 3) return;
     const ay = [], nay = [];
     const fight = is.k === 'taxbreak' ? millFight(is, hall) : -1;
-    c.seats.map(P).forEach((p) => { (stance(p, is.k) + ST.X.promiseLean(p, is.k) + (rnd() - 0.5) * 30 > 0 ? ay : nay).push(p.id); });
+    c.seats.map(P).forEach((p) => { (stance(p, is.k) + ST.X.promiseLean(p, is.k) + ST.pressLean(p, is.k) + (rnd() - 0.5) * 30 > 0 ? ay : nay).push(p.id); }); // (S6-B, R22: someone holding a secret over them)
     const pass = ay.length > nay.length;
     const e = ev('vote', c.seats.slice(), { m: pass ? 3 : 2, p: hall ? hall.i : -1, h: 19, c: [is.ev, is.last, fight], x: { k: is.k, ay: ay, nay: nay, pass: pass ? 1 : 0, n: is.tries + 1 } });
     c.last[is.k] = e;
     ST.X.afterVote(is, e, ay, pass);
+    ST.pressDone(is, e, ay);
     // People who wanted it remember who stood in the way.
     adultsHere().forEach((p) => {
       const s = stance(p, is.k); if (Math.abs(s) < 38) return;

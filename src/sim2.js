@@ -781,18 +781,11 @@
           p.afr = best.id; best.afr = p.id; p.afs = best.afs = C.day;
           const e = ev('affair', [p.id, best.id], { m: 2, x: { s: 1 }, c: [h ? why(h, 'broke') : -1, why(p, 'drinking')] });
           const r = ST.rumor('affair', [p.id, best.id], e, [p.id, best.id]); p.sec = best.sec = r.i;
-          if (ch(0.35)) { const w = P(T.live[ri(T.live.length)]); if (w !== p && w !== best && w !== s && age(w) > 14) ST.learn(w, r, 0, null); }
+          // (S6-B, I14: who finds out is someone nosy on the lover's street who sees the truck: the month hook in sim9.js.)
         }
       }
     } else if (ch(0.02)) {
       const o = P(p.afr); if (o) o.afr = -1; p.afr = -1;
-    } else if (ch(0.03)) {
-      // (I4, S6-A: the affair still going on is what can be found out, whether or not the talk about it has died down. Talk
-      // that died: a new story; old talk: alive again.)
-      let r = T.R[p.sec]; const o = P(p.afr);
-      if (o && (!r || r.dead || r.k !== 'affair')) { r = ST.rumor('affair', [p.id, o.id], r && r.k === 'affair' && T.ei[r.ev] ? r.ev : ST.affairEv(p, o), [p.id, o.id]); p.sec = o.sec = r.i; }
-      if (r && r.old) { r.old = 0; r.re = C.day; }
-      const w = P(T.live[ri(T.live.length)]); if (r && w.id !== p.id && w.id !== p.afr && w.id !== p.sp && age(w) > 14) { if (r.kn[w.id] != null) { if (w.ko && w.ko.indexOf(r.i) >= 0) { w.ko.splice(w.ko.indexOf(r.i), 1); if (!w.ko.length) w.ko = null; } if (!w.kn || w.kn.indexOf(r.i) < 0) (w.kn = w.kn || []).push(r.i); } else ST.learn(w, r, 0, null); }
     }
   }
   function confront(p) {
@@ -1043,7 +1036,10 @@
       // Driving home drunk.
       const chief = T.L.find((l) => l.k === 'police');
       if (ch(0.08)) { ST.crash(p, true); return; }
-      const e = ev('dui', [p.id], { m: 2, c: [why(p, 'drinking')], p: chief ? chief.i : -1, h: 23, f: -2 }); p.why.dui = e; p.rep = clamp(p.rep - 8, -100, 100);
+      // Pulled over (S6-B, R29): the officer may drive them home instead ('letoff', sim9.js).
+      const stop = ST.stopped(p); if (stop.e >= 0) return;
+      const e = ev('dui', [p.id], { m: 2, c: [why(p, 'drinking')], p: chief ? chief.i : -1, h: 23, f: -2, x: stop.o ? { of: stop.o.id } : undefined }); p.why.dui = e; p.rep = clamp(p.rep - 8, -100, 100);
+      ST.pickedOn(p, stop.o, e);
       ST.rumor('jail', [p.id], e, [p.id]);
     }
   }
@@ -1083,11 +1079,11 @@
       if (ride.length) { other = pick(ride); pass = 1; }
       else for (let n = 0; n < 8 && !other; n++) { const q = P(T.live[ri(T.live.length)]); if (q !== p && walker(q)) other = q; }
     }
-    const cz = [why(p, 'drinking'), main && T.council.last.stoplight != null && !T.flags.stoplight ? T.council.last.stoplight : -1].concat(o.c || []);
+    const cz = [why(p, 'drinking'), drunk ? why(p, 'letoff') : -1, main && T.council.last.stoplight != null && !T.flags.stoplight ? T.council.last.stoplight : -1].concat(o.c || []); // (S6-B: a driver let off before)
     const e = ev('crash', [p.id].concat(other ? [other.id] : []), { m: other || o.fatal ? 4 : 3, c: cz, h: hr, x: awake ? { drunk: drunk ? 1 : 0, at: sp[1], pass: pass, aw: awake } : { drunk: drunk ? 1 : 0, at: sp[1], pass: pass }, f: -3 });
     const at = ST.spotAt(sp[1]);
     if (o.fatal) { ST.die(p, 'a wreck ' + at, [e], hr); T.ei[e].x.died = 1; }
-    else if (other && ch(0.45)) { const fam0 = other.kids.concat(other.sp >= 0 ? [other.sp] : [], other.pa), d = ST.die(other, 'the wreck ' + at, [e], hr); T.ei[e].x.dead = other.id; if (drunk) { p.rep = clamp(p.rep - 50, -100, 100); p.why.guilt = d; ST.X.shift(p, TR.kind, 8, d); if (ch(0.4)) { p.dry = 1; p.drink = 0; } const fam = fam0.map((id) => (id >= 0 ? P(id) : null)).filter((x) => x && here(x) && x !== p); fam.forEach((f) => { ST.bump(f, p, -80, -80); f.why['grudge' + p.id] = e; }); ST.todo(ST.C.day + 20, 'jail', { p: p.id, ev: e, mo: 18 + ri(30) }); } }
+    else if (other && ch(0.45)) { const fam0 = other.kids.concat(other.sp >= 0 ? [other.sp] : [], other.pa), d = ST.die(other, 'the wreck ' + at, [e], hr); T.ei[e].x.dead = other.id; if (drunk) { ST.letoffOut(p, d); p.rep = clamp(p.rep - 50, -100, 100); p.why.guilt = d; ST.X.shift(p, TR.kind, 8, d); if (ch(0.4)) { p.dry = 1; p.drink = 0; } const fam = fam0.map((id) => (id >= 0 ? P(id) : null)).filter((x) => x && here(x) && x !== p); fam.forEach((f) => { ST.bump(f, p, -80, -80); f.why['grudge' + p.id] = e; }); ST.todo(ST.C.day + 20, 'jail', { p: p.id, ev: e, mo: 18 + ri(30) }); } }
     else if (ch(0.2) && !other) { ST.die(p, 'a wreck ' + at, [e], hr); T.ei[e].x.died = 1; }
     // Only a wreck at Main and Church brings up the stoplight.
     if (main && !T.flags.stoplight && !T.council.issues.some((i) => i.k === 'stoplight')) ST.raise('stoplight', e);
@@ -1212,7 +1208,9 @@
     }
     const a = age(p);
     // The old ones pass, some time this year; past 104 always, in prison too (S1.2-C, the law b-old: nobody past 110).
-    if (a > 104) { ST.todo(C.day + 1 + ri(364), 'diedaway', { p: p.id }); return; }
+    // (S6-B: never after the 106th birthday, or a town reopened from its save, whose repair ends such a life that day,
+    // would go another way than one left running: many.js seed 21.)
+    if (a > 104) { ST.todo(C.day + 1 + ri(Math.max(1, Math.min(364, Math.floor(p.b + 106 * 365.25) - C.day - 1))), 'diedaway', { p: p.id }); return; }
     if (p.jail) return;
     // A year gone (not at college or in the service): like the dead, they keep only the ties that mattered (S1.2-C:
     // more people move away now, and the save keeps everyone who ever lived here).

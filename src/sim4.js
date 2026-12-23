@@ -245,9 +245,13 @@
     if (a > 50) CONDS.forEach((c) => { if (c.k !== 'hand' && c.k !== 'lungs' && c.k !== 'back' && a > c.from && ch(Math.min(0.45, (a - c.from) * c.rate * 40))) p.hc.push([c.k, ST.C.day - ri(1500)]); });
     if (a > 22 && p.ch.bf == null) { let b = -1, bv = 30; Object.keys(p.r).forEach((k) => { const o = P(+k); if (o && Math.abs(o.b - p.b) < 1500 && !ST.kin(p, o) && p.r[k][0] > bv) { bv = p.r[k][0]; b = o.id; } }); p.ch.bf = b; p.ch.bully = -1; p.ch.teach = -1; }
   };
+  // A truck as bought (S6-B, R24): its colour with one roll and the day it was bought, read by the town (a truck seen) and
+  // by Little things.
+  const newTruck = (mk, y, c) => ({ mk: mk, y: y, c: c, col: ri(D.COLORS.length), d: ST.C.day });
+  X.newTruck = newTruck;
   function seedHH(h) {
     const T = ST.T, y = ST.C.y;
-    h.truck = h.sav > -3000 || ch(0.6) ? { mk: pick(D.TRUCKS), y: y - ri(12), c: 45 + ri(50) } : null;
+    h.truck = h.sav > -3000 || ch(0.6) ? newTruck(pick(D.TRUCKS), y - ri(12), 45 + ri(50)) : null;
     h.hl = h.hl || []; if (ch(0.4) && h.m.length) h.hl.push({ n: pick(D.HEIR), by: -1, d: ST.C.day });
   }
   // A household's month: what comes in and what goes out. The town uses this each month and the household screen shows it,
@@ -721,10 +725,10 @@
   // ---------- households, each month ----------
   function truck(h, ad) {
     const T = ST.T, C = ST.C, t = h.truck, g = find('garage');
-    if (!t) { if (h.sav > 5000 && ch(0.2)) { ST.mv('h', h, 'out', null, 3000, 'truck'); h.truck = { mk: pick(D.TRUCKS), y: C.y - 3 - ri(8), c: 60 + ri(30) }; } return; }
+    if (!t) { if (h.sav > 5000 && ch(0.2)) { ST.mv('h', h, 'out', null, 3000, 'truck'); h.truck = newTruck(pick(D.TRUCKS), C.y - 3 - ri(8), 60 + ri(30)); } return; }
     t.c -= (0.5 + rnd()) * (ST.stCd && h.pl >= 0 && ST.stCd(T.L[h.pl].st) < 30 ? 1.4 : 1); // a bad street wears a truck out (S3-C)
     if (rnd() < (100 - t.c) / 1100) { const cost = 250 + ri(8) * 100; ST.mv('h', h, 'out', null, cost, 'truck'); if (g) { ST.mv('in', null, 'b', g, cost * 0.7, 'truck'); g.biz.rin = (g.biz.rin || 0) + Math.round(cost * 0.7); } else T.leak += cost; t.c += 8; if (ad && ch(0.4)) mom([ad.id], '{0}’s ’' + String(t.y).slice(2) + ' ' + t.mk + ' broke down on the county road.', 'money'); }
-    if ((t.c < 12 || C.y - t.y > 19) && h.sav > 7000) { ST.mv('h', h, 'out', null, 5000 + ri(5) * 1000, 'truck'); h.truck = { mk: pick(D.TRUCKS), y: C.y - ri(4), c: 88 + ri(10) }; if (ad && ch(0.5)) mom([ad.id], '{0} pulled up in a new ' + h.truck.mk + '. People noticed.', 'town'); }
+    if ((t.c < 12 || C.y - t.y > 19) && h.sav > 7000) { ST.mv('h', h, 'out', null, 5000 + ri(5) * 1000, 'truck'); h.truck = newTruck(pick(D.TRUCKS), C.y - ri(4), 88 + ri(10)); if (ad && ch(0.5)) mom([ad.id], '{0} pulled up in a new ' + h.truck.mk + '. People noticed.', 'town'); }
     else if (h.sav < -6000 && ad && ch(0.06)) {
       // What sold it: the household going broke, else a job lost or the drink (S1-C: a town without either keeps the truck).
       const cz = [h.why && h.why.broke, h.why && h.why.tight].concat(h.m.map((id) => why(P(id), 'jobless')), h.m.map((id) => why(P(id), 'drinking'))).filter((x) => x != null && x >= 0 && T.ei[x]);
@@ -1112,10 +1116,15 @@
           // (S6-A: old talk of stealing or jail about someone counts against them when nothing on record does, and so does a
           // story a culprit planted naming them once three or more believe it, ST.caseLeads, two points of 6 at most.)
           const leads = ST.caseLeads(c), lp = (x) => { if (!leads) return 0; for (let n = 0; n < leads.length; n++) if (leads[n][0] === x.id) return leads[n][1] * 6; return 0; };
-          const score = (x) => (v ? -ST.aff(v, x) : 0) + (x.rep < 0 ? -x.rep : 0) + (!x.nat && C.day - x.arr < 1100 ? 18 : 0) + (x.why.theft != null || x.why.dui != null ? 14 : ST.oldTalkPts(x)) - ST.famPts(x, 5) + lp(x) + rnd() * 30;
-          let bv = -1e9; for (let i = 0; i < 14; i++) { const x = pick(adults); if (x === v || c.sus.indexOf(x.id) >= 0 || (chief && x === chief)) continue; const sc = score(x); if (sc > bv) { bv = sc; s = x; } }
-          if (leads) for (let n = 0; n < leads.length; n++) { const x = P(leads[n][0]); if (!x || !here(x) || x === v || c.sus.indexOf(x.id) >= 0 || (chief && x === chief) || age(x) < 17) continue; const sc = score(x); if (sc > bv) { bv = sc; s = x; } }
+          // (S6-B, R25: what the witnesses said, 8 points for each true clue and 4 for a false one; someone with an alibi is
+          // not looked at again.)
+          const score = (x) => (v ? -ST.aff(v, x) : 0) + (x.rep < 0 ? -x.rep : 0) + (!x.nat && C.day - x.arr < 1100 ? 18 : 0) + (x.why.theft != null || x.why.dui != null ? 14 : ST.oldTalkPts(x)) - ST.famPts(x, 5) + lp(x) + ST.witPts(c, x) * 4 + rnd() * 30;
+          const no = (x) => !x || x === v || c.sus.indexOf(x.id) >= 0 || (chief && x === chief) || (c.al && c.al.indexOf(x.id) >= 0);
+          let bv = -1e9; for (let i = 0; i < 14; i++) { const x = pick(adults); if (no(x)) continue; const sc = score(x); if (sc > bv) { bv = sc; s = x; } }
+          if (leads) for (let n = 0; n < leads.length; n++) { const x = P(leads[n][0]); if (!x || !here(x) || no(x) || age(x) < 17) continue; const sc = score(x); if (sc > bv) { bv = sc; s = x; } }
+          if (c.wit) for (let n = 0; n < c.wit.length; n++) { const x = P(c.wit[n][1]); if (!x || !here(x) || no(x) || age(x) < 17) continue; const sc = score(x); if (sc > bv) { bv = sc; s = x; } }
         }
+        if (s && ST.alibi(c, s)) s = null; // somewhere with people when it happened (S6-B, R25)
         if (s) { c.sus.push(s.id); s.rep = clamp(s.rep - 3, -100, 100); ev('questioned', [s.id], { m: 1, c: [c.ev], x: { k: c.k, cs: c.i } }); }
       }
       if (c.pts > 1.1 && c.sus.length) {
@@ -1123,7 +1132,7 @@
         if (!cu && c.pts < 1.9) return; // not enough to charge anyone yet
         const def = cu && (other == null || ch(0.75 + skill * 0.2)) ? cu : P(other != null ? other : c.sus[0]);
         if (!here(def)) return;
-        c.st = 'trial'; c.def = def.id; c.evd = clamp(c.pts / 3.2 + (def.id === c.cu ? 0.32 : 0), 0.05, 1);
+        c.st = 'trial'; c.def = def.id; c.evd = clamp(c.pts / 3.2 + (def.id === c.cu ? 0.32 : 0) + 0.04 * ST.witPts(c, def), 0.05, 1); // (S6-B: the witnesses)
         c.cev = ev('charged', [def.id], { m: 3, c: [c.ev], p: pol ? pol.i : undefined, x: { k: c.k, cs: c.i }, f: -3 });
         def.rep = clamp(def.rep - 15, -100, 100);
         ST.todo(C.day + 30 + ri(50), 'trial', { cs: c.i });
@@ -1136,7 +1145,7 @@
     const v = c.v >= 0 ? P(c.v) : null;
     const pool = ranked(T.live.map(P).filter((p) => age(p) >= 25 && p !== def && p !== v && !ST.kin(p, def) && !ST.step(p, def) && !(p.ex && p.ex.indexOf(def.id) >= 0) && !(v && (ST.kin(p, v) || ST.step(p, v) || (p.ex && p.ex.indexOf(v.id) >= 0) || p.hh === v.hh)) && !p.jail && !(p.job && T.L[p.job.pl].k === 'police')), () => 0, 1).slice(0, 6);
     let g = 0; const votes = [];
-    pool.forEach((j) => { const yes = c.evd * 100 - ST.aff(j, def) / 2.5 + (def.rep < 0 ? 12 : 0) + (def.nat ? 0 : 8) - ST.famPts(def, 5) + rnd() * 45 > 62; votes.push(yes ? 1 : 0); if (yes) g++; });
+    pool.forEach((j) => { const yes = c.evd * 100 - ST.aff(j, def) / 2.5 + (def.rep < 0 ? 12 : 0) + (def.nat ? 0 : 8) - ST.famPts(def, 5) + Math.min(12, 3 * ST.witPts(c, def)) + rnd() * 45 > 62; votes.push(yes ? 1 : 0); if (yes) g++; });
     const guilty = g >= 5; c.jury = pool.map((j) => j.id); c.votes = votes; c.g = g; c.st = 'closed'; c.verdict = guilty ? 1 : 0; c.wrong = guilty && def.id !== c.cu ? 1 : 0;
     c.vev = ev('verdict', [def.id].concat(c.jury), { m: 3, c: [c.cev], p: hall ? hall.i : undefined, h: 15, x: { k: c.k, cs: c.i, guilty: guilty ? 1 : 0, g: g, n: pool.length }, f: -2 });
     if (guilty) { ST.todo(C.day + 1, 'jail', { p: def.id, ev: c.vev, mo: c.k === 'arson' ? 24 + ri(36) : c.k === 'cook' ? 18 + ri(30) : c.k === 'burglary' ? 10 + ri(14) : 6 + ri(8) }); if (c.wrong) ST.X.shift(def, TR.faith, -10, c.vev); if (c.wrong && c.cu >= 0 && P(c.cu)) P(c.cu).why.guilt = c.vev; else if (!c.wrong) outCase(c); }

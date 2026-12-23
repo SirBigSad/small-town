@@ -184,8 +184,11 @@
     dollar: 'a permit for a dollar store', park: 'new playground equipment for the park', deputy: 'hiring a second deputy', pool: 'a town swimming pool', sundays: 'Sunday liquor sales',
     bypass: 'a resolution against the highway bypass', sidewalks: 'new sidewalks on Maple St', siren: 'a tornado siren', merge: 'fighting the school merger',
     fireworks: 'paying for the Fourth of July fireworks', leash: 'a leash law', trucks: 'banning mill trucks from Main St', chickens: 'allowing backyard chickens', tower: 'a cell tower by the school', noise: 'a noise rule after 10 pm', taxup: 'raising property taxes', taxdown: 'cutting property taxes',
-    eyesore: 'making owners fix up run-down houses', cleanup: 'making the mill clean up the creek'
+    eyesore: 'making owners fix up run-down houses', cleanup: 'making the mill clean up the creek',
+    police: 'an outside look at how the police treat people' // (S6-B, R29: raised only after an officer lets too many of the right people off)
   };
+  // Truck colours (S6-B, R24): h.truck.col is an index into this list.
+  D.COLORS = ['red', 'blue', 'white', 'green', 'black', 'tan', 'gray'];
   D.GOALS = { home: 'Own a home', biz: 'Open a business of their own', promo: 'Make foreman', leave: 'Get out of this town', marry: 'Get married', sober: 'Stay sober', office: 'Win a seat on the council', peace: 'Make peace', debt: 'Get out of debt', kids: 'Give the kids more than they had', work: 'Find steady work', retire: 'Retire in peace', fair: 'Win at the county fair', stay: 'Keep the family together', grad: 'Graduate', team: 'Make the team proud' };
   D.FEARS = { job: 'Losing the job', alone: 'Dying alone', creek: 'The creek rising again', found: 'Being found out', parent: 'Turning into their father', kids: 'The kids moving away', money: 'Not making rent', change: 'The town changing', mill: 'The mill closing', talk: 'What people say', health: 'Getting sick', none: 'Not much' };
 

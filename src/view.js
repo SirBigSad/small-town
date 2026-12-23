@@ -403,6 +403,7 @@
       case 'low': return F.p(w[0]) + ' has been in a bad way for a while';
       case 'pills': return F.p(w[0]) + ' is hooked on pain pills';
       case 'pregnant': return F.p(w[0]) + ' is expecting';
+      case 'letoff': return (w[1] != null && P(w[1]) ? F.p(w[1]) : 'The police') + ' let ' + F.p(w[0]) + ' off for driving drunk';
       case 'house': return 'The ' + P(w[0]).ln + ' family moved into the house where ' + (r.x && r.x.mk === 'killing' ? 'somebody was killed' : 'somebody died');
     }
     return F.p(w[0]) + ' has a secret';

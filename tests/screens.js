@@ -2351,6 +2351,81 @@ ST.GUIDE.forEach((c, i) => draw('guide ' + c[0], () => UI.guide(A), () => { V.ar
   if (ST.pack() !== before) bad('the S6-A checks changed the town');
   console.log('S6-A: old talk on Details, its page, the Town tab and People, who a secret was told to, a betrayal on Bad blood, ' + n + ' checks.');
 }
+// S6-B (R24, R25, R22, R29, D85): the truck on the household page and in Little things, the kitchen window and a hedge
+// on a house's page, witnesses on a case, the officer's record and a hold over someone under Only you know, and the
+// new kinds read whole. On a copy of the town.
+{
+  const bad = (w) => { fails++; console.log('FAIL S6-B: ' + w); }, W = ST.W, before = ST.pack(), T0 = ST.T, C0 = ST.C, txt2 = (h) => h.replace(/<[^>]+>/g, ' ');
+  let n = 0;
+  try {
+    const TC = ST.T = ST.unpack(ST.pack()), day = TC.day, live = TC.live.map(P).filter((q) => ST.here(q) && !q.aw && ST.age(q, day) >= 18);
+    const dr = (name, fn, set) => { const H2 = DA.harness(ST, TC, { quiet: true }); W.use(H2.A); W.cache.clear(); try { return H2.draw(name, () => fn(H2.A), () => set && set(H2.V)); } finally { W.use(A); W.cache.clear(); } };
+    // The truck: the household page and Little things give the same colour.
+    const hh = TC.H.find((h) => !h.gone && h.truck && ST.adults(h).length);
+    if (!hh) bad('no household with a truck');
+    else {
+      const col = ST.D.COLORS[ST.truckCol(hh)], hp = txt2(dr('s6b hh', (A2) => UI.hh(A2), (V2) => { V2.arg = hh.i; }));
+      if (hp.indexOf('In the driveway') < 0 || hp.toLowerCase().indexOf(col + ' ’') < 0) bad('the household page does not say what they drive'); else n++;
+      const ad = ST.adults(hh)[0], st = txt2(dr('s6b story', (A2) => UI.person(A2), (V2) => { V2.arg = ad.id; V2.tab = 'life'; }));
+      if (st.toLowerCase().indexOf(col + ' ’') < 0) bad(ST.full(ad) + '’s Little things do not name the ' + col + ' truck: ' + JSON.stringify(W.little(ad)) + ' ' + ST.lt(ad, 'truck') + ' ' + (ad.hh === hh.i) + ' ' + ad.aw + ' ' + (st.indexOf('Little things') >= 0)); else n++;
+    }
+    // The kitchen window, and a hedge planted after a fight.
+    const hl = TC.L.findIndex((l) => l.k === 'home' && l.hh.length && ST.sightlines(l.i).some((j) => TC.L[j].k === 'home' && TC.L[j].hh.length));
+    if (hl < 0) bad('no house that sees another');
+    else {
+      const j = ST.sightlines(hl).find((x) => TC.L[x].k === 'home' && TC.L[x].hh.length);
+      let pg = txt2(dr('s6b place', (A2) => UI.place(A2), (V2) => { V2.arg = hl; }));
+      if (pg.indexOf('From the kitchen window: the ') < 0) bad('a house’s page does not say what its kitchen window sees'); else n++;
+      const l = TC.L[hl]; l.hedge = day - 400; l.hgl = j; l.hge = ST.ev('hedge', [ST.adults(TC.H[l.hh[0]])[0].id], { m: 1, p: hl, x: { ln: 'Test', o: j } });
+      if (ST.sees(hl, j)) bad('a hedge does not shut out the house it was planted against'); else n++;
+      pg = txt2(dr('s6b place2', (A2) => UI.place(A2), (V2) => { V2.arg = hl; }));
+      if (!/A hedge along the .* side since/.test(pg)) bad('a house’s page does not show its hedge'); else n++;
+      const pj = txt2(dr('s6b place3', (A2) => UI.place(A2), (V2) => { V2.arg = j; }));
+      if (!/hedge since/.test(pj)) bad('the house shut out does not show the neighbors’ hedge'); else n++;
+    }
+    // Witnesses on a case: a true one and a false one, and an alibi.
+    const c = TC.cases.find((x) => x.cu >= 0 && P(x.cu));
+    if (!c) bad('no case with a culprit');
+    else {
+      const w1 = live.find((q) => q.id !== c.cu), w2 = live.find((q) => q.id !== c.cu && q !== w1), al = live.find((q) => q.id !== c.cu && q !== w1 && q !== w2);
+      c.wit = [[w1.id, c.cu, 1], [w2.id, al.id, 0]]; c.al = [al.id];
+      const cp = txt2(dr('s6b case', (A2) => UI.case(A2), (V2) => { V2.arg = c.i; }));
+      if (cp.indexOf('Witnesses · 2') < 0) bad('a case page does not list its witnesses'); else n++;
+      if (!/couldn’t have seen that/.test(cp)) bad('a false witness is not marked Only you know'); else n++;
+      if (cp.indexOf('Cleared, with an alibi') < 0) bad('a case page does not list who had an alibi'); else n++;
+    }
+    // The officer's record and a hold over someone: Only you know on the Now tab.
+    const pol = ST.firstLot('police'), off = pol && pol.biz.staff.map(P).find((q) => q && !q.d), drv = live.find((q) => !off || q.id !== off.id);
+    if (!off) bad('no officer');
+    else {
+      ST.ev('letoff', [drv.id, off.id], { m: 2, h: 23, x: { s: 1 } }); ST.ev('letoff', [live[3].id, off.id], { m: 2, h: 23, x: { s: 1 } }); ST.ev('dui', [live[4].id], { m: 2, x: { of: off.id } });
+      const op = txt2(dr('s6b officer', (A2) => UI.person(A2), (V2) => { V2.arg = off.id; V2.tab = 'now'; }));
+      if (!/Let off two drivers, booked (one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|[0-9,]+)\./.test(op)) bad('the officer’s Now tab does not count the drivers let off'); else n++;
+    }
+    const s = live.find((q) => q.job && q.job.role === 'owner'), q = live.find((x) => s && x !== s && x.hh !== s.hh);
+    if (!s) bad('no shop owner');
+    else {
+      const e = ST.ev('affair', [s.id, live.find((x) => x !== s && x !== q).id], { m: 2, x: { s: 1 } }), r = ST.rumor('affair', [s.id], e, [s.id, q.id]);
+      TC.hk.push([q.id, s.id, r.i, 1, 0]); ST.ev('pressed', [q.id, s.id], { m: 3, c: [e], x: { s: 1, u: 'hire', k: 'affair', r: r.i, n: 1, kid: q.id } });
+      const sp = txt2(dr('s6b held', (A2) => UI.person(A2), (V2) => { V2.arg = s.id; V2.tab = 'now'; })), qp = txt2(dr('s6b holder', (A2) => UI.person(A2), (V2) => { V2.arg = q.id; V2.tab = 'now'; }));
+      if (sp.indexOf(ST.full(q) + ' has something on') < 0) bad('the one leaned on does not show who has something on them'); else n++;
+      if (qp.indexOf('Has something on ' + ST.full(s)) < 0) bad('the holder does not show what they hold'); else n++;
+      [sp, qp].forEach((h) => { if (BAD.test(h)) bad('an S6-B screen reads wrong'); });
+    }
+    // The new kinds read whole, with Grown-up content on and off, and each has a diary line.
+    const a = live[0], b = live[1];
+    const evs = [{ k: 'seen', w: [a.id, b.id], x: { s: 1, at: 'lover', ln: 'Test', col: 0, mk: 'Ford', y: 2009 } }, { k: 'seen', w: [a.id, b.id], x: { s: 1, at: 'bar', walk: 1 } }, { k: 'seen', w: [a.id, b.id], x: { s: 1, at: 'bank', col: 2, mk: 'Dodge', y: 1999 } }, { k: 'seen', w: [a.id, b.id], x: { s: 1, at: 'clinic', col: 1, mk: 'Buick', y: 2001 } },
+      { k: 'witness', w: [a.id, b.id], x: { cs: 0, t: 1, how: 'home', st: 'Elm St' } }, { k: 'witness', w: [a.id, b.id], x: { cs: 0, t: 0, how: 'bar' } }, { k: 'alibi', w: [a.id], x: { cs: 0, n: 5, at: 'bar' } }, { k: 'alibi', w: [a.id], x: { cs: 0, n: 2, at: 'home' } },
+      { k: 'pressed', w: [a.id, b.id], x: { s: 1, u: 'vote', is: 'police', k: 'affair', n: 1 } }, { k: 'pressed', w: [a.id, b.id], x: { s: 1, u: 'debt', k: 'theft', n: 2 } }, { k: 'letoff', w: [a.id, b.id], x: { s: 1 } }, { k: 'hedge', w: [a.id], x: { ln: 'Test' } }];
+    const soft0 = W.softOn;
+    [true, false].forEach((adult) => { W.softOn = !adult; evs.forEach((o) => { const e = Object.assign({ i: TC.eid + 63000, d: day - 1, h: 21, m: 2, c: [] }, o); TC.ei[e.i] = e; TC.E.push(e);
+      try { const t = ST.text(e); if (!t || t === e.k || BAD.test(t) || /undefined|NaN/.test(t)) bad(e.k + ' reads “' + t + '”'); else n++; if (!ST.CATMAP[e.k]) bad(e.k + ' has no group');
+        const fp = ST.diary(P(e.w[0]), e.d, { day: e.d, hour: 23 }).map((x) => x.t).join(' '); if (!fp || BAD.test(fp) || /undefined|NaN/.test(fp)) bad(e.k + '’s diary reads “' + fp + '”'); } finally { TC.E.pop(); delete TC.ei[e.i]; } }); });
+    W.softOn = soft0;
+  } catch (x) { bad('threw: ' + x.message + ' ' + (x.stack || '').split('\n')[1]); } finally { ST.T = T0; ST.C = C0; W.cache.clear(); }
+  if (ST.pack() !== before) bad('the S6-B checks changed the town');
+  console.log('S6-B: the truck on the household page and in Little things, the kitchen window and a hedge, witnesses and an alibi on a case, the officer and a hold under Only you know, ' + n + ' checks.');
+}
 fails += H.fails; drawn += H.drawn;
 console.log(drawn + ' screens drawn.');
 if (fails) { console.log(fails + ' problems'); process.exit(1); }

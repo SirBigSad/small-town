@@ -267,6 +267,8 @@
       ['h', 'Households'],
       ['p', 'A household’s screen shows everyone under the roof, the money situation, how tense things are, pets and where each came from, the pets buried out back, and belongings: the truck in the driveway and its state, the house’s condition and value, the property tax, and heirlooms: how long each has been in the family and the hands it likely passed through (only the last hand is on record; the ones before are the likeliest keepers, a husband or wife who died first or a parent). The money card also shows a pay cut (short weeks at the mill, or fewer hours in hard times), a second job if someone has taken one, and whether the family signed the Shop Local pledge.'],
       ['g', 'Open the map', 'gotab', 'map'],
+      ['h', 'Who can see whose porch'],
+      ['p', 'A house’s page says what you can see from the kitchen window: the doors of the houses nearby with nothing in the way. Neighbors who can see each other notice things: a truck parked behind a house too often, a light on at two in the morning. After a fight over the fence line, one family may plant a hedge, and then they don’t see each other any more. Everybody knows everybody’s truck: the household page says what is in the driveway, and what color.'],
       ['g', 'The whole story of a place', 'history', () => place('diner')],
     ]],
     ['Money', 'Wages, shops, prices and the town budget', [
@@ -313,6 +315,8 @@
       ['p', 'People who run for a seat make a promise to the voters. Once elected, the app tracks whether they keep it. Break it and the voters remember at the next election.'],
       ['h', 'Elections'],
       ['p', 'People vote for whoever they like and trust, owe a favor to, think like, or agree with, and a good family name helps a little. While a race is on, the town hall shows who is running, on what promise, and how the town leans. On the night, the election’s screen shows the count, who backs whom and why, and the one reason that tipped the people who could have gone either way. A council vote shows who voted for and against, and why, in a word.'],
+      ['h', 'What someone holds over you'],
+      ['p', 'Someone who learns a council member’s secret, or the bank manager’s, or a shop owner’s, may keep it to use. When a vote matters, the council member votes their way; a shop owner gives their son a job; a debt is quietly forgotten. Each time is marked Only you know on both people’s pages, with what was used. Lean on someone too often and a person with nerve may confess it all themselves.'],
       ['g', 'Open the council', 'place', () => place('hall')],
     ]],
     ['Crime and justice', 'Cases, suspects, trials and getting it wrong', [
@@ -322,6 +326,10 @@
       ['h', 'How it plays out'],
       ['p', 'The police question people. Being questioned hurts a reputation even if you did nothing. If the evidence is good enough, someone is charged and tried by a jury of neighbors (never family of the accused or the victim), who bring their own opinions of the accused into the room, and of the family name. A hard name makes the police look at you sooner. A case with little to go on can stay open for a long time.'],
       ['p', 'People lie. A thief with a grudge may make sure people think it was the one they hate; if enough believe it, the police look at that one too. A teenager’s best friend may swear they were together all night. Both are marked Only you know.'],
+      ['h', 'Witnesses and alibis'],
+      ['p', 'A break-in or a fire has witnesses: someone up late with a view of the street, someone walking home from the bar. A case file lists who told the police what they saw. Some saw it; a nosy neighbor with a grudge may name the one they can’t stand, and only you know they couldn’t have seen it. A good witness makes a charge stick and a jury more sure. Someone the police look at who was out with other people, or at home with the whole family, has an alibi and is cleared.'],
+      ['h', 'The officer knows your dad'],
+      ['p', 'An officer who likes a driver, or owes the family, may drive a drunk driver home instead of writing it up. It is marked Only you know, and an officer’s page says how many they let off and how many they booked. If one of them later hurts someone, the story comes out, the officer loses standing, and the council may be asked for an outside look at how the police treat people. An officer who can’t stand a family picks on its children.'],
       ['h', 'Jail and the family'],
       ['p', 'While someone is inside, the family stays. The town talks about them and money is short without the wage. A husband or wife drives out on visiting day or stops going, and may file for divorce. The children hear about it at school. The family’s Why rows say who is in jail.'],
       ['h', 'Getting it wrong'],
@@ -382,6 +390,8 @@
       ['p', 'On a person’s People tab, Bad blood shows their own grudges and feuds, and the ties list shows them in red: Feud, Can’t stand or Dislikes. Tap one to read how it got that way, then walk the causes back to where it started. Some go back decades.'],
       ['g', 'Open Only you know', 'go', 'secrets'],
       ['g', 'Open Bad blood', 'go', 'badblood'],
+      ['h', 'Somebody always notices a truck'],
+      ['p', 'Secrets get out because people see things. The neighbor who sees the same truck behind the same house every Tuesday, the one who sees a car outside the bar at two in the afternoon, or outside the clinic again. Those sightings are marked Only you know, and they are how most stories start.'],
       ['g', 'See threads to watch', 'go', 'threads'],
     ]],
     ['Legends and traditions', 'What the town says about itself', [

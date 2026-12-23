@@ -409,6 +409,9 @@
       const mk = ST.W.houseMarks(l), fam = ST.W.houseFamilies(l);
       let c = l.cd != null ? kv('Condition', (l.cd > 75 ? 'Well kept' : l.cd > 50 ? 'Lived in' : l.cd >= 35 ? 'Showing its age' : '<span class="tag role" style="margin-left:0">Needs work</span>')) : '';
       c += mk.map((m) => '<div class="krow">' + (m.ev > 0 ? btn('event', m.ev, 'nm', esc(m.t)) : esc(m.t)) + (m.s ? ' <span class="tag sec">Only you know</span>' : '') + '</div>').join('');
+      // Who can see whose porch (S6-B, D85), and a hedge put up after a fight.
+      const wn = ST.W.window ? ST.W.window(l) : null;
+      if (wn) { c += '<div class="krow">' + esc(wn.see) + '</div>'; c += wn.hedges.map((x) => '<div class="krow">' + (x.ev > 0 && T.ei[x.ev] ? btn('event', x.ev, 'nm', esc(x.t)) : esc(x.t)) + '</div>').join(''); }
       c += '<div class="krow"><span class="lbl">Families who’ve lived here</span> ' + (fam.length ? fam.map((f) => esc(f.t)).join('; ') : 'None yet') + '</div>';
       h += shead('This house') + '<div class="card">' + c + '</div>';
     }

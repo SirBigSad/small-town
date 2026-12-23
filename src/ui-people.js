@@ -246,6 +246,10 @@
     // Settled with the mill (S3-C, R56): only the player knows what they got.
     const se = gone || !W.settled ? null : W.settled(p);
     if (se) h += '<div class="card secret-card"><span class="tag sec">Only you know</span><p class="ctext ink">' + esc(se.text) + '</p><p class="ctext">' + esc(se.sub) + '</p>' + (once(se.ev) ? btn('event', se.ev, 'strainwhy', 'See it') : '') + '</div>';
+    // The officer's record (S6-B, R29) and what is held over whom (R22): only the player can see them.
+    const of = gone || !W.officer ? null : W.officer(p);
+    if (of) h += '<div class="card secret-card"><span class="tag sec">Only you know</span><p class="ctext ink">' + esc(of.text) + '</p><p class="ctext">' + esc(of.sub) + '</p>' + (once(of.ev) ? btn('event', of.ev, 'strainwhy', 'The last one') : '') + '</div>';
+    (gone || !W.leverage ? [] : W.leverage(p)).forEach((lv) => { h += '<div class="card secret-card"><span class="tag sec">Only you know</span><p class="ctext ink">' + esc(lv.text) + '</p>' + (once(lv.ev) ? btn('event', lv.ev, 'strainwhy', 'The last time') : btn('person', lv.id, 'strainwhy', 'See ' + esc(ST.full(P(lv.id))))) + '</div>'; });
     // On their mind (S2-C, D9): the one thing weighing on them most this week.
     // (The pills already have their card: their worry would only say it again.)
     const wo0 = gone || !W.worry ? null : W.worry(p), wo = wo0 && !(pi && wo0.ev > 0 && (p.why || {}).pills === wo0.ev) ? wo0 : null;

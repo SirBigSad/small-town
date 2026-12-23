@@ -383,6 +383,32 @@
     covered: (e, F) => F.p(e.w[0]) + ' swore ' + F.p(e.w[1]) + ' was at ' + his(P(e.w[0])) + ' house all night.'
   });
   Object.assign(CAT, { dredged: 'gossip', confided: 'gossip', betrayed: 'gossip', denied: 'love', lieout: 'love', planted: 'trouble', covered: 'trouble' });
+  // Stage S6-B (R24, R25, R22, R29, D85): a truck seen, witnesses and alibis, leaning on someone, an officer's favour, a hedge.
+  // "a red ’09 Ford" (x.col, x.y, x.mk on a 'seen' event).
+  ST.truckW = (x) => (x && x.mk ? (ST.D.COLORS[x.col] || '') + (x.y ? ' ’' + String(x.y).slice(2) : '') + ' ' + x.mk : 'truck').replace(/^ /, '');
+  const SEENAT = { bar: ['outside the bar again in the middle of the afternoon', 'going into the bar again in the middle of the afternoon'], clinic: ['at the clinic again', 'going into the clinic again'] };
+  const NIGHTW = (h) => (h >= 21 || h < 6 ? 'that night' : 'that day');
+  const ALIBIAT = { bar: 'at the bar', mill: 'on shift at the mill', church: 'at church', diner: 'at the diner', school: 'at the school', home: 'at home with the family' };
+  Object.assign(TXT, {
+    seen: (e, F) => {
+      const x = e.x || {}, b = P(e.w[1]), pl = x.at === 'lover' ? 'the ' + (x.ln || 'other') + ' place' : '';
+      if (x.at === 'lover') return x.walk ? F.p(e.w[0]) + ' saw ' + F.p(e.w[1]) + ' walking up to ' + pl + ' after dark again.' : F.p(e.w[0]) + ' noticed ' + F.p(e.w[1]) + '’s ' + ST.truckW(x) + ' parked behind ' + pl + ' again.';
+      if (x.at === 'bank') return x.walk ? F.p(e.w[0]) + ' saw ' + F.p(e.w[1]) + ' coming out of the bank with the manager, looking worried.' : F.p(e.w[0]) + ' noticed ' + F.p(e.w[1]) + '’s ' + ST.truckW(x) + ' outside the bank, and ' + he(b) + ' came out looking worried.';
+      const at = SEENAT[x.at] || SEENAT.clinic;
+      return x.walk ? F.p(e.w[0]) + ' saw ' + F.p(e.w[1]) + ' ' + at[1] + '.' : F.p(e.w[0]) + ' noticed ' + F.p(e.w[1]) + '’s ' + ST.truckW(x) + ' ' + at[0] + '.';
+    },
+    witness: (e, F, T) => { const x = e.x || {}, ce = T && e.c ? T.ei[e.c[0]] : null, nt = NIGHTW(ce ? ce.h : 23); return F.p(e.w[0]) + ' told the police ' + he(P(e.w[0])) + ' saw ' + F.p(e.w[1]) + (x.how === 'bar' ? ' on the way home from the bar ' + nt : x.st ? ' on ' + x.st + ' ' + nt : ' nearby ' + nt) + '.'; },
+    alibi: (e, F, T) => { const x = e.x || {}, ce = T && e.c ? T.ei[e.c[0]] : null, nt = NIGHTW(ce ? ce.h : 23), n = x.n || 2; return x.at === 'home' ? F.p(e.w[0]) + ' was at home with the family ' + nt + ', and they all said so.' : F.p(e.w[0]) + ' was ' + (ALIBIAT[x.at] || 'out') + ' with ' + (n >= 8 ? 'a crowd of people' : (NUMW[n] || n) + ' people') + ' ' + nt + ', so it couldn’t have been ' + him(P(e.w[0])) + '.'; },
+    pressed: (e, F) => {
+      const x = e.x || {}, a = P(e.w[0]), b = P(e.w[1]), what = ST.secretWord(x.k, b), why = ' ' + F.p(e.w[0]) + ' knows about ' + what + '.';
+      if (x.u === 'vote') return F.p(e.w[1]) + ' voted ' + F.p(e.w[0]) + '’s way on ' + (ST.D.ISSUES[x.is] || 'the question') + '.' + why;
+      if (x.u === 'hire') return F.p(e.w[1]) + ' gave ' + (x.kid != null && x.kid !== e.w[0] && P(x.kid) ? F.p(x.kid) : F.p(e.w[0])) + ' a job.' + why;
+      return F.p(e.w[1]) + ' let ' + F.p(e.w[0]) + ' off the money ' + he(a) + ' owed.' + why;
+    },
+    letoff: (e, F) => F.p(e.w[1]) + ' pulled ' + F.p(e.w[0]) + ' over drunk one night and drove ' + him(P(e.w[0])) + ' home instead of writing it up.',
+    hedge: (e, F) => F.p(e.w[0]) + ' planted a hedge along the ' + ((e.x && e.x.ln) || 'neighbors’') + ' side.'
+  });
+  Object.assign(CAT, { seen: 'gossip', witness: 'trouble', alibi: 'trouble', pressed: 'trouble', letoff: 'trouble', hedge: 'trouble' });
   Object.assign(CAT, { vfdretire: 'town', torch: 'town', pancake: 'town', rivalopen: 'work', pricewar: 'money', warover: 'work', farmback: 'work', farmsold: 'money', titlerun: 'school', gteam: 'school', ggame: 'school', gseason: 'school', gtitle: 'school' });
   Object.assign(CAT, { shortweeks: 'work', fullweeks: 'work', millrumor: 'gossip', millfight: 'town', millnotice: 'work', millreprieve: 'work', leanyear: 'money', shoplocal: 'town', shophit: 'work', petition: 'town', staked: 'town', newhouse: 'town', tight: 'money', secondjob: 'money', bill: 'money' });
 
@@ -654,6 +680,12 @@
     lieout: (e, p) => (e.w[1] === p.id ? 'I asked once and was told no. I believed it. I won’t make that mistake twice.' : mine(e, p) ? 'It came out. All of it. The lie is worse than the rest, ' + nm1(e.w[1]) + ' says.' : ''),
     planted: (e, p) => (mine(e, p) ? 'Let them look at ' + nm1(e.w[1]) + ' for a change.' : ''),
     covered: (e, p) => (mine(e, p) ? 'Told them ' + nm1(e.w[1]) + ' was at my house. That’s what friends do.' : ''),
+    seen: (e, p) => (mine(e, p) ? (e.x && e.x.at === 'lover' ? 'That truck was behind the ' + (e.x.ln || '') + ' place again. I know what I saw.' : 'Saw ' + nm1(e.w[1]) + ' again today. I won’t say anything. Not yet.') : ''),
+    witness: (e, p) => (mine(e, p) ? 'Told the police what I saw. ' + (e.x && e.x.t ? 'I’m sure of it.' : 'Pretty sure, anyway.') : e.w[1] === p.id ? 'The police came by. Somebody says they saw me. I don’t know what to say.' : ''),
+    alibi: (e, p) => (mine(e, p) ? 'They asked where I was that night. Good thing I wasn’t alone.' : ''),
+    pressed: (e, p) => (e.w[1] === p.id ? nm1(e.w[0]) + ' came to see me again. I did what ' + (P(e.w[0]) ? ST.pro(P(e.w[0]), 'he') : 'they') + ' wanted. I can’t look at myself.' : mine(e, p) ? nm1(e.w[1]) + ' knows what’s good for ' + (P(e.w[1]) ? ST.pro(P(e.w[1]), 'him') : 'them') + '.' : ''),
+    letoff: (e, p) => (mine(e, p) ? 'Got pulled over. Got a ride home instead. Won’t happen again.' : e.w[1] === p.id ? 'Drove ' + nm1(e.w[0]) + ' home tonight. Didn’t write it up.' : ''),
+    hedge: (e, p) => (mine(e, p) ? 'The hedge went in today. Let them look at that.' : ''),
     spotted: (e, p) => (mine(e, p) ? 'Saw a glow out the window at three in the morning. Called it in and ran over with a hose.' : 'They say ' + nm1(e.w[0]) + ' saw the fire first. We owe ' + (P(e.w[0]) ? ST.pro(P(e.w[0]), 'him') : 'them') + ' everything.')
   });
   // A small moment told by someone in it: "{0} brought {1} a pie" becomes "Shelby brought me a pie" in the diary of {1}.

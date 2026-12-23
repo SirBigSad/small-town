@@ -561,6 +561,71 @@ FORCE.push(['S6', 'denied', (C) => {
     const r = ST.rumor('affair', [s.id, o.id], e, [s.id, o.id]); r.kn[p.id] = 0; (p.kn = p.kn || []).push(r.i); p.cf = [r.i, -1, 0]; C.__dn.push(p.id);
   }
 }, 0.05, (C) => (!C.__dn.length ? 'no couple to test' : C.E.some((e) => e.k === 'denied' && C.__dn.indexOf(e.w[1]) >= 0) ? null : 'none of ' + C.__dn.length + ' cheaters with no honesty, asked by a husband or wife who trusts them, denied it')]);
+// S6-B (R24, R25, R22, R29, D85): somebody notices a truck, witnesses and alibis, leverage, the officer, sightlines.
+// S6B adds up over the three towns' pasts (in the test process only): the lover's-place sightings and how many had a
+// line from the window; cases with a true witness clue on whoever did it, and the rest, with how many of each convicted
+// the right one.
+const S6B = { lov: 0, lovSl: 0, wt: 0, wtOk: 0, wn: 0, wnOk: 0 };
+const s6bAdd = (T) => {
+  T.E.forEach((e) => { if (e.k === 'seen' && e.x && e.x.at === 'lover') { S6B.lov++; if (e.x.sl) S6B.lovSl++; } });
+  (T.cases || []).forEach((c) => { if (c.cu < 0 || c.st === 'open' || c.st === 'trial' || !{ burglary: 1, arson: 1, theft: 1 }[c.k]) return; const t = (c.wit || []).some((w) => w[2] && w[1] === c.cu), ok = c.verdict && c.def === c.cu ? 1 : 0; if (t) { S6B.wt++; S6B.wtOk += ok; } else { S6B.wn++; S6B.wnOk += ok; } });
+};
+EXPECT.push(
+  ['S6', 'seen', 20, 2, 'somebody notices a truck behind the wrong house, or outside the bar, the bank or the clinic'],
+  ['S6', 'witness', 4, 0, 'a break-in or a fire with someone who saw something'],
+  ['S6', 'alibi', 1, 0, 'someone the police looked at was out with other people'],
+  ['S6', 'letoff', 3, 0, 'an officer drives a drunk driver home'],
+  ['S6', (T, w) => { const pol = ST.firstLot('police'), n = pol && pol.biz ? pol.biz.staff.filter((id) => T.P[id] && !T.P[id].d).length : 0; return n >= 2 ? null : 'only ' + n + ' at the police station (' + w + ')'; }, 'the police station has at least two'],
+  ['S6', (T) => { for (const id of T.live) { const p = T.P[id]; if (p.aw || (T.day - p.b) / 365.25 < 16 || p.hh < 0) continue; const h = T.H[p.hh]; if (!h || !h.truck) continue; const t = ST.lt(p, 'truck'); if (!t || t.indexOf(ST.D.COLORS[ST.truckCol(h)]) < 0 || t.indexOf(h.truck.mk) < 0) return ST.full(p) + '’s little things say ' + t + ' for the household’s ' + ST.D.COLORS[ST.truckCol(h)] + ' ' + h.truck.mk; } return null; }, 'Little things name the truck the town sees (D12 = R24)'],
+  ['S6', (T) => { const e = T.E.find((x) => (x.k === 'letoff' && !(x.c || []).some((c) => T.ei[c])) || ((x.k === 'witness' || x.k === 'alibi') && !(x.x && T.cases[x.x.cs] && (x.c || []).indexOf(T.cases[x.x.cs].ev) >= 0)) || (x.k === 'hedge' && !cites(T, x, ['feud', 'argue'])) || (x.k === 'seen' && !(x.c && x.c.length && T.ei[x.c[0]]))); return e ? 'a ' + e.k + ' with no cause on record: ' + ST.text(e) : null; }, 'letoff cites the drinking, witnesses and alibis their case, a hedge its fight, a sighting its secret'],
+  ['S6', (T) => { const e = T.E.find((x) => x.k === 'seen' && x.x && x.x.at === 'lover' && T.R[x.x.r] && !T.R[x.x.r].dead && T.R[x.x.r].kn[x.w[0]] == null && !(T.P[x.w[0]] && (T.P[x.w[0]].ko || []).indexOf(x.x.r) >= 0) && !(T.P[x.w[0]] && T.P[x.w[0]].d)); return e ? 'whoever saw it never heard the story: ' + ST.text(e) : null; }, 'whoever sees it knows the story'],
+  ['S6', (T) => { const h = (T.hk || []).find((x) => !T.P[x[0]] || !T.P[x[1]] || !T.R[x[2]] || x[0] === x[1]); return h ? 'a hold over someone with nobody or no story: ' + h.join(', ') : null; }, 'every hold has a holder, a subject and a story'],
+  ['S6', (T) => { for (let i = 0; i < T.L.length; i++) { const l = T.L[i]; if (l.hedge && (l.hgl == null || ST.sightlines(i).indexOf(l.hgl) >= 0)) return 'a hedge on lot ' + i + ' that still sees its neighbor'; } return null; }, 'a hedge shuts out the house it was planted against'],
+  ['S6', (T, w) => {
+    if (w === 'hist') { s6bAdd(T); return null; }
+    const out = [];
+    if (S6B.lov >= 10 && S6B.lovSl < 0.5 * S6B.lov) out.push('only ' + S6B.lovSl + ' of ' + S6B.lov + ' trucks seen behind a lover’s place were seen from a window with a view of it');
+    if (S6B.wt >= 4 && S6B.wn >= 4 && S6B.wtOk / S6B.wt < S6B.wnOk / S6B.wn) out.push('cases with a true witness convicted the right one ' + S6B.wtOk + ' of ' + S6B.wt + ', the rest ' + S6B.wnOk + ' of ' + S6B.wn);
+    return out.length ? out.join('; ') : null;
+  }, 'a truck seen from a window that sees it; a true witness helps convict the right one']
+);
+// An officer fond of a hard drinker drives him home; when he later crashes drunk the crash names the night he was let off.
+FORCE.push(['S6', 'letoff', (C) => {
+  const pol = ST.firstLot('police'); if (!pol || !pol.biz.staff.length) return;
+  const p = C.live.map((id) => C.P[id]).find((q) => ST.here(q) && !q.aw && !q.jail && q.drink >= 2 && ST.drives(q) && q.why.drinking != null && pol.biz.staff.indexOf(q.id) < 0) || C.live.map((id) => C.P[id]).find((q) => ST.here(q) && !q.aw && !q.jail && ST.drives(q) && pol.biz.staff.indexOf(q.id) < 0);
+  if (!p) return; if (p.why.drinking == null || !C.ei[p.why.drinking]) { p.drink = 3; p.why.drinking = ST.X.hold(ST.ev('drinking', [p.id], { m: 2 })); }
+  pol.biz.staff.forEach((id) => { const o = C.P[id]; if (o) { ST.bump(o, p, 100, 100); o.t[ST.D.TR.kind] = 95; o.lean = 30; } });
+  p.rep = 60; const s = ST.stopped(p); C.__lo = [p.id, s.e];
+  if (s.e >= 0) ST.crash(p, true);
+}, 0.01, (C) => { if (!C.__lo) return 'no driver to test'; const [id, le] = C.__lo; if (le < 0) return 'an officer fond of a well-liked drinker booked him'; if (!(C.ei[le].c || []).some((c) => C.ei[c])) return 'the letting off cites no drinking'; const cr = C.E.find((e) => e.k === 'crash' && e.w[0] === id && e.i > le); return !cr || (cr.c || []).indexOf(le) >= 0 ? null : 'the drunk crash after the letting off does not name it'; }]);
+// Fights over the fence between neighbors who can see each other's door: one family plants a hedge.
+FORCE.push(['S6', 'hedge', (C) => {
+  let n = 0;
+  for (let i = 0; i < C.H.length && n < 15; i++) {
+    const h = C.H[i]; if (h.gone || !h.m.length || h.pl < 0 || C.L[h.pl].k !== 'home' || C.L[h.pl].hedge) continue;
+    const a = ST.adults(h)[0]; if (!a) continue;
+    const o = ST.nbHH(h).map((j) => C.H[j]).find((x) => x && !x.gone && x.m.length && x.pl >= 0 && ST.sees(h.pl, x.pl) && ST.adults(x)[0]); if (!o) continue;
+    const b = ST.adults(o)[0]; ST.ev('feud', [a.id, b.id], { m: 2 }); ST.ev('argue', [a.id, b.id], { m: 1, x: { t: 'the fence line' } }); n++;
+  }
+}, 0.01, 'hedge']);
+// Someone not very honest finds out a shop owner is having an affair: he gets his son a job there, or himself.
+FORCE.push(['S6', 'pressed', (C) => {
+  const ow = C.live.map((id) => C.P[id]).filter((s) => ST.here(s) && !s.aw && !s.jail && s.job && s.job.role === 'owner' && C.L[s.job.pl].biz && !C.L[s.job.pl].biz.closed);
+  let n = 0; ST.TEST.press = 10;
+  for (const s of ow) {
+    if (n >= 3) break;
+    const q = C.live.map((id) => C.P[id]).find((x) => ST.here(x) && !x.aw && !x.jail && !x.job && (C.day - x.b) / 365.25 > 25 && (C.day - x.b) / 365.25 < 60 && x.hh !== s.hh && x.sp !== s.id && !ST.kin(x, s) && !(C.__pq || []).some((y) => y[0] === x.id));
+    const o = C.live.map((id) => C.P[id]).find((x) => ST.here(x) && x.sex !== s.sex && x.id !== s.id && x.hh !== s.hh && (C.day - x.b) / 365.25 > 20 && q && x.id !== q.id);
+    if (!q || !o) continue;
+    q.t[ST.D.TR.honest] = 5; q.st = 'jobless';
+    const e = ST.X.hold(ST.ev('affair', [s.id, o.id], { m: 2, x: { s: 1 } })), r = ST.rumor('affair', [s.id, o.id], e, [s.id, o.id]);
+    ST.learn(q, r, 0, null); (C.__pq = C.__pq || []).push([q.id, s.id]); n++;
+    // (Shops seldom have a job open, so he also owes the owner money: the hold can make it go away.)
+    const sh = ST.HH(s), qh = ST.HH(q);
+    // (and he has little put by, or he would pay it straight back: a debt is repaid once the borrower has over 3,000.)
+    if (sh && qh && sh !== qh) { if (qh.sav > 1000) ST.mv('h', qh, 'out', null, qh.sav - 1000, 'test'); const amt = 1500; ST.mv('h', sh, 'h', qh, amt, 'loan'); const le = ST.ev('loan', [s.id, q.id], { m: 2, x: { amt: amt, s: 1 } }); C.D.push({ i: C.D.length, a: s.id, b: q.id, bh: qh.i, amt: amt, d: C.day, ev: le, paid: 0, bad: 0 }); ST.X.promise('pay', q, s, le, C.day + 1100, { amt: amt }); }
+  }
+}, 0.3, (C) => (!C.__pq ? 'no shop owner to test' : !C.hk.some((h) => C.__pq.some((x) => x[0] === h[0] && x[1] === h[1])) && !C.E.some((e) => e.k === 'pressed') ? 'nobody who learned a shop owner’s affair holds it over them' : C.E.some((e) => e.k === 'pressed' && C.__pq.some((x) => x[0] === e.w[0] && x[1] === e.w[1])) ? null : 'held over ' + C.__pq.length + ' shop owners for four months, never used')]);
 // Kinds too rare for 3 towns that must happen at least once in tests/many.js's 40 towns (its --kinds count).
 const MANYKINDS = ['displaced', 'rebuilt', 'spared', 'livedown', 'brokeagain', 'askedmoney', 'twodinners', 'huntaccident', 'truckclip', 'sidewalkfall'];
 

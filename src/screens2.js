@@ -68,7 +68,7 @@
   // ---------- a household's belongings ----------
   UI.hhMore = (A, h0, pl) => {
     const now = A.now(); let h = '<div class="shead"><span class="lbl">Belongings</span></div><div class="card">';
-    h += kv('In the driveway', h0.truck ? 'A ’' + String(h0.truck.y).slice(2) + ' ' + h0.truck.mk + (h0.truck.c < 25 ? ', on its last legs' : h0.truck.c < 55 ? ', rough but running' : ', runs fine') : 'Nothing. They walk or catch rides.');
+    h += kv('In the driveway', h0.truck ? (ST.W && ST.W.truck ? ST.W.truck(h0) : 'A ’' + String(h0.truck.y).slice(2) + ' ' + h0.truck.mk) + /* S6-B: the colour the town knows it by */ (h0.truck.c < 25 ? ', on its last legs' : h0.truck.c < 55 ? ', rough but running' : ', runs fine') : 'Nothing. They walk or catch rides.');
     if (pl && (pl.k === 'home' || pl.k === 'farm') && pl.cd != null) h += kv('The house', pl.cd > 75 ? 'Well kept' : pl.cd > 50 ? 'Lived in' : pl.cd >= 35 ? 'Showing its age' : '<span class="tag role" style="margin-left:0">' + (pl.cd > 25 ? 'Needs work' : 'Falling apart') + '</span>') + bar(pl.cd, pl.cd < 30 ? 'var(--trouble)' : 'var(--family)') + (pl.k === 'home' ? kv('Worth about', money(X.value(pl))) + (h0.own ? kv('Property tax', money(Math.round(X.value(pl) * 0.0165 * ST.T.bud.rate)) + ' a year') : '') : '');
     (h0.hl || []).forEach((t) => { h += UI.heirRow(A, t, h0); });
     return h + '</div>';
@@ -124,6 +124,9 @@
     h += '<div class="card hot"><div>' + (c.fixed || (c.verdict && c.def === c.cu) ? '<span class="tag">The truth</span>' : secret) + '</div><div class="ctitle">' + (cu ? linked(LINK.p(cu.id)) + ' did it.' : 'Nobody did it. It was an accident.') + '</div>' + (c.wrong && c.fixed ? '<div class="ctext">' + linked(LINK.p(c.def)) + ' was convicted of it first. The truth came out later.</div>' : c.wrong ? '<div class="ctext">The wrong person was convicted.</div>' : c.st === 'cold' && cu ? '<div class="ctext">The police never worked it out.</div>' : c.verdict === 0 && c.def === c.cu ? '<div class="ctext">The jury let ' + ST.pro(cu, 'him') + ' go.</div>' : '') + '</div>';
     h += shead('What the police think');
     h += '<div class="card">' + kv('Status', c.st === 'open' ? 'Open' : c.st === 'trial' ? 'Charged, waiting for trial' : c.st === 'cold' ? 'Gone cold' : c.wrong && c.fixed ? 'Closed. The first conviction was wrong.' : c.verdict ? 'Closed with a conviction' : 'Closed, nobody convicted') + kv('Questioned', c.sus.length ? c.sus.map(nm).join(', ') : 'Nobody yet') + (c.def != null ? kv('Charged', nm(c.def)) : '') + (c.evd != null ? kv('The evidence', c.evd > 0.65 ? 'Strong' : c.evd > 0.4 ? 'Fair' : 'Thin') : '') + '</div>';
+    // Witnesses (S6-B, R25): who told the police what they saw; a false one is marked for the player alone.
+    if (c.wit && c.wit.length) { h += shead('Witnesses · ' + c.wit.length); h += '<div class="list">' + c.wit.map((w) => { const q = P(w[0]), n = P(w[1]); return q ? prow(q, null, 'Saw ' + (n ? esc(n.fn + ' ' + n.ln) : 'someone') + (w[2] ? '' : ' <span class="tag sec">Only you know: ' + esc(ST.pro(q, 'he')) + ' couldn’t have seen that</span>')) : ''; }).join('') + '</div>'; }
+    if (c.al && c.al.length) h += '<div class="card">' + kv('Cleared, with an alibi', c.al.map(nm).join(', ')) + '</div>';
     if (c.jury) { h += shead('The jury · ' + c.g + ' of ' + c.jury.length + ' said guilty'); h += '<div class="list">' + c.jury.map(P).map((j, i) => prow(j, null, c.votes[i] ? '<span style="color:var(--trouble)">Guilty</span>' : 'Not guilty')).join('') + '</div>'; }
     const evs = T.E.filter((x) => x.x && x.x.cs === c.i && ST.visible(x, now));
     if (evs.length) h += shead('How it went') + '<div class="list">' + evs.map((x) => erow(x, now, true)).join('') + '</div>';

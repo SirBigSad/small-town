@@ -116,6 +116,48 @@
     const amt = e.x && e.x.amt ? ' for ' + ST.cash(e.x.amt, e.d) : '';
     return { text: 'The family settled with the mill over the creek in ' + ST.year(e.d) + amt + '.', sub: 'They signed a paper never to talk about it.', ev: e.i };
   };
+  // ---------- S6-B: the truck, the kitchen window, the officer, leverage ----------
+  // The household's truck as the town knows it: "A red ’09 Ford" (R24), or ''.
+  W.truck = (h) => { if (!h || h.gone || !h.truck) return ''; const c = ST.truckCol ? ST.truckCol(h) : 0; return cap(ST.D.COLORS[c] + ' ’' + String(h.truck.y).slice(2) + ' ' + h.truck.mk); };
+  // From the kitchen window (D85): the doors a house can see, nearest first, three at most: "the Lowry back door, the
+  // Pike porch"; and a hedge on either side: "A hedge along the Pike side since 2031".
+  const DOORW = ['back door', 'porch', 'front step', 'drive', 'kitchen window'];
+  W.window = (l) => {
+    const T = ST.T; if (!l || !ST.sightlines) return null;
+    const ls = ST.sightlines(l.i), out = [];
+    for (let n = 0; n < ls.length && out.length < 3; n++) {
+      const o = T.L[ls[n]], h = o.hh.length ? T.H[o.hh[0]] : null;
+      if (o.k === 'apts') out.push('the apartments'); else if (o.k === 'trailer') out.push('the trailer park'); else if (!h) out.push('the empty house on ' + o.st);
+      else out.push('the ' + ST.hhName(h).replace(/^The /, '') + ' ' + (o.k === 'farm' ? 'farmyard' : DOORW[Math.floor(ST.hash(l.i, o.i, 7) * DOORW.length) % DOORW.length]));
+    }
+    const hg = [];
+    const side = (j) => { const o = T.L[j]; const h = o && o.hh.length ? T.H[o.hh[0]] : null; return h ? ST.hhName(h).replace(/^The /, '') : 'empty house’s'; };
+    if (l.hedge && l.hgl != null && T.L[l.hgl]) hg.push({ t: 'A hedge along the ' + side(l.hgl) + ' side since ' + ST.year(l.hedge), ev: l.hge });
+    for (let j = 0; j < T.L.length; j++) { const o = T.L[j]; if (o.hedge && o.hgl === l.i) hg.push({ t: 'The ' + side(j) + ' hedge since ' + ST.year(o.hedge), ev: o.hge }); }
+    return { see: out.length ? 'From the kitchen window: ' + out.join(', ') : 'From the kitchen window: nobody’s door', hedges: hg };
+  };
+  // An officer's record (R29, Only you know): how many drunk drivers they drove home and how many they booked.
+  W.officer = (p) => {
+    const T = ST.T; if (!p || p.d || !p.job || T.L[p.job.pl].k !== 'police') return null;
+    let off = 0, bk = 0, last = -1;
+    for (let i = 0; i < T.E.length; i++) { const e = T.E[i]; if (e.k === 'letoff' && e.w[1] === p.id) { off++; last = e.i; } else if (e.k === 'dui' && e.x && e.x.of === p.id) bk++; }
+    if (!off) return null;
+    const nw = (n) => (n < NUMW.length ? NUMW[n].toLowerCase() : ST.num(n));
+    return { text: 'Let off ' + nw(off) + (off === 1 ? ' driver' : ' drivers') + ', booked ' + nw(bk) + '.', sub: off > bk ? 'Drives more drunks home than ' + ST.pro(p, 'he') + ' writes up.' : 'Most get written up. Not all.', ev: last };
+  };
+  // Leverage (R22, Only you know): what someone holds over someone, or what is held over them. [{ text, ev, id }]
+  W.leverage = (p) => {
+    const T = ST.T, out = []; if (!p || p.d) return out;
+    const last = (a, b) => { for (let i = T.E.length - 1; i >= 0; i--) { const e = T.E[i]; if (e.k === 'pressed' && e.w[0] === a && e.w[1] === b) return e.i; } return -1; };
+    (T.hk || []).forEach((h) => {
+      const r = T.R[h[2]], q = P(h[0]), s = P(h[1]); if (!r || !q || !s || h[3] >= 9) return;
+      const what = ST.secretWord ? ST.secretWord(r.k, s) : 'a secret', n = h[3] >= 9 ? 0 : h[3];
+      const tw = (k) => (k === 1 ? 'once' : k === 2 ? 'twice' : k + ' times');
+      if (h[0] === p.id) out.push({ text: 'Has something on ' + ST.full(s) + ': ' + what + '. ' + (n ? 'Has used it ' + tw(n) + '.' : 'Keeping it for when it counts.'), ev: last(q.id, s.id), id: s.id });
+      else if (h[1] === p.id) out.push({ text: ST.full(q) + ' has something on ' + ST.pro(p, 'him') + ': ' + what + '.' + (n ? ' ' + cap(ST.pro(p, 'he')) + ' has given in ' + tw(n) + '.' : ''), ev: last(q.id, s.id), id: q.id });
+    });
+    return out.map((x) => Object.assign(x, { text: W.adult(x.text) }));
+  };
   // S2-C (D9): what is on someone's mind (ST.worry, sim6.js), in plain words: { text, ev } or null, such as "Whether
   // the mill lasts until he is 62. He hasn’t said it to Pam." Only you know. Display only.
   const CONDW = { back: 'back', hand: 'hand', heart: 'heart', lungs: 'lungs', sugar: 'sugar', bp: 'blood pressure', arth: 'joints', knees: 'knees', ears: 'hearing', mem: 'memory' };
@@ -446,6 +488,7 @@
     const s = lt('song'); if (s) add(ST.pro(p, 'His') + ' song at 16', '“' + s + '”');
     add('Cats or dogs', PETW[lt('pet')]);
     add('Mornings', lt('early') === 'early' ? 'Up with the sun' : 'Not a morning person');
+    add('Drives', lt('truck')); // (S6-B: the household's truck, the colour the town knows it by)
     return out;
   };
   // For someone who has died the card tells them as they were: no "now", the past tense where a line needs it.
@@ -1251,6 +1294,9 @@
     confessed: (e, x, a) => a && a + ' comes clean about the talk',
     dredged: (e, x, a, b) => b && (x.at === 'wed' ? 'An old story comes up at ' + b + '’s child’s wedding' : 'An old story follows ' + b + ' to candidates’ night'),
     betrayed: (e, x, a, b) => a && b && b + ' tells what ' + a + ' said in confidence',
+    pressed: (e, x, a, b) => a && b && b + ' gives in to ' + a,
+    witness: (e, x, a, b) => a && b && a + ' tells the police about ' + b,
+    alibi: (e, x, a) => a && a + ' is in the clear',
     lieout: (e, x, a, b) => a && b && b + ' finds out ' + a + ' lied',
     jailed: (e, x, a) => a && (x.mo >= 200 ? a + ' goes to prison' : a + ' gets ' + x.mo + ' months in the county jail'),
     killing: (e, x, a, b) => a && b && a + ' kills ' + b + ' outside the bar',
@@ -1634,7 +1680,7 @@
   // A story about one of your people is its own item, first. Two or more births, deaths, weddings, moves or police and
   // court stories make one item each, a step above the biggest of them. Small moments (two or more) come last, oldest
   // first, up to four to a card, each card saying which days it covers. Everything else stays one item per story.
-  const GROUPK = { birth: 'births', death: 'deaths', wedding: 'weddings', arrived: 'moves', left: 'moves', scattered: 'moves', arrest: 'cases', charged: 'cases', verdict: 'cases', jailed: 'cases', questioned: 'cases', confess: 'cases', cold: 'cases', anniv: 'small', lifted: 'small', outburst: 'cases', buck: 'small', firstdeer: 'small', trip: 'small', hens: 'small', rooster: 'small', dogbite: 'cases', windfall: 'money', keptit: 'money', brokeagain: 'money', loandenied: 'money', boughtrent: 'money', evicted: 'money', underwater: 'money', askedmoney: 'money' };
+  const GROUPK = { birth: 'births', death: 'deaths', wedding: 'weddings', arrived: 'moves', left: 'moves', scattered: 'moves', arrest: 'cases', charged: 'cases', verdict: 'cases', jailed: 'cases', questioned: 'cases', confess: 'cases', cold: 'cases', anniv: 'small', lifted: 'small', outburst: 'cases', buck: 'small', firstdeer: 'small', trip: 'small', hens: 'small', rooster: 'small', dogbite: 'cases', witness: 'cases', alibi: 'cases', hedge: 'small', windfall: 'money', keptit: 'money', brokeagain: 'money', loandenied: 'money', boughtrent: 'money', evicted: 'money', underwater: 'money', askedmoney: 'money' };
   const GROUPPOSE = { births: 'cheer', deaths: 'sad', weddings: 'blush', moves: 'talk', cases: 'squint', small: 'talk', money: 'cheer' };
   const MONEYBAD = { loandenied: 1, evicted: 1, underwater: 1, brokeagain: 1 };
   // The kind of card a story goes on when there are two or more like it: small moments all go together, last.
@@ -1785,6 +1831,11 @@
     if (item.kind === 'one' && item.e.k === 'huntaccident') return { text: v('huntaccident', ['A hunting accident. The worst kind of news from camp.', 'Somebody got shot in the woods. Wear your orange, everybody.']), pose: 'sad' };
     if (item.kind === 'one' && item.e.k === 'trip') return { text: v('trip', ['Shutdown week. Somebody went somewhere nice.', 'A week off from the mill, and out of town.']), pose: 'cheer' };
     if (item.kind === 'one' && item.e.k === 'shutdown') return { text: v('shutdown', ['The mill is quiet this week.', 'Shutdown week. You can hear the creek from Main St.']), pose: 'talk' };
+    // S6-B: a witness and an alibi are public (the police talk); a truck seen, a let-off and leaning on someone are
+    // secrets and never reach Catch up, so Roger has no line for them.
+    if (item.kind === 'one' && item.e.k === 'witness') return { text: v('witness', ['Somebody saw something. Or says so.', 'A witness! The police perk up.', 'Somebody was looking out the window that night.']), pose: 'squint' };
+    if (item.kind === 'one' && item.e.k === 'alibi') return { text: v('alibi', ['Cleared. A room full of people says so.', 'Good thing they weren’t home alone.']), pose: 'talk' };
+    if (item.kind === 'one' && item.e.k === 'hedge') return { text: v('hedge', ['A hedge. That’s one way to end an argument.', 'Good fences, they say. This is a hedge.']), pose: 'talk' };
     if (item.kind === 'one' && item.e.k === 'dogbite') return { text: v('dogbite', ['A dog bite next door. That will be a long winter on that street.', 'Somebody’s dog bit the neighbor’s kid. Now it’s a council thing.']), pose: 'squint' };
     if (item.kind === 'one' && item.e.k === 'rooster') return { text: v('rooster', ['That rooster again.', 'Cock-a-doodle-don’t.']), pose: 'giggle' };
     if (item.kind === 'one' && item.e.k === 'hens') return { text: v('hens', ['Fresh eggs on that street now.', 'Hens! And a rooster. The neighbors will hear about it.']), pose: 'giggle' };

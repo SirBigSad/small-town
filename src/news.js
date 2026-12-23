@@ -13,6 +13,9 @@
     items: [
       { t: 'The town never forgets: old talk comes back at the worst time.', try: 'Open the Town tab: under Town at a glance, tap Old talk and open someone on the list. Their Details page lists the old talk people still remember, faded. Around an election, Catch up may show someone asking a candidate if they remember a certain year.' },
       { t: 'Secrets told to a friend can come out when the friendship breaks, and people lie: a denial, a rumor planted on a rival.', try: 'Open someone with a secret of their own: on their Now tab, under Only you know, the secret says who they told (“Told Kim in 2026”). Open Bad blood: a friend who told everyone says they told a secret.' },
+      { t: 'Somebody always notices a truck, and somebody can use what they know to change a vote.', try: 'Open the Town tab, then Only you know: look for a story that began with someone noticing a truck. Open a council member with a secret: under Only you know on the Now tab it may say who has something on them, and how they voted.' },
+      { t: 'Break-ins and fires have witnesses and alibis, and the officer knows your dad.', try: 'Open the Town tab, Crime and courts, and a break-in: the case file lists Witnesses, with an Only you know mark on one who couldn’t have seen it. Open a police officer: Only you know may say how many drunk drivers they let off.' },
+      { t: 'Who can see whose porch matters: a hedge after a fight blocks the view.', try: 'Open a house on the Map: This house says what you can see from the kitchen window. The household page says what is in the driveway, with its color.' },
       'Not yet tried on a phone.'
     ]
   };
