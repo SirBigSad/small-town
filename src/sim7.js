@@ -91,7 +91,6 @@
         }
       } else if (u && u[p.id] > 0) { delete u[p.id]; if (!Object.keys(u).length) delete f.u; }
     }
-    sendHomeYear(T);
   });
   // Picked on at school: a hard name makes it likelier, a good one less (sim4.js childhood()).
   X.bullyX = (p) => { const s = ST.famS(p); return s < 0 ? 1 + Math.min(1, -s / 30) : Math.max(0.6, 1 - s / 60); };
@@ -126,9 +125,10 @@
   };
   // Once a year, a grown child with money to spare starts sending some home to a parent over 60 whose household is
   // broke or counting the coffee can (the hard stretch is the cause).
-  function sendHomeYear(T) {
-    for (let i = 0; i < T.H.length; i++) {
-      const h = T.H[i]; if (h.gone || !h.m.length || h.rem || h.sav < 3000) continue;
+  // (S5-D, Y11: each household on its own day of the year, sim8.js's day bucket, not every one on January 1.)
+  ST.sendHomeYear = (T, h) => {
+    {
+      if (h.gone || !h.m.length || h.rem || h.sav < 3000) return;
       const ad = ST.adults(h); let to = null, cause = -1, who = null;
       for (let j = 0; j < ad.length && !to; j++) {
         const c = ad[j];
@@ -141,11 +141,11 @@
           if (why > 0) { to = qh; cause = why; who = c; break; }
         }
       }
-      if (!to || !ch(0.3)) continue;
+      if (!to || !ch(0.3)) return;
       h.rem = 100 + ri(16) * 10; h.remTo = to.i;
       ev('sendhome', [who.id], { m: 1, c: [cause], x: { amt: h.rem } });
     }
-  }
+  };
   // This month's money home, if it still goes: the parents' household is gone or doing well, or no parent over 60 is
   // left in it, and it stops for good; a month in the red, and it waits. households() (sim3.js) takes it out of the
   // month's spending first, then moves it.

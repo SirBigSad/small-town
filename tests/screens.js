@@ -2270,6 +2270,32 @@ ST.GUIDE.forEach((c, i) => draw('guide ' + c[0], () => UI.guide(A), () => { V.ar
   if (ST.pack() !== before) bad('the S5-C checks changed the town');
   console.log('S5-C: ' + made.length + ' new lines checked (the opener, the buck and its wall, a first deer, a hunting accident, shutdown week, the porch incidents, the recall), Raised after and opening day on Today.');
 }
+// S5-D (Y11): a wedding shows its weekday, the one ST.ymd gives: in Coming up (a planned wedding) and on Catch up's
+// weddings card (three weddings in the last two weeks). On a copy of the town.
+{
+  const bad = (w) => { fails++; console.log('FAIL S5-D: ' + w); }, W = ST.W, before = ST.pack(), T0 = ST.T, C0 = ST.C;
+  let n = 0;
+  try {
+    const TC = ST.unpack(ST.pack()), day = TC.day;
+    const dr = (name, fn, set) => { const H2 = DA.harness(ST, TC, { quiet: true }); W.use(H2.A); W.cache.clear(); try { return H2.draw(name, () => fn(H2.A), () => set && set(H2.V)); } finally { W.use(A); W.cache.clear(); } };
+    const single = TC.live.map(P).filter((q) => ST.here(q) && ST.age(q, day) > 22 && ST.age(q, day) < 60 && q.sp < 0 && q.dt < 0 && !q.ill && !q.jail);
+    const a = single.find((q) => q.sex === 'm'), b = single.find((q) => q.sex === 'f' && q.hh !== (a && a.hh));
+    if (a && b) {
+      let d = day + 20; while (ST.ymd(d).dow !== 6) d++;
+      const dpA = a.dt, dpB = b.dt; a.dt = b.id; b.dt = a.id; TC.todo.push({ d: d, k: 'wedding', a: a.id, b: b.id, hall: 0, h: 14 });
+      const h = dr('s5d coming', (A2) => UI.coming(A2)), want = '<b>' + ST.DOW[ST.ymd(d).dow].slice(0, 3) + '</b><span class="num">' + ST.MON[ST.ymd(d).m].slice(0, 3) + ' ' + ST.ymd(d).d + '</span>';
+      if (h.indexOf(want) < 0) bad('Coming up does not show the wedding on ' + ST.DOW[ST.ymd(d).dow] + ' ' + ST.dateStr(d)); else n++;
+      TC.todo.pop(); a.dt = dpA; b.dt = dpB;
+      // Three weddings in the last two weeks, on Catch up's weddings card.
+      const others = single.filter((q) => q !== a && q !== b).slice(0, 4), evs = [];
+      [[a, b, 9], [others[0], others[1], 12], [others[2], others[3], 13]].forEach(([x, y, back], i) => { if (!x || !y) return; const e = { i: TC.eid + 69900 + i, k: 'wedding', d: day - back, h: 14, w: [x.id, y.id], m: 2, c: [], x: {} }; TC.ei[e.i] = e; TC.E.push(e); evs.push(e); });
+      const html = dr('s5d catch', (A2) => { A2.V.away = { from: day - 15 }; return UI.catchCard(A2, { kind: 'weddings', evs: evs, e: evs[0], key: 'w', pose: 'blush' }, 0, 0, 1); });
+      evs.forEach((e) => { const c = ST.ymd(e.d), w = ST.DOW[c.dow] + ', ' + ST.MON[c.m] + ' ' + c.d; if (html.indexOf(w) < 0) bad('Catch up’s weddings card does not say “' + w + '”'); else n++; });
+    } else bad('no two single grown-ups to marry in the test town');
+  } finally { ST.T = T0; ST.C = C0; W.cache.clear(); }
+  if (ST.pack() !== before) bad('the S5-D checks changed the town');
+  console.log('S5-D: ' + n + ' wedding weekdays read as ST.ymd gives them (Coming up and Catch up).');
+}
 fails += H.fails; drawn += H.drawn;
 console.log(drawn + ' screens drawn.');
 if (fails) { console.log(fails + ' problems'); process.exit(1); }

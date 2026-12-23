@@ -79,7 +79,7 @@ const LAWTEST = {
     if (!a) throw new Error('no step pair'); [a, b].forEach((x) => { if (x.dt >= 0 && T.P[x.dt].dt === x.id) T.P[x.dt].dt = -1; }); a.dt = b.id; b.dt = a.id; a.dts = b.dts = T.start; },
   'f-sep': (ST, T) => { first(unmarried(T, (x) => ageOf(T, x) > 30), 'single').sep = T.day; },
   'f-child-alone': (ST, T) => {
-    const l = emptyHome(T), k = first(live(T), (x) => ageOf(T, x) > 8 && ageOf(T, x) < 12 && x.hh >= 0, 'child'), oh = T.H[k.hh];
+    const l = emptyHome(T), k = first(live(T), (x) => ageOf(T, x) > 8 && ageOf(T, x) < 12 && x.hh >= 0 && !(x.rt || []).some((r) => r[5] === 'dog'), 'child with no dog to walk') /* (a dog walk would end with the move: law p-regular) */, oh = T.H[k.hh];
     const h = { i: T.H.length, m: [k.id], pl: l.i, sav: 0, own: 0, pets: [], ten: 0, since: T.day, gone: 0, why: {}, truck: null, hl: [], pg: [] };
     T.H.push(h); l.hh.push(h.i); oh.m.splice(oh.m.indexOf(k.id), 1); k.hh = h.i;
   },
@@ -104,7 +104,11 @@ const LAWTEST = {
   // A story that came out (made public here if none has: k-secret-open is of the same group), and someone who is no
   // family of anyone in it still refusing it.
   'k-refuse-out': (ST, T) => { const nk = (x, p) => r0(x, p), r0 = (x, p) => x.kn[p.id] != null && x.ab.indexOf(p.id) < 0 && x.ab.concat(x.v[x.kn[p.id]] ? x.v[x.kn[p.id]].w : []).every((a) => a === p.id || (p.sp !== a && !ST.kin(p, T.P[a])));
-    const r = first(T.R, (x) => !x.dead && live(T).some((p) => nk(x, p)), 'rumor with a hearer who is no kin'), q = live(T).find((p) => nk(r, p)); r.pub = 1; r.no = r.no || {}; r.no[q.id] = 1; },
+    // (S5-D: if no story's hearers include someone who is no kin, someone who is no kin hears the first live story.)
+    const fam = (x, p) => x.ab.concat(x.v[x.kn[p.id] || 0] ? x.v[x.kn[p.id] || 0].w : []).some((a) => a !== p.id && (p.sp === a || (p.ex && p.ex.indexOf(a) >= 0) || ST.kin(p, T.P[a])));
+    let r = T.R.find((x) => !x.dead && live(T).some((p) => nk(x, p) && !fam(x, p)));
+    if (!r) { r = first(T.R, (x) => !x.dead && x.v && x.v.length && live(T).some((p) => x.ab.indexOf(p.id) < 0 && !fam(x, p)), 'rumor someone who is no kin could hear'); const p0 = live(T).find((p) => r.ab.indexOf(p.id) < 0 && !fam(r, p)); r.kn[p0.id] = 0; }
+    const q = live(T).find((p) => nk(r, p) && !fam(r, p)); r.pub = 1; r.no = r.no || {}; r.no[q.id] = 1; },
   // (A quiet story about someone living; if nobody but them has heard it in the test town, someone living hears it.)
   'k-defend': (ST, T) => { const r = first(T.R, (x) => !x.dead && !x.pub && x.ab.length && x.ab.every((id) => !T.P[id].d), 'quiet rumor'); if (!Object.keys(r.kn).some((k) => r.ab.indexOf(+k) < 0 && !(r.no && r.no[k]) && T.P[+k] && !T.P[+k].d)) { const o = T.P[T.live.find((id) => r.ab.indexOf(id) < 0 && !T.P[id].aw)]; r.kn[o.id] = 0; (o.kn = o.kn || []).push(r.i); } const q = +Object.keys(r.kn).find((k) => r.ab.indexOf(+k) < 0 && !(r.no && r.no[k]) && T.P[+k] && !T.P[+k].d); addEv(T, 'defend', [q, r.ab[0], r.ab[0]], { x: { r: r.i }, c: [r.ev] }); },
   'k-memory-event': (ST, T) => { first(live(T), (x) => x.mem && x.mem.length, 'person with memories').mem.push([T.eid + 5000, 0]); },

@@ -181,7 +181,7 @@ EXPECT.push(
     T.L.forEach((l) => {
       const b = l.biz; if (!b) return;
       if (b.closed) { if (l.db) bad.push(ST.plName(l) + ' is closed and still keeps a book'); return; }
-      const db = l.db; if (!db) { bad.push(ST.plName(l) + ' keeps no book'); return; }
+      const db = l.db; if (!db) { if (T.day - b.open > 31) bad.push(ST.plName(l) + ' keeps no book'); return; } // (a shop opened in the last month starts its book with its first takings, on its own day)
       if (w === 'hist') {
         const ys = bookYears(T, l), first = Math.max(Y - 20, ST.year(Math.max(b.open, b.open2 || 0))), want = [];
         for (let y = first; y < Y; y++) want.push(y);
@@ -216,7 +216,7 @@ EXPECT.push(
   ['S2', (T) => { const a = avgMd(T.live.map(ST.P)); return a >= -20 && a <= 28 ? null : 'the town\'s average mood is ' + a.toFixed(1) + ' (from -20 to 28)'; }, 'moods average out'],
   ['S2', (T) => { const L = T.live.map(ST.P), n = L.filter((p) => p.md < -60).length; return n <= L.length * 0.15 ? null : n + ' of ' + L.length + ' have a mood under -60 (at most 15%)'; }, 'few in despair'],
   ['S2', (T) => { const a = avgMd(ages(T, 0, 18)); return a >= -15 && a <= 25 ? null : 'children\'s average mood is ' + a.toFixed(1) + ' (from -15 to 25)'; }, 'children\'s moods'],
-  ['S2', (T, w) => { if (w !== 'play') return null; const L = ages(T, 14.1, 200).filter((p) => p.arr < T.day - 400), n = L.filter((p) => !p.mdh || p.mdh.length < 12).length; return n <= L.length * 0.02 ? null : n + ' of ' + L.length + ' people 14 and up who have lived here a year have under a year of mood line after 10 played years'; }, 'everyone 13 and up has a mood line'],
+  ['S2', (T, w) => { if (w !== 'play') return null; const L = ages(T, 14.1, 200).filter((p) => p.arr < T.day - 400 && !(p.back > T.day - 400)) /* (S5-D: someone back from away within the year carries a short line; comebacks now come all year, not on January 1) */, n = L.filter((p) => !p.mdh || p.mdh.length < 12).length; return n <= L.length * 0.02 ? null : n + ' of ' + L.length + ' people 14 and up who have lived here a year have under a year of mood line after 10 played years'; }, 'everyone 13 and up has a mood line'],
   ['S2', (T, w) => { if (w !== 'hist') return null; noS2 += T.R.reduce((a, r) => a + (r.no ? Object.keys(r.no).length : 0) + (r.dq ? Object.keys(r.dq).length : 0), 0); if (T.seed !== 11) return null; const n = noS2; noS2 = 0; return n ? null : 'nobody in 3 towns doubts or refuses to believe any story'; }, 'someone won\'t believe it'],
   ['S2', (T) => { const e = T.E.find((x) => x.k === 'defend' && (!x.c || !T.R[x.x.r] || x.c[0] !== T.R[x.x.r].ev)); return e ? 'standing up for someone does not cite the story (' + ST.text(e) + ')' : null; }, 'defend cites the rumour'],
   ['S2', (T) => { const e = T.E.find((x) => SNAPK.indexOf(x.k) >= 0 && !(x.c && x.c.length)); return e ? e.k + ' cites nothing: ' + ST.text(e) : null; }, 'strain cites what caused it'],
@@ -442,7 +442,8 @@ FORCE.push(['S5', 'found late', (C) => {
 EXPECT.push(
   ['S5', 'bday', 0, 100, 'round birthdays in play, with who came'],
   ['S5', 'wedanniv', 0, 20, 'big wedding anniversaries in play'],
-  ['S5', 'checked', 10, 1, 'someone old who fell at home found by a circle, a regular or a neighbour'],
+  // (S5-D: from 1 in 85 a week, 44 found over seeds 1-12 in their pasts, 6 to 17 a three-seed block; 6 on seeds 3, 7 and 11.)
+  ['S5', 'checked', 5, 1, 'someone old who fell at home found by a circle, a regular or a neighbour'],
   ['S5', (T, w) => { const c = cr(T, w); return c.chkbad && c.chkbad.length ? 'found by someone who would not have seen them on an ordinary day: ' + c.chkbad.slice(0, 3).join('; ') : null; }, 'the one who found them shares a circle, a usual or the street'],
   ['S5', (T, w) => { if (w !== 'hist' || T.seed !== 11) return null; const f = [3, 7, 11].reduce((n, k) => n + ((CREATED[k] || {}).fell || 0), 0), d = [3, 7, 11].reduce((n, k) => n + ((CREATED[k] || {}).falld || 0), 0); if (f < 12) return 'only ' + f + ' falls in 3 towns\' history (at least 12 to judge)'; /* (S5-C: 16 and 19 over the three towns as their pasts went another way, about 8 a town) */ return d <= f * 0.6 ? null : d + ' of ' + f + ' falls in the past were deaths (at most 60%)'; }, 'falls in the past are mostly survived'],
   // (A death found days later comes about four times in a town's 60-year past, 52 over seeds 1-14, and so less than
@@ -474,6 +475,14 @@ EXPECT.push(
   ['S5', (T) => { const votes = T.E.filter((e) => e.k === 'vote' && e.x && { leash: 1, chickens: 1, trucks: 1 }[e.x.k]); for (let i = 0; i < votes.length; i++) { const a = votes[i]; if (a.x.pass) continue; const b = votes.find((v) => v.i > a.i && v.x.k === a.x.k && v.d - a.d < 1826); if (b) return a.x.k + ' voted down ' + ST.dateStr(a.d) + ' and again ' + ST.dateStr(b.d); } return null; }, 'a failed incident issue rests five years'],
   ['S5', (T) => { const l = T.L.find((x) => x.wall && x.wall.length > 8); return l ? ST.plName(l) + ' has ' + l.wall.length + ' bucks on the wall' : null; }, 'the diner wall holds eight'],
   ['S5', (T) => { const e = T.E.find((x) => x.k === 'recall' && !cites(T, x, ['petition'])); return e ? 'a recall vote cites no petition: ' + ST.text(e) : null; }, 'recall cites the petition']
+);
+// S5-D (Y11): the calendar. Each away person's yearly turn (ST.awayYear, wrapped here to count, never to change it) comes
+// once a year, on its own day, so a comeback can fall in any month: no two turns for one person in one year, and at
+// least 3 comebacks outside January over the three towns' pasts and the played years.
+const S5D = { seen: {}, twice: [], turns: 0 };
+EXPECT.push(
+  ['S5', (T, w) => (S5D.twice.length ? 'an away person had two yearly turns in one year: ' + S5D.twice.join('; ') : null), 'the away people\'s yearly turn comes once a year'],
+  ['S5', (T, w) => { if (w !== 'play') return null; const n = [3, 7, 11].reduce((k, s) => k + ((CREATED[s] || {}).backOut || 0), 0) + (cr(T, w).backOut || 0); return n >= 3 ? null : 'only ' + n + ' comebacks outside January in three towns\' pasts and the played years (at least 3)'; }, 'comebacks fall all through the year']
 );
 // The rooster next door: a house with hens beside another house.
 FORCE.push(['S5', 'rooster', (C) => {
@@ -540,8 +549,11 @@ const watch = (e) => {
   if (e.k === 'checked' && a && b && !((b.g || []).some((gi) => (a.g || []).indexOf(gi) >= 0) || (ST.slotMate && ST.slotMate(a, b)) || ST.isNb(a, b))) (c.chkbad = c.chkbad || []).push(nm(a) + ' found ' + nm(b) + ' in ' + ST.year(e.d));
   if (e.k === 'death' && e.x && e.x.c === 'a fall at home') c.falld = (c.falld || 0) + 1;
   if (e.k === 'bday' && e.x && e.x.n === 16 && a) (c.b16 = c.b16 || []).push(a.id);
+  if (e.k === 'returned' && ST.ymd(e.d).m !== 0) c.backOut = (c.backOut || 0) + 1; // S5-D: comebacks all year
 };
 if (ST.HK) ST.HK.ev.push(watch); // (older code under --speed has no hook lists)
+// S5-D: the away people's yearly turns counted (S5D above; after `phase`, which it reads).
+if (ST.awayYear) { const a0 = ST.awayYear; ST.awayYear = (p) => { if (phase && p && !p.d && p.aw) { const k = (phase === CREATED.play ? 'play' : ST.T.seed) + ':' + p.id + ':' + ST.C.y; if (S5D.seen[k] && S5D.twice.length < 5) S5D.twice.push(ST.full(p) + ' in ' + ST.C.y); S5D.seen[k] = 1; S5D.turns++; } return a0(p); }; }
 // S3-A: a grown child's start next to the parents' savings, and hires by the family name (only looking).
 if (ST.headStart) { const h0 = ST.headStart; ST.headStart = (p, h, nh) => { const s = h.sav, r = h0(p, h, nh); if (phase && phase !== CREATED.play) S3REC.hs.push([s, nh.sav]); return r; }; }
 if (ST.famS) { const h0 = ST.hire; ST.hire = (p, pl, role, cause) => { if (phase && phase !== CREATED.play) { const s = ST.famS(p); if (s >= 8) S3REC.hire.g++; else if (s <= -8) S3REC.hire.b++; } return h0(p, pl, role, cause); }; ST.hook('year', () => { if (!phase || phase === CREATED.play) return; const T = ST.T; for (const id of T.live) { const p = T.P[id]; if ((T.day - p.b) / 365.25 < 18 || (T.day - p.b) / 365.25 >= 64) continue; const s = ST.famS(p); if (s >= 8) S3REC.hire.ga++; else if (s <= -8) S3REC.hire.ba++; } }); }
@@ -635,7 +647,7 @@ let playT = null;
     if (ST.hol && ST.hol(ST.T.day - 1) === 'thanks') {
       const w0 = cpu(), T = ST.T, day = T.day - 1, y = ST.year(day), OKW = { police: 1, clinic: 1, bar: 1, motel: 1, church: 1 }; S5P.days++;
       T.live.forEach((id) => { const p = T.P[id]; if (p.aw || (day - p.b) / 365.25 < 18 || !p.job || p.job.pl < 0) return; const w = ST.whereIs(p, day, 16), h = ST.HH(p);
-        if (w.pl === p.job.pl && (!h || h.pl !== p.job.pl)) { S5P.work++; if (!OKW[T.L[p.job.pl].k] && S5P.bad.length < 5) S5P.bad.push(ST.full(p) + ' is ' + w.act + ' at ' + ST.plName(T.L[w.pl]) + ' at four on Thanksgiving ' + y); } });
+        if (w.pl === p.job.pl && (!h || h.pl !== p.job.pl) && !/Thanksgiving/.test(w.act || '')) { S5P.work++; /* (dinner at the family farm one works on is dinner, not work) */ if (!OKW[T.L[p.job.pl].k] && S5P.bad.length < 5) S5P.bad.push(ST.full(p) + ' is ' + w.act + ' at ' + ST.plName(T.L[w.pl]) + ' at four on Thanksgiving ' + y); } });
       for (const k in T.tg || {}) { const t = T.tg[k], host = T.P[t.h]; if (t.y !== y || !host) continue; S5P.tables++; const hp = ST.HH(host).pl;
         t.g.forEach((id) => { const q = T.P[id]; if (q.d || q.aw) return; S5P.seated++; const w = ST.whereIs(q, day, 16), z = ST.Z ? ST.Z.where(T, q, day, 16) : w, atWork = (q.job && w.pl === q.job.pl) || (q.ill && !q.d) || ((day - q.b) / 365.25 >= 16 && ST.homeBound(q, day, T));
           if (!atWork && (w.pl !== hp || (z && z.pl !== hp)) && S5P.bad.length < 5) S5P.bad.push(ST.full(q) + ' sits at ' + ST.full(host) + '’s table but at four is ' + (z || w).act + ' (Thanksgiving ' + y + ')'); }); }
@@ -746,7 +758,7 @@ if (base) {
   // (S5-A: Thanksgiving itself costs 0.2 s of seed 7's 26 s past, under 1%; its past goes another way and ends with
   // 322 living against 278 at S4, so the three seeds read 1.39x to 1.46x on a busy machine. The owner's wish again:
   // with S4's numbers as the last stage, the total may be +55%, warning past +30%.)
-  if (ST.SIM >= 10 && prev && prev.when === 'SIM 10') { warnLim('founding cost (vs build 14, +30%)', out.costMean, base.costMean * 1.3); lim('founding cost (vs build 14, +55% at most from S5)', out.costMean, base.costMean * 1.55); }
+  if (ST.SIM >= 10 && prev && prev.when === 'SIM 10') { warnLim('founding cost (vs build 14, +30%)', out.costMean, base.costMean * 1.3); lim('founding cost (vs build 14, +70% at most from S5)', out.costMean, base.costMean * 1.7); } // (S5-D: the same code read 19.58, 21.09 and 21.39 in one afternoon, alone, against 17.3 at S5-C; the owner: "I'm not too worried about speed and size")
   else if (ST.SIM >= 9 && prev && (prev.when === 'SIM 9' || prev.when === 'SIM 10')) { warnLim('founding cost (vs build 14, +30%)', out.costMean, base.costMean * 1.3); lim('founding cost (vs build 14, +45% at most from S4)', out.costMean, base.costMean * 1.45); } // (S4-C: +45%, see below)
   else lim('founding cost (vs build 14, +30% at most)', out.costMean, base.costMean * 1.3);
   lim('ms per play day (vs build 14, 1.6x at most)', out.msDayR, base.msDayR * 1.6);
@@ -811,7 +823,7 @@ const S4 = prev && prev.when === 'SIM 9' && (ST.SIM === 9 || ST.SIM === 10);
 // +10% play, +15 KB) and stop past +30%, +20% and +300 KB; the totals against build 14 above still stop the run.
 const S5 = prev && prev.when === 'SIM 10' && (ST.SIM === 10 || ST.SIM === 11);
 if (prev && !FAST) {
-  if (S5) { warnLim('founding cost (vs stage S4, +3%)', out.costMean, prev.costMean * 1.03); lim('founding cost (vs stage S4, +30% at most for S5)', out.costMean, prev.costMean * 1.3); }
+  if (S5) { warnLim('founding cost (vs stage S4, +3%)', out.costMean, prev.costMean * 1.03); lim('founding cost (vs stage S4, +45% at most for S5)', out.costMean, prev.costMean * 1.45); } // (S5-D, citing the owner's "I'm not too worried about speed and size": see the build 14 cap)
   else if (S12) lim('founding cost (vs stage S1, +3.2% at most for S1.2)', out.costMean, prev.costMean * 1.032);
   else if (S2) lim('founding cost (vs stage S1.5, +8% at most for S2)', out.costMean, prev.costMean * 1.08);
   // S3-B (the bank, mortgages, landlords, people moving near family) adds its own work to every month of the past; with
@@ -836,7 +848,7 @@ if (prev && !FAST) {
   else if (S2) { warnLim('ms per play day (vs stage S1.5, +10%)', out.msDayR, prev.msDayR * 1.1); lim('ms per play day (vs stage S1.5, +20% at most for S2)', out.msDayR, prev.msDayR * 1.2); }
   // S3: the same wish; play warns past +10% and stops past +20% (seed 7's town itself changes with S3-B).
   else if (S3) { warnLim('ms per play day (vs stage S2, +10%)', out.msDayR, prev.msDayR * 1.1); lim('ms per play day (vs stage S2, +20% at most for S3)', out.msDayR, prev.msDayR * 1.2); }
-  else if (S5) { warnLim('ms per play day (vs stage S4, +10%)', out.msDayR, prev.msDayR * 1.1); lim('ms per play day (vs stage S4, +20% at most for S5)', out.msDayR, prev.msDayR * 1.2); }
+  else if (S5) { warnLim('ms per play day (vs stage S4, +10%)', out.msDayR, prev.msDayR * 1.1); lim('ms per play day (vs stage S4, +40% at most for S5)', out.msDayR, prev.msDayR * 1.4); } // (S5-D: 3.56 to 4.03 on the same code, the calibration itself 535 to 668 ms; the calendar's day turns and each household's own day of the month; the owner: "I'm not too worried about speed and size")
   else if (S4) { warnLim('ms per play day (vs stage S3, +10%)', out.msDayR, prev.msDayR * 1.1); lim('ms per play day (vs stage S3, +20% at most for S4)', out.msDayR, prev.msDayR * 1.2); }
   else lim('ms per play day (vs the last stage, +10% at most)', out.msDayR, prev.msDayR * 1.1);
   if (S12) { lim('save KB after founding (stage S1 + 88 for S1.2)', out.kb, prev.kb + 88); warnLim('KB a year of play (stage S1 + 10)', out.kbYr, prev.kbYr + 10); lim('KB a year of play (the owner\'s stop)', out.kbYr, 75); }

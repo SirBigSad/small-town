@@ -217,6 +217,26 @@ console.log('All checks passed.');
   ['m', 'f'].forEach((sx) => { const FY = sx === 'm' ? D.FYM : D.FYF; N[sx].next[e80 + 1].n.forEach((x) => { if (FY[x] > D.NDEC + e80 * 10) bad.push('a ' + (sx === 'm' ? 'boy' : 'girl') + ' of the 1980s could be named ' + x); }); });
   if (bad.length) { console.log('FAIL names: ' + bad.slice(0, 8).join('; ')); process.exitCode = 1; } else console.log('Names: 14 decades of boys\' and girls\' names with weights, ' + D.L.length + ' surnames, the weighted pick and first decades hold');
 }
+// S5-D (Y11): the calendar. D.CONMO and D.DMO each average 1 within 0.001 (so the tables never change a year's totals);
+// ST.wedDay for the same pair and day gives the same day twice and never lands on Christmas Day, Thanksgiving, Easter or
+// New Year's Day (500 hashed pairs), never more than 314 days past the engagement, and mostly on a Saturday.
+{
+  const D = ST.D, bad = [], avg = (a) => a.reduce((x, v) => x + v, 0) / a.length;
+  ['CONMO', 'DMO'].forEach((k) => { if (!Array.isArray(D[k]) || D[k].length !== 12 || Math.abs(avg(D[k]) - 1) > 0.001) bad.push('D.' + k + ' does not average 1 over 12 months'); });
+  if (Math.abs(D.WEDDOW.reduce((x, v) => x + v, 0) - 1) > 0.001) bad.push('D.WEDDOW does not add up to 1');
+  const T = ST.unpack(seven), e0 = T.day; ST.C = Object.assign({ day: e0 }, ST.ymd(e0));
+  let sat = 0;
+  for (let i = 0; i < 500; i++) {
+    const p = { id: 1000 + i * 7 }, q = { id: 3 + i * 13 }, d0 = e0 + 60 + Math.floor(ST.hash(i, 5, 9) * 200);
+    const a = ST.wedDay(d0, p, q, e0), b = ST.wedDay(d0, p, q, e0), h = ST.hol(a);
+    if (a !== b) bad.push('ST.wedDay gave ' + a + ' then ' + b);
+    if (h === 'xmas' || h === 'thanks' || h === 'easter' || h === 'newyear') bad.push('a wedding planned on ' + h + ' (' + ST.dateStr(a) + ')');
+    if (a < d0 || a > e0 + 314) bad.push('a wedding ' + (a - e0) + ' days after the engagement');
+    if (ST.ymd(a).dow === 6) sat++;
+  }
+  if (sat < 330 || sat > 450) bad.push(sat + ' of 500 weddings on a Saturday');
+  if (bad.length) { console.log('FAIL the calendar: ' + bad.slice(0, 6).join('; ')); process.exitCode = 1; } else console.log('The calendar: the month tables average 1, 500 wedding days the same twice, none on a holiday, ' + sat + ' of 500 on a Saturday: ok.');
+}
 // S1.2-A (Y2): the census only counts. Made twice on the same day it is the same row, and the counting changes nothing in
 // the town; a town reopened from its save (the light one the app writes, and the full one) keeps T.cen to the byte; each
 // old save opens with its counts rebuilt from the dates (part rows), and making the step again changes nothing.

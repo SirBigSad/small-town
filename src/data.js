@@ -254,6 +254,20 @@
     anniv: 1, // up to their grave on the day they died, a year or more later (S2-B)
     emptychair: 1, firstholiday: 1 // missed at the family table the Thanksgiving after (S5-A)
   };
+  // The calendar (S5-D, Y11; sim8.js ST.wedDay and ST.cal). Written from memory while the sources could not be reached,
+  // like the yardstick (src/yard.js); to be checked against them.
+  // Weddings by month (Jan..Dec, weights): NCHS, Vital Statistics of the United States vol. III (Marriage and Divorce),
+  // marriages by month, the 1960s, 1990 and 2010 tables; June-October about half in the 1960s, three in five by the 2010s.
+  D.WEDMO = Object.assign([[1960, { w: [5.6, 5.9, 5.7, 7.4, 8.0, 13.0, 8.6, 10.4, 8.6, 8.1, 7.4, 7.6] }], [1990, { w: [4.2, 6.4, 6.3, 7.2, 9.8, 12.1, 10.6, 11.6, 9.9, 9.2, 6.4, 6.3] }], [2010, { w: [3.6, 5.2, 5.4, 6.8, 9.6, 13.0, 10.4, 11.6, 12.2, 12.6, 5.4, 4.2] }]], { after: { w: 'hold' } });
+  // Weddings by weekday (Sunday..Saturday): the same volume's day-of-week tables; Saturday about 0.78, Friday 0.12,
+  // Sunday 0.05, the other four days 0.05 together. The same in every year (hold).
+  D.WEDDOW = [0.05, 0.0125, 0.0125, 0.0125, 0.0125, 0.12, 0.78];
+  // Conceptions by month (Jan..Dec, mean exactly 1): NCHS births by month (Vital Statistics, natality; births peak in
+  // July to September, at about 1.05 of an average month, and are fewest in February to April), moved back nine months.
+  D.CONMO = [1.00, 0.97, 1.00, 0.97, 0.95, 0.98, 0.96, 0.99, 1.00, 1.05, 1.07, 1.06];
+  // Deaths of people 60 and over by month (Jan..Dec, mean exactly 1): NCHS deaths by month (Vital Statistics,
+  // mortality); January about 1.15, August about 0.90.
+  D.DMO = [1.16, 1.10, 1.07, 0.97, 0.94, 0.91, 0.91, 0.90, 0.91, 0.98, 1.05, 1.10];
   // Days the whole country stopped: [year, month (0-11), day, hour, key].
   D.WORLDDAYS = [[1969, 6, 20, 21, 'moon'], [1974, 7, 8, 21, 'nixon'], [1986, 0, 28, 11, 'shuttle'], [2001, 8, 11, 8, 'towers'], [2020, 2, 13, 18, 'lockdown']];
 })(typeof window !== 'undefined' ? (window.ST = window.ST || {}) : (global.ST = global.ST || {}));

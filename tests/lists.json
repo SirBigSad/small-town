@@ -8,6 +8,8 @@
   "T.E[]": { "hist": 20, "why": "the record of events; small ones are pruned, cited ones kept" },
   "T.E[].c[]": { "cap": 6 },
   "T.E[].w[]": { "cap": 20, "why": "S5-B: a round birthday or anniversary names who came, 20 at most" },
+  "T.E[].x.top[]": { "cap": 5, "why": "S5-A: Thanksgiving's five biggest tables, [host, how many]" },
+  "T.E[].x.top[][]": { "fixed": 2 },
   "T.E[].x.called[]": { "cap": 16, "why": "S5-B: the children away who called on a birthday" },
   "T.E[].x.forgot[]": { "cap": 16, "why": "S5-B: the children away who forgot a birthday" },
   "T.E[].x.fg[]": { "cap": 16, "why": "S5-B: the children a will gave less for forgetting" },

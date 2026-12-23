@@ -23,7 +23,7 @@
     bands.forEach((b, i) => {
       if (!b) return;
       const dec = DECS[i], adj = b[2] != null ? b[2] : 1;
-      const r = { m: m, unit: unit, dec: dec, lo: Math.round(b[0] * adj * 1000) / 1000, hi: Math.round(b[1] * adj * 1000) / 1000, src: src, ref: ref, yr: dec === 2020 ? 2022 : dec + 5, adj: adj,
+      const r = { m: m, unit: unit, dec: dec, lo: opt.exact ? b[0] : Math.round(b[0] * adj * 1000) / 1000, hi: opt.exact ? b[1] : Math.round(b[1] * adj * 1000) / 1000, src: src, ref: ref, yr: dec === 2020 ? 2022 : dec + 5, adj: adj,
         adjSrc: adj !== 1 ? (opt.adjSrc || '') : '', chk: 0, note: b[3] || opt.note || '' };
       if (opt.from) r.from = opt.from;
       if (opt.dir) r.dir = opt.dir;
@@ -113,7 +113,28 @@
   M('surname-n', 'surnames per 300 people', 'Census', 'Census surname files, 2000 and 2010 (frequently occurring surnames)', { from: 9, known: { S10: [1960, 1970, 1980, 1990, 2000, 2010, 2020] }, why: 'a town founded by 34 families has about 60 surnames; only newcomers marrying in and moving in (S10, Y9) can bring more' }, [[120, 180], [120, 180], [120, 180], [120, 180], [120, 180], [120, 180], [120, 180]]);
   M('surname-top', 'share of the living', 'Census', 'Census surname files, 2000 and 2010 (frequently occurring surnames)', { from: 9 }, [[0.01, 0.06], [0.01, 0.06], [0.01, 0.06], [0.01, 0.06], [0.01, 0.06], [0.01, 0.06], [0.01, 0.06]]);
 
+  // The calendar (S5-D, Y11), judged from SIM 11. bmo-q3: births in July to September (NCHS births by month, Vital
+  // Statistics natality: about 26-28% against a flat 25%); bmo-peak: the peak month of births (0 January) is July,
+  // August or September; wmo: weddings in June to October (NCHS marriages by month, Vital Statistics vol. III: about
+  // half in the 1960s, three in five by the 2010s); wsat: weddings on a Saturday (the same volume's weekday tables:
+  // about four in five, a rule from 60% to 90%); dmo: deaths of people 60 and over in December to February (NCHS deaths
+  // by month: about 27-30% against 25%); jan1: people's news on January 1 at most twice a day's share; dow-flat: no
+  // weekday over 1.2 times a seventh of people's news in played years (both rules of the plan, not figures).
+  // Waiting for their systems: drownings in summer (S10, from 16), house fires in winter (S15, from 21), births on a
+  // weekend (S37 schedules births, from 45; real 14.6% on Sundays before, 10.4% after).
+  const VS = 'Vital Statistics of the United States', D7 = (x) => [x, x, x, x, x, x, x];
+  M('bmo-q3', 'share of births', 'NCHS', VS + ', natality: births by month', { from: 11 }, D7([0.255, 0.3]));
+  M('bmo-peak', 'month of the year (0 January)', 'NCHS', VS + ', natality: births by month', { from: 11, exact: 1 }, D7([6, 8]));
+  M('wmo', 'share of weddings', 'NCHS', VS + ', vol. III (Marriage and Divorce): marriages by month', { from: 11 }, [[0.4, 0.6], [0.4, 0.62], [0.42, 0.64], [0.44, 0.66], [0.46, 0.68], [0.48, 0.7], [0.48, 0.7]]);
+  M('wsat', 'share of weddings', 'NCHS', VS + ', vol. III (Marriage and Divorce): marriages by day of the week', { from: 11 }, D7([0.6, 0.9]));
+  M('dmo', 'share of deaths at 60 and over', 'NCHS', VS + ', mortality: deaths by month', { from: 11 }, D7([0.26, 0.32]));
+  M('jan1', 'share of people\'s news', 'rule', 'PLAN S5-D (Y11): no pile on January 1 (at most twice a day\'s share)', { from: 11, exact: 1 }, D7([0, 2 / 365.25]));
+  M('dow-flat', 'the busiest weekday\'s share', 'rule', 'PLAN S5-D (Y11): no weekday over 1.2 times its seventh (played years)', { from: 11, exact: 1 }, [null, null, null, null, null, null, [0, 1.2 / 7]]);
+  M('drown-summer', 'share of drownings', 'CDC', 'CDC WONDER, unintentional drowning deaths by month', { from: 16 }, D7([0.45, 0.7]));
+  M('fire-winter', 'share of house fires', 'USFA', 'US Fire Administration, residential building fires by month (NFIRS)', { from: 21 }, D7([0.28, 0.4]));
+  M('bwkend', 'share of births', 'NCHS', VS + ', natality: births by day of the week (from 1980, scheduled births)', { from: 45 }, [null, null, [0.2, 0.27], [0.2, 0.26], [0.19, 0.25], [0.19, 0.25], [0.19, 0.25]]);
+
   D.REAL = rows;
   // Every measure name a row may use. tests/life.js refuses a row with any other name, so a typo fails at once.
-  D.REALM = ['birth', 'tfr', 'death', 'wed', 'div', 'afm-m', 'afm-f', 'pph', 'alone', 'single', 'three', 'ms-married', 'ms-widowed', 'ms-divorced', 'ms-never', 'wwork', 'church', 'drink', 'smoke', 'farms', 'burg', 'in', 'out', 'e0', 'sav', 'red', 'name-top10', 'name-same', 'name-fy', 'junior', 'surname-n', 'surname-top'];
+  D.REALM = ['birth', 'tfr', 'death', 'wed', 'div', 'afm-m', 'afm-f', 'pph', 'alone', 'single', 'three', 'ms-married', 'ms-widowed', 'ms-divorced', 'ms-never', 'wwork', 'church', 'drink', 'smoke', 'farms', 'burg', 'in', 'out', 'e0', 'sav', 'red', 'name-top10', 'name-same', 'name-fy', 'junior', 'surname-n', 'surname-top', 'bmo-q3', 'bmo-peak', 'wmo', 'wsat', 'dmo', 'jan1', 'dow-flat', 'drown-summer', 'fire-winter', 'bwkend'];
 })(typeof window !== 'undefined' ? (window.ST = window.ST || {}) : (global.ST = global.ST || {}));

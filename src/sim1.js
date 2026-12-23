@@ -55,6 +55,8 @@
     goleave: { v: 0.2, note: 'someone young set on getting out of town goes (a year, times leavex)', moves: ['out', 'pph', 'alone'] },
     arrivevac: { v: 0.3, note: 'a newcomer family takes one of the empty houses (a month, times the economy and leavex)', moves: ['in', 'pph'] },
     arrive: { v: 0.015, note: 'a newcomer family takes an empty house on a quiet day', moves: ['in', 'pph'] },
+    conmo: { v: 1, note: 'how strongly conceptions follow the months (D.CONMO: 1 the real table, 0 flat; births peak July to September)', moves: ['bmo-q3'] },
+    dmo: { v: 1, note: 'how strongly the deaths of people 60 and over follow the months (D.DMO: 1 the real table, 0 flat; January the worst)', moves: ['dmo'] },
     conceive: { v: 1, note: 'a married couple has a baby (times the week\'s chance and birthx)', moves: ['birth', 'tfr', 'pph'] },
     junior: { v: [0.12, 0.07, 0.04], note: 'a boy is named for his living father: before 1975, before 2000, after', moves: ['junior'] },
     keep: { v: 0.26, note: 'the share of what is left after the bills a family puts by (a month, before the head\'s nature)', moves: ['sav', 'red'] },
@@ -375,7 +377,7 @@
   // ---- founding the town
   // The simulation's version. Raise it whenever a change makes the same seed give a different town:
   // Rewind can then rebuild a town from its seed only if it was founded with the same version.
-  ST.SIM = 10;
+  ST.SIM = 11;
   // The simulation files after sim4.js. Each one marks itself loaded on its last line; a town is never founded or opened
   // without all of them, because a missing file would quietly give a different town. Each stage adds its own file here.
   ST.SIMFILES = ['sim5', 'sim6', 'sim7', 'sim8', 'sim13'];

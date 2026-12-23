@@ -289,9 +289,11 @@
   // works out of town moves nearer the job. Each needs its reason on record, which is the move's cause. Owners of a
   // business, the council, anyone in jail or anyone over 70 stay. The young who swore they would get out (the goal
   // 'leave') go too, unless married to someone here (never alone, leaving the husband or wife behind). Scaled by the years' leaving curve (D.ERA leavex). Yearly, in the past and in play alike.
-  ST.moveAway = () => {
+  // Each household and each person gets this once a year, on their own day of the year (S5-D, Y11: sim8.js's day
+  // bucket, ST.calDays; on January 1 for everyone it dated a year's leaving on New Year's Day).
+  ST.moveAwayHH = (h) => {
     const T = ST.T, C = ST.C, lx = ST.WY(C.y).leavex, U = ST.TUNE;
-    T.H.slice().forEach((h) => {
+    {
       if (h.gone || h.tmp || !h.m.length) return;
       const mem = h.m.map(P), ad = mem.filter((p) => age(p) >= 18); if (!ad.length) return;
       if (mem.some((p) => (p.job && p.job.role === 'owner') || p.jail || age(p) >= 70 || T.council.seats.indexOf(p.id) >= 0 || T.council.mayor === p.id)) return;
@@ -301,12 +303,15 @@
       else { const f = [why(head, 'divorce'), ST.griefMax(head) > 100 ? why(head, 'grief') : -1, why(h, 'tight'), why(h, 'broke')].find((x) => x >= 0 && T.ei[x] && C.day - T.ei[x].d < 1100); if (f != null) { whyText = 'a fresh start'; cz = f; odds = h.own ? 0.7 : 1.5; } else if (head.st === 'commute' && why(head, 'commute') >= 0) { whyText = 'a job elsewhere'; cz = why(head, 'commute'); odds = 1; } }
       if (!ch(U.away.v * odds * lx) || !whyText) return;
       ST.leaveHH(h, whyText, [cz]);
-    });
-    T.live.slice().forEach((id) => {
-      const p = P(id); if (!here(p) || !p.goal || p.goal.k !== 'leave' || p.kids.length || age(p) < 18 || (p.job && p.job.role === 'owner') || (p.sp >= 0 && here(P(p.sp)))) return;
+    }
+  };
+  ST.moveAway1 = (p) => {
+    const T = ST.T, C = ST.C, lx = ST.WY(C.y).leavex, U = ST.TUNE;
+    {
+      if (!here(p) || !p.goal || p.goal.k !== 'leave' || p.kids.length || age(p) < 18 || (p.job && p.job.role === 'owner') || (p.sp >= 0 && here(P(p.sp)))) return;
       const cz = [why(p, 'jobless'), why(p, 'job'), why(p, 'divorce'), why(p, 'grief'), HH(p) ? why(HH(p), 'tight') : -1].filter((x) => x >= 0 && T.ei[x]);
       if (ch(U.goleave.v * lx) && cz.length) ST.leave1(p, 'the city', cz, 2);
-    });
+    }
   };
   // A family from somewhere else. role: a job the town needs filled (doctor, pastor, teacher...).
   ST.arrive = (role, pl) => {
@@ -630,7 +635,7 @@
         return;
       }
       if (a >= 19 && age(q) >= 19 && yrs > 0.7 && mine > 50 && theirs > 50 && ch((ST.TUNE.wed.v + yrs * ST.TUNE.wedyr.v) * ST.WY(C.y).wedx * (Math.min(a, age(q)) < ST.WY(C.y).wedage ? ST.TUNE.wedyoung.v : 1))) {
-        if (!p.eng) { const e = ev('engaged', [p.id, q.id], { m: 2, f: 3 }); let d = C.day + 60 + ri(200); d += (6 - ST.ymd(d).dow + 7) % 7; p.eng = q.eng = d; const w = ST.wedPlan(p, q, d); ST.todo(d, 'wedding', { a: p.id, b: q.id, ev: e, hall: w[0], hr: w[1] }); }
+        if (!p.eng) { const e = ev('engaged', [p.id, q.id], { m: 2, f: 3 }); let d = C.day + 60 + ri(200); d = ST.wedDay(d, p, q); p.eng = q.eng = d; const w = ST.wedPlan(p, q, d); ST.todo(d, 'wedding', { a: p.id, b: q.id, ev: e, hall: w[0], hr: w[1] }); }
       }
       return;
     }
@@ -655,8 +660,10 @@
   const hallShare = (y) => Math.max(0.08, Math.min(1, (y - 1965) / 50));
   ST.wedPlan = (p, q, day) => {
     const f = hallShare(ST.year(day)), again = p.ex.length > 0 || q.ex.length > 0;
-    const hall = (again || (p.t[TR.faith] <= 45 && q.t[TR.faith] <= 45)) && ch(f) ? 1 : 0;
-    return [hall, hall ? 11 : [11, 13, 14, 16][Math.floor(ST.hash(Math.min(p.id, q.id), Math.max(p.id, q.id), day) * 4)]];
+    // (S5-D: a wedding on a Monday to Thursday is at the town hall; one on a Sunday at the church is in the afternoon,
+    // after the service. The roll is the same either way.)
+    const dow = ST.ymd(day).dow, hall = (again || (p.t[TR.faith] <= 45 && q.t[TR.faith] <= 45)) && ch(f) || (dow >= 1 && dow <= 4) ? 1 : 0;
+    return [hall, hall ? 11 : [11, 13, 14, 16][Math.floor(ST.hash(Math.min(p.id, q.id), Math.max(p.id, q.id), day) * 4)] + (dow === 0 ? 3 : 0)];
   };
   ST.wedding = (t) => {
     const T = ST.T, C = ST.C, p = P(t.a), q = P(t.b);
@@ -754,7 +761,7 @@
       if (mo && fa.sex === 'm' && age(mo) < 43 && age(mo) >= 18) {
         const nk = mo.kids.length, base = [0.34, 0.3, 0.15, 0.06, 0.02][Math.min(4, nk)] * (C.y < 1985 ? 1.3 : 1) * (h && h.sav < -2000 ? 0.6 : 1) * (age(mo) > 37 ? 0.4 : 1);
         const last = nk ? P(mo.kids[nk - 1]) : null;
-        if (!mo.preg && (!last || C.day - last.b > 400) && ch(base * ST.TUNE.conceive.v * ST.WY(C.y).birthx / 52)) ST.X.conceive(mo, fa);
+        if (!mo.preg && (!last || C.day - last.b > 400) && ch(base * ST.TUNE.conceive.v * ST.WY(C.y).birthx / 52 * ST.cal('con', C.m))) ST.X.conceive(mo, fa);
       }
       const both = ST.aff(p, s) + ST.aff(s, p);
       const cold = ST.X.cold(p, s, h, both); // the day the marriage went cold is written down (sim4.js)
@@ -1216,7 +1223,7 @@
       const p = P(t.p); if (!p || p.d || !p.aw || (p.jail && age(p) < 104)) return;
       // With family still in town, the news comes home: a death in the paper and a funeral here.
       if (p.kids.concat(p.pa, ST.sibs(p), [p.sp]).some((id) => id >= 0 && here(P(id)))) { ST.die(p, pick(D.DEATHS_OLD), [], null, true); return; }
-      p.d = ST.C.day; p.cz = 'away from here'; p.md = 0; p.mdh = ''; p.sx = 0; p.sxm = 0; p.gl = null; p.grief = 0; p.low = 0; p.lw = 0; p.lwm = 0; p.pill = 0; // the dead carry no mood, grief, low stretch or pills (S2-A, S2-B, S2-C)
+      p.d = ST.C.day; p.cz = 'away from here'; p.fv = null; p.fe = null; p.md = 0; p.mdh = ''; p.sx = 0; p.sxm = 0; p.gl = null; p.grief = 0; p.low = 0; p.lw = 0; p.lwm = 0; p.pill = 0; // the dead carry no mood, grief, low stretch or pills (S2-A, S2-B, S2-C)
       if (p.sp >= 0) { const s = P(p.sp); s.sp = -1; s.sep = 0; s.wid = p.id; p.wid0 = s.id; p.sp = -1; p.sep = 0; }
       if (p.dt >= 0) { P(p.dt).dt = -1; p.dt = -1; }
     }
@@ -1227,7 +1234,7 @@
     const T = ST.T, C = ST.C;
     if (p.ill) {
       if (C.day >= p.ill.until) {
-        if (age(p) < 106 && ch(ST.TUNE.recover.v * ST.WY(C.y).med)) { const e = ev('recovered', [p.id], { m: 2, c: [p.ill.ev], f: 3 }); p.ill = null; p.n[4] = 60; ST.X.shift(p, TR.faith, 6, e); }
+        if (age(p) < 106 && ch(ST.TUNE.recover.v * ST.WY(C.y).med / (age(p) >= 60 ? ST.cal('die', C.m) : 1))) { /* fewer of the old get over it in January (S5-D) */ const e = ev('recovered', [p.id], { m: 2, c: [p.ill.ev], f: 3 }); p.ill = null; p.n[4] = 60; ST.X.shift(p, TR.faith, 6, e); }
         else ST.die(p, p.ill.k, [p.ill.ev]);
       }
       return;
@@ -1235,9 +1242,15 @@
     const doc = ST.firstLot('clinic').biz.staff.some((id) => P(id).job.role === 'doctor');
     let q = a < 30 ? ST.TUNE.ill.v : ST.TUNE.illo.v * Math.exp(ST.TUNE.illk.v * (a - 30));
     q *= (1 + p.drink * 0.5) * (doc ? 1 : 1.25) * (p.grief > 150 && a > 70 ? 2 : 1) * ST.X.risk(p) * (ST.creekRisk ? ST.creekRisk(p) : 1); // (the creek below the mill, S3 review)
+    // Winter is hardest on the old (S5-D, Y11: D.DMO, mean 1 over the year): the sudden deaths of those over 60 come
+    // more in the cold months, while a long illness starts as often in any month (it ends months later, so weighting its
+    // start put its deaths in the summer, and a flat start still left them a little under a quarter in the three cold months):
+    // the illness's half of the roll is divided by the factor squared, so fewer long illnesses start in the cold months and
+    // more of the roll there is a sudden death.
+    const cw = a >= 60 && a < 106 ? ST.cal('die', C.m) : 1;
     if (a >= 106) q = 52; // past 106 the body gives out within weeks (S1.2-C, the law b-old: nobody lives past 110)
-    if (!ch(q / 52)) return;
-    if (a > 45 && ch(0.5)) {
+    if (!ch(q * cw / 52)) return;
+    if (a > 45 && ch(0.5 / (cw * cw))) {
       // A long illness follows a long condition (I28): a weak heart gives out, bad lungs get worse.
       const fit = ST.X.hasCond(p, 'heart') ? ['a bad heart', 'heart'] : ST.X.hasCond(p, 'lungs') ? ['lung trouble', 'lungs'] : null, follows = fit && ch(0.7);
       const k = follows ? fit[0] : ST.illPick ? ST.illPick(p) : pick(D.ILLS), e = ev('diagnosed', [p.id], { m: 2, c: follows ? condEv(p, [fit[1]]) : [], x: { k: k }, f: -3 });

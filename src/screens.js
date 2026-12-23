@@ -35,7 +35,7 @@
   const kv = (k, v) => '<div class="kv"><span>' + k + '</span><b>' + v + '</b></div>';
   const bar = (pct, col) => '<div class="bar"><i style="width:' + Math.max(2, Math.min(100, pct)) + '%;background:' + col + '"></i></div>';
   const catCol = (e) => 'var(--' + ST.cat(e) + ')';
-  const when = (e, now) => { if (e.d === now.day) return ST.clock(e.h); const c = ST.ymd(e.d), n = ST.ymd(now.day); if (now.day - e.d < 6) return ST.DOW[c.dow]; return ST.MON[c.m] + ' ' + c.d + (c.y !== n.y ? ', ' + c.y : ''); };
+  const when = (e, now) => { if (e.d === now.day) return ST.clock(e.h); const c = ST.ymd(e.d), n = ST.ymd(now.day); if (now.day - e.d < 6) return ST.DOW[c.dow]; return (e.k === 'wedding' ? ST.DOW[c.dow] + ', ' : '') + ST.MON[c.m] + ' ' + c.d + (c.y !== n.y ? ', ' + c.y : ''); }; // (a wedding keeps its weekday: most are on a Saturday, S5-D)
   // An event row. A div that acts as a button, so the names in it can be buttons of their own (tap a name: that person).
   const tapDiv = (act, arg, cls, inner) => '<div class="' + cls + '" role="button" tabindex="0" data-act="' + act + '" data-arg="' + esc(arg) + '">' + inner + '</div>';
   const erow = UI.erow = (e, now, full) => tapDiv('event', e.i, 'erow', '<span class="dot" style="background:' + catCol(e) + '"></span><span class="ebody"><span class="etext">' + linked(ST.text(e, LINK)) + '</span><span class="emeta"><b style="color:' + catCol(e) + '">' + ST.CATS[ST.cat(e)][0] + '</b> · ' + (full ? ST.dateStr(e.d) : when(e, now)) + (ST.hushed(e) ? ' <span class="tag sec">Only you know</span>' : '') + '</span></span>');

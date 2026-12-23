@@ -73,8 +73,35 @@ const MEAS = {
   'name-fy': { how: 'share', name: 'babies with a name not given yet', minN: 0, hard: 1 },
   junior: { how: 'share', name: 'boys named for their father', minN: 100, soft: 1 },
   'surname-n': { how: 'ratio', name: 'surnames per 300 people', minN: 200 },
-  'surname-top': { how: 'share', name: 'the biggest surname\'s share of the town', minN: 200 }
+  'surname-top': { how: 'share', name: 'the biggest surname\'s share of the town', minN: 200 },
+  // The calendar (S5-D, Y11): when things fall in the year and the week, by the decade, every day counted (a day of the
+  // coarse past is still a real day on the calendar), except dow-flat, which counts played days only. rule: outside the
+  // band beyond chance fails whatever the figure's source (a pile on one day, or every wedding on a Saturday, is a
+  // fault of the code, not of a number written from memory). bmo-peak: the peak month of the decade's births pooled
+  // over the towns is July, August or September, unless no month beats the best of those three beyond chance.
+  'bmo-q3': { how: 'share', name: 'births in July to September', minN: 400 },
+  'bmo-peak': { how: 'peak', name: 'the month most babies are born', minN: 400 },
+  wmo: { how: 'share', name: 'weddings in June to October', minN: 200 },
+  wsat: { how: 'share', name: 'weddings on a Saturday', minN: 200, rule: 1 },
+  dmo: { how: 'share', name: 'deaths at 60 and over in December to February', minN: 300 },
+  jan1: { how: 'share', name: 'people\'s news on January 1 (against a day\'s share)', minN: 1000, rule: 1 },
+  'dow-flat': { how: 'share', name: 'the busiest weekday\'s share of people\'s news (played years)', minN: 1000, rule: 1 },
+  // Rows that wait for their systems (SKIP until then): drownings in summer (S10's floods), house fires in winter (S15),
+  // births on a weekend once births are scheduled (S37).
+  'drown-summer': { how: 'share', name: 'drownings in June to August', minN: 30 },
+  'fire-winter': { how: 'share', name: 'house fires in December to February', minN: 30 },
+  bwkend: { how: 'share', name: 'births on a Saturday or Sunday', minN: 400 }
 };
+// Kinds that belong to a fixed day of the year (the budget, the holidays, the hunt, the shutdown, games, the vote and
+// elections, graduation, birthdays and anniversaries, which fall on someone's own date): left out of jan1 and dow-flat.
+// Kinds that belong to a weekday (weddings, funerals, games, meetings, church, the shutdown's Monday): left out of
+// dow-flat only.
+const CAL_FIXED = { newyear: 1, budget: 1, cuts: 1, repaved: 1, gasprices: 1, stats: 1, announce: 1, election: 1, mayor: 1, seat: 1, vote: 1,
+  game: 1, ggame: 1, gseason: 1, gteam: 1, gtitle: 1, season: 1, llseason: 1, title: 1, titlerun: 1, homecoming: 1, graduated: 1, honor: 1,
+  parade: 1, fair: 1, pageant: 1, cantata: 1, thanks: 1, tablefight: 1, twodinners: 1, firsttable: 1, emptychair: 1, firstholiday: 1, visit: 1,
+  opener: 1, buck: 1, firstdeer: 1, huntaccident: 1, shutdown: 1, trip: 1, bday: 1, wedanniv: 1, anniv: 1, license: 1, reunion: 1, tradition: 1 };
+const DOW_FIXED = { wedding: 1, funeral: 1, church: 1, groupnew: 1, grouplead: 1, groupend: 1, emptyseat: 1, movedseats: 1, cantata: 1 };
+const CALK = { fire: 'fire-winter', drowned: 'drown-summer' };
 // Direction rows (beside the yardstick's level rows): the sign of the slope over at least 3 decades of data.
 const DIRS = [
   { id: 'div-rise', m: 'div', decs: [1960, 1980], sign: 1, words: 'divorce rises from the 1960s to the 1980s' },
@@ -144,7 +171,10 @@ let cur = null, watching = false;
 const BANDS = 7; // mothers' ages 15-19 ... 45-49
 // Kinds counted as they are made, for the seam check and the first week. Each maps to a seam measure.
 const KCOUNT = { fight: 'fights', burglary: 'burglaries', feud: 'feuds', diagnosed: 'illnesses', laidoff: 'jobslost', fired: 'jobslost', argue: 'arguments' };
-function newCount(seed) { return { seed: seed, day0: null, start: null, Y: {}, afm: {}, ever: {}, first: {}, firstWho: {}, mid: {}, rumors: {} }; }
+// Weather that belongs to the season (S5-D): its first week is held up to the same weeks a year on (three weeks around
+// the first played week's date), not to a usual week of the whole year: every test town starts in December.
+const SEASONAL = { icestorm: 1, snowday: 1, outage: 1, shelter: 1, heater: 1, plowedlast: 1, blizzard: 1, cold: 1 };
+function newCount(seed) { return { seed: seed, day0: null, start: null, Y: {}, afm: {}, ever: {}, first: {}, firstWho: {}, mid: {}, nxt: {}, rumors: {} }; }
 const yr = (c, y) => c.Y[y] || (c.Y[y] = { py: 0, k: {}, wy: new Array(BANDS).fill(0), bb: new Array(BANDS).fill(0), ww: [0, 0], sv: null, farms: -1 });
 function markEver(T, c) { const L = T.live; for (let i = 0; i < L.length; i++) { const p = T.P[L[i]]; if (p.sp >= 0 || p.wid != null || (p.ex && p.ex.length)) c.ever[p.id] = 1; } }
 function snapshot(T, c, y) {
@@ -192,6 +222,16 @@ function watch() {
     let key = KCOUNT[k] || null;
     if (k === 'drinking' && e.x && e.x.s === 0) key = 'drinkstart';
     if (key) Y.k[key] = (Y.k[key] || 0) + 1;
+    // The calendar (S5-D): the month and weekday of the event's own day.
+    if (e.w && e.w.length) {
+      const q = ST.ymd(e.d), Yq = yr(c, q.y), Yc = Yq.cal || (Yq.cal = { bm: new Array(12).fill(0), bw: new Array(7).fill(0), wm: new Array(12).fill(0), wd: new Array(7).fill(0), dm: new Array(12).fill(0), fm: new Array(12).fill(0), xm: new Array(12).fill(0), pe: 0, j1: 0, dw: new Array(7).fill(0) });
+      if (k === 'birth') { Yc.bm[q.m]++; Yc.bw[q.dow]++; }
+      else if (k === 'wedding') { Yc.wm[q.m]++; Yc.wd[q.dow]++; }
+      else if (k === 'death') { const p = T.P[e.w[0]]; if (p && (e.d - p.b) / 365.25 >= 60) Yc.dm[q.m]++; }
+      else if (CALK[k] === 'fire-winter') Yc.fm[q.m]++;
+      else if (CALK[k] === 'drown-summer') Yc.xm[q.m]++;
+      if (!CAL_FIXED[k]) { Yc.pe++; if (q.m === 0 && q.d === 1) Yc.j1++; if (!ST.coarse && !DOW_FIXED[k]) Yc.dw[q.dow]++; }
+    }
     if (k === 'birth') { const mo = T.P[e.w[1]]; if (mo) { const a = (C.day - mo.b) / 365.25; if (a >= 15 && a < 50) Y.bb[Math.floor((a - 15) / 5)]++; } }
     else if (k === 'wedding') {
       for (let i = 0; i < 2; i++) {
@@ -205,6 +245,7 @@ function watch() {
       const dd = e.d - c.start;
       if (dd >= 0 && dd < 7) { c.first[k] = (c.first[k] || 0) + 1; const w = c.firstWho[k] || (c.firstWho[k] = []); if (w.length < 5 && e.w && e.w.length && T.P[e.w[0]]) w.push(ST.full(T.P[e.w[0]]) + ' (town ' + c.seed + ')'); }
       else if (dd >= 30 && dd < 365) c.mid[k] = (c.mid[k] || 0) + 1;
+      if (SEASONAL[k] && dd >= 358 && dd < 379) c.nxt[k] = (c.nxt[k] || 0) + 1; // the same weeks a year on (S5-D)
     }
   });
   // New stories going round: counted as ST.rumor makes them (the wrapper only counts and hands everything through).
@@ -231,7 +272,7 @@ function finish(T, c) {
     if (fy[p.fn] && y < fy[p.fn] - 10) o.early++;
     if (sx === 'm') { o.boys++; const fa = p.pa[1] >= 0 ? T.P[p.pa[1]] : null; if (fa && p.after === fa.id && fa.fn === p.fn) o.jr++; }
   }
-  return { seed: c.seed, founded: ST.year(c.day0), arrive: ST.year(c.start), Y: c.Y, afm: c.afm, cen: T.cen || [], first: c.first, firstWho: c.firstWho, mid: c.mid, nb: nb };
+  return { seed: c.seed, founded: ST.year(c.day0), arrive: ST.year(c.start), Y: c.Y, afm: c.afm, cen: T.cen || [], first: c.first, firstWho: c.firstWho, mid: c.mid, nxt: c.nxt, nb: nb };
 }
 // One town: founded with its past (tests/found.js, judged as this version), then played `years` years live.
 function playTown(seed, years) {
@@ -253,7 +294,7 @@ const median = (a) => { if (!a.length) return NaN; const s = a.slice().sort((x, 
 function aggregate(tabs) {
   const A = {}, put = (m, dec) => ((A[m] = A[m] || {})[dec] = A[m][dec] || { k: 0, n: 0, py: 0, vals: [], towns: 0, wy: new Array(BANDS).fill(0), bb: new Array(BANDS).fill(0), years: 0 });
   const RATE = { birth: 'b', death: 'd', wed: 'mar', div: 'div', in: 'in', out: 'out' };
-  tabs.forEach((t) => {
+  tabs.forEach((t, ti) => {
     Object.keys(t.Y).forEach((ys) => {
       const y = +ys, Y = t.Y[y], dec = decOf(y);
       if (y === t.founded) return; // the founding year is a few days long, and its numbers are the town being set up
@@ -271,12 +312,25 @@ function aggregate(tabs) {
         const sn = put('surname-n', dec); sn.k += Y.nm[1] * 300; sn.n += Y.nm[0];
         const st = put('surname-top', dec); st.k += Y.nm[2]; st.n += Y.nm[0]; st.years++;
       }
+      // The calendar (S5-D): the decade's months and weekdays pooled over the towns.
+      if (Y.cal) {
+        const K = Y.cal, sum = (a, i, j) => { let n = 0; for (let x = i; x <= j; x++) n += a[x]; return n; }, all = (a) => sum(a, 0, a.length - 1);
+        const sh = (m, k, n) => { const a = put(m, dec); a.k += k; a.n += n; };
+        sh('bmo-q3', sum(K.bm, 6, 8), all(K.bm)); sh('wmo', sum(K.wm, 5, 9), all(K.wm)); sh('wsat', K.wd[6], all(K.wd));
+        sh('dmo', K.dm[11] + K.dm[0] + K.dm[1], all(K.dm)); sh('jan1', K.j1, K.pe); sh('bwkend', K.bw[0] + K.bw[6], all(K.bw));
+        sh('fire-winter', K.fm[11] + K.fm[0] + K.fm[1], all(K.fm)); sh('drown-summer', sum(K.xm, 5, 7), all(K.xm));
+        { const a = put('bmo-peak', dec); a.mo = a.mo || new Array(12).fill(0); for (let i = 0; i < 12; i++) a.mo[i] += K.bm[i]; a.n += all(K.bm); }
+        { const a = put('dow-flat', dec); a.dw = a.dw || new Array(7).fill(0); for (let i = 0; i < 7; i++) a.dw[i] += K.dw[i]; }
+      }
       const af = t.afm[y]; if (af) { put('afm-m', dec).vals.push.apply(put('afm-m', dec).vals, af.m); put('afm-f', dec).vals.push.apply(put('afm-f', dec).vals, af.f); }
     });
-    // Babies' names (S3-D): counts pooled over the towns, the top ten taken after (below).
+    // Babies' names (S3-D): counts pooled over the towns, the top ten taken after (below). From S5-D the towns are pooled
+    // in two halves (odd and even), and the share counts the babies of one half given the other half's ten commonest
+    // names: the ten taken from the same babies they are counted in read high in a small decade (the played 2030s, about
+    // a thousand babies over 40 towns, read 17% to 20% where its weights give 13%).
     Object.keys(t.nb || {}).forEach((ds) => {
       const o = t.nb[ds], dec = +ds;
-      const a = put('name-top10', dec); a.pool = a.pool || { m: {}, f: {} }; ['m', 'f'].forEach((sx) => Object.keys(o[sx]).forEach((fn) => { a.pool[sx][fn] = (a.pool[sx][fn] || 0) + o[sx][fn]; })); a.n += o.n;
+      const a = put('name-top10', dec); a.pool = a.pool || [{ m: {}, f: {} }, { m: {}, f: {} }]; const pl = a.pool[ti % 2]; ['m', 'f'].forEach((sx) => Object.keys(o[sx]).forEach((fn) => { pl[sx][fn] = (pl[sx][fn] || 0) + o[sx][fn]; })); a.n += o.n;
       const j = put('junior', dec); j.k += o.jr; j.n += o.boys;
       const e = put('name-fy', dec); e.k += o.early; e.n += o.n;
     });
@@ -302,7 +356,8 @@ function aggregate(tabs) {
     else if (how === 'median') { a.v = median(a.vals); a.n = a.vals.length; }
     else if (how === 'ratio') a.v = a.n ? a.k / a.n : NaN;
     else if (how === 'dir') a.v = a.n ? a.k / a.n : NaN;
-    else if (how === 'share') { if (m === 'name-top10' && a.pool) { a.k = 0; ['m', 'f'].forEach((sx) => { const c = Object.keys(a.pool[sx]).map((fn) => a.pool[sx][fn]).sort((x, y) => y - x); for (let i = 0; i < 10 && i < c.length; i++) a.k += c[i]; }); } if ((m === 'wwork' || m === 'red' || m === 'name-same' || m === 'surname-top') && a.years) { const per = a.years / tabs.length; a.k = Math.round(a.k / per); a.n = Math.round(a.n / per); } a.v = a.n ? a.k / a.n : NaN; }
+    else if (how === 'peak') { a.k = a.mo ? a.mo.indexOf(Math.max.apply(null, a.mo)) : -1; a.v = a.n ? a.k : NaN; }
+    else if (how === 'share') { if (m === 'dow-flat' && a.dw) { a.n = a.dw.reduce((x, v) => x + v, 0); a.k = Math.max.apply(null, a.dw); } if (m === 'name-top10' && a.pool) { a.k = 0; const one = !Object.keys(a.pool[1].m).length && !Object.keys(a.pool[1].f).length; if (one) a.pool[1] = a.pool[0]; /* (one town: its own ten, as before) */ [0, 1].forEach((h) => ['m', 'f'].forEach((sx) => { const A = a.pool[h][sx], B = a.pool[1 - h][sx]; Object.keys(A).sort((x, y) => A[y] - A[x] || (x < y ? -1 : 1)).slice(0, 10).forEach((fn) => { a.k += B[fn] || 0; }); })); if (one) a.k /= 2; } if ((m === 'wwork' || m === 'red' || m === 'name-same' || m === 'surname-top') && a.years) { const per = a.years / tabs.length; a.k = Math.round(a.k / per); a.n = Math.round(a.n / per); } a.v = a.n ? a.k / a.n : NaN; }
   }));
   return A;
 }
@@ -313,6 +368,9 @@ const fmt = (m, v) => {
   if (v == null || isNaN(v)) return 'no number';
   const how = (MEAS[m] || {}).how;
   if (how === 'rate' || how === 'pool') return (Math.round(v * 10) / 10) + ' per 1,000';
+  if (m === 'jan1') return (Math.round(v * 365.25 * 100) / 100) + ' times a day\'s share';
+  if (m === 'dow-flat') return (Math.round(v * 7 * 100) / 100) + ' times a seventh';
+  if (how === 'peak') return ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'][v] || 'no month';
   if (how === 'share') return pct(v);
   if (m === 'sav') return '$' + String(Math.round(v / 10) * 10).replace(/\B(?=(\d{3})+(?!\d))/g, ',') + ' (1990 dollars)';
   if (how === 'median') return (Math.round(v * 10) / 10) + ' years';
@@ -338,6 +396,18 @@ function judgeRow(row, A, opts) {
   if (!a || isNaN(a.v)) return Object.assign(out, { verdict: 'SKIP', why: 'no numbers for the ' + DECW(row.dec) });
   out.v = a.v; out.k = a.k; out.n = a.n; out.py = a.py; out.towns = a.towns;
   if (a.v >= row.lo && a.v <= row.hi) return Object.assign(out, { verdict: 'OK' });
+  // The peak month (S5-D): a month outside the band fails only when it beats the band's best month beyond chance.
+  if (row.how === 'peak') {
+    let best = 0; for (let i = row.lo; i <= row.hi; i++) best = Math.max(best, a.mo[i]);
+    const top = a.mo[a.k], p = binGE(top, top + best, 0.5); out.p = p;
+    return Object.assign(out, p <= P01 && a.n >= (row.minN || 0) ? { verdict: 'FAIL' } : { verdict: 'SOFT', why: 'could be chance (p ' + (Math.round(p * 1000) / 1000) + ')' });
+  }
+  // A rule (MEAS rule, S5-D): outside beyond chance fails whatever the figure's source.
+  if (M.rule && row.how === 'share') {
+    const low = a.v < row.lo, edge = low ? row.lo : row.hi, p = low ? binLE(a.k, a.n, edge) : binGE(a.k, a.n, edge);
+    out.E = edge * a.n; out.p = p;
+    return Object.assign(out, p <= P01 && a.n >= (row.minN || 0) ? { verdict: row.known && !shipped(row.known) ? 'KNOWN' : 'FAIL' } : { verdict: 'SOFT', why: p > P01 ? 'could be chance (p ' + (Math.round(p * 1000) / 1000) + ')' : 'a small group' });
+  }
   // A rule (MEAS hard): outside is wrong whatever the chance or the figure's source.
   if (M.hard) return Object.assign(out, { verdict: row.known && !shipped(row.known) ? 'KNOWN' : 'FAIL', why: 'a rule' });
   const low = a.v < row.lo, edge = low ? row.lo : row.hi, width = row.hi - row.lo, dist = Math.abs(a.v - edge);
@@ -430,16 +500,17 @@ function seamWords(r) {
 // The first-week burst: a kind with at least 5 in the first 7 played days over all towns and more than 4 times its
 // usual week (days 30 to 364) fired on everyone at once.
 function burstJudge(tabs) {
-  const first = {}, mid = {}, who = {};
-  tabs.forEach((t) => { Object.keys(t.first).forEach((k) => { first[k] = (first[k] || 0) + t.first[k]; (who[k] = who[k] || []).push.apply(who[k], t.firstWho[k] || []); }); Object.keys(t.mid).forEach((k) => { mid[k] = (mid[k] || 0) + t.mid[k]; }); });
+  const first = {}, mid = {}, who = {}, nxt = {};
+  tabs.forEach((t) => { Object.keys(t.first).forEach((k) => { first[k] = (first[k] || 0) + t.first[k]; (who[k] = who[k] || []).push.apply(who[k], t.firstWho[k] || []); }); Object.keys(t.mid).forEach((k) => { mid[k] = (mid[k] || 0) + t.mid[k]; }); Object.keys(t.nxt || {}).forEach((k) => { nxt[k] = (nxt[k] || 0) + t.nxt[k]; }); });
   const out = [];
   Object.keys(first).forEach((k) => {
-    const week = (mid[k] || 0) / (335 / 7);
+    if (k === 'anniv') return; // (the date of one death: a family at the grave together, the week it comes round)
+    const week = SEASONAL[k] ? (nxt[k] || 0) / 3 : (mid[k] || 0) / (335 / 7);
     if (first[k] >= 5 && first[k] > 4 * week) out.push({ k: k, verdict: 'FAIL', first: first[k], week: week, who: (who[k] || []).slice(0, 5) });
   });
   return out;
 }
-const burstWords = (b) => 'FAIL first week ' + b.k + ': ' + b.first + ' in the first 7 played days across the towns, about ' + (Math.round(b.week * 10) / 10) + ' in a usual week later on. Fired on ' + b.who.join(', ') + '.';
+const burstWords = (b) => 'FAIL first week ' + b.k + ': ' + b.first + ' in the first 7 played days across the towns, about ' + (Math.round(b.week * 10) / 10) + (SEASONAL[b.k] ? ' in the same weeks a year on.' : ' in a usual week later on.') + ' Fired on ' + b.who.join(', ') + '.';
 
 // ---------- comparing with the last run ----------
 function values(J) { const o = {}; J.forEach((r) => { if (r.v != null && !isNaN(r.v)) o[r.id] = r.v; }); return o; }
@@ -487,11 +558,27 @@ function self() {
   // The first week: 30 fights in the first 7 days against 2 a week later fails, and names who.
   const bt = burstJudge([{ first: { fight: 30, birth: 2 }, firstWho: { fight: ['A B (town 1)'] }, mid: { fight: 96, birth: 100 } }]);
   want('a first-week burst', bt.length === 1 && bt[0].k === 'fight' && bt[0].who.length === 1, true);
+  // The calendar (S5-D): a town with every birth in March fails the peak month; 40% of people's news on January 1 fails
+  // jan1; every wedding on a Saturday fails wsat; a flat-enough week passes dow-flat.
+  {
+    const R = rowsFrom(D.REAL), get = (id) => R.find((r) => r.id === id), tab = (y, cal) => ({ seed: 1, founded: 1900, Y: { [y]: Object.assign({ py: 300, k: {}, wy: new Array(BANDS).fill(0), bb: new Array(BANDS).fill(0) }, { cal: cal }) }, afm: {}, cen: [], nb: {} });
+    const z = (n) => new Array(n).fill(0), cal = (o) => Object.assign({ bm: z(12), bw: z(7), wm: z(12), wd: z(7), dm: z(12), fm: z(12), xm: z(12), pe: 0, j1: 0, dw: z(7) }, o);
+    const mar = z(12); mar[2] = 2000;
+    want('every birth in March', judgeRow(get('bmo-peak-1990'), aggregate([tab(1995, cal({ bm: mar }))]), { sim: 11 }).verdict, 'FAIL');
+    const sum = z(12); sum[7] = 300; sum.forEach((v, i) => { if (i !== 7) sum[i] = 160; });
+    want('births peaking in August', judgeRow(get('bmo-peak-1990'), aggregate([tab(1995, cal({ bm: sum }))]), { sim: 11 }).verdict, 'OK');
+    want('40% of the news on January 1', judgeRow(get('jan1-1990'), aggregate([tab(1995, cal({ pe: 10000, j1: 4000 }))]), { sim: 11 }).verdict, 'FAIL');
+    want('January 1 a day like the others', judgeRow(get('jan1-1990'), aggregate([tab(1995, cal({ pe: 36525, j1: 100 }))]), { sim: 11 }).verdict, 'OK');
+    const sat = z(7); sat[6] = 900;
+    want('every wedding on a Saturday', judgeRow(get('wsat-1990'), aggregate([tab(1995, cal({ wd: sat }))]), { sim: 11 }).verdict, 'FAIL');
+    want('a busy Monday', judgeRow(get('dow-flat-2020'), aggregate([tab(2027, cal({ dw: [1000, 2000, 1000, 1000, 1000, 1000, 1000] }))]), { sim: 11 }).verdict, 'FAIL');
+    want('a flat week', judgeRow(get('dow-flat-2020'), aggregate([tab(2027, cal({ dw: [1000, 1010, 990, 1000, 1005, 995, 1000] }))]), { sim: 11 }).verdict, 'OK');
+  }
   // Chance: the tails add up.
   want('Poisson tails', Math.abs(poisLE(4, 4) + poisGE(5, 4) - 1) < 1e-9, true);
   want('binomial tails', Math.abs(binLE(3, 10, 0.3) + binGE(4, 10, 0.3) - 1) < 1e-9, true);
   bad.forEach((b) => console.log('FAIL life.js --self: ' + b));
-  console.log(bad.length ? 'life.js --self: ' + bad.length + ' problem(s)' : 'life.js --self: ok (verdicts, directions, the seam, the first week, chance)');
+  console.log(bad.length ? 'life.js --self: ' + bad.length + ' problem(s)' : 'life.js --self: ok (verdicts, directions, the seam, the first week, the calendar, chance)');
   return bad.length === 0;
 }
 

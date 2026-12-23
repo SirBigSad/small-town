@@ -361,7 +361,9 @@
   // Monthly: pairs that stop (one no longer drives to the same town, or moved too far) break up; then commuters to the
   // same town who live within 150 of each other on the map pair up in id order. Weekday mornings in the truck (week hook).
   const homeXY = (T, p) => { const h = p.hh >= 0 ? T.H[p.hh] : null, l = h && h.pl >= 0 ? T.L[h.pl] : null; return l ? [l.x + l.w / 2, l.y + l.h / 2] : null; };
-  ST.hook('month', (C) => {
+  // (On the month's first working day, as the mill's month, S5-D: not New Year's Day.)
+  ST.hook('day', (C) => {
+    if (!ST.firstWork(C)) return;
     const T = ST.T, cm = [];
     for (let i = 0; i < T.live.length; i++) { const p = T.P[T.live[i]]; if (p.st === 'commute' && p.com && !p.aw) cm.push(p); else if (p.cp >= 0) endPool(T, p, p.st === 'retired' ? p.cpe : null); }
     const near = (a, b) => { const x = homeXY(T, a), y = homeXY(T, b); return !!x && !!y && Math.abs(x[0] - y[0]) + Math.abs(x[1] - y[1]) <= 150; };
@@ -991,7 +993,10 @@
     if (p.fell || p.ill || p.d || p.aw) return;
     const C = ST.C; if (C.day - p.b < 80 * 365.25) return;
     const h = HH(p); if (!h || h.m.length !== 1 || h.pl < 0) return;
-    if (ch((ST.TEST.fell || 1) / 120)) fallNow(ST.T, p, C);
+    // An icy January more than August (S5-D). 1 in 85 a week from S5-D (1 in 120 at S5-B): with long illnesses starting
+    // less often in the cold months, more of the old are sick in bed through the winter, when most falls come, and the
+    // falls had dropped from about 8 a town in 60 years to about 5 (64 over seeds 1-12).
+    if (ch((ST.TEST.fell || 1) / 85 * ST.cal('die', C.m))) fallNow(ST.T, p, C);
   });
   // Each day in play: the days the meetings and usuals came round without them, and who looks in.
   const missed = (g, e, from, to) => {
@@ -1156,8 +1161,9 @@
   };
   ST.hook('day', (C) => { if (C.m === 10 && C.dow === 6 && C.d <= 7) opener(ST.T, C); });
   // A deer on the county road after dark, in November and December (rare): a wreck at the bend.
-  ST.hook('month', (C) => {
-    if (C.m !== 10 && C.m !== 11) return; const T = ST.T; if (!ch(0.06)) return;
+  // (On a day of the month from a hash, S5-D: not every deer on the 1st.)
+  ST.hook('day', (C) => {
+    if (C.m !== 10 && C.m !== 11) return; const T = ST.T; if (C.d !== 1 + Math.floor(ST.hashK(T.seed, 'deer', C.y, C.m) * 28) || !ch(0.06)) return;
     const p = T.P[T.live[ri(T.live.length)]]; if (!here(p) || p.jail || ageAt(p, C.day) < 17 || ageAt(p, C.day) > 80 || !ST.drives(p)) return;
     const e = ST.crash(p, false, { at: 'county', h: 17 + ri(6) }); if (e > 0 && T.ei[e]) T.ei[e].x.deer = 1;
   });
@@ -1229,8 +1235,9 @@
     }
   });
   // A mill truck clips a child's bike on Mill Rd, in a month when orders are over 110 (the trucks run day and night).
-  ST.hook('month', (C) => {
-    const T = ST.T, ml = T.L[T.millId], b = ml && ml.biz; if (!b || b.closed || T.flags.millClosed || b.ord <= 110 || !ch(0.03 * (ST.TEST.clip || 1))) return;
+  // (On a day of the month from a hash, S5-D.)
+  ST.hook('day', (C) => {
+    const T = ST.T, ml = T.L[T.millId], b = ml && ml.biz; if (C.d !== 1 + Math.floor(ST.hashK(T.seed, 'clip', C.y, C.m) * 28) || !b || b.closed || T.flags.millClosed || b.ord <= 110 || !ch(0.03 * (ST.TEST.clip || 1))) return;
     let cz = b.so > 0 && T.ei[b.so] ? b.so : -1;
     if (cz < 0) for (let j = T.E.length - 1; j >= 0 && T.E[j].d > C.day - 1100; j--) if (T.E[j].k === 'expand' || T.E[j].k === 'fullweeks') { cz = T.E[j].i; break; }
     if (cz < 0) return;
@@ -1283,6 +1290,73 @@
     else o.rep = clamp(o.rep + 5, -100, 100);
   };
 
+  // ---------- The calendar fingerprint (S5-D, Y11) ----------
+  // Ordinary life falls on the right days of the year and the week, and no day carries a pile of events only because
+  // the code runs there. The tables (D.WEDMO, D.WEDDOW, D.CONMO, D.DMO) are in data.js; tests/life.js holds the town to
+  // them (bmo-q3, bmo-peak, wmo, wsat, dmo, jan1, dow-flat).
+  // A month's factor for conceptions ('con') or for the deaths of people 60 and over ('die'): the table's, scaled by the
+  // tuning desk's amplitude (1 the real table, 0 flat). Mean 1 over the twelve months, so a year's totals do not move.
+  ST.cal = (k, m) => { const t = k === 'con' ? D.CONMO : D.DMO, a = k === 'con' ? ST.TUNE.conmo.v : ST.TUNE.dmo.v; return 1 + (t[m] - 1) * a; };
+  const WEDHOL = { xmas: 1, thanks: 1, easter: 1, newyear: 1 };
+  const wedRow = (y) => { const R = D.WEDMO; let r = R[0][1].w; for (let i = 0; i < R.length; i++) if (R[i][0] <= y) r = R[i][1].w; return r; };
+  // The wedding day for a couple engaged on day e0 (ST.C.day), from the day d the engagement rolled: pure, no dice.
+  // A month is kept as (its weight / the year's heaviest) to the power 1.5, else the wedding moves on to one of the next
+  // five months in proportion to their weights squared (the plan's "the heaviest of the next five" put three weddings in
+  // ten in June, where real Junes hold one in eight; plain weights left June to October ten points under the table), never more
+  // than 300 days past the engagement; then the weekday (mostly Saturday) from D.WEDDOW, the first on or after it, and
+  // never Christmas Day, Thanksgiving, Easter or New Year's Day (a week on).
+  ST.wedDay = (d, p, q, e0) => {
+    const T = ST.T, start = e0 != null ? e0 : ST.C.day, c = ST.ymd(d), w = wedRow(c.y);
+    let mx = 0; for (let i = 0; i < 12; i++) if (w[i] > mx) mx = w[i];
+    const u1 = ST.hashK(T.seed, p.id, q.id, 'wm'), f = Math.pow(w[c.m] / mx, 1.5);
+    if (u1 >= f) {
+      let sum = 0; for (let j = 1; j <= 5; j++) sum += w[(c.m + j) % 12] * w[(c.m + j) % 12];
+      let t = (u1 - f) / (1 - f) * sum, j = 1;
+      for (; j < 5; j++) { t -= w[(c.m + j) % 12] * w[(c.m + j) % 12]; if (t < 0) break; }
+      const m = c.m + j, nd = ST.dnum(c.y + Math.floor(m / 12), m % 12, 1);
+      if (nd <= start + 300) d = nd;
+    }
+    const u2 = ST.hashK(T.seed, p.id, q.id, 'wd'), W = D.WEDDOW;
+    let dow = 6; for (let i = 0, a = u2; i < 7; i++) { a -= W[i]; if (a < 0) { dow = i; break; } }
+    d += (dow - ST.ymd(d).dow + 7) % 7;
+    while (WEDHOL[ST.hol(d)]) d += 7;
+    return d;
+  };
+  // The yearly turns that name people, each on its own day of the year: everyone ever in the town (ST.awayYear does
+  // nothing for those here or dead, ST.moveAway1 nothing for those away) by ST.hashK(T.seed, p.id, year), every household
+  // (ST.moveAwayHH, ST.sendHomeYear) by ST.hashK(T.seed, 'h', h.i, year), and the bypass's toll on Main St (sim3.js
+  // ST.highway) by ST.hashK(T.seed, 'hwy', year), farms coming back or sold (sim4.js X.farms, 'farm') and a wrong
+  // conviction owned up to (X.conscience, 'cons') the same way. Before S5-D all of it ran on January 1. Kept in ST.K(T).awd for the
+  // year (never saved): built from the ids on the first day it is asked for, people and households added to the lists
+  // since are put in their buckets as they come, so a town reopened in June and one left running hold the same buckets.
+  ST.calDays = (T, y) => {
+    const K = ST.K(T); let A = K.awd;
+    if (!A || A.y !== y) A = K.awd = { y: y, p: {}, np: 0, h: {}, nh: 0, hwy: Math.floor(ST.hashK(T.seed, 'hwy', y) * 365), farm: Math.floor(ST.hashK(T.seed, 'farm', y) * 365), cons: Math.floor(ST.hashK(T.seed, 'cons', y) * 365) };
+    for (; A.np < T.P.length; A.np++) { const d = Math.floor(ST.hashK(T.seed, A.np, y) * 365); (A.p[d] || (A.p[d] = [])).push(A.np); }
+    for (; A.nh < T.H.length; A.nh++) { const d = Math.floor(ST.hashK(T.seed, 'h', A.nh, y) * 365); (A.h[d] || (A.h[d] = [])).push(A.nh); }
+    return A;
+  };
+  // Favors owed by the dead are let go on the person's day, and the dead are owed nothing (night issues #16-18 and
+  // #25-30: p.fv and p.fe grew for ever with every death). Never rolls.
+  const favTidy = (T, p) => {
+    if (p.fv) { for (const k in p.fv) { const o = T.P[+k]; if (!o || o.d) delete p.fv[k]; } if (!Object.keys(p.fv).length) p.fv = null; }
+    if (p.fe) { for (const k in p.fe) { const o = T.P[+k]; if (!o || o.d) delete p.fe[k]; } if (!Object.keys(p.fe).length) p.fe = null; }
+  };
+  ST.hook('die', (p) => { p.fv = null; p.fe = null; });
+  ST.hook('day', (C) => {
+    const T = ST.T, A = ST.calDays(T, C.y), ps = A.p[C.doy], hs = A.h[C.doy];
+    if (ps) for (let i = 0; i < ps.length; i++) { const p = T.P[ps[i]]; if (p.d) continue; favTidy(T, p); if (p.aw) ST.awayYear(p); else ST.moveAway1(p); }
+    if (hs) for (let i = 0; i < hs.length; i++) { const h = T.H[hs[i]]; ST.moveAwayHH(h); ST.sendHomeYear(T, h); }
+    if (C.doy === A.hwy) ST.highway();
+    if (C.doy === A.farm) X.farms();
+    if (C.doy === A.cons) X.conscience();
+  });
+  ST.KCHK.push((T) => {
+    const A = ST.K(T).awd; if (!A) return null;
+    for (const d in A.p) for (let i = 0; i < A.p[d].length; i++) { const id = A.p[d][i]; if (Math.floor(ST.hashK(T.seed, id, A.y) * 365) !== +d) return 'the calendar bucket holds ' + id + ' on the wrong day'; }
+    return A.np > T.P.length || A.nh > T.H.length ? 'the calendar buckets hold people or homes the town does not have' : null;
+  });
+
   // ---------- New towns and old saves ----------
   const init0 = X.init;
   X.init = (T) => { init0(T); T.wxl = ''; T.tg = {}; T.council.block = {}; };
@@ -1292,7 +1366,7 @@
     if (!T.wxn && T.wx) T.wxn = { a: (T.wx.a || 0) * 0.7, hi: T.wx.hi, lo: T.wx.lo, wet: T.wx.wet || 0, k: T.wx.k || 'clear', snow: T.wx.snow || 0, sf: T.wx.sf || 0, d: T.day + 1 };
   };
   // Data version 11 (S5): no family tables yet (the first Thanksgiving picks the hosts), no issue resting yet.
-  X.VSTEP[11] = (T) => { if (!T.tg) T.tg = {}; if (T.council && !T.council.block) T.council.block = {}; };
+  X.VSTEP[11] = (T) => { if (!T.tg) T.tg = {}; if (T.council && !T.council.block) T.council.block = {}; for (let i = 0; i < T.P.length; i++) { const p = T.P[i]; if (p.d) { p.fv = null; p.fe = null; } } }; // (and the dead are owed no favors, S5-D)
   X.VMAX = 11;
 
   (ST.simLoaded = ST.simLoaded || {}).sim8 = 1;

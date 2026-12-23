@@ -17,6 +17,7 @@
       { t: 'Somebody notices: an old person living alone who falls at home is found by the coffee crowd, a regular at the same place or a neighbor. Someone nobody looks in on may not be found for days.', try: 'Open a death of someone old who lived alone: when it took days to find them, the story says so and who found them.' },
       { t: 'Opening day of deer season, harvest and the July shutdown: the mill half empty on the Monday, a buck on the diner wall, a first deer, students on the farms in the fall, and mill families away for a week in July.', try: 'Skip to the first Saturday of November: Today shows Opening day and who is at deer camp. Open the diner on the Map: On the wall lists the bucks. In the first week of July, Today says the mill is closed for shutdown week.' },
       { t: 'Council fights start with a real incident: a dog bite, a rooster, a clipped bike, a fall on a broken sidewalk. A failed issue rests for five years, and a council member in a scandal can be recalled.', try: 'Open the town hall from the Map: an issue on the table says “Raised after” with the story that brought it up, and the two families on each side.' },
+      { t: 'Weddings fall on Saturdays, mostly June to October, more babies come in late summer, and winter is hardest on the old.', try: 'Open Coming up a few times over a year: most weddings read Sat, and most fall between June and October.' },
       'Not yet tried on a phone.'
     ]
   };

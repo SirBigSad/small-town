@@ -283,12 +283,15 @@
   law('k-refuse-out', 'k', 'Once a story is out, nobody doubts it any more, and only family of the people in it still refuse to believe it', 8, 'state', (T) => {
     const out = []; T.R.forEach((r) => { if (!r.pub) return;
       for (const k in r.dq || {}) out.push({ who: [+k], what: nm(T.P[+k]) + ' still doubts talk the whole town knows' });
-      for (const k in r.no || {}) { const q = T.P[+k], v = r.v[r.kn[k]], w = r.ab.concat(v ? v.w : []); if (q && !q.d && !w.some((a) => a !== q.id && T.P[a] && (q.sp === a || ST.kin(q, T.P[a])))) out.push({ who: [q.id], what: nm(q) + ' still won’t believe talk the whole town knows, and is no family of anyone in it' }); } });
+      // (Night #31: an ex-husband or ex-wife is still family to the story they would not believe.)
+      for (const k in r.no || {}) { const q = T.P[+k], v = r.v[r.kn[k]], w = r.ab.concat(v ? v.w : []); if (q && !q.d && !w.some((a) => a !== q.id && T.P[a] && (q.sp === a || (q.ex && q.ex.indexOf(a) >= 0) || ST.kin(q, T.P[a])))) out.push({ who: [q.id], what: nm(q) + ' still won’t believe talk the whole town knows, and is no family of anyone in it' }); } });
     return out;
   });
   // Standing up for someone (S2-A): only against a story one won't believe, while it is still talk.
   law('k-defend', 'k', 'Nobody stands up for someone against a story they believe', 8, 'events', (T) => {
     const out = []; T.E.forEach((e) => { if (e.k !== 'defend' || !e.x) return; const r = T.R[e.x.r]; if (!r || r.dead || r.pub || r.kn[e.w[0]] == null) return;
+      // (Night #34: a husband or wife who refused an affair and stood up for someone in it, then had to face it, ST.faceIt.)
+      const q = T.P[e.w[0]]; if (q && (q.cf || (r.k === 'affair' && r.ab.some((a) => T.P[a] && (T.P[a].sp === q.id || (q.ex && q.ex.indexOf(a) >= 0)))))) return;
       if (!(r.no && r.no[e.w[0]])) out.push({ who: e.w.slice(0, 2), what: nm(T.P[e.w[0]]) + ' stood up for ' + nm(T.P[e.w[1]]) + ' against talk ' + (T.P[e.w[0]] && T.P[e.w[0]].sex === 'f' ? 'she' : 'he') + ' believes' }); });
     return out;
   });

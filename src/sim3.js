@@ -870,9 +870,8 @@
     T.yr = { b: 0, d: 0, mar: 0, div: 0, inn: 0 };
     if (!T.flags.bypassProp && y > T.founded + 16 && ch(0.07)) { T.flags.bypassProp = ev('bypassprop', [], { m: 3 }); ST.raise('bypass', T.flags.bypassProp); ST.todo(C.day + 1000 + ri(400), 'bypass'); }
     if (C.m === 0 && ch(0.07)) ST.todo(C.day + 190, 'drought');
-    // People who left: a few come home, the old ones pass (sim2).
-    T.P.forEach(ST.awayYear);
-    ST.moveAway(); // families moving away, and the young who swore they would (S1.2-C)
+    // People who left (a few come home, the old ones pass), families moving away and the young who swore they would
+    // (sim2), and money sent home (sim7): each on its own day of the year from S5-D (sim8.js, ST.calDays).
     // Empty houses go to seed.
     T.L.forEach((l) => {
       if (l.ruin && !l.ruin.h && C.day - l.ruin.d > 730) delete l.ruin; // the burned shell is cleared away after two years
@@ -882,19 +881,19 @@
     });
     T.P.forEach((p) => { if (p.kn && p.kn.length > 10) p.kn = p.kn.filter((i) => !T.R[i].dead); });
     if (T.flags.millClosed) leanYear();
-    highway();
     T.vand = 0; T.crime = 0;
     ST.X.yearly();
   }
   // After the bypass, the shops that lived on the highway traffic fade. Once a year the paper notices one of them.
   const HWY = ['diner', 'garage', 'motel', 'cafe', 'bar'];
-  function highway() {
+  // (On the town's own day of the year, sim8.js ST.calDays: S5-D, Y11.)
+  ST.highway = function highway() {
     const T = ST.T, F = T.flags; if (!F.bypassOpen || !T.ei[F.bypassOpen]) return;
     const hurt = T.L.filter((l) => HWY.indexOf(l.k) >= 0 && l.biz && !l.biz.closed && !l.biz.pub && l.own >= 0 && l.biz.red >= 2 && here(P(l.own)));
     if (!hurt.length) return;
     const l = hurt[ri(hurt.length)], o = P(l.own), n = l.n || 'the shop';
     ev('moment', [o.id], { m: 2, p: l.i, x: { t: pick(['{0} cut the hours at ' + n + '. Since the bypass, Main St is quiet by suppertime.', '{0} counted eleven cars past ' + n + ' on a Saturday. Before the bypass it was a few hundred.', '{0} let the sign at ' + n + ' go dark at night. Nobody comes off the highway this way anymore.']), c: 'work' }, c: [F.bypassOpen] });
-  }
+  };
   // A few months after the bypass opens or a chain store arrives, the shops it hurts find out how much.
   // t.s lists [place, trade before]; only the ones that really lost business make the paper.
   function shopHit(t) {
@@ -1067,8 +1066,11 @@
     // The month's business is spread over the month, so the town's news isn't all dated the 1st: the money side
     // on the 1st, each shop's books on its own day, hiring on the 8th, households on the 15th, the wider world and
     // the council's agenda on the 22nd.
-    if (C.d === 1) { econ(); ST.X.spend(); mill(); ST.X.monthly(); }
-    if (C.d <= 28) businesses();
+    if (C.d === 1) { econ(); ST.X.spend(); ST.X.monthly(); }
+    // The mill's month (orders, layoffs, hiring, shifts) on its first working day, never New Year's Day or a weekend
+    // (S5-D, Y11: on the 1st it put a twelfth of the year's layoffs on January 1, when the mill is shut).
+    if (ST.firstWork(C)) mill();
+    if (C.d <= 28) { ST.X.hhMonth(C); businesses(); }
     if (C.d === 8) hiring();
     households(); pets();
     if (C.d === 22) { world(); issues(); }
@@ -1094,6 +1096,12 @@
   ST.turns = (live) => {
     if (live !== turnsOf) { const b = [[], [], [], [], [], [], []]; for (let i = 0; i < live.length; i++) b[live[i] % 7].push(live[i]); turnsOf = live; turnsB = b; }
     return turnsB;
+  };
+  // The month's first working day: Monday to Friday, and in January not New Year's Day. Pure.
+  ST.firstWork = (C) => {
+    const wk = C.dow >= 1 && C.dow <= 5;
+    if (C.m === 0) return (C.d === 2 && C.dow >= 2 && wk) || (C.dow === 1 && C.d >= 2 && C.d <= 4);
+    return (C.d === 1 && wk) || (C.dow === 1 && (C.d === 2 || C.d === 3));
   };
   ST.runTo = (day) => { while (ST.T.day < day) ST.stepDay(); };
 

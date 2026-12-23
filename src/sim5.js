@@ -50,7 +50,7 @@
   //   weekAll (p, a) every person of every age, every week, before the under-5s stop (coarse too)
   //   week (p)       every adult's weekly look, at its end
   //   month (C)      once a month, after ST.X.monthly's own work
-  //   hh (h)         each household, monthly, after its truck, house and loans
+  //   hh (h)         each household, monthly on its own day (1 + h.i % 28, S5-D), after its truck, house and loans
   //   year (y)       at the end of ST.X.yearly
   //   die (p, e)     after a death is written down, before the funeral is planned
   //   born (kid, e)  after a birth is written down
@@ -994,7 +994,8 @@
   // back, or who was in jail, keeps only the latest dates, so the count can only be close for them (they are listed apart).
   // The count is made as the day begins, before anything that day: a baby born, a newcomer arriving, a death or a
   // leaving on April 1 itself goes into the next count. The founding count (f) is made once the founders have arrived.
-  ST.livedOn = (T, day, p, f) => p.b < day && (f ? (p.arr || p.b) <= day : (p.arr || p.b) < day) && !(p.d && p.d < day) && !(p.aw && p.aw < day);
+  // (The founding count also takes a founding family's baby born that very day: night issue #32.)
+  ST.livedOn = (T, day, p, f) => (f ? p.b <= day : p.b < day) && (f ? (p.arr || p.b) <= day : (p.arr || p.b) < day) && !(p.d && p.d < day) && !(p.aw && p.aw < day);
   ST.unsure = (p) => !!(p.back || p.jail);
   // An absence ends (back home, out of jail): a full count made while they were away keeps their id in its list o, so
   // the count can be checked exactly later (laws.js census-n), though the person keeps only their latest dates. Only

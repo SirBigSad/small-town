@@ -1014,7 +1014,8 @@
   // ---------- farms that come back ----------
   // A family still living on its closed farm can put it back into crops in a good year, or, when money is tight or
   // they are too old to work it, sell the fields to a farm that is still running and keep the house.
-  function farms() {
+  // (S5-D, Y11: farms back and sold, and a wrong conviction confessed, on the town's own day of the year, sim8.js.)
+  X.farms = function farms() {
     const T = ST.T, C = ST.C;
     T.L.forEach((l) => {
       if (l.k !== 'farm' || !l.biz || !l.biz.closed || l.sold || !l.hh.length || C.day - l.biz.closed < 365) return;
@@ -1037,13 +1038,13 @@
         ST.bump(seller, bo, 6, 8);
       }
     });
-  }
+  };
   function budget(ptax) {
     const T = ST.T, B = T.bud; let pub = 0, biz = 0;
     let tax = 0; const hall = find('hall');
     T.L.forEach((l) => { if (!l.biz) return; if (l.biz.pub) { pub += l.biz.staff.length; X.dbAdd(l, 's', l.biz.staff.length, 'o', l.biz.staff.length * 3000 * 0.12); } else if (!l.biz.closed) { biz++; if (l.k === 'mill') { const t = l.biz.staff.length * 50 * B.rate; ST.mv('in', null, 't', null, t, 'milltax'); tax += t; } else { const t = 150 * B.rate; ST.mv('b', l, 't', null, t, 'shoptax'); tax += t; } } });
     const out = pub * 3000 * 0.12 + 2100;
-    // The town hall's book (S1.5-B, D111): the taxes in (with the month's property tax, summed in X.monthly), the running costs out;
+    // The town hall's book (S1.5-B, D111): the taxes in (the property tax goes in as each household pays it, X.hhMonth), the running costs out;
     // every town office's own pay out is in its own book above.
     if (hall) X.dbAdd(hall, 'i', tax + (ptax || 0), 'o', 2100);
     ST.mvSet('t', null, clamp(B.cash - out, -200000, 400000), 'clamp', -out, 'townpay');
@@ -1132,14 +1133,14 @@
   // The crime is out in the open now: the event loses its "Only you know" and the story is public.
   // A cook found guilty: the cooking itself (the event the trailer fire cites) is no longer a secret either.
   function outCase(c) { X.out(c.ev); if (c.k === 'cook') { const fe = ST.T.ei[c.ev]; if (fe && fe.c) for (let i = 0; i < fe.c.length; i++) { const ce = ST.T.ei[fe.c[i]]; if (ce && ce.k === 'cook') X.out(ce.i); } } const r = ST.T.R.find((x) => x.ev === c.ev); if (r) { if (ST.goPub) ST.goPub(r); else r.pub = 1; } }
-  function conscience() {
+  X.conscience = function conscience() {
     const T = ST.T;
     T.cases.forEach((c) => {
       if (!c.wrong || c.fixed || c.cu < 0) return; const cu = P(c.cu), def = P(c.def);
       if (!here(cu) || !ch(0.04 + cu.t[TR.honest] / 900)) return;
       X.confessCase(c);
     });
-  }
+  };
   // The one who really did it owns up, and the one convicted in their place is cleared. strain: the event that weighed
   // on them, when the strain broke it out of them (S2-A, R15, sim6.js).
   X.confessCase = (c, strain) => {
@@ -1282,15 +1283,22 @@
     N.pop = Math.round(N.pop * (0.985 + rnd() * 0.035) * (N.plant ? 1 : 0.985));
     N.team = clamp(N.team + (rnd() - 0.5) * 16, 30, 85);
     if (N.plant) {
-      if (C.y > T.founded + 8 && ch(0.025 + (T.econ.rec ? 0.06 : 0))) {
+      // The plant closes some day this year, not on New Year's Day (S5-D, Y11: the day from a hash; the 'nplant' to-do).
+      if (C.y > T.founded + 8 && !N.pq && ch(0.025 + (T.econ.rec ? 0.06 : 0))) { N.pq = 1; ST.todo(C.day + Math.floor(ST.hashK(T.seed, 'npl', C.y) * 365), 'nplant', {}); }
+    } else if (C.day - N.pd > 900 && ch(0.15)) { N.plant = 1; ev('nplantopen', [], { m: 3, c: [N.pev], f: 2 }); }
+    if (ch(0.55)) { const fit = NNEWS.filter((x) => C.y >= (x[1] || 0) && C.y <= (x[2] || 9999)).map((x) => x[0]), fresh = fit.map((x) => x.replace('{n}', N.name)).filter((x) => !N.news.some((y) => y[1] === x)), t = pick(fresh.length ? fresh : fit).replace('{n}', N.name); N.news.push([C.y, t]); if (N.news.length > 8) N.news.shift(); ev('nnews', [], { m: 1, x: { t: t } }); }
+  }
+  ST.TODO.nplant = () => {
+    const T = ST.T, C = ST.C, N = T.N; N.pq = 0; if (!N.plant) return;
+    {
+      {
         N.plant = 0; N.pd = C.day;
         const mine = T.live.map(P).filter((p) => p.st === 'commute' && p.com.town === N.name);
         const e = ev('nplant', [], { m: mine.length >= 4 ? 4 : 3, c: [T.econ.rec || -1], x: { n: mine.length }, f: -2 }); N.pev = e;
         mine.forEach((p) => { p.st = 'jobless'; p.jl = C.day; p.why.jobless = ev('laidoff', [p.id], { m: 2, c: [e], x: { yrs: Math.round((C.day - p.com.since) / 365), k: 'commute', town: p.com.town, what: p.com.what }, f: -2 }); });
       }
-    } else if (C.day - N.pd > 900 && ch(0.15)) { N.plant = 1; ev('nplantopen', [], { m: 3, c: [N.pev], f: 2 }); }
-    if (ch(0.55)) { const fit = NNEWS.filter((x) => C.y >= (x[1] || 0) && C.y <= (x[2] || 9999)).map((x) => x[0]), fresh = fit.map((x) => x.replace('{n}', N.name)).filter((x) => !N.news.some((y) => y[1] === x)), t = pick(fresh.length ? fresh : fit).replace('{n}', N.name); N.news.push([C.y, t]); if (N.news.length > 8) N.news.shift(); ev('nnews', [], { m: 1, x: { t: t } }); }
-  }
+    }
+  };
   X.rival = (s, us) => {
     // The last game of the year is always Milford.
     const T = ST.T, N = T.N, R = N.rec, win = rnd() < clamp(0.5 + (us - N.team + 6) / 130, 0.22, 0.78), st0 = R.st;
@@ -1312,12 +1320,21 @@
     if (C.m === 10 && C.d === 20) T.P.forEach((p) => { if (p.d || !p.aw || p.jail || age(p) > 46 || (age(p) < 19 && p.awWhy !== 'college' && p.awWhy !== 'enlisted')) return; const par = p.pa.map((id) => (id >= 0 ? P(id) : null)).filter((x) => x && here(x))[0]; if (par && ch(0.45)) X.promise('home', p, par, -1, C.day + 35); });
     if (C.m === 11 && C.d === 24) T.W.forEach((w) => { if (w.k !== 'home' || w.st) return; const p = P(w.a), par = P(w.b); if (!here(par) || p.d) { w.st = 3; return; } if (ch(0.5 + p.t[TR.kind] / 300)) { w.st = 1; w.rd = C.day; ev('visit', [p.id, par.id], { m: 1, f: 2 }); par.n[2] = Math.min(100, par.n[2] + 30); } else { w.st = 2; w.rd = C.day; par.n[2] = Math.max(0, par.n[2] - 10); w.bev = mom([par.id, p.id], '{0} set a place for {1f} anyway.', 'loss', { s: 1 }); } });
   };
+  // Each household's month: its truck, its house, its loans and the hh hooks, on the household's own day, the 1st to the
+  // 28th by its number, as its bills in sim3.js households() (S5-D, Y11: all of them on the 1st put every month's house
+  // buying, usuals, welcomes and loans on the 1st, and twelve times a day's share of the year on January 1). The month's
+  // property tax goes into the town hall's book as it is paid.
+  X.hhMonth = (C) => {
+    const T = ST.T, hk = ST.HK.hh, book = { tax: 0 };
+    for (let i = C.d - 1; C.d <= 28 && i < T.H.length; i += 28) {
+      const h = T.H[i]; if (h.gone || !h.m.length) continue;
+      if (h.truck === undefined) seedHH(h); const ad = ST.adults(h)[0] || null; truck(h, ad); house(h, ad, book); loans(h, ad); for (let k = 0; k < hk.length; k++) hk[k](h);
+    }
+    if (book.tax) { const hall = find('hall'); if (hall) X.dbAdd(hall, 'i', book.tax); }
+  };
   X.monthly = () => {
     const T = ST.T, C = ST.C;
-    const hk = ST.HK.hh;
-    const book = { tax: 0 }; // the month's property tax, for the town hall's book (S1.5-B)
-    T.H.forEach((h) => { if (h.gone || !h.m.length) return; if (h.truck === undefined) seedHH(h); const ad = ST.adults(h)[0] || null; truck(h, ad); house(h, ad, book); loans(h, ad); for (let i = 0; i < hk.length; i++) hk[i](h); });
-    ledger(); groups(); priceWar(); prices(); budget(book.tax); builder(); ST.jailMonth(); ST.letters(); holds();
+    ledger(); groups(); priceWar(); prices(); budget(0); builder(); ST.jailMonth(); ST.letters(); holds();
     // "This place will be yours someday."
     if (ch(0.15)) { const own = T.live.map(P).filter((p) => p.job && p.job.role === 'owner' && age(p) > 45); if (own.length) { const o = pick(own), pl = T.L[o.job.pl], s = pl.biz.staff.map(P).filter((x) => C.day - x.job.since > 2200 && x.t[TR.amb] > 58 && ST.aff(o, x) > 25 && !T.W.some((w) => w.k === 'job' && !w.st && w.b === x.id))[0]; if (s) X.promise('job', o, s, -1, C.day + 99999, { pl: pl.i, name: pl.n }); } }
     // A promise dies with the one who made it, or leaves town with them. Debts, Christmas and "someday this place
@@ -1340,5 +1357,5 @@
       }
     });
   }
-  X.yearly = () => { const T = ST.T, day = ST.C.day; budgetYear(); prison(); streets(); expand(); pledge(); farms(); lore(); neighbor(); conscience(); T.W = T.W.filter((w) => !((w.k === 'home' && w.st && day - w.d > 500) || (w.st === 3 && day - w.d > 900))); const hk = ST.HK.year; for (let i = 0; i < hk.length; i++) hk[i](ST.C.y); };
+  X.yearly = () => { const T = ST.T, day = ST.C.day; budgetYear(); prison(); streets(); expand(); pledge(); lore(); neighbor(); T.W = T.W.filter((w) => !((w.k === 'home' && w.st && day - w.d > 500) || (w.st === 3 && day - w.d > 900))); const hk = ST.HK.year; for (let i = 0; i < hk.length; i++) hk[i](ST.C.y); };
 })(typeof window !== 'undefined' ? (window.ST = window.ST || {}) : (global.ST = global.ST || {}));

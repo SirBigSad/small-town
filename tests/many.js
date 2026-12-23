@@ -139,7 +139,7 @@ function selfTest() {
   let throwAt = null;
   try {
     const r = playTown(1000, 1, dir, (T) => { throwAt = ST.TEST.throwAt = T.day + 75; });
-    if (!r.fail || !/planted fault/.test(r.fail.error || '')) no('a town made to throw on ' + ST.dateStr(throwAt) + ' was not caught');
+    if (!r.fail || !/planted fault/.test(r.fail.error || '')) no('a town made to throw on ' + ST.dateStr(throwAt) + ' was not caught' + (r.fail ? ' (it broke first: ' + failLine(r) + ')' : ''));
     else if (r.fail.day !== throwAt || !r.fail.file) no('the throw was caught on the wrong day or without a copy');
     else {
       const file = path.join(ROOT, r.fail.file), c = JSON.parse(zlib.gunzipSync(fs.readFileSync(file)).toString());
@@ -239,6 +239,17 @@ else {
   if (ST.pack() !== kept) fail('seed ' + seed + ': a town reopened every month went differently from one left running');
 });
 if (!fails) console.log('Reopened towns go the same way as towns left running.');
+// 3a. Across a January 1 (S5-D, Y11): the away people's yearly turns, the moving and money home run on days of their own
+// kept in ST.K(T).awd for the year, never saved. A town reopened on December 31, on January 1 and on January 2 goes the
+// same way as one left running through them.
+{
+  found(9); while (ST.ymd(ST.T.day).m !== 11 || ST.ymd(ST.T.day).d !== 29) ST.stepDay();
+  const str = ST.pack(); for (let i = 0; i < 40; i++) ST.stepDay(); const kept = ST.pack();
+  ST.unpack(str);
+  for (let i = 0; i < 40; i++) { ST.stepDay(); const c = ST.ymd(ST.T.day); if ((c.m === 11 && c.d === 31) || (c.m === 0 && c.d <= 2)) ST.unpack(ST.pack()); }
+  if (ST.pack() !== kept) fail('seed 9: a town reopened over New Year went differently from one left running');
+  else console.log('Reopened on December 31, January 1 and January 2, a town goes the same way as one left running.');
+}
 
 // 3b. The lighter save the app writes (ST.packLight: the long dead keep a short record, old rumours forget who heard
 // them) goes exactly like the town left running, opened every month for three years and from a town 25 years on.
