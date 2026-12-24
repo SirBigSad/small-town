@@ -301,7 +301,15 @@
   X.value = (l) => Math.round(38000 * (0.45 + (l.cd == null ? 60 : l.cd) / 110) * (l.st === 'Maple St' ? 1.15 : l.z === 'creek' ? (ST.T.flags.levee ? 0.9 : 0.75) : l.st === 'Ridge Rd' || l.st === 'Sunset Dr' || l.st === 'Orchard Ln' ? 1.2 : 1) * (ST.T.hv || 1) * (ST.valueF ? ST.valueF(l) : 1) / 500) * 500; // (S3-C: its marks and its street, sim7.js)
   // A favor owed. The good turn itself (an event, if one was written down) is kept, so it can be named when called in.
   // The day of the good turn is kept, and the event itself while the town still remembers it (help in a hard week is kept for good).
-  X.owe = (helper, helped, evId) => { helper.fv = helper.fv || {}; helper.fv[helped.id] = (helper.fv[helped.id] || 0) + 1; const e = evId > 0 ? ST.T.ei[evId] : null; (helper.fe = helper.fe || {})[helped.id] = [e ? evId : -1, ST.C.day]; if (e && e.k === 'help' && !ST.coarse) e.keep = 1; };
+  // At most 20 people owe someone at a time: the oldest favor is let go (S7 review, night issues #37-#39: the soups and
+  // casseroles had someone owed by 42).
+  const FVMAX = 20;
+  X.owe = (helper, helped, evId) => {
+    helper.fv = helper.fv || {}; helper.fv[helped.id] = (helper.fv[helped.id] || 0) + 1; const e = evId > 0 ? ST.T.ei[evId] : null; const fe = helper.fe = helper.fe || {}; fe[helped.id] = [e ? evId : -1, ST.C.day]; if (e && e.k === 'help' && !ST.coarse) e.keep = 1;
+    const ks = Object.keys(helper.fv); if (ks.length <= FVMAX) return;
+    let old = null, od = Infinity; for (let i = 0; i < ks.length; i++) { const d = fe[ks[i]] ? fe[ks[i]][1] : -Infinity; if (d < od || (d === od && +ks[i] < +old)) { od = d; old = ks[i]; } }
+    delete helper.fv[old]; delete fe[old];
+  };
   X.owes = (a, b) => (b.fv && b.fv[a.id]) || 0; // how many favors a owes b
 
   // ---------- promises ----------

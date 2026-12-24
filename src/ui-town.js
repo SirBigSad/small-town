@@ -177,9 +177,10 @@
     if (ff.length) {
       h += LOOK.label('Family feuds', ff.length);
       ff.forEach((f) => {
-        h += '<div class="card bbcard"><span class="bbfaces">' + f.ids.map((id) => LOOK.face(P(id), 36, { ring: false })).join('<span class="bbto">and</span>') + '</span>'
+        // (each face the eldest of the name, labelled and tappable: S7 review)
+        h += '<div class="card bbcard"><span class="bbfaces">' + f.ids.map((id) => { const q = P(id); return btn('person', id, 'bbwho', LOOK.face(q, 36, { ring: false }) + '<small>' + esc(q.fn) + '</small>'); }).join('<span class="bbto">and</span>') + '</span>'
           + '<p class="bbtext">' + esc(f.title) + '</p><p class="bbwhy">' + esc(f.sub) + '</p>'
-          + (f.why ? '<p class="bbwhy">' + UI.linked(f.why) + '</p>' : '') + (f.shop ? '<p class="bbwhy">' + esc(f.shop) + '</p>' : '')
+          + (f.why ? '<p class="bbwhy">' + UI.linked(f.why) + (f.born ? ' ' + esc(f.born) : '') + '</p>' : '') + (f.shop ? '<p class="bbwhy">' + esc(f.shop) + '</p>' : '')
           + '<div class="bbfoot">' + (f.sec ? '<span class="tag sec">Only you know</span>' : '') + btn('event', f.ev, 'link', 'How it began') + '</div></div>';
       });
     }

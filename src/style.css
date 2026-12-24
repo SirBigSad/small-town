@@ -1695,6 +1695,7 @@ body.lefty .dctrl { flex-direction: row-reverse; }
 .bbcard { gap: var(--s-2); margin-bottom: var(--s-3); }
 .bbcard .bbfaces { display: flex; align-items: center; gap: 4px; }
 .bbcard .bbfaces > .face + .face { margin-left: -6px; }
+.bbcard .bbwho { display: inline-flex; flex-direction: column; align-items: center; gap: 2px; background: none; border: 0; padding: 0; color: var(--frog); font: 600 11px/14px var(--f-ui); }
 .bbcard .bbto { display: inline-flex; color: var(--trouble); margin: 0 2px; }
 .bbcard .bbtext { font: 400 15px/22px var(--f-ui); color: var(--ink); }
 .bbcard .bbwhy { font: 400 14px/20px var(--f-ui); color: var(--ink-2); }

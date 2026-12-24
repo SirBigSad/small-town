@@ -453,7 +453,7 @@
     saidflu: (e, F) => F.p(e.w[1]) + ' told the neighbors ' + F.f(e.w[0]) + ' had the flu. It wasn’t the flu.',
     ultimatum: (e, F) => F.p(e.w[1]) + ' told ' + F.p(e.w[0]) + ': the bottle or me.',
     sponsor: (e, F) => F.p(e.w[1]) + ' is sponsoring ' + F.p(e.w[0]) + ' at the Tuesday meeting.',
-    joinedaa: (e, F) => F.p(e.w[0]) + ' went to the Tuesday meeting at the church for the first time.',
+    joinedaa: (e, F) => F.p(e.w[0]) + (e.x && e.x.bk ? ' went back to the Tuesday meeting at the church.' : ' went to the Tuesday meeting at the church for the first time.'),
     soberyears: (e, F) => { const n = (e.x && e.x.n) || 1; return F.p(e.w[0]) + ': ' + (n === 1 ? 'one year' : n + ' years') + ' sober.'; }
   });
   Object.assign(CAT, { dream: 'family', gaveup: 'loss', saidflu: 'family', ultimatum: 'love', sponsor: 'family', joinedaa: 'family', soberyears: 'family' });
@@ -470,7 +470,7 @@
     caring: (e, F) => (e.x && e.x.quit ? F.p(e.w[1]) + ' quit ' + quitAt(e) + ' to look after ' + F.f(e.w[0]) + '.' : e.x && e.x.sp ? F.p(e.w[1]) + ' looks after ' + F.f(e.w[0]) + ' at home now.' : F.p(e.w[1]) + ' took on looking after ' + F.f(e.w[0]) + '.'),
     soup: (e, F) => F.p(e.w[0]) + ' brought ' + (D.SOUPS[e.x && e.x.d] || 'supper') + ' over to ' + F.f(e.w[1]) + '’s.',
     nobodycame: (e, F) => F.p(e.w[1]) + ' never came by while ' + F.f(e.w[0]) + ' was laid up.',
-    backatdiner: (e, F) => F.p(e.w[0]) + ' was back at the diner. They clapped.'
+    backatdiner: (e, F, T) => F.p(e.w[0]) + ' was back at ' + (T.L[e.p] ? ST.pnEv(e, T) : 'the diner') + ' for the first time since. They clapped.'
   });
   // Who comes to the funeral, and feuds handed down (S7-C, R34, R35, sim10.js).
   const FFNAME = (x) => (x && x.a && x.b ? 'the ' + ST.plural(x.a) + ' and the ' + ST.plural(x.b) : 'the two families');
@@ -798,7 +798,7 @@
     caring: (e, p) => (e.w[1] === p.id ? 'Somebody has to look after ' + nm1(e.w[0]) + '. So it’s me.' : ''),
     soup: (e, p) => (mine(e, p) ? 'Took a dish over to ' + nm1(e.w[1]) + '’s.' : e.w[1] === p.id ? 'Didn’t have to cook tonight. ' + nm1(e.w[0]) + ' came by with supper.' : ''),
     nobodycame: (e, p) => (mine(e, p) ? 'Not one visit from ' + nm1(e.w[1]) + '. Not one.' : ''),
-    backatdiner: (e, p) => (mine(e, p) ? 'Back at the diner. They clapped. I nearly turned around and went home.' : ''),
+    backatdiner: (e, p) => (mine(e, p) ? 'Back at ' + (ST.T.L[e.p] && ST.T.L[e.p].k === 'bar' ? 'the bar' : ST.T.L[e.p] && ST.T.L[e.p].k === 'cafe' ? 'the cafe' : 'the diner') + '. They clapped. I nearly turned around and went home.' : ''),
     seen: (e, p) => (mine(e, p) ? (e.x && e.x.at === 'lover' ? 'That truck was behind ' + (e.x.ln ? 'the ' + e.x.ln + ' place' : 'that house') + ' again. I know what I saw.' : 'Saw ' + nm1(e.w[1]) + ' again today. I won’t say anything. Not yet.') : ''),
     witness: (e, p) => (mine(e, p) ? 'Told the police what I saw. ' + (e.x && e.x.t ? 'I’m sure of it.' : 'Pretty sure, anyway.') : e.w[1] === p.id ? 'The police came by. Somebody says they saw me. I don’t know what to say.' : ''),
     alibi: (e, p) => (mine(e, p) ? 'They asked where I was that night. Good thing I wasn’t alone.' : ''),

@@ -212,7 +212,7 @@
     } else if (tab === 'life') {
       const evs = ST.lifeOf(p, now); let y = 0;
       if (p.d && !(p.dEv && T.ei[p.dEv]) && ST.aliveAt && !ST.aliveAt(p, now)) h += '<div class="note">' + esc(p.fn) + ' died' + (p.cz === 'away from here' ? ' away from here' : '') + ' in ' + ST.year(p.d) + ', at ' + ST.age(p) + '.</div>';
-      h += '<div class="list">' + (p.bEv == null ? '' : '') + evs.map((e) => { const yy = ST.year(e.d), s = (yy !== y ? '<div class="yr">' + yy + (p.b && (!p.d || e.d <= p.d || ST.year(p.d) === yy) ? ' · age ' + ST.ageW(p, Math.max(0, Math.floor(((p.d ? Math.min(e.d, p.d) : e.d) - p.b) / 365.25)), p.d ? Math.min(e.d, p.d) : e.d) : '') + '</div>' : '') + erow(e, now, true); y = yy; return s; }).join('') + '</div>';
+      h += '<div class="list">' + (p.bEv == null ? '' : '') + evs.map((e) => { const yy = ST.year(e.d), s = (yy !== y ? '<div class="yr">' + yy + (p.b && (!p.d || e.d <= p.d || ST.year(p.d) === yy) && (p.d ? Math.min(e.d, p.d) : e.d) - p.b >= 365.25 ? ' · age ' + ST.ageW(p, Math.max(0, Math.floor(((p.d ? Math.min(e.d, p.d) : e.d) - p.b) / 365.25)), p.d ? Math.min(e.d, p.d) : e.d) : '') + '</div>' : '') + erow(e, now, true); y = yy; return s; }).join('') + '</div>';
       if (!evs.length) h += empty('Nothing on record yet.');
       h += '<div class="note">' + esc(p.fn) + ' was born ' + ST.dateStr(p.b) + (p.pa[0] >= 0 ? ' to ' + linked(LINK.p(p.pa[0])) + (p.pa[1] >= 0 ? ' and ' + linked(LINK.p(p.pa[1])) : '') : ', somewhere else') + (p.after != null ? ', and named for ' + linked(LINK.p(p.after)) : '') + '.' + (ST.nameLine(p) ? ' ' + esc(ST.nameLine(p)) + '.' : '') + '</div>';
       h += UI.schoolCard(A, p);

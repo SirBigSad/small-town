@@ -294,8 +294,15 @@ function finish(T, c) {
   }
   // (S7-D) Widows who have died: the years from her husband's death to her own, by the decade he died in.
   const wyrs = {};
-  for (let i = 0; i < T.P.length; i++) { const p = T.P[i]; if (p.sex !== 'f' || !p.d || p.aw || p.wid == null || p.wid < 0) continue; const h = T.P[p.wid]; if (!h || !h.d || h.d < c.day0 || h.d > p.d) continue; const d = decOf(ST.year(h.d)); (wyrs[d] = wyrs[d] || []).push(Math.round((p.d - h.d) / 365.25 * 10) / 10); }
-  return { wyrs: wyrs, seed: c.seed, founded: ST.year(c.day0), arrive: ST.year(c.start), Y: c.Y, afm: c.afm, cen: T.cen || [], first: c.first, firstWho: c.firstWho, mid: c.mid, nxt: c.nxt, nb: nb };
+  // (S7 review: the widows still living, or gone away, count too, as lives not yet ended, a Kaplan-Meier median: counting
+  // only those already dead made the recent decades short by construction, the 2030s at most ten years.)
+  const wcens = {};
+  for (let i = 0; i < T.P.length; i++) {
+    const p = T.P[i]; if (p.sex !== 'f' || p.wid == null || p.wid < 0) continue; const h = T.P[p.wid]; if (!h || !h.d || h.d < c.day0 || (p.d && h.d > p.d) || (p.aw && p.aw < h.d)) continue;
+    const d = decOf(ST.year(h.d)), dead = p.d && !p.aw, end = dead ? p.d : p.aw ? p.aw : T.day, t = Math.round((end - h.d) / 365.25 * 10) / 10;
+    if (dead) (wyrs[d] = wyrs[d] || []).push(t); else (wcens[d] = wcens[d] || []).push(t);
+  }
+  return { wyrs: wyrs, wcens: wcens, seed: c.seed, founded: ST.year(c.day0), arrive: ST.year(c.start), Y: c.Y, afm: c.afm, cen: T.cen || [], first: c.first, firstWho: c.firstWho, mid: c.mid, nxt: c.nxt, nb: nb };
 }
 // One town: founded with its past (tests/found.js, judged as this version), then played `years` years live.
 function playTown(seed, years) {
@@ -312,6 +319,13 @@ function playTown(seed, years) {
 
 // ---------- pooling the towns ----------
 const decOf = (y) => Math.floor(y / 10) * 10;
+// The Kaplan-Meier median of lives ended (dead) and not yet ended (cens): the first time the share still living falls to a half.
+const kmMedian = (dead, cens) => {
+  const ev = dead.map((t) => [t, 1]).concat(cens.map((t) => [t, 0])).sort((x, y) => x[0] - y[0] || y[1] - x[1]);
+  let atRisk = ev.length, S = 1;
+  for (let i = 0; i < ev.length;) { const t = ev[i][0]; let d = 0, n = 0; while (i < ev.length && ev[i][0] === t) { d += ev[i][1]; n++; i++; } if (d) { S *= 1 - d / atRisk; if (S <= 0.5) return t; } atRisk -= n; }
+  return ev.length ? ev[ev.length - 1][0] : NaN; // (not yet half: the median is past the last time seen, which stands in as a floor)
+};
 const median = (a) => { if (!a.length) return NaN; const s = a.slice().sort((x, y) => x - y), n = s.length; return n % 2 ? s[(n - 1) / 2] : (s[n / 2 - 1] + s[n / 2]) / 2; };
 // AGG[m][dec] = { v, k, n, py, vals, towns } : the town's number for the decade and what it rests on.
 function aggregate(tabs) {
@@ -361,6 +375,7 @@ function aggregate(tabs) {
       const e = put('name-fy', dec); e.k += o.early; e.n += o.n;
     });
     Object.keys(t.wyrs || {}).forEach((ds) => { const a = put('wid-yrs', +ds); a.vals.push.apply(a.vals, t.wyrs[ds]); });
+    Object.keys(t.wcens || {}).forEach((ds) => { const a = put('wid-yrs', +ds); (a.cens = a.cens || []).push.apply(a.cens, t.wcens[ds]); });
     // The census rows (T.cen): homes, marriages, church and drink. The founding count stands for the 1960s.
     t.cen.forEach((r) => {
       if (r.none || r.part || r.hh == null) return;
@@ -380,7 +395,7 @@ function aggregate(tabs) {
     a.towns = tabs.length;
     if (how === 'rate' || how === 'pool') a.v = a.py ? a.k / a.py * 1000 : NaN;
     else if (how === 'tfr') { let s = 0, any = 0; for (let i = 0; i < BANDS; i++) if (a.wy[i] > 0) { s += a.bb[i] / a.wy[i]; any = 1; } a.v = any ? 5 * s : NaN; a.n = a.wy.reduce((x, v) => x + v, 0); }
-    else if (how === 'median') { a.v = median(a.vals); a.n = a.vals.length; }
+    else if (how === 'median') { if (a.cens) { a.v = kmMedian(a.vals, a.cens); a.n = a.vals.length + a.cens.length; } else { a.v = median(a.vals); a.n = a.vals.length; } }
     else if (how === 'ratio') a.v = a.n ? a.k / a.n : NaN;
     else if (how === 'dir') a.v = a.n ? a.k / a.n : NaN;
     else if (how === 'peak') { a.k = a.mo ? a.mo.indexOf(Math.max.apply(null, a.mo)) : -1; a.v = a.n ? a.k : NaN; }
@@ -464,7 +479,7 @@ function judgeRow(row, A, opts) {
   if (row.how === 'rate' || row.how === 'pool') { out.E = edge * a.py / 1000; p = low ? poisLE(a.k, out.E) : poisGE(a.k, out.E); size = a.py; }
   else if (row.how === 'tfr') { out.E = a.k * edge / a.v; p = low ? poisLE(a.k, out.E) : poisGE(a.k, out.E); size = a.py; }
   else if (row.how === 'share') { out.E = edge * a.n; p = low ? binLE(a.k, a.n, edge) : binGE(a.k, a.n, edge); size = a.n; }
-  else if (row.how === 'median') { const above = a.vals.filter((v) => v >= edge).length, below = a.vals.length - above; p = low ? binLE(above, a.vals.length, 0.5) : binLE(below, a.vals.length, 0.5); size = a.vals.length; }
+  else if (row.how === 'median') { const cs = a.cens || [], above = a.vals.filter((v) => v >= edge).length + cs.filter((v) => v >= edge).length, below = a.vals.filter((v) => v < edge).length, nn = above + below; p = low ? binLE(above, nn, 0.5) : binLE(below, nn, 0.5); size = nn; }
   else if (row.how === 'ratio' || row.how === 'lt') { p = 0; size = a.n; }
   out.p = p;
   const why = [];

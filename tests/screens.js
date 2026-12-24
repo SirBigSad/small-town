@@ -2525,7 +2525,7 @@ ST.GUIDE.forEach((c, i) => draw('guide ' + c[0], () => UI.guide(A), () => { V.ar
     const ge = ST.ev('gaveup', [b.id], { m: 2, x: { s: 1, k: 'leave', tries: 0 }, c: [] });
     b.dr = { k: 'leave', since: day - 365 * 20, tries: 0, ev: ge, ok: -1 };
     pg = txt2(dr('s7a gave', (A2) => UI.person(A2), (V2) => { V2.arg = b.id; V2.tab = 'mind'; }));
-    if (!/Only you know\s+Get out of this town: gave up on it in/.test(pg)) bad('a dream given up is not under Only you know'); else n++;
+    if (!/Only you know\s+Gave up on getting out of this town in \d{4}\./.test(pg)) bad('a dream given up is not under Only you know'); else n++;
     if (c) { c.rg = [['leave', ge]]; pg = txt2(dr('s7a regret', (A2) => UI.person(A2), (V2) => { V2.arg = c.id; V2.tab = 'mind'; }));
       if (pg.indexOf('Regrets') < 0 || pg.indexOf('Always meant to get out of this town') < 0) bad('someone over 60 has no Regrets card'); else n++; }
     // Sober since, under the name.
@@ -2626,7 +2626,7 @@ ST.GUIDE.forEach((c, i) => draw('guide ' + c[0], () => UI.guide(A), () => { V.ar
     const de = ST.ev('death', [a.id], { m: 4, x: { a: ST.age(a, day), cause: 'cancer' }, c: [] });
     const fe = ST.ev('funeral', [a.id], { m: 3, x: { n: 340, pb: men.map((q) => q.id), skip: c.id, vfd: 1, big: 1, prev: b.id }, c: [de] });
     let pg = txt2(dr('s7c funeral', (A2) => UI.event(A2), (V2) => { V2.arg = fe; }));
-    if (pg.indexOf('About 340 came') < 0 || pg.indexOf('Not there: ' + ST.full(c)) < 0 || pg.indexOf('Pallbearers') < 0 || pg.indexOf(ST.full(men[0])) < 0) bad('the funeral page: ' + pg.slice(0, 400)); else n++;
+    if (pg.indexOf('About 340 people came') < 0 || pg.indexOf('Not there ' + ST.full(c) + ' stayed away.') < 0 || pg.split('About 340').length > 3 || pg.indexOf('Pallbearers') < 0 || pg.indexOf(ST.full(men[0])) < 0) bad('the funeral page: ' + pg.slice(0, 400)); else n++;
     if (pg.indexOf('More came than for ' + b.fn) < 0 || pg.indexOf('fire truck') < 0) bad('the funeral text has no record or fire truck: ' + ST.text(TC.ei[fe])); else n++;
     if (!/^Hundreds say goodbye to /.test(W.headline(TC.ei[fe]))) bad('the big funeral headline: ' + W.headline(TC.ei[fe])); else n++;
     // A family feud on the Bad blood page.
@@ -2689,18 +2689,18 @@ ST.GUIDE.forEach((c, i) => draw('guide ' + c[0], () => UI.guide(A), () => { V.ar
     // Catch up on a day with a baby's death: the deaths card's Roger line is the quiet one.
     const TC = ST.unpack(KIDS[11]), day = TC.day, mo = TC.live.map(P).find((q) => q.sex === 'f' && ST.here(q) && ST.age(q, day) > 22 && ST.age(q, day) < 40);
     const kb = ST.mkPerson({ sex: 'm', ln: mo.ln, b: day - 30 }); kb.pa = [mo.id, mo.sp]; kb.arr = kb.b; kb.d = day; mo.kids.push(kb.id);
-    const be = ST.ev('birth', [kb.id], { m: 2, c: [] }); TC.ei[be].d = kb.b; kb.bEv = be; ST.ev('death', [kb.id], { m: 3, x: { a: 0, c: 'a fever' }, c: [be] }); kb.cz = 'a fever';
-    const old = TC.live.map(P).find((q) => ST.age(q, day) > 70 && q !== mo); if (old) ST.ev('death', [old.id], { m: 3, x: { a: Math.floor(ST.age(old, day)), c: 'a stroke' }, c: [] });
+    const be = ST.ev('birth', [kb.id], { m: 2, c: [] }); TC.ei[be].d = kb.b; kb.bEv = be; const kd = ST.ev('death', [kb.id], { m: 3, x: { a: 0, c: 'a fever' }, c: [be] }); TC.ei[kd].h = 0; kb.cz = 'a fever'; // (hour 0: shown whatever the hour now)
+    const old = TC.live.map(P).find((q) => ST.age(q, day) > 70 && q !== mo); if (old) TC.ei[ST.ev('death', [old.id], { m: 3, x: { a: Math.floor(ST.age(old, day)), c: 'a stroke' }, c: [] })].h = 0;
     const H3 = DA.harness(ST, TC, { quiet: true }); W.use(H3.A); W.cache.clear();
     Object.keys(dice).forEach((x) => { ST[x] = () => { throw new Error('drawing rolled ST.' + x); }; });
     try {
       const t = txt2(H3.draw('s7d catch', () => H3.UI.catch(H3.A), () => { H3.V.range = 'day'; H3.S.clist = 0; }));
       const loud = ['We lost a few people.', 'Some goodbyes in this one.', 'A few people are gone.', 'A few empty chairs now.', 'Some sad goodbyes.'].filter((x) => t.indexOf(x) >= 0);
-      if (t.indexOf('Roger stays close.') < 0 || loud.length) bad('Catch up on a day with a baby’s death: ' + (loud.length ? 'says ' + loud[0] : 'no quiet line') + ' (' + t.slice(0, 300) + ')'); else n++;
+      if (t.indexOf('I’m here.') < 0 || loud.length) bad('Catch up on a day with a baby’s death: ' + (loud.length ? 'says ' + loud[0] : 'no quiet line') + ' (' + t.slice(0, 300) + ')'); else n++;
       const items = (W.groupNews ? W.groupNews(TC.E.filter((x) => x.d === day), []) : []).filter((x) => x.kind === 'deaths' || (x.e && x.e.k === 'death'));
-      items.forEach((it) => { const sy = W.catchSay(it, 0); if (!sy || sy.text !== 'Roger stays close.') bad('a deaths card’s Roger line: ' + (sy && sy.text)); else n++; });
+      items.forEach((it) => { const sy = W.catchSay(it, 0); if (!sy || sy.text !== 'I’m here.') bad('a deaths card’s Roger line: ' + (sy && sy.text)); else n++; });
       const sk = W.skipSay({ days: 1, e: TC.E.filter((x) => x.k === 'death' && x.x && x.x.a === 0).slice(-1)[0], n: 2 }, 1);
-      if (!/Roger stays close\.$/.test(sk.text)) bad('the skip end after a baby’s death: ' + sk.text); else n++;
+      if (!/I’m here\.$/.test(sk.text)) bad('the skip end after a baby’s death: ' + sk.text); else n++;
     } finally { Object.keys(dice).forEach((x) => { ST[x] = dice[x]; }); W.use(A); W.cache.clear(); }
   } catch (x) { bad('threw: ' + x.message + ' ' + (x.stack || '').split('\n')[1]); } finally { ST.T = T0; ST.C = C0; W.cache.clear(); }
   console.log('S7-D: the youngest child who died in three towns, the quiet line on Catch up and the skip end, ' + n + ' checks.');

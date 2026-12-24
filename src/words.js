@@ -109,10 +109,12 @@
     const T = ST.T, D = ST.D, d = p && p.dr; if (!d || !D.DREAMS[d.k]) return null;
     const e = d.ev > 0 ? T.ei[d.ev] : null, tries = d.tries || 0;
     const title = D.DREAMS[d.k].replace(/\btheir\b/, ST.pro(p, 'his'));
-    if (d.ok === 1) return { k: d.k, title: title, sub: e && e.k === 'dream' ? 'Made it in ' + ST.year(e.d) : 'Has it now', ev: e && e.k === 'dream' ? e.i : -1, ok: 1 };
-    if (d.ok === -1) return { k: d.k, title: title, sub: e && e.k === 'gaveup' ? 'Gave up on it in ' + ST.year(e.d) : 'Gave up on it', ev: e && e.k === 'gaveup' ? e.i : -1, ok: -1 };
+    // (a leaver who came back says so: S7 review)
+    if (d.ok === 1) return { k: d.k, title: title, sub: (e && e.k === 'dream' ? 'Made it in ' + ST.year(e.d) : 'Has it now') + (d.k === 'leave' && e && p.back > e.d && !p.aw ? ', came back in ' + ST.year(p.back) : ''), ev: e && e.k === 'dream' ? e.i : -1, ok: 1 };
+    if (d.ok === -1) return { k: d.k, title: title, sub: 'Gave up on ' + GAVEW[d.k](p) + (e && e.k === 'gaveup' ? ' in ' + ST.year(e.d) : ''), ev: e && e.k === 'gaveup' ? e.i : -1, ok: -1 };
     return { k: d.k, title: title, sub: 'Since ' + ST.year(d.since) + (tries === 1 ? ' · tried once' : tries > 1 ? ' · tried ' + numw(tries).toLowerCase() + ' times' : ''), ev: e ? e.i : -1, ok: 0 };
   };
+  const GAVEW = { leave: () => 'getting out of this town', shop: (p) => 'a place of ' + ST.pro(p, 'his') + ' own on Main St', seat: () => 'a seat on the council', foreman: () => 'making foreman at the mill', farm: (p) => 'a farm of ' + ST.pro(p, 'his') + ' own', family: () => 'a big family' };
   const REGRET = { leave: (p) => 'Always meant to get out of this town. Never did.', shop: (p) => 'Wanted a place of ' + ST.pro(p, 'his') + ' own on Main St.', seat: () => 'Wanted a seat on the council. Never got one.', foreman: () => 'Should have made foreman at the mill.', farm: (p) => 'Wanted a farm of ' + ST.pro(p, 'his') + ' own.', family: () => 'Wanted a big family.' };
   // (S7-B, R33: one never gone to at the bedside, or what was never said to someone now dead.)
   REGRET.never = (p, r) => { const e = r[1] > 0 ? ST.T.ei[r[1]] : null, o = e ? P(e.w[0]) : null; return o ? 'Should have gone to see ' + o.fn + ' at the end.' : 'Should have gone, at the end.'; };
@@ -124,7 +126,9 @@
   const careRel = (p, q) => (q.id === p.sp ? ST.pro(p, 'his') + (q.sex === 'f' ? ' wife' : ' husband') : p.pa && p.pa.indexOf(q.id) >= 0 ? ST.pro(p, 'his') + (q.sex === 'f' ? ' mother' : ' father') : q.fn);
   W.caringFor = (p) => { const T = ST.T, e = p && !p.d && !p.aw && p.why && p.why.caring != null ? T.ei[p.why.caring] : null; if (!e || !ST.caringNow || !ST.caringNow(p)) return null; const q = P(e.w[0]); if (!q) return null; return { text: 'Caring for ' + careRel(p, q) + ' since ' + ST.year(e.d), id: q.id, ev: e.i, quit: !!(e.x && e.x.quit) }; };
   // Who came by while they were laid up: the soups for this person in the illness, hospital stay or death now going on.
-  W.cameBy = (p, day) => { const T = ST.T; if (!p) return []; const out = [], from = day - 45; for (let i = T.E.length - 1; i >= 0 && T.E[i].d >= from; i--) { const e = T.E[i]; if (e.k === 'soup' && e.w[1] === p.id && e.d <= day && P(e.w[0])) out.push({ id: e.w[0], what: ST.D.SOUPS[e.x && e.x.d] || 'supper', ev: e.i, d: e.d }); } return out.reverse(); };
+  // (S7 review: shown while it lasts: the illness still going, or within four months of the death or the hospital stay;
+  // play keeps the soups that long.)
+  W.cameBy = (p, day) => { const T = ST.T; if (!p) return []; const out = [], from = day - 120; for (let i = T.E.length - 1; i >= 0 && T.E[i].d >= from; i--) { const e = T.E[i]; if (e.k !== 'soup' || e.w[1] !== p.id || e.d > day || !P(e.w[0])) continue; const c = e.c && T.ei[e.c[0]]; if (!(c && ((p.ill && p.ill.ev === c.i) || day - c.d <= 120))) continue; out.push({ id: e.w[0], what: ST.D.SOUPS[e.x && e.x.d] || 'supper', ev: e.i, d: e.d }); } return out.reverse(); };
   // The last weeks, for the player only: who was sent for and how it went, what was told, the promise to come home.
   W.lastWeeks = (p) => {
     const T = ST.T; if (!p || !p.ill || !p.ill.lw || p.d) return null;
@@ -247,7 +251,7 @@
       case 'released': return 'prison, in ' + yr2(e);
       case 'birth': return 'the first grandchild came, in ' + yr2(e);
       case 'crash': return 'the wreck in ' + yr2(e);
-      case 'sober': return 'getting sober in ' + yr2(e);
+      case 'sober': return (!p.d && p.why && p.why.sober != null && p.why.sober !== e.i ? 'first getting sober in ' : 'getting sober in ') + yr2(e); // (a later spell is the one the chip names: S7 review)
       case 'recovered': return 'getting well in ' + yr2(e);
       case 'verdict': return 'the trial in ' + yr2(e);
       case 'confront': return 'finding out, in ' + yr2(e);
@@ -519,7 +523,7 @@
   W.little = (p) => {
     if (!p || !ST.lt) return [];
     const a = Math.floor(((p.d || ST.T.day) - p.b) / 365.25), lt = (k) => ST.lt(p, k), out = [], add = (l, t) => { if (t) out.push({ l: l, t: cap(t) }); };
-    if (a < 4) { add('Middle name', lt('middle')); add('Favorite thing', lt('toy')); add('Favorite color', lt('color')); return out; }
+    if (a < 4) { add('Middle name', lt('middle')); if (a >= 1) add('Favorite thing', lt('toy')); if (a >= 2) add('Favorite color', lt('color')); return out; } // (a baby has no favourite colour, S7 review)
     if (a < 13) { add('Favorite color', lt('color')); add('Cereal', lt('cereal')); add('Wants to be', lt('dream')); add('Middle name', lt('middle')); add('Cats or dogs', PETW[lt('pet')]); add('To drink', lt('coffee')); return out; }
     add(a < 16 ? 'To drink' : 'Coffee', lt('coffee'));
     add('Eggs', lt('eggs'));
@@ -587,7 +591,8 @@
     if (pal) line += ', with ' + ST.full(pal) + (others === 2 ? ' and one other' : others > 2 ? ' and ' + (others - 1) + ' others' : '');
     else if (others === 1) line += ', with one other'; else if (others > 1 && others < 20) line += ', with ' + others + ' others'; else if (others >= 20) line += '. It’s busy';
     line += '.';
-    const pw = W.publicWhy(p)[0];
+    // (getting sober years back is not news now: S7 review)
+    const pw = W.publicWhy(p).filter((w) => !(w.t === 'Sober' && T.ei[w.ev] && T.day - T.ei[w.ev].d > 365))[0];
     let why = '', ev = 0;
     if (pw) {
       ev = pw.ev; const e = T.ei[ev], v = ST.hash(p.id, T.day, now.hour);
@@ -644,8 +649,9 @@
   W.ROGERVARY = { LEAD1: LEAD1, LEADBIG: LEADBIG, LEADBAD: LEADBAD, STILL: STILL, QUIETDAY: QUIETDAY };
   // A child under five who died (S7-D, Y4): Roger says nothing about it beyond staying close (the R42 rule), never a
   // joke and never the cause; the toast shows no frog.
-  W.childLoss = (e) => !!(e && e.k === 'death' && e.x && e.x.a != null && e.x.a < 5);
-  const QUIETK = { text: 'Roger stays close.', pose: 'sad' };
+  W.childLoss = (e) => { if (!e) return false; if (e.k === 'death') return !!(e.x && e.x.a != null && e.x.a < 5); if (e.k !== 'funeral') return false; const q = ST.P(e.w[0]); return !!(q && q.d && q.d - q.b < 5 * 365.25); };
+  // (S7 review: in his own bubble, "Roger stays close." read as Roger talking about himself)
+  const QUIETK = { text: 'I’m here.', pose: 'sad' };
   W.QUIET = QUIETK;
   W.rogerLine = (A, n) => {
     use(A); n = n || 0; const now = A.now(), T = ST.T, V = A.V || {};
@@ -1075,7 +1081,7 @@
     const l = p.job && T.L[p.job.pl];
     if (l && POSTS[p.job.role] && l.biz && l.biz.pub) out.push(POSTS[p.job.role]);
     if (l && p.job.role === 'owner') out.push('Owns ' + ST.plName(l));
-    (T.G || []).forEach((g) => { if (g && !g.gone && g.lead === p.id && ST.D.GROUPS[g.k]) out.push(LEADW[g.k] || 'Runs ' + ST.D.GROUPS[g.k].n); });
+    (T.G || []).forEach((g) => { if (g && !g.gone && g.lead === p.id && ST.D.GROUPS[g.k] && !ST.D.GROUPS[g.k].priv) out.push(LEADW[g.k] || 'Runs ' + ST.D.GROUPS[g.k].n); });
     const ck = ST.charOf ? ST.charOf(p) : ''; if (ck) out.push('Town character: ' + ST.CHARW[ck].replace(/^the town /, 'the ')); // (S6-C, R28)
     return out;
   };
@@ -1557,6 +1563,13 @@
     });
     const tm = ST.townMood(now);
     if (tm.why && !/^(Quiet|Content)$/.test(tm.word) && (tm.why === e || (tm.why.c || []).indexOf(e.i) >= 0)) say1('The town is ' + tm.word.toLowerCase() + ' over it.');
+    // The dishes on the porch are one line, not one row each (S7 review: eight casseroles hid the funeral): the first stays.
+    const FOOD = { soup: 1, casserole: 1 }, food = fx.filter((x) => FOOD[x.k] === 1);
+    if (food.length > 2) {
+      const r = P(food[0].w[1]), un = food.filter((x) => x.k === 'casserole' && x.x && x.x.u).length, n = food.length;
+      say1(cap(numw(n)) + ' people brought food to the house that week' + (un && r ? ', some ' + nm(r) + ' hardly knew' : '') + '.');
+      return { fx: fx.filter((x) => FOOD[x.k] !== 1 || x === food[0]), lines: lines };
+    }
     return { fx: fx, lines: lines };
   };
 
@@ -1735,7 +1748,10 @@
       const e = T.ei[f.ev], qa = eld[f.a], qb = eld[f.b]; if (!e || !qa || !qb) return;
       const shops = (f.bo || []).map((i) => T.L[i]).filter((l) => l && l.biz && !l.biz.closed && l.own >= 0 && P(l.own) && (P(l.own).bn === f.a || P(l.own).bn === f.b));
       const sh = shops[0], who = sh ? (P(sh.own).bn === f.a ? f.b : f.a) : '';
-      out.push({ a: f.a, b: f.b, ev: f.ev, ids: [qa.id, qb.id], title: 'The ' + ST.plural(f.a) + ' and the ' + ST.plural(f.b),
+      // (S7 review: the story names people by their married names; say which family each was born to)
+      const an = (n) => (/^[AEIOU]/.test(n) ? 'an ' : 'a ') + n;
+      const born = e.w.slice(0, 2).map(P).filter((q) => q && (q.bn === f.a || q.bn === f.b) && q.ln !== q.bn).map((q) => ST.full(q) + ' was born ' + an(q.bn) + '.').join(' ');
+      out.push({ a: f.a, b: f.b, ev: f.ev, ids: [qa.id, qb.id], born: born, title: 'The ' + ST.plural(f.a) + ' and the ' + ST.plural(f.b),
         sub: 'Since ' + ST.year(e.d) + ' · ' + (f.heat >= 55 ? 'still bitter' : f.heat >= 30 ? 'cooling' : 'nearly forgotten'), why: startWhen(e), shop: sh ? 'No ' + who + ' will shop at ' + ST.plName(sh) + '.' : '', sec: W.hushed(e), heat: f.heat });
     });
     return out.sort((x, y) => y.heat - x.heat || (x.a < y.a ? -1 : 1));
@@ -1910,7 +1926,7 @@
     // Being sick (S7-B, R41, R33, R32, D6): the benefit supper, a bedside, the soup, someone back at the diner.
     if (item.kind === 'one' && item.e.k === 'benefit') return { text: v('benefit', ['That’s a lot of spaghetti.', 'The whole town showed up for that one.', 'This is what a town is for.']), pose: 'cheer' };
     if (item.kind === 'one' && item.e.k === 'cameback') return { text: item.e.x && item.e.x.k === 'home' ? v('camehome', ['Home in time. That matters.', 'Somebody made the drive.']) : v('cameback', ['They made it right in time.', 'Years of quiet, and then an hour of talk.']), pose: 'blush' };
-    if (item.kind === 'one' && item.e.k === 'soup') { const q = P(item.e.w[0]); return { text: v('soup', [(q ? q.fn + '’s ' : '') + (SOUPN[item.e.x && item.e.x.d] || 'supper') + ' again. Good.', 'Nobody in this town is sick alone.', 'A covered dish on the porch. That’s how it’s done.']), pose: 'cheer' }; }
+    if (item.kind === 'one' && item.e.k === 'soup') { const q = P(item.e.w[0]); return { text: v('soup', [(q ? q.fn + '’s ' : '') + (SOUPN[item.e.x && item.e.x.d] || 'supper') + ' on the porch. Good.', 'Nobody in this town is sick alone.', 'A covered dish on the porch. That’s how it’s done.']), pose: 'cheer' }; }
     if (item.kind === 'one' && item.e.k === 'backatdiner') return { text: v('backatdiner', ['They clapped. I’d clap too.', 'Back on the usual stool.']), pose: 'cheer' };
     if (item.kind === 'one' && item.e.k === 'caring') return { text: v('caring', ['Somebody always ends up doing the looking after.', 'That’s a lot to carry.']), pose: 'talk' };
     // Who came to the funeral, and feuds handed down (S7-C, R34, R35).

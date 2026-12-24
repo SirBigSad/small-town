@@ -54,16 +54,20 @@
     p.dr.tries++; p.dr.ev = X.hold(e.i);
     if (p.dr.tries >= 3) gaveUp(p, e.i);
   };
-  // What tied them down, when no try is on record: the eldest child's birth, else the wedding (their marriage's day).
+  // What tied them down, when no try is on record: a child born or a wedding of their own within the last three years
+  // (S7 review: the eldest child's birth, decades back, read as no reason at all), else nothing: the years alone, and they
+  // give it up quietly (no event; the regret is kept without one).
   const tieDown = (T, p) => {
-    for (let i = 0; i < p.kids.length; i++) { const k = T.P[p.kids[i]]; if (k && okE(T, k.bEv)) return k.bEv; }
-    return -1;
+    const d0 = ST.C.day - 1096; let best = -1, bd = d0;
+    for (let i = 0; i < p.kids.length; i++) { const k = T.P[p.kids[i]]; if (k && k.b > bd && okE(T, k.bEv)) { bd = k.b; best = k.bEv; } }
+    if (best < 0 && p.ms > d0 && p.sp >= 0) best = wedOn(T, p.ms, p.id, p.sp);
+    return best;
   };
   const gaveUp = (p, cz) => {
     const T = ST.T; if (!live(p)) return;
     if (!okE(T, cz)) cz = okE(T, p.dr.ev) ? p.dr.ev : tieDown(T, p);
     const e = okE(T, cz) ? ev('gaveup', [p.id], { m: 2, c: [cz], x: { s: 1, k: p.dr.k, tries: p.dr.tries }, f: -2 }) : -1;
-    p.dr.ok = -1; if (e > 0) p.dr.ev = X.hold(e);
+    p.dr.ok = -1; p.dr.ev = e > 0 ? X.hold(e) : -1;
     const rg = p.rg || (p.rg = []); rg.push([p.dr.k, e]); if (rg.length > RGMAX) rg.shift();
     p.n[3] = Math.max(0, p.n[3] - 15); p.sx = Math.min(100, (p.sx || 0) + 20);
   };
@@ -82,10 +86,9 @@
   // own day of the year (sim8.js's calendar buckets; S7-D: on January 1 it piled 95 'gaveup' onto one day).
   ST.dreamYear = (p) => {
     const T = ST.T; if (!live(p) || p.aw) return;
-    const a = age(p), k = p.dr.k, sp = p.sp >= 0 ? T.P[p.sp] : null;
-    const late = a >= (k === 'leave' ? 45 : 55) || (k === 'family' && p.kids.length < 3 && ((p.sex === 'f' && a >= 45) || (sp && sp.sex === 'f' && age(sp) >= 45)));
-    if (late) gaveUp(p, -1);
+    if (tooLate(T, p, age(p), p.dr.k, ST.C.day)) gaveUp(p, -1);
   };
+  const tooLate = (T, p, a, k, day) => { const sp = p.sp >= 0 ? T.P[p.sp] : null; return a >= (k === 'leave' ? 45 : 55) || (k === 'family' && p.kids.length < 3 && ((p.sex === 'f' && a >= 45) || (!!sp && sp.sex === 'f' && (day - sp.b) / 365.25 >= 45))); };
 
   // ======================= S7-A: drinking with a real course (R16) =======================
   // The bottom (p.bot the day, p.why.bottom the event): a DUI, a drunk wreck (a let-off that turned into one too), fired
@@ -96,11 +99,18 @@
   ST.bottom = bottom;
   const kidsLeftHome = (T, q, gone) => { for (let i = 0; i < q.kids.length; i++) { const k = T.P[q.kids[i]]; if (k.id !== gone && !k.d && !k.aw && k.hh === q.hh) return true; } return false; };
   // One event hook for both: a dream coming true or another try, and a bottom.
+  const LEAVEOK = { 'the city': 1, 'to find work': 1, 'a job elsewhere': 1, 'a fresh start': 1 };
   const DK = { promoted: 1, passedover: 1, opened: 1, tookover: 1, farmback: 1, loandenied: 1, election: 1, left: 1, college: 1, enlisted: 1, movedout: 1, dui: 1, crash: 1, fired: 1, divorce: 1, binge: 1, broke: 1 };
   ST.hook('ev', (e) => {
     if (DK[e.k] !== 1) return;
     const T = ST.T, w = e.w, p = w.length ? T.P[w[0]] : null, k = e.k;
-    if (k === 'promoted') { if (live(p) && p.dr.k === 'foreman' && e.x && e.x.role === 'foreman' && e.p === T.millId) madeIt(p, e); }
+    if (k === 'promoted') {
+      if (!(e.x && e.x.role === 'foreman' && e.p === T.millId)) return;
+      if (live(p) && p.dr.k === 'foreman') madeIt(p, e);
+      // (S7 review: someone else made foreman is a try for every hand of five years who wanted it; tries had come once a town)
+      const st = T.L[T.millId].biz ? T.L[T.millId].biz.staff : [];
+      for (let i = 0; i < st.length; i++) { const q = T.P[st[i]]; if (q !== p && live(q) && q.dr.k === 'foreman' && q.job && q.job.role !== 'foreman' && ST.C.day - q.job.since > 1826) tried(q, e); }
+    }
     else if (k === 'passedover') { if (live(p) && p.dr.k === 'foreman') tried(p, e); }
     else if (k === 'opened' || k === 'tookover' || k === 'farmback') {
       const farm = k === 'farmback' || (e.x && e.x.type === 'farm') || (k === 'tookover' && T.L[e.p] && T.L[e.p].k === 'farm');
@@ -110,7 +120,7 @@
       for (let i = 0; i < w.length; i++) { const q = T.P[w[i]]; if (live(q) && q.dr.k === 'seat') madeIt(q, e); }
       const race = T.council.race; if (race) for (let i = 0; i < race.c.length; i++) { const q = T.P[race.c[i]]; if (w.indexOf(q.id) < 0 && live(q) && q.dr.k === 'seat') tried(q, e); }
     } else if (k === 'left' || k === 'college' || k === 'enlisted' || k === 'movedout') {
-      if (k === 'left' && live(p) && p.dr.k === 'leave') madeIt(p, e);
+      if (k === 'left' && live(p) && p.dr.k === 'leave' && e.x && LEAVEOK[e.x.why] === 1) madeIt(p, e); // (never pushed out: losing the house, jail, nowhere to live)
       // The last child out of the house: a bottom for a father or mother drinking hard.
       if (p) for (let i = 0; i < p.pa.length; i++) { const q = p.pa[i] >= 0 ? T.P[p.pa[i]] : null; if (q && q.drink >= 2 && here(q) && (k === 'movedout' || q.hh === p.hh) && !kidsLeftHome(T, q, p.id)) bottom(q, e.i); }
     } else if (k === 'dui') bottom(p, e.i);
@@ -133,25 +143,39 @@
     ok: (p, a) => { const T = ST.T, w = p.why; return a >= 18 && ((okE(T, w.sober) && ST.C.day - T.ei[w.sober].d < 3652) || (p.drink >= 1 && p.bot > 0 && okE(T, w.bottom)) || (p.pill >= 2 && okE(T, w.pillhelp))); } };
   const aaOf = (T, p) => { if (!p.g) return null; for (let i = 0; i < p.g.length; i++) { const g = T.G[p.g[i]]; if (g && !g.gone && g.k === 'aa') return g; } return null; };
   ST.aaOf = aaOf;
-  // Sober the longest: the member whose 'sober' is oldest (and a year old at least).
+  // Sober the longest: the member whose 'sober' is oldest (and a year old at least), never the one who sponsors them,
+  // and nobody already taking on four (S7 review: one woman had sponsored twelve of fourteen).
+  const SPNMAX = 4;
+  const spnCount = (T, g, s) => { let n = 0; for (let i = 0; i < g.m.length; i++) { const q = T.P[g.m[i]]; if (q && q.spn === s.id) n++; } return n; };
   const longestSober = (T, g, not) => {
     let best = null, bd = ST.C.day - 365;
-    for (let i = 0; i < g.m.length; i++) { const q = T.P[g.m[i]]; if (q === not || q.drink || !here(q) || !okE(T, q.why.sober)) continue; const d = T.ei[q.why.sober].d; if (d < bd) { bd = d; best = q; } }
+    for (let i = 0; i < g.m.length; i++) { const q = T.P[g.m[i]]; if (q === not || q.drink || !here(q) || !okE(T, q.why.sober) || q.spn === not.id) continue; const d = T.ei[q.why.sober].d; if (d < bd && spnCount(T, g, q) < SPNMAX) { bd = d; best = q; } }
     return best;
   };
-  // (cz: the joining, which is small and may be forgotten, and cz2 what brought them, which is kept.)
+  // (cz: the joining, which is small and may be forgotten, and cz2 what brought them, which is kept.) The same sponsor
+  // again writes nothing new.
   const sponsorFor = (T, g, p, cz, cz2) => {
     const s = longestSober(T, g, p); if (!s) { p.spn = -1; return; }
+    if (p.spn === s.id) return;
     p.spn = s.id; ST.bump(p, s, 8, 6); ST.bump(s, p, 6, 4);
-    ev('sponsor', [p.id, s.id], { m: 2, c: [cz, cz2], x: { s: 1 }, f: 1 });
+    ev('sponsor', [p.id, s.id], { m: 2, c: cz2 != null ? [cz, cz2] : [cz], h: 20, x: { s: 1 }, f: 1 });
   };
-  // Someone new at the meeting (from groups(), sim4.js): 'joinedaa' (secret), then the longest sober takes them on.
+  // The next Tuesday from a day (the day itself when it is one).
+  const nextTue = (d) => d + ((2 - ST.ymd(d).dow + 7) % 7);
+  // Someone new at the meeting (from groups(), sim4.js, on the 1st of a month): on the next Tuesday at seven 'joinedaa'
+  // (secret; x.bk for one who has been before), then the longest sober takes them on.
   X.aaJoin = (g, p) => {
     const T = ST.T, w = p.why;
     const cz = okE(T, w.bottom) && p.drink ? w.bottom : okE(T, w.sober) ? w.sober : okE(T, w.pillhelp) ? w.pillhelp : okE(T, w.bottom) ? w.bottom : -1;
     if (cz < 0) return;
-    const je = ev('joinedaa', [p.id], { m: 1, p: X.gplace(g), h: 19, c: [cz], x: { s: 1 } });
-    sponsorFor(T, g, p, je, cz);
+    X.hold(cz); ST.todo(nextTue(ST.C.day), 'aajoin', { p: p.id, g: g.i, ev: cz });
+  };
+  ST.TODO.aajoin = (t) => {
+    const T = ST.T, p = P(t.p), g = T.G[t.g]; if (!p || p.d || !here(p) || !g || g.gone || g.m.indexOf(p.id) < 0 || !okE(T, t.ev)) return;
+    const bk = p.why.aaj != null ? 1 : 0;
+    const je = ev('joinedaa', [p.id], { m: 1, p: X.gplace(g), h: 19, c: [t.ev], x: bk ? { s: 1, bk: 1 } : { s: 1 } });
+    p.why.aaj = je;
+    sponsorFor(T, g, p, je, t.ev);
   };
   // R12's helps (sim6.js): someone who notices a drinker's low stretch may take them to the Tuesday meeting.
   X.aaHelp = (p) => { const g = X.group('aa'); if (g && g.m.indexOf(p.id) < 0 && g.m.length < D.GROUPS.aa.max) { X.joinG(g, p); return 1; } return 0; };
@@ -266,9 +290,13 @@
     // (the one they look after, living in another house)
     for (let i = 0; i < h.m.length; i++) { const c = T.P[h.m[i]], ce = c.why && c.why.caring != null ? T.ei[c.why.caring] : null; if (!ce) continue; const q = T.P[ce.w[0]]; if (q && q.hh !== h.i && sick(q) && q.care === c.id && payer(T, q) === h.i && !(q.hh >= 0 && ST.insured(T.H[q.hh]))) f(q); }
   };
-  ST.medBill = (h) => { let n = 0; medList(h, (q) => { n += q.ill.cost; }); return n; };
+  // Medicare (from July 1966) pays most of it for those 65 and over: a quarter is left to the family (S7 review: the bills
+  // had taken median savings down 15% on every seed, most of the town's sick being the old).
+  const MEDOLD = 0.25;
+  ST.medCost = (q) => (ST.C.day - q.b >= 23741 && ST.C.y >= 1967 ? q.ill.cost * MEDOLD : q.ill.cost);
+  ST.medBill = (h) => { let n = 0; medList(h, (q) => { n += ST.medCost(q); }); return n; };
   // What the bills still to come add up to (the months left of every illness this household pays for).
-  ST.medAhead = (h) => { let n = 0; const d = ST.C.day; medList(h, (q) => { n += q.ill.cost * Math.max(1, (q.ill.until - d) / 30); }); return n; };
+  ST.medAhead = (h) => { let n = 0; const d = ST.C.day; medList(h, (q) => { n += ST.medCost(q) * Math.max(1, (q.ill.until - d) / 30); }); return n; };
   // The diagnosis behind the bills this household pays (for the truck sold to pay them), or -1.
   ST.medOf = (h) => { let e = -1; medList(h, (q) => { if (e < 0 && okE(ST.T, q.ill.ev)) e = q.ill.ev; }); return e; };
   // The benefit supper: when the money runs low while someone is sick (under 1,500 put by, or less than twice the bills
@@ -297,11 +325,12 @@
     for (let i = 0; i < ids.length; i++) { const o = P(ids[i]); key[o.id] = sc[o.id] + o.t[TR.kind] / 3 + (ST.rnd() - 0.5) * 40; }
     const came = ids.filter((id) => key[id] > 35).sort((a, b) => key[b] - key[a] || a - b).slice(0, 80);
     if (!came.length) return;
-    // Each household gives what it can spare (2% of savings, $200 at most), once.
-    const seen = {}; let raised = 0, plates = 0, top = null, topG = 0;
+    // Each household gives what it can spare (2% of savings, $100 at most), once, until the bills still to come are met
+    // (at least 1,000, at most 6,000: S7 review, a supper had raised more than the whole illness cost).
+    const seen = {}, cap = Math.round(Math.max(1000, Math.min(6000, ST.medAhead(h)))); let raised = 0, plates = 0, top = null, topG = 0;
     for (let i = 0; i < came.length; i++) {
       const o = P(came[i]), gh = HH(o); if (!gh || seen[gh.i]) continue; seen[gh.i] = 1; plates += gh.m.length;
-      const g = gh.sav > 0 ? Math.round(Math.min(gh.sav * 0.02, 200)) : 0;
+      const g = gh.sav > 0 ? Math.min(cap - raised, Math.round(Math.min(gh.sav * 0.02, 100))) : 0;
       if (g > 0) { ST.mv('h', gh, 'h', h, g, 'benefit'); raised += g; if (g > topG) { topG = g; top = o; } }
     }
     const lodge = X.group('lodge'), vfd = X.group('vfd'), church = ST.firstLot('church');
@@ -339,7 +368,7 @@
       const g = p.why['grudge' + o.id] != null ? p.why['grudge' + o.id] : o.why['grudge' + p.id];
       // (a grudge on record with bad feeling on their side counts as bad blood too: the town's open feuds are few)
       const out = !f && ((kinOf(p, o) && p.r[id][0] < -20) || (okE(T, g) && p.r[id][0] < -20) || p.r[id][0] < -40);
-      if ((!f && !out) || !ch((p.t[TR.kind] + p.t[TR.faith]) / 250)) continue;
+      if ((!f && !out) || !ch((p.t[TR.kind] + p.t[TR.faith]) / 170)) continue; // (S7 review: /250 sent for someone about once a town)
       const se = ev('sentfor', [p.id, o.id], { m: 2, c: [ill.ev].concat(f ? [f] : okE(T, g) ? [g] : []), h: 10 + ST.ri(8), f: 1 }); n++;
       ST.todo(C.day + 2 + ST.ri(5), 'bedside', { p: p.id, o: o.id, ev: se });
     }
@@ -498,6 +527,7 @@
   function soupGo(T, r, o, cause, k) {
     const pb = owes(r, o), h = HH(r);
     const e = ev('soup', [o.id, r.id], { m: 1, c: [cause], p: h ? h.pl : -1, h: 17, x: { k: k, d: Math.floor(ST.hash(o.id, cause, 23) * D.SOUPS.length), pb: pb ? 1 : 0 }, f: 1 });
+    if (!ST.coarse && ST.T.ei[e] && !ST.T.ei[e].keep) ST.T.ei[e].keep = ST.C.day + 120; // (kept while the illness or the grief lasts, for Who came by: S7 review)
     if (pb) { r.fv[o.id]--; if (!r.fv[o.id]) { delete r.fv[o.id]; if (r.fe) delete r.fe[o.id]; } }
     if (!pb) X.owe(o, r, e); // (a kindness paid back is square; a new one is owed)
     ST.bump1(r, o, 6, 4); ST.bump1(o, r, 2, 1);
@@ -517,7 +547,7 @@
   const SOUPEV = { diagnosed: 1, hospital: 1 };
   ST.hook('ev', (e) => {
     if (SOUPEV[e.k] === 1 && ST.coarse) { const r = P(e.w[0]); soupOnce(ST.T, r, e.i, e.k === 'hospital' ? 'hosp' : 'ill'); }
-    else if (e.k === 'recovered' && !ST.coarse) { const r = P(e.w[0]), dn = ST.firstLot('diner'), rt = dn && r ? X.rtAt(r, dn.i) : null; if (rt && e.c && e.c.length) ST.todo(ST.C.day + 10 + ST.ri(12), 'backdiner', { p: r.id, ev: e.c[0] }); }
+    else if (e.k === 'recovered') ST.backTo(P(e.w[0]), e.c && e.c.length ? e.c[0] : -1);
   });
   // In play: the windows of the last seven days (a diagnosis, the day home from the hospital, a death), read from the
   // record each day; who already came is in the record too.
@@ -529,7 +559,7 @@
       if (e.k === 'soup' && e.c && e.c.length) (came[e.c[0]] = came[e.c[0]] || {})[e.w[0]] = 1;
       else if (e.k === 'diagnosed' && C.day - e.d < 7 && C.day > e.d) { const r = P(e.w[0]); if (sick(r) && r.ill.ev === e.i) win.push([r, e.i, 'ill', C.day - e.d]); }
       else if (e.k === 'death' && C.day - e.d < 7 && C.day > e.d) { const r = bereaved(T, P(e.w[0])); if (r) win.push([r, e.i, 'death', C.day - e.d]); }
-      else if (e.k === 'hospital' && e.x && e.x.u != null && C.day > e.x.u && C.day - e.x.u <= 7) { const r = P(e.w[0]); if (r && !r.d && here(r) && !r.out) win.push([r, e.i, 'hosp', C.day - e.x.u]); }
+      else if (e.k === 'hospital' && e.x && e.x.u != null && C.day > e.x.u && C.day - e.x.u < 7) { const r = P(e.w[0]); if (r && !r.d && here(r) && !r.out) win.push([r, e.i, 'hosp', C.day - e.x.u]); }
     }
     for (let n = 0; n < win.length; n++) {
       const r = win[n][0], cz = win[n][1], k = win[n][2], d = win[n][3], cm = came[cz] || {}, cs = soupCands(T, r);
@@ -537,16 +567,23 @@
       for (let i = 0; i < cs.length; i++) {
         const o = cs[i][0]; if (cm[o.id]) continue;
         if (got < 8 && ch(soupChance(r, o, cs[i][1]))) { soupGo(T, r, o, cz, k); got++; cm[o.id] = 1; continue; }
-        if (d >= 6 && k !== 'death' && kinOf(r, o) && r.pa.indexOf(o.id) < 0 && ST.aff(r, o) >= 0) nobody(T, r, o, cz);
+        // (once, on the sixth day: the window is days 1 to 6 for all three, and one named never comes after)
+        if (d === 6 && k !== 'death' && kinOf(r, o) && r.pa.indexOf(o.id) < 0 && ST.aff(r, o) >= 0) { nobody(T, r, o, cz); cm[o.id] = 1; }
       }
     }
   });
-  // The first morning back at the diner after a long illness: the regulars clap.
+  // The first morning back at their usual place (the diner, the cafe or the bar) after a long illness or a broken hip
+  // (sim2.js's health() calls ST.backTo when an injury mends): the regulars clap. In the past too (S7 review: only a
+  // diner regular's recovery in play counted, and it never came).
+  const BACKK = ['diner', 'cafe', 'bar'];
+  const backRt = (T, p) => { const rt = p.rt; if (!rt) return null; for (let k = 0; k < BACKK.length; k++) for (let i = 0; i < rt.length; i++) { const l = T.L[rt[i][0]]; if (l && l.k === BACKK[k] && l.biz && !l.biz.closed) return rt[i]; } return null; };
+  ST.backTo = (p, cz) => { const T = ST.T; if (!p || p.d || !here(p) || !okE(T, cz) || !backRt(T, p)) return; X.hold(cz); ST.todo(ST.C.day + 10 + ST.ri(12), 'backdiner', { p: p.id, ev: cz }); };
   ST.TODO.backdiner = (t) => {
-    const T = ST.T, p = P(t.p), dn = ST.firstLot('diner'); if (!p || p.d || !here(p) || p.ill || p.out || !dn || !okE(T, t.ev)) return;
-    const rt = X.rtAt(p, dn.i); if (!rt) return;
-    ev('backatdiner', [p.id], { m: 1, c: [t.ev], p: dn.i, h: rt[2], f: 2 });
-    const mates = ST.slotMates(p); for (let i = 0; i < mates.length && i < 12; i++) ST.bump1(mates[i], p, 3, 1);
+    const T = ST.T, p = P(t.p); if (!p || p.d || !here(p) || p.ill || p.out || !okE(T, t.ev)) return;
+    const rt = backRt(T, p); if (!rt) return;
+    const mates = ST.slotMates(p, X.rtKey(rt)); if (mates.length < 2) return;
+    ev('backatdiner', [p.id], { m: 1, c: [t.ev], p: rt[0], h: rt[2], f: 2 });
+    for (let i = 0; i < mates.length && i < 12; i++) ST.bump1(mates[i], p, 3, 1);
   };
 
   // ======================= S7-C: who comes to the funeral (R34; I15) =======================
@@ -573,7 +610,7 @@
     for (let i = 0; i < T.live.length; i++) {
       const o = T.P[T.live[i]]; if (o === p || seen[o.id] || age(o) < 12) continue;
       const r = o.r[p.id];
-      if (r && r[4]) { enemies.push(o); continue; }
+      if (r && (r[4] || (r[0] < -40 && o.why['grudge' + p.id] != null))) { enemies.push(o); continue; } // (a grudge on record counts: open feuds are few)
       if (r && r[0] > 25) friends.push(o);
       else if (r && r[0] > 0 && place >= 0 && o.job && o.job.pl === place) cow++;
       else if (faithful && o.t[TR.faith] > 60 && age(o) >= 18) chu++;
@@ -658,7 +695,9 @@
   const ffDrop = (T, f) => { const i = T.ff.indexOf(f); if (i >= 0) T.ff.splice(i, 1); };
   ST.hook('ev', (e) => {
     const T = ST.T; if (e.w.length < 2) return;
-    if (e.k === 'feud') { const p = P(e.w[0]), q = P(e.w[1]); if (p && q && p.bn !== q.bn && (ST.ffOf(p.bn, q.bn) || (kinHere(p) && kinHere(q)))) ST.ffAdd(p, q, e.i); return; }
+    // (S7 review: a fight at the bar, a fight at the Thanksgiving table and an eviction start one too; with feuds alone
+    // the town held one family feud at a time)
+    if (e.k === 'feud' || e.k === 'fight' || e.k === 'tablefight' || e.k === 'evicted') { const p = P(e.w[0]), q = P(e.w[1]); if (p && q && p.bn !== q.bn && (ST.ffOf(p.bn, q.bn) || (kinHere(p) && kinHere(q)))) ST.ffAdd(p, q, e.i); return; }
     // An affair found out (a true 'confront'): the wronged one's family and the lover's.
     if (e.k === 'confront') {
       const af = e.x && e.x.true && e.c && T.ei[e.c[0]]; if (!af || !af.w || af.w.length < 2) return;
@@ -782,12 +821,15 @@
   D.DEATHS_CHILD = ['a fever', 'the pond behind the house', 'a sickness that went through the school'];
   ST.kidEra = (y) => { const m = ST.WY(y).med; return Math.pow(0.74 / m, 3); };
   // The parents' wedding (T.E is in day order: a binary search to the wedding day).
+  const wedOn = (T, day, a, b) => {
+    const E = T.E; let lo = 0, hi = E.length; while (lo < hi) { const m = (lo + hi) >> 1; if (E[m].d < day) lo = m + 1; else hi = m; }
+    for (let i = lo; i < E.length && E[i].d === day; i++) if (E[i].k === 'wedding' && E[i].w.indexOf(a) >= 0 && E[i].w.indexOf(b) >= 0) return E[i].i;
+    return -1;
+  };
   const parWed = (T, kid) => {
     const mo = kid.pa[0] >= 0 ? T.P[kid.pa[0]] : null, fa = kid.pa[1] >= 0 ? T.P[kid.pa[1]] : null;
     if (!mo || !fa || !(mo.ms > 0)) return -1;
-    const E = T.E, day = mo.ms; let lo = 0, hi = E.length; while (lo < hi) { const m = (lo + hi) >> 1; if (E[m].d < day) lo = m + 1; else hi = m; }
-    for (let i = lo; i < E.length && E[i].d === day; i++) if (E[i].k === 'wedding' && E[i].w.indexOf(mo.id) >= 0 && E[i].w.indexOf(fa.id) >= 0) return E[i].i;
-    return -1;
+    return wedOn(T, mo.ms, mo.id, fa.id);
   };
   ST.kidCause = (T, kid) => (okE(T, kid.bEv) ? kid.bEv : parWed(T, kid));
   ST.hook('weekAll', (p, a) => {
@@ -824,7 +866,7 @@
       if (!(s > 0)) continue;
       let r = ST.hashK(T.seed, p.id, 'dream') * s, k = DREAMK[DREAMK.length - 1];
       for (let j = 0; j < w.length; j++) { r -= w[j]; if (r < 0) { k = DREAMK[j]; break; } }
-      p.dr = { k: k, since: Math.max(p.arr, p.b + 6575), tries: 0, ev: -1, ok: already(T, p, k) ? 1 : 0 };
+      p.dr = { k: k, since: Math.max(p.arr, p.b + 6575), tries: 0, ev: -1, ok: already(T, p, k) ? 1 : tooLate(T, p, a, k, day) ? -1 : 0 };
     }
   };
   X.VMAX = 13;

@@ -238,7 +238,7 @@
     const cf = !gone && W.caringFor ? W.caringFor(p) : null, co = !gone && W.careOf ? W.careOf(p) : null;
     if (cf || co) h += '<div class="list boxed">' + (cf ? LOOK.row({ act: 'person', arg: cf.id, face: face(P(cf.id), 32), title: esc(cf.text), sub: cf.quit ? 'Gave up work to do it' : esc(ST.full(P(cf.id))) }) : '') + (co ? LOOK.row({ act: 'person', arg: co.id, face: face(P(co.id), 32), title: esc(co.text), sub: 'Since ' + co.since }) : '') + '</div>';
     const cb = !gone && W.cameBy ? W.cameBy(p, now.day) : [];
-    if (cb.some((x) => now.day - x.d <= 21)) h += LOOK.label('Who came by', cb.length) + '<div class="fchips scrollx">' + cb.slice(0, 12).map((x) => btn('event', x.ev, 'pchip', face(P(x.id), 28, { ring: false }) + '<span>' + esc(P(x.id).fn) + '<small>' + esc(x.what.replace(/^./, (c) => c.toUpperCase())) + '</small></span>')).join('') + '</div>';
+    if (cb.length) h += LOOK.label('Who came by', cb.length) + '<div class="fchips scrollx">' + cb.slice(0, 12).map((x) => btn('event', x.ev, 'pchip', face(P(x.id), 28, { ring: false }) + '<span>' + esc(P(x.id).fn) + '<small>' + esc(x.what.replace(/^./, (c) => c.toUpperCase())) + '</small></span>')).join('') + '</div>';
     // The last two years (S2-A, R10): a month a bar from the mood line, with one plain line under it.
     // Each event is linked once on this tab, the first place it fits (S2 fix): the losses still carried, then the mood
     // line, the Why rows, and the Only you know cards.
@@ -318,7 +318,7 @@
       let y = 0;
       h += '<div class="list life">' + rows.map((r) => {
         const yy = ST.year(r.d); let s = y ? quietLine(y, yy) : '';
-        if (yy !== y) s += '<div class="yr">' + yy + (p.b && r.d >= p.b && (!p.d || r.d <= p.d || ST.year(p.d) === yy) ? ' <span>· age ' + ST.ageW(p, age(p.d ? Math.min(r.d, p.d) : r.d), p.d ? Math.min(r.d, p.d) : r.d) + '</span>' : '') + '</div>';
+        if (yy !== y) s += '<div class="yr">' + yy + (p.b && r.d >= p.b && (!p.d || r.d <= p.d || ST.year(p.d) === yy) && age(p.d ? Math.min(r.d, p.d) : r.d) >= 1 ? ' <span>· age ' + ST.ageW(p, age(p.d ? Math.min(r.d, p.d) : r.d), p.d ? Math.min(r.d, p.d) : r.d) + '</span>' : '') + '</div>';
         y = yy; return s + r.html;
       }).join('') + (y > start ? quietLine(y, start) : '') + '</div>';
       if (L.hidden > 0) h += btn('more', null, 'wide', 'Show all ' + L.all);
@@ -405,7 +405,8 @@
     if (dr && dr.ok >= 0) h += '<div class="ctitle">' + esc(dr.title) + '</div><div class="ctext">' + 'The dream of a lifetime · ' + esc(dr.sub) + '</div>' + (dr.ok === 1 && dr.ev > 0 ? btn('event', dr.ev, 'strainwhy', 'The day ' + esc(ST.pro(p, 'he')) + ' made it') : '');
     if (g && !(dr && dr.ok === 0 && g.k === 'leave' && dr.k === 'leave')) h += '<div class="ctitle' + (dr && dr.ok >= 0 ? ' sm' : '') + '">' + (dr && dr.ok >= 0 ? 'For now: ' : '') + D.GOALS[g.k] + '</div><div class="ctext">Since ' + ST.dateStr(g.since) + '</div>';
     h += '</div>';
-    if (dr && dr.ok === -1) h += '<div class="card secret-card"><span class="tag sec">Only you know</span><p class="ctext ink">' + esc(dr.title) + ': ' + esc(dr.sub.replace(/^Gave/, 'gave')) + '.</p>' + (dr.ev > 0 ? btn('event', dr.ev, 'strainwhy', 'See it') : '') + '</div>';
+    // (one card for one dream: past 60 the Regrets card says it in their own words, S7 review)
+    if (dr && dr.ok === -1 && !(ST.age(p, A.now().day) >= 60 && (p.rg || []).some((r) => r[0] === dr.k))) h += '<div class="card secret-card"><span class="tag sec">Only you know</span><p class="ctext ink">' + esc(dr.sub) + '.</p>' + (dr.ev > 0 ? btn('event', dr.ev, 'strainwhy', 'See it') : '') + '</div>';
     return h;
   };
   // S2-A (R9): whether they believe what they heard. Someone who refuses a story that has come out "still won't believe it".

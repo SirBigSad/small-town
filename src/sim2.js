@@ -1257,7 +1257,7 @@
       if (!p.ill.inj && !p.ill.lw && p.ill.until - C.day <= 30 && ST.lastWeeks && !/^a broken /.test(p.ill.k)) ST.lastWeeks(p);
       if (C.day >= p.ill.until) {
         // A broken hip or wrist (S5-B, S5-C) mends: an injury has no death roll (S5 review; old p.ill without inj by its words).
-        if (p.ill.inj || /^a broken /.test(p.ill.k)) { p.ill = null; return; }
+        if (p.ill.inj || /^a broken /.test(p.ill.k)) { const ie = p.ill.ev; p.ill = null; if (ST.backTo && a >= 60) ST.backTo(p, ie); return; } // (back at the diner, S7 review)
         // Whether they live was decided at the diagnosis (S7-B, R41: p.ill.fate, sim10.js); an older save's illness without
         // one rolls it now, once.
         const fate = p.ill.fate != null ? p.ill.fate : ST.illFate(p, age(p), true, p.ill.until);
@@ -1305,6 +1305,15 @@
       const road = c === 'a car wreck on Route 9' ? 'route9' : c === 'a wreck on the county road' ? 'county' : '';
       if (road && ST.drives(p)) { ST.crash(p, false, { at: road, fatal: 1 }); return; }
       if (road) c = 'a sudden illness';
+      // Cancer is never sudden (S7 review: a quarter of illness deaths had no diagnosis, so no bills, no last weeks): it is
+      // found late and runs its course in weeks, through the same illness as any other (fate set: they will not live).
+      if (c === 'cancer') {
+        const until = C.day + 21 + ri(70), e = ev('diagnosed', [p.id], { m: 2, c: [], x: { k: c, late: 1 }, f: -3 });
+        if (ST.creekCase) ST.creekCase(p, e);
+        p.ill = { k: c, until: until, ev: e, fate: -1, cost: ST.illCost(c) };
+        ST.rumor('health', [p.id], e, HH(p) ? HH(p).m.slice() : [p.id]);
+        return;
+      }
       // In a heat wave someone over 75 dies of the heat, and the death says so (S4-A, R5).
       const hc = ST.heatCite ? ST.heatCite(p) : [];
       if (hc.length) c = 'the heat';

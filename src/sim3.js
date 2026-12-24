@@ -865,7 +865,9 @@
     let open = 0; T.L.forEach((l) => { if (l.biz && !l.biz.closed) open += Math.max(0, l.biz.cap - l.biz.staff.length); });
     const idle = adultsHere().filter((p) => p.st === 'jobless').length;
     const needs = Object.keys(T.need || {});
-    if (needs.length && vac > 0 && ch(0.3)) { const k = needs[ri(needs.length)]; ST.arrive(T.need[k], T.L[+k]); }
+    // (A need written this month may have been filled from inside since: then nobody comes for it, S7 review: two bank
+    // managers in seed 3.)
+    if (needs.length && vac > 0 && ch(0.3)) { const k = needs[ri(needs.length)], l = T.L[+k]; if (l && l.biz && !l.biz.closed && ST.rolesOpen(l).indexOf(T.need[k]) >= 0) ST.arrive(T.need[k], l); else delete T.need[k]; }
     else if (vac > 0 && ((open - idle >= 2 && ch(0.3 * T.econ.x)) || (T.live.length < 150 && ch(0.3)) || (vac > 1 && ch(ST.TUNE.arrivevac.v * T.econ.x * ST.WY(C.y).leavex)) || ch(ST.TUNE.arrive.v))) ST.arrive();
     if (ch(1 / 75)) fire();
     if (ch(0.004)) { const a = adultsHere().filter(ST.drives); if (a.length) ST.crash(pick(a), false); }
@@ -873,7 +875,7 @@
     T.hang = T.L.filter((l) => ['diner', 'bar', 'church', 'park', 'grocery', 'alley', 'cafe', 'pizza', 'salon', 'library'].indexOf(l.k) >= 0 && !(l.biz && l.biz.closed)).map((l) => l.i);
     // forget the small stuff
     const cut = C.day - 21; let n = 0;
-    for (let i = 0; i < T.E.length; i++) { const e = T.E[i]; if (e.m === 1 && e.d < cut && !e.keep) { delete T.ei[e.i]; n++; } }
+    for (let i = 0; i < T.E.length; i++) { const e = T.E[i]; if (e.m === 1 && e.d < cut && (!e.keep || (e.keep > 2 && e.keep < C.day))) { delete T.ei[e.i]; n++; } } // (keep over 2: kept until that day, S7 review's soups)
     if (n) { T.E = T.E.filter((e) => T.ei[e.i]); ST.memPrune(T); }
   }
   function yearly() {

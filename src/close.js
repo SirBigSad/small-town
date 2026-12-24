@@ -118,7 +118,10 @@
     const o = ST.OPEN[l.k] || Z.HRS[l.k] || [8, 17]; return h >= o[0] && h < o[1];
   };
   const RXK = { heart: 1, bp: 1, sugar: 1, lungs: 1, arth: 1 };
-  const ERK = { bill: ['bank', 'paying the bills'], rx: ['pharmacy', 'picking up a prescription'], rxfor: ['pharmacy', 'picking up medicine'], chk: ['clinic', 'at the doctor for a check-up'], truck: ['garage', 'getting the truck looked at'] };
+  // (care, S7 review: someone looking after a mother, father or husband in another house goes over most days; R32's
+  // caring showed in neither day)
+  const ERK = { bill: ['bank', 'paying the bills'], rx: ['pharmacy', 'picking up a prescription'], rxfor: ['pharmacy', 'picking up medicine'], chk: ['clinic', 'at the doctor for a check-up'], truck: ['garage', 'getting the truck looked at'], care: ['home', 'looking in on'] };
+  Z.HRS.home = Z.HRS.trailer = [9, 21];
   Z.ERK = ERK;
   // The first weekday a place of this kind is open on or after the target day of the month (target 1-28).
   const onDay = (c, target, kind) => {
@@ -153,7 +156,7 @@
     const w = ST.whereIs(p, day, h); return w.pl === home && home >= 0 && w.act === 'at home';
   };
   const homeOf = (T, p) => { const h = p.hh >= 0 ? T.H[p.hh] : null; return h ? h.pl : -1; };
-  const canGo = (T, p, day) => !!p && (!p.d || day < p.d) && !p.aw && day >= p.b + 18 * 365.25 && !(p.out && day <= p.out[0]) && !p.ill && !p.jail;
+  const canGo = (T, p, day) => !!p && (!p.d || day < p.d) && !p.aw && day >= p.b + 18 * 365.25 && !(p.out && day <= p.out[0]) && !p.ill && !p.jail && !(p.hc && p.hc.some((x) => x[0] === 'mem' && (x[2] || 1) >= 2)); // (a memory going: someone else runs the errands)
   // The first hour p could do an errand at lot pl that day, skipping hours already taken.
   const firstGap = (T, p, day, pl, used) => {
     const l = T.L[pl], dow = ST.ymd(day).dow, home = homeOf(T, p);
@@ -190,6 +193,13 @@
       }
       if (hc.length && lot('clinic') >= 0 && canGo(T, p, day) && (day + Math.floor(Z.h('chk', p.id) * 91)) % 91 === 0 && (Z.DAYS.clinic & (1 << cd.dow))) add(p, 'chk', lot('clinic'), -1);
     }
+    // Looking in on the one they care for, in another house, on about four days in seven.
+    if (ST.caringNow) for (let i = 0; i < T.live.length; i++) {
+      const c = T.P[T.live[i]]; if (!c || c.why.caring == null || !ST.caringNow(c) || !canGo(T, c, day)) continue;
+      const q = T.P[T.ei[c.why.caring].w[0]], ql = q ? homeOf(T, q) : -1;
+      if (!q || q.hh === c.hh || ql < 0 || !Z.HRS[T.L[ql].k] || Z.h('care', c.id, day) >= 0.6) continue;
+      add(c, 'care', ql, q.id);
+    }
     // Each person's errands in the order the places shut (the bank first), each at the first gap left.
     const by = {}; let n = 0;
     Array.from(need.keys()).sort((a, b) => a - b).forEach((id) => {
@@ -203,7 +213,7 @@
     c.set(key, out); return out;
   };
   // The words for an errand: "picking up medicine for Ruth", "paying the bills".
-  Z.erAct = (x) => { const q = x[3] >= 0 ? ST.T.P[x[3]] : null; return ERK[x[2]][1] + (q ? ' for ' + q.fn : ''); };
+  Z.erAct = (x) => { const q = x[3] >= 0 ? ST.T.P[x[3]] : null; return x[2] === 'care' ? 'looking in on ' + (q ? q.fn : 'family') : ERK[x[2]][1] + (q ? ' for ' + q.fn : ''); };
   const EVACT = { wedding: 'at the wedding', funeral: 'at the funeral', vote: 'at the council meeting', election: 'at the count', argue: 'in an argument', fight: 'in a fight', graduated: 'at graduation', pageant: 'at the pageant', game: 'at the game', ggame: 'at the game', homecoming: 'at homecoming', parade: 'at the parade', fair: 'at the fair', pancake: 'at the pancake breakfast', cantata: 'at the cantata', play: 'at the school play', crash: 'in a wreck', fender: 'in a fender bender', fire: 'at the fire', birth: 'a baby on the way', millfight: 'in a fight at the mill' };
   // Z.where(T, p, day, hour): where the day strip and the Map have someone at that hour, and why (src):
   //   'ev'  a houred event of theirs at its hour ('ev2' the second hour of a long one); it wins, as in Z.anchors
@@ -361,7 +371,7 @@
       const x = out.list[n], p = T.P[out.id != null ? out.id : x[4]], pl = x[0], h = x[1];
       if (!ERK[x[2]]) return 'an errand of an unknown kind ' + x[2];
       if (!Z.openAt(T.L[pl], h, dow, day)) return 'an errand at ' + ST.plName(T.L[pl]) + ' at ' + h + ', when it is shut';
-      if (T.L[pl].k !== ERK[x[2]][0]) return 'an errand for the ' + ERK[x[2]][0] + ' at ' + ST.plName(T.L[pl]);
+      if (x[2] === 'care' ? homeOf(T, T.P[x[3]]) !== pl : T.L[pl].k !== ERK[x[2]][0]) return 'an errand for the ' + ERK[x[2]][0] + ' at ' + ST.plName(T.L[pl]);
       if (!gap(T, p, day, h, homeOf(T, p))) return ST.full(p) + '’s errand at ' + h + ' is over something decided';
       const k = p.id + ':' + h; if (seen[k]) return ST.full(p) + ' has two errands at ' + h; seen[k] = 1;
     }
