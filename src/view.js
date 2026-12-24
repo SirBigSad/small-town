@@ -327,7 +327,7 @@
     if (p.st === 'student') return a < 11 ? 'Grade school' : a < 14 ? 'Middle school' : 'High school';
     if (p.st === 'child') return 'At home';
     // "Retired in 1994, once a line worker" where the day is on record (S8-D, p.ret); nothing is guessed for the others.
-    if (p.st === 'retired' && p.ret > 0) return 'Retired in ' + ST.year(p.ret) + (p.last ? (p.last.role === 'owner' ? ', ran ' + (T.L[p.last.pl].k === 'farm' ? 'the farm' : D.BIZ[T.L[p.last.pl].k] ? 'the ' + D.BIZ[T.L[p.last.pl].k].label : 'a business') : ', once ' + (/^[aeiou]/i.test(p.last.role) ? 'an ' : 'a ') + p.last.role) : '');
+    if (p.st === 'retired' && p.ret > 0) return 'Retired in ' + ST.year(p.ret) + (p.last ? (p.last.role === 'owner' ? ', ran ' + (T.L[p.last.pl].k === 'farm' ? 'the farm' : D.BIZ[T.L[p.last.pl].k] ? 'the ' + D.BIZ[T.L[p.last.pl].k].label : 'a business') : ', once ' + (p.last.role === 'counter help' ? '' : p.last.role === 'road crew' ? 'on the ' : /^[aeiou]/i.test(p.last.role) ? 'an ' : 'a ') + p.last.role) : '');
     if (p.st === 'retired') return 'Retired' + (p.last ? (p.last.role === 'owner' ? ', ran ' + (T.L[p.last.pl].k === 'farm' ? 'the farm' : D.BIZ[T.L[p.last.pl].k] ? 'the ' + D.BIZ[T.L[p.last.pl].k].label : 'a business') : ' ' + p.last.role) : '');
     if (p.st === 'home') return 'Keeps house';
     const mo = p.jl ? Math.max(1, Math.round((T.day - p.jl) / 30)) : 0;

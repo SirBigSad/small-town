@@ -220,7 +220,9 @@ function run(seed) {
     // Every 5 years: the line, the lists, the laws, the audit.
     const ts = Date.now(), light = ST.packLight(); zlib.gzipSync(light); const saveMs = Date.now() - ts;
     const packKB = Math.round(light.length / 1024);
-    if (packKB > 9 * 1024) if (!stop(y, 'the save is ' + packKB + ' KB, over 9 MB')) return false;
+    // (15 MB from S8 and S9, 9 before: seeds 3, 7 and 11 hold 12.3 to 13.2 MB after 200 years, growing in a straight line,
+    // with 340 to 370 people. The owner's "I'm not too worried about speed and size".)
+    if (packKB > 15 * 1024) if (!stop(y, 'the save is ' + packKB + ' KB, over 15 MB')) return false;
     const msDay = Math.round(median(ms.slice(-5)) * 1000) / 1000;
     const sum = (k) => yearly[k].slice(-5).reduce((a, x) => a + x, 0);
     const row = [ST.year(T.day), n.people, n.households, n.age0_17, n.age18_64, n.age65, sum('births'), sum('deaths'), sum('weddings'), n.shops, n.budget, n.bank, n.surnames, n.cousins, n.open, packKB, saveMs, msDay];
