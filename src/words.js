@@ -464,7 +464,7 @@
 
   // ---------- Roger's face for a piece of news (E3) ----------
   const SOUPN = ['noodles', 'lasagna', 'ham', 'stew', 'tuna casserole', 'pie', 'chili', 'meatloaf', 'cornbread and beans'];
-  const POSE = { pastorvisit: 'talk', churchsplit: 'squint', switched: 'talk', decoration: 'talk', adopted: 'cheer', titlebabies: 'giggle', search: 'megaphone', found: 'cheer', keys: 'sad', meals: 'cheer', pleasantview: 'sad', hardhouse: 'sad', leftwith: 'sad', steppedin: 'sad', policecall: 'sad', gothelp: 'sad', wentback: 'sad', awaywed: 'blush', awaybaby: 'cheer', awaydiv: 'sad', awayjob: 'talk', awayill: 'sad', awaywid: 'sad', letter: 'talk', reunion: 'cheer', grounded: 'squint', ranoff: 'sad', pit: 'squint', firstkiss: 'blush', firstcar: 'cheer', craze: 'giggle', miscarried: 'sad', stillborn: 'sad', toldparents: 'sad', leftschool: 'sad', adoptedout: 'sad', grandmaraised: 'talk', boyleft: 'sad', fostered: 'cheer', adoption: 'cheer', revealed: 'talk', calledoff: 'sad', feudended: 'cheer', forbidden: 'blush', skipped: 'squint', casserole: 'cheer', boycott: 'squint', dream: 'cheer', soberyears: 'cheer', ultimatum: 'sad', benefit: 'cheer', cameback: 'blush', caring: 'talk', soup: 'cheer', backatdiner: 'cheer', medbills: 'sad', death: 'sad', funeral: 'sad', killing: 'sad', crash: 'sad', millaccident: 'sad', fire: 'sad', diagnosed: 'sad', breakup: 'sad', divorce: 'sad', separated: 'sad', birth: 'cheer', expecting: 'cheer', title: 'cheer', homecoming: 'cheer',
+  const POSE = { injured: 'sad', offer: 'cheer', coachfired: 'sad', project: 'cheer', champion: 'cheer', auction: 'cheer', fairqueen: 'cheer', derby: 'giggle', summerjob: 'cheer', firstcheck: 'cheer', firedsummer: 'squint', summerend: 'talk', jubilee: 'cheer', capsule: 'talk', capsuleopen: 'megaphone', pastorvisit: 'talk', churchsplit: 'squint', switched: 'talk', decoration: 'talk', adopted: 'cheer', titlebabies: 'giggle', search: 'megaphone', found: 'cheer', keys: 'sad', meals: 'cheer', pleasantview: 'sad', hardhouse: 'sad', leftwith: 'sad', steppedin: 'sad', policecall: 'sad', gothelp: 'sad', wentback: 'sad', awaywed: 'blush', awaybaby: 'cheer', awaydiv: 'sad', awayjob: 'talk', awayill: 'sad', awaywid: 'sad', letter: 'talk', reunion: 'cheer', grounded: 'squint', ranoff: 'sad', pit: 'squint', firstkiss: 'blush', firstcar: 'cheer', craze: 'giggle', miscarried: 'sad', stillborn: 'sad', toldparents: 'sad', leftschool: 'sad', adoptedout: 'sad', grandmaraised: 'talk', boyleft: 'sad', fostered: 'cheer', adoption: 'cheer', revealed: 'talk', calledoff: 'sad', feudended: 'cheer', forbidden: 'blush', skipped: 'squint', casserole: 'cheer', boycott: 'squint', dream: 'cheer', soberyears: 'cheer', ultimatum: 'sad', benefit: 'cheer', cameback: 'blush', caring: 'talk', soup: 'cheer', backatdiner: 'cheer', medbills: 'sad', death: 'sad', funeral: 'sad', killing: 'sad', crash: 'sad', millaccident: 'sad', fire: 'sad', diagnosed: 'sad', breakup: 'sad', divorce: 'sad', separated: 'sad', birth: 'cheer', expecting: 'cheer', title: 'cheer', homecoming: 'cheer',
     displaced: 'sad', rebuilt: 'cheer', wedding: 'blush', engaged: 'blush', dating: 'blush', stayed: 'blush', reunited: 'blush', vote: 'megaphone', seat: 'megaphone', mayor: 'megaphone', announce: 'megaphone', election: 'megaphone', budget: 'megaphone', cuts: 'megaphone' };
   W.poseFor = (e) => {
     if (!e) return 'talk';
@@ -1477,6 +1477,14 @@
     // S9-A (R58, R64): families walking out, and the babies nine months after a title.
     churchsplit: (e, x) => numw(x.n) + (x.n === 1 ? ' family leaves ' : ' families leave ') + ST.CHN(x.fr) + ' for ' + ST.CHN(x.to),
     titlebabies: (e, x) => numw(x.n) + ' babies, nine months after the title',
+    // S9-B (R59, R60, R65): football, the fair, the town's birthday and its time capsule.
+    injured: (e, x, a) => a && a + ' hurt against ' + x.opp,
+    offer: (e, x, a) => a && 'A college writes to ' + a,
+    coachfired: (e, x, a) => a && 'School lets Coach ' + a + ' go',
+    champion: (e, x, a) => a && a + '’s ' + (ST.FAIRW[x.k] || 'entry') + (x.k === 'quilt' || x.k === 'garden' ? ' take' + (x.k === 'quilt' ? 's' : '') + ' best in show' : ' takes grand champion'),
+    jubilee: (e, x) => twn() + ' turns ' + x.n,
+    capsule: (e, x) => 'Time capsule buried until ' + x.open,
+    capsuleopen: (e, x) => 'Town opens its ' + x.y + ' time capsule',
     feudended: (e, x) => x.a && x.b && 'New baby ends the ' + x.a + '-' + x.b + ' feud',
     cameback: (e, x, a) => { const b = P(e.w[1]) ? nameAt(e.w[1], e) : ''; return a && b && (x.k === 'home' ? b + ' comes home to ' + a + '’s bedside' : a + ' and ' + b + ' make peace at the bedside'); },
     stayedaway: (e, x, a) => { const b = P(e.w[1]) ? nameAt(e.w[1], e) : ''; return a && b && b + ' stays away from ' + a + '’s bedside'; },
@@ -1880,7 +1888,7 @@
   // A story about one of your people is its own item, first. Two or more births, deaths, weddings, moves or police and
   // court stories make one item each, a step above the biggest of them. Small moments (two or more) come last, oldest
   // first, up to four to a card, each card saying which days it covers. Everything else stays one item per story.
-  const GROUPK = { pastorvisit: 'small', switched: 'small', decoration: 'small', adopted: 'small', meals: 'small', birth: 'births', death: 'deaths', wedding: 'weddings', arrived: 'moves', left: 'moves', scattered: 'moves', arrest: 'cases', charged: 'cases', verdict: 'cases', jailed: 'cases', questioned: 'cases', confess: 'cases', cold: 'cases', anniv: 'small', lifted: 'small', letter: 'small', awayjob: 'small', outburst: 'cases', buck: 'small', firstdeer: 'small', trip: 'small', hens: 'small', rooster: 'small', dogbite: 'cases', witness: 'cases', alibi: 'cases', hedge: 'small', windfall: 'money', keptit: 'money', brokeagain: 'money', loandenied: 'money', boughtrent: 'money', evicted: 'money', underwater: 'money', askedmoney: 'money' };
+  const GROUPK = { project: 'small', fairqueen: 'small', derby: 'small', summerjob: 'small', firstcheck: 'small', summerend: 'small', firedsummer: 'small', pastorvisit: 'small', switched: 'small', decoration: 'small', adopted: 'small', meals: 'small', birth: 'births', death: 'deaths', wedding: 'weddings', arrived: 'moves', left: 'moves', scattered: 'moves', arrest: 'cases', charged: 'cases', verdict: 'cases', jailed: 'cases', questioned: 'cases', confess: 'cases', cold: 'cases', anniv: 'small', lifted: 'small', letter: 'small', awayjob: 'small', outburst: 'cases', buck: 'small', firstdeer: 'small', trip: 'small', hens: 'small', rooster: 'small', dogbite: 'cases', witness: 'cases', alibi: 'cases', hedge: 'small', windfall: 'money', keptit: 'money', brokeagain: 'money', loandenied: 'money', boughtrent: 'money', evicted: 'money', underwater: 'money', askedmoney: 'money' };
   const GROUPPOSE = { births: 'cheer', deaths: 'sad', weddings: 'blush', moves: 'talk', cases: 'squint', small: 'talk', money: 'cheer' };
   const MONEYBAD = { loandenied: 1, evicted: 1, underwater: 1, brokeagain: 1 };
   // The kind of card a story goes on when there are two or more like it: small moments all go together, last.
@@ -2059,6 +2067,21 @@
     if (item.kind === 'one' && item.e.k === 'decoration') return { text: v('decoration', ['I like the little flags.', 'Lots of flowers on the hill today.']), pose: 'talk' };
     if (item.kind === 'one' && item.e.k === 'adopted') return { text: v('adopted', ['Nobody should be forgotten up there.', 'That’s a kind thing to do.']), pose: 'cheer' };
     if (item.kind === 'one' && item.e.k === 'titlebabies') return { text: v('titlebabies', ['Well. That was quite a night.', 'The nurses are calling them the championship babies.']), pose: 'giggle' };
+    // Football, the fair, summer jobs and the capsule (S9-B).
+    if (item.kind === 'one' && item.e.k === 'injured') return { text: v('injured', ['I heard it from up in the stands.', 'That’s a long quiet on a Friday night.', 'Everybody stood up. Nobody cheered.']), pose: 'sad' };
+    if (item.kind === 'one' && item.e.k === 'offer') return { text: v('offer', ['A letter with a seal on it. Imagine.', 'Somebody out there has been watching our Fridays.', 'That one is going on the refrigerator.']), pose: 'cheer' };
+    if (item.kind === 'one' && item.e.k === 'coachfired') return { text: v('coachfired', ['Three bad falls. That’s all it takes.', 'Everybody in the stands thinks they could do better.']), pose: 'sad' };
+    if (item.kind === 'one' && item.e.k === 'champion') return { text: v('champion', ['Best in the barn. I was there. I got licked.', 'That’s a lot of early mornings in one ribbon.', 'A purple ribbon looks good on anybody.']), pose: 'cheer' };
+    if (item.kind === 'one' && item.e.k === 'auction') return { text: v('auction', ['Nobody pays that for the meat.', 'That’s how this town says thank you.', 'I kept my hands in my pockets.']), pose: 'cheer' };
+    if (item.kind === 'one' && item.e.k === 'fairqueen') return { text: v('fairqueen', ['Good wave. That’s most of the job.', 'A crown and a ride on a hay wagon.']), pose: 'cheer' };
+    if (item.kind === 'one' && item.e.k === 'derby') return { text: v('derby', ['Loudest night of the year.', 'That truck went out in style.']), pose: 'giggle' };
+    if (item.kind === 'one' && item.e.k === 'summerjob') return { text: v('summerjob', ['First job. Sore feet.', 'Somebody has to do it, and it’s summer.']), pose: 'cheer' };
+    if (item.kind === 'one' && item.e.k === 'firstcheck') return { text: v('firstcheck', ['You never forget the first one.', 'Money you earned spends better.']), pose: 'cheer' };
+    if (item.kind === 'one' && item.e.k === 'firedsummer') return { text: v('firedsummer', ['The alarm clock won that one.', 'You do have to show up.']), pose: 'squint' };
+    if (item.kind === 'one' && item.e.k === 'project') return { text: v('project', ['Up before school every day till August.', 'It’ll have a name by Friday.']), pose: 'cheer' };
+    if (item.kind === 'one' && item.e.k === 'jubilee') return { text: v('jubilee', ['The town doesn’t look a day over it.', 'I had two pieces of cake.']), pose: 'cheer' };
+    if (item.kind === 'one' && item.e.k === 'capsule') return { text: v('capsule', ['I put in a button. Don’t tell.', 'See you in a few years, box.']), pose: 'talk' };
+    if (item.kind === 'one' && item.e.k === 'capsuleopen') return { text: v('capsuleopen', ['Old paper has a smell. I like it.', 'It got very quiet when they read the letters.', 'They wrote to us. All that time ago.']), pose: 'talk' };
     // Who came to the funeral, and feuds handed down (S7-C, R34, R35).
     if (item.kind === 'one' && item.e.k === 'funeral') { const n = (item.e.x && item.e.x.n) || 0; return n >= 100 ? { text: v('funbig', ['The cars lined Church St.', 'They parked all the way down Church St.', 'Standing room only.']), pose: 'sad' } : n < 12 ? { text: v('funsmall', ['Hardly anybody came. That’s hard.', 'A small funeral. A quiet one.']), pose: 'sad' } : { text: v('funeral', ['A good send-off.', 'The town turned out.', 'They said goodbye properly.']), pose: 'sad' }; }
     if (item.kind === 'one' && item.e.k === 'feudended') return { text: v('feudended', ['A stuffed bear did what years of grudges couldn’t.', 'Babies fix things. Sometimes.', 'That feud ended in the maternity ward.']), pose: 'cheer' };
@@ -2211,6 +2234,52 @@
   };
   // A grave's line in the cemetery's list (S9-A, R63).
   W.graveLine = (p) => { const T = ST.T, g = T.gr && W.cache('graves', () => { const o = {}; T.gr.forEach((x) => { o[x[0]] = x; }); return o; })[p.id]; const y = ST.year(T.day), a = g && g[3] >= 0 ? P(g[3]) : null; return (g ? (g[2] ? 'Nobody comes' : g[1] === y ? 'Flowers this year' + (a ? ', from ' + a.fn : '') : g[1] === y - 1 ? 'Flowers last year' : '') : '') + (ST.served(p) ? (g && (g[2] || g[1] >= y - 1) ? ' · ' : '') + 'A flag: served' : ''); };
+  // ---------- football, the fair and the time capsule (S9-B, R59, R60, R65) ----------
+  // The season to show: this fall's from August 15, else the last one kept.
+  W.season = (now) => {
+    const T = ST.T, y = ST.ymd(now.day).y, s = T.team[y] && T.team[y].sched ? [y, T.team[y]] : T.team[y - 1] && T.team[y - 1].sched ? [y - 1, T.team[y - 1]] : null; if (!s) return null;
+    const played = (g) => g[5] != null && (g[2] < now.day || (T.ei[g[5]] ? ST.visible(T.ei[g[5]], now) : true)), t = s[1];
+    let w = 0, l = 0; t.sched.forEach((g) => { if (played(g)) { if (g[3] > g[4]) w++; else l++; } });
+    return { y: s[0], now: s[0] === y, w: w, l: l, title: t.title, co: t.co || '', games: t.sched.map((g) => ({ opp: g[0], home: g[1], d: g[2], us: g[3], them: g[4], ev: g[5] != null && T.ei[g[5]] ? g[5] : -1, done: played(g) })),
+      rost: (t.rost || []).filter((r) => P(r[1])).map((r) => ({ p: P(r[1]), pos: ST.POSW[r[0]], out: r[2] })) };
+  };
+  // Us against another town: "We’re 12 and 9 against them."
+  W.versus = (opp) => { const T = ST.T, r = T.N && opp === T.N.name ? [T.N.rec.w, T.N.rec.l] : (T.recs || {})[opp]; return !r || !(r[0] + r[1]) ? '' : 'We’re ' + r[0] + ' and ' + r[1] + ' against them.'; };
+  // Tonight's game for Today, before and after it: { t, sub, ev } or null.
+  W.tonight = (now) => {
+    const T = ST.T, c = ST.ymd(now.day); if ((c.dow !== 5 && c.dow !== 6) || !ST.gameLine || T.flags.schoolClosed) return null;
+    const g = ST.gameLine(T, c.dow === 6 ? now.day - 1 : now.day); if (!g) return null;
+    const mv = ST.gameMoved(T, c.dow === 6 ? now.day : now.day + 1), s = W.season(now); if (c.dow === 6 && !mv) return null;
+    const x = g[5] != null && T.ei[g[5]] ? T.ei[g[5]] : null;
+    if (x && x.d <= now.day && ST.visible(x, now)) return { t: (g[3] > g[4] ? 'We beat ' : 'We lost to ') + g[0] + ', ' + g[3] + ' to ' + g[4], sub: s ? cap(numw(s.w).toLowerCase()) + (s.w === 1 ? ' win' : ' wins') + ' and ' + numw(s.l).toLowerCase() + (s.l === 1 ? ' loss' : ' losses') + ' so far.' : '', ev: x.i };
+    if (g[5] != null) return null;
+    const rec = W.versus(g[0]), sub = (g[1] ? '' : c.dow === 6 ? 'Half the cars in town are gone. ' : 'The buses leave at five. ') + rec;
+    return c.dow === 5 && mv ? { t: 'No game tonight: moved to Saturday at one', sub: (g[1] ? g[0] + ' comes here. ' : 'At ' + g[0] + '. ') + rec, ev: -1 }
+      : { t: (c.dow === 6 ? 'At one: ' : 'Tonight: ') + (g[1] ? g[0] + ', here' + (c.dow === 5 ? ' at seven' : '') : 'at ' + g[0]), sub: sub.trim(), ev: -1 };
+  };
+  // Fair week on Today: what has happened, then what is still to come (Thursday to Sunday). Rows { t, sub, ev, id }.
+  W.fairWeek = (now) => {
+    const T = ST.T, y = ST.ymd(now.day).y; if (!ST.fairSat) return []; const s = ST.fairSat(y); if (now.day < s - 3 || now.day > s + 1) return [];
+    const out = [], f = (k) => { for (let i = T.E.length - 1; i >= 0 && T.E[i].d >= s - 3; i--) if (T.E[i].k === k && ST.visible(T.E[i], now)) return T.E[i]; return null; }, W1 = { champion: ['The 4-H judging', s - 2, 11], auction: ['The auction', s - 1, 14], fairqueen: ['The fair queen', s - 1, 20], fair: ['The pie contest', s, 14], derby: ['The demolition derby', s, 20] };
+    Object.keys(W1).forEach((k) => { const e = f(k), x = W1[k]; if (e) out.push({ t: ST.text(e).replace(/\.$/, ''), sub: x[0], ev: e.i, id: e.w[0] }); else if (now.day < x[1] || (now.day === x[1] && now.hour < x[2])) out.push({ t: x[0], sub: (x[1] === now.day ? 'Today' : ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'][ST.ymd(x[1]).dow]) + ' at ' + ST.clock(x[2]), ev: -1, id: -1 }); });
+    return out;
+  };
+  // Past fairs for the park's page, the newest first: { y, parts: [[id, what]] }.
+  W.fairs = (n) => {
+    const T = ST.T, fy = T.fy || {}; return Object.keys(fy).map(Number).sort((a, b) => b - a).slice(0, n).map((y) => { const f = fy[y], parts = [], add = (id, w) => { if (id >= 0 && P(id)) parts.push([id, w]); };
+      add(f.champ, f.ck === 'quilt' || f.ck === 'garden' ? 'best in show, ' + ST.FAIRW[f.ck] : 'grand champion ' + (ST.FAIRW[f.ck] || '')); add(f.pie, 'best pie'); add(f.queen, 'fair queen'); (f.ribbons || []).forEach((r) => add(r[0], 'ribbon, ' + (ST.FAIRW[r[1]] || r[1]))); return { y: y, parts: parts }; }).filter((x) => x.parts.length);
+  };
+  // What a child is bringing to the fair: "Raising a steer for the fair".
+  W.fairOf = (p) => (p.fp && !p.d && !p.aw ? (p.fp.k === 'quilt' ? 'Sewing a quilt for the fair' : p.fp.k === 'garden' ? 'Growing vegetables for the fair' : 'Raising a ' + ST.FAIRW[p.fp.k] + ' for the fair') : '');
+  // Why a shop owner bid so much at the fair.
+  W.bidWhy = (e) => { const o = P(e.w[1]), q = P(e.x.par); if (!o || !q) return ''; return e.x.by === 'owes' ? o.fn + ' owed ' + ST.full(q) + ' a favor.' : e.x.by === 'friend' ? o.fn + ' and ' + ST.full(q) + ' are friends.' : 'The ' + P(e.w[0]).ln + ' family is well thought of.'; };
+  // The capsule an event buried or opened, item by item: who, what kind, the words (only once it is opened), who read it.
+  const CAPK = { letter: 'A letter from the mayor', stub: 'A pay stub from the mill', photo: 'A photo', drawing: 'A child’s drawing', oldletter: 'A letter from the oldest woman in town' };
+  W.capsule = (e) => {
+    const T = ST.T, c = (T.cap || []).find((x) => x.ev === e.i || x.done === e.i); if (!c) return null; const op = c.done === e.i, oe = op ? e : null;
+    return { y: c.y, open: c.open, opened: op, items: c.items.map((x, i) => { const p = P(x[0]), rd = oe && oe.x.rd ? P(oe.x.rd[i]) : null; return { p: p, k: CAPK[x[1]] || 'Something', t: op ? x[2].replace(/\$\d[\d,.]*/g, (m) => (ST.MARK ? '⟦$⟧' : '') + m) : '', now: op ? (p.d ? ST.jobLine(p) : p.aw ? ST.jobLine(p) : 'Still here. ' + ST.jobLine(p)) : '', by: rd && rd !== p ? 'Read out by ' + ST.full(rd) : '' }; }) };
+  };
+  W.capNext = () => { const T = ST.T, c = (T.cap || []).filter((x) => !x.done)[0]; return c && T.ei[c.ev] ? { y: c.y, open: c.open, ev: c.ev } : null; };
   W.skipBig = (T, from, follow, now) => {
     const ok = (e) => e && ST.visible(e, now) && ST.printable(e) && !W.hushed(e) && !ST.dupe(e);
     const e = ST.TIME && ST.TIME.biggest ? ST.TIME.biggest(T, from, follow) : null;

@@ -401,7 +401,7 @@
         if (done.length) h += shead('In force') + '<div class="chips">' + done.map((k) => btn('event', T.flags[k], 'chip', esc(D.ISSUES[k].replace(/^(a|an|the) /, '').replace(/^./, (c) => c.toUpperCase())))).join('') + '</div>';
       } else if (l.k === 'school') {
         const kids = T.live.map(P).filter((p) => p.st === 'student'), y = ST.ymd(now.day).y, t = T.team[y] || T.team[y - 1];
-        h += '<div class="card"><div class="ctitle">' + (T.flags.schoolClosed ? 'Closed. Kids ride the bus to Milford.' : kids.length + ' students') + '</div>' + (t ? kv('The team', (T.team[y] ? 'This fall: ' : 'Last fall: ') + t.w + ' and ' + t.l + (t.title ? ', conference champions' : '')) : '') + kv('Titles', Object.keys(T.team).filter((k) => T.team[k].title).join(', ') || 'None yet') + kv('Teaching', Math.round(b.q || 50) + ' out of 100') + '</div>';
+        h += '<div class="card"><div class="ctitle">' + (T.flags.schoolClosed ? 'Closed. Kids ride the bus to Milford.' : kids.length + ' students') + '</div>' + (t ? kv('The team', (T.team[y] ? 'This fall: ' : 'Last fall: ') + t.w + ' and ' + t.l + (t.title ? ', conference champions' : '')) : '') + kv('Titles', Object.keys(T.team).filter((k) => T.team[k].title).join(', ') || 'None yet') + kv('Teaching', Math.round(b.q || 50) + ' out of 100') + '</div>' + (T.flags.schoolClosed ? '' : UI.teamCard(A));
       } else if (l.k === 'church') {
         // Whole families in the pews, and who stopped coming (S9-A, R58).
         const pw = ST.W.pews(l), nf = lim(A, 12);
@@ -519,6 +519,11 @@
     return h;
   };
 
+  // ---------- the time capsule (S9-B, R65): what went in, and once it is open the words and where each of them is now ----------
+  UI.capCard = (A, e) => {
+    const c = ST.W.capsule(e); if (!c) return '';
+    return shead(c.opened ? 'What was in it' : 'What went in') + (c.opened ? '' : '<p class="hint" data-future>Sealed until ' + ST.dateStr(c.open) + '.</p>') + '<div class="list">' + c.items.map((x) => btn('person', x.p.id, 'arow capitem', ST.LOOK.face(x.p, 40, { ring: false }) + '<span class="pb"><span class="pn">' + esc(ST.full(x.p)) + '</span><span class="sub1">' + esc(x.k) + '</span>' + (c.opened ? '<span class="capt">' + esc(x.t) + '</span><span class="sub1">' + esc(x.now) + (x.by ? ' · ' + esc(x.by) : '') + '</span>' : '') + '</span>')).join('') + '</div>';
+  };
   // ---------- how two people got this way (a sheet) ----------
   UI.tieSheet = (A, a, b) => {
     const now = A.now(), st = ST.tieStory(a, b, now, LINK);

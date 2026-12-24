@@ -33,6 +33,7 @@
     h += UI.chars(A);
     h += UI.famNames(A);
     h += UI.streets(A);
+    if ((ST.ymd(now.day).m >= 7 && ST.ymd(now.day).m <= 10)) h += UI.teamCard(A); // the football season, August to November (S9-B)
     // The town in numbers (E34).
     const mayor = T.council.mayor >= 0 ? P(T.council.mayor) : null, cases = W.caseCount(), kids = T.live.filter((id) => P(id).st === 'student').length;
     h += label('The town') + '<div class="list boxed">'
@@ -64,6 +65,18 @@
       + '</div>';
     return h;
   };
+
+  // ---------- This season (S9-B, R59): the schedule with results, and who is on the team ----------
+  UI.teamCard = (A) => {
+    W.use(A);
+    const s = W.season(A.now()); if (!s) return '';
+    const T = ST.T, day = (d) => { const c = ST.ymd(d); return ST.MON[c.m] + ' ' + c.d; };
+    let h = label(s.now ? 'This season' : 'Last season', s.w || s.l ? s.w + ' and ' + s.l : '') + '<div class="list boxed">' + s.games.map((g) => LOOK.row(Object.assign({ icon: g.done && g.us > g.them ? 'trophy' : 'cap', iconCls: g.done && g.us > g.them ? 'gold' : '', title: esc((g.home ? '' : 'At ') + g.opp), sub: esc(g.done ? (g.us > g.them ? 'Won ' : 'Lost ') + g.us + ' to ' + g.them + ', ' + day(g.d) : (g.home ? 'Here, ' : '') + 'Friday, ' + day(g.d) + (W.versus(g.opp) ? '. ' + W.versus(g.opp) : '')) }, g.done && g.ev > 0 ? { act: 'event', arg: g.ev } : { act: 'place', arg: (T.L.find((l) => l.k === 'school') || { i: 0 }).i }))).join('') + '</div>';
+    if (s.co) h += '<p class="hint">Too few boys this fall, so the school plays as one team with ' + esc(s.co) + '.</p>';
+    if (s.rost.length) h += label('On the team') + '<div class="chips">' + s.rost.map((r) => btn('person', r.p.id, 'pchip', LOOK.face(r.p, 28, { ring: false }) + '<span>' + esc(ST.full(r.p)) + '<small>' + esc(cap1(r.pos)) + (r.out ? ', hurt' : '') + '</small></span>')).join('') + '</div>';
+    return h;
+  };
+  const cap1 = (t) => String(t || '').replace(/^./, (c) => c.toUpperCase());
 
   // ---------- Town at a glance (E35): how many live here, and where they spend the day ----------
   // Colours far enough apart that side by side in the ring they never look the same.

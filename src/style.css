@@ -1939,3 +1939,8 @@ body.lefty .cdeck .dctrl { flex-direction: row; }
 .nametag .tagchip { display: inline-block; background: var(--bg-3); border: 1px solid var(--line, rgba(255,255,255,.12)); border-radius: 999px; padding: 4px 12px; min-height: 32px; font: 500 13px/22px var(--f-ui); color: var(--ink-2); }
 .nametag button.tagchip { color: var(--frog); }
 .nametag .sub { margin-top: 4px; }
+
+/* The time capsule's items (S9-B): the words under who wrote them. */
+.capitem { align-items: flex-start; height: auto; }
+.capitem .capt { display: block; margin: 6px 0; font-family: var(--f-display); font-size: 15px; line-height: 1.45; color: var(--ink); white-space: normal; }
+.capitem .sub1 { white-space: normal; }

@@ -175,6 +175,11 @@
     // Decoration Day (S9-A, R63): the last Monday of May, up at Hillside.
     const cem = ST.hol && ST.hol(now.day, c) === 'memorial' ? T.L.find((l) => l.k === 'cemetery') : null;
     if (cem) { const de = T.E.slice().reverse().find((e) => e.d === now.day && e.k === 'decoration' && ST.visible(e, now)); pre = label('Memorial Day') + '<div class="list boxed">' + (LOOK.row({ act: 'place', arg: cem.i, icon: 'pin', title: esc(de ? 'Decoration Day: flowers on ' + ST.num(de.x.n) + (de.x.n === 1 ? ' grave' : ' graves') : 'Decoration Day: flowers at Hillside at ten'), sub: esc(de ? (de.x.of > de.x.n ? 'Nobody came to ' + ST.num(de.x.of - de.x.n) + '.' : 'Every grave has flowers.') + (de.x.fl ? ' Flags for ' + ST.num(de.x.fl) + ' who served.' : '') : 'Families go up with flowers and little flags.') })) + '</div>'; }
+    // Friday night (S9-B, R59), and fair week (R60).
+    const tg = W.tonight(now), sl = tg ? T.L.find((l) => l.k === 'school') : null;
+    if (tg && sl) pre += label('Friday night lights') + '<div class="list boxed">' + LOOK.row({ act: tg.ev > 0 ? 'event' : 'place', arg: tg.ev > 0 ? tg.ev : sl.i, icon: 'trophy', title: esc(tg.t), sub: esc(tg.sub) }) + '</div>';
+    const fw = W.fairWeek(now), fpk = fw.length ? T.L.find((l) => l.k === 'park') : null;
+    if (fw.length) pre += label('Fair week') + '<div class="list boxed">' + fw.map((r) => LOOK.row(Object.assign({ act: r.ev > 0 ? 'event' : fpk ? 'place' : 'go', arg: r.ev > 0 ? r.ev : fpk ? fpk.i : 'coming', title: esc(r.t), sub: esc(r.sub) }, r.id >= 0 && P(r.id) ? { face: LOOK.face(P(r.id), 32, { ring: false }) } : { icon: 'star' }))).join('') + '</div>';
     if (c.m === 10 && c.d <= 9) {
       const camp = T.live.map(P).filter((p) => p.out && p.out[1] === 'camp' && now.day <= p.out[0]);
       if (camp.length) {

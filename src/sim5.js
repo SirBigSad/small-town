@@ -68,7 +68,7 @@
   X.hold = (id) => { const T = ST.T, e = id != null && id > 0 ? T.ei[id] : null; if (e) e.keep = 1; return id; };
   // The kinds that may start a chain with no cause of their own. tests/real.js holds the same list (ROOTS).
   ST.ROOTKINDS = ['millshift', 'worldday', 'lockdown', 'draftnight', 'gasprices', 'bigbox', 'recordwx', 'snowday', 'heatwave', 'icestorm', 'thanks', 'opener',
-    'shutdown', 'decoration', 'firsttv', 'pit', 'jubilee', 'cutback', 'stranger', 'bday', 'summerjob', 'bankbought', 'windfall', 'hens', 'craze', 'wander'];
+    'shutdown', 'decoration', 'firsttv', 'pit', 'jubilee', 'cutback', 'stranger', 'bday', 'summerjob', 'bankbought', 'windfall', 'hens', 'craze', 'wander', 'derby', 'project', 'fairqueen'];
   // Multipliers the forced tests in tests/real.js set for a moment. Always empty in the app: the simulation reads (ST.TEST.k || 1).
   ST.TEST = {};
 
@@ -179,11 +179,11 @@
     const K = ST.K(T); let w = K.wd;
     if (!w || w.day !== day || w.lv !== K.lv || w.wxd !== T.wxd) {
       const c = ST.ymd(day), hol = ST.hol ? ST.hol(day, c) : null;
-      w = K.wd = { day: day, lv: K.lv, wxd: T.wxd, ymd: c, lot: lotBlank(), w: null, hol: hol, hp: ST.hol ? ST.hol(day - 1) : null, so: ST.schoolOff ? ST.schoolOff(day, c) : '', hs: null, tb: null, sw: !!(ST.shutWk && ST.shutWk(day, c)), swp: !!(ST.shutWk && ST.shutWk(day - 1)) };
+      w = K.wd = { day: day, lv: K.lv, wxd: T.wxd, ymd: c, lot: lotBlank(), w: null, hol: hol, hp: ST.hol ? ST.hol(day - 1) : null, so: ST.schoolOff ? ST.schoolOff(day, c) : '', hs: null, tb: null, gm: null, sw: !!(ST.shutWk && ST.shutWk(day, c)), swp: !!(ST.shutWk && ST.shutWk(day - 1)) };
       // A holiday (S5-A, sim8.js): the places closed to everyone read as not there, and the family tables.
       if (hol) { const hs = w.hs = ST.holShutKinds(hol); if (hs) for (const k in hs) w.lot[k] = -1; if (hol === 'thanks' || hol === 'xmas') w.tb = tableSeats(T, c.y); }
     }
-    if (!w.w) w.w = ST.wxDay ? ST.wxDay(T, day) : NOWX; // the day's weather (S4-A, sim8.js)
+    if (!w.w) { w.w = ST.wxDay ? ST.wxDay(T, day) : NOWX; w.gm = ST.gameOn(T, day, w.ymd.dow, w.w); } // the day's weather (S4-A, sim8.js) and its football game (S9-B, sim11.js)
     return w;
   };
   // Who sits at which family table this year (S5-A, R30, T.tg): the host's home for each guest, -1 for the rest.
@@ -275,9 +275,13 @@
     // Christmas Eve (S5-A): the service at seven.
     if (look.hol === 'xmaseve' && hour >= 19 && hour < 21 && !(p.job && ST.jobBusy(T, p, c.dow, hour))) { const pw = pewOf(T, p, day, hour, look, a, true); if (pw >= 0) return ret(pw, 'at the Christmas Eve service'); }
     const fall = c.m === 8 || c.m === 9;
-    // The Friday game, unless the weather put it off to Saturday at one (S4-A).
-    if (c.dow === 5 && fall && hour >= 19 && hour < 22 && !T.flags.schoolClosed && !wx.gbad && (p.st === 'student' ? a >= 12 : r2 < 0.35)) return retAt(lotOf(T, look, 'school'), 'at the game', home);
-    if (wx.sat && hour >= 13 && hour < 16 && (p.st === 'student' ? a >= 12 : r2 < 0.35)) return retAt(lotOf(T, look, 'school'), 'at the game', home);
+    // The football game (S9-B, R59, I19: ST.gameOn, sim11.js): Friday at seven, or Saturday at one when the weather put it
+    // off. At home the crowd is at the school field; away, the bus and the cars go to the other town from five to eleven.
+    if (look.gm) {
+      const g = look.gm, sat = c.dow === 6;
+      if (g[1]) { if ((sat ? hour >= 13 && hour < 16 : hour >= 19 && hour < 22) && (p.st === 'student' ? a >= 12 : r2 < 0.35)) return retAt(lotOf(T, look, 'school'), 'at the game', home); }
+      else if ((sat ? hour >= 11 && hour < 18 : hour >= 17 && hour < 23) && (p.st === 'student' ? a >= 14 : r2 < 0.2 && a < 80) && !(p.job && ST.jobBusy(T, p, c.dow, hour))) return ret(-2, 'at the game in ' + g[0]);
+    }
     // Friday night on Main (S8-B, R39): the ones with a license and a car, theirs or a friend's.
     if (p.st === 'student' && c.dow === 5 && (hour === 21 || hour === 22) && a >= 16 && !wx.bad && ST.cruises(T, p)) return retAt(lotOf(T, look, 'diner'), 'cruising Main', home);
     if (p.st === 'student') {
@@ -285,7 +289,9 @@
       // A snow day: no school; sledding on the hill in the park, or at home.
       if (wx.sd && hour >= 8 && hour < 15) return a >= 6 && hour >= 10 && r < 0.5 && !(p.mem && ST.fearOf(p, 'water')) ? retAt(lotOf(T, look, 'park'), 'sledding', home) : ret(home, 'home for the snow day');
       // The harvest (S5-C, p.sj): after school and on Saturdays at the farm until November.
-      if (p.sj && day <= p.sj.until && T.L[p.sj.pl] && T.L[p.sj.pl].k === 'farm' && ((!wk && hour >= 15 && hour < 18) || (c.dow === 6 && hour >= 7 && hour < 17))) return ret(p.sj.pl, 'helping with the harvest');
+      if (p.sj && p.sj.k === 'harvest' && day <= p.sj.until && T.L[p.sj.pl] && T.L[p.sj.pl].k === 'farm' && ((!wk && hour >= 15 && hour < 18) || (c.dow === 6 && hour >= 7 && hour < 17))) return ret(p.sj.pl, 'helping with the harvest');
+      // A summer job (S9-B, R62): weekdays at the shop, the farm or the pool until August 20.
+      if (p.sj && p.sj.k === 'summer' && summer && !wk && day <= p.sj.until && T.L[p.sj.pl] && !(look.hs && look.hs[T.L[p.sj.pl].k])) { const jl = T.L[p.sj.pl], fm = jl.k === 'farm'; if (hour >= (fm ? 7 : 9) && hour < (fm ? 15 : 16) && !(jl.biz && jl.biz.closed) && !(wx.bad && OUTK[jl.k])) return ret(jl.i, jl.k === 'park' ? 'on the lifeguard chair' : 'working for the summer'); }
       if (!wk && !summer && hour >= 8 && hour < 15) return T.flags.schoolClosed ? ret(-2, 'at school in Milford') : retAt(lotOf(T, look, 'school'), 'in class', home);
       if (hour >= 15 && hour < 18 || (summer || wk) && hour >= 10 && hour < 18) { if (fall && p.sex === 'm' && a >= 14.4 && !wk && hour < 17 && !wx.gbad) return retAt(lotOf(T, look, 'school'), 'at practice', home); return r < 0.4 ? (p.mem && ST.fearOf(p, 'water') || wx.bad ? ret(home, 'at home') : retAt(lotOf(T, look, 'park'), 'at the park', home)) : r < 0.5 && a > 12 ? retAt(lotOf(T, look, 'pizza') >= 0 ? lotOf(T, look, 'pizza') : lotOf(T, look, 'diner'), 'hanging around', home) : ret(home, 'at home'); }
       return ret(home, hour >= 21 ? 'asleep' : 'at home');
@@ -378,7 +384,8 @@
     'election', 'fair', 'fender', 'fight', 'fire', 'flood', 'founded', 'funeral', 'game', 'ggame', 'graduated', 'gteam', 'homecoming', 'killing',
     'license', 'millfight', 'pageant', 'pancake', 'parade', 'play', 'rescue', 'rivalry', 'titlerun', 'torch', 'tornado', 'vandal', 'verdict',
     'vfdretire', 'reunion', 'pit', 'firstkiss', 'vote', 'wander', 'wedding',
-    'search', 'found', 'leftwith', 'policecall', 'hardhouse'];
+    'search', 'found', 'leftwith', 'policecall', 'hardhouse',
+    'champion', 'auction', 'fairqueen', 'derby', 'capsule', 'capsuleopen'];
   ST.KCHK.push((T) => {
     const a = ST.K(T).at; if (!a || a.day !== T.day) return null;
     for (let n = 0; n < ATH.length; n++) {

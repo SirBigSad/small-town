@@ -11,6 +11,12 @@
   ST.dateAt = (day, o) => { if (o == null) o = day > 60000 ? 100000 : 0; const t = new Date((day - o) * 86400000); return MON[t.getUTCMonth()] + ' ' + t.getUTCDate() + ', ' + t.getUTCFullYear(); };
   // A game put off by the weather (S4-A): ", moved to Saturday", ", played in the snow".
   ST.gameWx = (e) => { const x = e.x || {}; return (x.mv ? ', moved to Saturday' : '') + (x.sn ? (x.sn === 't' ? ', played through the storm' : x.sn === 'i' ? ', played on the ice' : ', played in the snow') : ''); };
+  // Who made the difference in a football win (S9-B, R59): "Danny Hale ran for two."
+  ST.starW = (e, F) => {
+    const x = e.x || {}, id = e.w && e.w[0]; if (!x.po || id == null || !(x.us > x.them)) return '';
+    const n = Math.floor(ST.hash(e.i, id, 9) * 2), t = x.po === 'K' ? (x.us - x.them <= 3 ? ['kicked the winner', 'won it with a late kick'] : ['did not miss a kick', 'kicked everything through']) : x.po === 'QB' ? ['threw for two touchdowns', 'ran the last one in from the four'] : x.po === 'RB' ? ['ran for two', 'broke a long one down the sideline'] : ['caught two in the end zone', 'made the catch of the night'];
+    return ' ' + F.p(id) + ' ' + t[n] + '.';
+  };
   ST.clock = (h, m) => (h % 12 === 0 ? 12 : h % 12) + (m != null ? ':' + String(m).padStart(2, '0') : '') + (h < 12 ? ' am' : ' pm');
   const ageAt = (p, day) => ST.age(p, day != null ? day : ST.T.day);
   // ---- the text police (S1.3-A, Y88). ST.pro(p, form): the right word for a person, form one of he, him, his, hers,
@@ -231,7 +237,7 @@
     mayor: (e, F) => F.p(e.w[0]) + ' became mayor.',
     announce: (e, F) => list(e.w.map((id) => F.p(id))) + ' announced ' + (e.w.length > 1 ? 'runs' : 'a run') + ' for council.' + (e.x.mayor >= 0 ? ' ' + F.p(e.x.mayor) + ' is running for mayor.' : ''),
     election: (e, F) => (e.x.changed ? F.p(e.w[0]) + ' was elected mayor' + (e.x.lose >= 0 ? ', ' + e.x.mv + ' to ' + e.x.lv + ', over ' + F.p(e.x.lose) : '') + '.' : F.p(e.w[0]) + ' was re-elected mayor' + (e.x.lose >= 0 ? ', beating ' + F.p(e.x.lose) + ' ' + e.x.mv + ' to ' + e.x.lv : ' unopposed') + '.') + (e.x.inn.length ? ' New on the council: ' + list(e.x.inn.filter((id) => id !== e.w[0]).map((id) => F.p(id))) + '.' : '').replace(' New on the council: .', ''),
-    game: (e, F, T) => T.name.split(' ')[0] + (e.x.us > e.x.them ? ' beat ' : ' lost to ') + e.x.opp + ', ' + e.x.us + ' to ' + e.x.them + ST.gameWx(e) + '.',
+    game: (e, F, T) => T.name.split(' ')[0] + (e.x.us > e.x.them ? ' beat ' : ' lost to ') + e.x.opp + ', ' + e.x.us + ' to ' + e.x.them + ST.gameWx(e) + '.' + ST.starW(e, F),
     homecoming: (e, F) => F.p(e.w[0]) + ' and ' + F.p(e.w[1]) + ' were crowned at homecoming.',
     season: (e) => 'The team finished ' + e.x.w + ' and ' + e.x.l + '.',
     title: (e) => 'The team won the conference title, finishing ' + e.x.w + ' and ' + e.x.l + '.',
@@ -315,6 +321,7 @@
     // A later shift at the mill (S4-B, R6): "Line worker at Ashby Mill, nights".
     if (p.job) return p.job.role === 'owner' ? 'Owns ' + ST.plName(T.L[p.job.pl]) : p.job.role.replace(/^./, (c) => c.toUpperCase()) + ' at ' + ST.plName(T.L[p.job.pl]) + (p.job.sh && T.L[p.job.pl].k === 'mill' ? (p.job.sh === 2 ? ', nights' : ', second shift') : '');
     if (p.st === 'commute') return 'Works at ' + p.com.what + ' in ' + p.com.town;
+    if (p.sj && p.sj.k === 'summer' && T.day <= p.sj.until && T.L[p.sj.pl]) return 'Summer: ' + (T.L[p.sj.pl].k === 'park' ? 'lifeguard at the pool' : ST.plName(T.L[p.sj.pl])); // (S9-B, R62)
     if (p.st === 'student') return a < 11 ? 'Grade school' : a < 14 ? 'Middle school' : 'High school';
     if (p.st === 'child') return 'At home';
     // "Retired in 1994, once a line worker" where the day is on record (S8-D, p.ret); nothing is guessed for the others.
@@ -1028,7 +1035,7 @@
   ST.headline = (e) => ST.text(e).replace(/\.$/, '').replace(/\. .*$/, '');
   // What a small-town paper would print: no secrets, and nothing that is a family's private business
   // (a loan paid back, a promise broken at home, someone dropped from a card game).
-  const PRIVATE = { funeral: 1, moment: 1, argue: 1, favor: 1, help: 1, told: 1, dropped: 1, loan: 1, repaid: 1, unpaid: 1, heirloom: 1, soldtruck: 1, fading: 1, low: 1, confront: 1, stayed: 1, slander: 1, feud: 1, broke: 1, will: 1, drinking: 1, relapse: 1, tight: 1, secondjob: 1, millrumor: 1, bill: 1, ultimatum: 1, soberyears: 1, gaveup: 1, saidflu: 1, sponsor: 1, joinedaa: 1, medbills: 1, sentfor: 1, cameback: 1, stayedaway: 1, regret: 1, caring: 1, soup: 1, nobodycame: 1, skipped: 1, casserole: 1, forbidden: 1, boycott: 1, miscarried: 1, stillborn: 1, toldparents: 1, leftschool: 1, grandmaraised: 1, adoptedout: 1, boyleft: 1, fostered: 1, calledoff: 1, awaywed: 1, awaybaby: 1, awaydiv: 1, awayjob: 1, awayill: 1, awaywid: 1, letter: 1, grounded: 1, ranoff: 1, pit: 1, firstkiss: 1, firstcar: 1, hardhouse: 1, leftwith: 1, steppedin: 1, gothelp: 1, wentback: 1, keys: 1, meals: 1, pastorvisit: 1, switched: 1, adopted: 1 };
+  const PRIVATE = { project: 1, firstcheck: 1, summerend: 1, funeral: 1, moment: 1, argue: 1, favor: 1, help: 1, told: 1, dropped: 1, loan: 1, repaid: 1, unpaid: 1, heirloom: 1, soldtruck: 1, fading: 1, low: 1, confront: 1, stayed: 1, slander: 1, feud: 1, broke: 1, will: 1, drinking: 1, relapse: 1, tight: 1, secondjob: 1, millrumor: 1, bill: 1, ultimatum: 1, soberyears: 1, gaveup: 1, saidflu: 1, sponsor: 1, joinedaa: 1, medbills: 1, sentfor: 1, cameback: 1, stayedaway: 1, regret: 1, caring: 1, soup: 1, nobodycame: 1, skipped: 1, casserole: 1, forbidden: 1, boycott: 1, miscarried: 1, stillborn: 1, toldparents: 1, leftschool: 1, grandmaraised: 1, adoptedout: 1, boyleft: 1, fostered: 1, calledoff: 1, awaywed: 1, awaybaby: 1, awaydiv: 1, awayjob: 1, awayill: 1, awaywid: 1, letter: 1, grounded: 1, ranoff: 1, pit: 1, firstkiss: 1, firstcar: 1, hardhouse: 1, leftwith: 1, steppedin: 1, gothelp: 1, wentback: 1, keys: 1, meals: 1, pastorvisit: 1, switched: 1, adopted: 1 };
   // Towns saved before build 5 wrote the Milford game twice: as a game, and again as the rivalry. The game is the copy.
   ST.dupe = (e) => e.k === 'game' && !!ST.T.ei[e.i + 1] && ST.T.ei[e.i + 1].k === 'rivalry' && ST.T.ei[e.i + 1].d === e.d;
   // Hushed: what nobody in town is supposed to know yet. A secret event; an event behind talk that has not gone public

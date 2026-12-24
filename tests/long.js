@@ -21,7 +21,7 @@ const YR = 365, CI = !!process.env.CI;
 // are walked by key. For each path: items n, JSON bytes b, instances, the biggest instance, the same counted inside living
 // people only (nL, bL; for paths under T.P[]) and the 5 biggest holders (the top-level owner, e.g. a person).
 // Maps keyed by a name rather than an id (S3-A: T.fam, by birth surname) are walked as maps too.
-const NAMEKEYED = { 'T.fam': 1 };
+const NAMEKEYED = { 'T.fam': 1, 'T.recs': 1 };
 const isMap = (o) => { const k = Object.keys(o); if (!k.length) return false; for (let i = 0; i < k.length; i++) if (!/^-?\d+$/.test(k[i])) return false; return true; };
 function walkLists(T, opts) {
   opts = opts || {};

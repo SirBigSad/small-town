@@ -174,7 +174,7 @@ if (ST.pack() !== before2 || ST.T !== T) { fails++; console.log('FAIL planning a
     if (ld.length && !ld.some((p) => /feud with/.test(ST.obit(p)))) { const p = ld[0], k = Object.keys(p.r).find((x) => T.P[+x]), e = T.E.find((x) => x.m >= 2 && x.d < p.d); if (e) p.r[k][4] = e.i; } }
   const light = ST.packLight(), full = ST.pack(), T0 = ST.T, C0 = ST.C;
   if (light.length >= full.length) { fails++; console.log('FAIL the lighter save is not lighter'); }
-  const T2 = ST.unpack(light), old = T2.P.find((p) => p.d && T2.day - p.d > ST.LONG && p.sex && Object.keys(p.r).length);
+  const T2 = ST.unpack(light), old = T2.P.find((p) => p.d && !p.aw && T2.day - p.d > ST.LONG && p.sex && Object.keys(p.r).length);
   if (!old || Object.keys(old.why).length || old.goal) { fails++; console.log('FAIL no one long dead with a lighter record'); }
   else ['now', 'life', 'ties', 'mind', 'fam'].forEach((t) => draw('long dead ' + t, () => UI.person(A), () => { V.arg = old.id; V.tab = t; }));
   // The same screens whether or not the app was reopened: rumours and ties of the long dead, before and after a light save.
@@ -2916,6 +2916,54 @@ ST.GUIDE.forEach((c, i) => draw('guide ' + c[0], () => UI.guide(A), () => { V.ar
   } catch (x) { bad('threw: ' + x.message + ' ' + (x.stack || '').split('\n').slice(1, 3).join(' ')); } finally { W.softOn = soft0; ST.T = T0; ST.C = C0; W.use(A); W.cache.clear(); }
   if (ST.pack() !== before) bad('the S9-A checks changed the town');
   console.log('S9-A: two churches, a split, Decoration Day and the town’s mood, ' + n + ' checks.');
+}
+// S9-B (R59, R60, R62, R65): the season, fair week, summer jobs, the town's birthday and the time capsule.
+{
+  let n = 0; const bad = (w) => { fails++; console.log('FAIL S9-B: ' + w); }, ok = (m, x) => { n++; if (!x) bad(m); }, W = ST.W, before = ST.pack(), T0 = ST.T, C0 = ST.C, soft0 = W.softOn, BAD = /undefined|NaN|\[object|null/, flat = (h) => String(h).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
+  try {
+    const TC = ST.T = ST.unpack(ST.pack()), day = TC.day, H2 = DA.harness(ST, TC, { quiet: true, day: day, hour: 23 }), P = (id) => TC.P[id], G = TC.live.map(P).filter((q) => ST.here(q) && ST.age(q, day) >= 25), K = TC.live.map(P).filter((q) => q.st === 'student' && ST.age(q, day) >= 14);
+    const dr = (nm, f, set) => { W.use(H2.A); W.cache.clear(); const k = JSON.stringify([H2.V.arg, H2.V.tab]); let h; try { h = H2.draw(nm, () => f(H2.A), () => { if (set) set(H2.V); }); } finally { const o = JSON.parse(k); H2.V.arg = o[0]; H2.V.tab = o[1]; } return flat(h); };
+    const mk = (o) => { const i = TC.eid++, e = Object.assign({ i: i, d: day, h: 9, m: 2, c: [], x: {}, p: -1 }, o); TC.E.push(e); TC.ei[i] = e; return i; };
+    const t = K[0], o = G[0], park = TC.L.find((l) => l.k === 'park'), hall = TC.L.find((l) => l.k === 'hall'), sch = TC.L.find((l) => l.k === 'school'), shop = TC.L.find((l) => l.biz && !l.biz.closed && l.k === 'grocery') || TC.L.find((l) => l.biz && !l.biz.closed && l.k === 'diner');
+    // The season: a schedule with results, names with their place on the team, and tonight's game.
+    const y = ST.year(day), RV = ST.D.RIVALS.filter((r) => !TC.N || r !== TC.N.name).slice(0, 7).concat([TC.N ? TC.N.name : 'Milford']);
+    const g1 = mk({ k: 'game', w: [t.id], d: day - 7, h: 21, m: 1, p: -1, x: { opp: RV[0], us: 21, them: 18, home: 0, po: 'K' } });
+    const T1 = Object.assign({ w: 1, l: 0, g: 1 }, { sched: RV.map((r, i) => (i ? [r, i % 2, day + i * 7] : [r, 0, day - 7, 21, 18, g1])), rost: K.slice(0, 5).map((q, i) => [['QB', 'RB', 'WR', 'K', 'L'][i], q.id, i === 1 ? 1 : 0]) });
+    TC.team[y] = T1; TC.recs[RV[1]] = [3, 1];
+    { const h = flat(H2.draw('s9b team', () => UI.teamCard(H2.A))); ok('This season has no schedule: ' + h.slice(0, 200), /This season/.test(h) && h.indexOf('At ' + RV[0]) >= 0 && /Won 21 to 18/.test(h) && /We’re 3 and 1 against them/.test(h) && /Quarterback/.test(h) && /Running back, hurt/.test(h) && !BAD.test(h)); }
+    ok('the school’s page has no season', /This season/.test(dr('s9b school', (A2) => UI.place(A2), (V2) => { V2.arg = sch.i; })));
+    ok('a win does not say who won it: ' + ST.text(TC.ei[g1]), /(winner|late kick)\.$/.test(ST.text(TC.ei[g1])));
+    { let f = day; while (ST.ymd(f).dow !== 5) f++; T1.sched[1] = [RV[1], 0, f]; const day0 = TC.day, mv = ST.gameMoved; TC.day = f; ST.gameMoved = () => false; const H3 = DA.harness(ST, TC, { quiet: true, day: f, hour: 12 }); W.use(H3.A); W.cache.clear(); const h = flat(H3.draw('s9b friday', () => UI.town(H3.A))); ST.gameMoved = mv; TC.day = day0; W.use(H2.A); W.cache.clear(); ok('Today does not say who plays tonight', h.indexOf('Friday night lights') >= 0 && h.indexOf('Tonight: at ' + RV[1]) >= 0); }
+    // Fair week on Today, the park's winners, a summer job and a fair project on a person.
+    const pj = mk({ k: 'project', w: [t.id], m: 1, c: [t.bEv], x: { k: 'steer' } }), ch = mk({ k: 'champion', w: [t.id], m: 3, h: 11, p: park ? park.i : -1, c: [pj], x: { k: 'steer' } }), au = mk({ k: 'auction', w: [t.id, o.id], h: 14, p: park ? park.i : -1, c: [ch], x: { amt: 900, k: 'steer', by: 'owes', biz: shop.i, par: G[1].id } });
+    { const y9 = y + 1, s9 = ST.fairSat(y9), d0 = TC.day, sv = [TC.ei[ch].d, TC.ei[au].d]; TC.day = s9 - 1; TC.ei[ch].d = s9 - 2; TC.ei[au].d = s9 - 1; const H3 = DA.harness(ST, TC, { quiet: true, day: s9 - 1, hour: 16 }); W.use(H3.A); W.cache.clear(); const h = flat(H3.draw('s9b fair', () => UI.town(H3.A))); TC.day = d0; TC.ei[ch].d = sv[0]; TC.ei[au].d = sv[1]; W.use(H2.A); W.cache.clear();
+      ok('Today has no fair week: ' + (h.match(/Fair week.{0,300}/) || [h.length])[0], /Fair week/.test(h) && /took grand champion/.test(h) && /The demolition derby Saturday at 8/.test(h) && /The fair queen Today at 8/.test(h)); }
+    TC.fy[y] = { pie: o.id, champ: t.id, ck: 'steer', queen: -1, ribbons: [[K[1].id, 'quilt']] };
+    if (park) { const h = dr('s9b park', (A2) => UI.place(A2), (V2) => { V2.arg = park.i; }); ok('the park has no winners', /Won at the fair/.test(h) && /grand champion steer/.test(h) && /best pie/.test(h) && !BAD.test(h)); }
+    t.fp = { k: 'steer', d: day - 30, ev: pj }; ok('a fair project does not show', /Raising a steer for the fair/.test(dr('s9b project', (A2) => UI.person(A2), (V2) => { V2.arg = t.id; V2.tab = 'now'; })));
+    t.sj = { pl: shop.i, until: day + 30, k: 'summer', ev: -1 }; ok('the summer job is not under the name: ' + ST.jobLine(t), ST.jobLine(t) === 'Summer: ' + ST.plName(shop)); t.sj = null;
+    // The capsule: sealed until it is opened, then every item with where they are now.
+    const dead = TC.P.find((p) => p.d && ST.full(p)), it = [[o.id, 'letter', 'To whoever opens this: we did our best.'], [dead.id, 'oldletter', 'Take a pie to the new people.'], [t.id, 'drawing', 'A crayon drawing of a horse.']];
+    const ju = mk({ k: 'jubilee', w: [], m: 3, p: hall.i, x: { n: 40 } }), ca = mk({ k: 'capsule', w: [o.id, t.id], m: 3, h: 14, p: hall.i, c: [ju], x: { y: y - 25, open: y } }), cp = { ev: ca, open: day + 9, y: y - 25, items: it }; TC.cap = [cp];
+    { const h = dr('s9b sealed', (A2) => UI.event(A2), (V2) => { V2.arg = ca; }); ok('a sealed capsule shows its words, or no items', /What went in/.test(h) && /A letter from the mayor/.test(h) && h.indexOf('we did our best') < 0); }
+    ok('the hall does not say when it is opened', /Under the flagpole/.test(dr('s9b hall', (A2) => UI.place(A2), (V2) => { V2.arg = hall.i; })));
+    ok('Coming up has no capsule', ST.comingUp({ day: day, hour: 9 }, 14).some((x) => /time capsule is opened/.test(x.t)));
+    const co = mk({ k: 'capsuleopen', w: [o.id, t.id, G[2].id], m: 4, h: 14, p: hall.i, c: [ca], x: { y: y - 25, n: 1, of: 3, rd: [o.id, G[2].id, t.id], ci: 0 } }); cp.done = co;
+    { const h = dr('s9b opened', (A2) => UI.event(A2), (V2) => { V2.arg = co; }); ok('an opened capsule does not say who and where they are now: ' + h.slice(0, 400), /What was in it/.test(h) && h.indexOf('we did our best') >= 0 && h.indexOf('Read out by ' + ST.full(G[2])) >= 0 && h.indexOf(ST.jobLine(dead)) >= 0 && !BAD.test(h)); }
+    ok('the capsule is not the biggest thing of a quiet skip', W.skipBig(TC, co - 1, [], { day: day, hour: 23 }).k === 'capsuleopen');
+    // Every new kind, in words, on its page, in a diary and from Roger.
+    const EV = [g1, pj, ch, au, ju, ca, co, mk({ k: 'project', w: [t.id], m: 1, x: { k: 'quilt' } }), mk({ k: 'champion', w: [t.id], m: 3, c: [pj], x: { k: 'garden' } }), mk({ k: 'injured', w: [t.id], m: 3, c: [g1], x: { opp: RV[0], home: 0 } }), mk({ k: 'offer', w: [t.id], m: 3, c: [g1], x: { po: 'QB' } }), mk({ k: 'coachfired', w: [o.id], m: 3, x: { yrs: 9 } }), mk({ k: 'fairqueen', w: [t.id], p: park ? park.i : -1, c: [t.bEv] }), mk({ k: 'derby', w: [o.id, G[1].id], m: 1, x: { n: 6, mk: 'Ford', y: 1990, win: 1 } }), mk({ k: 'derby', w: [o.id], m: 1, x: { n: 6, mk: 'Dodge', y: 1990, win: 0 } })];
+    const sj = mk({ k: 'summerjob', w: [t.id], m: 1, p: shop.i, x: { k: shop.k } }); EV.push(sj, mk({ k: 'summerjob', w: [t.id], m: 1, p: park ? park.i : shop.i, x: { k: 'pool' } }), mk({ k: 'firstcheck', w: [t.id], m: 1, p: shop.i, c: [sj], x: { amt: 120, w: 1 } }), mk({ k: 'summerend', w: [t.id], m: 1, p: shop.i, c: [sj], x: { k: shop.k, w: 0 } }), mk({ k: 'firedsummer', w: [t.id, o.id], p: shop.i, c: [sj] }));
+    [false, true].forEach((soft) => { W.softOn = soft; W.cache.clear(); EV.forEach((i) => {
+      const e = TC.ei[i], x = ST.text(e), hl = W.headline(e); if (process.env.SHOW) console.log('  ' + x + ' | ' + hl);
+      if (!x || x === e.k || BAD.test(x) || !ST.CATMAP[e.k]) bad(e.k + ' reads “' + x + '”'); if (e.m >= 3 && (!hl || BAD.test(hl))) bad(e.k + ' has no headline');
+      if (BAD.test(dr('s9b event ' + e.k, (A2) => UI.event(A2), (V2) => { V2.arg = i; }))) bad(e.k + '’s page shows a hole');
+      const fp = e.w.map((id) => (P(id).d ? '' : ST.diary(P(id), day, { day: day, hour: 23 }).map((z) => z.t).join(' '))).join(' '); if (BAD.test(fp)) bad(e.k + '’s diary reads “' + fp + '”');
+      const say = W.catchSay({ kind: 'one', e: e, evs: [e], key: 'k' + e.k }, 0); if (!say || !say.text || BAD.test(say.text)) bad(e.k + ': Roger says ' + (say && say.text)); n++; }); });
+    ok('the auction does not say why', /owed .* a favor/.test(dr('s9b why', (A2) => UI.event(A2), (V2) => { V2.arg = au; })));
+  } catch (x) { bad('threw: ' + x.message + ' ' + (x.stack || '').split('\n').slice(1, 3).join(' ')); } finally { W.softOn = soft0; ST.T = T0; ST.C = C0; W.use(A); W.cache.clear(); }
+  if (ST.pack() !== before) bad('the S9-B checks changed the town');
+  console.log('S9-B: football, the fair, summer jobs and the time capsule, ' + n + ' checks.');
 }
 fails += H.fails; drawn += H.drawn;
 console.log(drawn + ' screens drawn.');

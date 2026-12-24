@@ -28,6 +28,8 @@
       { t: 'Two churches: families sit together on Sunday, marry at the bride’s church, and sometimes walk out.', try: 'On a Sunday at 10 or 11, open the Map and tap each church. The families there should be together, children with a parent. Then read Sits together and Stopped coming on the church’s page.' },
       { t: 'Decoration Day: who tends the graves, and who nobody comes to see.', try: 'Skip to the last Monday of May. Today has a card for it; tap it and look for “Flowers this year” and “Nobody comes” on the graves.' },
       { t: 'The town’s mood changes what people do: a frightened town has fewer babies and new shops, a proud one more weddings.', try: 'Look at Town mood on Today. Under the word it says what it is about. Tap it to read what happened.' },
+      { t: 'A real football season with a schedule and names, and fair week with the 4-H auction and summer jobs.', try: 'In September, open the Town tab and find This season: tap a game and a name. On a Friday, look for Friday night lights on Today. In the second week of August, look for Fair week.' },
+      { t: 'A time capsule buried 25 years ago is opened in a few years: watch for it.', try: 'Open the town hall’s page and look for Under the flagpole: it says when. Skip to that day (the first Saturday of the summer or later), open the story and read what was in it.' },
       'Not yet tried on a phone.'
     ]
   };

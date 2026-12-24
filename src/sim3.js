@@ -264,6 +264,7 @@
       if (pl.k !== 'farm' && b.staff.length) { let js = 0; b.staff.forEach((id) => { js += P(id).js || 40; }); f *= 0.94 + (js / b.staff.length) / 800; }
       if (owner) f *= 0.97 + owner.rep / 800 - owner.drink * 0.04;
       if (pl.k === 'farm') f *= (C.m >= 8 && C.m <= 10 ? 1.7 : C.m <= 1 || C.m === 11 ? 0.6 : 0.95) * (T.droughtY === C.y ? 0.55 : 1);
+      if (ST.summerAt(pl.i)) f *= 1.04; // a student on for the summer (S9-B, R62)
       const takings = ref * (0.5 + 0.5 * Math.min(1, b.cap ? b.staff.length / b.cap : 1)) * f, profit = takings - need;
       // The shop's book (S1.5-B, D111): the month's takings, its costs, who works there. No dice.
       ST.X.dbAdd(pl, 'i', takings, 'o', need, 's', b.staff.length); if (ST.TEST.takings) ST.TEST.takings(pl, takings);
@@ -402,6 +403,7 @@
   function hiring() {
     const T = ST.T, C = ST.C;
     T.need = {}; ST.hwSweep(T); // Help wanted from away (S4-C, sim8.js)
+    if (C.m === 5) ST.summer(T, C); // summer jobs (S9-B, R62, sim11.js)
     if (C.m === 8 && ST.harvest) ST.harvest(T, C); // students on the farms for the harvest (S5-C, sim8.js)
     const pool = adultsHere().filter((p) => (p.st === 'jobless' || (p.st === 'commute' && ch(0.25))) && age(p) < 64);
     T.L.forEach((pl) => {
@@ -746,10 +748,13 @@
       // bank; turned down, half of them do not go after all (the mill, or the city).
       // A mother or father who never got out, or never had the shop (S7-A, R14): the child is pushed out, 15 points likelier
       // to go to college or to the city, and the leaving cites the parent's giving up.
+      // A college that wrote after the season (S9-B, R59) makes it likelier still; a shop promised after a summer there (R62)
+      // keeps some at home.
+      const of = p.why.offer > 0 && T.ei[p.why.offer] ? p.why.offer : -1, jp = ST.promisedShop(p) ? 0.35 : 1;
       const pr = ST.parentRegret(p), push = pr >= 0 ? 0.15 : 0, cz = pr > 0 ? [e, pr] : [e];
-      if ((p.gp != null ? p.gp > 2.85 : p.t[TR.wit] > 60) && ch(ST.TUNE.college.v + push - (h && h.sav < 0 ? 0.25 : 0)) && ST.collegeGo(p, h, e, pr)) away++;
+      if ((of > 0 || (p.gp != null ? p.gp > 2.85 : p.t[TR.wit] > 60)) && ch((ST.TUNE.college.v + push + (of > 0 ? 0.3 : 0) - (h && h.sav < 0 ? 0.25 : 0)) * (jp < 1 ? 0.6 : 1)) && ST.collegeGo(p, h, e, of > 0 ? of : pr)) away++;
       else if (ch(0.04 + 0.03 * ST.WY(C.y).war + 0.02 * ST.WY(C.y).draft)) { ST.leave1(p, 'enlisted', [e], 1, 1460 + ri(700)); away++; }
-      else if (!famBiz && (p.t[TR.amb] > 70 ? ch(0.4 + push) : idle > 12 ? ch(0.3 + push) : ch(ST.TUNE.city.v + push))) { ST.leave1(p, 'the city', cz, 1); away++; }
+      else if (!famBiz && ch((p.t[TR.amb] > 70 ? 0.4 + push : idle > 12 ? 0.3 + push : ST.TUNE.city.v + push) * jp)) { ST.leave1(p, 'the city', cz, 1); away++; }
     });
     T.ei[e].x.away = away;
   }
@@ -769,22 +774,23 @@
     // No boys of high school age: no team this fall. Fewer than eleven: they play as one team with a small school nearby.
     const lastGrad = () => { for (let i = T.E.length - 1; i >= 0 && T.E[i].d > C.day - 500; i--) if (T.E[i].k === 'graduated') return T.E[i].i; return -1; };
     if (!boys.length) { if (T.noTeam !== C.y) { T.noTeam = C.y; ev('moment', [], { m: 1, p: sch.i, h: 16, x: { t: 'Not one boy at the school is old enough to play football, so there is no team this fall.', c: 'school' }, c: [lastGrad()] }); } return; }
-    const s = T.team[C.y] = T.team[C.y] || { w: 0, l: 0, g: 0 };
-    if (boys.length < 11 && !s.co) { s.co = T.coop = T.coop || pick(D.RIVALS.slice(1)); ev('moment', [], { m: 1, p: sch.i, h: 16, x: { t: 'Only ' + boys.length + (boys.length === 1 ? ' boy' : ' boys') + ' came out for football, so the school is playing as one team with ' + s.co + ' this fall.', c: 'school' }, c: [lastGrad()] }); }
+    if (!T.team[C.y] || (!T.team[C.y].sched && !T.team[C.y].done)) ST.season(T, C);
+    const s = T.team[C.y], line = s && ST.gameLine(T, gx.mv ? C.day - 1 : C.day); if (!line || line[5]) return; // (S9-B, R59: the season's schedule, sim11.js; no game that week)
     const coach = sch.biz.staff.map(P).find((p) => p.job.role === 'coach');
-    const str = Math.min(14, boys.length + (s.co ? 8 : 0)) * 3.2 + Math.min(6, Math.max(0, boys.length - 14)) * 0.6 + (coach ? coach.t[TR.wit] / 5 + Math.min(10, (C.day - coach.job.since) / 500) : 0) + (s.luck = s.luck != null ? s.luck : rnd() * 26);
-    const big = C.m === 9 && C.d > 24 && T.N, rv = big ? ST.X.rival(s, str) : null;
-    const opp = big ? T.N.name : pick(D.RIVALS.slice(1).filter((x) => x !== s.co)), ostr = 34 + rnd() * 44, win = rv ? rv.win : str + rnd() * 24 > ostr + 12;
+    const str = Math.min(14, boys.length + (s.co ? 8 : 0)) * 3.2 + Math.min(6, Math.max(0, boys.length - 14)) * 0.6 + (coach ? coach.t[TR.wit] / 5 + Math.min(10, (C.day - coach.job.since) / 500) : 0) + (s.luck = s.luck != null ? s.luck : ST.teamLuck(rnd())) + ST.qbPts(s);
+    const big = T.N && line[0] === T.N.name, rv = big ? ST.X.rival(s, str) : null;
+    const opp = line[0], home = line[1], at = home ? sch.i : -1, ostr = 43 + rnd() * 44, win = rv ? rv.win : str + rnd() * 24 > ostr + 12;
     const us = win ? 14 + ri(4) * 7 + ri(2) * 3 : ri(4) * 7, them = win ? Math.max(0, us - 3 - ri(3) * 7) : us + 3 + ri(3) * 7;
     s.g++; if (win) s.w++; else s.l++;
-    const star = boys.length ? boys.sort((a, b) => ST.hash(a.id, C.y, 3) - ST.hash(b.id, C.y, 3))[0] : null;
+    const st0 = ST.gameStar(s, C), star = st0 ? P(st0[1]) : null; // someone off the roster (S9-B)
     // The Milford game is told once, as the rivalry.
-    const gw = (x) => { if (gx.mv) x.mv = 1; if (gx.sn) x.sn = gx.sn; return x; };
-    const ge = !rv ? ev('game', star ? [star.id] : [], { m: 1, p: sch.i, h: gh || 21, x: gw({ opp: opp, us: us, them: Math.max(0, them), home: s.g % 2 }) })
-    : ev('rivalry', star ? [star.id] : [], { m: rv.broke ? 3 : Math.abs(T.N.rec.st) >= 3 ? 2 : 1, p: sch.i, h: gh ? gh + 1 : 22, x: gw({ win: win ? 1 : 0, us: us, them: Math.max(0, them), st: T.N.rec.st, broke: rv.broke, n: T.N.name }), f: win ? 2 : -1 });
+    const gw = (x) => { x.home = home; if (st0) x.po = st0[0]; if (gx.mv) x.mv = 1; if (gx.sn) x.sn = gx.sn; return x; };
+    const ge = !rv ? ev('game', star ? [star.id] : [], { m: 1, p: at, h: gh || 21, x: gw({ opp: opp, us: us, them: Math.max(0, them) }) })
+    : ev('rivalry', star ? [star.id] : [], { m: rv.broke ? 3 : Math.abs(T.N.rec.st) >= 3 ? 2 : 1, p: at, h: gh ? gh + 1 : 22, x: gw({ win: win ? 1 : 0, us: us, them: Math.max(0, them), st: T.N.rec.st, broke: rv.broke, n: T.N.name }), f: win ? 2 : -1 });
     // Unbeaten after five games: the whole town starts driving to the away games.
-    if (win && s.w === 6 && !s.l && !s.run && boys.length >= 11) { s.run = ev('titlerun', star ? [star.id] : [], { m: 2, p: sch.i, h: 21, c: [ge], x: { w: s.w, n: boys.length, co: s.co ? 1 : 0 }, f: 2 }); T.live.forEach((id) => { const p = P(id); p.n[2] = Math.min(100, p.n[2] + 5); }); }
-    if (s.g === 6 && C.students.length > 6) {
+    if (win && s.w === 6 && !s.l && !s.run && boys.length >= 11) { s.run = ev('titlerun', star ? [star.id] : [], { m: 2, p: at, h: 21, c: [ge], x: { w: s.w, n: boys.length, co: s.co ? 1 : 0 }, f: 2 }); T.live.forEach((id) => { const p = P(id); p.n[2] = Math.min(100, p.n[2] + 5); }); }
+    ST.played(s, line, ge, us, Math.max(0, them)); // the record, and a knee now and then (S9-B)
+    if (home && (s.g === 5 || s.g === 6) && C.students.length > 6) { // homecoming is the home game of the fifth and the sixth
       const sen = C.students.map(P).filter((p) => age(p) >= 16.5), q = sen.filter((p) => p.sex === 'f').sort((a, b) => b.t[TR.soc] - a.t[TR.soc])[0], k = sen.filter((p) => p.sex === 'm').sort((a, b) => b.t[TR.soc] - a.t[TR.soc])[0];
       if (q && k) ev('homecoming', [q.id, k.id], { m: 1, p: sch.i, h: gh ? 18 : 20, f: 2 });
     }
@@ -792,7 +798,8 @@
   function seasonEnd() {
     const T = ST.T, C = ST.C, s = T.team[C.y], sch = find('school'); if (!s || !s.g || s.done) return; s.done = 1;
     const e = ev('season', [], { m: s.w >= 7 || s.w === 0 ? 2 : 1, p: sch.i, x: { w: s.w, l: s.l } });
-    if (s.w >= 8 && ch(s.run ? 0.45 : 0.4)) {
+    ST.seasonOver(s, e); // a college writes, a coach goes (S9-B, sim11.js)
+    if (s.w >= 7 && ch(s.w >= 8 ? 0.42 : 0.15)) { // (S9-B: eight games now, not eight or nine, so seven wins can do it)
       const t = ev('title', C.students.map(P).filter((p) => p.sex === 'm' && age(p) >= 14.4).slice(0, 8).map((p) => p.id), { m: 4, c: [e, s.run], p: sch.i, x: { w: s.w, l: s.l }, f: 3 });
       T.live.map(P).forEach((p) => { ST.mem(p, t, 2); p.n[2] = Math.min(100, p.n[2] + 15); p.n[3] = Math.min(100, p.n[3] + 6); }); s.title = 1;
     }
@@ -831,7 +838,7 @@
     // A storm, deep snow or ice on a Friday puts the game off to Saturday at one; then it is played whatever the weather
     // (S4-A, I22). The fair and the Fourth of July parade move a day the same way.
     const bad = (d) => !!(ST.WXGAME && ST.WXGAME[ST.wxOn(d)]);
-    if ((C.m === 8 || C.m === 9) && C.dow === 5 && C.d > 3) { if (bad(C.day)) T.flags.gmv = C.day + 1; else game(); }
+    if (((C.m === 8 && C.d > 3) || C.m === 9) && C.dow === 5) { if (bad(C.day)) T.flags.gmv = C.day + 1; else game(); }
     if (T.flags.gmv === C.day) { T.flags.gmv = 0; game({ mv: 1, sn: bad(C.day) ? ST.wxOn(C.day) : 0 }); }
     if (C.m === 10 && C.dow === 5 && C.d <= 7) seasonEnd();
     if (C.m <= 1 && C.dow === 5) girls();

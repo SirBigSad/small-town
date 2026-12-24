@@ -579,6 +579,29 @@
   });
   Object.assign(CAT, { pastorvisit: 'family', churchsplit: 'town', switched: 'town', decoration: 'town', adopted: 'family', titlebabies: 'town' });
   ST.CHN = CHN;
+  // Football, fair week, summer jobs, the town's birthdays and the time capsule (S9-B, R59, R60, R62, R65, sim11.js).
+  const FAIRW = { steer: 'steer', hog: 'hog', sheep: 'sheep', quilt: 'quilt', garden: 'vegetables', wood: 'woodwork', bake: 'baking' }, POSW = { QB: 'quarterback', RB: 'running back', WR: 'receiver', K: 'kicker', L: 'lineman' };
+  const SUMW = { grocery: 'bagging groceries at', diner: 'washing dishes at', hardware: 'stocking shelves at', feed: 'loading feed at', farm: 'baling hay at', bakery: 'sweeping up at', pizza: 'making boxes at', cafe: 'wiping tables at', alley: 'handing out shoes at', thrift: 'sorting boxes at', florist: 'watering at', pharmacy: 'minding the counter at', dollar: 'stocking shelves at', garage: 'handing over wrenches at', motel: 'folding sheets at', salon: 'sweeping up at' };
+  const CHECKW = ['It went on a pair of boots.', 'Half of it went in the bank. The other half went on burgers.', 'It bought a tank of gas and a present for a mother.', 'It sat in a drawer for a week, just to be looked at.', 'It was gone by Sunday.'], ENDW = ['The boss shook hands and said to come back next year.', 'There was a cake.', 'It went fast.', 'Nobody dropped anything all week.'];
+  ST.FAIRW = FAIRW; ST.POSW = POSW;
+  Object.assign(TXT, {
+    injured: (e, F) => F.p(e.w[0]) + ' blew out a knee against ' + e.x.opp + '.',
+    offer: (e, F) => 'A state college wrote to ' + F.p(e.w[0]) + '. They want ' + ST.pro(P(e.w[0]), 'him') + ' to play football.',
+    coachfired: (e, F) => 'The school let Coach ' + F.p(e.w[0]) + ' go after three losing seasons.',
+    project: (e, F) => F.p(e.w[0]) + (e.x.k === 'quilt' ? ' started a quilt for the county fair.' : e.x.k === 'garden' ? ' ordered seeds for the county fair.' : e.x.k === 'sheep' ? ' got a lamb to raise for the county fair.' : e.x.k === 'hog' ? ' got a pig to raise for the county fair.' : ' got a steer to raise for the county fair.'),
+    champion: (e, F) => F.p(e.w[0]) + '’s ' + (e.x.k === 'quilt' ? 'quilt took best in show.' : e.x.k === 'garden' ? 'vegetables took best in show.' : FAIRW[e.x.k] + ' took grand champion at the fair.'),
+    auction: (e, F) => F.p(e.w[1]) + ' bid ' + ST.cash(e.x.amt, e.d) + ' on ' + F.p(e.w[0]) + '’s ' + FAIRW[e.x.k] + ', and everyone knew why.',
+    fairqueen: (e, F) => F.p(e.w[0]) + ' was crowned fair queen.',
+    derby: (e, F) => (e.x.win ? F.p(e.w[0]) + ' won the demolition derby in the family’s old ' + e.x.mk + '.' : F.p(e.w[0]) + ' drove the family’s old ' + e.x.mk + ' in the demolition derby.') + ' It will not run again.',
+    summerjob: (e, F, T) => F.p(e.w[0]) + ' is ' + (e.x.k === 'pool' ? 'a lifeguard at the town pool' : (SUMW[e.x.k] || 'helping out at') + ' ' + ST.plName(T.L[e.p])) + ' this summer.',
+    firstcheck: (e, F) => F.p(e.w[0]) + ' got a first paycheck: ' + ST.cash(e.x.amt, e.d) + '. ' + CHECKW[e.x.w % 5],
+    firedsummer: (e, F, T) => F.p(e.w[0]) + ' was let go from ' + (T.L[e.p].k === 'park' ? 'the town pool' : ST.plName(T.L[e.p])) + ' in the middle of the summer, for not showing up.',
+    summerend: (e, F, T) => 'Last day of the summer job for ' + F.p(e.w[0]) + ' at ' + (e.x.k === 'pool' ? 'the town pool' : ST.plName(T.L[e.p])) + '. ' + ENDW[e.x.w % 4],
+    jubilee: (e, F, T) => 'The town turned ' + e.x.n + '. There was a cake the size of a door.',
+    capsule: (e) => 'The town buried a time capsule under the flagpole, to be opened in ' + e.x.open + '.',
+    capsuleopen: (e) => 'The ' + e.x.y + ' time capsule was opened. ' + (e.x.n === 0 ? 'Everyone who put something in it is still alive.' : e.x.n === e.x.of ? 'Everyone who put something in it is gone.' : nWord(e.x.n) + ' of the ' + (e.x.of === 2 ? 'two' : nWord(e.x.of).toLowerCase()) + ' people who put things in it ' + (e.x.n === 1 ? 'is' : 'are') + ' gone.')
+  });
+  Object.assign(CAT, { injured: 'school', offer: 'school', coachfired: 'school', project: 'family', champion: 'town', auction: 'town', fairqueen: 'town', derby: 'town', summerjob: 'work', firstcheck: 'money', firedsummer: 'work', summerend: 'work', jubilee: 'town', capsule: 'town', capsuleopen: 'town' });
   Object.assign(CAT, { skipped: 'gossip', casserole: 'family', forbidden: 'love', feudended: 'family', boycott: 'trouble' });
   Object.assign(CAT, { benefit: 'town', medbills: 'money', sentfor: 'family', cameback: 'family', stayedaway: 'family', regret: 'loss', caring: 'family', soup: 'family', nobodycame: 'family', backatdiner: 'town' });
   Object.assign(CAT, { vfdretire: 'town', torch: 'town', pancake: 'town', rivalopen: 'work', pricewar: 'money', warover: 'work', farmback: 'work', farmsold: 'money', titlerun: 'school', gteam: 'school', ggame: 'school', gseason: 'school', gtitle: 'school' });
@@ -802,11 +825,27 @@
   };
   // More of the diary in the first person: the days a life turns, written by the one living them.
   const nm1 = (id) => (id != null && P(id) ? P(id).fn : 'them'), mine = (e, p) => e.w[0] === p.id;
+  // (The place of someone's own item in the capsule an event opened, -1 when they put nothing in.)
+  const capIt = (e, p) => { const c = (ST.T.cap || [])[e.x.ci]; return c ? c.items.findIndex((x) => x[0] === p.id) : -1; };
   Object.assign(FP, {
     pastorvisit: (e, p) => (mine(e, p) ? 'The pastor came by. Sat at the kitchen table an hour. Didn’t ask me one thing about Sunday.' : 'Drove out to see ' + nm1(e.w[0]) + '. Brought pie. We mostly talked about the weather.'),
     churchsplit: (e, p) => (mine(e, p) ? 'Looked out at the empty pews this morning. I know why.' : 'We won’t be going back there. ' + CHN(e.x.to) + ' from now on.'),
     switched: (e, p) => (mine(e, p) ? 'First Sunday at ' + CHN(e.x.to) + '. Different hymnals. ' + nm1(e.w[1]) + ' won’t talk about it.' : nm1(e.w[0]) + ' sits somewhere else on Sundays now. I kept the seat anyway.'),
     adopted: (e, p) => (mine(e, p) ? 'Took flowers up to ' + nm1(e.w[1]) + '’s grave. Nobody else does. Somebody should.' : ''),
+    injured: (e, p) => 'Heard my knee go before I felt it. They carried me off. Everybody clapped, which was worse.',
+    offer: (e, p) => 'A letter came from a college. A real one, with a seal. Mom read it out loud twice.',
+    coachfired: (e, p) => 'They let me go today. Three bad years. I still think the boys played hard.',
+    project: (e, p) => (e.x.k === 'quilt' ? 'Cut the first squares for the fair quilt.' : e.x.k === 'garden' ? 'Picked out seeds for the fair.' : 'He’s mine to raise till August. I’m not supposed to name him. I named him.'),
+    champion: (e, p) => (e.x.k === 'quilt' || e.x.k === 'garden' ? 'Best in show. They put the ribbon right on it.' : 'Grand champion! I cried into his neck a little. Nobody saw.'),
+    auction: (e, p) => (mine(e, p) ? 'Sold him today. ' + ST.cash(e.x.amt, e.d) + '. ' + nm1(e.w[1]) + ' kept bidding. The barn is too quiet.' : 'Paid too much for a ' + FAIRW[e.x.k] + ' today. I’d do it again.'),
+    fairqueen: (e, p) => 'They called my name for fair queen. The crown is plastic and I’m sleeping with it on the lamp.',
+    derby: (e, p) => (mine(e, p) && e.x.win ? 'Won the derby. The old ' + e.x.mk + ' went out like a champion.' : 'Drove in the derby tonight. The truck is done and so is my neck.'),
+    summerjob: (e, p) => 'Started my summer job. My feet hurt.',
+    firstcheck: (e, p) => 'Got paid. Me. My own money.',
+    firedsummer: (e, p) => (mine(e, p) ? 'Got let go. I guess I slept in one time too many.' : 'Had to let ' + nm1(e.w[0]) + ' go. Can’t run a place on maybe.'),
+    summerend: (e, p) => 'Last day at the summer job. I’ll miss the money. And the people, sort of.',
+    capsule: (e, p) => 'Put something in the time capsule today. It won’t be opened till ' + e.x.open + '. I did the sum on how old I’ll be.',
+    capsuleopen: (e, p) => (e.x.rd && e.x.rd.indexOf(p.id) >= 0 && (capIt(e, p) >= 0) ? 'They opened the capsule. I had forgotten what I put in it. It was like hearing my own voice from another room.' : 'They opened the capsule today and I read one out loud. It was in handwriting I know.'),
     movedin: (e, p) => (mine(e, p) ? 'Moved in with ' + nm1(e.w[1]) + ' today. Everything I own fit in the back of a truck.' + (e.x && e.x.hold ? ' The children can’t agree about the house.' : '') : nm1(e.w[0]) + ' moved in with us today. We’ll make room.'),
     boughthome: () => 'Signed for the house today. The bank owns most of it, but the porch is mine.',
     builthome: () => 'We built a house. I stood in the yard tonight and just looked at it.',
@@ -1116,17 +1155,20 @@
     T.live.forEach((id) => { const p = T.P[id]; if (p.preg && p.preg.due >= now.day) add(p.preg.due, 12, F.p(p.id) + (ok(p.preg.fa) && !P(p.preg.fa).aw && ST.aliveAt(P(p.preg.fa), now) ? ' and ' + F.p(p.preg.fa) + ' have' : ' has') + ' a baby due.', { p: p.id, cat: 'family', sec: !p.preg.told, about: 1, tn: ST.age(p, now.day) < 18 }); });
     // Round birthdays and anniversaries of your people this week (S5-B, R31).
     if (ST.roundNext) (T.follow || []).forEach((id) => { const p = P(id); if (!p || !here(p)) return; let d = now.day; for (let n = 0; n < 2; n++) { const r = ST.roundNext(p, d, now.day + 8 - d); if (!r) break; if (r.k === 'bday') add(r.day, 15, F.p(p.id) + ' turns ' + r.n + '.', { p: p.id, cat: 'family' }); else if (p.id < p.sp || (T.follow || []).indexOf(p.sp) < 0) add(r.day, 18, F.p(p.id) + ' and ' + F.p(p.sp) + ': ' + r.n + ' years married.', { p: p.id, cat: 'love' }); d = r.day + 1; } });
+    const footW = (T, d) => { const g = ST.gameLine ? ST.gameLine(T, d) : null, big = T.N && (g ? g[0] === T.N.name : ST.ymd(d).m === 9 && ST.ymd(d).d > 24); return big ? 'Friday football: the ' + T.N.name + ' game' + (g ? (g[1] ? ', at home.' : ', over there.') : '.') : g ? 'Friday football: ' + (g[1] ? g[0] + ' comes here.' : 'at ' + g[0] + '.') : 'Friday night football.'; };
     const c0 = T.council, hall = T.L.find((l) => l.k === 'hall'), sch = T.L.find((l) => l.k === 'school'), church = T.L.find((l) => l.k === 'church');
     for (let d = now.day; d <= end; d++) {
       const c = ST.ymd(d);
       if (c.dow === 1 && c.d <= 7) { const is = c0.issues.find((i) => i.next <= d); add(d, 19, 'The council meets at 7' + (is && c0.seats.length >= 3 ? ' and votes on ' + D.ISSUES[is.k] : '') + '.', { pl: hall ? hall.i : -1, ev: is && is.ev > 0 ? is.ev : undefined }); }
       if (c.y % 2 === 0 && c.m === 8 && c.d === 2) add(d, 9, 'The candidates for council and mayor announce.', { pl: hall ? hall.i : -1 });
       if (c.y % 2 === 0 && c.m === 10 && c.dow === 2 && c.d >= 2 && c.d <= 8) { const r = c0.race, ms = r ? r.m.filter(ok).filter((i) => here(P(i))) : []; add(d, 21, 'Election day.' + (ms.length >= 2 ? ' ' + F.p(ms[0]) + ' and ' + F.p(ms[1]) + ' are running for mayor.' : ms.length ? ' ' + F.p(ms[0]) + ' is running for mayor.' : ''), { pl: hall ? hall.i : -1, race: 1 }); }
-      if (!T.flags.schoolClosed && sch && (c.m === 8 || c.m === 9) && c.dow === 5 && c.d > 3 && T.noTeam !== c.y) add(d, 19, c.m === 9 && c.d > 24 && T.N ? 'Friday football: the ' + T.N.name + ' game.' : 'Friday night football.', { pl: sch.i, cat: 'school' });
+      if (!T.flags.schoolClosed && sch && (c.m === 8 || c.m === 9) && c.dow === 5 && c.d > 3 && T.noTeam !== c.y && (!T.team[c.y] || !T.team[c.y].sched || ST.gameLine(T, d))) add(d, 19, footW(T, d), { pl: sch.i, cat: 'school' });
       if (c.m === 5 && c.dow === 6 && c.d <= 7 && sch && !T.flags.schoolClosed) add(d, 14, 'Graduation at the school.', { pl: sch.i, cat: 'school' });
       if (ST.hol(d, c) === 'memorial') { const cm = T.L.find((l) => l.k === 'cemetery'); if (cm) add(d, 10, 'Decoration Day at Hillside Cemetery.', { pl: cm.i }); }
       if (c.m === 6 && c.d === 4) add(d, 10, 'The Fourth of July parade down Main St.', { ev: last('parade') });
-      if (c.m === 7 && c.dow === 6 && c.d >= 8 && c.d <= 14) add(d, 14, 'The county fair, and the pie contest.', { ev: last('fair') });
+      if (c.m === 7 && c.dow === 6 && c.d >= 8 && c.d <= 14) { add(d, 14, 'The county fair, and the pie contest.', { ev: last('fair') }); add(d - 2, 11, 'Fair week: the 4-H judging.', { ev: last('champion') }); add(d - 1, 14, 'Fair week: the auction.', { ev: last('auction') }); }
+      (T.cap || []).forEach((x) => { if (x.open === d && !x.done) add(d, 14, 'The ' + x.y + ' time capsule is opened.', { ev: x.ev }); });
+      if (c.m === 3 && c.d === 1 && [25, 40, 50, 65, 75, 100].indexOf(c.y - T.founded) >= 0) add(d, 12, 'The town turns ' + (c.y - T.founded) + '.', { pl: hall ? hall.i : -1 });
       if (c.m === 11 && c.d === 24 && church) add(d, 19, 'The Christmas pageant at First Church.', { pl: church.i });
       (T.trad || []).forEach((t) => { if (t.m === c.m && t.d === c.d) add(d, 12, t.n + '.', { ev: last('tradition', (e) => e.x && e.x.n === t.n) || (t.ev > 0 ? t.ev : undefined) }); });
     }
@@ -1555,7 +1597,7 @@
     if (s === 'Parents split up') return rem('divorce') || parEv(['divorce']);
     if (s === 'Raised inside a feud') { for (let i = 0; i < par.length; i++) { const q = par[i], k = Object.keys(q.r).find((id) => q.r[id][4] && T.ei[q.r[id][4]]); if (k) return ['event', q.r[k][4]]; } return parEv(['feud']); }
     // Feuds and habits handed down (S7-C, R35): the feud that began it; the parent's event, else the parent.
-    if (/^Raised to hate the /.test(s)) return p.why.ffr > 0 && T.ei[p.why.ffr] ? ['event', p.why.ffr] : parEv(['feud', 'killing']);
+    if (/^Raised to hate the /.test(s)) return p.why.ffr > 0 && !(p.d && !p.aw && T.day - p.d > ST.LONG) && T.ei[p.why.ffr] ? ['event', p.why.ffr] : parEv(['feud', 'killing']); // (the lighter save keeps no reasons of the long dead)
     m = /^(?:Like|Nothing like) (?:his|her) (mother|father)$/.exec(s);
     if (m) { if (!(p.d && T.day - p.d > ST.LONG) && p.why.like > 0 && T.ei[p.why.like]) return ['event', p.why.like]; const q = par.find((x) => (x.sex === 'm') === (m[1] === 'father')); return q ? ['person', q.id] : null; }
     if (/won it all/.test(s)) return rem('title');

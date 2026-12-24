@@ -130,6 +130,12 @@ if (T.gr) {
   const hh = T.H.filter((h) => !h.gone && h.m.length), who = [0, 1].map((k) => { const q = ST.pastorAt(T, k); return ST.churchLot(T, k).n + ' ' + T.live.filter((id) => ST.goes(T, T.P[id], T.day, 52) === k).length + ' in the pews, ' + hh.filter((h) => h.cg === k).length + ' families, ' + (q ? 'Pastor ' + ST.full(q) : 'no pastor'); });
   console.log('Churches: ' + who.join('; ') + '; no church ' + hh.filter((h) => h.cg < 0).length + ' families. Splits ' + T.E.filter((e) => e.k === 'churchsplit').length + ', visits on record ' + T.E.filter((e) => e.k === 'pastorvisit').length + '. Graves ' + T.gr.length + ', forgotten ' + T.gr.filter((g) => g[2]).length + ', taken on ' + T.gr.filter((g) => g[3] >= 0).length + '. Mood ' + JSON.stringify(T.tone));
 }
+// The team year by year, the fairs and the capsule (S9-B).
+if (T.fy) {
+  const ys = Object.keys(T.team).map(Number).sort(), nm = (id) => (id >= 0 && T.P[id] ? ST.full(T.P[id]) : '-');
+  console.log('Football by year: ' + ys.map((y) => y + ' ' + T.team[y].w + '-' + T.team[y].l + (T.team[y].title ? '*' : '')).join(', ') + ' (* a title). Knees ' + T.E.filter((e) => e.k === 'injured').length + ', letters from a college ' + T.E.filter((e) => e.k === 'offer').length + ', coaches let go ' + T.E.filter((e) => e.k === 'coachfired').length);
+  console.log('Fair champions: ' + Object.keys(T.fy).slice(-10).map((y) => y + ' ' + nm(T.fy[y].champ) + ' (' + T.fy[y].ck + ')').join(', ') + '. Time capsules: ' + (T.cap || []).map((c) => c.y + ' to ' + ST.year(c.open) + (c.done ? ', opened' : '')).join('; '));
+}
 // Money in and out of town last year (S0.7-A): a copy plays one year with the ledger on; the real town is left as it was.
 if (ARGS.indexOf('--ledger') >= 0) {
   const LED = require('./ledger.js'), keepT = ST.T, keepC = ST.C;
