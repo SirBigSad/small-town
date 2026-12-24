@@ -81,7 +81,7 @@
 
   // ---- what happened, in a sentence. F.p(id) writes a person's name (plain, or as a link on screen).
   const PLAIN = { p: (id, label) => { const p = P(id); return label || (p ? ST.full(p) : 'someone'); }, f: (id) => { const p = P(id); return p ? p.fn : 'someone'; } };
-  const whyLeft = { 'to find work': 'to find work', 'the city': 'for the city', 'nowhere to live': 'because there was nowhere to live', 'after the divorce': 'after the divorce', 'after losing the house': 'after losing the house', orphaned: 'to live with relatives', 'gone after jail': 'after jail', 'to be near family': 'to be near family', 'a fresh start': 'for a fresh start', 'a job elsewhere': 'to be nearer work', 'ran off to Milford': 'for Milford' };
+  const whyLeft = { 'to find work': 'to find work', 'the city': 'for the city', 'nowhere to live': 'because there was nowhere to live', 'after the divorce': 'after the divorce', 'after losing the house': 'after losing the house', orphaned: 'to live with relatives', 'gone after jail': 'after jail', 'to be near family': 'to be near family', 'a fresh start': 'for a fresh start', 'a job elsewhere': 'to be nearer work', 'ran off to Milford': 'for Milford', 'to her sister’s': 'for her sister’s', 'to his sister’s': 'for his sister’s' };
   ST.whyLeft = whyLeft;
   // ---- names as they were on the day. A wife may take her husband's name at a wedding and go back to her own after a
   // divorce; those events keep the name she had before (x.ln0), so old news names people as the town knew them then.
@@ -255,6 +255,8 @@
   const TXTSOFT = ST.TXTSOFT = {
     affair: (e, F) => F.p(e.w[0]) + ' and ' + F.p(e.w[1]) + ' started seeing each other, though they should not have.',
     cook: (e, F) => F.p(e.w[0]) + ' has been making drugs in ' + ST.pro(P(e.w[0]), 'his') + ' trailer.',
+    // (S8-C, R42)
+    hardhouse: (e, F) => 'Things aren’t good at the ' + LN(e.w[0]) + ' place.',
     confront: (e, F) => (e.x.true ? F.p(e.w[0]) + ' asked ' + F.p(e.w[1]) + ' straight out about seeing someone else. It was true.' : F.p(e.w[0]) + ' asked ' + F.p(e.w[1]) + ' straight out about seeing someone else. It wasn’t true.')
   };
   ST.text = (e, F) => {
@@ -309,7 +311,7 @@
     const T = ST.T, a = ageAt(p);
     if (p.d) return 'Died ' + ST.year(p.d) + (p.d - p.b < 365.25 && ST.babyLived ? ', ' + ST.babyLived(p, p.d) + ' old' : ' at ' + ST.age(p));
     if (p.off) return 'Never lived here';
-    if (p.aw) return p.jail ? 'In the county jail' : ('ran off to Milford' === p.awWhy ? 'Ran off to Milford' : 0) || ({ college: 'Away at college', enlisted: 'In the service' }[p.awWhy] || 'Moved away in ' + ST.year(p.aw));
+    if (p.aw) return p.jail ? 'In the county jail' : ('ran off to Milford' === p.awWhy ? 'Ran off to Milford' : 0) || ({ college: 'Away at college', enlisted: 'In the service', 'Pleasant View in Milford': 'Lives at Pleasant View', 'to her sister’s': 'Staying with her sister, out of town', 'to his sister’s': 'Staying with his sister, out of town' }[p.awWhy] || 'Moved away in ' + ST.year(p.aw));
     // A later shift at the mill (S4-B, R6): "Line worker at Ashby Mill, nights".
     if (p.job) return p.job.role === 'owner' ? 'Owns ' + ST.plName(T.L[p.job.pl]) : p.job.role.replace(/^./, (c) => c.toUpperCase()) + ' at ' + ST.plName(T.L[p.job.pl]) + (p.job.sh && T.L[p.job.pl].k === 'mill' ? (p.job.sh === 2 ? ', nights' : ', second shift') : '');
     if (p.st === 'commute') return 'Works at ' + p.com.what + ' in ' + p.com.town;
@@ -427,13 +429,16 @@
       // S8-A (R23): who the father is, and what someone left behind before they came here.
       case 'blood': { const k = r.x ? P(r.x.kid) : null; return w[1] == null || !P(w[1]) || !k ? F.p(w[0]) + ' has a secret' : F.p(w[1]) + ' is ' + F.p(k.id) + '’s real father'; }
       case 'past': return F.p(w[0]) + (r.x && r.x.w === 'time' ? ' did ' + (['', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine'][r.x.y] || r.x.y) + ' years in prison before coming here' : ' left a child behind when ' + ST.pro(P(w[0]), 'he') + ' came here');
+      // S8-C (R42): what goes on at home, and what he tells the bar when she goes. The mild line with Grown-up content off.
+      case 'hard': return ST.W && ST.W.soft && ST.W.soft() ? 'Things aren’t good at the ' + P(w[0]).ln + ' place' : F.p(w[0]) + ' hits ' + ST.pro(P(w[0]), 'his') + (P(w[0]).sex === 'f' ? ' husband' : ' wife');
+      case 'ranoff': return F.p(w[0]) + ' ran off with somebody';
       case 'letoff': return (w[1] != null && P(w[1]) ? F.p(w[1]) : 'The police') + ' let ' + F.p(w[0]) + ' off for driving drunk';
       case 'house': return 'The ' + P(w[0]).ln + ' family moved into the house where ' + (r.x && r.x.mk === 'killing' ? 'somebody was killed' : 'somebody died');
     }
     return F.p(w[0]) + ' has a secret';
   };
   // Old talk told as the past (S6-A): "Carl Kessler was drinking hard". Kinds already in the past tense keep their words.
-  const PASTW = [[/ has been seeing /, ' was seeing '], [/ has been stealing$/, ' had been stealing'], [/ is drinking hard$/, ' was drinking hard'], [/ household is behind on /, ' household was behind on '], [/ is seriously ill$/, ' was seriously ill'], [/ blames /, ' blamed '], [/ has been in a bad way/, ' was in a bad way'], [/ is hooked on /, ' was hooked on '], [/ is expecting$/, ' was expecting'], [/ is going to close$/, ' was going to close'], [/ has a secret$/, ' had a secret']];
+  const PASTW = [[/ has been seeing /, ' was seeing '], [/ has been stealing$/, ' had been stealing'], [/ is drinking hard$/, ' was drinking hard'], [/ household is behind on /, ' household was behind on '], [/ is seriously ill$/, ' was seriously ill'], [/ blames /, ' blamed '], [/ has been in a bad way/, ' was in a bad way'], [/ is hooked on /, ' was hooked on '], [/ is expecting$/, ' was expecting'], [/ is going to close$/, ' was going to close'], [/ has a secret$/, ' had a secret'], [/ hits (his|her) (wife|husband)$/, ' used to hit $1 $2'], [/^Things aren’t good at /, 'Things weren’t good at ']];
   ST.oldText = (r, ver, F) => { let t = ST.rumorText(r, ver, F); for (let i = 0; i < PASTW.length; i++) t = t.replace(PASTW[i][0], PASTW[i][1]); return t; };
   ST.knows = (p) => (p.kn || []).map((i) => ST.T.R[i]).filter((r) => r && !r.dead && r.kn[p.id] != null).map((r) => ({ r: r, ver: r.kn[p.id], wrong: r.v[r.kn[p.id]].tw === 2 || (r.x && r.x.unproven), own: r.ab.indexOf(p.id) >= 0, stance: ST.stanceOf ? ST.stanceOf(p, r) : 'believes' }));
 
@@ -473,6 +478,8 @@
     if (w.act === 'at home' && p.ill) return 'Resting at home';
     // Who stays home and the weather (S4-A, I23, R5).
     if (w.act === 'at home, just widowed') { const s = P(p.wid), now = ST.T.day; return s && s.d ? 'At home: lost ' + ST.pro(p, 'his') + ' ' + (s.sex === 'f' ? 'wife' : 'husband') + (now - s.d < 1 ? ' today' : now - s.d < 2 ? ' yesterday' : ' on ' + ST.DOW[ST.ymd(s.d).dow]) : 'At home, just widowed'; }
+    if (w.act === 'missing') return 'Missing. Nobody knows where ' + ST.pro(p, 'he') + ' is'; // (S8-C, R44)
+    if (w.act === 'out searching') return 'Out searching for ' + (T.search && P(T.search.p) ? P(T.search.p).fn : 'someone');
     if (w.act === 'sledding') return 'Sledding on the hill';
     if (w.act === 'sleeping at the church') return 'Sleeping at the church: the power is out';
     return w.act.replace(/^./, (c) => c.toUpperCase());
@@ -1006,7 +1013,7 @@
   ST.headline = (e) => ST.text(e).replace(/\.$/, '').replace(/\. .*$/, '');
   // What a small-town paper would print: no secrets, and nothing that is a family's private business
   // (a loan paid back, a promise broken at home, someone dropped from a card game).
-  const PRIVATE = { funeral: 1, moment: 1, argue: 1, favor: 1, help: 1, told: 1, dropped: 1, loan: 1, repaid: 1, unpaid: 1, heirloom: 1, soldtruck: 1, fading: 1, low: 1, confront: 1, stayed: 1, slander: 1, feud: 1, broke: 1, will: 1, drinking: 1, relapse: 1, tight: 1, secondjob: 1, millrumor: 1, bill: 1, ultimatum: 1, soberyears: 1, gaveup: 1, saidflu: 1, sponsor: 1, joinedaa: 1, medbills: 1, sentfor: 1, cameback: 1, stayedaway: 1, regret: 1, caring: 1, soup: 1, nobodycame: 1, skipped: 1, casserole: 1, forbidden: 1, boycott: 1, miscarried: 1, stillborn: 1, toldparents: 1, leftschool: 1, grandmaraised: 1, adoptedout: 1, boyleft: 1, fostered: 1, calledoff: 1, awaywed: 1, awaybaby: 1, awaydiv: 1, awayjob: 1, awayill: 1, awaywid: 1, letter: 1, grounded: 1, ranoff: 1, pit: 1, firstkiss: 1, firstcar: 1 };
+  const PRIVATE = { funeral: 1, moment: 1, argue: 1, favor: 1, help: 1, told: 1, dropped: 1, loan: 1, repaid: 1, unpaid: 1, heirloom: 1, soldtruck: 1, fading: 1, low: 1, confront: 1, stayed: 1, slander: 1, feud: 1, broke: 1, will: 1, drinking: 1, relapse: 1, tight: 1, secondjob: 1, millrumor: 1, bill: 1, ultimatum: 1, soberyears: 1, gaveup: 1, saidflu: 1, sponsor: 1, joinedaa: 1, medbills: 1, sentfor: 1, cameback: 1, stayedaway: 1, regret: 1, caring: 1, soup: 1, nobodycame: 1, skipped: 1, casserole: 1, forbidden: 1, boycott: 1, miscarried: 1, stillborn: 1, toldparents: 1, leftschool: 1, grandmaraised: 1, adoptedout: 1, boyleft: 1, fostered: 1, calledoff: 1, awaywed: 1, awaybaby: 1, awaydiv: 1, awayjob: 1, awayill: 1, awaywid: 1, letter: 1, grounded: 1, ranoff: 1, pit: 1, firstkiss: 1, firstcar: 1, hardhouse: 1, leftwith: 1, steppedin: 1, gothelp: 1, wentback: 1, keys: 1, meals: 1 };
   // Towns saved before build 5 wrote the Milford game twice: as a game, and again as the rivalry. The game is the copy.
   ST.dupe = (e) => e.k === 'game' && !!ST.T.ei[e.i + 1] && ST.T.ei[e.i + 1].k === 'rivalry' && ST.T.ei[e.i + 1].d === e.d;
   // Hushed: what nobody in town is supposed to know yet. A secret event; an event behind talk that has not gone public

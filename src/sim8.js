@@ -1149,6 +1149,7 @@
     const e = ev('opener', [], { m: 1, h: 5, x: { n: hunters.length } });
     T.flags.opener = e; // (this year's: deer on the county road in November and December)
     for (let i = 0; i < hunters.length; i++) ST.setOut(hunters[i], C.day + 2, 'camp');
+    ST.lostHunter(T, C, hunters, e); // someone overdue on the Monday (S8-C, R44)
     // The buck.
     let best = null, bv = -1; for (let i = 0; i < hunters.length; i++) { const v = hunters[i].hb.hunt * (0.3 + 1.2 * ST.rnd()); if (v > bv) { bv = v; best = hunters[i]; } }
     const pts = clamp(5 + Math.round(bv / 35) + ri(3), 6, 12), wl = wallLot(T);

@@ -2813,6 +2813,55 @@ ST.GUIDE.forEach((c, i) => draw('guide ' + c[0], () => UI.guide(A), () => { V.ar
   if (ST.pack() !== before) bad('the S8-B checks changed the town');
   console.log('S8-B: letters home, a class and its reunion, the crowds, a first car, the craze and old slang, ' + n + ' checks.');
 }
+// S8-C (R42, R44, R45): the hard house said once and plainly, for the player only; a search with its line of lights;
+// the car keys, supper and Pleasant View. On a copy, with Grown-up content on and off.
+{
+  const bad = (w) => { fails++; console.log('FAIL S8-C: ' + w); }, W = ST.W, D = ST.D, before = ST.pack(), T0 = ST.T, C0 = ST.C, txt2 = (h) => String(h).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' '), soft0 = W.softOn; let n = 0;
+  try {
+    const TC = ST.T = ST.unpack(ST.pack()), day = TC.day, L = TC.live.map(P).filter((q) => ST.here(q) && !q.aw);
+    const dr = (name, fn, set) => { const H2 = DA.harness(ST, TC, { quiet: true }); W.use(H2.A); W.cache.clear(); try { const h = H2.draw(name, () => fn(H2.A), () => set && set(H2.V)); if (H2.fails) bad(H2.bad.join('; ')); return h; } finally { W.use(A); W.cache.clear(); } };
+    const mk = (o) => ST.ev(o.k, o.w, { m: o.m || 2, c: o.c || [], x: o.x || {}, h: 0, p: o.p }), ok8 = (w, c) => { if (c) n++; else bad(w); };
+    const h0 = TC.H.find((h) => { if (h.gone || h.hard != null) return false; const q = h.m.map(P).find((x) => x.sp >= 0 && P(x.sp).hh === h.i && x.sex === 'm' && !x.sep); return !!q; }), p = h0.m.map(P).find((x) => x.sp >= 0 && x.sex === 'm' && P(x.sp).hh === h0.i), s = P(p.sp);
+    const o = L.find((q) => q.hh !== h0.i && ST.age(q, day) > 30 && !ST.kin(q, s)), old = L.filter((q) => q !== o && q !== s && q !== p).sort((a, b) => a.b - b.b)[0], kid = L.find((q) => ST.age(q, day) >= 4 && ST.age(q, day) < 10) || L[0], farm = TC.L.find((l) => l.k === 'farm') || TC.L.find((l) => l.k === 'park');
+    const he = mk({ k: 'hardhouse', w: [p.id, s.id], x: { s: 1, nt: o.id }, p: h0.pl }), sib = TC.ei[he];
+    const si = mk({ k: 'steppedin', w: [o.id, s.id], c: [he] }), pc = mk({ k: 'policecall', w: [o.id, p.id], c: [he], x: { of: o.id, r: 'word', ln: p.ln }, p: h0.pl }), p2 = mk({ k: 'policecall', w: [o.id, p.id], c: [he], x: { of: o.id, r: 'in', ln: p.ln }, p: h0.pl }), gh = mk({ k: 'gothelp', w: [s.id, o.id], c: [he], x: { s: 1 } });
+    const lv = ['g', 'b', 'k', ''].map((g, i) => mk({ k: 'leftwith', w: i % 2 ? [s.id, o.id] : [s.id], m: 3, c: [he], x: { k: i % 2 ? 'friend' : 'sis', g: g, n: g ? 2 : 0, by: p.id } }));
+    const wb = mk({ k: 'wentback', w: [s.id, p.id], c: [lv[0]] }), pl = mk({ k: 'planted', w: [p.id, s.id], c: [lv[0]], x: { s: 1, ro: 1 } }), ch = mk({ k: 'charged', w: [p.id], c: [p2], x: { k: 'assault', cs: 0 } }), vd = mk({ k: 'verdict', w: [p.id], c: [ch], x: { k: 'assault', cs: 0, guilty: 1, g: 10, n: 12 } });
+    const HARD = [he, si, pc, p2, gh, wb, pl, ch, vd, mk({ k: 'jailed', w: [p.id], c: [vd], x: { mo: 6 } }), mk({ k: 'divorce', w: [s.id, p.id], m: 3, c: [lv[0]], x: { yrs: 9 } })].concat(lv);
+    // The search and growing old.
+    const EV = []; ['wander', 'child', 'hunt'].forEach((k) => { const w = mk({ k: 'wander', w: [k === 'child' ? kid.id : old.id], x: { k: k } }), se = mk({ k: 'search', w: [k === 'child' ? kid.id : old.id], m: 4, c: [w], p: farm.i, x: { n: 47, k: k, cm: L.slice(0, 20).map((q) => q.id), h1: 22 } }); EV.push(w, se); D.FOUNDAT[k].forEach((x, i) => EV.push(mk({ k: 'found', w: [k === 'child' ? kid.id : old.id, o.id], m: 3, c: [se], p: farm.i, x: { k: k, at: i, n: 47 } }))); });
+    const ky = mk({ k: 'keys', w: [old.id, o.id] }), ml = mk({ k: 'meals', w: [old.id, o.id], c: [ky] }), pv = mk({ k: 'pleasantview', w: [old.id], m: 3, c: [ky], x: { kd: 1 } });
+    EV.push(ky, ml, pv, mk({ k: 'fender', w: [old.id], x: { w: D.OLDFENDER[0], old: 1 } }));
+    [false, true].forEach((soft) => { W.softOn = soft; W.cache.clear(); HARD.concat(EV).forEach((i) => {
+      const e = TC.ei[i], t = ST.text(e), hl = W.headline(e); if (process.env.SHOW) console.log('  ' + (soft ? '(mild) ' : '') + t + ' | ' + hl);
+      if (!t || t === e.k || BAD.test(t) || !ST.CATMAP[e.k]) bad(e.k + ' reads “' + t + '”'); if (e.m >= 3 && (!hl || BAD.test(hl))) bad(e.k + ' has no headline');
+      const page = txt2(dr('s8c event ' + e.k, (A2) => UI.event(A2), (V2) => { V2.arg = i; })), fp = e.w.map((id) => ST.diary(P(id), day, { day: day, hour: 23 }).map((x) => x.t).join(' ')).join(' ');
+      if (BAD.test(fp)) bad(e.k + '’s diary reads “' + fp + '”');
+      if (soft && /\b(hits|assault)\b/i.test(t + ' ' + hl + ' ' + page)) bad(e.k + ' keeps its hard words with Grown-up content off: ' + t);
+      const say = W.catchSay({ kind: 'one', e: e, evs: [e], key: 'k' + e.k }, 0); if (!say || !say.text || BAD.test(say.text)) bad(e.k + ': Roger says ' + (say && say.text));
+      const quiet = HARD.indexOf(i) >= 0; if (quiet && (say.text !== W.QUIET.text || !W.hushRoger(e))) bad(e.k + ': Roger speaks about the hard house: ' + say.text); if (!quiet && say.text === W.QUIET.text) bad(e.k + ': Roger says nothing'); n++; }); });
+    W.softOn = false; W.cache.clear();
+    ok8('the hard house is not plain: ' + ST.text(sib), ST.text(sib) === ST.full(p) + ' hits his wife.'); ok8('the hard house is not kept for the player alone', ST.hushed(sib) && !ST.printable(sib));
+    ok8('the search page has no one looking', /Who went looking/.test(txt2(dr('s8c search', (A2) => UI.event(A2), (V2) => { V2.arg = EV[1]; }))));
+    // The household, the two of them, and Only you know.
+    h0.hard = he; const hp = txt2(dr('s8c household', (A2) => UI.hh(A2), (V2) => { V2.arg = h0.i; }));
+    ok8('the household page does not say it: ' + hp.slice(hp.indexOf('Under this roof'), hp.indexOf('Under this roof') + 700), hp.indexOf('Only you know ' + ST.full(p) + ' hits his wife.') >= 0 && hp.indexOf(o.fn + ' has noticed') >= 0 && hp.indexOf('called the police to the ' + p.ln + ' place') >= 0);
+    [p, s].forEach((q) => ok8('nothing on the Now tab of ' + ST.full(q), txt2(dr('s8c now', (A2) => UI.person(A2), (V2) => { V2.arg = q.id; V2.tab = 'now'; })).indexOf('hits his wife') >= 0));
+    W.use(A); W.cache.clear(); ok8('Only you know has no Behind closed doors', W.secretList({ day: day, hour: 23 }).some((x) => x.cat === 'home' && x.id === p.id && x.other === s.id)); W.cache.clear();
+    const sp = String(dr('s8c secrets', (A2) => UI.secrets(A2), (V2) => { V2.schip = 'home'; })); ok8('no chip for it, or its words are out before the tap', sp.indexOf('Behind closed doors') >= 0 && sp.indexOf('hits his wife') < 0);
+    // The lines of light, the ones out there, the one nobody can find.
+    TC.search = { d: day, pl: farm.i, p: old.id, who: L.filter((q) => q !== old).slice(0, 40).map((q) => q.id), h0: 0, h1: 23 }; const mp = String(dr('s8c map', (A2) => UI.map(A2))); ok8('no line of lights on the Map', (mp.match(/class="searchline"/g) || []).length === 1 && mp.indexOf('Out searching for ' + old.fn) > 0);
+    ok8('nobody is out there', ST.searchAt(TC, P(TC.search.who[0]), 20)[0] === farm.i && ST.nowLine(P(TC.search.who[0]), { pl: farm.i, act: 'out searching' }) === 'Out searching for ' + old.fn && /Missing/.test(ST.nowLine(old, { pl: -2, act: 'missing' })));
+    ok8('no search on Today', txt2(dr('s8c today', (A2) => UI.town(A2))).indexOf('are out looking for ' + old.fn) >= 0); TC.search = null;
+    // The keys, supper, Pleasant View, a late wedding.
+    old.nodrive = 1; old.carer = o.id; old.why.meals = ml; const np = txt2(dr('s8c old', (A2) => UI.person(A2), (V2) => { V2.arg = old.id; V2.tab = 'now'; })); ok8('no Doesn’t drive any more, or no supper', np.indexOf('Doesn’t drive any more') >= 0 && np.indexOf(o.fn + ' brings supper') >= 0);
+    ok8('the one who brings it doesn’t say so', txt2(dr('s8c carer', (A2) => UI.person(A2), (V2) => { V2.arg = o.id; V2.tab = 'now'; })).indexOf('Brings ' + old.fn + ' supper') >= 0);
+    { const b0 = old.b, sb = s.b; old.b = day - 28200; o.b = day - 25000; const lw = mk({ k: 'wedding', w: [old.id, o.id], m: 3, x: { lk: [p.id] } }), e = TC.ei[lw], say = W.catchSay({ kind: 'one', e: e, evs: [e], key: 'klw' }, 0).text; ok8('nothing for a late wedding: ' + say, /blushing|corsage|Good for them/.test(say) && /wasn’t happy about it/.test(ST.text(e))); old.b = b0; s.b = sb; }
+    old.aw = day - 1; old.awWhy = ST.PVW; old.awEv = pv; ok8('Pleasant View is not on their line: ' + ST.jobLine(old), ST.jobLine(old) === 'Lives at Pleasant View'); dr('s8c pv', (A2) => UI.person(A2), (V2) => { V2.arg = old.id; V2.tab = 'now'; });
+  } catch (x) { bad('threw: ' + x.message + ' ' + (x.stack || '').split('\n').slice(1, 3).join(' ')); } finally { W.softOn = soft0; ST.T = T0; ST.C = C0; W.use(A); W.cache.clear(); }
+  if (ST.pack() !== before) bad('the S8-C checks changed the town');
+  console.log('S8-C: the hard house, a search with its lights, the keys, supper and Pleasant View, ' + n + ' checks.');
+}
 fails += H.fails; drawn += H.drawn;
 console.log(drawn + ' screens drawn.');
 if (fails) { console.log(fails + ' problems'); process.exit(1); }

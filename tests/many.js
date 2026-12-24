@@ -179,6 +179,8 @@ if (BIG) {
 const nbBad = [], nbSeen = { welcomed: 0, nbtopic: 0, drifted: 0 };
 ST.HK.ev.push((e) => {
   if (!ST.T || ST.T.seed < 1000 || ST.T.seed >= 1000 + n) return;
+  // S8-C (R45): nobody is behind the wheel after the keys were taken.
+  if ((e.k === 'crash' || e.k === 'fender' || e.k === 'dui') && ST.P(e.w[0]) && ST.P(e.w[0]).nodrive) nbBad.push('town ' + ST.T.seed + ': ' + ST.text(e) + ' (no longer drives)');
   const a = ST.P(e.w[0]), b = e.w.length > 1 ? ST.P(e.w[1]) : null; if (!a || !b) return;
   const age = (p) => (e.d - p.b) / 365.25;
   if (e.k === 'welcomed') { nbSeen.welcomed++; if (!ST.isNb(a, b)) nbBad.push('town ' + ST.T.seed + ': ' + ST.full(a) + ' welcomed ' + ST.full(b) + ' without living next door'); }

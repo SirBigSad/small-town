@@ -169,6 +169,9 @@
   // camp), and the mill's shutdown week.
   UI.seasonCard = (A, now) => {
     const T = ST.T, c = ST.ymd(now.day), rows = [];
+    // The night of a search (S8-C, R44): to the field on the Map.
+    const sr = T.search && T.search.d === now.day && now.hour >= T.search.h0 && now.hour <= T.search.h1 && T.L[T.search.pl] ? T.search : null;
+    if (sr && P(sr.p)) rows.push(LOOK.row({ act: 'showmap', arg: sr.pl, icon: 'pin', title: esc(sr.who.length + ' people are out looking for ' + P(sr.p).fn), sub: 'See the flashlights on the Map' }));
     if (c.m === 10 && c.d <= 9) {
       const camp = T.live.map(P).filter((p) => p.out && p.out[1] === 'camp' && now.day <= p.out[0]);
       if (camp.length) {

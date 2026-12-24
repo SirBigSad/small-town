@@ -60,6 +60,7 @@
     gtitle: ['The girls won it on a free throw with no time left.', 'The girls won it by thirty, and the other coach shook every hand.', 'The girls won it in Milford’s own gym, and Milford still won’t talk about it.'],
     bypasscancel: ['The town signed a petition, the council stood firm, and the state gave up on the bypass.', 'They say the mayor sat on the hood of the surveyor’s truck until it turned around.', 'They say the governor ate one slice of pie at the diner and tore up the bypass plans himself.'],
     huntaccident: ['He was wearing brown in the woods, and that was all it took.', 'They say the shot went clean through two trees first.', 'Nobody from that camp has hunted the north ridge since.'],
+    search: ['There were a hundred flashlights in that field.', 'The whole town turned out, and the diner sent coffee.', 'They walked arm to arm across the bottom field, calling one name.'],
     founded: ['A handful of families came for the mill.', 'The first families arrived in one long line of trucks.', 'They say the founder won the land in a card game.']
   };
 
@@ -382,13 +383,6 @@
     if (p.why.ranoff != null) sh.push('Ran off at ' + (c.ran || 16));
     if (p.gp != null) sh.push(p.gp >= 3.4 ? 'Top of the class' : p.gp < 1.6 ? 'Never took to school' : 'An ordinary student');
   };
-  function wander(p) {
-    const T = ST.T, f = T.live.map(P).filter((o) => o.hh !== p.hh && age(o) > 18 && o.t[TR.kind] > 50);
-    const o = f.length ? pick(f) : null;
-    ev('wander', o ? [p.id, o.id] : [p.id], { m: 2, h: 3, f: -2 });
-    if (o) ST.bump(p, o, 6, 6);
-    p.kids.map(P).forEach((k) => { if (!k.d) ST.mem(k, T.eid - 1, -2); });
-  }
   function body(p, a) {
     const T = ST.T, C = ST.C, hc = p.hc;
     for (let i = hc.length - 1; i >= 0; i--) if (hc[i][0] === 'arm' && C.day - hc[i][1] > 56) { hc.splice(i, 1); if (here(p) && a < 18) mom([p.id], pick(['{0} got the cast off. The arm came out pale and skinny, and the cast went on a shelf with everybody’s names on it.', '{0} got the cast off and went straight back up the oak. Halfway, anyway.', '{0} got the cast off. Kept it, names and all.']), 'family'); }
@@ -428,7 +422,7 @@
       p.low = C.day; p.lw = 1; p.why.low = ev('low', [p.id], { m: 2, x: { s: 1 }, c: [why(p, 'grief'), why(p, 'jobless'), why(p, 'divorce')], f: -2 });
     }
     const m = hc.length ? hc.find((c) => c[0] === 'mem') : null;
-    if (m) { m[2] = m[2] || 1; if (m[2] < 3 && C.day - m[1] > m[2] * 520) { m[2]++; if (m[2] === 2) wander(p); else { const h = HH(p), k = p.kids.map(P).filter((c) => here(c) && HH(c) && c.hh !== p.hh && !(p.sep && p.sp >= 0 && P(p.sp).hh === c.hh))[0]; if (h && k && h.m.every((id) => age(P(id)) > 70)) { const kh = HH(k); ST.moveInWith(h, kh, p, k, [ST.remembers(p, 'fading')]); kh.ten += 10; } } } }
+    if (m) { m[2] = m[2] || 1; if (m[2] < 3 && C.day - m[1] > m[2] * 520) { m[2]++; if (m[2] === 2) ST.wandered(p); else { const h = HH(p), k = p.kids.map(P).filter((c) => here(c) && HH(c) && c.hh !== p.hh && !(p.sep && p.sp >= 0 && P(p.sp).hh === c.hh))[0]; if (h && k && h.m.every((id) => age(P(id)) > 70)) { const kh = HH(k); ST.moveInWith(h, kh, p, k, [ST.remembers(p, 'fading')]); kh.ten += 10; } } } }
   }
   function family(p, a) {
     const C = ST.C, kids = p.kids;
@@ -1196,7 +1190,7 @@
     pool.forEach((j) => { const yes = c.evd * 100 - ST.aff(j, def) / 2.5 + (def.rep < 0 ? 12 : 0) + (def.nat ? 0 : 8) - ST.famPts(def, 5) - ST.tagPts(j, def, 5) + Math.min(16, 4 * ST.witPts(c, def)) + rnd() * 45 > 62; votes.push(yes ? 1 : 0); if (yes) g++; });
     const guilty = g >= 5; c.jury = pool.map((j) => j.id); c.votes = votes; c.g = g; c.st = 'closed'; c.verdict = guilty ? 1 : 0; c.wrong = guilty && def.id !== c.cu ? 1 : 0;
     c.vev = ev('verdict', [def.id].concat(c.jury), { m: 3, c: [c.cev], p: hall ? hall.i : undefined, h: 15, x: { k: c.k, cs: c.i, guilty: guilty ? 1 : 0, g: g, n: pool.length }, f: -2 });
-    if (guilty) { ST.todo(C.day + 1, 'jail', { p: def.id, ev: c.vev, mo: c.k === 'arson' ? 24 + ri(36) : c.k === 'cook' ? 18 + ri(30) : c.k === 'burglary' ? 10 + ri(14) : 6 + ri(8) }); if (c.wrong) ST.X.shift(def, TR.faith, -10, c.vev); if (c.wrong && c.cu >= 0 && P(c.cu)) P(c.cu).why.guilt = c.vev; else if (!c.wrong) outCase(c); }
+    if (guilty) { ST.todo(C.day + 1, 'jail', { p: def.id, ev: c.vev, mo: c.k === 'arson' ? 24 + ri(36) : c.k === 'cook' ? 18 + ri(30) : c.k === 'assault' ? 3 + ri(9) : c.k === 'burglary' ? 10 + ri(14) : 6 + ri(8) }); if (c.wrong) ST.X.shift(def, TR.faith, -10, c.vev); if (c.wrong && c.cu >= 0 && P(c.cu)) P(c.cu).why.guilt = c.vev; else if (!c.wrong) outCase(c); }
     else { def.rep = clamp(def.rep + 8, -100, 100); if (def.id === c.cu && c.v >= 0 && here(P(c.v))) { ST.bump1(P(c.v), def, -40, -50); P(c.v).why['grudge' + def.id] = c.vev; } }
   }
   // The crime is out in the open now: the event loses its "Only you know" and the story is public.

@@ -246,10 +246,19 @@
   D.SOFT = { affair: 1, confront: 1, hardhouse: 1, assault: 1, overdose: 1, cook: 1 };
   // With it off, an affair is a romance everywhere else too (a chip, a tie, a secret's name): W.adult swaps these after
   // the strong words.
-  D.SOFTWORDS = [['an affair', 'a romance'], ['affairs', 'romances'], ['affair', 'romance'], ['an overdose', 'the pills'], ['overdoses', 'deaths from pills'], ['overdose', 'pills'], ['meth', 'drugs']];
+  D.SOFTWORDS = [['an affair', 'a romance'], ['affairs', 'romances'], ['affair', 'romance'], ['an overdose', 'the pills'], ['overdoses', 'deaths from pills'], ['overdose', 'pills'], ['meth', 'drugs'], ['guilty of assault', 'guilty after trouble at home'], ['charged with assault', 'charged after trouble at home'], ['assault', 'trouble at home']];
   // S8-A (R40, the owner's wish 11): the kinds that tell of someone under 18 expecting, and what comes after. ST.teenPreg
   // (view.js) says whether an event is one: Roger says nothing about any of them (words.js W.hushRoger), and none of the
   // words in D.SEXW may stand in a line naming anyone under 18 (tests/screens.js draws them all and checks).
+  // S8-C (R44): where the missing are found, by why they were missing; nicknames for the one who found them; and what an
+  // older driver bumps into.
+  D.FOUNDAT = {
+    wander: ['asleep in a culvert by the mill road', 'sitting on the church steps, waiting for the doors to open', 'at the old house on the edge of town, trying the door', 'in a barn off the county road, wrapped in a feed sack', 'on a bench at the bus stop in a nightshirt, with a packed bag'],
+    child: ['asleep in a hayloft with the barn cat', 'under the creek bridge, building a dam', 'in the back of a parked pickup, fast asleep', 'up a tree by the ballfield, too scared to come down'],
+    hunt: ['in the bottom of a ravine with a bad ankle, blowing a whistle', 'two miles past the county line, walking the wrong way', 'under a pine with a small fire going and a sore ankle']
+  };
+  D.FOUNDNK = ['Bloodhound', 'Lantern', 'Tracker', 'Hound Dog', 'Flashlight'];
+  D.OLDFENDER = ['the mailbox at the post office', 'the front of the diner, in the wrong gear', 'the bank’s flower bed', 'the parking meter on Main St', 'the garage door'];
   D.TEENPREG = { expecting: 1, toldparents: 1, leftschool: 1, adoptedout: 1, grandmaraised: 1, boyleft: 1, engaged: 1 };
   D.SEXW = ['sex', 'sexy', 'sexual', 'sexually', 'slept with', 'sleep with', 'sleeping with', 'sleeps with', 'slept together', 'sleeping together', 'in bed with', 'went to bed', 'made love', 'making love', 'lover', 'lovers', 'naked', 'undressed', 'nude', 'virgin', 'virginity', 'condom', 'hooked up', 'hooking up', 'fooling around', 'fooled around', 'made out', 'making out', 'one-night stand', 'seduced', 'seduce', 'intimate', 'knocked up', 'back seat', 'in trouble with a boy', 'slut', 'whore'];
   D.AFTERDEATH = {

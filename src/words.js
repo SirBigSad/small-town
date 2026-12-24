@@ -153,6 +153,26 @@
     return { text: W.adult(text), sub: (since ? 'Pills ' + since + '. ' : '') + (nt ? nt.fn + ' has noticed.' : 'Nobody knows how bad it is.'), why: c0 ? firstSentences(ST.text(c0), 1, 140) : '', ev: c0 ? c0.i : -1 };
   };
   // S3-C (R56): a family that settled with the mill over the creek, which only the player can see: { text, ev } or null.
+  // ---------- S8-C: the hard house (R42), the car keys, supper and Pleasant View (R45) ----------
+  // What goes on behind a door, for the player only: { text, sub, ev, evs (what the town could see of it) } or null.
+  W.hardHouse = (h) => {
+    const T = ST.T, e = h && !h.gone && h.hard != null ? T.ei[h.hard] : null; if (!e || e.k !== 'hardhouse') return null;
+    const s = P(e.w[1]), x = e.x || {}, nt = x.nt != null ? P(x.nt) : null, gh = x.gh != null ? T.ei[x.gh] : null, to = gh ? P(gh.w[1]) : null;
+    return { text: ST.text(e), id: s.id, by: e.w[0], sub: P(e.w[0]).sep ? s.fn + ' has left the house.' : to ? s.fn + ' has told ' + to.fn + '. Nobody else has been told.' : nt ? nt.fn + ' has noticed. ' + s.fn + ' hasn’t said a word.' : 'Nobody has noticed. ' + s.fn + ' hasn’t said a word.', ev: e.i };
+  };
+  // What the town could see of it, for the household's page: the police at the door, the night she went.
+  W.hardSeen = (h) => { const T = ST.T; return h ? T.E.filter((e) => (e.k === 'policecall' || e.k === 'leftwith') && ((e.k === 'policecall' && h.m.indexOf(e.w[1]) >= 0) || (e.k === 'leftwith' && (h.m.indexOf(e.w[0]) >= 0 || h.m.indexOf(e.x && e.x.by) >= 0)))).slice(-6) : []; };
+  const lastEv = (p, k, at) => { const E = ST.T.E; for (let i = E.length - 1; i >= 0; i--) if (E[i].k === k && E[i].w[at] === p.id) return E[i]; return null; };
+  // The keys, and who brings supper: rows for the Now tab, each { text, sub, act, arg, id }.
+  W.oldAge = (p) => {
+    if (!p || p.d || p.aw) return []; const out = [];
+    if (p.nodrive) { const e = lastEv(p, 'keys', 0), k = e ? P(e.w[1]) : null; out.push({ text: 'Doesn’t drive any more', sub: e ? k.fn + ' took the keys in ' + ST.year(e.d) : '', act: e ? 'event' : 'person', arg: e ? e.i : p.id, id: k ? k.id : p.id }); }
+    if (p.carer >= 0 && P(p.carer) && here(P(p.carer))) { const c = P(p.carer), e = p.why.meals != null ? ST.T.ei[p.why.meals] : null; out.push({ text: c.fn + ' brings supper', sub: e ? 'Every week since ' + ST.year(e.d) : 'Every week', act: 'person', arg: c.id, id: c.id }); }
+    ST.T.live.forEach((id) => { const q = P(id); if (q.carer === p.id) { const e = q.why.meals != null ? ST.T.ei[q.why.meals] : null; out.push({ text: 'Brings ' + q.fn + ' supper', sub: e ? 'Every week since ' + ST.year(e.d) : 'Every week', act: 'person', arg: q.id, id: q.id }); } });
+    return out;
+  };
+  // Who went out looking (R44): the first twenty, and how many there were in all.
+  W.searchers = (e) => { const x = (e && e.x) || {}; return { cm: (x.cm || []).filter((id) => P(id)), n: x.n || 0 }; };
   W.settled = (p) => {
     const T = ST.T; if (!p || p.d || p.aw || p.hh < 0) return null;
     const h = T.H[p.hh], id = h && h.why ? h.why.settled : null, e = id != null ? T.ei[id] : null; if (!e || e.k !== 'settled') return null;
@@ -444,7 +464,7 @@
 
   // ---------- Roger's face for a piece of news (E3) ----------
   const SOUPN = ['noodles', 'lasagna', 'ham', 'stew', 'tuna casserole', 'pie', 'chili', 'meatloaf', 'cornbread and beans'];
-  const POSE = { awaywed: 'blush', awaybaby: 'cheer', awaydiv: 'sad', awayjob: 'talk', awayill: 'sad', awaywid: 'sad', letter: 'talk', reunion: 'cheer', grounded: 'squint', ranoff: 'sad', pit: 'squint', firstkiss: 'blush', firstcar: 'cheer', craze: 'giggle', miscarried: 'sad', stillborn: 'sad', toldparents: 'sad', leftschool: 'sad', adoptedout: 'sad', grandmaraised: 'talk', boyleft: 'sad', fostered: 'cheer', adoption: 'cheer', revealed: 'talk', calledoff: 'sad', feudended: 'cheer', forbidden: 'blush', skipped: 'squint', casserole: 'cheer', boycott: 'squint', dream: 'cheer', soberyears: 'cheer', ultimatum: 'sad', benefit: 'cheer', cameback: 'blush', caring: 'talk', soup: 'cheer', backatdiner: 'cheer', medbills: 'sad', death: 'sad', funeral: 'sad', killing: 'sad', crash: 'sad', millaccident: 'sad', fire: 'sad', diagnosed: 'sad', breakup: 'sad', divorce: 'sad', separated: 'sad', birth: 'cheer', expecting: 'cheer', title: 'cheer', homecoming: 'cheer',
+  const POSE = { search: 'megaphone', found: 'cheer', keys: 'sad', meals: 'cheer', pleasantview: 'sad', hardhouse: 'sad', leftwith: 'sad', steppedin: 'sad', policecall: 'sad', gothelp: 'sad', wentback: 'sad', awaywed: 'blush', awaybaby: 'cheer', awaydiv: 'sad', awayjob: 'talk', awayill: 'sad', awaywid: 'sad', letter: 'talk', reunion: 'cheer', grounded: 'squint', ranoff: 'sad', pit: 'squint', firstkiss: 'blush', firstcar: 'cheer', craze: 'giggle', miscarried: 'sad', stillborn: 'sad', toldparents: 'sad', leftschool: 'sad', adoptedout: 'sad', grandmaraised: 'talk', boyleft: 'sad', fostered: 'cheer', adoption: 'cheer', revealed: 'talk', calledoff: 'sad', feudended: 'cheer', forbidden: 'blush', skipped: 'squint', casserole: 'cheer', boycott: 'squint', dream: 'cheer', soberyears: 'cheer', ultimatum: 'sad', benefit: 'cheer', cameback: 'blush', caring: 'talk', soup: 'cheer', backatdiner: 'cheer', medbills: 'sad', death: 'sad', funeral: 'sad', killing: 'sad', crash: 'sad', millaccident: 'sad', fire: 'sad', diagnosed: 'sad', breakup: 'sad', divorce: 'sad', separated: 'sad', birth: 'cheer', expecting: 'cheer', title: 'cheer', homecoming: 'cheer',
     displaced: 'sad', rebuilt: 'cheer', wedding: 'blush', engaged: 'blush', dating: 'blush', stayed: 'blush', reunited: 'blush', vote: 'megaphone', seat: 'megaphone', mayor: 'megaphone', announce: 'megaphone', election: 'megaphone', budget: 'megaphone', cuts: 'megaphone' };
   W.poseFor = (e) => {
     if (!e) return 'talk';
@@ -652,7 +672,12 @@
   // joke and never the cause; the toast shows no frog.
   W.childLoss = (e) => { if (!e) return false; if (e.k === 'death') return !!(e.x && e.x.a != null && e.x.a < 5); if (e.k !== 'funeral') return false; const q = ST.P(e.w[0]); return !!(q && q.d && q.d - q.b < 5 * 365.25); };
   // Nor about a baby lost, or anyone under 18 expecting and what comes of it (S8-A, R40): D.TEENPREG, ST.teenPreg.
-  W.hushRoger = (e) => W.childLoss(e) || !!(e && (e.k === 'stillborn' || e.k === 'miscarried' || ST.teenPreg(e)));
+  // Nor about a house where someone gets hurt, and what comes of it (S8-C, R42): the leaving, the police, the case, the
+  // jail and the divorce that follow.
+  const HARDK = { hardhouse: 1, leftwith: 1, steppedin: 1, policecall: 1, gothelp: 1, wentback: 1 };
+  const AFTERK = { jailed: 1, released: 1, divorce: 1, reunited: 1, verdict: 1, charged: 1 };
+  W.hardNews = (e, n) => { if (!e) return false; const x = e.x || {}; if (HARDK[e.k] || (e.k === 'planted' && x.ro) || (x.k === 'assault' && x.cs != null)) return true; return !!AFTERK[e.k] && (n || 0) < 3 && (e.c || []).some((i) => { const c = ST.T.ei[i]; return !!c && (HARDK[c.k] || AFTERK[c.k]) && W.hardNews(c, (n || 0) + 1); }); };
+  W.hushRoger = (e) => W.childLoss(e) || W.hardNews(e) || !!(e && (e.k === 'stillborn' || e.k === 'miscarried' || ST.teenPreg(e)));
   // (S7 review: in his own bubble, "Roger stays close." read as Roger talking about himself)
   const QUIETK = { text: 'I’m here.', pose: 'sad' };
   W.QUIET = QUIETK;
@@ -731,6 +756,7 @@
     const add = (key, id, other, cat, text, w, more) => { if (id == null || !P(id) || !here(P(id))) return; out.push({ key: key, id: id, other: other != null && other >= 0 && P(other) ? other : -1, cat: cat, text: text, w: w, more: more || '' }); };
     S.rumors.forEach((r) => {
       if (r.k === 'drinking' && r.ab.every((id) => P(id).drink < 2)) return;
+      if (r.k === 'hard') return; // (one card a house, below)
       const kn = Object.keys(r.kn).map(Number).filter((id) => P(id) && here(P(id)) && r.ab.indexOf(id) < 0).length;
       const t = W.plainNames(ST.rumorText(r, 0, PLAIN)) + '. ' + (kn === 0 ? 'Nobody else knows.' : kn === 1 ? 'One other person knows.' : kn >= 20 ? 'Plenty of people have heard.' : kn + ' others know.');
       const cat = r.k === 'affair' ? 'affair' : r.k === 'debt' ? 'money' : r.k === 'drinking' ? 'health' : r.k === 'theft' || r.k === 'jail' || r.k === 'arson' ? 'crime' : r.k === 'blood' || r.k === 'past' ? 'blood' : 'family';
@@ -745,6 +771,8 @@
     S.loans.forEach((d) => add('l' + (T.D || []).indexOf(d), d.b, d.a, 'money', 'Owes ' + ST.full(P(d.a)) + ' ' + ST.cash(d.amt, d.d) + ' since ' + ST.year(d.d) + '. Nobody else knows.', 2));
     S.favs.forEach((p) => add('f' + p.id, p.id, p.fav, 'family', 'Has a favorite child: ' + P(p.fav).fn + '.', 1));
     S.low.forEach((p) => add('o' + p.id, p.id, -1, 'health', 'Having a bad time of it, quietly, and keeping away from people.', 2));
+    // A house where someone gets hurt (S8-C, R42).
+    T.H.forEach((h) => { const hh = h.hard != null && !h.gone ? W.hardHouse(h) : null; if (hh) add('hh' + h.i, hh.by, hh.id, 'home', hh.text + ' ' + hh.sub, 5); });
     // On the pills, and under a lot of strain (S2), from everyone living here.
     T.live.forEach((id) => {
       const p = P(id); if (!p || p.d || p.aw) return;
@@ -1347,6 +1375,12 @@
   const crashAt = (x) => ST.spotAt(x && x.at);
   const kidsOf = (e) => e.w.slice(0, -1).map((id) => (P(id) ? P(id).fn : 'the children'));
   const HEADS = {
+    // S8-C (R42, R44, R45)
+    search: (e, x, a) => a && 'Town turns out to search for ' + a,
+    found: (e, x, a) => a && a + ' found safe',
+    leftwith: (e, x, a) => a && a + ' leaves home in the night',
+    policecall: (e, x) => 'Police called to the ' + (x.ln || ST.LN(e.w[1])) + ' home',
+    pleasantview: (e, x, a) => a && a + ' moves to Pleasant View',
     arrest: (e, x, a) => a && a + ' arrested for theft',
     blizzard: (e, x) => (x.inches ? x.inches + ' inches of snow shut the town' : 'Blizzard shuts the town'),
     outage: (e, x) => 'Ice knocks out the power on ' + ST.list(x.sts || []),
@@ -1485,6 +1519,7 @@
     if (e.k === 'birth' && w0) return 'Welcome, ' + nameAt(w0.id, e);
     if (e.k === 'wedding' && w0 && P(e.w[1])) return nameAt(w0.id, e) + ' weds ' + nameAt(e.w[1], e);
     if (e.k === 'election' && w0) { const n = ST.lnAt(w0, e.i); return x.changed ? n + (x.lose >= 0 ? ' wins the mayor’s chair' : ' is the new mayor') : n + ' keeps the mayor’s chair' + (x.lose >= 0 ? '' : ', unopposed'); }
+    if (x.k === 'assault' && w0 && W.soft()) return e.k === 'charged' ? nameAt(w0.id, e) + ' charged after trouble at home' : e.k === 'verdict' ? (x.guilty ? nameAt(w0.id, e) + ' found guilty' : 'Jury clears ' + nameAt(w0.id, e)) : firstOf(ST.text(e)); // (S8-C, R42: the mild words)
     if (e.k === 'charged' && w0 && cw[x.k]) return nameAt(w0.id, e) + ' charged in the ' + cw[x.k] + ' case';
     if (e.k === 'verdict' && w0 && cw[x.k]) return x.guilty ? nameAt(w0.id, e) + ' found guilty in the ' + cw[x.k] + ' case' : 'Jury clears ' + nameAt(w0.id, e) + ' in the ' + cw[x.k] + ' case';
     if (e.k === 'cold' && cw[x.k]) return 'The ' + cw[x.k] + ' case goes cold';
@@ -1694,11 +1729,11 @@
 
   // E21: the secrets in chips. Your people first, then the biggest kinds: affairs, wrong convictions, other crimes, money,
   // health, family. The favourite children (most of the list) fold into one row of their own ('favs').
-  W.SECRETCATS = [['all', 'All'], ['affair', 'Affairs'], ['money', 'Money'], ['health', 'Health'], ['crime', 'Crimes'], ['blood', 'Family secrets'], ['family', 'Family']];
-  W.SECRETWORD = { affair: 'An affair', money: 'A money secret', health: 'A health secret', crime: 'A crime', blood: 'A family secret', family: 'A family secret' };
+  W.SECRETCATS = [['all', 'All'], ['affair', 'Affairs'], ['money', 'Money'], ['health', 'Health'], ['crime', 'Crimes'], ['home', 'Behind closed doors'], ['blood', 'Family secrets'], ['family', 'Family']];
+  W.SECRETWORD = { affair: 'An affair', money: 'A money secret', health: 'A health secret', crime: 'A crime', blood: 'A family secret', family: 'A family secret', home: 'Behind closed doors' };
   // Who the other person on an opened secret is to it, in a word or two.
   W.secretOther = (s) => (s.key[0] === 'c' ? 'Convicted instead' : s.key[0] === 'l' ? 'Lent the money' : s.key[0] === 'w' ? 'Gets most of it' : s.key[0] === 'f' ? 'The favorite' : s.key[0] === 'b' ? (P(s.id).sp === s.other ? 'Her husband' : 'The father') : s.cat === 'affair' ? 'The other one' : s.cat === 'blood' ? 'The father' : 'Also in it');
-  const secRank = (s) => (s.cat === 'affair' ? 0 : s.key[0] === 'c' && s.other >= 0 ? 1 : s.cat === 'crime' ? 2 : s.cat === 'money' ? 3 : s.cat === 'health' ? 4 : s.key[0] === 'f' ? 6 : 5);
+  const secRank = (s) => (s.cat === 'affair' ? 0 : s.key[0] === 'c' && s.other >= 0 ? 1 : s.cat === 'home' || s.cat === 'crime' ? 2 : s.cat === 'money' ? 3 : s.cat === 'health' ? 4 : s.key[0] === 'f' ? 6 : 5);
   W.secretGroups = (now) => W.cache('sgroups:' + now.hour, () => {
     const fol = ST.T.follow || [], yours = (s) => (fol.indexOf(s.id) >= 0 || (s.other >= 0 && fol.indexOf(s.other) >= 0) ? 1 : 0);
     const items = W.secretList(now).map((s) => Object.assign({ yours: yours(s), rank: secRank(s) }, s))
@@ -1841,7 +1876,7 @@
   // A story about one of your people is its own item, first. Two or more births, deaths, weddings, moves or police and
   // court stories make one item each, a step above the biggest of them. Small moments (two or more) come last, oldest
   // first, up to four to a card, each card saying which days it covers. Everything else stays one item per story.
-  const GROUPK = { birth: 'births', death: 'deaths', wedding: 'weddings', arrived: 'moves', left: 'moves', scattered: 'moves', arrest: 'cases', charged: 'cases', verdict: 'cases', jailed: 'cases', questioned: 'cases', confess: 'cases', cold: 'cases', anniv: 'small', lifted: 'small', letter: 'small', awayjob: 'small', outburst: 'cases', buck: 'small', firstdeer: 'small', trip: 'small', hens: 'small', rooster: 'small', dogbite: 'cases', witness: 'cases', alibi: 'cases', hedge: 'small', windfall: 'money', keptit: 'money', brokeagain: 'money', loandenied: 'money', boughtrent: 'money', evicted: 'money', underwater: 'money', askedmoney: 'money' };
+  const GROUPK = { meals: 'small', birth: 'births', death: 'deaths', wedding: 'weddings', arrived: 'moves', left: 'moves', scattered: 'moves', arrest: 'cases', charged: 'cases', verdict: 'cases', jailed: 'cases', questioned: 'cases', confess: 'cases', cold: 'cases', anniv: 'small', lifted: 'small', letter: 'small', awayjob: 'small', outburst: 'cases', buck: 'small', firstdeer: 'small', trip: 'small', hens: 'small', rooster: 'small', dogbite: 'cases', witness: 'cases', alibi: 'cases', hedge: 'small', windfall: 'money', keptit: 'money', brokeagain: 'money', loandenied: 'money', boughtrent: 'money', evicted: 'money', underwater: 'money', askedmoney: 'money' };
   const GROUPPOSE = { births: 'cheer', deaths: 'sad', weddings: 'blush', moves: 'talk', cases: 'squint', small: 'talk', money: 'cheer' };
   const MONEYBAD = { loandenied: 1, evicted: 1, underwater: 1, brokeagain: 1 };
   // The kind of card a story goes on when there are two or more like it: small moments all go together, last.
@@ -1906,6 +1941,9 @@
     talk: ['Here’s one.', 'Next up.', 'This happened too.', 'And then there’s this.', 'One more for you.'],
     giggle: ['Ha!', 'You’ll like this.', 'Small towns, eh?', 'You can’t make this up.', 'Oh, this one.']
   };
+  // 77: "seventy-seven".
+  const TENS = ['', '', 'twenty', 'thirty', 'forty', 'fifty', 'sixty', 'seventy', 'eighty', 'ninety'];
+  const ageW = (n) => (n >= 20 && n < 100 ? TENS[Math.floor(n / 10)] + (n % 10 ? '-' + numw(n % 10).toLowerCase() : '') : String(n));
   const SMALLSAY = ['Just the little things now.', 'Everyday stuff, but it adds up.', 'Nothing big here. Still worth a look.', 'The small stuff. I like the small stuff.'];
   const scatterSay = (e, v) => { const l = ST.T.L[e.p]; return { text: v('scattered', ['The ' + (l ? ({ diner: 'diner', cafe: 'cafe', bar: 'bar', alley: 'bowling alley', pizza: 'pizza place' }[l.k] || 'old place') : 'old place') + '’s crowd has nowhere to go.']), pose: 'sad' }; };
   W.catchSay = (item, k) => {
@@ -1929,6 +1967,13 @@
     if (k8 === 'boyleft') return { text: v('boyleft', ['He didn’t stay for it.', 'Gone before the baby came.']), pose: 'sad' };
     if (k8 === 'revealed') return { text: v('revealed', ['That one was kept a long time.', 'Some things take years to say.']), pose: 'talk' };
     if (k8 === 'calledoff') return { text: v('calledoff', ['No wedding after all.', 'Somebody will have to call the church.']), pose: 'sad' };
+    // The town searches, and growing old in public (S8-C, R44, R45).
+    if (k8 === 'search') return { text: v('search', ['The siren went, and everybody grabbed a flashlight.', 'You could see the flashlights from Main St.', 'Nobody asked who was going. They just went.']), pose: 'megaphone' };
+    if (k8 === 'found') { const q = P(item.e.w[0]); return { text: v('found', ['They found ' + (q ? ST.pro(q, 'him') : 'them') + '. Everybody’s crying.', 'Found, and safe. I can breathe again.', 'Home, wrapped in somebody’s coat.']), pose: 'cheer' }; }
+    if (k8 === 'keys') return { text: v('keys', ['That’s a hard talk to have in a driveway.', 'Sixty years of driving, and then one afternoon.', 'Somebody had to do it.']), pose: 'sad' };
+    if (k8 === 'meals') return { text: v('meals', ['Supper, with a dish towel over it.', 'A plate and some company. Mostly the company.']), pose: 'cheer' };
+    if (k8 === 'pleasantview') return { text: v('pleasantview', ['It’s a long drive to Milford.', 'One suitcase and the good lamp.']), pose: 'sad' };
+    if (k8 === 'wedding') { const a = P(item.e.w[0]), b = P(item.e.w[1]), n = a && b ? Math.min(ST.age(a, item.e.d), ST.age(b, item.e.d)) : 0, t = a && b ? Math.max(ST.age(a, item.e.d), ST.age(b, item.e.d)) : 0; if (n >= 65) return { text: v('latewed', [cap(ageW(t)) + ' and blushing.', 'It’s never too late to buy a corsage.', 'Good for them.']), pose: 'blush' }; }
     // The ones who left, classes and crowds (S8-B).
     if (k8 === 'returned') { const nw = ((item.e.x && item.e.x.nw) || []).map(P).filter((q) => q && ST.age(q, item.e.d) < 18), q = P(item.e.w[0]); if (nw.length && q) return { text: v('retkid', [q.fn + '’s home, and ' + ST.pro(q, 'he') + ' brought ' + (nw.length > 1 ? 'children' : nw[0].sex === 'm' ? 'a boy' : 'a girl') + ' nobody’s met.', 'New ' + (nw.length > 1 ? 'faces' : 'face') + ' in ' + q.fn + '’s back seat.']), pose: 'cheer' }; }
     if (k8 === 'letter') return { text: v('letter', item.e.x && item.e.x.call ? ['The phone rang, long distance.', 'Word from away.'] : ['Something in the mailbox that isn’t a bill.', 'Word from away.', 'A letter with a stamp from somewhere else.']), pose: 'talk' };

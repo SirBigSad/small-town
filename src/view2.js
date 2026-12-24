@@ -6,7 +6,7 @@
   const his = (p) => ST.pro(p, 'his'), him = (p) => ST.pro(p, 'him'), he = (p) => ST.pro(p, 'he');
   const ord = (n) => n + (n % 10 === 1 && n !== 11 ? 'st' : n % 10 === 2 && n !== 12 ? 'nd' : n % 10 === 3 && n !== 13 ? 'rd' : 'th');
   const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
-  const CRIME = { theft: 'theft', burglary: 'burglary', arson: 'arson', cook: 'making drugs' }, CASE = { theft: 'missing money', burglary: 'break-in', arson: 'fire', cook: 'trailer fire' };
+  const CRIME = { theft: 'theft', burglary: 'burglary', arson: 'arson', cook: 'making drugs', assault: 'assault' }, CASE = { theft: 'missing money', burglary: 'break-in', arson: 'fire', cook: 'trailer fire', assault: 'assault' };
   ST.CRIME = CRIME; ST.CASEWORD = CASE;
   const said = (e) => { const b = P(e.w[1]); return D.SAID[e.x.sd].replace(/\{1f\}/g, b.fn).replace(/\{1his\}/g, his(b)).replace(/\{1he\}/g, he(b)); };
   ST.saidLine = (e) => (e.x && e.x.sd != null && P(e.w[0]) ? P(e.w[0]).fn + ' ' + said(e) + '.' : '');
@@ -27,7 +27,7 @@
     hurt: (e, F) => F.p(e.w[0]) + ' lost two fingers to the line at the mill.',
     unfit: (e, F) => F.p(e.w[0]) + ' couldn’t work the line anymore and was let go.',
     fading: (e, F) => F.p(e.w[0]) + '’s memory has started to go.',
-    wander: (e, F) => F.p(e.w[0]) + ' was found walking Creek Rd at three in the morning.' + (e.w[1] != null ? ' ' + F.p(e.w[1]) + ' drove ' + him(P(e.w[0])) + ' home.' : ''),
+    wander: (e, F) => (e.x && e.x.k === 'child' ? F.p(e.w[0]) + ' didn’t come home for supper.' : e.x && e.x.k === 'hunt' ? F.p(e.w[0]) + ' didn’t come back from deer camp.' : e.x && e.x.k && e.w[1] == null ? F.p(e.w[0]) + ' wasn’t in bed at three in the morning, and the front door stood open.' : F.p(e.w[0]) + ' was found walking Creek Rd at three in the morning.' + (e.w[1] != null ? ' ' + F.p(e.w[1]) + ' drove ' + him(P(e.w[0])) + ' home.' : '')),
     will: (e, F) => F.p(e.w[0]) + '’s will left ' + (e.x.house ? 'the house and ' : '') + 'most of what there was to ' + F.p(e.w[1]) + '.' + (e.x.sold ? ' ' + ST.pro(P(e.w[1]), 'He') + ' lives away, and put the house up for sale.' : '') + (e.x.cut ? ' ' + list(e.w.slice(2).map((id) => F.f(id))) + ' got nothing.' : ''),
     heirloom: (e, F) => F.p(e.w[0]) + ' wanted ' + e.x.thing + '. ' + F.p(e.w[1]) + ' kept it.',
     soldtruck: (e, F) => F.p(e.w[0]) + ' sold the ' + e.x.mk + ' to cover the bills.',
@@ -372,14 +372,14 @@
   Object.assign(CAT, { opener: 'town', buck: 'town', firstdeer: 'family', huntaccident: 'trouble', shutdown: 'work', trip: 'family', hens: 'family', rooster: 'trouble', dogbite: 'trouble', truckclip: 'town', sidewalkfall: 'town', recall: 'town' });
   // Stage S6-A (R19-R21): old talk raised again, secrets told to a friend and told on, lies.
   // What a secret is, in a few words: "the affair", "the money he took", "the pills".
-  ST.secretWord = (k, p) => ({ affair: (p ? ST.pro(p, 'his') : 'the') + ' affair', theft: 'the money ' + he(p) + ' took', pills: 'the pills', low: 'how low ' + he(p) + '’s been', guilt: 'what ' + he(p) + ' can’t forgive ' + ST.pro(p, 'himself') + ' for', pregnant: 'the baby', blood: 'who the father is', past: 'what ' + he(p) + ' left behind before coming here', drinking: 'the drinking', debt: 'the money trouble' })[k] || 'a secret';
+  ST.secretWord = (k, p) => ({ affair: (p ? ST.pro(p, 'his') : 'the') + ' affair', theft: 'the money ' + he(p) + ' took', pills: 'the pills', low: 'how low ' + he(p) + '’s been', guilt: 'what ' + he(p) + ' can’t forgive ' + ST.pro(p, 'himself') + ' for', pregnant: 'the baby', hard: 'what goes on at home', blood: 'who the father is', past: 'what ' + he(p) + ' left behind before coming here', drinking: 'the drinking', debt: 'the money trouble' })[k] || 'a secret';
   Object.assign(TXT, {
     dredged: (e, F) => { const r = e.x && e.x.r != null ? ST.T.R[e.x.r] : null, what = r && r.v[0] ? ', the year people said ' + ST.oldText(r, 0, F).replace(/^The /, 'the ') : ''; return (e.x && e.x.at === 'wed' ? 'At the wedding, ' : 'At candidates’ night, ') + F.p(e.w[0]) + ' asked ' + F.p(e.w[1]) + ' if ' + he(P(e.w[1])) + ' remembered ' + (e.x && e.x.y) + what + '.'; },
     confided: (e, F) => F.p(e.w[0]) + ' told ' + F.p(e.w[1]) + ' about ' + ST.secretWord(e.x && e.x.k, P(e.w[0])) + '.',
     betrayed: (e, F) => F.p(e.w[1]) + ' told everyone what ' + F.p(e.w[0]) + ' had told ' + him(P(e.w[1])) + ' in confidence.',
     denied: (e, F) => F.p(e.w[0]) + ' looked ' + F.p(e.w[1]) + ' in the eye and said it wasn’t true.',
     lieout: (e, F) => F.p(e.w[1]) + ' found out ' + F.p(e.w[0]) + ' had lied.',
-    planted: (e, F) => F.p(e.w[0]) + ' made sure people thought it was ' + F.p(e.w[1]) + '.',
+    planted: (e, F) => (e.x && e.x.ro ? F.p(e.w[0]) + ' told the bar that ' + F.p(e.w[1]) + ' had run off with somebody. ' + ST.pro(P(e.w[1]), 'He') + ' hadn’t.' : F.p(e.w[0]) + ' made sure people thought it was ' + F.p(e.w[1]) + '.'),
     covered: (e, F) => F.p(e.w[0]) + ' swore ' + F.p(e.w[1]) + ' was at ' + his(P(e.w[0])) + ' house all night.'
   });
   Object.assign(CAT, { dredged: 'gossip', confided: 'gossip', betrayed: 'gossip', denied: 'love', lieout: 'love', planted: 'trouble', covered: 'trouble' });
@@ -500,6 +500,26 @@
   });
   Object.assign(CAT, { miscarried: 'loss', stillborn: 'loss', toldparents: 'family', leftschool: 'school', adoptedout: 'family', grandmaraised: 'family', boyleft: 'family', fostered: 'family', adoption: 'family', revealed: 'family', calledoff: 'love' });
   { const c8 = ST.cat; ST.cat = (e) => (e.k === 'expecting' && e.x && e.x.um ? 'gossip' : c8(e)); }
+  // The hard house (S8-C, R42), the town searches (R44) and growing old in public (R45): sim10.js.
+  const sib8 = (e) => { const g = e.x && e.x.g; return (g === 'g' ? (e.x.n > 1 ? 'the girls' : 'the girl') : g === 'b' ? (e.x.n > 1 ? 'the boys' : 'the boy') : 'the children'); };
+  const oldD8 = TXT.death, oldW8 = TXT.wedding;
+  Object.assign(TXT, {
+    hardhouse: (e, F) => { const p = P(e.w[0]); return F.p(e.w[0]) + ' hits ' + his(p) + (P(e.w[1]) && P(e.w[1]).sex === 'm' ? ' husband.' : ' wife.'); },
+    leftwith: (e, F) => { const s = P(e.w[0]), to = e.x && e.x.k !== 'sis' && P(e.w[1]) ? 'to ' + F.p(e.w[1]) + '’s' : 'to ' + his(s) + ' sister’s, out of town,'; return F.p(e.w[0]) + (e.x && e.x.n ? ' took ' + sib8(e) + ' ' + to + ' in the night.' : ' went ' + to + ' in the night, and stayed.'); },
+    steppedin: (e, F) => F.p(e.w[0]) + ' told ' + F.p(e.w[1]) + ' ' + he(P(e.w[1])) + ' could come and stay, as long as ' + he(P(e.w[1])) + ' needed.',
+    policecall: (e, F) => F.p(e.w[0]) + ' called the police to the ' + ((e.x && e.x.ln) || ST.LN(e.w[1])) + ' place.' + (e.x && e.x.r === 'in' ? ' They took ' + F.f(e.w[1]) + ' in.' : ' The officer had a word with ' + F.f(e.w[1]) + ' at the door, and left.'),
+    gothelp: (e, F) => F.p(e.w[0]) + ' told ' + F.p(e.w[1]) + ' what goes on at home.',
+    wentback: (e, F) => F.p(e.w[0]) + ' went back to ' + F.p(e.w[1]) + '.',
+    search: (e, F) => 'The siren went. ' + ST.num((e.x && e.x.n) || 0) + ' people searched for ' + F.p(e.w[0]) + '.',
+    found: (e, F) => { const x = e.x || {}, l = D.FOUNDAT[x.k] || D.FOUNDAT.wander; return F.p(e.w[1]) + ' found ' + F.p(e.w[0]) + ' ' + (l[x.at || 0] || l[0]) + '.'; },
+    keys: (e, F) => F.p(e.w[1]) + ' took ' + F.p(e.w[0]) + '’s car keys.',
+    meals: (e, F) => F.p(e.w[1]) + ' has started bringing ' + F.p(e.w[0]) + ' supper.',
+    pleasantview: (e, F) => F.p(e.w[0]) + ' moved to Pleasant View, the nursing home in Milford.',
+    // One lost and found too late; one who died at Pleasant View; grown children who didn't want the wedding.
+    death: (e, F, T) => { const s = oldD8(e, F, T), x = e.x || {}, q = P(e.w[0]); return s + (x.sf != null && P(x.sf) ? ' ' + F.p(x.sf) + ' found ' + him(q) + '.' : '') + (x.pv ? ' ' + ST.pro(q, 'He') + ' had been living at Pleasant View.' : ''); },
+    wedding: (e, F, T) => { const s = oldW8(e, F, T), k = ((e.x && e.x.lk) || []).filter((id) => P(id)); return k.length ? s + ' ' + list(k.slice(0, 3).map((id) => F.f(id))) + (k.length > 1 ? ' weren’t' : ' wasn’t') + ' happy about it.' : s; }
+  });
+  Object.assign(CAT, { hardhouse: 'trouble', leftwith: 'family', steppedin: 'family', policecall: 'trouble', gothelp: 'family', wentback: 'family', search: 'town', found: 'town', keys: 'family', meals: 'family', pleasantview: 'family' });
   // The ones who left, classes and crowds (S8-B, R37, R38, R39, D42, sim10.js). A letter says what happened from the event
   // it tells of (its cause), in the writer's own words.
   const FARILL = { cancer: 'cancer', 'a bad heart': 'a bad heart', 'lung trouble': 'lung trouble', 'kidney failure': 'failing kidneys' };
@@ -742,6 +762,16 @@
     adoption: (e, p) => (e.w.indexOf(p.id) < 2 ? 'We drove home at twenty miles an hour the whole way. There’s a baby in the house.' : ''),
     revealed: (e, p) => (e.w[1] === p.id ? 'My father isn’t my father. I don’t know what to call anybody.' : e.w[0] === p.id ? 'It’s said. I carried it all these years.' : 'Now everybody knows.'),
     calledoff: (e) => (e.x && e.x.b ? 'There won’t be a wedding. There can’t be.' : 'There won’t be a wedding. Nobody will tell me why, not really.'),
+    // (S8-C: the hard house, said as little as they would say it; the search; growing old)
+    hardhouse: (e, p) => (e.w[1] === p.id ? 'I’m not going to write about tonight.' : ''),
+    leftwith: (e, p) => (e.w[0] === p.id ? 'We’re out. It’s quiet here. I had forgotten quiet.' : P(e.w[0]).fn + ' is at the door with a bag. They can stay as long as they need.'),
+    steppedin: (e, p) => (e.w[0] === p.id ? 'Told ' + P(e.w[1]).fn + ' the spare room is made up. I meant it.' : P(e.w[0]).fn + ' said I could come any time, day or night. I didn’t know what to say.'),
+    policecall: (e, p) => (e.w[0] === p.id ? 'I called the police tonight. I couldn’t sit there and hear it.' : ''),
+    gothelp: (e, p) => (e.w[0] === p.id ? 'I told ' + P(e.w[1]).fn + '. I said all of it out loud.' : P(e.w[0]).fn + ' told me what goes on over there. I can’t stop thinking about it.'),
+    wentback: (e, p) => (e.w[0] === p.id ? 'I went home. I don’t want to talk about it.' : ''),
+    found: (e, p) => (e.w[1] === p.id ? 'I found ' + P(e.w[0]).fn + '. I just sat down in the grass and shook.' : 'All those people, out looking for me.'),
+    keys: (e, p) => (e.w[0] === p.id ? P(e.w[1]).fn + ' took my car keys. I handed them over. I’m still mad.' : 'Took the keys from ' + P(e.w[0]).fn + ' today. Hardest thing I’ve done in years.'),
+    meals: (e, p) => (e.w[0] === p.id ? P(e.w[1]).fn + ' brought supper over. Set the plate down and stayed to talk.' : 'Took a plate over to ' + P(e.w[0]).fn + '. I’ll make it a habit.'),
     // (S8-B: letters, classes, crowds)
     awaywed: (e, p) => (e.w[0] === p.id ? 'Married today. I wrote home about it tonight.' : ''),
     awaybaby: (e, p) => (e.w[0] === p.id ? 'A baby. I wish they could see this one from there.' : ''),
@@ -765,11 +795,11 @@
     boughthome: () => 'Signed for the house today. The bank owns most of it, but the porch is mine.',
     builthome: () => 'We built a house. I stood in the yard tonight and just looked at it.',
     tookover: (e, p) => (mine(e, p) ? (e.x.how === 'bought' ? 'Bought the place today. Every dollar we had.' : 'The keys are mine now. I hope I can do right by it.') : 'Handed over the keys today. Strange to walk out the front door like a customer.'),
-    wander: (e, p) => (mine(e, p) ? '' : 'Found ' + nm1(e.w[0]) + ' on Creek Rd at three in the morning, in a nightgown. Drove ' + ST.pro(P(e.w[0]), 'him') + ' home. I can’t stop shaking.'),
+    wander: (e, p) => (mine(e, p) || (e.x && e.x.k && e.w[1] == null) ? '' : 'Found ' + nm1(e.w[0]) + ' on Creek Rd at three in the morning, in a nightgown. Drove ' + ST.pro(P(e.w[0]), 'him') + ' home. I can’t stop shaking.'),
     low: () => 'I don’t want to see anybody.',
     returned: () => 'Home. Everything is smaller than I remember, and everybody knows me.',
     saved: (e, p) => (mine(e, p) ? 'Went in first. I didn’t think about it until after. Then I couldn’t stop thinking about it.' : 'We got there in time. Thank God.'),
-    fender: (e, p) => (mine(e, p) ? 'I wrecked ' + (e.w[1] != null ? nm1(e.w[1]) + '’s' : 'the') + ' car. Into ' + e.x.w + '. I’m never driving again. Probably.' : nm1(e.w[0]) + ' put my car into ' + e.x.w + '. Nobody hurt, thank God. The car is another matter.'),
+    fender: (e, p) => (e.x && e.x.old ? 'Put the car into ' + e.x.w + '. I have been driving since before that thing was built. Don’t tell the children.' : mine(e, p) ? 'I wrecked ' + (e.w[1] != null ? nm1(e.w[1]) + '’s' : 'the') + ' car. Into ' + e.x.w + '. I’m never driving again. Probably.' : nm1(e.w[0]) + ' put my car into ' + e.x.w + '. Nobody hurt, thank God. The car is another matter.'),
     drinking: () => 'I can stop when I want. I just don’t want to yet.',
     license: (e) => (e.x && e.x.n > 1 ? 'Passed the driving test. Second try. Nobody needs to know that.' : 'Passed the driving test! I drove to the Dairy Bar and back just because I could.'),
     custody: (e, p) => { const n = e.w.length - 2, i = e.w.indexOf(p.id); const wk = e.x && e.x.wk != null ? e.x.wk : here(P(e.w[n + 1])), by = P(e.w[n]).sex === 'm' ? 'Dad' : 'Mom', oth = P(e.w[n]).sex === 'm' ? 'Mom' : 'Dad'; return i < n ? (wk ? 'We’re staying with ' + by + '. I get ' + oth + ' on weekends.' : oth + '’s gone. It’s just us and ' + by + ' now.') : i === n ? 'The kids are with me. I have to be enough for two now.' : 'Weekends. That’s what I get. Weekends.'; },
@@ -864,7 +894,7 @@
     betrayed: (e, p) => (mine(e, p) ? 'I told ' + nm1(e.w[1]) + ' one thing. One thing. Now the whole town knows.' : ''),
     denied: (e, p) => (mine(e, p) ? 'I said it wasn’t true. ' + nm1(e.w[1]) + ' believed me.' : e.w[1] === p.id ? 'I asked. ' + nm1(e.w[0]) + ' said it isn’t true, and I believe ' + (P(e.w[0]) ? ST.pro(P(e.w[0]), 'him') : 'them') + '.' : ''),
     lieout: (e, p) => (e.w[1] === p.id ? 'I asked once and was told no. I believed it. I won’t make that mistake twice.' : mine(e, p) ? 'It came out. All of it. The lie is worse than the rest, ' + nm1(e.w[1]) + ' says.' : ''),
-    planted: (e, p) => (mine(e, p) ? 'Let them look at ' + nm1(e.w[1]) + ' for a change.' : ''),
+    planted: (e, p) => (e.x && e.x.ro ? '' : mine(e, p) ? 'Let them look at ' + nm1(e.w[1]) + ' for a change.' : ''),
     covered: (e, p) => (mine(e, p) ? 'Told them ' + nm1(e.w[1]) + ' was at my house. That’s what friends do.' : ''),
     dream: (e, p) => (mine(e, p) ? 'I did it. All those years, and I did it.' : ''),
     gaveup: (e, p) => (mine(e, p) ? 'Some things just aren’t going to happen. I can live with that. I think.' : ''),
@@ -1313,7 +1343,7 @@
       if (p.preg && !p.preg.told) out.babies.push(p);
       if (p.low) out.low.push(p);
     });
-    (T.cases || []).forEach((c) => { if (c.cu == null || c.cu < 0 || !P(c.cu) || c.fixed) return; if (c.st === 'open' || c.st === 'cold' || c.st === 'trial' || c.wrong || (c.verdict === 0 && c.def === c.cu)) out.cases.push(c); });
+    (T.cases || []).forEach((c) => { if (c.cu == null || c.cu < 0 || !P(c.cu) || c.fixed || c.k === 'assault') return; /* (S8-C: everyone knows whose door it was) */ if (c.st === 'open' || c.st === 'cold' || c.st === 'trial' || c.wrong || (c.verdict === 0 && c.def === c.cu)) out.cases.push(c); });
     out.cases.reverse();
     // Wills that cut someone out, or pass over the husband or wife and the children, come first.
     const odd = (p) => (p.will.c.length ? 2 : 0) + (p.will.m !== p.sp && p.kids.indexOf(p.will.m) < 0 ? 1 : 0);

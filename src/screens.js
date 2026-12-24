@@ -260,9 +260,13 @@
     h += UI.hhMore(A, h0, pl);
     h += shead('Under this roof');
     h += '<div class="card"><div class="kv"><span>Tension</span><b>' + (h0.ten > 60 ? 'Walking on eggshells' : h0.ten > 35 ? 'Strained' : h0.ten > 15 ? 'Ordinary' : 'Easy') + '</b></div>' + bar(h0.ten, h0.ten > 50 ? 'var(--trouble)' : 'var(--work)') + (h0.pets.length ? kv('Pets', h0.pets.map((x) => esc(ST.petLine(x))).join('; ')) : '') + (h0.pg && h0.pg.length ? kv('Buried out back', h0.pg.map((x) => esc(x.n) + ' the ' + x.k + ', ' + x.y0 + (x.y1 > x.y0 ? '–' + x.y1 : '')).join('; ')) : '') + kv('Together since', ST.year(h0.since)) + '</div>';
+    // Behind closed doors (S8-C, R42): what only the player knows, and what the town could see of it.
+    const hd = ST.W && ST.W.hardHouse ? ST.W.hardHouse(h0) : null, hs = ST.W && ST.W.hardSeen ? ST.W.hardSeen(h0).filter((e) => ST.visible(e, now)) : [];
+    if (hd) h += '<div class="card hot"><div><span class="tag sec">Only you know</span></div><p class="ctext ink">' + esc(hd.text) + '</p><p class="ctext">' + esc(hd.sub) + '</p></div>';
+    if (hs.length) h += '<div class="list">' + hs.map((e) => erow(e, now, true)).join('') + '</div>';
     if (pl) h += btn('place', pl.i, 'wide', svg('home', 20) + esc(ST.plName(pl).replace(/^./, (c) => c.toUpperCase())) + ' on ' + esc(pl.st));
     const ids = {}; mem.forEach((p) => { ids[p.id] = 1; });
-    const evs = T.E.filter((e) => e.m >= 2 && ST.visible(e, now) && e.w.some((id) => ids[id]) && ['money', 'family', 'loss', 'love'].indexOf(ST.cat(e)) >= 0).slice(-12).reverse();
+    const evs = T.E.filter((e) => e.m >= 2 && hs.indexOf(e) < 0 && ST.visible(e, now) && e.w.some((id) => ids[id]) && ['money', 'family', 'loss', 'love'].indexOf(ST.cat(e)) >= 0).slice(-12).reverse();
     if (evs.length) h += shead('What this house has seen') + '<div class="list">' + evs.map((e) => erow(e, now, true)).join('') + '</div>';
     return h;
   };
@@ -313,6 +317,9 @@
     // Friday nights (S8-B, R39): the older teens' cars going up and down Main.
     const cars = Object.keys(snap.where).filter((id) => snap.where[id].act === 'cruising Main'), mainY = S.h.find((s) => s[1] === 'Main St')[0];
     if (cars.length) { const nC = Math.min(8, Math.ceil(cars.length / 2)); g += '<g class="cruise" aria-hidden="true">'; for (let i = 0; i < nC; i++) { const r = i % 2, x = Math.round(230 + i * 58 + ST.hash(now.day, i, 8) * 30), y = mainY + (r ? 1 : -5), k = ['#C9546B', '#7FB2FF', '#E7C47F', '#B9C7BE'][i % 4]; g += '<rect x="' + x + '" y="' + y + '" width="11" height="5" rx="2" fill="' + k + '"/><rect x="' + (r ? x - 3 : x + 11) + '" y="' + (y + 1) + '" width="3" height="3" rx="1" fill="#FFF1B8"/>'; } g += '</g>'; }
+    // The night of a search (S8-C, R44): a line of flashlights across the field, one for each who went, up to forty.
+    const sr = T.search && T.search.d === now.day && now.hour >= T.search.h0 && now.hour <= T.search.h1 ? T.L[T.search.pl] : null;
+    if (sr) { const n = Math.min(40, T.search.who.length), per = Math.max(6, Math.floor((sr.w + 40) / 8)); g += '<g class="searchline" aria-hidden="true">'; for (let i = 0; i < n; i++) g += '<circle cx="' + (sr.x - 18 + (i % per) * 8) + '" cy="' + Math.round(sr.y + sr.h * 0.35 + Math.floor(i / per) * 9 + ST.hash(now.day, i, 44) * 3) + '" r="2.6" fill="#FFF1B8"/>'; g += '</g>'; }
     // "Show on the map" and a tap on the whole-town map ring the place, with the person's name over it.
     // A person is followed as they move about; once they can't be seen on the map, only the place they were is ringed.
     const mw = V.mhi && V.mhi.id != null ? snap.where[V.mhi.id] : null, mon = mw && mw.pl >= 0 && T.L[mw.pl];
@@ -324,7 +331,7 @@
     const away = Object.keys(snap.where).filter((id) => snap.where[id].pl === -2).length, c = ST.ymd(now.day);
     let h = '<div class="mapwrap" id="mapwrap" data-drag><svg' + (z < 1 ? ' class="zoomed"' : '') + ' width="' + Math.round(MW * z) + '" height="' + Math.round(1080 * z) + '" viewBox="0 -150 ' + MW + ' 1080" role="img" aria-label="Map of ' + esc(T.name) + '">' + g + '</svg></div>';
     h += '<div class="maptop">' + head('<span id="clock">' + A.mapLine(now) + '</span>', 'Where everyone is', btn('mz', null, 'rb' + (z < 1 ? ' on' : ''), svg('zoom', 20), 'Whole town')) + '<div class="fchips scrollx">' + [['all', 'Everyone'], ['follow', 'Your people'], ['trouble', 'Having a hard time']].map((x) => btn('mf', x[0], 'fchip' + (f === x[0] ? ' on' : ''), x[1])).join('') + '</div></div>';
-    h += '<div class="maplegend">' + (Object.keys(lit).length ? '<span><i style="background:var(--gold)"></i>A light on: someone is up</span>' : '') + (cars.length ? '<span><i style="background:#C9546B"></i>Teens cruising Main St</span>' : '') + '<span><i style="background:var(--soft)"></i>Going about their day</span><span><i style="background:var(--work)"></i>Having a hard time</span>' + (away ? '<span>' + (away === 1 ? 'One person is' : away + ' people are') + ' at work out of town</span>' : '') + (z < 1 ? '<span>Tap a block to zoom in there.</span>' : '') + '</div>';
+    h += '<div class="maplegend">' + (sr ? '<span><i style="background:#FFF1B8"></i>Out searching for ' + esc(P(T.search.p) ? P(T.search.p).fn : 'someone') + '</span>' : '') + (Object.keys(lit).length ? '<span><i style="background:var(--gold)"></i>A light on: someone is up</span>' : '') + (cars.length ? '<span><i style="background:#C9546B"></i>Teens cruising Main St</span>' : '') + '<span><i style="background:var(--soft)"></i>Going about their day</span><span><i style="background:var(--work)"></i>Having a hard time</span>' + (away ? '<span>' + (away === 1 ? 'One person is' : away + ' people are') + ' at work out of town</span>' : '') + (z < 1 ? '<span>Tap a block to zoom in there.</span>' : '') + '</div>';
     return h;
   };
 

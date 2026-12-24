@@ -238,6 +238,9 @@
     // Caring (S7-B, R32): who looks after them, or whom they look after; who came by while they were laid up (D6).
     const cf = !gone && W.caringFor ? W.caringFor(p) : null, co = !gone && W.careOf ? W.careOf(p) : null;
     if (cf || co) h += '<div class="list boxed">' + (cf ? LOOK.row({ act: 'person', arg: cf.id, face: face(P(cf.id), 32), title: esc(cf.text), sub: cf.quit ? 'Gave up work to do it' : esc(ST.full(P(cf.id))) }) : '') + (co ? LOOK.row({ act: 'person', arg: co.id, face: face(P(co.id), 32), title: esc(co.text), sub: 'Since ' + co.since }) : '') + '</div>';
+    // The car keys, and supper brought every week (S8-C, R45).
+    const oa = gone || !W.oldAge ? [] : W.oldAge(p);
+    if (oa.length) h += '<div class="list boxed">' + oa.map((x) => LOOK.row({ act: x.act, arg: x.arg, face: face(P(x.id), 32), title: esc(x.text), sub: esc(x.sub) })).join('') + '</div>';
     const cb = !gone && W.cameBy ? W.cameBy(p, now.day) : [];
     if (cb.length) h += LOOK.label('Who came by', cb.length) + '<div class="fchips scrollx">' + cb.slice(0, 12).map((x) => btn('event', x.ev, 'pchip', face(P(x.id), 28, { ring: false }) + '<span>' + esc(P(x.id).fn) + '<small>' + esc(x.what.replace(/^./, (c) => c.toUpperCase())) + '</small></span>')).join('') + '</div>';
     // The last two years (S2-A, R10): a month a bar from the mood line, with one plain line under it.
@@ -265,6 +268,9 @@
     // Settled with the mill (S3-C, R56): only the player knows what they got.
     const se = gone || !W.settled ? null : W.settled(p);
     if (se) h += '<div class="card secret-card"><span class="tag sec">Only you know</span><p class="ctext ink">' + esc(se.text) + '</p><p class="ctext">' + esc(se.sub) + '</p>' + (once(se.ev) ? btn('event', se.ev, 'strainwhy', 'See it') : '') + '</div>';
+    // Behind closed doors (S8-C, R42): said once and plainly, on the page of either of the two.
+    const hd = gone || !W.hardHouse || !h0 ? null : W.hardHouse(h0);
+    if (hd && (hd.id === p.id || hd.by === p.id)) h += '<div class="card secret-card"><span class="tag sec">Only you know</span><p class="ctext ink">' + esc(hd.text) + '</p><p class="ctext">' + esc(hd.sub) + '</p>' + (once(hd.ev) ? btn('event', hd.ev, 'strainwhy', 'How it came to this') : '') + '</div>';
     // The officer's record (S6-B, R29) and what is held over whom (R22): only the player can see them.
     const of = gone || !W.officer ? null : W.officer(p);
     if (of) h += '<div class="card secret-card"><span class="tag sec">Only you know</span><p class="ctext ink">' + esc(of.text) + '</p><p class="ctext">' + esc(of.sub) + '</p>' + (once(of.ev) ? btn('event', of.ev, 'strainwhy', 'The last one') : '') + '</div>';
@@ -276,7 +282,7 @@
     // A new family nobody on the street has welcomed yet (S1-A, h.unw).
     if (!gone && h0 && h0.unw && ST.age(p, now.day) >= 18) h += '<div class="card secret-card"><span class="tag sec">Only you know</span><p class="ctext">Nobody on the street has come by yet.</p></div>';
     // Only you know: their own secrets, under a quiet Roger with a finger to his lips (E10).
-    const own = gone ? [] : ST.knows(p).filter((k) => k.own);
+    const own = gone ? [] : ST.knows(p).filter((k) => k.own && !(hd && k.r.k === 'hard'));
     if (own.length) {
       h += '<div class="shead shh"><span class="lbl">' + (A.S.roger === false ? '' : '<span class="shhfrog">' + LOOK.still('shh', 40, null, A) + '</span>') + 'Only you know</span></div>';
       h += '<div class="list">' + own.map((k) => { const n = Object.keys(k.r.kn).length - k.r.ab.length; return btn('rumor', k.r.i, 'card secret-card', '<span class="ctext ink">' + esc(ST.rumorText(k.r, 0)) + '</span><span class="t-small faint">' + (k.r.pub ? 'Everybody knows now.' : n <= 0 ? 'Nobody else knows.' : n + (n === 1 ? ' other person knows.' : ' other people know.')) + '</span>' + (W.toldChips ? W.toldChips(p, k.r).map((c) => '<span class="chip told">' + esc(c) + '</span>').join('') : '')); }).join('') + '</div>';

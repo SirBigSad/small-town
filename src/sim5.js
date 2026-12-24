@@ -68,7 +68,7 @@
   X.hold = (id) => { const T = ST.T, e = id != null && id > 0 ? T.ei[id] : null; if (e) e.keep = 1; return id; };
   // The kinds that may start a chain with no cause of their own. tests/real.js holds the same list (ROOTS).
   ST.ROOTKINDS = ['millshift', 'worldday', 'lockdown', 'draftnight', 'gasprices', 'bigbox', 'recordwx', 'snowday', 'heatwave', 'icestorm', 'thanks', 'opener',
-    'shutdown', 'decoration', 'firsttv', 'pit', 'jubilee', 'cutback', 'stranger', 'bday', 'summerjob', 'bankbought', 'windfall', 'hens', 'craze'];
+    'shutdown', 'decoration', 'firsttv', 'pit', 'jubilee', 'cutback', 'stranger', 'bday', 'summerjob', 'bankbought', 'windfall', 'hens', 'craze', 'wander'];
   // Multipliers the forced tests in tests/real.js set for a moment. Always empty in the app: the simulation reads (ST.TEST.k || 1).
   ST.TEST = {};
 
@@ -224,6 +224,7 @@
     wG = -1; wRt = 0;
     const T = T0 || ST.T;
     const h = p.hh >= 0 ? T.H[p.hh] : null, home = h ? h.pl : -1, look = look0 || dayLook(T, day), c = look.ymd, a = Math.floor(((p.d || day) - p.b) / 365.25), wk = c.dow === 0 || c.dow === 6;
+    if (T.search && T.search.d === day) { const sa = ST.searchAt(T, p, hour); if (sa) return ret(sa[0], sa[1]); } // the night of a search (S8-C, R44)
     if (p.out && day <= p.out[0]) return ret(-2, OUTWORDS[p.out[1]] || 'out of town');
     const r2 = hash(p.id, day, 77), wx = look.w;
     // The night shift at the mill (S4-B, R6): at work through the small hours, Sunday night to Thursday night, unless
@@ -365,7 +366,8 @@
   ST.HOURED = ['argue', 'favor', 'told', 'feud', 'usual', 'movedseats', 'birth', 'blizzard', 'burglary', 'cantata', 'cleared', 'crash', 'death', 'dui',
     'election', 'fair', 'fender', 'fight', 'fire', 'flood', 'founded', 'funeral', 'game', 'ggame', 'graduated', 'gteam', 'homecoming', 'killing',
     'license', 'millfight', 'pageant', 'pancake', 'parade', 'play', 'rescue', 'rivalry', 'titlerun', 'torch', 'tornado', 'vandal', 'verdict',
-    'vfdretire', 'reunion', 'pit', 'firstkiss', 'vote', 'wander', 'wedding'];
+    'vfdretire', 'reunion', 'pit', 'firstkiss', 'vote', 'wander', 'wedding',
+    'search', 'found', 'leftwith', 'policecall', 'hardhouse'];
   ST.KCHK.push((T) => {
     const a = ST.K(T).at; if (!a || a.day !== T.day) return null;
     for (let n = 0; n < ATH.length; n++) {

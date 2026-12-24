@@ -1169,7 +1169,7 @@
   const awayEv = (T, p, k, w, m, x, cz) => { const e = ev(k, w, { m: m, c: cz && cz.length ? cz : [okE(T, p.awEv) ? p.awEv : -1], x: x || {} }); return X.hold(e); };
   const isAway = (p) => p && !p.d && p.aw > 0 && !p.off && !p.jail && p.awWhy !== 'college' && p.awWhy !== 'enlisted';
   const offOf = (T, p) => { let n = 0; const seen = p.kids.concat(p.ex, p.sp >= 0 ? [p.sp] : []); for (let i = 0; i < seen.length; i++) { const q = T.P[seen[i]]; if (q && q.off && !q.d) n++; } return n; };
-  const NOFAR = { 'ran off to Milford': 1, 'county jail': 1 };
+  const NOFAR = { 'ran off to Milford': 1, 'county jail': 1, 'Pleasant View in Milford': 1 };
   ST.awayLife = (p) => {
     const T = ST.T, C = ST.C; if (!isAway(p) || NOFAR[p.awWhy]) return;
     const a = age(p); if (a < 19) return;
@@ -1379,6 +1379,235 @@
   // The words they said at sixteen, for life: [three]. Pure.
   ST.slang = (p) => { const y = ST.year(p.b) + 16, r = D.SLANG.find((x) => y >= x[0] && y <= x[1]) || D.SLANG[D.SLANG.length - 1]; return r[2]; };
 
+  // ======================= S8-C: the hard house (R42) =======================
+  // h.hard is the 'hardhouse' event (only you know) of a home where one of a married pair hurts the other; x.nt who has
+  // noticed, x.wn warned by the police once, x.gh she has told someone. Told plainly and never described. Each month,
+  // on the household's own day: what it does to her, one roll for someone noticing, one for what they do about it, and
+  // one for whether she goes ('leftwith', then the ordinary separation, whose divorce cites it) and may come back.
+  // Nerve is a worrier's trait here, so the brave ones are the low ones.
+  Object.assign(ST.SEV, { hard: 20, ranoff: 4 });
+  const PVW = 'Pleasant View in Milford'; ST.PVW = PVW;
+  const kidsAt = (h, s) => h.m.map(P).filter((k) => k && age(k) < 18 && k.pa.indexOf(s.id) >= 0);
+  const pastorOf = (T) => { const l = ST.firstLot('church'), id = l && l.biz ? l.biz.staff.find((i) => P(i).job && P(i).job.role === 'pastor') : null; return id != null ? P(id) : null; };
+  const wellOne = (o) => o && !o.d && here(o) && !o.jail && !o.out && !o.fell && age(o) >= 18;
+  const kinOut = (T, s, h) => T.live.map(P).filter((o) => o.hh !== h.i && HH(o) && wellOne(o) && ['parent', 'child', 'sibling'].indexOf(ST.kin(s, o)) >= 0);
+  // Who might see it: next door, those with a line to the house, her family, the pastor, a child's teacher.
+  const seer = (T, h, p, s) => {
+    const c = [], add = (o, w) => { if (wellOne(o) && o.hh !== h.i && o !== p && !c.some((x) => x[0] === o)) c.push([o, w]); };
+    ST.nbAdults(s).forEach((o) => add(o, 3)); kinOut(T, s, h).forEach((o) => add(o, 3)); add(pastorOf(T), s.t[TR.faith] > 45 ? 3 : 1);
+    if (h.pl >= 0 && ST.sightlines) ST.sightlines(h.pl).forEach((i) => T.live.forEach((id) => { const o = P(id); if (o.hh >= 0 && HH(o).pl === i) add(o, 1); }));
+    if (kidsAt(h, s).some((k) => k.st === 'student')) { const sc = ST.firstLot('school'); if (sc && sc.biz) sc.biz.staff.forEach((i) => { if (P(i).job && P(i).job.role === 'teacher') add(P(i), 1); }); }
+    let sum = 0; c.forEach((x) => { sum += x[1]; }); if (!sum) return null;
+    let r = ST.rnd() * sum; for (let i = 0; i < c.length; i++) { r -= c[i][1]; if (r < 0) return c[i][0]; } return c[c.length - 1][0];
+  };
+  const hardGo = (T, h, p, s, e, last) => {
+    // Where she goes: her family's in town, the one who said she could, or her sister's, out of town.
+    const C = ST.C, kids = kidsAt(h, s), room = (o) => HH(o) && !HH(o).gone && HH(o).pl >= 0 && HH(o).m.length + kids.length < 8 && HH(o).ten < 60 && !HH(o).hard;
+    let to = kinOut(T, s, h).filter(room)[0] || null, k = to ? 'kin' : 'sis';
+    if (!to && last && T.ei[last] && T.ei[last].k === 'steppedin') { const o = P(T.ei[last].w[0]); if (wellOne(o) && room(o) && o.hh !== h.i) { to = o; k = 'friend'; } }
+    const g = kids.length ? (kids.every((x) => x.sex === 'f') ? 'g' : kids.every((x) => x.sex === 'm') ? 'b' : 'k') : '';
+    const le = X.hold(ev('leftwith', to ? [s.id, to.id] : [s.id], { m: 3, h: 2, c: [e.i, last], p: h.pl, x: { k: k, g: g, n: kids.length, by: p.id }, f: 0 }));
+    p.sep = s.sep = C.day; p.why.sep = s.why.sep = le; s.why.leftwith = le;
+    if (to) { const kh = HH(to); ST.joinHH(s, kh); kids.forEach((x) => ST.joinHH(x, kh)); kh.ten = Math.min(100, kh.ten + 8); ST.bump(s, to, 12, 15); }
+    else {
+      const w = s.sex === 'm' ? 'to his sister’s' : 'to her sister’s';
+      [s].concat(kids).forEach((x) => { ST.dropRoles(x); if (x.dt >= 0) { P(x.dt).dt = -1; x.dt = -1; } if (x.aw) ST.cenAway(x); x.aw = C.day; x.awWhy = w; x.awEv = le; h.m = h.m.filter((i) => i !== x.id); x.hh = -1; });
+      ST.hhSince(h); ST.relive();
+    }
+    ST.mem(s, le, 1); kids.forEach((x) => { if (age(x) >= 4) ST.mem(x, le, -2); });
+    // What he tells the bar: she ran off with somebody. It isn't so.
+    const bar = ST.firstLot('bar'), pe = ev('planted', [p.id, s.id], { m: 2, h: 21, p: bar ? bar.i : undefined, c: [le], x: { s: 1, ro: 1 } });
+    const r = ST.rumor('ranoff', [s.id], le, [p.id]); r.v[0].tw = 2; r.v[0].by = p.id; T.ei[pe].x.r = r.i;
+    const pals = X.ranked(T.live.map(P).filter((o) => wellOne(o) && o !== p && p.r[o.id] && p.r[o.id][0] > 15 && age(o) >= 21), (o) => p.r[o.id][0], 20).slice(0, 3);
+    pals.forEach((o) => ST.learn(o, r, 0, p));
+    ST.todo(C.day + 14 + ST.ri(56), 'hardback', { p: p.id, s: s.id, ev: le, h: h.i });
+    return le;
+  };
+  // A few weeks on: some go back. The house is as it was.
+  ST.TODO.hardback = (t) => {
+    const T = ST.T, C = ST.C, p = P(t.p), s = P(t.s), h = T.H[t.h];
+    if (!p || !s || p.d || s.d || p.sp !== s.id || !p.sep || !okE(T, t.ev) || p.why.sep !== t.ev || !here(p) || p.jail || s.jail || p.hh !== t.h || !h || h.gone || h.pl < 0) return;
+    const sh = ST.WY(C.y).shame.divorce, kin = here(s) && kinOut(T, s, h).length > 0;
+    if (!ch(clamp(0.22 + 0.15 * (sh - 1) + (s.t[TR.nerve] - 50) / 250 + (s.job ? -0.08 : 0.08) - (kin ? 0.08 : 0), 0.05, 0.7))) return;
+    const we = X.hold(ev('wentback', [s.id, p.id], { m: 2, c: [t.ev], p: h.pl }));
+    ST.tryAgain(p, s, s, we); h.ten = Math.max(h.ten, 55);
+    if (h.hard == null && s.hh === h.i) { const le = T.ei[t.ev], hh0 = le.c ? le.c.find((i) => T.ei[i] && T.ei[i].k === 'hardhouse') : null; if (hh0 != null) h.hard = hh0; }
+  };
+  const policeCall = (T, h, p, s, o, e) => {
+    const pol = ST.firstLot('police'), st = pol && pol.biz ? pol.biz.staff.map(P).filter((q) => wellOne(q) && q !== p && q !== s) : []; if (!st.length) return -1;
+    const c = st[ST.ri(st.length)], sh = ST.WY(ST.C.y).shame.divorce;
+    // The officer: a word at the door in the early years and for a friend, else he is taken in. Never let off twice.
+    const soft = !e.x.wn && ST.aff(c, p) / 2 + (ST.kin(c, p) ? 25 : 0) + (c.lean || 0) + p.rep / 4 + (sh - 1) * 45 + ST.rnd() * 40 > 32;
+    const pe = X.hold(ev('policecall', [o.id, p.id], { m: 2, h: 22, p: h.pl, c: [e.i], x: { of: c.id, r: soft ? 'word' : 'in', ln: p.ln } }));
+    ST.bump1(p, o, -30, -30); p.why['grudge' + o.id] = pe; p.rep = clamp(p.rep - (soft ? 4 : 12), -100, 100); s.why.polcall = pe;
+    if (soft) e.x.wn = 1;
+    else { const k = X.caseOpen('assault', e.i, p.id, s.id, h.pl); k.sus = [p.id]; k.pts = 1.15 + ST.rnd() * 0.6; e.x.wn = 2; }
+    return pe;
+  };
+  ST.hardMonth = (h) => {
+    const T = ST.T, C = ST.C; if (h.gone || !h.m.length) return;
+    if (h.hard == null) {
+      if (!(h.ten > 15) || h.pl < 0) return;
+      // (The plan's marks, a temper over 70, kindness under 30 and a house at 60 or more, met nobody in 12 towns' pasts: a
+      // hard drinker with a short temper and little kindness, sooner the worse things are at home.)
+      const p = h.m.map(P).find((q) => q.drink >= 2 && q.t[TR.temper] > 55 && q.t[TR.kind] < 45 && q.sp >= 0 && !q.sep && age(q) >= 18 && P(q.sp).hh === h.i && age(P(q.sp)) >= 18); if (!p) return;
+      const cz = [p.why.drinking, h.why.broke].filter((x) => okE(T, x)); if (!cz.length) return;
+      if (!ch(0.12 + (h.ten > 45 ? 0.1 : 0) + (h.ten > 60 ? 0.5 : 0) + (p.t[TR.temper] > 70 ? 0.06 : 0))) return;
+      const s = P(p.sp); cz.forEach((x) => X.hold(x));
+      h.hard = X.hold(ev('hardhouse', [p.id, s.id], { m: 2, h: 22, p: h.pl, c: cz, x: { s: 1 } }));
+      ST.mem(s, h.hard, -3); ST.bump1(s, p, -30, -40);
+      h.m.map(P).forEach((k) => { const a = age(k); if (a >= 4 && a < 18) { ST.mem(k, h.hard, -3); ST.bump1(k, p, -15, -20); if (ch(0.5)) X.shift(k, TR.nerve, 6, h.hard); else X.shift(k, TR.temper, 5, h.hard); } });
+      return;
+    }
+    const e = T.ei[h.hard]; if (!e) { h.hard = null; return; }
+    const p = P(e.w[0]), s = P(e.w[1]);
+    if (p.d || s.d || p.sp !== s.id) { h.hard = null; return; }
+    if (p.sep) return;
+    if (p.hh !== h.i || s.hh !== h.i) { h.hard = null; return; }
+    if (p.drink < 2 && h.ten < 60 && ch(0.35)) { h.hard = null; return; } // he stopped drinking, and it stopped
+    s.n[0] = Math.max(0, s.n[0] - 5); s.n[3] = Math.max(0, s.n[3] - 5); ST.bump1(s, p, -2, -3); h.ten = Math.max(h.ten, 45);
+    let o = e.x.nt != null ? P(e.x.nt) : null;
+    if (!o || !wellOne(o)) {
+      if (ch(0.22)) { o = seer(T, h, p, s); if (o) { e.x.nt = o.id; if (e.x.r == null) e.x.r = ST.rumor('hard', [p.id], e.i, [p.id, s.id, o.id]).i; else if (T.R[e.x.r].kn[o.id] == null) ST.learn(o, T.R[e.x.r], 0, null); } }
+    } else {
+      const kin = !!ST.kin(o, s), pas = o === pastorOf(T), brave = o.t[TR.nerve] < 45, open = T.cases.some((c) => c.cu === p.id && c.k === 'assault' && (c.st === 'open' || c.st === 'trial'));
+      if (e.x.gh == null && (kin || pas || ST.aff(s, o) > 45) && ch(0.22)) e.x.gh = X.hold(ev('gothelp', [s.id, o.id], { m: 2, c: [e.x.hp || e.i], x: { s: 1 } })), ST.bump(s, o, 10, 15);
+      else if (e.x.si == null && brave && o.t[TR.kind] > 55 && ch(0.3)) { e.x.si = X.hold(ev('steppedin', [o.id, s.id], { m: 2, c: [e.i] })); e.x.hp = e.x.si; ST.bump(s, o, 15, 20); o.rep = clamp(o.rep + 3, -100, 100); ST.bump1(p, o, -30, -30); p.why['grudge' + o.id] = e.x.si; }
+      else if (!open && ch((brave ? 0.08 : 0.03) + (o.t[TR.kind] > 50 ? 0.02 : 0))) { const pe = policeCall(T, h, p, s, o, e); if (pe > 0) e.x.hp = pe; }
+    }
+    // Whether she goes, by nerve, family here, money, the children, who has helped, and what the years said of leaving.
+    const go = (0.012 + (e.x.gh != null ? 0.05 : 0) + (e.x.si != null ? 0.07 : 0) + (e.x.wn ? 0.04 : 0) + (kinOut(T, s, h).length ? 0.012 : 0) + (h.sav > 3000 || s.job ? 0.01 : 0) + (kidsAt(h, s).length ? 0.01 : 0)) * clamp(1.4 - s.t[TR.nerve] / 100, 0.4, 1.4) / Math.max(0.7, ST.WY(C.y).shame.divorce);
+    if (ch(go)) hardGo(T, h, p, s, e, e.x.gh != null ? e.x.gh : e.x.si != null ? e.x.si : e.x.hp != null ? e.x.hp : -1);
+  };
+  ST.hook('hh', (h) => ST.hardMonth(h));
+
+  // ======================= S8-C: the town searches (R44) =======================
+  // Someone is missing: a memory going, a small child on a summer evening, a hunter who never came in ('wander', x.k).
+  // The siren goes and up to 60 people look ('search'): the fire department, the police, family, the street, whoever is
+  // fond of them. One of them finds them ('found'), hours later; rarely too late. T.search { d, pl, p, who, h0, h1 }:
+  // the last search in play, read by ST.whereIs for that day.
+  const oneOf = (a) => a[ST.ri(a.length)];
+  const searchPl = (T, why) => { const f = T.L.filter((l) => l.k === 'farm'), pk = ST.firstLot('park'); if (why === 'child') return pk || oneOf(f) || null; return f.length ? oneOf(f) : pk; };
+  ST.searchFor = (p, we, why, h0) => {
+    const T = ST.T, C = ST.C, day = C.day, pol = ST.firstLot('police'), g = X.group('vfd'), sc = {};
+    const ok = (o) => o && o !== p && !o.d && here(o) && !o.jail && !o.ill && !o.fell && !o.preg && (!o.out || day > o.out[0] || (why === 'hunt' && o.out[1] === 'camp')) && !(o.low && o.lw >= 2) && age(o) >= 16 && age(o) < 76 && !(ST.homeBound && ST.homeBound(o, day) && why !== 'child');
+    const add = (o, w) => { if (ok(o)) sc[o.id] = Math.max(sc[o.id] || 0, w); };
+    if (g) g.m.forEach((id) => add(P(id), 60)); if (pol && pol.biz) pol.biz.staff.forEach((id) => add(P(id), 60));
+    const st = HH(p) && HH(p).pl >= 0 ? T.L[HH(p).pl].st : null;
+    T.live.forEach((id) => { const o = P(id); if (o === p || !ok(o)) return; if (ST.kin(p, o)) add(o, 70); const l = HH(o) && HH(o).pl >= 0 ? T.L[HH(o).pl] : null; if (l && st && l.st === st) add(o, 25); if (o.r[p.id] && o.r[p.id][0] > 20) add(o, 10 + o.r[p.id][0] / 2); });
+    const who = X.ranked(Object.keys(sc).map((k) => P(+k)), (o) => sc[o.id] + o.t[TR.kind] / 4, 25).slice(0, 60); if (who.length < 5) return -1;
+    const l = searchPl(T, why), h1 = Math.min(22, h0 + 2 + ST.ri(4));
+    // The one who finds them knows the woods and doesn't rattle.
+    const fi = X.ranked(who, (o) => 50 - o.t[TR.nerve] / 2 + ((o.hb && o.hb.hunt) || 0) / 2 + ((o.hb && o.hb.fish) || 0) / 3 + (ST.kin(p, o) ? 10 : 0), 60)[0];
+    const se = X.hold(ev('search', [p.id], { m: 4, h: h0, p: l ? l.i : undefined, c: [we], x: { n: who.length, k: why, cm: who.slice(0, 20).map((o) => o.id), h1: h1 }, f: 0 }));
+    const cold = C.m >= 10 || C.m <= 2, late = age(p) >= 5 && ch(why === 'child' ? 0.03 : why === 'hunt' ? 0.08 : cold ? 0.16 : 0.05);
+    who.forEach((o, i) => { if (!ST.coarse || i < 25) ST.mem(o, se, 2); if (o.rep < 60) o.rep = clamp(o.rep + 1, -100, 100); o.n[2] = Math.min(100, o.n[2] + 8); });
+    if (!ST.coarse) T.search = { d: day, pl: l ? l.i : -1, p: p.id, who: who.map((o) => o.id), h0: h0, h1: h1 };
+    if (late) {
+      T.ei[se].x.late = 1; const de = ST.die(p, why === 'child' ? 'the pond behind the house' : cold ? 'the cold' : 'heart failure', [se], h1), d = T.ei[p.dEv != null ? p.dEv : de]; if (d && d.x) d.x.sf = fi.id; ST.mem(fi, d ? d.i : se, -3);
+      return se;
+    }
+    const fe = X.hold(ev('found', [p.id, fi.id], { m: 3, h: h1, p: l ? l.i : undefined, c: [se], x: { k: why, at: ST.ri(ST.D.FOUNDAT[why].length), n: who.length }, f: 0 }));
+    ST.mem(fi, fe, 3); if (age(p) >= 4) ST.mem(p, fe, 1); fi.rep = clamp(fi.rep + 10, -100, 100); ST.bump1(p, fi, 25, 25);
+    p.kids.concat(p.pa, p.sp >= 0 ? [p.sp] : []).forEach((id) => { const q = id >= 0 ? P(id) : null; if (q && here(q) && q !== fi && age(q) >= 5) { ST.bump1(q, fi, 30, 25); ST.mem(q, fe, 2); } });
+    if (!fi.nk && ch(0.3)) fi.nk = oneOf(ST.D.FOUNDNK.filter((n) => !T.live.some((id) => P(id).nk === n)).concat(['Scout']));
+    return se;
+  };
+  // A memory going, the small hours (body() in sim4.js, the second stage): out of the house in a nightgown.
+  // One in four is gone long enough for the siren; the rest are met on the road by a neighbour who drives them home.
+  ST.wandered = (p) => {
+    const T = ST.T, mh = p.hc.find((c) => c[0] === 'mem'), cz = okE(T, mh && mh[3]) ? mh[3] : -1, far = ch(0.26);
+    const f = far ? [] : T.live.map(P).filter((o) => o.hh !== p.hh && wellOne(o) && o.t[TR.kind] > 50), o = f.length ? oneOf(f) : null;
+    const we = ev('wander', o ? [p.id, o.id] : [p.id], { m: 2, h: 3, c: [cz], x: { k: 'wander' }, f: -2 });
+    if (o) ST.bump(p, o, 6, 6);
+    p.kids.map(P).forEach((k) => { if (!k.d) ST.mem(k, we, -2); });
+    if (far) { X.hold(we); ST.searchFor(p, we, 'wander', 4); }
+  };
+  // A small child who didn't come in for supper: once a summer the town's children share one roll, 1 in 2,000 each.
+  ST.hook('month', (C) => {
+    if (C.m !== 5) return;
+    const T = ST.T, ks = T.live.map(P).filter((p) => age(p) >= 3 && age(p) < 9.7); if (!ks.length || !ch(Math.min(0.5, ks.length / 2000 * (ST.TEST.lost || 1)))) return;
+    ST.todo(C.day + 1 + ST.ri(80), 'lostkid', { p: ks[ST.ri(ks.length)].id });
+  });
+  ST.TODO.lostkid = (t) => { const p = P(t.p); if (!p || p.d || !here(p) || p.ill || p.out || age(p) >= 10) return; const we = X.hold(ev('wander', [p.id], { m: 2, h: 17, x: { k: 'child' }, f: 0 })); ST.searchFor(p, we, 'child', 18); };
+  // A hunter overdue from the opener, 1 in 300 hunters (sim8.js opener asks).
+  ST.lostHunter = (T, C, hunters, oe) => {
+    if (!hunters.length || !ch(Math.min(0.5, hunters.length / 300 * (ST.TEST.lost || 1)))) return; const p = hunters[ST.ri(hunters.length)];
+    T.ei[oe].x.u = 1; X.hold(oe); ST.todo(C.day + 2, 'losthunt', { p: p.id, ev: oe });
+  };
+  ST.TODO.losthunt = (t) => { const p = P(t.p); if (!p || p.d || !here(p) || p.ill) return; const we = X.hold(ev('wander', [p.id], { m: 2, h: 16, c: [t.ev], x: { k: 'hunt' }, f: 0 })); ST.searchFor(p, we, 'hunt', 17); };
+  // Where someone is on the night of a search (whereCore, sim5.js): [the lot, the words], or null. Pure.
+  ST.searchAt = (T, p, hour) => { const s = T.search; if (p.id === s.p) return hour >= s.h0 - 1 && hour < s.h1 && p.d !== s.d ? [-2, 'missing'] : null; if (hour < s.h0 || hour > s.h1 || s.pl < 0) return null; return s.who.indexOf(p.id) >= 0 ? [s.pl, 'out searching'] : null; };
+
+  // ======================= S8-C: growing old in public (R45) =======================
+  // From 75 on: a bump with the car, and the keys taken away by a grown child ('keys', p.nodrive 1, for good); supper
+  // brought every week by someone from church or a circle ('meals', p.carer); and for the frail with nobody here who can
+  // take them in, Pleasant View in Milford ('pleasantview', T.pv the ones living there): the family drives over once a
+  // month, and the funeral is here.
+  // What makes someone frail, as an event: the memory, an illness, a condition of their own, or living alone (needCare).
+  const frailEv = (T, p) => {
+    const n = needCare(T, p); if (n > 0) return n;
+    const h = p.hc || []; for (let i = h.length - 1; i >= 0; i--) if (h[i][0] !== 'arm' && okE(T, h[i][3])) return h[i][3];
+    return -1;
+  };
+  const kidIn = (p) => p.kids.map(P).filter((k) => wellOne(k) && HH(k) && age(k) >= 21);
+  const takeKeys = (T, p, cz) => {
+    const k = X.ranked(kidIn(p), (q) => ST.aff(q, p) - q.t[TR.nerve] / 2, 20)[0]; if (!k || !okE(T, cz)) return false;
+    p.nodrive = 1; const e = X.hold(ev('keys', [p.id, k.id], { m: 2, h: 17, c: [cz], f: 0 })); ST.mem(p, e, -2);
+    ST.bump1(p, k, -20, -8); p.why['grudge' + k.id] = e; p.n[3] = Math.max(0, p.n[3] - 12); return true;
+  };
+  const NOPV = (h) => h.m.some((id) => { const o = P(id); return age(o) >= 18 && age(o) < 72; });
+  ST.hook('week', (p) => {
+    const a = age(p); if (a < 75) return;
+    const T = ST.T, C = ST.C, h = HH(p); if (!h || p.jail || p.fell) return;
+    // The car first.
+    if (!p.nodrive && ST.drives(p) && p.drv >= 0) {
+      const ms = ST.memStage(p);
+      if (!p.ill && ch(0.0011 * (1 + (a - 75) / 12) * (ms ? 2 : 1))) {
+        const cz = frailEv(T, p) > 0 ? frailEv(T, p) : okE(T, p.why.retired) ? p.why.retired : okE(T, p.bEv) ? p.bEv : -1;
+        if (cz > 0) { const fe = X.hold(ev('fender', [p.id], { m: 2, h: 9 + ST.ri(8), c: [cz], x: { w: oneOf(ST.D.OLDFENDER), old: 1 }, f: -1 })); ST.mv('h', h, 'out', null, 200 + ST.ri(5) * 100, 'wreck'); p.why.oldfender = fe; }
+      }
+      if (okE(T, p.why.oldfender)) { if (ch(0.35)) { if (!takeKeys(T, p, p.why.oldfender) && ch(0.3)) delete p.why.oldfender; } }
+      else if (ms >= 2 && ch(0.12)) { const c = p.hc.find((x) => x[0] === 'mem'); takeKeys(T, p, c && c[3]); }
+    }
+    // Supper on the porch.
+    if (p.carer >= 0) { const c = P(p.carer); if (!wellOne(c) || h.m.length > 1) p.carer = -1; else { ST.bump(p, c, 0.6, 0.4); p.n[2] = Math.min(100, p.n[2] + 4); c.n[3] = Math.min(100, c.n[3] + 1); } }
+    else if (h.m.length === 1 && p.care < 0 && ch(0.02)) {
+      const cz = frailEv(T, p), ids = {}; if (cz < 0) return;
+      (p.g || []).forEach((i) => { const g = T.G[i]; if (g && !g.gone && g.k !== 'aa') g.m.forEach((id) => { ids[id] = 1; }); });
+      ['circle', 'choir'].forEach((k) => { const g = X.group(k); if (g) g.m.forEach((id) => { ids[id] = 1; }); });
+      const c = X.ranked(Object.keys(ids).map((k) => P(+k)).filter((o) => o !== p && wellOne(o) && !o.ill && age(o) >= 25 && age(o) < 78 && o.hh !== p.hh && !(o.r[p.id] && o.r[p.id][4]) && ST.aff(o, p) > -10 && !ST.caringNow(o) && !T.live.some((i) => P(i).carer === o.id)), (o) => o.t[TR.kind] + ST.aff(o, p), 30)[0];
+      if (c && c.t[TR.kind] > 45) { p.carer = c.id; const e = X.hold(ev('meals', [p.id, c.id], { m: 2, h: 17, c: [cz], f: 1 })); p.why.meals = e; ST.bump(p, c, 8, 6); }
+    }
+    // Pleasant View.
+    if (a >= 76 && p.care < 0 && !(p.sp >= 0 && here(P(p.sp))) && !NOPV(h) || (a >= 76 && p.care < 0 && !(p.sp >= 0 && here(P(p.sp))) && h.ten > 60 && kidIn(p).some((k) => k.hh === p.hh))) {
+      const cz = frailEv(T, p); if (cz < 0) return;
+      if (kidIn(p).some((k) => k.hh !== p.hh && HH(k).ten <= 60 && HH(k).m.length < 6 && ST.aff(k, p) > -20)) return; // a child here takes them in instead
+      if (!ch((needCare(T, p) > 0 ? 0.012 : 0.003) * (1 + (a - 76) / 12))) return;
+      const kids = p.kids.map(P).filter((k) => !k.d && here(k)); p.carer = -1; p.care = -1; if (p.ill) p.ill = null;
+      const e = ST.leave1(p, PVW, [cz], 3); T.ei[e].x.kd = kids.length; X.hold(e); (T.pv || (T.pv = [])).push(p.id);
+    }
+  });
+  ST.hook('month', () => {
+    const T = ST.T, C = ST.C; if (!T.pv || !T.pv.length) return;
+    T.pv = T.pv.filter((id) => { const p = P(id); return p && !p.d && p.aw && p.awWhy === PVW; });
+    T.pv.slice().forEach((id) => {
+      const p = P(id), a = age(p), fam = p.kids.map(P).concat(ST.sibs(p).map(P)).filter((q) => wellOne(q) && age(q) < 82);
+      // The family drives over.
+      const v = fam.filter((q) => ST.aff(q, p) > -20 && ch(0.7)); v.forEach((q) => { ST.bump(q, p, 1.5, 1); q.n[3] = Math.min(100, q.n[3] + 1); });
+      if (v.length && !ST.coarse && ch(0.35)) { const e = ev('moment', [v[0].id, p.id], { m: 1, h: 14, c: [p.awEv], x: { t: oneOf(['{0} drove to Pleasant View on Sunday with a pie. {1f} ate two pieces.', '{0} sat with {1f} at Pleasant View all afternoon and told ' + (p.sex === 'm' ? 'him' : 'her') + ' the news from town.', '{1f} had the good chair by the window at Pleasant View, and {0} brought the paper.']), c: 'family' } }); ST.mem(v[0], e, 1); }
+      if (a > 104.5 || ch(clamp(0.018 + (a - 76) * 0.0025, 0.018, 0.12))) { ST.todo(C.day + 1 + ST.ri(26), 'pvend', { p: p.id }); }
+    });
+  });
+  // The end comes there; the funeral is here (ST.die plans it).
+  ST.TODO.pvend = (t) => { const T = ST.T, p = P(t.p); if (!p || p.d || !p.aw || p.awWhy !== PVW) return; ST.die(p, oneOf(['pneumonia', 'a stroke', 'heart failure', 'in their sleep']), [okE(T, p.awEv) ? p.awEv : -1], null, true); const d = T.ei[p.dEv]; if (d && d.x) d.x.pv = 1; T.pv = (T.pv || []).filter((i) => i !== p.id); };
+  // Late love: two past 65 marrying, and grown children who were counting on the house or the will.
+  const wed14 = X.onWedding; X.onWedding = (p, q, e) => {
+    wed14(p, q, e); if (!(age(p) >= 65 && age(q) >= 65)) return;
+    const T = ST.T, we = T.ei[e], cz = we && we.c ? we.c.find((i) => T.ei[i] && T.ei[i].k === 'engaged') : null, why = cz != null ? X.hold(cz) : e;
+    [[p, q], [q, p]].forEach((x) => { const h = HH(x[0]); if (!(x[0].will || (h && (h.own || h.sav > 15000)))) return; x[0].kids.map(P).forEach((k) => { if (!wellOne(k) || k.pa.indexOf(x[1].id) >= 0) return; ST.bump1(k, x[1], -20, -15); if (ST.aff(k, x[1]) < 10) { k.why['grudge' + x[1].id] = why; if (we) (we.x.lk = we.x.lk || []).push(k.id); } }); });
+  };
+
   // ======================= Data version 13 (PLAN S7) =======================
   // Grown-ups in an older town get the dream they would have had, from who they are (a hash, never the dice), dated to
   // the day they turned 18 or came here; one who is already past the age gave it up quietly (no event, no regret
@@ -1407,11 +1636,12 @@
   // ======================= Data version 14 (PLAN S8) =======================
   // The classes an older town graduated, from everyone's birth dates (17.55 to 18.55 on the first Saturday of June, and
   // living here); its teenagers get the crowd they would have (a hash); no crazes on record. Never rolls.
-  const init14 = X.init; X.init = (T) => { init14(T); T.cls = {}; T.cz = []; };
-  const state14 = (T) => { if (!T.cz) T.cz = []; if (!T.cls) T.cls = {}; };
+  const init14 = X.init; X.init = (T) => { init14(T); T.cls = {}; T.cz = []; T.pv = []; T.search = null; };
+  const state14 = (T) => { if (!T.cz) T.cz = []; if (!T.cls) T.cls = {}; if (!T.pv) T.pv = []; if (T.search === undefined) T.search = null; };
   const tidy14 = X.tidy; X.tidy = (T) => { tidy14(T); if ((T.v || 1) >= 14) state14(T); };
+  // (S8-C: nobody at Pleasant View yet, no search on record; p.nodrive and p.carer read 0 and -1.)
   X.VSTEP[14] = (T) => {
-    if (!T.cz) T.cz = [];
+    if (!T.cz) T.cz = []; if (!T.pv) T.pv = []; if (T.search === undefined) T.search = null;
     if (!T.cls || !Object.keys(T.cls).length) {
       T.cls = {}; const ge = {}, y0 = ST.year(T.founded), now = ST.ymd(T.day);
       T.E.forEach((e) => { if (e.k === 'graduated') ge[ST.year(e.d)] = e; });

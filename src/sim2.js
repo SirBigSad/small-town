@@ -272,7 +272,7 @@
     const T = ST.T, h = HH(p);
     ST.dropRoles(p);
     if (p.dt >= 0) { const o = P(p.dt); o.dt = -1; p.dt = -1; }
-    const e = ev(whyText === 'college' ? 'college' : whyText === 'enlisted' ? 'enlisted' : whyText === 'ran off to Milford' ? 'ranoff' : 'left', [p.id], { m: m || 2, c: causes, x: { why: whyText, yrs: Math.round((ST.C.day - p.arr) / 365) } });
+    const e = ev(whyText === 'college' ? 'college' : whyText === 'enlisted' ? 'enlisted' : whyText === 'ran off to Milford' ? 'ranoff' : whyText === ST.PVW ? 'pleasantview' : 'left', [p.id], { m: m || 2, c: causes, x: { why: whyText, yrs: Math.round((ST.C.day - p.arr) / 365) } });
     T.ei[e].keep = 1; // a small event would be forgotten in three weeks, and with it how they left
     if (p.aw) ST.cenAway(p); p.aw = ST.C.day; p.awWhy = whyText; p.awEv = e;
     if (h) {
@@ -426,13 +426,13 @@
     const t = { college: 'Left for college' + y, enlisted: 'Joined the service' + y, 'stayed away after college': 'Went away to college and stayed away', 'stayed away after the service': 'Went into the service and never moved back',
       orphaned: 'Went to live with relatives' + y, 'gone after jail': 'Never came back after jail', 'the city': 'Left for the city' + y, 'to find work': 'Left town to find work' + y,
       'nowhere to live': 'Left town' + y + ', with nowhere here to live', 'after the divorce': 'Left town after the divorce' + y, separated: 'Moved away when the marriage came apart' + y, 'after losing the house': 'Left town after losing the house' + y,
-      'ran off to Milford': 'Ran off to Milford' + y,
+      'ran off to Milford': 'Ran off to Milford' + y, 'Pleasant View in Milford': 'Moved to Pleasant View in Milford' + y, 'to her sister’s': 'Went to stay with her sister, out of town' + y, 'to his sister’s': 'Went to stay with his sister, out of town' + y,
       'to be near family': 'Moved away' + y + ' to be near family', 'a fresh start': 'Left town for a fresh start' + y, 'a job elsewhere': 'Moved nearer work' + y }[w];
     return (t || 'Moved away' + y) + '.';
   };
   // Who drives: those who passed the test (drv is the day's event, or 1 when the day is not known). Grown-ups in towns
   // from before build 6 never took it on record (drv 0) and drive anyway; -1 is someone who gave up on it.
-  ST.drives = (p) => p.drv > 0 || (p.drv === 0 && (ST.C.day - p.b) / 365.25 >= 19);
+  ST.drives = (p) => !p.nodrive && (p.drv > 0 || (p.drv === 0 && (ST.C.day - p.b) / 365.25 >= 19)); // (nor anyone whose keys were taken away, S8-C)
   // Sixteen and the driving test. A wreck in the first couple of years is usually only the ditch, and a story for good.
   // The test itself (S5-B: in play a sixteenth birthday sends them to take it that week, from sim8.js; cause: the birthday).
   ST.drivingTest = (p, a, cause) => {
@@ -710,7 +710,7 @@
     else if (solo(hb, q)) ST.moveIn(p, hb, e);
     else {
       const home = ST.vacantHome(p, (ha ? Math.max(0, ha.sav) : 0) + (hb ? Math.max(0, hb.sav) : 0));
-      if (home) { const kids = [p, q].map((x) => x.kids.map(P).filter((c) => here(c) && age(c) < 18 && c.hh === x.hh)); const h = ST.mkHH([p, q], home); ST.mvSet('h', h, 1500 + ri(3000), 'start'); kids.forEach((ks) => ks.forEach((c) => ST.joinHH(c, h))); }
+      if (home) { const kids = [p, q].map((x) => comesAlong(x, x === p ? q : p)); const h = ST.mkHH([p, q], home); ST.mvSet('h', h, 1500 + ri(3000), 'start'); kids.forEach((ks) => ks.forEach((c) => ST.joinHH(c, h))); }
       else if (ch(0.6)) { ST.moveIn(q, ha, e); ha.ten += 12; }
       else {
         // Their children under 18 living with either of them go too (S1-B: a child was left alone in an empty house).
@@ -722,10 +722,13 @@
     }
     ST.wedGift(p, q, e); // the parents' gift to a couple staying in town (S3-A, R36)
   };
+  // Who under 18 goes with x: their own children in the house, and any others there (taken in, S8-A) when no other
+  // grown-up stays behind.
+  const comesAlong = (x, y) => { const h = HH(x), alone = !!h && !ST.adults(h).some((a) => a !== x && a !== y); return h ? h.m.map(P).filter((c) => c !== x && c !== y && here(c) && age(c) < 18 && (alone || x.kids.indexOf(c.id) >= 0)) : []; };
   // Moving in with a husband or wife: the children come along, and so do the savings (joinHH carries them when the
   // old household empties). A house of their own that now stands empty is sold.
   ST.moveIn = (x, h, cause) => {
-    const T = ST.T, old = HH(x), kids = x.kids.map(P).filter((c) => here(c) && c.hh === x.hh && age(c) < 18), pl = old && old.pl >= 0 ? T.L[old.pl] : null, owned = old && old.own && pl && pl.k === 'home';
+    const T = ST.T, old = HH(x), kids = comesAlong(x, null), pl = old && old.pl >= 0 ? T.L[old.pl] : null, owned = old && old.own && pl && pl.k === 'home';
     ST.joinHH(x, h); kids.forEach((c) => ST.joinHH(c, h));
     if (owned && old.gone && pl.own < 0) {
       // What the house fetches, less what was still owed on it, goes into the new family's savings.
@@ -885,6 +888,13 @@
     if (h && out.hh === keep.hh) split(h, out, keep, e, 'separated');
     [p, s].forEach((x) => x.kids.forEach((k) => { const c = P(k); if (c && here(c) && age(c) < 18) ST.mem(c, e, -2); }));
   }
+  // Back under one roof: back is the one who moves (S8-C: also 'wentback', sim10.js).
+  ST.tryAgain = (p, s, back, e) => {
+    const C = ST.C, to = back === p ? s : p;
+    p.sep = s.sep = 0; delete p.why.sep; delete s.why.sep; ST.bump(p, s, 20, 15);
+    if (!here(back)) { if (!ST.comeBack(back, 'to try again', [e])) { p.sep = s.sep = C.day; } }
+    else if (HH(to) && back.hh !== to.hh) { const kids = back.kids.map(P).filter((c) => here(c) && c.hh === back.hh && age(c) < 18); ST.moveIn(back, HH(to), e); kids.forEach((c) => { if (c.hh !== to.hh) ST.joinHH(c, HH(to)); }); HH(to).ten = Math.max(5, HH(to).ten - 10); }
+  };
   // A week of living apart, seen from the one still in town (both, if both are).
   function apart(p, a) {
     const T = ST.T, C = ST.C, s = P(p.sp); if (!s || s.d) { p.sep = 0; return; }
@@ -897,17 +907,17 @@
     const both = ST.aff(p, s) + ST.aff(s, p), kids = p.kids.some((k) => s.kids.indexOf(k) >= 0 && here(P(k)) && age(P(k)) < 16);
     // One of them in jail or with no way home: there is no trying again yet. In the years when a divorce was a disgrace
   // (WY.shame.divorce) more couples tried again, and more separated first instead of divorcing outright.
-    const stuck = !here(s) && (s.jail || s.d || !s.aw || !HH(p));
+    // Someone who took the children and went in the night (S8-C, R42) goes back within weeks or not at all, unless the
+    // drinking stopped; the divorce comes sooner and names that night.
+    const lw = sepE >= 0 && T.ei[sepE] && T.ei[sepE].k === 'leftwith' ? P(T.ei[sepE].x.by) : null;
+    const stuck = (lw && lw.drink >= 2) || (!here(s) && (s.jail || s.d || !s.aw || !HH(p)));
     if (!stuck && both > -20 && ch((0.008 + (kids ? 0.006 : 0) + Math.max(0, both) / 3000) * (p.t[TR.faith] + s.t[TR.faith] > 120 ? 1.5 : 1) * ST.WY(C.y).shame.divorce)) {
       // Trying again.
       const m0 = p.sex === 'm' ? p : s, back = !here(s) ? s : HH(m0) ? m0 : m0 === p ? s : p;
-      const to = back === p ? s : p, e = ev('reunited', [p.id, s.id], { m: 2, c: [sepE], x: { back: back.id }, f: 2 });
-      p.sep = s.sep = 0; delete p.why.sep; delete s.why.sep; ST.bump(p, s, 20, 15);
-      if (!here(back)) { if (!ST.comeBack(back, 'to try again', [e])) { p.sep = s.sep = C.day; } }
-      else if (HH(to) && back.hh !== to.hh) { const kids = back.kids.map(P).filter((c) => here(c) && c.hh === back.hh && age(c) < 18); ST.moveIn(back, HH(to), e); kids.forEach((c) => { if (c.hh !== to.hh) ST.joinHH(c, HH(to)); }); HH(to).ten = Math.max(5, HH(to).ten - 10); }
+      ST.tryAgain(p, s, back, ev('reunited', [p.id, s.id], { m: 2, c: [sepE], x: { back: back.id }, f: 2 }));
       return;
     }
-    if ((mo > 6 && ch(ST.TUNE.divsep.v * ST.WY(ST.C.y).divx)) || mo > 30 * Math.max(1, ST.WY(ST.C.y).shame.divorce)) divorce(p, s, [sepE], here(s) ? 'apart' : 'letter');
+    if ((mo > 6 && ch(ST.TUNE.divsep.v * ST.WY(ST.C.y).divx * (lw ? 2 : 1))) || mo > 30 * Math.max(1, ST.WY(ST.C.y).shame.divorce)) divorce(p, s, [sepE], here(s) ? 'apart' : 'letter');
   }
 
   // ---------- work ----------
@@ -1241,7 +1251,7 @@
     // (S6-B: never after the 106th birthday, or a town reopened from its save, whose repair ends such a life that day,
     // would go another way than one left running: many.js seed 21.)
     if (a > 104) { ST.todo(C.day + 1 + ri(Math.max(1, Math.min(364, Math.floor(p.b + 106 * 365.25) - C.day - 1))), 'diedaway', { p: p.id }); return; }
-    if (p.jail) return;
+    if (p.jail || p.awWhy === ST.PVW) return; // (Pleasant View has its own months, S8-C, sim10.js)
     // A year gone (not at college or in the service): like the dead, they keep only the ties that mattered (S1.2-C:
     // more people move away now, and the save keeps everyone who ever lived here).
     if (C.day - p.aw > 365 && p.awWhy !== 'college' && p.awWhy !== 'enlisted') { ST.trimRel(p); ST.trimMem(p, 12); }

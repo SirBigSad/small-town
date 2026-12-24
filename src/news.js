@@ -20,6 +20,9 @@
       { t: 'Class reunions every ten years, and every class has its list on the school’s page.', try: 'Open the school and scroll to “Class of”. Tap another year. Then tap a name, their Story tab, and the “Class of” chip.' },
       { t: 'Teenagers have their crowd, a first car and Friday nights on Main.', try: 'Look at the Map on a Friday between 9 and 11 pm: little cars on Main St, unless the weather is bad.' },
       { t: 'Kid crazes sweep the school and go out of style; grown-ups still slip into the slang they had at sixteen.', try: 'Open the school’s page: “This year” shows the craze when there is one.' },
+      { t: 'When someone goes missing, the whole town looks.', try: 'This comes along every five years or so. When Catch up says the siren went, open the story and look at who went looking.' },
+      { t: 'Growing old: the car keys, a neighbor bringing supper, and Pleasant View, the nursing home in Milford.', try: 'Open someone over 80. The Now tab may say “Doesn’t drive any more” or that someone brings supper.' },
+      { t: 'Some homes are hard ones. Only you know, until a neighbor, a sister or the police step in.', try: 'Town tab, Only you know: look for the chip Behind closed doors (most towns have none or one). Check that the words are plain and that Roger says nothing.' },
       'The council looks at where the town’s money is heading before it cuts or raises a tax.',
       'Not yet tried on a phone.'
     ]
