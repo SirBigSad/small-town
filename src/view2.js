@@ -472,6 +472,16 @@
     nobodycame: (e, F) => F.p(e.w[1]) + ' never came by while ' + F.f(e.w[0]) + ' was laid up.',
     backatdiner: (e, F) => F.p(e.w[0]) + ' was back at the diner. They clapped.'
   });
+  // Who comes to the funeral, and feuds handed down (S7-C, R34, R35, sim10.js).
+  const FFNAME = (x) => (x && x.a && x.b ? 'the ' + ST.plural(x.a) + ' and the ' + ST.plural(x.b) : 'the two families');
+  Object.assign(TXT, {
+    skipped: (e, F) => F.p(e.w[0]) + ' didn’t come to ' + F.f(e.w[1]) + '’s funeral. Everyone noticed.',
+    casserole: (e, F) => F.p(e.w[0]) + ' left ' + (D.SOUPS[e.x && e.x.d] || 'a casserole') + ' on ' + F.f(e.w[1]) + '’s porch.' + (e.x && e.x.u ? ' ' + F.f(e.w[1]) + ' hardly knew ' + ST.pro(P(e.w[0]), 'him') + '.' : ''),
+    forbidden: (e, F) => { const f = e.c && e.c[1] && ST.T.ei[e.c[1]]; return F.p(e.w[0]) + ' and ' + F.p(e.w[1]) + ' want to get married. ' + cap1(FFNAME(e.x)) + ' haven’t spoken' + (f ? ' since ' + ST.year(f.d) : ' in years') + '.'; },
+    feudended: (e, F) => { const o = P(e.w[1]); return 'When ' + F.p(e.w[0]) + ' was born, ' + (o && o.sex === 'm' ? 'old ' : '') + F.p(e.w[1]) + ' showed up at the hospital with a stuffed bear. The feud between ' + FFNAME(e.x) + ' was over.'; },
+    boycott: (e, F, T) => 'No ' + ((e.x && e.x.a) || 'one in that family') + ' will shop at ' + (T.L[e.p] ? ST.plName(T.L[e.p]) : 'that shop') + ' anymore.'
+  });
+  Object.assign(CAT, { skipped: 'gossip', casserole: 'family', forbidden: 'love', feudended: 'family', boycott: 'trouble' });
   Object.assign(CAT, { benefit: 'town', medbills: 'money', sentfor: 'family', cameback: 'family', stayedaway: 'family', regret: 'loss', caring: 'family', soup: 'family', nobodycame: 'family', backatdiner: 'town' });
   Object.assign(CAT, { vfdretire: 'town', torch: 'town', pancake: 'town', rivalopen: 'work', pricewar: 'money', warover: 'work', farmback: 'work', farmsold: 'money', titlerun: 'school', gteam: 'school', ggame: 'school', gseason: 'school', gtitle: 'school' });
   Object.assign(CAT, { shortweeks: 'work', fullweeks: 'work', millrumor: 'gossip', millfight: 'town', millnotice: 'work', millreprieve: 'work', leanyear: 'money', shoplocal: 'town', shophit: 'work', petition: 'town', staked: 'town', newhouse: 'town', tight: 'money', secondjob: 'money', bill: 'money' });
@@ -627,7 +637,7 @@
   const FP = {
     birth: (e, p) => (e.w[0] === p.id ? '' : 'The baby came. ' + P(e.w[0]).fn + '. I have never been so tired or so sure of anything.'),
     death: (e, p) => P(e.w[0]).fn + ' is gone. I don’t know what to write.',
-    funeral: (e, p) => 'We buried ' + P(e.w[0]).fn + ' today. ' + (e.x && e.x.n >= 60 ? 'The church was full.' : e.x && e.x.n >= 25 ? 'A good number came.' : 'Not many came.'),
+    funeral: (e, p) => 'We buried ' + P(e.w[0]).fn + ' today. ' + (e.x && e.x.n > 120 ? 'The church was full.' : e.x && e.x.n >= 25 ? 'A good number came.' : 'Not many came.'),
     wedding: () => 'Married. It still doesn’t sound like a word that’s about me.',
     engaged: (e, p, o) => 'It’s settled. ' + (o ? o.fn : 'We') + ' and me.',
     dating: (e, p, o) => (o ? o.fn : 'Someone') + '. I don’t know what this is yet.',
@@ -774,6 +784,11 @@
     sponsor: (e, p) => (mine(e, p) ? nm1(e.w[1]) + ' gave me a phone number. Said call any hour.' : e.w[1] === p.id ? 'Somebody did it for me once. My turn.' : ''),
     joinedaa: (e, p) => (mine(e, p) ? 'Sat in the back at the church tonight. Didn’t say a word. Went anyway.' : ''),
     soberyears: (e, p) => (mine(e, p) ? 'Another year. One day at a time, they say. They’re right.' : ''),
+    skipped: (e, p) => (mine(e, p) ? 'Didn’t go to the funeral. I couldn’t make myself.' : ''),
+    casserole: (e, p) => (mine(e, p) ? 'Left a dish on ' + nm1(e.w[1]) + '’s porch. Didn’t knock.' : e.w[1] === p.id ? (e.x && e.x.u ? nm1(e.w[0]) + ' left a casserole on the porch. I didn’t expect that.' : 'Another casserole on the porch. People are kind.') : ''),
+    forbidden: (e, p) => (e.w.indexOf(p.id) >= 0 ? 'The family says no. I’m marrying ' + nm1(e.w[e.w[0] === p.id ? 1 : 0]) + ' anyway.' : ''),
+    feudended: (e, p) => (e.w[1] === p.id ? 'Went to the hospital. Took a bear. Whatever it was between us, it’s done.' : ''),
+    boycott: (e, p) => (mine(e, p) ? 'I won’t set foot in ' + (ST.T.L[e.p] ? ST.plName(ST.T.L[e.p]) : 'that place') + '. Not after what they did.' : ''),
     benefit: (e, p) => (mine(e, p) ? 'Half the town came to the supper. I didn’t know what to say, so I ate.' : 'Went to the supper. Put what we could in the jar.'),
     medbills: (e, p) => (mine(e, p) ? 'Sold the truck today. The bills don’t stop coming.' : ''),
     sentfor: (e, p) => (mine(e, p) ? 'Told them to send for ' + nm1(e.w[1]) + '. Before it’s too late.' : e.w[1] === p.id ? 'Word came that ' + nm1(e.w[0]) + ' is asking for me.' : ''),
@@ -953,7 +968,7 @@
       if (t.ev > 0 && T.ei[t.ev] && !ST.visible(T.ei[t.ev], now)) return;
       const p = ok(t.p) ? P(t.p) : null, sec = t.ev > 0 && T.ei[t.ev] && ST.isSecret(T.ei[t.ev]);
       if (t.k === 'wedding' && ok(t.a) && ok(t.b) && here(P(t.a)) && here(P(t.b)) && P(t.a).dt === t.b) { const hallW = t.hall != null ? !!t.hall : (P(t.a).t[D.TR.faith] <= 45 && P(t.b).t[D.TR.faith] <= 45) || P(t.a).ex.length > 0 || P(t.b).ex.length > 0; add(t.d, t.hr != null ? t.hr : hallW ? 11 : [11, 13, 14, 16][Math.floor(ST.hash(t.a, t.b, t.d) * 4)], F.p(t.a) + ' and ' + F.p(t.b) + ' get married' + (hallW ? ' at the town hall.' : ' at First Church.'), { ev: t.ev, cat: 'love' }); }
-      else if (t.k === 'funeral' && p) add(t.d, 11, 'The funeral for ' + F.p(p.id) + ' at First Church.', { ev: t.ev, cat: 'loss' });
+      else if (t.k === 'funeral' && p) add(t.d, t.hr != null ? t.hr : 11, 'The funeral for ' + F.p(p.id) + ' at First Church.', { ev: t.ev, cat: 'loss' });
       else if (t.k === 'release' && p && p.jail && !p.d) add(t.d, 10, F.p(p.id) + ' is due home from the county jail.', { ev: t.ev, p: p.id });
       else if (t.k === 'jail' && p && here(p)) add(t.d, 9, F.p(p.id) + ' goes to the county jail' + (t.mo && t.mo < 200 ? ' for ' + (t.mo >= 24 && t.mo % 12 === 0 ? nw(t.mo / 12) + ' years' : nw(t.mo) + ' months') : '') + '.', { ev: t.ev, cat: 'trouble', sec: sec });
       else if (t.k === 'trial' && T.cases && T.cases[t.cs] && ok(T.cases[t.cs].def)) { const c = T.cases[t.cs]; add(t.d, 9, 'The ' + CASE[c.k] + ' trial: ' + F.p(c.def) + ' goes before a jury.', { cs: c.i, cat: 'trouble' }); }
@@ -1403,6 +1418,10 @@
     if (s === 'Grew up around drinking') { const q = par.find((x) => x.why && x.why.drinking > 0 && T.ei[x.why.drinking]); return q ? ['event', q.why.drinking] : parEv(['drinking', 'relapse', 'dui']) || (par.find((x) => x.drink >= 2) ? ['person', par.find((x) => x.drink >= 2).id] : null); }
     if (s === 'Parents split up') return rem('divorce') || parEv(['divorce']);
     if (s === 'Raised inside a feud') { for (let i = 0; i < par.length; i++) { const q = par[i], k = Object.keys(q.r).find((id) => q.r[id][4] && T.ei[q.r[id][4]]); if (k) return ['event', q.r[k][4]]; } return parEv(['feud']); }
+    // Feuds and habits handed down (S7-C, R35): the feud that began it; the parent's event, else the parent.
+    if (/^Raised to hate the /.test(s)) return p.why.ffr > 0 && T.ei[p.why.ffr] ? ['event', p.why.ffr] : parEv(['feud', 'killing']);
+    m = /^(?:Like|Nothing like) (?:his|her) (mother|father)$/.exec(s);
+    if (m) { if (p.why.like > 0 && T.ei[p.why.like]) return ['event', p.why.like]; const q = par.find((x) => (x.sex === 'm') === (m[1] === 'father')); return q ? ['person', q.id] : null; }
     if (/won it all/.test(s)) return rem('title');
     if (s === 'Remembers the flood') return rem('flood');
     if (s === 'One of the first to come') return T.foundEv != null && T.ei[T.foundEv] ? ['event', T.foundEv] : null;

@@ -172,6 +172,17 @@
     const now = A.now(), fs = W.feuds(now), cap = UI.lim(A, 30);
     let h = LOOK.topbar({ back: true, eye: 'Town', title: 'Bad blood' });
     h += '<p class="hint">Who can’t forgive whom, and why. People who blame the same person for the same thing share a card. Your people come first.</p>';
+    // Family feuds handed down (S7-C, R35): two names, since when, how it began, a shop one side won't go into.
+    const ff = W.familyFeuds ? W.familyFeuds() : [];
+    if (ff.length) {
+      h += LOOK.label('Family feuds', ff.length);
+      ff.forEach((f) => {
+        h += '<div class="card bbcard"><span class="bbfaces">' + f.ids.map((id) => LOOK.face(P(id), 36, { ring: false })).join('<span class="bbto">and</span>') + '</span>'
+          + '<p class="bbtext">' + esc(f.title) + '</p><p class="bbwhy">' + esc(f.sub) + '</p>'
+          + (f.why ? '<p class="bbwhy">' + UI.linked(f.why) + '</p>' : '') + (f.shop ? '<p class="bbwhy">' + esc(f.shop) + '</p>' : '')
+          + '<div class="bbfoot">' + (f.sec ? '<span class="tag sec">Only you know</span>' : '') + btn('event', f.ev, 'link', 'How it began') + '</div></div>';
+      });
+    }
     if (!fs.length) return h + '<div class="note">No grudges or feuds right now. Give it time.</div>';
     h += LOOK.label('Grudges and feuds', fs.length);
     fs.slice(0, cap).forEach((f) => {

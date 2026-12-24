@@ -186,6 +186,8 @@
   const DAYN = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'], MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
   const cap = (s) => s.replace(/^./, (c) => c.toUpperCase());
   const his = (p) => ST.pro(p, 'his'), him = (p) => ST.pro(p, 'him');
+  // (a long line cut at a word, never mid-word: the text police found "hung up the he" for "helmet")
+  const cut48 = (t) => (t.length <= 48 ? t : t.slice(0, Math.max(20, t.lastIndexOf(' ', 47))) + '…');
   const feelWord = (f) => (f >= 2 ? 'A good memory' : f <= -3 ? 'Never got over it' : f < 0 ? 'Still stings' : 'Remembers');
 
   // ---------- coming up: what is already decided ----------
@@ -228,7 +230,7 @@
     });
     if (!out.length) return '<div class="note">Nobody in town carries ' + esc(p.fn) + ' with them any more.</div>';
     out.sort((a, b) => b[0] - a[0] || a[3].id - b[3].id);
-    return shead('Who still carries ' + him(p) + ' · ' + out.length) + '<div class="list">' + out.slice(0, UI.lim(A, 24)).map((x) => { const lab = ST.relLabel(p, x[3]); return prow(x[3], (lab && lab !== 'Knows' ? lab + ' · ' : '') + feelWord(x[1]) + (x[2].i === p.dEv ? '' : ' · ' + ST.headline(x[2]).slice(0, 48))); }).join('') + '</div>' + UI.moreBtn(A, out.length, 24, 'people');
+    return shead('Who still carries ' + him(p) + ' · ' + out.length) + '<div class="list">' + out.slice(0, UI.lim(A, 24)).map((x) => { const lab = ST.relLabel(p, x[3]); return prow(x[3], (lab && lab !== 'Knows' ? lab + ' · ' : '') + feelWord(x[1]) + (x[2].i === p.dEv ? '' : ' · ' + cut48(ST.headline(x[2])))); }).join('') + '</div>' + UI.moreBtn(A, out.length, 24, 'people');
   };
 
   // ---------- the paper: stories and obituaries ----------

@@ -432,11 +432,12 @@
         const c = pool.filter((p) => !p.job && (!col || p.edu === 2) && !ST.cutFrom(p, pl));
         if (!c.length) { if (col || b.pub) T.need[pl.i] = role; return; }
         let best = null, bv = -1e9;
-        c.forEach((p) => { const v = (owner ? ST.aff(owner, p) / 2 + (ST.kin(owner, p) ? 25 : 0) : 0) + p.rep / 4 + p.t[TR.wit] / 10 + rnd() * 22 - p.drink * 10 - (p.rep < -30 ? 30 : 0) + (owner && ST.X.owes(owner, p) ? 18 : 0) + (owner && owner.g && p.g && owner.g.some((i) => p.g.indexOf(i) >= 0) ? 8 : 0) + (p.js || 30) / 12 + ST.famPts(p, 10) + (owner ? ST.tagPts(owner, p, 8) : 0) + (pl.k === 'mill' && ((b.laid && b.laid.indexOf(p.id) >= 0) || (b.cev && fromMill(p, b.cev))) ? 30 : 0); const v2 = v > 0 && p.tl > 40 ? v * ST.talFit(p, role) : v; if (v2 > bv) { bv = v2; best = p; } }); // a gift that fits the job: a fifth more (S4-C, D14)
+        c.forEach((p) => { const v = (owner ? ST.aff(owner, p) / 2 + (ST.kin(owner, p) ? 25 : 0) : 0) + p.rep / 4 + p.t[TR.wit] / 10 + rnd() * 22 - p.drink * 10 - (p.rep < -30 ? 30 : 0) + (owner && ST.X.owes(owner, p) ? 18 : 0) + (owner && owner.g && p.g && owner.g.some((i) => p.g.indexOf(i) >= 0) ? 8 : 0) + (p.js || 30) / 12 + ST.famPts(p, 10) + ST.genPts(p, pl, role) + (owner ? ST.tagPts(owner, p, 8) : 0) + (pl.k === 'mill' && ((b.laid && b.laid.indexOf(p.id) >= 0) || (b.cev && fromMill(p, b.cev))) ? 30 : 0); const v2 = v > 0 && p.tl > 40 ? v * ST.talFit(p, role) : v; if (v2 > bv) { bv = v2; best = p; } }); // a gift that fits the job: a fifth more (S4-C, D14)
         const mo = best.st === 'jobless' && best.jl ? Math.round((C.day - best.jl) / 30) : 0, cause = why(best, 'jobless');
         ST.hire(best, pl, role);
         const told = mo >= 4 || ch(0.25), o = { m: mo >= 4 ? 2 : 1, p: pl.i, c: [cause], x: { role: role, mo: mo }, f: 2 };
         if (best.ment >= 0) o.x.ment = best.ment; // put with an old hand (S4-C, R8)
+        best.gen = ST.genOf(best, pl, role); if (best.gen >= 2) o.x.gen = best.gen; // the second or third in the family in that job (S7-C, R35)
         const he = told || (T.follow && T.follow.indexOf(best.id) >= 0) ? ev('hired', [best.id], told ? o : ST.fo(o, best.id)) : -1;
         if (pl.k === 'mill' && ST.shiftHire) ST.shiftHire(best, he, cause); // a later shift at the mill (S4-B, sim8.js)
       });
@@ -568,6 +569,9 @@
   function stance0(p, k) {
     const T = ST.T, t = p.t, h = HH(p), kid = (lo, hi) => p.kids.some((id) => { const c = P(id); return here(c) && age(c) >= lo && age(c) < hi; });
     const ownsMain = p.job && p.job.role === 'owner' && T.L[p.job.pl].z === 'main';
+    // (S7-C: a town in the red is slow to spend on a park, a pool or sidewalks; many.js town 1024 paid for sidewalks
+    // 72,000 under and sat eleven years in the red, law n-floors.)
+    const red = T.bud && T.bud.cash < 0 ? 24 : 0;
     switch (k) {
       case 'stoplight': return 25 - t[TR.trad] * 0.3 + (ST.remembers(p, 'crash') >= 0 ? 30 : 0);
       case 'levy': return t[TR.kind] / 5 - 12 + (kid(4, 18) ? 32 : 0) - (h && h.sav < 0 ? 25 : 0) - (p.st === 'retired' ? 10 : 0);
@@ -575,12 +579,12 @@
       case 'curfew': return t[TR.trad] * 0.6 - 22 - (kid(14, 19) ? 10 : 0);
       case 'levee': return -14 + (h && T.L[h.pl] && T.L[h.pl].z === 'creek' ? 50 : 0) + (ST.remembers(p, 'flood') >= 0 ? 28 : 0);
       case 'dollar': return 6 - (t[TR.trad] - 40) * 0.8 - (p.job && p.job.role === 'owner' ? 40 : 0) + (h && h.sav < 0 ? 20 : 0);
-      case 'park': return (kid(0, 12) ? 22 : 0) + t[TR.kind] / 10 - 4;
-      case 'pool': return (kid(0, 16) ? 16 : 0) - 14 + (60 - t[TR.trad]) / 5;
+      case 'park': return (kid(0, 12) ? 22 : 0) + t[TR.kind] / 10 - 4 - red;
+      case 'pool': return (kid(0, 16) ? 16 : 0) - 14 + (60 - t[TR.trad]) / 5 - red;
       case 'deputy': return -8 + t[TR.nerve] / 4 + (ST.remembers(p, 'theft') >= 0 || ST.remembers(p, 'fight') >= 0 ? 15 : 0);
       case 'sundays': return 6 - (t[TR.faith] - 45) * 0.9 + (p.job && T.L[p.job.pl].k === 'bar' ? 50 : 0);
       case 'bypass': return 10 + (ownsMain ? 50 : 0) + (t[TR.trad] - 50) / 2;
-      case 'sidewalks': return -4 + (50 - t[TR.trad]) / 4;
+      case 'sidewalks': return -4 + (50 - t[TR.trad]) / 4 - red;
       case 'siren': return 6 + (ST.remembers(p, 'tornado') >= 0 ? 40 : 0);
       case 'merge': return 2 + (kid(4, 18) ? 34 : 0) + (p.nat ? 10 : 0) + (t[TR.trad] - 50) / 4 - (p.st === 'retired' ? 8 : 0) - (T.bud && T.bud.cash < 30000 ? 26 : T.bud && T.bud.cash < 90000 ? 12 : 0);
       case 'fireworks': return 14 - (h && h.sav < 0 ? 12 : 0) + (t[TR.soc] - 50) / 3;

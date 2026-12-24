@@ -134,6 +134,8 @@
   };
   // A death's last words (x.lw), to whom: { text, to } or null.
   W.lastWords = (e) => { const x = e && e.x; if (!x || x.lw == null || !ST.D.LASTW || !ST.D.LASTW[x.lw]) return null; const to = x.lwt != null ? P(x.lwt) : null; return { text: W.adult(ST.D.LASTW[x.lw]), to: to ? to.id : -1 }; };
+  // A funeral's page (S7-C, R34): about how many came, the pallbearers, the one who stayed away.
+  W.funeral = (e) => { const x = e && e.x || {}; return { n: x.n || 0, pb: (x.pb || []).filter((id) => P(id)), skip: x.skip != null && P(x.skip) ? x.skip : -1, vfd: !!x.vfd, big: !!x.big }; };
   // The benefit supper's page: who came, who gave the most.
   W.benefit = (e) => { const x = e && e.x || {}; return { cm: (x.cm || []).filter((id) => P(id)), top: x.top != null && P(x.top) ? x.top : -1, n: x.n || 0, raised: x.raised || 0 }; };
   // Sober since (S7-A, R16): the year of the 'sober' still standing, or ''.
@@ -438,7 +440,7 @@
 
   // ---------- Roger's face for a piece of news (E3) ----------
   const SOUPN = ['noodles', 'lasagna', 'ham', 'stew', 'tuna casserole', 'pie', 'chili', 'meatloaf', 'cornbread and beans'];
-  const POSE = { dream: 'cheer', soberyears: 'cheer', ultimatum: 'sad', benefit: 'cheer', cameback: 'blush', caring: 'talk', soup: 'cheer', backatdiner: 'cheer', medbills: 'sad', death: 'sad', funeral: 'sad', killing: 'sad', crash: 'sad', millaccident: 'sad', fire: 'sad', diagnosed: 'sad', breakup: 'sad', divorce: 'sad', separated: 'sad', birth: 'cheer', expecting: 'cheer', title: 'cheer', homecoming: 'cheer',
+  const POSE = { feudended: 'cheer', forbidden: 'blush', skipped: 'squint', casserole: 'cheer', boycott: 'squint', dream: 'cheer', soberyears: 'cheer', ultimatum: 'sad', benefit: 'cheer', cameback: 'blush', caring: 'talk', soup: 'cheer', backatdiner: 'cheer', medbills: 'sad', death: 'sad', funeral: 'sad', killing: 'sad', crash: 'sad', millaccident: 'sad', fire: 'sad', diagnosed: 'sad', breakup: 'sad', divorce: 'sad', separated: 'sad', birth: 'cheer', expecting: 'cheer', title: 'cheer', homecoming: 'cheer',
     displaced: 'sad', rebuilt: 'cheer', wedding: 'blush', engaged: 'blush', dating: 'blush', stayed: 'blush', reunited: 'blush', vote: 'megaphone', seat: 'megaphone', mayor: 'megaphone', announce: 'megaphone', election: 'megaphone', budget: 'megaphone', cuts: 'megaphone' };
   W.poseFor = (e) => {
     if (!e) return 'talk';
@@ -1388,6 +1390,9 @@
     // S7-A (R14): a dream made, in the paper's words.
     // S7-B (R41, R33, R32): the benefit supper, a bedside, someone looking after a parent.
     benefit: (e, x, a) => a && 'Supper for ' + a + ' raises ' + ST.cash(x.raised || 0, e.d),
+    // S7-C (R34, R35): the town's biggest funeral; a feud ended by a baby.
+    funeral: (e, x, a) => a && x.big && x.n >= 60 && (x.n >= 200 ? 'Hundreds say goodbye to ' : cap(numw(Math.round(x.n / 10) * 10).toLowerCase()) + ' say goodbye to ') + a,
+    feudended: (e, x) => x.a && x.b && 'New baby ends the ' + x.a + '-' + x.b + ' feud',
     cameback: (e, x, a) => { const b = P(e.w[1]) ? nameAt(e.w[1], e) : ''; return a && b && (x.k === 'home' ? b + ' comes home to ' + a + '’s bedside' : a + ' and ' + b + ' make peace at the bedside'); },
     stayedaway: (e, x, a) => { const b = P(e.w[1]) ? nameAt(e.w[1], e) : ''; return a && b && b + ' stays away from ' + a + '’s bedside'; },
     caring: (e, x, a) => { const b = P(e.w[1]) ? nameAt(e.w[1], e) : ''; return a && b && (x.quit ? b + ' leaves work to look after ' + a : b + ' takes over looking after ' + a); },
@@ -1710,6 +1715,21 @@
     return out.sort((a, b) => b.yours - a.yours || b.holders.length - a.holders.length || b.d - a.d || (a.key < b.key ? -1 : 1));
   });
 
+  // Family feuds handed down (S7-C, R35): T.ff, hottest first. Each { a, b, title ("The Weemses and the Pikes"), sub
+  // (since when, and how hot), why (how it began), shop (a shop they won't go into), ev, ids (the eldest of each name) }.
+  W.funeralOf = (p) => { const T = ST.T, d = p && p.d; if (!d) return null; for (let i = T.E.length - 1; i >= 0 && T.E[i].d >= d; i--) { const e = T.E[i]; if (e.k === 'funeral' && e.w[0] === p.id) return e; } return null; };
+  W.familyFeuds = () => W.cache('ffeuds', () => {
+    const T = ST.T, out = [], eld = {};
+    T.live.forEach((id) => { const q = P(id); if (q && (!eld[q.bn] || q.b < eld[q.bn].b)) eld[q.bn] = q; });
+    (T.ff || []).forEach((f) => {
+      const e = T.ei[f.ev], qa = eld[f.a], qb = eld[f.b]; if (!e || !qa || !qb) return;
+      const shops = (f.bo || []).map((i) => T.L[i]).filter((l) => l && l.biz && !l.biz.closed && l.own >= 0 && P(l.own) && (P(l.own).bn === f.a || P(l.own).bn === f.b));
+      const sh = shops[0], who = sh ? (P(sh.own).bn === f.a ? f.b : f.a) : '';
+      out.push({ a: f.a, b: f.b, ev: f.ev, ids: [qa.id, qb.id], title: 'The ' + ST.plural(f.a) + ' and the ' + ST.plural(f.b),
+        sub: 'Since ' + ST.year(e.d) + ' · ' + (f.heat >= 55 ? 'still bitter' : f.heat >= 30 ? 'cooling' : 'nearly forgotten'), why: startWhen(e), shop: sh ? 'No ' + who + ' will shop at ' + ST.plName(sh) + '.' : '', sec: W.hushed(e), heat: f.heat });
+    });
+    return out.sort((x, y) => y.heat - x.heat || (x.a < y.a ? -1 : 1));
+  });
   // Old talk (S6-A, R19): everyone the town still remembers a story about, { by: { id: [rumour indexes] }, n }.
   W.oldTalk = () => W.cache('oldtalk', () => {
     const T = ST.T, by = {}; let n = 0;
@@ -1757,7 +1777,7 @@
   const groupNames = (kind, evs) => {
     const byDay = evs.slice().sort((a, b) => a.d - b.d || a.i - b.i);
     if (kind === 'births') return W.birthsNames(evs);
-    if (kind === 'deaths') return ST.list(byDay.map((e) => { const p = P(e.w[0]); return p ? mk(p.id, nameAt(p.id, e)) : 'someone'; }));
+    if (kind === 'deaths') return ST.list(byDay.map((e) => { const p = P(e.w[0]), f = p ? W.funeralOf(p) : null; return p ? mk(p.id, nameAt(p.id, e)) + (f && f.x && f.x.n >= 3 ? ' (about ' + ST.num(f.x.n) + ' at the funeral)' : '') : 'someone'; }));
     if (kind === 'weddings') return ST.list(byDay.map((e) => { const a = P(e.w[0]), b = P(e.w[1]); return a && b ? mk(a.id, a.fn) + ' and ' + mk(b.id, b.fn) : a ? mk(a.id, a.fn) : 'a couple'; }).slice(0, 3)) + (byDay.length > 3 ? ', and more' : '');
     return '';
   };
@@ -1882,6 +1902,11 @@
     if (item.kind === 'one' && item.e.k === 'soup') { const q = P(item.e.w[0]); return { text: v('soup', [(q ? q.fn + '’s ' : '') + (SOUPN[item.e.x && item.e.x.d] || 'supper') + ' again. Good.', 'Nobody in this town is sick alone.', 'A covered dish on the porch. That’s how it’s done.']), pose: 'cheer' }; }
     if (item.kind === 'one' && item.e.k === 'backatdiner') return { text: v('backatdiner', ['They clapped. I’d clap too.', 'Back on the usual stool.']), pose: 'cheer' };
     if (item.kind === 'one' && item.e.k === 'caring') return { text: v('caring', ['Somebody always ends up doing the looking after.', 'That’s a lot to carry.']), pose: 'talk' };
+    // Who came to the funeral, and feuds handed down (S7-C, R34, R35).
+    if (item.kind === 'one' && item.e.k === 'funeral') { const n = (item.e.x && item.e.x.n) || 0; return n >= 100 ? { text: v('funbig', ['The cars lined Church St.', 'They parked all the way down Church St.', 'Standing room only.']), pose: 'sad' } : n < 12 ? { text: v('funsmall', ['Hardly anybody came. That’s hard.', 'A small funeral. A quiet one.']), pose: 'sad' } : { text: v('funeral', ['A good send-off.', 'The town turned out.', 'They said goodbye properly.']), pose: 'sad' }; }
+    if (item.kind === 'one' && item.e.k === 'feudended') return { text: v('feudended', ['A stuffed bear did what years of grudges couldn’t.', 'Babies fix things. Sometimes.', 'That feud ended in the maternity ward.']), pose: 'cheer' };
+    if (item.kind === 'one' && item.e.k === 'forbidden') return { text: v('forbidden', ['Neither family is happy about this one.', 'Love across a family feud. Brave.']), pose: 'blush' };
+    if (item.kind === 'one' && item.e.k === 'skipped') return { text: v('skipped', ['Everybody noticed who wasn’t there.', 'An empty spot in the pew.']), pose: 'squint' };
     if (item.kind === 'one' && item.e.k === 'ultimatum') return { text: v('ultimatum', ['Hard words in that kitchen.', 'Somebody’s had enough.']), pose: 'sad' };
     // The trade passed on (S4-C, R8): a last shift, a promotion that went to someone else, a sign in the yard.
     if (item.kind === 'one' && item.e.k === 'lastshift') { const q = P(item.e.w[0]), y = cap(numw((item.e.x && item.e.x.yrs) || 20).toLowerCase()), mill = ST.T.L[item.e.p] && ST.T.L[item.e.p].k === 'mill'; return { text: v('lastshift', [mill ? y + ' years. They stopped the line for ' + (q ? ST.pro(q, 'him') : 'them') + '.' : y + ' years. They’ll keep ' + (q ? ST.pro(q, 'his') : 'their') + ' mug on the hook.', y + ' years in one place. That’s a life’s work.', 'Somebody brought a cake' + (mill ? ' to the break room.' : '.')]), pose: 'cheer' }; }

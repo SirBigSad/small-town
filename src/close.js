@@ -451,7 +451,7 @@
       if (e.k === 'retired') add(e.w[0], 'retired', e);
       else if (e.k === 'funeral') for (let j = 1; j < e.w.length; j++) add(e.w[j], 'funeral', e);
       else if (e.k === 'usual') add(e.w[0], 'usual', e);
-      else if (e.k === 'soup' && e.x && e.x.k === 'death') add(e.w[0], 'pie', e); // (S7-B, D6)
+      else if ((e.k === 'soup' && e.x && e.x.k === 'death') || e.k === 'casserole') add(e.w[0], 'pie', e); // (S7-B, D6; S7-C, R34: casseroles after the funeral)
     }
     ckIdx = { T: T, eid: T.eid, n: T.E.length, by: by };
     return by;

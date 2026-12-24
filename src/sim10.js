@@ -203,7 +203,8 @@
   // The bottle or me: a husband or wife with nerve to spare (nerve under 35 here) says it once a spell ('ultimatum', a
   // bottom). Sixty days on and still drinking, four in ten leave (the divorce cites it).
   ST.hook('week', (p) => {
-    if (p.drink < 2) { if (p.spn >= 0) sponsorWeek(p); return; }
+    if (p.spn >= 0) sponsorWeek(p); // (S7-C: a sponsee back on the bottle too has a sponsor who fell handed on)
+    if (p.drink < 2) return;
     const T = ST.T, C = ST.C, w = p.why, s = p.sp >= 0 && !p.sep ? T.P[p.sp] : null;
     if (!s || s.d || !here(s) || !here(p)) return;
     const u = okE(T, w.ultimatum) ? T.ei[w.ultimatum] : null;
@@ -218,7 +219,7 @@
     const fell = s && !s.d && here(s) && s.why.sober == null;
     if (!s || (here(s) && !s.d && !fell)) return;
     if (s.d && C.day - s.d < 60) return;
-    const g = aaOf(T, p); if (!g || !here(p)) { if (!here(p) || p.d) p.spn = -1; return; }
+    const g = aaOf(T, p); if (!g || !here(p)) { if (!here(p) || p.d || fell) p.spn = -1; return; } // (S7-C: one who left the meeting keeps no sponsor gone back to the bottle)
     const cz = fell ? (okE(T, s.why.drinking) ? s.why.drinking : -1) : s.d && okE(T, s.dEv) ? s.dEv : okE(T, s.awEv) ? s.awEv : -1;
     if (cz < 0) { p.spn = -1; return; }
     sponsorFor(T, g, p, cz);
@@ -550,12 +551,236 @@
     const mates = ST.slotMates(p); for (let i = 0; i < mates.length && i < 12; i++) ST.bump1(mates[i], p, 3, 1);
   };
 
+  // ======================= S7-C: who comes to the funeral (R34; I15) =======================
+  // A funeral three to five days after the death (never on a Sunday: then the Monday), at ten or two by a hash. Who
+  // comes: the family, friends (who liked them, over 25), and a share of the town that sums up a life: standing / 4,
+  // years here / 5, 6 a circle, 4 a council term, coworkers who liked them, the church when they were faithful, 40 for
+  // one of the town's characters (S6-C); one roll, plus or minus 15%. Six pallbearers (sons, grandsons, brothers, the
+  // Lodge and the fire department), the truck for a fire department man, one living enemy who stayed away ('skipped'),
+  // the town's biggest (T.funRec), and in play casseroles on the porch for a week, some from people they didn't expect.
+  ST.funeralAt = (d0, p) => {
+    const T = ST.T; let d = d0 + Math.floor(ST.hashK(T.seed, p.id, 'fd') * 3);
+    if (ST.ymd(d).dow === 0) d++;
+    const gs = []; for (let i = 0; i < T.G.length; i++) { const g = T.G[i]; if (!g.gone && !D.GROUPS[g.k].priv && g.m.indexOf(p.id) >= 0) gs.push(g.i); }
+    return { d: d, hr: ST.hashK(T.seed, p.id, 'fh') < 0.5 ? 10 : 14, gs: gs };
+  };
+  // Council terms on record: the elections that seated them.
+  const terms = (T, p) => { let n = 0; for (let i = 0; i < T.E.length; i++) { const e = T.E[i]; if ((e.k === 'election' || e.k === 'appointed') && e.w.indexOf(p.id) >= 0) n++; } return n; };
+  ST.funeral = (t) => {
+    const T = ST.T, C = ST.C, p = P(t.p), church = ST.firstLot('church'); if (!p) return;
+    const fam = [], seen = {};
+    p.kids.concat(p.pa, ST.sibs(p), p.wid0 != null ? [p.wid0] : []).forEach((id) => { const x = id >= 0 ? P(id) : null; if (x && here(x) && !seen[x.id]) { seen[x.id] = 1; fam.push(x); } });
+    const place = p.last ? p.last.pl : -1, faithful = p.t[TR.faith] > 55, friends = [], enemies = [];
+    let cow = 0, chu = 0;
+    for (let i = 0; i < T.live.length; i++) {
+      const o = T.P[T.live[i]]; if (o === p || seen[o.id] || age(o) < 12) continue;
+      const r = o.r[p.id];
+      if (r && r[4]) { enemies.push(o); continue; }
+      if (r && r[0] > 25) friends.push(o);
+      else if (r && r[0] > 0 && place >= 0 && o.job && o.job.pl === place) cow++;
+      else if (faithful && o.t[TR.faith] > 60 && age(o) >= 18) chu++;
+    }
+    const gs = (t.gs || []).map((i) => T.G[i]).filter((g) => g && !g.gone), yrs = Math.max(0, ((p.d || C.day) - Math.max(p.arr, p.b)) / 365.25);
+    const share = Math.max(0, p.rep / 4 + yrs / 5 + 6 * gs.length + 4 * terms(T, p) + cow + chu / 3 + (ST.charOf && ST.charOf(p) ? 40 : 0));
+    const all = fam.concat(friends), n = Math.max(all.length, Math.round((all.length + share) * (0.85 + ST.rnd() * 0.3)));
+    // Pallbearers: men of the family first, then the Lodge and the fire department, then friends.
+    const mates = {}; gs.forEach((g) => { if (g.k === 'lodge' || g.k === 'vfd') g.m.forEach((id) => { mates[id] = 1; }); });
+    const gk = {}; p.kids.forEach((id) => { const k = P(id); if (k) k.kids.forEach((g) => { gk[g] = 1; }); });
+    const pbW = (o) => (p.kids.indexOf(o.id) >= 0 ? 60 : gk[o.id] ? 45 : ST.sibs(p).indexOf(o.id) >= 0 ? 40 : seen[o.id] ? 30 : mates[o.id] ? 25 : 0) + Math.max(0, ST.aff(o, p)) / 4;
+    const pbC = []; for (let i = 0; i < T.live.length; i++) { const o = T.P[T.live[i]]; if (o.sex === 'm' && o !== p && !o.out && !sick(o) && age(o) >= 16 && age(o) <= 75 && enemies.indexOf(o) < 0 && (seen[o.id] || gk[o.id] || mates[o.id] || (o.r[p.id] && o.r[p.id][0] > 25))) pbC.push(o); }
+    const pb = X.ranked(pbC, pbW, 15).slice(0, 6).map((o) => o.id);
+    const x = { n: n };
+    if (pb.length) x.pb = pb;
+    if (gs.some((g) => g.k === 'vfd')) x.vfd = 1;
+    // One who should have come and didn't: the enemy with the worst feeling, unless they came after all.
+    let skip = null;
+    if (enemies.length) { enemies.sort((a, b) => a.r[p.id][0] - b.r[p.id][0] || a.id - b.id); if (ST.ch(0.6)) { skip = enemies[0]; x.skip = skip.id; } }
+    const rec = T.funRec;
+    if (rec && n > rec.n && T.ei[rec.ev]) { x.big = 1; x.prev = T.ei[rec.ev].w[0]; }
+    const fe = ev('funeral', [p.id].concat(fam.slice(0, 4).map((q) => q.id)), { m: x.big && n >= 60 ? 3 : 2, c: [t.ev], p: church ? church.i : -1, h: t.hr != null ? t.hr : 11, x: x });
+    if (!rec || n > rec.n) T.funRec = { n: n, ev: X.hold(fe) };
+    for (let i = 0; i < all.length; i++) for (let j = i + 1; j < Math.min(all.length, i + 6); j++) {
+      const a = all[i], b = all[j], r = ST.rel(a, b);
+      if (r[4] && ST.ch(0.12)) { ST.peace(a, b, t.ev); } else ST.bump(a, b, 3, 2);
+    }
+    if (skip) {
+      skip.rep = clamp(skip.rep - 3, -100, 100);
+      const se = ev('skipped', [skip.id, p.id], { m: 1, c: [fe], f: -1 });
+      fam.forEach((q) => { if (age(q) >= 16) { ST.bump1(q, skip, -10, -5); if (q.why['grudge' + skip.id] == null) q.why['grudge' + skip.id] = se; } });
+    }
+    if (!ST.coarse) casseroles(T, p, fe, t.ev);
+  };
+  // For a week, households with a kind grown-up who likes the one left (over 20) may bring a dish (0.3), and the kind
+  // (over 60) who hardly know them now and then (0.06): 'casserole', the one who came owed one (X.owe). Play only,
+  // eight at most; the family, the neighbours and friends who bring the soup (S7-B) are not counted twice.
+  function casseroles(T, p, fe, de) {
+    const r = bereaved(T, p); if (!r) return;
+    const skipIds = {}; soupCands(T, r).forEach((c) => { skipIds[c[0].id] = 1; });
+    const rh = HH(r), hhs = {}; let n = 0;
+    for (let i = 0; i < T.live.length && n < 8; i++) {
+      const o = T.P[T.live[i]]; if (o === r || age(o) < 25 || o.t[TR.kind] <= 50 || skipIds[o.id] || kinOf(r, o) || (rh && o.hh === rh.i) || hhs[o.hh] || o.out || sick(o)) continue;
+      const t = o.r[r.id], a = t ? t[0] : 0; if (t && t[4]) continue;
+      const u = !(a > 20);
+      if (u && !(o.t[TR.kind] > 60 && a >= 0)) continue;
+      if (!ST.ch(u ? 0.06 : 0.3)) continue;
+      hhs[o.hh] = 1; n++;
+      ST.todo(fe > 0 && T.ei[fe] ? T.ei[fe].d + Math.floor(ST.hashK(T.seed, o.id, p.id, 'cs') * 7) : ST.C.day, 'casserole', { p: o.id, r: r.id, ev: de, u: u ? 1 : 0 });
+    }
+  }
+  ST.TODO.casserole = (t) => {
+    const T = ST.T, o = P(t.p), r = P(t.r); if (!o || !r || o.d || r.d || !here(o) || !here(r) || !okE(T, t.ev)) return;
+    const h = HH(r), e = ev('casserole', [o.id, r.id], { m: 1, c: [t.ev], p: h ? h.pl : -1, h: 17, x: { d: Math.floor(ST.hash(o.id, t.ev, 29) * D.SOUPS.length), u: t.u }, f: 1 });
+    X.owe(o, r, e); ST.bump1(r, o, 5, 3); ST.bump1(o, r, 2, 1); o.pie = (o.pie || 0) + 1;
+  };
+
+  // ======================= S7-C: feuds handed down (R35) =======================
+  // T.ff, the family feuds (30 at most): { a, b (birth surnames), ev (the feud, killing, wreck or will that began it,
+  // held), since, heat 0-100, q (the day it last flared), bo (the shops boycotted, 3 at most) }. It begins when two
+  // people with family in town fall into a feud, after a killing or a deadly wreck, or a will that cuts someone out
+  // across two names, and flares again with each new one. It cools with peace between the names, a marriage across
+  // the line and the years (2 a year), and ends quietly after 30 quiet years or when one name has nobody here, or in
+  // the maternity ward: a baby with grandparents on both sides ('feudended'). Children of both names come of age at
+  // -15 toward each other ('Raised to hate the Pikes'), never best friends across the line; no Hollis shops at a Dorsey
+  // shop (X.spend, sim4.js: their homes' trade there is 0.6); a wedding across the line is 'forbidden', at the town hall,
+  // with neither father there.
+  const FFMAX = 30, plural = (ln) => (/(s|x|z|ch|sh)$/.test(ln) ? ln + 'es' : ln + 's');
+  ST.ffOf = (a, b) => { const f = ST.T.ff; if (!f || !a || !b || a === b) return null; for (let i = 0; i < f.length; i++) { const e = f[i]; if ((e.a === a && e.b === b) || (e.a === b && e.b === a)) return e; } return null; };
+  ST.ffFor = (bn) => { const f = ST.T.ff, out = []; if (f && bn) for (let i = 0; i < f.length; i++) if (f[i].a === bn || f[i].b === bn) out.push(f[i]); return out; };
+  ST.ffAcross = (p, q) => !!(p && q && ST.T.ff && ST.T.ff.length && ST.ffOf(p.bn, q.bn));
+  ST.ffPlural = plural;
+  const kinHere = (p) => { const ks = p.kids.concat(p.pa, ST.sibs(p)); for (let i = 0; i < ks.length; i++) { const q = ks[i] >= 0 ? P(ks[i]) : null; if (q && !q.d && here(q)) return true; } return false; };
+  ST.ffAdd = (p, q, e) => {
+    const T = ST.T, C = ST.C; if (!p || !q || !p.bn || !q.bn || p.bn === q.bn || !okE(T, e)) return null;
+    const ff = T.ff || (T.ff = []); let f = ST.ffOf(p.bn, q.bn);
+    if (f) { f.heat = Math.min(100, f.heat + 20); f.q = C.day; return f; }
+    if (ff.length >= FFMAX) { let lo = 0; for (let i = 1; i < ff.length; i++) if (ff[i].heat < ff[lo].heat) lo = i; if (ff[lo].heat >= 50) return null; ff.splice(lo, 1); }
+    f = { a: p.bn, b: q.bn, ev: X.hold(e), since: C.day, heat: 60, q: C.day };
+    ff.push(f); return f;
+  };
+  const ffDrop = (T, f) => { const i = T.ff.indexOf(f); if (i >= 0) T.ff.splice(i, 1); };
+  ST.hook('ev', (e) => {
+    const T = ST.T; if (e.w.length < 2) return;
+    if (e.k === 'feud') { const p = P(e.w[0]), q = P(e.w[1]); if (p && q && p.bn !== q.bn && (ST.ffOf(p.bn, q.bn) || (kinHere(p) && kinHere(q)))) ST.ffAdd(p, q, e.i); return; }
+    // An affair found out (a true 'confront'): the wronged one's family and the lover's.
+    if (e.k === 'confront') {
+      const af = e.x && e.x.true && e.c && T.ei[e.c[0]]; if (!af || !af.w || af.w.length < 2) return;
+      const p = P(e.w[0]), lid = af.w[0] === e.w[1] ? af.w[1] : af.w[1] === e.w[1] ? af.w[0] : -1, q = lid >= 0 ? P(lid) : null;
+      if (p && q && !q.d && p.bn !== q.bn && kinHere(p) && kinHere(q)) ST.ffAdd(p, q, e.i);
+      return;
+    }
+    if (e.k !== 'peace' && e.k !== 'wedding') return;
+    if (!T.ff || !T.ff.length) return;
+    const p = P(e.w[0]), q = P(e.w[1]), f = p && q ? ST.ffOf(p.bn, q.bn) : null; if (!f) return;
+    f.heat -= e.k === 'peace' ? 30 : 25;
+    if (f.heat <= 0) ffDrop(T, f);
+  });
+  // A killing, or a wreck someone else drove: the dead one's family and the other's.
+  ST.hook('die', (p, de) => {
+    const T = ST.T, e = T.ei[de]; if (!e || !e.c) return;
+    for (let i = 0; i < e.c.length; i++) {
+      const c = T.ei[e.c[i]]; if (!c || c.w.length < 2 || c.w[1] !== p.id || c.w[0] === p.id) continue;
+      if (c.k === 'killing' || (c.k === 'crash' && !(c.x && c.x.pass))) { const q = P(c.w[0]); if (q && !q.d) ST.ffAdd(q, p, c.i); }
+    }
+  });
+  // Coming of age (comeOfAge, sim2.js): -15 toward the other name's children within three years of their age (four
+  // at most, the feud the reason), and the line in Shaped by.
+  ST.ffGrow = (p, sh) => {
+    const T = ST.T; if (!T.ff || !T.ff.length) return;
+    const fs = ST.ffFor(p.bn).filter((f) => f.heat >= 25); if (!fs.length) return;
+    const f = fs[0], other = f.a === p.bn ? f.b : f.a;
+    sh.push('Raised to hate the ' + plural(other)); p.why.ffr = f.ev;
+    let n = 0;
+    for (let i = 0; i < T.live.length && n < 4; i++) { const o = T.P[T.live[i]]; if (o.bn === other && Math.abs(o.b - p.b) < 1096) { ST.bump1(p, o, -15, -5); if (p.why['grudge' + o.id] == null) p.why['grudge' + o.id] = f.ev; n++; } }
+  };
+  // The engagement across the line (sim2.js): 'forbidden'.
+  ST.ffEngaged = (p, q, e) => { const f = ST.ffAcross(p, q) ? ST.ffOf(p.bn, q.bn) : null; if (f) ev('forbidden', [p.id, q.id], { m: 2, c: [e, f.ev], x: { a: f.a, b: f.b }, f: -1 }); };
+  // The fathers who stay away from a wedding across the line (ST.wedding, sim2.js), or null.
+  ST.ffFathers = (p, q) => { if (!ST.ffAcross(p, q)) return null; const out = []; [p, q].forEach((x) => { const f = x.pa[1] >= 0 ? P(x.pa[1]) : null; if (f && !f.d && here(f)) out.push(f.id); }); return out; };
+  // A baby of both names (by its parents' or its grandmothers' birth names), with a grandparent here: the feud ends in the maternity ward (the plan asks for grandparents on
+  // both sides; with one, the parent of the other name stands for that side, or it would come about once in many towns).
+  ST.hook('born', (kid, be) => {
+    const T = ST.T; if (!T.ff || !T.ff.length) return;
+    const mo = kid.pa[0] >= 0 ? P(kid.pa[0]) : null, fa = kid.pa[1] >= 0 ? P(kid.pa[1]) : null; if (!mo || !fa) return;
+    // (both names among the baby's grandparents: the mother's side and the father's, each by birth name or a grandmother's)
+    const side = (x) => { const g = x.pa[0] >= 0 ? P(x.pa[0]) : null; return g && g.bn && g.bn !== x.bn ? [x.bn, g.bn] : [x.bn]; }, sm = side(mo), sf = side(fa);
+    let f = null; for (let i = 0; i < sm.length && !f; i++) for (let j = 0; j < sf.length && !f; j++) if (sm[i] !== sf[j]) f = ST.ffOf(sm[i], sf[j]);
+    if (!f) return;
+    const gm = mo.pa.map((id) => (id >= 0 ? P(id) : null)).filter((x) => x && !x.d && here(x)), gf = fa.pa.map((id) => (id >= 0 ? P(id) : null)).filter((x) => x && !x.d && here(x));
+    if (!gm.length && !gf.length) return;
+    const gs = gm.concat(gf), old = gs.filter((x) => x.sex === 'm').sort((a, b) => a.b - b.b)[0] || gs.sort((a, b) => a.b - b.b)[0];
+    const e = ev('feudended', [kid.id, old.id], { m: 3, c: [be, f.ev], x: { a: f.a, b: f.b, yrs: Math.round((ST.C.day - T.ei[f.ev].d) / 365.25) }, f: 3 });
+    gm.forEach((a) => gf.forEach((b) => { const r = a.r[b.id]; if (r && r[4]) ST.peace(a, b, e); else ST.bump(a, b, 10, 5); }));
+    ffDrop(T, f);
+  });
+  // Like her mother, or nothing like his father: at 30 and at 45, set against the parent of the same sex (the drink, a
+  // divorce, a shop of their own, leaving and coming back), with the parent's event (p.why.like).
+  const likeF = (x) => [x.drink >= 2 || x.why.drinking != null ? 1 : 0, x.ex.length ? 1 : 0, (x.job && x.job.role === 'owner') || (x.last && x.last.role === 'owner') ? 1 : 0, x.back ? 1 : 0];
+  const likeEv = (x, i) => [x.why.drinking, x.why.divorce, x.why.biz, -1][i];
+  ST.hook('year', () => {
+    const T = ST.T, C = ST.C;
+    // The feuds cool, and end quietly after 30 quiet years or with one name gone from town.
+    if (T.ff && T.ff.length) {
+      const names = {}; for (let i = 0; i < T.live.length; i++) names[T.P[T.live[i]].bn] = 1;
+      for (let i = T.ff.length - 1; i >= 0; i--) { const f = T.ff[i]; f.heat -= 2; if (f.heat <= 0 || C.day - f.q > 10957 || !names[f.a] || !names[f.b] || !okE(T, f.ev)) T.ff.splice(i, 1); }
+    }
+    for (let i = 0; i < T.live.length; i++) {
+      const p = T.P[T.live[i]]; if (!p.sh || !p.sh.length) continue;
+      const a = C.y - ST.year(p.b); if (a !== 30 && a !== 45) continue;
+      const par = p.pa[p.sex === 'f' ? 0 : 1] >= 0 ? P(p.pa[p.sex === 'f' ? 0 : 1]) : null; if (!par) continue;
+      const fp = likeF(par), fc = likeF(p); let any = -1, both = -1;
+      for (let j = 0; j < 4; j++) { if (fp[j] && any < 0) any = j; if (fp[j] && fc[j] && both < 0) both = j; }
+      if (any < 0) continue;
+      const who = par.sex === 'f' ? 'mother' : 'father', pr = p.sex === 'f' ? 'her ' : 'his ', line = both >= 0 ? 'Like ' + pr + who : fc.some((v) => v) ? '' : 'Nothing like ' + pr + who;
+      if (!line) continue;
+      const k = p.sh.findIndex((s) => /^(Like|Nothing like) (his|her) (mother|father)$/.test(s));
+      if (k >= 0) p.sh[k] = line; else p.sh.push(line);
+      const le = likeEv(par, both >= 0 ? both : any); p.why.like = okE(T, le) ? X.hold(le) : -1;
+    }
+  });
+  // Three generations in the same job (hiring, sim3.js): a parent or grandparent who held the same role at the same
+  // place gives 5 points, and p.gen is which generation they are (2 the second; 0 the first or not on record).
+  const heldIt = (q, pl, role) => !!q && ((q.job && q.job.pl === pl.i && q.job.role === role) || (q.last && q.last.pl === pl.i && q.last.role === role));
+  ST.genOf = (p, pl, role) => {
+    let n = 0; const pa = p.pa.map((id) => (id >= 0 ? P(id) : null)).filter((x) => x);
+    if (pa.some((q) => heldIt(q, pl, role))) n++;
+    if (pa.some((q) => q.pa.some((id) => id >= 0 && heldIt(P(id), pl, role)))) n++;
+    return n ? n + 1 : 0;
+  };
+  ST.genPts = (p, pl, role) => (pl && ST.genOf(p, pl, role) ? 5 : 0);
+  // A shop owned by a name in a feud (X.spend, sim4.js): { lot: the share of homes with a grown-up of the other name }
+  // for feuds with heat 40 or more; the first time, 'boycott' ("No Hollis will shop at Dorsey's").
+  X.boycott = (T, nh) => {
+    if (!T.ff || !T.ff.length) return null;
+    const by = {}, eld = {};
+    for (let i = 0; i < T.H.length; i++) { const h = T.H[i]; if (h.gone || !h.m.length) continue; const seenN = {}; for (let j = 0; j < h.m.length; j++) { const q = P(h.m[j]); if (!q || age(q) < 18) continue; if (!seenN[q.bn]) { seenN[q.bn] = 1; by[q.bn] = (by[q.bn] || 0) + 1; } if (!eld[q.bn] || q.b < eld[q.bn].b) eld[q.bn] = q; } }
+    let out = null;
+    for (let i = 0; i < T.L.length; i++) {
+      const l = T.L[i]; if (!l.biz || l.biz.pub || l.biz.closed || l.own < 0 || l.k === 'mill' || l.k === 'farm') continue;
+      const o = P(l.own); if (!o) continue;
+      const fs = ST.ffFor(o.bn); let s = 0;
+      for (let j = 0; j < fs.length; j++) {
+        const f = fs[j]; if (f.heat < 40) continue;
+        const other = f.a === o.bn ? f.b : f.a; if (!by[other]) continue;
+        s += by[other] / Math.max(1, nh);
+        if (!(f.bo && f.bo.indexOf(l.i) >= 0) && eld[other] && (!f.bo || f.bo.length < 3)) { (f.bo = f.bo || []).push(l.i); ev('boycott', [eld[other].id, o.id], { m: 1, c: [f.ev], p: l.i, x: { a: other, l: l.i }, f: -1 }); }
+      }
+      if (s) (out = out || {})[l.i] = Math.min(1, s);
+    }
+    return out;
+  };
+
   // ======================= Data version 13 (PLAN S7) =======================
   // Grown-ups in an older town get the dream they would have had, from who they are (a hash, never the dice), dated to
   // the day they turned 18 or came here; one who is already past the age gave it up quietly (no event, no regret
   // without a cause). Never rolls.
   const already = (T, p, k) => { const j = p.job, l = j ? T.L[j.pl] : null; return k === 'foreman' ? !!(j && j.role === 'foreman') : k === 'shop' ? !!(j && j.role === 'owner' && l && l.k !== 'farm') : k === 'farm' ? !!(j && j.role === 'owner' && l && l.k === 'farm') : k === 'seat' ? T.council.seats.indexOf(p.id) >= 0 : k === 'family' ? p.kids.length >= 3 : false; };
+  // (S7-C) the family feuds start empty, and the town's biggest funeral is the biggest on record.
+  const funRec0 = (T) => { let b = null; for (let i = 0; i < T.E.length; i++) { const e = T.E[i]; if (e.k === 'funeral' && e.x && e.x.n > 0 && (!b || e.x.n > b.x.n)) b = e; } T.funRec = b ? { n: b.x.n, ev: X.hold(b.i) } : null; };
+  const init10 = X.init; X.init = (T) => { init10(T); T.ff = []; T.funRec = null; };
+  const tidy10 = X.tidy; X.tidy = (T) => { tidy10(T); if ((T.v || 1) >= 13) { if (!T.ff) T.ff = []; if (T.funRec === undefined) funRec0(T); } };
   X.VSTEP[13] = (T) => {
+    if (!T.ff) T.ff = [];
+    if (T.funRec === undefined) funRec0(T);
     const day = T.day, wy = ST.WY(ST.year(day));
     for (let i = 0; i < T.P.length; i++) {
       const p = T.P[i]; if (p.d || p.aw || p.dr || !p.sh) continue;

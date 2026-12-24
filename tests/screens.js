@@ -1452,7 +1452,9 @@ ST.GUIDE.forEach((c, i) => draw('guide ' + c[0], () => UI.guide(A), () => { V.ar
       // PLAN 1.8 step 11: the day strip of 50 people over 30 days reads the same on no more than 3 days for anyone.
       if (Z && Z.day && /1765432109/.test(name)) {
         const ppl = T1.live.filter((id) => T1.day - T1.P[id].b > 30 * 365.25).slice(0, 50); let worst = 0;
-        ppl.forEach((id) => { const seen = {}; for (let d = T1.day - 29; d <= T1.day; d++) { const x = Z.day(T1, T1.P[id], d), t = x.blocks.map((b) => b.from + b.act + b.mood).join('|'); seen[t] = (seen[t] || 0) + 1; } worst = Math.max(worst, ...Object.values(seen)); });
+        // (S7-C: leaving out the days someone is kept home all day, ST.homeBound: a low stretch at depth 2 keeps to the house
+        // every day, as the town's clock says, and seed 1765432109's past now holds one in the first fifty)
+        ppl.forEach((id) => { const seen = {}; for (let d = T1.day - 29; d <= T1.day; d++) { if (ST.homeBound && ST.homeBound(T1.P[id], d, T1)) continue; const x = Z.day(T1, T1.P[id], d), t = x.blocks.map((b) => b.from + b.act + b.mood).join('|'); seen[t] = (seen[t] || 0) + 1; } worst = Math.max(worst, ...Object.values(seen)); });
         if (worst > 3) bad(name + ': someone\'s day strip reads the same on ' + worst + ' of 30 days (at most 3)');
         // S1.5-D (D12): little things vary on a seed like the app's: coffee orders are not all the same.
         const cof = {}; T1.live.forEach((id) => { const q = T1.P[id]; if (ST.age(q, T1.day) >= 16) cof[ST.lt(q, 'coffee')] = 1; });
@@ -2609,6 +2611,50 @@ ST.GUIDE.forEach((c, i) => draw('guide ' + c[0], () => UI.guide(A), () => { V.ar
   } catch (x) { bad('threw: ' + x.message + ' ' + (x.stack || '').split('\n')[1]); } finally { ST.T = T0; ST.C = C0; W.cache.clear(); }
   if (ST.pack() !== before) bad('the S7-B checks changed the town');
   console.log('S7-B: looked after by, caring for, the last weeks, who came by, a benefit supper, last words, a bedside regret, last saw each other, the dishes, the new kinds, ' + n + ' checks.');
+}
+// S7-C (R34, R35): a funeral's page (about how many came, the pallbearers with faces, who wasn't there), the funeral
+// headline, the Family feuds on the Bad blood page, "Raised to hate the ..." and "Like her mother" in Shaped by, and the
+// new kinds read whole with a diary line. On a copy.
+{
+  const bad = (w) => { fails++; console.log('FAIL S7-C: ' + w); }, W = ST.W, before = ST.pack(), T0 = ST.T, C0 = ST.C, txt2 = (h) => h.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
+  let n = 0;
+  try {
+    const TC = ST.T = ST.unpack(ST.pack()), day = TC.day, live = TC.live.map(P).filter((q) => ST.here(q) && !q.aw && ST.age(q, day) >= 25 && ST.age(q, day) < 70);
+    const dr = (name, fn, set) => { const H2 = DA.harness(ST, TC, { quiet: true }); W.use(H2.A); W.cache.clear(); try { return H2.draw(name, () => fn(H2.A), () => set && set(H2.V)); } finally { W.use(A); W.cache.clear(); } };
+    const a = live[0], men = live.filter((q) => q.sex === 'm' && q !== a).slice(0, 3), c = live.find((q) => q !== a && men.indexOf(q) < 0), b = live.find((q) => q.bn !== a.bn && q !== c && men.indexOf(q) < 0 && q !== a);
+    const de = ST.ev('death', [a.id], { m: 4, x: { a: ST.age(a, day), cause: 'cancer' }, c: [] });
+    const fe = ST.ev('funeral', [a.id], { m: 3, x: { n: 340, pb: men.map((q) => q.id), skip: c.id, vfd: 1, big: 1, prev: b.id }, c: [de] });
+    let pg = txt2(dr('s7c funeral', (A2) => UI.event(A2), (V2) => { V2.arg = fe; }));
+    if (pg.indexOf('About 340 came') < 0 || pg.indexOf('Not there: ' + ST.full(c)) < 0 || pg.indexOf('Pallbearers') < 0 || pg.indexOf(ST.full(men[0])) < 0) bad('the funeral page: ' + pg.slice(0, 400)); else n++;
+    if (pg.indexOf('More came than for ' + b.fn) < 0 || pg.indexOf('fire truck') < 0) bad('the funeral text has no record or fire truck: ' + ST.text(TC.ei[fe])); else n++;
+    if (!/^Hundreds say goodbye to /.test(W.headline(TC.ei[fe]))) bad('the big funeral headline: ' + W.headline(TC.ei[fe])); else n++;
+    // A family feud on the Bad blood page.
+    const f = ST.ev('feud', [a.id, b.id], { m: 3, c: [] }); TC.ff = [{ a: a.bn, b: b.bn, ev: f, since: day, heat: 60, q: day }];
+    pg = txt2(dr('s7c badblood', (A2) => UI.badblood(A2)));
+    if (pg.indexOf('Family feuds') < 0 || pg.indexOf('The ' + ST.plural(a.bn) + ' and the ' + ST.plural(b.bn)) < 0 || pg.indexOf('still bitter') < 0) bad('no family feud on Bad blood: ' + pg.slice(0, 400)); else n++;
+    // Shaped by: raised to hate the other name, and like a parent, each opening what did it.
+    const k = live.find((q) => q.sh && q.sh.length && q !== a && q !== b); k.sh = k.sh.concat(['Raised to hate the ' + ST.plural(b.bn), k.sex === 'f' ? 'Like her mother' : 'Like his father']); k.why.ffr = f;
+    pg = txt2(dr('s7c shaped', (A2) => UI.person(A2), (V2) => { V2.arg = k.id; V2.tab = 'mind'; }));
+    if (pg.indexOf('Raised to hate the ' + ST.plural(b.bn)) < 0) bad('Shaped by has no Raised to hate'); else n++;
+    { const t = ST.shapedBy(k, 'Raised to hate the ' + ST.plural(b.bn)); if (!t || t[1] !== f) bad('Raised to hate does not open the feud'); else n++; }
+    // The new kinds read whole, Grown-up content on and off, and someone in each has a diary line.
+    const eng = ST.ev('engaged', [a.id, b.id], { m: 2 }), birth = ST.ev('birth', [c.id], { m: 2 });
+    const shop = TC.L.find((l) => l.biz && !l.biz.pub && !l.biz.closed);
+    const evs = [{ k: 'skipped', w: [c.id, a.id], c: [fe] }, { k: 'casserole', w: [c.id, a.id], x: { d: 2, u: 1 }, c: [de] }, { k: 'casserole', w: [c.id, a.id], x: { d: 4, u: 0 }, c: [de] },
+      { k: 'forbidden', w: [a.id, b.id], x: { a: a.bn, b: b.bn }, c: [eng, f] }, { k: 'feudended', w: [c.id, men[0].id], x: { a: a.bn, b: b.bn, yrs: 30 }, c: [birth, f] }, { k: 'boycott', w: [b.id, a.id], p: shop ? shop.i : -1, x: { a: b.bn, l: shop ? shop.i : -1 }, c: [f] },
+      { k: 'wedding', w: [a.id, b.id], x: { ln0: 0, nf: [men[0].id, men[1].id] }, c: [eng] }, { k: 'hired', w: [men[0].id], p: TC.millId, x: { role: 'line worker', mo: 0, gen: 3 }, c: [] }];
+    const soft0 = W.softOn;
+    [true, false].forEach((adult) => { W.softOn = !adult; evs.forEach((o) => { const e = Object.assign({ i: TC.eid + 65000, d: day - 1, h: 17, m: 2, p: -1, x: {} }, o); TC.ei[e.i] = e; TC.E.push(e);
+      try { const t = ST.text(e); if (!t || t === e.k || BAD.test(t) || /undefined|NaN/.test(t)) bad(e.k + ' reads “' + t + '”'); else n++; if (!ST.CATMAP[e.k]) bad(e.k + ' has no group');
+        if (e.k === 'wedding' && t.indexOf('Neither father came.') < 0) bad('a wedding across a feud does not say the fathers stayed home: ' + t);
+        if (e.k === 'hired' && t.indexOf('The third ' + men[0].ln + ' in that job.') < 0) bad('a third-generation hire does not say so: ' + t);
+        if (e.k !== 'wedding' && e.k !== 'hired') { const fp = e.w.map((id) => ST.diary(P(id), e.d, { day: e.d, hour: 23 }).map((x) => x.t).join(' ')).join(' '); if (!fp.trim() || BAD.test(fp) || /undefined|NaN/.test(fp)) bad(e.k + '’s diary reads “' + fp + '”'); }
+        if (e.k === 'feudended' && !/^New baby ends the /.test(W.headline(e))) bad('feudended has no headline: ' + W.headline(e));
+        const say = W.catchSay({ kind: 'one', e: e, evs: [e], key: 'k' + e.k }, 0); if (!say || !say.text || /undefined/.test(say.text)) bad(e.k + ' has no Roger line'); } finally { TC.E.pop(); delete TC.ei[e.i]; } }); });
+    W.softOn = soft0;
+  } catch (x) { bad('threw: ' + x.message + ' ' + (x.stack || '').split('\n')[1]); } finally { ST.T = T0; ST.C = C0; W.cache.clear(); }
+  if (ST.pack() !== before) bad('the S7-C checks changed the town');
+  console.log('S7-C: the funeral page, the headline, family feuds on Bad blood, raised to hate, the new kinds, ' + n + ' checks.');
 }
 fails += H.fails; drawn += H.drawn;
 console.log(drawn + ' screens drawn.');

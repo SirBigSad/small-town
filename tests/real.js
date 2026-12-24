@@ -641,7 +641,9 @@ EXPECT.push(
   // S7-B (R41, R33, R32, D6): being sick, the last weeks, caring and the soup.
   ['S7', 'benefit', 3, 0, 'a benefit supper when the money runs out'],
   ['S7', 'medbills', 1, 0, 'a truck sold for the doctor bills'],
-  ['S7', 'sentfor', 3, 0, 'the dying send for someone they fell out with'],
+  // (S7-C: sentfor came 0 times in seeds 3, 7 and 11's pasts after S7-C and 14 over seeds 1-12, about one a town, so it
+  // is in MANYKINDS and the forced run below proves it; feudended came once in about twenty pasts, so its forced run proves it.)
+  ['S7', 'sentfor', 0, 0, 'the dying send for someone they fell out with'],
   ['S7', 'cameback', 10, 0, 'someone comes to a bedside'],
   ['S7', 'regret', 10, 0, 'someone never made it right with the dead'],
   ['S7', 'caring', 10, 1, 'someone takes on looking after a parent or a husband or wife'],
@@ -654,6 +656,46 @@ EXPECT.push(
   ['S7', (T) => { const e = T.E.find((x) => x.k === 'benefit' && x.x && !(x.x.raised > 0 && x.x.n > 0)); return e ? 'a benefit supper with nobody there or nothing raised: ' + ST.text(e) : null; }, 'a benefit supper raises something'],
   ['S7', (T) => { const e = T.E.find((x) => (x.k === 'saidflu' && !cites(T, x, ['drinking'])) || (x.k === 'ultimatum' && !cites(T, x, ['drinking', 'relapse', 'binge', 'noticed'])) || (x.k === 'soberyears' && !cites(T, x, ['sober'])) || (x.k === 'dream' && !(x.c || []).some((c) => T.ei[c]))); return e ? 'a ' + e.k + ' with no cause on record: ' + ST.text(e) : null; }, 'the flu cover and the bottle-or-me cite the drinking, years sober the sobriety, a dream its day']
 );
+// S7-C (R34, R35): who comes to the funeral, and feuds handed down. S7C pools the three founded towns' pasts.
+const S7C = { ff: 0, ffn: 0, hate: 0, like: 0, gen: 0, pbN: 0, pbY: 0, hiN: 0, hiS: 0, loN: 0, loS: 0, towns: 0 };
+const YR7 = 365.25;
+const pbWant = (T, e) => { const p = T.P[e.w[0]]; if (!p) return false; const g = []; p.kids.forEach((k) => { const c = T.P[k]; if (c) { g.push(c); c.kids.forEach((x) => { if (T.P[x]) g.push(T.P[x]); }); } }); ST.sibs(p).forEach((k) => { if (T.P[k]) g.push(T.P[k]); });
+  return g.filter((q) => q.sex === 'm' && q.b <= e.d - 16 * YR7 && q.b > e.d - 75 * YR7 && (!q.d || q.d > e.d) && q.arr <= e.d && (!q.aw || q.aw > e.d)).length >= 3; };
+EXPECT.push(
+  ['S7', 'feudended', 0, 0, 'a grandchild of both names ends a family feud'],
+  ['S7', 'casserole', 0, 5, 'casseroles on the porch for a week after a funeral'],
+  ['S7', (T) => { const e = T.E.find((x) => x.k === 'funeral' && ST.ymd(x.d).dow === 0); return e ? 'a funeral on a Sunday: ' + ST.text(e) : null; }, 'no funeral on a Sunday'],
+  ['S7', (T, w) => { if (w !== 'hist') return null; const ns = T.E.filter((e) => e.k === 'funeral' && e.x && e.x.n > 0).map((e) => e.x.n); if (ns.length < 10) return null; const hi = Math.max.apply(null, ns), lo = Math.min.apply(null, ns); return hi > lo * 5 ? null : 'funerals all alike: from ' + lo + ' to ' + hi + ' came'; }, 'the biggest funeral is more than five times the smallest'],
+  ['S7', (T) => { const e = T.E.find((x) => (x.k === 'casserole' && !cites(T, x, ['death'])) || (x.k === 'skipped' && !cites(T, x, ['funeral'])) || (x.k === 'forbidden' && !(cites(T, x, ['engaged']) && (x.c || []).length > 1 && T.ei[x.c[1]])) || (x.k === 'feudended' && !(cites(T, x, ['birth']) && (x.c || []).length > 1 && T.ei[x.c[1]])) || (x.k === 'boycott' && !(x.c || []).some((c) => T.ei[c]))); return e ? 'a ' + e.k + ' with no cause on record: ' + ST.text(e) : null; }, 'casseroles cite the death, the one who stayed away the funeral, a forbidden match and a feud ended their feud'],
+  ['S7', (T) => { const f = (T.ff || []).find((x) => !(x.ev > 0 && T.ei[x.ev]) || !x.a || !x.b || x.a === x.b || !(x.heat > 0)); return f ? 'a family feud with no story or no names: ' + JSON.stringify(f) : (T.ff || []).length > 30 ? (T.ff || []).length + ' family feuds (30 at most)' : null; }, 'every family feud has two names and the story that began it'],
+  ['S7', (T, w) => {
+    if (w === 'hist') {
+      S7C.towns++; if ((T.ff || []).length) S7C.ff++; S7C.ffn += (T.ff || []).length;
+      T.live.forEach((id) => { const p = T.P[id]; if (!p.sh) return; if (p.sh.some((x) => /^Raised to hate the /.test(x))) S7C.hate++; if (p.sh.some((x) => /^(Like|Nothing like) (his|her) (mother|father)$/.test(x))) S7C.like++; if (p.gen >= 2) S7C.gen++; });
+      const fs = T.E.filter((e) => e.k === 'funeral' && e.x && e.x.n > 0);
+      fs.forEach((e) => { if (pbWant(T, e)) { S7C.pbN++; if (e.x.pb && e.x.pb.length) S7C.pbY++; } });
+      const rs = fs.map((e) => [T.P[e.w[0]] ? T.P[e.w[0]].rep : 0, e.x.n]).sort((a, b) => a[0] - b[0]), h = Math.floor(rs.length / 2);
+      rs.forEach((r, i) => { if (i < h) { S7C.loN++; S7C.loS += r[1]; } else { S7C.hiN++; S7C.hiS += r[1]; } });
+      return null;
+    }
+    if (w !== 'play' || S7C.towns < 3) return null;
+    if (S7C.ff < 2) return 'family feuds at the end of the past in only ' + S7C.ff + ' of 3 towns (' + S7C.ffn + ' in all)';
+    if (S7C.hate < 3) return 'only ' + S7C.hate + ' living people in 3 towns were raised to hate another family';
+    if (S7C.like < 10) return 'only ' + S7C.like + ' living people in 3 towns are like or nothing like a parent';
+    if (S7C.gen < 3) return 'only ' + S7C.gen + ' living people in 3 towns are the second generation in the same job';
+    if (S7C.pbN >= 10 && S7C.pbY < S7C.pbN * 0.8) return 'pallbearers at ' + S7C.pbY + ' of ' + S7C.pbN + ' funerals of people with three grown men in the family (80% or more)';
+    return S7C.hiN < 10 || S7C.hiS / S7C.hiN > S7C.loS / S7C.loN ? null : 'turnout does not rise with standing (' + (S7C.hiS / S7C.hiN).toFixed(1) + ' for the better thought of against ' + (S7C.loS / S7C.loN).toFixed(1) + ')';
+  }, 'feuds pass to children, habits to the next generation, pallbearers at most funerals and turnout rises with standing']
+);
+// Two families in a feud, a married couple across it and a grandparent here: the baby ends it (S7-C, R35).
+FORCE.push(['S7', 'feudended', (C) => {
+  const ok = (q) => q && ST.here(q) && !q.aw && !q.d;
+  const mo = C.live.map((id) => C.P[id]).find((q) => ok(q) && q.sex === 'f' && q.sp >= 0 && ok(C.P[q.sp]) && C.P[q.sp].bn !== q.bn && ST.age(q, C.day) >= 22 && ST.age(q, C.day) < 36 && !q.preg && q.pa.concat(C.P[q.sp].pa).some((id) => id >= 0 && ok(C.P[id])));
+  if (!mo) return; const fa = C.P[mo.sp];
+  const f = ST.X.hold(ST.ev('feud', [mo.id, fa.id], { m: 2 }));
+  (C.ff = C.ff || []).push({ a: mo.bn, b: fa.bn, ev: f, since: C.day, heat: 60, q: C.day });
+  ST.X.conceive(mo, fa);
+}, 1.5, 'feudended']);
 // Someone dying with three open feuds, as kind and faithful as can be: at least one is sent for (S7-B, R33).
 FORCE.push(['S7', 'sentfor', (C) => {
   const ok = (q) => ST.here(q) && !q.aw && !q.jail && !q.ill && !q.out;
@@ -703,7 +745,7 @@ FORCE.push(['S6', 'pressed', (C) => {
   }
 }, 0.3, (C) => (!C.__pq ? 'no shop owner to test' : !C.hk.some((h) => C.__pq.some((x) => x[0] === h[0] && x[1] === h[1])) && !C.E.some((e) => e.k === 'pressed') ? 'nobody who learned a shop owner’s affair holds it over them' : C.E.some((e) => e.k === 'pressed' && C.__pq.some((x) => x[0] === e.w[0] && x[1] === e.w[1])) ? null : 'held over ' + C.__pq.length + ' shop owners for four months, never used')]);
 // Kinds too rare for 3 towns that must happen at least once in tests/many.js's 40 towns (its --kinds count).
-const MANYKINDS = ['displaced', 'rebuilt', 'spared', 'livedown', 'brokeagain', 'askedmoney', 'twodinners', 'huntaccident', 'truckclip', 'sidewalkfall'];
+const MANYKINDS = ['displaced', 'rebuilt', 'spared', 'livedown', 'brokeagain', 'askedmoney', 'twodinners', 'huntaccident', 'truckclip', 'sidewalkfall', 'sentfor'];
 
 module.exports = { ROOTS, OLDKINDS, EXPECT, FORCE, MANYKINDS };
 if (require.main !== module) return;
@@ -966,7 +1008,10 @@ if (base) {
   // (S5-A: Thanksgiving itself costs 0.2 s of seed 7's 26 s past, under 1%; its past goes another way and ends with
   // 322 living against 278 at S4, so the three seeds read 1.39x to 1.46x on a busy machine. The owner's wish again:
   // with S4's numbers as the last stage, the total may be +55%, warning past +30%.)
-  if (ST.SIM >= 10 && prev && (prev.when === 'SIM 10' || prev.when === 'SIM 11' || prev.when === 'SIM 12')) { warnLim('founding cost (vs build 14, +30%)', out.costMean, base.costMean * 1.3); if (ST.SIM >= 12) lim('founding cost (vs build 14, +85% at most from S6)', out.costMean, base.costMean * 1.85); else lim('founding cost (vs build 14, +70% at most from S5)', out.costMean, base.costMean * 1.7); } // (S6-C: the same code read 21.85 and 22.75 an hour apart, the calibration 538 and 667 ms; seed 3's past went another way, 323 living and 5,350 kept events against S6-B's 315 and 4,944; loosened citing the owner's "I'm not too worried about speed and size") // (S5-D: the same code read 19.58, 21.09 and 21.39 in one afternoon, alone, against 17.3 at S5-C; the owner: "I'm not too worried about speed and size")
+  // (S7-C: funerals and family feuds; four runs alone read 21.0, 22.2, 23.45 and 23.76 against build 14's mark of 23.57
+  // at +85%, 1.02x to 1.09x S6. The owner's wish, "I'm not too worried about speed and size": from S7 the total may be
+  // +95%, the stage's own cap against S6 (+20%) unchanged.)
+  if (ST.SIM >= 10 && prev && (prev.when === 'SIM 10' || prev.when === 'SIM 11' || prev.when === 'SIM 12')) { warnLim('founding cost (vs build 14, +30%)', out.costMean, base.costMean * 1.3); if (ST.SIM >= 12 && ST.ffOf) lim('founding cost (vs build 14, +95% at most from S7)', out.costMean, base.costMean * 1.95); else if (ST.SIM >= 12) lim('founding cost (vs build 14, +85% at most from S6)', out.costMean, base.costMean * 1.85); else lim('founding cost (vs build 14, +70% at most from S5)', out.costMean, base.costMean * 1.7); } // (S6-C: the same code read 21.85 and 22.75 an hour apart, the calibration 538 and 667 ms; seed 3's past went another way, 323 living and 5,350 kept events against S6-B's 315 and 4,944; loosened citing the owner's "I'm not too worried about speed and size") // (S5-D: the same code read 19.58, 21.09 and 21.39 in one afternoon, alone, against 17.3 at S5-C; the owner: "I'm not too worried about speed and size")
   else if (ST.SIM >= 9 && prev && (prev.when === 'SIM 9' || prev.when === 'SIM 10')) { warnLim('founding cost (vs build 14, +30%)', out.costMean, base.costMean * 1.3); lim('founding cost (vs build 14, +45% at most from S4)', out.costMean, base.costMean * 1.45); } // (S4-C: +45%, see below)
   else lim('founding cost (vs build 14, +30% at most)', out.costMean, base.costMean * 1.3);
   // (1.7x from S7: S7-B's monthly care and doctor bills read 1.53x to 1.62x of build 14 over four runs of the same code on

@@ -353,7 +353,7 @@
     if (c.bf == null && a >= 7 && chw(0.04)) {
       // Children on the same street count twice (S1-A): the best friend is usually the kid down the road.
       const st = HH(p) && HH(p).pl >= 0 ? T.L[HH(p).pl].st : '', w = (o) => (st && HH(o) && HH(o).pl >= 0 && T.L[HH(o).pl].st === st ? 2 : 1);
-      let b = null, bv = 8; for (const k in p.r) { const o = P(+k); if (o.st === 'student' && Math.abs(o.b - p.b) < 600 && p.r[k][0] * w(o) > bv && !ST.kin(p, o)) { bv = p.r[k][0] * w(o); b = o; } }
+      let b = null, bv = 8; for (const k in p.r) { const o = P(+k); if (o.st === 'student' && Math.abs(o.b - p.b) < 600 && p.r[k][0] * w(o) > bv && !ST.kin(p, o) && !ST.ffAcross(p, o)) { bv = p.r[k][0] * w(o); b = o; } }
       if (b) { c.bf = b.id; ST.bump(p, b, 15, 10); if (ch(0.3)) mom([p.id, b.id], '{0} and {1} have been inseparable all year.', 'family'); }
     }
     if (c.bully == null) {
@@ -459,7 +459,7 @@
       const carer = p.care >= 0 && p.care !== main.id && ks.indexOf(P(p.care)) >= 0 ? P(p.care) : null, cge = carer && carer.why.caring != null && T.ei[carer.why.caring] ? carer.why.caring : -1;
       const we = ev('will', [p.id, main.id].concat(cut.map((k) => k.id)), { m: cut.length || carer ? 3 : 2, c: (forgotCut ? [e, fe.i] : [e]).concat(cge > 0 ? [cge] : []), p: pl ? pl.i : undefined, x: { cut: cut.length, house: owned ? 1 : 0, moved: moved ? 1 : 0, sold: sold ? 1 : 0, thing: things.length ? things[0].n : '', fg: forgotCut ? rest.filter((k) => fg.indexOf(k.id) >= 0).map((k) => k.id) : undefined, carer: carer ? carer.id : undefined }, f: -1 });
       if (carer && here(carer)) { ST.bump1(carer, main, -50, -30); carer.why['grudge' + main.id] = we; ST.mem(carer, we, -3); }
-      cut.forEach((k) => { ST.bump1(k, main, -35, -30); k.why['grudge' + main.id] = we; ST.mem(k, we, -3); });
+      cut.forEach((k) => { ST.bump1(k, main, -35, -30); k.why['grudge' + main.id] = we; ST.mem(k, we, -3); if (k.bn !== main.bn) ST.ffAdd(k, main, we); }); // (a will across two names starts a family feud, S7-C)
       rest.forEach((k) => { if (k.t[TR.amb] > 58) { ST.bump1(k, main, -12, -8); if (k.why['grudge' + main.id] == null) k.why['grudge' + main.id] = we; } }); // (the will is the reason on record: two Thanksgivings may cite it, S5-A)
       const sore = rest.filter((k) => things.length && k.t[TR.trad] > 50)[0];
       if (sore && ch(0.4)) { const he = ev('heirloom', [sore.id, main.id], { m: 2, c: [we], x: { thing: things[0].n }, f: -2 }); ST.bump(sore, main, -15, -10); sore.why['grudge' + main.id] = he; }
@@ -941,7 +941,7 @@
     const T = ST.T, shops = {}; let hhs = 0, drink = 0, nh = 0;
     T.H.forEach((h) => { if (h.gone || !h.m.length) return; const f = (h.sav < -2500 ? 0.6 : h.sav < 0 ? 0.8 : h.sav > 3000 ? 1.1 : 1) * (0.55 + h.m.length * 0.17); hhs += f; nh++; h.m.forEach((id) => { const p = T.P[id]; if (p.drink >= 2) drink += 1.6; else if (p.drink === 1) drink += 0.5; }); });
     T.L.forEach((l) => { if (l.biz && !l.biz.pub && !l.biz.closed) (shops[l.k] = shops[l.k] || []).push(l); });
-    const spent = {}; let leak = 0;
+    const spent = {}, bo = X.boycott ? X.boycott(T, nh) : null; let leak = 0;
     // Families who signed the Shop Local pledge mostly keep away from the Dollar Barn.
     const L = T.local, pledged = L && shops.dollar ? Math.min(1, L.hh.filter((i) => T.H[i] && !T.H[i].gone).length / Math.max(1, nh)) : 0;
     const share = (k, level) => {
@@ -951,6 +951,8 @@
       let tot = dl ? 1.15 * (1 - 0.6 * pledged) : 0; list.forEach((l) => { tot += wt(l); });
       const n = list.length + (dl ? 1 : 0), cap = (1 - Math.pow(0.45, n)) / 0.55;
       list.forEach((l) => { spent[l.i] = level * cap * wt(l) / tot; });
+      // No Hollis shops at a Dorsey shop (S7-C, R35): the other name's homes spend 0.6 there; the rest goes to Milford.
+      if (bo) list.forEach((l) => { const f = bo[l.i]; if (f) { const v = spent[l.i] * 0.4 * f; spent[l.i] -= v; leak += v * (SPEND[k] || 60) * 85; } });
     };
     // How well-off the average household is, nudged by how big the town is.
     const level = (hhs / Math.max(1, nh)) * clamp(Math.sqrt(nh / 95), 0.8, 1.12);

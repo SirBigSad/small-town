@@ -522,7 +522,7 @@
     ST.trimRel(p);
     T.live.forEach((id) => { const o = T.P[id]; if (!o.ch) return; if (o.ch.teach === p.id) ST.mem(o, e, -2); else if (o.ch.bf === p.id) { ST.mem(o, e, -3); G(o, p, 120, e); } });
     { const hk = ST.HK.die; for (let i = 0; i < hk.length; i++) hk[i](p, e); }
-    ST.todo(C.day + 3 + ((T.ei[e] && T.ei[e].x && T.ei[e].x.late) || 0), 'funeral', { p: p.id, ev: e }); // (found days later, S5-B: the funeral waits)
+    { const fa = ST.funeralAt(C.day + 3 + ((T.ei[e] && T.ei[e].x && T.ei[e].x.late) || 0), p); ST.todo(fa.d, 'funeral', { p: p.id, ev: e, hr: fa.hr, gs: fa.gs }); } // (found days later, S5-B: the funeral waits; S7-C: three to five days, never a Sunday, sim10.js)
     ST.relive(); return e;
   };
   function inherit(p, h, e) {
@@ -581,17 +581,7 @@
     const keep = ks.map((k) => [Math.abs(p.r[k][0]) + (p.r[k][4] ? 200 : 0) + (ST.kin(p, P(+k)) ? 100 : 0), k]).sort((a, b) => b[0] - a[0]).slice(0, 10), o = {};
     keep.forEach((x) => { o[x[1]] = p.r[x[1]]; }); p.r = o;
   };
-  ST.funeral = (t) => {
-    const T = ST.T, p = P(t.p), church = T.L.find((l) => l.k === 'church');
-    const fam = p.kids.concat(p.pa, ST.sibs(p), p.wid0 != null ? [p.wid0] : []).map((id) => (id >= 0 ? P(id) : null)).filter((x) => x && here(x));
-    const friends = Object.keys(p.r).map((id) => P(+id)).filter((o) => o && here(o) && p.r[o.id][0] > 25 && fam.indexOf(o) < 0);
-    const all = fam.concat(friends);
-    ev('funeral', [p.id].concat(fam.slice(0, 4).map((x) => x.id)), { m: 2, c: [t.ev], p: church ? church.i : -1, h: 11, x: { n: all.length + ri(8) } });
-    for (let i = 0; i < all.length; i++) for (let j = i + 1; j < Math.min(all.length, i + 6); j++) {
-      const a = all[i], b = all[j], r = ST.rel(a, b);
-      if (r[4] && ch(0.12)) { ST.peace(a, b, t.ev); } else ST.bump(a, b, 3, 2);
-    }
-  };
+  // (ST.funeral, who comes to the funeral, is in sim10.js: S7-C, R34.)
   ST.peace = (a, b, cause) => {
     const r = ST.rel(a, b), r2 = ST.rel(b, a), f = r[4];
     r[4] = 0; r2[4] = 0; r[0] = Math.max(r[0], 5); r2[0] = Math.max(r2[0], 5);
@@ -646,7 +636,7 @@
         return;
       }
       if (a >= 19 && age(q) >= 19 && yrs > 0.7 && mine > 50 && theirs > 50 && ch((ST.TUNE.wed.v + yrs * ST.TUNE.wedyr.v) * ST.WY(C.y).wedx * (Math.min(a, age(q)) < ST.WY(C.y).wedage ? ST.TUNE.wedyoung.v : 1))) {
-        if (!p.eng) { const e = ev('engaged', [p.id, q.id], { m: 2, f: 3 }); let d = C.day + 60 + ri(200); d = ST.wedDay(d, p, q); p.eng = q.eng = d; const w = ST.wedPlan(p, q, d); ST.todo(d, 'wedding', { a: p.id, b: q.id, ev: e, hall: w[0], hr: w[1] }); }
+        if (!p.eng) { const e = ev('engaged', [p.id, q.id], { m: 2, f: 3 }); ST.ffEngaged(p, q, e); let d = C.day + 60 + ri(200); d = ST.wedDay(d, p, q); p.eng = q.eng = d; const w = ST.wedPlan(p, q, d); ST.todo(d, 'wedding', { a: p.id, b: q.id, ev: e, hall: w[0], hr: w[1] }); }
       }
       return;
     }
@@ -673,7 +663,7 @@
     const f = hallShare(ST.year(day)), again = p.ex.length > 0 || q.ex.length > 0;
     // (S5-D: a wedding on a Monday to Thursday is at the town hall; one on a Sunday at the church is in the afternoon,
     // after the service. The roll is the same either way.)
-    const dow = ST.ymd(day).dow, hall = (again || (p.t[TR.faith] <= 45 && q.t[TR.faith] <= 45)) && ch(f) || (dow >= 1 && dow <= 4) ? 1 : 0;
+    const dow = ST.ymd(day).dow, hall = (again || (p.t[TR.faith] <= 45 && q.t[TR.faith] <= 45)) && ch(f) || (dow >= 1 && dow <= 4) || ST.ffAcross(p, q) ? 1 : 0; // (across a family feud: the town hall, S7-C)
     return [hall, hall ? 11 : [11, 13, 14, 16][Math.floor(ST.hash(Math.min(p.id, q.id), Math.max(p.id, q.id), day) * 4)] + (dow === 0 ? 3 : 0)];
   };
   ST.wedding = (t) => {
@@ -692,6 +682,7 @@
     const hallW = t.hall != null ? !!t.hall : (p.t[TR.faith] <= 45 && q.t[TR.faith] <= 45) || p.ex.length > 0 || q.ex.length > 0;
     const church = T.L.find((l) => l.k === (hallW ? 'hall' : 'church'));
     const e = ev('wedding', [p.id, q.id], { m: 3, c: [t.ev], p: church ? church.i : -1, h: t.hr != null ? t.hr : hallW ? 11 : [11, 13, 14, 16][Math.floor(ST.hash(p.id, q.id, C.day) * 4)], f: 3, x: wife && wife.ln === hus.ln && !ln0 ? { ln0: 0, same: 1 } : nc ? { ln0: 0, nc: 1 } : { ln0: ln0 } });
+    { const nf = ST.ffFathers(p, q); if (nf) T.ei[e].x.nf = nf; } // (across a family feud, neither father came: S7-C, R35)
     ST.X.onWedding(p, q, e);
     if (wife && wife !== hus) keepHouse(wife, 0.8);
     T.yr.mar++;
@@ -1388,6 +1379,7 @@
     if (ST.remembers(p, 'divorce') >= 0) { sh.push('Parents split up'); adj(TR.honest, -4); }
     const feud = p.pa.map((id) => (id >= 0 ? P(id) : null)).filter((x) => x && Object.keys(x.r).some((id) => x.r[id][4]));
     if (feud.length) { sh.push('Raised inside a feud'); adj(TR.temper, 8); }
+    ST.ffGrow(p, sh); // a family feud handed down (S7-C, R35, sim10.js)
     const arrAge = Math.floor((p.arr - p.b) / 365.25);
     if (arrAge >= 17) { p.sh = [p.arr <= ST.dnum(T.founded, 3, 1) ? 'One of the first to come' : 'Came here at ' + arrAge]; return; }
     if (p.nat && !p.back) { sh.push('Has never lived anywhere else'); adj(TR.trad, 6); } else if (p.nat) sh.push(awayWords(p.awWhy)); else sh.push('Came here as a child');

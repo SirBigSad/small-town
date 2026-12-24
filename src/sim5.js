@@ -250,7 +250,8 @@
     // Thanksgiving and Christmas dinner (S5-A, R30): at the family table, at the host's, from noon to seven.
     if (look.tb && hour >= 12 && hour < 19 && look.tb[p.id] >= 0) { const tp = look.tb[p.id], hn = look.hol === 'xmas' ? 'Christmas' : 'Thanksgiving'; return ret(tp, tp === home ? 'having ' + hn + ' dinner at home' : 'at ' + hn + ' dinner'); }
     // The day someone they still grieve died (S2-B, R11): up at the grave in the late afternoon.
-    if (hour >= 16 && hour < 18 && p.gl && a >= 10 && ST.annivOn(p, day, T)) { const cm = lotOf(T, look, 'cemetery'); if (cm >= 0) return ret(cm, 'at the grave'); }
+    // (S7-C: after work for someone whose shift runs through the afternoon; real.js found two second-shift hands at the grave)
+    if (hour >= 16 && hour < 18 && p.gl && a >= 10 && ST.annivOn(p, day, T) && !(p.job && p.job.pl >= 0 && T.L[p.job.pl].biz && ST.jobBusy(T, p, c.dow, hour))) { const cm = lotOf(T, look, 'cemetery'); if (cm >= 0) return ret(cm, 'at the grave'); }
     // Laid off from the mill this month (S4-C, R17): he still drives to the gate at seven on Monday.
     if (hour === 7 && c.dow === 1 && p.aft && ST.atGate && ST.atGate(p, day, T)) return ret(T.millId, 'at the mill gate');
     if (p.g) { const mt = meetAt(p, c, hour); if (mt && !(wx.bad && OUTK[T.L[mt.pl].k]) && !(look.hs && look.hs[T.L[mt.pl].k])) return retO(mt); }

@@ -255,7 +255,8 @@
     confess: 1, // the true culprit clears a wrongly convicted man who has since died
     moment: 'grave', // an hour at their grave
     anniv: 1, // up to their grave on the day they died, a year or more later (S2-B)
-    emptychair: 1, firstholiday: 1 // missed at the family table the Thanksgiving after (S5-A)
+    emptychair: 1, firstholiday: 1, // missed at the family table the Thanksgiving after (S5-A)
+    skipped: 1 // the one who stayed away from their funeral (S7-C)
   };
   // The calendar (S5-D, Y11; sim8.js ST.wedDay and ST.cal). Written from memory while the sources could not be reached,
   // like the yardstick (src/yard.js); to be checked against them.
