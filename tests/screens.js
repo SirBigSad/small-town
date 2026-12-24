@@ -1283,7 +1283,8 @@ ST.GUIDE.forEach((c, i) => draw('guide ' + c[0], () => UI.guide(A), () => { V.ar
   try {
     if (!ST.HOURED || ['argue', 'favor', 'told'].some((k) => ST.HOURED.indexOf(k) < 0)) bad('ST.HOURED does not list talk', '');
     // Right now, with a friend at the diner: the line names the friend.
-    const a = live.find((p) => ST.age(p, T.day) >= 18 && ST.rkeys(p).some((k) => p.r[k][0] > 30 && ST.here(P(+k)) && ST.age(P(+k), T.day) >= 18));
+    const stran = (q) => ST.rkeys(q).map((k) => P(+k)).find((p) => p && p !== q && ST.here(p) && ST.age(p, T.day) >= 18 && !ST.kin(q, p) && !T.E.some((e) => e.w.indexOf(q.id) >= 0 && e.w.indexOf(p.id) >= 0));
+    const fr = (p) => ST.age(p, T.day) >= 18 && ST.rkeys(p).some((k) => p.r[k][0] > 30 && ST.here(P(+k)) && ST.age(P(+k), T.day) >= 18), a = live.find((p) => fr(p) && stran(p)) || live.find(fr); // someone with a stranger too (S9-A's town)
     if (!a || !diner) bad('no grown-up with a friend, or no public place with a name', '');
     else {
       const b = P(+ST.rkeys(a).find((k) => a.r[k][0] > 30 && ST.here(P(+k)) && ST.age(P(+k), T.day) >= 18));
@@ -1293,7 +1294,7 @@ ST.GUIDE.forEach((c, i) => draw('guide ' + c[0], () => UI.guide(A), () => { V.ar
       fake({ k: 'favor', w: [a.id, b.id], m: 1, p: diner.i }, (e) => { const t = ST.text(e); if (t.indexOf(' at ') < 0) bad('a favor at a public place does not say where', t); V.arg = e.i; const h = txt(UI.event(A)); drawn++; if (BAD.test(h)) bad('the favor page shows', h.match(new RegExp('.{0,50}' + BAD.source + '.{0,30}'))[0]); });
       fake({ k: 'told', w: [a.id, b.id], m: 1, p: diner.i, x: { r: 0 } }, (e) => { const t = ST.text(e); if (t.indexOf(' at ') < 0) bad('told at a public place does not say where', t); });
       // Where they met: a stranger pair's first shared event, at the diner, starts the tie's story.
-      const c = ST.rkeys(a).map((k) => P(+k)).find((p) => p && p !== a && ST.here(p) && ST.age(p, T.day) >= 18 && !ST.kin(a, p) && !T.E.some((e) => e.w.indexOf(a.id) >= 0 && e.w.indexOf(p.id) >= 0));
+      const c = stran(a);
       if (!c) bad('nobody in the test town knows someone they share no event with', ST.full(a));
       else {
         const r0 = a.r[c.id], s0 = r0[2];
@@ -1682,7 +1683,7 @@ ST.GUIDE.forEach((c, i) => draw('guide ' + c[0], () => UI.guide(A), () => { V.ar
       r[0] = 20; const g2 = Z.register(cp, P(cp.sp), T.day); if (g2.pet || g2.k === 'tender') bad('a couple whose love fell under 30 keeps the pet name: ' + JSON.stringify(g2)); if (/Hon|Babe|Sweetheart|Sugar/.test(Z.regLine(cp, P(cp.sp), g2))) bad('the cold couple still says ' + Z.regLine(cp, P(cp.sp), g2)); } finally { r[0] = a0; } }
     const L2 = T.live.map(P), yo = L2.find((x) => ST.age(x, T.day) >= 18 && ST.age(x, T.day) < 30), old = yo && L2.find((x) => x.b < yo.b - 30 * 365.25 && !ST.kin(yo, x) && !(yo.r[x.id] && yo.r[x.id][1] >= 40));
     if (!old) bad('no strangers 30 years apart');
-    else { const g = Z.register(yo, old, T.day); if (g.k !== 'formal' || !/^(Mr|Mrs|Miss)\. /.test(g.call)) bad(ST.full(yo) + ' talks to ' + ST.full(old) + ' as ' + JSON.stringify(g)); if (!/^Morning, (Mr|Mrs|Miss)\. /.test(Z.regLine(yo, old, g))) bad('the formal line reads ' + Z.regLine(yo, old, g)); }
+    else { const g = Z.register(yo, old, T.day); if (g.k !== 'formal' || !/^(Mr\.|Mrs\.|Miss) /.test(g.call)) bad(ST.full(yo) + ' talks to ' + ST.full(old) + ' as ' + JSON.stringify(g)); if (!/^Morning, (Mr\.|Mrs\.|Miss) /.test(Z.regLine(yo, old, g))) bad('the formal line reads ' + Z.regLine(yo, old, g)); }
   }
   // A pet name or Mr. Eads in front of a line keeps the capital of a name after it ("Hon. Jack called Sunday.").
   if (Z && Z.register) {
@@ -2876,6 +2877,45 @@ ST.GUIDE.forEach((c, i) => draw('guide ' + c[0], () => UI.guide(A), () => { V.ar
     ['wedMin', 'wedYoung', 'firstGap', 'retAge', 'lh'].forEach((k) => { if (!ST.TUNE[k]) bad('no ST.TUNE.' + k); });
   } catch (x) { bad('threw: ' + x.message); } finally { ST.T = T0; ST.C = C0; W.use(A); W.cache.clear(); }
   if (ST.pack() !== before) bad('the S8-D checks changed the town');
+}
+// S9-A (R58, R63, R64): the two churches' pages, a church split and the rest in words, Decoration Day, the town's mood.
+{
+  let n = 0; const bad = (w) => { fails++; console.log('FAIL S9-A: ' + w); }, ok = (m, x) => { n++; if (!x) bad(m); }, W = ST.W, before = ST.pack(), T0 = ST.T, C0 = ST.C, soft0 = W.softOn, BAD = /undefined|NaN|\[object|null/;
+  try {
+    const TC = ST.T = ST.unpack(ST.pack()), day = TC.day, H2 = DA.harness(ST, TC, { quiet: true, day: day, hour: 23 }), P = (id) => TC.P[id], L = TC.live.map(P).filter((q) => ST.here(q) && ST.age(q, day) >= 25);
+    const dr = (nm, f, set) => { W.use(H2.A); W.cache.clear(); const k = JSON.stringify([H2.V.arg, H2.V.tab]); let h; try { h = H2.draw(nm, () => f(H2.A), () => { if (set) set(H2.V); }); } finally { const o = JSON.parse(k); H2.V.arg = o[0]; H2.V.tab = o[1]; } return String(h).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' '); };
+    const mk = (o) => { const i = TC.eid++, e = Object.assign({ i: i, d: day, h: 9, m: 2, c: [], x: {}, p: -1 }, o); TC.E.push(e); TC.ei[i] = e; return i; };
+    const q = ST.pastorAt(TC, 0) || L[0], gr = ST.churchLot(TC, 1), fi = ST.churchLot(TC, 0), a = L.find((p) => p !== q && ST.cgOf(p) === 0), b = L.find((p) => p !== q && p !== a), dead = TC.P.find((p) => p.d && p.bur && ST.full(p));
+    // The two churches: who sits together, and one who stopped coming.
+    [fi, gr].forEach((l) => { const t = dr('s9a church', (A2) => UI.place(A2), (V2) => { V2.arg = l.i; }); ok(l.n + ' has no pews or no Sits together', /In the pews most Sundays/.test(t) && /Sits together/.test(t) && !BAD.test(t)); });
+    ok('Grace Baptist is paid by the town', dr('s9a grace', (A2) => UI.place(A2), (V2) => { V2.arg = gr.i; }).indexOf('aid by the town') < 0);
+    const lowE = mk({ k: 'low', w: [a.id], x: { s: 1 } }); a.low = day - 90; a.lw = 2; a.why.low = lowE; a.pw = 12; a.drink = 0; a.gl = null;
+    { const t = dr('s9a stopped', (A2) => UI.place(A2), (V2) => { V2.arg = fi.i; }); ok('nobody is listed as stopped coming', /Stopped coming/.test(t) && t.indexOf(ST.full(a)) >= 0 && t.indexOf('Only you know') >= 0); }
+    ok('their page does not say it: ' + ST.churchWord(a), ST.churchWord(a) === 'Stopped going to First Church' && dr('s9a person', (A2) => UI.person(A2), (V2) => { V2.arg = a.id; V2.tab = 'mind'; }).indexOf('Stopped going to First Church') >= 0);
+    // Every new kind, in words.
+    const af = mk({ k: 'affair', w: [q.id, b.id], x: {} }), sp = mk({ k: 'churchsplit', w: [q.id, a.id], m: 4, c: [af], p: gr.i, x: { n: 6, fr: 0, to: 1, hs: [a.hh] } }), ti = TC.E.find((e) => e.k === 'title') || TC.ei[mk({ k: 'title', w: [], m: 4, x: { w: 9, l: 0 } })];
+    const EV = [sp, mk({ k: 'churchsplit', w: [q.id, a.id], m: 3, c: [af], p: fi.i, x: { n: 1, fr: 1, to: 0, hs: [a.hh] } }), mk({ k: 'pastorvisit', w: [a.id, q.id], c: [lowE] }), mk({ k: 'switched', w: [a.id, b.id], m: 1, c: [sp], x: { fr: 0, to: 1 } }), mk({ k: 'decoration', w: [], m: 1, x: { n: 96, of: 140, fl: 3, flag: [] } }), mk({ k: 'decoration', w: [], m: 1, x: { n: 1, of: 2, fl: 1, flag: [] } }), mk({ k: 'adopted', w: [a.id, dead.id], c: [dead.dEv] }), mk({ k: 'titlebabies', w: [], c: [ti.i], x: { n: 5, o: 2 } }), mk({ k: 'funeral', w: [dead.id], x: { n: 140, fh: 1 } })];
+    [false, true].forEach((soft) => { W.softOn = soft; W.cache.clear(); EV.forEach((i) => {
+      const e = TC.ei[i], t = ST.text(e), hl = W.headline(e); if (process.env.SHOW) console.log('  ' + t + ' | ' + hl);
+      if (!t || t === e.k || BAD.test(t) || !ST.CATMAP[e.k]) bad(e.k + ' reads “' + t + '”'); if (e.m >= 3 && (!hl || BAD.test(hl))) bad(e.k + ' has no headline');
+      if (BAD.test(dr('s9a event ' + e.k, (A2) => UI.event(A2), (V2) => { V2.arg = i; }))) bad(e.k + '’s page shows a hole');
+      const fp = e.w.map((id) => (P(id).d ? '' : ST.diary(P(id), day, { day: day, hour: 23 }).map((x) => x.t).join(' '))).join(' '); if (BAD.test(fp)) bad(e.k + '’s diary reads “' + fp + '”');
+      const say = W.catchSay({ kind: 'one', e: e, evs: [e], key: 'k' + e.k }, 0); if (!say || !say.text || BAD.test(say.text)) bad(e.k + ': Roger says ' + (say && say.text)); n++; }); });
+    W.softOn = false; W.cache.clear();
+    ok('a split is not the biggest thing of a quiet skip', W.skipBig(TC, sp - 1, [], { day: day, hour: 23 }).k === 'churchsplit' && /Half the choir walked out/.test(W.skipSay({ e: TC.ei[sp], days: 7 }, 7).text));
+    // The mood tile: the word and what it is about.
+    const kid = L[0].sex ? Object.assign(L[0]) : null; TC.tone = { g: 0, f: 0, p: 0, a: 20 }; ok('an angry town does not say so', /Angry The church split/.test(dr('s9a today', (A2) => UI.town(A2))));
+    const de = mk({ k: 'death', w: [kid.id], m: 4, x: { a: 16, c: 'a wreck' } }); TC.tone.g = 60; { const t = dr('s9a today2', (A2) => UI.town(A2)); ok('a town in mourning does not name the child', t.indexOf('Grieving The ' + kid.ln + (kid.sex === 'f' ? ' girl' : ' boy')) >= 0); } TC.E = TC.E.filter((e) => e.i !== de); delete TC.ei[de]; TC.tone = { g: 0, f: 0, p: 0, a: 0 };
+    // The cemetery: flowers, nobody, a flag.
+    const y = ST.year(day), g3 = TC.gr.slice(-3); g3[0][1] = y; g3[0][2] = 0; g3[1][1] = y - 12; g3[1][2] = 1; g3[1][3] = -1; P(g3[2][0]).awWhy = 'enlisted';
+    { const t = dr('s9a cemetery', (A2) => UI.place(A2), (V2) => { V2.arg = TC.L.find((l) => l.k === 'cemetery').i; }); ok('the graves say nothing', /Flowers this year/.test(t) && /Nobody comes/.test(t) && /A flag: served/.test(t)); }
+    // Decoration Day on Today: before ten, and after.
+    let md = day; while (ST.hol(md) !== 'memorial') md++; TC.day = md; TC.min = 720; const H3 = DA.harness(ST, TC, { quiet: true }); mk({ k: 'decoration', d: md, h: 10, w: [], m: 1, x: { n: 96, of: 140, fl: 3, flag: [] } }); W.use(H3.A); W.cache.clear();
+    { const t = String(H3.draw('s9a memorial', () => UI.town(H3.A))).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' '); ok('no Decoration Day on Today', /Decoration Day: flowers on 96 graves Nobody came to 44\. Flags for 3 who served/.test(t)); }
+    ok('Coming up has no Decoration Day', ST.comingUp({ day: md - 3, hour: 9 }, 7).some((x) => /Decoration Day/.test(x.t || x.text || JSON.stringify(x))));
+  } catch (x) { bad('threw: ' + x.message + ' ' + (x.stack || '').split('\n').slice(1, 3).join(' ')); } finally { W.softOn = soft0; ST.T = T0; ST.C = C0; W.use(A); W.cache.clear(); }
+  if (ST.pack() !== before) bad('the S9-A checks changed the town');
+  console.log('S9-A: two churches, a split, Decoration Day and the town’s mood, ' + n + ' checks.');
 }
 fails += H.fails; drawn += H.drawn;
 console.log(drawn + ' screens drawn.');

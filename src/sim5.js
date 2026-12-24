@@ -194,8 +194,8 @@
   };
   const NOWX = { wx: null, bad: false, gbad: false, snow: false, sd: false, shut: false, out: null, sat: false, plow: null };
   // The places whereIs looks up, all in one fixed shape (-9 until looked up): faster to read than a growing map.
-  const NOLOT = -9, lotBlank = () => ({ bar: NOLOT, church: NOLOT, school: NOLOT, park: NOLOT, pizza: NOLOT, diner: NOLOT, cafe: NOLOT, library: NOLOT, cemetery: NOLOT, grocery: NOLOT, hardware: NOLOT, hall: NOLOT, alley: NOLOT });
-  const findLot = (T, k) => { const l = T.L.find((x) => x.k === k && !(x.biz && x.biz.closed)); return l ? l.i : -1; };
+  const NOLOT = -9, lotBlank = () => ({ bar: NOLOT, church: NOLOT, school: NOLOT, park: NOLOT, pizza: NOLOT, diner: NOLOT, cafe: NOLOT, library: NOLOT, cemetery: NOLOT, grocery: NOLOT, hardware: NOLOT, hall: NOLOT, alley: NOLOT, grace: NOLOT });
+  const findLot = (T, k) => { const l = T.L.find((x) => (k === 'grace' ? x.gr === 1 : x.k === k) && !(x.biz && x.biz.closed)); return l ? l.i : -1; }; // ('grace': Grace Baptist, S9-A; it always comes after First Church)
   ST.KCHK.push((T) => {
     const K = ST.K(T), w = K.wd; if (!w || w.lv !== K.lv) return null;
     if (JSON.stringify(w.ymd) !== JSON.stringify(ST.ymd(w.day))) return 'the date kept for day ' + w.day + ' is wrong';
@@ -219,6 +219,15 @@
   const illFrom = (T, p) => { const e = p.ill.ev != null ? T.ei[p.ill.ev] : null; return e ? e.d : -Infinity; };
   const retAt = (pl, act, home) => (pl >= 0 ? ret(pl, act) : ret(home, 'at home'));
   const retO = (o) => { wAct = o.act; if (o.g != null) wG = o.g; if (o.rt) wRt = 1; return o.pl; };
+  // In church on Sunday morning, or on Christmas Eve (S9-A, R58, sim11.js): their household's church, or -1. A child is
+  // there only when a grown-up from home really is (I17): whereCore asks for them, never for a child, so it goes no deeper.
+  const pewOf = (T, p, day, hour, look, a, eve) => {
+    const g = eve ? ST.eveGoes(T, p, day) : ST.goes(T, p, day, ST.sunTh(T, look.hol)); if (g < 0) return -1;
+    const pl = lotOf(T, look, g === 1 ? 'grace' : 'church'); if (pl < 0 || a >= 18) return pl;
+    const m = p.hh >= 0 ? T.H[p.hh].m : []; let ok = false;
+    for (let i = 0; i < m.length && !ok; i++) { const q = T.P[m[i]]; if (q !== p && ageAt(q, day) >= 18 && here(q)) ok = whereCore(q, day, hour, look, T) === pl; }
+    wG = -1; wRt = 0; return ok ? pl : -1;
+  };
   // look: the day's lookups when the caller already has them (the town's clock asks for everyone at once).
   const whereCore = (p, day, hour, look0, T0) => {
     wG = -1; wRt = 0;
@@ -237,6 +246,7 @@
     if (p.ill && !p.d && illFrom(T, p) <= day) return ret(home, 'home sick');
     // Fallen at home and not yet found (S5-B, R4): nobody sees them anywhere.
     if (p.fell && !p.d && day >= p.fell) return ret(home, 'at home');
+    if (a < 5 && ((c.dow === 0 && (hour === 10 || hour === 11)) || (look.hol === 'xmaseve' && (hour === 19 || hour === 20)))) { const pw = pewOf(T, p, day, hour, look, a, hour >= 19); if (pw >= 0) return ret(pw, hour >= 19 ? 'at the Christmas Eve service' : look.hol === 'easter' ? 'at church for Easter' : 'at church'); }
     if (a < 5 && !(look.tb && hour >= 12 && hour < 19 && look.tb[p.id] >= 0)) return ret(home, 'at home'); // (the little ones go to the family table too)
     // Nobody goes to work dying, newly widowed, with a new baby or deep in a low stretch (S4-A, I23): home all day.
     if (a >= 16) { const hb = ST.homeBound ? ST.homeBound(p, day, T) : null; if (hb) return ret(home, hb); }
@@ -255,14 +265,15 @@
     if (hour >= 16 && hour < 18 && p.gl && a >= 10 && ST.annivOn(p, day, T) && !(p.job && p.job.pl >= 0 && T.L[p.job.pl].biz && ST.jobBusy(T, p, c.dow, hour))) { const cm = lotOf(T, look, 'cemetery'); if (cm >= 0) return ret(cm, 'at the grave'); }
     // Laid off from the mill this month (S4-C, R17): he still drives to the gate at seven on Monday.
     if (hour === 7 && c.dow === 1 && p.aft && ST.atGate && ST.atGate(p, day, T)) return ret(T.millId, 'at the mill gate');
+    if (look.hol === 'memorial' && (hour === 10 || hour === 11) && a >= 12 && ST.decorates(T, p)) { const cm = lotOf(T, look, 'cemetery'); if (cm >= 0) return ret(cm, 'at the cemetery with flowers'); } // Decoration Day (S9-A, R63)
     if (p.g) { const mt = meetAt(p, c, hour); if (mt && !(wx.bad && OUTK[T.L[mt.pl].k]) && !(look.hs && look.hs[T.L[mt.pl].k])) return retO(mt); }
     // A usual (S1-B): the Sunday grave, the dog walk, the stool at the counter, Friday night at the pizza place.
     if (p.rt && a >= 10) { const u = usualAt(p, c, day, hour, wk); if (u && !(wx.bad && OUTK[T.L[u.pl].k]) && !(look.hs && look.hs[T.L[u.pl].k])) return retO(u); }
     // Free time for someone with no usual and no circle goes to the month's spot (S1-B), not a new place every day.
     const free = !p.rt && !(p.g && p.g.length) && a >= 16, r = hash(p.id, day, hour >> 1);
-    if (c.dow === 0 && hour >= 10 && hour < 12 && p.t[TR.faith] > (look.hol === 'easter' ? 38 : 52)) return retAt(lotOf(T, look, 'church'), look.hol === 'easter' ? 'at church for Easter' : 'at church', home);
+    if (c.dow === 0 && hour >= 10 && hour < 12) { const pw = pewOf(T, p, day, hour, look, a, false); if (pw >= 0) return ret(pw, look.hol === 'easter' ? 'at church for Easter' : 'at church'); }
     // Christmas Eve (S5-A): the service at seven.
-    if (look.hol === 'xmaseve' && hour >= 19 && hour < 21 && p.t[TR.faith] > 45 && !(p.job && ST.jobBusy(T, p, c.dow, hour))) return retAt(lotOf(T, look, 'church'), 'at the Christmas Eve service', home);
+    if (look.hol === 'xmaseve' && hour >= 19 && hour < 21 && !(p.job && ST.jobBusy(T, p, c.dow, hour))) { const pw = pewOf(T, p, day, hour, look, a, true); if (pw >= 0) return ret(pw, 'at the Christmas Eve service'); }
     const fall = c.m === 8 || c.m === 9;
     // The Friday game, unless the weather put it off to Saturday at one (S4-A).
     if (c.dow === 5 && fall && hour >= 19 && hour < 22 && !T.flags.schoolClosed && !wx.gbad && (p.st === 'student' ? a >= 12 : r2 < 0.35)) return retAt(lotOf(T, look, 'school'), 'at the game', home);
@@ -857,7 +868,7 @@
       const k = SPOTK[i];
       // Deep grief (over 150) makes even a sober churchgoer's spot the bar some months (S2-B, R11); fear of the water keeps
       // someone from the park on Creek Rd (D14).
-      if (k === 'bar' && (p.drink === 0 && p.t[TR.faith] > 60 && !(p.grief > 150 && ST.griefMax(p) > 150) || ageAt(p, day) < 21)) continue;
+      if (k === 'bar' && (p.drink === 0 && p.t[TR.faith] > 60 && !(p.grief > 150 && ST.griefMax(p) > 150) && !(T.tone && T.tone.g > 40) || ageAt(p, day) < 21)) continue;
       if (k === 'park' && p.mem && ST.fearOf(p, 'water')) continue;
       if (k === 'church' && p.t[TR.faith] < 40) continue;
       const pl = find(k); if (pl >= 0) ok.push(pl);
@@ -957,7 +968,7 @@
       else if (a >= 18) work.none++;
       if (a < 18) continue;
       if (p.sp >= 0) ms.married++; else if (p.wid != null) ms.widowed++; else if (p.ex && p.ex.length) ms.divorced++; else ms.never++;
-      if (hasChurch && p.t[TR.faith] > 52) church++;
+      if (hasChurch && ST.goes(T, p, day, 52) >= 0) church++;
       else if (p.rt) for (let j = 0; j < p.rt.length; j++) { const q = T.L[p.rt[j][0]]; if (q && q.k === 'church') { church++; break; } }
       if (p.drink >= 2) drink++;
     }

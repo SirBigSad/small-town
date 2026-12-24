@@ -1,6 +1,6 @@
 // Checks that a town stays consistent: founds one, runs its history, runs 15 more years day by day,
 // saves and reloads it, and looks for anything that doesn't add up. Run: node tests/check.js
-['data', 'sim1', 'sim2', 'sim3', 'sim4', 'sim5', 'sim6', 'sim7', 'sim8', 'sim9', 'sim10', 'sim13', 'view', 'view2', 'audit', 'laws'].forEach((f) => require('../src/' + f + '.js'));
+['data', 'sim1', 'sim2', 'sim3', 'sim4', 'sim5', 'sim6', 'sim7', 'sim8', 'sim9', 'sim10', 'sim11', 'sim13', 'view', 'view2', 'audit', 'laws'].forEach((f) => require('../src/' + f + '.js'));
 const ST = global.ST, { found } = require('./found.js'), LED = require('./ledger.js'); let fails = 0, seven = null;
 const fail = (m) => { fails++; if (fails < 25) console.log('FAIL', m); };
 // The check itself is in src/audit.js, so the Town health check on the phone runs the very same one. It ends with the

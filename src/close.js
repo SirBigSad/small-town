@@ -505,8 +505,9 @@
     kept.usual.forEach((e) => { if (e.p === cupPl && e.d <= end) cupKept++; });
     if (cups >= 1) lines.push({ k: 'coffee', n: Math.max(cupKept, Math.round(cups)), kept: cupKept, al: true, pl: cupPl, what: nameIn(T.L[cupPl], end) });
     // Sundays in church: the faithful go every Sunday (as ST.whereIs sends them), from the age of five or the year they came.
-    const ch = T.L.find((l) => l.k === 'church');
-    if (p.t[ST.D.TR.faith] > 52) { const from = Math.max(here0, p.b + 5 * YR), n = Math.round(yrs(from, end) * 52.18); if (n > 0) lines.push({ k: 'church', n: n, kept: 0, al: false, pl: ch ? ch.i : -1, what: 'church' }); }
+    const cgk = p.d || p.aw ? ST.cgOf(p) : ST.goes(T, p, T.day, 52), ch = ST.churchLot(T, cgk === 1 ? 1 : 0);
+    // (S9-A: the ones their household's church really sees most Sundays; the dead by their own faith.)
+    if (p.d || p.aw ? p.t[ST.D.TR.faith] > 52 : ST.goes(T, p, T.day, 52) >= 0) { const from = Math.max(here0, p.b + 5 * YR), n = Math.round(yrs(from, end) * 52.18); if (n > 0) lines.push({ k: 'church', n: n, kept: 0, al: false, pl: ch ? ch.i : -1, what: 'church' }); }
     // Miles to work out of town: there and back each working day since the commute began.
     // The light save forgets the commute of someone dead 30 years (ST.packLight): so does this, either way.
     if (p.st === 'commute' && p.com && p.com.since < end && !(p.d && T.day - p.d > ST.LONG)) { const mi = Z.MILES[p.com.town] || 20, n = Math.round(yrs(p.com.since, end) * YR * DPW * mi * 2); if (n > 0) lines.push({ k: 'commute', n: n, kept: 0, al: false, pl: -1, what: p.com.town }); }

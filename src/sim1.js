@@ -72,7 +72,7 @@
     arrive: { v: 0.022, note: 'a newcomer family takes an empty house on a quiet day', moves: ['in', 'pph'] },
     conmo: { v: 1, note: 'how strongly conceptions follow the months (D.CONMO: 1 the real table, 0 flat; births peak July to September)', moves: ['bmo-q3'] },
     dmo: { v: 1, note: 'how strongly the deaths of people 60 and over follow the months (D.DMO: 1 the real table, 0 flat; January the worst)', moves: ['dmo'] },
-    conceive: { v: 1, note: 'a married couple has a baby (times the week\'s chance and birthx)', moves: ['birth', 'tfr', 'pph'] },
+    conceive: { v: 1.04, note: 'S9-A raised it a little: a frightened town (T.tone) has fewer; a married couple has a baby (times the week\'s chance and birthx)', moves: ['birth', 'tfr', 'pph'] },
     lostbaby: { v: 0.0106, note: 'a baby lost, a week in the first three months (about one in nine in all)', moves: ['birth'] },
     junior: { v: [0.12, 0.07, 0.04], note: 'a boy is named for his living father: before 1975, before 2000, after', moves: ['junior'] },
     keep: { v: 0.26, note: 'the share of what is left after the bills a family puts by (a month, before the head\'s nature)', moves: ['sav', 'red'] },
@@ -249,14 +249,14 @@
       hh: -1, t: t, v: (mo || fa) && ch(0.4) ? (ch(0.5) && mo ? mo : (fa || mo)).v : ri(8), n: [70, 60, 60, 60, 85], job: null, st: 'child', edu: 0, drink: 0, rep: ST.famRep0 ? ST.famRep0(o.ln) : 10,
       r: {}, mem: [], why: {}, goal: null, fear: 'none', dt: -1, or: ch(0.94) ? 'o' : ch(0.6) ? 's' : 'b', nat: o.nat ? 1 : 0, arr: o.arr || o.b,
       dts: 0, cr: -1, eng: 0, ms: 0, afr: -1, afs: 0, sec: -1, cf: null, grief: 0, ill: null, jl: 0, com: null, last: null, sh: null, kn: null, wid: null, wid0: null, jail: 0, bur: 0, dh: 0, cz: '', dEv: 0, awEv: 0, awWhy: '', bEv: 0, mv: 0, dry: 0, drv: 0, back: 0, nodrive: 0, carer: -1,
-      hb: null, hc: null, ch: null, js: 0, nk: '', low: 0, preg: null, fav: null, will: null, g: null, fv: null, gp: null, hbBy: null, after: null, hh0: null, hh1: null, sep: 0, reg: -1, fe: null, out: null, rt: null, md: 0, mdh: '', sx: 0, sxm: 0, fool: 0, gl: null, lw: 0, lwm: 0, chg: null, pill: 0, cl: 0, evb: -1, cp: -1, cpe: 0, ment: -1, aft: null, tl: 0, fell: 0, fld: 0, sj: null, ko: null, lean: 0, tag: null, spk: 0, bz: 0, dr: null, rg: null, bot: 0, spn: -1, care: -1, pie: 0, gen: 0, tf: o.tf >= 0 ? o.tf : -1, tm: -1, tfe: 0, adp: o.adp ? 1 : 0, off: 0, cls: 0, ltr: 0, ret: 0, lh: 0 };
+      hb: null, hc: null, ch: null, js: 0, nk: '', low: 0, preg: null, fav: null, will: null, g: null, fv: null, gp: null, hbBy: null, after: null, hh0: null, hh1: null, sep: 0, reg: -1, fe: null, out: null, rt: null, md: 0, mdh: '', sx: 0, sxm: 0, fool: 0, gl: null, lw: 0, lwm: 0, chg: null, pill: 0, cl: 0, evb: -1, cp: -1, cpe: 0, ment: -1, aft: null, tl: 0, fell: 0, fld: 0, sj: null, ko: null, lean: 0, tag: null, spk: 0, bz: 0, dr: null, rg: null, bot: 0, spn: -1, care: -1, pie: 0, gen: 0, tf: o.tf >= 0 ? o.tf : -1, tm: -1, tfe: 0, adp: o.adp ? 1 : 0, off: 0, cls: 0, ltr: 0, ret: 0, lh: 0, pw: 0 };
     T.P.push(p); ST.nameAdd(p);
     return p;
   };
   // Every person carries the same set of fields from birth, which keeps the simulation fast.
   // These are the ones that start out empty; a save leaves them out while they still are.
   const PDEF = ST.PDEF = { dts: 0, cr: -1, eng: 0, ms: 0, afr: -1, afs: 0, sec: -1, cf: null, grief: 0, ill: null, jl: 0, com: null, last: null, sh: null, kn: null, wid: null, wid0: null, jail: 0, bur: 0, dh: 0, cz: '', dEv: 0, awEv: 0, awWhy: '', bEv: 0, mv: 0, dry: 0, drv: 0, back: 0, nodrive: 0, carer: -1,
-    hb: null, hc: null, ch: null, js: 0, nk: '', low: 0, preg: null, fav: null, will: null, g: null, fv: null, gp: null, hbBy: null, after: null, hh0: null, hh1: null, sep: 0, reg: -1, fe: null, out: null, rt: null, md: 0, mdh: '', sx: 0, sxm: 0, fool: 0, gl: null, lw: 0, lwm: 0, chg: null, pill: 0, cl: 0, evb: -1, cp: -1, cpe: 0, ment: -1, aft: null, tl: 0, fell: 0, fld: 0, sj: null, ko: null, lean: 0, tag: null, spk: 0, bz: 0, dr: null, rg: null, bot: 0, spn: -1, care: -1, pie: 0, gen: 0, tf: -1, tm: -1, tfe: 0, adp: 0, off: 0, cls: 0, ltr: 0, ret: 0, lh: 0 };
+    hb: null, hc: null, ch: null, js: 0, nk: '', low: 0, preg: null, fav: null, will: null, g: null, fv: null, gp: null, hbBy: null, after: null, hh0: null, hh1: null, sep: 0, reg: -1, fe: null, out: null, rt: null, md: 0, mdh: '', sx: 0, sxm: 0, fool: 0, gl: null, lw: 0, lwm: 0, chg: null, pill: 0, cl: 0, evb: -1, cp: -1, cpe: 0, ment: -1, aft: null, tl: 0, fell: 0, fld: 0, sj: null, ko: null, lean: 0, tag: null, spk: 0, bz: 0, dr: null, rg: null, bot: 0, spn: -1, care: -1, pie: 0, gen: 0, tf: -1, tm: -1, tfe: 0, adp: 0, off: 0, cls: 0, ltr: 0, ret: 0, lh: 0, pw: 0 };
   ST.slim = (p) => { const o = {}; for (const k in p) { if (k in PDEF && p[k] === PDEF[k]) continue; o[k] = p[k]; } return o; };
   // A person rebuilt from a save through one object literal per key order (same keys, same order as before): an object
   // filled key by key with computed names ends up in V8's slow dictionary mode, and every later read of it is a hash lookup.
@@ -270,7 +270,7 @@
 
   // ---- households
   ST.mkHH = (members, place) => {
-    const T = ST.T, h = { i: T.H.length, m: [], pl: -1, sav: 0, own: 0, pets: [], ten: 10, since: ST.C.day, gone: 0, why: {} };
+    const T = ST.T, h = { i: T.H.length, m: [], pl: -1, sav: 0, own: 0, pets: [], ten: 10, since: ST.C.day, gone: 0, why: {}, cg: ST.newCg(members, T.H.length) }; // (cg: their church, S9-A, sim11.js)
     T.H.push(h);
     members.forEach((p) => ST.joinHH(p, h));
     if (place) ST.settle(h, place);
@@ -412,7 +412,7 @@
   ST.SIM = 13;
   // The simulation files after sim4.js. Each one marks itself loaded on its last line; a town is never founded or opened
   // without all of them, because a missing file would quietly give a different town. Each stage adds its own file here.
-  ST.SIMFILES = ['sim5', 'sim6', 'sim7', 'sim8', 'sim9', 'sim10', 'sim13'];
+  ST.SIMFILES = ['sim5', 'sim6', 'sim7', 'sim8', 'sim9', 'sim10', 'sim11', 'sim13'];
   ST.simCheck = () => { for (let i = 0; i < ST.SIMFILES.length; i++) { const f = ST.SIMFILES[i]; if (!(ST.simLoaded && ST.simLoaded[f])) throw new Error('Town rules file missing: ' + f); } };
   // Every town knows the version it was founded in (T.sim), wherever it is founded (PLAN S1-0).
   ST.newTown = (seed, startDay, name) => {
@@ -492,6 +492,7 @@
     ST.mkPlace(byZ('park')[0], 'park', 'Founders Park'); ST.mkPlace(byZ('cemetery')[0], 'cemetery', 'Hillside Cemetery');
     const tr = ST.mkPlace(byZ('trailer')[0], 'trailer', 'Creekside Trailer Park'); tr.cap = 14;
     const apt = ST.mkPlace(byZ('res').filter((l) => l.st === 'Maple St')[3], 'apts', 'Maple Court Apartments'); apt.cap = 12;
+    ST.graceLot(T); // Grace Baptist, on an empty lot (S9-A, R58)
     // Homes for the first families, then jobs.
     const res = byZ('res').filter((l) => l.k === 'lot').concat(byZ('creek'));
     const hs = fams.map((mem, i) => { const h = ST.mkHH(mem); ST.mvSet('h', h, 3000 + ri(9000), 'start'); ST.buildHome(h, res.splice(ri(Math.min(res.length, 30)), 1)[0]); h.since = T.day; return h; });

@@ -1,6 +1,6 @@
 // Founds a town and runs its 60 years of history, then prints what came of it. Run: node tests/run.js [seed] [--ledger]
 // --ledger (S0.7-A): also plays a copy one more year with the ledger on (tests/ledger.js) and prints the money in and out.
-['data', 'sim1', 'sim2', 'sim3', 'sim4', 'sim5', 'sim6', 'sim7', 'sim8', 'sim9', 'sim10', 'sim13', 'view', 'view2', 'laws'].forEach((f) => require('../src/' + f + '.js'));
+['data', 'sim1', 'sim2', 'sim3', 'sim4', 'sim5', 'sim6', 'sim7', 'sim8', 'sim9', 'sim10', 'sim11', 'sim13', 'view', 'view2', 'laws'].forEach((f) => require('../src/' + f + '.js'));
 const ST = global.ST, ARGS = process.argv.slice(2), seed = +(ARGS.filter((a) => a[0] !== '-')[0] || 7);
 const start0 = ST.realDay(2026, 11, 13);
 // The real-life check (S1.2-B, tests/life.js) counts this town's past as it is written; its hooks only count.
@@ -124,6 +124,11 @@ console.log('hobby people', live.filter((p) => p.hb && Object.keys(p.hb).length)
   Object.keys(lifeTab.afm || {}).forEach((y) => { add(+y, 'm', lifeTab.afm[y].m); add(+y, 'f', lifeTab.afm[y].f); });
   Object.keys(lifeTab.tim || {}).forEach((y) => { add(+y, 'afb', lifeTab.tim[y].afb); add(+y, 'ret', lifeTab.tim[y].ret); });
   console.log('Ages by decade (men first married / women / first baby / retired): ' + Object.keys(by).sort().filter((d) => ['m', 'f', 'afb', 'ret'].some((k) => by[d][k].length)).map((d) => d + 's ' + ['m', 'f', 'afb', 'ret'].map((k) => med(by[d][k])).join('/')).join(', '));
+}
+// The churches, the graves and the town's mood (S9-A).
+if (T.gr) {
+  const hh = T.H.filter((h) => !h.gone && h.m.length), who = [0, 1].map((k) => { const q = ST.pastorAt(T, k); return ST.churchLot(T, k).n + ' ' + T.live.filter((id) => ST.goes(T, T.P[id], T.day, 52) === k).length + ' in the pews, ' + hh.filter((h) => h.cg === k).length + ' families, ' + (q ? 'Pastor ' + ST.full(q) : 'no pastor'); });
+  console.log('Churches: ' + who.join('; ') + '; no church ' + hh.filter((h) => h.cg < 0).length + ' families. Splits ' + T.E.filter((e) => e.k === 'churchsplit').length + ', visits on record ' + T.E.filter((e) => e.k === 'pastorvisit').length + '. Graves ' + T.gr.length + ', forgotten ' + T.gr.filter((g) => g[2]).length + ', taken on ' + T.gr.filter((g) => g[3] >= 0).length + '. Mood ' + JSON.stringify(T.tone));
 }
 // Money in and out of town last year (S0.7-A): a copy plays one year with the ledger on; the real town is left as it was.
 if (ARGS.indexOf('--ledger') >= 0) {

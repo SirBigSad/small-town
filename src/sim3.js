@@ -620,6 +620,7 @@
       (pass ? ay : nay).forEach((id) => { if (id !== p.id) ST.bump1(p, P(id), won ? 3 : -5, 0); });
     });
     ST.crankAt(e, is); // the crank's words in the paper (S6-C, R28)
+    ST.angryHall(e, is); // an angry town shouts (S9-A, R64)
     if (pass) { c.issues = c.issues.filter((i) => i !== is); enact(is, e); }
     else {
       is.tries++; is.last = e; is.next = C.day + 200 + ri(200); c.lastFail = e;
@@ -857,7 +858,7 @@
         if (second && (F[second.id] || 0) >= 1) { ST.bump(second, win, -7, -3); }
       }
     }
-    if (C.m === 11 && C.d === 24) { const c = find('church'); if (c) ev('pageant', [], { m: 1, p: c.i, h: 19, x: { n: T.live.filter((id) => P(id).t[TR.faith] > 45).length } }); }
+    if (C.m === 11 && C.d === 24) ST.pageant(C); // First Church's families (S9-A, sim11.js)
   }
 
   // ---------- the outside world ----------

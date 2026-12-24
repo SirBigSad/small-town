@@ -567,6 +567,18 @@
     feudended: (e, F) => { const o = P(e.w[1]); return 'When ' + F.p(e.w[0]) + ' was born, ' + (o && o.sex === 'm' ? 'old ' : '') + F.p(e.w[1]) + ' showed up at the hospital with a stuffed bear. The feud between ' + FFNAME(e.x) + ' was over.'; },
     boycott: (e, F, T) => 'No ' + ((e.x && e.x.a) || 'one in that family') + ' will shop at ' + (T.L[e.p] ? ST.plName(T.L[e.p]) : 'that shop') + ' anymore.'
   });
+  // Two churches, the graves, and the town's mood (S9-A, R58, R63, R64, sim11.js).
+  const CHN = (k) => (k === 1 ? ST.GRACE : 'First Church'), nWord = (n) => (n < 13 ? ['No', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten', 'Eleven', 'Twelve'][n] : ST.num(n));
+  Object.assign(TXT, {
+    pastorvisit: (e, F) => 'Pastor ' + F.p(e.w[1]) + ' has been coming by ' + F.f(e.w[0]) + '’s on Thursdays.',
+    churchsplit: (e, F) => nWord(e.x.n) + (e.x.n === 1 ? ' family' : ' families') + ' walked over to ' + CHN(e.x.to) + ' after the talk about Pastor ' + F.p(e.w[0]) + '.',
+    switched: (e, F) => F.p(e.w[0]) + ' sits at ' + CHN(e.x.to) + ' now. ' + F.p(e.w[1]) + ' stayed at ' + CHN(e.x.fr) + '.',
+    decoration: (e) => 'Decoration Day: flowers on ' + ST.num(e.x.n) + ' of ' + ST.num(e.x.of) + ' graves at Hillside' + (e.x.fl ? ', and flags for ' + (e.x.fl === 1 ? 'the one' : nWord(e.x.fl).toLowerCase()) + ' who served' : '') + '.',
+    adopted: (e, F) => F.p(e.w[0]) + ' started bringing flowers to ' + F.p(e.w[1]) + '’s grave. Nobody had come in years.',
+    titlebabies: (e) => nWord(e.x.n) + ' babies in nine weeks. Count back: the night of the championship.'
+  });
+  Object.assign(CAT, { pastorvisit: 'family', churchsplit: 'town', switched: 'town', decoration: 'town', adopted: 'family', titlebabies: 'town' });
+  ST.CHN = CHN;
   Object.assign(CAT, { skipped: 'gossip', casserole: 'family', forbidden: 'love', feudended: 'family', boycott: 'trouble' });
   Object.assign(CAT, { benefit: 'town', medbills: 'money', sentfor: 'family', cameback: 'family', stayedaway: 'family', regret: 'loss', caring: 'family', soup: 'family', nobodycame: 'family', backatdiner: 'town' });
   Object.assign(CAT, { vfdretire: 'town', torch: 'town', pancake: 'town', rivalopen: 'work', pricewar: 'money', warover: 'work', farmback: 'work', farmsold: 'money', titlerun: 'school', gteam: 'school', ggame: 'school', gseason: 'school', gtitle: 'school' });
@@ -723,7 +735,7 @@
   const FP = {
     birth: (e, p) => (e.w[0] === p.id ? '' : 'The baby came. ' + P(e.w[0]).fn + '. I have never been so tired or so sure of anything.'),
     death: (e, p) => P(e.w[0]).fn + ' is gone. I don’t know what to write.',
-    funeral: (e, p) => 'We buried ' + P(e.w[0]).fn + ' today. ' + (e.x && e.x.n > 120 ? 'The church was full.' : e.x && e.x.n >= 25 ? 'A good number came.' : 'Not many came.'),
+    funeral: (e, p) => 'We buried ' + P(e.w[0]).fn + ' today. ' + (e.x && e.x.n > 120 ? (e.x.fh ? 'People stood all the way down the hill.' : 'The church was full.') : e.x && e.x.n >= 25 ? 'A good number came.' : 'Not many came.'),
     wedding: () => 'Married. It still doesn’t sound like a word that’s about me.',
     engaged: (e, p, o) => 'It’s settled. ' + (o ? o.fn : 'We') + ' and me.',
     dating: (e, p, o) => (o ? o.fn : 'Someone') + '. I don’t know what this is yet.',
@@ -791,6 +803,10 @@
   // More of the diary in the first person: the days a life turns, written by the one living them.
   const nm1 = (id) => (id != null && P(id) ? P(id).fn : 'them'), mine = (e, p) => e.w[0] === p.id;
   Object.assign(FP, {
+    pastorvisit: (e, p) => (mine(e, p) ? 'The pastor came by. Sat at the kitchen table an hour. Didn’t ask me one thing about Sunday.' : 'Drove out to see ' + nm1(e.w[0]) + '. Brought pie. We mostly talked about the weather.'),
+    churchsplit: (e, p) => (mine(e, p) ? 'Looked out at the empty pews this morning. I know why.' : 'We won’t be going back there. ' + CHN(e.x.to) + ' from now on.'),
+    switched: (e, p) => (mine(e, p) ? 'First Sunday at ' + CHN(e.x.to) + '. Different hymnals. ' + nm1(e.w[1]) + ' won’t talk about it.' : nm1(e.w[0]) + ' sits somewhere else on Sundays now. I kept the seat anyway.'),
+    adopted: (e, p) => (mine(e, p) ? 'Took flowers up to ' + nm1(e.w[1]) + '’s grave. Nobody else does. Somebody should.' : ''),
     movedin: (e, p) => (mine(e, p) ? 'Moved in with ' + nm1(e.w[1]) + ' today. Everything I own fit in the back of a truck.' + (e.x && e.x.hold ? ' The children can’t agree about the house.' : '') : nm1(e.w[0]) + ' moved in with us today. We’ll make room.'),
     boughthome: () => 'Signed for the house today. The bank owns most of it, but the porch is mine.',
     builthome: () => 'We built a house. I stood in the yard tonight and just looked at it.',
@@ -1086,8 +1102,8 @@
       // Nor give away what the clock hasn't reached: a funeral for a death later today, a wedding not yet announced.
       if (t.ev > 0 && T.ei[t.ev] && !ST.visible(T.ei[t.ev], now)) return;
       const p = ok(t.p) ? P(t.p) : null, sec = t.ev > 0 && T.ei[t.ev] && ST.isSecret(T.ei[t.ev]);
-      if (t.k === 'wedding' && ok(t.a) && ok(t.b) && here(P(t.a)) && here(P(t.b)) && P(t.a).dt === t.b) { const hallW = t.hall != null ? !!t.hall : (P(t.a).t[D.TR.faith] <= 45 && P(t.b).t[D.TR.faith] <= 45) || P(t.a).ex.length > 0 || P(t.b).ex.length > 0; add(t.d, t.hr != null ? t.hr : hallW ? 11 : [11, 13, 14, 16][Math.floor(ST.hash(t.a, t.b, t.d) * 4)], F.p(t.a) + ' and ' + F.p(t.b) + ' get married' + (hallW ? ' at the town hall.' : ' at First Church.'), { ev: t.ev, cat: 'love' }); }
-      else if (t.k === 'funeral' && p) add(t.d, t.hr != null ? t.hr : 11, 'The funeral for ' + F.p(p.id) + ' at First Church.', { ev: t.ev, cat: 'loss' });
+      if (t.k === 'wedding' && ok(t.a) && ok(t.b) && here(P(t.a)) && here(P(t.b)) && P(t.a).dt === t.b) { const hallW = t.hall != null ? !!t.hall : (P(t.a).t[D.TR.faith] <= 45 && P(t.b).t[D.TR.faith] <= 45) || P(t.a).ex.length > 0 || P(t.b).ex.length > 0; add(t.d, t.hr != null ? t.hr : hallW ? 11 : [11, 13, 14, 16][Math.floor(ST.hash(t.a, t.b, t.d) * 4)], F.p(t.a) + ' and ' + F.p(t.b) + ' get married' + (hallW ? ' at the town hall.' : ' at ' + ST.wedChurch(P(t.a), P(t.b)).n + '.'), { ev: t.ev, cat: 'love' }); }
+      else if (t.k === 'funeral' && p) add(t.d, t.hr != null ? t.hr : 11, 'The funeral for ' + F.p(p.id) + (ST.funeralLot(p) ? ' at ' + ST.funeralLot(p).n + '.' : ' at Hillside Cemetery.'), { ev: t.ev, cat: 'loss' });
       else if (t.k === 'release' && p && p.jail && !p.d) add(t.d, 10, F.p(p.id) + ' is due home from the county jail.', { ev: t.ev, p: p.id });
       else if (t.k === 'jail' && p && here(p)) add(t.d, 9, F.p(p.id) + ' goes to the county jail' + (t.mo && t.mo < 200 ? ' for ' + (t.mo >= 24 && t.mo % 12 === 0 ? nw(t.mo / 12) + ' years' : nw(t.mo) + ' months') : '') + '.', { ev: t.ev, cat: 'trouble', sec: sec });
       else if (t.k === 'trial' && T.cases && T.cases[t.cs] && ok(T.cases[t.cs].def)) { const c = T.cases[t.cs]; add(t.d, 9, 'The ' + CASE[c.k] + ' trial: ' + F.p(c.def) + ' goes before a jury.', { cs: c.i, cat: 'trouble' }); }
@@ -1108,6 +1124,7 @@
       if (c.y % 2 === 0 && c.m === 10 && c.dow === 2 && c.d >= 2 && c.d <= 8) { const r = c0.race, ms = r ? r.m.filter(ok).filter((i) => here(P(i))) : []; add(d, 21, 'Election day.' + (ms.length >= 2 ? ' ' + F.p(ms[0]) + ' and ' + F.p(ms[1]) + ' are running for mayor.' : ms.length ? ' ' + F.p(ms[0]) + ' is running for mayor.' : ''), { pl: hall ? hall.i : -1, race: 1 }); }
       if (!T.flags.schoolClosed && sch && (c.m === 8 || c.m === 9) && c.dow === 5 && c.d > 3 && T.noTeam !== c.y) add(d, 19, c.m === 9 && c.d > 24 && T.N ? 'Friday football: the ' + T.N.name + ' game.' : 'Friday night football.', { pl: sch.i, cat: 'school' });
       if (c.m === 5 && c.dow === 6 && c.d <= 7 && sch && !T.flags.schoolClosed) add(d, 14, 'Graduation at the school.', { pl: sch.i, cat: 'school' });
+      if (ST.hol(d, c) === 'memorial') { const cm = T.L.find((l) => l.k === 'cemetery'); if (cm) add(d, 10, 'Decoration Day at Hillside Cemetery.', { pl: cm.i }); }
       if (c.m === 6 && c.d === 4) add(d, 10, 'The Fourth of July parade down Main St.', { ev: last('parade') });
       if (c.m === 7 && c.dow === 6 && c.d >= 8 && c.d <= 14) add(d, 14, 'The county fair, and the pie contest.', { ev: last('fair') });
       if (c.m === 11 && c.d === 24 && church) add(d, 19, 'The Christmas pageant at First Church.', { pl: church.i });

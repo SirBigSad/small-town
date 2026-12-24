@@ -862,7 +862,7 @@ EXPECT.push(
     const m = D.find((e) => { const p = T.P[e.w[0]], kin = p.kids.some((id) => T.P[id] && !T.P[id].d && !T.P[id].aw); return kin && !T.E.some((f) => f.k === 'funeral' && f.w[0] === p.id); }); return m ? ST.text(m) + ' No funeral here.' : null;
   }, 'whoever dies at Pleasant View with a child here is buried from here'],
   ['S8', (T, w) => { if (w !== 'hist') return null; const e = T.E.find((x) => (x.k === 'search' && !cites(T, x, ['wander'])) || (x.k === 'found' && !cites(T, x, ['search']))); if (e) return ST.text(e) + ' (event ' + e.i + ') cites nothing'; const s = T.E.find((x) => x.k === 'search' && T.day - x.d > 2 && !T.E.some((y) => (y.k === 'found' || y.k === 'death') && y.w[0] === x.w[0] && (y.c || []).indexOf(x.i) >= 0)); return s ? ST.text(s) + ' never ended' : null; }, 'a search cites who was missing, and ends found or in a death that cites it'],
-  ['S8', (T) => { const e = T.E.find((x) => x.k === 'hardhouse' ? !cites(T, x, ['drinking', 'relapse', 'broke']) : x.k === 'wentback' ? !cites(T, x, ['leftwith']) : HARDR.indexOf(x.k) >= 0 && !cites(T, x, ['hardhouse'].concat(HARDR))); return e ? ST.text(e) + ' (event ' + e.i + ') cites nothing' : null; }, 'a hard house and what comes of it cite what came before'],
+  ['S8', (T) => { const e = T.E.find((x) => x.k === 'hardhouse' ? !cites(T, x, ['drinking', 'relapse', 'binge', 'broke']) : x.k === 'wentback' ? !cites(T, x, ['leftwith']) : HARDR.indexOf(x.k) >= 0 && !cites(T, x, ['hardhouse'].concat(HARDR))); return e ? ST.text(e) + ' (event ' + e.i + ') cites nothing' : null; }, 'a hard house and what comes of it cite what came before'],
   ['S8', (T) => { const e = T.E.find((x) => x.k === 'hardhouse' && (!x.x || (!x.x.s && !(T.R.find((r) => r.i === x.x.r) || { pub: 1 }).pub) || ST.printable(x) || x.w.some((id) => (x.d - T.P[id].b) / 365.25 < 18))); return e ? 'the hard house (event ' + e.i + ') is out with nobody told, or names someone under 18' : null; }, 'a hard house is only for the player, and never names a child'],
   ['S8', (T) => { const p = T.live.map((id) => T.P[id]).find((q) => q.nodrive && ST.drives(q)); return p ? ST.full(p) + ' gave up the keys and still drives' : null; }, 'nobody drives after giving up the keys']);
 FORCE.push(['S8', 'a hard house', (C) => {
@@ -874,6 +874,37 @@ FORCE.push(['S8', 'a hard house', (C) => {
   }
 }, 4, (C) => (!C.E.some((e) => e.k === 'hardhouse') ? 'no hard house in six' : C.E.some((e) => HARDR.indexOf(e.k) >= 0) ? null : 'nobody noticed, and nothing came of it')]);
 FORCE.push(['S8', 'a child lost on a summer evening', () => { ST.TEST.lost = 400; }, 2.1, (C) => (C.E.some((e) => e.k === 'search' && e.x.k !== 'wander') ? null : 'nobody went looking')]);
+// S9-A (R58, R63, R64): two churches, Decoration Day, the town's mood. S9A pools the towns.
+const S9A = { kids: 0, towns: 0 };
+EXPECT.push(
+  ['S9', 'pastorvisit', 1, 0, 'the pastor visits someone who stopped coming'],
+  ['S9', 'adopted', 1, 0, 'someone takes on a forgotten grave'],
+  ['S9', 'decoration', 0, 9, 'Decoration Day, every year'],
+  ['S9', (T) => { const c = T.L.filter((l) => l.k === 'church'); return c.length === 2 && c[1].gr === 1 && !c[0].gr && ST.firstLot('church') === c[0] ? null : c.length + ' churches, or Grace Baptist comes first'; }, 'two churches'],
+  ['S9', (T, w) => { if (w !== 'hist') return null; const h = T.H.filter((x) => !x.gone && x.m.length), n = [0, 1, -1].map((k) => h.filter((x) => x.cg === k).length); return n[0] > n[1] && n[1] >= 8 && n[2] >= 8 ? null : 'households by church: ' + n.join(', ') + ' (First, Grace, none)'; }, 'both churches have families, and some have none'],
+  ['S9', (T, w) => { if (w !== 'hist') return null; const n = T.E.filter((e) => e.k === 'wedding' && T.L[e.p] && T.L[e.p].k === 'hall').length; return n ? null : 'no wedding at the town hall in sixty years'; }, 'a wedding at the town hall'],
+  ['S9', (T) => { const e = T.E.find((x) => x.k === 'pageant' && x.x.n > 0 && !x.w.length); return e ? 'a Christmas pageant (event ' + e.i + ') names nobody who came' : null; }, 'the pageant names who came'],
+  // I17: no child under 12 sits in church on a Sunday without a grown-up from home.
+  ['S9', (T) => {
+    let n = 0; const now0 = T.day;
+    for (let d = now0; d > now0 - 60; d--) { if (ST.ymd(d).dow !== 0) continue;
+      for (const id of T.live) { const p = T.P[id], a = (d - p.b) / 365.25; if (a >= 12 || a < 0 || (p.arr && p.arr > d)) continue; const pl = ST.whereIs(p, d, 10).pl; if (pl < 0 || T.L[pl].k !== 'church') continue; n++; if (!T.H[p.hh].m.some((q) => (d - T.P[q].b) / 365.25 >= 18 && ST.whereIs(T.P[q], d, 10).pl === pl)) return ST.full(p) + ', ' + Math.floor(a) + ', sits in church with no grown-up from home'; } }
+    S9A.kids += n; return null;
+  }, 'no child in church without a grown-up from home'],
+  ['S9', (T, w) => { if (w === 'hist') { S9A.towns++; return null; } const n = [3, 7, 11].reduce((k, s) => k + ((CREATED[s] || {}).soupch || 0), 0) + (cr(T, w).soupch || 0); return S9A.towns < 3 ? null : S9A.kids < 20 ? 'only ' + S9A.kids + ' children seen in church (20)' : n < 5 ? 'only ' + n + ' dishes from someone of the same church (5)' : null; }, 'children in the pews, and soup from the church'],
+  ['S9', (T) => { const e = T.E.find((x) => x.k === 'pastorvisit' ? !cites(T, x, ['low', 'brokedown', 'drinking', 'relapse', 'death', 'diagnosed', 'fell', 'checked', 'hurt', 'binge', 'crash', 'fight', 'millaccident', 'huntaccident', 'dui']) && !(x.c || []).some((c) => T.ei[c]) : x.k === 'churchsplit' ? !(x.c || []).some((c) => T.ei[c] && T.ei[c].w.indexOf(x.w[0]) >= 0) : x.k === 'switched' ? !cites(T, x, ['churchsplit']) : x.k === 'adopted' ? !cites(T, x, ['death']) : x.k === 'titlebabies' ? !cites(T, x, ['title', 'gtitle']) : false); return e ? ST.text(e) + ' (event ' + e.i + ') cites nothing' : null; }, 'the new kinds cite their causes'],
+  ['S9', (T) => { const n = T.gr.filter((g) => g[2]).length; return T.gr.length < 40 || (n > 0 && n < T.gr.length * 0.6) ? null : n + ' of ' + T.gr.length + ' graves are forgotten'; }, 'some graves are forgotten, most are not'],
+  ['S9', (T, w) => { if (w !== 'play') return null; const now = { day: T.day, hour: 23 }, m = ST.townMood(now), t = T.tone, k = ['g', 'f', 'a', 'p'].filter((x) => t[x] >= 10).sort((a, b) => t[b] - t[a])[0]; const want = { g: 'Grieving', f: 'Afraid', p: 'Proud', a: 'Angry' }[k]; return k ? (m.word === want ? null : 'the town reads ' + m.word + ', its feelings say ' + want) : /Grieving|Afraid|Proud|Angry/.test(m.word) ? 'the town reads ' + m.word + ' with nothing behind it' : null; }, 'Town mood follows what the town feels']
+);
+// A pastor found out: families walk over to the other church, citing the story.
+FORCE.push(['S9', 'a church splits', (C) => {
+  const q = ST.pastorAt(C, 0) || ST.pastorAt(C, 1); if (!q) return; const s = C.live.map((id) => C.P[id]).find((o) => o !== q && o.hh !== q.hh && o.sex !== q.sex && ST.age(o, C.day) > 30 && !ST.kin(o, q)); if (!s) return;
+  const e = ST.ev('affair', [q.id, s.id], { m: 2, c: [], x: { s: 1 } }), id = ST.rumor('affair', [q.id, s.id], e, [q.id, s.id]), r = C.R.find((x) => x.i === (id && id.i != null ? id.i : id)) || C.R.filter((x) => x.ev === e)[0]; ST.goPub(r);
+}, 0.1, (C) => { const e = C.E.filter((x) => x.k === 'churchsplit').slice(-1)[0]; return !e ? 'nobody walked out' : !(e.c || []).some((c) => C.ei[c]) ? 'the split cites nothing' : C.E.some((x) => x.k === 'affair' && x.w[0] === e.w[0]) && C.tone.a > 0 && e.x.hs.every((i) => C.H[i].cg === e.x.to || C.H[i].gone) ? null : 'the families did not move, or the town is not angry'; }]);
+// Someone of 25 dies: the town grieves within the week, and Today says so.
+FORCE.push(['S9', 'a town in mourning', (C) => { const p = C.live.map((id) => C.P[id]).find((q) => ST.age(q, C.day) >= 15 && ST.age(q, C.day) < 20 && !q.preg); if (p) { ST.die(p, 'a wreck', []); C.s9 = p.id; } }, 0.02, (C) => { const m = ST.townMood({ day: C.day, hour: 23 }); return C.tone.g > 0 && m.word === 'Grieving' && m.why && m.why.w[0] === C.s9 ? null : 'the town feels ' + JSON.stringify(C.tone) + ' and reads ' + m.word; }]);
+// A town afraid has fewer babies and new shops, a proud one more engagements (the odds themselves).
+FORCE.push(['S9', 'what a mood does', (C) => { C.tone = { g: 0, f: 50, p: 0, a: 0 }; C.s9 = [ST.toneX('birth'), ST.toneX('open')]; C.tone = { g: 0, f: 0, p: 60, a: 0 }; C.s9.push(ST.toneX('engage'), ST.toneX('birth')); }, 0.01, (C) => (C.s9[0] < 0.81 && C.s9[1] < 0.76 && C.s9[2] > 1.19 && C.s9[3] > 1.19 ? null : 'the odds do not follow: ' + C.s9.join(', '))]);
 const MANYKINDS = ['hardhouse', 'fostered', 'revealed', 'adoption', 'adoptedout', 'grandmaraised', 'boyleft', 'leftschool', 'displaced', 'rebuilt', 'spared', 'livedown', 'brokeagain', 'askedmoney', 'twodinners', 'huntaccident', 'truckclip', 'sidewalkfall', 'sentfor', 'plowedlast'];
 
 module.exports = { ROOTS, OLDKINDS, EXPECT, FORCE, MANYKINDS };
@@ -886,6 +917,7 @@ const watch = (e) => {
   if (!phase) return;
   const T = ST.T, c = phase; c[e.k] = (c[e.k] || 0) + 1;
   const a = ST.P(e.w[0]), b = e.w.length > 1 ? ST.P(e.w[1]) : null, nm = (p) => (p ? ST.full(p) : '?');
+  if (e.k === 'soup' && e.x && e.x.ch) c.soupch = (c.soupch || 0) + 1; // (S9-A)
   if (e.k === 'argue' && e.x && ST.NBTOPICS && ST.NBTOPICS[e.x.t]) { c.nbtopic = (c.nbtopic || 0) + 1; if (!(a && b && ST.isNb(a, b))) (c.nbbad = c.nbbad || []).push(nm(a) + ' and ' + nm(b) + ' about ' + e.x.t); }
   if (e.k === 'welcomed') { const cause = e.c && T.ei[e.c[0]]; if (!(a && b && ST.isNb(a, b)) || !cause || !({ arrived: 1, boughthome: 1, builthome: 1 }[cause.k] || (cause.k === 'keptit' && cause.x && cause.x.k === 'house'))) (c.welbad = c.welbad || []).push(nm(a) + ' to ' + nm(b)); else c.welcite = (c.welcite || 0) + 1; }
   if (e.k === 'scattered') { const cause = e.c && T.ei[e.c[0]]; if (!cause || cause.k !== 'closed') (c.scbad = c.scbad || []).push(ST.plName(T.L[e.p]) + ' in ' + ST.year(e.d)); }
@@ -1433,6 +1465,17 @@ if (prev && !FAST) {
     } finally { ST.T = keepT; ST.C = keepC; }
   }
 }
+// ---- S9-A on the old-save fixtures: every old town opens with its second church, everyone's church and the graves. ----
+['old-save-prev.json.gz', 'old-save-build4.json.gz', 'old-save-build14.json.gz'].forEach((f) => {
+  const fx = path.join(__dirname, f); if (!fs.existsSync(fx) || ST.SIMFILES.indexOf('sim11') < 0) return; const keepT = ST.T, keepC = ST.C;
+  try {
+    const T = ST.unpack(zlib.gunzipSync(fs.readFileSync(fx)).toString()), c = T.L.filter((l) => l.k === 'church');
+    if (c.length !== 2 || c[1].gr !== 1) fail('S9-A: ' + f + ' opened with ' + c.length + ' churches');
+    if (T.H.some((h) => !h.gone && h.m.length && h.cg == null)) fail('S9-A: ' + f + ' has a family with no church on record');
+    if (T.gr.length !== T.P.filter((p) => p.d && p.bur).length || T.gr.some((g) => g[2])) fail('S9-A: ' + f + ': the graves are not the dead buried here, or one is forgotten on the first day');
+    if (T.L.some((l) => l !== c[1] && l.x < c[1].x + c[1].w && c[1].x < l.x + l.w && l.y < c[1].y + c[1].h && c[1].y < l.y + l.h)) fail('S9-A: ' + f + ': Grace Baptist stands on another lot');
+  } finally { ST.T = keepT; ST.C = keepC; }
+});
 // ---- S2-B on the old-save fixture (a town from before S2, tests/old-save-prev.json.gz): a low stretch kept its end day;
 // opened with this code it keeps its start day and ends when life gets better, so someone low whose old end day falls in
 // the first year of play is still low that day, unless a 'lifted' event names them first. ----

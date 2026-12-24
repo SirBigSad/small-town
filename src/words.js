@@ -464,7 +464,7 @@
 
   // ---------- Roger's face for a piece of news (E3) ----------
   const SOUPN = ['noodles', 'lasagna', 'ham', 'stew', 'tuna casserole', 'pie', 'chili', 'meatloaf', 'cornbread and beans'];
-  const POSE = { search: 'megaphone', found: 'cheer', keys: 'sad', meals: 'cheer', pleasantview: 'sad', hardhouse: 'sad', leftwith: 'sad', steppedin: 'sad', policecall: 'sad', gothelp: 'sad', wentback: 'sad', awaywed: 'blush', awaybaby: 'cheer', awaydiv: 'sad', awayjob: 'talk', awayill: 'sad', awaywid: 'sad', letter: 'talk', reunion: 'cheer', grounded: 'squint', ranoff: 'sad', pit: 'squint', firstkiss: 'blush', firstcar: 'cheer', craze: 'giggle', miscarried: 'sad', stillborn: 'sad', toldparents: 'sad', leftschool: 'sad', adoptedout: 'sad', grandmaraised: 'talk', boyleft: 'sad', fostered: 'cheer', adoption: 'cheer', revealed: 'talk', calledoff: 'sad', feudended: 'cheer', forbidden: 'blush', skipped: 'squint', casserole: 'cheer', boycott: 'squint', dream: 'cheer', soberyears: 'cheer', ultimatum: 'sad', benefit: 'cheer', cameback: 'blush', caring: 'talk', soup: 'cheer', backatdiner: 'cheer', medbills: 'sad', death: 'sad', funeral: 'sad', killing: 'sad', crash: 'sad', millaccident: 'sad', fire: 'sad', diagnosed: 'sad', breakup: 'sad', divorce: 'sad', separated: 'sad', birth: 'cheer', expecting: 'cheer', title: 'cheer', homecoming: 'cheer',
+  const POSE = { pastorvisit: 'talk', churchsplit: 'squint', switched: 'talk', decoration: 'talk', adopted: 'cheer', titlebabies: 'giggle', search: 'megaphone', found: 'cheer', keys: 'sad', meals: 'cheer', pleasantview: 'sad', hardhouse: 'sad', leftwith: 'sad', steppedin: 'sad', policecall: 'sad', gothelp: 'sad', wentback: 'sad', awaywed: 'blush', awaybaby: 'cheer', awaydiv: 'sad', awayjob: 'talk', awayill: 'sad', awaywid: 'sad', letter: 'talk', reunion: 'cheer', grounded: 'squint', ranoff: 'sad', pit: 'squint', firstkiss: 'blush', firstcar: 'cheer', craze: 'giggle', miscarried: 'sad', stillborn: 'sad', toldparents: 'sad', leftschool: 'sad', adoptedout: 'sad', grandmaraised: 'talk', boyleft: 'sad', fostered: 'cheer', adoption: 'cheer', revealed: 'talk', calledoff: 'sad', feudended: 'cheer', forbidden: 'blush', skipped: 'squint', casserole: 'cheer', boycott: 'squint', dream: 'cheer', soberyears: 'cheer', ultimatum: 'sad', benefit: 'cheer', cameback: 'blush', caring: 'talk', soup: 'cheer', backatdiner: 'cheer', medbills: 'sad', death: 'sad', funeral: 'sad', killing: 'sad', crash: 'sad', millaccident: 'sad', fire: 'sad', diagnosed: 'sad', breakup: 'sad', divorce: 'sad', separated: 'sad', birth: 'cheer', expecting: 'cheer', title: 'cheer', homecoming: 'cheer',
     displaced: 'sad', rebuilt: 'cheer', wedding: 'blush', engaged: 'blush', dating: 'blush', stayed: 'blush', reunited: 'blush', vote: 'megaphone', seat: 'megaphone', mayor: 'megaphone', announce: 'megaphone', election: 'megaphone', budget: 'megaphone', cuts: 'megaphone' };
   W.poseFor = (e) => {
     if (!e) return 'talk';
@@ -720,9 +720,9 @@
           [''].concat(still).forEach((lead) => picks.forEach((x) => { if (lead && x.d >= now.day) return; vs.push({ text: firstSentences((lead ? lead + ' ' : '') + say(x), lead ? 3 : 2, 170), pose: W.poseFor(x), act: 'event', arg: x.i, label: 'Read what happened' }); }));
           return W.vary('roger:hero', vs, picks.map((x) => x.i).join(','), 14, { start: 0 });
         }
-        const m = ST.townMood(now), mw = m.word.toLowerCase();
-        if (!m.why || W.hushed(m.why) || W.hushRoger(m.why)) { const q = W.vary('roger:quiet', ['The town feels ' + mw + ' today.', 'Folks seem ' + mw + ' today.', 'The mood in town today: ' + mw + '.'], mw); return { text: q, pose: 'talk', act: m.why ? 'event' : null, arg: m.why ? m.why.i : null, label: m.why ? 'Why' : '' }; }
-        return { text: 'The town feels ' + mw + ' today. ' + firstSentences(say(m.why), 1, 120), pose: 'talk', act: 'event', arg: m.why.i, label: 'Why' };
+        const m = ST.townMood(now), mw = m.word.toLowerCase(), feels = (mw === 'grieving' ? 'The town is ' : 'The town feels ') + mw;
+        if (!m.why || W.hushed(m.why) || W.hushRoger(m.why)) { const q = W.vary('roger:quiet', [feels + ' today.', (mw === 'grieving' ? 'Folks are ' : 'Folks seem ') + mw + ' today.', 'The mood in town today: ' + mw + '.'], mw); return { text: q, pose: 'talk', act: m.why ? 'event' : null, arg: m.why ? m.why.i : null, label: m.why ? 'Why' : '' }; }
+        return { text: feels + ' today. ' + firstSentences(say(m.why), 1, 120), pose: 'talk', act: 'event', arg: m.why.i, label: 'Why' };
       });
     }
     return W.cache('roger:' + n, () => {
@@ -1473,6 +1473,9 @@
     benefit: (e, x, a) => a && 'Supper for ' + a + ' raises ' + ST.cash(x.raised || 0, e.d),
     // S7-C (R34, R35): the town's biggest funeral; a feud ended by a baby.
     funeral: (e, x, a) => a && x.big && x.n >= 60 && (x.n >= 200 ? 'Hundreds say goodbye to ' : cap(numw(Math.round(x.n / 10) * 10).toLowerCase()) + ' say goodbye to ') + a,
+    // S9-A (R58, R64): families walking out, and the babies nine months after a title.
+    churchsplit: (e, x) => numw(x.n) + (x.n === 1 ? ' family leaves ' : ' families leave ') + ST.CHN(x.fr) + ' for ' + ST.CHN(x.to),
+    titlebabies: (e, x) => numw(x.n) + ' babies, nine months after the title',
     feudended: (e, x) => x.a && x.b && 'New baby ends the ' + x.a + '-' + x.b + ' feud',
     cameback: (e, x, a) => { const b = P(e.w[1]) ? nameAt(e.w[1], e) : ''; return a && b && (x.k === 'home' ? b + ' comes home to ' + a + '’s bedside' : a + ' and ' + b + ' make peace at the bedside'); },
     stayedaway: (e, x, a) => { const b = P(e.w[1]) ? nameAt(e.w[1], e) : ''; return a && b && b + ' stays away from ' + a + '’s bedside'; },
@@ -1628,7 +1631,7 @@
       if (alone || sad) say1(nm(p) + (alone ? ' lives alone now' : '') + (alone && sad ? ' and' : '') + (sad ? ' is still grieving' : '') + '.');
     });
     const tm = ST.townMood(now);
-    if (tm.why && !/^(Quiet|Content)$/.test(tm.word) && (tm.why === e || (tm.why.c || []).indexOf(e.i) >= 0)) say1('The town is ' + tm.word.toLowerCase() + ' over it.');
+    if (tm.why && !/^(Quiet|Content)$/.test(tm.word) && (tm.why === e || (tm.why.c || []).indexOf(e.i) >= 0)) say1('The town is ' + tm.word.toLowerCase() + (tm.word === 'Proud' ? ' of it.' : tm.word === 'Afraid' ? ' because of it.' : ' over it.'));
     // The dishes on the porch are one line, not one row each (S7 review: eight casseroles hid the funeral): the first stays.
     const FOOD = { soup: 1, casserole: 1 }, food = fx.filter((x) => FOOD[x.k] === 1);
     if (food.length > 2) {
@@ -1876,7 +1879,7 @@
   // A story about one of your people is its own item, first. Two or more births, deaths, weddings, moves or police and
   // court stories make one item each, a step above the biggest of them. Small moments (two or more) come last, oldest
   // first, up to four to a card, each card saying which days it covers. Everything else stays one item per story.
-  const GROUPK = { meals: 'small', birth: 'births', death: 'deaths', wedding: 'weddings', arrived: 'moves', left: 'moves', scattered: 'moves', arrest: 'cases', charged: 'cases', verdict: 'cases', jailed: 'cases', questioned: 'cases', confess: 'cases', cold: 'cases', anniv: 'small', lifted: 'small', letter: 'small', awayjob: 'small', outburst: 'cases', buck: 'small', firstdeer: 'small', trip: 'small', hens: 'small', rooster: 'small', dogbite: 'cases', witness: 'cases', alibi: 'cases', hedge: 'small', windfall: 'money', keptit: 'money', brokeagain: 'money', loandenied: 'money', boughtrent: 'money', evicted: 'money', underwater: 'money', askedmoney: 'money' };
+  const GROUPK = { pastorvisit: 'small', switched: 'small', decoration: 'small', adopted: 'small', meals: 'small', birth: 'births', death: 'deaths', wedding: 'weddings', arrived: 'moves', left: 'moves', scattered: 'moves', arrest: 'cases', charged: 'cases', verdict: 'cases', jailed: 'cases', questioned: 'cases', confess: 'cases', cold: 'cases', anniv: 'small', lifted: 'small', letter: 'small', awayjob: 'small', outburst: 'cases', buck: 'small', firstdeer: 'small', trip: 'small', hens: 'small', rooster: 'small', dogbite: 'cases', witness: 'cases', alibi: 'cases', hedge: 'small', windfall: 'money', keptit: 'money', brokeagain: 'money', loandenied: 'money', boughtrent: 'money', evicted: 'money', underwater: 'money', askedmoney: 'money' };
   const GROUPPOSE = { births: 'cheer', deaths: 'sad', weddings: 'blush', moves: 'talk', cases: 'squint', small: 'talk', money: 'cheer' };
   const MONEYBAD = { loandenied: 1, evicted: 1, underwater: 1, brokeagain: 1 };
   // The kind of card a story goes on when there are two or more like it: small moments all go together, last.
@@ -2048,6 +2051,13 @@
     if (item.kind === 'one' && item.e.k === 'soup') { const q = P(item.e.w[0]); return { text: v('soup', [(q ? q.fn + '’s ' : '') + (SOUPN[item.e.x && item.e.x.d] || 'supper') + ' on the porch. Good.', 'Nobody in this town is sick alone.', 'A covered dish on the porch. That’s how it’s done.']), pose: 'cheer' }; }
     if (item.kind === 'one' && item.e.k === 'backatdiner') return { text: v('backatdiner', ['They clapped. I’d clap too.', 'Back on the usual stool.']), pose: 'cheer' };
     if (item.kind === 'one' && item.e.k === 'caring') return { text: v('caring', ['Somebody always ends up doing the looking after.', 'That’s a lot to carry.']), pose: 'talk' };
+    // Two churches, the graves and the title babies (S9-A).
+    if (item.kind === 'one' && item.e.k === 'churchsplit') return { text: v('churchsplit', ['Half the choir walked out.', 'A lot of empty pews this Sunday.', 'Two churches, and nobody speaking in between.']), pose: 'squint' };
+    if (item.kind === 'one' && item.e.k === 'pastorvisit') return { text: v('pastorvisit', ['Somebody noticed the empty seat.', 'A visit can be worth a whole sermon.']), pose: 'talk' };
+    if (item.kind === 'one' && item.e.k === 'switched') return { text: v('switched', ['Two pews, one family.', 'Sunday dinner will be quiet.']), pose: 'talk' };
+    if (item.kind === 'one' && item.e.k === 'decoration') return { text: v('decoration', ['I like the little flags.', 'Lots of flowers on the hill today.']), pose: 'talk' };
+    if (item.kind === 'one' && item.e.k === 'adopted') return { text: v('adopted', ['Nobody should be forgotten up there.', 'That’s a kind thing to do.']), pose: 'cheer' };
+    if (item.kind === 'one' && item.e.k === 'titlebabies') return { text: v('titlebabies', ['Well. That was quite a night.', 'The nurses are calling them the championship babies.']), pose: 'giggle' };
     // Who came to the funeral, and feuds handed down (S7-C, R34, R35).
     if (item.kind === 'one' && item.e.k === 'funeral') { const n = (item.e.x && item.e.x.n) || 0; return n >= 100 ? { text: v('funbig', ['The cars lined Church St.', 'They parked all the way down Church St.', 'Standing room only.']), pose: 'sad' } : n < 12 ? { text: v('funsmall', ['Hardly anybody came. That’s hard.', 'A small funeral. A quiet one.']), pose: 'sad' } : { text: v('funeral', ['A good send-off.', 'The town turned out.', 'They said goodbye properly.']), pose: 'sad' }; }
     if (item.kind === 'one' && item.e.k === 'feudended') return { text: v('feudended', ['A stuffed bear did what years of grudges couldn’t.', 'Babies fix things. Sometimes.', 'That feud ended in the maternity ward.']), pose: 'cheer' };
@@ -2183,6 +2193,23 @@
     const dry = (n['0'] || 0) / cs.length;
     return (dry >= 0.6 ? 'Mostly dry' : dry >= 0.35 ? 'A mixed two weeks' : 'A wet two weeks') + (part.length ? ', with ' + ST.list(part) : '') + '.';
   };
+  // What the town's mood is about, in a few words for the tile on Today (S9-A, R64): "the Hollis boy".
+  W.moodWhy = (m) => {
+    const e = m && m.why; if (!e) return ''; const p = e.k === 'death' ? P(e.w[0]) : null;
+    if (p) { const a = e.x && e.x.a != null ? e.x.a : 99; return a < 1 ? 'the ' + p.ln + ' baby' : a < 18 ? 'the ' + p.ln + (p.sex === 'f' ? ' girl' : ' boy') : ST.full(p); }
+    return { millaccident: 'the accident at the mill', layoffs: 'the layoffs', millclosed: 'the mill closing', recession: 'hard times', title: 'the title', gtitle: 'the title', millreopen: 'the mill opening again', tornado: 'the tornado', flood: 'the flood', confess: 'the wrong one in jail', churchsplit: 'the church split' }[e.k] || '';
+  };
+  // Who sits in a church (S9-A, R58): the families in its pews on a Sunday, biggest first, and those who stopped coming,
+  // with why. A reason the town doesn't know (drink, a low stretch) is Only you know.
+  W.pews = (l) => {
+    const T = ST.T, k = l.gr === 1 ? 1 : 0, by = {}, stop = []; let n = 0, mem = 0;
+    T.H.forEach((h) => { if (!h.gone && h.cg === k && h.m.length) mem++; });
+    T.live.forEach((id) => { const p = P(id); if (ST.goes(T, p, T.day, 52) === k) { n++; (by[p.hh] = by[p.hh] || []).push(p); } else if (p.pw >= 8 && ST.cgOf(p) === k) { const e = T.ei[ST.whyOff(T, p)] || null; stop.push({ p: p, wk: p.pw, why: !e ? '' : e.k === 'death' ? 'since losing ' + (P(e.w[0]) ? P(e.w[0]).fn : 'someone') : p.drink >= 2 ? 'the drinking' : p.ill && p.ill.ev === e.i ? 'too sick to come' : 'low', ev: e ? e.i : -1, s: !!e && e.k !== 'death' && !(p.ill && p.ill.ev === e.i) }); } });
+    const fam = Object.keys(by).map((i) => ({ h: T.H[i], m: by[i] })).sort((a, b) => b.m.length - a.m.length || a.h.i - b.h.i);
+    return { n: n, mem: mem, fam: fam, stop: stop.sort((a, b) => b.wk - a.wk) };
+  };
+  // A grave's line in the cemetery's list (S9-A, R63).
+  W.graveLine = (p) => { const T = ST.T, g = T.gr && W.cache('graves', () => { const o = {}; T.gr.forEach((x) => { o[x[0]] = x; }); return o; })[p.id]; const y = ST.year(T.day), a = g && g[3] >= 0 ? P(g[3]) : null; return (g ? (g[2] ? 'Nobody comes' : g[1] === y ? 'Flowers this year' + (a ? ', from ' + a.fn : '') : g[1] === y - 1 ? 'Flowers last year' : '') : '') + (ST.served(p) ? (g && (g[2] || g[1] >= y - 1) ? ' · ' : '') + 'A flag: served' : ''); };
   W.skipBig = (T, from, follow, now) => {
     const ok = (e) => e && ST.visible(e, now) && ST.printable(e) && !W.hushed(e) && !ST.dupe(e);
     const e = ST.TIME && ST.TIME.biggest ? ST.TIME.biggest(T, from, follow) : null;
@@ -2215,7 +2242,7 @@
       return { text: lead + ' ' + W.vary('skip:small', ['Nothing big, but ' + lt + ' happened.', 'Nothing big. Just ' + lt + '.', 'Only ' + lt + ', nothing big.'], end.days + ':' + n), pose: 'talk' };
     }
     if (W.hushRoger(end.e)) return { text: lead + ' ' + QUIETK.text, pose: QUIETK.pose };
-    const t = W.historyLine(end.e) || W.headline(end.e);
+    const t = end.e.k === 'churchsplit' ? W.headline(end.e) + '. Half the choir walked out.' : W.historyLine(end.e) || W.headline(end.e);
     return { text: lead + ' ' + t, pose: W.poseFor(end.e) };
   };
 })(typeof window !== 'undefined' ? (window.ST = window.ST || {}) : (global.ST = global.ST || {}));

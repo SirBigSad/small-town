@@ -25,6 +25,9 @@
       { t: 'Some homes are hard ones. Only you know, until a neighbor, a sister or the police step in.', try: 'Town tab, Only you know: look for the chip Behind closed doors (most towns have none or one). Check that the words are plain and that Roger says nothing.' },
       'The council looks at where the town’s money is heading before it cuts or raises a tax.',
       { t: 'Lives keep real timing: people marry younger in the early years and later as time goes on. They retire at the age of their day, and odd lives stay rare.', try: 'Open someone retired: under the name it may say “Retired in 1994”. Then News, Past years: open a wedding of the 1970s and one of the 2010s, and compare the ages.' },
+      { t: 'Two churches: families sit together on Sunday, marry at the bride’s church, and sometimes walk out.', try: 'On a Sunday at 10 or 11, open the Map and tap each church. The families there should be together, children with a parent. Then read Sits together and Stopped coming on the church’s page.' },
+      { t: 'Decoration Day: who tends the graves, and who nobody comes to see.', try: 'Skip to the last Monday of May. Today has a card for it; tap it and look for “Flowers this year” and “Nobody comes” on the graves.' },
+      { t: 'The town’s mood changes what people do: a frightened town has fewer babies and new shops, a proud one more weddings.', try: 'Look at Town mood on Today. Under the word it says what it is about. Tap it to read what happened.' },
       'Not yet tried on a phone.'
     ]
   };

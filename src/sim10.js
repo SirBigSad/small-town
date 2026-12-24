@@ -520,6 +520,8 @@
     const sp = r.sp >= 0 ? P(r.sp) : r.wid != null ? P(r.wid) : null;
     if (sp) { const sk = ST.sibs(sp).concat(sp.pa); for (let i = 0; i < sk.length; i++) add(sk[i] >= 0 ? P(sk[i]) : null, 0.08); }
     const nb = ST.nbAdults(r); for (let i = 0; i < nb.length; i++) if (ST.aff(nb[i], r) > 10) add(nb[i], 0.05);
+    // (people of the same church, S9-A: a kind few)
+    const cg = ST.cgOf(r); if (cg >= 0) { const L = T.live; let n = 0; for (let i = 0; i < L.length && n < 6; i++) { const o = P(L[i]); if (o.t[TR.kind] > 62 && o.t[TR.faith] > 55 && ST.cgOf(o) === cg && !seen[o.id] && age(o) >= 25) { add(o, 0.02); if (seen[o.id]) { seen[o.id] = 2; n++; } } } }
     for (const k in r.r) { if (out.length >= 25) break; if (r.r[k][0] > 40) { const o = P(+k); if (o && ST.aff(o, r) > 25) add(o, 0.04); } }
     return out.slice(0, 25);
   };
@@ -527,7 +529,7 @@
   const kinOf = (r, o) => r.pa.indexOf(o.id) >= 0 || r.kids.indexOf(o.id) >= 0 || ST.sibs(r).indexOf(o.id) >= 0;
   function soupGo(T, r, o, cause, k) {
     const pb = owes(r, o), h = HH(r);
-    const e = ev('soup', [o.id, r.id], { m: 1, c: [cause], p: h ? h.pl : -1, h: 17, x: { k: k, d: Math.floor(ST.hash(o.id, cause, 23) * D.SOUPS.length), pb: pb ? 1 : 0 }, f: 1 });
+    const e = ev('soup', [o.id, r.id], { m: 1, c: [cause], p: h ? h.pl : -1, h: 17, x: { k: k, d: Math.floor(ST.hash(o.id, cause, 23) * D.SOUPS.length), pb: pb ? 1 : 0, ch: ST.cgOf(r) >= 0 && ST.cgOf(o) === ST.cgOf(r) && o.t[TR.faith] > 52 && !kinOf(r, o) ? 1 : 0 }, f: 1 });
     if (!ST.coarse && ST.T.ei[e] && !ST.T.ei[e].keep) ST.T.ei[e].keep = ST.C.day + 120; // (kept while the illness or the grief lasts, for Who came by: S7 review)
     if (pb) { r.fv[o.id]--; if (!r.fv[o.id]) { delete r.fv[o.id]; if (r.fe) delete r.fe[o.id]; } }
     if (!pb) X.owe(o, r, e); // (a kindness paid back is square; a new one is owed)
@@ -603,7 +605,9 @@
   // Council terms on record: the elections that seated them.
   const terms = (T, p) => { let n = 0; for (let i = 0; i < T.E.length; i++) { const e = T.E[i]; if ((e.k === 'election' || e.k === 'appointed') && e.w.indexOf(p.id) >= 0) n++; } return n; };
   ST.funeral = (t) => {
-    const T = ST.T, C = ST.C, p = P(t.p), church = ST.firstLot('church'); if (!p) return;
+    const T = ST.T, C = ST.C, p = P(t.p); if (!p) return;
+    // Their own church (S9-A, R58); someone with none is buried by the funeral home, at the graveside (x.fh).
+    const cgP = ST.cgOf(p), church = cgP >= 0 ? ST.churchLot(T, cgP) : ST.firstLot('cemetery');
     const fam = [], seen = {};
     p.kids.concat(p.pa, ST.sibs(p), p.wid0 != null ? [p.wid0] : []).forEach((id) => { const x = id >= 0 ? P(id) : null; if (x && here(x) && !seen[x.id]) { seen[x.id] = 1; fam.push(x); } });
     const place = p.last ? p.last.pl : -1, faithful = p.t[TR.faith] > 55, friends = [], enemies = [];
@@ -614,7 +618,7 @@
       if (r && (r[4] || (r[0] < -40 && o.why['grudge' + p.id] != null))) { enemies.push(o); continue; } // (a grudge on record counts: open feuds are few)
       if (r && r[0] > 25) friends.push(o);
       else if (r && r[0] > 0 && place >= 0 && o.job && o.job.pl === place) cow++;
-      else if (faithful && o.t[TR.faith] > 60 && age(o) >= 18) chu++;
+      else if (cgP >= 0 && (faithful || o.t[TR.faith] > 60) && age(o) >= 18 && ST.cgOf(o) === cgP && o.t[TR.faith] > 52) chu++; // (the people of their own church)
     }
     const gs = (t.gs || []).map((i) => T.G[i]).filter((g) => g && !g.gone), yrs = Math.max(0, ((p.d || C.day) - Math.max(p.arr, p.b)) / 365.25);
     const share = Math.max(0, p.rep / 4 + yrs / 5 + 6 * gs.length + 4 * terms(T, p) + cow + chu / 3 + (ST.charOf && ST.charOf(p) ? 40 : 0));
@@ -625,7 +629,7 @@
     const pbW = (o) => (p.kids.indexOf(o.id) >= 0 ? 60 : gk[o.id] ? 45 : ST.sibs(p).indexOf(o.id) >= 0 ? 40 : seen[o.id] ? 30 : mates[o.id] ? 25 : 0) + Math.max(0, ST.aff(o, p)) / 4;
     const pbC = []; for (let i = 0; i < T.live.length; i++) { const o = T.P[T.live[i]]; if (o.sex === 'm' && o !== p && !o.out && !sick(o) && age(o) >= 16 && age(o) <= 75 && enemies.indexOf(o) < 0 && (seen[o.id] || gk[o.id] || mates[o.id] || (o.r[p.id] && o.r[p.id][0] > 25))) pbC.push(o); }
     const pb = X.ranked(pbC, pbW, 15).slice(0, 6).map((o) => o.id);
-    const x = { n: n };
+    const x = { n: n }; if (cgP < 0) x.fh = 1;
     if (pb.length) x.pb = pb;
     if (gs.some((g) => g.k === 'vfd')) x.vfd = 1;
     // One who should have come and didn't: the enemy with the worst feeling, unless they came after all.

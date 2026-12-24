@@ -240,7 +240,7 @@
     schoolclosed: () => 'The school closed. Students now ride the bus to Milford.',
     parade: (e, F) => (e.w.length ? F.p(e.w[0]) + ', ' + ST.ageW(P(e.w[0]), e.x.a, e.d) + ', led the Fourth of July parade' + (e.x.mv ? ', a day late for the storm,' : '') + (e.x.mayor ? ' as mayor.' : ' as the oldest resident.') : 'The Fourth of July parade went down Main St' + (e.x.mv ? ', a day late for the storm.' : '.')),
     fair: (e, F) => F.p(e.w[0]) + ' won the pie contest at the county fair' + (e.x.n > 1 ? ' for the ' + ord(e.x.n) + ' time' : '') + (e.x.mv ? ', held over to Sunday for the storm' : '') + '.',
-    pageant: (e) => e.x.n + ' people filled the church for the Christmas pageant.',
+    pageant: (e) => ST.num(e.x.n) + (e.x.n === 1 ? ' person' : ' people') + ' came to the Christmas pageant at First Church.',
     // A moment's words were written by the simulation on the day, its money already in that day's dollars and a pronoun
     // or two in them: the first person's own goes through ST.pro again; the pastor's (not named in it) and the money are
     // marked as written for the text police (S1.3-A).
@@ -404,7 +404,7 @@
   ST.relKind = (label) => (/Husband|Wife|Fianc|friend$|Girlfriend|Boyfriend|Affair|Secret romance|Crush/.test(label) && !/Ex-|Late/.test(label) ? (/friend/i.test(label) && !/Girl|Boy/.test(label) ? 'friend' : 'love') : /Father|Mother|Son|Daughter|Brother|Sister|Grand|Uncle|Aunt|Nephew|Niece|Cousin|Late|Ex-|Step|Half-/.test(label) ? 'family' : /Feud|stand|Dislikes/.test(label) ? 'bad' : /Friend/.test(label) ? 'friend' : 'other');
   ST.beliefs = (p) => {
     const T = ST.T, t = p.t, out = [];
-    out.push(t[TR.faith] > 62 ? 'In church every Sunday' : t[TR.faith] < 30 ? 'Doesn’t go to church' : 'Goes to church at Christmas');
+    out.push(ST.churchWord(p)); // (which church, and whether they really go: S9-A, sim11.js)
     out.push(t[TR.trad] > 62 ? 'Likes the town how it is' : t[TR.trad] < 38 ? 'Wants the town to grow' : 'Could go either way on change');
     const mv = p.mv || 0; if (mv < -20) out.push('Blames the mill'); else if (p.job && p.job.pl === T.millId) out.push('Trusts the mill');
     if (ST.remembers(p, 'flood') >= 0) out.push('Doesn’t trust the creek');
@@ -488,7 +488,20 @@
   };
 
   // ---- the town as a whole
+  // From S9-A (R64) the word follows what the town really feels (T.tone: grief, fear, pride, anger), with what raised it;
+  // when all four are low it is the older reading of the last weeks' news.
+  const TONEW = { g: 'Grieving', f: 'Afraid', p: 'Proud', a: 'Angry' };
   ST.townMood = (now) => {
+    const t0 = ST.T.tone;
+    if (t0 && ST.toneRaise) {
+      const T = ST.T, t = { g: t0.g, f: t0.f, p: t0.p, a: t0.a }, by = {};
+      for (let i = T.E.length - 1; i >= 0; i--) { const e = T.E[i]; if (e.d < now.day - 400) break; const r = ST.toneRaise(e); if (!r) continue; const seen = ST.visible(e, now); for (const k in r) { if (!seen) t[k] -= r[k]; else if (!by[k] || r[k] > (ST.toneRaise(by[k])[k] || 0) && now.day - by[k].d < 60) by[k] = e; } }
+      let k = null; ['g', 'f', 'a', 'p'].forEach((x) => { if (t[x] >= 10 && (!k || t[x] > t[k])) k = x; });
+      if (k) return { word: TONEW[k], score: k === 'p' ? 20 : -20, why: by[k] || null, tone: k };
+    }
+    return oldMood(now);
+  };
+  const oldMood = (now) => {
     const T = ST.T; let s = 0, top = null, tv = 0;
     for (let i = T.E.length - 1; i >= 0; i--) {
       const e = T.E[i]; if (e.d < now.day - 45) break; if (!ST.visible(e, now) || e.m < 3) continue;
@@ -498,7 +511,7 @@
       if (Math.abs(v) * fresh * e.m > tv && !ST.hushed(e)) { tv = Math.abs(v) * fresh * e.m; top = e; }
     }
     if (T.econ.rec) s -= 4;
-    const word = s < -22 ? 'Grieving' : s < -12 ? 'Shaken' : s < -5 ? 'Uneasy' : s > 14 ? 'Proud' : s > 6 ? 'Hopeful' : s > 2 ? 'Content' : 'Quiet';
+    const word = s < -12 ? 'Shaken' : s < -5 ? 'Uneasy' : s > 6 ? 'Hopeful' : s > 2 ? 'Content' : 'Quiet';
     return { word: word, score: s, why: top };
   };
   ST.wxNow = (now) => {
@@ -579,7 +592,7 @@
   const OURS = {
     wedding: (e, a, b, inE, nm, yr, k, v) => (k === 'spouse' && inE(e, a) && inE(e, b) ? v([['You remember our wedding? It rained.', 'It didn’t rain. You cried.', 'One of those.'], ['Your uncle danced with every woman at our wedding.', 'Every one. Even the preacher’s wife.'], ['Do you still have your ring from the five-and-dime?', 'You said you’d buy me a real one.', 'I’m still saving.']]) : null),
     birth: (e, a, b, inE, nm, yr, k, v) => (inE(e, a) && inE(e, b) && e.w[0] !== a.id && e.w[0] !== b.id ? v([['The night ' + nm(e.w[0]) + ' was born, you drove right through the light at Main and Church.', 'There wasn’t a soul on the road.', 'There was the sheriff.'], [nm(e.w[0]) + ' was so small. You could hold ' + him(P(e.w[0])) + ' in one hand.', 'And so loud.', 'Still is.'], ['I still have ' + nm(e.w[0]) + '’s hospital bracelet in the top drawer.', 'I know. I’ve seen you look at it.']]) : null),
-    funeral: (e, a, b, inE, nm, yr, k, v) => v([['I keep thinking about ' + nm(e.w[0]) + '’s funeral.', 'You couldn’t fit another person in that church.', 'That’s how you know.'], ['It’s been ' + Math.max(1, Math.round((ST.T.day - e.d) / 365)) + ' years since we buried ' + nm(e.w[0]) + '.', 'Doesn’t feel like it.'], ['Do you ever drive past ' + nm(e.w[0]) + '’s old place?', 'I go the long way so I don’t have to.']]),
+    funeral: (e, a, b, inE, nm, yr, k, v) => v([['I keep thinking about ' + nm(e.w[0]) + '’s funeral.', e.x && e.x.fh ? 'All of us standing there on the hill.' : e.x && e.x.n < 60 ? 'It was a nice service.' : 'You couldn’t fit another person in that church.', e.x && !e.x.fh && e.x.n >= 60 ? 'That’s how you know.' : 'It was what ' + he(P(e.w[0])) + ' would have wanted.'], ['It’s been ' + Math.max(1, Math.round((ST.T.day - e.d) / 365)) + ' years since we buried ' + nm(e.w[0]) + '.', 'Doesn’t feel like it.'], ['Do you ever drive past ' + nm(e.w[0]) + '’s old place?', 'I go the long way so I don’t have to.']]),
     peace: (e, a, b, inE) => (inE(e, a) && inE(e, b) ? ['All those years we didn’t speak. What a waste.', 'We were both too stubborn to go first.', 'You went first. I remember.'] : null),
     feud: (e, a, b, inE) => (inE(e, a) && inE(e, b) && !(a.r[b.id] && a.r[b.id][4]) ? ['Remember when we wouldn’t speak? ' + yr + ', it started.', 'I don’t even remember what it was about.', 'Neither do I. That’s the worst part.'] : null),
     fight: (e, a, b, inE) => (inE(e, a) && inE(e, b) ? ['That night at the bar. I’m not proud of it.', 'You had a good right hand, though.', 'Still do.'] : null),
@@ -1015,7 +1028,7 @@
   ST.headline = (e) => ST.text(e).replace(/\.$/, '').replace(/\. .*$/, '');
   // What a small-town paper would print: no secrets, and nothing that is a family's private business
   // (a loan paid back, a promise broken at home, someone dropped from a card game).
-  const PRIVATE = { funeral: 1, moment: 1, argue: 1, favor: 1, help: 1, told: 1, dropped: 1, loan: 1, repaid: 1, unpaid: 1, heirloom: 1, soldtruck: 1, fading: 1, low: 1, confront: 1, stayed: 1, slander: 1, feud: 1, broke: 1, will: 1, drinking: 1, relapse: 1, tight: 1, secondjob: 1, millrumor: 1, bill: 1, ultimatum: 1, soberyears: 1, gaveup: 1, saidflu: 1, sponsor: 1, joinedaa: 1, medbills: 1, sentfor: 1, cameback: 1, stayedaway: 1, regret: 1, caring: 1, soup: 1, nobodycame: 1, skipped: 1, casserole: 1, forbidden: 1, boycott: 1, miscarried: 1, stillborn: 1, toldparents: 1, leftschool: 1, grandmaraised: 1, adoptedout: 1, boyleft: 1, fostered: 1, calledoff: 1, awaywed: 1, awaybaby: 1, awaydiv: 1, awayjob: 1, awayill: 1, awaywid: 1, letter: 1, grounded: 1, ranoff: 1, pit: 1, firstkiss: 1, firstcar: 1, hardhouse: 1, leftwith: 1, steppedin: 1, gothelp: 1, wentback: 1, keys: 1, meals: 1 };
+  const PRIVATE = { funeral: 1, moment: 1, argue: 1, favor: 1, help: 1, told: 1, dropped: 1, loan: 1, repaid: 1, unpaid: 1, heirloom: 1, soldtruck: 1, fading: 1, low: 1, confront: 1, stayed: 1, slander: 1, feud: 1, broke: 1, will: 1, drinking: 1, relapse: 1, tight: 1, secondjob: 1, millrumor: 1, bill: 1, ultimatum: 1, soberyears: 1, gaveup: 1, saidflu: 1, sponsor: 1, joinedaa: 1, medbills: 1, sentfor: 1, cameback: 1, stayedaway: 1, regret: 1, caring: 1, soup: 1, nobodycame: 1, skipped: 1, casserole: 1, forbidden: 1, boycott: 1, miscarried: 1, stillborn: 1, toldparents: 1, leftschool: 1, grandmaraised: 1, adoptedout: 1, boyleft: 1, fostered: 1, calledoff: 1, awaywed: 1, awaybaby: 1, awaydiv: 1, awayjob: 1, awayill: 1, awaywid: 1, letter: 1, grounded: 1, ranoff: 1, pit: 1, firstkiss: 1, firstcar: 1, hardhouse: 1, leftwith: 1, steppedin: 1, gothelp: 1, wentback: 1, keys: 1, meals: 1, pastorvisit: 1, switched: 1, adopted: 1 };
   // Towns saved before build 5 wrote the Milford game twice: as a game, and again as the rivalry. The game is the copy.
   ST.dupe = (e) => e.k === 'game' && !!ST.T.ei[e.i + 1] && ST.T.ei[e.i + 1].k === 'rivalry' && ST.T.ei[e.i + 1].d === e.d;
   // Hushed: what nobody in town is supposed to know yet. A secret event; an event behind talk that has not gone public

@@ -36,14 +36,14 @@
   D.GROUPS = {
     coffee: { n: 'the coffee crowd', pl: ['diner', 'cafe'], dow: [1, 2, 3, 4, 5], hr: 7, max: 9, act: 'with the coffee crowd', ok: (p, a) => (p.st === 'retired' || a > 60) && p.t[TR.soc] > 40 },
     poker: { n: 'Friday poker', home: 1, dow: [5], hr: 20, max: 7, act: 'at poker night', ok: (p, a) => a > 21 && p.hb && p.hb.cards > 25 },
-    circle: { n: 'the church circle', pl: ['church'], dow: [3], hr: 10, max: 10, act: 'at church circle', ok: (p, a) => a > 30 && p.sex === 'f' && p.t[TR.faith] > 60 },
+    circle: { n: 'the church circle', pl: ['church'], dow: [3], hr: 10, max: 10, act: 'at church circle', ok: (p, a) => a > 30 && p.sex === 'f' && p.t[TR.faith] > 60 && ST.cgOf(p) !== 1 },
     quilt: { n: 'the quilting bee', pl: ['library', 'church'], dow: [2], hr: 13, max: 8, act: 'at the quilting bee', ok: (p, a) => a > 18 && p.hb && p.hb.quilt > 20 && !X.hasCond(p, 'arth'), fit: (p) => !X.hasCond(p, 'arth') },
     bowl: { n: 'the Thursday league', pl: ['alley'], dow: [4], hr: 19, max: 12, act: 'bowling in the league', ok: (p, a) => a > 18 && p.hb && p.hb.bowl > 20 && !X.hasCond(p, 'knees') && !X.hasCond(p, 'back'), fit: (p) => !X.hasCond(p, 'knees') && !X.hasCond(p, 'back') },
     garden: { n: 'the garden club', pl: ['park'], dow: [6], hr: 9, mo: [3, 4, 5, 6, 7, 8], max: 9, act: 'with the garden club', ok: (p, a) => a > 25 && p.hb && p.hb.garden > 25 },
     hunt: { n: 'deer camp', home: 1, dow: [6], hr: 5, mo: [10], max: 7, act: 'at deer camp', ok: (p, a) => a > 17 && p.hb && p.hb.hunt > 25 },
     vfd: { n: 'the volunteer fire department', pl: ['hall'], dow: [2], hr: 19, max: 12, min: 6, act: 'at the fire drill', ok: (p, a) => a > 20 && a < 57 && p.t[TR.nerve] < 52 && p.t[TR.kind] > 40 && fitFor(p), fit: (p, a) => a < 62 && fitFor(p) },
     lodge: { n: 'the Lodge', pl: ['hall'], dow: [4], hr: 19, first: 1, max: 14, act: 'at the Lodge', ok: (p, a) => a > 30 && p.sex === 'm' && p.t[TR.trad] > 52 && p.rep > 0 },
-    choir: { n: 'the church choir', pl: ['church'], dow: [0], hr: 9, max: 12, act: 'at choir practice', ok: (p, a) => a > 13 && p.hb && p.hb.sing > 20 && p.t[TR.faith] > 38 },
+    choir: { n: 'the church choir', pl: ['church'], dow: [0], hr: 9, max: 12, act: 'at choir practice', ok: (p, a) => a > 13 && p.hb && p.hb.sing > 20 && p.t[TR.faith] > 38 && ST.cgOf(p) !== 1 },
     league: { n: 'Little League', pl: ['park'], dow: [6], hr: 10, mo: [5, 6], max: 14, min: 6, act: 'at the Little League game', ok: (p, a) => a >= 8 && a < 12.6 }
   };
   D.LORE = {
@@ -1082,7 +1082,7 @@
   function budget(ptax) {
     const T = ST.T, B = T.bud; let pub = 0, biz = 0;
     let tax = 0; const hall = find('hall');
-    T.L.forEach((l) => { if (!l.biz) return; if (l.biz.pub) { pub += l.biz.staff.length; X.dbAdd(l, 's', l.biz.staff.length, 'o', l.biz.staff.length * 3000 * 0.12); } else if (!l.biz.closed) { biz++; if (l.k === 'mill') { const t = l.biz.staff.length * 50 * B.rate; ST.mv('in', null, 't', null, t, 'milltax'); tax += t; } else { const t = 150 * B.rate; ST.mv('b', l, 't', null, t, 'shoptax'); tax += t; } } });
+    T.L.forEach((l) => { if (!l.biz) return; if (l.biz.pub) { if (l.gr !== 1) pub += l.biz.staff.length; /* (Grace Baptist pays its own pastor, S9-A) */ X.dbAdd(l, 's', l.biz.staff.length, 'o', l.biz.staff.length * 3000 * 0.12); } else if (!l.biz.closed) { biz++; if (l.k === 'mill') { const t = l.biz.staff.length * 50 * B.rate; ST.mv('in', null, 't', null, t, 'milltax'); tax += t; } else { const t = 150 * B.rate; ST.mv('b', l, 't', null, t, 'shoptax'); tax += t; } } });
     const out = pub * 3000 * 0.12 + 2100;
     // The town hall's book (S1.5-B, D111): the taxes in (the property tax goes in as each household pays it, X.hhMonth), the running costs out;
     // every town office's own pay out is in its own book above.

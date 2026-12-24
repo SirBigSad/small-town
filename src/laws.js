@@ -378,6 +378,15 @@
   // S4-C (R8, R17): a mentor is someone else on record; a sign in the yard is a living person's.
   law('p-mentor', 'p', 'Whoever trained someone is someone else on record', 10, 'state', (T) => T.P.filter((p) => p.ment != null && p.ment >= 0 && (p.ment === p.id || !T.P[p.ment])).map((p) => ({ who: [p.id], what: nm(p) + ' is down as trained by ' + (p.ment === p.id ? 'themselves' : 'nobody on record') })));
   law('p-side', 'p', 'A sign in the yard belongs to someone living', 10, 'state', (T) => T.L.filter((l) => l.side && (!T.P[l.side.by] || T.P[l.side.by].d || l.k !== 'home')).map((l) => ({ who: T.P[l.side.by] ? [l.side.by] : [], what: 'a sign for ' + l.side.k.toLowerCase() + ' still stands at ' + ST.plName(l) + (T.P[l.side.by] && T.P[l.side.by].d ? ', and ' + nm(T.P[l.side.by]) + ' has died' : '') })));
+  // S9-A (R58, R63): the two churches, and one line in the cemetery's book for each grave.
+  law('p-church', 'p', 'There are two churches, and a family belongs to one of them or to neither', 15, 'state', (T) => {
+    const c = T.L.filter((l) => l.k === 'church'), out = c.length === 2 && c.filter((l) => l.gr === 1).length === 1 && !c[0].gr ? [] : [{ who: [], what: 'the town has ' + c.length + (c.length === 1 ? ' church' : ' churches') }];
+    T.H.forEach((h) => { if (!h.gone && h.m.length && [-1, 0, 1].indexOf(h.cg) < 0) out.push({ who: h.m.slice(0, 3), what: 'the ' + ST.hhName(h) + ' family’s church is not on record' }); }); return out;
+  });
+  law('p-grave', 'p', 'Everyone buried at Hillside has one grave, and only the dead have one', 15, 'state', (T) => {
+    const out = [], n = {}; (T.gr || []).forEach((g) => { n[g[0]] = (n[g[0]] || 0) + 1; const p = T.P[g[0]]; if (!p || !p.d || !p.bur) out.push({ who: p ? [p.id] : [], what: nm(p) + ' has a grave and is not buried there' }); });
+    T.P.forEach((p) => { if (p.d && p.bur && n[p.id] !== 1) out.push({ who: [p.id], what: nm(p) + ' has ' + (n[p.id] || 'no') + (n[p.id] > 1 ? ' graves' : ' grave') }); }); return out;
+  });
   law('p-one-kind', 'p', 'Main St has one shop of each kind (two only in a price war)', 1, 'state', (T) => {
     const kinds = {}; T.L.forEach((l) => { if (l.biz && !l.biz.pub && !l.biz.closed && l.k !== 'farm') (kinds[l.k] = kinds[l.k] || []).push(ST.plName(l)); });
     return Object.keys(kinds).filter((k) => kinds[k].length > (T.war && T.war.k === k ? 2 : 1)).map((k) => ({ who: [], what: kinds[k].slice(0, -1).join(', ') + ' and ' + kinds[k][kinds[k].length - 1] + ' are the same kind of shop' }));

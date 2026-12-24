@@ -87,7 +87,7 @@ const LAWTEST = {
   'f-sep': (ST, T) => { first(unmarried(T, (x) => ageOf(T, x) > 30), 'single').sep = T.day; },
   'f-child-alone': (ST, T) => {
     const l = emptyHome(T), k = first(live(T), (x) => ageOf(T, x) > 8 && ageOf(T, x) < 12 && x.hh >= 0 && !(x.rt || []).some((r) => r[5] === 'dog'), 'child with no dog to walk') /* (a dog walk would end with the move: law p-regular) */, oh = T.H[k.hh];
-    const h = { i: T.H.length, m: [k.id], pl: l.i, sav: 0, own: 0, pets: [], ten: 0, since: T.day, gone: 0, why: {}, truck: null, hl: [], pg: [] };
+    const h = { i: T.H.length, m: [k.id], pl: l.i, sav: 0, own: 0, pets: [], ten: 0, since: T.day, gone: 0, why: {}, cg: -1, truck: null, hl: [], pg: [] };
     T.H.push(h); l.hh.push(h.i); oh.m.splice(oh.m.indexOf(k.id), 1); k.hh = h.i;
   },
   'f-names': (ST, T) => { const a = first(live(T), (x) => ageOf(T, x) > 30 && x.after == null, 'person'), b = first(live(T), (x) => x.id !== a.id && x.ln !== a.ln && ST.sibs(x).indexOf(a.id) < 0 && x.after == null, 'person'); b.fn = a.fn; b.ln = a.ln; },
@@ -126,6 +126,8 @@ const LAWTEST = {
   'p-closed-shop': (ST, T) => { const l = first(T.L, (x) => x.biz && !x.biz.pub && !x.biz.closed && x.biz.staff.length && x.k !== 'farm', 'shop with staff'); l.biz.closed = T.day; l.biz.cash = 0; },
   'p-job-books': (ST, T) => { const l = first(T.L, (x) => x.biz && x.biz.staff.length, 'staffed place'); l.biz.staff = l.biz.staff.slice(1); },
   'p-mentor': (ST, T) => { const p = first(live(T), (x) => x.job && x.ment < 0, 'worker'); p.ment = p.id; },
+  'p-church': (ST, T) => { first(T.H, (h) => !h.gone && h.m.length, 'household').cg = 5; },
+  'p-grave': (ST, T) => { T.gr.push([first(live(T), (p) => !p.d, 'living person').id, 2000, 0, -1]); },
   'p-side': (ST, T) => { const l = first(T.L, (x) => x.k === 'home' && !x.side, 'house'), d = first(T.P, (x) => x.d, 'dead person'); l.side = { k: 'Small engines', since: T.day - 400, ev: -1, by: d.id }; },
   'k-after': (ST, T) => { const p = first(live(T), (x) => ageOf(T, x) > 30 && !x.aft, 'grown-up'); p.aft = ['wed', T.eid + 9999, T.day + 100]; },
   'p-owner': (ST, T) => { const l = first(T.L, (x) => x.biz && !x.biz.pub && !x.biz.closed && x.own >= 0 && x.k !== 'mill' && x.k !== 'dollar', 'owned shop'); l.own = -1; },
@@ -166,7 +168,7 @@ const LAWTEST = {
   'n-range': (ST) => { const b = ST.LAWS.bounds; ST.LAWS.bounds = () => [1000, 2000]; return () => { ST.LAWS.bounds = b; }; },
   'n-floors': (ST, T) => { T.bud.hist = T.bud.hist.concat([-1, -1, -1, -1, -1, -1, -1, -1, -1, -1]); },
   'census-n': (ST, T) => { const r = T.cen[T.cen.length - 1]; r.n += 400; r.age[5] += 400; },
-  'n-households': (ST, T) => { const l = emptyHome(T); T.H.push({ i: T.H.length, m: [], pl: l.i, sav: 0, own: 0, pets: [], ten: 0, since: T.day, gone: 0, why: {}, truck: null, hl: [], pg: [] }); l.hh.push(T.H.length - 1); },
+  'n-households': (ST, T) => { const l = emptyHome(T); T.H.push({ i: T.H.length, m: [], pl: l.i, sav: 0, own: 0, pets: [], ten: 0, since: T.day, gone: 0, why: {}, cg: -1, truck: null, hl: [], pg: [] }); l.hh.push(T.H.length - 1); },
   'n-groups': (ST, T) => { const p = first(live(T), (x) => ageOf(T, x) > 30, 'grown-up'), g = first(T.G, (x) => !x.gone && x.m.indexOf(p.id) < 0, 'circle'); p.g = (p.g || []).concat([g.i]); }
 };
 
@@ -203,7 +205,7 @@ function run(ST, pack) {
 }
 module.exports = { LAWTEST, run, answers };
 if (require.main === module) {
-  ['data', 'sim1', 'sim2', 'sim3', 'sim4', 'sim5', 'sim6', 'sim7', 'sim8', 'sim9', 'sim10', 'sim13', 'view', 'view2', 'words', 'audit', 'laws'].forEach((f) => require('../src/' + f + '.js'));
+  ['data', 'sim1', 'sim2', 'sim3', 'sim4', 'sim5', 'sim6', 'sim7', 'sim8', 'sim9', 'sim10', 'sim11', 'sim13', 'view', 'view2', 'words', 'audit', 'laws'].forEach((f) => require('../src/' + f + '.js'));
   const { found } = require('./found.js'); found(7); const t = Date.now(), f = run(global.ST, global.ST.pack());
   f.forEach((m) => console.log('FAIL', m));
   console.log(f.length ? f.length + ' problems' : 'Each of the ' + global.ST.LAWS.length + ' laws catches its own fault (' + ((Date.now() - t) / 1000).toFixed(1) + ' s).');

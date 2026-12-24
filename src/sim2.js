@@ -665,7 +665,7 @@
         return;
       }
       const lo = Math.min(a, age(q)), hi = Math.max(a, age(q));
-      if (lo >= ST.TUNE.wedMin.v && yrs > 0.7 && mine > 50 && theirs > 50 && ch((ST.TUNE.wed.v + yrs * ST.TUNE.wedyr.v) * ST.WY(C.y).wedx * (lo < ST.WY(C.y).wedage ? ST.TUNE.wedyoung.v : 1) * ST.tuneAt('wedYoung', C.y, hi) * (ST.single(p) || ST.single(q) ? 0.05 : 1))) {
+      if (lo >= ST.TUNE.wedMin.v && yrs > 0.7 && mine > 50 && theirs > 50 && ch((ST.TUNE.wed.v + yrs * ST.TUNE.wedyr.v) * ST.WY(C.y).wedx * (lo < ST.WY(C.y).wedage ? ST.TUNE.wedyoung.v : 1) * ST.tuneAt('wedYoung', C.y, hi) * (ST.single(p) || ST.single(q) ? 0.05 : 1) * ST.toneX('engage'))) {
         if (!p.eng) ST.engage(p, q, null); // (sim10.js, S8-A)
       }
       if (p.sex !== q.sex) ST.umWeek(p, q);
@@ -713,7 +713,7 @@
     else if (wife && wife !== hus && hus.sex === 'm' && ch(ST.WY(C.y).name)) { ln0 = [wife.id, wife.ln]; ST.nameDrop(wife); wife.ln = hus.ln; ST.nameAdd(wife); }
     // The town hall or the church, at the hour planned at the engagement (a wedding planned before S0 keeps the old rule).
     const hallW = t.hall != null ? !!t.hall : (p.t[TR.faith] <= 45 && q.t[TR.faith] <= 45) || p.ex.length > 0 || q.ex.length > 0;
-    const church = T.L.find((l) => l.k === (hallW ? 'hall' : 'church'));
+    const church = hallW ? T.L.find((l) => l.k === 'hall') : ST.wedChurch(p, q), cgW = wife ? ST.cgOf(wife) : -1; // (the bride's church, S9-A, R58)
     const e = ev('wedding', [p.id, q.id], { m: 3, c: [t.ev], p: church ? church.i : -1, h: t.hr != null ? t.hr : hallW ? 11 : [11, 13, 14, 16][Math.floor(ST.hash(p.id, q.id, C.day) * 4)], f: 3, x: wife && wife.ln === hus.ln && !ln0 ? { ln0: 0, same: 1 } : nc ? { ln0: 0, nc: 1 } : { ln0: ln0 } });
     { const nf = ST.ffFathers(p, q); if (nf) T.ei[e].x.nf = nf; } // (across a family feud, neither father came: S7-C, R35)
     ST.X.onWedding(p, q, e);
@@ -737,6 +737,7 @@
         if (kids.length) ST.relive();
       }
     }
+    { const h = HH(p); if (h && cgW >= 0 && HH(q) === h && ST.adults(h).length === 2) h.cg = cgW; } // (the two of them go where she went)
     ST.wedGift(p, q, e); // the parents' gift to a couple staying in town (S3-A, R36)
   };
   // Who under 18 goes with x: their own children in the house, and any others there (taken in, S8-A) when no other
@@ -803,7 +804,7 @@
       if (mo && fa.sex === 'm' && age(mo) < 44.2 && age(mo) >= 18) {
         const nk = mo.kids.length, base = Math.max(mo.afr >= 0 && P(mo.afr).sex === 'm' ? 0.42 : 0, [0.34, 0.3, 0.15, 0.06, 0.02][Math.min(4, nk)]) * (C.y < 1985 ? 1.3 : 1) * (h && h.sav < -2000 ? 0.6 : 1) * (age(mo) >= 40 ? 0.25 : age(mo) > 37 ? 0.4 : 1) * ST.fz(mo) / 70; // (a late baby after 40, what her body allows, and a lover: S8-A, R40, R23)
         const last = nk ? P(mo.kids[nk - 1]) : null;
-        if (!mo.preg && (!last || C.day - last.b > 400) && ch(base * ST.TUNE.conceive.v * ST.WY(C.y).birthx / 52 * ST.cal('con', C.m) * (last ? ST.tuneAt('space', (C.day - last.b) / 365.25) : C.day - (mo.ms || 0) < 548 ? ST.tuneAt('firstGap', C.y) : 1))) ST.X.conceive(mo, fa); // (the first child of a new marriage, and the next ones close behind, S8-D)
+        if (!mo.preg && (!last || C.day - last.b > 400) && ch(base * ST.toneX('birth') * ST.TUNE.conceive.v * ST.WY(C.y).birthx / 52 * ST.cal('con', C.m) * (last ? ST.tuneAt('space', (C.day - last.b) / 365.25) : C.day - (mo.ms || 0) < 548 ? ST.tuneAt('firstGap', C.y) : 1))) ST.X.conceive(mo, fa); // (the first child of a new marriage, and the next ones close behind, S8-D)
       }
       const both = ST.aff(p, s) + ST.aff(s, p);
       const cold = ST.X.cold(p, s, h, both); // the day the marriage went cold is written down (sim4.js)
@@ -967,7 +968,7 @@
         if (boss && (ST.aff(boss, p) < -50 || p.drink >= 3 || p.pill >= 3) && ch(ST.TUNE.fired.v)) { const e = ST.lose(p, 'fired', [why(p, 'drinking'), why(p, 'pills'), why(boss, 'grudge' + p.id)]); ST.bump(p, boss, -25, -20); p.why['grudge' + boss.id] = e; return; }
       }
       // Striking out on their own.
-      if (p.job.role !== 'owner' && a >= 24 && a < 56 && p.t[TR.amb] > 62 && h && h.sav > (atHome(p, h) ? 30000 : 16000) && ch(0.012)) ST.startBiz(p, h);
+      if (p.job.role !== 'owner' && a >= 24 && a < 56 && p.t[TR.amb] > 62 && h && h.sav > (atHome(p, h) ? 30000 : 16000) && ch(0.012 * ST.toneX('open'))) ST.startBiz(p, h);
     } else if (p.st === 'jobless') {
       if (!p.jl) p.jl = C.day;
       const months = (C.day - p.jl) / 30;
@@ -981,7 +982,7 @@
         delete p.why.jobless; return;
       }
       { const ra = ST.tuneAt('retAge', C.y); if (a >= ra) { ST.retire(p, ra); return; } }
-      if (a < 56 && p.t[TR.amb] > 55 && h && h.sav > (atHome(p, h) ? 30000 : 14000) && (a >= 21 || !atHome(p, h)) && ch(0.01)) { ST.startBiz(p, h); return; }
+      if (a < 56 && p.t[TR.amb] > 55 && h && h.sav > (atHome(p, h) ? 30000 : 14000) && (a >= 21 || !atHome(p, h)) && ch(0.01 * ST.toneX('open'))) { ST.startBiz(p, h); return; }
       // Long out of work with nothing coming: the family starts looking elsewhere.
       if (months > 7 && h && ch(ST.TUNE.leave.v * ST.WY(C.y).leavex * (months / 8)) && ST.adults(h).every((x) => !x.job && x.st !== 'commute') && T.council.seats.indexOf(p.id) < 0) {
         if (a < 30 && ST.adults(h).length > 1 && h.m[0] !== p.id && p.sp < 0) ST.leave1(p, 'to find work', [why(p, 'jobless')], 2);
@@ -1075,7 +1076,7 @@
   function drink(p, a) {
     const T = ST.T, C = ST.C;
     // (S2-B: grief now fades over years, so only a loss still deeper than 150 pushes toward the bottle.)
-    const push = (p.st === 'jobless' && p.jl && C.day - p.jl > 90 ? 1 : 0) + (why(p, 'divorce') >= 0 && C.day - T.ei[p.why.divorce].d < 500 ? 1 : 0) + (p.md < -40 ? 1 : 0) + (p.grief > 150 && ST.griefMax(p) > 150 ? 1 : 0) + (p.job && p.job.sh === 2 ? 0.1 : 0); // nights (S4-B)
+    const push = (p.st === 'jobless' && p.jl && C.day - p.jl > 90 ? 1 : 0) + (why(p, 'divorce') >= 0 && C.day - T.ei[p.why.divorce].d < 500 ? 1 : 0) + (p.md < -40 ? 1 : 0) + (p.grief > 150 && ST.griefMax(p) > 150 ? 1 : 0) + (p.job && p.job.sh === 2 ? 0.1 : 0) + (p.drink > 0 && T.tone && T.tone.g > 40 ? 0.05 : 0); // nights (S4-B); a town in mourning (S9-A, R64)
     if (p.drink < 3 && ch((ST.TUNE.drink.v + push * 0.003 + (p.drink === 1 ? 0.0004 : 0)) * (0.5 + p.t[TR.nerve] / 100))) {
       p.drink++;
       if (p.drink === 2) { const e = ev('drinking', [p.id], { m: 2, c: [why(p, 'jobless'), why(p, 'grief'), why(p, 'divorce')], x: { s: 0 } }); p.why.drinking = e; const r = ST.rumor('drinking', [p.id], e, HH(p) ? HH(p).m.filter((id) => age(P(id)) > 12) : [p.id]); ST.coverDrink(p, e, r); }

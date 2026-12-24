@@ -3,7 +3,7 @@
 //   const DA = require('./drawall.js'), ST = DA.load(); ... const H = DA.harness(ST, T); DA.drawList(H);
 //   DA.quick(ST, T) draws the main screens of a town once and returns { drawn, bad: [lines] } (long.js, every 25 years).
 // Display only: drawing may not change the town or roll its dice (screens.js checks both).
-const FILES = ['palettes', 'data', 'yard', 'sim1', 'sim2', 'sim3', 'sim4', 'sim5', 'sim6', 'sim7', 'sim8', 'sim9', 'sim10', 'sim13', 'view', 'view2', 'close', 'words', 'audit', 'laws', 'faces', 'frog', 'screens', 'screens2', 'screens3', 'look', 'ui-today', 'ui-people', 'ui-map', 'ui-news', 'ui-town', 'arrive', 'time', 'news'];
+const FILES = ['palettes', 'data', 'yard', 'sim1', 'sim2', 'sim3', 'sim4', 'sim5', 'sim6', 'sim7', 'sim8', 'sim9', 'sim10', 'sim11', 'sim13', 'view', 'view2', 'close', 'words', 'audit', 'laws', 'faces', 'frog', 'screens', 'screens2', 'screens3', 'look', 'ui-today', 'ui-people', 'ui-map', 'ui-news', 'ui-town', 'arrive', 'time', 'news'];
 function load() { global.window = global; FILES.forEach((f) => require('../src/' + f + '.js')); return global.ST; }
 const BAD = /undefined|NaN|\[object|null(?![-\w])/;
 // What app.js gives the screens, kept minimal, and draw(name, fn, setup): draws one screen and counts what is wrong with

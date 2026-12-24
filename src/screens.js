@@ -57,7 +57,7 @@
     year: 'The paper and the archive', search: 'The paper and the archive', families: 'The paper and the archive', family: 'The paper and the archive', records: 'The paper and the archive',
     recap: 'The paper and the archive', secrets: 'Secrets and bad blood', badblood: 'Secrets and bad blood', threads: 'The paper and the archive', more: 'Getting around', time: 'Time', lapse: 'Time', whatif: 'Time',
     skipping: 'Time', deck: 'Meet the town', hello: 'Meet the town', notify: 'Alerts', settings: 'Settings and resetting', notes: 'Today' };
-  const PLHELP = { hall: 'Politics', police: 'Crime and justice', school: 'School and growing up', cemetery: 'Health and old age' };
+  const PLHELP = { hall: 'Politics', police: 'Crime and justice', school: 'School and growing up', cemetery: 'Legends and traditions', church: 'Circles and clubs' };
   UI.helpFor = (A) => {
     const V = A.V, l = V.screen === 'place' && ST.T ? ST.T.L[+V.arg] : null;
     const t = V.screen === 'person' && V.tab === 'ties' ? 'Between two people' : l && PLHELP[l.k] ? PLHELP[l.k] : HELP[V.screen];
@@ -367,13 +367,13 @@
       const y = ST.ymd(now.day).y, r = ST.dbYear(l, y), r0 = ST.dbYear(l, y - 1);
       if (r || r0) {
         const x = r || { v: 0, i: 0, o: 0 }, pub = b.pub && l.k !== 'hall', bank = l.k === 'bank', vis = x.v > 0 || (r0 && r0.v > 0); // (a school's pupils are not regulars: no row of nothing)
-        const has = x.i > 0 || x.o > 0, nst = b.staff.length + (b.staff.length === 1 ? ' person' : ' people'), paid = (n) => money(n, now.day) + ' paid by the town';
+        const has = x.i > 0 || x.o > 0, nst = b.staff.length + (b.staff.length === 1 ? ' person' : ' people'), own = l.gr === 1, paid = (n) => money(n, now.day) + ' paid by ' + (own ? 'its members' : 'the town');
         let rows = '';
-        if (!bank) rows += !has ? '<p class="hint" style="padding:0">No money in its books yet this year.</p>' : pub ? kv('Paid by the town', money(x.o, now.day) + ' · ' + nst) : kv('Money in', money(x.i, now.day)) + kv('Money out', money(x.o, now.day));
+        if (!bank) rows += !has ? '<p class="hint" style="padding:0">No money in its books yet this year.</p>' : pub ? kv(own ? 'Paid by its members' : 'Paid by the town', money(x.o, now.day) + ' · ' + nst) : kv('Money in', money(x.i, now.day)) + kv('Money out', money(x.o, now.day));
         if (vis) rows += kv('Regular visits', ST.num(x.v));
         const last = r0 && (!bank || vis) ? '<p class="hint" style="padding:0">Last year: ' + [bank ? '' : pub ? paid(r0.o) : money(r0.i, now.day) + ' in, ' + money(r0.o, now.day) + ' out', vis ? ST.num(r0.v) + ' regular visits' : ''].filter((t) => t).join(', ') + '.</p>' : '';
         if (rows || last) books = shead('This year') + '<div class="card">' + rows + last
-          + '<p class="hint" style="padding:0">From its books.' + (vis ? ' Regular visits count the people who usually come by, week by week.' : '') + (pub && !bank ? ' The town pays the same for each person on its staff.' : '') + '</p></div>';
+          + '<p class="hint" style="padding:0">From its books.' + (vis ? ' Regular visits count the people who usually come by, week by week.' : '') + (pub && !bank && !own ? ' The town pays the same for each person on its staff.' : '') + '</p></div>';
       }
     }
     if (b && !b.pub) {
@@ -402,7 +402,13 @@
       } else if (l.k === 'school') {
         const kids = T.live.map(P).filter((p) => p.st === 'student'), y = ST.ymd(now.day).y, t = T.team[y] || T.team[y - 1];
         h += '<div class="card"><div class="ctitle">' + (T.flags.schoolClosed ? 'Closed. Kids ride the bus to Milford.' : kids.length + ' students') + '</div>' + (t ? kv('The team', (T.team[y] ? 'This fall: ' : 'Last fall: ') + t.w + ' and ' + t.l + (t.title ? ', conference champions' : '')) : '') + kv('Titles', Object.keys(T.team).filter((k) => T.team[k].title).join(', ') || 'None yet') + kv('Teaching', Math.round(b.q || 50) + ' out of 100') + '</div>';
-      } else if (l.k === 'church') h += '<div class="card">' + kv('In the pews most Sundays', T.live.map(P).filter((p) => p.t[D.TR.faith] > 52).length + ' people') + '</div>';
+      } else if (l.k === 'church') {
+        // Whole families in the pews, and who stopped coming (S9-A, R58).
+        const pw = ST.W.pews(l), nf = lim(A, 12);
+        h += '<div class="card">' + kv('In the pews most Sundays', pw.n + (pw.n === 1 ? ' person' : ' people')) + kv('Families who belong', pw.mem) + '</div>';
+        if (pw.fam.length) h += shead('Sits together') + '<div class="list">' + pw.fam.slice(0, nf).map((f) => btn('hh', f.h.i, 'kv', '<span>The ' + esc(ST.plural(ST.hhName(f.h))) + '</span><b>' + esc(f.m.slice(0, 4).map((p) => p.fn).join(', ')) + (f.m.length > 4 ? ' +' + (f.m.length - 4) : '') + ' ›</b>')).join('') + '</div>' + moreBtn(A, pw.fam.length, 12, 'families');
+        if (pw.stop.length) h += shead('Stopped coming') + '<div class="list">' + pw.stop.slice(0, 8).map((s) => prow(s.p, (s.wk >= 104 ? 'Not in years' : s.wk >= 52 ? 'Not in over a year' : 'Not in ' + Math.round(s.wk / 4.3) + ' months') + (s.why ? ': ' + esc(s.why) : '')) + (s.s ? '<div class="krow"><span class="tag sec">Only you know</span> why</div>' : '')).join('') + '</div>';
+      }
       else if (l.k === 'clinic') { const ill = T.live.map(P).filter((p) => p.ill); h += '<div class="card"><div class="ctitle">' + (staff.some((p) => p.job.role === 'doctor') ? 'A doctor in town' : 'No doctor right now') + '</div>' + kv('Seriously ill', ill.length ? ill.map((p) => linked(LINK.p(p.id))).join(', ') : 'Nobody') + '</div>'; }
       h += books;
       if (staff.length) h += shead('Works here') + '<div class="list">' + staff.map((p) => { const tr = ST.trained ? ST.trained(p) : 0; return prow(p, p.job.role.replace(/^./, (c2) => c2.toUpperCase()) + ' since ' + ST.year(p.job.since) + (tr ? ' · has trained ' + tr : '')); }).join('') + '</div>';
@@ -425,7 +431,7 @@
       c += '<div class="krow"><span class="lbl">Families who’ve lived here</span> ' + (fam.length ? fam.map((f) => esc(f.t)).join('; ') : 'None yet') + '</div>';
       h += shead('This house') + '<div class="card">' + c + '</div>';
     }
-    if (l.k === 'cemetery') { const dead = T.P.filter((p) => p.d && p.bur).sort((x, y) => y.d - x.d); h += shead('Buried here · ' + ST.num(dead.length)); const cap = lim(A, 80); h += '<div class="list">' + dead.slice(0, cap).map((p) => prow(p, ST.year(p.b) + ' to ' + ST.year(p.d) + ' · ' + (p.cz || '').replace('their', ST.pro(p, 'his')))).join('') + '</div>' + moreBtn(A, dead.length, 80, 'graves'); }
+    if (l.k === 'cemetery') { const dead = T.P.filter((p) => p.d && p.bur).sort((x, y) => y.d - x.d); h += shead('Buried here · ' + ST.num(dead.length)); const cap = lim(A, 80); h += '<div class="list">' + dead.slice(0, cap).map((p) => prow(p, ST.year(p.b) + ' to ' + ST.year(p.d) + ' · ' + (p.cz || '').replace('their', ST.pro(p, 'his')) + (ST.W.graveLine(p) ? ' · ' + ST.W.graveLine(p) : ''))).join('') + '</div>' + moreBtn(A, dead.length, 80, 'graves'); }
     if (l.k !== 'hall') h += UI.wantedCard(A, l.i);
     h += UI.placeMore(A, l);
     const all = T.E.filter((e) => e.p === l.i && e.m >= 2 && ST.visible(e, now)), hcap = lim(A, 14), evs = all.slice(-hcap).reverse();

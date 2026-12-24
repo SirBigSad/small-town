@@ -168,10 +168,13 @@
   // The working year on Today (S5-C, R61): opening day of deer season (Saturday to Monday, while the hunters are at
   // camp), and the mill's shutdown week.
   UI.seasonCard = (A, now) => {
-    const T = ST.T, c = ST.ymd(now.day), rows = [];
+    const T = ST.T, c = ST.ymd(now.day), rows = []; let pre = '';
     // The night of a search (S8-C, R44): to the field on the Map.
     const sr = T.search && T.search.d === now.day && now.hour >= T.search.h0 && now.hour <= T.search.h1 && T.L[T.search.pl] ? T.search : null;
     if (sr && P(sr.p)) rows.push(LOOK.row({ act: 'showmap', arg: sr.pl, icon: 'pin', title: esc(sr.who.length + ' people are out looking for ' + P(sr.p).fn), sub: 'See the flashlights on the Map' }));
+    // Decoration Day (S9-A, R63): the last Monday of May, up at Hillside.
+    const cem = ST.hol && ST.hol(now.day, c) === 'memorial' ? T.L.find((l) => l.k === 'cemetery') : null;
+    if (cem) { const de = T.E.slice().reverse().find((e) => e.d === now.day && e.k === 'decoration' && ST.visible(e, now)); pre = label('Memorial Day') + '<div class="list boxed">' + (LOOK.row({ act: 'place', arg: cem.i, icon: 'pin', title: esc(de ? 'Decoration Day: flowers on ' + ST.num(de.x.n) + (de.x.n === 1 ? ' grave' : ' graves') : 'Decoration Day: flowers at Hillside at ten'), sub: esc(de ? (de.x.of > de.x.n ? 'Nobody came to ' + ST.num(de.x.of - de.x.n) + '.' : 'Every grave has flowers.') + (de.x.fl ? ' Flags for ' + ST.num(de.x.fl) + ' who served.' : '') : 'Families go up with flowers and little flags.') })) + '</div>'; }
     if (c.m === 10 && c.d <= 9) {
       const camp = T.live.map(P).filter((p) => p.out && p.out[1] === 'camp' && now.day <= p.out[0]);
       if (camp.length) {
@@ -186,7 +189,7 @@
       const n = Object.keys(away).length;
       rows.push(LOOK.row({ act: 'place', arg: T.millId, icon: 'pin', title: 'Shutdown week: the mill is closed', sub: esc(n ? numw(n) + (n === 1 ? ' family is' : ' families are') + ' away on a trip.' : 'The hands are home this week.') }));
     }
-    return rows.length ? label('The working year') + '<div class="list boxed">' + rows.join('') + '</div>' : '';
+    return pre + (rows.length ? label('The working year') + '<div class="list boxed">' + rows.join('') + '</div>' : '');
   };
   UI.town = (A) => {
     W.use(A);
@@ -212,7 +215,7 @@
     const wxa = W.wxNotes(now), tmw = wxa.find((x) => x.k === 'tomorrow'), wxn = wxa.filter((x) => x.k !== 'tomorrow');
     h += '<div class="stats tiles3">'
       + btn('wheel', 'people', 'stat', '<span class="lbl">People</span><span class="big num">' + T.live.length + '</span><span class="sub">' + (yr.b || yr.d ? (yr.b || 0) + ' born, ' + (yr.d || 0) + ' died this year' : 'A quiet year so far') + '</span>')
-      + btn(mood.why ? 'event' : 'go', mood.why ? mood.why.i : 'catch', 'stat', '<span class="lbl">Town mood</span><span class="big">' + mood.word + '</span><span class="sub">' + esc(mood.why ? ST.CATS[ST.cat(mood.why)][0] + ', ' + when(mood.why, now) : 'Nothing much going on') + '</span>')
+      + btn(mood.why ? 'event' : 'go', mood.why ? mood.why.i : 'catch', 'stat', '<span class="lbl">Town mood</span><span class="big">' + mood.word + '</span><span class="sub">' + esc(mood.why ? (mood.tone && W.moodWhy(mood) ? cap(W.moodWhy(mood)) : ST.CATS[ST.cat(mood.why)][0] + ', ' + when(mood.why, now)) : 'Nothing much going on') + '</span>')
       + btn('go', 'weather', 'stat', '<span class="lbl">Weather</span><span class="big num">' + wx.t + '°</span><span class="sub">' + esc(cap(wx.text)) + '</span>' + (tmw ? '<span class="sub">' + esc(tmw.t) + '</span>' : '')) + '</div>';
     // What the weather is doing to the town today (S4-A): no school, the power out, the plow, a heat wave.
     if (wxn.length) h += '<div class="list boxed">' + wxn.map((x) => LOOK.row({ act: 'go', arg: 'weather', icon: x.k === 'heat' ? 'sun' : x.k === 'power' ? 'storm' : 'snow', title: esc(x.t) })).join('') + '</div>';
