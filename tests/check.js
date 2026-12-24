@@ -7,7 +7,7 @@ const fail = (m) => { fails++; if (fails < 25) console.log('FAIL', m); };
 // laws of the town (src/laws.js), judged by the version the town was founded in: tests/found.js marks it ST.SIM.
 function audit(T, tag) { ST.audit(T).forEach((m) => fail(tag + ' ' + m)); }
 // S7-D (Y4): over the three towns' 75 years (the past and 15 played), at least one baby dies before the first birthday.
-let infDead = 0; ST.hook('die', (p) => { if (ST.C.day - p.b < 365.25) infDead++; });
+let timed = { ret: 0, lh: 0 }, infDead = 0; ST.hook('die', (p) => { if (ST.C.day - p.b < 365.25) infDead++; });
 [3, 7, 19].forEach((seed) => {
   const T = found(seed);
   audit(T, 'seed ' + seed + ' after history:');
@@ -19,9 +19,12 @@ let infDead = 0; ST.hook('die', (p) => { if (ST.C.day - p.b < 365.25) infDead++;
   for (let i = 0; i < 365 * 15; i++) { ST.stepDay(); { const yr = led.step(); if (yr) { years++; lastYr = yr; if (!yr.ok) yr.lines.forEach((m) => fail('seed ' + seed + ' money: ' + m)); } } if (i % 200 === 0) { now.day = T2.day; const s = ST.snapshot(now); Object.keys(s.at).slice(0, 30).forEach((k, n) => { const ids = s.at[k]; if (ids.length > 1 && +k >= 0) { const t = ST.talk(ST.P(ids[0]), ST.P(ids[1]), now, n); t.lines.forEach((l) => { if (/undefined|NaN|null/.test(l.t)) fail('bad line: ' + l.t); }); } }); T2.live.slice(0, 40).forEach((id) => { const p = ST.P(id); const q = ST.quote(p) + ST.jobLine(p) + ST.nowLine(p, s.where[id] || { act: 'at home', pl: -1 }) + ST.moodOf(p).word; if (/undefined|NaN|null/.test(q)) fail('bad words for ' + ST.full(p) + ': ' + q); Object.keys(p.r).slice(0, 5).forEach((k) => ST.relLabel(p, ST.P(+k))); ST.knows(p).forEach((k) => { if (/undefined/.test(ST.rumorText(k.r, k.ver))) fail('bad rumor text'); }); }); ST.townMood(now); ST.records(); T2.live.slice(0, 25).forEach((id) => { const p = ST.P(id); const dz = ST.diary(p, T2.day, now).map((x) => x.t).join(' ') + ST.nameOf(p); if (/undefined|NaN|null/.test(dz)) fail('bad diary for ' + ST.full(p) + ': ' + dz); Object.keys(p.r).slice(0, 4).forEach((k) => { const st = ST.tieStory(p, ST.P(+k), now); if (/undefined|NaN/.test(JSON.stringify(st.lines))) fail('bad relationship story: ' + JSON.stringify(st.lines)); }); }); (T2.lore || []).forEach((l) => { if (!ST.loreLine(l)) fail('legend without words'); }); } }
   { const yr = led.close(); years++; if (!yr.ok) yr.lines.forEach((m) => fail('seed ' + seed + ' money: ' + m)); led.off();
     if (lastYr) console.log('seed', seed, 'money: ' + years + ' years each balance to the dollar. ' + lastYr.year + ': ' + LED.totals(ST, { in: lastYr.totals.in, out: lastYr.totals.out, mv: lastYr.totals.mv }, 5) + '. Richest tenth hold ' + Math.round(lastYr.spread.top10 * 100) + '%, Gini ' + lastYr.spread.gini.toFixed(2) + '; ' + lastYr.loop + ' (advice only).'); }
+  T2.P.forEach((p) => { if (p.ret) { timed.ret++; if (p.ret < p.b + 18262 || p.ret > T2.day) fail('seed ' + seed + ': ' + ST.full(p) + ' retired at ' + ((p.ret - p.b) / 365.25).toFixed(1)); } if (p.lh) { timed.lh++; if (p.lh < p.b + 5844 || p.lh > T2.day) fail('seed ' + seed + ': ' + ST.full(p) + ' left home at ' + ((p.lh - p.b) / 365.25).toFixed(1)); } });
   audit(T2, 'seed ' + seed + ' after 15 more years:');
   console.log('seed', seed, 'ok so far. people here', T2.live.length, 'events', T2.E.length, 'save KB', Math.round(ST.pack().length / 1024));
 });
+// S8-D (Y5): nobody retires before 50 or leaves home before 16, on every town above (after its 75 years).
+console.log('When people retired and left home in three towns: ' + timed.ret + ' and ' + timed.lh + ' on record.'); if (timed.ret < 30 || timed.lh < 100) fail('too few days of retiring or leaving home on record (S8-D)');
 if (!infDead) fail('no baby died before the first birthday in three towns\' 75 years (S7-D)'); else console.log('Babies lost before the first birthday in three towns\' 75 years: ' + infDead + '.');
 if (fails) { console.log(fails + ' problems'); process.exit(1); }
 console.log('All checks passed.');

@@ -35,7 +35,7 @@ const nonKin = (ST, a, b) => !ST.kin(a, b) && !ST.step(a, b);
 const LAWTEST = {
   // ---- Bodies ----
   'b-mother-age': (ST, T) => { const m = first(T.P, (p) => p.sex === 'f' && p.d === 0 && ageOf(T, p) > 30 && !p.kids.length, 'woman'); const k = addPerson(T, { pa: [m.id, -1], b: m.b + 13 * YR }); m.kids.push(k.id); },
-  'b-father-age': (ST, T) => { const f = first(T.P, (p) => p.sex === 'm' && !p.d && ageOf(T, p) > 30, 'man'), m = first(T.P, (p) => p.sex === 'f' && !p.d && Math.abs(p.b - f.b) < 3 * YR && p.kids.every((id) => Math.abs(T.P[id].b - (f.b + 14 * YR)) > 400), 'woman'); const k = addPerson(T, { pa: [m.id, f.id], b: f.b + 14 * YR }); m.kids.push(k.id); f.kids.push(k.id); },
+  'b-father-age': (ST, T) => { const mum = (f) => T.P.find((p) => p.sex === 'f' && !p.d && Math.abs(p.b - f.b) < 3 * YR && p.kids.every((id) => Math.abs(T.P[id].b - (f.b + 14 * YR)) > 400)), f = first(T.P, (p) => p.sex === 'm' && !p.d && ageOf(T, p) > 30 && mum(p), 'man with a woman of his age'), m = mum(f); const k = addPerson(T, { pa: [m.id, f.id], b: f.b + 14 * YR }); m.kids.push(k.id); f.kids.push(k.id); },
   'b-mood': (ST, T) => { first(live(T), (p) => ageOf(T, p) > 30, 'grown-up').md = 140; },
   'b-grief': (ST, T) => { const p = first(live(T), (x) => ageOf(T, x) > 30 && !(x.gl && x.gl.length) && !(x.rt && x.rt.length), 'grown-up with no grief and no usual'); p.gl = [[p.id, 50, T.day, 'love']]; p.grief = 50; }, // (a grave usual would end with the grief it stands on: p-regular)
   // S7-D: a baby's death on record that names nothing.
@@ -50,6 +50,9 @@ const LAWTEST = {
   'b-preg': (ST, T) => { const p = addPerson(T, { sex: 'm', b: T.day - 30 * YR }); p.preg = { due: T.day + 100, fa: -1, told: 0 }; },
   'b-child-job': (ST, T) => { const k = first(live(T), (p) => ageOf(T, p) > 10 && ageOf(T, p) < 13 && !p.job, 'child'), l = first(T.L, (x) => x.biz && !x.biz.pub && !x.biz.closed && x.own >= 0, 'shop'); k.job = { pl: l.i, role: 'clerk' }; l.biz.staff.push(k.id); },
   'b-young-preg': (ST, T) => { const g = first(live(T), (p) => p.sex === 'f' && ageOf(T, p) >= 18.5 && ageOf(T, p) < 44 && !p.preg && p.sp < 0, 'single woman'), b = first(live(T), (p) => p.sex === 'm' && ageOf(T, p) > 30, 'man'); g.preg = { due: T.day + 200, fa: b.id, told: 0, c: Math.round(g.b + 17 * YR) }; },
+  'b-birth-orphan': (ST, T) => { const m = first(T.P, (p) => p.sex === 'f' && p.d && !p.off && (p.d - p.b) / YR > 20 && (p.d - p.b) / YR < 50.9 && !p.kids.some((id) => p.d - T.P[id].b < 290), 'woman who died before 50'); m.kids.push(addPerson(T, { pa: [m.id, -1], b: m.d + 1 }).id); },
+  'b-father-dead': (ST, T) => { const f = first(T.P, (p) => p.sex === 'm' && p.d && !p.off && (p.d - p.b) / YR > 20 && p.d < T.day - 400, 'man who died'); f.kids.push(addPerson(T, { pa: [-1, f.id], b: f.d + 365 }).id); },
+  'b-marry-18': { also: ['t-marry-after', 'k-memory-event'], set: (ST, T) => { const a = addPerson(T, { sex: 'f', b: T.day - Math.round(17 * YR) }), b = addPerson(T, { sex: 'm', b: T.day - Math.round(17.5 * YR) }); addEv(T, 'wedding', [a.id, b.id]); } },
   'b-half-wed': (ST, T) => { const w = first(live(T), (p) => p.sex === 'f' && p.sp >= 0 && T.P[p.sp].sp === p.id && p.pa[1] >= 0 && T.P[p.sp].tf < 0, 'wife with a father on record'); T.P[w.sp].tf = w.pa[1]; },
   'b-child-marry': (ST, T) => { const g = first(unmarried(T, (p) => p.sex === 'f' && ageOf(T, p) >= 13 && ageOf(T, p) < 16), 'girl of 13 to 15'), b = first(unmarried(T, (p) => p.sex === 'm' && ageOf(T, p) >= 13 && ageOf(T, p) < 18 && nonKin(ST, p, g)), 'boy of 13 to 17'); g.sp = b.id; b.sp = g.id; g.ms = b.ms = 0; },
   'b-adult-under18': (ST, T) => { const a = first(live(T), (p) => ageOf(T, p) > 30, 'grown-up'), k = first(live(T), (p) => ageOf(T, p) > 14 && ageOf(T, p) < 16, 'teen'); addEv(T, 'dating', [a.id, k.id]); },
@@ -62,7 +65,7 @@ const LAWTEST = {
   't-cause-kept': (ST, T) => { const e = first(T.E, (x) => x.k === 'hired', 'event'); e.c = (e.c || []).concat([T.eid + 5000]); },
   't-future': (ST, T) => { addEv(T, 'hired', [first(live(T), (p) => ageOf(T, p) > 30, 'grown-up').id], { d: T.day + 5 }); },
   't-eid': (ST, T) => { addEv(T, 'hired', [first(live(T), (p) => ageOf(T, p) > 30, 'grown-up').id], { d: T.day - 400 }); },
-  't-marry-after': (ST, T) => { const k = first(live(T), (p) => ageOf(T, p) > 11 && ageOf(T, p) < 13, 'child'), a = first(live(T), (p) => ageOf(T, p) > 30, 'grown-up'); addEv(T, 'wedding', [k.id, a.id]); },
+  't-marry-after': { also: ['b-marry-18'], set: (ST, T) => { const k = first(live(T), (p) => ageOf(T, p) > 11 && ageOf(T, p) < 13, 'child'), a = first(live(T), (p) => ageOf(T, p) > 30, 'grown-up'); addEv(T, 'wedding', [k.id, a.id]); } },
   't-divorce-after': (ST, T) => { const p = first(live(T), (p) => p.sp >= 0 && p.ms && !p.sep, 'married'), q = T.P[p.sp]; p.sep = q.sep = p.ms - 10; },
   't-job-start': (ST, T) => { const p = first(live(T), (p) => p.job && p.job.since != null && ageOf(T, p) > 30, 'worker'); p.job.since = Math.round(p.b + 10 * YR); },
   't-home-since': (ST, T) => { const h = first(T.H, (x) => !x.gone && x.m.length && x.since != null && x.since >= Math.min.apply(null, x.m.map((id) => T.P[id].b)), 'household'); h.since = Math.min.apply(null, h.m.map((id) => T.P[id].b)) - 1000; },
@@ -131,7 +134,7 @@ const LAWTEST = {
   'p-ruin': (ST, T) => { first(T.L, (x) => x.k === 'home' && x.hh.length, 'house').ruin = 1; },
   'p-regular': (ST, T) => { first(live(T), (x) => ageOf(T, x) > 30, 'grown-up').reg = first(T.L, (x) => x.k === 'home', 'house').i; },
   'p-one-kind': (ST, T) => { const sh = T.L.filter((x) => x.biz && !x.biz.pub && !x.biz.closed && x.k !== 'farm' && x.k !== 'mill'); sh[1].k = sh[0].k; },
-  'p-home': (ST, T) => { const p = first(live(T), (x) => ageOf(T, x) > 30 && T.H[x.hh].m.length > 1, 'person'); const h = T.H[p.hh]; h.m.splice(h.m.indexOf(p.id), 1); },
+  'p-home': (ST, T) => { const p = first(live(T), (x) => ageOf(T, x) > 30 && T.H[x.hh].m.some((id) => T.P[id].b < x.b), 'person not the oldest at home'); const h = T.H[p.hh]; h.m.splice(h.m.indexOf(p.id), 1); },
   'p-live-list': (ST, T) => { const p = first(live(T), (x) => ageOf(T, x) > 40 && x.sp < 0 && !x.kids.length && T.H[x.hh].m.length === 1, 'person living alone'); T.live.splice(T.live.indexOf(p.id), 1); },
   'p-school': (ST, T) => { first(live(T), (x) => ageOf(T, x) > 9 && ageOf(T, x) < 11, 'child').st = 'child'; },
   'p-council': (ST, T) => { T.council.seats[0] = first(T.P, (x) => x.aw && !x.d, 'person away').id; },

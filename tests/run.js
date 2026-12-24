@@ -117,6 +117,14 @@ console.log('hobby people', live.filter((p) => p.hb && Object.keys(p.hb).length)
   const sim = Math.max(ST.SIM, 6), J = LIFE.judge(LIFE.rowsFrom(ST.D.REAL), LIFE.aggregate([lifeTab]), { sim: sim }), n = (v) => J.filter((r) => r.verdict === v).length;
   console.log('Real life (this past, judged as SIM ' + sim + '): ' + n('OK') + ' OK, ' + n('SOFT') + ' SOFT (' + J.filter((r) => r.verdict === 'SOFT' && r.far).length + ' would fail once checked), ' + n('FAIL') + ' FAIL, ' + n('SKIP') + ' SKIP' + (n('FAIL') ? ' (' + J.filter((r) => r.verdict === 'FAIL').map((r) => r.id).join(', ') + ')' : ''));
 }
+// The timing of a life (S8-D, Y5): medians by decade, from this town alone.
+{
+  const med = (v) => { v = v.slice().sort((a, b) => a - b); return v.length ? (v[v.length >> 1]).toFixed(1) : '-'; }, by = {};
+  const add = (y, k, v) => { const d = Math.floor(y / 10) * 10, o = by[d] || (by[d] = { m: [], f: [], afb: [], ret: [] }); v.forEach((x) => o[k].push(x)); };
+  Object.keys(lifeTab.afm || {}).forEach((y) => { add(+y, 'm', lifeTab.afm[y].m); add(+y, 'f', lifeTab.afm[y].f); });
+  Object.keys(lifeTab.tim || {}).forEach((y) => { add(+y, 'afb', lifeTab.tim[y].afb); add(+y, 'ret', lifeTab.tim[y].ret); });
+  console.log('Ages by decade (men first married / women / first baby / retired): ' + Object.keys(by).sort().filter((d) => ['m', 'f', 'afb', 'ret'].some((k) => by[d][k].length)).map((d) => d + 's ' + ['m', 'f', 'afb', 'ret'].map((k) => med(by[d][k])).join('/')).join(', '));
+}
 // Money in and out of town last year (S0.7-A): a copy plays one year with the ledger on; the real town is left as it was.
 if (ARGS.indexOf('--ledger') >= 0) {
   const LED = require('./ledger.js'), keepT = ST.T, keepC = ST.C;

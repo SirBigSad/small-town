@@ -124,6 +124,24 @@
       if (Math.max(a, b) >= 20 || !baby) out.push({ who: [p.id, q.id], what: nm(p) + ' and ' + nm(q) + ' married at ' + fl(a) + ' and ' + fl(b) });
     }); return out;
   });
+  // S8-D (Y6): three hard limits a town may never break, whatever the odds. The mother and father are the ones by blood
+  // where they differ (ST: p.tm, p.tf). Every wedding on record is judged, not only the marriages of today.
+  law('b-birth-orphan', 'b', 'No baby is born after its mother died', 14, 'state', (T) => {
+    const out = []; T.P.forEach((c) => { const m = T.P[c.tm >= 0 ? c.tm : c.adp ? -1 : c.pa[0]]; if (m && m.d && c.b > m.d) out.push({ who: [m.id, c.id], what: nm(c) + ' was born ' + (c.b - m.d) + ' days after ' + nm(m) + ' died' }); }); return out;
+  });
+  law('b-father-dead', 'b', 'No baby is born more than ten months after its father died', 14, 'state', (T) => {
+    const out = []; T.P.forEach((c) => { (c.adp ? [c.tf] : [c.pa[1], c.tf]).forEach((id) => { const f = id >= 0 ? T.P[id] : null; if (f && f.d && c.b - f.d > 300) out.push({ who: [f.id, c.id], what: nm(c) + ' was born ' + (c.b - f.d) + ' days after the father, ' + nm(f) + ', died' }); }); }); return out;
+  });
+  law('b-marry-18', 'b', 'Every wedding on record under 18 was between two people of 16 to 19 with a baby on the way or born', 14, 'events', (T) => {
+    const out = [], EX = { expecting: 1, miscarried: 1, stillborn: 1 };
+    T.E.forEach((e) => {
+      if (e.k !== 'wedding' || e.w.length < 2) return; const p = T.P[e.w[0]], q = T.P[e.w[1]]; if (!p || !q) return;
+      const a = ageAt(p, e.d), b = ageAt(q, e.d); if (Math.min(a, b) >= 18) return;
+      const mo = p.sex === 'f' ? p : q, fa = mo === p ? q : p;
+      const baby = (mo.preg && mo.preg.fa === fa.id) || mo.kids.some((id) => fa.kids.indexOf(id) >= 0 && T.P[id].b < e.d + 290) || T.E.some((x) => EX[x.k] && x.w.indexOf(mo.id) >= 0 && x.w.indexOf(fa.id) >= 0 && Math.abs(x.d - e.d) < 400);
+      if (Math.min(a, b) < 16 || Math.max(a, b) >= 20 || !baby) out.push({ who: [p.id, q.id], what: nm(p) + ' and ' + nm(q) + ' married at ' + fl(a) + ' and ' + fl(b) + ' in ' + yr(e.d) });
+    }); return out;
+  });
   // The owner's rule (wish 11): an adult never starts anything with someone under 18. The one tie across 18 is the couple
   // already together before the older one turned 18, two years apart at most, still going together.
   law('b-adult-under18', 'b', 'No grown-up starts going with anyone under 18. A couple who got together before the older one turned 18, two years apart at most, may stay together', 5, 'events', (T) => {

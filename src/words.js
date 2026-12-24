@@ -1169,7 +1169,7 @@
   // sub: who the trainer is (a husband or wife says so) and the trainer's own work, so it never reads as the trainee's.
   W.trainedBy = (p) => {
     if (!p || !p.job || p.job.role === 'owner' || !(p.ment >= 0)) return null; const m = P(p.ment); if (!m) return null;
-    const rel = p.sp === m.id ? ST.pro(p, 'His') + ' ' + (m.sex === 'f' ? 'wife' : 'husband') : '', job = m.d ? 'Died in ' + ST.year(m.d) : m.aw ? 'Moved away' : m.job ? ST.jobLine(m) : m.st === 'retired' ? 'Retired' : '';
+    const rel = p.sp === m.id ? ST.pro(p, 'His') + ' ' + (m.sex === 'f' ? 'wife' : 'husband') : '', job = m.d ? 'Died in ' + ST.year(m.d) : m.aw ? 'Moved away' : m.job ? ST.jobLine(m) : m.st === 'retired' ? (m.ret > 0 ? 'Retired in ' + ST.year(m.ret) : 'Retired') : '';
     return { id: m.id, text: 'Trained by ' + mk(m.id, ST.full(m)), plain: 'Trained by ' + ST.full(m), sub: [rel, job].filter((x) => x).join(' · ') };
   };
   // Gifts (S4-C, D14): what each was born with and how far it grew, in plain words. A child's gift says who shows them;

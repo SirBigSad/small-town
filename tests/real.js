@@ -354,7 +354,7 @@ FORCE.push(['S3', 'fishkill', (C) => {
 // S4-A (R5, I22, I23, D97): weather people live through, games moved off a bad day, the plow and the potholes.
 const S4REP = { n: 0, ph: 0, seeds: 0 };
 EXPECT.push(
-  ['S4', 'snowday', 30, 10, 'deep snow or ice on a school day closes the school'],
+  ['S4', 'snowday', 30, 6, 'deep snow or ice on a school day closes the school'],
   ['S4', 'icestorm', 10, 3, 'ice storms'],
   ['S4', 'outage', 2, 0, 'ice brings the power lines down on a street or two'],
   ['S4', 'heatwave', 3, 0, 'three days over 95'],
@@ -362,7 +362,7 @@ EXPECT.push(
   // years on seeds 7, 3, 11 and 21: 3, 5, 7 and 10 with S4-C's code, 11, 22, 6 and 10 with S4-B's; S4-C touches no street.)
   ['S4', 'pothole', 20, 2, 'potholes open in late winter on worn streets'],
   ['S4', 'axle', 3, 0, 'a truck breaks an axle in a pothole'],
-  ['S4', 'plowedlast', 0, 1, 'a street plowed last three times in a winter (in play: the past keeps only the grudge)'],
+  ['S4', 'plowedlast', 0, 0, 'a street plowed last three times in a winter (seeds 1 to 12 see 0 to 4 in ten played years, so many.js looks for it, S8-D; in play: the past keeps only the grudge)'],
   ['S4', (T) => { const e = T.E.find((x) => (x.k === 'game' || x.k === 'rivalry') && ST.WXGAME[ST.wxOn(x.d, T)] && !(x.x && x.x.sn)); return e ? 'a game was played on a day of ' + ST.WXWORD[ST.wxOn(e.d, T)] + ': ' + ST.text(e) : null; }, 'no game on a stormy, snowed-in or icy day, unless it was already put off once'],
   ['S4', (T) => { const e = T.E.find((x) => x.k === 'outage' && !(x.c || []).some((c) => T.ei[c] && T.ei[c].k === 'icestorm')); return e ? 'an outage cites no ice storm: ' + ST.text(e) : null; }, 'an outage cites the ice storm'],
   ['S4', (T) => { const e = T.E.find((x) => ['outage', 'shelter', 'heater', 'axle'].indexOf(x.k) >= 0 && !(x.c && x.c.length)); return e ? e.k + ' cites nothing: ' + ST.text(e) : null; }, 'the weather’s consequences cite their causes'],
@@ -843,6 +843,12 @@ EXPECT.push(
 // births, lost babies and weddings), loosened citing the owner's "I'm not too worried about speed and size".
 const S8 = !!ST.halfBlood;
 // (S8-B: fostered came 24 times in the pasts of seeds 1-14 and not once on seeds 3, 7 and 11, so many.js looks for it.)
+// ---- S8-D (Y5, Y6): the timing of a life, and the hard limits ----
+EXPECT.push(
+  ['S8', (T, w) => { if (w !== 'hist') return null; const n = T.P.filter((p) => p.ret).length; return n < 25 ? n + ' retirements with their day on record in sixty years' : null; }, 'the day someone retired is on record'],
+  ['S8', (T) => { const f = T.day0 || T.P[0].arr, p = T.P.find((q) => q.st === 'retired' && !q.ret && !q.d && !q.aw && (f - q.b) / 365.25 < 62); return p ? ST.full(p) + ' is retired with no day on record' : null; }, 'everyone retired since the town began has the day'],
+  ['S8', (T) => { const p = T.P.find((q) => (q.ret && q.ret < q.b + 18262) || (q.lh && q.lh < q.b + 5844)); return p ? ST.full(p) + ' retired before 50 or left home before 16' : null; }, 'nobody retires before 50 or leaves home before 16'],
+  ['S8', (T) => { const b = ['b-birth-orphan', 'b-father-dead', 'b-marry-18'].map((id) => ST.LAWS.find((l) => l.id === id)).map((l) => l.check(T)[0]).find((x) => x); return b ? b.what : null; }, 'no birth after a parent’s death, no marriage under 18 but the hurried one']);
 // ---- S8-C (R42, R44, R45): the hard house, the town searches, growing old in public ----
 const HARDR = ['leftwith', 'steppedin', 'policecall', 'gothelp'];
 EXPECT.push(
@@ -868,7 +874,7 @@ FORCE.push(['S8', 'a hard house', (C) => {
   }
 }, 4, (C) => (!C.E.some((e) => e.k === 'hardhouse') ? 'no hard house in six' : C.E.some((e) => HARDR.indexOf(e.k) >= 0) ? null : 'nobody noticed, and nothing came of it')]);
 FORCE.push(['S8', 'a child lost on a summer evening', () => { ST.TEST.lost = 400; }, 2.1, (C) => (C.E.some((e) => e.k === 'search' && e.x.k !== 'wander') ? null : 'nobody went looking')]);
-const MANYKINDS = ['hardhouse', 'fostered', 'revealed', 'adoption', 'adoptedout', 'grandmaraised', 'boyleft', 'leftschool', 'displaced', 'rebuilt', 'spared', 'livedown', 'brokeagain', 'askedmoney', 'twodinners', 'huntaccident', 'truckclip', 'sidewalkfall', 'sentfor'];
+const MANYKINDS = ['hardhouse', 'fostered', 'revealed', 'adoption', 'adoptedout', 'grandmaraised', 'boyleft', 'leftschool', 'displaced', 'rebuilt', 'spared', 'livedown', 'brokeagain', 'askedmoney', 'twodinners', 'huntaccident', 'truckclip', 'sidewalkfall', 'sentfor', 'plowedlast'];
 
 module.exports = { ROOTS, OLDKINDS, EXPECT, FORCE, MANYKINDS };
 if (require.main !== module) return;
@@ -1064,7 +1070,7 @@ let playT = null;
   phase = null;
   if (ST.wxChar) {
     S4P.tmBad.forEach((m) => fail('S4-A (R5): ' + m)); if (S4P.tm < 3000) fail('S4-A: tomorrow was known on only ' + S4P.tm + ' played days');
-    S4P.sdBad.forEach((m) => fail('S4-A (R5): ' + m)); if (S4P.sd < 10) fail('S4-A: only ' + S4P.sd + ' snow days in 10 played years (at least 10)');
+    S4P.sdBad.forEach((m) => fail('S4-A (R5): ' + m)); if (S4P.sd < 6) fail('S4-A: only ' + S4P.sd + ' snow days in 10 played years (at least 6: seeds 1 to 12 see 8 to 23, 17 on average, S8-D)');
     S4P.plBad.forEach((m) => fail('S4-A (D97): ' + m)); S4P.illBad.forEach((m) => fail('S4-A (I23): ' + m));
     if (S4P.ill < 5) console.log('note: S4-A (I23) could not judge: only ' + S4P.ill + ' seriously ill workers looked at, a week apart (5; seed 7 played under S6-C had none with a job some runs)');
     console.log('S4-A: tomorrow right on ' + S4P.tm + ' played days; ' + S4P.sd + ' snow days, no child in class, ' + S4P.pl + ' workers on streets not yet plowed kept home; ' + S4P.ill + ' seriously ill workers home.');

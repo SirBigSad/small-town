@@ -100,6 +100,31 @@ const MEAS = {
   // births on a weekend once births are scheduled (S37).
   'drown-summer': { how: 'share', name: 'drownings in June to August', minN: 30 },
   'fire-winter': { how: 'share', name: 'house fires in December to February', minN: 30 },
+  // When people marry, have children, retire and leave home (S8-D, Y5): medians by the decade it happened in (afm above
+  // too), each with its middle range (the 25th to the 75th percentile): a median inside whose middle half is far wider
+  // than real life's is SOFT. cfr: children ever born to women 45 to 49 at each census (years ending in 0). nm45: 45 to
+  // 49 and never married, each April 1. remar5: married again within five years of a divorce, of those followed for five
+  // years. space: years between a mother's births (twins apart). lh: age at leaving home for good (p.lh). ret: men's
+  // age on the day they retired (p.ret). Rows for lh wait for S10's leavers and newcomers (Y9).
+  afb: { how: 'median', name: 'mothers\u2019 age at their first baby', minN: 30 },
+  cfr: { how: 'ratio', name: 'children a woman has had by her late forties', minN: 100 },
+  'nm45-m': { how: 'share', name: 'men of 45 to 49 never married', minN: 100 },
+  'nm45-f': { how: 'share', name: 'women of 45 to 49 never married', minN: 100 },
+  remar5: { how: 'share', name: 'married again within five years of a divorce', minN: 50, soft: 1 },
+  space: { how: 'median', name: 'years between brothers and sisters', minN: 30 },
+  'lh-m': { how: 'median', name: 'men\u2019s age at leaving home', minN: 30 },
+  'lh-f': { how: 'median', name: 'women\u2019s age at leaving home', minN: 30 },
+  ret: { how: 'median', name: 'men\u2019s age at retirement', minN: 30 },
+  // Strange lives, kept rare (S8-D, Y6): each a share of its own group over the towns' whole lives, every decade pooled,
+  // against a ceiling of three times the real figure (yard.js hi). FAIL only over the ceiling beyond chance; being
+  // rarer than real life is never wrong. soft: no clean source, SOFT at worst.
+  'rare-mom45': { how: 'ceil', name: 'babies born to mothers of 45 and over', of: 'births' },
+  'rare-dad70': { how: 'ceil', name: 'babies born to fathers of 70 and over', of: 'births' },
+  'rare-10kids': { how: 'ceil', name: 'women with more than ten children', of: 'women past 45' },
+  'rare-wed4': { how: 'ceil', name: 'people married four times or more', of: 'people ever married' },
+  'rare-rewed90': { how: 'ceil', name: 'widowed and remarried within 90 days', of: 'remarriages of the widowed' },
+  'rare-work85': { how: 'ceil', name: 'people working past 85', of: 'people past 85, a year each' },
+  'rare-mayor30': { how: 'ceil', name: 'years under a mayor of 30 years or more', of: 'mayor-years', soft: 1 },
   bwkend: { how: 'share', name: 'births on a Saturday or Sunday', minN: 400 }
 };
 const MXB = D.MXB || [0, 1, 5, 15, 25, 35, 45, 55, 65, 75, 85];
@@ -122,6 +147,10 @@ const CALK = { fire: 'fire-winter', drowned: 'drown-summer' };
 // Direction rows (beside the yardstick's level rows): the sign of the slope over at least 3 decades of data.
 const DIRS = [
   { id: 'div-rise', m: 'div', decs: [1960, 1980], sign: 1, words: 'divorce rises from the 1960s to the 1980s' },
+  // Retirement came earlier until about 2000 and later since (S8-D): a town where everyone stops at one age fails both.
+  { id: 'ret-fall', m: 'ret', decs: [1960, 1990], sign: -1, from: 14, words: 'men retire earlier from the 1960s to the 1990s' },
+  { id: 'ret-rise', m: 'ret', decs: [2000, 2020], sign: 1, from: 14, words: 'men retire later from the 2000s on' },
+  { id: 'afm-rise', m: 'afm-f', decs: [1960, 2020], sign: 1, from: 14, words: 'women marry later as the decades go' },
   { id: 'div-fall', m: 'div', decs: [1980, 2020], sign: -1, words: 'divorce falls after the 1980s' }
 ];
 // A later stage's What's new id, so a KNOWN row turns into FAIL once its stage has shipped.
@@ -135,14 +164,21 @@ function rowsFrom(REAL) {
   REAL.forEach((r) => {
     if (!MEAS[r.m] || (D.REALM && D.REALM.indexOf(r.m) < 0)) throw new Error('life.js: the yardstick (src/yard.js) has a row for "' + r.m + '", a measure life.js does not know. Fix the name or teach life.js to measure it.');
     (byM[r.m] = byM[r.m] || []).push(r);
-    const M = MEAS[r.m]; if (M.how === 'dir' || M.how === 'later' && !r.from) return;
+    const M = MEAS[r.m]; if (M.how === 'ceil') return; // (one row for all the decades, below)
+    if (M.how === 'dir' || M.how === 'later' && !r.from) return;
     const row = { id: r.m + '-' + r.dec, m: r.m, dec: r.dec, lo: r.lo, hi: r.hi, chk: r.chk, from: Math.max(6, r.from || 0), how: M.how, minN: M.minN, known: r.known || null, src: r.src, ref: r.ref };
+    if (r.iqr) row.iqr = r.iqr;
     out.push(row);
     if (r.after === 'hold') out.push(Object.assign({}, row, { id: r.m + '-' + (r.dec + 10), dec: r.dec + 10, held: r.dec }));
   });
   Object.keys(byM).forEach((m) => {
     const rs = byM[m], d = rs.find((r) => r.dir); if (!d) return;
     out.push({ id: m + '-dir', m: m, how: 'direction', decs: [rs[0].dec, rs[rs.length - 1].dec], sign: d.dir, chk: Math.min.apply(null, rs.map((r) => r.chk)), from: Math.max(6, d.from || 0), src: d.src, ref: d.ref, words: MEAS[m].name + (d.dir < 0 ? ' fall' : ' rise') + ' over the decades' });
+  });
+  // The rare lives (S8-D, Y6): one row a measure, its ceilings by decade (three times hi).
+  Object.keys(byM).forEach((m) => {
+    if (MEAS[m].how !== 'ceil') return; const rs = byM[m], top = {}; rs.forEach((r) => { top[r.dec] = 3 * r.hi; });
+    out.push({ id: m, m: m, how: 'ceil', top: top, lo: 0, hi: Math.max.apply(null, rs.map((r) => 3 * r.hi)), chk: Math.min.apply(null, rs.map((r) => r.chk)), from: Math.max(6, rs[0].from || 0), known: rs[0].known || null, src: rs[0].src, ref: rs[0].ref });
   });
   DIRS.forEach((x) => { const rs = byM[x.m] || []; out.push(Object.assign({ how: 'direction', chk: rs.length ? Math.min.apply(null, rs.map((r) => r.chk)) : 0, from: 6, src: rs[0] && rs[0].src, ref: rs[0] && rs[0].ref }, x)); });
   return out;
@@ -191,8 +227,14 @@ const KCOUNT = { fight: 'fights', burglary: 'burglaries', feud: 'feuds', diagnos
 // Weather that belongs to the season (S5-D): its first week is held up to the same weeks a year on (three weeks around
 // the first played week's date), not to a usual week of the whole year: every test town starts in December.
 const SEASONAL = { icestorm: 1, snowday: 1, outage: 1, shelter: 1, heater: 1, plowedlast: 1, blizzard: 1, cold: 1 };
-function newCount(seed) { return { seed: seed, day0: null, start: null, Y: {}, afm: {}, ever: {}, first: {}, firstWho: {}, mid: {}, nxt: {}, rumors: {} }; }
+function newCount(seed) { return { seed: seed, day0: null, start: null, Y: {}, afm: {}, ever: {}, first: {}, firstWho: {}, mid: {}, nxt: {}, rumors: {}, tim: {}, wn: {}, dv: {}, wdd: {}, my: {} }; }
 const yr = (c, y) => c.Y[y] || (c.Y[y] = { py: 0, k: {}, wy: new Array(BANDS).fill(0), bb: new Array(BANDS).fill(0), ww: [0, 0], sv: null, farms: -1, px: { m: new Array(MXB.length).fill(0), f: new Array(MXB.length).fill(0) }, dx: { m: new Array(MXB.length).fill(0), f: new Array(MXB.length).fill(0) }, inf: 0, wd: [0, 0, 0, 0] });
+// The timing of a life (S8-D, Y5) and the rare lives (Y6), by the year: afb and space (values), cw and ck (women 45 to 49
+// at a census and their children), nm (men and women 45 to 49, never married), rm5 (divorced, remarried in five years),
+// rare (k and n of each).
+const tim = (c, y) => c.tim[y] || (c.tim[y] = { afb: [], sp: [], c: [0, 0], nm: [0, 0, 0, 0], r5: [0, 0], lh: { m: [], f: [] }, ret: [], rare: {} });
+const rare = (c, y, m, k, n) => { const R = tim(c, y).rare, a = R[m] || (R[m] = [0, 0]); a[0] += k; a[1] += n; };
+const bornOf = (T, p) => p.kids.filter((k) => T.P[k] && !T.P[k].adp).length; // (a woman's own children, not one taken in)
 function markEver(T, c) { const L = T.live; for (let i = 0; i < L.length; i++) { const p = T.P[L[i]]; if (p.sp >= 0 || p.wid != null || (p.ex && p.ex.length)) c.ever[p.id] = 1; } }
 function snapshot(T, c, y) {
   // April 1 every year: homes' savings (in 1990 dollars, the town's own), homes in the red, women 25-54 at work or looking,
@@ -203,8 +245,11 @@ function snapshot(T, c, y) {
     const p = T.P[T.live[i]], a = (T.day - p.b) / 365.25;
     if (p.hh >= 0 && !seen[p.hh]) { seen[p.hh] = 1; sav.push(T.H[p.hh].sav || 0); }
     if (p.sex === 'f' && a >= 25 && a < 55) { wn++; if (p.job || p.st === 'work' || p.st === 'commute' || p.st === 'jobless') wl++; }
+    if (a >= 45 && a < 50) { const N = tim(c, y).nm, j = p.sex === 'f' ? 2 : 0; N[j + 1]++; if (!c.ever[p.id]) N[j]++; if (p.sex === 'f' && y % 10 === 0) { const K = tim(c, y).c; K[1]++; K[0] += bornOf(T, p); } }
+    if (a >= 85) rare(c, y, 'rare-work85', p.job || p.st === 'commute' ? 1 : 0, 1);
     if (a >= 65) { const j = p.sex === 'f' ? 0 : 2; Y.wd[j]++; if (p.sp < 0 && p.wid != null) Y.wd[j + 1]++; } // (S7-D: the widowed at 65 and over)
   }
+  if (T.council.mayor >= 0) (c.my[T.council.mayor] = c.my[T.council.mayor] || []).push(y);
   sav.sort((a, b) => a - b);
   const mid = sav.length ? (sav.length % 2 ? sav[(sav.length - 1) / 2] : (sav[sav.length / 2 - 1] + sav[sav.length / 2]) / 2) : 0;
   Y.sv = [Math.round(mid), sav.filter((v) => v < 0).length, sav.length];
@@ -252,6 +297,23 @@ function watch() {
       else if (CALK[k] === 'drown-summer') Yc.xm[q.m]++;
       if (!CAL_FIXED[k]) { Yc.pe++; if (q.m === 0 && q.d === 1) Yc.j1++; if (!ST.coarse && !DOW_FIXED[k]) Yc.dw[q.dow]++; }
     }
+    // (S8-D) A first baby, the years since the last one, and mothers and fathers past the usual age; the widowed and the
+    // divorced who marry again, and how often anyone has married.
+    if (k === 'birth') {
+      const kid = T.P[e.w[0]], mo = T.P[e.w[1]], fa = e.w[2] != null ? T.P[e.w[2]] : null;
+      if (kid && mo && !mo.kids.some((i) => i !== kid.id && T.P[i] && Math.abs(T.P[i].b - kid.b) < 30)) { // (a twin counts once)
+        const prev = mo.kids.map((i) => T.P[i]).filter((o) => o && o !== kid && !o.adp && o.b < kid.b - 30), ma = (kid.b - mo.b) / 365.25;
+        if (!prev.length) tim(c, C.y).afb.push(Math.round(ma * 10) / 10); else tim(c, C.y).sp.push(Math.round((kid.b - Math.max.apply(null, prev.map((o) => o.b))) / 36.525) / 10);
+        rare(c, C.y, 'rare-mom45', ma >= 45 ? 1 : 0, 1); rare(c, C.y, 'rare-dad70', fa && (kid.b - fa.b) / 365.25 >= 70 ? 1 : 0, 1);
+      }
+    } else if (k === 'death') { const p = T.P[e.w[0]], s = p && T.P.find((o) => !o.d && (o.sp === p.id || o.wid === p.id) && !o.aw); if (s) c.wdd[s.id] = e.d; }
+    else if (k === 'divorce') e.w.slice(0, 2).forEach((id) => { c.dv[id] = (c.dv[id] || []).concat([[e.d, 0]]); });
+    else if (k === 'wedding') e.w.slice(0, 2).forEach((id) => {
+      const p = T.P[id]; if (!p) return;
+      if (c.wn[id] == null) c.wn[id] = c.ever[id] ? Math.max(1, (p.ex || []).length) : 0; c.wn[id]++; // (someone who came married, or was once)
+      if (c.wdd[id] != null) { rare(c, C.y, 'rare-rewed90', e.d - c.wdd[id] <= 90 ? 1 : 0, 1); delete c.wdd[id]; }
+      if (c.dv[id]) c.dv[id].forEach((x) => { if (!x[1]) x[1] = e.d; });
+    });
     if (k === 'birth') { const mo = T.P[e.w[1]]; if (mo) { const a = (C.day - mo.b) / 365.25; if (a >= 15 && a < 50) Y.bb[Math.floor((a - 15) / 5)]++; } }
     else if (k === 'wedding') {
       for (let i = 0; i < 2; i++) {
@@ -293,6 +355,18 @@ function finish(T, c) {
     if (fy[p.fn] && y < fy[p.fn] - 10) o.early++;
     if (sx === 'm') { o.boys++; const fa = p.pa[1] >= 0 ? T.P[p.pa[1]] : null; if (fa && p.after === fa.id && fa.fn === p.fn) o.jr++; }
   }
+  // (S8-D) Leaving home and retiring from the days on record; the divorced followed for five years; the women past 45,
+  // the ever-married and the mayors of the town's whole life.
+  for (let i = 0; i < T.P.length; i++) {
+    const p = T.P[i]; if (p.off) continue;
+    if (p.lh > c.day0 && p.arr === p.b) tim(c, ST.year(p.lh)).lh[p.sex === 'f' ? 'f' : 'm'].push(Math.round((p.lh - p.b) / 36.525) / 10);
+    if (p.ret > c.day0 && p.sex === 'm') tim(c, ST.year(p.ret)).ret.push(Math.round((p.ret - p.b) / 36.525) / 10);
+    const end = p.d || p.aw || T.day;
+    if (p.sex === 'f' && (end - p.b) / 365.25 >= 45) rare(c, ST.year(p.b + 16436), 'rare-10kids', bornOf(T, p) > 10 ? 1 : 0, 1);
+    if (c.ever[p.id] || c.wn[p.id]) rare(c, ST.year(p.b + 9131), 'rare-wed4', (c.wn[p.id] || 1) >= 4 ? 1 : 0, 1);
+    (c.dv[p.id] || []).forEach((x) => { const by = x[0] + 1826, re = x[1] && x[1] <= by; if (!re && end < by) return; const R = tim(c, ST.year(x[0])).r5; R[1]++; if (re) R[0]++; });
+  }
+  Object.keys(c.my).forEach((id) => { const L = c.my[id]; L.forEach((y) => rare(c, y, 'rare-mayor30', L.length >= 30 ? 1 : 0, 1)); });
   // (S7-D) Widows who have died: the years from her husband's death to her own, by the decade he died in.
   const wyrs = {};
   // (S7 review: the widows still living, or gone away, count too, as lives not yet ended, a Kaplan-Meier median: counting
@@ -303,7 +377,7 @@ function finish(T, c) {
     const d = decOf(ST.year(h.d)), dead = p.d && !p.aw, end = dead ? p.d : p.aw ? p.aw : T.day, t = Math.round((end - h.d) / 365.25 * 10) / 10;
     if (dead) (wyrs[d] = wyrs[d] || []).push(t); else (wcens[d] = wcens[d] || []).push(t);
   }
-  return { wyrs: wyrs, wcens: wcens, seed: c.seed, founded: ST.year(c.day0), arrive: ST.year(c.start), Y: c.Y, afm: c.afm, cen: T.cen || [], first: c.first, firstWho: c.firstWho, mid: c.mid, nxt: c.nxt, nb: nb };
+  return { wyrs: wyrs, wcens: wcens, seed: c.seed, founded: ST.year(c.day0), arrive: ST.year(c.start), Y: c.Y, afm: c.afm, cen: T.cen || [], first: c.first, firstWho: c.firstWho, mid: c.mid, nxt: c.nxt, nb: nb, tim: c.tim };
 }
 // One town: founded with its past (tests/found.js, judged as this version), then played `years` years live.
 function playTown(seed, years) {
@@ -377,6 +451,15 @@ function aggregate(tabs) {
     });
     Object.keys(t.wyrs || {}).forEach((ds) => { const a = put('wid-yrs', +ds); a.vals.push.apply(a.vals, t.wyrs[ds]); });
     Object.keys(t.wcens || {}).forEach((ds) => { const a = put('wid-yrs', +ds); (a.cens = a.cens || []).push.apply(a.cens, t.wcens[ds]); });
+    // (S8-D) When things happen in a life, and the rare lives.
+    Object.keys(t.tim || {}).forEach((ys) => {
+      const y = +ys, dec = decOf(y), M = t.tim[ys]; if (y === t.founded) return;
+      const vs = (m, L) => { const a = put(m, dec); for (let i = 0; i < L.length; i++) a.vals.push(L[i]); }, sh = (m, k, n, yy) => { const a = put(m, dec); a.k += k; a.n += n; if (yy) a.years++; };
+      vs('afb', M.afb); vs('space', M.sp); vs('lh-m', M.lh.m); vs('lh-f', M.lh.f); vs('ret', M.ret);
+      if (M.c[1]) sh('cfr', M.c[0], M.c[1]);
+      sh('nm45-m', M.nm[0], M.nm[1], 1); sh('nm45-f', M.nm[2], M.nm[3], 1); sh('remar5', M.r5[0], M.r5[1]);
+      Object.keys(M.rare).forEach((m) => sh(m, M.rare[m][0], M.rare[m][1]));
+    });
     // The census rows (T.cen): homes, marriages, church and drink. The founding count stands for the 1960s.
     t.cen.forEach((r) => {
       if (r.none || r.part || r.hh == null) return;
@@ -396,11 +479,11 @@ function aggregate(tabs) {
     a.towns = tabs.length;
     if (how === 'rate' || how === 'pool') a.v = a.py ? a.k / a.py * 1000 : NaN;
     else if (how === 'tfr') { let s = 0, any = 0; for (let i = 0; i < BANDS; i++) if (a.wy[i] > 0) { s += a.bb[i] / a.wy[i]; any = 1; } a.v = any ? 5 * s : NaN; a.n = a.wy.reduce((x, v) => x + v, 0); }
-    else if (how === 'median') { if (a.cens) { a.v = kmMedian(a.vals, a.cens); a.n = a.vals.length + a.cens.length; } else { a.v = median(a.vals); a.n = a.vals.length; } }
+    else if (how === 'median') { if (a.cens) { a.v = kmMedian(a.vals, a.cens); a.n = a.vals.length + a.cens.length; } else { a.v = median(a.vals); a.n = a.vals.length; if (a.n >= 4) { const s = a.vals.slice().sort((x, y) => x - y); a.q = [s[Math.floor(a.n * 0.25)], s[Math.min(a.n - 1, Math.floor(a.n * 0.75))]]; } } }
     else if (how === 'ratio') a.v = a.n ? a.k / a.n : NaN;
     else if (how === 'dir') a.v = a.n ? a.k / a.n : NaN;
     else if (how === 'peak') { a.k = a.mo ? a.mo.indexOf(Math.max.apply(null, a.mo)) : -1; a.v = a.n ? a.k : NaN; }
-    else if (how === 'share') { if (m === 'dow-flat' && a.dw) { a.n = a.dw.reduce((x, v) => x + v, 0); a.k = Math.max.apply(null, a.dw); } if (m === 'name-top10' && a.pool) { a.k = 0; const one = !Object.keys(a.pool[1].m).length && !Object.keys(a.pool[1].f).length; if (one) a.pool[1] = a.pool[0]; /* (one town: its own ten, as before) */ [0, 1].forEach((h) => ['m', 'f'].forEach((sx) => { const A = a.pool[h][sx], B = a.pool[1 - h][sx]; Object.keys(A).sort((x, y) => A[y] - A[x] || (x < y ? -1 : 1)).slice(0, 10).forEach((fn) => { a.k += B[fn] || 0; }); })); if (one) a.k /= 2; } if ((m === 'wwork' || m === 'red' || m === 'name-same' || m === 'surname-top' || m === 'wid-f' || m === 'wid-m') && a.years) { const per = a.years / tabs.length; a.k = Math.round(a.k / per); a.n = Math.round(a.n / per); } a.v = a.n ? a.k / a.n : NaN; }
+    else if (how === 'share') { if (m === 'dow-flat' && a.dw) { a.n = a.dw.reduce((x, v) => x + v, 0); a.k = Math.max.apply(null, a.dw); } if (m === 'name-top10' && a.pool) { a.k = 0; const one = !Object.keys(a.pool[1].m).length && !Object.keys(a.pool[1].f).length; if (one) a.pool[1] = a.pool[0]; /* (one town: its own ten, as before) */ [0, 1].forEach((h) => ['m', 'f'].forEach((sx) => { const A = a.pool[h][sx], B = a.pool[1 - h][sx]; Object.keys(A).sort((x, y) => A[y] - A[x] || (x < y ? -1 : 1)).slice(0, 10).forEach((fn) => { a.k += B[fn] || 0; }); })); if (one) a.k /= 2; } if ((m === 'wwork' || m === 'red' || m === 'name-same' || m === 'surname-top' || m === 'wid-f' || m === 'wid-m' || m === 'nm45-m' || m === 'nm45-f') && a.years) { const per = a.years / tabs.length; a.k = Math.round(a.k / per); a.n = Math.round(a.n / per); } a.v = a.n ? a.k / a.n : NaN; }
   }));
   // Life expectancy at birth (S7-D): an abridged period life table from each decade's pooled rates, both sexes and by
   // sex; a decade with fewer than 200 people-years in any band (the early years have nobody old) has no number.
@@ -457,9 +540,22 @@ function judgeRow(row, A, opts) {
     // fails (S1.2 review: with every row unchecked the check could never fail).
     return Object.assign(out, { verdict: row.known && !shipped(row.known) ? 'KNOWN' : 'FAIL' });
   }
+  if (row.how === 'ceil') {
+    let k = 0, n = 0, E = 0, real = 0; const by = A[row.m] || {};
+    Object.keys(by).forEach((d) => { const t = row.top[d] != null ? row.top[d] : row.top[Math.max(1960, Math.min(2020, +d))]; k += by[d].k; n += by[d].n; E += t * by[d].n; real += t / 3 * by[d].n; out.towns = by[d].towns; });
+    if (!n) return Object.assign(out, { verdict: 'SKIP', why: 'nobody to count' });
+    out.k = k; out.n = n; out.v = k / n; out.E = E; out.hi = E / n; out.real = real / n;
+    if (out.v <= out.hi) return Object.assign(out, { verdict: 'OK' });
+    out.p = poisGE(k, E);
+    if (out.p > P01) return Object.assign(out, { verdict: 'SOFT', why: 'could be chance (p ' + (Math.round(out.p * 1000) / 1000) + ')' });
+    return Object.assign(out, M.soft ? { verdict: 'SOFT', why: 'no clean source', far: 1 } : { verdict: row.known && !shipped(row.known) ? 'KNOWN' : 'FAIL' });
+  }
   const a = A[row.m] && A[row.m][row.dec];
   if (!a || isNaN(a.v)) return Object.assign(out, { verdict: 'SKIP', why: 'no numbers for the ' + DECW(row.dec) });
   out.v = a.v; out.k = a.k; out.n = a.n; out.py = a.py; out.towns = a.towns;
+  if (a.q) out.q = a.q;
+  // (S8-D) A median inside whose middle half spreads far wider or narrower than real life's.
+  if (a.v >= row.lo && a.v <= row.hi && row.iqr && a.q && a.vals.length >= (row.minN || 0)) { const w = a.q[1] - a.q[0]; if (w < row.iqr[0] || w > row.iqr[1]) return Object.assign(out, { verdict: 'SOFT', why: 'the middle half spans ' + Math.round(w * 10) / 10 + ' years, real ' + row.iqr[0] + ' to ' + row.iqr[1] }); }
   if (a.v >= row.lo && a.v <= row.hi) return Object.assign(out, { verdict: 'OK' });
   // The peak month (S5-D): a month outside the band fails only when it beats the band's best month beyond chance.
   if (row.how === 'peak') {
@@ -499,7 +595,9 @@ function judge(rows, A, opts) { return rows.map((r) => judgeRow(r, A, opts)); }
 function words(r) {
   const nm = (MEAS[r.m] || {}).name || r.m;
   if (r.how === 'direction') return r.verdict + ' ' + r.words + ': ' + (r.pts || []).map((p) => DECW(p[0]) + ' ' + fmt(r.m, p[1])).join(', ') + (r.why ? ' (' + r.why + ')' : '') + (r.src ? ' (' + r.src + ')' : '');
+  if (r.how === 'ceil') { const p1 = (x) => Math.round(x * 10000) / 100 + '%'; return r.verdict + ' ' + nm + ': ' + (r.v == null ? 'nobody counted' : p1(r.v) + ' of ' + (MEAS[r.m] || {}).of + ' (' + r.k + ' of ' + Math.round(r.n) + '), real about ' + p1(r.real) + ', ceiling ' + p1(r.hi)) + (r.why ? ' (' + r.why + ')' : '') + ' (' + r.src + ', ' + r.ref + ')'; }
   let s = r.verdict + ' ' + DECW(r.dec) + ' ' + nm + ': town ' + fmt(r.m, r.v) + ', real ' + fmt(r.m, r.lo) + ' to ' + fmt(r.m, r.hi);
+  if (r.q) s += ', the middle half ' + Math.round(r.q[0] * 10) / 10 + ' to ' + Math.round(r.q[1] * 10) / 10;
   if (r.held) s += ' (the ' + DECW(r.held) + ' band, held)';
   if (r.verdict !== 'OK' && r.verdict !== 'SKIP') {
     if (r.E != null && (r.how === 'rate' || r.how === 'pool' || r.how === 'tfr')) s += '. About ' + Math.round(r.E) + ' expected across ' + r.towns + ' town' + (r.towns === 1 ? '' : 's') + ', saw ' + r.k;
@@ -650,11 +748,25 @@ function self() {
     want('a band with 3 expected deaths', judgeRow(r55, { 'mx-m-55': { 2010: { v: 0, k: 0, py: py, n: 0, towns: 40 } } }, { sim: 13 }).verdict, 'SOFT');
     want('a band with 300 expected deaths and none', judgeRow(r55, { 'mx-m-55': { 2010: { v: 0, k: 0, py: py * 100, n: 0, towns: 40 } } }, { sim: 13 }).verdict, 'FAIL');
   }
+  // When people marry and retire, and the rare lives (S8-D, Y5 and Y6): a town whose women always marry at 21 fails the
+  // decades that should differ; one whose median is right but whose middle half is three times too wide is soft; men
+  // stopping at 63 in every decade fail the direction; 2% of babies with a father over 70 fails, none never does.
+  {
+    const R = rowsFrom(D.REAL), get = (id) => R.find((r) => r.id === id), flat = (v, w) => { const o = []; for (let i = 0; i < 400; i++) o.push(v + ((i % 9) - 4) / 4 * w); return o; };
+    const med = (m, dec, vals) => { const s = vals.slice().sort((a, b) => a - b); return { [m]: { [dec]: { v: median(vals), vals: vals, n: vals.length, q: [s[100], s[300]] } } }; };
+    want('women marrying at 21 in the 1960s', judgeRow(get('afm-f-1960'), med('afm-f', 1960, flat(21, 2.5)), { sim: 14 }).verdict, 'OK');
+    want('women still marrying at 21 in the 2020s', judgeRow(get('afm-f-2020'), med('afm-f', 2020, flat(21, 2.5)), { sim: 14 }).verdict, 'FAIL');
+    want('a median inside with a middle half three times too wide', judgeRow(get('afm-f-1960'), med('afm-f', 1960, flat(21, 14)), { sim: 14 }).verdict, 'SOFT');
+    const ret = {}; [1960, 1970, 1980, 1990, 2000, 2010, 2020].forEach((d) => { ret[d] = { v: 63, n: 100 }; });
+    want('men stopping at 63 in every decade', judgeRow(R.find((r) => r.id === 'ret-fall'), { ret: ret }, { sim: 14 }).verdict, 'FAIL');
+    want('fathers over 70 at one birth in fifty', judgeRow(get('rare-dad70'), { 'rare-dad70': { 1990: { k: 60, n: 3000 } } }, { sim: 14 }).verdict, 'FAIL');
+    want('no fathers over 70 at all', judgeRow(get('rare-dad70'), { 'rare-dad70': { 1990: { k: 0, n: 3000 } } }, { sim: 14 }).verdict, 'OK');
+  }
   // Chance: the tails add up.
   want('Poisson tails', Math.abs(poisLE(4, 4) + poisGE(5, 4) - 1) < 1e-9, true);
   want('binomial tails', Math.abs(binLE(3, 10, 0.3) + binGE(4, 10, 0.3) - 1) < 1e-9, true);
   bad.forEach((b) => console.log('FAIL life.js --self: ' + b));
-  console.log(bad.length ? 'life.js --self: ' + bad.length + ' problem(s)' : 'life.js --self: ok (verdicts, directions, the seam, the first week, the calendar, who dies, chance)');
+  console.log(bad.length ? 'life.js --self: ' + bad.length + ' problem(s)' : 'life.js --self: ok (verdicts, directions, the seam, the first week, the calendar, who dies, when people marry and retire, rare lives, chance)');
   return bad.length === 0;
 }
 
@@ -691,7 +803,7 @@ function report(tabs, opts) {
     const ms = []; J.forEach((r) => { if (ms.indexOf(r.m) < 0) ms.push(r.m); });
     ms.forEach((m) => {
       const lv = J.filter((r) => r.m === m && r.how !== 'direction'), dr = J.filter((r) => r.m === m && r.how === 'direction');
-      const cell = (r) => DECW(r.dec).slice(2) + ' ' + r.verdict + (r.v != null && !isNaN(r.v) ? ' ' + fmt(m, r.v).replace(' per 1,000', '').replace(' years', '').replace(' (1990 dollars)', '') : '');
+      const cell = (r) => r.how === 'ceil' ? r.verdict + (r.v == null ? '' : ' ' + r.k + ' of ' + Math.round(r.n) + ', at most ' + Math.round(r.E * 10) / 10) : DECW(r.dec).slice(2) + ' ' + r.verdict + (r.v != null && !isNaN(r.v) ? ' ' + fmt(m, r.v).replace(' per 1,000', '').replace(' years', '').replace(' (1990 dollars)', '') : '');
       console.log(('  ' + ((MEAS[m] || {}).name || m)).padEnd(40).slice(0, 40) + ' ' + lv.map(cell).join(' | ') + (dr.length ? ' | dir ' + dr.map((r) => r.verdict).join('/') : ''));
     });
     J.filter((r) => opts.all ? r.verdict !== 'SKIP' : r.verdict === 'FAIL' || r.verdict === 'KNOWN' || (r.verdict === 'SOFT' && r.far)).forEach((r) => console.log(words(r)));
@@ -727,7 +839,7 @@ function applyTune(spec) {
   const m = /^([\w.]+)(?:@(\d+))?=(.+)$/.exec(spec); if (!m) throw new Error('--tune wants key=value, not ' + spec);
   const k = m[1], v = JSON.parse(m[3]);
   // A table key (S7-D: illM, rows [x, factor]) given one number scales every row's factor by it; given a list, replaces it.
-  if (ST.TUNE[k] && Array.isArray(ST.TUNE[k].v) && typeof v === 'number') { ST.TUNE[k].v = ST.TUNE[k].v.map((r) => [r[0], r[1] * v]); return; }
+  if (ST.TUNE[k] && Array.isArray(ST.TUNE[k].v) && typeof v === 'number') { ST.TUNE[k].v = ST.TUNE[k].v.map((r) => [r[0], r[1] * v].concat(r.slice(2))); return; }
   if (ST.TUNE[k]) { ST.TUNE[k].v = v; return; }
   const rows = D.ERA.filter(([, r]) => typeof r[k] === 'number'); if (!rows.length) throw new Error('--tune: ' + k + ' is neither an ST.TUNE key nor a year curve');
   rows.forEach(([y, r]) => { if (!m[2] || +m[2] === y) r[k] = m[2] ? v : r[k] * v; });

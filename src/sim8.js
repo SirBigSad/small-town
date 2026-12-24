@@ -951,7 +951,7 @@
   });
 
   // ---------- Somebody notices (S5-B, R4) ----------
-  // Someone over 80 who lives alone can fall at home and not get up (about one in 120 a week, ST.TEST.fell for the
+  // Someone over 80 who lives alone can fall at home and not get up (about one in 60 a week, ST.TEST.fell for the
   // tests; the plan's 1 in 400 gave about four falls a town in 60 years, since most who are widowed past 78 move in with family, so 1 in 120). Who notices is whoever would have seen them on an ordinary day: their circles (the coffee crowd most of all),
   // the people at their usual place and hour, and the neighbours who are fond of them. In play the fall waits, lying
   // there, for 3 to 7 days (p.fell the day, p.fld the last day they can last): each day those whose meeting or usual came
@@ -1010,10 +1010,10 @@
     if (p.fell || p.ill || p.d || p.aw) return;
     const C = ST.C; if (C.day - p.b < 80 * 365.25) return;
     const h = HH(p); if (!h || h.m.length !== 1 || h.pl < 0) return;
-    // An icy January more than August (S5-D). 1 in 85 a week from S5-D (1 in 120 at S5-B): with long illnesses starting
+    // An icy January more than August (S5-D). 1 in 60 a week from S8-D (fewer of the old live alone now), 1 in 85 from S5-D, 1 in 120 at S5-B: with long illnesses starting
     // less often in the cold months, more of the old are sick in bed through the winter, when most falls come, and the
     // falls had dropped from about 8 a town in 60 years to about 5 (64 over seeds 1-12).
-    if (ch((ST.TEST.fell || 1) / 85 * ST.cal('die', C.m))) fallNow(ST.T, p, C);
+    if (ch((ST.TEST.fell || 1) / 60 * ST.cal('die', C.m))) fallNow(ST.T, p, C);
   });
   // Each day in play: the days the meetings and usuals came round without them, and who looks in.
   const missed = (g, e, from, to) => {

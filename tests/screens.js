@@ -2862,6 +2862,21 @@ ST.GUIDE.forEach((c, i) => draw('guide ' + c[0], () => UI.guide(A), () => { V.ar
   if (ST.pack() !== before) bad('the S8-C checks changed the town');
   console.log('S8-C: the hard house, a search with its lights, the keys, supper and Pleasant View, ' + n + ' checks.');
 }
+// S8-D (Y5): "Retired in 1994" only where the day is on record; without it the page says Retired and guesses nothing.
+{
+  const bad = (w) => { fails++; console.log('FAIL S8-D: ' + w); }, W = ST.W, before = ST.pack(), T0 = ST.T, C0 = ST.C;
+  try {
+    const TC = ST.T = ST.unpack(ST.pack()), p = TC.live.map(P).find((q) => q.st === 'retired' && ST.here(q) && q.last); if (!p) bad('nobody retired here');
+    else [0, TC.day - 9000].forEach((d) => {
+      p.ret = d; const H2 = DA.harness(ST, TC, { quiet: true }); W.use(H2.A); W.cache.clear();
+      const h = String(H2.draw('s8d person', () => UI.person(H2.A), () => { H2.V.arg = p.id; H2.V.tab = 'now'; })).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' '), y = 'Retired in ' + ST.year(d || TC.day);
+      if (H2.fails) bad(H2.bad.join('; ')); if (/undefined|NaN/.test(h)) bad('the page of someone retired shows a hole');
+      if (d ? h.indexOf(y) < 0 : /Retired in \d/.test(h)) bad((d ? 'no “' + y + '”' : 'a year nobody knows') + ' on the page of ' + ST.full(p) + ': ' + ST.jobLine(p));
+    });
+    ['wedMin', 'wedYoung', 'firstGap', 'retAge', 'lh'].forEach((k) => { if (!ST.TUNE[k]) bad('no ST.TUNE.' + k); });
+  } catch (x) { bad('threw: ' + x.message); } finally { ST.T = T0; ST.C = C0; W.use(A); W.cache.clear(); }
+  if (ST.pack() !== before) bad('the S8-D checks changed the town');
+}
 fails += H.fails; drawn += H.drawn;
 console.log(drawn + ' screens drawn.');
 if (fails) { console.log(fails + ' problems'); process.exit(1); }

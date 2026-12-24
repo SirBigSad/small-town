@@ -691,7 +691,7 @@
     const c = ev('moment', [p.id], { m: 1, h: 18, x: { t: t, c: 'loss' }, c: [p.ill ? p.ill.ev : -1] });
     const e = ev('retired', [p.id], { m: owner || yrs > 25 ? 3 : 2, p: pl.i, c: [c], x: { yrs: Math.round(yrs), role: p.job.role }, f: 0 });
     ST.lastShift(p, e); // (S4-C, sim8.js)
-    ST.unhire(p); p.st = 'retired'; if (owner) ST.succeed(pl, p, e);
+    ST.unhire(p); ST.retire(p); if (owner) ST.succeed(pl, p, e);
   }
   // What a body that has started to fail changes in a life.
   function ailing(p, a) {

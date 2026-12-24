@@ -845,7 +845,8 @@
     ST.die(p, c, [cz], c === 'crib death' ? ST.ri(6) : c === 'the pond behind the house' ? 11 + ST.ri(7) : ST.ri(24));
   });
   // A table key of ST.TUNE (rows [from, value]): the value of the last row at or below x, else 1 (S7-D: illM by age).
-  ST.tuneAt = (key, x) => { const v = ST.TUNE[key].v; let out = 1; for (let i = 0; i < v.length; i++) if (x >= v[i][0]) out = v[i][1]; return out; };
+  // A row may end with an age it holds up to (S8-D: wedYoung by year, under 23): past it, 1.
+  ST.tuneAt = (key, x, a) => { const v = ST.TUNE[key].v; let out = 1; for (let i = 0; i < v.length; i++) if (x >= v[i][0]) out = a != null && v[i][2] != null && a >= v[i][2] ? 1 : v[i][1]; return out; };
 
   // ======================= S8-A: babies don't always come easy (R40; I12), family secrets (R23) =======================
   // What each woman's body allows (40 to 99, from a hash, never saved): it scales the chance of a baby (sim2.js marriage).
@@ -1180,7 +1181,7 @@
     const last = p.why.awaylast != null && okE(T, p.why.awaylast) ? p.why.awaylast : 0;
     if (!sp && p.dt < 0 && p.or !== 's' && a >= 20 && a < 46 && !p.preg && offOf(T, p) < 2 && r < ST.TUNE.awaywed.v * Y.wedx) {
       // Married out there: someone from nowhere the town knows.
-      const wife = p.sex === 'f', q = ST.mkPerson({ sex: wife ? 'm' : 'f', ln: pick(D.L), b: Math.min(p.b + ST.ri(1800) - 700, C.day - 7000), arr: C.day }), ln0 = p.ln;
+      const wife = p.sex === 'f', q = ST.mkPerson({ sex: wife ? 'm' : 'f', ln: pick(D.L), b: Math.min(p.b + (wife ? -1800 : 0) + ST.ri(1800), C.day - 7000), arr: C.day }), ln0 = p.ln;
       q.off = 1; q.aw = C.day; q.awWhy = 'away'; q.edu = 1; q.st = 'home';
       let nm = 0; const taken = (x, ln) => !!T.names[x.fn + ' ' + ln];
       if (wife) { if (!taken(p, q.ln) && q.ln !== p.fn) { ST.nameDrop(p); p.ln = q.ln; ST.nameAdd(p); nm = [p.id, ln0]; } }

@@ -25,8 +25,19 @@
   // changes which dice are rolled or in what order. Year curves (divx, wedx, birthx, leavex) are D.ERA columns, read
   // through ST.WY(year), and multiply into the chance in the same way.
   ST.TUNE = {
-    wed: { v: 0.03, note: 'a long-courting pair gets engaged (a week), base', moves: ['wed', 'afm-m', 'afm-f', 'ms-married', 'ms-never'] },
+    wed: { v: 0.035, note: 'a long-courting pair gets engaged (a week), base', moves: ['wed', 'afm-m', 'afm-f', 'ms-married', 'ms-never'] },
     wedyr: { v: 0.01, note: 'engagement chance added per year of courting', moves: ['wed', 'afm-m', 'afm-f'] },
+    wedMin: { v: 18, note: 'the youngest an ordinary engagement comes (S8-D; at 16 or 17 only with a baby coming, S8-A)', moves: ['afm-m', 'afm-f', 'afb'] },
+    wedYoung: { v: [[0, 2.6, 23], [1970, 2.4, 23], [1980, 1.4, 23], [1990, 1, 23], [2000, 0.8, 23], [2010, 0.6, 23]], note: 'how much readier a pair under 23 is to get engaged than an older one, by the years: [from year, times, under this age] (S8-D, Y5)', moves: ['afm-m', 'afm-f', 'afb', 'ms-never', 'wed'] },
+    firstGap: { v: [[0, 2.6], [1974, 2.2], [1979, 1.6], [1985, 1.2], [1995, 1], [2010, 0.8]], note: 'the first child in the first 18 months of a marriage comes this much sooner, by the years: [from year, times] (S8-D, Y5)', moves: ['afb', 'tfr', 'birth'] },
+    space: { v: [[0, 1.8], [3.5, 0.8], [6, 0.35]], note: 'the next child comes sooner in the first years after the last one, and seldom late: [years since the last, times] (S8-D, Y5)', moves: ['space', 'tfr', 'birth'] },
+    single: { v: [[0, 0.03], [1955, 0.05], [1970, 0.08], [1985, 0.13], [2000, 0.16]], note: 'the share who are never the marrying kind, by the year they were born: [from year, share] (S8-D, Y5)', moves: ['nm45-m', 'nm45-f', 'ms-never', 'ms-married', 'wed'] },
+    mourn: { v: 270, note: 'days before someone widowed starts seeing anyone (S8-D, Y6)', moves: ['rare-rewed90', 'ms-widowed'] },
+    widowWed: { v: [[0, 0.5], [45, 0.25], [60, 0.08], [70, 0.04]], note: 'how ready the widowed are to start again, by age: [from age, times]; a widow half as much as a widower (S8-D)', moves: ['ms-widowed', 'wid-f', 'wid-m', 'ms-married', 'wed'] },
+    lateWed: { v: [[0, 1], [50, 0.7], [62, 0.3]], note: 'how ready the divorced and the never married are to start again, by age: [from age, times] (S8-D)', moves: ['ms-divorced', 'ms-married', 'wed'] },
+    againWed: { v: [[0, 1.7], [1985, 1.4], [1996, 1.1]], note: 'how ready the divorced are to start again, by the years: [from year, times] (S8-D)', moves: ['remar5', 'ms-divorced', 'ms-married', 'wed'] },
+    retAge: { v: [[0, 65], [1970, 64.5], [1975, 63.7], [1980, 63], [1990, 62.5], [2003, 63], [2010, 64], [2018, 64.7]], note: 'the age people stop working, by the years: [from year, age] (S8-D, Y5)', moves: ['ret', 'wwork'] },
+    lh: { v: 0.03, note: 'a grown child with a job or a husband or wife moves out of the family home (a week)', moves: ['lh-m', 'lh-f', 'three', 'pph'] },
     wedyoung: { v: 0.12, note: 'a pair younger than the years\' usual marrying age (D.ERA wedage) gets engaged this much as often', moves: ['afm-m', 'afm-f', 'ms-married', 'ms-never', 'wed'] },
     splityoung: { v: 0.008, note: 'a grown-up pair well under the years\' marrying age breaks up (a week)', moves: ['afm-m', 'afm-f', 'ms-never', 'wed'] },
     split: { v: 0.03, note: 'a teenage pair breaks up (a week)', moves: ['wed', 'afm-m', 'afm-f'] },
@@ -46,7 +57,7 @@
     illo: { v: 0.000725, note: 'a serious illness at 30 (a year), rising with age', moves: ['death', 'e0'] },
     illk: { v: 0.078, note: 'how fast illness rises with age (per year of age)', moves: ['death', 'e0'] },
     illM: { v: [[20, 2.4], [35, 2], [65, 1.75], [80, 1.4]], note: 'a man falls seriously ill more often than a woman: [from age, times] (S7-D, Y4; under 20 the road carries it)', moves: ['e0-gap', 'e0', 'death'] },
-    infant: { v: 0.0005, note: 'a baby dies (a week in 1966, times the years\' medicine; eight times in the first four weeks, 0.6 after)', moves: ['imr', 'mx-m-0', 'mx-f-0', 'death'] },
+    infant: { v: 0.00045, note: 'a baby dies (a week in 1966, times the years\' medicine; eight times in the first four weeks, 0.6 after)', moves: ['imr', 'mx-m-0', 'mx-f-0', 'death'] },
     child: { v: 0.00002, note: 'a child of 1 to 4 dies (a week in 1966, times the years\' medicine)', moves: ['mx-m-1', 'mx-f-1'] },
     illera: { v: 1.5, note: 'how much more often people under 85 fell seriously ill before medicine got better: (1.08 / the years\' medicine) to this power (S7-D, Y4)', moves: ['death', 'e0', 'ms-widowed'] },
     recover: { v: 0.16, note: 'a serious illness is beaten (times the years\' medicine)', moves: ['death', 'e0', 'ms-widowed'] },
@@ -58,7 +69,7 @@
     away: { v: 0.08, note: 'a family moves away for a job, family or a fresh start (a year, times leavex)', moves: ['out', 'in', 'pph', 'alone'] },
     goleave: { v: 0.2, note: 'someone young set on getting out of town goes (a year, times leavex)', moves: ['out', 'pph', 'alone'] },
     arrivevac: { v: 0.3, note: 'a newcomer family takes one of the empty houses (a month, times the economy and leavex)', moves: ['in', 'pph'] },
-    arrive: { v: 0.015, note: 'a newcomer family takes an empty house on a quiet day', moves: ['in', 'pph'] },
+    arrive: { v: 0.022, note: 'a newcomer family takes an empty house on a quiet day', moves: ['in', 'pph'] },
     conmo: { v: 1, note: 'how strongly conceptions follow the months (D.CONMO: 1 the real table, 0 flat; births peak July to September)', moves: ['bmo-q3'] },
     dmo: { v: 1, note: 'how strongly the deaths of people 60 and over follow the months (D.DMO: 1 the real table, 0 flat; January the worst)', moves: ['dmo'] },
     conceive: { v: 1, note: 'a married couple has a baby (times the week\'s chance and birthx)', moves: ['birth', 'tfr', 'pph'] },
@@ -238,14 +249,14 @@
       hh: -1, t: t, v: (mo || fa) && ch(0.4) ? (ch(0.5) && mo ? mo : (fa || mo)).v : ri(8), n: [70, 60, 60, 60, 85], job: null, st: 'child', edu: 0, drink: 0, rep: ST.famRep0 ? ST.famRep0(o.ln) : 10,
       r: {}, mem: [], why: {}, goal: null, fear: 'none', dt: -1, or: ch(0.94) ? 'o' : ch(0.6) ? 's' : 'b', nat: o.nat ? 1 : 0, arr: o.arr || o.b,
       dts: 0, cr: -1, eng: 0, ms: 0, afr: -1, afs: 0, sec: -1, cf: null, grief: 0, ill: null, jl: 0, com: null, last: null, sh: null, kn: null, wid: null, wid0: null, jail: 0, bur: 0, dh: 0, cz: '', dEv: 0, awEv: 0, awWhy: '', bEv: 0, mv: 0, dry: 0, drv: 0, back: 0, nodrive: 0, carer: -1,
-      hb: null, hc: null, ch: null, js: 0, nk: '', low: 0, preg: null, fav: null, will: null, g: null, fv: null, gp: null, hbBy: null, after: null, hh0: null, hh1: null, sep: 0, reg: -1, fe: null, out: null, rt: null, md: 0, mdh: '', sx: 0, sxm: 0, fool: 0, gl: null, lw: 0, lwm: 0, chg: null, pill: 0, cl: 0, evb: -1, cp: -1, cpe: 0, ment: -1, aft: null, tl: 0, fell: 0, fld: 0, sj: null, ko: null, lean: 0, tag: null, spk: 0, bz: 0, dr: null, rg: null, bot: 0, spn: -1, care: -1, pie: 0, gen: 0, tf: o.tf >= 0 ? o.tf : -1, tm: -1, tfe: 0, adp: o.adp ? 1 : 0, off: 0, cls: 0, ltr: 0 };
+      hb: null, hc: null, ch: null, js: 0, nk: '', low: 0, preg: null, fav: null, will: null, g: null, fv: null, gp: null, hbBy: null, after: null, hh0: null, hh1: null, sep: 0, reg: -1, fe: null, out: null, rt: null, md: 0, mdh: '', sx: 0, sxm: 0, fool: 0, gl: null, lw: 0, lwm: 0, chg: null, pill: 0, cl: 0, evb: -1, cp: -1, cpe: 0, ment: -1, aft: null, tl: 0, fell: 0, fld: 0, sj: null, ko: null, lean: 0, tag: null, spk: 0, bz: 0, dr: null, rg: null, bot: 0, spn: -1, care: -1, pie: 0, gen: 0, tf: o.tf >= 0 ? o.tf : -1, tm: -1, tfe: 0, adp: o.adp ? 1 : 0, off: 0, cls: 0, ltr: 0, ret: 0, lh: 0 };
     T.P.push(p); ST.nameAdd(p);
     return p;
   };
   // Every person carries the same set of fields from birth, which keeps the simulation fast.
   // These are the ones that start out empty; a save leaves them out while they still are.
   const PDEF = ST.PDEF = { dts: 0, cr: -1, eng: 0, ms: 0, afr: -1, afs: 0, sec: -1, cf: null, grief: 0, ill: null, jl: 0, com: null, last: null, sh: null, kn: null, wid: null, wid0: null, jail: 0, bur: 0, dh: 0, cz: '', dEv: 0, awEv: 0, awWhy: '', bEv: 0, mv: 0, dry: 0, drv: 0, back: 0, nodrive: 0, carer: -1,
-    hb: null, hc: null, ch: null, js: 0, nk: '', low: 0, preg: null, fav: null, will: null, g: null, fv: null, gp: null, hbBy: null, after: null, hh0: null, hh1: null, sep: 0, reg: -1, fe: null, out: null, rt: null, md: 0, mdh: '', sx: 0, sxm: 0, fool: 0, gl: null, lw: 0, lwm: 0, chg: null, pill: 0, cl: 0, evb: -1, cp: -1, cpe: 0, ment: -1, aft: null, tl: 0, fell: 0, fld: 0, sj: null, ko: null, lean: 0, tag: null, spk: 0, bz: 0, dr: null, rg: null, bot: 0, spn: -1, care: -1, pie: 0, gen: 0, tf: -1, tm: -1, tfe: 0, adp: 0, off: 0, cls: 0, ltr: 0 };
+    hb: null, hc: null, ch: null, js: 0, nk: '', low: 0, preg: null, fav: null, will: null, g: null, fv: null, gp: null, hbBy: null, after: null, hh0: null, hh1: null, sep: 0, reg: -1, fe: null, out: null, rt: null, md: 0, mdh: '', sx: 0, sxm: 0, fool: 0, gl: null, lw: 0, lwm: 0, chg: null, pill: 0, cl: 0, evb: -1, cp: -1, cpe: 0, ment: -1, aft: null, tl: 0, fell: 0, fld: 0, sj: null, ko: null, lean: 0, tag: null, spk: 0, bz: 0, dr: null, rg: null, bot: 0, spn: -1, care: -1, pie: 0, gen: 0, tf: -1, tm: -1, tfe: 0, adp: 0, off: 0, cls: 0, ltr: 0, ret: 0, lh: 0 };
   ST.slim = (p) => { const o = {}; for (const k in p) { if (k in PDEF && p[k] === PDEF[k]) continue; o[k] = p[k]; } return o; };
   // A person rebuilt from a save through one object literal per key order (same keys, same order as before): an object
   // filled key by key with computed names ends up in V8's slow dictionary mode, and every later read of it is a hash lookup.
@@ -274,7 +285,12 @@
     // The last one out brings what the household had: its savings and its family things.
     if (old) { old.m = old.m.filter((x) => x !== p.id); ST.hhSince(old); if (old.m.length) ST.HQ.push([old.i, p.id]); if (!old.m.length) { if (old.sav > 0) ST.mv('h', old, 'h', h, old.sav, 'joined'); if (old.hl && old.hl.length) { h.hl = (h.hl || []).concat(old.hl); old.hl = []; } ST.dissolve(old, 'joined'); } }
     p.hh = h.i; h.m.push(p.id);
+    // Leaving home (S8-D, Y5): p.lh the first day, from 16 on, in a household with no parent of theirs. A parent moving
+    // in the same day (a whole family put in a house one by one) takes it back.
+    if (!p.lh) ST.leftHome(p, h);
+    for (let i = 0; i < p.kids.length; i++) { const k = T.P[p.kids[i]]; if (k && k.hh === h.i && k.lh === ST.C.day) k.lh = 0; }
   };
+  ST.leftHome = (p, h) => { if (p.lh || !(p.pa[0] >= 0 || p.pa[1] >= 0) || ST.C.day - p.b < 5844 || (h && (h.m.indexOf(p.pa[0]) >= 0 || h.m.indexOf(p.pa[1]) >= 0))) return; p.lh = ST.C.day; };
   // why: what the ledger (S0.7-A) writes for the money the household still holds as it ends ('movedaway', 'estate', ...).
   // What a household still holds as it ends goes with it (S1.2-C, the law m-gone-cash): out of town with whoever left, or,
   // for an estate, what the heirs were not paid (they are paid from the household first). A debt goes with it too.
@@ -361,7 +377,8 @@
   ST.hire = (p, pl, role, cause) => {
     if (p.job) ST.unhire(p);
     p.job = { pl: pl.i, role: role, since: ST.C.day }; p.st = 'work';
-    pl.biz.staff.push(p.id); delete p.why.jobless; p.jl = 0; if (p.js) p.js = Math.round(p.js * 0.8);
+    pl.biz.staff.push(p.id); delete p.why.jobless; p.jl = 0; if (p.ret) p.ret = 0; // (back at work)
+    if (p.js) p.js = Math.round(p.js * 0.8);
     if (cause != null) p.why.job = cause;
   };
   ST.unhire = (p) => {
@@ -372,6 +389,9 @@
     p.last = { role: p.job.role, pl: p.job.pl, yrs: Math.round((ST.C.day - p.job.since) / 365) };
     p.job = null;
   };
+  // Done with work (S8-D, Y5): p.ret the day. Someone who came home from away past the age stopped there, at the age of
+  // the day (ra, ST.TUNE.retAge). The old who came with the first families have none (0: not known).
+  ST.retire = (p, ra) => { const C = ST.C; p.st = 'retired'; if (!p.ret) p.ret = ra ? Math.max(p.b + 18263, Math.min(C.day, Math.round(p.b + ra * 365.25))) : C.day; };
   ST.wage = (p) => (p.job ? (D.WAGE[p.job.role] || 1800) * ST.TUNE.wage.v : 0);
   ST.rolesOpen = (pl) => {
     // Which roles this employer still needs filled.
@@ -408,23 +428,26 @@
     const main = byZ('main').sort((a, b) => Math.abs(a.x - 380) - Math.abs(b.x - 380));
     const surn = D.L.slice(); for (let i = surn.length - 1; i > 0; i--) { const j = ri(i + 1), t = surn[i]; surn[i] = surn[j]; surn[j] = t; }
     T.surn = surn; T.sn = 0;
-    // The first families: young couples and a few singles who came for the mill.
+    // The first families: mostly young couples who came for the mill, one in four older, with children nearly grown, and
+    // a few young men and women on their own (S8-D, Y5: with only couples under 40 and bachelors, nobody was left to
+    // marry young in the early years, and thirty years on no wife was old enough to be a widow).
     const fams = [];
     for (let n = 0; n < 34; n++) {
-      const ln = surn[T.sn++], ha = 22 + ri(18), man = ST.mkPerson({ sex: 'm', ln: ln, b: T.day - Math.round((ha + rnd()) * 365.25) });
+      const ln = surn[T.sn++], solo = !ch(0.84), mid = !solo && n % 4 === 3, ha = solo ? 18 + ri(8) : mid ? 40 + ri(15) : 22 + ri(18), man = ST.mkPerson({ sex: solo && ch(0.4) ? 'f' : 'm', ln: ln, b: T.day - Math.round((ha + rnd()) * 365.25) });
       const mem = [man]; man.arr = T.day;
-      if (ch(0.84)) {
-        const wife = ST.mkPerson({ sex: 'f', ln: ln, b: T.day - Math.round((ha - 4 + ri(7) + rnd()) * 365.25) }); wife.bn = pick(D.L); wife.arr = T.day;
+      if (!solo) {
+        const wife = ST.mkPerson({ sex: 'f', ln: ln, b: T.day - Math.round((Math.max(19, ha - 5 + ri(7)) + rnd()) * 365.25) }); wife.bn = pick(D.L); wife.arr = T.day;
         man.sp = wife.id; wife.sp = man.id; man.ms = wife.ms = Math.min(T.day, Math.max(T.day - ri(Math.max(1, (ha - 20)) * 365), Math.max(man.b, wife.b) + 6580)); // (nobody came married at 17, S8-A)
         man.r[wife.id] = [55 + ri(30), 60, T.day, T.day, 0]; wife.r[man.id] = [55 + ri(30), 60, T.day, T.day, 0]; ST.rkDirty(man); ST.rkDirty(wife);
         mem.push(wife);
-        const wa = (T.day - wife.b) / 365.25, nk = wa < 23 ? ri(2) : ri(4);
+        const wa = (T.day - wife.b) / 365.25, nk = wa < 23 ? ri(2) : mid ? 1 + ri(4) : ri(4);
         // Each child at least ten months from the next (S1.2-C, the law b-twins: no two born a few months apart).
         const kas = [];
         for (let k = 0; k < nk; k++) {
-          const ka = ri(Math.max(1, Math.min(14, Math.floor(wa - 19)))) + rnd(); if (wa - ka < 18.1 || kas.some((x) => Math.abs(x - ka) < 0.85)) continue; kas.push(ka);
+          const ka = mid ? 3 + ri(Math.max(1, Math.min(18, Math.floor(wa - 22)))) + rnd() : ri(Math.max(1, Math.min(14, Math.floor(wa - 19)))) + rnd(); if (wa - ka < 18.1 || kas.some((x) => Math.abs(x - ka) < 0.85)) continue; kas.push(ka);
           const kid = ST.mkPerson({ sex: ch(0.5) ? 'm' : 'f', ln: ln, b: T.day - Math.round(ka * 365.25), pa: [wife.id, man.id] }); kid.arr = T.day;
           wife.kids.push(kid.id); man.kids.push(kid.id); mem.push(kid);
+          if (kid.b - 300 < man.ms) man.ms = wife.ms = Math.max(kid.b - 300, Math.max(man.b, wife.b) + 6580); // (married before the oldest came)
         }
       }
       fams.push(mem);
@@ -445,7 +468,8 @@
       const a = Math.min(86, (T.day - kid.b) / 365.25 + 22 + ri(13)), sex = ch(0.6) ? 'f' : 'm';
       const q = ST.mkPerson({ sex: sex, ln: ln, b: T.day - yrs(a + rnd()) }); q.arr = T.day; mem.push(q);
       let o;
-      if (ch(0.35)) { o = ST.mkPerson({ sex: sex === 'm' ? 'f' : 'm', ln: ln, b: Math.min(q.b + yrs(sex === 'm' ? 1 + ri(5) : -1 - ri(5)), kid.b - 6650) }); o.arr = T.day; q.sp = o.id; o.sp = q.id; q.ms = o.ms = Math.max(q.b, o.b) + yrs(21 + ri(4)); q.r[o.id] = [50 + ri(30), 60, T.day, T.day, 0]; o.r[q.id] = [50 + ri(30), 60, T.day, T.day, 0]; ST.rkDirty(q); ST.rkDirty(o); mem.push(o); }
+      if (ch(sex === 'm' ? 0.65 : 0.25)) { // (more widows than widowers, as in real life)
+         o = ST.mkPerson({ sex: sex === 'm' ? 'f' : 'm', ln: ln, b: Math.min(q.b + yrs(sex === 'm' ? 1 + ri(5) : -1 - ri(5)), kid.b - 6650) }); o.arr = T.day; q.sp = o.id; o.sp = q.id; q.ms = o.ms = Math.max(q.b, o.b) + yrs(21 + ri(4)); q.r[o.id] = [50 + ri(30), 60, T.day, T.day, 0]; o.r[q.id] = [50 + ri(30), 60, T.day, T.day, 0]; ST.rkDirty(q); ST.rkDirty(o); mem.push(o); }
       else o = lateSp(q, kid.b);
       if (sex === 'f') q.bn = pick(D.L); else o.bn = pick(D.L);
       const mo = sex === 'f' ? q : o, fa = sex === 'f' ? o : q;
@@ -457,7 +481,7 @@
     for (let n = 0; n < 5; n++) {
       const ln = surn[T.sn++], a = 58 + ri(23), sex = ch(0.4) ? 'm' : 'f', q = ST.mkPerson({ sex: sex, ln: ln, b: T.day - yrs(a + rnd()) }); q.arr = T.day;
       const mem = [q];
-      if (ch(0.45)) { const o = ST.mkPerson({ sex: sex === 'm' ? 'f' : 'm', ln: ln, b: q.b + yrs(sex === 'm' ? 1 + ri(5) : -1 - ri(5)) }); o.arr = T.day; q.sp = o.id; o.sp = q.id; q.ms = o.ms = Math.max(q.b, o.b) + yrs(21 + ri(4)); q.r[o.id] = [50 + ri(30), 60, T.day, T.day, 0]; o.r[q.id] = [50 + ri(30), 60, T.day, T.day, 0]; ST.rkDirty(q); ST.rkDirty(o); mem.push(o); (sex === 'f' ? q : o).bn = pick(D.L); }
+      if (ch(sex === 'm' ? 0.75 : 0.3)) { const o = ST.mkPerson({ sex: sex === 'm' ? 'f' : 'm', ln: ln, b: q.b + yrs(sex === 'm' ? 1 + ri(5) : -1 - ri(5)) }); o.arr = T.day; q.sp = o.id; o.sp = q.id; q.ms = o.ms = Math.max(q.b, o.b) + yrs(21 + ri(4)); q.r[o.id] = [50 + ri(30), 60, T.day, T.day, 0]; o.r[q.id] = [50 + ri(30), 60, T.day, T.day, 0]; ST.rkDirty(q); ST.rkDirty(o); mem.push(o); (sex === 'f' ? q : o).bn = pick(D.L); }
       else { const o = lateSp(q, 0); (sex === 'f' ? q : o).bn = pick(D.L); }
       olds.push(mem);
     }
@@ -472,7 +496,7 @@
     const res = byZ('res').filter((l) => l.k === 'lot').concat(byZ('creek'));
     const hs = fams.map((mem, i) => { const h = ST.mkHH(mem); ST.mvSet('h', h, 3000 + ri(9000), 'start'); ST.buildHome(h, res.splice(ri(Math.min(res.length, 30)), 1)[0]); h.since = T.day; return h; });
     olds.forEach((mem) => { const h = ST.mkHH(mem); ST.mvSet('h', h, 4000 + ri(12000), 'start'); ST.buildHome(h, res.splice(ri(Math.min(res.length, 30)), 1)[0]); h.since = T.day; hs.push(h); });
-    const men = fams.map((m) => m[0]).sort((a, b) => b.t[TR.amb] - a.t[TR.amb]);
+    const men = fams.map((m) => m[0]).filter((p) => p.sex === 'm').sort((a, b) => b.t[TR.amb] - a.t[TR.amb]);
     const mill = ST.openBiz(byZ('mill')[0], 'mill', men[0], 60000); T.millId = mill.i;
     ['diner', 'grocery', 'bar', 'hardware', 'garage'].forEach((type, i) => { ST.openBiz(main[6 + i], type, men[1 + i], 6000 + ri(6000)); });
     byZ('farm').forEach((l, i) => { const o = men[6 + i]; ST.openBiz(l, 'farm', o, 8000); const h = T.H[o.hh], old = T.L[h.pl]; ST.settle(h, l); old.k = 'lot'; ST.placesChanged(); old.b = 0; old.was = []; delete old.wy; old.own = -1; h.own = 1; l.was = [o.ln]; });

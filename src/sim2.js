@@ -275,6 +275,7 @@
     const e = ev(whyText === 'college' ? 'college' : whyText === 'enlisted' ? 'enlisted' : whyText === 'ran off to Milford' ? 'ranoff' : whyText === ST.PVW ? 'pleasantview' : 'left', [p.id], { m: m || 2, c: causes, x: { why: whyText, yrs: Math.round((ST.C.day - p.arr) / 365) } });
     T.ei[e].keep = 1; // a small event would be forgotten in three weeks, and with it how they left
     if (p.aw) ST.cenAway(p); p.aw = ST.C.day; p.awWhy = whyText; p.awEv = e;
+    if (!p.lh && whyText !== 'ran off to Milford') ST.leftHome(p, null); // (S8-D: gone from home for good)
     if (h) {
       h.m = h.m.filter((x) => x !== p.id); p.hh = -1; ST.hhSince(h); if (!h.m.length) ST.dissolve(h, 'movedaway'); h.m.forEach((id) => ST.mem(P(id), e, -1));
       // The last grown-up in the house going leaves the children to their own mother or father, family, or away with
@@ -333,17 +334,19 @@
     // The names already given are let go (S3-D: 500 surnames; the list only shrinks, and an old save's index is folded in).
     if (T.sn) { T.surn = T.surn.slice(T.sn); T.sn = 0; }
     const ln = T.surn.length ? T.surn.shift() : (() => { const used = {}; T.live.forEach((id) => { used[T.P[id].ln] = 1; used[T.P[id].bn] = 1; }); const free = D.L.filter((x) => !used[x]); return pick(free.length ? free : D.L); })();
-    const ha = (role ? 30 : 23) + ri(role ? 18 : 13), lead = ST.mkPerson({ sex: role === 'nurse' || role === 'teacher' ? (ch(0.6) ? 'f' : 'm') : ch(0.75) ? 'm' : 'f', ln: ln, b: C.day - Math.round((ha + rnd()) * 365.25), arr: C.day });
+    const early = C.y < 1983; // (people settled younger then, and came with children already, S8-D)
+    const ha = (role ? 30 : early ? 19 : 23) + ri(role ? 18 : early ? 11 : 13), lead = ST.mkPerson({ sex: role === 'nurse' || role === 'teacher' ? (ch(0.6) ? 'f' : 'm') : ch(0.75) ? 'm' : 'f', ln: ln, b: C.day - Math.round((ha + rnd()) * 365.25), arr: C.day });
     const mem = [lead]; lead.edu = role && D.COLLEGE[role] ? 2 : 1; lead.st = 'jobless';
     if (ch(0.7)) {
-      const sp = ST.mkPerson({ sex: lead.sex === 'm' ? 'f' : 'm', ln: ln, b: C.day - Math.round((ha - 3 + ri(6) + rnd()) * 365.25), arr: C.day });
+      const sp = ST.mkPerson({ sex: lead.sex === 'm' ? 'f' : 'm', ln: ln, b: C.day - Math.round((Math.max(19, ha + (lead.sex === 'm' ? -5 : 0) + ri(6)) + rnd()) * 365.25), arr: C.day });
       // The family name is the husband's: whoever of the two is the wife was born with another.
-      (sp.sex === 'f' ? sp : lead).bn = pick(D.L); sp.edu = 1; sp.st = sp.sex === 'f' && !wantsWork(sp, C.y) ? 'home' : 'jobless'; lead.sp = sp.id; sp.sp = lead.id; lead.ms = sp.ms = C.day - ri(Math.max(1, ha - 21) * 365);
+      (sp.sex === 'f' ? sp : lead).bn = pick(D.L); sp.edu = 1; sp.st = sp.sex === 'f' && !wantsWork(sp, C.y) ? 'home' : 'jobless'; lead.sp = sp.id; sp.sp = lead.id; lead.ms = sp.ms = Math.min(C.day, Math.max(C.day - ri(Math.max(1, ha - 21) * 365), Math.max(lead.b, sp.b) + 6580)); // (both 18 at least, S8-D)
+     
       lead.r[sp.id] = [50 + ri(35), 55, C.day, C.day, 0]; sp.r[lead.id] = [50 + ri(35), 55, C.day, C.day, 0]; ST.rkDirty(lead); ST.rkDirty(sp); mem.push(sp);
-      const mo = lead.sex === 'f' ? lead : sp, fa = lead.sex === 'f' ? sp : lead, wa = age(mo), nk = wa < 24 ? ri(2) : ri(4), kids = [];
+      const mo = lead.sex === 'f' ? lead : sp, fa = lead.sex === 'f' ? sp : lead, wa = age(mo), nk = wa < 24 ? ri(2) : early ? 1 + ri(3) : ri(4), kids = [];
       // Each child at least a year and a half from the next.
       for (let k = 0; k < nk; k++) { const ka = ri(Math.max(1, Math.min(16, Math.floor(wa - 19)))) + rnd(); if (kids.some((x) => Math.abs(x - ka) < 1.5)) continue; kids.push(ka); }
-      kids.sort((x, y) => y - x).forEach((ka) => { const kid = ST.mkPerson({ sex: ch(0.5) ? 'm' : 'f', ln: ln, b: C.day - Math.round(ka * 365.25), pa: [mo.id, fa.id], arr: C.day }); kid.st = ka >= 5 ? 'student' : 'child'; mo.kids.push(kid.id); fa.kids.push(kid.id); mem.push(kid); });
+      kids.sort((x, y) => y - x).forEach((ka) => { const kid = ST.mkPerson({ sex: ch(0.5) ? 'm' : 'f', ln: ln, b: C.day - Math.round(ka * 365.25), pa: [mo.id, fa.id], arr: C.day }); kid.st = ka >= 5 ? 'student' : 'child'; mo.kids.push(kid.id); fa.kids.push(kid.id); mem.push(kid); if (kid.b - 300 < lead.ms) lead.ms = sp.ms = Math.max(kid.b - 300, Math.max(lead.b, sp.b) + 6580); });
     }
     const h = ST.mkHH(mem, home); ST.mvSet('h', h, 2000 + ri(8000), 'start');
     const was = home.k === 'home' && home.was.length > 1 ? home.was[home.was.length - 2] : '';
@@ -375,7 +378,7 @@
     // (S8-B, R37: someone whose life away was lived, sim10.js ST.awayLife, has married there or has not.)
     if (age(p) > 22 && p.sp < 0 && !p.ltr && ch(0.45)) {
       // Married while away. The family name is the husband's.
-      const wife = p.sex === 'f', sp = ST.mkPerson({ sex: wife ? 'm' : 'f', ln: wife ? freeLn(p.fn) : p.ln, b: p.b + ri(1400) - 600, arr: C.day }); sp.edu = ch(0.4) ? 2 : 1; sp.st = 'jobless';
+      const wife = p.sex === 'f', sp = ST.mkPerson({ sex: wife ? 'm' : 'f', ln: wife ? freeLn(p.fn) : p.ln, b: Math.min(C.day - 7000, p.b + (wife ? -1600 : 200) + ri(1400)), arr: C.day }); sp.edu = ch(0.4) ? 2 : 1; sp.st = 'jobless';
       if (wife) { ST.nameDrop(p); p.ln = sp.ln; ST.nameAdd(p); } else sp.bn = pick(D.L);
       p.sp = sp.id; sp.sp = p.id; p.ms = sp.ms = Math.min(C.day, Math.max(C.day - ri(700), Math.max(p.b, sp.b) + 6580)); p.r[sp.id] = [60, 55, C.day, C.day, 0]; sp.r[p.id] = [60, 55, C.day, C.day, 0]; ST.rkDirty(p); ST.rkDirty(sp); mem.push(sp);
       // A baby born while away, to a mother of an age to have one (S1.2-C, b-mother-age: a woman of 64 came home with one)
@@ -613,6 +616,8 @@
     return '';
   };
   ST.step = (a, b) => { const r = step1(a, b); if (r) return r; const o = step1(b, a); return o === 'stepparent' ? 'stepchild' : o === 'stepchild' ? 'stepparent' : o; };
+  // How far two are from the usual gap: a husband two and a half years older than his wife (in years).
+  const ageGap = (p, q) => { const g = (q.b - p.b) / 365.25; return p.sex === q.sex ? g : (p.sex === 'm' ? g : -g) - 2.5; };
   ST.okPair = okPair;
   function okPair(p, q) {
     if (p === q || !here(q) || q.sp >= 0 || q.dt >= 0) return false;
@@ -623,11 +628,22 @@
     // (Not in the last week before the older one turns 18 unless two years apart at most: they would drift apart before
     // romance() saw them again, and the law b-adult-under18 caught the days between, S5-A.)
     if (a < 18) { if (a < 15 || b < 15 || Math.abs(a - b) > 2.2 || (Math.max(a, b) > 17.97 && Math.abs(p.b - q.b) > 730)) return false; }
-    else if (Math.abs(a - b) > 6 + a / 6) return false;
+    // (S8-D: a husband is most often two or three years older; a wife here had been as old as hers.)
+    else if (Math.abs(ageGap(p, q)) > 5.5 + a / 6) return false;
     const want = (x, y) => (x.or === 'b' ? true : x.or === 'o' ? x.sex !== y.sex : x.sex === y.sex);
     if (!want(p, q) || !want(q, p)) return false;
     return !ST.kin(p, q) && !ST.step(p, q) && !ST.bloodBar(p, q);
   }
+  // How ready someone is to start seeing somebody (S8-D, Y5, Y6): nobody widowed in the first months (ST.TUNE.mourn), few
+  // widows and widowers after that, fewer the older; and the divorced and never married less often past fifty.
+  const ready = (p, a) => {
+    if (p.wid == null) return (a < 50 ? 1 : ST.tuneAt('lateWed', a)) * (p.ex.length ? ST.tuneAt('againWed', ST.C.y) : 1);
+    const w = P(p.wid); if (w && w.d && ST.C.day - w.d < ST.TUNE.mourn.v) return 0;
+    return ST.tuneAt('widowWed', a) * (p.sex === 'f' ? 0.5 : 1.6);
+  };
+  // Some people are never the marrying kind: they may go with someone for years, and seldom marry (a hash, by the year
+  // they were born: more of them as the years go on). Pure.
+  ST.single = (p) => ST.hashK(ST.T.seed, p.id, 'single') < ST.tuneAt('single', ST.year(p.b));
   function romance(p, a) {
     const T = ST.T, C = ST.C;
     if (p.dt >= 0) {
@@ -648,19 +664,20 @@
         if (yrs > 0.4 || followed(p) || followed(q)) { const o = { m: yrs > 1.5 ? 2 : 1, x: { yrs: Math.round(yrs * 10) / 10 }, f: -1 }; ev('breakup', [p.id, q.id], yrs > 0.4 ? o : ST.fo(o, p.id, q.id)); }
         return;
       }
-      if (a >= 19 && age(q) >= 19 && yrs > 0.7 && mine > 50 && theirs > 50 && ch((ST.TUNE.wed.v + yrs * ST.TUNE.wedyr.v) * ST.WY(C.y).wedx * (Math.min(a, age(q)) < ST.WY(C.y).wedage ? ST.TUNE.wedyoung.v : 1))) {
+      const lo = Math.min(a, age(q)), hi = Math.max(a, age(q));
+      if (lo >= ST.TUNE.wedMin.v && yrs > 0.7 && mine > 50 && theirs > 50 && ch((ST.TUNE.wed.v + yrs * ST.TUNE.wedyr.v) * ST.WY(C.y).wedx * (lo < ST.WY(C.y).wedage ? ST.TUNE.wedyoung.v : 1) * ST.tuneAt('wedYoung', C.y, hi) * (ST.single(p) || ST.single(q) ? 0.05 : 1))) {
         if (!p.eng) ST.engage(p, q, null); // (sim10.js, S8-A)
       }
       if (p.sex !== q.sex) ST.umWeek(p, q);
       return;
     }
     if (p.eng) p.eng = 0;
-    if (ch(a < 30 ? 0.05 : 0.018)) {
+    if (ch((a < 30 ? 0.05 : 0.018) * ready(p, a))) {
       // Fall for somebody already known and liked.
       const ks = Object.keys(p.r); let best = null, bv = 18;
-      for (let i = 0; i < ks.length; i++) { const q = P(+ks[i]), v = p.r[ks[i]][0] + rnd() * 25; if (v > bv && okPair(p, q)) { best = q; bv = v; } }
+      for (let i = 0; i < ks.length; i++) { const q = P(+ks[i]), v = p.r[ks[i]][0] + rnd() * 25 - (a >= 18 ? Math.abs(ageGap(p, q)) * 1.5 : 0); if (v > bv && okPair(p, q)) { best = q; bv = v; } }
       if (!best && ch(0.35)) { const q = P(T.live[ri(T.live.length)]); if (okPair(p, q)) best = q; }
-      if (!best) return;
+      if (!best || !ch(ready(best, age(best)))) return;
       p.cr = best.id; ST.bump1(p, best, 12, 4);
       if (ST.aff(best, p) + rnd() * 40 > 28) {
         p.dt = best.id; best.dt = p.id; p.dts = best.dts = C.day; p.cr = -1; best.cr = -1; p.eng = best.eng = 0; ST.bump(p, best, 14, 8);
@@ -783,10 +800,10 @@
       let d = (p.t[TR.kind] + s.t[TR.kind] - 84) / 30 + (rnd() - 0.5) * 3 - (h ? h.ten / 55 : 0) - (p.drink + s.drink) * 0.6 + (48 - (aff + ST.aff(s, p)) / 2) / 45 + Math.min(0, p.md + s.md) / 140; // a bad mood wears on it (S2-A, R10)
       ST.bump(p, s, d, d > 0 ? 0.5 : -0.5);
       const mo = p.sex === 'f' ? p : s.sex === 'f' ? s : null, fa = mo === p ? s : p;
-      if (mo && fa.sex === 'm' && age(mo) < 45 && age(mo) >= 18) {
+      if (mo && fa.sex === 'm' && age(mo) < 44.2 && age(mo) >= 18) {
         const nk = mo.kids.length, base = Math.max(mo.afr >= 0 && P(mo.afr).sex === 'm' ? 0.42 : 0, [0.34, 0.3, 0.15, 0.06, 0.02][Math.min(4, nk)]) * (C.y < 1985 ? 1.3 : 1) * (h && h.sav < -2000 ? 0.6 : 1) * (age(mo) >= 40 ? 0.25 : age(mo) > 37 ? 0.4 : 1) * ST.fz(mo) / 70; // (a late baby after 40, what her body allows, and a lover: S8-A, R40, R23)
         const last = nk ? P(mo.kids[nk - 1]) : null;
-        if (!mo.preg && (!last || C.day - last.b > 400) && ch(base * ST.TUNE.conceive.v * ST.WY(C.y).birthx / 52 * ST.cal('con', C.m))) ST.X.conceive(mo, fa);
+        if (!mo.preg && (!last || C.day - last.b > 400) && ch(base * ST.TUNE.conceive.v * ST.WY(C.y).birthx / 52 * ST.cal('con', C.m) * (last ? ST.tuneAt('space', (C.day - last.b) / 365.25) : C.day - (mo.ms || 0) < 548 ? ST.tuneAt('firstGap', C.y) : 1))) ST.X.conceive(mo, fa); // (the first child of a new marriage, and the next ones close behind, S8-D)
       }
       const both = ST.aff(p, s) + ST.aff(s, p);
       const cold = ST.X.cold(p, s, h, both); // the day the marriage went cold is written down (sim4.js)
@@ -938,11 +955,12 @@
       // A wife the years have not made room for at work gives it up now and then, if the family can do without the pay.
       if (p.sex === 'f' && p.sp >= 0 && a < 55 && p.job.role !== 'owner' && h && h.sav > 0 && !wantsWork(p, C.y) && ch(0.012)) { ST.unhire(p); p.st = 'home'; return; }
       const pl = T.L[p.job.pl], yrs = (C.day - p.job.since) / 365;
-      if (a >= 62 && ch((a - 60) * ST.TUNE.retire.v) && (p.job.role !== 'pastor' || a > 71)) {
+      const ra = ST.tuneAt('retAge', C.y); // (the years' own age for stopping work, S8-D)
+      if (a >= ra - 1.5 && ch((a - ra + 3) * ST.TUNE.retire.v) && (p.job.role !== 'pastor' || a > 71)) {
         const owner = p.job.role === 'owner';
         const e = ev('retired', [p.id], { m: owner || yrs > 25 ? 3 : 2, p: pl.i, x: { yrs: Math.round(yrs), role: p.job.role }, f: 1 });
         ST.lastShift(p, e); // the last shift after 20 years, Help wanted for a skill nobody else has (S4-C, sim8.js)
-        ST.unhire(p); p.st = 'retired'; if (owner) ST.succeed(pl, p, e); return;
+        ST.unhire(p); ST.retire(p); if (owner) ST.succeed(pl, p, e); return;
       }
       if (p.job.role !== 'owner' && pl.own >= 0) {
         const boss = P(pl.own);
@@ -962,7 +980,7 @@
         if (months > 5 || followed(p) || !ST.coarse || C.day >= T.start - 3652) { const o = { m: months > 5 ? 2 : 1, c: [why(p, 'jobless')], h: 7, x: { town: p.com.town, what: p.com.what, mo: Math.round(months) } }, ce = ev('commute', [p.id], months > 5 || !followed(p) ? o : ST.fo(o, p.id)); p.why.commute = ce; }
         delete p.why.jobless; return;
       }
-      if (a >= 63) { p.st = 'retired'; return; }
+      { const ra = ST.tuneAt('retAge', C.y); if (a >= ra) { ST.retire(p, ra); return; } }
       if (a < 56 && p.t[TR.amb] > 55 && h && h.sav > (atHome(p, h) ? 30000 : 14000) && (a >= 21 || !atHome(p, h)) && ch(0.01)) { ST.startBiz(p, h); return; }
       // Long out of work with nothing coming: the family starts looking elsewhere.
       if (months > 7 && h && ch(ST.TUNE.leave.v * ST.WY(C.y).leavex * (months / 8)) && ST.adults(h).every((x) => !x.job && x.st !== 'commute') && T.council.seats.indexOf(p.id) < 0) {
@@ -970,7 +988,7 @@
         else if (ST.adults(h).every((x) => age(x) < 62)) ST.leaveHH(h, 'to find work', [why(p, 'jobless'), why(h, 'broke')]);
       }
     } else if (p.st === 'commute') {
-      if (a >= 63 && ch(0.02)) { p.st = 'retired'; return; }
+      if (a >= ST.tuneAt('retAge', C.y) && ch(0.02)) { ST.retire(p); return; }
       if (p.sex === 'f' && p.sp >= 0 && a < 55 && h && h.sav > 0 && !wantsWork(p, C.y) && ch(0.012)) { p.st = 'home'; p.com = null; return; }
       if (T.econ.rec && ch(0.006)) { p.st = 'jobless'; p.jl = C.day; p.why.jobless = ev('laidoff', [p.id], { m: 2, c: [T.econ.rec], x: { yrs: Math.round((C.day - p.com.since) / 365), k: 'commute', town: p.com.town, what: p.com.what }, f: -2 }); }
     } else if (p.st === 'home' && a < 55) {
@@ -1395,12 +1413,12 @@
     else if (h && h.sav < (cur === 'debt' ? -1200 : -1500)) g = 'debt';
     else if (p.t[TR.kind] > 62 && ST.rkeys(p).some((id) => p.r[id][4] && here(P(+id)))) g = 'peace';
     else if (p.dr && p.dr.k === 'leave' && !p.dr.ok && a < 45 && !p.kids.length && !(p.job && p.job.role === 'owner')) g = 'leave';
-    else if (p.sp < 0 && a < 40 && a >= 19 && p.t[TR.soc] > 45) g = 'marry';
+    else if (p.sp < 0 && a < 40 && a >= 19 && p.t[TR.soc] > 45 && !ST.single(p)) g = 'marry';
     else if (p.job && p.job.role !== 'owner' && p.t[TR.amb] > 66 && a < 50) g = p.job.pl === T.millId && p.job.role !== 'foreman' ? 'promo' : 'biz';
     else if (p.t[TR.amb] > 60 && a > 30 && p.rep > (cur === 'office' ? 16 : 20) && T.council.seats.indexOf(p.id) < 0) g = 'office';
     else if (h && !h.own && a < 50) g = 'home';
     else if (p.kids.some((k) => age(P(k)) < 18)) g = 'kids';
-    else if (a > 58 && p.job) g = 'retire';
+    else if (a > ST.tuneAt('retAge', C.y) - 5 && p.job) g = 'retire';
     else if (a > 40 && p.t[TR.soc] > 55 && ST.hashK(T.seed, p.id, 'fair') < 0.3) g = 'fair';
     if (!p.goal) p.goal = { k: g, since: C.day };
     else if (cur !== g && (goalDone(p, cur, a, h) || C.day - p.goal.since >= 365)) p.goal = { k: g, since: C.day };
@@ -1498,7 +1516,7 @@
     health(p, a);
     if (p.d || p.aw) return;
     // moving out of the parents' house
-    if (a >= 19 && a < 34 && h && h.m[0] !== p.id && p.pa.some((id) => id >= 0 && P(id).hh === p.hh) && (p.job && C.day - p.job.since > 300 || p.sp >= 0) && ch(0.03)) {
+    if (a >= 19 && a < 34 && h && h.m[0] !== p.id && p.pa.some((id) => id >= 0 && P(id).hh === p.hh) && (p.job && C.day - p.job.since > 300 || p.sp >= 0) && ch(ST.TUNE.lh.v)) {
       const home = ST.vacantHome(p, h.sav > 8000 ? h.sav * 0.15 : 2000), near = ST.vacantNear;
       if (home) { const mem = [p]; if (p.sp >= 0 && P(p.sp).hh === p.hh) mem.push(P(p.sp)); mem.slice().forEach((x) => x.kids.forEach((k) => { const c = P(k); if (c.hh === p.hh && mem.indexOf(c) < 0) mem.push(c); })); const nh = ST.mkHH(mem, home), hs = ST.headStart(p, h, nh); h.ten = Math.max(5, h.ten - 10); const told = (hs && ST.headStartTold(hs)) || ch(0.3); if (told || followed(p)) { const mo = near >= 0 ? { m: 1, p: home.i, x: { nr: near } } : { m: 1, p: home.i }, me = ev('movedout', [p.id], told ? mo : ST.fo(mo, p.id)); if (hs) ST.headStartEv(p, h, nh, me, hs); } }
     }

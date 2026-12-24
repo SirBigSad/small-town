@@ -30,6 +30,7 @@
       // known: { stage: [decades] }: the town is far off here for a reason a later stage fixes (tests/life.js gives KNOWN
       // until that stage's What's new id ships, then FAIL). The reason is in the row's note.
       if (opt.known) Object.keys(opt.known).forEach((st) => { if (opt.known[st].indexOf(dec) >= 0) { r.known = st; r.note = opt.why || r.note; } });
+      if (opt.iqr) r.iqr = opt.iqr; // (S8-D: how many years the middle half spans, [narrowest, widest])
       if (dec === 2020) r.after = 'hold';
       rows.push(r);
     });
@@ -48,8 +49,35 @@
   // Divorces per 1,000 people a year (1960 2.2, 1965 2.5, 1970 3.5, 1975 4.8, 1980 5.2, 1990 4.7, 2000 4.0, 2010 3.6, 2020 2.3).
   M('div', 'per 1000 people a year', 'NCHS', NVSS + ' (divorce rates)', { note: 'rises from the 1960s to the 1980s and falls after' }, [[1.5, 3.4], [2.8, 5.6], [3.8, 6.5], [3.2, 5.8], [2.8, 4.9], [2.2, 4.3], [1.6, 3.2]]);
   // Median age at first marriage (Census table MS-2): men 22.8, 23.2, 24.7, 26.1, 26.8, 28.2, 30.5; women 20.3, 20.8, 22.0, 23.9, 25.1, 26.1, 28.1.
-  M('afm-m', 'years', 'Census CPS', 'Table MS-2, estimated median age at first marriage', { note: 'country towns marry a year or so younger', known: { S8: [1960, 1970] }, why: 'the founding families came married, and the first marriages of the early years are newcomers marrying late; S8-D (when people marry) tunes marriage timing and the married share' }, [[21.3, 24], [21.8, 24.6], [23, 26], [24.4, 27.4], [25, 28.2], [26.3, 29.6], [28.4, 31.6]]);
-  M('afm-f', 'years', 'Census CPS', 'Table MS-2, estimated median age at first marriage', { note: 'country towns marry a year or so younger', known: { S8: [1960, 1970] }, why: 'the founding families came married, and the first marriages of the early years are newcomers marrying late; S8-D (when people marry) tunes marriage timing and the married share' }, [[19, 21.6], [19.4, 22], [20.4, 23.2], [22, 25.2], [23.2, 26.4], [24.2, 27.4], [26.2, 29.4]]);
+  M('afm-m', 'years', 'Census CPS', 'Table MS-2, estimated median age at first marriage', { iqr: [2, 9], note: 'country towns marry a year or so younger', known: { S8: [1960, 1970] }, why: 'the founding families came married, and the first marriages of the early years are newcomers marrying late; S8-D (when people marry) tunes marriage timing and the married share' }, [[21.3, 24], [21.8, 24.6], [23, 26], [24.4, 27.4], [25, 28.2], [26.3, 29.6], [28.4, 31.6]]);
+  M('afm-f', 'years', 'Census CPS', 'Table MS-2, estimated median age at first marriage', { iqr: [2, 9], note: 'country towns marry a year or so younger', known: { S8: [1960, 1970] }, why: 'the founding families came married, and the first marriages of the early years are newcomers marrying late; S8-D (when people marry) tunes marriage timing and the married share' }, [[19, 21.6], [19.4, 22], [20.4, 23.2], [22, 25.2], [23.2, 26.4], [24.2, 27.4], [26.2, 29.4]]);
+  // When people have children, retire and leave home, and what is rare (S8-D, Y5 and Y6), judged from SIM 14.
+  // afb: mothers' median age at a first birth (NCHS: about 21.8 in the 1960s, 22 in the 1970s, 23.5, 24.4, 24.9, 25.8,
+  // 27.3), country towns a year younger. cfr: children ever born to women of 45 to 49 (CPS fertility tables by birth
+  // cohort: about 2.4 for women born about 1915-1920, 3.0 to 3.2 for the 1930s, 2.0 from the 1950s). nm45: never
+  // married by 45 to 49 (CPS MS-1: about 5-7% in the 1960s, 15-19% now). remar5: married again within five years of a
+  // divorce (about half in the 1970s, a third by the 2010s; no single source: SOFT only). space: median years between a
+  // mother's births (NCHS birth intervals, about 2.5-3.5). lh: median age at leaving home for good. ret: men's median
+  // retirement age (BLS, Gendell and Siegel: about 65 in the 1960s, 63 in the 1980s, 62 to 63 in the 1990s, 64 to 65 now).
+  const T14 = { from: 14 }, FERT = 'Current Population Survey fertility supplement, children ever born by birth cohort of women';
+  M('afb', 'years', 'NCHS', NVSS + ' (mother\u2019s age at first birth)', { from: 14, iqr: [3, 11], note: 'country towns a year or so younger' }, [[19.8, 22.8], [20, 23], [21, 24.4], [21.8, 25.4], [22.2, 26], [23, 27], [24.4, 28.4]]);
+  M('cfr', 'children per woman of 45 to 49', 'Census CPS', FERT, T14, [[2.1, 3.1], [2.5, 3.5], [2.4, 3.4], [1.8, 2.5], [1.7, 2.4], [1.7, 2.4], [1.7, 2.4]]);
+  M('nm45-m', 'share of men 45 to 49', 'Census CPS', 'Table MS-1, marital status by age', T14, [[0.03, 0.1], [0.03, 0.1], [0.03, 0.1], [0.05, 0.12], [0.08, 0.17], [0.1, 0.21], [0.12, 0.24]]);
+  M('nm45-f', 'share of women 45 to 49', 'Census CPS', 'Table MS-1, marital status by age', T14, [[0.03, 0.09], [0.03, 0.08], [0.02, 0.08], [0.03, 0.1], [0.06, 0.14], [0.08, 0.17], [0.1, 0.2]]);
+  M('remar5', 'share of the divorced', 'NCHS', 'NSFG and CPS marital histories, remarriage after divorce (no clean match)', { from: 14, note: 'no clean source: SOFT only' }, [[0.35, 0.65], [0.35, 0.6], [0.3, 0.55], [0.28, 0.52], [0.25, 0.5], [0.2, 0.45], [0.18, 0.42]]);
+  M('space', 'years', 'NCHS', NVSS + ' (intervals between births)', { from: 14, iqr: [1, 4.5] }, [[1.8, 3.3], [2.1, 3.5], [2.3, 3.7], [2.3, 3.7], [2.3, 3.7], [2.3, 3.8], [2.3, 3.8]]);
+  const LHW = 'nearly every young person here leaves the family home on marrying or moving away; S10-D (who leaves, who comes back, and why) brings the leavers their reasons and the ages', LHS = 'Census CPS living arrangements of young adults (Table AD-1), and NLSY age at leaving home';
+  M('lh-m', 'years', 'Census CPS', LHS, { from: 14, known: { S10: [1960, 1970, 1980, 1990, 2000, 2010, 2020] }, why: LHW }, [[19, 22.5], [19, 22.5], [19, 23], [19, 23], [19, 23], [19, 24], [19.5, 24.5]]);
+  M('lh-f', 'years', 'Census CPS', LHS, { from: 14, known: { S10: [1960, 1970, 1980, 1990, 2000, 2010, 2020] }, why: LHW }, [[18, 21.2], [18, 21.4], [18.2, 21.8], [18.2, 22], [18.4, 22], [18.5, 22.8], [18.8, 23.4]]);
+  M('ret', 'years', 'BLS', 'Monthly Labor Review (Gendell and Siegel), median age at retirement of men; CPS after 2005', { from: 14, iqr: [0.5, 6] }, [[63.5, 66.5], [62.8, 65.4], [61.8, 64.4], [61.2, 64], [61.2, 64], [62.4, 65.4], [63.2, 66.2]]);
+  // The rare lives: only hi matters, about the real figure; tests/life.js lets a town reach three times it (its ceiling).
+  M('rare-mom45', 'share of births', 'NCHS', NVSS + ' (births by age of mother, 45 and over)', T14, [[0, 0.0015], [0, 0.001], [0, 0.0005], [0, 0.0006], [0, 0.0014], [0, 0.002], [0, 0.0027]]);
+  M('rare-dad70', 'share of births', 'NCHS', NVSS + ' (births by age of father, 70 and over)', T14, [[0, 0.0002], [0, 0.0002], [0, 0.0002], [0, 0.0002], [0, 0.0002], [0, 0.0003], [0, 0.0003]]);
+  M('rare-10kids', 'share of women past 45', 'Census CPS', FERT, T14, [[0, 0.01], [0, 0.01], [0, 0.008], [0, 0.004], [0, 0.002], [0, 0.002], [0, 0.002]]);
+  M('rare-wed4', 'share of the ever married', 'Census SIPP', 'Survey of Income and Program Participation: number, timing and duration of marriages', T14, [[0, 0.008], [0, 0.008], [0, 0.01], [0, 0.01], [0, 0.01], [0, 0.01], [0, 0.01]]);
+  M('rare-rewed90', 'share of the widowed who remarry', 'NCHS', NVSS + ' (remarriages by previous marital status and interval)', T14, [[0, 0.005], [0, 0.005], [0, 0.005], [0, 0.005], [0, 0.005], [0, 0.005], [0, 0.005]]);
+  M('rare-work85', 'share of people 85 and over', 'BLS', 'Current Population Survey, employment of people 85 and over', T14, [[0, 0.04], [0, 0.04], [0, 0.035], [0, 0.03], [0, 0.03], [0, 0.04], [0, 0.045]]);
+  M('rare-mayor30', 'share of mayor-years', 'ICMA', 'ICMA municipal form of government surveys, mayors\u2019 years in office (no clean match)', { from: 14, note: 'no clean source: SOFT only' }, [[0, 0.03], [0, 0.03], [0, 0.03], [0, 0.03], [0, 0.03], [0, 0.03], [0, 0.03]]);
   // People per home (1960 3.33, 1970 3.14, 1980 2.76, 1990 2.63, 2000 2.62, 2010 2.58, 2020 2.53).
   M('pph', 'people per home', 'Census', CEN + ': average household size', { dir: -1 }, [[3, 3.65], [2.85, 3.45], [2.5, 3.05], [2.4, 2.9], [2.35, 2.85], [2.3, 2.8], [2.25, 2.75]]);
   // Homes with one person (1960 13%, 1970 17%, 1980 23%, 1990 25%, 2000 26%, 2010 27%, 2020 28%).
@@ -160,5 +188,5 @@
 
   D.REAL = rows;
   // Every measure name a row may use. tests/life.js refuses a row with any other name, so a typo fails at once.
-  D.REALM = (D.MXM || []).concat(['birth', 'tfr', 'death', 'wed', 'div', 'afm-m', 'afm-f', 'pph', 'alone', 'single', 'three', 'ms-married', 'ms-widowed', 'ms-divorced', 'ms-never', 'wwork', 'church', 'drink', 'smoke', 'farms', 'burg', 'in', 'out', 'e0', 'imr', 'e0-gap', 'wid-f', 'wid-m', 'wid-yrs', 'sav', 'red', 'name-top10', 'name-same', 'name-fy', 'junior', 'surname-n', 'surname-top', 'bmo-q3', 'bmo-peak', 'wmo', 'wsat', 'dmo', 'jan1', 'dow-flat', 'drown-summer', 'fire-winter', 'bwkend']);
+  D.REALM = (D.MXM || []).concat(['birth', 'tfr', 'death', 'wed', 'div', 'afm-m', 'afm-f', 'afb', 'cfr', 'nm45-m', 'nm45-f', 'remar5', 'space', 'lh-m', 'lh-f', 'ret', 'rare-mom45', 'rare-dad70', 'rare-10kids', 'rare-wed4', 'rare-rewed90', 'rare-work85', 'rare-mayor30', 'pph', 'alone', 'single', 'three', 'ms-married', 'ms-widowed', 'ms-divorced', 'ms-never', 'wwork', 'church', 'drink', 'smoke', 'farms', 'burg', 'in', 'out', 'e0', 'imr', 'e0-gap', 'wid-f', 'wid-m', 'wid-yrs', 'sav', 'red', 'name-top10', 'name-same', 'name-fy', 'junior', 'surname-n', 'surname-top', 'bmo-q3', 'bmo-peak', 'wmo', 'wsat', 'dmo', 'jan1', 'dow-flat', 'drown-summer', 'fire-winter', 'bwkend']);
 })(typeof window !== 'undefined' ? (window.ST = window.ST || {}) : (global.ST = global.ST || {}));

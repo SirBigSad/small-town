@@ -24,6 +24,7 @@
       { t: 'Growing old: the car keys, a neighbor bringing supper, and Pleasant View, the nursing home in Milford.', try: 'Open someone over 80. The Now tab may say “Doesn’t drive any more” or that someone brings supper.' },
       { t: 'Some homes are hard ones. Only you know, until a neighbor, a sister or the police step in.', try: 'Town tab, Only you know: look for the chip Behind closed doors (most towns have none or one). Check that the words are plain and that Roger says nothing.' },
       'The council looks at where the town’s money is heading before it cuts or raises a tax.',
+      { t: 'Lives keep real timing: people marry younger in the early years and later as time goes on. They retire at the age of their day, and odd lives stay rare.', try: 'Open someone retired: under the name it may say “Retired in 1994”. Then News, Past years: open a wedding of the 1970s and one of the 2010s, and compare the ages.' },
       'Not yet tried on a phone.'
     ]
   };

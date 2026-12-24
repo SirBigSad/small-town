@@ -55,7 +55,7 @@ const sentences = (b) => b.split(/(?<=[.!?…][”’"]?)\s+(?=[⟦“"‘A-Z0-9
 const PROF = '(he|him|his|hers|himself|He|His|Him)';
 const PROMARK = new RegExp('⟦' + PROF + ':(\\d+)⟧([A-Za-z]+)', 'g');
 const LITERAL = /\b(he|she|his|her|him|hers|himself|herself|He|She|His|Her|Him|Himself|Herself)\b/;
-const DOUBLE_OK = { 'had had': 1, 'that that': 1, 'choo choo': 1 }; // ("Chattanooga Choo Choo", a song of 1941 in data.js)
+const DOUBLE_OK = { 'had had': 1, 'that that': 1, 'choo choo': 1, 'bye bye': 1 }; // ("Chattanooga Choo Choo" and "Bye Bye Blackbird", songs in data.js)
 const AN_OK = /^(hour|honest|honor|honour|heir|herb)/i, A_OK = /^(uni|use|usu|uti|ure|eu|ewe|one|once|u-|ufo|uk\b|us\b|ura)/i;
 const ONE = /\b1 ([a-z]+)\b/g, ONE_OK = /(ss|us|is|ous|ics)$|^(news|series|species|sometimes|always)$/;
 const BANNED = /[Tt]own screen|\bMore,|\b[Ww]heel\b|[Tt]he frog|Catch up button/;
