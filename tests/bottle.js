@@ -272,7 +272,9 @@ function selftest() {
   const dir = path.join(__dirname, 'bottles'); let fails = 0;
   const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) fails++; };
   const files = fs.existsSync(dir) ? fs.readdirSync(dir).filter((f) => /\.(zip|json|gz)$/.test(f)) : [];
-  ok(files.length <= 20 && files.every((f) => fs.statSync(path.join(dir, f)).size < 1024 * 1024), 'tests/bottles/ holds at most 20 bottles, each under 1 MB (' + files.length + ')');
+  // (1.1 MB from S7-D: seed 7's town after its past holds more people and more of the dead, and its bottle read 1,028 KB;
+  // the owner: "I'm not too worried about speed and size")
+  ok(files.length <= 20 && files.every((f) => fs.statSync(path.join(dir, f)).size < 1.1 * 1024 * 1024), 'tests/bottles/ holds at most 20 bottles, each under 1.1 MB (' + files.length + ')');
   files.forEach((f) => { const r = check(path.join(dir, f), { days: 30 }); ok(!r.bad, f + ' opens, agrees with the phone where it can, and plays 30 days'); });
   const s7 = path.join(dir, 'seed7.zip');
   if (!fs.existsSync(s7)) { ok(false, 'tests/bottles/seed7.zip is missing (node tests/bottle.js --make 7)'); return fails; }

@@ -484,6 +484,7 @@
     p.d = C.day; if (p.preg) p.preg = null; p.dh = hour != null ? hour : cause === 'in their sleep' ? ri(6) : SUDDEN[cause] ? 6 + ri(16) : ri(24); p.cz = cause;
     // A sudden death names what was wrong with the heart, the lungs or the blood pressure, wherever it happens (I28).
     if (SUDDEN[cause]) causes = (causes || []).concat(condEv(p, ['heart', 'lungs', 'bp'])); p.bur = 1; ST.nameDrop(p);
+    if (a < 5 && ST.kidCause) { const kc = ST.kidCause(T, p); if (kc > 0) causes = (causes || []).concat([kc]); } // a child's death cites the birth, else the parents' wedding (S7-D, the law b-baby-death)
     const e = ev('death', [p.id], { m: notable ? 4 : 3, c: causes, h: p.dh, x: { c: cause, a: Math.floor(a) } });
     p.dEv = e; if (!away) T.yr.d++;
     if (ST.foundLate) ST.foundLate(p, e, away); // found days later, living alone (S5-B, sim8.js)
@@ -1267,6 +1268,8 @@
     }
     const doc = ST.firstLot('clinic').biz.staff.some((id) => P(id).job.role === 'doctor');
     let q = a < 30 ? ST.TUNE.ill.v : ST.TUNE.illo.v * Math.exp(ST.TUNE.illk.v * (a - 30));
+    if (p.sex === 'm') q *= ST.tuneAt('illM', a); // men fall ill more (S7-D, Y4)
+    if (a < 85) q *= Math.pow(1.08 / ST.WY(C.y).med, ST.TUNE.illera.v); // and everyone more before medicine got better
     q *= (1 + p.drink * 0.5) * (doc ? 1 : 1.25) * (p.grief > 150 && a > 70 ? 2 : 1) * ST.X.risk(p) * (ST.creekRisk ? ST.creekRisk(p) : 1); // (the creek below the mill, S3 review)
     // Winter is hardest on the old (S5-D, Y11: D.DMO, mean 1 over the year): the sudden deaths of those over 60 come
     // more in the cold months, while a long illness starts as often in any month (it ends months later, so weighting its

@@ -1363,7 +1363,7 @@
   ST.hook('die', (p) => { p.fv = null; p.fe = null; });
   ST.hook('day', (C) => {
     const T = ST.T, A = ST.calDays(T, C.y), ps = A.p[C.doy], hs = A.h[C.doy], old = ST.upSkip(T, C, true); // (a save from before S5-D had them on January 1)
-    if (ps) for (let i = 0; i < ps.length; i++) { const p = T.P[ps[i]]; if (p.d) continue; favTidy(T, p); if (old) continue; if (p.aw) ST.awayYear(p); else ST.moveAway1(p); }
+    if (ps) for (let i = 0; i < ps.length; i++) { const p = T.P[ps[i]]; if (p.d) continue; favTidy(T, p); if (old) continue; if (p.aw) ST.awayYear(p); else { ST.moveAway1(p); if (ST.dreamYear) ST.dreamYear(p); } }
     if (hs && !old) for (let i = 0; i < hs.length; i++) { const h = T.H[hs[i]]; ST.moveAwayHH(h); ST.sendHomeYear(T, h); }
     if (old) return;
     if (C.doy === A.hwy) ST.highway();

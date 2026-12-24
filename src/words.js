@@ -642,6 +642,11 @@
   const STILL = ['Still the talk of the town.', 'In case you missed it.', 'People are still talking about this one.', 'You heard about this, right?', 'Folks keep bringing this one up.', 'This one’s still going round.', 'Did you catch this one?', 'Everybody’s still on about this.'];
   const QUIETDAY = [{ text: 'Quiet day. Small towns have them.', pose: 'talk', act: null, arg: null, label: '' }, { text: 'Nothing much going on. I like it that way.', pose: 'talk', act: null, arg: null, label: '' }, { text: 'A slow day in town. Even the dogs are napping.', pose: 'idle', act: null, arg: null, label: '' }];
   W.ROGERVARY = { LEAD1: LEAD1, LEADBIG: LEADBIG, LEADBAD: LEADBAD, STILL: STILL, QUIETDAY: QUIETDAY };
+  // A child under five who died (S7-D, Y4): Roger says nothing about it beyond staying close (the R42 rule), never a
+  // joke and never the cause; the toast shows no frog.
+  W.childLoss = (e) => !!(e && e.k === 'death' && e.x && e.x.a != null && e.x.a < 5);
+  const QUIETK = { text: 'Roger stays close.', pose: 'sad' };
+  W.QUIET = QUIETK;
   W.rogerLine = (A, n) => {
     use(A); n = n || 0; const now = A.now(), T = ST.T, V = A.V || {};
     if (A.S.paused) return { text: 'Town’s on pause. Tap me to wake it up.', pose: 'sleep', act: 'roger', arg: 'wake', label: 'Wake it up' };
@@ -659,11 +664,13 @@
         const so = { went: (span, name) => W.vary('roger:went', [span + ' went by in ' + name + '.', span + ' passed in ' + name + '.', span + ' came and went in ' + name + '.'], fk),
           quiet: W.vary('roger:awayq', ['Nothing much happened.', 'Not a lot to report.', 'All quiet, mostly.', 'Nobody did anything too exciting.', 'Small towns have their quiet spells.'], fk),
           big: W.vary('roger:awayb', ['The big news: ', 'The biggest thing: ', 'Here’s the big one: '], fk), most: W.vary('roger:awaym', ['Mostly this: ', 'The main thing: ', 'Here’s what happened: '], fk) };
+        if (evs.some(W.childLoss)) return { text: QUIETK.text, pose: QUIETK.pose, act: 'wheel', arg: 'catch', label: 'See what happened' };
         const t = firstSentences(W.plainNames(ST.awayStory(evs, V.away, PLAIN, so)), 2, 170);
         return { text: t, pose: top ? W.poseFor(top) : 'wave', act: 'wheel', arg: 'catch', label: 'See what happened' };
       }
       return W.cache('roger0', () => {
         const today = T.E.filter((e) => e.d === now.day && e.m >= 2 && ST.visible(e, now) && ST.printable(e)).sort((a, b) => b.m - a.m || b.h - a.h);
+        if (today.length && today.some(W.childLoss)) { const c0 = today.find(W.childLoss); return { text: QUIETK.text, pose: QUIETK.pose, act: 'event', arg: c0.i, label: 'Read it' }; }
         if (today.length) {
           const N = numw(today.length), nl = N.toLowerCase(), t0 = today[0], pz = W.poseFor(t0), ct = ST.cat(t0), bad = pz === 'sad' || pz === 'squint' || ct === 'loss' || ct === 'trouble' || ct === 'weather' || BADK[t0.k];
           const lead = W.vary(today.length === 1 ? (t0.m >= 4 ? (bad ? 'roger:bad' : 'roger:big') : 'roger:one') : 'roger:many', today.length === 1 ? (t0.m >= 4 ? (bad ? LEADBAD : LEADBIG) : LEAD1) : [N + ' things made the paper today.', nl === 'two' ? 'Two stories in the paper today.' : N + ' stories in today’s paper.', 'The paper has ' + nl + ' stories today.'], t0.i);
@@ -866,7 +873,8 @@
   W.ageParts = (p, day) => {
     day = day == null ? ST.T.day : day; const d = day - p.b, a = ST.age(p, day);
     if (a >= 1) return { n: String(a), u: a === 1 ? 'year old' : 'years old' };
-    if (d < 60) return { n: String(Math.max(0, d)), u: d === 1 ? 'day old' : 'days old' };
+    if (d < 14) return { n: String(Math.max(0, d)), u: d === 1 ? 'day old' : 'days old' };
+    if (d < 60) return { n: String(Math.floor(d / 7)), u: 'weeks old' };
     const m = Math.floor(d / 30.44); return { n: String(m), u: 'months old' };
   };
 
@@ -973,6 +981,8 @@
         pa.forEach((q) => { if (!q.d) ids.push(q.id); });
       }
     }
+    // A child who died young: how long they lived (S7-D, Y4).
+    if (p.d && p.d - p.b < 5 * 365.25) parts.push('Lived ' + (p.d - p.b < 365.25 ? ST.babyLived(p, p.d) : (age === 1 ? 'a year' : lw(age) + ' years')));
     if (!parts.length) parts.push(p.d ? 'No family on record' : age >= 18 ? 'No family left in town' : 'Living with family');
     const text = parts.join(' · '), plain = W.plainNames(text);
     return { text: text, plain: plain, short: W.plainNames(parts[0]), ids: ids.filter((id, i, a) => a.indexOf(id) === i).slice(0, 3) };
@@ -1434,7 +1444,7 @@
     const x = e.x || {}, cw = ST.CASEWORD || {}, w0 = P(e.w[0]);
     // S2-C (R43): from 2014 the paper says what it was (x.od 2); the town's first is news of its own.
     if (e.k === 'death' && w0 && x.od === 2) return (x.first && !W.soft() ? 'The town’s first overdose death: ' : 'Pills claim ') + nameAt(w0.id, e) + ', ' + x.a;
-    if (e.k === 'death' && w0 && x.a != null) return nameAt(w0.id, e) + ', ' + x.a;
+    if (e.k === 'death' && w0 && x.a != null) return nameAt(w0.id, e) + ', ' + (x.a < 1 ? ST.babyLived(w0, e.d) + ' old' : x.a);
     if (e.k === 'birth' && w0) return 'Welcome, ' + nameAt(w0.id, e);
     if (e.k === 'wedding' && w0 && P(e.w[1])) return nameAt(w0.id, e) + ' weds ' + nameAt(e.w[1], e);
     if (e.k === 'election' && w0) { const n = ST.lnAt(w0, e.i); return x.changed ? n + (x.lose >= 0 ? ' wins the mayor’s chair' : ' is the new mayor') : n + ' keeps the mayor’s chair' + (x.lose >= 0 ? '' : ', unopposed'); }
@@ -1833,6 +1843,7 @@
     const fk = (item.key || (item.e ? item.e.i : '')) + ':' + (k || 0), v = (id, l) => W.vary('catch:' + id, l, fk);
     if (who) return { text: v('yours', ['This one’s about ' + who.fn + ', one of your people.', 'One for you: it’s about ' + who.fn + '.', who.fn + '! You follow ' + ST.pro(who, 'him') + '.']), pose: item.pose };
     if (item.kind === 'births') return { text: item.evs.length > 3 ? v('births4', ['So many babies!', 'A baby boom!', 'Babies everywhere!']) : v('births', ['More babies!', 'New babies in town.', 'Some new little ones.', 'Tiny new neighbors!', 'The town got a little bigger.']), pose: 'cheer' };
+    if ((item.kind === 'deaths' || item.kind === 'one') && (item.evs || [item.e]).some(W.childLoss)) return QUIETK;
     if (item.kind === 'deaths') return { text: v('deaths', ['We lost a few people.', 'Some goodbyes in this one.', 'A few people are gone.', 'A few empty chairs now.', 'Some sad goodbyes.']), pose: 'sad' };
     if (item.kind === 'weddings') return { text: v('weddings', ['Wedding bells, more than once.', 'More than one wedding!', 'A lot of “I do” going around.', 'Rice all over the church steps.', 'Weddings, plural!']), pose: 'blush' };
     // A closing folded in with the comings and goings: Roger still says the crowd has nowhere to go.
@@ -2068,6 +2079,7 @@
       const lt = n === 1 ? 'one little thing' : numw(n).toLowerCase() + ' little things';
       return { text: lead + ' ' + W.vary('skip:small', ['Nothing big, but ' + lt + ' happened.', 'Nothing big. Just ' + lt + '.', 'Only ' + lt + ', nothing big.'], end.days + ':' + n), pose: 'talk' };
     }
+    if (W.childLoss(end.e)) return { text: lead + ' ' + QUIETK.text, pose: QUIETK.pose };
     const t = W.historyLine(end.e) || W.headline(end.e);
     return { text: lead + ' ' + t, pose: W.poseFor(end.e) };
   };

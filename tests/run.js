@@ -66,6 +66,17 @@ if (ST.tagRef) { const cnt = (k) => T.E.filter((e) => e.k === k).length, c = T.c
 if (ST.ffOf) { const cnt = (k) => T.E.filter((e) => e.k === k).length, fs = T.E.filter((e) => e.k === 'funeral' && e.x && e.x.n > 0).map((e) => e.x.n), aa = (T.G || []).find((g) => g.k === 'aa' && !g.gone);
   console.log('funerals kept', fs.length, 'turnout avg', fs.length ? Math.round(fs.reduce((a, b) => a + b, 0) / fs.length) : 0, 'max', fs.length ? Math.max.apply(null, fs) : 0, 'record', T.funRec ? T.funRec.n : '-', '| carers', live.filter((p) => ST.caringNow && ST.caringNow(p)).length, '| aa members', aa ? aa.m.length : 0, '| regrets', live.filter((p) => p.rg && p.rg.length).length,
     '| family feuds', (T.ff || []).map((f) => f.a + '/' + f.b + ':' + f.heat).join(' ') || 'none', 'raised to hate', live.filter((p) => p.sh && p.sh.some((x) => /^Raised to hate/.test(x))).length, 'like a parent', live.filter((p) => p.sh && p.sh.some((x) => /^(Like|Nothing like) /.test(x))).length, 'second generation', live.filter((p) => p.gen >= 2).length, '| kept: feudended', cnt('feudended'), 'forbidden', cnt('forbidden'), 'skipped', cnt('skipped')); }
+// S7-D (Y4): babies lost and life expectancy by sex, by decade (an abridged life table of the deaths here against the
+// people here each year, as tests/life.js pools it), and the town at 75 years (the end of its past, then one played year
+// would be later: population now).
+{ const dec = {}, add = (d, k, v) => { const o = dec[d] = dec[d] || { b: 0, inf: 0, px: { m: {}, f: {} }, dx: { m: {}, f: {} } }; if (k === 'b') o.b += v; else if (k === 'inf') o.inf += v; };
+  const B = [0, 1, 5, 15, 25, 35, 45, 55, 65, 75, 85], band = (a) => { let j = 0; for (let i = 0; i < B.length; i++) if (a >= B[i]) j = i; return j; };
+  // (from everyone's dates, not the kept events, which the past thins: births here, and deaths here)
+  T.P.forEach((p) => { if (p.nat || (p.arr && p.arr === p.b)) add(Math.floor(ST.year(p.b) / 10) * 10, 'b', 1); if (p.d && !(p.aw && p.aw <= p.d)) { const d = Math.floor(ST.year(p.d) / 10) * 10, a = (p.d - p.b) / 365.25; if (a < 1) add(d, 'inf', 1); add(d); const o = dec[d].dx[p.sex === 'f' ? 'f' : 'm']; o[band(a)] = (o[band(a)] || 0) + 1; } });
+  // People-years from everyone's dates (here from arrival or birth to death, leaving or today), by band, per decade.
+  T.P.forEach((p) => { const s0 = Math.max(p.arr || p.b, p.b), s1 = Math.min(p.d || T.day, p.aw || T.day, T.day); if (s1 <= s0) return; for (let y = ST.year(s0); y <= ST.year(s1); y++) { const a0 = Math.max(s0, ST.dnum(y, 0, 1)), a1 = Math.min(s1, ST.dnum(y + 1, 0, 1)); if (a1 <= a0) continue; const d = Math.floor(y / 10) * 10; add(d); const o = dec[d].px[p.sex === 'f' ? 'f' : 'm'], j = band((a0 - p.b) / 365.25); o[j] = (o[j] || 0) + (a1 - a0) / 365.25; } });
+  const e0 = (o, sx) => { let l = 1, t = 0; for (let j = 0; j < B.length; j++) { const py = o.px[sx][j] || 0; if (py < 5) return '-'; const m = (o.dx[sx][j] || 0) / py; if (j === B.length - 1) { t += m > 0 ? l / m : l * 10; break; } const n = B[j + 1] - B[j], ax = j ? n / 2 : 0.1, q = Math.min(1, n * m / (1 + (n - ax) * m)); t += n * (l - l * q) + ax * l * q; l -= l * q; } return Math.round(t); };
+  console.log('babies lost / born by decade', Object.keys(dec).filter((d) => +d >= 1960).sort().map((d) => d + 's:' + dec[d].inf + '/' + dec[d].b).join(' '), '| life expectancy men/women by decade', Object.keys(dec).filter((d) => +d >= 1960).sort().map((d) => d + 's:' + e0(dec[d], 'm') + '/' + e0(dec[d], 'f')).join(' '), '| people after the past', T.live.length, '| widowed living', live.filter((p) => p.sp < 0 && p.wid != null).length); }
 console.log('budget hist', (T.bud.hist || []).join(' '));
 console.log('budget', Math.round(T.bud.cash), 'rate', T.bud.rate, 'cuts', T.bud.cut, '| hv', T.hv, 'leak', T.leak, 'mapN', T.mapN, '| lore', T.lore.length, 'trad', T.trad.map((t) => t.n).join(','), '| milford', JSON.stringify(T.N.rec), T.N.plant);
 const bz = T.L.filter((l) => l.biz && !l.biz.pub && !l.biz.closed && l.k !== 'mill'); console.log('biz', bz.map((l) => l.k + ':' + Math.round(l.biz.cash / 1000) + 'k/r' + l.biz.red + '/p' + Math.round(l.biz.pr || 0)).join(' '));
@@ -100,7 +111,7 @@ console.log('hobby people', live.filter((p) => p.hb && Object.keys(p.hb).length)
 // one town is a small group, so most misses read SOFT). Judged as SIM 6 at least, the stage its rows start in.
 {
   const sim = Math.max(ST.SIM, 6), J = LIFE.judge(LIFE.rowsFrom(ST.D.REAL), LIFE.aggregate([lifeTab]), { sim: sim }), n = (v) => J.filter((r) => r.verdict === v).length;
-  console.log('Real life (this past, judged as SIM ' + sim + '): ' + n('OK') + ' OK, ' + n('SOFT') + ' SOFT (' + J.filter((r) => r.verdict === 'SOFT' && r.far).length + ' would fail once checked), ' + n('FAIL') + ' FAIL, ' + n('SKIP') + ' SKIP');
+  console.log('Real life (this past, judged as SIM ' + sim + '): ' + n('OK') + ' OK, ' + n('SOFT') + ' SOFT (' + J.filter((r) => r.verdict === 'SOFT' && r.far).length + ' would fail once checked), ' + n('FAIL') + ' FAIL, ' + n('SKIP') + ' SKIP' + (n('FAIL') ? ' (' + J.filter((r) => r.verdict === 'FAIL').map((r) => r.id).join(', ') + ')' : ''));
 }
 // Money in and out of town last year (S0.7-A): a copy plays one year with the ledger on; the real town is left as it was.
 if (ARGS.indexOf('--ledger') >= 0) {

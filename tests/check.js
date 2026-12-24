@@ -6,6 +6,8 @@ const fail = (m) => { fails++; if (fails < 25) console.log('FAIL', m); };
 // The check itself is in src/audit.js, so the Town health check on the phone runs the very same one. It ends with the
 // laws of the town (src/laws.js), judged by the version the town was founded in: tests/found.js marks it ST.SIM.
 function audit(T, tag) { ST.audit(T).forEach((m) => fail(tag + ' ' + m)); }
+// S7-D (Y4): over the three towns' 75 years (the past and 15 played), at least one baby dies before the first birthday.
+let infDead = 0; ST.hook('die', (p) => { if (ST.C.day - p.b < 365.25) infDead++; });
 [3, 7, 19].forEach((seed) => {
   const T = found(seed);
   audit(T, 'seed ' + seed + ' after history:');
@@ -20,6 +22,7 @@ function audit(T, tag) { ST.audit(T).forEach((m) => fail(tag + ' ' + m)); }
   audit(T2, 'seed ' + seed + ' after 15 more years:');
   console.log('seed', seed, 'ok so far. people here', T2.live.length, 'events', T2.E.length, 'save KB', Math.round(ST.pack().length / 1024));
 });
+if (!infDead) fail('no baby died before the first birthday in three towns\' 75 years (S7-D)'); else console.log('Babies lost before the first birthday in three towns\' 75 years: ' + infDead + '.');
 if (fails) { console.log(fails + ' problems'); process.exit(1); }
 console.log('All checks passed.');
 // S1-0: every town knows the version it was founded in, wherever it is founded (ST.newTown sets T.sim), and a new town

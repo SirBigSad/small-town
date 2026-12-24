@@ -19,6 +19,7 @@
       { t: 'When someone is laid up, the town decides who brings the soup, and remembers.', try: 'Open someone just home from the hospital or just widowed: Who came by on the Now tab, with what each brought. A life in numbers counts the dishes taken to a family after a death.' },
       { t: 'Who comes to the funeral sums up a life: about how many came, the six pallbearers, and the one who stayed away. Casseroles on the porch for a week after.', try: 'Open News after a death and wait for the funeral (three to five days, never a Sunday): its page says about how many came, shows the pallbearers with their faces and anyone who wasn’t there.' },
       { t: 'Feuds are handed down: two families who can’t stand each other, children raised to hate the other name, a shop one side won’t go into, a wedding at the town hall with the fathers home, and a grandchild who ends it.', try: 'Open the Town tab, Bad blood: Family feuds at the top, each with the year it began and how. Open a young person from one of the families, then Details: Shaped by says “Raised to hate the …”.' },
+      { t: 'Who dies, and when, now matches real towns: women outlive men, and in the early years some babies are lost.', try: 'Open News, Past years, and a decade in the 1960s or 1970s: a baby’s death says how old in weeks or months, never “aged 0”, and Roger only stays close.' },
       'Not yet tried on a phone.'
     ]
   };

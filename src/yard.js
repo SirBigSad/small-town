@@ -87,6 +87,30 @@
   // towns a year or two lower from the 1990s. Judged once S7-D models who dies, at what age, of what (Y4).
   M('e0', 'years', 'NCHS', 'United States life tables', { from: 13, adjSrc: 'NCHS: nonmetro life expectancy below metro from the 1990s' }, [[67.5, 72], [68.5, 73], [71.5, 76], [73, 77, 0.99], [74, 78.5, 0.985], [75.5, 80, 0.98], [74, 79, 0.98]]);
 
+  // Who dies, at what age (S7-D, Y4), judged from SIM 13. mx-<sex>-<band>: deaths per 1,000 people a year by age band
+  // (0 under 1, 1 for 1 to 4, 5 for 5 to 14, then ten-year bands to 85 and over), from the NCHS death rates by age and
+  // sex (Vital Statistics, mortality; written from memory: decade values about 1965, 1975, ... 2022), banded from three
+  // quarters to 1.3 times the figure; country towns die a sixth more from the 1990s (adj 1.16). imr: babies who die
+  // before their first birthday per 1,000 born (1960s about 24, 1970s 16, 1980s 11, 1990s 8, 2000s 7, 2010s 6, 2020s 5.5).
+  // e0-gap: years women outlive men at birth (1960s 6.6, 1970s 7.7, 1980s 7.1, 1990s 6.2, 2000s 5.3, 2010s 4.9, 2020s 5.5).
+  // wid-f, wid-m: women and men 65 and over who are widowed (Census CPS MS-1: about half the women in the 1960s, a third
+  // by the 2020s; men a fifth falling to about a tenth). wid-yrs: the middle number of years a widow lives on after her
+  // husband (SOFT only: censored by the years on record).
+  const LT = 'Vital Statistics of the United States, mortality: death rates by age and sex', MXB = [0, 1, 5, 15, 25, 35, 45, 55, 65, 75, 85];
+  const MXV = {
+    m: [[29, 1.2, 0.55, 1.5, 2, 4, 10, 23, 49, 100, 210], [23, 0.9, 0.5, 1.9, 2.2, 4, 9.6, 23, 49, 101, 180], [14, 0.72, 0.37, 1.7, 2, 3, 7.7, 18, 41, 88, 190], [10.5, 0.52, 0.29, 1.5, 2, 3.1, 6.1, 15, 35, 80, 180],
+      [7.6, 0.36, 0.21, 1.2, 1.4, 2.6, 5.4, 12, 30, 69, 165], [6.6, 0.29, 0.14, 1.2, 1.5, 2.2, 5, 10.4, 22, 54, 145], [5.8, 0.27, 0.15, 1.4, 2.3, 3.3, 6.4, 13.5, 26, 59, 160]],
+    f: [[22.5, 0.98, 0.37, 0.6, 1.1, 2.3, 5.3, 11, 28.7, 76, 191], [18, 0.75, 0.32, 0.7, 1, 2.3, 5.2, 11, 26, 67, 157], [11.4, 0.55, 0.22, 0.57, 0.76, 1.6, 4.1, 9.1, 20.7, 54, 147], [8.6, 0.41, 0.19, 0.49, 0.74, 1.4, 3.4, 8.3, 19.8, 50, 140],
+      [6.2, 0.29, 0.15, 0.43, 0.64, 1.5, 3.1, 7.7, 19.6, 50, 145], [5.4, 0.24, 0.11, 0.42, 0.66, 1.3, 3, 6.4, 15, 39, 129], [4.9, 0.22, 0.11, 0.5, 1, 1.8, 3.9, 8, 17, 42, 138]]
+  };
+  D.MXB = MXB; D.MXM = [];
+  ['m', 'f'].forEach((sx) => MXB.forEach((b, j) => { const m = 'mx-' + sx + '-' + b; D.MXM.push(m); M(m, 'per 1000 people a year', 'NCHS', LT, { from: 13, adjSrc: RURAL }, MXV[sx].map((row, i) => [row[j] * 0.75, row[j] * 1.3, i >= 3 ? 1.16 : 1])); }));
+  M('imr', 'per 1000 babies born', 'NCHS', 'Vital Statistics of the United States, infant mortality rates', { from: 13 }, [[20, 27], [13, 20], [9, 13], [6.5, 9.5], [6, 8], [5, 7], [5, 6.5]]);
+  M('e0-gap', 'years', 'NCHS', 'United States life tables (women\u2019s life expectancy at birth less men\u2019s)', { from: 13 }, [[6, 8], [6.8, 8.6], [6.2, 8], [5.2, 7.2], [4.4, 6.2], [4, 6], [4.5, 6.5]]);
+  M('wid-f', 'share of women 65 and over', 'Census CPS', 'Table MS-1, marital status of people 65 and over', { from: 13, known: { S8: [1990, 2000] }, why: 'in the 1990s and 2000s the women over 65 are the founding wives just past 65, and a wife here is as old as her husband (real husbands are two or three years older); S8-D (when people marry) brings the age gap' }, [[0.44, 0.6], [0.44, 0.6], [0.42, 0.58], [0.4, 0.56], [0.36, 0.52], [0.3, 0.46], [0.25, 0.4]]);
+  M('wid-m', 'share of men 65 and over', 'Census CPS', 'Table MS-1, marital status of people 65 and over', { from: 13 }, [[0.13, 0.27], [0.12, 0.25], [0.09, 0.2], [0.09, 0.19], [0.09, 0.19], [0.07, 0.17], [0.06, 0.16]]);
+  M('wid-yrs', 'years', 'Census', 'Census and SSA: years from widowhood to death (median, about 12 to 15 for women)', { from: 13 }, [[6, 18], [6, 18], [7, 18], [8, 18], [8, 18], [8, 18], [8, 18]]);
+
   // Money (S1.2-B, the levels S0.7-A left for the real-life check). No published series maps cleanly onto a home's savings
   // in the town, so both are wide and unchecked. sav: the middle home's savings in 1990 dollars (the town counts in 1990
   // dollars), banded at a few weeks to several months of the Census median household income (about $29,900 in 1990 dollars
@@ -136,5 +160,5 @@
 
   D.REAL = rows;
   // Every measure name a row may use. tests/life.js refuses a row with any other name, so a typo fails at once.
-  D.REALM = ['birth', 'tfr', 'death', 'wed', 'div', 'afm-m', 'afm-f', 'pph', 'alone', 'single', 'three', 'ms-married', 'ms-widowed', 'ms-divorced', 'ms-never', 'wwork', 'church', 'drink', 'smoke', 'farms', 'burg', 'in', 'out', 'e0', 'sav', 'red', 'name-top10', 'name-same', 'name-fy', 'junior', 'surname-n', 'surname-top', 'bmo-q3', 'bmo-peak', 'wmo', 'wsat', 'dmo', 'jan1', 'dow-flat', 'drown-summer', 'fire-winter', 'bwkend'];
+  D.REALM = (D.MXM || []).concat(['birth', 'tfr', 'death', 'wed', 'div', 'afm-m', 'afm-f', 'pph', 'alone', 'single', 'three', 'ms-married', 'ms-widowed', 'ms-divorced', 'ms-never', 'wwork', 'church', 'drink', 'smoke', 'farms', 'burg', 'in', 'out', 'e0', 'imr', 'e0-gap', 'wid-f', 'wid-m', 'wid-yrs', 'sav', 'red', 'name-top10', 'name-same', 'name-fy', 'junior', 'surname-n', 'surname-top', 'bmo-q3', 'bmo-peak', 'wmo', 'wsat', 'dmo', 'jan1', 'dow-flat', 'drown-summer', 'fire-winter', 'bwkend']);
 })(typeof window !== 'undefined' ? (window.ST = window.ST || {}) : (global.ST = global.ST || {}));

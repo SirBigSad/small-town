@@ -87,6 +87,13 @@
     T.P.forEach((p) => { if (p.d && lv[p.id]) out.push({ who: [p.id], what: nm(p) + ' is dead but still counted among the living' }); });
     return out;
   });
+  // S7-D (Y4): a child who dies under five is a death in a family, on record from the birth or the parents' wedding.
+  law('b-baby-death', 'b', 'Every death of a child under five cites the birth, or the parents’ wedding', 13, 'events', (T) => T.E.filter((e) => {
+    if (e.k !== 'death' || !e.x || !(e.x.a < 5) || !e.w.length) return false; const p = T.P[e.w[0]]; if (!p) return false;
+    const c = e.c || [], wed = (x) => { const w = T.ei[x]; return !!(w && w.k === 'wedding' && p.pa.every((id) => id < 0 || w.w.indexOf(id) >= 0)); };
+    if (c.some((x) => x === p.bEv || wed(x))) return false;
+    return !!(p.bEv && T.ei[p.bEv]) || !c.length;
+  }).map((e) => ({ who: [e.w[0]], what: nm(T.P[e.w[0]]) + ' died a child, and the death names neither the birth nor the parents’ wedding' })));
   law('b-twins', 'b', 'A mother’s babies born less than 280 days apart are twins, born the same day', 6, 'state', (T) => {
     // A town upgraded to these rules is judged on the children who came after (born, or arrived with a family): the ones
     // made before were made under the old ones (S1.2-C fixed how founding and newcomer families space their children).

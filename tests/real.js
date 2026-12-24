@@ -687,6 +687,28 @@ EXPECT.push(
     return S7C.hiN < 10 || S7C.hiS / S7C.hiN > S7C.loS / S7C.loN ? null : 'turnout does not rise with standing (' + (S7C.hiS / S7C.hiN).toFixed(1) + ' for the better thought of against ' + (S7C.loS / S7C.loN).toFixed(1) + ')';
   }, 'feuds pass to children, habits to the next generation, pallbearers at most funerals and turnout rises with standing']
 );
+// S7-D (Y4): who dies, at what age. S7D pools the three founded towns' pasts: every death under 5 cites the birth or the
+// parents' wedding (and there are at least 3 of them), and men die younger than women (the average age at death of
+// those who died here past 20).
+const S7D = { kid: 0, m: 0, mn: 0, f: 0, fn: 0, towns: 0 };
+EXPECT.push(
+  ['S7', (T, w) => {
+    for (const e of T.E) {
+      if (e.k !== 'death' || !e.x || !(e.x.a < 5)) continue; const p = T.P[e.w[0]]; if (!p) continue;
+      const ok = (e.c || []).some((c) => c === p.bEv || (T.ei[c] && T.ei[c].k === 'wedding' && p.pa.every((id) => id < 0 || T.ei[c].w.indexOf(id) >= 0)));
+      if (!ok && ((p.bEv && T.ei[p.bEv]) || !(e.c || []).length)) return ST.full(p) + ' died a child, citing neither the birth nor the parents’ wedding: ' + ST.text(e);
+      if (w === 'hist') S7D.kid++;
+    }
+    if (w === 'hist') {
+      S7D.towns++;
+      T.E.forEach((e) => { if (e.k !== 'death' || !e.x || !(e.x.a >= 20)) return; const p = T.P[e.w[0]]; if (!p || (p.aw && p.aw <= e.d)) return; if (p.sex === 'm') { S7D.m += e.x.a; S7D.mn++; } else { S7D.f += e.x.a; S7D.fn++; } });
+      return null;
+    }
+    if (w !== 'play' || S7D.towns < 3) return null;
+    if (S7D.kid < 3) return 'only ' + S7D.kid + ' deaths under 5 in three towns\' pasts (3 or more)';
+    return S7D.mn < 30 || S7D.fn < 30 || S7D.m / S7D.mn < S7D.f / S7D.fn ? null : 'men die no younger than women (' + (S7D.m / S7D.mn).toFixed(1) + ' against ' + (S7D.f / S7D.fn).toFixed(1) + ')';
+  }, 'every death under 5 cites the birth or the wedding, and men die younger than women']
+);
 // Two families in a feud, a married couple across it and a grandparent here: the baby ends it (S7-C, R35).
 FORCE.push(['S7', 'feudended', (C) => {
   const ok = (q) => q && ST.here(q) && !q.aw && !q.d;

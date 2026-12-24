@@ -27,6 +27,8 @@
   ST.PRO = PRO;
   ST.pro = (p, form) => { const w = PRO[p && (p.sex === 'm' || p.sex === 'f') ? p.sex : 'x'][form] || form; return ST.MARK && p ? '⟦' + form + ':' + p.id + '⟧' + w : w; };
   ST.ageW = (p, n, day) => (ST.MARK && p ? '⟦age:' + p.id + ':' + n + ':' + (day != null ? day : ST.T.day) + '⟧' + n : String(n));
+  // How long a baby had lived (S7-D, Y4): "a day", "9 days", "3 weeks", "11 months" (never "aged 0"). Pure.
+  ST.babyLived = (p, day) => { const d = Math.max(0, Math.round((day == null ? (p.d || ST.T.day) : day) - p.b)); if (d < 2) return 'a day'; if (d < 14) return d + ' days'; if (d < 60) return Math.floor(d / 7) + ' weeks'; const m = Math.min(11, Math.round(d / 30.44)); return m + ' months'; };
   ST.lateW = (p, cap) => (ST.MARK && p ? '⟦late:' + p.id + '⟧' : '') + (cap ? 'The late ' : 'the late ');
   // Tests only: switches the marks on (and back off). Wraps the name, date and money writers so they mark what they write.
   let MK0 = null;
@@ -139,7 +141,7 @@
   const TXT = {
     founded: (e, F, T) => e.x.n + ' people came to work the new mill, and ' + T.name + ' was founded.',
     birth: (e, F) => F.p(e.w[0]) + ' was born to ' + F.p(e.w[1]) + (e.w[2] != null ? ' and ' + F.p(e.w[2]) : '') + (e.x && e.x.after != null ? ', named for ' + (e.x.after === e.w[2] ? his(P(e.w[0])) + ' father' : e.x.after === e.w[1] ? his(P(e.w[0])) + ' mother' : (P(e.w[0]).pa.some((q) => q >= 0 && P(q) && P(q).pa.indexOf(e.x.after) >= 0) ? his(P(e.w[0])) + (P(e.x.after) && P(e.x.after).sex === 'f' ? ' grandmother, ' : ' grandfather, ') : '') + F.p(e.x.after)) : '') + '.',
-    death: (e, F) => { const c = e.x.c; return F.p(e.w[0]) + (c === 'in their sleep' ? ' died in ' + his(P(e.w[0])) + ' sleep at ' + ST.ageW(P(e.w[0]), e.x.a, e.d) : ' died at ' + ST.ageW(P(e.w[0]), e.x.a, e.d) + (c.indexOf('the ') === 0 || c.indexOf('a ') === 0 || c.indexOf('an ') === 0 ? (/wreck|fall|accident|fight|flood|fire|tornado|cold/.test(c) ? ' in ' : ' of ') + c : ' of ' + c)) + '.'; },
+    death: (e, F) => { const c = e.x.c, q = P(e.w[0]); if (q && e.x.a < 1) return F.p(e.w[0]) + (c === 'crib death' ? ' died in ' + his(q) + ' crib, ' + ST.babyLived(q, e.d) + ' old.' : ' died ' + ST.babyLived(q, e.d) + ' old' + (c === 'born too early' ? ', born too early.' : ' of ' + c + '.')); if (c === 'the pond behind the house') return F.p(e.w[0]) + ' drowned in the pond behind the house at ' + ST.ageW(q, e.x.a, e.d) + '.'; return F.p(e.w[0]) + (c === 'in their sleep' ? ' died in ' + his(P(e.w[0])) + ' sleep at ' + ST.ageW(P(e.w[0]), e.x.a, e.d) : ' died at ' + ST.ageW(P(e.w[0]), e.x.a, e.d) + (c.indexOf('the ') === 0 || c.indexOf('a ') === 0 || c.indexOf('an ') === 0 ? (/wreck|fall|accident|fight|flood|fire|tornado|cold/.test(c) ? ' in ' : ' of ') + c : ' of ' + c)) + '.'; },
     funeral: (e, F) => (e.x.n <= 2 ? 'Hardly anyone came to bury ' : e.x.n < 12 ? 'Only ' + e.x.n + ' people came to bury ' : 'About ' + ST.num(e.x.n) + ' people came to bury ') + F.p(e.w[0]) + '.' + (e.x.big && e.x.prev != null && P(e.x.prev) ? ' More came than for ' + F.f(e.x.prev) + '.' : '') + (e.x.vfd ? ' The fire truck led the way to the cemetery.' : ''), // (S7-C, R34: the town's biggest; a fire department man)
     dating: (e, F) => pair(e, F) + ' started going together.',
     breakup: (e, F) => pair(e, F) + ' broke up' + (e.x.yrs >= 1 ? ' after ' + Math.round(e.x.yrs) + (Math.round(e.x.yrs) === 1 ? ' year' : ' years') : '') + '.',
@@ -294,7 +296,7 @@
   ST.repWord = (p) => (p.rep > 45 ? 'Respected' : p.rep > 22 ? 'Well liked' : p.rep > -8 ? 'Known around town' : p.rep > -35 ? 'Talked about' : 'Shunned');
   ST.jobLine = (p) => {
     const T = ST.T, a = ageAt(p);
-    if (p.d) return 'Died ' + ST.year(p.d) + ' at ' + ST.age(p);
+    if (p.d) return 'Died ' + ST.year(p.d) + (p.d - p.b < 365.25 && ST.babyLived ? ', ' + ST.babyLived(p, p.d) + ' old' : ' at ' + ST.age(p));
     if (p.aw) return p.jail ? 'In the county jail' : ({ college: 'Away at college', enlisted: 'In the service' }[p.awWhy] || 'Moved away in ' + ST.year(p.aw));
     // A later shift at the mill (S4-B, R6): "Line worker at Ashby Mill, nights".
     if (p.job) return p.job.role === 'owner' ? 'Owns ' + ST.plName(T.L[p.job.pl]) : p.job.role.replace(/^./, (c) => c.toUpperCase()) + ' at ' + ST.plName(T.L[p.job.pl]) + (p.job.sh && T.L[p.job.pl].k === 'mill' ? (p.job.sh === 2 ? ', nights' : ', second shift') : '');

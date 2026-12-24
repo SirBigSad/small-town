@@ -60,7 +60,17 @@ const MEAS = {
   burg: { how: 'pool', name: 'burglaries', minN: 0 },
   in: { how: 'rate', name: 'people moving in', minN: 2000 },
   out: { how: 'rate', name: 'people moving away', minN: 2000 },
-  e0: { how: 'later', name: 'life expectancy' },
+  // Who dies, at what age (S7-D, Y4): deaths per 1,000 people a year by sex and age band (people-years counted on the
+  // first of each month by this file's day hook), babies who die before their first birthday per 1,000 born, life
+  // expectancy at birth from an abridged period life table of the pooled rates (both sexes, and women less men), the
+  // widowed among those 65 and over (each April 1), and the middle years a widow lives on (SOFT only). minE: fewer
+  // expected deaths than this is a small group (SOFT, never FAIL).
+  e0: { how: 'lt', name: 'life expectancy' },
+  'e0-gap': { how: 'lt', name: 'years women outlive men', tail: (r) => (r.v < r.lo ? ' Women here don\u2019t outlive men by enough.' : ' Women here outlive men by too much.') },
+  imr: { how: 'rate', name: 'babies dying before their first birthday (per 1,000 born)', minN: 0, minE: 30 },
+  'wid-f': { how: 'share', name: 'women 65 and over widowed', minN: 100 },
+  'wid-m': { how: 'share', name: 'men 65 and over widowed', minN: 100 },
+  'wid-yrs': { how: 'median', name: 'years a widow lives on after her husband', minN: 30, soft: 1 },
   sav: { how: 'median', name: 'the middle home\'s savings', minN: 30, soft: 1 },
   red: { how: 'share', name: 'homes in the red', minN: 200 },
   // Names (S3-D, Y8). By the decade of birth, babies born here: the share given one of that decade's 10 commonest names
@@ -92,6 +102,13 @@ const MEAS = {
   'fire-winter': { how: 'share', name: 'house fires in December to February', minN: 30 },
   bwkend: { how: 'share', name: 'births on a Saturday or Sunday', minN: 400 }
 };
+const MXB = D.MXB || [0, 1, 5, 15, 25, 35, 45, 55, 65, 75, 85];
+const bandW = (j) => (j === 0 ? 'under 1' : j === 1 ? '1 to 4' : j === MXB.length - 1 ? '85 and over' : MXB[j] + ' to ' + (MXB[j + 1] - 1));
+const bandOf = (a) => { let j = 0; for (let i = 0; i < MXB.length; i++) if (a >= MXB[i]) j = i; return j; };
+['m', 'f'].forEach((sx) => MXB.forEach((b, j) => {
+  const who = sx === 'm' ? (j < 3 ? 'boys' : 'men') : (j < 3 ? 'girls' : 'women'), W = sx === 'm' ? 'Men' : 'Women';
+  MEAS['mx-' + sx + '-' + b] = { how: 'rate', name: 'deaths of ' + who + ' ' + bandW(j), minN: 0, minE: 30, tail: (r) => (j < 3 ? '' : r.v < r.lo ? ' ' + W + ' here live too long.' : ' ' + W + ' here die too young.') };
+}));
 // Kinds that belong to a fixed day of the year (the budget, the holidays, the hunt, the shutdown, games, the vote and
 // elections, graduation, birthdays and anniversaries, which fall on someone's own date): left out of jan1 and dow-flat.
 // Kinds that belong to a weekday (weddings, funerals, games, meetings, church, the shutdown's Monday): left out of
@@ -175,7 +192,7 @@ const KCOUNT = { fight: 'fights', burglary: 'burglaries', feud: 'feuds', diagnos
 // the first played week's date), not to a usual week of the whole year: every test town starts in December.
 const SEASONAL = { icestorm: 1, snowday: 1, outage: 1, shelter: 1, heater: 1, plowedlast: 1, blizzard: 1, cold: 1 };
 function newCount(seed) { return { seed: seed, day0: null, start: null, Y: {}, afm: {}, ever: {}, first: {}, firstWho: {}, mid: {}, nxt: {}, rumors: {} }; }
-const yr = (c, y) => c.Y[y] || (c.Y[y] = { py: 0, k: {}, wy: new Array(BANDS).fill(0), bb: new Array(BANDS).fill(0), ww: [0, 0], sv: null, farms: -1 });
+const yr = (c, y) => c.Y[y] || (c.Y[y] = { py: 0, k: {}, wy: new Array(BANDS).fill(0), bb: new Array(BANDS).fill(0), ww: [0, 0], sv: null, farms: -1, px: { m: new Array(MXB.length).fill(0), f: new Array(MXB.length).fill(0) }, dx: { m: new Array(MXB.length).fill(0), f: new Array(MXB.length).fill(0) }, inf: 0, wd: [0, 0, 0, 0] });
 function markEver(T, c) { const L = T.live; for (let i = 0; i < L.length; i++) { const p = T.P[L[i]]; if (p.sp >= 0 || p.wid != null || (p.ex && p.ex.length)) c.ever[p.id] = 1; } }
 function snapshot(T, c, y) {
   // April 1 every year: homes' savings (in 1990 dollars, the town's own), homes in the red, women 25-54 at work or looking,
@@ -186,6 +203,7 @@ function snapshot(T, c, y) {
     const p = T.P[T.live[i]], a = (T.day - p.b) / 365.25;
     if (p.hh >= 0 && !seen[p.hh]) { seen[p.hh] = 1; sav.push(T.H[p.hh].sav || 0); }
     if (p.sex === 'f' && a >= 25 && a < 55) { wn++; if (p.job || p.st === 'work' || p.st === 'commute' || p.st === 'jobless') wl++; }
+    if (a >= 65) { const j = p.sex === 'f' ? 0 : 2; Y.wd[j]++; if (p.sp < 0 && p.wid != null) Y.wd[j + 1]++; } // (S7-D: the widowed at 65 and over)
   }
   sav.sort((a, b) => a - b);
   const mid = sav.length ? (sav.length % 2 ? sav[(sav.length - 1) / 2] : (sav[sav.length / 2 - 1] + sav[sav.length / 2]) / 2) : 0;
@@ -212,7 +230,7 @@ function watch() {
     if (C.d === 1) {
       markEver(T, c);
       const Y = yr(c, C.y);
-      for (let i = 0; i < T.live.length; i++) { const p = T.P[T.live[i]]; if (p.sex !== 'f') continue; const a = (C.day - p.b) / 365.25; if (a >= 15 && a < 50) Y.wy[Math.floor((a - 15) / 5)] += 1 / 12; }
+      for (let i = 0; i < T.live.length; i++) { const p = T.P[T.live[i]], a = (C.day - p.b) / 365.25; Y.px[p.sex === 'f' ? 'f' : 'm'][bandOf(a)] += 1 / 12; if (p.sex !== 'f') continue; if (a >= 15 && a < 50) Y.wy[Math.floor((a - 15) / 5)] += 1 / 12; }
       if (C.m === 3) snapshot(T, c, C.y);
     }
   });
@@ -228,6 +246,8 @@ function watch() {
       if (k === 'birth') { Yc.bm[q.m]++; Yc.bw[q.dow]++; }
       else if (k === 'wedding') { Yc.wm[q.m]++; Yc.wd[q.dow]++; }
       else if (k === 'death') { const p = T.P[e.w[0]]; if (p && (e.d - p.b) / 365.25 >= 60) Yc.dm[q.m]++; }
+      // (S7-D) deaths here by sex and age band, and babies under 1; the dead away are not the town's.
+      if (k === 'death') { const p = T.P[e.w[0]]; if (p && !p.aw) { const a = (e.d - p.b) / 365.25; Yq.dx[p.sex === 'f' ? 'f' : 'm'][bandOf(a)]++; if (a < 1) Yq.inf++; } }
       else if (CALK[k] === 'fire-winter') Yc.fm[q.m]++;
       else if (CALK[k] === 'drown-summer') Yc.xm[q.m]++;
       if (!CAL_FIXED[k]) { Yc.pe++; if (q.m === 0 && q.d === 1) Yc.j1++; if (!ST.coarse && !DOW_FIXED[k]) Yc.dw[q.dow]++; }
@@ -272,7 +292,10 @@ function finish(T, c) {
     if (fy[p.fn] && y < fy[p.fn] - 10) o.early++;
     if (sx === 'm') { o.boys++; const fa = p.pa[1] >= 0 ? T.P[p.pa[1]] : null; if (fa && p.after === fa.id && fa.fn === p.fn) o.jr++; }
   }
-  return { seed: c.seed, founded: ST.year(c.day0), arrive: ST.year(c.start), Y: c.Y, afm: c.afm, cen: T.cen || [], first: c.first, firstWho: c.firstWho, mid: c.mid, nxt: c.nxt, nb: nb };
+  // (S7-D) Widows who have died: the years from her husband's death to her own, by the decade he died in.
+  const wyrs = {};
+  for (let i = 0; i < T.P.length; i++) { const p = T.P[i]; if (p.sex !== 'f' || !p.d || p.aw || p.wid == null || p.wid < 0) continue; const h = T.P[p.wid]; if (!h || !h.d || h.d < c.day0 || h.d > p.d) continue; const d = decOf(ST.year(h.d)); (wyrs[d] = wyrs[d] || []).push(Math.round((p.d - h.d) / 365.25 * 10) / 10); }
+  return { wyrs: wyrs, seed: c.seed, founded: ST.year(c.day0), arrive: ST.year(c.start), Y: c.Y, afm: c.afm, cen: T.cen || [], first: c.first, firstWho: c.firstWho, mid: c.mid, nxt: c.nxt, nb: nb };
 }
 // One town: founded with its past (tests/found.js, judged as this version), then played `years` years live.
 function playTown(seed, years) {
@@ -300,6 +323,9 @@ function aggregate(tabs) {
       if (y === t.founded) return; // the founding year is a few days long, and its numbers are the town being set up
       Object.keys(RATE).forEach((m) => { const a = put(m, dec); a.k += Y[RATE[m]] || 0; a.py += Y.py; });
       { const a = put('burg', dec); a.k += Y.k.burglaries || 0; a.py += Y.py; }
+      // (S7-D) deaths by sex and age band, babies against births, the widowed at 65 and over.
+      if (Y.px) { ['m', 'f'].forEach((sx) => MXB.forEach((b, j) => { const a = put('mx-' + sx + '-' + b, dec); a.k += Y.dx[sx][j]; a.py += Y.px[sx][j]; })); const im = put('imr', dec); im.k += Y.inf; im.py += Y.b || 0; }
+      if (Y.sv && Y.wd) { const f = put('wid-f', dec); f.k += Y.wd[1]; f.n += Y.wd[0]; f.years++; const m = put('wid-m', dec); m.k += Y.wd[3]; m.n += Y.wd[2]; m.years++; }
       { const a = put('tfr', dec); for (let i = 0; i < BANDS; i++) { a.wy[i] += Y.wy[i]; a.bb[i] += Y.bb[i]; } a.k += Y.bb.reduce((x, v) => x + v, 0); a.py += Y.py; }
       if (Y.sv) {
         const s = put('sav', dec); s.vals.push(Y.sv[0]); s.n++;
@@ -334,6 +360,7 @@ function aggregate(tabs) {
       const j = put('junior', dec); j.k += o.jr; j.n += o.boys;
       const e = put('name-fy', dec); e.k += o.early; e.n += o.n;
     });
+    Object.keys(t.wyrs || {}).forEach((ds) => { const a = put('wid-yrs', +ds); a.vals.push.apply(a.vals, t.wyrs[ds]); });
     // The census rows (T.cen): homes, marriages, church and drink. The founding count stands for the 1960s.
     t.cen.forEach((r) => {
       if (r.none || r.part || r.hh == null) return;
@@ -357,9 +384,30 @@ function aggregate(tabs) {
     else if (how === 'ratio') a.v = a.n ? a.k / a.n : NaN;
     else if (how === 'dir') a.v = a.n ? a.k / a.n : NaN;
     else if (how === 'peak') { a.k = a.mo ? a.mo.indexOf(Math.max.apply(null, a.mo)) : -1; a.v = a.n ? a.k : NaN; }
-    else if (how === 'share') { if (m === 'dow-flat' && a.dw) { a.n = a.dw.reduce((x, v) => x + v, 0); a.k = Math.max.apply(null, a.dw); } if (m === 'name-top10' && a.pool) { a.k = 0; const one = !Object.keys(a.pool[1].m).length && !Object.keys(a.pool[1].f).length; if (one) a.pool[1] = a.pool[0]; /* (one town: its own ten, as before) */ [0, 1].forEach((h) => ['m', 'f'].forEach((sx) => { const A = a.pool[h][sx], B = a.pool[1 - h][sx]; Object.keys(A).sort((x, y) => A[y] - A[x] || (x < y ? -1 : 1)).slice(0, 10).forEach((fn) => { a.k += B[fn] || 0; }); })); if (one) a.k /= 2; } if ((m === 'wwork' || m === 'red' || m === 'name-same' || m === 'surname-top') && a.years) { const per = a.years / tabs.length; a.k = Math.round(a.k / per); a.n = Math.round(a.n / per); } a.v = a.n ? a.k / a.n : NaN; }
+    else if (how === 'share') { if (m === 'dow-flat' && a.dw) { a.n = a.dw.reduce((x, v) => x + v, 0); a.k = Math.max.apply(null, a.dw); } if (m === 'name-top10' && a.pool) { a.k = 0; const one = !Object.keys(a.pool[1].m).length && !Object.keys(a.pool[1].f).length; if (one) a.pool[1] = a.pool[0]; /* (one town: its own ten, as before) */ [0, 1].forEach((h) => ['m', 'f'].forEach((sx) => { const A = a.pool[h][sx], B = a.pool[1 - h][sx]; Object.keys(A).sort((x, y) => A[y] - A[x] || (x < y ? -1 : 1)).slice(0, 10).forEach((fn) => { a.k += B[fn] || 0; }); })); if (one) a.k /= 2; } if ((m === 'wwork' || m === 'red' || m === 'name-same' || m === 'surname-top' || m === 'wid-f' || m === 'wid-m') && a.years) { const per = a.years / tabs.length; a.k = Math.round(a.k / per); a.n = Math.round(a.n / per); } a.v = a.n ? a.k / a.n : NaN; }
   }));
+  // Life expectancy at birth (S7-D): an abridged period life table from each decade's pooled rates, both sexes and by
+  // sex; a decade with fewer than 200 people-years in any band (the early years have nobody old) has no number.
+  const decs = {}; Object.keys(A).forEach((m) => { if (/^mx-/.test(m)) Object.keys(A[m]).forEach((d) => { decs[d] = 1; }); });
+  Object.keys(decs).forEach((d) => {
+    const e = {}; ['m', 'f', 'b'].forEach((sx) => { const mx = MXB.map((b) => { const ks = sx === 'b' ? ['m', 'f'] : [sx]; let k = 0, py = 0; ks.forEach((s2) => { const a = A['mx-' + s2 + '-' + b] && A['mx-' + s2 + '-' + b][d]; if (a) { k += a.k; py += a.py; } }); return py >= 200 * ks.length ? k / py : NaN; }); e[sx] = lifeTable(mx); });
+    (A.e0 = A.e0 || {})[d] = { v: e.b, n: 1, k: 0, towns: tabs.length };
+    (A['e0-gap'] = A['e0-gap'] || {})[d] = { v: e.f - e.m, n: 1, k: 0, towns: tabs.length };
+  });
   return A;
+}
+// mx per band (MXB) to life expectancy at birth: qx = n m / (1 + (n - ax) m), ax half the band (0.1 for babies), the
+// last band open (Lx = lx / m).
+function lifeTable(mx) {
+  if (mx.some((v) => isNaN(v))) return NaN;
+  let l = 1, T0 = 0;
+  for (let j = 0; j < MXB.length; j++) {
+    const m = mx[j];
+    if (j === MXB.length - 1) { T0 += m > 0 ? l / m : l * 10; break; }
+    const n = MXB[j + 1] - MXB[j], ax = j === 0 ? 0.1 : n / 2, q = Math.min(1, n * m / (1 + (n - ax) * m)), d = l * q;
+    T0 += n * (l - d) + ax * d; l -= d;
+  }
+  return T0;
 }
 
 // ---------- the verdicts ----------
@@ -372,6 +420,7 @@ const fmt = (m, v) => {
   if (m === 'dow-flat') return (Math.round(v * 7 * 100) / 100) + ' times a seventh';
   if (how === 'peak') return ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'][v] || 'no month';
   if (how === 'share') return pct(v);
+  if (how === 'lt') return (Math.round(v * 10) / 10) + ' years';
   if (m === 'sav') return '$' + String(Math.round(v / 10) * 10).replace(/\B(?=(\d{3})+(?!\d))/g, ',') + ' (1990 dollars)';
   if (how === 'median') return (Math.round(v * 10) / 10) + ' years';
   return String(Math.round(v * 100) / 100);
@@ -416,12 +465,12 @@ function judgeRow(row, A, opts) {
   else if (row.how === 'tfr') { out.E = a.k * edge / a.v; p = low ? poisLE(a.k, out.E) : poisGE(a.k, out.E); size = a.py; }
   else if (row.how === 'share') { out.E = edge * a.n; p = low ? binLE(a.k, a.n, edge) : binGE(a.k, a.n, edge); size = a.n; }
   else if (row.how === 'median') { const above = a.vals.filter((v) => v >= edge).length, below = a.vals.length - above; p = low ? binLE(above, a.vals.length, 0.5) : binLE(below, a.vals.length, 0.5); size = a.vals.length; }
-  else if (row.how === 'ratio') { p = 0; size = a.n; }
+  else if (row.how === 'ratio' || row.how === 'lt') { p = 0; size = a.n; }
   out.p = p;
   const why = [];
   if (p > P01) why.push('could be chance (p ' + (Math.round(p * 1000) / 1000) + ')');
   if (dist < width / 4) why.push('close to the band');
-  if (size < (row.minN || 0)) why.push('a small group');
+  if (size < (row.minN || 0) || (M.minE && (out.E || 0) < M.minE)) why.push('a small group');
   // A figure written from memory may be a little off, not a whole band: an unchecked row fails once the town is outside it
   // by more than the band's own width (beyond chance, with enough people). Checked rows fail from a quarter of the width.
   if (!row.chk && !(p <= P01 && dist >= width && size >= (row.minN || 0))) why.push('unchecked figure');
@@ -442,6 +491,7 @@ function words(r) {
     else if (r.how === 'median') s += ' (' + r.n + ' counted)';
     if (r.why) s += ' (SOFT: ' + r.why + (r.far ? '; would fail once checked' : '') + ')';
     s += ' (' + r.src + ', ' + r.ref + ')';
+    if (r.verdict === 'FAIL' && (MEAS[r.m] || {}).tail && r.v != null) s += (MEAS[r.m]).tail(r);
   }
   return s;
 }
@@ -574,11 +624,21 @@ function self() {
     want('a busy Monday', judgeRow(get('dow-flat-2020'), aggregate([tab(2027, cal({ dw: [1000, 2000, 1000, 1000, 1000, 1000, 1000] }))]), { sim: 11 }).verdict, 'FAIL');
     want('a flat week', judgeRow(get('dow-flat-2020'), aggregate([tab(2027, cal({ dw: [1000, 1010, 990, 1000, 1005, 995, 1000] }))]), { sim: 11 }).verdict, 'OK');
   }
+  // Who dies (S7-D, Y4): a town whose men live as long as its women fails the gap; a band with only 3 expected deaths
+  // (a tiny group) is soft however far out it is.
+  {
+    const R = rowsFrom(D.REAL), get = (id) => R.find((r) => r.id === id);
+    want('men living as long as women', judgeRow(get('e0-gap-2010'), { 'e0-gap': { 2010: { v: 0.2, n: 1, k: 0, towns: 40 } } }, { sim: 13 }).verdict, 'FAIL');
+    want('women outliving men by five years', judgeRow(get('e0-gap-2010'), { 'e0-gap': { 2010: { v: 5, n: 1, k: 0, towns: 40 } } }, { sim: 13 }).verdict, 'OK');
+    const r55 = get('mx-m-55-2010'), py = 3 / r55.lo * 1000;
+    want('a band with 3 expected deaths', judgeRow(r55, { 'mx-m-55': { 2010: { v: 0, k: 0, py: py, n: 0, towns: 40 } } }, { sim: 13 }).verdict, 'SOFT');
+    want('a band with 300 expected deaths and none', judgeRow(r55, { 'mx-m-55': { 2010: { v: 0, k: 0, py: py * 100, n: 0, towns: 40 } } }, { sim: 13 }).verdict, 'FAIL');
+  }
   // Chance: the tails add up.
   want('Poisson tails', Math.abs(poisLE(4, 4) + poisGE(5, 4) - 1) < 1e-9, true);
   want('binomial tails', Math.abs(binLE(3, 10, 0.3) + binGE(4, 10, 0.3) - 1) < 1e-9, true);
   bad.forEach((b) => console.log('FAIL life.js --self: ' + b));
-  console.log(bad.length ? 'life.js --self: ' + bad.length + ' problem(s)' : 'life.js --self: ok (verdicts, directions, the seam, the first week, the calendar, chance)');
+  console.log(bad.length ? 'life.js --self: ' + bad.length + ' problem(s)' : 'life.js --self: ok (verdicts, directions, the seam, the first week, the calendar, who dies, chance)');
   return bad.length === 0;
 }
 
@@ -650,6 +710,8 @@ function applyTune(spec) {
   if (!spec) return;
   const m = /^([\w.]+)(?:@(\d+))?=(.+)$/.exec(spec); if (!m) throw new Error('--tune wants key=value, not ' + spec);
   const k = m[1], v = JSON.parse(m[3]);
+  // A table key (S7-D: illM, rows [x, factor]) given one number scales every row's factor by it; given a list, replaces it.
+  if (ST.TUNE[k] && Array.isArray(ST.TUNE[k].v) && typeof v === 'number') { ST.TUNE[k].v = ST.TUNE[k].v.map((r) => [r[0], r[1] * v]); return; }
   if (ST.TUNE[k]) { ST.TUNE[k].v = v; return; }
   const rows = D.ERA.filter(([, r]) => typeof r[k] === 'number'); if (!rows.length) throw new Error('--tune: ' + k + ' is neither an ST.TUNE key nor a year curve');
   rows.forEach(([y, r]) => { if (!m[2] || +m[2] === y) r[k] = m[2] ? v : r[k] * v; });

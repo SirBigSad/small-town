@@ -78,16 +78,14 @@
     }
     return -1;
   };
-  // Too old, or no longer possible (a big family past 45): the yearly look, once a year for everyone.
-  ST.hook('year', () => {
-    const T = ST.T, L = T.live;
-    for (let i = 0; i < L.length; i++) {
-      const p = T.P[L[i]]; if (!live(p)) continue;
-      const a = age(p), k = p.dr.k, sp = p.sp >= 0 ? T.P[p.sp] : null;
-      const late = a >= (k === 'leave' ? 45 : 55) || (k === 'family' && p.kids.length < 3 && ((p.sex === 'f' && a >= 45) || (sp && sp.sex === 'f' && age(sp) >= 45)));
-      if (late) gaveUp(p, -1);
-    }
-  });
+  // Too old, or no longer possible (a big family past 45): the yearly look, once a year for everyone, on each person's
+  // own day of the year (sim8.js's calendar buckets; S7-D: on January 1 it piled 95 'gaveup' onto one day).
+  ST.dreamYear = (p) => {
+    const T = ST.T; if (!live(p) || p.aw) return;
+    const a = age(p), k = p.dr.k, sp = p.sp >= 0 ? T.P[p.sp] : null;
+    const late = a >= (k === 'leave' ? 45 : 55) || (k === 'family' && p.kids.length < 3 && ((p.sex === 'f' && a >= 45) || (sp && sp.sex === 'f' && age(sp) >= 45)));
+    if (late) gaveUp(p, -1);
+  };
 
   // ======================= S7-A: drinking with a real course (R16) =======================
   // The bottom (p.bot the day, p.why.bottom the event): a DUI, a drunk wreck (a let-off that turned into one too), fired
@@ -714,8 +712,11 @@
   });
   // Like her mother, or nothing like his father: at 30 and at 45, set against the parent of the same sex (the drink, a
   // divorce, a shop of their own, leaving and coming back), with the parent's event (p.why.like).
-  const likeF = (x) => [x.drink >= 2 || x.why.drinking != null ? 1 : 0, x.ex.length ? 1 : 0, (x.job && x.job.role === 'owner') || (x.last && x.last.role === 'owner') ? 1 : 0, x.back ? 1 : 0];
-  const likeEv = (x, i) => [x.why.drinking, x.why.divorce, x.why.biz, -1][i];
+  // (A parent dead more than 30 years has no reasons in the lighter save, ST.packLight: read as none either way, so a
+  // reopened town goes on like one left running. S7-D: the seed 7 bottle found it.)
+  const whyOf = (x) => (x.d && !x.aw && x.d <= ST.C.day - ST.LONG ? NOWHY : x.why), NOWHY = {};
+  const likeF = (x) => [x.drink >= 2 || whyOf(x).drinking != null ? 1 : 0, x.ex.length ? 1 : 0, (x.job && x.job.role === 'owner') || (x.last && x.last.role === 'owner') ? 1 : 0, x.back ? 1 : 0];
+  const likeEv = (x, i) => [whyOf(x).drinking, whyOf(x).divorce, whyOf(x).biz, -1][i];
   ST.hook('year', () => {
     const T = ST.T, C = ST.C;
     // The feuds cool, and end quietly after 30 quiet years or with one name gone from town.
@@ -768,6 +769,40 @@
     }
     return out;
   };
+
+  // ======================= S7-D: who dies, at what age, of what (Y4) =======================
+  // Babies and small children: one small roll a week for everyone under 5 (the weekAll hook runs before ST.weekly stops
+  // for the under-5s, past and play alike). A baby's hazard is ST.TUNE.infant (a week, in 1966) times the years' medicine
+  // ((0.74 / WY.med) cubed: about a fifth by the 2020s), eight times as high in the first four weeks and 0.6 after; a
+  // child of 1 to 4 has ST.TUNE.child. Every such death cites the child's birth, else the parents' wedding (the law
+  // b-baby-death); a child with neither on record (born before the town's story, or came with a family) is not rolled.
+  // [cause, from year, the weeks it can come: 0 the first four, 1 after]. Born too early only in the first four weeks, a
+  // crib death only after (and only by that name from 1970).
+  D.DEATHS_BABY = [['born too early', 0, 0], ['a fever', 0, 1], ['a weak heart from birth', 0, 0], ['a weak heart from birth', 0, 1], ['crib death', 1970, 1], ['a fever', 0, 0]];
+  D.DEATHS_CHILD = ['a fever', 'the pond behind the house', 'a sickness that went through the school'];
+  ST.kidEra = (y) => { const m = ST.WY(y).med; return Math.pow(0.74 / m, 3); };
+  // The parents' wedding (T.E is in day order: a binary search to the wedding day).
+  const parWed = (T, kid) => {
+    const mo = kid.pa[0] >= 0 ? T.P[kid.pa[0]] : null, fa = kid.pa[1] >= 0 ? T.P[kid.pa[1]] : null;
+    if (!mo || !fa || !(mo.ms > 0)) return -1;
+    const E = T.E, day = mo.ms; let lo = 0, hi = E.length; while (lo < hi) { const m = (lo + hi) >> 1; if (E[m].d < day) lo = m + 1; else hi = m; }
+    for (let i = lo; i < E.length && E[i].d === day; i++) if (E[i].k === 'wedding' && E[i].w.indexOf(mo.id) >= 0 && E[i].w.indexOf(fa.id) >= 0) return E[i].i;
+    return -1;
+  };
+  ST.kidCause = (T, kid) => (okE(T, kid.bEv) ? kid.bEv : parWed(T, kid));
+  ST.hook('weekAll', (p, a) => {
+    if (a >= 5 || p.d || p.aw) return;
+    const T = ST.T, C = ST.C;
+    const q = a < 1 ? ST.TUNE.infant.v * ((C.day - p.b) < 28 ? 8 : 0.6) : ST.TUNE.child.v;
+    if (!ch(q * ST.kidEra(C.y))) return;
+    const cz = ST.kidCause(T, p); if (!(cz > 0)) return;
+    let c;
+    if (a < 1) { const w = C.day - p.b < 28 ? 0 : 1, ok = D.DEATHS_BABY.filter((x) => C.y >= x[1] && x[2] === w); c = ST.pick(ok)[0]; }
+    else { c = ST.pick(D.DEATHS_CHILD); if (c === 'the pond behind the house' && !(C.m >= 5 && C.m <= 7)) c = 'a fever'; }
+    ST.die(p, c, [cz], c === 'crib death' ? ST.ri(6) : c === 'the pond behind the house' ? 11 + ST.ri(7) : ST.ri(24));
+  });
+  // A table key of ST.TUNE (rows [from, value]): the value of the last row at or below x, else 1 (S7-D: illM by age).
+  ST.tuneAt = (key, x) => { const v = ST.TUNE[key].v; let out = 1; for (let i = 0; i < v.length; i++) if (x >= v[i][0]) out = v[i][1]; return out; };
 
   // ======================= Data version 13 (PLAN S7) =======================
   // Grown-ups in an older town get the dream they would have had, from who they are (a hash, never the dice), dated to

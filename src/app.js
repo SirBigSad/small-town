@@ -97,20 +97,21 @@
   // Where the town's clock stood when it was saved, taken from the town itself.
   function syncClock() { const a = ST.T && ST.T.app; if (a && a.rt) { S.lastReal = a.rt; S.seen = a.seen || null; } }
   // ---------- the browser's store (S1.5-A) ----------
-  // In a desktop browser (no Native) the copy of the day you arrived, restore points and kept towns are kept gzipped and
-  // base64ed ('gz1:' first), so the town, its first copy, the points and the kept close-ups stay under the browser's
+  // In a desktop browser (no Native) the copy of the day you arrived, restore points and kept towns are kept gzipped, one
+  // character a byte ('gz2:' first; S7-D: base64, 'gz1:', took a third more room, and a town of S7-D played ten years
+  // with a restore point left no room to keep it and found another; 'gz1:' copies are still read), so the town, its first copy, the points and the kept close-ups stay under the browser's
   // storage limit (about 5M characters) as the town grows. Compressing takes a moment, so a copy being written is held in
   // memory (ZMEM) until it is stored; reading one back is gunzipped first (bigGet, which calls back once it has it).
-  const GZ = 'gz1:', ZMEM = {}, ZTOK = {};
+  const GZ = 'gz2:', GZ1 = 'gz1:', ZMEM = {}, ZTOK = {};
   let ztok = 0;
   const gzOk = () => typeof CompressionStream !== 'undefined' && typeof DecompressionStream !== 'undefined' && typeof Response !== 'undefined' && typeof Blob !== 'undefined';
   async function gzip(str) {
     const buf = new Uint8Array(await new Response(new Blob([str]).stream().pipeThrough(new CompressionStream('gzip'))).arrayBuffer());
     let bin = ''; for (let i = 0; i < buf.length; i += 0x8000) bin += String.fromCharCode.apply(null, buf.subarray(i, i + 0x8000));
-    return GZ + btoa(bin);
+    return GZ + bin;
   }
   async function gunzip(v) {
-    const bin = atob(v.slice(GZ.length)), buf = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) buf[i] = bin.charCodeAt(i);
+    const bin = v.indexOf(GZ1) === 0 ? atob(v.slice(GZ1.length)) : v.slice(GZ.length), buf = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) buf[i] = bin.charCodeAt(i);
     return new Response(new Blob([buf]).stream().pipeThrough(new DecompressionStream('gzip'))).text();
   }
   // Store a big copy under a localStorage key. Answers false only when it can tell at once that there is no room.
@@ -127,13 +128,13 @@
   function bigGet(k, cb) {
     if (ZMEM[k] != null) { cb(ZMEM[k]); return; }
     let v = null; try { v = localStorage.getItem(k); } catch (e) { v = null; }
-    if (!v || v.indexOf(GZ) !== 0) { cb(v || null); return; }
+    if (!v || (v.indexOf(GZ) !== 0 && v.indexOf(GZ1) !== 0)) { cb(v || null); return; }
     gunzip(v).then((s) => cb(s || null), () => cb(null));
   }
   // The same copy under another key, without opening it.
   function bigCopy(from, to) { if (ZMEM[from] != null) return bigPut(to, ZMEM[from]); const v = localStorage.getItem(from); if (v == null) return false; localStorage.setItem(to, v); return true; }
   // Whether a stored copy is the lighter save (every copy the browser compresses is): Rewind's health row compares like with like.
-  const bigLight = (k) => ZMEM[k] != null ? !!gzOk() : (localStorage.getItem(k) || '').indexOf(GZ) === 0;
+  const bigLight = (k) => ZMEM[k] != null ? !!gzOk() : /^gz[12]:/.test(localStorage.getItem(k) || '');
   A.bigStore = { put: bigPut, get: bigGet, del: bigDel, has: bigHas, light: bigLight, GZ: GZ, pending: () => Object.keys(ZMEM).length };
   // ---------- the day you arrived, kept for Rewind ----------
   const FKEY = 'smalltown.first';
@@ -191,10 +192,11 @@
     if (!barsSet) { barsSet = true; try { if (window.Native && Native.bars) Native.bars('#050b08'); } catch (e) { /* older shell */ } }
   }
   // A short message at the bottom, with Roger beside it (pose: how he reacts, if at all).
-  function toast(msg, pose) {
+  function toast(msg, pose, noFrog) {
     toastEl.textContent = msg; toastEl.hidden = false;
-    // One Roger at a time: on Today he is already on screen, so the toast comes without him.
-    if (V.screen === 'town' && screenEl.querySelector('[data-frog="today"]')) FX.toastFrogOff(); else FX.toastFrog(pose || null);
+    // One Roger at a time: on Today he is already on screen, so the toast comes without him. After a child's death
+    // (S7-D) the toast comes without him too.
+    if (noFrog || (V.screen === 'town' && screenEl.querySelector('[data-frog="today"]'))) FX.toastFrogOff(); else FX.toastFrog(pose || null);
     const tf = $('#toastfrog'); toastEl.classList.toggle('nofrog', !tf || tf.hidden);
     clearTimeout(toast.t); toast.t = setTimeout(() => { toastEl.hidden = true; FX.toastFrogOff(); }, 2800);
   }
@@ -932,7 +934,7 @@
       // Left during the skip: leaving() saved nothing then (busy), so save and plan the alerts for the absence now.
       if (document.hidden) leaving(); else { saveSettings(); saveTown(); }
       const span = !big && !V.stop ? (years === 1 ? 'A year' : years + ' years') : UI.span(Math.max(1, hrs));
-      if (big) { tab('town'); if (found) { go('event', found.i); toast(span + ' later.'); } else toast(V.stop ? 'Stopped after ' + span + '.' : 'Nothing big happened to ' + (fol.length ? 'your people' : 'the town') + ' in three years.'); }
+      if (big) { tab('town'); if (found) { go('event', found.i); toast(span + ' later.', null, ST.W.childLoss(found)); } else toast(V.stop ? 'Stopped after ' + span + '.' : 'Nothing big happened to ' + (fol.length ? 'your people' : 'the town') + ' in three years.'); }
       else { V.pr = 'all'; tab('paper'); toast((V.stop ? 'Stopped after ' : '') + span + (V.stop ? '.' : ' went by.') + ' Here is the archive.'); }
     })();
   }

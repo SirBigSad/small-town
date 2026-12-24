@@ -43,8 +43,12 @@
     relapse: { v: 0.0006, note: 'someone sober goes back to the bottle (a week, base)', moves: ['drink'] },
     dui: { v: 0.0007, note: 'driving home drunk (a week, per level of drinking)', moves: ['drink', 'death'] },
     ill: { v: 0.0004, note: 'a serious illness under 30 (a year)', moves: ['death', 'e0'] },
-    illo: { v: 0.0005, note: 'a serious illness at 30 (a year), rising with age', moves: ['death', 'e0'] },
-    illk: { v: 0.088, note: 'how fast illness rises with age (per year of age)', moves: ['death', 'e0'] },
+    illo: { v: 0.000725, note: 'a serious illness at 30 (a year), rising with age', moves: ['death', 'e0'] },
+    illk: { v: 0.078, note: 'how fast illness rises with age (per year of age)', moves: ['death', 'e0'] },
+    illM: { v: [[20, 2.4], [35, 2], [65, 1.75], [80, 1.4]], note: 'a man falls seriously ill more often than a woman: [from age, times] (S7-D, Y4; under 20 the road carries it)', moves: ['e0-gap', 'e0', 'death'] },
+    infant: { v: 0.0005, note: 'a baby dies (a week in 1966, times the years\' medicine; eight times in the first four weeks, 0.6 after)', moves: ['imr', 'mx-m-0', 'mx-f-0', 'death'] },
+    child: { v: 0.00002, note: 'a child of 1 to 4 dies (a week in 1966, times the years\' medicine)', moves: ['mx-m-1', 'mx-f-1'] },
+    illera: { v: 1.5, note: 'how much more often people under 85 fell seriously ill before medicine got better: (1.08 / the years\' medicine) to this power (S7-D, Y4)', moves: ['death', 'e0', 'ms-widowed'] },
     recover: { v: 0.16, note: 'a serious illness is beaten (times the years\' medicine)', moves: ['death', 'e0', 'ms-widowed'] },
     burg: { v: 0.004, note: 'someone broke and dishonest breaks into a house (a week)', moves: ['burg'] },
     theft: { v: 0.006, note: 'stealing when the money runs out (a week)', moves: ['burg'] },
@@ -377,7 +381,7 @@
   // ---- founding the town
   // The simulation's version. Raise it whenever a change makes the same seed give a different town:
   // Rewind can then rebuild a town from its seed only if it was founded with the same version.
-  ST.SIM = 12;
+  ST.SIM = 13;
   // The simulation files after sim4.js. Each one marks itself loaded on its last line; a town is never founded or opened
   // without all of them, because a missing file would quietly give a different town. Each stage adds its own file here.
   ST.SIMFILES = ['sim5', 'sim6', 'sim7', 'sim8', 'sim9', 'sim10', 'sim13'];
@@ -417,6 +421,38 @@
       }
       fams.push(mem);
     }
+    // The town's old as well as its young (S7-D, Y4): about one family in four brought a mother or father, or both, and
+    // a few older couples and widows were already living here when the mill came. A husband or wife who died before the
+    // town's story is on record as dead away from here, on no event, so the widowed are widowed from the first day.
+    const yrs = (n) => Math.round(n * 365.25);
+    const lateSp = (q, kidB) => {
+      const sx = q.sex === 'm' ? 'f' : 'm', a = (T.day - q.b) / 365.25 + (sx === 'm' ? 2 : -2) + ri(4);
+      const x = ST.mkPerson({ sex: sx, ln: q.ln, b: T.day - yrs(a + rnd()) });
+      const lo = Math.max(kidB || 0, x.b + yrs(sx === 'm' ? 42 : 45)), d = Math.min(T.day - 60, lo + ri(Math.max(1, T.day - 60 - lo)));
+      x.d = x.aw = Math.max(x.b + yrs(30), d); x.cz = 'away from here'; x.arr = x.b; ST.nameDrop(x);
+      q.wid = x.id; x.wid0 = q.id; q.ms = x.ms = Math.max(q.b, x.b) + yrs(21 + ri(5));
+      return x;
+    };
+    const elder = (kid, ln, mem) => {
+      const a = Math.min(86, (T.day - kid.b) / 365.25 + 22 + ri(13)), sex = ch(0.6) ? 'f' : 'm';
+      const q = ST.mkPerson({ sex: sex, ln: ln, b: T.day - yrs(a + rnd()) }); q.arr = T.day; mem.push(q);
+      let o;
+      if (ch(0.35)) { o = ST.mkPerson({ sex: sex === 'm' ? 'f' : 'm', ln: ln, b: q.b + yrs(sex === 'm' ? 1 + ri(5) : -1 - ri(5)) }); o.arr = T.day; q.sp = o.id; o.sp = q.id; q.ms = o.ms = Math.max(q.b, o.b) + yrs(21 + ri(4)); q.r[o.id] = [50 + ri(30), 60, T.day, T.day, 0]; o.r[q.id] = [50 + ri(30), 60, T.day, T.day, 0]; ST.rkDirty(q); ST.rkDirty(o); mem.push(o); }
+      else o = lateSp(q, kid.b);
+      if (sex === 'f') q.bn = pick(D.L); else o.bn = pick(D.L);
+      const mo = sex === 'f' ? q : o, fa = sex === 'f' ? o : q;
+      kid.pa = [mo.id, fa.id]; mo.kids.push(kid.id); fa.kids.push(kid.id);
+      kid.r[q.id] = [60 + ri(25), 60, T.day, T.day, 0]; q.r[kid.id] = [65 + ri(25), 60, T.day, T.day, 0]; ST.rkDirty(kid); ST.rkDirty(q);
+    };
+    fams.forEach((mem) => { if (!ch(0.26)) return; const man = mem[0], wife = mem[1] && mem[1].sex === 'f' && mem[1].sp === man.id ? mem[1] : null; if (wife && ch(0.45)) elder(wife, wife.bn, mem); else elder(man, man.ln, mem); });
+    const olds = [];
+    for (let n = 0; n < 5; n++) {
+      const ln = surn[T.sn++], a = 58 + ri(23), sex = ch(0.4) ? 'm' : 'f', q = ST.mkPerson({ sex: sex, ln: ln, b: T.day - yrs(a + rnd()) }); q.arr = T.day;
+      const mem = [q];
+      if (ch(0.45)) { const o = ST.mkPerson({ sex: sex === 'm' ? 'f' : 'm', ln: ln, b: q.b + yrs(sex === 'm' ? 1 + ri(5) : -1 - ri(5)) }); o.arr = T.day; q.sp = o.id; o.sp = q.id; q.ms = o.ms = Math.max(q.b, o.b) + yrs(21 + ri(4)); q.r[o.id] = [50 + ri(30), 60, T.day, T.day, 0]; o.r[q.id] = [50 + ri(30), 60, T.day, T.day, 0]; ST.rkDirty(q); ST.rkDirty(o); mem.push(o); (sex === 'f' ? q : o).bn = pick(D.L); }
+      else { const o = lateSp(q, 0); (sex === 'f' ? q : o).bn = pick(D.L); }
+      olds.push(mem);
+    }
     // Places everyone needs from day one.
     const civ = [['hall', 'Town Hall'], ['church', 'First Church'], ['clinic', 'The Clinic'], ['police', 'Police Station'], ['bank', 'Farmers Bank'], ['library', 'Library & Post Office']];
     civ.forEach((c, i) => { const l = ST.mkPlace(main[i], c[0], c[1]); l.biz = { pub: 1, cap: D.PUB[c[0]].roles.length, staff: [], open: T.day }; });
@@ -427,12 +463,14 @@
     // Homes for the first families, then jobs.
     const res = byZ('res').filter((l) => l.k === 'lot').concat(byZ('creek'));
     const hs = fams.map((mem, i) => { const h = ST.mkHH(mem); ST.mvSet('h', h, 3000 + ri(9000), 'start'); ST.buildHome(h, res.splice(ri(Math.min(res.length, 30)), 1)[0]); h.since = T.day; return h; });
+    olds.forEach((mem) => { const h = ST.mkHH(mem); ST.mvSet('h', h, 4000 + ri(12000), 'start'); ST.buildHome(h, res.splice(ri(Math.min(res.length, 30)), 1)[0]); h.since = T.day; hs.push(h); });
     const men = fams.map((m) => m[0]).sort((a, b) => b.t[TR.amb] - a.t[TR.amb]);
     const mill = ST.openBiz(byZ('mill')[0], 'mill', men[0], 60000); T.millId = mill.i;
     ['diner', 'grocery', 'bar', 'hardware', 'garage'].forEach((type, i) => { ST.openBiz(main[6 + i], type, men[1 + i], 6000 + ri(6000)); });
     byZ('farm').forEach((l, i) => { const o = men[6 + i]; ST.openBiz(l, 'farm', o, 8000); const h = T.H[o.hh], old = T.L[h.pl]; ST.settle(h, l); old.k = 'lot'; ST.placesChanged(); old.b = 0; old.was = []; delete old.wy; old.own = -1; h.own = 1; l.was = [o.ln]; });
     // Public jobs go to the sharpest; the rest work the mill or keep house.
-    const grown = T.P.filter((p) => (T.day - p.b) / 365.25 >= 18 && !p.job);
+    T.P.forEach((p) => { if (!p.d && (T.day - p.b) / 365.25 >= 62) p.st = 'retired'; }); // (the old who came with the first families have worked their years)
+    const grown = T.P.filter((p) => !p.d && (T.day - p.b) / 365.25 >= 18 && !p.job && p.st !== 'retired');
     grown.sort((a, b) => b.t[TR.wit] - a.t[TR.wit]);
     T.L.filter((l) => l.biz && l.biz.pub).forEach((l) => { ST.rolesOpen(l).forEach((role) => { const p = grown.find((x) => !x.job && (x.sex === 'm' || ch(0.5))); if (p) { ST.hire(p, l, role); if (D.COLLEGE[role]) p.edu = 2; } }); });
     grown.forEach((p) => {
@@ -441,7 +479,7 @@
       const open = T.L.filter((l) => l.biz && !l.biz.pub && l.biz.staff.length < l.biz.cap);
       if (open.length) { const l = open[0].k === 'mill' && ch(0.3) && open.length > 1 ? pick(open) : open[0]; ST.hire(p, l, ST.rolesOpen(l)[0]); } else p.st = 'jobless';
     });
-    T.P.forEach((p) => { const a = (T.day - p.b) / 365.25; if (a >= 18) { if (!p.edu) p.edu = 1; if (p.st === 'child') p.st = 'jobless'; } else p.st = a >= 5 ? 'student' : 'child'; p.nat = 0; });
+    T.P.forEach((p) => { if (p.d) return; const a = (T.day - p.b) / 365.25; if (a >= 18) { if (!p.edu) p.edu = 1; if (p.st === 'child') p.st = 'jobless'; } else p.st = a >= 5 ? 'student' : 'child'; p.nat = 0; });
     // Neighbors already know each other a little.
     // The nearest household next door with grown-ups in it (S1-A); with nobody next door, any family, as before.
     hs.forEach((h) => { const nb = ST.nbHH(h).map((i) => T.H[i]).filter((o) => ST.adults(o).length), o = nb.length ? nb[0] : pick(hs); if (o !== h) ST.adults(h).forEach((a) => ST.adults(o).forEach((b) => ST.bump(a, b, 10 + ri(20), 10))); });

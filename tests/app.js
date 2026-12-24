@@ -1037,7 +1037,7 @@ const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) fails++
     await pz.click('[data-act="startnew"]'); await pz.waitForSelector('#tname'); await pz.fill('#tname', 'Glass Jar'); await pz.click('[data-act="found"]');
     await pz.waitForFunction(() => window.ST && ST.T && ST.APP.V.screen === 'hello' && !ST.APP.V.busy, null, { timeout: 240000 });
     await settle();
-    const f0 = await ez(() => ({ gz: (localStorage.getItem('smalltown.first') || '').indexOf('gz1:') === 0, n: (localStorage.getItem('smalltown.first') || '').length, seed: ST.T.seed, start: ST.T.start - ST.T.off, day: ST.T.day, native: !!window.Native }));
+    const f0 = await ez(() => ({ gz: /^gz2:/.test(localStorage.getItem('smalltown.first') || ''), n: (localStorage.getItem('smalltown.first') || '').length, seed: ST.T.seed, start: ST.T.start - ST.T.off, day: ST.T.day, native: !!window.Native }));
     ok(!f0.native && f0.gz && f0.n < 1500000, 'in a desktop browser the copy of the day you arrived is kept gzipped (' + f0.n + ' characters)');
     await ez(() => { ST.APP.S.paused = true; });
     // A past day's close-up reads the same after 30 more days, though the town it reads has changed.
@@ -1065,7 +1065,7 @@ const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) fails++
     // browser's store holds about 5.2M characters, and the phone saves files, not this store.)
     for (let y = 0; y < 10; y++) await ez(() => { for (let i = 0; i < 365; i++) ST.stepDay(); });
     await ez(() => { ST.Z.keep('test:after', ST.T.day, () => [1]); ST.APP.saveTown(); ST.APP.point('test'); }); await settle();
-    const tot = await ez(() => { let n = 0; const by = {}; for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i), m = k.length + (localStorage.getItem(k) || '').length; n += m; const g = k.indexOf('smalltown.keep.') === 0 || k.indexOf('smalltown.tools.') === 0 ? k.replace(/\.[^.]*$/, '') : k; by[g] = (by[g] || 0) + m; } const pts = ST.APP.kept().pts; return { by: JSON.stringify(by), n: n, town: (localStorage.getItem('smalltown.town') || '').length, pt: pts.length && (localStorage.getItem('smalltown.keep.' + pts[0].id) || '').indexOf('gz1:') === 0 }; });
+    const tot = await ez(() => { let n = 0; const by = {}; for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i), m = k.length + (localStorage.getItem(k) || '').length; n += m; const g = k.indexOf('smalltown.keep.') === 0 || k.indexOf('smalltown.tools.') === 0 ? k.replace(/\.[^.]*$/, '') : k; by[g] = (by[g] || 0) + m; } const pts = ST.APP.kept().pts; return { by: JSON.stringify(by), n: n, town: (localStorage.getItem('smalltown.town') || '').length, pt: pts.length && /^gz2:/.test(localStorage.getItem('smalltown.keep.' + pts[0].id) || '') }; });
     ok(tot.n < 4400000 && tot.pt, 'after 10 played years the browser holds ' + tot.n + ' characters (under 4.4M; the town itself ' + tot.town + '), and the restore point is gzipped ' + tot.by);
     await az('reset2', 'rewind');
     await pz.waitForFunction((d) => ST.T && ST.T.day === d && ST.APP.V.screen === 'town' && !ST.APP.V.busy, f0.day, { timeout: 60000 });
@@ -1084,7 +1084,7 @@ const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) fails++
     await pz.click('[data-act="startnew"]'); await pz.waitForSelector('#tname'); await pz.fill('#tname', 'Second Jar'); await pz.click('[data-act="found"]');
     await pz.waitForFunction(() => window.ST && ST.T && ST.APP.V.screen === 'hello' && !ST.APP.V.busy, null, { timeout: 240000 }); await settle();
     const fb = await ez((k) => { const o = ST.APP.kept(), n = 'smalltown.keep.first-' + k.replace(/[^0-9A-Za-z-]/g, '_'); return { aside: localStorage.getItem(n), f: !!o.f[k], id: (o.towns.find((e) => e.k === k) || {}).id, now: localStorage.getItem('smalltown.first') }; }, fa.k);
-    ok(fb.f && fb.aside === fa.v && fb.now !== fa.v && /^gz1:/.test(fb.now), 'keeping a town and founding another puts its gzipped first day aside');
+    ok(fb.f && fb.aside === fa.v && fb.now !== fa.v && /^gz2:/.test(fb.now), 'keeping a town and founding another puts its gzipped first day aside');
     await az('towngo2', fb.id); await pz.waitForFunction((k) => ST.APP.firstKey() === k && !ST.APP.V.busy, fa.k, { timeout: 30000 }); await settle();
     ok(await ez((f) => ST.APP.S.first === f.k && localStorage.getItem('smalltown.first') === f.v, fa), 'and switching back to it brings that copy back for Rewind');
     await pz.close();

@@ -461,7 +461,7 @@
   const BENBY = { lodge: 'The Lodge held a spaghetti supper', vfd: 'The fire department held a pancake supper', church: 'The church held a potluck supper' };
   const quitAt = (e) => { const l = e.x && e.x.qp != null ? ST.T.L[e.x.qp] : null; return l ? ST.plName(l) : (e.x && e.x.quit) || 'work'; };
   Object.assign(TXT, {
-    benefit: (e, F) => (BENBY[e.x && e.x.by] || BENBY.church) + ' for ' + F.p(e.w[0]) + ': ' + ST.num((e.x && e.x.n) || 0) + ' plates and ' + ST.cash((e.x && e.x.raised) || 0, e.d) + '.',
+    benefit: (e, F) => (BENBY[e.x && e.x.by] || BENBY.church) + ' for ' + F.p(e.w[0]) + ': ' + (((e.x && e.x.n) || 0) === 1 ? 'one plate' : ST.num((e.x && e.x.n) || 0) + ' plates') + ' and ' + ST.cash((e.x && e.x.raised) || 0, e.d) + '.',
     medbills: (e, F) => { const of = e.x && e.x.of != null && e.x.of !== e.w[0] && P(e.x.of) ? e.x.of : -1; return of >= 0 ? F.p(e.w[0]) + ' sold the truck to pay ' + F.f(of) + '’s doctor bills.' : F.p(e.w[0]) + ' sold the truck to pay the doctor bills.'; },
     sentfor: (e, F) => F.p(e.w[0]) + ' sent for ' + F.p(e.w[1]) + '.',
     cameback: (e, F) => (e.x && e.x.k === 'home' ? F.p(e.w[1]) + ' came home to sit with ' + F.f(e.w[0]) + '.' : F.p(e.w[1]) + ' came. They talked for an hour.'),
@@ -1024,12 +1024,12 @@
   };
 
   // ---- a short life, the way the Ledger prints it when someone dies
-  const diedOf = (p) => { const c = p.cz || ''; if (!c) return ''; if (c === 'in their sleep') return 'in ' + his(p) + ' sleep'; if (c === 'away from here') return 'away from here'; return (/^(the |a |an )/.test(c) && /wreck|fall|accident|fight|flood|fire|tornado|cold/.test(c) ? 'in ' : 'of ') + c; };
+  const diedOf = (p) => { const c = p.cz || ''; if (!c) return ''; if (c === 'in their sleep') return 'in ' + his(p) + ' sleep'; if (c === 'away from here') return 'away from here'; if (c === 'born too early') return c; if (c === 'the pond behind the house') return 'in ' + c; return (/^(the |a |an )/.test(c) && /wreck|fall|accident|fight|flood|fire|tornado|cold/.test(c) ? 'in ' : 'of ') + c; };
   ST.obit = (p, F) => {
     F = F || PLAIN; const T = ST.T; if (!p || !p.d) return '';
     const at = p.d, alive = (o) => o && o.b <= at && (!o.d || o.d > at), ev = p.dEv || null;
     const s = [], nm = (id) => F.p(id, ev != null && P(id) ? fullAt(P(id), ev) : undefined);
-    s.push(fullAt(p, ev) + (p.nk ? ', known to everyone as “' + p.nk + '”,' : '') + ' died ' + ST.dateStr(at) + ' at ' + ST.age(p) + (diedOf(p) ? ', ' + diedOf(p) : '') + '.');
+    s.push(fullAt(p, ev) + (p.nk ? ', known to everyone as “' + p.nk + '”,' : '') + ' died ' + ST.dateStr(at) + (at - p.b < 365.25 ? ', ' + ST.babyLived(p, at) + ' old' : ' at ' + ST.age(p)) + (diedOf(p) ? ', ' + diedOf(p) : '') + '.');
     s.push(p.arr <= ST.dnum(T.founded, 3, 1) ? ST.pro(p, 'He') + ' came with the first families in ' + T.founded + '.' : p.nat ? ST.pro(p, 'He') + ' was born here in ' + ST.year(p.b) + (p.pa[0] >= 0 && P(p.pa[0]) ? ', to ' + list(p.pa.filter((id) => id >= 0 && P(id)).map((id) => nm(id))) : '') + '.' : ST.pro(p, 'He') + ' came to town in ' + ST.year(p.arr) + '.');
     const sp = p.wid0 != null && P(p.wid0) ? P(p.wid0) : null, late = ST.spouses(p).late.map(P);
     if (sp && p.ms) { const yrs = Math.round((at - p.ms) / 365.25); s.push('Married to ' + nm(sp.id) + (yrs <= 1 ? ' for a year.' : ' for ' + yrs + ' years.')); }

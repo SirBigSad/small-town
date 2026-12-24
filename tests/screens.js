@@ -3,6 +3,7 @@
 const DA = require('./drawall.js'), ST = DA.load(), UI = ST.UI;
 let fails = 0, drawn = 0;
 const T = require('./found.js').found(11, ST.realDay(2026, 11, 13));
+const KIDS = { 11: ST.pack() }; // (S7-D: the three towns' saves after their past, for the youngest dead child)
 for (let i = 0; i < 400; i++) ST.stepDay();
 // Few stories may be going round on this day, and the checks below play on for a year or two (talk dies down after
 // 520 days): they need a few fresh ones with listeners, so when there are under three born in the last two months, the test plants talk about money trouble: a grown son or daughter with a parent in town,
@@ -1372,7 +1373,7 @@ ST.GUIDE.forEach((c, i) => draw('guide ' + c[0], () => UI.guide(A), () => { V.ar
     fails += H1.fails; drawn += H1.drawn;
   };
   try {
-    [3, 7].forEach((seed) => check('seed ' + seed, require('./found.js').found(seed, ST.realDay(2026, 11, 13)), false));
+    [3, 7].forEach((seed) => { const Tx = require('./found.js').found(seed, ST.realDay(2026, 11, 13)); KIDS[seed] = ST.pack(); check('seed ' + seed, Tx, false); });
     ST.T = T0; ST.C = C0; check('seed 11', T0, false);
     const old = ST.unpack(zlib.gunzipSync(fs.readFileSync(__dirname + '/old-save-build4.json.gz')).toString());
     if (old.v !== ST.X.VMAX) bad('the build-4 save did not reach the newest data version', old.v);
@@ -2655,6 +2656,54 @@ ST.GUIDE.forEach((c, i) => draw('guide ' + c[0], () => UI.guide(A), () => { V.ar
   } catch (x) { bad('threw: ' + x.message + ' ' + (x.stack || '').split('\n')[1]); } finally { ST.T = T0; ST.C = C0; W.cache.clear(); }
   if (ST.pack() !== before) bad('the S7-C checks changed the town');
   console.log('S7-C: the funeral page, the headline, family feuds on Bad blood, raised to hate, the new kinds, ' + n + ' checks.');
+}
+// S7-D (Y4): the youngest child who died in each of seeds 3, 7 and 11: the person page, the family's page and the
+// obituary never say "aged 0", "0 years old" or undefined, a baby's age reads in days, weeks or months, and the drawing
+// rolls nothing; Catch up's deaths card on a day with a baby's death has Roger's quiet line and no other.
+{
+  const bad = (w) => { fails++; console.log('FAIL S7-D: ' + w); }, W = ST.W, T0 = ST.T, C0 = ST.C, txt2 = (h) => String(h).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
+  const AGE0 = /aged 0\b|\b0 years old|\bat 0\b|undefined|NaN/;
+  let n = 0;
+  const dice = { rnd: ST.rnd, ri: ST.ri, pick: ST.pick, ch: ST.ch };
+  try {
+    [3, 7, 11].forEach((seed) => {
+      if (!KIDS[seed]) { bad('no save of seed ' + seed); return; }
+      const TC = ST.unpack(KIDS[seed]), before = ST.pack();
+      const kids = TC.E.filter((e) => e.k === 'death' && e.x && e.x.a < 5 && TC.P[e.w[0]] && TC.P[e.w[0]].d).sort((a, b) => a.x.a - b.x.a);
+      if (!kids.length) { console.log('  (seed ' + seed + ' has no child death on record)'); return; }
+      const e = kids[0], k = TC.P[e.w[0]];
+      const H2 = DA.harness(ST, TC, { quiet: true }); W.use(H2.A); W.cache.clear();
+      Object.keys(dice).forEach((x) => { ST[x] = () => { throw new Error('drawing rolled ST.' + x); }; });
+      try {
+        const pages = [['person', () => H2.UI.person(H2.A), () => { H2.V.arg = k.id; H2.V.tab = 'now'; }], ['story', () => H2.UI.person(H2.A), () => { H2.V.arg = k.id; H2.V.tab = 'story'; }],
+          ['family', () => H2.UI.family(H2.A), () => { H2.V.arg = k.bn; }], ['obituary', () => H2.UI.event(H2.A), () => { H2.V.arg = e.i; }]];
+        pages.forEach(([nm, fn, set]) => { const t = txt2(H2.draw('s7d ' + nm, fn, set)); if (!t || AGE0.test(t)) bad('seed ' + seed + ' ' + nm + ' of ' + ST.full(k) + ': ' + (t.match(new RegExp('.{0,60}(' + AGE0.source + ').{0,40}')) || [t.slice(0, 200)])[0]); else n++; });
+        const ob = ST.obit(k), fl = W.famLine(k).plain;
+        if (AGE0.test(ob) || AGE0.test(ST.text(e))) bad('seed ' + seed + ': ' + ob); else n++;
+        if (e.x.a < 1 && !/\b(a day|\d+ days|\d+ weeks|\d+ months) old\b/.test(ob)) bad('a baby’s obituary gives no age in days, weeks or months: ' + ob); else n++;
+        if (!/Lived /.test(fl)) bad('the family line of a child who died does not say how long: ' + fl); else n++;
+        if (H2.fails) bad('seed ' + seed + ': ' + H2.bad.join('; '));
+      } finally { Object.keys(dice).forEach((x) => { ST[x] = dice[x]; }); W.use(A); W.cache.clear(); }
+      if (ST.pack() !== before) bad('drawing the child’s pages changed seed ' + seed);
+    });
+    // Catch up on a day with a baby's death: the deaths card's Roger line is the quiet one.
+    const TC = ST.unpack(KIDS[11]), day = TC.day, mo = TC.live.map(P).find((q) => q.sex === 'f' && ST.here(q) && ST.age(q, day) > 22 && ST.age(q, day) < 40);
+    const kb = ST.mkPerson({ sex: 'm', ln: mo.ln, b: day - 30 }); kb.pa = [mo.id, mo.sp]; kb.arr = kb.b; kb.d = day; mo.kids.push(kb.id);
+    const be = ST.ev('birth', [kb.id], { m: 2, c: [] }); TC.ei[be].d = kb.b; kb.bEv = be; ST.ev('death', [kb.id], { m: 3, x: { a: 0, c: 'a fever' }, c: [be] }); kb.cz = 'a fever';
+    const old = TC.live.map(P).find((q) => ST.age(q, day) > 70 && q !== mo); if (old) ST.ev('death', [old.id], { m: 3, x: { a: Math.floor(ST.age(old, day)), c: 'a stroke' }, c: [] });
+    const H3 = DA.harness(ST, TC, { quiet: true }); W.use(H3.A); W.cache.clear();
+    Object.keys(dice).forEach((x) => { ST[x] = () => { throw new Error('drawing rolled ST.' + x); }; });
+    try {
+      const t = txt2(H3.draw('s7d catch', () => H3.UI.catch(H3.A), () => { H3.V.range = 'day'; H3.S.clist = 0; }));
+      const loud = ['We lost a few people.', 'Some goodbyes in this one.', 'A few people are gone.', 'A few empty chairs now.', 'Some sad goodbyes.'].filter((x) => t.indexOf(x) >= 0);
+      if (t.indexOf('Roger stays close.') < 0 || loud.length) bad('Catch up on a day with a baby’s death: ' + (loud.length ? 'says ' + loud[0] : 'no quiet line') + ' (' + t.slice(0, 300) + ')'); else n++;
+      const items = (W.groupNews ? W.groupNews(TC.E.filter((x) => x.d === day), []) : []).filter((x) => x.kind === 'deaths' || (x.e && x.e.k === 'death'));
+      items.forEach((it) => { const sy = W.catchSay(it, 0); if (!sy || sy.text !== 'Roger stays close.') bad('a deaths card’s Roger line: ' + (sy && sy.text)); else n++; });
+      const sk = W.skipSay({ days: 1, e: TC.E.filter((x) => x.k === 'death' && x.x && x.x.a === 0).slice(-1)[0], n: 2 }, 1);
+      if (!/Roger stays close\.$/.test(sk.text)) bad('the skip end after a baby’s death: ' + sk.text); else n++;
+    } finally { Object.keys(dice).forEach((x) => { ST[x] = dice[x]; }); W.use(A); W.cache.clear(); }
+  } catch (x) { bad('threw: ' + x.message + ' ' + (x.stack || '').split('\n')[1]); } finally { ST.T = T0; ST.C = C0; W.cache.clear(); }
+  console.log('S7-D: the youngest child who died in three towns, the quiet line on Catch up and the skip end, ' + n + ' checks.');
 }
 fails += H.fails; drawn += H.drawn;
 console.log(drawn + ' screens drawn.');
