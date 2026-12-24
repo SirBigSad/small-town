@@ -91,7 +91,8 @@
     const T = ST.T, key = T.seed + ':' + T.eid + ':' + T.E.length;
     if (key === lnKey && lnT === T) return lnIdx;
     lnIdx = {}; lnKey = key; lnT = T;
-    T.E.forEach((e) => { if (e.k === 'wedding' || e.k === 'divorce') e.w.forEach((id) => { const p = P(id); if (p && p.sex === 'f') (lnIdx[id] = lnIdx[id] || []).push(e); }); });
+    T.E.forEach((e) => { if (e.k === 'wedding' || e.k === 'divorce') e.w.forEach((id) => { const p = P(id); if (p && p.sex === 'f') (lnIdx[id] = lnIdx[id] || []).push(e); });
+      else if (e.k === 'adoptedout' && e.x && e.x.kl) e.x.kl[0].forEach((id) => { (lnIdx[id] = lnIdx[id] || []).push(e); }); }); // (a baby takes the new family's name, S8-A)
     return lnIdx;
   };
   // The surname p had just before event number ei.
@@ -101,6 +102,7 @@
     let ln = p.ln;
     for (let i = evs.length - 1; i >= 0 && evs[i].i >= ei; i--) {
       const e = evs[i], o = P(e.w[0] === p.id ? e.w[1] : e.w[0]);
+      if (e.k === 'adoptedout') { ln = e.x.kl[1]; continue; }
       if (e.x && e.x.ln0 !== undefined) { if (e.x.ln0 && e.x.ln0[0] === p.id) ln = e.x.ln0[1]; continue; }
       if (e.k === 'wedding') { if (o && ln === o.ln) { const prev = evs.slice(0, i).reverse().find((x) => x.k === 'wedding'); ln = prev && P(prev.w[0] === p.id ? prev.w[1] : prev.w[0]) ? P(prev.w[0] === p.id ? prev.w[1] : prev.w[0]).ln : p.bn; } }
       else if (o && ln === p.bn && o.ln !== p.bn) ln = o.ln;
@@ -268,6 +270,15 @@
   const mkP = (id, s) => (ST.MARK && P(id) && String(s).indexOf('⟦p:') < 0 ? '⟦p:' + id + '⟧' + s : s);
   ST.mkP = mkP;
   // Which color and label an event gets.
+  // Whether an event is about someone under 18 expecting a baby (S8-A): D.TEENPREG, and the birth and wedding that follow.
+  ST.teenPreg = (e) => {
+    if (!e) return false; const x = e.x || {}, u = (id) => { const p = P(id); return !!p && (e.d - p.b) / 365.25 < 18; };
+    if (e.k === 'expecting') return !!x.tn;
+    if (e.k === 'birth') return u(e.w[1]);
+    if (e.k === 'wedding' || (e.k === 'engaged' && x.shotgun)) return u(e.w[0]) || u(e.w[1]);
+    if (e.k === 'boyleft') { const c = e.c && ST.T.ei[e.c[0]]; return u(e.w[0]) || !!(c && c.x && c.x.tn); }
+    return e.k !== 'engaged' && !!D.TEENPREG[e.k];
+  };
   const CAT = { birth: 'family', death: 'loss', funeral: 'loss', dating: 'love', breakup: 'love', engaged: 'love', wedding: 'love', affair: 'gossip', told: 'gossip', confront: 'gossip', stayed: 'love', divorce: 'love', slander: 'gossip', argue: 'trouble', feud: 'trouble', peace: 'family', favor: 'family', help: 'family',
     hired: 'work', commute: 'work', laidoff: 'work', layoffs: 'work', fired: 'work', promoted: 'work', retired: 'work', opened: 'work', closed: 'work', tookover: 'work', millsold: 'work', expand: 'work', millclosed: 'work', millreopen: 'work', broke: 'money', foreclosed: 'money', boughthome: 'money', builthome: 'money',
     movedout: 'family', movedin: 'family', inherit: 'family', orphans: 'family', left: 'town', college: 'school', enlisted: 'town', returned: 'town', arrived: 'town', graduated: 'school', drinking: 'trouble', sober: 'family', relapse: 'trouble', dui: 'trouble', crash: 'loss', fight: 'trouble', killing: 'loss', theft: 'trouble', arrest: 'trouble', embezzle: 'trouble', jailed: 'trouble', released: 'town', vandal: 'trouble',
@@ -349,6 +360,11 @@
   };
   ST.relLabel = (a, b) => {
     const k = ST.kin(a, b), r = a.r[b.id], m = b.sex === 'm';
+    // By blood, when the family tree says otherwise (S8-A, R23, R40): always told to the player.
+    if (a.tf === b.id) return 'Father (by blood)';
+    if (a.tm === b.id) return 'Mother (by blood)';
+    if (b.tf === a.id || b.tm === a.id) return (m ? 'Son' : 'Daughter') + ' (by blood)';
+    if (!k && ST.halfBlood && ST.halfBlood(a, b)) return m ? 'Half-brother (by blood)' : 'Half-sister (by blood)';
     if (k === 'spouse') return (m ? 'Husband' : 'Wife') + (a.sep ? ', separated' : '');
     if (k === 'parent') return m ? 'Father' : 'Mother';
     if (k === 'child') return m ? 'Son' : 'Daughter';
@@ -403,10 +419,13 @@
       case 'arson': return F.p(w[0]) + ' set the fire';
       case 'mill': return 'The mill is going to close';
       case 'windfall': return 'The ' + P(w[0]).ln + ' family came into money';
-      case 'guilt': return F.p(w[0]) + ' blames ' + ST.pro(P(w[0]), 'himself') + ' for ' + (T.ei[r.ev] && T.ei[r.ev].k === 'verdict' ? 'someone else doing time' : 'a death');
+      case 'guilt': return F.p(w[0]) + ' blames ' + ST.pro(P(w[0]), 'himself') + ' for ' + (T.ei[r.ev] && T.ei[r.ev].k === 'verdict' ? 'someone else doing time' : T.ei[r.ev] && T.ei[r.ev].k === 'calledoff' ? 'a wedding called off' : 'a death');
       case 'low': return F.p(w[0]) + ' has been in a bad way for a while';
       case 'pills': return F.p(w[0]) + ' is hooked on pain pills';
       case 'pregnant': return F.p(w[0]) + ' is expecting';
+      // S8-A (R23): who the father is, and what someone left behind before they came here.
+      case 'blood': { const k = r.x ? P(r.x.kid) : null; return w[1] == null || !P(w[1]) || !k ? F.p(w[0]) + ' has a secret' : F.p(w[1]) + ' is ' + F.p(k.id) + '’s real father'; }
+      case 'past': return F.p(w[0]) + (r.x && r.x.w === 'time' ? ' did ' + (['', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine'][r.x.y] || r.x.y) + ' years in prison before coming here' : ' left a child behind when ' + ST.pro(P(w[0]), 'he') + ' came here');
       case 'letoff': return (w[1] != null && P(w[1]) ? F.p(w[1]) : 'The police') + ' let ' + F.p(w[0]) + ' off for driving drunk';
       case 'house': return 'The ' + P(w[0]).ln + ' family moved into the house where ' + (r.x && r.x.mk === 'killing' ? 'somebody was killed' : 'somebody died');
     }
@@ -979,7 +998,7 @@
   ST.headline = (e) => ST.text(e).replace(/\.$/, '').replace(/\. .*$/, '');
   // What a small-town paper would print: no secrets, and nothing that is a family's private business
   // (a loan paid back, a promise broken at home, someone dropped from a card game).
-  const PRIVATE = { funeral: 1, moment: 1, argue: 1, favor: 1, help: 1, told: 1, dropped: 1, loan: 1, repaid: 1, unpaid: 1, heirloom: 1, soldtruck: 1, fading: 1, low: 1, confront: 1, stayed: 1, slander: 1, feud: 1, broke: 1, will: 1, drinking: 1, relapse: 1, tight: 1, secondjob: 1, millrumor: 1, bill: 1, ultimatum: 1, soberyears: 1, gaveup: 1, saidflu: 1, sponsor: 1, joinedaa: 1, medbills: 1, sentfor: 1, cameback: 1, stayedaway: 1, regret: 1, caring: 1, soup: 1, nobodycame: 1, skipped: 1, casserole: 1, forbidden: 1, boycott: 1 };
+  const PRIVATE = { funeral: 1, moment: 1, argue: 1, favor: 1, help: 1, told: 1, dropped: 1, loan: 1, repaid: 1, unpaid: 1, heirloom: 1, soldtruck: 1, fading: 1, low: 1, confront: 1, stayed: 1, slander: 1, feud: 1, broke: 1, will: 1, drinking: 1, relapse: 1, tight: 1, secondjob: 1, millrumor: 1, bill: 1, ultimatum: 1, soberyears: 1, gaveup: 1, saidflu: 1, sponsor: 1, joinedaa: 1, medbills: 1, sentfor: 1, cameback: 1, stayedaway: 1, regret: 1, caring: 1, soup: 1, nobodycame: 1, skipped: 1, casserole: 1, forbidden: 1, boycott: 1, miscarried: 1, stillborn: 1, toldparents: 1, leftschool: 1, grandmaraised: 1, adoptedout: 1, boyleft: 1, fostered: 1, calledoff: 1 };
   // Towns saved before build 5 wrote the Milford game twice: as a game, and again as the rivalry. The game is the copy.
   ST.dupe = (e) => e.k === 'game' && !!ST.T.ei[e.i + 1] && ST.T.ei[e.i + 1].k === 'rivalry' && ST.T.ei[e.i + 1].d === e.d;
   // Hushed: what nobody in town is supposed to know yet. A secret event; an event behind talk that has not gone public
@@ -989,7 +1008,7 @@
   let hushT = null, hushN = -1, hushEv = null;
   const rumorIdx = () => {
     const T = ST.T, R = T.R || [];
-    if (hushT !== T || hushN !== R.length) { hushT = T; hushN = R.length; hushEv = {}; R.forEach((r) => { if (r && r.ev != null && !hushEv[r.ev]) hushEv[r.ev] = r; }); }
+    if (hushT !== T || hushN !== R.length) { hushT = T; hushN = R.length; hushEv = {}; R.forEach((r) => { if (r && r.k !== 'blood' && r.k !== 'past' && r.ev != null && !hushEv[r.ev]) hushEv[r.ev] = r; }); }
     return hushEv;
   };
   ST.drinkPublic = (id) => (ST.T.R || []).some((r) => r.k === 'drinking' && r.pub && !r.dead && r.ab.indexOf(id) >= 0);
@@ -1004,7 +1023,7 @@
     if (e.k === 'soberyears' && !(ST.T.R || []).some((q) => q.k === 'drinking' && q.pub && q.ab.indexOf(e.w[0]) >= 0)) return true;
     return false;
   };
-  ST.printable = (e) => !ST.hushed(e) && !ST.dupe(e) && !PRIVATE[e.k] && !(e.k === 'brokeword' && e.x.pk !== 'vote');
+  ST.printable = (e) => !ST.hushed(e) && !ST.dupe(e) && !PRIVATE[e.k] && !ST.teenPreg(e) && !(e.k === 'brokeword' && e.x.pk !== 'vote');
   ST.news = (from, to, now, min) => ST.T.E.filter((e) => e.d >= from && e.d <= to && e.m >= (min || 2) && ST.visible(e, now) && ST.printable(e)).sort((a, b) => b.m - a.m || b.d - a.d || b.h - a.h);
   // Something from this date in an earlier year; failing that, from this week, and then it says so.
   ST.onThisDay = (now) => { const c = ST.ymd(now.day), dist = (e) => Math.abs(ST.ymd(e.d).d - c.d); return ST.T.E.filter((e) => { if (e.m < 3 || e.d > now.day - 300 || !ST.printable(e)) return false; const x = ST.ymd(e.d); return x.m === c.m && Math.abs(x.d - c.d) <= 3; }).sort((a, b) => dist(a) - dist(b) || b.m - a.m || b.d - a.d)[0] || null; };

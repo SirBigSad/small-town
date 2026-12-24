@@ -247,6 +247,11 @@
   // With it off, an affair is a romance everywhere else too (a chip, a tie, a secret's name): W.adult swaps these after
   // the strong words.
   D.SOFTWORDS = [['an affair', 'a romance'], ['affairs', 'romances'], ['affair', 'romance'], ['an overdose', 'the pills'], ['overdoses', 'deaths from pills'], ['overdose', 'pills'], ['meth', 'drugs']];
+  // S8-A (R40, the owner's wish 11): the kinds that tell of someone under 18 expecting, and what comes after. ST.teenPreg
+  // (view.js) says whether an event is one: Roger says nothing about any of them (words.js W.hushRoger), and none of the
+  // words in D.SEXW may stand in a line naming anyone under 18 (tests/screens.js draws them all and checks).
+  D.TEENPREG = { expecting: 1, toldparents: 1, leftschool: 1, adoptedout: 1, grandmaraised: 1, boyleft: 1, engaged: 1 };
+  D.SEXW = ['sex', 'sexy', 'sexual', 'sexually', 'slept with', 'sleep with', 'sleeping with', 'sleeps with', 'slept together', 'sleeping together', 'in bed with', 'went to bed', 'made love', 'making love', 'lover', 'lovers', 'naked', 'undressed', 'nude', 'virgin', 'virginity', 'condom', 'hooked up', 'hooking up', 'fooling around', 'fooled around', 'made out', 'making out', 'one-night stand', 'seduced', 'seduce', 'intimate', 'knocked up', 'back seat', 'in trouble with a boy', 'slut', 'whore'];
   D.AFTERDEATH = {
     funeral: 1, // the burial, a few days after
     will: 1, inherit: 1, heirloom: 1, homeplace: 1, // what they leave behind
@@ -256,6 +261,8 @@
     moment: 'grave', // an hour at their grave
     anniv: 1, // up to their grave on the day they died, a year or more later (S2-B)
     emptychair: 1, firstholiday: 1, // missed at the family table the Thanksgiving after (S5-A)
+    fostered: 1, // children taken in after a death (S8-A)
+    revealed: 1, // whose child, told after the father or the mother is gone (S8-A)
     skipped: 1 // the one who stayed away from their funeral (S7-C)
   };
   // The calendar (S5-D, Y11; sim8.js ST.wedDay and ST.cal). Written from memory while the sources could not be reached,

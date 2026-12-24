@@ -392,8 +392,11 @@
     for (let i = hc.length - 1; i >= 0; i--) if (hc[i][0] === 'arm' && C.day - hc[i][1] > 56) { hc.splice(i, 1); if (here(p) && a < 18) mom([p.id], pick(['{0} got the cast off. The arm came out pale and skinny, and the cast went on a shelf with everybody’s names on it.', '{0} got the cast off and went straight back up the oak. Halfway, anyway.', '{0} got the cast off. Kept it, names and all.']), 'family'); }
     if (p.preg) {
       const pr = p.preg;
-      if (!pr.told && pr.due - C.day < 175) { pr.told = 1; const fa = pr.fa >= 0 ? P(pr.fa) : null; ev('expecting', fa && !fa.d ? [p.id, pr.fa] : [p.id], /* (a father who died since is not named: law t-after-death, many.js town 1036) */ { m: T.follow.indexOf(p.id) >= 0 || T.follow.indexOf(pr.fa) >= 0 ? 2 : 1, x: { mo: ST.ymd(pr.due).m }, f: 2 }); }
-      if (C.day >= pr.due) { p.preg = null; if (here(p) && HH(p)) ST.birth(p, P(pr.fa)); }
+      // (S8-A, R40: a baby lost in the first months, before anyone is told; news of one before a wedding is ST.expectUm.)
+      if (pr.c && !pr.told && !pr.ex && pr.due - C.day >= 175 && a >= 18 && chw(ST.TUNE.lostbaby.v)) { ST.lostBaby(p); }
+      else if (!pr.told && !pr.ex && pr.um && p.sp !== pr.fa && pr.due - C.day < 175) ST.expectUm(p);
+      else if (!pr.told && !pr.ex && pr.due - C.day < 175) { pr.told = 1; const fa = pr.fa >= 0 ? P(pr.fa) : null; ev('expecting', fa && !fa.d ? [p.id, pr.fa] : [p.id], /* (a father who died since is not named: law t-after-death, many.js town 1036) */ { m: T.follow.indexOf(p.id) >= 0 || T.follow.indexOf(pr.fa) >= 0 ? 2 : 1, x: { mo: ST.ymd(pr.due).m }, f: 2 }); }
+      if (p.preg && C.day >= pr.due) { p.preg = null; if (here(p) && HH(p)) ST.deliver(p, pr); }
     }
     if (a < 19) return;
     const r = rnd() / WK; let acc = 0;
@@ -449,6 +452,7 @@
     const T = ST.T, w = p.will; if (!w) return false;
     const ks = p.kids.map(P).filter((k) => !k.d), main = P(w.m); if (!main || main.d) return false;
     const pl = !guest && h.pl >= 0 ? T.L[h.pl] : null, owned = !guest && h.own && pl && pl.k === 'home', cut = w.c.map(P).filter((k) => k && !k.d);
+    if (!guest) ST.bequest(p, h, e); // a child of his nobody knew of (S8-A, R23)
     const rest = ks.filter((k) => k !== main && cut.indexOf(k) < 0 && here(k) && HH(k));
     // Paid from the household's own savings (S1.2-C); what is left (a share for the main heir away, the rounding) leaves with it.
     // A child who forgot the round birthday (S5-B, R31: p.why.forgot, the birthday with x.forgot) gets a fifth less of the rest.
@@ -492,7 +496,8 @@
     const e = ev('moment', [p.id, s.id], { m: 1, h: 21, x: { t: t, c: 'love', s: 1 }, c: [why(p, 'drinking'), why(s, 'drinking'), h ? why(h, 'broke') : -1] });
     T.ei[e].keep = 1; return e;
   }
-  X.conceive = (mo, fa) => { mo.preg = { due: ST.C.day + 258 + ri(16), fa: fa.id, told: 0 }; };
+  // (X.conceive, a baby on the way, is in sim10.js: S8-A.)
+  X.babyBetween = (p, q) => { const mo = p.sex === 'f' ? p : q, fa = mo === p ? q : p; return !!(mo.preg && mo.preg.fa === fa.id) || mo.kids.some((id) => fa.kids.indexOf(id) >= 0); };
   X.onWedding = (p, q, e) => {
     [[p, q], [q, p]].forEach((x) => { const kid = x[0], inl = x[1]; kid.pa.map((id) => (id >= 0 ? P(id) : null)).forEach((par) => {
       if (!par || !here(par)) return;

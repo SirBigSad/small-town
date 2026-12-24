@@ -62,6 +62,7 @@
     conmo: { v: 1, note: 'how strongly conceptions follow the months (D.CONMO: 1 the real table, 0 flat; births peak July to September)', moves: ['bmo-q3'] },
     dmo: { v: 1, note: 'how strongly the deaths of people 60 and over follow the months (D.DMO: 1 the real table, 0 flat; January the worst)', moves: ['dmo'] },
     conceive: { v: 1, note: 'a married couple has a baby (times the week\'s chance and birthx)', moves: ['birth', 'tfr', 'pph'] },
+    lostbaby: { v: 0.0106, note: 'a baby lost, a week in the first three months (about one in nine in all)', moves: ['birth'] },
     junior: { v: [0.12, 0.07, 0.04], note: 'a boy is named for his living father: before 1975, before 2000, after', moves: ['junior'] },
     keep: { v: 0.26, note: 'the share of what is left after the bills a family puts by (a month, before the head\'s nature)', moves: ['sav', 'red'] },
     wage: { v: 1, note: 'one multiplier on every wage', moves: ['sav', 'red'] },
@@ -217,10 +218,12 @@
   ST.mkPerson = (o) => {
     const T = ST.T, id = T.P.length;
     const mo = o.pa && o.pa[0] >= 0 ? T.P[o.pa[0]] : null, fa = o.pa && o.pa[1] >= 0 ? T.P[o.pa[1]] : null;
+    // Who they take after (S8-A, R23, R40): the father by blood (o.tf); a baby adopted from outside (o.adp) after nobody here.
+    const tm = o.adp ? null : mo, tf = o.adp ? null : o.tf >= 0 ? T.P[o.tf] : fa;
     const t = [];
     for (let i = 0; i < 10; i++) {
       let v = (rnd() + rnd()) * 50;
-      if (mo && fa) v = (mo.t[i] + fa.t[i]) / 2 * 0.55 + v * 0.45; else if (mo || fa) v = (mo || fa).t[i] * 0.4 + v * 0.6;
+      if (tm && tf) v = (tm.t[i] + tf.t[i]) / 2 * 0.55 + v * 0.45; else if (tm || tf) v = (tm || tf).t[i] * 0.4 + v * 0.6;
       t.push(Math.round(clamp(v, 2, 98)));
     }
     // Never the name of a living brother or sister (S1.2-C, the law f-sib-names: a baby born away was named like one).
@@ -230,14 +233,14 @@
       hh: -1, t: t, v: (mo || fa) && ch(0.4) ? (ch(0.5) && mo ? mo : (fa || mo)).v : ri(8), n: [70, 60, 60, 60, 85], job: null, st: 'child', edu: 0, drink: 0, rep: ST.famRep0 ? ST.famRep0(o.ln) : 10,
       r: {}, mem: [], why: {}, goal: null, fear: 'none', dt: -1, or: ch(0.94) ? 'o' : ch(0.6) ? 's' : 'b', nat: o.nat ? 1 : 0, arr: o.arr || o.b,
       dts: 0, cr: -1, eng: 0, ms: 0, afr: -1, afs: 0, sec: -1, cf: null, grief: 0, ill: null, jl: 0, com: null, last: null, sh: null, kn: null, wid: null, wid0: null, jail: 0, bur: 0, dh: 0, cz: '', dEv: 0, awEv: 0, awWhy: '', bEv: 0, mv: 0, dry: 0, drv: 0, back: 0,
-      hb: null, hc: null, ch: null, js: 0, nk: '', low: 0, preg: null, fav: null, will: null, g: null, fv: null, gp: null, hbBy: null, after: null, hh0: null, hh1: null, sep: 0, reg: -1, fe: null, out: null, rt: null, md: 0, mdh: '', sx: 0, sxm: 0, fool: 0, gl: null, lw: 0, lwm: 0, chg: null, pill: 0, cl: 0, evb: -1, cp: -1, cpe: 0, ment: -1, aft: null, tl: 0, fell: 0, fld: 0, sj: null, ko: null, lean: 0, tag: null, spk: 0, bz: 0, dr: null, rg: null, bot: 0, spn: -1, care: -1, pie: 0, gen: 0 };
+      hb: null, hc: null, ch: null, js: 0, nk: '', low: 0, preg: null, fav: null, will: null, g: null, fv: null, gp: null, hbBy: null, after: null, hh0: null, hh1: null, sep: 0, reg: -1, fe: null, out: null, rt: null, md: 0, mdh: '', sx: 0, sxm: 0, fool: 0, gl: null, lw: 0, lwm: 0, chg: null, pill: 0, cl: 0, evb: -1, cp: -1, cpe: 0, ment: -1, aft: null, tl: 0, fell: 0, fld: 0, sj: null, ko: null, lean: 0, tag: null, spk: 0, bz: 0, dr: null, rg: null, bot: 0, spn: -1, care: -1, pie: 0, gen: 0, tf: o.tf >= 0 ? o.tf : -1, tm: -1, tfe: 0, adp: o.adp ? 1 : 0 };
     T.P.push(p); ST.nameAdd(p);
     return p;
   };
   // Every person carries the same set of fields from birth, which keeps the simulation fast.
   // These are the ones that start out empty; a save leaves them out while they still are.
   const PDEF = ST.PDEF = { dts: 0, cr: -1, eng: 0, ms: 0, afr: -1, afs: 0, sec: -1, cf: null, grief: 0, ill: null, jl: 0, com: null, last: null, sh: null, kn: null, wid: null, wid0: null, jail: 0, bur: 0, dh: 0, cz: '', dEv: 0, awEv: 0, awWhy: '', bEv: 0, mv: 0, dry: 0, drv: 0, back: 0,
-    hb: null, hc: null, ch: null, js: 0, nk: '', low: 0, preg: null, fav: null, will: null, g: null, fv: null, gp: null, hbBy: null, after: null, hh0: null, hh1: null, sep: 0, reg: -1, fe: null, out: null, rt: null, md: 0, mdh: '', sx: 0, sxm: 0, fool: 0, gl: null, lw: 0, lwm: 0, chg: null, pill: 0, cl: 0, evb: -1, cp: -1, cpe: 0, ment: -1, aft: null, tl: 0, fell: 0, fld: 0, sj: null, ko: null, lean: 0, tag: null, spk: 0, bz: 0, dr: null, rg: null, bot: 0, spn: -1, care: -1, pie: 0, gen: 0 };
+    hb: null, hc: null, ch: null, js: 0, nk: '', low: 0, preg: null, fav: null, will: null, g: null, fv: null, gp: null, hbBy: null, after: null, hh0: null, hh1: null, sep: 0, reg: -1, fe: null, out: null, rt: null, md: 0, mdh: '', sx: 0, sxm: 0, fool: 0, gl: null, lw: 0, lwm: 0, chg: null, pill: 0, cl: 0, evb: -1, cp: -1, cpe: 0, ment: -1, aft: null, tl: 0, fell: 0, fld: 0, sj: null, ko: null, lean: 0, tag: null, spk: 0, bz: 0, dr: null, rg: null, bot: 0, spn: -1, care: -1, pie: 0, gen: 0, tf: -1, tm: -1, tfe: 0, adp: 0 };
   ST.slim = (p) => { const o = {}; for (const k in p) { if (k in PDEF && p[k] === PDEF[k]) continue; o[k] = p[k]; } return o; };
   // A person rebuilt from a save through one object literal per key order (same keys, same order as before): an object
   // filled key by key with computed names ends up in V8's slow dictionary mode, and every later read of it is a hash lookup.
@@ -407,14 +410,14 @@
       const mem = [man]; man.arr = T.day;
       if (ch(0.84)) {
         const wife = ST.mkPerson({ sex: 'f', ln: ln, b: T.day - Math.round((ha - 4 + ri(7) + rnd()) * 365.25) }); wife.bn = pick(D.L); wife.arr = T.day;
-        man.sp = wife.id; wife.sp = man.id; man.ms = wife.ms = T.day - ri(Math.max(1, (ha - 20)) * 365);
+        man.sp = wife.id; wife.sp = man.id; man.ms = wife.ms = Math.min(T.day, Math.max(T.day - ri(Math.max(1, (ha - 20)) * 365), Math.max(man.b, wife.b) + 6580)); // (nobody came married at 17, S8-A)
         man.r[wife.id] = [55 + ri(30), 60, T.day, T.day, 0]; wife.r[man.id] = [55 + ri(30), 60, T.day, T.day, 0]; ST.rkDirty(man); ST.rkDirty(wife);
         mem.push(wife);
         const wa = (T.day - wife.b) / 365.25, nk = wa < 23 ? ri(2) : ri(4);
         // Each child at least ten months from the next (S1.2-C, the law b-twins: no two born a few months apart).
         const kas = [];
         for (let k = 0; k < nk; k++) {
-          const ka = ri(Math.max(1, Math.min(14, Math.floor(wa - 19)))) + rnd(); if (kas.some((x) => Math.abs(x - ka) < 0.85)) continue; kas.push(ka);
+          const ka = ri(Math.max(1, Math.min(14, Math.floor(wa - 19)))) + rnd(); if (wa - ka < 18.1 || kas.some((x) => Math.abs(x - ka) < 0.85)) continue; kas.push(ka);
           const kid = ST.mkPerson({ sex: ch(0.5) ? 'm' : 'f', ln: ln, b: T.day - Math.round(ka * 365.25), pa: [wife.id, man.id] }); kid.arr = T.day;
           wife.kids.push(kid.id); man.kids.push(kid.id); mem.push(kid);
         }
@@ -427,7 +430,7 @@
     const yrs = (n) => Math.round(n * 365.25);
     const lateSp = (q, kidB) => {
       const sx = q.sex === 'm' ? 'f' : 'm', a = (T.day - q.b) / 365.25 + (sx === 'm' ? 2 : -2) + ri(4);
-      const x = ST.mkPerson({ sex: sx, ln: q.ln, b: T.day - yrs(a + rnd()) });
+      const x = ST.mkPerson({ sex: sx, ln: q.ln, b: Math.min(T.day - yrs(a + rnd()), kidB ? kidB - 6650 : T.day) }); // (18 or more when the child was born, S8-A)
       const lo = Math.max(kidB || 0, x.b + yrs(sx === 'm' ? 42 : 45)), d = Math.min(T.day - 60, lo + ri(Math.max(1, T.day - 60 - lo)));
       x.d = x.aw = Math.max(x.b + yrs(30), d); x.cz = 'away from here'; x.arr = x.b; ST.nameDrop(x);
       q.wid = x.id; x.wid0 = q.id; q.ms = x.ms = Math.max(q.b, x.b) + yrs(21 + ri(5));
@@ -437,7 +440,7 @@
       const a = Math.min(86, (T.day - kid.b) / 365.25 + 22 + ri(13)), sex = ch(0.6) ? 'f' : 'm';
       const q = ST.mkPerson({ sex: sex, ln: ln, b: T.day - yrs(a + rnd()) }); q.arr = T.day; mem.push(q);
       let o;
-      if (ch(0.35)) { o = ST.mkPerson({ sex: sex === 'm' ? 'f' : 'm', ln: ln, b: q.b + yrs(sex === 'm' ? 1 + ri(5) : -1 - ri(5)) }); o.arr = T.day; q.sp = o.id; o.sp = q.id; q.ms = o.ms = Math.max(q.b, o.b) + yrs(21 + ri(4)); q.r[o.id] = [50 + ri(30), 60, T.day, T.day, 0]; o.r[q.id] = [50 + ri(30), 60, T.day, T.day, 0]; ST.rkDirty(q); ST.rkDirty(o); mem.push(o); }
+      if (ch(0.35)) { o = ST.mkPerson({ sex: sex === 'm' ? 'f' : 'm', ln: ln, b: Math.min(q.b + yrs(sex === 'm' ? 1 + ri(5) : -1 - ri(5)), kid.b - 6650) }); o.arr = T.day; q.sp = o.id; o.sp = q.id; q.ms = o.ms = Math.max(q.b, o.b) + yrs(21 + ri(4)); q.r[o.id] = [50 + ri(30), 60, T.day, T.day, 0]; o.r[q.id] = [50 + ri(30), 60, T.day, T.day, 0]; ST.rkDirty(q); ST.rkDirty(o); mem.push(o); }
       else o = lateSp(q, kid.b);
       if (sex === 'f') q.bn = pick(D.L); else o.bn = pick(D.L);
       const mo = sex === 'f' ? q : o, fa = sex === 'f' ? o : q;

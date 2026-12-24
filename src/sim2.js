@@ -347,6 +347,7 @@
     const was = home.k === 'home' && home.was.length > 1 ? home.was[home.was.length - 2] : '';
     const e = ev('arrived', mem.filter((p) => age(p) >= 18).map((p) => p.id), { m: 2, p: home.i, x: { role: role || '', was: was, n: mem.length } });
     if (role && pl) ST.hire(lead, pl, role, e);
+    ST.pastOf(lead, lead.sp >= 0 ? P(lead.sp) : null, e); // something behind them (S8-A, R23)
     ST.relive(); T.yr.inn += mem.length;
     ST.welcome(h, e); // a pie from next door, or nobody comes by (S1-A)
     return h;
@@ -373,7 +374,7 @@
       // Married while away. The family name is the husband's.
       const wife = p.sex === 'f', sp = ST.mkPerson({ sex: wife ? 'm' : 'f', ln: wife ? freeLn(p.fn) : p.ln, b: p.b + ri(1400) - 600, arr: C.day }); sp.edu = ch(0.4) ? 2 : 1; sp.st = 'jobless';
       if (wife) { ST.nameDrop(p); p.ln = sp.ln; ST.nameAdd(p); } else sp.bn = pick(D.L);
-      p.sp = sp.id; sp.sp = p.id; p.ms = sp.ms = C.day - ri(700); p.r[sp.id] = [60, 55, C.day, C.day, 0]; sp.r[p.id] = [60, 55, C.day, C.day, 0]; ST.rkDirty(p); ST.rkDirty(sp); mem.push(sp);
+      p.sp = sp.id; sp.sp = p.id; p.ms = sp.ms = Math.min(C.day, Math.max(C.day - ri(700), Math.max(p.b, sp.b) + 6580)); p.r[sp.id] = [60, 55, C.day, C.day, 0]; sp.r[p.id] = [60, 55, C.day, C.day, 0]; ST.rkDirty(p); ST.rkDirty(sp); mem.push(sp);
       // A baby born while away, to a mother of an age to have one (S1.2-C, b-mother-age: a woman of 64 came home with one)
       // and not within ten months of her other children (b-twins).
       if (ch(0.4)) { const mo = wife ? p : sp, fa = wife ? sp : p, kb = C.day - ri(900) - 30, ma = (kb - mo.b) / 365.25; if (ma >= 18 && ma < 44 && !mo.kids.some((k) => Math.abs(P(k).b - kb) < 300)) { const kid = ST.mkPerson({ sex: ch(0.5) ? 'm' : 'f', ln: fa.ln, b: kb, pa: [mo.id, fa.id], arr: C.day }); mo.kids.push(kid.id); fa.kids.push(kid.id); mem.push(kid); } }
@@ -458,7 +459,7 @@
     const pr = mo.preg; if (!pr || here(mo) || ST.C.day < pr.due) return null;
     mo.preg = null; if (mo.d && mo.d < pr.due) return null;
     const fa = pr.fa >= 0 ? P(pr.fa) : null, sex = ch(0.51) ? 'm' : 'f';
-    const kid = ST.mkPerson({ sex: sex, ln: fa ? fa.ln : mo.ln, b: pr.due, pa: [mo.id, fa ? fa.id : -1], fn: babyName(mo, fa, sex) });
+    const kid = ST.mkPerson({ sex: sex, ln: fa && !(pr.um && mo.sp !== fa.id) ? fa.ln : mo.ln, tf: pr.tf != null ? pr.tf : -1, b: pr.due, pa: [mo.id, fa ? fa.id : -1], fn: babyName(mo, fa, sex, pr.um && mo.sp !== pr.fa) });
     mo.kids.push(kid.id); if (fa) fa.kids.push(kid.id);
     kid.aw = pr.due; kid.awWhy = mo.awWhy; kid.awEv = mo.awEv; kid.arr = pr.due;
     return kid;
@@ -466,8 +467,8 @@
   // A first name no living brother or sister already has.
   // A surname a woman can marry into without sharing her new full name with someone living.
   const freeLn = (fn) => { let ln = pick(D.L); for (let n = 0; n < 12 && ST.T.names[fn + ' ' + ln]; n++) ln = pick(D.L); return ln; };
-  function babyName(mo, fa, sex) {
-    const T = ST.T, ln = fa ? fa.ln : mo.ln, taken = mo.kids.concat(fa ? fa.kids : []).map(P).filter((k) => k && !k.d).map((k) => k.fn);
+  function babyName(mo, fa, sex, um) { // um: born before a wedding, the mother's name (S8-A)
+    const T = ST.T, ln = fa && !um ? fa.ln : mo.ln, taken = mo.kids.concat(fa ? fa.kids : []).map(P).filter((k) => k && !k.d).map((k) => k.fn);
     for (let n = 0; n < 12; n++) { const fn = ST.firstName(sex, ST.C.day, ln); if (taken.indexOf(fn) < 0) return fn; }
     return ST.firstName(sex, ST.C.day, ln);
   }
@@ -544,20 +545,22 @@
   }
   // Children left with no grown-up at home go to their own mother or father if one lives in town, else to family, else away.
   function orphans(kids, h, e) {
-    const T = ST.T, sav = Math.max(0, h.sav), groups = [], n0 = kids.length;
+    const T = ST.T, sav = Math.max(0, h.sav), groups = [], n0 = kids.length; let fo = null;
     kids.forEach((c) => {
       const par = c.pa.map((id) => (id >= 0 ? P(id) : null)).filter((x) => x && here(x) && HH(x) && x.hh !== h.i && age(x) >= 18)[0];
       let k = par;
       if (!k) k = T.live.map(P).filter((o) => here(o) && HH(o) && age(o) >= 21 && o.hh !== h.i && ['grandparent', 'uncle', 'sibling'].indexOf(ST.kin(c, o)) >= 0)[0];
+      if (!k && !fo) fo = ST.fosterFor(kids, h, e) || { w: -1 }; // a couple here who want a child (S8-A, R40)
       const key = k ? k.id : -1, g = groups.find((x) => x.k === key);
       if (g) g.c.push(c); else groups.push({ k: key, c: [c] });
     });
     // Whoever takes the children is paid their share from the household (S1.2-C); the rest leaves with it.
-    groups.forEach((g) => { if (g.k >= 0) ST.mv('h', h, 'h', HH(P(g.k)), Math.round(sav * g.c.length / n0), 'estate'); });
+    groups.forEach((g) => { if (g.k < 0 && fo && fo.w >= 0) { ST.mv('h', h, 'h', HH(P(fo.w)), Math.round(sav * g.c.length / n0), 'estate'); return; } if (g.k >= 0) ST.mv('h', h, 'h', HH(P(g.k)), Math.round(sav * g.c.length / n0), 'estate'); });
     h.m = []; ST.dissolve(h, 'estate');
     groups.forEach((g) => {
       const ids = g.c.map((c) => c.id);
       if (g.k >= 0) { const k = P(g.k), kh = HH(k); g.c.forEach((c) => { c.hh = -1; ST.joinHH(c, kh); }); ev('orphans', ids.concat([k.id]), { m: 3, c: [e], p: kh.pl, f: -2, x: g.c.some((c) => c.pa.indexOf(k.id) >= 0) ? { par: 1 } : null }); }
+      else if (fo && fo.w >= 0) ST.fostered(fo, g.c, e);
       else { const le = ev('left', ids, { m: 3, c: [e], x: { why: 'orphaned', n: g.c.length, yrs: 0, fam: 1 } }); g.c.forEach((c) => { c.aw = ST.C.day; c.awWhy = 'orphaned'; c.awEv = le; c.hh = -1; if (c.dt >= 0) { P(c.dt).dt = -1; c.dt = -1; } }); }
     });
     ST.relive();
@@ -616,7 +619,7 @@
     else if (Math.abs(a - b) > 6 + a / 6) return false;
     const want = (x, y) => (x.or === 'b' ? true : x.or === 'o' ? x.sex !== y.sex : x.sex === y.sex);
     if (!want(p, q) || !want(q, p)) return false;
-    return !ST.kin(p, q) && !ST.step(p, q);
+    return !ST.kin(p, q) && !ST.step(p, q) && !ST.bloodBar(p, q);
   }
   function romance(p, a) {
     const T = ST.T, C = ST.C;
@@ -631,14 +634,17 @@
       if (p.eng > 1 && C.day > p.eng + 14) p.eng = q.eng = 0;
       const mine = ST.aff(p, q), theirs = ST.aff(q, p), yrs = (C.day - p.dts) / 365;
       ST.bump(p, q, (p.t[TR.kind] + q.t[TR.kind] - 80) / 25 + (rnd() - 0.4) * 5, 1);
-      if ((mine < 12 || theirs < 12) && ch(0.5) || (a < 19 && ch(ST.TUNE.split.v)) || (a >= 19 && Math.max(a, age(q)) < ST.WY(C.y).wedage - 2 && ch(ST.TUNE.splityoung.v))) {
+      // (With a baby coming, S8-A, they part only when they can't stand it any more.)
+      const exp = (p.preg && p.preg.fa === q.id) || (q.preg && q.preg.fa === p.id);
+      if ((mine < 12 || theirs < 12) && ch(exp ? 0.15 : 0.5) || (!exp && a < 19 && ch(ST.TUNE.split.v)) || (!exp && a >= 19 && Math.max(a, age(q)) < ST.WY(C.y).wedage - 2 && ch(ST.TUNE.splityoung.v))) {
         p.dt = -1; q.dt = -1; p.eng = q.eng = 0; ST.bump(p, q, -15, -8);
         if (yrs > 0.4 || followed(p) || followed(q)) { const o = { m: yrs > 1.5 ? 2 : 1, x: { yrs: Math.round(yrs * 10) / 10 }, f: -1 }; ev('breakup', [p.id, q.id], yrs > 0.4 ? o : ST.fo(o, p.id, q.id)); }
         return;
       }
       if (a >= 19 && age(q) >= 19 && yrs > 0.7 && mine > 50 && theirs > 50 && ch((ST.TUNE.wed.v + yrs * ST.TUNE.wedyr.v) * ST.WY(C.y).wedx * (Math.min(a, age(q)) < ST.WY(C.y).wedage ? ST.TUNE.wedyoung.v : 1))) {
-        if (!p.eng) { const e = ev('engaged', [p.id, q.id], { m: 2, f: 3 }); ST.ffEngaged(p, q, e); let d = C.day + 60 + ri(200); d = ST.wedDay(d, p, q); p.eng = q.eng = d; const w = ST.wedPlan(p, q, d); ST.todo(d, 'wedding', { a: p.id, b: q.id, ev: e, hall: w[0], hr: w[1] }); }
+        if (!p.eng) ST.engage(p, q, null); // (sim10.js, S8-A)
       }
+      if (p.sex !== q.sex) ST.umWeek(p, q);
       return;
     }
     if (p.eng) p.eng = 0;
@@ -670,6 +676,8 @@
   ST.wedding = (t) => {
     const T = ST.T, C = ST.C, p = P(t.a), q = P(t.b);
     if (!here(p) || !here(q) || p.dt !== q.id) return;
+    // Never a half brother and sister (the engagement ends first, ST.TODO.heldeng), and under 18 only with a baby coming (S8-A).
+    if (ST.halfBlood(p, q) || (Math.min(age(p), age(q)) < 18 && !(t.shot && ST.X.babyBetween(p, q) && Math.max(age(p), age(q)) < 20))) { p.eng = q.eng = 0; return; }
     p.dt = q.dt = -1; p.eng = q.eng = 0; p.sp = q.id; q.sp = p.id; p.ms = q.ms = C.day; p.wid = q.wid = null;
     const wife = p.sex === 'f' ? p : q.sex === 'f' ? q : null, hus = wife === p ? q : p;
     // ln0 keeps the name she had before, so old news can use the name people had at the time (0: nobody's changed; same:
@@ -690,7 +698,8 @@
     ST.bump(p, q, 15, 15);
     // Where to live: a place of their own if there is one, else with family, else they go.
     const ha = HH(p), hb = HH(q), solo = (h, x) => h && ST.adults(h).length === 1 && ST.adults(h)[0] === x;
-    if (solo(ha, p)) ST.moveIn(q, ha, e);
+    if (Math.min(age(p), age(q)) < 18 && ST.wedYoungHome(p, q, e)) { /* with her family or his, S8-A */ }
+    else if (solo(ha, p)) ST.moveIn(q, ha, e);
     else if (solo(hb, q)) ST.moveIn(p, hb, e);
     else {
       const home = ST.vacantHome(p, (ha ? Math.max(0, ha.sav) : 0) + (hb ? Math.max(0, hb.sav) : 0));
@@ -731,17 +740,20 @@
     if (x.ev > 0 && T.ei[x.ev]) { const he = T.ei[x.ev]; he.c = (he.c || []).concat([e]); delete x.ev; }
     return e;
   };
-  ST.birth = (mo, fa) => {
-    const T = ST.T, C = ST.C, ln = fa ? fa.ln : mo.ln, sex = ch(0.51) ? 'm' : 'f';
+  // o (S8-A, sim10.js ST.deliver): tf the father by blood when it is someone else, um not married (the baby has her name),
+  // plain no naming after anyone (a baby who is going to another family).
+  ST.birth = (mo, fa, o) => {
+    const T = ST.T, C = ST.C, ln = fa && !(o && o.um) ? fa.ln : mo.ln, sex = ch(0.51) ? 'm' : 'f';
     let fn = null, after = -1;
     const sibNames = mo.kids.concat(fa ? fa.kids : []).map(P).filter((k) => k && !k.d).map((k) => k.fn);
     let little = false;
-    if (ch(0.18)) { const g = ST.grands({ pa: [mo.id, fa ? fa.id : -1] }).map(P).filter((x) => x && x.sex === sex && x.d && sibNames.indexOf(x.fn) < 0 && !T.names[x.fn + ' ' + ln]); if (g.length) { fn = g[0].fn; after = g[0].id; } }
+    if (o && o.plain) { /* named by the family it goes to */ }
+    else if (ch(0.18)) { const g = ST.grands({ pa: [mo.id, fa ? fa.id : -1] }).map(P).filter((x) => x && x.sex === sex && x.d && sibNames.indexOf(x.fn) < 0 && !T.names[x.fn + ' ' + ln]); if (g.length) { fn = g[0].fn; after = g[0].id; } }
     // Named for a living father ("Glenn Jr."), or for a mother or grandmother still around, so the family calls her
     // "Little Rose". Never a name a living brother or sister already has.
-    else if (sex === 'm' && fa && !fa.d && sibNames.indexOf(fa.fn) < 0 && ch(ST.TUNE.junior.v[C.y < 1975 ? 0 : C.y < 2000 ? 1 : 2])) { fn = fa.fn; after = fa.id; }
+    else if (sex === 'm' && fa && !(o && o.um) && !fa.d && sibNames.indexOf(fa.fn) < 0 && ch(ST.TUNE.junior.v[C.y < 1975 ? 0 : C.y < 2000 ? 1 : 2])) { fn = fa.fn; after = fa.id; }
     else if (sex === 'f' && ch(0.05)) { const g = [mo].concat(ST.grands({ pa: [mo.id, fa ? fa.id : -1] }).map(P)).filter((x) => x && x.sex === 'f' && !x.d && sibNames.indexOf(x.fn) < 0 && !T.names[x.fn + ' ' + ln]); if (g.length) { fn = g[0].fn; after = g[0].id; little = true; } }
-    const kid = ST.mkPerson({ sex: sex, ln: ln, b: C.day, pa: [mo.id, fa ? fa.id : -1], nat: 1, fn: fn || babyName(mo, fa, sex) });
+    const kid = ST.mkPerson({ sex: sex, ln: ln, b: C.day, pa: [mo.id, fa ? fa.id : -1], nat: 1, fn: fn || babyName(mo, fa, sex, o && o.um), tf: o ? o.tf : -1 });
     if (after >= 0) kid.after = after;
     if (little) kid.nk = 'Little ' + fn;
     mo.kids.push(kid.id); if (fa) fa.kids.push(kid.id);
@@ -761,8 +773,8 @@
       let d = (p.t[TR.kind] + s.t[TR.kind] - 84) / 30 + (rnd() - 0.5) * 3 - (h ? h.ten / 55 : 0) - (p.drink + s.drink) * 0.6 + (48 - (aff + ST.aff(s, p)) / 2) / 45 + Math.min(0, p.md + s.md) / 140; // a bad mood wears on it (S2-A, R10)
       ST.bump(p, s, d, d > 0 ? 0.5 : -0.5);
       const mo = p.sex === 'f' ? p : s.sex === 'f' ? s : null, fa = mo === p ? s : p;
-      if (mo && fa.sex === 'm' && age(mo) < 43 && age(mo) >= 18) {
-        const nk = mo.kids.length, base = [0.34, 0.3, 0.15, 0.06, 0.02][Math.min(4, nk)] * (C.y < 1985 ? 1.3 : 1) * (h && h.sav < -2000 ? 0.6 : 1) * (age(mo) > 37 ? 0.4 : 1);
+      if (mo && fa.sex === 'm' && age(mo) < 45 && age(mo) >= 18) {
+        const nk = mo.kids.length, base = Math.max(mo.afr >= 0 && P(mo.afr).sex === 'm' ? 0.42 : 0, [0.34, 0.3, 0.15, 0.06, 0.02][Math.min(4, nk)]) * (C.y < 1985 ? 1.3 : 1) * (h && h.sav < -2000 ? 0.6 : 1) * (age(mo) >= 40 ? 0.25 : age(mo) > 37 ? 0.4 : 1) * ST.fz(mo) / 70; // (a late baby after 40, what her body allows, and a lover: S8-A, R40, R23)
         const last = nk ? P(mo.kids[nk - 1]) : null;
         if (!mo.preg && (!last || C.day - last.b > 400) && ch(base * ST.TUNE.conceive.v * ST.WY(C.y).birthx / 52 * ST.cal('con', C.m))) ST.X.conceive(mo, fa);
       }
@@ -776,7 +788,7 @@
     if (p.afr == null || p.afr < 0) {
       if (aff < 26 && a < 60 && ch(ST.TUNE.affair.v * (120 - p.t[TR.honest]) / 60)) {
         const ks = Object.keys(p.r); let best = null, bv = 40;
-        for (let i = 0; i < ks.length; i++) { const q = P(+ks[i]), v = p.r[ks[i]][0]; if (v > bv && here(q) && age(q) >= 20 && Math.abs(age(q) - a) < 15 && q.hh !== p.hh && !ST.kin(p, q) && !ST.step(p, q) && (p.or === 'b' || (p.or === 'o') === (q.sex !== p.sex)) && ST.aff(q, p) > 30 && (q.afr == null || q.afr < 0)) { best = q; bv = v; } }
+        for (let i = 0; i < ks.length; i++) { const q = P(+ks[i]), v = p.r[ks[i]][0]; if (v > bv && here(q) && age(q) >= 20 && Math.abs(age(q) - a) < 15 && q.hh !== p.hh && !ST.kin(p, q) && !ST.step(p, q) && !ST.bloodBar(p, q) && (p.or === 'b' || (p.or === 'o') === (q.sex !== p.sex)) && ST.aff(q, p) > 30 && (q.afr == null || q.afr < 0)) { best = q; bv = v; } }
         if (best) {
           p.afr = best.id; best.afr = p.id; p.afs = best.afs = C.day;
           const e = ev('affair', [p.id, best.id], { m: 2, x: { s: 1 }, c: [h ? why(h, 'broke') : -1, why(p, 'drinking')] });

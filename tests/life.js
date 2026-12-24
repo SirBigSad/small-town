@@ -125,7 +125,7 @@ const DIRS = [
   { id: 'div-fall', m: 'div', decs: [1980, 2020], sign: -1, words: 'divorce falls after the 1980s' }
 ];
 // A later stage's What's new id, so a KNOWN row turns into FAIL once its stage has shipped.
-const STAGEID = (s) => { const m = /^S(\d+)(?:\.(\d+))?$/.exec(s || ''); if (!m) return null; if (m[2]) return { '1.2': 'y4', '1.3': 'y5', '1.5': 'deep0' }[m[1] + '.' + m[2]] || null; return +m[1] <= 11 ? 'real' + m[1] : null; };
+const STAGEID = (s) => { const m = /^S(\d+)(?:\.(\d+))?$/.exec(s || ''); if (!m) return null; if (m[2]) return { '1.2': 'y4', '1.3': 'y5', '1.5': 'deep0' }[m[1] + '.' + m[2]] || null; if (m[1] === '8' || m[1] === '9') return 'real9'; return +m[1] <= 11 ? 'real' + m[1] : null; }; // (S8 and S9 ship together as real9)
 const shipped = (stage) => { const id = STAGEID(stage); if (!id) return false; try { return new RegExp("id: '" + id + "'").test(fs.readFileSync(path.join(SRC, 'news.js'), 'utf8')); } catch (e) { return false; } };
 
 // The table of rows to judge: one per yardstick row, the played 2030s judged against the 2020s band (after: 'hold'),

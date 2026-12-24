@@ -372,7 +372,7 @@
   Object.assign(CAT, { opener: 'town', buck: 'town', firstdeer: 'family', huntaccident: 'trouble', shutdown: 'work', trip: 'family', hens: 'family', rooster: 'trouble', dogbite: 'trouble', truckclip: 'town', sidewalkfall: 'town', recall: 'town' });
   // Stage S6-A (R19-R21): old talk raised again, secrets told to a friend and told on, lies.
   // What a secret is, in a few words: "the affair", "the money he took", "the pills".
-  ST.secretWord = (k, p) => ({ affair: (p ? ST.pro(p, 'his') : 'the') + ' affair', theft: 'the money ' + he(p) + ' took', pills: 'the pills', low: 'how low ' + he(p) + '’s been', guilt: 'what ' + he(p) + ' can’t forgive ' + ST.pro(p, 'himself') + ' for', pregnant: 'the baby', drinking: 'the drinking', debt: 'the money trouble' })[k] || 'a secret';
+  ST.secretWord = (k, p) => ({ affair: (p ? ST.pro(p, 'his') : 'the') + ' affair', theft: 'the money ' + he(p) + ' took', pills: 'the pills', low: 'how low ' + he(p) + '’s been', guilt: 'what ' + he(p) + ' can’t forgive ' + ST.pro(p, 'himself') + ' for', pregnant: 'the baby', blood: 'who the father is', past: 'what ' + he(p) + ' left behind before coming here', drinking: 'the drinking', debt: 'the money trouble' })[k] || 'a secret';
   Object.assign(TXT, {
     dredged: (e, F) => { const r = e.x && e.x.r != null ? ST.T.R[e.x.r] : null, what = r && r.v[0] ? ', the year people said ' + ST.oldText(r, 0, F).replace(/^The /, 'the ') : ''; return (e.x && e.x.at === 'wed' ? 'At the wedding, ' : 'At candidates’ night, ') + F.p(e.w[0]) + ' asked ' + F.p(e.w[1]) + ' if ' + he(P(e.w[1])) + ' remembered ' + (e.x && e.x.y) + what + '.'; },
     confided: (e, F) => F.p(e.w[0]) + ' told ' + F.p(e.w[1]) + ' about ' + ST.secretWord(e.x && e.x.k, P(e.w[0])) + '.',
@@ -472,6 +472,34 @@
     nobodycame: (e, F) => F.p(e.w[1]) + ' never came by while ' + F.f(e.w[0]) + ' was laid up.',
     backatdiner: (e, F, T) => F.p(e.w[0]) + ' was back at ' + (T.L[e.p] ? ST.pnEv(e, T) : 'the diner') + ' for the first time since. They clapped.'
   });
+  // Babies, and whose they are (S8-A, R40, R23, sim10.js). Every pronoun through ST.pro.
+  const oldExp = TXT.expecting, oldEng = TXT.engaged, oldBirth8 = TXT.birth, isF = (id) => P(id) && P(id).sex === 'f';
+  const parOf = (c, p) => (c && p && c.pa.indexOf(p.id) >= 0 ? ST.pro(c, 'his') + ' ' + (p.sex === 'f' ? 'mother' : 'father') : null);
+  const CALLOFF = ['They said it was the money.', 'They said it was too soon.', 'They said they wanted different things.'];
+  Object.assign(TXT, {
+    expecting: (e, F) => (e.x && e.x.um ? F.p(e.w[0]) + ' is expecting, and ' + he(P(e.w[0])) + '’s not married.' : oldExp(e, F)),
+    engaged: (e, F, T) => (e.x && e.x.shotgun ? F.p(e.w[0]) + ' and ' + F.p(e.w[1]) + ' are getting married, and soon. There’s a baby coming.' : oldEng(e, F, T)),
+    birth: (e, F, T) => (e.x && e.x.tw2 ? F.p(e.w[0]) + ' came a few minutes later: twins for ' + F.p(e.w[1]) + (e.w[2] != null ? ' and ' + F.p(e.w[2]) : '') + '.' : oldBirth8(e, F, T)),
+    miscarried: (e, F) => F.p(e.w[0]) + ' lost a baby in the third month and told no one' + (e.w[1] != null ? ' but ' + F.p(e.w[1]) : '') + '.',
+    stillborn: (e, F) => F.p(e.w[0]) + (e.w[1] != null ? ' and ' + F.p(e.w[1]) : '') + ' lost their baby at birth.',
+    toldparents: (e, F) => { const p = P(e.w[0]), q = P(e.w[1]), r = parOf(p, q); return F.p(e.w[0]) + ' told ' + (r || F.p(e.w[1])) + ' ' + he(p) + ' is expecting.'; },
+    leftschool: (e, F) => { const m = e.x && e.x.mo != null ? e.x.mo : 0; return F.p(e.w[0]) + (m >= 5 && m <= 7 ? ' didn’t go back to school in the fall.' : ' left school before the ' + (m >= 2 && m <= 4 ? 'summer' : 'spring') + '.'); },
+    adoptedout: (e, F) => F.p(e.w[0]) + '’s ' + (e.w.length > 4 ? 'babies' : 'baby') + ' went home with ' + F.p(e.w[1]) + ' and ' + F.p(e.w[2]) + '.',
+    grandmaraised: (e, F) => F.p(e.w[0]) + '’s mother is raising the baby with ' + him(P(e.w[0])) + '.',
+    boyleft: (e, F) => F.p(e.w[1]) + ' left town before the baby came.',
+    fostered: (e, F) => F.p(e.w[0]) + ' and ' + F.p(e.w[1]) + ' took in ' + (e.w.length > 4 ? F.p(e.w[2]) + '’s children' : F.p(e.w[2]) + '’s ' + (isF(e.w[3]) ? 'daughter' : 'son') + ', ' + F.f(e.w[3])) + '.',
+    adoption: (e, F) => F.p(e.w[0]) + ' and ' + F.p(e.w[1]) + ' brought home a baby ' + (e.x && e.x.g === 'm' ? 'boy' : 'girl') + ' from ' + ((e.x && e.x.ct) || 'away') + '. They named ' + him(P(e.w[2])) + ' ' + F.f(e.w[2]) + '.',
+    revealed: (e, F) => {
+      const x = e.x || {}, k = P(e.w[1]), own = e.w[2] == null, tf = own ? e.w[0] : e.w[2], hb = x.g >= 0 ? P(x.g) : null, his1 = ST.pro(k, 'his');
+      if (x.how === 'will') return F.p(tf) + '’s will left something to ' + F.p(k.id) + ', and said why: ' + he(P(tf)) + ' was ' + F.f(k.id) + '’s father.';
+      if (x.how === 'clinic') return 'A blood test at the clinic showed ' + F.p(k.id) + (hb ? ' isn’t ' + F.p(hb.id) + '’s. ' : ' has another father. ') + F.p(tf) + ' is ' + his1 + ' real father.';
+      if (!(x.by >= 0)) return 'It got around town: ' + F.p(tf) + ' is ' + F.p(k.id) + '’s real father.';
+      return own ? F.p(tf) + ' told ' + F.p(k.id) + ' that ' + he(P(tf)) + ' is ' + F.f(k.id) + '’s real father.' : F.p(e.w[0]) + ' told ' + F.p(k.id) + ' who ' + his1 + ' real father is: ' + F.p(tf) + '.';
+    },
+    calledoff: (e, F) => F.p(e.w[0]) + ' and ' + F.p(e.w[1]) + ' called off the wedding. ' + (e.x && e.x.b ? 'They share a parent, and neither of them had known.' : CALLOFF[(e.x && e.x.r) || 0])
+  });
+  Object.assign(CAT, { miscarried: 'loss', stillborn: 'loss', toldparents: 'family', leftschool: 'school', adoptedout: 'family', grandmaraised: 'family', boyleft: 'family', fostered: 'family', adoption: 'family', revealed: 'family', calledoff: 'love' });
+  { const c8 = ST.cat; ST.cat = (e) => (e.k === 'expecting' && e.x && e.x.um ? 'gossip' : c8(e)); }
   // Who comes to the funeral, and feuds handed down (S7-C, R34, R35, sim10.js).
   const FFNAME = (x) => (x && x.a && x.b ? 'the ' + ST.plural(x.a) + ' and the ' + ST.plural(x.b) : 'the two families');
   Object.assign(TXT, {
@@ -663,7 +691,19 @@
     dropped: (e, p) => (e.w[0] === p.id ? 'Nobody told me not to come. They just stopped telling me when.' : ''),
     confront: (e, p) => (e.w[0] === p.id ? (e.x.true ? 'I asked. It’s true.' : 'I asked. I was wrong, and I can’t unsay it.') : 'It all came out tonight.'),
     will: (e, p) => (e.w[1] === p.id ? 'The house is mine now. I didn’t ask for it.' : e.w.indexOf(p.id) >= 2 ? 'Nothing. Not a dish. I see how it was.' : ''),
-    expecting: () => 'We’re telling people now.',
+    // (S8-A: a baby before a wedding, one lost, and whose child it is)
+    expecting: (e, p) => (e.x && e.x.um ? (e.w[0] === p.id ? (e.x.tn ? 'I’m going to have a baby. I wrote it down so it would be real.' : 'I’m having a baby. Let them talk.') : 'She told me. There’s going to be a baby.') : 'We’re telling people now.'),
+    miscarried: () => 'There isn’t going to be a baby. We’re not telling anyone.',
+    stillborn: () => 'We lost the baby. I can’t write any more today.',
+    toldparents: (e, p) => (e.w[0] === p.id ? 'I told them. It was very quiet at the table.' : P(e.w[0]).fn + ' told us tonight. I said we would manage. I hope that’s true.'),
+    leftschool: () => 'Cleaned out my locker.',
+    adoptedout: (e, p) => (e.w[0] === p.id ? 'They’re good people. I keep telling myself that.' : e.w.indexOf(p.id) < 3 ? 'There’s a baby asleep in the next room. Ours.' : ''),
+    grandmaraised: (e, p) => (e.w[0] === p.id ? 'Mom takes the baby at night so I can sleep.' : e.w[1] === p.id ? 'I thought I was done with bottles. I don’t mind.' : ''),
+    boyleft: (e, p) => (e.w[0] === p.id ? P(e.w[1]).fn + ' is gone. No note.' : ''),
+    fostered: (e, p) => (e.w.indexOf(p.id) < 2 ? 'The house is loud now. I had forgotten to want that.' : ''),
+    adoption: (e, p) => (e.w.indexOf(p.id) < 2 ? 'We drove home at twenty miles an hour the whole way. There’s a baby in the house.' : ''),
+    revealed: (e, p) => (e.w[1] === p.id ? 'My father isn’t my father. I don’t know what to call anybody.' : e.w[0] === p.id ? 'It’s said. I carried it all these years.' : 'Now everybody knows.'),
+    calledoff: (e) => (e.x && e.x.b ? 'There won’t be a wedding. There can’t be.' : 'There won’t be a wedding. Nobody will tell me why, not really.'),
     graduated: () => 'Graduated. Everybody keeps asking what’s next.',
     visit: (e, p) => (e.w[0] === p.id ? 'Home for Christmas. My room is exactly the same.' : P(e.w[0]).fn + ' came home. The whole house felt different.'),
     election: (e, p) => (e.w[0] === p.id ? 'I won.' : e.x.lose === p.id ? 'I lost. Shook hands and went home.' : ''),
@@ -978,7 +1018,7 @@
       else if (t.k === 'bypass') add(t.d, 9, 'The state makes up its mind about the highway bypass.', { ev: T.flags.bypassProp });
       else if (t.k === 'merge' && !T.flags.keepSchool && !T.flags.schoolClosed) add(t.d, 9, 'The county decides whether the school is merged away.', { ev: T.mergeEv, cat: 'school' });
     });
-    T.live.forEach((id) => { const p = T.P[id]; if (p.preg && p.preg.due >= now.day) add(p.preg.due, 12, F.p(p.id) + (ok(p.preg.fa) && !P(p.preg.fa).aw && ST.aliveAt(P(p.preg.fa), now) ? ' and ' + F.p(p.preg.fa) + ' have' : ' has') + ' a baby due.', { p: p.id, cat: 'family', sec: !p.preg.told, about: 1 }); });
+    T.live.forEach((id) => { const p = T.P[id]; if (p.preg && p.preg.due >= now.day) add(p.preg.due, 12, F.p(p.id) + (ok(p.preg.fa) && !P(p.preg.fa).aw && ST.aliveAt(P(p.preg.fa), now) ? ' and ' + F.p(p.preg.fa) + ' have' : ' has') + ' a baby due.', { p: p.id, cat: 'family', sec: !p.preg.told, about: 1, tn: ST.age(p, now.day) < 18 }); });
     // Round birthdays and anniversaries of your people this week (S5-B, R31).
     if (ST.roundNext) (T.follow || []).forEach((id) => { const p = P(id); if (!p || !here(p)) return; let d = now.day; for (let n = 0; n < 2; n++) { const r = ST.roundNext(p, d, now.day + 8 - d); if (!r) break; if (r.k === 'bday') add(r.day, 15, F.p(p.id) + ' turns ' + r.n + '.', { p: p.id, cat: 'family' }); else if (p.id < p.sp || (T.follow || []).indexOf(p.sp) < 0) add(r.day, 18, F.p(p.id) + ' and ' + F.p(p.sp) + ': ' + r.n + ' years married.', { p: p.id, cat: 'love' }); d = r.day + 1; } });
     const c0 = T.council, hall = T.L.find((l) => l.k === 'hall'), sch = T.L.find((l) => l.k === 'school'), church = T.L.find((l) => l.k === 'church');
@@ -1421,7 +1461,7 @@
     // Feuds and habits handed down (S7-C, R35): the feud that began it; the parent's event, else the parent.
     if (/^Raised to hate the /.test(s)) return p.why.ffr > 0 && T.ei[p.why.ffr] ? ['event', p.why.ffr] : parEv(['feud', 'killing']);
     m = /^(?:Like|Nothing like) (?:his|her) (mother|father)$/.exec(s);
-    if (m) { if (p.why.like > 0 && T.ei[p.why.like]) return ['event', p.why.like]; const q = par.find((x) => (x.sex === 'm') === (m[1] === 'father')); return q ? ['person', q.id] : null; }
+    if (m) { if (!(p.d && T.day - p.d > ST.LONG) && p.why.like > 0 && T.ei[p.why.like]) return ['event', p.why.like]; const q = par.find((x) => (x.sex === 'm') === (m[1] === 'father')); return q ? ['person', q.id] : null; }
     if (/won it all/.test(s)) return rem('title');
     if (s === 'Remembers the flood') return rem('flood');
     if (s === 'One of the first to come') return T.foundEv != null && T.ei[T.foundEv] ? ['event', T.foundEv] : null;

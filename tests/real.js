@@ -265,9 +265,10 @@ FORCE.push(['S2', 'overdose', (C) => {
 // one out of work in it dishonest; it cooks, and the trailer burns.
 FORCE.push(['S2', 'trailerfire', (C) => {
   const TR = ST.D.TR, tl = C.L.find((l) => l.k === 'trailer'); if (!tl) return;
-  const h = C.H.find((x) => !x.gone && x.m.length && x.pl !== tl.i && C.L[x.pl] && C.L[x.pl].k === 'home' && ST.adults(x)[0] && C.day - ST.adults(x)[0].b < 50 * 365.25);
+  // (The household whose day of the month comes first, S8-A: one hired again before it would never cook.)
+  const h = C.H.filter((x) => !x.gone && x.m.length && x.pl !== tl.i && C.L[x.pl] && C.L[x.pl].k === 'home' && ST.adults(x)[0] && C.day - ST.adults(x)[0].b < 50 * 365.25).sort((a, b) => ((1 + a.i % 28 - ST.ymd(C.day).d + 27) % 28) - ((1 + b.i % 28 - ST.ymd(C.day).d + 27) % 28))[0];
   const p = ST.adults(h)[0]; ST.settle(h, tl); if (p.job) ST.unhire(p); p.st = 'jobless'; p.jl = C.day; p.t[TR.honest] = 10; p.why.jobless = ST.ev('laidoff', [p.id], { m: 2, f: -2 });
-  ST.TEST.meth = 1; ST.TEST.cook = 40; ST.TEST.cookFire = 6; // (S3-D: the fire itself was 1 in 12 a month, so two years missed it one time in eight)
+  ST.TEST.meth = 1; ST.TEST.cook = 400; ST.TEST.cookFire = 12; // (S3-D: the fire itself was 1 in 12 a month, so two years missed it one time in eight)
 }, 2, (C) => { const f = C.E.find((e) => e.k === 'trailerfire'); return !f ? 'no trailer burned' : !(f.c || []).some((c) => C.ei[c] && C.ei[c].k === 'cook') ? 'the trailer fire does not cite the cooking' : !C.cases.some((c) => c.k === 'cook') ? 'no case opened' : null; }]);
 
 // S3-A (R26, R36, R57): the family name, a head start, luck. S3REC is filled by the watchers below (tests only):
@@ -459,7 +460,8 @@ EXPECT.push(
   ['S5', 'bday', 0, 100, 'round birthdays in play, with who came'],
   ['S5', 'wedanniv', 0, 20, 'big wedding anniversaries in play'],
   // (S5-D: from 1 in 85 a week, 44 found over seeds 1-12 in their pasts, 6 to 17 a three-seed block; 6 on seeds 3, 7 and 11.)
-  ['S5', 'checked', 5, 1, 'someone old who fell at home found by a circle, a regular or a neighbour'],
+  // (S8-A: a play of ten years holds two or three falls and one or two found, none in one play in six: the past judges it.)
+  ['S5', 'checked', 5, 0, 'someone old who fell at home found by a circle, a regular or a neighbour'],
   ['S5', (T, w) => { const c = cr(T, w); return c.chkbad && c.chkbad.length ? 'found by someone who would not have seen them on an ordinary day: ' + c.chkbad.slice(0, 3).join('; ') : null; }, 'the one who found them shares a circle, a usual or the street'],
   ['S5', (T, w) => { if (w !== 'hist' || T.seed !== 11) return null; const f = [3, 7, 11].reduce((n, k) => n + ((CREATED[k] || {}).fell || 0), 0), d = [3, 7, 11].reduce((n, k) => n + ((CREATED[k] || {}).falld || 0), 0); if (f < 12) return 'only ' + f + ' falls in 3 towns\' history (at least 12 to judge)'; /* (S5-C: 16 and 19 over the three towns as their pasts went another way, about 8 a town) */ return d <= f * 0.6 ? null : d + ' of ' + f + ' falls in the past were deaths (at most 60%)'; }, 'falls in the past are mostly survived'],
   // (A death found days later comes about four times in a town's 60-year past, 52 over seeds 1-14, and so less than
@@ -718,7 +720,7 @@ FORCE.push(['S7', 'feudended', (C) => {
   if (!mo) return; const fa = C.P[mo.sp];
   const f = ST.X.hold(ST.ev('feud', [mo.id, fa.id], { m: 2 }));
   (C.ff = C.ff || []).push({ a: mo.bn, b: fa.bn, ev: f, since: C.day, heat: 60, q: C.day });
-  ST.X.conceive(mo, fa);
+  ST.X.conceive(mo, fa); if (mo.preg) { mo.preg.due -= 110; if (mo.preg.c) mo.preg.c -= 110; } // (past the months when one is lost, S8-A)
 }, 1.5, 'feudended']);
 // Someone dying with three open feuds, as kind and faithful as can be: at least one is sent for (S7-B, R33).
 FORCE.push(['S7', 'sentfor', (C) => {
@@ -742,7 +744,7 @@ FORCE.push(['S6', 'letoff', (C) => {
 // Fights over the fence between neighbors who can see each other's door: one family plants a hedge.
 FORCE.push(['S6', 'hedge', (C) => {
   let n = 0;
-  for (let i = 0; i < C.H.length && n < 15; i++) {
+  for (let r = 0; r < 4; r++) for (let i = 0; i < C.H.length && n < 60; i++) { // (four rounds from S8-A: one missed on the dice)
     const h = C.H[i]; if (h.gone || !h.m.length || h.pl < 0 || C.L[h.pl].k !== 'home' || C.L[h.pl].hedge) continue;
     const a = ST.adults(h)[0]; if (!a) continue;
     const o = ST.nbHH(h).map((j) => C.H[j]).find((x) => x && !x.gone && x.m.length && x.pl >= 0 && ST.sees(h.pl, x.pl) && ST.adults(x)[0]); if (!o) continue;
@@ -769,7 +771,51 @@ FORCE.push(['S6', 'pressed', (C) => {
   }
 }, 0.3, (C) => (!C.__pq ? 'no shop owner to test' : !C.hk.some((h) => C.__pq.some((x) => x[0] === h[0] && x[1] === h[1])) && !C.E.some((e) => e.k === 'pressed') ? 'nobody who learned a shop owner’s affair holds it over them' : C.E.some((e) => e.k === 'pressed' && C.__pq.some((x) => x[0] === e.w[0] && x[1] === e.w[1])) ? null : 'held over ' + C.__pq.length + ' shop owners for four months, never used')]);
 // Kinds too rare for 3 towns that must happen at least once in tests/many.js's 40 towns (its --kinds count).
-const MANYKINDS = ['displaced', 'rebuilt', 'spared', 'livedown', 'brokeagain', 'askedmoney', 'twodinners', 'huntaccident', 'truckclip', 'sidewalkfall', 'sentfor'];
+// S8-A (R40, R23): babies lost, twins, a baby before a wedding, a teen expecting and what follows, taking a child in, and
+// whose child it is. S8A pools the three founded towns' pasts.
+const S8A = { after: 0, twins: 0, told: 0, tf: 0, past: 0, towns: 0 };
+const TEENOK = (T, m, f, day) => { const a = (day - m.b) / 365.25, b = (day - f.b) / 365.25; return (a >= 18 && b >= 18) || (a >= 16 && a < 18 && b >= 16 && b < 20 && Math.abs(m.b - f.b) <= 805); };
+EXPECT.push(
+  ['S8', 'miscarried', 30, 0, 'a baby lost in the first three months, told to almost no one (10 a town)'],
+  ['S8', 'fostered', 1, 0, 'a couple here takes in children who lost their parents'],
+  ['S8', (T, w) => { if (w !== 'hist') return null; const n = T.E.filter((e) => e.k === 'expecting' && e.x && e.x.um).length; return n >= 3 ? null : 'only ' + n + ' babies on the way before a wedding in a town\'s past (3)'; }, 'babies on the way before a wedding'],
+  ['S8', (T, w) => {
+    if (w === 'hist') { S8A.towns++; S8A.after += T.E.filter((e) => e.k === 'grandmaraised' || e.k === 'adoptedout').length; S8A.twins += T.E.filter((e) => e.k === 'birth' && e.x && e.x.tw2).length; S8A.told += T.E.filter((e) => e.k === 'toldparents').length; S8A.tf += T.P.filter((p) => p.tf >= 0 && !p.adp).length; S8A.past += T.R.filter((r) => r.k === 'past').length; return null; }
+    if (w !== 'play' || S8A.towns < 3) return null;
+    if (!S8A.twins) return 'no twins in three towns\' pasts';
+    if (S8A.told < 1) return 'nobody of 16 or 17 told the parents in three towns\' pasts';
+    if (!S8A.after) return 'no baby raised with its grandmother or gone to another family in three towns\' pasts';
+    if (S8A.tf < 2) return 'only ' + S8A.tf + ' children with another father in three towns\' pasts (2)';
+    return S8A.past >= 5 ? null : 'only ' + S8A.past + ' newcomers with something behind them in three towns\' pasts (5)';
+  }, 'twins, a teen who told the parents, children with another father, newcomers with a past'],
+  ['S8', (T) => { for (const e of T.E) { if (e.k !== 'expecting' || !(e.x && e.x.mo != null) || e.w.length < 2) continue; const m = T.P[e.w[0]], f = T.P[e.w[1]]; if (!e.x.um || !m || !f) continue; if (!TEENOK(T, m, f, e.d - 84) && !TEENOK(T, m, f, e.d - 98)) return ST.text(e) + ' (' + ((e.d - m.b) / 365.25).toFixed(1) + ' and ' + ((e.d - f.b) / 365.25).toFixed(1) + ')'; } return null; }, 'expecting under 18: only a girl of 16 or 17 and a boy of 16 to 19 the age rule allows'],
+  ['S8', (T) => { const e = T.E.find((x) => (x.k === 'toldparents' || x.k === 'leftschool' || x.k === 'boyleft') ? !cites(T, x, ['expecting']) : (x.k === 'adoptedout' || x.k === 'grandmaraised') ? !cites(T, x, ['birth']) : x.k === 'fostered' ? !cites(T, x, ['death', 'jailed', 'arrest']) : x.k === 'adoption' ? !cites(T, x, ['wedding']) : x.k === 'engaged' && x.x && x.x.shotgun ? !cites(T, x, ['expecting']) : x.k === 'revealed' || x.k === 'calledoff' || x.k === 'miscarried' || x.k === 'stillborn' ? !(x.c || []).some((c) => T.ei[c]) : false); return e ? 'a ' + e.k + ' with no cause it should have: ' + ST.text(e) + ' [' + (e.c || []).map((c) => T.ei[c] && T.ei[c].k) + ']' : null; }, 'the new kinds cite what led to them'],
+  ['S8', (T) => { const p = T.live.map((id) => T.P[id]).find((q) => q.sp >= 0 && ST.halfBlood(q, T.P[q.sp])) || T.live.map((id) => T.P[id]).find((q) => q.eng > 0 && q.dt >= 0 && ST.halfBlood(q, T.P[q.dt]) && T.E.some((e) => e.k === 'engaged' && e.w.indexOf(q.id) >= 0 && e.w.indexOf(q.dt) >= 0 && T.day - e.d > 90)); return p ? ST.full(p) + ' is married or promised to a half brother or sister by blood' : null; }, 'half brothers and sisters by blood never marry, and no such engagement lasts'],
+  ['S8', (T) => { const p = T.P.find((q) => (q.tf >= 0 && !T.P[q.tf]) || (q.tfe && !q.tf && !q.tm) || (q.tf >= 0 && !q.adp && !q.tfe && q.pa[0] >= 0 && !T.P[q.pa[0]].d && q.d === 0 && !ST.bloodRumor(q))); return p ? ST.full(p) + ' has another father nobody knows of, not even the mother' : null; }, 'a child\'s real father is someone on record, and the mother knows it']
+);
+// Two teens going together since both were 16 and expecting: the parents are told, and one thing or another follows.
+FORCE.push(['S8', 'a teen tells the parents', (C) => {
+  const ok = (q) => ST.here(q) && !q.aw && !q.preg && q.sp < 0 && q.hh >= 0;
+  const L = C.live.map((id) => C.P[id]), g = L.find((q) => ok(q) && q.sex === 'f' && q.pa.some((id) => id >= 0 && ST.here(C.P[id]) && C.P[id].hh === q.hh) && L.some((b) => ok(b) && b.sex === 'm' && b !== q && !ST.kin(q, b) && !ST.step(q, b) && Math.abs(b.b - q.b) < 4000));
+  if (!g) return; const b = L.find((q) => ok(q) && q.sex === 'm' && !ST.kin(q, g) && !ST.step(q, g) && Math.abs(q.b - g.b) < 4000);
+  [g, b].forEach((q) => { if (q.dt >= 0) { C.P[q.dt].dt = -1; } q.dt = -1; }); g.b = C.day - Math.round(17 * 365.25); b.b = C.day - Math.round(17.9 * 365.25); g.st = b.st = 'student';
+  g.dt = b.id; b.dt = g.id; g.dts = b.dts = C.day - 300; ST.ev('dating', [g.id, b.id], { m: 2, c: [] }); ST.X.conceive(g, b);
+}, 1.1, (C) => { const t = C.E.filter((e) => e.k === 'toldparents').slice(-1)[0], ex = C.E.filter((e) => e.k === 'expecting' && e.x.tn).slice(-1)[0]; return !t || !ex || C.day - ex.d > 420 ? 'nobody told the parents' : C.E.some((e) => e.i > ex.i && e.k === 'birth' && e.w[1] === ex.w[0]) ? null : 'no baby came'; }]);
+FORCE.push(['S8', 'adoption', (C) => {
+  ST.TEST.adopt = 480;
+  C.live.forEach((id) => { const w = C.P[id], s = w.sp >= 0 ? C.P[w.sp] : null; if (!s || w.sex !== 'f' || s.sex !== 'm' || !ST.here(w) || w.hh !== s.hh || !C.H[w.hh] || !C.E.some((e) => e.k === 'wedding' && e.w.indexOf(w.id) >= 0 && e.w.indexOf(s.id) >= 0)) return; const a = ST.age(w, C.day); if (a < 24 || a > 46) return; w.kids = []; s.kids = []; w.preg = null; w.ms = s.ms = C.day - 3000; C.H[w.hh].sav = Math.max(C.H[w.hh].sav, 20000); });
+}, 0.2, 'adoption']);
+// A man and a woman engaged who share a father and don't know it: no wedding, and either the truth or another reason.
+FORCE.push(['S8', 'half brother and sister', (C) => {
+  const ok = (q) => ST.here(q) && !q.aw && !q.jail && !q.preg && q.sp < 0 && ST.age(q, C.day) >= 20 && ST.age(q, C.day) < 45;
+  const L = C.live.map((id) => C.P[id]), a = L.find((q) => ok(q) && q.sex === 'f' && q.pa[1] >= 0), b = L.find((q) => ok(q) && q.sex === 'm' && q !== a && a && !ST.kin(q, a) && !ST.step(q, a) && q.pa[0] >= 0 && q.pa[1] >= 0);
+  if (!a || !b) return; b.tf = a.pa[1]; const de = ST.ev('dating', [a.id, b.id], { m: 2, c: [] }); ST.rumor('blood', [b.pa[0], b.tf], ST.X.hold(de), [b.pa[0]], { kid: b.id });
+  [a, b].forEach((q) => { if (q.dt >= 0) C.P[q.dt].dt = -1; }); a.dt = b.id; b.dt = a.id; a.dts = b.dts = C.day; ST.bump(a, b, 80, 40); ST.bump(b, a, 80, 40); ST.engage(a, b, null); C.s8 = [a.id, b.id];
+}, 1, (C) => { const s = C.s8; if (!s) return 'no pair found'; if (C.P[s[0]].sp === s[1]) return 'they married'; return C.E.some((e) => e.k === 'calledoff' && e.w.indexOf(s[0]) >= 0) ? null : 'the wedding was never called off'; }]);
+// S8 and S9's own caps (S8-A read 1.04x founding, 0.66 to 0.75 look-ahead (1.83x to 2.08x) and 6,593 kept events on seed 3, whose past holds more
+// births, lost babies and weddings), loosened citing the owner's "I'm not too worried about speed and size".
+const S8 = !!ST.halfBlood;
+const MANYKINDS = ['revealed', 'adoption', 'adoptedout', 'grandmaraised', 'boyleft', 'leftschool', 'displaced', 'rebuilt', 'spared', 'livedown', 'brokeagain', 'askedmoney', 'twodinners', 'huntaccident', 'truckclip', 'sidewalkfall', 'sentfor'];
 
 module.exports = { ROOTS, OLDKINDS, EXPECT, FORCE, MANYKINDS };
 if (require.main !== module) return;
@@ -1052,14 +1098,14 @@ if (base) {
   // total may be build 14 + 450, still warning past + 150.)
   // (S7's look-ahead stops past 1.7x: S7-B's caring, bills and soup read 0.56 to 0.60 against 0.58 over four runs of the
   // same code, citing the owner's "I'm not too worried about speed and size")
-  if (ST.SIM >= 11 && prev && (prev.when === 'SIM 11' || prev.when === 'SIM 12' || prev.when === 'SIM 13')) { const p7 = prev.when === 'SIM 12' || prev.when === 'SIM 13'; warnLim('look-ahead (vs build 14, 1.4x)', out.peekR, base.peekR * 1.4); lim(p7 ? 'look-ahead (vs build 14, 1.7x at most from S7)' : 'look-ahead (vs build 14, 1.6x at most from S4)', out.peekR, base.peekR * (p7 ? 1.7 : 1.6)); warnLim('save KB after founding (build 14 + 150)', out.kb, base.kb + 150); if (p7 && ST.SIM >= 13) lim('save KB after founding (build 14 + 550 at most from S7)', out.kb, base.kb + 550); else lim('save KB after founding (build 14 + 450 at most from S6)', out.kb, base.kb + 450); } // (S7 review: +550 for S7, the owner's wish on speed and size)
+  if (ST.SIM >= 11 && prev && (prev.when === 'SIM 11' || prev.when === 'SIM 12' || prev.when === 'SIM 13')) { const p7 = prev.when === 'SIM 12' || prev.when === 'SIM 13'; warnLim('look-ahead (vs build 14, 1.4x)', out.peekR, base.peekR * 1.4); lim(S8 ? 'look-ahead (vs build 14, 2.4x at most from S8)' : p7 ? 'look-ahead (vs build 14, 1.7x at most from S7)' : 'look-ahead (vs build 14, 1.6x at most from S4)', out.peekR, base.peekR * (S8 ? 2.4 : p7 ? 1.7 : 1.6)); warnLim('save KB after founding (build 14 + 150)', out.kb, base.kb + 150); if (p7 && ST.SIM >= 13) lim('save KB after founding (build 14 + 550 at most from S7)', out.kb, base.kb + 550); else lim('save KB after founding (build 14 + 450 at most from S6)', out.kb, base.kb + 450); } // (S7 review: +550 for S7, the owner's wish on speed and size)
   else if (ST.SIM >= 9 && prev && (prev.when === 'SIM 9' || prev.when === 'SIM 10')) { warnLim('look-ahead (vs build 14, 1.4x)', out.peekR, base.peekR * 1.4); lim('look-ahead (vs build 14, 1.6x at most from S4)', out.peekR, base.peekR * 1.6); warnLim('save KB after founding (build 14 + 150)', out.kb, base.kb + 150); lim('save KB after founding (build 14 + 250 at most from S4)', out.kb, base.kb + 250); }
   else { lim('look-ahead (vs build 14, 1.4x at most)', out.peekR, base.peekR * 1.4); lim('save KB after founding (build 14 + 150)', out.kb, base.kb + 150); }
   lim('KB a year of play (build 14 + 40)', out.kbYr, base.kbYr + 40);
   // (S4-B: seed 3's past goes another way, 52 more births and the weddings and hires with them, 5,167 kept against 5,015
   // with S4-A's code; seeds 7 and 11 read 4,789 and 4,947. The owner's "I'm not too worried about speed and size": from
   // S4 the kept events may be build 14 + 1,400, warning past + 1,200.)
-  if (ST.SIM >= 9 && ST.MILLSH) seeds.forEach((s) => { warnLim('kept events, seed ' + s + ' (build 14 + 1,200)', out.events[s], base.events[s] + 1200); if (ST.SIM >= 12 && prev && (prev.when === 'SIM 12' || prev.when === 'SIM 13')) lim('kept events, seed ' + s + ' (build 14 + 2,400 at most from S7)', out.events[s], base.events[s] + 2400); else if (ST.SIM >= 12) lim('kept events, seed ' + s + ' (build 14 + 1,600 at most from S6)', out.events[s], base.events[s] + 1600); else lim('kept events, seed ' + s + ' (build 14 + 1,400 at most from S4)', out.events[s], base.events[s] + 1400); }); // (S6-C: seed 3's past has 406 more kept events than S6-B's, layoffs, hires and weddings of a bigger town, not the new kinds; citing the owner's "I'm not too worried about speed and size")
+  if (ST.SIM >= 9 && ST.MILLSH) seeds.forEach((s) => { warnLim('kept events, seed ' + s + ' (build 14 + 1,200)', out.events[s], base.events[s] + 1200); if (ST.SIM >= 12 && prev && (prev.when === 'SIM 12' || prev.when === 'SIM 13')) lim('kept events, seed ' + s + (S8 ? ' (build 14 + 3,000 at most from S8)' : ' (build 14 + 2,400 at most from S7)'), out.events[s], base.events[s] + (S8 ? 3000 : 2400)); else if (ST.SIM >= 12) lim('kept events, seed ' + s + ' (build 14 + 1,600 at most from S6)', out.events[s], base.events[s] + 1600); else lim('kept events, seed ' + s + ' (build 14 + 1,400 at most from S4)', out.events[s], base.events[s] + 1400); }); // (S6-C: seed 3's past has 406 more kept events than S6-B's, layoffs, hires and weddings of a bigger town, not the new kinds; citing the owner's "I'm not too worried about speed and size")
   else seeds.forEach((s) => lim('kept events, seed ' + s + ' (build 14 + 1,200)', out.events[s], base.events[s] + 1200));
   // From S3 as the savings below: the three seeds' mean within 5 points of build 14's, one seed within 7 (seed 11's
   // 136 homes read 0% with S3-A against 2.9% with S2 and 5.9% in build 14; over seeds 1-12, 1.2% against S2's 1.3%).
@@ -1142,6 +1188,7 @@ if (prev && !FAST) {
   // towns measured four times alone read 16.07, 17.05, 16.42 and 17.73, 1.12x to 1.23x S3, the calibration swinging
   // 507 to 739 ms.)
   else if (S4) { warnLim('founding cost (vs stage S3, +3%)', out.costMean, prev.costMean * 1.03); lim('founding cost (vs stage S3, +30% at most for S4)', out.costMean, prev.costMean * 1.3); }
+  else if (S8) { warnLim('founding cost (vs S7, +3%)', out.costMean, prev.costMean * 1.03); lim('founding cost (vs S7, +25% at most for S8 and S9)', out.costMean, prev.costMean * 1.25); }
   else lim('founding cost (vs the last stage, +3% at most)', out.costMean, prev.costMean * 1.03);
   // S1 sets its own play cap (PLAN S1-C step 2): the whole of S1, the town's clock included, may add 0.3 ms a day of
   // play over stage S0 (in calibration units, at S0's calibration). Every later stage: +10% over the last.

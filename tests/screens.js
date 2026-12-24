@@ -2675,7 +2675,7 @@ ST.GUIDE.forEach((c, i) => draw('guide ' + c[0], () => UI.guide(A), () => { V.ar
       const H2 = DA.harness(ST, TC, { quiet: true }); W.use(H2.A); W.cache.clear();
       Object.keys(dice).forEach((x) => { ST[x] = () => { throw new Error('drawing rolled ST.' + x); }; });
       try {
-        const pages = [['person', () => H2.UI.person(H2.A), () => { H2.V.arg = k.id; H2.V.tab = 'now'; }], ['story', () => H2.UI.person(H2.A), () => { H2.V.arg = k.id; H2.V.tab = 'story'; }],
+        const pages = [['person', () => H2.UI.person(H2.A), () => { H2.V.arg = k.id; H2.V.tab = 'now'; }], ['story', () => H2.UI.person(H2.A), () => { H2.V.arg = k.id; H2.V.tab = 'life'; }],
           ['family', () => H2.UI.family(H2.A), () => { H2.V.arg = k.bn; }], ['obituary', () => H2.UI.event(H2.A), () => { H2.V.arg = e.i; }]];
         pages.forEach(([nm, fn, set]) => { const t = txt2(H2.draw('s7d ' + nm, fn, set)); if (!t || AGE0.test(t)) bad('seed ' + seed + ' ' + nm + ' of ' + ST.full(k) + ': ' + (t.match(new RegExp('.{0,60}(' + AGE0.source + ').{0,40}')) || [t.slice(0, 200)])[0]); else n++; });
         const ob = ST.obit(k), fl = W.famLine(k).plain;
@@ -2704,6 +2704,65 @@ ST.GUIDE.forEach((c, i) => draw('guide ' + c[0], () => UI.guide(A), () => { V.ar
     } finally { Object.keys(dice).forEach((x) => { ST[x] = dice[x]; }); W.use(A); W.cache.clear(); }
   } catch (x) { bad('threw: ' + x.message + ' ' + (x.stack || '').split('\n')[1]); } finally { ST.T = T0; ST.C = C0; W.cache.clear(); }
   console.log('S7-D: the youngest child who died in three towns, the quiet line on Catch up and the skip end, ' + n + ' checks.');
+}
+// S8-A (R40, R23): every kind of D.TEENPREG drawn on its own page, in the story, on the person page, in Catch up, as a
+// headline, in a diary and in talk, with Grown-up content on and off: no word of D.SEXW in any of it, and Roger only
+// quiet. Then the other new kinds, and the family card: trying since, lost one, a twin, a father by blood. On a copy.
+{
+  const bad = (w) => { fails++; console.log('FAIL S8-A: ' + w); }, W = ST.W, D = ST.D, before = ST.pack(), T0 = ST.T, C0 = ST.C, txt2 = (h) => String(h).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
+  const SEXRE = new RegExp('\\b(' + D.SEXW.join('|') + ')\\b', 'i'), soft0 = W.softOn; let n = 0;
+  try {
+    const TC = ST.T = ST.unpack(ST.pack()), day = TC.day, L = TC.live.map(P).filter((q) => ST.here(q) && !q.aw);
+    const dr = (name, fn, set) => { const H2 = DA.harness(ST, TC, { quiet: true }); W.use(H2.A); W.cache.clear(); try { const h = H2.draw(name, () => fn(H2.A), () => set && set(H2.V)); if (H2.fails) bad(H2.bad.join('; ')); return h; } finally { W.use(A); W.cache.clear(); } };
+    const g = L.find((q) => q.sex === 'f' && ST.age(q, day) >= 10 && ST.age(q, day) < 18 && q.pa[0] >= 0 && ST.here(P(q.pa[0]))) || L.find((q) => q.sex === 'f' && q.pa[0] >= 0 && ST.here(P(q.pa[0])));
+    const b = L.find((q) => q.sex === 'm' && ST.age(q, day) >= 10 && ST.age(q, day) < 20 && q !== g && !ST.kin(q, g)); g.b = day - 6240; b.b = day - 6400; g.sp = b.sp = -1; g.dt = b.id; b.dt = g.id; g.dts = b.dts = day - 200;
+    const mom = P(g.pa[0]), cpl = L.filter((q) => q.sex === 'f' && q.sp >= 0 && ST.here(P(q.sp)) && P(q.sp).sex === 'm' && q !== mom), w1 = cpl[0], w2 = cpl[1], dt = ST.ev('dating', [g.id, b.id], { m: 2, c: [], x: {} });
+    const kid = ST.mkPerson({ sex: 'f', ln: g.ln, b: day, pa: [g.id, b.id] }); kid.arr = day; kid.hh = g.hh;
+    const mk = (o) => { const i = ST.ev(o.k, o.w, { m: o.m || 2, c: o.c || [], x: o.x || {}, h: 0, p: o.p }); return i; };
+    const ex = mk({ k: 'expecting', w: [g.id, b.id], m: 3, c: [dt], x: { mo: 4, um: 1, tn: 1 } }), bi = mk({ k: 'birth', w: [kid.id, g.id, b.id], c: [ex] });
+    const teen = [ex, bi, mk({ k: 'toldparents', w: [g.id, mom.id], m: 3, c: [ex] }), mk({ k: 'leftschool', w: [g.id], c: [ex], x: { mo: 10 } }), mk({ k: 'engaged', w: [g.id, b.id], c: [ex], x: { shotgun: 1 } }),
+      mk({ k: 'boyleft', w: [g.id, b.id], c: [ex] }), mk({ k: 'adoptedout', w: [g.id, w1.id, w1.sp, kid.id], m: 3, c: [bi], x: { kl: [[kid.id], g.ln] } }), mk({ k: 'grandmaraised', w: [g.id, mom.id, kid.id], m: 1, c: [bi] })];
+    Object.keys(D.TEENPREG).forEach((k) => { if (!teen.some((i) => TC.ei[i].k === k)) bad('the kind ' + k + ' of D.TEENPREG is not drawn here'); });
+    ST.rumor('pregnant', [g.id], ex, [g.id, b.id, mom.id]);
+    [false, true].forEach((soft) => {
+      W.softOn = soft; W.cache.clear();
+      const look = (what, t) => { const m = SEXRE.exec(t); if (m) bad(what + (soft ? ' (soft)' : '') + ' says “' + m[0] + '”: ' + t.slice(Math.max(0, m.index - 60), m.index + 60)); else n++; };
+      teen.forEach((i) => {
+        const e = TC.ei[i], t = ST.text(e); if (!ST.teenPreg(e)) bad(e.k + ' is not known as one about someone under 18'); if (BAD.test(t) || t === e.k) bad(e.k + ' reads “' + t + '”');
+        look(e.k + '’s words', t); look(e.k + '’s headline', W.headline(e)); look(e.k + '’s page', txt2(dr('s8a event ' + e.k, (A2) => UI.event(A2), (V2) => { V2.arg = i; })));
+        e.w.forEach((id) => look(e.k + '’s diary', ST.diary(P(id), day, { day: day, hour: 23 }).map((x) => x.t).join(' ')));
+        [0, 1, 2].forEach((k) => { ['', 'y'].forEach((y) => { const s = W.catchSay({ kind: 'one', key: y + 'e' + i, yours: !!y, e: e, evs: [e], pose: 'talk' }, k); if (s.text !== 'I’m here.') bad('Roger speaks about ' + e.k + ': ' + s.text); }); });
+        if (!/I’m here\.$/.test(W.skipSay({ days: 1, e: e, n: 1 }, 1).text)) bad('Roger speaks about ' + e.k + ' after a skip'); if (ST.printable(e)) bad(e.k + ' about someone under 18 would be printed');
+      });
+      ['now', 'ties', 'mind', 'life'].forEach((tab) => [g, b, mom].forEach((q) => look('the ' + tab + ' tab of ' + ST.full(q), txt2(dr('s8a person ' + tab, (A2) => UI.person(A2), (V2) => { V2.arg = q.id; V2.tab = tab; })))));
+      look('Catch up', txt2(dr('s8a catch', (A2) => UI.catch(A2), (V2) => { V2.range = 'day'; })));
+      look('the talk', JSON.stringify([ST.talk(g, mom, { day: day, hour: 18 }), ST.talk(g, b, { day: day, hour: 18 })]));
+      { const H4 = DA.harness(ST, TC, { quiet: true }); W.use(H4.A); W.cache.clear(); for (let k = 0; k < 12; k++) { const r = W.rogerLine(H4.A, k); if (r && r.act === 'event' && ST.teenPreg(TC.ei[r.arg])) bad('Roger’s line on Today: ' + r.text); } W.use(A); W.cache.clear(); }
+    });
+    // The other new kinds, whole, with a diary line and a line from Roger where he has one.
+    const we = mk({ k: 'wedding', w: [w1.id, w1.sp], m: 3 }), k2 = P(w2.sp), oth = L.find((q) => q.sex === 'm' && q !== k2 && ST.age(q, day) > 40);
+    const evs = [{ k: 'expecting', w: [w2.id, k2.id], m: 3, x: { mo: 3, um: 1 }, c: [dt] }, { k: 'engaged', w: [w2.id, k2.id], x: { shotgun: 1 }, c: [dt] }, { k: 'boyleft', w: [w2.id, k2.id], c: [dt] }, { k: 'miscarried', w: [w1.id, w1.sp], x: { s: 1 }, c: [we] }, { k: 'stillborn', w: [w1.id, w1.sp], m: 3, c: [we] },
+      { k: 'fostered', w: [w1.id, w1.sp, oth.id, g.id], m: 3, c: [dt], x: { n: 1 } }, { k: 'fostered', w: [w1.id, w1.sp, oth.id, g.id, b.id], m: 3, c: [dt], x: { n: 2 } }, { k: 'adoption', w: [w1.id, w1.sp, kid.id], m: 3, c: [we], x: { ct: 'Milford', g: 'f' } },
+      { k: 'calledoff', w: [w2.id, k2.id], m: 3, c: [dt], x: { b: 1 } }, { k: 'calledoff', w: [w2.id, k2.id], m: 3, c: [dt], x: { r: 1 } }]
+      .concat(['bed', 'eng', 'talk'].map((h) => ({ k: 'revealed', w: [w1.id, k2.id, oth.id], m: 4, c: [dt], x: { how: h, by: w1.id, g: -1 } })), [{ k: 'revealed', w: [oth.id, k2.id], m: 4, c: [dt], x: { how: 'bed', by: oth.id, g: -1 } }, { k: 'revealed', w: [oth.id, k2.id], m: 4, c: [dt], x: { how: 'will', by: oth.id, g: -1 } }, { k: 'revealed', w: [w1.id, k2.id, oth.id], m: 4, c: [dt], x: { how: 'clinic', by: -1, g: w1.sp } }, { k: 'revealed', w: [w1.id, k2.id, oth.id], m: 4, c: [dt], x: { how: 'talk', by: -1, g: -1 } }]);
+    [true, false].forEach((adult) => { W.softOn = !adult; evs.forEach((o) => { const e = TC.ei[mk(o)], t = ST.text(e);
+      if (!t || t === e.k || BAD.test(t) || /undefined|NaN/.test(t)) bad(e.k + ' reads “' + t + '”'); else n++; if (!ST.CATMAP[e.k]) bad(e.k + ' has no group'); if (process.env.SHOW && adult) console.log('  ' + t + ' | ' + W.headline(e));
+      if (e.m >= 3 && (!W.headline(e) || /undefined/.test(W.headline(e)))) bad(e.k + ' has no headline');
+      const fp = e.w.map((id) => ST.diary(P(id), day, { day: day, hour: 23 }).map((x) => x.t).join(' ')).join(' '); if (!fp.trim() || BAD.test(fp) || /undefined|NaN/.test(fp)) bad(e.k + '’s diary reads “' + fp + '”');
+      const say = W.catchSay({ kind: 'one', e: e, evs: [e], key: 'k' + e.k }, 0); if (!say || !say.text || /undefined/.test(say.text) || ((e.k === 'miscarried' || e.k === 'stillborn') && say.text !== 'I’m here.')) bad(e.k + ': Roger says ' + (say && say.text)); TC.E.pop(); delete TC.ei[e.i]; }); });
+    W.softOn = soft0;
+    // The family card.
+    const fam = (q) => txt2(dr('s8a family card', (A2) => UI.person(A2), (V2) => { V2.arg = q.id; V2.tab = 'ties'; }));
+    mk({ k: 'miscarried', w: [w1.id, w1.sp], x: { s: 1 }, c: [we] }); if (fam(w1).indexOf('Lost one in ' + ST.year(day)) < 0 || fam(P(w1.sp)).indexOf('Lost one in ') < 0) bad('no Lost one on the family card'); else n++;
+    const h2 = TC.H[w2.hh]; w2.kids = []; k2.kids = []; w2.preg = null; w2.sep = k2.sep = 0; w2.ms = k2.ms = day - 1500; w2.b = k2.b = day - 11000; const wk = ST.wantsKid; ST.wantsKid = () => true; try { [w2, k2].forEach((q) => { if (h2 && q.hh === h2.i && fam(q).indexOf('Trying for a baby since ' + ST.year(day - 1500)) < 0) bad('no Trying for a baby since on ' + ST.full(q)); else n++; }); } finally { ST.wantsKid = wk; }
+    const c1 = L.find((q) => q.pa[0] >= 0 && q.pa[1] >= 0 && [g, b, oth, w1, w2, k2, P(w1.sp)].indexOf(q) < 0 && !ST.kin(q, oth) && ST.age(q, day) < 40); c1.tf = oth.id; c1.tfe = 0; let pg = fam(c1);
+    if (!/Father \(by blood\)\s+Only you know/.test(pg)) bad('no Father (by blood), Only you know: ' + pg.slice(0, 600)); else n++; if (!/(Son|Daughter) \(by blood\)/.test(fam(oth))) bad('the father’s card does not show the child by blood'); else n++;
+    ST.rumor('blood', [c1.pa[0], oth.id], dt, [c1.pa[0]], { kid: c1.id }); W.cache.clear(); W.use(A);
+    if (!ST.here(P(c1.pa[0])) || W.secretList({ day: day, hour: 23 }).some((s) => s.cat === 'blood' && s.text.indexOf('’s real father') > 0)) n++; else bad('Family secrets does not hold it');
+    TC.ei[bi].x.tw = c1.id; kid.bEv = bi; if (fam(kid).indexOf('Twin of ' + c1.fn) < 0) bad('no Twin of on the family card'); else n++;
+  } catch (x) { bad('threw: ' + x.message + ' ' + (x.stack || '').split('\n').slice(1, 3).join(' ')); } finally { W.softOn = soft0; ST.T = T0; ST.C = C0; W.use(A); W.cache.clear(); }
+  if (ST.pack() !== before) bad('the S8-A checks changed the town');
+  console.log('S8-A: someone under 18 expecting drawn everywhere with nothing said that should not be, the new kinds, the family card, ' + n + ' checks.');
 }
 fails += H.fails; drawn += H.drawn;
 console.log(drawn + ' screens drawn.');

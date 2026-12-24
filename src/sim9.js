@@ -50,6 +50,7 @@
     const R = T.R;
     for (let i = 0; i < R.length; i++) {
       const r = R[i]; if (r.dead || r.old || day - (r.re || r.born) <= 520) continue;
+      if (r.k === 'blood' && !r.pub && aboutHere(T, r)) { const k = r.x ? T.P[r.x.kid] : null; if (k && !k.d && !k.tfe) continue; } // whose child it is: a mother does not forget (S8-A, R23)
       // (SEV 7 and up: the plan's fallback once the stage's save passed its budget, S6 review: old talk keeps everyone who
       // heard it for good, and the drinking, a firing and fights were most of it.)
       if ((ST.SEV[r.k] || 5) >= 7 && (r.pub || r.n >= 5) && aboutHere(T, r)) toOld(T, r);

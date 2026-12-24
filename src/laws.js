@@ -64,11 +64,11 @@
     return out;
   });
   law('b-mother-age', 'b', 'No mother is under 16 or over 50 when her baby is born', 1, 'state', (T) => {
-    const out = []; T.P.forEach((c) => { const m = c.pa[0] >= 0 ? T.P[c.pa[0]] : null; if (!m) return; const a = ageAt(m, c.b); if (a < 16 || a >= 51) out.push({ who: [m.id, c.id], what: nm(m) + ' was ' + fl(a) + ' when ' + nm(c) + ' was born' }); }); return out;
+    const out = []; T.P.forEach((c) => { const m = c.pa[0] >= 0 ? T.P[c.pa[0]] : null; if (!m || c.adp) return; const a = ageAt(m, c.b); if (a < 16 || a >= 51) out.push({ who: [m.id, c.id], what: nm(m) + ' was ' + fl(a) + ' when ' + nm(c) + ' was born' }); }); return out;
   });
   law('b-father-age', 'b', 'No father is under 16, and when the mother is under 18 the father is 16 to 19', 14, 'state', (T) => {
     const out = []; T.P.forEach((c) => {
-      const f = c.pa[1] >= 0 ? T.P[c.pa[1]] : null, m = c.pa[0] >= 0 ? T.P[c.pa[0]] : null; if (!f) return; const a = ageAt(f, c.b);
+      const f = c.pa[1] >= 0 ? T.P[c.pa[1]] : null, m = c.pa[0] >= 0 ? T.P[c.pa[0]] : null; if (!f || c.adp) return; const a = ageAt(f, c.b);
       if (a < 16) out.push({ who: [f.id, c.id], what: nm(f) + ' was ' + fl(a) + ' when ' + nm(c) + ' was born' });
       else if (m && ageAt(m, c.b) < 18 && a >= 20) out.push({ who: [f.id, m.id, c.id], what: nm(c) + '’s mother ' + nm(m) + ' was ' + fl(ageAt(m, c.b)) + ' and the father, ' + nm(f) + ', ' + fl(a) });
     }); return out;
@@ -98,11 +98,21 @@
     // A town upgraded to these rules is judged on the children who came after (born, or arrived with a family): the ones
     // made before were made under the old ones (S1.2-C fixed how founding and newcomer families space their children).
     const up = (T.sim || 1) < 6 && T.vd && T.vd[6] != null ? T.vd[6] : -Infinity, came = (k) => Math.max(k.b, k.arr || k.b);
-    const out = []; T.P.forEach((m) => { if (m.sex !== 'f' || m.kids.length < 2) return; const ks = m.kids.map((id) => T.P[id]).filter((k) => k && k.pa[0] === m.id).sort((a, b) => a.b - b.b); for (let i = 1; i < ks.length; i++) { const g = ks[i].b - ks[i - 1].b; if (g > 0 && g < 280 && came(ks[i]) >= up) out.push({ who: [m.id, ks[i - 1].id, ks[i].id], what: nm(m) + ' had ' + nm(ks[i - 1]) + ' and ' + nm(ks[i]) + ' ' + g + ' days apart' }); } }); return out;
+    const out = []; T.P.forEach((m) => { if (m.sex !== 'f' || m.kids.length < 2) return; const ks = m.kids.map((id) => T.P[id]).filter((k) => k && k.pa[0] === m.id && !k.adp).sort((a, b) => a.b - b.b); for (let i = 1; i < ks.length; i++) { const g = ks[i].b - ks[i - 1].b; if (g > 0 && g < 280 && came(ks[i]) >= up) out.push({ who: [m.id, ks[i - 1].id, ks[i].id], what: nm(m) + ' had ' + nm(ks[i - 1]) + ' and ' + nm(ks[i]) + ' ' + g + ' days apart' }); } }); return out;
   });
   law('b-preg', 'b', 'Only women carry a baby, one at a time, by a father on record', 6, 'state', (T) => {
     const out = []; T.P.forEach((p) => { const g = p.preg; if (!g) return; if (p.sex !== 'f') out.push({ who: [p.id], what: nm(p) + ' is expecting but is not a woman' }); else if (Array.isArray(g) || !(g.due > 0)) out.push({ who: [p.id], what: nm(p) + ' is expecting more than once' }); else if (g.fa >= 0 && !T.P[g.fa]) out.push({ who: [p.id], what: nm(p) + '’s baby has a father nobody knows of' }); else if (p.d) out.push({ who: [p.id], what: nm(p) + ' died while expecting and is still expecting' }); }); return out;
   });
+  // S8-A (R40, R23): a baby on the way under 18, and half brothers and sisters by blood.
+  law('b-young-preg', 'b', 'A baby on the way with anyone under 18: only a girl of 16 or 17 and the boy she was going with, 16 to 19', 14, 'state', (T) => {
+    const out = [], judge = (m, f, day) => {
+      if (!m || !f) return; const a = ageAt(m, day), b = ageAt(f, day); if (a >= 18 && b >= 18) return;
+      if (a >= 16 && a < 18 && b >= 16 && b < 20 && Math.abs(m.b - f.b) <= 805) return;
+      out.push({ who: [m.id, f.id], what: nm(m) + ', ' + fl(a) + ', and ' + nm(f) + ', ' + fl(b) + ', are expecting' });
+    };
+    T.P.forEach((p) => { if (p.preg && p.preg.c && !p.d) { judge(p, T.P[p.preg.fa], p.preg.c); if (p.preg.tf != null) judge(p, T.P[p.preg.tf], p.preg.c); } }); return out;
+  });
+  law('b-half-wed', 'b', 'No half brother and sister by blood marry', 14, 'state', (T) => T.P.filter((p) => p.sp > p.id && T.P[p.sp] && T.P[p.sp].sp === p.id && ST.halfBlood && ST.halfBlood(p, T.P[p.sp])).map((p) => ({ who: [p.id, p.sp], what: nm(p) + ' and ' + nm(T.P[p.sp]) + ' share a parent by blood and are married' })));
   law('b-child-job', 'b', 'Nobody under 14 works', 1, 'state', (T) => live(T).filter((p) => p.job && ageAt(p, T.day) < 14).map((p) => ({ who: [p.id], what: nm(p) + ' is ' + fl(ageAt(p, T.day)) + ' and has a job' })));
   law('b-child-marry', 'b', 'Nobody marries under 16. Under 18, only someone 16 to 19, with a baby on the way or born', 14, 'state', (T) => {
     const out = []; T.P.forEach((p) => {

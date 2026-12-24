@@ -185,6 +185,13 @@ ST.HK.ev.push((e) => {
   if (e.k === 'argue' && e.x && ST.NBTOPICS[e.x.t]) { nbSeen.nbtopic++; if (!ST.isNb(a, b)) nbBad.push('town ' + ST.T.seed + ': ' + ST.full(a) + ' and ' + ST.full(b) + ' argued about ' + e.x.t + ' without being neighbours'); }
   if (e.k === 'dating' && (age(a) >= 18) !== (age(b) >= 18)) nbBad.push('town ' + ST.T.seed + ': ' + ST.full(a) + ' (' + Math.floor(age(a)) + ') and ' + ST.full(b) + ' (' + Math.floor(age(b)) + ') started going together across 18');
   if (e.k === 'drifted') nbSeen.drifted++;
+  // S8-A (R40, R23): a baby before a wedding under 18 only between a girl of 16 or 17 and a boy of 16 to 19; nobody
+  // under 18 marries but such a pair with a baby coming; no half brother and sister by blood marry.
+  if (e.k === 'expecting' && (age(a) < 18.3 || age(b) < 18.3) && !(age(a) >= 16 && age(a) < 18.3 && age(b) >= 16 && age(b) < 20.3 && Math.abs(a.b - b.b) <= 805) && e.x && e.x.tn) nbBad.push('town ' + ST.T.seed + ': ' + ST.text(e) + ' (' + age(a).toFixed(1) + ' and ' + age(b).toFixed(1) + ')');
+  if (e.k === 'wedding') {
+    if ((age(a) < 18 || age(b) < 18) && !(Math.min(age(a), age(b)) >= 16 && Math.max(age(a), age(b)) < 20 && ST.X.babyBetween(a, b))) nbBad.push('town ' + ST.T.seed + ': ' + ST.full(a) + ' (' + age(a).toFixed(1) + ') married ' + ST.full(b) + ' (' + age(b).toFixed(1) + ')');
+    if (ST.halfBlood(a, b)) nbBad.push('town ' + ST.T.seed + ': half brother and sister by blood ' + ST.full(a) + ' and ' + ST.full(b) + ' married');
+  }
 });
 // The laws of S1 hold from S1-A on, before the stage's last part raises ST.SIM to 5.
 const LAWSIM = Math.max(ST.SIM, 5);

@@ -8,18 +8,15 @@
 (function (ST) {
   'use strict';
   ST.NEWS = {
-    id: 'real7',
-    title: 'Wants, the drink, care and endings',
+    id: 'real9',
+    title: 'Families, secrets and hard times',
     items: [
-      { t: 'Everyone grown keeps one big dream for life. Some make it; some quietly give up.', try: 'Open anyone between 20 and 55, then Details: the Wants card says the dream of a lifetime, since when and how many times they tried, and what they want for now. Open someone over 60 who gave up: a Regrets card under Only you know.' },
-      { t: 'Getting sober has a turning point, a Tuesday meeting at the church and a sponsor.', try: 'Open the Town tab, Circles, and the Tuesday meeting: it says Members are private, then under Only you know who comes and who sponsors them. Open someone sober: “Sober since …” under their name opens the day it happened.' },
-      { t: 'Being sick costs money now: insurance through the mill, the school or the town hall, doctor bills every month for those without (Medicare takes most of it from 65), a truck sold to pay them, and a benefit supper when the money runs out.', try: 'Open News and look for a benefit supper: its page lists who came and who gave the most. Open the household page of someone sick to see the money go.' },
-      { t: 'The last weeks: the dying send for the ones they fell out with, children come home or don’t, and some tell the truth at last. Last words on the death’s page.', try: 'Open someone seriously ill, Now tab: under Only you know, The last weeks. After a death, its page shows the last words and to whom.' },
-      { t: 'Somebody looks after Mom: the carer is picked the way families pick, some leave work to do it, and the will remembers who did.', try: 'Open someone old or sick: “Looked after by …” on the Now tab, and on the carer’s page “Caring for her mother since …”.' },
-      { t: 'When someone is laid up, the town decides who brings the soup, and remembers.', try: 'Open someone just home from the hospital or just widowed: Who came by on the Now tab, with what each brought. A life in numbers counts the dishes taken to a family after a death.' },
-      { t: 'Who comes to the funeral sums up a life: about how many came, the six pallbearers, and the one who stayed away. Casseroles on the porch for a week after.', try: 'Open News after a death and wait for the funeral (three to five days, never a Sunday): its page says about how many came, shows the pallbearers with their faces and anyone who wasn’t there.' },
-      { t: 'Feuds are handed down: two families who can’t stand each other, children raised to hate the other name, a shop one side won’t go into, a wedding at the town hall with the fathers home, and a grandchild who ends it.', try: 'Open the Town tab, Bad blood: Family feuds at the top, each with the year it began and how. Open a young person from one of the families, then Details: Shaped by says “Raised to hate the …”.' },
-      { t: 'Who dies, and when, now matches real towns: women outlive men, and in the early years some babies are lost.', try: 'Open News, Past years, and a decade in the 1960s or 1970s: a baby’s death says how old in weeks or months, never “aged 0”, and Roger only stays close.' },
+      { t: 'Babies don’t always come easy: some couples wait years, some lose one and tell almost no one, some have twins, and some adopt or take in children who lost their parents.', try: 'Open a married couple with no children, then People, Family: under Only you know it may say “Trying for a baby since …”, or “Lost one in …”. Look for twins: “Twin of …” is a chip you can tap.' },
+      { t: 'A baby on the way before a wedding is news: the town talks, and some marry in a hurry.', try: 'Watch Catch up for someone who is expecting and not married, then follow the two of them for two months.' },
+      { t: 'Teenagers can find themselves expecting at sixteen or seventeen, and the family, the school and the town find out what comes next.', try: 'This is rare, a few in sixty years. When you see one, check that the words are plain and kind, and that Roger says nothing.' },
+      { t: 'Some children have another father than the one they know. It may come out on a deathbed, in a will, at the clinic or never.', try: 'Open the Town tab, Only you know, and the Family secrets chip. Open one, then the child’s People tab, Family: “Father (by blood)”.' },
+      { t: 'Some newcomers have something behind them that they don’t mention.', try: 'The same Family secrets chip: look for “did six years in prison before coming here”.' },
+      'The council looks at where the town’s money is heading before it cuts or raises a tax.',
       'Not yet tried on a phone.'
     ]
   };

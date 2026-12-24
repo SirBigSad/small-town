@@ -934,7 +934,7 @@
       // Left during the skip: leaving() saved nothing then (busy), so save and plan the alerts for the absence now.
       if (document.hidden) leaving(); else { saveSettings(); saveTown(); }
       const span = !big && !V.stop ? (years === 1 ? 'A year' : years + ' years') : UI.span(Math.max(1, hrs));
-      if (big) { tab('town'); if (found) { go('event', found.i); toast(span + ' later.', null, ST.W.childLoss(found)); } else toast(V.stop ? 'Stopped after ' + span + '.' : 'Nothing big happened to ' + (fol.length ? 'your people' : 'the town') + ' in three years.'); }
+      if (big) { tab('town'); if (found) { go('event', found.i); toast(span + ' later.', null, ST.W.hushRoger(found)); } else toast(V.stop ? 'Stopped after ' + span + '.' : 'Nothing big happened to ' + (fol.length ? 'your people' : 'the town') + ' in three years.'); }
       else { V.pr = 'all'; tab('paper'); toast((V.stop ? 'Stopped after ' : '') + span + (V.stop ? '.' : ' went by.') + ' Here is the archive.'); }
     })();
   }

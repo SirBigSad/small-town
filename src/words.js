@@ -444,7 +444,7 @@
 
   // ---------- Roger's face for a piece of news (E3) ----------
   const SOUPN = ['noodles', 'lasagna', 'ham', 'stew', 'tuna casserole', 'pie', 'chili', 'meatloaf', 'cornbread and beans'];
-  const POSE = { feudended: 'cheer', forbidden: 'blush', skipped: 'squint', casserole: 'cheer', boycott: 'squint', dream: 'cheer', soberyears: 'cheer', ultimatum: 'sad', benefit: 'cheer', cameback: 'blush', caring: 'talk', soup: 'cheer', backatdiner: 'cheer', medbills: 'sad', death: 'sad', funeral: 'sad', killing: 'sad', crash: 'sad', millaccident: 'sad', fire: 'sad', diagnosed: 'sad', breakup: 'sad', divorce: 'sad', separated: 'sad', birth: 'cheer', expecting: 'cheer', title: 'cheer', homecoming: 'cheer',
+  const POSE = { miscarried: 'sad', stillborn: 'sad', toldparents: 'sad', leftschool: 'sad', adoptedout: 'sad', grandmaraised: 'talk', boyleft: 'sad', fostered: 'cheer', adoption: 'cheer', revealed: 'talk', calledoff: 'sad', feudended: 'cheer', forbidden: 'blush', skipped: 'squint', casserole: 'cheer', boycott: 'squint', dream: 'cheer', soberyears: 'cheer', ultimatum: 'sad', benefit: 'cheer', cameback: 'blush', caring: 'talk', soup: 'cheer', backatdiner: 'cheer', medbills: 'sad', death: 'sad', funeral: 'sad', killing: 'sad', crash: 'sad', millaccident: 'sad', fire: 'sad', diagnosed: 'sad', breakup: 'sad', divorce: 'sad', separated: 'sad', birth: 'cheer', expecting: 'cheer', title: 'cheer', homecoming: 'cheer',
     displaced: 'sad', rebuilt: 'cheer', wedding: 'blush', engaged: 'blush', dating: 'blush', stayed: 'blush', reunited: 'blush', vote: 'megaphone', seat: 'megaphone', mayor: 'megaphone', announce: 'megaphone', election: 'megaphone', budget: 'megaphone', cuts: 'megaphone' };
   W.poseFor = (e) => {
     if (!e) return 'talk';
@@ -650,6 +650,8 @@
   // A child under five who died (S7-D, Y4): Roger says nothing about it beyond staying close (the R42 rule), never a
   // joke and never the cause; the toast shows no frog.
   W.childLoss = (e) => { if (!e) return false; if (e.k === 'death') return !!(e.x && e.x.a != null && e.x.a < 5); if (e.k !== 'funeral') return false; const q = ST.P(e.w[0]); return !!(q && q.d && q.d - q.b < 5 * 365.25); };
+  // Nor about a baby lost, or anyone under 18 expecting and what comes of it (S8-A, R40): D.TEENPREG, ST.teenPreg.
+  W.hushRoger = (e) => W.childLoss(e) || !!(e && (e.k === 'stillborn' || e.k === 'miscarried' || ST.teenPreg(e)));
   // (S7 review: in his own bubble, "Roger stays close." read as Roger talking about himself)
   const QUIETK = { text: 'I’m here.', pose: 'sad' };
   W.QUIET = QUIETK;
@@ -664,52 +666,63 @@
           : { text: m.N + ' people live here, and you haven’t met them yet. I can introduce you.', pose: 'wave', act: 'meet', arg: 'top', label: 'Meet the town' };
       }
       if (nt.k === 'catch' && ST.UI && ST.UI.awayEvents) {
-        const evs = ST.UI.awayEvents(A).filter((e) => !W.hushed(e)), top = evs.find((e) => e.m >= 2);
+        const evs = ST.UI.awayEvents(A).filter((e) => !W.hushed(e) && !ST.teenPreg(e)), top = evs.find((e) => e.m >= 2);
         // The same words every morning would wear thin (Y78): the opening, the lead and the quiet ending each vary.
         const fk = V.away ? V.away.from && V.away.from.day != null ? V.away.from.day + '.' + V.away.from.hour : String(V.away.from) : '';
         const so = { went: (span, name) => W.vary('roger:went', [span + ' went by in ' + name + '.', span + ' passed in ' + name + '.', span + ' came and went in ' + name + '.'], fk),
           quiet: W.vary('roger:awayq', ['Nothing much happened.', 'Not a lot to report.', 'All quiet, mostly.', 'Nobody did anything too exciting.', 'Small towns have their quiet spells.'], fk),
           big: W.vary('roger:awayb', ['The big news: ', 'The biggest thing: ', 'Here’s the big one: '], fk), most: W.vary('roger:awaym', ['Mostly this: ', 'The main thing: ', 'Here’s what happened: '], fk) };
-        if (evs.some(W.childLoss)) return { text: QUIETK.text, pose: QUIETK.pose, act: 'wheel', arg: 'catch', label: 'See what happened' };
+        if (evs.some(W.hushRoger)) return { text: QUIETK.text, pose: QUIETK.pose, act: 'wheel', arg: 'catch', label: 'See what happened' };
         const t = firstSentences(W.plainNames(ST.awayStory(evs, V.away, PLAIN, so)), 2, 170);
         return { text: t, pose: top ? W.poseFor(top) : 'wave', act: 'wheel', arg: 'catch', label: 'See what happened' };
       }
       return W.cache('roger0', () => {
         const today = T.E.filter((e) => e.d === now.day && e.m >= 2 && ST.visible(e, now) && ST.printable(e)).sort((a, b) => b.m - a.m || b.h - a.h);
-        if (today.length && today.some(W.childLoss)) { const c0 = today.find(W.childLoss); return { text: QUIETK.text, pose: QUIETK.pose, act: 'event', arg: c0.i, label: 'Read it' }; }
+        if (today.length && today.some(W.hushRoger)) { const c0 = today.find(W.hushRoger); return { text: QUIETK.text, pose: QUIETK.pose, act: 'event', arg: c0.i, label: 'Read it' }; }
         if (today.length) {
           const N = numw(today.length), nl = N.toLowerCase(), t0 = today[0], pz = W.poseFor(t0), ct = ST.cat(t0), bad = pz === 'sad' || pz === 'squint' || ct === 'loss' || ct === 'trouble' || ct === 'weather' || BADK[t0.k];
           const lead = W.vary(today.length === 1 ? (t0.m >= 4 ? (bad ? 'roger:bad' : 'roger:big') : 'roger:one') : 'roger:many', today.length === 1 ? (t0.m >= 4 ? (bad ? LEADBAD : LEADBIG) : LEAD1) : [N + ' things made the paper today.', nl === 'two' ? 'Two stories in the paper today.' : N + ' stories in today’s paper.', 'The paper has ' + nl + ' stories today.'], t0.i);
           return { text: firstSentences(lead + ' ' + say(t0), 2, 170), pose: W.poseFor(t0), act: 'event', arg: t0.i, label: 'Read it' };
         }
-        const e = nt.e;
+        const e = nt.e && !W.hushRoger(nt.e) ? nt.e : null;
         if (e) {
           // The same stories on top for days (Y78): he goes round the top three, the biggest first, then tells them
           // again a new way ("Still the talk of the town."), so no line comes back within two weeks while he can help it.
-          const picks = W.heroPicks(A, 3), vs = [];
+          const picks = W.heroPicks(A, 6).filter((x) => !W.hushRoger(x)).slice(0, 3), vs = [];
           // The leads start at a different one each day, so no one opener crowds out the rest.
           const off = ((now.day % STILL.length) + STILL.length) % STILL.length, still = STILL.slice(off).concat(STILL.slice(0, off));
           [''].concat(still).forEach((lead) => picks.forEach((x) => { if (lead && x.d >= now.day) return; vs.push({ text: firstSentences((lead ? lead + ' ' : '') + say(x), lead ? 3 : 2, 170), pose: W.poseFor(x), act: 'event', arg: x.i, label: 'Read what happened' }); }));
           return W.vary('roger:hero', vs, picks.map((x) => x.i).join(','), 14, { start: 0 });
         }
         const m = ST.townMood(now), mw = m.word.toLowerCase();
-        if (!m.why || W.hushed(m.why)) { const q = W.vary('roger:quiet', ['The town feels ' + mw + ' today.', 'Folks seem ' + mw + ' today.', 'The mood in town today: ' + mw + '.'], mw); return { text: q, pose: 'talk', act: m.why ? 'event' : null, arg: m.why ? m.why.i : null, label: m.why ? 'Why' : '' }; }
+        if (!m.why || W.hushed(m.why) || W.hushRoger(m.why)) { const q = W.vary('roger:quiet', ['The town feels ' + mw + ' today.', 'Folks seem ' + mw + ' today.', 'The mood in town today: ' + mw + '.'], mw); return { text: q, pose: 'talk', act: m.why ? 'event' : null, arg: m.why ? m.why.i : null, label: m.why ? 'Why' : '' }; }
         return { text: 'The town feels ' + mw + ' today. ' + firstSentences(say(m.why), 1, 120), pose: 'talk', act: 'event', arg: m.why.i, label: 'Why' };
       });
     }
     return W.cache('roger:' + n, () => {
       const lines = [];
       const otd = ST.onThisDay(now);
-      if (otd && !W.hushed(otd)) lines.push({ text: 'On this day in ' + ST.year(otd.d) + ': ' + firstSentences(say(otd), 1, 140), pose: W.poseFor(otd), act: 'event', arg: otd.i, label: 'Read it' });
+      if (otd && !W.hushed(otd) && !W.hushRoger(otd)) lines.push({ text: 'On this day in ' + ST.year(otd.d) + ': ' + firstSentences(say(otd), 1, 140), pose: W.poseFor(otd), act: 'event', arg: otd.i, label: 'Read it' });
       ST.doors(now).filter((d) => !d.sec).forEach((d) => lines.push({ text: d.lbl + ': ' + W.plainNames(d.t), pose: 'talk', act: d.act[0], arg: d.act[1], label: 'Show me' }));
       (ST.records() || []).forEach((r) => lines.push({ text: r[0] + ': ' + r[1] + '.', pose: 'cheer', act: r[2] >= 0 ? 'person' : 'go', arg: r[2] >= 0 ? r[2] : 'records', label: r[2] >= 0 ? 'Who?' : 'Records' }));
       (T.lore || []).forEach((l) => { const e = T.ei[l.ev], t = e && !W.hushed(e) ? ST.loreLine(l) : ''; if (t) lines.push({ text: 'People still say: “' + t + '”', pose: 'talk', act: 'event', arg: e.i, label: 'The real story' }); });
-      ST.comingUp(now, 7).filter((x) => !x.sec).forEach((x) => lines.push({ text: 'Coming up ' + (ST.whenWord ? ST.whenWord(x.d - now.day, x.d) : ST.dateStr(x.d)).toLowerCase() + ': ' + W.plainNames(x.t), pose: 'point', act: 'go', arg: 'coming', label: 'Coming up' }));
+      ST.comingUp(now, 7).filter((x) => !x.sec && !x.tn).forEach((x) => lines.push({ text: 'Coming up ' + (ST.whenWord ? ST.whenWord(x.d - now.day, x.d) : ST.dateStr(x.d)).toLowerCase() + ': ' + W.plainNames(x.t), pose: 'point', act: 'go', arg: 'coming', label: 'Coming up' }));
       if (!lines.length) return W.vary('roger:hush', QUIETDAY, n);
       // Each tap tells another true thing; one told in the last two weeks waits its turn (Y78).
       return W.vary('roger:tap', lines, n);
     });
   };
+
+  // S8-A (R40): "Lost one in 1979" for the family card (Only you know), each with its event; and "Trying for a baby since
+  // 1981" on both pages: two years married, no child, and they want one (the same wish that makes a couple adopt).
+  W.lostOne = (p) => ST.T.E.filter((e) => e.k === 'miscarried' && e.w.indexOf(p.id) >= 0).map((e) => ({ ev: e.i, y: ST.year(e.d), text: 'Lost one in ' + ST.year(e.d), other: e.w[0] === p.id ? (e.w[1] != null ? e.w[1] : -1) : e.w[0] }));
+  W.trying = (p) => {
+    const T = ST.T, s = p.sp >= 0 ? P(p.sp) : null, h = p.hh >= 0 ? T.H[p.hh] : null; if (!s || p.d || s.d || p.sep || s.sex === p.sex || s.hh !== p.hh || !h || !ST.wantsKid(h)) return '';
+    const w = p.sex === 'f' ? p : s; if (p.kids.length || s.kids.length || (w.preg && w.preg.told) || T.day - (p.ms || T.day) < 730 || ST.age(w, T.day) >= 45) return '';
+    return 'Trying for a baby since ' + ST.year(p.ms);
+  };
+  // Twins: the other one, or null (their births, a few minutes apart).
+  W.twinOf = (p) => { const e = p.bEv > 0 ? ST.T.ei[p.bEv] : null, o = e && e.x && e.x.tw != null ? P(e.x.tw) : null; return o || null; };
 
   // ---------- everything only you know, as one flat list (stage 1 helper, grouped in stage 3) ----------
   W.secretList = (now) => W.cache('secrets:' + now.hour, () => {
@@ -719,14 +732,14 @@
       if (r.k === 'drinking' && r.ab.every((id) => P(id).drink < 2)) return;
       const kn = Object.keys(r.kn).map(Number).filter((id) => P(id) && here(P(id)) && r.ab.indexOf(id) < 0).length;
       const t = W.plainNames(ST.rumorText(r, 0, PLAIN)) + '. ' + (kn === 0 ? 'Nobody else knows.' : kn === 1 ? 'One other person knows.' : kn >= 20 ? 'Plenty of people have heard.' : kn + ' others know.');
-      const cat = r.k === 'affair' ? 'affair' : r.k === 'debt' ? 'money' : r.k === 'drinking' ? 'health' : r.k === 'theft' || r.k === 'jail' || r.k === 'arson' ? 'crime' : 'family';
+      const cat = r.k === 'affair' ? 'affair' : r.k === 'debt' ? 'money' : r.k === 'drinking' ? 'health' : r.k === 'theft' || r.k === 'jail' || r.k === 'arson' ? 'crime' : r.k === 'blood' || r.k === 'past' ? 'blood' : 'family';
       // Who it would hurt if it came out (not the one it is about), and since when.
       const hurt = (ST.hurts ? ST.hurts(r) : []).filter((id) => r.ab.indexOf(id) < 0 && r.kn[id] == null && P(id));
       const more = (hurt.length ? 'Would hurt ' + ST.list(hurt.slice(0, 3).map((id) => P(id).fn)) + ' · ' : '') + 'Since ' + ST.year(r.born);
-      add('r' + r.i, r.ab[0], r.ab[1], cat, t, r.k === 'affair' ? 5 : 3, more);
+      add('r' + r.i, r.ab[0], r.ab[1], cat, t, r.k === 'affair' || r.k === 'blood' ? 5 : 3, more);
     });
     S.cases.forEach((c) => add('c' + c.i, c.cu, c.wrong ? c.def : -1, 'crime', 'Did the ' + ST.CASEWORD[c.k] + (c.pl != null && T.L[c.pl] ? ' at ' + ST.plName(T.L[c.pl]) : '') + ' in ' + ST.year(c.d) + (c.wrong && P(c.def) ? '. ' + ST.full(P(c.def)) + ' was convicted instead.' : c.st === 'cold' ? '. The case went cold.' : '. Nobody knows.'), 5));
-    S.babies.forEach((p) => add('b' + p.id, p.id, p.sp, 'family', 'Expecting a baby, due in ' + ST.MON[ST.ymd(p.preg.due).m] + '. Has not told anyone.', 4));
+    S.babies.forEach((p) => add('b' + p.id, p.id, p.preg.um ? p.preg.fa : p.sp, 'family', 'Expecting a baby, due in ' + ST.MON[ST.ymd(p.preg.due).m] + '. Has not told anyone.', 4));
     S.wills.forEach((p) => add('w' + p.id, p.id, p.will.m, 'money', 'Has a will that leaves most to ' + ST.full(P(p.will.m)) + (p.will.c.length ? ', and cuts out ' + ST.list(p.will.c.filter((id) => P(id)).map((id) => ST.full(P(id)))) : '') + '.', p.will.c.length ? 3 : 2));
     S.loans.forEach((d) => add('l' + (T.D || []).indexOf(d), d.b, d.a, 'money', 'Owes ' + ST.full(P(d.a)) + ' ' + ST.cash(d.amt, d.d) + ' since ' + ST.year(d.d) + '. Nobody else knows.', 2));
     S.favs.forEach((p) => add('f' + p.id, p.id, p.fav, 'family', 'Has a favorite child: ' + P(p.fav).fn + '.', 1));
@@ -737,6 +750,8 @@
       const pl = p.pill ? W.pills(p) : null; if (pl) add('pp' + p.id, p.id, -1, 'health', pl.text + ' ' + pl.sub, p.pill >= 2 ? 3 : 2);
       const sx = W.strain(p); if (sx) add('sx' + p.id, p.id, -1, 'health', sx.text + (sx.why ? ' It started with this: ' + sx.why : ''), 2);
       const se = W.settled(p); if (se && T.ei[se.ev].w[0] === p.id) add('se' + p.id, p.id, -1, 'money', se.text + ' ' + se.sub, 2);
+      // A baby lost that nobody was told of, and a couple waiting for one (S8-A, R40).
+      if (p.sex === 'f') { const lb = W.lostOne(p); lb.forEach((x) => add('lo' + x.ev, p.id, x.other, 'health', x.text + ' and told almost no one.', 2)); const tb = W.trying(p); if (tb) add('tr' + p.id, p.id, p.sp, 'blood', tb + '.', 1); }
       // A dream given up (S7-A, R14), and who goes to the Tuesday meeting.
       const dm = p.dr && p.dr.ok === -1 ? W.dream(p) : null; if (dm && dm.ev > 0) add('dg' + p.id, p.id, -1, 'family', ST.text(T.ei[dm.ev]), 1);
       if (ST.aaOf && ST.aaOf(T, p)) add('aa' + p.id, p.id, p.spn, 'health', ST.full(p) + ' goes to the Tuesday meeting at the church' + (p.spn >= 0 && P(p.spn) ? ', sponsored by ' + ST.full(P(p.spn)) : '') + '.', 1);
@@ -1392,6 +1407,15 @@
     peace: (e, x, a, b) => a && b && a + ' and ' + b + ' end their feud',
     petition: (e, x, a, b) => x.n && (x.rc != null ? (b ? ST.num(x.n) + ' sign to recall ' + b : '') : x.n + ' sign against the bypass'),
     recession: () => 'Hard times: orders dry up across the county',
+    // S8-A (R40, R23).
+    expecting: (e, x, a, b) => a && (x.um ? 'A baby on the way for ' + a : b ? a + ' and ' + b + ' are expecting' : a + ' is expecting'),
+    toldparents: (e, x, a) => a && a + ' tells the family',
+    stillborn: (e, x, a) => a && a + ' loses a baby at birth',
+    adoptedout: (e, x, a) => a && P(e.w[1]) && 'A baby goes home with ' + nameAt(e.w[1], e) + ' and ' + (P(e.w[2]) ? nameAt(e.w[2], e) : ''),
+    fostered: (e, x, a, b) => a && b && a + ' and ' + b + ' take in ' + (e.w.length > 4 ? 'the children' : 'a child'),
+    adoption: (e, x, a, b) => a && b && a + ' and ' + b + ' adopt a baby',
+    revealed: (e, x) => P(e.w[1]) && nameAt(e.w[1], e) + ' learns who ' + ST.pro(P(e.w[1]), 'his') + ' father is',
+    calledoff: (e, x, a, b) => a && b && 'Wedding off for ' + a + ' and ' + b,
     recovery: () => 'Business picks up again',
     rescue: (e, x, a, b) => a && b && a + ' saves ' + b + ' from the flood',
     rivalopen: (e, x) => 'A second ' + ((ST.D.BIZ[x.k] && ST.D.BIZ[x.k].label) || 'shop') + ' on Main St: a price war',
@@ -1639,10 +1663,10 @@
 
   // E21: the secrets in chips. Your people first, then the biggest kinds: affairs, wrong convictions, other crimes, money,
   // health, family. The favourite children (most of the list) fold into one row of their own ('favs').
-  W.SECRETCATS = [['all', 'All'], ['affair', 'Affairs'], ['money', 'Money'], ['health', 'Health'], ['crime', 'Crimes'], ['family', 'Family']];
-  W.SECRETWORD = { affair: 'An affair', money: 'A money secret', health: 'A health secret', crime: 'A crime', family: 'A family secret' };
+  W.SECRETCATS = [['all', 'All'], ['affair', 'Affairs'], ['money', 'Money'], ['health', 'Health'], ['crime', 'Crimes'], ['blood', 'Family secrets'], ['family', 'Family']];
+  W.SECRETWORD = { affair: 'An affair', money: 'A money secret', health: 'A health secret', crime: 'A crime', blood: 'A family secret', family: 'A family secret' };
   // Who the other person on an opened secret is to it, in a word or two.
-  W.secretOther = (s) => (s.key[0] === 'c' ? 'Convicted instead' : s.key[0] === 'l' ? 'Lent the money' : s.key[0] === 'w' ? 'Gets most of it' : s.key[0] === 'f' ? 'The favorite' : s.key[0] === 'b' ? 'Her husband' : s.cat === 'affair' ? 'The other one' : 'Also in it');
+  W.secretOther = (s) => (s.key[0] === 'c' ? 'Convicted instead' : s.key[0] === 'l' ? 'Lent the money' : s.key[0] === 'w' ? 'Gets most of it' : s.key[0] === 'f' ? 'The favorite' : s.key[0] === 'b' ? (P(s.id).sp === s.other ? 'Her husband' : 'The father') : s.cat === 'affair' ? 'The other one' : s.cat === 'blood' ? 'The father' : 'Also in it');
   const secRank = (s) => (s.cat === 'affair' ? 0 : s.key[0] === 'c' && s.other >= 0 ? 1 : s.cat === 'crime' ? 2 : s.cat === 'money' ? 3 : s.cat === 'health' ? 4 : s.key[0] === 'f' ? 6 : 5);
   W.secretGroups = (now) => W.cache('sgroups:' + now.hour, () => {
     const fol = ST.T.follow || [], yours = (s) => (fol.indexOf(s.id) >= 0 || (s.other >= 0 && fol.indexOf(s.other) >= 0) ? 1 : 0);
@@ -1857,14 +1881,23 @@
     if (!item) return { text: 'That’s everything. You’re all caught up.', pose: 'cheer' };
     const fol = (ST.T.follow || []), who = item.yours ? item.e.w.map(P).find((p) => p && fol.indexOf(p.id) >= 0) : null;
     const fk = (item.key || (item.e ? item.e.i : '')) + ':' + (k || 0), v = (id, l) => W.vary('catch:' + id, l, fk);
+    if ((item.evs || [item.e]).some(W.hushRoger)) return QUIETK;
     if (who) return { text: v('yours', ['This one’s about ' + who.fn + ', one of your people.', 'One for you: it’s about ' + who.fn + '.', who.fn + '! You follow ' + ST.pro(who, 'him') + '.']), pose: item.pose };
     if (item.kind === 'births') return { text: item.evs.length > 3 ? v('births4', ['So many babies!', 'A baby boom!', 'Babies everywhere!']) : v('births', ['More babies!', 'New babies in town.', 'Some new little ones.', 'Tiny new neighbors!', 'The town got a little bigger.']), pose: 'cheer' };
-    if ((item.kind === 'deaths' || item.kind === 'one') && (item.evs || [item.e]).some(W.childLoss)) return QUIETK;
     if (item.kind === 'deaths') return { text: v('deaths', ['We lost a few people.', 'Some goodbyes in this one.', 'A few people are gone.', 'A few empty chairs now.', 'Some sad goodbyes.']), pose: 'sad' };
     if (item.kind === 'weddings') return { text: v('weddings', ['Wedding bells, more than once.', 'More than one wedding!', 'A lot of “I do” going around.', 'Rice all over the church steps.', 'Weddings, plural!']), pose: 'blush' };
     // A closing folded in with the comings and goings: Roger still says the crowd has nowhere to go.
     if (item.kind === 'moves') { const sc = item.evs.find((e) => e.k === 'scattered'); return sc ? scatterSay(sc, v) : { text: v('moves', ['People coming and going.', 'Some new faces, some gone.', 'Folks moving in and out.', 'Boxes in, boxes out.', 'The moving trucks were busy.']), pose: 'talk' }; }
     if (item.kind === 'cases') return { text: v('cases', ['Busy times for the police.', 'The police had their hands full.', 'A lot of trouble, all at once.', 'The police earned their pay.', 'Somebody call a lawyer.']), pose: 'squint' };
+    // Babies and whose they are (S8-A).
+    const k8 = item.kind === 'one' ? item.e.k : '';
+    if (k8 === 'expecting' && item.e.x && item.e.x.um) return { text: v('um', ['A baby on the way. People will talk; babies don’t mind.', 'News at the diner counter: a baby’s coming.', 'Well. There’s going to be a baby.']), pose: 'talk' };
+    if (k8 === 'engaged' && item.e.x && item.e.x.shotgun) return { text: v('shotgun', ['A quick wedding. Somebody find the good tablecloth.', 'They’re not waiting around.']), pose: 'blush' };
+    if (k8 === 'fostered') return { text: v('fostered', ['A full house, and a kind one.', 'Somebody made room at the table.']), pose: 'cheer' };
+    if (k8 === 'adoption') return { text: v('adoption', ['They waited a long time for this one.', 'Welcome home, little one.', 'A crib, at last.']), pose: 'cheer' };
+    if (k8 === 'boyleft') return { text: v('boyleft', ['He didn’t stay for it.', 'Gone before the baby came.']), pose: 'sad' };
+    if (k8 === 'revealed') return { text: v('revealed', ['That one was kept a long time.', 'Some things take years to say.']), pose: 'talk' };
+    if (k8 === 'calledoff') return { text: v('calledoff', ['No wedding after all.', 'Somebody will have to call the church.']), pose: 'sad' };
     // A family burned out, or back home again (S0): Roger knows which.
     if (item.kind === 'one' && item.e.k === 'displaced') return { text: v('displaced', [item.e.x && item.e.x.re ? 'No house to go home to, for now.' : 'They lost the house for good.']), pose: 'sad' };
     if (item.kind === 'one' && item.e.k === 'rebuilt') return { text: v('rebuilt', ['Home again, and it smells like new paint.']), pose: 'cheer' };
@@ -2095,7 +2128,7 @@
       const lt = n === 1 ? 'one little thing' : numw(n).toLowerCase() + ' little things';
       return { text: lead + ' ' + W.vary('skip:small', ['Nothing big, but ' + lt + ' happened.', 'Nothing big. Just ' + lt + '.', 'Only ' + lt + ', nothing big.'], end.days + ':' + n), pose: 'talk' };
     }
-    if (W.childLoss(end.e)) return { text: lead + ' ' + QUIETK.text, pose: QUIETK.pose };
+    if (W.hushRoger(end.e)) return { text: lead + ' ' + QUIETK.text, pose: QUIETK.pose };
     const t = W.historyLine(end.e) || W.headline(end.e);
     return { text: lead + ' ' + t, pose: W.poseFor(end.e) };
   };

@@ -389,8 +389,15 @@
     // Husbands and wives, the living, the late and the divorced (E48): "Herbert Cline · Late husband · died 2026".
     const sps = W.spouses(p), spRow = (id) => { const o = P(id), lab = ST.relLabel(p, o); return LOOK.row({ act: 'person', arg: o.id, face: face(o, 40, o.d ? { cls: 'late' } : null), title: esc(ST.full(o)), sub: esc((/^(Late|Ex-)/.test(lab) ? lab : sps.late.indexOf(id) >= 0 ? 'Late ' + lab.toLowerCase() : sps.ex.indexOf(id) >= 0 ? (o.sex === 'm' ? 'Ex-husband' : 'Ex-wife') : lab) + (o.d ? ' · died ' + ST.year(o.d) : o.aw ? ' · lives away' : '')) }); };
     const spIds = sps.now.concat(sps.late, sps.ex).filter((id) => P(id));
+    // S8-A (R40, R23): a father or mother by blood the tree does not show, their child by blood, a twin, a baby lost, and
+    // a couple waiting for one. Whose child it is stays Only you know until it comes out.
+    const T8 = ST.T, blood = [], sec = '<span class="tag sec">Only you know</span>', bl = (o, open) => { if (o) blood.push(LOOK.row({ act: 'person', arg: o.id, face: face(o, 40, o.d ? { cls: 'late' } : null), title: esc(ST.full(o)), sub: esc(ST.relLabel(p, o)) + (open ? '' : ' ' + sec) })); };
+    if (p.tf >= 0) bl(P(p.tf), p.tfe > 0); if (p.tm >= 0) bl(P(p.tm), p.tfe > 0);
+    T8.P.forEach((o) => { if (o.tf === p.id || o.tm === p.id) bl(o, o.tfe > 0); });
+    const tw = W.twinOf(p), notes = []; if (tw) notes.push(btn('person', tw.id, 'chip', 'Twin of ' + esc(tw.fn)));
+    const priv = W.lostOne(p).map((x) => btn('event', x.ev, 'chip told', esc(x.text))).concat(W.trying(p) ? ['<span class="chip told">' + esc(W.trying(p)) + '</span>'] : []);
     const rows = [g('Grandparents', ST.grands(p)), g('Parents', p.pa), g('Brothers and sisters', ST.sibs(p)), g('Step-family', ST.stepFam(p)), g('Children', p.kids), g('Grandchildren', p.kids.reduce((x, k) => x.concat(P(k) ? P(k).kids : []), []))].filter((x) => x);
-    h += '<div id="fam" class="famsec">' + LOOK.label('Family') + (spIds.length ? '<div class="list boxed">' + spIds.map(spRow).join('') + '</div>' : '') + (rows.length ? rows.join('<div class="genline"></div>') : spIds.length ? '' : empty('No family on record here.')) + '</div>';
+    h += '<div id="fam" class="famsec">' + LOOK.label('Family') + (spIds.length ? '<div class="list boxed">' + spIds.map(spRow).join('') + '</div>' : '') + (rows.length ? rows.join('<div class="genline"></div>') : spIds.length ? '' : empty('No family on record here.')) + (p.adp ? '<p class="hint">Adopted' + (ST.T.ei[p.tfe] ? ' in ' + ST.year(ST.T.ei[p.tfe].d) : p.arr > p.b ? ' in ' + ST.year(p.arr) : '') + '.</p>' : '') + (blood.length ? '<div class="list boxed">' + blood.join('') + '</div>' : '') + (notes.length ? '<div class="chips">' + notes.join('') + '</div>' : '') + (priv.length ? '<div class="card secret-card">' + sec + '<div class="chips">' + priv.join('') + '</div></div>' : '') + '</div>';
     h += btn('family', p.bn, 'wide', icon('tree', 'sm') + 'The whole ' + esc(p.bn) + ' family');
     h += badBlood(A, p);
     return h;

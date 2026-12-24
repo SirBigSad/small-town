@@ -64,8 +64,8 @@ function causes(ST, T) {
 
 // payoffs: openings and their endings. Returns { n, pass, loose: [{ i, k }], by: { kind: [openings, loose] } }.
 const OPEN = {
-  engaged: { days: 730, ends: { wedding: 1, breakup: 1 }, who: 'both', words: 'engagements never end in a wedding or a breakup' },
-  expecting: { days: 300, ends: { birth: 1 }, who: 'mother', words: 'pregnancies never end in a birth' },
+  engaged: { days: 730, ends: { wedding: 1, breakup: 1, calledoff: 1 }, who: 'both', words: 'engagements never end in a wedding or a breakup' },
+  expecting: { days: 300, ends: { birth: 1, stillborn: 1, miscarried: 1 }, who: 'mother', words: 'pregnancies never end in a birth' },
   charged: { days: 365, ends: { verdict: 1, cleared: 1, cold: 1 }, who: 'case', words: 'cases never reach a verdict' },
   diagnosed: { days: 1096, ends: { recovered: 1 }, who: 'cause', words: 'illnesses never end' }
 };

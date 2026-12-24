@@ -16,7 +16,7 @@ function addPerson(T, o) {
   const base = first(T.P, (p) => p.aw && !p.d && p.sp < 0, 'person away');
   const p = JSON.parse(JSON.stringify(base)), id = T.P.length;
   Object.assign(p, { id: id, fn: 'Zed', ln: 'Lawtest' + id, bn: 'Lawtest' + id, pa: [-1, -1], sp: -1, ex: [], kids: [], hh: -1, job: null, r: {}, mem: [], kn: null, ko: null,
-    dt: -1, dts: 0, g: null, preg: null, after: null, wid: null, wid0: null, reg: -1, d: 0, arr: T.day - 10, aw: T.day - 10, hc: null, eng: 0, sep: 0, fv: null, fe: null, md: 0, mdh: '', sx: 0, sxm: 0, fool: 0, gl: null, lw: 0, lwm: 0, chg: null }, o || {});
+    dt: -1, dts: 0, g: null, preg: null, after: null, wid: null, wid0: null, reg: -1, d: 0, arr: T.day - 10, aw: T.day - 10, hc: null, eng: 0, sep: 0, fv: null, fe: null, md: 0, mdh: '', sx: 0, sxm: 0, fool: 0, gl: null, lw: 0, lwm: 0, chg: null, tf: -1, tm: -1, tfe: 0, adp: 0 }, o || {});
   Object.assign(p, { low: 0, lw: 0, lwm: 0, aft: null, ment: -1 }); // (the one copied may be in a low stretch, S4-C's towns)
   T.P.push(p); return p;
 }
@@ -49,6 +49,8 @@ const LAWTEST = {
   'b-twins': (ST, T) => { const m = first(T.P, (p) => p.sex === 'f' && ageOf(T, p) > 60 && !p.kids.length, 'older woman'); [30, 30.3].forEach((a) => { const k = addPerson(T, { pa: [m.id, -1], b: Math.round(m.b + a * YR) }); m.kids.push(k.id); }); },
   'b-preg': (ST, T) => { const p = addPerson(T, { sex: 'm', b: T.day - 30 * YR }); p.preg = { due: T.day + 100, fa: -1, told: 0 }; },
   'b-child-job': (ST, T) => { const k = first(live(T), (p) => ageOf(T, p) > 10 && ageOf(T, p) < 13 && !p.job, 'child'), l = first(T.L, (x) => x.biz && !x.biz.pub && !x.biz.closed && x.own >= 0, 'shop'); k.job = { pl: l.i, role: 'clerk' }; l.biz.staff.push(k.id); },
+  'b-young-preg': (ST, T) => { const g = first(live(T), (p) => p.sex === 'f' && ageOf(T, p) >= 18.5 && ageOf(T, p) < 44 && !p.preg && p.sp < 0, 'single woman'), b = first(live(T), (p) => p.sex === 'm' && ageOf(T, p) > 30, 'man'); g.preg = { due: T.day + 200, fa: b.id, told: 0, c: Math.round(g.b + 17 * YR) }; },
+  'b-half-wed': (ST, T) => { const w = first(live(T), (p) => p.sex === 'f' && p.sp >= 0 && T.P[p.sp].sp === p.id && p.pa[1] >= 0 && T.P[p.sp].tf < 0, 'wife with a father on record'); T.P[w.sp].tf = w.pa[1]; },
   'b-child-marry': (ST, T) => { const g = first(unmarried(T, (p) => p.sex === 'f' && ageOf(T, p) >= 13 && ageOf(T, p) < 16), 'girl of 13 to 15'), b = first(unmarried(T, (p) => p.sex === 'm' && ageOf(T, p) >= 13 && ageOf(T, p) < 18 && nonKin(ST, p, g)), 'boy of 13 to 17'); g.sp = b.id; b.sp = g.id; g.ms = b.ms = 0; },
   'b-adult-under18': (ST, T) => { const a = first(live(T), (p) => ageOf(T, p) > 30, 'grown-up'), k = first(live(T), (p) => ageOf(T, p) > 14 && ageOf(T, p) < 16, 'teen'); addEv(T, 'dating', [a.id, k.id]); },
   // (Someone with no usual (S1-B): a usual's reason, such as being retired, would end with the change and p-regular see it.)
