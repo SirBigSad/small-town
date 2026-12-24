@@ -1311,7 +1311,8 @@
     let shown = items;
     if (total > cap) { const pick = items.map((it, i) => [keep(it) - i * 0.001, it]).sort((a, b) => b[0] - a[0]).slice(0, cap).map((x) => x[1]); shown = items.filter((it) => pick.indexOf(it) >= 0); }
     shown = shown.slice().sort((a, b) => b.e.d - a.e.d || b.e.h - a.e.h || b.e.i - a.e.i);
-    shown.forEach((it) => { const c = ST.causes(it.e).filter((x) => !ST.dupe(x) && (!W.hushed(x) || W.hushed(it.e)) && x.k !== 'founded')[0]; it.because = c || null; });
+    const told = {}; // (S9-A: the same reason is given once in a life, under the first thing it led to)
+    shown.forEach((it) => { const c = ST.causes(it.e).filter((x) => !ST.dupe(x) && (!W.hushed(x) || W.hushed(it.e)) && x.k !== 'founded')[0]; it.because = c && !told[c.i] ? c : null; if (c) told[c.i] = 1; });
     const came = !p.nat && p.arr && !(T.founded && p.arr <= ST.dnum(T.founded, 3, 1)) ? ST.year(p.arr) : 0;
     return { items: shown, all: total, hidden: total - shown.length, came: came };
   };
