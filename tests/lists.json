@@ -1,5 +1,5 @@
 {
- "about": "Every list in a saved town (PLAN-REAL S0.6-B, Y73), by path: [] an array, {} a map keyed by ids or years. Each has one rule: cap (each one holds at most n), fixed (each one holds exactly n), grows (at most n per living person, all of them together), thin (how it is kept small, and by what; judged by its growth) or hist (history that grows by design: at most n KB a year). tests/long.js walks the light save every 5 years and stops on a list with no rule, a broken rule, or a list (not history) growing in a straight line for 100 years while the town stays the same size. known: a leak already found, waiting for the stage that fixes it (printed, never a stop). Written in S0.6 from seeds 3, 7 and 11 after their past and 50 played years; every stage adds its new lists here.",
+ "about": "Every list in a saved town (PLAN-REAL S0.6-B, Y73), by path: [] an array, {} a map keyed by ids or years. Each has one rule: cap (each one holds at most n), fixed (each one holds exactly n), grows (at most n per living person, all of them together), thin (how it is kept small, and by what; judged by its growth) or hist (history that grows by design: at most n KB a year). tests/long.js walks the light save every 5 years and stops on a list with no rule, a broken rule, or a list (not history) growing in a straight line for 100 years while the town stays the same size. fills (beside cap or fixed): each house keeps its own last few for good, so all of them together climb for decades toward the cap times the houses and stop there; held to its cap, not to the straight line (S8; T.L[] itself is still judged). known: a leak already found, waiting for the stage that fixes it (printed, never a stop). Written in S0.6 from seeds 3, 7 and 11 after their past and 50 played years; every stage adds its new lists here.",
  "lists": {
   "T.D[]": { "hist": 1, "why": "every loan ever made, paid or not" },
   "T.cen[].o[]": { "cap": 80, "why": "a full count's people who were away that day and came back later (S1.2 review, the law census-n checks exactly): a few a decade" },
@@ -52,11 +52,11 @@
   "T.L[].hh[]": { "cap": 24 },
   "T.L[].hold.k[]": { "cap": 6 },
   "T.L[].ruin.h[]": { "cap": 16 },
-  "T.L[].mk[]": { "cap": 6, "why": "a house's marks (S3-C, R51): a killing, a death under 50, a fire, the creek coming in, the bank taking it, and one line of pencil marks a family; dropped when the house is rebuilt" },
-  "T.L[].mk[][]": { "fixed": 4 },
-  "T.L[].mk[][][]": { "cap": 8, "why": "the children on a family's pencil marks (S3-C)" },
-  "T.L[].wy[]": { "cap": 8, "why": "who lived in a house and when (S3-C, R51): the last 8 families" },
-  "T.L[].wy[][]": { "fixed": 3 },
+  "T.L[].mk[]": { "cap": 6, "fills": 1, "why": "a house's marks (S3-C, R51): a killing, a death under 50, a fire, the creek coming in, the bank taking it, and one line of pencil marks a family; dropped when the house is rebuilt" },
+  "T.L[].mk[][]": { "fixed": 4, "fills": 1 },
+  "T.L[].mk[][][]": { "cap": 8, "fills": 1, "why": "the children on a family's pencil marks (S3-C)" },
+  "T.L[].wy[]": { "cap": 8, "fills": 1, "why": "who lived in a house and when (S3-C, R51): the last 8 families" },
+  "T.L[].wy[][]": { "fixed": 3, "fills": 1 },
   "T.sts{}": { "cap": 20, "why": "every street on the map (S3-C, R53): how worn it is and when it was last repaved; the town grows up to seven new streets" },
   "T.sts{}.ph[]": { "cap": 8, "why": "potholes open on a street (S4-A, D97): one a block, filled in by repaving or after four months" },
   "T.sts{}.ph[][]": { "fixed": 4 },

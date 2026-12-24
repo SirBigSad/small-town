@@ -593,10 +593,10 @@
       case 'chickens': return (50 - t[TR.trad]) / 2 + (h && T.L[h.pl] && T.L[h.pl].st === 'Creek Rd' ? 15 : -4);
       case 'tower': return (55 - t[TR.trad]) / 1.5 + (age(p) < 40 ? 15 : -8);
       case 'noise': return (t[TR.trad] - 45) / 2 + (age(p) > 55 ? 14 : -10);
-      case 'taxup': return -22 - (h && h.sav < 0 ? 20 : 0) + (p.job && T.L[p.job.pl].biz.pub ? 42 : 0) + (kid(4, 18) ? 12 : 0) + (T.bud && T.bud.cash < 20000 ? 22 : 0) + (T.bud && T.bud.cash < -50000 ? 18 : 0);
+      case 'taxup': return -22 - (h && h.sav < 0 ? 20 : 0) + (p.job && T.L[p.job.pl].biz.pub ? 42 : 0) + (kid(4, 18) ? 12 : 0) + (T.bud && (T.bud.cash < 20000 || (T.bud.cash < 110000 && ST.budFall(T) >= 12)) ? 22 : 0) + (T.bud && T.bud.cash < -50000 ? 18 : 0);
       case 'eyesore': case 'cleanup': return ST.stance3(p, k); // (S3-C, sim7.js)
       case 'police': return ST.stancePol(p); // (S6-B, R29, sim9.js)
-      case 'taxdown': return 16 + (h && h.own ? 10 : 0) - (p.job && T.L[p.job.pl].biz.pub ? 30 : 0) - (T.bud && T.bud.cash < 70000 ? 45 : 0);
+      case 'taxdown': return 16 + (h && h.own ? 10 : 0) - (p.job && T.L[p.job.pl].biz.pub ? 30 : 0) - (T.bud && (T.bud.cash < 70000 || ST.budFall(T) >= 12) ? 45 : 0);
     }
     return 0;
   }

@@ -1099,7 +1099,12 @@
     // (S6-A: a town a little in the red three years running also asks for a tax rise; seed 3 once sat 4,000 to 15,000
     // under for eleven years with nobody raising it, law n-floors.)
     const red3 = B.cash < 0 && B.hist && B.hist.length >= 3 && B.hist.slice(-3).every((v) => v < 0);
-    if ((B.cash < -25000 || (B.cash < 20000 && net < -6000) || red3) && !has('taxup') && !T.flags.taxup) ST.raise('taxup', bc);
+    // (S8: the council looks at where the money is heading, not only at what is left. Every five years it used to cut the
+    // rate because the bank looked full, even while it was losing money, and nobody spoke of a raise until under 20,000
+    // was left: seed 11 ended its past at 16,555 and seed 6 in the red. Now a raise comes up while three more years like
+    // the last three would leave under 65,000, and a cut only when what is taken in more than covers it.)
+    const fall = ST.budFall(T), short = fall >= 12 && B.cash < 110000 && B.cash - fall * 1000 < 65000;
+    if ((B.cash < -25000 || (B.cash < 20000 && net < -6000) || red3 || short) && !has('taxup') && !T.flags.taxup) ST.raise('taxup', bc);
     if (B.cash > 45000 && B.cut > 0 && ch(0.5)) {
       // Money is back: the job that was cut comes back, the police first. B.cl lists what was cut, oldest first.
       // A town saved before that list was kept looks for whatever is below its usual size instead.
@@ -1115,11 +1120,13 @@
       // No money left: somebody on the town's payroll goes.
       const pl = ['police', 'hall', 'school', 'library'].map(find).filter((l) => l && l.biz.staff.length > 1 && l.biz.cap > 1)[0];
       if (pl) { const s = pl.biz.staff.map(P).sort((x, y) => y.job.since - x.job.since)[0]; pl.biz.cap--; B.cut++; (B.cl = B.cl || []).push(pl.k); B.cy = ST.C.y; const e = ev('cuts', [s.id], { m: 3, p: pl.i, c: [bc, T.council.last.taxup], x: { role: s.job.role }, f: -2 }); ST.lose(s, 'laidoff', [e]); ST.mv('in', null, 't', null, 30000, 'cuts'); }
-    } else if (B.cash > 125000 && B.rate > 1 && !has('taxdown') && !T.flags.taxdown) ST.raise('taxdown', bc);
+    } else if (B.cash > 130000 && fall <= (B.cash > 180000 ? 10 : 0) && B.rate > 0.8 && !has('taxdown') && !T.flags.taxdown) ST.raise('taxdown', bc);
     else if (B.cash > 130000) { const sp = Math.round((B.cash - 100000) * 0.5 / 1000) * 1000; ST.mv('t', null, 'out', null, sp, 'townspend'); if (sp >= 15000) ev('spent', [], { m: 1, x: { amt: sp, on: pick(['a new roof for the town hall', 'a new roof for the school', 'a new truck for the road crew', 'fixing the bridge on Church St', 'new books for the library', 'lights for the ball field']) } }); }
-    else if (B.cash > 90000 && !has('taxdown') && !T.flags.taxdown && ch(0.5)) ST.raise(ch(0.5) ? 'taxdown' : pick(['park', 'pool', 'sidewalks'].filter((k) => !T.flags[k]).concat(['taxdown'])), bc);
+    else if (B.cash > 90000 && fall <= 5 && ch(0.35)) { const want = ['park', 'pool', 'sidewalks'].filter((k) => !T.flags[k] && !has(k)); if (want.length) ST.raise(pick(want), bc); }
   }
-  X.enact = (is, e) => { const B = ST.T.bud; if (is.k === 'taxup') { B.rate = r1(Math.min(1.9, B.rate + 0.2)); ST.todo(ST.C.day + 900, 'unflag', { flag: 'taxup' }); } else if (is.k === 'taxdown') { B.rate = r1(Math.max(0.6, B.rate - 0.15)); ST.todo(ST.C.day + 1800, 'unflag', { flag: 'taxdown' }); } else if (is.k === 'park' || is.k === 'pool' || is.k === 'sidewalks' || is.k === 'levee' || is.k === 'merge') ST.mv('t', null, 'out', null, is.k === 'pool' ? 60000 : is.k === 'levee' ? 45000 : is.k === 'merge' ? 30000 : 20000, 'project'); };
+  // How many thousand the town's bank has fallen over the last three years (under 0 when it has grown). Pure.
+  ST.budFall = (T) => { const h = T.bud && T.bud.hist, n = h ? h.length : 0; return n < 4 ? 0 : h[n - 4] - h[n - 1]; };
+  X.enact = (is, e) => { const B = ST.T.bud; if (is.k === 'taxup') { B.rate = r1(Math.min(1.9, B.rate + 0.2)); ST.todo(ST.C.day + 900, 'unflag', { flag: 'taxup' }); } else if (is.k === 'taxdown') { B.rate = r1(Math.max(0.6, B.rate - 0.15)); ST.todo(ST.C.day + 1100, 'unflag', { flag: 'taxdown' }); } else if (is.k === 'park' || is.k === 'pool' || is.k === 'sidewalks' || is.k === 'levee' || is.k === 'merge') ST.mv('t', null, 'out', null, is.k === 'pool' ? 60000 : is.k === 'levee' ? 45000 : is.k === 'merge' ? 30000 : 20000, 'project'); };
 
   // ---------- crime and justice ----------
   X.caseOpen = (k, evId, culprit, victim, pl) => { const T = ST.T; T.cases.push({ i: T.cases.length, k: k, ev: evId, d: ST.C.day, cu: culprit, v: victim, pl: pl, sus: [], pts: 0, st: 'open' }); T.crime = (T.crime || 0) + 1; return T.cases[T.cases.length - 1]; };

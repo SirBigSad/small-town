@@ -93,7 +93,7 @@ function judgeLists(rules, samples, opts) {
   // items (0.05 per history item) or 2% over the window is noise.
   const wspan = s.y - win[0].y;
   Object.keys(s.w).forEach((p) => {
-    const rule = ruleFor(rules, p); if (!rule || rule.hist != null) return;
+    const rule = ruleFor(rules, p); if (!rule || rule.hist != null || rule.fills) return; // (fills: a small cap on each of a fixed number of houses)
     const hp = histParent(rules, p), under = p.indexOf('T.P[].') === 0, per = hp && !under;
     if (per && (rule.cap != null || rule.fixed != null)) return; // inside history and capped: each item fills up to its cap, never past it
     const val = (x, f) => { const r = x.w[p]; if (!r) return 0; if (under) return f === 'b' ? r.bL : r.nL; if (per) return x.w[hp] && x.w[hp].n ? r[f] / x.w[hp].n : 0; return r[f]; };

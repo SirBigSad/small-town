@@ -1048,7 +1048,7 @@
     const pas = p.pa.map((id) => (id >= 0 ? P(id) : null)).filter(alive);
     if (pas.length) surv.push(pas.length === 2 ? his(p) + ' parents, ' + nm(pas[0].id) + ' and ' + nm(pas[1].id) : his(p) + (pas[0].sex === 'm' ? ' father, ' : ' mother, ') + nm(pas[0].id));
     if (gk.length) surv.push(nw(gk.length) + (gk.length === 1 ? ' grandchild' : ' grandchildren'));
-    if (!kids.length && sibs.length) surv.push(sibs.length === 1 ? (sibs[0].sex === 'm' ? 'a brother, ' : 'a sister, ') + nm(sibs[0].id) : nw(sibs.length) + ' brothers and sisters');
+    if (!kids.length && sibs.length) surv.push(sibs.length === 1 ? (sibs[0].sex === 'm' ? 'a brother, ' : 'a sister, ') + nm(sibs[0].id) : (() => { const b = sibs.filter((x) => x.sex === 'm').length, s = sibs.length - b; return [b ? (b === 1 ? 'a brother' : nw(b) + ' brothers') : '', s ? (s === 1 ? 'a sister' : nw(s) + ' sisters') : ''].filter(Boolean).join(' and '); })());
     s.push(surv.length ? ST.pro(p, 'He') + ' is survived by ' + list(surv) + '.' : 'No family survives ' + him(p) + ' here.');
     return s.join(' ');
   };
@@ -1109,8 +1109,8 @@
       case 'chickens': return [[(50 - trad) / 2, NEW, OLD], [home && home.st === 'Creek Rd' ? 15 : -4, 'lives on Creek Rd', 'lives in town']];
       case 'tower': return [[(55 - trad) / 1.5, NEW, OLD], [a < 40 ? 15 : -8, 'young', 'getting on']];
       case 'noise': return [[(trad - 45) / 2, OLD, NEW], [a > 55 ? 14 : -10, 'getting on', 'young']];
-      case 'taxup': return [[-22, '', 'taxes are high enough'], [broke ? -20 : 0, '', 'money is tight'], [job && job.biz && job.biz.pub ? 42 : 0, 'works for the town', ''], [kidsSchool ? 12 : 0, 'has kids in school', ''], [B.cash < 20000 ? 22 : 0, 'the town is broke', ''], [B.cash < -50000 ? 18 : 0, 'the town is broke', '']];
-      case 'taxdown': return [[16, 'pays the taxes', ''], [h && h.own ? 10 : 0, 'owns a house', ''], [job && job.biz && job.biz.pub ? -30 : 0, '', 'works for the town'], [B.cash < 70000 ? -45 : 0, '', 'the town can’t afford it']];
+      case 'taxup': return [[-22, '', 'taxes are high enough'], [broke ? -20 : 0, '', 'money is tight'], [job && job.biz && job.biz.pub ? 42 : 0, 'works for the town', ''], [kidsSchool ? 12 : 0, 'has kids in school', ''], [B.cash < 20000 ? 22 : B.cash < 110000 && ST.budFall(T) >= 12 ? 22 : 0, B.cash < 20000 ? 'the town is broke' : 'the town is losing money', ''], [B.cash < -50000 ? 18 : 0, 'the town is broke', '']];
+      case 'taxdown': return [[16, 'pays the taxes', ''], [h && h.own ? 10 : 0, 'owns a house', ''], [job && job.biz && job.biz.pub ? -30 : 0, '', 'works for the town'], [B.cash < 70000 || ST.budFall(T) >= 12 ? -45 : 0, '', 'the town can’t afford it']];
     }
     return [];
   };
