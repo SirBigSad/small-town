@@ -1944,3 +1944,10 @@ body.lefty .cdeck .dctrl { flex-direction: row; }
 .capitem { align-items: flex-start; height: auto; }
 .capitem .capt { display: block; margin: 6px 0; font-family: var(--f-display); font-size: 15px; line-height: 1.45; color: var(--ink); white-space: normal; }
 .capitem .sub1 { white-space: normal; }
+
+/* S9 review: a card's Only you know tag keeps its own width; rows whose second line may be long wrap (graves, the pews);
+   the picket line's line in the Map's key can be tapped, with a small sign beside it. */
+.secret-card > .tag.sec { display: inline-block; width: fit-content; align-self: flex-start; justify-self: start; }
+.list.wrapsub .sub1 { white-space: normal; line-height: 1.35; overflow: visible; }
+.maplegend .legbtn { pointer-events: auto; display: flex; align-items: center; gap: var(--s-2); min-height: 32px; padding: 0; background: none; border: 0; font: inherit; color: var(--frog); text-align: left; }
+.maplegend .legbtn i.sgn { width: 9px; height: 7px; border-radius: 1px; background: #F2EBD6; }

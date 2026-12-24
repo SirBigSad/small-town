@@ -28,14 +28,14 @@
     wed: { v: 0.035, note: 'a long-courting pair gets engaged (a week), base', moves: ['wed', 'afm-m', 'afm-f', 'ms-married', 'ms-never'] },
     wedyr: { v: 0.01, note: 'engagement chance added per year of courting', moves: ['wed', 'afm-m', 'afm-f'] },
     wedMin: { v: 18, note: 'the youngest an ordinary engagement comes (S8-D; at 16 or 17 only with a baby coming, S8-A)', moves: ['afm-m', 'afm-f', 'afb'] },
-    wedYoung: { v: [[0, 2.6, 23], [1970, 2.4, 23], [1980, 1.4, 23], [1990, 1, 23], [2000, 0.8, 23], [2010, 0.6, 23]], note: 'how much readier a pair under 23 is to get engaged than an older one, by the years: [from year, times, under this age] (S8-D, Y5)', moves: ['afm-m', 'afm-f', 'afb', 'ms-never', 'wed'] },
+    wedYoung: { v: [[0, 3.6, 23], [1970, 3.2, 23], [1980, 2, 23], [1990, 1.2, 23], [2000, 0.8, 23], [2010, 0.6, 23]], note: 'how much readier a pair under 23 is to get engaged than an older one, by the years: [from year, times, under this age] (S8-D, Y5)', moves: ['afm-m', 'afm-f', 'afb', 'ms-never', 'wed'] },
     firstGap: { v: [[0, 2.6], [1974, 2.2], [1979, 1.6], [1985, 1.2], [1995, 1], [2010, 0.8]], note: 'the first child in the first 18 months of a marriage comes this much sooner, by the years: [from year, times] (S8-D, Y5)', moves: ['afb', 'tfr', 'birth'] },
     space: { v: [[0, 1.8], [3.5, 0.8], [6, 0.35]], note: 'the next child comes sooner in the first years after the last one, and seldom late: [years since the last, times] (S8-D, Y5)', moves: ['space', 'tfr', 'birth'] },
     single: { v: [[0, 0.03], [1955, 0.05], [1970, 0.08], [1985, 0.13], [2000, 0.16]], note: 'the share who are never the marrying kind, by the year they were born: [from year, share] (S8-D, Y5)', moves: ['nm45-m', 'nm45-f', 'ms-never', 'ms-married', 'wed'] },
     mourn: { v: 270, note: 'days before someone widowed starts seeing anyone (S8-D, Y6)', moves: ['rare-rewed90', 'ms-widowed'] },
     widowWed: { v: [[0, 0.5], [45, 0.25], [60, 0.08], [70, 0.04]], note: 'how ready the widowed are to start again, by age: [from age, times]; a widow half as much as a widower (S8-D)', moves: ['ms-widowed', 'wid-f', 'wid-m', 'ms-married', 'wed'] },
     lateWed: { v: [[0, 1], [50, 0.7], [62, 0.3]], note: 'how ready the divorced and the never married are to start again, by age: [from age, times] (S8-D)', moves: ['ms-divorced', 'ms-married', 'wed'] },
-    againWed: { v: [[0, 1.7], [1985, 1.4], [1996, 1.1]], note: 'how ready the divorced are to start again, by the years: [from year, times] (S8-D)', moves: ['remar5', 'ms-divorced', 'ms-married', 'wed'] },
+    againWed: { v: [[0, 3.4], [1985, 2.6], [1996, 2]], note: 'how ready the divorced are to start again, by the years: [from year, times] (S8-D)', moves: ['remar5', 'ms-divorced', 'ms-married', 'wed'] },
     retAge: { v: [[0, 65], [1970, 64.5], [1975, 63.7], [1980, 63], [1990, 62.5], [2003, 63], [2010, 64], [2018, 64.7]], note: 'the age people stop working, by the years: [from year, age] (S8-D, Y5)', moves: ['ret', 'wwork'] },
     lh: { v: 0.03, note: 'a grown child with a job or a husband or wife moves out of the family home (a week)', moves: ['lh-m', 'lh-f', 'three', 'pph'] },
     wedyoung: { v: 0.12, note: 'a pair younger than the years\' usual marrying age (D.ERA wedage) gets engaged this much as often', moves: ['afm-m', 'afm-f', 'ms-married', 'ms-never', 'wed'] },
@@ -317,7 +317,7 @@
     // (S3-B, R47/R48: a family still in town that moves out of the house it owns keeps it, to sell or to rent: l.ow and l.lord.)
     if (old && old.k === 'farm' && ST.wyClose && old.hh.length === 1 && old.hh[0] === h.i) ST.wyClose(old);
     if (old) { old.hh = old.hh.filter((x) => x !== h.i); if (!old.hh.length && old.k === 'home') { old.v = ST.C.day; if (ST.wyClose) ST.wyClose(old); if (h.own && old.own === h.i) { old.ow = h.i; old.lord = h.i; } old.own = -1; delete old.sold; if (h.own) old.sale = ST.C.day; } }
-    h.pl = pl.i; pl.hh.push(h.i); pl.v = 0; if (pl.sale) delete pl.sale; if (pl.sold) delete pl.sold;
+    h.pl = pl.i; pl.hh.push(h.i); pl.v = 0; if (pl.sale) delete pl.sale; if (pl.sold && pl.k !== 'farm') delete pl.sold; /* (a farm's l.sold is who works its fields now: whoever rents the house gets no land with it, S9 review) */
     if (pl.k === 'home' || pl.k === 'farm') {
       const head = T.P[h.m[0]]; if (head && pl.k === 'home' && pl.was[pl.was.length - 1] !== head.ln) pl.was.push(head.ln);
       // Who lived here and when (S3-C, R51): l.wy, up to 8 [surname, from, to (0 while they are here)].

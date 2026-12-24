@@ -382,6 +382,7 @@
     if (c.teach >= 0 && P(c.teach)) sh.push((P(c.teach).sex === 'm' ? 'Mr. ' : 'Mrs. ') + P(c.teach).ln + ' believed in ' + him(p));
     if (c.crowd && D.CROWDS[c.crowd]) sh.push('Ran with ' + D.CROWDS[c.crowd]); // (S8-B, R39)
     if (p.why.ranoff != null) sh.push('Ran off at ' + (c.ran || 16));
+    if (c.sj) sh.push('A first job, the summer of ' + c.sj[1] + (c.sj[0] ? ', at ' + c.sj[0] : '')); // (S9-B, R62)
     if (p.gp != null) sh.push(p.gp >= 3.4 ? 'Top of the class' : p.gp < 1.6 ? 'Never took to school' : 'An ordinary student');
   };
   function body(p, a) {
@@ -1074,8 +1075,8 @@
         const buy = T.L.filter((x) => x.k === 'farm' && x !== l && x.biz && !x.biz.closed && shopOwner(x) && HH(shopOwner(x)) && HH(shopOwner(x)).sav > 16000);
         if (!buy.length) return;
         const b = buy[ri(buy.length)], bo = shopOwner(b), amt = 14000 + ri(9) * 1000, seller = ad[0] || P(h.m[0]);
-        ST.mv('h', HH(bo), 'h', h, amt, 'farmsold'); l.sold = b.i; b.ac = Math.min(2000, (b.ac || 0) + (l.ac || 0)); b.biz.cap = Math.min(b.biz.cap + 1, 4);
-        ev('farmsold', [seller.id, bo.id], { m: 2, p: l.i, c: [shut, h.why && h.why.broke, h.why && h.why.tight], x: { amt: amt, to: b.n, old: old ? 1 : 0, was: l.n }, f: 0 });
+        ST.mv('h', HH(bo), 'h', h, amt, 'farmsold'); l.sold = b.i; b.ac = Math.min(2000, (b.ac || 0) + (l.ac || 0)); const ac = l.ac || 0; l.ac = 0; b.biz.cap = Math.min(b.biz.cap + 1, 4);
+        ev('farmsold', [seller.id, bo.id], { m: 2, p: l.i, c: [shut, h.why && h.why.broke, h.why && h.why.tight], x: { amt: amt, to: b.n, old: old ? 1 : 0, was: l.n, ac: ac }, f: 0 });
         ST.bump(seller, bo, 6, 8);
       }
     });

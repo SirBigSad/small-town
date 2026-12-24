@@ -773,7 +773,7 @@ ST.GUIDE.forEach((c, i) => draw('guide ' + c[0], () => UI.guide(A), () => { V.ar
     } catch (x) { bad('3B headline threw for ' + e.k + ' ' + e.i, x.message + ' ' + (x.stack || '').split('\n')[1]); }
   });
   if (!leads) bad('no leads in the test town', 0);
-  { const d = kinds.find((e) => e.k === 'death' && P(e.w[0]) && P(e.w[0]).dEv === e.i); if (d && !new RegExp('^' + ST.full(P(d.w[0])).split(' ')[0] + ' .*, ' + d.x.a + '$').test(W.headline(d))) bad('a death headline is not "Name, age"', W.headline(d)); }
+  { const d = kinds.find((e) => e.k === 'death' && P(e.w[0]) && P(e.w[0]).dEv === e.i); if (d && !new RegExp('^' + ST.full(P(d.w[0])).split(' ')[0] + ' .*, ' + (d.x.a || '\\d+ (day|week|month)s? old') + '$').test(W.headline(d))) bad('a death headline is not "Name, age"', W.headline(d)); }
   { const w = kinds.find((e) => e.k === 'wedding' && P(e.w[0]) && P(e.w[1])); if (w && W.headline(w).indexOf(' weds ') < 0) bad('a wedding headline', W.headline(w)); }
   T.P.filter((p) => p.d && p.dEv).forEach((p) => { const o = W.obitLead(p); if (!o || BAD.test(o) || W.sentences(o).length > 2 || o.indexOf(p.fn) !== 0) bad('obituary lead of ' + ST.full(p), o); });
   if (W.sentences('Frank Ritter Jr. died at 80. He was born here.').length !== 2) bad('a Jr. ends a sentence', W.sentences('Frank Ritter Jr. died at 80. He was born here.'));
@@ -2993,8 +2993,13 @@ ST.GUIDE.forEach((c, i) => draw('guide ' + c[0], () => UI.guide(A), () => { V.ar
     { W.cache.clear(); const m = H3.draw('s9c map', () => UI.map(H3.A)); ok('the Map has no picket line', m.indexOf('class="picket"') >= 0 && /The picket line at the mill/.test(m)); }
     ok('a striker is not at the gate at ten: ' + ST.whereIs(L[1], d1, 10).act, L.slice(0, 8).filter((q) => ST.whereIs(q, d1, 10).act === 'on the picket line').length >= 6);
     ok('a striker is still at work under the name: ' + ST.jobLine(L[1]), /^On strike from /.test(ST.jobLine(L[1])));
-    { const h = flat(H3.draw('s9c mill', () => UI.place(H3.A), () => { H3.V.arg = mill.i; })); ok('the mill’s page has no union', /The union/.test(h) && /The last vote/.test(h) && /5 to 3, yes/.test(h) && !BAD.test(h)); }
-    { const h = flat(H3.draw('s9c crossed', () => UI.person(H3.A), () => { H3.V.arg = L[8].id; H3.V.tab = 'now'; })); ok('who crossed does not show on the person', h.indexOf('Crossed the line in ' + ST.year(d1)) >= 0); }
+    { const h = flat(H3.draw('s9c mill', () => UI.place(H3.A), () => { H3.V.arg = mill.i; })); ok('the mill’s page has no union', /The union/.test(h) && /The last vote/.test(h) && /5 to 3, yes/.test(h) && !BAD.test(h)); ok('the mill hires and runs steady in a strike, or its union is under the staff', /On strike/.test(h) && !/hiring|Steady/.test(h.split('The union')[0]) && h.indexOf('The union') < h.indexOf('Staff')); }
+    { const h = flat(H3.draw('s9c crossed', () => UI.person(H3.A), () => { H3.V.arg = L[8].id; H3.V.tab = 'now'; })); ok('who crossed does not show on the person', /Crossed the picket line/.test(h) && h.indexOf(ST.year(d1) + ', day 41 of the strike') >= 0); }
+    // (S9 review) A strike over today leads Today; the penny auction lists nobody twice; what a secret calls the other one.
+    { const se = mk({ k: 'strikeend', w: [L[0].id], m: 4, h: 9, d: d1, p: mill.i, c: [st], x: { n: 41, won: 1, cr: 1 } }), sk = b.stk; b.stk = null; W.cache.clear(); const h = flat(H3.draw('s9c over', () => UI.town(H3.A))); ok('Today does not say the strike is over', /It’s over, after 41 days/.test(h)); b.stk = sk; TC.E.pop(); delete TC.ei[se]; }
+    { const w = TC.live.map(P).find((q) => q.sex === 'f' && q.sp >= 0), s = (key, cat) => ({ key: key, id: w.id, other: w.sp, cat: cat }), g = (k, c) => W.secretOther(s(k + w.id, c)); ok('a secret names the other one wrong: ' + [g('lo'), g('hh'), g('l'), g('tr')].join(', '), g('lo') === 'Her husband' && g('tr') === 'Her husband' && g('hh') === 'Her husband' && g('l') === 'Lent the money'); }
+    { const j = G.find((q) => ST.full(q) !== '' && q.sex === 'm'), sf = ST.sfx; ST.sfx = () => ' Jr.'; const e = { i: TC.eid + 5, k: 'offer', d: day, w: [j.id], m: 2, x: {}, c: [] }; ok('a Jr. gets two full stops: ' + ST.text(e), !/\.\./.test(ST.text(e)) && /Jr\. They/.test(ST.text(e))); ST.sfx = sf; }
+    { const c = TC.live.map(P).find((q) => ST.age(q, day) < 1) || null; if (c) { const ch0 = c.d; c.d = c.b + 100; ok('a baby’s row shows the age 0', !/<span>0<\/span>/.test(UI.prow(c))); c.d = ch0; } }
     TC.day = day; W.use(H2.A); W.cache.clear();
     { const h = dr('s9c vote', (A2) => UI.event(A2), (V2) => { V2.arg = uv; }); ok('the vote does not say who voted yes', /Voted yes · 5/.test(h) && h.indexOf(ST.full(L[2])) >= 0); }
     // Every new kind, in words, on its page, in a diary and from Roger.
@@ -3009,7 +3014,7 @@ ST.GUIDE.forEach((c, i) => draw('guide ' + c[0], () => UI.guide(A), () => { V.ar
       if (BAD.test(dr('s9c event ' + e.k, (A2) => UI.event(A2), (V2) => { V2.arg = i; }))) bad(e.k + '’s page shows a hole');
       const fp = e.w.slice(0, 3).map((id) => (P(id).d ? '' : ST.diary(P(id), e.d, { day: day, hour: 23 }).map((z) => z.t).join(' '))).join(' '); if (BAD.test(fp)) bad(e.k + '’s diary reads “' + fp + '”');
       const say = W.catchSay({ kind: 'one', e: e, evs: [e], key: 'k' + e.k }, 0); if (!say || !say.text || BAD.test(say.text)) bad(e.k + ': Roger says ' + (say && say.text)); n++; }); });
-    { const h = dr('s9c bee', (A2) => UI.event(A2), (V2) => { V2.arg = hb; }); ok('the harvest does not say who came', /Who came · 9/.test(h)); }
+    { const h = dr('s9c bee', (A2) => UI.event(A2), (V2) => { V2.arg = hb; }); ok('the harvest does not say who came', /Who came · 9/.test(h)); ok('the harvest lists people twice', h.split(ST.full(L[3])).length <= 3); }
     TC.flags.millClosed = 0; ok('the strike is not a legend’s kind', !!ST.D.LORE.strike);
     { const r = { i: 1e6, k: 'scab', v: [{ w: [L[8].id] }], ev: cx, kn: {}, born: d1 }; ok('the talk about crossing reads “' + ST.rumorText(r, 0) + '”', /crossed the picket line in \d{4}/.test(ST.rumorText(r, 0))); }
   } catch (x) { bad('threw: ' + x.message + ' ' + (x.stack || '').split('\n').slice(1, 3).join(' ')); } finally { W.softOn = soft0; ST.T = T0; ST.C = C0; W.use(A); W.cache.clear(); }

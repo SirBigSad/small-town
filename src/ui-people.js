@@ -234,7 +234,7 @@
     // Trained by (S4-C, R8), under Usually: the old hand they were put with at the job they have now; the line under the
     // name is the trainer's own (a husband or wife, their work).
     const tb = !gone && W.trainedBy ? W.trainedBy(p) : null;
-    if (tb) { const sub = [tb.sub, ST.mentNow(p) ? 'they still work together' : ''].filter((x) => x).join(' · '); h += '<div class="list boxed">' + LOOK.row({ act: 'person', arg: tb.id, face: face(P(tb.id), 32), title: esc(tb.plain), sub: esc(sub.replace(/^./, (c) => c.toUpperCase())) }) + '</div>'; }
+    if (tb) { const out = P(tb.id).stk, sub = [tb.sub, ST.mentNow(p) ? (out ? (p.stk ? 'they walked out together' : '') : 'they still work together') : ''].filter((x) => x).join(' · '); h += '<div class="list boxed">' + LOOK.row({ act: 'person', arg: tb.id, face: face(P(tb.id), 32), title: esc(tb.plain), sub: esc(sub.replace(/^./, (c) => c.toUpperCase())) }) + '</div>'; }
     // Caring (S7-B, R32): who looks after them, or whom they look after; who came by while they were laid up (D6).
     const cf = !gone && W.caringFor ? W.caringFor(p) : null, co = !gone && W.careOf ? W.careOf(p) : null;
     if (cf || co) h += '<div class="list boxed">' + (cf ? LOOK.row({ act: 'person', arg: cf.id, face: face(P(cf.id), 32), title: esc(cf.text), sub: cf.quit ? 'Gave up work to do it' : esc(ST.full(P(cf.id))) }) : '') + (co ? LOOK.row({ act: 'person', arg: co.id, face: face(P(co.id), 32), title: esc(co.text), sub: 'Since ' + co.since }) : '') + '</div>';

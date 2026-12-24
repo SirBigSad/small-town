@@ -253,9 +253,15 @@
   // S8-C (R44): where the missing are found, by why they were missing; nicknames for the one who found them; and what an
   // older driver bumps into.
   D.FOUNDAT = {
-    wander: ['asleep in a culvert by the mill road', 'sitting on the church steps, waiting for the doors to open', 'at the old house on the edge of town, trying the door', 'in a barn off the county road, wrapped in a feed sack', 'on a bench at the bus stop in a nightshirt, with a packed bag'],
-    child: ['asleep in a hayloft with the barn cat', 'under the creek bridge, building a dam', 'in the back of a parked pickup, fast asleep', 'up a tree by the ballfield, too scared to come down'],
-    hunt: ['in the bottom of a ravine with a bad ankle, blowing a whistle', 'two miles past the county line, walking the wrong way', 'under a pine with a small fire going and a sore ankle']
+    wander: ['asleep in a culvert by the mill road', 'sitting on the church steps, waiting for the doors to open', 'at the old house on the edge of town, trying the door', 'in a barn off the county road, wrapped in a feed sack', 'on a bench at the bus stop in a nightshirt, with a packed bag', 'walking the railroad tracks in slippers', 'in a parked car behind the bank, waiting for a passenger', 'by the creek, talking to someone who wasn’t there'],
+    child: ['asleep in a hayloft with the barn cat', 'under the creek bridge, building a dam', 'in the back of a parked pickup, fast asleep', 'up a tree by the ballfield, too scared to come down', 'under the bleachers with somebody else’s puppy', 'in a storm drain, singing to keep the dark off', 'in the third row of the corn, sound asleep', 'in a culvert by the county road, after a lost ball'],
+    hunt: ['in the bottom of a ravine with a bad ankle, blowing a whistle', 'two miles past the county line, walking the wrong way', 'under a pine with a small fire going and a sore ankle', 'up a tree stand with a broken ladder, hoarse from yelling', 'in an old line shack, out of the wind, boiling creek water', 'on the wrong side of the creek, wet to the waist', 'following a fence line in the dark, sure it was the road']
+  };
+  // The kind of place each of those is (the story's place): '' is nowhere on the Map.
+  D.FOUNDLOT = {
+    wander: ['', 'church', '', 'farm', '', '', 'bank', ''],
+    child: ['farm', '', '', 'park', 'park', '', 'farm', 'farm'],
+    hunt: ['', '', '', '', '', '', '']
   };
   D.FOUNDNK = ['Bloodhound', 'Lantern', 'Tracker', 'Hound Dog', 'Flashlight'];
   D.OLDFENDER = ['the mailbox at the post office', 'the front of the diner, in the wrong gear', 'the bank’s flower bed', 'the parking meter on Main St', 'the garage door'];
@@ -304,7 +310,12 @@
   // S8-B (R37): where someone who moved away writes home from, and what goes in a letter with no news in it.
   D.FARTOWN = ['Tulsa', 'Dayton', 'Wichita', 'Fresno', 'Fort Wayne', 'Omaha', 'Lubbock', 'Duluth', 'Reno', 'Knoxville', 'Toledo', 'Spokane', 'Amarillo', 'Akron', 'Mobile', 'Sioux Falls', 'Baton Rouge', 'Peoria', 'Boise', 'Macon'];
   D.FARJOB = ['driving a delivery route', 'at a tire plant', 'in an insurance office', 'at the airport', 'roofing houses', 'in a hospital laundry', 'at a big hotel', 'selling cars', 'on a rail crew', 'in a warehouse', 'at the phone company', 'keeping books for a dentist'];
-  D.LETTER = ['the car died and the job is fine', 'it rained all month', 'the neighbor plays the trumpet, badly', 'work is work', 'nobody there can make a pie', 'the rent went up again', 'a tooth came out and the dentist cost a week’s pay', 'the apartment has a view of another apartment'];
+  D.LETTER = ['the car died and the job is fine', 'it rained all month', 'the neighbor plays the trumpet, badly', 'work is work', 'nobody there can make a pie', 'the rent went up again', 'a tooth came out and the dentist cost a week’s pay', 'the apartment has a view of another apartment',
+    'the bus is always late', 'there is a new couch, and it does not fit the stairs', 'a stray cat has moved in and will not discuss it', 'the landlord fixed the heat, finally', 'nobody there waves from the car',
+    'the ceiling leaks, but only over the bathtub', 'the work friends bowl on Tuesdays', 'the grocery there has a whole aisle of pickles', 'the neighbors got a drum set', 'the tomatoes on the balcony came up, all three of them',
+    'a cold went around the whole building', 'the traffic is worse than the pictures', 'there is a park down the street, with ducks', 'the kitchen got painted yellow, and it was a mistake', 'the church there has folding chairs',
+    'somebody at work comes from two counties over and knows the creek', 'the corner diner is no good, but the pie is close', 'the window sticks and the fan is loud', 'it’s been a long month, and the next one looks better', 'the winter coat finally gave out',
+    'the washing machine walks across the floor by itself', 'the street has a parade nobody can explain', 'the boss is all right, once you get used to the whistle', 'nothing is new, and that’s good news'];
   // S8-B (R39): the crowds at school, how people say them.
   D.CROWDS = { farm: 'the farm kids', jocks: 'the jocks', band: 'the band kids', smokers: 'the smokers', church: 'the church kids' };
   // Days the whole country stopped: [year, month (0-11), day, hour, key].

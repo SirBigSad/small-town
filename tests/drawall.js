@@ -28,7 +28,7 @@ function harness(ST, T, opts) {
     H.drawn++;
     if (H.HTML) H.HTML.push([name, html]);
     const text = String(html).replace(/<[^>]*>/g, ' ');
-    H.SEEN.push([name, text]);
+    H.SEEN.push([name, text, html]);
     if (typeof html !== 'string' || !html.length) { H.fails++; say('FAIL ' + name + ' drew nothing'); }
     else if (/the frog/i.test(text)) { H.fails++; say('FAIL ' + name + ' calls Roger "the frog"'); }
     else if (BAD.test(text)) { H.fails++; say('FAIL ' + name + ' shows: ' + text.match(new RegExp('.{0,50}' + BAD.source + '.{0,30}'))[0].trim()); }
@@ -123,8 +123,10 @@ function quick(ST, T) {
   (T.cen || []).slice(-2).forEach((r) => draw('census ' + r.y, () => UI.census(A), () => { V.arg = r.y; }));
   T.E.filter((e) => e.m >= 2).slice(-12).forEach((e) => draw('event ' + e.k + ' ' + e.i, () => UI.event(A), () => { V.arg = e.i; }));
   ['more', 'records', 'biz', 'families', 'groups', 'legends', 'milford', 'coming', 'secrets', 'badblood'].forEach((k) => { if (UI[k]) draw(k, () => UI[k](A)); });
-  H.SEEN.forEach(([name, text]) => { if (!text.replace(/\s+/g, '').length) { H.fails++; H.bad.push('FAIL ' + name + ' is an empty screen'); return; }
-    const late = (text.match(/\b(19|2\d)\d\d\b/g) || []).map(Number).filter((x) => x > y + 1 && x < 3000);
+  const TX = require('./text.js');
+  H.SEEN.forEach(([name, text, html]) => { if (!text.replace(/\s+/g, '').length) { H.fails++; H.bad.push('FAIL ' + name + ' is an empty screen'); return; }
+    // (What is still to come sits in data-future: Coming up, the capsule under the flagpole.)
+    const now = /data-future/.test(html) ? TX.cut(html, TX.ranges(html, (a) => /\bdata-future\b/.test(a))).replace(/<[^>]*>/g, ' ') : text, late = (now.match(/\b(19|2\d)\d\d\b/g) || []).map(Number).filter((x) => x > y + 1 && x < 3000);
     if (late.length) { H.fails++; H.bad.push('FAIL ' + name + ' names the year ' + late[0] + ' in ' + y); } });
   if (ST.pack() !== before) { H.fails++; H.bad.push('FAIL drawing the screens changed the town'); }
   return { drawn: H.drawn, bad: H.bad };

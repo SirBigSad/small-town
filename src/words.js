@@ -676,13 +676,20 @@
   // jail and the divorce that follow.
   const HARDK = { hardhouse: 1, leftwith: 1, steppedin: 1, policecall: 1, gothelp: 1, wentback: 1 };
   const AFTERK = { jailed: 1, released: 1, divorce: 1, reunited: 1, verdict: 1, charged: 1 };
-  W.hardNews = (e, n) => { if (!e) return false; const x = e.x || {}; if (HARDK[e.k] || (e.k === 'planted' && x.ro) || (x.k === 'assault' && x.cs != null)) return true; return !!AFTERK[e.k] && (n || 0) < 3 && (e.c || []).some((i) => { const c = ST.T.ei[i]; return !!c && (HARDK[c.k] || AFTERK[c.k]) && W.hardNews(c, (n || 0) + 1); }); };
+  W.hardNews = (e, n) => { if (!e) return false; const x = e.x || {}; if (e.k === 'divorce' && e.w.length > 1 && hardPair(e.w[0], e.w[1])) return true; if (HARDK[e.k] || (e.k === 'planted' && x.ro) || (x.k === 'assault' && x.cs != null)) return true; return !!AFTERK[e.k] && (n || 0) < 3 && (e.c || []).some((i) => { const c = ST.T.ei[i]; return !!c && (HARDK[c.k] || AFTERK[c.k]) && W.hardNews(c, (n || 0) + 1); }); };
+  // Two whose house was a hard one, whatever a story about them gives as its cause (S9 review: a divorce out of one had
+  // "Next up." from Roger).
+  const hardPair = (a, b) => (W.cache('hardpairs', () => { const o = {}; ST.T.E.forEach((e) => { if (e.k === 'hardhouse') o[Math.min(e.w[0], e.w[1]) + '.' + Math.max(e.w[0], e.w[1])] = 1; }); return o; }))[Math.min(a, b) + '.' + Math.max(a, b)] === 1;
   W.hushRoger = (e) => W.childLoss(e) || W.hardNews(e) || !!(e && (e.k === 'stillborn' || e.k === 'miscarried' || ST.teenPreg(e)));
   // (S7 review: in his own bubble, "Roger stays close." read as Roger talking about himself)
   const QUIETK = { text: 'I’m here.', pose: 'sad' };
   W.QUIET = QUIETK;
   W.rogerLine = (A, n) => {
     use(A); n = n || 0; const now = A.now(), T = ST.T, V = A.V || {};
+    // Someone is missing right now: nothing else, and no cheer (S9 review).
+    const sr0 = W.searching(now); if (sr0) return { text: sr0.who.length + ' people are out looking for ' + P(sr0.p).fn + ' right now. I’m staying by the phone.', pose: 'sad', act: 'showmap', arg: sr0.pl, label: 'See the Map' };
+    // The two things that come first on the day they happen: whoever was missing is found, the strike is over.
+    { const E = ST.T.E; for (let i = E.length - 1; i >= 0 && E[i].d >= now.day; i--) { const e = E[i]; if (!ST.visible(e, now)) continue; if (e.k === 'found' && P(e.w[0])) return { text: P(e.w[0]).fn + ' is found, and safe. Everybody can go home now.', pose: 'talk', act: 'event', arg: e.i, label: 'Read what happened' }; if (e.k === 'strikeend') return { text: 'The strike at the mill is over, after ' + e.x.n + ' days. ' + (e.x.sh ? 'And the mill is closing.' : e.x.won ? 'They got their raise.' : 'They went back with nothing.'), pose: e.x.won ? 'cheer' : 'sad', act: 'event', arg: e.i, label: 'Read what happened' }; } }
     if (A.S.paused) return { text: 'Town’s on pause. Tap me to wake it up.', pose: 'sleep', act: 'roger', arg: 'wake', label: 'Wake it up' };
     if (n === 0) {
       const nt = W.nextThing(A);
@@ -1477,7 +1484,7 @@
     funeral: (e, x, a) => a && x.big && x.n >= 60 && (x.n >= 200 ? 'Hundreds say goodbye to ' : cap(numw(Math.round(x.n / 10) * 10).toLowerCase()) + ' say goodbye to ') + a,
     // S9-A (R58, R64): families walking out, and the babies nine months after a title.
     churchsplit: (e, x) => numw(x.n) + (x.n === 1 ? ' family leaves ' : ' families leave ') + ST.CHN(x.fr) + ' for ' + ST.CHN(x.to),
-    titlebabies: (e, x) => numw(x.n) + ' babies, nine months after the title',
+    titlebabies: (e, x) => numw(x.n) + ' babies, ' + (x.wk ? 'and it all goes back to the title' : 'nine months after the title'),
     // S9-B (R59, R60, R65): football, the fair, the town's birthday and its time capsule.
     // S9-C (R52, R54): farms and the mill hands' union.
     farmhurt: (e, x, a) => a && a + ' hurt with the crop still in the field',
@@ -1754,20 +1761,24 @@
 
   // E21: the secrets in chips. Your people first, then the biggest kinds: affairs, wrong convictions, other crimes, money,
   // health, family. The favourite children (most of the list) fold into one row of their own ('favs').
-  W.SECRETCATS = [['all', 'All'], ['affair', 'Affairs'], ['money', 'Money'], ['health', 'Health'], ['crime', 'Crimes'], ['home', 'Behind closed doors'], ['blood', 'Family secrets'], ['family', 'Family']];
+  W.SECRETCATS = [['all', 'All'], ['affair', 'Affairs'], ['money', 'Money'], ['health', 'Health'], ['crime', 'Crimes'], ['home', 'Behind closed doors'], ['blood', 'Whose child'], ['family', 'Family']];
   W.SECRETWORD = { affair: 'An affair', money: 'A money secret', health: 'A health secret', crime: 'A crime', blood: 'A family secret', family: 'A family secret', home: 'Behind closed doors' };
   // Who the other person on an opened secret is to it, in a word or two.
-  W.secretOther = (s) => (s.key[0] === 'c' ? 'Convicted instead' : s.key[0] === 'l' ? 'Lent the money' : s.key[0] === 'w' ? 'Gets most of it' : s.key[0] === 'f' ? 'The favorite' : s.key[0] === 'b' ? (P(s.id).sp === s.other ? 'Her husband' : 'The father') : s.cat === 'affair' ? 'The other one' : s.cat === 'blood' ? 'The father' : 'Also in it');
-  const secRank = (s) => (s.cat === 'affair' ? 0 : s.key[0] === 'c' && s.other >= 0 ? 1 : s.cat === 'home' || s.cat === 'crime' ? 2 : s.cat === 'money' ? 3 : s.cat === 'health' ? 4 : s.key[0] === 'f' ? 6 : 5);
+  // (The key is letters and a number: the letters are the kind of secret. S9 review: 'lo', a baby lost, once read as a loan.)
+  W.secretKind = (s) => (/^[a-z]+/.exec(s.key) || [''])[0];
+  const mateW = (s, el) => { const p = P(s.id), o = P(s.other); return p && o && (p.sp === o.id || (o.ex || []).indexOf(p.id) >= 0 || (p.ex || []).indexOf(o.id) >= 0) ? ST.pro(p, 'His') + (o.sex === 'm' ? ' husband' : ' wife') : el; };
+  const SECOTHER = { hh: (s) => mateW(s, 'The one who gets hurt'), lo: (s) => mateW(s, 'The father'), tr: (s) => mateW(s, 'Hoping too'), b: (s) => mateW(s, 'The father'), aa: () => 'The sponsor', l: () => 'Lent the money', w: () => 'Gets most of it', f: () => 'The favorite', c: () => 'Convicted instead' };
+  W.secretOther = (s) => { const k = W.secretKind(s); return SECOTHER[k] ? SECOTHER[k](s) : s.cat === 'affair' ? 'The other one' : s.cat === 'blood' ? 'The father' : 'Also in it'; };
+  const secRank = (s) => (s.cat === 'affair' ? 0 : W.secretKind(s) === 'c' && s.other >= 0 ? 1 : s.cat === 'home' || s.cat === 'crime' ? 2 : s.cat === 'money' ? 3 : s.cat === 'health' ? 4 : W.secretKind(s) === 'f' ? 6 : 5);
   W.secretGroups = (now) => W.cache('sgroups:' + now.hour, () => {
     const fol = ST.T.follow || [], yours = (s) => (fol.indexOf(s.id) >= 0 || (s.other >= 0 && fol.indexOf(s.other) >= 0) ? 1 : 0);
     const items = W.secretList(now).map((s) => Object.assign({ yours: yours(s), rank: secRank(s) }, s))
       .sort((a, b) => b.yours - a.yours || a.rank - b.rank || b.w - a.w || (a.key < b.key ? -1 : a.key > b.key ? 1 : 0));
     const counts = { all: items.length, favs: 0 };
     W.SECRETCATS.forEach((c) => { if (c[0] !== 'all') counts[c[0]] = 0; });
-    items.forEach((s) => { counts[s.cat]++; if (s.key[0] === 'f') counts.favs++; });
+    items.forEach((s) => { counts[s.cat]++; if (W.secretKind(s) === 'f') counts.favs++; });
     // Your people's favourite child stays a card of its own; everyone else's folds.
-    const folded = items.filter((s) => s.key[0] === 'f' && !s.yours);
+    const folded = items.filter((s) => W.secretKind(s) === 'f' && !s.yours);
     return { items: items, counts: counts, folded: folded };
   });
   // The cards a chip shows. 'favs' is the folded row opened up.
@@ -2247,7 +2258,7 @@
   W.moodWhy = (m) => {
     const e = m && m.why; if (!e) return ''; const p = e.k === 'death' ? P(e.w[0]) : null;
     if (p) { const a = e.x && e.x.a != null ? e.x.a : 99; return a < 1 ? 'the ' + p.ln + ' baby' : a < 18 ? 'the ' + p.ln + (p.sex === 'f' ? ' girl' : ' boy') : ST.full(p); }
-    return { millaccident: 'the accident at the mill', layoffs: 'the layoffs', millclosed: 'the mill closing', recession: 'hard times', title: 'the title', gtitle: 'the title', millreopen: 'the mill opening again', tornado: 'the tornado', flood: 'the flood', confess: 'the wrong one in jail', strike: 'the strike', pennyauction: 'the penny auction', churchsplit: 'the church split' }[e.k] || '';
+    return { millaccident: 'the accident at the mill', layoffs: 'the layoffs', taxup: 'the taxes', vote: 'the taxes', recall: 'the recall', cleared: 'the wrong one in jail', embezzle: 'the missing money', coachfired: 'the coach', schoolclosed: 'the school closing', fishkill: 'the dead fish in the creek', farmauction: 'the farm auction', millclosed: 'the mill closing', recession: 'hard times', title: 'the title', gtitle: 'the title', millreopen: 'the mill opening again', tornado: 'the tornado', flood: 'the flood', confess: 'the wrong one in jail', strike: 'the strike', pennyauction: 'the penny auction', churchsplit: 'the church split' }[e.k] || '';
   };
   // Who sits in a church (S9-A, R58): the families in its pews on a Sunday, biggest first, and those who stopped coming,
   // with why. A reason the town doesn't know (drink, a low stretch) is Only you know.
@@ -2263,10 +2274,10 @@
   // ---------- farms are family land, and the mill hands' strike (S9-C, R52, R54) ----------
   // A farm's own card: { title, rows: [[label, words]] }.
   W.farmCard = (l) => {
-    if (l.k !== 'farm' || !l.ac) return null; const rows = [], old = l.wy && l.wy.length ? l.wy[l.wy.length - 1] : null;
+    if (l.k !== 'farm' || l.ac == null || (!l.ac && l.sold == null)) return null; const rows = [], old = l.wy && l.wy.length ? l.wy[l.wy.length - 1] : null;
     if (l.corp) return { title: 'Company land', rows: [['Acres', ST.num(l.ac)], ['A company has had it since', l.fs > 0 ? String(ST.year(l.fs)) : 'some years back']].concat(old ? [['It was', 'the ' + old[0] + ' place']] : []) };
     const s = l.sold != null && l.biz && l.biz.closed && ST.T.L[l.sold] && ST.T.L[l.sold].k === 'farm' ? ST.T.L[l.sold] : null;
-    rows.push(['Acres', ST.num(l.ac)]); if (s) rows.push(['Its fields are worked by', ST.plName(s)]); else if (l.fs > 0) rows.push(['Family land since', String(ST.year(l.fs))]);
+    if (l.ac) rows.push(['Acres', ST.num(l.ac)]); if (s) rows.push(['The house', 'The fields went to ' + ST.plName(s)]); else if (!l.ac) rows.push(['The house', 'The fields were sold off']); else if (l.fs > 0) rows.push(['Family land since', String(ST.year(l.fs))]);
     return { title: l.fam ? 'The ' + l.fam + ' place' : 'Farm land', rows: rows };
   };
   // What a farm's owner owes on the land: only the player knows.
@@ -2281,8 +2292,12 @@
     const n = ST.strikers(T).length, cr = S.cr.map(P).filter((p) => p && p.why.scab != null && T.ei[p.why.scab] && ST.visible(T.ei[p.why.scab], now)), nm = cr.map((p) => ST.full(p));
     return { ev: S.ev, t: 'Day ' + (now.day - S.d + 1) + ': ' + (n === 1 ? 'one hand' : numw(n).toLowerCase() + ' hands') + ' still out', sub: !cr.length ? 'Nobody has crossed the line.' : (cr.length > 3 ? nm.slice(0, 2).join(', ') + ' and ' + (cr.length - 2) + ' more' : ST.list(nm)) + (cr.length === 1 ? ' has' : ' have') + ' crossed the line.', cr: cr };
   };
-  // "Crossed the line in 1979": a plain fact, for good. { t, ev }
-  W.crossedLine = (p) => { const i = p.why ? p.why.scab : null, e = i != null ? ST.T.ei[i] : null; return e && e.k === 'crossed' ? { t: 'Crossed the line in ' + ST.year(e.d), sub: 'Day ' + e.x.n + ' of the strike', ev: i } : null; };
+  // How a strike ended, on the day it did and the day after: the event, or null.
+  W.strikeEnded = (now) => { const E = ST.T.E; for (let i = E.length - 1; i >= 0 && E[i].d >= now.day - 1; i--) if (E[i].k === 'strikeend' && ST.visible(E[i], now)) return E[i]; return null; };
+  // The search going on at this hour (S8-C, R44), or null.
+  W.searching = (now) => { const s = ST.T.search; return s && s.d === now.day && now.hour >= s.h0 && now.hour < s.h1 && ST.T.L[s.pl] && P(s.p) ? s : null; };
+  // Crossed the picket line: a plain fact, for good. { t, sub, ev }
+  W.crossedLine = (p) => { const i = p.why ? p.why.scab : null, e = i != null ? ST.T.ei[i] : null; return e && e.k === 'crossed' ? { t: 'Crossed the picket line', sub: ST.year(e.d) + ', day ' + e.x.n + ' of the strike', ev: i } : null; };
 
   // ---------- football, the fair and the time capsule (S9-B, R59, R60, R65) ----------
   // The season to show: this fall's from August 15, else the last one kept.

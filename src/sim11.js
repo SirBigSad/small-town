@@ -73,6 +73,8 @@
     if (p.pw >= 8 && k >= 0) return 'Stopped going to ' + n(k);
     return k >= 0 ? 'Goes to ' + n(k) + ' at Christmas' : 'Doesn’t go to church';
   };
+  // Does the other church's pastor live under the same roof? The two churches never share a parsonage (hiring, sim3.js).
+  ST.otherPastorHome = (p, pl) => ST.T.L.some((l) => l.k === 'church' && l !== pl && l.biz && l.biz.staff.some((id) => { const q = P(id); return q !== p && q.job && q.job.role === 'pastor' && (q.hh === p.hh || q.sp === p.id); }));
   ST.pastorAt = (T, k) => { const l = ST.churchLot(T, k); if (!l || !l.biz) return null; const id = l.biz.staff.find((i) => T.P[i].job && T.P[i].job.role === 'pastor'); return id != null ? T.P[id] : null; };
   // Where a wedding (the bride's church) and a funeral (their own, else the graveside) are held.
   ST.wedChurch = (p, q) => { const T = ST.T, w = p.sex === 'f' ? p : q.sex === 'f' ? q : p, o = w === p ? q : p; let k = ST.cgOf(w); if (k < 0) k = ST.cgOf(o); return ST.churchLot(T, k < 0 ? 0 : k); };
@@ -192,9 +194,10 @@
 
   // ======================= The town feels it together (R64) =======================
   // T.tone { g grief, f fear, p pride, a anger }, 0 to 100, raised by what happens and a tenth less every week.
-  const RAISE = { millaccident: { g: 10, f: 10 }, layoffs: { f: 15 }, millclosed: { f: 30 }, recession: { f: 10 }, title: { p: 25 }, gtitle: { p: 25 }, millreopen: { p: 15 }, tornado: { f: 15, g: 5 }, flood: { f: 15, g: 5 }, confess: { a: 15 }, churchsplit: { a: 10 }, strike: { a: 20 }, pennyauction: { a: 5, p: 10 } };
+  const RAISE = { millaccident: { g: 10, f: 10 }, layoffs: { f: 12, a: 12 }, millclosed: { f: 30, a: 10 }, recession: { f: 10 }, title: { p: 25 }, gtitle: { p: 25 }, millreopen: { p: 15 }, tornado: { f: 15, g: 5 }, flood: { f: 15, g: 5 }, confess: { a: 15 }, churchsplit: { a: 10 }, strike: { a: 25 }, pennyauction: { a: 5, p: 10 },
+    recall: { a: 20 }, cleared: { a: 20 }, embezzle: { a: 20 }, coachfired: { a: 10 }, schoolclosed: { a: 25, g: 5 }, fishkill: { a: 12 }, farmauction: { a: 8 } }, TAXUP = { a: 18 };
   const YOUNG = { g: 15 }, SCHOOL = { g: 60 }; // (one of the school's own, 5 to 19, stops the whole town for a month: at 15 a town this size never got past 40)
-  const raiseOf = (e) => (e.k === 'death' ? (e.x && e.x.a != null && e.x.a < 30 && here0(e) ? (e.x.a >= 5 && e.x.a < 20 ? SCHOOL : YOUNG) : null) : RAISE[e.k] || null);
+  const raiseOf = (e) => (e.k === 'death' ? (e.x && e.x.a != null && e.x.a < 30 && here0(e) ? (e.x.a >= 5 && e.x.a < 20 ? SCHOOL : YOUNG) : null) : e.k === 'vote' ? (e.x && e.x.k === 'taxup' && e.x.pass ? TAXUP : null) : RAISE[e.k] || null);
   // (a death here in town: someone gone away for years does not stop the town)
   const here0 = (e) => { const p = ST.T.P[e.w[0]]; return !!p && !p.aw; };
   ST.toneRaise = raiseOf;
@@ -214,13 +217,14 @@
     const p = X.ranked(forIt, (q) => q.t[TR.temper], 20)[0], q = X.ranked(against, (o) => o.t[TR.temper], 20)[0]; if (!p || !q || p === q) return;
     ev('argue', [p.id, q.id], { m: 1, h: 20, p: T.ei[e].p, c: [e], x: { t: D.ISSUES[is.k] || 'the vote' } }); ST.bump(p, q, -8, -4);
   };
-  // Nine and ten months after a title: more babies than the same weeks a year before (a fifth more, at least two, grown-up
-  // mothers only): a line in the paper, in play only.
-  ST.hook('ev', (e) => { if ((e.k === 'title' || e.k === 'gtitle') && !ST.coarse) ST.todo(e.d + 318, 'titlebabies', { ev: X.hold(e.i), d0: e.d }); });
+  // Eight to twelve months after a title: more babies than the same weeks a year before (a fifth more, at least two,
+  // grown-up mothers only): a line in the paper. (The plan's nine weeks, in a town with five births a year, never saw one.)
+  const TB = [240, 380];
+  ST.hook('ev', (e) => { if (e.k === 'title' || e.k === 'gtitle') ST.todo(e.d + TB[1], 'titlebabies', { ev: X.hold(e.i), d0: e.d }); });
   ST.TODO.titlebabies = (t) => {
-    const T = ST.T, a = t.d0 + 255, b = t.d0 + 318; let n = 0, o = 0; if (!T.ei[t.ev]) return;
+    const T = ST.T, a = t.d0 + TB[0], b = t.d0 + TB[1]; let n = 0, o = 0; if (!T.ei[t.ev]) return;
     for (let i = 0; i < T.P.length; i++) { const p = T.P[i]; const mo = T.P[p.tm >= 0 ? p.tm : p.pa[0]]; if (!p.nat || p.off || !mo || (p.b - mo.b) / 365.25 < 19) continue; if (p.b >= a && p.b < b) n++; else if (p.b >= a - 365 && p.b < b - 365) o++; }
-    if (n >= 2 && n >= o * 1.2) ev('titlebabies', [], { m: 2, h: 8, c: [t.ev], x: { n: n, o: o }, f: 1 });
+    if (n >= 2 && n >= o * 1.2) ev('titlebabies', [], { m: 2, h: 8, c: [t.ev], x: { n: n, o: o, wk: 1 }, f: 1 });
   };
 
   // ======================= Friday night lights (R59) =======================
@@ -326,7 +330,8 @@
   // Thursday: the judging. The best of the animals is grand champion (skill and luck); a quilt or a garden when there is none.
   const judging = (C) => {
     const T = ST.T, b = ST.fairBook(T, C.y), kids = T.live.map(P).filter((p) => p.fp && kidOk(p, C.day));
-    const sc = (p) => (LIVE[p.fp.k] ? p.t[TR.kind] * 0.4 + p.t[TR.amb] * 0.5 + (farmHome(T, p) ? 12 : 0) + (p.fp.k === 'steer' ? 6 : 0) : (p.hb && p.hb[p.fp.k]) || 0) + ageAt(p, C.day);
+    const past = (p, y) => { let v = 0; for (let n = 1; n <= y; n++) { const o = T.fy[C.y - n]; if (o && o.champ === p.id) v += n === 1 ? 45 : 25; } return v; }; // (last year's champion seldom wins again)
+    const sc = (p) => -past(p, 6) + (LIVE[p.fp.k] ? p.t[TR.kind] * 0.4 + p.t[TR.amb] * 0.5 + (farmHome(T, p) ? 12 : 0) + (p.fp.k === 'steer' ? 6 : 0) : (p.hb && p.hb[p.fp.k]) || 0) + ageAt(p, C.day);
     const an = kids.filter((p) => LIVE[p.fp.k]), rk = X.ranked(an.length ? an : kids, sc, 50), w = rk[0];
     X.ranked(kids.filter((p) => p !== w), sc, 40).slice(0, 2).forEach((p) => b.ribbons.push([p.id, p.fp.k]));
     ['quilt', 'garden', 'wood', 'bake'].forEach((k) => {
@@ -352,7 +357,8 @@
   };
   // Friday night: the queen, a girl going into her last year or just out of school, whoever the town likes best.
   const queen = (C) => {
-    const T = ST.T, g = T.live.map(P).filter((p) => p.sex === 'f' && ageAt(p, C.day) >= 16.5 && ageAt(p, C.day) < 19 && !p.preg && !p.ill && !p.jail && p.sp < 0); if (!g.length) return;
+    const T = ST.T, was = {}; for (const y in T.fy) if (T.fy[y].queen >= 0) was[T.fy[y].queen] = 1; // (nobody is queen twice)
+    const g = T.live.map(P).filter((p) => p.sex === 'f' && !was[p.id] && ageAt(p, C.day) >= 16.5 && ageAt(p, C.day) < 19 && !p.preg && !p.ill && !p.jail && p.sp < 0); if (!g.length) return;
     const p = X.ranked(g, (q) => q.t[TR.soc] + q.rep / 3, 25)[0]; ev('fairqueen', [p.id], { m: oldFair() ? 1 : 2, h: 20, p: fairPl(), c: [p.bEv], x: {}, f: 2 }); ST.fairBook(T, C.y).queen = p.id; p.rep = clamp(p.rep + 2, -100, 100);
   };
   // Saturday night: the derby. A family whose truck is about done may send it out in style; the truck never drives again.
@@ -388,6 +394,7 @@
       if (!kids.length) return;
       const own = l.own >= 0 ? P(l.own) : null, p = X.ranked(kids, (q) => (own ? ST.aff(own, q) / 3 + (own.hh === q.hh ? 45 : 0) + (ST.kin(own, q) ? 15 : 0) : 0) + q.t[TR.amb] / 3 + q.rep / 4, 30)[0];
       kids.splice(kids.indexOf(p), 1); X.sj(p, l, until, 'summer'); p.sj.ev = -1;
+      if (p.ch && !p.ch.sj) p.ch.sj = [l.k === 'park' ? 'the town pool' : l.n, C.y]; // the first one, for good (Shaped by, at 18: X.grown)
       if (ST.coarse) return;
       const e = ev('summerjob', [p.id], { m: 1, h: 9, p: l.i, c: [bday16(T, p, C.day)], x: { k: l.k === 'park' ? 'pool' : l.k }, f: 1 }); T.ei[e].keep = until + 30; p.sj.ev = e;
     });
@@ -396,25 +403,25 @@
   // How many are helping at a shop: it sells a little more with them there (businesses(), sim3.js).
   ST.summerAt = (pl) => { const C = ST.C; if (C.m < 5 || C.m > 7) return 0; let n = 0; for (let i = 0; i < C.students.length; i++) { const p = P(C.students[i]); if (p.sj && p.sj.k === 'summer' && p.sj.pl === pl) n++; } return n; };
   const payday = (T, C, part) => {
-    const last = C.m === 7; let told = 0;
+    const last = C.m === 7, wk = Math.floor(ST.hashK(T.seed, C.y, 'sumw') * 10); let told = 0; // (wk + told: two told on one day never read the same)
     summerOf(T).forEach((p) => {
       const l = T.L[p.sj.pl], h = HH(p), pool = l.k === 'park'; if (!h || (!pool && (!l.biz || l.biz.closed))) { X.sjEnd(p); return; }
       const amt = Math.round(D.WAGE['summer help'] * part); if (pool) ST.mv('t', null, 'h', h, amt, 'summerpay'); else { ST.mv('b', l, 'h', h, amt, 'summerpay'); X.dbAdd(l, 'o', amt); }
       const own = l.own >= 0 ? P(l.own) : null, sev = p.sj.ev;
-      if (!last && !ST.coarse && C.m === 5 && told < 2 && T.ei[sev] && !p.why.firstcheck) { told++; p.why.firstcheck = X.hold(ev('firstcheck', [p.id], { m: 1, h: 17, p: l.i, c: [sev], x: { amt: amt, w: Math.floor(ST.hashK(T.seed, p.id, 'fc') * 5) }, f: 2 })); }
+      if (!last && !ST.coarse && C.m === 5 && told < 2 && T.ei[sev] && !p.why.firstcheck) { told++; p.why.firstcheck = X.hold(ev('firstcheck', [p.id], { m: 1, h: 17, p: l.i, c: [sev], x: { amt: amt, w: wk + told }, f: 2 })); }
       if (!last) return;
       if (own && here(own)) {
         ST.bump(own, p, 5, 6);
         // The one who never missed a day: the owner says the place could be theirs someday, and they are slower to leave.
         if (own.hh !== p.hh && ageAt(own, C.day) > 45 && p.t[TR.amb] + p.t[TR.honest] > 115 && ST.aff(own, p) > 8 && !own.kids.some((id) => here(P(id)) && ageAt(P(id), C.day) > 15) && !T.W.some((w) => w.k === 'job' && !w.st && (w.b === p.id || w.x.pl === l.i)) && ch(0.35)) X.promise('job', own, p, T.ei[sev] ? X.hold(sev) : -1, C.day + 99999, { pl: l.i, name: l.n });
       }
-      if (!ST.coarse && told < 2 && T.ei[sev]) { told++; ev('summerend', [p.id], { m: 1, h: 17, p: l.i, c: [sev], x: { k: pool ? 'pool' : l.k, w: Math.floor(ST.hashK(T.seed, p.id, C.y) * 4) }, f: 1 }); }
+      if (!ST.coarse && told < 2 && T.ei[sev]) { told++; ev('summerend', [p.id], { m: 1, h: 17, p: l.i, c: [sev], x: { k: pool ? 'pool' : l.k, w: wk + told }, f: 1 }); }
       X.sjEnd(p);
     });
   };
   // One roll each, in the middle of July, for someone who does not much care to be there.
   const slack = (T, C) => summerOf(T).forEach((p) => {
-    if (p.t[TR.amb] >= 42 || !ch(0.12)) return; const own = T.L[p.sj.pl].own, sev = p.sj.ev; p.rep = clamp(p.rep - 3, -100, 100); if (T.ei[sev]) { const e = ev('firedsummer', [p.id].concat(own >= 0 && own !== p.id ? [own] : []), { m: 2, h: 10, p: p.sj.pl, c: [sev], x: {}, f: -1 }); if (own >= 0 && p.pa.indexOf(own) < 0) { p.why['grudge' + own] = e; ST.bump1(p, P(own), -12, -6); } } X.sjEnd(p); // (own family too: a father can fire a son)
+    if (!ch(0.02 + Math.max(0, 55 - p.t[TR.amb]) / 220)) return; const own = T.L[p.sj.pl].own, sev = p.sj.ev; p.rep = clamp(p.rep - 3, -100, 100); if (T.ei[sev]) { const e = ev('firedsummer', [p.id].concat(own >= 0 && own !== p.id ? [own] : []), { m: 2, h: 10, p: p.sj.pl, c: [sev], x: {}, f: -1 }); if (own >= 0 && p.pa.indexOf(own) < 0) { p.why['grudge' + own] = e; ST.bump1(p, P(own), -12, -6); } } X.sjEnd(p); // (own family too: a father can fire a son)
   });
   ST.hook('day', (C) => { if (C.m < 5 || C.m > 7) return; const T = ST.T; if ((C.m === 5 || C.m === 6) && C.d === 22) payday(T, C, C.m === 5 ? 0.5 : 1); else if (C.m === 6 && C.d === 14) slack(T, C); else if (C.m === 7 && C.d === 20) payday(T, C, 0.95); });
   // Someone promised a shop is slower to leave town after graduation (sim3.js graduation()).
@@ -426,23 +433,23 @@
   // text]], done }], each text written on the day from who they are, by a hash.
   const JUB = { 25: 1, 40: 1, 50: 1, 65: 1, 75: 1, 100: 1 };
   const cpick = (T, p, k, arr) => arr[Math.floor(ST.hashK(T.seed, p.id, ST.C.y, 'cap' + k) * arr.length)];
-  const capItems = (T, C) => {
-    const out = [], L = T.live.map(P).filter((p) => !p.jail && !p.out && !p.fell), used = {}, y = C.y + 25;
+  const capItems = (T, C, y) => {
+    const out = [], L = T.live.map(P).filter((p) => !p.jail && !p.out && !p.fell), used = {};
     const put = (p, k, t) => { if (p && !used[p.id]) { used[p.id] = 1; out.push([p.id, k, t]); } };
     const mayor = T.council.mayor >= 0 && here(P(T.council.mayor)) ? P(T.council.mayor) : null;
-    if (mayor) { const t = mayor.t; put(mayor, 'letter', cpick(T, mayor, 'l', (t[TR.amb] > 60 ? ['To whoever is mayor in ' + y + ': I hope the town is twice this size and you still know everybody’s name.', 'We wanted the new road, the pool and the second stoplight. Tell me we got one of them.'] : t[TR.trad] > 60 ? ['To the people of ' + y + ': keep the church bells, keep the fair, and do not let anyone pave the park.', 'I hope Main Street still looks like it does this morning. If it doesn’t, I hope you fought for it.'] : ['To whoever opens this: we argued about the potholes this week. I expect you did too.', 'We did the best we could with what we had. Go easy on us.']).concat(T.flags.millClosed ? ['The mill is gone and we are still here. Remember that when your own bad year comes.'] : ['The mill whistle blew at seven this morning. I hope you can still hear it.']))); }
-    const ml = T.L[T.millId]; if (ml && ml.biz && !ml.biz.closed) { const h = ml.biz.staff.map(P).filter((p) => p.job.role !== 'owner' && !used[p.id]).sort((a, b) => a.job.since - b.job.since || a.id - b.id)[0]; if (h) put(h, 'stub', 'A pay stub from the mill: ' + ST.cash(Math.round(ST.wage(h) / 2), C.day) + ' for two weeks. On the back: “' + cpick(T, h, 's', h.t[TR.amb] > 55 ? ['Hope somebody after me got a raise.', 'I plan on running this place by the time you read this.'] : h.t[TR.kind] > 55 ? ['It fed five of us. That was enough.', 'Best bunch of people I ever worked with.'] : ['My back hurts. That’s all I have to say.', 'If they still make you punch a clock, I’m sorry.']) + '”'); }
+    if (mayor) { const t = mayor.t; put(mayor, 'letter', cpick(T, mayor, 'l', (t[TR.amb] > 60 ? ['I promised this town a new school roof. If it still leaks, I am sorry, and it is your turn.', 'By ' + y + ' there should be a hospital here. If there is, somebody name a hallway after my mother.', 'To whoever is mayor in ' + y + ': I hope the town is twice this size and you still know everybody’s name.', 'We wanted the new road, the pool and the second stoplight. Tell me we got one of them.'] : t[TR.trad] > 60 ? ['We said the pledge, sang two hymns and buried this box. I hope you still do at least one of those.', 'My grandfather would not know this town, and I barely do. Be patient with yours.', 'To the people of ' + y + ': keep the church bells, keep the fair, and do not let anyone pave the park.', 'I hope Main Street still looks like it does this morning. If it doesn’t, I hope you fought for it.'] : ['If the clock on the hall is right when you read this, you are doing better than we did.', 'There are people in this town who are not speaking to each other. By ' + y + ' I hope they have forgotten why.', 'To whoever opens this: we argued about the potholes this week. I expect you did too.', 'We did the best we could with what we had. Go easy on us.']).concat(T.flags.millClosed ? ['The mill is gone and we are still here. Remember that when your own bad year comes.', 'People said this town would dry up when the mill closed. If you are reading this, they were wrong.'] : ['The mill whistle blew at seven this morning. I hope you can still hear it.', 'Everybody here smells a little like the mill. You stop noticing. I hope you still don’t notice.']))); }
+    const ml = T.L[T.millId]; if (ml && ml.biz && !ml.biz.closed) { const h = ml.biz.staff.map(P).filter((p) => p.job.role !== 'owner' && !used[p.id]).sort((a, b) => a.job.since - b.job.since || a.id - b.id)[0]; if (h) put(h, 'stub', 'A pay stub from the mill: ' + ST.cash(Math.round(ST.wage(h) / 2), C.day) + ' for two weeks. On the back: “' + cpick(T, h, 's', h.t[TR.amb] > 55 ? ['Ask them who fixed the number two machine. It was me.', 'This was supposed to be for one summer.', 'Hope somebody after me got a raise.', 'I plan on running this place by the time you read this.'] : h.t[TR.kind] > 55 ? ['Spent most of this on shoes for the kids.', 'Be good to the new ones. Somebody was good to me.', 'It fed five of us. That was enough.', 'Best bunch of people I ever worked with.'] : ['I never once was late. Nobody ever said a word about it.', 'Don’t spend it all in one place. There’s only one place.', 'My back hurts. That’s all I have to say.', 'If they still make you punch a clock, I’m sorry.']) + '”'); }
     const s = T.team[C.y - 1], cap = s && s.rost ? s.rost.map((r) => P(r[1])).find((p) => here(p) && !used[p.id]) : null, tb = cap || L.filter((p) => p.st === 'student' && ageAt(p, C.day) >= 15 && !used[p.id]).sort((a, b) => a.b - b.b || a.id - b.id)[0];
-    if (tb) put(tb, 'photo', cap ? 'A photo of the football team, ' + s.w + ' and ' + s.l + '. On the back: “' + cpick(T, tb, 'p', s.w > s.l ? ['We beat everybody we were supposed to.', 'Best team this town ever had. Look it up.'] : ['We were better than the record.', 'We never quit. Coach said to write that.']) + '”' : 'A class picture, everyone squinting into the sun.');
+    if (tb) put(tb, 'photo', cap ? 'A photo of the football team, ' + s.w + ' and ' + s.l + '. On the back: “' + cpick(T, tb, 'p', s.w > s.l ? ['Remember the Milford game. We always will.', 'Coach cried. He will tell you he didn’t.', 'We beat everybody we were supposed to.', 'Best team this town ever had. Look it up.'] : ['It rained every single Friday.', 'We lost most of them, and I would play every one again.', 'We were better than the record.', 'We never quit. Coach said to write that.']) + '”' : cpick(T, tb, 'p', ['A class picture, everyone squinting into the sun.', 'A class picture, with one face scratched out and drawn back in.', 'A class picture. On the back, everyone’s name, and one in a different ink with a heart.']));
     const kid = L.filter((p) => { const a = ageAt(p, C.day); return a >= 8.5 && a < 11; }).sort((a, b) => Math.abs(ageAt(a, C.day) - 9.5) - Math.abs(ageAt(b, C.day) - 9.5) || a.id - b.id)[0];
-    if (kid) put(kid, 'drawing', 'A crayon drawing of ' + cpick(T, kid, 'd', kid.t[TR.wit] > 60 ? ['the town in ' + y + ', with flying cars and the same water tower', 'a rocket landing on the ball field'] : kid.t[TR.kind] > 55 ? ['the whole family holding hands, and the dog', 'the teacher, with a very large heart'] : ['a horse, or maybe a cow', 'the creek, with a fish bigger than the bridge']) + '.');
+    if (kid) put(kid, 'drawing', 'A crayon drawing of ' + cpick(T, kid, 'd', kid.t[TR.wit] > 60 ? ['the town in ' + y + ', with flying cars and the same water tower', 'a rocket landing on the ball field', 'a robot teacher and a very happy class', 'a map of the town with treasure marked under the bank'] : kid.t[TR.kind] > 55 ? ['the whole family holding hands, and the dog', 'the teacher, with a very large heart', 'a grandmother as tall as the house', 'everyone on the street, in a row, waving'] : ['a horse, or maybe a cow', 'the creek, with a fish bigger than the bridge', 'the fire truck, mostly red', 'a dog wearing a hat, for no reason given']) + '.');
     const old = L.filter((p) => p.sex === 'f' && ageAt(p, C.day) > 55 && !used[p.id] && ST.memStage(p) < 2).sort((a, b) => a.b - b.b || a.id - b.id)[0];
-    if (old) put(old, 'oldletter', cpick(T, old, 'o', [].concat(old.wid != null ? ['I buried my husband, and I stayed. I would not live anywhere else.'] : old.sp >= 0 ? ['I married a man who hums. Marry one who hums.'] : ['I have lived a long time and I still like the mornings best.'], old.t[TR.faith] > 60 ? ['I prayed for you this morning, whoever you are.'] : ['Nobody ever tells you how fast it goes. So I am telling you.'], old.t[TR.kind] > 55 ? ['Take a pie to the new people. It costs you nothing.'] : ['Do not trust a man who is rude to a waitress.'], ST.fears && ST.fears(old).length ? ['I have been afraid of a good many things. Most of them never came.'] : ['Learn everybody’s name. Then use it.'])));
+    if (old) put(old, 'oldletter', cpick(T, old, 'o', [].concat(old.wid != null ? ['I buried my husband, and I stayed. I would not live anywhere else.', 'I still set out two cups some mornings. You will see. It is all right.'] : old.sp >= 0 ? ['I married a man who hums. Marry one who hums.', 'He proposed at the county fair with mustard on his shirt. I said yes to the shirt too.'] : ['I have lived a long time and I still like the mornings best.', 'I never married, and I was never lonely for long. This town talks too much for that.'], old.t[TR.faith] > 60 ? ['I prayed for you this morning, whoever you are.', 'Sit near the front. You hear better, and they can’t say you weren’t there.'] : ['Nobody ever tells you how fast it goes. So I am telling you.', 'Write things down. I didn’t, and now I am guessing at half of it.'], old.t[TR.kind] > 55 ? ['Take a pie to the new people. It costs you nothing.', 'If somebody’s porch light is off three nights, go and knock.'] : ['Do not trust a man who is rude to a waitress.', 'I was right about the bridge, and I want it written down somewhere.'], ST.fears && ST.fears(old).length ? ['I have been afraid of a good many things. Most of them never came.'] : ['Learn everybody’s name. Then use it.', 'My recipe for noodles is in here somewhere. The secret is more butter.'])));
     return out;
   };
   // Bury one today, to open on a day; cause: the jubilee, or the founding.
   ST.bury = (cause, open) => {
-    const T = ST.T, C = ST.C, items = capItems(T, C); if (!items.length) return null;
+    const T = ST.T, C = ST.C, items = capItems(T, C, ST.year(open)); if (!items.length) return null;
     const hall = ST.firstLot('hall'), e = X.hold(ev('capsule', items.map((x) => x[0]), { m: 3, h: 14, p: hall ? hall.i : undefined, c: [cause], x: { y: C.y, open: ST.year(open) }, f: 1 }));
     T.cap.push({ ev: e, open: open, y: C.y, items: items, done: 0 }); return e;
   };
@@ -477,7 +484,7 @@
   ST.landV = (l, day) => { const T = ST.T, y = ST.year(day != null ? day : ST.C ? ST.C.day : T.day); return Math.round((l.ac || 0) * ACRE * ST.WY(y).land * (T.droughtY === y ? 0.85 : 1)); };
   const acres = (T, l) => 80 + Math.floor(ST.hashK(T.seed, l.i, 'ac') * 400);
   // A new hand on the land (ST.openBiz, sim1.js, and a sale to someone who worked it, ST.succeed): its name goes on the mailbox.
-  ST.farmName = (l, p) => { const T = ST.T; if (!l.ac) l.ac = acres(T, l); if (l.corp) l.corp = 0; const o = l.fh >= 0 ? T.H[l.fh] : null; if (o && (!p || o.i !== p.hh)) clear(o); /* (what the last ones owed is settled with the sale) */ if (p && l.fam !== p.ln) { l.fam = p.ln; l.fs = ST.C.day; } l.fh = p ? p.hh : -1; };
+  ST.farmName = (l, p) => { const T = ST.T; if (l.sold != null) delete l.sold; if (!l.ac) l.ac = acres(T, l); if (l.corp) l.corp = 0; const o = l.fh >= 0 ? T.H[l.fh] : null; if (o && (!p || o.i !== p.hh)) clear(o); /* (what the last ones owed is settled with the sale) */ if (p && l.fam !== p.ln) { l.fam = p.ln; l.fs = ST.C.day; } l.fh = p ? p.hh : -1; };
   const clear = (h) => { h.fd = 0; delete h.why.land; };
   // A farm that shuts: the bank takes what the till holds toward the land, and the rest of the debt with the crop ground.
   ST.farmShut = (l) => { const T = ST.T, h = l.fh >= 0 ? T.H[l.fh] : null; if (h && h.fd > 0) { const c = Math.min(Math.max(0, l.biz.cash), h.fd); if (c > 0) ST.mv('b', l, 'out', null, c, 'landpay'); clear(h); } l.fh = -1; };
@@ -529,7 +536,7 @@
   };
   // A neighbour with money put by buys the fields, and borrows the rest; or null.
   const buyerFor = (T, l) => { let best = null; for (let i = 0; i < T.L.length; i++) { const x = T.L[i]; if (x === l || !openFarm(x) || x.corp || x.own < 0) continue; const h = HH(P(x.own)); if (h && h.sav > 14000 && (h.fd || 0) < 0.4 * ST.landV(x) && (!best || h.sav > HH(P(best.own)).sav)) best = x; } return best; };
-  const addLand = (T, b, l, price) => { const h = HH(P(b.own)), put = Math.min(Math.round(h.sav * 0.5), price); moveDebt(T, b, h); h.fd = Math.round((h.fd || 0) + price - put); b.ac = Math.min(2000, (b.ac || 0) + (l.ac || 0)); l.sold = b.i; b.biz.cap = Math.min(b.biz.cap + 1, 4); return put; };
+  const addLand = (T, b, l, price) => { const h = HH(P(b.own)), put = Math.min(Math.round(h.sav * 0.5), price); moveDebt(T, b, h); h.fd = Math.round((h.fd || 0) + price - put); b.ac = Math.min(2000, (b.ac || 0) + (l.ac || 0)); l.ac = 0; l.sold = b.i; /* (the acres go with the fields: nothing is counted twice) */ b.biz.cap = Math.min(b.biz.cap + 1, 4); return put; };
   // The bank forecloses ('farmauction': the fair has its own 'auction'). Where the owner has friends enough, now and then
   // they stand in the yard, nobody bids more than a penny, and the farm goes back to its family ('pennyauction').
   const farmLost = (T, l, o, h, C, V) => {
@@ -560,7 +567,7 @@
     if (!kin.length) { const s = old.wid0 != null ? P(old.wid0) : null; if (s && here(s) && HH(s)) kin.push(HH(s)); else old.kids.map(P).forEach((k) => { if (here(k) && HH(k) && kin.indexOf(HH(k)) < 0) kin.push(HH(k)); }); }
     const w = [], add = (q) => { if (q && here(q) && w.indexOf(q.id) < 0) w.push(q.id); }; if (!old.d) add(old); kin.forEach((h) => add(ST.adults(h)[0]));
     if (b) add(P(b.own));
-    const e = X.hold(ev('landsold', w, { m: 3, h: 11, p: l.i, c: [cause], x: { fam: l.fam, ac: l.ac, y: l.fs > 0 ? ST.year(l.fs) : 0, co: co ? 1 : 0, by: b ? P(b.own).id : -1 }, f: -1 }));
+    const ac = l.ac, e = X.hold(ev('landsold', w, { m: 3, h: 11, p: l.i, c: [cause], x: { fam: l.fam, ac: ac, y: l.fs > 0 ? ST.year(l.fs) : 0, co: co ? 1 : 0, by: b ? P(b.own).id : -1 }, f: -1 }));
     if (l.fh >= 0 && T.H[l.fh]) { clear(T.H[l.fh]); } l.fh = -1;
     let left = Math.round(net * 0.8); // (a fifth to the lawyers and the state)
     if (b) { const bh = HH(P(b.own)), put = addLand(T, b, l, V), own = Math.min(put, left); if (kin.length) { ST.mv('h', bh, 'h', kin[0], own, 'landsale'); left -= own; if (put > own) ST.mv('h', bh, 'out', null, put - own, 'landbought'); } else ST.mv('h', bh, 'out', null, put, 'landbought'); }
@@ -740,11 +747,18 @@
     // S9-C: whose land each farm is (its owner's name, else the family there, else the last one on record), its acres (a
     // hash) and no debt on it; the mill's pay as it stands, no union, its last raise today.
     T.L.forEach((l) => {
-      if (l.k !== 'farm' || l.ac) return; const o = l.own >= 0 ? T.P[l.own] : null, h = l.hh.length ? T.H[l.hh[0]] : null, lw = l.was && l.was.length ? String(l.was[l.was.length - 1]).replace(/ farm$/, '') : '';
-      l.ac = acres(T, l); l.fam = o ? o.ln : h && h.m.length ? T.P[h.m[0]].ln : lw; l.fs = 0; l.fh = o && o.hh >= 0 ? o.hh : -1;
-      if (!l.wy && l.fam) l.wy = [[l.fam, -1, l.hh.length ? 0 : -1]];
+      if (l.k !== 'farm') return;
+      // Fields sold to a neighbour: the acres are the neighbour's, and only the house stands here (a save from before the
+      // S9 review had them twice).
+      if (l.sold != null && l.biz && l.biz.closed && T.L[l.sold] && T.L[l.sold].k === 'farm') { if (l.ac == null) { const b = T.L[l.sold]; b.ac = Math.min(2000, (b.ac || acres(T, b)) + acres(T, l)); if (b.fam == null) land(T, b, 1); land(T, l, 1); } l.ac = 0; return; }
+      if (l.ac == null || (!l.ac && l.biz && !l.biz.closed)) land(T, l);
     });
     { const ml = T.L[T.millId], b = ml && ml.biz; if (b && b.pay == null) { b.pay = 1; b.union = 0; b.rz = T.day; b.stk = null; } }
+  };
+  const land = (T, l, keep) => {
+    const o = l.own >= 0 ? T.P[l.own] : null, h = l.hh.length ? T.H[l.hh[0]] : null, lw = l.was && l.was.length ? String(l.was[l.was.length - 1]).replace(/ farm$/, '') : '';
+      if (!keep || l.ac == null) l.ac = acres(T, l); l.fam = o ? o.ln : h && h.m.length ? T.P[h.m[0]].ln : lw; l.fs = 0; l.fh = o && o.hh >= 0 ? o.hh : -1;
+      if (!l.wy && l.fam) l.wy = [[l.fam, -1, l.hh.length ? 0 : -1]];
   };
   const init15 = X.init; X.init = (T) => { init15(T); T.tone = { g: 0, f: 0, p: 0, a: 0 }; T.recs = {}; T.cap = []; T.fy = {}; T.gr = T.P.filter((p) => p.d && p.bur).map((p) => [p.id, ST.year(p.d), 0, -1]); };
   const tidy15 = X.tidy; X.tidy = (T) => { tidy15(T); if ((T.v || 1) >= 15) state15(T); };

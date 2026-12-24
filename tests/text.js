@@ -236,4 +236,4 @@ if (require.main === module) {
   console.log(bad ? '\nThe text police found ' + bad + ' sentences to fix.' : '\nEvery sentence reads right.');
   process.exit(bad ? 1 : 0);
 }
-module.exports = { checkSentence, blocks, sentences, strip, selfTest };
+module.exports = { ranges, cut, checkSentence, blocks, sentences, strip, selfTest };

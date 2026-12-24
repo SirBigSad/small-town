@@ -122,6 +122,8 @@
   };
 
   // ---------- one story ----------
+  // The story's own line at the end of how it came to this: its first sentence, or two when the first says little ("The siren went.").
+  const thisLine = (e) => { const s = W.sentences(ST.text(e, UI.LINK)), p = W.sentences(ST.text(e)); return p[0] && p[0].length < 40 && s[1] ? s[0] + ' ' + s[1] : s[0] || ''; };
   UI.event = (A) => {
     const T = ST.T, now = A.now(), e = T.ei[+A.V.arg];
     if (!e) return LOOK.topbar({ back: true, eye: 'News', title: 'Forgotten' }) + note('This was small enough that the town has already forgotten it.');
@@ -152,7 +154,8 @@
     h += UI.footNote(A, e);
     const ru = ST.rumorFor(e.i); if (ru) h += btn('rumor', ru.i, 'wide', icon('ear', 'sm') + (ru.pub ? 'How the talk spread' : 'Who knows about this'));
     // Who it touches (E26): each person with how they stand to the first one, and how they are now ("Wife, grieving").
-    const tw = W.touched(e, now);
+    // (Those already listed above, who came or crossed, are not listed twice.)
+    const shown = e.k === 'harvestbee' || e.k === 'pennyauction' ? e.w.slice(1) : e.k === 'unionvote' ? (e.x.yes || []) : [], tw = W.touched(e, now).filter((x) => shown.indexOf(x.p.id) < 0);
     if (tw.length) h += label('Who it touches', tw.length > 1 ? tw.length : null) + '<div class="list boxed">' + tw.map((x) => LOOK.personRow(x.p, { sub: x.label || ST.jobLine(x.p), noMood: !!x.label })).join('') + '</div>';
     // How it came to this: every cause, oldest first, with the time between the steps (E26), ending at this story.
     const sec = (x) => (ST.hushed(x) ? ' <span class="tag sec">Only you know</span>' : '');
@@ -160,7 +163,7 @@
     const ch = ST.chain(e).map((c) => c.e).sort((a, b) => a.d - b.d || a.i - b.i).slice(-UI.lim(A, 20));
     h += label('How it came to this');
     h += ch.length ? '<div class="chain story">' + ch.map((x, n) => step(x, n && x.d > ch[n - 1].d ? W.gap(x.d - ch[n - 1].d) : '')).join('')
-      + (e.d > ch[ch.length - 1].d ? '<div class="gap">' + esc(W.gap(e.d - ch[ch.length - 1].d)) + '</div>' : '') + '<div class="it now"><span class="t-small num frog">' + ST.dateStr(e.d) + ' · This story</span><span class="etext">' + UI.linked(W.sentences(ST.text(e, UI.LINK))[0] || '') + '</span></div></div>'
+      + (e.d > ch[ch.length - 1].d ? '<div class="gap">' + esc(W.gap(e.d - ch[ch.length - 1].d)) + '</div>' : '') + '<div class="it now"><span class="t-small num frog">' + ST.dateStr(e.d) + ' · This story</span><span class="etext">' + UI.linked(thisLine(e)) + '</span></div></div>'
       : note(e.k === 'windfall' ? 'Out of the blue. Luck has no cause.' : 'No single cause on record. Some things just happen.');
     // What came of it (E26): how things stand now, then what it led to, each with how long after.
     const af = W.after(e, now);

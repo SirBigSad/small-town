@@ -274,8 +274,10 @@
     screenEl.className = 'scroll s-' + V.screen + (MAIN[V.screen] && ST.T ? ' hastabs' : '') + (fresh ? '' : ' still');
     // Sideways rows of chips keep their place too, even when a calm redraw had to replace them.
     const rows = fresh ? [] : Array.prototype.map.call(screenEl.querySelectorAll('.scrollx'), (e) => e.scrollLeft);
-    const rowsBack = () => rows.forEach((x, i) => { const e = screenEl.querySelectorAll('.scrollx')[i]; if (e && e.scrollLeft !== x) e.scrollLeft = x; });
-    if (calm && !fresh) { A.calm.draws++; screenEl.classList.add('still'); A.calm.parts += patch(screenEl, html); rowsBack(); if (V.screen === 'map') mapGap(); drawTabbar(); applyTheme(); FX.after(screenEl); lastDraw = Date.now(); lastDay = ST.T ? ST.T.day : -1; return; }
+    const rowsBack = (still) => { rows.forEach((x, i) => { const e = screenEl.querySelectorAll('.scrollx')[i]; if (e && e.scrollLeft !== x) e.scrollLeft = x; }); if (!still) chipIn(); };
+    // The chosen chip of a row that slides is never off the edge (Only you know, the classes).
+    const chipIn = () => Array.prototype.forEach.call(screenEl.querySelectorAll('.chips.scrollx'), (e) => { const c = e.querySelector('.chip.on'); if (!c) return; const r = e.getBoundingClientRect(), k = c.getBoundingClientRect(); if (k.left < r.left + 8 || k.right > r.right - 8) e.scrollLeft += k.left - r.left - (r.width - k.width) / 2; });
+    if (calm && !fresh) { A.calm.draws++; screenEl.classList.add('still'); A.calm.parts += patch(screenEl, html); rowsBack(true); if (V.screen === 'map') mapGap(); drawTabbar(); applyTheme(); FX.after(screenEl); lastDraw = Date.now(); lastDay = ST.T ? ST.T.day : -1; return; }
     // A redraw of the same screen keeps Roger where he is; a new screen starts afresh.
     if (fresh) screenEl.innerHTML = html;
     else { const tmp = screenEl.cloneNode(false); tmp.innerHTML = html; graft(screenEl, tmp); while (screenEl.firstChild) screenEl.removeChild(screenEl.firstChild); while (tmp.firstChild) screenEl.appendChild(tmp.firstChild); }
@@ -518,7 +520,7 @@
     if (S.saidK !== firstKey(T)) { S.said = []; S.saidK = firstKey(T); }
     T.min = d.getHours() * 60 + d.getMinutes();
     V.busy = false; V.hc = null; S.lastReal = Date.now(); S.seen = null; S.paused = false; S.keptId = null; V.away = null; V.awayRead = false; V.brokenSave = false; lastTick = Date.now();
-    ['pq', 'q', 'pf', 'ps', 'mf', 'mz', 'mzBack', 'mapScroll', 'pr', 'range', 'more', 'talk', 'wi', 'scrub', 'plan', 'chart', 'deck', 'deckSay', 'alertAsk', 'schip', 'justOpen', 'dday', 'cls'].forEach((k) => { V[k] = null; }); V.open = {}; V.mapReset = 1; S.clk = 0; alm = null; lapseClear();
+    ['pq', 'q', 'pf', 'ps', 'mf', 'mz', 'mzBack', 'mapScroll', 'pr', 'range', 'more', 'talk', 'wi', 'scrub', 'plan', 'chart', 'deck', 'deckSay', 'alertAsk', 'schip', 'justOpen', 'dday', 'cls', 'gf'].forEach((k) => { V[k] = null; }); V.open = {}; V.mapReset = 1; S.clk = 0; alm = null; lapseClear();
     if (land === 'hello') { const pr = deckPr(true); if (!pr.done) pr.ask = 1; saveSettings(); saveTown(); V.stack = []; V.screen = 'hello'; V.arg = null; closeSheet(); draw(true); haptic('confirm'); return; }
     saveSettings(); saveTown(); haptic('heavy'); tab('town'); toast(msg);
   }
@@ -716,7 +718,7 @@
     const T = ST.T;
     clearAlerts(); lapseClear(); stash(); awake(false);
     if (T.min == null) T.min = 720;
-    ['pq', 'q', 'pf', 'ps', 'mf', 'mz', 'mzBack', 'mapScroll', 'pr', 'range', 'more', 'talk', 'wi', 'scrub', 'plan', 'chart', 'oldName', 'keptId', 'inFile', 'deck', 'deckSay', 'alertAsk', 'schip', 'justOpen', 'dday', 'cls'].forEach((k) => { V[k] = null; }); V.open = {};
+    ['pq', 'q', 'pf', 'ps', 'mf', 'mz', 'mzBack', 'mapScroll', 'pr', 'range', 'more', 'talk', 'wi', 'scrub', 'plan', 'chart', 'oldName', 'keptId', 'inFile', 'deck', 'deckSay', 'alertAsk', 'schip', 'justOpen', 'dday', 'cls', 'gf'].forEach((k) => { V[k] = null; }); V.open = {};
     V.mapReset = 1; V.brokenSave = false; V.away = null; V.awayRead = false; V.stack = []; V.hc = null; alm = null; themeKey = ''; S.keptId = null;
     S.lastReal = Date.now(); S.seen = null; lastTick = Date.now(); anchor();
     saveSettings(); saveTown(); firstBack(T); haptic('heavy'); tab('town'); toast(msg);
@@ -1371,6 +1373,7 @@
     // Only you know: open one sealed secret (its words are drawn only now), with a short shimmer.
     unseal: (a) => { if (!a) return; V.open = Object.assign({}, V.open); V.open[a] = 1; V.justOpen = a; haptic('click'); draw(false, true); V.justOpen = null; },
     // Only you know: a chip (All, Affairs, Money...), or 'favs' for the folded favourite children.
+    gravef: (a) => { V.gf = a === 'lost' ? 'lost' : null; V.more = null; draw(false); }, // the cemetery: everyone, or the graves nobody comes to
     schip: (a) => { V.schip = a || 'all'; V.more = null; draw(false); },
     // Town at a glance: a group of the ring opens People with only that group.
     // Back from there returns to the Town tab, and the People tab gets its old filter back.

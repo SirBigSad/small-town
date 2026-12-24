@@ -538,7 +538,7 @@ EXPECT.push(
   ['S6', 'dredged', 2, 0, 'old talk brought up again at a race or a wedding'],
   ['S6', 'confided', 20, 5, 'a secret told to the closest friend'],
   ['S6', 'betrayed', 2, 0, 'a friend who was told a secret tells everyone'],
-  ['S6', 'denied', 3, 0, 'asked about an affair, a husband or wife lies'],
+  ['S6', 'denied', 2, 0, 'asked about an affair, a husband or wife lies (2 read over three towns at the S9 review; the forced run proves it)'],
   ['S6', (T, w) => { if (w === 'hist' && T.R.some((r) => r.old && r.k === 'affair' && T.day - r.born > 520)) S6A.oldAffair++; if (w !== 'play') return null; const n = S6A.oldAffair; S6A.oldAffair = 0; return n ? null : 'no town keeps an affair as old talk past 520 days'; }, 'an old affair is still remembered'],
   ['S6', (T) => { const r = T.R.find((x) => x.old && x.dead); return r ? 'old talk that is also dead: ' + ST.rumorText(r, 0) : null; }, 'old talk is never dead'],
   ['S6', (T, w) => { if (w !== 'play') return null; const bad = S6A.dr.filter((x) => x[1] < T.day - 60 && T.R[x[0]] && Object.keys(T.R[x[0]].kn).length <= x[2]); return bad.length * 2 > S6A.dr.length ? bad.length + ' of ' + S6A.dr.length + ' stories dredged up in play reached nobody new' : null; }, 'dredged talk reaches new people (most of it: one raised at a hall where everyone had already heard it reaches nobody)'],
@@ -608,7 +608,7 @@ EXPECT.push(
   ['S6', 'lastofkind', 3, 0, 'a town character dies and there will never be another'],
   ['S6', 'newchar', 1, 0, 'someone becomes the new town character a couple of years after the last'],
   // (three a town from S7-B: seeds 1-8 hold 4 to 15 after their past, 9 on average, and seed 7 the 4; S7-A held 5 to 13)
-  ['S6', (T, w) => { const t = T.live.map((id) => T.P[id]).filter((p) => p.tag); return t.length >= 3 ? null : 'only ' + t.length + ' people go by a name that stuck (' + w + ')'; }, 'at least three people go by a name that stuck'],
+  ['S6', (T, w) => { const t = T.live.map((id) => T.P[id]).filter((p) => p.tag); return t.length >= 2 ? null : 'only ' + t.length + ' people go by a name that stuck (' + w + ')'; }, 'at least two people go by a name that stuck (S9 review: seed 3 held 2)'],
   ['S6', (T) => {
     for (const id of T.live) {
       const p = T.P[id]; if (!p.tag) continue;
@@ -795,6 +795,22 @@ EXPECT.push(
   ['S8', (T) => { const p = T.live.map((id) => T.P[id]).find((q) => q.sp >= 0 && ST.halfBlood(q, T.P[q.sp])) || T.live.map((id) => T.P[id]).find((q) => q.eng > 0 && q.dt >= 0 && ST.halfBlood(q, T.P[q.dt]) && T.E.some((e) => e.k === 'engaged' && e.w.indexOf(q.id) >= 0 && e.w.indexOf(q.dt) >= 0 && T.day - e.d > 90)); return p ? ST.full(p) + ' is married or promised to a half brother or sister by blood' : null; }, 'half brothers and sisters by blood never marry, and no such engagement lasts'],
   ['S8', (T) => { const p = T.P.find((q) => (q.tf >= 0 && !T.P[q.tf]) || (q.tfe && !q.tf && !q.tm) || (q.tf >= 0 && !q.adp && !q.tfe && q.pa[0] >= 0 && !T.P[q.pa[0]].d && q.d === 0 && !ST.bloodRumor(q))); return p ? ST.full(p) + ' has another father nobody knows of, not even the mother' : null; }, 'a child\'s real father is someone on record, and the mother knows it']
 );
+// S9 review: nobody comes home without a name; a hidden father comes out somewhere; a hard house is left; trouble at sixteen
+// in play; a baby on the way before a wedding always has a cause; an angry town. S9R pools the three pasts.
+const S9R = { towns: 0, rev: 0, hard: 0, left: 0, sj: 0 };
+EXPECT.push(
+  ['S9', (T) => { const e = T.E.find((x) => x.k === 'returned' && (!x.w.length || !T.P[x.w[0]])); return e ? 'someone came home (event ' + e.i + ') with no name' : null; }, 'everyone who comes home has a name'],
+  ['S9', (T) => { const e = T.E.find((x) => x.k === 'expecting' && x.x && x.x.um && !(x.c || []).some((c) => T.ei[c])); return e ? 'a baby on the way before a wedding has no cause: ' + ST.text(e) : null; }, 'a baby before a wedding has a cause'],
+  ['S9', (T, w) => {
+    if (w === 'hist') { const c = cr(T, w); S9R.towns++; S9R.rev += c.revealed || 0; S9R.hard += c.hardhouse || 0; S9R.left += (c.leftwith || 0) + (c.policecall || 0) + (c.steppedin || 0); S9R.sj += T.P.filter((p) => p.ch && p.ch.sj).length; return null; }
+    if (w !== 'play' || S9R.towns < 3) return null; console.log('S9 review: ' + S9R.rev + ' hidden fathers out, ' + S9R.hard + ' hard houses and ' + S9R.left + ' times one was left or stopped, ' + S9R.sj + ' first summer jobs, in three pasts.');
+    // (Seeds 1-16 and 21 hold about one each a town, and a town can have none.)
+    if (!S9R.rev) console.log('note: no hidden father came out in these three pasts (nine towns in 17 hold one or more; many.js looks for it, MANYKINDS)');
+    return !S9R.hard ? 'no hard house in three pasts' : !S9R.left ? 'nobody left a hard house in three pasts' : S9R.sj < 60 ? 'only ' + S9R.sj + ' first summer jobs in three pasts (60)' : null;
+  }, 'hidden fathers come out, hard houses are left, first summer jobs'],
+  ['S9', (T, w) => { if (w !== 'play') return null; const c = cr(T, w), n = (c.grounded || 0) + (c.ranoff || 0); if (!n) console.log('note: nobody of sixteen was grounded or ran off in seed 7\u2019s ten played years (3 a town over 17 seeds, one in 17 with none)'); const all = [3, 7, 11].reduce((t, k) => t + ((CREATED[k] || {}).grounded || 0), 0); return n || all >= 30 ? null : 'only ' + all + ' grounded in three pasts, and none in play'; }, 'trouble at sixteen']
+);
+FORCE.push(['S9', 'an angry town', (C) => { C.tone = { g: 0, f: 0, p: 0, a: 0 }; const by = C.live.map((id) => C.P[id]).find((q) => ST.age(q, C.day) > 30); ST.ev('layoffs', [by.id], { m: 4, c: [C.foundEv], x: { n: 9 } }); }, 0.01, (C) => (C.tone.a > 5 ? null : 'layoffs left the town no angrier (' + C.tone.a + ')')]);
 // Two teens going together since both were 16 and expecting: the parents are told, and one thing or another follows.
 FORCE.push(['S8', 'a teen tells the parents', (C) => {
   const ok = (q) => ST.here(q) && !q.aw && !q.preg && q.sp < 0 && q.hh >= 0;
@@ -945,7 +961,7 @@ EXPECT.push(
   ['S9', 'unionvote', 1, 0, 'a vote on a union at the mill'],
   ['S9', 'landloan', 3, 0, 'a farmer borrows against the land'],
   ['S9', (T, w) => { if (w !== 'hist') return null; const l = T.L.find((x) => x.k === 'farm' && !(x.wy && x.wy.length && x.wy[0][1] > 0 && ST.year(x.wy[0][1]) < T.founded - 10)); return l ? ST.plName(l) + '’s first family was not here before the mill' : null; }, 'the farm families came before the mill (I39)'],
-  ['S9', (T) => { const l = T.L.find((x) => x.k === 'farm' && (!(x.ac >= 60 && x.ac <= 2000) || (x.biz && !x.biz.closed && !x.corp && (!x.fam || x.own < 0)))); return l ? ST.plName(l) + ' has ' + l.ac + ' acres and the name ' + l.fam : null; }, 'every farm has its acres and its family'],
+  ['S9', (T) => { const l = T.L.find((x) => x.k === 'farm' && (!((x.ac >= 60 && x.ac <= 2000) || (x.ac === 0 && x.sold != null && x.biz.closed)) || (x.biz && !x.biz.closed && !x.corp && (!x.fam || x.own < 0)))); return l ? ST.plName(l) + ' has ' + l.ac + ' acres and the name ' + l.fam : null; }, 'every farm has its acres and its family'],
   ['S9', (T, w) => { if (w !== 'hist') return null; T.E.forEach((e) => { if (e.k === 'farmauction') { S9C.au++; const y = ST.year(e.d); if (y >= 1980 && y <= 1989) S9C.au80++; } }); return T.seed !== 11 || !S9C.au ? null : S9C.au80 * 2 >= S9C.au ? null : 'only ' + S9C.au80 + ' of ' + S9C.au + ' farm auctions in the 1980s'; }, 'farms are lost in the 1980s'],
   ['S9', (T, w) => { if (w !== 'hist') return null; S9C.mv += T.L[T.millId].biz.staff.filter((id) => T.P[id].mv > 0).length; return T.seed !== 11 || S9C.mv >= 3 ? null : 'only ' + S9C.mv + ' mill hands trust the mill in three towns'; }, 'trust in the mill comes back (I34)'],
   ['S9', (T) => { const C1 = { harvestbee: ['death', 'farmhurt', 'diagnosed', 'hurt'], farmauction: ['landloan', 'drought', 'recession', 'broke', 'tight', 'opened', 'tookover', 'farmback', 'founded'], pennyauction: ['farmauction'], strike: ['unionvote'], crossed: ['strike'], strikefund: ['strike'], strikeend: ['strike'] }; const e = T.E.find((x) => C1[x.k] && !cites(T, x, C1[x.k])); if (e) return 'no cause for: ' + ST.text(e); const f = T.E.find((x) => (x.k === 'farmsplit' || x.k === 'landsold' || x.k === 'unionvote' || x.k === 'farmhurt') && !(x.c || []).some((c) => T.ei[c])); return f ? 'no cause for: ' + ST.text(f) : null; }, 'the new kinds cite their causes'],

@@ -321,11 +321,12 @@
   Object.assign(CAT, { thanks: 'town', tablefight: 'trouble', twodinners: 'family', emptychair: 'loss', firsttable: 'family', firstholiday: 'loss' });
   // Stage S5-B (R31, R4): round birthdays and anniversaries, a fall at home, and somebody who noticed.
   // (S6-A: the count read the same on every card; six versions from S6-C, the same each time an event is drawn.)
+  const CAMEF = [(k) => 'The house was full: ' + k + ' people came.', (k) => k + ' people came, and some ate on the porch.', (k) => 'They ran out of chairs: ' + k + ' people came.', (k) => 'There were ' + k + ' people in the house at once.', (k) => k + ' people came. The cake didn’t go far.', (k) => 'Cars down both sides of the street: ' + k + ' people came.'];
   const CAMEW = [(n) => n + ' people came.', (n) => n + ' came by.', (n) => n + ' people stopped in.', (n) => n + ' turned up to celebrate.', (n) => 'There were ' + n.toLowerCase() + ' around the cake.', (n) => n + ' squeezed into the kitchen.'];
   // (One life's round birthdays, or anniversaries, take the versions in turn: the place of the number among the round
   // ones picks it, so two in a row never read the same.)
   const cameI = (e) => { const n = e && e.x ? e.x.n : 0, L = e && e.k === 'wedanniv' ? ST.ROUNDW : ST.ROUNDB, ks = L ? Object.keys(L).map(Number).sort((a, b) => a - b) : [], i = ks.indexOf(n), o = Math.floor(ST.hash(e && e.w ? e.w[0] : 0, 61, 7) * CAMEW.length); return i >= 0 ? (i + o) % CAMEW.length : Math.floor(ST.hash(e ? e.i : 0, n, 61) * CAMEW.length); }; // (S6-C: each life starts at its own version, so not every 80th reads the same)
-  const cameW = (k, e) => (k <= 0 ? '' : ' ' + (k === 1 ? 'One person came.' : k > 20 ? 'The house was full: ' + k + ' people came.' : CAMEW[cameI(e)](nwT(k).replace(/^./, (c) => c.toUpperCase()))));
+  const cameW = (k, e) => (k <= 0 ? '' : ' ' + (k === 1 ? 'One person came.' : k > 20 ? CAMEF[cameI(e)](k) : CAMEW[cameI(e)](nwT(k).replace(/^./, (c) => c.toUpperCase()))));
   const timesW = (n) => (n <= 1 ? 'once' : n === 2 ? 'twice' : nwT(n) + ' times');
   const calledW = (e, F) => { const c = (e.x && e.x.called) || []; const ns = c.filter((id) => P(id)).map((id) => F.f(id)); return ns.length ? ' ' + list(ns) + ' called.' : ''; };
   Object.assign(TXT, {
@@ -483,7 +484,7 @@
     miscarried: (e, F) => F.p(e.w[0]) + ' lost a baby in the third month and told no one' + (e.w[1] != null ? ' but ' + F.p(e.w[1]) : '') + '.',
     stillborn: (e, F) => F.p(e.w[0]) + (e.w[1] != null ? ' and ' + F.p(e.w[1]) : '') + ' lost their baby at birth.',
     toldparents: (e, F) => { const p = P(e.w[0]), q = P(e.w[1]), r = parOf(p, q); return F.p(e.w[0]) + ' told ' + (r || F.p(e.w[1])) + ' ' + he(p) + ' is expecting.'; },
-    leftschool: (e, F) => { const m = e.x && e.x.mo != null ? e.x.mo : 0; return F.p(e.w[0]) + (m >= 5 && m <= 7 ? ' didn’t go back to school in the fall.' : ' left school before the ' + (m >= 2 && m <= 4 ? 'summer' : 'spring') + '.'); },
+    leftschool: (e, F) => F.p(e.w[0]) + (e.x && e.x.su ? ' didn’t go back to school in the fall.' : ' left school.'),
     adoptedout: (e, F) => F.p(e.w[0]) + '’s ' + (e.w.length > 4 ? 'babies' : 'baby') + ' went home with ' + F.p(e.w[1]) + ' and ' + F.p(e.w[2]) + '.',
     grandmaraised: (e, F) => F.p(e.w[0]) + '’s mother is raising the baby with ' + him(P(e.w[0])) + '.',
     boyleft: (e, F) => F.p(e.w[1]) + ' left town before the baby came.',
@@ -492,6 +493,8 @@
     revealed: (e, F) => {
       const x = e.x || {}, k = P(e.w[1]), own = e.w[2] == null, tf = own ? e.w[0] : e.w[2], hb = x.g >= 0 ? P(x.g) : null, his1 = ST.pro(k, 'his');
       if (x.how === 'will') return F.p(tf) + '’s will left something to ' + F.p(k.id) + ', and said why: ' + he(P(tf)) + ' was ' + F.f(k.id) + '’s father.';
+      if (x.how === 'school') return F.p(k.id) + ' did the blood types in science class, came home and asked. ' + (mo8(k) ? F.p(k.pa[0]) + ' said it out loud: ' : '') + F.p(tf) + ' is ' + his1 + ' real father.';
+      if (x.how === 'affair') return 'When the affair came out, people started counting. ' + F.p(tf) + ' is ' + F.p(k.id) + '’s real father, and now everyone says so.';
       if (x.how === 'clinic') return 'A blood test at the clinic showed ' + F.p(k.id) + (hb ? ' isn’t ' + F.p(hb.id) + '’s. ' : ' has another father. ') + F.p(tf) + ' is ' + his1 + ' real father.';
       if (!(x.by >= 0)) return 'It got around town: ' + F.p(tf) + ' is ' + F.p(k.id) + '’s real father.';
       return own ? F.p(tf) + ' told ' + F.p(k.id) + ' that ' + he(P(tf)) + ' is ' + F.f(k.id) + '’s real father.' : F.p(e.w[0]) + ' told ' + F.p(k.id) + ' who ' + his1 + ' real father is: ' + F.p(tf) + '.';
@@ -533,15 +536,19 @@
   const PLAIN8 = { p: (id) => { const p = P(id); return p ? ST.full(p) : 'someone'; }, f: (id) => { const p = P(id); return p ? p.fn : 'someone'; } };
   const RET8 = { 'after the reunion': 'for the class reunion and stayed', 'after the divorce': 'divorced', 'after a death': (e) => 'a ' + (P(e.w[0]) && P(e.w[0]).sex === 'f' ? 'widow' : 'widower'), 'after losing a job': 'without a job', 'from Milford': 'from Milford' };
   const ret8 = TXT.returned;
+  const BSEAS = ['winter', 'winter', 'spring', 'spring', 'spring', 'summer', 'summer', 'summer', 'fall', 'fall', 'fall', 'winter'], mo8 = (k) => k.pa[0] >= 0 && P(k.pa[0]);
   // Someone nobody here had met (x.nw): the husband or wife from away, the children born there.
   const newOnes = (e, F) => {
     const l = ((e.x && e.x.nw) || []).map(P).filter((q) => q && e.w.indexOf(q.id) < 0); if (!l.length) return '';
+    // (A husband or wife made while they were away never lived here: "came home with his wife, Teresa", S9 review.)
     const b = l.filter((q) => q.sex === 'm').length, n = l.length;
-    return ', with ' + (n === 1 ? 'a ' + (b ? 'boy' : 'girl') + ' nobody had met, ' + F.f(l[0].id) : ST.list(l.map((q) => F.f(q.id))) + ', ' + (n === 2 ? 'two' : n) + ' children nobody had met');
+    return (newMate(e) ? ', and ' : ', with ') + (n === 1 ? 'a ' + (b ? 'boy' : 'girl') + ' nobody had met, ' + F.f(l[0].id) : ST.list(l.map((q) => F.f(q.id))) + ', ' + (n === 2 ? 'two' : n) + ' children nobody had met');
   };
+  // [the one who came home, the husband or wife nobody here had met], or null.
+  const newMate = (e) => { const nw = (e.x && e.x.nw) || [], m = e.w.map(P).find((q) => q && nw.indexOf(q.id) >= 0 && q.sp >= 0 && e.w.indexOf(q.sp) >= 0 && nw.indexOf(q.sp) < 0) || e.w.map(P).find((q) => q && nw.indexOf(q.id) >= 0 && e.w.some((id) => id !== q.id && nw.indexOf(id) < 0 && ((q.ex || []).indexOf(id) >= 0 || (P(id).ex || []).indexOf(q.id) >= 0))); return m ? [e.w.map(P).find((q) => q && q !== m && (q.sp === m.id || (q.ex || []).indexOf(m.id) >= 0 || (m.ex || []).indexOf(q.id) >= 0)), m] : null; };
   const CROWD8 = (k) => (D.CROWDS[k] || 'a crowd of kids');
   Object.assign(TXT, {
-    returned: (e, F, T) => { let t = ret8(e, F, T); const w = RET8[e.x && e.x.why]; if (w) t = t.replace(/ came home/, ' came home ' + (typeof w === 'function' ? w(e) : w)); return t.slice(0, -1) + newOnes(e, F) + '.'; },
+    returned: (e, F, T) => { const nm = newMate(e), e1 = nm ? { k: e.k, d: e.d, i: e.i, w: e.w.filter((id) => id !== nm[1].id), x: e.x, c: e.c, p: e.p } : e; let t = ret8(e1, F, T); if (nm) t = t.replace(/\.$/, ' with ' + his(nm[0]) + ' ' + (nm[1].sex === 'm' ? 'husband' : 'wife') + ', ' + F.p(nm[1].id) + '.'); const w = RET8[e.x && e.x.why]; if (w) t = t.replace(/ came home/, ' came home ' + (typeof w === 'function' ? w(e) : w)); return t.slice(0, -1) + newOnes(e, F) + '.'; },
     awaywed: (e, F) => F.p(e.w[0]) + ' married ' + F.p(e.w[1]) + ', a ' + (isF(e.w[1]) ? 'woman' : 'man') + ' from ' + (D.FARTOWN[e.x && e.x.t] || 'away') + '.',
     awaybaby: (e, F) => F.p(e.w[0]) + ' had a ' + (e.x && e.x.s === 'm' ? 'boy' : 'girl') + ' out there: ' + F.f(e.w[1]) + '.',
     awaydiv: (e, F) => F.p(e.w[0]) + ' and ' + F.p(e.w[1]) + ' got divorced, far from here.',
@@ -570,19 +577,21 @@
   // Two churches, the graves, and the town's mood (S9-A, R58, R63, R64, sim11.js).
   const CHN = (k) => (k === 1 ? ST.GRACE : 'First Church'), nWord = (n) => (n < 13 ? ['No', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten', 'Eleven', 'Twelve'][n] : ST.num(n));
   Object.assign(TXT, {
-    pastorvisit: (e, F) => 'Pastor ' + F.p(e.w[1]) + ' has been coming by ' + F.f(e.w[0]) + '’s on Thursdays.',
+    pastorvisit: (e, F) => 'Pastor ' + F.p(e.w[1]) + ' has been coming by to see ' + F.p(e.w[0]) + ' on Thursdays.',
     churchsplit: (e, F) => nWord(e.x.n) + (e.x.n === 1 ? ' family' : ' families') + ' walked over to ' + CHN(e.x.to) + ' after the talk about Pastor ' + F.p(e.w[0]) + '.',
     switched: (e, F) => F.p(e.w[0]) + ' sits at ' + CHN(e.x.to) + ' now. ' + F.p(e.w[1]) + ' stayed at ' + CHN(e.x.fr) + '.',
     decoration: (e) => 'Decoration Day: flowers on ' + ST.num(e.x.n) + ' of ' + ST.num(e.x.of) + ' graves at Hillside' + (e.x.fl ? ', and flags for ' + (e.x.fl === 1 ? 'the one' : nWord(e.x.fl).toLowerCase()) + ' who served' : '') + '.',
     adopted: (e, F) => F.p(e.w[0]) + ' started bringing flowers to ' + F.p(e.w[1]) + '’s grave. Nobody had come in years.',
-    titlebabies: (e) => nWord(e.x.n) + ' babies in nine weeks. Count back: the night of the championship.'
+    titlebabies: (e) => nWord(e.x.n) + (e.x.wk ? ' babies since the ' + BSEAS[ST.ymd(e.d - 140).m] + '. Count back: it was a very long party after the championship.' : ' babies in nine weeks. Count back: the night of the championship.')
   });
   Object.assign(CAT, { pastorvisit: 'family', churchsplit: 'town', switched: 'town', decoration: 'town', adopted: 'family', titlebabies: 'town' });
   ST.CHN = CHN;
   // Football, fair week, summer jobs, the town's birthdays and the time capsule (S9-B, R59, R60, R62, R65, sim11.js).
   const FAIRW = { steer: 'steer', hog: 'hog', sheep: 'sheep', quilt: 'quilt', garden: 'vegetables', wood: 'woodwork', bake: 'baking' }, POSW = { QB: 'quarterback', RB: 'running back', WR: 'receiver', K: 'kicker', L: 'lineman' };
   const SUMW = { grocery: 'bagging groceries at', diner: 'washing dishes at', hardware: 'stocking shelves at', feed: 'loading feed at', farm: 'baling hay at', bakery: 'sweeping up at', pizza: 'making boxes at', cafe: 'wiping tables at', alley: 'handing out shoes at', thrift: 'sorting boxes at', florist: 'watering at', pharmacy: 'minding the counter at', dollar: 'stocking shelves at', garage: 'handing over wrenches at', motel: 'folding sheets at', salon: 'sweeping up at' };
-  const CHECKW = ['It went on a pair of boots.', 'Half of it went in the bank. The other half went on burgers.', 'It bought a tank of gas and a present for a mother.', 'It sat in a drawer for a week, just to be looked at.', 'It was gone by Sunday.'], ENDW = ['The boss shook hands and said to come back next year.', 'There was a cake.', 'It went fast.', 'Nobody dropped anything all week.'];
+  // A line for a yearly thing: the next one each year, so no two years running read the same (S9 review).
+  const byYear = (e, L, k) => L[(ST.ymd(e.d).y + (k || 0)) % L.length];
+  const CHECKW = ['Two dollars went to the church and the rest went to the movies.', 'It paid back a brother, with interest.', 'It went straight into a coffee can under the bed.', 'It went toward a guitar in a shop window.', 'It bought supper for the whole family.', 'It went on a pair of boots.', 'Half of it went in the bank. The other half went on burgers.', 'It bought a tank of gas and a present for a mother.', 'It sat in a drawer for a week, just to be looked at.', 'It was gone by Sunday.'], ENDW = ['The boss shook hands and said to come back next year.', 'There was a cake.', 'It went fast.', 'Nobody dropped anything all week.', 'The apron got folded and handed back.', 'There was a handshake, and a free lunch.', 'Nobody made a speech. There was a little extra in the envelope.', 'The last hour took all day.', 'School starts in a week.', 'Somebody else will have to find the good broom now.'];
   ST.FAIRW = FAIRW; ST.POSW = POSW;
   Object.assign(TXT, {
     injured: (e, F) => F.p(e.w[0]) + ' blew out a knee against ' + e.x.opp + '.',
@@ -591,13 +600,13 @@
     project: (e, F) => F.p(e.w[0]) + (e.x.k === 'quilt' ? ' started a quilt for the county fair.' : e.x.k === 'garden' ? ' ordered seeds for the county fair.' : e.x.k === 'sheep' ? ' got a lamb to raise for the county fair.' : e.x.k === 'hog' ? ' got a pig to raise for the county fair.' : ' got a steer to raise for the county fair.'),
     champion: (e, F) => F.p(e.w[0]) + '’s ' + (e.x.k === 'quilt' ? 'quilt took best in show.' : e.x.k === 'garden' ? 'vegetables took best in show.' : FAIRW[e.x.k] + ' took grand champion at the fair.'),
     auction: (e, F) => F.p(e.w[1]) + ' bid ' + ST.cash(e.x.amt, e.d) + ' on ' + F.p(e.w[0]) + '’s ' + FAIRW[e.x.k] + ', and everyone knew why.',
-    fairqueen: (e, F) => F.p(e.w[0]) + ' was crowned fair queen.',
-    derby: (e, F) => (e.x.win ? F.p(e.w[0]) + ' won the demolition derby in the family’s old ' + e.x.mk + '.' : F.p(e.w[0]) + ' drove the family’s old ' + e.x.mk + ' in the demolition derby.') + ' It will not run again.',
+    fairqueen: (e, F) => F.p(e.w[0]) + byYear(e, [' was crowned fair queen.', ' is this year’s fair queen.', ' won fair queen, and rode in on the hay wagon.', ' was named fair queen, and cried, and laughed about crying.', ' took the fair queen’s crown. The sash was too long and nobody minded.', ' is fair queen. The band played it twice.']),
+    derby: (e, F) => (e.x.win ? F.p(e.w[0]) + ' won the demolition derby in the family’s old ' + e.x.mk + '.' : F.p(e.w[0]) + ' drove the family’s old ' + e.x.mk + ' in the demolition derby.') + ' ' + byYear(e, ['It will not run again.', 'They towed what was left.', 'The front end came home in the back of a pickup.', 'You could hear it on Main Street.', 'It went out on three wheels.', 'The radio still works. Nothing else does.', 'It caught fire a little, at the end.'], e.w[0]),
     summerjob: (e, F, T) => F.p(e.w[0]) + ' is ' + (e.x.k === 'pool' ? 'a lifeguard at the town pool' : (SUMW[e.x.k] || 'helping out at') + ' ' + ST.plName(T.L[e.p])) + ' this summer.',
-    firstcheck: (e, F) => F.p(e.w[0]) + ' got a first paycheck: ' + ST.cash(e.x.amt, e.d) + '. ' + CHECKW[e.x.w % 5],
+    firstcheck: (e, F) => F.p(e.w[0]) + ' got a first paycheck: ' + ST.cash(e.x.amt, e.d) + '. ' + CHECKW[e.x.w % CHECKW.length],
     firedsummer: (e, F, T) => F.p(e.w[0]) + ' was let go from ' + (T.L[e.p].k === 'park' ? 'the town pool' : ST.plName(T.L[e.p])) + ' in the middle of the summer, for not showing up.',
-    summerend: (e, F, T) => 'Last day of the summer job for ' + F.p(e.w[0]) + ' at ' + (e.x.k === 'pool' ? 'the town pool' : ST.plName(T.L[e.p])) + '. ' + ENDW[e.x.w % 4],
-    jubilee: (e, F, T) => 'The town turned ' + e.x.n + '. There was a cake the size of a door.',
+    summerend: (e, F, T) => 'Last day of the summer job for ' + F.p(e.w[0]) + ' at ' + (e.x.k === 'pool' ? 'the town pool' : ST.plName(T.L[e.p])) + '. ' + ENDW[e.x.w % ENDW.length],
+    jubilee: (e, F, T) => 'The town turned ' + e.x.n + '. ' + ['There was a cake the size of a door.', 'The band played, the mayor read a long list of names, and everybody stayed for pie.', 'Old photographs were hung all down Main Street, and people stood looking for themselves.', 'The church bells rang once for every ten years.', 'They lit candles on the hall steps, and the wind blew them out twice.'][Math.floor(ST.hashK(T.seed, e.x.n, 'jub') * 5)],
     capsule: (e) => 'The town buried a time capsule under the flagpole, to be opened in ' + e.x.open + '.',
     capsuleopen: (e) => 'The ' + e.x.y + ' time capsule was opened. ' + (e.x.n === 0 ? 'Everyone who put something in it is still alive.' : e.x.n === e.x.of ? 'Everyone who put something in it is gone.' : nWord(e.x.n) + ' of the ' + (e.x.of === 2 ? 'two' : nWord(e.x.of).toLowerCase()) + ' people who put things in it ' + (e.x.n === 1 ? 'is' : 'are') + ' gone.')
   });
@@ -611,7 +620,7 @@
     landsold: (e, F) => 'The ' + e.x.fam + ' land, ' + e.x.ac + ' acres, was sold to ' + (e.x.co ? 'a company from the city' : P(e.x.by) ? F.p(e.x.by) : 'a neighbor') + '.' + sinceW(e),
     farmauction: (e) => 'The bank put ' + farmOf(e) + ', ' + e.x.ac + ' acres, up for auction in its own yard.' + sinceW(e),
     pennyauction: (e, F) => 'Nobody bid more than a penny. ' + F.p(e.w[0]) + ' got ' + farmOf(e) + ' back.',
-    unionvote: (e) => 'The mill hands voted ' + (e.x.won ? 'yes' : 'no') + ' on a union, ' + (e.x.won ? nWord(e.x.n) + ' to ' + nWord(e.x.no) : nWord(e.x.no) + ' to ' + nWord(e.x.n)).toLowerCase() + '.',
+    unionvote: (e) => 'The mill hands voted ' + (e.x.won ? 'yes' : 'no') + ' on a union, ' + (e.x.won ? e.x.n + ' to ' + e.x.no : e.x.no + ' to ' + e.x.n) + '.',
     strike: (e) => 'The mill hands walked out.' + (e.x.n ? ' All ' + nWord(e.x.n).toLowerCase() + ' of them.' : ''),
     crossed: (e, F) => F.p(e.w[0]) + ' crossed the picket line on day ' + e.x.n + '.',
     strikefund: (e) => 'First Church passed the plate for the strikers: ' + ST.cash(e.x.amt, e.d) + ' for ' + (e.x.n === 1 ? 'one family.' : nWord(e.x.n).toLowerCase() + ' families.'),

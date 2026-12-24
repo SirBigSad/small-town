@@ -271,7 +271,8 @@
     if (soft && D.SOFT && D.SOFT[e.k] && TXTSOFT[e.k]) f = TXTSOFT[e.k];
     F = F || PLAIN; const G = { p: (id, label) => { const p = P(id); if (label || !p) return mkP(id, F.p(id, label)); const ln = ST.lnAt(p, e.i); return ln === p.ln ? F.p(id) : mkP(id, F.p(id, p.fn + ' ' + ln + ST.sfx(p))); }, f: (id) => mkP(id, F.f(id)) };
     const was = curEv; curEv = e;
-    try { const t = f(e, G, ST.T); return (ST.MARK ? '⟦t:' + e.k + '⟧' : '') + (soft ? adult(t, e.k) : t); } catch (x) { return e.k; } finally { curEv = was; }
+    // ("Jr." at the end of a sentence never gets a second full stop: linked text keeps its own rule in screens.js.)
+    try { const t = f(e, G, ST.T).replace(/\b(Jr|Sr)\.([\u0002\u27e7]?)\.(?!\.)/g, '$1.$2'); return (ST.MARK ? '⟦t:' + e.k + '⟧' : '') + (soft ? adult(t, e.k) : t); } catch (x) { return e.k; } finally { curEv = was; }
   };
   ST.PLAIN = PLAIN;
   // In mark mode (tests only) a name written without ST.full still carries its person's mark.
@@ -1039,7 +1040,13 @@
   // (a loan paid back, a promise broken at home, someone dropped from a card game).
   const PRIVATE = { landloan: 1, project: 1, firstcheck: 1, summerend: 1, funeral: 1, moment: 1, argue: 1, favor: 1, help: 1, told: 1, dropped: 1, loan: 1, repaid: 1, unpaid: 1, heirloom: 1, soldtruck: 1, fading: 1, low: 1, confront: 1, stayed: 1, slander: 1, feud: 1, broke: 1, will: 1, drinking: 1, relapse: 1, tight: 1, secondjob: 1, millrumor: 1, bill: 1, ultimatum: 1, soberyears: 1, gaveup: 1, saidflu: 1, sponsor: 1, joinedaa: 1, medbills: 1, sentfor: 1, cameback: 1, stayedaway: 1, regret: 1, caring: 1, soup: 1, nobodycame: 1, skipped: 1, casserole: 1, forbidden: 1, boycott: 1, miscarried: 1, stillborn: 1, toldparents: 1, leftschool: 1, grandmaraised: 1, adoptedout: 1, boyleft: 1, fostered: 1, calledoff: 1, awaywed: 1, awaybaby: 1, awaydiv: 1, awayjob: 1, awayill: 1, awaywid: 1, letter: 1, grounded: 1, ranoff: 1, pit: 1, firstkiss: 1, firstcar: 1, hardhouse: 1, leftwith: 1, steppedin: 1, gothelp: 1, wentback: 1, keys: 1, meals: 1, pastorvisit: 1, switched: 1, adopted: 1 };
   // Towns saved before build 5 wrote the Milford game twice: as a game, and again as the rivalry. The game is the copy.
-  ST.dupe = (e) => e.k === 'game' && !!ST.T.ei[e.i + 1] && ST.T.ei[e.i + 1].k === 'rivalry' && ST.T.ei[e.i + 1].d === e.d;
+  // News from away and the letter or call that brought it are one story (S8-B): the smaller of the two is left out (the
+  // news itself, when they weigh the same: the letter says what it was and who heard).
+  const AWAYK = { awaywed: 1, awaybaby: 1, awaydiv: 1, awayjob: 1, awayill: 1, awaywid: 1 };
+  let ltT = null, ltN = -1, ltOf = null;
+  const letterOf = (e) => { const T = ST.T; if (ltT !== T || ltN !== T.eid) { ltT = T; ltN = T.eid; ltOf = {}; T.E.forEach((x) => { if (x.k === 'letter' && x.c && x.c.length && ltOf[x.c[0]] == null) ltOf[x.c[0]] = x; }); } return ltOf[e.i]; };
+  const awayTwice = (e) => { if (AWAYK[e.k]) { const l = letterOf(e); return !!l && l.d <= e.d + 45 && l.m >= e.m; } if (e.k !== 'letter' || !e.c || !e.c.length) return false; const a = ST.T.ei[e.c[0]]; return !!a && !!AWAYK[a.k] && letterOf(a) === e && e.d <= a.d + 45 && a.m > e.m; };
+  ST.dupe = (e) => awayTwice(e) || e.k === 'game' && !!ST.T.ei[e.i + 1] && ST.T.ei[e.i + 1].k === 'rivalry' && ST.T.ei[e.i + 1].d === e.d;
   // Hushed: what nobody in town is supposed to know yet. A secret event; an event behind talk that has not gone public
   // (an affair, a theft, money trouble, a diagnosis, someone's drinking); and drinking or a relapse while the drinking
   // itself is not public talk. Words only: the town is not changed. A fire stays news even while who set it is a secret.

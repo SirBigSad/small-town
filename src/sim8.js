@@ -473,9 +473,9 @@
   ST.mentNow = (p, T0) => { const T = T0 || ST.T, m = p.ment >= 0 ? T.P[p.ment] : null; return !!m && !m.d && !m.aw && !!p.job && !!m.job && m.job.pl === p.job.pl ? m : null; };
   // How many at their place this one trained (the place page's "trained 3").
   ST.trained = (q, T0) => { const T = T0 || ST.T; if (!q.job) return 0; const s = T.L[q.job.pl] && T.L[q.job.pl].biz ? T.L[q.job.pl].biz.staff : []; let n = 0; for (let i = 0; i < s.length; i++) if (T.P[s[i]] && T.P[s[i]].ment === q.id) n++; return n; };
+  ST.hook('weekAll', (p) => { if (p.aft && ST.C.day > p.aft[2]) p.aft = null; }); // the weeks after are over (a teen home again too)
   ST.hook('week', (p) => {
     const C = ST.C;
-    if (p.aft && C.day > p.aft[2]) p.aft = null; // the weeks after are over
     if (p.ment < 0 || !p.job) return;
     const m = ST.mentNow(p); if (!m) return;
     if (p.js < 92) p.js = r1(p.js + 0.15);

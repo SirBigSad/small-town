@@ -167,16 +167,20 @@
   };
   // The working year on Today (S5-C, R61): opening day of deer season (Saturday to Monday, while the hunters are at
   // camp), and the mill's shutdown week.
+  // What comes first today, right under Roger (S8-C, S9-C): a search going on, a strike, or how one ended today.
+  UI.urgentCard = (A, now) => {
+    const T = ST.T; let h = '';
+    const sr = W.searching(now);
+    if (sr) h += label('Someone is missing') + '<div class="list boxed">' + LOOK.row({ act: 'showmap', arg: sr.pl, icon: 'pin', title: esc(sr.who.length + ' people are out looking for ' + ST.full(P(sr.p))), sub: 'See the flashlights on the Map' }) + '</div>';
+    const sk = W.strike(now); if (sk) h += label('The strike at the mill') + '<div class="list boxed">' + LOOK.row(Object.assign({ act: 'event', arg: sk.ev, title: esc(sk.t), sub: esc(sk.sub) }, sk.cr.length ? { face: LOOK.face(sk.cr[sk.cr.length - 1], 32, { ring: false }) } : { icon: 'mill' })) + '</div>';
+    const se = sk ? null : W.strikeEnded(now); if (se) h += label('The strike at the mill') + '<div class="list boxed">' + LOOK.row({ act: 'event', arg: se.i, icon: 'mill', title: esc('It’s over, after ' + se.x.n + ' days'), sub: esc(se.x.sh ? 'The mill is closing.' : se.x.won ? 'The hands got their raise.' : 'The hands went back with nothing.') }) + '</div>';
+    return h;
+  };
   UI.seasonCard = (A, now) => {
     const T = ST.T, c = ST.ymd(now.day), rows = []; let pre = '';
-    // The night of a search (S8-C, R44): to the field on the Map.
-    const sr = T.search && T.search.d === now.day && now.hour >= T.search.h0 && now.hour <= T.search.h1 && T.L[T.search.pl] ? T.search : null;
-    if (sr && P(sr.p)) rows.push(LOOK.row({ act: 'showmap', arg: sr.pl, icon: 'pin', title: esc(sr.who.length + ' people are out looking for ' + P(sr.p).fn), sub: 'See the flashlights on the Map' }));
     // Decoration Day (S9-A, R63): the last Monday of May, up at Hillside.
     const cem = ST.hol && ST.hol(now.day, c) === 'memorial' ? T.L.find((l) => l.k === 'cemetery') : null;
     if (cem) { const de = T.E.slice().reverse().find((e) => e.d === now.day && e.k === 'decoration' && ST.visible(e, now)); pre = label('Memorial Day') + '<div class="list boxed">' + (LOOK.row({ act: 'place', arg: cem.i, icon: 'pin', title: esc(de ? 'Decoration Day: flowers on ' + ST.num(de.x.n) + (de.x.n === 1 ? ' grave' : ' graves') : 'Decoration Day: flowers at Hillside at ten'), sub: esc(de ? (de.x.of > de.x.n ? 'Nobody came to ' + ST.num(de.x.of - de.x.n) + '.' : 'Every grave has flowers.') + (de.x.fl ? ' Flags for ' + ST.num(de.x.fl) + ' who served.' : '') : 'Families go up with flowers and little flags.') })) + '</div>'; }
-    // The strike at the mill (S9-C, R54): the day, how many are still out, who crossed.
-    const sk = W.strike(now); if (sk) pre += label('The strike at the mill') + '<div class="list boxed">' + LOOK.row(Object.assign({ act: 'event', arg: sk.ev, title: esc(sk.t), sub: esc(sk.sub) }, sk.cr.length ? { face: LOOK.face(sk.cr[sk.cr.length - 1], 32, { ring: false }) } : { icon: 'mill' })) + '</div>';
     // Friday night (S9-B, R59), and fair week (R60).
     const tg = W.tonight(now), sl = tg ? T.L.find((l) => l.k === 'school') : null;
     if (tg && sl) pre += label('Friday night lights') + '<div class="list boxed">' + LOOK.row({ act: tg.ev > 0 ? 'event' : 'place', arg: tg.ev > 0 ? tg.ev : sl.i, icon: 'trophy', title: esc(tg.t), sub: esc(tg.sub) }) + '</div>';
@@ -211,6 +215,7 @@
     h += UI.tip(A, 'today', 'This is Today. Roger tells you what is going on. Tap him for more.', 'right', UI.chapter('Today'), true)
       || UI.tip(A, 'clock', 'Tap the clock to speed up time, pause it, or skip ahead.', 'left', UI.chapter('Time'), true);
     h += UI.rogerStrip(A);
+    h += UI.urgentCard(A, now);
     h += UI.awayCard(A);
     // The phone couldn't keep up at the speed picked (S1.3-C, Y84): a quiet card under Roger, once ever, never in the way.
     h += UI.slowCard(A);

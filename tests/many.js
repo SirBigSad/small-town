@@ -202,7 +202,7 @@ ST.HK.ev.push((e) => {
 const LAWSIM = Math.max(ST.SIM, 5);
 const laws5 = (T, seed, when) => ST.lawLines(ST.lawCheck(T, { sim: LAWSIM })).forEach((m) => fail('town ' + seed + (when ? ' ' + when : '') + ': ' + m));
 for (let seed = 1000; seed < 1000 + n; seed++) {
-  try { found(seed); laws5(ST.T, seed, 'at the end of its past'); for (let i = 0; i < 730; i++) ST.stepDay(); ST.T.E.forEach((e) => { if (!oldK[e.k]) counts[e.k] = (counts[e.k] || 0) + 1; }); laws5(ST.T, seed); sense(ST.T).slice(0, 3).forEach((m) => fail('town ' + seed + ': ' + m)); }
+  try { found(seed); laws5(ST.T, seed, 'at the end of its past'); ST.T.E.forEach((e) => { if (!oldK[e.k]) counts[e.k] = (counts[e.k] || 0) + 1; }); for (let i = 0, n = ST.T.eid; i < 730; i++) { ST.stepDay(); for (; n < ST.T.eid; n++) { const e = ST.T.ei[n]; if (e && !oldK[e.k]) counts[e.k] = (counts[e.k] || 0) + 1; } } /* (as they happen: small ones are let go within weeks) */ laws5(ST.T, seed); sense(ST.T).slice(0, 3).forEach((m) => fail('town ' + seed + ': ' + m)); }
   catch (e) { fail('town ' + seed + ' broke on ' + ST.dateStr(ST.T.day) + ': ' + e.message); }
 }
 console.log(n + ' towns founded, played for two years, and checked.');

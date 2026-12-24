@@ -71,9 +71,9 @@
     W.use(A);
     const s = W.season(A.now()); if (!s) return '';
     const T = ST.T, day = (d) => { const c = ST.ymd(d); return ST.MON[c.m] + ' ' + c.d; };
-    let h = label(s.now ? 'This season' : 'Last season', s.w || s.l ? s.w + ' and ' + s.l : '') + '<div class="list boxed">' + s.games.map((g) => LOOK.row(Object.assign({ icon: g.done && g.us > g.them ? 'trophy' : 'cap', iconCls: g.done && g.us > g.them ? 'gold' : '', title: esc((g.home ? '' : 'At ') + g.opp), sub: esc(g.done ? (g.us > g.them ? 'Won ' : 'Lost ') + g.us + ' to ' + g.them + ', ' + day(g.d) : (g.home ? 'Here, ' : '') + 'Friday, ' + day(g.d) + (W.versus(g.opp) ? '. ' + W.versus(g.opp) : '')) }, g.done && g.ev > 0 ? { act: 'event', arg: g.ev } : { act: 'place', arg: (T.L.find((l) => l.k === 'school') || { i: 0 }).i }))).join('') + '</div>';
-    if (s.co) h += '<p class="hint">Too few boys this fall, so the school plays as one team with ' + esc(s.co) + '.</p>';
-    if (s.rost.length) h += label('On the team') + '<div class="chips">' + s.rost.map((r) => btn('person', r.p.id, 'pchip', LOOK.face(r.p, 28, { ring: false }) + '<span>' + esc(ST.full(r.p)) + '<small>' + esc(cap1(r.pos)) + (r.out ? ', hurt' : '') + '</small></span>')).join('') + '</div>';
+    let h = label(s.now ? 'This season' : 'Last season', s.w || s.l ? s.w + ' and ' + s.l : '') + '<div class="list boxed">' + s.games.map((g) => LOOK.row(Object.assign({ icon: g.done ? (g.us > g.them ? 'trophy' : 'close') : 'clock', iconCls: g.done && g.us > g.them ? 'gold' : '', title: esc((g.home ? '' : 'At ') + g.opp), sub: esc(g.done ? (g.us > g.them ? 'Won ' : 'Lost ') + g.us + ' to ' + g.them + ', ' + day(g.d) : (g.home ? 'Here, ' : '') + 'Friday, ' + day(g.d) + (W.versus(g.opp) ? '. ' + W.versus(g.opp) : '')) }, g.done && g.ev > 0 ? { act: 'event', arg: g.ev } : { act: 'place', arg: (T.L.find((l) => l.k === 'school') || { i: 0 }).i }))).join('') + '</div>';
+    if (s.co) h += '<p class="hint">Too few boys this fall, so the school plays as one team with ' + esc(s.co) + '.' + (s.rost.length ? ' Everyone listed here is ours. The rest of the team is theirs.' : '') + '</p>';
+    if (s.rost.length) h += label(s.co ? 'Our players' : 'On the team') + '<div class="chips">' + s.rost.map((r) => btn('person', r.p.id, 'pchip', LOOK.face(r.p, 28, { ring: false }) + '<span>' + esc(ST.full(r.p)) + '<small>' + esc(cap1(r.pos)) + (r.out ? ', hurt' : '') + '</small></span>')).join('') + '</div>';
     return h;
   };
   const cap1 = (t) => String(t || '').replace(/^./, (c) => c.toUpperCase());
@@ -150,8 +150,8 @@
       h += '<div class="secret open' + (fresh ? ' unseal' : '') + '">' + icon('lock', 'sm') + '<p>' + esc(s.text) + (s.more ? '<span class="smore">' + esc(s.more) + '</span>' : '') + '</p></div>';
       const more = [];
       if (o) more.push(btn('person', o.id, 'pchip', LOOK.face(o, 28, { ring: false }) + '<span>' + esc(ST.full(o)) + '<small>' + esc(W.secretOther(s)) + '</small></span>'));
-      if (s.key[0] === 'r') more.push(btn('rumor', s.key.slice(1), 'chip', 'How it spread'));
-      if (s.key[0] === 'c') more.push(btn('case', s.key.slice(1), 'chip', 'The case'));
+      if (W.secretKind(s) === 'r') more.push(btn('rumor', s.key.slice(1), 'chip', 'How it spread'));
+      if (W.secretKind(s) === 'c') more.push(btn('case', s.key.slice(1), 'chip', 'The case'));
       if (more.length) h += '<div class="chips">' + more.join('') + '</div>';
     }
     return h + '</div>';

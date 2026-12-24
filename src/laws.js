@@ -115,6 +115,14 @@
     T.P.forEach((p) => { if (p.preg && p.preg.c && !p.d && !before(T, 14, p.preg.c)) { judge(p, T.P[p.preg.fa], p.preg.c); if (p.preg.tf != null) judge(p, T.P[p.preg.tf], p.preg.c); } }); return out;
   });
   law('b-half-wed', 'b', 'No half brother and sister by blood marry', 14, 'state', (T) => T.P.filter((p) => p.sp > p.id && T.P[p.sp] && T.P[p.sp].sp === p.id && ST.halfBlood && ST.halfBlood(p, T.P[p.sp])).map((p) => ({ who: [p.id, p.sp], what: nm(p) + ' and ' + nm(T.P[p.sp]) + ' share a parent by blood and are married' })));
+  law('b-half-child', 'b', 'No baby comes of a half brother and sister by blood', 14, 'state', (T) => {
+    const out = [], half = (m, f) => !!m && !!f && ST.halfBlood && ST.halfBlood(m, f);
+    T.P.forEach((p) => {
+      if (p.preg && p.preg.c && !p.d && !before(T, 14, p.preg.c)) { const f = T.P[p.preg.tf != null ? p.preg.tf : p.preg.fa]; if (half(p, f)) out.push({ who: [p.id, f.id], what: nm(p) + ' and ' + nm(f) + ' are half brother and sister, with a baby on the way' }); }
+      if (!p.nat || !p.pa.length || before(T, 14, p.b - 280)) return; const m = T.P[p.tm >= 0 ? p.tm : p.pa[0]], f = T.P[p.tf >= 0 ? p.tf : p.pa[1]];
+      if (half(m, f)) out.push({ who: [p.id, m.id, f.id], what: nm(p) + ' is the child of ' + nm(m) + ' and ' + nm(f) + ', half brother and sister' });
+    }); return out;
+  });
   law('b-child-job', 'b', 'Nobody under 14 works', 1, 'state', (T) => live(T).filter((p) => p.job && ageAt(p, T.day) < 14).map((p) => ({ who: [p.id], what: nm(p) + ' is ' + fl(ageAt(p, T.day)) + ' and has a job' })));
   law('b-child-marry', 'b', 'Nobody marries under 16. Under 18, only someone 16 to 19, with a baby on the way or born', 14, 'state', (T) => {
     const out = []; T.P.forEach((p) => {

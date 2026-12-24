@@ -859,12 +859,15 @@
   ST.wantsKid = (h) => !!h && ST.hashK(ST.T.seed, h.i, 'adopt') > 0.4;
   // The newest event of one of these kinds naming both, or -1.
   const pairEv = (T, p, q, ks) => { for (let i = T.E.length - 1; i >= 0; i--) { const e = T.E[i]; if (ks[e.k] && e.w.indexOf(p.id) >= 0 && e.w.indexOf(q.id) >= 0) return e.i; } return -1; };
+  // The event that brought someone here (their family's arrival, or coming back), or -1: a cause for what has no nearer one.
+  const cameEv = (T, p) => { for (let i = T.E.length - 1; i >= 0; i--) { const e = T.E[i]; if (e.d < p.arr - 1) break; if ((e.k === 'returned' && e.w.indexOf(p.id) >= 0) || (e.k === 'arrived' && Math.abs(e.d - p.arr) < 2 && e.w.some((id) => id === p.id || p.pa.indexOf(id) >= 0))) return e.i; } return -1; };
   const WEDK = { wedding: 1 }, PAIRK = { dating: 1, engaged: 1, wedding: 1 };
   // Whether these two can have a baby on the way at all (the owner's wish 11): two grown-ups, or a girl of 16 or 17 with
   // the boy she is going with, 16 to 19, in a pair the age rule allows (both under 18, or the couple together since
   // before he turned 18). X.conceive asks it for every path.
   ST.mayCarry = (mo, fa) => {
     if (!mo || !fa || mo.sex !== 'f' || fa.sex !== 'm') return false;
+    if (ST.halfBlood(mo, fa) || mo.tf === fa.id || fa.tm === mo.id) return false; // (two who share a parent by blood and don't know it, R23: they may court, but no child ever comes of it)
     const a = age(mo), b = age(fa);
     if (a >= 18) return b >= 18;
     if (a < 16 || b < 16 || b >= 20 || mo.dt !== fa.id) return false;
@@ -874,10 +877,10 @@
     if (!ST.mayCarry(mo, fa) || mo.preg) return;
     const C = ST.C, pr = mo.preg = { due: C.day + 258 + ST.ri(16), fa: fa.id, told: 0, c: C.day };
     if (mo.sp === fa.id) {
-      // A married woman with someone else: half the babies are his (R23; the plan's one in four gave two such children
-      // in twelve towns' pasts). Only she knows.
+      // A married woman with someone else: most of the babies are his (R23; the plan's one in four gave two such children
+      // in twelve towns' pasts, one in two still under one a town). Only she knows.
       const lv = mo.afr >= 0 ? P(mo.afr) : null;
-      if (lv && lv.sex === 'm' && here(lv) && age(lv) >= 18 && age(mo) >= 18 && ch(0.5)) pr.tf = lv.id;
+      if (lv && lv.sex === 'm' && here(lv) && age(lv) >= 18 && age(mo) >= 18 && !ST.halfBlood(mo, lv) && ch(0.9)) pr.tf = lv.id;
     } else pr.um = 1;
   };
   // A couple going together (the weekly look, sim2.js romance): most often at 18 and 19, less where it was a disgrace.
@@ -915,8 +918,8 @@
   // first, and the town finds out when it shows.
   ST.expectUm = (p) => {
     const T = ST.T, C = ST.C, pr = p.preg, fa = P(pr.fa), teen = age(p) < 18, okF = fa && !fa.d;
-    const cz = okF ? pairEv(T, p, fa, PAIRK) : -1;
-    const e = ev('expecting', okF ? [p.id, fa.id] : [p.id], { m: 3, h: 9 + ST.ri(10), c: [okE(T, cz) ? cz : p.bEv || -1], x: teen ? { mo: ST.ymd(pr.due).m, um: 1, tn: 1, s: 1 } : { mo: ST.ymd(pr.due).m, um: 1 }, f: teen ? -1 : 1 });
+    const cz = [okF ? pairEv(T, p, fa, PAIRK) : -1, p.bEv, okF ? fa.bEv : -1, cameEv(T, p), okF ? cameEv(T, fa) : -1, T.foundEv].find((c) => okE(T, c));
+    const e = ev('expecting', okF ? [p.id, fa.id] : [p.id], { m: 3, h: 9 + ST.ri(10), c: [cz], x: teen ? { mo: ST.ymd(pr.due).m, um: 1, tn: 1, s: 1 } : { mo: ST.ymd(pr.due).m, um: 1 }, f: teen ? -1 : 1 });
     X.hold(e); pr.ex = 1; pr.ev = e; ST.mem(p, e, -1);
     const kn = [p.id]; if (okF && here(fa)) kn.push(fa.id); if (!teen && HH(p)) HH(p).m.forEach((id) => { if (kn.indexOf(id) < 0 && age(P(id)) >= 14) kn.push(id); });
     pr.r = ST.rumor('pregnant', [p.id], e, kn).i;
@@ -971,10 +974,12 @@
   // It shows: the town knows, school may be over for her, and the boy may be gone.
   ST.TODO.tshow = (t) => {
     const T = ST.T, C = ST.C, p = P(t.p), pr = p && p.preg; if (!pr || p.d) return;
+    // (On a day there is school, or in the summer: not over Christmas or on a Sunday.)
+    if ((ST.schoolOff(C.day, C) || 'summer') !== 'summer' || ((C.dow === 0 || C.dow === 6) && ST.schoolOff(C.day, C) !== 'summer')) { ST.todo(C.day + 1, 'tshow', t.n ? { p: t.p, ev: t.ev, n: t.n } : { p: t.p, ev: t.ev }); return; }
     pr.told = 1; X.out(t.ev); if (pr.tp) X.out(pr.tp);
     if (!here(p) || !okE(T, t.ev)) return;
     if (p.st === 'student' && ch(Math.max(0.05, Math.min(0.9, (ST.WY(C.y).shame.pregnant - 0.35) * 0.45)))) {
-      const e = ev('leftschool', [p.id], { m: 2, p: ST.firstLot('school') ? ST.firstLot('school').i : -1, h: 15, c: [t.ev], x: { mo: C.m }, f: -2 });
+      const off = ST.schoolOff(C.day, C) === 'summer', e = ev('leftschool', [p.id], { m: 2, p: ST.firstLot('school') ? ST.firstLot('school').i : -1, h: 15, c: [t.ev], x: { mo: C.m, su: off ? 1 : 0 }, f: -2 });
       p.st = 'home'; p.edu = 0; ST.mem(p, e, -2);
     }
     const pas = p.pa.map((id) => (id >= 0 ? P(id) : null)).filter((q) => q && here(q)), fa = P(pr.fa);
@@ -1100,19 +1105,23 @@
     for (let i = 0; i < T.live.length; i++) { const k = T.P[T.live[i]]; if (k.tf === p.id && !k.tfe && here(k) && age(k) >= 16) return k; }
     return null;
   };
-  ST.bedTruth = (p) => { const T = ST.T, k = untold(T, p); if (!k || !okE(T, p.ill && p.ill.ev) || !ch((p.t[TR.honest] + p.t[TR.faith]) / 170)) return -1; return ST.revealTf(k, 'bed', p, p.ill.ev); };
+  ST.bedTruth = (p) => { const T = ST.T, k = untold(T, p); if (!k || !okE(T, p.ill && p.ill.ev) || !ch((p.t[TR.honest] + p.t[TR.faith]) / 130)) return -1; return ST.revealTf(k, 'bed', p, p.ill.ev); };
   // A line in a will nobody expected (sim4.js X.settle, before the rest is shared out): a tenth to a child of his the
   // town did not know was his.
   ST.bequest = (p, h, e) => {
-    if (p.sex !== 'm' || !(h.sav > 1500)) return; const T = ST.T, k = untold(T, p); if (!k || !HH(k) || !ch(0.35)) return;
+    if (p.sex !== 'm' || !(h.sav > 1500)) return; const T = ST.T, k = untold(T, p); if (!k || !HH(k) || !ch(0.5)) return;
     ST.mv('h', h, 'h', HH(k), Math.round(Math.min(h.sav * 0.1, 8000)), 'estate'); ST.revealTf(k, 'will', p, e);
   };
-  // The clinic's blood test when a child is ill (one in a hundred), and someone nosy who sees whose eyes those are (one
-  // in a hundred a year once the child is over 16 and the father is here): they hear it as talk, and talk travels.
-  ST.hook('ev', (e) => { if (e.k !== 'diagnosed' || !e.w.length) return; const k = P(e.w[0]); if (k && k.tf >= 0 && !k.tfe && !k.d && ST.firstLot('clinic') && ch(0.01)) ST.revealTf(k, 'clinic', null, e.i); });
+  // The clinic's blood test when a child is ill (one in seven), the blood types in biology class (a child of 15 to 17 goes
+  // home and asks), the affair coming out (ST.goPub below: people count the months), and someone nosy who sees whose eyes
+  // those are (one in 25 a year once the child is over 16 and the father is here): they hear it as talk, and talk travels.
+  // (The plan's one in a hundred for each let none of it out in 17 towns' pasts.)
+  ST.hook('ev', (e) => { if (e.k !== 'diagnosed' || !e.w.length) return; const k = P(e.w[0]); if (k && k.tf >= 0 && !k.tfe && !k.d && ST.firstLot('clinic') && ch(0.15)) ST.revealTf(k, 'clinic', null, e.i); });
   ST.hook('hh', (h) => {
     for (let i = 0; i < h.m.length; i++) {
-      const k = P(h.m[i]); if (!(k.tf >= 0) || k.tfe || k.d || age(k) < 16) continue; const tf = P(k.tf), T = ST.T; if (!here(tf) || !ch(1 / 1200)) continue;
+      const k = P(h.m[i]); if (!(k.tf >= 0) || k.tfe || k.d || age(k) < 15) continue; const tf = P(k.tf), T = ST.T, mo = P(k.pa[0]);
+      if (k.st === 'student' && age(k) < 17.5 && mo && here(mo) && mo.hh === k.hh && ch(0.035)) { ST.revealTf(k, 'school', mo); continue; }
+      if (age(k) < 16 || !here(tf) || !ch(1 / 150)) continue;
       const r = bloodR(T, k), c = r ? T.live.map(P).filter((q) => here(q) && age(q) >= 25 && q.t[TR.nosy] > 60 && q.r[tf.id] && q.r[k.id] && q !== tf && q.sp !== tf.id && q !== k && k.pa.indexOf(q.id) < 0 && r.kn[q.id] == null) : [];
       if (c.length) ST.learn(X.ranked(c, (q) => q.t[TR.nosy] + Math.abs(q.r[tf.id][0]), 20)[0], r, 0, null);
     }
@@ -1125,7 +1134,7 @@
     const k = r.x ? P(r.x.kid) : null; if (k && !k.tfe && ((q === k && age(k) >= 14) || k.pa[1] === q.id)) ST.revealTf(k, 'talk', from && !from.d && from !== k ? from : null, r.ev);
   };
   const pub8 = ST.goPub;
-  ST.goPub = (r) => { const was = !r || r.pub; pub8(r); if (!was && r.k === 'blood' && r.x) { const k = P(r.x.kid); if (k && !k.d && !k.tfe) ST.revealTf(k, 'talk', null, r.ev); } };
+  ST.goPub = (r) => { const was = !r || r.pub; pub8(r); if (!was && r.pub && r.k === 'affair') { const w = r.ab.map(P).find((q) => q && q.sex === 'f'); if (w) w.kids.slice().map(P).forEach((k) => { if (k && !k.d && k.tf >= 0 && !k.tfe && r.ab.indexOf(k.tf) >= 0 && ch(0.6)) ST.revealTf(k, 'affair', null, r.ev); }); } if (!was && r.k === 'blood' && r.x) { const k = P(r.x.kid); if (k && !k.d && !k.tfe) ST.revealTf(k, 'talk', null, r.ev); } };
   // An engagement that cannot go on: the mother says why, or finds some other reason and carries it; if she can't, the
   // father does; if neither is here, the clinic's blood test before the wedding does.
   ST.TODO.heldeng = (t) => {
@@ -1165,7 +1174,8 @@
     const C = ST.C; p.ltr = C.day; ST.bump(kin, p, 2, 1); kin.n[2] = Math.min(100, kin.n[2] + 6);
     if (!news && ST.coarse) return -1;
     const x = ST.hashK(T.seed, p.id, C.day, 'call') < (C.y < 1975 ? 0.1 : 0.35 + 0.55 * (ST.WY(C.y).cell || 0)) ? { call: 1 } : {};
-    if (!news) x.w = Math.floor(ST.hashK(T.seed, p.id, C.day, 'ltr') * D.LETTER.length);
+    // (Each one writes home about something new until they run out: a start of their own, then every 7th line, by the half year.)
+    if (!news) x.w = (Math.floor(ST.hashK(T.seed, p.id, 'ltr') * D.LETTER.length) + 7 * Math.floor((C.day - (p.aw || C.day)) / 182)) % D.LETTER.length;
     const e = ev('letter', [p.id, kin.id], { m: 1, h: 16, c: [news || (okE(T, p.awEv) ? p.awEv : -1)], x: x, f: 1 });
     if (news) { X.hold(e); T.ei[news].x = Object.assign(T.ei[news].x || {}, { to: kin.id }); }
     return e;
@@ -1179,11 +1189,13 @@
     const T = ST.T, C = ST.C; if (!isAway(p) || NOFAR[p.awWhy]) return;
     const a = age(p); if (a < 19) return;
     const kin = kinHome(T, p); if (!kin) return;
-    if (!p.ltr) p.ltr = C.day; // the first look at their life away
+    // The first look at their life away. Someone who left long before it did not stand still: if nobody is on record, the
+    // years since are weighed together, once, and the wedding out there is the first news home (S9 review).
+    const gone = p.ltr ? 0 : (C.day - p.aw) / 182; if (!p.ltr) p.ltr = C.day;
     const Y = ST.WY(C.y), sp = p.sp >= 0 ? P(p.sp) : null, mo = p.sex === 'f' ? p : sp;
     let news = 0; const r = ST.rnd();
     const last = p.why.awaylast != null && okE(T, p.why.awaylast) ? p.why.awaylast : 0;
-    if (!sp && p.dt < 0 && p.or !== 's' && a >= 20 && a < 46 && !p.preg && offOf(T, p) < 2 && r < ST.TUNE.awaywed.v * Y.wedx) {
+    if (!sp && p.dt < 0 && p.or !== 's' && a >= 20 && a < (gone > 4 ? 60 : 46) && !p.preg && offOf(T, p) < 2 && r < Math.min(0.6, ST.TUNE.awaywed.v * Y.wedx * Math.max(1, Math.min(24, gone)) * (gone > 4 && p.ex.length ? 0.5 : 1))) {
       // Married out there: someone from nowhere the town knows.
       const wife = p.sex === 'f', q = ST.mkPerson({ sex: wife ? 'm' : 'f', ln: pick(D.L), b: Math.min(p.b + (wife ? -1800 : 0) + ST.ri(1800), C.day - 7000), arr: C.day }), ln0 = p.ln;
       q.off = 1; q.aw = C.day; q.awWhy = 'away'; q.edu = 1; q.st = 'home';
@@ -1215,7 +1227,7 @@
     if (news > 0) p.why.awaylast = news;
     // Word of it, by how close they are; the big things reach home nearly always.
     const love = (ST.aff(p, kin) + ST.aff(kin, p)) / 2, big = news > 0 && T.ei[news].m > 1;
-    if (ch(clamp((big ? 0.7 : news > 0 ? 0.4 : 0.3) + love / 160, 0.03, 0.98))) writeHome(T, p, kin, news > 0 ? news : 0);
+    if (ch(clamp((big ? 0.7 : news > 0 ? 0.4 : 0.12) + love / (news > 0 ? 160 : 220), 0.03, 0.98))) writeHome(T, p, kin, news > 0 ? news : 0);
     else if (C.day - p.ltr > 730) {
       // Two years with no letter: it cools both ways.
       p.ltr = C.day; ST.bump(kin, p, -6, -4); ST.bump1(p, kin, -3, -3);
@@ -1310,9 +1322,14 @@
     // A mother or father who can't stand who they are going with (sim4.js family() asked for the clash here).
     if (p.dt >= 0 && a >= 14 && c.grd !== p.dt && p.hh >= 0) {
       const d = P(p.dt); for (let i = 0; i < 2; i++) {
-        const q = p.pa[i] >= 0 ? P(p.pa[i]) : null; if (!q || !here(q) || q.hh !== p.hh || Math.abs(p.t[TR.trad] - q.t[TR.trad]) < 30) continue;
+        const q = p.pa[i] >= 0 ? P(p.pa[i]) : null; if (!q || !here(q) || q.hh !== p.hh) continue;
+        // Two who see the world differently, or what the parent has against them: a feud between the families, a hard name,
+        // a parent of theirs who drinks, the smokers, or grades that went down since. (The gap alone left play without one
+        // for ten years at a time.)
+        const bad = ST.ffAcross(p, d) || ST.famS(d) < -8 || d.pa.some((x) => x >= 0 && P(x).drink >= 2) || (d.ch && d.ch.crowd === 'smokers') || d.rep < -8 || (p.gp != null && p.gp < 2);
+        if (Math.abs(p.t[TR.trad] - q.t[TR.trad]) < (bad ? 8 : 24)) continue;
         // Never met the family, or met them and didn't care for it.
-        if (ST.aff(q, d) > (d.ch && d.ch.crowd === 'smokers' ? 12 : 4) || !ch(0.05)) continue;
+        if (ST.aff(q, d) > (bad ? 14 : 6) || !ch(bad ? 0.03 : 0.025)) continue;
         const de = pairEv(T, p, d, { dating: 1 }); if (de < 0) continue;
         c.grd = d.id; const e = ev('grounded', [q.id, p.id], { m: 1, h: 18, c: [de], x: { d: d.id }, f: -1 }); ST.bump(p, q, -12, -8); q.why['grudge' + d.id] = X.hold(e);
         if (a >= 15 && ch(0.18 + p.t[TR.temper] / 400)) {
@@ -1452,10 +1469,11 @@
   ST.hardMonth = (h) => {
     const T = ST.T, C = ST.C; if (h.gone || !h.m.length) return;
     if (h.hard == null) {
-      if (!(h.ten > 15) || h.pl < 0) return;
-      // (The plan's marks, a temper over 70, kindness under 30 and a house at 60 or more, met nobody in 12 towns' pasts: a
-      // hard drinker with a short temper and little kindness, sooner the worse things are at home.)
-      const p = h.m.map(P).find((q) => q.drink >= 2 && q.t[TR.temper] > 55 && q.t[TR.kind] < 45 && q.sp >= 0 && !q.sep && age(q) >= 18 && P(q.sp).hh === h.i && age(P(q.sp)) >= 18); if (!p) return;
+      if (!(h.ten > 10) || h.pl < 0) return;
+      // (The plan's marks, a temper over 70, kindness under 30 and a house at 60 or more, met nobody in 12 towns' pasts, and a
+      // temper over 55 with kindness under 45 only one town in three: a hard drinker with a short temper and little kindness,
+      // or one who drinks some in a house already at breaking point, sooner the worse things are at home.)
+      const p = h.m.map(P).find((q) => (q.drink >= 2 ? q.t[TR.temper] > 50 && q.t[TR.kind] < 50 : q.drink === 1 && h.ten > 40 && q.t[TR.temper] > 60 && q.t[TR.kind] < 45) && q.sp >= 0 && !q.sep && age(q) >= 18 && P(q.sp).hh === h.i && age(P(q.sp)) >= 18); if (!p) return;
       const cz = [p.why.drinking, h.why.broke].filter((x) => okE(T, x)); if (!cz.length) return;
       if (!ch(0.12 + (h.ten > 45 ? 0.1 : 0) + (h.ten > 60 ? 0.5 : 0) + (p.t[TR.temper] > 70 ? 0.06 : 0))) return;
       const s = P(p.sp); cz.forEach((x) => X.hold(x));
@@ -1469,19 +1487,19 @@
     if (p.d || s.d || p.sp !== s.id) { h.hard = null; return; }
     if (p.sep) return;
     if (p.hh !== h.i || s.hh !== h.i) { h.hard = null; return; }
-    if (p.drink < 2 && h.ten < 60 && ch(0.35)) { h.hard = null; return; } // he stopped drinking, and it stopped
+    if (p.drink < 1 && h.ten < 60 && ch(0.35)) { h.hard = null; return; } // he stopped drinking, and it stopped
     s.n[0] = Math.max(0, s.n[0] - 5); s.n[3] = Math.max(0, s.n[3] - 5); ST.bump1(s, p, -2, -3); h.ten = Math.max(h.ten, 45);
     let o = e.x.nt != null ? P(e.x.nt) : null;
     if (!o || !wellOne(o)) {
-      if (ch(0.22)) { o = seer(T, h, p, s); if (o) { e.x.nt = o.id; if (e.x.r == null) e.x.r = ST.rumor('hard', [p.id], e.i, [p.id, s.id, o.id]).i; else if (T.R[e.x.r].kn[o.id] == null) ST.learn(o, T.R[e.x.r], 0, null); } }
+      if (ch(0.35)) { o = seer(T, h, p, s); if (o) { e.x.nt = o.id; if (e.x.r == null) e.x.r = ST.rumor('hard', [p.id], e.i, [p.id, s.id, o.id]).i; else if (T.R[e.x.r].kn[o.id] == null) ST.learn(o, T.R[e.x.r], 0, null); } }
     } else {
       const kin = !!ST.kin(o, s), pas = o === pastorOf(T), brave = o.t[TR.nerve] < 45, open = T.cases.some((c) => c.cu === p.id && c.k === 'assault' && (c.st === 'open' || c.st === 'trial'));
-      if (e.x.gh == null && (kin || pas || ST.aff(s, o) > 45) && ch(0.22)) e.x.gh = X.hold(ev('gothelp', [s.id, o.id], { m: 2, c: [e.x.hp || e.i], x: { s: 1 } })), ST.bump(s, o, 10, 15);
-      else if (e.x.si == null && brave && o.t[TR.kind] > 55 && ch(0.3)) { e.x.si = X.hold(ev('steppedin', [o.id, s.id], { m: 2, c: [e.i] })); e.x.hp = e.x.si; ST.bump(s, o, 15, 20); o.rep = clamp(o.rep + 3, -100, 100); ST.bump1(p, o, -30, -30); p.why['grudge' + o.id] = e.x.si; }
-      else if (!open && ch((brave ? 0.08 : 0.03) + (o.t[TR.kind] > 50 ? 0.02 : 0))) { const pe = policeCall(T, h, p, s, o, e); if (pe > 0) e.x.hp = pe; }
+      if (e.x.gh == null && (kin || pas || ST.aff(s, o) > 45) && ch(0.35)) e.x.gh = X.hold(ev('gothelp', [s.id, o.id], { m: 2, c: [e.x.hp || e.i], x: { s: 1 } })), ST.bump(s, o, 10, 15);
+      else if (e.x.si == null && brave && o.t[TR.kind] > 50 && ch(0.4)) { e.x.si = X.hold(ev('steppedin', [o.id, s.id], { m: 2, c: [e.i] })); e.x.hp = e.x.si; ST.bump(s, o, 15, 20); o.rep = clamp(o.rep + 3, -100, 100); ST.bump1(p, o, -30, -30); p.why['grudge' + o.id] = e.x.si; }
+      else if (!open && ch((brave ? 0.12 : 0.06) + (o.t[TR.kind] > 50 ? 0.03 : 0))) { const pe = policeCall(T, h, p, s, o, e); if (pe > 0) e.x.hp = pe; }
     }
     // Whether she goes, by nerve, family here, money, the children, who has helped, and what the years said of leaving.
-    const go = (0.012 + (e.x.gh != null ? 0.05 : 0) + (e.x.si != null ? 0.07 : 0) + (e.x.wn ? 0.04 : 0) + (kinOut(T, s, h).length ? 0.012 : 0) + (h.sav > 3000 || s.job ? 0.01 : 0) + (kidsAt(h, s).length ? 0.01 : 0)) * clamp(1.4 - s.t[TR.nerve] / 100, 0.4, 1.4) / Math.max(0.7, ST.WY(C.y).shame.divorce);
+    const go = (0.02 + (o ? 0.03 : 0) + (e.x.gh != null ? 0.09 : 0) + (e.x.si != null ? 0.12 : 0) + (e.x.wn ? 0.07 : 0) + (kinOut(T, s, h).length ? 0.012 : 0) + (h.sav > 3000 || s.job ? 0.01 : 0) + (kidsAt(h, s).length ? 0.01 : 0)) * clamp(1.4 - s.t[TR.nerve] / 100, 0.4, 1.4) / Math.max(0.7, ST.WY(C.y).shame.divorce);
     if (ch(go)) hardGo(T, h, p, s, e, e.x.gh != null ? e.x.gh : e.x.si != null ? e.x.si : e.x.hp != null ? e.x.hp : -1);
   };
   ST.hook('hh', (h) => ST.hardMonth(h));
@@ -1512,7 +1530,9 @@
       T.ei[se].x.late = 1; const de = ST.die(p, why === 'child' ? 'the pond behind the house' : cold ? 'the cold' : 'heart failure', [se], h1), d = T.ei[p.dEv != null ? p.dEv : de]; if (d && d.x) d.x.sf = fi.id; ST.mem(fi, d ? d.i : se, -3);
       return se;
     }
-    const fe = X.hold(ev('found', [p.id, fi.id], { m: 3, h: h1, p: l ? l.i : undefined, c: [se], x: { k: why, at: ST.ri(ST.D.FOUNDAT[why].length), n: who.length }, f: 0 }));
+    // Where they turn up fits what was searched (nobody is in a hayloft in the park): D.FOUNDLOT says what kind of place each is.
+    const fk = ST.D.FOUNDLOT[why], fits = fk.map((k, i) => i).filter((i) => !fk[i] || !l || fk[i] === l.k || (fk[i] !== 'farm' && fk[i] !== 'park' && ST.firstLot(fk[i]))), at = fits[ST.ri(fits.length)], fl = fk[at] ? (l && fk[at] === l.k ? l : ST.firstLot(fk[at])) : null;
+    const fe = X.hold(ev('found', [p.id, fi.id], { m: 3, h: h1, p: fl ? fl.i : undefined, c: [se], x: { k: why, at: at, n: who.length }, f: 0 }));
     ST.mem(fi, fe, 3); if (age(p) >= 4) ST.mem(p, fe, 1); fi.rep = clamp(fi.rep + 10, -100, 100); ST.bump1(p, fi, 25, 25);
     p.kids.concat(p.pa, p.sp >= 0 ? [p.sp] : []).forEach((id) => { const q = id >= 0 ? P(id) : null; if (q && here(q) && q !== fi && age(q) >= 5) { ST.bump1(q, fi, 30, 25); ST.mem(q, fe, 2); } });
     if (!fi.nk && ch(0.3)) fi.nk = oneOf(ST.D.FOUNDNK.filter((n) => !T.live.some((id) => P(id).nk === n)).concat(['Scout']));
@@ -1542,7 +1562,7 @@
   };
   ST.TODO.losthunt = (t) => { const p = P(t.p); if (!p || p.d || !here(p) || p.ill) return; const we = X.hold(ev('wander', [p.id], { m: 2, h: 16, c: [t.ev], x: { k: 'hunt' }, f: 0 })); ST.searchFor(p, we, 'hunt', 17); };
   // Where someone is on the night of a search (whereCore, sim5.js): [the lot, the words], or null. Pure.
-  ST.searchAt = (T, p, hour) => { const s = T.search; if (p.id === s.p) return hour >= s.h0 - 1 && hour < s.h1 && p.d !== s.d ? [-2, 'missing'] : null; if (hour < s.h0 || hour > s.h1 || s.pl < 0) return null; return s.who.indexOf(p.id) >= 0 ? [s.pl, 'out searching'] : null; };
+  ST.searchAt = (T, p, hour) => { const s = T.search; if (p.id === s.p) return hour >= s.h0 - 1 && hour < s.h1 && p.d !== s.d ? [-2, 'missing'] : null; if (hour < s.h0 || hour >= s.h1 || s.pl < 0) return null; return s.who.indexOf(p.id) >= 0 ? [s.pl, 'out searching'] : null; };
 
   // ======================= S8-C: growing old in public (R45) =======================
   // From 75 on: a bump with the car, and the keys taken away by a grown child ('keys', p.nodrive 1, for good); supper
@@ -1643,14 +1663,14 @@
   // living here); its teenagers get the crowd they would have (a hash); no crazes on record. Never rolls.
   const init14 = X.init; X.init = (T) => { init14(T); T.cls = {}; T.cz = []; T.pv = []; T.search = null; };
   const state14 = (T) => { if (!T.cz) T.cz = []; if (!T.cls) T.cls = {}; if (!T.pv) T.pv = []; if (T.search === undefined) T.search = null; };
-  const tidy14 = X.tidy; X.tidy = (T) => { tidy14(T); if ((T.v || 1) >= 14) state14(T); };
+  const tidy14 = X.tidy; X.tidy = (T) => { tidy14(T); if ((T.v || 1) >= 14) { state14(T); for (const y in T.cls) if (+y < T.founded) { T.cls[y].ids.forEach((id) => { if (T.P[id] && T.P[id].cls === +y) T.P[id].cls = 0; }); delete T.cls[y]; } } }; // (an early build of S8 made up classes from before the town)
   // (S8-C: nobody at Pleasant View yet, no search on record; p.nodrive and p.carer read 0 and -1.)
   X.VSTEP[14] = (T) => {
     if (!T.cz) T.cz = []; if (!T.pv) T.pv = []; if (T.search === undefined) T.search = null;
     if (!T.cls || !Object.keys(T.cls).length) {
-      T.cls = {}; const ge = {}, y0 = ST.year(T.founded), now = ST.ymd(T.day);
+      T.cls = {}; const ge = {}, y0 = T.founded, fd = ST.dnum(T.founded, 3, 1), now = ST.ymd(T.day); // (T.founded is a year; the first class is the first June of the town)
       T.E.forEach((e) => { if (e.k === 'graduated') ge[ST.year(e.d)] = e; });
-      const jun = {}; for (let y = y0; y <= now.y; y++) { let d = ST.dnum(y, 5, 1); d += (6 - ST.ymd(d).dow + 7) % 7; if (d < T.day && d > T.founded) jun[y] = d; }
+      const jun = {}; for (let y = y0; y <= now.y; y++) { let d = ST.dnum(y, 5, 1); d += (6 - ST.ymd(d).dow + 7) % 7; if (d < T.day && d > fd) jun[y] = d; }
       T.P.forEach((p) => {
         if (p.off) return; const by = ST.year(p.b);
         for (let y = by + 17; y <= by + 19; y++) { const d = jun[y]; if (!d) continue; const a = (d - p.b) / 365.25; if (a < 17.55 || a >= 18.55) continue; if (p.arr > d || (p.d && p.d <= d) || (p.aw && p.aw < d)) continue; const c = T.cls[y] || (T.cls[y] = { ids: [], val: ge[y] && ge[y].x && ge[y].x.val >= 0 ? ge[y].x.val : -1, ev: ge[y] ? X.hold(ge[y].i) : -1 }); c.ids.push(p.id); p.cls = y; break; }
