@@ -279,6 +279,25 @@
   // Deaths of people 60 and over by month (Jan..Dec, mean exactly 1): NCHS deaths by month (Vital Statistics,
   // mortality); January about 1.15, August about 0.90.
   D.DMO = [1.16, 1.10, 1.07, 0.97, 0.94, 0.91, 0.91, 0.90, 0.91, 0.98, 1.05, 1.10];
+  // S8-B (D42): what sweeps the school, [from, to, what every kid is doing, its short name, a word or a thing].
+  D.CRAZES = [
+    [1900, 1974, 'playing marbles', 'marbles'], [1957, 1972, 'swinging a hula hoop', 'hula hoops'], [1960, 1966, 'doing the Twist', 'the Twist'], [1964, 1970, 'trying to grow a Beatles haircut', 'Beatles haircuts'],
+    [1966, 1978, 'folding paper footballs', 'paper footballs'], [1968, 1975, 'clacking those glass balls on a string', 'clackers'], [1973, 1983, 'trading baseball cards at recess', 'baseball cards'], [1975, 1977, 'carrying a pet rock', 'pet rocks'],
+    [1974, 1982, 'saying “dyn-o-mite”', '“dyn-o-mite”'], [1978, 1984, 'wearing roller skates everywhere', 'roller skates'], [1980, 1984, 'twisting one of those puzzle cubes', 'puzzle cubes'], [1983, 1987, 'practicing the moonwalk in the hall', 'the moonwalk'],
+    [1983, 1990, 'wearing friendship pins on their shoes', 'friendship pins'], [1986, 1992, 'snapping slap bracelets', 'slap bracelets'], [1989, 1993, 'ending every sentence with “not”', '“not”'], [1993, 1997, 'trading pogs', 'pogs'],
+    [1995, 1998, 'doing the Macarena', 'the Macarena'], [1996, 2000, 'keeping a pocket pet alive', 'pocket pets'], [1998, 2003, 'trading monster cards', 'monster cards'], [1998, 2004, 'throwing a yo-yo', 'yo-yos'],
+    [2003, 2008, 'wearing rubber wristbands', 'rubber wristbands'], [2005, 2012, 'dueling with pencils', 'pencil fighting'], [2008, 2011, 'trading rubber bands shaped like animals', 'animal bands'], [2010, 2014, 'planking on everything', 'planking'],
+    [2013, 2016, 'making rubber band bracelets', 'loom bracelets'], [2014, 2018, 'flipping water bottles', 'bottle flipping'], [2017, 2018, 'spinning a fidget spinner', 'fidget spinners'], [2016, 2024, 'making slime', 'slime'],
+    [2018, 2028, 'doing the same dance into a phone', 'the phone dance'], [2023, 2040, 'trading stickers', 'stickers'], [2027, 2060, 'playing marbles again', 'marbles'], [2029, 9999, 'folding paper footballs', 'paper footballs'], [2031, 9999, 'throwing a yo-yo', 'yo-yos']];
+  // What a kid said when something was good, by the year they turned sixteen ([from, to, words]); it stays with them.
+  D.SLANG = [[0, 1939, ['swell', 'the bee’s knees', 'keen']], [1940, 1952, ['swell', 'neato', 'solid']], [1953, 1963, ['neat', 'the most', 'boss']], [1964, 1972, ['groovy', 'far out', 'outta sight']], [1973, 1980, ['far out', 'dynamite', 'right on']],
+    [1981, 1988, ['rad', 'gnarly', 'totally awesome']], [1989, 1995, ['da bomb', 'all that', 'phat']], [1996, 2003, ['da bomb', 'off the hook', 'tight']], [2004, 2011, ['sick', 'epic', 'beast']], [2012, 2018, ['lit', 'on fleek', 'goals']], [2019, 2030, ['fire', 'bussin', 'a vibe']], [2031, 9999, ['fire', 'prime', 'a whole vibe']]];
+  // S8-B (R37): where someone who moved away writes home from, and what goes in a letter with no news in it.
+  D.FARTOWN = ['Tulsa', 'Dayton', 'Wichita', 'Fresno', 'Fort Wayne', 'Omaha', 'Lubbock', 'Duluth', 'Reno', 'Knoxville', 'Toledo', 'Spokane', 'Amarillo', 'Akron', 'Mobile', 'Sioux Falls', 'Baton Rouge', 'Peoria', 'Boise', 'Macon'];
+  D.FARJOB = ['driving a delivery route', 'at a tire plant', 'in an insurance office', 'at the airport', 'roofing houses', 'in a hospital laundry', 'at a big hotel', 'selling cars', 'on a rail crew', 'in a warehouse', 'at the phone company', 'keeping books for a dentist'];
+  D.LETTER = ['the car died and the job is fine', 'it rained all month', 'the neighbor plays the trumpet, badly', 'work is work', 'nobody there can make a pie', 'the rent went up again', 'a tooth came out and the dentist cost a week’s pay', 'the apartment has a view of another apartment'];
+  // S8-B (R39): the crowds at school, how people say them.
+  D.CROWDS = { farm: 'the farm kids', jocks: 'the jocks', band: 'the band kids', smokers: 'the smokers', church: 'the church kids' };
   // Days the whole country stopped: [year, month (0-11), day, hour, key].
   D.WORLDDAYS = [[1969, 6, 20, 21, 'moon'], [1974, 7, 8, 21, 'nixon'], [1986, 0, 28, 11, 'shuttle'], [2001, 8, 11, 8, 'towers'], [2020, 2, 13, 18, 'lockdown']];
 })(typeof window !== 'undefined' ? (window.ST = window.ST || {}) : (global.ST = global.ST || {}));

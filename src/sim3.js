@@ -735,6 +735,7 @@
     if (!grads.length) return;
     const val = grads.slice().sort((a, b) => (b.gp || 0) - (a.gp || 0) || b.t[TR.wit] - a.t[TR.wit])[0];
     const e = ev('graduated', grads.slice(0, 10).map((p) => p.id), { m: 2, p: find('school').i, h: 14, x: { n: grads.length, val: val.id }, f: 2 });
+    ST.classOf(C.y, grads, val, e); // the class, for good (S8-B, R38, sim10.js)
     const idle = adultsHere().filter((p) => p.st === 'jobless').length;
     let away = 0;
     grads.forEach((p) => {
@@ -844,6 +845,7 @@
       ev('parade', old ? [old.id] : [], { m: 1, h: 10, x: { a: old ? Math.floor(age(old)) : 0, mayor: mayor, mv: C.d === 5 ? 1 : 0 } });
       T.live.forEach((id) => { const p = P(id); p.n[2] = Math.min(100, p.n[2] + 8); });
     }
+    if (C.m === 6 && C.dow === 6 && C.d >= 15 && C.d <= 21) ST.reunions(); // class reunions (S8-B, R38)
     if (C.m === 7 && ((C.dow === 6 && C.d >= 8 && C.d <= 14 && !bad(C.day)) || (C.dow === 0 && C.d >= 9 && C.d <= 15 && bad(C.day - 1)))) {
       const bakers = adultsHere().filter((p) => p.t[TR.soc] > 40 && age(p) > 25), F = T.fair;
       if (bakers.length) {
@@ -1008,7 +1010,7 @@
     return [x[0].replace('{he}', pst && pst.sex === 'f' ? 'she' : 'he'), x[3] && x[3].h];
   };
   // [text, when]: the work a moment shows has to be a working day for it.
-  const WORKM = { 'line worker': '{0} pulled a double at the mill.', foreman: '{0} sent the whole line home early, on the clock.', machinist: '{0} got line two running with a part from a lawnmower.', teacher: ['{0} kept the whole class in at recess.', { term: 1, h: 12 }], coach: ['{0} ran the team until dark.', { term: 1, h: 19 }], server: '{0} got a twenty-dollar tip from a stranger passing through.', cook: '{0} tried a new special. It did not catch on.', bartender: ['{0} cut somebody off and drove him home.', { h: 23 }], cashier: '{0} caught a kid pocketing candy and paid for it herself.', mechanic: '{0} fixed a stranger’s radiator and wouldn’t take a dime.', nurse: ['{0} sat with a patient long after the shift ended.', { h: 19 }], doctor: '{0} made a house call out on the county road.', deputy: '{0} pulled someone over for a taillight and let it go with a warning.', 'police chief': '{0} drove the same loop through town three times.', pastor: ['{0} rewrote Sunday’s sermon on Saturday night.', { dow: [6], h: 22 }], farmhand: '{0} chased a loose cow down the county road.', librarian: '{0} waived every late fee in town for a day.', 'road crew': '{0} patched the pothole on Elm. Again.', owner: ['{0} swept the front walk before opening, same as every day.', { h: 7 }], 'town clerk': '{0} found a zoning map from 1971 and got lost in it.', teller: '{0} counted the drawer four times and came up a dollar over.', baker: ['{0} was up at three to get the bread in.', { h: 5 }], stylist: '{0} heard everything there was to hear, and said none of it.' };
+  const WORKM = { 'line worker': '{0} pulled a double at the mill.', foreman: '{0} sent the whole line home early, on the clock.', machinist: '{0} got line two running with a part from a lawnmower.', teacher: ['{0} kept the whole class in at recess.', { term: 1, h: 12 }], coach: ['{0} ran the team until dark.', { term: 1, h: 19 }], server: '{0} got a twenty-dollar tip from a stranger passing through.', cook: '{0} tried a new special. It did not catch on.', bartender: ['{0} cut somebody off and drove them home.', { h: 23 }], cashier: '{0} caught a kid pocketing candy and paid for it herself.', mechanic: '{0} fixed a stranger’s radiator and wouldn’t take a dime.', nurse: ['{0} sat with a patient long after the shift ended.', { h: 19 }], doctor: '{0} made a house call out on the county road.', deputy: '{0} pulled someone over for a taillight and let it go with a warning.', 'police chief': '{0} drove the same loop through town three times.', pastor: ['{0} rewrote Sunday’s sermon on Saturday night.', { dow: [6], h: 22 }], farmhand: '{0} chased a loose cow down the county road.', librarian: '{0} waived every late fee in town for a day.', 'road crew': '{0} patched the pothole on Elm. Again.', owner: ['{0} swept the front walk before opening, same as every day.', { h: 7 }], 'town clerk': '{0} found a zoning map from 1971 and got lost in it.', teller: '{0} counted the drawer four times and came up a dollar over.', baker: ['{0} was up at three to get the bread in.', { h: 5 }], stylist: '{0} heard everything there was to hear, and said none of it.' };
   function moments() {
     const T = ST.T; if (!T.mused) { T.mused = {}; T.mwho = {}; }
     const n = 3 + ri(4), pl = (k) => { const l = T.L.find((x) => x.k === k && !(x.biz && x.biz.closed)); return l ? l.i : undefined; };

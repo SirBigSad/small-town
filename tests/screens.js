@@ -1475,7 +1475,7 @@ ST.GUIDE.forEach((c, i) => draw('guide ' + c[0], () => UI.guide(A), () => { V.ar
   // The night shift (seeds 7 and 11 at 2176): Town records named "the year 2206", a count of everyone who ever lived
   // there. Counts are written with commas, so none reads as a year.
   { const r = ST.records(), all = r.find((x) => /^Everyone who ever/.test(x[0])), bur = r.find((x) => /^Buried/.test(x[0]));
-    if (!all || all[1] !== ST.num(T.P.length) + ' people' || !bur || !/^[\d,]+ people$/.test(bur[1]) || ST.num(2206) !== '2,206') bad('Town records counts are not written with commas: ' + JSON.stringify([all, bur])); }
+    if (!all || all[1] !== ST.num(T.P.filter((p) => !p.off).length) + ' people' || !bur || !/^[\d,]+ people$/.test(bur[1]) || ST.num(2206) !== '2,206') bad('Town records counts are not written with commas: ' + JSON.stringify([all, bur])); }
   // Kept close-ups (D112) live outside the town: Z.keep never writes T, and the town has no zk key.
   // (Emptied first: the day strips drawn above may have filled this town's 200.)
   { const before = ST.pack(), ZK = ST.ZK; ZK.d = {}; ZK.key = null; ZK.open(T); const n0 = ZK.count(), a = Z.keep('test:a', T.day - 3, () => [7, 'x']), b = Z.keep('test:a', T.day - 3, () => [9, 'y']);
@@ -2763,6 +2763,55 @@ ST.GUIDE.forEach((c, i) => draw('guide ' + c[0], () => UI.guide(A), () => { V.ar
   } catch (x) { bad('threw: ' + x.message + ' ' + (x.stack || '').split('\n').slice(1, 3).join(' ')); } finally { W.softOn = soft0; ST.T = T0; ST.C = C0; W.use(A); W.cache.clear(); }
   if (ST.pack() !== before) bad('the S8-A checks changed the town');
   console.log('S8-A: someone under 18 expecting drawn everywhere with nothing said that should not be, the new kinds, the family card, ' + n + ' checks.');
+}
+// S8-B (R37, R38, R39, D42): the ones who left (the letters, in order, on their page; none of their families in a list),
+// a class with its couple, its dead and its reunions, the crowds, a first car, the cars on Main and the craze. On a copy.
+{
+  const bad = (w) => { fails++; console.log('FAIL S8-B: ' + w); }, W = ST.W, D = ST.D, before = ST.pack(), T0 = ST.T, C0 = ST.C, txt2 = (h) => String(h).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' '); let n = 0;
+  const SEXRE = new RegExp('\\b(' + D.SEXW.join('|') + ')\\b', 'i'), soft0 = W.softOn;
+  try {
+    const TC = ST.T = ST.unpack(ST.pack()), day = TC.day, L = TC.live.map(P).filter((q) => ST.here(q) && !q.aw);
+    const dr = (name, fn, set) => { const H2 = DA.harness(ST, TC, { quiet: true }); W.use(H2.A); W.cache.clear(); try { const h = H2.draw(name, () => fn(H2.A), () => set && set(H2.V)); if (H2.fails) bad(H2.bad.join('; ')); return h; } finally { W.use(A); W.cache.clear(); } };
+    const mk = (o) => ST.ev(o.k, o.w, { m: o.m || 2, c: o.c || [], x: o.x || {}, h: 0, p: o.p }), ok8 = (w, c) => { if (c) n++; else bad(w); };
+    // Someone away with a father or mother here.
+    const gone = TC.P.find((q) => q.aw && !q.d && !q.off && !q.jail && q.awWhy !== 'college' && q.awWhy !== 'enlisted' && q.pa.some((id) => id >= 0 && ST.here(P(id)) && !P(id).d));
+    const par = P(gone.pa.find((id) => id >= 0 && ST.here(P(id)) && !P(id).d)), sp = ST.mkPerson({ sex: gone.sex === 'm' ? 'f' : 'm', ln: gone.ln, b: gone.b, pa: [-1, -1] }), kid = ST.mkPerson({ sex: 'm', ln: gone.ln, b: day - 2000, pa: gone.sex === 'f' ? [gone.id, sp.id] : [sp.id, gone.id] });
+    [sp, kid].forEach((q) => { q.off = 1; q.aw = day; q.hh = -1; q.arr = day; });
+    const w0 = mk({ k: 'awaywed', w: [gone.id, sp.id], x: { t: 0 } }), AW = [w0, mk({ k: 'awaybaby', w: [gone.id, kid.id], x: { s: 'm' }, c: [w0] }), mk({ k: 'awaydiv', w: [gone.id, sp.id], x: { yrs: 3 }, c: [w0] }), mk({ k: 'awayjob', w: [gone.id], m: 1, x: { lost: 1 } }), mk({ k: 'awayjob', w: [gone.id], m: 1, x: { j: 2 } }), mk({ k: 'awayill', w: [gone.id], x: { k: 'cancer' } }), mk({ k: 'awaywid', w: [gone.id, sp.id], x: { c: 'a stroke' }, c: [w0] })];
+    const LT = AW.map((i) => mk({ k: 'letter', w: [gone.id, par.id], m: 1, c: [i] })).concat([mk({ k: 'letter', w: [gone.id, par.id], m: 1, c: [w0], x: { call: 1 } }), mk({ k: 'letter', w: [gone.id, par.id], m: 1, x: { w: 0 } })]);
+    const pg = txt2(dr('s8b away', (A2) => UI.person(A2), (V2) => { V2.arg = gone.id; V2.tab = 'now'; V2.more = 3; }));
+    ok8('no A life away on ' + ST.full(gone), pg.indexOf('A life away') >= 0 && pg.indexOf('got a letter from') > 0); LT.concat(AW).forEach((i) => { const e = TC.ei[i], t = ST.text(e); if (!t || t === e.k || BAD.test(t) || / away\.$|someone/.test(t)) bad(e.k + ' reads “' + t + '”'); else n++; if (process.env.SHOW) console.log('  ' + t + ' | ' + W.headline(e)); });
+    [['away', 0], ['all', 0]].forEach((f) => { const t = txt2(dr('s8b people', (A2) => UI.people(A2), (V2) => { V2.pf = f[0]; V2.plaz = 9999; })); ok8('someone who never lived here is in People, ' + f[0], t.indexOf(ST.full(kid)) < 0 && t.indexOf(ST.full(sp)) < 0); });
+    ok8('no job line for someone who never lived here', ST.jobLine(kid) === 'Never lived here');
+    // A class: the couple, the one who died young, the list, the reunion.
+    const sch = TC.L.find((l) => l.k === 'school'), y = +Object.keys(TC.cls).find((v) => TC.cls[v].ids.length >= 3), cl = TC.cls[y], a1 = P(cl.ids[0]), b1 = P(cl.ids[1]);
+    const we = mk({ k: 'wedding', w: [a1.id, b1.id], m: 3 }), re = mk({ k: 'reunion', w: cl.ids.slice(), x: { y: y, n: cl.ids.length, yr: 10, aw: 1, gone: [] }, p: sch.i });
+    const dead = TC.P.find((q) => q.d && q.bur && cl.ids.indexOf(q.id) < 0), g0 = TC.ei[cl.ev].d; dead.b = g0 - 6580; dead.d = g0 - 1500; dead.arr = dead.b;
+    const cz = [0, day - 100, L[0].id, 5]; TC.cz = (TC.cz || []).concat([cz]);
+    const st = L.filter((q) => q.st === 'student' && ST.age(q, day) >= 13); st.forEach((q, i) => { q.ch = q.ch || {}; q.ch.crowd = Object.keys(D.CROWDS)[i % 5]; });
+    const sp8 = txt2(dr('s8b school', (A2) => UI.place(A2), (V2) => { V2.arg = sch.i; V2.cls = y; }));
+    ok8('the school page has no class of ' + y, sp8.indexOf('Class of ' + y) >= 0 && cl.ids.every((id) => sp8.indexOf(P(id).fn) >= 0)); ok8('no class couple', sp8.indexOf('The class couple: ') >= 0); ok8('no line for ' + ST.full(dead), sp8.indexOf('would have been in this class') >= 0); ok8('no reunions on the school page', sp8.indexOf('met in the gym') >= 0);
+    if (!TC.flags.schoolClosed) { ok8('no craze on the school page', new RegExp('This year ' + ST.UI.esc(D.CRAZES[0][3]), 'i').test(sp8) && sp8.indexOf('started by') >= 0); ok8('no crowds on the school page', sp8.indexOf('The crowds') >= 0 && /The farm kids · \d/.test(sp8)); }
+    const liver = TC.P.find((q) => q.cls === y && !q.d) || a1; ok8('no Class of on the Story tab', txt2(dr('s8b story', (A2) => UI.person(A2), (V2) => { V2.arg = liver.id; V2.tab = 'life'; })).indexOf('Class of ' + y) >= 0);
+    ok8('no class reunions in Past years', txt2(dr('s8b past', (A2) => UI.paper(A2), (V2) => { V2.pr = 'all'; })).indexOf('Class reunions') >= 0);
+    // A teen: the crowd, a first car, a Friday night on Main; the new kinds with Grown-up content on and off.
+    const t1 = st.find((q) => HH(q)) || st[0], t2 = st.find((q) => q !== t1), h1 = HH(t1); t1.b = t2.b = day - 6100; t1.drv = day - 50; h1.truck2 = { mk: 'Ford', y: 1998, c: 40, col: 0, d: day, who: t1.id };
+    ok8('no Runs with', txt2(dr('s8b teen', (A2) => UI.person(A2), (V2) => { V2.arg = t1.id; V2.tab = 'now'; })).indexOf('Runs with ' + D.CROWDS[t1.ch.crowd].replace(/^t/, 'T')) >= 0); ok8('no first car on the household page', txt2(dr('s8b hh', (A2) => UI.hh(A2), (V2) => { V2.arg = h1.i; })).indexOf('’s first car') >= 0);
+    ok8('Main St does not cruise', ST.cruises(TC, t1)); { let on = 0; const keep = ST.snapshot, sn = ST.snapshot({ day: day, hour: 12 }); ST.snapshot = () => ({ where: Object.assign({}, sn.where, { [t1.id]: { pl: TC.L.find((l) => l.k === 'diner') ? TC.L.find((l) => l.k === 'diner').i : 0, act: 'cruising Main' } }), at: sn.at }); try { on = String(dr('s8b map', (A2) => UI.map(A2))).indexOf('class="cruise"') >= 0; } finally { ST.snapshot = keep; } ok8('no cars on Main on the Map', on); }
+    const pit = mk({ k: 'pit', w: [], m: 1, x: { cr: 'jocks', n: 9 } }), gr = mk({ k: 'grounded', w: [par.id, t1.id], m: 1, x: { d: t2.id } });
+    const EV = [pit, gr, mk({ k: 'ranoff', w: [t1.id], m: 3, c: [gr] }), mk({ k: 'firstkiss', w: [t1.id, t2.id], m: 1, c: [pit] }), mk({ k: 'firstcar', w: [t1.id], m: 1, x: { mk: 'Ford', y: 1998, col: 0 } }), mk({ k: 'craze', w: [t1.id], m: 1, x: { i: 0 } }), re, w0, LT[0], mk({ k: 'returned', w: [gone.id], m: 3, x: { why: 'after the divorce', yrs: 5, nw: [kid.id] }, c: [AW[2]] })];
+    [false, true].forEach((soft) => { W.softOn = soft; W.cache.clear(); EV.forEach((i) => {
+      const e = TC.ei[i], t = ST.text(e), hl = W.headline(e); if (process.env.SHOW && !soft) console.log('  ' + t + ' | ' + hl);
+      if (!t || t === e.k || BAD.test(t) || !ST.CATMAP[e.k]) bad(e.k + ' reads “' + t + '”'); if (e.m >= 3 && (!hl || BAD.test(hl))) bad(e.k + ' has no headline');
+      const fp = e.w.map((id) => ST.diary(P(id), day, { day: day, hour: 23 }).map((x) => x.t).join(' ')).join(' '), page = txt2(dr('s8b event ' + e.k, (A2) => UI.event(A2), (V2) => { V2.arg = i; }));
+      if (BAD.test(fp)) bad(e.k + '’s diary reads “' + fp + '”'); if (e.w.some((id) => ST.age(P(id), day) < 18)) [t, hl, fp, page].forEach((s) => { const m = SEXRE.exec(s); if (m) bad(e.k + ' says “' + m[0] + '” about someone under 18'); });
+      const say = W.catchSay({ kind: 'one', e: e, evs: [e], key: 'k' + e.k }, 0); if (!say || !say.text || BAD.test(say.text)) bad(e.k + ': Roger says ' + (say && say.text)); else n++; }); });
+    W.softOn = soft0; ok8('coming home does not say who came along', /with a boy nobody had met/.test(ST.text(TC.ei[EV[9]])) && /nobody’s met|back seat/.test(W.catchSay({ kind: 'one', e: TC.ei[EV[9]], evs: [TC.ei[EV[9]]], key: 'kr' }, 0).text));
+    // Old slang slips out when two people talk.
+    let sl = 0; for (let k = 0; k < 40 && sl < 3; k++) for (let i = 0; i < L.length && sl < 3; i++) { const a2 = L[i], b2 = L[(i * 7 + k) % L.length]; if (a2 === b2 || ST.age(a2, day) < 30 || ST.age(b2, day) < 20) continue; const tk = ST.talk(a2, b2, { day: day, hour: 18 }, k); if (tk.topic === 'Old words') { sl++; if (!ST.slang(a2).some((s) => tk.lines[0].t.toLowerCase().indexOf(s) >= 0) || BAD.test(JSON.stringify(tk))) bad('slang reads ' + JSON.stringify(tk.lines)); } } ok8('nobody slips into old slang', sl >= 1);
+  } catch (x) { bad('threw: ' + x.message + ' ' + (x.stack || '').split('\n').slice(1, 3).join(' ')); } finally { W.softOn = soft0; ST.T = T0; ST.C = C0; W.use(A); W.cache.clear(); }
+  if (ST.pack() !== before) bad('the S8-B checks changed the town');
+  console.log('S8-B: letters home, a class and its reunion, the crowds, a first car, the craze and old slang, ' + n + ' checks.');
 }
 fails += H.fails; drawn += H.drawn;
 console.log(drawn + ' screens drawn.');

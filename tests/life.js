@@ -278,6 +278,7 @@ function finish(T, c) {
   if (T.yr) { const Y = yr(c, ST.C.y); Y.b = T.yr.b; Y.d = T.yr.d; Y.mar = T.yr.mar; Y.div = T.yr.div; }
   for (let i = 0; i < T.P.length; i++) {
     const p = T.P[i];
+    if (p.off) continue; // born or married away, never here (S8-B)
     if (p.arr && p.arr > c.day0 && p.arr !== p.b) { const Y = yr(c, ST.year(p.arr)); Y.in = (Y.in || 0) + 1; }
     if (p.aw && p.aw > c.day0) { const Y = yr(c, ST.year(p.aw)); Y.out = (Y.out || 0) + 1; }
   }
@@ -285,7 +286,7 @@ function finish(T, c) {
   // names given before the name's first decade less ten years (D.FYM / D.FYF).
   const nb = {};
   for (let i = 0; i < T.P.length; i++) {
-    const p = T.P[i]; if (p.arr !== p.b || p.b <= c.day0) continue;
+    const p = T.P[i]; if (p.off || p.arr !== p.b || p.b <= c.day0) continue;
     const y = ST.year(p.b), dec = decOf(y), o = nb[dec] || (nb[dec] = { m: {}, f: {}, n: 0, boys: 0, jr: 0, early: 0 });
     const sx = p.sex === 'm' ? 'm' : 'f'; o[sx][p.fn] = (o[sx][p.fn] || 0) + 1; o.n++;
     const fy = (sx === 'm' ? D.FYM : D.FYF) || {};
@@ -298,7 +299,7 @@ function finish(T, c) {
   // only those already dead made the recent decades short by construction, the 2030s at most ten years.)
   const wcens = {};
   for (let i = 0; i < T.P.length; i++) {
-    const p = T.P[i]; if (p.sex !== 'f' || p.wid == null || p.wid < 0) continue; const h = T.P[p.wid]; if (!h || !h.d || h.d < c.day0 || (p.d && h.d > p.d) || (p.aw && p.aw < h.d)) continue;
+    const p = T.P[i]; if (p.off || p.sex !== 'f' || p.wid == null || p.wid < 0) continue; const h = T.P[p.wid]; if (!h || !h.d || h.d < c.day0 || (p.d && h.d > p.d) || (p.aw && p.aw < h.d)) continue;
     const d = decOf(ST.year(h.d)), dead = p.d && !p.aw, end = dead ? p.d : p.aw ? p.aw : T.day, t = Math.round((end - h.d) / 365.25 * 10) / 10;
     if (dead) (wyrs[d] = wyrs[d] || []).push(t); else (wcens[d] = wcens[d] || []).push(t);
   }

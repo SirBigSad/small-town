@@ -81,7 +81,7 @@
 
   // ---- what happened, in a sentence. F.p(id) writes a person's name (plain, or as a link on screen).
   const PLAIN = { p: (id, label) => { const p = P(id); return label || (p ? ST.full(p) : 'someone'); }, f: (id) => { const p = P(id); return p ? p.fn : 'someone'; } };
-  const whyLeft = { 'to find work': 'to find work', 'the city': 'for the city', 'nowhere to live': 'because there was nowhere to live', 'after the divorce': 'after the divorce', 'after losing the house': 'after losing the house', orphaned: 'to live with relatives', 'gone after jail': 'after jail', 'to be near family': 'to be near family', 'a fresh start': 'for a fresh start', 'a job elsewhere': 'to be nearer work' };
+  const whyLeft = { 'to find work': 'to find work', 'the city': 'for the city', 'nowhere to live': 'because there was nowhere to live', 'after the divorce': 'after the divorce', 'after losing the house': 'after losing the house', orphaned: 'to live with relatives', 'gone after jail': 'after jail', 'to be near family': 'to be near family', 'a fresh start': 'for a fresh start', 'a job elsewhere': 'to be nearer work', 'ran off to Milford': 'for Milford' };
   ST.whyLeft = whyLeft;
   // ---- names as they were on the day. A wife may take her husband's name at a wedding and go back to her own after a
   // divorce; those events keep the name she had before (x.ln0), so old news names people as the town knew them then.
@@ -91,7 +91,7 @@
     const T = ST.T, key = T.seed + ':' + T.eid + ':' + T.E.length;
     if (key === lnKey && lnT === T) return lnIdx;
     lnIdx = {}; lnKey = key; lnT = T;
-    T.E.forEach((e) => { if (e.k === 'wedding' || e.k === 'divorce') e.w.forEach((id) => { const p = P(id); if (p && p.sex === 'f') (lnIdx[id] = lnIdx[id] || []).push(e); });
+    T.E.forEach((e) => { if (e.k === 'wedding' || e.k === 'divorce' || e.k === 'awaywed' || e.k === 'awaydiv') e.w.forEach((id) => { const p = P(id); if (p && p.sex === 'f') (lnIdx[id] = lnIdx[id] || []).push(e); });
       else if (e.k === 'adoptedout' && e.x && e.x.kl) e.x.kl[0].forEach((id) => { (lnIdx[id] = lnIdx[id] || []).push(e); }); }); // (a baby takes the new family's name, S8-A)
     return lnIdx;
   };
@@ -308,7 +308,8 @@
   ST.jobLine = (p) => {
     const T = ST.T, a = ageAt(p);
     if (p.d) return 'Died ' + ST.year(p.d) + (p.d - p.b < 365.25 && ST.babyLived ? ', ' + ST.babyLived(p, p.d) + ' old' : ' at ' + ST.age(p));
-    if (p.aw) return p.jail ? 'In the county jail' : ({ college: 'Away at college', enlisted: 'In the service' }[p.awWhy] || 'Moved away in ' + ST.year(p.aw));
+    if (p.off) return 'Never lived here';
+    if (p.aw) return p.jail ? 'In the county jail' : ('ran off to Milford' === p.awWhy ? 'Ran off to Milford' : 0) || ({ college: 'Away at college', enlisted: 'In the service' }[p.awWhy] || 'Moved away in ' + ST.year(p.aw));
     // A later shift at the mill (S4-B, R6): "Line worker at Ashby Mill, nights".
     if (p.job) return p.job.role === 'owner' ? 'Owns ' + ST.plName(T.L[p.job.pl]) : p.job.role.replace(/^./, (c) => c.toUpperCase()) + ' at ' + ST.plName(T.L[p.job.pl]) + (p.job.sh && T.L[p.job.pl].k === 'mill' ? (p.job.sh === 2 ? ', nights' : ', second shift') : '');
     if (p.st === 'commute') return 'Works at ' + p.com.what + ' in ' + p.com.town;
@@ -319,7 +320,7 @@
     const mo = p.jl ? Math.max(1, Math.round((T.day - p.jl) / 30)) : 0;
     return 'Out of work' + (mo ? ' ' + mo + (mo === 1 ? ' month' : ' months') : '');
   };
-  ST.originLine = (p) => (p.nat ? 'Born here' : p.arr <= ST.dnum(ST.T.founded, 3, 1) ? 'A founding family' : 'Came in ' + ST.year(p.arr));
+  ST.originLine = (p) => (p.off ? 'Never lived here' : p.nat ? 'Born here' : p.arr <= ST.dnum(ST.T.founded, 3, 1) ? 'A founding family' : 'Came in ' + ST.year(p.arr));
   // Everyone a person has been married to: { now: [id], late: [ids who died married to them], ex: [ids divorced] }.
   // A husband or wife who died keeps their place even after the one left behind marries again.
   ST.spouses = (p) => {
@@ -452,7 +453,7 @@
     T.P.forEach((p) => { if (p.d === now.day && ST.aliveAt(p, now) && !where[p.id] && !p.aw) where[p.id] = { pl: p.hh0 != null && T.H[p.hh0] ? T.H[p.hh0].pl : -1, act: 'at home' }; });
     if (!Z) for (let i = T.E.length - 1; i >= 0; i--) { const e = T.E[i]; if (e.d < now.day) break; if (e.d === now.day && e.p != null && e.p >= 0 && now.hour >= e.h && now.hour < e.h + 2 && ['wedding', 'funeral', 'vote', 'argue', 'fight', 'graduated', 'pageant', 'confront', 'election'].indexOf(e.k) >= 0) e.w.forEach((id) => { if (where[id]) where[id] = { pl: e.p, act: e.k === 'wedding' ? 'at the wedding' : e.k === 'funeral' ? 'at the funeral' : e.k === 'vote' ? 'at the council meeting' : e.k === 'argue' ? 'in an argument' : where[id].act, ev: e.i }; }); }
     // In the small hours someone up at home is not asleep (S4-B, D2: the lit window on the Map says the same).
-    if ((now.hour >= 23 || now.hour < 6) && ST.awake) ST.awake(T, now.day, now.hour).forEach((x) => { const w = where[x[0]]; if (w && w.act === 'asleep' && AWAKEW[x[1]]) where[x[0]] = Object.assign({}, w, { act: 'awake', aw: x[1] }); });
+    if ((now.hour >= 23 || now.hour < 6) && ST.awake) ST.awake(T, now.day, now.hour).forEach((x) => { const w = where[x[0]]; if (w && w.act === 'asleep' && x[1] === 'out') where[x[0]] = { pl: -2, act: 'out late, and nobody at home knows' }; else if (w && w.act === 'asleep' && AWAKEW[x[1]]) where[x[0]] = Object.assign({}, w, { act: 'awake', aw: x[1] }); });
     Object.keys(where).forEach((id) => { const pl = where[id].pl; (at[pl] = at[pl] || []).push(+id); });
     snapKey = key; snap = { where: where, at: at };
     return snap;
@@ -697,6 +698,13 @@
         kid: [['How’s living with the kids?', 'They mean well.'], ['Settled in at the new place?', 'It isn’t home. But it’s close.']] };
       const q = AFTQ[af] && !(af === 'rel' && ra[0] < 10) ? pickOne(AFTQ[af], 41) : null;
       if (q) { out.topic = 'How it’s going'; out.ev = b.aft[1] > 0 && T.ei[b.aft[1]] ? b.aft[1] : -1; A(q[0]); B(q[1]); return out; }
+    }
+    // 1c. The slang they had at sixteen slips out (S8-B, D42), and now and then they hear themselves.
+    if (ST.slang && aa >= 13 && ab >= 13 && ra[0] > -10 && ST.hash(a.id, b.id, seed + 57) < (aa < 20 ? 0.12 : 0.05)) {
+      const wd = ST.slang(a), s0 = wd[Math.floor(ST.hash(a.id, seed, 58) * wd.length)], S0 = s0.replace(/^./, (x) => x.toUpperCase()), cz = aa < 20 && a.st === 'student' && ST.crazeNow ? ST.crazeNow(T, day) : null;
+      out.topic = 'Old words';
+      if (aa < 20) { out.topic = 'School'; const same8 = Math.abs(aa - ab) < 5; if (cz && D.CRAZES[cz[0]]) { A('Everybody’s into ' + D.CRAZES[cz[0]][3] + '. It’s ' + s0 + '.'); B(same8 ? 'It was better before everybody did it.' : 'It’s what?'); } else { A('That is ' + s0 + '.'); B(same8 ? 'So ' + s0 + '.' : 'I’ll take your word for it.'); } return out; }
+      if (aa >= 28) { A(pickOne(['That is ' + s0 + '. Wait. Why did I say that?', S0 + '. Nobody says that anymore, do they.', 'We used to say ' + s0 + '. We said it about everything.'], 59)); B(ab < 20 ? 'Please don’t.' : ST.slang(b)[0] === wd[0] ? 'I still say it.' : ab > aa ? 'I never knew what that meant.' : a.sex === 'f' && aa - ab > 15 ? 'You sound like my mother.' : pickOne(['Who says that?', 'You’re showing your age.', 'Please never say that again.'], 60)); return out; }
     }
     // 2. something that just happened. Never the speaker's own news told in the third person (I24): theirs is left out.
     let recent = null; const rc = [];
@@ -998,7 +1006,7 @@
   ST.headline = (e) => ST.text(e).replace(/\.$/, '').replace(/\. .*$/, '');
   // What a small-town paper would print: no secrets, and nothing that is a family's private business
   // (a loan paid back, a promise broken at home, someone dropped from a card game).
-  const PRIVATE = { funeral: 1, moment: 1, argue: 1, favor: 1, help: 1, told: 1, dropped: 1, loan: 1, repaid: 1, unpaid: 1, heirloom: 1, soldtruck: 1, fading: 1, low: 1, confront: 1, stayed: 1, slander: 1, feud: 1, broke: 1, will: 1, drinking: 1, relapse: 1, tight: 1, secondjob: 1, millrumor: 1, bill: 1, ultimatum: 1, soberyears: 1, gaveup: 1, saidflu: 1, sponsor: 1, joinedaa: 1, medbills: 1, sentfor: 1, cameback: 1, stayedaway: 1, regret: 1, caring: 1, soup: 1, nobodycame: 1, skipped: 1, casserole: 1, forbidden: 1, boycott: 1, miscarried: 1, stillborn: 1, toldparents: 1, leftschool: 1, grandmaraised: 1, adoptedout: 1, boyleft: 1, fostered: 1, calledoff: 1 };
+  const PRIVATE = { funeral: 1, moment: 1, argue: 1, favor: 1, help: 1, told: 1, dropped: 1, loan: 1, repaid: 1, unpaid: 1, heirloom: 1, soldtruck: 1, fading: 1, low: 1, confront: 1, stayed: 1, slander: 1, feud: 1, broke: 1, will: 1, drinking: 1, relapse: 1, tight: 1, secondjob: 1, millrumor: 1, bill: 1, ultimatum: 1, soberyears: 1, gaveup: 1, saidflu: 1, sponsor: 1, joinedaa: 1, medbills: 1, sentfor: 1, cameback: 1, stayedaway: 1, regret: 1, caring: 1, soup: 1, nobodycame: 1, skipped: 1, casserole: 1, forbidden: 1, boycott: 1, miscarried: 1, stillborn: 1, toldparents: 1, leftschool: 1, grandmaraised: 1, adoptedout: 1, boyleft: 1, fostered: 1, calledoff: 1, awaywed: 1, awaybaby: 1, awaydiv: 1, awayjob: 1, awayill: 1, awaywid: 1, letter: 1, grounded: 1, ranoff: 1, pit: 1, firstkiss: 1, firstcar: 1 };
   // Towns saved before build 5 wrote the Milford game twice: as a game, and again as the rivalry. The game is the copy.
   ST.dupe = (e) => e.k === 'game' && !!ST.T.ei[e.i + 1] && ST.T.ei[e.i + 1].k === 'rivalry' && ST.T.ei[e.i + 1].d === e.d;
   // Hushed: what nobody in town is supposed to know yet. A secret event; an event behind talk that has not gone public
@@ -1078,7 +1086,7 @@
     const best = Object.keys(T.team).sort((a, b) => T.team[b].w - T.team[a].w)[0]; if (best) out.push(['Best season', best + ', ' + T.team[best].w + ' and ' + T.team[best].l, -1]);
     const fam = {}; T.live.map(P).forEach((p) => { fam[p.ln] = (fam[p.ln] || 0) + 1; }); const bf = Object.keys(fam).sort((a, b) => fam[b] - fam[a])[0]; if (bf) out.push(['Biggest family', 'The ' + bf + ' family, ' + fam[bf] + ' in town', -1]);
     out.push(['Buried at Hillside', num(dead.length) + ' people', -1]);
-    out.push(['Everyone who ever lived here', num(T.P.length) + ' people', -1]);
+    out.push(['Everyone who ever lived here', num(T.P.filter((p) => !p.off).length) + ' people', -1]);
     return out;
   };
 })(typeof window !== 'undefined' ? (window.ST = window.ST || {}) : (global.ST = global.ST || {}));

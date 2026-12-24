@@ -444,7 +444,7 @@
 
   // ---------- Roger's face for a piece of news (E3) ----------
   const SOUPN = ['noodles', 'lasagna', 'ham', 'stew', 'tuna casserole', 'pie', 'chili', 'meatloaf', 'cornbread and beans'];
-  const POSE = { miscarried: 'sad', stillborn: 'sad', toldparents: 'sad', leftschool: 'sad', adoptedout: 'sad', grandmaraised: 'talk', boyleft: 'sad', fostered: 'cheer', adoption: 'cheer', revealed: 'talk', calledoff: 'sad', feudended: 'cheer', forbidden: 'blush', skipped: 'squint', casserole: 'cheer', boycott: 'squint', dream: 'cheer', soberyears: 'cheer', ultimatum: 'sad', benefit: 'cheer', cameback: 'blush', caring: 'talk', soup: 'cheer', backatdiner: 'cheer', medbills: 'sad', death: 'sad', funeral: 'sad', killing: 'sad', crash: 'sad', millaccident: 'sad', fire: 'sad', diagnosed: 'sad', breakup: 'sad', divorce: 'sad', separated: 'sad', birth: 'cheer', expecting: 'cheer', title: 'cheer', homecoming: 'cheer',
+  const POSE = { awaywed: 'blush', awaybaby: 'cheer', awaydiv: 'sad', awayjob: 'talk', awayill: 'sad', awaywid: 'sad', letter: 'talk', reunion: 'cheer', grounded: 'squint', ranoff: 'sad', pit: 'squint', firstkiss: 'blush', firstcar: 'cheer', craze: 'giggle', miscarried: 'sad', stillborn: 'sad', toldparents: 'sad', leftschool: 'sad', adoptedout: 'sad', grandmaraised: 'talk', boyleft: 'sad', fostered: 'cheer', adoption: 'cheer', revealed: 'talk', calledoff: 'sad', feudended: 'cheer', forbidden: 'blush', skipped: 'squint', casserole: 'cheer', boycott: 'squint', dream: 'cheer', soberyears: 'cheer', ultimatum: 'sad', benefit: 'cheer', cameback: 'blush', caring: 'talk', soup: 'cheer', backatdiner: 'cheer', medbills: 'sad', death: 'sad', funeral: 'sad', killing: 'sad', crash: 'sad', millaccident: 'sad', fire: 'sad', diagnosed: 'sad', breakup: 'sad', divorce: 'sad', separated: 'sad', birth: 'cheer', expecting: 'cheer', title: 'cheer', homecoming: 'cheer',
     displaced: 'sad', rebuilt: 'cheer', wedding: 'blush', engaged: 'blush', dating: 'blush', stayed: 'blush', reunited: 'blush', vote: 'megaphone', seat: 'megaphone', mayor: 'megaphone', announce: 'megaphone', election: 'megaphone', budget: 'megaphone', cuts: 'megaphone' };
   W.poseFor = (e) => {
     if (!e) return 'talk';
@@ -532,7 +532,8 @@
     const s = lt('song'); if (s) add(ST.pro(p, 'His') + ' song at 16', '“' + s + '”');
     add('Cats or dogs', PETW[lt('pet')]);
     add('Mornings', lt('early') === 'early' ? 'Up with the sun' : 'Not a morning person');
-    add('Drives', lt('truck')); // (S6-B: the household's truck, the colour the town knows it by)
+    const t2 = p.hh >= 0 && ST.T.H[p.hh] && ST.T.H[p.hh].truck2; // (S8-B: a teen's own first car)
+    if (t2 && t2.who === p.id) add('Drives', ST.truckW(t2)); else add('Drives', lt('truck')); // (S6-B: the household's truck, the colour the town knows it by)
     return out;
   };
   // For someone who has died the card tells them as they were: no "now", the past tense where a line needs it.
@@ -1393,6 +1394,12 @@
     mergeoff: () => 'School merger is off as enrollment comes back',
     mergeplan: (e, x) => 'State wants to merge the school with Milford' + (x.n ? ': ' + x.n + ' students left' : ''),
     millaccident: (e, x, a) => a && a + ' killed at the mill',
+    ranoff: (e, x, a) => a && a + ' runs off to Milford',
+    reunion: (e, x) => 'Class of ' + x.y + ' meets again in the gym',
+    letter: (e, x, a) => a && a + (x.call ? ' calls home' : ' writes home'),
+    pit: () => 'Deputy breaks up a party at the gravel pit',
+    firstcar: (e, x, a) => a && a + '’s first car',
+    awaywed: (e, x, a) => a && a + ' marries far from home',
     millclosed: (e, x) => 'The mill closes' + (x.n ? ': ' + x.n + ' jobs gone in a day' : ''),
     millfight: () => 'Tax break for the mill packs the town hall',
     millnotice: () => 'Notice on the mill gate: sixty days',
@@ -1408,7 +1415,7 @@
     petition: (e, x, a, b) => x.n && (x.rc != null ? (b ? ST.num(x.n) + ' sign to recall ' + b : '') : x.n + ' sign against the bypass'),
     recession: () => 'Hard times: orders dry up across the county',
     // S8-A (R40, R23).
-    expecting: (e, x, a, b) => a && (x.um ? 'A baby on the way for ' + a : b ? a + ' and ' + b + ' are expecting' : a + ' is expecting'),
+    expecting: (e, x, a, b) => a && (x.um ? 'A baby on the way for ' + a : b ? a + ' and ' + b + ' expect a baby' : a + ' expects a baby'),
     toldparents: (e, x, a) => a && a + ' tells the family',
     stillborn: (e, x, a) => a && a + ' loses a baby at birth',
     adoptedout: (e, x, a) => a && P(e.w[1]) && 'A baby goes home with ' + nameAt(e.w[1], e) + ' and ' + (P(e.w[2]) ? nameAt(e.w[2], e) : ''),
@@ -1601,7 +1608,7 @@
   // wedding of the decade, faces of people born here then, and the numbers.
   W.decades = () => W.cache('decades', () => {
     const T = ST.T, nowY = ST.year(T.day), by = {}, dec = (y) => Math.floor(y / 10) * 10;
-    const get = (d) => (by[d] = by[d] || { d: d, mayors: [], big: null, feud: null, wed: null, born: [], bornN: 0, b: 0, died: 0, mar: 0, pop: 0, years: [] });
+    const get = (d) => (by[d] = by[d] || { d: d, mayors: [], big: null, feud: null, wed: null, born: [], bornN: 0, b: 0, died: 0, mar: 0, pop: 0, years: [], reun: [] });
     let mayor = -1;
     const lore = {}; (T.lore || []).forEach((l) => { lore[l.ev] = 1; });
     T.E.forEach((e) => {
@@ -1610,6 +1617,7 @@
       if ((e.k === 'election' || e.k === 'mayor') && P(e.w[0])) { mayor = e.w[0]; if (D0.mayors.indexOf(mayor) < 0) D0.mayors.push(mayor); }
       else if (mayor >= 0 && !D0.mayors.length) D0.mayors.push(mayor);
       if (W.hushed(e) || ST.dupe(e)) return;
+      if (e.k === 'reunion' && e.x) D0.reun.push(e);
       if (ST.printable(e) && e.m >= 3 && (!D0.big || e.m > D0.big.m)) D0.big = e;
       if (e.k === 'feud' && P(e.w[0]) && P(e.w[1]) && (!D0.feud || e.m > D0.feud.m)) D0.feud = e;
       if (e.k === 'wedding' && P(e.w[0]) && P(e.w[1])) { const sc = e.m + (lore[e.i] ? 10 : 0); if (!D0.wed || sc > D0.wedS) { D0.wed = e; D0.wedS = sc; } }
@@ -1628,6 +1636,29 @@
     });
     return out;
   });
+  // S8-B: classes, crowds and the ones who left (R37, R38, R39). Display only, worked out from T.cls, p.cls and events.
+  W.crowd = (p) => { const k = p.ch && p.ch.crowd; return !p.d && !p.aw && k && p.st === 'student' && ST.age(p) >= 13 ? ST.D.CROWDS[k] : ''; };
+  // One class: { y, val, re: its reunions, lines: the two who married, and who died before the caps were thrown }.
+  W.classOf = (y) => {
+    const T = ST.T, c = T.cls && T.cls[y]; if (!c) return null;
+    return W.cache('class' + y, () => {
+      const o = { y: +y, val: c.val >= 0 ? P(c.val) : null, re: [], lines: [] }, inC = {}; c.ids.forEach((id) => { inC[id] = 1; });
+      let wed = null;
+      T.E.forEach((e) => { if (e.k === 'reunion' && e.x && e.x.y === +y) o.re.push(e); else if (!wed && e.k === 'wedding' && inC[e.w[0]] && inC[e.w[1]] && P(e.w[0]) && P(e.w[1])) wed = e; });
+      if (wed) o.lines.push('The class couple: ' + mk(wed.w[0], nameAt(wed.w[0], wed)) + ' and ' + mk(wed.w[1], nameAt(wed.w[1], wed)) + ', married in ' + ST.year(wed.d) + '.');
+      const g = T.ei[c.ev] ? T.ei[c.ev].d : ST.dnum(+y, 5, 5);
+      T.P.forEach((p) => { if (!p.d || p.off || inC[p.id] || p.d >= g || !p.bur || p.arr > p.d) return; const a = (g - p.b) / 365.25; if (a >= 17.55 && a < 18.55 && p.d - p.b > 5 * 365) o.lines.push(mk(p.id, ST.full(p)) + ' would have been in this class. ' + ST.pro(p, 'He') + ' died in ' + ST.year(p.d) + ', at ' + ST.age(p) + '.'); });
+      return o;
+    });
+  };
+  W.classList = (y) => { const T = ST.T, c = T.cls && T.cls[y]; return c ? c.ids.map(P).filter(Boolean).sort((a, b) => a.bn.localeCompare(b.bn) || a.id - b.id).map((p) => ({ p: p, sub: (c.val === p.id ? 'Valedictorian · ' : '') + ST.jobLine(p) })) : []; };
+  // Someone who left: what happened out there and the letters home, in order.
+  const AWAYK = { awaywed: 1, awaybaby: 1, awaydiv: 1, awayjob: 1, awayill: 1, awaywid: 1, letter: 1 };
+  W.awayLife = (p) => {
+    const T = ST.T, evs = T.E.filter((e) => AWAYK[e.k] && (e.w[0] === p.id || (p.off && e.w[1] === p.id && e.k !== 'letter')) && e.d >= (p.aw || 0));
+    const plain = p.d || p.off || p.jail || p.awWhy === 'college' || p.awWhy === 'enlisted';
+    return { evs: evs, line: evs.length && !plain ? 'The last anyone here heard, ' + ST.pro(p, 'he') + ' was in ' + ST.awayTown(p) + '.' : '' };
+  };
   // The census (S1.2-A, Y2): every count the town has made, in plain words, keyed by year. Display only, from T.cen,
   // kept in W.cache for the town day (never on T). Each: { row, prev (the town's previous count with the same numbers),
   // title, head (the year's count), sub ("When the story starts" on the founding count), alone (one home in four is someone
@@ -1810,7 +1841,7 @@
   // A story about one of your people is its own item, first. Two or more births, deaths, weddings, moves or police and
   // court stories make one item each, a step above the biggest of them. Small moments (two or more) come last, oldest
   // first, up to four to a card, each card saying which days it covers. Everything else stays one item per story.
-  const GROUPK = { birth: 'births', death: 'deaths', wedding: 'weddings', arrived: 'moves', left: 'moves', scattered: 'moves', arrest: 'cases', charged: 'cases', verdict: 'cases', jailed: 'cases', questioned: 'cases', confess: 'cases', cold: 'cases', anniv: 'small', lifted: 'small', outburst: 'cases', buck: 'small', firstdeer: 'small', trip: 'small', hens: 'small', rooster: 'small', dogbite: 'cases', witness: 'cases', alibi: 'cases', hedge: 'small', windfall: 'money', keptit: 'money', brokeagain: 'money', loandenied: 'money', boughtrent: 'money', evicted: 'money', underwater: 'money', askedmoney: 'money' };
+  const GROUPK = { birth: 'births', death: 'deaths', wedding: 'weddings', arrived: 'moves', left: 'moves', scattered: 'moves', arrest: 'cases', charged: 'cases', verdict: 'cases', jailed: 'cases', questioned: 'cases', confess: 'cases', cold: 'cases', anniv: 'small', lifted: 'small', letter: 'small', awayjob: 'small', outburst: 'cases', buck: 'small', firstdeer: 'small', trip: 'small', hens: 'small', rooster: 'small', dogbite: 'cases', witness: 'cases', alibi: 'cases', hedge: 'small', windfall: 'money', keptit: 'money', brokeagain: 'money', loandenied: 'money', boughtrent: 'money', evicted: 'money', underwater: 'money', askedmoney: 'money' };
   const GROUPPOSE = { births: 'cheer', deaths: 'sad', weddings: 'blush', moves: 'talk', cases: 'squint', small: 'talk', money: 'cheer' };
   const MONEYBAD = { loandenied: 1, evicted: 1, underwater: 1, brokeagain: 1 };
   // The kind of card a story goes on when there are two or more like it: small moments all go together, last.
@@ -1898,6 +1929,16 @@
     if (k8 === 'boyleft') return { text: v('boyleft', ['He didn’t stay for it.', 'Gone before the baby came.']), pose: 'sad' };
     if (k8 === 'revealed') return { text: v('revealed', ['That one was kept a long time.', 'Some things take years to say.']), pose: 'talk' };
     if (k8 === 'calledoff') return { text: v('calledoff', ['No wedding after all.', 'Somebody will have to call the church.']), pose: 'sad' };
+    // The ones who left, classes and crowds (S8-B).
+    if (k8 === 'returned') { const nw = ((item.e.x && item.e.x.nw) || []).map(P).filter((q) => q && ST.age(q, item.e.d) < 18), q = P(item.e.w[0]); if (nw.length && q) return { text: v('retkid', [q.fn + '’s home, and ' + ST.pro(q, 'he') + ' brought ' + (nw.length > 1 ? 'children' : nw[0].sex === 'm' ? 'a boy' : 'a girl') + ' nobody’s met.', 'New ' + (nw.length > 1 ? 'faces' : 'face') + ' in ' + q.fn + '’s back seat.']), pose: 'cheer' }; }
+    if (k8 === 'letter') return { text: v('letter', item.e.x && item.e.x.call ? ['The phone rang, long distance.', 'Word from away.'] : ['Something in the mailbox that isn’t a bill.', 'Word from away.', 'A letter with a stamp from somewhere else.']), pose: 'talk' };
+    if (k8 === 'awaywed') return { text: v('awaywed', ['Married, and nobody here got to throw rice.', 'A wedding, a long way off.']), pose: 'blush' };
+    if (k8 === 'reunion') return { text: v('reunion', ['Name tags. Everybody pretends not to need them.', 'Same gym, same songs, more gray hair.', 'They put the old yearbook out on a table.']), pose: 'cheer' };
+    if (k8 === 'ranoff') return { text: v('ranoff', ['Somebody’s porch light is staying on tonight.', 'Sixteen is a long year.']), pose: 'sad' };
+    if (k8 === 'grounded') return { text: v('grounded', ['A slammed door on that street.', 'Somebody’s not going anywhere Friday.']), pose: 'squint' };
+    if (k8 === 'pit') return { text: v('pit', ['The gravel pit again.', 'Everybody ran, and everybody got recognized.']), pose: 'squint' };
+    if (k8 === 'firstcar') return { text: v('firstcar', ['Mind the road, everybody.', 'You can hear that one coming.']), pose: 'cheer' };
+    if (k8 === 'craze') { const c = ST.D.CRAZES[item.e.x && item.e.x.i]; return { text: v('craze', [c ? cap(c[3].replace(/^“/, '')).replace(/”$/, '') + '. I give it a year.' : 'I give it a year.', 'I tried it. I don’t have the hands for it.']), pose: 'giggle' }; }
     // A family burned out, or back home again (S0): Roger knows which.
     if (item.kind === 'one' && item.e.k === 'displaced') return { text: v('displaced', [item.e.x && item.e.x.re ? 'No house to go home to, for now.' : 'They lost the house for good.']), pose: 'sad' };
     if (item.kind === 'one' && item.e.k === 'rebuilt') return { text: v('rebuilt', ['Home again, and it smells like new paint.']), pose: 'cheer' };

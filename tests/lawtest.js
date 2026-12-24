@@ -16,7 +16,7 @@ function addPerson(T, o) {
   const base = first(T.P, (p) => p.aw && !p.d && p.sp < 0, 'person away');
   const p = JSON.parse(JSON.stringify(base)), id = T.P.length;
   Object.assign(p, { id: id, fn: 'Zed', ln: 'Lawtest' + id, bn: 'Lawtest' + id, pa: [-1, -1], sp: -1, ex: [], kids: [], hh: -1, job: null, r: {}, mem: [], kn: null, ko: null,
-    dt: -1, dts: 0, g: null, preg: null, after: null, wid: null, wid0: null, reg: -1, d: 0, arr: T.day - 10, aw: T.day - 10, hc: null, eng: 0, sep: 0, fv: null, fe: null, md: 0, mdh: '', sx: 0, sxm: 0, fool: 0, gl: null, lw: 0, lwm: 0, chg: null, tf: -1, tm: -1, tfe: 0, adp: 0 }, o || {});
+    dt: -1, dts: 0, g: null, preg: null, after: null, wid: null, wid0: null, reg: -1, d: 0, arr: T.day - 10, aw: T.day - 10, hc: null, eng: 0, sep: 0, fv: null, fe: null, md: 0, mdh: '', sx: 0, sxm: 0, fool: 0, gl: null, lw: 0, lwm: 0, chg: null, tf: -1, tm: -1, tfe: 0, adp: 0, off: 0, cls: 0, ltr: 0 }, o || {});
   Object.assign(p, { low: 0, lw: 0, lwm: 0, aft: null, ment: -1 }); // (the one copied may be in a low stretch, S4-C's towns)
   T.P.push(p); return p;
 }

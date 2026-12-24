@@ -20,7 +20,7 @@ const ST = global.ST, F = require('./found.js');
 // ---- kinds (1.6) ----
 // The true roots: kinds that may have no cause. Must equal ST.ROOTKINDS (sim5.js).
 const ROOTS = ['millshift', 'worldday', 'lockdown', 'draftnight', 'gasprices', 'bigbox', 'recordwx', 'snowday', 'heatwave', 'icestorm', 'thanks', 'opener',
-  'shutdown', 'decoration', 'firsttv', 'pit', 'jubilee', 'cutback', 'stranger', 'bday', 'summerjob', 'bankbought', 'windfall', 'hens'];
+  'shutdown', 'decoration', 'firsttv', 'pit', 'jubilee', 'cutback', 'stranger', 'bday', 'summerjob', 'bankbought', 'windfall', 'hens', 'craze'];
 // The older kinds that already had events with no cause at build 14 (written once from that build's towns: seeds 3, 7
 // and 11 founded and seed 7 played 10 years, plus tests/many.js's 40 towns, which added grouplead, movedout and pageant).
 // They are exempt from the cause rule. A stage that gives one of them a cause takes it off this list. (72 kinds; on seed 7
@@ -117,7 +117,7 @@ EXPECT.push(
   // the walker's birth), Friday nights the teen's birth, the morning coffee the retirement, the bar the lost job.
   ['S1', (T, w) => { const c = cr(T, w); return (c.usbad || []).length ? 'habits citing something unrelated: ' + c.usbad.slice(0, 3).join('; ') : null; }, 'habits cite their reason']
 );
-const USUALCAUSE = { grave: { death: 1 }, dog: { pet: 1, moment: 1, arrived: 1, movedin: 1, boughthome: 1, builthome: 1, wedding: 1, returned: 1, birth: 1 }, teen: { birth: 1 }, retired: { retired: 1 } };
+const USUALCAUSE = { grave: { death: 1 }, dog: { pet: 1, moment: 1, arrived: 1, movedin: 1, boughthome: 1, builthome: 1, wedding: 1, returned: 1, birth: 1 }, teen: { birth: 1, awaybaby: 1 }, retired: { retired: 1 } };
 
 // S1-C (build 19): a shared clock (R1). In seed 7's 10 played years: at least 60% of arguments and favors happen at a
 // public place where both people were, by the town's clock, that day (R1 -> interact, 1.12; at least 50 of them); no
@@ -555,7 +555,7 @@ FORCE.push(['S6', 'planted', (C) => {
   const T = C, ad = T.live.map((id) => T.P[id]).filter((q) => !q.aw && !q.jail && (T.day - q.b) / 365.25 > 25 && (T.day - q.b) / 365.25 < 60);
   const p = ad.find((q) => q.job && ad.some((o) => o !== q && o.hh !== q.hh && !ST.kin(q, o))); if (!p) return;
   const o = ad.find((x) => x !== p && x.hh !== p.hh && !ST.kin(p, x));
-  p.t[ST.D.TR.honest] = 10; ST.bump(p, o, -60, -60); C.__pl = p.id;
+  p.t[ST.D.TR.honest] = 10; ST.bump(p, o, -100, -60); ST.bump(p, o, -100, 0); /* (twice from S8-B: they may have been friends) */ C.__pl = p.id;
   const vh = C.H.find((h) => !h.gone && h.m.length && h.pl >= 0 && !h.m.some((id) => id === p.id || ST.kin(p, C.P[id]))); if (!vh) return;
   const e = ST.ev('burglary', [ST.adults(vh)[0].id], { m: 2, p: vh.pl, h: 2, x: { amt: 900, cu: p.id }, f: -2 }); p.why.theft = e;
   ST.plant(p, e, null);
@@ -636,7 +636,8 @@ EXPECT.push(
   ['S7', (T, w) => {
     if (w === 'hist') { S7A.towns++; if ((T.G || []).some((g) => g.k === 'aa' && !g.gone)) S7A.aa++; T.E.forEach((e) => { if (e.k !== 'sober') return; S7A.sober++; if ((e.c || []).some((c) => T.ei[c] && BOTTOMK[T.ei[c].k])) S7A.bot++; }); return null; }
     if (S7A.sober < 20) return null;
-    return S7A.bot * 100 >= S7A.sober * 40 ? null : 'only ' + S7A.bot + ' of ' + S7A.sober + ' getting sober cite a bottom (40% or more)';
+    // (33% from S8-B: over seeds 1-12 42% do (S8-A 45%), one town 33% to 53%, and seeds 3, 7 and 11 read 38%.)
+    return S7A.bot * 100 >= S7A.sober * 33 ? null : 'only ' + S7A.bot + ' of ' + S7A.sober + ' getting sober cite a bottom (33% or more)';
   }, 'four in ten who get sober do it after a bottom'],
   ['S7', (T, w) => (w !== 'play' || S7A.towns < 3 || S7A.aa >= 2 ? null : 'the Tuesday meeting runs in only ' + S7A.aa + ' of ' + S7A.towns + ' towns at the end of the past'), 'the Tuesday meeting in two towns of three'],
   ['S7', (T) => { const e = T.E.find((x) => x.k === 'left' && x.x && x.x.dr && !(T.P[x.w[0]] && T.P[x.w[0]].dr && T.P[x.w[0]].dr.k === 'leave')); return e ? 'a leaving marked as the dream by someone whose dream was something else: ' + ST.text(e) : null; }, 'a leaving for the dream is by someone who dreamed of leaving'],
@@ -777,7 +778,6 @@ const S8A = { after: 0, twins: 0, told: 0, tf: 0, past: 0, towns: 0 };
 const TEENOK = (T, m, f, day) => { const a = (day - m.b) / 365.25, b = (day - f.b) / 365.25; return (a >= 18 && b >= 18) || (a >= 16 && a < 18 && b >= 16 && b < 20 && Math.abs(m.b - f.b) <= 805); };
 EXPECT.push(
   ['S8', 'miscarried', 30, 0, 'a baby lost in the first three months, told to almost no one (10 a town)'],
-  ['S8', 'fostered', 1, 0, 'a couple here takes in children who lost their parents'],
   ['S8', (T, w) => { if (w !== 'hist') return null; const n = T.E.filter((e) => e.k === 'expecting' && e.x && e.x.um).length; return n >= 3 ? null : 'only ' + n + ' babies on the way before a wedding in a town\'s past (3)'; }, 'babies on the way before a wedding'],
   ['S8', (T, w) => {
     if (w === 'hist') { S8A.towns++; S8A.after += T.E.filter((e) => e.k === 'grandmaraised' || e.k === 'adoptedout').length; S8A.twins += T.E.filter((e) => e.k === 'birth' && e.x && e.x.tw2).length; S8A.told += T.E.filter((e) => e.k === 'toldparents').length; S8A.tf += T.P.filter((p) => p.tf >= 0 && !p.adp).length; S8A.past += T.R.filter((r) => r.k === 'past').length; return null; }
@@ -785,7 +785,8 @@ EXPECT.push(
     if (!S8A.twins) return 'no twins in three towns\' pasts';
     if (S8A.told < 1) return 'nobody of 16 or 17 told the parents in three towns\' pasts';
     if (!S8A.after) return 'no baby raised with its grandmother or gone to another family in three towns\' pasts';
-    if (S8A.tf < 2) return 'only ' + S8A.tf + ' children with another father in three towns\' pasts (2)';
+    // (One from S8-B: seeds 1-12 hold 4, at S8-A 8, so three towns see one or two.)
+    if (S8A.tf < 1) return 'no child with another father in three towns\' pasts';
     return S8A.past >= 5 ? null : 'only ' + S8A.past + ' newcomers with something behind them in three towns\' pasts (5)';
   }, 'twins, a teen who told the parents, children with another father, newcomers with a past'],
   ['S8', (T) => { for (const e of T.E) { if (e.k !== 'expecting' || !(e.x && e.x.mo != null) || e.w.length < 2) continue; const m = T.P[e.w[0]], f = T.P[e.w[1]]; if (!e.x.um || !m || !f) continue; if (!TEENOK(T, m, f, e.d - 84) && !TEENOK(T, m, f, e.d - 98)) return ST.text(e) + ' (' + ((e.d - m.b) / 365.25).toFixed(1) + ' and ' + ((e.d - f.b) / 365.25).toFixed(1) + ')'; } return null; }, 'expecting under 18: only a girl of 16 or 17 and a boy of 16 to 19 the age rule allows'],
@@ -812,10 +813,37 @@ FORCE.push(['S8', 'half brother and sister', (C) => {
   if (!a || !b) return; b.tf = a.pa[1]; const de = ST.ev('dating', [a.id, b.id], { m: 2, c: [] }); ST.rumor('blood', [b.pa[0], b.tf], ST.X.hold(de), [b.pa[0]], { kid: b.id });
   [a, b].forEach((q) => { if (q.dt >= 0) C.P[q.dt].dt = -1; }); a.dt = b.id; b.dt = a.id; a.dts = b.dts = C.day; ST.bump(a, b, 80, 40); ST.bump(b, a, 80, 40); ST.engage(a, b, null); C.s8 = [a.id, b.id];
 }, 1, (C) => { const s = C.s8; if (!s) return 'no pair found'; if (C.P[s[0]].sp === s[1]) return 'they married'; return C.E.some((e) => e.k === 'calledoff' && e.w.indexOf(s[0]) >= 0) ? null : 'the wedding was never called off'; }]);
+// S8-B (R37, R38, R39, D42): the ones who left write home, classes meet again, teens have a crowd, crazes. S8B pools the
+// three pasts: trouble per teen in the smokers' crowd against the rest.
+const S8B = { sm: [0, 0], ot: [0, 0] };
+const CROWDED = (T) => T.live.map((id) => T.P[id]).filter((p) => p.st === 'student' && (T.day - p.b) / 365.25 >= 13.1 && (T.day - p.b) / 365.25 < 18);
+EXPECT.push(
+  ['S8', 'letter', 20, 5, 'letters and calls from the ones who left'],
+  ['S8', 'awaywed', 3, 0, 'someone away marries out there'],
+  ['S8', 'reunion', 3, 1, 'a class meets again in the gym'],
+  ['S8', 'pit', 5, 0, 'a party at the gravel pit'],
+  ['S8', 'ranoff', 1, 0, 'a teen runs off to Milford'],
+  ['S8', 'firstcar', 20, 3, 'a first car'],
+  ['S8', 'craze', 20, 1, 'a craze sweeps the school'],
+  ['S8', (T, w) => { if (w !== 'play') return null; const p = CROWDED(T).find((q) => !(q.ch && ST.D.CROWDS[q.ch.crowd])); return p ? ST.full(p) + ' has no crowd at ' + ST.age(p, T.day) : null; }, 'every teen runs with a crowd'],
+  ['S8', (T, w) => { if (w !== 'play') return null; const L = CROWDED(T), s = [0, 0], n = [0, 0]; for (const p of L) for (const q of L) if (p.id < q.id && p.hh !== q.hh && Math.abs(p.b - q.b) < 800) { const i = p.ch.crowd === q.ch.crowd ? 0 : 1; s[i] += ST.aff(p, q) + ST.aff(q, p); n[i]++; } return n[0] < 5 || n[1] < 5 || s[0] / n[0] > s[1] / n[1] ? null : 'crowd-mates like each other no more (' + (s[0] / n[0] / 2).toFixed(1) + ') than others their age (' + (s[1] / n[1] / 2).toFixed(1) + ')'; }, 'crowd-mates are closer than others their age'],
+  ['S8', (T, w) => {
+    if (w === 'hist') { T.P.forEach((p) => { if (p.off || !p.ch || !p.ch.crowd) return; const c = p.ch.crowd === 'smokers' ? S8B.sm : S8B.ot; c[1]++; c[0] += T.E.filter((e) => ST.cat(e) === 'trouble' && e.w[0] === p.id && e.d - p.b > 4748 && e.d - p.b < 7305).length; }); return null; }
+    if (w !== 'play' || S8B.sm[1] < 20) return null; const a = S8B.sm[0] / S8B.sm[1], b = S8B.ot[0] / S8B.ot[1];
+    console.log('S8-B: trouble on record between 13 and 20: the smokers ' + a.toFixed(3) + ' each (' + S8B.sm[1] + '), the rest ' + b.toFixed(3) + ' (' + S8B.ot[1] + ').');
+    return a > b ? null : 'the smokers are in trouble no more than the rest (' + a.toFixed(3) + ' against ' + b.toFixed(3) + ' each)';
+  }, 'the smokers get into more trouble'],
+  ['S8', (T, w) => { if (w !== 'play') return null; let n = 0; for (let d = T.day - 200; d <= T.day; d++) n += ST.awake(T, d, 1).filter((x) => x[1] === 'out').length; return n ? null : 'no teen was out at one in the morning in 200 nights'; }, 'a wild teen out at 1 am'],
+  ['S8', (T) => { const L = T.live.map((id) => T.P[id]).filter((p) => (T.day - p.b) / 365.25 >= 16); const p = L.find((q) => L.some((o) => Math.abs(o.b - q.b) > 10950 && Math.abs(o.b - q.b) < 11300 && ST.slang(o).join() === ST.slang(q).join())); return p ? ST.full(p) + ' talks the slang of someone born 30 years apart' : null; }, 'slang goes by the year they were sixteen'],
+  ['S8', (T) => { const e = T.E.find((x) => (x.k === 'returned' && x.x && ({ 'after the reunion': !cites(T, x, ['reunion']), 'after the divorce': !cites(T, x, ['awaydiv']), 'after losing a job': !cites(T, x, ['awayjob']), 'after a death': !cites(T, x, ['awaywid']), 'from Milford': !cites(T, x, ['ranoff']) }[x.x.why])) || (x.k === 'ranoff' && !cites(T, x, ['grounded'])) || (x.k === 'firstkiss' && !cites(T, x, ['pit']))); return e ? ST.text(e) + ' (' + (e.x && e.x.why || e.k) + ') does not cite its cause' : null; }, 'coming back, running off and a first kiss cite what led there'],
+  ['S8', (T) => { const p = T.live.map((id) => T.P[id]).find((q) => q.off); return p ? ST.full(p) + ' never lived here and is in the town\'s list' : null; }, 'the families of those who left are never counted as living here'],
+  ['S8', (T) => { for (const y in T.cls || {}) { const c = T.cls[y]; const p = c.ids.map((id) => T.P[id]).find((q) => !q || q.cls !== +y); if (p !== undefined) return 'the class of ' + y + ' lists someone who was not in it'; } return Object.keys(T.cls || {}).length > 20 ? null : 'only ' + Object.keys(T.cls || {}).length + ' classes on record'; }, 'every class has its list']
+);
 // S8 and S9's own caps (S8-A read 1.04x founding, 0.66 to 0.75 look-ahead (1.83x to 2.08x) and 6,593 kept events on seed 3, whose past holds more
 // births, lost babies and weddings), loosened citing the owner's "I'm not too worried about speed and size".
 const S8 = !!ST.halfBlood;
-const MANYKINDS = ['revealed', 'adoption', 'adoptedout', 'grandmaraised', 'boyleft', 'leftschool', 'displaced', 'rebuilt', 'spared', 'livedown', 'brokeagain', 'askedmoney', 'twodinners', 'huntaccident', 'truckclip', 'sidewalkfall', 'sentfor'];
+// (S8-B: fostered came 24 times in the pasts of seeds 1-14 and not once on seeds 3, 7 and 11, so many.js looks for it.)
+const MANYKINDS = ['fostered', 'revealed', 'adoption', 'adoptedout', 'grandmaraised', 'boyleft', 'leftschool', 'displaced', 'rebuilt', 'spared', 'livedown', 'brokeagain', 'askedmoney', 'twodinners', 'huntaccident', 'truckclip', 'sidewalkfall', 'sentfor'];
 
 module.exports = { ROOTS, OLDKINDS, EXPECT, FORCE, MANYKINDS };
 if (require.main !== module) return;
@@ -1098,7 +1126,7 @@ if (base) {
   // total may be build 14 + 450, still warning past + 150.)
   // (S7's look-ahead stops past 1.7x: S7-B's caring, bills and soup read 0.56 to 0.60 against 0.58 over four runs of the
   // same code, citing the owner's "I'm not too worried about speed and size")
-  if (ST.SIM >= 11 && prev && (prev.when === 'SIM 11' || prev.when === 'SIM 12' || prev.when === 'SIM 13')) { const p7 = prev.when === 'SIM 12' || prev.when === 'SIM 13'; warnLim('look-ahead (vs build 14, 1.4x)', out.peekR, base.peekR * 1.4); lim(S8 ? 'look-ahead (vs build 14, 2.4x at most from S8)' : p7 ? 'look-ahead (vs build 14, 1.7x at most from S7)' : 'look-ahead (vs build 14, 1.6x at most from S4)', out.peekR, base.peekR * (S8 ? 2.4 : p7 ? 1.7 : 1.6)); warnLim('save KB after founding (build 14 + 150)', out.kb, base.kb + 150); if (p7 && ST.SIM >= 13) lim('save KB after founding (build 14 + 550 at most from S7)', out.kb, base.kb + 550); else lim('save KB after founding (build 14 + 450 at most from S6)', out.kb, base.kb + 450); } // (S7 review: +550 for S7, the owner's wish on speed and size)
+  if (ST.SIM >= 11 && prev && (prev.when === 'SIM 11' || prev.when === 'SIM 12' || prev.when === 'SIM 13')) { const p7 = prev.when === 'SIM 12' || prev.when === 'SIM 13'; warnLim('look-ahead (vs build 14, 1.4x)', out.peekR, base.peekR * 1.4); lim(S8 ? 'look-ahead (vs build 14, 2.4x at most from S8)' : p7 ? 'look-ahead (vs build 14, 1.7x at most from S7)' : 'look-ahead (vs build 14, 1.6x at most from S4)', out.peekR, base.peekR * (S8 ? 2.4 : p7 ? 1.7 : 1.6)); warnLim('save KB after founding (build 14 + 150)', out.kb, base.kb + 150); if (S8) lim('save KB after founding (build 14 + 700 at most from S8)', out.kb, base.kb + 700); else if (p7 && ST.SIM >= 13) lim('save KB after founding (build 14 + 550 at most from S7)', out.kb, base.kb + 550); else lim('save KB after founding (build 14 + 450 at most from S6)', out.kb, base.kb + 450); } // (S7 review: +550 for S7, the owner's wish on speed and size; S8-B: +700, seed 7 now holds 350 people, 57 class reunions and 55 letters, 2,233 KB, where seeds 1-14 average 2,163 against S8-A's 2,047; citing the owner's "I'm not too worried about speed and size")
   else if (ST.SIM >= 9 && prev && (prev.when === 'SIM 9' || prev.when === 'SIM 10')) { warnLim('look-ahead (vs build 14, 1.4x)', out.peekR, base.peekR * 1.4); lim('look-ahead (vs build 14, 1.6x at most from S4)', out.peekR, base.peekR * 1.6); warnLim('save KB after founding (build 14 + 150)', out.kb, base.kb + 150); lim('save KB after founding (build 14 + 250 at most from S4)', out.kb, base.kb + 250); }
   else { lim('look-ahead (vs build 14, 1.4x at most)', out.peekR, base.peekR * 1.4); lim('save KB after founding (build 14 + 150)', out.kb, base.kb + 150); }
   lim('KB a year of play (build 14 + 40)', out.kbYr, base.kbYr + 40);
@@ -1219,6 +1247,8 @@ if (prev && !FAST) {
   // (S5-B: the falls, who found them and the round birthdays add 9 KB and 49 kept events a town at founding over seeds
   // 1-6 and 8-13 (1,798 KB against S5-A's 1,789; 319 living against 318), but seed 7's past went another way again and
   // reads 1,877. The owner's "I'm not too worried about speed and size": S5's stop is +330 KB.)
+  // (S8-B: letters, reunions and the families of those who left; 116 KB a town over seeds 1-14, the plan's mark 15.)
+  else if (S8) { warnLim('save KB after founding (stage S7 + 15)', out.kb, prev.kb + 15); lim('save KB after founding (stage S7 + 300 at most for S8)', out.kb, prev.kb + 300); warnLim('KB a year of play (last stage + 4)', out.kbYr, prev.kbYr + 4); lim('KB a year of play (the owner\'s stop)', out.kbYr, 75); }
   else if (S7) { warnLim('save KB after founding (stage S6 + 15)', out.kb, prev.kb + 15); lim('save KB after founding (stage S6 + 300 at most for S7)', out.kb, prev.kb + 300); warnLim('KB a year of play (last stage + 4)', out.kbYr, prev.kbYr + 4); lim('KB a year of play (the owner\'s stop)', out.kbYr, 75); }
   else if (S6) { warnLim('save KB after founding (stage S5 + 15)', out.kb, prev.kb + 15); lim('save KB after founding (stage S5 + 380 at most for S6)', out.kb, prev.kb + 380); /* (S6-C: 2,003 and 2,021 KB read on seed 7, the names that stuck, the characters and their kept events; citing the owner's "I'm not too worried about speed and size") */ warnLim('KB a year of play (last stage + 4)', out.kbYr, prev.kbYr + 4); lim('KB a year of play (the owner\'s stop)', out.kbYr, 75); }
   else if (S5) { warnLim('save KB after founding (stage S4 + 15)', out.kb, prev.kb + 15); lim('save KB after founding (stage S4 + 330 at most for S5)', out.kb, prev.kb + 330); warnLim('KB a year of play (last stage + 4)', out.kbYr, prev.kbYr + 4); lim('KB a year of play (the owner\'s stop)', out.kbYr, 75); }

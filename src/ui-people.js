@@ -29,7 +29,7 @@
     // Town characters (S6-C, R28).
     if (f === 'g:chars') return live.filter((p) => ST.charOf && ST.charOf(p));
     if (/^g:/.test(f)) { const g = f.slice(2); return live.filter((p) => W.dayGroup(p) === g); }
-    if (f === 'away') return T.P.filter((p) => p.aw && !p.d);
+    if (f === 'away') return T.P.filter((p) => p.aw && !p.d && !p.off);
     if (f === 'dead') return T.P.filter((p) => p.d && p.bur);
     if (f === 'follow') return (T.follow || []).map(P).filter((p) => p);
     if (f === 'kids') return live.filter((p) => a(p) < 18);
@@ -225,6 +225,7 @@
       h += '<div class="card rightnow"><div class="eyebrow live-line"><span class="dot live"></span>Right now</div><p class="ctext ink">' + esc(rn.line) + '</p>' + (rn.why ? '<p class="ctext">' + esc(rn.why) + '</p>' : '')
         + '<div class="acts">' + (others.some((id) => snap.where[id] && snap.where[id].act !== 'asleep') && w.pl >= 0 && w.act !== 'asleep' ? btn('listen', p.id, 'btn ghost small', icon('talk', 'sm') + 'Listen in') : '') + (pl ? btn('showmap', 'p:' + p.id, 'btn ghost small', icon('pin', 'sm') + 'On the map') : '') + '</div></div>';
     }
+    if (gone) h += UI.awayLife(A, p);
     // A round birthday or anniversary this week (S5-B, R31).
     const rl = !gone && W.roundLine ? W.roundLine(p, now.day) : '';
     if (rl) h += '<div class="card"><p class="ctext ink">' + esc(rl) + '.</p></div>';
@@ -309,6 +310,8 @@
     const rows = L.items.map((it) => ({ d: it.e.d, html: lifeRow(p, it) }));
     if (L.came && !L.items.some((it) => it.e.k === 'arrived' && ST.year(it.e.d) === L.came)) rows.push({ d: p.arr, html: '<div class="erow liferow plain"><span class="dot" style="background:var(--town)"></span><span class="ebody"><span class="etext">' + esc(W.first(p)) + ' came to live in ' + esc(T.name) + '.</span><span class="emeta">' + ST.dateStr(p.arr) + '</span></span></div>' });
     rows.sort((a, b) => b.d - a.d);
+    // The class they graduated with (S8-B, R38), a tap to the class list on the school's page.
+    const cl = W.classOf(p.cls); if (cl) h += '<div class="chips">' + btn('class', p.cls, 'chip', esc('Class of ' + p.cls + (cl.val ? ' (valedictorian: ' + (cl.val === p ? ST.pro(p, 'himself') : ST.full(cl.val)) + ')' : '')) + '\u00a0›', 'The class of ' + p.cls) + '</div>';
     if (rows.length) {
       // Quiet stretches come from the whole life, not just the rows shown, and stop at the year they came to town.
       const full = L.hidden > 0 ? W.life(p, now, true) : L, busy = {};
@@ -328,6 +331,13 @@
     h += UI.footprintCard(A, p);
     h += '<div class="note">' + esc(p.fn) + ' was born ' + ST.dateStr(p.b) + (p.pa[0] >= 0 && P(p.pa[0]) ? ' to ' + UI.linked(UI.LINK.p(p.pa[0])) + (p.pa[1] >= 0 && P(p.pa[1]) ? ' and ' + UI.linked(UI.LINK.p(p.pa[1])) : '') : ', somewhere else') + (p.after != null && P(p.after) ? ', and named for ' + UI.linked(UI.LINK.p(p.after)) : '') + '.' + (ST.nameLine(p) ? ' ' + esc(ST.nameLine(p)) + '.' : '') + '</div>';
     return h;
+  };
+
+  // A life away (S8-B, R37): what happened to someone who left, and the letters home, in order.
+  UI.awayLife = (A, p) => {
+    const L = W.awayLife(p); if (!L.evs.length) return '';
+    return LOOK.label('A life away') + (L.line ? '<div class="note">' + esc(L.line) + '</div>' : '')
+      + '<div class="list">' + L.evs.slice(-UI.lim(A, 12)).map((e) => UI.erow(e, A.now(), true)).join('') + '</div>' + UI.moreBtn(A, L.evs.length, 12, 'letters');
   };
 
   // A life in numbers (S1.5-D, D17): three to five big numbers worked out from what the town keeps; a place to tap.

@@ -1138,6 +1138,247 @@
   ST.SEV.blood = 12;
   ST.pastOf = (lead, sp, e) => { if (!ch(0.1)) return; const k = ch(0.5) ? 'time' : 'child'; ST.rumor('past', [lead.id], X.hold(e), sp ? [lead.id, sp.id] : [lead.id], { w: k, y: 3 + ST.ri(6) }); };
 
+  // ======================= S8-B: the ones who left (R37) =======================
+  // People who moved away and still have family here keep living: they marry, have children, change jobs, divorce, fall
+  // ill and die away, and write home about it. The husband or wife met away and the children born there are real people
+  // (made by ST.mkPerson) with p.off = 1: never in the town, never counted, at most two to one who left, until someone
+  // brings them home (ST.comeBack turns p.off back to 0). p.ltr is the day of the last letter (or of the first look at
+  // their life away). Only in play and in the past's last ten years (what is older is as it was: ST.comeBack makes up a
+  // husband or wife for those whose life away was never lived). Twice a year for each, on their own days (ST.calDays).
+  const pick = ST.pick;
+  const mom8 = (w, t, c, cz) => ev('moment', w, { m: 1, c: cz, x: { t: t, c: c } });
+  const kinHome = (T, p) => {
+    let b = null, bv = -1e9;
+    const look = (ids, plus) => { for (let i = 0; i < ids.length; i++) { const q = ids[i] >= 0 ? T.P[ids[i]] : null; if (!q || !here(q) || q === p || age(q) < 12) continue; const v = ST.aff(q, p) + ST.aff(p, q) + plus; if (v > bv) { bv = v; b = q; } } };
+    look(p.pa, 200); if (!b) look(p.kids, 100); if (!b) look(ST.sibs(p), 0); return b;
+  };
+  ST.kinHome = (p) => kinHome(ST.T, p);
+  const pickBy = (a, h) => a[Math.floor(h * a.length)];
+  // A letter or a call to the one at home they are closest to. news: the event it tells of, or 0 for a letter with
+  // nothing much in it (never kept; in the past only the day counts).
+  const writeHome = (T, p, kin, news) => {
+    const C = ST.C; p.ltr = C.day; ST.bump(kin, p, 2, 1); kin.n[2] = Math.min(100, kin.n[2] + 6);
+    if (!news && ST.coarse) return -1;
+    const x = ST.hashK(T.seed, p.id, C.day, 'call') < (C.y < 1975 ? 0.1 : 0.35 + 0.55 * (ST.WY(C.y).cell || 0)) ? { call: 1 } : {};
+    if (!news) x.w = Math.floor(ST.hashK(T.seed, p.id, C.day, 'ltr') * D.LETTER.length);
+    const e = ev('letter', [p.id, kin.id], { m: 1, h: 16, c: [news || (okE(T, p.awEv) ? p.awEv : -1)], x: x, f: 1 });
+    if (news) { X.hold(e); T.ei[news].x = Object.assign(T.ei[news].x || {}, { to: kin.id }); }
+    return e;
+  };
+  // Something that happened to them out there. Cites the last such thing that led to it, else how they left.
+  const awayEv = (T, p, k, w, m, x, cz) => { const e = ev(k, w, { m: m, c: cz && cz.length ? cz : [okE(T, p.awEv) ? p.awEv : -1], x: x || {} }); return X.hold(e); };
+  const isAway = (p) => p && !p.d && p.aw > 0 && !p.off && !p.jail && p.awWhy !== 'college' && p.awWhy !== 'enlisted';
+  const offOf = (T, p) => { let n = 0; const seen = p.kids.concat(p.ex, p.sp >= 0 ? [p.sp] : []); for (let i = 0; i < seen.length; i++) { const q = T.P[seen[i]]; if (q && q.off && !q.d) n++; } return n; };
+  const NOFAR = { 'ran off to Milford': 1, 'county jail': 1 };
+  ST.awayLife = (p) => {
+    const T = ST.T, C = ST.C; if (!isAway(p) || NOFAR[p.awWhy]) return;
+    const a = age(p); if (a < 19) return;
+    const kin = kinHome(T, p); if (!kin) return;
+    if (!p.ltr) p.ltr = C.day; // the first look at their life away
+    const Y = ST.WY(C.y), sp = p.sp >= 0 ? P(p.sp) : null, mo = p.sex === 'f' ? p : sp;
+    let news = 0; const r = ST.rnd();
+    const last = p.why.awaylast != null && okE(T, p.why.awaylast) ? p.why.awaylast : 0;
+    if (!sp && p.dt < 0 && p.or !== 's' && a >= 20 && a < 46 && !p.preg && offOf(T, p) < 2 && r < ST.TUNE.awaywed.v * Y.wedx) {
+      // Married out there: someone from nowhere the town knows.
+      const wife = p.sex === 'f', q = ST.mkPerson({ sex: wife ? 'm' : 'f', ln: pick(D.L), b: Math.min(p.b + ST.ri(1800) - 700, C.day - 7000), arr: C.day }), ln0 = p.ln;
+      q.off = 1; q.aw = C.day; q.awWhy = 'away'; q.edu = 1; q.st = 'home';
+      let nm = 0; const taken = (x, ln) => !!T.names[x.fn + ' ' + ln];
+      if (wife) { if (!taken(p, q.ln) && q.ln !== p.fn) { ST.nameDrop(p); p.ln = q.ln; ST.nameAdd(p); nm = [p.id, ln0]; } }
+      else if (!taken(q, p.ln) && q.fn !== p.ln) { nm = [q.id, q.ln]; ST.nameDrop(q); q.ln = p.ln; ST.nameAdd(q); }
+      p.sp = q.id; q.sp = p.id; p.ms = q.ms = C.day; p.r[q.id] = [60, 55, C.day, C.day, 0]; q.r[p.id] = [60, 55, C.day, C.day, 0]; ST.rkDirty(p); ST.rkDirty(q);
+      news = awayEv(T, p, 'awaywed', [p.id, q.id], 2, { t: ST.ri(D.FARTOWN.length), ln0: nm }); q.awEv = news;
+    } else if (mo && sp && sp.aw && !sp.d && !sp.jail && (sp.off || p.id < sp.id) && r > 1 - ST.TUNE.awaybaby.v * Y.birthx && age(mo) >= 19 && age(mo) < 41 && age(sp) >= 19 && !mo.preg && offOf(T, p) < 2 && p.kids.concat(sp.kids).every((k) => C.day - P(k).b > 640)) {
+      const fa = mo === p ? sp : p, k = ST.mkPerson({ sex: ch(0.51) ? 'm' : 'f', ln: fa.ln, b: C.day, pa: [mo.id, fa.id], arr: C.day });
+      k.off = 1; k.aw = C.day; k.awWhy = 'away'; mo.kids.push(k.id); fa.kids.push(k.id);
+      const we = pairEv(T, p, sp, { awaywed: 1, wedding: 1 });
+      news = awayEv(T, p, 'awaybaby', [p.id, k.id], 2, { s: k.sex }, we > 0 ? [we] : null); k.awEv = news; k.bEv = news;
+    } else if (sp && sp.off && !sp.d && r > 0.4 && r < 0.4 + ST.TUNE.awaydiv.v * Y.divx && C.day - p.ms > 500) {
+      const we = pairEv(T, p, sp, { awaywed: 1 });
+      p.sp = -1; sp.sp = -1; p.ex.push(sp.id); sp.ex.push(p.id); ST.bump(p, sp, -40, -30);
+      let nm = 0; if (p.sex === 'f' && p.ln !== p.bn && !T.names[p.fn + ' ' + p.bn] && ch(0.4)) { nm = [p.id, p.ln]; ST.nameDrop(p); p.ln = p.bn; ST.nameAdd(p); }
+      news = awayEv(T, p, 'awaydiv', [p.id, sp.id], 2, { yrs: Math.round((C.day - p.ms) / 365), ln0: nm }, [we, last].filter((x, i, l) => x > 0 && l.indexOf(x) === i)); p.why.awaydown = news; p.why.divorce = news;
+    } else if (r > 0.6 && r < 0.6 + ST.TUNE.awayjob.v && a < 64) {
+      const lost = ch(0.35 + 0.3 * (T.econ.x < 0.9 ? 1 : 0));
+      news = awayEv(T, p, 'awayjob', [p.id], 1, lost ? { lost: 1 } : { j: ST.ri(D.FARJOB.length) }); if (lost) p.why.awaydown = news;
+    } else if (r > 0.7 && a > 45 && r < 0.7 + 0.0022 * Math.exp((a - 45) / 13)) {
+      // Seriously ill out there: some get better, some do not (the to-do 'awaydie', within the year).
+      const k = pick(D.ILLS), bad = ch(0.2 + (a - 45) / 90 + (1.08 - Y.med));
+      if (!T.todo.some((t) => (t.k === 'awaydie' || t.k === 'diedaway') && t.p === p.id)) { news = awayEv(T, p, 'awayill', [p.id], 2, { k: k }); if (bad) ST.todo(C.day + 40 + ST.ri(260), 'awaydie', { p: p.id, ev: news, c: k }); }
+    } else if (sp && sp.off && !sp.d && r > 0.9 && r < 0.9 + 0.0008 * Math.exp((age(sp) - 40) / 11)) {
+      news = awayEv(T, p, 'awaywid', [p.id, sp.id], 2, { c: pick(D.DEATHS_OLD) }); ST.quietEnd(sp); p.why.awaydown = news;
+    }
+    if (news > 0) p.why.awaylast = news;
+    // Word of it, by how close they are; the big things reach home nearly always.
+    const love = (ST.aff(p, kin) + ST.aff(kin, p)) / 2, big = news > 0 && T.ei[news].m > 1;
+    if (ch(clamp((big ? 0.7 : news > 0 ? 0.4 : 0.3) + love / 160, 0.03, 0.98))) writeHome(T, p, kin, news > 0 ? news : 0);
+    else if (C.day - p.ltr > 730) {
+      // Two years with no letter: it cools both ways.
+      p.ltr = C.day; ST.bump(kin, p, -6, -4); ST.bump1(p, kin, -3, -3);
+      if (okE(T, p.awEv)) mom8([kin.id, p.id], pickBy(['{0} hasn’t had a letter from {1f} in two years.', '{0} has stopped checking the mailbox for something from {1f}.', 'Somebody asked {0} how {1f} was doing. {0h} said fine. {0h} had no idea.'], ST.hashK(T.seed, p.id, C.day, 'nol')), 'family', [p.awEv]);
+    }
+    // Things went wrong out there: divorced, out of work or widowed, more of them come home.
+    const dn = p.why.awaydown; if (dn == null || !okE(T, dn)) return;
+    if (C.day - T.ei[dn].d > 1100) { delete p.why.awaydown; return; }
+    if (a <= 62 && ch(ST.TUNE.awayhome.v) && !T.todo.some((t) => t.k === 'awaydie' && t.p === p.id)) {
+      const k = T.ei[dn].k; delete p.why.awaydown;
+      if (k === 'awayjob' || p.sp < 0) ST.comeBack(p, k === 'awaydiv' ? 'after the divorce' : k === 'awaywid' ? 'after a death' : 'after losing a job', [dn]);
+    }
+  };
+  ST.TODO.awaydie = (t) => { const p = P(t.p); if (!p || p.d || !p.aw || p.jail) return; if (p.off || !kinHome(ST.T, p)) { ST.quietEnd(p); return; } ST.die(p, t.c, okE(ST.T, t.ev) ? [t.ev] : [], null, true); };
+  ST.hook('day', (C) => {
+    const T = ST.T; if (ST.coarse && C.day < T.start - 3653) return;
+    const A = ST.calDays(T, C.y), h2 = (C.doy + 182) % 365;
+    [A.p[C.doy], A.p[h2]].forEach((l) => { if (l) for (let i = 0; i < l.length; i++) { const p = T.P[l[i]]; if (p.aw && !p.off && !p.d) ST.awayLife(p); } });
+  });
+  // They come home on their own terms too (S8-B): the ones who write are part of the family again.
+  ST.awayTown = (p) => (ST.jobLine && /Milford/.test(ST.jobLine(p)) ? 'Milford' : D.FARTOWN[Math.floor(ST.hashK(ST.T.seed, p.id, 'far') * D.FARTOWN.length)]);
+
+  // ======================= S8-B: classes and reunions (R38) =======================
+  // T.cls { year: { ids, val, ev } }: everyone who graduated, not only the ten the event names; p.cls the year.
+  ST.classOf = (y, grads, val, e) => { const T = ST.T; if (!T.cls) T.cls = {}; T.cls[y] = { ids: grads.map((p) => p.id), val: val ? val.id : -1, ev: X.hold(e) }; grads.forEach((p) => { p.cls = y; }); };
+  const REYRS = [10, 20, 25, 40, 50], OLDK = { dating: 1, breakup: 1 };
+  const openH = (T, p) => { const s = p.sp >= 0 ? P(p.sp) : null; return !s || s.d || ST.aff(p, s) < 26; };
+  // The third Saturday of July, at the gym: whoever still lives here and feels like it, and those away with a mother or
+  // father here, by how fond of them they are. An old flame in two cold hearts, a bully who says sorry, someone who
+  // stays on, and someone who measures themselves against the rest.
+  ST.reunions = () => {
+    const T = ST.T, C = ST.C, sch = ST.firstLot('school'); if (!sch || !T.cls || T.flags.schoolClosed) return;
+    REYRS.forEach((n) => {
+      const c = T.cls[C.y - n]; if (!c) return;
+      const all = c.ids.map(P), up = all.filter((p) => !p.d), gone = all.filter((p) => p.d);
+      const came = up.filter((p) => {
+        if (p.jail || p.ill || p.out || p.low > 0 && p.lw >= 2) return false;
+        if (here(p)) return ch(clamp(0.55 + p.t[TR.soc] / 250, 0, 0.95));
+        const par = p.pa.map((id) => (id >= 0 ? P(id) : null)).find((x) => x && here(x));
+        return ch(par ? clamp(0.2 + ST.aff(p, par) / 250, 0.05, 0.6) : 0.08);
+      });
+      if (came.length < 3) return;
+      const away = came.filter((p) => p.aw), big = !ST.coarse || n === 10 || n === 25 || n === 50 || C.day > T.start - 7305;
+      const e = ev('reunion', came.slice(0, 20).map((p) => p.id), { m: big ? 2 : 1, p: sch.i, h: 19, c: [okE(T, c.ev) ? c.ev : -1], x: { y: C.y - n, n: came.length, yr: n, aw: away.length, gone: gone.map((p) => p.id).slice(0, 12) }, f: 1 });
+      came.forEach((p) => { if (here(p)) p.n[2] = Math.min(100, p.n[2] + 10); });
+      // Some who stayed and never got on look around the room and count.
+      came.forEach((p) => { if (here(p) && p.t[TR.amb] > 60 && p.job && p.job.role !== 'owner' && p.job.role !== 'foreman' && C.day - p.job.since > 3000) p.n[3] = Math.max(0, p.n[3] - 10); });
+      // Two who once went together, both free or in a marriage gone cold.
+      let flame = 0;
+      for (let i = 0; i < came.length && !flame; i++) for (let j = i + 1; j < came.length && !flame; j++) {
+        const p = came[i], q = came[j]; if (!here(p) || !here(q) || (p.sp < 0 && q.sp < 0) || p.sp === q.id || p.afr >= 0 || q.afr >= 0 || p.dt >= 0 || q.dt >= 0 || p.hh === q.hh) continue;
+        if (!openH(T, p) || !openH(T, q) || ST.kin(p, q) || ST.step(p, q) || ST.bloodBar(p, q) || pairEv(T, p, q, OLDK) < 0) continue;
+        ST.bump(p, q, 15, 5); flame = 1;
+        if (ch(0.3 * (200 - p.t[TR.honest] - q.t[TR.honest]) / 100)) ST.startAffair(p, q, [e]);
+      }
+      // The one who made school a misery: sorry, or the same as ever. (He may be from the class ahead: half the town
+      // comes by the gym after nine.)
+      for (let i = 0; i < came.length; i++) {
+        const p = came[i], b = p.ch && p.ch.bully >= 0 ? P(p.ch.bully) : null; if (!b || !here(p) || !here(b) || b.d || !ch(0.6)) continue;
+        if (ch(0.4)) { ST.bump(p, b, 25, 12); delete p.why['grudge' + b.id]; p.ch.bully = -2 - b.id; if (!ST.coarse) mom8([b.id, p.id], '{0} found {1f} by the punch bowl at the reunion and said sorry for all of it.', 'family', [e]); }
+        else if (ST.aff(p, b) < 0) ST.argue(p, b, 'high school');
+        break;
+      }
+      // And now and then one who came for the weekend stays.
+      away.forEach((p) => { if (age(p) < 60 && !p.off && ch(0.05)) ST.comeBack(p, 'after the reunion', [e]); });
+    });
+  };
+
+  // ======================= S8-B: being sixteen (R39) =======================
+  // The crowd they run with, p.ch.crowd, one scored pick with one roll at 13 (kept for life).
+  const CROWDK = ['farm', 'jocks', 'band', 'smokers', 'church'];
+  const crowdW = (T, p) => {
+    const t = p.t, h = p.hh >= 0 ? T.H[p.hh] : null, farm = farmFam(T, p) || (h && h.pl >= 0 && T.L[h.pl].k === 'farm'), gp = p.gp != null ? p.gp : 2.4;
+    return [farm ? 95 : 4, Math.max(6, t[TR.nerve] < 50 ? 52 - t[TR.nerve] / 2 + t[TR.temper] / 3 : t[TR.temper] / 2), Math.max(6, (t[TR.soc] + t[TR.wit]) / 2 - 15), Math.max(5, (100 - t[TR.trad]) * 0.6 + (3 - gp) * 14 + 4), Math.max(3, t[TR.faith] - 25)];
+  };
+  const crowdOf = (T, p, u) => { const w = crowdW(T, p); let s = 0; for (let i = 0; i < 5; i++) { w[i] *= w[i]; s += w[i]; } let r = u * s; for (let i = 0; i < 5; i++) { r -= w[i]; if (r < 0) return CROWDK[i]; } return 'band'; };
+  ST.crowdIds = (T, k) => { const out = []; for (let i = 0; i < T.live.length; i++) { const p = T.P[T.live[i]]; if (p.ch && p.ch.crowd === k && p.st === 'student') out.push(p.id); } return out; };
+  const carOf = (T, p) => { const h = p.hh >= 0 ? T.H[p.hh] : null; return !!(h && h.truck2 && h.truck2.who === p.id); };
+  // On Main on a Friday night: a car of their own, or a best friend or one of the crowd they like who has one. Pure.
+  ST.cruises = (T, p) => {
+    if (!(p.drv > 0)) { return false; } if (carOf(T, p)) return true;
+    const c = p.ch; if (!c) return false; if (c.bf >= 0 && T.P[c.bf] && here(T.P[c.bf]) && carOf(T, T.P[c.bf])) return true;
+    if (c.crowd) for (const k in p.r) if (p.r[k][0] > 12) { const o = T.P[+k]; if (o && here(o) && o.st === 'student' && o.ch && o.ch.crowd === c.crowd && carOf(T, o)) return true; }
+    return false;
+  };
+  ST.hook('weekAll', (p, a) => {
+    if (a < 13 || a >= 18 || !p.ch) return;
+    const T = ST.T, C = ST.C, c = p.ch; if (!c.crowd) c.crowd = crowdOf(T, p, ST.rnd());
+    if (p.st !== 'student') return;
+    // An hour with one of the crowd.
+    const s = C.students; if (s.length > 4) for (let n = 0, k = ST.ri(s.length); n < 12; n++) { const q = P(s[(k + n) % s.length]); if (q !== p && q.ch && q.ch.crowd === c.crowd && Math.abs(q.b - p.b) < 1100) { ST.bump(p, q, 2, 1); break; } }
+    // A mother or father who can't stand who they are going with (sim4.js family() asked for the clash here).
+    if (p.dt >= 0 && a >= 14 && c.grd !== p.dt && p.hh >= 0) {
+      const d = P(p.dt); for (let i = 0; i < 2; i++) {
+        const q = p.pa[i] >= 0 ? P(p.pa[i]) : null; if (!q || !here(q) || q.hh !== p.hh || Math.abs(p.t[TR.trad] - q.t[TR.trad]) < 30) continue;
+        // Never met the family, or met them and didn't care for it.
+        if (ST.aff(q, d) > (d.ch && d.ch.crowd === 'smokers' ? 12 : 4) || !ch(0.05)) continue;
+        const de = pairEv(T, p, d, { dating: 1 }); if (de < 0) continue;
+        c.grd = d.id; const e = ev('grounded', [q.id, p.id], { m: 1, h: 18, c: [de], x: { d: d.id }, f: -1 }); ST.bump(p, q, -12, -8); q.why['grudge' + d.id] = X.hold(e);
+        if (a >= 15 && ch(0.18 + p.t[TR.temper] / 400)) {
+          // Gone out the window: a few days or a couple of months in Milford, then home.
+          c.ran = Math.floor(a); const le = ST.leave1(p, 'ran off to Milford', [e], 3); X.hold(le); p.why.ranoff = le;
+          ST.todo(C.day + 3 + ST.ri(60), 'ranback', { p: p.id, ev: le });
+        }
+        break;
+      }
+    }
+  });
+  ST.TODO.ranback = (t) => { const p = P(t.p); if (!p || p.d || !p.aw || p.jail || p.awWhy !== 'ran off to Milford') return; if (!ST.comeBack(p, 'from Milford', [t.ev])) { if (age(p) < 18 && (t.n || 0) < 6) ST.todo(ST.C.day + 30, 'ranback', { p: p.id, ev: t.ev, n: (t.n || 0) + 1 }); else p.awWhy = 'the city'; } };
+  // The first car (after the test, at 16): an old one, bought with the family's money when there is some.
+  const test8 = ST.drivingTest;
+  ST.drivingTest = (p, a, cause) => {
+    const was = p.drv; test8(p, a, cause);
+    if (was > 0 || !(p.drv > 0) || a >= 18.5) return;
+    const h = HH(p), T = ST.T, C = ST.C; if (!h || h.truck2 || !(h.sav > 2500 || p.job) || !ch(0.4)) return;
+    const c = X.newTruck(pick(D.TRUCKS), C.y - 9 - ST.ri(8), 20 + ST.ri(30)), cost = Math.min(Math.max(0, Math.round(h.sav)), 400 + ST.ri(7) * 100); if (cost > 0) ST.mv('h', h, 'out', null, cost, 'truck');
+    c.who = p.id; h.truck2 = c;
+    if (okE(T, p.drv)) { const e = ev('firstcar', [p.id], { m: 1, h: 16, c: [p.drv], x: { mk: c.mk, y: c.y, col: c.col }, f: 2 }); ST.mem(p, e, 2); }
+  };
+  // The car goes when they do.
+  ST.hook('hh', (h) => { if (h.truck2) { const p = P(h.truck2.who); if (!p || p.d || p.hh !== h.i || age(p) > 21) h.truck2 = null; } });
+  // The gravel pit: a party on a weekend night in the summer, one crowd's. A first kiss for two of 15 to 17 in one band,
+  // rarely a wreck on the way home, and the deputy.
+  ST.hook('month', (C) => {
+    if (C.m < 5 || C.m > 7 || !ch(0.45)) return;
+    const d0 = C.day + 1 + ST.ri(24), dow = ST.ymd(d0).dow; ST.todo(d0 + ((dow >= 5 ? 0 : 5 - dow) || 0) + (dow === 5 && ch(0.5) ? 1 : 0), 'pit', {});
+  });
+  ST.TODO.pit = () => {
+    const T = ST.T, C = ST.C; if (T.flags.curfew && ch(0.5)) return;
+    const by = {}; T.live.forEach((id) => { const p = T.P[id], a = age(p); if (a >= 15 && a < 18 && p.ch && p.ch.crowd && !p.ill && !p.preg && !p.out && p.st === 'student') (by[p.ch.crowd] = by[p.ch.crowd] || []).push(p); });
+    const ks = CROWDK.filter((k) => by[k] && by[k].length >= 3); if (!ks.length) return;
+    const k = X.ranked(ks, (x) => by[x].length * 6 + (x === 'smokers' ? 25 : x === 'church' ? -30 : 0), 40)[0], who = X.ranked(by[k], (p) => p.t[TR.soc], 50).slice(0, 10), ids = {}; who.forEach((p) => { ids[p.id] = 1; });
+    let de = -1; for (let i = T.E.length - 1, n = 0; i >= 0 && n < 1500 && de < 0; i--, n++) if (T.E[i].k === 'dating' && T.E[i].w.some((id) => ids[id])) de = T.E[i].i;
+    const e = ev('pit', who.slice(0, 8).map((p) => p.id), { m: 1, h: 23, c: [de], x: { cr: k, n: who.length } });
+    if (ch(0.2)) T.vand = (T.vand || 0) + 1; if (T.vand >= 4 && !T.flags.curfew && !T.council.issues.some((i) => i.k === 'curfew')) { ST.raise('curfew', e); T.vand = 0; }
+    for (let i = 0, done = 0; i < who.length && !done; i++) for (let j = i + 1; j < who.length && !done; j++) {
+      const p = who[i], q = who[j]; if (p.sex === q.sex || p.or === 's' || q.or === 's' || p.ch.fk || q.ch.fk || p.dt >= 0 || q.dt >= 0 || p.sp >= 0 || !ST.okPair(p, q) || ST.aff(p, q) < -10) continue;
+      done = 1; if (!ch(0.6)) continue;
+      ST.bump1(p, q, 25, 8); ST.bump1(q, p, 25, 8); p.ch.fk = q.id; q.ch.fk = p.id;
+      const f = ev('firstkiss', [p.id, q.id], { m: 1, h: 23, c: [e], f: 2 }); ST.mem(p, f, 2); ST.mem(q, f, 2);
+    }
+    if (ch(0.05)) { const dr = who.filter((p) => p.drv > 0 && age(p) >= 16); if (dr.length) ST.crash(pick(dr), false, { at: 'pit', h: 23, c: [e] }); }
+  };
+
+  // ======================= S8-B: crazes and slang (D42) =======================
+  // T.cz [[which of D.CRAZES, the day it began, who started it, how many at its height]], at most 60. Something sweeps
+  // the school in four or five years of ten, on a school day of its own; it grows for five months or so and is dead
+  // within a year or two (ST.crazeNow and ST.crazeN, pure).
+  const CZLIFE = (T, c) => 300 + Math.floor(ST.hashK(T.seed, c[1], 'cz') * 400);
+  ST.crazeNow = (T, day) => { const l = T.cz || []; for (let i = l.length - 1; i >= 0; i--) if (l[i][1] <= day) return day - l[i][1] < CZLIFE(T, l[i]) ? l[i] : null; return null; };
+  ST.crazeN = (T, c, day) => { const s = P(c[2]), n = ST.C && ST.C.students ? ST.C.students.length : 40, mo = (day - c[1]) / 30, pop = s ? s.t[TR.soc] : 50, life = CZLIFE(T, c) / 30; const up = Math.min(0.85, (0.06 + pop / 1200) * Math.pow(1.9, Math.min(mo, 5))); return Math.max(1, Math.round(n * up * (mo > life * 0.6 ? Math.max(0.05, (life - mo) / (life * 0.4)) : 1))); };
+  ST.hook('month', (C) => { const T = ST.T, c = T.cz && T.cz.length ? ST.crazeNow(T, C.day) : null; if (c) c[3] = Math.max(c[3], ST.crazeN(T, c, C.day)); });
+  ST.hook('year', (y) => {
+    const T = ST.T; if (!T.cz || T.flags.schoolClosed || !ch(0.55) || ST.crazeNow(T, ST.C.day)) return;
+    ST.todo(ST.C.day + 14 + ST.ri(120), 'craze', {});
+  });
+  ST.TODO.craze = () => {
+    const T = ST.T, C = ST.C, s = C.students.map(P).filter((p) => age(p) >= 9 && age(p) < 17.4); if (s.length < 8) return;
+    const used = {}; T.cz.forEach((c) => { if (C.day - c[1] < 7305) used[D.CRAZES[c[0]][3]] = 1; });
+    const o = []; D.CRAZES.forEach((c, i) => { if (C.y >= c[0] && C.y <= c[1] && !used[c[3]]) o.push(i); }); if (!o.length) return;
+    const k = pick(o), st = X.ranked(s, (p) => p.t[TR.soc] + (p.ch && p.ch.crowd === 'jocks' ? 10 : 0), 30)[0];
+    T.cz.push([k, C.day, st.id, 1]); if (T.cz.length > 60) T.cz.shift();
+    const e = ev('craze', [st.id], { m: 1, p: ST.firstLot('school') ? ST.firstLot('school').i : -1, h: 10, x: { i: k }, f: 2 }); X.hold(e);
+    if (st.ch && st.ch.crowd) s.forEach((p) => { if (p !== st && p.ch && p.ch.crowd === st.ch.crowd) ST.bump1(p, st, 2, 0); });
+  };
+  // The words they said at sixteen, for life: [three]. Pure.
+  ST.slang = (p) => { const y = ST.year(p.b) + 16, r = D.SLANG.find((x) => y >= x[0] && y <= x[1]) || D.SLANG[D.SLANG.length - 1]; return r[2]; };
+
   // ======================= Data version 13 (PLAN S7) =======================
   // Grown-ups in an older town get the dream they would have had, from who they are (a hash, never the dice), dated to
   // the day they turned 18 or came here; one who is already past the age gave it up quietly (no event, no regret
@@ -1162,6 +1403,28 @@
     }
   };
   X.VMAX = 13;
+
+  // ======================= Data version 14 (PLAN S8) =======================
+  // The classes an older town graduated, from everyone's birth dates (17.55 to 18.55 on the first Saturday of June, and
+  // living here); its teenagers get the crowd they would have (a hash); no crazes on record. Never rolls.
+  const init14 = X.init; X.init = (T) => { init14(T); T.cls = {}; T.cz = []; };
+  const state14 = (T) => { if (!T.cz) T.cz = []; if (!T.cls) T.cls = {}; };
+  const tidy14 = X.tidy; X.tidy = (T) => { tidy14(T); if ((T.v || 1) >= 14) state14(T); };
+  X.VSTEP[14] = (T) => {
+    if (!T.cz) T.cz = [];
+    if (!T.cls || !Object.keys(T.cls).length) {
+      T.cls = {}; const ge = {}, y0 = ST.year(T.founded), now = ST.ymd(T.day);
+      T.E.forEach((e) => { if (e.k === 'graduated') ge[ST.year(e.d)] = e; });
+      const jun = {}; for (let y = y0; y <= now.y; y++) { let d = ST.dnum(y, 5, 1); d += (6 - ST.ymd(d).dow + 7) % 7; if (d < T.day && d > T.founded) jun[y] = d; }
+      T.P.forEach((p) => {
+        if (p.off) return; const by = ST.year(p.b);
+        for (let y = by + 17; y <= by + 19; y++) { const d = jun[y]; if (!d) continue; const a = (d - p.b) / 365.25; if (a < 17.55 || a >= 18.55) continue; if (p.arr > d || (p.d && p.d <= d) || (p.aw && p.aw < d)) continue; const c = T.cls[y] || (T.cls[y] = { ids: [], val: ge[y] && ge[y].x && ge[y].x.val >= 0 ? ge[y].x.val : -1, ev: ge[y] ? X.hold(ge[y].i) : -1 }); c.ids.push(p.id); p.cls = y; break; }
+      });
+      for (const y in T.cls) { const c = T.cls[y]; if (c.val >= 0 && c.ids.indexOf(c.val) < 0) { if (T.P[c.val]) { c.ids.push(c.val); T.P[c.val].cls = +y; } else c.val = -1; } if (ge[y]) ge[y].w.forEach((id) => { if (c.ids.indexOf(id) < 0) { c.ids.push(id); T.P[id].cls = +y; } }); }
+    }
+    T.live.forEach((id) => { const p = T.P[id], a = (T.day - p.b) / 365.25; if (a >= 13 && a < 18 && p.ch && !p.ch.crowd) p.ch.crowd = crowdOf(T, p, ST.hashK(T.seed, p.id, 'crowd')); });
+  };
+  X.VMAX = 14;
 
   (ST.simLoaded = ST.simLoaded || {}).sim10 = 1;
 })(typeof window !== 'undefined' ? (window.ST = window.ST || {}) : (global.ST = global.ST || {}));

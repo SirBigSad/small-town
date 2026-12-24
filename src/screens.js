@@ -138,7 +138,7 @@
   const FILTERS = [['all', 'Everyone'], ['follow', 'Following'], ['kids', 'Kids'], ['work', 'Working'], ['idle', 'Out of work'], ['old', 'Elders'], ['away', 'Moved away'], ['dead', 'Buried here']];
   UI.peopleList = (A) => {
     const T = ST.T, now = A.now(), V = A.V, f = V.pf || 'all', q = (V.pq || '').toLowerCase(), snap = ST.snapshot(now);
-    let list = f === 'away' ? T.P.filter((p) => p.aw && !p.d) : f === 'dead' ? T.P.filter((p) => p.d && p.bur) : T.live.map(P);
+    let list = f === 'away' ? T.P.filter((p) => p.aw && !p.d && !p.off) : f === 'dead' ? T.P.filter((p) => p.d && p.bur) : T.live.map(P);
     const a = (p) => ST.age(p, now.day);
     if (f === 'follow') list = T.follow.map(P); else if (f === 'kids') list = list.filter((p) => a(p) < 18); else if (f === 'work') list = list.filter((p) => p.job || p.st === 'commute'); else if (f === 'idle') list = list.filter((p) => p.st === 'jobless'); else if (f === 'old') list = list.filter((p) => a(p) >= 65);
     if (q) list = list.filter((p) => (p.fn + ' ' + p.ln + ' ' + p.bn + ' ' + (p.nk || '')).toLowerCase().indexOf(q) >= 0);
@@ -310,6 +310,9 @@
     // In the small hours a lit window on a house where someone is up (S4-B, D2: a baby, grief, a lot on their mind).
     const lit = UI.litHomes(now);
     Object.keys(lit).forEach((k) => { const l = T.L[+k]; if (l) g += '<rect class="lit" x="' + (l.x + l.w - 13) + '" y="' + Math.round(l.y + l.h / 2 - 5) + '" width="8" height="8" rx="1.5" fill="#E7C47F"/>'; });
+    // Friday nights (S8-B, R39): the older teens' cars going up and down Main.
+    const cars = Object.keys(snap.where).filter((id) => snap.where[id].act === 'cruising Main'), mainY = S.h.find((s) => s[1] === 'Main St')[0];
+    if (cars.length) { const nC = Math.min(8, Math.ceil(cars.length / 2)); g += '<g class="cruise" aria-hidden="true">'; for (let i = 0; i < nC; i++) { const r = i % 2, x = Math.round(230 + i * 58 + ST.hash(now.day, i, 8) * 30), y = mainY + (r ? 1 : -5), k = ['#C9546B', '#7FB2FF', '#E7C47F', '#B9C7BE'][i % 4]; g += '<rect x="' + x + '" y="' + y + '" width="11" height="5" rx="2" fill="' + k + '"/><rect x="' + (r ? x - 3 : x + 11) + '" y="' + (y + 1) + '" width="3" height="3" rx="1" fill="#FFF1B8"/>'; } g += '</g>'; }
     // "Show on the map" and a tap on the whole-town map ring the place, with the person's name over it.
     // A person is followed as they move about; once they can't be seen on the map, only the place they were is ringed.
     const mw = V.mhi && V.mhi.id != null ? snap.where[V.mhi.id] : null, mon = mw && mw.pl >= 0 && T.L[mw.pl];
@@ -321,7 +324,7 @@
     const away = Object.keys(snap.where).filter((id) => snap.where[id].pl === -2).length, c = ST.ymd(now.day);
     let h = '<div class="mapwrap" id="mapwrap" data-drag><svg' + (z < 1 ? ' class="zoomed"' : '') + ' width="' + Math.round(MW * z) + '" height="' + Math.round(1080 * z) + '" viewBox="0 -150 ' + MW + ' 1080" role="img" aria-label="Map of ' + esc(T.name) + '">' + g + '</svg></div>';
     h += '<div class="maptop">' + head('<span id="clock">' + A.mapLine(now) + '</span>', 'Where everyone is', btn('mz', null, 'rb' + (z < 1 ? ' on' : ''), svg('zoom', 20), 'Whole town')) + '<div class="fchips scrollx">' + [['all', 'Everyone'], ['follow', 'Your people'], ['trouble', 'Having a hard time']].map((x) => btn('mf', x[0], 'fchip' + (f === x[0] ? ' on' : ''), x[1])).join('') + '</div></div>';
-    h += '<div class="maplegend">' + (Object.keys(lit).length ? '<span><i style="background:var(--gold)"></i>A light on: someone is up</span>' : '') + '<span><i style="background:var(--soft)"></i>Going about their day</span><span><i style="background:var(--work)"></i>Having a hard time</span>' + (away ? '<span>' + (away === 1 ? 'One person is' : away + ' people are') + ' at work out of town</span>' : '') + (z < 1 ? '<span>Tap a block to zoom in there.</span>' : '') + '</div>';
+    h += '<div class="maplegend">' + (Object.keys(lit).length ? '<span><i style="background:var(--gold)"></i>A light on: someone is up</span>' : '') + (cars.length ? '<span><i style="background:#C9546B"></i>Teens cruising Main St</span>' : '') + '<span><i style="background:var(--soft)"></i>Going about their day</span><span><i style="background:var(--work)"></i>Having a hard time</span>' + (away ? '<span>' + (away === 1 ? 'One person is' : away + ' people are') + ' at work out of town</span>' : '') + (z < 1 ? '<span>Tap a block to zoom in there.</span>' : '') + '</div>';
     return h;
   };
 
@@ -596,7 +599,7 @@
   };
   UI.families = (A) => {
     const T = ST.T, fam = {};
-    T.P.forEach((p) => { const f = fam[p.bn] = fam[p.bn] || { n: 0, all: 0, first: 99999 }; f.all++; if (here(p)) f.n++; f.first = Math.min(f.first, ST.year(p.arr)); });
+    T.P.forEach((p) => { if (p.off) return; const f = fam[p.bn] = fam[p.bn] || { n: 0, all: 0, first: 99999 }; f.all++; if (here(p)) f.n++; f.first = Math.min(f.first, ST.year(p.arr)); });
     const names = Object.keys(fam).filter((k) => fam[k].all > 1).sort((a, b) => fam[b].n - fam[a].n || fam[b].all - fam[a].all);
     return head('Town · families', 'Every family', null, true) + '<div class="list">' + names.map((k) => btn('family', k, 'prow', '<span class="av">' + esc(k.charAt(0)) + '</span><span class="pb"><span class="pn">The ' + esc(k) + ' family</span><span class="sub1">Here since ' + fam[k].first + ' · ' + fam[k].all + ' on record</span></span><span class="pr">' + (fam[k].n ? fam[k].n + ' in town' : 'none left') + '</span>')).join('') + '</div>';
   };
@@ -610,13 +613,13 @@
     const node = (p, d) => {
       if (seen[p.id] || d > 9) return ''; seen[p.id] = 1; gens[d] = (gens[d] || 0) + 1;
       const sp = p.sp >= 0 ? P(p.sp) : p.wid != null ? P(p.wid) : p.wid0 != null ? P(p.wid0) : null;
-      const life = p.d ? ST.year(p.b) + ' to ' + ST.year(p.d) : p.aw ? 'Born ' + ST.year(p.b) + ' · ' + (p.jail ? 'in jail' : 'left ' + ST.year(p.aw)) : 'Age ' + ST.age(p, now.day) + ' · ' + ST.jobLine(p);
+      const life = p.d ? ST.year(p.b) + ' to ' + ST.year(p.d) : p.off ? 'Born ' + ST.year(p.b) + ' · never lived here' : p.aw ? 'Born ' + ST.year(p.b) + ' · ' + (p.jail ? 'in jail' : 'left ' + ST.year(p.aw)) : 'Age ' + ST.age(p, now.day) + ' · ' + ST.jobLine(p);
       const where = p.aw && !p.d ? '' : livedOn(p), named = p.after != null && P(p.after) ? 'named for ' + P(p.after).fn : '';
       const bits = [ordW[d] ? ordW[d] + ' generation' : 'Generation ' + (d + 1), life].concat(where ? [(p.d ? 'lived ' : 'lives ') + where] : []).concat(named ? [named] : []);
       return '<div style="margin-left:' + Math.min(d, 6) * 14 + 'px">' + btn('person', p.id, 'tn' + (p.d ? ' dead' : ''), av(p, 's') + '<span>' + esc(ST.full(p)) + (sp ? ' <small>and ' + esc(sp.fn + ' ' + sp.ln) + (sp.bn !== sp.ln ? ', born ' + esc(sp.bn) : '') + '</small>' : '') + '<br><small>' + esc(bits.join(' · ')) + '</small></span>') + '</div>' + p.kids.map(P).sort((a, b) => a.b - b.b).map((k) => node(k, d + 1)).join('');
     };
     const tree = roots.map((r) => node(r, 0)).join('');
-    const inTown = born.filter(here).length, away = born.filter((p) => p.aw && !p.d).length, dead = born.filter((p) => p.d && p.bur).length;
+    const inTown = born.filter(here).length, away = born.filter((p) => p.aw && !p.d && !p.off).length, dead = born.filter((p) => p.d && p.bur).length;
     const first = born.reduce((m, p) => Math.min(m, p.arr || p.b), 1e9);
     const homes = T.L.filter((l) => (l.k === 'home' || l.k === 'farm') && (l.was.indexOf(ln) >= 0 || l.hh.some((i) => T.H[i].m.some((id) => P(id).bn === ln))));
     const namedFor = born.filter((p) => p.after != null && P(p.after)).length;
@@ -648,7 +651,7 @@
     h += '<div class="askrow"><input id="tname" class="inp" value="' + esc(T.name) + '" maxlength="22" aria-label="Town name">' + btn('rename', null, 'pill', 'Rename') + '</div>';
     h += btn('sharepaper', null, 'wide', svg('share', 20) + 'Share this week’s paper');
     h += btn('reset', null, 'wide danger', 'Reset the town');
-    h += '<p class="hint">Town seed ' + T.seed + ' · founded ' + T.founded + ' · ' + ST.num(T.P.length) + ' people on record · build ' + esc(A.BUILD) + '</p>';
+    h += '<p class="hint">Town seed ' + T.seed + ' · founded ' + T.founded + ' · ' + ST.num(T.P.filter((p) => !p.off).length) + ' people on record · build ' + esc(A.BUILD) + '</p>';
     return h;
   };
   UI.welcome = (A) => '<div class="welcome"><div class="eye">Small Town</div><h1>A whole town,<br>living on your phone.</h1><p>A few hundred people with jobs, grudges, secrets and families. They keep living whether you’re watching or not. Nothing is scripted, and no two towns turn out the same.</p><p>First the town needs its past. Sixty years of history get written before you arrive.</p>' + (A.V.brokenSave ? '<div class="note">Your saved town couldn’t be opened by this version of the app. It is kept safe on the phone, and founding a new town won’t delete it.</div>' : '') + '</div><div class="askrow"><input id="tname" class="inp" value="Harlow Creek" maxlength="22" aria-label="Town name"></div>' + btn('found', null, 'wide solid', 'Found the town') + (A.V.oldName ? btn('keepold', null, 'wide', 'Go back to ' + esc(A.V.oldName) + ' (the town you just left)') : '');

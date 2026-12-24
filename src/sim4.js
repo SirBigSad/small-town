@@ -378,6 +378,8 @@
     if (c.bf >= 0 && P(c.bf)) sh.push('Best friends with ' + P(c.bf).fn + ' ' + P(c.bf).ln + ' since grade school');
     if (c.bully >= 0 && P(c.bully)) sh.push('Bullied by ' + P(c.bully).fn + ' ' + P(c.bully).ln);
     if (c.teach >= 0 && P(c.teach)) sh.push((P(c.teach).sex === 'm' ? 'Mr. ' : 'Mrs. ') + P(c.teach).ln + ' believed in ' + him(p));
+    if (c.crowd && D.CROWDS[c.crowd]) sh.push('Ran with ' + D.CROWDS[c.crowd]); // (S8-B, R39)
+    if (p.why.ranoff != null) sh.push('Ran off at ' + (c.ran || 16));
     if (p.gp != null) sh.push(p.gp >= 3.4 ? 'Top of the class' : p.gp < 1.6 ? 'Never took to school' : 'An ordinary student');
   };
   function wander(p) {
@@ -1384,7 +1386,7 @@
     if (C.m === 2 && C.d === 15 && C.students.length > 8 && !T.flags.schoolClosed) { const lead = C.students.map(P).filter((p) => age(p) > 13).sort((x, y) => y.t[TR.soc] - x.t[TR.soc])[0]; if (lead) ev('play', [lead.id], { m: 1, p: find('school') ? find('school').i : undefined, h: 19 }); }
     T.trad.forEach((t) => { if (!t.own && t.m === C.m && t.d === C.d && C.y > t.since) { ev('tradition', [], { m: 1, c: [t.ev], x: { n: t.n, yrs: C.y - t.since } }); T.live.forEach((id) => { const p = T.P[id]; p.n[2] = Math.min(100, p.n[2] + 6); }); } });
     // Christmas: who said they'd come home, and who did.
-    if (C.m === 10 && C.d === 20) T.P.forEach((p) => { if (p.d || !p.aw || p.jail || age(p) > 46 || (age(p) < 19 && p.awWhy !== 'college' && p.awWhy !== 'enlisted')) return; const par = p.pa.map((id) => (id >= 0 ? P(id) : null)).filter((x) => x && here(x))[0]; if (par && ch(0.45)) X.promise('home', p, par, -1, C.day + 35); });
+    if (C.m === 10 && C.d === 20) T.P.forEach((p) => { if (p.d || !p.aw || p.jail || age(p) > 46 || (age(p) < 19 && p.awWhy !== 'college' && p.awWhy !== 'enlisted')) return; const par = p.pa.map((id) => (id >= 0 ? P(id) : null)).filter((x) => x && here(x))[0]; if (par && ch(p.ltr ? (C.day - p.ltr < 400 ? 0.55 : 0.3) : 0.45)) /* (S8-B, R37: those who write come home more) */ X.promise('home', p, par, -1, C.day + 35); });
     if (C.m === 11 && C.d === 24) T.W.forEach((w) => { if (w.k !== 'home' || w.st || w.x) return; /* (a promise to come to the bedside, S7-B, is settled in sim10.js) */ const p = P(w.a), par = P(w.b); if (!here(par) || p.d) { w.st = 3; return; } if (ch(0.5 + p.t[TR.kind] / 300)) { w.st = 1; w.rd = C.day; ev('visit', [p.id, par.id], { m: 1, f: 2 }); par.n[2] = Math.min(100, par.n[2] + 30); } else { w.st = 2; w.rd = C.day; par.n[2] = Math.max(0, par.n[2] - 10); w.bev = mom([par.id, p.id], '{0} set a place for {1f} anyway.', 'loss', { s: 1 }); } });
   };
   // Each household's month: its truck, its house, its loans and the hh hooks, on the household's own day, the 1st to the

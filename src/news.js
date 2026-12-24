@@ -16,6 +16,10 @@
       { t: 'Teenagers can find themselves expecting at sixteen or seventeen, and the family, the school and the town find out what comes next.', try: 'This is rare, a few in sixty years. When you see one, check that the words are plain and kind, and that Roger says nothing.' },
       { t: 'Some children have another father than the one they know. It may come out on a deathbed, in a will, at the clinic or never.', try: 'Open the Town tab, Only you know, and the Family secrets chip. Open one, then the child’s People tab, Family: “Father (by blood)”.' },
       { t: 'Some newcomers have something behind them that they don’t mention.', try: 'The same Family secrets chip: look for “did six years in prison before coming here”.' },
+      { t: 'People who moved away keep living, and write home.', try: 'People tab, the chip Moved away. Open a few until one shows “A life away”, and read the letters in order.' },
+      { t: 'Class reunions every ten years, and every class has its list on the school’s page.', try: 'Open the school and scroll to “Class of”. Tap another year. Then tap a name, their Story tab, and the “Class of” chip.' },
+      { t: 'Teenagers have their crowd, a first car and Friday nights on Main.', try: 'Look at the Map on a Friday between 9 and 11 pm: little cars on Main St, unless the weather is bad.' },
+      { t: 'Kid crazes sweep the school and go out of style; grown-ups still slip into the slang they had at sixteen.', try: 'Open the school’s page: “This year” shows the craze when there is one.' },
       'The council looks at where the town’s money is heading before it cuts or raises a tax.',
       'Not yet tried on a phone.'
     ]

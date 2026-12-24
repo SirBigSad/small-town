@@ -68,7 +68,7 @@
   X.hold = (id) => { const T = ST.T, e = id != null && id > 0 ? T.ei[id] : null; if (e) e.keep = 1; return id; };
   // The kinds that may start a chain with no cause of their own. tests/real.js holds the same list (ROOTS).
   ST.ROOTKINDS = ['millshift', 'worldday', 'lockdown', 'draftnight', 'gasprices', 'bigbox', 'recordwx', 'snowday', 'heatwave', 'icestorm', 'thanks', 'opener',
-    'shutdown', 'decoration', 'firsttv', 'pit', 'jubilee', 'cutback', 'stranger', 'bday', 'summerjob', 'bankbought', 'windfall', 'hens'];
+    'shutdown', 'decoration', 'firsttv', 'pit', 'jubilee', 'cutback', 'stranger', 'bday', 'summerjob', 'bankbought', 'windfall', 'hens', 'craze'];
   // Multipliers the forced tests in tests/real.js set for a moment. Always empty in the app: the simulation reads (ST.TEST.k || 1).
   ST.TEST = {};
 
@@ -266,6 +266,8 @@
     // The Friday game, unless the weather put it off to Saturday at one (S4-A).
     if (c.dow === 5 && fall && hour >= 19 && hour < 22 && !T.flags.schoolClosed && !wx.gbad && (p.st === 'student' ? a >= 12 : r2 < 0.35)) return retAt(lotOf(T, look, 'school'), 'at the game', home);
     if (wx.sat && hour >= 13 && hour < 16 && (p.st === 'student' ? a >= 12 : r2 < 0.35)) return retAt(lotOf(T, look, 'school'), 'at the game', home);
+    // Friday night on Main (S8-B, R39): the ones with a license and a car, theirs or a friend's.
+    if (p.st === 'student' && c.dow === 5 && (hour === 21 || hour === 22) && a >= 16 && !wx.bad && ST.cruises(T, p)) return retAt(lotOf(T, look, 'diner'), 'cruising Main', home);
     if (p.st === 'student') {
       const summer = ST.schoolOff ? !!look.so : (c.m >= 5 && c.m <= 7 && !(c.m === 5 && c.d < 4)) || (c.m === 11 && c.d > 21) || (c.m === 0 && c.d === 1); // the summer, the breaks and the holidays (S5-A, ST.schoolOff in sim8.js)
       // A snow day: no school; sledding on the hill in the park, or at home.
@@ -363,7 +365,7 @@
   ST.HOURED = ['argue', 'favor', 'told', 'feud', 'usual', 'movedseats', 'birth', 'blizzard', 'burglary', 'cantata', 'cleared', 'crash', 'death', 'dui',
     'election', 'fair', 'fender', 'fight', 'fire', 'flood', 'founded', 'funeral', 'game', 'ggame', 'graduated', 'gteam', 'homecoming', 'killing',
     'license', 'millfight', 'pageant', 'pancake', 'parade', 'play', 'rescue', 'rivalry', 'titlerun', 'torch', 'tornado', 'vandal', 'verdict',
-    'vfdretire', 'vote', 'wander', 'wedding'];
+    'vfdretire', 'reunion', 'pit', 'firstkiss', 'vote', 'wander', 'wedding'];
   ST.KCHK.push((T) => {
     const a = ST.K(T).at; if (!a || a.day !== T.day) return null;
     for (let n = 0; n < ATH.length; n++) {

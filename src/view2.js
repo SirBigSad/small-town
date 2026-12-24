@@ -500,6 +500,44 @@
   });
   Object.assign(CAT, { miscarried: 'loss', stillborn: 'loss', toldparents: 'family', leftschool: 'school', adoptedout: 'family', grandmaraised: 'family', boyleft: 'family', fostered: 'family', adoption: 'family', revealed: 'family', calledoff: 'love' });
   { const c8 = ST.cat; ST.cat = (e) => (e.k === 'expecting' && e.x && e.x.um ? 'gossip' : c8(e)); }
+  // The ones who left, classes and crowds (S8-B, R37, R38, R39, D42, sim10.js). A letter says what happened from the event
+  // it tells of (its cause), in the writer's own words.
+  const FARILL = { cancer: 'cancer', 'a bad heart': 'a bad heart', 'lung trouble': 'lung trouble', 'kidney failure': 'failing kidneys' };
+  ST.letterNews = (e, F) => {
+    F = F || PLAIN8; const x = e.x || {}, c = x.w == null && e.c && ST.T.ei[e.c[0]], p = P(e.w[0]), cx = (c && c.x) || {}, q = c && c.w[1] != null ? P(c.w[1]) : null;
+    if (!c) return D.LETTER[x.w || 0] || 'all is well';
+    const one = he(p);
+    return ({ awaywed: () => one + ' got married, to ' + (q ? F.f(q.id) : 'someone') + ' from ' + (D.FARTOWN[cx.t] || 'away'), awaybaby: () => 'it’s a ' + (cx.s === 'm' ? 'boy' : 'girl') + (q ? ', ' + F.f(q.id) : ''), awaydiv: () => 'the marriage is over',
+      awayjob: () => (cx.lost ? 'the job is gone' : one + ' has a new job, ' + (D.FARJOB[cx.j] || 'out there')), awayill: () => 'the doctors found ' + (FARILL[cx.k] || 'something'), awaywid: () => (q ? F.f(q.id) : 'the one ' + one + ' married') + ' has died' }[c.k] || (() => 'all is well'))();
+  };
+  const PLAIN8 = { p: (id) => { const p = P(id); return p ? ST.full(p) : 'someone'; }, f: (id) => { const p = P(id); return p ? p.fn : 'someone'; } };
+  const RET8 = { 'after the reunion': 'for the class reunion and stayed', 'after the divorce': 'divorced', 'after a death': (e) => 'a ' + (P(e.w[0]) && P(e.w[0]).sex === 'f' ? 'widow' : 'widower'), 'after losing a job': 'without a job', 'from Milford': 'from Milford' };
+  const ret8 = TXT.returned;
+  // Someone nobody here had met (x.nw): the husband or wife from away, the children born there.
+  const newOnes = (e, F) => {
+    const l = ((e.x && e.x.nw) || []).map(P).filter((q) => q && e.w.indexOf(q.id) < 0); if (!l.length) return '';
+    const b = l.filter((q) => q.sex === 'm').length, n = l.length;
+    return ', with ' + (n === 1 ? 'a ' + (b ? 'boy' : 'girl') + ' nobody had met, ' + F.f(l[0].id) : ST.list(l.map((q) => F.f(q.id))) + ', ' + (n === 2 ? 'two' : n) + ' children nobody had met');
+  };
+  const CROWD8 = (k) => (D.CROWDS[k] || 'a crowd of kids');
+  Object.assign(TXT, {
+    returned: (e, F, T) => { let t = ret8(e, F, T); const w = RET8[e.x && e.x.why]; if (w) t = t.replace(/ came home/, ' came home ' + (typeof w === 'function' ? w(e) : w)); return t.slice(0, -1) + newOnes(e, F) + '.'; },
+    awaywed: (e, F) => F.p(e.w[0]) + ' married ' + F.p(e.w[1]) + ', a ' + (isF(e.w[1]) ? 'woman' : 'man') + ' from ' + (D.FARTOWN[e.x && e.x.t] || 'away') + '.',
+    awaybaby: (e, F) => F.p(e.w[0]) + ' had a ' + (e.x && e.x.s === 'm' ? 'boy' : 'girl') + ' out there: ' + F.f(e.w[1]) + '.',
+    awaydiv: (e, F) => F.p(e.w[0]) + ' and ' + F.p(e.w[1]) + ' got divorced, far from here.',
+    awayjob: (e, F) => (e.x && e.x.lost ? F.p(e.w[0]) + ' lost ' + his(P(e.w[0])) + ' job out there.' : F.p(e.w[0]) + ' has a new job out there, ' + (D.FARJOB[e.x && e.x.j] || 'and likes it') + '.'),
+    awayill: (e, F) => F.p(e.w[0]) + ' is seriously ill, far from here: ' + ((e.x && FARILL[e.x.k]) || 'the doctors aren’t sure') + '.',
+    awaywid: (e, F) => F.p(e.w[1]) + ', ' + F.f(e.w[0]) + '’s ' + (isF(e.w[1]) ? 'wife' : 'husband') + ', died of ' + ((e.x && e.x.c === 'in their sleep' ? 'nothing anyone could name, asleep' : e.x && e.x.c) || 'something sudden') + ', far from here.',
+    letter: (e, F) => (e.x && e.x.call ? F.p(e.w[0]) + ' called ' + F.p(e.w[1]) + ': ' : F.p(e.w[1]) + ' got a letter from ' + F.p(e.w[0]) + ': ') + ST.letterNews(e, F) + '.',
+    reunion: (e, F, T) => 'The class of ' + e.x.y + ' met in the gym: ' + e.x.n + ' came' + (e.x.aw ? ', ' + (e.x.aw === e.x.n ? 'all' : e.x.aw) + ' from out of town' : '') + '.',
+    grounded: (e, F) => { const d = e.x && P(e.x.d); return F.p(e.w[0]) + ' grounded ' + F.p(e.w[1]) + (d ? ' over ' + F.p(d.id) : '') + '.'; },
+    ranoff: (e, F) => F.p(e.w[0]) + ' went out the bedroom window and ran off to Milford.',
+    pit: (e, F) => 'The deputy broke up a party at the gravel pit. It was mostly ' + CROWD8(e.x && e.x.cr) + '.',
+    firstkiss: (e, F) => F.p(e.w[0]) + ' kissed ' + F.p(e.w[1]) + ' at the gravel pit.',
+    firstcar: (e, F) => F.p(e.w[0]) + ' got a first car: ' + (/^[aeiou]/.test(ST.truckW(e.x)) ? 'an ' : 'a ') + ST.truckW(e.x) + ' that starts most mornings.',
+    craze: (e, F) => 'Every kid at school is ' + ((D.CRAZES[e.x && e.x.i] || [])[2] || 'on to something new') + '. ' + F.p(e.w[0]) + ' started it.'
+  });
+  Object.assign(CAT, { awaywed: 'love', awaybaby: 'family', awaydiv: 'love', awayjob: 'work', awayill: 'loss', awaywid: 'loss', letter: 'family', reunion: 'school', grounded: 'family', ranoff: 'family', pit: 'trouble', firstkiss: 'love', firstcar: 'family', craze: 'school' });
   // Who comes to the funeral, and feuds handed down (S7-C, R34, R35, sim10.js).
   const FFNAME = (x) => (x && x.a && x.b ? 'the ' + ST.plural(x.a) + ' and the ' + ST.plural(x.b) : 'the two families');
   Object.assign(TXT, {
@@ -704,6 +742,17 @@
     adoption: (e, p) => (e.w.indexOf(p.id) < 2 ? 'We drove home at twenty miles an hour the whole way. There’s a baby in the house.' : ''),
     revealed: (e, p) => (e.w[1] === p.id ? 'My father isn’t my father. I don’t know what to call anybody.' : e.w[0] === p.id ? 'It’s said. I carried it all these years.' : 'Now everybody knows.'),
     calledoff: (e) => (e.x && e.x.b ? 'There won’t be a wedding. There can’t be.' : 'There won’t be a wedding. Nobody will tell me why, not really.'),
+    // (S8-B: letters, classes, crowds)
+    awaywed: (e, p) => (e.w[0] === p.id ? 'Married today. I wrote home about it tonight.' : ''),
+    awaybaby: (e, p) => (e.w[0] === p.id ? 'A baby. I wish they could see this one from there.' : ''),
+    letter: (e, p) => { const o = P(e.w[0]), n = ST.letterNews(e), c = e.x && e.x.call; return e.w[1] === p.id ? (c ? o.fn + ' called: ' + n + '. The house was quiet after.' : 'A letter from ' + o.fn + ': ' + n + '. Read it twice.') : ''; },
+    reunion: (e, p) => 'The reunion. ' + (ST.hash(p.id, e.i, 3) < 0.34 ? 'Everybody got older but me.' : ST.hash(p.id, e.i, 3) < 0.67 ? 'We were all so sure of things, back then.' : 'Same gym, same smell.') + (e.x && e.x.gone && e.x.gone.length ? ' They read the names of the ones who are gone.' : ''),
+    grounded: (e, p) => { const d = e.x && P(e.x.d); return e.w[1] === p.id ? 'Grounded. Over ' + (d ? d.fn : 'nothing') + '. It’s not fair and I said so.' : 'Told ' + P(e.w[1]).fn + ' no more ' + (d ? d.fn : 'of it') + '. You’d think I’d ended the world.'; },
+    ranoff: (e, p) => (e.w[0] === p.id ? 'I’m in Milford. I’m not coming back.' : 'The window was open and the bed was empty.'),
+    firstkiss: (e, p) => { const o = P(e.w[0] === p.id ? e.w[1] : e.w[0]); return 'Went out to the gravel pit. ' + (o ? o.fn : 'Somebody') + ' kissed me. That’s all I’m writing.'; },
+    pit: () => 'The deputy came out to the pit with his lights on. Everybody ran.',
+    firstcar: () => 'I have a car. It has a door that sticks. It’s the best car in the world.',
+    craze: (e, p) => { const c = D.CRAZES[e.x && e.x.i]; return 'Everybody at school wants to know about ' + (c ? c[3] : 'it') + '. I started it.'; },
     graduated: () => 'Graduated. Everybody keeps asking what’s next.',
     visit: (e, p) => (e.w[0] === p.id ? 'Home for Christmas. My room is exactly the same.' : P(e.w[0]).fn + ' came home. The whole house felt different.'),
     election: (e, p) => (e.w[0] === p.id ? 'I won.' : e.x.lose === p.id ? 'I lost. Shook hands and went home.' : ''),

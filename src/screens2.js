@@ -33,7 +33,7 @@
     if (p.st === 'student' && a >= 5) {
       const t = X.teacherOf(p);
       h += shead('School');
-      h += '<div class="card">' + kv('Grade', X.grade(p, now.day)) + (p.gp != null ? kv('Marks', (p.gp >= 3.5 ? 'A' : p.gp >= 2.7 ? 'B' : p.gp >= 1.8 ? 'C' : p.gp >= 1.2 ? 'D' : 'Failing') + ' student') : '') + kv('Best at', X.subject(p)) + (t ? kv('Teacher', nm(t.id)) : T.flags.schoolClosed ? kv('School', 'Rides the bus to Milford') : '') + '</div>';
+      h += '<div class="card">' + kv('Grade', X.grade(p, now.day)) + (p.gp != null ? kv('Marks', (p.gp >= 3.5 ? 'A' : p.gp >= 2.7 ? 'B' : p.gp >= 1.8 ? 'C' : p.gp >= 1.2 ? 'D' : 'Failing') + ' student') : '') + kv('Best at', X.subject(p)) + (W8().crowd(p) ? kv('Runs with', cap(W8().crowd(p))) : '') + (t ? kv('Teacher', nm(t.id)) : T.flags.schoolClosed ? kv('School', 'Rides the bus to Milford') : '') + '</div>';
     }
     const gs = (p.g || []).map((i) => T.G[i]).filter((g) => g && !g.gone);
     if (gs.length) { h += shead('Circles'); h += '<div class="chips">' + gs.map((g) => btn('group', g.i, 'chip', esc(ST.groupName(g)) + (D.GROUPS[g.k].priv ? ' · only you know' : g.lead === p.id ? ' · runs it' : ''))).join('') + '</div>'; }
@@ -72,9 +72,29 @@
   UI.hhMore = (A, h0, pl) => {
     const now = A.now(); let h = '<div class="shead"><span class="lbl">Belongings</span></div><div class="card">';
     h += kv('In the driveway', h0.truck ? (ST.W && ST.W.truck ? ST.W.truck(h0) : 'A ’' + String(h0.truck.y).slice(2) + ' ' + h0.truck.mk) + /* S6-B: the colour the town knows it by */ (h0.truck.c < 25 ? ', on its last legs' : h0.truck.c < 55 ? ', rough but running' : ', runs fine') : 'Nothing. They walk or catch rides.');
+    // A teen's first car (S8-B, R39).
+    if (h0.truck2 && P(h0.truck2.who)) h += kv(esc(P(h0.truck2.who).fn) + '’s first car', cap(ST.truckW(h0.truck2)));
     if (pl && (pl.k === 'home' || pl.k === 'farm') && pl.cd != null) h += kv('The house', pl.cd > 75 ? 'Well kept' : pl.cd > 50 ? 'Lived in' : pl.cd >= 35 ? 'Showing its age' : '<span class="tag role" style="margin-left:0">' + (pl.cd > 25 ? 'Needs work' : 'Falling apart') + '</span>') + bar(pl.cd, pl.cd < 30 ? 'var(--trouble)' : 'var(--family)') + (pl.k === 'home' ? kv('Worth about', money(X.value(pl))) + (h0.own ? kv('Property tax', money(Math.round(X.value(pl) * 0.0165 * ST.T.bud.rate)) + ' a year') : '') : '');
     (h0.hl || []).forEach((t) => { h += UI.heirRow(A, t, h0); });
     return h + '</div>';
+  };
+  // The school's crowds, this year's craze and the class lists (S8-B, R38, R39, D42).
+  const W8 = () => ST.W;
+  const schoolMore = (A, l) => {
+    const T = ST.T, now = A.now(); let h = '';
+    if (!T.flags.schoolClosed) {
+      const cz = ST.crazeNow(T, now.day), c = cz && D.CRAZES[cz[0]], st = c && P(cz[2]);
+      if (c) h += '<div class="card">' + kv('This year', esc(cap(c[3].replace(/^“|”$/g, ''))) + (st ? ' <span class="mut">(started by ' + nm(st.id) + ')</span>' : '')) + kv('How many kids do it', ST.crazeN(T, cz, now.day)) + '</div>';
+      const cr = Object.keys(D.CROWDS).map((k) => [k, ST.crowdIds(T, k)]).filter((x) => x[1].length);
+      if (cr.length) h += shead('The crowds') + '<div class="card">' + cr.map((x) => '<div class="kv"><span>' + esc(cap(D.CROWDS[x[0]])) + ' · ' + x[1].length + '</span><b>' + x[1].slice(0, 4).map((id) => btn('person', id, 'nm', esc(P(id).fn), ST.full(P(id)))).join(', ') + (x[1].length > 4 ? ' and ' + (x[1].length - 4) + ' more' : '') + '</b></div>').join('') + '</div>';
+    }
+    const ys = Object.keys(T.cls || {}).map(Number).sort((a, b) => b - a); if (!ys.length) return h;
+    const y = ys.indexOf(+A.V.cls) >= 0 ? +A.V.cls : ys[0], C = W8().classOf(y), rows = W8().classList(y);
+    h += '<div id="classof">' + shead('Class of ' + y + ' · ' + rows.length) + '</div>' + ST.LOOK.chips(ys.map((v) => [v, String(v)]), y, 'classy', 'scrollx');
+    if (C.lines.length) h += '<div class="card">' + C.lines.map((x) => '<div class="ctext">' + UI.linked(x) + '</div>').join('') + '</div>';
+    h += '<div class="list">' + rows.map((x) => prow(x.p, x.sub)).join('') + '</div>';
+    if (C.re.length) h += shead('Reunions') + '<div class="list">' + C.re.map((e) => erow(e, now, true)).join('') + '</div>';
+    return h;
   };
   // ---------- extra cards on a place ----------
   UI.placeMore = (A, l) => {
@@ -96,6 +116,7 @@
       const hon = kids.filter((k) => k.gp >= 3.5).sort((x, y) => y.gp - x.gp).slice(0, 8);
       if (hon.length) h += shead('Honor roll') + '<div class="fchips scrollx">' + hon.map((k) => pchip(k, X.grade(k, now.day))).join('') + '</div>';
     }
+    if (l.k === 'school') h += schoolMore(A, l);
     const gs = (T.G || []).filter((g) => !g.gone && X.gplace(g) === l.i);
     if (gs.length) h += shead('Meets here') + '<div class="chips">' + gs.map((g) => btn('group', g.i, 'chip', esc(ST.groupName(g)))).join('') + '</div>';
     return h;
@@ -158,7 +179,7 @@
   // ---------- the town next door ----------
   UI.milford = (A) => {
     const T = ST.T, now = A.now(), N = T.N, R = N.rec;
-    const work = T.live.map(P).filter((p) => p.st === 'commute' && p.com.town === N.name), moved = T.P.filter((p) => !p.d && p.aw && ST.jobLine(p).indexOf(N.name) >= 0);
+    const work = T.live.map(P).filter((p) => p.st === 'commute' && p.com.town === N.name), moved = T.P.filter((p) => !p.d && p.aw && !p.off && ST.jobLine(p).indexOf(N.name) >= 0);
     let h = head('Town · next door', N.name);
     h += '<div class="stats">' + [['People', ST.num(N.pop)], ['The plant', N.plant ? 'Open' : 'Closed'], ['Us vs. them', R.w + '–' + R.l]].map((x) => '<div class="stat"><span class="lbl">' + x[0] + '</span><span class="big" style="font-size:17px">' + x[1] + '</span></div>').join('') + '</div>';
     h += '<div class="card">' + kv('The rivalry', R.st === 0 ? 'Not played yet' : R.st > 0 ? 'We’ve won ' + R.st + ' in a row' : 'They’ve won ' + (-R.st) + ' in a row') + kv('Money spent there instead of here', money(T.leak || 0) + ' a month') + kv('Drive there for work', work.length + (work.length === 1 ? ' person' : ' people')) + kv('Moved there from here', moved.length + (moved.length === 1 ? ' person' : ' people')) + '</div>';

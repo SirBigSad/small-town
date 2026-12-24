@@ -205,7 +205,7 @@
       const count = (k) => T.E.filter((e) => e.i >= e0 && e.k === k).length;
       const shops = T.L.filter((l) => l.biz && !l.biz.pub && !l.biz.closed && l.k !== 'mill').length, mill = T.L[T.millId];
       return {
-        pop: T.live.length, born: T.P.filter((p) => p.b > d0).length, died: T.P.filter((p) => p.d > d0 && !p.aw).length,
+        pop: T.live.length, born: T.P.filter((p) => p.b > d0 && !p.off).length, died: T.P.filter((p) => p.d > d0 && !p.aw).length,
         wed: count('wedding'), div: count('divorce'), shops: shops, mill: T.flags.millClosed || !mill.biz ? 0 : mill.biz.staff.length,
         people: who.map((id) => ({ id: id, fn: ST.full(ST.P(id)), line: lifeLine(ST.P(id), d0) })), events: top, from: d0, to: T.day
       };

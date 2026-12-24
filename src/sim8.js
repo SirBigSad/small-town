@@ -397,16 +397,19 @@
   // half past two, one deputy on nights, farmers in calving season (February and March). [person, why] for an hour
   // from 11 at night to 5 in the morning; the night is the one that began the evening before (hour < 6: day - 1).
   const WAKEW = { layoff: 1, sick: 1, secret: 1, money: 1, work: 1, shop: 1, marriage: 1, child: 1 };
-  ST.AWAKEWHY = ['shift', 'baby', 'grief', 'strain', 'worry', 'bar', 'police', 'calving'];
+  ST.AWAKEWHY = ['shift', 'baby', 'grief', 'strain', 'worry', 'bar', 'police', 'calving', 'out'];
   ST.awake = (T, day, hour) => {
     T = T || ST.T; const out = []; if (!(hour >= 23 || hour < 6)) return out;
     const K = ST.K(T), kd = K.day || (K.day = {}), key = 'aw' + day + ':' + hour; if (kd[key]) return kd[key];
-    const night = hour < 6 ? day - 1 : day, c = ST.ymd(day), cal = (c.m === 1 || c.m === 2);
+    const night = hour < 6 ? day - 1 : day, c = ST.ymd(day), cal = (c.m === 1 || c.m === 2), ngt = hour < 6 ? (c.dow + 6) % 7 : c.dow;
     const seen = {}, put = (p, w) => { if (!seen[p.id]) { seen[p.id] = 1; out.push([p.id, w]); } };
     for (let i = 0; i < T.live.length; i++) {
       const p = T.P[T.live[i]]; if (p.out && day <= p.out[0]) continue;
-      const a = (day - p.b) / 365.25; if (a < 16) continue;
+      const a = (day - p.b) / 365.25; if (a < 16 && !(a >= 15 && p.ch && p.ch.crowd === 'smokers')) continue;
       const hk = (k) => ST.hashK(T.seed, p.id, night, k);
+      // The smokers' crowd, out late (S8-B, R39): some weekend nights, a few school nights.
+      if (p.ch && p.ch.crowd === 'smokers' && p.st === 'student' && a < 18 && (hour < 3 || hour === 23) && !p.ill && !p.preg && hk('late') < (ngt === 5 || ngt === 6 ? 0.14 : 0.03) * (T.flags.curfew ? 0.6 : 1)) { put(p, 'out'); continue; }
+      if (a < 16) continue;
       if (p.job) {
         const l = T.L[p.job.pl];
         if (l.k === 'mill' && p.job.sh === 2 && ST.nightOn(c.dow, hour) && !p.ill && !ST.homeBound(p, day, T) && !millNightOff(hour < 6 ? day - 1 : day)) { put(p, 'shift'); continue; } // as whereIs: not ill, not kept home, not a mill holiday or shutdown week (S5)
