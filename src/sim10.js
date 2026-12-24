@@ -558,7 +558,7 @@
     if (ST.coarse) return;
     const T = ST.T, E = T.E, win = [], came = {};
     for (let i = E.length - 1; i >= 0 && E[i].d >= C.day - 40; i--) {
-      const e = E[i];
+      const e = E[i]; if (e.d <= T.start) break; // (what happened before the story starts had its one roll in the past: S9-C)
       if (e.k === 'soup' && e.c && e.c.length) (came[e.c[0]] = came[e.c[0]] || {})[e.w[0]] = 1;
       else if (e.k === 'diagnosed' && C.day - e.d < 7 && C.day > e.d) { const r = P(e.w[0]); if (sick(r) && r.ill.ev === e.i) win.push([r, e.i, 'ill', C.day - e.d]); }
       else if (e.k === 'death' && C.day - e.d < 7 && C.day > e.d) { const r = bereaved(T, P(e.w[0])); if (r) win.push([r, e.i, 'death', C.day - e.d]); }

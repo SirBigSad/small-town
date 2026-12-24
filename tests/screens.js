@@ -138,6 +138,8 @@ if (ST.pack() !== before2 || ST.T !== T) { fails++; console.log('FAIL planning a
     draw('health, a law broken', () => UI.health(A), () => { V.hc = hcL(fake); V.lawg = 'b'; });
     const h1 = UI.health(A);
     if (h1.indexOf((all - 1) + ' of ' + all) < 0 || h1.indexOf('data-act="person" data-arg="' + who + '"') < 0 || h1.indexOf('still in school') < 0 || h1.indexOf('Broken') < 0) { fails++; console.log('FAIL a broken law on the health check: no count, no person to tap or no words'); }
+    // (No law waits for a later build since S9-C, so a made-up one stands in while these are drawn.)
+    ST.LAWS.push({ id: 'b-later', group: 'b', words: 'A law of a later build', from: 99, on: 'state', check: () => [] });
     const s0 = T.sim; T.sim = 1; const old = ST.lawCheck(T); T.sim = s0;
     draw('health, an older town\'s laws', () => UI.health(A), () => { V.hc = hcL(old); V.lawg = 'skip'; });
     if (!old.skipped.length || UI.health(A).indexOf('Not yet') < 0 || UI.health(A).indexOf('newer version') >= 0) { fails++; console.log('FAIL laws that start in a later build are not folded into Not yet'); }
@@ -146,6 +148,7 @@ if (ST.pack() !== before2 || ST.T !== T) { fails++; console.log('FAIL planning a
     draw('health, laws newer than the town', () => UI.health(A), () => { V.hc = hcL(older); V.lawg = 'skip'; });
     if (UI.health(A).indexOf('Not for this town') < 0 || UI.health(A).indexOf('was founded in') < 0) { fails++; console.log('FAIL laws newer than the town are not folded into Not for this town'); }
     draw('health, laws for a later build', () => UI.health(A), () => { V.lawg = 'later'; });
+    ST.LAWS.pop();
     // The guide gives the number of laws a town is judged by in this build, and What's new too whenever it counts them.
     const nw = JSON.stringify(ST.NEWS.items);
     if (JSON.stringify(ST.GUIDE).indexOf(every + ' laws') < 0 || JSON.stringify(ST.GUIDE).indexOf('All ' + all + ' laws') < 0 || (/\d+ laws/.test(nw) && nw.indexOf(all + ' laws') < 0)) { fails++; console.log('FAIL the guide or What\'s new does not say ' + every + ' laws, ' + all + ' judged on the phone'); }
@@ -2904,7 +2907,7 @@ ST.GUIDE.forEach((c, i) => draw('guide ' + c[0], () => UI.guide(A), () => { V.ar
     W.softOn = false; W.cache.clear();
     ok('a split is not the biggest thing of a quiet skip', W.skipBig(TC, sp - 1, [], { day: day, hour: 23 }).k === 'churchsplit' && /Half the choir walked out/.test(W.skipSay({ e: TC.ei[sp], days: 7 }, 7).text));
     // The mood tile: the word and what it is about.
-    const kid = L[0].sex ? Object.assign(L[0]) : null; TC.tone = { g: 0, f: 0, p: 0, a: 20 }; ok('an angry town does not say so', /Angry The church split/.test(dr('s9a today', (A2) => UI.town(A2))));
+    const kid = L[0].sex ? Object.assign(L[0]) : null; TC.tone = { g: 0, f: 0, p: 0, a: 20 }; TC.E.forEach((e) => { if (e.i !== sp && (ST.toneRaise(e) || {}).a) e.k = 'moment'; }); /* (only the split makes them angry here) */ ok('an angry town does not say so', /Angry The church split/.test(dr('s9a today', (A2) => UI.town(A2))));
     const de = mk({ k: 'death', w: [kid.id], m: 4, x: { a: 16, c: 'a wreck' } }); TC.tone.g = 60; { const t = dr('s9a today2', (A2) => UI.town(A2)); ok('a town in mourning does not name the child', t.indexOf('Grieving The ' + kid.ln + (kid.sex === 'f' ? ' girl' : ' boy')) >= 0); } TC.E = TC.E.filter((e) => e.i !== de); delete TC.ei[de]; TC.tone = { g: 0, f: 0, p: 0, a: 0 };
     // The cemetery: flowers, nobody, a flag.
     const y = ST.year(day), g3 = TC.gr.slice(-3); g3[0][1] = y; g3[0][2] = 0; g3[1][1] = y - 12; g3[1][2] = 1; g3[1][3] = -1; P(g3[2][0]).awWhy = 'enlisted';
@@ -2964,6 +2967,54 @@ ST.GUIDE.forEach((c, i) => draw('guide ' + c[0], () => UI.guide(A), () => { V.ar
   } catch (x) { bad('threw: ' + x.message + ' ' + (x.stack || '').split('\n').slice(1, 3).join(' ')); } finally { W.softOn = soft0; ST.T = T0; ST.C = C0; W.use(A); W.cache.clear(); }
   if (ST.pack() !== before) bad('the S9-B checks changed the town');
   console.log('S9-B: football, the fair, summer jobs and the time capsule, ' + n + ' checks.');
+}
+// S9-C (R52, R54): whose land a farm is, what is owed on it, the union vote, the strike on Today and the Map, who crossed.
+{
+  let n = 0; const bad = (w) => { fails++; console.log('FAIL S9-C: ' + w); }, ok = (m, x) => { n++; if (!x) bad(m); }, W = ST.W, before = ST.pack(), T0 = ST.T, C0 = ST.C, soft0 = W.softOn, BAD = /undefined|NaN|\[object|null/, flat = (h) => String(h).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
+  try {
+    const TC = ST.T = ST.unpack(ST.pack()), day = TC.day, H2 = DA.harness(ST, TC, { quiet: true, day: day, hour: 23 }), P = (id) => TC.P[id], G = TC.live.map(P).filter((q) => ST.here(q) && ST.age(q, day) >= 25 && ST.age(q, day) < 60 && !q.ill && !q.out && !q.jail);
+    const dr = (nm, f, set) => { W.use(H2.A); W.cache.clear(); const k = JSON.stringify([H2.V.arg, H2.V.tab]); let h; try { h = H2.draw(nm, () => f(H2.A), () => { if (set) set(H2.V); }); } finally { const o = JSON.parse(k); H2.V.arg = o[0]; H2.V.tab = o[1]; } return flat(h); };
+    const mk = (o) => { const i = TC.eid++, e = Object.assign({ i: i, d: day, h: 9, m: 2, c: [], x: {}, p: -1 }, o); TC.E.push(e); TC.ei[i] = e; return i; };
+    const farm = TC.L.find((l) => l.k === 'farm'), mill = TC.L[TC.millId], b = mill.biz, hall = TC.L.find((l) => l.k === 'hall'), y = ST.year(day), f0 = TC.L.filter((l) => l.k === 'farm' && l !== farm)[0];
+    // The land: acres, whose, since when; what is owed on it, for the player only.
+    const o = G.find((q) => !q.job) || G[0], h0 = TC.H[o.hh]; Object.assign(farm, { fam: 'Brandt', ac: 300, fs: ST.dnum(1931, 3, 4), corp: 0, own: o.id, fh: h0.i, sold: undefined }); farm.biz.closed = 0; delete farm.sold; o.job = { role: 'owner', pl: farm.i, since: day - 900 }; o.st = 'work';
+    { const h = dr('s9c farm', (A2) => UI.place(A2), (V2) => { V2.arg = farm.i; }); ok('the farm’s page does not say whose land it is: ' + (h.match(/The land.{0,120}/) || [''])[0], /The Brandt place/.test(h) && /Acres 300/.test(h) && /Family land since 1931/.test(h) && !BAD.test(h)); }
+    const ll = mk({ k: 'landloan', w: [o.id], m: 1, p: farm.i, d: day - 400, c: [TC.foundEv], x: { ac: 40, amt: 9000 } }); h0.fd = Math.round(ST.landV(farm, day) * 0.9); h0.why.land = ll;
+    { const d = W.landDebt(o), h = dr('s9c debt', (A2) => UI.person(A2), (V2) => { V2.arg = o.id; V2.tab = 'now'; }); ok('what is owed on the farm does not show', d && /too close/.test(d.sub) && h.indexOf(flat(d.text).trim()) >= 0 && /Only you know/.test(h)); W.use(H2.A); W.cache.clear(); ok('Only you know has no farm debt', W.secretList({ day: day, hour: 23 }).some((x) => x.key === 'fd' + o.id)); }
+    if (f0) { const sv = [f0.corp, f0.own, f0.n, f0.biz.closed]; f0.corp = 1; f0.own = -1; f0.n = 'Tri-County Farms'; f0.biz.closed = 0; const h = dr('s9c company', (A2) => UI.place(A2), (V2) => { V2.arg = f0.i; }); ok('a company’s farm does not say so', /Company land/.test(h) && !BAD.test(h)); f0.corp = sv[0]; f0.own = sv[1]; f0.n = sv[2]; f0.biz.closed = sv[3]; }
+    // The strike: the card on Today, the picket line on the Map, the mill's page, and who crossed.
+    b.closed = 0; const L = G.filter((q) => q !== o).slice(0, 9); L.forEach((q) => { q.job = { role: 'line worker', pl: mill.i, since: day - 2000, sh: 0 }; q.st = 'work'; if (b.staff.indexOf(q.id) < 0) b.staff.push(q.id); });
+    const uv = mk({ k: 'unionvote', w: [L[0].id], m: 4, h: 19, p: hall.i, d: day - 1100, c: [TC.foundEv], x: { won: 1, n: 5, no: 3, yes: L.slice(0, 5).map((q) => q.id) } }); b.union = 1; b.uv = uv;
+    let d1 = day; while (ST.ymd(d1).dow !== 3 || ST.hol(d1)) d1--; const back = day - d1; TC.day = d1; const K = ST.K(TC); K.wd = null; K.at = null;
+    const st = mk({ k: 'strike', w: [L[0].id], m: 5, h: 7, d: d1 - 40, p: mill.i, c: [uv], x: { n: 9 } }), cx = mk({ k: 'crossed', w: [L[8].id], m: 3, h: 6, d: d1, p: mill.i, c: [st], x: { n: 41 } }); void back;
+    b.stk = { ev: st, d: d1 - 40, until: d1 + 40, lead: L[0].id, n: 9, cr: [L[8].id], sb: 0 }; TC.live.map(P).forEach((q) => { q.stk = 0; }); L.slice(0, 8).forEach((q) => { q.stk = d1 - 40; }); L[8].why.scab = cx;
+    const H3 = DA.harness(ST, TC, { quiet: true, day: d1, hour: 10 }); W.use(H3.A); W.cache.clear();
+    { const h = flat(H3.draw('s9c today', () => UI.town(H3.A))); ok('Today has no strike: ' + (h.match(/The strike at the mill.{0,120}/) || [''])[0], /The strike at the mill/.test(h) && /Day 41: eight hands still out/.test(h) && h.indexOf(ST.full(L[8]) + ' has crossed the line') >= 0); }
+    { W.cache.clear(); const m = H3.draw('s9c map', () => UI.map(H3.A)); ok('the Map has no picket line', m.indexOf('class="picket"') >= 0 && /The picket line at the mill/.test(m)); }
+    ok('a striker is not at the gate at ten: ' + ST.whereIs(L[1], d1, 10).act, L.slice(0, 8).filter((q) => ST.whereIs(q, d1, 10).act === 'on the picket line').length >= 6);
+    ok('a striker is still at work under the name: ' + ST.jobLine(L[1]), /^On strike from /.test(ST.jobLine(L[1])));
+    { const h = flat(H3.draw('s9c mill', () => UI.place(H3.A), () => { H3.V.arg = mill.i; })); ok('the mill’s page has no union', /The union/.test(h) && /The last vote/.test(h) && /5 to 3, yes/.test(h) && !BAD.test(h)); }
+    { const h = flat(H3.draw('s9c crossed', () => UI.person(H3.A), () => { H3.V.arg = L[8].id; H3.V.tab = 'now'; })); ok('who crossed does not show on the person', h.indexOf('Crossed the line in ' + ST.year(d1)) >= 0); }
+    TC.day = day; W.use(H2.A); W.cache.clear();
+    { const h = dr('s9c vote', (A2) => UI.event(A2), (V2) => { V2.arg = uv; }); ok('the vote does not say who voted yes', /Voted yes · 5/.test(h) && h.indexOf(ST.full(L[2])) >= 0); }
+    // Every new kind, in words, on its page, in a diary and from Roger.
+    const fa = mk({ k: 'farmauction', w: [o.id, G[3].id], m: 3, h: 10, p: farm.i, c: [ll], x: { ac: 300, fam: 'Brandt', fd: 60000, v: 70000, y: 1931 } }), fh = mk({ k: 'farmhurt', w: [o.id], p: farm.i, c: [TC.foundEv] });
+    const hb = mk({ k: 'harvestbee', w: [o.id].concat(L.map((q) => q.id)), m: 4, h: 5, p: farm.i, c: [fh], x: { n: 9, d: 0, of: o.id } });
+    const EV = [uv, st, cx, ll, fa, fh, hb, mk({ k: 'pennyauction', w: [o.id].concat(L.map((q) => q.id)), m: 4, h: 11, p: farm.i, c: [fa], x: { n: 9, fam: 'Brandt' } }), mk({ k: 'farmsplit', w: [o.id, L[0].id], m: 3, p: farm.i, c: [ll], x: { fam: 'Brandt', buy: 1, ac0: 300, ac: 300, amt: 9000, n: 1 } }), mk({ k: 'farmsplit', w: [o.id, L[0].id], m: 3, p: farm.i, c: [ll], x: { fam: 'Brandt', buy: 0, ac0: 300, ac: 180, amt: 0, n: 1 } }),
+      mk({ k: 'landsold', w: [o.id], m: 3, p: farm.i, c: [ll], x: { fam: 'Brandt', ac: 300, y: 1931, co: 1, by: -1 } }), mk({ k: 'landsold', w: [o.id, L[1].id], m: 3, p: farm.i, c: [ll], x: { fam: 'Brandt', ac: 300, y: 0, co: 0, by: L[1].id } }), mk({ k: 'unionvote', w: [L[0].id], m: 4, h: 19, p: hall.i, c: [TC.foundEv], x: { won: 0, n: 3, no: 9, yes: [] } }), mk({ k: 'strikefund', w: [G[4].id], h: 11, c: [st], x: { amt: 1200, n: 1 } }),
+      mk({ k: 'strikeend', w: [L[0].id], m: 4, h: 15, p: mill.i, c: [st], x: { n: 62, won: 1, cr: 1 } }), mk({ k: 'strikeend', w: [L[0].id], m: 4, h: 15, p: mill.i, c: [st], x: { n: 62, won: 0, cr: 1 } }), mk({ k: 'strikeend', w: [L[0].id], m: 4, h: 15, p: mill.i, c: [st], x: { n: 62, won: 0, cr: 0, sh: 1 } }), mk({ k: 'arrived', w: [L[3].id], m: 3, p: TC.H[L[3].hh].pl, c: [st], x: { role: 'line worker', sb: 1, n: 1 } })];
+    [false, true].forEach((soft) => { W.softOn = soft; W.cache.clear(); EV.forEach((i) => {
+      const e = TC.ei[i], x = ST.text(e), hl = W.headline(e); if (process.env.SHOW) console.log('  ' + x + ' | ' + hl);
+      if (!x || x === e.k || BAD.test(x) || !ST.CATMAP[e.k]) bad(e.k + ' reads “' + x + '”'); if (e.m >= 3 && (!hl || BAD.test(hl))) bad(e.k + ' has no headline');
+      if (BAD.test(dr('s9c event ' + e.k, (A2) => UI.event(A2), (V2) => { V2.arg = i; }))) bad(e.k + '’s page shows a hole');
+      const fp = e.w.slice(0, 3).map((id) => (P(id).d ? '' : ST.diary(P(id), e.d, { day: day, hour: 23 }).map((z) => z.t).join(' '))).join(' '); if (BAD.test(fp)) bad(e.k + '’s diary reads “' + fp + '”');
+      const say = W.catchSay({ kind: 'one', e: e, evs: [e], key: 'k' + e.k }, 0); if (!say || !say.text || BAD.test(say.text)) bad(e.k + ': Roger says ' + (say && say.text)); n++; }); });
+    { const h = dr('s9c bee', (A2) => UI.event(A2), (V2) => { V2.arg = hb; }); ok('the harvest does not say who came', /Who came · 9/.test(h)); }
+    TC.flags.millClosed = 0; ok('the strike is not a legend’s kind', !!ST.D.LORE.strike);
+    { const r = { i: 1e6, k: 'scab', v: [{ w: [L[8].id] }], ev: cx, kn: {}, born: d1 }; ok('the talk about crossing reads “' + ST.rumorText(r, 0) + '”', /crossed the picket line in \d{4}/.test(ST.rumorText(r, 0))); }
+  } catch (x) { bad('threw: ' + x.message + ' ' + (x.stack || '').split('\n').slice(1, 3).join(' ')); } finally { W.softOn = soft0; ST.T = T0; ST.C = C0; W.use(A); W.cache.clear(); }
+  if (ST.pack() !== before) bad('the S9-C checks changed the town');
+  console.log('S9-C: farms, the union and the strike, ' + n + ' checks.');
 }
 fails += H.fails; drawn += H.drawn;
 console.log(drawn + ' screens drawn.');

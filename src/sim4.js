@@ -19,7 +19,7 @@
   D.COND = { back: 'A bad back', sugar: 'Diabetes', bp: 'High blood pressure', arth: 'Arthritis', knees: 'Bad knees', ears: 'Going deaf', mem: 'Memory fading', heart: 'A weak heart', lungs: 'Bad lungs', hand: 'A hand that never healed right', arm: 'A broken arm', low: 'A low stretch' };
   const CONDSAY = { sugar: '{0} was told to watch the sugar.', bp: '{0} was told to cut out salt and worry. One of those is possible.', ears: '{0} has started saying “what?” to everything.',
     back: '{0}’s back went out again.', heart: '{0} came home from the doctor with pills for the heart and was told to take it easy.', lungs: '{0} has a cough that won’t quit. The doctor listened a long time.' };
-  const CONDS = [{ k: 'back', from: 35, rate: 0.0005, ok: (p) => p.job && (p.job.pl === ST.T.millId || ST.T.L[p.job.pl].k === 'farm') }, { k: 'sugar', from: 45, rate: 0.00022 }, { k: 'bp', from: 45, rate: 0.0003 }, { k: 'arth', from: 55, rate: 0.00045 }, { k: 'knees', from: 50, rate: 0.00028 }, { k: 'ears', from: 68, rate: 0.0007 }, { k: 'mem', from: 74, rate: 0.00075 }, { k: 'heart', from: 55, rate: 0.00022, mul: (p) => 1 + p.drink * 0.5 }, { k: 'lungs', from: 45, rate: 0.0003, ok: (p) => p.job && p.job.pl === ST.T.millId && ST.C.day - p.job.since > 5400 }, { k: 'hand', from: 19, rate: 0.00022, ok: (p) => p.job && p.job.pl === ST.T.millId && (p.job.role === 'line worker' || p.job.role === 'machinist') }];
+  const CONDS = [{ k: 'back', from: 35, rate: 0.0005, ok: (p) => p.job && (p.job.pl === ST.T.millId || ST.T.L[p.job.pl].k === 'farm') }, { k: 'sugar', from: 45, rate: 0.00022 }, { k: 'bp', from: 45, rate: 0.0003 }, { k: 'arth', from: 55, rate: 0.00045 }, { k: 'knees', from: 50, rate: 0.00028 }, { k: 'ears', from: 68, rate: 0.0007 }, { k: 'mem', from: 74, rate: 0.00075 }, { k: 'heart', from: 55, rate: 0.00022, mul: (p) => 1 + p.drink * 0.5 }, { k: 'lungs', from: 45, rate: 0.0003, ok: (p) => p.job && p.job.pl === ST.T.millId && ST.C.day - p.job.since > 5400 }, { k: 'hand', from: 19, rate: 0.00022, ok: (p) => p.job && !p.stk && p.job.pl === ST.T.millId && (p.job.role === 'line worker' || p.job.role === 'machinist') }];
   D.TRUCKS = ['Ford', 'Chevy', 'Dodge', 'GMC', 'Jeep', 'Buick', 'Olds', 'Plymouth'];
   // Makes that stopped being made: a newer one of that make is the one that took its place (S6 review: "a black '23 Olds").
   // Pure; the screens read it too, for trucks bought before this.
@@ -60,6 +60,7 @@
     gtitle: ['The girls won it on a free throw with no time left.', 'The girls won it by thirty, and the other coach shook every hand.', 'The girls won it in Milford’s own gym, and Milford still won’t talk about it.'],
     bypasscancel: ['The town signed a petition, the council stood firm, and the state gave up on the bypass.', 'They say the mayor sat on the hood of the surveyor’s truck until it turned around.', 'They say the governor ate one slice of pie at the diner and tore up the bypass plans himself.'],
     huntaccident: ['He was wearing brown in the woods, and that was all it took.', 'They say the shot went clean through two trees first.', 'Nobody from that camp has hunted the north ridge since.'],
+    strike: ['Nobody at the gate said a word when somebody walked through it.', 'The burn barrel at the mill gate never went out, day or night, till it was over.', 'Brothers who stood on two sides of that gate were buried at two ends of Hillside.'],
     search: ['There were a hundred flashlights in that field.', 'The whole town turned out, and the diner sent coffee.', 'They walked arm to arm across the bottom field, calling one name.'],
     founded: ['A handful of families came for the mill.', 'The first families arrived in one long line of trucks.', 'They say the founder won the land in a card game.']
   };
@@ -269,7 +270,7 @@
     const ml = T.L[T.millId], sw = ml && ml.biz && ml.biz.sw && !ml.biz.closed, rec = T.econ && T.econ.rec;
     h.m.forEach((id) => {
       const p = T.P[id];
-      if (p.job) { let w = ST.wage(p); if (p.job.role !== 'owner') { if (sw && p.job.pl === T.millId) { w *= 0.8; cut = 'mill'; } else if (rec && !T.L[p.job.pl].biz.pub) { w *= 0.93; cut = cut || 'rec'; } } inc += w; }
+      if (p.stk) cut = 'strike'; /* out on strike: no pay (S9-C, R54) */ else if (p.job) { let w = ST.wage(p); if (p.job.role !== 'owner') { if (sw && p.job.pl === T.millId) { w *= 0.8; cut = 'mill'; } else if (rec && !T.L[p.job.pl].biz.pub) { w *= 0.93; cut = cut || 'rec'; } } inc += w; }
       else if (p.st === 'commute') { inc += rec ? 2190 : 2350; if (rec) cut = cut || 'rec'; } else if (p.st === 'retired') inc += 1150; else if (p.st === 'home' && h.m.length > 1) { inc += 900; keeper = 1; } else if (p.st === 'jobless' && p.jl && day - p.jl < 180) inc += 800;
       if (p.drink >= 2) drinkers++;
       if (p.pill) pills += p.pill; // the pills cost money too (S2-C, R43)
@@ -1073,7 +1074,7 @@
         const buy = T.L.filter((x) => x.k === 'farm' && x !== l && x.biz && !x.biz.closed && shopOwner(x) && HH(shopOwner(x)) && HH(shopOwner(x)).sav > 16000);
         if (!buy.length) return;
         const b = buy[ri(buy.length)], bo = shopOwner(b), amt = 14000 + ri(9) * 1000, seller = ad[0] || P(h.m[0]);
-        ST.mv('h', HH(bo), 'h', h, amt, 'farmsold'); l.sold = b.i; b.biz.cap = Math.min(b.biz.cap + 1, 4);
+        ST.mv('h', HH(bo), 'h', h, amt, 'farmsold'); l.sold = b.i; b.ac = Math.min(2000, (b.ac || 0) + (l.ac || 0)); b.biz.cap = Math.min(b.biz.cap + 1, 4);
         ev('farmsold', [seller.id, bo.id], { m: 2, p: l.i, c: [shut, h.why && h.why.broke, h.why && h.why.tight], x: { amt: amt, to: b.n, old: old ? 1 : 0, was: l.n }, f: 0 });
         ST.bump(seller, bo, 6, 8);
       }

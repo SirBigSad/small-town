@@ -268,6 +268,9 @@
     // Settled with the mill (S3-C, R56): only the player knows what they got.
     const se = gone || !W.settled ? null : W.settled(p);
     if (se) h += '<div class="card secret-card"><span class="tag sec">Only you know</span><p class="ctext ink">' + esc(se.text) + '</p><p class="ctext">' + esc(se.sub) + '</p>' + (once(se.ev) ? btn('event', se.ev, 'strainwhy', 'See it') : '') + '</div>';
+    // What is owed on the farm (S9-C, R52): only the player knows.
+    const fd = gone || !W.landDebt ? null : W.landDebt(p);
+    if (fd) h += '<div class="card secret-card"><span class="tag sec">Only you know</span><p class="ctext ink">' + esc(fd.text) + '</p><p class="ctext">' + esc(fd.sub) + '</p>' + (fd.ev > 0 && once(fd.ev) ? btn('event', fd.ev, 'strainwhy', 'The first loan') : '') + '</div>';
     // Behind closed doors (S8-C, R42): said once and plainly, on the page of either of the two.
     const hd = gone || !W.hardHouse || !h0 ? null : W.hardHouse(h0);
     if (hd && (hd.id === p.id || hd.by === p.id)) h += '<div class="card secret-card"><span class="tag sec">Only you know</span><p class="ctext ink">' + esc(hd.text) + '</p><p class="ctext">' + esc(hd.sub) + '</p>' + (once(hd.ev) ? btn('event', hd.ev, 'strainwhy', 'How it came to this') : '') + '</div>';

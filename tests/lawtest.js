@@ -128,6 +128,8 @@ const LAWTEST = {
   'p-mentor': (ST, T) => { const p = first(live(T), (x) => x.job && x.ment < 0, 'worker'); p.ment = p.id; },
   'p-church': (ST, T) => { first(T.H, (h) => !h.gone && h.m.length, 'household').cg = 5; },
   'p-grave': (ST, T) => { T.gr.push([first(live(T), (p) => !p.d, 'living person').id, 2000, 0, -1]); },
+  'm-farm-debt': (ST, T) => { const own = T.L.filter((l) => l.k === 'farm').map((l) => l.fh); first(T.H, (h) => !h.gone && h.m.length && own.indexOf(h.i) < 0, 'household').fd = 5000; },
+  'p-strike': (ST, T) => { first(live(T), (p) => p.job && p.job.pl !== T.millId, 'worker elsewhere').stk = T.day; },
   'p-side': (ST, T) => { const l = first(T.L, (x) => x.k === 'home' && !x.side, 'house'), d = first(T.P, (x) => x.d, 'dead person'); l.side = { k: 'Small engines', since: T.day - 400, ev: -1, by: d.id }; },
   'k-after': (ST, T) => { const p = first(live(T), (x) => ageOf(T, x) > 30 && !x.aft, 'grown-up'); p.aft = ['wed', T.eid + 9999, T.day + 100]; },
   'p-owner': (ST, T) => { const l = first(T.L, (x) => x.biz && !x.biz.pub && !x.biz.closed && x.own >= 0 && x.k !== 'mill' && x.k !== 'dollar', 'owned shop'); l.own = -1; },

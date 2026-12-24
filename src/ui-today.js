@@ -175,6 +175,8 @@
     // Decoration Day (S9-A, R63): the last Monday of May, up at Hillside.
     const cem = ST.hol && ST.hol(now.day, c) === 'memorial' ? T.L.find((l) => l.k === 'cemetery') : null;
     if (cem) { const de = T.E.slice().reverse().find((e) => e.d === now.day && e.k === 'decoration' && ST.visible(e, now)); pre = label('Memorial Day') + '<div class="list boxed">' + (LOOK.row({ act: 'place', arg: cem.i, icon: 'pin', title: esc(de ? 'Decoration Day: flowers on ' + ST.num(de.x.n) + (de.x.n === 1 ? ' grave' : ' graves') : 'Decoration Day: flowers at Hillside at ten'), sub: esc(de ? (de.x.of > de.x.n ? 'Nobody came to ' + ST.num(de.x.of - de.x.n) + '.' : 'Every grave has flowers.') + (de.x.fl ? ' Flags for ' + ST.num(de.x.fl) + ' who served.' : '') : 'Families go up with flowers and little flags.') })) + '</div>'; }
+    // The strike at the mill (S9-C, R54): the day, how many are still out, who crossed.
+    const sk = W.strike(now); if (sk) pre += label('The strike at the mill') + '<div class="list boxed">' + LOOK.row(Object.assign({ act: 'event', arg: sk.ev, title: esc(sk.t), sub: esc(sk.sub) }, sk.cr.length ? { face: LOOK.face(sk.cr[sk.cr.length - 1], 32, { ring: false }) } : { icon: 'mill' })) + '</div>';
     // Friday night (S9-B, R59), and fair week (R60).
     const tg = W.tonight(now), sl = tg ? T.L.find((l) => l.k === 'school') : null;
     if (tg && sl) pre += label('Friday night lights') + '<div class="list boxed">' + LOOK.row({ act: tg.ev > 0 ? 'event' : 'place', arg: tg.ev > 0 ? tg.ev : sl.i, icon: 'trophy', title: esc(tg.t), sub: esc(tg.sub) }) + '</div>';

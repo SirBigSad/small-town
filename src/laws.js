@@ -66,9 +66,11 @@
   law('b-mother-age', 'b', 'No mother is under 16 or over 50 when her baby is born', 1, 'state', (T) => {
     const out = []; T.P.forEach((c) => { const m = c.pa[0] >= 0 ? T.P[c.pa[0]] : null; if (!m || c.adp) return; const a = ageAt(m, c.b); if (a < 16 || a >= 51) out.push({ who: [m.id, c.id], what: nm(m) + ' was ' + fl(a) + ' when ' + nm(c) + ' was born' }); }); return out;
   });
+  // A town from before version v, upgraded since: what happened before the upgrade was made by other rules (S9-C).
+  const before = (T, v, d) => (T.sim || 1) < v && T.vd && T.vd[v] != null && d < T.vd[v];
   law('b-father-age', 'b', 'No father is under 16, and when the mother is under 18 the father is 16 to 19', 14, 'state', (T) => {
     const out = []; T.P.forEach((c) => {
-      const f = c.pa[1] >= 0 ? T.P[c.pa[1]] : null, m = c.pa[0] >= 0 ? T.P[c.pa[0]] : null; if (!f || c.adp) return; const a = ageAt(f, c.b);
+      const f = c.pa[1] >= 0 ? T.P[c.pa[1]] : null, m = c.pa[0] >= 0 ? T.P[c.pa[0]] : null; if (!f || c.adp || before(T, 14, c.b)) return; const a = ageAt(f, c.b);
       if (a < 16) out.push({ who: [f.id, c.id], what: nm(f) + ' was ' + fl(a) + ' when ' + nm(c) + ' was born' });
       else if (m && ageAt(m, c.b) < 18 && a >= 20) out.push({ who: [f.id, m.id, c.id], what: nm(c) + '’s mother ' + nm(m) + ' was ' + fl(ageAt(m, c.b)) + ' and the father, ' + nm(f) + ', ' + fl(a) });
     }); return out;
@@ -110,14 +112,14 @@
       if (a >= 16 && a < 18 && b >= 16 && b < 20 && Math.abs(m.b - f.b) <= 805) return;
       out.push({ who: [m.id, f.id], what: nm(m) + ', ' + fl(a) + ', and ' + nm(f) + ', ' + fl(b) + ', are expecting' });
     };
-    T.P.forEach((p) => { if (p.preg && p.preg.c && !p.d) { judge(p, T.P[p.preg.fa], p.preg.c); if (p.preg.tf != null) judge(p, T.P[p.preg.tf], p.preg.c); } }); return out;
+    T.P.forEach((p) => { if (p.preg && p.preg.c && !p.d && !before(T, 14, p.preg.c)) { judge(p, T.P[p.preg.fa], p.preg.c); if (p.preg.tf != null) judge(p, T.P[p.preg.tf], p.preg.c); } }); return out;
   });
   law('b-half-wed', 'b', 'No half brother and sister by blood marry', 14, 'state', (T) => T.P.filter((p) => p.sp > p.id && T.P[p.sp] && T.P[p.sp].sp === p.id && ST.halfBlood && ST.halfBlood(p, T.P[p.sp])).map((p) => ({ who: [p.id, p.sp], what: nm(p) + ' and ' + nm(T.P[p.sp]) + ' share a parent by blood and are married' })));
   law('b-child-job', 'b', 'Nobody under 14 works', 1, 'state', (T) => live(T).filter((p) => p.job && ageAt(p, T.day) < 14).map((p) => ({ who: [p.id], what: nm(p) + ' is ' + fl(ageAt(p, T.day)) + ' and has a job' })));
   law('b-child-marry', 'b', 'Nobody marries under 16. Under 18, only someone 16 to 19, with a baby on the way or born', 14, 'state', (T) => {
     const out = []; T.P.forEach((p) => {
       if (p.sp < 0 || p.sp < p.id && T.P[p.sp] && T.P[p.sp].sp === p.id) return; const q = T.P[p.sp]; if (!q) return; const d = p.ms || T.day, a = ageAt(p, d), b = ageAt(q, d);
-      if (Math.min(a, b) >= 18) return;
+      if (Math.min(a, b) >= 18 || before(T, 14, d)) return;
       const young = a < b ? p : q, ya = Math.min(a, b);
       if (ya < 16) { out.push({ who: [p.id, q.id], what: nm(young) + ' was married at ' + fl(ya) }); return; }
       const mo = p.sex === 'f' ? p : q, fa = mo === p ? q : p, baby = (mo.preg && mo.preg.fa === fa.id) || mo.kids.some((id) => fa.kids.indexOf(id) >= 0);
@@ -127,10 +129,10 @@
   // S8-D (Y6): three hard limits a town may never break, whatever the odds. The mother and father are the ones by blood
   // where they differ (ST: p.tm, p.tf). Every wedding on record is judged, not only the marriages of today.
   law('b-birth-orphan', 'b', 'No baby is born after its mother died', 14, 'state', (T) => {
-    const out = []; T.P.forEach((c) => { const m = T.P[c.tm >= 0 ? c.tm : c.adp ? -1 : c.pa[0]]; if (m && m.d && c.b > m.d) out.push({ who: [m.id, c.id], what: nm(c) + ' was born ' + (c.b - m.d) + ' days after ' + nm(m) + ' died' }); }); return out;
+    const out = []; T.P.forEach((c) => { const m = T.P[c.tm >= 0 ? c.tm : c.adp ? -1 : c.pa[0]]; if (m && m.d && c.b > m.d && !before(T, 14, c.b)) out.push({ who: [m.id, c.id], what: nm(c) + ' was born ' + (c.b - m.d) + ' days after ' + nm(m) + ' died' }); }); return out;
   });
   law('b-father-dead', 'b', 'No baby is born more than ten months after its father died', 14, 'state', (T) => {
-    const out = []; T.P.forEach((c) => { (c.adp ? [c.tf] : [c.pa[1], c.tf]).forEach((id) => { const f = id >= 0 ? T.P[id] : null; if (f && f.d && c.b - f.d > 300) out.push({ who: [f.id, c.id], what: nm(c) + ' was born ' + (c.b - f.d) + ' days after the father, ' + nm(f) + ', died' }); }); }); return out;
+    const out = []; T.P.forEach((c) => { (c.adp ? [c.tf] : [c.pa[1], c.tf]).forEach((id) => { const f = id >= 0 ? T.P[id] : null; if (f && f.d && c.b - f.d > 300 && !before(T, 14, c.b)) out.push({ who: [f.id, c.id], what: nm(c) + ' was born ' + (c.b - f.d) + ' days after the father, ' + nm(f) + ', died' }); }); }); return out;
   });
   law('b-marry-18', 'b', 'Every wedding on record under 18 was between two people of 16 to 19 with a baby on the way or born', 14, 'events', (T) => {
     const out = [], EX = { expecting: 1, miscarried: 1, stillborn: 1 };
@@ -355,7 +357,7 @@
     return out;
   });
   law('p-owner', 'p', 'Every open business has its owner here', 1, 'state', (T) => {
-    const out = []; T.L.forEach((l) => { if (!l.biz) return; if (l.own >= 0 && l.biz.pub == null && (!herep(T.P[l.own]) || !T.P[l.own].job || T.P[l.own].job.pl !== l.i)) out.push({ who: [l.own], what: 'the owner of ' + ST.plName(l) + ', ' + nm(T.P[l.own]) + ', is gone or works somewhere else' }); if (!l.biz.pub && !l.biz.closed && l.own < 0 && l.k !== 'mill' && l.k !== 'dollar') out.push({ who: [], what: ST.plName(l) + ' is open with no owner' }); }); return out;
+    const out = []; T.L.forEach((l) => { if (!l.biz) return; if (l.own >= 0 && l.biz.pub == null && (!herep(T.P[l.own]) || !T.P[l.own].job || T.P[l.own].job.pl !== l.i)) out.push({ who: [l.own], what: 'the owner of ' + ST.plName(l) + ', ' + nm(T.P[l.own]) + ', is gone or works somewhere else' }); if (!l.biz.pub && !l.biz.closed && l.own < 0 && l.k !== 'mill' && l.k !== 'dollar' && !l.corp) out.push({ who: [], what: ST.plName(l) + ' is open with no owner' }); }); return out;
   });
   law('p-overfull', 'p', 'No apartment house or trailer park holds more than it has room for', 1, 'state', (T) => T.L.filter((l) => (l.k === 'apts' || l.k === 'trailer') && l.hh.length > l.cap).map((l) => ({ who: [], what: ST.plName(l) + ' holds ' + l.hh.length + ' households but has room for ' + l.cap })));
   law('p-two-hh', 'p', 'One household to a house', 1, 'state', (T) => T.L.filter((l) => l.k === 'home' && l.hh.length > 1).map((l) => ({ who: l.hh.map((i) => (T.H[i] ? T.H[i].m[0] : null)).filter((x) => x != null), what: 'two households in one house on ' + l.st })));
@@ -386,6 +388,14 @@
   law('p-grave', 'p', 'Everyone buried at Hillside has one grave, and only the dead have one', 15, 'state', (T) => {
     const out = [], n = {}; (T.gr || []).forEach((g) => { n[g[0]] = (n[g[0]] || 0) + 1; const p = T.P[g[0]]; if (!p || !p.d || !p.bur) out.push({ who: p ? [p.id] : [], what: nm(p) + ' has a grave and is not buried there' }); });
     T.P.forEach((p) => { if (p.d && p.bur && n[p.id] !== 1) out.push({ who: [p.id], what: nm(p) + ' has ' + (n[p.id] || 'no') + (n[p.id] > 1 ? ' graves' : ' grave') }); }); return out;
+  });
+  // S9-C (R52, R54): what is owed on a farm, and who is out on strike.
+  law('m-farm-debt', 'm', 'Only the family that has a farm owes on its land', 15, 'state', (T) => {
+    const has = {}; T.L.forEach((l) => { if (l.k === 'farm' && l.biz && !l.biz.closed && !l.corp && l.fh >= 0) has[l.fh] = 1; });
+    return T.H.filter((h) => h.fd && (h.fd < 0 || !has[h.i])).map((h) => ({ who: h.m.slice(0, 2), what: 'the ' + ST.hhName(h) + ' family owes ' + h.fd + ' on a farm it does not have' }));
+  });
+  law('p-strike', 'p', 'Only mill hands are on strike, and only while there is one', 15, 'state', (T) => {
+    const l = T.L[T.millId], S = l && l.biz && l.biz.stk; return T.P.filter((p) => p.stk && !(S && p.job && p.job.pl === T.millId && !p.d)).map((p) => ({ who: [p.id], what: nm(p) + ' is out on a strike that is not on' }));
   });
   law('p-one-kind', 'p', 'Main St has one shop of each kind (two only in a price war)', 1, 'state', (T) => {
     const kinds = {}; T.L.forEach((l) => { if (l.biz && !l.biz.pub && !l.biz.closed && l.k !== 'farm') (kinds[l.k] = kinds[l.k] || []).push(ST.plName(l)); });

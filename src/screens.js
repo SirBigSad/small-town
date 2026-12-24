@@ -314,6 +314,9 @@
     // In the small hours a lit window on a house where someone is up (S4-B, D2: a baby, grief, a lot on their mind).
     const lit = UI.litHomes(now);
     Object.keys(lit).forEach((k) => { const l = T.L[+k]; if (l) g += '<rect class="lit" x="' + (l.x + l.w - 13) + '" y="' + Math.round(l.y + l.h / 2 - 5) + '" width="8" height="8" rx="1.5" fill="#E7C47F"/>'; });
+    // The picket line at the mill gate (S9-C, R54), from seven to three: one mark for each, signs for some.
+    const pkt = Object.keys(snap.where).filter((id) => snap.where[id].act === 'on the picket line'), ml = T.L[T.millId];
+    if (pkt.length && ml) { const n = Math.min(16, pkt.length), x0 = ml.x + ml.w / 2 - n * 5; g += '<g class="picket" aria-hidden="true">'; for (let i = 0; i < n; i++) { const x = Math.round(x0 + i * 10), y = Math.round(ml.y + ml.h + 6 + ST.hash(now.day, i, 54) * 3); g += (i % 3 === 1 ? '<rect x="' + (x - 3.5) + '" y="' + (y - 13) + '" width="7" height="5" rx="1" fill="#F2EBD6"/><rect x="' + (x - 0.5) + '" y="' + (y - 8) + '" width="1" height="6" fill="#F2EBD6"/>' : '') + '<circle cx="' + x + '" cy="' + y + '" r="2.8" fill="#E7C47F"/>'; } g += '</g>'; }
     // Friday nights (S8-B, R39): the older teens' cars going up and down Main.
     const cars = Object.keys(snap.where).filter((id) => snap.where[id].act === 'cruising Main'), mainY = S.h.find((s) => s[1] === 'Main St')[0];
     if (cars.length) { const nC = Math.min(8, Math.ceil(cars.length / 2)); g += '<g class="cruise" aria-hidden="true">'; for (let i = 0; i < nC; i++) { const r = i % 2, x = Math.round(230 + i * 58 + ST.hash(now.day, i, 8) * 30), y = mainY + (r ? 1 : -5), k = ['#C9546B', '#7FB2FF', '#E7C47F', '#B9C7BE'][i % 4]; g += '<rect x="' + x + '" y="' + y + '" width="11" height="5" rx="2" fill="' + k + '"/><rect x="' + (r ? x - 3 : x + 11) + '" y="' + (y + 1) + '" width="3" height="3" rx="1" fill="#FFF1B8"/>'; } g += '</g>'; }
@@ -331,7 +334,7 @@
     const away = Object.keys(snap.where).filter((id) => snap.where[id].pl === -2).length, c = ST.ymd(now.day);
     let h = '<div class="mapwrap" id="mapwrap" data-drag><svg' + (z < 1 ? ' class="zoomed"' : '') + ' width="' + Math.round(MW * z) + '" height="' + Math.round(1080 * z) + '" viewBox="0 -150 ' + MW + ' 1080" role="img" aria-label="Map of ' + esc(T.name) + '">' + g + '</svg></div>';
     h += '<div class="maptop">' + head('<span id="clock">' + A.mapLine(now) + '</span>', 'Where everyone is', btn('mz', null, 'rb' + (z < 1 ? ' on' : ''), svg('zoom', 20), 'Whole town')) + '<div class="fchips scrollx">' + [['all', 'Everyone'], ['follow', 'Your people'], ['trouble', 'Having a hard time']].map((x) => btn('mf', x[0], 'fchip' + (f === x[0] ? ' on' : ''), x[1])).join('') + '</div></div>';
-    h += '<div class="maplegend">' + (sr ? '<span><i style="background:#FFF1B8"></i>Out searching for ' + esc(P(T.search.p) ? P(T.search.p).fn : 'someone') + '</span>' : '') + (Object.keys(lit).length ? '<span><i style="background:var(--gold)"></i>A light on: someone is up</span>' : '') + (cars.length ? '<span><i style="background:#C9546B"></i>Teens cruising Main St</span>' : '') + '<span><i style="background:var(--soft)"></i>Going about their day</span><span><i style="background:var(--work)"></i>Having a hard time</span>' + (away ? '<span>' + (away === 1 ? 'One person is' : away + ' people are') + ' at work out of town</span>' : '') + (z < 1 ? '<span>Tap a block to zoom in there.</span>' : '') + '</div>';
+    h += '<div class="maplegend">' + (pkt.length ? '<span><i style="background:#E7C47F"></i>The picket line at the mill</span>' : '') + (sr ? '<span><i style="background:#FFF1B8"></i>Out searching for ' + esc(P(T.search.p) ? P(T.search.p).fn : 'someone') + '</span>' : '') + (Object.keys(lit).length ? '<span><i style="background:var(--gold)"></i>A light on: someone is up</span>' : '') + (cars.length ? '<span><i style="background:#C9546B"></i>Teens cruising Main St</span>' : '') + '<span><i style="background:var(--soft)"></i>Going about their day</span><span><i style="background:var(--work)"></i>Having a hard time</span>' + (away ? '<span>' + (away === 1 ? 'One person is' : away + ' people are') + ' at work out of town</span>' : '') + (z < 1 ? '<span>Tap a block to zoom in there.</span>' : '') + '</div>';
     return h;
   };
 
@@ -519,6 +522,8 @@
     return h;
   };
 
+  // ---------- a list of faces on an event's page (S9-C): who came, who voted yes, who crossed ----------
+  UI.faceCard = (A, t, ids) => { const L = ids.map((id) => P(id)).filter((p) => p), n = lim(A, 12); return L.length ? shead(t + ' · ' + L.length) + '<div class="list">' + L.slice(0, n).map((p) => prow(p, ST.jobLine(p))).join('') + '</div>' + moreBtn(A, L.length, 12, 'people') : ''; };
   // ---------- the time capsule (S9-B, R65): what went in, and once it is open the words and where each of them is now ----------
   UI.capCard = (A, e) => {
     const c = ST.W.capsule(e); if (!c) return '';
@@ -544,7 +549,7 @@
   UI.placeSheet = (A, l) => {
     const T = ST.T, now = A.now(), snap = ST.snapshot(now), ids = (snap.at[l.i] || []).map(P), b = l.biz, nm = ST.plName(l).replace(/^./, (c) => c.toUpperCase());
     let line = '';
-    if (b && !b.pub) line = b.closed ? 'Closed since ' + ST.year(b.closed) + '.' : (l.own >= 0 ? 'Run by ' + ST.full(P(l.own)) + '. ' : 'Run by an outside company. ') + (l.k === 'mill' ? Math.round(b.ord) + '% of normal orders, ' + b.staff.length + ' working.' : b.cash < 0 ? 'In the red.' : b.red >= 3 ? 'Losing money ' + b.red + ' months running.' : 'Doing all right.');
+    if (b && !b.pub) line = b.closed ? 'Closed since ' + ST.year(b.closed) + '.' : (l.own >= 0 ? 'Run by ' + ST.full(P(l.own)) + '. ' : 'Run by an outside company. ') + (l.k === 'mill' ? Math.round(b.ord) + '% of normal orders, ' + (b.stk ? ST.strikers(T).length + ' out on strike.' : b.staff.length + ' working.') : b.cash < 0 ? 'In the red.' : b.red >= 3 ? 'Losing money ' + b.red + ' months running.' : 'Doing all right.');
     else if (l.hh.length) line = l.hh.length === 1 ? 'Home to ' + ST.list(T.H[l.hh[0]].m.map((id) => P(id).fn)) + '.' : l.hh.length + ' households live here.';
     else if (l.ruin) line = ST.ruinLine(l);
     else if (l.k === 'home') line = l.ab ? 'Abandoned.' : l.hold ? 'Standing empty while the family argues over it.' : l.sold ? 'Sold in ' + ST.year(l.sold) + '. Nobody living there yet.' : l.sale ? 'For sale since ' + ST.year(l.sale) + '.' : 'Standing empty' + (l.v ? ' since ' + ST.year(l.v) : '') + '.';

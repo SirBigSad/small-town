@@ -30,6 +30,7 @@
       { t: 'The town’s mood changes what people do: a frightened town has fewer babies and new shops, a proud one more weddings.', try: 'Look at Town mood on Today. Under the word it says what it is about. Tap it to read what happened.' },
       { t: 'A real football season with a schedule and names, and fair week with the 4-H auction and summer jobs.', try: 'In September, open the Town tab and find This season: tap a game and a name. On a Friday, look for Friday night lights on Today. In the second week of August, look for Fair week.' },
       { t: 'A time capsule buried 25 years ago is opened in a few years: watch for it.', try: 'Open the town hall’s page and look for Under the flagpole: it says when. Skip to that day (the first Saturday of the summer or later), open the story and read what was in it.' },
+      { t: 'Farms are family land through good years and the 1980s, and the mill hands can strike.', try: 'On the Map, tap a farm on the county road and open its page: The land says how many acres and since when. Then open the mill and look for The union. A strike is rare: when there is one, Today counts its days and the Map shows the picket line at the mill.' },
       'Not yet tried on a phone.'
     ]
   };

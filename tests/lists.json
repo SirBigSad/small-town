@@ -34,6 +34,8 @@
   "T.cap[]": { "cap": 12, "why": "S9-B (R65): a time capsule every 25 years" },
   "T.cap[].items[]": { "cap": 6, "why": "S9-B: the five things in a capsule" },
   "T.cap[].items[][]": { "fixed": 3 },
+  "T.E[].x.yes[]": { "cap": 60, "why": "S9-C (R54): the mill hands who voted yes on a union" },
+  "T.L[].biz.stk.cr[]": { "cap": 60, "why": "S9-C (R54): who crossed the picket line in the strike going on now" },
   "T.E[].x.rd[]": { "cap": 6, "why": "S9-B: who read each item when the capsule was opened" },
   "T.E[].x.top[]": { "cap": 5, "why": "S5-A: Thanksgiving's five biggest tables, [host, how many]" },
   "T.E[].x.top[][]": { "fixed": 2 },

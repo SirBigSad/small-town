@@ -136,6 +136,12 @@ if (T.fy) {
   console.log('Football by year: ' + ys.map((y) => y + ' ' + T.team[y].w + '-' + T.team[y].l + (T.team[y].title ? '*' : '')).join(', ') + ' (* a title). Knees ' + T.E.filter((e) => e.k === 'injured').length + ', letters from a college ' + T.E.filter((e) => e.k === 'offer').length + ', coaches let go ' + T.E.filter((e) => e.k === 'coachfired').length);
   console.log('Fair champions: ' + Object.keys(T.fy).slice(-10).map((y) => y + ' ' + nm(T.fy[y].champ) + ' (' + T.fy[y].ck + ')').join(', ') + '. Time capsules: ' + (T.cap || []).map((c) => c.y + ' to ' + ST.year(c.open) + (c.done ? ', opened' : '')).join('; '));
 }
+// Farms and the mill hands' union (S9-C).
+if (ST.landV) {
+  const b = T.L[T.millId].biz, y = (k) => T.E.filter((e) => e.k === k).map((e) => ST.year(e.d)).join(', ') || 'none', hs = b.staff.map((i) => T.P[i]).filter((p) => p.job.role !== 'owner');
+  console.log('Farms: ' + T.L.filter((l) => l.k === 'farm').map((l) => ST.plName(l) + (l.biz.closed ? ' (closed)' : l.corp ? ' (a company)' : '') + ' ' + l.ac + ' acres, worth ' + ST.landV(l, T.day) + ', owes ' + ST.farmDebt(l) + ', cash ' + Math.round(l.biz.cash)).join('; ') + '. Auctions ' + y('farmauction') + '; saved by a penny ' + y('pennyauction') + '; harvest bees ' + y('harvestbee') + '; divided or bought out ' + y('farmsplit') + '; land sold ' + y('landsold'));
+  console.log('Union: ' + (b.union ? 'yes' : 'no') + ', votes ' + y('unionvote') + '; strikes ' + y('strike') + '; crossed ' + y('crossed') + '; pay ' + (b.pay || 1) + '; trust in the mill ' + (hs.length ? Math.round(hs.reduce((a, p) => a + p.mv, 0) / hs.length) : '-') + ' on average, over 0 for ' + hs.filter((p) => p.mv > 0).length + ' of ' + hs.length);
+}
 // Money in and out of town last year (S0.7-A): a copy plays one year with the ledger on; the real town is left as it was.
 if (ARGS.indexOf('--ledger') >= 0) {
   const LED = require('./ledger.js'), keepT = ST.T, keepC = ST.C;

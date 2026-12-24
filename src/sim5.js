@@ -167,9 +167,10 @@
   ST.jobHrs = (p, l) => (l.k === 'mill' && p.job.sh ? MILLSH[p.job.sh] : OPEN[l.k] || [8, 17]);
   // A night hand is at work from 10 at night (Sunday to Thursday) to 6 the next morning, and asleep 8 to 3 after it.
   ST.nightOn = (dow, hour) => (hour >= 22 ? dow <= 4 : hour < 6 && dow >= 1 && dow <= 5);
-  const nightHand = (T, p) => !!p.job && p.job.sh === 2 && T.L[p.job.pl].k === 'mill';
+  const nightHand = (T, p) => !!p.job && !p.stk && p.job.sh === 2 && T.L[p.job.pl].k === 'mill';
   // The hours a job holds someone on a weekday (a night hand's sleep after the shift too): a usual waits for them.
   ST.jobBusy = (T, p, dow, hour) => {
+    if (p.stk) return dow >= 1 && dow <= 5 && hour >= 7 && hour < 15; // on the picket line (S9-C, R54)
     if (nightHand(T, p)) return ST.nightOn(dow, hour) || (dow >= 1 && dow <= 5 && hour >= 6 && hour < 16);
     if (dow === 0 || dow === 6) return false;
     const o = ST.jobHrs(p, T.L[p.job.pl]); return hour >= o[0] && hour < o[1];
@@ -292,11 +293,15 @@
       if (p.sj && p.sj.k === 'harvest' && day <= p.sj.until && T.L[p.sj.pl] && T.L[p.sj.pl].k === 'farm' && ((!wk && hour >= 15 && hour < 18) || (c.dow === 6 && hour >= 7 && hour < 17))) return ret(p.sj.pl, 'helping with the harvest');
       // A summer job (S9-B, R62): weekdays at the shop, the farm or the pool until August 20.
       if (p.sj && p.sj.k === 'summer' && summer && !wk && day <= p.sj.until && T.L[p.sj.pl] && !(look.hs && look.hs[T.L[p.sj.pl].k])) { const jl = T.L[p.sj.pl], fm = jl.k === 'farm'; if (hour >= (fm ? 7 : 9) && hour < (fm ? 15 : 16) && !(jl.biz && jl.biz.closed) && !(wx.bad && OUTK[jl.k])) return ret(jl.i, jl.k === 'park' ? 'on the lifeguard chair' : 'working for the summer'); }
+      // October on a farm (S9-C, R52): a week out of school for the crop.
+      if (c.m === 9 && hour >= 7 && hour < 18 && !wx.bad) { const fl = ST.cropOut(T, p, day, c, a); if (fl >= 0) return ret(fl, 'bringing in the crop'); }
       if (!wk && !summer && hour >= 8 && hour < 15) return T.flags.schoolClosed ? ret(-2, 'at school in Milford') : retAt(lotOf(T, look, 'school'), 'in class', home);
       if (hour >= 15 && hour < 18 || (summer || wk) && hour >= 10 && hour < 18) { if (fall && p.sex === 'm' && a >= 14.4 && !wk && hour < 17 && !wx.gbad) return retAt(lotOf(T, look, 'school'), 'at practice', home); return r < 0.4 ? (p.mem && ST.fearOf(p, 'water') || wx.bad ? ret(home, 'at home') : retAt(lotOf(T, look, 'park'), 'at the park', home)) : r < 0.5 && a > 12 ? retAt(lotOf(T, look, 'pizza') >= 0 ? lotOf(T, look, 'pizza') : lotOf(T, look, 'diner'), 'hanging around', home) : ret(home, 'at home'); }
       return ret(home, hour >= 21 ? 'asleep' : 'at home');
     }
-    if (p.job) {
+    // Out on strike (S9-C, R54): the picket line at the mill gate from seven to three.
+    if (p.stk && !wk && hour >= 7 && hour < 15 && !(look.hol && ST.holOff('mill', look.hol))) return ret(T.millId, 'on the picket line');
+    if (p.job && !p.stk) {
       const l = T.L[p.job.pl], o = ST.jobHrs(p, l); let s = o[0], e = o[1];
       if (wx.sd && l.k === 'school' && hour >= 7 && hour < 16) return ret(home, 'home, no school today');
       // A holiday (S5-A): the mill, the offices and the shops closed; the school out for the summer, a break or a holiday.
@@ -385,7 +390,7 @@
     'license', 'millfight', 'pageant', 'pancake', 'parade', 'play', 'rescue', 'rivalry', 'titlerun', 'torch', 'tornado', 'vandal', 'verdict',
     'vfdretire', 'reunion', 'pit', 'firstkiss', 'vote', 'wander', 'wedding',
     'search', 'found', 'leftwith', 'policecall', 'hardhouse',
-    'champion', 'auction', 'fairqueen', 'derby', 'capsule', 'capsuleopen'];
+    'champion', 'auction', 'fairqueen', 'derby', 'capsule', 'capsuleopen', 'harvestbee', 'farmauction', 'pennyauction', 'unionvote', 'strike', 'crossed'];
   ST.KCHK.push((T) => {
     const a = ST.K(T).at; if (!a || a.day !== T.day) return null;
     for (let n = 0; n < ATH.length; n++) {

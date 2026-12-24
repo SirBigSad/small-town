@@ -293,6 +293,7 @@
         else if (owner && HH(owner) && (b.loan || 0) + ST.shopOwed(HH(owner)) < 16000 && b.q > 35 && owner.rep > -30 && ST.shopLoan(owner, pl, 8000, hardCause(pl).concat([b.ev, owner.why.biz]).find((x) => x != null && x > 0 && T.ei[x]) || -1)) { /* carried */ }
         else ST.closeBiz(pl, hardCause(pl), 'broke');
       } else if (profit > 0 && b.cash > 14000 && b.red === 0 && b.cap < def.cap + 2 && ch(0.07)) b.cap++;
+      if (pl.k === 'farm' && owner && !b.closed && pl.own === owner.id) ST.farmMonth(pl, owner); // what is owed on the land (S9-C, R52)
     });
   }
   function mill() {
@@ -309,6 +310,8 @@
       return;
     }
     if (b.laid && b.open2 && C.day - b.open2 > 730) delete b.laid; // two years on, the old hands are just people looking for work
+    // On strike (S9-C, R54, sim11.js): nothing goes out of the gate, nobody is hired, moved or let go until it is over.
+    if (b.stk) { ST.X.dbAdd(pl, 's', b.staff.length); b.hist.push(Math.round(b.ord)); if (b.hist.length > 36) b.hist.shift(); return; }
     // What the mill makes goes in and out of demand over the years (b.mkt), on top of good and bad times.
     b.mkt = clamp((b.mkt || 1) + (1 - (b.mkt || 1)) * 0.012 + (rnd() - 0.5) * 0.06, 0.62, 1.2);
     b.ord = clamp(b.ord + (100 * T.econ.x * b.mkt - b.ord) * 0.12 + (rnd() - 0.5) * 9 + (T.flags.taxOn && C.day - T.flags.taxOn < 900 ? 1.2 : 0), 40, 135);
@@ -350,6 +353,7 @@
     { let pay = 0; for (let i = 0; i < hands.length; i++) pay += ST.wage(hands[i]) * (b.sw ? 0.8 : 1); ST.X.dbAdd(pl, 's', hands.length, 'o', pay, 'i', pay * b.ord / 100); }
     if (ST.millShifts) ST.millShifts(pl, b); // how many shifts the orders keep running, and who works which (S4-B, sim8.js)
     if (ST.millDirt) ST.millDirt(pl, b); // the creek below the mill (S3-C, R56)
+    ST.millUnion(pl, b); // trust coming back, a union vote, a contract, a strike (S9-C, R54, sim11.js)
     b.hist.push(Math.round(b.ord)); if (b.hist.length > 36) b.hist.shift();
   }
   // The closing talk is over: it stops spreading, and nobody goes on saying it is true.
@@ -374,7 +378,7 @@
   function millShut(t) {
     const T = ST.T, C = ST.C, pl = T.L[T.millId], b = pl.biz, owner = pl.own >= 0 ? P(pl.own) : null;
     if (T.flags.millClosed || b.notice !== t.ev) return;
-    b.notice = 0;
+    b.notice = 0; if (b.stk) ST.strikeShut();
     const tax = T.flags.taxOn && T.flags.taxbreak && T.ei[T.flags.taxbreak] && T.ei[T.flags.taxbreak].d > T.ei[t.ev].d ? T.flags.taxbreak : 0;
     if (tax || b.ord > 80) {
       b.low = 3;
@@ -389,7 +393,7 @@
     if (owner) { ST.unhire(owner); owner.st = 'jobless'; owner.jl = C.day; owner.why.jobless = e; owner.rep = clamp(owner.rep - 20, -100, 100); }
     // The mill's money goes with whoever owned it: home to a local owner, else back to the company (S1.2-C, m-closed-cash).
     { const c = b.cash, oh = owner ? HH(owner) : null; if (c > 0 && oh) ST.mv('b', pl, 'h', oh, c, 'closed'); else if (c) ST.mv('b', pl, 'out', null, c, 'closed'); }
-    b.closed = C.day; ST.placesChanged(); ST.X.dbClose(pl); b.sw = 0; b.cev = e; pl.own = -1; T.flags.millClosed = e; T.live.map(P).forEach((p) => ST.mem(p, e, -3));
+    b.closed = C.day; ST.placesChanged(); ST.X.dbClose(pl); b.sw = 0; b.cev = e; b.union = 0; b.pay = 1; pl.own = -1; T.flags.millClosed = e; T.live.map(P).forEach((p) => ST.mem(p, e, -3));
   }
   // Each year the mill stays shut, the paper counts what it has cost.
   function leanYear() {
@@ -407,7 +411,7 @@
     if (C.m === 8 && ST.harvest) ST.harvest(T, C); // students on the farms for the harvest (S5-C, sim8.js)
     const pool = adultsHere().filter((p) => (p.st === 'jobless' || (p.st === 'commute' && ch(0.25))) && age(p) < 64);
     T.L.forEach((pl) => {
-      const b = pl.biz; if (!b || b.closed) return;
+      const b = pl.biz; if (!b || b.closed || b.stk) return;
       const open = ST.rolesOpen(pl); if (!open.length) return;
       const owner = pl.own >= 0 ? P(pl.own) : null;
       open.slice(0, pl.k === 'mill' ? 4 : 1).forEach((role) => {
@@ -788,7 +792,7 @@
     const ge = !rv ? ev('game', star ? [star.id] : [], { m: 1, p: at, h: gh || 21, x: gw({ opp: opp, us: us, them: Math.max(0, them) }) })
     : ev('rivalry', star ? [star.id] : [], { m: rv.broke ? 3 : Math.abs(T.N.rec.st) >= 3 ? 2 : 1, p: at, h: gh ? gh + 1 : 22, x: gw({ win: win ? 1 : 0, us: us, them: Math.max(0, them), st: T.N.rec.st, broke: rv.broke, n: T.N.name }), f: win ? 2 : -1 });
     // Unbeaten after five games: the whole town starts driving to the away games.
-    if (win && s.w === 6 && !s.l && !s.run && boys.length >= 11) { s.run = ev('titlerun', star ? [star.id] : [], { m: 2, p: at, h: 21, c: [ge], x: { w: s.w, n: boys.length, co: s.co ? 1 : 0 }, f: 2 }); T.live.forEach((id) => { const p = P(id); p.n[2] = Math.min(100, p.n[2] + 5); }); }
+    if (win && s.w === 6 && !s.l && !s.run && boys.length >= 11) { s.run = ev('titlerun', star ? [star.id] : [], { m: 2, p: at, h: 21, c: [ST.X.hold(ge)], x: { w: s.w, n: boys.length, co: s.co ? 1 : 0 }, f: 2 }); T.live.forEach((id) => { const p = P(id); p.n[2] = Math.min(100, p.n[2] + 5); }); }
     ST.played(s, line, ge, us, Math.max(0, them)); // the record, and a knee now and then (S9-B)
     if (home && (s.g === 5 || s.g === 6) && C.students.length > 6) { // homecoming is the home game of the fifth and the sixth
       const sen = C.students.map(P).filter((p) => age(p) >= 16.5), q = sen.filter((p) => p.sex === 'f').sort((a, b) => b.t[TR.soc] - a.t[TR.soc])[0], k = sen.filter((p) => p.sex === 'm').sort((a, b) => b.t[TR.soc] - a.t[TR.soc])[0];

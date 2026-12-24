@@ -68,7 +68,7 @@
     leave: { v: 0.012, note: 'a family long out of work leaves to find work (a week, grows with the months)', moves: ['out', 'in', 'pph'] },
     away: { v: 0.08, note: 'a family moves away for a job, family or a fresh start (a year, times leavex)', moves: ['out', 'in', 'pph', 'alone'] },
     goleave: { v: 0.2, note: 'someone young set on getting out of town goes (a year, times leavex)', moves: ['out', 'pph', 'alone'] },
-    arrivevac: { v: 0.3, note: 'a newcomer family takes one of the empty houses (a month, times the economy and leavex)', moves: ['in', 'pph'] },
+    arrivevac: { v: 0.36, note: 'a newcomer family takes one of the empty houses (a month, times the economy and leavex)', moves: ['in', 'pph'] },
     arrive: { v: 0.022, note: 'a newcomer family takes an empty house on a quiet day', moves: ['in', 'pph'] },
     conmo: { v: 1, note: 'how strongly conceptions follow the months (D.CONMO: 1 the real table, 0 flat; births peak July to September)', moves: ['bmo-q3'] },
     dmo: { v: 1, note: 'how strongly the deaths of people 60 and over follow the months (D.DMO: 1 the real table, 0 flat; January the worst)', moves: ['dmo'] },
@@ -249,14 +249,14 @@
       hh: -1, t: t, v: (mo || fa) && ch(0.4) ? (ch(0.5) && mo ? mo : (fa || mo)).v : ri(8), n: [70, 60, 60, 60, 85], job: null, st: 'child', edu: 0, drink: 0, rep: ST.famRep0 ? ST.famRep0(o.ln) : 10,
       r: {}, mem: [], why: {}, goal: null, fear: 'none', dt: -1, or: ch(0.94) ? 'o' : ch(0.6) ? 's' : 'b', nat: o.nat ? 1 : 0, arr: o.arr || o.b,
       dts: 0, cr: -1, eng: 0, ms: 0, afr: -1, afs: 0, sec: -1, cf: null, grief: 0, ill: null, jl: 0, com: null, last: null, sh: null, kn: null, wid: null, wid0: null, jail: 0, bur: 0, dh: 0, cz: '', dEv: 0, awEv: 0, awWhy: '', bEv: 0, mv: 0, dry: 0, drv: 0, back: 0, nodrive: 0, carer: -1,
-      hb: null, hc: null, ch: null, js: 0, nk: '', low: 0, preg: null, fav: null, will: null, g: null, fv: null, gp: null, hbBy: null, after: null, hh0: null, hh1: null, sep: 0, reg: -1, fe: null, out: null, rt: null, md: 0, mdh: '', sx: 0, sxm: 0, fool: 0, gl: null, lw: 0, lwm: 0, chg: null, pill: 0, cl: 0, evb: -1, cp: -1, cpe: 0, ment: -1, aft: null, tl: 0, fell: 0, fld: 0, sj: null, ko: null, lean: 0, tag: null, spk: 0, bz: 0, dr: null, rg: null, bot: 0, spn: -1, care: -1, pie: 0, gen: 0, tf: o.tf >= 0 ? o.tf : -1, tm: -1, tfe: 0, adp: o.adp ? 1 : 0, off: 0, cls: 0, ltr: 0, ret: 0, lh: 0, pw: 0, fp: null };
+      hb: null, hc: null, ch: null, js: 0, nk: '', low: 0, preg: null, fav: null, will: null, g: null, fv: null, gp: null, hbBy: null, after: null, hh0: null, hh1: null, sep: 0, reg: -1, fe: null, out: null, rt: null, md: 0, mdh: '', sx: 0, sxm: 0, fool: 0, gl: null, lw: 0, lwm: 0, chg: null, pill: 0, cl: 0, evb: -1, cp: -1, cpe: 0, ment: -1, aft: null, tl: 0, fell: 0, fld: 0, sj: null, ko: null, lean: 0, tag: null, spk: 0, bz: 0, dr: null, rg: null, bot: 0, spn: -1, care: -1, pie: 0, gen: 0, tf: o.tf >= 0 ? o.tf : -1, tm: -1, tfe: 0, adp: o.adp ? 1 : 0, off: 0, cls: 0, ltr: 0, ret: 0, lh: 0, pw: 0, fp: null, stk: 0 };
     T.P.push(p); ST.nameAdd(p);
     return p;
   };
   // Every person carries the same set of fields from birth, which keeps the simulation fast.
   // These are the ones that start out empty; a save leaves them out while they still are.
   const PDEF = ST.PDEF = { dts: 0, cr: -1, eng: 0, ms: 0, afr: -1, afs: 0, sec: -1, cf: null, grief: 0, ill: null, jl: 0, com: null, last: null, sh: null, kn: null, wid: null, wid0: null, jail: 0, bur: 0, dh: 0, cz: '', dEv: 0, awEv: 0, awWhy: '', bEv: 0, mv: 0, dry: 0, drv: 0, back: 0, nodrive: 0, carer: -1,
-    hb: null, hc: null, ch: null, js: 0, nk: '', low: 0, preg: null, fav: null, will: null, g: null, fv: null, gp: null, hbBy: null, after: null, hh0: null, hh1: null, sep: 0, reg: -1, fe: null, out: null, rt: null, md: 0, mdh: '', sx: 0, sxm: 0, fool: 0, gl: null, lw: 0, lwm: 0, chg: null, pill: 0, cl: 0, evb: -1, cp: -1, cpe: 0, ment: -1, aft: null, tl: 0, fell: 0, fld: 0, sj: null, ko: null, lean: 0, tag: null, spk: 0, bz: 0, dr: null, rg: null, bot: 0, spn: -1, care: -1, pie: 0, gen: 0, tf: -1, tm: -1, tfe: 0, adp: 0, off: 0, cls: 0, ltr: 0, ret: 0, lh: 0, pw: 0, fp: null };
+    hb: null, hc: null, ch: null, js: 0, nk: '', low: 0, preg: null, fav: null, will: null, g: null, fv: null, gp: null, hbBy: null, after: null, hh0: null, hh1: null, sep: 0, reg: -1, fe: null, out: null, rt: null, md: 0, mdh: '', sx: 0, sxm: 0, fool: 0, gl: null, lw: 0, lwm: 0, chg: null, pill: 0, cl: 0, evb: -1, cp: -1, cpe: 0, ment: -1, aft: null, tl: 0, fell: 0, fld: 0, sj: null, ko: null, lean: 0, tag: null, spk: 0, bz: 0, dr: null, rg: null, bot: 0, spn: -1, care: -1, pie: 0, gen: 0, tf: -1, tm: -1, tfe: 0, adp: 0, off: 0, cls: 0, ltr: 0, ret: 0, lh: 0, pw: 0, fp: null, stk: 0 };
   ST.slim = (p) => { const o = {}; for (const k in p) { if (k in PDEF && p[k] === PDEF[k]) continue; o[k] = p[k]; } return o; };
   // A person rebuilt from a save through one object literal per key order (same keys, same order as before): an object
   // filled key by key with computed names ends up in V8's slow dictionary mode, and every later read of it is a hash lookup.
@@ -299,6 +299,7 @@
     const pl = h.pl >= 0 ? T.L[h.pl] : null;
     // An owned house left empty keeps its last owner on record (S3-B, R47: l.ow); with the family gone it is the bank's
     // to sell (l.lord -2). A landlord's rentals go to the heirs or the bank (ST.lordGone, sim7.js).
+    if (pl && pl.k === 'farm' && ST.wyClose && pl.hh.length === 1 && pl.hh[0] === h.i) ST.wyClose(pl);
     if (pl) { pl.hh = pl.hh.filter((x) => x !== h.i); if (!pl.hh.length && pl.k === 'home') { pl.v = ST.C.day; if (ST.wyClose) ST.wyClose(pl); if (h.own) { pl.ow = h.i; pl.lord = -2; } pl.own = -1; delete pl.sold; if (h.own) pl.sale = ST.C.day; } }
     h.pl = -1; if (ST.lordGone) ST.lordGone(h);
   };
@@ -314,10 +315,11 @@
     if (old === pl) return;
     // A house its owners move out of goes up for sale; whoever moves in next takes the sign down.
     // (S3-B, R47/R48: a family still in town that moves out of the house it owns keeps it, to sell or to rent: l.ow and l.lord.)
+    if (old && old.k === 'farm' && ST.wyClose && old.hh.length === 1 && old.hh[0] === h.i) ST.wyClose(old);
     if (old) { old.hh = old.hh.filter((x) => x !== h.i); if (!old.hh.length && old.k === 'home') { old.v = ST.C.day; if (ST.wyClose) ST.wyClose(old); if (h.own && old.own === h.i) { old.ow = h.i; old.lord = h.i; } old.own = -1; delete old.sold; if (h.own) old.sale = ST.C.day; } }
     h.pl = pl.i; pl.hh.push(h.i); pl.v = 0; if (pl.sale) delete pl.sale; if (pl.sold) delete pl.sold;
-    if (pl.k === 'home') {
-      const head = T.P[h.m[0]]; if (head && pl.was[pl.was.length - 1] !== head.ln) pl.was.push(head.ln);
+    if (pl.k === 'home' || pl.k === 'farm') {
+      const head = T.P[h.m[0]]; if (head && pl.k === 'home' && pl.was[pl.was.length - 1] !== head.ln) pl.was.push(head.ln);
       // Who lived here and when (S3-C, R51): l.wy, up to 8 [surname, from, to (0 while they are here)].
       if (head) { const wy = pl.wy || (pl.wy = []), last = wy[wy.length - 1]; if (!last || last[0] !== head.ln || last[2] !== 0) { const d = ST.C.day != null ? ST.C.day : T.day; if (last && last[2] === 0) last[2] = d; wy.push([head.ln, d, 0]); if (wy.length > 8) wy.shift(); } }
     }
@@ -333,7 +335,7 @@
     const T = ST.T, c = []; ST.vacantNear = -1;
     for (let i = 0; i < T.L.length; i++) { const l = T.L[i]; if (l.k === 'home' && !l.hh.length && !l.ab && !l.hold) c.push(l); }
     if (c.length) return ST.homeScore ? ST.homeScore(c, who, sav, work) : pick(c);
-    for (let i = 0; i < T.L.length; i++) { const l = T.L[i]; if ((l.k === 'apts' || l.k === 'trailer') && l.hh.length < l.cap) c.push(l); }
+    for (let i = 0; i < T.L.length; i++) { const l = T.L[i]; if ((l.k === 'apts' || l.k === 'trailer') && l.hh.length < l.cap || (l.k === 'farm' && !l.hh.length && (l.sold != null || l.corp))) c.push(l); } // (a farmhouse whose fields a neighbor or a company works is let, S9-C)
     return c.length ? pick(c) : null;
   };
   // A lot kept for a family rebuilding after a fire or a storm (l.ruin.h) is not for sale.
@@ -371,6 +373,7 @@
     lot.k = type; lot.n = type === 'mill' ? T.name.split(' ')[0] + ' Mill' : ST.bizName(type, owner, T); lot.own = owner ? owner.id : -1; lot.b = lot.b || ST.C.day; lot.ab = 0; lot.v = 0;
     lot.biz = { type: type, cash: cash, cap: Math.max(1, Math.round(b.cap * (type === 'mill' ? 1 : 0.6 + rnd() * 0.5))), staff: [], q: 40 + ri(50), red: 0, hist: [], open: ST.C.day, closed: 0, ord: 100 };
     ST.mvNew('b', lot, 'newshop');
+    if (type === 'farm' && ST.farmName) ST.farmName(lot, owner); // whose land it is now (S9-C, R52, sim11.js)
     if (owner) { if (owner.job) ST.unhire(owner); owner.job = { pl: lot.i, role: 'owner', since: ST.C.day }; owner.st = 'work'; delete owner.why.jobless; }
     return lot;
   };
@@ -387,7 +390,7 @@
     if (pl && pl.biz) pl.biz.staff = pl.biz.staff.filter((x) => x !== p.id);
     if (pl && pl.own === p.id && p.job.role === 'owner') pl.own = -1;
     p.last = { role: p.job.role, pl: p.job.pl, yrs: Math.round((ST.C.day - p.job.since) / 365) };
-    p.job = null;
+    p.job = null; if (p.stk) p.stk = 0;
   };
   // Done with work (S8-D, Y5): p.ret the day. Someone who came home from away past the age stopped there, at the age of
   // the day (ra, ST.TUNE.retAge). The old who came with the first families have none (0: not known).
@@ -409,7 +412,7 @@
   // ---- founding the town
   // The simulation's version. Raise it whenever a change makes the same seed give a different town:
   // Rewind can then rebuild a town from its seed only if it was founded with the same version.
-  ST.SIM = 13;
+  ST.SIM = 15;
   // The simulation files after sim4.js. Each one marks itself loaded on its last line; a town is never founded or opened
   // without all of them, because a missing file would quietly give a different town. Each stage adds its own file here.
   ST.SIMFILES = ['sim5', 'sim6', 'sim7', 'sim8', 'sim9', 'sim10', 'sim11', 'sim13'];
@@ -496,11 +499,25 @@
     // Homes for the first families, then jobs.
     const res = byZ('res').filter((l) => l.k === 'lot').concat(byZ('creek'));
     const hs = fams.map((mem, i) => { const h = ST.mkHH(mem); ST.mvSet('h', h, 3000 + ri(9000), 'start'); ST.buildHome(h, res.splice(ri(Math.min(res.length, 30)), 1)[0]); h.since = T.day; return h; });
+    // The three farms were here long before the mill (S9-C, R52, I39): a family made for each, on its land for 20 to 40
+    // years, its name on the mailbox (l.fam, l.fs, l.wy sim11.js).
+    const farmers = byZ('farm').map(() => {
+      const ln = surn[T.sn++], a = 32 + ri(20), man = ST.mkPerson({ sex: 'm', ln: ln, b: T.day - yrs(a + rnd()) }), wife = ST.mkPerson({ sex: 'f', ln: ln, b: T.day - yrs(Math.max(24, a - 5 + ri(6)) + rnd()) }), mem = [man, wife], fs = T.day - yrs(20 + ri(20) + rnd());
+      wife.bn = pick(D.L); man.sp = wife.id; wife.sp = man.id; man.ms = wife.ms = Math.max(man.b, wife.b) + yrs(20 + ri(3));
+      man.r[wife.id] = [55 + ri(30), 60, T.day, T.day, 0]; wife.r[man.id] = [55 + ri(30), 60, T.day, T.day, 0]; ST.rkDirty(man); ST.rkDirty(wife);
+      const nk = 1 + ri(4); let d = man.ms + 330 + ri(500); for (let k = 0; k < nk && d < T.day - 30; k++, d += 480 + ri(900)) { if (T.day - d > yrs(17.9)) continue; const kid = ST.mkPerson({ sex: ch(0.5) ? 'm' : 'f', ln: ln, b: d, pa: [wife.id, man.id] }); wife.kids.push(kid.id); man.kids.push(kid.id); mem.push(kid); }
+      mem.forEach((p) => { p.arr = Math.max(p.b, p === wife ? Math.max(fs, man.ms) : fs); });
+      return { mem: mem, ln: ln, fs: fs };
+    });
     olds.forEach((mem) => { const h = ST.mkHH(mem); ST.mvSet('h', h, 4000 + ri(12000), 'start'); ST.buildHome(h, res.splice(ri(Math.min(res.length, 30)), 1)[0]); h.since = T.day; hs.push(h); });
     const men = fams.map((m) => m[0]).filter((p) => p.sex === 'm').sort((a, b) => b.t[TR.amb] - a.t[TR.amb]);
     const mill = ST.openBiz(byZ('mill')[0], 'mill', men[0], 60000); T.millId = mill.i;
     ['diner', 'grocery', 'bar', 'hardware', 'garage'].forEach((type, i) => { ST.openBiz(main[6 + i], type, men[1 + i], 6000 + ri(6000)); });
-    byZ('farm').forEach((l, i) => { const o = men[6 + i]; ST.openBiz(l, 'farm', o, 8000); const h = T.H[o.hh], old = T.L[h.pl]; ST.settle(h, l); old.k = 'lot'; ST.placesChanged(); old.b = 0; old.was = []; delete old.wy; old.own = -1; h.own = 1; l.was = [o.ln]; });
+    byZ('farm').forEach((l, i) => {
+      const f = farmers[i], o = f.mem[0]; ST.openBiz(l, 'farm', o, 8000);
+      const h = ST.mkHH(f.mem); ST.mvSet('h', h, 4000 + ri(9000), 'start'); ST.settle(h, l); h.own = 1; h.since = Math.max(f.fs, o.ms); hs.push(h);
+      l.was = [o.ln]; l.b = f.fs; l.fam = o.ln; l.fs = f.fs; l.fh = h.i; l.wy = [[o.ln, f.fs, 0]];
+    });
     // Public jobs go to the sharpest; the rest work the mill or keep house.
     T.P.forEach((p) => { if (!p.d && (T.day - p.b) / 365.25 >= 62) p.st = 'retired'; }); // (the old who came with the first families have worked their years)
     const grown = T.P.filter((p) => !p.d && (T.day - p.b) / 365.25 >= 18 && !p.job && p.st !== 'retired');

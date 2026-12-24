@@ -140,6 +140,10 @@
     if (e.k === 'funeral' && W.funeral) { const f = W.funeral(e); if (f.skip >= 0) h += '<div class="card"><div class="lbl">Not there</div><p class="ctext ink">' + btn('person', f.skip, 'link', esc(ST.full(P(f.skip)))) + ' stayed away.</p></div>'; /* (the turnout is in the headline above: S7 review) */ if (f.pb.length) h += LOOK.label('Pallbearers', f.pb.length) + '<div class="fchips scrollx">' + f.pb.map((id) => btn('person', id, 'pchip', face(P(id), 28, { ring: false }) + '<span>' + esc(ST.full(P(id))) + '</span>')).join('') + '</div>'; }
     // The benefit supper (S7-B, R41): who came and who gave the most.
     if (e.k === 'benefit' && W.benefit) { const b = W.benefit(e); if (b.cm.length) h += LOOK.label('Who came', b.n) + '<div class="fchips scrollx">' + b.cm.slice(0, UI.lim(A, 20)).map((id) => btn('person', id, 'pchip', face(P(id), 28, { ring: false }) + '<span>' + esc(ST.full(P(id))) + (id === b.top ? '<small>Gave the most</small>' : '') + '</span>')).join('') + (b.n > b.cm.length ? '<span class="chip">' + esc(ST.num(b.n - b.cm.length) + ' more') + '</span>' : '') + '</div>'; }
+    // How the mill hands voted, who came to bring in the crop, and who crossed (S9-C, R52, R54).
+    if (e.k === 'unionvote' && e.x.yes && e.x.yes.length) h += UI.faceCard(A, 'Voted yes', e.x.yes);
+    if (e.k === 'harvestbee' || e.k === 'pennyauction') h += UI.faceCard(A, e.k === 'harvestbee' ? 'Who came' : 'Stood in the yard', e.w.slice(1));
+    if (e.k === 'strike' || e.k === 'strikeend') { const s0 = e.k === 'strike' ? e.i : (e.c || [])[0], cr = ST.T.E.filter((x) => x.k === 'crossed' && x.c.indexOf(s0) >= 0 && ST.visible(x, now)).map((x) => x.w[0]); h += cr.length ? UI.faceCard(A, 'Crossed the line', cr) : ''; }
     // Why the bid was so high, and what is in the time capsule (S9-B, R60, R65).
     if (e.k === 'auction') { const y = ST.W.bidWhy(e); if (y) h += '<div class="card"><div class="ctext">' + esc(y) + '</div></div>'; }
     if (e.k === 'capsule' || e.k === 'capsuleopen') h += UI.capCard(A, e);

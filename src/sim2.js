@@ -1042,7 +1042,7 @@
     const T = ST.T, staff = pl.biz.staff.map(P);
     let heir = null, how = 'family';
     const sp = old.wid0 != null ? P(old.wid0) : old.sp >= 0 ? P(old.sp) : null;
-    const kids = old.kids.map(P).filter((k) => here(k) && age(k) >= 21 && age(k) < 60 && !(k.job && k.job.role === 'owner')).sort((a, b) => (staff.indexOf(b) >= 0 ? 1 : 0) - (staff.indexOf(a) >= 0 ? 1 : 0) || b.t[TR.amb] - a.t[TR.amb]);
+    const kids = old.kids.map(P).filter((k) => here(k) && age(k) >= 21 && age(k) < 60 && !(k.job && k.job.role === 'owner') && (pl.k !== 'farm' || ST.farmWants(k))).sort((a, b) => (staff.indexOf(b) >= 0 ? 1 : 0) - (staff.indexOf(a) >= 0 ? 1 : 0) || b.t[TR.amb] - a.t[TR.amb]);
     if (kids.length && (staff.indexOf(kids[0]) >= 0 || !kids[0].job || kids[0].t[TR.amb] > 45)) heir = kids[0];
     else if (sp && here(sp) && age(sp) < 68 && !(sp.job && sp.job.role === 'owner')) heir = sp;
     else { const buyer = staff.filter((s) => HH(s) && HH(s).sav > 6000).sort((a, b) => a.job.since - b.job.since)[0]; if (buyer) { heir = buyer; how = 'bought'; ST.mv('h', HH(buyer), 'out', null, 5000, 'boughtshop'); } }
@@ -1051,9 +1051,11 @@
       const oldName = pl.n; if (D.BIZ[pl.k].own && how === 'bought') { pl.was.push(pl.n); pl.n = D.BIZ[pl.k].own(heir.ln); }
       ev('tookover', [heir.id, old.id], { m: 3, c: [cause], p: pl.i, x: { how: how, was: oldName !== pl.n ? oldName : '' } });
       ST.X.took(pl, heir, old, how, cause);
+      if (pl.k === 'farm') { if (how === 'bought') ST.farmName(pl, heir); else ST.farmHeir(pl, heir, old, cause); } // the land, its debt and the others' share (S9-C, R52, sim11.js)
       // A son or daughter passed over remembers it.
       kids.forEach((k) => { if (k !== heir && k.t[TR.amb] > 60 && how === 'family') { ST.bump(k, heir, -18, -10); k.why['grudge' + heir.id] = cause; } });
     } else if (pl.k === 'mill') { pl.own = -1; T.flags.millCorp = ev('millsold', [old.id], { m: 4, c: [cause], p: pl.i }); }
+    else if (pl.k === 'farm' && ST.landSale(pl, old, cause)) { /* sold, S9-C */ }
     else ST.closeBiz(pl, [cause], 'noheir');
   };
   // red: for kind 'red', the months the shop had been losing money (kept as x.ry, whole years, for the words).
@@ -1064,11 +1066,11 @@
     pl.biz.staff.slice().map(P).forEach((s) => ST.lose(s, 'closed', [e], 2));
     ST.X.closed(pl, owner, e);
     if (owner && owner.job && owner.job.pl === pl.i) { ST.unhire(owner); owner.st = 'jobless'; owner.jl = ST.C.day; owner.why.jobless = e; owner.n[3] = 15; }
+    if (pl.k === 'farm') ST.farmShut(pl); // what is owed on the land (S9-C, R52)
     // What the till still holds goes home with the owner; a debt is the bank's to write off (S1.2-C, m-closed-cash).
     { const c = pl.biz.cash, oh = owner ? HH(owner) : null; if (c > 0 && oh) ST.mv('b', pl, 'h', oh, c, 'closed'); else if (c) ST.mv('b', pl, 'out', null, c, 'closed'); }
     pl.biz.closed = ST.C.day; pl.own = -1; pl.v = ST.C.day; pl.was.push(pl.n); ST.placesChanged(); ST.X.dbClose(pl); // its book folds into one life line (S1.5-B)
     ST.scatter(pl, e); // its regulars, and circles left with nowhere to meet, scatter (S1-B)
-    if (pl.k === 'farm') { /* the land stays; the house with it */ }
     return e;
   };
 
@@ -1347,7 +1349,7 @@
       if (k === 'cancer' && ST.creekCase) ST.creekCase(p, e); // on the creek side below the mill (S3-C, R56)
       p.ill = { k: k, until: until, ev: e, fate: fate, cost: ST.illCost(k) };
       ST.rumor('health', [p.id], e, HH(p) ? HH(p).m.slice() : [p.id]);
-    } else if (a < 55 && p.job && p.job.pl === T.millId && ch(0.4)) {
+    } else if (a < 55 && p.job && p.job.pl === T.millId && !p.stk && ch(0.4)) {
       const e = ev('millaccident', [p.id], { m: 4, p: T.millId, f: -3 });
       const own0 = T.L[T.millId].own, owner = own0 >= 0 && own0 !== p.id ? P(own0) : null;
       ST.die(p, 'an accident at the mill', [e], 10 + ri(6));

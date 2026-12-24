@@ -24,6 +24,8 @@
       h += shead('Good at');
       h += '<div class="card">' + Object.keys(p.hb || {}).sort((x, y) => p.hb[y] - p.hb[x]).map((k) => '<div class="kv"><span>' + D.HOBBY[k] + (p.hbBy && p.hbBy[k] != null && P(p.hbBy[k]) ? ' <span class="mut">· from ' + esc(P(p.hbBy[k]).fn) + '</span>' : '') + '</span><b>' + (gone ? '' : X.skillWord(p, k)) + '</b></div>' + bar(p.hb[k], 'var(--town)')).join('') + (p.job && !gone ? '<div class="kv"><span>The job</span><b>' + (p.js > 80 ? 'A master at it' : p.js > 60 ? 'Knows it cold' : p.js > 40 ? 'Solid' : 'Still learning') + '</b></div>' + bar(p.js, 'var(--work)') : '') + '</div>';
     }
+    // Crossed a picket line (S9-C, R54): a plain fact, for good.
+    { const cx = ST.W.crossedLine(p); if (cx) h += '<div class="list">' + btn('event', cx.ev, 'kv', '<span>' + esc(cx.t) + '</span><b>' + esc(cx.sub) + ' ›</b>') + '</div>'; }
     if (gone) return h;
     // The fair project and the summer job (S9-B, R60, R62).
     { const fo = ST.W.fairOf(p); if (fo) h += '<div class="list">' + (T.ei[p.fp.ev] ? btn('event', p.fp.ev, 'kv', '<span>' + esc(fo) + '</span><b>since January ›</b>') : kv(esc(fo), '')) + '</div>'; }
@@ -101,6 +103,11 @@
   // ---------- extra cards on a place ----------
   UI.placeMore = (A, l) => {
     const T = ST.T, now = A.now(), b = l.biz; let h = '';
+    // Whose land a farm is (S9-C, R52), and the mill hands' union (R54).
+    if (l.k === 'farm') { const f = ST.W.farmCard(l); if (f) h += shead('The land') + '<div class="card"><div class="ctitle">' + esc(f.title) + '</div>' + f.rows.map((x) => kv(x[0], esc(x[1]))).join('') + '</div>'; }
+    if (l.k === 'mill' && b && !b.closed && (b.union || b.stk || b.uv > 0)) {
+      const st = ST.W.strike(now), v = b.uv > 0 ? T.ei[b.uv] : null; h += shead('The union') + '<div class="list">' + (st ? btn('event', st.ev, 'kv', '<span>' + esc(st.t) + '</span><b>On strike ›</b>') : kv('The hands', b.union ? 'Have a union' : 'Have no union')) + (v ? btn('event', v.i, 'kv', '<span>The last vote, ' + ST.year(v.d) + '</span><b>' + (v.x.won ? v.x.n + ' to ' + v.x.no + ', yes' : v.x.no + ' to ' + v.x.n + ', no') + ' ›</b>') : '') + (b.se > 0 && T.ei[b.se] ? btn('event', b.se, 'kv', '<span>The last strike, ' + ST.year(T.ei[b.se].d) + '</span><b>' + T.ei[b.se].x.n + ' days ›</b>') : '') + '</div>';
+    }
     // The fair is held in the park (S9-B, R60): who won what, year by year.
     if (l.k === 'park') { const n = UI.lim(A, 5), fs = ST.W.fairs(400); if (fs.length) h += shead('Won at the fair') + '<div class="list">' + fs.slice(0, n).map((f) => '<div class="krow"><span class="lbl">' + f.y + '</span> ' + f.parts.map((x) => btn('person', x[0], 'nm', esc(ST.full(P(x[0])))) + ' <span class="mut">' + esc(x[1]) + '</span>').join(', ') + '</div>').join('') + '</div>' + UI.moreBtn(A, fs.length, 5, 'fairs'); }
     if (b && !b.pub && !b.closed && l.k !== 'mill' && l.k !== 'farm') h += '<div class="card">' + kv('Prices', (b.pr || 100) > 106 ? 'High, and people grumble' : (b.pr || 100) < 95 ? 'Cheap' : 'Fair') + kv('Trade this month', Math.round(X.trade(l) * 100) + '% of normal') + (T.leak > 4000 && l.k === 'grocery' ? kv('Going to Milford instead', money(T.leak) + ' a month, town-wide') : '') + '</div>';

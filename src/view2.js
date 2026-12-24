@@ -601,6 +601,23 @@
     capsule: (e) => 'The town buried a time capsule under the flagpole, to be opened in ' + e.x.open + '.',
     capsuleopen: (e) => 'The ' + e.x.y + ' time capsule was opened. ' + (e.x.n === 0 ? 'Everyone who put something in it is still alive.' : e.x.n === e.x.of ? 'Everyone who put something in it is gone.' : nWord(e.x.n) + ' of the ' + (e.x.of === 2 ? 'two' : nWord(e.x.of).toLowerCase()) + ' people who put things in it ' + (e.x.n === 1 ? 'is' : 'are') + ' gone.')
   });
+  // Farms are family land, and the mill hands' union (S9-C, R52, R54, sim11.js).
+  const farmOf = (e) => 'the ' + (e.x.fam || 'old') + ' farm', sinceW = (e) => (e.x.y ? ' It had been ' + e.x.fam + ' land since ' + e.x.y + '.' : '');
+  Object.assign(TXT, {
+    landloan: (e, F) => F.p(e.w[0]) + ' borrowed ' + ST.cash(e.x.amt, e.d) + ' against the farm for ' + (e.x.ac ? e.x.ac + ' more acres.' : 'a new tractor.'),
+    farmhurt: (e, F) => F.p(e.w[0]) + ' broke a leg under the tractor, with the crop still in the field.',
+    harvestbee: (e, F) => nWord(e.x.n) + ' pickups came up the county road before sunup and brought in ' + F.p(e.w[0]) + '’s beans.',
+    farmsplit: (e, F) => (e.x.buy ? F.p(e.w[0]) + ' bought out the others and kept ' + farmOf(e) + ' whole.' : 'The ' + e.x.fam + ' land was divided. ' + F.p(e.w[0]) + ' kept ' + e.x.ac + ' of its ' + e.x.ac0 + ' acres.'),
+    landsold: (e, F) => 'The ' + e.x.fam + ' land, ' + e.x.ac + ' acres, was sold to ' + (e.x.co ? 'a company from the city' : P(e.x.by) ? F.p(e.x.by) : 'a neighbor') + '.' + sinceW(e),
+    farmauction: (e) => 'The bank put ' + farmOf(e) + ', ' + e.x.ac + ' acres, up for auction in its own yard.' + sinceW(e),
+    pennyauction: (e, F) => 'Nobody bid more than a penny. ' + F.p(e.w[0]) + ' got ' + farmOf(e) + ' back.',
+    unionvote: (e) => 'The mill hands voted ' + (e.x.won ? 'yes' : 'no') + ' on a union, ' + (e.x.won ? nWord(e.x.n) + ' to ' + nWord(e.x.no) : nWord(e.x.no) + ' to ' + nWord(e.x.n)).toLowerCase() + '.',
+    strike: (e) => 'The mill hands walked out.' + (e.x.n ? ' All ' + nWord(e.x.n).toLowerCase() + ' of them.' : ''),
+    crossed: (e, F) => F.p(e.w[0]) + ' crossed the picket line on day ' + e.x.n + '.',
+    strikefund: (e) => 'First Church passed the plate for the strikers: ' + ST.cash(e.x.amt, e.d) + ' for ' + (e.x.n === 1 ? 'one family.' : nWord(e.x.n).toLowerCase() + ' families.'),
+    strikeend: (e) => 'The strike is over after ' + e.x.n + ' days: ' + (e.x.sh ? 'the mill is closing.' : e.x.won ? 'the hands got their raise.' : 'the hands went back with nothing, and the ones who led it were let go.')
+  });
+  Object.assign(CAT, { landloan: 'money', farmhurt: 'loss', harvestbee: 'town', farmsplit: 'family', landsold: 'money', farmauction: 'money', pennyauction: 'town', unionvote: 'work', strike: 'work', crossed: 'work', strikefund: 'town', strikeend: 'work' });
   Object.assign(CAT, { injured: 'school', offer: 'school', coachfired: 'school', project: 'family', champion: 'town', auction: 'town', fairqueen: 'town', derby: 'town', summerjob: 'work', firstcheck: 'money', firedsummer: 'work', summerend: 'work', jubilee: 'town', capsule: 'town', capsuleopen: 'town' });
   Object.assign(CAT, { skipped: 'gossip', casserole: 'family', forbidden: 'love', feudended: 'family', boycott: 'trouble' });
   Object.assign(CAT, { benefit: 'town', medbills: 'money', sentfor: 'family', cameback: 'family', stayedaway: 'family', regret: 'loss', caring: 'family', soup: 'family', nobodycame: 'family', backatdiner: 'town' });
@@ -631,7 +648,9 @@
     crash: ['The skid marks were there for years.', 'They say the light turned red by itself after that.', 'People still won’t pass at Main and Church.']
   };
   // A third and fourth of the same kind get tellings of their own too; past that, lines are mixed across the sets.
+  LORE2.strike = ['Every coat hook on the line had somebody’s name scratched off it after.', 'The church fed the whole line on beans for a month.', 'They say the owner drove in by the back road every morning with his lights off.'];
   const LORE3 = {
+    strike: ['The pickets sang the same three songs till even the police knew the words.', 'There are families in this town that still sit on two sides of the church over it.', 'A woman brought the men coffee every morning, and her own husband was inside.'],
     gtitle: ['The girls won it on the road, with half the town in the stands.', 'The girls won it after the lights went out and came back on.', 'The girls won it with the coach’s daughter at point guard and a broken nose.'],
     flood: ['The creek moved itself fifty feet and never moved back.', 'Coffins came up out of the low end of the cemetery.', 'The water took the bridge and left the toll sign standing.'],
     tornado: ['It ran straight down the tracks like it had a ticket.', 'It took every shingle off the Baptist side and not one off the Methodist.', 'It drove a straw clean through a fence post, and the post is in the library.'],
@@ -644,6 +663,7 @@
     crash: ['It was the first real snow of the year.', 'They say the car was found a hundred feet from the road.', 'The tree it hit still has the bark off, and nothing grows on that side.']
   };
   const LORE4 = {
+    strike: ['It snowed on the picket line and nobody went home.', 'The whistle blew every morning for nobody.', 'They say the men who crossed ate lunch alone till they retired.'],
     gtitle: ['The girls won it the year the gym roof leaked on the free-throw line.', 'The girls won it with a shot from half court.', 'The girls won it, and the trophy still sits in the diner window.'],
     flood: ['Sandbags lined Main St from the bank to the diner.', 'The high school roof was the only dry ground in town.', 'A man fished his own front porch out of Milford a week later.'],
     tornado: ['It came at suppertime and was gone before the dishes cooled.', 'It sucked the water out of the creek and dropped it on the fair.', 'It turned the water tower all the way around, and nobody could turn it back.'],
@@ -832,6 +852,18 @@
     churchsplit: (e, p) => (mine(e, p) ? 'Looked out at the empty pews this morning. I know why.' : 'We won’t be going back there. ' + CHN(e.x.to) + ' from now on.'),
     switched: (e, p) => (mine(e, p) ? 'First Sunday at ' + CHN(e.x.to) + '. Different hymnals. ' + nm1(e.w[1]) + ' won’t talk about it.' : nm1(e.w[0]) + ' sits somewhere else on Sundays now. I kept the seat anyway.'),
     adopted: (e, p) => (mine(e, p) ? 'Took flowers up to ' + nm1(e.w[1]) + '’s grave. Nobody else does. Somebody should.' : ''),
+    landloan: (e, p) => 'Signed for more land today. The man at the bank said it only goes up.',
+    farmhurt: (e, p) => (mine(e, p) ? 'Flat on my back with a broken leg and the beans still standing. I can see them from the window.' : ''),
+    harvestbee: (e, p) => (mine(e, p) ? 'Headlights all the way up the county road before it was light. They brought in every row. I thanked each one by name and still didn’t say it right.' : 'Took the truck out to the ' + P(e.w[0]).ln + ' place at five this morning. We were done by dark. Nobody made a speech.'),
+    farmsplit: (e, p) => (mine(e, p) ? (e.x.buy ? 'Paid the others for their share. The land stays in one piece. I’m not sure we do.' : 'They drew a line across the bottom field on a piece of paper. That was that.') : e.x.buy ? 'Got a check for my part of the farm. It isn’t the money.' : 'My part of the land is sold. ' + nm1(e.w[0]) + ' got the house.'),
+    landsold: (e, p) => (e.x.by === p.id ? 'Bought the ' + e.x.fam + ' land. I kept my hat off the whole time.' : 'The land is sold. I drove past it and kept driving.'),
+    farmauction: (e, p) => (mine(e, p) ? 'They sold the farm in my own yard. Strangers looked in the barn.' : 'Had to foreclose on the ' + e.x.fam + ' place. The papers were all in order. That’s all I can say for it.'),
+    pennyauction: (e, p) => (mine(e, p) ? 'One penny. Nobody bid over it. They just stood there with their hands in their pockets, looking at the ground, and gave me my farm back.' : 'Stood in the ' + e.x.fam + ' yard today and kept my mouth shut. Everybody did. One penny.'),
+    unionvote: (e, p) => (e.x.won ? 'We won it, ' + e.x.n + ' to ' + e.x.no + '. I know who the ' + e.x.no + ' are.' : 'We lost the vote. I still think I was right.'),
+    strike: (e, p) => (mine(e, p) ? 'We walked out at seven. I looked back once and they were all behind me.' : 'They walked out this morning. I could hear the quiet from my office.'),
+    crossed: (e, p) => 'Went in through the gate today. Nobody yelled. They just looked at me.',
+    strikefund: (e, p) => 'The plate went around for the strikers. It came back heavier than I expected.',
+    strikeend: (e, p) => (e.x.won ? 'It’s over. We’re all back at seven.' : 'It’s over. Nobody shook hands.'),
     injured: (e, p) => 'Heard my knee go before I felt it. They carried me off. Everybody clapped, which was worse.',
     offer: (e, p) => 'A letter came from a college. A real one, with a seal. Mom read it out loud twice.',
     coachfired: (e, p) => 'They let me go today. Three bad years. I still think the boys played hard.',
