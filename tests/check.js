@@ -182,6 +182,21 @@ console.log('All checks passed.');
   process.stdout.write((r.stdout || '') + (r.stderr || ''));
   if (r.status !== 0) { console.log('FAIL the real-life check\'s own test (node tests/life.js --self)'); process.exitCode = 1; }
 }
+// S10-D (Y9, Y7): every reason a move is made for in src is in D.MOVEWHY under a real code, so no year's count is filled with
+// "other reasons" ('orphaned' is the one that is); leave18 and back30 say they move the young leaving and the return.
+{
+  const fs = require('fs'), path = require('path'), dir = path.join(__dirname, '../src'), bad = [], seen = {};
+  fs.readdirSync(dir).filter((f) => /^sim\d+\.js$|^time\.js$/.test(f)).forEach((f) => { const s = fs.readFileSync(path.join(dir, f), 'utf8'); let m;
+    const re = /(?:leave1|leaveHH|comeBack|ST\.moved)\((?:[^,'()]|\([^()]*\))+,([^;\n]*)/g; while ((m = re.exec(s))) { const a = m[1].split('[')[0]; (a.match(/'[^']+'/g) || []).forEach((q) => { const t = q.slice(1, -1); if (/^(awayjob|awaydiv|awaywid|home)$/.test(t) && t !== 'home') return; if (/^[a-z]+$/i.test(t) && !ST.D.MOVEWHY[t]) { if (t.length < 3) return; } seen[t] = f; }); }
+    const rk = /\bk: '(hire|plant|remote|kin|wife|follow|road|cheap|retire)'/g; while ((m = rk.exec(s))) seen[m[1]] = f; });
+  // (Texts handed over in a variable: moveAway, split, the farm, Pleasant View.)
+  ['a job elsewhere', 'to be near family', 'a fresh start', 'after the divorce', 'separated', 'to her sister’s', 'to his sister’s', 'Pleasant View in Milford', 'drafted', 'to look after family', 'after the funeral', 'hire', 'plant', 'remote', 'kin', 'wife', 'follow', 'road', 'cheap', 'retire', 'after college', 'after the service'].forEach((t) => { seen[t] = seen[t] || 'by hand'; });
+  Object.keys(seen).forEach((t) => { const c = ST.D.MOVEWHY[t]; if (!c || ST.D.MOVERS.indexOf(c) < 0) bad.push('“' + t + '” (' + seen[t] + ') has no reason'); else if (c === 'ot' && t !== 'orphaned') bad.push('“' + t + '” is counted as other'); if (ST.moveWhy(t) !== c) bad.push('ST.moveWhy(“' + t + '”) is ' + ST.moveWhy(t)); });
+  if (Object.keys(seen).length < 25) bad.push('only ' + Object.keys(seen).length + ' texts found');
+  if (ST.TUNE.leave18.moves.indexOf('cohort-20-24') < 0 || ST.TUNE.back30.moves.indexOf('cohort-30-34') < 0) bad.push('leave18 or back30 does not move its age group');
+  if (bad.length) { console.log('FAIL why people move: ' + bad.join('; ')); process.exitCode = 1; } else console.log('Why people move: ' + Object.keys(seen).length + ' reasons, each under a code.');
+  const kw = require('./kinweb.js').selfTest(); kw.forEach((m) => { console.log('FAIL the family web: ' + m); process.exitCode = 1; }); if (!kw.length) console.log('The family web: sisters, cousins and double cousins measured right.');
+}
 // S1.2-C (Y15, Y89): the tuning desk. Every ST.TUNE key has a value, a note and the real-life measures it moves (each one
 // a measure the real-life check knows); tune.js --self (a made-up measure: the suggestion follows the value) and moved.js
 // --self (two made-up files: "up a quarter", a 5% move left out, "(on purpose)") in their own nodes.

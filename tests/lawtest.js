@@ -130,6 +130,10 @@ const LAWTEST = {
   'p-church': (ST, T) => { first(T.H, (h) => !h.gone && h.m.length, 'household').cg = 5; },
   'b-draft': (ST, T) => { first(live(T), (p) => p.sex === 'f', 'woman').dn = 12; },
   'p-stone': (ST, T) => { T.stone.push([first(live(T), (p) => !p.d, 'living person').id, 1970, 'Vietnam', 0]); },
+  'f-cousin-couple': (ST, T) => { const ok = (x) => ST.here(x) && ageOf(T, x) > 20 && x.sp < 0 && x.dt < 0, L = live(T).filter(ok), a = first(L, (x) => L.some((y) => y !== x && Math.abs(ageOf(T, x) - ageOf(T, y)) < 15 && ST.kin(x, y) === ''), 'two single grown-ups'), b = L.find((y) => y !== a && Math.abs(ageOf(T, a) - ageOf(T, y)) < 15 && ST.kin(a, y) === ''); a.dt = b.id; b.dt = a.id; a.dts = b.dts = T.day;
+    // (A shared grandmother, through a parent each who has nobody on record.)
+    const ps = [a, b].map((x) => T.P[x.pa.find((id) => id >= 0 && T.P[id].pa.every((g) => g < 0))]); let G = T.P.find((x) => x.d && x.sex === 'f' && ps[0] && ps[1] && (ps[0].b - x.b) / 365.25 > 17 && (ps[1].b - x.b) / 365.25 > 17 && (ps[0].b - x.b) / 365.25 < 44 && (ps[1].b - x.b) / 365.25 < 44 && ps.indexOf(x) < 0);
+    if (ps[0] && ps[1] && ps[0] !== ps[1] && G) ps.forEach((x) => { x.pa = [G.id, -1]; if (G.kids.indexOf(x.id) < 0) G.kids.push(x.id); }); else { const p2 = first(L, (x) => x.pa.some((id) => id >= 0 && T.P[id].pa.some((g) => g >= 0)), 'someone with a grandparent on record'); a.dt = b.dt = -1; const c = first(live(T), (y) => y !== p2 && ST.kin(p2, y) === 'cousin' && ageOf(T, y) > 20, 'a cousin'); p2.dt = c.id; c.dt = p2.id; } },
   'p-bought': (ST, T) => { first(T.L, (l) => l.k === 'home' && l.hh.length, 'house').bo = 1; },
   't-weather-book': (ST, T) => { delete T.wyH[T.wy.y - 3]; },
   'p-grave': (ST, T) => { T.gr.push([first(live(T), (p) => !p.d, 'living person').id, 2000, 0, -1]); },
@@ -174,6 +178,7 @@ const LAWTEST = {
   // ---- Population ----
   'n-range': (ST) => { const b = ST.LAWS.bounds; ST.LAWS.bounds = () => [1000, 2000]; return () => { ST.LAWS.bounds = b; }; },
   'n-floors': (ST, T) => { T.bud.hist = T.bud.hist.concat([-1, -1, -1, -1, -1, -1, -1, -1, -1, -1]); },
+  'm-move-why': (ST, T) => { const e = first(T.E, (x) => (x.k === 'left' || x.k === 'arrived') && x.w.length && x.d > T.day - 3650, 'a move'); e.x.rs = 'nope'; },
   'census-n': (ST, T) => { const r = T.cen[T.cen.length - 1]; r.n += 400; r.age[5] += 400; },
   'n-households': (ST, T) => { const l = emptyHome(T); T.H.push({ i: T.H.length, m: [], pl: l.i, sav: 0, own: 0, pets: [], ten: 0, since: T.day, gone: 0, why: {}, cg: -1, truck: null, hl: [], pg: [] }); l.hh.push(T.H.length - 1); },
   'n-groups': (ST, T) => { const p = first(live(T), (x) => ageOf(T, x) > 30, 'grown-up'), g = first(T.G, (x) => !x.gone && x.m.indexOf(p.id) < 0, 'circle'); p.g = (p.g || []).concat([g.i]); }

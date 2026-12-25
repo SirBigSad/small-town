@@ -96,7 +96,25 @@
     const legend = gs.filter((g) => g.n).map((g) => btn('glance', g.k, 'gleg', '<i style="background:' + GCOL[g.k] + '"></i><span>' + esc(g.label) + '</span><b class="num">' + g.n + '</b>')).join('');
     return label('Town at a glance') + '<div class="card glance"><div class="gtop"><svg class="gring" viewBox="0 0 120 120" width="120" height="120" aria-hidden="false"><g transform="rotate(-90 60 60)">' + ring + '</g></svg>'
       + '<div class="gbig"><b class="num">' + T.live.length + '</b><span>people live here</span><small>Where they spend the day. Tap a group to see who.</small></div></div>'
-      + '<div class="glegend">' + legend + '</div></div>';
+      + '<div class="glegend">' + legend + '</div>' + UI.moveStrip() + '</div>';
+  };
+  // Came and went (S10-D, Y9): the last ten years, those who came above the line and those who left below it.
+  UI.moveStrip = () => {
+    const L = W.moves10(); if (!L.length) return '';
+    const w = 320, cw = w / 10, mid = 58, H = 118, top = Math.max(1, Math.max.apply(null, L.map((m) => Math.max(m.inn, m.out)))), sc = 38 / top;
+    let s = '<line x1="0" x2="' + w + '" y1="' + mid + '" y2="' + mid + '" stroke="var(--ink-3)" stroke-opacity=".4"/>';
+    L.forEach((m, i) => {
+      const x = (10 - L.length + i) * cw + cw / 2, a = m.inn * sc, b = m.out * sc, fade = m.none || m.part ? ' opacity=".4"' : '';
+      s += '<g data-act="moves" data-arg="' + m.y + '" role="button" aria-label="' + m.y + ': ' + (m.none ? 'not counted' : m.inn + ' came, ' + m.out + ' left') + '"><rect x="' + (x - cw / 2).toFixed(1) + '" y="0" width="' + cw + '" height="' + H + '" fill="transparent"/><g' + fade + '>'
+        + (m.none ? '<rect x="' + (x - 5) + '" y="' + (mid - 10) + '" width="10" height="20" rx="2" fill="var(--ink-3)"/>'
+          : '<rect x="' + (x - 5) + '" y="' + (mid - 1 - a).toFixed(1) + '" width="10" height="' + a.toFixed(1) + '" rx="2" fill="var(--town)"/><rect x="' + (x - 5) + '" y="' + (mid + 1) + '" width="10" height="' + b.toFixed(1) + '" rx="2" fill="var(--work)"/>'
+          + '<text x="' + x + '" y="' + (mid - 5 - a).toFixed(1) + '">' + m.inn + '</text><text x="' + x + '" y="' + (mid + 13 + b).toFixed(1) + '">' + m.out + '</text>') + '</g>'
+        + '</g>';
+    });
+    const yrs = L.map((m) => '<span>' + (m.now ? 'So far' : '’' + String(m.y).slice(2)) + '</span>'), pad = new Array(10 - L.length).fill('<span></span>');
+    return '<div class="mstrip"><div class="lbl"><span>Came and went</span></div><div class="mkey t-small"><span><i style="background:var(--town)"></i>Came</span><span><i style="background:var(--work)"></i>Left</span></div>'
+      + '<svg class="mvs" viewBox="0 0 ' + w + ' ' + H + '" width="100%" role="group" aria-label="Who came and who left, the last ten years">' + s + '</svg><div class="myrs t-small">' + pad.concat(yrs).join('') + '</div>'
+      + '<p class="mline">' + esc(W.movesLine()) + '</p><p class="hint">Tap a year to see who, and why.' + (L.some((m) => m.none || m.part) ? ' Faded years were not counted by reason before this build.' : '') + '</p></div>';
   };
 
   // ---------- Old talk (S6-A, R19): stories the town has not forgotten ----------

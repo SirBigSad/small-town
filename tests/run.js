@@ -161,6 +161,12 @@ if (T.pass) {
   console.log('Newcomers by reason: ' + Object.keys(why).map((k) => k + ' ' + why[k]).join(', ') + '; followed ' + n('kinfollowed') + '. Still from away: ' + ox.length + ' (' + ox.filter((v) => v >= 20).length + ' not from here). First outsider with a seat: ' + (T.E.filter((e) => e.k === 'firstoutsider').map((e) => ST.year(e.d)).join() || 'none'));
   console.log('Route 9 now: ' + (T.pass.map((o) => o.n + ' (' + o.k + ', ' + o.from + ', ' + o.seen + ')').join(', ') || 'nobody') + '; stayed ' + n('roadstay') + '. 2020: home ' + n('rodeitout') + ', masks ' + n('masksfight') + ', died of the virus ' + T.P.filter((p) => p.cz === 'the virus').length);
 }
+// Why people came and went in the last ten years (S10-D), and with --web how related the town is (tests/kinweb.js).
+{
+  const y1 = ST.year(T.day), rows = T.stats.concat([Object.assign({ y: y1 }, T.yr)]).filter((s) => s.y > y1 - 10 && s.mi), say = (f) => { const o = {}; rows.forEach((s) => { for (const k in s[f]) o[k] = (o[k] || 0) + s[f][k]; }); return Object.keys(o).reduce((n, k) => n + o[k], 0) + ' (' + Object.keys(o).sort((a, b) => o[b] - o[a]).map((k) => k + ' ' + o[k]).join(', ') + ')'; };
+  console.log('In ten years came ' + say('mi') + ', left ' + say('mo') + '.');
+  if (ARGS.indexOf('--web') >= 0) { const KW = require('./kinweb.js'); console.log(KW.webLine([KW.web(T, T.day - 3652)], T.seed)); }
+}
 // Money in and out of town last year (S0.7-A): a copy plays one year with the ledger on; the real town is left as it was.
 if (ARGS.indexOf('--ledger') >= 0) {
   const LED = require('./ledger.js'), keepT = ST.T, keepC = ST.C;

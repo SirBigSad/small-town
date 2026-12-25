@@ -230,7 +230,7 @@
       // The age from which marrying is usual (S1.2-C): younger pairs get engaged far less often (ST.TUNE.wedyoung).
       wedage: [[1966, 20], [1975, 21], [1985, 23.5], [1995, 25], [2005, 26], [2015, 27.5], [2025, 28.5]],
       birthx: [[1966, .55], [1972, .7], [1980, 1.05], [1990, .9], [2000, .88], [2010, .95], [2020, .85]],
-      leavex: [[1966, 1.6], [1980, 1.5], [2000, 1.25], [2020, 1.15]],
+      leavex: [[1966, 1.6], [1980, 1.5], [1990, 1.7], [2012, 1.6], [2020, 1.15]],
       'shame.divorce': [[1966, 2], [2020, .6]], 'shame.pregnant': [[1966, 2.5], [2020, .5]], 'shame.gay': [[1966, 3], [2015, .6]], 'shame.drink': [[1966, 1]], 'shame.jail': [[1966, 1]]
     };
     const rows = {};
@@ -335,6 +335,20 @@
   };
   // What an old creek bed shows in a dry year when there is no crime to help with (S10-A, R72, 'creeklow').
   D.CREEKLOW = ['the pilings of the old footbridge, that nobody under sixty had ever seen', 'the front half of a 1930s Ford, with a tree growing through it', 'the old millstone, right where the grandfathers said it was', 'a row of stepping stones somebody laid before there was a town', 'four bowling balls and a church bell clapper', 'the iron gate from the first schoolhouse'];
+  // Why people move (S10-D, Y9): every text a leaving or a coming is written with, and its reason: wk work, fm family, hs
+  // houses, sp a split, ol old age, tr trouble, sc school, sv the service, ot other. Read through ST.moveWhy (sim5.js). A new
+  // leaving path must add its text here (check.js looks for every one).
+  D.MOVEWHY = {
+    'to find work': 'wk', 'the city': 'wk', 'a job elsewhere': 'wk', 'after losing the farm': 'wk', hire: 'wk', plant: 'wk', remote: 'wk',
+    'to be near family': 'fm', 'to look after family': 'fm', 'after the funeral': 'fm', home: 'fm', 'to her sister’s': 'fm', 'to his sister’s': 'fm', 'to ride it out': 'fm', 'after a death': 'fm',
+    'after losing a job': 'fm', 'after the reunion': 'fm', 'from Milford': 'fm', kin: 'fm', wife: 'fm', follow: 'fm', road: 'fm',
+    'nowhere to live': 'hs', 'after losing the house': 'hs', cheap: 'hs',
+    'after the divorce': 'sp', separated: 'sp', 'to try again': 'sp',
+    'Pleasant View in Milford': 'ol', retire: 'ol',
+    'gone after jail': 'tr', 'ran to Canada': 'tr', 'ran off to Milford': 'tr', 'left town': 'tr', 'a fresh start': 'tr',
+    college: 'sc', 'after college': 'sc', enlisted: 'sv', drafted: 'sv', 'after the service': 'sv', orphaned: 'ot'
+  };
+  D.MOVERS = ['wk', 'fm', 'hs', 'sp', 'ol', 'tr', 'sc', 'sv', 'ot'];
   // Ordinary things and what they cost in 1990 dollars (S10-A, D34): ST.cash and ST.cents turn them into any year's money.
   // [the thing, its price, how someone says they paid it].
   D.PRICES = [['a cup of coffee', 0.75, 'for this same cup'], ['a haircut', 8, 'and he gave you a lollipop'], ['a loaf of bread', 0.7, 'and it was still warm'], ['a movie', 4.2, 'and sat through it twice'], ['a dozen eggs', 1, 'and they were bigger'], ['a pair of work boots', 48, 'and they lasted ten years'], ['a candy bar', 0.45, 'and it was twice the size'], ['a plate of eggs', 3, 'with the toast and the coffee'], ['a gallon of milk', 2.1, 'and they brought it to the door']];

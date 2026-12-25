@@ -564,11 +564,13 @@
   ST.whyCome = (role, pl) => {
     const T = ST.T, C = ST.C; if (role && pl) return { k: 'hire', l: pl, c: [openOf(T, pl)] };
     const kin = [], jobs = [];
-    for (let i = 0; i < T.live.length; i++) { const p = P(T.live[i]), a = age(p); if (a >= 21 && a < 50 && here(p) && !p.jail && noFolk(T, p) && HH(p) && HH(p).sav > 3000) kin.push(p); }
+    for (let i = 0; i < T.live.length; i++) { const p = P(T.live[i]), a = age(p); if (a >= 21 && a < 62 /* (a sister of 58 has a brother too, S10-D) */ && here(p) && !p.jail && noFolk(T, p) && HH(p) && HH(p).sav > 3000) kin.push(p); }
     for (let i = 0; i < T.L.length; i++) { const l = T.L[i]; if (!l.biz || l.biz.closed) continue; const o = ST.rolesOpen(l).filter((x) => x !== 'owner' && !D.COLLEGE[x]); if (o.length) jobs.push([l, o[0]]); }
     const plant = last(T, (e) => e.k === 'nplantopen', 1800), cheap = last(T, (e) => CHEAPK[e.k], 1100), rem = C.y >= 2010, net = rem ? (okE(T, T.flags.lock) ? T.flags.lock : found(T)) : -1;
     const hv = T.hv || 1, W = [['kin', kin.length ? 40 : 0], ['hire', jobs.length ? 30 : 0], ['wife', kin.length ? 15 : 0], ['plant', plant > 0 ? 12 : 0], ['cheap', cheap > 0 ? (hv < 0.85 ? 20 : hv < 1 ? 10 : 4) : 0], ['remote', rem ? (C.y >= 2020 ? 12 : 5) : 0]];
-    let s = 0; W.forEach((w) => { s += w[1]; }); let r = rnd() * (s || 1), k = s ? 'kin' : 'cheap';
+    // (S10-D, Y9) A few come to retire, taken half out of the ones who come because a house is cheap.
+    let s = 0; W.forEach((w) => { s += w[1]; }); const rt = ST.TUNE.retin.v * (s || 1); s += rt - Math.min(rt, W[4][1] / 2); W[4][1] -= Math.min(rt, W[4][1] / 2); W.push(['retire', rt]);
+    let r = rnd() * (s || 1), k = s ? 'kin' : 'cheap';
     for (let i = 0; i < W.length; i++) { if (!W[i][1]) continue; k = W[i][0]; r -= W[i][1]; if (r < 0) break; }
     if (k === 'kin' || k === 'wife') { const q = kin[ri(kin.length)]; return { k: k, r: q, c: [rootOf(T, q)] }; }
     if (k === 'hire') { const j = jobs[ri(jobs.length)]; return { k: k, l: j[0], role: j[1], c: [openOf(T, j[0])] }; }
@@ -604,7 +606,7 @@
   ST.TODO.kinfollow = (t) => {
     const T = ST.T, p = P(t.p); if (!p || !here(p) || p.jail || age(p) > 58 || !okE(T, t.e) || !HH(p) || HH(p).sav < 0) return;
     if (!noFolk(T, p)) return; const h = ST.arrive('', null, { k: 'follow', r: p, c: [t.e], fol: 1 }); if (!h) return;
-    const q = P(h.m[0]); ev('kinfollowed', [p.id, q.id], { m: 2, p: h.pl, c: [t.e], f: 2 });
+    const q = P(h.m[0]); ev('kinfollowed', [p.id, q.id], { m: 2, p: h.pl, c: [t.e], x: { rs: 'fm' }, f: 2 });
   };
   // Hard times take a family away, and the brother or sister who came for them, or before them, has less to stay for.
   ST.clanGo = (ad, e) => {
@@ -687,7 +689,7 @@
     p.dt = q.id; q.dt = p.id; p.dts = q.dts = C.day; p.cr = -1; T.yr.inn++;
     ST.wedding({ a: p.id, b: q.id, ev: o.ev, hall: 1, hr: 11 }); ST.relive();
     const we = last(T, (x) => x.k === 'wedding' && x.w.indexOf(q.id) >= 0, 1);
-    ev('roadstay', [q.id, p.id], { m: 3, p: l.i, c: [o.ev, we], x: { j: o.j, from: o.from, seen: o.seen }, f: 3 }); return true;
+    const se = ev('roadstay', [q.id, p.id], { m: 3, p: l.i, c: [o.ev, we], x: { j: o.j, from: o.from, seen: o.seen }, f: 3 }); ST.moved(se, 'road', 1); return true;
   }
 
   // ======================= 2020 (R73) =======================
@@ -723,7 +725,7 @@
     if (C.y < PLR.from[0] || C.y > PLR.to[0]) return; const PLG = plg(), T = ST.T, F = T.flags; if (C.day < PLG[0] || C.day > PLG[1]) return;
     if (C.day === PLG[0]) {
       F.lock = X.hold(ev('lockdown', [], { m: 5, h: 20, c: [last(T, (e) => e.k === 'worldday' && e.x.k === 'lockdown', 1)], f: -3 })); delete F.lockEnd;
-      ST.todo(C.day + 12, 'rideout', {}); ST.todo(C.day + 45, 'relief', {}); ST.todo(C.day + 80, 'masks', {});
+      ST.todo(C.day + 21, 'rideout', {}); /* (in April, after the count of the 1st: they still live in the city, S10-D) */ ST.todo(C.day + 45, 'relief', {}); ST.todo(C.day + 80, 'masks', {});
     } else if (F.lock && !F.lockEnd && C.day === PLG[1]) reopen(T, C);
     else if (F.lock && C.dow === 0 && C.day - PLG[0] < 14 && C.day - PLG[0] >= 7) { const l = ST.churchLot(T, 0); if (l && l.biz) { const pa = ST.pastorAt(T, 0); ev('lotchurch', pa ? [pa.id] : [], { m: 2, h: 10, p: l.i, c: [F.lock], f: 1 }); } }
   });
@@ -734,7 +736,7 @@
       const p = T.P[i], a = p.aw && !p.d && !p.off && !p.jail ? age(p) : 0; if (a < 22 || a > 35 || p.awWhy === 'enlisted' || p.awWhy === 'college' || p.awWhy === ST.MISSW || !p.pa.some((id) => id >= 0 && here(P(id)))) continue;
       if (!ch(0.15)) continue; const city = ST.awayTown(p); if (!ST.comeBack(p, 'to ride it out', [e])) continue; n++;
       const re = last(T, (x) => x.k === 'returned' && x.w.indexOf(p.id) >= 0, 1); if (re > 0) T.ei[re].m = 1;
-      ev('rodeitout', [p.id], { m: 2, p: HH(p).pl, c: [e, re], x: { city: city }, f: 1 });
+      ev('rodeitout', [p.id], { m: 2, p: HH(p).pl, c: [e, re], x: { city: city, rs: 'fm' }, f: 1 });
     }
   };
   // The relief money, for the places that had to shut their doors.
@@ -774,9 +776,19 @@
     // (S10-C) Nobody on the road yet, and whoever came here later than the first families is still a little from away.
     if (!T.pass) { T.pass = []; T.P.forEach((p) => { if (!p.d && !p.aw && !p.nat && !p.ox && p.arr > ST.dnum(T.founded, 3, 1) + 40 && p.arr > p.b + 300) p.ox = Math.max(0, Math.round(80 - (T.day - p.arr) / 365.25 * 6)); }); }
   };
+  // (S10-D, Y9) The year's counters start now, from what is still on record of this year; the years behind it that still
+  // have a leaving or a coming on record are counted from those and marked part: 1 (small moves may be long forgotten).
+  const moveFill = (T) => {
+    const bare = T.stats.filter((s) => !s.mi), now = T.yr && !T.yr.mi; if (!bare.length && !now) return;
+    if (bare.some((s) => s.part === undefined) || now) {
+      const by = {}; T.E.forEach((e) => { const n = ST.moveNum(e); if (!n || !e.x || !(e.x.why || e.k === 'roadstay')) return; const y = ST.year(e.d), b = by[y] || (by[y] = { mi: {}, mo: {} }), m = ST.MOVEIN[e.k] ? b.mi : b.mo, r = ST.moveWhy(e.k === 'roadstay' ? 'road' : e.x.why); m[r] = (m[r] || 0) + n; });
+      bare.forEach((s) => { const b = by[s.y]; if (b) { s.mi = b.mi; s.mo = b.mo; s.part = 1; } else s.part = 0; });
+      if (now) { const b = by[ST.year(T.day)] || { mi: {}, mo: {} }, y = T.yr; T.yr = { b: y.b, d: y.d, mar: y.mar, div: y.div, inn: y.inn, mi: b.mi, mo: b.mo }; }
+    }
+  };
   const init16 = X.init; X.init = (T) => { init16(T); T.wy = newWy(ST.year(T.day), 0, 0); T.wyH = {}; T.rec = { from: ST.year(T.day) }; T.stone = []; T.seat = newSeat(T, ST.year(T.day)); T.lost = []; T.pass = []; };
-  const tidy16 = X.tidy; X.tidy = (T) => { tidy16(T); if ((T.v || 1) >= 16) state16(T); };
-  X.VSTEP[16] = state16;
+  const tidy16 = X.tidy; X.tidy = (T) => { tidy16(T); if ((T.v || 1) >= 16) { state16(T); moveFill(T); } };
+  X.VSTEP[16] = (T) => { state16(T); moveFill(T); };
   X.VMAX = 16;
 
   (ST.simLoaded = ST.simLoaded || {}).sim12 = 1;

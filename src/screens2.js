@@ -958,6 +958,26 @@
     return h;
   };
 
+  // ---------- who came and who went in a year, and why (S10-D, Y9) ----------
+  UI.moves = (A) => {
+    const LOOK = ST.LOOK, V = A.V, y = +V.arg; W().use(A); const m = W().movesOf(y);
+    let h = LOOK.topbar({ back: true, eye: 'Town at a glance', title: 'Came and went, ' + y });
+    if (!m) return h + '<div class="note">Nothing is on record for ' + y + '.</div>';
+    if (m.none) h += '<div class="note">Not counted by reason before this build.</div>';
+    else {
+      h += '<div class="stats">' + [['Came', m.inn], ['Left', m.out]].map((x) => '<div class="stat"><span class="lbl">' + x[0] + '</span><span class="big">' + ST.num(x[1]) + '</span></div>').join('') + '</div>';
+      if (m.now) h += '<p class="hint">So far this year.</p>';
+      if (m.part) h += '<div class="note">Not counted by reason before this build. These are the ones still on record.</div>';
+      ['mi', 'mo'].forEach((f) => W().movesList(y, f).forEach((g) => {
+        h += shead(esc(g.head) + ' (' + g.n + ')') + '<div class="list boxed">' + g.evs.map((e) => { const p = ST.P(e.w[0]); return LOOK.row({ act: 'event', arg: e.i, face: LOOK.face(p, 40, { ring: false }), title: esc(ST.full(p)), sub: esc(ST.text(e, UI.PLAIN || ST.PLAIN)) }); }).join('')
+          + (g.more ? '<p class="hint">' + (g.evs.length ? 'And ' + g.more + ' more.' : g.more === 1 ? 'One, long forgotten by the paper.' : g.more + ', long forgotten by the paper.') + '</p>' : '') + '</div>';
+      }));
+      if (!m.inn && !m.out) h += '<div class="note">Nobody came and nobody left' + (m.now ? ' yet' : '') + '.</div>';
+    }
+    const nb = [y - 1, y + 1].filter((q) => W().movesOf(q));
+    return h + (nb.length ? '<div class="btns">' + nb.map((q) => '<button type="button" class="btn" data-act="moves" data-arg="' + q + '">' + q + '</button>').join('') + '</div>' : '');
+  };
+
   Object.defineProperty(UI, 'guide', {
     configurable: true, enumerable: true, set: (f) => { guide0 = f; },
     get: () => (guide0 ? (A) => { const h = guide0(A); if (A.V.arg != null && !isNaN(+A.V.arg)) return h; const i = h.indexOf('<div class="list">'); return i < 0 ? h : h.slice(0, i) + carryOn(A) + h.slice(i); } : undefined)

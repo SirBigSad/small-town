@@ -162,7 +162,7 @@
   M('name-same', 'pairs per person', 'rule', 'PLAN S3-D (Y8): at most 1 pair in 300', { from: 9 }, [[0, 0.0034], [0, 0.0034], [0, 0.0034], [0, 0.0034], [0, 0.0034], [0, 0.0034], [0, 0.0034]]);
   M('name-fy', 'share of babies', 'rule', 'PLAN S3-D (Y8): no name before its first decade less ten years', { from: 9 }, [[0, 0], [0, 0], [0, 0], [0, 0], [0, 0], [0, 0], [0, 0]]);
   M('junior', 'share of boys', 'none', 'no listed source counts Juniors (estimates of 3-5% of men)', { from: 9, note: 'no clean source' }, [[0.03, 0.12], [0.02, 0.1], [0.02, 0.09], [0.015, 0.08], [0.01, 0.07], [0.01, 0.06], [0.01, 0.06]]);
-  M('surname-n', 'surnames per 300 people', 'Census', 'Census surname files, 2000 and 2010 (frequently occurring surnames)', { from: 9, known: { S10: [1960, 1970, 1980, 1990, 2000, 2010, 2020] }, why: 'a town founded by 34 families has about 60 surnames; only newcomers marrying in and moving in (S10, Y9) can bring more' }, [[120, 180], [120, 180], [120, 180], [120, 180], [120, 180], [120, 180], [120, 180]]);
+  M('surname-n', 'surnames per 300 people', 'Census', 'Census surname files, 2000 and 2010 (frequently occurring surnames)', { from: 9, known: { S72: [1960, 1970, 1980, 1990, 2000, 2010, 2020] }, why: 'a town founded by 34 families has about 60 surnames; the families who come (S10-D, Y9: more of them, and leaving again) hold it near 82, and only husbands and wives from Milford (S72) can bring more' }, [[120, 180], [120, 180], [120, 180], [120, 180], [120, 180], [120, 180], [120, 180]]);
   M('surname-top', 'share of the living', 'Census', 'Census surname files, 2000 and 2010 (frequently occurring surnames)', { from: 9 }, [[0.01, 0.06], [0.01, 0.06], [0.01, 0.06], [0.01, 0.06], [0.01, 0.06], [0.01, 0.06], [0.01, 0.06]]);
 
   // The calendar (S5-D, Y11), judged from SIM 11. bmo-q3: births in July to September (NCHS births by month, Vital
@@ -186,7 +186,21 @@
   M('fire-winter', 'share of house fires', 'USFA', 'US Fire Administration, residential building fires by month (NFIRS)', { from: 21 }, D7([0.28, 0.4]));
   M('bwkend', 'share of births', 'NCHS', VS + ', natality: births by day of the week (from 1980, scheduled births)', { from: 45 }, [null, null, [0.2, 0.27], [0.2, 0.26], [0.19, 0.25], [0.19, 0.25], [0.19, 0.25]]);
 
+  // Who comes and who goes, by age (S10-D, Y9), judged from SIM 16. cohort-<ages>: the net migration of everyone who is
+  // that age at the end of a decade, between two of the town's own counts ten years apart, for the decade that begins in
+  // the row's year ((N1 - (N0 - D)) / (N0 - D / 2), D the deaths here in between). The first count is the founding one, so
+  // nothing before 1970. Real country counties lose a quarter of their young at 20 to 24 (most in the farm crisis of the
+  // 1980s), gain a few families in their thirties with their children, and a few who retire. move-why-out: the share of
+  // the leavers of 18 to 34 who go for work or school (no listed source counts reasons by town: SOFT only). move-ot: moves
+  // with no reason but 'other', at most one in twenty (a rule).
+  const NMG = 'Univ. of Wisconsin Applied Population Laboratory, net migration by age for U.S. counties, 1950-2020 (ICPSR 39582), nonmetro counties', C10 = (x, e) => { const o = [null, x, x, x, x, x, x]; Object.keys(e || {}).forEach((i) => { o[i] = e[i]; }); return o; };
+  const co = (m, b, e) => M('cohort-' + m, 'net migration in ten years', 'UW-APL', NMG, { from: 16 }, C10(b, e));
+  co('5-9', [-0.03, 0.11], { 2: [-0.06, 0.07] }); co('10-14', [-0.03, 0.12], { 2: [-0.06, 0.08] }); co('15-19', [-0.1, 0.03]); co('20-24', [-0.3, -0.15], { 2: [-0.32, -0.17] }); co('25-29', [-0.26, -0.05], { 2: [-0.3, -0.1] });
+  co('30-34', [-0.03, 0.14], { 2: [-0.09, 0.08] }); co('35-39', [-0.03, 0.13], { 2: [-0.07, 0.07] }); co('60-64', [-0.03, 0.1]); co('65-69', [-0.03, 0.1]); co('75+', [-0.12, 0.01]);
+  M('move-why-out', 'share of leavers 18 to 34', 'none', 'no listed source counts why people leave a town', { from: 16, note: 'no clean source' }, C10([0.4, 0.85], { 0: [0.4, 0.85] }));
+  M('move-ot', 'share of moves', 'rule', 'PLAN S10-D (Y9): every move has a reason', { from: 16 }, C10([0, 0.05], { 0: [0, 0.05] }));
+
   D.REAL = rows;
   // Every measure name a row may use. tests/life.js refuses a row with any other name, so a typo fails at once.
-  D.REALM = (D.MXM || []).concat(['birth', 'tfr', 'death', 'wed', 'div', 'afm-m', 'afm-f', 'afb', 'cfr', 'nm45-m', 'nm45-f', 'remar5', 'space', 'lh-m', 'lh-f', 'ret', 'rare-mom45', 'rare-dad70', 'rare-10kids', 'rare-wed4', 'rare-rewed90', 'rare-work85', 'rare-mayor30', 'pph', 'alone', 'single', 'three', 'ms-married', 'ms-widowed', 'ms-divorced', 'ms-never', 'wwork', 'church', 'drink', 'smoke', 'farms', 'burg', 'in', 'out', 'e0', 'imr', 'e0-gap', 'wid-f', 'wid-m', 'wid-yrs', 'sav', 'red', 'name-top10', 'name-same', 'name-fy', 'junior', 'surname-n', 'surname-top', 'bmo-q3', 'bmo-peak', 'wmo', 'wsat', 'dmo', 'jan1', 'dow-flat', 'drown-summer', 'fire-winter', 'bwkend']);
+  D.REALM = (D.MXM || []).concat(['birth', 'tfr', 'death', 'wed', 'div', 'afm-m', 'afm-f', 'afb', 'cfr', 'nm45-m', 'nm45-f', 'remar5', 'space', 'lh-m', 'lh-f', 'ret', 'rare-mom45', 'rare-dad70', 'rare-10kids', 'rare-wed4', 'rare-rewed90', 'rare-work85', 'rare-mayor30', 'pph', 'alone', 'single', 'three', 'ms-married', 'ms-widowed', 'ms-divorced', 'ms-never', 'wwork', 'church', 'drink', 'smoke', 'farms', 'burg', 'in', 'out', 'e0', 'imr', 'e0-gap', 'wid-f', 'wid-m', 'wid-yrs', 'sav', 'red', 'name-top10', 'name-same', 'name-fy', 'junior', 'surname-n', 'surname-top', 'cohort-5-9', 'cohort-10-14', 'cohort-15-19', 'cohort-20-24', 'cohort-25-29', 'cohort-30-34', 'cohort-35-39', 'cohort-60-64', 'cohort-65-69', 'cohort-75+', 'move-why-out', 'move-ot', 'bmo-q3', 'bmo-peak', 'wmo', 'wsat', 'dmo', 'jan1', 'dow-flat', 'drown-summer', 'fire-winter', 'bwkend']);
 })(typeof window !== 'undefined' ? (window.ST = window.ST || {}) : (global.ST = global.ST || {}));

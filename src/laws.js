@@ -227,6 +227,11 @@
   law('f-close-marriage', 'f', 'Nobody marries or goes with close family, first cousins included', 1, 'state', (T) => {
     const out = []; T.P.forEach((p) => { [['sp', 'is married to'], ['dt', 'is going with']].forEach(([f, how]) => { const id = p[f]; if (id < 0 || id < p.id || p.d) return; const q = T.P[id]; if (!q) return; const k = blood(p, q); if (k) out.push({ who: [p.id, q.id], what: nm(p) + ' ' + how + ' ' + nm(q) + ' (' + k + ')' }); }); }); return out;
   });
+  // (S10-D, Y7) The stricter one, judged in towns of this kind: found through the grandparents on record, whoever they are.
+  law('f-cousin-couple', 'f', 'No first cousins are married or together', 16, 'state', (T) => {
+    const gr = (p) => { const o = {}; p.pa.forEach((id) => { const q = id >= 0 ? T.P[id] : null; if (q) q.pa.forEach((g) => { if (g >= 0) o[g] = 1; }); }); return o; };
+    const out = []; T.P.forEach((p) => { ['sp', 'dt'].forEach((f) => { const id = p[f]; if (id < 0 || id < p.id || p.d) return; const q = T.P[id]; if (!q || p.pa.some((x) => x >= 0 && q.pa.indexOf(x) >= 0)) return; const a = gr(p), b = gr(q); if (Object.keys(a).some((g) => b[g])) out.push({ who: [p.id, q.id], what: nm(p) + ' and ' + nm(q) + ' are first cousins' }); }); }); return out;
+  });
   law('f-sibs-parent', 'f', 'Brothers and sisters share a parent on record', 1, 'state', (T) => {
     const out = [], seen = {}; T.live.forEach((id) => { const p = T.P[id]; ST.sibs(p).forEach((sid) => { const s = T.P[sid], k = Math.min(id, sid) + ':' + Math.max(id, sid); if (!s || seen[k]) return; seen[k] = 1; const share = p.pa.some((x) => x >= 0 && s.pa.indexOf(x) >= 0); if (!share && !ST.step(p, s)) out.push({ who: [p.id, sid], what: nm(p) + ' and ' + nm(s) + ' are listed as brother or sister with no parent in common' }); }); }); return out;
   });
@@ -402,6 +407,8 @@
   law('p-stone', 'p', 'The stone in the park names those lost in a war, once each', 16, 'state', (T) => {
     const out = [], n = {}; (T.stone || []).forEach((s) => { const p = T.P[s[0]]; n[s[0]] = (n[s[0]] || 0) + 1; if (n[s[0]] === 2) out.push({ who: [s[0]], what: nm(p) + '’s name is on the stone twice' }); if (!s[3] && !(p && p.d)) out.push({ who: [s[0]], what: nm(p) + ' is on the stone and is alive' }); }); return out;
   });
+  // S10-D (Y9): why people move.
+  law('m-move-why', 'n', 'Everyone who came or left has a reason on record', 16, 'events', (T) => T.E.filter((e) => (ST.MOVEIN[e.k] || (ST.MOVEOUT[e.k] && ST.moveNum(e))) && ST.D.MOVERS.indexOf(e.x && e.x.rs) < 0).map((e) => ({ who: e.w.slice(0, 2), what: (e.w.length ? nm(T.P[e.w[0]]) : 'someone') + (ST.MOVEIN[e.k] ? ' came' : ' left') + ' in ' + yr(e.d) + ' and nobody wrote down why' })));
   law('p-bought', 'p', 'Nobody lives on a lot the town bought back from the creek', 16, 'state', (T) => T.L.filter((l) => l.bo != null && (l.k !== 'park' || (l.hh || []).length)).map((l) => ({ who: [], what: 'the lot on ' + l.st + ' the town bought back is ' + (l.k === 'park' ? 'lived on' : 'not a park') })));
   law('t-weather-book', 't', 'Every year since the town began to write it down has its weather', 16, 'state', (T) => {
     const out = [], r0 = T.rec; if (!r0 || !T.wyH || !T.wy) return [{ who: [], what: 'nobody keeps the weather' }];

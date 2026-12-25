@@ -7,6 +7,22 @@
   const P = (id) => ST.T.P[id], here = ST.here, HH = ST.HH, hash = ST.hash;
   const ageAt = (p, day) => ST.age(p, day != null ? day : ST.T.day);
 
+  // ---------- why people move (S10-D, Y9) ----------
+  // The simulation writes these into the town: a change to them, or to D.MOVEWHY, changes towns (raise ST.SIM).
+  // ST.moveWhy: the reason behind a leaving's or a coming's text. ST.moveNum: how many people an event moved (0 when
+  // another event of that day counts them). ST.moved: marks the event (x.rs) and adds the people to the year's counters, T.yr.mi (came) or T.yr.mo (left),
+  // which the year's row in T.stats keeps. ST.movedMore: children who go along with someone already counted. No dice.
+  ST.moveWhy = (t) => D.MOVEWHY[t] || 'ot';
+  ST.MOVEIN = { arrived: 1, returned: 1, roadstay: 1 };
+  ST.MOVEOUT = { left: 1, college: 1, enlisted: 1, drafted: 1, ran: 1, ranoff: 1, pleasantview: 1, leftwith: 1 };
+  ST.moveNum = (e) => (e.k === 'leftwith' ? (e.x && e.x.k === 'sis' ? 1 + (e.x.n || 0) : 0) : e.k === 'roadstay' ? 1 : ST.MOVEIN[e.k] || ST.MOVEOUT[e.k] ? (e.x && e.x.n) || e.w.length : 0);
+  ST.moved = (ei, why, n) => {
+    const T = ST.T, e = T.ei[ei], rs = ST.moveWhy(why); if (e) { e.x.rs = rs; if (n !== e.w.length && e.k !== 'leftwith' && e.k !== 'roadstay') e.x.n = n; }
+    const by = e && ST.MOVEIN[e.k] ? T.yr.mi : T.yr.mo; by[rs] = (by[rs] || 0) + n;
+  };
+  ST.movedMore = (ei, n) => { const T = ST.T, e = T.ei[ei]; if (!n || !e || !e.x.rs) return; e.x.n = (e.x.n || e.w.length) + n; T.yr.mo[e.x.rs] = (T.yr.mo[e.x.rs] || 0) + n; };
+  ST.newYr = () => ({ b: 0, d: 0, mar: 0, div: 0, inn: 0, mi: {}, mo: {} });
+
   // ---------- caches beside the town (PLAN 1.4) ----------
   // ST.K(T) is a plain object kept for one town in memory and never saved (TIME.peek's copy gets its own, empty).
   // The one law: whatever the simulation reads from it must equal a fresh rebuild from saved state at that moment.

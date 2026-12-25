@@ -1435,7 +1435,7 @@
     else {
       const w = s.sex === 'm' ? 'to his sister’s' : 'to her sister’s';
       [s].concat(kids).forEach((x) => { ST.dropRoles(x); if (x.dt >= 0) { P(x.dt).dt = -1; x.dt = -1; } if (x.aw) ST.cenAway(x); x.aw = C.day; x.awWhy = w; x.awEv = le; h.m = h.m.filter((i) => i !== x.id); x.hh = -1; });
-      ST.hhSince(h); ST.relive();
+      ST.hhSince(h); ST.relive(); ST.moved(le, w, 1 + kids.length);
     }
     ST.mem(s, le, 1); kids.forEach((x) => { if (age(x) >= 4) ST.mem(x, le, -2); });
     // What he tells the bar: she ran off with somebody. It isn't so.
@@ -1609,7 +1609,7 @@
     if (a >= 76 && p.care < 0 && !(p.sp >= 0 && here(P(p.sp))) && !NOPV(h) || (a >= 76 && p.care < 0 && !(p.sp >= 0 && here(P(p.sp))) && h.ten > 60 && kidIn(p).some((k) => k.hh === p.hh))) {
       const cz = frailEv(T, p); if (cz < 0) return;
       if (kidIn(p).some((k) => k.hh !== p.hh && HH(k).ten <= 60 && HH(k).m.length < 6 && ST.aff(k, p) > -20)) return; // a child here takes them in instead
-      if (!ch((needCare(T, p) > 0 ? 0.012 : 0.003) * (1 + (a - 76) / 12))) return;
+      if (!ch((needCare(T, p) > 0 ? 0.0095 : 0.0025) * (1 + (a - 76) / 12))) return; // (S10-D: fewer of the old leave the town)
       const kids = p.kids.map(P).filter((k) => !k.d && here(k)); p.carer = -1; p.care = -1; if (p.ill) p.ill = null;
       const e = ST.leave1(p, PVW, [cz], 3); T.ei[e].x.kd = kids.length; X.hold(e); (T.pv || (T.pv = [])).push(p.id);
     }

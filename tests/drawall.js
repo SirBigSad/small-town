@@ -66,6 +66,7 @@ function drawList(H) {
   // S1.2-A: Past years with its census cards, and every count as a page.
   draw('past years', () => UI.paper(A), () => { V.pr = 'all'; });
   (T.cen || []).forEach((r) => draw('census ' + r.y, () => UI.census(A), () => { V.arg = r.y; }));
+  ST.W.moves10().forEach((m) => draw('moves ' + m.y, () => UI.moves(A), () => { V.arg = m.y; })); // (S10-D)
   T.E.filter((e) => e.m >= 2).slice(-60).forEach((e) => draw('event ' + e.k + ' ' + e.i, () => UI.event(A), () => { V.arg = e.i; }));
   ['recap', 'more', 'records', 'biz', 'families', 'settings', 'groups', 'legends', 'milford'].forEach((k) => draw(k, () => UI[k](A)));
   draw('family', () => UI.family(A), () => { V.arg = adult.bn; });
@@ -121,6 +122,7 @@ function quick(ST, T) {
   ['week', 'year'].forEach((r) => draw('News ' + r, () => UI.paper(A), () => { V.pr = r; }));
   T.stats.slice(-2).forEach((s) => draw('year ' + s.y, () => UI.year(A), () => { V.arg = s.y; }));
   (T.cen || []).slice(-2).forEach((r) => draw('census ' + r.y, () => UI.census(A), () => { V.arg = r.y; }));
+  ST.W.use(A); ST.W.cache.clear(); ST.W.moves10().slice(-2).forEach((m) => draw('moves ' + m.y, () => UI.moves(A), () => { V.arg = m.y; })); // (S10-D)
   T.E.filter((e) => e.m >= 2).slice(-12).forEach((e) => draw('event ' + e.k + ' ' + e.i, () => UI.event(A), () => { V.arg = e.i; }));
   ['more', 'records', 'biz', 'families', 'groups', 'legends', 'milford', 'coming', 'secrets', 'badblood'].forEach((k) => { if (UI[k]) draw(k, () => UI[k](A)); });
   const TX = require('./text.js');

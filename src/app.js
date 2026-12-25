@@ -1285,7 +1285,7 @@
     paperat: (a) => { S.paper = a === 'off' ? null : +a; V.plan = null; saveSettings(); if (S.paper != null) { try { if (window.Native && Native.askNotif) Native.askNotif(); else toast('The morning paper only comes in the installed app.'); } catch (e) { /* none */ } } draw(false); },
     planpeek: () => { const n = now(); V.plan = Object.assign(A.plan(Date.now(), false), { k: n.day * 24 + n.hour }); draw(false); },
     alertson: () => { S.alerts = true; saveSettings(); closeSheet(); try { if (window.Native && Native.askNotif) Native.askNotif(); } catch (e) { /* none */ } toast('Alerts are on.'); },
-    alertsoff: () => { S.alerts = false; saveSettings(); closeSheet(); }, event: (a) => go('event', +a), hh: (a) => go('hh', +a), family: (a) => go('family', a), year: (a) => go('year', +a), census: (a) => go('census', +a),
+    alertsoff: () => { S.alerts = false; saveSettings(); closeSheet(); }, event: (a) => go('event', +a), hh: (a) => go('hh', +a), family: (a) => go('family', a), year: (a) => go('year', +a), census: (a) => go('census', +a), moves: (a) => go('moves', +a),
     tab: (a) => { V.tab = a; V.more = null; draw(false); screenEl.scrollTop = Math.min(screenEl.scrollTop, 150); },
     // Follow: a buzz to say it worked, the face flies to the Today tab, and the very first time, hats and a word from Roger.
     follow: (a, el) => {

@@ -118,6 +118,9 @@ try:
         if cy is not None:
             act('wheel', 'paper'); act('pr', 'all'); pg.evaluate("() => { const e = document.querySelector('.census'); if (e) e.scrollIntoView(); }"); pg.wait_for_timeout(150); shot('census-card')
             act('census', cy); shot('census', True)
+        # S10-D: who came and went, the strip under Town at a glance and last year's page
+        act('wheel', 'more'); pg.evaluate("() => { const e = document.querySelector('.mstrip'); if (e) e.scrollIntoView(); }"); pg.wait_for_timeout(150); shot('moves-strip')
+        act('moves', pg.evaluate("() => ST.year(ST.T.day) - 1")); shot('moves', True)
         act('event', ids['ev']); shot('event', True)
         if ids['vote']: act('event', ids['vote']); shot('event-vote')
         act('go', 'search'); pg.fill('#sq', 'flood'); shot('search'); pg.fill('#sq', 'mill 19'); shot('search-2')

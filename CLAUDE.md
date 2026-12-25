@@ -73,6 +73,7 @@ Script order (see `src/index.html`): palettes, data, yard, sim1, sim2, sim3, sim
 | `tests/ledger.js` | Every dollar accounted for (rule 8) |
 | `tests/lawtest.js` | Each law catches its own fault |
 | `tests/lists.json`, `tests/long.js` | The rule for every list in the town, and the 200-year run that keeps to them |
+| `tests/kinweb.js` | How related the town becomes over 200 years (long.js, `run.js --web`) |
 | `tests/life.js`, `tests/tune.js`, `tests/moved.js` | The real-life and seam checks, the tuning desk, "Towns in this build" in the release notes |
 | `tests/story.js`, `tests/text.js` | The story report card, the text police |
 | `tests/slow.js`, `tests/monkey.js`, `tests/night.js`, `tests/calib.js` | Speed on a cheap phone, 2,000 random taps, the night shift's report, the CPU meter |
@@ -104,6 +105,7 @@ Catch up (`catch`) is a page pushed over Today. Skipping a day or a week (`skipd
 
 Things that went wrong before, worth knowing before you start (each has its story in docs/HISTORY.md):
 
+- **Every coming and going has a reason code.** A new leaving or arriving calls `ST.moved(ei, why, n)` and its reason goes in `D.MOVEWHY` (data.js).
 - **A to-do's own field must never be called `k`** (it is the to-do's kind).
 - **Following someone never changes the town.** No dice, hour or day may depend on `T.follow`, on whether an event was kept, or on an event's id; hash from people and days instead (`ST.hashK`).
 - **Person objects keep one shape.** A new person field goes into `PDEF` (sim1.js); set a map entry to null rather than deleting it (a deleted key slows everyone); keep numbers whole with `| 0` (a -0 once made every person slow).

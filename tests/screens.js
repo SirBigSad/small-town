@@ -1011,10 +1011,12 @@ ST.GUIDE.forEach((c, i) => draw('guide ' + c[0], () => UI.guide(A), () => { V.ar
     if (!small || !big) bad('no stories to choose a lead from', ''); }
   // I38: price talk only in a year prices went up by more than 4%.
   { if (!ST.pricesUp(1979) || ST.pricesUp(1998) || ST.pricesUp(2027)) bad('prices go up in the wrong years', [ST.pricesUp(1979), ST.pricesUp(1998), ST.pricesUp(2027)].join());
+    // (A test town whose grocer has closed for good: then talk at the diner is heard as if it were the store, put back after.)
+    const shop = T.L.some((l) => l.k === 'grocery' && l.biz && !l.biz.closed) ? 'grocery' : 'diner';
     const talks = (up) => { const keep = ST.pricesUp; if (up) ST.pricesUp = () => true; let hits = 0, n = 0;
       for (let k = 0; k < 90; k++) { const d = T.day - k, nw = { day: d, hour: 10, min: 0 }, sn = ST.snapshot(nw), at = {};
-        T.live.forEach((id) => { const w = sn.where[id]; if (w && w.pl >= 0 && T.L[w.pl].k === 'grocery' && ST.age(P(id), d) >= 16) (at[w.pl] = at[w.pl] || []).push(id); });
-        Object.keys(at).forEach((pl) => { const ids = at[pl]; for (let i = 0; i + 1 < ids.length && i < 8; i++) { n++; const c = ST.talk(P(ids[i]), P(ids[i + 1]), nw, 0); if (c.lines.some((l) => /^Prices are up again/.test(l.t))) hits++; } }); }
+        T.live.forEach((id) => { const w = sn.where[id]; if (w && w.pl >= 0 && T.L[w.pl].k === shop && ST.age(P(id), d) >= 16) (at[w.pl] = at[w.pl] || []).push(id); });
+        Object.keys(at).forEach((pl) => { const ids = at[pl]; for (let i = 0; i + 1 < ids.length && i < 8; i++) { n++; const l0 = T.L[pl]; l0.k = 'grocery'; let c; try { c = ST.talk(P(ids[i]), P(ids[i + 1]), nw, 0); } finally { l0.k = shop; } if (c.lines.some((l) => /^Prices are up again/.test(l.t))) hits++; } }); }
       ST.pricesUp = keep; return [hits, n]; };
     const off = talks(false), on = talks(true);
     if (off[0]) bad('people grumble about prices in a year they barely rose', off.join(' of '));
@@ -3137,6 +3139,45 @@ ST.GUIDE.forEach((c, i) => draw('guide ' + c[0], () => UI.guide(A), () => { V.ar
   } catch (e) { bad('broke: ' + e.stack.split('\n').slice(0, 3).join(' | ')); } finally { ST.T = T0; ST.C = C0; W.softOn = soft0; W.cache.clear(); }
   if (ST.pack() !== before) bad('the S10-C checks changed the town');
   console.log('S10-C: newcomers, Route 9 and 2020, ' + n + ' checks.');
+}
+// Stage S10-D (Y9): who came and went. The strip under Town at a glance and the page of every year of it, for seeds 3, 7
+// and 11 and the build-4 save (its old years faded, and said so), with the dice made to throw and the town unchanged.
+{
+  const bad = (what, t) => { fails++; console.log('FAIL S10-D ' + what + ': ' + String(t == null ? '' : t).slice(0, 260)); }, txt = (h) => String(h).replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ');
+  const T0 = ST.T, C0 = ST.C, W = ST.W, before0 = ST.pack(), dice = { rnd: ST.rnd, ri: ST.ri, pick: ST.pick, ch: ST.ch }; let n = 0;
+  const check = (name, TC, old) => {
+    ST.T = TC; const HB = DA.harness(ST, TC, { quiet: true }), UI = HB.UI, before = ST.pack(); W.use(HB.A); W.cache.clear();
+    Object.keys(dice).forEach((k) => { ST[k] = () => { throw new Error('rolled ' + k); }; });
+    try {
+      const strip = String(HB.draw(name + ' glance', () => UI.glance(HB.A))), L = W.moves10(); n++;
+      if (strip.indexOf('Came and went') < 0 || !/(Most who|More) (left|came)|Nobody has come/.test(txt(strip))) bad(name + ': no strip under the ring', txt(strip));
+      if (!L.length || L[L.length - 1].y !== ST.year(TC.day) || !L[L.length - 1].now || strip.indexOf('So far') < 0) bad(name + ': this year is not on the strip');
+      if (old && !L.some((m) => m.part || m.none)) bad(name + ' has no year from before the counting');
+      if (!old && L.some((m) => m.part || m.none)) bad(name + ' has a year with no counts', JSON.stringify(L.map((m) => m.y + (m.part ? 'p' : m.none ? 'n' : ''))));
+      let rows = 0;
+      L.forEach((m) => {
+        if (strip.indexOf('data-act="moves" data-arg="' + m.y + '"') < 0) bad(name + ': ' + m.y + ' cannot be tapped');
+        const pg = String(HB.draw(name + ' moves ' + m.y, () => UI.moves(HB.A), () => { HB.V.arg = m.y; })), t = txt(pg); n++;
+        if (t.indexOf('Came and went, ' + m.y) < 0) bad(name + ' ' + m.y + ' has no title', t);
+        if ((m.part || m.none) && t.indexOf('Not counted by reason before this build') < 0) bad(name + ' ' + m.y + ' does not say it was not counted', t);
+        ['mi', 'mo'].forEach((f) => W.movesList(m.y, f).forEach((g) => { if (t.indexOf(g.head + ' (' + g.n + ')') < 0) bad(name + ' ' + m.y + ' leaves out ' + g.head, t); if (g.evs.reduce((s, e) => s + ST.moveNum(e), 0) + g.more !== g.n) bad(name + ' ' + m.y + ' ' + g.head + ' does not add up'); if (!W.MOVEWORD[f][g.rs]) bad('no words for ' + g.rs); rows += g.evs.length; }));
+      });
+      if (!rows && !old) bad(name + ': ten years and nobody on the pages');
+      { const t = txt(HB.draw(name + ' moves none', () => UI.moves(HB.A), () => { HB.V.arg = 1890; })); if (t.indexOf('Nothing is on record') < 0) bad(name + ': a year before the town does not say so', t); }
+    } finally { Object.keys(dice).forEach((k) => { ST[k] = dice[k]; }); }
+    if (ST.pack() !== before) bad(name + ': drawing changed the town');
+    fails += HB.fails; drawn += HB.drawn; HB.bad.forEach((b) => console.log(b));
+  };
+  try {
+    check('seed 11', T0, false); [3, 7].forEach((s) => check('seed ' + s, ST.unpack(KIDS[s]), false));
+    const zlib = require('zlib'), fs = require('fs'), old = ST.unpack(zlib.gunzipSync(fs.readFileSync(__dirname + '/old-save-build4.json.gz')).toString()); check('build-4 save', old, true);
+    // Opened again: the same counts, and the step run twice changes nothing.
+    { const a = JSON.stringify([old.stats, old.yr]); ST.X.VSTEP[16](old); if (JSON.stringify([old.stats, old.yr]) !== a) bad('the counting of old years is not the same twice'); }
+    ST.T = T0; ST.C = C0; W.use(H.A); W.cache.clear();
+    const evs = T0.E.filter((e) => e.k === 'left' && e.x.rs === 'wk').slice(-6); if (evs.length > 3) { const t = JSON.stringify(W.groupNews(evs.concat())); if (t.indexOf('mostly for work') < 0) bad('Catch up does not say why they went', t); }
+  } catch (e) { bad('broke: ' + e.stack.split('\n').slice(0, 3).join(' | ')); } finally { ST.T = T0; ST.C = C0; W.cache.clear(); }
+  if (ST.pack() !== before0) bad('the checks changed the town');
+  console.log('S10-D: who came and went, ' + n + ' screens.');
 }
 fails += H.fails; drawn += H.drawn;
 console.log(drawn + ' screens drawn.');

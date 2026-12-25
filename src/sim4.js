@@ -1293,7 +1293,7 @@
   function expand() {
     const T = ST.T, C = ST.C; if ((T.mapN || 0) >= NEWST.length || C.y < T.founded + 20 || (T.mapY && C.y - T.mapY < 10)) return;
     const free = T.L.filter((l) => (l.k === 'home' && !l.hh.length && !l.ab) || (l.k === 'lot' && !(l.ruin && l.ruin.h) && (l.z === 'res' || l.z === 'new' || (l.z === 'creek' && T.flags.levee)))).length;
-    if (free > 2 || T.live.length < 232 || T.live.length > 315 || T.econ.x < 0.9 || T.bud.cash < 0 || !ch(0.5)) return;
+    if (free > 2 || T.live.length < 190 /* (232 before S10-D: a full town of small families never built) */ || T.live.length > 315 || T.econ.x < 0.9 || T.bud.cash < 0 || !ch(0.5)) return;
     const n = T.mapN || 0, x0 = T.mapW + 90, name = NEWST[n]; ST.kset(T, 'mapY').mapY = C.y;
     [212, 258, 304, 462, 508, 554].forEach((y) => { [x0 - 58, x0 + 8].forEach((x) => { T.L.push(ST.shape('L', { i: T.L.length, k: 'lot', n: '', x: x, y: y, w: 50, h: 40, st: name, z: 'new', own: -1, hh: [], was: [], b: 0, ab: 0, v: 0 })); }); });
     const e = ev('staked', [], { m: 2, c: [lastFill()], x: { n: name } });

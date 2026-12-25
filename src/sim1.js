@@ -79,6 +79,10 @@
     wage: { v: 1, note: 'one multiplier on every wage', moves: ['sav', 'red'] },
     college: { v: 0.6, note: 'a good student goes off to college at graduation', moves: ['out', 'pph'] },
     city: { v: 0.08, note: 'a graduate with no reason to stay leaves for the city', moves: ['out', 'pph'] },
+    leave18: { v: 0.3, note: 'how likely the young are to go: a graduate leaving for the city, someone under 25 set on getting out (times city\'s and goleave\'s chances), and staying away after college (S10-D, Y9)', moves: ['cohort-20-24', 'cohort-25-29', 'out', 'pph'] },
+    back30: { v: 1.6, note: 'how much likelier someone of 28 to 42 with children is to come home (times 0.009 a year; S10-D, Y9)', moves: ['cohort-30-34', 'cohort-35-39', 'cohort-5-9', 'in'] },
+    awayage: { v: [[18, 3], [45, 1.3], [52, 0.25]], note: 'a family is likelier to move away while its head is young, and seldom past 52 (half as likely with a child in high school): [from age, times away\'s chance] (S10-D, Y9)', moves: ['cohort-35-39', 'cohort-30-34', 'cohort-60-64', 'out', 'in', 'surname-n'] },
+    retin: { v: 0.07, note: 'the share of the families who come that are an older couple come to retire (S10-D, Y9)', moves: ['cohort-60-64', 'cohort-65-69', 'in'] },
     awaywed: { v: 0.075, note: 'someone who moved away marries out there (half a year, times wedx; S8-B)', moves: ['in'] },
     awaybaby: { v: 0.11, note: 'a couple who live away have a child (half a year, times birthx)', moves: ['in'] },
     awaydiv: { v: 0.012, note: 'a marriage made away comes apart (half a year, times divx)', moves: ['in'] },
@@ -487,7 +491,7 @@
     const OFF = 100000, y0 = new Date(startDay * DAYMS).getUTCFullYear() - 60;
     ST.T = { off: OFF };
     const T = ST.T = ST.shape('T', { v: 1, sim: ST.SIM, off: OFF, seed: seed, s: seed | 0, name: name || 'Harlow Creek', founded: y0, day: ST.dnum(y0, 3, 1), start: startDay + OFF, P: [], H: [], L: [], E: [], ei: {}, eid: 1, R: [], names: {},
-      econ: { x: 1, rec: 0, until: 0 }, council: { mayor: -1, seats: [], issues: [], last: {} }, flags: {}, team: {}, stats: [], wx: { t: 50, k: 'clear', wet: 0 }, paper: 0, fair: {}, lastFlood: ST.dnum(y0, 3, 1) - 700, todo: [], hang: [], follow: [], need: {}, yr: { b: 0, d: 0, mar: 0, div: 0, inn: 0 },
+      econ: { x: 1, rec: 0, until: 0 }, council: { mayor: -1, seats: [], issues: [], last: {} }, flags: {}, team: {}, stats: [], wx: { t: 50, k: 'clear', wet: 0 }, paper: 0, fair: {}, lastFlood: ST.dnum(y0, 3, 1) - 700, todo: [], hang: [], follow: [], need: {}, yr: ST.newYr(),
       // (what is filled in below and in X.init, in its order)
       surn: undefined, sn: undefined, millId: undefined, foundEv: undefined, live: undefined, vd: undefined, G: undefined, D: undefined, W: undefined, cases: undefined, lore: undefined, trad: undefined, roads: undefined, mapW: undefined, mapN: undefined, spent: undefined, leak: undefined, hv: undefined, cen: undefined, bud: undefined, N: undefined, fam: undefined, bank: undefined, BL: undefined, creekIll: undefined, sts: undefined, wxl: undefined, tg: undefined, hk: undefined, chars: undefined, ff: undefined, funRec: undefined, cls: undefined, cz: undefined, pv: undefined, search: undefined, tone: undefined, recs: undefined, cap: undefined, fy: undefined, gr: undefined, wy: undefined, wyH: undefined, seat: undefined, lost: undefined, rec: undefined, stone: undefined, pass: undefined });
     ST.C = { day: T.day }; Object.assign(ST.C, ST.ymd(T.day));

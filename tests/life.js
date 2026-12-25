@@ -127,6 +127,12 @@ const MEAS = {
   'rare-mayor30': { how: 'ceil', name: 'years under a mayor of 30 years or more', of: 'mayor-years', soft: 1 },
   bwkend: { how: 'share', name: 'births on a Saturday or Sunday', minN: 400 }
 };
+// Net migration by age (S10-D, Y9): [the measure, the 5-year bands at the end of the decade it takes in]. Band 1 is 5 to 9
+// (followed from their births here), 17 is 85 and over. tail: what a FAIL says.
+const COHORTS = [['5-9', 1, 1], ['10-14', 2, 2], ['15-19', 3, 3], ['20-24', 4, 4], ['25-29', 5, 5], ['30-34', 6, 6], ['35-39', 7, 7], ['60-64', 12, 12], ['65-69', 13, 13], ['75+', 15, 17]];
+COHORTS.forEach(([b]) => { MEAS['cohort-' + b] = { how: 'net', name: 'ages ' + (b === '75+' ? '75 and over' : b) + ', coming less leaving', minN: 200, tail: (r) => (b === '20-24' || b === '25-29' ? (r.v > r.hi ? ' Young people don\u2019t leave.' : ' Too many of the young leave.') : r.v > r.hi ? ' Too many come, or too few leave.' : ' Too many leave, or too few come.') }; });
+MEAS['move-why-out'] = { how: 'share', name: 'leavers of 18 to 34 going for work or school', minN: 100, soft: 1 };
+MEAS['move-ot'] = { how: 'share', name: 'moves with no reason but other', minN: 100, rule: 1 };
 const MXB = D.MXB || [0, 1, 5, 15, 25, 35, 45, 55, 65, 75, 85];
 const bandW = (j) => (j === 0 ? 'under 1' : j === 1 ? '1 to 4' : j === MXB.length - 1 ? '85 and over' : MXB[j] + ' to ' + (MXB[j + 1] - 1));
 const bandOf = (a) => { let j = 0; for (let i = 0; i < MXB.length; i++) if (a >= MXB[i]) j = i; return j; };
@@ -285,6 +291,8 @@ function watch() {
     let key = KCOUNT[k] || null;
     if (k === 'drinking' && e.x && e.x.s === 0) key = 'drinkstart';
     if (key) Y.k[key] = (Y.k[key] || 0) + 1;
+    // (S10-D) Leavers of 18 to 34, and those of them going for work or school.
+    if (ST.MOVEOUT && ST.MOVEOUT[k] && e.x && e.x.why) { const w = ST.moveWhy(e.x.why), L = c.lv || (c.lv = {}), l = L[C.y] || (L[C.y] = [0, 0]); e.w.forEach((id) => { const p = T.P[id], a = p ? (e.d - p.b) / 365.25 : 0; if (a < 18 || a >= 35) return; l[1]++; if (w === 'wk' || w === 'sc') l[0]++; }); }
     // The calendar (S5-D): the month and weekday of the event's own day.
     if (e.w && e.w.length) {
       const q = ST.ymd(e.d), Yq = yr(c, q.y), Yc = Yq.cal || (Yq.cal = { bm: new Array(12).fill(0), bw: new Array(7).fill(0), wm: new Array(12).fill(0), wd: new Array(7).fill(0), dm: new Array(12).fill(0), fm: new Array(12).fill(0), xm: new Array(12).fill(0), pe: 0, j1: 0, dw: new Array(7).fill(0) });
@@ -335,8 +343,27 @@ function watch() {
   ST.rumor = function () { const r = rumor.apply(this, arguments); if (cur) { const Y = yr(cur, ST.C.y); Y.k.rumors = (Y.k.rumors || 0) + 1; } return r; };
 }
 // After the town has played: the yearly numbers the town kept, moves from everyone's dates, the census.
+// The cohorts between each two counts ten years apart (S10-D): { decade: [[N0, N1, D] for each end band 0 to 17] }. N0 is
+// two bands down in the first count (for 5 to 9, the babies born here in between; 75 and over from 65 and over), N1 the
+// second count, D those of them who died living here. Counted exactly from the days on record.
+function cohorts(T) {
+  const out = {}, C = {}; (T.cen || []).forEach((r) => { if (!r.none && !r.part && !r.f && r.age) C[r.y] = r; });
+  Object.keys(C).forEach((ys) => {
+    const y = +ys, a = C[y], b = C[y + 10]; if (!b) return;
+    const d0 = ST.dnum(y, 3, 1), d1 = ST.dnum(y + 10, 3, 1), at = (r, j) => (j < 18 ? r.age[j] + r.age[18 + j] : 0), G = [];
+    for (let e = 0; e < 18; e++) G.push([e >= 2 ? at(a, e - 2) + (e === 17 ? at(a, 16) + at(a, 17) : 0) : 0, at(b, e), 0]);
+    for (let i = 0; i < T.P.length; i++) {
+      const p = T.P[i]; if (p.off) continue; const e = Math.min(17, Math.floor((d1 - p.b) / 365.25 / 5)); if (e < 1) continue;
+      if (e === 1 && p.arr === p.b && p.b > d0) G[1][0]++;
+      if (p.d && !p.aw && p.d >= d0 && p.d < d1) G[e][2]++;
+    }
+    out[y] = G;
+  });
+  return out;
+}
 function finish(T, c) {
   (T.stats || []).forEach((s) => { const Y = yr(c, s.y); Y.b = s.b; Y.d = s.d; Y.mar = s.mar; Y.div = s.div; });
+  (T.stats || []).forEach((s) => { if (!s.mi || s.part) return; const Y = yr(c, s.y); Y.mi = s.mi; Y.mo = s.mo; }); // (S10-D: why, by the town's own counters)
   if (T.yr) { const Y = yr(c, ST.C.y); Y.b = T.yr.b; Y.d = T.yr.d; Y.mar = T.yr.mar; Y.div = T.yr.div; }
   for (let i = 0; i < T.P.length; i++) {
     const p = T.P[i];
@@ -360,7 +387,7 @@ function finish(T, c) {
   for (let i = 0; i < T.P.length; i++) {
     const p = T.P[i]; if (p.off) continue;
     if (p.lh > c.day0 && p.arr === p.b) tim(c, ST.year(p.lh)).lh[p.sex === 'f' ? 'f' : 'm'].push(Math.round((p.lh - p.b) / 36.525) / 10);
-    if (p.ret > c.day0 && p.sex === 'm') tim(c, ST.year(p.ret)).ret.push(Math.round((p.ret - p.b) / 36.525) / 10);
+    if (p.ret > c.day0 && p.ret >= p.arr && p.sex === 'm') tim(c, ST.year(p.ret)).ret.push(Math.round((p.ret - p.b) / 36.525) / 10);
     const end = p.d || p.aw || T.day;
     if (p.sex === 'f' && (end - p.b) / 365.25 >= 45) rare(c, ST.year(p.b + 16436), 'rare-10kids', bornOf(T, p) > 10 ? 1 : 0, 1);
     if (c.ever[p.id] || c.wn[p.id]) rare(c, ST.year(p.b + 9131), 'rare-wed4', (c.wn[p.id] || 1) >= 4 ? 1 : 0, 1);
@@ -377,7 +404,7 @@ function finish(T, c) {
     const d = decOf(ST.year(h.d)), dead = p.d && !p.aw, end = dead ? p.d : p.aw ? p.aw : T.day, t = Math.round((end - h.d) / 365.25 * 10) / 10;
     if (dead) (wyrs[d] = wyrs[d] || []).push(t); else (wcens[d] = wcens[d] || []).push(t);
   }
-  return { wyrs: wyrs, wcens: wcens, seed: c.seed, founded: ST.year(c.day0), arrive: ST.year(c.start), Y: c.Y, afm: c.afm, cen: T.cen || [], first: c.first, firstWho: c.firstWho, mid: c.mid, nxt: c.nxt, nb: nb, tim: c.tim };
+  return { wyrs: wyrs, wcens: wcens, coh: cohorts(T), lv: c.lv || {}, seed: c.seed, founded: ST.year(c.day0), arrive: ST.year(c.start), Y: c.Y, afm: c.afm, cen: T.cen || [], first: c.first, firstWho: c.firstWho, mid: c.mid, nxt: c.nxt, nb: nb, tim: c.tim };
 }
 // One town: founded with its past (tests/found.js, judged as this version), then played `years` years live.
 function playTown(seed, years) {
@@ -460,6 +487,10 @@ function aggregate(tabs) {
       sh('nm45-m', M.nm[0], M.nm[1], 1); sh('nm45-f', M.nm[2], M.nm[3], 1); sh('remar5', M.r5[0], M.r5[1]);
       Object.keys(M.rare).forEach((m) => sh(m, M.rare[m][0], M.rare[m][1]));
     });
+    // Who came and who went, by age and by reason (S10-D).
+    Object.keys(t.coh || {}).forEach((ds) => COHORTS.forEach(([b, e0, e1]) => { const a = put('cohort-' + b, +ds); for (let e = e0; e <= e1; e++) { const g = t.coh[ds][e]; a.k += g[1] - (g[0] - g[2]); a.n += g[0] - g[2] / 2; } }));
+    Object.keys(t.lv || {}).forEach((ys) => { if (+ys === t.founded) return; const a = put('move-why-out', decOf(+ys)); a.k += t.lv[ys][0]; a.n += t.lv[ys][1]; });
+    Object.keys(t.Y).forEach((ys) => { const Y = t.Y[ys]; if (!Y.mi || +ys === t.founded) return; const a = put('move-ot', decOf(+ys)); [Y.mi, Y.mo].forEach((m) => Object.keys(m).forEach((r) => { a.n += m[r]; if (r === 'ot') a.k += m[r]; })); });
     // The census rows (T.cen): homes, marriages, church and drink. The founding count stands for the 1960s.
     t.cen.forEach((r) => {
       if (r.none || r.part || r.hh == null) return;
@@ -480,7 +511,7 @@ function aggregate(tabs) {
     if (how === 'rate' || how === 'pool') a.v = a.py ? a.k / a.py * 1000 : NaN;
     else if (how === 'tfr') { let s = 0, any = 0; for (let i = 0; i < BANDS; i++) if (a.wy[i] > 0) { s += a.bb[i] / a.wy[i]; any = 1; } a.v = any ? 5 * s : NaN; a.n = a.wy.reduce((x, v) => x + v, 0); }
     else if (how === 'median') { if (a.cens) { a.v = kmMedian(a.vals, a.cens); a.n = a.vals.length + a.cens.length; } else { a.v = median(a.vals); a.n = a.vals.length; if (a.n >= 4) { const s = a.vals.slice().sort((x, y) => x - y); a.q = [s[Math.floor(a.n * 0.25)], s[Math.min(a.n - 1, Math.floor(a.n * 0.75))]]; } } }
-    else if (how === 'ratio') a.v = a.n ? a.k / a.n : NaN;
+    else if (how === 'ratio' || how === 'net') a.v = a.n > 0 ? a.k / a.n : NaN;
     else if (how === 'dir') a.v = a.n ? a.k / a.n : NaN;
     else if (how === 'peak') { a.k = a.mo ? a.mo.indexOf(Math.max.apply(null, a.mo)) : -1; a.v = a.n ? a.k : NaN; }
     else if (how === 'share') { if (m === 'dow-flat' && a.dw) { a.n = a.dw.reduce((x, v) => x + v, 0); a.k = Math.max.apply(null, a.dw); } if (m === 'name-top10' && a.pool) { a.k = 0; const one = !Object.keys(a.pool[1].m).length && !Object.keys(a.pool[1].f).length; if (one) a.pool[1] = a.pool[0]; /* (one town: its own ten, as before) */ [0, 1].forEach((h) => ['m', 'f'].forEach((sx) => { const A = a.pool[h][sx], B = a.pool[1 - h][sx]; Object.keys(A).sort((x, y) => A[y] - A[x] || (x < y ? -1 : 1)).slice(0, 10).forEach((fn) => { a.k += B[fn] || 0; }); })); if (one) a.k /= 2; } if ((m === 'wwork' || m === 'red' || m === 'name-same' || m === 'surname-top' || m === 'wid-f' || m === 'wid-m' || m === 'nm45-m' || m === 'nm45-f') && a.years) { const per = a.years / tabs.length; a.k = Math.round(a.k / per); a.n = Math.round(a.n / per); } a.v = a.n ? a.k / a.n : NaN; }
@@ -519,6 +550,7 @@ const fmt = (m, v) => {
   if (m === 'dow-flat') return (Math.round(v * 7 * 100) / 100) + ' times a seventh';
   if (how === 'peak') return ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'][v] || 'no month';
   if (how === 'share') return pct(v);
+  if (how === 'net') return (v > 0 ? '+' : '') + pct(v);
   if (how === 'lt') return (Math.round(v * 10) / 10) + ' years';
   if (m === 'sav') return '$' + String(Math.round(v / 10) * 10).replace(/\B(?=(\d{3})+(?!\d))/g, ',') + ' (1990 dollars)';
   if (how === 'median') return (Math.round(v * 10) / 10) + ' years';
@@ -578,6 +610,8 @@ function judgeRow(row, A, opts) {
   else if (row.how === 'share') { out.E = edge * a.n; p = low ? binLE(a.k, a.n, edge) : binGE(a.k, a.n, edge); size = a.n; }
   else if (row.how === 'median') { const cs = a.cens || [], above = a.vals.filter((v) => v >= edge).length + cs.filter((v) => v >= edge).length, below = a.vals.filter((v) => v < edge).length, nn = above + below; p = low ? binLE(above, nn, 0.5) : binLE(below, nn, 0.5); size = nn; }
   else if (row.how === 'ratio' || row.how === 'lt') { p = 0; size = a.n; }
+  // A net rate: a normal tail, as if half the cohort came or went one by one (families move together, so no less than that).
+  else if (row.how === 'net') { const z = dist * Math.sqrt(a.n) / 0.7; p = 0.5 * Math.exp(-0.717 * z - 0.416 * z * z); size = a.n; }
   out.p = p;
   const why = [];
   if (p > P01) why.push('could be chance (p ' + (Math.round(p * 1000) / 1000) + ')');
@@ -617,11 +651,13 @@ const THIN0 = { arguments: [0.12, 0.5] };
 const THIN = () => { const t = ST.THIN || {}, o = Object.assign({}, THIN0); Object.keys(t).forEach((k) => { o[{ argue: 'arguments' }[k] || k] = t[k]; }); return o; };
 // A jump has a real-year reason when ST.WY names one in either stretch: a recession (econ below 0), the lockdown year, a
 // day the whole country stopped. Only the measures listed here may lean on it.
-const SEAM_OK = [{ m: 'out', wy: 'rec' }, { m: 'in', wy: 'rec' }, { m: 'jobslost', wy: 'rec' }, { m: 'deaths', wy: 'lockdown' }, { m: 'illnesses', wy: 'lockdown' }, { m: 'weddings', wy: 'lockdown' }];
+const SEAM_OK = [{ m: 'out', wy: 'rec' }, { m: 'out-wk', wy: 'rec' }, { m: 'out-hs', wy: 'rec' }, { m: 'out-tr', wy: 'rec' }, { m: 'in', wy: 'rec' }, { m: 'jobslost', wy: 'rec' }, { m: 'deaths', wy: 'lockdown' }, { m: 'illnesses', wy: 'lockdown' }, { m: 'weddings', wy: 'lockdown' }];
 const SEAMS = [['births', (Y) => Y.b], ['deaths', (Y) => Y.d], ['weddings', (Y) => Y.mar], ['divorces', (Y) => Y.div], ['fights', (Y) => Y.k.fights], ['burglaries', (Y) => Y.k.burglaries],
   ['drinkstart', (Y) => Y.k.drinkstart], ['in', (Y) => Y.in], ['out', (Y) => Y.out], ['jobslost', (Y) => Y.k.jobslost], ['illnesses', (Y) => Y.k.illnesses], ['rumors', (Y) => Y.k.rumors],
-  ['feuds', (Y) => Y.k.feuds], ['arguments', (Y) => Y.k.arguments]];
-const SEAMW = { births: 'births', deaths: 'deaths', weddings: 'weddings', divorces: 'divorces', fights: 'fights', burglaries: 'burglaries', drinkstart: 'people starting to drink hard', in: 'people moving in', out: 'people moving away', jobslost: 'jobs lost', illnesses: 'illnesses', rumors: 'new stories going round', feuds: 'feuds started', arguments: 'arguments' };
+  ['feuds', (Y) => Y.k.feuds], ['arguments', (Y) => Y.k.arguments]].concat(
+  // (S10-D) People moving away by reason: one that only fires in play, or only in the past, shows.
+  ['wk', 'fm', 'hs', 'sp', 'ol', 'tr', 'sc', 'sv'].map((r) => ['out-' + r, (Y) => (Y.mo && Y.mo[r]) || 0]));
+const SEAMW = { births: 'births', deaths: 'deaths', weddings: 'weddings', divorces: 'divorces', fights: 'fights', burglaries: 'burglaries', drinkstart: 'people starting to drink hard', in: 'people moving in', out: 'people moving away', jobslost: 'jobs lost', illnesses: 'illnesses', rumors: 'new stories going round', feuds: 'feuds started', arguments: 'arguments', 'out-wk': 'people leaving for work', 'out-fm': 'people leaving for family', 'out-hs': 'people leaving with nowhere to live', 'out-sp': 'people leaving after a split', 'out-ol': 'people leaving to be looked after', 'out-tr': 'people leaving after trouble', 'out-sc': 'people leaving for school', 'out-sv': 'people leaving for the service' };
 const wyWhy = (y, key) => { const w = ST.WY(y); if (key === 'rec') return w.econ < 0 ? 'a recession in ' + y : null; if (key === 'lockdown') return w.plague || w.days.some((d) => d[4] === 'lockdown') ? 'the lockdown in ' + y : null; if (key === 'day') return w.days.length ? 'a day the country stopped in ' + y : null; return null; };
 // The stretches: each town's last 10 years of the past, and its first 10 played years (the arrival year, half and half, is left out).
 function seamCounts(tabs) {
@@ -687,6 +723,14 @@ function moved(prev, now) {
 // ---------- the self-test (--self) ----------
 function self() {
   const bad = [], want = (what, got, exp) => { if (got !== exp) bad.push(what + ': got ' + got + ', wanted ' + exp); };
+  // The cohorts (S10-D): a made-up count of 1,000 at 10 to 14, of whom 250 leave and 20 die in the ten years, comes out at a
+  // quarter gone at 20 to 24; one where nobody leaves is a whole band outside, and fails.
+  {
+    const mkT = (left) => { const a0 = new Array(36).fill(0), a1 = new Array(36).fill(0); a0[2] = 500; a0[20] = 500; a1[4] = 490 - left / 2; a1[22] = 490 - left / 2; const P = []; for (let i = 0; i < 20; i++) P.push({ b: ST.dnum(1997, 5, 1), d: ST.dnum(2015, 5, 1), arr: ST.dnum(1997, 5, 1) }); return { cen: [{ y: 2010, age: a0 }, { y: 2020, age: a1 }], P: P }; };
+    const g = cohorts(mkT(250))[2010][4], rate = (g[1] - (g[0] - g[2])) / g[0]; want('a quarter gone at 20 to 24', Math.abs(rate + 0.25) < 0.005, true);
+    const r24 = rowsFrom(D.REAL).find((r) => r.m === 'cohort-20-24' && r.dec === 2010), t0 = (left) => ({ seed: 1, founded: 1966, Y: {}, afm: {}, cen: [], first: {}, firstW: [], coh: cohorts(mkT(left)) });
+    want('nobody leaving at 20 to 24', judgeRow(r24, aggregate([t0(0)]), { sim: 17 }).verdict, 'FAIL'); want('a quarter leaving at 20 to 24', judgeRow(r24, aggregate([t0(250)]), { sim: 17 }).verdict, 'OK');
+  }
   const row = (o) => Object.assign({ m: 'div', dec: 1980, lo: 3.8, hi: 6.5, chk: 1, from: 6, how: 'rate', minN: 2000, src: 'NCHS', ref: 'test', id: 'div-1980' }, o);
   const A = (py, k) => ({ div: { 1980: { v: k / py * 1000, k: k, py: py, n: 0, towns: 40 } } });
   // Half the band's bottom over 40 towns: FAIL. Inside: OK. 10% under with a tiny group: SOFT. A later stage: SKIP.

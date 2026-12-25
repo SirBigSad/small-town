@@ -131,7 +131,7 @@ module.exports = { walkLists, judgeLists, repeats, yearTables, fit };
 if (require.main !== module) return;
 
 // ---------- the run ----------
-const DA = require('./drawall.js'), ST = DA.load(), F = require('./found.js'), calibrate = require('./calib.js'), LED = require('./ledger.js');
+const DA = require('./drawall.js'), ST = DA.load(), F = require('./found.js'), calibrate = require('./calib.js'), KW = require('./kinweb.js'), LED = require('./ledger.js');
 const rules = JSON.parse(fs.readFileSync(LISTS, 'utf8')).lists;
 const cpu = () => { const u = process.cpuUsage(); return (u.user + u.system) / 1000; };
 const median = (a) => a.slice().sort((x, y) => x - y)[a.length >> 1];
@@ -149,7 +149,7 @@ process.exit(stopped || (stops ? 1 : 0));
 function run(seed) {
   const t0 = Date.now(), T0 = F.found(seed, F.START), file = path.join(OUT, 'seed-' + seed + '.tsv');
   let T = T0; const start = T.day;
-  const head = ['year', 'people', 'households', 'age0_17', 'age18_64', 'age65', 'births', 'deaths', 'weddings', 'shops', 'budget', 'bank', 'surnames', 'cousins', 'open', 'packKB', 'saveMs', 'msDay'];
+  const head = ['year', 'people', 'households', 'age0_17', 'age18_64', 'age65', 'births', 'deaths', 'weddings', 'shops', 'budget', 'bank', 'surnames', 'cousins1', 'cousins2', 'open', 'packKB', 'saveMs', 'msDay'];
   fs.writeFileSync(file, head.join('\t') + '\n');
   console.log('Seed ' + seed + ': founded in ' + ((Date.now() - t0) / 1000).toFixed(1) + ' s, ' + T.live.length + ' people. Playing ' + YEARS + ' years.');
   const knownSeen = {}, samples = [], yearly = {}, kinds = {}, ms = [], growers = [];
@@ -183,16 +183,16 @@ function run(seed) {
     Object.keys(priceYears).forEach((k) => { const p = priceYears[k].slice(-30); if (p.length === 30 && p[29][0] === y && p[0][0] === y - 29) { const a = p.map((x) => x[1].reduce((s, v) => s + v, 0) / x[1].length); if (Math.max.apply(null, a) - Math.min.apply(null, a) < 1e-9) bad.push('the ' + k + '\'s prices have not moved in 30 years'); } });
     return bad;
   };
-  const kin = (a, b) => { const gp = (p) => { const s = {}; (p.pa || []).forEach((x) => { const q = T.P[x]; if (q) (q.pa || []).forEach((g) => { if (g >= 0) s[g] = 1; }); }); return s; }; const A = gp(a), B = gp(b); return Object.keys(A).some((g) => B[g]); };
+  const webs = []; // the family web, one a decade (S10-D, Y7: tests/kinweb.js)
   const line = (y) => {
     const live = T.live.map(ST.P), ages = live.map((p) => ST.age(p, T.day));
     const shops = T.L.filter((l) => l.biz && !l.biz.pub && !l.biz.closed && l.k !== 'mill').length;
     const sur = {}; live.forEach((p) => { sur[p.ln] = 1; });
-    let cous = 0; live.forEach((p) => { if (p.sp > p.id && T.P[p.sp] && !T.P[p.sp].d && kin(p, T.P[p.sp])) cous++; });
+    let c1 = 0, c2 = 0; live.forEach((p) => { ['sp', 'dt'].forEach((f) => { if (p[f] > p.id && T.P[p[f]] && !T.P[p[f]].d) { const c = KW.cousins(T, p, T.P[p[f]]); if (c === 1) c1++; else if (c === 2) c2++; } }); });
     let feud = 0; live.forEach((p) => { for (const k in p.r) if (p.r[k][4] && +k > p.id) feud++; });
     const open = T.cases.filter((c) => c.st !== 'closed' && c.st !== 'cold').length + Math.round(live.filter((p) => p.eng).length / 2) + feud + T.W.filter((w) => !w.st).length;
     return { people: live.length, households: T.H.filter((h) => !h.gone && h.m.length).length, age0_17: ages.filter((a) => a < 18).length, age18_64: ages.filter((a) => a >= 18 && a < 65).length, age65: ages.filter((a) => a >= 65).length,
-      shops: shops, budget: Math.round(T.bud.net || 0), bank: Math.round(T.bud.cash), surnames: Object.keys(sur).length, cousins: cous, open: open };
+      shops: shops, budget: Math.round(T.bud.net || 0), bank: Math.round(T.bud.cash), surnames: Object.keys(sur).length, cousins1: c1, cousins2: c2, open: open };
   };
   for (let y = 1; y <= YEARS; y++) {
     const yStart = T.day; c0 = cpu();
@@ -225,7 +225,7 @@ function run(seed) {
     if (packKB > 15 * 1024) if (!stop(y, 'the save is ' + packKB + ' KB, over 15 MB')) return false;
     const msDay = Math.round(median(ms.slice(-5)) * 1000) / 1000;
     const sum = (k) => yearly[k].slice(-5).reduce((a, x) => a + x, 0);
-    const row = [ST.year(T.day), n.people, n.households, n.age0_17, n.age18_64, n.age65, sum('births'), sum('deaths'), sum('weddings'), n.shops, n.budget, n.bank, n.surnames, n.cousins, n.open, packKB, saveMs, msDay];
+    const row = [ST.year(T.day), n.people, n.households, n.age0_17, n.age18_64, n.age65, sum('births'), sum('deaths'), sum('weddings'), n.shops, n.budget, n.bank, n.surnames, n.cousins1, n.cousins2, n.open, packKB, saveMs, msDay];
     fs.appendFileSync(file, row.join('\t') + '\n');
     const w = walkLists(JSON.parse(light)); samples.push({ y: y, live: n.people, w: w, kb: packKB });
     const lb = judgeLists(rules, samples, { names: names });
@@ -238,6 +238,9 @@ function run(seed) {
     { const sc = {}; T.live.forEach((id) => { const l = T.P[id].ln; sc[l] = (sc[l] || 0) + 1; }); const cs = Object.keys(sc).map((k) => sc[k]).sort((a, c) => c - a), nl = T.live.length || 1, top1 = (cs[0] || 0) / nl, top3 = ((cs[0] || 0) + (cs[1] || 0) + (cs[2] || 0)) / nl, pc = (x) => Math.round(x * 100) + '%';
       if (y % 10 === 0) console.log('    surnames ' + ST.year(T.day) + ': ' + cs.length + ', the biggest ' + pc(top1) + ' of the town, the three biggest ' + pc(top3));
       if (top1 >= 0.08) if (!stop(y, 'surname-200: year ' + ST.year(T.day) + ': 3 surnames now cover ' + pc(top3) + ' of the town, the biggest ' + pc(top1) + '. Real towns: the biggest name stays near 5%.')) return false; }
+    // The family web (S10-D, Y7): how related everyone is, each decade in one line.
+    if (y % 10 === 0) { webs.push(KW.web(T, T.day - 3652)); if (webs.length === 1 || (webs[webs.length - 1].full >= 0.25 && webs[webs.length - 2].full < 0.25)) console.log('    ' + Math.round(webs[webs.length - 1].full * 100) + '% have four known grandparents: second cousins and babies’ parents are judged ' + (webs[webs.length - 1].full >= 0.25 ? 'from here on.' : 'once a quarter do.')); console.log('    ' + KW.webLine(webs, seed));
+      if (!stopAll(y, KW.judgeWeb(webs).filter((j) => j.verdict === 'FAIL').map((j) => j.id + ': ' + j.words))) return false; }
     // The rare lives (S8-D, Y6): printed every 25 years, each beside its ceiling (three times the real share, tests/life.js).
     if (y % 25 === 0) {
       const YR = 365.25, bs = T.P.filter((c) => c.b > T.P[0].arr && !c.adp && !c.off && c.pa[0] >= 0), old = bs.filter((c) => (c.b - T.P[c.pa[0]].b) / YR >= 45).length, dad = bs.filter((c) => c.pa[1] >= 0 && (c.b - T.P[c.pa[1]].b) / YR >= 70).length;
@@ -281,6 +284,7 @@ function growth(samples, a, b, perHead) {
 // D.ERA passes and ST.WY gives the same answers for 1900-2300 as before after was written; the old saves' lists are ruled.
 function selfTest() {
   let ok = true; const no = (m) => { ok = false; console.log('FAIL long.js self-test: ' + m); };
+  KW.selfTest().forEach((m) => no('the family web: ' + m)); // (S10-D)
   const fr = { 'T.P[]': { hist: 50 }, 'T.live[]': { grows: 1 }, 'T.junk[]': { thin: 'made up: nothing thins it' }, 'T.hist[]': { hist: 5 }, 'T.hist[][]': { fixed: 2 }, 'T.P[].kids[]': { cap: 9 } };
   const samples = [], cnt = [], flat = [];
   for (let y = 0; y <= 100; y++) {

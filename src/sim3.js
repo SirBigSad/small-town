@@ -767,7 +767,7 @@
       const pr = ST.parentRegret(p), push = pr >= 0 ? 0.15 : 0, cz = pr > 0 ? [e, pr] : [e];
       if ((of > 0 || (p.gp != null ? p.gp > 2.85 : p.t[TR.wit] > 60)) && ch((ST.TUNE.college.v + push + (of > 0 ? 0.3 : 0) - (h && h.sav < 0 ? 0.25 : 0)) * (jp < 1 ? 0.6 : 1)) && ST.collegeGo(p, h, e, of > 0 ? of : pr)) away++;
       else if (ch(0.04 + 0.03 * ST.WY(C.y).war + 0.02 * ST.WY(C.y).draft)) { ST.leave1(p, 'enlisted', [e], 1, 1460 + ri(700)); away++; }
-      else if (!famBiz && ch((p.t[TR.amb] > 70 ? 0.4 + push : idle > 12 ? 0.3 + push : ST.TUNE.city.v + push) * jp)) { ST.leave1(p, 'the city', cz, 1); away++; }
+      else if (!famBiz && ch(((p.t[TR.amb] > 70 ? 0.4 : idle > 12 ? 0.3 : ST.TUNE.city.v) * ST.TUNE.leave18.v + push) * jp)) { ST.leave1(p, 'the city', cz, 1); away++; }
     });
     T.ei[e].x.away = away;
   }
@@ -776,7 +776,7 @@
     if (t.why === 'college') p.edu = 2;
     const par = p.pa.map((id) => (id >= 0 ? P(id) : null)).filter((x) => x && here(x));
     const needed = Object.keys(T.need || {}).length > 0 && t.why === 'college';
-    const pr = 0.3 + (par.length ? 0.12 : 0) + (needed ? 0.25 : 0) + (par.some((x) => x.job && x.job.role === 'owner') ? 0.2 : 0) - p.t[TR.amb] / 400;
+    const p0 = 0.3 + (par.length ? 0.12 : 0) + (needed ? 0.25 : 0) + (par.some((x) => x.job && x.job.role === 'owner') ? 0.2 : 0) - p.t[TR.amb] / 400, pr = t.why === 'college' ? 1 - (1 - p0) * Math.min(1, 0.4 + 0.6 * ST.TUNE.leave18.v) : p0; // (S10-D, Y9: more come home with the diploma)
     // Drafted (S10-A, R68): two years and home, most of them; and what a war does to someone (ST.warHome, sim12.js).
     const sv = p.awEv, aw = p.aw, dr = t.why === 'enlisted' && T.ei[sv] && T.ei[sv].k === 'drafted';
     if (ch(pr + (dr ? 0.3 : 0))) { if (ST.comeBack(p, t.why === 'college' ? 'after college' : 'after the service', []) && t.why === 'enlisted') ST.warHome(p, aw, sv); }
@@ -905,8 +905,8 @@
   }
   function yearly() {
     const T = ST.T, C = ST.C, y = C.y - 1;
-    T.stats.push({ y: y, pop: T.live.length, b: T.yr.b, d: T.yr.d, mar: T.yr.mar, div: T.yr.div, biz: T.L.filter((l) => l.biz && !l.biz.pub && !l.biz.closed).length, econ: Math.round(T.econ.x * 100), mill: T.flags.millClosed ? 0 : T.L[T.millId].biz.staff.length, kids: C.students.length, w: T.team[y] ? T.team[y].w : 0, l: T.team[y] ? T.team[y].l : 0, md: (() => { let a = 0; for (let i = 0; i < T.live.length; i++) a += T.P[T.live[i]].md; return T.live.length ? Math.round(a / T.live.length) : 0; })() });
-    T.yr = { b: 0, d: 0, mar: 0, div: 0, inn: 0 };
+    T.stats.push({ y: y, pop: T.live.length, b: T.yr.b, d: T.yr.d, mar: T.yr.mar, div: T.yr.div, biz: T.L.filter((l) => l.biz && !l.biz.pub && !l.biz.closed).length, econ: Math.round(T.econ.x * 100), mill: T.flags.millClosed ? 0 : T.L[T.millId].biz.staff.length, kids: C.students.length, mi: T.yr.mi, mo: T.yr.mo, w: T.team[y] ? T.team[y].w : 0, l: T.team[y] ? T.team[y].l : 0, md: (() => { let a = 0; for (let i = 0; i < T.live.length; i++) a += T.P[T.live[i]].md; return T.live.length ? Math.round(a / T.live.length) : 0; })() });
+    T.yr = ST.newYr();
     if (!T.flags.bypassProp && y > T.founded + 16 && ch(0.07)) { T.flags.bypassProp = ev('bypassprop', [], { m: 3 }); ST.raise('bypass', T.flags.bypassProp); ST.todo(C.day + 1000 + ri(400), 'bypass'); }
     ST.wyYear(); // last year written down, this year's character, and the drought that starts, goes on or ends (S10-A, sim12.js)
     // People who left (a few come home, the old ones pass), families moving away and the young who swore they would
@@ -1093,7 +1093,7 @@
     // Nothing kept for one day may live into the next (PLAN 1.4).
     { const K = ST.K(T); K.day = {}; K.wd = null; K.at = null; }
     const C = ST.C = Object.assign({ day: T.day }, ST.ymd(T.day));
-    if (!T.yr) T.yr = { b: 0, d: 0, mar: 0, div: 0, inn: 0 };
+    if (!T.yr) T.yr = ST.newYr();
     if (!T.todo) T.todo = [];
     ST.cenCount(C); // the census, on April 1 of a year ending in 0, before anything else happens that day
     if (!T.hang) T.hang = [];

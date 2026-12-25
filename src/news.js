@@ -19,6 +19,8 @@
       { t: 'Main St against the world: the supercenter, chain stores, a bank bought from outside, and services the county takes away.', try: 'On the Town tab look for “What the town has lost”. Then open Work and money and scroll to “What came from outside”.' },
       { t: 'Newcomers come for a reason and stay “not from here” for years; strangers pass through on Route 9.', try: 'Find a family that moved in lately: under the name it says when they came and why. Then open the diner’s page and look for “Regulars from the road” (not every town has one right now).' },
       { t: '2020 has its own chapter in Past years.', try: 'In News, Past years, scroll to the 2020s and read the 2020 chapter: who came home, church in the parking lot, the masks. Tap a row.' },
+      { t: 'Town at a glance shows who came and went each year, and why.', try: 'On the Town tab, look under the ring at the top: ten small bars up and down. Tap a year to see who came and who left, with the reason over each group.' },
+      { t: 'Young people leave for work and school, and some come home in their thirties with children.', try: 'Open a few of those years and look for “Left for work”, “Left for school” and “Came for family”. Tap a row to read what happened.' },
       'Not yet tried on a phone.'
     ]
   };

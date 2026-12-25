@@ -145,7 +145,7 @@
   // Sober since (S7-A, R16): the year of the 'sober' still standing, or ''.
   // How someone came to be here (S10-C, R76): { t: "Came in 2031 from Tulsa, for the plant in Milford", ev, tag }, or null for
   // those born here and the first families. The tag is "Not from here" until p.ox is under 20, then "One of us now".
-  const CAMEW = { kin: ', to be near family', wife: ', to be near family', follow: ', to be near family', hire: ', for work', cheap: ', because a house cost so little', remote: ', and works over the internet', wed: ', by marriage', road: ', off Route 9' };
+  const CAMEW = { kin: ', to be near family', wife: ', to be near family', follow: ', to be near family', hire: ', for work', cheap: ', because a house cost so little', retire: ', to retire', remote: ', and works over the internet', wed: ', by marriage', road: ', off Route 9' };
   W.cameHow = (p) => {
     const T = ST.T; if (p.off || p.nat || p.aw || p.d || (!p.came && !p.ox) || p.arr <= ST.dnum(T.founded, 3, 1) + 1) return null;
     const e = W.cache('came:' + p.id, () => { for (let i = 0; i < T.E.length; i++) { const x = T.E[i]; if (x.d > p.arr + 1) break; if (x.d >= p.arr && (x.k === 'arrived' || x.k === 'roadstay' || x.k === 'returned') && (x.w.indexOf(p.id) >= 0 || (x.x.nw && x.x.nw.indexOf(p.id) >= 0))) return x; } return null; });
@@ -1989,12 +1989,43 @@
   const MONEYBAD = { loandenied: 1, evicted: 1, underwater: 1, brokeagain: 1 };
   // The kind of card a story goes on when there are two or more like it: small moments all go together, last.
   const groupOf = (e) => GROUPK[e.k] || (e.m <= 1 ? 'small' : null);
-  const groupHead = (kind, n) => {
+  // (S10-D, Y9) Why people came and went: the words behind each reason code (D.MOVERS), for those who came and those who left.
+  W.MOVEWORD = {
+    mi: { wk: 'for work', fm: 'for family', hs: 'for a house', sp: 'after a split', ol: 'to retire', tr: 'after trouble', sc: 'after college', sv: 'after the service', ot: 'for other reasons' },
+    mo: { wk: 'for work', fm: 'for family', hs: 'with nowhere to live', sp: 'after a split', ol: 'to be looked after', tr: 'after trouble', sc: 'for school', sv: 'for the service', ot: 'for other reasons' }
+  };
+  const sumO = (o) => { let n = 0; for (const k in o) n += o[k]; return n; };
+  // One year of coming and going: { y, mi, mo, inn, out, now, part, none }. From T.stats, and T.yr for the year going on.
+  W.movesOf = (y) => {
+    const T = ST.T, yr = ST.year(T.day), now = y === yr, s = now ? T.yr : T.stats.find((x) => x.y === y); if (!s) return null;
+    const none = !s.mi; return { y: y, mi: s.mi || {}, mo: s.mo || {}, inn: sumO(s.mi || {}), out: sumO(s.mo || {}), now: now, part: !!s.part, none: none };
+  };
+  W.moves10 = () => W.cache('moves10', () => { const y1 = ST.year(ST.T.day), out = []; for (let y = y1 - 9; y <= y1; y++) { const m = W.movesOf(y); if (m) out.push(m); } return out; });
+  // "Most who left went for work. Most who came, came for family."
+  W.movesLine = () => W.cache('movesline', () => {
+    const L = W.moves10(), tot = (f) => { const o = {}; L.forEach((m) => { for (const k in m[f]) o[k] = (o[k] || 0) + m[f][k]; }); const n = sumO(o), t = Object.keys(o).sort((a, b) => o[b] - o[a] || (a < b ? -1 : 1))[0]; return { n: n, t: t, most: n && o[t] * 2 > n }; }, a = tot('mo'), b = tot('mi'), out = [];
+    if (a.n) out.push(a.most ? 'Most who left went ' + W.MOVEWORD.mo[a.t] + '.' : 'More left ' + W.MOVEWORD.mo[a.t] + ' than for anything else.');
+    if (b.n) out.push(b.most ? 'Most who came, came ' + W.MOVEWORD.mi[b.t] + '.' : 'More came ' + W.MOVEWORD.mi[b.t] + ' than for anything else.');
+    return out.join(' ') || 'Nobody has come or gone in these years.';
+  });
+  // The events behind a year's coming ('mi') or going ('mo'), by reason: [{ rs, head, n, evs }], the biggest reason first.
+  W.movesList = (y, f) => {
+    const T = ST.T, m = W.movesOf(y), now = W.A ? W.A.now() : { day: T.day, hour: 24 }, K = f === 'mi' ? ST.MOVEIN : ST.MOVEOUT, by = {};
+    if (!m || m.none) return [];
+    T.E.forEach((e) => { if (!K[e.k] || ST.year(e.d) !== y || !ST.moveNum(e)) return; const r = (e.x && e.x.rs) || ST.moveWhy(e.k === 'roadstay' ? 'road' : e.x && e.x.why); (by[r] = by[r] || []).push(e); });
+    return Object.keys(m[f]).sort((a, b) => m[f][b] - m[f][a] || (a < b ? -1 : 1)).map((r) => {
+      const evs = (by[r] || []).filter((e) => !W.hushed(e) && P(e.w[0]) && ST.visible(e, now)), seen = evs.reduce((n, e) => n + ST.moveNum(e), 0);
+      return { rs: r, n: m[f][r], head: (f === 'mi' ? 'Came ' : 'Left ') + (W.MOVEWORD[f][r] || W.MOVEWORD[f].ot), evs: evs, more: Math.max(0, m[f][r] - seen) };
+    });
+  };
+  // "mostly for work": over half of a Catch up card's comings and goings.
+  const mostWhy = (evs) => { const n = {}; let all = 0; evs.forEach((e) => { const k = ST.moveNum(e); if (!k) return; const f = ST.MOVEIN[e.k] ? 'mi' : 'mo', w = W.MOVEWORD[f][(e.x && e.x.rs) || ST.moveWhy(e.x && e.x.why)]; n[w] = (n[w] || 0) + k; all += k; }); const t = Object.keys(n).find((w) => n[w] * 2 > all); return all > 2 && t && t !== W.MOVEWORD.mi.ot ? ', mostly ' + t : ''; };
+  const groupHead = (kind, n, evs) => {
     const N = numw(n);
     if (kind === 'births') return N + ' babies';
     if (kind === 'deaths') return N + ' people died';
     if (kind === 'weddings') return N + ' weddings';
-    if (kind === 'moves') return N + ' people coming and going';
+    if (kind === 'moves') return N + ' people coming and going' + (evs ? mostWhy(evs) : '');
     if (kind === 'money') return N + ' money stories';
     return N + ' police and court stories';
   };
@@ -2033,7 +2064,7 @@
       if (!g || by[g].length < 2) { out.push({ key: 'e' + e.i, kind: 'one', yours: false, e: e, evs: [e], pose: W.poseFor(e) }); return; }
       if (put[g]) return; put[g] = 1;
       if (g === 'small') { smallCards(by.small).forEach((x) => out.push(x)); return; }
-      out.push({ key: 'g' + g, kind: g, yours: false, e: by[g][0], evs: by[g], head: groupHead(g, by[g].length), names: groupNames(g, by[g]), pose: g === 'money' && by[g].some((e) => MONEYBAD[e.k]) ? 'talk' : GROUPPOSE[g] });
+      out.push({ key: 'g' + g, kind: g, yours: false, e: by[g][0], evs: by[g], head: groupHead(g, by[g].length, by[g]), names: groupNames(g, by[g]), pose: g === 'money' && by[g].some((e) => MONEYBAD[e.k]) ? 'talk' : GROUPPOSE[g] });
     });
     // Several stories in one card weigh a step more than their biggest one alone (the sort keeps the order otherwise).
     const rank = (x) => (x.kind === 'one' ? x.e.m : x.kind === 'small' ? 0 : Math.max.apply(null, x.evs.map((e) => e.m)) + 1);

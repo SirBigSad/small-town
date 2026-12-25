@@ -338,7 +338,7 @@
     const x = e.x, k = x.why; if (!k) return '';
     if (x.kin != null && P(x.kin)) return ', to be near ' + F.p(x.kin);
     if (k === 'hire') return x.at != null && T.L[x.at] ? ', for work at ' + ST.plName(T.L[x.at]) : ', for work';
-    return { plant: ', for the plant in ' + (x.town || 'Milford'), cheap: ', because a house cost so little here', remote: '. The work comes over the internet' }[k] || '';
+    return { plant: ', for the plant in ' + (x.town || 'Milford'), cheap: ', because a house cost so little here', retire: ', to retire somewhere quiet', remote: '. The work comes over the internet' }[k] || '';
   };
   ST.originLine = (p) => (p.off ? 'Never lived here' : p.nat ? 'Born here' : p.arr <= ST.dnum(ST.T.founded, 3, 1) ? 'A founding family' : 'Came in ' + ST.year(p.arr));
   // Everyone a person has been married to: { now: [id], late: [ids who died married to them], ex: [ids divorced] }.
