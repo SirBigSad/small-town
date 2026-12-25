@@ -905,7 +905,12 @@
     return last[1][k];
   };
   const TECH = ['tv', 'cable', 'pc', 'net', 'cell', 'smart', 'party'], RETAIL = ['bigbox', 'chain', 'online'];
+  let wyY = NaN, wyW = null;
   ST.WY = (y) => {
+    if (y === wyY) return wyW;
+    const w = wyOf(y); wyY = y; wyW = w; return w;
+  };
+  const wyOf = (y) => {
     y = Math.floor(y);
     if (WYM[y]) return WYM[y];
     const w = { y: y, shame: {}, tech: {}, retail: {} };
@@ -916,7 +921,7 @@
     return (WYM[y] = w);
   };
   // NEVER CALLED BY THE SIMULATION: tests/tune.js scales a year curve of D.ERA in its own process and forgets the years.
-  ST.WYreset = () => { for (const y in WYM) delete WYM[y]; };
+  ST.WYreset = () => { wyY = NaN; for (const y in WYM) delete WYM[y]; };
 
   // Did prices (or the pump price) go up by more than 4% on the year before? People only grumble when they did (I38).
   ST.pricesUp = (y) => ST.WY(y).px / ST.WY(y - 1).px > 1.04;

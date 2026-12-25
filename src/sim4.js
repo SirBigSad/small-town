@@ -722,10 +722,11 @@
     // Out of work a while: call in a favor from someone who owns a business.
     if (p.st === 'jobless' && p.jl && ST.C.day - p.jl > 60 && p.fv && chw(0.02)) jobFavor(p);
     // Short of money, before it is a crisis: ask family, out loud.
-    if (h && h.m[0] === p.id && h.sav < 1500 && (n[1] < 40 || tight(h)) && chw(0.008)) askKin(p, h);
+    const j0 = p.job; let tg = null; // (whether the home is tight, worked out at most once a turn unless something changed)
+    if (h && h.m[0] === p.id && h.sav < 1500 && (n[1] < 40 || (tg = tight(h))) && chw(0.008)) { askKin(p, h); tg = null; }
     // Adrift: the purpose bar is low, or retired with nothing at all to fill the days. Something to do: a new hobby.
-    const have = Object.keys(p.hb).length;
-    if ((n[3] < 40 || (p.st === 'retired' && !have)) && (p.st === 'jobless' || p.st === 'retired' || p.st === 'home') && chw(0.03)) {
+    const have = p.st === 'jobless' || p.st === 'retired' || p.st === 'home' ? Object.keys(p.hb).length : -1;
+    if (have >= 0 && (n[3] < 40 || (p.st === 'retired' && !have)) && chw(0.03)) {
       // Nothing a body can no longer do: no hand work with arthritis, no bowling on bad knees or a bad back.
       const stiff = X.hasCond(p, 'arth') || X.hasCond(p, 'hand'), sore = X.hasCond(p, 'knees') || X.hasCond(p, 'back');
       const can = have < 4 ? HK.filter((k) => !p.hb[k] && !(stiff && HANDS[k]) && !(sore && k === 'bowl')) : [];
@@ -739,7 +740,7 @@
     }
     if (n[4] < 45 && p.job && a >= 57 && chw(0.008)) retireEarly(p, '{0}’s health isn’t what it was. The doctor said to slow down.');
     // Broke, or money going out faster than it comes in with little put by: something that mattered goes to a dealer from Milford.
-    if (h && h.hl && h.hl.length && h.m[0] === p.id && (n[1] < 30 || h.why.broke != null || tight(h)) && chw(0.006)) {
+    if (h && h.hl && h.hl.length && h.m[0] === p.id && (n[1] < 30 || h.why.broke != null || (tg != null && p.job === j0 ? tg : tight(h))) && chw(0.006)) {
       const t = h.hl.shift(), amt = 300 + ri(8) * 100; ST.mv('in', null, 'h', h, amt, 'heirloom');
       const e = ev('moment', [p.id], { m: 1, h: 15, x: { t: '{0} sold ' + t.n + ' to a dealer from Milford.', c: 'money' }, c: [h.why.broke].concat(h.m.map((id) => why(P(id), 'jobless')), h.m.map((id) => why(P(id), 'drinking'))) });
       p.kids.map(P).forEach((k) => { if (here(k) && k.t[TR.trad] > 50) { ST.bump1(k, p, -6, -3); ST.mem(k, e, -1); } });
@@ -905,9 +906,10 @@
   }
   X.meets = (g, c, hour) => { const d = D.GROUPS[g.k]; return d.dow.indexOf(c.dow) >= 0 && (!d.mo || d.mo.indexOf(c.m) >= 0) && (!d.first || c.d <= 7) && (hour == null || (hour >= d.hr && hour < d.hr + 2)); };
   function meetings() {
-    const T = ST.T, C = ST.C;
+    // (Which kinds of circle meet today is worked out once a day.)
+    const T = ST.T, C = ST.C, on = {}; for (const k in D.GROUPS) if (X.meets({ k: k }, C) && !(ST.coarse && C.dow !== D.GROUPS[k].dow[0])) on[k] = 1;
     T.G.forEach((g) => {
-      if (g.gone || !X.meets(g, C) || (ST.coarse && C.dow !== D.GROUPS[g.k].dow[0])) return;
+      if (g.gone || !on[g.k]) return;
       // Rained out, snowed out or too hot (S4-A): a circle that meets in the park does not meet; on a day the town is
       // snowed shut nobody meets anywhere but at home.
       if (ST.wxOn) { const wc = ST.wxOn(C.day); if ((ST.WXBAD[wc] && (D.GROUPS[g.k].pl || []).indexOf('park') >= 0) || (ST.shutOn(C.day) && !D.GROUPS[g.k].home)) return; }

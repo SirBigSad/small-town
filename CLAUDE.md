@@ -106,6 +106,8 @@ Things that went wrong before, worth knowing before you start (each has its stor
 - **A to-do's own field must never be called `k`** (it is the to-do's kind).
 - **Following someone never changes the town.** No dice, hour or day may depend on `T.follow`, on whether an event was kept, or on an event's id; hash from people and days instead (`ST.hashK`).
 - **Person objects keep one shape.** A new person field goes into `PDEF` (sim1.js); set a map entry to null rather than deleting it (a deleted key slows everyone); keep numbers whole with `| 0` (a -0 once made every person slow).
+- **The town, homes, lots and businesses keep one shape too** (`ST.LATE`, sim1.js): a field that comes later in a life is in the object from the start as undefined. Write it with `ST.kset(h, 'truck').truck = ...`, take it away with `ST.kdel(h, 'truck')`, never `delete`; put a new one at the end of its `LATE` list. The save writes them in the order they came (`ST.plain`). This alone made founding a quarter faster.
+- **Never an object literal of 128 fields or more**: V8 makes it a slow dictionary. People are made by a constructor built from `PDEF` (`ST.fat`), so `PDEF` may grow past that; a new person field goes into `PDEF` and nowhere else.
 - **Anything the simulation reads must not come from a display cache** (`W.cache`, a week's worry): a reopened save would go another way. A cache in `ST.K(T)` needs a `ST.KCHK` that rebuilds it.
 - **What the lighter save leaves out** (ties and reasons of the long dead, listeners of dead talk) must not be read by the simulation.
 - **Yearly and monthly work is spread**: people through `ST.calDays`, households on day `1 + h.i % 28`. Never pile work, or events, on January 1 or the 1st.

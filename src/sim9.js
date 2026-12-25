@@ -183,8 +183,8 @@
       const s = ownSecret(T, p); if (!s) continue;
       let r = s[2] || rumourOf(T, s[1], p);
       if (r && (r.pub || r.dead || r.old)) continue; // out already, or old news
-      const wo = ST.worryNow(p, T), worry = wo && wo.k === 'secret';
       const o = closest(T, p, r); if (!o) continue;
+      const wo = ST.worryNow(p, T), worry = wo && wo.k === 'secret';
       const pr = (p.t[TR.soc] + p.t[TR.nerve]) / 1000 * (worry && o.id !== p.sp ? 0.5 : 1);
       if (!ch(pr)) continue;
       if (r && (r.kn[o.id] != null || (r.cf && Object.keys(r.cf).length >= 4))) continue;

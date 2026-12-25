@@ -888,9 +888,9 @@
     ST.talkAges(T, C.day); // talk dies down after 520 days; serious talk becomes old talk (S6-A, sim9.js)
     T.hang = T.L.filter((l) => ['diner', 'bar', 'church', 'park', 'grocery', 'alley', 'cafe', 'pizza', 'salon', 'library'].indexOf(l.k) >= 0 && !(l.biz && l.biz.closed)).map((l) => l.i);
     // forget the small stuff
-    const cut = C.day - 21; let n = 0;
-    for (let i = 0; i < T.E.length; i++) { const e = T.E[i]; if (e.m === 1 && e.d < cut && (!e.keep || (e.keep > 2 && e.keep < C.day))) { delete T.ei[e.i]; n++; } } // (keep over 2: kept until that day, S7 review's soups)
-    if (n) { T.E = T.E.filter((e) => T.ei[e.i]); ST.memPrune(T); }
+    const cut = C.day - 21, lo = T.E.reduce((a, e) => (e.i < a ? e.i : a), T.eid), off = new Uint8Array(T.eid - lo); let n = 0;
+    for (let i = 0; i < T.E.length; i++) { const e = T.E[i]; if (e.m === 1 && e.d < cut && (!e.keep || (e.keep > 2 && e.keep < C.day))) { delete T.ei[e.i]; off[e.i - lo] = 1; n++; } } // (keep over 2: kept until that day, S7 review's soups)
+    if (n) { T.E = T.E.filter((e) => !off[e.i - lo]); ST.memPrune(T, off, lo); }
   }
   function yearly() {
     const T = ST.T, C = ST.C, y = C.y - 1;

@@ -147,7 +147,15 @@
     p.mem = keep.map((i) => m[i]);
   };
   // Memories of what the town has let go go with it (S1.2-C, the law k-memory-event). Called after events are pruned. No dice.
-  ST.memPrune = (T) => { const ei = T.ei; for (let i = 0; i < T.P.length; i++) { const m = T.P[i].mem; if (!m || !m.length) continue; let bad = false; for (let j = 0; j < m.length; j++) if (!ei[m[j][0]]) { bad = true; break; } if (bad) T.P[i].mem = m.filter((x) => ei[x[0]]); } };
+  // gone (from sim3.js's prune): a byte for each event id from lo on, 1 where it was just let go, so the town's 30,000
+  // memories are held up against that small list and not each looked up among all the events.
+  ST.memPrune = (T, gone, lo) => {
+    if (gone) {
+      for (let i = 0; i < T.P.length; i++) { const m = T.P[i].mem; if (!m) continue; for (let j = 0; j < m.length; j++) { const k = m[j][0] - lo; if (k >= 0 && k < gone.length && gone[k]) { T.P[i].mem = m.filter((x) => !(x[0] >= lo && gone[x[0] - lo])); break; } } }
+      return;
+    }
+    const ei = T.ei; for (let i = 0; i < T.P.length; i++) { const m = T.P[i].mem; if (!m || !m.length) continue; let bad = false; for (let j = 0; j < m.length; j++) if (!ei[m[j][0]]) { bad = true; break; } if (bad) T.P[i].mem = m.filter((x) => ei[x[0]]); }
+  };
   // How strong a memory still is (S2-B, R11): |feel| x 30 + the event's weight x 10 when it happened, a point less every
   // week since (two for a small happy one), from the day it happened or the day something brought it back (m[2], written
   // only then). The worst (feel 3 either way) never fall under 30: a person still remembers them, but a fear they gave
@@ -173,6 +181,7 @@
   const RK = { get: (r) => r[RKS] || undefined, set: (r, k) => { r[RKS] = k; }, delete: (r) => { if (r[RKS]) r[RKS] = null; } };
   ST.rkeys = (p) => { const r = p.r; let k = r[RKS]; if (!k) r[RKS] = k = Object.keys(r); return k; };
   ST.rkDirty = (p) => { RK.delete(p.r); };
+  ST.rkKept = (p, k) => { RK.set(p.r, k); }; // (a new list, smallest id first, without those just dropped)
   ST.rkPeek = (p) => RK.get(p.r) || null; // for the cache check in tests/real.js
   // A new tie goes into a fresh copy of the kept list at its place in id order (a list already handed out never changes).
   const rkAdd = (r, id) => {
@@ -248,6 +257,7 @@
     const p = ST.fat({ id: id, fn: fn, ln: o.ln, bn: o.ln, sex: o.sex, b: o.b, d: 0, aw: 0, pa: o.pa || [-1, -1], sp: -1, ex: [], kids: [],
       hh: -1, t: t, v: (mo || fa) && ch(0.4) ? (ch(0.5) && mo ? mo : (fa || mo)).v : ri(8), n: [70, 60, 60, 60, 85], job: null, st: 'child', edu: 0, drink: 0, rep: ST.famRep0 ? ST.famRep0(o.ln) : 10,
       r: {}, mem: [], why: {}, goal: null, fear: 'none', dt: -1, or: ch(0.94) ? 'o' : ch(0.6) ? 's' : 'b', nat: o.nat ? 1 : 0, arr: o.arr || o.b, tf: o.tf >= 0 ? o.tf : -1, adp: o.adp ? 1 : 0 }); // (the rest as in PDEF)
+    p.r[RKS] = null; // (one shape for everyone's ties)
     T.P.push(p); ST.nameAdd(p);
     return p;
   };
@@ -288,7 +298,7 @@
   // fields. (A constructor and not a literal: a literal of 128 fields or more comes out in V8's slow dictionary mode.)
   ST.shape = (n, o) => {
     if (!o || o[ORD]) return o;
-    const late = LATEIN[n], base = [], ord = []; let sig = n; for (const k in o) if (late[k]) { if (o[k] !== undefined) ord.push(k); } else { base.push(k); sig += ' ' + k; }
+    const late = LATEIN[n], base = [], ord = []; let sig = n; for (const k in o) if (late[k]) { if (o[k] !== undefined) ord.push(k); } else { base.push(k); sig += ' ' + k; if (ord.length) ord.push(k); } // (an old save may hold a plain field after a late one: its place is kept)
     let f = SHAPE[sig];
     if (!f) { f = SHAPE[sig] = new Function('o', 'S', base.concat(LATE[n]).map((k) => { const q = '[' + JSON.stringify(k) + ']'; return 'this' + q + ' = o' + q + ';'; }).join(' ') + ' this[S] = null;'); f.prototype = Object.prototype; }
     const r = new f(o, ORD); r[ORD] = ord; return r;
@@ -297,7 +307,7 @@
   ST.plain = (n, o) => {
     const a = o && o[ORD]; if (!a) return o;
     const late = LATEIN[n], q = {}, more = []; let past = false;
-    for (const k in o) { if (late[k]) { past = true; continue; } if (o[k] === undefined) continue; if (past) more.push(k); else q[k] = o[k]; }
+    for (const k in o) { if (late[k]) { past = true; continue; } if (o[k] === undefined || a.indexOf(k) >= 0) continue; if (past) more.push(k); else q[k] = o[k]; }
     for (let i = 0; i < a.length; i++) if (o[a[i]] !== undefined) q[a[i]] = o[a[i]];
     for (const k in late) if (o[k] !== undefined && a.indexOf(k) < 0) q[k] = o[k];
     for (let i = 0; i < more.length; i++) q[more[i]] = o[more[i]];

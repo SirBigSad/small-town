@@ -1312,6 +1312,8 @@
   };
 
   // ---------- health ----------
+  // (The power is the same for everyone all year.)
+  let meM = 0, meV = 0, meQ = 1; const medEra = (m, v) => { if (m !== meM || v !== meV) { meM = m; meV = v; meQ = Math.pow(1.08 / m, v); } return meQ; };
   function health(p, a) {
     const T = ST.T, C = ST.C;
     if (p.ill) {
@@ -1331,7 +1333,7 @@
     const doc = ST.firstLot('clinic').biz.staff.some((id) => P(id).job.role === 'doctor');
     let q = a < 30 ? ST.TUNE.ill.v : ST.TUNE.illo.v * Math.exp(ST.TUNE.illk.v * (a - 30));
     if (p.sex === 'm') q *= ST.tuneAt('illM', a); // men fall ill more (S7-D, Y4)
-    if (a < 85) q *= Math.pow(1.08 / ST.WY(C.y).med, ST.TUNE.illera.v); // and everyone more before medicine got better
+    if (a < 85) q *= medEra(ST.WY(C.y).med, ST.TUNE.illera.v); // and everyone more before medicine got better
     q *= (1 + p.drink * 0.5) * (doc ? 1 : 1.25) * (p.grief > 150 && a > 70 ? 2 : 1) * ST.X.risk(p) * (ST.creekRisk ? ST.creekRisk(p) : 1); // (the creek below the mill, S3 review)
     // Winter is hardest on the old (S5-D, Y11: D.DMO, mean 1 over the year): the sudden deaths of those over 60 come
     // more in the cold months, while a long illness starts as often in any month (it ends months later, so weighting its
@@ -1481,10 +1483,10 @@
     // Every eight weeks, fading as four weeks did twice (S1.2 review: the walk over everyone's ties was a tenth of the
     // town's time, and the tuning's newcomers made founding and play slower than the stage's budget).
     if ((C.day + p.id) % 56 < 7) {
-      // The kept list of ties (ST.rkeys) is walked as it was at the start; it is marked stale after anyone is forgotten.
+      // The kept list of ties (ST.rkeys) is walked as it was at the start; a new one is kept after anyone is forgotten.
       const ks = ST.rkeys(p), fade = 0.7225; let gone = 0;
       if (ks.length > 14) for (let i = 0; i < ks.length; i++) {
-        const k = ks[i], r = p.r[k];
+        const k = +ks[i], r = p.r[k];
         if (r[4] || C.day - r[3] < 300) continue;
         // Love for a husband or wife, a child or a parent doesn't fade with distance: there are letters, calls and visits.
         const o = P(+k);
@@ -1492,7 +1494,7 @@
         r[0] = Math.round(r[0] * fade);
         if (Math.abs(r[0]) < 9 && p.sp !== +k && !(p.ch && p.ch.bf === +k)) { if (o.hh !== p.hh && o.pa.indexOf(p.id) < 0 && p.pa.indexOf(o.id) < 0) { delete p.r[k]; gone = 1; } }
       }
-      if (gone) ST.rkDirty(p);
+      if (gone) ST.rkKept(p, ks.filter((k) => p.r[+k]));
     }
     if (a < 5) return;
     if (p.st === 'child') p.st = 'student';
@@ -1540,7 +1542,7 @@
       if (k.length) { const c = pick(k); ST.bump(p, c, 3, 2); c.n[2] = Math.min(100, c.n[2] + 8); if (ch(0.25)) ev('moment', [p.id, c.id], { m: 1, h: 10, x: { t: pick(['{0} had {1f} for the weekend. They went fishing off the creek bridge.', '{0} picked up {1f} for the weekend. Pancakes for supper, both nights.', '{0} had {1f} on Saturday. They watched the trains come through.', '{0} drove {1f} home Sunday night. Neither said much in the truck.']), c: 'family' } }); }
     }
     // reaching across a feud
-    if (p.goal && p.goal.k === 'peace' && ch(0.012)) { const k = Object.keys(p.r).find((id) => p.r[id][4] && here(P(+id))); if (k) { const o = P(+k); if (here(o) && o.t[TR.kind] + rnd() * 60 > 70) ST.peace(p, o, -1); else if (here(o)) { ST.bump1(o, p, 4, 2); } } }
+    if (p.goal && p.goal.k === 'peace' && ch(0.012)) { const k = ST.rkeys(p).find((id) => p.r[id][4] && here(P(+id))); if (k) { const o = P(+k); if (here(o) && o.t[TR.kind] + rnd() * 60 > 70) ST.peace(p, o, -1); else if (here(o)) { ST.bump1(o, p, 4, 2); } } }
     if (ri(9) === 0) mind(p, a);
     { const hk = ST.HK.week; for (let i = 0; i < hk.length; i++) hk[i](p); }
   };
