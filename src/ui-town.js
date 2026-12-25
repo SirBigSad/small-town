@@ -33,6 +33,7 @@
     h += UI.chars(A);
     h += UI.famNames(A);
     h += UI.streets(A);
+    h += UI.lostCard(A);
     if ((ST.ymd(now.day).m >= 7 && ST.ymd(now.day).m <= 10)) h += UI.teamCard(A); // the football season, August to November (S9-B)
     // The town in numbers (E34).
     const mayor = T.council.mayor >= 0 ? P(T.council.mayor) : null, cases = W.caseCount(), kids = T.live.filter((id) => P(id).st === 'student').length;
@@ -128,6 +129,12 @@
 
   // ---------- Streets (S3-C, R53): the worst three and the best three, and when each was last repaved ----------
   // (S3 review: one list, worst first; a tap shows the street on the Map.)
+  // What the town has lost to the county, and its own voice there (S10-B, R74).
+  UI.lostCard = (A) => {
+    W.use(A); const L = W.lost(), c = W.commissioner(); if (!L.length && !c) return '';
+    return (L.length ? label('What the town has lost') + '<div class="card lostcard">' + L.map((x) => btn('event', x.ev, 'kv', '<span>' + esc(x.t) + '</span><b>' + x.y + '</b>')).join('') + '</div>' : '')
+      + (c ? '<div class="list boxed">' + LOOK.row({ act: 'person', arg: c.p.id, face: LOOK.face(c.p, 40), title: esc(ST.full(c.p)), sub: 'County commissioner since ' + c.since }) + '</div>' : '');
+  };
   UI.streets = (A) => {
     W.use(A);
     const s = W.streets ? W.streets() : { all: [] };

@@ -807,7 +807,7 @@
       }
     }
     // At each table: the children away who came home, feuds, warming, the firsts.
-    let people = 0; const top = [];
+    let people = 0; const top = [], gaps = [];
     for (const k in tg) {
       const t = tg[k], host = T.P[t.h]; if (!t.g || t.y !== C.y) continue;
       // Two at the table who are feuding: the one with less nerve stays home; else one roll that they get into it.
@@ -821,6 +821,7 @@
           if (!fought && ch(fe ? 0.35 : 0.2)) { fought = 1; ST.bump(a, b, -8, -4); fights.push([a.id, b.id, host.id, c]); }
         }
       }
+      if (!fought) { const gp = ST.gapAt(t.g); if (gp && !ST.coarse) gaps.push([gp[0], gp[1], host.id]); } // (the old rules and the new ones, S10-B, R75)
       const hm = awayHome(T, host, C); t.n = t.g.length + hm.length; people += t.g.length;
       // Everyone at the table warms to two others, and the day lifts them.
       for (let i = 0; i < t.g.length; i++) {
@@ -842,7 +843,8 @@
       for (let i = 0; i < lg.length; i++) { const q = T.P[lg[i]]; if (q && q.d && !wd[q.id] && q.d > C.day - 366 && q.dEv && T.ei[q.dEv]) { firsts.push(['emptychair', [host.id, q.id], [q.dEv], {}, T.H[host.hh].pl]); break; } }
     }
     top.sort((a, b) => b[1] - a[1] || a[0] - b[0]);
-    ev('thanks', [], { m: 1, h: 12, x: { tables: top.length, n: people, top: top.slice(0, 5) } });
+    const te = ev('thanks', [], { m: 1, h: 12, x: { tables: top.length, n: people, top: top.slice(0, 5) } });
+    for (let i = 0; i < gaps.length; i++) ev('argue', [gaps[i][0], gaps[i][1]], { m: 1, h: 15, p: T.H[T.P[gaps[i][2]].hh].pl, c: [te], x: { t: 'the way people live now', gap: 1 } });
     // Two Thanksgivings this year: the host died, and the children could not sit at one table.
     for (let i = 0; i < two.length; i++) { const a = tg[two[i][0]], b = tg[two[i][1]]; if (a && b && a.y === C.y && b.y === C.y) ev('twodinners', [a.h, b.h], { m: 3, h: 15, p: T.H[T.P[a.h].hh].pl, c: two[i][3] >= 0 ? [two[i][2], two[i][3]] : [two[i][2]], x: { a: a.n, b: b.n } }); }
     for (let i = 0; i < fights.length; i++) {

@@ -972,6 +972,7 @@
     const level = (hhs / Math.max(1, nh)) * clamp(Math.sqrt(nh / 95), 0.8, 1.12);
     Object.keys(SPEND).forEach((k) => share(k, level));
     share('bar', clamp(drink / Math.max(1, nh) * 5.2, 0.5, 1.4) * level); share('motel', 1);
+    leak += ST.awayTrade(T, spent, SPEND, level); // the supercenter in Milford and the parcels in the mail (S10-B, R55)
     T.spent = spent; T.leak = Math.round(leak); ST.kset(T, 'hhs').hhs = hhs;
   };
   // The Dollar Barn opens and a Shop Local side forms around the shops it hurts: their owners and the families who
@@ -993,7 +994,7 @@
   // How much of its normal trade a shop is doing this month (1 = normal), from local custom and from outside.
   X.trade = (pl) => {
     const T = ST.T, o = OUT[pl.k] != null ? OUT[pl.k] : 0.3, loc = T.spent && T.spent[pl.i] != null ? T.spent[pl.i] : 1;
-    const traffic = (T.flags.bypassOpen && ['diner', 'garage', 'motel', 'cafe', 'bar'].indexOf(pl.k) >= 0 ? 0.55 : 1) * (T.N && T.N.plant ? 1 : 0.93);
+    const traffic = (T.flags.bypassOpen && ['diner', 'garage', 'motel', 'cafe', 'bar'].indexOf(pl.k) >= 0 ? 0.55 : 1) * (T.N && T.N.plant ? 1 : 0.93) * (pl.k === 'diner' || pl.k === 'bar' ? 1 - 0.055 * ST.WY(ST.C.y).smart : 1); // (the smartphone years: more evenings at home, S10-B, R69)
     return (o * T.econ.x * traffic + (1 - o) * loc) * (pl.biz.pr || 100) / 100;
   };
   function prices() {
@@ -1194,7 +1195,8 @@
     let g = 0; const votes = [];
     pool.forEach((j) => { const yes = c.evd * 100 - ST.aff(j, def) / 2.5 + (def.rep < 0 ? 12 : 0) + (def.nat ? 0 : 8) - ST.famPts(def, 5) - ST.tagPts(j, def, 5) + Math.min(16, 4 * ST.witPts(c, def)) + rnd() * 45 > 62; votes.push(yes ? 1 : 0); if (yes) g++; });
     const guilty = g >= 5; c.jury = pool.map((j) => j.id); c.votes = votes; c.g = g; c.st = 'closed'; c.verdict = guilty ? 1 : 0; c.wrong = guilty && def.id !== c.cu ? 1 : 0;
-    c.vev = ev('verdict', [def.id].concat(c.jury), { m: 3, c: [c.cev], p: hall ? hall.i : undefined, h: 15, x: { k: c.k, cs: c.i, guilty: guilty ? 1 : 0, g: g, n: pool.length }, f: -2 });
+    c.vev = ev('verdict', [def.id].concat(c.jury), { m: 3, c: [c.cev], h: 15, x: { k: c.k, cs: c.i, guilty: guilty ? 1 : 0, g: g, n: pool.length, ct: 1 }, f: -2 });
+    ST.courtDay(def, pool, c.cev); // at the courthouse in Cedar Ridge (S10-B, R74)
     if (guilty) { ST.todo(C.day + 1, 'jail', { p: def.id, ev: c.vev, mo: c.k === 'arson' ? 24 + ri(36) : c.k === 'cook' ? 18 + ri(30) : c.k === 'assault' ? 3 + ri(9) : c.k === 'burglary' ? 10 + ri(14) : 6 + ri(8) }); if (c.wrong) ST.X.shift(def, TR.faith, -10, c.vev); if (c.wrong && c.cu >= 0 && P(c.cu)) P(c.cu).why.guilt = c.vev; else if (!c.wrong) outCase(c); }
     else { def.rep = clamp(def.rep + 8, -100, 100); if (def.id === c.cu && c.v >= 0 && here(P(c.v))) { ST.bump1(P(c.v), def, -40, -50); P(c.v).why['grudge' + def.id] = c.vev; } }
   }

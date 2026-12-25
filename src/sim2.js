@@ -23,7 +23,8 @@
   ST.learn = (q, r, ver, from, look) => {
     if (r.kn[q.id] != null) { if (from && r.dq && r.dq[q.id] && r.kn[q.id] === ver) ST.rehear(q, r, ver, from); return; }
     r.kn[q.id] = ver; (q.kn = q.kn || []).push(r.i); r.n++;
-    const v = r.v[ver], sev = SEV[r.k] || 5, T = ST.T, st = ST.stance0(q, r, ver, from, 0);
+    const v = r.v[ver], sev = ST.norm(r.k, q, ST.C.day), T = ST.T, // (S10-B, R75: by the year, their ways and the years they were young in)
+      st = ST.stance0(q, r, ver, from, 0);
     if (st === 0) v.w.forEach((id) => { const s = P(id); if (!s || s === q) return; ST.bump1(q, s, -sev, -sev); s.rep = clamp(s.rep - (sev > 0 ? 1 : -1), -100, 100); });
     else if (st === 1) { (r.dq || (r.dq = {}))[q.id] = 1; v.w.forEach((id) => { const s = P(id); if (!s || s === q) return; ST.bump1(q, s, -sev / 2, -sev / 2); }); }
     else ST.refused(q, r, ver, from, look);
@@ -46,6 +47,16 @@
   // How many are on the trail is kept on r.at under a symbol (never saved; counted again once after a save is opened).
   const ATN = Symbol('atn');
   const trailRoom = (r) => { const o = r.at; if (!o) return true; let n = o[ATN]; if (n === undefined) { n = 0; for (const k in o) n++; o[ATN] = n; } return n < 30; };
+  // A new version of a story: a little different, or with the wrong name in it. by: who bent it. Returns its number.
+  const bend = ST.bend = (r, ver, p, q) => {
+    const base = r.v[ver], nv = { w: base.w.slice(), tw: 1, by: p.id };
+    if (base.w.length > 1 && ch(0.45)) {
+      const swap = base.w.length - 1, old = P(base.w[swap]);
+      const pool = ST.T.live.map(P).filter((o) => o.sex === old.sex && o.id !== p.id && o.id !== q.id && base.w.indexOf(o.id) < 0 && Math.abs(age(o) - age(old)) < 12 && age(o) >= 18);
+      if (pool.length) { nv.w[swap] = pick(pool).id; nv.tw = 2; }
+    }
+    r.v.push(nv); return r.v.length - 1;
+  };
   // talk: 1 when it is passed on in a talk (ST.interact), whose place and hour go on the rumour trail (S1-C).
   function gossip(p, q, talk) {
     const T = ST.T; if (!p.kn || !p.kn.length) return;
@@ -66,15 +77,8 @@
     if ((aboutQ || r.k === 'blood') && r.ab.indexOf(q.id) >= 0) return; // nobody tells the guilty to their face
     const spouseOf = q.sp >= 0 && r.v[ver].w.indexOf(q.sp) >= 0;
     if (spouseOf && !(ST.aff(p, q) > 35 && p.t[TR.honest] > 50) && !ch(0.05)) return;
-    if (!aboutQ && !spouseOf && r.v.length < 4 && ch(0.07 + (100 - p.t[TR.honest]) / 700)) {
-      // The story changes in the telling.
-      const base = r.v[ver], nv = { w: base.w.slice(), tw: 1, by: p.id };
-      if (base.w.length > 1 && ch(0.45)) {
-        const swap = base.w.length - 1, old = P(base.w[swap]);
-        const pool = T.live.map(P).filter((o) => o.sex === old.sex && o.id !== p.id && o.id !== q.id && base.w.indexOf(o.id) < 0 && Math.abs(age(o) - age(old)) < 12 && age(o) >= 18);
-        if (pool.length) { nv.w[swap] = pick(pool).id; nv.tw = 2; }
-      }
-      r.v.push(nv); ver = r.v.length - 1;
+    if (!aboutQ && !spouseOf && r.v.length < 4 && ch((0.07 + (100 - p.t[TR.honest]) / 700) * (talk && ST.phones(p, q) ? 1.5 : 1))) {
+      ver = bend(r, ver, p, q); // the story changes in the telling (more over the phone, S10-B)
     }
     // The rumour trail (S1-C, play only): where and when the first 30 to hear it heard it.
     if (talk && !ST.coarse && trailRoom(r)) { const at = talkPlace(p, q), o = r.at || (r.at = {}); if (o[q.id] === undefined && o[ATN] !== undefined) o[ATN]++; o[q.id] = [at[0], at[1]]; }
@@ -255,7 +259,7 @@
     else if (d > 3.5 && a >= 16 && ch(0.03 * mul) && ch(ST.THIN.favor[ST.coarse ? 0 : 1])) { const at = talkPlace(p, q), fe = ev('favor', [p.id, q.id], { m: 1, p: at[0], h: at[1] }); ST.bump(p, q, 5, 4); ST.X.owe(p, q, fe); }
     // (S8-B, R39: two who ran with the same crowd at school pass on a little more.)
     // Whoever works the counter at the diner, the bar or the salon hears everything first and passes it on (S1-C).
-    if (a >= 13 && age(q) >= 13 && rnd() < (p.t[TR.nosy] + (p.ch && q.ch && p.ch.crowd && p.ch.crowd === q.ch.crowd ? 3 : 0)) / 230 * mul * (p.job && TALKJOB[T.L[p.job.pl].k] ? 1.5 : 1) * (T.chars && T.chars.busybody === p.id ? 1.3 : 1) && !(q.hc && q.hc.length && ST.X.hasCond(q, 'ears') && ch(0.5))) gossip(p, q, 1);
+    if (a >= 13 && age(q) >= 13 && rnd() < (p.t[TR.nosy] + (p.ch && q.ch && p.ch.crowd && p.ch.crowd === q.ch.crowd ? 3 : 0)) / 230 * mul * (p.job && TALKJOB[T.L[p.job.pl].k] ? 1.5 : 1) * (T.chars && T.chars.busybody === p.id ? 1.3 : 1) * (ST.phones(p, q) ? 1.2 : 1) && !(q.hc && q.hc.length && ST.X.hasCond(q, 'ears') && ch(0.5))) gossip(p, q, 1);
     cx.p = null;
   };
 
@@ -663,11 +667,11 @@
       const exp = (p.preg && p.preg.fa === q.id) || (q.preg && q.preg.fa === p.id);
       if ((mine < 12 || theirs < 12) && ch(exp ? 0.15 : 0.5) || (!exp && a < 19 && ch(ST.TUNE.split.v)) || (!exp && a >= 19 && Math.max(a, age(q)) < ST.WY(C.y).wedage - 2 && ch(ST.TUNE.splityoung.v))) {
         p.dt = -1; q.dt = -1; p.eng = q.eng = 0; ST.bump(p, q, -15, -8);
-        if (yrs > 0.4 || followed(p) || followed(q)) { const o = { m: yrs > 1.5 ? 2 : 1, x: { yrs: Math.round(yrs * 10) / 10 }, f: -1 }; ev('breakup', [p.id, q.id], yrs > 0.4 ? o : ST.fo(o, p.id, q.id)); }
+        if (yrs > 0.4 || followed(p) || followed(q)) { const o = { m: yrs > 1.5 ? 2 : 1, x: ST.secretPair(p, q, C.y) ? { yrs: Math.round(yrs * 10) / 10, s: 1 } : { yrs: Math.round(yrs * 10) / 10 }, f: -1 }; ev('breakup', [p.id, q.id], yrs > 0.4 ? o : ST.fo(o, p.id, q.id)); }
         return;
       }
       const lo = Math.min(a, age(q)), hi = Math.max(a, age(q));
-      if (lo >= ST.TUNE.wedMin.v && yrs > 0.7 && mine > 50 && theirs > 50 && ch((ST.TUNE.wed.v + yrs * ST.TUNE.wedyr.v) * ST.WY(C.y).wedx * (lo < ST.WY(C.y).wedage ? ST.TUNE.wedyoung.v : 1) * ST.tuneAt('wedYoung', C.y, hi) * (ST.single(p) || ST.single(q) ? 0.05 : 1) * ST.toneX('engage'))) {
+      if (lo >= ST.TUNE.wedMin.v && !ST.noWed(p, q, C) && yrs > 0.7 && mine > 50 && theirs > 50 && ch((ST.TUNE.wed.v + yrs * ST.TUNE.wedyr.v) * ST.WY(C.y).wedx * (lo < ST.WY(C.y).wedage ? ST.TUNE.wedyoung.v : 1) * ST.tuneAt('wedYoung', C.y, hi) * (ST.single(p) || ST.single(q) ? 0.05 : 1) * ST.toneX('engage'))) {
         if (!p.eng) ST.engage(p, q, null); // (sim10.js, S8-A)
       }
       if (p.sex !== q.sex) ST.umWeek(p, q);
@@ -678,13 +682,13 @@
       // Fall for somebody already known and liked.
       const ks = Object.keys(p.r); let best = null, bv = 18;
       for (let i = 0; i < ks.length; i++) { const q = P(+ks[i]), v = p.r[ks[i]][0] + rnd() * 25 - (a >= 18 ? Math.abs(ageGap(p, q)) * 1.5 : 0); if (v > bv && okPair(p, q)) { best = q; bv = v; } }
-      if (!best && ch(0.35)) { const q = P(T.live[ri(T.live.length)]); if (okPair(p, q)) best = q; }
+      if (!best && ch(0.35)) { const m = p.or === 's' ? T.live.filter((id) => okPair(p, P(id))) : T.live; if (!m.length) return; /* (someone who would want a woman, or a man, in a town this size knows who else there is, S10-B) */ const q = P(m[ri(m.length)]); if (okPair(p, q)) best = q; }
       if (!best || !ch(ready(best, age(best)))) return;
       p.cr = best.id; ST.bump1(p, best, 12, 4);
       if (ST.aff(best, p) + rnd() * 40 > 28) {
         p.dt = best.id; best.dt = p.id; p.dts = best.dts = C.day; p.cr = -1; best.cr = -1; p.eng = best.eng = 0; ST.bump(p, best, 14, 8);
-        const told = a >= 18 || ch(0.3), o = { m: a >= 18 ? 2 : 1, f: 2 };
-        if (told || followed(p) || followed(best)) ev('dating', [p.id, best.id], told ? o : ST.fo(o, p.id, best.id));
+        const told = a >= 18 || ch(0.3), o = { m: a >= 18 ? 2 : 1, f: 2 }, hs = ST.secretPair(p, best, C.y); if (hs) o.x = { s: 1 };
+        if (told || followed(p) || followed(best)) { const e = ev('dating', [p.id, best.id], told ? o : ST.fo(o, p.id, best.id)); if (hs && a >= 18) ST.hush(p, best, e); } // (two men or two women, in the years it could cost them everything: a secret, S10-B)
       }
     }
   }
@@ -789,7 +793,8 @@
     mo.kids.push(kid.id); if (fa) fa.kids.push(kid.id);
     ST.joinHH(kid, HH(mo));
     const e = ev('birth', [kid.id, mo.id].concat(fa ? [fa.id] : []), { m: 2, x: after >= 0 ? { after: after } : null, f: 3, h: ri(24) });
-    kid.bEv = e; T.yr.b++; ST.relive();
+    kid.bEv = e; if (ST.WY(C.y).hosp > 0 && (ST.WY(C.y).hosp >= 1 || rnd() < ST.WY(C.y).hosp)) kid.bp = 1; // born at the hospital in Milford (S10-B, R74)
+    T.yr.b++; ST.relive();
     { const hk = ST.HK.born; for (let i = 0; i < hk.length; i++) hk[i](kid, e); }
     keepHouse(mo, 0.6);
     mo.n[0] = Math.max(10, mo.n[0] - 25); mo.n[3] = Math.min(100, mo.n[3] + 20); if (fa) fa.n[3] = Math.min(100, fa.n[3] + 15);
@@ -865,8 +870,8 @@
     { const hh = h && h.hard != null ? h.hard : HH(s) && HH(s).hard != null ? HH(s).hard : null, he = hh != null ? T.ei[hh] : null; if (he && he.w.indexOf(p.id) >= 0 && he.w.indexOf(s.id) >= 0) causes = [hh].concat(causes.filter((c) => c !== hh)); } // (out of a hard house: the divorce says so, S8-C)
     // Two who grieve the same child very differently drift apart (S2-B, R11): the divorce names the death.
     const gg = ST.griefGap(p, s); if (gg > 0) causes = causes.concat([gg]);
-    const e = ev('divorce', [p.id, s.id], { m: 3, c: causes, x: Object.assign({ yrs: Math.round((C.day - (p.ms || C.day)) / 365), k: kind }, gg > 0 ? { why: 'grief' } : null), f: -3 });
-    T.yr.div++;
+    const e = ev('divorce', [p.id, s.id], { m: 3, c: causes, x: Object.assign({ yrs: Math.round((C.day - (p.ms || C.day)) / 365), k: kind, rc: ST.divorceCost(p, s, kind) }, gg > 0 ? { why: 'grief' } : null), f: -3 });
+    T.yr.div++; ST.divorceTalk(p, s, kind, T.ei[e].x.rc); // what it costs them in the town's eyes, by the year (S10-B, R75)
     p.sp = -1; s.sp = -1; p.sep = 0; s.sep = 0; p.ex.push(s.id); s.ex.push(p.id); ST.bump(p, s, -20, -20);
     p.why.divorce = e; s.why.divorce = e;
     let ln0 = 0;
@@ -1335,11 +1340,11 @@
       }
       return;
     }
-    const doc = ST.firstLot('clinic').biz.staff.some((id) => P(id).job.role === 'doctor');
+    const doc = ST.docFor(p); // a doctor at the clinic (only on Tuesdays once the county cut the rest, S10-B, R74)
     let q = a < 30 ? ST.TUNE.ill.v : ST.TUNE.illo.v * Math.exp(ST.TUNE.illk.v * (a - 30));
     if (p.sex === 'm') q *= ST.tuneAt('illM', a); // men fall ill more (S7-D, Y4)
     if (a < 85) q *= medEra(ST.WY(C.y).med, ST.TUNE.illera.v); // and everyone more before medicine got better
-    q *= (1 + p.drink * 0.5) * (doc ? 1 : 1.25) * (p.grief > 150 && a > 70 ? 2 : 1) * ST.X.risk(p) * (ST.creekRisk ? ST.creekRisk(p) : 1); // (the creek below the mill, S3 review)
+    q *= (1 + p.drink * 0.5) * (doc ? 1 : ST.noDoc(C.y)) * (p.grief > 150 && a > 70 ? 2 : 1) * ST.X.risk(p) * (ST.creekRisk ? ST.creekRisk(p) : 1); // (the creek below the mill, S3 review)
     // Winter is hardest on the old (S5-D, Y11: D.DMO, mean 1 over the year): the sudden deaths of those over 60 come
     // more in the cold months, while a long illness starts as often in any month (it ends months later, so weighting its
     // start put its deaths in the summer, and a flat start still left them a little under a quarter in the three cold months):

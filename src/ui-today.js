@@ -252,6 +252,7 @@
     const today = T.E.filter((e) => e.d === now.day && ST.visible(e, now) && !W.hushed(e)).length;
     h += label('Right now around town', null, btn('wheel', 'map', 'link', 'Map'));
     h += UI.almanac(A);
+    { const wh = W.whoHas().slice(0, 3); if (wh.length) h += '<div class="card whohas"><div class="lbl">Who has what</div>' + wh.map((x) => '<div class="kv"><span>' + esc(x.words) + '</span><b>' + x.n + ' of ' + x.of + ' homes</b></div>').join('') + '</div>'; } // (S10-B, R69)
     h += '<div class="list boxed">' + happening(A, 4).join('')
       + LOOK.row({ act: 'today', icon: 'chart', title: 'Today in numbers', sub: today ? (today === 1 ? 'One thing so far today' : today + ' things so far today') : 'Nothing yet today', end: today ? '<span class="link-ish">All ' + today + ' today</span>' : '' }) + '</div>';
     // coming up

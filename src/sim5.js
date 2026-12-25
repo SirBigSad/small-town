@@ -139,7 +139,7 @@
   // ---------- short absences (PLAN 1.5) ----------
   // p.out = [last day away, kind]: in the hospital, on a trip, at deer camp. Jobs, roles and the household stay (p.aw is
   // leaving town for good). The day after the last day, they are back.
-  const OUTWORDS = { hospital: 'in the hospital', trip: 'away on a trip', camp: 'at deer camp', court: 'at the county court' };
+  const OUTWORDS = { hospital: 'in the hospital', trip: 'away on a trip', camp: 'at deer camp', court: 'at the courthouse in Cedar Ridge' };
   ST.setOut = (p, until, kind) => { p.out = [until, kind]; ST.K(ST.T).out = null; };
   ST.isOut = (p, day) => !!p.out && (day == null ? ST.T.day : day) <= p.out[0];
   ST.outDay = (C) => {
@@ -299,6 +299,10 @@
       if (hour >= 15 && hour < 18 || (summer || wk) && hour >= 10 && hour < 18) { if (fall && p.sex === 'm' && a >= 14.4 && !wk && hour < 17 && !wx.gbad) return retAt(lotOf(T, look, 'school'), 'at practice', home); return r < 0.4 ? (p.mem && ST.fearOf(p, 'water') || wx.bad ? ret(home, 'at home') : retAt(lotOf(T, look, 'park'), 'at the park', home)) : r < 0.5 && a > 12 ? retAt(lotOf(T, look, 'pizza') >= 0 ? lotOf(T, look, 'pizza') : lotOf(T, look, 'diner'), 'hanging around', home) : ret(home, 'at home'); }
       return ret(home, hour >= 21 ? 'asleep' : 'at home');
     }
+    // The county commissioner at the courthouse in Cedar Ridge, weekdays nine to four; the doctor, once the county cut the
+    // clinic to Tuesdays, at the hospital in Milford the other days (S10-B, R74).
+    if (!wk && T.seat && T.seat.com === p.id && hour >= 9 && hour < 16 && !(look.hol && ST.holOff('hall', look.hol))) return ret(-2, 'at the courthouse in ' + T.seat.name);
+    if (!wk && T.flags.docTue && c.dow !== 2 && p.job && p.job.role === 'doctor' && hour >= 7 && hour < 17 && !(look.hol && ST.holOff('clinic', look.hol))) return ret(-2, 'at the hospital in Milford');
     // Out on strike (S9-C, R54): the picket line at the mill gate from seven to three.
     if (p.stk && !wk && hour >= 7 && hour < 15 && !(look.hol && ST.holOff('mill', look.hol))) return ret(T.millId, 'on the picket line');
     if (p.job && !p.stk) {

@@ -365,7 +365,7 @@
     return out;
   });
   law('p-owner', 'p', 'Every open business has its owner here', 1, 'state', (T) => {
-    const out = []; T.L.forEach((l) => { if (!l.biz) return; if (l.own >= 0 && l.biz.pub == null && (!herep(T.P[l.own]) || !T.P[l.own].job || T.P[l.own].job.pl !== l.i)) out.push({ who: [l.own], what: 'the owner of ' + ST.plName(l) + ', ' + nm(T.P[l.own]) + ', is gone or works somewhere else' }); if (!l.biz.pub && !l.biz.closed && l.own < 0 && l.k !== 'mill' && l.k !== 'dollar' && !l.corp) out.push({ who: [], what: ST.plName(l) + ' is open with no owner' }); }); return out;
+    const out = []; T.L.forEach((l) => { if (!l.biz) return; if (l.own >= 0 && l.biz.pub == null && (!herep(T.P[l.own]) || !T.P[l.own].job || T.P[l.own].job.pl !== l.i)) out.push({ who: [l.own], what: 'the owner of ' + ST.plName(l) + ', ' + nm(T.P[l.own]) + ', is gone or works somewhere else' }); if (!l.biz.pub && !l.biz.closed && l.own < 0 && l.k !== 'mill' && l.k !== 'dollar' && !l.corp && !l.chain) out.push({ who: [], what: ST.plName(l) + ' is open with no owner' }); }); return out;
   });
   law('p-overfull', 'p', 'No apartment house or trailer park holds more than it has room for', 1, 'state', (T) => T.L.filter((l) => (l.k === 'apts' || l.k === 'trailer') && l.hh.length > l.cap).map((l) => ({ who: [], what: ST.plName(l) + ' holds ' + l.hh.length + ' households but has room for ' + l.cap })));
   law('p-two-hh', 'p', 'One household to a house', 1, 'state', (T) => T.L.filter((l) => l.k === 'home' && l.hh.length > 1).map((l) => ({ who: l.hh.map((i) => (T.H[i] ? T.H[i].m[0] : null)).filter((x) => x != null), what: 'two households in one house on ' + l.st })));

@@ -109,7 +109,7 @@
   // Opening hours the simulation does not keep (it keeps ST.OPEN, which wins where it has the kind), and the days a place
   // is open (bit d for weekday d, Sunday 0).
   Z.HRS = { bank: [9, 15], pharmacy: [9, 18], clinic: [8, 17], garage: [8, 17], hall: [8, 17] };
-  Z.DAYS = { bank: 62, hall: 62, clinic: 62, pharmacy: 126, garage: 126 };
+  Z.DAYS = { library: 62, grocery: 62, dollar: 62, bank: 62, hall: 62, clinic: 62, pharmacy: 126, garage: 126 };
   Z.openAt = (l, h, dow, day) => {
     if (!l || l.ruin || (l.biz && l.biz.closed)) return false;
     // Shut for the holiday (S5-A): the bank and the shops on Christmas, the pharmacy on Thanksgiving.
@@ -120,7 +120,7 @@
   const RXK = { heart: 1, bp: 1, sugar: 1, lungs: 1, arth: 1 };
   // (care, S7 review: someone looking after a mother, father or husband in another house goes over most days; R32's
   // caring showed in neither day)
-  const ERK = { bill: ['bank', 'paying the bills'], rx: ['pharmacy', 'picking up a prescription'], rxfor: ['pharmacy', 'picking up medicine'], chk: ['clinic', 'at the doctor for a check-up'], truck: ['garage', 'getting the truck looked at'], care: ['home', 'looking in on'] };
+  const ERK = { bill: ['bank', 'paying the bills'], mail: [null, 'mailing off the bills'], rx: ['pharmacy', 'picking up a prescription'], rxfor: ['pharmacy', 'picking up medicine'], chk: ['clinic', 'at the doctor for a check-up'], truck: ['garage', 'getting the truck looked at'], care: ['home', 'looking in on'] };
   Z.HRS.home = Z.HRS.trailer = [9, 21];
   Z.ERK = ERK;
   // The first weekday a place of this kind is open on or after the target day of the month (target 1-28).
@@ -130,6 +130,8 @@
     for (let n = 0; n < 4 && !(ok & (1 << dow)); n++) { d++; dow = (dow + 1) % 7; }
     return d === c.d;
   };
+  // Where the mail goes out: the post office at the library, or the counter it became (S10-B, R74).
+  const postLot = (T) => { const l = T.L[T.flags.post]; return T.flags.post == null ? lotK(T, 'library') : l && !(l.biz && l.biz.closed) && ['grocery', 'dollar', 'hall'].indexOf(l.k) >= 0 ? l.i : lotK(T, 'hall'); };
   const lotK = (T, k) => { for (let i = 0; i < T.L.length; i++) { const l = T.L[i]; if (l.k === k && !(l.biz && l.biz.closed) && !l.ruin) return i; } return -1; };
   // The houred events of each person that day: { id: [{ i, k, h, pl }] }, one pass over the day's events.
   const LONGEV = { wedding: 1, funeral: 1, vote: 1, graduated: 1, pageant: 1, election: 1 };
@@ -177,6 +179,7 @@
     for (let i = 0; i < T.H.length; i++) {
       const h = T.H[i]; if (!h || h.gone || !h.m || !h.m.length) continue;
       if (lot('bank') >= 0 && onDay(cd, 1 + Math.floor(Z.h('bill', h.i, ym) * 10), 'bank')) byHH(h, 'bill', lot('bank'), 0, null);
+      if (lot('bank') < 0) { const po = postLot(T); if (po >= 0 && onDay(cd, 1 + Math.floor(Z.h('bill', h.i, ym) * 10), T.L[po].k)) byHH(h, 'mail', po, 0, null); } // (no bank left: the bills go in the mail)
       if (h.truck && lot('garage') >= 0 && (day + Math.floor(Z.h('truck', h.i) * 120)) % 120 === 0 && (Z.DAYS.garage & (1 << cd.dow))) byHH(h, 'truck', lot('garage'), 0, null);
     }
     for (let i = 0; i < T.live.length; i++) {
@@ -191,7 +194,7 @@
         const e = p.ill.ev != null ? T.ei[p.ill.ev] : null;
         if (e && day > e.d && (day - e.d) % 7 === 1 && (Z.DAYS.pharmacy & (1 << cd.dow))) byHH(T.H[p.hh], 'rxfor', lot('pharmacy'), 'ill', p.id);
       }
-      if (hc.length && lot('clinic') >= 0 && canGo(T, p, day) && (day + Math.floor(Z.h('chk', p.id) * 91)) % 91 === 0 && (Z.DAYS.clinic & (1 << cd.dow))) add(p, 'chk', lot('clinic'), -1);
+      if (hc.length && lot('clinic') >= 0 && canGo(T, p, day) && (T.flags.docTue ? cd.dow === 2 && (Math.floor(day / 7) + Math.floor(Z.h('chk', p.id) * 13)) % 13 === 0 : (day + Math.floor(Z.h('chk', p.id) * 91)) % 91 === 0 && (Z.DAYS.clinic & (1 << cd.dow)))) add(p, 'chk', lot('clinic'), -1);
     }
     // Looking in on the one they care for, in another house, on about four days in seven.
     if (ST.caringNow) for (let i = 0; i < T.live.length; i++) {
@@ -371,7 +374,7 @@
       const x = out.list[n], p = T.P[out.id != null ? out.id : x[4]], pl = x[0], h = x[1];
       if (!ERK[x[2]]) return 'an errand of an unknown kind ' + x[2];
       if (!Z.openAt(T.L[pl], h, dow, day)) return 'an errand at ' + ST.plName(T.L[pl]) + ' at ' + h + ', when it is shut';
-      if (x[2] === 'care' ? homeOf(T, T.P[x[3]]) !== pl : T.L[pl].k !== ERK[x[2]][0]) return 'an errand for the ' + ERK[x[2]][0] + ' at ' + ST.plName(T.L[pl]);
+      if (x[2] === 'care' ? homeOf(T, T.P[x[3]]) !== pl : x[2] === 'mail' ? pl !== postLot(T) : T.L[pl].k !== ERK[x[2]][0]) return 'an errand for the ' + ERK[x[2]][0] + ' at ' + ST.plName(T.L[pl]);
       if (!gap(T, p, day, h, homeOf(T, p))) return ST.full(p) + '’s errand at ' + h + ' is over something decided';
       const k = p.id + ':' + h; if (seen[k]) return ST.full(p) + ' has two errands at ' + h; seen[k] = 1;
     }

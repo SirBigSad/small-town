@@ -76,6 +76,7 @@
   UI.hhMore = (A, h0, pl) => {
     const now = A.now(); let h = '<div class="shead"><span class="lbl">Belongings</span></div><div class="card">';
     h += kv('In the driveway', h0.truck ? (ST.W && ST.W.truck ? ST.W.truck(h0) : 'A ’' + String(h0.truck.y).slice(2) + ' ' + h0.truck.mk) + /* S6-B: the colour the town knows it by */ (h0.truck.c < 25 ? ', on its last legs' : h0.truck.c < 55 ? ', rough but running' : ', runs fine') : 'Nothing. They walk or catch rides.');
+    { const tc = ST.W.hasTech(h0); if (tc) h += kv('Has', esc(tc)); } // (S10-B, R69)
     // A teen's first car (S8-B, R39).
     if (h0.truck2 && P(h0.truck2.who)) h += kv(esc(P(h0.truck2.who).fn) + '’s first car', cap(ST.truckW(h0.truck2)));
     if (pl && (pl.k === 'home' || pl.k === 'farm') && pl.cd != null) h += kv('The house', pl.cd > 75 ? 'Well kept' : pl.cd > 50 ? 'Lived in' : pl.cd >= 35 ? 'Showing its age' : '<span class="tag role" style="margin-left:0">' + (pl.cd > 25 ? 'Needs work' : 'Falling apart') + '</span>') + bar(pl.cd, pl.cd < 30 ? 'var(--trouble)' : 'var(--family)') + (pl.k === 'home' ? kv('Worth about', money(X.value(pl))) + (h0.own ? kv('Property tax', money(Math.round(X.value(pl) * 0.0165 * ST.T.bud.rate)) + ' a year') : '') : '');
@@ -104,6 +105,12 @@
   UI.placeMore = (A, l) => {
     const T = ST.T, now = A.now(), b = l.biz; let h = '';
     // Whose land a farm is (S9-C, R52), and the mill hands' union (R54).
+    // Bought from outside (S10-B, R55), the post office counter and the Tuesday doctor (R74).
+    { const ce = l.chain ? T.ei[l.chain] : null, be = l.k === 'bank' && T.bank && T.bank.sold ? T.ei[T.bank.sold] : null, L = [];
+      if (ce) L.push([ce.i, 'Bought by a chain in ' + ST.year(ce.d) + '. It was ' + ce.x.was + '.']); if (be) L.push([be.i, 'Bought by a bigger bank in ' + ST.year(be.d) + '. It was ' + be.x.was + '.']);
+      (T.lost || []).forEach((x) => { if (x[0] === 'post' && T.flags.post === l.i) L.push([x[1], 'The post office counter has been here since ' + x[2] + '.']); if (x[0] === 'doctor' && l.k === 'clinic') L.push([x[1], 'A doctor only on Tuesdays since ' + x[2] + '.']); });
+      const cm = l.k === 'hall' ? ST.W.commissioner() : null; if (cm) L.push([cm.ev, ST.full(cm.p) + ' has been the county commissioner since ' + cm.since + ', at the courthouse in ' + T.seat.name + ' on weekdays.']);
+      if (L.length) h += '<div class="card outside">' + L.map((x) => T.ei[x[0]] ? btn('event', x[0], 'strainwhy', esc(x[1])) : '<div class="ctext">' + esc(x[1]) + '</div>').join('') + '</div>'; }
     if (l.k === 'farm') { const f = ST.W.farmCard(l); if (f) h += shead('The land') + '<div class="card"><div class="ctitle">' + esc(f.title) + '</div>' + f.rows.map((x) => kv(x[0], esc(x[1]))).join('') + '</div>'; }
     return h + placeMore2(A, l);
   };
@@ -182,6 +189,7 @@
     let h = head('Case · ' + ST.year(c.d), ST.CASEWORD[c.k].replace(/^./, (x) => x.toUpperCase()) + (c.pl != null && T.L[c.pl] ? ' at ' + ST.plName(T.L[c.pl]) : ''), null, true);
     if (e) h += '<div class="card tight">' + erow(e, now, true) + '</div>';
     h += '<div class="card hot"><div>' + (c.fixed || (c.verdict && c.def === c.cu) ? '<span class="tag">The truth</span>' : secret) + '</div><div class="ctitle">' + (cu ? linked(LINK.p(cu.id)) + ' did it.' : 'Nobody did it. It was an accident.') + '</div>' + (c.wrong && c.fixed ? '<div class="ctext">' + linked(LINK.p(c.def)) + ' was convicted of it first. The truth came out later.</div>' : c.wrong ? '<div class="ctext">The wrong person was convicted.</div>' : c.st === 'cold' && cu ? '<div class="ctext">The police never worked it out.</div>' : c.verdict === 0 && c.def === c.cu ? '<div class="ctext">The jury let ' + ST.pro(cu, 'him') + ' go.</div>' : '') + '</div>';
+    { const v = T.E.find((x) => x.k === 'verdict' && x.x.cs === c.i && x.x.ct); if (v) h += '<div class="note">Tried at the courthouse in Cedar Ridge.</div>'; else if (c.st === 'trial') h += '<div class="note">The trial will be at the courthouse in Cedar Ridge.</div>'; } // (S10-B, R74)
     h += shead('What the police think');
     h += '<div class="card">' + kv('Status', c.st === 'open' ? 'Open' : c.st === 'trial' ? 'Charged, waiting for trial' : c.st === 'cold' ? 'Gone cold' : c.wrong && c.fixed ? 'Closed. The first conviction was wrong.' : c.verdict ? 'Closed with a conviction' : 'Closed, nobody convicted') + kv('Questioned', c.sus.length ? c.sus.map(nm).join(', ') : 'Nobody yet') + (c.def != null ? kv('Charged', nm(c.def)) : '') + (c.evd != null ? kv('The evidence', c.evd > 0.65 ? 'Strong' : c.evd > 0.4 ? 'Fair' : 'Thin') : '') + '</div>';
     // Witnesses (S6-B, R25): who told the police what they saw; a false one is marked for the player alone.

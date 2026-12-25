@@ -664,6 +664,20 @@
     memorial: (e, F) => F.p(e.w[0]) + '’s name was read out in Founders Park' + (e.x.first ? '. It is the first one on the stone' : ' and cut into the stone. ' + (e.x.n === 2 ? 'There are two now' : 'There are ' + nWord(e.x.n).toLowerCase() + ' now')) + '.',
     warhome: (e, F) => F.p(e.w[0]) + ' came home from ' + fromW(e.x.war) + ' quieter.'
   });
+  // S10-B (R69, R55, R74): what the years bring into a house, Main St against the world, and the county.
+  const CUTW = { post: 'the post office will close next year', doctor: 'the clinic will have a doctor only on Tuesdays from next year', bank: 'the branch here will close next year' };
+  Object.assign(TXT, {
+    firsttv: (e, F, T) => (e.x.moon ? F.p(e.w[0]) + ' had bought the first color television on ' + e.x.st + ' in time for the moon landing. The whole street crowded into the front room to watch.' : F.p(e.w[0]) + ' got the first color television on ' + e.x.st + '. The whole street crowded into the front room to watch.'),
+    bigbox: (e, F, T) => 'A supercenter opened in ' + (T.N ? T.N.name : 'Milford') + '.',
+    chainbuy: (e, F, T) => F.p(e.w[0]) + ' sold ' + e.x.was + ' to a chain' + (e.x.yrs >= 2 ? ' after ' + e.x.yrs + ' years' : '') + '. The sign says ' + e.x.nn + ' now.' + (e.w[1] != null ? ' ' + F.p(e.w[1]) + ' had worked there longest, and was let go first.' : ''),
+    bankbought: (e, F) => 'A bigger bank bought ' + e.x.was + '. The sign says ' + e.x.nn + ' now' + (e.w[0] != null ? ', and ' + F.p(e.w[0]) + ' is out of a job there' : '') + '.',
+    cutback: (e) => (e.x.v === 'bank' ? 'The bank says ' : 'The county says ') + CUTW[e.x.v] + (e.x.ag ? ', and this time it means it' : '') + '.',
+    serviceloss: (e, F, T) => (e.x.v === 'post' ? 'The post office moved into ' + ST.plName(T.L[e.p]) + '.' + (e.w[0] != null ? ' ' + F.p(e.w[0]) + (e.x.yrs >= 2 ? ' had run the old one for ' + e.x.yrs + ' years.' : ' had run the old one.') : '') : e.x.v === 'doctor' ? 'The clinic has a doctor only on Tuesdays now. The other days it’s the drive to ' + (T.N ? T.N.name : 'Milford') + '.' : 'The bank closed its branch here' + (e.w.length ? '. ' + (e.w.length === 1 ? F.p(e.w[0]) : ST.list(e.w.map((id) => F.p(id)))) + ' lost the job' : '') + '.'),
+    countyrace: (e, F) => (e.x.won ? F.p(e.w[0]) + (e.x.again ? ' was elected county commissioner again, ' : ' was elected county commissioner over ') + (e.x.again ? 'over ' : '') + e.x.opp + ', ' + e.x.pct + ' percent to ' + (100 - e.x.pct) + '.' + (e.x.road ? ' The county road is getting fixed.' : '') : F.p(e.w[0]) + ' ran for county commissioner and lost to ' + e.x.opp + ', ' + (100 - e.x.pct) + ' percent to ' + e.x.pct + '.')
+  });
+  { const o = TXT.argue; TXT.argue = (e, F, T) => (e.x.gap ? F.p(e.w[0]) + ' and ' + F.p(e.w[1]) + ' got into it at the Thanksgiving table about ' + e.x.t + '.' : o(e, F, T)); }
+  { const o = TXT.verdict; TXT.verdict = (e, F, T) => (e.x.ct ? o(e, F, T).replace(/^A jury /, 'At the courthouse in Cedar Ridge, a jury ') : o(e, F, T)); }
+  Object.assign(CAT, { firsttv: 'town', bigbox: 'money', chainbuy: 'money', bankbought: 'money', cutback: 'town', serviceloss: 'town', countyrace: 'town' });
   Object.assign(CAT, { recordwx: 'weather', wellsdry: 'weather', creeklow: 'weather', dryend: 'weather', boughtout: 'town', bench: 'town', worldday: 'town', worldpeace: 'family', draftnight: 'town', pulledstrings: 'gossip', drafted: 'town', ran: 'family', killedaway: 'loss', missing: 'loss', memorial: 'town', warhome: 'loss' });
   Object.assign(CAT, { landloan: 'money', farmhurt: 'loss', harvestbee: 'town', farmsplit: 'family', landsold: 'money', farmauction: 'money', pennyauction: 'town', unionvote: 'work', strike: 'work', crossed: 'work', strikefund: 'town', strikeend: 'work' });
   Object.assign(CAT, { injured: 'school', offer: 'school', coachfired: 'school', project: 'family', champion: 'town', auction: 'town', fairqueen: 'town', derby: 'town', summerjob: 'work', firstcheck: 'money', firedsummer: 'work', summerend: 'work', jubilee: 'town', capsule: 'town', capsuleopen: 'town' });
@@ -901,6 +915,11 @@
     churchsplit: (e, p) => (mine(e, p) ? 'Looked out at the empty pews this morning. I know why.' : 'We won’t be going back there. ' + CHN(e.x.to) + ' from now on.'),
     switched: (e, p) => (mine(e, p) ? 'First Sunday at ' + CHN(e.x.to) + '. Different hymnals. ' + nm1(e.w[1]) + ' won’t talk about it.' : nm1(e.w[0]) + ' sits somewhere else on Sundays now. I kept the seat anyway.'),
     adopted: (e, p) => (mine(e, p) ? 'Took flowers up to ' + nm1(e.w[1]) + '’s grave. Nobody else does. Somebody should.' : ''),
+    firsttv: (e, p) => (e.x.moon ? 'Half the street was on our carpet to see the men on the moon. In color, except the moon is gray anyway.' : 'The color set came. I counted fourteen people in the front room. Somebody’s kid licked the screen.'),
+    chainbuy: (e, p) => (mine(e, p) ? 'Signed the papers today. They sent a man with a good pen. I left the bell over the door.' : 'They have a chart for how many of us the store needs. I wasn’t on the chart.'),
+    bankbought: () => 'The new people came with a box for my desk things. They got my name wrong twice.',
+    serviceloss: (e) => (e.x.v === 'post' ? 'Took the last of the pigeonholes down. I knew every box by its key.' : e.x.v === 'doctor' ? 'Tuesdays only, from now on. People will wait until Tuesday. That’s what scares me.' : 'They counted the drawer and turned the lights off. That was the bank.'),
+    countyrace: (e) => (e.x.won ? 'I won it. ' + e.x.pct + ' percent. Now I have to drive to Cedar Ridge every morning.' : 'Lost. I shook hands with people in four towns who had never heard of me.'),
     wellsdry: () => 'The pump sucked air this morning. We’re hauling water from town in milk cans.',
     boughtout: (e, p) => (e.x.no ? 'They came about the house. I made them coffee and told them no. I’ll go out of here feet first.' : 'Handed over the keys. They’ll knock it down and let the grass grow. I took the doorknob off the back door.'),
     worldpeace: (e, p) => 'Stood next to ' + nm1(e.w[0] === p.id ? e.w[1] : e.w[0]) + ' the whole time. Neither of us said a word about the other thing. It seemed small.',
@@ -1374,6 +1393,7 @@
     const OLD = 'set in old ways', NEW = 'wants change';
     switch (k) {
       case 'stoplight': return [[25 - trad * 0.3, NEW, OLD], [rem('crash') ? 30 : 0, 'remembers the wreck', '']];
+      case 'keepit': { const is = T.council.issues.find((i) => i.k === 'keepit'), v = is ? is.svc : ''; return [[(trad - 50) / 3, 'wants things left as they are', NEW], [a > 62 ? 12 : 0, 'can’t be driving to the next town for it', ''], [v === 'doctor' && (p.ill || (p.hc && p.hc.length)) ? 14 : 0, 'needs the doctor', ''], [job && job.k === (v === 'bank' ? 'bank' : v === 'doctor' ? 'clinic' : 'library') ? 40 : 0, 'works there', ''], [is && is.ag ? -30 : -6, '', is && is.ag ? 'fought it once already' : 'doubts the county will listen'], [B.cash < 30000 ? -30 : 0, '', 'the cost'], [-(100 - t[TR.nerve]) / 8, '', 'doubts it']]; }
       case 'levy': return [[t[TR.kind] / 5 - 12, 'big-hearted', 'tight with money'], [kidsSchool ? 32 : 0, 'has kids in school', ''], [broke ? -25 : 0, '', 'money is tight'], [p.st === 'retired' ? -10 : 0, '', 'retired']];
       case 'taxbreak': return [[p.job && p.job.pl === T.millId ? (owner ? 100 : 28) : -14, owner ? 'owns the mill' : 'works at the mill', 'not a mill family'], [(p.mv || 0) / 4, 'trusts the mill', 'blames the mill']];
       case 'curfew': return [[trad * 0.6 - 22, 'old-fashioned', 'easygoing'], [kidsAged(p, 14, 19) ? -10 : 0, '', 'has teenagers']];

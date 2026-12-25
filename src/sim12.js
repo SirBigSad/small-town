@@ -1,7 +1,8 @@
 // Small Town: the weather's memory, droughts and floods, world days and the draft (PLAN S10). Part of the simulation: a
 // change here raises ST.SIM. S10-A: every year has a character of its own and the town keeps its records (R71), a
 // drought can last and a flood leaves marks (R72), where everybody was on the days the whole country stopped (R70),
-// and the draft and the boys who went (R68). Loaded after sim11.js, before sim13.js.
+// and the draft and the boys who went (R68). S10-B: what the
+// years bring into a house (R69), Main St against the world (R55), the county (R74), and manners by the decade (R75). Loaded after sim11.js, before sim13.js.
 (function (ST) {
   'use strict';
   const D = ST.D, X = ST.X, TR = D.TR, ch = ST.ch, ri = ST.ri, rnd = ST.rnd, pick = ST.pick;
@@ -302,6 +303,245 @@
     if (!p.drink && ch(0.5)) p.drink = 1;
   };
 
+  // ======================= What the years bring into a house (R69) =======================
+  // h.tech: a bit for each thing a house has (D.TECH). Each house has its own place in the line for each thing (techAt, 0
+  // to 1: a hash, and the money put by, how set in their ways and how old its grown-ups are) and gets it, one roll a month,
+  // once as large a share of the country has it (D.ERA). A black and white television was already nearly everywhere by
+  // 1966; the party lines go the other way, taken out one by one until 1980. A house just begun starts with what a house
+  // like it would have (techNow; never rolls), and so does every house of an old save.
+  const TECH = D.TECH, TBIT = {}; TECH.forEach((t) => { TBIT[t[0]] = t[1]; });
+  const share = (w, t) => (t[0] === 'tv' ? Math.min(0.98, 0.92 + (w.y - 1966) * 0.002) : w[t[3]]);
+  const techEase = (T, h) => {
+    let tr = 0, old = Infinity, n = 0; for (let i = 0; i < h.m.length; i++) { const p = T.P[h.m[i]]; if (ST.age(p, T.day) < 18) continue; tr += p.t[TR.trad]; n++; if (p.b < old) old = p.b; }
+    if (!n) return 0.5; const a = (T.day - old) / 365.25;
+    return clamp(0.45 - (h.sav || 0) / 120000 + (tr / n - 50) / 160 + (a - 45) / 110, 0, 1);
+  };
+  const techAt = (T, h, t, ez) => (t[0] === 'tv' ? 0.97 * ST.hashK(T.seed, h.i, 'tv') : 0.02 + 0.75 * ST.hashK(T.seed, h.i, t[0]) + 0.4 * (t[0] === 'party' ? 1 - ez : ez));
+  const techNow = (T, h) => { const w = ST.WY(ST.year(T.day)), ez = techEase(T, h); let b = 0; for (let i = 0; i < TECH.length; i++) if (share(w, TECH[i]) > techAt(T, h, TECH[i], ez)) b |= TECH[i][1]; return b; };
+  ST.hasTech = (h, k) => !!(h && h.tech && h.tech & TBIT[k]);
+  // Two people who can reach each other from their pockets. Pure.
+  ST.phones = (p, q) => { const T = ST.T, a = p.hh >= 0 ? T.H[p.hh].tech : 0, b = q.hh >= 0 ? T.H[q.hh].tech : 0; return !!(a & 96 && b & 96); };
+  const streetHas = (T, st, h) => { for (let i = 0; i < T.L.length; i++) { const l = T.L[i]; if (l.st !== st || !l.hh || !l.hh.length) continue; for (let j = 0; j < l.hh.length; j++) { const o = T.H[l.hh[j]]; if (o !== h && !o.gone && o.tech & 2) return true; } } return false; };
+  // The first color television on a street (T.sts[street].tv, once a street, only while it was news: to 1978).
+  function firstTv(T, C, h, cause) {
+    const l = T.L[h.pl], s = l && T.sts ? T.sts[l.st] : null; if (!s || s.tv) return;
+    const had = C.y > 1978 || streetHas(T, l.st, h); s.tv = 1; if (had) return;
+    const o = ST.adults(h)[0]; if (!o) return;
+    const e = ev('firsttv', [o.id], { m: 2, h: cause > 0 ? 21 : 19, p: l.i, c: cause > 0 ? [cause] : [], x: { st: l.st, moon: cause > 0 ? 1 : 0 }, f: 2 }); s.tv = e;
+    if (ST.nbHH) ST.nbHH(h).forEach((x) => { const n = ST.adults(typeof x === 'number' ? T.H[x] : x)[0]; if (n) ST.bump(n, o, 5, 2); });
+  }
+  // The nosiest grown-up of a house, over a line of 60.
+  const nosy = (T, h) => { let b = null; for (let i = 0; i < h.m.length; i++) { const p = T.P[h.m[i]]; if (p.t[TR.nosy] > 60 && (!b || p.t[TR.nosy] > b.t[TR.nosy]) && ST.age(p, T.day) >= 18 && here(p) && !p.out) b = p; } return b; };
+  ST.hook('hh', (h) => {
+    const T = ST.T, C = ST.C; if (h.pl < 0) return;
+    if (h.tech == null) { ST.kset(h, 'tech').tech = techNow(T, h); if (h.tech & 2) firstTv(T, C, h, -1); }
+    const w = ST.WY(C.y); let ez = -1, go = null;
+    for (let i = 1; i < TECH.length; i++) {
+      const t = TECH[i], s = share(w, t), has = (h.tech & t[1]) !== 0; if (t[0] === 'party' ? !has : has || !s) continue;
+      if (ez < 0) ez = techEase(T, h);
+      if (t[0] === 'party' ? s < techAt(T, h, t, ez) : s > techAt(T, h, t, ez)) { go = t; break; }
+    }
+    if (go && ch(0.12)) { h.tech = h.tech ^ go[1]; if (go[0] === 'color') firstTv(T, C, h, -1); }
+    // Listening in on the party line: a story about somebody, heard crooked.
+    if (h.tech & 128 && ch((ST.TEST.party || 1) / 200)) {
+      const p = nosy(T, h), st = T.L[h.pl].st, c = []; if (!p) return;
+      for (let i = 0; i < T.L.length; i++) { const l = T.L[i]; if (l.st !== st || !l.hh) continue; for (let j = 0; j < l.hh.length; j++) { const o = T.H[l.hh[j]]; if (o !== h && o.tech & 128) for (let k = 0; k < o.m.length; k++) if (T.P[o.m[k]].kn && T.P[o.m[k]].kn.length && age(T.P[o.m[k]]) >= 16) c.push(o.m[k]); } }
+      if (!c.length) return; const q = T.P[c[ri(c.length)]], r = T.R[q.kn[ri(q.kn.length)]];
+      if (!r || r.dead || r.old || r.kn[p.id] != null || r.ab.indexOf(p.id) >= 0 || r.v[r.kn[q.id]] === undefined || r.v[r.kn[q.id]].dead) return;
+      ST.learn(p, r, r.v.length < 4 ? ST.bend(r, r.kn[q.id], p, q) : r.kn[q.id], null);
+    } else if (h.tech & 16 && ch(1 / 12)) { // and, with the internet, from people they never sit down with
+      const p = nosy(T, h), q = p ? T.P[T.live[ri(T.live.length)]] : null; if (q && q !== p && here(q) && age(q) >= 16 && q.hh >= 0 && T.H[q.hh].tech & 16) ST.gossip(q, p);
+    }
+  });
+  // The night of the moon: whoever on a street without one was nearest to buying a color set has bought it for this.
+  ST.hook('day', (C) => {
+    if (C.y !== 1969 || C.m !== 6 || C.d !== 20) return; const T = ST.T;
+    let e = null; for (let i = T.E.length - 1; i >= 0 && T.E[i].d === C.day; i--) if (T.E[i].k === 'worldday') e = T.E[i]; if (!e) return;
+    let b = null, bv = 9; for (let i = 0; i < T.H.length; i++) { const h = T.H[i]; if (h.gone || !h.m.length || h.pl < 0 || h.tech & 2) continue; const s = T.sts && T.sts[T.L[h.pl].st]; if (!s || s.tv || streetHas(T, T.L[h.pl].st, h)) continue; const v = techAt(T, h, TECH[1], techEase(T, h)); if (v < bv) { bv = v; b = h; } }
+    if (b) { ST.kset(b, 'tech').tech = (b.tech || 1) | 2; firstTv(T, C, b, e.i); }
+  });
+
+  // ======================= Main St against the world (R55) =======================
+  // The Dollar Barn (sim3.js) and the bypass are in town; the rest comes from outside. A supercenter opens in Milford
+  // once, in a year between 1988 and 1996 (T.flags.bbq 1 once it is planned, 2 when it was there before the town's story
+  // began; T.flags.bigbox its event): from then on 15 cents of every dollar the grocery, the hardware store, the pharmacy
+  // and the thrift store would have had are spent there. A chain buys one shop (l.chain its event) and a bigger bank buys
+  // the bank (T.bank.rule 1: nobody's feelings count any more). And the parcels: up to 8 cents more a dollar.
+  const BOX = { grocery: 1, hardware: 1, pharmacy: 1, thrift: 1 }, MAIL = { hardware: 1, pharmacy: 0.6, thrift: 1, florist: 0.6, feed: 0.5, grocery: 0.25, bakery: 0 };
+  ST.boxOn = (T) => !!(T.flags.bigbox || T.flags.bbq === 2);
+  ST.awayTrade = (T, spent, SPEND, level) => {
+    const bb = ST.boxOn(T) ? 0.15 : 0, on = 0.08 * ST.WY(ST.C.y).online; if (!bb && !on) return 0;
+    let leak = 0; for (const i in spent) { const k = T.L[i].k, f = (BOX[k] ? bb : 0) + (MAIL[k] || 0) * on; if (!f) continue; const v = spent[i] * f; spent[i] -= v; leak += v * (SPEND[k] || 60) * 85; }
+    return leak;
+  };
+  // A line for Milford's news (T.N.news, as neighbor() in sim4.js writes them).
+  const milford = (T, t) => { if (!T.N) return; T.N.news.push([ST.C.y, t]); if (T.N.news.length > 8) T.N.news.shift(); };
+  const lastK = (T, k, days) => { for (let i = T.E.length - 1; i >= 0 && T.E[i].d > T.day - days; i--) if (T.E[i].k === k) return T.E[i].i; return -1; };
+  const some = (T, key, n) => ST.C.day + 20 + Math.floor(ST.hashK(T.seed, key, ST.C.y) * (n || 300));
+  ST.hook('year', () => {
+    const T = ST.T, C = ST.C, F = T.flags, w = ST.WY(C.y);
+    if (!F.bbq) { if (C.y > 1996) F.bbq = 2; else if (C.y >= 1988) { F.bbq = 1; const y = C.y + ri(1997 - C.y); ST.todo(ST.dnum(y, 0, 1) + 60 + Math.floor(ST.hashK(T.seed, 'bigbox') * 240), 'bigbox', {}); } }
+    if (!F.chained && w.chain > 0 && ST.boxOn(T) && ch((ST.TEST.chain || 1) * (0.05 + 0.15 * w.chain))) ST.todo(some(T, 'chain'), 'chainbuy', {});
+    if (T.bank && !T.bank.rule && !T.bank.away && w.chain > 0 && ch((ST.TEST.chain || 1) * 0.12 * w.chain * (w.econ < 0 || T.econ.rec ? 3 : 1))) ST.todo(some(T, 'bankbuy'), 'bankbought', {});
+    if (!F.mail && w.online > 0.5) { F.mail = 1; if (T.lost && T.founded < C.y - 1) { const t = 'The parcel trucks come through from {n} twice a day now.'.replace('{n}', T.N ? T.N.name : 'Milford'); milford(T, t); ev('nnews', [], { m: 1, x: { t: t } }); } }
+    services(T, C, w); county(T, C);
+  });
+  ST.TODO.bigbox = () => {
+    const T = ST.T, F = T.flags; if (F.bigbox) return;
+    F.bigbox = X.hold(ev('bigbox', [], { m: 4, h: 9, x: {}, f: -1 })); milford(T, 'A supercenter opened out by the highway. The parking lot is bigger than our Main St.');
+  };
+  const CHAINN = { pharmacy: 'Corner Rx', grocery: 'Pantry Fair', hardware: 'Home & Barn' };
+  ST.TODO.chainbuy = () => {
+    const T = ST.T, C = ST.C, F = T.flags; if (F.chained) return;
+    let l = null; ['pharmacy', 'grocery', 'hardware'].forEach((k) => { if (l) return; l = T.L.find((x) => x.k === k && x.biz && !x.biz.closed && !x.chain && x.own >= 0 && here(P(x.own))) || null; });
+    if (!l) return;
+    const o = P(l.own), h = HH(o), amt = 25000 + ri(20) * 1000, was = l.n, yrs = Math.floor((C.day - (o.job ? o.job.since : l.biz.open)) / 365.25);
+    ST.unhire(o); l.own = -1; l.n = CHAINN[l.k]; l.was.push(was);
+    const st = l.biz.staff.map(P).sort((a, b) => a.job.since - b.job.since)[0] || null; // whoever had been there longest costs the most
+    const e = F.chained = X.hold(ev('chainbuy', [o.id].concat(st ? [st.id] : []), { m: 3, h: 10, p: l.i, c: [okE(T, F.bigbox) ? F.bigbox : X.hold(T.foundEv)], x: { amt: amt, was: was, nn: l.n, yrs: yrs, let: st ? st.id : -1 }, f: -1 }));
+    ST.kset(l, 'chain').chain = e; if (h) ST.mv('in', null, 'h', h, amt, 'chainbuy');
+    if (age(o) >= 58) ST.retire(o); else { o.st = 'jobless'; o.jl = C.day; o.why.jobless = e; }
+    if (st) ST.lose(st, 'laidoff', [e]); ST.placesChanged();
+    milford(T, 'The same chain that bought our ' + D.BIZ[l.k].label + ' has one in {n} now.'.replace('{n}', T.N ? T.N.name : 'Milford'));
+  };
+  const BANKN = ['Tri-County Savings', 'Midland Valley Bank', 'Prairie States Trust'];
+  ST.TODO.bankbought = () => {
+    const T = ST.T, l = ST.firstLot('bank'), B = T.bank; if (!l || !l.biz || l.biz.closed || B.rule) return;
+    const mi = X.bankMgr(), m = mi >= 0 ? P(mi) : null, was = l.n, rc = okE(T, T.econ.rec) ? T.econ.rec : lastK(T, 'recession', 1096);
+    B.rule = 1; l.n = BANKN[Math.floor(ST.hashK(T.seed, 'bankn') * BANKN.length)]; l.was.push(was);
+    const e = X.hold(ev('bankbought', m ? [m.id] : [], { m: 4, h: 9, p: l.i, c: rc > 0 ? [rc] : [], x: { was: was, nn: l.n }, f: -1 })); B.sold = e;
+    // Their own manager comes with them. The old one is let go, or takes the pension.
+    if (m && m.job && m.job.role === 'bank manager') { if (age(m) >= 58) { ST.unhire(m); ST.retire(m); } else ST.lose(m, 'laidoff', [e]); }
+    if (ST.rolesOpen(l).indexOf('bank manager') >= 0) ST.arrive('bank manager', l);
+    milford(T, l.n + ' bought the bank in {n} too.'.replace('{n}', T.N ? T.N.name : 'Milford'));
+  };
+
+  // ======================= The county (R74) =======================
+  // T.seat: Cedar Ridge, the county seat, 60 km off: its courthouse, and the county commissioner from here if there is one
+  // (com, since when, the 'countyrace' event, the year of the next race). T.lost: what the county has taken away, [which,
+  // the event, the year]. First a notice ('cutback'), a year ahead; the council may vote to fight it ('keepit'), which
+  // buys two to five years; then it goes: the post office, the doctor (Tuesdays only: T.flags.docTue), the bank's branch.
+  const newSeat = (T, y) => ({ name: 'Cedar Ridge', km: 60, com: -1, since: 0, ev: 0, next: y + 3 + Math.floor(ST.hashK(T.seed, 'seat') * 6) });
+  const SVC = ['post', 'doctor', 'bank'];
+  const svcOpen = (T, k) => { if (T.lost.some((x) => x[0] === k) || T.todo.some((t) => (t.k === 'cutback' || t.k === 'svcgo') && t.svc === k)) return false; if (k === 'post') return true; const l = ST.firstLot(k === 'doctor' ? 'clinic' : 'bank'); return !!(l && l.biz && !l.biz.closed) && (k !== 'bank' || !!T.bank.rule); };
+  function services(T, C, w) {
+    if (!T.lost || !w.consol || T.todo.some((t) => t.k === 'svcgo')) return;
+    if (!ch((ST.TEST.cut || 1) * 0.16 * w.consol * clamp((480 - T.live.length) / 150, 0.3, 1.4))) return;
+    const c = SVC.filter((k) => svcOpen(T, k)); if (c.length) ST.todo(some(T, 'cut'), 'cutback', { svc: c[ri(c.length)] });
+  }
+  ST.TODO.cutback = (t) => {
+    const T = ST.T, C = ST.C, c = T.council; if (T.lost.some((x) => x[0] === t.svc)) return;
+    delete T.flags.keepit; if (c.rest) delete c.rest.keepit;
+    const e = X.hold(ev('cutback', [], { m: 3, h: 9, c: okE(T, t.ev) ? [t.ev] : t.svc === 'bank' && okE(T, T.bank.sold) ? [T.bank.sold] : [], x: { v: t.svc, ag: t.ev ? 1 : 0 }, f: -1 }));
+    c.issues = c.issues.filter((i) => i.k !== 'keepit'); if (ST.raise('keepit', e)) { const is = c.issues[c.issues.length - 1]; is.svc = t.svc; if (t.ev) is.ag = 1; } // (fought once already: fewer have the heart for it)
+    ST.todo(C.day + 365, 'svcgo', { svc: t.svc, ev: e });
+  };
+  // The council votes to fight it: letters to the county, a bus to the hearing, $3,000 out of the town's money.
+  ST.stanceKeep = (p) => { const T = ST.T, is = T.council.issues.find((i) => i.k === 'keepit'), v = is && is.svc, h = HH(p); return (is && is.ag ? -30 : -6) + (p.t[TR.trad] - 50) / 3 + (age(p) > 62 ? 12 : 0) + (v === 'doctor' && (p.ill || (p.hc && p.hc.length)) ? 14 : 0) + (p.job && T.L[p.job.pl].k === (v === 'bank' ? 'bank' : v === 'doctor' ? 'clinic' : 'library') ? 40 : 0) - (T.bud && T.bud.cash < 30000 ? 30 : 0) - (h && h.sav < 0 ? 8 : 0) - (100 - p.t[TR.nerve]) / 8; };
+  ST.kept = () => { if (ST.T.bud) ST.mv('t', null, 'out', null, 3000, 'keepit'); };
+  ST.TODO.svcgo = (t) => {
+    const T = ST.T, C = ST.C, c = T.council, F = T.flags, v = okE(T, F.keepit) && F.keepit > t.ev ? F.keepit : -1;
+    const lv = c.last.keepit, no = okE(T, lv) && lv > t.ev && !T.ei[lv].x.pass ? lv : -1;
+    c.issues = c.issues.filter((i) => i.k !== 'keepit'); delete F.keepit;
+    if (v > 0) { X.hold(v); ST.todo(C.day + 365 + ri(1096), 'cutback', { svc: t.svc, ev: v }); return; }
+    const cz = [okE(T, t.ev) ? t.ev : T.foundEv, no], lib = ST.firstLot('library'); let l = null, w = [], x = { v: t.svc };
+    if (t.svc === 'post') {
+      l = ST.firstLot('grocery'); if (!l || !l.biz || l.biz.closed) l = ST.firstLot('dollar'); if (!l || !l.biz || l.biz.closed) l = ST.firstLot('hall'); if (!l) return;
+      const q = lib && lib.biz && !lib.biz.closed ? lib.biz.staff.map(P).find((p) => p.job.role === 'librarian') : null;
+      if (q) { w = [q.id]; x.yrs = Math.floor((C.day - q.job.since) / 365.25); }
+      if (lib && / & Post Office$/.test(lib.n)) lib.n = 'Library'; F.post = l.i;
+    } else if (t.svc === 'doctor') {
+      l = ST.firstLot('clinic'); const q = l && l.biz ? l.biz.staff.map(P).find((p) => p.job.role === 'doctor') : null; if (!l) return; if (q) w = [q.id];
+    } else { l = ST.firstLot('bank'); if (!l || !l.biz || l.biz.closed) return; w = l.biz.staff.slice(0, 3); }
+    const e = X.hold(ev('serviceloss', w, { m: 4, h: 9, p: l.i, c: cz, x: x, f: -2 })); T.lost.push([t.svc, e, C.y]);
+    if (t.svc === 'doctor') F.docTue = e;
+    if (t.svc === 'bank') { T.bank.away = 1; l.biz.staff.slice().map(P).forEach((p) => ST.lose(p, 'closed', [e])); l.biz.cap = 0; l.biz.closed = C.day; ST.placesChanged(); X.dbClose(l); ST.scatter(l, e); }
+    for (let i = 0; i < T.live.length; i++) { const p = T.P[T.live[i]]; if (age(p) > 65) p.n[1] = Math.max(0, p.n[1] - 6); }
+  };
+  // Is there a doctor for p this week? With the clinic open Tuesdays only, about three weeks in ten.
+  ST.docFor = (p) => {
+    const T = ST.T, b = ST.firstLot('clinic').biz; let d = false; for (let i = 0; i < b.staff.length && !d; i++) d = P(b.staff[i]).job.role === 'doctor';
+    return d && (!T.flags.docTue || ST.hashK(T.seed, p.id, 'tue', Math.floor(ST.C.day / 7)) < 0.3);
+  };
+  // With no doctor the odds are worse, and far worse in the years before a real ambulance (D.ERA amb).
+  ST.noDoc = (y) => Math.max(1.12, 1.25 / ST.WY(y).amb);
+  // Someone from here runs for county commissioner every eight to ten years, against somebody nobody here has met.
+  function county(T, C) {
+    const S = T.seat; if (!S) return;
+    if (S.com >= 0 && !here(P(S.com))) S.com = -1;
+    if (C.y < S.next) return; S.next = C.y + 8 + ri(3);
+    let d = ST.dnum(C.y, 10, 2); while (ST.ymd(d).dow !== 2) d++; ST.todo(d, 'crace', {});
+  }
+  ST.TODO.crace = () => {
+    const T = ST.T, C = ST.C, S = T.seat, c = []; if (!S) return;
+    for (let i = 0; i < T.live.length; i++) { const p = P(T.live[i]), a = age(p); if (a >= 30 && a < 71 && p.rep > 8 && !p.jail && !p.ill && !p.out && p.drink < 2 && T.council.mayor !== p.id && (!p.job || p.job.role === 'owner') && p.st !== 'commute' && p.st !== 'student') c.push(p); }
+    if (!c.length) return;
+    const p = X.ranked(c, (q) => q.rep + q.t[TR.amb] / 2 + (q.id === S.com ? 60 : 0), 20)[0], again = p.id === S.com;
+    const m = ST.hashK(T.seed, 'opp', C.y) < 0.75, era = ST.era(C.day - 50 * 365), NL = ST.NAMEL[m ? 'm' : 'f'].own[era];
+    const opp = ST.wpick(NL, ST.hashK(T.seed, 'oppf', C.y)) + ' ' + D.L[Math.floor(ST.hashK(T.seed, 'oppl', C.y) * D.L.length)];
+    const pct = clamp(Math.round(22 + p.rep * 0.3 + p.t[TR.amb] * 0.08 + p.t[TR.soc] * 0.06 + rnd() * 16 + (again ? 6 : 0) + (ST.TEST.crace || 0)), 22, 74), won = pct > 50 ? 1 : 0;
+    const lost = T.lost.length ? T.lost[T.lost.length - 1][1] : -1, cz = [okE(T, S.ev) ? S.ev : -1, okE(T, lost) ? lost : lastK(T, 'cutback', 3000)].filter((x) => x > 0); if (!cz.length) { const v = lastK(T, 'election', 5000); cz.push(v > 0 ? v : T.foundEv); }
+    const rd = won && T.sts ? T.sts['the county road'] : null, x = { won: won, pct: pct, opp: opp, again: again ? 1 : 0 };
+    if (won) { if (rd && rd.cd < 60) x.road = 1; else x.amt = 8000; }
+    const e = S.ev = X.hold(ev('countyrace', [p.id], { m: 3, h: 21, c: cz, x: x, f: won ? 3 : -1 }));
+    if (won) { S.com = p.id; S.since = C.day; p.rep = clamp(p.rep + 8, -100, 100); if (x.road) { rd.cd = 95; rd.fix = C.day; if (rd.ph) rd.ph = null; rd.ev = e; } else ST.mv('in', null, 't', null, 8000, 'county'); }
+    else { S.com = -1; p.n[3] = Math.max(5, p.n[3] - 12); }
+  };
+  ST.hook('die', (p) => { const S = ST.T.seat; if (S && S.com === p.id) S.com = -1; });
+  // A trial is in Cedar Ridge: the one accused and the jury are away for the day (play), and somebody from the family
+  // makes the drive.
+  ST.courtDay = (def, pool, cause) => {
+    const T = ST.T, C = ST.C; if (ST.coarse) return;
+    [def].concat(pool).forEach((p) => { if (here(p) && !p.out && !p.fell) ST.setOut(p, C.day, 'court'); });
+    const s = def.sp >= 0 ? P(def.sp) : null, k = [s].concat(def.pa.map((id) => (id >= 0 ? P(id) : null)), def.kids.map(P)).find((q) => q && here(q) && !q.out && !q.ill && age(q) >= 18 && pool.indexOf(q) < 0);
+    if (k) { ev('moment', [k.id, def.id], { m: 1, h: 13, c: [cause], x: { t: '{0} drove to the courthouse in ' + T.seat.name + ' to sit behind {1}.', c: 'family' } }); ST.setOut(k, C.day, 'court'); }
+  };
+
+  // ======================= Manners and shame by the decade (R75) =======================
+  // What a story costs the one it is about, in the eyes of whoever hears it: the kind's weight (D.SHAME0, else ST.SEV),
+  // the year (D.ERA shame.*; someone over 60 keeps the rules of the years they were 20 in), and how set in the old ways
+  // they are. Pure. ST.learn, a divorce and a baby with no wedding read it; so does the person page.
+  const SHK = { drinking: 'drink', jail: 'jail', divorce: 'divorce', pregnant: 'pregnant', gay: 'gay' };
+  ST.SEV.gay = 8;
+  ST.shameOf = (k, y) => { const s = SHK[k] ? ST.WY(y).shame[SHK[k]] : 0; return s || 1; };
+  ST.norm = (k, q, day) => {
+    const b = D.SHAME0[k] || ST.SEV[k] || 5, s = SHK[k]; let sh = 1;
+    if (s) { const y = ST.year(day); sh = ST.WY((day - q.b) / 365.25 > 60 ? Math.min(y, ST.year(q.b) + 20) : y).shame[s] || 1; }
+    return b * sh * (1 + (q.t[TR.trad] - 50) / 150);
+  };
+  // Two men or two women going together: nobody here was told, in the years it could cost them the job, the house and the
+  // pew (shame.gay over 1.5, until the late 1990s). They could marry from June 2015.
+  ST.secretPair = (p, q, y) => p.sex === q.sex && ST.WY(y).shame.gay > 1.5;
+  ST.noWed = (p, q, C) => p.sex === q.sex && (C.y < 2015 || (C.y === 2015 && C.m < 6));
+  ST.hush = (p, q, e) => { if (!okE(ST.T, e)) return; const r = ST.rumor('gay', [p.id, q.id], e, [p.id, q.id]); ST.T.ei[e].x.r = r.i; };
+  // The year it stops being a secret worth keeping: whoever is still together no longer hides it.
+  ST.hook('year', () => {
+    const T = ST.T, C = ST.C; if (!(ST.WY(C.y).shame.gay <= 1.5 && ST.WY(C.y - 1).shame.gay > 1.5)) return;
+    T.R.forEach((r) => { if (r.k !== 'gay' || r.dead) return; if (!r.pub) X.out(r.ev); r.dead = 1; });
+  });
+  ST.divorceCost = () => Math.round(D.SHAME0.divorce * ST.shameOf('divorce', ST.C.y));
+  // A divorce, in the town's eyes: standing (all of it for the one who strayed, half for the one left), and the church
+  // circle and the choir, each by her own rules.
+  ST.divorceTalk = (p, s, kind, rc) => {
+    const T = ST.T, C = ST.C;
+    [p, s].forEach((x) => {
+      x.rep = clamp(x.rep - (kind === 'affair' && x === p ? Math.round(rc / 2) : rc), -100, 100); if (!x.g || !here(x)) return;
+      for (let i = 0; i < x.g.length; i++) { const g = T.G[x.g[i]], d = g && !g.gone ? D.GROUPS[g.k] : null; if (!d || d.priv || !d.pl || d.pl.indexOf('church') < 0) continue; for (let j = 0; j < g.m.length; j++) { const o = P(g.m[j]); if (o && o !== x && here(o) && o !== p && o !== s && !ST.kin(o, x) && o.t[TR.faith] > 50) ST.bump1(o, x, -ST.norm('divorce', o, C.day), -4); } }
+    });
+  };
+  // A baby born to a mother with no husband (kept on the birth as x.rc).
+  ST.hook('born', (kid, e) => {
+    const T = ST.T, mo = kid.pa[0] >= 0 ? P(kid.pa[0]) : null; if (!mo || mo.sp >= 0 || mo.wid != null) return;
+    const rc = Math.round(D.SHAME0.pregnant / 2 * ST.shameOf('pregnant', ST.C.y)), fa = kid.pa[1] >= 0 ? P(kid.pa[1]) : null;
+    mo.rep = clamp(mo.rep - rc, -100, 100); if (fa && here(fa) && fa.sp < 0) fa.rep = clamp(fa.rep - Math.round(rc / 2), -100, 100);
+    if (T.ei[e]) (T.ei[e].x = T.ei[e].x || {}).rc = rc;
+  });
+  // The holiday table (sim8.js): two of the family who see the world very differently get into it. One roll a table.
+  ST.gapAt = (g) => {
+    let a = null, b = null, bv = 35; for (let i = 0; i < g.length; i++) { const p = P(g[i]); if (age(p) < 16) continue; for (let j = i + 1; j < g.length; j++) { const q = P(g[j]), d = Math.abs(p.t[TR.trad] - q.t[TR.trad]); if (d > bv && age(q) >= 16 && ST.kin(p, q)) { a = p; b = q; bv = d; } } }
+    if (!a || !ch(0.12)) return null; ST.bump(a, b, -5, -2); return a.b <= b.b ? [a.id, b.id] : [b.id, a.id];
+  };
+
   // ======================= Old saves (T.v 16) =======================
   // Past years stay unwritten, the records start now, a drought on record is carried over, and the stone holds the names of
   // those killed in the service on record. No dice; safe to run twice.
@@ -313,8 +553,17 @@
     if (T.dr === undefined && T.droughtY != null && T.droughtEv != null && T.ei[T.droughtEv]) { T.ei[T.droughtEv].keep = 1; ST.kset(T, 'dr').dr = { start: T.droughtY, yrs: 1, ev: T.droughtEv }; }
     ST.kdel(T, 'droughtY'); ST.kdel(T, 'droughtEv');
     if (!T.stone) { T.stone = []; T.E.forEach((e) => { if (e.k === 'killedaway' && e.w.length) T.stone.push([e.w[0], ST.year(e.d), (e.x && e.x.war) || '', 0]); }); }
+    // (S10-B) What each house has by now, the streets that long have color, the county seat, the supercenter there before
+    // the story began on this phone, and who was born at the hospital in Milford.
+    if (!T.seat) {
+      T.seat = newSeat(T, y); T.lost = []; const F = T.flags;
+      if (!F.bbq) F.bbq = y > 1996 ? 2 : 0; if (y > 2013) F.mail = 1;
+      T.H.forEach((h) => { if (!h.gone && h.m.length && h.tech == null) ST.kset(h, 'tech').tech = techNow(T, h); });
+      if (T.sts) T.H.forEach((h) => { const s = !h.gone && h.pl >= 0 && h.tech & 2 ? T.sts[T.L[h.pl].st] : null; if (s && !s.tv) s.tv = 1; });
+      T.P.forEach((p) => { if (!p.nat || p.bp) return; const v = ST.WY(ST.year(p.b)).hosp; if (v > 0 && (v >= 1 || ST.hashK(T.seed, p.id, 'hosp') < v)) p.bp = 1; });
+    }
   };
-  const init16 = X.init; X.init = (T) => { init16(T); T.wy = newWy(ST.year(T.day), 0, 0); T.wyH = {}; T.rec = { from: ST.year(T.day) }; T.stone = []; };
+  const init16 = X.init; X.init = (T) => { init16(T); T.wy = newWy(ST.year(T.day), 0, 0); T.wyH = {}; T.rec = { from: ST.year(T.day) }; T.stone = []; T.seat = newSeat(T, ST.year(T.day)); T.lost = []; };
   const tidy16 = X.tidy; X.tidy = (T) => { tidy16(T); if ((T.v || 1) >= 16) state16(T); };
   X.VSTEP[16] = state16;
   X.VMAX = 16;

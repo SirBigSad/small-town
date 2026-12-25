@@ -149,6 +149,12 @@ if (T.wyH) {
   console.log('Weather records broken since ' + T.rec.from + ': ' + (Object.keys(by).map((k) => k + ' ' + by[k]).join(', ') || 'none') + '. Droughts: ' + n1 + (n1 ? ' (' + (n1 - lng) + ' of one summer' + Object.keys(dr).map((k) => ', ' + dr[k] + ' of ' + k + ' years').join('') + ')' : '') + '. Floods ' + T.E.filter((e) => e.k === 'flood').length + ', houses bought out ' + (T.bo ? T.bo.n : 0));
   console.log('The draft: ' + ['drafted', 'enlisted', 'ran', 'pulledstrings', 'killedaway', 'missing', 'warhome'].map((k) => k + ' ' + T.E.filter((e) => e.k === k).length).join(', ') + '. Names on the stone: ' + T.stone.length + '. World days: ' + T.E.filter((e) => e.k === 'worldday').map((e) => e.x.k).join(', ') + '; feuds ended then: ' + T.E.filter((e) => e.k === 'worldpeace').length);
 }
+// What the years brought into the houses, and the outside world (S10-B).
+if (T.seat) {
+  const hs = T.H.filter((h) => !h.gone && h.m.length), c = (b) => hs.filter((h) => h.tech & b).length, yr = (k) => T.E.filter((e) => e.k === k).map((e) => ST.year(e.d) + (e.x && e.x.v ? ' ' + e.x.v : '')).join(', ') || 'none';
+  console.log('In ' + hs.length + ' homes now: ' + ST.D.TECH.map((t) => t[0] + ' ' + c(t[1])).join(', ') + '. By decade the country had: ' + [1970, 1980, 1990, 2000, 2010, 2020].map((y) => { const w = ST.WY(y); return y + ' color ' + w.tv + ' cable ' + w.cable + ' pc ' + w.pc + ' net ' + w.net + ' cell ' + w.cell + ' smart ' + w.smart; }).join('; '));
+  console.log('First color sets: ' + yr('firsttv') + '. Supercenter ' + yr('bigbox') + ', chain ' + yr('chainbuy') + ', bank bought ' + yr('bankbought') + ', notices ' + yr('cutback') + ', lost ' + yr('serviceloss') + '. County races ' + T.E.filter((e) => e.k === 'countyrace').map((e) => ST.year(e.d) + (e.x.won ? ' won' : ' lost')).join(', ') + '.');
+}
 // Money in and out of town last year (S0.7-A): a copy plays one year with the ledger on; the real town is left as it was.
 if (ARGS.indexOf('--ledger') >= 0) {
   const LED = require('./ledger.js'), keepT = ST.T, keepC = ST.C;

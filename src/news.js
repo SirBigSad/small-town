@@ -15,6 +15,8 @@
       { t: 'Where you were when: the moon landing, the towers, lockdown. The town remembers where everybody was standing.', try: 'Open someone over 65, then their Story tab: “Where they were” lists the big days. Tap one to see where the whole town was.' },
       { t: 'The draft and the boys who went: numbers drawn on television, letters, the ones who came home quieter, and a stone in the park.', try: 'In News, Past years, open 1969 and find the draft lottery. A town that lost someone has the names on the stone, on Founders Park’s page.' },
       { t: 'Small talk uses real numbers: prices from when they were young, the worst winter they lived through.', try: 'Open the diner’s page and tap Listen in, on a few different days, when someone over 60 is there.' },
+      { t: 'Televisions, party lines and phones arrive one house at a time, and manners change by decade.', try: 'Open any house: Belongings says what it has. On Today, “Who has what” counts the homes. Then open someone over 70, Details, and look for “Thinks it’s a scandal” under what they have heard.' },
+      { t: 'Main St against the world: the supercenter, chain stores, a bank bought from outside, and services the county takes away.', try: 'On the Town tab look for “What the town has lost”. Then open Work and money and scroll to “What came from outside”.' },
       'Not yet tried on a phone.'
     ]
   };

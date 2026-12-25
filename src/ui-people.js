@@ -441,6 +441,8 @@
     return h;
   };
   // S2-A (R9): whether they believe what they heard. Someone who refuses a story that has come out "still won't believe it".
+  // S10-B (R75): and how it sits with them, by the year and the years they were young in.
+  const CAREW = (v) => (v > 0 ? '<span class="tag sec">Thinks it’s a scandal</span> ' : v < 0 ? '<span class="tag sec">Doesn’t care</span> ' : '');
   const STANCE = (k) => (k.stance === 'refuses' ? '<span class="tag bad">' + (k.r.pub ? 'Still won’t believe it' : 'Won’t believe it') + '</span> ' : k.stance === 'doubts' ? '<span class="tag sec">Doubts it</span> ' : '<span class="tag">Believes it</span> ');
   // Details (the old Mind tab): needs, wants and fears, beliefs, what shaped them, standing, what they have heard, memories.
   const details = (A, p, now) => {
@@ -458,7 +460,7 @@
     const heard = ST.knows(p).filter((k) => !k.own);
     h += LOOK.label('What ' + ST.pro(p, 'he') + '’s heard', heard.length || null);
     // (Old talk is listed below: nothing new is what the empty line says when they still remember old stories.)
-    h += heard.length ? '<div class="list">' + heard.map((k) => btn('rumor', k.r.i, 'erow', '<span class="dot" style="background:var(--gossip)"></span><span class="ebody"><span class="etext">' + esc(ST.rumorText(k.r, k.ver)) + '</span><span class="emeta">' + (k.wrong ? (k.r.x && k.r.x.unproven ? '<span class="tag sec">Unproven</span>' : '<span class="tag bad">Wrong story</span>') : '<span class="tag ok">True</span>') + ' ' + STANCE(k) + (k.r.pub ? 'common knowledge' : Object.keys(k.r.kn).length + ' people know') + '</span></span>')).join('') + '</div>' : empty(((p.ko || []).length ? 'Nothing new has reached ' : 'No gossip has reached ') + him(p) + '.');
+    h += heard.length ? '<div class="list">' + heard.map((k) => btn('rumor', k.r.i, 'erow', '<span class="dot" style="background:var(--gossip)"></span><span class="ebody"><span class="etext">' + esc(ST.rumorText(k.r, k.ver)) + '</span><span class="emeta">' + (k.wrong ? (k.r.x && k.r.x.unproven ? '<span class="tag sec">Unproven</span>' : '<span class="tag bad">Wrong story</span>') : '<span class="tag ok">True</span>') + ' ' + STANCE(k) + (k.stance === 'refuses' ? '' : CAREW(W.careOfIt(p, k.r))) + (k.r.pub ? 'common knowledge' : Object.keys(k.r.kn).length + ' people know') + '</span></span>')).join('') + '</div>' : empty(((p.ko || []).length ? 'Nothing new has reached ' : 'No gossip has reached ') + him(p) + '.');
     // Old talk (S6-A, R19): stories that died down long ago, still remembered, told in the past, one row a story (the
     // same words twice, two stories about the same thing, show once).
     const oldRow = (r, ver, meta) => btn('rumor', r.i, 'erow faded', '<span class="dot" style="background:var(--ink-3)"></span><span class="ebody"><span class="etext">' + esc('Back in ' + ST.year(r.born) + ': ' + ST.oldText(r, ver)) + '</span><span class="emeta">' + (r.v[ver].tw === 2 ? '<span class="tag bad">Wrong story</span> ' : '') + meta + '</span></span>');

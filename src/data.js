@@ -178,7 +178,7 @@
     [2013, 'Happy'], [2014, 'Uptown Funk'], [2015, 'Hello'], [2017, 'Shape of You'], [2017, 'Despacito'], [2018, 'Shallow'], [2019, 'Old Town Road'], [2020, 'Blinding Lights'],
     [2021, 'drivers license'], [2022, 'As It Was'], [2022, 'Anti-Hero'], [2023, 'Flowers'], [2023, 'Last Night'], [2023, 'Vampire'], [2024, 'Espresso'],
     [2024, 'A Bar Song (Tipsy)'], [2024, 'Too Sweet'], [2024, 'Birds of a Feather'], [2024, 'Lose Control'], [2025, 'Die with a Smile'], [2025, 'Ordinary'], [2025, 'Luther']];
-  D.COMMUTE = [['the warehouse', 0], ['the plant', 0], ['the hospital', 0], ['the distribution center', 1995], ['a call center', 1990], ['the county garage', 0], ['the feed mill', 0], ['a body shop', 0]];
+  D.COMMUTE = [['the warehouse', 0], ['the plant', 0], ['the hospital', 0], ['the distribution center', 1995], ['a call center', 1990], ['the county garage', 0], ['the feed mill', 0], ['a body shop', 0], ['the parcel depot', 2013]];
   D.ISSUES = {
     stoplight: 'a stoplight at Main and Church', levy: 'the school levy', taxbreak: 'a tax break for the mill', curfew: 'a curfew for teenagers', levee: 'a levee along the creek',
     dollar: 'a permit for a dollar store', park: 'new playground equipment for the park', deputy: 'hiring a second deputy', pool: 'a town swimming pool', sundays: 'Sunday liquor sales',
@@ -186,8 +186,14 @@
     fireworks: 'paying for the Fourth of July fireworks', leash: 'a leash law', trucks: 'banning mill trucks from Main St', chickens: 'allowing backyard chickens', tower: 'a cell tower by the school', noise: 'a noise rule after 10 pm', taxup: 'raising property taxes', taxdown: 'cutting property taxes',
     eyesore: 'making owners fix up run-down houses', cleanup: 'making the mill clean up the creek',
     buyout: 'buying out the houses the creek keeps flooding', // (S10-A, R72: raised only when houses go under twice in a dozen years)
+    keepit: 'fighting to keep what the town is about to lose', // (S10-B, R74: raised only by the county's notice)
     police: 'an outside look at how the police treat people' // (S6-B, R29: raised only after an officer lets too many of the right people off)
   };
+  // What the town makes of a thing (S10-B, R75): how much it costs someone in the eyes of whoever hears it, before the
+  // year (D.ERA shame.*), the listener's own ways and, for the old, the rules of their youth: ST.norm (sim12.js).
+  D.SHAME0 = { affair: 18, theft: 14, drinking: 6, pregnant: 8, divorce: 6, gay: 8, jail: 8, fight: 6, debt: 5 };
+  // What a house may have from the years (S10-B, R69), one bit each of h.tech: [key, bit, the words, the column of D.ERA].
+  D.TECH = [['tv', 1, 'a television', ''], ['color', 2, 'color TV', 'tv'], ['cable', 4, 'cable', 'cable'], ['pc', 8, 'a computer', 'pc'], ['net', 16, 'the internet', 'net'], ['cell', 32, 'cell phones', 'cell'], ['smart', 64, 'smartphones', 'smart'], ['party', 128, 'a party line', 'party']];
   // Truck colours (S6-B, R24): h.truck.col is an index into this list.
   D.COLORS = ['red', 'blue', 'white', 'green', 'black', 'tan', 'gray'];
   D.GOALS = { home: 'Own a home', biz: 'Open a business of their own', promo: 'Make foreman', leave: 'Get out of this town', marry: 'Get married', sober: 'Stay sober', office: 'Win a seat on the council', peace: 'Make peace', debt: 'Get out of debt', kids: 'Give the kids more than they had', work: 'Find steady work', retire: 'Retire in peace', fair: 'Win at the county fair', stay: 'Keep the family together', grad: 'Graduate', team: 'Make the team proud' };
@@ -327,7 +333,7 @@
     towers: ['It was the clearest blue morning, and by noon there was nobody on Main St.', 'The church never locked its doors that week, day or night.', 'There was a flag on every porch in town by Friday. The hardware store gave them away.']
   };
   // What an old creek bed shows in a dry year when there is no crime to help with (S10-A, R72, 'creeklow').
-  D.CREEKLOW = ['the pilings of the old footbridge, that nobody under sixty had ever seen', 'the front half of a 1930s Ford, with a tree growing through it', 'the old mill wheel, right where the grandfathers said it was', 'a row of stepping stones somebody laid before there was a town', 'four bowling balls and a church bell clapper', 'the iron gate from the first schoolhouse'];
+  D.CREEKLOW = ['the pilings of the old footbridge, that nobody under sixty had ever seen', 'the front half of a 1930s Ford, with a tree growing through it', 'the old millstone, right where the grandfathers said it was', 'a row of stepping stones somebody laid before there was a town', 'four bowling balls and a church bell clapper', 'the iron gate from the first schoolhouse'];
   // Ordinary things and what they cost in 1990 dollars (S10-A, D34): ST.cash and ST.cents turn them into any year's money.
   // [the thing, its price, how someone says they paid it].
   D.PRICES = [['a cup of coffee', 0.75, 'for this same cup'], ['a haircut', 8, 'and he gave you a lollipop'], ['a loaf of bread', 0.7, 'and it was still warm'], ['a movie', 4.2, 'and sat through it twice'], ['a dozen eggs', 1, 'and they were bigger'], ['a pair of work boots', 48, 'and they lasted ten years'], ['a candy bar', 0.45, 'and it was twice the size'], ['a plate of eggs', 3, 'with the toast and the coffee'], ['a gallon of milk', 2.1, 'and they brought it to the door']];

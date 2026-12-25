@@ -241,6 +241,7 @@
     const k = ri(list.n.length); for (let n = 0; n < list.n.length; n++) { const fn = list.n[(k + n) % list.n.length]; if (!T.names[fn + ' ' + ln] && fn !== ln) return fn; }
     return ST.wpick(list);
   };
+  const cohort = (b) => Math.max(0, ST.year(b) - 1950) * 0.15;
   ST.mkPerson = (o) => {
     const T = ST.T, id = T.P.length;
     const mo = o.pa && o.pa[0] >= 0 ? T.P[o.pa[0]] : null, fa = o.pa && o.pa[1] >= 0 ? T.P[o.pa[1]] : null;
@@ -250,6 +251,9 @@
     for (let i = 0; i < 10; i++) {
       let v = (rnd() + rnd()) * 50;
       if (tm && tf) v = (tm.t[i] + tf.t[i]) / 2 * 0.55 + v * 0.45; else if (tm || tf) v = (tm || tf).t[i] * 0.4 + v * 0.6;
+      // Each generation is born a little less set in the old ways and a little less in church (S10-B, R75): a point and a
+      // half a decade from 1950. What comes down from the parents already carries their part. No new dice.
+      if (i === D.TR.trad || i === D.TR.faith) v -= cohort(o.b) - (tm && tf ? (cohort(tm.b) + cohort(tf.b)) / 2 * 0.55 : tm || tf ? cohort((tm || tf).b) * 0.4 : 0);
       t.push(Math.round(clamp(v, 2, 98)));
     }
     // Never the name of a living brother or sister (S1.2-C, the law f-sib-names: a baby born away was named like one).
@@ -265,7 +269,7 @@
   // Every person carries the same set of fields from birth, which keeps the simulation fast.
   // These are the ones that start out empty; a save leaves them out while they still are.
   const PDEF = ST.PDEF = { dts: 0, cr: -1, eng: 0, ms: 0, afr: -1, afs: 0, sec: -1, cf: null, grief: 0, ill: null, jl: 0, com: null, last: null, sh: null, kn: null, wid: null, wid0: null, jail: 0, bur: 0, dh: 0, cz: '', dEv: 0, awEv: 0, awWhy: '', bEv: 0, mv: 0, dry: 0, drv: 0, back: 0, nodrive: 0, carer: -1,
-    hb: null, hc: null, ch: null, js: 0, nk: '', low: 0, preg: null, fav: null, will: null, g: null, fv: null, gp: null, hbBy: null, after: null, hh0: null, hh1: null, sep: 0, reg: -1, fe: null, out: null, rt: null, md: 0, mdh: '', sx: 0, sxm: 0, fool: 0, gl: null, lw: 0, lwm: 0, chg: null, pill: 0, cl: 0, evb: -1, cp: -1, cpe: 0, ment: -1, aft: null, tl: 0, fell: 0, fld: 0, sj: null, ko: null, lean: 0, tag: null, spk: 0, bz: 0, dr: null, rg: null, bot: 0, spn: -1, care: -1, pie: 0, gen: 0, tf: -1, tm: -1, tfe: 0, adp: 0, off: 0, cls: 0, ltr: 0, ret: 0, lh: 0, pw: 0, fp: null, stk: 0, dn: 0 };
+    hb: null, hc: null, ch: null, js: 0, nk: '', low: 0, preg: null, fav: null, will: null, g: null, fv: null, gp: null, hbBy: null, after: null, hh0: null, hh1: null, sep: 0, reg: -1, fe: null, out: null, rt: null, md: 0, mdh: '', sx: 0, sxm: 0, fool: 0, gl: null, lw: 0, lwm: 0, chg: null, pill: 0, cl: 0, evb: -1, cp: -1, cpe: 0, ment: -1, aft: null, tl: 0, fell: 0, fld: 0, sj: null, ko: null, lean: 0, tag: null, spk: 0, bz: 0, dr: null, rg: null, bot: 0, spn: -1, care: -1, pie: 0, gen: 0, tf: -1, tm: -1, tfe: 0, adp: 0, off: 0, cls: 0, ltr: 0, ret: 0, lh: 0, pw: 0, fp: null, stk: 0, dn: 0, bp: 0 };
   ST.slim = (p) => { const o = {}; for (const k in p) { if (k in PDEF && p[k] === PDEF[k]) continue; o[k] = p[k]; } return o; };
   // A person made new or rebuilt from a save through one made constructor per order of fields (same fields, same order as
   // before): an object filled field by field with computed names, or written as a literal of 128 fields or more, ends up in
@@ -287,8 +291,8 @@
   // A new late field goes at the end of its list here (one not listed still works, only slower).
   const LATE = ST.LATE = {
     T: 'wxn wxd mused mwho hhs coop seatGap vand crime emp ll noTeam lastTor gt gtSince gtEv droughtY droughtEv mapY gtNo war warY lastBliz local mergeEv dr bo'.split(' '),
-    H: 'truck hl unw truck2 fd pr pay hens mort hard j2 pg rem remTo blow under tmp ck'.split(' '),
-    L: 'cd wy cap biz db gr ac fam fs fh wall mk dbx ow lord sale ruin lp sold side hold hedge hgl hge corp fl bo bench'.split(' '),
+    H: 'truck hl unw truck2 fd pr pay hens mort hard j2 pg rem remTo blow under tmp ck tech'.split(' '),
+    L: 'cd wy cap biz db gr ac fam fs fh wall mk dbx ow lord sale ruin lp sold side hold hedge hgl hge corp fl bo bench chain'.split(' '),
     B: 'pr rin ev mkt size low sh2 shifts so dirt dev pay rz fair vd uv union ct sw rum fought notice laid cev open2 loan stk se'.split(' ')
   };
   const ORD = Symbol('order'), LATEIN = {}, SHAPE = {};
@@ -426,6 +430,7 @@
     const T = ST.T, b = D.BIZ[type];
     ST.placesChanged();
     if (lot.n && lot.biz && lot.n !== '') lot.was.push(lot.n);
+    if (lot.chain) ST.kdel(lot, 'chain'); // (a new shop is nobody's chain, S10-B)
     if (lot.biz && lot.biz.cash != null) ST.mvEnd('b', lot, 'oldshop'); // the ledger (S0.7-A): what the old shop still held leaves the books
     lot.k = type; lot.n = type === 'mill' ? T.name.split(' ')[0] + ' Mill' : ST.bizName(type, owner, T); lot.own = owner ? owner.id : -1; lot.b = lot.b || ST.C.day; lot.ab = 0; lot.v = 0;
     ST.kset(lot, 'biz').biz = ST.shape('B', { type: type, cash: cash, cap: Math.max(1, Math.round(b.cap * (type === 'mill' ? 1 : 0.6 + rnd() * 0.5))), staff: [], q: 40 + ri(50), red: 0, hist: [], open: ST.C.day, closed: 0, ord: 100 });
@@ -484,7 +489,7 @@
     const T = ST.T = ST.shape('T', { v: 1, sim: ST.SIM, off: OFF, seed: seed, s: seed | 0, name: name || 'Harlow Creek', founded: y0, day: ST.dnum(y0, 3, 1), start: startDay + OFF, P: [], H: [], L: [], E: [], ei: {}, eid: 1, R: [], names: {},
       econ: { x: 1, rec: 0, until: 0 }, council: { mayor: -1, seats: [], issues: [], last: {} }, flags: {}, team: {}, stats: [], wx: { t: 50, k: 'clear', wet: 0 }, paper: 0, fair: {}, lastFlood: ST.dnum(y0, 3, 1) - 700, todo: [], hang: [], follow: [], need: {}, yr: { b: 0, d: 0, mar: 0, div: 0, inn: 0 },
       // (what is filled in below and in X.init, in its order)
-      surn: undefined, sn: undefined, millId: undefined, foundEv: undefined, live: undefined, vd: undefined, G: undefined, D: undefined, W: undefined, cases: undefined, lore: undefined, trad: undefined, roads: undefined, mapW: undefined, mapN: undefined, spent: undefined, leak: undefined, hv: undefined, cen: undefined, bud: undefined, N: undefined, fam: undefined, bank: undefined, BL: undefined, creekIll: undefined, sts: undefined, wxl: undefined, tg: undefined, hk: undefined, chars: undefined, ff: undefined, funRec: undefined, cls: undefined, cz: undefined, pv: undefined, search: undefined, tone: undefined, recs: undefined, cap: undefined, fy: undefined, gr: undefined, wy: undefined, wyH: undefined, rec: undefined, stone: undefined });
+      surn: undefined, sn: undefined, millId: undefined, foundEv: undefined, live: undefined, vd: undefined, G: undefined, D: undefined, W: undefined, cases: undefined, lore: undefined, trad: undefined, roads: undefined, mapW: undefined, mapN: undefined, spent: undefined, leak: undefined, hv: undefined, cen: undefined, bud: undefined, N: undefined, fam: undefined, bank: undefined, BL: undefined, creekIll: undefined, sts: undefined, wxl: undefined, tg: undefined, hk: undefined, chars: undefined, ff: undefined, funRec: undefined, cls: undefined, cz: undefined, pv: undefined, search: undefined, tone: undefined, recs: undefined, cap: undefined, fy: undefined, gr: undefined, wy: undefined, wyH: undefined, seat: undefined, lost: undefined, rec: undefined, stone: undefined });
     ST.C = { day: T.day }; Object.assign(ST.C, ST.ymd(T.day));
     lots().forEach((l, i) => { T.L.push(ST.shape('L', { i: i, k: 'lot', n: '', x: l.x, y: l.y, w: l.w, h: l.h, st: l.st, z: l.z, own: -1, hh: [], was: [], b: 0, ab: 0, v: 0 })); });
     const byZ = (z) => T.L.filter((l) => l.z === z);

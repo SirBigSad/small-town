@@ -47,7 +47,7 @@
   ST.stanceOf = (p, r) => (r.no && r.no[p.id] ? 'refuses' : r.dq && r.dq[p.id] ? 'doubts' : 'believes');
   const SEVOF = (r) => (ST.SEV[r.k] || 5);
   const halfHurt = (q, r, ver, rep) => {
-    const v = r.v[ver]; if (!v) return; const sev = SEVOF(r);
+    const v = r.v[ver]; if (!v) return; const sev = ST.norm(r.k, q, ST.C.day);
     v.w.forEach((id) => { const s = P(id); if (!s || s === q) return; ST.bump1(q, s, -sev / 2, -sev / 2); if (rep) s.rep = clamp(s.rep - (sev > 0 ? 1 : -1), -100, 100); });
   };
   // Someone who doubted it hears the same story again from someone else.

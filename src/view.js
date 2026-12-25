@@ -445,6 +445,7 @@
       case 'hard': return ST.W && ST.W.soft && ST.W.soft() ? 'Things aren’t good at the ' + P(w[0]).ln + ' place' : F.p(w[0]) + ' hits ' + ST.pro(P(w[0]), 'his') + (P(w[0]).sex === 'f' ? ' husband' : ' wife');
       case 'ranoff': return F.p(w[0]) + ' ran off with somebody';
       case 'letoff': return (w[1] != null && P(w[1]) ? F.p(w[1]) : 'The police') + ' let ' + F.p(w[0]) + ' off for driving drunk';
+      case 'gay': return F.p(w[0]) + ' and ' + F.p(w[1]) + ' are a couple'; // (S10-B, R75)
       case 'strings': return F.p(w[0]) + ' pulled strings to keep ' + F.p(w[1]) + ' out of the draft'; // (S10-A, R68)
       case 'house': return 'The ' + P(w[0]).ln + ' family moved into the house where ' + (r.x && r.x.mk === 'killing' ? 'somebody was killed' : 'somebody died');
     }
@@ -1016,6 +1017,9 @@
       const L = { hi: ['Nothing like the summer of ' + yy(ow.y) + '.', 'You say that every time it’s hot.'], lo: ['Nothing like the winter of ' + yy(ow.y) + '.', 'It’s cold enough for me.'], snow: ['Nothing like the winter of ' + yy(ow.y) + '.', 'You were younger. You didn’t have to shovel it at your age.'], wetrun: ['You call this rain? You should have seen ' + yy(ow.y) + '.', 'I’ve seen enough of this one.'], dry: ['It was like this in ' + yy(ow.y) + '. We came through it.', 'I hope you’re right.'] }[ow.k];
       return { topic: 'The weather', x: L };
     }
+    // Where people are born now, and the errand that got longer (S10-B, R74).
+    if (h(31) < 0.1) { const k = T.live.map(P).find((q) => q.bp && day - q.b < 200); if (k && aa > 40) { const y0 = T.P.find((q) => q.bp && q.nat); return { topic: 'The baby', x: [ST.full(k) + ' was born in Milford, like everyone since ' + yy(y0 ? ST.year(y0.b) : 1975) + '.', ab >= 58 && b.nat && !b.bp ? 'I was born on a kitchen table. Nobody drove anywhere.' : 'You have to have them on a workday or the clinic’s closed.'] }; } }
+    { const L = (T.lost || [])[(T.lost || []).length - 1]; if (L && aa > 30 && h(32) < 0.07) return { topic: L[0] === 'post' ? 'The post office' : L[0] === 'doctor' ? 'The doctor' : 'The bank', ev: L[1], x: L[0] === 'post' ? ['I bought stamps next to the canned corn today.', 'At least the line’s shorter.'] : L[0] === 'doctor' ? ['My knee went out on a Wednesday.', 'Should have waited for Tuesday.'] : ['Forty minutes each way to cash a check.', 'My mother opened my first account in that building.'] }; }
     // The levy, while it is on the table.
     const lv = T.council.issues.find((i) => i.k === 'levy'); if (lv && aa > 20 && ab > 20 && h(18) < 0.2) { const s = ST.standOn(b, 'levy').dir; return { topic: 'The school levy', x: ['They’re voting on the school levy.', s > 0 ? 'I’m for it. Those books are older than I am.' : s < 0 ? 'With what money? Not mine.' : 'I haven’t made up my mind.'] }; }
     // Friday's game, with the score it really had.

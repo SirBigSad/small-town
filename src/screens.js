@@ -622,7 +622,7 @@
   UI.biz = (A) => {
     const T = ST.T, all = T.L.filter((l) => l.biz && !l.biz.pub), open = all.filter((l) => !l.biz.closed), shut = all.filter((l) => l.biz.closed);
     const row = (l) => btn('place', l.i, 'prow', '<span class="av" style="' + (l.biz.closed ? 'opacity:.5' : 'border-color:var(--acc);color:var(--acctext)') + '">' + svg('work', 18) + '</span><span class="pb"><span class="pn">' + esc(ST.plName(l)) + '</span><span class="sub1">' + ST.plKind(l) + ' · ' + (l.own >= 0 ? esc(ST.full(P(l.own))) : l.biz.closed ? 'closed ' + ST.year(l.biz.closed) : 'outside owners') + '</span></span><span class="pr">' + (l.biz.closed ? '' : l.k === 'mill' ? Math.round(l.biz.ord) + '%' : l.biz.cash < 0 ? '<span style="color:var(--trouble)">in the red</span>' : l.biz.red >= 3 ? '<span style="color:var(--work)">losing money</span>' : l.biz.staff.length + ' staff') + '</span>');
-    return head('Town · businesses', 'Who’s open', null, true) + '<div class="list">' + open.map(row).join('') + '</div>' + (shut.length ? shead('Closed') + '<div class="list">' + shut.map(row).join('') + '</div>' : '');
+    return head('Town · businesses', 'Who’s open', null, true) + '<div class="list">' + open.map(row).join('') + '</div>' + (ST.W && ST.W.fromOutside && ST.W.fromOutside().length ? shead('What came from outside') + '<div class="list outsidelist">' + ST.W.fromOutside().map((x) => (x.ev > 0 ? btn('event', x.ev, 'kv', '<span>' + esc(x.t) + '</span><b>' + x.y + '</b>') : '<div class="kv"><span>' + esc(x.t) + '</span><b></b></div>')).join('') + '</div>' : '') + (shut.length ? shead('Closed') + '<div class="list">' + shut.map(row).join('') + '</div>' : '');
   };
   UI.families = (A) => {
     const T = ST.T, fam = {};
