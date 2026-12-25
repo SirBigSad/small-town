@@ -34,6 +34,10 @@
   ST.pro = (p, form) => { const w = PRO[p && (p.sex === 'm' || p.sex === 'f') ? p.sex : 'x'][form] || form; return ST.MARK && p ? '⟦' + form + ':' + p.id + '⟧' + w : w; };
   ST.ageW = (p, n, day) => (ST.MARK && p ? '⟦age:' + p.id + ':' + n + ':' + (day != null ? day : ST.T.day) + '⟧' + n : String(n));
   // How long a baby had lived (S7-D, Y4): "a day", "9 days", "3 weeks", "11 months" (never "aged 0"). Pure.
+  // Who someone gone to a sister's is staying with: their sister, or for a child who went along, their aunt (night issue #55:
+  // a boy was "staying with her sister").
+  const SISW = { 'to her sister’s': 1, 'to his sister’s': 1 };
+  ST.sisOf = (p) => ST.pro(p, 'his') + (p.aw && (p.aw - p.b) / 365.25 < 18 ? ' aunt' : ' sister');
   ST.babyLived = (p, day) => { const d = Math.max(0, Math.round((day == null ? (p.d || ST.T.day) : day) - p.b)); if (d < 2) return 'a day'; if (d < 14) return d + ' days'; if (d < 60) return Math.floor(d / 7) + ' weeks'; const m = Math.min(11, Math.round(d / 30.44)); return m + ' months'; };
   ST.lateW = (p, cap) => (ST.MARK && p ? '⟦late:' + p.id + '⟧' : '') + (cap ? 'The late ' : 'the late ');
   // Tests only: switches the marks on (and back off). Wraps the name, date and money writers so they mark what they write.
@@ -323,7 +327,7 @@
     const T = ST.T, a = ageAt(p);
     if (p.d) return 'Died ' + ST.year(p.d) + (p.d - p.b < 365.25 && ST.babyLived ? ', ' + ST.babyLived(p, p.d) + ' old' : ' at ' + ST.age(p));
     if (p.off) return 'Never lived here';
-    if (p.aw) return p.jail ? 'In the county jail' : ('ran off to Milford' === p.awWhy ? 'Ran off to Milford' : 0) || ({ college: 'Away at college', enlisted: 'In the service', 'missing in the war': 'Missing in the war', 'ran to Canada': 'In Canada', 'Pleasant View in Milford': 'Lives at Pleasant View', 'to her sister’s': 'Staying with her sister, out of town', 'to his sister’s': 'Staying with his sister, out of town' }[p.awWhy] || 'Moved away in ' + ST.year(p.aw));
+    if (p.aw) return p.jail ? 'In the county jail' : ('ran off to Milford' === p.awWhy ? 'Ran off to Milford' : 0) || ({ college: 'Away at college', enlisted: 'In the service', 'missing in the war': 'Missing in the war', 'ran to Canada': 'In Canada', 'Pleasant View in Milford': 'Lives at Pleasant View' }[p.awWhy] || (SISW[p.awWhy] ? 'Staying with ' + ST.sisOf(p) + ', out of town' : 0) || 'Moved away in ' + ST.year(p.aw));
     // A later shift at the mill (S4-B, R6): "Line worker at Ashby Mill, nights".
     if (p.stk && p.job) return 'On strike from ' + ST.plName(T.L[p.job.pl]); // (S9-C, R54)
     if (p.job && p.job.role === 'editor') return 'Edits the Ledger'; // (S11-B, R80)
@@ -940,7 +944,7 @@
     // 7. weather, the team, the season, the hour, and the place they're in
     const team = T.team[c.y];
     out.topic = 'Small talk';
-    if (wx.wet >= 3 && ST.remembers(b, 'flood') >= 0) { A('Creek’s getting high.'); B('Don’t say that to anybody on Creek Rd.'); }
+    if (wx.wet >= 3 && ST.remembers(b, 'flood') >= 0 && ST.hash(a.id, b.id, day) < 0.5) { A('Creek’s getting high.'); B('Don’t say that to anybody on Creek Rd.'); }
     else if (fall && team && team.g && ST.hash(a.id, b.id, day) < 0.5) { A('Team’s ' + team.w + ' and ' + team.l + '.'); B(team.w > team.l ? 'Might be the year.' : 'There’s always next year. There’s always been next year.'); }
     else if (wx.k === 'snow' && ST.hash(a.id, b.id, day) < 0.5) { A(pickOne(['Supposed to keep snowing through ' + ST.DOW[(c.dow + 2) % 7] + '.', 'More snow.', 'Roads are bad out by the county line.'], 17)); B(pickOne(['I’ve got the shovel by the door.', 'Then I’m not going anywhere.', 'Plow hasn’t been down our street yet.'], 18)); }
     else if (wx.hi > 88 && ST.hash(a.id, b.id, day) < 0.5) { A('Hot enough for you?'); B('You ask me that every summer.'); }

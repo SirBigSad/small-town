@@ -158,7 +158,7 @@
   W.y2020 = () => W.cache('y2020', () => {
     const T = ST.T, by = (k, f) => T.E.filter((e) => e.k === k && (!f || f(e))), L = by('lockdown')[0]; if (!L) return null;
     const end = by('openagain')[0], d1 = end ? end.d : T.day, inT = (e) => e.d >= L.d && e.d <= d1, rows = [], add = (e, t, sub) => { if (e) rows.push({ ev: e.i, t: t, sub: sub || ST.dateStr(e.d) }); };
-    const lot = by('lotchurch')[0], home = by('rodeitout'), mf = by('masksfight'), vote = by('vote', (e) => e.x.k === 'masks').pop(), dr = by('graduated', (e) => inT(e) && e.x.drive)[0], fun = by('funeral', (e) => inT(e) && e.x.lot), nb = by('notback'), shut = by('closed', (e) => inT(e) && e.c.indexOf(L.i) >= 0), dead = T.P.filter((p) => p.cz === 'the virus').length;
+    const lot = by('lotchurch')[0], home = by('rodeitout'), mf = by('masksfight'), vote = by('vote', (e) => e.x.k === 'masks').pop(), dr = by('graduated', (e) => inT(e) && e.x.drive)[0], fun = by('funeral', (e) => inT(e) && e.x.lot), nb = by('notback'), shut = by('closed', (e) => inT(e) && (e.c || []).indexOf(L.i) >= 0), dead = T.P.filter((p) => p.cz === 'the virus').length;
     add(L, 'The town shut down');
     add(lot, 'Church in the parking lot');
     home.slice(0, 4).forEach((e) => { if (P(e.w[0])) add(e, ST.full(P(e.w[0])) + ' came home to ride it out', 'From ' + (e.x.city || 'the city')); });
