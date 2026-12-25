@@ -1066,23 +1066,37 @@
   // (S5-D, Y11: farms back and sold, and a wrong conviction confessed, on the town's own day of the year, sim8.js.)
   X.farms = function farms() {
     const T = ST.T, C = ST.C;
+    // With no farm left running the ground goes begging: whoever wants it needs less put by, and it isn't left idle long
+    // (S12-S13 prep: a town in twenty had lost every farm).
+    T.L.forEach((l) => { if (l.k === 'farm' && l.biz && l.biz.closed) ST.farmLetGo(l); }); // (an older town may hold fields sold to a farm long gone)
+    let none = !T.L.some((l) => l.k === 'farm' && l.biz && !l.biz.closed);
     T.L.forEach((l) => {
       if (l.k !== 'farm' || !l.biz || !l.biz.closed || l.sold || !l.hh.length || C.day - l.biz.closed < 365) return;
       const h = T.H[l.hh[0]]; if (!h || h.gone || !h.m.length) return;
       const ad = ST.adults(h), shut = lastAt('closed', l.i), yrs = Math.max(1, Math.round((C.day - l.biz.closed) / 365));
       const fit = ad.filter((p) => age(p) >= 22 && age(p) < 58 && !(p.job && p.job.role === 'owner') && !p.jail && (p.t[TR.amb] > 45 || l.was.some((n) => n.indexOf(p.ln) === 0)) && (!p.job || D.WAGE[p.job.role] < 2600 || p.st === 'jobless'));
-      if (fit.length && h.sav > 6000 && T.econ.x > 0.97 && ST.dryY(T) !== C.y && !T.econ.rec && ch(0.22)) {
+      if (fit.length && h.sav > (none ? 3000 : 6000) && T.econ.x > (none ? 0.9 : 0.97) && ST.dryY(T) !== C.y && !T.econ.rec && ch(none ? 0.5 : 0.22)) {
         const p = ranked(fit, (x) => x.t[TR.amb] + (x.st === 'jobless' ? 20 : 0), 15)[0], put = Math.round(Math.min(12000, h.sav * 0.5)); ST.mv('h', h, 'out', null, put, 'newshop');
         const was = l.n; ST.openBiz(l, 'farm', p, put); h.own = 1;
         ev('farmback', [p.id], { m: 3, p: l.i, c: [shut, why(p, 'jobless')], x: { yrs: yrs, was: was }, f: 2 });
-        return;
+        none = false; return;
+      }
+      // Nobody in the farmhouse will: someone in town who was raised on a farm, worked one or cares for the old ways rents the ground.
+      if (none && T.econ.x > 0.9 && ST.dryY(T) !== C.y && !T.econ.rec) {
+        const c = T.live.map(P).filter((q) => q.hh !== h.i && age(q) >= 22 && age(q) < 58 && !(q.job && q.job.role === 'owner') && !q.jail && !q.ill && HH(q) && HH(q).sav > 6000 && (!q.job || D.WAGE[q.job.role] < 2600) && (l.was.some((n) => n.indexOf(q.ln) === 0) || (q.last && T.L[q.last.pl] && T.L[q.last.pl].k === 'farm') || (q.t[TR.trad] + q.t[TR.amb] / 2 > 80)));
+        if (c.length && ch(0.4)) {
+          const p = ranked(c, (x) => x.t[TR.trad] / 2 + x.t[TR.amb] / 2 + (x.st === 'jobless' ? 20 : 0) + (l.was.some((n) => n.indexOf(x.ln) === 0) ? 30 : 0), 15)[0], ph = HH(p), put = Math.round(Math.min(12000, ph.sav * 0.5)); ST.mv('h', ph, 'out', null, put, 'newshop');
+          const was = l.n; ST.openBiz(l, 'farm', p, put);
+          ev('farmback', [p.id], { m: 3, p: l.i, c: [shut, why(p, 'jobless')], x: { yrs: yrs, was: was, rent: 1 }, f: 2 });
+          none = false; return;
+        }
       }
       const old = ad.length && ad.every((p) => age(p) >= 68);
       if ((h.sav < 1500 || old) && ch(old ? 0.15 : 0.3)) {
         const buy = T.L.filter((x) => x.k === 'farm' && x !== l && x.biz && !x.biz.closed && shopOwner(x) && HH(shopOwner(x)) && HH(shopOwner(x)).sav > 16000);
         if (!buy.length) return;
         const b = buy[ri(buy.length)], bo = shopOwner(b), amt = 14000 + ri(9) * 1000, seller = ad[0] || P(h.m[0]);
-        ST.mv('h', HH(bo), 'h', h, amt, 'farmsold'); ST.kset(l, 'sold').sold = b.i; ST.kset(b, 'ac').ac = Math.min(2000, (b.ac || 0) + (l.ac || 0)); const ac = l.ac || 0; ST.kset(l, 'ac').ac = 0; b.biz.cap = Math.min(b.biz.cap + 1, 4);
+        ST.mv('h', HH(bo), 'h', h, amt, 'farmsold'); ST.kset(l, 'sold').sold = b.i; ST.kset(b, 'ac').ac = Math.min(2000, (b.ac || 0) + (l.ac || 0)); const ac = l.ac || 0; ST.kset(l, 'ac').ac = 0; ST.farmPass(l, b); b.biz.cap = Math.min(b.biz.cap + 1, 4);
         ev('farmsold', [seller.id, bo.id], { m: 2, p: l.i, c: [shut, h.why && h.why.broke, h.why && h.why.tight], x: { amt: amt, to: b.n, old: old ? 1 : 0, was: l.n, ac: ac }, f: 0 });
         ST.bump(seller, bo, 6, 8);
       }

@@ -388,6 +388,7 @@
   const bday16 = (T, p, day) => { for (let i = T.E.length - 1; i >= 0 && T.E[i].d > day - 700; i--) { const e = T.E[i]; if (e.k === 'bday' && e.w[0] === p.id && e.x && e.x.n === 16) return e.i; } return -1; };
   ST.summer = (T, C) => {
     if (T.flags.schoolClosed && C.students.length < 3) return;
+    T.live.forEach((id) => { const p = P(id); if (p.sj && p.sj.until < C.day - 30) X.sjEnd(p); }); // (an older town: one who left with the job and came back with it)
     const kids = C.students.map(P).filter((p) => { const a = ageAt(p, C.day); return a >= 15 && a < 18 && !p.sj && !p.job && !p.jail && !p.ill && !p.preg && !p.out && HH(p) && ch(0.35 + p.t[TR.amb] / 200); }); if (!kids.length) return;
     const until = ST.dnum(C.y, 7, 20), at = [];
     T.L.forEach((l) => { const b = l.biz; if (!SUMK[l.k] || !b || b.pub || b.closed || !(b.cash > 1500) || l.own < 0) return; const need = b.cap - b.staff.length; if (need > 0 || l.k === 'farm' || ch(0.35)) for (let n = 0; n < SUMK[l.k]; n++) at.push(l); });
@@ -397,7 +398,7 @@
       const own = l.own >= 0 ? P(l.own) : null, p = X.ranked(kids, (q) => (own ? ST.aff(own, q) / 3 + (own.hh === q.hh ? 45 : 0) + (ST.kin(own, q) ? 15 : 0) : 0) + q.t[TR.amb] / 3 + q.rep / 4, 30)[0];
       kids.splice(kids.indexOf(p), 1); X.sj(p, l, until, 'summer'); p.sj.ev = -1;
       if (p.ch && !p.ch.sj) p.ch.sj = [l.k === 'park' ? 'the town pool' : l.n, C.y]; // the first one, for good (Shaped by, at 18: X.grown)
-      if (ST.coarse) return;
+      if (ST.coarse && p.t[TR.amb] >= 45) return; // (in the past only the ones who may be let go are written down, and forgotten again when they aren't)
       const e = ev('summerjob', [p.id], { m: 1, h: 9, p: l.i, c: [bday16(T, p, C.day)], x: { k: l.k === 'park' ? 'pool' : l.k }, f: 1 }); T.ei[e].keep = until + 30; p.sj.ev = e;
     });
   };
@@ -423,7 +424,7 @@
   };
   // One roll each, in the middle of July, for someone who does not much care to be there.
   const slack = (T, C) => summerOf(T).forEach((p) => {
-    if (!ch(0.02 + Math.max(0, 55 - p.t[TR.amb]) / 220)) return; const own = T.L[p.sj.pl].own, sev = p.sj.ev; p.rep = clamp(p.rep - 3, -100, 100); if (T.ei[sev]) { const e = ev('firedsummer', [p.id].concat(own >= 0 && own !== p.id ? [own] : []), { m: 2, h: 10, p: p.sj.pl, c: [sev], x: {}, f: -1 }); if (own >= 0 && p.pa.indexOf(own) < 0) { p.why['grudge' + own] = e; ST.bump1(p, P(own), -12, -6); } } X.sjEnd(p); // (own family too: a father can fire a son)
+    if (!ch(0.01 + Math.max(0, 50 - p.t[TR.amb]) / 450)) return; const own = T.L[p.sj.pl].own, sev = p.sj.ev; p.rep = clamp(p.rep - 3, -100, 100); if (T.ei[sev]) { const e = ev('firedsummer', [p.id].concat(own >= 0 && own !== p.id ? [own] : []), { m: 2, h: 10, p: p.sj.pl, c: [sev], x: {}, f: -1 }); if (own >= 0 && p.pa.indexOf(own) < 0) { p.why['grudge' + own] = e; ST.bump1(p, P(own), -12, -6); } } X.sjEnd(p); // (own family too: a father can fire a son)
   });
   ST.hook('day', (C) => { if (C.m < 5 || C.m > 7) return; const T = ST.T; if ((C.m === 5 || C.m === 6) && C.d === 22) payday(T, C, C.m === 5 ? 0.5 : 1); else if (C.m === 6 && C.d === 14) slack(T, C); else if (C.m === 7 && C.d === 20) payday(T, C, 0.95); });
   // Someone promised a shop is slower to leave town after graduation (sim3.js graduation()).
@@ -489,7 +490,17 @@
   ST.farmName = (l, p) => { const T = ST.T; if (l.sold != null) ST.kdel(l, 'sold'); if (!l.ac) ST.kset(l, 'ac').ac = acres(T, l); if (l.corp) ST.kset(l, 'corp').corp = 0; const o = l.fh >= 0 ? T.H[l.fh] : null; if (o && (!p || o.i !== p.hh)) clear(o); /* (what the last ones owed is settled with the sale) */ if (p && l.fam !== p.ln) { ST.kset(l, 'fam').fam = p.ln; ST.kset(l, 'fs').fs = ST.C.day; } ST.kset(l, 'fh').fh = p ? p.hh : -1; };
   const clear = (h) => { ST.kset(h, 'fd').fd = 0; delete h.why.land; };
   // A farm that shuts: the bank takes what the till holds toward the land, and the rest of the debt with the crop ground.
-  ST.farmShut = (l) => { const T = ST.T, h = l.fh >= 0 ? T.H[l.fh] : null; if (h && h.fd > 0) { const c = Math.min(Math.max(0, l.biz.cash), h.fd); if (c > 0) ST.mv('b', l, 'out', null, c, 'landpay'); clear(h); } ST.kset(l, 'fh').fh = -1; };
+  ST.farmShut = (l) => { const T = ST.T, h = l.fh >= 0 ? T.H[l.fh] : null; if (h && h.fd > 0) { const c = Math.min(Math.max(0, l.biz.cash), h.fd); if (c > 0) ST.mv('b', l, 'out', null, c, 'landpay'); clear(h); } ST.kset(l, 'fh').fh = -1; letGo(T, l); };
+  // The fields it worked for another farm go back to that farm, to be planted by whoever will (S12-S13 prep: they stayed
+  // "sold" to a farm that was gone, and nobody could ever plant them again).
+  const letGo = (T, l) => { const up = l.sold != null && isFarm(T.L[l.sold] || {}) ? l.sold : -1; T.L.forEach((x) => {
+    if (!isFarm(x) || x.sold !== l.i || !x.biz || !x.biz.closed) return;
+    if (up >= 0 && up !== x.i) { x.sold = up; return; } // (its own fields went on to another farm: these went with them)
+    ST.kdel(x, 'sold'); ST.kset(x, 'ac').ac = acres(T, x); if (l.ac) ST.kset(l, 'ac').ac = Math.max(80, l.ac - x.ac);
+  }); };
+  // Fields sold on take the ones they had bought along.
+  const passOn = ST.farmPass = (l, b) => ST.T.L.forEach((x) => { if (isFarm(x) && x !== b && x.sold === l.i) x.sold = b.i; });
+  ST.farmLetGo = (l) => letGo(ST.T, l);
   const debtOf = (T, l) => (l.fh >= 0 && T.H[l.fh] ? T.H[l.fh].fd || 0 : 0);
   ST.farmDebt = (l) => debtOf(ST.T, l);
   const moveDebt = (T, l, h) => { const o = l.fh >= 0 ? T.H[l.fh] : null; if (o && o !== h && o.fd) { ST.kset(h, 'fd').fd = Math.round((h.fd || 0) + o.fd); if (h.why.land == null && o.why.land != null) h.why.land = o.why.land; clear(o); } ST.kset(l, 'fh').fh = h.i; };
@@ -538,7 +549,7 @@
   };
   // A neighbour with money put by buys the fields, and borrows the rest; or null.
   const buyerFor = (T, l) => { let best = null; for (let i = 0; i < T.L.length; i++) { const x = T.L[i]; if (x === l || !openFarm(x) || x.corp || x.own < 0) continue; const h = HH(P(x.own)); if (h && h.sav > 14000 && (h.fd || 0) < 0.4 * ST.landV(x) && (!best || h.sav > HH(P(best.own)).sav)) best = x; } return best; };
-  const addLand = (T, b, l, price) => { const h = HH(P(b.own)), put = Math.min(Math.round(h.sav * 0.5), price); moveDebt(T, b, h); ST.kset(h, 'fd').fd = Math.round((h.fd || 0) + price - put); ST.kset(b, 'ac').ac = Math.min(2000, (b.ac || 0) + (l.ac || 0)); ST.kset(l, 'ac').ac = 0; ST.kset(l, 'sold').sold = b.i; /* (the acres go with the fields: nothing is counted twice) */ b.biz.cap = Math.min(b.biz.cap + 1, 4); return put; };
+  const addLand = (T, b, l, price) => { const h = HH(P(b.own)), put = Math.min(Math.round(h.sav * 0.5), price); moveDebt(T, b, h); ST.kset(h, 'fd').fd = Math.round((h.fd || 0) + price - put); ST.kset(b, 'ac').ac = Math.min(2000, (b.ac || 0) + (l.ac || 0)); ST.kset(l, 'ac').ac = 0; ST.kset(l, 'sold').sold = b.i; passOn(l, b); /* (the acres go with the fields: nothing is counted twice) */ b.biz.cap = Math.min(b.biz.cap + 1, 4); return put; };
   // The bank forecloses ('farmauction': the fair has its own 'auction'). Where the owner has friends enough, now and then
   // they stand in the yard, nobody bids more than a penny, and the farm goes back to its family ('pennyauction').
   const farmLost = (T, l, o, h, C, V) => {
