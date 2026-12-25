@@ -1144,7 +1144,7 @@
     let sp = null;
     if (o.at) sp = D.SPOTS.find((x) => x[1] === o.at);
     if (!sp) {
-      const w = D.SPOTS.map((x) => { const f = x[2]; return (drunk ? f.drunk || 1 : 1) * (night ? f.night || 1 : 1) * (ice ? f.ice || 1 : 1) * (teen ? f.teen || 1 : 1) * (x[1] === 'main' && T.flags.stoplight ? 0.3 : 1) * (f.shift ? (T.flags.millClosed ? 0.2 : shift ? f.shift : 0.4) : 1) * (x[1] === 'county' && T.sts && T.sts['the county road'] ? 1 + Math.max(0, 40 - T.sts['the county road'].cd) / 40 : 1); }); // (S3-C: the county road worn)
+      const w = D.SPOTS.map((x) => { const f = x[2]; return (drunk ? f.drunk || 1 : 1) * (night ? f.night || 1 : 1) * (ice ? f.ice || 1 : 1) * (teen ? f.teen || 1 : 1) * (x[1] === 'main' && T.flags.stoplight ? 0.3 : 1) * (ST.railOn(x[1]) ? 0.5 : 1) * (f.shift ? (T.flags.millClosed ? 0.2 : shift ? f.shift : 0.4) : 1) * (x[1] === 'county' && T.sts && T.sts['the county road'] ? 1 + Math.max(0, 40 - T.sts['the county road'].cd) / 40 : 1); }); // (S3-C: the county road worn)
       let r = rnd() * w.reduce((s, v) => s + v, 0); sp = D.SPOTS[D.SPOTS.length - 1];
       for (let i = 0; i < w.length; i++) { r -= w[i]; if (r < 0) { sp = D.SPOTS[i]; break; } }
     }
@@ -1164,6 +1164,7 @@
     else if (ch(0.2) && !other) { ST.die(p, 'a wreck ' + at, [e], hr); T.ei[e].x.died = 1; }
     // Only a wreck at Main and Church brings up the stoplight.
     if (main && !T.flags.stoplight && !T.council.issues.some((i) => i.k === 'stoplight')) ST.raise('stoplight', e);
+    ST.spotMark(e); // the spot keeps count, and may get a name (S11-A, R79)
     return e;
   };
   function trouble(p, a) {

@@ -693,6 +693,72 @@
   { const o = TXT.graduated; TXT.graduated = (e, F, T) => o(e, F, T) + (e.x.drive ? ' They drove past the school one car at a time, and the diplomas went in through the window.' : ''); }
   { const o = TXT.game; TXT.game = (e, F, T) => o(e, F, T) + (e.x.drive ? ' The stands were empty. People watched from their trucks along the fence.' : ''); }
   Object.assign(CAT, { kinfollowed: 'family', firstoutsider: 'town', stranger: 'town', roadstay: 'love', lockdown: 'town', masksfight: 'trouble', rodeitout: 'family', lotchurch: 'town', openagain: 'town', notback: 'town' });
+  // S11-A (R79, R78): bad bends that earn names, places named for the people the town lost, and legends that need tellers.
+  // What a council question is about when it is one spot or one person ("a guardrail at Raines Bend").
+  const honName = (hk, p) => D.HONK[hk][2].replace('{n}', p ? p.ln : 'the old');
+  ST.honName = honName;
+  ST.spotNick = (k, day) => { const s = ST.T.spots && ST.T.spots[k], e = s && s.name ? ST.T.ei[s.ev] : null; return s && s.name && (day == null || !e || e.d <= day) ? s.name : ''; };
+  ST.issueW = (o) => {
+    if (!o) return '';
+    if (o.k === 'guardrail' && o.at) return 'a guardrail at ' + (ST.spotNick(o.at) || ST.spotName(o.at));
+    if (o.k === 'honor' && o.who != null && P(o.who) && D.HONK[o.hk]) return 'naming ' + D.HONK[o.hk][1] + ' for ' + ST.full(P(o.who));
+    return D.ISSUES[o.k] || 'the question';
+  };
+  // What an old day is called when somebody brings it up ("the flood", "the year we won it all").
+  const OLDW = { flood: 'the flood', tornado: 'the tornado', title: 'the year we won it all', gtitle: 'the year the girls won state', millclosed: 'the day the mill closed', blizzard: 'the blizzard', fire: 'the fire', millaccident: 'the accident at the mill', schoolclosed: 'the school closing', killing: 'that night at the bar',
+    bypasscancel: 'the year we stopped the bypass', lockdown: 'the spring everything shut down', strike: 'the strike', search: 'the night everybody went out searching', huntaccident: 'what happened up at deer camp', founded: 'the first year' };
+  ST.oldWhat = (e) => (e.k === 'crash' ? 'the wreck ' + ST.spotAt(e.x && e.x.at) : e.k === 'worldday' ? ST.WDNAME[e.x.k] || 'that day' : e.k === 'honored' ? 'how ' + D.HONK[e.x.hk][1] + ' got its name' : OLDW[e.k] || 'the old days');
+  // How the story has grown, by how many hands it has been through (x.g).
+  const GREW = {
+    flood: [['The water was a foot higher this time.', 'The water came up faster this time.'], ['By now the water was up to the second floor.', 'This time there was a cow on the roof.'], ['By now you could row to the steeple.', 'This time the whole of Main St floated.']],
+    tornado: [['The wind was a little louder this time.', 'This time it took the porch too.'], ['By now it had carried off a truck.', 'This time it came through twice.'], ['By now it had carried off the whole street and brought half of it back.', 'This time it played the church bell on the way out.']],
+    blizzard: [['The drifts were a foot deeper this time.', 'It snowed a day longer this time.'], ['By now the snow was over the porch roofs.', 'This time they dug a tunnel to the barn.'], ['By now it had snowed until June.', 'This time nobody saw the sun for a month.']],
+    title: [['They won it by a little more this time.', 'The other side was bigger this time.'], ['By now they had won it by forty.', 'This time it was snowing, too.'], ['By now the other side had gone home at halftime.', 'This time nobody on the team had shoes.']],
+    founded: [['There were fewer houses this time.', 'The winter was longer this time.'], ['By now there was nothing here but mud and one stove.', 'This time they came on foot.'], ['By now they had carved the town out of solid rock.', 'This time there were wolves.']],
+    other: [['It had grown a little since last time.', 'There was a part nobody had heard before.'], ['By now twice as many people had been there.', 'It took a good deal longer to tell.'], ['By now hardly any of it was how it happened.', 'By now it was mostly a good story.']],
+    hard: [['The worst part was left out.', 'The telling stopped short, as it always does.'], ['The worst part was still left out.', 'It was told quieter this time.'], ['Nobody is sure any more how much of it is so.', 'It has turned into a warning by now.']]
+  };
+  GREW.gtitle = GREW.title;
+  const HARDL = { crash: 1, killing: 1, millaccident: 1, search: 1, huntaccident: 1, fire: 1, honored: 1, worldday: 1 };
+  const LASTW = { flood: 'who saw the water', tornado: 'who saw it come down the street', founded: 'who came here the first year', blizzard: 'who dug out of that snow', strike: 'who stood at the mill gate that year', millclosed: 'who heard the last whistle', schoolclosed: 'who was here when the school closed', title: 'who was here the year they won it', gtitle: 'who was here the year the girls won it', bypasscancel: 'who stopped the bypass' };
+  const legendOf = (e) => ST.causes(e).find((x) => D.LORE[x.k]) || null;
+  Object.assign(TXT, {
+    named: (e, F) => 'People have started calling ' + ST.spotName(e.x.at) + ' ' + e.x.n + (e.w.length ? ', after ' + F.p(e.w[0]) : '') + '. ' + (e.x.dead > 1 ? nWord(e.x.dead) + ' people have died there.' : e.x.dead === 1 ? 'One person has died there, and others were hurt.' : 'Too many people have been hurt there.'),
+    honored: (e, F) => D.HONK[e.x.hk][1].replace(/^./, (c) => c.toUpperCase()) + ' is ' + honName(e.x.hk, P(e.w[0])) + ' now, for ' + F.p(e.w[0]) + '.',
+    scholarship: (e, F) => F.p(e.w[0]) + ' got the ' + (P(e.x.who) ? P(e.x.who).ln + ' ' : '') + 'Scholarship at graduation: ' + ST.cash(e.x.amt, e.d) + ' from the town.',
+    toldagain: (e, F) => { const l = legendOf(e), k = l ? l.k : 'other', set = GREW[k] || (HARDL[k] ? GREW.hard : GREW.other), row = set[Math.min(3, e.x.g || 1) - 1]; return F.p(e.w[1]) + ' told ' + F.p(e.w[0]) + ' about ' + (l ? ST.oldWhat(l) : 'the old days') + ' again. ' + row[Math.floor(ST.hash(e.w[0], e.w[1], e.d) * row.length)]; },
+    lastwitness: (e, F) => { const l = legendOf(e); return 'With ' + F.p(e.w[0]) + ' goes the last of us ' + (LASTW[e.x.k] || 'who was there') + (l ? ' in ' + ST.year(l.d) : '') + '.'; }
+  });
+  { const o = TXT.vote; TXT.vote = (e, F, T) => { const x = e.x, w = x.at || x.who != null ? o(e, F, T).replace(D.ISSUES[x.k], ST.issueW(x)) : o(e, F, T); return w + (x.by != null && P(x.by) ? ' ' + F.p(x.by) + ' brought it' + (x.n > 1 ? ' for the ' + ord(x.n) + ' time' : '') + '.' : ''); }; }
+  { const o = TXT.crash; TXT.crash = (e, F, T) => { const k = ST.spot(e.x && e.x.at)[1], n = ST.spotNick(k, e.d), s = ST.T.spots && ST.T.spots[k]; return o(e, F, T) + (n && s && e.i > s.ev ? ' People call it ' + n + '.' : ''); }; }
+  Object.assign(CAT, { named: 'town', honored: 'town', scholarship: 'school', toldagain: 'town', lastwitness: 'town' });
+  // Why somebody has a place named for them, in a few plain words.
+  ST.honWhy = (p) => {
+    const e = ST.T.E.find((x) => x.k === 'death' && x.w[0] === p.id), c = e && e.x ? e.x.c : '', j = p.job || p.last;
+    return c === 'the flood' ? 'The flood took ' + ST.pro(p, 'him') + '.' : c === 'an accident at the mill' ? ST.pro(p, 'He') + ' died on the line at the mill.' : j && (j.role === 'coach' || j.role === 'pastor') ? ST.pro(p, 'He') + ' was the ' + j.role + ' here for years and years.' : ST.pro(p, 'He') + ' was mayor here longer than anybody.';
+  };
+  // Does anybody living here still carry them: family, somebody who was close, or a strong memory of the day they died?
+  ST.honKnown = (T, id) => {
+    const q = P(id), e = T.E.find((x) => x.k === 'death' && x.w[0] === id);
+    return !!q && T.live.some((i) => { const p = P(i); if (p.aw) return false; if (Math.abs(ST.aff(p, q)) >= 20 || (ST.kin(p, q) && p.b < q.d - 1826)) return true; const m = e && p.mem ? p.mem.find((x) => x[0] === e.i) : null; return !!m && ST.memStr(m, T.day) > 40; });
+  };
+  ST.honors = () => { const out = []; ST.T.L.forEach((l) => (l.hon || []).forEach((h) => { if (P(h[1]) && D.HONK[h[0]]) out.push({ l: l, hk: h[0], id: h[1], ev: h[2] }); })); return out; };
+  // Two lines from a child about a name on a sign: whoever they ask remembers, or by now nobody does.
+  ST.honTalk = (a, b, seed) => {
+    const hs = ST.honors(); if (!hs.length) return null;
+    const h = hs[Math.floor(ST.hash(a.id, b.id, seed + 61) * hs.length)], q = P(h.id), nm = honName(h.hk, q), ab = ST.age(b);
+    if (ab >= 18 && (Math.abs(ST.aff(b, q)) >= 10 || ST.kin(b, q))) return { ev: h.ev, x: ['Who was ' + q.fn + ' ' + q.ln + '? It’s on the sign.', ST.honWhy(q) + ' I knew ' + ST.pro(q, 'him') + '.'] };
+    if (ST.honKnown(ST.T, h.id)) return ab < 18 ? { ev: h.ev, x: ['Meet you at ' + nm + '?', 'After supper. If I’m allowed.'] } : null;
+    return { ev: h.ev, x: ab < 18 ? ['Meet you at ' + nm + '?', 'Okay. Who was ' + q.fn + ' ' + q.ln + ', anyway?', 'I don’t know. That’s just what it’s called.'] : ['Who was ' + q.fn + ' ' + q.ln + '? It’s on the sign.', 'You know, I couldn’t tell you. It’s always been called that.'] };
+  };
+  // An old story told by somebody who had it from somebody else: they were a child when they first heard it.
+  ST.heirTalk = (a, b, seed) => {
+    const T = ST.T, ls = (T.lore || []).filter((l) => l.lv > 0 && l.t && l.t.indexOf(a.id) >= 0 && T.ei[l.ev] && !(a.mem || []).some((m) => m[0] === l.ev) && T.ei[l.ev].k !== 'honored'); if (!ls.length) return null;
+    const l = ls[Math.floor(ST.hash(a.id, b.id, seed + 62) * ls.length)], e = T.ei[l.ev], fr = l.t.slice(0, l.t.indexOf(a.id)).map(P).filter(Boolean).pop();
+    if ((e.d - a.b) / 365.25 > 6 && !fr) return null;
+    return { ev: l.ev, x: ['Did I ever tell you about ' + ST.oldWhat(e) + ', ’' + String(ST.year(e.d)).slice(2) + '? ' + ST.loreLine(l).replace(/^The one in ’\d\d: (.)/, (m, c) => c.toUpperCase()), e.d < a.b + 1461 ? 'You weren’t even there.' : 'About once a month.', fr ? fr.fn + ' was. I had it from ' + ST.pro(fr, 'him') + '.' : 'It’s still true.'] };
+  };
+
   // The people passing through (T.pass), for a place's page: each { t: the line, sub, ev }.
   ST.roadFolk = (l) => (ST.T.pass || []).filter((o) => o.at === l.i && o.since <= ST.T.day && (o.k === 'regular' || o.until >= ST.T.day)).map((o) => (
     o.k === 'regular' ? { t: o.n + ', every second Thursday', sub: 'A ' + o.j + ' from ' + o.from + ', since ' + ST.year(o.since), ev: o.ev }
@@ -778,7 +844,7 @@
     const set = raw.map((x) => x.replace(/\{w\}/g, w).replace(/^Second shift says/, two ? 'Second shift says' : 'The night watchman says').replace(/^./, (c) => c.toUpperCase()));
     return n >= 2 ? set.map((x) => 'The one in ’' + String(ST.year(e.d)).slice(2) + ': ' + x.charAt(0).toLowerCase() + x.slice(1)) : set;
   };
-  ST.loreLine = (l) => { const set = loreSet(l); return set ? set[Math.min(2, l.lv - 1)] : ''; };
+  ST.loreLine = (l) => { const set = loreSet(l); return set ? set[Math.max(0, Math.min(2, l.lv - 1))] : ''; }; // (a legend gone quiet, lv 0, reads as it was at first)
   // What really happened, as someone who was there tells it.
   ST.loreTruth = (l) => { const set = loreSet(l); return set ? set[0] : ''; };
   ST.loreFor = (evId) => (ST.T.lore || []).find((l) => l.ev === evId) || null;
@@ -939,6 +1005,8 @@
     churchsplit: (e, p) => (mine(e, p) ? 'Looked out at the empty pews this morning. I know why.' : 'We won’t be going back there. ' + CHN(e.x.to) + ' from now on.'),
     switched: (e, p) => (mine(e, p) ? 'First Sunday at ' + CHN(e.x.to) + '. Different hymnals. ' + nm1(e.w[1]) + ' won’t talk about it.' : nm1(e.w[0]) + ' sits somewhere else on Sundays now. I kept the seat anyway.'),
     adopted: (e, p) => (mine(e, p) ? 'Took flowers up to ' + nm1(e.w[1]) + '’s grave. Nobody else does. Somebody should.' : ''),
+    scholarship: (e) => (P(e.x.who) ? 'They read out ' + P(e.x.who).fn + ' ' + P(e.x.who).ln + '’s name and then they read out mine.' : 'They read out my name.') + ' The check goes for books.',
+    toldagain: (e, p) => { const l = legendOf(e), w = l ? ST.oldWhat(l) : 'the old days'; return mine(e, p) ? nm1(e.w[1]) + ' told me about ' + w + ' again. I know it by heart now.' : 'Told ' + nm1(e.w[0]) + ' about ' + w + '. Somebody has to know it when I’m gone.'; },
     kinfollowed: (e, p) => (mine(e, p) ? nm1(e.w[1]) + ' is here. The whole truck is in our driveway. I didn’t think it would ever happen.' : 'First night in the new house. ' + nm1(e.w[0]) + ' brought supper and two lamps.'),
     firstoutsider: () => 'I won. All these years, and they still ask where I’m from. Now I get to vote on the potholes.',
     roadstay: (e, p) => (mine(e, p) ? 'Turned in the keys to the truck. I came through here for the eggs.' : 'Every second Thursday, and now every day.'),
@@ -1316,7 +1384,7 @@
     const c0 = T.council, hall = T.L.find((l) => l.k === 'hall'), sch = T.L.find((l) => l.k === 'school'), church = T.L.find((l) => l.k === 'church');
     for (let d = now.day; d <= end; d++) {
       const c = ST.ymd(d);
-      if (c.dow === 1 && c.d <= 7) { const is = c0.issues.find((i) => i.next <= d); add(d, 19, 'The council meets at 7' + (is && c0.seats.length >= 3 ? ' and votes on ' + D.ISSUES[is.k] : '') + '.', { pl: hall ? hall.i : -1, ev: is && is.ev > 0 ? is.ev : undefined }); }
+      if (c.dow === 1 && c.d <= 7) { const is = c0.issues.find((i) => i.next <= d); add(d, 19, 'The council meets at 7' + (is && c0.seats.length >= 3 ? ' and votes on ' + ST.issueW(is) : '') + '.', { pl: hall ? hall.i : -1, ev: is && is.ev > 0 ? is.ev : undefined }); }
       if (c.y % 2 === 0 && c.m === 8 && c.d === 2) add(d, 9, 'The candidates for council and mayor announce.', { pl: hall ? hall.i : -1 });
       if (c.y % 2 === 0 && c.m === 10 && c.dow === 2 && c.d >= 2 && c.d <= 8) { const r = c0.race, ms = r ? r.m.filter(ok).filter((i) => here(P(i))) : []; add(d, 21, 'Election day.' + (ms.length >= 2 ? ' ' + F.p(ms[0]) + ' and ' + F.p(ms[1]) + ' are running for mayor.' : ms.length ? ' ' + F.p(ms[0]) + ' is running for mayor.' : ''), { pl: hall ? hall.i : -1, race: 1 }); }
       if (!T.flags.schoolClosed && sch && (c.m === 8 || c.m === 9) && c.dow === 5 && c.d > 3 && T.noTeam !== c.y && (!T.team[c.y] || !T.team[c.y].sched || ST.gameLine(T, d))) add(d, 19, footW(T, d), { pl: sch.i, cat: 'school' });
@@ -1430,6 +1498,8 @@
       case 'levy': return [[t[TR.kind] / 5 - 12, 'big-hearted', 'tight with money'], [kidsSchool ? 32 : 0, 'has kids in school', ''], [broke ? -25 : 0, '', 'money is tight'], [p.st === 'retired' ? -10 : 0, '', 'retired']];
       case 'taxbreak': return [[p.job && p.job.pl === T.millId ? (owner ? 100 : 28) : -14, owner ? 'owns the mill' : 'works at the mill', 'not a mill family'], [(p.mv || 0) / 4, 'trusts the mill', 'blames the mill']];
       case 'curfew': return [[trad * 0.6 - 22, 'old-fashioned', 'easygoing'], [kidsAged(p, 14, 19) ? -10 : 0, '', 'has teenagers']];
+      case 'guardrail': { const is = ST.askIs || T.council.issues.find((i) => i.k === 'guardrail'), fam = is && ST.railFamily(p, is.at); return [[fam ? 40 : 0, 'lost somebody there, or nearly did', ''], [rem('crash') ? 14 : 0, 'remembers a wreck', ''], [(t[TR.kind] - 50) / 4, 'big-hearted', 'thinks people should slow down'], [t[TR.trad] > 60 ? -10 : 0, '', 'tight with town money'], [B.cash < 30000 ? -10 : 0, '', 'the cost'], [is ? 3 * (is.tries || 0) : 0, 'tired of hearing no', '']]; } // (S11-A, R79)
+      case 'honor': { const is = ST.askIs || T.council.issues.find((i) => i.k === 'honor'), q = is ? P(is.who) : null; if (!q) return [[0, '', '']]; const kn = ST.kin(p, q); return [[kn ? 40 : 0, 'family', ''], [ST.honorFoe(p, q) ? -45 : 0, '', 'has not forgiven ' + ST.pro(q, 'him')], [ST.aff(p, q) * 0.4, 'thought the world of ' + ST.pro(q, 'him'), 'never cared for ' + ST.pro(q, 'him')], [(q.rep || 0) / 10 + 2, 'thinks it was earned', 'thinks there were better people']]; }
       case 'buyout': { const wet = home && home.z === 'creek' && home.fl; return [[wet ? 1.5 * Math.max(-30, Math.min(30, ST.stanceBuy(p))) : 0, 'lives by the creek and is done with it', 'won’t leave the house by the creek'], [(t[TR.kind] - 50) / 3, 'big-hearted', 'tight with money'], [rem('flood') ? 14 : 0, 'remembers the flood', ''], [B.cash < 30000 ? -14 : 0, '', 'the cost']]; }
       case 'levee': return [[-14, '', 'the cost'], [home && home.z === 'creek' ? 50 : 0, 'lives by the creek', ''], [rem('flood') ? 28 : 0, 'remembers the flood', '']];
       case 'dollar': return [[6 - (trad - 40) * 0.8, 'wants lower prices', OLD], [owner ? -40 : 0, '', 'owns a shop'], [broke ? 20 : 0, 'money is tight', '']];

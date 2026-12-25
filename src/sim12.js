@@ -2,7 +2,8 @@
 // change here raises ST.SIM. S10-A: every year has a character of its own and the town keeps its records (R71), a
 // drought can last and a flood leaves marks (R72), where everybody was on the days the whole country stopped (R70),
 // and the draft and the boys who went (R68). S10-B: what the
-// years bring into a house (R69), Main St against the world (R55), the county (R74), and manners by the decade (R75). S10-C: newcomers (R76), strangers on Route 9 (R77) and 2020 (R73). Loaded after sim11.js, before sim13.js.
+// years bring into a house (R69), Main St against the world (R55), the county (R74), and manners by the decade (R75). S10-C: newcomers (R76), strangers on Route 9 (R77) and 2020 (R73).
+// S11-A: bad bends that earn names and places named for people (R79), legends that need tellers (R78). Loaded after sim11.js, before sim13.js.
 (function (ST) {
   'use strict';
   const D = ST.D, X = ST.X, TR = D.TR, ch = ST.ch, ri = ST.ri, rnd = ST.rnd, pick = ST.pick;
@@ -167,7 +168,7 @@
   // The house comes down and the grass is let grow: the lot is a park for good (l.bo the vote).
   function toPark(T, l, e) {
     l.k = 'park'; l.n = 'Creekside Green'; l.own = -1; l.hh = []; l.ab = 0; l.v = 0; l.b = ST.C.day; ST.kset(l, 'bo').bo = e;
-    ['lord', 'lp', 'ow', 'sale', 'sold', 'hold', 'ruin', 'mk', 'side', 'hedge', 'hgl', 'hge'].forEach((k) => ST.kdel(l, k)); ST.placesChanged();
+    ['lord', 'lp', 'ow', 'sale', 'sold', 'hold', 'ruin', 'mk', 'side', 'hedge', 'hgl', 'hge', 'nick'].forEach((k) => ST.kdel(l, k)); ST.placesChanged();
   }
   // The last of those who would not sell has died: a bench on the grass, with a name on it.
   ST.hook('die', (p, e) => {
@@ -753,6 +754,184 @@
   // How many the town lost to it.
   const last2 = (T) => { let n = 0; T.P.forEach((p) => { if (p.cz === 'the virus') n++; }); return n; };
 
+  // ======================= Named places (S11-A, R79) =======================
+  // T.spots: each stretch of road where somebody has wrecked (the keys of D.SPOTS): n wrecks, bad the ones with somebody
+  // hurt or killed, dead how many died, evs up to five of the bad ones (held), name what people call it ('' until then),
+  // ev the 'named' event, rail the vote that put up a guardrail (0 for none). Three bad wrecks or two deaths and people
+  // start calling it something: after the youngest who died there, else the plain hard names (D.SPOTNICK).
+  const spot0 = () => ({ n: 0, bad: 0, dead: 0, evs: [], name: '', ev: 0, rail: 0 });
+  const deadIn = (e) => (e.x && e.x.dead != null ? e.x.dead : e.x && e.x.died ? e.w[0] : -1);
+  const isBad = (e) => e.w.length > 1 || deadIn(e) >= 0;
+  const spotAdd = (T, e) => {
+    const k = ST.spot(e.x && e.x.at)[1], s = T.spots[k] || (T.spots[k] = spot0()); // (a wreck from before the spots had keys was at Main and Church)
+    s.n++; if (!isBad(e)) return s;
+    s.bad++; if (deadIn(e) >= 0) s.dead++;
+    s.evs.push(X.hold(e.i));
+    if (s.evs.length > 5) { let at = s.evs.findIndex((i) => okE(T, i) && deadIn(T.ei[i]) < 0); if (at < 0) at = 0; s.evs.splice(at, 1); }
+    return s;
+  };
+  // Called at the end of ST.crash (sim2.js), once who died is known.
+  ST.spotMark = (id) => {
+    const T = ST.T, C = ST.C, e = T.ei[id]; if (!T.spots || !e) return;
+    const s = spotAdd(T, e), k = ST.spot(e.x.at)[1]; if (!isBad(e)) return;
+    if (!s.name) { if ((s.bad >= 3 || s.dead >= 2) && !T.todo.some((t) => t.k === 'spotname' && t.at === k)) ST.todo(C.day + 15 + ri(45), 'spotname', { at: k }); return; }
+    if (s.rail) return;
+    // Another one at a named place: the question comes up again, sooner than anybody meant it to.
+    const is = T.council.issues.find((x) => x.k === 'guardrail');
+    if (!is) railAsk(T, k); else if (is.at === k && is.next > C.day + 14) is.next = C.day + 14;
+  };
+  const victims = (T, s) => s.evs.filter((i) => okE(T, i)).map((i) => P(deadIn(T.ei[i]))).filter(Boolean);
+  ST.TODO.spotname = (t) => {
+    const T = ST.T, s = T.spots && T.spots[t.at]; if (!s || s.name) return;
+    const evs = s.evs.filter((i) => okE(T, i)); if (!evs.length) return;
+    const v = victims(T, s).sort((a, b) => b.b - a.b || a.id - b.id)[0], nk = D.SPOTNICK[t.at] || D.SPOTNICK.county;
+    s.name = v ? v.ln + ' ' + nk[0] : nk[1];
+    s.ev = X.hold(ev('named', v ? [v.id] : [], { m: 3, h: 10, c: evs, x: { at: t.at, n: s.name, dead: s.dead }, f: -1 }));
+    railAsk(T, t.at);
+  };
+  // The one who brings the guardrail to the council: a mother, a father, a husband or wife, a grown child, a brother or
+  // sister of somebody who died there, from the newest wreck back. -1 when they have nobody left here.
+  const askerFor = (T, s) => {
+    const vs = victims(T, s).reverse();
+    for (let n = 0; n < vs.length; n++) {
+      const v = vs[n]; let best = null, bv = 0;
+      for (let i = 0; i < T.live.length; i++) {
+        const q = P(T.live[i]); if (!here(q) || q.aw || q.jail || age(q) < 18) continue;
+        const par = v.pa.indexOf(q.id) >= 0, c = par ? (q.sex === 'f' ? 6 : 5) : q.wid === v.id ? 4 : q.pa.indexOf(v.id) >= 0 ? 3 : ST.kin(q, v) === 'sibling' ? 2 : 0;
+        if (c > bv) { bv = c; best = q; }
+      }
+      if (best) return best.id;
+    }
+    return -1;
+  };
+  function railAsk(T, k) { const s = T.spots[k], o = { at: k }, by = askerFor(T, s); if (by >= 0) o.by = by; return okE(T, s.ev) && ST.raise('guardrail', s.ev, o); }
+  // While the one who brought it is alive and here, it comes back every year, however often it fails (sim3.js meeting).
+  ST.railKeeps = (is) => { const p = is.k === 'guardrail' && is.by != null ? P(is.by) : null; return !!p && here(p) && !p.aw; };
+  const issueOf = (k) => { const c = ST.T.council; return c && c.issues.length ? c.issues.find((i) => i.k === k) || null : null; };
+  // How somebody feels about the guardrail: family of the hurt and the dead by 40, whoever still remembers a wreck, every
+  // year it has come back, and the cost, for the careful with money and when the town is short.
+  ST.railFamily = (p, k) => {
+    const T = ST.T, s = T.spots && T.spots[k]; if (!s) return false;
+    return s.evs.some((i) => okE(T, i) && T.ei[i].w.some((id) => id === p.id || (P(id) && ST.kin(p, P(id)))));
+  };
+  ST.stanceRail = (p) => {
+    const T = ST.T, is = issueOf('guardrail'); if (!is) return 0;
+    const s = T.spots[is.at], since = s ? s.evs.filter((i) => i > s.ev).length : 0;
+    return -7 + (p.t[TR.kind] - 50) / 4 + (p.t[TR.nerve] - 50) / 6 - (p.t[TR.trad] > 60 ? 10 : 0) + (ST.remembers(p, 'crash') >= 0 ? 14 : 0) + (ST.railFamily(p, is.at) ? 40 : 0)
+      + 8 * since + 3 * is.tries - (T.bud && T.bud.cash < 30000 ? 10 : 0);
+  };
+  // It goes up: 6,000 out of the town's money, and half the wrecks there from now on (ST.crash).
+  ST.railUp = (is, e) => {
+    const T = ST.T, s = T.spots[is.at]; if (!s) return;
+    s.rail = X.hold(e); if (T.bud) ST.mv('t', null, 'out', null, 6000, 'guardrail');
+    for (const k in T.spots) { const o = T.spots[k]; if (k !== is.at && o.name && !o.rail && o.evs.some((i) => i > o.ev)) { railAsk(T, k); break; } }
+  };
+  ST.railOn = (k) => { const s = ST.T.spots; return !!(s && s[k] && s[k].rail); };
+
+  // A house that burned or was wrecked and never built back (l.nick): what the lot goes by until somebody builds there.
+  ST.nickLot = (l, what) => { ST.kset(l, 'nick').nick = what; };
+
+  // ======================= Places named for people (S11-A, R79) =======================
+  // A death in a flood or at the mill, or of a coach, a pastor or a mayor of twenty years, and somebody asks the council to
+  // name a place for them. l.hon: what on that lot carries a name, [[the place (D.HONK), who, the 'honored' event], ...].
+  // T.council.my: how many years the living mayors have served, { id: years }.
+  const HONW = { coach: ['field', 'gym', 'pavilion'], pastor: ['green', 'room', 'pavilion'], mayor: ['hall', 'room', 'green'], mill: ['pavilion', 'green', 'room'], flood: ['hole', 'pavilion', 'green'] };
+  const honLot = (T, k) => { const l = ST.firstLot(D.HONK[k][0]); return l && !(k === 'gym' && T.flags.schoolClosed) && !(l.hon || []).some((h) => h[0] === k) ? l : null; };
+  ST.hook('year', () => {
+    const T = ST.T, c = T.council, my = c.my || (c.my = {}); if (c.mayor >= 0) my[c.mayor] = (my[c.mayor] || 0) + 1;
+    for (const k in my) { const p = P(+k); if (!p || p.d || p.aw) delete my[k]; }
+  });
+  const longJob = (p, r) => { const y = p.job && p.job.role === r ? (ST.C.day - p.job.since) / 365.25 : p.last && p.last.role === r ? p.last.yrs : 0; return y >= 20; };
+  ST.hook('die', (p, e) => {
+    const T = ST.T, de = T.ei[e]; if (!T.spots || p.aw || !de) return;
+    const cz = (de.x && de.x.c) || '', y = T.council.my ? T.council.my[p.id] || 0 : 0;
+    const why = cz === 'the flood' ? 'flood' : cz === 'an accident at the mill' ? 'mill' : longJob(p, 'coach') ? 'coach' : longJob(p, 'pastor') ? 'pastor' : y >= 20 ? 'mayor' : '';
+    if (why && p.rep > -30) ST.todo(ST.C.day + 40 + ri(90), 'honorask', { p: p.id, ev: e, why: why, n: 0 });
+  });
+  ST.TODO.honorask = (t) => {
+    const T = ST.T, p = P(t.p); if (!p || !okE(T, t.ev)) return;
+    if (issueOf('honor')) { if (t.n < 4) ST.todo(ST.C.day + 200, 'honorask', { p: t.p, ev: t.ev, why: t.why, n: t.n + 1 }); return; }
+    const hk = HONW[t.why].find((k) => honLot(T, k)); if (hk) ST.raise('honor', t.ev, { who: p.id, hk: hk });
+  };
+  // How somebody feels about it: what they thought of the one it is for, family by 40, and a family at odds with them
+  // against it, whatever the rest of the town says.
+  ST.honorFoe = (p, q) => (p.why && p.why['grudge' + q.id] != null) || ST.aff(p, q) < -25 || !!(ST.ffAcross && ST.ffAcross(p, q));
+  ST.stanceHonor = (p) => {
+    const is = issueOf('honor'), q = is ? P(is.who) : null; if (!q) return 0;
+    return 6 + ST.aff(p, q) * 0.4 + (q.rep || 0) / 10 + (p.id === q.id || ST.kin(p, q) ? 40 : 0) + (p.t[TR.trad] - 50) / 6 - (ST.honorFoe(p, q) ? 45 : 0);
+  };
+  ST.honorGo = (is, e) => {
+    const T = ST.T, l = honLot(T, is.hk), q = P(is.who); if (!l || !q) return;
+    const he = X.hold(ev('honored', [q.id], { m: 3, h: 12, p: l.i, c: [e, is.ev], x: { hk: is.hk }, f: 1 }));
+    ST.kset(l, 'hon').hon = (l.hon || []).concat([[is.hk, q.id, he]]);
+    T.lore.push(lore0(he, ST.C.y)); if (!T.flags.schol) T.flags.schol = he;
+  };
+  // In June the town gives 500 dollars in the first honored one's name to a graduate whose family has the least and whose
+  // grades are good enough (sim3.js graduation).
+  ST.scholar = (grads, e) => {
+    const T = ST.T, h = T.flags.schol; if (!okE(T, h) || !T.bud || T.bud.cash < 5000) return;
+    let best = null; grads.forEach((p) => { const g = HH(p); if (!g || !here(p) || (p.gp != null && p.gp < 2.6)) return; if (!best || g.sav < HH(best).sav) best = p; });
+    if (!best) return;
+    ST.mv('t', null, 'h', HH(best), 500, 'scholarship');
+    ev('scholarship', [best.id], { m: ST.coarse ? 1 : 2, h: 15, p: T.ei[e].p, c: [h, e], x: { who: T.ei[h].w[0], amt: 500 }, f: 2 });
+  };
+
+  // ======================= Legends need tellers (S11-A, R78) =======================
+  // T.lore: { ev, lv how far it has grown (0 once nobody tells it), t up to three who tell it or were told it (the newest
+  // last), wit how many living people were there (counted once a year), q the last year it had a teller, g how many hands
+  // it has been through }. A legend grows only while somebody over 60 who likes company and has a usual place (or the
+  // town's storyteller) carries it, or somebody grown who was told it as a child.
+  const lore0 = (e, y) => ({ ev: X.hold(e), lv: 1, t: [], wit: 0, q: y, g: 0 });
+  ST.lore0 = lore0;
+  // Days the whole town was there for; the rest only those who still carry it.
+  const TOWNK = ST.LASTK = { flood: 1, tornado: 1, founded: 1, blizzard: 1, strike: 1, millclosed: 1, schoolclosed: 1, title: 1, gtitle: 1, bypasscancel: 1 };
+  const carries = (p, id) => { const m = p.mem; if (m) for (let i = 0; i < m.length; i++) if (m[i][0] === id) return true; return false; };
+  ST.sawIt = (T, p, e) => (TOWNK[e.k] ? p.b < e.d - 1826 && ST.livedOn(T, e.d, p, e.i === T.foundEv ? 1 : 0) : carries(p, e.i));
+  ST.tells = (p, l) => { const T = ST.T, e = T.ei[l.ev]; return carries(p, l.ev) || (l.t || []).indexOf(p.id) >= 0 || !!(e && ST.sawIt(T, p, e)); };
+  ST.loreYear = () => {
+    const T = ST.T, C = ST.C, by = {}, live = T.live, old = T.lore.map((l) => T.ei[l.ev]).filter((e) => e && TOWNK[e.k]);
+    for (let i = 0; i < live.length; i++) {
+      const p = P(live[i]); if (p.aw || p.jail || !p.mem || age(p) <= 60 || ST.memStage(p) >= 2) continue;
+      if (!(ST.isChar && ST.isChar(p, 'teller')) && !(p.t[TR.soc] > 50 && p.rt && p.rt.length)) continue;
+      p.mem.forEach((m) => { (by[m[0]] || (by[m[0]] = [])).push(p); });
+      old.forEach((e) => { if (!carries(p, e.i) && ST.sawIt(T, p, e)) (by[e.i] || (by[e.i] = [])).push(p); }); // (nobody forgets the flood they stood in)
+    }
+    T.lore.forEach((l) => {
+      const e = T.ei[l.ev]; if (!e) return;
+      if (!l.t) { l.t = []; l.wit = 0; l.q = C.y; l.g = 0; }
+      let n = 0; for (let i = 0; i < live.length; i++) if (ST.sawIt(T, P(live[i]), e)) n++; l.wit = n;
+      const first = by[l.ev] || [], heirs = l.t.map(P).filter((p) => p && here(p) && !p.aw && !p.jail && age(p) >= 18 && first.indexOf(p) < 0), all = first.concat(heirs);
+      if (!all.length) { if (C.y - l.q >= 15 && l.lv > 0) { l.lv--; l.q = C.y; } return; } // fifteen years with nobody to tell it
+      l.q = C.y; if (l.lv < 3 && ch(0.16)) l.lv++;
+      const who = all[ri(all.length)]; if (l.t.indexOf(who.id) < 0 && !heirs.length) { l.t.push(who.id); if (l.t.length > 3) l.t.shift(); }
+      if (!ch(0.2)) return;
+      // To a grandchild first, else a child who likes them.
+      let kid = null, kv = 20;
+      for (const id in who.r) { const q = P(+id); if (!q || !here(q) || q.aw || l.t.indexOf(q.id) >= 0) continue; const a = age(q); if (a < 6 || a >= 18) continue; const v = ST.aff(q, who) + (ST.grands(q).indexOf(who.id) >= 0 ? 60 : q.pa.indexOf(who.id) >= 0 ? 40 : 0); if (v > kv) { kv = v; kid = q; } }
+      if (kid) ST.todo(C.day + 5 + ri(340), 'toldagain', { p: who.id, q: kid.id, ev: l.ev });
+    });
+  };
+  // A big day becomes a legend only if somebody who was there is still here to start telling it.
+  ST.lorable = (e) => { const T = ST.T; if (e.k === 'worldday') return true; for (let i = 0; i < T.live.length; i++) if (ST.sawIt(T, P(T.live[i]), e)) return true; return false; };
+  ST.TODO.toldagain = (t) => {
+    const T = ST.T, p = P(t.p), q = P(t.q), l = T.lore.find((x) => x.ev === t.ev); if (!l || !l.t || !p || !q || !here(p) || !here(q) || p.aw || q.aw || p.jail || l.t.indexOf(q.id) >= 0 || age(q) >= 21) return;
+    const h = HH(p), was = ST.sawIt(T, p, T.ei[l.ev]) || carries(p, l.ev); l.g = was ? 1 : Math.min(9, l.g + 1);
+    ev('toldagain', [q.id, p.id], { m: 1, h: 19, p: h ? h.pl : -1, c: [l.ev], x: { g: l.g, saw: was ? 1 : 0 }, f: 1 });
+    ST.bump(p, q, 3, 2); if (l.t.indexOf(p.id) < 0) l.t.push(p.id); l.t.push(q.id); while (l.t.length > 3) l.t.shift();
+  };
+  // The last one living who was there (counted again at a death, and only when last year's count was small).
+  ST.hook('die', (p, e) => {
+    const T = ST.T; if (!T.lore || p.aw || !okE(T, e)) return;
+    for (let i = 0; i < T.lore.length; i++) {
+      const l = T.lore[i], le = T.ei[l.ev]; if (!le || !l.t || l.wit < 1 || l.wit > 12 || !TOWNK[le.k] || le.d > ST.C.day - 5500 || !ST.sawIt(T, p, le)) continue;
+      let left = false; for (let n = 0; n < T.live.length && !left; n++) { const q = P(T.live[n]); if (q !== p && !q.d && ST.sawIt(T, q, le)) left = true; }
+      if (left) continue;
+      l.wit = 0; ev('lastwitness', [p.id], { m: 3, h: Math.min(23, (T.ei[e].h != null ? T.ei[e].h : 12) + 1), c: [l.ev, e], x: { k: le.k }, f: -1 });
+      return; // (one a death: the oldest legend first)
+    }
+  });
+  if (ST.INCK) { ST.INCK.guardrail = 'named'; ST.INCK.honor = 'death'; }
+
   // ======================= Old saves (T.v 16) =======================
   // Past years stay unwritten, the records start now, a drought on record is carried over, and the stone holds the names of
   // those killed in the service on record. No dice; safe to run twice.
@@ -789,7 +968,17 @@
   const init16 = X.init; X.init = (T) => { init16(T); T.wy = newWy(ST.year(T.day), 0, 0); T.wyH = {}; T.rec = { from: ST.year(T.day) }; T.stone = []; T.seat = newSeat(T, ST.year(T.day)); T.lost = []; T.pass = []; };
   const tidy16 = X.tidy; X.tidy = (T) => { tidy16(T); if ((T.v || 1) >= 16) { state16(T); moveFill(T); } };
   X.VSTEP[16] = (T) => { state16(T); moveFill(T); };
-  X.VMAX = 16;
+  // Data version 17 (S11-A): the wrecks on record put on their spots (nobody has named one yet), and every legend with no
+  // teller written down yet. No dice; safe to run twice.
+  const state17 = (T) => {
+    if (!T.spots) { T.spots = {}; T.E.forEach((e) => { if (e.k === 'crash' && e.x && e.x.at) spotAdd(T, e); }); }
+    if (T.lore) T.lore.forEach((l) => { if (!l.t) { l.t = []; l.wit = 0; l.q = ST.year(T.day); l.g = 0; } });
+    if (T.council && !T.council.my) T.council.my = {};
+  };
+  const init17 = X.init; X.init = (T) => { init17(T); T.spots = {}; if (T.council) T.council.my = {}; };
+  const tidy17 = X.tidy; X.tidy = (T) => { tidy17(T); if ((T.v || 1) >= 17) state17(T); };
+  X.VSTEP[17] = state17;
+  X.VMAX = 17;
 
   (ST.simLoaded = ST.simLoaded || {}).sim12 = 1;
 })(typeof window !== 'undefined' ? (window.ST = window.ST || {}) : (global.ST = global.ST || {}));

@@ -133,7 +133,7 @@
         if (stay) { back.push(h.i); ST.todo(C.day + 120 + ri(121), 'rebuild', Object.assign({ h: h.i, l: l.i, ev: d }, stay)); }
         else if (where === 'house' || where === 'motel') { ST.kset(h, 'tmp').tmp = 1; h.own = 0; back.push(h.i); ST.todo(C.day + 120 + ri(121), 'rebuild', { h: h.i, l: l.i, ev: d }); }
       });
-      if (!h1 && !l.hh.length) { l.k = 'lot'; l.own = -1; l.b = 0; l.v = 0; ST.kdel(l, 'sale'); ST.kdel(l, 'sold'); ST.kset(l, 'ruin').ruin = { d: C.day, ev: e }; if (back.length) l.ruin.h = back; ST.placesChanged(); }
+      if (!h1 && !l.hh.length) { l.k = 'lot'; l.own = -1; l.b = 0; l.v = 0; ST.kdel(l, 'sale'); ST.kdel(l, 'sold'); ST.kset(l, 'ruin').ruin = { d: C.day, ev: e }; if (back.length) l.ruin.h = back; ST.nickLot(l, T.ei[e].k === 'tornado' ? 'storm' : 'burned'); ST.placesChanged(); }
     } else if (l.biz) {
       ST.mv('b', l, 'out', null, 18000, 'disaster');
       if (l.biz.cash < -6000) ST.closeBiz(l, [e], what);
@@ -564,12 +564,13 @@
   // (S5-C, R66: an issue raised by an incident and voted down rests five years, c.block, even when something happens
   // again; only the ones an activist carries ('cleanup', and 'guardrail' when it comes) are never blocked. o: { fam: [the
   // household for it, the one against], by: who brought it up, inc: 1 for an incident's issue }.)
-  const NOBLOCK = { cleanup: 1, guardrail: 1 };
+  // (S11-A: a guardrail is for one spot (o.at) and a name for one person (o.who, o.hk), so one that passed does not end them.)
+  const NOBLOCK = { cleanup: 1, guardrail: 1 }, AGAIN = { guardrail: 1, honor: 1 };
   ST.raise = (k, cause, o) => {
-    const c = ST.T.council; if (c.issues.some((i) => i.k === k) || ST.T.flags[k] || (!(cause > 0) && c.rest && c.rest[k] > ST.C.day)) return false;
+    const c = ST.T.council; if (c.issues.some((i) => i.k === k) || (ST.T.flags[k] && !AGAIN[k]) || (!(cause > 0) && c.rest && c.rest[k] > ST.C.day)) return false;
     if (c.block && c.block[k] > ST.C.day && !NOBLOCK[k]) return false;
     const is = { k: k, born: ST.C.day, ev: cause != null ? cause : -1, tries: 0, next: 0 };
-    if (o) { if (o.fam) is.fam = o.fam; if (o.by != null) is.by = o.by; if (o.inc) is.inc = 1; }
+    if (o) { if (o.fam) is.fam = o.fam; if (o.by != null) is.by = o.by; if (o.inc) is.inc = 1; if (o.at) is.at = o.at; if (o.who != null) { is.who = o.who; is.hk = o.hk; } }
     c.issues.push(is); if (cause > 0 && ST.T.ei[cause]) ST.T.ei[cause].keep = 1; return true;
   };
   // The two families an incident set against each other (S5-C, is.fam): the one it happened to wants the rule, by 30;
@@ -605,6 +606,8 @@
       case 'noise': return (t[TR.trad] - 45) / 2 + (age(p) > 55 ? 14 : -10);
       case 'taxup': return -22 - (h && h.sav < 0 ? 20 : 0) + (p.job && T.L[p.job.pl].biz.pub ? 42 : 0) + (kid(4, 18) ? 12 : 0) + (T.bud && (T.bud.cash < 20000 || (T.bud.cash < 110000 && ST.budFall(T) >= 12)) ? 22 : 0) + (T.bud && T.bud.cash < -50000 ? 18 : 0);
       case 'eyesore': case 'cleanup': return ST.stance3(p, k); // (S3-C, sim7.js)
+      case 'guardrail': return ST.stanceRail(p); // (S11-A, R79, sim12.js)
+      case 'honor': return ST.stanceHonor(p);
       case 'police': return ST.stancePol(p); // (S6-B, R29, sim9.js)
       case 'masks': return ST.stanceMask(p); // (S10-C, R73, sim12.js)
       case 'keepit': return ST.stanceKeep(p); // (S10-B, R74, sim12.js)
@@ -621,7 +624,9 @@
     const fight = is.k === 'taxbreak' ? millFight(is, hall) : -1;
     c.seats.map(P).forEach((p) => { (stance(p, is.k) + ST.X.promiseLean(p, is.k) + ST.pressLean(p, is.k) + (rnd() - 0.5) * 30 > 0 ? ay : nay).push(p.id); }); // (S6-B, R22: someone holding a secret over them)
     const pass = ay.length > nay.length;
-    const e = ev('vote', c.seats.slice(), { m: pass ? 3 : 2, p: hall ? hall.i : -1, h: 19, c: [is.ev, is.last, fight], x: { k: is.k, ay: ay, nay: nay, pass: pass ? 1 : 0, n: is.tries + 1 } });
+    const vx = { k: is.k, ay: ay, nay: nay, pass: pass ? 1 : 0, n: is.tries + 1 };
+    if (is.at) vx.at = is.at; if (is.by != null && is.at) vx.by = is.by; if (is.who != null) { vx.who = is.who; vx.hk = is.hk; } // (S11-A)
+    const e = ev('vote', c.seats.slice(), { m: pass ? 3 : 2, p: hall ? hall.i : -1, h: 19, c: [is.ev, is.last, fight], x: vx });
     c.last[is.k] = e;
     ST.X.afterVote(is, e, ay, pass);
     ST.pressDone(is, e, ay);
@@ -639,6 +644,7 @@
       is.tries++; is.last = e; is.next = C.day + 200 + ri(200); c.lastFail = e;
       // An incident's issue voted down rests five years, whatever happens next (S5-C, R66).
       if (is.inc && !NOBLOCK[is.k]) { c.issues = c.issues.filter((i) => i !== is); (c.block = c.block || {})[is.k] = C.day + 1826; }
+      else if (ST.railKeeps(is)) is.next = C.day + 330 + ri(70); // whoever lost somebody there brings it back every year (S11-A)
       else if (is.tries >= 3 && is.k !== 'cleanup') { c.issues = c.issues.filter((i) => i !== is); (c.rest = c.rest || {})[is.k] = C.day + 365 * (6 + ri(10)); }
     }
   }
@@ -666,6 +672,8 @@
     else if (is.k === 'dollar') ST.todo(C.day + 240, 'dollaropen', { ev: e });
     else if (is.k === 'keepit') ST.kept(e); // (S10-B, R74, sim12.js)
     else if (is.k === 'buyout') { ST.buyoutGo(e); ST.todo(C.day + 3650, 'unflag', { flag: 'buyout' }); } // (S10-A, R72, sim12.js)
+    else if (is.k === 'guardrail') ST.railUp(is, e); // (S11-A, R79, sim12.js)
+    else if (is.k === 'honor') ST.honorGo(is, e);
     else if (is.k === 'deputy') { const p = find('police'); if (p) p.biz.cap = 3; }
     else if (is.k === 'bypass') {
       // The resolution alone won't move the state. A petition might: the more of the town signs, the better the odds.
@@ -752,6 +760,7 @@
     const val = grads.slice().sort((a, b) => (b.gp || 0) - (a.gp || 0) || b.t[TR.wit] - a.t[TR.wit])[0];
     const e = ev('graduated', grads.slice(0, 10).map((p) => p.id), { m: 2, p: find('school').i, h: 14, x: ST.lockOn() ? { n: grads.length, val: val.id, drive: 1 } : { n: grads.length, val: val.id }, f: 2 });
     ST.classOf(C.y, grads, val, e); // the class, for good (S8-B, R38, sim10.js)
+    ST.scholar(grads, e); // in the name of whoever the town honored first (S11-A, R79)
     const idle = adultsHere().filter((p) => p.st === 'jobless').length;
     let away = 0;
     grads.forEach((p) => {
@@ -916,7 +925,7 @@
       if (l.ruin && !l.ruin.h && C.day - l.ruin.d > 730) ST.kdel(l, 'ruin'); // the burned shell is cleared away after two years
       if (l.k !== 'home' || l.hh.length) return;
       if (!l.ab && l.v && C.day - l.v > 2600) { l.ab = C.day; }
-      else if (l.ab && C.day - l.ab > 2200) { l.k = 'lot'; l.ab = 0; l.own = -1; l.b = 0; l.was = []; ST.kdel(l, 'wy'); ST.kdel(l, 'mk'); l.v = 0; ST.placesChanged(); }
+      else if (l.ab && C.day - l.ab > 2200) { if (l.fl) ST.nickLot(l, 'flooded'); l.k = 'lot'; l.ab = 0; l.own = -1; l.b = 0; l.was = []; ST.kdel(l, 'wy'); ST.kdel(l, 'mk'); l.v = 0; ST.placesChanged(); }
     });
     T.P.forEach((p) => { if (p.kn && p.kn.length > 10) p.kn = p.kn.filter((i) => !T.R[i].dead); });
     if (T.flags.millClosed) leanYear();

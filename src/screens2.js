@@ -129,6 +129,9 @@
     if (l.bo && T.ei[l.bo]) h += '<div class="card"><div class="ctitle">A house stood here</div><p class="ctext">' + esc('The town bought it out after ' + (T.ei[l.bo] ? 'the council voted in ' + ST.year(T.ei[l.bo].d) : 'the floods') + ', and let the grass grow.') + '</p>' + btn('event', l.bo, 'wide', 'The vote') + '</div>';
     if (fl) h += '<div class="list">' + btn('event', fl.ev, 'kv', '<span>' + esc(fl.t) + '</span>') + '</div>';
     if (l.bench && P(l.bench[0])) h += '<div class="list">' + btn('event', l.bench[1], 'kv', '<span>' + esc('A bench with ' + ST.full(P(l.bench[0])) + '’s name on it') + '</span>') + '</div>';
+    // (S11-A, R79) What carries somebody's name here, and the wrecks at the bad spot beside it.
+    if (l.hon && l.hon.length) h += shead('Named for someone') + '<div class="list">' + ST.honors().filter((x) => x.l === l).map((x) => btn('event', x.ev, 'kv', '<span>' + esc(cap(ST.honName(x.hk, P(x.id)))) + '</span><b>' + esc(ST.full(P(x.id)) + ', ' + ST.year(T.ei[x.ev] ? T.ei[x.ev].d : T.day)) + '</b>')).join('') + '</div>';
+    { const sk = ST.W.spotOf(l), s = sk && T.spots ? T.spots[sk] : null; if (s && s.bad) { const es = s.evs.map((i) => T.ei[i]).filter((e) => e && ST.visible(e, now)).reverse(); if (es.length) h += shead('Wrecks ' + (ST.spotNick(sk) ? 'at ' + esc(ST.spotNick(sk)) : 'close by')) + '<p class="hint" style="padding:0 0 6px">' + esc(ST.W.spotLine(sk)) + '</p><div class="list">' + es.map((e) => erow(e, now, true)).join('') + '</div>'; } }
     if (l.k === 'park' && !l.bo && l === ST.firstLot('park')) { const st = ST.W.stone(); if (st.length) h += shead('The names on the stone') + '<div class="list">' + st.map((s) => btn('person', s.id, 'kv', '<span>' + esc(ST.full(P(s.id))) + '</span><b>' + esc((s.war ? s.war.replace(/^the /, 'The ') + ', ' : '') + s.y + (s.mia ? ', missing' : '')) + '</b>')).join('') + '</div>'; }
     // The fair is held in the park (S9-B, R60): who won what, year by year.
     if (l.k === 'park' && !l.bo) { const n = UI.lim(A, 5), fs = ST.W.fairs(400); if (fs.length) h += shead('Won at the fair') + '<div class="list">' + fs.slice(0, n).map((f) => '<div class="krow"><span class="lbl">' + f.y + '</span> ' + f.parts.map((x) => btn('person', x[0], 'nm', esc(ST.full(P(x[0])))) + ' <span class="mut">' + esc(x[1]) + '</span>').join(', ') + '</div>').join('') + '</div>' + UI.moreBtn(A, fs.length, 5, 'fairs'); }
@@ -206,7 +209,8 @@
     const T = ST.T, now = A.now(); let h = head('Town · legends', 'What people say');
     const lore = (T.lore || []).filter((l, i, a) => a.findIndex((y) => y.ev === l.ev) === i).map((l) => [l, T.ei[l.ev]]).filter((x) => x[1]).sort((a, b) => a[1].d - b[1].d);
     if (!lore.length) h += '<div class="note">Nothing has been retold often enough yet. Legends take about fifteen years.</div>';
-    lore.forEach((x) => { h += btn('event', x[1].i, 'card', '<span class="lbl">' + ST.year(x[1].d) + ' · ' + ['', 'told straight', 'growing in the telling', 'a tall tale now'][x[0].lv] + '</span><span class="ctitle">“' + esc(ST.loreLine(x[0])) + '”</span><span class="ctext"><b>What happened:</b> ' + esc(ST.text(x[1])) + '</span>'); });
+    lore.forEach((x) => { h += btn('event', x[1].i, 'card', '<span class="lbl">' + ST.year(x[1].d) + ' · ' + ['nobody tells it now', 'told straight', 'growing in the telling', 'a tall tale now'][x[0].lv] + '</span><span class="ctitle">“' + esc(ST.loreLine(x[0])) + '”</span><span class="ctext"><b>What happened:</b> ' + esc(ST.text(x[1])) + '</span>' + ST.W.loreTold(x[0]).map((s) => '<span class="ctext">' + esc(s) + '</span>').join('')); });
+    { const pn = ST.W.placeNames(); if (pn.length) h += shead('Names on the map') + '<div class="list">' + pn.map((x) => btn('event', x.ev, 'kv', '<span>' + esc(x.n) + '</span><b>' + esc(x.t) + '</b>')).join('') + '</div>'; } // (S11-A, R79)
     if ((T.trad || []).length) { h += shead('Traditions'); h += '<div class="card">' + T.trad.map((t) => { const inner = '<span>' + esc(t.n) + '</span><b>' + (t.n === 'Pancake Breakfast' ? 'First Saturday in May' : ST.MON[t.m] + ' ' + t.d) + ', since ' + t.since + '</b>'; return T.ei[t.ev] ? btn('event', t.ev, 'kv', inner, t.n + ': how it started') : '<div class="kv">' + inner + '</div>'; }).join('') + '</div>'; }
     const nicks = T.live.map(P).filter((p) => p.nk);
     if (nicks.length) { h += shead('Nicknames'); h += '<div class="fchips scrollx">' + nicks.slice(0, 20).map((p) => pchip(p, '“' + p.nk + '”')).join('') + '</div>'; }
@@ -302,7 +306,8 @@
   };
 
   // ---------- the council's minutes and election night ----------
-  UI.voteCard = (A, e) => {
+  UI.voteCard = (A, e) => { ST.askIs = e.x.at || e.x.who != null ? { at: e.x.at, who: e.x.who, tries: e.x.n - 1 } : null; try { return voteCard1(A, e); } finally { ST.askIs = null; } }; // (S11-A: which spot, or whom, a vote was about)
+  const voteCard1 = (A, e) => {
     const row = (id, dir) => { const p = P(id); return p ? '<div class="kv"><span>' + nm(id) + '</span><b>' + esc(ST.stanceWhy(p, e.x.k, dir)) + '</b></div>' : ''; };
     return '<div class="card"><div class="lbl">For · ' + e.x.ay.length + '</div>' + (e.x.ay.map((id) => row(id, 1)).join('') || '<div class="ctext">Nobody</div>') + '<div class="lbl" style="padding-top:8px">Against · ' + e.x.nay.length + '</div>' + (e.x.nay.map((id) => row(id, -1)).join('') || '<div class="ctext">Nobody</div>') + '<p class="hint" style="padding:6px 0 0">Why each one voted, in a word.</p></div>';
   };
@@ -465,12 +470,12 @@
   // ---------- where people stand ----------
   UI.standCard = (A, p) => {
     const T = ST.T, is = T.council.issues; if (!is.length || p.d || p.aw || ST.age(p) < 18) return '';
-    return shead('Where ' + ST.pro(p, 'he') + ' stands') + '<div class="card">' + is.map((i) => { const s = ST.standOn(p, i.k); return kv(esc(cap(D.ISSUES[i.k])), (s.dir > 0 ? '<span style="color:var(--family)">For</span>' : s.dir < 0 ? '<span style="color:var(--trouble)">Against</span>' : 'Torn') + ' · ' + esc(s.why)); }).join('') + '<p class="hint" style="padding:6px 0 0">What the council has on the table, and why, in a word.</p></div>';
+    return shead('Where ' + ST.pro(p, 'he') + ' stands') + '<div class="card">' + is.map((i) => { const s = ST.standOn(p, i.k); return kv(esc(cap(ST.issueW(i))), (s.dir > 0 ? '<span style="color:var(--family)">For</span>' : s.dir < 0 ? '<span style="color:var(--trouble)">Against</span>' : 'Torn') + ' · ' + esc(s.why)); }).join('') + '<p class="hint" style="padding:6px 0 0">What the council has on the table, and why, in a word.</p></div>';
   };
   UI.splitCard = (A) => {
     const T = ST.T, is = T.council.issues; if (!is.length) return '';
     return shead('How the town splits') + is.map((i) => { const s = ST.townSplit(i.k), n = s.yes + s.no + s.torn || 1;
-      return '<div class="card"><div class="ctitle">' + esc(cap(D.ISSUES[i.k])) + '</div><div class="split"><i style="width:' + (s.yes / n * 100).toFixed(1) + '%;background:var(--family)"></i><i style="width:' + (s.torn / n * 100).toFixed(1) + '%;background:var(--muted)"></i><i style="width:' + (s.no / n * 100).toFixed(1) + '%;background:var(--trouble)"></i></div>' + kv('For · ' + s.yes, esc(s.whyYes || '')) + kv('Against · ' + s.no, esc(s.whyNo || '')) + kv('Could go either way', s.torn) + '</div>'; }).join('');
+      return '<div class="card"><div class="ctitle">' + esc(cap(ST.issueW(i))) + '</div><div class="split"><i style="width:' + (s.yes / n * 100).toFixed(1) + '%;background:var(--family)"></i><i style="width:' + (s.torn / n * 100).toFixed(1) + '%;background:var(--muted)"></i><i style="width:' + (s.no / n * 100).toFixed(1) + '%;background:var(--trouble)"></i></div>' + kv('For · ' + s.yes, esc(s.whyYes || '')) + kv('Against · ' + s.no, esc(s.whyNo || '')) + kv('Could go either way', s.torn) + '</div>'; }).join('');
   };
 
   // ---------- a place's whole history ----------

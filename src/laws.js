@@ -403,6 +403,19 @@
     T.P.forEach((p) => { if (p.d && p.bur && n[p.id] !== 1) out.push({ who: [p.id], what: nm(p) + ' has ' + (n[p.id] || 'no') + (n[p.id] > 1 ? ' graves' : ' grave') }); }); return out;
   });
   // S10-A (R68, R71, R72): draft numbers, the stone in Founders Park, the weather book and the lots the creek won.
+  // S11-A (R78, R79)
+  law('p-spot', 'p', 'A bad spot’s name and count come from the wrecks there', 17, 'state', (T) => {
+    const out = []; Object.keys(T.spots || {}).forEach((k) => { const s = T.spots[k], w = ST.spotName(k), say = (t) => out.push({ who: [], what: w + ' ' + t });
+      if (s.dead > s.bad || s.bad > s.n) say('counts more bad wrecks than wrecks');
+      if (s.name && !(T.ei[s.ev] && T.ei[s.ev].k === 'named')) say('has a name nobody gave it');
+      if (s.evs.length > 5 || s.evs.some((i) => !T.ei[i] || T.ei[i].k !== 'crash' || ST.spot(T.ei[i].x && T.ei[i].x.at)[1] !== k)) say('lists a wreck that was not there'); }); return out;
+  });
+  law('p-honor', 'p', 'A place is named only for someone who has died, after a vote', 17, 'state', (T) => {
+    const out = []; T.L.forEach((l) => (l.hon || []).forEach((h) => { const p = T.P[h[1]], e = T.ei[h[2]]; if (!p || !p.d || !e || e.k !== 'honored') out.push({ who: p ? [p.id] : [], what: 'a place is named for ' + (p ? nm(p) : 'nobody') + (p && !p.d ? ', who is alive' : ' with no vote on record') }); })); return out;
+  });
+  law('s-lore-teller', 's', 'A legend has at most three tellers, and only people who have lived here', 17, 'state', (T) => {
+    const out = []; (T.lore || []).forEach((l) => { if (!(l.lv >= 0 && l.lv <= 3) || !T.ei[l.ev]) out.push({ who: [], what: 'a legend has nothing behind it' }); else if (!l.t || l.t.length > 3 || l.t.some((id) => !T.P[id])) out.push({ who: [], what: 'the story of ' + yr(T.ei[l.ev].d) + ' has tellers nobody knows' }); }); return out;
+  });
   law('b-draft', 'b', 'Only men born from 1944 to 1953 have a draft number, from 1 to 366', 16, 'state', (T) => T.P.filter((p) => p.dn && (p.sex !== 'm' || !(p.dn >= 1 && p.dn <= 366) || yr(p.b) < 1944 || yr(p.b) > 1953)).map((p) => ({ who: [p.id], what: nm(p) + ', born in ' + yr(p.b) + ', has draft number ' + p.dn })));
   law('p-stone', 'p', 'The stone in the park names those lost in a war, once each', 16, 'state', (T) => {
     const out = [], n = {}; (T.stone || []).forEach((s) => { const p = T.P[s[0]]; n[s[0]] = (n[s[0]] || 0) + 1; if (n[s[0]] === 2) out.push({ who: [s[0]], what: nm(p) + '’s name is on the stone twice' }); if (!s[3] && !(p && p.d)) out.push({ who: [s[0]], what: nm(p) + ' is on the stone and is alive' }); }); return out;

@@ -134,6 +134,11 @@
   D.DEATHS_OLD = ['a heart attack', 'cancer', 'a stroke', 'pneumonia', 'heart failure', 'in their sleep'];
   D.DEATHS_YOUNG = ['a car wreck on Route 9', 'a fall', 'a sudden illness', 'a farm accident', 'a wreck on the county road'];
   D.ILLS = ['cancer', 'a bad heart', 'lung trouble', 'kidney failure'];
+  // What people call each spot once it has a history (S11-A, R79): [after a name, the plain hard name with nobody to name].
+  D.SPOTNICK = { county: ['Bend', 'Dead Man’s Curve'], creek: ['Bridge', 'the Bad Bridge'], route9: ['Corner', 'Blood Alley'], main: ['Crossing', 'Broken Glass Corner'], pit: ['Hill', 'Dead Man’s Hill'], mill: ['Turn', 'Shift-Change Turn'] };
+  // What can carry somebody's name (S11-A, R79): [the kind of lot it is on, what it is, what it is called after].
+  D.HONK = { field: ['school', 'the ball field', '{n} Field'], gym: ['school', 'the gym', '{n} Gym'], hole: ['park', 'the swimming hole', 'the {n} Hole'], pavilion: ['park', 'the pavilion in the park', '{n} Pavilion'],
+    green: ['park', 'the lawn by the bandstand', '{n} Green'], room: ['library', 'the reading room at the library', 'the {n} Room'], hall: ['hall', 'the big room at the town hall', '{n} Hall'] };
   // Where wrecks happen (I3): [name, key, how much more likely when drunk / at night (9 pm to 5 am) / on ice (Dec to Feb)
   // / with a teenager driving]. The light at Main and Church, once it is up, makes that corner a third as likely.
   D.SPOTS = [['the bend on the county road', 'county', { ice: 1.5, night: 1.3 }], ['the creek bridge', 'creek', { ice: 2 }], ['Route 9 by the feed store', 'route9', { drunk: 1.4 }],
@@ -188,6 +193,8 @@
     eyesore: 'making owners fix up run-down houses', cleanup: 'making the mill clean up the creek',
     buyout: 'buying out the houses the creek keeps flooding', // (S10-A, R72: raised only when houses go under twice in a dozen years)
     keepit: 'fighting to keep what the town is about to lose', // (S10-B, R74: raised only by the county's notice)
+    guardrail: 'a guardrail where people keep getting hurt', // (S11-A, R79: raised only once a bad spot has a name; ST.issueW says which)
+    honor: 'naming a place for somebody the town lost', // (S11-A, R79: raised only by a death; ST.issueW says who)
     police: 'an outside look at how the police treat people' // (S6-B, R29: raised only after an officer lets too many of the right people off)
   };
   // What the town makes of a thing (S10-B, R75): how much it costs someone in the eyes of whoever hears it, before the
@@ -275,7 +282,8 @@
   D.OLDFENDER = ['the mailbox at the post office', 'the front of the diner, in the wrong gear', 'the bank’s flower bed', 'the parking meter on Main St', 'the garage door'];
   D.TEENPREG = { expecting: 1, toldparents: 1, leftschool: 1, adoptedout: 1, grandmaraised: 1, boyleft: 1, engaged: 1 };
   D.SEXW = ['sex', 'sexy', 'sexual', 'sexually', 'slept with', 'sleep with', 'sleeping with', 'sleeps with', 'slept together', 'sleeping together', 'in bed with', 'went to bed', 'made love', 'making love', 'lover', 'lovers', 'naked', 'undressed', 'nude', 'virgin', 'virginity', 'condom', 'hooked up', 'hooking up', 'fooling around', 'fooled around', 'made out', 'making out', 'one-night stand', 'seduced', 'seduce', 'intimate', 'knocked up', 'back seat', 'in trouble with a boy', 'slut', 'whore'];
-  D.AFTERDEATH = { adopted: 1, bench: 1, memorial: 1, // (S10-A: a name on a bench, a name on the stone)
+  D.AFTERDEATH = { named: 1, honored: 1, lastwitness: 1, // (S11-A: a bend, a ball field, the last who saw it)
+    adopted: 1, bench: 1, memorial: 1, // (S10-A: a name on a bench, a name on the stone)
     funeral: 1, // the burial, a few days after
     will: 1, inherit: 1, heirloom: 1, homeplace: 1, // what they leave behind
     brokeword: 1, // a promise made to them, broken after they are gone

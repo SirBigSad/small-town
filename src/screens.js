@@ -325,6 +325,8 @@
     // The night of a search (S8-C, R44): a line of flashlights across the field, one for each who went, up to forty.
     const sr = T.search && T.search.d === now.day && now.hour >= T.search.h0 && now.hour < T.search.h1 ? T.L[T.search.pl] : null;
     if (sr) { const n = Math.min(40, T.search.who.length), per = Math.max(6, Math.floor((sr.w + 40) / 8)); g += '<g class="searchline" aria-hidden="true">'; for (let i = 0; i < n; i++) g += '<circle cx="' + (sr.x - 18 + (i % per) * 8) + '" cy="' + Math.round(sr.y + sr.h * 0.35 + Math.floor(i / per) * 9 + ST.hash(now.day, i, 44) * 3) + '" r="2.6" fill="#FFF1B8"/>'; g += '</g>'; }
+    // (S11-A, R79) What people call a bad spot, and what a sign says, in small slanted letters.
+    ST.W.mapNames().forEach((n) => { g += '<g data-act="event" data-arg="' + n.ev + '" role="button" aria-label="' + esc(n.t) + '"><rect pointer-events="all" x="' + (n.x - 48) + '" y="' + (n.y - 12) + '" width="96" height="18" fill="none"/><text class="nick" x="' + n.x + '" y="' + n.y + '" text-anchor="middle">' + esc(n.t) + '</text></g>'; });
     // "Show on the map" and a tap on the whole-town map ring the place, with the person's name over it.
     // A person is followed as they move about; once they can't be seen on the map, only the place they were is ringed.
     const mw = V.mhi && V.mhi.id != null ? snap.where[V.mhi.id] : null, mon = mw && mw.pl >= 0 && T.L[mw.pl];
@@ -399,13 +401,13 @@
         h += shead('Council');
         h += '<div class="list">' + cn.seats.map(P).map((p) => prow(p, (p === mayor ? 'Mayor · ' : 'Council · ') + ST.jobLine(p))).join('') + '</div>';
         h += shead('On the table');
-        h += cn.issues.length ? '<div class="card">' + cn.issues.map((i) => { const k = D.ISSUES[i.k].replace(/^./, (c) => c.toUpperCase()), v = i.tries ? 'Failed ' + i.tries + (i.tries === 1 ? ' time' : ' times') : 'Not voted on yet'; const inc = i.inc && i.ev > 0 && T.ei[i.ev] ? T.ei[i.ev] : null, fam = inc && i.fam ? i.fam.map((x) => (x >= 0 && T.H[x] && !T.H[x].gone ? 'The ' + ST.hhName(T.H[x]) + 's' : '')) : [];
+        h += cn.issues.length ? '<div class="card">' + cn.issues.map((i) => { const k = ST.issueW(i).replace(/^./, (c) => c.toUpperCase()), v = i.tries ? 'Failed ' + i.tries + (i.tries === 1 ? ' time' : ' times') : 'Not voted on yet'; const inc = i.inc && i.ev > 0 && T.ei[i.ev] ? T.ei[i.ev] : null, fam = inc && i.fam ? i.fam.map((x) => (x >= 0 && T.H[x] && !T.H[x].gone ? 'The ' + ST.hhName(T.H[x]) + 's' : '')) : [];
           // (S5-C, R66: an issue an incident brought up says what happened, and the families it set against each other.)
           const why = inc ? btn('event', inc.i, 'kv', '<span>Raised after</span><b>' + esc(ST.W.headline(inc)) + '</b>', k + ': what brought it up') + (fam[0] ? kv('For it', esc(fam[0])) : '') + (fam[1] ? kv('Against it', esc(fam[1])) : '') : ''; // (which family is on which side, S5 review)
           return (i.last > 0 && T.ei[i.last] ? btn('event', i.last, 'kv', '<span>' + k + '</span><b>' + v + '</b>', k + ': the vote that sank it') : i.ev > 0 && T.ei[i.ev] && !inc ? btn('event', i.ev, 'kv', '<span>' + k + '</span><b>' + v + '</b>', k + ': how it came up') : kv(k, v)) + why; }).join('') + '<p class="hint" style="padding:0">The council meets the first Monday of the month at 7.</p></div>' : '<div class="note">Nothing waiting for a vote.</div>';
         h += UI.splitCard(A) + UI.raceCard(A) + UI.wantedCard(A);
         const done = Object.keys(T.flags).filter((k) => D.ISSUES[k] && T.ei[T.flags[k]]);
-        if (done.length) h += shead('In force') + '<div class="chips">' + done.map((k) => btn('event', T.flags[k], 'chip', esc(D.ISSUES[k].replace(/^(a|an|the) /, '').replace(/^./, (c) => c.toUpperCase())))).join('') + '</div>';
+        if (done.length) h += shead('In force') + '<div class="chips">' + done.map((k) => btn('event', T.flags[k], 'chip', esc(ST.issueW(Object.assign({}, T.ei[T.flags[k]].x, { k: k })).replace(/^(a|an|the) /, '').replace(/^./, (c) => c.toUpperCase())))).join('') + '</div>';
       } else if (l.k === 'school') {
         const kids = T.live.map(P).filter((p) => p.st === 'student'), y = ST.ymd(now.day).y, t = T.team[y] || T.team[y - 1];
         h += '<div class="card"><div class="ctitle">' + (T.flags.schoolClosed ? 'Closed. Kids ride the bus to Milford.' : kids.length + ' students') + '</div>' + (t ? kv('The team', (T.team[y] ? 'This fall: ' : 'Last fall: ') + t.w + ' and ' + t.l + (t.title ? ', conference champions' : '')) : '') + kv('Titles', Object.keys(T.team).filter((k) => T.team[k].title).join(', ') || 'None yet') + kv('Teaching', Math.round(b.q || 50) + ' out of 100') + '</div>' + (T.flags.schoolClosed ? '' : UI.teamCard(A));

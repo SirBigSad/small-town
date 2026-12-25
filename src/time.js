@@ -66,7 +66,7 @@
   TIME.group = (e) => {
     if (COUNCIL[e.k]) return 'council';
     const c = ST.cat(e);
-    return c === 'family' || c === 'loss' ? 'life' : c === 'love' || c === 'gossip' ? 'love' : c === 'work' || c === 'money' || c === 'school' ? 'work' : c === 'trouble' ? 'crime' : 'other';
+    return c === 'family' || c === 'loss' ? 'life' : c === 'love' || c === 'gossip' ? 'love' : c === 'work' || c === 'money' || c === 'school' ? 'work' : c === 'trouble' ? 'crime' : 'town'; // (S11-A: a fall on the sidewalk or a place named for somebody goes with the town's news, so it has a switch)
   };
   // Small moments that still matter to the people you follow.
   const ROUND = { 18: 1, 21: 1, 30: 1, 40: 1, 50: 1, 60: 1, 65: 1, 70: 1, 75: 1, 80: 1, 85: 1, 90: 1, 95: 1, 100: 1, 101: 1, 102: 1, 103: 1, 104: 1, 105: 1 };

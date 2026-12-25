@@ -296,7 +296,7 @@
   const LATE = ST.LATE = {
     T: 'wxn wxd mused mwho hhs coop seatGap vand crime emp ll noTeam lastTor gt gtSince gtEv droughtY droughtEv mapY gtNo war warY lastBliz local mergeEv dr bo'.split(' '),
     H: 'truck hl unw truck2 fd pr pay hens mort hard j2 pg rem remTo blow under tmp ck tech'.split(' '),
-    L: 'cd wy cap biz db gr ac fam fs fh wall mk dbx ow lord sale ruin lp sold side hold hedge hgl hge corp fl bo bench chain'.split(' '),
+    L: 'cd wy cap biz db gr ac fam fs fh wall mk dbx ow lord sale ruin lp sold side hold hedge hgl hge corp fl bo bench chain nick hon'.split(' '),
     B: 'pr rin ev mkt size low sh2 shifts so dirt dev pay rz fair vd uv union ct sw rum fought notice laid cev open2 loan stk se'.split(' ')
   };
   const ORD = Symbol('order'), LATEIN = {}, SHAPE = {};
@@ -405,7 +405,7 @@
   };
   // A lot kept for a family rebuilding after a fire or a storm (l.ruin.h) is not for sale.
   ST.emptyLot = (zone) => { const T = ST.T, c = T.L.filter((l) => l.k === 'lot' && l.z === zone && !(l.ruin && l.ruin.h)); return c.length ? pick(c) : null; };
-  ST.buildHome = (h, lot) => { ST.placesChanged(); ST.kdel(lot, 'ruin'); lot.k = 'home'; lot.b = ST.C.day; ST.kset(lot, 'cd').cd = 95; lot.hh = []; lot.was = []; ST.kdel(lot, 'wy'); ST.kdel(lot, 'mk'); lot.ab = 0; ST.settle(h, lot); h.own = 1; lot.own = h.i; }; // (a new house: no past, S3-C; new, so worth what it cost to build)
+  ST.buildHome = (h, lot) => { ST.placesChanged(); ST.kdel(lot, 'ruin'); ST.kdel(lot, 'nick'); lot.k = 'home'; lot.b = ST.C.day; ST.kset(lot, 'cd').cd = 95; lot.hh = []; lot.was = []; ST.kdel(lot, 'wy'); ST.kdel(lot, 'mk'); lot.ab = 0; ST.settle(h, lot); h.own = 1; lot.own = h.i; }; // (a new house: no past, S3-C; new, so worth what it cost to build)
 
   // ---- places and the map
   function lots() {

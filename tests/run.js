@@ -161,6 +161,11 @@ if (T.pass) {
   console.log('Newcomers by reason: ' + Object.keys(why).map((k) => k + ' ' + why[k]).join(', ') + '; followed ' + n('kinfollowed') + '. Still from away: ' + ox.length + ' (' + ox.filter((v) => v >= 20).length + ' not from here). First outsider with a seat: ' + (T.E.filter((e) => e.k === 'firstoutsider').map((e) => ST.year(e.d)).join() || 'none'));
   console.log('Route 9 now: ' + (T.pass.map((o) => o.n + ' (' + o.k + ', ' + o.from + ', ' + o.seen + ')').join(', ') || 'nobody') + '; stayed ' + n('roadstay') + '. 2020: home ' + n('rodeitout') + ', masks ' + n('masksfight') + ', died of the virus ' + T.P.filter((p) => p.cz === 'the virus').length);
 }
+// Bad bends with a name, places named for people, and who still tells the old stories (S11-A).
+if (T.spots) {
+  const sp = Object.keys(T.spots), nm = sp.filter((k) => T.spots[k].name), hs = ST.honors ? ST.honors() : [], L = T.lore || [];
+  console.log('named places: ' + (nm.map((k) => T.spots[k].name + ' (' + T.spots[k].n + ' wrecks, ' + T.spots[k].dead + ' dead' + (T.spots[k].rail ? ', guardrail' : '') + ')').join('; ') || 'none') + ' | honored: ' + (hs.map((h) => ST.honName(h.hk, T.P[h.id])).join('; ') || 'none') + ' | legends told by someone: ' + L.filter((l) => (l.t || []).some((id) => ST.here(T.P[id]))).length + ' of ' + L.length + ', gone quiet ' + L.filter((l) => !l.lv).length);
+}
 // Why people came and went in the last ten years (S10-D), and with --web how related the town is (tests/kinweb.js).
 {
   const y1 = ST.year(T.day), rows = T.stats.concat([Object.assign({ y: y1 }, T.yr)]).filter((s) => s.y > y1 - 10 && s.mi), say = (f) => { const o = {}; rows.forEach((s) => { for (const k in s[f]) o[k] = (o[k] || 0) + s[f][k]; }); return Object.keys(o).reduce((n, k) => n + o[k], 0) + ' (' + Object.keys(o).sort((a, b) => o[b] - o[a]).map((k) => k + ' ' + o[k]).join(', ') + ')'; };

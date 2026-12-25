@@ -1367,6 +1367,7 @@ body.lefty .card.tip { flex-direction: row-reverse; }
 .srow { display: flex; align-items: center; gap: var(--s-3); }
 .srow .pb { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 .speedrow.on .name { color: var(--frog); }
+.mapwrap text.nick { font-size: 9px; font-style: italic; fill: var(--ink-2); paint-order: stroke; stroke: var(--bg); stroke-width: 3px; stroke-linejoin: round; }
 .mapwrap text.st { paint-order: stroke; stroke: var(--bg); stroke-width: 3px; stroke-linejoin: round; }
 .mapwrap .fpin { cursor: pointer; }
 .mapwrap .fpinmore { font: 700 10px var(--f-ui); fill: var(--gold); }

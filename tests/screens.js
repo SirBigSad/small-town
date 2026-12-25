@@ -1320,7 +1320,7 @@ ST.GUIDE.forEach((c, i) => draw('guide ' + c[0], () => UI.guide(A), () => { V.ar
       try {
         V.arg = r.i; const h = txt(UI.rumor(A)); drawn++;
         if (!/Heard it at /.test(h)) bad('the story page has no Heard it at', h.slice(0, 300));
-        if (!new RegExp('3 of the first ' + ids.length + ' heard it at ' + ST.plName(diner)).test(h)) bad('the story page does not say where most heard it', W.heardAt(r));
+        if (!new RegExp('3 of the first ' + ids.length + ' heard it at ' + ST.plName(diner).replace(/&/g, '&amp;')).test(h)) bad('the story page does not say where most heard it', W.heardAt(r));
         if (BAD.test(h)) bad('the story page shows', h.match(new RegExp('.{0,50}' + BAD.source + '.{0,30}'))[0]);
       } finally { if (at0) r.at = at0; else delete r.at; }
     }
@@ -3032,7 +3032,7 @@ ST.GUIDE.forEach((c, i) => draw('guide ' + c[0], () => UI.guide(A), () => { V.ar
     const mk = (o) => { const i = TC.eid++, e = Object.assign({ i: i, d: day, h: 9, m: 2, w: [], c: [], x: {}, p: -1 }, o); TC.E.push(e); TC.ei[i] = e; return i; };
     const pk = TC.L.find((l) => l.k === 'park' && l.bo == null), home = TC.L.find((l) => l.k === 'home' && l.hh.length), old = G.slice().sort((a, b) => a.b - b.b).find((q) => !q.back && !q.off && (q.arr || q.b) < ST.dnum(1969, 0, 1) && ST.year(q.b) < 1950) || null, men = G.filter((q) => q.sex === 'm'), g = G[0], g2 = G[1], fa = men[0];
     // The weather page: the records and the last years.
-    TC.rec = { from: 1966, hi: [104, ST.dnum(1983, 6, 4)], lo: [-14, ST.dnum(1977, 0, 9)], snow: [21, ST.dnum(1996, 0, 7)], wetrun: [14, ST.dnum(1993, 6, 2)] }; for (let k = 1967; k < y; k++) TC.wyH[k] = k === 1983 ? 'hd0104/3' : TC.wyH[k] || 'mm170/20';
+    TC.rec = { from: 1966, hi: [104, ST.dnum(1983, 6, 4)], lo: [-14, ST.dnum(1977, 0, 9)], snow: [21, ST.dnum(1996, 0, 7)], wetrun: [14, ST.dnum(1993, 6, 2)] }; for (let k = 1967; k < y; k++) TC.wyH[k] = k === 1983 ? 'hd0104/3' : (k < 1983 && TC.wyH[k]) || 'mm170/20'; // (no hotter Fourth since)
     { const h = dr('s10a weather', (A2) => UI.weather(A2)); ok('the weather page has no records: ' + h.slice(-300), /Records since 1966/.test(h) && /104/.test(h) && /1983/.test(h) && /1996/.test(h) && !BAD.test(h)); ok('the weather page has no last years', h.indexOf(String(y - 1)) >= 0); }
     // The Fourth and its history on the tile.
     { let d4 = day; while (ST.ymd(d4).m !== 6 || ST.ymd(d4).d !== 4) d4++; const w0 = TC.wx, D0 = TC.day; TC.day = d4; TC.wx = Object.assign({}, w0, { hi: 103, lo: 74, k: 'sun', sf: 0 }); const H3 = DA.harness(ST, TC, { quiet: true, day: d4, hour: 15 }); W.use(H3.A); W.cache.clear(); const h = flat(H3.draw('s10a fourth', () => UI.town(H3.A))); ok('Today does not say it is the hottest July 4th since 1983: ' + W.wxPast(H3.A.now()), /ottest July 4th since 1983/.test(h)); TC.wx = w0; TC.day = D0; W.use(H2.A); W.cache.clear(); }
@@ -3098,6 +3098,42 @@ ST.GUIDE.forEach((c, i) => draw('guide ' + c[0], () => UI.guide(A), () => { V.ar
   if (ST.pack() !== before) bad('the S10-B checks changed the town');
   console.log('S10-B: what the years bring, Main St and the county, manners, ' + n + ' checks.');
 }
+// S11-A (R79, R78): named bends, places named for people, tellers.
+{
+  let n = 0; const bad = (w) => { fails++; console.log('FAIL S11-A: ' + w); }, ok = (m, x) => { n++; if (!x) bad(m); }, W = ST.W, before = ST.pack(), T0 = ST.T, C0 = ST.C, soft0 = W.softOn, BAD = /undefined|NaN|\[object|null/, flat = (h) => String(h).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
+  try {
+    const TC = ST.T = ST.unpack(ST.pack()), day = TC.day, H2 = DA.harness(ST, TC, { quiet: true, day: day, hour: 23 }), P = (id) => TC.P[id], G = TC.live.map(P).filter((q) => ST.here(q) && ST.age(q, day) >= 25);
+    const dr = (nm, f, set, raw) => { W.use(H2.A); W.cache.clear(); const k = JSON.stringify([H2.V.arg, H2.V.tab]); let h; try { h = H2.draw(nm, () => f(H2.A), () => { if (set) set(H2.V); }); } finally { const o = JSON.parse(k); H2.V.arg = o[0]; H2.V.tab = o[1]; } return raw ? h : flat(h); };
+    const mk = (o) => { const i = TC.eid++, e = Object.assign({ i: i, d: day, h: 9, m: 3, w: [], c: [], x: {}, p: -1 }, o); TC.E.push(e); TC.ei[i] = e; return i; };
+    const a = G[0], b = G[1], kid = TC.live.map(P).find((q) => ST.age(q, day) >= 9 && ST.age(q, day) < 16), dead = TC.P.filter((q) => q.d && !q.aw && q.d < day - 400).pop(), hall = TC.L.find((l) => l.k === 'hall'), park = TC.L.find((l) => l.k === 'park'), mill = TC.L[TC.millId], sch = TC.L.find((l) => l.k === 'school');
+    const cr = [900, 700, 500].map((x) => mk({ k: 'crash', w: [a.id, b.id], d: day - x, h: 22, x: { drunk: 0, at: 'mill', pass: 1 } })), nmE = mk({ k: 'named', w: [dead.id], d: day - 450, h: 10, c: cr, x: { at: 'mill', n: dead.ln + ' Turn', dead: 1 } });
+    TC.L.forEach((l) => { if (l.hon) ST.kdel(l, 'hon'); });
+    TC.spots = { mill: { n: 4, bad: 3, dead: 1, evs: cr, name: dead.ln + ' Turn', ev: nmE, rail: 0 } };
+    const vx = (o) => Object.assign({ k: 'guardrail', at: 'mill', by: b.id, ay: [a.id], nay: [b.id], pass: 0, n: 3 }, o), v1 = mk({ k: 'vote', w: [a.id, b.id], d: day - 300, h: 19, p: hall.i, m: 2, c: [nmE], x: vx({}) }), v2 = mk({ k: 'vote', w: [a.id, b.id], d: day - 100, h: 19, p: hall.i, c: [nmE, v1], x: { k: 'honor', who: dead.id, hk: 'field', ay: [a.id, b.id], nay: [], pass: 1, n: 1 } });
+    const h1 = mk({ k: 'honored', w: [dead.id], d: day - 100, h: 12, p: sch.i, c: [v2], x: { hk: 'field' } }); ST.kset(sch, 'hon').hon = [['field', dead.id, h1]];
+    TC.council.issues = [{ k: 'guardrail', born: day, ev: nmE, tries: 1, next: day + 50, at: 'mill', by: b.id }, { k: 'honor', born: day, ev: v2, tries: 0, next: day + 50, who: dead.id, hk: 'hole' }];
+    ok('the vote does not say who brought it: ' + ST.text(TC.ei[v1]), /a guardrail at .* Turn/.test(ST.text(TC.ei[v1])) && /brought it for the 3rd time/.test(ST.text(TC.ei[v1])));
+    { const h = dr('s11a map', (A2) => UI.map(A2), null, true); ok('the Map has no slanted names', (h.match(/class="nick"/g) || []).length === 2 && h.indexOf(dead.ln + ' Turn') >= 0 && h.indexOf(dead.ln + ' Field') >= 0 && !BAD.test(h)); }
+    { const h = dr('s11a mill', (A2) => UI.place(A2), (V) => { V.arg = mill.i; }); ok('the mill lists no wrecks', /Wrecks at .* Turn/.test(h) && /four wrecks on record, one of them deadly/.test(h) && !BAD.test(h)); }
+    { const h = dr('s11a school', (A2) => UI.place(A2), (V) => { V.arg = sch.i; }); ok('the school does not say what is named', /Named for someone/.test(h) && !BAD.test(h)); }
+    { const h = dr('s11a hall', (A2) => UI.place(A2), (V) => { V.arg = hall.i; }); ok('the hall does not say which spot or whom: ' + h.slice(0, 600), /A guardrail at /.test(h) && /Naming the swimming hole for/.test(h) && !BAD.test(h)); }
+    { const h = dr('s11a vote', (A2) => UI.event(A2), (V) => { V.arg = v2; }); ok('the vote’s page has a hole', !BAD.test(h)); }
+    // Tellers: an old one and a grandchild's; nobody left; a legend with no teller written down (an old save).
+    TC.lore = [{ ev: TC.foundEv, lv: 2, t: [a.id, kid.id], wit: 3, q: 2026, g: 1 }, { ev: cr[0], lv: 0, t: [dead.id], wit: 0, q: 2000, g: 1 }, { ev: nmE, lv: 1 }]; TC.lore[2].ev = mk({ k: 'flood', d: day - 9000, m: 5, x: { levee: 0 } });
+    { const h = dr('s11a legends', (A2) => UI.legends(A2)); ok('the legends do not say who tells them: ' + h.slice(0, 700), /Told by /.test(h) && /handed on to/.test(h) && /nobody tells it now/.test(h) && /isn’t here any more/.test(h) && /Names on the map/.test(h) && !BAD.test(h)); }
+    { let hit = 0, un = 0; for (let s = 0; s < 40; s++) { const t = ST.honTalk(kid, a, s); if (t && !BAD.test(t.x.join(' '))) hit++; const u = ST.heirTalk(kid, a, s); if (u && !BAD.test(u.x.join(' '))) un++; } const k0 = ST.honKnown; ST.honKnown = () => false; const t = ST.honTalk(kid, kid, 1); ST.honKnown = k0; ok('no child asks who the sign is for', t && /Who was /.test(t.x.join(' '))); ok('nobody passes on a story they were told', un > 0); void hit; }
+    { const l = TC.L.find((x) => x.k === 'lot') || Object.assign({}, TC.L.find((x) => x.k === 'home'), { k: 'lot', hh: [], ruin: null, n: '' }); const o = l.nick; ST.kset(l, 'nick').nick = 'burned'; const r0 = l.ruin; ST.kdel(l, 'ruin'); ok('a burned lot has no name: ' + ST.plName(l), ST.plName(l) === 'the burned lot'); if (o == null) ST.kdel(l, 'nick'); void r0; }
+    const sc = mk({ k: 'scholarship', m: 2, w: [kid.id], c: [h1], h: 15, p: sch.i, x: { who: dead.id, amt: 500 } }), ta = [1, 2, 3].map((g) => mk({ k: 'toldagain', m: 1, w: [kid.id, a.id], h: 19, c: [TC.lore[2].ev], x: { g: g, saw: 0 } })), de = mk({ k: 'death', w: [dead.id], d: dead.d, x: { c: 'a stroke', a: 80 } }), lw = ['flood', 'founded', 'tornado', 'title'].map((k) => mk({ k: 'lastwitness', w: [dead.id], c: [TC.lore[2].ev, de], x: { k: k } }));
+    const more = Object.keys(ST.D.HONK).map((hk) => mk({ k: 'honored', w: [dead.id], c: [v2], x: { hk: hk } })).concat(Object.keys(ST.D.SPOTNICK).map((k) => mk({ k: 'named', w: [], c: cr, x: { at: k, n: ST.D.SPOTNICK[k][1], dead: 0 } })));
+    [false, true].forEach((soft) => { W.softOn = soft; W.cache.clear(); [nmE, v1, v2, h1, sc].concat(ta, lw, more).forEach((i) => { const e = TC.ei[i], t = ST.text(e); if (process.env.SHOW && soft) console.log('  ' + t + ' | ' + W.headline(e)); ok('text of ' + e.k + ': ' + t, t && t !== e.k && !BAD.test(t) && ST.CATMAP[e.k]); if (e.m >= 2) { const hl = W.headline(e); ok('headline of ' + e.k + ': ' + hl, hl && !BAD.test(hl)); } const c = W.catchSay({ kind: 'one', e: e, evs: [e] }, H2.A); ok('Roger on ' + e.k, c && c.text && !BAD.test(c.text)); }); });
+    [nmE, h1, sc, ta[0], lw[0]].forEach((i) => { const h = dr('s11a event', (A2) => UI.event(A2), (V) => { V.arg = i; }); ok('page of ' + TC.ei[i].k, !BAD.test(h)); });
+    ok('the diary has nothing on the scholarship', /read out/.test(ST.diary(kid, day, { day: day, hour: 23 }).map((z) => z.t).join(' ')));
+    // An old save: its wrecks go on their spots, its legends get an empty list, and twice is the same as once.
+    { const raw = JSON.parse(before), o = raw.T && raw.T.P ? raw.T : raw; delete o.spots; o.v = 16; (o.lore || []).forEach((l) => { delete l.t; delete l.wit; delete l.q; delete l.g; }); const O = ST.unpack(JSON.stringify(raw)), a1 = JSON.stringify(O.spots); ST.X.VSTEP[17](O); ok('the step for old saves is not the same twice', JSON.stringify(O.spots) === a1); const nC = O.E.filter((e) => e.k === 'crash').length, nS = Object.keys(O.spots).reduce((x, k) => x + O.spots[k].n, 0); ok('an old save’s wrecks are not on their spots: ' + nS + ' of ' + nC, nS === nC && O.lore.every((l) => Array.isArray(l.t))); }
+  } catch (e) { bad('broke: ' + e.stack.split('\n').slice(0, 3).join(' | ')); } finally { ST.T = T0; ST.C = C0; W.softOn = soft0; W.cache.clear(); }
+  if (ST.pack() !== before) bad('the S11-A checks changed the town');
+  console.log('S11-A: named bends, places named for people, tellers, ' + n + ' checks.');
+}
 // S10-C (R76, R77, R73): newcomers, strangers on Route 9, 2020.
 {
   let n = 0; const bad = (w) => { fails++; console.log('FAIL S10-C: ' + w); }, ok = (m, x) => { n++; if (!x) bad(m); }, W = ST.W, before = ST.pack(), T0 = ST.T, C0 = ST.C, soft0 = W.softOn, BAD = /undefined|NaN|\[object|null/, flat = (h) => String(h).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
@@ -3105,7 +3141,8 @@ ST.GUIDE.forEach((c, i) => draw('guide ' + c[0], () => UI.guide(A), () => { V.ar
     const TC = ST.T = ST.unpack(ST.pack()), day = TC.day, H2 = DA.harness(ST, TC, { quiet: true, day: day, hour: 23 }), P = (id) => TC.P[id], G = TC.live.map(P).filter((q) => ST.here(q) && ST.age(q, day) >= 25);
     const dr = (nm, f, set) => { W.use(H2.A); W.cache.clear(); const k = JSON.stringify([H2.V.arg, H2.V.tab]); let h; try { h = H2.draw(nm, () => f(H2.A), () => { if (set) set(H2.V); }); } finally { const o = JSON.parse(k); H2.V.arg = o[0]; H2.V.tab = o[1]; } return flat(h); };
     const mk = (o) => { const i = TC.eid++, e = Object.assign({ i: i, d: day, h: 9, m: 3, w: [], c: [], x: {}, p: -1 }, o); TC.E.push(e); TC.ei[i] = e; return i; };
-    const a = G[0], b = G[1], c = G[2], home = TC.L.find((l) => l.k === 'home' && l.hh.length), diner = TC.L.find((l) => l.k === 'diner'), motel = TC.L.find((l) => l.k === 'motel') || diner, park = TC.L.find((l) => l.k === 'park') || diner, church = TC.L.find((l) => l.k === 'church');
+    const a = G[0], b = G[1], c = G[2], home = TC.L.find((l) => l.k === 'home' && l.hh.length), diner = TC.L.find((l) => l.k === 'diner') || TC.L.find((l) => l.biz && !l.biz.pub), motel = TC.L.find((l) => l.k === 'motel') || diner, park = TC.L.find((l) => l.k === 'park') || diner, church = TC.L.find((l) => l.k === 'church');
+    diner.k = 'diner'; // (a copy: a town whose diner has closed uses another shop as one)
     TC.E = TC.E.filter((e) => ['lockdown', 'openagain', 'lotchurch', 'rodeitout', 'masksfight', 'notback'].indexOf(e.k) < 0);
     // A newcomer for each reason, then the same one years on.
     a.nat = 0; a.arr = day; a.from = 'Tulsa'; const why = {}; ['kin', 'wife', 'hire', 'plant', 'cheap', 'remote', 'follow'].forEach((k) => {

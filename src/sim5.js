@@ -44,7 +44,7 @@
     let i = f[k]; if (i === undefined) { const l = T.L.find((x) => x.k === k && !x.bo); i = f[k] = l ? l.i : -1; }
     return i >= 0 ? T.L[i] : undefined;
   };
-  ST.KCHK.push((T) => { const f = ST.K(T).find; if (!f) return null; for (const k in f) { const l = T.L.find((x) => x.k === k); if ((l ? l.i : -1) !== f[k]) return 'the kept first ' + k + ' lot differs from a rebuild'; } return null; });
+  ST.KCHK.push((T) => { const f = ST.K(T).find; if (!f) return null; for (const k in f) { const l = T.L.find((x) => x.k === k && !x.bo); if ((l ? l.i : -1) !== f[k]) return 'the kept first ' + k + ' lot differs from a rebuild'; } return null; });
 
   // The kept list of each person's ties (ST.rkeys, sim1.js) must always read like Object.keys(p.r).
   ST.KCHK.push((T) => {
@@ -412,7 +412,8 @@
     'search', 'found', 'leftwith', 'policecall', 'hardhouse',
     'champion', 'auction', 'fairqueen', 'derby', 'capsule', 'capsuleopen', 'harvestbee', 'farmauction', 'pennyauction', 'unionvote', 'strike', 'crossed',
     'recordwx', 'wellsdry', 'creeklow', 'bench', 'worldday', 'worldpeace', 'draftnight', 'memorial',
-    'stranger', 'firstoutsider', 'lockdown', 'masksfight', 'lotchurch', 'openagain', 'notback'];
+    'stranger', 'firstoutsider', 'lockdown', 'masksfight', 'lotchurch', 'openagain', 'notback',
+    'named', 'honored', 'scholarship', 'toldagain', 'lastwitness'];
   ST.KCHK.push((T) => {
     const a = ST.K(T).at; if (!a || a.day !== T.day) return null;
     for (let n = 0; n < ATH.length; n++) {

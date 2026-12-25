@@ -21,6 +21,8 @@
       { t: '2020 has its own chapter in Past years.', try: 'In News, Past years, scroll to the 2020s and read the 2020 chapter: who came home, church in the parking lot, the masks. Tap a row.' },
       { t: 'Town at a glance shows who came and went each year, and why.', try: 'On the Town tab, look under the ring at the top: ten small bars up and down. Tap a year to see who came and who left, with the reason over each group.' },
       { t: 'Young people leave for work and school, and some come home in their thirties with children.', try: 'Open a few of those years and look for “Left for work”, “Left for school” and “Came for family”. Tap a row to read what happened.' },
+      { t: 'Bad curves earn names, and the council may put up a guardrail; some places are named for the people we lost.', try: 'Open the Map and look for small slanted names, like “Raines Bend” or “Tibbs Field”. Tap one to see where the name came from.' },
+      { t: 'Old stories need someone to tell them.', try: 'On the Town tab open Legends: each one says who tells it now, and how many who were there are still here.' },
       'Not yet tried on a phone.'
     ]
   };

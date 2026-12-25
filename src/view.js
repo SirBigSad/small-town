@@ -67,6 +67,8 @@
     if (l.k === 'farm') return 'the ' + (l.was[l.was.length - 1] || 'old').replace(/ farm$/, '') + ' farm';
     // A burned or flattened house: whose it was, and whether it is being fixed.
     if (l.ruin) { const ln = l.was && l.was.length ? l.was[l.was.length - 1] : ''; return l.ruin.h ? (ln ? 'the ' + ln + ' house, being fixed' : 'a house being fixed') : (ln ? 'the old ' + ln + ' place' : 'a house') + (ST.ruinWord(l) === 'storm' ? ', wrecked by the storm' : ', burned out'); }
+    // (S11-A, R79) A lot where a house burned, was wrecked or went under, and nobody built again.
+    if (l.nick) return 'the ' + l.nick + ' lot';
     return 'an empty lot';
   };
   // The family a house is still called after (S3-C, R51): the one that lived there longest, 15 years or more, until the
@@ -682,6 +684,8 @@
     const pickOne = (arr, salt) => arr[(Math.floor(ST.hash(a.id, b.id, salt) * arr.length) + day) % arr.length];
     if (aa < 13 || ab < 13) {
       if (aa < 13 && ab < 13) {
+        const sg = aa >= 7 && ST.hash(a.id, b.id, seed + 60) < 0.1 ? ST.honTalk(a, b, seed) : null; // (S11-A, R79: meeting at a place named for somebody nobody remembers)
+        if (sg) { out.topic = 'Kids'; out.ev = sg.ev; A(sg.x[0]); B(sg.x[1]); if (sg.x[2]) A(sg.x[2]); return out; }
         out.topic = 'Kids';
         const bro = ST.sibs(a).some((id) => living(id) && P(id).sex === 'm'), sis = ST.sibs(a).some((id) => living(id) && P(id).sex === 'f');
         const x = choose([['Race you to the bridge.', 'You’re on.'], ['Race you to the bridge.', 'Okay but I have to be home by supper.', hr < 17], ['My brother says there’s a ghost in the mill.', 'Your brother is a liar.', bro], ['My sister says the creek has snapping turtles.', 'Only on the deep side.', sis],
@@ -838,6 +842,9 @@
       const e = pickOne(ours, 24), v = (arr) => arr[Math.floor(ST.hash(a.id + b.id, e.i, 31) * arr.length)], x = OURS[e.k](e, a, b, inE, nm, yrOf(e), ST.kin(a, b), v);
       if (x) { out.topic = 'Old times'; out.ev = e.i; A(x[0]); B(x[1]); if (x[2]) A(x[2]); if (first) ST.bump(a, b, 1, 1); return out; }
     }
+    // (S11-A, R78, R79) A child asking who a sign is named for; a story somebody was told as a child.
+    if (aa >= 8 && aa < 18 && ST.hash(a.id, b.id, seed + 60) < 0.12) { const n = ST.honTalk(a, b, seed); if (n) { out.topic = 'A name on a sign'; out.ev = n.ev; A(n.x[0]); B(n.x[1]); if (n.x[2]) A(n.x[2]); return out; } }
+    if (aa >= 18 && ab >= 13 && ST.hash(a.id, b.id, seed + 63) < 0.2) { const n = ST.heirTalk(a, b, seed); if (n) { out.topic = 'Old times'; out.ev = n.ev; flat = true; A(n.x[0]); B(n.x[1]); A(n.x[2]); return out; } }
     // 5. old times: one of the big days they both lived through, a different one from one day to the next
     const sharedAll = (a.mem || []).map((m) => T.ei[m[0]]).filter((e) => e && e.m >= 4 && day - e.d > 1500 && (b.mem || []).some((m) => m[0] === e.i));
     const WHAT = { flood: 'the flood', tornado: 'the tornado', title: 'the year we won it all', millclosed: 'the day the mill closed', layoffs: 'the big layoff', blizzard: 'the blizzard', fire: 'the fire', millaccident: 'the accident at the mill', crash: 'the wreck', schoolclosed: 'the school closing', killing: 'that night at the bar', millreopen: 'the day the mill opened back up', drought: 'that dry summer', bypasscancel: 'the year we stopped the bypass', gtitle: 'the year the girls won state', lockdown: 'the spring everything shut down', millnotice: 'the summer of the notice on the mill gate', rivalry: 'the year we finally beat ' + (T.N ? T.N.name : 'Milford') };
@@ -856,7 +863,7 @@
     if (shared && ST.hash(a.id, b.id, seed + 4) < 0.5) {
       const yr = String(ST.year(shared.d)).slice(2), what = shared.k === 'crash' ? 'the wreck ' + ST.spotAt(shared.x && shared.x.at) : WHAT[shared.k], ct = ST.cat(shared);
       out.topic = 'Old times'; out.ev = shared.i;
-      const lr = ST.loreFor ? ST.loreFor(shared.i) : null, was = (shared.d - b.b) / 365.25 > 12 && (b.arr || 0) <= shared.d;
+      const lr0 = ST.loreFor ? ST.loreFor(shared.i) : null, lr = lr0 && (!ST.tells || ST.tells(a, lr0)) ? lr0 : null, was = (shared.d - b.b) / 365.25 > 12 && (b.arr || 0) <= shared.d;
       // The story has grown in the telling. Someone who was there may set it straight.
       if (lr && lr.lv >= 2 && ST.hash(a.id, b.id, day) < 0.6) { flat = true; A('You remember ' + what + ', ’' + yr + '? ' + ST.loreLine(lr)); B(was ? pickOne(['That’s not how it was. ' + ST.loreTruth(lr) + ' I was there.', 'It gets bigger every time you tell it.'], 12) : pickOne(['That’s what they say.', 'I’ve heard it a hundred times. It’s better every time.'], 12)); A(was ? 'It’s a better story my way.' : 'That’s what happened.'); return out; }
       const good = ct === 'school' || shared.k === 'millreopen' || shared.k === 'rivalry' || shared.k === 'bypasscancel';

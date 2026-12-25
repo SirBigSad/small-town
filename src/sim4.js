@@ -63,6 +63,7 @@
     strike: ['Nobody at the gate said a word when somebody walked through it.', 'The burn barrel at the mill gate never went out, day or night, till it was over.', 'Brothers who stood on two sides of that gate were buried at two ends of Hillside.'],
     search: ['There were a hundred flashlights in that field.', 'The whole town turned out, and the diner sent coffee.', 'They walked arm to arm across the bottom field, calling one name.'],
     lockdown: ['The whole town stood on their porches at seven every night and banged pots.', 'You could lie down in the middle of Main St at noon. Somebody did.', 'They say Route 9 went eleven days without a single truck.'],
+    honored: ['The council voted it on a Monday night, and nobody clapped till the family did.', 'Half the town stood up at that meeting, and the other half was already standing.', 'They say the sign went up by itself, overnight, before the council ever voted.'],
     worldday: D.WLORE.moon, // (only the moon landing and the towers, each with lines of its own, D.WLORE; S10-A)
     founded: ['A handful of families came for the mill.', 'The first families arrived in one long line of trucks.', 'They say the founder won the land in a card game.']
   };
@@ -1320,7 +1321,7 @@
     const pool = fresh.length ? fresh : lots.length ? lots : creek; if (!pool.length) return;
     const l = pool[ri(pool.length)], r = (T.roads || []).find((x) => x.n === l.st);
     // A burned-out shell on the lot is cleared first (S1.2-C, the law p-ruin: a new house went up on a ruin, which stayed one).
-    ST.kdel(l, 'ruin'); l.k = 'home'; ST.placesChanged(); l.b = C.day; l.hh = []; l.was = []; ST.kdel(l, 'wy'); ST.kdel(l, 'mk'); l.ab = 0; l.own = -1; l.v = C.day; ST.kset(l, 'cd').cd = 92 + ri(8);
+    ST.kdel(l, 'ruin'); ST.kdel(l, 'nick'); l.k = 'home'; ST.placesChanged(); l.b = C.day; l.hh = []; l.was = []; ST.kdel(l, 'wy'); ST.kdel(l, 'mk'); l.ab = 0; l.own = -1; l.v = C.day; ST.kset(l, 'cd').cd = 92 + ri(8);
     ev('newhouse', [], { m: 2, p: l.i, c: [r && r.ev != null ? r.ev : l.z === 'creek' ? T.flags.levee : lastFill()], x: { st: l.st } });
   }
   function streets() {
@@ -1338,9 +1339,9 @@
   // ---------- legends and traditions ----------
   const SOON = { bypasscancel: 1800, lockdown: 1100 }; // the year we stopped the bypass is told as a legend within five years
   function lore() {
-    const T = ST.T, C = ST.C, have = {}; T.lore.forEach((l) => { have[l.ev] = 1; if (l.lv < 3 && ch(0.12)) l.lv++; });
-    T.E.forEach((e) => { if (e.m >= 4 && D.LORE[e.k] && !(e.k === 'worldday' && !D.WLORE[e.x.k]) && !have[e.i] && C.day - e.d > (SOON[e.k] || 5500) && ch(0.25)) { T.lore.push({ ev: e.i, lv: 1 }); have[e.i] = 1; } });
-    if (!have[T.foundEv] && C.y > T.founded + 20 && T.ei[T.foundEv]) T.lore.push({ ev: T.foundEv, lv: 1 });
+    const T = ST.T, C = ST.C, have = {}; T.lore.forEach((l) => { have[l.ev] = 1; }); ST.loreYear(); // (S11-A, R78: a legend grows only while somebody tells it, sim12.js)
+    T.E.forEach((e) => { if (e.m >= 4 && D.LORE[e.k] && !(e.k === 'worldday' && !D.WLORE[e.x.k]) && !have[e.i] && C.day - e.d > (SOON[e.k] || 5500) && ch(0.25) && ST.lorable(e)) { T.lore.push(ST.lore0(e.i, C.y)); have[e.i] = 1; } });
+    if (!have[T.foundEv] && C.y > T.founded + 20 && T.ei[T.foundEv]) T.lore.push(ST.lore0(T.foundEv, C.y));
     const has = (n) => T.trad.some((t) => t.n === n);
     if (C.y >= T.founded + 11 && !has('Founders Day')) T.trad.push({ n: 'Founders Day', m: 3, d: 1, since: T.founded + 11, ev: T.foundEv != null && T.ei[T.foundEv] ? T.foundEv : -1 });
     for (let i = T.E.length - 1; i >= 0; i--) { const e = T.E[i]; if (e.d < C.day - 370) break; const c = ST.ymd(e.d); if (e.k === 'title' && !has('Champions Night')) T.trad.push({ n: 'Champions Night', m: 10, d: 15, since: C.y, ev: e.i }); else if (e.k === 'flood' && e.m >= 5 && !has('Flood Sunday')) T.trad.push({ n: 'Flood Sunday', m: c.m, d: c.d, since: C.y, ev: e.i }); else if (e.k === 'millreopen' && !has('Whistle Day')) T.trad.push({ n: 'Whistle Day', m: c.m, d: c.d, since: C.y, ev: e.i }); else if (e.k === 'tornado' && !has('Storm Supper')) T.trad.push({ n: 'Storm Supper', m: c.m, d: c.d, since: C.y, ev: e.i }); }
