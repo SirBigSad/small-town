@@ -252,12 +252,12 @@
     const today = T.E.filter((e) => e.d === now.day && ST.visible(e, now) && !W.hushed(e)).length;
     h += label('Right now around town', null, btn('wheel', 'map', 'link', 'Map'));
     h += UI.almanac(A);
-    { const wh = W.whoHas().slice(0, 3); if (wh.length) h += '<div class="card whohas"><div class="lbl">Who has what</div>' + wh.map((x) => '<div class="kv"><span>' + esc(x.words) + '</span><b>' + x.n + ' of ' + x.of + ' homes</b></div>').join('') + '</div>'; } // (S10-B, R69)
     h += '<div class="list boxed">' + happening(A, 4).join('')
       + LOOK.row({ act: 'today', icon: 'chart', title: 'Today in numbers', sub: today ? (today === 1 ? 'One thing so far today' : today + ' things so far today') : 'Nothing yet today', end: today ? '<span class="link-ish">All ' + today + ' today</span>' : '' }) + '</div>';
     // coming up
     const up = ST.comingUp(now, 14);
     if (up.length) h += label('Coming up', null, btn('go', 'coming', 'link', 'See all')) + '<div class="list boxed" data-future>' + up.slice(0, 3).map((x) => UI.comingRow2(x, now)).join('') + '</div>';
+    { const wh = W.whoHas().slice(0, 3); if (wh.length) h += '<div class="card whohas"><div class="lbl">Who has what</div>' + wh.map((x) => '<div class="kv"><span>' + esc(x.words) + '</span><b>' + x.n + ' of ' + x.of + ' homes</b></div>').join('') + '</div>'; } // (S10-B, R69)
     h += '<p class="t-small faint center foot"><span class="num">' + T.live.length + '</span> people · <span class="num">' + T.H.filter((x) => !x.gone && x.m.length).length + '</span> homes · founded <span class="num">' + T.founded + '</span></p>';
     return h;
   };

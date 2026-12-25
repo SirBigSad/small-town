@@ -16,8 +16,12 @@
   ST.MOVEIN = { arrived: 1, returned: 1, roadstay: 1 };
   ST.MOVEOUT = { left: 1, college: 1, enlisted: 1, drafted: 1, ran: 1, ranoff: 1, pleasantview: 1, leftwith: 1 };
   ST.moveNum = (e) => (e.k === 'leftwith' ? (e.x && e.x.k === 'sis' ? 1 + (e.x.n || 0) : 0) : e.k === 'roadstay' ? 1 : ST.MOVEIN[e.k] || ST.MOVEOUT[e.k] ? (e.x && e.x.n) || e.w.length : 0);
+  // (S10+S11 review: a fresh start counts under what it followed, the event it cites: a death in the family, a split, or
+  // the money. It used to be 'after trouble', and the town looked like nothing but trouble.)
+  const FRESH = { death: 'fm', diedaway: 'fm', divorce: 'sp' };
+  ST.moveOf = (T, e, why) => { if (why !== 'a fresh start') return ST.moveWhy(why); const c = e && e.c && T.ei[e.c[0]]; return (c && FRESH[c.k]) || ST.moveWhy(why); };
   ST.moved = (ei, why, n) => {
-    const T = ST.T, e = T.ei[ei], rs = ST.moveWhy(why); if (e) { e.x.rs = rs; if (n !== e.w.length && e.k !== 'leftwith' && e.k !== 'roadstay') e.x.n = n; }
+    const T = ST.T, e = T.ei[ei], rs = ST.moveOf(T, e, why); if (e) { e.x.rs = rs; if (n !== e.w.length && e.k !== 'leftwith' && e.k !== 'roadstay') e.x.n = n; }
     const by = e && ST.MOVEIN[e.k] ? T.yr.mi : T.yr.mo; by[rs] = (by[rs] || 0) + n;
   };
   ST.movedMore = (ei, n) => { const T = ST.T, e = T.ei[ei]; if (!n || !e || !e.x.rs) return; e.x.n = (e.x.n || e.w.length) + n; T.yr.mo[e.x.rs] = (T.yr.mo[e.x.rs] || 0) + n; };
@@ -76,7 +80,7 @@
   // [chance in the past, chance in play]; the simulation reads it in place of the literals (tests/real.js greps that no
   // `ST.coarse ?` chance is written anywhere else), and tests/life.js scales the past's counts by it so a recording
   // artifact never reads as a jump at the seam. talk: the share of the town that talks on a day.
-  ST.THIN = { argue: [0.12, 0.5], favor: [0.25, 0.7], talk: [0.2, 0.6] };
+  ST.THIN = { argue: [0.12, 0.5], favor: [0.25, 0.7], talk: [0.2, 0.6], editorial: [0.55, 0.85] };
   ST.hook = (name, fn) => { ST.HK[name].push(fn); };
 
   // ---------- causes kept from pruning (PLAN 1.6) ----------
@@ -589,7 +593,7 @@
     p.dt = q.dt = -1; p.dts = q.dts = 0;
     ST.bump(p, q, 10, 4);
     let c = -1;
-    for (let i = T.E.length - 1, n = 0; i >= 0 && n < 4000; i--, n++) { const e = T.E[i]; if (e.k === 'dating' && e.w.indexOf(p.id) >= 0 && e.w.indexOf(q.id) >= 0) { c = e.i; break; } if (e.d < old.b) break; }
+    for (let i = T.E.length - 1, n = 0; i >= 0 && n < 4000; i--, n++) { const e = T.E[i]; if (e.k === 'dating' && !e.fo && e.w.indexOf(p.id) >= 0 && e.w.indexOf(q.id) >= 0) { c = e.i; break; } if (e.d < old.b) break; }
     const back = (x) => { for (let i = T.E.length - 1, n = 0; i >= 0 && n < 4000; i--, n++) { const e = T.E[i]; if (e.m >= 2 && e.w.indexOf(x.id) >= 0) return e.i; } return -1; };
     const cs = [c, old.bEv || -1, yo.bEv || -1]; if (!cs.some((x) => x > 0 && T.ei[x])) cs.push(back(old), back(yo));
     return ST.ev('drifted', [old.id, yo.id], { m: 1, c: cs, f: -1 });

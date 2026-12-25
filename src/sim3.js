@@ -613,7 +613,7 @@
       case 'masks': return ST.stanceMask(p); // (S10-C, R73, sim12.js)
       case 'keepit': return ST.stanceKeep(p); // (S10-B, R74, sim12.js)
       case 'buyout': return ST.stanceBuy(p); // (S10-A, R72, sim12.js)
-      case 'taxdown': return 16 + (h && h.own ? 10 : 0) - (ST.townPaid(p) ? 30 : 0) - (T.bud && (T.bud.cash < 70000 || ST.budFall(T) >= 12) ? 45 : 0);
+      case 'taxdown': return 16 + (T.bud && T.bud.cash > 160000 ? Math.min(26, 40 * Math.max(0, T.bud.rate - 1)) : 0) + (h && h.own ? 10 : 0) - (ST.townPaid(p) ? 30 : 0) - (T.bud && (T.bud.cash < 70000 || ST.budFall(T) >= 12) ? 45 : 0);
     }
     return 0;
   }

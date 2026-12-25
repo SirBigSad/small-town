@@ -354,7 +354,7 @@
     if (ill.fate > 0 || !okE(T, ill.ev)) return;
     // The children away: a promise to come home (kept or broken by how they feel about them).
     for (let i = 0; i < p.kids.length; i++) {
-      const k = P(p.kids[i]); if (!k || k.d || !k.aw || k.jail || age(k) < 18) continue;
+      const k = P(p.kids[i]); if (!k || k.d || !k.aw || k.jail || age(k) < 18 || !ST.canCome(k)) continue;
       X.promise('home', k, p, ill.ev, C.day + 14, { bed: 1 });
       ST.todo(C.day + 3 + ST.ri(10), 'bedside', { p: p.id, o: k.id, ev: ill.ev, kid: 1 });
     }
@@ -858,8 +858,9 @@
   ST.fz = (p) => 40 + Math.floor(ST.hashK(ST.T.seed, p.id, 'fz') * 60);
   // A household that would take in a child who isn't theirs (six in ten).
   ST.wantsKid = (h) => !!h && ST.hashK(ST.T.seed, h.i, 'adopt') > 0.4;
-  // The newest event of one of these kinds naming both, or -1.
-  const pairEv = (T, p, q, ks) => { for (let i = T.E.length - 1; i >= 0; i--) { const e = T.E[i]; if (ks[e.k] && e.w.indexOf(p.id) >= 0 && e.w.indexOf(q.id) >= 0) return e.i; } return -1; };
+  // The newest event of one of these kinds naming both, or -1. Never one that is on record only because the player
+  // follows someone (e.fo): what is decided from it would go another way with nobody followed.
+  const pairEv = (T, p, q, ks) => { for (let i = T.E.length - 1; i >= 0; i--) { const e = T.E[i]; if (ks[e.k] && !e.fo && e.w.indexOf(p.id) >= 0 && e.w.indexOf(q.id) >= 0) return e.i; } return -1; };
   // The event that brought someone here (their family's arrival, or coming back), or -1: a cause for what has no nearer one.
   const cameEv = (T, p) => { for (let i = T.E.length - 1; i >= 0; i--) { const e = T.E[i]; if (e.d < p.arr - 1) break; if ((e.k === 'returned' && e.w.indexOf(p.id) >= 0) || (e.k === 'arrived' && Math.abs(e.d - p.arr) < 2 && e.w.some((id) => id === p.id || p.pa.indexOf(id) >= 0))) return e.i; } return -1; };
   const WEDK = { wedding: 1 }, PAIRK = { dating: 1, engaged: 1, wedding: 1 };
@@ -1265,7 +1266,7 @@
       const c = T.cls[C.y - n]; if (!c) return;
       const all = c.ids.map(P), up = all.filter((p) => !p.d), gone = all.filter((p) => p.d);
       const came = up.filter((p) => {
-        if (p.jail || p.ill || p.out || p.low > 0 && p.lw >= 2) return false;
+        if (p.jail || p.ill || p.out || (p.low > 0 && p.lw >= 2) || (p.aw && !ST.canCome(p))) return false;
         if (here(p)) return ch(clamp(0.55 + p.t[TR.soc] / 250, 0, 0.95));
         const par = p.pa.map((id) => (id >= 0 ? P(id) : null)).find((x) => x && here(x));
         return ch(par ? clamp(0.2 + ST.aff(p, par) / 250, 0.05, 0.6) : 0.08);
@@ -1366,7 +1367,7 @@
     const by = {}; T.live.forEach((id) => { const p = T.P[id], a = age(p); if (a >= 15 && a < 18 && p.ch && p.ch.crowd && !p.ill && !p.preg && !p.out && p.st === 'student') (by[p.ch.crowd] = by[p.ch.crowd] || []).push(p); });
     const ks = CROWDK.filter((k) => by[k] && by[k].length >= 3); if (!ks.length) return;
     const k = X.ranked(ks, (x) => by[x].length * 6 + (x === 'smokers' ? 25 : x === 'church' ? -30 : 0), 40)[0], who = X.ranked(by[k], (p) => p.t[TR.soc], 50).slice(0, 10), ids = {}; who.forEach((p) => { ids[p.id] = 1; });
-    let de = -1; for (let i = T.E.length - 1, n = 0; i >= 0 && n < 1500 && de < 0; i--, n++) if (T.E[i].k === 'dating' && T.E[i].w.some((id) => ids[id])) de = T.E[i].i;
+    let de = -1; for (let i = T.E.length - 1; i >= 0 && de < 0 && T.E[i].d > C.day - 730; i--) if (T.E[i].k === 'dating' && !T.E[i].fo && T.E[i].w.some((id) => ids[id])) de = T.E[i].i;
     const e = ev('pit', who.slice(0, 8).map((p) => p.id), { m: 1, h: 23, c: [de], x: { cr: k, n: who.length } });
     if (ch(0.2)) ST.kset(T, 'vand').vand = (T.vand || 0) + 1; if (T.vand >= 4 && !T.flags.curfew && !T.council.issues.some((i) => i.k === 'curfew')) { ST.raise('curfew', e); ST.kset(T, 'vand').vand = 0; }
     for (let i = 0, done = 0; i < who.length && !done; i++) for (let j = i + 1; j < who.length && !done; j++) {

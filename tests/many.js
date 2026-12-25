@@ -276,20 +276,21 @@ if (!fails) console.log('Reopened towns go the same way as towns left running.')
 });
 if (!fails) console.log('Lighter saves go the same way as towns left running.');
 
-// 3c. Following someone changes no one's life (PLAN S1-0). Seed 7 played two years with 60 people followed and with nobody
+// 3c. Following someone changes no one's life (PLAN S1-0). Six towns (S10+S11 review: seed 7 alone missed it, and seeds 301
+// to 306 went apart after 42 to 1,488 days) played four years with 60 people followed and with nobody
 // followed (S1.2-C: 20 people for a year were too few to be sure of one event the following keeps): the two towns differ only in which events naming them are kept (and the event ids after them), never in
 // anyone's ties, money, home, work or life. They are the grown-ups with the most ties, so following writes things down:
 // the test fails unless the followed year keeps more events naming them (else it would prove nothing).
-{
-  found(7); const str = ST.pack(), T0 = ST.T, YR = 365.25;
+[7, 301, 302, 303, 305, 306].forEach((seed) => {
+  found(seed); const str = ST.pack(), T0 = ST.T, YR = 365.25;
   const A = T0.live.map((id) => T0.P[id]).filter((p) => (T0.day - p.b) / YR >= 16 && (T0.day - p.b) / YR < 70).sort((a, b) => Object.keys(b.r).length - Object.keys(a.r).length || a.id - b.id).slice(0, 60).map((p) => p.id);
   const life = (T) => JSON.stringify([T.P.map((p) => [p.d || 0, p.aw || 0, p.hh, p.sp, p.dt, p.st, p.job ? [p.job.pl, p.job.role] : 0, p.kids.length, p.drink, p.rep, (p.rt || []).map((r) => [r[0], r[1], r[2], r[3], r[5]]), Object.keys(p.r).map((k) => [k, p.r[k][0], p.r[k][1], p.r[k][4] ? 1 : 0])]), T.H.map((h) => [h.sav, h.pl, h.m.length]), T.L.map((l) => (l.biz ? [l.biz.cash, l.biz.closed, l.own] : 0)), T.s]);
-  const run = (who) => { const T = ST.unpack(str); T.follow = who; for (let i = 0; i < 730; i++) ST.stepDay(); return { life: life(T), named: T.E.filter((e) => e.d >= T.start && e.w.some((id) => A.indexOf(id) >= 0)).length }; };
+  const run = (who) => { const T = ST.unpack(str); T.follow = who; for (let i = 0; i < 1461; i++) ST.stepDay(); return { life: life(T), named: T.E.filter((e) => e.d >= T.start && e.w.some((id) => A.indexOf(id) >= 0)).length }; };
   const a = run([]), b = run(A);
-  if (a.life !== b.life) fail('following 60 people changed somebody\'s life in seed 7 (ties, money, home, work, habits or the dice)');
-  else if (b.named <= a.named) fail('following 60 people in seed 7 for two years kept no more events about them (' + a.named + ' unfollowed, ' + b.named + ' followed): the follow test proves nothing');
-  else console.log('Following someone changes no one\'s life (60 people followed: ' + a.named + ' events about them kept unfollowed, ' + b.named + ' followed).');
-}
+  if (a.life !== b.life) fail('following 60 people changed somebody\'s life in seed ' + seed + ' (ties, money, home, work, habits or the dice)');
+  else if (b.named <= a.named) fail('following 60 people in seed ' + seed + ' for four years kept no more events about them (' + a.named + ' unfollowed, ' + b.named + ' followed): the follow test proves nothing');
+  else console.log('Seed ' + seed + ': following someone changes no one\'s life (60 people followed: ' + a.named + ' events about them kept unfollowed, ' + b.named + ' followed).');
+});
 
 // 4. A town saved by build 4 (the last build before saves changed) still opens and keeps going.
 {

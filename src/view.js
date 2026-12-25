@@ -89,8 +89,9 @@
 
   // ---- what happened, in a sentence. F.p(id) writes a person's name (plain, or as a link on screen).
   const PLAIN = { p: (id, label) => { const p = P(id); return label || (p ? ST.full(p) : 'someone'); }, f: (id) => { const p = P(id); return p ? p.fn : 'someone'; } };
-  const whyLeft = { 'to find work': 'to find work', 'the city': 'for the city', 'nowhere to live': 'because there was nowhere to live', 'after the divorce': 'after the divorce', 'after losing the house': 'after losing the house', orphaned: 'to live with relatives', 'gone after jail': 'after jail', 'to be near family': 'to be near family', 'a fresh start': 'for a fresh start', 'a job elsewhere': 'to be nearer work', 'ran off to Milford': 'for Milford', 'to her sister’s': 'for her sister’s', 'to his sister’s': 'for his sister’s' };
+  const whyLeft = { 'to find work': 'to find work', 'the city': 'for the city', 'nowhere to live': 'because there was nowhere to live', 'after the divorce': 'after the divorce', 'after losing the house': 'after losing the house', orphaned: 'to live with relatives', 'gone after jail': 'after jail', 'to be near family': 'to be near family', 'a fresh start': 'for a fresh start', 'a job elsewhere': 'to be nearer work', 'ran off to Milford': 'for Milford', 'to her sister’s': 'for her sister’s', 'to his sister’s': 'for his sister’s', 'after losing the farm': 'after losing the farm' };
   ST.whyLeft = whyLeft;
+  const BACKW = { 'after college': ' from college', 'after the service': ' from the service', 'after the funeral': ' to stay after the funeral', 'to look after family': ' to look after family', 'to try again': ' to try again', 'to ride it out': ' to ride it out' }; // (the other reasons are told in view2.js, RET8)
   // ---- names as they were on the day. A wife may take her husband's name at a wedding and go back to her own after a
   // divorce; those events keep the name she had before (x.ln0), so old news names people as the town knew them then.
   // Towns saved before build 5 kept no record, so for them it is a best guess.
@@ -202,7 +203,9 @@
     },
     college: (e, F) => F.p(e.w[0]) + ' left for college.',
     enlisted: (e, F) => F.p(e.w[0]) + ' enlisted and shipped out.',
-    returned: (e, F) => list(e.w.map((id) => F.p(id))) + ' came home' + [({ 'after college': 'from college', 'after the service': 'from the service', 'after the funeral': 'to stay after the funeral', 'to look after family': 'to look after family', home: '' }[e.x.why] || ''), e.x.yrs >= 3 ? 'after ' + e.x.yrs + ' years away' : ''].filter((x) => x).map((x) => ' ' + x).join('') + '.',
+    // "came home from college", "came home to look after family after 16 years away", "came home after 16 years away, to stay
+    // after the funeral" (never "after ... after ...").
+    returned: (e, F) => { const w = e.x.why, b = BACKW[w] || '', y = e.x.yrs >= 3 ? ' after ' + e.x.yrs + ' years away' : ''; return list(e.w.map((id) => F.p(id))) + ' came home' + (b && y && / after /.test(b) ? y + ',' + b : b + y) + '.'; },
     arrived: (e, F, T) => (e.x.sb ? F.p(e.w[0]) + ' was brought in from away to work behind the picket line.' : e.x.role ? F.p(e.w[0]) + ' came to town as the new ' + e.x.role + '.' : (e.x.n > 1 ? 'The ' + LN(e.w[0]) + ' family' : F.p(e.w[0])) + ' moved into ' + (e.x.was ? 'the old ' + e.x.was + ' place' : T.L[e.p].k === 'home' ? 'a house' : pn(e, T)) + ' on ' + T.L[e.p].st + ST.cameFor(e, F, T) + '.'),
     graduated: (e, F) => e.x.n + (e.x.n === 1 ? ' senior' : ' seniors') + ' graduated. ' + F.p(e.x.val) + ' was valedictorian.' + (e.x.away ? (e.x.n === 1 ? ' ' + ST.pro(P(e.x.val), 'He') + ' is leaving town.' : ' ' + (e.x.away === e.x.n ? 'All' : e.x.away) + ' of them ' + (e.x.away === 1 ? 'is' : 'are') + ' leaving town.') : ''),
     drinking: (e, F) => F.p(e.w[0]) + ' started drinking hard.',
@@ -325,7 +328,7 @@
     if (p.stk && p.job) return 'On strike from ' + ST.plName(T.L[p.job.pl]); // (S9-C, R54)
     if (p.job && p.job.role === 'editor') return 'Edits the Ledger'; // (S11-B, R80)
     if (p.job && p.job.role === 'reporter') return 'Reporter at the Ledger';
-    if (p.job) return p.job.role === 'owner' ? 'Owns ' + ST.plName(T.L[p.job.pl]) : p.job.role.replace(/^./, (c) => c.toUpperCase()) + ' at ' + ST.plName(T.L[p.job.pl]) + (p.job.sh && T.L[p.job.pl].k === 'mill' ? (p.job.sh === 2 ? ', nights' : ', second shift') : '');
+    if (p.job) return p.job.role === 'owner' ? 'Owns ' + ST.plName(T.L[p.job.pl]) : p.job.role.replace(/^./, (c) => c.toUpperCase()) + ' at ' + ST.plWord(T.L[p.job.pl]) + (p.job.sh && T.L[p.job.pl].k === 'mill' ? (p.job.sh === 2 ? ', nights' : ', second shift') : '');
     if (p.st === 'commute') return 'Works at ' + p.com.what + ' in ' + p.com.town;
     if (p.sj && p.sj.k === 'summer' && T.day <= p.sj.until && T.L[p.sj.pl]) return 'Summer: ' + (T.L[p.sj.pl].k === 'park' ? 'lifeguard at the pool' : ST.plName(T.L[p.sj.pl])); // (S9-B, R62)
     if (p.st === 'student') return a < 11 ? 'Grade school' : a < 14 ? 'Middle school' : 'High school';

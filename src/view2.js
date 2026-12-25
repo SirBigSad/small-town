@@ -550,7 +550,7 @@
   const newMate = (e) => { const nw = (e.x && e.x.nw) || [], m = e.w.map(P).find((q) => q && nw.indexOf(q.id) >= 0 && q.sp >= 0 && e.w.indexOf(q.sp) >= 0 && nw.indexOf(q.sp) < 0) || e.w.map(P).find((q) => q && nw.indexOf(q.id) >= 0 && e.w.some((id) => id !== q.id && nw.indexOf(id) < 0 && ((q.ex || []).indexOf(id) >= 0 || (P(id).ex || []).indexOf(q.id) >= 0))); return m ? [e.w.map(P).find((q) => q && q !== m && (q.sp === m.id || (q.ex || []).indexOf(m.id) >= 0 || (m.ex || []).indexOf(q.id) >= 0)), m] : null; };
   const CROWD8 = (k) => (D.CROWDS[k] || 'a crowd of kids');
   Object.assign(TXT, {
-    returned: (e, F, T) => { const nm = newMate(e), e1 = nm ? { k: e.k, d: e.d, i: e.i, w: e.w.filter((id) => id !== nm[1].id), x: e.x, c: e.c, p: e.p } : e; let t = ret8(e1, F, T); if (nm) t = t.replace(/\.$/, ' with ' + his(nm[0]) + ' ' + (nm[1].sex === 'm' ? 'husband' : 'wife') + ', ' + F.p(nm[1].id) + '.'); const w = RET8[e.x && e.x.why]; if (w) t = t.replace(/ came home/, ' came home ' + (typeof w === 'function' ? w(e) : w)); return t.slice(0, -1) + newOnes(e, F) + '.'; },
+    returned: (e, F, T) => { const nm = newMate(e), e1 = nm ? { k: e.k, d: e.d, i: e.i, w: e.w.filter((id) => id !== nm[1].id), x: e.x, c: e.c, p: e.p } : e; let t = ret8(e1, F, T); if (nm) { const m = ' with ' + his(nm[0]) + ' ' + (nm[1].sex === 'm' ? 'husband' : 'wife') + ', ' + F.p(nm[1].id); t = /the funeral\.$/.test(t) ? t.replace(/ came home/, ' came home' + m + ',') : t.replace(/\.$/, m + '.'); } const w = RET8[e.x && e.x.why]; if (w) t = t.replace(/ came home/, ' came home ' + (typeof w === 'function' ? w(e) : w)); return t.slice(0, -1) + newOnes(e, F) + '.'; },
     awaywed: (e, F) => F.p(e.w[0]) + ' married ' + F.p(e.w[1]) + ', a ' + (isF(e.w[1]) ? 'woman' : 'man') + ' from ' + (D.FARTOWN[e.x && e.x.t] || 'away') + '.',
     awaybaby: (e, F) => F.p(e.w[0]) + ' had a ' + (e.x && e.x.s === 'm' ? 'boy' : 'girl') + ' out there: ' + F.f(e.w[1]) + '.',
     awaydiv: (e, F) => F.p(e.w[0]) + ' and ' + F.p(e.w[1]) + ' got divorced, far from here.',
@@ -656,8 +656,8 @@
     boughtout: (e, F) => (e.x.no ? both(e, F) + ' would not sell the house by the creek' + (e.x.yrs > 1 ? ' after ' + e.x.yrs + ' years in it' : '') + '.' : both(e, F) + (e.x.amt ? ' sold the house by the creek to the town for ' + ST.cash(e.x.amt, e.d) : ' had to leave the house by the creek when the town bought it') + '. It comes down, and nothing gets built there again.'),
     bench: (e, F, T) => (T.L[e.p] && T.L[e.p].bo ? 'The town put a bench with ' + F.p(e.w[0]) + '’s name on it in the green by the creek.' : 'The park got a bench with ' + F.p(e.w[0]) + '’s name on it.'),
     worldday: (e) => WDT[e.x.k] || WDT.moon,
-    worldpeace: (e, F, T) => F.p(e.w[0]) + ' and ' + F.p(e.w[1]) + ' were side by side at ' + (T.L[e.p] ? ST.plName(T.L[e.p]) : 'the same place') + ' when the news came, and after that they were speaking again.',
-    draftnight: (e, F) => (e.x.n === 1 ? 'The draft lottery was on. ' + F.p(e.w[0]) + ' drew number ' + e.x.no + '.' : 'The draft lottery was on, and ' + nWord(e.x.n).toLowerCase() + ' young men in town sat by the radio for their birthdays. ' + F.p(e.w[0]) + ' drew number ' + e.x.no + (e.x.low ? '. ' + (e.x.low === 1 ? 'One drew' : nWord(e.x.low) + ' drew') + ' a low one' : '') + '.'),
+    worldpeace: (e, F, T) => F.p(e.w[0]) + ' and ' + F.p(e.w[1]) + ((e.x || {}).v === 'st' ? ' both came out of their houses' + (T.L[e.p] && T.L[e.p].st ? ' on ' + T.L[e.p].st : '') + ' that evening, and one of them crossed the street. They are speaking again.' : (e.x || {}).v === 'ch' ? ' sat in the same pew that evening, and walked out talking. They are speaking again.' : ' were side by side at ' + (T.L[e.p] ? ST.pnEv(e, T) : 'the same place') + ((e.x || {}).v ? ' that evening' : ' when the news came') + ', and after that they were speaking again.'),
+    draftnight: (e, F) => (e.x.n === 1 ? 'The draft lottery was on. ' + F.p(e.w[0]) + ' drew number ' + e.x.no + '.' : 'The draft lottery was on, and ' + nWord(e.x.n).toLowerCase() + ' young men in town sat in front of the television, waiting for their birthdays. ' + F.p(e.w[0]) + ' drew number ' + e.x.no + (e.x.low ? '. ' + (e.x.low === 1 ? 'One drew' : nWord(e.x.low) + ' drew') + ' a low one' : '') + '.'),
     pulledstrings: (e, F) => F.p(e.w[0]) + ' called in a favor, and the letter for ' + F.p(e.w[1]) + ' never came.',
     drafted: (e, F) => F.p(e.w[0]) + ' was drafted' + (e.x.dn ? '. The number was ' + e.x.dn : '') + '.',
     ran: (e, F) => F.p(e.w[0]) + ' got the letter from the draft board and went to Canada instead.' + (e.x.pa != null && P(e.x.pa) ? ' ' + F.p(e.x.pa) + ' won’t have ' + ST.pro(P(e.w[0]), 'his') + ' name said in the house.' : ''),
@@ -674,22 +674,25 @@
     chainbuy: (e, F, T) => F.p(e.w[0]) + ' sold ' + e.x.was + ' to a chain' + (e.x.yrs >= 2 ? ' after ' + e.x.yrs + ' years' : '') + '. The sign says ' + e.x.nn + ' now.' + (e.w[1] != null ? ' ' + F.p(e.w[1]) + ' had worked there longest, and was let go first.' : ''),
     bankbought: (e, F) => 'A bigger bank bought ' + e.x.was + '. The sign says ' + e.x.nn + ' now' + (e.w[0] != null ? ', and ' + F.p(e.w[0]) + ' is out of a job there' : '') + '.',
     cutback: (e) => (e.x.v === 'bank' ? 'The bank says ' : 'The county says ') + CUTW[e.x.v] + (e.x.ag ? ', and this time it means it' : '') + '.',
-    serviceloss: (e, F, T) => (e.x.v === 'post' ? 'The post office moved into ' + ST.plName(T.L[e.p]) + '.' + (e.w[0] != null ? ' ' + F.p(e.w[0]) + (e.x.yrs >= 2 ? ' had run the old one for ' + e.x.yrs + ' years.' : ' had run the old one.') : '') : e.x.v === 'doctor' ? 'The clinic has a doctor only on Tuesdays now. The other days it’s the drive to ' + (T.N ? T.N.name : 'Milford') + '.' : 'The bank closed its branch here' + (e.w.length ? '. ' + (e.w.length === 1 ? F.p(e.w[0]) : ST.list(e.w.map((id) => F.p(id)))) + ' lost the job' : '') + '.'),
+    serviceloss: (e, F, T) => (e.x.v === 'post' ? 'The post office moved into ' + (e.x.nm || (T.L[e.p] ? ST.pnEv(e, T) : 'town hall')) + '.' + (e.w[0] != null ? ' ' + F.p(e.w[0]) + (e.x.yrs >= 2 ? ' had run the old one for ' + e.x.yrs + ' years.' : ' had run the old one.') : '') : e.x.v === 'doctor' ? 'The clinic has a doctor only on Tuesdays now. The other days it’s the drive to ' + (T.N ? T.N.name : 'Milford') + '.' : 'The bank closed its branch here' + (e.w.length ? '. ' + (e.w.length === 1 ? F.p(e.w[0]) : ST.list(e.w.map((id) => F.p(id)))) + ' lost the job' : '') + '.'),
     countyrace: (e, F) => (e.x.won ? F.p(e.w[0]) + (e.x.again ? ' was elected county commissioner again, ' : ' was elected county commissioner over ') + (e.x.again ? 'over ' : '') + e.x.opp + ', ' + e.x.pct + ' percent to ' + (100 - e.x.pct) + '.' + (e.x.road ? ' The county road is getting fixed.' : '') : F.p(e.w[0]) + ' ran for county commissioner and lost to ' + e.x.opp + ', ' + (100 - e.x.pct) + ' percent to ' + e.x.pct + '.')
   });
   // S10-C (R76, R77, R73): newcomers, strangers on Route 9 and 2020.
   const PASSN = (x) => (x.k === 'regular' ? x.n + ', a ' + (x.j || 'trucker') + ' from ' + x.from : x.k === 'family' ? x.n.replace(/^the /, 'The ') + ' from ' + x.from : x.n + ', from ' + x.from);
+  // A name as it was just before a story ("married Pam Stevens", not by her new name).
+  const nameWas = (id, i) => { const p = P(id); return p ? p.fn + ' ' + ST.lnAt(p, i) : ''; };
+  const MASKW = [' fell out over wearing masks. They had been friends.', ' had words in the parking lot about masks, and neither has called since.', ', friends for years, stopped speaking over a piece of cloth.', ' argued about masks until somebody asked them both to leave.', ' used to sit together. After what was said about masks, they don’t.'];
   Object.assign(TXT, {
     kinfollowed: (e, F) => { const p = P(e.w[0]), q = P(e.w[1]); return F.p(e.w[0]) + '’s ' + (q && q.sex === 'f' ? 'sister' : 'brother') + ' ' + F.f(e.w[1]) + ' moved to town too' + (q && q.sp >= 0 ? ', with the family' : '') + '.'; },
     firstoutsider: (e, F) => F.p(e.w[0]) + ' won a seat: the first one on the council who is not from here' + (e.x.from ? '. ' + ST.pro(P(e.w[0]), 'He') + ' came from ' + e.x.from : '') + '.',
     stranger: (e, F, T) => (e.x.k === 'family' ? PASSN(e.x) + ' broke down on Route 9 and took a room at ' + (T.L[e.p] ? ST.plName(T.L[e.p]) : 'the motel') + '.' : e.x.k === 'drifter' ? 'Somebody has been sleeping in the park. The name is ' + PASSN(e.x) + '.' : PASSN(e.x) + ', stopped at ' + (T.L[e.p] ? ST.plName(T.L[e.p]) : 'the diner') + ' for the first time.'),
-    roadstay: (e, F) => F.p(e.w[0]) + ', the ' + (e.x.j || 'trucker') + ' from ' + e.x.from + ', married ' + F.p(e.w[1]) + ' and stayed.',
+    roadstay: (e, F) => F.p(e.w[0]) + ', the ' + (e.x.j || 'trucker') + ' from ' + e.x.from + ', married ' + F.p(e.w[1], nameWas(e.w[1], ((e.c || []).map((i) => ST.T.ei[i]).find((x) => x && x.k === 'wedding') || e).i)) + ' and stayed.',
     lockdown: () => 'The town shut down. The school sent everyone home, the diner and the bar went dark, and nobody knew for how long.',
-    masksfight: (e, F) => F.p(e.w[0]) + ' and ' + F.p(e.w[1]) + ' fell out over wearing masks. They had been friends.',
+    masksfight: (e, F) => F.p(e.w[0]) + ' and ' + F.p(e.w[1]) + MASKW[Math.floor(ST.hash(e.w[0], e.w[1], e.d) * MASKW.length)],
     rodeitout: (e, F) => F.p(e.w[0]) + ' came home from ' + (e.x.city || 'the city') + ' to ride it out.',
     lotchurch: (e, F, T) => 'Church was in the parking lot' + (T.L[e.p] ? ' at ' + ST.plName(T.L[e.p]) : '') + ', everyone in their own car with the windows down.',
     openagain: (e) => 'The town opened up again.' + (e.x.n ? ' It had lost ' + (e.x.n === 1 ? 'one of its own' : nWord(e.x.n).toLowerCase() + ' of its own') + ' to the virus.' : ' It had not lost anyone to the virus.'),
-    notback: (e, F, T) => (e.x.n === 1 ? F.p(e.w[0]) + ' never went back to ' : list(e.w.map((id) => F.p(id))) + (e.x.n > e.w.length ? ' and ' + (e.x.n - e.w.length) + ' more' : '') + ' never went back to ') + (T.L[e.p] ? ST.plName(T.L[e.p]) : 'the old place') + ' as regulars after the lockdown.'
+    notback: (e, F, T) => (e.x.n === 1 ? F.p(e.w[0]) + ' never went back to ' : list(e.w.map((id) => F.p(id))) + (e.x.n > e.w.length ? ' and ' + (e.x.n - e.w.length) + ' more' : '') + ' never went back to ') + (T.L[e.p] ? ST.pnEv(e, T) : 'the old place') + (e.x.n === 1 ? ' as a regular' : ' as regulars') + ' after the lockdown.'
   });
   { const o = TXT.funeral; TXT.funeral = (e, F, T) => (e.x.lot ? 'Ten people were allowed at the grave for ' + F.p(e.w[0]) + '. The rest sat in their cars along the road.' : o(e, F, T)); }
   { const o = TXT.graduated; TXT.graduated = (e, F, T) => o(e, F, T) + (e.x.drive ? ' They drove past the school one car at a time, and the diplomas went in through the window.' : ''); }
@@ -722,7 +725,8 @@
   };
   GREW.gtitle = GREW.title;
   const HARDL = { crash: 1, killing: 1, millaccident: 1, search: 1, huntaccident: 1, fire: 1, honored: 1, worldday: 1 };
-  const LASTW = { flood: 'who saw the water', tornado: 'who saw it come down the street', founded: 'who came here the first year', blizzard: 'who dug out of that snow', strike: 'who stood at the mill gate that year', millclosed: 'who heard the last whistle', schoolclosed: 'who was here when the school closed', title: 'who was here the year they won it', gtitle: 'who was here the year the girls won it', bypasscancel: 'who stopped the bypass' };
+  const LASTW = { flood: 'who saw the water', tornado: 'who saw it come down the street', founded: 'who came here the first year', blizzard: 'who dug out of that snow', strike: 'who stood at the mill gate that year', millclosed: 'who heard the last whistle', schoolclosed: 'who was here when the school closed', title: 'who was here the year they won it', gtitle: 'who was here the year the girls won it', bypasscancel: 'who stopped the bypass',
+    crash: 'who was there at the wreck', killing: 'who was at the bar that night', millaccident: 'who was on the floor the day of the accident', search: 'who walked that field with a flashlight', huntaccident: 'who was up at deer camp', fire: 'who watched it burn' };
   const legendOf = (e) => ST.causes(e).find((x) => D.LORE[x.k]) || null;
   Object.assign(TXT, {
     named: (e, F) => 'People have started calling ' + ST.spotName(e.x.at) + ' ' + e.x.n + (e.w.length ? ', after ' + F.p(e.w[0]) : '') + '. ' + (e.x.dead > 1 ? nWord(e.x.dead) + ' people have died there.' : e.x.dead === 1 ? 'One person has died there, and others were hurt.' : 'Too many people have been hurt there.'),
@@ -733,7 +737,8 @@
   });
   // The Ledger has an editor (S11-B, R80): what was printed, who wrote in and what about, and what the paper took back.
   const isT = (x) => ST.issueW(x), WXS = { hi: 'summer', lo: 'winter', snow: 'winter', wetrun: 'spring' };
-  ST.edTitle = (e) => { const r = D.EDTITLE[e.x.k]; return r ? r[(e.x.sd > 0 ? 0 : 1) + (e.x.n >= 3 ? 2 : 0)] : 'A word on ' + isT(e.x); };
+  // Two headlines take turns, by the years (x.v) and by the first or second time on one question (S11 review; D.EDALT).
+  ST.edTitle = (e) => { const a = e.x.n < 3 && (e.x.v || 0) !== (e.x.n === 2 ? 1 : 0) ? D.EDALT[e.x.k] : null, r = D.EDTITLE[e.x.k]; return a ? a[e.x.sd > 0 ? 0 : 1] : r ? r[(e.x.sd > 0 ? 0 : 1) + (e.x.n >= 3 ? 2 : 0)] : 'A word on ' + isT(e.x); };
   const GTOPIC = {
     promoted: (q) => q + ' and that promotion', vote: (q, g) => 'how ' + q + ' voted' + (g && g.k === 'vote' ? ' on ' + isT(g.x) : ''), millfight: (q) => q + ' and the fight at the mill', evicted: (q) => 'being put out of a house by ' + q,
     dogbite: (q) => q + ' and the dog bite', rooster: (q) => q + ' and that rooster', truckclip: (q) => q + ' and the trucks on Main', crossed: (q) => q + ' and the picket line', plowedlast: (q) => q + ' and the snowplow', farmsold: (q) => q + ' and the farm that was sold'
@@ -742,17 +747,17 @@
   Object.assign(TXT, {
     // (S11-C, R81) The pictures come back, and a picture comes down.
     photo: (e, F, T) => {
-      const o = T.ei[e.x.ph], w = o ? o.w : [], q = e.x.by >= 0 ? F.p(e.x.by) : 'Somebody', K = o ? o.k : '', n = o && o.x ? o.x.n : 0;
-      const t = K === 'wedding' ? ' took pictures at the wedding of ' + F.p(w[0]) + ' and ' + F.p(w[1]) : K === 'graduated' ? ' took a picture of the class of ' + ST.year(o.d) + ', caps and all' : K === 'title' ? ' took a picture of the team, the whole line of them' : K === 'gtitle' ? ' took a picture of the girls’ team' : K === 'homecoming' ? ' took a picture of ' + F.p(w[0]) + ' and ' + F.p(w[1]) + ' at homecoming'
+      const o = T.ei[e.x.ph], w = o ? o.w : [], nm = (id) => F.p(id, nameWas(id, o.i)), q = e.x.by >= 0 ? F.p(e.x.by) : 'Somebody', K = o ? o.k : '', n = o && o.x ? o.x.n : 0;
+      const t = K === 'wedding' ? ' took a picture at the wedding of ' + nm(w[0]) + ' and ' + nm(w[1]) : K === 'graduated' ? ' took a picture of the class of ' + ST.year(o.d) + ', caps and all' : K === 'title' ? ' took a picture of the team, the whole line of them' : K === 'gtitle' ? ' took a picture of the girls’ team' : K === 'homecoming' ? ' took a picture of ' + F.p(w[0]) + ' and ' + F.p(w[1]) + ' at homecoming'
         : K === 'bday' ? ' took a picture when ' + F.p(w[0]) + ' turned ' + n : K === 'wedanniv' ? ' took a picture of ' + F.p(w[0]) + ' and ' + F.p(w[1]) + ', ' + n + ' years married' : K === 'visit' ? ' took a picture at Christmas, with ' + F.p(w[0]) + ' home' : ' took a picture';
-      return q + t + '. It’s ' + (!e.x.at ? 'in a drawer for now.' : e.x.at === 'h' ? 'up on the wall at home.' : 'up on the wall at ' + plN(T, e.p) + '.');
+      return q + t + '. It’s ' + (!e.x.at ? 'in a drawer for now.' : e.x.at === 'h' ? 'up on the wall at home.' : 'up on the wall at ' + (T.L[e.p] ? ST.pnEv(e, T) : 'the hall') + '.');
     },
     photodown: (e, F, T) => {
       const x = e.x, o = T.ei[(e.c || [])[0]], was = x.cl && o && o.x && o.x.name ? o.x.name : x.co && o && o.x && o.x.was ? o.x.was : plN(T, e.p) || 'the place', pic = ST.photoW(T.ei[x.ph]), to = x.to != null ? F.p(x.to) : '', nw = !x.cl && !x.co ? e.w[to ? 1 : 0] : null;
       const a = x.cl ? 'The walls at ' + was + ' came down to bare nails.' : x.co ? 'The chain took the old ' + (x.n > 1 ? 'pictures' : 'picture') + ' down at ' + was + '.' : (nw != null ? F.p(nw) : 'The new owner') + ' took the old ' + (x.n > 1 ? 'pictures' : 'picture') + ' down at ' + was + '.';
       return a + (to ? ' ' + to + ' asked for ' + pic + ' and hung it at home.' : ' Nobody asked for ' + (x.n > 1 ? 'them' : 'it') + '.') + (x.mad >= 3 ? ' The regulars noticed.' : '');
     },
-    editorial: (e, F) => F.p(e.w[0]) + '’s editorial: “' + ST.edTitle(e) + '.”' + (e.x.n > 1 ? ' ' + ST.pro(P(e.w[0]), 'He') + ' has written about it ' + (e.x.n === 2 ? 'twice' : nWord(e.x.n).toLowerCase() + ' times') + ' now.' : '') + (e.x.foe != null && P(e.x.foe) && e.x.foe !== e.w[0] ? ' The mayor, ' + F.p(e.x.foe) + ', comes off badly in it.' : ''),
+    editorial: (e, F) => F.p(e.w[0]) + '’s editorial: “' + ST.edTitle(e) + (/[?!]$/.test(ST.edTitle(e)) ? '”' : '.”') + (e.x.n > 1 ? ' ' + ST.pro(P(e.w[0]), 'He') + ' has written about it ' + (e.x.n === 2 ? 'twice' : nWord(e.x.n).toLowerCase() + ' times') + ' now.' : '') + (e.x.foe != null && P(e.x.foe) && e.x.foe !== e.w[0] ? ' The mayor, ' + F.p(e.x.foe) + ', comes off badly in it.' : ''),
     lettered: (e, F) => {
       const x = e.x, a = F.p(e.w[0]), g = ST.causes(e)[0], q = x.t === 'grudge' && e.w[1] != null ? F.p(e.w[1]) : '', no = x.pr ? '' : ' It never ran.';
       if (x.t === 'wx') return a + ' wrote in to say the ' + (WXS[g && g.x && g.x.k] || 'winter') + ' of ' + x.y + ' was worse.';
@@ -824,7 +829,7 @@
   // "Glenn Hale Jr." when named for a father of the same name; "Little Rose Hale" while she still goes by it.
   ST.nameOf = (p) => (p.nk && p.nk === 'Little ' + p.fn ? p.nk + ' ' + p.ln : (p.nk ? p.fn + ' “' + p.nk + '” ' + p.ln : p.fn + ' ' + p.ln) + ST.sfx(p));
   const oldJob = ST.jobLine;
-  ST.jobLine = (p) => { if (!p.d && p.aw && !p.jail && ['to find work', 'the city', 'nowhere to live', 'after the divorce', 'after losing the house', 'separated', 'a fresh start', 'a job elsewhere'].indexOf(p.awWhy) >= 0) return 'Moved to ' + (ST.hash(p.id, 7, 7) < 0.45 ? ST.T.N.name : 'the city') + ' in ' + ST.year(p.aw); return oldJob(p); };
+  ST.jobLine = (p) => { if (!p.d && p.aw && !p.jail && ['to find work', 'the city', 'nowhere to live', 'after the divorce', 'after losing the house', 'separated', 'a fresh start', 'a job elsewhere'].indexOf(p.awWhy) >= 0) return 'Moved to ' + (ST.hash(p.aw, 7, 7) < 0.45 ? ST.T.N.name : 'the city') + ' in ' + ST.year(p.aw); return oldJob(p); };
   ST.groupName = (g) => D.GROUPS[g.k].n.replace(/^./, (c) => c.toUpperCase());
   ST.groupWhen = (g) => { const d = D.GROUPS[g.k], DAYS = ['Sundays', 'Mondays', 'Tuesdays', 'Wednesdays', 'Thursdays', 'Fridays', 'Saturdays']; return (d.dow.length >= 5 ? 'Weekday mornings' : (d.first ? 'First ' + DAYS[d.dow[0]].slice(0, -1) + ' of the month' : DAYS[d.dow[0]])) + ' at ' + ST.clock(d.hr) + (d.mo ? (d.mo.length === 1 ? ', in ' + MONTHS[d.mo[0]] : ', ' + MONTHS[d.mo[0]] + ' to ' + MONTHS[d.mo[d.mo.length - 1]]) : ''); };
 
@@ -832,6 +837,7 @@
   // A second legend of the same kind (another fire, another flood) gets its own telling, and a third names its year,
   // so no two legends share a quote.
   const LORE2 = {
+    honored: ['The sign went up on a Saturday, and the family brought sandwiches.', 'People still say the old name and then correct themselves.', 'They say the paint on that sign has never faded, and nobody has touched it up.'],
     gtitle: ['The girls won it with five players and no bench.', 'The girls won it in triple overtime on a Tuesday night.', 'The girls won it, and the bus driver cried all the way home.'],
     flood: ['The water stood in the school gym for a week.', 'Fish were caught in the bank lobby.', 'A catfish was found in the church font, and the pastor kept it.'],
     tornado: ['It skipped the Main St shops and flattened the barn behind them.', 'It pulled the nails out of a whole wall and left the pictures hanging.', 'It took the steeple bell and rang it all the way to the county line.'],
@@ -846,6 +852,7 @@
   // A third and fourth of the same kind get tellings of their own too; past that, lines are mixed across the sets.
   LORE2.strike = ['Every coat hook on the line had somebody’s name scratched off it after.', 'The church fed the whole line on beans for a month.', 'They say the owner drove in by the back road every morning with his lights off.'];
   const LORE3 = {
+    honored: ['Somebody leaves flowers under the sign every spring.', 'Three people spoke at that meeting, and two of them had never spoken in public before.', 'They say the mayor couldn’t finish reading it out, so the whole room did.'],
     strike: ['The pickets sang the same three songs till even the police knew the words.', 'There are families in this town that still sit on two sides of the church over it.', 'A woman brought the men coffee every morning, and her own husband was inside.'],
     gtitle: ['The girls won it on the road, with half the town in the stands.', 'The girls won it after the lights went out and came back on.', 'The girls won it with the coach’s daughter at point guard and a broken nose.'],
     flood: ['The creek moved itself fifty feet and never moved back.', 'Coffins came up out of the low end of the cemetery.', 'The water took the bridge and left the toll sign standing.'],
@@ -859,6 +866,7 @@
     crash: ['It was the first real snow of the year.', 'They say the car was found a hundred feet from the road.', 'The tree it hit still has the bark off, and nothing grows on that side.']
   };
   const LORE4 = {
+    honored: ['It rained on the day, and everybody stayed.', 'Children give directions by that name who couldn’t tell you whose it was.', 'They say the vote took one minute and the quiet after it took ten.'],
     strike: ['It snowed on the picket line and nobody went home.', 'The whistle blew every morning for nobody.', 'They say the men who crossed ate lunch alone till they retired.'],
     gtitle: ['The girls won it the year the gym roof leaked on the free-throw line.', 'The girls won it with a shot from half court.', 'The girls won it, and the trophy still sits in the diner window.'],
     flood: ['Sandbags lined Main St from the bank to the diner.', 'The high school roof was the only dry ground in town.', 'A man fished his own front porch out of Milford a week later.'],
@@ -1072,7 +1080,7 @@
     countyrace: (e) => (e.x.won ? 'I won it. ' + e.x.pct + ' percent. Now I have to drive to Cedar Ridge every morning.' : 'Lost. I shook hands with people in four towns who had never heard of me.'),
     wellsdry: () => 'The pump sucked air this morning. We’re hauling water from town in milk cans.',
     boughtout: (e, p) => (e.x.no ? 'They came about the house. I made them coffee and told them no. I’ll go out of here feet first.' : 'Handed over the keys. They’ll knock it down and let the grass grow. I took the doorknob off the back door.'),
-    worldpeace: (e, p) => 'Stood next to ' + nm1(e.w[0] === p.id ? e.w[1] : e.w[0]) + ' the whole time. Neither of us said a word about the other thing. It seemed small.',
+    worldpeace: (e, p) => (e.x || {}).v === 'st' ? nm1(e.w[0] === p.id ? e.w[1] : e.w[0]) + ' was out in the yard too. One of us walked over. I don’t remember which.' : ((e.x || {}).v === 'ch' ? 'Sat next to ' : 'Stood next to ') + nm1(e.w[0] === p.id ? e.w[1] : e.w[0]) + ' the whole time. Neither of us said a word about the other thing. It seemed small.',
     draftnight: (e, p) => (p.dn && p.dn < ST.LOWDN ? 'They read my birthday out. Number ' + p.dn + '. Mom got up and did the dishes that were already clean.' : 'They read my birthday out. Number ' + (p.dn || e.x.no) + '. I went outside and just breathed.'),
     pulledstrings: (e, p) => (mine(e, p) ? 'Made a telephone call today that I’m not proud of. I’d make it again.' : 'The letter never came. Nobody at home will say why.'),
     drafted: (e, p) => 'The letter came. I report in the morning. I don’t know when I’ll write this again.',

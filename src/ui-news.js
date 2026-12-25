@@ -57,7 +57,7 @@
   };
   // Cards on a board: each opens the story behind it, or the place, or the person to ask.
   UI.pinCards = (ns) => '<div class="noteboard">' + ns.map((n) => { const a = n.ev > 0 && ST.T.ei[n.ev] ? ['event', n.ev] : n.who != null ? ['person', n.who] : ['place', n.pl]; return tap(a[0], a[1], 'pin-card', '<span class="pt">' + esc(W.adult(n.t)) + '</span><span class="ps">' + esc(n.s) + '</span>'); }).join('') + '</div>';
-  UI.board = (A) => { const b = W.board(A.now()); return label('The board by the door', b.length || null) + (b.length ? UI.pinCards(b) : note('Nothing on it but thumbtacks.')); };
+  UI.board = (A, lot) => { const b = W.board(A.now(), lot); return label('The board by the door', b.length || null) + (b.length ? UI.pinCards(b) : note('Nothing on it but thumbtacks.')); };
 
   // The Ledger's office (S11-B, R80): who edits it, how it reads, and the sides it has taken.
   UI.paperCard = (A, l) => {

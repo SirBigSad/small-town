@@ -272,6 +272,7 @@ svg.heart-fill path { fill: currentColor; }
   transition: background var(--dur-2), transform var(--dur-1) var(--ease-out);
 }
 .list.boxed .row { border-radius: 0; }
+.row.whole .name, .row.whole .meta { display: block; -webkit-line-clamp: none; overflow: visible; }
 .list.boxed .row + .row::before { content: ""; position: absolute; left: var(--s-4); right: var(--s-4); top: -1px; height: 1px; background: var(--edge); }
 .list.boxed .row.has-face + .row.has-face::before { left: 72px; }
 .row:active { background: rgba(160, 230, 190, .06); }

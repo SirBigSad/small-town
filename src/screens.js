@@ -364,7 +364,7 @@
     h += ids.length ? '<div class="list">' + ids.slice(0, lim(A, 10)).map((p) => prow(p, ST.nowLine(p, snap.where[p.id]))).join('') + '</div>' + moreBtn(A, ids.length, 10, 'people') : '<div class="note">' + (b && b.closed ? 'Closed. Nobody has been inside in a while.' : 'Nobody here right now.') + '</div>';
     if (talkers.length >= 2) h += btn('listenpl', l.i, 'wide solid', svg('ear', 20) + 'Listen in');
     // Regulars (S1-B): who usually turns up here, and since when.
-    { const rf = ST.roadFolk(l); if (rf.length) h += shead(l.k === 'diner' ? 'Regulars from the road' : 'From the road') + '<div class="list">' + rf.map((x) => { const s = '<span>' + esc(x.t) + '<br><span class="mut">' + esc(x.sub) + '</span></span>'; return T.ei[x.ev] ? btn('event', x.ev, 'kv', s, x.t) : '<div class="kv">' + s + '</div>'; }).join('') + '</div>'; } // (S10-C, R77)
+    { const rf = ST.roadFolk(l); if (rf.length) h += shead(l.k === 'diner' ? 'Regulars from the road' : 'From the road') + '<div class="list boxed">' + rf.map((x) => ST.LOOK.row({ act: T.ei[x.ev] ? 'event' : 'place', arg: T.ei[x.ev] ? x.ev : l.i, icon: 'people', title: esc(x.t), sub: esc(x.sub) })).join('') + '</div>'; } // (S10-C, R77)
     if (ST.W && ST.W.regulars) { const rg = ST.W.regulars(l); if (rg.length) h += shead('Regulars · ' + rg.length) + '<div class="list">' + rg.slice(0, lim(A, 12)).map((x) => prow(x.p, x.when + ', since ' + x.since)).join('') + '</div>' + moreBtn(A, rg.length, 12, 'people'); }
     // Its books (S1.5-B, D111): this year so far, from the place's own daybook, and last year beside it. Shown above the
     // staff lists, so it is not lost under a long list (the mill). A shop writes up its month on one day of the month, so
@@ -385,7 +385,7 @@
       }
     }
     // The board by the door (S11-B, D76).
-    if (b && !b.closed && (l.k === 'grocery' || l.k === 'feed')) h += UI.board(A);
+    if (b && !b.closed && (l.k === 'grocery' || l.k === 'feed')) h += UI.board(A, l);
     if (b && !b.pub) {
       h += shead(l.k === 'mill' ? 'The mill' : 'The business');
       let c = '<div class="card"><div class="ctitle">' + (b.closed ? 'Closed ' + ST.year(b.closed) : l.k === 'mill' ? (b.stk ? 'On strike' : b.ord > 105 ? 'Running flat out' : b.ord > 85 ? 'Steady' : b.ord > 68 ? 'Slow' : 'Barely running') : b.cash < 0 ? 'In the red' : b.red >= 3 ? 'Losing money ' + b.red + ' months running' : b.cash > 12000 ? 'Doing well' : 'Getting by') + '</div>';
@@ -421,7 +421,7 @@
         if (pw.fam.length) h += shead('Sits together') + '<div class="list">' + pw.fam.slice(0, nf).map((f) => btn('hh', f.h.i, 'kv', '<span>The ' + esc(ST.plural(ST.hhName(f.h))) + '</span><b>' + esc(f.m.slice(0, 4).map((p) => p.fn).join(', ')) + (f.m.length > 4 ? ' +' + (f.m.length - 4) : '') + '</b>')).join('') + '</div>' + moreBtn(A, pw.fam.length, 12, 'families');
         if (pw.stop.length) h += shead('Stopped coming') + '<div class="list wrapsub">' + pw.stop.slice(0, 8).map((s) => prow(s.p, (s.wk >= 104 ? 'Not in years' : s.wk >= 52 ? 'Not in over a year' : 'Not in ' + Math.round(s.wk / 4.3) + ' months') + (s.why ? ': ' + s.why : ''), s.s ? '<span class="tag sec">Only you know</span>' : '')).join('') + '</div>';
       }
-      else if (l.k === 'clinic') { const ill = T.live.map(P).filter((p) => p.ill); h += '<div class="card"><div class="ctitle">' + (staff.some((p) => p.job.role === 'doctor') ? 'A doctor in town' : 'No doctor right now') + '</div>' + kv('Seriously ill', ill.length ? ill.map((p) => linked(LINK.p(p.id))).join(', ') : 'Nobody') + '</div>'; }
+      else if (l.k === 'clinic') { const ill = T.live.map(P).filter((p) => p.ill); h += '<div class="card"><div class="ctitle">' + (T.flags.docTue ? 'A doctor on Tuesdays' : staff.some((p) => p.job.role === 'doctor') ? 'A doctor in town' : 'No doctor right now') + '</div>' + kv('Seriously ill', ill.length ? ill.map((p) => linked(LINK.p(p.id))).join(', ') : 'Nobody') + '</div>'; }
       if (l.k === 'paper' || l.ppr) h += UI.paperCard(A, l);
       h += books;
       if (staff.length) h += shead('Works here') + '<div class="list">' + staff.map((p) => { const tr = ST.trained ? ST.trained(p) : 0; return prow(p, p.job.role.replace(/^./, (c2) => c2.toUpperCase()) + ' since ' + ST.year(p.job.since) + (tr ? ' · has trained ' + tr : '')); }).join('') + '</div>';
@@ -447,7 +447,7 @@
     }
     if (l.k === 'cemetery') { const all0 = T.P.filter((p) => p.d && p.bur).sort((x, y) => y.d - x.d), lost = all0.filter((p) => /^Nobody comes/.test(ST.W.graveLine(p))), gf = A.V.gf === 'lost' && lost.length ? 'lost' : 'all', dead = gf === 'lost' ? lost : all0; h += shead('Buried here · ' + ST.num(all0.length)); if (lost.length) h += ST.LOOK.chips([['all', 'Everyone'], ['lost', 'Nobody comes', lost.length]], gf, 'gravef'); const cap = lim(A, 80); h += '<div class="list wrapsub">' + dead.slice(0, cap).map((p) => prow(p, (ST.age(p, T.day) < 1 ? 'Lived ' + ST.babyLived(p) + ', ' + ST.year(p.d) : ST.year(p.b) + ' to ' + ST.year(p.d)) + ' · ' + (p.cz || '').replace('their', ST.pro(p, 'his')) + (ST.W.graveLine(p) ? ' · ' + ST.W.graveLine(p) : ''))).join('') + '</div>' + moreBtn(A, dead.length, 80, 'graves'); }
     if (l.k !== 'hall') h += UI.wantedCard(A, l.i);
-    if (!b || b.pub) h += UI.photoWall(A, 'l' + l.i); // (S11-C, R81)
+    if (!b || b.pub) h += UI.photoWall(A, ['l' + l.i].concat(l.hh.map((i) => 'h' + i))); // (S11-C, R81; a house shows its family's wall too)
     h += UI.placeMore(A, l);
     const all = T.E.filter((e) => e.p === l.i && e.m >= 2 && ST.visible(e, now)), hcap = lim(A, 14), evs = all.slice(-hcap).reverse();
     if (evs.length) h += shead('What happened here · ' + all.length) + '<div class="list">' + evs.map((e) => erow(e, now, true)).join('') + '</div>' + moreBtn(A, all.length, 14);

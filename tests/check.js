@@ -189,9 +189,12 @@ console.log('All checks passed.');
   fs.readdirSync(dir).filter((f) => /^sim\d+\.js$|^time\.js$/.test(f)).forEach((f) => { const s = fs.readFileSync(path.join(dir, f), 'utf8'); let m;
     const re = /(?:leave1|leaveHH|comeBack|ST\.moved)\((?:[^,'()]|\([^()]*\))+,([^;\n]*)/g; while ((m = re.exec(s))) { const a = m[1].split('[')[0]; (a.match(/'[^']+'/g) || []).forEach((q) => { const t = q.slice(1, -1); if (/^(awayjob|awaydiv|awaywid|home)$/.test(t) && t !== 'home') return; if (/^[a-z]+$/i.test(t) && !ST.D.MOVEWHY[t]) { if (t.length < 3) return; } seen[t] = f; }); }
     const rk = /\bk: '(hire|plant|remote|kin|wife|follow|road|cheap|retire)'/g; while ((m = rk.exec(s))) seen[m[1]] = f; });
+  const T0L = ST.T.live, LEAVES = {}; ['to find work', 'the city', 'nowhere to live', 'after the divorce', 'after losing the house', 'after losing the farm', 'to be near family', 'a fresh start', 'a job elsewhere'].forEach((t) => { LEAVES[t] = 1; });
   // (Texts handed over in a variable: moveAway, split, the farm, Pleasant View.)
   ['a job elsewhere', 'to be near family', 'a fresh start', 'after the divorce', 'separated', 'to her sister’s', 'to his sister’s', 'Pleasant View in Milford', 'drafted', 'to look after family', 'after the funeral', 'hire', 'plant', 'remote', 'kin', 'wife', 'follow', 'road', 'cheap', 'retire', 'after college', 'after the service'].forEach((t) => { seen[t] = seen[t] || 'by hand'; });
   Object.keys(seen).forEach((t) => { const c = ST.D.MOVEWHY[t]; if (!c || ST.D.MOVERS.indexOf(c) < 0) bad.push('“' + t + '” (' + seen[t] + ') has no reason'); else if (c === 'ot' && t !== 'orphaned') bad.push('“' + t + '” is counted as other'); if (ST.moveWhy(t) !== c) bad.push('ST.moveWhy(“' + t + '”) is ' + ST.moveWhy(t)); });
+  // (S10+S11 review: "left town after losing the farm" read "The Dunn family left town ." where the reason had no words.)
+  Object.keys(seen).concat('after losing the farm').forEach((t) => { if (!/ /.test(t) || !ST.whyLeft) return; const e = { k: 'left', w: T0L.slice(0, 1), x: { why: t, fam: 1, n: 3 }, d: ST.T.day, i: ST.T.eid + 1, m: 2 }; if (seen[t] && LEAVES[t] && /left town\s*\./.test(ST.text(e))) bad.push('a family that left “' + t + '” has no words for it'); });
   if (Object.keys(seen).length < 25) bad.push('only ' + Object.keys(seen).length + ' texts found');
   if (ST.TUNE.leave18.moves.indexOf('cohort-20-24') < 0 || ST.TUNE.back30.moves.indexOf('cohort-30-34') < 0) bad.push('leave18 or back30 does not move its age group');
   if (bad.length) { console.log('FAIL why people move: ' + bad.join('; ')); process.exitCode = 1; } else console.log('Why people move: ' + Object.keys(seen).length + ' reasons, each under a code.');
@@ -270,7 +273,7 @@ console.log('All checks passed.');
     const big = run(row({ n: 429 }), 1), pp = big.all.find((x) => x.m === 'pph');
     if (!pp || !pp.sig || pp.side !== 1 || !big.named.some((x) => x.m === 'pph')) bad.push('3.9 people a home over 110 homes is not named: ' + JSON.stringify(pp));
     const small = run(row({ n: 341 }), 1).all.find((x) => x.m === 'pph'); if (!small || small.sig) bad.push('3.1 people a home over 110 homes is called different');
-    const rough = run(row({ n: 429 }), 0); if (rough.named.some((x) => x.m === 'pph') || /people to a home/.test(rough.card + rough.say)) bad.push('an unchecked figure is named: ' + rough.card + ' / ' + rough.say);
+    const rough = run(row({ n: 429 }), 0); if (rough.named.some((x) => x.m === 'pph') || (/people to a home/.test(rough.card) && !/^Probably /.test(rough.card)) || /people to a home/.test(rough.say)) bad.push('an unchecked figure is named: ' + rough.card + ' / ' + rough.say);
     if (run({ y: 1980, none: 1 }, 1).all.length) bad.push('a year with no count compares something');
     const part = run({ y: 1980, n: 324, age: new Array(36).fill(9), part: 1 }, 1).all; if (part.length !== 2 || part.some((x) => x.m !== 'young' && x.m !== 'old')) bad.push('a rebuilt count compares more than ages: ' + part.map((x) => x.m).join(' '));
     // Every measure pushed far out both ways on every real count: the causes must hold up. An empty band makes all differ.

@@ -132,7 +132,7 @@ function quick(ST, T) {
   const TX = require('./text.js');
   H.SEEN.forEach(([name, text, html]) => { if (!text.replace(/\s+/g, '').length) { H.fails++; H.bad.push('FAIL ' + name + ' is an empty screen'); return; }
     // (What is still to come sits in data-future: Coming up, the capsule under the flagpole.)
-    const now = /data-future/.test(html) ? TX.cut(html, TX.ranges(html, (a) => /\bdata-future\b/.test(a))).replace(/<[^>]*>/g, ' ') : text, late = (now.match(/\b(19|2\d)\d\d\b/g) || []).map(Number).filter((x) => x > y + 1 && x < 3000);
+    const now = /data-future/.test(html) ? TX.cut(html, TX.ranges(html, (a) => /\bdata-future\b/.test(a))).replace(/<[^>]*>/g, ' ') : text, late = (now.match(/\b(19|2\d)\d\d\b/g) || []).map(Number).filter((x) => x > y + 1 && x < 3000 && !(T.cap || []).some((c) => !c.done && ST.year(c.open) === x) /* (the year a buried capsule is opened is told in its story) */);
     if (late.length) { H.fails++; H.bad.push('FAIL ' + name + ' names the year ' + late[0] + ' in ' + y); } });
   if (ST.pack() !== before) { H.fails++; H.bad.push('FAIL drawing the screens changed the town'); }
   return { drawn: H.drawn, bad: H.bad };

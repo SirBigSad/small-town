@@ -231,6 +231,15 @@
     honor: ['A name worth keeping', 'Too many signs', 'Say the name', 'We can remember without a sign'],
     police: ['Someone should look into it', 'Let the police do their job', 'We are still asking', 'Let it go']
   };
+  // A second headline for the same question, when the first ran not long ago (S11 review): [for, against].
+  D.EDALT = {
+    guardrail: ['Fifty feet of steel', 'Watch the road'], honor: ['Put it on a sign', 'Not another sign'], keepit: ['Stand up for this one', 'Save our breath'], buyout: ['A fair price to leave', 'Who pays for the creek?'],
+    taxup: ['Somebody has to pay for it', 'Hands off our wallets'], taxdown: ['The town has enough', 'Put it away for winter'], cleanup: ['Clean up the creek', 'Careful what we ask for'], eyesore: ['Paint is cheap', 'Mind your own porch'], trucks: ['Main St is not a truck stop', 'Leave the trucks alone'],
+    police: ['We would like some answers', 'Give them a chance'], stoplight: ['Red, yellow, green', 'Look both ways'], levy: ['Books cost money', 'Not this year'], taxbreak: ['The mill is asking nicely', 'Everybody else pays'], curfew: ['Nothing good happens at midnight', 'They are only sitting in a parking lot'],
+    levee: ['Before the next flood', 'Too much dirt, too much money'], dollar: ['A store is a store', 'Shop where you know the name'], park: ['Give the children a slide', 'Mow it first'], deputy: ['One man can’t be everywhere', 'It’s a quiet town'], pool: ['It was ninety-six degrees', 'Who pays the lifeguard?'],
+    sundays: ['Let people buy their groceries', 'The store can rest too'], bypass: ['We live off that road', 'Quiet would be nice'], sidewalks: ['Strollers in the street', 'A path has done us fine'], siren: ['One loud noise a year', 'We have ears'], merge: ['A town needs its school', 'Forty desks and nine children'],
+    masks: ['For the ones who are sick', 'It should be up to you'], fireworks: ['One night a year', 'Twelve minutes, and it’s gone'], leash: ['Whose dog is that?', 'He has never bitten anybody'], chickens: ['Fresh eggs next door', 'Five in the morning, every morning'], tower: ['Can you hear me now? No', 'Look what it would stand next to'], noise: ['Turn it down', 'It is only Saturday night']
+  };
   // What the town makes of a thing (S10-B, R75): how much it costs someone in the eyes of whoever hears it, before the
   // year (D.ERA shame.*), the listener's own ways and, for the old, the rules of their youth: ST.norm (sim12.js).
   D.SHAME0 = { affair: 18, theft: 14, drinking: 6, pregnant: 8, divorce: 6, gay: 8, jail: 8, fight: 6, debt: 5 };
@@ -378,19 +387,19 @@
   // What an old creek bed shows in a dry year when there is no crime to help with (S10-A, R72, 'creeklow').
   D.CREEKLOW = ['the pilings of the old footbridge, that nobody under sixty had ever seen', 'the front half of a 1930s Ford, with a tree growing through it', 'the old millstone, right where the grandfathers said it was', 'a row of stepping stones somebody laid before there was a town', 'four bowling balls and a church bell clapper', 'the iron gate from the first schoolhouse'];
   // Why people move (S10-D, Y9): every text a leaving or a coming is written with, and its reason: wk work, fm family, hs
-  // houses, sp a split, ol old age, tr trouble, sc school, sv the service, ot other. Read through ST.moveWhy (sim5.js). A new
+  // houses, sp a split, ol old age, mn money, tr trouble, sc school, sv the service, ot other. Read through ST.moveWhy (sim5.js). A new
   // leaving path must add its text here (check.js looks for every one).
   D.MOVEWHY = {
     'to find work': 'wk', 'the city': 'wk', 'a job elsewhere': 'wk', 'after losing the farm': 'wk', hire: 'wk', plant: 'wk', remote: 'wk',
     'to be near family': 'fm', 'to look after family': 'fm', 'after the funeral': 'fm', home: 'fm', 'to her sister’s': 'fm', 'to his sister’s': 'fm', 'to ride it out': 'fm', 'after a death': 'fm',
-    'after losing a job': 'fm', 'after the reunion': 'fm', 'from Milford': 'fm', kin: 'fm', wife: 'fm', follow: 'fm', road: 'fm',
+    'after losing a job': 'wk', 'after the reunion': 'fm', 'from Milford': 'fm', kin: 'fm', wife: 'fm', follow: 'fm', road: 'fm',
     'nowhere to live': 'hs', 'after losing the house': 'hs', cheap: 'hs',
     'after the divorce': 'sp', separated: 'sp', 'to try again': 'sp',
     'Pleasant View in Milford': 'ol', retire: 'ol',
-    'gone after jail': 'tr', 'ran to Canada': 'tr', 'ran off to Milford': 'tr', 'left town': 'tr', 'a fresh start': 'tr',
+    'gone after jail': 'tr', 'ran to Canada': 'tr', 'ran off to Milford': 'tr', 'left town': 'tr', 'a fresh start': 'mn',
     college: 'sc', 'after college': 'sc', enlisted: 'sv', drafted: 'sv', 'after the service': 'sv', orphaned: 'ot'
   };
-  D.MOVERS = ['wk', 'fm', 'hs', 'sp', 'ol', 'tr', 'sc', 'sv', 'ot'];
+  D.MOVERS = ['wk', 'fm', 'hs', 'sp', 'ol', 'mn', 'tr', 'sc', 'sv', 'ot'];
   // Ordinary things and what they cost in 1990 dollars (S10-A, D34): ST.cash and ST.cents turn them into any year's money.
   // [the thing, its price, how someone says they paid it].
   D.PRICES = [['a cup of coffee', 0.75, 'for this same cup'], ['a haircut', 8, 'and he gave you a lollipop'], ['a loaf of bread', 0.7, 'and it was still warm'], ['a movie', 4.2, 'and sat through it twice'], ['a dozen eggs', 1, 'and they were bigger'], ['a pair of work boots', 48, 'and they lasted ten years'], ['a candy bar', 0.45, 'and it was twice the size'], ['a plate of eggs', 3, 'with the toast and the coffee'], ['a gallon of milk', 2.1, 'and they brought it to the door']];

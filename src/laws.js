@@ -436,6 +436,13 @@
   law('p-stone', 'p', 'The stone in the park names those lost in a war, once each', 16, 'state', (T) => {
     const out = [], n = {}; (T.stone || []).forEach((s) => { const p = T.P[s[0]]; n[s[0]] = (n[s[0]] || 0) + 1; if (n[s[0]] === 2) out.push({ who: [s[0]], what: nm(p) + '’s name is on the stone twice' }); if (!s[3] && !(p && p.d)) out.push({ who: [s[0]], what: nm(p) + ' is on the stone and is alive' }); }); return out;
   });
+  // (S10+S11 review: a man missing in the war came home for Christmas and telephoned on his mother's birthday.)
+  law('t-missing', 't', 'Nobody missing in the war comes home, writes or calls while they are missing', 17, 'events', (T) => {
+    const M = {}, SEEN = { returned: 1, visit: 1, letter: 1, cameback: 1, awaywed: 1, awaybaby: 1, awayjob: 1, awaydiv: 1, awayill: 1, wedding: 1, reunion: 1 }, out = []; let any = 0;
+    T.P.forEach((p) => { if (p.aw && !p.d && p.awWhy === ST.MISSW && T.ei[p.awEv] && T.ei[p.awEv].k === 'missing') { M[p.id] = T.ei[p.awEv].d; any = 1; } }); if (!any) return out;
+    T.E.forEach((e) => { const who = (SEEN[e.k] ? e.w : []).concat((e.x && e.x.called) || []); who.forEach((id) => { if (M[id] != null && e.d > M[id]) out.push({ who: [id], what: nm(T.P[id]) + ' is missing in the war and is in the news of ' + yr(e.d) }); }); });
+    return out;
+  });
   // S10-D (Y9): why people move.
   law('m-move-why', 'n', 'Everyone who came or left has a reason on record', 16, 'events', (T) => T.E.filter((e) => (ST.MOVEIN[e.k] || (ST.MOVEOUT[e.k] && ST.moveNum(e))) && ST.D.MOVERS.indexOf(e.x && e.x.rs) < 0).map((e) => ({ who: e.w.slice(0, 2), what: (e.w.length ? nm(T.P[e.w[0]]) : 'someone') + (ST.MOVEIN[e.k] ? ' came' : ' left') + ' in ' + yr(e.d) + ' and nobody wrote down why' })));
   law('p-bought', 'p', 'Nobody lives on a lot the town bought back from the creek', 16, 'state', (T) => T.L.filter((l) => l.bo != null && (l.k !== 'park' || (l.hh || []).length)).map((l) => ({ who: [], what: 'the lot on ' + l.st + ' the town bought back is ' + (l.k === 'park' ? 'lived on' : 'not a park') })));

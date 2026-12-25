@@ -108,7 +108,7 @@
     // Bought from outside (S10-B, R55), the post office counter and the Tuesday doctor (R74).
     { const ce = l.chain ? T.ei[l.chain] : null, be = l.k === 'bank' && T.bank && T.bank.sold ? T.ei[T.bank.sold] : null, L = [];
       if (ce) L.push([ce.i, 'Bought by a chain in ' + ST.year(ce.d) + '. It was ' + ce.x.was + '.']); if (be) L.push([be.i, 'Bought by a bigger bank in ' + ST.year(be.d) + '. It was ' + be.x.was + '.']);
-      (T.lost || []).forEach((x) => { if (x[0] === 'post' && T.flags.post === l.i) L.push([x[1], 'The post office counter has been here since ' + x[2] + '.']); if (x[0] === 'doctor' && l.k === 'clinic') L.push([x[1], 'A doctor only on Tuesdays since ' + x[2] + '.']); });
+      (T.lost || []).forEach((x) => { if (x[0] === 'post' && ST.postAt(T) === l) L.push([x[1], l.i === T.flags.post ? 'The post office counter has been here since ' + x[2] + '.' : 'The post office counter is here now.']); if (x[0] === 'doctor' && l.k === 'clinic') L.push([x[1], 'A doctor only on Tuesdays since ' + x[2] + '.']); });
       const cm = l.k === 'hall' ? ST.W.commissioner() : null; if (cm) L.push([cm.ev, ST.full(cm.p) + ' has been the county commissioner since ' + cm.since + ', at the courthouse in ' + T.seat.name + ' on weekdays.']);
       if (L.length) h += '<div class="card outside">' + L.map((x) => T.ei[x[0]] ? btn('event', x[0], 'strainwhy', esc(x[1])) : '<div class="ctext">' + esc(x[1]) + '</div>').join('') + '</div>'; }
     if (l.k === 'farm') { const f = ST.W.farmCard(l); if (f) h += shead('The land') + '<div class="card"><div class="ctitle">' + esc(f.title) + '</div>' + f.rows.map((x) => kv(x[0], esc(x[1]))).join('') + '</div>'; }
@@ -207,7 +207,7 @@
   // ---------- legends ----------
   UI.legends = (A) => {
     const T = ST.T, now = A.now(); let h = head('Town · legends', 'What people say');
-    const lore = (T.lore || []).filter((l, i, a) => a.findIndex((y) => y.ev === l.ev) === i).map((l) => [l, T.ei[l.ev]]).filter((x) => x[1]).sort((a, b) => a[1].d - b[1].d);
+    const lore = (T.lore || []).filter((l, i, a) => a.findIndex((y) => y.ev === l.ev) === i).map((l) => [l, T.ei[l.ev]]).filter((x) => x[1] && (x[1].k !== 'honored' || (x[0].lv && (x[0].t || []).length))) /* (a naming nobody tells of is under Names on the map) */.sort((a, b) => a[1].d - b[1].d);
     if (!lore.length) h += '<div class="note">Nothing has been retold often enough yet. Legends take about fifteen years.</div>';
     lore.forEach((x) => { h += btn('event', x[1].i, 'card', '<span class="lbl">' + ST.year(x[1].d) + ' · ' + ['nobody tells it now', 'told straight', 'growing in the telling', 'a tall tale now'][x[0].lv] + '</span><span class="ctitle">“' + esc(ST.loreLine(x[0])) + '”</span><span class="ctext"><b>What happened:</b> ' + esc(ST.text(x[1])) + '</span>' + ST.W.loreTold(x[0]).map((s) => '<span class="ctext">' + esc(s) + '</span>').join('')); });
     { const pn = ST.W.placeNames(); if (pn.length) h += shead('Names on the map') + '<div class="list">' + pn.map((x) => btn('event', x.ev, 'kv', '<span>' + esc(x.n) + '</span><b>' + esc(x.t) + '</b>')).join('') + '</div>'; } // (S11-A, R79)
@@ -984,12 +984,12 @@
     const PER = { rate: ' a year for every 1,000 people' };
     const line = (x) => {
       const L = w.LIKE[x.m], per = PER[L.how] || '';
-      return '<div class="likerow"><div class="lr-top"><span class="name">' + esc(L.name) + (x.chk ? '' : ' <span class="tag">rough</span>') + '</span><b class="big num gold">' + L.f(x.town) + '</b></div>'
+      return '<div class="likerow"><div class="lr-top"><span class="name">' + esc(L.name) + '</span><b class="big num gold">' + L.f(x.town) + '</b></div>'
         + '<span class="t-small faint">Most small towns: ' + L.f(x.lo) + ' to ' + L.f(x.hi) + per + '</span>' + (x.since ? '<span class="t-small faint">Moves counted from ' + x.since + '</span>' : '') + '</div>';
     };
-    const causes = (x) => x.why.map((i) => T.ei[i]).filter(Boolean).map((e) => LOOK.row({ act: 'event', arg: e.i, icon: 'news', title: esc(ST.text(e, UI.PLAIN || ST.PLAIN)), sub: ST.dateStr(e.d) })).join('');
+    const causes = (x) => x.why.map((i) => T.ei[i]).filter(Boolean).map((e) => LOOK.row({ act: 'event', arg: e.i, icon: 'news', title: esc(ST.text(e, UI.PLAIN || ST.PLAIN)), sub: ST.dateStr(e.d), cls: 'whole' })).join('');
     const group = (head, L, hint) => (L.length ? shead(head) + (hint ? '<p class="hint">' + hint + '</p>' : '') + '<div class="card likes">' + L.map((x) => line(x) + (causes(x) ? '<div class="list">' + causes(x) + '</div>' : '')).join('') + '</div>' : '');
-    h += group('Different from most', named.concat(more)) + group('Might be different', rough, 'The outside number is rough: nobody has checked it against its source yet.');
+    h += group('Different from most', named.concat(more)) + group('Probably different', rough, 'What other towns were like here is a best guess.');
     if (same.length) { const key = 'like' + yr, open = V.open && V.open[key]; h += shead('About the same, or just chance') + (open ? '<div class="card likes">' + same.map(line).join('') + '</div>' : '<div class="chips"><button type="button" class="chip" data-act="unseal" data-arg="' + key + '">Show ' + (same.length === 1 ? 'one number' : same.length + ' numbers') + '</button></div>'); }
     return h + '<p class="hint">Only what is bigger than chance counts as different. A town this small has odd years.</p>';
   };
@@ -1000,7 +1000,7 @@
   const phFaces = (o, n, sz) => o.who.slice(0, n).map((id) => '<span class="pf">' + (ST.Faces ? ST.Faces.svg(P(id), sz, { day: o.d, wear: W().photoWear(o, id) }) : '') + '</span>').join('');
   UI.photoTile = (o) => btn('photo', o.ev, 'phcard', '<span class="phpic">' + phFaces(o, 5, 34) + (o.who.length > 5 ? '<i>+' + (o.who.length - 5) + '</i>' : '') + '</span><span class="phcap">' + esc(W().photoTitle(o)) + '</span>', 'Picture: ' + W().photoTitle(o));
   UI.photoRow = (list) => '<div class="phrow scrollx">' + list.slice().sort((a, b) => b.d - a.d).map(UI.photoTile).join('') + '</div>';
-  UI.photoWall = (A, at) => { const w = ST.photosAt(ST.T, at); return w.length ? shead('On the wall') + UI.photoRow(w) : ''; };
+  UI.photoWall = (A, at) => { const w = (Array.isArray(at) ? at : [at]).reduce((a, x) => a.concat(ST.photosAt(ST.T, x)), []); return w.length ? shead('On the wall') + UI.photoRow(w) : ''; };
   UI.photoOf = (A, e) => { const o = ST.photoOf(ST.T, e.k === 'photo' || e.k === 'photodown' ? e.x.ph : e.i); return o ? ST.LOOK.label('The picture') + UI.photoRow([o]) : ''; };
   // The page: everyone in it as they were, with where they are now under each.
   UI.photo = (A) => {
@@ -1024,7 +1024,7 @@
       if (m.now) h += '<p class="hint">So far this year.</p>';
       if (m.part) h += '<div class="note">Not counted by reason before this build. These are the ones still on record.</div>';
       ['mi', 'mo'].forEach((f) => W().movesList(y, f).forEach((g) => {
-        h += shead(esc(g.head) + ' (' + g.n + ')') + '<div class="list boxed">' + g.evs.map((e) => { const p = ST.P(e.w[0]); return LOOK.row({ act: 'event', arg: e.i, face: LOOK.face(p, 40, { ring: false }), title: esc(ST.full(p)), sub: esc(ST.text(e, UI.PLAIN || ST.PLAIN)) }); }).join('')
+        h += shead(esc(g.head) + ' (' + g.n + ')') + '<div class="list boxed">' + g.evs.map((e) => { const p = ST.P(e.w[0]); return LOOK.row({ act: 'event', arg: e.i, face: LOOK.face(p, 40, { ring: false }), title: esc(ST.full(p)), sub: esc(ST.text(e, UI.PLAIN || ST.PLAIN)), cls: 'whole' }); }).join('')
           + (g.more ? '<p class="hint">' + (g.evs.length ? 'And ' + g.more + ' more.' : g.more === 1 ? 'One, long forgotten by the paper.' : g.more + ', long forgotten by the paper.') + '</p>' : '') + '</div>';
       }));
       if (!m.inn && !m.out) h += '<div class="note">Nobody came and nobody left' + (m.now ? ' yet' : '') + '.</div>';

@@ -72,17 +72,17 @@
     arrive: { v: 0.022, note: 'a newcomer family takes an empty house on a quiet day', moves: ['in', 'pph'] },
     conmo: { v: 1, note: 'how strongly conceptions follow the months (D.CONMO: 1 the real table, 0 flat; births peak July to September)', moves: ['bmo-q3'] },
     dmo: { v: 1, note: 'how strongly the deaths of people 60 and over follow the months (D.DMO: 1 the real table, 0 flat; January the worst)', moves: ['dmo'] },
-    conceive: { v: 1.04, note: 'S9-A raised it a little: a frightened town (T.tone) has fewer; a married couple has a baby (times the week\'s chance and birthx)', moves: ['birth', 'tfr', 'pph'] },
+    conceive: { v: 1.12, note: 'S9-A raised it a little: a frightened town (T.tone) has fewer; a married couple has a baby (times the week\'s chance and birthx)', moves: ['birth', 'tfr', 'pph'] },
     lostbaby: { v: 0.0106, note: 'a baby lost, a week in the first three months (about one in nine in all)', moves: ['birth'] },
     junior: { v: [0.12, 0.07, 0.04], note: 'a boy is named for his living father: before 1975, before 2000, after', moves: ['junior'] },
-    keep: { v: 0.26, note: 'the share of what is left after the bills a family puts by (a month, before the head\'s nature)', moves: ['sav', 'red'] },
+    keep: { v: 0.28, note: 'the share of what is left after the bills a family puts by (a month, before the head\'s nature)', moves: ['sav', 'red'] },
     wage: { v: 1, note: 'one multiplier on every wage', moves: ['sav', 'red'] },
     college: { v: 0.6, note: 'a good student goes off to college at graduation', moves: ['out', 'pph'] },
     city: { v: 0.08, note: 'a graduate with no reason to stay leaves for the city', moves: ['out', 'pph'] },
     leave18: { v: 0.3, note: 'how likely the young are to go: a graduate leaving for the city, someone under 25 set on getting out (times city\'s and goleave\'s chances), and staying away after college (S10-D, Y9)', moves: ['cohort-20-24', 'cohort-25-29', 'out', 'pph'] },
-    back30: { v: 1.1, note: 'how much likelier someone of 28 to 42 with children is to come home (times 0.009 a year; S10-D, Y9)', moves: ['cohort-30-34', 'cohort-35-39', 'cohort-5-9', 'in'] },
-    awayage: { v: [[18, 3.6], [45, 1.3], [52, 0.4], [68, 0.2]], note: 'a family is likelier to move away while its head is young, and seldom past 52 (half as likely with a child in high school): [from age, times away\'s chance] (S10-D, Y9)', moves: ['cohort-35-39', 'cohort-30-34', 'cohort-60-64', 'out', 'in', 'surname-n'] },
-    retin: { v: 0.045, note: 'the share of the families who come that are an older couple come to retire (S10-D, Y9)', moves: ['cohort-60-64', 'cohort-65-69', 'in'] },
+    back30: { v: 1.5, note: 'how much likelier someone of 28 to 42 with children is to come home (times 0.009 a year; S10-D, Y9)', moves: ['cohort-30-34', 'cohort-35-39', 'cohort-5-9', 'in'] },
+    awayage: { v: [[18, 3], [45, 1.3], [52, 0.4], [68, 0.2]], note: 'a family is likelier to move away while its head is young, and seldom past 52 (half as likely with a child in high school): [from age, times away\'s chance] (S10-D, Y9)', moves: ['cohort-35-39', 'cohort-30-34', 'cohort-60-64', 'out', 'in', 'surname-n'] },
+    retin: { v: 0.038, note: 'the share of the families who come that are an older couple come to retire (S10-D, Y9)', moves: ['cohort-60-64', 'cohort-65-69', 'in'] },
     awaywed: { v: 0.075, note: 'someone who moved away marries out there (half a year, times wedx; S8-B)', moves: ['in'] },
     awaybaby: { v: 0.11, note: 'a couple who live away have a child (half a year, times birthx)', moves: ['in'] },
     awaydiv: { v: 0.012, note: 'a marriage made away comes apart (half a year, times divx)', moves: ['in'] },
@@ -114,6 +114,7 @@
     const e = { i: T.eid++, d: ST.C.day, h: o.h != null ? o.h : 7 + ri(14), k: k, w: w || [], m: o.m || 2 };
     if (o.p != null) e.p = o.p;
     if (o.x) e.x = o.x;
+    if (o.fo) e.fo = 1; // (written only because someone is followed: the simulation never looks for it, pairEv in sim10.js)
     // Businesses change names and hands, so the name it had that day is kept with the event.
     if (o.p != null && o.p >= 0) { const l = T.L[o.p]; if (l && l.biz && !l.biz.pub && l.n) (e.x = e.x || {}).pn = l.n; }
     // A followed-only event (ST.fo) cites only what the town keeps anyway: it never saves a small event from being forgotten.
@@ -557,6 +558,19 @@
       else { const o = lateSp(q, 0); (sex === 'f' ? q : o).bn = pick(D.L); }
       olds.push(mem);
     }
+    // A son one of the old families lost before there was a town (S10+S11 review): in most towns his is the first name on
+    // the stone in Founders Park. On record like the late husbands and wives: gone away from here, on no event.
+    const lostSon = !(y0 >= 1955 && y0 <= 1975) || !ch(0.6) ? null : (() => {
+      const wars = ch(0.5) ? [[1951, 'Korea'], [1944, 'the Second World War']] : [[1944, 'the Second World War'], [1951, 'Korea']], da = 19 + ri(5), dd = ri(300);
+      for (let i = 0; i < olds.length; i++) for (let j = 0; j < 2; j++) {
+        const q = olds[i][0], o = P(q.sp >= 0 ? q.sp : q.wid); if (!o) continue; const mo = q.sex === 'f' ? q : o, fa = q.sex === 'f' ? o : q, d = ST.dnum(wars[j][0], 2, 1) + dd, b = d - yrs(da);
+        if (b < Math.max(mo.b, fa.b) + yrs(19) || b > mo.b + yrs(42) || (fa.d && fa.d < d) || (mo.d && mo.d < d)) continue;
+        const s = ST.mkPerson({ sex: 'm', ln: q.ln, b: b, pa: [mo.id, fa.id] }); s.d = s.aw = d; s.cz = 'the war'; s.arr = s.b; ST.nameDrop(s); mo.kids.push(s.id); fa.kids.push(s.id);
+        if (q.ms > b - 300) { const m = Math.max(Math.max(mo.b, fa.b) + yrs(18.1), b - 300 - ri(400)); q.ms = o.ms = m; }
+        return [s.id, wars[j][0], wars[j][1], 0];
+      }
+      return null;
+    })();
     // Places everyone needs from day one.
     const civ = [['hall', 'Town Hall'], ['church', 'First Church'], ['clinic', 'The Clinic'], ['police', 'Police Station'], ['bank', 'Farmers Bank'], ['library', 'Library & Post Office']];
     civ.forEach((c, i) => { const l = ST.mkPlace(main[i], c[0], c[1]); ST.kset(l, 'biz').biz = ST.shape('B', { pub: 1, cap: D.PUB[c[0]].roles.length, staff: [], open: T.day }); });
@@ -607,7 +621,7 @@
     T.council.mayor = men[0].id; T.council.seats = men.slice(0, 5).map((p) => p.id);
     T.foundEv = ST.ev('founded', men.slice(0, 5).map((p) => p.id), { m: 5, p: mill.i, h: 9, x: { n: T.P.length } });
     T.live = T.P.filter(here).map((p) => p.id);
-    if (ST.X) { ST.X.init(T); if (ST.X.census) T.cen.push(ST.X.census(T, y0, 1)); } // the founding count (S1.2-A, Y2)
+    if (ST.X) { ST.X.init(T); if (lostSon && T.stone) T.stone.push(lostSon); if (ST.X.census) T.cen.push(ST.X.census(T, y0, 1)); } // the founding count (S1.2-A, Y2)
     return T;
   };
 })(typeof window !== 'undefined' ? (window.ST = window.ST || {}) : (global.ST = global.ST || {}));

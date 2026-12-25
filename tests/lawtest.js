@@ -75,7 +75,7 @@ const LAWTEST = {
   // ---- Family ----
   // Someone their own ancestor is two generations each older than the other: a father younger than his son as well.
   'f-own-ancestor': { also: ['b-father-age'], set: (ST, T) => { const a = addPerson(T, { sex: 'm', b: T.day - 60 * YR }), b = addPerson(T, { sex: 'm', b: T.day - 30 * YR }); a.pa = [-1, b.id]; b.pa = [-1, a.id]; a.kids = [b.id]; b.kids = [a.id]; } },
-  'f-close-marriage': (ST, T) => { const ok = (x) => ST.here(x) && ageOf(T, x) > 25 && x.dt < 0, p = first(live(T), (x) => ok(x) && ST.sibs(x).some((id) => ok(T.P[id])), 'grown brother or sister'), s = T.P[ST.sibs(p).find((id) => ok(T.P[id]))]; p.sp = s.id; s.sp = p.id; p.ms = s.ms = T.day; },
+  'f-close-marriage': (ST, T) => { const ok = (x) => ST.here(x) && ageOf(T, x) > 25 && x.dt < 0 && !(x.rt && x.rt.length), /* (a usual's reason could end with the marriage) */ p = first(live(T), (x) => ok(x) && ST.sibs(x).some((id) => ok(T.P[id])), 'grown brother or sister'), s = T.P[ST.sibs(p).find((id) => ok(T.P[id]))]; p.sp = s.id; s.sp = p.id; p.ms = s.ms = T.day; },
   'f-sibs-parent': (ST, T) => { const p = first(live(T), (x) => x.pa[0] >= 0 && x.kids.length === 0 && ageOf(T, x) > 20, 'grown child'), o = first(live(T), (x) => x.pa[0] >= 0 && x.pa[0] !== p.pa[0] && x.pa[1] !== p.pa[1] && x.id !== p.id && ageOf(T, x) > 20 && !ST.step(x, p) && !ST.step(p, x), 'unrelated person'); T.P[p.pa[0]].kids.push(o.id); },
   'f-two-parents': (ST, T) => { const p = first(live(T), (x) => x.pa[0] >= 0 && x.pa[1] >= 0 && ageOf(T, x) < 50, 'child of two'), o = first(live(T), (x) => ageOf(T, x) > ageOf(T, p) + 20 && p.pa.indexOf(x.id) < 0, 'grown-up'); o.kids.push(p.id); },
   'f-kids-both': (ST, T) => { const p = first(live(T), (x) => x.kids.length > 0, 'parent'); p.kids = p.kids.slice(1); },
@@ -134,6 +134,7 @@ const LAWTEST = {
   'p-mentor': (ST, T) => { const p = first(live(T), (x) => x.job && x.ment < 0, 'worker'); p.ment = p.id; },
   'p-church': (ST, T) => { first(T.H, (h) => !h.gone && h.m.length, 'household').cg = 5; },
   'b-draft': (ST, T) => { first(live(T), (p) => p.sex === 'f', 'woman').dn = 12; },
+  't-missing': (ST, T) => { const p = addPerson(T, { b: T.day - 40 * YR, aw: T.day - 900, awWhy: ST.MISSW }); p.sex = 'm'; p.awEv = addEv(T, 'missing', [p.id], { d: T.day - 900, x: { war: 'Vietnam' } }).i; addEv(T, 'visit', [p.id], { d: T.day - 5 }); },
   'p-stone': (ST, T) => { T.stone.push([first(live(T), (p) => !p.d, 'living person').id, 1970, 'Vietnam', 0]); },
   'f-cousin-couple': (ST, T) => { const ok = (x) => ST.here(x) && ageOf(T, x) > 20 && x.sp < 0 && x.dt < 0, L = live(T).filter(ok), a = first(L, (x) => L.some((y) => y !== x && Math.abs(ageOf(T, x) - ageOf(T, y)) < 15 && ST.kin(x, y) === ''), 'two single grown-ups'), b = L.find((y) => y !== a && Math.abs(ageOf(T, a) - ageOf(T, y)) < 15 && ST.kin(a, y) === ''); a.dt = b.id; b.dt = a.id; a.dts = b.dts = T.day;
     // (A shared grandmother, through a parent each who has nobody on record.)

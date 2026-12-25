@@ -736,7 +736,7 @@
     // Children away: those who promised to come home this year come, the others by how much they miss home.
     const sp = host.sp >= 0 ? T.P[host.sp] : null, kids = host.kids.concat(sp ? sp.kids.filter((k) => host.kids.indexOf(k) < 0) : []), out = [];
     for (let i = 0; i < kids.length; i++) {
-      const q = T.P[kids[i]]; if (!q || q.d || !q.aw || q.jail || ageAt(q, C.day) < 18) continue;
+      const q = T.P[kids[i]]; if (!q || q.d || !q.aw || q.jail || ageAt(q, C.day) < 18 || !ST.canCome(q)) continue;
       const pr = T.W && T.W.some((w) => w.k === 'home' && !w.st && w.a === q.id);
       if (pr || ch(Math.max(0, ST.aff(q, host)) / 250)) out.push(q.id);
     }
@@ -921,9 +921,9 @@
   const awayKids = (T, ps, C) => {
     const came = [], called = [], forgot = [], seen = {};
     for (let n = 0; n < ps.length; n++) for (let i = 0; i < ps[n].kids.length; i++) {
-      const q = T.P[ps[n].kids[i]]; if (!q || seen[q.id] || q.d || !q.aw || q.jail || ageAt(q, C.day) < 18) continue; seen[q.id] = 1;
+      const q = T.P[ps[n].kids[i]]; if (!q || seen[q.id] || q.d || !q.aw || q.jail || q.awWhy === ST.MISSW || ageAt(q, C.day) < 18) continue; seen[q.id] = 1; // (nobody hears from the missing; the one who went to Canada can telephone)
       const v = Math.max(0, ST.aff(q, ps[0])), pr = T.W && T.W.some((w) => w.k === 'home' && !w.st && w.a === q.id);
-      if (pr || ch(v / 220)) came.push(q.id); else if (ch(0.35 + v / 140)) called.push(q.id); else forgot.push(q.id);
+      if (ST.canCome(q) && (pr || ch(v / 220))) came.push(q.id); else if (ch(0.35 + v / 140)) called.push(q.id); else forgot.push(q.id);
     }
     return { came: came, called: called, forgot: forgot };
   };

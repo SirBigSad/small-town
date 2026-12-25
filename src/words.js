@@ -149,7 +149,7 @@
   W.cameHow = (p) => {
     const T = ST.T; if (p.off || p.nat || p.aw || p.d || (!p.came && !p.ox) || p.arr <= ST.dnum(T.founded, 3, 1) + 1) return null;
     const e = W.cache('came:' + p.id, () => { for (let i = 0; i < T.E.length; i++) { const x = T.E[i]; if (x.d > p.arr + 1) break; if (x.d >= p.arr && (x.k === 'arrived' || x.k === 'roadstay' || x.k === 'returned') && (x.w.indexOf(p.id) >= 0 || (x.x.nw && x.x.nw.indexOf(p.id) >= 0))) return x; } return null; });
-    const kin = e && e.x && e.x.kin != null && P(e.x.kin) ? ', to be near ' + ST.full(P(e.x.kin)) : null, at = e && e.x && e.x.at != null && T.L[e.x.at] && p.came === 'hire' ? ', for work at ' + ST.plName(T.L[e.x.at]) : null;
+    const kin = e && e.x && e.x.kin != null && P(e.x.kin) ? ', to be near ' + ST.full(P(e.x.kin)) : null, at = e && e.x && e.x.at != null && T.L[e.x.at] && p.came === 'hire' ? ', for work at ' + ST.plWord(T.L[e.x.at]) : null;
     return { t: 'Came in ' + ST.year(p.arr) + (p.from ? ' from ' + p.from : '') + (kin || at || (p.came === 'plant' ? ', for the plant in ' + (T.N ? T.N.name : 'Milford') : CAMEW[p.came] || '')), ev: e ? e.i : -1, tag: p.ox >= 20 ? 'Not from here' : p.ox > 0 ? 'One of us now' : '' };
   };
   // Home for 2020 and still here: the event, or null.
@@ -493,10 +493,13 @@
   W.loreTold = (l) => {
     const T = ST.T, e = T.ei[l.ev], out = []; if (!e) return out;
     const ts = (l.t || []).map(P).filter(Boolean), now = ts.filter((p) => ST.here(p) && !p.aw);
-    if (ts.length) {
-      const a = ts[0], r = (p) => { const q = ts[ts.indexOf(p) - 1], k = q ? ST.kin(p, q) : '', w = k === 'grandparent' ? (p.sex === 'f' ? 'granddaughter' : 'grandson') : k === 'parent' ? (p.sex === 'f' ? 'daughter' : 'son') : ''; return (w ? ST.pro(q, 'his') + ' ' + w + ' ' : '') + ST.full(p); };
-      out.push('Told by ' + ST.full(a) + (ts.length > 1 ? (!now.length ? ', then by ' : ST.here(a) && !a.aw ? ', and handed on to ' : ', and now by ') + ts.slice(1).map(r).join(', then ') : '') + '.' + (!now.length ? (ts.length > 1 ? ' None of them is here any more.' : ' ' + ST.pro(a, 'He') + ' isn’t here any more.') : l.lv ? '' : ' It hasn’t been told in years.'));
-    } else out.push(l.lv ? 'Nobody in particular tells it.' : 'The ones who told it are gone.');
+    // "Joseph Lambert tells it now, as Margaret Kemp did. His granddaughter Quinn Duvall knows it too."
+    if (now.length) {
+      const a = now[0], i0 = ts.indexOf(a), old = ts.slice(0, i0), nx = ts.slice(i0 + 1).filter((p) => now.indexOf(p) >= 0), kinW = (p) => { const k = ST.kin(p, a), f = p.sex === 'f'; return k === 'grandparent' ? (f ? 'granddaughter ' : 'grandson ') : k === 'parent' ? (f ? 'daughter ' : 'son ') : ''; };
+      out.push(ST.full(a) + (l.lv ? ' tells it now' + (old.length ? ', as ' + ST.list(old.map(ST.full)) + ' did' : '') : ' used to tell it. It hasn’t been told in years') + '.');
+      if (nx.length) out.push(cap(ST.list(nx.map((p) => { const k = kinW(p); return (k ? ST.pro(a, 'his') + ' ' + k : '') + ST.full(p); }))) + (nx.length === 1 ? ' knows it too.' : ' know it too.'));
+    } else if (ts.length) out.push(ST.list(ts.map(ST.full)) + ' told it, and ' + (ts.length > 1 ? 'none of them is' : ST.pro(ts[0], 'he') + ' isn’t') + ' here any more.');
+    else out.push(l.lv ? 'Nobody in particular tells it.' : 'The ones who told it are gone.');
     if (ST.LASTK[e.k]) { let n = 0; T.live.forEach((i) => { if (ST.sawIt(T, P(i), e)) n++; }); out.push(n ? numw(n) + (n === 1 ? ' person who was there is' : ' people who were there are') + ' still here.' : 'Nobody who was there is still here.'); }
     return out;
   };
@@ -512,7 +515,10 @@
     const T = ST.T, out = [];
     Object.keys(T.spots || {}).forEach((k) => { const n = ST.spotNick(k), s = T.spots[k]; if (!n || !T.ei[s.ev]) return; let xy = SPOTXY[k]; if (!xy) { const l = T.L.find((x) => x.k === 'feed'); xy = l ? [l.x + l.w / 2 + 74, l.y - 5] : [700, 398]; } out.push({ t: n, x: xy[0], y: xy[1], ev: s.ev }); });
     const at = {}; ST.honors().forEach((h) => { if (!T.ei[h.ev]) return; const n = at[h.l.i] = (at[h.l.i] || 0) + 1; out.push({ t: ST.honName(h.hk, P(h.id)).replace(/^the /, ''), x: h.l.x + h.l.w / 2, y: h.l.k === 'park' ? h.l.y + 11 + 10 * n : h.l.y + h.l.h + 10 * n, ev: h.ev }); });
-    return out;
+    // Two names on the same spot: the later one moves down a line, or is left off when there is no room (S11 review).
+    const put = [], hit = (n) => put.some((o) => Math.abs(o.y - n.y) < 11 && Math.abs(o.x - n.x) < (o.t.length + n.t.length) * 2.4 + 4);
+    out.forEach((n) => { const y0 = n.y; for (let i = 0; i < 4 && hit(n); i++) n.y = y0 + 11 * (i + 1); if (!hit(n)) put.push(n); });
+    return put;
   };
   // Every name on the map and what it stands for, for the Legends page.
   W.placeNames = () => {
@@ -1172,17 +1178,19 @@
   // Who has what: the things still on their way in (or out), the most even first. [{ k, words, n, of }]
   W.whoHas = () => W.cache('whohas', () => {
     const T = ST.T, hs = T.H.filter((h) => !h.gone && h.m.length && h.tech != null); if (!hs.length) return [];
-    return ST.D.TECH.map((t) => ({ k: t[0], words: cap(t[2]), n: hs.filter((h) => h.tech & t[1]).length, of: hs.length })).filter((x) => x.n && x.k !== 'tv' && x.n < x.of && x.n >= x.of * 0.02).sort((a, b) => Math.abs(a.n / a.of - 0.5) - Math.abs(b.n / b.of - 0.5));
+    return ST.D.TECH.map((t) => ({ k: t[0], words: cap(t[2]), n: hs.filter((h) => h.tech & t[1]).length, of: hs.length })).filter((x) => x.k !== 'tv' && x.n >= x.of * 0.1 && x.n <= x.of * 0.85).sort((a, b) => Math.abs(a.n / a.of - 0.5) - Math.abs(b.n / b.of - 0.5));
   });
   // What came at Main St from outside: [{ t, y, ev }], the oldest first.
   W.fromOutside = () => W.cache('outside', () => { const T = ST.T, K = { bigbox: 'A supercenter opened in ' + (T.N ? T.N.name : 'Milford'), chainbuy: 0, bankbought: 0, dollar: 0 }; const L = T.E.filter((e) => K[e.k] != null && (e.k !== 'dollar' || e.m >= 2)).map((e) => ({ t: K[e.k] || (W.headline(e) || ST.text(e)), y: ST.year(e.d), ev: e.i })); if (T.flags.bbq === 2 && !T.flags.bigbox) L.unshift({ t: 'The supercenter in ' + (T.N ? T.N.name : 'Milford') + ' was there before', y: 0, ev: -1 }); return L; });
   // What the town has lost to the county: [{ t, y, ev }].
   const LOSTW = { post: 'The post office, now a counter at ', doctor: 'The doctor, except on Tuesdays', bank: 'The bank’s branch' };
-  W.lost = () => { const T = ST.T; return (T.lost || []).map((x) => ({ t: LOSTW[x[0]] + (x[0] === 'post' ? (T.L[T.flags.post] ? ST.plName(T.L[T.flags.post]) : 'the hall') : ''), y: x[2], ev: x[1] })); };
+  W.lost = () => { const T = ST.T; return (T.lost || []).map((x) => ({ t: LOSTW[x[0]] + (x[0] === 'post' ? (ST.postAt(T) ? ST.plName(ST.postAt(T)) : 'the hall') : ''), y: x[2], ev: x[1] })); };
   W.commissioner = () => { const S = ST.T.seat, p = S && S.com >= 0 ? P(S.com) : null; return p ? { p: p, since: ST.year(S.since), ev: S.ev } : null; };
   // How a story sits with someone, by the year and the years they were young in (ST.norm): 1 a scandal, -1 they do not care.
   const SHAMEK = { drinking: 1, jail: 1, divorce: 1, pregnant: 1, gay: 1 };
-  W.careOfIt = (p, r) => { if (!SHAMEK[r.k] || !ST.norm) return 0; const v = ST.norm(r.k, p, ST.T.day) / ST.D.SHAME0[r.k]; return v >= 1.3 ? 1 : v < 0.85 ? -1 : 0; };
+  // Held up to what the grown-ups of the town make of it today, so somebody raised in stricter years still minds (S10 review).
+  const careMid = (k) => W.cache('care:' + k, () => { let s = 0, n = 0; ST.T.live.forEach((i) => { const q = P(i); if (ST.age(q) >= 18) { s += ST.norm(k, q, ST.T.day); n++; } }); return n ? s / n : 1; });
+  W.careOfIt = (p, r) => { if (!SHAMEK[r.k] || !ST.norm) return 0; const v = ST.norm(r.k, p, ST.T.day) / careMid(r.k); return v >= 1.25 ? 1 : v < 0.8 ? -1 : 0; };
   W.bankLine = (LK) => {
     const T = ST.T; if (!T.bank) return null;
     const m = ST.X.bankMgr(), L = T.BL || [], hs = L.filter((b) => b.why === 'house').length;
@@ -1572,7 +1580,7 @@
     chainbuy: (e, x, a) => 'A chain buys ' + x.was,
     bankbought: (e, x) => x.was + ' is sold to a bigger bank',
     cutback: (e, x) => ({ post: 'County to close the post office', doctor: 'Clinic to lose its doctor', bank: 'Bank to close its branch here' })[x.v],
-    serviceloss: (e, x) => ({ post: 'The post office moves in with the groceries', doctor: 'A doctor only on Tuesdays', bank: 'The bank leaves town' })[x.v],
+    serviceloss: (e, x) => ({ post: x.to === 'dollar' ? 'The post office moves to the dollar store' : x.to === 'hall' ? 'The post office moves to town hall' : 'The post office moves in with the groceries', doctor: 'A doctor only on Tuesdays', bank: 'The bank leaves town' })[x.v],
     countyrace: (e, x, a) => a && (x.won ? a + ' wins the county seat' : a + ' loses the county race'),
     recordwx: (e, x) => ({ hi: x.v + '°: hottest day on record', lo: x.v + '°: coldest day on record', snow: x.v + ' inches: biggest snow on record', wetrun: x.v + ' wet days running, a record' })[x.k],
     wellsdry: () => 'Wells go dry on the county road',
@@ -1591,6 +1599,8 @@
     kinfollowed: (e, x, a) => a && a + '’s family follows',
     firstoutsider: (e, x, a) => a && a + ' wins a seat, the first from away',
     roadstay: (e, x, a) => a && a + ' gives up the road',
+    notback: (e, x, a) => a && (x.n === 1 ? a + ' doesn’t come back' : 'Empty stools at ' + (plOf(e) || 'the counter')),
+    masksfight: (e, x, a, b) => a && b && a + ' and ' + b + ' fall out over masks',
     lockdown: () => 'The town shuts down',
     openagain: () => 'The town opens up again',
     rodeitout: (e, x, a) => a && a + ' comes home to ride it out',
@@ -1782,6 +1792,9 @@
       say1(cap(numw(n)) + ' people brought food to the house that week' + (un && r ? ', some ' + nm(r) + ' hardly knew' : '') + '.');
       return { fx: fx.filter((x) => FOOD[x.k] !== 1 || x === food[0]), lines: lines };
     }
+    // So are the friendships strained over masks (S10 review): the first stays.
+    const MF = fx.filter((x) => x.k === 'masksfight');
+    if (MF.length > 1) { say1(cap(numw(MF.length)) + ' friendships were strained over masks.'); return { fx: fx.filter((x) => x.k !== 'masksfight' || x === MF[0]), lines: lines }; }
     return { fx: fx, lines: lines };
   };
 
@@ -1930,10 +1943,10 @@
   // Hard times only count when they were big, and when there was at least a year of the ten left for them to matter in.
   const early = (e, to) => e.d < to - 365, HARD = { millclosed: early, layoffs: (e, to) => e.x && e.x.n >= 8 && early(e, to), recession: early };
   const LIKEWHY = W.LIKEWHY = {
-    'birth+': { expand: 1, fullweeks: 1, newstreet: 1, titlebabies: 1, arrived: forWork }, 'birth-': Object.assign({ lockdown: early }, HARD), 'young+': { expand: 1, newstreet: 1, titlebabies: 1, arrived: (e) => forWork(e) && familyGo(e) }, 'young-': Object.assign({ left: familyGo }, HARD),
+    'birth+': { expand: 1, fullweeks: 1, newstreet: 1, titlebabies: 1, arrived: (e) => forWork(e) && familyGo(e) }, 'birth-': Object.assign({ lockdown: early }, HARD), 'young+': { expand: 1, newstreet: 1, titlebabies: 1, arrived: (e) => forWork(e) && familyGo(e) }, 'young-': Object.assign({ left: familyGo }, HARD),
     'pph+': { arrived: familyGo, movedin: 1 }, 'pph-': { left: youngGo, divorce: 1 }, 'alone+': { death: leftOne, divorce: 1 }, 'three+': { movedin: 1 }, 'single+': { divorce: 1 }, 'ms-widowed+': { death: leftOne }, 'ms-divorced+': { divorce: 1 }, 'ms-married-': { divorce: 1 },
     'old+': { left: youngGo, arrived: (e) => rsOf(e) === 'ol' }, 'div+': { divorce: 1 }, 'wed-': Object.assign({ left: youngGo, lockdown: early }, HARD), 'death+': 'cited',
-    'in+': { expand: 1, newstreet: 1, arrived: forWork }, 'in-': HARD, 'out+': Object.assign({ boughtout: 1, serviceloss: 1, bigbox: 1, left: 1 }, HARD), 'cohort-20-24+': Object.assign({ left: youngGo }, HARD)
+    'in+': { expand: 1, newstreet: 1, fullweeks: 1 }, 'in-': HARD, 'out+': Object.assign({ boughtout: 1, serviceloss: 1, bigbox: 1, left: 1 }, HARD), 'cohort-20-24+': Object.assign({ left: youngGo }, HARD)
   };
   // The first story in T.E on or after a day (T.E is in order of days).
   const firstOn = (E, day) => { let a = 0, b = E.length; while (a < b) { const m = (a + b) >> 1; if (E[m].d < day) a = m + 1; else b = m; } return a; };
@@ -2016,14 +2029,15 @@
   W.likeCard = (y) => {
     const r = (W.census(y) || {}).row; if (!r || r.none) return ''; if (r.part) return '';
     const n = W.likeNamed(y); if (n.length) return n[0].words;
-    return 'Much like other small towns then' + (W.likeUs(y).some((x) => x.sig) ? ', going by the numbers that were checked.' : '.');
+    const g = W.likeUs(y).find((x) => x.sig); // (the outside figure is somebody's best guess, so only "probably")
+    return g ? 'Probably ' + g.words.replace(/^./, (c) => c.toLowerCase()) : 'Much like other small towns then.';
   };
   // Roger's one line. Only from the counts and public stories; a hard subject gets no joke.
   W.likeSay = (y) => {
     const r = (W.census(y) || {}).row, n = W.likeNamed(y)[0], v = (id, vs, fill) => W.vary('like-' + id, vs, y + '|' + (fill || ''));
     if (!r || r.none) return { text: 'Nobody wrote the numbers down that year.', pose: 'idle' };
     if (r.part) return { text: 'All I have from ' + y + ' is how old everybody was.', pose: 'idle' };
-    if (!n && W.likeUs(y).some((x) => x.sig)) return { text: v('rough', ['Nothing I’d swear to in ' + y + '. The odd ones are only guesses.', 'By the numbers that were checked, much like anywhere else in ' + y + '.', 'A few things look odd in ' + y + ', but those numbers are rough. I’m not saying anything.']), pose: 'talk' };
+    if (!n && W.likeUs(y).some((x) => x.sig)) return { text: v('rough', ['Nothing I’d swear to in ' + y + '. Somebody guessed at the other towns.', 'I have a hunch about ' + y + '. A hunch isn’t a count.', 'A few things look odd in ' + y + '. I’m only a frog with a pencil.']), pose: 'talk' };
     if (!n) return { text: v('same', ['Much like anywhere else in ' + y + '. That’s no bad thing to be.', 'I looked for something odd about ' + y + '. Nothing stands out for sure.', 'About the same as other small towns in ' + y + '.']), pose: 'talk' };
     const b = likeBecause(n), mid = (n.lo + n.hi) / 2, twice = n.side > 0 && n.town >= mid * 1.8 && n.town < mid * 2.6, L = twice ? 'About twice as many ' + LIKE[n.m].noun + ' here as in most small towns in ' + y : likeHead(n, 'most small towns had in ' + y), t = L + '.' + (b ? ' ' + Cap(b) + '.' : '');
     if (n.m === 'death' || n.m === 'ms-widowed') return { text: t, pose: 'sad' };
@@ -2194,8 +2208,8 @@
   const groupOf = (e) => GROUPK[e.k] || (e.m <= 1 ? 'small' : null);
   // (S10-D, Y9) Why people came and went: the words behind each reason code (D.MOVERS), for those who came and those who left.
   W.MOVEWORD = {
-    mi: { wk: 'for work', fm: 'for family', hs: 'for a house', sp: 'after a split', ol: 'to retire', tr: 'after trouble', sc: 'after college', sv: 'after the service', ot: 'for other reasons' },
-    mo: { wk: 'for work', fm: 'for family', hs: 'with nowhere to live', sp: 'after a split', ol: 'to be looked after', tr: 'after trouble', sc: 'for school', sv: 'for the service', ot: 'for other reasons' }
+    mi: { wk: 'for work', fm: 'for family', hs: 'for a house', sp: 'after a split', ol: 'to retire', mn: 'when money got tight', tr: 'after trouble', sc: 'after college', sv: 'after the service', ot: 'for other reasons' },
+    mo: { wk: 'for work', fm: 'for family', hs: 'with nowhere to live', sp: 'after a split', ol: 'to be looked after', mn: 'when money got tight', tr: 'after trouble', sc: 'for school', sv: 'for the service', ot: 'for other reasons' }
   };
   const sumO = (o) => { let n = 0; for (const k in o) n += o[k]; return n; };
   // One year of coming and going: { y, mi, mo, inn, out, now, part, none }. From T.stats, and T.yr for the year going on.
@@ -2215,14 +2229,14 @@
   W.movesList = (y, f) => {
     const T = ST.T, m = W.movesOf(y), now = W.A ? W.A.now() : { day: T.day, hour: 24 }, K = f === 'mi' ? ST.MOVEIN : ST.MOVEOUT, by = {};
     if (!m || m.none) return [];
-    T.E.forEach((e) => { if (!K[e.k] || ST.year(e.d) !== y || !ST.moveNum(e)) return; const r = (e.x && e.x.rs) || ST.moveWhy(e.k === 'roadstay' ? 'road' : e.x && e.x.why); (by[r] = by[r] || []).push(e); });
+    T.E.forEach((e) => { if (!K[e.k] || ST.year(e.d) !== y || !ST.moveNum(e)) return; const r = (e.x && e.x.rs) || ST.moveOf(T, e, e.k === 'roadstay' ? 'road' : e.x && e.x.why); (by[r] = by[r] || []).push(e); });
     return Object.keys(m[f]).sort((a, b) => m[f][b] - m[f][a] || (a < b ? -1 : 1)).map((r) => {
       const evs = (by[r] || []).filter((e) => !W.hushed(e) && P(e.w[0]) && ST.visible(e, now)), seen = evs.reduce((n, e) => n + ST.moveNum(e), 0);
       return { rs: r, n: m[f][r], head: (f === 'mi' ? 'Came ' : 'Left ') + (W.MOVEWORD[f][r] || W.MOVEWORD[f].ot), evs: evs, more: Math.max(0, m[f][r] - seen) };
     });
   };
   // "mostly for work": over half of a Catch up card's comings and goings.
-  const mostWhy = (evs) => { const n = {}; let all = 0; evs.forEach((e) => { const k = ST.moveNum(e); if (!k) return; const f = ST.MOVEIN[e.k] ? 'mi' : 'mo', w = W.MOVEWORD[f][(e.x && e.x.rs) || ST.moveWhy(e.x && e.x.why)]; n[w] = (n[w] || 0) + k; all += k; }); const t = Object.keys(n).find((w) => n[w] * 2 > all); return all > 2 && t && t !== W.MOVEWORD.mi.ot ? ', mostly ' + t : ''; };
+  const mostWhy = (evs) => { const n = {}; let all = 0; evs.forEach((e) => { const k = ST.moveNum(e); if (!k) return; const f = ST.MOVEIN[e.k] ? 'mi' : 'mo', w = W.MOVEWORD[f][(e.x && e.x.rs) || ST.moveOf(ST.T, e, e.x && e.x.why)]; n[w] = (n[w] || 0) + k; all += k; }); const t = Object.keys(n).find((w) => n[w] * 2 > all); return all > 2 && t && t !== W.MOVEWORD.mi.ot ? ', mostly ' + t : ''; };
   const groupHead = (kind, n, evs) => {
     const N = numw(n);
     if (kind === 'births') return N + ' babies';
@@ -2437,7 +2451,7 @@
     if (item.kind === 'one' && item.e.k === 'lastwitness') return { text: v('lastwit', ['I heard it told so many times. Now it’s only a story.', 'Somebody should have written it down.']), pose: 'sad' };
     if (item.kind === 'one' && item.e.k === 'bench') return { text: v('bench', ['It’s a good spot to sit.', 'I sat on it. I think that’s allowed.']), pose: 'talk' };
     if (item.kind === 'one' && item.e.k === 'worldday') return { text: item.e.x.k === 'moon' ? v('moon', ['I looked up too. I waved.', 'Everybody was out in the yard after, looking up.']) : v('nixon', ['Nobody in town talked about anything else.', 'You could hear the same voice out of every window.']), pose: 'talk' };
-    if (item.kind === 'one' && item.e.k === 'worldpeace') return { text: v('worldpeace', ['Sometimes it takes something bigger.', 'They walked out of there together.']), pose: 'cheer' };
+    if (item.kind === 'one' && item.e.k === 'worldpeace') return { text: v('worldpeace', item.e.x && item.e.x.v === 'st' ? ['Sometimes it takes something bigger.', 'It isn’t a wide street. It only looked that way.'] : ['Sometimes it takes something bigger.', 'They walked out of there together.']), pose: 'cheer' };
     if (item.kind === 'one' && item.e.k === 'draftnight') return { text: v('draftnight', ['It was very quiet on every street.', 'Every radio in town was on the same station.']), pose: 'sad' };
     if (item.kind === 'one' && item.e.k === 'landloan') return { text: v('landloan', ['The bank says land only goes up. The bank says a lot of things.', 'More dirt. More payments.']), pose: 'squint' };
     if (item.kind === 'one' && item.e.k === 'farmhurt') return { text: v('farmhurt', ['Tractors don’t say sorry.', 'Bad time of year for a bad leg.']), pose: 'sad' };
@@ -2790,9 +2804,14 @@
   // What somebody would pin up, from the last `days` days: { d the day, t the words, s who to ask, ev the story behind it,
   // pl or who when it has none, c 1 only in the paper }. Newest first. Nothing is saved, nothing is made up.
   const LESSON = { quilt: 1, guitar: 1, piano: 1, paint: 1, sing: 1, wood: 1, bake: 1, fish: 1 };
-  const LESW = { quilt: 'Quilting lessons. Bring your own scissors.', guitar: 'Guitar lessons. Beginners fine. Quitters not.', piano: 'Piano lessons, after school. You will practice.', paint: 'Painting lessons. Wear something old.', sing: 'Singing lessons. Everybody can. Some shouldn’t yet.', wood: 'Learn to build a chair that doesn’t wobble.', bake: 'I’ll teach you to make a pie crust. Two afternoons.', fish: 'Teach your kid to fish. I supply the worms.' };
+  const LESW = {
+    quilt: ['Quilting lessons. Bring your own scissors.', 'Quilters wanted, Thursdays. We talk more than we sew.', 'Learn to quilt before winter.'], guitar: ['Guitar lessons. Beginners fine. Quitters not.', 'Three chords by Christmas or your money back.', 'Guitar lessons on my porch.'],
+    piano: ['Piano lessons, after school. You will practice.', 'Piano lessons. The piano is old and so am I.', 'Piano. Children and patient adults.'], paint: ['Painting lessons. Wear something old.', 'Paint a barn. We start with the sky.', 'Watercolor on Saturdays. Bring a jar.'],
+    sing: ['Singing lessons. Everybody can. Some shouldn’t yet.', 'Voice lessons. We start with breathing.', 'Learn to sing the high part.'], wood: ['Learn to build a chair that doesn’t wobble.', 'Woodworking, one evening a week. Bring ten fingers.', 'Build your own table. I have the saw.'],
+    bake: ['I’ll teach you to make a pie crust. Two afternoons.', 'Bread from scratch. Come hungry.', 'Learn my grandmother’s rolls.'], fish: ['Teach your kid to fish. I supply the worms.', 'Fly tying at my kitchen table.', 'Fishing lessons. Mostly you learn to wait.']
+  };
   const RENTW = ['No loud dogs.', 'First and last month down.', 'Roof is new.', 'No smokers.', 'Pets fine, within reason.', 'Come look any evening.'];
-  W.truckAsk = (t, y) => Math.max(150, Math.round(5200 * Math.max(0.1, Math.min(1, t.c / 100)) * Math.max(0.12, 1 - (y - t.y) * 0.06) / 50) * 50);
+  W.truckAsk = (t, y) => Math.max(500, Math.round(13000 * Math.max(0.2, Math.min(1, t.c / 100)) * Math.max(0.1, 1 - (y - t.y) * 0.06) / 50) * 50);
   W.notices = (now, days) => {
     const T = ST.T, y = ST.ymd(now.day).y, out = [], from = now.day - days, seen = {}, alive = (p) => p && !p.d && here(p) && !p.aw && ST.age(p, now.day) >= 18;
     for (let i = T.E.length - 1; i >= 0 && T.E[i].d >= from; i--) {
@@ -2814,14 +2833,18 @@
       if (l.k !== 'home' || l.hh.length || l.ruin || l.hold || l.ab) return; const lh = l.lord >= 0 ? T.H[l.lord] : null, o = lh && !lh.gone && lh.m.length ? P(lh.m[0]) : null;
       const rent = !l.sale && alive(o) && ST.rentals(lh).indexOf(l) >= 0; if (!l.sale && !rent) return;
       let ev = 0, d = l.sale || l.v || from; for (let i = T.E.length - 1; i >= 0 && T.E[i].d >= d - 3 && T.E[i].d >= now.day - 400; i--) { const e = T.E[i]; if (e.p === l.i && (e.k === 'boughtrent' || e.k === 'evicted') && !ST.hushed(e)) { ev = e.i; break; } }
-      if (d > now.day - 200) out.push({ d: Math.max(d, from), ev: ev, pl: l.i, k: rent ? 'rent' : 'house', t: (rent ? 'House for rent on ' : 'House for sale on ') + l.st + '.', s: rent ? 'Ask for ' + o.fn + '. ' + RENTW[Math.floor(ST.hash(l.i, o.id, 78) * RENTW.length)] : 'See the bank.' });
+      if (d > now.day - 200) out.push({ d: Math.max(d, from), ev: ev, pl: l.i, k: rent ? 'rent' : 'house', t: (rent ? 'House for rent on ' : 'House for sale on ') + l.st + '.', s: rent ? 'Ask for ' + o.fn + '. ' + RENTW[Math.floor(ST.hash(l.i, o.id, 78) * RENTW.length)] : T.bank && T.bank.away ? 'Call the bank in ' + (T.N ? T.N.name : 'Milford') + '.' : 'See the bank.' });
     });
-    // Lessons: two of those who are really good at something, a different two each month.
+    // Lessons: a few of those who are really good at something, others each month (four on the boards, two in the paper).
     const mo = ST.ymd(now.day).y * 12 + ST.ymd(now.day).m, tch = [];
     T.live.forEach((id) => { const p = P(id); if (!alive(p) || p.ill || p.jail || !p.hb) return; for (const k in LESSON) if (p.hb[k] > 80) { tch.push([ST.hash(id, mo, 77), p, k]); break; } });
-    tch.sort((a, b) => a[0] - b[0] || a[1].id - b[1].id).filter((r, i, a) => a.findIndex((q) => q[2] === r[2]) === i).slice(0, 2).forEach((r) => out.push({ d: from + Math.floor(r[0] * 6), ev: 0, who: r[1].id, k: 'lesson', t: LESW[r[2]], s: 'Ask for ' + r[1].fn + '.' }));
+    tch.sort((a, b) => a[0] - b[0] || a[1].id - b[1].id).filter((r, i, a) => a.findIndex((q) => q[2] === r[2]) === i).slice(0, days > 14 ? 4 : 2).forEach((r) => out.push({ d: from + Math.floor(r[0] * 6), ev: 0, who: r[1].id, k: 'lesson', t: LESW[r[2]][Math.floor(ST.hash(r[1].id, mo, 79) * LESW[r[2]].length)], s: 'Ask for ' + r[1].fn + '.' }));
     return out.map((r, i) => [r, i]).sort((a, b) => b[0].d - a[0].d || a[1] - b[1]).map((r) => r[0]);
   };
-  // The board at the grocery and the feed store: eight at most; never what only the paper carries.
-  W.board = (now) => W.notices(now, 30).filter((n) => !n.c).slice(0, 8);
+  // The board at the grocery and the feed store: eight at most from the last two months; never what only the paper carries.
+  // With both shops open each card hangs on one of them (a benefit supper on both), so the two boards differ (S11 review).
+  W.board = (now, lot) => {
+    const T = ST.T, open = (k) => T.L.find((l) => l.k === k && l.biz && !l.biz.closed), g = open('grocery'), f = open('feed'), feed = !!(lot && f && lot.i === f.i), two = g && f && lot;
+    return W.notices(now, 60).filter((n) => !n.c && (!two || n.k === 'supper' || (ST.hash(n.ev || 0, n.pl != null ? n.pl : -1, n.who != null ? n.who : n.t.length) < 0.4) === feed)).slice(0, 8);
+  };
 })(typeof window !== 'undefined' ? (window.ST = window.ST || {}) : (global.ST = global.ST || {}));

@@ -131,7 +131,7 @@
     return d === c.d;
   };
   // Where the mail goes out: the post office at the library, or the counter it became (S10-B, R74).
-  const postLot = (T) => { const l = T.L[T.flags.post]; return T.flags.post == null ? lotK(T, 'library') : l && !(l.biz && l.biz.closed) && ['grocery', 'dollar', 'hall'].indexOf(l.k) >= 0 ? l.i : lotK(T, 'hall'); };
+  const postLot = (T) => { const l = ST.postAt(T); return T.flags.post == null ? lotK(T, 'library') : l ? l.i : -1; };
   const lotK = (T, k) => { for (let i = 0; i < T.L.length; i++) { const l = T.L[i]; if (l.k === k && !(l.biz && l.biz.closed) && !l.ruin) return i; } return -1; };
   // The houred events of each person that day: { id: [{ i, k, h, pl }] }, one pass over the day's events.
   const LONGEV = { wedding: 1, funeral: 1, vote: 1, graduated: 1, pageant: 1, election: 1 };

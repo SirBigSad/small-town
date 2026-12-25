@@ -2508,8 +2508,8 @@ ST.GUIDE.forEach((c, i) => draw('guide ' + c[0], () => UI.guide(A), () => { V.ar
       if (BAD.test(tp)) bad('What people say reads wrong');
     }
     // A story line in the speaker's own stance: one who won't believe it says so.
-    { const s2 = live[5], q2 = live[6], ev2 = ST.ev('affair', [s2.id, live[7].id], { m: 2, x: { s: 1 }, c: [] }), r2 = ST.rumor('affair', [s2.id, live[7].id], ev2, []);
-      r2.kn[q2.id] = 0; (q2.kn = q2.kn || []).push(r2.i); (r2.no = {})[q2.id] = 1; q2.r[s2.id] = q2.r[s2.id] || [0, 0, day, day, 0]; q2.r[s2.id][0] = -40; s2.r[q2.id] = s2.r[q2.id] || [0, 0, day, day, 0];
+    { const s2 = live[5], q2 = live.find((x, i) => i !== 5 && i !== 7 && ST.age(x, day) >= 18 && x.id !== s2.sp && !ST.kin(x, s2)), ev2 = ST.ev('affair', [s2.id, live[7].id], { m: 2, x: { s: 1 }, c: [] }), r2 = ST.rumor('affair', [s2.id, live[7].id], ev2, []);
+      r2.kn[q2.id] = 0; (q2.kn = q2.kn || []).push(r2.i); (r2.no = {})[q2.id] = 1; q2.r[s2.id] = q2.r[s2.id] || [0, 0, day, day, 0]; q2.r[s2.id][0] = -100; s2.r[q2.id] = s2.r[q2.id] || [0, 0, day, day, 0];
       const say2 = ST.Z.sayAbout(TC, s2, day), l2 = say2.lines.find((x) => x.id === q2.id);
       if (!l2 || l2.stance !== 'refuses' || !/isn’t true/.test(l2.t)) bad('one who won’t believe a story does not say so: ' + JSON.stringify(l2)); else n++; }
     // The new kinds read whole, with Grown-up content on and off, and each has a diary line.
@@ -3130,7 +3130,7 @@ ST.GUIDE.forEach((c, i) => draw('guide ' + c[0], () => UI.guide(A), () => { V.ar
     { const h = dr('s11a vote', (A2) => UI.event(A2), (V) => { V.arg = v2; }); ok('the vote’s page has a hole', !BAD.test(h)); }
     // Tellers: an old one and a grandchild's; nobody left; a legend with no teller written down (an old save).
     TC.lore = [{ ev: TC.foundEv, lv: 2, t: [a.id, kid.id], wit: 3, q: 2026, g: 1 }, { ev: cr[0], lv: 0, t: [dead.id], wit: 0, q: 2000, g: 1 }, { ev: nmE, lv: 1 }]; TC.lore[2].ev = mk({ k: 'flood', d: day - 9000, m: 5, x: { levee: 0 } });
-    { const h = dr('s11a legends', (A2) => UI.legends(A2)); ok('the legends do not say who tells them: ' + h.slice(0, 700), /Told by /.test(h) && /handed on to/.test(h) && /nobody tells it now/.test(h) && /isn’t here any more/.test(h) && /Names on the map/.test(h) && !BAD.test(h)); }
+    { const h = dr('s11a legends', (A2) => UI.legends(A2)); ok('the legends do not say who tells them: ' + h.slice(0, 700), / tells it now/.test(h) && / knows? it too/.test(h) && /nobody tells it now/.test(h) && /isn’t here any more/.test(h) && /Names on the map/.test(h) && !BAD.test(h)); }
     { let hit = 0, un = 0; for (let s = 0; s < 40; s++) { const t = ST.honTalk(kid, a, s); if (t && !BAD.test(t.x.join(' '))) hit++; const u = ST.heirTalk(kid, a, s); if (u && !BAD.test(u.x.join(' '))) un++; } const k0 = ST.honKnown; ST.honKnown = () => false; const t = ST.honTalk(kid, kid, 1); ST.honKnown = k0; ok('no child asks who the sign is for', t && /Who was /.test(t.x.join(' '))); ok('nobody passes on a story they were told', un > 0); void hit; }
     { const l = TC.L.find((x) => x.k === 'lot') || Object.assign({}, TC.L.find((x) => x.k === 'home'), { k: 'lot', hh: [], ruin: null, n: '' }); const o = l.nick; ST.kset(l, 'nick').nick = 'burned'; const r0 = l.ruin; ST.kdel(l, 'ruin'); ok('a burned lot has no name: ' + ST.plName(l), ST.plName(l) === 'the burned lot'); if (o == null) ST.kdel(l, 'nick'); void r0; }
     const sc = mk({ k: 'scholarship', m: 2, w: [kid.id], c: [h1], h: 15, p: sch.i, x: { who: dead.id, amt: 500 } }), ta = [1, 2, 3].map((g) => mk({ k: 'toldagain', m: 1, w: [kid.id, a.id], h: 19, c: [TC.lore[2].ev], x: { g: g, saw: 0 } })), de = mk({ k: 'death', w: [dead.id], d: dead.d, x: { c: 'a stroke', a: 80 } }), lw = ['flood', 'founded', 'tornado', 'title'].map((k) => mk({ k: 'lastwitness', w: [dead.id], c: [TC.lore[2].ev, de], x: { k: k } }));
