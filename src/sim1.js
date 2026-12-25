@@ -303,6 +303,8 @@
     if (!f) { f = SHAPE[sig] = new Function('o', 'S', base.concat(LATE[n]).map((k) => { const q = '[' + JSON.stringify(k) + ']'; return 'this' + q + ' = o' + q + ';'; }).join(' ') + ' this[S] = null;'); f.prototype = Object.prototype; }
     const r = new f(o, ORD); r[ORD] = ord; return r;
   };
+  // Plain fields an old save lacked and its upgrade added come after every late one the object had (sim3.js opened()).
+  ST.keptOrder = (n, o) => { const a = o[ORD]; if (!a) return; const late = LATEIN[n]; let past = false; for (const k in o) { if (late[k]) past = true; else if (past && o[k] !== undefined && a.indexOf(k) < 0) a.push(k); } };
   // The same object as a plain one, its fields in the order they came (for the save).
   ST.plain = (n, o) => {
     const a = o && o[ORD]; if (!a) return o;

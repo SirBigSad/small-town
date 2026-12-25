@@ -1182,6 +1182,8 @@
     if (saved && typeof saved === 'object') T.names = saved; else T.P.forEach((p) => { if (!p.d) T.names[p.fn + ' ' + p.ln] = 1; });
     ST.T = T; ST.C = Object.assign({ day: T.day }, ST.ymd(T.day));
     if (ST.X) ST.X.upgrade(T); ST.X.tidy(T);
+    // What the upgrade added to an old save's town, homes and lots gets its place in the order now, so a later field comes after it.
+    ST.keptOrder('T', T); T.H.forEach((h) => ST.keptOrder('H', h)); T.L.forEach((l) => { ST.keptOrder('L', l); if (l.biz) ST.keptOrder('B', l.biz); });
     ST.C.students = T.live.filter((id) => T.P[id].st === 'student');
     return T;
   }
