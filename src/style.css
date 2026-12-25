@@ -1981,3 +1981,24 @@ body.lefty .cdeck .dctrl { flex-direction: row; }
 .pin-card::before { content: ""; position: absolute; top: 6px; left: 50%; width: 7px; height: 7px; margin-left: -3px; border-radius: 50%; background: var(--ink-3); }
 .pin-card .pt { font: 500 14px/20px var(--f-display); color: var(--ink); overflow-wrap: anywhere; }
 .pin-card .ps { font: 500 12px/17px var(--f-ui); color: var(--ink-3); margin-top: auto; }
+
+/* Photographs and faces through the years (S11-C, R81, R82). */
+.phrow { display: flex; gap: var(--s-3); padding: 2px 0 var(--s-2); }
+.phcard { flex: 0 0 auto; max-width: 220px; padding: 6px 6px 0; border: 0; border-radius: 4px; background: #EFE8D8; color: #2A2A24; text-align: left; transform: rotate(-.6deg); }
+.phcard:nth-child(even) { transform: rotate(.7deg); }
+.phpic { display: flex; align-items: flex-end; min-width: 104px; min-height: 52px; padding: 8px 8px 0; background: linear-gradient(#B9C6B4, #8FA38F); overflow: hidden; }
+.phpic .pf { display: block; width: 34px; height: 34px; border-radius: 50%; overflow: hidden; margin-right: -4px; }
+.phpic i { font: 700 12px/20px var(--f-ui); color: #22301F; margin: 0 0 8px 10px; }
+.phcap { display: block; padding: 6px 2px 8px; font: 600 13px/17px var(--f-ui); overflow-wrap: anywhere; }
+.phgrid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--s-4) var(--s-2); margin-top: var(--s-3); }
+.phone1 { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 0; background: none; border: 0; color: var(--ink); text-align: center; min-width: 0; }
+.phone1 svg { width: 72px; height: 72px; border-radius: 50%; }
+.phone1 b { font: 600 14px/18px var(--f-ui); color: var(--frog); margin-top: 4px; overflow-wrap: anywhere; }
+.phone1 small { font: 400 12px/16px var(--f-ui); color: var(--ink-3); overflow-wrap: anywhere; }
+.phone1 small.num { color: var(--gold); }
+.phone1.late svg { filter: grayscale(.8); opacity: .8; }
+.yfaces { display: flex; gap: var(--s-3); padding-bottom: var(--s-2); }
+.yf { flex: 0 0 auto; display: flex; flex-direction: column; align-items: center; }
+.yf svg { width: 56px; height: 56px; border-radius: 50%; }
+.yf b { font: 600 13px/18px var(--f-ui); color: var(--gold); margin-top: 4px; }
+.yf small { font: 400 12px/16px var(--f-ui); color: var(--ink-3); }

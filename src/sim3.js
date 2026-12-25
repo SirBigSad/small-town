@@ -108,7 +108,7 @@
       const back = [];
       (h1 ? [h1] : l.hh.slice().map((id) => T.H[id])).forEach((h) => {
         const sp = T.ei[e] && T.ei[e].x && T.ei[e].x.sp; // seen early (S4-B, D2): half the damage, and less danger
-        ST.mv('h', h, 'out', null, (h1 ? 3000 : 9000) * (sp ? 0.5 : 1), 'disaster'); h.m.map(P).forEach((p) => ST.mem(p, e, -3));
+        ST.mv('h', h, 'out', null, (h1 ? 3000 : 9000) * (sp ? 0.5 : 1), 'disaster'); h.m.map(P).forEach((p) => ST.mem(p, e, -3)); if (!sp && ST.photosLost) ST.photosLost('h' + h.i, e); // (S11-C)
         if (deadly && ch(sp ? 0.075 : 0.15)) { const v = P(pick(h.m)); ST.die(v, what === 'fire' ? 'the fire' : 'the tornado', [e]); if (!h.m.length) return; }
         if (h.gone) return;
         const head = ST.adults(h)[0] || P(h.m[0]), rebuild = !h1 && h.own && h.sav > -4000, fam = h.m.slice();
@@ -504,7 +504,7 @@
         if (h.own) ST.bankEnd(h, 'house', 1);
         const kin = adultsHere().filter((o) => o.hh !== h.i && HH(o) && HH(o).m.length < 6 && ['parent', 'child', 'sibling'].indexOf(ST.kin(ad[0], o)) >= 0)[0];
         ST.mvSet('h', h, -1500, 'forgiven');
-        if (kin && ch(0.6)) { const kh = HH(kin); mem.forEach((p) => ST.joinHH(p, kh)); kh.ten += 20; ev('movedin', [ad[0].id, kin.id], { m: 2, c: [e], p: kh.pl, x: { from: -1 } }); }
+        if (kin && ch(age(ad[0]) >= 70 ? 1 : 0.6)) { const kh = HH(kin); mem.forEach((p) => ST.joinHH(p, kh)); kh.ten += 20; ev('movedin', [ad[0].id, kin.id], { m: 2, c: [e], p: kh.pl, x: { from: -1 } }); }
         else ST.leaveHH(h, 'after losing the house', [e, h.why.broke]);
         return;
       }
@@ -819,7 +819,7 @@
     ST.played(s, line, ge, us, Math.max(0, them)); // the record, and a knee now and then (S9-B)
     if (home && (s.g === 5 || s.g === 6) && C.students.length > 6) { // homecoming is the home game of the fifth and the sixth
       const sen = C.students.map(P).filter((p) => age(p) >= 16.5), q = sen.filter((p) => p.sex === 'f').sort((a, b) => b.t[TR.soc] - a.t[TR.soc])[0], k = sen.filter((p) => p.sex === 'm').sort((a, b) => b.t[TR.soc] - a.t[TR.soc])[0];
-      if (q && k) ev('homecoming', [q.id, k.id], { m: 1, p: sch.i, h: gh ? 18 : 20, f: 2 });
+      if (q && k) ev('homecoming', [q.id, k.id], { m: 1, p: sch.i, h: gh ? 18 : 20, c: [ge], f: 2 }); // (it cites the game: a picture keeps both, S11-C)
     }
   }
   function seasonEnd() {

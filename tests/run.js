@@ -161,6 +161,11 @@ if (T.pass) {
   console.log('Newcomers by reason: ' + Object.keys(why).map((k) => k + ' ' + why[k]).join(', ') + '; followed ' + n('kinfollowed') + '. Still from away: ' + ox.length + ' (' + ox.filter((v) => v >= 20).length + ' not from here). First outsider with a seat: ' + (T.E.filter((e) => e.k === 'firstoutsider').map((e) => ST.year(e.d)).join() || 'none'));
   console.log('Route 9 now: ' + (T.pass.map((o) => o.n + ' (' + o.k + ', ' + o.from + ', ' + o.seen + ')').join(', ') || 'nobody') + '; stayed ' + n('roadstay') + '. 2020: home ' + n('rodeitout') + ', masks ' + n('masksfight') + ', died of the virus ' + T.P.filter((p) => p.cz === 'the virus').length);
 }
+// The photographs (S11-C).
+if (T.ph) {
+  const n = {}, on = { h: 0, l: 0 }; T.ph.forEach((o) => { const k = T.ei[o.ev] ? T.ei[o.ev].k : '?'; n[k] = (n[k] || 0) + 1; if (o.at) on[o.at[0]]++; });
+  console.log('photographs: ' + T.ph.length + ' kept (' + Object.keys(n).map((k) => k + ' ' + n[k]).join(', ') + '); on walls at home ' + on.h + ', in places ' + on.l + ', lost to fire ' + T.ph.filter((o) => o.lost).length + '; taken down ' + T.E.filter((e) => e.k === 'photodown').length + ' times, fought over ' + T.E.filter((e) => e.k === 'heirloom' && e.x.ph).length);
+}
 // Who has edited the Ledger, and what it said (S11-B).
 if (T.ed) {
   const n = (k) => T.E.filter((e) => e.k === k).length, p = ST.editor(T);

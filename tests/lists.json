@@ -27,6 +27,8 @@
   "T.rec.snow[]": { "fixed": 2 },
   "T.spots{}": { "cap": 6, "why": "S11-A (R79): the stretches of road where somebody wrecked, one for each place in D.SPOTS" },
   "T.spots{}.evs[]": { "cap": 5, "why": "S11-A (R79): the bad wrecks behind a spot's name" },
+  "T.ph[]": { "cap": 200, "why": "S11-C (R81): the photographs the town keeps; the least and oldest is let go" },
+  "T.ph[].who[]": { "cap": 10, "why": "S11-C (R81): the people in one picture" },
   "T.ed.bias{}": { "cap": 40, "why": "S11-B (R80): the sides this editor has taken, one a kind of council issue; empty again with the next editor" },
   "T.ed.fued[]": { "cap": 3, "why": "S11-B (R80): people the editor can't stand" },
   "T.ed.run[]": { "cap": 3, "why": "S11-B (R80): the latest editorials" },

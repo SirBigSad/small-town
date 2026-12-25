@@ -324,6 +324,7 @@
     rows.sort((a, b) => b.d - a.d);
     // The class they graduated with (S8-B, R38), a tap to the class list on the school's page.
     const cl = W.classOf(p.cls); if (cl) h += '<div class="chips">' + btn('class', p.cls, 'chip', esc('Class of ' + p.cls + (cl.val ? ' (valedictorian: ' + (cl.val === p ? ST.pro(p, 'himself') : ST.full(cl.val)) + ')' : '')) + '\u00a0›', 'The class of ' + p.cls) + '</div>';
+    h += UI.throughYears(p);
     if (rows.length) {
       // Quiet stretches come from the whole life, not just the rows shown, and stop at the year they came to town.
       const full = L.hidden > 0 ? W.life(p, now, true) : L, busy = {};
@@ -342,6 +343,14 @@
     h += UI.schoolCard(A, p);
     h += UI.footprintCard(A, p);
     h += '<div class="note">' + esc(p.fn) + ' was born ' + ST.dateStr(p.b) + (p.pa[0] >= 0 && P(p.pa[0]) ? ' to ' + UI.linked(UI.LINK.p(p.pa[0])) + (p.pa[1] >= 0 && P(p.pa[1]) ? ' and ' + UI.linked(UI.LINK.p(p.pa[1])) : '') : ', somewhere else') + (p.after != null && P(p.after) ? ', and named for ' + UI.linked(UI.LINK.p(p.after)) : '') + '.' + (ST.nameLine(p) ? ' ' + esc(ST.nameLine(p)) + '.' : '') + '</div>';
+    return h;
+  };
+
+  // The same face about every ten years (S11-C, R82), and the pictures they are in (R81).
+  UI.throughYears = (p) => {
+    const F = W.faceYears(p), ph = (ST.T.ph || []).filter((o) => o.who.indexOf(p.id) >= 0); let h = '';
+    if (F.length > 1 && ST.Faces) h += LOOK.label('Through the years') + '<div class="yfaces scrollx">' + F.map((x, i) => '<span class="yf">' + ST.Faces.svg(p, 56, { day: x[0] }) + '<b class="num">' + x[1] + '</b><small>' + (i === F.length - 1 && !p.d ? 'Now' : ST.ageW(p, x[2], x[0])) + '</small></span>').join('') + '</div>';
+    if (ph.length) h += LOOK.label('In the picture', ph.length) + UI.photoRow(ph.slice(-12));
     return h;
   };
 

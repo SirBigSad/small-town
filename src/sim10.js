@@ -1609,7 +1609,7 @@
     if (a >= 76 && p.care < 0 && !(p.sp >= 0 && here(P(p.sp))) && !NOPV(h) || (a >= 76 && p.care < 0 && !(p.sp >= 0 && here(P(p.sp))) && h.ten > 60 && kidIn(p).some((k) => k.hh === p.hh))) {
       const cz = frailEv(T, p); if (cz < 0) return;
       if (kidIn(p).some((k) => k.hh !== p.hh && HH(k).ten <= 60 && HH(k).m.length < 6 && ST.aff(k, p) > -20)) return; // a child here takes them in instead
-      if (!ch((needCare(T, p) > 0 ? 0.0095 : 0.0025) * (1 + (a - 76) / 12))) return; // (S10-D: fewer of the old leave the town)
+      if (!ch((needCare(T, p) > 0 ? 0.0078 : 0.0018) * (ST.C.y < 1990 ? 0.5 : 1) * (1 + (a - 76) / 12))) return; // (S10-D: fewer of the old leave the town; S11-C: fewer still before 1990, when a home for the old was the last thing a family tried)
       const kids = p.kids.map(P).filter((k) => !k.d && here(k)); p.carer = -1; p.care = -1; if (p.ill) p.ill = null;
       const e = ST.leave1(p, PVW, [cz], 3); T.ei[e].x.kd = kids.length; X.hold(e); (T.pv || (T.pv = [])).push(p.id);
     }

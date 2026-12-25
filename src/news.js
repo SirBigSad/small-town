@@ -25,6 +25,9 @@
       { t: 'Old stories need someone to tell them.', try: 'On the Town tab open Legends: each one says who tells it now, and how many who were there are still here.' },
       { t: 'The Ledger has an editor with opinions, letters and classifieds.', try: 'Open News: the editor’s name is under the name of the paper. Tap it. Then scroll down for an editorial (it shows for a month), letters and Classifieds, and tap one of each.' },
       { t: 'The grocery’s board by the door: trucks for sale, suppers, lessons and houses for rent, each with its story.', try: 'Open the grocery’s page on the Map and look for “The board by the door”. Tap a card: it opens the story, the place or the person behind it.' },
+      { t: 'Photographs hang on walls; tap one to see where everyone is now.', try: 'Open the school’s page on the Map, or the house of a couple who married here, and look for “On the wall”. Tap a picture, then a face in it.' },
+      { t: 'Faces change as people live: glasses, a cast, grey hair.', try: 'Open someone over 60, then their Story tab, and slide along “Through the years”.' },
+      { t: 'Faces show a life: weight, grey hair, a beard, the haircut the week the papers came.', try: 'On the People tab look for a gold ring, a police star, an apron or a cane. Does each one fit the person?' },
       'Not yet tried on a phone.'
     ]
   };

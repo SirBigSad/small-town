@@ -39,12 +39,12 @@ Script order (see `src/index.html`): palettes, data, yard, sim1, sim2, sim3, sim
 | `src/sim9.js` | Secrets and talk: old talk, confidings, lies, seen, witnesses, leverage, the officer, names that stick, town characters |
 | `src/sim10.js` | Lives: dreams, drinking and sobriety, sickness and care, funerals, family feuds, babies, hidden fathers, the ones who left, sixteen, the hard house, searches, timing of a life |
 | `src/sim11.js` | Churches, graves, the town's mood, Friday nights, the fair, summer jobs, the time capsule, farms, the union and the strike |
-| `src/sim12.js` | The weather's memory and records, droughts, floods and the buyout, world days, the draft; what houses have, the supercenter and chains, the county, manners by the decade; newcomers, strangers on Route 9, 2020 (S10) |
+| `src/sim12.js` | The weather's memory and records, droughts, floods and the buyout, world days, the draft; what houses have, the supercenter and chains, the county, manners by the decade; newcomers, strangers on Route 9, 2020 (S10); bad bends and legends, the Ledger's editor, photographs (S11) |
 | `src/sim13.js` | Daybooks `l.db`, catching up only when touched (`X.catchUp`), little things `ST.lt`. Loads after every other sim file |
 | `src/view.js`, `src/view2.js` | Turning the simulation into words: `ST.text`, digest, stories, talk, diaries. Pronouns only through `ST.pro` |
 | `src/close.js` | `ST.Z`, the close-ups (day strip, errands, counts, register). Display only: never the dice, never writes `T`, never in a worker |
 | `src/words.js` | `ST.W`: display words shared by the screens, Roger's lines, `W.adult`, `W.vary`. Cached in `W.cache`, never on `T` |
-| `src/faces.js` | `ST.Faces`: a stable drawn face for every person |
+| `src/faces.js` | `ST.Faces`: a stable drawn face for every person, as they are (or were) on a given day |
 | `src/frog.js` | `ST.Frog`: Roger, the mascot. See "Roger" below |
 | `src/look.js` | `ST.LOOK`: the UI kit (icons, rows, top bar, chips, tip cards) and the "?" head |
 | `src/ui-today.js`, `ui-people.js`, `ui-map.js`, `ui-news.js`, `ui-town.js` | The five tabs and their pages, the person page, Catch up, Settings |
@@ -199,6 +199,7 @@ One line a stage. The full entries are in `docs/HISTORY.md`.
 - S6 (build 28, `real6`, SIM 12): old talk, confidings, lies, witnesses, leverage, the officer, names that stick, characters.
 - S7 (build 29, `real7`, SIM 13): dreams, drinking, sickness and care, funerals, family feuds, who dies and when.
 - S8 and S9 (build 30, `real9`, SIM 15): babies and hidden fathers, the ones who left, sixteen, the hard house, searches, the timing of a life, two churches, graves, the town's mood, Friday nights, the fair, summer jobs, the capsule, farms, the union and the strike.
+- S10 and S11 (`real11`, SIM 17): weather with a memory, world days and the draft, what the years bring, Main St against the world, newcomers, 2020, who comes and goes, named places, legends and their tellers, the Ledger's editor, photographs, faces that show a life.
 
 ## Ideas the owner kept for later
 

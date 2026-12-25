@@ -29,7 +29,7 @@
     fading: (e, F) => F.p(e.w[0]) + '’s memory has started to go.',
     wander: (e, F) => (e.x && e.x.k === 'child' ? F.p(e.w[0]) + ' didn’t come home for supper.' : e.x && e.x.k === 'hunt' ? F.p(e.w[0]) + ' didn’t come back from deer camp.' : e.x && e.x.k && e.w[1] == null ? F.p(e.w[0]) + ' wasn’t in bed at three in the morning, and the front door stood open.' : F.p(e.w[0]) + ' was found walking Creek Rd at three in the morning.' + (e.w[1] != null ? ' ' + F.p(e.w[1]) + ' drove ' + him(P(e.w[0])) + ' home.' : '')),
     will: (e, F) => F.p(e.w[0]) + '’s will left ' + (e.x.house ? 'the house and ' : '') + 'most of what there was to ' + F.p(e.w[1]) + '.' + (e.x.sold ? ' ' + ST.pro(P(e.w[1]), 'He') + ' lives away, and put the house up for sale.' : '') + (e.x.cut ? ' ' + list(e.w.slice(2).map((id) => F.f(id))) + ' got nothing.' : ''),
-    heirloom: (e, F) => F.p(e.w[0]) + ' wanted ' + e.x.thing + '. ' + F.p(e.w[1]) + ' kept it.',
+    heirloom: (e, F) => F.p(e.w[0]) + ' wanted ' + (e.x.ph ? ST.photoW(ST.T.ei[e.x.ph]) : e.x.thing) + '. ' + F.p(e.w[1]) + ' kept it.',
     soldtruck: (e, F) => F.p(e.w[0]) + ' sold the ' + e.x.mk + ' to cover the bills.',
     loan: (e, F) => F.p(e.w[0]) + ' lent ' + F.p(e.w[1]) + ' ' + ST.cash(e.x.amt, e.d) + '.',
     repaid: (e, F) => F.p(e.w[0]) + ' paid ' + F.p(e.w[1]) + ' back the ' + ST.cash(e.x.amt, e.d) + '.',
@@ -351,6 +351,8 @@
   Object.assign(CAT, { bday: 'family', wedanniv: 'love', fell: 'loss', checked: 'family' });
   // Stage S5-C (R61, R66): the working year, and arguments that start on a porch.
   const cap1 = (x) => String(x).replace(/^./, (c) => c.toUpperCase());
+  // A photograph in a sentence (S11-C, R81): 'the picture of the 1994 team', 'the wedding picture from 1987'.
+  ST.photoW = (e) => { if (!e) return 'the old picture'; const y = ST.year(e.d); return ({ title: 'the picture of the ' + y + ' team', gtitle: 'the picture of the ' + y + ' girls’ team', graduated: 'the picture of the class of ' + y, homecoming: 'the homecoming picture from ' + y, wedding: 'the wedding picture from ' + y, bday: 'the birthday picture from ' + y, wedanniv: 'the anniversary picture from ' + y, visit: 'the Christmas picture from ' + y })[e.k] || 'the picture from ' + y; };
   const plN = (T, i) => (i != null && i >= 0 && T.L[i] ? ST.plName(T.L[i]) : '');
   Object.assign(TXT, {
     opener: (e) => 'Opening day of deer season. ' + cap1(nwT((e.x && e.x.n) || 0)) + ((e.x && e.x.n) === 1 ? ' hunter' : ' hunters') + ' went up to deer camp.',
@@ -738,9 +740,21 @@
   };
   const PRINTW = { theft: (q) => q + ' had been stealing', arson: (q) => q + ' had set a fire', windfall: (q) => q + ' had come into a lot of money' };
   Object.assign(TXT, {
+    // (S11-C, R81) The pictures come back, and a picture comes down.
+    photo: (e, F, T) => {
+      const o = T.ei[e.x.ph], w = o ? o.w : [], q = e.x.by >= 0 ? F.p(e.x.by) : 'Somebody', K = o ? o.k : '', n = o && o.x ? o.x.n : 0;
+      const t = K === 'wedding' ? ' took pictures at the wedding of ' + F.p(w[0]) + ' and ' + F.p(w[1]) : K === 'graduated' ? ' took a picture of the class of ' + ST.year(o.d) + ', caps and all' : K === 'title' ? ' took a picture of the team, the whole line of them' : K === 'gtitle' ? ' took a picture of the girls’ team' : K === 'homecoming' ? ' took a picture of ' + F.p(w[0]) + ' and ' + F.p(w[1]) + ' at homecoming'
+        : K === 'bday' ? ' took a picture when ' + F.p(w[0]) + ' turned ' + n : K === 'wedanniv' ? ' took a picture of ' + F.p(w[0]) + ' and ' + F.p(w[1]) + ', ' + n + ' years married' : K === 'visit' ? ' took a picture at Christmas, with ' + F.p(w[0]) + ' home' : ' took a picture';
+      return q + t + '. It’s ' + (!e.x.at ? 'in a drawer for now.' : e.x.at === 'h' ? 'up on the wall at home.' : 'up on the wall at ' + plN(T, e.p) + '.');
+    },
+    photodown: (e, F, T) => {
+      const x = e.x, o = T.ei[(e.c || [])[0]], was = x.cl && o && o.x && o.x.name ? o.x.name : x.co && o && o.x && o.x.was ? o.x.was : plN(T, e.p) || 'the place', pic = ST.photoW(T.ei[x.ph]), to = x.to != null ? F.p(x.to) : '', nw = !x.cl && !x.co ? e.w[to ? 1 : 0] : null;
+      const a = x.cl ? 'The walls at ' + was + ' came down to bare nails.' : x.co ? 'The chain took the old ' + (x.n > 1 ? 'pictures' : 'picture') + ' down at ' + was + '.' : (nw != null ? F.p(nw) : 'The new owner') + ' took the old ' + (x.n > 1 ? 'pictures' : 'picture') + ' down at ' + was + '.';
+      return a + (to ? ' ' + to + ' asked for ' + pic + ' and hung it at home.' : ' Nobody asked for ' + (x.n > 1 ? 'them' : 'it') + '.') + (x.mad >= 3 ? ' The regulars noticed.' : '');
+    },
     editorial: (e, F) => F.p(e.w[0]) + '’s editorial: “' + ST.edTitle(e) + '.”' + (e.x.n > 1 ? ' ' + ST.pro(P(e.w[0]), 'He') + ' has written about it ' + (e.x.n === 2 ? 'twice' : nWord(e.x.n).toLowerCase() + ' times') + ' now.' : '') + (e.x.foe != null && P(e.x.foe) && e.x.foe !== e.w[0] ? ' The mayor, ' + F.p(e.x.foe) + ', comes off badly in it.' : ''),
     lettered: (e, F) => {
-      const x = e.x, a = F.p(e.w[0]), g = ST.causes(e)[0], q = e.w[1] != null ? F.p(e.w[1]) : '', no = x.pr ? '' : ' It never ran.';
+      const x = e.x, a = F.p(e.w[0]), g = ST.causes(e)[0], q = x.t === 'grudge' && e.w[1] != null ? F.p(e.w[1]) : '', no = x.pr ? '' : ' It never ran.';
       if (x.t === 'wx') return a + ' wrote in to say the ' + (WXS[g && g.x && g.x.k] || 'winter') + ' of ' + x.y + ' was worse.';
       if (x.t === 'plow') return a + ' wrote to the Ledger about the plow getting to ' + x.st + ' last.' + no;
       if (x.t === 'grudge') return a + ' wrote to the Ledger about ' + (GTOPIC[x.k] ? GTOPIC[x.k](q, g) : q) + '.' + no;
@@ -758,7 +772,7 @@
     if (k) return F.p(p.id) + ' took over as editor of the Ledger from ' + (lab ? his(p) + ' ' + ST.relLabel(p, k).toLowerCase().replace(/^late |, .*$| \(.*$/g, '') + ', ' : '') + F.p(k.id) + '.';
     return F.p(e.w[0]) + (e.x.role === 'editor' ? ' is the Ledger’s new editor' : ' was hired as a reporter at the Ledger') + (e.x.mo >= 4 ? ' after ' + e.x.mo + ' months out of work' : '') + '.';
   }; }
-  Object.assign(CAT, { editorial: 'town', lettered: 'town', printed: 'town', correction: 'town' });
+  Object.assign(CAT, { photo: 'family', photodown: 'town', editorial: 'town', lettered: 'town', printed: 'town', correction: 'town' });
   { const o = TXT.vote; TXT.vote = (e, F, T) => { const x = e.x, w = x.at || x.who != null ? o(e, F, T).replace(D.ISSUES[x.k], ST.issueW(x)) : o(e, F, T); return w + (x.by != null && P(x.by) ? ' ' + F.p(x.by) + ' brought it' + (x.n > 1 ? ' for the ' + ord(x.n) + ' time' : '') + '.' : ''); }; }
   { const o = TXT.crash; TXT.crash = (e, F, T) => { const k = ST.spot(e.x && e.x.at)[1], n = ST.spotNick(k, e.d), s = ST.T.spots && ST.T.spots[k]; return o(e, F, T) + (n && s && e.i > s.ev ? ' People call it ' + n + '.' : ''); }; }
   Object.assign(CAT, { named: 'town', honored: 'town', scholarship: 'school', toldagain: 'town', lastwitness: 'town' });
@@ -1036,6 +1050,8 @@
     switched: (e, p) => (mine(e, p) ? 'First Sunday at ' + CHN(e.x.to) + '. Different hymnals. ' + nm1(e.w[1]) + ' won’t talk about it.' : nm1(e.w[0]) + ' sits somewhere else on Sundays now. I kept the seat anyway.'),
     adopted: (e, p) => (mine(e, p) ? 'Took flowers up to ' + nm1(e.w[1]) + '’s grave. Nobody else does. Somebody should.' : ''),
     scholarship: (e) => (P(e.x.who) ? 'They read out ' + P(e.x.who).fn + ' ' + P(e.x.who).ln + '’s name and then they read out mine.' : 'They read out my name.') + ' The check goes for books.',
+    photo: (e, p) => { const pw = ST.photoW(ST.T.ei[e.x.ph]).replace(/ from \d+$/, ''); return e.x.by === p.id ? 'Got my pictures back. One of them came out.' : 'Saw ' + pw + '. I look like my ' + (p.sex === 'f' ? 'mother' : 'father') + '.'; },
+    photodown: (e, p) => (e.x.to === p.id ? 'Asked for ' + ST.photoW(ST.T.ei[e.x.ph]) + '. Carried it home under my coat. It’s up in the hall now.' : mine(e, p) || e.w[1] === p.id ? 'Took the old pictures down. You’d think I’d burned the place.' : 'The old pictures are gone from the wall. There are clean squares where they were.'),
     editorial: (e, p) => (mine(e, p) ? 'Wrote the piece on ' + ST.issueW(e.x) + '. ' + (e.x.n >= 3 ? 'Third time. I’ll write it a fourth.' : 'Somebody will cancel over it.') : ''),
     lettered: (e, p) => (mine(e, p) ? 'Wrote to the paper. ' + (e.x.pr ? 'They printed it. Every word.' : 'They haven’t printed it. I know why.') : e.w[1] === p.id && e.x.pr && e.x.t === 'grudge' ? nm1(e.w[0]) + ' wrote a letter about me. In the paper. For everybody.' : ''),
     printed: (e, p) => (mine(e, p) ? 'It’s in the paper. My name, and not a word of it true.' : ''),

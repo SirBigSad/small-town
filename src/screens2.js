@@ -81,7 +81,7 @@
     if (h0.truck2 && P(h0.truck2.who)) h += kv(esc(P(h0.truck2.who).fn) + '’s first car', cap(ST.truckW(h0.truck2)));
     if (pl && (pl.k === 'home' || pl.k === 'farm') && pl.cd != null) h += kv('The house', pl.cd > 75 ? 'Well kept' : pl.cd > 50 ? 'Lived in' : pl.cd >= 35 ? 'Showing its age' : '<span class="tag role" style="margin-left:0">' + (pl.cd > 25 ? 'Needs work' : 'Falling apart') + '</span>') + bar(pl.cd, pl.cd < 30 ? 'var(--trouble)' : 'var(--family)') + (pl.k === 'home' ? kv('Worth about', money(X.value(pl))) + (h0.own ? kv('Property tax', money(Math.round(X.value(pl) * 0.0165 * ST.T.bud.rate)) + ' a year') : '') : '');
     (h0.hl || []).forEach((t) => { h += UI.heirRow(A, t, h0); });
-    return h + '</div>';
+    return h + '</div>' + UI.photoWall(A, 'h' + h0.i);
   };
   // The school's crowds, this year's craze and the class lists (S8-B, R38, R39, D42).
   const W8 = () => ST.W;
@@ -964,6 +964,25 @@
   };
 
   // ---------- who came and who went in a year, and why (S10-D, Y9) ----------
+  // ---------- photographs (S11-C, R81) ----------
+  // One picture as a card to tap: the faces as they were that day, side by side, and what it is.
+  const phFaces = (o, n, sz) => o.who.slice(0, n).map((id) => '<span class="pf">' + (ST.Faces ? ST.Faces.svg(P(id), sz, { day: o.d, wear: W().photoWear(o, id) }) : '') + '</span>').join('');
+  UI.photoTile = (o) => btn('photo', o.ev, 'phcard', '<span class="phpic">' + phFaces(o, 5, 34) + (o.who.length > 5 ? '<i>+' + (o.who.length - 5) + '</i>' : '') + '</span><span class="phcap">' + esc(W().photoTitle(o)) + '</span>', 'Picture: ' + W().photoTitle(o));
+  UI.photoRow = (list) => '<div class="phrow scrollx">' + list.slice().sort((a, b) => b.d - a.d).map(UI.photoTile).join('') + '</div>';
+  UI.photoWall = (A, at) => { const w = ST.photosAt(ST.T, at); return w.length ? shead('On the wall') + UI.photoRow(w) : ''; };
+  UI.photoOf = (A, e) => { const o = ST.photoOf(ST.T, e.k === 'photo' || e.k === 'photodown' ? e.x.ph : e.i); return o ? ST.LOOK.label('The picture') + UI.photoRow([o]) : ''; };
+  // The page: everyone in it as they were, with where they are now under each.
+  UI.photo = (A) => {
+    const T = ST.T, LOOK = ST.LOOK; W().use(A); const o = ST.photoOf(T, +A.V.arg), e = T.ei[+A.V.arg];
+    let h = LOOK.topbar({ back: true, eye: 'A picture', title: esc(o ? W().photoTitle(o) : 'A picture') });
+    if (!o) return h + '<div class="note">This one is gone. Nobody kept it.</div>';
+    const at = W().photoAt(o), by = o.by >= 0 ? P(o.by) : null;
+    h += '<div class="card phbig"><p class="ctext">' + ST.dateStr(o.d) + '. ' + (by ? 'Taken by ' + UI.linked(UI.LINK.p(by.id)) + '.' : 'Nobody wrote down who took it.') + '</p><div class="phgrid">'
+      + o.who.map((id) => { const p = P(id), a = Math.floor((o.d + 1 - p.b) / 365.25); /* (a birthday can fall a few hours short of the year) */ return '<button type="button" class="phone1' + (p.d ? ' late' : '') + '" data-act="person" data-arg="' + id + '" aria-label="' + esc(ST.full(p)) + '">' + (ST.Faces ? ST.Faces.svg(p, 72, { day: o.d, wear: W().photoWear(o, id) }) : '') + '<b>' + esc(ST.full(p)) + '</b><small class="num">' + (a >= 1 ? ST.ageW(p, a, o.d + 1) + ' then' : 'A baby then') + '</small><small>' + esc(W().whereNow(p)) + '</small></button>'; }).join('') + '</div></div>';
+    h += '<div class="list boxed">' + (at.act ? LOOK.row({ act: at.act, arg: at.arg, icon: 'home', title: esc(at.t) }) : LOOK.row({ act: 'event', arg: o.lost && T.ei[o.lost] ? o.lost : o.ev, icon: 'home', title: esc(at.t) })) + (e ? LOOK.row({ act: 'event', arg: e.i, icon: 'news', title: 'What happened that day', sub: esc(ST.dateStr(o.d)) }) : '') + '</div>';
+    return h;
+  };
+
   UI.moves = (A) => {
     const LOOK = ST.LOOK, V = A.V, y = +V.arg; W().use(A); const m = W().movesOf(y);
     let h = LOOK.topbar({ back: true, eye: 'Town at a glance', title: 'Came and went, ' + y });

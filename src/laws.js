@@ -421,6 +421,14 @@
     if (o.id >= 0 && !T.P[o.id]) out.push({ who: [], what: 'the editor is nobody' });
     if (o.fued.length > 3 || o.fued.some((i) => !T.P[i] || i === o.id)) out.push({ who: [], what: 'the editor can’t stand somebody who was never here' }); return out;
   });
+  // S11-C (R81)
+  law('s-photo', 's', 'At most 200 photographs are kept, six to a wall, each of a day on record and people who were there', 17, 'state', (T) => {
+    const a = T.ph, out = [], n = {}; if (!a) return [{ who: [], what: 'there is nowhere to keep a photograph' }]; if (a.length > 200) out.push({ who: [], what: a.length + ' photographs are kept' });
+    a.forEach((o) => { const e = T.ei[o.ev], i = +String(o.at || '').slice(1), t = 'a picture from ' + yr(o.d);
+      if (!e || !o.who.length || o.who.length > 10 || o.who.some((id) => !T.P[id] || T.P[id].b > o.d || (T.P[id].d && T.P[id].d < o.d))) out.push({ who: o.who.filter((id) => T.P[id]).slice(0, 2), what: t + (e ? ' shows somebody who could not be in it' : ' is of nothing on record') });
+      if (o.at) { n[o.at] = (n[o.at] || 0) + 1; if (o.at[0] === 'h' ? !T.H[i] || T.H[i].gone : !T.L[i] || !T.L[i].biz) out.push({ who: [], what: t + ' hangs on a wall that is gone' }); } });
+    Object.keys(n).forEach((k) => { if (n[k] > 6) out.push({ who: [], what: 'one wall has ' + n[k] + ' photographs' }); }); return out;
+  });
   law('s-lore-teller', 's', 'A legend has at most three tellers, and only people who have lived here', 17, 'state', (T) => {
     const out = []; (T.lore || []).forEach((l) => { if (!(l.lv >= 0 && l.lv <= 3) || !T.ei[l.ev]) out.push({ who: [], what: 'a legend has nothing behind it' }); else if (!l.t || l.t.length > 3 || l.t.some((id) => !T.P[id])) out.push({ who: [], what: 'the story of ' + yr(T.ei[l.ev].d) + ' has tellers nobody knows' }); }); return out;
   });

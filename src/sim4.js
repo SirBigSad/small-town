@@ -461,9 +461,9 @@
     const fe = p.why.forgot != null ? T.ei[p.why.forgot] : null, fg = fe && fe.x && fe.x.forgot ? fe.x.forgot : null, fw = (k) => (fg && fg.indexOf(k.id) >= 0 ? 0.8 : 1) * (p.care === k.id ? 1.3 : 1);
     let forgotCut = false;
     if (!guest && h.sav > 0) { const mh = here(main) ? HH(main) : null, sav = h.sav, a = Math.round(sav * (rest.length ? 0.6 : 1)); let wt = 0; rest.forEach((k) => { wt += fw(k); }); if (mh) ST.mv('h', h, 'h', mh, a, 'estate'); rest.forEach((k) => { if (fg && fg.indexOf(k.id) >= 0) forgotCut = true; ST.mv('h', h, 'h', HH(k), Math.round(sav * 0.4 * fw(k) / wt), 'estate'); }); }
-    const things = guest ? (h.hl || []).filter((t) => t.of === p.id) : (h.hl || []).slice(); let moved = false, sold = false;
+    const things = guest ? (h.hl || []).filter((t) => t.of === p.id) : (h.hl || []).slice(); let moved = false, sold = false, pics = [];
     if (guest && !things.length) return false; // nothing here was theirs to leave
-    if (guest) ST.kset(h, 'hl').hl = h.hl.filter((t) => things.indexOf(t) < 0); else ST.dissolve(h, 'estate');
+    if (guest) ST.kset(h, 'hl').hl = h.hl.filter((t) => things.indexOf(t) < 0); else { pics = ST.photosAt ? ST.photosAt(T, 'h' + h.i) : pics; if (pics.length) ST.photosMove('h' + h.i, here(main) && HH(main) ? 'h' + HH(main).i : ''); ST.dissolve(h, 'estate'); } // (S11-C: the photographs pass like the other things)
     if (owned && here(main) && HH(main)) { const mh = HH(main); if (!mh.own && age(main) >= 20) { ST.settle(mh, pl); mh.own = 1; pl.own = mh.i; moved = true; } else ST.mv('in', null, 'h', mh, Math.round(X.value(pl) * 0.5), 'housesale'); }
     else if (owned) sold = true; // the heir lives away and sells it; it stands empty until someone buys it
     if (things.length) { const keep = here(main) && HH(main) ? HH(main) : guest ? h : null; if (keep) ST.kset(keep, 'hl').hl = (keep.hl || []).concat(things.map((t) => ({ n: t.n, by: t.by, d: t.d, from: p.id }))); }
@@ -474,8 +474,9 @@
       if (carer && here(carer)) { ST.bump1(carer, main, -50, -30); carer.why['grudge' + main.id] = we; ST.mem(carer, we, -3); }
       cut.forEach((k) => { ST.bump1(k, main, -35, -30); k.why['grudge' + main.id] = we; ST.mem(k, we, -3); if (k.bn !== main.bn) ST.ffAdd(k, main, we); }); // (a will across two names starts a family feud, S7-C)
       rest.forEach((k) => { if (k.t[TR.amb] > 58) { ST.bump1(k, main, -12, -8); if (k.why['grudge' + main.id] == null) k.why['grudge' + main.id] = we; } }); // (the will is the reason on record: two Thanksgivings may cite it, S5-A)
-      const sore = rest.filter((k) => things.length && k.t[TR.trad] > 50)[0];
-      if (sore && ch(0.4)) { const he = ev('heirloom', [sore.id, main.id], { m: 2, c: [we], x: { thing: things[0].n }, f: -2 }); ST.bump(sore, main, -15, -10); sore.why['grudge' + main.id] = he; }
+      const sore = rest.filter((k) => (things.length || pics.length) && k.t[TR.trad] > 50)[0];
+      // (S11-C: with nothing else to fight over, or a picture they are in themselves, it is the picture off the wall: x.ph.)
+      if (sore && ch(0.4)) { const pc = pics.filter((o) => o.who.indexOf(sore.id) >= 0)[0] || (things.length ? null : pics[0]), he = ev('heirloom', [sore.id, main.id], { m: 2, c: pc ? [we, pc.ev] : [we], x: pc ? { thing: '', ph: pc.ev } : { thing: things[0].n }, f: -2 }); ST.bump(sore, main, -15, -10); sore.why['grudge' + main.id] = he; }
     }
     return true;
   };
@@ -1390,7 +1391,7 @@
     T.trad.forEach((t) => { if (!t.own && t.m === C.m && t.d === C.d && C.y > t.since) { ev('tradition', [], { m: 1, c: [t.ev], x: { n: t.n, yrs: C.y - t.since } }); T.live.forEach((id) => { const p = T.P[id]; p.n[2] = Math.min(100, p.n[2] + 6); }); } });
     // Christmas: who said they'd come home, and who did.
     if (C.m === 10 && C.d === 20) T.P.forEach((p) => { if (p.d || !p.aw || p.jail || age(p) > 46 || (age(p) < 19 && p.awWhy !== 'college' && p.awWhy !== 'enlisted')) return; const par = p.pa.map((id) => (id >= 0 ? P(id) : null)).filter((x) => x && here(x))[0]; if (par && ch(p.ltr ? (C.day - p.ltr < 400 ? 0.55 : 0.3) : 0.45)) /* (S8-B, R37: those who write come home more) */ X.promise('home', p, par, -1, C.day + 35); });
-    if (C.m === 11 && C.d === 24) T.W.forEach((w) => { if (w.k !== 'home' || w.st || w.x) return; /* (a promise to come to the bedside, S7-B, is settled in sim10.js) */ const p = P(w.a), par = P(w.b); if (!here(par) || p.d) { w.st = 3; return; } if (ch(0.5 + p.t[TR.kind] / 300)) { w.st = 1; w.rd = C.day; ev('visit', [p.id, par.id], { m: 1, f: 2 }); par.n[2] = Math.min(100, par.n[2] + 30); } else { w.st = 2; w.rd = C.day; par.n[2] = Math.max(0, par.n[2] - 10); w.bev = mom([par.id, p.id], '{0} set a place for {1f} anyway.', 'loss', { s: 1 }); } });
+    if (C.m === 11 && C.d === 24) T.W.forEach((w) => { if (w.k !== 'home' || w.st || w.x) return; /* (a promise to come to the bedside, S7-B, is settled in sim10.js) */ const p = P(w.a), par = P(w.b); if (!here(par) || p.d) { w.st = 3; return; } if (ch(0.5 + p.t[TR.kind] / 300)) { w.st = 1; w.rd = C.day; ev('visit', [p.id, par.id], { m: 1, c: [T.ei[p.awEv] ? p.awEv : T.ei[p.bEv] ? p.bEv : T.foundEv], f: 2 }); /* (what they came home from; a picture keeps it, S11-C) */ par.n[2] = Math.min(100, par.n[2] + 30); } else { w.st = 2; w.rd = C.day; par.n[2] = Math.max(0, par.n[2] - 10); w.bev = mom([par.id, p.id], '{0} set a place for {1f} anyway.', 'loss', { s: 1 }); } });
   };
   // Each household's month: its truck, its house, its loans and the hh hooks, on the household's own day, the 1st to the
   // 28th by its number, as its bills in sim3.js households() (S5-D, Y11: all of them on the 1st put every month's house

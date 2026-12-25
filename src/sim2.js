@@ -347,14 +347,15 @@
     // (A brother brings the family name; so does a sister with no husband.)
     const ln = sib && (sx === 'm' || !two) ? sib.bn : T.surn.length ? T.surn.shift() : (() => { const used = {}; T.live.forEach((id) => { used[T.P[id].ln] = 1; used[T.P[id].bn] = 1; }); const free = D.L.filter((x) => !used[x]); return pick(free.length ? free : D.L); })();
     const early = C.y < 1983; // (people settled younger then, and came with children already, S8-D)
-    const ha = old ? 60 + ri(11) : (role ? 30 : early ? 19 : 22) + ri(role ? 18 : early ? 11 : 25), lead = sib ? ST.sibFrom(sib, sx, ln) : ST.mkPerson({ sex: W.k === 'wife' ? 'm' : role === 'nurse' || role === 'teacher' ? (ch(0.6) ? 'f' : 'm') : ch(0.75) ? 'm' : 'f', ln: ln, b: C.day - Math.round(((W.k === 'wife' ? clamp(age(kr) + ri(5) - 1, 20, 56) : ha) + rnd()) * 365.25), arr: C.day });
+    const late = C.y >= 2010; // (and at any age since, S11-C)
+    const ha = old ? 60 + ri(11) : (role ? (late ? 24 : 30) : early || late ? 19 : 22) + ri(role ? (late ? 31 : 18) : early ? 11 : late ? 36 : 25), lead = sib ? ST.sibFrom(sib, sx, ln) : ST.mkPerson({ sex: W.k === 'wife' ? 'm' : role === 'nurse' || role === 'teacher' ? (ch(0.6) ? 'f' : 'm') : ch(0.75) ? 'm' : 'f', ln: ln, b: C.day - Math.round(((W.k === 'wife' ? clamp(age(kr) + ri(5) - 1, 20, 56) : ha) + rnd()) * 365.25), arr: C.day });
     const mem = [lead]; lead.edu = role && D.COLLEGE[role] ? 2 : 1; lead.st = 'jobless'; if (old) ST.retire(lead, 60);
     if (two) {
       const la = Math.floor(age(lead)), sp = W.k === 'wife' ? ST.sibFrom(kr, 'f', ln) : ST.mkPerson({ sex: lead.sex === 'm' ? 'f' : 'm', ln: ln, b: C.day - Math.round((Math.max(old ? 58 : 19, la + (lead.sex === 'm' ? -5 : 0) + ri(6)) + rnd()) * 365.25), arr: C.day });
       // The family name is the husband's: whoever of the two is the wife was born with another.
       if (W.k === 'wife') sp.bn = kr.bn; else if (sib && lead.sex === 'f') lead.bn = sib.bn; else (sp.sex === 'f' ? sp : lead).bn = pick(D.L); sp.edu = 1; sp.st = sp.sex === 'f' && !wantsWork(sp, C.y) ? 'home' : 'jobless'; if (old) ST.retire(sp, 60); lead.sp = sp.id; sp.sp = lead.id; lead.ms = sp.ms = Math.min(C.day, Math.max(C.day - (old ? 365 * (la - 30) : 0) - ri(Math.max(1, (old ? 9 : la - 21)) * 365), Math.max(lead.b, sp.b) + 6580)); // (both 18 at least, S8-D)
       lead.r[sp.id] = [50 + ri(35), 55, C.day, C.day, 0]; sp.r[lead.id] = [50 + ri(35), 55, C.day, C.day, 0]; ST.rkDirty(lead); ST.rkDirty(sp); mem.push(sp);
-      const mo = lead.sex === 'f' ? lead : sp, fa = lead.sex === 'f' ? sp : lead, wa = age(mo), nk = old ? 0 : wa < 24 ? ri(2) : early ? 1 + ri(3) : ri(7) >> 1, kids = []; // (0 to 3, a little fewer, S10-D)
+      const mo = lead.sex === 'f' ? lead : sp, fa = lead.sex === 'f' ? sp : lead, wa = age(mo), nk = old ? 0 : wa < 24 ? ri(2) : early ? 1 + ri(3) : ri(late ? 6 : 7) >> 1, kids = []; // (0 to 3, a little fewer, S10-D)
       // Each child at least a year and a half from the next.
       const lo = Math.max(0, Math.ceil(wa - 42)); // (nobody has a baby at 51, S10-C)
       for (let k = 0; k < nk && lo < 16; k++) { const ka = lo + ri(Math.max(1, Math.min(16, Math.floor(Math.min(wa, age(fa)) - 19)) - lo)) + rnd(); if (kids.some((x) => Math.abs(x - ka) < 1.5)) continue; kids.push(ka); }
@@ -558,6 +559,8 @@
     // The estate is paid from the household's own savings (S1.2-C); a share for a child with no house here, and the rounding, leave with it.
     if (kids.length && h.sav > 0) { const share = Math.round(h.sav / kids.length); kids.forEach((k) => { const kh = HH(k); if (kh) ST.mv('h', h, 'h', kh, share, 'estate'); }); }
     const owned = h.own && pl && pl.k === 'home', things = h.hl || [];
+    // (S11-C: the pictures go with the family things)
+    { const kt = kids.filter((k) => HH(k))[0]; if (ST.photosMove) ST.photosMove('h' + h.i, kt ? 'h' + HH(kt).i : ''); }
     ST.dissolve(h, 'estate');
     let heir = null;
     if (owned) {
@@ -920,6 +923,7 @@
   function separate(p, s, causes) {
     const T = ST.T, C = ST.C, h = HH(p);
     const out = p.sex === 'm' ? p : s, keep = out === p ? s : p;
+    if (h && out.hh === keep.hh && age(out) >= 70 && !ST.vacantHome(out, h.sav * 0.35)) return; // (S11-C: at that age, with no house to go to here, they stay under one roof)
     const e = ev('separated', [p.id, s.id], { m: 2, c: causes, f: -2 });
     p.sep = s.sep = C.day; p.why.sep = s.why.sep = e;
     if (h && out.hh === keep.hh) split(h, out, keep, e, 'separated');

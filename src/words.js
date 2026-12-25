@@ -521,7 +521,7 @@
     ST.honors().forEach((h) => { if (T.ei[h.ev]) out.push({ n: ST.honName(h.hk, P(h.id)).replace(/^./, (c) => c.toUpperCase()), t: ST.D.HONK[h.hk][1].replace(/^./, (c) => c.toUpperCase()) + ', ' + ST.year(T.ei[h.ev].d), ev: h.ev }); });
     return out;
   };
-  const POSE = { editorial: 'megaphone', lettered: 'talk', printed: 'squint', correction: 'talk', named: 'sad', honored: 'talk', scholarship: 'cheer', toldagain: 'talk', lastwitness: 'sad', kinfollowed: 'cheer', firstoutsider: 'megaphone', stranger: 'talk', roadstay: 'blush', lockdown: 'sad', masksfight: 'sad', rodeitout: 'talk', lotchurch: 'talk', openagain: 'cheer', notback: 'sad', firsttv: 'cheer', bigbox: 'squint', chainbuy: 'sad', bankbought: 'squint', cutback: 'squint', serviceloss: 'sad', countyrace: 'megaphone', recordwx: 'megaphone', wellsdry: 'sad', creeklow: 'squint', dryend: 'cheer', boughtout: 'talk', bench: 'talk', worldday: 'talk', worldpeace: 'cheer', draftnight: 'sad', drafted: 'sad', ran: 'sad', killedaway: 'sad', missing: 'sad', memorial: 'sad', warhome: 'sad', landloan: 'squint', farmhurt: 'sad', harvestbee: 'cheer', farmsplit: 'sad', landsold: 'sad', farmauction: 'sad', pennyauction: 'cheer', unionvote: 'megaphone', strike: 'megaphone', crossed: 'squint', strikefund: 'cheer', strikeend: 'talk', injured: 'sad', offer: 'cheer', coachfired: 'sad', project: 'cheer', champion: 'cheer', auction: 'cheer', fairqueen: 'cheer', derby: 'giggle', summerjob: 'cheer', firstcheck: 'cheer', firedsummer: 'squint', summerend: 'talk', jubilee: 'cheer', capsule: 'talk', capsuleopen: 'megaphone', pastorvisit: 'talk', churchsplit: 'squint', switched: 'talk', decoration: 'talk', adopted: 'cheer', titlebabies: 'giggle', search: 'megaphone', found: 'cheer', keys: 'sad', meals: 'cheer', pleasantview: 'sad', hardhouse: 'sad', leftwith: 'sad', steppedin: 'sad', policecall: 'sad', gothelp: 'sad', wentback: 'sad', awaywed: 'blush', awaybaby: 'cheer', awaydiv: 'sad', awayjob: 'talk', awayill: 'sad', awaywid: 'sad', letter: 'talk', reunion: 'cheer', grounded: 'squint', ranoff: 'sad', pit: 'squint', firstkiss: 'blush', firstcar: 'cheer', craze: 'giggle', miscarried: 'sad', stillborn: 'sad', toldparents: 'sad', leftschool: 'sad', adoptedout: 'sad', grandmaraised: 'talk', boyleft: 'sad', fostered: 'cheer', adoption: 'cheer', revealed: 'talk', calledoff: 'sad', feudended: 'cheer', forbidden: 'blush', skipped: 'squint', casserole: 'cheer', boycott: 'squint', dream: 'cheer', soberyears: 'cheer', ultimatum: 'sad', benefit: 'cheer', cameback: 'blush', caring: 'talk', soup: 'cheer', backatdiner: 'cheer', medbills: 'sad', death: 'sad', funeral: 'sad', killing: 'sad', crash: 'sad', millaccident: 'sad', fire: 'sad', diagnosed: 'sad', breakup: 'sad', divorce: 'sad', separated: 'sad', birth: 'cheer', expecting: 'cheer', title: 'cheer', homecoming: 'cheer',
+  const POSE = { photo: 'cheer', photodown: 'sad', editorial: 'megaphone', lettered: 'talk', printed: 'squint', correction: 'talk', named: 'sad', honored: 'talk', scholarship: 'cheer', toldagain: 'talk', lastwitness: 'sad', kinfollowed: 'cheer', firstoutsider: 'megaphone', stranger: 'talk', roadstay: 'blush', lockdown: 'sad', masksfight: 'sad', rodeitout: 'talk', lotchurch: 'talk', openagain: 'cheer', notback: 'sad', firsttv: 'cheer', bigbox: 'squint', chainbuy: 'sad', bankbought: 'squint', cutback: 'squint', serviceloss: 'sad', countyrace: 'megaphone', recordwx: 'megaphone', wellsdry: 'sad', creeklow: 'squint', dryend: 'cheer', boughtout: 'talk', bench: 'talk', worldday: 'talk', worldpeace: 'cheer', draftnight: 'sad', drafted: 'sad', ran: 'sad', killedaway: 'sad', missing: 'sad', memorial: 'sad', warhome: 'sad', landloan: 'squint', farmhurt: 'sad', harvestbee: 'cheer', farmsplit: 'sad', landsold: 'sad', farmauction: 'sad', pennyauction: 'cheer', unionvote: 'megaphone', strike: 'megaphone', crossed: 'squint', strikefund: 'cheer', strikeend: 'talk', injured: 'sad', offer: 'cheer', coachfired: 'sad', project: 'cheer', champion: 'cheer', auction: 'cheer', fairqueen: 'cheer', derby: 'giggle', summerjob: 'cheer', firstcheck: 'cheer', firedsummer: 'squint', summerend: 'talk', jubilee: 'cheer', capsule: 'talk', capsuleopen: 'megaphone', pastorvisit: 'talk', churchsplit: 'squint', switched: 'talk', decoration: 'talk', adopted: 'cheer', titlebabies: 'giggle', search: 'megaphone', found: 'cheer', keys: 'sad', meals: 'cheer', pleasantview: 'sad', hardhouse: 'sad', leftwith: 'sad', steppedin: 'sad', policecall: 'sad', gothelp: 'sad', wentback: 'sad', awaywed: 'blush', awaybaby: 'cheer', awaydiv: 'sad', awayjob: 'talk', awayill: 'sad', awaywid: 'sad', letter: 'talk', reunion: 'cheer', grounded: 'squint', ranoff: 'sad', pit: 'squint', firstkiss: 'blush', firstcar: 'cheer', craze: 'giggle', miscarried: 'sad', stillborn: 'sad', toldparents: 'sad', leftschool: 'sad', adoptedout: 'sad', grandmaraised: 'talk', boyleft: 'sad', fostered: 'cheer', adoption: 'cheer', revealed: 'talk', calledoff: 'sad', feudended: 'cheer', forbidden: 'blush', skipped: 'squint', casserole: 'cheer', boycott: 'squint', dream: 'cheer', soberyears: 'cheer', ultimatum: 'sad', benefit: 'cheer', cameback: 'blush', caring: 'talk', soup: 'cheer', backatdiner: 'cheer', medbills: 'sad', death: 'sad', funeral: 'sad', killing: 'sad', crash: 'sad', millaccident: 'sad', fire: 'sad', diagnosed: 'sad', breakup: 'sad', divorce: 'sad', separated: 'sad', birth: 'cheer', expecting: 'cheer', title: 'cheer', homecoming: 'cheer',
     displaced: 'sad', rebuilt: 'cheer', wedding: 'blush', engaged: 'blush', dating: 'blush', stayed: 'blush', reunited: 'blush', vote: 'megaphone', seat: 'megaphone', mayor: 'megaphone', announce: 'megaphone', election: 'megaphone', budget: 'megaphone', cuts: 'megaphone' };
   W.poseFor = (e) => {
     if (!e) return 'talk';
@@ -1320,7 +1320,7 @@
       case 'millfight': return 'since ' + qf + ' stood against ' + him(p) + ' at town hall over the mill';
       case 'brokeword': return 'since ' + qf + ' broke a promise to ' + him(p);
       case 'will': { const d = P(e.w[0]); return 'since ' + (d ? whoS(d) : 'a') + ' will left most of it to ' + qf; }
-      case 'heirloom': return 'since ' + qf + ' kept ' + (x.thing || 'the keepsake') + ' ' + she(p) + ' wanted';
+      case 'heirloom': return 'since ' + qf + ' kept ' + (x.ph ? ST.photoW(ST.T.ei[x.ph]) : x.thing || 'the keepsake') + ' ' + she(p) + ' wanted';
       case 'wedding': { const k = e.w.map(P).find((o) => o && p.kids.indexOf(o.id) >= 0); return k ? 'since ' + qf + ' married ' + her(p) + (k.sex === 'm' ? ' son ' : ' daughter ') + mk(k.id, first(k)) : 'since ' + qf + '’s wedding'; }
       case 'homeplace': { const d = P(e.w[0]); return 'since ' + qf + ' took over ' + (d && d.id !== q.id ? whoS(d) : 'the family') + ' house'; }
       case 'unpaid': return 'since ' + qf + ' never paid back the ' + ST.cash(x.amt || 0, e.d);
@@ -1580,6 +1580,7 @@
     boughtout: (e, x, a) => a && (x.no ? a + ' won’t sell to the town' : 'Town buys out ' + a + '’s house by the creek'),
     named: (e, x) => 'They call it ' + x.n + ' now', // (S11-A, R79, R78)
     honored: (e, x, a) => a && 'A place is named for ' + a,
+    photodown: (e, x, a) => (x.to != null && a ? a + ' takes a picture home' : 'The old pictures come down'), // (S11-C, R81)
     editorial: (e) => 'Editorial: ' + ST.edTitle(e), // (S11-B, R80)
     lettered: (e, x, a) => a && 'A letter from ' + a,
     printed: (e, x, a) => a && ({ theft: 'Money gone, and ' + a + ' named', arson: a + ' named over the fire', windfall: 'The money ' + a + ' came into' })[x.k],
@@ -1831,6 +1832,24 @@
       return o;
     });
   };
+  // S11-C: photographs (R81). What one is called, who took it, where it hangs now, and who wears what in it.
+  W.photoTitle = (o) => {
+    const e = ST.T.ei[o.ev], y = ST.year(o.d), n = (i) => (P(o.who[i]) ? P(o.who[i]).fn : ''); if (!e) return 'A picture from ' + y;
+    return e.k === 'wedding' ? n(0) + ' and ' + n(1) + ', ' + y : e.k === 'graduated' ? 'The class of ' + y : e.k === 'title' ? 'The ' + y + ' team' : e.k === 'gtitle' ? 'The ' + y + ' girls’ team' : e.k === 'homecoming' ? 'Homecoming, ' + y : e.k === 'bday' ? n(0) + ' at ' + ST.ageW(P(o.who[0]), e.x.n, o.d + 1) + ', ' + y : e.k === 'wedanniv' ? n(0) + ' and ' + n(1) + ', ' + numw(e.x.n).toLowerCase() + ' years married' : e.k === 'visit' ? 'Christmas, ' + y : 'A picture from ' + y;
+  };
+  W.photoWhat = (o) => { const e = ST.T.ei[o.ev]; return { wedding: 'A wedding', graduated: 'Graduation', title: 'A championship', gtitle: 'A championship', homecoming: 'Homecoming', bday: 'A birthday', wedanniv: 'An anniversary', visit: 'Christmas' }[e ? e.k : ''] || 'A picture'; };
+  // { t: the words, act, arg: what a tap opens, if anything }
+  W.photoAt = (o) => {
+    const T = ST.T, i = +String(o.at || '').slice(1);
+    if (!o.at) return { t: o.lost && T.ei[o.lost] ? 'Lost in the ' + (T.ei[o.lost].k === 'tornado' ? 'storm' : 'fire') + ' of ' + ST.year(T.ei[o.lost].d) : 'Not on a wall now' };
+    if (o.at[0] === 'l') return { t: 'On the wall at ' + ST.plName(T.L[i]), act: 'place', arg: i };
+    return { t: 'On the wall at the ' + ST.hhName(T.H[i]) + ' home', act: 'hh', arg: i };
+  };
+  W.photoWear = (o, id) => { const e = ST.T.ei[o.ev], p = P(id); if (!e || !p) return ''; return e.k === 'title' || e.k === 'gtitle' ? 'jersey' : e.k === 'graduated' ? 'gown' : e.k === 'wedding' && (id === o.who[0] || id === o.who[1]) ? (p.sex === 'f' ? 'bride' : 'suit') : 'none'; };
+  // Where someone in it is now: "Died in 1999, at 23", "Moved to Milford in 2004", their work.
+  W.whereNow = (p) => (p.d ? 'Died in ' + ST.year(p.d) + (ST.age(p) >= 5 ? ', at ' + ST.age(p) : '') : ST.jobLine(p));
+  // The faces of one life, about every ten years (R82): [[day, year, age]], the last one now, or as they were at the end.
+  W.faceYears = (p) => { const end = p.d || ST.T.day, out = [], a1 = Math.floor((end - p.b) / 365.25); for (let a = 5; a < a1 - 3; a += 10) { const d = Math.round(p.b + (a + 0.5) * 365.25); out.push([d, ST.year(d), a]); } out.push([end, ST.year(end), a1]); return out; };
   W.classList = (y) => { const T = ST.T, c = T.cls && T.cls[y]; return c ? c.ids.map(P).filter(Boolean).sort((a, b) => a.bn.localeCompare(b.bn) || a.id - b.id).map((p) => ({ p: p, sub: (c.val === p.id ? 'Valedictorian · ' : '') + ST.jobLine(p) })) : []; };
   // Someone who left: what happened out there and the letters home, in order.
   const AWAYK = { awaywed: 1, awaybaby: 1, awaydiv: 1, awayjob: 1, awayill: 1, awaywid: 1, letter: 1 };
@@ -2263,6 +2282,9 @@
     if (item.kind === 'one' && item.e.k === 'notback') return { text: v('notback', ['There’s a stool nobody sits on now.', 'They still set the cup out some mornings.']), pose: 'sad' };
     // (S11-A) A bad bend, a name on a sign, the last who saw it.
     if (item.kind === 'one' && item.e.k === 'named') return { text: v('named', ['People slow down there now. I’ve watched.', 'Nobody voted on that name. It just stuck.']), pose: 'sad' };
+    // (S11-C) A picture goes up, a picture comes down.
+    if (item.kind === 'one' && item.e.k === 'photo') return { text: v('photo', ['Everybody squinted. It’s a good one.', 'I’m in the corner of that one. Green blur.', 'Somebody always blinks.']), pose: 'cheer' };
+    if (item.kind === 'one' && item.e.k === 'photodown') return { text: item.e.x.to != null ? v('photodown', ['At least somebody asked for it.', 'It has a wall again. That’s what counts.']) : v('photodown0', ['There’s a clean square on the wall where it was.', 'Nobody asked. I would have.']), pose: 'sad' };
     // (S11-B) What the Ledger said, and what it took back.
     if (item.kind === 'one' && item.e.k === 'editorial') return { text: item.e.x.n >= 3 ? v('editor3', ['That editor does not let go of a thing.', 'Again. I could say this one by heart.']) : v('editorial', ['Somebody has opinions, and a printing press.', 'I read it twice. Then I sat on it.', 'There’ll be letters about that.']), pose: 'megaphone' };
     if (item.kind === 'one' && item.e.k === 'printed') return { text: v('printed', ['It was in the paper, so everybody’s sure of it.', 'Big type for that one.']), pose: 'squint' };

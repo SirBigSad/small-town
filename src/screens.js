@@ -393,7 +393,8 @@
       c += kv('Owner', owner ? linked(LINK.p(owner.id)) : b.closed ? 'Nobody' : 'An outside company') + kv('Working here', b.staff.length + (b.staff.length === 1 ? ' person' : ' people') + (b.stk ? ', ' + ST.strikers(T).length + ' of them out on strike' : !b.closed && b.cap > b.staff.length ? ', hiring ' + (b.cap - b.staff.length) + ' more' : '')) + kv('Open since', ST.year(b.open)) + (l.was.length ? kv('Used to be', esc(l.was.filter((x, i, a) => a.indexOf(x) === i && x !== l.n).slice(-3).join(', ')) || 'Always this') : '') + '</div>';
       h += c + books;
       // The bucks on the wall (S5-C, R61): "Earl’s 10-point, 1998", the newest first.
-      if (l.wall && l.wall.length) h += shead('On the wall') + '<div class="list">' + l.wall.slice().reverse().map((w) => { const q = P(w[0]), t = (q ? q.fn + '’s ' : 'A ') + w[1] + '-point, ' + w[2]; return w[3] > 0 && T.ei[w[3]] ? btn('event', w[3], 'kv', '<span>' + esc(t) + '</span><b></b>', t) : kv(esc(t), ''); }).join('') + '</div>';
+      { const w = ST.photosAt(T, 'l' + l.i); if (w.length || (l.wall && l.wall.length)) h += shead('On the wall') + (w.length ? UI.photoRow(w) : ''); } // (S11-C, R81: the pictures first)
+      if (l.wall && l.wall.length) h += '<div class="list">' + l.wall.slice().reverse().map((w) => { const q = P(w[0]), t = (q ? q.fn + '’s ' : 'A ') + w[1] + '-point, ' + w[2]; return w[3] > 0 && T.ei[w[3]] ? btn('event', w[3], 'kv', '<span>' + esc(t) + '</span><b></b>', t) : kv(esc(t), ''); }).join('') + '</div>';
       if (l.k === 'mill') h += UI.unionCard(A, l);
       if (b.staff.length) h += shead('Staff') + '<div class="list">' + b.staff.map(P).sort((x, y) => x.job.since - y.job.since).slice(0, lim(A, 30)).map((p) => { const tr = ST.trained ? ST.trained(p) : 0; return prow(p, p.job.role.replace(/^./, (c2) => c2.toUpperCase()) + ' since ' + ST.year(p.job.since) + (tr ? ' · has trained ' + tr : '')); }).join('') + '</div>' + moreBtn(A, b.staff.length, 30, 'people');
     } else if (b && b.pub) {
@@ -446,6 +447,7 @@
     }
     if (l.k === 'cemetery') { const all0 = T.P.filter((p) => p.d && p.bur).sort((x, y) => y.d - x.d), lost = all0.filter((p) => /^Nobody comes/.test(ST.W.graveLine(p))), gf = A.V.gf === 'lost' && lost.length ? 'lost' : 'all', dead = gf === 'lost' ? lost : all0; h += shead('Buried here · ' + ST.num(all0.length)); if (lost.length) h += ST.LOOK.chips([['all', 'Everyone'], ['lost', 'Nobody comes', lost.length]], gf, 'gravef'); const cap = lim(A, 80); h += '<div class="list wrapsub">' + dead.slice(0, cap).map((p) => prow(p, (ST.age(p, T.day) < 1 ? 'Lived ' + ST.babyLived(p) + ', ' + ST.year(p.d) : ST.year(p.b) + ' to ' + ST.year(p.d)) + ' · ' + (p.cz || '').replace('their', ST.pro(p, 'his')) + (ST.W.graveLine(p) ? ' · ' + ST.W.graveLine(p) : ''))).join('') + '</div>' + moreBtn(A, dead.length, 80, 'graves'); }
     if (l.k !== 'hall') h += UI.wantedCard(A, l.i);
+    if (!b || b.pub) h += UI.photoWall(A, 'l' + l.i); // (S11-C, R81)
     h += UI.placeMore(A, l);
     const all = T.E.filter((e) => e.p === l.i && e.m >= 2 && ST.visible(e, now)), hcap = lim(A, 14), evs = all.slice(-hcap).reverse();
     if (evs.length) h += shead('What happened here · ' + all.length) + '<div class="list">' + evs.map((e) => erow(e, now, true)).join('') + '</div>' + moreBtn(A, all.length, 14);

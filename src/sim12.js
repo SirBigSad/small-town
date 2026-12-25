@@ -1110,9 +1110,88 @@
     if (C.m === 0) paperPlace(T); // (the building went: it opens again somewhere)
     const p = edSync(T, C), l = p ? ST.paperLot(T) : null; if (!p) return;
     if (C.m === 0) o.fued = foes(T, p); else if (o.fued.length) o.fued = o.fued.filter((id) => { const q = P(id); return !q.d && here(q) && !q.aw; });
-    if (p.out || p.ill || p.jail) return;
-    editorial(T, C, p); letters(T, C, p, l); printFalse(T, C, p, l);
+    ST.todo(C.day + 1 + hn(26, 0, C.day, 'edweek'), 'edmonth', {}); // (a day of its own, S11-C: on the 1st they piled on January 1)
   });
+  ST.TODO.edmonth = () => { const T = ST.T, C = ST.C, p = T.ed ? edSync(T, C) : null, l = p ? ST.paperLot(T) : null; if (!p || !l || p.out || p.ill || p.jail) return; editorial(T, C, p); letters(T, C, p, l); printFalse(T, C, p, l); };
+
+  // ---------- S11-C, R81: photographs that hang on walls ----------
+  // T.ph, at most 200, oldest first: { ev, d: the day it shows, who: up to 10 people in it, pl, by: who took it (-1
+  // somebody), at: where it hangs now, 'h<household>', 'l<lot>' or '' (a drawer) } and lost: the fire it burned in. Where a
+  // photo hangs is kept on the photo alone (ST.photosAt reads a wall), so a wall and the pile can never disagree. A photo of
+  // something small keeps that event (keep 2: for the photo alone; anything citing it makes it 1). No dice, and never a
+  // look at who is followed: the hours, the choice of what gets a picture and who took it come from hashes.
+  const PHMAX = 200, WALLMAX = 6, PHK = { wedding: 1, graduated: 1, title: 1, gtitle: 1, homecoming: 1, bday: 1, wedanniv: 1, visit: 1 }, TEAMPH = { title: 1, gtitle: 1, homecoming: 1 };
+  const hn = (n, a, b, k) => Math.floor(ST.hashK(ST.T.seed, a, b, k) * n);
+  const phAge = (o) => (ST.C.day - o.d) / 365.25, phVal = (o) => { const e = ST.T.ei[o.ev]; return (e ? e.m : 0) * 10 - phAge(o); };
+  ST.photosAt = (T, at) => { const out = [], a = T.ph; if (a && at) for (let i = 0; i < a.length; i++) if (a[i].at === at) out.push(a[i]); return out; };
+  ST.photoOf = (T, ev) => { const a = T.ph; if (a) for (let i = a.length - 1; i >= 0; i--) if (a[i].ev === ev) return a[i]; return null; };
+  // A wall holds six. The one that means least comes down: at home a wedding of theirs last, elsewhere by size and age.
+  const hang = (T, o, at) => {
+    o.at = at; if (!at) return; const w = ST.photosAt(T, at); if (w.length <= WALLMAX) return;
+    const h = at[0] === 'h' ? T.H[+at.slice(1)] : null, v = (x) => (x === o ? 6 : 0) + (h && T.ei[x.ev] && T.ei[x.ev].k === 'wedding' && h.m.indexOf(x.who[0]) >= 0 ? 100 : 0) + phVal(x) + phAge(x) * 0.6;
+    let lo = w[0]; for (let i = 1; i < w.length; i++) if (v(w[i]) < v(lo)) lo = w[i];
+    lo.at = '';
+  };
+  // Every photo on one wall goes to another (or into a drawer): a household joining another, an estate, a shop shutting.
+  ST.photosMove = (from, to) => { const T = ST.T; if (!T.ph) return 0; const w = ST.photosAt(T, from); for (let i = 0; i < w.length; i++) w[i].at = ''; if (to) for (let i = 0; i < w.length; i++) hang(T, w[i], to); return w.length; };
+  // A fire or the tornado takes what was on the walls.
+  ST.photosLost = (at, e) => { const T = ST.T; if (!T.ph) return; ST.photosAt(T, at).forEach((o) => { o.at = ''; o.lost = e; X.hold(e); }); };
+  const phDrop = (T) => { let k = 0; for (let i = 1; i < T.ph.length; i++) if (phVal(T.ph[i]) < phVal(T.ph[k])) k = i; const e = T.ei[T.ph[k].ev]; T.ph.splice(k, 1); if (e && e.m === 1 && e.keep === 2) e.keep = 0; };
+  // Whoever took it: the guest who paints best (an eye for it), fond of one of them; for a team or a class, anybody in town.
+  const phBy = (T, e, who, open) => {
+    let b = -1, bv = 0;
+    for (let i = 0; i < T.live.length; i++) { const p = P(T.live[i]), s = p.hb ? p.hb.paint : 0; if (!(s >= 10) || who.indexOf(p.id) >= 0 || p.aw || p.jail || p.b > e.d - 5000) continue; if (!open && !who.slice(0, 2).some((id) => P(id) && ST.aff(p, P(id)) > 20)) continue; const v = s + hn(20, p.id, e.d, 'eye'); if (v > bv) { bv = v; b = p.id; } }
+    return b;
+  };
+  // Who is in it: at a wedding the two of them, their parents, brothers and sisters and children; else whoever the day names.
+  const phWho = (T, e) => {
+    const out = [], add = (id) => { const p = id >= 0 ? P(id) : null; if (p && out.length < 10 && out.indexOf(id) < 0 && p.b <= e.d && (!p.d || p.d >= e.d) && (!p.aw || p.aw > e.d || e.w.indexOf(id) >= 0)) out.push(id); };
+    e.w.forEach(add);
+    if (e.k === 'wedding') { e.w.slice(0, 2).forEach((id) => P(id).pa.forEach(add)); e.w.slice(0, 2).forEach((id) => { P(id).kids.forEach(add); ST.sibs(P(id)).forEach(add); }); }
+    if (e.k === 'visit') { const h = HH(P(e.w[1])); if (h) h.m.forEach(add); }
+    return out;
+  };
+  ST.hook('ev', (e) => {
+    const T = ST.T; if (!T.ph) return;
+    if (PHK[e.k]) {
+      if (!e.w.length || (e.k === 'bday' && e.x.n < 80) || (e.k === 'wedanniv' && e.x.n < 50) || (e.k === 'visit' && hn(3, e.w[0], e.d, 'pic'))) return;
+      if (e.m === 1 && !e.keep) e.keep = 2;
+      ST.todo(e.d + 1 + hn(ST.year(e.d) >= 2005 ? 4 : 16, e.w[0], e.d, 'print'), 'photo', { ev: e.i });
+    } else if (e.k === 'tookover' || e.k === 'closed' || e.k === 'chainbuy') { if (e.p >= 0 && ST.photosAt(T, 'l' + e.p).length) ST.todo(e.d + 6 + hn(25, e.p, e.d, 'down'), 'photodown', { ev: e.i, l: e.p }); }
+    else if (e.k === 'divorce') for (let i = 0; i < T.ph.length; i++) { const o = T.ph[i]; if (o.at && o.who[0] >= 0 && e.w.indexOf(o.who[0]) >= 0 && e.w.indexOf(o.who[1]) >= 0 && T.ei[o.ev] && (T.ei[o.ev].k === 'wedding' || T.ei[o.ev].k === 'wedanniv')) o.at = ''; }
+  });
+  // The pictures come back from the drugstore (the same week, once phones take them), and one goes up.
+  ST.TODO.photo = (t) => {
+    const T = ST.T, C = ST.C, e = T.ei[t.ev]; if (!e || !T.ph || ST.photoOf(T, e.i)) return;
+    const team = TEAMPH[e.k] || e.k === 'graduated', who = phWho(T, e); if (!who.length) return;
+    let at = '';
+    if (team) {
+      // The team goes up where it ate afterwards, if whoever runs the diner played or is fond of one of the families; else at school.
+      const din = TEAMPH[e.k] ? T.L.find((l) => l.k === 'diner' && l.biz && !l.biz.closed && l.own >= 0) : null, o = din ? P(din.own) : null, sch = ST.firstLot('school');
+      const fond = o && (who.some((id) => id === o.id || ST.aff(o, P(id)) > 20 || P(id).pa.some((q) => q >= 0 && (q === o.id || ST.aff(o, P(q)) > 20))) || T.ph.some((x) => x.who.indexOf(o.id) >= 0 && T.ei[x.ev] && TEAMPH[T.ei[x.ev].k]));
+      at = fond ? 'l' + din.i : sch ? 'l' + sch.i : '';
+    } else { const p = P(e.k === 'visit' ? e.w[1] : e.w[0]), q = e.w.length > 1 && e.k !== 'visit' && e.k !== 'bday' ? P(e.w[1]) : null, h = here(p) && HH(p) ? HH(p) : q && here(q) ? HH(q) : null; at = h ? 'h' + h.i : ''; }
+    const o = { ev: e.i, d: e.d, who: who, pl: e.p != null && e.p >= 0 ? e.p : e.k === 'visit' && HH(P(e.w[1])) ? HH(P(e.w[1])).pl : -1, by: phBy(T, e, who, team), at: '' };
+    T.ph.push(o); hang(T, o, at); if (T.ph.length > PHMAX) phDrop(T);
+    if (ST.coarse || !T.ph.length || T.ph[T.ph.length - 1] !== o) return;
+    const k = e.keep; ev('photo', who.filter((id) => !P(id).d).slice(0, 2).concat(o.by >= 0 ? [o.by] : []), { m: 1, h: 17, p: at[0] === 'l' ? +at.slice(1) : at ? T.H[+at.slice(1)].pl : -1, c: [e.i], x: { ph: e.i, by: o.by, at: at ? at[0] : '' }, f: 1 }); if (e.m === 1 && k === 2) e.keep = 2;
+  };
+  // A place changes hands or shuts: a chain takes the old pictures down, and so does a new owner with little feeling for
+  // old things. The regulars don't forget it, and whoever in the picture was fondest of the place asks for it.
+  ST.TODO.photodown = (t) => {
+    const T = ST.T, C = ST.C, l = T.L[t.l], e = T.ei[t.ev]; if (!l || !e || !T.ph) return;
+    const w = ST.photosAt(T, 'l' + l.i); if (!w.length) return;
+    const cl = e.k === 'closed', co = e.k === 'chainbuy', nw = e.k === 'tookover' ? P(e.w[0]) : null, old = cl || co ? (e.w.length ? P(e.w[0]) : null) : P(e.w[1]);
+    if (cl && l.biz && !l.biz.closed && l.own >= 0 && l.k === 'school') return;
+    if (nw && nw.t[TR.trad] >= (e.x.how === 'bought' ? 50 : 25)) return; // (they stay up)
+    let best = null, bv = -1e9, bo = null;
+    w.forEach((o) => o.who.forEach((id) => { const p = P(id); if (!p || !here(p) || p.aw || p.jail || age(p) < 16 || !HH(p) || (nw && p.id === nw.id)) return; const v = (p.rt && p.rt.some((r) => r[0] === l.i) ? 60 : 0) + (old && old !== p ? ST.aff(p, old) : 0) + phVal(o) * 2 + hn(10, id, l.i, 'ask'); if (v > bv) { bv = v; best = p; bo = o; } }));
+    const home = old && here(old) && HH(old) ? 'h' + HH(old).i : '';
+    w.forEach((o) => { if (o !== bo) { o.at = ''; if (home) hang(T, o, home); } }); if (bo) hang(T, bo, 'h' + HH(best).i);
+    let mad = 0; if (nw) for (let i = 0; i < T.live.length; i++) { const p = P(T.live[i]); if (p !== nw && p.rt && p.rt.some((r) => r[0] === l.i)) { ST.bump1(p, nw, -5, 0); mad++; } }
+    const top = bo || w.reduce((a, b) => (phVal(b) > phVal(a) ? b : a)), x = { ph: top.ev, n: w.length, mad: mad }; if (best) x.to = best.id; if (cl) x.cl = 1; if (co) x.co = 1;
+    ev('photodown', (best ? [best.id] : []).concat(nw && !nw.d ? [nw.id] : old && !cl && !old.d && old !== best ? [old.id] : []), { m: 1, h: 16, p: l.i, c: [e.i, top.ev], x: x, f: best ? 1 : -1 });
+  };
 
   // ======================= Old saves (T.v 16) =======================
   // Past years stay unwritten, the records start now, a drought on record is carried over, and the stone holds the names of
@@ -1157,8 +1236,9 @@
     if (T.lore) T.lore.forEach((l) => { if (!l.t) { l.t = []; l.wit = 0; l.q = ST.year(T.day); l.g = 0; } });
     if (T.council && !T.council.my) T.council.my = {};
     if (!T.ed) { ST.kset(T, 'ed').ed = newEd(); paperPlace(T); } // (S11-B) the Ledger's office; hiring finds the editor
+    if (!T.ph) T.ph = []; // (S11-C) no pictures from before
   };
-  const init17 = X.init; X.init = (T) => { init17(T); T.spots = {}; T.ed = newEd(); if (T.council) T.council.my = {}; };
+  const init17 = X.init; X.init = (T) => { init17(T); T.spots = {}; T.ed = newEd(); T.ph = []; if (T.council) T.council.my = {}; };
   const tidy17 = X.tidy; X.tidy = (T) => { tidy17(T); if ((T.v || 1) >= 17) state17(T); };
   X.VSTEP[17] = state17;
   X.VMAX = 17;

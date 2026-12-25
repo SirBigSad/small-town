@@ -80,9 +80,9 @@
     college: { v: 0.6, note: 'a good student goes off to college at graduation', moves: ['out', 'pph'] },
     city: { v: 0.08, note: 'a graduate with no reason to stay leaves for the city', moves: ['out', 'pph'] },
     leave18: { v: 0.3, note: 'how likely the young are to go: a graduate leaving for the city, someone under 25 set on getting out (times city\'s and goleave\'s chances), and staying away after college (S10-D, Y9)', moves: ['cohort-20-24', 'cohort-25-29', 'out', 'pph'] },
-    back30: { v: 1.6, note: 'how much likelier someone of 28 to 42 with children is to come home (times 0.009 a year; S10-D, Y9)', moves: ['cohort-30-34', 'cohort-35-39', 'cohort-5-9', 'in'] },
-    awayage: { v: [[18, 3], [45, 1.3], [52, 0.25]], note: 'a family is likelier to move away while its head is young, and seldom past 52 (half as likely with a child in high school): [from age, times away\'s chance] (S10-D, Y9)', moves: ['cohort-35-39', 'cohort-30-34', 'cohort-60-64', 'out', 'in', 'surname-n'] },
-    retin: { v: 0.07, note: 'the share of the families who come that are an older couple come to retire (S10-D, Y9)', moves: ['cohort-60-64', 'cohort-65-69', 'in'] },
+    back30: { v: 1.1, note: 'how much likelier someone of 28 to 42 with children is to come home (times 0.009 a year; S10-D, Y9)', moves: ['cohort-30-34', 'cohort-35-39', 'cohort-5-9', 'in'] },
+    awayage: { v: [[18, 3.6], [45, 1.3], [52, 0.4], [68, 0.2]], note: 'a family is likelier to move away while its head is young, and seldom past 52 (half as likely with a child in high school): [from age, times away\'s chance] (S10-D, Y9)', moves: ['cohort-35-39', 'cohort-30-34', 'cohort-60-64', 'out', 'in', 'surname-n'] },
+    retin: { v: 0.045, note: 'the share of the families who come that are an older couple come to retire (S10-D, Y9)', moves: ['cohort-60-64', 'cohort-65-69', 'in'] },
     awaywed: { v: 0.075, note: 'someone who moved away marries out there (half a year, times wedx; S8-B)', moves: ['in'] },
     awaybaby: { v: 0.11, note: 'a couple who live away have a child (half a year, times birthx)', moves: ['in'] },
     awaydiv: { v: 0.012, note: 'a marriage made away comes apart (half a year, times divx)', moves: ['in'] },
@@ -348,7 +348,7 @@
     const T = ST.T, old = p.hh >= 0 ? T.H[p.hh] : null;
     if (old === h) return;
     // The last one out brings what the household had: its savings and its family things.
-    if (old) { old.m = old.m.filter((x) => x !== p.id); ST.hhSince(old); if (old.m.length) ST.HQ.push([old.i, p.id]); if (!old.m.length) { if (old.sav > 0) ST.mv('h', old, 'h', h, old.sav, 'joined'); if (old.hl && old.hl.length) { ST.kset(h, 'hl').hl = (h.hl || []).concat(old.hl); ST.kset(old, 'hl').hl = []; } ST.dissolve(old, 'joined'); } }
+    if (old) { old.m = old.m.filter((x) => x !== p.id); ST.hhSince(old); if (old.m.length) ST.HQ.push([old.i, p.id]); if (!old.m.length) { if (old.sav > 0) ST.mv('h', old, 'h', h, old.sav, 'joined'); if (old.hl && old.hl.length) { ST.kset(h, 'hl').hl = (h.hl || []).concat(old.hl); ST.kset(old, 'hl').hl = []; } if (ST.photosMove) ST.photosMove('h' + old.i, 'h' + h.i); ST.dissolve(old, 'joined'); } }
     p.hh = h.i; h.m.push(p.id);
     // Leaving home (S8-D, Y5): p.lh the first day, from 16 on, in a household with no parent of theirs. A parent moving
     // in the same day (a whole family put in a house one by one) takes it back.
@@ -360,7 +360,7 @@
   // What a household still holds as it ends goes with it (S1.2-C, the law m-gone-cash): out of town with whoever left, or,
   // for an estate, what the heirs were not paid (they are paid from the household first). A debt goes with it too.
   ST.dissolve = (h, why) => {
-    const T = ST.T; if (h.sav) ST.mv('h', h, 'out', null, h.sav, why || 'gone'); ST.mvEnd('h', h, why || 'gone'); h.gone = ST.C.day;
+    const T = ST.T; if (h.sav) ST.mv('h', h, 'out', null, h.sav, why || 'gone'); ST.mvEnd('h', h, why || 'gone'); h.gone = ST.C.day; if (ST.photosMove) ST.photosMove('h' + h.i, ''); // (S11-C: what nobody took is off the wall)
     const pl = h.pl >= 0 ? T.L[h.pl] : null;
     // An owned house left empty keeps its last owner on record (S3-B, R47: l.ow); with the family gone it is the bank's
     // to sell (l.lord -2). A landlord's rentals go to the heirs or the bank (ST.lordGone, sim7.js).
@@ -478,7 +478,7 @@
   // ---- founding the town
   // The simulation's version. Raise it whenever a change makes the same seed give a different town:
   // Rewind can then rebuild a town from its seed only if it was founded with the same version.
-  ST.SIM = 15;
+  ST.SIM = 17;
   // The simulation files after sim4.js. Each one marks itself loaded on its last line; a town is never founded or opened
   // without all of them, because a missing file would quietly give a different town. Each stage adds its own file here.
   ST.SIMFILES = ['sim5', 'sim6', 'sim7', 'sim8', 'sim9', 'sim10', 'sim11', 'sim12', 'sim13'];
@@ -493,7 +493,7 @@
     const T = ST.T = ST.shape('T', { v: 1, sim: ST.SIM, off: OFF, seed: seed, s: seed | 0, name: name || 'Harlow Creek', founded: y0, day: ST.dnum(y0, 3, 1), start: startDay + OFF, P: [], H: [], L: [], E: [], ei: {}, eid: 1, R: [], names: {},
       econ: { x: 1, rec: 0, until: 0 }, council: { mayor: -1, seats: [], issues: [], last: {} }, flags: {}, team: {}, stats: [], wx: { t: 50, k: 'clear', wet: 0 }, paper: 0, fair: {}, lastFlood: ST.dnum(y0, 3, 1) - 700, todo: [], hang: [], follow: [], need: {}, yr: ST.newYr(),
       // (what is filled in below and in X.init, in its order)
-      surn: undefined, sn: undefined, millId: undefined, foundEv: undefined, live: undefined, vd: undefined, G: undefined, D: undefined, W: undefined, cases: undefined, lore: undefined, trad: undefined, roads: undefined, mapW: undefined, mapN: undefined, spent: undefined, leak: undefined, hv: undefined, cen: undefined, bud: undefined, N: undefined, fam: undefined, bank: undefined, BL: undefined, creekIll: undefined, sts: undefined, wxl: undefined, tg: undefined, hk: undefined, chars: undefined, ff: undefined, funRec: undefined, cls: undefined, cz: undefined, pv: undefined, search: undefined, tone: undefined, recs: undefined, cap: undefined, fy: undefined, gr: undefined, wy: undefined, wyH: undefined, seat: undefined, lost: undefined, rec: undefined, stone: undefined, pass: undefined, ed: undefined });
+      surn: undefined, sn: undefined, millId: undefined, foundEv: undefined, live: undefined, vd: undefined, G: undefined, D: undefined, W: undefined, cases: undefined, lore: undefined, trad: undefined, roads: undefined, mapW: undefined, mapN: undefined, spent: undefined, leak: undefined, hv: undefined, cen: undefined, bud: undefined, N: undefined, fam: undefined, bank: undefined, BL: undefined, creekIll: undefined, sts: undefined, wxl: undefined, tg: undefined, hk: undefined, chars: undefined, ff: undefined, funRec: undefined, cls: undefined, cz: undefined, pv: undefined, search: undefined, tone: undefined, recs: undefined, cap: undefined, fy: undefined, gr: undefined, wy: undefined, wyH: undefined, seat: undefined, lost: undefined, rec: undefined, stone: undefined, pass: undefined, ed: undefined, spots: undefined, ph: undefined });
     ST.C = { day: T.day }; Object.assign(ST.C, ST.ymd(T.day));
     lots().forEach((l, i) => { T.L.push(ST.shape('L', { i: i, k: 'lot', n: '', x: l.x, y: l.y, w: l.w, h: l.h, st: l.st, z: l.z, own: -1, hh: [], was: [], b: 0, ab: 0, v: 0 })); });
     const byZ = (z) => T.L.filter((l) => l.z === z);

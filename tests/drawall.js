@@ -67,6 +67,7 @@ function drawList(H) {
   draw('past years', () => UI.paper(A), () => { V.pr = 'all'; });
   (T.cen || []).forEach((r) => draw('census ' + r.y, () => UI.census(A), () => { V.arg = r.y; }));
   ST.W.moves10().forEach((m) => draw('moves ' + m.y, () => UI.moves(A), () => { V.arg = m.y; })); // (S10-D)
+  (T.ph || []).filter((o, i) => i % 5 === 0).forEach((o) => draw('photo ' + o.ev, () => UI.photo(A), () => { V.arg = o.ev; })); // (S11-C)
   T.E.filter((e) => e.m >= 2).slice(-60).forEach((e) => draw('event ' + e.k + ' ' + e.i, () => UI.event(A), () => { V.arg = e.i; }));
   ['recap', 'more', 'records', 'biz', 'families', 'settings', 'groups', 'legends', 'milford'].forEach((k) => draw(k, () => UI[k](A)));
   draw('family', () => UI.family(A), () => { V.arg = adult.bn; });

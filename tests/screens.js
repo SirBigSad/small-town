@@ -2073,7 +2073,7 @@ ST.GUIDE.forEach((c, i) => draw('guide ' + c[0], () => UI.guide(A), () => { V.ar
   const drawIt = (name, fn, set) => { const H2 = DA.harness(ST, T, { quiet: true }); W.use(H2.A); W.cache.clear(); try { return H2.draw(name, () => fn(H2.A), () => set && set(H2.V)); } finally { W.use(A); W.cache.clear(); } };
   const ppl = T.live.map(P), nGift = { kid: 0, grown: 0 };
   // Trained by: someone at work with a mentor at the same place.
-  const ap = ppl.find((q) => q.job && q.job.role !== 'owner' && q.ment >= 0 && P(q.ment) && !P(q.ment).d && P(q.ment).job && P(q.ment).job.pl === q.job.pl && ST.trained(P(q.ment)) > 0); // (a trainer still on the staff there)
+  const ap = ppl.find((q) => q.job && q.job.role !== 'owner' && q.ment >= 0 && P(q.ment) && !P(q.ment).d && P(q.ment).job && P(q.ment).job.role !== 'owner' && P(q.ment).job.pl === q.job.pl && ST.trained(P(q.ment)) > 0); // (a trainer still on the staff there)
   const keep = [];
   const tmp = (o, k, v) => { keep.push([o, k, o[k]]); o[k] = v; };
   try {
@@ -3133,6 +3133,46 @@ ST.GUIDE.forEach((c, i) => draw('guide ' + c[0], () => UI.guide(A), () => { V.ar
   } catch (e) { bad('broke: ' + e.stack.split('\n').slice(0, 3).join(' | ')); } finally { ST.T = T0; ST.C = C0; W.softOn = soft0; W.cache.clear(); }
   if (ST.pack() !== before) bad('the S11-A checks changed the town');
   console.log('S11-A: named bends, places named for people, tellers, ' + n + ' checks.');
+}
+// S11-C (R81, R82, D16): photographs on walls, and faces that show the life behind them.
+{
+  let n = 0; const bad = (w) => { fails++; console.log('FAIL S11-C: ' + w); }, ok = (m, x) => { n++; if (!x) bad(m); }, W = ST.W, F = ST.Faces, before = ST.pack(), T0 = ST.T, C0 = ST.C, soft0 = W.softOn, BAD = /undefined|NaN|\[object|null/, flat = (h) => String(h).replace(/<svg.*?<\/svg>/g, '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
+  try {
+    const TC = ST.T = ST.unpack(ST.pack()), day = TC.day, H2 = DA.harness(ST, TC, { quiet: true, day: day, hour: 23 }), P = (id) => TC.P[id], G = TC.live.map(P).filter((q) => ST.here(q) && !q.aw), YR = 365.25;
+    const dr = (nm, f, set, raw) => { W.use(H2.A); W.cache.clear(); const k = JSON.stringify([H2.V.arg, H2.V.tab]); let h; try { h = H2.draw(nm, () => f(H2.A), () => { if (set) set(H2.V); }); } finally { const o = JSON.parse(k); H2.V.arg = o[0]; H2.V.tab = o[1]; } return raw ? h : flat(h); };
+    const mk = (o) => { const i = TC.eid++, e = Object.assign({ i: i, d: day, h: 7, m: 2, w: [], c: [], x: {}, p: -1 }, o); TC.E.push(e); TC.ei[i] = e; return i; };
+    // Thirty years apart, and the same day twice.
+    G.filter((q) => ST.age(q, day) >= 50).slice(0, 40).forEach((q) => { const a = F.svg(q, 64, { day: Math.round(day - 30 * YR) }), b = F.svg(q, 64, { day: day }); ok('a face did not change in thirty years', a !== b); ok('a face is not the same twice', b === F.svg(q, 64)); ok('hole in a face', !BAD.test(a + b)); });
+    // The haircut the week the papers came: for those a hash gives one, and never for the rest.
+    { let cut = 0, not = 0, said = 0; G.filter((q) => ST.age(q, day) >= 25 && ST.age(q, day) < 60).slice(0, 40).forEach((q, i, all) => { const o = all[(i + 1) % all.length]; mk({ k: 'divorce', w: [q.id, o.id], d: day - 7 }); const s0 = F.looks(q, { day: day - 37 }), s1 = F.looks(q, { day: day }), svg0 = F.svg(q, 64, { day: day - 37 }), svg1 = F.svg(q, 64, { day: day }); if (s1.s.cut === 1) { cut++; if (s0.style !== 'bald') ok('the haircut does not show', svg0 !== svg1 && s0.style !== s1.style); if (F.change(q, day) === 'hair') said++; } else not++; }); ok('nobody cut their hair after a divorce, or everybody did (' + cut + ', ' + not + ')', cut > 5 && not > 2); ok('a haircut nobody would notice', said > 0); }
+    // What a day makes of a face, each on somebody it fits, and gone when it should be.
+    const q = G.find((x) => ST.age(x, day) >= 62 && x.sex === 'm'), st = (d) => F.looks(q, { day: d == null ? day : d }).s;
+    q.hc = [['arm', day - 20]]; ok('no cast', st().cast && !st(day - 30).cast); q.hc = [['arm', day - 60]]; ok('a cast after eight weeks', !st().cast);
+    q.hc = [['ears', day - 900], ['knees', day - 400]]; ok('no hearing aid or cane', st().aid && st().cane && !st(day - 1000).aid); q.drink = 2; q.grief = 90; ok('no red nose or tired eyes', st().red && st().tired); q.drink = 0; q.grief = 0; q.gl = null; ok('red nose with no drink', !st().red && !st().tired);
+    { const m = G.find((x) => x.sp >= 0 && x.ms > TC.start && x.ms < day - 400) || G.find((x) => x.sp >= 0 && x.ms > 0); if (m) ok('no ring on a husband or wife', F.looks(m, { day: day }).s.ring && (m.wid != null || (m.ex && m.ex.length) || !F.looks(m, { day: m.ms - 30 }).s.ring)); }
+    { const j = G.find((x) => x.job && /deputy|police chief/.test(x.job.role)); if (j) ok('no star on the police', F.looks(j).s.wear === 'badge'); }
+    ok('a plain face still draws', !BAD.test(F.svg({ id: 3, sex: 'f', age: 40 }, 40)));
+    // The walls, the picture's own page, and where everybody in it is now.
+    const h0 = TC.H.find((h) => !h.gone && ST.photosAt(TC, 'h' + h.i).length), l0 = TC.L.find((l) => l.biz && ST.photosAt(TC, 'l' + l.i).length); ok('no pictures on any wall', h0 && l0);
+    ok('nothing on the wall at home', /On the wall/.test(dr('s11c hh', (A2) => UI.hh(A2), (V) => { V.arg = h0.i; }))); { const h = dr('s11c place', (A2) => UI.place(A2), (V) => { V.arg = l0.i; }, true); ok('nothing on the wall at a place', /On the wall/.test(h) && /data-act="photo"/.test(h)); }
+    const o = ST.photosAt(TC, 'l' + l0.i).slice().sort((a, b) => b.who.length - a.who.length)[0], dead = P(o.who[0]), pg = () => dr('s11c photo', (A2) => UI.photo(A2), (V) => { V.arg = o.ev; });
+    { const h = pg(); ok('the picture’s page: ' + h.slice(0, 300), o.who.every((id) => h.indexOf(ST.full(P(id)).split(' ')[0]) >= 0) && / then/.test(h) && /On the wall at/.test(h) && !BAD.test(h)); if (process.env.SHOW) console.log(h); }
+    { const d0 = dead.d, dn = TC.live.slice(); dead.d = Math.max(o.d + 1, day - 400); W.cache.clear(); ok('a picture does not say who has died', new RegExp('Died in ' + ST.year(dead.d)).test(pg())); dead.d = d0; TC.live = dn; }
+    { const a0 = o.at; o.at = ''; ok('a picture in no place', /Not on a wall now/.test(pg())); const f = mk({ k: 'fire', w: [G[0].id], p: h0.pl, m: 3, x: { cause: 'old wiring', what: 'the house' } }); o.lost = f; ok('a burned picture', /Lost in the fire of/.test(pg())); delete o.lost; o.at = a0; }
+    ok('an old picture nobody kept', /Nobody kept it/.test(dr('s11c none', (A2) => UI.photo(A2), (V) => { V.arg = 1e8; })));
+    ok('no picture on the day’s page', /The picture/.test(dr('s11c event', (A2) => UI.event(A2), (V) => { V.arg = o.ev; })));
+    { const p = P(o.who.find((id) => !P(id).d && ST.age(P(id), day) > 14) || G[0].id), h = dr('s11c story', (A2) => UI.person(A2), (V) => { V.arg = p.id; V.tab = 'life'; }); ok('no years on the Story tab: ' + ST.full(p) + ' ' + h.slice(0, 900), /Through the years/.test(h) && /In the picture/.test(h)); }
+    // Every new kind reads whole, with every way a picture is taken and comes down.
+    const cap = TC.ph.map((x) => TC.ei[x.ev]).reduce((m, e) => { m[e.k] = m[e.k] || e.i; return m; }, {}), a = G.find((x) => ST.age(x, day) > 30), b = G.find((x) => x !== a && ST.age(x, day) > 30), es = [];
+    Object.keys(cap).forEach((k) => ['h', 'l', ''].forEach((at, i) => es.push(mk({ k: 'photo', m: 1, w: [a.id], p: at === 'l' ? l0.i : -1, c: [cap[k]], x: { ph: cap[k], by: i ? b.id : -1, at: at } }))));
+    const px = cap[Object.keys(cap)[0]], tk = mk({ k: 'tookover', w: [b.id, a.id], p: l0.i, x: { how: 'bought' } }), cl = mk({ k: 'closed', w: [b.id], p: l0.i, m: 3, x: { name: 'Earl’s Diner' } });
+    [[tk, {}, [b.id]], [tk, { to: a.id, mad: 5, n: 3 }, [a.id, b.id]], [cl, { cl: 1 }, []], [cl, { cl: 1, to: a.id, n: 4 }, [a.id]], [tk, { co: 1, to: a.id }, [a.id]]].forEach((z) => es.push(mk({ k: 'photodown', m: 1, w: z[2], p: l0.i, c: [z[0], px], x: Object.assign({ ph: px, n: 1, mad: 0 }, z[1]) })));
+    es.push(mk({ k: 'heirloom', w: [a.id, b.id], x: { thing: '', ph: px } }));
+    [false, true].forEach((soft) => { W.softOn = soft; W.cache.clear(); es.forEach((i) => { const e = TC.ei[i], t = ST.text(e); if (process.env.SHOW && soft) console.log('  ' + t + ' | ' + W.headline(e)); ok('text of ' + e.k + ': ' + t, t.length > 15 && !BAD.test(t) && !/ {2}|\.\./.test(t) && !BAD.test(W.headline(e))); }); });
+    { const d = ST.diary(a, day, { day: day, hour: 23 }).map((z) => z.t).join(' '); ok('hole in a diary: ' + d.slice(0, 200), !BAD.test(d)); }
+  } catch (e) { bad('broke: ' + e.stack.split('\n').slice(0, 3).join(' | ')); } finally { ST.T = T0; ST.C = C0; W.softOn = soft0; W.cache.clear(); }
+  if (ST.pack() !== before) bad('the S11-C checks changed the town');
+  console.log('S11-C: photographs, and faces that show a life, ' + n + ' checks.');
 }
 // S11-B (R80, D76): the Ledger's editor, editorials, letters, classifieds, the board by the door.
 {
