@@ -97,6 +97,8 @@
       if (d.born.length) h += '<div class="dec-born"><span class="t-small faint">Born here then · ' + ST.num(d.bornN) + '</span><div class="dec-faces">' + d.born.map((id) => btn('person', id, 'dface', face(P(id), 34, { ring: false }), ST.full(P(id)))).join('') + (d.bornN > d.born.length ? '<span class="face more" style="--sz:34px">+' + (d.bornN - d.born.length) + '</span>' : '') + '</div></div>';
       // The census of the decade (S1.2-A): the founding count in the first decade, then each April 1 of a year ending in 0.
       (ST.T.cen || []).forEach((r) => { if (Math.floor(r.y / 10) * 10 === d.d) h += UI.census(A, r.y); });
+      // 2020 has a chapter of its own (S10-C, R73).
+      if (d.d === 2020) { const c = W.y2020(); if (c) h += '<div class="y2020"><div class="lbl">2020</div><p class="ctext">' + esc(c.line) + '</p><div class="list">' + c.rows.map((r) => LOOK.row({ act: 'event', arg: r.ev, icon: 'clock', title: esc(r.t), sub: esc(r.sub) })).join('') + '</div></div>'; }
       // The class reunions of the decade (S8-B, R38).
       if (d.reun.length) h += '<div class="dec-may"><span class="t-small faint">Class reunions</span><div class="fchips fwrap">' + d.reun.map((e) => btn('event', e.i, 'chip', esc('’' + String(e.x.y).slice(2) + ', ' + e.x.yr + ' years on'), 'Class of ' + e.x.y + ', ' + e.x.yr + ' years on')).join('') + '</div></div>';
       if (d.years.length) h += LOOK.chips(d.years.map((y) => [y, String(y)]), null, 'year', 'dec-years');

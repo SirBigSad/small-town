@@ -39,7 +39,7 @@ Script order (see `src/index.html`): palettes, data, yard, sim1, sim2, sim3, sim
 | `src/sim9.js` | Secrets and talk: old talk, confidings, lies, seen, witnesses, leverage, the officer, names that stick, town characters |
 | `src/sim10.js` | Lives: dreams, drinking and sobriety, sickness and care, funerals, family feuds, babies, hidden fathers, the ones who left, sixteen, the hard house, searches, timing of a life |
 | `src/sim11.js` | Churches, graves, the town's mood, Friday nights, the fair, summer jobs, the time capsule, farms, the union and the strike |
-| `src/sim12.js` | The weather's memory and records, droughts, floods and the buyout, world days, the draft; what houses have, the supercenter and chains, the county, manners by the decade (S10) |
+| `src/sim12.js` | The weather's memory and records, droughts, floods and the buyout, world days, the draft; what houses have, the supercenter and chains, the county, manners by the decade; newcomers, strangers on Route 9, 2020 (S10) |
 | `src/sim13.js` | Daybooks `l.db`, catching up only when touched (`X.catchUp`), little things `ST.lt`. Loads after every other sim file |
 | `src/view.js`, `src/view2.js` | Turning the simulation into words: `ST.text`, digest, stories, talk, diaries. Pronouns only through `ST.pro` |
 | `src/close.js` | `ST.Z`, the close-ups (day strip, errands, counts, register). Display only: never the dice, never writes `T`, never in a worker |

@@ -94,11 +94,13 @@
       if (T.H[p.hh].cg >= 0 && p.t[TR.faith] > 45 && off(T, p, C.day)) { const was = p.pw; p.pw = Math.min(520, was + step); if (was < 8 && p.pw >= 8) miss.push(p); }
       else if (p.pw) p.pw = 0;
     }
+    // (2020, S10-C, R73: the service is in the parking lot, everyone in their own car with the windows down.)
+    const lot = ST.lockOn();
     for (let k = 0; k < 2; k++) {
-      const s = in2[k]; if (s.length < 2) continue;
+      const s = in2[k]; if (s.length < 2 || lot) continue;
       for (let n = 0; n < 2; n++) { const a = s[ri(s.length)], b = s[ri(s.length)]; if (a === b || a.hh === b.hh) continue; ST.bump(a, b, 1.5, 1); if (ch(a.t[TR.nosy] / 260)) ST.gossip(a, b); }
     }
-    for (let i = 0; i < miss.length; i++) visit(T, miss[i]);
+    if (!lot) for (let i = 0; i < miss.length; i++) visit(T, miss[i]);
   });
   // Why they stopped: the low stretch, the drinking, the loss, the illness (the newest on record), else -1.
   const whyOff = (T, p) => { const c = [p.low && p.lw >= 2 ? p.why.low : null, p.drink >= 2 ? p.why.drinking : null, p.gl && p.gl.length ? p.why.grief : null, p.ill ? p.ill.ev : null]; for (let i = 0; i < c.length; i++) if (c[i] != null && c[i] > 0 && T.ei[c[i]]) return c[i]; return -1; };
@@ -544,7 +546,7 @@
     const e = X.hold(ev('farmauction', mgr ? [o.id, mgr.id] : [o.id], { m: 3, h: 10, p: l.i, c: kc(T, [h.why.land, recentE(T, ST.dryEv(T), 3), T.econ.rec, h.why.broke, o.why.biz, l.biz.ev, T.foundEv]).slice(0, 3), x: { ac: l.ac, fam: l.fam, fd: h.fd, v: V, y: l.fs > 0 ? ST.year(l.fs) : 0 }, f: -3 }));
     ST.mem(o, e, -3);
     const pals = T.live.map(P).filter((q) => q !== mgr && q.hh !== o.hh && ageAt(q, C.day) >= 21 && ageAt(q, C.day) < 80 && !q.ill && !q.jail && q.t[TR.kind] > 45 && ST.aff(q, o) > 20);
-    if (pals.length >= 6 && ch(0.35 * (ST.TEST.penny || 1))) {
+    if (pals.length >= 6 && ch(0.35 * (ST.TEST.penny == null ? 1 : ST.TEST.penny))) {
       const top = X.ranked(pals, (q) => ST.aff(q, o) + q.t[TR.kind] / 2, 20).slice(0, 12);
       const pe = X.hold(ev('pennyauction', [o.id].concat(top.map((q) => q.id)), { m: 4, h: 11, p: l.i, c: [e], x: { n: pals.length, fam: l.fam }, f: 3 }));
       ST.kset(h, 'fd').fd = 0; delete h.why.land;

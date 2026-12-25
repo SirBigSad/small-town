@@ -155,6 +155,12 @@ if (T.seat) {
   console.log('In ' + hs.length + ' homes now: ' + ST.D.TECH.map((t) => t[0] + ' ' + c(t[1])).join(', ') + '. By decade the country had: ' + [1970, 1980, 1990, 2000, 2010, 2020].map((y) => { const w = ST.WY(y); return y + ' color ' + w.tv + ' cable ' + w.cable + ' pc ' + w.pc + ' net ' + w.net + ' cell ' + w.cell + ' smart ' + w.smart; }).join('; '));
   console.log('First color sets: ' + yr('firsttv') + '. Supercenter ' + yr('bigbox') + ', chain ' + yr('chainbuy') + ', bank bought ' + yr('bankbought') + ', notices ' + yr('cutback') + ', lost ' + yr('serviceloss') + '. County races ' + T.E.filter((e) => e.k === 'countyrace').map((e) => ST.year(e.d) + (e.x.won ? ' won' : ' lost')).join(', ') + '.');
 }
+// Newcomers, Route 9 and 2020 (S10-C).
+if (T.pass) {
+  const why = {}; T.E.forEach((e) => { if (e.k === 'arrived') why[e.x.why || 'none'] = (why[e.x.why || 'none'] || 0) + 1; }); const ox = T.live.map((i) => T.P[i].ox).filter((v) => v > 0), n = (k) => T.E.filter((e) => e.k === k).length;
+  console.log('Newcomers by reason: ' + Object.keys(why).map((k) => k + ' ' + why[k]).join(', ') + '; followed ' + n('kinfollowed') + '. Still from away: ' + ox.length + ' (' + ox.filter((v) => v >= 20).length + ' not from here). First outsider with a seat: ' + (T.E.filter((e) => e.k === 'firstoutsider').map((e) => ST.year(e.d)).join() || 'none'));
+  console.log('Route 9 now: ' + (T.pass.map((o) => o.n + ' (' + o.k + ', ' + o.from + ', ' + o.seen + ')').join(', ') || 'nobody') + '; stayed ' + n('roadstay') + '. 2020: home ' + n('rodeitout') + ', masks ' + n('masksfight') + ', died of the virus ' + T.P.filter((p) => p.cz === 'the virus').length);
+}
 // Money in and out of town last year (S0.7-A): a copy plays one year with the ledger on; the real town is left as it was.
 if (ARGS.indexOf('--ledger') >= 0) {
   const LED = require('./ledger.js'), keepT = ST.T, keepC = ST.C;

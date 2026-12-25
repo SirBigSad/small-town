@@ -193,11 +193,14 @@
     const famHtml = '<div class="famline' + (fl.ids.length === 1 ? ' one' : '') + '">' + (fl.ids.length ? '<span class="famfaces">' + fl.ids.map((id) => btn('person', id, 'ff', face(P(id), 28, { ring: false }), ST.full(P(id)))).join('') + '</span>' : '') + '<span class="t">' + UI.linked(fl.text) + '</span></div>';
     // The family name they were born with (S3-A, R26): tap it for everyone born with it.
     const fn = W.famName ? W.famName(p) : null, fnHtml = fn ? '<div class="famname">' + btn('glance', 'fam:' + fn.ln, 'fnlink', esc(fn.line)) + '</div>' : '';
+    // Where they came from and why (S10-C, R76), and whether the town counts them as its own yet; home again for 2020 (R73).
+    const cw = gone ? null : W.cameHow(p), ro = gone ? null : W.rodeOut(p);
+    const cameHtml = (cw ? '<div class="came">' + (cw.ev > 0 ? btn('event', cw.ev, 'fnlink', esc(cw.t)) : '<span class="faint">' + esc(cw.t) + '</span>') + (cw.tag ? ' <span class="tag">' + cw.tag + '</span>' : '') + '</div>' : '') + (ro ? '<div class="came">' + btn('event', ro.i, 'fnlink', 'Came home in ' + ST.year(ro.d) + ' to ride it out') + '</div>' : '');
     const ll = W.landlord ? W.landlord(p) : null; // a landlord's houses (S3-B, R48)
     // What the town calls them (S6-C, R27): a tag chip under the name; tap it for the story. Only you know when it was never true.
     const tl = gone || !W.tagLine ? null : W.tagLine(p);
     const tagHtml = tl ? '<div class="nametag"><span class="faint">People call ' + him(p) + '</span> ' + (tl.r >= 0 ? btn('rumor', tl.r, 'tagchip', esc(tl.text)) : tl.ev > 0 && T.ei[tl.ev] ? btn('event', tl.ev, 'tagchip', esc(tl.text)) : '<span class="tagchip">' + esc(tl.text) + '</span>') + (tl.wrong ? '<div class="sub"><span class="tag sec">Only you know</span> It was never true.</div>' : '') + '</div>' : '';
-    h += '<div class="ph">' + face(p, 104) + '<div class="sub">' + esc(jl) + LOOK.roleTags(p, jl) + '</div>' + (ll ? '<div class="sub faint">' + esc(ll) + '</div>' : '') + famHtml + fnHtml + tagHtml + (nl ? '<div class="sub faint">' + esc(nl) + '</div>' : '')
+    h += '<div class="ph">' + face(p, 104) + '<div class="sub">' + esc(jl) + LOOK.roleTags(p, jl) + '</div>' + (ll ? '<div class="sub faint">' + esc(ll) + '</div>' : '') + famHtml + fnHtml + cameHtml + tagHtml + (nl ? '<div class="sub faint">' + esc(nl) + '</div>' : '')
       + (gone ? '' : '<div class="acts">' + btn('follow', p.id, 'btn ' + (fol ? 'following' : 'primary'), icon('heart', fol ? 'sm heart-fill' : 'sm') + '<span>' + (fol ? 'Following' : 'Follow') + '</span>', (fol ? 'Stop following ' : 'Follow ') + ST.full(p)) + '</div>') + '</div>';
     if (q) h += '<p class="quote-big center">' + esc(q) + '</p>';
     else if (p.d) h += '<div class="note">' + (p.dEv && T.ei[p.dEv] ? UI.linked(ST.text(T.ei[p.dEv], UI.LINK)) : 'Died away from here.') + '</div>';

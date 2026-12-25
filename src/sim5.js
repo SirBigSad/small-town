@@ -395,7 +395,8 @@
     'vfdretire', 'reunion', 'pit', 'firstkiss', 'vote', 'wander', 'wedding',
     'search', 'found', 'leftwith', 'policecall', 'hardhouse',
     'champion', 'auction', 'fairqueen', 'derby', 'capsule', 'capsuleopen', 'harvestbee', 'farmauction', 'pennyauction', 'unionvote', 'strike', 'crossed',
-    'recordwx', 'wellsdry', 'creeklow', 'bench', 'worldday', 'worldpeace', 'draftnight', 'memorial'];
+    'recordwx', 'wellsdry', 'creeklow', 'bench', 'worldday', 'worldpeace', 'draftnight', 'memorial',
+    'stranger', 'firstoutsider', 'lockdown', 'masksfight', 'lotchurch', 'openagain', 'notback'];
   ST.KCHK.push((T) => {
     const a = ST.K(T).at; if (!a || a.day !== T.day) return null;
     for (let n = 0; n < ATH.length; n++) {

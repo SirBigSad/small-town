@@ -362,6 +362,7 @@
     h += ids.length ? '<div class="list">' + ids.slice(0, lim(A, 10)).map((p) => prow(p, ST.nowLine(p, snap.where[p.id]))).join('') + '</div>' + moreBtn(A, ids.length, 10, 'people') : '<div class="note">' + (b && b.closed ? 'Closed. Nobody has been inside in a while.' : 'Nobody here right now.') + '</div>';
     if (talkers.length >= 2) h += btn('listenpl', l.i, 'wide solid', svg('ear', 20) + 'Listen in');
     // Regulars (S1-B): who usually turns up here, and since when.
+    { const rf = ST.roadFolk(l); if (rf.length) h += shead(l.k === 'diner' ? 'Regulars from the road' : 'From the road') + '<div class="list">' + rf.map((x) => { const s = '<span>' + esc(x.t) + '<br><span class="mut">' + esc(x.sub) + '</span></span>'; return T.ei[x.ev] ? btn('event', x.ev, 'kv', s, x.t) : '<div class="kv">' + s + '</div>'; }).join('') + '</div>'; } // (S10-C, R77)
     if (ST.W && ST.W.regulars) { const rg = ST.W.regulars(l); if (rg.length) h += shead('Regulars · ' + rg.length) + '<div class="list">' + rg.slice(0, lim(A, 12)).map((x) => prow(x.p, x.when + ', since ' + x.since)).join('') + '</div>' + moreBtn(A, rg.length, 12, 'people'); }
     // Its books (S1.5-B, D111): this year so far, from the place's own daybook, and last year beside it. Shown above the
     // staff lists, so it is not lost under a long list (the mill). A shop writes up its month on one day of the month, so

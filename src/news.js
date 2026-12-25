@@ -17,6 +17,8 @@
       { t: 'Small talk uses real numbers: prices from when they were young, the worst winter they lived through.', try: 'Open the diner’s page and tap Listen in, on a few different days, when someone over 60 is there.' },
       { t: 'Televisions, party lines and phones arrive one house at a time, and manners change by decade.', try: 'Open any house: Belongings says what it has. On Today, “Who has what” counts the homes. Then open someone over 70, Details, and look for “Thinks it’s a scandal” under what they have heard.' },
       { t: 'Main St against the world: the supercenter, chain stores, a bank bought from outside, and services the county takes away.', try: 'On the Town tab look for “What the town has lost”. Then open Work and money and scroll to “What came from outside”.' },
+      { t: 'Newcomers come for a reason and stay “not from here” for years; strangers pass through on Route 9.', try: 'Find a family that moved in lately: under the name it says when they came and why. Then open the diner’s page and look for “Regulars from the road” (not every town has one right now).' },
+      { t: '2020 has its own chapter in Past years.', try: 'In News, Past years, scroll to the 2020s and read the 2020 chapter: who came home, church in the parking lot, the masks. Tap a row.' },
       'Not yet tried on a phone.'
     ]
   };

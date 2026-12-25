@@ -1951,3 +1951,7 @@ body.lefty .cdeck .dctrl { flex-direction: row; }
 .list.wrapsub .sub1 { white-space: normal; line-height: 1.35; overflow: visible; }
 .maplegend .legbtn { pointer-events: auto; display: flex; align-items: center; gap: var(--s-2); min-height: 32px; padding: 0; background: none; border: 0; font: inherit; color: var(--frog); text-align: left; }
 .maplegend .legbtn i.sgn { width: 9px; height: 7px; border-radius: 1px; background: #F2EBD6; }
+/* where someone came from (S10-C), and the 2020 chapter */
+.came { margin: var(--s-1) auto 0; text-align: center; font: 400 13px/18px var(--f-ui); }
+.came .fnlink { background: none; border: 0; padding: 4px 8px; min-height: 32px; font: 600 13px/18px var(--f-ui); color: var(--frog); }
+.y2020 { margin-top: 12px; }

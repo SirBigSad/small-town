@@ -183,6 +183,7 @@
     stoplight: 'a stoplight at Main and Church', levy: 'the school levy', taxbreak: 'a tax break for the mill', curfew: 'a curfew for teenagers', levee: 'a levee along the creek',
     dollar: 'a permit for a dollar store', park: 'new playground equipment for the park', deputy: 'hiring a second deputy', pool: 'a town swimming pool', sundays: 'Sunday liquor sales',
     bypass: 'a resolution against the highway bypass', sidewalks: 'new sidewalks on Maple St', siren: 'a tornado siren', merge: 'fighting the school merger',
+    masks: 'a mask rule in the shops and the town hall', // (S10-C, R73: raised only by the lockdown)
     fireworks: 'paying for the Fourth of July fireworks', leash: 'a leash law', trucks: 'banning mill trucks from Main St', chickens: 'allowing backyard chickens', tower: 'a cell tower by the school', noise: 'a noise rule after 10 pm', taxup: 'raising property taxes', taxdown: 'cutting property taxes',
     eyesore: 'making owners fix up run-down houses', cleanup: 'making the mill clean up the creek',
     buyout: 'buying out the houses the creek keeps flooding', // (S10-A, R72: raised only when houses go under twice in a dozen years)

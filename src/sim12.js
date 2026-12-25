@@ -2,7 +2,7 @@
 // change here raises ST.SIM. S10-A: every year has a character of its own and the town keeps its records (R71), a
 // drought can last and a flood leaves marks (R72), where everybody was on the days the whole country stopped (R70),
 // and the draft and the boys who went (R68). S10-B: what the
-// years bring into a house (R69), Main St against the world (R55), the county (R74), and manners by the decade (R75). Loaded after sim11.js, before sim13.js.
+// years bring into a house (R69), Main St against the world (R55), the county (R74), and manners by the decade (R75). S10-C: newcomers (R76), strangers on Route 9 (R77) and 2020 (R73). Loaded after sim11.js, before sim13.js.
 (function (ST) {
   'use strict';
   const D = ST.D, X = ST.X, TR = D.TR, ch = ST.ch, ri = ST.ri, rnd = ST.rnd, pick = ST.pick;
@@ -542,6 +542,215 @@
     if (!a || !ch(0.12)) return null; ST.bump(a, b, -5, -2); return a.b <= b.b ? [a.id, b.id] : [b.id, a.id];
   };
 
+  // ======================= Newcomers (R76) =======================
+  // Nobody comes for no reason. p.came is the reason (kin, wife, hire, plant, cheap, remote; follow the brother or sister
+  // who came after them, wed someone brought home, road a stranger who stayed), p.from the town they left, and p.ox how
+  // much of an outsider they still are: 60 to 90 the day they come, less every January 1, and much less for marrying
+  // someone from here, for children in the school or for a seat on the council. 0 for everyone born here or here first.
+  const CHEAPK = { foreclosed: 1, recession: 1, layoffs: 1, nplant: 1, millclosed: 1, shiftcut: 1, underwater: 1, movedaway: 1, left: 1 };
+  const OPENK = { opened: 1, retired: 1, lastshift: 1, fired: 1, walkedoff: 1, tookover: 1, expand: 1, promoted: 1, millshift: 1, death: 1 };
+  const last = (T, f, days) => { const d0 = ST.C.day - days; for (let i = T.E.length - 1; i >= 0; i--) { const e = T.E[i]; if (e.d < d0) break; if (f(e)) return e.i; } return -1; };
+  const found = (T) => (okE(T, T.foundEv) ? T.foundEv : -1);
+  // Why the one who was here first is here: their own coming, their house, their wedding or their work, else the founding.
+  const rootOf = (T, r) => {
+    let b = -1, s = 0; const RK = { arrived: 4, returned: 3, boughthome: 2, wedding: 2, builthome: 2, hired: 1, opened: 2 };
+    for (let i = T.E.length - 1; i >= 0; i--) { const e = T.E[i], k = RK[e.k]; if (k > s && e.w.indexOf(r.id) >= 0) { s = k; b = e.i; if (s === 4) break; } if (e.d < r.arr) break; }
+    return b > 0 ? b : okE(T, r.bEv) ? r.bEv : found(T);
+  };
+  // What left the place short of a hand: the shop's opening, someone's last day, a second shift.
+  const openOf = (T, l) => { let e = last(T, (x) => x.p === l.i && OPENK[x.k], 1100); if (e < 0 && l.biz && okE(T, l.biz.ev)) e = l.biz.ev; return e > 0 ? e : found(T); };
+  // Someone whose brother or sister may still turn up: nobody here is their mother or father.
+  const noFolk = (T, r) => r.pa[1] < 0 && (r.pa[0] < 0 || (P(r.pa[0]).off && P(r.pa[0]).kids.length < 4));
+  ST.whyCome = (role, pl) => {
+    const T = ST.T, C = ST.C; if (role && pl) return { k: 'hire', l: pl, c: [openOf(T, pl)] };
+    const kin = [], jobs = [];
+    for (let i = 0; i < T.live.length; i++) { const p = P(T.live[i]), a = age(p); if (a >= 21 && a < 50 && here(p) && !p.jail && noFolk(T, p) && HH(p) && HH(p).sav > 3000) kin.push(p); }
+    for (let i = 0; i < T.L.length; i++) { const l = T.L[i]; if (!l.biz || l.biz.closed) continue; const o = ST.rolesOpen(l).filter((x) => x !== 'owner' && !D.COLLEGE[x]); if (o.length) jobs.push([l, o[0]]); }
+    const plant = last(T, (e) => e.k === 'nplantopen', 1800), cheap = last(T, (e) => CHEAPK[e.k], 1100), rem = C.y >= 2010, net = rem ? (okE(T, T.flags.lock) ? T.flags.lock : found(T)) : -1;
+    const hv = T.hv || 1, W = [['kin', kin.length ? 40 : 0], ['hire', jobs.length ? 30 : 0], ['wife', kin.length ? 15 : 0], ['plant', plant > 0 ? 12 : 0], ['cheap', cheap > 0 ? (hv < 0.85 ? 20 : hv < 1 ? 10 : 4) : 0], ['remote', rem ? (C.y >= 2020 ? 12 : 5) : 0]];
+    let s = 0; W.forEach((w) => { s += w[1]; }); let r = rnd() * (s || 1), k = s ? 'kin' : 'cheap';
+    for (let i = 0; i < W.length; i++) { if (!W[i][1]) continue; k = W[i][0]; r -= W[i][1]; if (r < 0) break; }
+    if (k === 'kin' || k === 'wife') { const q = kin[ri(kin.length)]; return { k: k, r: q, c: [rootOf(T, q)] }; }
+    if (k === 'hire') { const j = jobs[ri(jobs.length)]; return { k: k, l: j[0], role: j[1], c: [openOf(T, j[0])] }; }
+    return { k: k, c: [k === 'plant' ? plant : k === 'remote' ? net : cheap > 0 ? cheap : found(T)] };
+  };
+  // A brother or sister of r, from the mother they share, who never lived here: made once, and the next one is hers too.
+  ST.sibFrom = (r, sex, ln) => {
+    const T = ST.T, C = ST.C, mo = r.pa[0] >= 0 ? P(r.pa[0]) : null, kids = mo ? mo.kids.map(P) : [r], day0 = C.day - Math.round(20.5 * 365.25);
+    let b = 0; const sg = ch(0.5) ? 1 : -1, g0 = 560 + ri(1500);
+    for (let n = 0; n < 24 && !b; n++) {
+      const x = r.b + (n % 2 ? -sg : sg) * (g0 + Math.floor(n / 2) * 400); if (x > day0 || C.day - x > 60 * 365) continue;
+      if (kids.some((k) => Math.abs(k.b - x) < 500) || (mo && (x - mo.b < 18.5 * 365.25 || x - mo.b > 43 * 365.25))) continue; b = x;
+    }
+    if (!b) { const p = ST.mkPerson({ sex: sex, ln: ln, b: Math.min(day0, r.b + sg * g0), arr: C.day }); return p; } // (a cousin, near enough)
+    let m = mo;
+    if (!m) {
+      m = ST.mkPerson({ sex: 'f', ln: r.bn, b: Math.min(b, r.b) - Math.round((19 + rnd() * 6) * 365.25), arr: C.day });
+      m.off = 1; m.aw = C.day; m.awWhy = 'away'; m.st = 'home'; m.edu = 1; m.bn = pick(D.L); m.kids.push(r.id); r.pa = [m.id, -1];
+    }
+    const p = ST.mkPerson({ sex: sex, ln: ln, b: b, pa: [m.id, -1], arr: C.day }); m.kids.push(p.id); return p;
+  };
+  // Marks the family that just came: where from, why, and how far from home they are. Returns what the event keeps.
+  ST.newcomers = (mem, lead, W, x) => {
+    const T = ST.T, from = W.from || (W.r && W.r.from ? W.r.from : pick(D.FARTOWN)), near = W.k === 'kin' || W.k === 'wife' || W.k === 'follow' ? 12 : 0;
+    mem.forEach((p) => { const a = age(p); p.ox = a < 5 ? 10 : a < 18 ? 35 : 60 + ri(31) - near; if (a >= 18) { p.from = from; p.came = W.k; } });
+    x.why = W.k; x.from = from; if (W.r) x.kin = W.r.id; if (W.l) x.at = W.l.i; else if (W.k === 'plant' && T.N) x.town = T.N.name; return x;
+  };
+  ST.settleIn = (lead, W, e) => {
+    const T = ST.T, C = ST.C; if (W.fol) T.ei[e].m = 1;
+    if (W.r) { const s = W.k === 'wife' && lead.sp >= 0 ? P(lead.sp) : lead, o = s === lead ? (lead.sp >= 0 ? P(lead.sp) : null) : lead; ST.bump(s, W.r, 45 + ri(25), 50); if (o) ST.bump(o, W.r, 14, 14); if (W.r.sp >= 0) ST.bump(s, P(W.r.sp), 12, 12); }
+    if (!W.fol && ch(0.3)) { X.hold(e); ST.todo(C.day + 365 + ri(1096), 'kinfollow', { p: lead.id, e: e }); }
+  };
+  ST.TODO.kinfollow = (t) => {
+    const T = ST.T, p = P(t.p); if (!p || !here(p) || p.jail || age(p) > 58 || !okE(T, t.e) || !HH(p) || HH(p).sav < 0) return;
+    if (!noFolk(T, p)) return; const h = ST.arrive('', null, { k: 'follow', r: p, c: [t.e], fol: 1 }); if (!h) return;
+    const q = P(h.m[0]); ev('kinfollowed', [p.id, q.id], { m: 2, p: h.pl, c: [t.e], f: 2 });
+  };
+  // Hard times take a family away, and the brother or sister who came for them, or before them, has less to stay for.
+  ST.clanGo = (ad, e) => {
+    const T = ST.T, F = T.flags; if (!(T.econ.rec || F.millClosed || F.millShaky)) return;
+    for (let i = 0; i < ad.length; i++) { if (!ad[i].came) continue; const s = ST.sibs(ad[i]).map((x) => (typeof x === 'number' ? P(x) : x)).find((q) => q && here(q) && q.came); if (s) { if (ch(0.35)) { X.hold(e); ST.todo(ST.C.day + 60 + ri(240), 'clango', { p: s.id, e: e }); } return; } }
+  };
+  ST.TODO.clango = (t) => {
+    const T = ST.T, p = P(t.p); if (!p || !here(p) || !okE(T, t.e)) return; const h = HH(p); if (!h || h.gone || h.tmp) return;
+    if (h.m.map(P).some((q) => (q.job && q.job.role === 'owner') || q.jail || age(q) >= 70 || T.council.seats.indexOf(q.id) >= 0)) return;
+    ST.leaveHH(h, 'to be near family', [t.e]);
+  };
+  // A little less of an outsider every year (no dice), and once in a while a family that has grown to eight grown-ups
+  // here puts its money together and opens a shop.
+  ST.hook('year', (y) => {
+    const T = ST.T, C = ST.C, clan = {};
+    for (let i = 0; i < T.live.length; i++) {
+      const p = P(T.live[i]); if (p.came && p.pa[0] >= 0 && age(p) >= 18) { const c = clan[p.pa[0]] = clan[p.pa[0]] || []; if (HH(p)) HH(p).m.forEach((id) => { if (c.indexOf(id) < 0 && age(P(id)) >= 18) c.push(id); }); p.kids.forEach((id) => { if (c.indexOf(id) < 0 && here(P(id)) && age(P(id)) >= 18) c.push(id); }); }
+      if (!p.ox) continue;
+      const sch = age(p) < 18 || p.kids.some((k) => { const c = P(k); return here(c) && c.hh === p.hh && age(c) >= 5 && age(c) < 18; });
+      p.ox = Math.max(0, p.ox - (sch ? 5 : 3) - (y - ST.year(p.arr) === 10 ? 15 : 0));
+    }
+    for (const k in clan) {
+      if (clan[k].length < 8 || !ch(0.1)) continue;
+      let b = null; clan[k].map(P).forEach((p) => { const h = HH(p); if (p.came && !p.jail && age(p) < 60 && !(p.job && p.job.role === 'owner') && h && h.sav > 9000 && (!b || h.sav > HH(b).sav)) b = p; });
+      if (b) ST.startBiz(b, HH(b), rootOf(T, b));
+    }
+  });
+  const wed0 = X.onWedding;
+  X.onWedding = (p, q, e) => { wed0(p, q, e); if (p.ox && !q.ox) p.ox = Math.max(0, p.ox - 20); else if (q.ox && !p.ox) q.ox = Math.max(0, q.ox - 20); };
+  // What being from somewhere else costs a candidate in v's eyes: the more so the more v holds with the old ways.
+  ST.oxPts = (v, c) => (v.hh === c.hh || v.ox > 30 ? 0 : c.ox * v.t[TR.trad] / 700);
+  ST.newSeats = (e, inn) => {
+    const T = ST.T;
+    inn.forEach((id) => { const p = P(id); if (!p.ox) return; if (p.ox > 40 && !T.flags.outsider && !p.nat) T.flags.outsider = X.hold(ev('firstoutsider', [id], { m: 4, h: 21, p: T.ei[e].p, c: [e], x: { from: p.from }, f: 1 })); p.ox = Math.max(0, p.ox - 20); });
+  };
+
+  // ======================= Strangers on Route 9 (R77) =======================
+  // T.pass (6 at most): people passing through, who are not people of the town: { n: their name, from, k: 'regular' (j: a
+  // trucker or a salesman, eats at the diner every second Thursday), 'family' (their car gave out: three nights at the
+  // motel) or 'drifter' (sleeps in the park), since, at: the place, seen: how many times, ev: the day somebody first
+  // noticed them ('stranger', kept while they come), until: their last day }.
+  const roadF = (T) => ST.WY(ST.C.y).road * (T.flags.bypassOpen ? 0.4 : 1);
+  const openL = (T, k) => T.L.find((l) => l.k === k && l.biz && !l.biz.closed);
+  const letGo = (T, o) => { const e = T.ei[o.ev]; if (e) e.keep = 0; };
+  ST.drifterNow = () => { const T = ST.T, day = ST.C.day; if (T.pass) for (let i = 0; i < T.pass.length; i++) if (T.pass[i].k === 'drifter' && T.pass[i].since <= day && T.pass[i].until >= day) return T.pass[i]; return null; };
+  const plural = (n) => n + (/(s|x|z|ch|sh)$/.test(n) ? 'es' : 's');
+  function newPass(T, C) {
+    const r = rnd(), reg = T.pass.filter((o) => o.k === 'regular').length, diner = openL(T, 'diner'), motel = openL(T, 'motel'), park = T.L.find((l) => l.k === 'park');
+    const k = r < 0.3 ? 'regular' : r < 0.7 ? 'family' : 'drifter', at = k === 'regular' ? diner : k === 'family' ? motel : C.m > 2 && C.m < 10 ? park : null;
+    if (!at || (k === 'regular' && reg >= 2) || (k === 'drifter' && ST.drifterNow())) return;
+    const d = C.day, b = d - (24 + ri(30)) * 365, sex = k === 'regular' || ch(0.7) ? 'm' : 'f', fn = ST.firstName(sex, b, ''), o = { n: k === 'family' ? 'the ' + plural(pick(D.L)) : fn, from: pick(D.FARTOWN), k: k, since: d, at: at.i, seen: 1, ev: 0, until: k === 'regular' ? d + 1100 + ri(2600) : k === 'family' ? d + 3 : d + 10 + ri(30) };
+    if (T.pass.some((x) => x.n === o.n)) return; // (two men called Steven at one counter)
+    if (k === 'regular') o.j = ch(0.6) ? 'trucker' : 'salesman';
+    // (The past keeps the regulars and the drifters; a family with a dead alternator is news for a week.)
+    if (ST.coarse && k === 'family') { if (motel) motelPay(motel); return; }
+    o.ev = X.hold(ev('stranger', [], { m: 1, p: at.i, h: k === 'regular' ? 12 : k === 'family' ? 18 : 7, x: { n: o.n, from: o.from, k: k, j: o.j || '' }, f: 0 }));
+    T.pass.push(o); if (k === 'family') motelPay(motel);
+  }
+  // Three nights at the motel, and the bill (it goes in the book like any other).
+  const motelPay = (l) => { ST.mv('in', null, 'b', l, 90, 'trade'); if (X.dbAdd) X.dbAdd(l, 'i', 90); if (ST.TEST.takings) ST.TEST.takings(l, 90); };
+  ST.hook('month', (C) => {
+    const T = ST.T; if (!T.pass) return;
+    for (let i = T.pass.length - 1; i >= 0; i--) {
+      const o = T.pass[i], l = T.L[o.at];
+      if (o.until < C.day || (o.k === 'regular' && (!l.biz || l.biz.closed))) { letGo(T, o); T.pass.splice(i, 1); continue; }
+      if (o.k === 'regular' && !ST.lockOn()) { o.seen += 2; if (o.seen >= 20 && ch((ST.TEST.stay || 1) / 10) && stay(T, C, o, l)) T.pass.splice(i, 1); }
+    }
+    if (T.pass.length < 6 && !ST.lockOn() && ch(0.5 * roadF(T))) newPass(T, C);
+  });
+  // The one who pours the coffee, and the man who comes by every second Thursday: he may stay for her.
+  function stay(T, C, o, l) {
+    const bar = openL(T, 'bar'), c = [l, bar].reduce((s, x) => s.concat(x ? x.biz.staff : []), []).map(P).filter((p) => p.job && (p.job.role === 'server' || p.job.role === 'bartender' || p.job.role === 'owner') && p.sp < 0 && p.dt < 0 && !p.eng && !p.preg && p.or !== 's' && p.t[TR.soc] > (ST.TEST.stay ? 0 : 60) && age(p) >= 23 && age(p) < 55 && here(p));
+    if (!c.length || !okE(T, o.ev)) return false;
+    const p = c[ri(c.length)], sex = p.sex === 'f' ? 'm' : 'f'; if (sex !== 'm' && !ST.TEST.stay) return false; // (the road's regulars are men)
+    const h = HH(p); if (!h || !(ST.adults(h).length === 1 || ST.vacantHome(p, h.sav))) return false;
+    let ln = '', fn = o.n; const free = D.L.filter((x) => !T.names[fn + ' ' + x] && x !== fn && x !== p.fn); ln = pick(free);
+    const q = ST.mkPerson({ sex: sex, fn: sex === 'm' ? fn : undefined, ln: ln, b: Math.max(C.day - 58 * 365, Math.min(C.day - 23 * 365, p.b - ri(2400))), arr: C.day });
+    q.st = 'jobless'; q.jl = C.day; q.edu = 1; q.from = o.from; q.came = 'road'; q.ox = 60 + ri(21);
+    p.r[q.id] = [58, 50, C.day, C.day, 0]; q.r[p.id] = [58, 50, C.day, C.day, 0]; ST.rkDirty(p); ST.rkDirty(q);
+    p.dt = q.id; q.dt = p.id; p.dts = q.dts = C.day; p.cr = -1; T.yr.inn++;
+    ST.wedding({ a: p.id, b: q.id, ev: o.ev, hall: 1, hr: 11 }); ST.relive();
+    const we = last(T, (x) => x.k === 'wedding' && x.w.indexOf(q.id) >= 0, 1);
+    ev('roadstay', [q.id, p.id], { m: 3, p: l.i, c: [o.ev, we], x: { j: o.j, from: o.from, seen: o.seen }, f: 3 }); return true;
+  }
+
+  // ======================= 2020 (R73) =======================
+  // T.flags.lock is the day the town shut down ('lockdown') and what everything after it goes back to; T.flags.lockEnd the
+  // day it opened up again. While it lasts nobody meets, the counters do a third of their trade, church is in the parking
+  // lot, ten can come to a funeral, and the old die of it. Always in the past for a town founded today.
+  const PLR = D.ERA.find((x) => x[1].plague)[1].plague, plg = () => [ST.dnum(PLR.from[0], PLR.from[1], PLR.from[2]), ST.dnum(PLR.to[0], PLR.to[1], PLR.to[2]) + 1]; // (asked for each town: the days are counted from its own offset)
+  const LOCKK = { diner: 0.4, bar: 0.3, salon: 0.4, alley: 0.3, cafe: 0.5, motel: 0.5 };
+  ST.lockOn = () => { const F = ST.T.flags; return !!F.lock && !F.lockEnd; };
+  // What a place takes in while it lasts: worst for the first hundred days. Afterwards about half of them never quite get
+  // back to where they were.
+  ST.lockTrade = (T, pl) => {
+    const k = LOCKK[pl.k]; if (!k) return 1; const F = T.flags;
+    if (F.lockEnd) return ST.hashK(T.seed, pl.i, 'lock') < 0.5 && ST.C.day - F.lockEnd < 5500 ? 0.9 : 1;
+    const e = T.ei[F.lock]; return e && ST.C.day - e.d < 110 ? k : k + 0.3;
+  };
+  ST.lockHit = (T, pl) => { const e = T.flags.lock && LOCKK[pl.k] ? T.ei[T.flags.lock] : null; return e && ST.C.day - e.d < 900 ? e.i : -1; };
+  const risk0 = X.risk; X.risk = (p) => risk0(p) * (ST.lockOn() && age(p) > 70 ? 1.5 : 1);
+  ST.plagueCite = (p) => (ST.lockOn() && okE(ST.T, ST.T.flags.lock) && ch(age(p) > 70 ? 0.6 : 0.2) ? [ST.T.flags.lock] : []);
+  // Masks: the old, the careful and those who mind other people's business are for them; those set in the old ways are not.
+  ST.stanceMask = (p) => (50 - p.t[TR.trad]) * 0.6 + (p.t[TR.nosy] - 45) * 0.35 + (p.t[TR.kind] - 50) * 0.2 + (age(p) > 65 ? 12 : 0) - (p.job && p.job.role === 'owner' ? 8 : 0);
+  if (ST.INCK) ST.INCK.masks = 'lockdown';
+  function maskFight(T) {
+    const e = T.flags.lock;
+    for (let n = 0; n < 40; n++) {
+      const p = P(T.live[ri(T.live.length)]); if (age(p) < 18) continue; const s = ST.stanceMask(p); if (Math.abs(s) < 8) continue;
+      const ks = Object.keys(p.r).map((id) => P(+id)).filter((q) => q && here(q) && q.hh !== p.hh && age(q) >= 18 && p.r[q.id][0] > 35 && !p.r[q.id][4] && ST.stanceMask(q) * s < 0 && Math.abs(ST.stanceMask(q)) > 6 && q.sp !== p.id && q.dt !== p.id);
+      if (!ks.length) continue; const q = ks[ri(ks.length)], a = s > 0 ? p : q, b = a === p ? q : p, g = openL(T, 'grocery');
+      const f = ev('masksfight', [a.id, b.id], { m: 2, h: 10 + ri(7), p: g ? g.i : -1, c: [e, T.council.last.masks], f: -1 }); ST.bump(a, b, -20, -10); if (b.t[TR.temper] > 60) b.why['grudge' + a.id] = X.hold(f); return;
+    }
+  }
+  ST.hook('day', (C) => {
+    if (C.y < PLR.from[0] || C.y > PLR.to[0]) return; const PLG = plg(), T = ST.T, F = T.flags; if (C.day < PLG[0] || C.day > PLG[1]) return;
+    if (C.day === PLG[0]) {
+      F.lock = X.hold(ev('lockdown', [], { m: 5, h: 20, c: [last(T, (e) => e.k === 'worldday' && e.x.k === 'lockdown', 1)], f: -3 })); delete F.lockEnd;
+      ST.todo(C.day + 12, 'rideout', {}); ST.todo(C.day + 45, 'relief', {}); ST.todo(C.day + 80, 'masks', {});
+    } else if (F.lock && !F.lockEnd && C.day === PLG[1]) reopen(T, C);
+    else if (F.lock && C.dow === 0 && C.day - PLG[0] < 14 && C.day - PLG[0] >= 7) { const l = ST.churchLot(T, 0); if (l && l.biz) { const pa = ST.pastorAt(T, 0); ev('lotchurch', pa ? [pa.id] : [], { m: 2, h: 10, p: l.i, c: [F.lock], f: 1 }); } }
+  });
+  ST.hook('month', () => { if (ST.lockOn() && ST.C.day - plg()[0] > 60 && ch(0.7)) maskFight(ST.T); });
+  ST.TODO.rideout = () => {
+    const T = ST.T, e = T.flags.lock; if (!ST.lockOn()) return; let n = 0;
+    for (let i = 0, m = T.P.length; i < m && n < 6; i++) {
+      const p = T.P[i], a = p.aw && !p.d && !p.off && !p.jail ? age(p) : 0; if (a < 22 || a > 35 || p.awWhy === 'enlisted' || p.awWhy === 'college' || p.awWhy === ST.MISSW || !p.pa.some((id) => id >= 0 && here(P(id)))) continue;
+      if (!ch(0.15)) continue; const city = ST.awayTown(p); if (!ST.comeBack(p, 'to ride it out', [e])) continue; n++;
+      const re = last(T, (x) => x.k === 'returned' && x.w.indexOf(p.id) >= 0, 1); if (re > 0) T.ei[re].m = 1;
+      ev('rodeitout', [p.id], { m: 2, p: HH(p).pl, c: [e, re], x: { city: city }, f: 1 });
+    }
+  };
+  // The relief money, for the places that had to shut their doors.
+  ST.TODO.relief = () => { const T = ST.T; if (!ST.lockOn()) return; T.L.forEach((l) => { if (LOCKK[l.k] && l.biz && !l.biz.closed && !l.biz.pub) { ST.mv('in', null, 'b', l, 5000, 'relief'); X.dbAdd(l, 'i', 5000); if (ST.TEST.takings) ST.TEST.takings(l, 5000); } }); };
+  ST.TODO.masks = () => { if (ST.lockOn()) ST.raise('masks', ST.T.flags.lock, { inc: 1 }); };
+  function reopen(T, C) {
+    const F = T.flags; F.lockEnd = C.day; delete F.masks; T.council.issues = T.council.issues.filter((i) => i.k !== 'masks');
+    X.hold(ev('openagain', [], { m: 3, h: 12, c: [F.lock], x: { n: last2(T) }, f: 3 }));
+    // Fourteen months is long enough to lose a habit: some of the regulars never come back to their stool.
+    const by = {};
+    T.live.forEach((id) => { const p = P(id); if (!p.rt) return; for (let i = p.rt.length - 1; i >= 0; i--) { const pl = p.rt[i][0]; if (LOCKK[T.L[pl].k] && ch(0.15)) { X.dropRt(p, i); (by[pl] = by[pl] || []).push(id); break; } } });
+    Object.keys(by).forEach((pl) => ev('notback', by[pl].slice(0, 6), { m: 2, h: 8, p: +pl, c: [F.lock], x: { n: by[pl].length }, f: -1 }));
+  }
+  // How many the town lost to it.
+  const last2 = (T) => { let n = 0; T.P.forEach((p) => { if (p.cz === 'the virus') n++; }); return n; };
+
   // ======================= Old saves (T.v 16) =======================
   // Past years stay unwritten, the records start now, a drought on record is carried over, and the stone holds the names of
   // those killed in the service on record. No dice; safe to run twice.
@@ -562,8 +771,10 @@
       if (T.sts) T.H.forEach((h) => { const s = !h.gone && h.pl >= 0 && h.tech & 2 ? T.sts[T.L[h.pl].st] : null; if (s && !s.tv) s.tv = 1; });
       T.P.forEach((p) => { if (!p.nat || p.bp) return; const v = ST.WY(ST.year(p.b)).hosp; if (v > 0 && (v >= 1 || ST.hashK(T.seed, p.id, 'hosp') < v)) p.bp = 1; });
     }
+    // (S10-C) Nobody on the road yet, and whoever came here later than the first families is still a little from away.
+    if (!T.pass) { T.pass = []; T.P.forEach((p) => { if (!p.d && !p.aw && !p.nat && !p.ox && p.arr > ST.dnum(T.founded, 3, 1) + 40 && p.arr > p.b + 300) p.ox = Math.max(0, Math.round(80 - (T.day - p.arr) / 365.25 * 6)); }); }
   };
-  const init16 = X.init; X.init = (T) => { init16(T); T.wy = newWy(ST.year(T.day), 0, 0); T.wyH = {}; T.rec = { from: ST.year(T.day) }; T.stone = []; T.seat = newSeat(T, ST.year(T.day)); T.lost = []; };
+  const init16 = X.init; X.init = (T) => { init16(T); T.wy = newWy(ST.year(T.day), 0, 0); T.wyH = {}; T.rec = { from: ST.year(T.day) }; T.stone = []; T.seat = newSeat(T, ST.year(T.day)); T.lost = []; T.pass = []; };
   const tidy16 = X.tidy; X.tidy = (T) => { tidy16(T); if ((T.v || 1) >= 16) state16(T); };
   X.VSTEP[16] = state16;
   X.VMAX = 16;

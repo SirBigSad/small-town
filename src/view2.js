@@ -643,7 +643,7 @@
     lockdown: 'The pandemic was named a national emergency. Nobody knew yet how long it would be.'
   };
   // The same days in half a sentence: "the morning the towers fell".
-  ST.WDNAME = { moon: 'the night of the moon landing', nixon: 'the night the president resigned', shuttle: 'the morning the shuttle was lost', towers: 'the morning the towers fell', lockdown: 'the night before everything shut' };
+  ST.WDNAME = { moon: 'the night of the moon landing', nixon: 'the night the president resigned', shuttle: 'the morning the shuttle was lost', towers: 'the morning the towers fell', lockdown: 'the night everything shut down' };
   const both = (e, F) => F.p(e.w[0]) + (e.w[1] != null ? ' and ' + F.p(e.w[1]) : '');
   const fromW = (w) => (w ? (w === 'the Gulf' ? 'the war in the Gulf' : w) : 'the war');
   Object.assign(TXT, {
@@ -675,6 +675,30 @@
     serviceloss: (e, F, T) => (e.x.v === 'post' ? 'The post office moved into ' + ST.plName(T.L[e.p]) + '.' + (e.w[0] != null ? ' ' + F.p(e.w[0]) + (e.x.yrs >= 2 ? ' had run the old one for ' + e.x.yrs + ' years.' : ' had run the old one.') : '') : e.x.v === 'doctor' ? 'The clinic has a doctor only on Tuesdays now. The other days it’s the drive to ' + (T.N ? T.N.name : 'Milford') + '.' : 'The bank closed its branch here' + (e.w.length ? '. ' + (e.w.length === 1 ? F.p(e.w[0]) : ST.list(e.w.map((id) => F.p(id)))) + ' lost the job' : '') + '.'),
     countyrace: (e, F) => (e.x.won ? F.p(e.w[0]) + (e.x.again ? ' was elected county commissioner again, ' : ' was elected county commissioner over ') + (e.x.again ? 'over ' : '') + e.x.opp + ', ' + e.x.pct + ' percent to ' + (100 - e.x.pct) + '.' + (e.x.road ? ' The county road is getting fixed.' : '') : F.p(e.w[0]) + ' ran for county commissioner and lost to ' + e.x.opp + ', ' + (100 - e.x.pct) + ' percent to ' + e.x.pct + '.')
   });
+  // S10-C (R76, R77, R73): newcomers, strangers on Route 9 and 2020.
+  const PASSN = (x) => (x.k === 'regular' ? x.n + ', a ' + (x.j || 'trucker') + ' from ' + x.from : x.k === 'family' ? x.n.replace(/^the /, 'The ') + ' from ' + x.from : x.n + ', from ' + x.from);
+  Object.assign(TXT, {
+    kinfollowed: (e, F) => { const p = P(e.w[0]), q = P(e.w[1]); return F.p(e.w[0]) + '’s ' + (q && q.sex === 'f' ? 'sister' : 'brother') + ' ' + F.f(e.w[1]) + ' moved to town too' + (q && q.sp >= 0 ? ', with the family' : '') + '.'; },
+    firstoutsider: (e, F) => F.p(e.w[0]) + ' won a seat: the first one on the council who is not from here' + (e.x.from ? '. ' + ST.pro(P(e.w[0]), 'He') + ' came from ' + e.x.from : '') + '.',
+    stranger: (e, F, T) => (e.x.k === 'family' ? PASSN(e.x) + ' broke down on Route 9 and took a room at ' + (T.L[e.p] ? ST.plName(T.L[e.p]) : 'the motel') + '.' : e.x.k === 'drifter' ? 'Somebody has been sleeping in the park. The name is ' + PASSN(e.x) + '.' : PASSN(e.x) + ', stopped at ' + (T.L[e.p] ? ST.plName(T.L[e.p]) : 'the diner') + ' for the first time.'),
+    roadstay: (e, F) => F.p(e.w[0]) + ', the ' + (e.x.j || 'trucker') + ' from ' + e.x.from + ', married ' + F.p(e.w[1]) + ' and stayed.',
+    lockdown: () => 'The town shut down. The school sent everyone home, the diner and the bar went dark, and nobody knew for how long.',
+    masksfight: (e, F) => F.p(e.w[0]) + ' and ' + F.p(e.w[1]) + ' fell out over wearing masks. They had been friends.',
+    rodeitout: (e, F) => F.p(e.w[0]) + ' came home from ' + (e.x.city || 'the city') + ' to ride it out.',
+    lotchurch: (e, F, T) => 'Church was in the parking lot' + (T.L[e.p] ? ' at ' + ST.plName(T.L[e.p]) : '') + ', everyone in their own car with the windows down.',
+    openagain: (e) => 'The town opened up again.' + (e.x.n ? ' It had lost ' + (e.x.n === 1 ? 'one of its own' : nWord(e.x.n).toLowerCase() + ' of its own') + ' to the virus.' : ' It had not lost anyone to the virus.'),
+    notback: (e, F, T) => (e.x.n === 1 ? F.p(e.w[0]) + ' never went back to ' : list(e.w.map((id) => F.p(id))) + (e.x.n > e.w.length ? ' and ' + (e.x.n - e.w.length) + ' more' : '') + ' never went back to ') + (T.L[e.p] ? ST.plName(T.L[e.p]) : 'the old place') + ' as regulars after the lockdown.'
+  });
+  { const o = TXT.funeral; TXT.funeral = (e, F, T) => (e.x.lot ? 'Ten people were allowed at the grave for ' + F.p(e.w[0]) + '. The rest sat in their cars along the road.' : o(e, F, T)); }
+  { const o = TXT.graduated; TXT.graduated = (e, F, T) => o(e, F, T) + (e.x.drive ? ' They drove past the school one car at a time, and the diplomas went in through the window.' : ''); }
+  { const o = TXT.game; TXT.game = (e, F, T) => o(e, F, T) + (e.x.drive ? ' The stands were empty. People watched from their trucks along the fence.' : ''); }
+  Object.assign(CAT, { kinfollowed: 'family', firstoutsider: 'town', stranger: 'town', roadstay: 'love', lockdown: 'town', masksfight: 'trouble', rodeitout: 'family', lotchurch: 'town', openagain: 'town', notback: 'town' });
+  // The people passing through (T.pass), for a place's page: each { t: the line, sub, ev }.
+  ST.roadFolk = (l) => (ST.T.pass || []).filter((o) => o.at === l.i && o.since <= ST.T.day && (o.k === 'regular' || o.until >= ST.T.day)).map((o) => (
+    o.k === 'regular' ? { t: o.n + ', every second Thursday', sub: 'A ' + o.j + ' from ' + o.from + ', since ' + ST.year(o.since), ev: o.ev }
+      : o.k === 'family' ? { t: o.n.replace(/^the /, 'The ') + ' from ' + o.from, sub: 'Waiting on a part for the car', ev: o.ev } : { t: o.n + ', from ' + o.from, sub: 'Sleeping in the park. Nobody knows for how long', ev: o.ev }));
+  // Two lines at the counter about whoever keeps stopping there.
+  ST.roadTalk = (c, hr) => { const o = (ST.T.pass || []).find((x) => x.k === 'regular'), d = (ST.T.pass || []).find((x) => x.k === 'drifter'); return o && o.seen > 2 ? ['Has ' + o.n + ' been in?', 'Every second Thursday. You could set a clock by that ' + o.j + '.', true] : d ? ['You see that fellow in the park?', 'I took him a sandwich. He’s from ' + d.from + '.', hr >= 0] : ['Anybody new in?', 'Just the road going by.', !!ST.T.flags.bypassOpen]; };
   { const o = TXT.argue; TXT.argue = (e, F, T) => (e.x.gap ? F.p(e.w[0]) + ' and ' + F.p(e.w[1]) + ' got into it at the Thanksgiving table about ' + e.x.t + '.' : o(e, F, T)); }
   { const o = TXT.verdict; TXT.verdict = (e, F, T) => (e.x.ct ? o(e, F, T).replace(/^A jury /, 'At the courthouse in Cedar Ridge, a jury ') : o(e, F, T)); }
   Object.assign(CAT, { firsttv: 'town', bigbox: 'money', chainbuy: 'money', bankbought: 'money', cutback: 'town', serviceloss: 'town', countyrace: 'town' });
@@ -915,6 +939,14 @@
     churchsplit: (e, p) => (mine(e, p) ? 'Looked out at the empty pews this morning. I know why.' : 'We won’t be going back there. ' + CHN(e.x.to) + ' from now on.'),
     switched: (e, p) => (mine(e, p) ? 'First Sunday at ' + CHN(e.x.to) + '. Different hymnals. ' + nm1(e.w[1]) + ' won’t talk about it.' : nm1(e.w[0]) + ' sits somewhere else on Sundays now. I kept the seat anyway.'),
     adopted: (e, p) => (mine(e, p) ? 'Took flowers up to ' + nm1(e.w[1]) + '’s grave. Nobody else does. Somebody should.' : ''),
+    kinfollowed: (e, p) => (mine(e, p) ? nm1(e.w[1]) + ' is here. The whole truck is in our driveway. I didn’t think it would ever happen.' : 'First night in the new house. ' + nm1(e.w[0]) + ' brought supper and two lamps.'),
+    firstoutsider: () => 'I won. All these years, and they still ask where I’m from. Now I get to vote on the potholes.',
+    roadstay: (e, p) => (mine(e, p) ? 'Turned in the keys to the truck. I came through here for the eggs.' : 'Every second Thursday, and now every day.'),
+    masksfight: (e, p) => nm1(e.w[0] === p.id ? e.w[1] : e.w[0]) + ' and I had words outside the store about the masks. All that time as friends, and we had words.',
+    rodeitout: (e) => 'Back in my old room. I brought the laptop and one bag. Two weeks, they said.',
+    lotchurch: () => 'Preached from the bed of a pickup. For an amen they honked.',
+    notback: () => 'Drove past the old place this morning. I make my own now. It isn’t as good.',
+    arrived: (e, p) => ({ kin: 'Boxes everywhere. At least there’s family here.', wife: 'Boxes everywhere. At least there’s family here.', follow: 'Boxes everywhere. At least there’s family here.', hire: 'New town, new job on Monday. Nobody waved yet.', plant: 'New town, new job at the plant. Nobody waved yet.', cheap: 'You can hear a train at night. The house cost less than our old car and the car before it.', remote: 'I plugged the computer in before I found the plates. Nobody at work knows where this is.' }[e.x.why] || ''),
     firsttv: (e, p) => (e.x.moon ? 'Half the street was on our carpet to see the men on the moon. In color, except the moon is gray anyway.' : 'The color set came. I counted fourteen people in the front room. Somebody’s kid licked the screen.'),
     chainbuy: (e, p) => (mine(e, p) ? 'Signed the papers today. They sent a man with a good pen. I left the bell over the door.' : 'They have a chart for how many of us the store needs. I wasn’t on the chart.'),
     bankbought: () => 'The new people came with a box for my desk things. They got my name wrong twice.',
@@ -1393,6 +1425,7 @@
     const OLD = 'set in old ways', NEW = 'wants change';
     switch (k) {
       case 'stoplight': return [[25 - trad * 0.3, NEW, OLD], [rem('crash') ? 30 : 0, 'remembers the wreck', '']];
+      case 'masks': return [[(50 - trad) * 0.6, NEW, OLD], [(p.t[D.TR.nosy] - 45) * 0.35, 'thinks people should look out for each other', 'thinks it’s nobody’s business'], [a > 65 ? 12 : 0, 'at the age where it’s dangerous', ''], [p.job && p.job.role === 'owner' ? -8 : 0, '', 'has a shop to keep open']]; // (S10-C, R73)
       case 'keepit': { const is = T.council.issues.find((i) => i.k === 'keepit'), v = is ? is.svc : ''; return [[(trad - 50) / 3, 'wants things left as they are', NEW], [a > 62 ? 12 : 0, 'can’t be driving to the next town for it', ''], [v === 'doctor' && (p.ill || (p.hc && p.hc.length)) ? 14 : 0, 'needs the doctor', ''], [job && job.k === (v === 'bank' ? 'bank' : v === 'doctor' ? 'clinic' : 'library') ? 40 : 0, 'works there', ''], [is && is.ag ? -30 : -6, '', is && is.ag ? 'fought it once already' : 'doubts the county will listen'], [B.cash < 30000 ? -30 : 0, '', 'the cost'], [-(100 - t[TR.nerve]) / 8, '', 'doubts it']]; }
       case 'levy': return [[t[TR.kind] / 5 - 12, 'big-hearted', 'tight with money'], [kidsSchool ? 32 : 0, 'has kids in school', ''], [broke ? -25 : 0, '', 'money is tight'], [p.st === 'retired' ? -10 : 0, '', 'retired']];
       case 'taxbreak': return [[p.job && p.job.pl === T.millId ? (owner ? 100 : 28) : -14, owner ? 'owns the mill' : 'works at the mill', 'not a mill family'], [(p.mv || 0) / 4, 'trusts the mill', 'blames the mill']];
@@ -1441,7 +1474,7 @@
     out.push([r ? ST.clamp(r[1] / 4, -15, 15) : 0, 'trusts ' + c.fn, 'doesn’t trust ' + c.fn]);
     out.push([c.rep / 3, c.fn + ' is well thought of', c.fn + '’s name is mud']);
     out.push([ST.aff(v, c) * 0.8, 'likes ' + c.fn, 'can’t stand ' + c.fn]);
-    out.push([c.nat ? 4 : 0, c.fn + ' was born here', '']);
+    out.push([c.ox ? -ST.oxPts(v, c) : 0, '', he(c) + '’s not from here']);
     out.push([v.mv < -20 && c.job && c.job.role === 'owner' && c.job.pl === T.millId ? -20 : 0, '', 'blames the mill']);
     return out;
   };

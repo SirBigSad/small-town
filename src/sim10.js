@@ -622,14 +622,14 @@
     }
     const gs = (t.gs || []).map((i) => T.G[i]).filter((g) => g && !g.gone), yrs = Math.max(0, ((p.d || C.day) - Math.max(p.arr, p.b)) / 365.25);
     const share = Math.max(0, p.rep / 4 + yrs / 5 + 6 * gs.length + 4 * terms(T, p) + cow + chu / 3 + (ST.charOf && ST.charOf(p) ? 40 : 0));
-    const all = fam.concat(friends), n = Math.max(all.length, Math.round((all.length + share) * (0.85 + ST.rnd() * 0.3)));
+    const all = fam.concat(friends), n0 = Math.max(all.length, Math.round((all.length + share) * (0.85 + ST.rnd() * 0.3))), lot = ST.lockOn(), n = lot ? Math.min(10, n0) : n0; // (S10-C, R73: ten at most in 2020, the rest in their cars)
     // Pallbearers: men of the family first, then the Lodge and the fire department, then friends.
     const mates = {}; gs.forEach((g) => { if (g.k === 'lodge' || g.k === 'vfd') g.m.forEach((id) => { mates[id] = 1; }); });
     const gk = {}; p.kids.forEach((id) => { const k = P(id); if (k) k.kids.forEach((g) => { gk[g] = 1; }); });
     const pbW = (o) => (p.kids.indexOf(o.id) >= 0 ? 60 : gk[o.id] ? 45 : ST.sibs(p).indexOf(o.id) >= 0 ? 40 : seen[o.id] ? 30 : mates[o.id] ? 25 : 0) + Math.max(0, ST.aff(o, p)) / 4;
     const pbC = []; for (let i = 0; i < T.live.length; i++) { const o = T.P[T.live[i]]; if (o.sex === 'm' && o !== p && !o.out && !sick(o) && age(o) >= 16 && age(o) <= 75 && enemies.indexOf(o) < 0 && (seen[o.id] || gk[o.id] || mates[o.id] || (o.r[p.id] && o.r[p.id][0] > 25))) pbC.push(o); }
     const pb = X.ranked(pbC, pbW, 15).slice(0, 6).map((o) => o.id);
-    const x = { n: n }; if (cgP < 0) x.fh = 1;
+    const x = { n: n }; if (cgP < 0) x.fh = 1; if (lot && n0 > n) x.lot = 1;
     if (pb.length) x.pb = pb;
     if (gs.some((g) => g.k === 'vfd')) x.vfd = 1;
     if (ST.served(p)) x.flag = 1; // (S10-A, R68)

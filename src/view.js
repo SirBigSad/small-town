@@ -201,7 +201,7 @@
     college: (e, F) => F.p(e.w[0]) + ' left for college.',
     enlisted: (e, F) => F.p(e.w[0]) + ' enlisted and shipped out.',
     returned: (e, F) => list(e.w.map((id) => F.p(id))) + ' came home' + [({ 'after college': 'from college', 'after the service': 'from the service', 'after the funeral': 'to stay after the funeral', 'to look after family': 'to look after family', home: '' }[e.x.why] || ''), e.x.yrs >= 3 ? 'after ' + e.x.yrs + ' years away' : ''].filter((x) => x).map((x) => ' ' + x).join('') + '.',
-    arrived: (e, F, T) => (e.x.sb ? F.p(e.w[0]) + ' was brought in from away to work behind the picket line.' : e.x.role ? F.p(e.w[0]) + ' came to town as the new ' + e.x.role + '.' : (e.x.n > 1 ? 'The ' + LN(e.w[0]) + ' family' : F.p(e.w[0])) + ' moved into ' + (e.x.was ? 'the old ' + e.x.was + ' place' : T.L[e.p].k === 'home' ? 'a house' : pn(e, T)) + ' on ' + T.L[e.p].st + '.'),
+    arrived: (e, F, T) => (e.x.sb ? F.p(e.w[0]) + ' was brought in from away to work behind the picket line.' : e.x.role ? F.p(e.w[0]) + ' came to town as the new ' + e.x.role + '.' : (e.x.n > 1 ? 'The ' + LN(e.w[0]) + ' family' : F.p(e.w[0])) + ' moved into ' + (e.x.was ? 'the old ' + e.x.was + ' place' : T.L[e.p].k === 'home' ? 'a house' : pn(e, T)) + ' on ' + T.L[e.p].st + ST.cameFor(e, F, T) + '.'),
     graduated: (e, F) => e.x.n + (e.x.n === 1 ? ' senior' : ' seniors') + ' graduated. ' + F.p(e.x.val) + ' was valedictorian.' + (e.x.away ? (e.x.n === 1 ? ' ' + ST.pro(P(e.x.val), 'He') + ' is leaving town.' : ' ' + (e.x.away === e.x.n ? 'All' : e.x.away) + ' of them ' + (e.x.away === 1 ? 'is' : 'are') + ' leaving town.') : ''),
     drinking: (e, F) => F.p(e.w[0]) + ' started drinking hard.',
     sober: (e, F) => F.p(e.w[0]) + ' quit drinking.',
@@ -332,6 +332,13 @@
     if (p.st === 'home') return 'Keeps house';
     const mo = p.jl ? Math.max(1, Math.round((T.day - p.jl) / 30)) : 0;
     return 'Out of work' + (mo ? ' ' + mo + (mo === 1 ? ' month' : ' months') : '');
+  };
+  // Why a family came (S10-C, R76): the end of the sentence about the day they moved in.
+  ST.cameFor = (e, F, T) => {
+    const x = e.x, k = x.why; if (!k) return '';
+    if (x.kin != null && P(x.kin)) return ', to be near ' + F.p(x.kin);
+    if (k === 'hire') return x.at != null && T.L[x.at] ? ', for work at ' + ST.plName(T.L[x.at]) : ', for work';
+    return { plant: ', for the plant in ' + (x.town || 'Milford'), cheap: ', because a house cost so little here', remote: '. The work comes over the internet' }[k] || '';
   };
   ST.originLine = (p) => (p.off ? 'Never lived here' : p.nat ? 'Born here' : p.arr <= ST.dnum(ST.T.founded, 3, 1) ? 'A founding family' : 'Came in ' + ST.year(p.arr));
   // Everyone a person has been married to: { now: [id], late: [ids who died married to them], ex: [ids divorced] }.
@@ -833,7 +840,7 @@
     }
     // 5. old times: one of the big days they both lived through, a different one from one day to the next
     const sharedAll = (a.mem || []).map((m) => T.ei[m[0]]).filter((e) => e && e.m >= 4 && day - e.d > 1500 && (b.mem || []).some((m) => m[0] === e.i));
-    const WHAT = { flood: 'the flood', tornado: 'the tornado', title: 'the year we won it all', millclosed: 'the day the mill closed', layoffs: 'the big layoff', blizzard: 'the blizzard', fire: 'the fire', millaccident: 'the accident at the mill', crash: 'the wreck', schoolclosed: 'the school closing', killing: 'that night at the bar', millreopen: 'the day the mill opened back up', drought: 'that dry summer', bypasscancel: 'the year we stopped the bypass', gtitle: 'the year the girls won state', millnotice: 'the summer of the notice on the mill gate', rivalry: 'the year we finally beat ' + (T.N ? T.N.name : 'Milford') };
+    const WHAT = { flood: 'the flood', tornado: 'the tornado', title: 'the year we won it all', millclosed: 'the day the mill closed', layoffs: 'the big layoff', blizzard: 'the blizzard', fire: 'the fire', millaccident: 'the accident at the mill', crash: 'the wreck', schoolclosed: 'the school closing', killing: 'that night at the bar', millreopen: 'the day the mill opened back up', drought: 'that dry summer', bypasscancel: 'the year we stopped the bypass', gtitle: 'the year the girls won state', lockdown: 'the spring everything shut down', millnotice: 'the summer of the notice on the mill gate', rivalry: 'the year we finally beat ' + (T.N ? T.N.name : 'Milford') };
     // Where each of them was on a day the whole country stopped (S10-A, R70): "I was under Lester’s Buick."
     const wds = (a.mem || []).map((m) => T.ei[m[0]]).filter((e) => e && e.k === 'worldday' && day - e.d > 1000 && (b.mem || []).some((m) => m[0] === e.i) && (e.d - a.b) / 365.25 >= 8 && (e.d - b.b) / 365.25 >= 8);
     if (wds.length && ST.hash(a.id, b.id, seed + 17) < 0.22) {
@@ -921,7 +928,7 @@
       const sets = {
         bar: [['Another?', 'One more. Then I mean it.'], ['This damn town. I swear to God.', 'Easy. Drink your beer.', a.drink >= 2], ['Hell of a week.', 'They’re all a hell of a week.', a.drink >= 2], ['You’re quiet ' + tod + '.', 'Long week.'], ['Whose truck is that out front?', 'New fella. Works over in ' + D.RIVALS[2] + '.'], ['They ever fix the jukebox?', 'It only plays the one song. I’ve made my peace with it.'], ['Who’s winning?', 'Not us.'],
           ['Little early for you, isn’t it?', 'It’s five o’clock somewhere.', hr < 17], ['Busy ' + tod + '.', 'Payday.', c.d <= 2 || c.d === 15 || c.d === 16], ['You driving?', 'I’m walking. I learned.']],
-        diner: [['Pie’s good today.', 'Pie’s good every day. That’s the trouble.', hr >= 11], ['You’re in my seat.', 'It’s been my seat for an hour.'], ['Coffee’s fresh.', 'That’d be a first.'], ['What’s the special?', 'Same as last ' + dl + '. It’s always the same as last ' + dl + '.'],
+        diner: [ST.roadTalk(c, hr), ['Pie’s good today.', 'Pie’s good every day. That’s the trouble.', hr >= 11], ['You’re in my seat.', 'It’s been my seat for an hour.'], ['Coffee’s fresh.', 'That’d be a first.'], ['What’s the special?', 'Same as last ' + dl + '. It’s always the same as last ' + dl + '.'],
           ['Morning.', 'Is it? I haven’t had my coffee.', hr < 11], ['You want the rest of my toast?', 'I thought you’d never ask.', hr < 11], ['They still do the meatloaf on Thursdays?', 'Thursdays and whenever there’s leftovers.'], ['Who’s paying today?', 'You. I paid last time.'], ['Pass the ketchup?', 'Say please.']],
         cafe: [['The usual?', 'You know me too well.'], ['You’re up early.', 'Never really went to sleep.', hr < 9], ['Did you try the pumpkin thing?', 'Once. That was enough.', fall], ['Iced? In this weather?', 'I like what I like.', winter], ['Is that seat taken?', 'It is now.'], ['They raised the price again.', 'Still cheaper than Milford.', pricesUp]],
         church: [['Good sermon.', 'Long sermon.', c.dow === 0], ['Didn’t see you last week.', 'The Lord knows where I was.', c.dow === 0], ['Who’s bringing what to the potluck?', 'Not another green bean casserole. I’m begging you.'], ['Nice to see the pews full.', 'It’s the cold. Nowhere else is heated.', winter && c.dow === 0],

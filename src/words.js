@@ -143,6 +143,30 @@
   // The benefit supper's page: who came, who gave the most.
   W.benefit = (e) => { const x = e && e.x || {}; return { cm: (x.cm || []).filter((id) => P(id)), top: x.top != null && P(x.top) ? x.top : -1, n: x.n || 0, raised: x.raised || 0 }; };
   // Sober since (S7-A, R16): the year of the 'sober' still standing, or ''.
+  // How someone came to be here (S10-C, R76): { t: "Came in 2031 from Tulsa, for the plant in Milford", ev, tag }, or null for
+  // those born here and the first families. The tag is "Not from here" until p.ox is under 20, then "One of us now".
+  const CAMEW = { kin: ', to be near family', wife: ', to be near family', follow: ', to be near family', hire: ', for work', cheap: ', because a house cost so little', remote: ', and works over the internet', wed: ', by marriage', road: ', off Route 9' };
+  W.cameHow = (p) => {
+    const T = ST.T; if (p.off || p.nat || p.aw || p.d || (!p.came && !p.ox) || p.arr <= ST.dnum(T.founded, 3, 1) + 1) return null;
+    const e = W.cache('came:' + p.id, () => { for (let i = 0; i < T.E.length; i++) { const x = T.E[i]; if (x.d > p.arr + 1) break; if (x.d >= p.arr && (x.k === 'arrived' || x.k === 'roadstay' || x.k === 'returned') && (x.w.indexOf(p.id) >= 0 || (x.x.nw && x.x.nw.indexOf(p.id) >= 0))) return x; } return null; });
+    const kin = e && e.x && e.x.kin != null && P(e.x.kin) ? ', to be near ' + ST.full(P(e.x.kin)) : null, at = e && e.x && e.x.at != null && T.L[e.x.at] && p.came === 'hire' ? ', for work at ' + ST.plName(T.L[e.x.at]) : null;
+    return { t: 'Came in ' + ST.year(p.arr) + (p.from ? ' from ' + p.from : '') + (kin || at || (p.came === 'plant' ? ', for the plant in ' + (T.N ? T.N.name : 'Milford') : CAMEW[p.came] || '')), ev: e ? e.i : -1, tag: p.ox >= 20 ? 'Not from here' : p.ox > 0 ? 'One of us now' : '' };
+  };
+  // Home for 2020 and still here: the event, or null.
+  W.rodeOut = (p) => W.cache('rode', () => { const o = {}; ST.T.E.forEach((e) => { if (e.k === 'rodeitout') o[e.w[0]] = e; }); return o; })[p.id] || null;
+  // 2020, for Past years (S10-C, R73): { rows: [{ ev, t, sub }], line }, or null when the town was not there or nothing is on record.
+  W.y2020 = () => W.cache('y2020', () => {
+    const T = ST.T, by = (k, f) => T.E.filter((e) => e.k === k && (!f || f(e))), L = by('lockdown')[0]; if (!L) return null;
+    const end = by('openagain')[0], d1 = end ? end.d : T.day, inT = (e) => e.d >= L.d && e.d <= d1, rows = [], add = (e, t, sub) => { if (e) rows.push({ ev: e.i, t: t, sub: sub || ST.dateStr(e.d) }); };
+    const lot = by('lotchurch')[0], home = by('rodeitout'), mf = by('masksfight'), vote = by('vote', (e) => e.x.k === 'masks').pop(), dr = by('graduated', (e) => inT(e) && e.x.drive)[0], fun = by('funeral', (e) => inT(e) && e.x.lot), nb = by('notback'), shut = by('closed', (e) => inT(e) && e.c.indexOf(L.i) >= 0), dead = T.P.filter((p) => p.cz === 'the virus').length;
+    add(L, 'The town shut down');
+    add(lot, 'Church in the parking lot');
+    home.slice(0, 4).forEach((e) => { if (P(e.w[0])) add(e, ST.full(P(e.w[0])) + ' came home to ride it out', 'From ' + (e.x.city || 'the city')); });
+    add(dr, 'Diplomas through a car window'); if (fun.length) add(fun[0], fun.length === 1 ? 'A funeral with ten at the grave' : numw(fun.length) + ' funerals with ten at the grave', P(fun[0].w[0]) ? 'The first was ' + ST.full(P(fun[0].w[0])) : '');
+    add(vote, vote && vote.x.pass ? 'The council voted for masks' : 'The council voted down masks'); if (mf.length) add(mf[0], mf.length === 1 ? 'Two friends fell out over masks' : numw(mf.length) + ' friendships strained over masks', P(mf[0].w[0]) && P(mf[0].w[1]) ? 'First ' + P(mf[0].w[0]).fn + ' and ' + P(mf[0].w[1]).fn : '');
+    shut.forEach((e) => add(e, W.headline(e))); add(end, 'The town opened up again'); nb.forEach((e) => add(e, 'Some regulars never came back', T.L[e.p] ? cap(ST.plName(T.L[e.p])) : ''));
+    return { rows: rows, line: dead ? numw(dead) + (dead === 1 ? ' person' : ' people') + ' here died of the virus.' : 'Nobody here died of the virus.' };
+  });
   W.soberSince = (p) => { const T = ST.T, e = p && p.drink < 2 && p.why && p.why.sober != null ? T.ei[p.why.sober] : null; return e && e.k === 'sober' ? 'Sober since ' + ST.year(e.d) : ''; };
   W.pills = (p) => {
     const T = ST.T; if (!p || p.d || p.aw || !p.pill) return null;
@@ -464,7 +488,7 @@
 
   // ---------- Roger's face for a piece of news (E3) ----------
   const SOUPN = ['noodles', 'lasagna', 'ham', 'stew', 'tuna casserole', 'pie', 'chili', 'meatloaf', 'cornbread and beans'];
-  const POSE = { firsttv: 'cheer', bigbox: 'squint', chainbuy: 'sad', bankbought: 'squint', cutback: 'squint', serviceloss: 'sad', countyrace: 'megaphone', recordwx: 'megaphone', wellsdry: 'sad', creeklow: 'squint', dryend: 'cheer', boughtout: 'talk', bench: 'talk', worldday: 'talk', worldpeace: 'cheer', draftnight: 'sad', drafted: 'sad', ran: 'sad', killedaway: 'sad', missing: 'sad', memorial: 'sad', warhome: 'sad', landloan: 'squint', farmhurt: 'sad', harvestbee: 'cheer', farmsplit: 'sad', landsold: 'sad', farmauction: 'sad', pennyauction: 'cheer', unionvote: 'megaphone', strike: 'megaphone', crossed: 'squint', strikefund: 'cheer', strikeend: 'talk', injured: 'sad', offer: 'cheer', coachfired: 'sad', project: 'cheer', champion: 'cheer', auction: 'cheer', fairqueen: 'cheer', derby: 'giggle', summerjob: 'cheer', firstcheck: 'cheer', firedsummer: 'squint', summerend: 'talk', jubilee: 'cheer', capsule: 'talk', capsuleopen: 'megaphone', pastorvisit: 'talk', churchsplit: 'squint', switched: 'talk', decoration: 'talk', adopted: 'cheer', titlebabies: 'giggle', search: 'megaphone', found: 'cheer', keys: 'sad', meals: 'cheer', pleasantview: 'sad', hardhouse: 'sad', leftwith: 'sad', steppedin: 'sad', policecall: 'sad', gothelp: 'sad', wentback: 'sad', awaywed: 'blush', awaybaby: 'cheer', awaydiv: 'sad', awayjob: 'talk', awayill: 'sad', awaywid: 'sad', letter: 'talk', reunion: 'cheer', grounded: 'squint', ranoff: 'sad', pit: 'squint', firstkiss: 'blush', firstcar: 'cheer', craze: 'giggle', miscarried: 'sad', stillborn: 'sad', toldparents: 'sad', leftschool: 'sad', adoptedout: 'sad', grandmaraised: 'talk', boyleft: 'sad', fostered: 'cheer', adoption: 'cheer', revealed: 'talk', calledoff: 'sad', feudended: 'cheer', forbidden: 'blush', skipped: 'squint', casserole: 'cheer', boycott: 'squint', dream: 'cheer', soberyears: 'cheer', ultimatum: 'sad', benefit: 'cheer', cameback: 'blush', caring: 'talk', soup: 'cheer', backatdiner: 'cheer', medbills: 'sad', death: 'sad', funeral: 'sad', killing: 'sad', crash: 'sad', millaccident: 'sad', fire: 'sad', diagnosed: 'sad', breakup: 'sad', divorce: 'sad', separated: 'sad', birth: 'cheer', expecting: 'cheer', title: 'cheer', homecoming: 'cheer',
+  const POSE = { kinfollowed: 'cheer', firstoutsider: 'megaphone', stranger: 'talk', roadstay: 'blush', lockdown: 'sad', masksfight: 'sad', rodeitout: 'talk', lotchurch: 'talk', openagain: 'cheer', notback: 'sad', firsttv: 'cheer', bigbox: 'squint', chainbuy: 'sad', bankbought: 'squint', cutback: 'squint', serviceloss: 'sad', countyrace: 'megaphone', recordwx: 'megaphone', wellsdry: 'sad', creeklow: 'squint', dryend: 'cheer', boughtout: 'talk', bench: 'talk', worldday: 'talk', worldpeace: 'cheer', draftnight: 'sad', drafted: 'sad', ran: 'sad', killedaway: 'sad', missing: 'sad', memorial: 'sad', warhome: 'sad', landloan: 'squint', farmhurt: 'sad', harvestbee: 'cheer', farmsplit: 'sad', landsold: 'sad', farmauction: 'sad', pennyauction: 'cheer', unionvote: 'megaphone', strike: 'megaphone', crossed: 'squint', strikefund: 'cheer', strikeend: 'talk', injured: 'sad', offer: 'cheer', coachfired: 'sad', project: 'cheer', champion: 'cheer', auction: 'cheer', fairqueen: 'cheer', derby: 'giggle', summerjob: 'cheer', firstcheck: 'cheer', firedsummer: 'squint', summerend: 'talk', jubilee: 'cheer', capsule: 'talk', capsuleopen: 'megaphone', pastorvisit: 'talk', churchsplit: 'squint', switched: 'talk', decoration: 'talk', adopted: 'cheer', titlebabies: 'giggle', search: 'megaphone', found: 'cheer', keys: 'sad', meals: 'cheer', pleasantview: 'sad', hardhouse: 'sad', leftwith: 'sad', steppedin: 'sad', policecall: 'sad', gothelp: 'sad', wentback: 'sad', awaywed: 'blush', awaybaby: 'cheer', awaydiv: 'sad', awayjob: 'talk', awayill: 'sad', awaywid: 'sad', letter: 'talk', reunion: 'cheer', grounded: 'squint', ranoff: 'sad', pit: 'squint', firstkiss: 'blush', firstcar: 'cheer', craze: 'giggle', miscarried: 'sad', stillborn: 'sad', toldparents: 'sad', leftschool: 'sad', adoptedout: 'sad', grandmaraised: 'talk', boyleft: 'sad', fostered: 'cheer', adoption: 'cheer', revealed: 'talk', calledoff: 'sad', feudended: 'cheer', forbidden: 'blush', skipped: 'squint', casserole: 'cheer', boycott: 'squint', dream: 'cheer', soberyears: 'cheer', ultimatum: 'sad', benefit: 'cheer', cameback: 'blush', caring: 'talk', soup: 'cheer', backatdiner: 'cheer', medbills: 'sad', death: 'sad', funeral: 'sad', killing: 'sad', crash: 'sad', millaccident: 'sad', fire: 'sad', diagnosed: 'sad', breakup: 'sad', divorce: 'sad', separated: 'sad', birth: 'cheer', expecting: 'cheer', title: 'cheer', homecoming: 'cheer',
     displaced: 'sad', rebuilt: 'cheer', wedding: 'blush', engaged: 'blush', dating: 'blush', stayed: 'blush', reunited: 'blush', vote: 'megaphone', seat: 'megaphone', mayor: 'megaphone', announce: 'megaphone', election: 'megaphone', budget: 'megaphone', cuts: 'megaphone' };
   W.poseFor = (e) => {
     if (!e) return 'talk';
@@ -682,7 +706,7 @@
   const hardPair = (a, b) => (W.cache('hardpairs', () => { const o = {}; ST.T.E.forEach((e) => { if (e.k === 'hardhouse') o[Math.min(e.w[0], e.w[1]) + '.' + Math.max(e.w[0], e.w[1])] = 1; }); return o; }))[Math.min(a, b) + '.' + Math.max(a, b)] === 1;
   // Nor about the war and what it did, or the days of a great loss (S10-A, R68, R70): he is there, and that is all.
   const WARK = { killedaway: 1, missing: 1, memorial: 1, warhome: 1, drafted: 1, ran: 1 };
-  W.warNews = (e) => !!e && (!!WARK[e.k] || (e.k === 'worldday' && e.x.k !== 'moon' && e.x.k !== 'nixon') || ((e.k === 'death' || e.k === 'funeral') && !!(e.x && (e.x.war || e.x.c === 'the war' || (P(e.w[0]) && P(e.w[0]).cz === 'the war')))));
+  W.warNews = (e) => !!e && (!!WARK[e.k] || e.k === 'lockdown' || ((e.k === 'death' || e.k === 'funeral') && !!(e.x && (e.x.c === 'the virus' || e.x.lot))) || (e.k === 'worldday' && e.x.k !== 'moon' && e.x.k !== 'nixon') || ((e.k === 'death' || e.k === 'funeral') && !!(e.x && (e.x.war || e.x.c === 'the war' || (P(e.w[0]) && P(e.w[0]).cz === 'the war')))));
   W.hushRoger = (e) => W.childLoss(e) || W.warNews(e) || W.hardNews(e) || !!(e && (e.k === 'stillborn' || e.k === 'miscarried' || ST.teenPreg(e)));
   // (S7 review: in his own bubble, "Roger stays close." read as Roger talking about himself)
   const QUIETK = { text: 'I’m here.', pose: 'sad' };
@@ -936,7 +960,7 @@
     if (a >= 1) return { n: String(a), u: a === 1 ? 'year old' : 'years old' };
     if (d < 14) return { n: String(Math.max(0, d)), u: d === 1 ? 'day old' : 'days old' };
     if (d < 60) return { n: String(Math.floor(d / 7)), u: 'weeks old' };
-    const m = Math.floor(d / 30.44); return { n: String(m), u: 'months old' };
+    const m = Math.max(2, Math.floor(d / 30.44)); return { n: String(m), u: 'months old' };
   };
 
   // A quote, unless it was heard lately (seen: quote → true). ST.quote's lines repeat across the town.
@@ -1522,6 +1546,12 @@
     dryend: (e, x) => 'Rain ends the ' + numw(x.n).toLowerCase() + '-year drought',
     boughtout: (e, x, a) => a && (x.no ? a + ' won’t sell to the town' : 'Town buys out ' + a + '’s house by the creek'),
     bench: (e, x, a) => a && 'A bench for ' + a,
+    kinfollowed: (e, x, a) => a && a + '’s family follows',
+    firstoutsider: (e, x, a) => a && a + ' wins a seat, the first from away',
+    roadstay: (e, x, a) => a && a + ' gives up the road',
+    lockdown: () => 'The town shuts down',
+    openagain: () => 'The town opens up again',
+    rodeitout: (e, x, a) => a && a + ' comes home to ride it out',
     worldday: (e, x) => ({ moon: 'A man walks on the moon', nixon: 'The president resigns', shuttle: 'The shuttle is lost', towers: 'The towers fall in New York', lockdown: 'A national emergency' })[x.k],
     draftnight: (e, x) => (x.n === 1 ? 'One young man draws a draft number' : numw(x.n) + ' young men draw draft numbers'),
     drafted: (e, x, a) => a && a + ' is drafted',
@@ -1954,7 +1984,7 @@
   // A story about one of your people is its own item, first. Two or more births, deaths, weddings, moves or police and
   // court stories make one item each, a step above the biggest of them. Small moments (two or more) come last, oldest
   // first, up to four to a card, each card saying which days it covers. Everything else stays one item per story.
-  const GROUPK = { creeklow: 'small', worldpeace: 'small', landloan: 'money', project: 'small', fairqueen: 'small', derby: 'small', summerjob: 'small', firstcheck: 'small', summerend: 'small', firedsummer: 'small', pastorvisit: 'small', switched: 'small', decoration: 'small', adopted: 'small', meals: 'small', birth: 'births', death: 'deaths', wedding: 'weddings', arrived: 'moves', left: 'moves', scattered: 'moves', arrest: 'cases', charged: 'cases', verdict: 'cases', jailed: 'cases', questioned: 'cases', confess: 'cases', cold: 'cases', anniv: 'small', lifted: 'small', letter: 'small', awayjob: 'small', outburst: 'cases', buck: 'small', firstdeer: 'small', trip: 'small', hens: 'small', rooster: 'small', dogbite: 'cases', witness: 'cases', alibi: 'cases', hedge: 'small', windfall: 'money', keptit: 'money', brokeagain: 'money', loandenied: 'money', boughtrent: 'money', evicted: 'money', underwater: 'money', askedmoney: 'money' };
+  const GROUPK = { kinfollowed: 'moves', rodeitout: 'moves', stranger: 'small', masksfight: 'small', notback: 'small', lotchurch: 'small', creeklow: 'small', worldpeace: 'small', landloan: 'money', project: 'small', fairqueen: 'small', derby: 'small', summerjob: 'small', firstcheck: 'small', summerend: 'small', firedsummer: 'small', pastorvisit: 'small', switched: 'small', decoration: 'small', adopted: 'small', meals: 'small', birth: 'births', death: 'deaths', wedding: 'weddings', arrived: 'moves', left: 'moves', scattered: 'moves', arrest: 'cases', charged: 'cases', verdict: 'cases', jailed: 'cases', questioned: 'cases', confess: 'cases', cold: 'cases', anniv: 'small', lifted: 'small', letter: 'small', awayjob: 'small', outburst: 'cases', buck: 'small', firstdeer: 'small', trip: 'small', hens: 'small', rooster: 'small', dogbite: 'cases', witness: 'cases', alibi: 'cases', hedge: 'small', windfall: 'money', keptit: 'money', brokeagain: 'money', loandenied: 'money', boughtrent: 'money', evicted: 'money', underwater: 'money', askedmoney: 'money' };
   const GROUPPOSE = { births: 'cheer', deaths: 'sad', weddings: 'blush', moves: 'talk', cases: 'squint', small: 'talk', money: 'cheer' };
   const MONEYBAD = { loandenied: 1, evicted: 1, underwater: 1, brokeagain: 1 };
   // The kind of card a story goes on when there are two or more like it: small moments all go together, last.
@@ -2148,6 +2178,17 @@
     if (item.kind === 'one' && item.e.k === 'cutback') return { text: v('cutback', ['It came in a letter. It didn’t even say sorry.', 'A year’s notice. People are already talking about the council.']), pose: 'squint' };
     if (item.kind === 'one' && item.e.k === 'serviceloss') return { text: item.e.x.v === 'post' ? v('lostpost', ['You can mail a letter and buy an onion now.', 'They carried the little brass boxes out one at a time.']) : item.e.x.v === 'doctor' ? v('lostdoc', ['Try to get sick on a Tuesday.', 'That’s a long road with a fever.']) : v('lostbank', ['The door’s locked and the clock’s still going.', 'It’s a very solid building to have nothing in it.']), pose: 'sad' };
     if (item.kind === 'one' && item.e.k === 'countyrace') return { text: item.e.x.won ? v('racewon', ['Somebody from here, in the big building.', 'We have a friend at the courthouse now.']) : v('racelost', ['The rest of the county has a lot of people in it.', 'Every yard on Main had the sign. It wasn’t enough yards.']), pose: item.e.x.won ? 'megaphone' : 'sad' };
+    // Newcomers, strangers and 2020 (S10-C). The lockdown itself gets only his company (W.hushRoger).
+    if (item.kind === 'one' && item.e.k === 'arrived') { const w = item.e.x && item.e.x.why; return { text: w === 'hire' || w === 'plant' ? v('newhire', ['New people. I counted the boxes.', 'Somebody new to learn the coffee.']) : w === 'remote' ? v('newnet', ['They work from the kitchen table. I looked in.', 'All day on a computer. The lamp never goes off.']) : w === 'cheap' ? v('newcheap', ['They paid that for the whole house. Twice, probably.', 'New curtains already. Good sign.']) : v('newkin', ['They already know somebody. That helps.', 'New people. Somebody ran out to the truck to hug them.']), pose: 'talk' }; }
+    if (item.kind === 'one' && item.e.k === 'kinfollowed') return { text: v('kinfollowed', ['First one comes. Then the rest of them.', 'That’s two houses of them now.']), pose: 'cheer' };
+    if (item.kind === 'one' && item.e.k === 'firstoutsider') return { text: v('firstoutsider', ['Not from here. On the council. Somebody at the diner dropped a fork.', 'Took them a while, but they counted the votes twice.']), pose: 'megaphone' };
+    if (item.kind === 'one' && item.e.k === 'stranger') return { text: v('stranger', ['I don’t know that face. I know all the faces.', 'Out-of-state plates. I read them twice.', 'Route 9 brings all kinds.']), pose: 'squint' };
+    if (item.kind === 'one' && item.e.k === 'roadstay') return { text: v('roadstay', ['He said he came for the pie.', 'Every second Thursday. I had a feeling.']), pose: 'blush' };
+    if (item.kind === 'one' && item.e.k === 'masksfight') return { text: v('masksfight', ['I wish they’d both sit down.', 'That was a good friendship.']), pose: 'sad' };
+    if (item.kind === 'one' && item.e.k === 'rodeitout') return { text: v('rodeitout', ['The porch light was on.', 'Somebody’s old room has somebody in it.']), pose: 'talk' };
+    if (item.kind === 'one' && item.e.k === 'lotchurch') return { text: v('lotchurch', ['I sat on a hood. It was warm.', 'You could hear the singing through the windows.']), pose: 'talk' };
+    if (item.kind === 'one' && item.e.k === 'openagain') return { text: v('openagain', ['The lights are on at the diner. I went and looked.', 'People stood around on Main just to stand around.']), pose: 'cheer' };
+    if (item.kind === 'one' && item.e.k === 'notback') return { text: v('notback', ['There’s a stool nobody sits on now.', 'They still set the cup out some mornings.']), pose: 'sad' };
     if (item.kind === 'one' && item.e.k === 'bench') return { text: v('bench', ['It’s a good spot to sit.', 'I sat on it. I think that’s allowed.']), pose: 'talk' };
     if (item.kind === 'one' && item.e.k === 'worldday') return { text: item.e.x.k === 'moon' ? v('moon', ['I looked up too. I waved.', 'Everybody was out in the yard after, looking up.']) : v('nixon', ['Nobody in town talked about anything else.', 'You could hear the same voice out of every window.']), pose: 'talk' };
     if (item.kind === 'one' && item.e.k === 'worldpeace') return { text: v('worldpeace', ['Sometimes it takes something bigger.', 'They walked out of there together.']), pose: 'cheer' };

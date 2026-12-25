@@ -254,7 +254,7 @@
   }
   // What is hurting a business right now. The resolution against the bypass is not the bypass, a permit is not a store,
   // and a drought only counts the year it happened and the year after.
-  const hardCause = (pl) => { const T = ST.T, F = T.flags; return [T.econ.rec || -1, F.bypassOpen && ['diner', 'garage', 'motel', 'cafe', 'bar'].indexOf(pl.k) >= 0 ? F.bypassOpen : -1, F.dollarOpen && ['grocery', 'hardware', 'thrift', 'pharmacy'].indexOf(pl.k) >= 0 && T.L.some((l) => l.k === 'dollar' && l.biz && !l.biz.closed) ? F.dollarOpen : -1, F.millClosed || -1, F.bigbox > 1 && ['grocery', 'hardware', 'thrift', 'pharmacy'].indexOf(pl.k) >= 0 && T.ei[F.bigbox] && ST.C.day - T.ei[F.bigbox].d < 9000 ? F.bigbox : -1, pl.k === 'farm' && ST.dryY(T) >= ST.C.y - 1 ? ST.dryEv(T) : -1, T.war && (T.war.a === pl.i || T.war.b === pl.i) ? T.war.ev : -1]; };
+  const hardCause = (pl) => { const T = ST.T, F = T.flags; return [T.econ.rec || -1, ST.lockHit(T, pl), F.bypassOpen && ['diner', 'garage', 'motel', 'cafe', 'bar'].indexOf(pl.k) >= 0 ? F.bypassOpen : -1, F.dollarOpen && ['grocery', 'hardware', 'thrift', 'pharmacy'].indexOf(pl.k) >= 0 && T.L.some((l) => l.k === 'dollar' && l.biz && !l.biz.closed) ? F.dollarOpen : -1, F.millClosed || -1, F.bigbox > 1 && ['grocery', 'hardware', 'thrift', 'pharmacy'].indexOf(pl.k) >= 0 && T.ei[F.bigbox] && ST.C.day - T.ei[F.bigbox].d < 9000 ? F.bigbox : -1, pl.k === 'farm' && ST.dryY(T) >= ST.C.y - 1 ? ST.dryEv(T) : -1, T.war && (T.war.a === pl.i || T.war.b === pl.i) ? T.war.ev : -1]; };
   const KTRADE = 1.03;
   function businesses() {
     const T = ST.T, C = ST.C, pop = T.live.length;
@@ -606,6 +606,7 @@
       case 'taxup': return -22 - (h && h.sav < 0 ? 20 : 0) + (p.job && T.L[p.job.pl].biz.pub ? 42 : 0) + (kid(4, 18) ? 12 : 0) + (T.bud && (T.bud.cash < 20000 || (T.bud.cash < 110000 && ST.budFall(T) >= 12)) ? 22 : 0) + (T.bud && T.bud.cash < -50000 ? 18 : 0);
       case 'eyesore': case 'cleanup': return ST.stance3(p, k); // (S3-C, sim7.js)
       case 'police': return ST.stancePol(p); // (S6-B, R29, sim9.js)
+      case 'masks': return ST.stanceMask(p); // (S10-C, R73, sim12.js)
       case 'keepit': return ST.stanceKeep(p); // (S10-B, R74, sim12.js)
       case 'buyout': return ST.stanceBuy(p); // (S10-A, R72, sim12.js)
       case 'taxdown': return 16 + (h && h.own ? 10 : 0) - (p.job && T.L[p.job.pl].biz.pub ? 30 : 0) - (T.bud && (T.bud.cash < 70000 || ST.budFall(T) >= 12) ? 45 : 0);
@@ -707,7 +708,7 @@
     const T = ST.T, c = T.council, race = c.race; if (!race) return;
     const voters = adultsHere(), tally = {}, mt = {};
     const cands = race.c.map(P).filter(here), mc = race.m.map(P).filter(here);
-    const score = (v, x) => ST.X.voteScore(v, x, race) + x.rep / 3 + ST.famPts(x, 10) + ST.aff(v, x) * 0.8 + rnd() * 34 + (x.nat ? 4 : 0) - (v.mv < -20 && x.job && x.job.role === 'owner' && x.job.pl === T.millId ? 20 : 0);
+    const score = (v, x) => ST.X.voteScore(v, x, race) + x.rep / 3 + ST.famPts(x, 10) + ST.aff(v, x) * 0.8 + rnd() * 34 - (v.mv < -20 && x.job && x.job.role === 'owner' && x.job.pl === T.millId ? 20 : 0);
     voters.forEach((v) => {
       if (mc.length) { let b = mc[0], bv = -1e9; mc.forEach((x) => { const s = score(v, x); if (s > bv) { bv = s; b = x; } }); mt[b.id] = (mt[b.id] || 0) + 1; }
       cands.map((x) => [score(v, x), x.id]).sort((a, b) => b[0] - a[0]).slice(0, 3).forEach((s) => { tally[s[1]] = (tally[s[1]] || 0) + 1; });
@@ -721,7 +722,7 @@
     const hall = find('hall');
     c.dec = (c.dec || []).concat(out);
     const elE = ev('election', c.seats.slice(), { m: changed ? 4 : 3, p: hall ? hall.i : -1, h: 21, c: [changed && c.lastFail != null && T.ei[c.lastFail] && ST.C.day - T.ei[c.lastFail].d < 500 && T.ei[c.lastFail].x.n >= 2 ? c.lastFail : -1], x: { mv: mayor ? mt[mayor.id] : 0, lose: mw[1] ? mw[1].id : -1, lv: mw[1] ? mt[mw[1].id] || 0 : 0, changed: changed ? 1 : 0, old: oldMayor, inn: newIn, out: out, prom: mayor && race.prom && race.prom[mayor.id] ? race.prom[mayor.id] : null } });
-    ST.X.afterElection(elE);
+    ST.X.afterElection(elE); ST.newSeats(elE, newIn);
     if (mw[1] && mayor) { ST.bump(mw[1], mayor, -14, -6); mw[1].n[3] = Math.max(5, mw[1].n[3] - 20); }
     out.map(P).forEach((p) => { p.n[3] = Math.max(5, p.n[3] - 15); });
     c.seats.map(P).forEach((p) => { p.rep = clamp(p.rep + 6, -100, 100); p.n[3] = Math.min(100, p.n[3] + 15); });
@@ -749,7 +750,7 @@
     const T = ST.T, C = ST.C, grads = C.students.map(P).filter((p) => age(p) >= 17.55);
     if (!grads.length) return;
     const val = grads.slice().sort((a, b) => (b.gp || 0) - (a.gp || 0) || b.t[TR.wit] - a.t[TR.wit])[0];
-    const e = ev('graduated', grads.slice(0, 10).map((p) => p.id), { m: 2, p: find('school').i, h: 14, x: { n: grads.length, val: val.id }, f: 2 });
+    const e = ev('graduated', grads.slice(0, 10).map((p) => p.id), { m: 2, p: find('school').i, h: 14, x: ST.lockOn() ? { n: grads.length, val: val.id, drive: 1 } : { n: grads.length, val: val.id }, f: 2 });
     ST.classOf(C.y, grads, val, e); // the class, for good (S8-B, R38, sim10.js)
     const idle = adultsHere().filter((p) => p.st === 'jobless').length;
     let away = 0;
@@ -798,7 +799,7 @@
     s.g++; if (win) s.w++; else s.l++;
     const st0 = ST.gameStar(s, C), star = st0 ? P(st0[1]) : null; // someone off the roster (S9-B)
     // The Milford game is told once, as the rivalry.
-    const gw = (x) => { x.home = home; if (st0) x.po = st0[0]; if (gx.mv) x.mv = 1; if (gx.sn) x.sn = gx.sn; return x; };
+    const gw = (x) => { x.home = home; if (st0) x.po = st0[0]; if (gx.mv) x.mv = 1; if (gx.sn) x.sn = gx.sn; if (ST.lockOn()) x.drive = 1; return x; };
     const ge = !rv ? ev('game', star ? [star.id] : [], { m: 1, p: at, h: gh || 21, x: gw({ opp: opp, us: us, them: Math.max(0, them) }) })
     : ev('rivalry', star ? [star.id] : [], { m: rv.broke ? 3 : Math.abs(T.N.rec.st) >= 3 ? 2 : 1, p: at, h: gh ? gh + 1 : 22, x: gw({ win: win ? 1 : 0, us: us, them: Math.max(0, them), st: T.N.rec.st, broke: rv.broke, n: T.N.name }), f: win ? 2 : -1 });
     // Unbeaten after five games: the whole town starts driving to the away games.
@@ -1119,7 +1120,7 @@
     if (!ST.coarse) moments();
     const mul = ST.coarse ? 3 : 1, rate = ST.THIN.talk[ST.coarse ? 0 : 1], live = T.live;
     // Some people talk to someone today; a seventh of the town gets its weekly look.
-    const n = live.length, talks = Math.floor(n * rate + rnd()), turn = (7 - C.day % 7) % 7;
+    const n = live.length, talks = Math.floor(n * rate * (!ST.coarse && ST.lockOn() ? 0.5 : 1) + rnd()), turn = (7 - C.day % 7) % 7;
     for (let i = 0; i < talks; i++) { const p = T.P[live[ri(n)]]; if (!p.d && !p.aw) ST.interact(p, mul); }
     // Reserve 15 (PLAN 1.7.2): the ids whose turn it is, split once per list of the living (T.live is only ever replaced,
     // never changed in place, so the split stays true until the next one). Same people in the same order: same town.

@@ -62,6 +62,7 @@
     huntaccident: ['He was wearing brown in the woods, and that was all it took.', 'They say the shot went clean through two trees first.', 'Nobody from that camp has hunted the north ridge since.'],
     strike: ['Nobody at the gate said a word when somebody walked through it.', 'The burn barrel at the mill gate never went out, day or night, till it was over.', 'Brothers who stood on two sides of that gate were buried at two ends of Hillside.'],
     search: ['There were a hundred flashlights in that field.', 'The whole town turned out, and the diner sent coffee.', 'They walked arm to arm across the bottom field, calling one name.'],
+    lockdown: ['The whole town stood on their porches at seven every night and banged pots.', 'You could lie down in the middle of Main St at noon. Somebody did.', 'They say Route 9 went eleven days without a single truck.'],
     worldday: D.WLORE.moon, // (only the moon landing and the towers, each with lines of its own, D.WLORE; S10-A)
     founded: ['A handful of families came for the mill.', 'The first families arrived in one long line of trucks.', 'They say the founder won the land in a card game.']
   };
@@ -501,7 +502,7 @@
     [[p, q], [q, p]].forEach((x) => { const kid = x[0], inl = x[1]; kid.pa.map((id) => (id >= 0 ? P(id) : null)).forEach((par) => {
       if (!par || !here(par)) return;
       const fam = inl.pa.some((id) => id >= 0 && par.r[id] && par.r[id][4]);
-      const v = inl.rep / 3 + ST.famPts(inl, 10) + inl.t[TR.kind] / 5 - (inl.nat ? 0 : 8) - (fam ? 40 : 0) - (inl.drink >= 2 ? 15 : 0) + ST.tagPts(par, inl, 10) + rnd() * 34 - 20;
+      const v = inl.rep / 3 + ST.famPts(inl, 10) + inl.t[TR.kind] / 5 - Math.round(inl.ox * (0.5 + par.t[TR.trad] / 100) / 9) - (fam ? 40 : 0) - (inl.drink >= 2 ? 15 : 0) + ST.tagPts(par, inl, 10) + rnd() * 34 - 20;
       ST.bump1(par, inl, v, v / 2);
       if (v < -14) { mom([par.id, inl.id], '{0} did not smile in a single wedding photo.', 'love'); par.why['grudge' + inl.id] = e; }
     }); });
@@ -908,9 +909,9 @@
   X.meets = (g, c, hour) => { const d = D.GROUPS[g.k]; return d.dow.indexOf(c.dow) >= 0 && (!d.mo || d.mo.indexOf(c.m) >= 0) && (!d.first || c.d <= 7) && (hour == null || (hour >= d.hr && hour < d.hr + 2)); };
   function meetings() {
     // (Which kinds of circle meet today is worked out once a day.)
-    const T = ST.T, C = ST.C, on = {}; for (const k in D.GROUPS) if (X.meets({ k: k }, C) && !(ST.coarse && C.dow !== D.GROUPS[k].dow[0])) on[k] = 1;
+    const T = ST.T, C = ST.C, on = {}, shut = ST.lockOn(); for (const k in D.GROUPS) if (X.meets({ k: k }, C) && !(ST.coarse && C.dow !== D.GROUPS[k].dow[0])) on[k] = 1;
     T.G.forEach((g) => {
-      if (g.gone || !on[g.k]) return;
+      if (g.gone || !on[g.k] || (shut && g.k !== 'vfd' && g.k !== 'aa')) return; // (2020: nobody meets, S10-C, R73)
       // Rained out, snowed out or too hot (S4-A): a circle that meets in the park does not meet; on a day the town is
       // snowed shut nobody meets anywhere but at home.
       if (ST.wxOn) { const wc = ST.wxOn(C.day); if ((ST.WXBAD[wc] && (D.GROUPS[g.k].pl || []).indexOf('park') >= 0) || (ST.shutOn(C.day) && !D.GROUPS[g.k].home)) return; }
@@ -995,7 +996,7 @@
   X.trade = (pl) => {
     const T = ST.T, o = OUT[pl.k] != null ? OUT[pl.k] : 0.3, loc = T.spent && T.spent[pl.i] != null ? T.spent[pl.i] : 1;
     const traffic = (T.flags.bypassOpen && ['diner', 'garage', 'motel', 'cafe', 'bar'].indexOf(pl.k) >= 0 ? 0.55 : 1) * (T.N && T.N.plant ? 1 : 0.93) * (pl.k === 'diner' || pl.k === 'bar' ? 1 - 0.055 * ST.WY(ST.C.y).smart : 1); // (the smartphone years: more evenings at home, S10-B, R69)
-    return (o * T.econ.x * traffic + (1 - o) * loc) * (pl.biz.pr || 100) / 100;
+    return (o * T.econ.x * traffic + (1 - o) * loc) * (pl.biz.pr || 100) / 100 * (T.flags.lock ? ST.lockTrade(T, pl) : 1);
   };
   function prices() {
     const T = ST.T, n = {}, W = T.war;
@@ -1136,7 +1137,7 @@
   X.enact = (is, e) => { const B = ST.T.bud; if (is.k === 'taxup') { B.rate = r1(Math.min(1.9, B.rate + 0.2)); ST.todo(ST.C.day + 900, 'unflag', { flag: 'taxup' }); } else if (is.k === 'taxdown') { B.rate = r1(Math.max(0.6, B.rate - 0.15)); ST.todo(ST.C.day + 1100, 'unflag', { flag: 'taxdown' }); } else if (is.k === 'park' || is.k === 'pool' || is.k === 'sidewalks' || is.k === 'levee' || is.k === 'merge') ST.mv('t', null, 'out', null, is.k === 'pool' ? 60000 : is.k === 'levee' ? 45000 : is.k === 'merge' ? 30000 : 20000, 'project'); };
 
   // ---------- crime and justice ----------
-  X.caseOpen = (k, evId, culprit, victim, pl) => { const T = ST.T; T.cases.push({ i: T.cases.length, k: k, ev: evId, d: ST.C.day, cu: culprit, v: victim, pl: pl, sus: [], pts: 0, st: 'open' }); ST.kset(T, 'crime').crime = (T.crime || 0) + 1; return T.cases[T.cases.length - 1]; };
+  X.caseOpen = (k, evId, culprit, victim, pl) => { const T = ST.T; const c = { i: T.cases.length, k: k, ev: evId, d: ST.C.day, cu: culprit, v: victim, pl: pl, sus: [], pts: 0, st: 'open' }, dr = k === 'burglary' ? ST.drifterNow() : null; if (dr) c.dr = [dr.n, dr.from]; T.cases.push(c); ST.kset(T, 'crime').crime = (T.crime || 0) + 1; return T.cases[T.cases.length - 1]; };
   function burglary(p, a) {
     const T = ST.T, h = HH(p); if (!h || p.t[TR.honest] > 38) return;
     if (!(h.sav < 500 ? chw(ST.TUNE.burg.v) : a < 28 && p.t[TR.temper] > 58 && chw(0.0012))) return;
@@ -1157,7 +1158,7 @@
       if (c.st !== 'open') return;
       if (C.day - c.d > 430) { c.st = 'cold'; c.cev = ev('cold', c.v >= 0 ? [c.v] : [], { m: 2, c: [c.ev], x: { k: c.k, cs: c.i } }); return; }
       c.pts += rnd() * skill * (0.5 + 0.25 * staff.length);
-      if (c.sus.length < 3 && ch(0.2)) {
+      if (c.sus.length < 3 && ch(c.dr ? 0.12 : 0.2)) { // (S10-C, R77: a drifter seen that week has them looking down the road)
         const cu = c.cu >= 0 ? P(c.cu) : null, v = c.v >= 0 ? P(c.v) : null; let s = null;
         if (cu && here(cu) && c.sus.indexOf(cu.id) < 0 && ch(0.5 + skill * 0.45 + 0.1 * ST.witPts(c, cu))) s = cu; // (a witness who saw them: the police go to them sooner, S6-B)
         else {
@@ -1166,7 +1167,7 @@
           const leads = ST.caseLeads(c), lp = (x) => { if (!leads) return 0; for (let n = 0; n < leads.length; n++) if (leads[n][0] === x.id) return leads[n][1] * 6; return 0; };
           // (S6-B, R25: what the witnesses said, 8 points for each true clue and 4 for a false one; someone with an alibi is
           // not looked at again.)
-          const score = (x) => (v ? -ST.aff(v, x) : 0) + (x.rep < 0 ? -x.rep : 0) + (!x.nat && C.day - x.arr < 1100 ? 18 : 0) + (x.why.theft != null || x.why.dui != null ? 14 : ST.oldTalkPts(x)) - ST.famPts(x, 5) + lp(x) + ST.witPts(c, x) * 4 + rnd() * 30;
+          const score = (x) => (v ? -ST.aff(v, x) : 0) + (x.rep < 0 ? -x.rep : 0) + (x.ox > 40 ? (x.ox - 40) * 0.4 : 0) + (x.why.theft != null || x.why.dui != null ? 14 : ST.oldTalkPts(x)) - ST.famPts(x, 5) + lp(x) + ST.witPts(c, x) * 4 + rnd() * 30;
           const no = (x) => !x || x === v || c.sus.indexOf(x.id) >= 0 || (chief && x === chief) || (c.al && c.al.indexOf(x.id) >= 0);
           let bv = -1e9; for (let i = 0; i < 14; i++) { const x = pick(adults); if (no(x)) continue; const sc = score(x); if (sc > bv) { bv = sc; s = x; } }
           if (leads) for (let n = 0; n < leads.length; n++) { const x = P(leads[n][0]); if (!x || !here(x) || no(x) || age(x) < 17) continue; const sc = score(x); if (sc > bv) { bv = sc; s = x; } }
@@ -1177,7 +1178,7 @@
       }
       if (c.pts > 1.1 && c.sus.length) {
         const cu = c.cu >= 0 && c.sus.indexOf(c.cu) >= 0 ? P(c.cu) : null, other = c.sus.find((id) => id !== c.cu);
-        if (!cu && c.pts < 1.9) return; // not enough to charge anyone yet
+        if (!cu && c.pts < (c.dr ? 2.5 : 1.9)) return; // not enough to charge anyone yet
         const def = cu && (other == null || ch(0.75 + skill * 0.2 + 0.05 * (ST.witPts(c, cu) - ST.witPts(c, P(other))))) ? cu : P(other != null ? other : c.sus[0]);
         if (!here(def)) return;
         c.st = 'trial'; c.def = def.id; c.evd = clamp(c.pts / 3.2 + (def.id === c.cu ? 0.32 : 0) + 0.06 * ST.witPts(c, def), 0.05, 1); // (S6-B: the witnesses)
@@ -1193,7 +1194,7 @@
     const v = c.v >= 0 ? P(c.v) : null;
     const pool = ranked(T.live.map(P).filter((p) => age(p) >= 25 && p !== def && p !== v && !ST.kin(p, def) && !ST.step(p, def) && !(p.ex && p.ex.indexOf(def.id) >= 0) && !(v && (ST.kin(p, v) || ST.step(p, v) || (p.ex && p.ex.indexOf(v.id) >= 0) || p.hh === v.hh)) && !p.jail && !(p.job && T.L[p.job.pl].k === 'police')), () => 0, 1).slice(0, 6);
     let g = 0; const votes = [];
-    pool.forEach((j) => { const yes = c.evd * 100 - ST.aff(j, def) / 2.5 + (def.rep < 0 ? 12 : 0) + (def.nat ? 0 : 8) - ST.famPts(def, 5) - ST.tagPts(j, def, 5) + Math.min(16, 4 * ST.witPts(c, def)) + rnd() * 45 > 62; votes.push(yes ? 1 : 0); if (yes) g++; });
+    pool.forEach((j) => { const yes = c.evd * 100 - ST.aff(j, def) / 2.5 + (def.rep < 0 ? 12 : 0) + Math.round(def.ox * (0.5 + j.t[TR.trad] / 100) / 9) - ST.famPts(def, 5) - ST.tagPts(j, def, 5) + Math.min(16, 4 * ST.witPts(c, def)) + rnd() * 45 > 62; votes.push(yes ? 1 : 0); if (yes) g++; });
     const guilty = g >= 5; c.jury = pool.map((j) => j.id); c.votes = votes; c.g = g; c.st = 'closed'; c.verdict = guilty ? 1 : 0; c.wrong = guilty && def.id !== c.cu ? 1 : 0;
     c.vev = ev('verdict', [def.id].concat(c.jury), { m: 3, c: [c.cev], h: 15, x: { k: c.k, cs: c.i, guilty: guilty ? 1 : 0, g: g, n: pool.length, ct: 1 }, f: -2 });
     ST.courtDay(def, pool, c.cev); // at the courthouse in Cedar Ridge (S10-B, R74)
@@ -1272,7 +1273,7 @@
       if (bk) { race.prom[p.id] = bk; X.promise('vote', p, null, -1, ST.C.day + 800, { k: bk[0], dir: bk[1] }); }
     });
   };
-  X.voteScore = (v, c, race) => { const pr = race && race.prom ? race.prom[c.id] : null; return (race && race.dr && race.dr[c.id] ? -5 : 0) + ST.tagPts(v, c, 5) + (ST.lordPts ? ST.lordPts(v, c) : 0) + (ST.streetPts ? ST.streetPts(v, c) : 0) + (pr ? clamp(ST.stance(v, pr[0]) * pr[1] / 6, -12, 12) : 0) + (X.owes(v, c) ? 10 : 0) + (X.lean(v) !== 'swing' && X.lean(v) === X.lean(c) ? 5 : 0) + (v.r[c.id] ? clamp(v.r[c.id][1] / 4, -15, 15) : 0); }; // trust counts
+  X.voteScore = (v, c, race) => { const pr = race && race.prom ? race.prom[c.id] : null; return (race && race.dr && race.dr[c.id] ? -5 : 0) + ST.tagPts(v, c, 5) + (ST.lordPts ? ST.lordPts(v, c) : 0) + (ST.streetPts ? ST.streetPts(v, c) : 0) + (pr ? clamp(ST.stance(v, pr[0]) * pr[1] / 6, -12, 12) : 0) + (X.owes(v, c) ? 10 : 0) + (X.lean(v) !== 'swing' && X.lean(v) === X.lean(c) ? 5 : 0) - (c.ox ? ST.oxPts(v, c) : 0) + (v.r[c.id] ? clamp(v.r[c.id][1] / 4, -15, 15) : 0); }; // trust counts
   X.afterElection = (e) => {
     const T = ST.T, c = T.council;
     T.W.forEach((w) => { if (w.k === 'vote' && !w.st) { if (c.seats.indexOf(w.a) < 0) w.st = 3; else { w.ev = e; if (w.a === c.mayor && w.x.dir > 0 && !T.flags[w.x.k] && !(ST.INCK && ST.INCK[w.x.k])) ST.raise(w.x.k, e); /* (an incident's issue comes up only after one, S5-C) */ } } });
@@ -1335,7 +1336,7 @@
   }
 
   // ---------- legends and traditions ----------
-  const SOON = { bypasscancel: 1800 }; // the year we stopped the bypass is told as a legend within five years
+  const SOON = { bypasscancel: 1800, lockdown: 1100 }; // the year we stopped the bypass is told as a legend within five years
   function lore() {
     const T = ST.T, C = ST.C, have = {}; T.lore.forEach((l) => { have[l.ev] = 1; if (l.lv < 3 && ch(0.12)) l.lv++; });
     T.E.forEach((e) => { if (e.m >= 4 && D.LORE[e.k] && !(e.k === 'worldday' && !D.WLORE[e.x.k]) && !have[e.i] && C.day - e.d > (SOON[e.k] || 5500) && ch(0.25)) { T.lore.push({ ev: e.i, lv: 1 }); have[e.i] = 1; } });

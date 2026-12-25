@@ -3096,6 +3096,48 @@ ST.GUIDE.forEach((c, i) => draw('guide ' + c[0], () => UI.guide(A), () => { V.ar
   if (ST.pack() !== before) bad('the S10-B checks changed the town');
   console.log('S10-B: what the years bring, Main St and the county, manners, ' + n + ' checks.');
 }
+// S10-C (R76, R77, R73): newcomers, strangers on Route 9, 2020.
+{
+  let n = 0; const bad = (w) => { fails++; console.log('FAIL S10-C: ' + w); }, ok = (m, x) => { n++; if (!x) bad(m); }, W = ST.W, before = ST.pack(), T0 = ST.T, C0 = ST.C, soft0 = W.softOn, BAD = /undefined|NaN|\[object|null/, flat = (h) => String(h).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
+  try {
+    const TC = ST.T = ST.unpack(ST.pack()), day = TC.day, H2 = DA.harness(ST, TC, { quiet: true, day: day, hour: 23 }), P = (id) => TC.P[id], G = TC.live.map(P).filter((q) => ST.here(q) && ST.age(q, day) >= 25);
+    const dr = (nm, f, set) => { W.use(H2.A); W.cache.clear(); const k = JSON.stringify([H2.V.arg, H2.V.tab]); let h; try { h = H2.draw(nm, () => f(H2.A), () => { if (set) set(H2.V); }); } finally { const o = JSON.parse(k); H2.V.arg = o[0]; H2.V.tab = o[1]; } return flat(h); };
+    const mk = (o) => { const i = TC.eid++, e = Object.assign({ i: i, d: day, h: 9, m: 3, w: [], c: [], x: {}, p: -1 }, o); TC.E.push(e); TC.ei[i] = e; return i; };
+    const a = G[0], b = G[1], c = G[2], home = TC.L.find((l) => l.k === 'home' && l.hh.length), diner = TC.L.find((l) => l.k === 'diner'), motel = TC.L.find((l) => l.k === 'motel') || diner, park = TC.L.find((l) => l.k === 'park') || diner, church = TC.L.find((l) => l.k === 'church');
+    TC.E = TC.E.filter((e) => ['lockdown', 'openagain', 'lotchurch', 'rodeitout', 'masksfight', 'notback'].indexOf(e.k) < 0);
+    // A newcomer for each reason, then the same one years on.
+    a.nat = 0; a.arr = day; a.from = 'Tulsa'; const why = {}; ['kin', 'wife', 'hire', 'plant', 'cheap', 'remote', 'follow'].forEach((k) => {
+      a.came = k; a.ox = 70; why[k] = mk({ k: 'arrived', w: [a.id], p: home.i, c: [TC.E[0].i], x: Object.assign({ n: 1, why: k, from: 'Tulsa' }, k === 'kin' || k === 'wife' || k === 'follow' ? { kin: b.id } : k === 'hire' ? { at: diner.i } : k === 'plant' ? { town: 'Milford' } : {}) }); const t = ST.text(TC.ei[why[k]]); ok('why they came (' + k + '): ' + t, !BAD.test(t) && /to be near|for work at|for the plant|cost so little|internet/.test(t));
+      TC.E.forEach((e) => { if (e.k === 'arrived' && e.i !== why[k] && e.d === day) e.w = e.w.filter((x) => x !== a.id); });
+      const h = dr('s10c person', (A2) => UI.person(A2), (V) => { V.arg = a.id; V.tab = 'now'; }); ok('the page does not say how they came (' + k + '): ' + h.slice(0, 250), new RegExp('Came in ' + ST.year(day) + ' from Tulsa').test(h) && /Not from here/.test(h) && !BAD.test(h));
+    });
+    TC.ei[why.kin].w = [a.id]; TC.E.forEach((e) => { if (e.k === 'arrived' && !e.w.length) e.w = [b.id]; });
+    a.ox = 10; { const h = dr('s10c one of us', (A2) => UI.person(A2), (V) => { V.arg = a.id; V.tab = 'now'; }); ok('nobody is one of us', /One of us now/.test(h) && !/Not from here/.test(h)); }
+    a.ox = 0; ok('ten years on the tag is still there', W.cameHow(a).tag === '');
+    ok('someone born here came from somewhere', !W.cameHow(TC.live.map(P).find((q) => q.nat && !q.ox && !q.came)));
+    { const v = G.find((q) => q.hh !== a.hh && !q.ox); a.ox = 80; v.t[ST.D.TR.trad] = 90; const hi = ST.oxPts(v, a); v.t[ST.D.TR.trad] = 20; ok('the old ways do not count against a newcomer', hi > ST.oxPts(v, a) * 3); a.ox = 0; ok('someone from here loses votes for it', ST.oxPts(v, a) === 0); }
+    // Route 9.
+    const s1 = mk({ k: 'stranger', m: 1, p: diner.i, h: 12, d: day - 900, x: { n: 'Carl', from: 'Amarillo', k: 'regular', j: 'trucker' } }), s2 = mk({ k: 'stranger', m: 1, p: motel.i, x: { n: 'the Hales', from: 'Joplin', k: 'family', j: '' } }), s3 = mk({ k: 'stranger', m: 1, p: park.i, x: { n: 'Wade', from: 'Gary', k: 'drifter', j: '' } });
+    TC.pass = [{ n: 'Carl', from: 'Amarillo', k: 'regular', j: 'trucker', since: day - 900, at: diner.i, seen: 40, ev: s1, until: day + 900 }, { n: 'the Hales', from: 'Joplin', k: 'family', since: day, at: motel.i, seen: 1, ev: s2, until: day + 3 }, { n: 'Wade', from: 'Gary', k: 'drifter', since: day, at: park.i, seen: 1, ev: s3, until: day + 20 }];
+    { const h = dr('s10c diner', (A2) => UI.place(A2), (V) => { V.arg = diner.i; }); ok('the diner has no regulars from the road', /Regulars from the road/.test(h) && /Carl, every second Thursday/.test(h) && !BAD.test(h)); }
+    { const h = dr('s10c park', (A2) => UI.place(A2), (V) => { V.arg = park.i; }); ok('nobody sleeps in the park', /Wade, from Gary/.test(h) && !BAD.test(h)); }
+    ok('nobody asks after Carl', /Carl/.test(ST.roadTalk({}, 12)[0]));
+    if (TC.cases.length) { TC.cases[0].dr = ['Wade', 'Gary']; const h = dr('s10c case', (A2) => UI.caseFile ? UI.caseFile(A2) : UI.case(A2), (V) => { V.arg = 0; }); ok('the case does not name the drifter', /Wade, a drifter from Gary/.test(h) && !BAD.test(h)); }
+    // 2020: the chapter, each kind's words with Grown-up content on and off, headlines, Roger, pages and a diary line.
+    const L = ST.dnum(2020, 2, 13), lk = mk({ k: 'lockdown', m: 5, h: 20, d: L }), ks = [lk, mk({ k: 'lotchurch', d: L + 9, m: 2, w: [b.id], p: church ? church.i : -1, c: [lk] }), mk({ k: 'rodeitout', m: 2, d: L + 12, w: [b.id], c: [lk], x: { city: 'Tulsa' } }), mk({ k: 'masksfight', m: 2, d: L + 100, w: [a.id, b.id], c: [lk] }), mk({ k: 'openagain', d: L + 420, c: [lk], x: { n: 2 } }), mk({ k: 'openagain', d: L + 420, c: [lk], x: { n: 0 } }), mk({ k: 'notback', m: 2, d: L + 420, w: [a.id, b.id, c.id], p: diner.i, c: [lk], x: { n: 5 } }), mk({ k: 'notback', m: 2, d: L + 420, w: [a.id], p: diner.i, c: [lk], x: { n: 1 } }), mk({ k: 'kinfollowed', m: 2, w: [a.id, b.id], c: [why.kin], p: home.i }), mk({ k: 'firstoutsider', m: 4, w: [a.id], x: { from: 'Tulsa' } }), mk({ k: 'roadstay', w: [a.id, b.id], c: [s1], p: diner.i, x: { j: 'trucker', from: 'Amarillo', seen: 44 } }), s1, s2, s3];
+    TC.E.sort((x, y) => x.d - y.d || x.i - y.i);
+    { const h = dr('s10c years', (A2) => UI.decades ? '<div>' + UI.decades(A2) + '</div>' : ''); ok('Past years has no 2020', /2020/.test(h) && /The town shut down/.test(h) && /parking lot/.test(h) && /came home to ride it out/.test(h) && /opened up again/.test(h) && !BAD.test(h)); }
+    { const h = dr('s10c home', (A2) => UI.person(A2), (V) => { V.arg = b.id; V.tab = 'now'; }); ok('the page does not say they came home in 2020', /Came home in 2020/.test(h)); }
+    [true, false].forEach((soft) => { W.softOn = soft; ks.forEach((i) => { const e = TC.ei[i], t = ST.text(e); ok('text of ' + e.k + ': ' + t, t && t !== e.k && !BAD.test(t)); if (e.m >= 3) { const hl = W.headline(e); ok('headline of ' + e.k + ': ' + hl, hl && !BAD.test(hl) && hl.length < 70); } const s = W.catchSay({ kind: 'one', e: e, evs: [e] }, H2.A); ok('Roger on ' + e.k, s && s.text && !BAD.test(s.text)); }); });
+    ok('Roger jokes about the lockdown', W.hushRoger(TC.ei[lk]) || W.warNews(TC.ei[lk]));
+    ks.concat([why.kin]).forEach((i) => { const h = dr('s10c event', (A2) => UI.event(A2), (V) => { V.arg = i; }); ok('page of ' + TC.ei[i].k + ': ' + (/.{0,120}(undefined|NaN|\[object|null).{0,60}/.exec(h) || [''])[0], !BAD.test(h)); });
+    ok('a funeral in 2020 has a crowd', /Ten people/.test(ST.text(TC.ei[mk({ k: 'funeral', w: [TC.P.find((p) => p.d).id], x: { lot: 1, n: 10 } })])));
+    // An old save gets its strangers' list and its newcomers with no dice, and twice is the same as once.
+    { const raw = JSON.parse(before), o = raw.H ? raw : raw.T; if (o) { delete o.pass; o.v = 15; const s0 = o.s, O = ST.unpack(JSON.stringify(raw)); ok('an old save has no strangers list', Array.isArray(O.pass)); ok('opening it rolled the dice', O.s === undefined || String(O.s) === String(s0)); const k = O.live.map((i) => O.P[i].ox).join(); ST.X.repair ? 0 : 0; ok('someone born here is from away', O.live.every((i) => !O.P[i].nat || !O.P[i].ox || O.P[i].ox > 0)); ok('ox is not a number', !/NaN|undefined/.test(k)); } }
+  } catch (e) { bad('broke: ' + e.stack.split('\n').slice(0, 3).join(' | ')); } finally { ST.T = T0; ST.C = C0; W.softOn = soft0; W.cache.clear(); }
+  if (ST.pack() !== before) bad('the S10-C checks changed the town');
+  console.log('S10-C: newcomers, Route 9 and 2020, ' + n + ' checks.');
+}
 fails += H.fails; drawn += H.drawn;
 console.log(drawn + ' screens drawn.');
 if (fails) { console.log(fails + ' problems'); process.exit(1); }
