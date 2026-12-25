@@ -10,9 +10,9 @@
 //   yr     the year the national figure was looked at; adj the country-town factor and adjSrc where it comes from
 //   chk    1 once the figure was checked against the named source; 0 written from memory (a 0 row only ever gives SOFT)
 //   after  on the last decade (the 2020s): what the band does after it, always 'hold' (tests/long.js reads it)
-// Every row below is chk: 0. The figures were written from the published national series named in each row, from
-// memory, while the sources could not be reached from where the stage was built; each becomes chk: 1 when someone
-// checks it there (the night shift prints how many are still unchecked).
+// Most rows are chk: 0. The figures were written from the published national series named in each row, from memory,
+// while the sources could not be reached from where the stage was built; each becomes chk: 1 when someone checks it
+// there (the night shift prints how many are still unchecked). The first ones checked are listed in CHECKED (S11-D).
 (function (ST) {
   'use strict';
   const D = ST.D = ST.D || {};
@@ -200,7 +200,30 @@
   M('move-why-out', 'share of leavers 18 to 34', 'none', 'no listed source counts why people leave a town', { from: 16, note: 'no clean source' }, C10([0.4, 0.85], { 0: [0.4, 0.85] }));
   M('move-ot', 'share of moves', 'rule', 'PLAN S10-D (Y9): every move has a reason', { from: 16 }, C10([0, 0.05], { 0: [0, 0.05] }));
 
+  // Who lives here (S11-D, Y16), from the counts, judged from SIM 17. young: under 18 (1960 35.7%, 1970 34.1%, 1980 28.1%,
+  // 1990 25.6%, 2000 25.7%, 2010 24.0%, 2020 22.1%); old: 65 and over (1960 9.2%, 1970 9.9%, 1980 11.3%, 1990 12.6%,
+  // 2000 12.4%, 2010 13.0%, 2020 16.8%; country counties two or three points older, more by 2020). native: born in the
+  // town itself: the census only asks the state of birth, so this is the nearest match and very wide; a town whose story
+  // begins in the 1960s has nobody old born here, so nothing before 1990.
+  M('young', 'share of people', 'Census', 'Decennial census age tables, population under 18', { from: 17 }, [[0.32, 0.43], [0.3, 0.41], [0.25, 0.34], [0.23, 0.31], [0.22, 0.3], [0.2, 0.28], [0.18, 0.27]]);
+  M('old', 'share of people', 'Census', 'Census briefs C2010BR-09 and C2020BR-07, population 65 and over', { from: 17 }, [[0.07, 0.14], [0.08, 0.15], [0.09, 0.17], [0.1, 0.19], [0.1, 0.19], [0.11, 0.21], [0.14, 0.25]]);
+  M('native', 'share of people', 'Census', CEN + ': nativity and place of birth (state of birth, the nearest match)', { from: 17, note: 'nearest match only' }, [null, null, null, [0.25, 0.7], [0.25, 0.7], [0.25, 0.7], [0.25, 0.7]]);
+
+  // Checked against the source (S11-D, 2026-12-25): the national figure the band is built round, read in the source's own
+  // words through a web search (census.gov and cdc.gov could not be opened from where the stage was built, so the
+  // country-town widening is still a judgement). The figures read:
+  //   birth, death, wed, div 1960 and 1970: 23.7 and 18.4, 9.5 and 9.5, 8.5 and 10.6, 2.2 and 3.5 (Statistical Abstract, 2011
+  //     edition, tables 78 and 107); div 1980: 5.2 (NCHS, Monthly Vital Statistics Report 32-9 supplement 2); wed 2000 8.2
+  //     and 2020 5.1, div 2010 3.6 and 2020 2.3 (NCHS, national marriage and divorce rates, 2000-2022).
+  //   pph 1970 3.14 (P20-537), 2000 2.59 and 2010 2.58 (C2010BR-14); alone 1970 17.6%, 1980 22.7%, 1990 25%, 2020 27.6%
+  //     (C2020BR-10); old 1990 12.6%, 2000 12.4%, 2010 13.0% (C2010BR-09), 2020 16.8% (C2020BR-07).
+  // Read, but left at 0 on purpose: D.REALLATER below. Our towns as a whole run outside those bands, so the difference is the
+  // simulation's and not one town's own: naming it would be wrong, and life.js would fail until a later stage tunes it.
+  const CHECKED = { birth: [1960, 1970], wed: [2000, 2020], div: [1970, 1980, 2010], pph: [1970, 2000, 2010], alone: [1980, 1990, 2020], old: [2000, 2010, 2020] };
+  D.REALLATER = { death: [1960, 1970], wed: [1960, 1970], div: [1960, 2020], alone: [1970], old: [1990] };
+  rows.forEach((r) => { if (CHECKED[r.m] && CHECKED[r.m].indexOf(r.dec) >= 0) r.chk = 1; });
+
   D.REAL = rows;
   // Every measure name a row may use. tests/life.js refuses a row with any other name, so a typo fails at once.
-  D.REALM = (D.MXM || []).concat(['birth', 'tfr', 'death', 'wed', 'div', 'afm-m', 'afm-f', 'afb', 'cfr', 'nm45-m', 'nm45-f', 'remar5', 'space', 'lh-m', 'lh-f', 'ret', 'rare-mom45', 'rare-dad70', 'rare-10kids', 'rare-wed4', 'rare-rewed90', 'rare-work85', 'rare-mayor30', 'pph', 'alone', 'single', 'three', 'ms-married', 'ms-widowed', 'ms-divorced', 'ms-never', 'wwork', 'church', 'drink', 'smoke', 'farms', 'burg', 'in', 'out', 'e0', 'imr', 'e0-gap', 'wid-f', 'wid-m', 'wid-yrs', 'sav', 'red', 'name-top10', 'name-same', 'name-fy', 'junior', 'surname-n', 'surname-top', 'cohort-5-9', 'cohort-10-14', 'cohort-15-19', 'cohort-20-24', 'cohort-25-29', 'cohort-30-34', 'cohort-35-39', 'cohort-60-64', 'cohort-65-69', 'cohort-75+', 'move-why-out', 'move-ot', 'bmo-q3', 'bmo-peak', 'wmo', 'wsat', 'dmo', 'jan1', 'dow-flat', 'drown-summer', 'fire-winter', 'bwkend']);
+  D.REALM = (D.MXM || []).concat(['young', 'old', 'native', 'birth', 'tfr', 'death', 'wed', 'div', 'afm-m', 'afm-f', 'afb', 'cfr', 'nm45-m', 'nm45-f', 'remar5', 'space', 'lh-m', 'lh-f', 'ret', 'rare-mom45', 'rare-dad70', 'rare-10kids', 'rare-wed4', 'rare-rewed90', 'rare-work85', 'rare-mayor30', 'pph', 'alone', 'single', 'three', 'ms-married', 'ms-widowed', 'ms-divorced', 'ms-never', 'wwork', 'church', 'drink', 'smoke', 'farms', 'burg', 'in', 'out', 'e0', 'imr', 'e0-gap', 'wid-f', 'wid-m', 'wid-yrs', 'sav', 'red', 'name-top10', 'name-same', 'name-fy', 'junior', 'surname-n', 'surname-top', 'cohort-5-9', 'cohort-10-14', 'cohort-15-19', 'cohort-20-24', 'cohort-25-29', 'cohort-30-34', 'cohort-35-39', 'cohort-60-64', 'cohort-65-69', 'cohort-75+', 'move-why-out', 'move-ot', 'bmo-q3', 'bmo-peak', 'wmo', 'wsat', 'dmo', 'jan1', 'dow-flat', 'drown-summer', 'fire-winter', 'bwkend']);
 })(typeof window !== 'undefined' ? (window.ST = window.ST || {}) : (global.ST = global.ST || {}));

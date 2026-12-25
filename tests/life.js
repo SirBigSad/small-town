@@ -54,6 +54,10 @@ const MEAS = {
   'ms-never': { how: 'share', name: 'grown-ups never married', minN: 200 },
   wwork: { how: 'share', name: 'women 25 to 54 working or looking', minN: 100 },
   church: { how: 'share', name: 'grown-ups at church on Sundays', minN: 200 },
+  // Who lives here (S11-D, Y16), from the counts, as Towns like ours shows it (native: the nearest match only).
+  young: { how: 'share', name: 'people under 18', minN: 200 },
+  old: { how: 'share', name: 'people 65 and over', minN: 200 },
+  native: { how: 'share', name: 'people born here', minN: 200, soft: 1 },
   drink: { how: 'share', name: 'grown-ups who drink hard', minN: 200, soft: 1 },
   smoke: { how: 'share', name: 'grown-ups who smoke', minN: 200 },
   farms: { how: 'dir', name: 'farms' },
@@ -500,6 +504,7 @@ function aggregate(tabs) {
       sh('alone', r.kinds.alone, r.hh); sh('single', r.kinds.single, r.hh); sh('three', r.kinds.three, r.hh);
       ['married', 'widowed', 'divorced', 'never'].forEach((x) => sh('ms-' + x, r.ms[x], adults));
       sh('church', r.church, adults); sh('drink', r.drink, adults);
+      sh('young', r.n - adults, r.n); { let o = 0; for (let j = 13; j < 18; j++) o += r.age[j] + r.age[18 + j]; sh('old', o, r.n); } if (!r.f) sh('native', r.born, r.n);
       if (r.smoke >= 0) sh('smoke', r.smoke, adults);
     });
   });

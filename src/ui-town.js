@@ -51,6 +51,7 @@
       + numRow('tree', 'family', 'Families', 'Every family tree', '', 'go', 'families')
       + numRow('trophy', 'town', 'Records', 'Oldest, longest, most', (ST.records() || []).length || '', 'go', 'records')
       + numRow('news', 'town', 'Year by year', years + ' years of history', '', 'pr2', 'all')
+      + ((T.cen || []).length ? numRow('eye', 'town', 'Towns like ours', 'The ' + T.cen[T.cen.length - 1].y + ' count beside other towns', '', 'likeus', T.cen[T.cen.length - 1].y) : '')
       + numRow('star', 'love', 'Weekly recap', 'Your people this week', '', 'go', 'recap')
       + numRow('today', 'town', 'Coming up', 'In the next month', ST.comingUp(now, 30).length, 'go', 'coming')
       + numRow('eye', 'gossip', 'Threads to watch', 'Stories still going', ST.threads(now).length, 'go', 'threads')

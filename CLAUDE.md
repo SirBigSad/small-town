@@ -199,7 +199,7 @@ One line a stage. The full entries are in `docs/HISTORY.md`.
 - S6 (build 28, `real6`, SIM 12): old talk, confidings, lies, witnesses, leverage, the officer, names that stick, characters.
 - S7 (build 29, `real7`, SIM 13): dreams, drinking, sickness and care, funerals, family feuds, who dies and when.
 - S8 and S9 (build 30, `real9`, SIM 15): babies and hidden fathers, the ones who left, sixteen, the hard house, searches, the timing of a life, two churches, graves, the town's mood, Friday nights, the fair, summer jobs, the capsule, farms, the union and the strike.
-- S10 and S11 (`real11`, SIM 17): weather with a memory, world days and the draft, what the years bring, Main St against the world, newcomers, 2020, who comes and goes, named places, legends and their tellers, the Ledger's editor, photographs, faces that show a life.
+- S10 and S11 (`real11`, SIM 17): weather with a memory, world days and the draft, what the years bring, Main St against the world, newcomers, 2020, who comes and goes, named places, legends and their tellers, the Ledger's editor, photographs, faces that show a life, each census beside real small towns.
 
 ## Ideas the owner kept for later
 

@@ -516,7 +516,7 @@
         // Each child at least ten months from the next (S1.2-C, the law b-twins: no two born a few months apart).
         const kas = [];
         for (let k = 0; k < nk; k++) {
-          const ka = mid ? 3 + ri(Math.max(1, Math.min(18, Math.floor(wa - 22)))) + rnd() : ri(Math.max(1, Math.min(14, Math.floor(wa - 19)))) + rnd(); if (wa - ka < 18.1 || kas.some((x) => Math.abs(x - ka) < 0.85)) continue; kas.push(ka);
+          const ka = mid ? 3 + ri(Math.max(1, Math.min(18, Math.floor(wa - 22)))) + rnd() : ri(Math.max(1, Math.min(14, Math.floor(wa - 19)))) + rnd(); if (wa - ka < 18.1 || wa - ka > 50.9 || kas.some((x) => Math.abs(x - ka) < 0.85)) continue; kas.push(ka);
           const kid = ST.mkPerson({ sex: ch(0.5) ? 'm' : 'f', ln: ln, b: T.day - Math.round(ka * 365.25), pa: [wife.id, man.id] }); kid.arr = T.day;
           wife.kids.push(kid.id); man.kids.push(kid.id); mem.push(kid);
           if (kid.b - 300 < man.ms) man.ms = wife.ms = Math.max(kid.b - 300, Math.max(man.b, wife.b) + 6580); // (married before the oldest came)
@@ -575,7 +575,8 @@
       const ln = surn[T.sn++], a = 32 + ri(20), man = ST.mkPerson({ sex: 'm', ln: ln, b: T.day - yrs(a + rnd()) }), wife = ST.mkPerson({ sex: 'f', ln: ln, b: T.day - yrs(Math.max(24, a - 5 + ri(6)) + rnd()) }), mem = [man, wife], fs = T.day - yrs(20 + ri(20) + rnd());
       wife.bn = pick(D.L); man.sp = wife.id; wife.sp = man.id; man.ms = wife.ms = Math.max(man.b, wife.b) + yrs(20 + ri(3));
       man.r[wife.id] = [55 + ri(30), 60, T.day, T.day, 0]; wife.r[man.id] = [55 + ri(30), 60, T.day, T.day, 0]; ST.rkDirty(man); ST.rkDirty(wife);
-      const nk = 1 + ri(4); let d = man.ms + 330 + ri(500); for (let k = 0; k < nk && d < T.day - 30; k++, d += 480 + ri(900)) { if (T.day - d > yrs(17.9)) continue; const kid = ST.mkPerson({ sex: ch(0.5) ? 'm' : 'f', ln: ln, b: d, pa: [wife.id, man.id] }); wife.kids.push(kid.id); man.kids.push(kid.id); mem.push(kid); }
+      const nk = 1 + ri(4); let d = man.ms + 330 + ri(500); for (let k = 0; k < nk && d < T.day - 30; k++, d += 480 + ri(900)) { if (T.day - d > yrs(17.9) || d > wife.b + yrs(50.9)) continue; // (never a mother past 50, here and above: found in S11-D, one town in twenty)
+        const kid = ST.mkPerson({ sex: ch(0.5) ? 'm' : 'f', ln: ln, b: d, pa: [wife.id, man.id] }); wife.kids.push(kid.id); man.kids.push(kid.id); mem.push(kid); }
       mem.forEach((p) => { p.arr = Math.max(p.b, p === wife ? Math.max(fs, man.ms) : fs); });
       return { mem: mem, ln: ln, fs: fs };
     });

@@ -28,6 +28,7 @@
       { t: 'Photographs hang on walls; tap one to see where everyone is now.', try: 'Open the school’s page on the Map, or the house of a couple who married here, and look for “On the wall”. Tap a picture, then a face in it.' },
       { t: 'Faces change as people live: glasses, a cast, grey hair.', try: 'Open someone over 60, then their Story tab, and slide along “Through the years”.' },
       { t: 'Faces show a life: weight, grey hair, a beard, the haircut the week the papers came.', try: 'On the People tab look for a gold ring, a police star, an apron or a cane. Does each one fit the person?' },
+      { t: 'Each census now compares the town with other small towns then, and says why it’s different.', try: 'On the Town tab, under History, tap Towns like ours. Tap the years at the top. Does each page fit the screen, and does a cause open when you tap it?' },
       'Not yet tried on a phone.'
     ]
   };

@@ -1358,6 +1358,15 @@ ST.GUIDE.forEach((c, i) => draw('guide ' + c[0], () => UI.guide(A), () => { V.ar
         if (String(pg).indexOf('class="pyr"') < 0) bad(name + ' ' + r.y + ' has no age chart', '');
         if (t.indexOf(ST.num(r.n)) < 0) bad(name + ' ' + r.y + ' does not show its people', t.slice(0, 200));
         if (part && r.part && t.indexOf('Only people and their ages') < 0) bad(name + ' ' + r.y + ' rebuilt count does not say so', t.slice(0, 200));
+        // S11-D: the card's line, the way in, and the Towns like ours page for every count.
+        const lk = txt(H1.draw(name + ' likeus ' + r.y, () => H1.UI.likeUs(H1.A), () => { H1.V.arg = r.y; H1.V.open = {}; }));
+        if (/undefined|NaN|\[object/.test(lk) || lk.length < 120) bad(name + ': Towns like ours for ' + r.y + ' is broken or empty', lk);
+        if (lk.replace(/ /g, '').indexOf(r.y + ':' + ST.num(r.n) + 'ofus.') < 0) bad(name + ': Towns like ours for ' + r.y + ' has no headline', lk);
+        if (r.part ? lk.indexOf('Only the ages were kept') < 0 || /Births|Divorces/.test(lk) : past.indexOf(W.likeCard(r.y).trim()) < 0) bad(name + ': ' + r.y + ' does not say how it compares', lk);
+        if (r.f && lk.indexOf('When the story starts, ' + r.y) < 0) bad(name + ': the founding count does not say so', lk);
+        if (t.indexOf('Compare with other towns') < 0) bad(name + ': the ' + r.y + ' count has no way to Towns like ours', '');
+        { const o = txt(H1.draw(name + ' likeus open ' + r.y, () => H1.UI.likeUs(H1.A), () => { H1.V.arg = r.y; H1.V.open = {}; H1.V.open['like' + r.y] = 1; })); if (o.length <= lk.length && !r.part) bad(name + ': the rest of ' + r.y + ' does not open', o); H1.V.open = {}; }
+        W.likeUs(r.y).forEach((x) => { if (!x.chk && W.likeSay(r.y).text.indexOf(W.LIKE[x.m].noun) >= 0) bad(name + ': Roger leans on a rough number', W.likeSay(r.y).text); });
         if (!r.part && t.indexOf('Kinds of home') < 0) bad(name + ' ' + r.y + ' has no kinds of home', t.slice(0, 200));
       });
       // S3-D (Y8): People sorted A to Z on seed 7 reads with no undefined, and every Junior shows his Jr. (or III).
@@ -1373,6 +1382,7 @@ ST.GUIDE.forEach((c, i) => draw('guide ' + c[0], () => UI.guide(A), () => { V.ar
       // A row with no count, as an old save with someone missing would have.
       const keep = T1.cen; T1.cen = keep.concat([{ y: 2090, none: 1 }]); W.cache.clear();
       const t2 = txt(H1.draw(name + ' census none', () => H1.UI.census(H1.A), () => { H1.V.arg = 2090; })); if (t2.indexOf('No count was kept') < 0) bad(name + ': a row with no count does not say so', t2);
+      const t3 = txt(H1.draw(name + ' likeus none', () => H1.UI.likeUs(H1.A), () => { H1.V.arg = 2090; })); if (t3.indexOf('nothing to compare') < 0) bad(name + ': Towns like ours with no count does not say so', t3);
       T1.cen = keep; W.cache.clear();
     } finally { Object.keys(dice).forEach((k) => { ST[k] = dice[k]; }); }
     if (ST.pack() !== before) bad(name + ': drawing the census changed the town', '');

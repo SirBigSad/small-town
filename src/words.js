@@ -1887,6 +1887,149 @@
   });
   W.census = (y) => W.censusRows()[y] || null;
 
+  // ---------- Towns like ours (S11-D, Y16) ----------
+  // A count of the town held up to real small towns of the same years (ST.D.REAL, yard.js). Display only: from T.cen,
+  // T.stats, the days on record and public events; no dice, nothing on T, never a sealed thing. A difference counts only
+  // when it is bigger than chance (p under 0.01, tests/life.js's rule for one town), and is only ever named when the real
+  // figure was checked against its source (chk: 1); the others show in the list with a "rough" tag.
+  const LG = [0, 0], lfact = (n) => { for (let i = LG.length; i <= n; i++) LG.push(LG[i - 1] + Math.log(i)); return LG[n]; };
+  const sumTo = (k, f) => { let s = 0; for (let i = 0; i <= k; i++) s += Math.exp(f(i)); return Math.min(1, s); };
+  const poisAt = (lam) => (i) => i * Math.log(lam) - lam - lfact(i), binAt = (n, p) => (i) => lfact(n) - lfact(i) - lfact(n - i) + i * Math.log(p) + (n - i) * Math.log(1 - p);
+  const tail = (k, f, low) => (low ? sumTo(k, f) : k <= 0 ? 1 : 1 - sumTo(k - 1, f));
+  const ztail = (z) => 0.5 * Math.exp(-0.717 * z - 0.416 * z * z);
+  // Each measure: how it is counted, its name in the list, its noun in "More ... than most small towns", and (how the
+  // number is written) f.
+  const pct = (v) => Math.round(v * 100) + '%', d1 = (v) => (v >= 20 ? String(Math.round(v)) : String(Math.round(v * 10) / 10));
+  const LIKE = W.LIKE = {
+    pph: { how: 'ratio', name: 'People to a home', noun: 'people to a home', f: d1 },
+    alone: { how: 'share', name: 'Homes with one person', noun: 'homes with just one person', f: pct },
+    single: { how: 'share', name: 'One parent with children', noun: 'homes with one parent and children', f: pct },
+    three: { how: 'share', name: 'Three generations in one home', noun: 'homes with three generations', f: pct },
+    'ms-married': { how: 'share', name: 'Grown-ups who are married', noun: 'married people', f: pct },
+    'ms-widowed': { how: 'share', name: 'Grown-ups who are widowed', noun: 'widows and widowers', f: pct },
+    'ms-divorced': { how: 'share', name: 'Grown-ups who are divorced', noun: 'divorced people', f: pct },
+    'ms-never': { how: 'share', name: 'Grown-ups who never married', noun: 'people who never married', f: pct },
+    young: { how: 'share', name: 'Children under 18', noun: 'children', f: pct },
+    old: { how: 'share', name: 'People 65 and over', noun: 'people 65 and over', f: pct },
+    native: { how: 'share', name: 'People born here', noun: 'people born here', f: pct },
+    church: { how: 'share', name: 'Grown-ups in church on Sundays', noun: 'people in church on Sundays', f: pct },
+    birth: { how: 'rate', name: 'Births', noun: 'births', f: d1 },
+    death: { how: 'rate', name: 'Deaths', noun: 'deaths', f: d1 },
+    wed: { how: 'rate', name: 'Weddings', noun: 'weddings', f: d1 },
+    div: { how: 'rate', name: 'Divorces', noun: 'divorces', f: d1 },
+    in: { how: 'rate', name: 'People moving in', noun: 'people moving in', f: d1 },
+    out: { how: 'rate', name: 'People moving away', noun: 'people moving away', f: d1 },
+    // The young who left: town and band are turned round (a share gone), so "more" means more of them left.
+    'cohort-20-24': { how: 'net', name: 'The young who left by their early twenties', noun: 'young people leaving', f: pct }
+  };
+  // What pushes a measure up ('+') or down ('-'): the kinds of event that could, each with a test when only some of the
+  // kind count. An event is shown as a cause only when it is really there in those ten years.
+  const rsOf = (e) => (e.x && e.x.rs) || '', ageAt = (e) => { const p = P(e.w[0]); return p ? (e.d - p.b) / 365.25 : 0; };
+  const forWork = (e) => rsOf(e) === 'wk', youngGo = (e) => (rsOf(e) === 'wk' || rsOf(e) === 'sc') && ageAt(e) >= 17 && ageAt(e) < 26, familyGo = (e) => ((e.x && e.x.n) || 1) >= 3;
+  const leftOne = (e) => { const p = P(e.w[0]); return !!p && p.wid0 != null && p.wid0 >= 0; };
+  // Hard times only count when they were big, and when there was at least a year of the ten left for them to matter in.
+  const early = (e, to) => e.d < to - 365, HARD = { millclosed: early, layoffs: (e, to) => e.x && e.x.n >= 8 && early(e, to), recession: early };
+  const LIKEWHY = W.LIKEWHY = {
+    'birth+': { expand: 1, fullweeks: 1, newstreet: 1, titlebabies: 1, arrived: forWork }, 'birth-': Object.assign({ lockdown: early }, HARD), 'young+': { expand: 1, newstreet: 1, titlebabies: 1, arrived: (e) => forWork(e) && familyGo(e) }, 'young-': Object.assign({ left: familyGo }, HARD),
+    'pph+': { arrived: familyGo, movedin: 1 }, 'pph-': { left: youngGo, divorce: 1 }, 'alone+': { death: leftOne, divorce: 1 }, 'three+': { movedin: 1 }, 'single+': { divorce: 1 }, 'ms-widowed+': { death: leftOne }, 'ms-divorced+': { divorce: 1 }, 'ms-married-': { divorce: 1 },
+    'old+': { left: youngGo, arrived: (e) => rsOf(e) === 'ol' }, 'div+': { divorce: 1 }, 'wed-': Object.assign({ left: youngGo, lockdown: early }, HARD), 'death+': 'cited',
+    'in+': { expand: 1, newstreet: 1, arrived: forWork }, 'in-': HARD, 'out+': Object.assign({ boughtout: 1, serviceloss: 1, bigbox: 1, left: 1 }, HARD), 'cohort-20-24+': Object.assign({ left: youngGo }, HARD)
+  };
+  // The first story in T.E on or after a day (T.E is in order of days).
+  const firstOn = (E, day) => { let a = 0, b = E.length; while (a < b) { const m = (a + b) >> 1; if (E[m].d < day) a = m + 1; else b = m; } return a; };
+  const likeWhy = (T, m, side, from, to) => {
+    const K = LIKEWHY[m + (side > 0 ? '+' : '-')], out = []; if (!K) return out;
+    const E = T.E, a = firstOn(E, from), cite = {};
+    // Deaths: only something two or more of them were laid to.
+    if (K === 'cited') { for (let i = a; i < E.length && E[i].d < to; i++) if (E[i].k === 'death') (E[i].c || []).forEach((c) => { cite[c] = (cite[c] || 0) + 1; }); }
+    for (let i = a; i < E.length && E[i].d < to; i++) {
+      const e = E[i], ok = K === 'cited' ? cite[e.i] >= 2 && !e.w.length : K[e.k];
+      if (!ok || (typeof ok === 'function' && !ok(e, to)) || (e.m < 2 && !e.keep) || W.hushed(e) || ST.dupe(e) || (ST.teenPreg && ST.teenPreg(e))) continue;
+      out.push(e);
+    }
+    return out.sort((x, y) => y.m - x.m || ((y.x && y.x.n) || y.w.length) - ((x.x && x.x.n) || x.w.length) || x.d - y.d || x.i - y.i).slice(0, 2);
+  };
+  // The reason in a few words: a town-wide story by its year, or the year most people came for work or the young left.
+  const WHYW = { expand: 'the mill was hiring', fullweeks: 'the mill was back to full weeks', newstreet: 'a new street went up', titlebabies: 'the title brought a few babies', layoffs: 'the mill let people go', millclosed: 'the mill closed', recession: 'hard times came', lockdown: 'the town shut down', boughtout: 'the town bought the houses by the creek', serviceloss: 'the county took a service away', bigbox: 'the supercenter opened', flood: 'the creek flooded', millaccident: 'there was an accident at the mill' };
+  const likeBecause = (r) => {
+    if (!r.why.length) return '';
+    const T = ST.T, e = T.ei[r.why[0]], y0 = r.y - 10, peak = (f, ks) => { let b = null; T.stats.forEach((s) => { if (s.y < y0 || s.y >= r.y || s.y <= T.founded || !s[f] || s.part) return; let n = 0; ks.forEach((k) => { n += s[f][k] || 0; }); if (n >= 3 && (!b || n > b[0])) b = [n, s.y]; }); return b; };
+    if (!e) return '';
+    if (WHYW[e.k]) return WHYW[e.k] + ' in ' + ST.year(e.d);
+    if (e.k === 'arrived' && forWork(e)) { const b = peak('mi', ['wk']); if (b) return ST.num(b[0]) + ' came for work in ' + b[1]; }
+    if (e.k === 'left' && youngGo(e)) { const b = peak('mo', ['wk', 'sc']); if (b) return ST.num(b[0]) + ' left for work or school in ' + b[1]; }
+    if (e.k === 'divorce' && r.m !== 'div') { let n = 0; T.stats.forEach((s) => { if (s.y >= y0 && s.y < r.y) n += s.div || 0; }); if (n > 1) return ST.num(n) + ' couples divorced in those ten years'; }
+    return '';
+  };
+  // One measure judged: k of n (a share), k in py people-years (a rate), n over homes (a ratio), or z (a net share).
+  const likeOne = (m, y, real, o) => {
+    const dec = Math.max(1960, Math.min(2020, Math.floor((o.of || y) / 10) * 10)), b = real.find((r) => r.m === m && r.dec === dec), L = LIKE[m]; if (!b || !(o.n > 0)) return null;
+    let lo = b.lo, hi = b.hi; if (L.how === 'net') { lo = -b.hi; hi = -b.lo; }
+    const v = L.how === 'rate' ? o.k / o.n * 1000 : o.k / o.n, side = v < lo ? -1 : v > hi ? 1 : 0, edge = side < 0 ? lo : hi;
+    let p = 1;
+    if (side) p = L.how === 'rate' ? tail(o.k, poisAt(Math.max(1e-9, edge * o.n / 1000)), side < 0) : L.how === 'share' ? (edge <= 0 || edge >= 1 ? 1 : tail(o.k, binAt(o.n, edge), side < 0)) : ztail(Math.abs(v - edge) * Math.sqrt(o.n) / (L.how === 'ratio' ? 0.55 * edge : 0.7));
+    return { m: m, y: y, town: v, k: o.k, n: o.n, lo: lo, hi: hi, side: side, sig: !!side && p < 0.01, chk: b.chk ? 1 : 0, far: side ? Math.abs(v - edge) / Math.max(1e-9, hi - lo) : 0, since: o.since || 0, why: [] };
+  };
+  // Every measure of one count, biggest difference first. Pure: the town, the count's row and the yardstick go in.
+  W.likeRows = (T, r, real) => {
+    const out = [], add = (m, o) => { const x = likeOne(m, r.y, real, o); if (x) out.push(x); };
+    if (!r || r.none || !real) return out;
+    const at = (j) => (r.age[j] || 0) + (r.age[18 + j] || 0), sum = (a, b) => { let n = 0; for (let j = a; j <= b; j++) n += at(j); return n; };
+    if (r.age) {
+      // A rebuilt count keeps only five-year ages: three fifths of the 15 to 19s stand for the 15 to 17s.
+      const adults = r.ms ? r.ms.married + r.ms.widowed + r.ms.divorced + r.ms.never : 0;
+      add('young', { k: r.ms ? r.n - adults : sum(0, 2) + Math.round(at(3) * 0.6), n: r.n }); add('old', { k: sum(13, 17), n: r.n });
+    }
+    if (r.part) return out.sort((a, b) => b.far - a.far);
+    if (r.kinds && r.hh) { add('pph', { k: r.n, n: r.hh }); ['alone', 'single', 'three'].forEach((m) => add(m, { k: r.kinds[m], n: r.hh })); }
+    if (r.ms) { const g = r.ms.married + r.ms.widowed + r.ms.divorced + r.ms.never; ['married', 'widowed', 'divorced', 'never'].forEach((x) => add('ms-' + x, { k: r.ms[x], n: g })); if (r.church != null) add('church', { k: r.church, n: g }); }
+    if (r.born != null && !r.f) add('native', { k: r.born, n: r.n });
+    // The ten years before the count, when the town has them all (the founding year is a few days long).
+    const y0 = r.y - 10, st = (T.stats || []).filter((s) => s.y >= y0 && s.y < r.y && s.y > T.founded), mv = st.filter((s) => s.mi && !s.part);
+    if (!r.f && st.length >= 3) {
+      const tot = (L, f) => L.reduce((a, s) => a + (f(s) || 0), 0), py = tot(st, (s) => s.pop);
+      add('birth', { k: tot(st, (s) => s.b), n: py, of: y0 }); add('death', { k: tot(st, (s) => s.d), n: py, of: y0 }); add('wed', { k: tot(st, (s) => s.mar), n: py, of: y0 }); add('div', { k: tot(st, (s) => s.div), n: py, of: y0 });
+      if (mv.length >= 3) { const pm = tot(mv, (s) => s.pop), since = mv.length < st.length ? mv[0].y : 0; add('in', { k: tot(mv, (s) => sumO(s.mi)), n: pm, of: y0, since: since }); add('out', { k: tot(mv, (s) => sumO(s.mo)), n: pm, of: y0, since: since }); }
+    }
+    // The young: the 10 to 14s of the count ten years before, less those who died here, against the 20 to 24s now.
+    const pr = !r.f && r.age && (T.cen || []).find((x) => x.y === y0 && !x.f && !x.part && !x.none && x.age);
+    if (pr) {
+      const d0 = ST.dnum(y0, 3, 1), dn = ST.dnum(r.y, 3, 1); let dead = 0;
+      for (let i = 0; i < T.P.length; i++) { const p = T.P[i]; if (p.d && !p.off && !p.aw && p.d >= d0 && p.d < dn && Math.floor((dn - p.b) / 365.25 / 5) === 4) dead++; }
+      const n0 = pr.age[2] + pr.age[20] - dead; if (n0 >= 8) add('cohort-20-24', { k: n0 - at(4), n: n0, of: y0 });
+    }
+    const from = ST.dnum(y0, 3, 1), to = ST.dnum(r.y, 3, 1);
+    out.forEach((x) => { if (x.sig) x.why = likeWhy(T, x.m, x.side, from, to).map((e) => e.i); });
+    return out.sort((a, b) => b.far - a.far);
+  };
+  W.likeUs = (y) => W.cache('like:' + y, () => { const T = ST.T, rows = W.likeRows(T, (T.cen || []).find((x) => x.y === y), ST.D.REAL); rows.forEach((x) => { x.words = W.likeLine(x); }); return rows; });
+  // The differences that may be named: bigger than chance and held up to a checked figure. At most three.
+  W.likeNamed = (y) => W.likeUs(y).filter((x) => x.sig && x.chk).slice(0, 3);
+  const likeHead = (x, end) => (x.side > 0 ? 'More ' : 'Fewer ') + LIKE[x.m].noun + ' than ' + end;
+  // "More births than most small towns (12 came for work in 1977)."
+  W.likeLine = (x) => {
+    if (x.sig) { const b = likeBecause(x); return likeHead(x, 'most small towns') + (b ? ' (' + b + ')' : '') + '.'; }
+    if (x.m === 'alone' && x.k) return 'Like other towns, ' + oneIn(x.k, x.n) + ' is someone living alone.';
+    return LIKE[x.m].name + ': about the same as other small towns.';
+  };
+  // The sentence on the census card: the biggest named difference, or much like the rest.
+  W.likeCard = (y) => {
+    const r = (W.census(y) || {}).row; if (!r || r.none) return ''; if (r.part) return '';
+    const n = W.likeNamed(y); if (n.length) return n[0].words;
+    return 'Much like other small towns then' + (W.likeUs(y).some((x) => x.sig) ? ', going by the numbers that were checked.' : '.');
+  };
+  // Roger's one line. Only from the counts and public stories; a hard subject gets no joke.
+  W.likeSay = (y) => {
+    const r = (W.census(y) || {}).row, n = W.likeNamed(y)[0], v = (id, vs, fill) => W.vary('like-' + id, vs, y + '|' + (fill || ''));
+    if (!r || r.none) return { text: 'Nobody wrote the numbers down that year.', pose: 'idle' };
+    if (r.part) return { text: 'All I have from ' + y + ' is how old everybody was.', pose: 'idle' };
+    if (!n && W.likeUs(y).some((x) => x.sig)) return { text: v('rough', ['Nothing I’d swear to in ' + y + '. The odd ones are only guesses.', 'By the numbers that were checked, much like anywhere else in ' + y + '.', 'A few things look odd in ' + y + ', but those numbers are rough. I’m not saying anything.']), pose: 'talk' };
+    if (!n) return { text: v('same', ['Much like anywhere else in ' + y + '. That’s no bad thing to be.', 'I looked for something odd about ' + y + '. Nothing stands out for sure.', 'About the same as other small towns in ' + y + '.']), pose: 'talk' };
+    const b = likeBecause(n), mid = (n.lo + n.hi) / 2, twice = n.side > 0 && n.town >= mid * 1.8 && n.town < mid * 2.6, L = twice ? 'About twice as many ' + LIKE[n.m].noun + ' here as in most small towns in ' + y : likeHead(n, 'most small towns had in ' + y), t = L + '.' + (b ? ' ' + Cap(b) + '.' : '');
+    if (n.m === 'death' || n.m === 'ms-widowed') return { text: t, pose: 'sad' };
+    return { text: v('diff', ['{0}', 'I counted twice. {0}', '{0} It’s right there in the count.'], n.m).replace('{0}', t), pose: 'squint' };
+  };
+
   // ======== Stage 3C: town lists (secrets grouped and sealed, bad blood, the town at a glance) ========
   // A number from a key like 'r12' or 'c3', for ST.hash (which wants numbers).
   W.keyNum = (k) => { let h = 7; String(k).split('').forEach((c) => { h = (h * 31 + c.charCodeAt(0)) % 100003; }); return h; };

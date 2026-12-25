@@ -66,6 +66,9 @@ function drawList(H) {
   // S1.2-A: Past years with its census cards, and every count as a page.
   draw('past years', () => UI.paper(A), () => { V.pr = 'all'; });
   (T.cen || []).forEach((r) => draw('census ' + r.y, () => UI.census(A), () => { V.arg = r.y; }));
+  // S11-D: Towns like ours for every count, the rest folded and open.
+  (T.cen || []).forEach((r) => { draw('likeus ' + r.y, () => UI.likeUs(A), () => { V.arg = r.y; }); draw('likeus open ' + r.y, () => UI.likeUs(A), () => { V.arg = r.y; V.open = {}; V.open['like' + r.y] = 1; }); });
+  V.open = {};
   ST.W.moves10().forEach((m) => draw('moves ' + m.y, () => UI.moves(A), () => { V.arg = m.y; })); // (S10-D)
   (T.ph || []).filter((o, i) => i % 5 === 0).forEach((o) => draw('photo ' + o.ev, () => UI.photo(A), () => { V.arg = o.ev; })); // (S11-C)
   T.E.filter((e) => e.m >= 2).slice(-60).forEach((e) => draw('event ' + e.k + ' ' + e.i, () => UI.event(A), () => { V.arg = e.i; }));

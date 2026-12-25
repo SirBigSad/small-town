@@ -4,6 +4,22 @@
   const ST = window.ST, UI = ST.UI, PAL = window.PALETTES, esc = UI.esc, svg = UI.svg;
   const $ = (s, el) => (el || document).querySelector(s);
   const KEY = 'smalltown.settings', TKEY = 'smalltown.town';
+  // In a desktop browser the town being played is kept two letters to a character (S11-D: the browser's store holds about
+  // 5.2M characters, and a town of S11 played ten years with a restore point left no room). It must be written at once, on
+  // the way out, so it can't be gzipped like the other copies. 'two:' first; a plain save still opens.
+  const TWO = 'two:';
+  function squeeze(str) {
+    const t = str.replace(/[^\x01-\x7f]/g, (c) => '\\u' + ('000' + c.charCodeAt(0).toString(16)).slice(-4)), n = Math.ceil(t.length / 2), a = new Uint16Array(n); let out = TWO;
+    for (let i = 0; i < n; i++) a[i] = (t.charCodeAt(2 * i) << 7) | (2 * i + 1 < t.length ? t.charCodeAt(2 * i + 1) : 32);
+    for (let i = 0; i < n; i += 0x4000) out += String.fromCharCode.apply(null, a.subarray(i, i + 0x4000));
+    return out;
+  }
+  function unsqueeze(v) {
+    if (!v || v.indexOf(TWO) !== 0) return v;
+    const n = v.length - TWO.length, a = new Uint8Array(2 * n); for (let i = 0; i < n; i++) { const c = v.charCodeAt(TWO.length + i); a[2 * i] = c >> 7; a[2 * i + 1] = c & 127; }
+    let out = ''; for (let i = 0; i < a.length; i += 0x8000) out += String.fromCharCode.apply(null, a.subarray(i, i + 0x8000));
+    return out;
+  }
   // The settings as they were saved (RAW), before the defaults fill in what is missing: the move-over below needs to tell
   // a player from an older build (who has settings but no tips yet) from someone opening the app for the first time.
   const RAW = (() => { try { const o = JSON.parse(localStorage.getItem(KEY) || '{}'); return o && typeof o === 'object' ? o : {}; } catch (e) { return {}; } })();
@@ -67,7 +83,7 @@
     if (!ST.T || V.busy) return; unsaved = false;
     ST.T.app = { rt: Date.now(), seen: S.seen || null };
     const str = (ST.packLight || ST.pack)(); let ok = true;
-    try { if (window.Native && Native.save) ok = Native.save(str) !== 'fail'; else localStorage.setItem(TKEY, str); } catch (e) { ok = false; }
+    try { if (window.Native && Native.save) ok = Native.save(str) !== 'fail'; else localStorage.setItem(TKEY, squeeze(str)); } catch (e) { ok = false; }
     if (!ok && !S.saveFail) toast('The town couldn’t be saved. The phone may be out of storage space.');
     if (S.saveFail !== !ok) { S.saveFail = !ok; saveSettings(); }
     // The kept close-ups (close.js, D112) go with the save: outside the town, in this browser's storage on Android too.
@@ -78,7 +94,7 @@
   function readSave(backup) {
     let str = null;
     try { if (window.Native) { if (backup) { if (Native.loadBackup) str = Native.loadBackup(); } else if (Native.load) str = Native.load(); } } catch (e) { /* older shell */ }
-    if (!str && !backup && !(window.Native && Native.load)) { try { str = localStorage.getItem(TKEY); } catch (e) { /* none */ } }
+    if (!str && !backup && !(window.Native && Native.load)) { try { str = unsqueeze(localStorage.getItem(TKEY)); } catch (e) { /* none */ } }
     return str || null;
   }
   let openedStr = null, openedBak = false, started = false; // the save the app opened with, kept only while it starts (A.open0)
@@ -135,6 +151,7 @@
   function bigCopy(from, to) { if (ZMEM[from] != null) return bigPut(to, ZMEM[from]); const v = localStorage.getItem(from); if (v == null) return false; localStorage.setItem(to, v); return true; }
   // Whether a stored copy is the lighter save (every copy the browser compresses is): Rewind's health row compares like with like.
   const bigLight = (k) => ZMEM[k] != null ? !!gzOk() : /^gz[12]:/.test(localStorage.getItem(k) || '');
+  A.squeeze = squeeze; A.unsqueeze = unsqueeze;
   A.bigStore = { put: bigPut, get: bigGet, del: bigDel, has: bigHas, light: bigLight, GZ: GZ, pending: () => Object.keys(ZMEM).length };
   // ---------- the day you arrived, kept for Rewind ----------
   const FKEY = 'smalltown.first';
@@ -1285,7 +1302,7 @@
     paperat: (a) => { S.paper = a === 'off' ? null : +a; V.plan = null; saveSettings(); if (S.paper != null) { try { if (window.Native && Native.askNotif) Native.askNotif(); else toast('The morning paper only comes in the installed app.'); } catch (e) { /* none */ } } draw(false); },
     planpeek: () => { const n = now(); V.plan = Object.assign(A.plan(Date.now(), false), { k: n.day * 24 + n.hour }); draw(false); },
     alertson: () => { S.alerts = true; saveSettings(); closeSheet(); try { if (window.Native && Native.askNotif) Native.askNotif(); } catch (e) { /* none */ } toast('Alerts are on.'); },
-    alertsoff: () => { S.alerts = false; saveSettings(); closeSheet(); }, event: (a) => go('event', +a), hh: (a) => go('hh', +a), family: (a) => go('family', a), year: (a) => go('year', +a), census: (a) => go('census', +a), moves: (a) => go('moves', +a), photo: (a) => go('photo', +a),
+    alertsoff: () => { S.alerts = false; saveSettings(); closeSheet(); }, event: (a) => go('event', +a), hh: (a) => go('hh', +a), family: (a) => go('family', a), year: (a) => go('year', +a), census: (a) => go('census', +a), likeus: (a) => go('likeus', +a), likeyr: (a) => { V.arg = +a; haptic('tick'); draw(false, true); }, moves: (a) => go('moves', +a), photo: (a) => go('photo', +a),
     tab: (a) => { V.tab = a; V.more = null; draw(false); screenEl.scrollTop = Math.min(screenEl.scrollTop, 150); },
     // Follow: a buzz to say it worked, the face flies to the Today tab, and the very first time, hats and a word from Roger.
     follow: (a, el) => {

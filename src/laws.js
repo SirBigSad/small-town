@@ -64,7 +64,7 @@
     return out;
   });
   law('b-mother-age', 'b', 'No mother is under 16 or over 50 when her baby is born', 1, 'state', (T) => {
-    const out = []; T.P.forEach((c) => { const m = c.pa[0] >= 0 ? T.P[c.pa[0]] : null; if (!m || c.adp) return; const a = ageAt(m, c.b); if (a < 16 || a >= 51) out.push({ who: [m.id, c.id], what: nm(m) + ' was ' + fl(a) + ' when ' + nm(c) + ' was born' }); }); return out;
+    const out = []; T.P.forEach((c) => { const m = c.pa[0] >= 0 ? T.P[c.pa[0]] : null; if (!m || c.adp) return; const a = ageAt(m, c.b); if (a >= 51 && (T.sim || 1) < 17 && c.b < T.founded) return; /* founding families before S11-D had some */ if (a < 16 || a >= 51) out.push({ who: [m.id, c.id], what: nm(m) + ' was ' + fl(a) + ' when ' + nm(c) + ' was born' }); }); return out;
   });
   // A town from before version v, upgraded since: what happened before the upgrade was made by other rules (S9-C).
   const before = (T, v, d) => (T.sim || 1) < v && T.vd && T.vd[v] != null && d < T.vd[v];

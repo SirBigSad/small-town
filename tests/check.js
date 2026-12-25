@@ -258,6 +258,36 @@ console.log('All checks passed.');
   if (sat < 330 || sat > 450) bad.push(sat + ' of 500 weddings on a Saturday');
   if (bad.length) { console.log('FAIL the calendar: ' + bad.slice(0, 6).join('; ')); process.exitCode = 1; } else console.log('The calendar: the month tables average 1, 500 wedding days the same twice, none on a holiday, ' + sat + ' of 500 on a Saturday: ok.');
 }
+// S11-D (Y16): Towns like ours. Made-up counts against made-up real rows: a difference is named only when it is bigger than
+// chance and the real figure was checked; every cause is a real story from the ten years before the count, and no secret.
+{
+  if (!ST.D.REAL) require('../src/yard.js'); if (!ST.Z) require('../src/close.js'); if (!ST.W) require('../src/words.js');
+  const T = ST.unpack(seven), W = ST.W, bad = [], cen0 = T.cen, real0 = ST.D.REAL;
+  const row = (over) => Object.assign({ y: 1980, n: 330, hh: 110, age: new Array(36).fill(9), kinds: { couple: 70, alone: 25, single: 9, three: 4, other: 2 }, ms: { married: 140, widowed: 18, divorced: 14, never: 40 }, born: 90, church: 90, drink: 8, smoke: -1 }, over);
+  const real = (chk) => real0.map((r) => (r.dec === 1980 || r.dec === 1970 ? Object.assign({}, r, r.m === 'pph' && r.dec === 1980 ? { lo: 2.7, hi: 3, chk: chk } : {}) : r));
+  const run = (r, chk) => { T.cen = [r]; ST.D.REAL = real(chk); W.cache.clear(); return { all: W.likeUs(1980), named: W.likeNamed(1980), card: W.likeCard(1980), say: W.likeSay(1980).text }; };
+  try {
+    const big = run(row({ n: 429 }), 1), pp = big.all.find((x) => x.m === 'pph');
+    if (!pp || !pp.sig || pp.side !== 1 || !big.named.some((x) => x.m === 'pph')) bad.push('3.9 people a home over 110 homes is not named: ' + JSON.stringify(pp));
+    const small = run(row({ n: 341 }), 1).all.find((x) => x.m === 'pph'); if (!small || small.sig) bad.push('3.1 people a home over 110 homes is called different');
+    const rough = run(row({ n: 429 }), 0); if (rough.named.some((x) => x.m === 'pph') || /people to a home/.test(rough.card + rough.say)) bad.push('an unchecked figure is named: ' + rough.card + ' / ' + rough.say);
+    if (run({ y: 1980, none: 1 }, 1).all.length) bad.push('a year with no count compares something');
+    const part = run({ y: 1980, n: 324, age: new Array(36).fill(9), part: 1 }, 1).all; if (part.length !== 2 || part.some((x) => x.m !== 'young' && x.m !== 'old')) bad.push('a rebuilt count compares more than ages: ' + part.map((x) => x.m).join(' '));
+    // Every measure pushed far out both ways on every real count: the causes must hold up. An empty band makes all differ.
+    let whys = 0;
+    [1, -1].forEach((s) => {
+      T.cen = cen0; ST.D.REAL = real0.map((r) => Object.assign({}, r, s > 0 ? { lo: 1e-6, hi: 2e-6 } : { lo: r.hi * 1.5 + 0.2, hi: r.hi * 2 + 0.3 })); W.cache.clear();
+      cen0.forEach((r) => W.likeUs(r.y).forEach((x) => {
+        const a = ST.dnum(r.y - 10, 3, 1), b = ST.dnum(r.y, 3, 1);
+        if (x.why.length > 2) bad.push(x.m + ' has ' + x.why.length + ' causes');
+        x.why.forEach((i) => { const e = T.ei[i]; whys++; if (!e || e.d < a || e.d >= b) bad.push(x.m + ' ' + r.y + ' names a cause outside its ten years'); else if (ST.hushed(e)) bad.push(x.m + ' ' + r.y + ' names a secret (' + e.k + ')'); });
+        if (/undefined|NaN/.test(x.words)) bad.push(x.words);
+      }));
+    });
+    if (whys < 10) bad.push('only ' + whys + ' causes found with every number pushed out');
+  } catch (e) { bad.push(e.stack); } finally { T.cen = cen0; ST.D.REAL = real0; W.cache.clear(); }
+  if (bad.length) { console.log('FAIL Towns like ours: ' + bad.slice(0, 5).join('; ')); process.exitCode = 1; } else console.log('Towns like ours: named only past chance and against a checked figure, causes real, in their years and public: ok.');
+}
 // S1.2-A (Y2): the census only counts. Made twice on the same day it is the same row, and the counting changes nothing in
 // the town; a town reopened from its save (the light one the app writes, and the full one) keeps T.cen to the byte; each
 // old save opens with its counts rebuilt from the dates (part rows), and making the step again changes nothing.

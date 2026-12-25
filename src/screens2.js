@@ -923,6 +923,7 @@
   };
   const who = (n, one, many) => ST.num(n) + ' ' + (n === 1 ? one : many);
   const cnum = (n) => '<b class="num gold">' + ST.num(n) + '</b>';
+  const likeBtn = (y) => ST.LOOK.row({ act: 'likeus', arg: y, icon: 'eye', title: 'Compare with other towns', sub: 'Beside real small towns of those years' });
   const censusCard = (A, y) => {
     const c = W().census(y); if (!c) return '';
     const r = c.row;
@@ -934,7 +935,8 @@
     if (r.ms) h += '<p class="dec-nums">' + cnum(r.ms.married) + ' married · ' + cnum(r.ms.widowed) + ' widowed · ' + cnum(r.ms.divorced) + ' divorced · ' + cnum(r.ms.never) + ' never married</p>';
     if (r.born != null) h += '<p class="cen-line">' + (r.born ? cnum(r.born) + ' of them born here.' : 'None of them born here yet.') + (c.work ? ' ' + esc(c.work) : '') + '</p>';
     if (c.note) h += '<p class="hint">' + esc(c.note) + '</p>';
-    return h + '<div class="list">' + ST.LOOK.row({ act: 'census', arg: y, icon: 'chart', title: 'The whole count', sub: 'Every number from ' + y }) + '</div></div>';
+    const lk = W().likeCard(y); if (lk) h += '<p class="cen-line cen-like">' + esc(lk) + '</p>';
+    return h + '<div class="list">' + likeBtn(y) + ST.LOOK.row({ act: 'census', arg: y, icon: 'chart', title: 'The whole count', sub: 'Every number from ' + y }) + '</div></div>';
   };
   const W = () => ST.W;
   UI.census = (A, y) => {
@@ -960,7 +962,36 @@
     if (r.work) h += shead('Work') + '<div class="card">' + kv('At the mill', ST.num(r.work.mill)) + kv('In the shops on Main', ST.num(r.work.shops)) + kv('On the farms', ST.num(r.work.farm)) + kv('For the school and the town', ST.num(r.work.town)) + kv('Out of town', ST.num(r.work.commute)) + kv('Retired, at home or out of work', ST.num(r.work.none)) + '</div>';
     if (r.sav != null) h += shead('Money') + '<div class="card">' + kv('Savings of the middle home', ST.cash(r.sav / ST.WY(r.y).px, ST.dnum(r.y, 3, 1))) + '<p class="hint">In the dollars of ' + r.y + '.</p></div>';
     if (c.prev && !r.part) h += '<p class="hint">The count before was in ' + c.prev.y + ': ' + ST.num(c.prev.n) + ' people in ' + ST.num(c.prev.hh) + ' homes.</p>';
-    return h;
+    return h + '<div class="list boxed">' + likeBtn(yr) + '</div>';
+  };
+
+  // ---------- Towns like ours (S11-D, Y16) ----------
+  // UI.likeUs(A), screen 'likeus', the year in V.arg (none: the latest count): the town's count beside real small towns of
+  // the same years (W.likeUs in words.js). Display only.
+  UI.likeUs = UI.likeus = (A) => {
+    const LOOK = ST.LOOK, V = A.V, T = ST.T, w = W(); w.use(A);
+    const cen = T.cen || [], last = cen[cen.length - 1], yr = V.arg != null && V.arg !== '' && !isNaN(+V.arg) ? +V.arg : last ? last.y : 0, c = w.census(yr);
+    let h = LOOK.topbar({ back: true, eye: 'Every ten years', title: 'Towns like ours' });
+    if (!c) return h + '<div class="note">The town hasn’t counted itself yet.</div>';
+    const r = c.row;
+    if (cen.length > 1) h += LOOK.chips(cen.map((x) => [x.y, String(x.y)]), yr, 'likeyr', 'scrollx');
+    if (r.none) return h + '<div class="note">No count was kept that year, so there’s nothing to compare.</div>';
+    const rows = w.likeUs(yr), named = w.likeNamed(yr), rough = rows.filter((x) => x.sig && named.indexOf(x) < 0 && !x.chk), more = rows.filter((x) => x.sig && x.chk && named.indexOf(x) < 0), same = rows.filter((x) => !x.sig), say = w.likeSay(yr);
+    h += '<div class="like-head">' + (r.f ? '<p class="t-small faint">When the story starts, ' + yr + '</p>' : '') + '<h2 class="like-h">' + yr + ': <span class="num gold">' + ST.num(r.n) + '</span> of us.</h2>';
+    if (r.part) h += '<p class="cen-line">Only the ages were kept from this year.</p>';
+    else h += (named.length ? named.map((x) => '<p class="cen-line">' + esc(x.words) + '</p>').join('') : '<p class="cen-line">' + esc(w.likeCard(yr)) + '</p>');
+    h += '</div><div class="card like-say">' + LOOK.still(say.pose, 56, {}, A) + '<p class="ctext">' + esc(say.text) + '</p></div>';
+    const PER = { rate: ' a year for every 1,000 people' };
+    const line = (x) => {
+      const L = w.LIKE[x.m], per = PER[L.how] || '';
+      return '<div class="likerow"><div class="lr-top"><span class="name">' + esc(L.name) + (x.chk ? '' : ' <span class="tag">rough</span>') + '</span><b class="big num gold">' + L.f(x.town) + '</b></div>'
+        + '<span class="t-small faint">Most small towns: ' + L.f(x.lo) + ' to ' + L.f(x.hi) + per + '</span>' + (x.since ? '<span class="t-small faint">Moves counted from ' + x.since + '</span>' : '') + '</div>';
+    };
+    const causes = (x) => x.why.map((i) => T.ei[i]).filter(Boolean).map((e) => LOOK.row({ act: 'event', arg: e.i, icon: 'news', title: esc(ST.text(e, UI.PLAIN || ST.PLAIN)), sub: ST.dateStr(e.d) })).join('');
+    const group = (head, L, hint) => (L.length ? shead(head) + (hint ? '<p class="hint">' + hint + '</p>' : '') + '<div class="card likes">' + L.map((x) => line(x) + (causes(x) ? '<div class="list">' + causes(x) + '</div>' : '')).join('') + '</div>' : '');
+    h += group('Different from most', named.concat(more)) + group('Might be different', rough, 'The outside number is rough: nobody has checked it against its source yet.');
+    if (same.length) { const key = 'like' + yr, open = V.open && V.open[key]; h += shead('About the same, or just chance') + (open ? '<div class="card likes">' + same.map(line).join('') + '</div>' : '<div class="chips"><button type="button" class="chip" data-act="unseal" data-arg="' + key + '">Show ' + (same.length === 1 ? 'one number' : same.length + ' numbers') + '</button></div>'); }
+    return h + '<p class="hint">Only what is bigger than chance counts as different. A town this small has odd years.</p>';
   };
 
   // ---------- who came and who went in a year, and why (S10-D, Y9) ----------

@@ -658,6 +658,16 @@ body:has(#tabbar.gone) #toasts { bottom: calc(var(--safe-b) + 96px); }
 .decade .census { display: flex; flex-direction: column; gap: var(--s-2); padding-top: var(--s-3); border-top: 1px solid var(--edge); }
 .census .cen-title { font: 600 20px/26px var(--f-display); color: var(--ink); margin: 0; }
 .census .cen-line { font: 400 15px/22px var(--f-ui); color: var(--ink-2); margin: 0; }
+.like-head { display: flex; flex-direction: column; gap: 4px; margin: var(--s-3) 0; }
+.like-h { font: 600 26px/32px var(--f-display); color: var(--ink); margin: 0; }
+.like-head .cen-line { font: 400 15px/22px var(--f-ui); color: var(--ink-2); margin: 0; }
+.card.like-say { display: flex; flex-direction: row; align-items: center; gap: var(--s-3); }
+.like-say .ctext { flex: 1; min-width: 0; margin: 0; }
+.likerow { display: flex; flex-direction: column; gap: 2px; padding: 10px 0; }
+.likerow + .likerow, .likes .list + .likerow { border-top: 1px solid var(--line, rgba(255,255,255,.08)); }
+.likerow .lr-top { display: flex; justify-content: space-between; align-items: baseline; gap: var(--s-3); }
+.likerow .name { font: 600 15px/20px var(--f-ui); color: var(--ink); }
+.likerow .big { font: 600 20px/24px var(--f-display); white-space: nowrap; }
 .pyr { display: block; max-width: 320px; margin: 0 auto; }
 .pyr-key { display: flex; justify-content: space-between; max-width: 320px; width: 100%; margin: 2px auto 0; flex-wrap: wrap; }
 .pyr-key .pyr-mid { order: 3; flex-basis: 100%; text-align: center; }

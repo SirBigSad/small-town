@@ -118,6 +118,9 @@ try:
         if cy is not None:
             act('wheel', 'paper'); act('pr', 'all'); pg.evaluate("() => { const e = document.querySelector('.census'); if (e) e.scrollIntoView(); }"); pg.wait_for_timeout(150); shot('census-card')
             act('census', cy); shot('census', True)
+            # S11-D: Towns like ours, for the count with the most to say, and with the rest unfolded
+            ly = pg.evaluate("() => { ST.W.use(ST.APP); return (ST.T.cen || []).map((r) => [r.y, ST.W.likeNamed(r.y).length * 10 + ST.W.likeUs(r.y).filter((x) => x.sig).length]).sort((a, b) => b[1] - a[1])[0][0]; }")
+            act('likeus', ly); shot('likeus', True); pg.evaluate("() => { const e = document.querySelector('[data-act=unseal]'); if (e) e.click(); }"); pg.wait_for_timeout(150); shot('likeus-open', True)
         # S10-D: who came and went, the strip under Town at a glance and last year's page
         act('wheel', 'more'); pg.evaluate("() => { const e = document.querySelector('.mstrip'); if (e) e.scrollIntoView(); }"); pg.wait_for_timeout(150); shot('moves-strip')
         act('moves', pg.evaluate("() => ST.year(ST.T.day) - 1")); shot('moves', True)

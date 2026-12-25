@@ -111,6 +111,12 @@ console.log('hobby people', live.filter((p) => p.hb && Object.keys(p.hb).length)
   const pc = (a, b) => (b ? Math.round(a / b * 100) + '%' : '-');
   console.log('Census: ' + (T.cen || []).map((r) => r.none ? r.y + ' none' : r.y + (r.f ? ' (founding)' : '') + (r.part ? ' (rebuilt)' : '') + ' ' + r.n + ' people' + (r.hh != null ? ', ' + r.hh + ' homes, ' + pc(r.kinds.alone, r.hh) + ' alone, ' + pc(r.ms.married, r.ms.married + r.ms.widowed + r.ms.divorced + r.ms.never) + ' married' : '')).join('; '));
 }
+// Towns like ours (S11-D): what the latest count names as different, and the misses against figures nobody checked yet.
+{
+  if (!ST.W) { if (!ST.Z) require('../src/close.js'); require('../src/words.js'); }
+  const r = (T.cen || [])[T.cen.length - 1];
+  if (r) { const L = ST.W.likeUs(r.y).filter((x) => x.sig); console.log('Towns like ours, ' + r.y + ': ' + (L.filter((x) => x.chk).map((x) => x.words).join(' ') || 'nothing named') + (L.some((x) => !x.chk) ? ' (rough: ' + L.filter((x) => !x.chk).map((x) => (x.side > 0 ? 'more ' : 'fewer ') + ST.W.LIKE[x.m].noun).join(', ') + ')' : '')); }
+}
 // The real-life check on this one town's past (S1.2-B): how its decades sit against the real numbers (tests/life.js;
 // one town is a small group, so most misses read SOFT). Judged as SIM 6 at least, the stage its rows start in.
 {
