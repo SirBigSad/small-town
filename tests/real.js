@@ -1554,10 +1554,11 @@ if (prev && !FAST) {
 ['old-save-prev.json.gz', 'old-save-build4.json.gz', 'old-save-build14.json.gz'].forEach((f) => {
   const fx = path.join(__dirname, f); if (!fs.existsSync(fx) || ST.SIMFILES.indexOf('sim11') < 0) return; const keepT = ST.T, keepC = ST.C;
   try {
-    const T = ST.unpack(zlib.gunzipSync(fs.readFileSync(fx)).toString()), c = T.L.filter((l) => l.k === 'church');
+    const str = zlib.gunzipSync(fs.readFileSync(fx)).toString(), had = JSON.parse(str).gr; // (a save from S9 on has its graves already, some forgotten in play)
+    const T = ST.unpack(str), c = T.L.filter((l) => l.k === 'church'), gone0 = had ? had.filter((g) => g[2]).length : 0;
     if (c.length !== 2 || c[1].gr !== 1) fail('S9-A: ' + f + ' opened with ' + c.length + ' churches');
     if (T.H.some((h) => !h.gone && h.m.length && h.cg == null)) fail('S9-A: ' + f + ' has a family with no church on record');
-    if (T.gr.length !== T.P.filter((p) => p.d && p.bur).length || T.gr.some((g) => g[2])) fail('S9-A: ' + f + ': the graves are not the dead buried here, or one is forgotten on the first day');
+    if (T.gr.length !== T.P.filter((p) => p.d && p.bur).length || T.gr.filter((g) => g[2]).length !== gone0) fail('S9-A: ' + f + ': the graves are not the dead buried here, or one is forgotten on the first day');
     if (T.L.some((l) => l !== c[1] && l.x < c[1].x + c[1].w && c[1].x < l.x + l.w && l.y < c[1].y + c[1].h && c[1].y < l.y + l.h)) fail('S9-A: ' + f + ': Grace Baptist stands on another lot');
   } finally { ST.T = keepT; ST.C = keepC; }
 });
