@@ -128,6 +128,10 @@ const LAWTEST = {
   'p-job-books': (ST, T) => { const l = first(T.L, (x) => x.biz && x.biz.staff.length, 'staffed place'); l.biz.staff = l.biz.staff.slice(1); },
   'p-mentor': (ST, T) => { const p = first(live(T), (x) => x.job && x.ment < 0, 'worker'); p.ment = p.id; },
   'p-church': (ST, T) => { first(T.H, (h) => !h.gone && h.m.length, 'household').cg = 5; },
+  'b-draft': (ST, T) => { first(live(T), (p) => p.sex === 'f', 'woman').dn = 12; },
+  'p-stone': (ST, T) => { T.stone.push([first(live(T), (p) => !p.d, 'living person').id, 1970, 'Vietnam', 0]); },
+  'p-bought': (ST, T) => { first(T.L, (l) => l.k === 'home' && l.hh.length, 'house').bo = 1; },
+  't-weather-book': (ST, T) => { delete T.wyH[T.wy.y - 3]; },
   'p-grave': (ST, T) => { T.gr.push([first(live(T), (p) => !p.d, 'living person').id, 2000, 0, -1]); },
   'm-farm-debt': (ST, T) => { const own = T.L.filter((l) => l.k === 'farm').map((l) => l.fh); first(T.H, (h) => !h.gone && h.m.length && own.indexOf(h.i) < 0, 'household').fd = 5000; },
   'p-strike': (ST, T) => { first(live(T), (p) => p.job && p.job.pl !== T.millId, 'worker elsewhere').stk = T.day; },
@@ -208,7 +212,7 @@ function run(ST, pack) {
 }
 module.exports = { LAWTEST, run, answers };
 if (require.main === module) {
-  ['data', 'sim1', 'sim2', 'sim3', 'sim4', 'sim5', 'sim6', 'sim7', 'sim8', 'sim9', 'sim10', 'sim11', 'sim13', 'view', 'view2', 'words', 'audit', 'laws'].forEach((f) => require('../src/' + f + '.js'));
+  ['data', 'sim1', 'sim2', 'sim3', 'sim4', 'sim5', 'sim6', 'sim7', 'sim8', 'sim9', 'sim10', 'sim11', 'sim12', 'sim13', 'view', 'view2', 'words', 'audit', 'laws'].forEach((f) => require('../src/' + f + '.js'));
   const { found } = require('./found.js'); found(7); const t = Date.now(), f = run(global.ST, global.ST.pack());
   f.forEach((m) => console.log('FAIL', m));
   console.log(f.length ? f.length + ' problems' : 'Each of the ' + global.ST.LAWS.length + ' laws catches its own fault (' + ((Date.now() - t) / 1000).toFixed(1) + ' s).');

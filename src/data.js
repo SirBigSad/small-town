@@ -185,6 +185,7 @@
     bypass: 'a resolution against the highway bypass', sidewalks: 'new sidewalks on Maple St', siren: 'a tornado siren', merge: 'fighting the school merger',
     fireworks: 'paying for the Fourth of July fireworks', leash: 'a leash law', trucks: 'banning mill trucks from Main St', chickens: 'allowing backyard chickens', tower: 'a cell tower by the school', noise: 'a noise rule after 10 pm', taxup: 'raising property taxes', taxdown: 'cutting property taxes',
     eyesore: 'making owners fix up run-down houses', cleanup: 'making the mill clean up the creek',
+    buyout: 'buying out the houses the creek keeps flooding', // (S10-A, R72: raised only when houses go under twice in a dozen years)
     police: 'an outside look at how the police treat people' // (S6-B, R29: raised only after an officer lets too many of the right people off)
   };
   // Truck colours (S6-B, R24): h.truck.col is an index into this list.
@@ -267,7 +268,7 @@
   D.OLDFENDER = ['the mailbox at the post office', 'the front of the diner, in the wrong gear', 'the bank’s flower bed', 'the parking meter on Main St', 'the garage door'];
   D.TEENPREG = { expecting: 1, toldparents: 1, leftschool: 1, adoptedout: 1, grandmaraised: 1, boyleft: 1, engaged: 1 };
   D.SEXW = ['sex', 'sexy', 'sexual', 'sexually', 'slept with', 'sleep with', 'sleeping with', 'sleeps with', 'slept together', 'sleeping together', 'in bed with', 'went to bed', 'made love', 'making love', 'lover', 'lovers', 'naked', 'undressed', 'nude', 'virgin', 'virginity', 'condom', 'hooked up', 'hooking up', 'fooling around', 'fooled around', 'made out', 'making out', 'one-night stand', 'seduced', 'seduce', 'intimate', 'knocked up', 'back seat', 'in trouble with a boy', 'slut', 'whore'];
-  D.AFTERDEATH = { adopted: 1,
+  D.AFTERDEATH = { adopted: 1, bench: 1, memorial: 1, // (S10-A: a name on a bench, a name on the stone)
     funeral: 1, // the burial, a few days after
     will: 1, inherit: 1, heirloom: 1, homeplace: 1, // what they leave behind
     brokeword: 1, // a promise made to them, broken after they are gone
@@ -320,4 +321,14 @@
   D.CROWDS = { farm: 'the farm kids', jocks: 'the jocks', band: 'the band kids', smokers: 'the smokers', church: 'the church kids' };
   // Days the whole country stopped: [year, month (0-11), day, hour, key].
   D.WORLDDAYS = [[1969, 6, 20, 21, 'moon'], [1974, 7, 8, 21, 'nixon'], [1986, 0, 28, 11, 'shuttle'], [2001, 8, 11, 8, 'towers'], [2020, 2, 13, 18, 'lockdown']];
+  // What people say years later about two of them (S10-A, R70): the first line is how it was. The towers are never a tall tale.
+  D.WLORE = {
+    moon: ['Every television in town was on that night, and the streets were empty.', 'People stood out in the yard after, looking up, and nobody said a word for an hour.', 'They say old Pastor Finch waved at it, and swore till he died that somebody waved back.'],
+    towers: ['It was the clearest blue morning, and by noon there was nobody on Main St.', 'The church never locked its doors that week, day or night.', 'There was a flag on every porch in town by Friday. The hardware store gave them away.']
+  };
+  // What an old creek bed shows in a dry year when there is no crime to help with (S10-A, R72, 'creeklow').
+  D.CREEKLOW = ['the pilings of the old footbridge, that nobody under sixty had ever seen', 'the front half of a 1930s Ford, with a tree growing through it', 'the old mill wheel, right where the grandfathers said it was', 'a row of stepping stones somebody laid before there was a town', 'four bowling balls and a church bell clapper', 'the iron gate from the first schoolhouse'];
+  // Ordinary things and what they cost in 1990 dollars (S10-A, D34): ST.cash and ST.cents turn them into any year's money.
+  // [the thing, its price, how someone says they paid it].
+  D.PRICES = [['a cup of coffee', 0.75, 'for this same cup'], ['a haircut', 8, 'and he gave you a lollipop'], ['a loaf of bread', 0.7, 'and it was still warm'], ['a movie', 4.2, 'and sat through it twice'], ['a dozen eggs', 1, 'and they were bigger'], ['a pair of work boots', 48, 'and they lasted ten years'], ['a candy bar', 0.45, 'and it was twice the size'], ['a plate of eggs', 3, 'with the toast and the coffee'], ['a gallon of milk', 2.1, 'and they brought it to the door']];
 })(typeof window !== 'undefined' ? (window.ST = window.ST || {}) : (global.ST = global.ST || {}));

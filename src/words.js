@@ -464,7 +464,7 @@
 
   // ---------- Roger's face for a piece of news (E3) ----------
   const SOUPN = ['noodles', 'lasagna', 'ham', 'stew', 'tuna casserole', 'pie', 'chili', 'meatloaf', 'cornbread and beans'];
-  const POSE = { landloan: 'squint', farmhurt: 'sad', harvestbee: 'cheer', farmsplit: 'sad', landsold: 'sad', farmauction: 'sad', pennyauction: 'cheer', unionvote: 'megaphone', strike: 'megaphone', crossed: 'squint', strikefund: 'cheer', strikeend: 'talk', injured: 'sad', offer: 'cheer', coachfired: 'sad', project: 'cheer', champion: 'cheer', auction: 'cheer', fairqueen: 'cheer', derby: 'giggle', summerjob: 'cheer', firstcheck: 'cheer', firedsummer: 'squint', summerend: 'talk', jubilee: 'cheer', capsule: 'talk', capsuleopen: 'megaphone', pastorvisit: 'talk', churchsplit: 'squint', switched: 'talk', decoration: 'talk', adopted: 'cheer', titlebabies: 'giggle', search: 'megaphone', found: 'cheer', keys: 'sad', meals: 'cheer', pleasantview: 'sad', hardhouse: 'sad', leftwith: 'sad', steppedin: 'sad', policecall: 'sad', gothelp: 'sad', wentback: 'sad', awaywed: 'blush', awaybaby: 'cheer', awaydiv: 'sad', awayjob: 'talk', awayill: 'sad', awaywid: 'sad', letter: 'talk', reunion: 'cheer', grounded: 'squint', ranoff: 'sad', pit: 'squint', firstkiss: 'blush', firstcar: 'cheer', craze: 'giggle', miscarried: 'sad', stillborn: 'sad', toldparents: 'sad', leftschool: 'sad', adoptedout: 'sad', grandmaraised: 'talk', boyleft: 'sad', fostered: 'cheer', adoption: 'cheer', revealed: 'talk', calledoff: 'sad', feudended: 'cheer', forbidden: 'blush', skipped: 'squint', casserole: 'cheer', boycott: 'squint', dream: 'cheer', soberyears: 'cheer', ultimatum: 'sad', benefit: 'cheer', cameback: 'blush', caring: 'talk', soup: 'cheer', backatdiner: 'cheer', medbills: 'sad', death: 'sad', funeral: 'sad', killing: 'sad', crash: 'sad', millaccident: 'sad', fire: 'sad', diagnosed: 'sad', breakup: 'sad', divorce: 'sad', separated: 'sad', birth: 'cheer', expecting: 'cheer', title: 'cheer', homecoming: 'cheer',
+  const POSE = { recordwx: 'megaphone', wellsdry: 'sad', creeklow: 'squint', dryend: 'cheer', boughtout: 'talk', bench: 'talk', worldday: 'talk', worldpeace: 'cheer', draftnight: 'sad', drafted: 'sad', ran: 'sad', killedaway: 'sad', missing: 'sad', memorial: 'sad', warhome: 'sad', landloan: 'squint', farmhurt: 'sad', harvestbee: 'cheer', farmsplit: 'sad', landsold: 'sad', farmauction: 'sad', pennyauction: 'cheer', unionvote: 'megaphone', strike: 'megaphone', crossed: 'squint', strikefund: 'cheer', strikeend: 'talk', injured: 'sad', offer: 'cheer', coachfired: 'sad', project: 'cheer', champion: 'cheer', auction: 'cheer', fairqueen: 'cheer', derby: 'giggle', summerjob: 'cheer', firstcheck: 'cheer', firedsummer: 'squint', summerend: 'talk', jubilee: 'cheer', capsule: 'talk', capsuleopen: 'megaphone', pastorvisit: 'talk', churchsplit: 'squint', switched: 'talk', decoration: 'talk', adopted: 'cheer', titlebabies: 'giggle', search: 'megaphone', found: 'cheer', keys: 'sad', meals: 'cheer', pleasantview: 'sad', hardhouse: 'sad', leftwith: 'sad', steppedin: 'sad', policecall: 'sad', gothelp: 'sad', wentback: 'sad', awaywed: 'blush', awaybaby: 'cheer', awaydiv: 'sad', awayjob: 'talk', awayill: 'sad', awaywid: 'sad', letter: 'talk', reunion: 'cheer', grounded: 'squint', ranoff: 'sad', pit: 'squint', firstkiss: 'blush', firstcar: 'cheer', craze: 'giggle', miscarried: 'sad', stillborn: 'sad', toldparents: 'sad', leftschool: 'sad', adoptedout: 'sad', grandmaraised: 'talk', boyleft: 'sad', fostered: 'cheer', adoption: 'cheer', revealed: 'talk', calledoff: 'sad', feudended: 'cheer', forbidden: 'blush', skipped: 'squint', casserole: 'cheer', boycott: 'squint', dream: 'cheer', soberyears: 'cheer', ultimatum: 'sad', benefit: 'cheer', cameback: 'blush', caring: 'talk', soup: 'cheer', backatdiner: 'cheer', medbills: 'sad', death: 'sad', funeral: 'sad', killing: 'sad', crash: 'sad', millaccident: 'sad', fire: 'sad', diagnosed: 'sad', breakup: 'sad', divorce: 'sad', separated: 'sad', birth: 'cheer', expecting: 'cheer', title: 'cheer', homecoming: 'cheer',
     displaced: 'sad', rebuilt: 'cheer', wedding: 'blush', engaged: 'blush', dating: 'blush', stayed: 'blush', reunited: 'blush', vote: 'megaphone', seat: 'megaphone', mayor: 'megaphone', announce: 'megaphone', election: 'megaphone', budget: 'megaphone', cuts: 'megaphone' };
   W.poseFor = (e) => {
     if (!e) return 'talk';
@@ -680,7 +680,10 @@
   // Two whose house was a hard one, whatever a story about them gives as its cause (S9 review: a divorce out of one had
   // "Next up." from Roger).
   const hardPair = (a, b) => (W.cache('hardpairs', () => { const o = {}; ST.T.E.forEach((e) => { if (e.k === 'hardhouse') o[Math.min(e.w[0], e.w[1]) + '.' + Math.max(e.w[0], e.w[1])] = 1; }); return o; }))[Math.min(a, b) + '.' + Math.max(a, b)] === 1;
-  W.hushRoger = (e) => W.childLoss(e) || W.hardNews(e) || !!(e && (e.k === 'stillborn' || e.k === 'miscarried' || ST.teenPreg(e)));
+  // Nor about the war and what it did, or the days of a great loss (S10-A, R68, R70): he is there, and that is all.
+  const WARK = { killedaway: 1, missing: 1, memorial: 1, warhome: 1, drafted: 1, ran: 1 };
+  W.warNews = (e) => !!e && (!!WARK[e.k] || (e.k === 'worldday' && e.x.k !== 'moon' && e.x.k !== 'nixon') || ((e.k === 'death' || e.k === 'funeral') && !!(e.x && (e.x.war || e.x.c === 'the war' || (P(e.w[0]) && P(e.w[0]).cz === 'the war')))));
+  W.hushRoger = (e) => W.childLoss(e) || W.warNews(e) || W.hardNews(e) || !!(e && (e.k === 'stillborn' || e.k === 'miscarried' || ST.teenPreg(e)));
   // (S7 review: in his own bubble, "Roger stays close." read as Roger talking about himself)
   const QUIETK = { text: 'I’m here.', pose: 'sad' };
   W.QUIET = QUIETK;
@@ -1408,7 +1411,7 @@
     expand: () => 'Mill adds a second line and is hiring',
     farmback: (e, x) => (x.was && / farm$/.test(x.was) ? x.was.charAt(0).toUpperCase() + x.was.slice(1) + ' planted again' : 'An idle farm is planted again') + (x.yrs ? ' after ' + yrsW(x.yrs) : ''),
     fire: (e, x) => { const where = x.name || (e.w.length && P(e.w[0]) ? 'the ' + ST.lnAt(P(e.w[0]), e.i) + ' home' : 'a house'); return x.saved ? 'Fire at ' + where + '; the volunteers save it' : 'Fire destroys ' + where; },
-    flood: (e, x) => (x.levee ? 'Levee holds as the creek rises' : 'Creek floods Creek Rd and the trailer park'),
+    flood: (e, x) => (x.levee ? 'Levee holds as the creek rises' : x.over ? 'Creek goes over the levee' : 'Creek floods Creek Rd and the trailer park'),
     foreclosed: (e, x) => P(e.w[0]) && (x.own ? 'Bank takes the ' + ST.lnAt(P(e.w[0]), e.i) + ' house' : 'The ' + ST.lnAt(P(e.w[0]), e.i) + ' family put out'),
     fishkill: () => 'Dead fish in the creek below the mill',
     fined: (e, x) => 'State fines the mill ' + ST.cash(x.amt, e.d) + ' over the creek',
@@ -1487,6 +1490,19 @@
     titlebabies: (e, x) => numw(x.n) + ' babies, ' + (x.wk ? 'and it all goes back to the title' : 'nine months after the title'),
     // S9-B (R59, R60, R65): football, the fair, the town's birthday and its time capsule.
     // S9-C (R52, R54): farms and the mill hands' union.
+    // S10-A (R68, R70, R71, R72).
+    recordwx: (e, x) => ({ hi: x.v + '°: hottest day on record', lo: x.v + '°: coldest day on record', snow: x.v + ' inches: biggest snow on record', wetrun: x.v + ' wet days running, a record' })[x.k],
+    wellsdry: () => 'Wells go dry on the county road',
+    dryend: (e, x) => 'Rain ends the ' + numw(x.n).toLowerCase() + '-year drought',
+    boughtout: (e, x, a) => a && (x.no ? a + ' won’t sell to the town' : 'Town buys out ' + a + '’s house by the creek'),
+    bench: (e, x, a) => a && 'A bench for ' + a,
+    worldday: (e, x) => ({ moon: 'A man walks on the moon', nixon: 'The president resigns', shuttle: 'The shuttle is lost', towers: 'The towers fall in New York', lockdown: 'A national emergency' })[x.k],
+    draftnight: (e, x) => (x.n === 1 ? 'One young man draws a draft number' : numw(x.n) + ' young men draw draft numbers'),
+    drafted: (e, x, a) => a && a + ' is drafted',
+    ran: (e, x, a) => a && a + ' goes to Canada',
+    killedaway: (e, x, a) => a && a + ' killed in ' + (x.war === 'the Gulf' ? 'the Gulf war' : x.war || 'the war'),
+    missing: (e, x, a) => a && a + ' missing in ' + (x.war === 'the Gulf' ? 'the Gulf war' : x.war || 'the war'),
+    memorial: (e, x, a) => a && a + '’s name goes on the stone',
     farmhurt: (e, x, a) => a && a + ' hurt with the crop still in the field',
     harvestbee: (e, x, a) => a && 'Neighbors bring in ' + a + '’s crop',
     farmsplit: (e, x) => x.fam && (x.buy ? 'One keeps the ' + x.fam + ' farm whole' : 'The ' + x.fam + ' farm is divided'),
@@ -1912,7 +1928,7 @@
   // A story about one of your people is its own item, first. Two or more births, deaths, weddings, moves or police and
   // court stories make one item each, a step above the biggest of them. Small moments (two or more) come last, oldest
   // first, up to four to a card, each card saying which days it covers. Everything else stays one item per story.
-  const GROUPK = { landloan: 'money', project: 'small', fairqueen: 'small', derby: 'small', summerjob: 'small', firstcheck: 'small', summerend: 'small', firedsummer: 'small', pastorvisit: 'small', switched: 'small', decoration: 'small', adopted: 'small', meals: 'small', birth: 'births', death: 'deaths', wedding: 'weddings', arrived: 'moves', left: 'moves', scattered: 'moves', arrest: 'cases', charged: 'cases', verdict: 'cases', jailed: 'cases', questioned: 'cases', confess: 'cases', cold: 'cases', anniv: 'small', lifted: 'small', letter: 'small', awayjob: 'small', outburst: 'cases', buck: 'small', firstdeer: 'small', trip: 'small', hens: 'small', rooster: 'small', dogbite: 'cases', witness: 'cases', alibi: 'cases', hedge: 'small', windfall: 'money', keptit: 'money', brokeagain: 'money', loandenied: 'money', boughtrent: 'money', evicted: 'money', underwater: 'money', askedmoney: 'money' };
+  const GROUPK = { creeklow: 'small', worldpeace: 'small', landloan: 'money', project: 'small', fairqueen: 'small', derby: 'small', summerjob: 'small', firstcheck: 'small', summerend: 'small', firedsummer: 'small', pastorvisit: 'small', switched: 'small', decoration: 'small', adopted: 'small', meals: 'small', birth: 'births', death: 'deaths', wedding: 'weddings', arrived: 'moves', left: 'moves', scattered: 'moves', arrest: 'cases', charged: 'cases', verdict: 'cases', jailed: 'cases', questioned: 'cases', confess: 'cases', cold: 'cases', anniv: 'small', lifted: 'small', letter: 'small', awayjob: 'small', outburst: 'cases', buck: 'small', firstdeer: 'small', trip: 'small', hens: 'small', rooster: 'small', dogbite: 'cases', witness: 'cases', alibi: 'cases', hedge: 'small', windfall: 'money', keptit: 'money', brokeagain: 'money', loandenied: 'money', boughtrent: 'money', evicted: 'money', underwater: 'money', askedmoney: 'money' };
   const GROUPPOSE = { births: 'cheer', deaths: 'sad', weddings: 'blush', moves: 'talk', cases: 'squint', small: 'talk', money: 'cheer' };
   const MONEYBAD = { loandenied: 1, evicted: 1, underwater: 1, brokeagain: 1 };
   // The kind of card a story goes on when there are two or more like it: small moments all go together, last.
@@ -2093,6 +2109,16 @@
     if (item.kind === 'one' && item.e.k === 'titlebabies') return { text: v('titlebabies', ['Well. That was quite a night.', 'The nurses are calling them the championship babies.']), pose: 'giggle' };
     // Football, the fair, summer jobs and the capsule (S9-B).
     // Farms and the strike (S9-C, R52, R54).
+    // Weather with a memory, floods, the days everybody remembers (S10-A). The war gets nothing but his company (W.hushRoger).
+    if (item.kind === 'one' && item.e.k === 'recordwx') return { text: { hi: v('rechi', ['I sat in the creek all day. I recommend it.', 'Write that number down.']), lo: v('reclo', ['I am under four blankets. This is my nose.', 'Even the creek went quiet.']), snow: v('recsnow', ['I went out. I came straight back in.', 'I couldn’t find my own front door.']), wetrun: v('recwet', ['I’m a frog and I’ve had enough rain.', 'My hat has moss on it.']) }[item.e.x.k], pose: 'megaphone' };
+    if (item.kind === 'one' && item.e.k === 'wellsdry') return { text: v('wellsdry', ['Two summers of this. The ground is like a plate.', 'You can hear the pumps out there sucking air.']), pose: 'sad' };
+    if (item.kind === 'one' && item.e.k === 'creeklow') return { text: v('creeklow', ['I know that creek. It never shows you that.', 'I can walk across it. I don’t like it.']), pose: 'squint' };
+    if (item.kind === 'one' && item.e.k === 'dryend') return { text: v('dryend', ['Rain! I stood in it with my mouth open.', 'Everybody just stood out in the yard and got wet.']), pose: 'cheer' };
+    if (item.kind === 'one' && item.e.k === 'boughtout') return { text: item.e.x.no ? v('boughtno', ['The creek will be back. So will they, apparently.', 'Some people you can’t move with a flood.']) : v('boughtout', ['Good for the creek. Sad for the porch.', 'It’ll be grass by summer.']), pose: 'talk' };
+    if (item.kind === 'one' && item.e.k === 'bench') return { text: v('bench', ['It’s a good spot to sit.', 'I sat on it. I think that’s allowed.']), pose: 'talk' };
+    if (item.kind === 'one' && item.e.k === 'worldday') return { text: item.e.x.k === 'moon' ? v('moon', ['I looked up too. I waved.', 'Everybody was out in the yard after, looking up.']) : v('nixon', ['Nobody in town talked about anything else.', 'You could hear the same voice out of every window.']), pose: 'talk' };
+    if (item.kind === 'one' && item.e.k === 'worldpeace') return { text: v('worldpeace', ['Sometimes it takes something bigger.', 'They walked out of there together.']), pose: 'cheer' };
+    if (item.kind === 'one' && item.e.k === 'draftnight') return { text: v('draftnight', ['It was very quiet on every street.', 'Every radio in town was on the same station.']), pose: 'sad' };
     if (item.kind === 'one' && item.e.k === 'landloan') return { text: v('landloan', ['The bank says land only goes up. The bank says a lot of things.', 'More dirt. More payments.']), pose: 'squint' };
     if (item.kind === 'one' && item.e.k === 'farmhurt') return { text: v('farmhurt', ['Tractors don’t say sorry.', 'Bad time of year for a bad leg.']), pose: 'sad' };
     if (item.kind === 'one' && item.e.k === 'harvestbee') return { text: v('harvestbee', ['They had it all in by dark. I counted the headlights.', 'Nobody called a meeting. They just came.', 'That’s what the county road is for.']), pose: 'cheer' };
@@ -2187,7 +2213,7 @@
       else if (m[0] === 'death' && who) t = one(who) + ' died here, ' + y;
       else if (m[0] === 'killing' && who) t = one(who) + ' was killed here, ' + y;
       else if (m[0] === 'fire') t = 'A fire, ' + y + (e && e.x && e.x.saved ? '. The volunteers saved the house' : '');
-      else if (m[0] === 'flood') t = 'The creek came into the house, ' + y;
+      else if (m[0] === 'flood') return; // (one line for all of them: W.floodLine, S10-A)
       else if (m[0] === 'foreclosed') t = 'The bank took it' + (who ? ' from the ' + ST.lnAt(who, e ? e.i : null) + ' family' : '') + ', ' + y;
       if (t) out.push({ t: t, ev: e ? e.i : -1, s: !!(e && e.x && e.x.s) });
     });
@@ -2254,11 +2280,44 @@
     const dry = (n['0'] || 0) / cs.length;
     return (dry >= 0.6 ? 'Mostly dry' : dry >= 0.35 ? 'A mixed two weeks' : 'A wet two weeks') + (part.length ? ', with ' + ST.list(part) : '') + '.';
   };
+  // S10-A (R72): "Flooded 1996 and 2003" for a home or the trailer park by the creek: { t, ev } or null.
+  W.floodLine = (l) => {
+    if (!l || !((l.k === 'home' && l.z === 'creek') || l.k === 'trailer' || l.bo)) return null;
+    const fs = W.cache('floods', () => ST.T.E.filter((e) => e.k === 'flood' && !(e.x && e.x.levee))).filter((e) => l.bo || !l.b || e.d >= l.b), ys = [];
+    fs.forEach((e) => { const y = String(ST.year(e.d)); if (ys.indexOf(y) < 0) ys.push(y); }); return ys.length ? { t: 'Flooded ' + ST.list(ys), ev: fs[fs.length - 1].i } : null;
+  };
+  // What today is next to the years before it (S10-A, R71), for the weather tile: "The hottest day on record", "Hottest
+  // July 4th since 1983", "Coldest Christmas since 1989", or ''.
+  W.wxPast = (now) => {
+    const T = ST.T, w = T.wx, c = ST.ymd(now.day), R = T.rec; if (!w || !R || !T.wyH || now.day !== T.day) return '';
+    if (c.y >= R.from + 5) { const N = { hi: 'The hottest day on record', lo: 'The coldest day on record', snow: 'The biggest snow on record', wetrun: 'The longest wet spell on record' }; for (const k of ['hi', 'lo', 'snow', 'wetrun']) if (R[k] && R[k][1] === now.day) return N[k]; }
+    const j = c.m === 6 && c.d === 4, x = c.m === 11 && c.d === 25; if (!j && !x) return '';
+    // How far back the last one at least this hot (cold) or this cool (mild) was; the longer look back is the one told.
+    const back = (f) => { for (let y = c.y - 1; y >= R.from; y--) { const o = ST.wyOf(T, y); if (!o) return { y: 0, n: c.y - 1 - y }; const v = j ? o.j4 : o.xm; if (v != null && f(v)) return { y: y, n: c.y - y }; } return { y: 0, n: c.y - R.from }; };
+    const v = j ? w.hi : w.lo, a = back((q) => q >= v), b = back((q) => q <= v), hot = a.n >= b.n, o = hot ? a : b; if (o.n < 3) return '';
+    return (j ? (hot ? 'Hottest' : 'Coolest') + ' July 4th' : (hot ? 'Mildest' : 'Coldest') + ' Christmas') + (o.y ? ' since ' + o.y : ' in ' + numw(o.n).toLowerCase() + ' years or more');
+  };
+  // The town's records (S10-A, R71): [[label, words, day]].
+  W.records = () => {
+    const R = ST.T.rec; if (!R) return []; const dt = (d) => ST.dateStr(d);
+    return [['hi', 'Hottest day', (v) => v + '°'], ['lo', 'Coldest night', (v) => v + '°'], ['snow', 'Most snow in one storm', (v) => v + (v === 1 ? ' inch' : ' inches')], ['wetrun', 'Longest run of rain or snow', (v) => v + ' days']].filter((x) => R[x[0]]).map((x) => [x[1], x[2](R[x[0]][0]), R[x[0]][1], dt(R[x[0]][1])]);
+  };
+  // The last years in words: [[1978, 'A cold year, wet, with deep snow']], newest first.
+  const WYT = { h: 'hot', m: '', c: 'cold' }, WYW = { w: 'wet', m: '', d: 'dry' };
+  W.years = (n) => {
+    const T = ST.T, out = []; for (let y = ST.year(T.day) - 1; y > ST.year(T.day) - 1 - n; y--) { const o = ST.wyOf(T, y); if (!o) break; const a = [WYT[o.t], WYW[o.w]].filter((x) => x); out.push([y, a.length ? cap(a.join(' and ')) + (o.s >= 3 ? ', with deep snow' : o.s === 0 ? ', with hardly any snow' : '') : o.s >= 3 ? 'Deep snow' : o.s === 0 ? 'Hardly any snow' : 'An ordinary year']); } return out;
+  };
+  // Where someone was on each day the whole country stopped (S10-A, R70), newest last: [{ ev, t, sub }].
+  W.whereWere = (p) => {
+    const T = ST.T; return W.cache('worlddays', () => T.E.filter((e) => e.k === 'worldday')).map((e) => { const w = ST.whereOn(T, p, e); if (w == null) return null; const nm = ST.WDNAME[e.x.k]; return { ev: e.i, t: cap(nm), sub: (w === 'home' ? 'At home' : 'At ' + ST.plName(T.L[w])) + ', ' + ST.year(e.d) }; }).filter((x) => x);
+  };
+  // The stone in Founders Park (S10-A, R68): [{ id, y, war, mia }], in the order the names were cut.
+  W.stone = () => (ST.T.stone || []).map((s) => ({ id: s[0], y: s[1], war: s[2], mia: !!s[3] }));
   // What the town's mood is about, in a few words for the tile on Today (S9-A, R64): "the Hollis boy".
   W.moodWhy = (m) => {
     const e = m && m.why; if (!e) return ''; const p = e.k === 'death' ? P(e.w[0]) : null;
     if (p) { const a = e.x && e.x.a != null ? e.x.a : 99; return a < 1 ? 'the ' + p.ln + ' baby' : a < 18 ? 'the ' + p.ln + (p.sex === 'f' ? ' girl' : ' boy') : ST.full(p); }
-    return { millaccident: 'the accident at the mill', layoffs: 'the layoffs', taxup: 'the taxes', vote: 'the taxes', recall: 'the recall', cleared: 'the wrong one in jail', embezzle: 'the missing money', coachfired: 'the coach', schoolclosed: 'the school closing', fishkill: 'the dead fish in the creek', farmauction: 'the farm auction', millclosed: 'the mill closing', recession: 'hard times', title: 'the title', gtitle: 'the title', millreopen: 'the mill opening again', tornado: 'the tornado', flood: 'the flood', confess: 'the wrong one in jail', strike: 'the strike', pennyauction: 'the penny auction', churchsplit: 'the church split' }[e.k] || '';
+    return { millaccident: 'the accident at the mill', layoffs: 'the layoffs', taxup: 'the taxes', vote: 'the taxes', recall: 'the recall', cleared: 'the wrong one in jail', embezzle: 'the missing money', coachfired: 'the coach', schoolclosed: 'the school closing', fishkill: 'the dead fish in the creek', farmauction: 'the farm auction', millclosed: 'the mill closing', recession: 'hard times', title: 'the title', gtitle: 'the title', millreopen: 'the mill opening again', tornado: 'the tornado', flood: 'the flood', killedaway: 'the war', worldday: m.why.x && m.why.x.k === 'moon' ? 'the moon landing' : 'the news', confess: 'the wrong one in jail', strike: 'the strike', pennyauction: 'the penny auction', churchsplit: 'the church split' }[e.k] || '';
   };
   // Who sits in a church (S9-A, R58): the families in its pews on a Sunday, biggest first, and those who stopped coming,
   // with why. A reason the town doesn't know (drink, a low stretch) is Only you know.
@@ -2352,7 +2411,7 @@
     let best = null, bv = -1;
     for (let i = T.E.length - 1; i >= 0 && T.E[i].i > from; i--) {
       const x = T.E[i]; if (x.m < 2 || !ok(x)) continue;
-      const v = x.m * 10 + ((follow || []).length && x.w.some((id) => follow.indexOf(id) >= 0) ? 15 : 0);
+      const v = x.m * 10 + (x.k === 'worldday' ? 6 : 0) + ((follow || []).length && x.w.some((id) => follow.indexOf(id) >= 0) ? 15 : 0);
       if (v > bv) { bv = v; best = x; }
     }
     return best;

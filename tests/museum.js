@@ -18,7 +18,7 @@
 //                                         same change with no repair counted fails (check.js runs it)
 // Releases are listed through GitHub's REST API (gh api .../releases), as gh release list needs GraphQL.
 'use strict';
-['data', 'sim1', 'sim2', 'sim3', 'sim4', 'sim5', 'sim6', 'sim7', 'sim8', 'sim9', 'sim10', 'sim11', 'sim13', 'view', 'view2', 'audit', 'laws'].forEach((f) => require('../src/' + f + '.js'));
+['data', 'sim1', 'sim2', 'sim3', 'sim4', 'sim5', 'sim6', 'sim7', 'sim8', 'sim9', 'sim10', 'sim11', 'sim12', 'sim13', 'view', 'view2', 'audit', 'laws'].forEach((f) => require('../src/' + f + '.js'));
 const ST = global.ST, fs = require('fs'), path = require('path'), zlib = require('zlib'), cp = require('child_process'), F = require('./found.js');
 const ARGV = process.argv.slice(2), opt = (k, d) => { const i = ARGV.indexOf(k); return i >= 0 && ARGV[i + 1] != null ? ARGV[i + 1] : d; };
 const QUIET = ARGV.includes('--quiet'), say = (m) => { if (!QUIET) console.log(m); };

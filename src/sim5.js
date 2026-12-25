@@ -25,7 +25,7 @@
   // change (S1-A: health() looked up the clinic for every person every week). Same answer, so the same town.
   ST.firstLot = (k) => {
     const T = ST.T, K = ST.K(T), f = K.find || (K.find = {});
-    let i = f[k]; if (i === undefined) { const l = T.L.find((x) => x.k === k); i = f[k] = l ? l.i : -1; }
+    let i = f[k]; if (i === undefined) { const l = T.L.find((x) => x.k === k && !x.bo); i = f[k] = l ? l.i : -1; }
     return i >= 0 ? T.L[i] : undefined;
   };
   ST.KCHK.push((T) => { const f = ST.K(T).find; if (!f) return null; for (const k in f) { const l = T.L.find((x) => x.k === k); if ((l ? l.i : -1) !== f[k]) return 'the kept first ' + k + ' lot differs from a rebuild'; } return null; });
@@ -196,7 +196,7 @@
   const NOWX = { wx: null, bad: false, gbad: false, snow: false, sd: false, shut: false, out: null, sat: false, plow: null };
   // The places whereIs looks up, all in one fixed shape (-9 until looked up): faster to read than a growing map.
   const NOLOT = -9, lotBlank = () => ({ bar: NOLOT, church: NOLOT, school: NOLOT, park: NOLOT, pizza: NOLOT, diner: NOLOT, cafe: NOLOT, library: NOLOT, cemetery: NOLOT, grocery: NOLOT, hardware: NOLOT, hall: NOLOT, alley: NOLOT, grace: NOLOT });
-  const findLot = (T, k) => { const l = T.L.find((x) => (k === 'grace' ? x.gr === 1 : x.k === k) && !(x.biz && x.biz.closed)); return l ? l.i : -1; }; // ('grace': Grace Baptist, S9-A; it always comes after First Church)
+  const findLot = (T, k) => { const l = T.L.find((x) => (k === 'grace' ? x.gr === 1 : x.k === k) && !x.bo && !(x.biz && x.biz.closed)); return l ? l.i : -1; }; // ('grace': Grace Baptist, S9-A; it always comes after First Church)
   ST.KCHK.push((T) => {
     const K = ST.K(T), w = K.wd; if (!w || w.lv !== K.lv) return null;
     if (JSON.stringify(w.ymd) !== JSON.stringify(ST.ymd(w.day))) return 'the date kept for day ' + w.day + ' is wrong';
@@ -390,7 +390,8 @@
     'license', 'millfight', 'pageant', 'pancake', 'parade', 'play', 'rescue', 'rivalry', 'titlerun', 'torch', 'tornado', 'vandal', 'verdict',
     'vfdretire', 'reunion', 'pit', 'firstkiss', 'vote', 'wander', 'wedding',
     'search', 'found', 'leftwith', 'policecall', 'hardhouse',
-    'champion', 'auction', 'fairqueen', 'derby', 'capsule', 'capsuleopen', 'harvestbee', 'farmauction', 'pennyauction', 'unionvote', 'strike', 'crossed'];
+    'champion', 'auction', 'fairqueen', 'derby', 'capsule', 'capsuleopen', 'harvestbee', 'farmauction', 'pennyauction', 'unionvote', 'strike', 'crossed',
+    'recordwx', 'wellsdry', 'creeklow', 'bench', 'worldday', 'worldpeace', 'draftnight', 'memorial'];
   ST.KCHK.push((T) => {
     const a = ST.K(T).at; if (!a || a.day !== T.day) return null;
     for (let n = 0; n < ATH.length; n++) {
@@ -700,7 +701,7 @@
     if (kinds) return -1;
     return p.bEv && T.ei[p.bEv] ? p.bEv : -1;
   };
-  const openLot = (k) => { const L = ST.T.L; for (let i = 0; i < L.length; i++) { const x = L[i]; if (x.k === k && !(x.biz && x.biz.closed) && !x.ruin) return x; } return null; };
+  const openLot = (k) => { const L = ST.T.L; for (let i = 0; i < L.length; i++) { const x = L[i]; if (x.k === k && !x.bo && !(x.biz && x.biz.closed) && !x.ruin) return x; } return null; };
   // A new habit, with its 'usual' event: "{0} has started going to {p} {when}." (town; m 1, not kept).
   const MOVEIN = { arrived: 1, movedin: 1, boughthome: 1, builthome: 1, wedding: 1, returned: 1 }, RETIRED = { retired: 1 };
   // The people p is in a feud with, here in town (ids, smallest first; most people have none).

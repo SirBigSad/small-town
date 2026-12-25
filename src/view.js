@@ -149,8 +149,8 @@
   const TXT = {
     founded: (e, F, T) => e.x.n + ' people came to work the new mill, and ' + T.name + ' was founded.',
     birth: (e, F) => F.p(e.w[0]) + ' was born to ' + F.p(e.w[1]) + (e.w[2] != null ? ' and ' + F.p(e.w[2]) : '') + (e.x && e.x.after != null ? ', named for ' + (e.x.after === e.w[2] ? his(P(e.w[0])) + ' father' : e.x.after === e.w[1] ? his(P(e.w[0])) + ' mother' : (P(e.w[0]).pa.some((q) => q >= 0 && P(q) && P(q).pa.indexOf(e.x.after) >= 0) ? his(P(e.w[0])) + (P(e.x.after) && P(e.x.after).sex === 'f' ? ' grandmother, ' : ' grandfather, ') : '') + F.p(e.x.after)) : '') + '.',
-    death: (e, F) => { const c = e.x.c, q = P(e.w[0]); if (q && e.x.a < 1) return F.p(e.w[0]) + (c === 'crib death' ? ' died in ' + his(q) + ' crib, ' + ST.babyLived(q, e.d) + ' old.' : ' died ' + ST.babyLived(q, e.d) + ' old' + (c === 'born too early' ? ', born too early.' : ' of ' + c + '.')); if (c === 'the pond behind the house') return F.p(e.w[0]) + ' drowned in the pond behind the house at ' + ST.ageW(q, e.x.a, e.d) + '.'; return F.p(e.w[0]) + (c === 'in their sleep' ? ' died in ' + his(P(e.w[0])) + ' sleep at ' + ST.ageW(P(e.w[0]), e.x.a, e.d) : ' died at ' + ST.ageW(P(e.w[0]), e.x.a, e.d) + (c.indexOf('the ') === 0 || c.indexOf('a ') === 0 || c.indexOf('an ') === 0 ? (/wreck|fall|accident|fight|flood|fire|tornado|cold/.test(c) ? ' in ' : ' of ') + c : ' of ' + c)) + '.'; },
-    funeral: (e, F) => { const q = P(e.w[0]); if (q && q.d && q.d - q.b < 5 * 365.25) return 'The family buried ' + F.p(e.w[0]) + '.' + (e.x.n >= 12 ? ' About ' + ST.num(e.x.n) + ' people stood with them.' : ''); return (e.x.n <= 2 ? 'Hardly anyone came to bury ' : e.x.n < 12 ? 'Only ' + e.x.n + ' people came to bury ' : 'About ' + ST.num(e.x.n) + ' people came to bury ') + F.p(e.w[0]) + '.' + (e.x.big && e.x.prev != null && P(e.x.prev) ? ' More came than for ' + F.f(e.x.prev) + '.' : '') + (e.x.vfd ? ' The fire truck led the way to the cemetery.' : ''); }, // (S7-C, R34: the town's biggest; a fire department man; a small child: never how few came, S7 review)
+    death: (e, F) => { const c = e.x.c, q = P(e.w[0]); if (q && e.x.a < 1) return F.p(e.w[0]) + (c === 'crib death' ? ' died in ' + his(q) + ' crib, ' + ST.babyLived(q, e.d) + ' old.' : ' died ' + ST.babyLived(q, e.d) + ' old' + (c === 'born too early' ? ', born too early.' : ' of ' + c + '.')); if (c === 'the pond behind the house') return F.p(e.w[0]) + ' drowned in the pond behind the house at ' + ST.ageW(q, e.x.a, e.d) + '.'; return F.p(e.w[0]) + (c === 'in their sleep' ? ' died in ' + his(P(e.w[0])) + ' sleep at ' + ST.ageW(P(e.w[0]), e.x.a, e.d) : ' died at ' + ST.ageW(P(e.w[0]), e.x.a, e.d) + (c.indexOf('the ') === 0 || c.indexOf('a ') === 0 || c.indexOf('an ') === 0 ? (/wreck|fall|accident|fight|flood|fire|tornado|cold|war$/.test(c) ? ' in ' : ' of ') + c : ' of ' + c)) + '.'; },
+    funeral: (e, F) => { const q = P(e.w[0]); if (q && q.d && q.d - q.b < 5 * 365.25) return 'The family buried ' + F.p(e.w[0]) + '.' + (e.x.n >= 12 ? ' About ' + ST.num(e.x.n) + ' people stood with them.' : ''); return (e.x.n <= 2 ? 'Hardly anyone came to bury ' : e.x.n < 12 ? 'Only ' + e.x.n + ' people came to bury ' : 'About ' + ST.num(e.x.n) + ' people came to bury ') + F.p(e.w[0]) + '.' + (e.x.flag ? ' There was a flag on the coffin.' : '') + (e.x.big && e.x.prev != null && P(e.x.prev) ? ' More came than for ' + F.f(e.x.prev) + '.' : '') + (e.x.vfd ? ' The fire truck led the way to the cemetery.' : ''); }, // (S7-C, R34: the town's biggest; a fire department man; a small child: never how few came, S7 review)
     dating: (e, F) => pair(e, F) + ' started going together.',
     breakup: (e, F) => pair(e, F) + ' broke up' + (e.x.yrs >= 1 ? ' after ' + Math.round(e.x.yrs) + (Math.round(e.x.yrs) === 1 ? ' year' : ' years') : '') + '.',
     engaged: (e, F) => pair(e, F) + ' got engaged.',
@@ -220,7 +220,7 @@
     recovered: (e, F) => F.p(e.w[0]) + ' was given a clean bill of health.',
     millaccident: (e, F) => F.p(e.w[0]) + ' was killed in an accident at the mill.',
     fire: (e, F, T) => 'Fire destroyed ' + (e.x.name || (e.w.length ? 'the ' + LN(e.w[0]) + ' home on ' + T.L[e.p].st : 'a house on ' + T.L[e.p].st)) + '. ' + (e.x.cause === 'suspicious' ? 'Nobody could say how it started.' : 'The cause was ' + e.x.cause + '.'),
-    flood: (e) => (e.x.levee ? 'The creek rose, and the levee held.' : 'The creek flooded Creek Rd and the trailer park.'),
+    flood: (e) => (e.x.levee ? 'The creek rose, and the levee held.' : e.x.over ? 'The creek went over the top of the levee, into Creek Rd and the trailer park.' : 'The creek flooded Creek Rd and the trailer park.'),
     rescue: (e, F) => F.p(e.w[0]) + ' pulled ' + F.p(e.w[1]) + ' out of the flood water.',
     blizzard: (e) => 'A blizzard dropped ' + e.x.inches + ' inches and shut the town for two days.',
     tornado: (e) => 'A tornado tore through town and destroyed ' + e.x.n + (e.x.n === 1 ? ' building' : ' buildings') + (e.x.siren ? '.' : '. There was no warning.'),
@@ -318,7 +318,7 @@
     const T = ST.T, a = ageAt(p);
     if (p.d) return 'Died ' + ST.year(p.d) + (p.d - p.b < 365.25 && ST.babyLived ? ', ' + ST.babyLived(p, p.d) + ' old' : ' at ' + ST.age(p));
     if (p.off) return 'Never lived here';
-    if (p.aw) return p.jail ? 'In the county jail' : ('ran off to Milford' === p.awWhy ? 'Ran off to Milford' : 0) || ({ college: 'Away at college', enlisted: 'In the service', 'Pleasant View in Milford': 'Lives at Pleasant View', 'to her sister’s': 'Staying with her sister, out of town', 'to his sister’s': 'Staying with his sister, out of town' }[p.awWhy] || 'Moved away in ' + ST.year(p.aw));
+    if (p.aw) return p.jail ? 'In the county jail' : ('ran off to Milford' === p.awWhy ? 'Ran off to Milford' : 0) || ({ college: 'Away at college', enlisted: 'In the service', 'missing in the war': 'Missing in the war', 'ran to Canada': 'In Canada', 'Pleasant View in Milford': 'Lives at Pleasant View', 'to her sister’s': 'Staying with her sister, out of town', 'to his sister’s': 'Staying with his sister, out of town' }[p.awWhy] || 'Moved away in ' + ST.year(p.aw));
     // A later shift at the mill (S4-B, R6): "Line worker at Ashby Mill, nights".
     if (p.stk && p.job) return 'On strike from ' + ST.plName(T.L[p.job.pl]); // (S9-C, R54)
     if (p.job) return p.job.role === 'owner' ? 'Owns ' + ST.plName(T.L[p.job.pl]) : p.job.role.replace(/^./, (c) => c.toUpperCase()) + ' at ' + ST.plName(T.L[p.job.pl]) + (p.job.sh && T.L[p.job.pl].k === 'mill' ? (p.job.sh === 2 ? ', nights' : ', second shift') : '');
@@ -445,6 +445,7 @@
       case 'hard': return ST.W && ST.W.soft && ST.W.soft() ? 'Things aren’t good at the ' + P(w[0]).ln + ' place' : F.p(w[0]) + ' hits ' + ST.pro(P(w[0]), 'his') + (P(w[0]).sex === 'f' ? ' husband' : ' wife');
       case 'ranoff': return F.p(w[0]) + ' ran off with somebody';
       case 'letoff': return (w[1] != null && P(w[1]) ? F.p(w[1]) : 'The police') + ' let ' + F.p(w[0]) + ' off for driving drunk';
+      case 'strings': return F.p(w[0]) + ' pulled strings to keep ' + F.p(w[1]) + ' out of the draft'; // (S10-A, R68)
       case 'house': return 'The ' + P(w[0]).ln + ' family moved into the house where ' + (r.x && r.x.mk === 'killing' ? 'somebody was killed' : 'somebody died');
     }
     return F.p(w[0]) + ' has a secret';
@@ -832,6 +833,17 @@
     // 5. old times: one of the big days they both lived through, a different one from one day to the next
     const sharedAll = (a.mem || []).map((m) => T.ei[m[0]]).filter((e) => e && e.m >= 4 && day - e.d > 1500 && (b.mem || []).some((m) => m[0] === e.i));
     const WHAT = { flood: 'the flood', tornado: 'the tornado', title: 'the year we won it all', millclosed: 'the day the mill closed', layoffs: 'the big layoff', blizzard: 'the blizzard', fire: 'the fire', millaccident: 'the accident at the mill', crash: 'the wreck', schoolclosed: 'the school closing', killing: 'that night at the bar', millreopen: 'the day the mill opened back up', drought: 'that dry summer', bypasscancel: 'the year we stopped the bypass', gtitle: 'the year the girls won state', millnotice: 'the summer of the notice on the mill gate', rivalry: 'the year we finally beat ' + (T.N ? T.N.name : 'Milford') };
+    // Where each of them was on a day the whole country stopped (S10-A, R70): "I was under Lester’s Buick."
+    const wds = (a.mem || []).map((m) => T.ei[m[0]]).filter((e) => e && e.k === 'worldday' && day - e.d > 1000 && (b.mem || []).some((m) => m[0] === e.i) && (e.d - a.b) / 365.25 >= 8 && (e.d - b.b) / 365.25 >= 8);
+    if (wds.length && ST.hash(a.id, b.id, seed + 17) < 0.22) {
+      const e = pickOne(wds, 35), wa = ST.whereOn(T, a, e), wb = ST.whereOn(T, b, e);
+      if (wa != null && wb != null) {
+        out.topic = 'Old times'; out.ev = e.i; const same = wa === wb && wa !== 'home', hard = e.x.k !== 'moon' && e.x.k !== 'nixon';
+        A('Where were you ' + ST.WDNAME[e.x.k] + '?');
+        B(ST.wasAt(b, e, wb)); A(same ? 'I know. I was standing right next to you.' : (wa === 'home' && wb === 'home' && a.hh === b.hh && a.hh >= 0 ? 'I know. I was sitting there too.' : ST.wasAt(a, e, wa)));
+        if (hard) flat = true; return out;
+      }
+    }
     const sharedOk = sharedAll.filter((e) => WHAT[e.k]), shared = sharedOk.length ? pickOne(sharedOk, 11) : null;
     if (shared && ST.hash(a.id, b.id, seed + 4) < 0.5) {
       const yr = String(ST.year(shared.d)).slice(2), what = shared.k === 'crash' ? 'the wreck ' + ST.spotAt(shared.x && shared.x.at) : WHAT[shared.k], ct = ST.cat(shared);
@@ -844,16 +856,9 @@
       B(was ? pickOne(good ? ['Like it was last week.', 'I still have the clipping.', 'Whole town was out in the street.'] : ['Like it was last week.', 'I try not to.', 'I remember where I was standing.', 'I don’t think about it if I can help it.'], 14) : pickOne(['Before my time. I’ve heard about it.', 'My folks talked about it.'], 14));
       A(good ? pickOne(['Best fall of my life.', 'We had something then.', 'Nobody could tell us anything.'], 15) : pickOne(['Town was never quite the same after.', 'Some families never got over it.', 'Seems like yesterday. Seems like forever.'], 15)); return out;
     }
-    // 5b. what things used to cost (R46): coffee in the dollars of the year the elder turned twenty.
-    if (aa > 70 && ST.hash(a.id, b.id, seed + 14) < 0.2) {
-      const then = ST.dnum(ST.year(a.b) + 20, 5, 1);
-      out.topic = 'Old times';
-      A('Coffee was ' + ST.cents(0.4, then) + ' when I was twenty.');
-      // Only someone near their age knew them at twenty; the diner only while there is one open.
-      const diner = T.L.some((l) => (l.k === 'diner' || l.k === 'cafe') && l.biz && !l.biz.closed), cup = 'It’s ' + ST.cash(0.4, day) + (diner ? ' at the diner now.' : ' a cup now.');
-      B(Math.abs(aa - ab) <= 12 ? pickOne([cup, 'And you still complained about it.', 'And you still left a nickel tip.'], 34) : cup);
-      return out;
-    }
+    // 5b. small talk with real numbers (S10-A, D34; R46): what a thing cost the year they turned twenty against today, the
+    // worst they have seen against today's weather (R71), Friday's score, the levy. Never a number the town doesn't have.
+    { const n = ST.realTalk(a, b, now, seed, pickOne); if (n) { out.topic = n.topic; if (n.ev) out.ev = n.ev; A(n.x[0]); B(n.x[1]); if (n.x[2]) A(n.x[2]); return out; } }
     // 6. family
     const kids = a.kids.map(P).filter((k) => k && !k.d), kid = kids.length ? pickOne(kids, 16) : null;
     if (kid && ST.hash(a.id, b.id, seed + 5) < 0.45) {
@@ -972,6 +977,59 @@
     return out;
   };
 
+  // The world day that fell on a day (its event), or null.
+  ST.worldOn = (day) => { const W = D.WORLDDAYS; for (let i = 0; i < W.length; i++) if (ST.dnum(W[i][0], W[i][1], W[i][2]) === day) return ST.T.E.find((e) => e.k === 'worldday' && e.d === day) || null; return null; };
+  // Where someone was on a world day, in their own words, from the kind of place it was.
+  ST.wasAt = (p, e, w) => {
+    const T = ST.T, k = e.x.k, kid = (e.d - p.b) / 365.25 < 18, v = (arr) => arr[Math.floor(ST.hash(p.id, e.i, 37) * arr.length)];
+    if (w === 'home') return k === 'moon' ? v(['Home. We carried the set out to the porch.', 'Home, on the floor, too close to the television.', 'Home. My mother cried and I didn’t know why.']) : k === 'nixon' ? v(['Home. Nobody touched supper.', 'Home. We watched it standing up.']) : k === 'lockdown' ? v(['Home. I wasn’t going anywhere else for a while.', 'Home, on the phone with everybody.']) : v(['Home. The phone rang and somebody said turn it on.', 'Home, in my robe. I never did get dressed that day.', 'Home. I sat down on the arm of the couch and didn’t get up.']);
+    const l = T.L[w], n = l ? ST.plName(l) : 'work', q = l ? l.k : '';
+    const TK = [['Buick', 'Ford', 'Chevy', 'Dodge'][Math.floor(ST.hash(p.id, e.i, 38) * 4)], T.live.map(P).filter((x) => x && x.id !== p.id && (e.d - x.b) / 365.25 > 30 && (x.arr || x.b) < e.d)];
+    if (q === 'garage') { const o = TK[1].length ? TK[1][Math.floor(ST.hash(p.id, e.i, 39) * TK[1].length)] : null; return 'I was under ' + (o ? o.fn + '’s ' : 'somebody’s ') + TK[0] + '. I heard it on the radio.'; }
+    if (q === 'school') return kid ? v(['At school. The teacher stopped in the middle of a word.', 'At school. They wheeled the television in, and then they wheeled it out.']) : 'At the school. I had to think what to say to them.';
+    if (q === 'mill') return v(['On the line at the mill. Somebody shut it down, and nobody asked who.', 'At the mill. The foreman came out and just stood there.']);
+    if (q === 'diner' || q === 'cafe') return 'At ' + n + '. Nobody finished their eggs.'.replace('eggs', e.h > 15 ? 'pie' : 'eggs');
+    if (q === 'bar') return 'At ' + n + '. Nobody ordered for an hour.';
+    if (q === 'church') return 'At church. The pastor sat down in the pew with us.';
+    if (q === 'farm') return 'Out at the farm. I heard it in the truck.';
+    if (q === 'salon') return 'At ' + n + ', in the chair, half my hair done.';
+    if (q === 'clinic') return 'At the clinic. The whole waiting room stood up.';
+    return 'At ' + n + '. Somebody turned the news up, and everybody stopped.';
+  };
+  // Today's weather against a worse year this person lived through at 15 or older (S10-A, R71): { k, y }, or null when
+  // today is nothing to talk about or they never saw worse.
+  ST.oldWx = (p, day) => {
+    const T = ST.T, w = T.wx; if (day !== T.day || !w || !T.wyH) return null; const m = ST.ymd(day).m;
+    const k = w.hi >= 94 ? 'hi' : w.k === 'snow' && w.sf >= 5 ? 'snow' : w.lo <= 8 ? 'lo' : w.wet >= 5 ? 'wetrun' : m >= 5 && m <= 8 && ST.dryY(T) === ST.year(day) && !w.wet ? 'dry' : '';
+    if (!k) return null; const y = ST.wyWorse(T, p, k, day); return y ? { k: k, y: y } : null;
+  };
+  // What a price sounds like out loud: "$1.87", "15 cents", "a dime".
+  ST.priceSay = (n, day) => ST.cents(n, day);
+  ST.realTalk = (a, b, now, seed, pickOne) => {
+    const T = ST.T, day = now.day, aa = Math.floor((day - a.b) / 365.25), ab = Math.floor((day - b.b) / 365.25), yy = (y) => '’' + String(y).slice(2), h = (n) => ST.hash(a.id, b.id, seed + n);
+    if (aa < 14 || ab < 14) return null;
+    // Someone who remembers a worse year has a word about a record (T.flags.wxlet, sim12.js).
+    const wl = T.flags.wxlet, we = wl && wl[0] === a.id ? T.ei[wl[1]] : null;
+    if (we && day - we.d < 60 && h(15) < 0.6) return { topic: 'The weather', ev: we.i, x: ['They’re calling it a record. I was here in ' + wl[2] + '.', 'Was it worse?', 'It was worse. We just didn’t write everything down.'] };
+    const ow = aa > 60 ? ST.oldWx(a, day) : null;
+    if (ow && h(16) < 0.55) {
+      const L = { hi: ['Nothing like the summer of ' + yy(ow.y) + '.', 'You say that every time it’s hot.'], lo: ['Nothing like the winter of ' + yy(ow.y) + '.', 'It’s cold enough for me.'], snow: ['Nothing like the winter of ' + yy(ow.y) + '.', 'You were younger. You didn’t have to shovel it at your age.'], wetrun: ['You call this rain? You should have seen ' + yy(ow.y) + '.', 'I’ve seen enough of this one.'], dry: ['It was like this in ' + yy(ow.y) + '. We came through it.', 'I hope you’re right.'] }[ow.k];
+      return { topic: 'The weather', x: L };
+    }
+    // The levy, while it is on the table.
+    const lv = T.council.issues.find((i) => i.k === 'levy'); if (lv && aa > 20 && ab > 20 && h(18) < 0.2) { const s = ST.standOn(b, 'levy').dir; return { topic: 'The school levy', x: ['They’re voting on the school levy.', s > 0 ? 'I’m for it. Those books are older than I am.' : s < 0 ? 'With what money? Not mine.' : 'I haven’t made up my mind.'] }; }
+    // Friday's game, with the score it really had.
+    if (h(19) < 0.35) for (let i = T.E.length - 1; i >= 0 && T.E[i].d > day - 4; i--) { const e = T.E[i]; if ((e.k !== 'game' && e.k !== 'rivalry') || !ST.visible(e, now) || e.x.us == null) continue; const won = e.x.us > e.x.them, close = Math.abs(e.x.us - e.x.them) <= 7; return { topic: 'The game', ev: e.i, x: [e.x.us + ' to ' + e.x.them + '. ' + (won ? pickOne(['How about that.', 'I was hoarse on Saturday.'], 41) : 'I left early.'), won ? (close ? 'My heart can’t take many like that.' : 'They could have put me in at the end.') : close ? 'One more minute and we had them.' : 'I don’t want to talk about it.'] }; }
+    // The deepest snow on record, if they saw it.
+    const rs = T.rec && T.rec.snow, m = ST.ymd(day).m; if (rs && aa > 40 && (m === 11 || m < 2) && day - rs[1] > 1500 && (rs[1] - a.b) / 365.25 >= 15 && (a.arr || a.b) <= rs[1] && !a.back && h(20) < 0.25) return { topic: 'The weather', x: [rs[0] + ' inches in one storm, back in ' + ST.year(rs[1]) + '. We went out the upstairs window.', (rs[1] - b.b) / 365.25 >= 6 && (b.arr || b.b) <= rs[1] && !b.back ? 'I remember. The dog wouldn’t go out at all.' : 'You’ve told me about the window.'] };
+    // What a thing costs, against the year they turned twenty.
+    if (aa >= 40 && h(14) < (aa > 60 ? 0.3 : 0.12)) {
+      const y = ST.year(a.b) + 20, then = ST.dnum(y, 5, 1), it = pickOne(D.PRICES, 42);
+      return { topic: 'Old times', x: [ST.priceSay(it[1], day).replace(/^./, (c) => c.toUpperCase()) + ' for ' + it[0] + '. I paid ' + ST.priceSay(it[1], then) + (/^for /.test(it[2]) ? ' ' + it[2] + ' in ' + y : ' in ' + y + ', ' + it[2]) + '.', Math.abs(aa - ab) <= 12 ? pickOne(['And you complained about it then, too.', 'And what were you making?', 'I remember. I still thought it was robbery.'], 43) : pickOne(['You tell me that every time.', 'What did a house cost, a nickel?', 'And you walked there, I suppose.'], 43)] };
+    }
+    return null;
+  };
+
   // ---- today in a paragraph. F writes names (plain, or as links on screen).
   ST.digest = (now, F) => {
     const T = ST.T, c = ST.ymd(now.day), w = T.wx, fol = T.follow || [];
@@ -1038,7 +1096,7 @@
   ST.headline = (e) => ST.text(e).replace(/\.$/, '').replace(/\. .*$/, '');
   // What a small-town paper would print: no secrets, and nothing that is a family's private business
   // (a loan paid back, a promise broken at home, someone dropped from a card game).
-  const PRIVATE = { landloan: 1, project: 1, firstcheck: 1, summerend: 1, funeral: 1, moment: 1, argue: 1, favor: 1, help: 1, told: 1, dropped: 1, loan: 1, repaid: 1, unpaid: 1, heirloom: 1, soldtruck: 1, fading: 1, low: 1, confront: 1, stayed: 1, slander: 1, feud: 1, broke: 1, will: 1, drinking: 1, relapse: 1, tight: 1, secondjob: 1, millrumor: 1, bill: 1, ultimatum: 1, soberyears: 1, gaveup: 1, saidflu: 1, sponsor: 1, joinedaa: 1, medbills: 1, sentfor: 1, cameback: 1, stayedaway: 1, regret: 1, caring: 1, soup: 1, nobodycame: 1, skipped: 1, casserole: 1, forbidden: 1, boycott: 1, miscarried: 1, stillborn: 1, toldparents: 1, leftschool: 1, grandmaraised: 1, adoptedout: 1, boyleft: 1, fostered: 1, calledoff: 1, awaywed: 1, awaybaby: 1, awaydiv: 1, awayjob: 1, awayill: 1, awaywid: 1, letter: 1, grounded: 1, ranoff: 1, pit: 1, firstkiss: 1, firstcar: 1, hardhouse: 1, leftwith: 1, steppedin: 1, gothelp: 1, wentback: 1, keys: 1, meals: 1, pastorvisit: 1, switched: 1, adopted: 1 };
+  const PRIVATE = { landloan: 1, project: 1, firstcheck: 1, summerend: 1, funeral: 1, moment: 1, argue: 1, favor: 1, help: 1, told: 1, dropped: 1, loan: 1, repaid: 1, unpaid: 1, heirloom: 1, soldtruck: 1, fading: 1, low: 1, confront: 1, stayed: 1, slander: 1, feud: 1, broke: 1, will: 1, drinking: 1, relapse: 1, tight: 1, secondjob: 1, millrumor: 1, bill: 1, ultimatum: 1, soberyears: 1, gaveup: 1, saidflu: 1, sponsor: 1, joinedaa: 1, medbills: 1, sentfor: 1, cameback: 1, stayedaway: 1, regret: 1, caring: 1, soup: 1, nobodycame: 1, skipped: 1, casserole: 1, forbidden: 1, boycott: 1, miscarried: 1, stillborn: 1, toldparents: 1, leftschool: 1, grandmaraised: 1, adoptedout: 1, boyleft: 1, fostered: 1, calledoff: 1, awaywed: 1, awaybaby: 1, awaydiv: 1, awayjob: 1, awayill: 1, awaywid: 1, letter: 1, grounded: 1, ranoff: 1, pit: 1, firstkiss: 1, firstcar: 1, hardhouse: 1, leftwith: 1, steppedin: 1, gothelp: 1, wentback: 1, keys: 1, meals: 1, pastorvisit: 1, switched: 1, adopted: 1, worldpeace: 1, warhome: 1, pulledstrings: 1 };
   // Towns saved before build 5 wrote the Milford game twice: as a game, and again as the rivalry. The game is the copy.
   // News from away and the letter or call that brought it are one story (S8-B): the smaller of the two is left out (the
   // news itself, when they weigh the same: the letter says what it was and who heard).
@@ -1046,7 +1104,9 @@
   let ltT = null, ltN = -1, ltOf = null;
   const letterOf = (e) => { const T = ST.T; if (ltT !== T || ltN !== T.eid) { ltT = T; ltN = T.eid; ltOf = {}; T.E.forEach((x) => { if (x.k === 'letter' && x.c && x.c.length && ltOf[x.c[0]] == null) ltOf[x.c[0]] = x; }); } return ltOf[e.i]; };
   const awayTwice = (e) => { if (AWAYK[e.k]) { const l = letterOf(e); return !!l && l.d <= e.d + 45 && l.m >= e.m; } if (e.k !== 'letter' || !e.c || !e.c.length) return false; const a = ST.T.ei[e.c[0]]; return !!a && !!AWAYK[a.k] && letterOf(a) === e && e.d <= a.d + 45 && a.m > e.m; };
-  ST.dupe = (e) => awayTwice(e) || e.k === 'game' && !!ST.T.ei[e.i + 1] && ST.T.ei[e.i + 1].k === 'rivalry' && ST.T.ei[e.i + 1].d === e.d;
+  // (Killed in the war, S10-A: the news and the death are one story; the death is the copy.)
+  const warTwice = (e) => { if (e.k !== 'death' || !e.x || !e.x.war) return false; const k = ST.T.ei[(e.c || [])[0]]; return !!k && k.k === 'killedaway'; };
+  ST.dupe = (e) => awayTwice(e) || warTwice(e) || e.k === 'game' && !!ST.T.ei[e.i + 1] && ST.T.ei[e.i + 1].k === 'rivalry' && ST.T.ei[e.i + 1].d === e.d;
   // Hushed: what nobody in town is supposed to know yet. A secret event; an event behind talk that has not gone public
   // (an affair, a theft, money trouble, a diagnosis, someone's drinking); and drinking or a relapse while the drinking
   // itself is not public talk. Words only: the town is not changed. A fire stays news even while who set it is a secret.

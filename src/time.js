@@ -13,7 +13,7 @@
     for (let i = T.E.length - 1; i >= 0 && T.E[i].i > from; i--) {
       const e = T.E[i], mine = follow && follow.length && has(e, follow);
       if (e.m < (mine ? 3 : 4) || !shown(e)) continue;
-      const v = e.m * 10 + (mine ? 15 : 0);
+      const v = e.m * 10 + (e.k === 'worldday' ? 6 : 0) + (mine ? 15 : 0); // (S10-A: a day the whole country stopped)
       if (v > bv) { bv = v; best = e; }
     }
     return best;
@@ -180,7 +180,7 @@
     return null;
   };
   // Reasons the town's own "left town" wording doesn't cover.
-  const AWAYW = { college: 'to college', enlisted: 'to join the service', 'stayed away after college': 'after college', 'stayed away after the service': 'after the service', 'county jail': 'to the county jail' };
+  const AWAYW = { 'missing in the war': 'to the war, and is missing', 'ran to Canada': 'to Canada', college: 'to college', enlisted: 'to join the service', 'stayed away after college': 'after college', 'stayed away after the service': 'after the service', 'county jail': 'to the county jail' };
   const lifeLine = (p, d0) => {
     if (!p) return '';
     if (p.d) return 'Died in ' + ST.MON[ST.ymd(p.d).m] + ' ' + ST.year(p.d);

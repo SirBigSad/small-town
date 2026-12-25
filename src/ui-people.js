@@ -335,7 +335,7 @@
       }).join('') + (y > start ? quietLine(y, start) : '') + '</div>';
       if (L.hidden > 0) h += btn('more', null, 'wide', 'Show all ' + L.all);
     } else h += empty('Nothing on record yet.');
-    h += UI.lifeNums(A, p) + UI.littleThings(A, p) + UI.gifts(A, p);
+    h += UI.lifeNums(A, p) + UI.littleThings(A, p) + UI.gifts(A, p) + UI.whereWere(A, p);
     h += UI.schoolCard(A, p);
     h += UI.footprintCard(A, p);
     h += '<div class="note">' + esc(p.fn) + ' was born ' + ST.dateStr(p.b) + (p.pa[0] >= 0 && P(p.pa[0]) ? ' to ' + UI.linked(UI.LINK.p(p.pa[0])) + (p.pa[1] >= 0 && P(p.pa[1]) ? ' and ' + UI.linked(UI.LINK.p(p.pa[1])) : '') : ', somewhere else') + (p.after != null && P(p.after) ? ', and named for ' + UI.linked(UI.LINK.p(p.after)) : '') + '.' + (ST.nameLine(p) ? ' ' + esc(ST.nameLine(p)) + '.' : '') + '</div>';
@@ -355,6 +355,11 @@
     const ls = W.lifeNums(p); if (!ls.length) return '';
     const gold = (t) => esc(t).replace(/\d[\d,]*/, (n) => '<b class="gold num">' + n + '</b>');
     return LOOK.label('A life in numbers') + '<div class="card lifenums">' + ls.map((x) => (x.pl >= 0 ? btn('place', x.pl, 'kv lnum', '<span>' + gold(x.t) + '</span>') : '<div class="kv lnum"><span>' + gold(x.t) + '</span></div>')).join('') + '</div>';
+  };
+  // Where they were (S10-A, R70): each day the whole country stopped, and the place they were at that hour.
+  UI.whereWere = (A, p) => {
+    const L = W.whereWere(p); if (!L.length) return '';
+    return LOOK.label('Where they were') + '<div class="list boxed">' + L.map((x) => LOOK.row({ act: 'event', arg: x.ev, icon: 'clock', title: esc(x.t), sub: esc(x.sub) })).join('') + '</div>';
   };
   // Gifts (S4-C, D14): what they were born with and how far it grew; a gift never shown is for Only you know.
   UI.gifts = (A, p) => {

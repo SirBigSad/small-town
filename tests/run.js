@@ -1,6 +1,6 @@
 // Founds a town and runs its 60 years of history, then prints what came of it. Run: node tests/run.js [seed] [--ledger]
 // --ledger (S0.7-A): also plays a copy one more year with the ledger on (tests/ledger.js) and prints the money in and out.
-['data', 'sim1', 'sim2', 'sim3', 'sim4', 'sim5', 'sim6', 'sim7', 'sim8', 'sim9', 'sim10', 'sim11', 'sim13', 'view', 'view2', 'laws'].forEach((f) => require('../src/' + f + '.js'));
+['data', 'sim1', 'sim2', 'sim3', 'sim4', 'sim5', 'sim6', 'sim7', 'sim8', 'sim9', 'sim10', 'sim11', 'sim12', 'sim13', 'view', 'view2', 'laws'].forEach((f) => require('../src/' + f + '.js'));
 const ST = global.ST, ARGS = process.argv.slice(2), seed = +(ARGS.filter((a) => a[0] !== '-')[0] || 7);
 const start0 = ST.realDay(2026, 11, 13);
 // The real-life check (S1.2-B, tests/life.js) counts this town's past as it is written; its hooks only count.
@@ -141,6 +141,13 @@ if (ST.landV) {
   const b = T.L[T.millId].biz, y = (k) => T.E.filter((e) => e.k === k).map((e) => ST.year(e.d)).join(', ') || 'none', hs = b.staff.map((i) => T.P[i]).filter((p) => p.job.role !== 'owner');
   console.log('Farms: ' + T.L.filter((l) => l.k === 'farm').map((l) => ST.plName(l) + (l.biz.closed ? ' (closed)' : l.corp ? ' (a company)' : '') + ' ' + l.ac + ' acres, worth ' + ST.landV(l, T.day) + ', owes ' + ST.farmDebt(l) + ', cash ' + Math.round(l.biz.cash)).join('; ') + '. Auctions ' + y('farmauction') + '; saved by a penny ' + y('pennyauction') + '; harvest bees ' + y('harvestbee') + '; divided or bought out ' + y('farmsplit') + '; land sold ' + y('landsold'));
   console.log('Union: ' + (b.union ? 'yes' : 'no') + ', votes ' + y('unionvote') + '; strikes ' + y('strike') + '; crossed ' + y('crossed') + '; pay ' + (b.pay || 1) + '; trust in the mill ' + (hs.length ? Math.round(hs.reduce((a, p) => a + p.mv, 0) / hs.length) : '-') + ' on average, over 0 for ' + hs.filter((p) => p.mv > 0).length + ' of ' + hs.length);
+}
+// The weather's memory, world days and the draft (S10-A).
+if (T.wyH) {
+  const by = {}; T.E.filter((e) => e.k === 'recordwx').forEach((e) => { by[e.x.k] = (by[e.x.k] || 0) + 1; });
+  const dr = {}; let n1 = 0; T.E.forEach((e) => { if (e.k === 'dryend') dr[e.x.n] = (dr[e.x.n] || 0) + 1; if (e.k === 'drought') n1++; }); const lng = Object.keys(dr).reduce((s, k) => s + dr[k], 0);
+  console.log('Weather records broken since ' + T.rec.from + ': ' + (Object.keys(by).map((k) => k + ' ' + by[k]).join(', ') || 'none') + '. Droughts: ' + n1 + (n1 ? ' (' + (n1 - lng) + ' of one summer' + Object.keys(dr).map((k) => ', ' + dr[k] + ' of ' + k + ' years').join('') + ')' : '') + '. Floods ' + T.E.filter((e) => e.k === 'flood').length + ', houses bought out ' + (T.bo ? T.bo.n : 0));
+  console.log('The draft: ' + ['drafted', 'enlisted', 'ran', 'pulledstrings', 'killedaway', 'missing', 'warhome'].map((k) => k + ' ' + T.E.filter((e) => e.k === k).length).join(', ') + '. Names on the stone: ' + T.stone.length + '. World days: ' + T.E.filter((e) => e.k === 'worldday').map((e) => e.x.k).join(', ') + '; feuds ended then: ' + T.E.filter((e) => e.k === 'worldpeace').length);
 }
 // Money in and out of town last year (S0.7-A): a copy plays one year with the ledger on; the real town is left as it was.
 if (ARGS.indexOf('--ledger') >= 0) {

@@ -626,6 +626,45 @@
     strikefund: (e) => 'First Church passed the plate for the strikers: ' + ST.cash(e.x.amt, e.d) + ' for ' + (e.x.n === 1 ? 'one family.' : nWord(e.x.n).toLowerCase() + ' families.'),
     strikeend: (e) => 'The strike is over after ' + e.x.n + ' days: ' + (e.x.sh ? 'the mill is closing.' : e.x.won ? 'the hands got their raise.' : 'the hands went back with nothing, and the ones who led it were let go.')
   });
+  // Weather with a memory, droughts and floods, the days the country stopped, and the draft (S10-A, R68, R70, R71, R72).
+  const wasIn = (e) => (e.x.wasY === ST.year(e.d) ? 'earlier this year' : 'in ' + e.x.wasY), inches = (n) => n + (n === 1 ? ' inch' : ' inches');
+  const RECT = {
+    hi: (e) => 'It hit ' + e.x.v + '°, the hottest day the town has on record. The old mark was ' + e.x.was + '°, ' + wasIn(e) + '.',
+    lo: (e) => 'It got down to ' + e.x.v + '°, the coldest the town has on record. The old mark was ' + e.x.was + '°, ' + wasIn(e) + '.',
+    snow: (e) => inches(e.x.v) + ' of snow in one storm, the most on record. The old mark was ' + inches(e.x.was) + ', ' + wasIn(e) + '.',
+    wetrun: (e) => 'It has rained or snowed ' + e.x.v + ' days running, the longest on record. The old mark was ' + e.x.was + ', ' + wasIn(e) + '.'
+  };
+  // The days themselves, told plainly: what happened out there, and nothing about anyone's side of it.
+  const WDT = {
+    moon: 'A man walked on the moon, and the whole town stayed up to watch.',
+    nixon: 'The president resigned, and every television in town was on for it.',
+    shuttle: 'The space shuttle broke apart a minute after it went up. The school had it on for the children.',
+    towers: 'The towers came down in New York. Nobody in town got any more work done that day.',
+    lockdown: 'The pandemic was named a national emergency. Nobody knew yet how long it would be.'
+  };
+  // The same days in half a sentence: "the morning the towers fell".
+  ST.WDNAME = { moon: 'the night of the moon landing', nixon: 'the night the president resigned', shuttle: 'the morning the shuttle was lost', towers: 'the morning the towers fell', lockdown: 'the night before everything shut' };
+  const both = (e, F) => F.p(e.w[0]) + (e.w[1] != null ? ' and ' + F.p(e.w[1]) : '');
+  const fromW = (w) => (w ? (w === 'the Gulf' ? 'the war in the Gulf' : w) : 'the war');
+  Object.assign(TXT, {
+    recordwx: (e) => (RECT[e.x.k] || RECT.hi)(e),
+    wellsdry: (e, F, T) => 'Wells are going dry out on the county road' + (e.w.length && T.L[e.p] ? '. ' + F.p(e.w[0]) + ' is hauling water to ' + ST.plName(T.L[e.p]) : '') + '. It is the ' + (['', 'first', 'second', 'third', 'fourth', 'fifth'][e.x.n] || e.x.n + 'th') + ' dry summer in a row.',
+    creeklow: (e) => (e.x.cs != null ? 'The creek is so low that something turned up in the mud, and the police came down to look at it.' : 'The creek is so low you can see ' + D.CREEKLOW[e.x.f % D.CREEKLOW.length] + '.'),
+    dryend: (e) => 'It rained for a week, and the drought was over. It had lasted ' + nWord(e.x.n).toLowerCase() + ' years.',
+    boughtout: (e, F) => (e.x.no ? both(e, F) + ' would not sell the house by the creek' + (e.x.yrs > 1 ? ' after ' + e.x.yrs + ' years in it' : '') + '.' : both(e, F) + (e.x.amt ? ' sold the house by the creek to the town for ' + ST.cash(e.x.amt, e.d) : ' had to leave the house by the creek when the town bought it') + '. It comes down, and nothing gets built there again.'),
+    bench: (e, F, T) => (T.L[e.p] && T.L[e.p].bo ? 'The town put a bench with ' + F.p(e.w[0]) + '’s name on it in the green by the creek.' : 'The park got a bench with ' + F.p(e.w[0]) + '’s name on it.'),
+    worldday: (e) => WDT[e.x.k] || WDT.moon,
+    worldpeace: (e, F, T) => F.p(e.w[0]) + ' and ' + F.p(e.w[1]) + ' were side by side at ' + (T.L[e.p] ? ST.plName(T.L[e.p]) : 'the same place') + ' when the news came, and after that they were speaking again.',
+    draftnight: (e, F) => (e.x.n === 1 ? 'The draft lottery was on. ' + F.p(e.w[0]) + ' drew number ' + e.x.no + '.' : 'The draft lottery was on, and ' + nWord(e.x.n).toLowerCase() + ' young men in town sat by the radio for their birthdays. ' + F.p(e.w[0]) + ' drew number ' + e.x.no + (e.x.low ? '. ' + (e.x.low === 1 ? 'One drew' : nWord(e.x.low) + ' drew') + ' a low one' : '') + '.'),
+    pulledstrings: (e, F) => F.p(e.w[0]) + ' called in a favor, and the letter for ' + F.p(e.w[1]) + ' never came.',
+    drafted: (e, F) => F.p(e.w[0]) + ' was drafted' + (e.x.dn ? '. The number was ' + e.x.dn : '') + '.',
+    ran: (e, F) => F.p(e.w[0]) + ' got the letter from the draft board and went to Canada instead.' + (e.x.pa != null && P(e.x.pa) ? ' ' + F.p(e.x.pa) + ' won’t have ' + ST.pro(P(e.w[0]), 'his') + ' name said in the house.' : ''),
+    killedaway: (e, F) => F.p(e.w[0]) + ' was killed in ' + fromW(e.x.war) + '.',
+    missing: (e, F) => F.p(e.w[0]) + ' is missing in ' + fromW(e.x.war) + '. That is all the telegram says.',
+    memorial: (e, F) => F.p(e.w[0]) + '’s name was read out in Founders Park' + (e.x.first ? '. It is the first one on the stone' : ' and cut into the stone. ' + (e.x.n === 2 ? 'There are two now' : 'There are ' + nWord(e.x.n).toLowerCase() + ' now')) + '.',
+    warhome: (e, F) => F.p(e.w[0]) + ' came home from ' + fromW(e.x.war) + ' quieter.'
+  });
+  Object.assign(CAT, { recordwx: 'weather', wellsdry: 'weather', creeklow: 'weather', dryend: 'weather', boughtout: 'town', bench: 'town', worldday: 'town', worldpeace: 'family', draftnight: 'town', pulledstrings: 'gossip', drafted: 'town', ran: 'family', killedaway: 'loss', missing: 'loss', memorial: 'town', warhome: 'loss' });
   Object.assign(CAT, { landloan: 'money', farmhurt: 'loss', harvestbee: 'town', farmsplit: 'family', landsold: 'money', farmauction: 'money', pennyauction: 'town', unionvote: 'work', strike: 'work', crossed: 'work', strikefund: 'town', strikeend: 'work' });
   Object.assign(CAT, { injured: 'school', offer: 'school', coachfired: 'school', project: 'family', champion: 'town', auction: 'town', fairqueen: 'town', derby: 'town', summerjob: 'work', firstcheck: 'money', firedsummer: 'work', summerend: 'work', jubilee: 'town', capsule: 'town', capsuleopen: 'town' });
   Object.assign(CAT, { skipped: 'gossip', casserole: 'family', forbidden: 'love', feudended: 'family', boycott: 'trouble' });
@@ -693,6 +732,7 @@
     const w0 = e.w.length ? P(e.w[0]) : null, w = e.k === 'fire' ? (e.x && e.x.name) || (w0 ? 'the ' + ST.lnAt(w0, e.i) + ' place' : 'that house') : '';
     const sets = [D.LORE, LORE2, LORE3, LORE4].map((x) => x[e.k]).filter((x) => x);
     // The stoplight and the corner belong only to wrecks at Main and Church; one anywhere else is told by its own spot (I3).
+    if (e.k === 'worldday') { sets.length = 0; sets.push(D.WLORE[e.x.k] || D.WLORE.moon); }
     if (e.k === 'crash' && ST.spot(e.x && e.x.at)[1] !== 'main') { const at = ST.spotName(e.x.at); sets[0] = CRASHAWAY[0].map((x) => x.replace('{s}', at)); sets[1] = CRASHAWAY[1].map((x) => x.replace('{s}', at)); }
     const raw = n < sets.length ? sets[n] : [0, 1, 2].map((i) => sets[(n + i) % sets.length][i]);
     // "Second shift says..." only where the mill has really run a second shift (S4-B, I29); else the night watchman tells it.
@@ -861,6 +901,14 @@
     churchsplit: (e, p) => (mine(e, p) ? 'Looked out at the empty pews this morning. I know why.' : 'We won’t be going back there. ' + CHN(e.x.to) + ' from now on.'),
     switched: (e, p) => (mine(e, p) ? 'First Sunday at ' + CHN(e.x.to) + '. Different hymnals. ' + nm1(e.w[1]) + ' won’t talk about it.' : nm1(e.w[0]) + ' sits somewhere else on Sundays now. I kept the seat anyway.'),
     adopted: (e, p) => (mine(e, p) ? 'Took flowers up to ' + nm1(e.w[1]) + '’s grave. Nobody else does. Somebody should.' : ''),
+    wellsdry: () => 'The pump sucked air this morning. We’re hauling water from town in milk cans.',
+    boughtout: (e, p) => (e.x.no ? 'They came about the house. I made them coffee and told them no. I’ll go out of here feet first.' : 'Handed over the keys. They’ll knock it down and let the grass grow. I took the doorknob off the back door.'),
+    worldpeace: (e, p) => 'Stood next to ' + nm1(e.w[0] === p.id ? e.w[1] : e.w[0]) + ' the whole time. Neither of us said a word about the other thing. It seemed small.',
+    draftnight: (e, p) => (p.dn && p.dn < ST.LOWDN ? 'They read my birthday out. Number ' + p.dn + '. Mom got up and did the dishes that were already clean.' : 'They read my birthday out. Number ' + (p.dn || e.x.no) + '. I went outside and just breathed.'),
+    pulledstrings: (e, p) => (mine(e, p) ? 'Made a telephone call today that I’m not proud of. I’d make it again.' : 'The letter never came. Nobody at home will say why.'),
+    drafted: (e, p) => 'The letter came. I report in the morning. I don’t know when I’ll write this again.',
+    ran: (e, p) => 'Drove all night. They looked at my license and waved me across. I haven’t called home.',
+    warhome: (e, p) => 'Home. Everybody asks how it was. I say it was fine.',
     landloan: (e, p) => 'Signed for more land today. The man at the bank said it only goes up.',
     farmhurt: (e, p) => (mine(e, p) ? 'Flat on my back with a broken leg and the beans still standing. I can see them from the window.' : ''),
     harvestbee: (e, p) => (mine(e, p) ? 'Headlights all the way up the county road before it was light. They brought in every row. I thanked each one by name and still didn’t say it right.' : 'Took the truck out to the ' + P(e.w[0]).ln + ' place at five this morning. We were done by dark. Nobody made a speech.'),
@@ -1058,6 +1106,18 @@
     rel: ['People look at me different now. I can feel it.', 'Slept in my own bed. Couldn’t get used to the quiet.'],
     back: ['Drove down Main St like I never left.', 'Everybody keeps asking how long I’m staying.'],
     kid: ['Living under my own kid’s roof. Strange way round.', 'They gave me the room with the good window.'] };
+  const vary0 = (list, p, s) => list[Math.floor(ST.hash(p.id, s, 73) * list.length)];
+  const WDD = {
+    moon: ['Stayed up to watch a man walk on the moon. Went out after and looked at it. It looked the same.', 'They walked on the moon tonight. I kept thinking about how quiet it must be.', 'Watched the moon landing. Nobody in the room said anything for a long time.'],
+    nixon: ['The president resigned tonight. We turned the set off after and sat there.', 'Watched the president resign. I’ll remember the chair I was in.'],
+    shuttle: ['The shuttle came apart this morning, with all of them on it. They showed it over and over.', 'Everybody saw it. Then everybody went back to work, and nobody worked.'],
+    towers: ['I don’t know what to write. The towers are gone. All those people.', 'Watched it all day. Called everybody I love, just to hear them.', 'There isn’t a plane in the sky. You don’t notice the sound until it stops.'],
+    lockdown: ['They called it an emergency tonight. Counted the cans in the pantry. I don’t know what I’m counting for.', 'It’s here, or it will be. Washed my hands until they cracked.']
+  };
+  const OLDWD = {
+    hi: ['Everybody’s fanning themselves. Nothing like the summer of {y}.', 'Hot. Not {y} hot.'], lo: ['They say it’s cold. They weren’t here in {y}.', 'Cold enough. Nothing like the winter of {y}.'],
+    snow: ['Good snow. Nothing like the winter of {y}.', 'They closed the school for this. In {y} we dug tunnels.'], wetrun: ['Rain again. It was worse in {y}.', 'Still raining. I keep thinking of {y}.'], dry: ['Dust on everything. It was like this in {y}.', 'No rain. We got through {y}, and we’ll get through this.']
+  };
   ST.diary = (p, day, now) => {
     const T = ST.T, out = [], c = ST.ymd(day), wx = day === T.day ? T.wx : null, n = p.n, h = HH(p);
     const hour = day === now.day ? now.hour : 23, t = { day: day, hour: hour };
@@ -1068,6 +1128,11 @@
       const f = FP[e.k], s = f ? f(e, p, o) : null;
       if (s) out.push({ t: s }); else if (s == null && e.m >= 2) out.push({ t: ST.text(e) });
     });
+    // A day the whole country stopped (S10-A, R70), by those old enough to write it down; and someone old who remembers
+    // worse weather than today's (R71).
+    { const wd = ST.worldOn(day), a0 = (day - p.b) / 365.25;
+      if (wd && a0 >= 9 && here(p) && hour >= wd.h && WDD[wd.x.k]) out.push({ t: vary0(WDD[wd.x.k], p, wd.i) });
+      const ow = !wd && a0 > 60 ? ST.oldWx(p, day) : null; if (ow && ST.hash(p.id, day, 71) < 0.7) out.push({ t: vary0(OLDWD[ow.k], p, day).replace('{y}', '’' + String(ow.y).slice(2)) }); }
     // who they ran into
     const seen = {}; let met = null;
     for (let hr = 7; hr <= Math.min(hour, 21) && !met; hr += 2) { const w = ST.whereIs(p, day, hr); if (w.pl < 0 || w.act === 'at home' || w.act === 'asleep' || seen[w.pl]) continue; seen[w.pl] = 1; const k = Object.keys(p.r).find((id) => { const q = P(+id); return here(q) && Math.abs(p.r[id][0]) > 30 && ST.whereIs(q, day, hr).pl === w.pl && ST.hash(p.id, +id, day) < 0.6; }); if (k) met = [P(+k), p.r[k], T.L[w.pl]]; }
@@ -1243,7 +1308,7 @@
   };
 
   // ---- a short life, the way the Ledger prints it when someone dies
-  const diedOf = (p) => { const c = p.cz || ''; if (!c) return ''; if (c === 'in their sleep') return 'in ' + his(p) + ' sleep'; if (c === 'away from here') return 'away from here'; if (c === 'born too early') return c; if (c === 'the pond behind the house') return 'in ' + c; return (/^(the |a |an )/.test(c) && /wreck|fall|accident|fight|flood|fire|tornado|cold/.test(c) ? 'in ' : 'of ') + c; };
+  const diedOf = (p) => { const c = p.cz || ''; if (!c) return ''; if (c === 'the war') return 'in the war'; if (c === 'in their sleep') return 'in ' + his(p) + ' sleep'; if (c === 'away from here') return 'away from here'; if (c === 'born too early') return c; if (c === 'the pond behind the house') return 'in ' + c; return (/^(the |a |an )/.test(c) && /wreck|fall|accident|fight|flood|fire|tornado|cold/.test(c) ? 'in ' : 'of ') + c; };
   ST.obit = (p, F) => {
     F = F || PLAIN; const T = ST.T; if (!p || !p.d) return '';
     const at = p.d, alive = (o) => o && o.b <= at && (!o.d || o.d > at), ev = p.dEv || null;
@@ -1312,6 +1377,7 @@
       case 'levy': return [[t[TR.kind] / 5 - 12, 'big-hearted', 'tight with money'], [kidsSchool ? 32 : 0, 'has kids in school', ''], [broke ? -25 : 0, '', 'money is tight'], [p.st === 'retired' ? -10 : 0, '', 'retired']];
       case 'taxbreak': return [[p.job && p.job.pl === T.millId ? (owner ? 100 : 28) : -14, owner ? 'owns the mill' : 'works at the mill', 'not a mill family'], [(p.mv || 0) / 4, 'trusts the mill', 'blames the mill']];
       case 'curfew': return [[trad * 0.6 - 22, 'old-fashioned', 'easygoing'], [kidsAged(p, 14, 19) ? -10 : 0, '', 'has teenagers']];
+      case 'buyout': { const wet = home && home.z === 'creek' && home.fl; return [[wet ? 1.5 * Math.max(-30, Math.min(30, ST.stanceBuy(p))) : 0, 'lives by the creek and is done with it', 'won’t leave the house by the creek'], [(t[TR.kind] - 50) / 3, 'big-hearted', 'tight with money'], [rem('flood') ? 14 : 0, 'remembers the flood', ''], [B.cash < 30000 ? -14 : 0, '', 'the cost']]; }
       case 'levee': return [[-14, '', 'the cost'], [home && home.z === 'creek' ? 50 : 0, 'lives by the creek', ''], [rem('flood') ? 28 : 0, 'remembers the flood', '']];
       case 'dollar': return [[6 - (trad - 40) * 0.8, 'wants lower prices', OLD], [owner ? -40 : 0, '', 'owns a shop'], [broke ? 20 : 0, 'money is tight', '']];
       case 'park': return [[kidsAged(p, 0, 12) ? 22 : 0, 'has little ones', ''], [t[TR.kind] / 10 - 4, 'big-hearted', 'tight with money']];
@@ -1660,7 +1726,7 @@
   // ---- a school record: graduated, valedictorian, dropped out, college, the service
   ST.schoolRecord = (p) => {
     const T = ST.T, out = [], lo = p.b + 17 * 365.25, hi = p.b + 19.3 * 365.25, kid = p.arr - p.b < 17 * 365.25;
-    let grad = null, guess = null, drop = null, coll = null, enl = null;
+    let grad = null, guess = null, drop = null, coll = null, enl = null, dra = null, ran = null, war = null;
     for (let i = T.E.length - 1; i >= 0; i--) {
       const e = T.E[i]; if (e.d < p.b + 12 * 365) break;
       // A class that names this person wins; otherwise the earliest class they were old enough for (the sim graduates at 17.55 or older).
@@ -1669,6 +1735,8 @@
       else if (e.k === 'dropout' && e.w[0] === p.id) drop = e;
       else if (e.k === 'college' && e.w[0] === p.id) coll = e;
       else if (e.k === 'enlisted' && e.w[0] === p.id) enl = e;
+      else if (e.k === 'drafted' && e.w[0] === p.id) dra = e; else if (e.k === 'ran' && e.w[0] === p.id) ran = e;
+      else if ((e.k === 'warhome' || e.k === 'killedaway' || e.k === 'missing') && e.w[0] === p.id) war = war || e;
     }
     grad = grad || guess;
     if (grad) out.push({ t: 'Graduated in ' + ST.year(grad.d) + (grad.x && grad.x.val === p.id ? ', valedictorian of the class' : '') + (grad.x && grad.x.n > 1 ? ', one of ' + grad.x.n : ''), ev: grad.i });
@@ -1676,6 +1744,12 @@
     if (coll) out.push({ t: 'Went away to college in ' + ST.year(coll.d) + (p.edu === 2 ? ', and finished' : ''), ev: coll.i });
     else if (p.edu === 2 && ST.age(p) >= 22) out.push({ t: 'Went to college before coming here', ev: 0 });
     if (enl) out.push({ t: 'Joined the service in ' + ST.year(enl.d), ev: enl.i });
+    // The draft and the war (S10-A, R68).
+    const dn = dra ? ', number ' + p.dn : '';
+    if (dra) out.push({ t: 'Drafted in ' + ST.year(dra.d) + (p.dn ? dn : ''), ev: dra.i });
+    else if (ran) out.push({ t: 'Went to Canada in ' + ST.year(ran.d) + ' when the draft letter came', ev: ran.i });
+    else if (p.dn) out.push({ t: 'Drew number ' + p.dn + ' in the draft lottery', ev: 0 });
+    if (war) out.push({ t: war.k === 'killedaway' ? 'Killed in ' + fromW(war.x.war) : war.k === 'missing' ? 'Missing in ' + fromW(war.x.war) + ' since ' + ST.year(war.d) : 'Home from ' + fromW(war.x.war) + ' in ' + ST.year(war.d), ev: war.i });
     if (p.gp != null && p.st !== 'student') out.push({ t: (p.gp >= 3.5 ? 'An A student' : p.gp >= 2.7 ? 'A B student' : p.gp >= 1.8 ? 'A C student' : 'Struggled in school'), ev: 0 });
     return out;
   };
@@ -1695,7 +1769,7 @@
     }
     return out;
   };
-  ST.storms = (now) => ST.T.E.filter((e) => (e.k === 'flood' || e.k === 'blizzard' || e.k === 'tornado' || e.k === 'drought') && ST.visible(e, now)).sort((x, y) => y.m - x.m || x.d - y.d);
+  ST.storms = (now) => ST.T.E.filter((e) => (e.k === 'flood' || e.k === 'blizzard' || e.k === 'tornado' || e.k === 'drought' || e.k === 'wellsdry') && ST.visible(e, now)).sort((x, y) => y.m - x.m || x.d - y.d);
 
   // ---- your footprint: a few moments are only written down for people you follow. When one of them is on record,
   // it is there because you were watching (sim2 and sim4 only record them for someone followed).

@@ -272,9 +272,9 @@
     const T = ST.T, h = HH(p);
     ST.dropRoles(p);
     if (p.dt >= 0) { const o = P(p.dt); o.dt = -1; p.dt = -1; }
-    const e = ev(whyText === 'college' ? 'college' : whyText === 'enlisted' ? 'enlisted' : whyText === 'ran off to Milford' ? 'ranoff' : whyText === ST.PVW ? 'pleasantview' : 'left', [p.id], { m: m || 2, c: causes, x: { why: whyText, yrs: Math.round((ST.C.day - p.arr) / 365) } });
+    const e = ev(whyText === 'college' ? 'college' : whyText === 'enlisted' ? 'enlisted' : whyText === 'drafted' ? 'drafted' : whyText === ST.RANW ? 'ran' : whyText === 'ran off to Milford' ? 'ranoff' : whyText === ST.PVW ? 'pleasantview' : 'left', [p.id], { m: m || 2, c: causes, x: { why: whyText, yrs: Math.round((ST.C.day - p.arr) / 365) } });
     T.ei[e].keep = 1; // a small event would be forgotten in three weeks, and with it how they left
-    if (p.aw) ST.cenAway(p); p.aw = ST.C.day; p.awWhy = whyText; p.awEv = e;
+    if (p.aw) ST.cenAway(p); p.aw = ST.C.day; if (whyText === 'drafted') whyText = 'enlisted'; p.awWhy = whyText; p.awEv = e; // (drafted is the service like any other from here on, S10-A)
     if (!p.lh && whyText !== 'ran off to Milford') ST.leftHome(p, null); // (S8-D: gone from home for good)
     if (h) {
       h.m = h.m.filter((x) => x !== p.id); p.hh = -1; ST.hhSince(h); if (!h.m.length) ST.dissolve(h, 'movedaway'); h.m.forEach((id) => ST.mem(P(id), e, -1));
@@ -427,7 +427,7 @@
   // How someone left, in words, for when the event itself is long forgotten (towns saved before build 5 lost many). No dice.
   ST.awayLine = (p) => {
     const y = p.aw ? ' in ' + ST.year(p.aw) : '', w = p.awWhy;
-    const t = { college: 'Left for college' + y, enlisted: 'Joined the service' + y, 'stayed away after college': 'Went away to college and stayed away', 'stayed away after the service': 'Went into the service and never moved back',
+    const t = { college: 'Left for college' + y, enlisted: 'Joined the service' + y, [ST.MISSW]: 'Went to the war and is still missing', [ST.RANW]: 'Went to Canada to keep out of the draft', 'stayed away after college': 'Went away to college and stayed away', 'stayed away after the service': 'Went into the service and never moved back',
       orphaned: 'Went to live with relatives' + y, 'gone after jail': 'Never came back after jail', 'the city': 'Left for the city' + y, 'to find work': 'Left town to find work' + y,
       'nowhere to live': 'Left town' + y + ', with nowhere here to live', 'after the divorce': 'Left town after the divorce' + y, separated: 'Moved away when the marriage came apart' + y, 'after losing the house': 'Left town after losing the house' + y,
       'ran off to Milford': 'Ran off to Milford' + y, 'Pleasant View in Milford': 'Moved to Pleasant View in Milford' + y, 'to her sister’s': 'Went to stay with her sister, out of town' + y, 'to his sister’s': 'Went to stay with his sister, out of town' + y,
@@ -1280,6 +1280,11 @@
     // more people move away now, and the save keeps everyone who ever lived here).
     if (C.day - p.aw > 365 && p.awWhy !== 'college' && p.awWhy !== 'enlisted') { ST.trimRel(p); ST.trimMem(p, 12); }
     if (a > 78 && a <= 104 && ch(0.14)) { ST.todo(C.day + 1 + ri(364), 'diedaway', { p: p.id }); return; }
+    // In the service in a war year (S10-A, R68, sim12.js), or never found; and nobody comes back from Canada before the
+    // pardon of 1977.
+    if (ST.warYear(p)) return;
+    if (p.awWhy === ST.MISSW) { if (a > 78 && ch(0.14)) ST.quietEnd(p); return; }
+    if (p.awWhy === ST.RANW && C.y < 1977) return;
     // Still married to someone here: they come back to them (unless the two are separated: that is settled in apart()).
     if (p.sp >= 0 && !p.sep && here(P(p.sp)) && a >= 18 && ch(0.5) && ST.comeBack(p, 'home', [])) return;
     if (p.sep) {
@@ -1300,7 +1305,7 @@
     diedaway: (t) => {
       const p = P(t.p); if (!p || p.d || !p.aw || (p.jail && age(p) < 104)) return;
       // With family still in town, the news comes home: a death in the paper and a funeral here.
-      if (p.kids.concat(p.pa, ST.sibs(p), [p.sp]).some((id) => id >= 0 && here(P(id)))) { ST.die(p, pick(D.DEATHS_OLD), [], null, true); return; }
+      if (p.awWhy !== ST.MISSW && p.kids.concat(p.pa, ST.sibs(p), [p.sp]).some((id) => id >= 0 && here(P(id)))) { ST.die(p, pick(D.DEATHS_OLD), [], null, true); return; }
       ST.quietEnd(p);
     }
   };

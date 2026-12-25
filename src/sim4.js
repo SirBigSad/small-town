@@ -62,6 +62,7 @@
     huntaccident: ['He was wearing brown in the woods, and that was all it took.', 'They say the shot went clean through two trees first.', 'Nobody from that camp has hunted the north ridge since.'],
     strike: ['Nobody at the gate said a word when somebody walked through it.', 'The burn barrel at the mill gate never went out, day or night, till it was over.', 'Brothers who stood on two sides of that gate were buried at two ends of Hillside.'],
     search: ['There were a hundred flashlights in that field.', 'The whole town turned out, and the diner sent coffee.', 'They walked arm to arm across the bottom field, calling one name.'],
+    worldday: D.WLORE.moon, // (only the moon landing and the towers, each with lines of its own, D.WLORE; S10-A)
     founded: ['A handful of families came for the mill.', 'The first families arrived in one long line of trucks.', 'They say the founder won the land in a card game.']
   };
 
@@ -179,7 +180,7 @@
   // Nothing is rolled: how far a legend has grown comes from its age, so opening the same save twice gives the same town.
   function pastFor(T) {
     const have = {}; (T.lore = T.lore || []).forEach((l) => { have[l.ev] = 1; });
-    T.E.forEach((e) => { const yrs = (T.day - e.d) / 365.25; if (e.m >= 4 && D.LORE[e.k] && !have[e.i] && yrs > 15) { T.lore.push({ ev: e.i, lv: yrs > 35 ? 3 : yrs > 24 ? 2 : 1 }); have[e.i] = 1; } });
+    T.E.forEach((e) => { const yrs = (T.day - e.d) / 365.25; if (e.m >= 4 && D.LORE[e.k] && !(e.k === 'worldday' && !D.WLORE[e.x.k]) && !have[e.i] && yrs > 15) { T.lore.push({ ev: e.i, lv: yrs > 35 ? 3 : yrs > 24 ? 2 : 1 }); have[e.i] = 1; } });
     if (T.foundEv != null && T.ei[T.foundEv] && !have[T.foundEv] && ST.ymd(T.day).y > T.founded + 20) T.lore.push({ ev: T.foundEv, lv: 2 });
     T.cases = T.cases || [];
     if (T.cases.length) return;
@@ -393,7 +394,7 @@
       // (S8-A, R40: a baby lost in the first months, before anyone is told; news of one before a wedding is ST.expectUm.)
       if (pr.c && !pr.told && !pr.ex && pr.due - C.day >= 175 && a >= 18 && chw(ST.TUNE.lostbaby.v)) { ST.lostBaby(p); }
       else if (!pr.told && !pr.ex && pr.um && p.sp !== pr.fa && pr.due - C.day < 175) ST.expectUm(p);
-      else if (!pr.told && !pr.ex && pr.due - C.day < 175) { pr.told = 1; const fa = pr.fa >= 0 ? P(pr.fa) : null; ev('expecting', fa && !fa.d ? [p.id, pr.fa] : [p.id], /* (a father who died since is not named: law t-after-death, many.js town 1036) */ { m: T.follow.indexOf(p.id) >= 0 || T.follow.indexOf(pr.fa) >= 0 ? 2 : 1, x: { mo: ST.ymd(pr.due).m }, f: 2 }); }
+      else if (!pr.told && !pr.ex && pr.due - C.day < 175) { pr.told = 1; const fa = pr.fa >= 0 ? P(pr.fa) : null; ev('expecting', fa && !fa.d ? [p.id, pr.fa] : [p.id], /* (a father who died since is not named: law t-after-death, many.js town 1036) */ { nm: 1, m: T.follow.indexOf(p.id) >= 0 || T.follow.indexOf(pr.fa) >= 0 ? 2 : 1, x: { mo: ST.ymd(pr.due).m }, f: 2 }); }
       if (p.preg && C.day >= pr.due) { p.preg = null; if (here(p) && HH(p)) ST.deliver(p, pr); }
     }
     if (a < 19) return;
@@ -1066,7 +1067,7 @@
       const h = T.H[l.hh[0]]; if (!h || h.gone || !h.m.length) return;
       const ad = ST.adults(h), shut = lastAt('closed', l.i), yrs = Math.max(1, Math.round((C.day - l.biz.closed) / 365));
       const fit = ad.filter((p) => age(p) >= 22 && age(p) < 58 && !(p.job && p.job.role === 'owner') && !p.jail && (p.t[TR.amb] > 45 || l.was.some((n) => n.indexOf(p.ln) === 0)) && (!p.job || D.WAGE[p.job.role] < 2600 || p.st === 'jobless'));
-      if (fit.length && h.sav > 6000 && T.econ.x > 0.97 && T.droughtY !== C.y && !T.econ.rec && ch(0.22)) {
+      if (fit.length && h.sav > 6000 && T.econ.x > 0.97 && ST.dryY(T) !== C.y && !T.econ.rec && ch(0.22)) {
         const p = ranked(fit, (x) => x.t[TR.amb] + (x.st === 'jobless' ? 20 : 0), 15)[0], put = Math.round(Math.min(12000, h.sav * 0.5)); ST.mv('h', h, 'out', null, put, 'newshop');
         const was = l.n; ST.openBiz(l, 'farm', p, put); h.own = 1;
         ev('farmback', [p.id], { m: 3, p: l.i, c: [shut, why(p, 'jobless')], x: { yrs: yrs, was: was }, f: 2 });
@@ -1335,7 +1336,7 @@
   const SOON = { bypasscancel: 1800 }; // the year we stopped the bypass is told as a legend within five years
   function lore() {
     const T = ST.T, C = ST.C, have = {}; T.lore.forEach((l) => { have[l.ev] = 1; if (l.lv < 3 && ch(0.12)) l.lv++; });
-    T.E.forEach((e) => { if (e.m >= 4 && D.LORE[e.k] && !have[e.i] && C.day - e.d > (SOON[e.k] || 5500) && ch(0.25)) { T.lore.push({ ev: e.i, lv: 1 }); have[e.i] = 1; } });
+    T.E.forEach((e) => { if (e.m >= 4 && D.LORE[e.k] && !(e.k === 'worldday' && !D.WLORE[e.x.k]) && !have[e.i] && C.day - e.d > (SOON[e.k] || 5500) && ch(0.25)) { T.lore.push({ ev: e.i, lv: 1 }); have[e.i] = 1; } });
     if (!have[T.foundEv] && C.y > T.founded + 20 && T.ei[T.foundEv]) T.lore.push({ ev: T.foundEv, lv: 1 });
     const has = (n) => T.trad.some((t) => t.n === n);
     if (C.y >= T.founded + 11 && !has('Founders Day')) T.trad.push({ n: 'Founders Day', m: 3, d: 1, since: T.founded + 11, ev: T.foundEv != null && T.ei[T.foundEv] ? T.foundEv : -1 });

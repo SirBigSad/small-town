@@ -675,7 +675,7 @@
   // under 30 another 10%.
   ST.valueF = (l) => {
     const T = ST.T, s = T.sts && l.st ? T.sts[l.st] : null, d = l.mk ? ST.darkMark(l) : null;
-    return (s && s.cd < 30 ? 0.9 : 1) * (d ? 1 - Math.min(0.3, d.off) : 1);
+    return (s && s.cd < 30 ? 0.9 : 1) * (l.fl ? ST.floodF(l) : 1) * (d ? 1 - Math.min(0.3, d.off) : 1);
   };
   // Children growing up in a house leave pencil marks on a doorframe: one mark a family, with every child counted on it.
   function heights(T) {

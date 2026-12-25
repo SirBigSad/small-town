@@ -111,6 +111,9 @@
       const c = ST.ymd(e.d), w = e.d === now.day ? 'Later today' : e.d === now.day + 1 ? 'Tomorrow' : 'On ' + ST.DOW[c.dow] + ', ' + ST.MON[c.m] + ' ' + c.d;
       body = '<div class="ctitle">' + w + '</div><p class="ctext">' + esc(e.text) + '</p><p class="hint">The almanac reads the week ahead as it stands today.</p>';
     }
+    // The back pages: one of the town's own records, a different one each week (S10-A, R71).
+    const rc = W.records(), r1 = rc.length ? rc[Math.floor(now.day / 7) % rc.length] : null;
+    if (r1) body += '<p class="hint">' + esc('On the back page: ' + r1[0].toLowerCase() + ', ' + r1[1] + ', ' + r1[3] + '.') + '</p>';
     return '<div class="card almanac">' + label('From the almanac ' + secret) + body + '</div>';
   };
 
@@ -184,7 +187,7 @@
     // Friday night (S9-B, R59), and fair week (R60).
     const tg = W.tonight(now), sl = tg ? T.L.find((l) => l.k === 'school') : null;
     if (tg && sl) pre += label('Friday night lights') + '<div class="list boxed">' + LOOK.row({ act: tg.ev > 0 ? 'event' : 'place', arg: tg.ev > 0 ? tg.ev : sl.i, icon: 'trophy', title: esc(tg.t), sub: esc(tg.sub) }) + '</div>';
-    const fw = W.fairWeek(now), fpk = fw.length ? T.L.find((l) => l.k === 'park') : null;
+    const fw = W.fairWeek(now), fpk = fw.length ? ST.firstLot('park') : null;
     if (fw.length) pre += label('Fair week') + '<div class="list boxed">' + fw.map((r) => LOOK.row(Object.assign({ act: r.ev > 0 ? 'event' : fpk ? 'place' : 'go', arg: r.ev > 0 ? r.ev : fpk ? fpk.i : 'coming', title: esc(r.t), sub: esc(r.sub) }, r.id >= 0 && P(r.id) ? { face: LOOK.face(P(r.id), 32, { ring: false }) } : { icon: 'star' }))).join('') + '</div>';
     if (c.m === 10 && c.d <= 9) {
       const camp = T.live.map(P).filter((p) => p.out && p.out[1] === 'camp' && now.day <= p.out[0]);
@@ -228,7 +231,7 @@
     h += '<div class="stats tiles3">'
       + btn('wheel', 'people', 'stat', '<span class="lbl">People</span><span class="big num">' + T.live.length + '</span><span class="sub">' + (yr.b || yr.d ? (yr.b || 0) + ' born, ' + (yr.d || 0) + ' died this year' : 'A quiet year so far') + '</span>')
       + btn(mood.why ? 'event' : 'go', mood.why ? mood.why.i : 'catch', 'stat', '<span class="lbl">Town mood</span><span class="big">' + mood.word + '</span><span class="sub">' + esc(mood.why ? (mood.tone && W.moodWhy(mood) ? cap(W.moodWhy(mood)) : ST.CATS[ST.cat(mood.why)][0] + ', ' + when(mood.why, now)) : 'Nothing much going on') + '</span>')
-      + btn('go', 'weather', 'stat', '<span class="lbl">Weather</span><span class="big num">' + wx.t + '°</span><span class="sub">' + esc(cap(wx.text)) + '</span>' + (tmw ? '<span class="sub">' + esc(tmw.t) + '</span>' : '')) + '</div>';
+      + btn('go', 'weather', 'stat', '<span class="lbl">Weather</span><span class="big num">' + wx.t + '°</span><span class="sub">' + esc(cap(wx.text)) + '</span>' + (W.wxPast(now) ? '<span class="sub">' + esc(W.wxPast(now)) + '</span>' : tmw ? '<span class="sub">' + esc(tmw.t) + '</span>' : '')) + '</div>';
     // What the weather is doing to the town today (S4-A): no school, the power out, the plow, a heat wave.
     if (wxn.length) h += '<div class="list boxed">' + wxn.map((x) => LOOK.row({ act: 'go', arg: 'weather', icon: x.k === 'heat' ? 'sun' : x.k === 'power' ? 'storm' : 'snow', title: esc(x.t) })).join('') + '</div>';
     // The family tables on Thanksgiving and Christmas (S5-A).

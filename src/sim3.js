@@ -17,13 +17,13 @@
   // The simulation reads this. Any change here changes towns: raise ST.SIM.
   const ICE = 0.3;
   const rollDay = (w, d) => {
-    const c = ST.ymd(d), mean = 52 + 24 * Math.sin(2 * Math.PI * (c.doy - 110) / 365);
+    const c = ST.ymd(d), mean = 52 + ST.wyBias(ST.T, c.y) + 24 * Math.sin(2 * Math.PI * (c.doy - 110) / 365);
     const a = (w.a || 0) * 0.7 + (rnd() - 0.5) * 16, hi = Math.round(mean + 9 + a), lo = Math.round(mean - 9 + a * 0.8);
-    const pw = w.wet ? 0.5 : 0.22 + (c.m >= 2 && c.m <= 5 ? 0.08 : 0), r = rnd(), wet = r < pw;
+    const pw = (w.wet ? 0.5 : 0.22 + (c.m >= 2 && c.m <= 5 ? 0.08 : 0)) + 0.07 * ST.wyWet(ST.T), r = rnd(), wet = r < pw;
     const ice = wet && (c.m === 11 || c.m <= 1) && hi >= 30 && hi <= 36 && r < pw * ICE;
     const k = wet ? (ice ? 'ice' : hi < 35 ? 'snow' : c.m >= 4 && c.m <= 8 && ch(0.3) ? 'storm' : 'rain') : ch(0.08) ? 'fog' : ch(0.4) ? 'cloud' : 'clear';
     const fall = k === 'snow' ? 1 + ri(5) : 0;
-    return { a: a, hi: hi, lo: lo, wet: wet ? (w.wet || 0) + 1 : 0, k: k, snow: k === 'snow' ? (w.snow || 0) + fall : Math.max(0, (w.snow || 0) - (hi > 34 && k !== 'ice' ? 3 : 0)), sf: k === 'snow' ? (w.k === 'snow' ? w.sf || 0 : 0) + fall : 0 };
+    return { a: a, hi: hi, lo: lo, wet: wet ? (w.wet || 0) + 1 : 0, k: k, snow: k === 'snow' ? (w.snow || 0) + fall : Math.max(0, (w.snow || 0) - (hi > 34 && k !== 'ice' ? 3 : 0)), sf: k === 'snow' ? (w.k === 'snow' ? w.sf || 0 : 0) + fall : 0, f: fall };
   };
   ST.rollDay = rollDay;
   function weather() {
@@ -32,9 +32,10 @@
     const t = T.wxn; w.a = t.a; w.hi = t.hi; w.lo = t.lo; w.wet = t.wet; w.k = t.k; w.snow = t.snow; w.sf = t.sf;
     const n = rollDay(w, C.day + 1); n.d = C.day + 1; ST.kset(T, 'wxn').wxn = n;
     let l = (T.wxl || '') + ST.wxChar(w); if (l.length > 400) l = l.slice(l.length - 400); T.wxl = l; ST.kset(T, 'wxd').wxd = C.day;
+    ST.wxMark(w, t); // the year's sums and the town's records (S10-A, R71, sim12.js)
     // the rare bad days
     let bliz = false;
-    if (w.wet >= 4 && C.m >= 2 && C.m <= 5 && (!T.lastFlood || C.day - T.lastFlood > 2200) && ch(0.1)) flood();
+    if (w.wet >= 4 && C.m >= 2 && C.m <= 5 && (!T.lastFlood || C.day - T.lastFlood > 1100) && ch(ST.wyWet(T) > 0 ? 0.015 + 0.075 * ST.wyWet(T) : 0.01)) flood(); // (S10-A, R72: a wet year floods, a dry one hardly ever)
     else if (w.k === 'snow' && C.m !== 2 && ch(0.012) && (!T.lastBliz || C.day - T.lastBliz > 600)) { blizzard(); bliz = true; }
     else if (w.k === 'storm' && C.m >= 3 && C.m <= 5 && ch(0.0022)) tornado();
     // 16 inches or more, or a blizzard: the mill, the church and the shops close for the day (S4-A, T.flags.shut).
@@ -42,11 +43,12 @@
   }
   function flood() {
     const T = ST.T, C = ST.C; T.lastFlood = C.day;
-    const lv = T.flags.levee;
-    const e = ev('flood', [], { m: lv ? 3 : 5, c: [lv || T.council.last.levee || -1], x: { levee: lv ? 1 : 0 }, h: 4 });
+    // (S10-A, R72: in the wettest years the creek now and then goes over the levee: x.over.)
+    const over = T.flags.levee && ST.wyWet(T) > 0.3 && ch(0.36), lv = over ? 0 : T.flags.levee;
+    const e = ev('flood', [], { m: lv ? 3 : 5, c: [T.flags.levee || T.council.last.levee || -1], x: over ? { levee: 0, over: 1 } : { levee: lv ? 1 : 0 }, h: 4 });
     if (lv) { T.council.seats.map(P).forEach((p) => { p.rep = clamp(p.rep + 4, -100, 100); }); return; }
     const hit = T.H.filter((h) => !h.gone && h.pl >= 0 && (T.L[h.pl].z === 'creek' || T.L[h.pl].k === 'trailer'));
-    const nay = T.council.last.levee ? (T.ei[T.council.last.levee].x.nay || []).map(P).filter(here) : [];
+    const nay = T.council.last.levee && !over ? (T.ei[T.council.last.levee].x.nay || []).map(P).filter(here) : [];
     hit.forEach((h) => {
       ST.mv('h', h, 'out', null, 5000 + ri(8000), 'flood'); h.ten += 15;
       h.m.map(P).forEach((p) => { ST.mem(p, e, -3); nay.forEach((n) => { if (age(p) >= 18 && n.hh !== p.hh) { ST.bump1(p, n, -30, -35); p.why['grudge' + n.id] = e; } }); });
@@ -60,7 +62,8 @@
       else { ev('rescue', [hero.id, v.id], { m: 3, c: [e], h: 5, f: 2 }); hero.rep = clamp(hero.rep + 25, -100, 100); HH(v) && HH(v).m.map(P).forEach((f) => ST.bump(f, hero, 35, 30)); }
     }
     T.live.map(P).forEach((p) => ST.mem(p, e, -2));
-    if (!T.council.issues.some((i) => i.k === 'levee')) ST.raise('levee', e);
+    if (!over && !T.council.issues.some((i) => i.k === 'levee')) ST.raise('levee', e);
+    ST.floodLots(e); // what the water did to each house, and whether the town should buy them out (S10-A, R72)
     ST.todo(C.day + 12, 'fundraiser', { ev: e, hh: hit.map((h) => h.i) });
   }
   function blizzard() {
@@ -199,9 +202,10 @@
     const foe = owner ? Object.keys(owner.r).map((id) => P(+id)).filter((o) => owner.r[o.id][4] && here(o))[0] : null;
     const insured = l.biz && l.biz.red >= 4 && owner && ch(0.3);
     // (S3-C, R50: old wiring or a space heater only in a house gone downhill; ST.fireCause, sim7.js.)
-    const cause = insured || (foe && ch(0.35)) ? 'suspicious' : (ST.fireCause && ST.fireCause(l)) || pick(['old wiring', 'a kitchen fire', 'a lightning strike', 'a space heater', 'a chimney fire']);
+    const dry = T.dr && ST.dryY(T) === ST.C.y && ST.C.m >= 5 && ST.C.m <= 9 && (l.k === 'home' || l.k === 'farm') && ch(0.5); // a grass fire in a drought (S10-A, R72)
+    const cause = insured || (foe && ch(0.35)) ? 'suspicious' : dry ? 'a grass fire' : (ST.fireCause && ST.fireCause(l)) || pick(['old wiring', 'a kitchen fire', 'a lightning strike', 'a space heater', 'a chimney fire']);
     const fx = { cause: cause, name: l.n || '' }; if (l.k === 'home' && l.cd != null) fx.cd = Math.floor(l.cd); // (floor: 34.6 is under 35, as ST.fireCause read it)
-    const e = ev('fire', who, { m: l.k === 'home' ? 3 : 4, p: l.i, x: fx, h: ST.TEST.fireHr != null ? ST.TEST.fireHr : ri(24), f: -3 }); // (ST.TEST.fireHr: tests/real.js's forced night fire)
+    const e = ev('fire', who, { m: l.k === 'home' ? 3 : 4, p: l.i, c: cause === 'a grass fire' ? [ST.dryEv(T)] : [], x: fx, h: ST.TEST.fireHr != null ? ST.TEST.fireHr : ri(24), f: -3 }); // (ST.TEST.fireHr: tests/real.js's forced night fire)
     // A fire in the small hours next to someone awake (S4-B, D2: the night shift, a baby, grief) is seen early: half the loss.
     if (ST.spotFire) ST.spotFire(l, e);
     if (cause === 'suspicious' && foe && !insured) { const r = ST.rumor('arson', [foe.id], e, who, { unproven: 1 }); who.forEach((id) => { ST.bump1(P(id), foe, -30, -40); }); r.pub = 0; }
@@ -250,7 +254,7 @@
   }
   // What is hurting a business right now. The resolution against the bypass is not the bypass, a permit is not a store,
   // and a drought only counts the year it happened and the year after.
-  const hardCause = (pl) => { const T = ST.T, F = T.flags; return [T.econ.rec || -1, F.bypassOpen && ['diner', 'garage', 'motel', 'cafe', 'bar'].indexOf(pl.k) >= 0 ? F.bypassOpen : -1, F.dollarOpen && ['grocery', 'hardware', 'thrift', 'pharmacy'].indexOf(pl.k) >= 0 && T.L.some((l) => l.k === 'dollar' && l.biz && !l.biz.closed) ? F.dollarOpen : -1, F.millClosed || -1, T.droughtEv && pl.k === 'farm' && T.droughtY >= ST.C.y - 1 ? T.droughtEv : -1, T.war && (T.war.a === pl.i || T.war.b === pl.i) ? T.war.ev : -1]; };
+  const hardCause = (pl) => { const T = ST.T, F = T.flags; return [T.econ.rec || -1, F.bypassOpen && ['diner', 'garage', 'motel', 'cafe', 'bar'].indexOf(pl.k) >= 0 ? F.bypassOpen : -1, F.dollarOpen && ['grocery', 'hardware', 'thrift', 'pharmacy'].indexOf(pl.k) >= 0 && T.L.some((l) => l.k === 'dollar' && l.biz && !l.biz.closed) ? F.dollarOpen : -1, F.millClosed || -1, pl.k === 'farm' && ST.dryY(T) >= ST.C.y - 1 ? ST.dryEv(T) : -1, T.war && (T.war.a === pl.i || T.war.b === pl.i) ? T.war.ev : -1]; };
   const KTRADE = 1.03;
   function businesses() {
     const T = ST.T, C = ST.C, pop = T.live.length;
@@ -263,7 +267,7 @@
       let f = (pl.k === 'farm' ? 1.07 * T.econ.x : KTRADE * ST.X.trade(pl)) * (0.86 + 0.28 * b.q / 100) * (0.9 + rnd() * 0.2);
       if (pl.k !== 'farm' && b.staff.length) { let js = 0; b.staff.forEach((id) => { js += P(id).js || 40; }); f *= 0.94 + (js / b.staff.length) / 800; }
       if (owner) f *= 0.97 + owner.rep / 800 - owner.drink * 0.04;
-      if (pl.k === 'farm') f *= (C.m >= 8 && C.m <= 10 ? 1.7 : C.m <= 1 || C.m === 11 ? 0.6 : 0.95) * (T.droughtY === C.y ? 0.55 : 1);
+      if (pl.k === 'farm') f *= (C.m >= 8 && C.m <= 10 ? 1.7 : C.m <= 1 || C.m === 11 ? 0.6 : 0.95) * ST.dryFarm(T, C);
       if (ST.summerAt(pl.i)) f *= 1.04; // a student on for the summer (S9-B, R62)
       const takings = ref * (0.5 + 0.5 * Math.min(1, b.cap ? b.staff.length / b.cap : 1)) * f, profit = takings - need;
       // The shop's book (S1.5-B, D111): the month's takings, its costs, who works there. No dice.
@@ -602,6 +606,7 @@
       case 'taxup': return -22 - (h && h.sav < 0 ? 20 : 0) + (p.job && T.L[p.job.pl].biz.pub ? 42 : 0) + (kid(4, 18) ? 12 : 0) + (T.bud && (T.bud.cash < 20000 || (T.bud.cash < 110000 && ST.budFall(T) >= 12)) ? 22 : 0) + (T.bud && T.bud.cash < -50000 ? 18 : 0);
       case 'eyesore': case 'cleanup': return ST.stance3(p, k); // (S3-C, sim7.js)
       case 'police': return ST.stancePol(p); // (S6-B, R29, sim9.js)
+      case 'buyout': return ST.stanceBuy(p); // (S10-A, R72, sim12.js)
       case 'taxdown': return 16 + (h && h.own ? 10 : 0) - (p.job && T.L[p.job.pl].biz.pub ? 30 : 0) - (T.bud && (T.bud.cash < 70000 || ST.budFall(T) >= 12) ? 45 : 0);
     }
     return 0;
@@ -657,6 +662,7 @@
     if (is.k === 'levy') { const s = find('school'); if (s) s.biz.q = clamp((s.biz.q || 50) + 18, 10, 98); ST.todo(C.day + 2200, 'unflag', { flag: 'levy' }); }
     else if (is.k === 'taxbreak') { T.flags.taxOn = C.day; T.L[T.millId].biz.ord += 8; ST.todo(C.day + 1500, 'unflag', { flag: 'taxbreak' }); ST.todo(C.day + 1500, 'unflag', { flag: 'taxOn' }); }
     else if (is.k === 'dollar') ST.todo(C.day + 240, 'dollaropen', { ev: e });
+    else if (is.k === 'buyout') { ST.buyoutGo(e); ST.todo(C.day + 3650, 'unflag', { flag: 'buyout' }); } // (S10-A, R72, sim12.js)
     else if (is.k === 'deputy') { const p = find('police'); if (p) p.biz.cap = 3; }
     else if (is.k === 'bypass') {
       // The resolution alone won't move the state. A petition might: the more of the town signs, the better the odds.
@@ -763,12 +769,14 @@
     T.ei[e].x.away = away;
   }
   function backFrom(t) {
-    const T = ST.T, p = P(t.p); if (p.d || !p.aw) return;
+    const T = ST.T, p = P(t.p); if (p.d || !p.aw || p.awWhy === ST.MISSW) return;
     if (t.why === 'college') p.edu = 2;
     const par = p.pa.map((id) => (id >= 0 ? P(id) : null)).filter((x) => x && here(x));
     const needed = Object.keys(T.need || {}).length > 0 && t.why === 'college';
     const pr = 0.3 + (par.length ? 0.12 : 0) + (needed ? 0.25 : 0) + (par.some((x) => x.job && x.job.role === 'owner') ? 0.2 : 0) - p.t[TR.amb] / 400;
-    if (ch(pr)) ST.comeBack(p, t.why === 'college' ? 'after college' : 'after the service', []);
+    // Drafted (S10-A, R68): two years and home, most of them; and what a war does to someone (ST.warHome, sim12.js).
+    const sv = p.awEv, aw = p.aw, dr = t.why === 'enlisted' && T.ei[sv] && T.ei[sv].k === 'drafted';
+    if (ch(pr + (dr ? 0.3 : 0))) { if (ST.comeBack(p, t.why === 'college' ? 'after college' : 'after the service', []) && t.why === 'enlisted') ST.warHome(p, aw, sv); }
     else p.awWhy = t.why === 'college' ? 'stayed away after college' : 'stayed away after the service';
   }
   function game(mv) {
@@ -886,7 +894,7 @@
     if (ch(1 / 75)) fire();
     if (ch(0.004)) { const a = adultsHere().filter(ST.drives); if (a.length) ST.crash(pick(a), false); }
     ST.talkAges(T, C.day); // talk dies down after 520 days; serious talk becomes old talk (S6-A, sim9.js)
-    T.hang = T.L.filter((l) => ['diner', 'bar', 'church', 'park', 'grocery', 'alley', 'cafe', 'pizza', 'salon', 'library'].indexOf(l.k) >= 0 && !(l.biz && l.biz.closed)).map((l) => l.i);
+    T.hang = T.L.filter((l) => !l.bo && ['diner', 'bar', 'church', 'park', 'grocery', 'alley', 'cafe', 'pizza', 'salon', 'library'].indexOf(l.k) >= 0 && !(l.biz && l.biz.closed)).map((l) => l.i);
     // forget the small stuff
     const cut = C.day - 21, lo = T.E.reduce((a, e) => (e.i < a ? e.i : a), T.eid), off = new Uint8Array(T.eid - lo); let n = 0;
     for (let i = 0; i < T.E.length; i++) { const e = T.E[i]; if (e.m === 1 && e.d < cut && (!e.keep || (e.keep > 2 && e.keep < C.day))) { delete T.ei[e.i]; off[e.i - lo] = 1; n++; } } // (keep over 2: kept until that day, S7 review's soups)
@@ -897,7 +905,7 @@
     T.stats.push({ y: y, pop: T.live.length, b: T.yr.b, d: T.yr.d, mar: T.yr.mar, div: T.yr.div, biz: T.L.filter((l) => l.biz && !l.biz.pub && !l.biz.closed).length, econ: Math.round(T.econ.x * 100), mill: T.flags.millClosed ? 0 : T.L[T.millId].biz.staff.length, kids: C.students.length, w: T.team[y] ? T.team[y].w : 0, l: T.team[y] ? T.team[y].l : 0, md: (() => { let a = 0; for (let i = 0; i < T.live.length; i++) a += T.P[T.live[i]].md; return T.live.length ? Math.round(a / T.live.length) : 0; })() });
     T.yr = { b: 0, d: 0, mar: 0, div: 0, inn: 0 };
     if (!T.flags.bypassProp && y > T.founded + 16 && ch(0.07)) { T.flags.bypassProp = ev('bypassprop', [], { m: 3 }); ST.raise('bypass', T.flags.bypassProp); ST.todo(C.day + 1000 + ri(400), 'bypass'); }
-    if (C.m === 0 && ch(0.07)) ST.todo(C.day + 190, 'drought');
+    ST.wyYear(); // last year written down, this year's character, and the drought that starts, goes on or ends (S10-A, sim12.js)
     // People who left (a few come home, the old ones pass), families moving away and the young who swore they would
     // (sim2), and money sent home (sim7): each on its own day of the year from S5-D (sim8.js, ST.calDays).
     // Empty houses go to seed.
@@ -983,7 +991,7 @@
           ST.todo(C.day + 120, 'hit', { ev: T.flags.bypassOpen, why: 'bypass', s: s });
         }
       }
-      else if (t.k === 'drought') { ST.kset(T, 'droughtY').droughtY = C.y; ST.kset(T, 'droughtEv').droughtEv = ev('drought', [], { m: 3 }); T.L.forEach((l) => { if (l.k === 'farm' && l.biz && !l.biz.closed) ST.mv('b', l, 'out', null, 6000, 'drought'); }); }
+      else if (t.k === 'drought') { ST.dryStart(ev('drought', [], { m: 3 })); T.L.forEach((l) => { if (l.k === 'farm' && l.biz && !l.biz.closed) ST.mv('b', l, 'out', null, 6000, 'drought'); }); }
       else if (t.k === 'dollaropen') dollarOpen(t);
       else if (t.k === 'millshut') millShut(t);
       else if (t.k === 'hit') shopHit(t);

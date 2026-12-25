@@ -632,6 +632,7 @@
     const x = { n: n }; if (cgP < 0) x.fh = 1;
     if (pb.length) x.pb = pb;
     if (gs.some((g) => g.k === 'vfd')) x.vfd = 1;
+    if (ST.served(p)) x.flag = 1; // (S10-A, R68)
     // One who should have come and didn't: the enemy with the worst feeling, unless they came after all.
     let skip = null;
     if (enemies.length) { enemies.sort((a, b) => a.r[p.id][0] - b.r[p.id][0] || a.id - b.id); if (ST.ch(0.6)) { skip = enemies[0]; x.skip = skip.id; } }
@@ -1184,7 +1185,7 @@
   const awayEv = (T, p, k, w, m, x, cz) => { const e = ev(k, w, { m: m, c: cz && cz.length ? cz : [okE(T, p.awEv) ? p.awEv : -1], x: x || {} }); return X.hold(e); };
   const isAway = (p) => p && !p.d && p.aw > 0 && !p.off && !p.jail && p.awWhy !== 'college' && p.awWhy !== 'enlisted';
   const offOf = (T, p) => { let n = 0; const seen = p.kids.concat(p.ex, p.sp >= 0 ? [p.sp] : []); for (let i = 0; i < seen.length; i++) { const q = T.P[seen[i]]; if (q && q.off && !q.d) n++; } return n; };
-  const NOFAR = { 'ran off to Milford': 1, 'county jail': 1, 'Pleasant View in Milford': 1 };
+  const NOFAR = { 'missing in the war': 1, 'ran off to Milford': 1, 'county jail': 1, 'Pleasant View in Milford': 1 };
   ST.awayLife = (p) => {
     const T = ST.T, C = ST.C; if (!isAway(p) || NOFAR[p.awWhy]) return;
     const a = age(p); if (a < 19) return;

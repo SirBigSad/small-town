@@ -1038,11 +1038,11 @@ ST.GUIDE.forEach((c, i) => draw('guide ' + c[0], () => UI.guide(A), () => { V.ar
     T.day = T0; T.flags.millClosed = mc;
     if (!mc && !truck) console.log('note: no child said the mill-truck line in 12 tries');
     if (!years) bad('no retired person talks about the years at work', olds.length); }
-  // Elders remember what coffee cost.
+  // Elders remember what things cost: the year they turned twenty, and the right two prices (D34).
   { let n = 0; const oldies = live.filter((p) => ST.age(p, T.day) > 70);
     // (120 tries: an old memory shared with the listener comes first, and the coffee line is one roll in five after it)
-    for (let k = 0; k < 120 && !n; k++) for (let i = 0; i < oldies.length && !n; i++) { const c = ST.talk(oldies[i], live[(i * 7 + k * 3) % live.length], { day: T.day - (k % 30), hour: 15, min: 0 }, 0); if (c.lines.some((l) => /^Coffee was .* when I was twenty\./.test(l.t))) n++; }
-    if (oldies.length && !n) bad('no old-timer remembers what coffee cost', oldies.length); }
+    for (let k = 0; k < 120 && !n; k++) for (let i = 0; i < oldies.length && !n; i++) { const c = ST.talk(oldies[i], live[(i * 7 + k * 3) % live.length], { day: T.day - (k % 30), hour: 15, min: 0 }, 0); c.lines.forEach((l) => { const who = l.w === undefined ? null : l.w, m = String(l.t).match(/^(\S+|\S+ \S+) for (a [a-z ]+)\. I paid (\S+|\S+ cents?)(?: for .*)? in (\d{4})/); if (!m) return; void who; n++; const it = ST.D.PRICES.find((x) => x[0] === m[2]), y = +m[4]; if (![oldies[i], live[(i * 7 + k * 3) % live.length]].some((p) => ST.year(p.b) + 20 === y)) bad('a price from the wrong year', l.t); if (!it || m[1].toLowerCase() !== ST.priceSay(it[1], T.day - (k % 30)).toLowerCase() || m[3] !== ST.priceSay(it[1], ST.dnum(y, 5, 1))) bad('a price is wrong', l.t); }); }
+    if (oldies.length && !n) bad('no old-timer remembers what things cost', oldies.length); }
   // I26: a parent's diary on the day a rumor about their own child is on their mind does not believe it.
   { let r = (T.R || []).find((x) => !x.dead && !x.old && x.v && x.v[0] && x.v[0].w.length && P(x.v[0].w[0]) && P(x.v[0].w[0]).pa.some((id) => id >= 0 && P(id) && ST.here(P(id))));
     // (No such story going round in this town today: for this check only, a story's subject is given a parent in town,
@@ -1060,7 +1060,7 @@ ST.GUIDE.forEach((c, i) => draw('guide ' + c[0], () => UI.guide(A), () => { V.ar
       if (r.kn[par.id] == null) { r.kn[par.id] = 0; par.kn = (par.kn || []).concat([r.i]); }
       const txt = ST.rumorText(r, r.kn[par.id]).replace(/^The /, 'the ');
       let found = 0;
-      for (let d = T.day; d > T.day - 400 && !found; d--) { const ds = ST.diary(par, d, { day: d, hour: 23, min: 0 }); const l = ds.find((x) => x.t.indexOf(txt) >= 0); if (l) { found++; if (!/It isn’t true\.|I don’t believe a word of it\./.test(l.t)) bad('a parent believes the rumor about their own child', l.t); } }
+      for (let d = T.day; d > T.day - 400 && !found; d--) { const ds = ST.diary(par, d, { day: d, hour: 23, min: 0 }); const l = ds.find((x) => x.t.indexOf(txt) >= 0); /* (S10-A: the same words about another household of the same name are another story) */ if (l && ST.knows(par).some((x) => x.r !== r && ST.rumorText(x.r, x.ver).replace(/^The /, 'the ') === txt)) { found++; continue; } if (l) { found++; if (!/It isn’t true\.|I don’t believe a word of it\./.test(l.t)) bad('a parent believes the rumor about their own child', l.t); } }
       if (!found) bad('the parent never wrote about the rumor in 400 days', ST.full(par));
       if (had == null) { delete r.kn[par.id]; par.kn = hadKn; }
     }
@@ -3020,6 +3020,46 @@ ST.GUIDE.forEach((c, i) => draw('guide ' + c[0], () => UI.guide(A), () => { V.ar
   } catch (x) { bad('threw: ' + x.message + ' ' + (x.stack || '').split('\n').slice(1, 3).join(' ')); } finally { W.softOn = soft0; ST.T = T0; ST.C = C0; W.use(A); W.cache.clear(); }
   if (ST.pack() !== before) bad('the S9-C checks changed the town');
   console.log('S9-C: farms, the union and the strike, ' + n + ' checks.');
+}
+// S10-A (R68, R70, R71, R72): the weather book, floods and the buyout, world days, the draft and the stone.
+{
+  let n = 0; const bad = (w) => { fails++; console.log('FAIL S10-A: ' + w); }, ok = (m, x) => { n++; if (!x) bad(m); }, W = ST.W, before = ST.pack(), T0 = ST.T, C0 = ST.C, soft0 = W.softOn, BAD = /undefined|NaN|\[object|null/, flat = (h) => String(h).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
+  try {
+    const TC = ST.T = ST.unpack(ST.pack()), day = TC.day, y = ST.year(day), H2 = DA.harness(ST, TC, { quiet: true, day: day, hour: 23 }), P = (id) => TC.P[id], G = TC.live.map(P).filter((q) => ST.here(q) && ST.age(q, day) >= 25);
+    const dr = (nm, f, set) => { W.use(H2.A); W.cache.clear(); const k = JSON.stringify([H2.V.arg, H2.V.tab]); let h; try { h = H2.draw(nm, () => f(H2.A), () => { if (set) set(H2.V); }); } finally { const o = JSON.parse(k); H2.V.arg = o[0]; H2.V.tab = o[1]; } return flat(h); };
+    const mk = (o) => { const i = TC.eid++, e = Object.assign({ i: i, d: day, h: 9, m: 2, w: [], c: [], x: {}, p: -1 }, o); TC.E.push(e); TC.ei[i] = e; return i; };
+    const pk = TC.L.find((l) => l.k === 'park'), home = TC.L.find((l) => l.k === 'home' && l.hh.length), old = G.slice().sort((a, b) => a.b - b.b).find((q) => !q.back && !q.off && (q.arr || q.b) < ST.dnum(1969, 0, 1) && ST.year(q.b) < 1950) || null, men = G.filter((q) => q.sex === 'm'), g = G[0], g2 = G[1], fa = men[0];
+    // The weather page: the records and the last years.
+    TC.rec = { from: 1966, hi: [104, ST.dnum(1983, 6, 4)], lo: [-14, ST.dnum(1977, 0, 9)], snow: [21, ST.dnum(1996, 0, 7)], wetrun: [14, ST.dnum(1993, 6, 2)] }; for (let k = 1967; k < y; k++) TC.wyH[k] = k === 1983 ? 'hd0104/3' : TC.wyH[k] || 'mm170/20';
+    { const h = dr('s10a weather', (A2) => UI.weather(A2)); ok('the weather page has no records: ' + h.slice(-300), /Records since 1966/.test(h) && /104/.test(h) && /1983/.test(h) && /1996/.test(h) && !BAD.test(h)); ok('the weather page has no last years', h.indexOf(String(y - 1)) >= 0); }
+    // The Fourth and its history on the tile.
+    { let d4 = day; while (ST.ymd(d4).m !== 6 || ST.ymd(d4).d !== 4) d4++; const w0 = TC.wx, D0 = TC.day; TC.day = d4; TC.wx = Object.assign({}, w0, { hi: 103, lo: 74, k: 'sun', sf: 0 }); const H3 = DA.harness(ST, TC, { quiet: true, day: d4, hour: 15 }); W.use(H3.A); W.cache.clear(); const h = flat(H3.draw('s10a fourth', () => UI.town(H3.A))); ok('Today does not say it is the hottest July 4th since 1983: ' + W.wxPast(H3.A.now()), /ottest July 4th since 1983/.test(h)); TC.wx = w0; TC.day = D0; W.use(H2.A); W.cache.clear(); }
+    // Flooded, bought out, a green with a bench and a stone with names.
+    { const l = TC.L.find((x) => x.k === 'home' && x.z === 'creek') || home, f1 = mk({ k: 'flood', d: ST.dnum(1996, 3, 4), m: 4, x: { levee: 0 } }), f2 = mk({ k: 'flood', d: ST.dnum(2003, 4, 9), m: 4, x: { levee: 0 } }); TC.E.sort((a, b) => a.d - b.d || a.i - b.i); void f1; ST.kset(l, 'fl').fl = [2, TC.ei[f2].d]; const h = dr('s10a flooded', (A2) => UI.place(A2), (V2) => { V2.arg = l.i; }); ok('a house says nothing of the floods', /Flooded [\d, and]*1996[\d, and]*2003/.test(h)); }
+    const d1 = mk({ k: 'draftnight', w: men.slice(0, 3).map((q) => q.id), d: ST.dnum(1969, 11, 1), h: 20, m: 4, x: { n: 9, y: 0, low: 3, no: 12 } }), lost = TC.P.find((q) => q.d && q.sex === 'm');
+    const ka = mk({ k: 'killedaway', w: [lost.id], d: lost.d, h: 10, m: 5, c: [d1], x: { war: 'Vietnam' } }); TC.stone = [[lost.id, 1970, 'Vietnam', 0], [men[2].id, 1971, 'Vietnam', 1]];
+    const vote = mk({ k: 'vote', w: [g.id], m: 3, x: { k: 'buyout', pass: 1, y: [g.id], n: [] } }), bench = mk({ k: 'bench', w: [lost.id], p: pk.i, m: 3, h: 15, c: [vote], x: {} }); ST.kset(pk, 'bench').bench = [lost.id, bench];
+    { const h = dr('s10a park', (A2) => UI.place(A2), (V2) => { V2.arg = pk.i; }); ok('the park has no stone', /The names on the stone/i.test(h) && h.indexOf(ST.full(lost)) >= 0 && /issing/.test(h)); ok('the park has no bench', /bench/i.test(h)); ok('the park has a hole', !BAD.test(h)); }
+    // Where they were, on the Story tab, and where the town was, on the day's own page.
+    const wd = mk({ k: 'worldday', w: [], d: day - 3000, h: 9, m: 4, x: { k: 'towers', at: { [pk.i]: [g.id, g2.id] }, h: 40 } }), g0 = [g.arr, g.back, g.off]; g.arr = Math.min(g.arr || g.b, day - 4000);
+    { const h = dr('s10a story', (A2) => UI.person(A2), (V2) => { V2.arg = g.id; V2.tab = 'life'; }); ok('the Story tab does not say where they were: ' + h.slice(0, 400), /Where they were/.test(h) && !BAD.test(h)); }
+    { const h = dr('s10a worldday', (A2) => UI.event(A2), (V2) => { V2.arg = wd; }); ok('the day does not say where the town was: ' + h.slice(0, 500), /Where the town was/.test(h) && /At home 40/.test(h) && / 2 /.test(h) && !BAD.test(h)); }
+    { const h = dr('s10a lottery', (A2) => UI.event(A2), (V2) => { V2.arg = d1; }); ok('the lottery lists no numbers', !BAD.test(h) && /number/i.test(h)); }
+    [g.arr, g.back, g.off] = g0;
+    { const o0 = TC.flags.wxlet, rec = mk({ k: 'recordwx', w: [], d: day - 2, h: 15, m: 3, x: { k: 'hi', v: 104, was: 103, wasY: 1983 } }); TC.flags.wxlet = [g.id, rec, 1983]; let hit = 0; for (let s = 0; s < 60 && !hit; s++) { const o = ST.realTalk(g, G[2 + s % 20], { day: day, hour: 10, min: 0 }, s, (a) => a[0]); if (o && /I was here in 1983/.test(o.x[0])) hit = 1; } ok('nobody brings up the worse year', hit); TC.flags.wxlet = o0; }
+    // Every new kind, in words, on its page, in a diary and from Roger (who is quiet on the hard news).
+    const sv = mk({ k: 'drafted', w: [men[3].id], m: 3, d: day, c: [d1], x: { why: 'drafted', dn: 12 } }), dry = mk({ k: 'drought', w: [], m: 3 });
+    const EV = [d1, ka, vote && bench, wd, sv, ...['hi', 'lo', 'snow', 'wetrun'].map((k) => mk({ k: 'recordwx', m: 3, h: 15, x: { k: k, v: 21, was: 18, wasY: 1983 } })), ...ST.D.WORLDDAYS.map((w) => mk({ k: 'worldday', h: w[3], m: 4, x: { k: w[4], at: { [pk.i]: [g.id] }, h: 3 } })), mk({ k: 'wellsdry', w: [g.id], p: TC.L.find((l) => l.k === 'farm').i, m: 3, c: [dry], x: { n: 2 } }), mk({ k: 'wellsdry', w: [], m: 3, c: [dry], x: { n: 3 } }), ...ST.D.CREEKLOW.map((x, i) => mk({ k: 'creeklow', c: [dry], x: { f: i } })), mk({ k: 'dryend', c: [dry], x: { n: 3 } }),
+      mk({ k: 'boughtout', w: [g.id], p: home.i, c: [vote], x: { amt: 42000, to: home.i } }), mk({ k: 'boughtout', w: [g.id, g2.id], p: home.i, c: [vote], x: { no: 1, yrs: 31 } }), mk({ k: 'worldpeace', w: [g.id, g2.id], p: pk.i, h: 9, c: [wd] }), mk({ k: 'pulledstrings', w: [fa.id, men[1].id], c: [d1], x: { s: 1, k: 'draft' } }), mk({ k: 'ran', w: [men[1].id], m: 3, c: [d1], x: { pa: fa.id } }), mk({ k: 'missing', w: [men[2].id], m: 4, c: [sv], x: { war: 'Vietnam' } }), mk({ k: 'warhome', w: [men[3].id], m: 3, c: [sv], x: { war: 'Vietnam' } }), mk({ k: 'memorial', w: [lost.id], p: pk.i, m: 3, h: 10, c: [ka], x: { war: 'Vietnam', n: 1, first: 1, mia: 0 } }), mk({ k: 'memorial', w: [men[2].id], p: pk.i, m: 3, h: 10, c: [ka], x: { war: 'Vietnam', n: 2, first: 0, mia: 1 } })];
+    [false, true].forEach((soft) => { W.softOn = soft; W.cache.clear(); EV.forEach((i) => {
+      const e = TC.ei[i], x = ST.text(e), hl = W.headline(e); if (process.env.SHOW) console.log('  ' + x + ' | ' + hl);
+      if (!x || x === e.k || BAD.test(x) || !ST.CATMAP[e.k]) bad(e.k + ' reads “' + x + '”'); if (e.m >= 3 && (!hl || BAD.test(hl))) bad(e.k + ' has no headline');
+      if (BAD.test(dr('s10a event ' + e.k, (A2) => UI.event(A2), (V2) => { V2.arg = i; }))) bad(e.k + '’s page shows a hole');
+      const fp = e.w.slice(0, 3).map((id) => (P(id).d ? '' : ST.diary(P(id), e.d, { day: day, hour: 23 }).map((z) => z.t).join(' '))).join(' '); if (BAD.test(fp)) bad(e.k + '’s diary reads “' + fp + '”');
+      const say = W.catchSay({ kind: 'one', e: e, evs: [e], key: 'k' + e.k }, 0); if (!say || !say.text || BAD.test(say.text)) bad(e.k + ': Roger says ' + (say && say.text)); if (/^(killedaway|missing|drafted)$/.test(e.k) && say.text.length > 40) bad(e.k + ': Roger is not quiet: ' + say.text); n++; }); });
+  } catch (x) { bad('threw: ' + x.message + ' ' + (x.stack || '').split('\n').slice(1, 3).join(' ')); } finally { W.softOn = soft0; ST.T = T0; ST.C = C0; W.use(A); W.cache.clear(); }
+  if (ST.pack() !== before) bad('the S10-A checks changed the town');
+  console.log('S10-A: the weather book, floods, world days, the draft and the stone, ' + n + ' checks.');
 }
 fails += H.fails; drawn += H.drawn;
 console.log(drawn + ' screens drawn.');

@@ -430,6 +430,7 @@
     if (l.k === 'home' && ST.W && ST.W.houseFamilies) {
       const mk = ST.W.houseMarks(l), fam = ST.W.houseFamilies(l);
       let c = l.cd != null ? kv('Condition', (l.cd > 75 ? 'Well kept' : l.cd > 50 ? 'Lived in' : l.cd >= 35 ? 'Showing its age' : '<span class="tag role" style="margin-left:0">Needs work</span>')) : '';
+      const fln = ST.W.floodLine(l); if (fln) c += '<div class="krow">' + btn('event', fln.ev, 'nm', esc(fln.t)) + '</div>'; // (S10-A, R72)
       c += mk.map((m) => '<div class="krow">' + (m.ev > 0 ? btn('event', m.ev, 'nm', esc(m.t)) : esc(m.t)) + (m.s ? ' <span class="tag sec">Only you know</span>' : '') + '</div>').join('');
       // Who can see whose porch (S6-B, D85), and a hedge put up after a fight.
       const wn = ST.W.window ? ST.W.window(l) : null;

@@ -397,6 +397,17 @@
     const out = [], n = {}; (T.gr || []).forEach((g) => { n[g[0]] = (n[g[0]] || 0) + 1; const p = T.P[g[0]]; if (!p || !p.d || !p.bur) out.push({ who: p ? [p.id] : [], what: nm(p) + ' has a grave and is not buried there' }); });
     T.P.forEach((p) => { if (p.d && p.bur && n[p.id] !== 1) out.push({ who: [p.id], what: nm(p) + ' has ' + (n[p.id] || 'no') + (n[p.id] > 1 ? ' graves' : ' grave') }); }); return out;
   });
+  // S10-A (R68, R71, R72): draft numbers, the stone in Founders Park, the weather book and the lots the creek won.
+  law('b-draft', 'b', 'Only men born from 1944 to 1953 have a draft number, from 1 to 366', 16, 'state', (T) => T.P.filter((p) => p.dn && (p.sex !== 'm' || !(p.dn >= 1 && p.dn <= 366) || yr(p.b) < 1944 || yr(p.b) > 1953)).map((p) => ({ who: [p.id], what: nm(p) + ', born in ' + yr(p.b) + ', has draft number ' + p.dn })));
+  law('p-stone', 'p', 'The stone in the park names those lost in a war, once each', 16, 'state', (T) => {
+    const out = [], n = {}; (T.stone || []).forEach((s) => { const p = T.P[s[0]]; n[s[0]] = (n[s[0]] || 0) + 1; if (n[s[0]] === 2) out.push({ who: [s[0]], what: nm(p) + '’s name is on the stone twice' }); if (!s[3] && !(p && p.d)) out.push({ who: [s[0]], what: nm(p) + ' is on the stone and is alive' }); }); return out;
+  });
+  law('p-bought', 'p', 'Nobody lives on a lot the town bought back from the creek', 16, 'state', (T) => T.L.filter((l) => l.bo != null && (l.k !== 'park' || (l.hh || []).length)).map((l) => ({ who: [], what: 'the lot on ' + l.st + ' the town bought back is ' + (l.k === 'park' ? 'lived on' : 'not a park') })));
+  law('t-weather-book', 't', 'Every year since the town began to write it down has its weather', 16, 'state', (T) => {
+    const out = [], r0 = T.rec; if (!r0 || !T.wyH || !T.wy) return [{ who: [], what: 'nobody keeps the weather' }];
+    for (let y = r0.from + 1; y < T.wy.y; y++) if (!/^[cmh][dmw][0-3](-?\d*\/-?\d*)?$/.test(T.wyH[y] || '')) out.push({ who: [], what: 'the weather of ' + y + ' is not written down' });
+    ['hi', 'lo', 'snow', 'wetrun'].forEach((k) => { if (r0[k] && r0[k][1] > T.day) out.push({ who: [], what: 'a weather record is from ' + yr(r0[k][1]) + ', which has not come yet' }); }); return out;
+  });
   // S9-C (R52, R54): what is owed on a farm, and who is out on strike.
   law('m-farm-debt', 'm', 'Only the family that has a farm owes on its land', 15, 'state', (T) => {
     const has = {}; T.L.forEach((l) => { if (l.k === 'farm' && l.biz && !l.biz.closed && !l.corp && l.fh >= 0) has[l.fh] = 1; });

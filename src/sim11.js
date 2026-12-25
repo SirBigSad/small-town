@@ -158,7 +158,7 @@
   // takes it on. Those who served get a flag.
   const kinIds = (p) => p.kids.concat(p.pa, ST.sibs(p), p.wid0 != null ? [p.wid0] : [], p.sp >= 0 ? [p.sp] : []);
   const cares = (T, q, p) => { if (!q || q.d || q.aw || ageAt(q, T.day) < 12) return false; const r = q.r[p.id]; if (r && r[0] > 20) return true; const g = q.gl; if (g) for (let i = 0; i < g.length; i++) if (g[i][0] === p.id && g[i][1] > 30) return true; return false; };
-  ST.served = (p) => !!((p.sh && p.sh.indexOf('Served, then came home') >= 0) || p.awWhy === 'enlisted' || p.awWhy === 'stayed away after the service');
+  ST.served = (p) => !!((p.sh && p.sh.indexOf('Served, then came home') >= 0) || p.awWhy === 'enlisted' || p.awWhy === 'stayed away after the service' || p.awWhy === ST.MISSW);
   // Who comes to a grave: the first of the family who still cares, else whoever took it on. Pure.
   const tender = (T, g) => {
     const p = T.P[g[0]]; if (!p) return -1;
@@ -316,7 +316,7 @@
   const project = (C) => {
     const T = ST.T;
     for (let i = 0; i < T.live.length; i++) {
-      const p = T.P[T.live[i]]; if (C.day - p.b < 3287 || C.day - p.b > 6430 || Math.floor(ST.hashK(T.seed, p.id, C.y, 'fp') * 26) + 3 !== C.d || !kidOk(p, C.day)) continue;
+      const p = T.P[T.live[i]]; if (p.fp && C.day - p.fp.d > 300) p.fp = null; /* (S10-A: someone back in town with last year's animal) */ if (C.day - p.b < 3287 || C.day - p.b > 6430 || Math.floor(ST.hashK(T.seed, p.id, C.y, 'fp') * 26) + 3 !== C.d || !kidOk(p, C.day)) continue;
       if (farmHome(T, p)) { if (ch(0.55)) begin(p, animal(p)); continue; }
       const hb = p.hb || {}, k = hb.quilt > 15 ? 'quilt' : hb.garden > 15 ? 'garden' : ''; if (k && ch(0.4)) begin(p, k);
     }
@@ -329,7 +329,7 @@
   const fairPl = () => { const l = ST.firstLot('park'); return l ? l.i : undefined; };
   // Thursday: the judging. The best of the animals is grand champion (skill and luck); a quilt or a garden when there is none.
   const judging = (C) => {
-    const T = ST.T, b = ST.fairBook(T, C.y), kids = T.live.map(P).filter((p) => p.fp && kidOk(p, C.day));
+    const T = ST.T, b = ST.fairBook(T, C.y), kids = T.live.map(P).filter((p) => p.fp && T.ei[p.fp.ev] && kidOk(p, C.day));
     const past = (p, y) => { let v = 0; for (let n = 1; n <= y; n++) { const o = T.fy[C.y - n]; if (o && o.champ === p.id) v += n === 1 ? 45 : 25; } return v; }; // (last year's champion seldom wins again)
     const sc = (p) => -past(p, 6) + (LIVE[p.fp.k] ? p.t[TR.kind] * 0.4 + p.t[TR.amb] * 0.5 + (farmHome(T, p) ? 12 : 0) + (p.fp.k === 'steer' ? 6 : 0) : (p.hb && p.hb[p.fp.k]) || 0) + ageAt(p, C.day);
     const an = kids.filter((p) => LIVE[p.fp.k]), rk = X.ranked(an.length ? an : kids, sc, 50), w = rk[0];
@@ -481,7 +481,7 @@
   // at 1,200 one farm would be worth ten houses of this town and no month's crop could ever pay for it.
   const ACRE = 100;
   const isFarm = (l) => l.k === 'farm', openFarm = (l) => isFarm(l) && !!l.biz && !l.biz.closed;
-  ST.landV = (l, day) => { const T = ST.T, y = ST.year(day != null ? day : ST.C ? ST.C.day : T.day); return Math.round((l.ac || 0) * ACRE * ST.WY(y).land * (T.droughtY === y ? 0.85 : 1)); };
+  ST.landV = (l, day) => { const T = ST.T, y = ST.year(day != null ? day : ST.C ? ST.C.day : T.day); return Math.round((l.ac || 0) * ACRE * ST.WY(y).land * (ST.dryY(T) === y ? 0.85 : 1)); };
   const acres = (T, l) => 80 + Math.floor(ST.hashK(T.seed, l.i, 'ac') * 400);
   // A new hand on the land (ST.openBiz, sim1.js, and a sale to someone who worked it, ST.succeed): its name goes on the mailbox.
   ST.farmName = (l, p) => { const T = ST.T; if (l.sold != null) ST.kdel(l, 'sold'); if (!l.ac) ST.kset(l, 'ac').ac = acres(T, l); if (l.corp) ST.kset(l, 'corp').corp = 0; const o = l.fh >= 0 ? T.H[l.fh] : null; if (o && (!p || o.i !== p.hh)) clear(o); /* (what the last ones owed is settled with the sale) */ if (p && l.fam !== p.ln) { ST.kset(l, 'fam').fam = p.ln; ST.kset(l, 'fs').fs = ST.C.day; } ST.kset(l, 'fh').fh = p ? p.hh : -1; };
@@ -506,7 +506,7 @@
       if (!h.fd) delete h.why.land;
     }
     const room = (0.08 + o.t[TR.amb] / 100 * 0.55) * V - (h.fd || 0);
-    if (up > 1.035 && T.droughtY !== y && !T.econ.rec && room > V * 0.05 && ch(0.14)) {
+    if (up > 1.035 && ST.dryY(T) !== y && !T.econ.rec && room > V * 0.05 && ch(0.14)) {
       const amt = Math.round(Math.min(room, V * 0.15) / 100) * 100; ST.mv('in', null, 'b', l, amt, 'landloan'); ST.mv('b', l, 'out', null, amt, 'machinery');
       const add = l.ac < 900 ? 10 + ri(4) * 10 : 0; l.ac += add; ST.kset(h, 'fd').fd = Math.round((h.fd || 0) + amt); b.q = clamp(b.q + 2, 10, 98); V = ST.landV(l);
       if (h.why.land == null || !T.ei[h.why.land]) h.why.land = X.hold(ev('landloan', [o.id], { m: 1, p: l.i, c: kc(T, [o.why.biz, b.ev, T.foundEv]).slice(0, 1), x: { ac: add, amt: amt }, f: 0 }));
@@ -541,7 +541,7 @@
   // they stand in the yard, nobody bids more than a penny, and the farm goes back to its family ('pennyauction').
   const farmLost = (T, l, o, h, C, V) => {
     const m0 = X.bankMgr(), mgr = m0 >= 0 && h.m.indexOf(m0) < 0 ? P(m0) : null;
-    const e = X.hold(ev('farmauction', mgr ? [o.id, mgr.id] : [o.id], { m: 3, h: 10, p: l.i, c: kc(T, [h.why.land, recentE(T, T.droughtEv, 3), T.econ.rec, h.why.broke, o.why.biz, l.biz.ev, T.foundEv]).slice(0, 3), x: { ac: l.ac, fam: l.fam, fd: h.fd, v: V, y: l.fs > 0 ? ST.year(l.fs) : 0 }, f: -3 }));
+    const e = X.hold(ev('farmauction', mgr ? [o.id, mgr.id] : [o.id], { m: 3, h: 10, p: l.i, c: kc(T, [h.why.land, recentE(T, ST.dryEv(T), 3), T.econ.rec, h.why.broke, o.why.biz, l.biz.ev, T.foundEv]).slice(0, 3), x: { ac: l.ac, fam: l.fam, fd: h.fd, v: V, y: l.fs > 0 ? ST.year(l.fs) : 0 }, f: -3 }));
     ST.mem(o, e, -3);
     const pals = T.live.map(P).filter((q) => q !== mgr && q.hh !== o.hh && ageAt(q, C.day) >= 21 && ageAt(q, C.day) < 80 && !q.ill && !q.jail && q.t[TR.kind] > 45 && ST.aff(q, o) > 20);
     if (pals.length >= 6 && ch(0.35 * (ST.TEST.penny || 1))) {

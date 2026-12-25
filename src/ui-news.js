@@ -146,6 +146,9 @@
     if (e.k === 'unionvote' && e.x.yes && e.x.yes.length) h += UI.faceCard(A, 'Voted yes', e.x.yes);
     if (e.k === 'harvestbee' || e.k === 'pennyauction') h += UI.faceCard(A, e.k === 'harvestbee' ? 'Who came' : 'Stood in the yard', e.w.slice(1));
     if (e.k === 'strike' || e.k === 'strikeend') { const s0 = e.k === 'strike' ? e.i : (e.c || [])[0], cr = ST.T.E.filter((x) => x.k === 'crossed' && x.c.indexOf(s0) >= 0 && ST.visible(x, now)).map((x) => x.w[0]); h += cr.length ? UI.faceCard(A, 'Crossed the line', cr) : ''; }
+    // A day the whole country stopped (S10-A, R70): where everybody was, the fullest places first.
+    if (e.k === 'worldday' && e.x.at) { const pls = Object.keys(e.x.at).map(Number).filter((i) => ST.T.L[i]).sort((x, y) => e.x.at[y].length - e.x.at[x].length || x - y); h += LOOK.label('Where the town was') + '<div class="card">' + '<div class="kv"><span>At home</span><b>' + ST.num(e.x.h || 0) + '</b></div>' + pls.slice(0, UI.lim(A, 8)).map((i) => btn('place', i, 'kv', '<span>' + esc(ST.plName(ST.T.L[i]).replace(/^./, (c) => c.toUpperCase())) + '</span><b>' + e.x.at[i].length + '</b>')).join('') + '</div>'; }
+    if (e.k === 'draftnight') { const ns = e.w.map(P).filter((q) => q && q.dn); if (ns.length) h += LOOK.label('The lowest numbers') + '<div class="card">' + ns.map((q) => btn('person', q.id, 'kv', '<span>' + esc(ST.full(q)) + '</span><b>' + q.dn + '</b>')).join('') + '</div>'; }
     // Why the bid was so high, and what is in the time capsule (S9-B, R60, R65).
     if (e.k === 'auction') { const y = ST.W.bidWhy(e); if (y) h += '<div class="card"><div class="ctext">' + esc(y) + '</div></div>'; }
     if (e.k === 'capsule' || e.k === 'capsuleopen') h += UI.capCard(A, e);

@@ -117,8 +117,14 @@
   };
   const placeMore2 = (A, l) => {
     const T = ST.T, now = A.now(), b = l.biz; let h = '';
+    // Water marks, the houses the town bought out, a bench, and the stone (S10-A, R68, R72).
+    const fl = l.k === 'home' ? null : ST.W.floodLine(l);
+    if (l.bo && T.ei[l.bo]) h += '<div class="card"><div class="ctitle">A house stood here</div><p class="ctext">' + esc('The town bought it out after ' + (T.ei[l.bo] ? 'the council voted in ' + ST.year(T.ei[l.bo].d) : 'the floods') + ', and let the grass grow.') + '</p>' + btn('event', l.bo, 'wide', 'The vote') + '</div>';
+    if (fl) h += '<div class="list">' + btn('event', fl.ev, 'kv', '<span>' + esc(fl.t) + '</span>') + '</div>';
+    if (l.bench && P(l.bench[0])) h += '<div class="list">' + btn('event', l.bench[1], 'kv', '<span>' + esc('A bench with ' + ST.full(P(l.bench[0])) + '’s name on it') + '</span>') + '</div>';
+    if (l.k === 'park' && !l.bo && l === ST.firstLot('park')) { const st = ST.W.stone(); if (st.length) h += shead('The names on the stone') + '<div class="list">' + st.map((s) => btn('person', s.id, 'kv', '<span>' + esc(ST.full(P(s.id))) + '</span><b>' + esc((s.war ? s.war.replace(/^the /, 'The ') + ', ' : '') + s.y + (s.mia ? ', missing' : '')) + '</b>')).join('') + '</div>'; }
     // The fair is held in the park (S9-B, R60): who won what, year by year.
-    if (l.k === 'park') { const n = UI.lim(A, 5), fs = ST.W.fairs(400); if (fs.length) h += shead('Won at the fair') + '<div class="list">' + fs.slice(0, n).map((f) => '<div class="krow"><span class="lbl">' + f.y + '</span> ' + f.parts.map((x) => btn('person', x[0], 'nm', esc(ST.full(P(x[0])))) + ' <span class="mut">' + esc(x[1]) + '</span>').join(', ') + '</div>').join('') + '</div>' + UI.moreBtn(A, fs.length, 5, 'fairs'); }
+    if (l.k === 'park' && !l.bo) { const n = UI.lim(A, 5), fs = ST.W.fairs(400); if (fs.length) h += shead('Won at the fair') + '<div class="list">' + fs.slice(0, n).map((f) => '<div class="krow"><span class="lbl">' + f.y + '</span> ' + f.parts.map((x) => btn('person', x[0], 'nm', esc(ST.full(P(x[0])))) + ' <span class="mut">' + esc(x[1]) + '</span>').join(', ') + '</div>').join('') + '</div>' + UI.moreBtn(A, fs.length, 5, 'fairs'); }
     if (b && !b.pub && !b.closed && l.k !== 'mill' && l.k !== 'farm') h += '<div class="card">' + kv('Prices', (b.pr || 100) > 106 ? 'High, and people grumble' : (b.pr || 100) < 95 ? 'Cheap' : 'Fair') + kv('Trade this month', Math.round(X.trade(l) * 100) + '% of normal') + (T.leak > 4000 && l.k === 'grocery' ? kv('Going to Milford instead', money(T.leak) + ' a month, town-wide') : '') + '</div>';
     if (l.k === 'hall') {
       const B = T.bud, lastDay = ST.dnum(ST.year(T.day) - 1, 11, 31), seats = T.council.seats.map(P), cnt = { old: 0, grow: 0, swing: 0 }; seats.forEach((p) => { cnt[X.lean(p)]++; });
@@ -482,6 +488,10 @@
     // The last two weeks, a letter a day from the town's weather log.
     const past = []; for (let d = now.day - 13; d <= now.day; d++) { const c = ST.wxOn(d); if (c) past.push(c); }
     if (past.length >= 3) h += shead('The last two weeks') + '<div class="card"><p class="ctext">' + esc(ST.W.wxLately(past)) + '</p></div>';
+    // The town's own records, and what the last years were like (S10-A, R71).
+    const rc = ST.W.records(), ys = ST.W.years(8), wp = ST.W.wxPast(now);
+    if (rc.length) h += shead('Records since ' + T.rec.from) + '<div class="card">' + (wp ? '<p class="ctext ink">Today: ' + esc(wp) + '.</p>' : '') + rc.map((x) => kv(x[0], esc(x[1]) + ' · ' + esc(x[3]))).join('') + '</div>';
+    if (ys.length) h += shead('The last years') + '<div class="card">' + ys.map((x) => kv(String(x[0]), esc(x[1]))).join('') + '</div>';
     h += shead('The worst on record') + (st.length ? '<div class="list">' + st.slice(0, 8).map((e) => erow(e, now, true)).join('') + '</div>' : '<div class="note">No great storms yet. The old-timers say it’s coming.</div>');
     return h;
   };
