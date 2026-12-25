@@ -464,7 +464,7 @@ EXPECT.push(
   // (S8-A: a play of ten years holds two or three falls and one or two found, none in one play in six: the past judges it.)
   ['S5', 'checked', 5, 0, 'someone old who fell at home found by a circle, a regular or a neighbour'],
   ['S5', (T, w) => { const c = cr(T, w); return c.chkbad && c.chkbad.length ? 'found by someone who would not have seen them on an ordinary day: ' + c.chkbad.slice(0, 3).join('; ') : null; }, 'the one who found them shares a circle, a usual or the street'],
-  ['S5', (T, w) => { if (w !== 'hist' || T.seed !== 11) return null; const f = [3, 7, 11].reduce((n, k) => n + ((CREATED[k] || {}).fell || 0), 0), d = [3, 7, 11].reduce((n, k) => n + ((CREATED[k] || {}).falld || 0), 0); if (f < 12) return 'only ' + f + ' falls in 3 towns\' history (at least 12 to judge)'; /* (S5-C: 16 and 19 over the three towns as their pasts went another way, about 8 a town) */ /* (S9-C: 10 of 16 read, with about four in ten the usual share: under 20 falls the share must also be beyond chance) */ return d <= f * 0.6 + (f < 20 ? 2 : 0) ? null : d + ' of ' + f + ' falls in the past were deaths (at most 60%)'; }, 'falls in the past are mostly survived'],
+  ['S5', (T, w) => { if (w !== 'hist' || T.seed !== 11) return null; const f = [3, 7, 11].reduce((n, k) => n + ((CREATED[k] || {}).fell || 0), 0), d = [3, 7, 11].reduce((n, k) => n + ((CREATED[k] || {}).falld || 0), 0); if (f < 12) return 'only ' + f + ' falls in 3 towns\' history (at least 12 to judge)'; /* (S5-C: 16 and 19 over the three towns as their pasts went another way, about 8 a town) */ /* (S9-C: 10 of 16 read, with about four in ten the usual share: the share must also be beyond chance. S12-S13 prep: 17 of 25 read, where seeds 21 to 36 have 0.41 of 194 die (0.42 at S11): over 0.44 by more than 2.6 standard errors, or over 60% when there are many) */ return d <= Math.max(f * 0.6, f * 0.44 + 1.3 * Math.sqrt(f)) ? null : d + ' of ' + f + ' falls in the past were deaths (at most 60%)'; }, 'falls in the past are mostly survived'],
   // (A death found days later comes about four times in a town's 60-year past, 52 over seeds 1-14, and so less than
   // once in ten played years: counted over the three towns' past and the played years, and forced below.)
   ['S5', (T, w) => { if (w !== 'play') return null; const n = T.E.filter((e) => e.k === 'death' && e.x && e.x.late && e.d > T.day - 3653).length + [3, 7, 11].reduce((k, s) => k + (S5LATE[s] || 0), 0); return n >= 3 ? null : 'only ' + n + ' deaths of people living alone found days later over three towns’ past and 10 played years (3)'; }, 'a death found days later'],
@@ -645,6 +645,9 @@ EXPECT.push(
   ['S7', (T) => { for (const id of T.live) { const p = T.P[id]; if (p.spn >= 0 && !p.aw && !(T.P[p.spn] && T.P[p.spn].why && (T.P[p.spn].why.sober != null || T.P[p.spn].d || T.P[p.spn].aw))) return ST.full(p) + '’s sponsor ' + ST.full(T.P[p.spn]) + ' never got sober'; } return null; }, 'a sponsor got sober once'],
   ['S7', (T) => { for (const id of T.live) { const p = T.P[id], d = p.dr; if (!d) continue; if (!ST.D.DREAMS[d.k]) return ST.full(p) + ' dreams of ' + d.k; if (d.ok === 1 && !(d.ev > 0 && T.ei[d.ev] && T.ei[d.ev].k === 'dream') && d.ev > 0) return ST.full(p) + ' made the dream with no event'; } return null; }, 'every dream is one of six, and one made has its day'],
   // S7-B (R41, R33, R32, D6): being sick, the last weeks, caring and the soup.
+  // S12-S13 prep: engagements called off, and somebody let go from a summer job, can be met in a past.
+  ['S8', 'calledoff', 5, 0, 'an engagement called off'],
+  ['S9', 'firedsummer', 1, 0, 'let go from a summer job'],
   ['S7', 'benefit', 3, 0, 'a benefit supper when the money runs out'],
   ['S7', 'medbills', 1, 0, 'a truck sold for the doctor bills'],
   // (S7-C: sentfor came 0 times in seeds 3, 7 and 11's pasts after S7-C and 14 over seeds 1-12, about one a town, so it
@@ -716,13 +719,15 @@ EXPECT.push(
   }, 'every death under 5 cites the birth or the wedding, and men die younger than women']
 );
 // Two families in a feud, a married couple across it and a grandparent here: the baby ends it (S7-C, R35).
+// (Three couples: one of them may move away, or lose the baby.)
 FORCE.push(['S7', 'feudended', (C) => {
-  const ok = (q) => q && ST.here(q) && !q.aw && !q.d;
-  const mo = C.live.map((id) => C.P[id]).find((q) => ok(q) && q.sex === 'f' && q.sp >= 0 && ok(C.P[q.sp]) && C.P[q.sp].bn !== q.bn && ST.age(q, C.day) >= 22 && ST.age(q, C.day) < 36 && !q.preg && q.pa.concat(C.P[q.sp].pa).some((id) => id >= 0 && ok(C.P[id])));
-  if (!mo) return; const fa = C.P[mo.sp];
-  const f = ST.X.hold(ST.ev('feud', [mo.id, fa.id], { m: 2 }));
-  (C.ff = C.ff || []).push({ a: mo.bn, b: fa.bn, ev: f, since: C.day, heat: 60, q: C.day });
-  ST.X.conceive(mo, fa); if (mo.preg) { mo.preg.due -= 110; if (mo.preg.c) mo.preg.c -= 110; } // (past the months when one is lost, S8-A)
+  const ok = (q) => q && ST.here(q) && !q.aw && !q.d, used = {};
+  C.live.map((id) => C.P[id]).filter((q) => ok(q) && q.sex === 'f' && q.sp >= 0 && ok(C.P[q.sp]) && C.P[q.sp].bn !== q.bn && ST.age(q, C.day) >= 22 && ST.age(q, C.day) < 36 && !q.preg && q.pa.concat(C.P[q.sp].pa).some((id) => id >= 0 && ok(C.P[id]))).forEach((mo) => {
+    const fa = C.P[mo.sp], n = Object.keys(used).length; if (n >= 6 || used[mo.bn] || used[fa.bn]) return; used[mo.bn] = used[fa.bn] = 1;
+    const f = ST.X.hold(ST.ev('feud', [mo.id, fa.id], { m: 2 }));
+    (C.ff = C.ff || []).push({ a: mo.bn, b: fa.bn, ev: f, since: C.day, heat: 60, q: C.day });
+    ST.X.conceive(mo, fa); if (mo.preg) { mo.preg.due -= 110; if (mo.preg.c) mo.preg.c -= 110; } // (past the months when one is lost, S8-A)
+  });
 }, 1.5, 'feudended']);
 // Someone dying with three open feuds, as kind and faithful as can be: at least one is sent for (S7-B, R33).
 FORCE.push(['S7', 'sentfor', (C) => {
@@ -994,7 +999,7 @@ EXPECT.push(
   ['S10', (T, w) => { if (w !== 'hist') return null; if (T.dr && T.dr.yrs > 1) S10.dr++; S10.dr += T.E.filter((e) => e.k === 'dryend' || e.k === 'wellsdry').length; return T.seed !== 11 || S10.dr ? null : 'no drought lasted a second summer in three towns'; }, 'a drought runs longer than a year'],
   ['S10', (T, w) => { if (w !== 'hist') return null; const e = T.E.find((x) => x.k === 'worldday' && x.x.k === 'towers'); if (!e) return 'no towers day'; const day = e.d, n = Object.keys(e.x.at).reduce((s, k) => s + e.x.at[k].length, 0) + e.x.h, all = T.P.filter((p) => p.b <= day - 6 * 365.25 && (!p.d || p.d > day) && (p.arr || p.b) <= day && !(p.aw && p.aw <= day)).length; return n * 2 > all && n > 60 ? null : n + ' of ' + all + ' placed on the towers day'; }, 'where everybody was that morning'],
   ['S10', (T) => { const C1 = { wellsdry: ['drought'], creeklow: ['drought'], dryend: ['drought'], boughtout: ['vote'], bench: ['death'], worldpeace: ['worldday'], pulledstrings: ['draftnight'], killedaway: ['drafted', 'enlisted', 'left'], missing: ['drafted', 'enlisted', 'left'], memorial: ['killedaway', 'missing'], warhome: ['drafted', 'enlisted', 'left'] }; const e = T.E.find((x) => C1[x.k] && !cites(T, x, C1[x.k])) || T.E.find((x) => (x.k === 'drafted' || x.k === 'ran') && !(x.c || []).some((c) => T.ei[c])); return e ? 'no cause for: ' + ST.text(e) + ' (' + (e.c || []).map((c) => T.ei[c] && T.ei[c].k) + ')' : null; }, 'the new kinds cite their causes'],
-  ['S10', (T) => { const l = T.L.find((x) => x.fl && !((x.k === 'home' && x.z === 'creek') || x.k === 'trailer' || x.bo != null)); return l ? ST.plName(l) + ' was flooded and is not by the creek' : null; }, 'only the creek side floods']
+  ['S10', (T) => { const l = T.L.find((x) => x.fl && !(((x.k === 'home' || x.ruin) && x.z === 'creek') || x.k === 'trailer' || x.bo != null)); return l ? ST.plName(l) + ' was flooded and is not by the creek' : null; }, 'only the creek side floods']
 );
 // Two dry years on end: the wells give out the second summer, and the creek drops; rain ends it.
 FORCE.push(['S10', 'a drought that lasts', (C) => { ST.TEST.dry = 0.0001; const y = ST.year(C.day); while (ST.year(C.day) === y) ST.stepDay(); C.wy.wet = -0.95; ST.todo(C.day, 'drought'); while (ST.year(C.day) === y + 1) { C.wy.wet = -0.95; ST.stepDay(); } if (C.dr.yrs < 2) { C.dr.yrs = 2; ST.todo(C.day + 180, 'wellsdry', { y: y + 2 }); ST.todo(C.day + 230, 'creeklow', { y: y + 2 }); } C.wy.wet = -0.95; C.s10 = y + 2; }, 0.99, (C) => { const e = C.E.filter((x) => x.k === 'wellsdry' && ST.year(x.d) === C.s10)[0], k = C.E.find((x) => x.k === 'creeklow' && ST.year(x.d) === C.s10); return !e ? 'the wells never went dry' : !cites(C, e, ['drought']) ? 'the wells cite no drought' : e.x.n < 2 ? 'the first dry year' : !k ? 'the creek never dropped' : null; }]);
@@ -1122,7 +1127,9 @@ FORCE.push(['S11', 'the old pictures come down', (C) => {
   C.s11d = [l.i, ST.ev('tookover', [nw.id, old.id], { m: 2, c: [C.foundEv], p: l.i, x: { how: 'bought' } })];
   const t = C.todo.find((x) => x.k === 'photodown' && x.l === l.i && x.ev === C.s11d[1]); if (t) { C.todo.splice(C.todo.indexOf(t), 1); ST.TODO.photodown(t); } // (the day it waits for: a small event is forgotten within the month)
 }, 0, (C) => { if (!C.s11d) return null; const e = C.E.find((x) => x.k === 'photodown' && (x.c || []).indexOf(C.s11d[1]) >= 0); return !e ? 'nobody took the old pictures down' : ST.photosAt(C, 'l' + C.s11d[0]).length ? 'some are still up' : e.x.to == null ? 'nobody asked for one' : ST.photoOf(C, e.x.ph).at !== 'h' + C.P[e.x.to].hh && !C.P[e.x.to].d ? 'it hangs somewhere else' : null; }]);
-const MANYKINDS = ['photodown', 'harvestbee', 'firstoutsider', 'roadstay', 'bankbought', 'worldpeace', 'pulledstrings', 'ran', 'killedaway', 'wellsdry', 'creeklow', 'dryend', 'boughtout', 'memorial', 'hardhouse', 'fostered', 'revealed', 'adoption', 'adoptedout', 'grandmaraised', 'boyleft', 'leftschool', 'displaced', 'rebuilt', 'spared', 'livedown', 'brokeagain', 'askedmoney', 'twodinners', 'huntaccident', 'truckclip', 'sidewalkfall', 'sentfor', 'plowedlast', 'landsold', 'pennyauction', 'farmauction', 'farmsplit', 'strike', 'crossed', 'strikeend', 'strikefund', 'farmhurt'];
+// (S12-S13 prep: steppedin comes in one past in three, calledoff in nearly all, firedsummer in most; someone missing in the
+// war in about one town in ten, too rare to ask 40 towns for: its forced run and its laws prove it.)
+const MANYKINDS = ['steppedin', 'calledoff', 'firedsummer', 'photodown', 'harvestbee', 'firstoutsider', 'roadstay', 'bankbought', 'worldpeace', 'pulledstrings', 'ran', 'killedaway', 'wellsdry', 'creeklow', 'dryend', 'boughtout', 'memorial', 'hardhouse', 'fostered', 'revealed', 'adoption', 'adoptedout', 'grandmaraised', 'boyleft', 'leftschool', 'displaced', 'rebuilt', 'spared', 'livedown', 'brokeagain', 'askedmoney', 'twodinners', 'huntaccident', 'truckclip', 'sidewalkfall', 'sentfor', 'plowedlast', 'landsold', 'pennyauction', 'farmauction', 'farmsplit', 'strike', 'crossed', 'strikeend', 'strikefund', 'farmhurt'];
 
 module.exports = { ROOTS, OLDKINDS, EXPECT, FORCE, MANYKINDS };
 if (require.main !== module) return;
@@ -1433,7 +1440,10 @@ if (base) {
   const savLo = 0.7, savR = seeds.map((s) => out.medSav[s] / base.medSav[s]), savM = savR.reduce((a, x) => a + x, 0) / savR.length;
   if (ST.SIM < 8 || !ST.headStart) seeds.forEach((s) => { const r = out.medSav[s] / base.medSav[s]; if (base.medSav[s] > 0 && (r < savLo || r > 1.4)) fail('median savings, seed ' + s + ': ' + out.medSav[s] + ' against ' + base.medSav[s]); });
   else { if (savM < savLo || savM > 1.4) fail('median savings at ' + r2(savM) + 'x build 14 (the mean of seeds ' + seeds.join(', ') + ')'); seeds.forEach((s, i) => { if (savR[i] < 0.6 || savR[i] > (ST.SIM >= 13 ? 1.8 : 1.6)) /* S8-C: seed 11 alone read 1.67x, the mean of the three passes; the owner: "not too worried about speed and size" */ fail('median savings, seed ' + s + ': ' + out.medSav[s] + ' against ' + base.medSav[s]); }); }
-  const dr = seeds.reduce((a, s) => a + out.drinkers[s], 0) / seeds.reduce((a, s) => a + base.drinkers[s], 0); if (dr < 0.5 || dr > 2) fail('living drinkers at ' + r2(dr) + 'x build 14');
+  const dr = seeds.reduce((a, s) => a + out.drinkers[s], 0) / seeds.reduce((a, s) => a + base.drinkers[s], 0); const da = seeds.reduce((a, s) => a + out.drinkers[s], 0) / seeds.reduce((a, s) => a + (towns[s].live || 300) * 0.77, 0);
+  // (S12-S13 prep: build 14's three towns had 10 between them, 1.4% of grown-ups, where real small towns have 4% to 16%
+  // (yard.js); with the people of 20 to 50 back a town holds 7 (5 at S11, 20 seeds each). So twice as many fails only past 6% of grown-ups.)
+  if (dr < 0.5 || (dr > 2 && da > 0.06)) fail('living drinkers at ' + r2(dr) + 'x build 14, ' + r2(da * 100) + '% of grown-ups');
   // (S7 review: divorces up to 1.8x from SIM 13. Seeds 3, 7 and 11 read 1.74x by their luck: over seeds 1-12 and 21 the
 // review's code has 7.6% more than S7-D's, and life.js, which judges divorces against real figures over 40 towns, has no FAIL.)
 DECADE.forEach((k) => { const r = out.decade[k] / base.decade[k], hi = k === 'death' && ST.X.VMAX >= 16 ? 2 : k === 'divorce' && ST.SIM >= 13 ? (ST.X.VMAX >= 17 ? 2 : 1.8) : 1.7; /* (S11-A: seeds 3, 7 and 11 drew 97, 97 and 85 divorces where twelve seeds average 80, against 77 before it; S10-D: fewer of the old leave and some retire here; life.js holds deaths and life expectancy to the real figures) */ if (r < 0.6 || r > hi) fail(k + ' per decade at ' + r2(r) + 'x build 14'); });

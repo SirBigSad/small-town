@@ -298,13 +298,13 @@
   ST.warYear = (p) => {
     const T = ST.T, C = ST.C, W = ST.WY(C.y).war; if (!W || p.awWhy !== 'enlisted' || C.day - p.aw < 90) return false;
     const war = ST.warOf(p, C.day - 365, C.day); if (!war) return false;
-    const r = rnd() / (ST.TEST.war || 1), k = W >= 2 ? 0.055 : 0.014, sv = okE(T, p.awEv) ? p.awEv : T.foundEv;
+    const r = rnd() / (ST.TEST.war || 1), k = W >= 2 ? 0.05 : 0.014, sv = okE(T, p.awEv) ? p.awEv : T.foundEv;
     if (r < k) {
       const e = X.hold(ev('killedaway', [p.id], { m: 5, h: 10, c: [sv], x: { war: war }, f: -3 })), d = ST.die(p, 'the war', [e], 6, true);
       if (okE(T, d)) { T.ei[d].m = 2; T.ei[d].x.war = war; }
       ST.todo(nextMem(C.day + 20), 'stone', { p: p.id, ev: e, war: war }); return true;
     }
-    if (r < k + (W >= 2 ? 0.007 : 0)) {
+    if (r < k + (W >= 2 ? 0.018 : 0)) { // (S12-S13 prep: 0.007 met nobody in 16 towns' pasts; about one town in ten now)
       const e = X.hold(ev('missing', [p.id], { m: 4, h: 10, c: [sv], x: { war: war }, f: -3 })); p.awWhy = ST.MISSW; p.awEv = e;
       p.pa.concat(ST.sibs(p)).forEach((id) => { const q = id >= 0 ? P(id) : null; if (q && !q.d) { ST.mem(q, e, -3); if (here(q)) q.sx = Math.min(100, (q.sx || 0) + 25); } });
       ST.todo(nextMem(C.day + 200), 'stone', { p: p.id, ev: e, war: war, mia: 1 }); return true;
@@ -596,16 +596,18 @@
   const noFolk = (T, r) => r.pa[1] < 0 && (r.pa[0] < 0 || (P(r.pa[0]).off && P(r.pa[0]).kids.length < 4));
   ST.whyCome = (role, pl) => {
     const T = ST.T, C = ST.C; if (role && pl) return { k: 'hire', l: pl, c: [openOf(T, pl)] };
-    const kin = [], jobs = [];
-    for (let i = 0; i < T.live.length; i++) { const p = P(T.live[i]), a = age(p); if (a >= 21 && a < 62 /* (a sister of 58 has a brother too, S10-D) */ && here(p) && !p.jail && noFolk(T, p) && HH(p) && HH(p).sav > 3000) kin.push(p); }
+    // (S12-S13 prep: people move for family while they are young, seldom at 55, so a young brother or sister here is the
+    // one who gets followed: ST.TUNE.kinage. With only old ones here, fewer come for kin and more for work.)
+    const kin = [], jobs = []; let kw = 0;
+    for (let i = 0; i < T.live.length; i++) { const p = P(T.live[i]), a = age(p); if (a >= 21 && a < 62 /* (a sister of 58 has a brother too, S10-D) */ && here(p) && !p.jail && noFolk(T, p) && HH(p) && HH(p).sav > 3000) { kin.push(p); kw += ST.tuneAt('kinage', a); } }
     for (let i = 0; i < T.L.length; i++) { const l = T.L[i]; if (!l.biz || l.biz.closed) continue; const o = ST.rolesOpen(l).filter((x) => x !== 'owner' && !D.COLLEGE[x]); if (o.length) jobs.push([l, o[0]]); }
     const plant = last(T, (e) => e.k === 'nplantopen', 1800), cheap = last(T, (e) => CHEAPK[e.k], 1100), rem = C.y >= 2010, net = rem ? (okE(T, T.flags.lock) ? T.flags.lock : found(T)) : -1;
-    const hv = T.hv || 1, W = [['kin', kin.length ? 40 : 0], ['hire', jobs.length ? 30 : 0], ['wife', kin.length ? 15 : 0], ['plant', plant > 0 ? 12 : 0], ['cheap', cheap > 0 ? (hv < 0.85 ? 20 : hv < 1 ? 10 : 4) : 0], ['remote', rem ? (C.y >= 2020 ? 12 : 5) : 0]];
+    const hv = T.hv || 1, km = Math.min(1, kw / 4), W = [['kin', 40 * km], ['hire', jobs.length ? 30 : 0], ['wife', 15 * km], ['plant', plant > 0 ? 12 : 0], ['cheap', cheap > 0 ? (hv < 0.85 ? 20 : hv < 1 ? 10 : 4) : 0], ['remote', rem ? (C.y >= 2020 ? 12 : 5) : 0]];
     // (S10-D, Y9) A few come to retire, taken half out of the ones who come because a house is cheap.
     let s = 0; W.forEach((w) => { s += w[1]; }); const rt = ST.TUNE.retin.v * (s || 1); s += rt - Math.min(rt, W[4][1] / 2); W[4][1] -= Math.min(rt, W[4][1] / 2); W.push(['retire', rt]);
     let r = rnd() * (s || 1), k = s ? 'kin' : 'cheap';
     for (let i = 0; i < W.length; i++) { if (!W[i][1]) continue; k = W[i][0]; r -= W[i][1]; if (r < 0) break; }
-    if (k === 'kin' || k === 'wife') { const q = kin[ri(kin.length)]; return { k: k, r: q, c: [rootOf(T, q)] }; }
+    if (k === 'kin' || k === 'wife') { let v = rnd() * kw, q = kin[kin.length - 1]; for (let i = 0; i < kin.length; i++) { v -= ST.tuneAt('kinage', age(kin[i])); if (v < 0) { q = kin[i]; break; } } return { k: k, r: q, c: [rootOf(T, q)] }; }
     if (k === 'hire') { const j = jobs[ri(jobs.length)]; return { k: k, l: j[0], role: j[1], c: [openOf(T, j[0])] }; }
     return { k: k, c: [k === 'plant' ? plant : k === 'remote' ? net : cheap > 0 ? cheap : found(T)] };
   };

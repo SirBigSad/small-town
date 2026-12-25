@@ -272,6 +272,7 @@
     ST.unhire(p);
     if (own && !skip && own.biz && !own.biz.closed) ST.succeed(own, p, -1);
     const i = c.seats.indexOf(p.id);
+    if (p.sj) p.sj = null; // (a summer job ends with the leaving: one came home at 28 still a lifeguard, S12-S13 prep)
     if (i >= 0) { c.seats.splice(i, 1); if (c.mayor === p.id) c.mayor = -1; ST.kset(T, 'seatGap').seatGap = 1; }
   };
   ST.leave1 = (p, whyText, causes, m, back) => {
@@ -318,7 +319,7 @@
       let whyText = null, cz = -1, odds = 0;
       if (age(head) >= 50 && !kidsHere && away.length && away[0].awEv > 0 && T.ei[away[0].awEv]) { whyText = 'to be near family'; cz = away[0].awEv; odds = 2; }
       else { const f = [why(head, 'divorce'), ST.griefMax(head) > 100 ? why(head, 'grief') : -1, why(h, 'tight'), why(h, 'broke')].find((x) => x >= 0 && T.ei[x] && C.day - T.ei[x].d < 1100); if (f != null) { whyText = 'a fresh start'; cz = f; odds = h.own ? 0.7 : 1.5; } else if (head.st === 'commute' && why(head, 'commute') >= 0) { whyText = 'a job elsewhere'; cz = why(head, 'commute'); odds = 1; } }
-      if (odds && mem.some((p) => age(p) >= 13 && age(p) < 18)) odds *= 0.5; // (a child in high school: they wait for the diploma, S10-D)
+      if (odds && mem.some((p) => age(p) >= 13 && age(p) < 18)) odds *= 0.35; // (a child in high school: they wait for the diploma, S10-D; 0.5 until the S12-S13 prep)
       if (!ch(U.away.v * odds * lx * ST.tuneAt('awayage', age(head))) || !whyText) return;
       ST.leaveHH(h, whyText, [cz]);
     }
@@ -343,19 +344,23 @@
     // Once the town's own list is used up, a newcomer family takes a surname nobody living here has (never a made-up one).
     // The names already given are let go (S3-D: 500 surnames; the list only shrinks, and an old save's index is folded in).
     if (T.sn) { T.surn = T.surn.slice(T.sn); T.sn = 0; }
-    const sib = kr && (W.k === 'kin' || W.k === 'follow') ? kr : null, sx = sib ? (ch(0.75) ? 'm' : 'f') : '', two = ch(0.7) || W.k === 'wife', old = W.k === 'retire'; // (old: come to retire, S10-D)
-    // (A brother brings the family name; so does a sister with no husband.)
-    const ln = sib && (sx === 'm' || !two) ? sib.bn : T.surn.length ? T.surn.shift() : (() => { const used = {}; T.live.forEach((id) => { used[T.P[id].ln] = 1; used[T.P[id].bn] = 1; }); const free = D.L.filter((x) => !used[x]); return pick(free.length ? free : D.L); })();
     const early = C.y < 1983; // (people settled younger then, and came with children already, S8-D)
     const late = C.y >= 2010; // (and at any age since, S11-C)
-    const ha = old ? 60 + ri(11) : (role ? (late ? 24 : 30) : early || late ? 19 : 22) + ri(role ? (late ? 31 : 18) : early ? 11 : late ? 36 : 25), lead = sib ? ST.sibFrom(sib, sx, ln) : ST.mkPerson({ sex: W.k === 'wife' ? 'm' : role === 'nurse' || role === 'teacher' ? (ch(0.6) ? 'f' : 'm') : ch(0.75) ? 'm' : 'f', ln: ln, b: C.day - Math.round(((W.k === 'wife' ? clamp(age(kr) + ri(5) - 1, 20, 56) : ha) + rnd()) * 365.25), arr: C.day });
+    const old = W.k === 'retire', ha = old ? 60 + ri(11) : role ? (late ? 24 : 30) + ri(late ? 31 : 18) : early ? 19 + ri(15) : 19 + Math.floor(Math.pow(rnd(), 1.5) * 34); // (old: come to retire, S10-D; most people who move are in their twenties, S12-S13 prep)
+    // The young come on their own as often as not, and marry here; past thirty most come as a couple (S12-S13 prep: seven
+    // in ten came married at any age, and the 1960s and 70s had too few left to marry).
+    const la0 = kr ? age(kr) : ha, two = ch(la0 < 25 ? (early ? 0.35 : 0.45) : la0 < 30 ? 0.65 : 0.8) || W.k === 'wife';
+    const sib = kr && (W.k === 'kin' || W.k === 'follow') ? kr : null, sx = sib ? (ch(0.75) ? 'm' : 'f') : '';
+    // (A brother brings the family name; so does a sister with no husband.)
+    const ln = sib && (sx === 'm' || !two) ? sib.bn : T.surn.length ? T.surn.shift() : (() => { const used = {}; T.live.forEach((id) => { used[T.P[id].ln] = 1; used[T.P[id].bn] = 1; }); const free = D.L.filter((x) => !used[x]); return pick(free.length ? free : D.L); })();
+    const lead = sib ? ST.sibFrom(sib, sx, ln) : ST.mkPerson({ sex: W.k === 'wife' ? 'm' : role === 'nurse' || role === 'teacher' ? (ch(0.6) ? 'f' : 'm') : ch(0.75) ? 'm' : 'f', ln: ln, b: C.day - Math.round(((W.k === 'wife' ? clamp(age(kr) + ri(5) - 1, 20, 56) : ha) + rnd()) * 365.25), arr: C.day });
     const mem = [lead]; lead.edu = role && D.COLLEGE[role] ? 2 : 1; lead.st = 'jobless'; if (old) ST.retire(lead, 60);
     if (two) {
       const la = Math.floor(age(lead)), sp = W.k === 'wife' ? ST.sibFrom(kr, 'f', ln) : ST.mkPerson({ sex: lead.sex === 'm' ? 'f' : 'm', ln: ln, b: C.day - Math.round((Math.max(old ? 58 : 19, la + (lead.sex === 'm' ? -5 : 0) + ri(6)) + rnd()) * 365.25), arr: C.day });
       // The family name is the husband's: whoever of the two is the wife was born with another.
       if (W.k === 'wife') sp.bn = kr.bn; else if (sib && lead.sex === 'f') lead.bn = sib.bn; else (sp.sex === 'f' ? sp : lead).bn = pick(D.L); sp.edu = 1; sp.st = sp.sex === 'f' && !wantsWork(sp, C.y) ? 'home' : 'jobless'; if (old) ST.retire(sp, 60); lead.sp = sp.id; sp.sp = lead.id; lead.ms = sp.ms = Math.min(C.day, Math.max(C.day - (old ? 365 * (la - 30) : 0) - ri(Math.max(1, (old ? 9 : la - 21)) * 365), Math.max(lead.b, sp.b) + 6580)); // (both 18 at least, S8-D)
       lead.r[sp.id] = [50 + ri(35), 55, C.day, C.day, 0]; sp.r[lead.id] = [50 + ri(35), 55, C.day, C.day, 0]; ST.rkDirty(lead); ST.rkDirty(sp); mem.push(sp);
-      const mo = lead.sex === 'f' ? lead : sp, fa = lead.sex === 'f' ? sp : lead, wa = age(mo), nk = old ? 0 : wa < 24 ? ri(2) : early ? 1 + ri(3) : ri(late ? 6 : 7) >> 1, kids = []; // (0 to 3, a little fewer, S10-D)
+      const mo = lead.sex === 'f' ? lead : sp, fa = lead.sex === 'f' ? sp : lead, wa = age(mo), nk = old ? 0 : wa < 24 ? ri(2) : early ? 1 + ri(3) : late ? ri(7) >> 1 : ri(4), kids = []; // (0 to 3, a little fewer since 2010)
       // Each child at least a year and a half from the next.
       const lo = Math.max(0, Math.ceil(wa - 42)); // (nobody has a baby at 51, S10-C)
       for (let k = 0; k < nk && lo < 16; k++) { const ka = lo + ri(Math.max(1, Math.min(16, Math.floor(Math.min(wa, age(fa)) - 19)) - lo)) + rnd(); if (kids.some((x) => Math.abs(x - ka) < 1.5)) continue; kids.push(ka); }
@@ -404,7 +409,7 @@
     // Whoever had always lived here has now lived somewhere else.
     mem.forEach((m) => {
       if (m.sh) { const i = m.sh.indexOf('Has never lived anywhere else'); if (i >= 0) m.sh[i] = awayWords(m.awWhy); }
-      if (m.aw) { if (m.off) { m.off = 0; m.arr = C.day; m.jl = C.day; nw.push(m.id); } else { ST.cenAway(m); m.back = C.day; } m.aw = 0; m.st = age(m) >= 18 || m.cls ? 'jobless' : age(m) >= 5 ? 'student' : 'child'; if (m.st === 'jobless') m.jl = C.day; } else if (m !== p) nw.push(m.id); // (made just now: married or born while away)
+      if (m.aw) { if (m.off) { m.off = 0; m.arr = C.day; m.jl = C.day; nw.push(m.id); } else { ST.cenAway(m); m.back = C.day; } m.aw = 0; if (m.sj) m.sj = null; m.st = age(m) >= 18 || m.cls ? 'jobless' : age(m) >= 5 ? 'student' : 'child'; if (m.st === 'jobless') m.jl = C.day; } else if (m !== p) nw.push(m.id); // (made just now: married or born while away)
     });
     let h;
     if (spHere) { h = HH(spHere); mem.forEach((m) => ST.joinHH(m, h)); }
@@ -441,11 +446,11 @@
   const cap = (t) => t.charAt(0).toUpperCase() + t.slice(1), he = (p) => (p.sex === 'm' ? 'he' : 'she'), him = (p) => (p.sex === 'm' ? 'him' : 'her');
   // How someone left, in words, for when the event itself is long forgotten (towns saved before build 5 lost many). No dice.
   ST.awayLine = (p) => {
-    const y = p.aw ? ' in ' + ST.year(p.aw) : '', w = p.awWhy;
+    const y = p.aw ? ' in ' + ST.year(p.aw) : '', w = p.awWhy, SIS = ST.sisOf ? 'Went to stay with ' + ST.sisOf(p) + ', out of town' : 'Went to stay with family';
     const t = { college: 'Left for college' + y, enlisted: 'Joined the service' + y, [ST.MISSW]: 'Went to the war and is still missing', [ST.RANW]: 'Went to Canada to keep out of the draft', 'stayed away after college': 'Went away to college and stayed away', 'stayed away after the service': 'Went into the service and never moved back',
       orphaned: 'Went to live with relatives' + y, 'gone after jail': 'Never came back after jail', 'the city': 'Left for the city' + y, 'to find work': 'Left town to find work' + y,
       'nowhere to live': 'Left town' + y + ', with nowhere here to live', 'after the divorce': 'Left town after the divorce' + y, separated: 'Moved away when the marriage came apart' + y, 'after losing the house': 'Left town after losing the house' + y,
-      'ran off to Milford': 'Ran off to Milford' + y, 'Pleasant View in Milford': 'Moved to Pleasant View in Milford' + y, 'to her sister’s': 'Went to stay with her sister, out of town' + y, 'to his sister’s': 'Went to stay with his sister, out of town' + y,
+      'ran off to Milford': 'Ran off to Milford' + y, 'Pleasant View in Milford': 'Moved to Pleasant View in Milford' + y, 'to her sister’s': SIS + y, 'to his sister’s': SIS + y,
       'to be near family': 'Moved away' + y + ' to be near family', 'a fresh start': 'Left town for a fresh start' + y, 'a job elsewhere': 'Moved nearer work' + y }[w];
     return (t || 'Moved away' + y) + '.';
   };
@@ -679,19 +684,22 @@
       // (With a baby coming, S8-A, they part only when they can't stand it any more.)
       const exp = (p.preg && p.preg.fa === q.id) || (q.preg && q.preg.fa === p.id);
       if ((mine < 12 || theirs < 12) && ch(exp ? 0.15 : 0.5) || (!exp && a < 19 && ch(ST.TUNE.split.v)) || (!exp && a >= 19 && Math.max(a, age(q)) < ST.WY(C.y).wedage - 2 && ch(ST.TUNE.splityoung.v))) {
+        if (p.eng > C.day) { ST.callOff(p, q, yrs); return; }
         p.dt = -1; q.dt = -1; p.eng = q.eng = 0; ST.bump(p, q, -15, -8);
-        if (yrs > 0.4 || followed(p) || followed(q)) { const o = { m: yrs > 1.5 ? 2 : 1, x: ST.secretPair(p, q, C.y) ? { yrs: Math.round(yrs * 10) / 10, s: 1 } : { yrs: Math.round(yrs * 10) / 10 }, f: -1 }; ev('breakup', [p.id, q.id], yrs > 0.4 ? o : ST.fo(o, p.id, q.id)); }
+        if (yrs > 0.4 || followed(p) || followed(q)) { const o = { m: yrs > 1.5 ? 2 : 1, x: ST.secretPair(p, q, C.y) ? { yrs: Math.round(yrs * 10) / 10, s: 1 } : { yrs: Math.round(yrs * 10) / 10 }, c: [ST.pairWhy(p, q)], f: -1 }; ev('breakup', [p.id, q.id], yrs > 0.4 ? o : ST.fo(o, p.id, q.id)); }
         return;
       }
       const lo = Math.min(a, age(q)), hi = Math.max(a, age(q));
-      if (lo >= ST.TUNE.wedMin.v && !ST.noWed(p, q, C) && yrs > 0.7 && mine > 50 && theirs > 50 && ch((ST.TUNE.wed.v + yrs * ST.TUNE.wedyr.v) * ST.WY(C.y).wedx * (lo < ST.WY(C.y).wedage ? ST.TUNE.wedyoung.v : 1) * ST.tuneAt('wedYoung', C.y, hi) * (ST.single(p) || ST.single(q) ? 0.05 : 1) * ST.toneX('engage'))) {
+      // Promised, and one of them can't go through with it (ST.TUNE.coldfeet): the young and the less sure more often.
+      if (p.eng > C.day && !exp && lo >= 18 && ch(ST.TUNE.coldfeet.v * (lo < 21 ? 1.6 : 1) * (mine < 60 || theirs < 60 ? 1.6 : 0.8))) { ST.callOff(p, q, yrs); return; }
+      if (lo >= ST.TUNE.wedMin.v && !ST.noWed(p, q, C) && yrs > (C.y < 1980 ? 0.45 : 0.7) /* (a winter was long enough then, S12-S13 prep) */ && mine > 50 && theirs > 50 && ch((ST.TUNE.wed.v + yrs * ST.TUNE.wedyr.v) * ST.WY(C.y).wedx * (lo < ST.WY(C.y).wedage ? ST.TUNE.wedyoung.v : 1) * ST.tuneAt('wedYoung', C.y, hi) * (ST.single(p) || ST.single(q) ? 0.05 : 1) * ST.toneX('engage'))) {
         if (!p.eng) ST.engage(p, q, null); // (sim10.js, S8-A)
       }
       if (p.sex !== q.sex) ST.umWeek(p, q);
       return;
     }
     if (p.eng) p.eng = 0;
-    if (ch((a < 30 ? 0.065 : 0.028) * ready(p, a))) {
+    if (ch((a < 30 ? (C.y < 1980 ? 0.1 : 0.065) : C.y < 1980 ? 0.045 : 0.028) * ready(p, a))) {
       // Fall for somebody already known and liked.
       const ks = Object.keys(p.r); let best = null, bv = 18;
       for (let i = 0; i < ks.length; i++) { const q = P(+ks[i]), v = p.r[ks[i]][0] + rnd() * 25 - (a >= 18 ? Math.abs(ageGap(p, q)) * 1.5 : 0); if (v > bv && okPair(p, q)) { best = q; bv = v; } }

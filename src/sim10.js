@@ -940,10 +940,20 @@
     }
     if (teen && ch(0.12 + 0.16 * sh)) { const c = couple(p, p.pa); if (c) pr.ado = c; }
   };
+  // What two people have been to each other, newest first: the cause a breakup, an engagement or a wedding called off goes back to.
+  ST.pairWhy = (p, q, ks) => pairEv(ST.T, p, q, ks || PAIRK);
+  // The wedding is off (S12-S13 prep: before, only two who shared a parent ever called one off, and nobody met it in 16
+  // towns; about one engagement in fifteen ends so now). What they say: the money when there is trouble with it, too soon
+  // when they are young or have not been going together long, else that they wanted different things. No dice.
+  ST.callOff = (p, q, yrs) => {
+    const T = ST.T, hp = HH(p), hq = HH(q), r = p.st === 'jobless' || q.st === 'jobless' || (hp && hp.sav < 500) || (hq && hq.sav < 500) ? 0 : yrs < 1.3 || Math.min(age(p), age(q)) < 21 ? 1 : 2;
+    const e = ev('calledoff', [p.id, q.id], { m: 3, c: [ST.pairWhy(p, q, { engaged: 1, dating: 1 })], x: { r: r }, f: -3 });
+    p.dt = q.dt = -1; p.eng = q.eng = 0; ST.bump(p, q, -20, -10); ST.mem(p, e, -2); ST.mem(q, e, -2);
+  };
   // Promised to each other (sim2.js romance, and in a hurry with a baby coming: o.shot, o.c the event behind it). Half
   // brother and sister by blood who don't know it: the wedding is never set (TODO.heldeng below).
   ST.engage = (p, q, o) => {
-    const C = ST.C, shot = o && o.shot, e = ev('engaged', [p.id, q.id], shot ? { m: 2, c: [o.c], x: { shotgun: 1 }, f: 1 } : { m: 2, f: 3 });
+    const C = ST.C, shot = o && o.shot, e = ev('engaged', [p.id, q.id], shot ? { m: 2, c: [o.c], x: { shotgun: 1 }, f: 1 } : { m: 2, c: [pairEv(ST.T, p, q, { dating: 1 })], f: 3 });
     ST.ffEngaged(p, q, e);
     let d = shot ? C.day + 30 + ST.ri(31) : ST.wedDay(C.day + 60 + ST.ri(200), p, q);
     if (shot) while (ST.hol(d)) d++;
@@ -1497,7 +1507,7 @@
     } else {
       const kin = !!ST.kin(o, s), pas = o === pastorOf(T), brave = o.t[TR.nerve] < 45, open = T.cases.some((c) => c.cu === p.id && c.k === 'assault' && (c.st === 'open' || c.st === 'trial'));
       if (e.x.gh == null && (kin || pas || ST.aff(s, o) > 45) && ch(0.35)) e.x.gh = X.hold(ev('gothelp', [s.id, o.id], { m: 2, c: [e.x.hp || e.i], x: { s: 1 } })), ST.bump(s, o, 10, 15);
-      else if (e.x.si == null && brave && o.t[TR.kind] > 50 && ch(0.4)) { e.x.si = X.hold(ev('steppedin', [o.id, s.id], { m: 2, c: [e.i] })); e.x.hp = e.x.si; ST.bump(s, o, 15, 20); o.rep = clamp(o.rep + 3, -100, 100); ST.bump1(p, o, -30, -30); p.why['grudge' + o.id] = e.x.si; }
+      else if (e.x.si == null && (brave || (kin && o.t[TR.nerve] < 75)) && o.t[TR.kind] > 40 && ch(0.45)) /* (S12-S13 prep: family steps in without being the bravest in town; it showed in 3 towns of 16) */ { e.x.si = X.hold(ev('steppedin', [o.id, s.id], { m: 2, c: [e.i] })); e.x.hp = e.x.si; ST.bump(s, o, 15, 20); o.rep = clamp(o.rep + 3, -100, 100); ST.bump1(p, o, -30, -30); p.why['grudge' + o.id] = e.x.si; }
       else if (!open && ch((brave ? 0.12 : 0.06) + (o.t[TR.kind] > 50 ? 0.03 : 0))) { const pe = policeCall(T, h, p, s, o, e); if (pe > 0) e.x.hp = pe; }
     }
     // Whether she goes, by nerve, family here, money, the children, who has helped, and what the years said of leaving.
