@@ -83,7 +83,7 @@
   // A small event (m 1) is forgotten after three weeks unless kept. Anything that stores an event id to cite later keeps it.
   X.hold = (id) => { const T = ST.T, e = id != null && id > 0 ? T.ei[id] : null; if (e) e.keep = 1; return id; };
   // The kinds that may start a chain with no cause of their own. tests/real.js holds the same list (ROOTS).
-  ST.ROOTKINDS = ['millshift', 'worldday', 'lockdown', 'draftnight', 'gasprices', 'bigbox', 'recordwx', 'snowday', 'heatwave', 'icestorm', 'thanks', 'opener',
+  ST.ROOTKINDS = ['editorial', 'millshift', 'worldday', 'lockdown', 'draftnight', 'gasprices', 'bigbox', 'recordwx', 'snowday', 'heatwave', 'icestorm', 'thanks', 'opener',
     'shutdown', 'decoration', 'firsttv', 'pit', 'jubilee', 'cutback', 'stranger', 'bday', 'summerjob', 'bankbought', 'windfall', 'hens', 'craze', 'wander', 'derby', 'project', 'fairqueen'];
   // Multipliers the forced tests in tests/real.js set for a moment. Always empty in the app: the simulation reads (ST.TEST.k || 1).
   ST.TEST = {};
@@ -413,7 +413,7 @@
     'champion', 'auction', 'fairqueen', 'derby', 'capsule', 'capsuleopen', 'harvestbee', 'farmauction', 'pennyauction', 'unionvote', 'strike', 'crossed',
     'recordwx', 'wellsdry', 'creeklow', 'bench', 'worldday', 'worldpeace', 'draftnight', 'memorial',
     'stranger', 'firstoutsider', 'lockdown', 'masksfight', 'lotchurch', 'openagain', 'notback',
-    'named', 'honored', 'scholarship', 'toldagain', 'lastwitness'];
+    'named', 'honored', 'scholarship', 'toldagain', 'lastwitness', 'editorial', 'lettered', 'printed', 'correction'];
   ST.KCHK.push((T) => {
     const a = ST.K(T).at; if (!a || a.day !== T.day) return null;
     for (let n = 0; n < ATH.length; n++) {

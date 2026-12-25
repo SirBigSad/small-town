@@ -85,7 +85,7 @@
   ST.ruinLine = (l) => {
     return (ST.ruinWord(l) === 'storm' ? 'Wrecked by the storm in ' : 'Burned in ') + ST.year(l.ruin.d) + '. ' + (l.ruin.h ? 'The family is coming back once it’s fixed.' : 'Nobody is building it back.');
   };
-  ST.plKind = (l) => (l.k === 'home' ? 'Home' : l.k === 'lot' ? (l.ruin ? (l.ruin.h ? 'Being fixed' : ST.ruinWord(l) === 'storm' ? 'Storm-wrecked house' : 'Burned-out house') : 'Empty lot') : l.k === 'cafe' && ST.year(ST.T.day) < 1990 ? 'Lunch counter' : D.BIZ[l.k] ? D.BIZ[l.k].label.replace(/^./, (c) => c.toUpperCase()) : { hall: 'Town hall', church: 'Church', clinic: 'Clinic', police: 'Police', bank: 'Bank', library: 'Library and post office', school: 'School', park: 'Park', cemetery: 'Cemetery', trailer: 'Trailer park', apts: 'Apartments' }[l.k] || l.k);
+  ST.plKind = (l) => (l.k === 'home' ? 'Home' : l.k === 'lot' ? (l.ruin ? (l.ruin.h ? 'Being fixed' : ST.ruinWord(l) === 'storm' ? 'Storm-wrecked house' : 'Burned-out house') : 'Empty lot') : l.k === 'cafe' && ST.year(ST.T.day) < 1990 ? 'Lunch counter' : D.BIZ[l.k] ? D.BIZ[l.k].label.replace(/^./, (c) => c.toUpperCase()) : { paper: 'Newspaper office', hall: 'Town hall', church: 'Church', clinic: 'Clinic', police: 'Police', bank: 'Bank', library: 'Library and post office', school: 'School', park: 'Park', cemetery: 'Cemetery', trailer: 'Trailer park', apts: 'Apartments' }[l.k] || l.k);
 
   // ---- what happened, in a sentence. F.p(id) writes a person's name (plain, or as a link on screen).
   const PLAIN = { p: (id, label) => { const p = P(id); return label || (p ? ST.full(p) : 'someone'); }, f: (id) => { const p = P(id); return p ? p.fn : 'someone'; } };
@@ -133,7 +133,7 @@
   const pair = (e, F) => F.p(e.w[0]) + ' and ' + F.p(e.w[1]);
   const fam = (e, F) => (e.w.length > 2 ? 'The ' + LN(e.w[0]) + ' family' : list(e.w.map((id) => F.p(id))));
   // Town buildings read as ordinary words in a sentence: "at the police station", not "at Police Station".
-  const PUBN = { 'Police Station': 'the police station', 'Town Hall': 'town hall', 'The Clinic': 'the clinic', 'Library & Post Office': 'the library' };
+  const PUBN = { 'Police Station': 'the police station', 'Town Hall': 'town hall', 'The Clinic': 'the clinic', 'Library & Post Office': 'the library', 'The Ledger': 'the Ledger' };
   // " at the diner" for talk that happened somewhere public (S1-C: talk now carries where it happened); nothing for a home.
   const atPub = (e, T) => (e.p != null && e.p >= 0 && T.L[e.p] && T.L[e.p].n && ST.isPublic && ST.isPublic(e.p) ? ' at ' + pn(e, T) : '');
   const pn = (e, T) => { const n = ST.eraName((e.x && e.x.pn) || ST.plName(T.L[e.p], e.d), e.d); return PUBN[n] || n; };
@@ -323,6 +323,8 @@
     if (p.aw) return p.jail ? 'In the county jail' : ('ran off to Milford' === p.awWhy ? 'Ran off to Milford' : 0) || ({ college: 'Away at college', enlisted: 'In the service', 'missing in the war': 'Missing in the war', 'ran to Canada': 'In Canada', 'Pleasant View in Milford': 'Lives at Pleasant View', 'to her sister’s': 'Staying with her sister, out of town', 'to his sister’s': 'Staying with his sister, out of town' }[p.awWhy] || 'Moved away in ' + ST.year(p.aw));
     // A later shift at the mill (S4-B, R6): "Line worker at Ashby Mill, nights".
     if (p.stk && p.job) return 'On strike from ' + ST.plName(T.L[p.job.pl]); // (S9-C, R54)
+    if (p.job && p.job.role === 'editor') return 'Edits the Ledger'; // (S11-B, R80)
+    if (p.job && p.job.role === 'reporter') return 'Reporter at the Ledger';
     if (p.job) return p.job.role === 'owner' ? 'Owns ' + ST.plName(T.L[p.job.pl]) : p.job.role.replace(/^./, (c) => c.toUpperCase()) + ' at ' + ST.plName(T.L[p.job.pl]) + (p.job.sh && T.L[p.job.pl].k === 'mill' ? (p.job.sh === 2 ? ', nights' : ', second shift') : '');
     if (p.st === 'commute') return 'Works at ' + p.com.what + ' in ' + p.com.town;
     if (p.sj && p.sj.k === 'summer' && T.day <= p.sj.until && T.L[p.sj.pl]) return 'Summer: ' + (T.L[p.sj.pl].k === 'park' ? 'lifeguard at the pool' : ST.plName(T.L[p.sj.pl])); // (S9-B, R62)

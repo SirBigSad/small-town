@@ -296,7 +296,7 @@
   const LATE = ST.LATE = {
     T: 'wxn wxd mused mwho hhs coop seatGap vand crime emp ll noTeam lastTor gt gtSince gtEv droughtY droughtEv mapY gtNo war warY lastBliz local mergeEv dr bo'.split(' '),
     H: 'truck hl unw truck2 fd pr pay hens mort hard j2 pg rem remTo blow under tmp ck tech'.split(' '),
-    L: 'cd wy cap biz db gr ac fam fs fh wall mk dbx ow lord sale ruin lp sold side hold hedge hgl hge corp fl bo bench chain nick hon'.split(' '),
+    L: 'cd wy cap biz db gr ac fam fs fh wall mk dbx ow lord sale ruin lp sold side hold hedge hgl hge corp fl bo bench chain nick hon ppr'.split(' '),
     B: 'pr rin ev mkt size low sh2 shifts so dirt dev pay rz fair vd uv union ct sw rum fought notice laid cev open2 loan stk se'.split(' ')
   };
   const ORD = Symbol('order'), LATEIN = {}, SHAPE = {};
@@ -464,7 +464,7 @@
   ST.wage = (p) => (p.job ? (D.WAGE[p.job.role] || 1800) * ST.TUNE.wage.v : 0);
   ST.rolesOpen = (pl) => {
     // Which roles this employer still needs filled.
-    const def = pl.biz.pub ? D.PUB[pl.k].roles : D.BIZ[pl.k].roles, T = ST.T, have = {};
+    const def = pl.biz.pub ? (pl.ppr ? D.PUB[pl.k].roles.concat(D.PUB.paper.roles) : D.PUB[pl.k].roles) : D.BIZ[pl.k].roles, T = ST.T, have = {};
     // A job title the years have not invented yet goes by the older word (I36): a barista was counter help before 1995.
     // Both words count as the same job, so the shop never hires past its size when the word changes.
     const y = ST.C ? ST.C.y : 2000, as = (r) => { for (const k in D.ROLEFROM) if (D.ROLEFROM[k][1] === r && def.indexOf(k) >= 0) return k; return r; };
@@ -493,7 +493,7 @@
     const T = ST.T = ST.shape('T', { v: 1, sim: ST.SIM, off: OFF, seed: seed, s: seed | 0, name: name || 'Harlow Creek', founded: y0, day: ST.dnum(y0, 3, 1), start: startDay + OFF, P: [], H: [], L: [], E: [], ei: {}, eid: 1, R: [], names: {},
       econ: { x: 1, rec: 0, until: 0 }, council: { mayor: -1, seats: [], issues: [], last: {} }, flags: {}, team: {}, stats: [], wx: { t: 50, k: 'clear', wet: 0 }, paper: 0, fair: {}, lastFlood: ST.dnum(y0, 3, 1) - 700, todo: [], hang: [], follow: [], need: {}, yr: ST.newYr(),
       // (what is filled in below and in X.init, in its order)
-      surn: undefined, sn: undefined, millId: undefined, foundEv: undefined, live: undefined, vd: undefined, G: undefined, D: undefined, W: undefined, cases: undefined, lore: undefined, trad: undefined, roads: undefined, mapW: undefined, mapN: undefined, spent: undefined, leak: undefined, hv: undefined, cen: undefined, bud: undefined, N: undefined, fam: undefined, bank: undefined, BL: undefined, creekIll: undefined, sts: undefined, wxl: undefined, tg: undefined, hk: undefined, chars: undefined, ff: undefined, funRec: undefined, cls: undefined, cz: undefined, pv: undefined, search: undefined, tone: undefined, recs: undefined, cap: undefined, fy: undefined, gr: undefined, wy: undefined, wyH: undefined, seat: undefined, lost: undefined, rec: undefined, stone: undefined, pass: undefined });
+      surn: undefined, sn: undefined, millId: undefined, foundEv: undefined, live: undefined, vd: undefined, G: undefined, D: undefined, W: undefined, cases: undefined, lore: undefined, trad: undefined, roads: undefined, mapW: undefined, mapN: undefined, spent: undefined, leak: undefined, hv: undefined, cen: undefined, bud: undefined, N: undefined, fam: undefined, bank: undefined, BL: undefined, creekIll: undefined, sts: undefined, wxl: undefined, tg: undefined, hk: undefined, chars: undefined, ff: undefined, funRec: undefined, cls: undefined, cz: undefined, pv: undefined, search: undefined, tone: undefined, recs: undefined, cap: undefined, fy: undefined, gr: undefined, wy: undefined, wyH: undefined, seat: undefined, lost: undefined, rec: undefined, stone: undefined, pass: undefined, ed: undefined });
     ST.C = { day: T.day }; Object.assign(ST.C, ST.ymd(T.day));
     lots().forEach((l, i) => { T.L.push(ST.shape('L', { i: i, k: 'lot', n: '', x: l.x, y: l.y, w: l.w, h: l.h, st: l.st, z: l.z, own: -1, hh: [], was: [], b: 0, ab: 0, v: 0 })); });
     const byZ = (z) => T.L.filter((l) => l.z === z);
@@ -565,6 +565,7 @@
     const tr = ST.mkPlace(byZ('trailer')[0], 'trailer', 'Creekside Trailer Park'); ST.kset(tr, 'cap').cap = 14;
     const apt = ST.mkPlace(byZ('res').filter((l) => l.st === 'Maple St')[3], 'apts', 'Maple Court Apartments'); ST.kset(apt, 'cap').cap = 12;
     ST.graceLot(T); // Grace Baptist, on an empty lot (S9-A, R58)
+    ST.paperOpen(main[6], T.day); // the Ledger office on Main St (S11-B, R80, sim12.js)
     // Homes for the first families, then jobs.
     const res = byZ('res').filter((l) => l.k === 'lot').concat(byZ('creek'));
     const hs = fams.map((mem, i) => { const h = ST.mkHH(mem); ST.mvSet('h', h, 3000 + ri(9000), 'start'); ST.buildHome(h, res.splice(ri(Math.min(res.length, 30)), 1)[0]); h.since = T.day; return h; });
@@ -581,7 +582,7 @@
     olds.forEach((mem) => { const h = ST.mkHH(mem); ST.mvSet('h', h, 4000 + ri(12000), 'start'); ST.buildHome(h, res.splice(ri(Math.min(res.length, 30)), 1)[0]); h.since = T.day; hs.push(h); });
     const men = fams.map((m) => m[0]).filter((p) => p.sex === 'm').sort((a, b) => b.t[TR.amb] - a.t[TR.amb]);
     const mill = ST.openBiz(byZ('mill')[0], 'mill', men[0], 60000); T.millId = mill.i;
-    ['diner', 'grocery', 'bar', 'hardware', 'garage'].forEach((type, i) => { ST.openBiz(main[6 + i], type, men[1 + i], 6000 + ri(6000)); });
+    ['diner', 'grocery', 'bar', 'hardware', 'garage'].forEach((type, i) => { ST.openBiz(main[7 + i], type, men[1 + i], 6000 + ri(6000)); });
     byZ('farm').forEach((l, i) => {
       const f = farmers[i], o = f.mem[0]; ST.openBiz(l, 'farm', o, 8000);
       const h = ST.mkHH(f.mem); ST.mvSet('h', h, 4000 + ri(9000), 'start'); ST.settle(h, l); h.own = 1; h.since = Math.max(f.fs, o.ms); hs.push(h);

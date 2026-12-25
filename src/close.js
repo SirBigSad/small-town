@@ -108,7 +108,7 @@
   // open (the bank shuts at 3, so it comes first).
   // Opening hours the simulation does not keep (it keeps ST.OPEN, which wins where it has the kind), and the days a place
   // is open (bit d for weekday d, Sunday 0).
-  Z.HRS = { bank: [9, 15], pharmacy: [9, 18], clinic: [8, 17], garage: [8, 17], hall: [8, 17] };
+  Z.HRS = { bank: [9, 15], pharmacy: [9, 18], clinic: [8, 17], garage: [8, 17], hall: [8, 17], paper: [8, 17] };
   Z.DAYS = { library: 62, grocery: 62, dollar: 62, bank: 62, hall: 62, clinic: 62, pharmacy: 126, garage: 126 };
   Z.openAt = (l, h, dow, day) => {
     if (!l || l.ruin || (l.biz && l.biz.closed)) return false;

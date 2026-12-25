@@ -3,7 +3,7 @@
 // drought can last and a flood leaves marks (R72), where everybody was on the days the whole country stopped (R70),
 // and the draft and the boys who went (R68). S10-B: what the
 // years bring into a house (R69), Main St against the world (R55), the county (R74), and manners by the decade (R75). S10-C: newcomers (R76), strangers on Route 9 (R77) and 2020 (R73).
-// S11-A: bad bends that earn names and places named for people (R79), legends that need tellers (R78). Loaded after sim11.js, before sim13.js.
+// S11-A: bad bends that earn names and places named for people (R79), legends that need tellers (R78). S11-B: the Ledger's editor (R80). Loaded after sim11.js, before sim13.js.
 (function (ST) {
   'use strict';
   const D = ST.D, X = ST.X, TR = D.TR, ch = ST.ch, ri = ST.ri, rnd = ST.rnd, pick = ST.pick;
@@ -65,11 +65,11 @@
     }
   };
   // Somebody old who remembers a worse year has something to say about a record. T.flags.wxlet [who, the record, the year
-  // they mean]: they bring it up when they talk; from S11-B the letter gets written.
+  // they mean]: they bring it up when they talk, and a few days later they write to the Ledger about it (S11-B, 'wxletter').
   function letter(T, C, k, e) {
     const c = []; for (let i = 0; i < T.live.length; i++) { const p = T.P[T.live[i]]; if (age(p) > 70 && (p.t[TR.trad] > 55 || p.t[TR.temper] > 60) && ST.wyWorse(T, p, k, C.day)) c.push(p); }
     if (!c.length || !ch(0.4)) return;
-    const p = c[ri(c.length)]; T.flags.wxlet = [p.id, e, ST.wyWorse(T, p, k, C.day)];
+    const p = c[ri(c.length)]; T.flags.wxlet = [p.id, e, ST.wyWorse(T, p, k, C.day)]; ST.todo(C.day + 3 + ri(9), 'wxletter', { p: p.id, ev: e, y: T.flags.wxlet[2] });
   }
 
   // ======================= Droughts (R72) =======================
@@ -932,6 +932,188 @@
   });
   if (ST.INCK) { ST.INCK.guardrail = 'named'; ST.INCK.honor = 'death'; }
 
+  // ======================= The Ledger has an editor (S11-B, R80) =======================
+  // The Ledger office is a public place on Main St (l.k 'paper') with an editor and a reporter, whom its readers pay, not
+  // the town. In a town from an older build with no empty lot on Main it shares the library's (l.ppr 1).
+  // T.ed: { id the editor now (-1 none), last the one before, since, gone the event that ended the last one's time, gap the
+  // day the chair was found empty, asked 1 once the family was asked, bias { issue: 1 for, -1 against } the sides this
+  // editor has taken, fued up to three people the editor can't stand, run up to three latest editorials [event, issue,
+  // side, day], pr up to three false stories in print [the 'printed' event, rumour, version] }.
+  const newEd = () => ({ id: -1, last: -1, since: 0, gone: -1, gap: 0, asked: 0, bias: {}, fued: [], run: [], pr: [] });
+  const isPaper = (l) => l.k === 'paper' || (l.ppr === 1 && !!l.biz && !l.biz.closed);
+  ST.paperLot = (T0) => { const L = (T0 || ST.T).L; for (let i = 0; i < L.length; i++) if (isPaper(L[i])) return L[i]; return null; };
+  // Paid by the town: the staff of its offices, not the Ledger's.
+  ST.townPaid = (p) => { if (!p.job) return false; const b = ST.T.L[p.job.pl].biz; return !!b && !!b.pub && p.job.role !== 'editor' && p.job.role !== 'reporter'; };
+  ST.paperOpen = (l, day) => { l.k = 'paper'; l.n = 'The Ledger'; l.b = day; ST.kset(l, 'biz').biz = ST.shape('B', { pub: 1, cap: D.PUB.paper.roles.length, staff: [], open: day }); ST.placesChanged(); return l; };
+  // For a town that has none: an empty lot on Main St picked by a hash, else the library's back room, else an empty lot
+  // somewhere in town. No dice.
+  const paperPlace = (T) => {
+    if (ST.paperLot(T)) return;
+    const lots = (z) => T.L.filter((l) => l.k === 'lot' && !l.ruin && !l.hold && !l.hh.length && (z ? l.z === z : l.z === 'res' || l.z === 'new')), one = (a) => a[Math.floor(ST.hashK(T.seed, 'paper') * a.length)];
+    const m = lots('main'), lib = T.L.find((l) => l.k === 'library' && l.biz && !l.biz.closed);
+    if (m.length) ST.paperOpen(one(m), T.day);
+    else if (lib) { ST.kset(lib, 'ppr').ppr = 1; lib.biz.cap += D.PUB.paper.roles.length; if (T === ST.T) ST.placesChanged(); }
+    else { const r = lots(''); if (r.length) ST.paperOpen(one(r), T.day); }
+  };
+  const holder = (T) => { const l = ST.paperLot(T); if (l) for (let i = 0; i < l.biz.staff.length; i++) { const p = T.P[l.biz.staff[i]]; if (p.job && p.job.role === 'editor') return p; } return null; };
+  ST.editor = (T0) => { const T = T0 || ST.T, p = T.ed && T.ed.id >= 0 ? T.P[T.ed.id] : null; return p && p.job && p.job.role === 'editor' ? p : null; };
+  // Who the editor can't stand: the three liked least, under -12.
+  const foes = (T, p) => { const a = []; for (const k in p.r) { const q = T.P[+k], v = p.r[k][0]; if (v < -12 && q && here(q) && !q.aw && age(q) >= 18) a.push([v, q.id]); } a.sort((x, y) => x[0] - y[0] || x[1] - y[1]); return a.slice(0, 3).map((x) => x[1]); };
+  const GONEK = { retired: 1, death: 1, left: 1, fired: 1, laidoff: 1, jailed: 1, movedaway: 1, diedaway: 1, promoted: 1, arrest: 1 };
+  const edSync = (T, C) => {
+    const o = T.ed, p = holder(T), id = p ? p.id : -1;
+    if (id === o.id) return p;
+    if (o.id >= 0) { o.last = o.id; o.gone = -1; for (let i = T.E.length - 1; i >= 0 && T.E[i].d > C.day - 45; i--) if (GONEK[T.E[i].k] && T.E[i].w.indexOf(o.last) >= 0) { o.gone = X.hold(T.E[i].i); break; } }
+    o.id = id; o.since = C.day; o.gap = id >= 0 ? 0 : C.day; o.asked = 0;
+    if (p) { o.bias = {}; o.fued = foes(T, p); }
+    return p;
+  };
+  // The next editor (hiring(), sim3.js): somebody in the last one's family, asked once; else a newcomer, looked for five
+  // months; else whoever in town will do it. True when there is nothing more to do this month.
+  ST.paperHire = (pl) => {
+    const T = ST.T, C = ST.C, o = T.ed; if (!o) return false; edSync(T, C);
+    const was = o.last >= 0 ? P(o.last) : null; if (!was) return false; if (!o.gap) o.gap = C.day;
+    if (!o.asked) {
+      o.asked = 1; let best = null, bv = 0;
+      for (let i = 0; i < T.live.length; i++) {
+        const p = P(T.live[i]), a = age(p); if (p === was || a < 20 || a > 60 || !here(p) || p.aw || p.jail || p.ill || p.low || p.st === 'retired' || !ST.kin(p, was) || (p.job && (p.job.role === 'owner' || p.job.role === 'editor' || D.COLLEGE[p.job.role])) || ST.cutFrom(p, pl)) continue;
+        const v = 20 + p.t[TR.wit] / 2 + ST.aff(was, p) / 3 + (p.edu === 2 ? 15 : 0) - p.drink * 15 + rnd() * 20; if (v > bv) { bv = v; best = p; }
+      }
+      if (best && ch(0.75)) {
+        ST.hire(best, pl, 'editor', o.gone);
+        ev('hired', [best.id], { m: 2, p: pl.i, c: [o.gone], x: { role: 'editor', mo: 0, kin: was.id }, f: 2 }); edSync(T, C); return true;
+      }
+    }
+    if (C.day - o.gap < 150) { T.need[pl.i] = 'editor'; return true; }
+    return false;
+  };
+
+  // ---------- editorials ----------
+  // At most three on one question, four months apart. The side is the editor's own stance, how they feel about whoever
+  // brought it, and the mayor they can't stand; once taken it stays. It moves an undecided seat by 5 (ST.edLean, meeting()).
+  const edSide = (T, p, is) => {
+    let v = ST.stance(p, is.k); const by = is.by != null ? P(is.by) : null, my = T.council.mayor >= 0 ? P(T.council.mayor) : null;
+    if (by && by !== p) v += ST.aff(p, by) * 0.3;
+    if (my && T.ed.fued.indexOf(my.id) >= 0) v += ST.stance(my, is.k) > 0 ? -12 : 12;
+    return v > 6 ? 1 : v < -6 ? -1 : 0;
+  };
+  function editorial(T, C, p) {
+    const is = T.council.issues.find((i) => (i.edn || 0) < 3 && !(i.edd > C.day - 120)); if (!is || !ch(0.55)) return;
+    const o = T.ed, s = o.bias[is.k] || edSide(T, p, is); if (!s) return;
+    const n = (is.edn || 0) + 1, x = { k: is.k, sd: s, n: n }; if (is.at) x.at = is.at; if (is.who != null) { x.who = is.who; x.hk = is.hk; }
+    const my = T.council.mayor; if (o.fued.indexOf(my) >= 0) x.foe = my;
+    const e = ev('editorial', [p.id], { m: ST.coarse ? 1 : 2, p: ST.paperLot(T).i, h: 7, c: [is.ev, is.last, is.ede], x: x, nm: 1 });
+    if (ST.coarse) T.ei[e].keep = C.day + 800; // (in the past kept only as long as a vote or an election may name it)
+    o.bias[is.k] = s; is.edn = n; is.edd = C.day; is.ede = e; is.eds = s;
+    o.run.push([e, is.k, s, C.day]); if (o.run.length > 3) o.run.shift();
+    // Those who feel strongly the other way hold it against the editor.
+    T.council.seats.forEach((id) => { const q = P(id); if (q !== p && ST.stance(q, is.k) * s < -25) ST.bump1(q, p, -4, -2); });
+  }
+  ST.edLean = (is, s0) => (is.eds && s0 > -15 && s0 < 15 && okE(ST.T, is.ede) ? is.eds * 5 : 0);
+  // Whom the editorials of the last two years favor in a council race: race.ed { id: 1 or -1 }, by what each promised or
+  // how each voted, and against a mayor the editor can't stand. It counts for 3 a voter (X.voteScore).
+  ST.edRace = (race) => {
+    const T = ST.T, o = T.ed; if (!o || !ST.editor(T)) return; const run = o.run.filter((r) => r[3] > ST.C.day - 800 && okE(T, r[0])); if (!run.length) return;
+    const out = {}; let any = 0;
+    race.c.concat(race.m).forEach((id) => {
+      if (out[id] != null || id === o.id) return; let v = 0; const pr = race.prom && race.prom[id];
+      run.forEach((r) => { if (pr && pr[0] === r[1]) v += pr[1] * r[2] * 2; const l = T.ei[T.council.last[r[1]]]; if (l && l.x.ay) { if (l.x.ay.indexOf(id) >= 0) v += r[2]; else if (l.x.nay.indexOf(id) >= 0) v -= r[2]; } });
+      if (o.fued.indexOf(id) >= 0) v -= 1;
+      if (v) { out[id] = v > 0 ? 1 : -1; any = 1; }
+    });
+    if (any) race.ed = out;
+  };
+  // The editorial behind a race (by a quarter of the votes or less) the Ledger's side won, or -1.
+  ST.edWon = (ed, w, l, gap) => { const T = ST.T, o = T.ed; if (gap > 0.25 || (ed[w.id] || 0) <= (ed[l.id] || 0)) return -1; for (let i = o.run.length - 1; i >= 0; i--) if (okE(T, o.run[i][0])) return X.hold(o.run[i][0]); return -1; };
+
+  // ---------- easy on family, hard on the ones they never liked ----------
+  // e.x.soft: 1, bad news about the editor's own family, given less room in the paper; -1, about somebody the editor can't
+  // stand, given more (W.paperNews). In play only: nobody reads the past's papers day by day.
+  const SOFTK = { arrest: 1, dui: 1, charged: 1, guilty: 1, embezzle: 1, jailed: 1, fight: 1, killing: 1, crash: 1, evicted: 1, foreclosed: 1, outburst: 1, fired: 1, divorce: 1, walkedoff: 1, dogbite: 1, confessed: 1, closed: 1 };
+  ST.hook('ev', (e) => {
+    if (ST.coarse || !SOFTK[e.k] || !e.w.length) return; const T = ST.T, p = ST.editor(T); if (!p) return;
+    const q = P(e.w[0]); if (!q) return;
+    if (q === p || ST.kin(p, q)) (e.x || (e.x = {})).soft = 1;
+    else if (T.ed.fued.indexOf(q.id) >= 0) { (e.x || (e.x = {})).soft = -1; if (!q.d) ST.bump1(q, p, -5, -3); }
+  });
+
+  // ---------- letters ----------
+  // A few people with a temper or fixed ways are looked at each month: an answer to an editorial, a question before the
+  // council or one just decided the other way, or a grudge over something everybody saw. The editor prints it (x.pr 1) or
+  // it stays in a drawer (x.pr 0, x.s 1: only you know).
+  const GRUDGEK = { promoted: 1, vote: 1, millfight: 1, evicted: 1, dogbite: 1, rooster: 1, truckclip: 1, crossed: 1, plowedlast: 1, farmsold: 1 };
+  const lettered = (T, C, w, c, x, l) => { const e = ev('lettered', w, { m: 1, h: 7, p: l.i, c: c, x: x }); if (!ST.coarse) T.ei[e].keep = C.day + 150; return e; };
+  function letters(T, C, ed, l) {
+    if (!ch(0.6)) return; let best = null, bv = 0; const dec = [];
+    for (const k in T.council.last) { const v = T.ei[T.council.last[k]]; if (v && v.d > C.day - 120 && !T.council.issues.some((x) => x.k === k && okE(T, x.ede) && x.edd > v.d)) dec.push(v); } // (what was decided lately)
+    for (let i = 0; i < 12; i++) {
+      const p = P(T.live[ri(T.live.length)]); if (p === ed || age(p) < 18 || !here(p) || p.aw || p.jail || p.ill || p.low || (p.t[TR.temper] < 58 && p.t[TR.trad] < 62)) continue;
+      for (let n = 0; n < T.council.issues.length; n++) {
+        const is = T.council.issues[n], s = ST.stance(p, is.k); if (Math.abs(s) < 22) continue;
+        const re = is.eds && is.eds * s < 0 && is.edd > C.day - 100 && okE(T, is.ede), c = re ? is.ede : okE(T, is.last) ? is.last : is.ev; if (!okE(T, c)) continue;
+        const v = Math.abs(s) + (re ? 25 : 0) + p.t[TR.temper] / 4; if (v > bv) { bv = v; best = { p: p, w: [p.id], c: [c, is.ev], x: { t: re ? 'reply' : 'issue', k: is.k, sd: s > 0 ? 1 : -1 } }; if (is.at) best.x.at = is.at; if (is.who != null) { best.x.who = is.who; best.x.hk = is.hk; } }
+      }
+      dec.forEach((g) => {
+        const s = ST.stance(p, g.x.k), v = Math.abs(s) + 10 + p.t[TR.temper] / 4; if (Math.abs(s) < 22 || (s > 0) === !!g.x.pass || v <= bv) return; // (only whoever lost it writes)
+        bv = v; best = { p: p, w: [p.id], c: [g.i], x: { t: 'vote', k: g.x.k, sd: s > 0 ? 1 : -1 } }; if (g.x.at) best.x.at = g.x.at; if (g.x.who != null) { best.x.who = g.x.who; best.x.hk = g.x.hk; }
+      });
+      if (p.t[TR.temper] < 66) continue;
+      for (const k in p.why) {
+        if (k.slice(0, 6) !== 'grudge') continue; const g = T.ei[p.why[k]], q = P(+k.slice(6)); if (!g || !GRUDGEK[g.k] || g.d < C.day - 400 || !q || q === ed || q.d || !here(q) || q.aw || age(q) < 18) continue;
+        const v = 40 + p.t[TR.temper] / 3 + ri(20); if (v > bv) { bv = v; best = { p: p, w: [p.id, q.id], q: q, c: [g.i], x: { t: 'grudge', k: g.k } }; }
+      }
+    }
+    if (!best) return;
+    // Left in the drawer when the editor can't stand the writer, or it is about the editor's own family, or a thin-skinned
+    // editor is told off.
+    const no = T.ed.fued.indexOf(best.p.id) >= 0 || (best.q && ST.kin(ed, best.q)) || (best.x.t === 'reply' && ed.t[TR.temper] > 55 && ST.aff(ed, best.p) < 15);
+    best.x.pr = no ? 0 : 1; if (no) best.x.s = 1; lettered(T, C, best.w, best.c, best.x, l);
+    if (no) ST.bump1(best.p, ed, -6, -4); else if (best.q) ST.bump(best.q, best.p, -5, -3);
+  }
+  ST.TODO.wxletter = (t) => { const T = ST.T, C = ST.C, p = P(t.p), l = ST.paperLot(T); if (!p || !here(p) || p.aw || p.jail || !l || !okE(T, t.ev)) return; lettered(T, C, [p.id], [t.ev], { t: 'wx', y: t.y, pr: 1 }, l); };
+  // The street the plow reached last again: its hothead has a word about it.
+  ST.hook('ev', (e) => { if (e.k === 'plowedlast' && ST.T.ed && e.w.length > 1) ST.todo(e.d + 3, 'plowletter', { p: e.w[0], ev: e.i }); });
+  ST.TODO.plowletter = (t) => { const T = ST.T, C = ST.C, p = P(t.p), l = ST.paperLot(T), ed = ST.editor(T); if (!p || !ed || p === ed || !here(p) || p.aw || !l || !okE(T, t.ev)) return; const g = T.ei[t.ev], no = T.ed.fued.indexOf(p.id) >= 0, x = { t: 'plow', st: g.x.st, pr: no ? 0 : 1 }; if (no) x.s = 1; lettered(T, C, [p.id, g.w[1]], [t.ev], x, l); };
+
+  // ---------- a false story in print, and the correction ----------
+  // Only talk about money, a theft or a fire, only between grown-ups, never what goes on in a house, a bed or a sickroom.
+  const PRINTK = { theft: 1, arson: 1, windfall: 1 };
+  function printFalse(T, C, ed, l) {
+    if (!ed.kn || !ed.kn.length || T.ed.pr.length >= 3) return;
+    for (let i = ed.kn.length - 1; i >= 0; i--) {
+      const r = T.R[ed.kn[i]]; if (!r || r.dead || r.old || !PRINTK[r.k] || (r.cf && r.cf[ed.id] >= 0) || C.day - r.born > 400) continue;
+      const vn = r.kn[ed.id], v = r.v[vn]; if (!v || v.tw !== 2 || v.dead || ST.stanceOf(ed, r) !== 'believes' || !okE(T, r.ev) || r.ab.indexOf(ed.id) >= 0) continue;
+      const q = P(v.w.find((id) => r.ab.indexOf(id) < 0)); if (!q || q === ed || q.d || !here(q) || q.aw || age(q) < 18 || ST.kin(ed, q) || r.ab.some((id) => age(P(id)) < 18) || T.ed.pr.some((x) => x[1] === r.i) || !ch(0.4)) continue;
+      ST.printStory(r, vn, q); return;
+    }
+  }
+  ST.printStory = (r, vn, q) => {
+    const T = ST.T, C = ST.C, ed = ST.editor(T), l = ST.paperLot(T); if (!ed || !l) return -1;
+    const e = X.hold(ev('printed', [q.id, ed.id], { m: 2, h: 7, p: l.i, c: [r.ev], x: { r: r.i, k: r.k }, f: -1 }));
+    // Eight or so more read it at breakfast and believe what they read.
+    for (let i = 0, n = 0; i < 24 && n < 8; i++) { const o = P(T.live[ri(T.live.length)]); if (o === q || o === ed || age(o) < 18 || !here(o) || o.aw || r.kn[o.id] != null || r.ab.indexOf(o.id) >= 0 || (o.sp >= 0 && r.ab.indexOf(o.sp) >= 0)) continue; ST.learn(o, r, vn, ed); n++; }
+    T.ed.pr.push([e, r.i, vn]); ST.todo(C.day + 6 + ri(12), 'correct', { ev: e, r: r.i, vn: vn, q: q.id }); return e;
+  };
+  // The one it named walks in with the truth. Everyone who believed it was taken in (p.fool, ST.fooled), once: if talk had
+  // already shown it false ('slander'), that counted them.
+  ST.TODO.correct = (t) => {
+    const T = ST.T, C = ST.C, r = T.R[t.r], q = P(t.q), ed = ST.editor(T), l = ST.paperLot(T); T.ed.pr = T.ed.pr.filter((x) => x[0] !== t.ev);
+    if (!r || !r.v[t.vn] || !okE(T, t.ev) || !q || q.d || !ed || !l) return;
+    const v = r.v[t.vn]; let sl = -1; if (v.dead) { for (let i = T.E.length - 1; i >= 0 && T.E[i].d >= r.born; i--) if (T.E[i].k === 'slander' && T.E[i].x.r === r.i && T.E[i].w[0] === q.id) { sl = T.E[i].i; break; } }
+    else { v.dead = 1; ST.fooled(r, t.vn); const sev = ST.SEV[r.k] || 5; for (const k in r.kn) if (r.kn[k] === t.vn) { const o = P(+k); if (o && !o.d && o !== q) ST.bump1(o, q, sev * 0.7, 4); } }
+    q.rep = clamp(q.rep + 6, -100, 100); ed.rep = clamp(ed.rep - 4, -100, 100); ST.bump1(q, ed, -12, -10);
+    ev('correction', [ed.id, q.id], { m: 2, h: 7, p: l.i, c: [t.ev, sl], x: { r: r.i, k: r.k } });
+  };
+
+  ST.hook('month', (C) => {
+    const T = ST.T, o = T.ed; if (!o) return;
+    if (C.m === 0) paperPlace(T); // (the building went: it opens again somewhere)
+    const p = edSync(T, C), l = p ? ST.paperLot(T) : null; if (!p) return;
+    if (C.m === 0) o.fued = foes(T, p); else if (o.fued.length) o.fued = o.fued.filter((id) => { const q = P(id); return !q.d && here(q) && !q.aw; });
+    if (p.out || p.ill || p.jail) return;
+    editorial(T, C, p); letters(T, C, p, l); printFalse(T, C, p, l);
+  });
+
   // ======================= Old saves (T.v 16) =======================
   // Past years stay unwritten, the records start now, a drought on record is carried over, and the stone holds the names of
   // those killed in the service on record. No dice; safe to run twice.
@@ -968,14 +1150,15 @@
   const init16 = X.init; X.init = (T) => { init16(T); T.wy = newWy(ST.year(T.day), 0, 0); T.wyH = {}; T.rec = { from: ST.year(T.day) }; T.stone = []; T.seat = newSeat(T, ST.year(T.day)); T.lost = []; T.pass = []; };
   const tidy16 = X.tidy; X.tidy = (T) => { tidy16(T); if ((T.v || 1) >= 16) { state16(T); moveFill(T); } };
   X.VSTEP[16] = (T) => { state16(T); moveFill(T); };
-  // Data version 17 (S11-A): the wrecks on record put on their spots (nobody has named one yet), and every legend with no
+  // Data version 17 (S11-A, and S11-B's office for the Ledger): the wrecks on record put on their spots (nobody has named one yet), and every legend with no
   // teller written down yet. No dice; safe to run twice.
   const state17 = (T) => {
     if (!T.spots) { T.spots = {}; T.E.forEach((e) => { if (e.k === 'crash' && e.x && e.x.at) spotAdd(T, e); }); }
     if (T.lore) T.lore.forEach((l) => { if (!l.t) { l.t = []; l.wit = 0; l.q = ST.year(T.day); l.g = 0; } });
     if (T.council && !T.council.my) T.council.my = {};
+    if (!T.ed) { ST.kset(T, 'ed').ed = newEd(); paperPlace(T); } // (S11-B) the Ledger's office; hiring finds the editor
   };
-  const init17 = X.init; X.init = (T) => { init17(T); T.spots = {}; if (T.council) T.council.my = {}; };
+  const init17 = X.init; X.init = (T) => { init17(T); T.spots = {}; T.ed = newEd(); if (T.council) T.council.my = {}; };
   const tidy17 = X.tidy; X.tidy = (T) => { tidy17(T); if ((T.v || 1) >= 17) state17(T); };
   X.VSTEP[17] = state17;
   X.VMAX = 17;

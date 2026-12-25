@@ -1090,7 +1090,7 @@
   function budget(ptax) {
     const T = ST.T, B = T.bud; let pub = 0, biz = 0;
     let tax = 0; const hall = find('hall');
-    T.L.forEach((l) => { if (!l.biz) return; if (l.biz.pub) { if (l.gr !== 1) pub += l.biz.staff.length; /* (Grace Baptist pays its own pastor, S9-A) */ X.dbAdd(l, 's', l.biz.staff.length, 'o', l.biz.staff.length * 3000 * 0.12); } else if (!l.biz.closed) { biz++; if (l.k === 'mill') { const t = l.biz.staff.length * 50 * B.rate; ST.mv('in', null, 't', null, t, 'milltax'); tax += t; } else { const t = 150 * B.rate; ST.mv('b', l, 't', null, t, 'shoptax'); tax += t; } } });
+    T.L.forEach((l) => { if (!l.biz) return; if (l.biz.pub) { const ns = l.ppr ? l.biz.staff.filter((i) => ST.townPaid(P(i))).length : l.biz.staff.length; if (l.gr !== 1 && l.k !== 'paper') pub += ns; /* (Grace Baptist pays its own pastor, S9-A; the Ledger its own two, S11-B) */ X.dbAdd(l, 's', l.biz.staff.length, 'o', ns * 3000 * 0.12); } else if (!l.biz.closed) { biz++; if (l.k === 'mill') { const t = l.biz.staff.length * 50 * B.rate; ST.mv('in', null, 't', null, t, 'milltax'); tax += t; } else { const t = 150 * B.rate; ST.mv('b', l, 't', null, t, 'shoptax'); tax += t; } } });
     const out = pub * 3000 * 0.12 + 2100;
     // The town hall's book (S1.5-B, D111): the taxes in (the property tax goes in as each household pays it, X.hhMonth), the running costs out;
     // every town office's own pay out is in its own book above.
@@ -1127,7 +1127,7 @@
     }
     if (B.cash < -70000 && C.y > T.founded + 8 && (!B.cy || C.y - B.cy >= 3)) {
       // No money left: somebody on the town's payroll goes.
-      const pl = ['police', 'hall', 'school', 'library'].map(find).filter((l) => l && l.biz.staff.length > 1 && l.biz.cap > 1)[0];
+      const pl = ['police', 'hall', 'school', 'library'].map(find).filter((l) => l && !l.ppr && l.biz.staff.length > 1 && l.biz.cap > 1)[0];
       if (pl) { const s = pl.biz.staff.map(P).sort((x, y) => y.job.since - x.job.since)[0]; pl.biz.cap--; B.cut++; (B.cl = B.cl || []).push(pl.k); B.cy = ST.C.y; const e = ev('cuts', [s.id], { m: 3, p: pl.i, c: [bc, T.council.last.taxup], x: { role: s.job.role }, f: -2 }); ST.lose(s, 'laidoff', [e]); ST.mv('in', null, 't', null, 30000, 'cuts'); }
     } else if (B.cash > 130000 && fall <= (B.cash > 180000 ? 10 : 0) && B.rate > 0.8 && !has('taxdown') && !T.flags.taxdown) ST.raise('taxdown', bc);
     else if (B.cash > 130000) { const sp = Math.round((B.cash - 100000) * 0.5 / 1000) * 1000; ST.mv('t', null, 'out', null, sp, 'townspend'); if (sp >= 15000) ev('spent', [], { m: 1, x: { amt: sp, on: pick(['a new roof for the town hall', 'a new roof for the school', 'a new truck for the road crew', 'fixing the bridge on Church St', 'new books for the library', 'lights for the ball field']) } }); }
@@ -1274,7 +1274,7 @@
       if (bk) { race.prom[p.id] = bk; X.promise('vote', p, null, -1, ST.C.day + 800, { k: bk[0], dir: bk[1] }); }
     });
   };
-  X.voteScore = (v, c, race) => { const pr = race && race.prom ? race.prom[c.id] : null; return (race && race.dr && race.dr[c.id] ? -5 : 0) + ST.tagPts(v, c, 5) + (ST.lordPts ? ST.lordPts(v, c) : 0) + (ST.streetPts ? ST.streetPts(v, c) : 0) + (pr ? clamp(ST.stance(v, pr[0]) * pr[1] / 6, -12, 12) : 0) + (X.owes(v, c) ? 10 : 0) + (X.lean(v) !== 'swing' && X.lean(v) === X.lean(c) ? 5 : 0) - (c.ox ? ST.oxPts(v, c) : 0) + (v.r[c.id] ? clamp(v.r[c.id][1] / 4, -15, 15) : 0); }; // trust counts
+  X.voteScore = (v, c, race) => { const pr = race && race.prom ? race.prom[c.id] : null; return (race && race.dr && race.dr[c.id] ? -5 : 0) + (race && race.ed && race.ed[c.id] ? race.ed[c.id] * 3 : 0) /* (S11-B: the Ledger) */ + ST.tagPts(v, c, 5) + (ST.lordPts ? ST.lordPts(v, c) : 0) + (ST.streetPts ? ST.streetPts(v, c) : 0) + (pr ? clamp(ST.stance(v, pr[0]) * pr[1] / 6, -12, 12) : 0) + (X.owes(v, c) ? 10 : 0) + (X.lean(v) !== 'swing' && X.lean(v) === X.lean(c) ? 5 : 0) - (c.ox ? ST.oxPts(v, c) : 0) + (v.r[c.id] ? clamp(v.r[c.id][1] / 4, -15, 15) : 0); }; // trust counts
   X.afterElection = (e) => {
     const T = ST.T, c = T.council;
     T.W.forEach((w) => { if (w.k === 'vote' && !w.st) { if (c.seats.indexOf(w.a) < 0) w.st = 3; else { w.ev = e; if (w.a === c.mayor && w.x.dir > 0 && !T.flags[w.x.k] && !(ST.INCK && ST.INCK[w.x.k])) ST.raise(w.x.k, e); /* (an incident's issue comes up only after one, S5-C) */ } } });

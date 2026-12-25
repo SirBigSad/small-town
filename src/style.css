@@ -1968,3 +1968,16 @@ body.lefty .cdeck .dctrl { flex-direction: row; }
 .came { margin: var(--s-1) auto 0; text-align: center; font: 400 13px/18px var(--f-ui); }
 .came .fnlink { background: none; border: 0; padding: 4px 8px; min-height: 32px; font: 600 13px/18px var(--f-ui); color: var(--frog); }
 .y2020 { margin-top: 12px; }
+
+/* The Ledger's editor, letters and the notice board (S11-B, R80, D76). */
+.mast .byline { background: none; border: 0; padding: 4px 8px; margin: -2px auto 0; min-height: 32px; font: 600 14px/20px var(--f-ui); color: var(--frog); }
+.mast .byline.none { color: var(--ink-3); font-weight: 500; }
+.opin { display: flex; flex-direction: column; gap: 6px; }
+.letter { padding: var(--s-3) var(--s-4); border-bottom: 1px solid var(--edge, rgba(160, 230, 190, .1)); }
+.letter:last-child { border-bottom: 0; }
+.letter .lq { font: italic 500 16px/23px var(--f-display); color: var(--ink); margin: 0 0 4px; }
+.noteboard { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s-2); }
+.pin-card { position: relative; display: flex; flex-direction: column; gap: 6px; padding: var(--s-4) var(--s-3) var(--s-3); border-radius: 4px; background: rgba(242, 235, 214, .09); border: 1px solid rgba(242, 235, 214, .16); min-height: 92px; cursor: pointer; }
+.pin-card::before { content: ""; position: absolute; top: 6px; left: 50%; width: 7px; height: 7px; margin-left: -3px; border-radius: 50%; background: var(--ink-3); }
+.pin-card .pt { font: 500 14px/20px var(--f-display); color: var(--ink); overflow-wrap: anywhere; }
+.pin-card .ps { font: 500 12px/17px var(--f-ui); color: var(--ink-3); margin-top: auto; }

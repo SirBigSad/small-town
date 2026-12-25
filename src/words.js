@@ -521,7 +521,7 @@
     ST.honors().forEach((h) => { if (T.ei[h.ev]) out.push({ n: ST.honName(h.hk, P(h.id)).replace(/^./, (c) => c.toUpperCase()), t: ST.D.HONK[h.hk][1].replace(/^./, (c) => c.toUpperCase()) + ', ' + ST.year(T.ei[h.ev].d), ev: h.ev }); });
     return out;
   };
-  const POSE = { named: 'sad', honored: 'talk', scholarship: 'cheer', toldagain: 'talk', lastwitness: 'sad', kinfollowed: 'cheer', firstoutsider: 'megaphone', stranger: 'talk', roadstay: 'blush', lockdown: 'sad', masksfight: 'sad', rodeitout: 'talk', lotchurch: 'talk', openagain: 'cheer', notback: 'sad', firsttv: 'cheer', bigbox: 'squint', chainbuy: 'sad', bankbought: 'squint', cutback: 'squint', serviceloss: 'sad', countyrace: 'megaphone', recordwx: 'megaphone', wellsdry: 'sad', creeklow: 'squint', dryend: 'cheer', boughtout: 'talk', bench: 'talk', worldday: 'talk', worldpeace: 'cheer', draftnight: 'sad', drafted: 'sad', ran: 'sad', killedaway: 'sad', missing: 'sad', memorial: 'sad', warhome: 'sad', landloan: 'squint', farmhurt: 'sad', harvestbee: 'cheer', farmsplit: 'sad', landsold: 'sad', farmauction: 'sad', pennyauction: 'cheer', unionvote: 'megaphone', strike: 'megaphone', crossed: 'squint', strikefund: 'cheer', strikeend: 'talk', injured: 'sad', offer: 'cheer', coachfired: 'sad', project: 'cheer', champion: 'cheer', auction: 'cheer', fairqueen: 'cheer', derby: 'giggle', summerjob: 'cheer', firstcheck: 'cheer', firedsummer: 'squint', summerend: 'talk', jubilee: 'cheer', capsule: 'talk', capsuleopen: 'megaphone', pastorvisit: 'talk', churchsplit: 'squint', switched: 'talk', decoration: 'talk', adopted: 'cheer', titlebabies: 'giggle', search: 'megaphone', found: 'cheer', keys: 'sad', meals: 'cheer', pleasantview: 'sad', hardhouse: 'sad', leftwith: 'sad', steppedin: 'sad', policecall: 'sad', gothelp: 'sad', wentback: 'sad', awaywed: 'blush', awaybaby: 'cheer', awaydiv: 'sad', awayjob: 'talk', awayill: 'sad', awaywid: 'sad', letter: 'talk', reunion: 'cheer', grounded: 'squint', ranoff: 'sad', pit: 'squint', firstkiss: 'blush', firstcar: 'cheer', craze: 'giggle', miscarried: 'sad', stillborn: 'sad', toldparents: 'sad', leftschool: 'sad', adoptedout: 'sad', grandmaraised: 'talk', boyleft: 'sad', fostered: 'cheer', adoption: 'cheer', revealed: 'talk', calledoff: 'sad', feudended: 'cheer', forbidden: 'blush', skipped: 'squint', casserole: 'cheer', boycott: 'squint', dream: 'cheer', soberyears: 'cheer', ultimatum: 'sad', benefit: 'cheer', cameback: 'blush', caring: 'talk', soup: 'cheer', backatdiner: 'cheer', medbills: 'sad', death: 'sad', funeral: 'sad', killing: 'sad', crash: 'sad', millaccident: 'sad', fire: 'sad', diagnosed: 'sad', breakup: 'sad', divorce: 'sad', separated: 'sad', birth: 'cheer', expecting: 'cheer', title: 'cheer', homecoming: 'cheer',
+  const POSE = { editorial: 'megaphone', lettered: 'talk', printed: 'squint', correction: 'talk', named: 'sad', honored: 'talk', scholarship: 'cheer', toldagain: 'talk', lastwitness: 'sad', kinfollowed: 'cheer', firstoutsider: 'megaphone', stranger: 'talk', roadstay: 'blush', lockdown: 'sad', masksfight: 'sad', rodeitout: 'talk', lotchurch: 'talk', openagain: 'cheer', notback: 'sad', firsttv: 'cheer', bigbox: 'squint', chainbuy: 'sad', bankbought: 'squint', cutback: 'squint', serviceloss: 'sad', countyrace: 'megaphone', recordwx: 'megaphone', wellsdry: 'sad', creeklow: 'squint', dryend: 'cheer', boughtout: 'talk', bench: 'talk', worldday: 'talk', worldpeace: 'cheer', draftnight: 'sad', drafted: 'sad', ran: 'sad', killedaway: 'sad', missing: 'sad', memorial: 'sad', warhome: 'sad', landloan: 'squint', farmhurt: 'sad', harvestbee: 'cheer', farmsplit: 'sad', landsold: 'sad', farmauction: 'sad', pennyauction: 'cheer', unionvote: 'megaphone', strike: 'megaphone', crossed: 'squint', strikefund: 'cheer', strikeend: 'talk', injured: 'sad', offer: 'cheer', coachfired: 'sad', project: 'cheer', champion: 'cheer', auction: 'cheer', fairqueen: 'cheer', derby: 'giggle', summerjob: 'cheer', firstcheck: 'cheer', firedsummer: 'squint', summerend: 'talk', jubilee: 'cheer', capsule: 'talk', capsuleopen: 'megaphone', pastorvisit: 'talk', churchsplit: 'squint', switched: 'talk', decoration: 'talk', adopted: 'cheer', titlebabies: 'giggle', search: 'megaphone', found: 'cheer', keys: 'sad', meals: 'cheer', pleasantview: 'sad', hardhouse: 'sad', leftwith: 'sad', steppedin: 'sad', policecall: 'sad', gothelp: 'sad', wentback: 'sad', awaywed: 'blush', awaybaby: 'cheer', awaydiv: 'sad', awayjob: 'talk', awayill: 'sad', awaywid: 'sad', letter: 'talk', reunion: 'cheer', grounded: 'squint', ranoff: 'sad', pit: 'squint', firstkiss: 'blush', firstcar: 'cheer', craze: 'giggle', miscarried: 'sad', stillborn: 'sad', toldparents: 'sad', leftschool: 'sad', adoptedout: 'sad', grandmaraised: 'talk', boyleft: 'sad', fostered: 'cheer', adoption: 'cheer', revealed: 'talk', calledoff: 'sad', feudended: 'cheer', forbidden: 'blush', skipped: 'squint', casserole: 'cheer', boycott: 'squint', dream: 'cheer', soberyears: 'cheer', ultimatum: 'sad', benefit: 'cheer', cameback: 'blush', caring: 'talk', soup: 'cheer', backatdiner: 'cheer', medbills: 'sad', death: 'sad', funeral: 'sad', killing: 'sad', crash: 'sad', millaccident: 'sad', fire: 'sad', diagnosed: 'sad', breakup: 'sad', divorce: 'sad', separated: 'sad', birth: 'cheer', expecting: 'cheer', title: 'cheer', homecoming: 'cheer',
     displaced: 'sad', rebuilt: 'cheer', wedding: 'blush', engaged: 'blush', dating: 'blush', stayed: 'blush', reunited: 'blush', vote: 'megaphone', seat: 'megaphone', mayor: 'megaphone', announce: 'megaphone', election: 'megaphone', budget: 'megaphone', cuts: 'megaphone' };
   W.poseFor = (e) => {
     if (!e) return 'talk';
@@ -1204,7 +1204,7 @@
   W.numLow = (n) => numw(n).toLowerCase();
 
   // E15: public roles, as gold tags. Mayor, Council, the town's top jobs, owners, and who leads the circles.
-  const POSTS = { principal: 'Principal', doctor: 'Doctor', 'police chief': 'Police chief', pastor: 'Pastor', 'bank manager': 'Bank manager', 'town clerk': 'Town clerk', librarian: 'Librarian' };
+  const POSTS = { principal: 'Principal', doctor: 'Doctor', 'police chief': 'Police chief', pastor: 'Pastor', 'bank manager': 'Bank manager', 'town clerk': 'Town clerk', librarian: 'Librarian', editor: 'Edits the Ledger' };
   const LEADW = { vfd: 'Fire chief', choir: 'Leads the choir', league: 'Little League coach', lodge: 'Heads the Lodge' };
   W.roles = (p) => {
     const T = ST.T, c = T.council || {}, out = []; if (!p || p.d || !here(p)) return out;
@@ -1580,6 +1580,10 @@
     boughtout: (e, x, a) => a && (x.no ? a + ' won’t sell to the town' : 'Town buys out ' + a + '’s house by the creek'),
     named: (e, x) => 'They call it ' + x.n + ' now', // (S11-A, R79, R78)
     honored: (e, x, a) => a && 'A place is named for ' + a,
+    editorial: (e) => 'Editorial: ' + ST.edTitle(e), // (S11-B, R80)
+    lettered: (e, x, a) => a && 'A letter from ' + a,
+    printed: (e, x, a) => a && ({ theft: 'Money gone, and ' + a + ' named', arson: a + ' named over the fire', windfall: 'The money ' + a + ' came into' })[x.k],
+    correction: (e, x, a, b) => b && 'Correction: the Ledger had ' + b + ' wrong',
     scholarship: (e, x, a) => a && a + ' gets the town’s scholarship',
     lastwitness: (e, x, a) => a && a + ', the last who saw it',
     bench: (e, x, a) => a && 'A bench for ' + a,
@@ -1673,7 +1677,7 @@
   W.pickLead = (evs) => {
     const fol = {}; (ST.T.follow || []).forEach((id) => { fol[id] = 1; });
     let best = -1, bs = -1;
-    evs.forEach((e, i) => { if (e.m < 2) return; const sc = e.m * 10 + e.w.length + (e.w.some((id) => fol[id]) ? 5 : 0); if (sc > bs) { bs = sc; best = i; } });
+    evs.forEach((e, i) => { const m = W.paperM(e); if (m < 2) return; const sc = m * 10 + e.w.length + (e.w.some((id) => fol[id]) ? 5 : 0); if (sc > bs) { bs = sc; best = i; } });
     return best < 0 ? 0 : best;
   };
   // The first two sentences of an obituary: who died, and where they came from. F: the name marks to use.
@@ -2021,7 +2025,7 @@
   // A story about one of your people is its own item, first. Two or more births, deaths, weddings, moves or police and
   // court stories make one item each, a step above the biggest of them. Small moments (two or more) come last, oldest
   // first, up to four to a card, each card saying which days it covers. Everything else stays one item per story.
-  const GROUPK = { toldagain: 'small', scholarship: 'small', kinfollowed: 'moves', rodeitout: 'moves', stranger: 'small', masksfight: 'small', notback: 'small', lotchurch: 'small', creeklow: 'small', worldpeace: 'small', landloan: 'money', project: 'small', fairqueen: 'small', derby: 'small', summerjob: 'small', firstcheck: 'small', summerend: 'small', firedsummer: 'small', pastorvisit: 'small', switched: 'small', decoration: 'small', adopted: 'small', meals: 'small', birth: 'births', death: 'deaths', wedding: 'weddings', arrived: 'moves', left: 'moves', scattered: 'moves', arrest: 'cases', charged: 'cases', verdict: 'cases', jailed: 'cases', questioned: 'cases', confess: 'cases', cold: 'cases', anniv: 'small', lifted: 'small', letter: 'small', awayjob: 'small', outburst: 'cases', buck: 'small', firstdeer: 'small', trip: 'small', hens: 'small', rooster: 'small', dogbite: 'cases', witness: 'cases', alibi: 'cases', hedge: 'small', windfall: 'money', keptit: 'money', brokeagain: 'money', loandenied: 'money', boughtrent: 'money', evicted: 'money', underwater: 'money', askedmoney: 'money' };
+  const GROUPK = { lettered: 'small', toldagain: 'small', scholarship: 'small', kinfollowed: 'moves', rodeitout: 'moves', stranger: 'small', masksfight: 'small', notback: 'small', lotchurch: 'small', creeklow: 'small', worldpeace: 'small', landloan: 'money', project: 'small', fairqueen: 'small', derby: 'small', summerjob: 'small', firstcheck: 'small', summerend: 'small', firedsummer: 'small', pastorvisit: 'small', switched: 'small', decoration: 'small', adopted: 'small', meals: 'small', birth: 'births', death: 'deaths', wedding: 'weddings', arrived: 'moves', left: 'moves', scattered: 'moves', arrest: 'cases', charged: 'cases', verdict: 'cases', jailed: 'cases', questioned: 'cases', confess: 'cases', cold: 'cases', anniv: 'small', lifted: 'small', letter: 'small', awayjob: 'small', outburst: 'cases', buck: 'small', firstdeer: 'small', trip: 'small', hens: 'small', rooster: 'small', dogbite: 'cases', witness: 'cases', alibi: 'cases', hedge: 'small', windfall: 'money', keptit: 'money', brokeagain: 'money', loandenied: 'money', boughtrent: 'money', evicted: 'money', underwater: 'money', askedmoney: 'money' };
   const GROUPPOSE = { births: 'cheer', deaths: 'sad', weddings: 'blush', moves: 'talk', cases: 'squint', small: 'talk', money: 'cheer' };
   const MONEYBAD = { loandenied: 1, evicted: 1, underwater: 1, brokeagain: 1 };
   // The kind of card a story goes on when there are two or more like it: small moments all go together, last.
@@ -2259,6 +2263,10 @@
     if (item.kind === 'one' && item.e.k === 'notback') return { text: v('notback', ['There’s a stool nobody sits on now.', 'They still set the cup out some mornings.']), pose: 'sad' };
     // (S11-A) A bad bend, a name on a sign, the last who saw it.
     if (item.kind === 'one' && item.e.k === 'named') return { text: v('named', ['People slow down there now. I’ve watched.', 'Nobody voted on that name. It just stuck.']), pose: 'sad' };
+    // (S11-B) What the Ledger said, and what it took back.
+    if (item.kind === 'one' && item.e.k === 'editorial') return { text: item.e.x.n >= 3 ? v('editor3', ['That editor does not let go of a thing.', 'Again. I could say this one by heart.']) : v('editorial', ['Somebody has opinions, and a printing press.', 'I read it twice. Then I sat on it.', 'There’ll be letters about that.']), pose: 'megaphone' };
+    if (item.kind === 'one' && item.e.k === 'printed') return { text: v('printed', ['It was in the paper, so everybody’s sure of it.', 'Big type for that one.']), pose: 'squint' };
+    if (item.kind === 'one' && item.e.k === 'correction') return { text: v('correction', ['Page four. I only read page four.', 'Small print for a big mistake.']), pose: 'talk' };
     if (item.kind === 'one' && item.e.k === 'honored') return { text: v('honored', ['They put the sign up this morning. It’s a little crooked. It’s good.', 'A name on a sign. That lasts a while.']), pose: 'talk' };
     if (item.kind === 'one' && item.e.k === 'scholarship') return { text: v('scholar', ['Somebody’s name, helping somebody. I like that.', 'Books are heavy. That’ll help.']), pose: 'cheer' };
     if (item.kind === 'one' && item.e.k === 'lastwitness') return { text: v('lastwit', ['I heard it told so many times. Now it’s only a story.', 'Somebody should have written it down.']), pose: 'sad' };
@@ -2586,4 +2594,69 @@
     const t = end.e.k === 'churchsplit' ? W.headline(end.e) + '. Half the choir walked out.' : W.historyLine(end.e) || W.headline(end.e);
     return { text: lead + ' ' + t, pose: W.poseFor(end.e) };
   };
+  // ---------- The Ledger's editor (S11-B, R80) ----------
+  // How the paper reads under this editor, from who they are: "Kind, mostly. Bad news runs short."
+  W.edTone = (p) => {
+    const t = p.t, TR = ST.D.TR;
+    if (t[TR.temper] > 64) return 'Sharp. The editorials run long.';
+    if (t[TR.kind] > 64) return 'Kind, mostly. Bad news runs short.';
+    if (t[TR.trad] > 64) return 'Set in its ways. A good deal about how things used to be.';
+    if (t[TR.nosy] > 64) return 'Knows everybody’s business, and prints most of it.';
+    return t[TR.wit] > 60 ? 'Dry, and careful with a comma.' : 'Plain. Who, what, where and when.';
+  };
+  // What a story weighs in the paper: a size less when the editor went easy on family, one more for a person they can't stand.
+  W.paperM = (e) => e.m - (e.x && e.x.soft ? e.x.soft : 0);
+  W.paperNews = (from, to, now, min) => { const evs = ST.news(from, to, now, Math.max(1, min - 1)).filter((e) => W.paperM(e) >= min || (min === 1 && e.m === 1)); return evs.some((e) => e.x && e.x.soft) ? evs.map((e, i) => [W.paperM(e), i, e]).sort((a, b) => b[0] - a[0] || a[1] - b[1]).map((r) => r[2]) : evs; };
+  // The first lines of a letter in the paper, a few ways each, always the same for the same letter.
+  const LETTER = {
+    yes: ['We have talked about {i} long enough. Vote yes and be done.', 'If this council can’t say yes to {i}, I’d like to know what it is for.', 'I’m for {i}, and I don’t care who knows it.'],
+    no: ['Nobody asked me about {i}.', '{I}? With whose money?', 'I have lived here long enough to know we don’t need {i}.'],
+    reply: ['I read your editorial twice. It was wrong both times.', 'You’ve had your say about {i}. Now I’ll have mine.', 'Whoever wrote that editorial has never had to live with it.'],
+    vote: ['The council got it wrong on {i}, and they know it.', 'I sat through the whole meeting. I want my evening back.', 'Remember that vote on {i} when they come asking for yours.'],
+    grudge: ['I won’t say the name. Everybody knows the name.', 'Some people in this town ought to be ashamed.', 'I’ve kept quiet about this as long as I mean to.'],
+    wx: ['You call that a record? You should have been here in {y}.', 'It was worse in {y}. I was there and I have the pictures.'],
+    plow: ['We pay taxes on {s} too.', 'If the plow driver has lost {s}, I can draw him a map.']
+  };
+  W.letterLine = (e) => {
+    const x = e.x, k = x.t === 'issue' ? (x.sd > 0 ? 'yes' : 'no') : x.t, r = LETTER[k] || LETTER.grudge, i = x.k && ST.D.ISSUES[x.k] ? ST.issueW(x) : '';
+    return W.adult(r[Math.floor(ST.hash(e.w[0], e.d, 61) * r.length)].replace('{i}', i).replace('{I}', cap(i)).replace('{y}', x.y).replace('{s}', x.st));
+  };
+  // ---------- Notices: the board by the door, and the paper's classifieds (D76) ----------
+  // What somebody would pin up, from the last `days` days: { d the day, t the words, s who to ask, ev the story behind it,
+  // pl or who when it has none, c 1 only in the paper }. Newest first. Nothing is saved, nothing is made up.
+  const LESSON = { quilt: 1, guitar: 1, piano: 1, paint: 1, sing: 1, wood: 1, bake: 1, fish: 1 };
+  const LESW = { quilt: 'Quilting lessons. Bring your own scissors.', guitar: 'Guitar lessons. Beginners fine. Quitters not.', piano: 'Piano lessons, after school. You will practice.', paint: 'Painting lessons. Wear something old.', sing: 'Singing lessons. Everybody can. Some shouldn’t yet.', wood: 'Learn to build a chair that doesn’t wobble.', bake: 'I’ll teach you to make a pie crust. Two afternoons.', fish: 'Teach your kid to fish. I supply the worms.' };
+  const RENTW = ['No loud dogs.', 'First and last month down.', 'Roof is new.', 'No smokers.', 'Pets fine, within reason.', 'Come look any evening.'];
+  W.truckAsk = (t, y) => Math.max(150, Math.round(5200 * Math.max(0.1, Math.min(1, t.c / 100)) * Math.max(0.12, 1 - (y - t.y) * 0.06) / 50) * 50);
+  W.notices = (now, days) => {
+    const T = ST.T, y = ST.ymd(now.day).y, out = [], from = now.day - days, seen = {}, alive = (p) => p && !p.d && here(p) && !p.aw && ST.age(p, now.day) >= 18;
+    for (let i = T.E.length - 1; i >= 0 && T.E[i].d >= from; i--) {
+      const e = T.E[i], x = e.x || {}, p = P(e.w[0]); if (!p || !ST.visible(e, now)) continue;
+      if (e.k === 'laidoff' && alive(p) && !p.job && p.st !== 'commute') {
+        const h = ST.HH(p), t = h && h.truck; if (!t || seen[h.i]) continue; seen[h.i] = 1; const mk = ST.truckMk ? ST.truckMk(t.mk, t.y) : t.mk;
+        out.push({ d: e.d, ev: e.i, k: 'truck', t: 'For sale: ’' + String(t.y).slice(2) + ' ' + mk + ', ' + (t.c > 65 ? 'runs good' : t.c > 30 ? 'runs' : 'runs most days') + '. ' + ST.cash(W.truckAsk(t, y), now.day) + '.', s: 'Ask for ' + p.fn + '.' });
+      } else if (e.k === 'soldtruck') out.push({ d: e.d, ev: e.i, k: 'sold', t: 'The ' + x.mk + ' is sold. Please stop calling.', s: p.fn + ' ' + p.ln, c: 1 });
+      else if (e.k === 'benefit') out.push({ d: e.d, ev: e.i, k: 'thanks', t: 'To everybody who came to the supper: thank you. We won’t forget it.', s: 'The ' + p.ln + ' family' });
+      else if (e.k === 'pet' && x.k === 'found' && P(e.w[1])) out.push({ d: e.d, ev: e.i, k: 'pet', t: cap(x.n) + ' is home. You can stop looking. Thank you, ' + P(e.w[1]).fn + '.', s: 'The ' + p.ln + ' family' });
+      else if (e.k === 'will') out.push({ d: e.d, ev: e.i, k: 'will', t: 'Notice: anyone with a claim on the estate of ' + ST.full(p) + ', call at town hall by the first.', s: 'Town clerk', c: 1 });
+      else if (e.k === 'sideshop' && alive(p)) out.push({ d: e.d, ev: e.i, k: 'side', t: 'Fixing done at my place. If I can’t fix it I won’t charge you.', s: 'Ask for ' + p.fn + '.' });
+    }
+    // A supper coming up: the family's name is on it, and the story is why.
+    (T.todo || []).forEach((t) => { if (t.k !== 'benefit' || t.d < now.day) return; const p = P(t.p), e = T.ei[t.ev]; if (p && !p.d && e && ST.visible(e, now) && !ST.hushed(e)) out.push({ d: Math.max(e.d, now.day - 1), ev: e.i, k: 'supper', t: 'Benefit supper for ' + ST.full(p) + ', ' + ST.dateStr(t.d, true) + '. Come hungry.', s: 'Bring a dish if you can.' }); });
+    ST.helpWanted(now).forEach((w) => { const l = T.L[w.pl]; out.push({ d: w.since != null ? Math.max(w.since, from) : from, ev: w.ev || 0, pl: w.pl, k: 'help', t: 'Help wanted: ' + w.role + '. Ask inside.', s: cap(ST.plName(l)) }); });
+    // Houses: for rent by somebody here, or for sale by whoever left it.
+    T.L.forEach((l) => {
+      if (l.k !== 'home' || l.hh.length || l.ruin || l.hold || l.ab) return; const lh = l.lord >= 0 ? T.H[l.lord] : null, o = lh && !lh.gone && lh.m.length ? P(lh.m[0]) : null;
+      const rent = !l.sale && alive(o) && ST.rentals(lh).indexOf(l) >= 0; if (!l.sale && !rent) return;
+      let ev = 0, d = l.sale || l.v || from; for (let i = T.E.length - 1; i >= 0 && T.E[i].d >= d - 3 && T.E[i].d >= now.day - 400; i--) { const e = T.E[i]; if (e.p === l.i && (e.k === 'boughtrent' || e.k === 'evicted') && !ST.hushed(e)) { ev = e.i; break; } }
+      if (d > now.day - 200) out.push({ d: Math.max(d, from), ev: ev, pl: l.i, k: rent ? 'rent' : 'house', t: (rent ? 'House for rent on ' : 'House for sale on ') + l.st + '.', s: rent ? 'Ask for ' + o.fn + '. ' + RENTW[Math.floor(ST.hash(l.i, o.id, 78) * RENTW.length)] : 'See the bank.' });
+    });
+    // Lessons: two of those who are really good at something, a different two each month.
+    const mo = ST.ymd(now.day).y * 12 + ST.ymd(now.day).m, tch = [];
+    T.live.forEach((id) => { const p = P(id); if (!alive(p) || p.ill || p.jail || !p.hb) return; for (const k in LESSON) if (p.hb[k] > 80) { tch.push([ST.hash(id, mo, 77), p, k]); break; } });
+    tch.sort((a, b) => a[0] - b[0] || a[1].id - b[1].id).filter((r, i, a) => a.findIndex((q) => q[2] === r[2]) === i).slice(0, 2).forEach((r) => out.push({ d: from + Math.floor(r[0] * 6), ev: 0, who: r[1].id, k: 'lesson', t: LESW[r[2]], s: 'Ask for ' + r[1].fn + '.' }));
+    return out.map((r, i) => [r, i]).sort((a, b) => b[0].d - a[0].d || a[1] - b[1]).map((r) => r[0]);
+  };
+  // The board at the grocery and the feed store: eight at most; never what only the paper carries.
+  W.board = (now) => W.notices(now, 30).filter((n) => !n.c).slice(0, 8);
 })(typeof window !== 'undefined' ? (window.ST = window.ST || {}) : (global.ST = global.ST || {}));

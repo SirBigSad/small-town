@@ -3134,6 +3134,50 @@ ST.GUIDE.forEach((c, i) => draw('guide ' + c[0], () => UI.guide(A), () => { V.ar
   if (ST.pack() !== before) bad('the S11-A checks changed the town');
   console.log('S11-A: named bends, places named for people, tellers, ' + n + ' checks.');
 }
+// S11-B (R80, D76): the Ledger's editor, editorials, letters, classifieds, the board by the door.
+{
+  let n = 0; const bad = (w) => { fails++; console.log('FAIL S11-B: ' + w); }, ok = (m, x) => { n++; if (!x) bad(m); }, W = ST.W, before = ST.pack(), T0 = ST.T, C0 = ST.C, soft0 = W.softOn, BAD = /undefined|NaN|\[object|null/, flat = (h) => String(h).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
+  try {
+    const TC = ST.T = ST.unpack(ST.pack()), day = TC.day, H2 = DA.harness(ST, TC, { quiet: true, day: day, hour: 23 }), P = (id) => TC.P[id], G = TC.live.map(P).filter((q) => ST.here(q) && !q.aw && !q.ill && ST.age(q, day) >= 25);
+    const dr = (nm, f, set, raw) => { W.use(H2.A); W.cache.clear(); const k = JSON.stringify([H2.V.arg, H2.V.tab, H2.V.pr, H2.V.nseg]); let h; try { h = H2.draw(nm, () => f(H2.A), () => { if (set) set(H2.V); }); } finally { const o = JSON.parse(k); H2.V.arg = o[0]; H2.V.tab = o[1]; H2.V.pr = o[2]; H2.V.nseg = o[3]; } return raw ? h : flat(h); };
+    const mk = (o) => { const i = TC.eid++, e = Object.assign({ i: i, d: day, h: 7, m: 2, w: [], c: [], x: {}, p: -1 }, o); TC.E.push(e); TC.ei[i] = e; return i; };
+    const l = ST.paperLot(TC); ok('the town has no newspaper office', l && TC.ed);
+    let ed = ST.editor(TC); if (!ed) { ed = G.find((q) => !q.job); ed.job = { pl: l.i, role: 'editor', since: day }; l.biz.staff.push(ed.id); TC.ed.id = ed.id; TC.ed.since = day; }
+    const F = G.filter((q) => q !== ed && !ST.kin(q, ed)), a = F[0], b = F[1], c = F[2], kin = TC.P.find((q) => ST.kin(ed, q) && q !== ed) || c;
+    const paper = (r) => dr('s11b paper', (A2) => UI.paper(A2), (V) => { V.pr = r || 'week'; V.nseg = 'ledger'; }), ev = (i, raw) => dr('s11b event', (A2) => UI.event(A2), (V) => { V.arg = i; }, raw);
+    TC.E = TC.E.filter((e) => e.k !== 'editorial' && e.k !== 'lettered');
+    ok('no byline on the News tab', new RegExp('Edited by ' + ST.full(ed)).test(paper()));
+    ok('a job line does not say who edits the paper', ST.jobLine(ed) === 'Edits the Ledger' && W.roles(ed).indexOf('Edits the Ledger') >= 0);
+    const v0 = mk({ k: 'vote', w: [a.id, b.id], d: day - 60, h: 19, m: 3, x: { k: 'stoplight', ay: [a.id], nay: [b.id], pass: 0, n: 2 } });
+    const e1 = [1, 2, 3].map((k) => mk({ k: 'editorial', w: [ed.id], d: day - 40 + k * 12, p: l.i, c: [v0], x: Object.assign({ k: 'stoplight', sd: 1, n: k }, k === 3 ? { foe: a.id } : {}) }));
+    ok('the third editorial does not say it again: ' + ST.text(TC.ei[e1[2]]), /The stoplight we keep not building/.test(ST.text(TC.ei[e1[2]])) && /three times now/.test(ST.text(TC.ei[e1[2]])));
+    const lt = (t, x, w, cz) => mk({ k: 'lettered', m: 1, w: [a.id].concat(w || []), p: l.i, d: day - 2, c: [cz == null ? v0 : cz], x: Object.assign({ t: t, pr: 1 }, x) }), rw = mk({ k: 'recordwx', d: day - 8, x: { k: 'lo', v: -14, was: -12, wasY: 1983 } });
+    const ls = [lt('issue', { k: 'stoplight', sd: 1 }), lt('reply', { k: 'stoplight', sd: -1 }), lt('vote', { k: 'stoplight', sd: 1 }), lt('wx', { y: 1983 }, [], rw), lt('plow', { st: 'Elm St' }, [b.id])].concat(['promoted', 'vote', 'millfight', 'evicted', 'dogbite', 'rooster', 'truckclip', 'crossed', 'plowedlast', 'farmsold'].map((k) => lt('grudge', { k: k }, [b.id])));
+    ok('a letter on an old winter does not name it', /the winter of 1983 was worse/.test(ST.text(TC.ei[ls[3]])));
+    const no = mk({ k: 'lettered', m: 1, w: [c.id], p: l.i, d: day - 1, c: [e1[2]], x: { t: 'reply', k: 'stoplight', sd: -1, pr: 0, s: 1 } });
+    { const h = paper(); ok('the News tab has no editorial, letters or classifieds', /Editorial/.test(h) && /The stoplight we keep not building/.test(h) && /Letters/.test(h) && !BAD.test(h)); ok('a letter that never ran is in the paper', h.indexOf(ST.full(c) + ', on') < 0); ok('the letter that never ran is not marked', /Only you know/.test(ev(no)) && /It never ran/.test(ev(no))); }
+    // Easy on family, hard on a foe: the same arrest weighs less and more.
+    { const s0 = mk({ k: 'arrest', w: [b.id], m: 3, x: { for: 'fighting' } }), s1 = TC.ei[s0], w0 = W.paperM(s1); s1.x.soft = 1; ok('the editor does not go easy on family', W.paperM(s1) === w0 - 1 && /less room/.test(ev(s0))); s1.x.soft = -1; ok('the editor does not go hard on a foe', W.paperM(s1) === w0 + 1 && /can’t stand/.test(ev(s0))); }
+    const pr = ['theft', 'arson', 'windfall'].map((k) => mk({ k: 'printed', w: [b.id, ed.id], p: l.i, c: [v0], x: { r: 999999, k: k } })), co = ['theft', 'arson', 'windfall'].map((k, i) => mk({ k: 'correction', w: [ed.id, b.id], p: l.i, c: [pr[i]], x: { r: 999999, k: k } }));
+    ok('a false story is not marked as false', /None of it is true/.test(ev(pr[0])));
+    const hi = mk({ k: 'hired', w: [ed.id], p: l.i, c: [v0], x: { role: 'editor', mo: 0, kin: kin.id } }), el = mk({ k: 'election', w: [a.id, b.id], h: 21, m: 4, c: [e1[2]], x: { mv: 90, lv: 79, lose: b.id, changed: 1, inn: [], out: [], old: b.id, prom: null, ed: 1 } });
+    ok('taking over from family does not say so: ' + ST.text(TC.ei[hi]), /took over as editor of the Ledger from/.test(ST.text(TC.ei[hi]))); ok('the election says nothing of the Ledger', /The Ledger had picked the same side/.test(ST.text(TC.ei[el])));
+    const iss = Object.keys(ST.D.ISSUES).map((k) => { ok('no titles for ' + k, (ST.D.EDTITLE[k] || []).length === 4); return mk({ k: 'editorial', w: [ed.id], p: l.i, x: { k: k, sd: -1, n: 1 } }); });
+    [false, true].forEach((soft) => { W.softOn = soft; W.cache.clear(); e1.concat(ls, pr, co, [no, hi, el], iss).forEach((i) => { const e = TC.ei[i], t = ST.text(e); if (process.env.SHOW && soft) console.log('  ' + t + ' | ' + W.headline(e) + (e.k === 'lettered' ? ' | ' + W.letterLine(e) : '')); ok('text of ' + e.k + ': ' + t, t && !BAD.test(t) && ST.CATMAP[e.k]); const hl = W.headline(e); ok('headline of ' + e.k + ': ' + hl, hl && !BAD.test(hl)); if (e.k === 'lettered') ok('a letter with nothing in it: ' + W.letterLine(e), W.letterLine(e) && !/[{}]|undefined/.test(W.letterLine(e))); const r = W.catchSay({ kind: 'one', e: e, evs: [e] }, H2.A); ok('Roger on ' + e.k, r && r.text && !BAD.test(r.text)); }); });
+    [e1[2], ls[3], pr[1], co[0], hi, el].forEach((i) => { const h = ev(i), m = h.match(/.{0,60}(undefined|NaN|\[object|null).{0,30}/); ok('page of ' + TC.ei[i].k + (m ? ': ' + m[0] : ''), !m); });
+    ok('the diary has nothing on the letter', /Wrote to the paper/.test(ST.diary(a, day - 2, { day: day, hour: 23 }).map((z) => z.t).join(' ')));
+    // The Ledger's own page, and the library that shares its back room.
+    { TC.ed.bias = { stoplight: 1, tower: -1 }; TC.ed.fued = [a.id]; const h = dr('s11b office', (A2) => UI.place(A2), (V) => { V.arg = l.i; }); ok('the Ledger’s page: ' + h.slice(0, 500), /Edited by/.test(h) && /Has written for/.test(h) && /can’t stand/.test(h) && !BAD.test(h) && !/by the town/.test(h)); }
+    // The board by the door: a truck for sale after a layoff, each card opening its story.
+    { const g = TC.L.find((x) => x.k === 'grocery') || TC.L.find((x) => x.k === 'feed'), was = g.biz.closed; g.biz.closed = 0; const w = F.find((q) => q !== a && ST.HH(q) && ST.HH(q).truck) || F.find((q) => ST.HH(q)), hh = ST.HH(w); if (!hh.truck) hh.truck = { mk: 'Ford', y: 2016, c: 50 }; const j = w.job, st = w.st; w.job = null; w.st = 'jobless'; TC.E = TC.E.filter((e) => e.k !== 'laidoff');
+      const lo = mk({ k: 'laidoff', w: [w.id], d: day - 5, p: TC.millId, x: { yrs: 9 } }), h = dr('s11b board', (A2) => UI.place(A2), (V) => { V.arg = g.i; }, true); ok('no truck for sale on the board', /The board by the door/.test(h) && /For sale: ’\d\d /.test(h) && h.indexOf('data-act="event" data-arg="' + lo + '"') >= 0); const bd = W.board({ day: day, hour: 23, min: 0 }); ok('the board holds more than eight', bd.length >= 1 && bd.length <= 8 && bd.every((x, i) => !i || bd[i - 1].d >= x.d)); ok('no truck in the classifieds', /Classifieds/.test(paper()) && /For sale: ’/.test(paper())); w.job = j; w.st = st; g.biz.closed = was; }
+    { const id = TC.ed.id; TC.ed.id = -1; ok('the byline has a hole with no editor', /Looking for an editor|No editor yet/.test(paper())); TC.ed.id = id; }
+    // An old save with no Ledger: an office on Main St or the library's back room, no dice, and twice is the same as once.
+    { const raw = JSON.parse(before), o = raw.T && raw.T.P ? raw.T : raw; delete o.ed; o.v = 16; const pl = o.L.find((x) => x.k === 'paper'); pl.biz.staff.forEach((i) => { o.P[i].job = null; o.P[i].st = 'jobless'; }); pl.k = 'home'; pl.n = ''; delete pl.biz; pl.b = 0; delete pl.db; pl.own = -1; const O = ST.unpack(JSON.stringify(raw)), p2 = ST.paperLot(O), a1 = JSON.stringify([O.ed, p2 && p2.i]); ok('an old save has nowhere for the Ledger', p2 && O.ed && O.ed.id === -1); ST.X.VSTEP[17](O); ok('the step for old saves is not the same twice', JSON.stringify([O.ed, ST.paperLot(O).i]) === a1 && O.L.filter((x) => x.k === 'paper' || x.ppr).length === 1); }
+  } catch (e) { bad('broke: ' + e.stack.split('\n').slice(0, 3).join(' | ')); } finally { ST.T = T0; ST.C = C0; W.softOn = soft0; W.cache.clear(); }
+  if (ST.pack() !== before) bad('the S11-B checks changed the town');
+  console.log('S11-B: the Ledger’s editor, letters, classifieds and the board, ' + n + ' checks.');
+}
 // S10-C (R76, R77, R73): newcomers, strangers on Route 9, 2020.
 {
   let n = 0; const bad = (w) => { fails++; console.log('FAIL S10-C: ' + w); }, ok = (m, x) => { n++; if (!x) bad(m); }, W = ST.W, before = ST.pack(), T0 = ST.T, C0 = ST.C, soft0 = W.softOn, BAD = /undefined|NaN|\[object|null/, flat = (h) => String(h).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');

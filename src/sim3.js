@@ -419,6 +419,7 @@
       const open = ST.rolesOpen(pl); if (!open.length) return;
       const owner = pl.own >= 0 ? P(pl.own) : null;
       open.slice(0, pl.k === 'mill' ? 4 : 1).forEach((role) => {
+        if (role === 'editor' && ST.paperHire(pl)) return; // somebody in the family, or a newcomer (S11-B, R80, sim12.js)
         if (SENIOR[role]) {
           const inside = b.staff.map(P).filter((p) => !SENIOR[p.job.role] && p.job.role !== 'janitor' && p.job.role !== 'cook').sort((x, y) => x.job.since - y.job.since);
           if (inside.length) {
@@ -604,7 +605,7 @@
       case 'chickens': return (50 - t[TR.trad]) / 2 + (h && T.L[h.pl] && T.L[h.pl].st === 'Creek Rd' ? 15 : -4);
       case 'tower': return (55 - t[TR.trad]) / 1.5 + (age(p) < 40 ? 15 : -8);
       case 'noise': return (t[TR.trad] - 45) / 2 + (age(p) > 55 ? 14 : -10);
-      case 'taxup': return -22 - (h && h.sav < 0 ? 20 : 0) + (p.job && T.L[p.job.pl].biz.pub ? 42 : 0) + (kid(4, 18) ? 12 : 0) + (T.bud && (T.bud.cash < 20000 || (T.bud.cash < 110000 && ST.budFall(T) >= 12)) ? 22 : 0) + (T.bud && T.bud.cash < -50000 ? 18 : 0);
+      case 'taxup': return -22 - (h && h.sav < 0 ? 20 : 0) + (ST.townPaid(p) ? 42 : 0) + (kid(4, 18) ? 12 : 0) + (T.bud && (T.bud.cash < 20000 || (T.bud.cash < 110000 && ST.budFall(T) >= 12)) ? 22 : 0) + (T.bud && T.bud.cash < -50000 ? 18 : 0);
       case 'eyesore': case 'cleanup': return ST.stance3(p, k); // (S3-C, sim7.js)
       case 'guardrail': return ST.stanceRail(p); // (S11-A, R79, sim12.js)
       case 'honor': return ST.stanceHonor(p);
@@ -612,7 +613,7 @@
       case 'masks': return ST.stanceMask(p); // (S10-C, R73, sim12.js)
       case 'keepit': return ST.stanceKeep(p); // (S10-B, R74, sim12.js)
       case 'buyout': return ST.stanceBuy(p); // (S10-A, R72, sim12.js)
-      case 'taxdown': return 16 + (h && h.own ? 10 : 0) - (p.job && T.L[p.job.pl].biz.pub ? 30 : 0) - (T.bud && (T.bud.cash < 70000 || ST.budFall(T) >= 12) ? 45 : 0);
+      case 'taxdown': return 16 + (h && h.own ? 10 : 0) - (ST.townPaid(p) ? 30 : 0) - (T.bud && (T.bud.cash < 70000 || ST.budFall(T) >= 12) ? 45 : 0);
     }
     return 0;
   }
@@ -622,11 +623,13 @@
     const is = c.issues.find((i) => i.next <= C.day); if (!is || c.seats.length < 3) return;
     const ay = [], nay = [];
     const fight = is.k === 'taxbreak' ? millFight(is, hall) : -1;
-    c.seats.map(P).forEach((p) => { (stance(p, is.k) + ST.X.promiseLean(p, is.k) + ST.pressLean(p, is.k) + (rnd() - 0.5) * 30 > 0 ? ay : nay).push(p.id); }); // (S6-B, R22: someone holding a secret over them)
+    // (S6-B, R22: someone holding a secret over them. S11-B, R80: what the Ledger said moves those who could go either way,
+    // by 5 at most; the vote names the editorial only when it turned somebody.)
+    let edE = -1; c.seats.map(P).forEach((p) => { const s0 = stance(p, is.k), s = s0 + ST.X.promiseLean(p, is.k) + ST.pressLean(p, is.k) + (rnd() - 0.5) * 30, n = ST.edLean(is, s0); if (n && (s + n > 0) !== (s > 0)) edE = ST.X.hold(is.ede); (s + n > 0 ? ay : nay).push(p.id); });
     const pass = ay.length > nay.length;
     const vx = { k: is.k, ay: ay, nay: nay, pass: pass ? 1 : 0, n: is.tries + 1 };
     if (is.at) vx.at = is.at; if (is.by != null && is.at) vx.by = is.by; if (is.who != null) { vx.who = is.who; vx.hk = is.hk; } // (S11-A)
-    const e = ev('vote', c.seats.slice(), { m: pass ? 3 : 2, p: hall ? hall.i : -1, h: 19, c: [is.ev, is.last, fight], x: vx });
+    const e = ev('vote', c.seats.slice(), { m: pass ? 3 : 2, p: hall ? hall.i : -1, h: 19, c: [is.ev, is.last, fight, edE], x: vx });
     c.last[is.k] = e;
     ST.X.afterVote(is, e, ay, pass);
     ST.pressDone(is, e, ay);
@@ -704,7 +707,7 @@
     const rival = stay.concat(ch2).filter((p) => p !== mayor && p.rep > 15).sort((a, b) => (mayor ? ST.aff(a, mayor) - ST.aff(b, mayor) : 0) + (b.t[TR.amb] - a.t[TR.amb]) / 4)[0];
     c.race = { c: stay.concat(ch2).map((p) => p.id), m: [mayor, rival].filter((x) => x).map((p) => p.id) };
     if (!mayor && c.race.m.length < 2) { const o = stay.concat(ch2).filter((p) => c.race.m.indexOf(p.id) < 0)[0]; if (o) c.race.m.push(o.id); }
-    ST.X.campaign(c.race);
+    ST.X.campaign(c.race); ST.edRace(c.race); // (S11-B, R80: whom the Ledger's editorials favor)
     // (With no failed vote yet, now that the random sidewalks issue is gone (S5-C), the race follows the last election.)
     let cz = c.lastFail != null && T.ei[c.lastFail] ? c.lastFail : -1;
     if (cz < 0) for (let j = T.E.length - 1; j >= 0; j--) if (T.E[j].k === 'election') { cz = T.E[j].i; break; }
@@ -714,7 +717,7 @@
   }
   function election() {
     const T = ST.T, c = T.council, race = c.race; if (!race) return;
-    const voters = adultsHere(), tally = {}, mt = {};
+    const voters = adultsHere(), edv = race.ed, tally = {}, mt = {};
     const cands = race.c.map(P).filter(here), mc = race.m.map(P).filter(here);
     const score = (v, x) => ST.X.voteScore(v, x, race) + x.rep / 3 + ST.famPts(x, 10) + ST.aff(v, x) * 0.8 + rnd() * 34 - (v.mv < -20 && x.job && x.job.role === 'owner' && x.job.pl === T.millId ? 20 : 0);
     voters.forEach((v) => {
@@ -727,10 +730,10 @@
     const seats = cands.filter((x) => x !== mayor).sort((a, b) => (tally[b.id] || 0) - (tally[a.id] || 0)).slice(0, 4).map((x) => x.id);
     c.mayor = mayor ? mayor.id : -1; c.seats = (mayor ? [mayor.id] : []).concat(seats);
     const changed = oldMayor !== c.mayor, newIn = c.seats.filter((id) => oldSeats.indexOf(id) < 0), out = oldSeats.filter((id) => c.seats.indexOf(id) < 0 && here(P(id)));
-    const hall = find('hall');
+    const hall = find('hall'), ede = mw[1] && edv ? ST.edWon(edv, mw[0], mw[1], ((mt[mw[0].id] || 0) - (mt[mw[1].id] || 0)) / Math.max(1, voters.length)) : -1; // (S11-B: a close one the Ledger had a side in)
     c.dec = (c.dec || []).concat(out);
-    const elE = ev('election', c.seats.slice(), { m: changed ? 4 : 3, p: hall ? hall.i : -1, h: 21, c: [changed && c.lastFail != null && T.ei[c.lastFail] && ST.C.day - T.ei[c.lastFail].d < 500 && T.ei[c.lastFail].x.n >= 2 ? c.lastFail : -1], x: { mv: mayor ? mt[mayor.id] : 0, lose: mw[1] ? mw[1].id : -1, lv: mw[1] ? mt[mw[1].id] || 0 : 0, changed: changed ? 1 : 0, old: oldMayor, inn: newIn, out: out, prom: mayor && race.prom && race.prom[mayor.id] ? race.prom[mayor.id] : null } });
-    ST.X.afterElection(elE); ST.newSeats(elE, newIn);
+    const elE = ev('election', c.seats.slice(), { m: changed ? 4 : 3, p: hall ? hall.i : -1, h: 21, c: [changed && c.lastFail != null && T.ei[c.lastFail] && ST.C.day - T.ei[c.lastFail].d < 500 && T.ei[c.lastFail].x.n >= 2 ? c.lastFail : -1, ede], x: { mv: mayor ? mt[mayor.id] : 0, lose: mw[1] ? mw[1].id : -1, lv: mw[1] ? mt[mw[1].id] || 0 : 0, changed: changed ? 1 : 0, old: oldMayor, inn: newIn, out: out, prom: mayor && race.prom && race.prom[mayor.id] ? race.prom[mayor.id] : null } });
+    if (ede > 0) T.ei[elE].x.ed = 1; ST.X.afterElection(elE); ST.newSeats(elE, newIn);
     if (mw[1] && mayor) { ST.bump(mw[1], mayor, -14, -6); mw[1].n[3] = Math.max(5, mw[1].n[3] - 20); }
     out.map(P).forEach((p) => { p.n[3] = Math.max(5, p.n[3] - 15); });
     c.seats.map(P).forEach((p) => { p.rep = clamp(p.rep + 6, -100, 100); p.n[3] = Math.min(100, p.n[3] + 15); });

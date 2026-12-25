@@ -15,9 +15,14 @@
 
   // Which part of the paper: Past years while the old Archive range is on, else The Ledger or Your people.
   UI.newsSeg = (A) => (A.V.pr === 'all' ? 'past' : A.V.nseg === 'yours' ? 'yours' : 'ledger');
+  // Under the name of the paper: whose it is right now (S11-B, R80).
+  const byline = () => {
+    const T = ST.T, p = ST.editor ? ST.editor(T) : null; if (!T.ed) return '';
+    return p ? btn('person', p.id, 'byline', 'Edited by ' + esc(ST.full(p)), 'Edited by ' + ST.full(p)) : '<div class="byline none">' + (T.ed.last >= 0 ? 'Looking for an editor' : 'No editor yet') + '</div>';
+  };
   const mast = (A, now) => {
     const T = ST.T, c = ST.ymd(now.day), issue = Math.floor((now.day - ST.dnum(T.founded, 3, 1)) / 7) + 1;
-    return '<div class="mast"><div class="eye">' + ST.DOW[c.dow].slice(0, 3) + ' · ' + ST.MON[c.m] + ' ' + c.d + ', ' + c.y + ' · No. ' + ST.num(issue) + '</div><h1>The ' + esc(T.name.split(' ')[0]) + ' Ledger</h1></div>';
+    return '<div class="mast"><div class="eye">' + ST.DOW[c.dow].slice(0, 3) + ' · ' + ST.MON[c.m] + ' ' + c.d + ', ' + c.y + ' · No. ' + ST.num(issue) + '</div><h1>The ' + esc(T.name.split(' ')[0]) + ' Ledger</h1>' + byline() + '</div>';
   };
 
   // The lead story: kicker, a short headline (E28), the story without saying the headline again (E53; a death is told
@@ -41,10 +46,37 @@
     return tap('event', last.i, 'brief births', '<span class="bk"><i class="dot" style="background:var(--family)"></i>' + esc(cat(last)) + '</span><span class="bh">' + esc(W.birthsHead(bs)) + '</span><span class="bs">' + UI.linked(W.birthsNames(bs)) + '</span><span class="t-small faint">' + when(last, now) + '</span>');
   };
 
+  // The editorial, the letters and the classifieds (S11-B, R80, D76). The latest editorial stays a month.
+  const opinion = (A, now, from, r) => {
+    const T = ST.T, ok = (e) => ST.visible(e, now) && ST.printable(e), back = Math.min(from, now.day - 30), ed = [], le = []; let h = '';
+    for (let i = T.E.length - 1; i >= 0 && T.E[i].d >= back; i--) { const e = T.E[i]; if (e.k === 'editorial' && ok(e)) ed.push(e); else if (e.k === 'lettered' && ok(e)) le.push(e); }
+    if (ed.length) { const e = ed[0], p = P(e.w[0]); h += label('Editorial') + tap('event', e.i, 'card opin', '<h3 class="h3">' + esc(ST.edTitle(e)) + '</h3><p class="ctext">' + (e.x.sd > 0 ? 'The Ledger is for ' : 'The Ledger is against ') + esc(ST.issueW(e.x)) + '.' + (e.x.n > 1 ? ' ' + (e.x.n === 2 ? 'The second time' : 'The third time') + ' it has said so.' : '') + '</p><span class="t-small faint">' + esc(ST.full(p)) + ', editor · ' + when(e, now) + '</span>'); }
+    if (le.length) h += label('Letters', le.length > 1 ? le.length : null) + '<div class="list boxed">' + le.slice(0, r === 'year' ? 10 : 4).map((e) => tap('event', e.i, 'letter', '<p class="lq">“' + esc(W.letterLine(e)) + '”</p><span class="t-small faint">' + esc(ST.full(P(e.w[0]))) + (e.x.k && ST.D.ISSUES[e.x.k] ? ', on ' + esc(ST.issueW(e.x)) : '') + ' · ' + when(e, now) + '</span>')).join('') + '</div>';
+    if (r !== 'year') { const cl = W.notices(now, 14).slice(0, 6), g = T.L.find((l) => l.k === 'grocery' && l.biz && !l.biz.closed); if (cl.length) h += label('Classifieds') + UI.pinCards(cl) + (g ? '<div class="chips">' + btn('place', g.i, 'chip', icon('pin', 'xs') + 'The board by the door') + '</div>' : ''); }
+    return h;
+  };
+  // Cards on a board: each opens the story behind it, or the place, or the person to ask.
+  UI.pinCards = (ns) => '<div class="noteboard">' + ns.map((n) => { const a = n.ev > 0 && ST.T.ei[n.ev] ? ['event', n.ev] : n.who != null ? ['person', n.who] : ['place', n.pl]; return tap(a[0], a[1], 'pin-card', '<span class="pt">' + esc(W.adult(n.t)) + '</span><span class="ps">' + esc(n.s) + '</span>'); }).join('') + '</div>';
+  UI.board = (A) => { const b = W.board(A.now()); return label('The board by the door', b.length || null) + (b.length ? UI.pinCards(b) : note('Nothing on it but thumbtacks.')); };
+
+  // The Ledger's office (S11-B, R80): who edits it, how it reads, and the sides it has taken.
+  UI.paperCard = (A, l) => {
+    const T = ST.T, o = T.ed, p = ST.editor(T); if (!o) return '';
+    const sides = Object.keys(o.bias).filter((k) => ST.D.ISSUES[k]), foe = o.fued.map(P).filter((q) => q && !q.d && !q.aw), kv = (a, b) => '<div class="kv"><span>' + a + '</span><b>' + esc(b) + '</b></div>';
+    let h = label('The Ledger') + '<div class="card"><div class="ctitle">' + (p ? 'Edited by ' + UI.linked(UI.LINK.p(p.id)) + ' since ' + ST.year(o.since) : o.last >= 0 ? 'Looking for an editor' : 'No editor yet') + '</div>' + (p ? '<div class="ctext">' + esc(W.edTone(p)) + '</div>' : '');
+    if (l.ppr) h += '<div class="ctext">The paper has the back room, behind the mail slots.</div>';
+    // (the latest three each way: a long time in the chair is a long list)
+    const took = (d) => { const a = sides.filter((k) => o.bias[k] * d > 0); return a.length ? a.slice(-3).reverse().map((k) => ST.issueW({ k: k })).join('; ') + (a.length > 3 ? '; and ' + W.numw(a.length - 3).toLowerCase() + ' more' : '') : 'nothing yet'; };
+    if (p && sides.length) h += kv('Has written for', took(1)) + kv('And against', took(-1));
+    h += '</div>' + '<div class="chips">' + btn('gotab', 'paper', 'chip', icon('scroll', 'xs') + 'Read the Ledger') + '</div>';
+    if (p && foe.length) h += '<div class="card secret-card"><span class="tag sec">Only you know</span><p class="ctext ink">' + UI.linked(UI.LINK.p(p.id) + ' can’t stand ' + ST.list(foe.map((q) => UI.LINK.p(q.id))) + '. It shows in the paper.') + '</p></div>';
+    return h;
+  };
+
   const ledger = (A, now) => {
     const T = ST.T, r = A.V.pr && A.V.pr !== 'all' ? A.V.pr : 'week';
     let h = LOOK.chips([['day', 'Today'], ['week', 'This week'], ['year', 'This year']], r, 'pr');
-    const from = now.day - (r === 'day' ? 0 : r === 'week' ? 6 : 364), evs = ST.news(from, now.day, now, r === 'year' ? 3 : 1);
+    const from = now.day - (r === 'day' ? 0 : r === 'week' ? 6 : 364), evs = W.paperNews(from, now.day, now, r === 'year' ? 3 : 1).filter((e) => e.k !== 'editorial' && e.k !== 'lettered'); // (those have sections of their own)
     const word = r === 'day' ? 'day' : r === 'week' ? 'week' : 'year';
     if (!evs.length) {
       // A quiet stretch still has its small doings: the paper runs them as an "Around town" column.
@@ -59,6 +91,7 @@
       const rest = W.mergeBirths(evs.filter((x, i) => i !== li && !W.sameStory(top, x))).slice(0, r === 'year' ? 59 : 23);
       if (rest.length) h += '<div class="brief-head">In brief</div><div class="briefs">' + rest.map((e) => (e.births ? briefBirths(e.births, now) : brief(e, now))).join('') + '</div>';
     }
+    h += opinion(A, now, from, r);
     if (r !== 'day') { const st = ST.stories(from, now.day, now, r === 'year' ? 4 : 2); if (st.length) h += label(r === 'year' ? 'Stories this year' : 'Stories this week') + UI.storyCards(A, st); }
     h += UI.obits(A, from, now.day, r === 'year' ? 8 : 6);
     if (r !== 'year') h += UI.wantedCard(A);
@@ -144,6 +177,12 @@
     if (e.k === 'funeral' && W.funeral) { const f = W.funeral(e); if (f.skip >= 0) h += '<div class="card"><div class="lbl">Not there</div><p class="ctext ink">' + btn('person', f.skip, 'link', esc(ST.full(P(f.skip)))) + ' stayed away.</p></div>'; /* (the turnout is in the headline above: S7 review) */ if (f.pb.length) h += LOOK.label('Pallbearers', f.pb.length) + '<div class="fchips scrollx">' + f.pb.map((id) => btn('person', id, 'pchip', face(P(id), 28, { ring: false }) + '<span>' + esc(ST.full(P(id))) + '</span>')).join('') + '</div>'; }
     // The benefit supper (S7-B, R41): who came and who gave the most.
     if (e.k === 'benefit' && W.benefit) { const b = W.benefit(e); if (b.cm.length) h += LOOK.label('Who came', b.n) + '<div class="fchips scrollx">' + b.cm.slice(0, UI.lim(A, 20)).map((id) => btn('person', id, 'pchip', face(P(id), 28, { ring: false }) + '<span>' + esc(ST.full(P(id))) + (id === b.top ? '<small>Gave the most</small>' : '') + '</span>')).join('') + (b.n > b.cm.length ? '<span class="chip">' + esc(ST.num(b.n - b.cm.length) + ' more') + '</span>' : '') + '</div>'; }
+    // (S11-B, R80) What the editor did with it, which only the player is told.
+    { const ed = T.ed ? P(e.k === 'printed' ? e.w[1] : e.k === 'lettered' && !e.x.pr ? T.ed.id : -1) : null, r = e.x && e.x.r != null ? T.R[e.x.r] : null;
+      const say = e.k === 'printed' ? 'None of it is true. ' + (ed ? ST.full(ed) + ' heard it from somebody and believed it.' : '') : e.x && e.x.soft ? (e.x.soft > 0 ? 'The Ledger gave this less room than it would anybody else. It is the editor’s own family.' : 'The Ledger gave this more room than it needed. The editor can’t stand ' + ST.full(P(e.w[0])) + '.') : '';
+      if (say) h += '<div class="card secret-card"><span class="tag sec">Only you know</span><p class="ctext ink">' + esc(say) + '</p></div>'; }
+    if (e.k === 'editorial') { const p = P(e.w[0]); h += '<div class="card"><div class="ctext">' + esc(W.edTone(p)) + '</div></div>'; }
+    if (e.k === 'lettered' && e.x.pr) h += '<div class="card"><p class="quote-big">' + esc(W.letterLine(e)) + '</p></div>';
     // How the mill hands voted, who came to bring in the crop, and who crossed (S9-C, R52, R54).
     if (e.k === 'unionvote' && e.x.yes && e.x.yes.length) h += UI.faceCard(A, 'Voted yes', e.x.yes);
     if (e.k === 'harvestbee' || e.k === 'pennyauction') h += UI.faceCard(A, e.k === 'harvestbee' ? 'Who came' : 'Stood in the yard', e.w.slice(1));

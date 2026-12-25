@@ -126,6 +126,7 @@ const LAWTEST = {
   // ---- Place ----
   'p-spot': (ST, T) => { T.spots.county = { n: 1, bad: 3, dead: 0, evs: [], name: 'Raines Bend', ev: T.eid + 5000, rail: 0 }; },
   'p-honor': (ST, T) => { const l = first(T.L, (x) => x.k === 'park', 'park'); ST.kset(l, 'hon').hon = [['green', live(T)[0].id, T.eid + 5000]]; },
+  'p-editor': (ST, T) => { T.ed.fued = [T.P.length + 50]; },
   's-lore-teller': (ST, T) => { T.lore = (T.lore || []).concat([{ ev: T.foundEv, lv: 1, t: [T.P.length + 50], wit: 0, q: 0, g: 0 }]); },
   'p-closed-shop': (ST, T) => { const l = first(T.L, (x) => x.biz && !x.biz.pub && !x.biz.closed && x.biz.staff.length && x.k !== 'farm', 'shop with staff'); l.biz.closed = T.day; l.biz.cash = 0; },
   'p-job-books': (ST, T) => { const l = first(T.L, (x) => x.biz && x.biz.staff.length, 'staffed place'); l.biz.staff = l.biz.staff.slice(1); },

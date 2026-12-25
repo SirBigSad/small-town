@@ -729,6 +729,36 @@
     toldagain: (e, F) => { const l = legendOf(e), k = l ? l.k : 'other', set = GREW[k] || (HARDL[k] ? GREW.hard : GREW.other), row = set[Math.min(3, e.x.g || 1) - 1]; return F.p(e.w[1]) + ' told ' + F.p(e.w[0]) + ' about ' + (l ? ST.oldWhat(l) : 'the old days') + ' again. ' + row[Math.floor(ST.hash(e.w[0], e.w[1], e.d) * row.length)]; },
     lastwitness: (e, F) => { const l = legendOf(e); return 'With ' + F.p(e.w[0]) + ' goes the last of us ' + (LASTW[e.x.k] || 'who was there') + (l ? ' in ' + ST.year(l.d) : '') + '.'; }
   });
+  // The Ledger has an editor (S11-B, R80): what was printed, who wrote in and what about, and what the paper took back.
+  const isT = (x) => ST.issueW(x), WXS = { hi: 'summer', lo: 'winter', snow: 'winter', wetrun: 'spring' };
+  ST.edTitle = (e) => { const r = D.EDTITLE[e.x.k]; return r ? r[(e.x.sd > 0 ? 0 : 1) + (e.x.n >= 3 ? 2 : 0)] : 'A word on ' + isT(e.x); };
+  const GTOPIC = {
+    promoted: (q) => q + ' and that promotion', vote: (q, g) => 'how ' + q + ' voted' + (g && g.k === 'vote' ? ' on ' + isT(g.x) : ''), millfight: (q) => q + ' and the fight at the mill', evicted: (q) => 'being put out of a house by ' + q,
+    dogbite: (q) => q + ' and the dog bite', rooster: (q) => q + ' and that rooster', truckclip: (q) => q + ' and the trucks on Main', crossed: (q) => q + ' and the picket line', plowedlast: (q) => q + ' and the snowplow', farmsold: (q) => q + ' and the farm that was sold'
+  };
+  const PRINTW = { theft: (q) => q + ' had been stealing', arson: (q) => q + ' had set a fire', windfall: (q) => q + ' had come into a lot of money' };
+  Object.assign(TXT, {
+    editorial: (e, F) => F.p(e.w[0]) + '’s editorial: “' + ST.edTitle(e) + '.”' + (e.x.n > 1 ? ' ' + ST.pro(P(e.w[0]), 'He') + ' has written about it ' + (e.x.n === 2 ? 'twice' : nWord(e.x.n).toLowerCase() + ' times') + ' now.' : '') + (e.x.foe != null && P(e.x.foe) && e.x.foe !== e.w[0] ? ' The mayor, ' + F.p(e.x.foe) + ', comes off badly in it.' : ''),
+    lettered: (e, F) => {
+      const x = e.x, a = F.p(e.w[0]), g = ST.causes(e)[0], q = e.w[1] != null ? F.p(e.w[1]) : '', no = x.pr ? '' : ' It never ran.';
+      if (x.t === 'wx') return a + ' wrote in to say the ' + (WXS[g && g.x && g.x.k] || 'winter') + ' of ' + x.y + ' was worse.';
+      if (x.t === 'plow') return a + ' wrote to the Ledger about the plow getting to ' + x.st + ' last.' + no;
+      if (x.t === 'grudge') return a + ' wrote to the Ledger about ' + (GTOPIC[x.k] ? GTOPIC[x.k](q, g) : q) + '.' + no;
+      if (x.t === 'reply') return a + ' wrote to the Ledger to argue with its editorial on ' + isT(x) + '.' + no;
+      if (x.t === 'vote') return a + ' wrote to the Ledger about the vote on ' + isT(x) + '. ' + ST.pro(P(e.w[0]), 'He') + ' had wanted it to ' + (x.sd > 0 ? 'pass' : 'fail') + '.' + no;
+      return a + ' wrote to the Ledger ' + (x.sd > 0 ? 'in favor of ' : 'against ') + isT(x) + '.' + no;
+    },
+    printed: (e, F) => 'The Ledger ran a story that ' + (PRINTW[e.x.k] || PRINTW.theft)(F.p(e.w[0])) + '.',
+    correction: (e, F) => 'The Ledger took it back: it was not true that ' + (PRINTW[e.x.k] || PRINTW.theft)(F.p(e.w[1])) + '. ' + F.p(e.w[0]) + ' ran the correction at the bottom of page four.'
+  });
+  { const o = TXT.election; TXT.election = (e, F, T) => o(e, F, T) + (e.x.ed ? ' The Ledger had picked the same side.' : ''); }
+  { const o = TXT.hired; TXT.hired = (e, F, T) => {
+    if (e.x.role !== 'editor' && e.x.role !== 'reporter') return o(e, F, T);
+    const p = P(e.w[0]), k = e.x.kin != null ? P(e.x.kin) : null, lab = k && p ? ST.kin(p, k) : '';
+    if (k) return F.p(p.id) + ' took over as editor of the Ledger from ' + (lab ? his(p) + ' ' + ST.relLabel(p, k).toLowerCase().replace(/^late |, .*$| \(.*$/g, '') + ', ' : '') + F.p(k.id) + '.';
+    return F.p(e.w[0]) + (e.x.role === 'editor' ? ' is the Ledger’s new editor' : ' was hired as a reporter at the Ledger') + (e.x.mo >= 4 ? ' after ' + e.x.mo + ' months out of work' : '') + '.';
+  }; }
+  Object.assign(CAT, { editorial: 'town', lettered: 'town', printed: 'town', correction: 'town' });
   { const o = TXT.vote; TXT.vote = (e, F, T) => { const x = e.x, w = x.at || x.who != null ? o(e, F, T).replace(D.ISSUES[x.k], ST.issueW(x)) : o(e, F, T); return w + (x.by != null && P(x.by) ? ' ' + F.p(x.by) + ' brought it' + (x.n > 1 ? ' for the ' + ord(x.n) + ' time' : '') + '.' : ''); }; }
   { const o = TXT.crash; TXT.crash = (e, F, T) => { const k = ST.spot(e.x && e.x.at)[1], n = ST.spotNick(k, e.d), s = ST.T.spots && ST.T.spots[k]; return o(e, F, T) + (n && s && e.i > s.ev ? ' People call it ' + n + '.' : ''); }; }
   Object.assign(CAT, { named: 'town', honored: 'town', scholarship: 'school', toldagain: 'town', lastwitness: 'town' });
@@ -1006,6 +1036,10 @@
     switched: (e, p) => (mine(e, p) ? 'First Sunday at ' + CHN(e.x.to) + '. Different hymnals. ' + nm1(e.w[1]) + ' won’t talk about it.' : nm1(e.w[0]) + ' sits somewhere else on Sundays now. I kept the seat anyway.'),
     adopted: (e, p) => (mine(e, p) ? 'Took flowers up to ' + nm1(e.w[1]) + '’s grave. Nobody else does. Somebody should.' : ''),
     scholarship: (e) => (P(e.x.who) ? 'They read out ' + P(e.x.who).fn + ' ' + P(e.x.who).ln + '’s name and then they read out mine.' : 'They read out my name.') + ' The check goes for books.',
+    editorial: (e, p) => (mine(e, p) ? 'Wrote the piece on ' + ST.issueW(e.x) + '. ' + (e.x.n >= 3 ? 'Third time. I’ll write it a fourth.' : 'Somebody will cancel over it.') : ''),
+    lettered: (e, p) => (mine(e, p) ? 'Wrote to the paper. ' + (e.x.pr ? 'They printed it. Every word.' : 'They haven’t printed it. I know why.') : e.w[1] === p.id && e.x.pr && e.x.t === 'grudge' ? nm1(e.w[0]) + ' wrote a letter about me. In the paper. For everybody.' : ''),
+    printed: (e, p) => (mine(e, p) ? 'It’s in the paper. My name, and not a word of it true.' : ''),
+    correction: (e, p) => (mine(e, p) ? 'Had to run a correction. ' + nm1(e.w[1]) + ' stood at my desk until I typed it.' : 'They took it back. Page four, at the bottom. The story was on page one.'),
     toldagain: (e, p) => { const l = legendOf(e), w = l ? ST.oldWhat(l) : 'the old days'; return mine(e, p) ? nm1(e.w[1]) + ' told me about ' + w + ' again. I know it by heart now.' : 'Told ' + nm1(e.w[0]) + ' about ' + w + '. Somebody has to know it when I’m gone.'; },
     kinfollowed: (e, p) => (mine(e, p) ? nm1(e.w[1]) + ' is here. The whole truck is in our driveway. I didn’t think it would ever happen.' : 'First night in the new house. ' + nm1(e.w[0]) + ' brought supper and two lamps.'),
     firstoutsider: () => 'I won. All these years, and they still ask where I’m from. Now I get to vote on the potholes.',
@@ -1517,8 +1551,8 @@
       case 'chickens': return [[(50 - trad) / 2, NEW, OLD], [home && home.st === 'Creek Rd' ? 15 : -4, 'lives on Creek Rd', 'lives in town']];
       case 'tower': return [[(55 - trad) / 1.5, NEW, OLD], [a < 40 ? 15 : -8, 'young', 'getting on']];
       case 'noise': return [[(trad - 45) / 2, OLD, NEW], [a > 55 ? 14 : -10, 'getting on', 'young']];
-      case 'taxup': return [[-22, '', 'taxes are high enough'], [broke ? -20 : 0, '', 'money is tight'], [job && job.biz && job.biz.pub ? 42 : 0, 'works for the town', ''], [kidsSchool ? 12 : 0, 'has kids in school', ''], [B.cash < 20000 ? 22 : B.cash < 110000 && ST.budFall(T) >= 12 ? 22 : 0, B.cash < 20000 ? 'the town is broke' : 'the town is losing money', ''], [B.cash < -50000 ? 18 : 0, 'the town is broke', '']];
-      case 'taxdown': return [[16, 'pays the taxes', ''], [h && h.own ? 10 : 0, 'owns a house', ''], [job && job.biz && job.biz.pub ? -30 : 0, '', 'works for the town'], [B.cash < 70000 || ST.budFall(T) >= 12 ? -45 : 0, '', 'the town can’t afford it']];
+      case 'taxup': return [[-22, '', 'taxes are high enough'], [broke ? -20 : 0, '', 'money is tight'], [ST.townPaid(p) ? 42 : 0, 'works for the town', ''], [kidsSchool ? 12 : 0, 'has kids in school', ''], [B.cash < 20000 ? 22 : B.cash < 110000 && ST.budFall(T) >= 12 ? 22 : 0, B.cash < 20000 ? 'the town is broke' : 'the town is losing money', ''], [B.cash < -50000 ? 18 : 0, 'the town is broke', '']];
+      case 'taxdown': return [[16, 'pays the taxes', ''], [h && h.own ? 10 : 0, 'owns a house', ''], [ST.townPaid(p) ? -30 : 0, '', 'works for the town'], [B.cash < 70000 || ST.budFall(T) >= 12 ? -45 : 0, '', 'the town can’t afford it']];
     }
     return [];
   };

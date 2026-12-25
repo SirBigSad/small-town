@@ -126,9 +126,10 @@
     church: { roles: ['pastor', 'secretary'] },
     hall: { roles: ['town clerk', 'road crew', 'road crew'] },
     library: { roles: ['librarian'] },
-    bank: { roles: ['bank manager', 'teller', 'teller'] }
+    bank: { roles: ['bank manager', 'teller', 'teller'] },
+    paper: { roles: ['editor', 'reporter'] } // (S11-B, R80: the Ledger pays its own two, never the town: ST.townPaid)
   };
-  D.WAGE = { owner: 2000, 'line worker': 2600, machinist: 3100, foreman: 3700, 'office clerk': 2400, cook: 2000, server: 1700, bartender: 1900, cashier: 1700, stocker: 1700, butcher: 2400, clerk: 1800, mechanic: 2600, farmhand: 1900, baker: 1900, 'counter help': 1600, stylist: 1900, driver: 1600, barista: 1600, loader: 1800, 'pharmacy tech': 2500, 'desk clerk': 1700, housekeeper: 1600, principal: 4200, teacher: 3200, coach: 3300, janitor: 2100, doctor: 7000, nurse: 3400, receptionist: 2000, 'police chief': 4000, deputy: 3000, pastor: 2500, secretary: 1900, 'town clerk': 2600, 'road crew': 2500, librarian: 2300, 'bank manager': 4500, teller: 2200, 'summer help': 240 };
+  D.WAGE = { owner: 2000, 'line worker': 2600, machinist: 3100, foreman: 3700, 'office clerk': 2400, cook: 2000, server: 1700, bartender: 1900, cashier: 1700, stocker: 1700, butcher: 2400, clerk: 1800, mechanic: 2600, farmhand: 1900, baker: 1900, 'counter help': 1600, stylist: 1900, driver: 1600, barista: 1600, loader: 1800, 'pharmacy tech': 2500, 'desk clerk': 1700, housekeeper: 1600, principal: 4200, teacher: 3200, coach: 3300, janitor: 2100, doctor: 7000, nurse: 3400, receptionist: 2000, 'police chief': 4000, deputy: 3000, pastor: 2500, secretary: 1900, 'town clerk': 2600, 'road crew': 2500, librarian: 2300, 'bank manager': 4500, teller: 2200, editor: 2600, reporter: 2100, 'summer help': 240 };
   D.COLLEGE = { doctor: 1, teacher: 1, principal: 1, pastor: 1, nurse: 1, 'bank manager': 1, coach: 1, librarian: 1 };
 
   D.DEATHS_OLD = ['a heart attack', 'cancer', 'a stroke', 'pneumonia', 'heart failure', 'in their sleep'];
@@ -196,6 +197,39 @@
     guardrail: 'a guardrail where people keep getting hurt', // (S11-A, R79: raised only once a bad spot has a name; ST.issueW says which)
     honor: 'naming a place for somebody the town lost', // (S11-A, R79: raised only by a death; ST.issueW says who)
     police: 'an outside look at how the police treat people' // (S6-B, R29: raised only after an officer lets too many of the right people off)
+  };
+  // What the editor of the Ledger writes about what is before the council (S11-B, R80): [for, against, for once more, against once more].
+  D.EDTITLE = {
+    stoplight: ['A light at Main and Church', 'We know how to stop at a corner', 'The stoplight we keep not building', 'Still no need for a stoplight'],
+    levy: ['Pay for the school', 'The school can wait its turn', 'The school is still waiting', 'We said no to the levy once'],
+    taxbreak: ['Keep the mill here', 'Who pays when the mill doesn’t', 'The mill won’t ask forever', 'No free ride for the mill'],
+    curfew: ['Home by eleven', 'Leave the kids alone', 'It’s late. Do you know where they are?', 'A curfew is still a bad idea'],
+    levee: ['Build the levee', 'A wall we can’t afford', 'The creek won’t wait for us', 'The levee costs what it cost last time'],
+    dollar: ['Let them open', 'What a dollar store costs', 'Shelves people can afford', 'One more nail for Main St'],
+    park: ['Swings for the park', 'The old swings still swing', 'Children don’t stay small', 'The park is fine as it is'],
+    deputy: ['One deputy is not enough', 'We don’t need another badge', 'Still one deputy short', 'Another badge, another bill'],
+    pool: ['Somewhere to swim', 'We have a creek', 'Another summer with no pool', 'The pool we can’t afford'],
+    sundays: ['Sunday is a day like any other', 'Keep one day', 'It is time to drop the Sunday rule', 'Sunday is still Sunday'],
+    bypass: ['Don’t drive around us', 'Let the trucks go around', 'If they go around, they’re gone', 'The road is coming either way'],
+    sidewalks: ['Somewhere to walk', 'Grass never hurt anybody', 'Walking in the road, again', 'Sidewalks can wait'],
+    siren: ['We need to hear it coming', 'Look at the sky', 'The siren we still don’t have', 'A siren is only noise'],
+    merge: ['Keep our school', 'Maybe the bus is not so bad', 'They can’t have our school', 'Count the empty desks'],
+    masks: ['It is only a mask', 'Let people decide', 'Wear the thing', 'Enough with the masks'],
+    fireworks: ['Light the sky', 'Money up in smoke', 'A Fourth worth staying for', 'We can sit on the porch for free'],
+    leash: ['Tie up your dog', 'A dog should be a dog', 'Tie up your dog, please', 'Leave the dogs be'],
+    trucks: ['Get the trucks off Main', 'Those trucks feed us', 'The trucks are still on Main', 'The mill has to move its lumber'],
+    chickens: ['Let them keep hens', 'Roosters and neighbors don’t mix', 'A hen never hurt a town', 'Chickens belong on farms'],
+    tower: ['We could use a signal', 'Not beside the school', 'Two bars, on a good day', 'Not there'],
+    noise: ['Some of us are asleep', 'A little noise is life', 'It is ten o’clock', 'Buy a fan'],
+    taxup: ['The bill comes due', 'Not one more dollar', 'We can pay now or pay later', 'We said not one more dollar'],
+    taxdown: ['Give some of it back', 'Keep it for a bad year', 'It is our money', 'The bad year always comes'],
+    eyesore: ['Fix your porch', 'A man’s house is his house', 'That porch is still falling down', 'Offer to help instead'],
+    cleanup: ['The creek belongs to all of us', 'Mind the hand that feeds us', 'Would you swim in it?', 'Jobs first, then fish'],
+    buyout: ['Let them out', 'Nobody has to live by a creek', 'How many times under water?', 'The town can’t buy every wet house'],
+    keepit: ['Don’t let them take it', 'Pick our fights', 'They are counting on us to be quiet', 'We have lost this one before'],
+    guardrail: ['Put up the guardrail', 'Slow down instead', 'How many more?', 'A rail won’t drive the car for you'],
+    honor: ['A name worth keeping', 'Too many signs', 'Say the name', 'We can remember without a sign'],
+    police: ['Someone should look into it', 'Let the police do their job', 'We are still asking', 'Let it go']
   };
   // What the town makes of a thing (S10-B, R75): how much it costs someone in the eyes of whoever hears it, before the
   // year (D.ERA shame.*), the listener's own ways and, for the old, the rules of their youth: ST.norm (sim12.js).

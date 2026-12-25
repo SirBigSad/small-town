@@ -413,6 +413,14 @@
   law('p-honor', 'p', 'A place is named only for someone who has died, after a vote', 17, 'state', (T) => {
     const out = []; T.L.forEach((l) => (l.hon || []).forEach((h) => { const p = T.P[h[1]], e = T.ei[h[2]]; if (!p || !p.d || !e || e.k !== 'honored') out.push({ who: p ? [p.id] : [], what: 'a place is named for ' + (p ? nm(p) : 'nobody') + (p && !p.d ? ', who is alive' : ' with no vote on record') }); })); return out;
   });
+  // S11-B (R80)
+  law('p-editor', 'p', 'The Ledger has at most one editor, and the paper’s notes are about people who lived here', 17, 'state', (T) => {
+    const o = T.ed, out = [], l = ST.paperLot(T); if (!o) return [{ who: [], what: 'the Ledger has nothing on record' }];
+    const n = l ? l.biz.staff.filter((i) => T.P[i].job && T.P[i].job.role === 'editor') : []; if (n.length > 1) out.push({ who: n, what: 'the Ledger has ' + n.length + ' editors' });
+    if (T.L.filter((x) => x.k === 'paper').length > 1) out.push({ who: [], what: 'there are two newspaper offices' });
+    if (o.id >= 0 && !T.P[o.id]) out.push({ who: [], what: 'the editor is nobody' });
+    if (o.fued.length > 3 || o.fued.some((i) => !T.P[i] || i === o.id)) out.push({ who: [], what: 'the editor can’t stand somebody who was never here' }); return out;
+  });
   law('s-lore-teller', 's', 'A legend has at most three tellers, and only people who have lived here', 17, 'state', (T) => {
     const out = []; (T.lore || []).forEach((l) => { if (!(l.lv >= 0 && l.lv <= 3) || !T.ei[l.ev]) out.push({ who: [], what: 'a legend has nothing behind it' }); else if (!l.t || l.t.length > 3 || l.t.some((id) => !T.P[id])) out.push({ who: [], what: 'the story of ' + yr(T.ei[l.ev].d) + ' has tellers nobody knows' }); }); return out;
   });

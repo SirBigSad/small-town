@@ -23,6 +23,8 @@
       { t: 'Young people leave for work and school, and some come home in their thirties with children.', try: 'Open a few of those years and look for “Left for work”, “Left for school” and “Came for family”. Tap a row to read what happened.' },
       { t: 'Bad curves earn names, and the council may put up a guardrail; some places are named for the people we lost.', try: 'Open the Map and look for small slanted names, like “Raines Bend” or “Tibbs Field”. Tap one to see where the name came from.' },
       { t: 'Old stories need someone to tell them.', try: 'On the Town tab open Legends: each one says who tells it now, and how many who were there are still here.' },
+      { t: 'The Ledger has an editor with opinions, letters and classifieds.', try: 'Open News: the editor’s name is under the name of the paper. Tap it. Then scroll down for an editorial (it shows for a month), letters and Classifieds, and tap one of each.' },
+      { t: 'The grocery’s board by the door: trucks for sale, suppers, lessons and houses for rent, each with its story.', try: 'Open the grocery’s page on the Map and look for “The board by the door”. Tap a card: it opens the story, the place or the person behind it.' },
       'Not yet tried on a phone.'
     ]
   };

@@ -161,6 +161,11 @@ if (T.pass) {
   console.log('Newcomers by reason: ' + Object.keys(why).map((k) => k + ' ' + why[k]).join(', ') + '; followed ' + n('kinfollowed') + '. Still from away: ' + ox.length + ' (' + ox.filter((v) => v >= 20).length + ' not from here). First outsider with a seat: ' + (T.E.filter((e) => e.k === 'firstoutsider').map((e) => ST.year(e.d)).join() || 'none'));
   console.log('Route 9 now: ' + (T.pass.map((o) => o.n + ' (' + o.k + ', ' + o.from + ', ' + o.seen + ')').join(', ') || 'nobody') + '; stayed ' + n('roadstay') + '. 2020: home ' + n('rodeitout') + ', masks ' + n('masksfight') + ', died of the virus ' + T.P.filter((p) => p.cz === 'the virus').length);
 }
+// Who has edited the Ledger, and what it said (S11-B).
+if (T.ed) {
+  const n = (k) => T.E.filter((e) => e.k === k).length, p = ST.editor(T);
+  console.log('The Ledger: ' + (p ? 'edited by ' + ST.full(p) + ' since ' + ST.year(T.ed.since) : 'no editor') + '; editors hired ' + (T.E.filter((e) => e.k === 'hired' && e.x.role === 'editor').map((e) => ST.year(e.d) + (e.x.kin != null ? ' (family)' : '')).join(', ') || 'none on record') + '; editorials ' + n('editorial') + ', votes it turned ' + T.E.filter((e) => e.k === 'vote' && (e.c || []).some((i) => T.ei[i] && T.ei[i].k === 'editorial')).length + ', elections ' + T.E.filter((e) => e.k === 'election' && e.x.ed).length + ', letters ' + n('lettered') + ', printed wrong ' + n('printed') + ', corrections ' + n('correction'));
+}
 // Bad bends with a name, places named for people, and who still tells the old stories (S11-A).
 if (T.spots) {
   const sp = Object.keys(T.spots), nm = sp.filter((k) => T.spots[k].name), hs = ST.honors ? ST.honors() : [], L = T.lore || [];
