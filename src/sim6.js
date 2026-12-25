@@ -591,20 +591,20 @@
   // once a year the trailer burns ('trailerfire', sim3.js's fire, only that trailer) and the police open a case. h.ck is the
   // cook's event while it goes on.
   ST.hook('hh', (h) => {
-    const T = ST.T, C = ST.C, l = h.pl >= 0 ? T.L[h.pl] : null; if (!l || l.k !== 'trailer') { if (h.ck) h.ck = 0; return; }
+    const T = ST.T, C = ST.C, l = h.pl >= 0 ? T.L[h.pl] : null; if (!l || l.k !== 'trailer') { if (h.ck) ST.kset(h, 'ck').ck = 0; return; }
     const w = ST.TEST.meth || ST.WY(ST.year(C.day)).meth || 0; // ST.TEST.meth: tests/real.js's forced run only
     if (h.ck) {
       const e = T.ei[h.ck], cook = e ? T.P[e.w[0]] : null;
-      if (!e || !(w > 0) || !cook || cook.d || cook.aw || cook.hh !== h.i) { h.ck = 0; return; }
+      if (!e || !(w > 0) || !cook || cook.d || cook.aw || cook.hh !== h.i) { ST.kset(h, 'ck').ck = 0; return; }
       ST.mv('in', null, 'h', h, 250, 'cook');
-      if (ST.ch(ST.TEST.cookFire ? Math.min(1, ST.TEST.cookFire / 12) : 1 / 12)) { h.ck = 0; ST.fireAt(l, 'a meth lab', h, e.i, cook); } // ST.TEST.cookFire: tests/real.js's forced run only
+      if (ST.ch(ST.TEST.cookFire ? Math.min(1, ST.TEST.cookFire / 12) : 1 / 12)) { ST.kset(h, 'ck').ck = 0; ST.fireAt(l, 'a meth lab', h, e.i, cook); } // ST.TEST.cookFire: tests/real.js's forced run only
       return;
     }
     if (!(w > 0)) return;
     for (let i = 0; i < h.m.length; i++) {
       const p = T.P[h.m[i]];
       const hn = p.t[TR.honest]; if (p.st !== 'jobless' || !(hn < 30 || (hn < 45 && (p.drink >= 1 || p.pill))) || C.day - p.b < 6574 || !okE(T, p.why.jobless)) continue;
-      if (ST.ch(0.03 * w * (ST.TEST.cook || 1))) { h.ck = ST.ev('cook', [p.id], { m: 2, p: l.i, c: [p.why.jobless], x: { s: 1 }, f: -2 }); X.hold(h.ck); }
+      if (ST.ch(0.03 * w * (ST.TEST.cook || 1))) { ST.kset(h, 'ck').ck = ST.ev('cook', [p.id], { m: 2, p: l.i, c: [p.why.jobless], x: { s: 1 }, f: -2 }); X.hold(h.ck); }
       return;
     }
   });

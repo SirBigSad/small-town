@@ -28,10 +28,10 @@
   ST.rollDay = rollDay;
   function weather() {
     const T = ST.T, C = ST.C, w = T.wx;
-    if (!T.wxn || T.wxn.d !== C.day) { const n = rollDay(w, C.day); n.d = C.day; T.wxn = n; } // (a town from before S4: today is rolled as before)
+    if (!T.wxn || T.wxn.d !== C.day) { const n = rollDay(w, C.day); n.d = C.day; ST.kset(T, 'wxn').wxn = n; } // (a town from before S4: today is rolled as before)
     const t = T.wxn; w.a = t.a; w.hi = t.hi; w.lo = t.lo; w.wet = t.wet; w.k = t.k; w.snow = t.snow; w.sf = t.sf;
-    const n = rollDay(w, C.day + 1); n.d = C.day + 1; T.wxn = n;
-    let l = (T.wxl || '') + ST.wxChar(w); if (l.length > 400) l = l.slice(l.length - 400); T.wxl = l; T.wxd = C.day;
+    const n = rollDay(w, C.day + 1); n.d = C.day + 1; ST.kset(T, 'wxn').wxn = n;
+    let l = (T.wxl || '') + ST.wxChar(w); if (l.length > 400) l = l.slice(l.length - 400); T.wxl = l; ST.kset(T, 'wxd').wxd = C.day;
     // the rare bad days
     let bliz = false;
     if (w.wet >= 4 && C.m >= 2 && C.m <= 5 && (!T.lastFlood || C.day - T.lastFlood > 2200) && ch(0.1)) flood();
@@ -64,7 +64,7 @@
     ST.todo(C.day + 12, 'fundraiser', { ev: e, hh: hit.map((h) => h.i) });
   }
   function blizzard() {
-    const T = ST.T, C = ST.C; T.lastBliz = C.day;
+    const T = ST.T, C = ST.C; ST.kset(T, 'lastBliz').lastBliz = C.day;
     const e = ev('blizzard', [], { m: 3, x: { inches: 10 + ri(14) }, h: 2 });
     const alone = T.live.map(P).filter((p) => age(p) > 76 && HH(p) && HH(p).m.length === 1);
     alone.forEach((p) => {
@@ -78,7 +78,7 @@
     T.live.forEach((id) => { const p = T.P[id]; if (here(p) && age(p) >= 18) ST.feudThaw(p, e); });
   }
   function tornado() {
-    const T = ST.T, C = ST.C; if (T.lastTor && C.day - T.lastTor > 0 && C.day - T.lastTor < 5000) return; T.lastTor = C.day;
+    const T = ST.T, C = ST.C; if (T.lastTor && C.day - T.lastTor > 0 && C.day - T.lastTor < 5000) return; ST.kset(T, 'lastTor').lastTor = C.day;
     const spots = T.L.filter((l) => l.k === 'home' && l.hh.length || (l.biz && !l.biz.pub && !l.biz.closed && l.k !== 'mill' && l.k !== 'farm'));
     const n = 1 + ri(3), gone = [];
     for (let i = 0; i < n && spots.length; i++) gone.push(spots.splice(ri(spots.length), 1)[0]);
@@ -128,9 +128,9 @@
         const feel = (p, f) => { if (!p) return; const m = (p.mem || []).find((x) => x[0] === d); if (m) m[1] = f; else ST.mem(p, d, f); };
         fam.forEach((id) => feel(P(id), -2)); if (kin && (where === 'kin' || where === 'joined')) feel(kin, 1);
         if (stay) { back.push(h.i); ST.todo(C.day + 120 + ri(121), 'rebuild', Object.assign({ h: h.i, l: l.i, ev: d }, stay)); }
-        else if (where === 'house' || where === 'motel') { h.tmp = 1; h.own = 0; back.push(h.i); ST.todo(C.day + 120 + ri(121), 'rebuild', { h: h.i, l: l.i, ev: d }); }
+        else if (where === 'house' || where === 'motel') { ST.kset(h, 'tmp').tmp = 1; h.own = 0; back.push(h.i); ST.todo(C.day + 120 + ri(121), 'rebuild', { h: h.i, l: l.i, ev: d }); }
       });
-      if (!h1 && !l.hh.length) { l.k = 'lot'; l.own = -1; l.b = 0; l.v = 0; delete l.sale; delete l.sold; l.ruin = { d: C.day, ev: e }; if (back.length) l.ruin.h = back; ST.placesChanged(); }
+      if (!h1 && !l.hh.length) { l.k = 'lot'; l.own = -1; l.b = 0; l.v = 0; ST.kdel(l, 'sale'); ST.kdel(l, 'sold'); ST.kset(l, 'ruin').ruin = { d: C.day, ev: e }; if (back.length) l.ruin.h = back; ST.placesChanged(); }
     } else if (l.biz) {
       ST.mv('b', l, 'out', null, 18000, 'disaster');
       if (l.biz.cash < -6000) ST.closeBiz(l, [e], what);
@@ -161,14 +161,14 @@
         const mine = kh.pets.filter((x) => t.pets.indexOf(x.n) >= 0); kh.pets = kh.pets.filter((x) => mine.indexOf(x) < 0); nh.pets = nh.pets.concat(mine);
         // Their family things come home with them.
         const hl = t.hl || [], things = (kh.hl || []).filter((x) => hl.indexOf(x.n + '|' + x.d) >= 0);
-        if (things.length) { kh.hl = kh.hl.filter((x) => things.indexOf(x) < 0); nh.hl = (nh.hl || []).concat(things); }
+        if (things.length) { ST.kset(kh, 'hl').hl = kh.hl.filter((x) => things.indexOf(x) < 0); ST.kset(nh, 'hl').hl = (nh.hl || []).concat(things); }
       }
-    } else if (!h || h.gone || !h.m.some((id) => here(P(id))) || !h.tmp) { if (h) delete h.tmp; return; }
-    else delete h.tmp;
-    const was = l.was || [], wy = l.wy || []; ST.buildHome(nh, l); l.was = was; delete l.ruin;
+    } else if (!h || h.gone || !h.m.some((id) => here(P(id))) || !h.tmp) { if (h) ST.kdel(h, 'tmp'); return; }
+    else ST.kdel(h, 'tmp');
+    const was = l.was || [], wy = l.wy || []; ST.buildHome(nh, l); l.was = was; ST.kdel(l, 'ruin');
     // The rebuilt house keeps who lived there (S3-C), and its marks are gone with the old walls; the family coming back
     // goes on with the stay they had.
-    { const n = l.wy || [], p0 = wy[wy.length - 1], n0 = n[0]; if (p0 && n0 && p0[0] === n0[0]) { p0[2] = 0; l.wy = wy; } else l.wy = wy.concat(n).slice(-8); }
+    { const n = l.wy || [], p0 = wy[wy.length - 1], n0 = n[0]; if (p0 && n0 && p0[0] === n0[0]) { p0[2] = 0; ST.kset(l, 'wy').wy = wy; } else ST.kset(l, 'wy').wy = wy.concat(n).slice(-8); }
     const head = ST.adults(nh)[0] || P(nh.m[0]), h2 = nh;
     ev('rebuilt', [head.id], { m: 2, c: [t.ev], p: l.i, f: 2 });
     h2.m.map(P).forEach((p) => { p.n[2] = Math.min(100, p.n[2] + 15); });
@@ -271,7 +271,7 @@
       ST.mv('in', null, 'b', pl, profit, 'trade'); b.hist.push(Math.round(b.cash)); if (b.hist.length > 36) b.hist.shift();
       // The month's result counts what the shop sold outside the counter too (the hardware store's repair jobs, the
       // garage's truck work, b.rin from sim4), so a shop living on its repair jobs is not 'losing money' for years.
-      const got = profit + (b.rin || 0); if (b.rin) b.rin = 0;
+      const got = profit + (b.rin || 0); if (b.rin) ST.kset(b, 'rin').rin = 0;
       b.red = got < 0 ? b.red + 1 : Math.max(0, b.red - 1);
       b.q = clamp(b.q + (owner ? (owner.t[TR.wit] - 50) / 120 : -0.3) + rnd() - 0.5, 10, 98);
       if (b.loan > 0 && b.cash > 6000) { const pay = Math.min(b.loan, 500); ST.mv('b', pl, 'out', null, pay, 'loanpay'); b.loan -= pay; ST.X.dbAdd(pl, 'o', pay); ST.bankIn(pay); }
@@ -303,19 +303,19 @@
         const rich = adultsHere().filter((p) => HH(p) && HH(p).sav > 30000 && p.t[TR.amb] > 55 && !(p.job && p.job.role === 'owner'))[0];
         const e = ev('millreopen', rich ? [rich.id] : [], { m: 5, c: [T.flags.millClosed], p: pl.i, f: 3 });
         ST.mv('in', null, 'b', pl, 60000, 'millopen'); // whoever reopens it starts it with what it had on its first day
-        b.closed = 0; ST.placesChanged(); b.ord = 85; b.cap = 10; b.low = 0; b.mkt = 1; b.open2 = C.day; b.sw = 0; b.notice = 0; millHush(b); b.rum = -1; T.flags.millClosed = 0; T.flags.millShaky = 0;
+        b.closed = 0; ST.placesChanged(); b.ord = 85; b.cap = 10; ST.kset(b, 'low').low = 0; ST.kset(b, 'mkt').mkt = 1; ST.kset(b, 'open2').open2 = C.day; ST.kset(b, 'sw').sw = 0; ST.kset(b, 'notice').notice = 0; millHush(b); ST.kset(b, 'rum').rum = -1; T.flags.millClosed = 0; T.flags.millShaky = 0;
         if (rich) { ST.mv('h', HH(rich), 'out', null, 25000, 'millbought'); ST.unhire(rich); rich.job = { pl: pl.i, role: 'owner', since: C.day }; rich.st = 'work'; pl.own = rich.id; T.flags.millCorp = 0; } else { pl.own = -1; T.flags.millCorp = e; }
         const back = callBack(pl, e); if (back) (T.ei[e].x = T.ei[e].x || {}).back = back;
       }
       return;
     }
-    if (b.laid && b.open2 && C.day - b.open2 > 730) delete b.laid; // two years on, the old hands are just people looking for work
+    if (b.laid && b.open2 && C.day - b.open2 > 730) ST.kdel(b, 'laid'); // two years on, the old hands are just people looking for work
     // On strike (S9-C, R54, sim11.js): nothing goes out of the gate, nobody is hired, moved or let go until it is over.
     if (b.stk) { ST.X.dbAdd(pl, 's', b.staff.length); b.hist.push(Math.round(b.ord)); if (b.hist.length > 36) b.hist.shift(); return; }
     // What the mill makes goes in and out of demand over the years (b.mkt), on top of good and bad times.
-    b.mkt = clamp((b.mkt || 1) + (1 - (b.mkt || 1)) * 0.012 + (rnd() - 0.5) * 0.06, 0.62, 1.2);
+    ST.kset(b, 'mkt').mkt = clamp((b.mkt || 1) + (1 - (b.mkt || 1)) * 0.012 + (rnd() - 0.5) * 0.06, 0.62, 1.2);
     b.ord = clamp(b.ord + (100 * T.econ.x * b.mkt - b.ord) * 0.12 + (rnd() - 0.5) * 9 + (T.flags.taxOn && C.day - T.flags.taxOn < 900 ? 1.2 : 0), 40, 135);
-    b.size = b.size || 1;
+    ST.kset(b, 'size').size = b.size || 1;
     const want = Math.round(26 * b.size * b.ord / 100 * (T.flags.millCorp ? 0.92 : 1));
     if (b.staff.length > want + 2 && ch(0.5)) {
       const cut = b.staff.map(P).filter((p) => p.job.role !== 'foreman').sort((x, y) => y.job.since - x.job.since).slice(0, b.staff.length - want);
@@ -328,20 +328,20 @@
     // Short weeks: when orders fall off, the mill cuts everyone's hours before it cuts anyone. Mill families feel it
     // in their pay (sim4 hhMoney) until the orders come back.
     const hands = b.staff.map(P);
-    if (!b.sw && b.ord < 74 && hands.length) b.sw = ev('shortweeks', owner ? [owner.id] : [], { m: 3, p: pl.i, c: [T.econ.rec || -1, T.flags.millShaky || -1], x: { n: hands.length }, f: -2 });
-    else if (b.sw && b.ord > 86) { ev('fullweeks', owner ? [owner.id] : [], { m: 2, p: pl.i, c: [b.sw], f: 2 }); b.sw = 0; millHush(b); b.rum = -1; }
+    if (!b.sw && b.ord < 74 && hands.length) ST.kset(b, 'sw').sw = ev('shortweeks', owner ? [owner.id] : [], { m: 3, p: pl.i, c: [T.econ.rec || -1, T.flags.millShaky || -1], x: { n: hands.length }, f: -2 });
+    else if (b.sw && b.ord > 86) { ev('fullweeks', owner ? [owner.id] : [], { m: 2, p: pl.i, c: [b.sw], f: 2 }); ST.kset(b, 'sw').sw = 0; millHush(b); ST.kset(b, 'rum').rum = -1; }
     // And then the talk starts: somebody on the line heard the mill is closing. It goes round town like any other rumor.
     if (b.sw && !(b.rum >= 0) && hands.length && ch(0.25)) {
       const tell = ST.X.ranked(hands, (p) => p.t[TR.nosy], 40).slice(0, 3);
       const e = ev('millrumor', [tell[0].id], { m: 2, p: pl.i, c: [b.sw], x: { v: ri(4) } });
-      b.rum = ST.rumor('mill', [], e, tell.map((p) => p.id), { unproven: 1 }).i;
+      ST.kset(b, 'rum').rum = ST.rumor('mill', [], e, tell.map((p) => p.id), { unproven: 1 }).i;
     }
     // A bad stretch has to last: months of low orders add up, good months only slowly undo them.
-    b.low = b.ord < 67 ? (b.low || 0) + 1 : Math.max(0, (b.low || 0) - (b.ord > 85 ? 2 : 1));
+    ST.kset(b, 'low').low = b.ord < 67 ? (b.low || 0) + 1 : Math.max(0, (b.low || 0) - (b.ord > 85 ? 2 : 1));
     if (b.ord < 72 && !T.flags.taxOn && !T.council.issues.some((i) => i.k === 'taxbreak') && ch(0.3)) ST.raise('taxbreak', T.flags.millShaky || T.econ.rec || -1);
     // The notice goes up on the gate: sixty days. The council can still pass the tax break, or an order can still come in.
     if (b.low >= 9 && !b.notice && ch(0.12)) {
-      const e = b.notice = ev('millnotice', owner ? [owner.id] : [], { m: 4, p: pl.i, c: [T.econ.rec || -1, T.flags.millShaky || -1, T.council.last.taxbreak || -1, b.sw || -1], x: { n: hands.length }, f: -3 });
+      const e = ST.kset(b, 'notice').notice = ev('millnotice', owner ? [owner.id] : [], { m: 4, p: pl.i, c: [T.econ.rec || -1, T.flags.millShaky || -1, T.council.last.taxbreak || -1, b.sw || -1], x: { n: hands.length }, f: -3 });
       ST.todo(C.day + 60, 'millshut', { ev: e });
       if (b.rum >= 0 && T.R[b.rum]) T.R[b.rum].x.unproven = 0;
       hands.forEach((p) => { p.mv = clamp((p.mv || 0) - 15, -100, 100); });
@@ -378,22 +378,22 @@
   function millShut(t) {
     const T = ST.T, C = ST.C, pl = T.L[T.millId], b = pl.biz, owner = pl.own >= 0 ? P(pl.own) : null;
     if (T.flags.millClosed || b.notice !== t.ev) return;
-    b.notice = 0; if (b.stk) ST.strikeShut();
+    ST.kset(b, 'notice').notice = 0; if (b.stk) ST.strikeShut();
     const tax = T.flags.taxOn && T.flags.taxbreak && T.ei[T.flags.taxbreak] && T.ei[T.flags.taxbreak].d > T.ei[t.ev].d ? T.flags.taxbreak : 0;
     if (tax || b.ord > 80) {
-      b.low = 3;
+      ST.kset(b, 'low').low = 3;
       ev('millreprieve', owner ? [owner.id] : [], { m: 4, p: pl.i, c: [t.ev, tax || -1], x: { tax: tax ? 1 : 0 }, f: 3 });
       millHush(b); // the talk that it was closing turned out wrong, and people stop repeating it
       b.staff.map(P).forEach((p) => { p.mv = clamp((p.mv || 0) + 10, -100, 100); });
       return;
     }
     const e = ev('millclosed', owner ? [owner.id] : [], { m: 5, p: pl.i, c: [t.ev, T.econ.rec || -1, T.flags.millShaky || -1, T.council.last.taxbreak || -1], x: { n: b.staff.length, yrs: C.y - T.founded }, f: -3 });
-    b.laid = b.staff.slice(); // kept so the mill knows whom to call first if it ever reopens
+    ST.kset(b, 'laid').laid = b.staff.slice(); // kept so the mill knows whom to call first if it ever reopens
     b.staff.slice().map(P).forEach((p) => ST.lose(p, 'closed', [e]));
     if (owner) { ST.unhire(owner); owner.st = 'jobless'; owner.jl = C.day; owner.why.jobless = e; owner.rep = clamp(owner.rep - 20, -100, 100); }
     // The mill's money goes with whoever owned it: home to a local owner, else back to the company (S1.2-C, m-closed-cash).
     { const c = b.cash, oh = owner ? HH(owner) : null; if (c > 0 && oh) ST.mv('b', pl, 'h', oh, c, 'closed'); else if (c) ST.mv('b', pl, 'out', null, c, 'closed'); }
-    b.closed = C.day; ST.placesChanged(); ST.X.dbClose(pl); b.sw = 0; b.cev = e; b.union = 0; b.pay = 1; pl.own = -1; T.flags.millClosed = e; T.live.map(P).forEach((p) => ST.mem(p, e, -3));
+    b.closed = C.day; ST.placesChanged(); ST.X.dbClose(pl); ST.kset(b, 'sw').sw = 0; ST.kset(b, 'cev').cev = e; ST.kset(b, 'union').union = 0; ST.kset(b, 'pay').pay = 1; pl.own = -1; T.flags.millClosed = e; T.live.map(P).forEach((p) => ST.mem(p, e, -3));
   }
   // Each year the mill stays shut, the paper counts what it has cost.
   function leanYear() {
@@ -485,7 +485,7 @@
       else if (h.sav > 9000 && h.why.tight != null) delete h.why.tight;
       if (h.j2) {
         const p = P(h.j2.p);
-        if (!p || p.hh !== h.i || !here(p) || (!p.job && p.st !== 'commute') || h.sav > 12000 || C.day - h.j2.d > 1100) { if (p && here(p) && p.hh === h.i) ev('moment', [p.id], { m: 1, x: { t: '{0} gave up the second job. ' + (h.sav > 12000 ? 'The family is back on its feet.' : 'It was wearing ' + (p.sex === 'm' ? 'him' : 'her') + ' down.'), c: 'money' }, c: [h.j2.ev] }); h.j2 = null; }
+        if (!p || p.hh !== h.i || !here(p) || (!p.job && p.st !== 'commute') || h.sav > 12000 || C.day - h.j2.d > 1100) { if (p && here(p) && p.hh === h.i) ev('moment', [p.id], { m: 1, x: { t: '{0} gave up the second job. ' + (h.sav > 12000 ? 'The family is back on its feet.' : 'It was wearing ' + (p.sex === 'm' ? 'him' : 'her') + ' down.'), c: 'money' }, c: [h.j2.ev] }); ST.kset(h, 'j2').j2 = null; }
         else p.n[0] = Math.max(0, p.n[0] - 6);
       } else if (h.why.tight != null && h.sav < mo.out * 2 && ad.length && ch(0.05)) secondJob(h, ad);
       // A landlord in town who is not so kind puts a family out sooner (S3-B, R48: deep behind on the rent).
@@ -551,7 +551,7 @@
     const w = ad.filter((p) => ((p.job && p.job.role !== 'owner') || p.st === 'commute') && age(p) < 62 && !p.jail);
     if (!w.length) return;
     const p = ST.X.ranked(w, (x) => x.t[TR.amb] / 2 + x.n[0] / 3, 30)[0], what = pick(J2);
-    h.j2 = { p: p.id, d: ST.C.day, w: what, ev: -1 };
+    ST.kset(h, 'j2').j2 = { p: p.id, d: ST.C.day, w: what, ev: -1 };
     h.j2.ev = ev('secondjob', [p.id], { m: 2, c: [h.why.tight], x: { w: what }, f: -1 });
   }
 
@@ -649,7 +649,7 @@
     if (!pro || !con) return -1;
     const ml2 = T.L[T.millId].biz.staff.length, nt = T.L[T.millId].biz.notice;
     const e = ev('millfight', [pro.id, con.id], { m: 3, p: hall ? hall.i : -1, h: 19, c: [is.ev, is.last, T.L[T.millId].biz.sw || -1, nt || -1], x: { n: ml2, notice: nt ? 1 : 0 } });
-    ST.bump(pro, con, -10, -6); pro.why['grudge' + con.id] = e; ml.biz.fought = key;
+    ST.bump(pro, con, -10, -6); pro.why['grudge' + con.id] = e; ST.kset(ml.biz, 'fought').fought = key;
     return e;
   }
   function enact(is, e) {
@@ -669,7 +669,7 @@
     else if (['fireworks', 'leash', 'trucks', 'chickens', 'tower', 'noise'].indexOf(is.k) >= 0) ST.todo(C.day + 2600 + ri(1500), 'unflag', { flag: is.k });
   }
   function fillSeats() {
-    const T = ST.T, c = T.council; T.seatGap = 0;
+    const T = ST.T, c = T.council; ST.kset(T, 'seatGap').seatGap = 0;
     c.seats = c.seats.filter((id) => here(P(id)));
     while (c.seats.length < 5) {
       const pool = adultsHere().filter((p) => c.seats.indexOf(p.id) < 0 && (!c.dec || c.dec.indexOf(p.id) < 0) && age(p) >= 28 && age(p) < 76 && p.rep > 0 && p.t[TR.amb] > 35).sort((a, b) => b.rep + b.t[TR.amb] / 3 - a.rep - a.t[TR.amb] / 3);
@@ -717,7 +717,7 @@
     if (mw[1] && mayor) { ST.bump(mw[1], mayor, -14, -6); mw[1].n[3] = Math.max(5, mw[1].n[3] - 20); }
     out.map(P).forEach((p) => { p.n[3] = Math.max(5, p.n[3] - 15); });
     c.seats.map(P).forEach((p) => { p.rep = clamp(p.rep + 6, -100, 100); p.n[3] = Math.min(100, p.n[3] + 15); });
-    c.race = null; T.seatGap = c.seats.length < 5 ? 1 : 0;
+    c.race = null; ST.kset(T, 'seatGap').seatGap = c.seats.length < 5 ? 1 : 0;
   }
   function issues() {
     const T = ST.T, C = ST.C, c = T.council; if (c.issues.length >= 2) return;
@@ -726,9 +726,9 @@
     if (!T.flags.park && ch(0.012)) opts.push('park');
     if (!T.flags.pool && C.y > T.founded + 20 && ch(0.008)) opts.push('pool');
     if (!T.flags.sundays && C.y > T.founded + 10 && ch(0.012)) opts.push('sundays');
-    if (!T.flags.deputy && (T.crime || 0) >= 3) { opts.push('deputy'); T.crime = 0; }
+    if (!T.flags.deputy && (T.crime || 0) >= 3) { opts.push('deputy'); ST.kset(T, 'crime').crime = 0; }
     if (!T.flags.dollar && C.y > T.founded + 34 && ch(0.02)) opts.push('dollar');
-    if (!T.flags.keepSchool && !T.flags.schoolClosed && n < 34 && C.y > T.founded + 25 && ch(0.1)) { T.mergeEv = ev('mergeplan', [], { m: 4, x: { n: n } }); ST.raise('merge', T.mergeEv); ST.todo(C.day + 900, 'merge'); return; }
+    if (!T.flags.keepSchool && !T.flags.schoolClosed && n < 34 && C.y > T.founded + 25 && ch(0.1)) { ST.kset(T, 'mergeEv').mergeEv = ev('mergeplan', [], { m: 4, x: { n: n } }); ST.raise('merge', T.mergeEv); ST.todo(C.day + 900, 'merge'); return; }
     // (S5-C, R66: the leash law, backyard chickens, the mill trucks and the sidewalks come up only after something happens:
     // a dog bite, a rooster, a clipped bike, a fall, sim8.js; the noise rule waits for its own. The fireworks and the cell
     // tower still just come up.)
@@ -777,7 +777,7 @@
     const boys = C.students.map(P).filter((p) => p.sex === 'm' && age(p) >= 14.4);
     // No boys of high school age: no team this fall. Fewer than eleven: they play as one team with a small school nearby.
     const lastGrad = () => { for (let i = T.E.length - 1; i >= 0 && T.E[i].d > C.day - 500; i--) if (T.E[i].k === 'graduated') return T.E[i].i; return -1; };
-    if (!boys.length) { if (T.noTeam !== C.y) { T.noTeam = C.y; ev('moment', [], { m: 1, p: sch.i, h: 16, x: { t: 'Not one boy at the school is old enough to play football, so there is no team this fall.', c: 'school' }, c: [lastGrad()] }); } return; }
+    if (!boys.length) { if (T.noTeam !== C.y) { ST.kset(T, 'noTeam').noTeam = C.y; ev('moment', [], { m: 1, p: sch.i, h: 16, x: { t: 'Not one boy at the school is old enough to play football, so there is no team this fall.', c: 'school' }, c: [lastGrad()] }); } return; }
     if (!T.team[C.y] || (!T.team[C.y].sched && !T.team[C.y].done)) ST.season(T, C);
     const s = T.team[C.y], line = s && ST.gameLine(T, gx.mv ? C.day - 1 : C.day); if (!line || line[5]) return; // (S9-B, R59: the season's schedule, sim11.js; no game that week)
     const coach = sch.biz.staff.map(P).find((p) => p.job.role === 'coach');
@@ -815,9 +815,9 @@
     const gs = C.students.map(P).filter((p) => p.sex === 'f' && age(p) >= 14.4);
     let s = T.gt && T.gt.y === C.y ? T.gt : null;
     if (!s) {
-      if (gs.length < 5) { if (T.gtSince && T.gtNo !== C.y) { T.gtNo = C.y; ev('moment', [], { m: 1, p: sch.i, h: 16, x: { t: 'Only ' + gs.length + (gs.length === 1 ? ' girl' : ' girls') + ' came out for basketball, so there is no girls’ team this winter.', c: 'school' } }); } return; }
-      s = T.gt = { y: C.y, w: 0, l: 0, g: 0, luck: rnd() * 26 };
-      if (!T.gtSince) { T.gtSince = C.y; const cap = ST.X.ranked(gs, (p) => p.t[TR.amb] + p.t[TR.soc] / 2, 20)[0]; let c = -1; for (let i = T.E.length - 1; i >= 0; i--) { const e = T.E[i]; if (e.p === sch.i && (e.k === 'title' || e.k === 'season' || e.k === 'opened' || e.m >= 3)) { c = e.i; break; } } T.gtEv = ev('gteam', [cap.id], { m: 2, p: sch.i, h: 18, x: { n: gs.length }, c: [c, T.foundEv != null ? T.foundEv : -1], f: 2 }); }
+      if (gs.length < 5) { if (T.gtSince && T.gtNo !== C.y) { ST.kset(T, 'gtNo').gtNo = C.y; ev('moment', [], { m: 1, p: sch.i, h: 16, x: { t: 'Only ' + gs.length + (gs.length === 1 ? ' girl' : ' girls') + ' came out for basketball, so there is no girls’ team this winter.', c: 'school' } }); } return; }
+      s = ST.kset(T, 'gt').gt = { y: C.y, w: 0, l: 0, g: 0, luck: rnd() * 26 };
+      if (!T.gtSince) { ST.kset(T, 'gtSince').gtSince = C.y; const cap = ST.X.ranked(gs, (p) => p.t[TR.amb] + p.t[TR.soc] / 2, 20)[0]; let c = -1; for (let i = T.E.length - 1; i >= 0; i--) { const e = T.E[i]; if (e.p === sch.i && (e.k === 'title' || e.k === 'season' || e.k === 'opened' || e.m >= 3)) { c = e.i; break; } } ST.kset(T, 'gtEv').gtEv = ev('gteam', [cap.id], { m: 2, p: sch.i, h: 18, x: { n: gs.length }, c: [c, T.foundEv != null ? T.foundEv : -1], f: 2 }); }
     }
     if (s.g >= 8 || s.done) return;
     const coach = sch.biz.staff.map(P).find((p) => p.job.role === 'coach');
@@ -902,14 +902,14 @@
     // (sim2), and money sent home (sim7): each on its own day of the year from S5-D (sim8.js, ST.calDays).
     // Empty houses go to seed.
     T.L.forEach((l) => {
-      if (l.ruin && !l.ruin.h && C.day - l.ruin.d > 730) delete l.ruin; // the burned shell is cleared away after two years
+      if (l.ruin && !l.ruin.h && C.day - l.ruin.d > 730) ST.kdel(l, 'ruin'); // the burned shell is cleared away after two years
       if (l.k !== 'home' || l.hh.length) return;
       if (!l.ab && l.v && C.day - l.v > 2600) { l.ab = C.day; }
-      else if (l.ab && C.day - l.ab > 2200) { l.k = 'lot'; l.ab = 0; l.own = -1; l.b = 0; l.was = []; delete l.wy; delete l.mk; l.v = 0; ST.placesChanged(); }
+      else if (l.ab && C.day - l.ab > 2200) { l.k = 'lot'; l.ab = 0; l.own = -1; l.b = 0; l.was = []; ST.kdel(l, 'wy'); ST.kdel(l, 'mk'); l.v = 0; ST.placesChanged(); }
     });
     T.P.forEach((p) => { if (p.kn && p.kn.length > 10) p.kn = p.kn.filter((i) => !T.R[i].dead); });
     if (T.flags.millClosed) leanYear();
-    T.vand = 0; T.crime = 0;
+    ST.kset(T, 'vand').vand = 0; ST.kset(T, 'crime').crime = 0;
     ST.X.yearly();
   }
   // After the bypass, the shops that lived on the highway traffic fade. Once a year the paper notices one of them.
@@ -983,7 +983,7 @@
           ST.todo(C.day + 120, 'hit', { ev: T.flags.bypassOpen, why: 'bypass', s: s });
         }
       }
-      else if (t.k === 'drought') { T.droughtY = C.y; T.droughtEv = ev('drought', [], { m: 3 }); T.L.forEach((l) => { if (l.k === 'farm' && l.biz && !l.biz.closed) ST.mv('b', l, 'out', null, 6000, 'drought'); }); }
+      else if (t.k === 'drought') { ST.kset(T, 'droughtY').droughtY = C.y; ST.kset(T, 'droughtEv').droughtEv = ev('drought', [], { m: 3 }); T.L.forEach((l) => { if (l.k === 'farm' && l.biz && !l.biz.closed) ST.mv('b', l, 'out', null, 6000, 'drought'); }); }
       else if (t.k === 'dollaropen') dollarOpen(t);
       else if (t.k === 'millshut') millShut(t);
       else if (t.k === 'hit') shopHit(t);
@@ -1024,7 +1024,7 @@
   // [text, when]: the work a moment shows has to be a working day for it.
   const WORKM = { 'line worker': '{0} pulled a double at the mill.', foreman: '{0} sent the whole line home early, on the clock.', machinist: '{0} got line two running with a part from a lawnmower.', teacher: ['{0} kept the whole class in at recess.', { term: 1, h: 12 }], coach: ['{0} ran the team until dark.', { term: 1, h: 19 }], server: '{0} got a twenty-dollar tip from a stranger passing through.', cook: '{0} tried a new special. It did not catch on.', bartender: ['{0} cut somebody off and drove them home.', { h: 23 }], cashier: '{0} caught a kid pocketing candy and paid for it herself.', mechanic: '{0} fixed a stranger’s radiator and wouldn’t take a dime.', nurse: ['{0} sat with a patient long after the shift ended.', { h: 19 }], doctor: '{0} made a house call out on the county road.', deputy: '{0} pulled someone over for a taillight and let it go with a warning.', 'police chief': '{0} drove the same loop through town three times.', pastor: ['{0} rewrote Sunday’s sermon on Saturday night.', { dow: [6], h: 22 }], farmhand: '{0} chased a loose cow down the county road.', librarian: '{0} waived every late fee in town for a day.', 'road crew': '{0} patched the pothole on Elm. Again.', owner: ['{0} swept the front walk before opening, same as every day.', { h: 7 }], 'town clerk': '{0} found a zoning map from 1971 and got lost in it.', teller: '{0} counted the drawer four times and came up a dollar over.', baker: ['{0} was up at three to get the bread in.', { h: 5 }], stylist: '{0} heard everything there was to hear, and said none of it.' };
   function moments() {
-    const T = ST.T; if (!T.mused) { T.mused = {}; T.mwho = {}; }
+    const T = ST.T; if (!T.mused) { ST.kset(T, 'mused').mused = {}; ST.kset(T, 'mwho').mwho = {}; }
     const n = 3 + ri(4), pl = (k) => { const l = T.L.find((x) => x.k === k && !(x.biz && x.biz.closed)); return l ? l.i : undefined; };
     const mk0 = (w, t, c, o) => ev('moment', w, { m: 1, p: o && o.p, h: o && o.h, x: Object.assign({ t: t, c: c }, o && o.s ? { s: 1 } : null) });
     // Strays that get taken in become the household's pet, and tricks need a dog to do them.
@@ -1139,7 +1139,7 @@
 
   // ---------- saving ----------
   // The list of names in use is saved too: a reopened town must pick the same names as one left running.
-  ST.pack = () => { const T = ST.T, o = {}; Object.keys(T).forEach((k) => { if (k !== 'ei') o[k] = k === 'P' ? T.P.map(ST.slim) : T[k]; }); return JSON.stringify(o); };
+  ST.pack = () => JSON.stringify(ST.plainTown(ST.T));
   // The lighter save the app writes. Everything is the same as ST.pack except two things nothing reads any more:
   // people who died more than 30 years ago drop what only the living use (their reasons, what they were after and
   // their old commitments; their ties, memories and favors stay, because obituaries and pages still show them),
@@ -1154,14 +1154,14 @@
   const tiesOut = (r, D) => { const o = {}; for (const k in r) { const x = r[k]; o[k] = x.length === 5 && !x[4] ? [x[0], x[1], D - x[2], D - x[3]] : [x[0], x[1], D - x[2], D - x[3], x[4]]; } return o; };
   const tiesIn = (r, D) => { for (const k in r) { const x = r[k]; x[2] = D - x[2]; x[3] = D - x[3]; if (x.length === 4) x.push(0); } };
   ST.packLight = () => {
-    const T = ST.T, o = {}, cut = T.day - ST.LONG, rcut = T.day - 3650, D = T.day;
+    const T = ST.T, cut = T.day - ST.LONG, rcut = T.day - 3650, D = T.day;
     const short = (p) => { if (!p.d || p.d > cut || p.aw) return p; const q = Object.assign({}, p); q.why = {}; q.goal = null; q.com = null; return q; };
-    Object.keys(T).forEach((k) => {
-      if (k === 'ei' || k === 'rd') return;
-      if (k === 'P') o.P = T.P.map((p) => { const q = ST.slim(short(p)); if (q.r) q.r = tiesOut(q.r, D); return q; });
-      else if (k === 'R') o.R = T.R.map((r) => (r.dead && r.born < rcut && Object.keys(r.kn).length ? Object.assign({}, r, { kn: {}, dq: undefined, no: undefined, cf: undefined }) : r)); // who doubted it (and who was told it in confidence, S6-A) goes with who heard it (S2-C: the law k-doubt)
-      else if (k === 'L') o.L = T.L.map((l) => (l.db ? Object.assign({}, l, { db: ST.X.dbOut(l.db) }) : l)); // a book's months written short (S1.5-B)
-      else o[k] = T[k];
+    const o = ST.plainTown(T, (k, v) => {
+      if (k === 'rd') return null;
+      if (k === 'P') return T.P.map((p) => { const q = ST.slim(short(p)); if (q.r) q.r = tiesOut(q.r, D); return q; });
+      if (k === 'R') return T.R.map((r) => (r.dead && r.born < rcut && Object.keys(r.kn).length ? Object.assign({}, r, { kn: {}, dq: undefined, no: undefined, cf: undefined }) : r)); // who doubted it (and who was told it in confidence, S6-A) goes with who heard it (S2-C: the law k-doubt)
+      if (k === 'L') return T.L.map((l) => { const q = ST.plainL(l); if (!l.db) return q; const w = q === l ? Object.assign({}, l) : q; w.db = ST.X.dbOut(l.db); return w; }); // a book's months written short (S1.5-B)
+      return undefined;
     });
     o.rd = D;
     return JSON.stringify(o);
@@ -1170,13 +1170,14 @@
     ST.simCheck();
     return opened(JSON.parse(str));
   };
-  function opened(T) {
+  function opened(T0) {
+    const T = ST.shape('T', T0);
     // Ties written short (ST.packLight). rd is left undefined, not deleted (a deleted key would make the town slower to
     // read): no save writes an undefined value.
     if (T.rd != null) { const D = T.rd; for (let i = 0; i < T.P.length; i++) if (T.P[i].r) tiesIn(T.P[i].r, D); T.rd = undefined; }
     // A book's months written short (ST.packLight, S1.5-B) are read back into lines.
     for (let i = 0; i < T.L.length; i++) { const db = T.L[i].db; if (db && typeof db.m === 'string') db.m = ST.X.dbParse(db.m); }
-    const saved = T.names; T.ei = {}; T.names = {}; T.P = T.P.map(ST.fat);
+    const saved = T.names; T.ei = {}; T.names = {}; T.P = T.P.map(ST.fat); T.H = T.H.map((h) => ST.shape('H', h)); T.L = T.L.map((l) => { if (l.biz) l.biz = ST.shape('B', l.biz); return ST.shape('L', l); });
     T.E.forEach((e) => { T.ei[e.i] = e; });
     if (saved && typeof saved === 'object') T.names = saved; else T.P.forEach((p) => { if (!p.d) T.names[p.fn + ' ' + p.ln] = 1; });
     ST.T = T; ST.C = Object.assign({ day: T.day }, ST.ymd(T.day));

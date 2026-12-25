@@ -506,16 +506,16 @@
   const NEWHOME = { arrived: 1, boughthome: 1, builthome: 1 };
   ST.welcome = (h, cause, rate) => {
     const T = ST.T, ad = ST.adults(h); if (!ad.length) return -1;
-    const o = kindest(ST.nbAdults(ad[0]).filter((q) => q.hh !== h.i)); if (!o) { if (!h.unw) h.unw = ST.C.day; return -1; }
-    if (!ST.ch(o.t[TR.kind] / (rate || 150))) { if (!h.unw) h.unw = ST.C.day; return -1; }
+    const o = kindest(ST.nbAdults(ad[0]).filter((q) => q.hh !== h.i)); if (!o) { if (!h.unw) ST.kset(h, 'unw').unw = ST.C.day; return -1; }
+    if (!ST.ch(o.t[TR.kind] / (rate || 150))) { if (!h.unw) ST.kset(h, 'unw').unw = ST.C.day; return -1; }
     const e = ST.ev('welcomed', [o.id, ad[0].id], { m: 1, c: [cause], f: 1 });
     ad.forEach((q) => ST.bump(o, q, 8, 6));
-    delete h.unw; return e;
+    ST.kdel(h, 'unw'); return e;
   };
   ST.hook('hh', (h) => {
     if (!h.unw) return;
     const T = ST.T;
-    if (h.gone || !h.m.length || T.day - h.unw > 365) { delete h.unw; return; }
+    if (h.gone || !h.m.length || T.day - h.unw > 365) { ST.kdel(h, 'unw'); return; }
     // Later on, a neighbour may still come by: the first welcome cites the family's arrival when it is still on record.
     const ad = ST.adults(h);
     let cause = -1; for (let i = T.E.length - 1; i >= 0 && T.E[i].d >= h.unw; i--) { const e = T.E[i]; if (NEWHOME[e.k] && e.d === h.unw && ad.some((q) => e.w.indexOf(q.id) >= 0)) { cause = e.i; break; } }

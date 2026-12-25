@@ -245,11 +245,9 @@
     // Never the name of a living brother or sister (S1.2-C, the law f-sib-names: a baby born away was named like one).
     let fn = o.fn;
     if (!fn) { const sib = []; [mo, fa].forEach((x) => { if (x) x.kids.forEach((k) => { const c = T.P[k]; if (c && !c.d) sib.push(c.fn); }); }); fn = ST.firstName(o.sex, o.b, o.ln); for (let n = 0; n < 12 && sib.indexOf(fn) >= 0; n++) fn = ST.firstName(o.sex, o.b, o.ln); }
-    const p = { id: id, fn: fn, ln: o.ln, bn: o.ln, sex: o.sex, b: o.b, d: 0, aw: 0, pa: o.pa || [-1, -1], sp: -1, ex: [], kids: [],
+    const p = ST.fat({ id: id, fn: fn, ln: o.ln, bn: o.ln, sex: o.sex, b: o.b, d: 0, aw: 0, pa: o.pa || [-1, -1], sp: -1, ex: [], kids: [],
       hh: -1, t: t, v: (mo || fa) && ch(0.4) ? (ch(0.5) && mo ? mo : (fa || mo)).v : ri(8), n: [70, 60, 60, 60, 85], job: null, st: 'child', edu: 0, drink: 0, rep: ST.famRep0 ? ST.famRep0(o.ln) : 10,
-      r: {}, mem: [], why: {}, goal: null, fear: 'none', dt: -1, or: ch(0.94) ? 'o' : ch(0.6) ? 's' : 'b', nat: o.nat ? 1 : 0, arr: o.arr || o.b,
-      dts: 0, cr: -1, eng: 0, ms: 0, afr: -1, afs: 0, sec: -1, cf: null, grief: 0, ill: null, jl: 0, com: null, last: null, sh: null, kn: null, wid: null, wid0: null, jail: 0, bur: 0, dh: 0, cz: '', dEv: 0, awEv: 0, awWhy: '', bEv: 0, mv: 0, dry: 0, drv: 0, back: 0, nodrive: 0, carer: -1,
-      hb: null, hc: null, ch: null, js: 0, nk: '', low: 0, preg: null, fav: null, will: null, g: null, fv: null, gp: null, hbBy: null, after: null, hh0: null, hh1: null, sep: 0, reg: -1, fe: null, out: null, rt: null, md: 0, mdh: '', sx: 0, sxm: 0, fool: 0, gl: null, lw: 0, lwm: 0, chg: null, pill: 0, cl: 0, evb: -1, cp: -1, cpe: 0, ment: -1, aft: null, tl: 0, fell: 0, fld: 0, sj: null, ko: null, lean: 0, tag: null, spk: 0, bz: 0, dr: null, rg: null, bot: 0, spn: -1, care: -1, pie: 0, gen: 0, tf: o.tf >= 0 ? o.tf : -1, tm: -1, tfe: 0, adp: o.adp ? 1 : 0, off: 0, cls: 0, ltr: 0, ret: 0, lh: 0, pw: 0, fp: null, stk: 0 };
+      r: {}, mem: [], why: {}, goal: null, fear: 'none', dt: -1, or: ch(0.94) ? 'o' : ch(0.6) ? 's' : 'b', nat: o.nat ? 1 : 0, arr: o.arr || o.b, tf: o.tf >= 0 ? o.tf : -1, adp: o.adp ? 1 : 0 }); // (the rest as in PDEF)
     T.P.push(p); ST.nameAdd(p);
     return p;
   };
@@ -258,19 +256,65 @@
   const PDEF = ST.PDEF = { dts: 0, cr: -1, eng: 0, ms: 0, afr: -1, afs: 0, sec: -1, cf: null, grief: 0, ill: null, jl: 0, com: null, last: null, sh: null, kn: null, wid: null, wid0: null, jail: 0, bur: 0, dh: 0, cz: '', dEv: 0, awEv: 0, awWhy: '', bEv: 0, mv: 0, dry: 0, drv: 0, back: 0, nodrive: 0, carer: -1,
     hb: null, hc: null, ch: null, js: 0, nk: '', low: 0, preg: null, fav: null, will: null, g: null, fv: null, gp: null, hbBy: null, after: null, hh0: null, hh1: null, sep: 0, reg: -1, fe: null, out: null, rt: null, md: 0, mdh: '', sx: 0, sxm: 0, fool: 0, gl: null, lw: 0, lwm: 0, chg: null, pill: 0, cl: 0, evb: -1, cp: -1, cpe: 0, ment: -1, aft: null, tl: 0, fell: 0, fld: 0, sj: null, ko: null, lean: 0, tag: null, spk: 0, bz: 0, dr: null, rg: null, bot: 0, spn: -1, care: -1, pie: 0, gen: 0, tf: -1, tm: -1, tfe: 0, adp: 0, off: 0, cls: 0, ltr: 0, ret: 0, lh: 0, pw: 0, fp: null, stk: 0 };
   ST.slim = (p) => { const o = {}; for (const k in p) { if (k in PDEF && p[k] === PDEF[k]) continue; o[k] = p[k]; } return o; };
-  // A person rebuilt from a save through one object literal per key order (same keys, same order as before): an object
-  // filled key by key with computed names ends up in V8's slow dictionary mode, and every later read of it is a hash lookup.
-  const FATG = {}, fatGen = (ks) => new Function('p', 'D', 'return {' + ks.map((k) => { const q = JSON.stringify(k); return q + ': ' + (k in PDEF ? '(' + q + ' in p) ? p[' + q + '] : D[' + q + ']' : 'p[' + q + ']'); }).join(', ') + '};');
-  ST.fat = (p) => { let sig = ''; const ks = []; for (const k in p) if (!(k in PDEF)) { ks.push(k); sig += k + ','; } let f = FATG[sig]; if (!f) f = FATG[sig] = fatGen(ks.concat(Object.keys(PDEF))); return f(p, PDEF); };
+  // A person made new or rebuilt from a save through one made constructor per order of fields (same fields, same order as
+  // before): an object filled field by field with computed names, or written as a literal of 128 fields or more, ends up in
+  // V8's slow dictionary mode, and every later read of it is a hash lookup. So a new field goes into PDEF and nowhere else.
+  const FATG = {}, fatGen = (ks) => { const f = new Function('p', 'D', ks.map((k) => { const q = JSON.stringify(k); return 'this[' + q + '] = ' + (k in PDEF ? '(' + q + ' in p) ? p[' + q + '] : D[' + q + ']' : 'p[' + q + ']') + ';'; }).join(' ')); f.prototype = Object.prototype; return f; };
+  ST.fat = (p) => { let sig = ''; const ks = []; for (const k in p) if (!(k in PDEF)) { ks.push(k); sig += k + ','; } let f = FATG[sig]; if (!f) f = FATG[sig] = fatGen(ks.concat(Object.keys(PDEF))); return new f(p, PDEF); };
   ST.traitWords = (p) => {
     const out = [];
     p.t.map((v, i) => [Math.abs(v - 50), i, v]).sort((a, b) => b[0] - a[0]).slice(0, 4).forEach((x) => { if (x[0] > 14) out.push(D.TRAITWORDS[x[1]][x[2] > 50 ? 1 : 0]); });
     return out;
   };
 
+  // ---- one shape each for the town, its households, its lots and their businesses
+  // V8 reads a field fast only while the objects it meets there were all made with the same fields in the same order, so
+  // a field that comes later in a life (a truck, a mortgage, a flood year) is in the object from the start as undefined.
+  // JSON leaves undefined out, so the save is as it would be without; the order the late fields came in is kept beside
+  // them (under a symbol, never saved) and ST.pack writes them in that order, as a plain object would have.
+  // Write a late field with ST.kset(h, 'truck').truck = ..., and take it away with ST.kdel(h, 'truck'), never delete.
+  // A new late field goes at the end of its list here (one not listed still works, only slower).
+  const LATE = ST.LATE = {
+    T: 'wxn wxd mused mwho hhs coop seatGap vand crime emp ll noTeam lastTor gt gtSince gtEv droughtY droughtEv mapY gtNo war warY lastBliz local mergeEv'.split(' '),
+    H: 'truck hl unw truck2 fd pr pay hens mort hard j2 pg rem remTo blow under tmp ck'.split(' '),
+    L: 'cd wy cap biz db gr ac fam fs fh wall mk dbx ow lord sale ruin lp sold side hold hedge hgl hge corp'.split(' '),
+    B: 'pr rin ev mkt size low sh2 shifts so dirt dev pay rz fair vd uv union ct sw rum fought notice laid cev open2 loan stk se'.split(' ')
+  };
+  const ORD = Symbol('order'), LATEIN = {}, SHAPE = {};
+  for (const n in LATE) { LATEIN[n] = {}; LATE[n].forEach((k) => { LATEIN[n][k] = 1; }); }
+  ST.kset = (o, k) => { if (o[k] === undefined) { const a = o[ORD]; if (a && a.indexOf(k) < 0) a.push(k); } return o; };
+  ST.kdel = (o, k) => { if (o[k] === undefined) return; o[k] = undefined; const a = o[ORD], i = a ? a.indexOf(k) : -1; if (i >= 0) a.splice(i, 1); };
+  // An object given its full shape: its own fields in their order, then every late one. One made constructor per list of
+  // fields. (A constructor and not a literal: a literal of 128 fields or more comes out in V8's slow dictionary mode.)
+  ST.shape = (n, o) => {
+    if (!o || o[ORD]) return o;
+    const late = LATEIN[n], base = [], ord = []; let sig = n; for (const k in o) if (late[k]) { if (o[k] !== undefined) ord.push(k); } else { base.push(k); sig += ' ' + k; }
+    let f = SHAPE[sig];
+    if (!f) { f = SHAPE[sig] = new Function('o', 'S', base.concat(LATE[n]).map((k) => { const q = '[' + JSON.stringify(k) + ']'; return 'this' + q + ' = o' + q + ';'; }).join(' ') + ' this[S] = null;'); f.prototype = Object.prototype; }
+    const r = new f(o, ORD); r[ORD] = ord; return r;
+  };
+  // The same object as a plain one, its fields in the order they came (for the save).
+  ST.plain = (n, o) => {
+    const a = o && o[ORD]; if (!a) return o;
+    const late = LATEIN[n], q = {}, more = []; let past = false;
+    for (const k in o) { if (late[k]) { past = true; continue; } if (o[k] === undefined) continue; if (past) more.push(k); else q[k] = o[k]; }
+    for (let i = 0; i < a.length; i++) if (o[a[i]] !== undefined) q[a[i]] = o[a[i]];
+    for (const k in late) if (o[k] !== undefined && a.indexOf(k) < 0) q[k] = o[k];
+    for (let i = 0; i < more.length; i++) q[more[i]] = o[more[i]];
+    return q;
+  };
+  const plainL = (l) => { const q = ST.plain('L', l); if (q.biz) { if (q === l) return Object.assign({}, l, { biz: ST.plain('B', l.biz) }); q.biz = ST.plain('B', q.biz); } return q; };
+  // The town ready to be written: every shaped object plain again. fix(k, v) may write a part of its own way first.
+  ST.plainTown = (T, fix) => {
+    const t = ST.plain('T', T), o = {};
+    for (const k in t) { if (k === 'ei' || t[k] === undefined) continue; const v = fix ? fix(k, t[k]) : undefined; if (v === null) continue; o[k] = v !== undefined ? v : k === 'P' ? t.P.map(ST.slim) : k === 'H' ? t.H.map((h) => ST.plain('H', h)) : k === 'L' ? t.L.map(plainL) : t[k]; }
+    return o;
+  };
+  ST.plainL = plainL;
+
   // ---- households
   ST.mkHH = (members, place) => {
-    const T = ST.T, h = { i: T.H.length, m: [], pl: -1, sav: 0, own: 0, pets: [], ten: 10, since: ST.C.day, gone: 0, why: {}, cg: ST.newCg(members, T.H.length) }; // (cg: their church, S9-A, sim11.js)
+    const T = ST.T, h = ST.shape('H', { i: T.H.length, m: [], pl: -1, sav: 0, own: 0, pets: [], ten: 10, since: ST.C.day, gone: 0, why: {}, cg: ST.newCg(members, T.H.length) }); // (cg: their church, S9-A, sim11.js)
     T.H.push(h);
     members.forEach((p) => ST.joinHH(p, h));
     if (place) ST.settle(h, place);
@@ -283,7 +327,7 @@
     const T = ST.T, old = p.hh >= 0 ? T.H[p.hh] : null;
     if (old === h) return;
     // The last one out brings what the household had: its savings and its family things.
-    if (old) { old.m = old.m.filter((x) => x !== p.id); ST.hhSince(old); if (old.m.length) ST.HQ.push([old.i, p.id]); if (!old.m.length) { if (old.sav > 0) ST.mv('h', old, 'h', h, old.sav, 'joined'); if (old.hl && old.hl.length) { h.hl = (h.hl || []).concat(old.hl); old.hl = []; } ST.dissolve(old, 'joined'); } }
+    if (old) { old.m = old.m.filter((x) => x !== p.id); ST.hhSince(old); if (old.m.length) ST.HQ.push([old.i, p.id]); if (!old.m.length) { if (old.sav > 0) ST.mv('h', old, 'h', h, old.sav, 'joined'); if (old.hl && old.hl.length) { ST.kset(h, 'hl').hl = (h.hl || []).concat(old.hl); ST.kset(old, 'hl').hl = []; } ST.dissolve(old, 'joined'); } }
     p.hh = h.i; h.m.push(p.id);
     // Leaving home (S8-D, Y5): p.lh the first day, from 16 on, in a household with no parent of theirs. A parent moving
     // in the same day (a whole family put in a house one by one) takes it back.
@@ -300,7 +344,7 @@
     // An owned house left empty keeps its last owner on record (S3-B, R47: l.ow); with the family gone it is the bank's
     // to sell (l.lord -2). A landlord's rentals go to the heirs or the bank (ST.lordGone, sim7.js).
     if (pl && pl.k === 'farm' && ST.wyClose && pl.hh.length === 1 && pl.hh[0] === h.i) ST.wyClose(pl);
-    if (pl) { pl.hh = pl.hh.filter((x) => x !== h.i); if (!pl.hh.length && pl.k === 'home') { pl.v = ST.C.day; if (ST.wyClose) ST.wyClose(pl); if (h.own) { pl.ow = h.i; pl.lord = -2; } pl.own = -1; delete pl.sold; if (h.own) pl.sale = ST.C.day; } }
+    if (pl) { pl.hh = pl.hh.filter((x) => x !== h.i); if (!pl.hh.length && pl.k === 'home') { pl.v = ST.C.day; if (ST.wyClose) ST.wyClose(pl); if (h.own) { ST.kset(pl, 'ow').ow = h.i; ST.kset(pl, 'lord').lord = -2; } pl.own = -1; ST.kdel(pl, 'sold'); if (h.own) ST.kset(pl, 'sale').sale = ST.C.day; } }
     h.pl = -1; if (ST.lordGone) ST.lordGone(h);
   };
   // A household dates from its oldest member still in it (S1.2-C, the law t-home-since): once the last of the ones it began
@@ -316,12 +360,12 @@
     // A house its owners move out of goes up for sale; whoever moves in next takes the sign down.
     // (S3-B, R47/R48: a family still in town that moves out of the house it owns keeps it, to sell or to rent: l.ow and l.lord.)
     if (old && old.k === 'farm' && ST.wyClose && old.hh.length === 1 && old.hh[0] === h.i) ST.wyClose(old);
-    if (old) { old.hh = old.hh.filter((x) => x !== h.i); if (!old.hh.length && old.k === 'home') { old.v = ST.C.day; if (ST.wyClose) ST.wyClose(old); if (h.own && old.own === h.i) { old.ow = h.i; old.lord = h.i; } old.own = -1; delete old.sold; if (h.own) old.sale = ST.C.day; } }
-    h.pl = pl.i; pl.hh.push(h.i); pl.v = 0; if (pl.sale) delete pl.sale; if (pl.sold && pl.k !== 'farm') delete pl.sold; /* (a farm's l.sold is who works its fields now: whoever rents the house gets no land with it, S9 review) */
+    if (old) { old.hh = old.hh.filter((x) => x !== h.i); if (!old.hh.length && old.k === 'home') { old.v = ST.C.day; if (ST.wyClose) ST.wyClose(old); if (h.own && old.own === h.i) { ST.kset(old, 'ow').ow = h.i; ST.kset(old, 'lord').lord = h.i; } old.own = -1; ST.kdel(old, 'sold'); if (h.own) ST.kset(old, 'sale').sale = ST.C.day; } }
+    h.pl = pl.i; pl.hh.push(h.i); pl.v = 0; if (pl.sale) ST.kdel(pl, 'sale'); if (pl.sold && pl.k !== 'farm') ST.kdel(pl, 'sold'); /* (a farm's l.sold is who works its fields now: whoever rents the house gets no land with it, S9 review) */
     if (pl.k === 'home' || pl.k === 'farm') {
       const head = T.P[h.m[0]]; if (head && pl.k === 'home' && pl.was[pl.was.length - 1] !== head.ln) pl.was.push(head.ln);
       // Who lived here and when (S3-C, R51): l.wy, up to 8 [surname, from, to (0 while they are here)].
-      if (head) { const wy = pl.wy || (pl.wy = []), last = wy[wy.length - 1]; if (!last || last[0] !== head.ln || last[2] !== 0) { const d = ST.C.day != null ? ST.C.day : T.day; if (last && last[2] === 0) last[2] = d; wy.push([head.ln, d, 0]); if (wy.length > 8) wy.shift(); } }
+      if (head) { const wy = pl.wy || (ST.kset(pl, 'wy').wy = []), last = wy[wy.length - 1]; if (!last || last[0] !== head.ln || last[2] !== 0) { const d = ST.C.day != null ? ST.C.day : T.day; if (last && last[2] === 0) last[2] = d; wy.push([head.ln, d, 0]); if (wy.length > 8) wy.shift(); } }
     }
   };
   ST.adults = (h) => h.m.map(P).filter((p) => ST.age(p, ST.C.day) >= 18);
@@ -340,7 +384,7 @@
   };
   // A lot kept for a family rebuilding after a fire or a storm (l.ruin.h) is not for sale.
   ST.emptyLot = (zone) => { const T = ST.T, c = T.L.filter((l) => l.k === 'lot' && l.z === zone && !(l.ruin && l.ruin.h)); return c.length ? pick(c) : null; };
-  ST.buildHome = (h, lot) => { ST.placesChanged(); delete lot.ruin; lot.k = 'home'; lot.b = ST.C.day; lot.cd = 95; lot.hh = []; lot.was = []; delete lot.wy; delete lot.mk; lot.ab = 0; ST.settle(h, lot); h.own = 1; lot.own = h.i; }; // (a new house: no past, S3-C; new, so worth what it cost to build)
+  ST.buildHome = (h, lot) => { ST.placesChanged(); ST.kdel(lot, 'ruin'); lot.k = 'home'; lot.b = ST.C.day; ST.kset(lot, 'cd').cd = 95; lot.hh = []; lot.was = []; ST.kdel(lot, 'wy'); ST.kdel(lot, 'mk'); lot.ab = 0; ST.settle(h, lot); h.own = 1; lot.own = h.i; }; // (a new house: no past, S3-C; new, so worth what it cost to build)
 
   // ---- places and the map
   function lots() {
@@ -371,7 +415,7 @@
     if (lot.n && lot.biz && lot.n !== '') lot.was.push(lot.n);
     if (lot.biz && lot.biz.cash != null) ST.mvEnd('b', lot, 'oldshop'); // the ledger (S0.7-A): what the old shop still held leaves the books
     lot.k = type; lot.n = type === 'mill' ? T.name.split(' ')[0] + ' Mill' : ST.bizName(type, owner, T); lot.own = owner ? owner.id : -1; lot.b = lot.b || ST.C.day; lot.ab = 0; lot.v = 0;
-    lot.biz = { type: type, cash: cash, cap: Math.max(1, Math.round(b.cap * (type === 'mill' ? 1 : 0.6 + rnd() * 0.5))), staff: [], q: 40 + ri(50), red: 0, hist: [], open: ST.C.day, closed: 0, ord: 100 };
+    ST.kset(lot, 'biz').biz = ST.shape('B', { type: type, cash: cash, cap: Math.max(1, Math.round(b.cap * (type === 'mill' ? 1 : 0.6 + rnd() * 0.5))), staff: [], q: 40 + ri(50), red: 0, hist: [], open: ST.C.day, closed: 0, ord: 100 });
     ST.mvNew('b', lot, 'newshop');
     if (type === 'farm' && ST.farmName) ST.farmName(lot, owner); // whose land it is now (S9-C, R52, sim11.js)
     if (owner) { if (owner.job) ST.unhire(owner); owner.job = { pl: lot.i, role: 'owner', since: ST.C.day }; owner.st = 'work'; delete owner.why.jobless; }
@@ -418,15 +462,18 @@
   ST.SIMFILES = ['sim5', 'sim6', 'sim7', 'sim8', 'sim9', 'sim10', 'sim11', 'sim13'];
   ST.simCheck = () => { for (let i = 0; i < ST.SIMFILES.length; i++) { const f = ST.SIMFILES[i]; if (!(ST.simLoaded && ST.simLoaded[f])) throw new Error('Town rules file missing: ' + f); } };
   // Every town knows the version it was founded in (T.sim), wherever it is founded (PLAN S1-0).
+  ST.T = undefined; ST.C = undefined; ST.slotHit = undefined; // (ST too keeps one shape)
   ST.newTown = (seed, startDay, name) => {
     ST.simCheck();
     // startDay is the real calendar day (days since 1970) the town is first opened on.
     const OFF = 100000, y0 = new Date(startDay * DAYMS).getUTCFullYear() - 60;
     ST.T = { off: OFF };
-    const T = ST.T = { v: 1, sim: ST.SIM, off: OFF, seed: seed, s: seed | 0, name: name || 'Harlow Creek', founded: y0, day: ST.dnum(y0, 3, 1), start: startDay + OFF, P: [], H: [], L: [], E: [], ei: {}, eid: 1, R: [], names: {},
-      econ: { x: 1, rec: 0, until: 0 }, council: { mayor: -1, seats: [], issues: [], last: {} }, flags: {}, team: {}, stats: [], wx: { t: 50, k: 'clear', wet: 0 }, paper: 0, fair: {}, lastFlood: ST.dnum(y0, 3, 1) - 700, todo: [], hang: [], follow: [], need: {}, yr: { b: 0, d: 0, mar: 0, div: 0, inn: 0 } };
+    const T = ST.T = ST.shape('T', { v: 1, sim: ST.SIM, off: OFF, seed: seed, s: seed | 0, name: name || 'Harlow Creek', founded: y0, day: ST.dnum(y0, 3, 1), start: startDay + OFF, P: [], H: [], L: [], E: [], ei: {}, eid: 1, R: [], names: {},
+      econ: { x: 1, rec: 0, until: 0 }, council: { mayor: -1, seats: [], issues: [], last: {} }, flags: {}, team: {}, stats: [], wx: { t: 50, k: 'clear', wet: 0 }, paper: 0, fair: {}, lastFlood: ST.dnum(y0, 3, 1) - 700, todo: [], hang: [], follow: [], need: {}, yr: { b: 0, d: 0, mar: 0, div: 0, inn: 0 },
+      // (what is filled in below and in X.init, in its order)
+      surn: undefined, sn: undefined, millId: undefined, foundEv: undefined, live: undefined, vd: undefined, G: undefined, D: undefined, W: undefined, cases: undefined, lore: undefined, trad: undefined, roads: undefined, mapW: undefined, mapN: undefined, spent: undefined, leak: undefined, hv: undefined, cen: undefined, bud: undefined, N: undefined, fam: undefined, bank: undefined, BL: undefined, creekIll: undefined, sts: undefined, wxl: undefined, tg: undefined, hk: undefined, chars: undefined, ff: undefined, funRec: undefined, cls: undefined, cz: undefined, pv: undefined, search: undefined, tone: undefined, recs: undefined, cap: undefined, fy: undefined, gr: undefined });
     ST.C = { day: T.day }; Object.assign(ST.C, ST.ymd(T.day));
-    lots().forEach((l, i) => { T.L.push({ i: i, k: 'lot', n: '', x: l.x, y: l.y, w: l.w, h: l.h, st: l.st, z: l.z, own: -1, hh: [], was: [], b: 0, ab: 0, v: 0 }); });
+    lots().forEach((l, i) => { T.L.push(ST.shape('L', { i: i, k: 'lot', n: '', x: l.x, y: l.y, w: l.w, h: l.h, st: l.st, z: l.z, own: -1, hh: [], was: [], b: 0, ab: 0, v: 0 })); });
     const byZ = (z) => T.L.filter((l) => l.z === z);
     const main = byZ('main').sort((a, b) => Math.abs(a.x - 380) - Math.abs(b.x - 380));
     const surn = D.L.slice(); for (let i = surn.length - 1; i > 0; i--) { const j = ri(i + 1), t = surn[i]; surn[i] = surn[j]; surn[j] = t; }
@@ -490,11 +537,11 @@
     }
     // Places everyone needs from day one.
     const civ = [['hall', 'Town Hall'], ['church', 'First Church'], ['clinic', 'The Clinic'], ['police', 'Police Station'], ['bank', 'Farmers Bank'], ['library', 'Library & Post Office']];
-    civ.forEach((c, i) => { const l = ST.mkPlace(main[i], c[0], c[1]); l.biz = { pub: 1, cap: D.PUB[c[0]].roles.length, staff: [], open: T.day }; });
-    const sch = ST.mkPlace(byZ('school')[0], 'school', T.name + ' School'); sch.biz = { pub: 1, cap: 4, staff: [], open: T.day, q: 55 };
+    civ.forEach((c, i) => { const l = ST.mkPlace(main[i], c[0], c[1]); ST.kset(l, 'biz').biz = ST.shape('B', { pub: 1, cap: D.PUB[c[0]].roles.length, staff: [], open: T.day }); });
+    const sch = ST.mkPlace(byZ('school')[0], 'school', T.name + ' School'); ST.kset(sch, 'biz').biz = ST.shape('B', { pub: 1, cap: 4, staff: [], open: T.day, q: 55 });
     ST.mkPlace(byZ('park')[0], 'park', 'Founders Park'); ST.mkPlace(byZ('cemetery')[0], 'cemetery', 'Hillside Cemetery');
-    const tr = ST.mkPlace(byZ('trailer')[0], 'trailer', 'Creekside Trailer Park'); tr.cap = 14;
-    const apt = ST.mkPlace(byZ('res').filter((l) => l.st === 'Maple St')[3], 'apts', 'Maple Court Apartments'); apt.cap = 12;
+    const tr = ST.mkPlace(byZ('trailer')[0], 'trailer', 'Creekside Trailer Park'); ST.kset(tr, 'cap').cap = 14;
+    const apt = ST.mkPlace(byZ('res').filter((l) => l.st === 'Maple St')[3], 'apts', 'Maple Court Apartments'); ST.kset(apt, 'cap').cap = 12;
     ST.graceLot(T); // Grace Baptist, on an empty lot (S9-A, R58)
     // Homes for the first families, then jobs.
     const res = byZ('res').filter((l) => l.k === 'lot').concat(byZ('creek'));
@@ -516,7 +563,7 @@
     byZ('farm').forEach((l, i) => {
       const f = farmers[i], o = f.mem[0]; ST.openBiz(l, 'farm', o, 8000);
       const h = ST.mkHH(f.mem); ST.mvSet('h', h, 4000 + ri(9000), 'start'); ST.settle(h, l); h.own = 1; h.since = Math.max(f.fs, o.ms); hs.push(h);
-      l.was = [o.ln]; l.b = f.fs; l.fam = o.ln; l.fs = f.fs; l.fh = h.i; l.wy = [[o.ln, f.fs, 0]];
+      l.was = [o.ln]; l.b = f.fs; ST.kset(l, 'fam').fam = o.ln; ST.kset(l, 'fs').fs = f.fs; ST.kset(l, 'fh').fh = h.i; ST.kset(l, 'wy').wy = [[o.ln, f.fs, 0]];
     });
     // Public jobs go to the sharpest; the rest work the mill or keep house.
     T.P.forEach((p) => { if (!p.d && (T.day - p.b) / 365.25 >= 62) p.st = 'retired'; }); // (the old who came with the first families have worked their years)

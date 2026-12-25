@@ -109,7 +109,7 @@
     if (h.sav < LITTLE) {
       ST.mvSet('h', nh, 300 + ri(800), 'start');
       const old = p.pa.some((id) => { const q = id >= 0 ? P(id) : null; return q && here(q) && q.hh === h.i && age(q) > 60; });
-      if (h.sav < 5000 && old) { nh.rem = 100 + ri(16) * 10; nh.remTo = h.i; return { k: 'rem', amt: nh.rem }; }
+      if (h.sav < 5000 && old) { ST.kset(nh, 'rem').rem = 100 + ri(16) * 10; ST.kset(nh, 'remTo').remTo = h.i; return { k: 'rem', amt: nh.rem }; }
       return null;
     }
     ST.mvSet('h', nh, 800 + ri(2500), 'start');
@@ -142,7 +142,7 @@
         }
       }
       if (!to || !ch(0.3)) return;
-      h.rem = 100 + ri(16) * 10; h.remTo = to.i;
+      ST.kset(h, 'rem').rem = 100 + ri(16) * 10; ST.kset(h, 'remTo').remTo = to.i;
       ev('sendhome', [who.id], { m: 1, c: [cause], x: { amt: h.rem } });
     }
   };
@@ -153,7 +153,7 @@
     if (!h.rem) return 0;
     const T = ST.T, to = h.remTo != null ? T.H[h.remTo] : null;
     const kin = to && !to.gone && to.m.some((id) => { const q = P(id); return here(q) && age(q) > 60 && h.m.some((k) => q.kids.indexOf(k) >= 0); });
-    if (!kin || to.sav > 8000) { delete h.rem; delete h.remTo; return 0; }
+    if (!kin || to.sav > 8000) { ST.kdel(h, 'rem'); ST.kdel(h, 'remTo'); return 0; }
     return h.sav > 0 ? h.rem : 0;
   };
   // A wedding: each set of parents with money gives the couple 5% of what they have (the wedding event's x.gift).
@@ -228,7 +228,7 @@
     });
     // Kept, or run through.
     const sc = (head.t[TR.amb] + head.t[TR.honest]) / 2 + rnd() * 40 - head.drink * 15;
-    if (sc < 62) { h.blow = Math.max(0, old); return; }
+    if (sc < 62) { ST.kset(h, 'blow').blow = Math.max(0, old); return; }
     keptIt(h, head, ad, e);
   }
   function keptIt(h, head, ad, e) {
@@ -240,7 +240,7 @@
       const price = home ? X.value(home) : 0;
       if (home && h.sav > price + 3000) {
         const was = home.was.length ? home.was[home.was.length - 1] : '', sell = ST.lordHH(home, h);
-        ST.settle(h, home); h.own = 1; home.own = h.i; delete home.lord; delete home.lp; h.mort = 0;
+        ST.settle(h, home); h.own = 1; home.own = h.i; ST.kdel(home, 'lord'); ST.kdel(home, 'lp'); ST.kset(h, 'mort').mort = 0;
         if (sell) ST.mv('h', h, 'h', sell, price, 'keptit'); else { ST.mv('h', h, 'out', null, price, 'keptit'); bankIn(price); }
         const k = ev('keptit', ad.map((p) => p.id).slice(0, 2), { m: 2, c: [e], p: home.i, x: { k: 'house', amt: price, was: was }, f: 2 });
         ST.welcome(h, k); return;
@@ -260,7 +260,7 @@
     if (h.sav <= h.blow || !ad.length) {
       const c = h.why.windfall != null && T.ei[h.why.windfall] ? h.why.windfall : -1;
       if (ad.length && c > 0) ev('brokeagain', ad.map((p) => p.id).slice(0, 2), { m: 2, c: [c], f: -2 });
-      delete h.blow; return;
+      ST.kdel(h, 'blow'); return;
     }
     ST.mv('h', h, 'out', null, Math.round(h.sav * 0.04), 'blow');
   };
@@ -339,7 +339,7 @@
   X.bankLend = (h, p, amt, n, why, e) => {
     const T = ST.T, B = T.bank, b = { i: B.n++, h: h.i, p: p.id, amt: Math.round(amt), left: Math.round(amt), pay: X.amort(amt, n), d: ST.C.day, ev: e > 0 ? e : -1, why: why, late: 0 };
     T.BL.push(b); bankIn(-b.amt); if (e > 0) X.hold(e);
-    if (why === 'house') { h.pr = b.left; h.pay = b.pay; }
+    if (why === 'house') { ST.kset(h, 'pr').pr = b.left; ST.kset(h, 'pay').pay = b.pay; }
     return b;
   };
   ST.mortOf = (h) => { const L = ST.T.BL; for (let i = 0; i < L.length; i++) if (L[i].h === h.i && L[i].why === 'house') return L[i]; return null; };
@@ -349,7 +349,7 @@
   const bankEnd = ST.bankEnd = (h, only, took) => {
     const T = ST.T; if (!T.BL) return;
     for (let i = T.BL.length - 1; i >= 0; i--) { const b = T.BL[i]; if (b.h !== h.i || (only && b.why !== only)) continue; if (b.why === 'house' && !took) bankIn(b.left); T.BL.splice(i, 1); }
-    if (!only || only === 'house') { h.pr = 0; h.pay = 0; delete h.under; }
+    if (!only || only === 'house') { ST.kset(h, 'pr').pr = 0; ST.kset(h, 'pay').pay = 0; ST.kdel(h, 'under'); }
   };
   // What a household owes the bank this month (X.hhMoney reads it, so the house card and the month agree): the
   // mortgage, and the other loans (taken from the month's spending first). Nothing is paid by a household deep in the
@@ -371,13 +371,13 @@
     for (let i = L.length - 1; i >= 0; i--) {
       const b = L[i]; if (b.h !== h.i) continue;
       if (b.why === 'house' && !(h.own && h.mort >= 0)) continue;
-      if (mo.miss) { b.late++; if (b.why === 'house') { if (mo.m0 > 0) h.mort = mo.m0; } else if (b.late >= 12) L.splice(i, 1); continue; }
+      if (mo.miss) { b.late++; if (b.why === 'house') { if (mo.m0 > 0) ST.kset(h, 'mort').mort = mo.m0; } else if (b.late >= 12) L.splice(i, 1); continue; }
       if (b.why === 'house' && !mo.mort) continue; // paused while the family is out of the house
       b.late = 0;
       const pay = b.why === 'house' ? b.pay : Math.min(b.pay, Math.round(b.left * (1 + MR)));
       bankIn(pay); b.left = Math.max(0, Math.round(b.left - (pay - b.left * MR)));
-      if (b.why === 'house') { if (h.mort <= 0) b.left = 0; h.pr = b.left; }
-      if (b.left <= 0) { L.splice(i, 1); if (b.why === 'house') { h.pr = 0; h.pay = 0; h.mort = 0; delete h.under; } }
+      if (b.why === 'house') { if (h.mort <= 0) b.left = 0; ST.kset(h, 'pr').pr = b.left; }
+      if (b.left <= 0) { L.splice(i, 1); if (b.why === 'house') { ST.kset(h, 'pr').pr = 0; ST.kset(h, 'pay').pay = 0; ST.kset(h, 'mort').mort = 0; ST.kdel(h, 'under'); } }
     }
     if (h.pr > 0) underwater(h);
   };
@@ -386,8 +386,8 @@
   // Owing more on the house than it is worth (once a family): after layoffs at the mill, or because of when they bought.
   function underwater(h) {
     const T = ST.T, pl = h.pl >= 0 ? T.L[h.pl] : null; if (!pl || pl.k !== 'home') return;
-    if (X.value(pl) >= h.pr) { if (h.under) delete h.under; return; }
-    if (h.under) return; h.under = 1;
+    if (X.value(pl) >= h.pr) { if (h.under) ST.kdel(h, 'under'); return; }
+    if (h.under) return; ST.kset(h, 'under').under = 1;
     if (h.why.under != null || (ST.coarse && T.day < T.start - 3653)) return; // (the past keeps only its last ten years' on record)
     const ad = ST.adults(h); if (!ad.length) return;
     let c = -1; for (let i = T.E.length - 1; i >= 0 && T.E[i].d > ST.C.day - 730; i--) if (T.E[i].k === 'layoffs' || T.E[i].k === 'millclosed') { c = T.E[i].i; break; }
@@ -415,9 +415,9 @@
     for (let i = 0; i < T.L.length; i++) {
       const l = T.L[i]; if (l.lord !== h.i) continue;
       // (a burned-out house is a lot until it is rebuilt, and keeps its landlord: the bank's, S7-B; it had kept a gone one)
-      if (l.k !== 'home') { l.lord = -2; delete l.lp; continue; }
+      if (l.k !== 'home') { ST.kset(l, 'lord').lord = -2; ST.kdel(l, 'lp'); continue; }
       const lp = l.lp != null ? P(l.lp) : null, kid = lp ? lp.kids.map(P).find((k) => k && here(k) && HH(k) && !HH(k).gone && HH(k) !== h && age(k) >= 21) : null;
-      if (kid) { l.lord = kid.hh; l.lp = kid.id; } else { l.lord = -2; delete l.lp; }
+      if (kid) { ST.kset(l, 'lord').lord = kid.hh; ST.kset(l, 'lp').lp = kid.id; } else { ST.kset(l, 'lord').lord = -2; ST.kdel(l, 'lp'); }
     }
   };
   // How a family weighs an empty house (I35): near their nearest family here (a point for every 50) and their work (for
@@ -472,14 +472,14 @@
     if (!X.bankAsk(head, loan, 'house', why)) return false;
     if (home) {
       const was = home.was.length ? home.was[home.was.length - 1] : '', sell = ST.lordHH(home, h), rb = !sell;
-      ST.settle(h, home); h.own = 1; home.own = h.i; delete home.lord; delete home.lp;
+      ST.settle(h, home); h.own = 1; home.own = h.i; ST.kdel(home, 'lord'); ST.kdel(home, 'lp');
       if (sell) { ST.mv('h', h, 'h', sell, down, 'downpay'); ST.mv('in', null, 'h', sell, loan, 'housesale'); } else { ST.mv('h', h, 'out', null, down, 'downpay'); if (rb) bankIn(price); }
-      h.mort = 240; const x = sell ? { was: was, price: price, from: sell.i } : { was: was, price: price }; if (home === cur) x.rent = 1;
+      ST.kset(h, 'mort').mort = 240; const x = sell ? { was: was, price: price, from: sell.i } : { was: was, price: price }; if (home === cur) x.rent = 1;
       const e = ev('boughthome', ad.map((p) => p.id), { m: 2, p: home.i, x: x, f: 2 });
       X.bankLend(h, head, loan, 240, 'house', e); if (home !== cur) ST.welcome(h, e);
     } else {
       ST.buildHome(h, lot); ST.mv('h', h, 'out', null, down, 'build');
-      h.mort = 240; const e = ev('builthome', ad.map((p) => p.id), { m: 2, p: lot.i, x: { price: price }, f: 3 });
+      ST.kset(h, 'mort').mort = 240; const e = ev('builthome', ad.map((p) => p.id), { m: 2, p: lot.i, x: { price: price }, f: 3 });
       X.bankLend(h, head, loan, 240, 'house', e); ST.welcome(h, e);
     }
     return true;
@@ -500,7 +500,7 @@
     const cz = [h.why.windfall, head.why.biz, lastHH(T, h)].find((x) => x != null && x > 0 && T.ei[x]); if (!cz) return;
     const sell = ST.lordHH(best, h), sp = sell ? ST.adults(sell)[0] : null;
     if (sell) ST.mv('h', h, 'h', sell, bv, 'boughtrent'); else { ST.mv('h', h, 'out', null, bv, 'boughtrent'); bankIn(bv); }
-    best.lord = h.i; best.lp = head.id; best.ow = h.i; delete best.sale; best.sold = T.day;
+    ST.kset(best, 'lord').lord = h.i; ST.kset(best, 'lp').lp = head.id; ST.kset(best, 'ow').ow = h.i; ST.kdel(best, 'sale'); ST.kset(best, 'sold').sold = T.day;
     const x = { st: best.st, amt: bv }; if (sp) x.from = sp.id; else x.bank = 1;
     ev('boughtrent', [head.id], { m: 2, c: [cz], p: best.i, x: x, f: 1 });
   });
@@ -536,7 +536,7 @@
     const fix = lord ? lh.sav > cost + 2000 && ch((lord.t[TR.kind] + lord.t[TR.wit]) / 200) : o === -2 && ch(0.35); // (the bank: 0.5 before the S3 review)
     if (!fix) { h.ten = clamp(h.ten + 5, 0, 100); return; }
     if (lh) ST.mv('h', lh, 'out', null, cost, 'repairs'); else bankIn(-cost);
-    hwPay(cost); pl.cd = Math.min(100, pl.cd + 30);
+    hwPay(cost); ST.kset(pl, 'cd').cd = Math.min(100, pl.cd + 30);
   };
   // Houses a family owns and rents out (or holds empty), for the person page: [street, ...].
   ST.rentals = (h) => { const T = ST.T, out = []; for (let i = 0; i < T.L.length; i++) { const l = T.L[i]; if (l.k === 'home' && l.lord === h.i && l.own !== h.i && X.lordOf(l) === h.i) out.push(l); } return out; };
@@ -598,7 +598,7 @@
     // (It cites the widowing, else the household's last kept event: a house let go has a reason on record.)
     const cz = ad.wid != null && P(ad.wid) && T.ei[P(ad.wid).dEv] ? P(ad.wid).dEv : lastHH(T, h); if (!(cz > 0)) return false;
     const e = ev('help', [o.id, ad.id], { m: 1, p: pl.i, c: [cz], x: { k: 'house' } });
-    X.owe(o, ad, e); pl.cd = Math.min(100, pl.cd + 25);
+    X.owe(o, ad, e); ST.kset(pl, 'cd').cd = Math.min(100, pl.cd + 25);
     return true;
   };
   // The house gets away from them (cd under 15, the owner over 75): written down once, citing the widowing or the
@@ -634,7 +634,7 @@
     for (let i = 0; i < T.L.length; i++) {
       const l = T.L[i]; if (l.k !== 'home' || l.st !== is.st || !(l.cd < 30) || !l.hh.length) continue;
       const h = T.H[l.hh[0]];
-      if (h.sav > 4000) { ST.mv('h', h, 'out', null, 2500, 'repairs'); if (hw && hw.biz && !hw.biz.closed) ST.mv('in', null, 'b', hw, 1125, 'repairs'); l.cd = Math.min(100, l.cd + 30); }
+      if (h.sav > 4000) { ST.mv('h', h, 'out', null, 2500, 'repairs'); if (hw && hw.biz && !hw.biz.closed) ST.mv('in', null, 'b', hw, 1125, 'repairs'); ST.kset(l, 'cd').cd = Math.min(100, l.cd + 30); }
       else h.ten = clamp(h.ten + 10, 0, 100);
     }
     ST.todo(ST.C.day + 1800, 'unflag', { flag: 'eyesore' });
@@ -647,7 +647,7 @@
   const DARK = { killing: 0.3, death: 0.15 };
   const AWAYC = /wreck|crash|mill|fight|war|fire|tornado|flood|storm|road|Route|bar/i;
   const addMark = (l, k, id, who) => {
-    const mk = l.mk || (l.mk = []);
+    const mk = l.mk || (ST.kset(l, 'mk').mk = []);
     mk.push([k, id, ST.C.day, who]);
     if (mk.length > 6) { let lo = 0; for (let i = 0; i < mk.length; i++) if (!DARK[mk[i][0]] && mk[i][0] !== 'heights') { lo = i; break; } mk.splice(lo, 1); }
   };
@@ -684,12 +684,12 @@
       const l = T.L[h.pl]; if (l.k !== 'home') continue;
       for (let j = 0; j < h.m.length; j++) {
         const c = P(h.m[j]), a = age(c); if (a < 3 || a >= 16) continue;
-        const mk = l.mk || (l.mk = []);
+        const mk = l.mk || (ST.kset(l, 'mk').mk = []);
         let m = null; for (let n = 0; n < mk.length; n++) if (mk[n][0] === 'heights' && P(mk[n][3][0]) && P(mk[n][3][0]).ln === c.ln) { m = mk[n]; break; }
         if (!m) addMark(l, 'heights', -1, [c.id]);
         else if (m[3].indexOf(c.id) < 0 && m[3].length < 8) m[3].push(c.id);
       }
-      if (l.mk && !l.mk.length) delete l.mk;
+      if (l.mk && !l.mk.length) ST.kdel(l, 'mk');
     }
   }
   // The years a family's marks cover: from the first child at 3 to the last at 15 or the day the family left.
@@ -727,7 +727,7 @@
     const y = ST.heightYears(l, hm); if (!y) return;
     const kept = head.t[TR.trad] > 50;
     ev('heightmarks', [head.id], { m: 1, p: l.i, c: [cause], x: { ln: y.ln, y0: y.y0, y1: y.y1, kept: kept ? 1 : 0 } });
-    if (!kept) { l.mk.splice(l.mk.indexOf(hm), 1); if (!l.mk.length) delete l.mk; }
+    if (!kept) { l.mk.splice(l.mk.indexOf(hm), 1); if (!l.mk.length) ST.kdel(l, 'mk'); }
   }
   // A house a family has left: its stay ends on the day the house stood empty (each month), and people born here who
   // are buying won't take a house with a dark mark (ST.buyHome).
@@ -792,9 +792,9 @@
   ST.millDirt = (pl, b) => {
     const T = ST.T;
     if (b.ord > (T.flags.millCorp ? 100 : 110)) {
-      b.dirt = Math.min(100, (b.dirt || 0) + 2);
-      if (!(b.dev > 0) || !T.ei[b.dev]) { b.dev = T.flags.millCorp && T.ei[T.flags.millCorp] ? T.flags.millCorp : [lastAt(pl, 'expand'), lastAt(pl, 'fullweeks')].find((x) => x > 0) || -1; if (b.dev > 0) X.hold(b.dev); }
-    } else if (b.dirt && b.ord < 100) b.dirt = Math.max(0, b.dirt - 1);
+      ST.kset(b, 'dirt').dirt = Math.min(100, (b.dirt || 0) + 2);
+      if (!(b.dev > 0) || !T.ei[b.dev]) { ST.kset(b, 'dev').dev = T.flags.millCorp && T.ei[T.flags.millCorp] ? T.flags.millCorp : [lastAt(pl, 'expand'), lastAt(pl, 'fullweeks')].find((x) => x > 0) || -1; if (b.dev > 0) X.hold(b.dev); }
+    } else if (b.dirt && b.ord < 100) ST.kset(b, 'dirt').dirt = Math.max(0, b.dirt - 1);
     if ((b.dirt || 0) > 60 && b.dev > 0 && T.ei[b.dev] && ch(ST.TEST.fish || 1 / 24)) ev('fishkill', [], { m: 3, p: pl.i, c: [b.dev], x: { d: b.dirt } });
   };
   const lastAt = (pl, k) => { const T = ST.T; for (let i = T.E.length - 1; i >= 0; i--) if (T.E[i].k === k && T.E[i].p === pl.i) return T.E[i].i; return -1; };
@@ -836,7 +836,7 @@
     T.flags.cleanup = cause; ST.todo(ST.C.day + 3650, 'unflag', { flag: 'cleanup' });
     if (T.flags.millClosed || b.closed || !(cause > 0)) { T.creekIll = []; return; }
     const amt = 80000, own = pl.own >= 0 && here(P(pl.own)) ? P(pl.own) : null;
-    ST.mv('b', pl, 'out', null, amt, 'fine'); b.ord = Math.round(b.ord * 0.9); b.dirt = Math.max(0, (b.dirt || 0) - 30);
+    ST.mv('b', pl, 'out', null, amt, 'fine'); b.ord = Math.round(b.ord * 0.9); ST.kset(b, 'dirt').dirt = Math.max(0, (b.dirt || 0) - 30);
     const e = ev('fined', own ? [own.id] : [], { m: 3, p: pl.i, c: [cause], x: { amt: amt } });
     T.flags.cleanup = e;
     // The families who sue: each one with a creek cancer on record, or the family left behind.
@@ -907,7 +907,7 @@
     T.L.forEach((l) => {
       if (l.k !== 'home' || !l.was || !l.was.length || l.wy) return;
       const cur = l.hh.length && T.H[l.hh[0]] ? T.P[T.H[l.hh[0]].m[0]] : null;
-      l.wy = l.was.slice(-8).map((n, i, a) => [n, -1, i === a.length - 1 && cur && cur.ln === n ? 0 : -1]);
+      ST.kset(l, 'wy').wy = l.was.slice(-8).map((n, i, a) => [n, -1, i === a.length - 1 && cur && cur.ln === n ? 0 : -1]);
     });
   };
   // (Also run by X.tidy: a save made by S3-A's code is already at version 9 but has no bank yet.)
@@ -922,9 +922,9 @@
         const pr = Math.round(X.value(pl) * 0.8 * Math.min(1, h.mort / 180)), p = T.P[h.m[0]];
         const b = { i: T.bank.n++, h: h.i, p: p.id, amt: pr, left: pr, pay: X.amort(pr, h.mort), d: T.day, ev: bought[pl.i] != null ? bought[pl.i] : -1, why: 'house', late: 0 };
         if (b.ev >= 0) T.ei[b.ev].keep = 1;
-        T.BL.push(b); h.pr = pr; h.pay = b.pay;
+        T.BL.push(b); ST.kset(h, 'pr').pr = pr; ST.kset(h, 'pay').pay = b.pay;
       });
-      T.L.forEach((l) => { if (l.k === 'home' && l.own < 0 && l.lord == null) l.lord = -2; });
+      T.L.forEach((l) => { if (l.k === 'home' && l.own < 0 && l.lord == null) ST.kset(l, 'lord').lord = -2; });
     }
   };
   X.VMAX = 9;

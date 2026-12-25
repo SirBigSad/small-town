@@ -33,7 +33,7 @@
 
   const start = (l) => {
     if (l.db) close(l);
-    l.db = { c: l.k, o: l.biz.open, w: [], my: ST.C.y, m: [], y: '', x: '' };
+    ST.kset(l, 'db').db = { c: l.k, o: l.biz.open, w: [], my: ST.C.y, m: [], y: '', x: '' };
     return l.db;
   };
   // A book whose business is gone becomes one life line.
@@ -43,9 +43,9 @@
     parse(db.x).concat(parse(db.y), db.m).forEach((a) => fold(all, a, cs));
     all[0] = l.biz && l.biz.closed ? l.biz.closed : ST.C.day;
     all.splice(1, 0, db.c, db.o);
-    (l.dbx = l.dbx || []).push(all);
+    (ST.kset(l, 'dbx').dbx = l.dbx || []).push(all);
     if (l.dbx.length > DBXMAX) l.dbx.splice(0, l.dbx.length - DBXMAX); // the oldest go first
-    l.db = null; // (never deleted: a deleted key would make every lot slower to read)
+    ST.kset(l, 'db').db = null; // (never deleted: a deleted key would make every lot slower to read)
   };
   X.dbClose = (l) => { if (l.db) close(l); };
   // The year fold: the months of an earlier year become one year line, and year lines older than 20 years go into their
@@ -141,7 +141,7 @@
       const gone = C.day - 30 * 365;
       for (let i = 0; i < L.length; i++) {
         const l = L[i];
-        if (l.dbx && l.dbx[0][0] < gone) { l.dbx = l.dbx.filter((a) => a[0] >= gone); if (!l.dbx.length) l.dbx = null; }
+        if (l.dbx && l.dbx[0][0] < gone) { ST.kset(l, 'dbx').dbx = l.dbx.filter((a) => a[0] >= gone); if (!l.dbx.length) ST.kset(l, 'dbx').dbx = null; }
         if (!l.db) continue;
         if (!keeps(l)) close(l); else yearFold(l.db, C);
       }

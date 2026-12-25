@@ -319,8 +319,8 @@
     if (!ch(e.k === 'feud' ? 0.2 : 1 / 6)) return;
     const rich = ha.sav >= hb.sav ? ha : hb, poor = rich === ha ? hb : ha, l = T.L[rich.pl]; if (l.k !== 'home' || l.hedge) return;
     const who = ST.adults(rich)[0]; if (!who) return;
-    l.hedge = ST.C.day; l.hgl = poor.pl;
-    l.hge = X.hold(ev('hedge', [who.id], { m: 1, p: l.i, h: 10, c: [e.i], x: { ln: (ST.adults(poor)[0] || T.P[poor.m[0]] || {}).ln || '', o: poor.pl } }));
+    ST.kset(l, 'hedge').hedge = ST.C.day; ST.kset(l, 'hgl').hgl = poor.pl;
+    ST.kset(l, 'hge').hge = X.hold(ev('hedge', [who.id], { m: 1, p: l.i, h: 10, c: [e.i], x: { ln: (ST.adults(poor)[0] || T.P[poor.m[0]] || {}).ln || '', o: poor.pl } }));
   });
 
   // ---------- Everybody knows your truck (R24; I14) ----------
@@ -487,7 +487,7 @@
     const e = ev('letoff', [p.id, o.id], { m: 2, h: 23, c: [X.hold(p.why.drinking)], x: { s: 1 }, f: 1 });
     X.owe(o, p, e); p.why.letoff = e;
     const r = ST.rumor('letoff', [p.id, o.id], e, [p.id, o.id]); T.ei[e].x.r = r.i;
-    pol.biz.fair = (pol.biz.fair || 0) + (p.rep > 10 || kin || (ST.famS && ST.famS(p) > 10) ? 1 : p.rep < -20 ? -1 : 0);
+    ST.kset(pol.biz, 'fair').fair = (pol.biz.fair || 0) + (p.rep > 10 || kin || (ST.famS && ST.famS(p) > 10) ? 1 : p.rep < -20 ? -1 : 0);
     if (pol.biz.fair > 3) ST.raise('police', e, { inc: 1, by: -1 });
     return { e: e, o: o };
   };
@@ -515,7 +515,7 @@
     return s;
   };
   const enact0 = X.enact;
-  X.enact = (is, e) => { enact0(is, e); if (is.k === 'police') { const pol = ST.firstLot('police'); if (pol) { pol.biz.fair = 0; for (let i = 0; i < pol.biz.staff.length; i++) { const o = ST.T.P[pol.biz.staff[i]]; if (o) o.lean = Math.round((o.lean || 0) / 2); } } } };
+  X.enact = (is, e) => { enact0(is, e); if (is.k === 'police') { const pol = ST.firstLot('police'); if (pol) { ST.kset(pol.biz, 'fair').fair = 0; for (let i = 0; i < pol.biz.staff.length; i++) { const o = ST.T.P[pol.biz.staff[i]]; if (o) o.lean = Math.round((o.lean || 0) / 2); } } } };
   if (ST.INCK) ST.INCK.police = 'letoff';
 
   // ---------- Leverage (R22) ----------

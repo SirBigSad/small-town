@@ -1349,11 +1349,11 @@
     if (was > 0 || !(p.drv > 0) || a >= 18.5) return;
     const h = HH(p), T = ST.T, C = ST.C; if (!h || h.truck2 || !(h.sav > 2500 || p.job) || !ch(0.4)) return;
     const c = X.newTruck(pick(D.TRUCKS), C.y - 9 - ST.ri(8), 20 + ST.ri(30)), cost = Math.min(Math.max(0, Math.round(h.sav)), 400 + ST.ri(7) * 100); if (cost > 0) ST.mv('h', h, 'out', null, cost, 'truck');
-    c.who = p.id; h.truck2 = c;
+    c.who = p.id; ST.kset(h, 'truck2').truck2 = c;
     if (okE(T, p.drv)) { const e = ev('firstcar', [p.id], { m: 1, h: 16, c: [p.drv], x: { mk: c.mk, y: c.y, col: c.col }, f: 2 }); ST.mem(p, e, 2); }
   };
   // The car goes when they do.
-  ST.hook('hh', (h) => { if (h.truck2) { const p = P(h.truck2.who); if (!p || p.d || p.hh !== h.i || age(p) > 21) h.truck2 = null; } });
+  ST.hook('hh', (h) => { if (h.truck2) { const p = P(h.truck2.who); if (!p || p.d || p.hh !== h.i || age(p) > 21) ST.kset(h, 'truck2').truck2 = null; } });
   // The gravel pit: a party on a weekend night in the summer, one crowd's. A first kiss for two of 15 to 17 in one band,
   // rarely a wreck on the way home, and the deputy.
   ST.hook('month', (C) => {
@@ -1367,7 +1367,7 @@
     const k = X.ranked(ks, (x) => by[x].length * 6 + (x === 'smokers' ? 25 : x === 'church' ? -30 : 0), 40)[0], who = X.ranked(by[k], (p) => p.t[TR.soc], 50).slice(0, 10), ids = {}; who.forEach((p) => { ids[p.id] = 1; });
     let de = -1; for (let i = T.E.length - 1, n = 0; i >= 0 && n < 1500 && de < 0; i--, n++) if (T.E[i].k === 'dating' && T.E[i].w.some((id) => ids[id])) de = T.E[i].i;
     const e = ev('pit', who.slice(0, 8).map((p) => p.id), { m: 1, h: 23, c: [de], x: { cr: k, n: who.length } });
-    if (ch(0.2)) T.vand = (T.vand || 0) + 1; if (T.vand >= 4 && !T.flags.curfew && !T.council.issues.some((i) => i.k === 'curfew')) { ST.raise('curfew', e); T.vand = 0; }
+    if (ch(0.2)) ST.kset(T, 'vand').vand = (T.vand || 0) + 1; if (T.vand >= 4 && !T.flags.curfew && !T.council.issues.some((i) => i.k === 'curfew')) { ST.raise('curfew', e); ST.kset(T, 'vand').vand = 0; }
     for (let i = 0, done = 0; i < who.length && !done; i++) for (let j = i + 1; j < who.length && !done; j++) {
       const p = who[i], q = who[j]; if (p.sex === q.sex || p.or === 's' || q.or === 's' || p.ch.fk || q.ch.fk || p.dt >= 0 || q.dt >= 0 || p.sp >= 0 || !ST.okPair(p, q) || ST.aff(p, q) < -10) continue;
       done = 1; if (!ch(0.6)) continue;
@@ -1453,7 +1453,7 @@
     if (!ch(clamp(0.22 + 0.15 * (sh - 1) + (s.t[TR.nerve] - 50) / 250 + (s.job ? -0.08 : 0.08) - (kin ? 0.08 : 0), 0.05, 0.7))) return;
     const we = X.hold(ev('wentback', [s.id, p.id], { m: 2, c: [t.ev], p: h.pl }));
     ST.tryAgain(p, s, s, we); h.ten = Math.max(h.ten, 55);
-    if (h.hard == null && s.hh === h.i) { const le = T.ei[t.ev], hh0 = le.c ? le.c.find((i) => T.ei[i] && T.ei[i].k === 'hardhouse') : null; if (hh0 != null) h.hard = hh0; }
+    if (h.hard == null && s.hh === h.i) { const le = T.ei[t.ev], hh0 = le.c ? le.c.find((i) => T.ei[i] && T.ei[i].k === 'hardhouse') : null; if (hh0 != null) ST.kset(h, 'hard').hard = hh0; }
   };
   const policeCall = (T, h, p, s, o, e) => {
     const pol = ST.firstLot('police'), st = pol && pol.biz ? pol.biz.staff.map(P).filter((q) => wellOne(q) && q !== p && q !== s) : []; if (!st.length) return -1;
@@ -1477,17 +1477,17 @@
       const cz = [p.why.drinking, h.why.broke].filter((x) => okE(T, x)); if (!cz.length) return;
       if (!ch(0.12 + (h.ten > 45 ? 0.1 : 0) + (h.ten > 60 ? 0.5 : 0) + (p.t[TR.temper] > 70 ? 0.06 : 0))) return;
       const s = P(p.sp); cz.forEach((x) => X.hold(x));
-      h.hard = X.hold(ev('hardhouse', [p.id, s.id], { m: 2, h: 22, p: h.pl, c: cz, x: { s: 1 } }));
+      ST.kset(h, 'hard').hard = X.hold(ev('hardhouse', [p.id, s.id], { m: 2, h: 22, p: h.pl, c: cz, x: { s: 1 } }));
       ST.mem(s, h.hard, -3); ST.bump1(s, p, -30, -40);
       h.m.map(P).forEach((k) => { const a = age(k); if (a >= 4 && a < 18) { ST.mem(k, h.hard, -3); ST.bump1(k, p, -15, -20); if (ch(0.5)) X.shift(k, TR.nerve, 6, h.hard); else X.shift(k, TR.temper, 5, h.hard); } });
       return;
     }
-    const e = T.ei[h.hard]; if (!e) { h.hard = null; return; }
+    const e = T.ei[h.hard]; if (!e) { ST.kset(h, 'hard').hard = null; return; }
     const p = P(e.w[0]), s = P(e.w[1]);
-    if (p.d || s.d || p.sp !== s.id) { h.hard = null; return; }
+    if (p.d || s.d || p.sp !== s.id) { ST.kset(h, 'hard').hard = null; return; }
     if (p.sep) return;
-    if (p.hh !== h.i || s.hh !== h.i) { h.hard = null; return; }
-    if (p.drink < 1 && h.ten < 60 && ch(0.35)) { h.hard = null; return; } // he stopped drinking, and it stopped
+    if (p.hh !== h.i || s.hh !== h.i) { ST.kset(h, 'hard').hard = null; return; }
+    if (p.drink < 1 && h.ten < 60 && ch(0.35)) { ST.kset(h, 'hard').hard = null; return; } // he stopped drinking, and it stopped
     s.n[0] = Math.max(0, s.n[0] - 5); s.n[3] = Math.max(0, s.n[3] - 5); ST.bump1(s, p, -2, -3); h.ten = Math.max(h.ten, 45);
     let o = e.x.nt != null ? P(e.x.nt) : null;
     if (!o || !wellOne(o)) {

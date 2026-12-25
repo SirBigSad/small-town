@@ -276,10 +276,10 @@
     const T = ST.T, C = ST.C, n0 = b.shifts || 1, o = b.ord;
     let n = o > 110 ? 3 : o > 90 ? 2 : 1;
     if (n < n0 && o > (n0 === 3 ? 104 : 84)) n = n0; // a few points' give before a shift is cut
-    if (n >= 2) b.sh2 = 1;
-    b.shifts = n;
+    if (n >= 2) ST.kset(b, 'sh2').sh2 = 1;
+    ST.kset(b, 'shifts').shifts = n;
     // A shift started or cut is the town's news ('millshift', kept as b.so): the moves it brings cite it.
-    if (n !== n0 && recent(T, 12)) { const c = [b.sw, T.flags.millShaky, T.econ.rec].filter((x) => x > 0 && T.ei[x]); b.so = X.hold(ev('millshift', pl.own >= 0 ? [pl.own] : [], { m: 2, p: pl.i, c: c, x: { n: n, from: n0 }, f: n > n0 ? 1 : -1 })); }
+    if (n !== n0 && recent(T, 12)) { const c = [b.sw, T.flags.millShaky, T.econ.rec].filter((x) => x > 0 && T.ei[x]); ST.kset(b, 'so').so = X.hold(ev('millshift', pl.own >= 0 ? [pl.own] : [], { m: 2, p: pl.i, c: c, x: { n: n, from: n0 }, f: n > n0 ? 1 : -1 })); }
     // The foreman and the office are on days: anyone promoted off the line comes back from a later shift.
     for (let i = 0; i < b.staff.length; i++) { const q = T.P[b.staff[i]]; if (q && q.job && q.job.sh && !SHR[q.job.role]) { q.job.sh = 0; q.job.ss = C.day; q.job.se = -1; } }
     const hs = handsOf(T, b).sort((x, y) => x.job.since - y.job.since || x.id - y.id), cz = b.sw || T.flags.millShaky || (b.so > 0 && T.ei[b.so] ? b.so : -1);
@@ -564,7 +564,7 @@
       const sk = sideFor(p);
       if (sk && l && l.k === 'home' && h.own && !l.side && !l.ruin && sideCount(T) < 3) { // (a town has work for three at most)
         const e = ev('sideshop', [p.id], { m: 2, p: l.i, h: 10, c: [re], x: { k: SIDEK[sk] } });
-        l.side = { k: SIDEK[sk], since: C.day, ev: X.hold(e), by: p.id }; p.n[3] = Math.min(100, p.n[3] + 20); ST.placesChanged();
+        ST.kset(l, 'side').side = { k: SIDEK[sk], since: C.day, ev: X.hold(e), by: p.id }; p.n[3] = Math.min(100, p.n[3] + 20); ST.placesChanged();
         continue;
       }
       if (ST.coarse && C.day < T.start - 1826) continue; // (habits of long ago would have ended: sim5.js)
@@ -575,8 +575,8 @@
   // The sign comes down when its owner dies (the die hook), and on the first of the month once they have moved away, taken
   // a job, moved out of the house or turned 86.
   const sideOk = (T, l, day) => { const by = T.P[l.side.by], h = by && by.hh >= 0 ? T.H[by.hh] : null; return !!by && !by.d && !by.aw && !!h && h.pl === l.i && !by.job && ageAt(by, day) <= 86; };
-  ST.hook('month', (C) => { const T = ST.T; for (let i = 0; i < T.L.length; i++) { const l = T.L[i]; if (l.side && !sideOk(T, l, C.day)) { delete l.side; ST.placesChanged(); } } });
-  ST.hook('die', (p) => { const T = ST.T; for (let i = 0; i < T.L.length; i++) { const l = T.L[i]; if (l.side && l.side.by === p.id) { delete l.side; ST.placesChanged(); } } });
+  ST.hook('month', (C) => { const T = ST.T; for (let i = 0; i < T.L.length; i++) { const l = T.L[i]; if (l.side && !sideOk(T, l, C.day)) { ST.kdel(l, 'side'); ST.placesChanged(); } } });
+  ST.hook('die', (p) => { const T = ST.T; for (let i = 0; i < T.L.length; i++) { const l = T.L[i]; if (l.side && l.side.by === p.id) { ST.kdel(l, 'side'); ST.placesChanged(); } } });
 
   // ---------- The child who could have been (S4-C, D14) ----------
   // Up to two gifts each, from a hash of the town's seed and the person (never saved, never the dice): engines, music,
@@ -1156,10 +1156,10 @@
     // (In the past a buck is m 1: kept while it is on the wall, let go with its opener once it comes down.)
     const be = ev('buck', [best.id], { m: ST.coarse ? 1 : 2, p: wl ? wl.i : undefined, h: 7, c: [e], x: { pts: pts, wall: wl ? 1 : 0 } });
     best.rep = clamp(best.rep + 3, -100, 100); best.n[3] = Math.min(100, best.n[3] + 15);
-    if (wl) { const w = wl.wall || (wl.wall = []); if (!T.ei[be].keep) T.ei[be].keep = 2; /* (2: kept for the wall alone; anything citing it makes it 1) */ w.push([best.id, pts, C.y, be]); if (w.length > 8) letGo(T, w.shift()[3]); }
+    if (wl) { const w = wl.wall || (ST.kset(wl, 'wall').wall = []); if (!T.ei[be].keep) T.ei[be].keep = 2; /* (2: kept for the wall alone; anything citing it makes it 1) */ w.push([best.id, pts, C.y, be]); if (w.length > 8) letGo(T, w.shift()[3]); }
     // The feed store's day (corn, salt licks, orange vests).
     const fd = T.L.find((x) => x.k === 'feed' && x.biz && !x.biz.closed);
-    if (fd) { const amt = 40 * hunters.length; ST.mv('in', null, 'b', fd, amt, 'hunt'); fd.biz.rin = (fd.biz.rin || 0) + amt; X.dbAdd(fd, 'i', amt); if (ST.TEST.takings) ST.TEST.takings(fd, amt); }
+    if (fd) { const amt = 40 * hunters.length; ST.mv('in', null, 'b', fd, amt, 'hunt'); ST.kset(fd.biz, 'rin').rin = (fd.biz.rin || 0) + amt; X.dbAdd(fd, 'i', amt); if (ST.TEST.takings) ST.TEST.takings(fd, amt); }
     // A first deer.
     for (let i = 0; i < kids.length; i++) {
       const p = kids[i]; ST.setOut(p, C.day + 2, 'camp'); if (!ch(0.4 + p.hb.hunt / 200)) continue;
@@ -1229,11 +1229,11 @@
     if (ST.raise('chickens', e, { fam: [h.i, nb.i], by: q.id, inc: 1 })) { T.ei[e].m = 2; q.why['grudge' + ow.id] = e; } // (the morning it went to the council is kept)
   };
   ST.hook('hh', (h) => {
-    const T = ST.T, C = ST.C; if (h.pl < 0) { if (h.hens) h.hens = null; return; }
+    const T = ST.T, C = ST.C; if (h.pl < 0) { if (h.hens) ST.kset(h, 'hens').hens = null; return; }
     const l = T.L[h.pl];
     // Hens on a farm or down on Creek Rd (one household in about 20 a year that has none), a rooster among them.
-    if (h.hens && h.hens[2] !== h.pl) h.hens = null;
-    if (!h.hens && (l.k === 'farm' || l.z === 'creek') && ch(0.004)) { const ad = ST.adults(h)[0]; if (ad) h.hens = [C.day, X.hold(ev('hens', [ad.id], { m: 1, p: l.i, h: 10 })), h.pl]; }
+    if (h.hens && h.hens[2] !== h.pl) ST.kset(h, 'hens').hens = null;
+    if (!h.hens && (l.k === 'farm' || l.z === 'creek') && ch(0.004)) { const ad = ST.adults(h)[0]; if (ad) ST.kset(h, 'hens').hens = [C.day, X.hold(ev('hens', [ad.id], { m: 1, p: l.i, h: 10 })), h.pl]; }
     const nbs = (h.hens || h.pets.length) ? ST.nbHH(h) : null;
     if (h.hens && nbs) for (let i = 0; i < nbs.length; i++) { const o = T.H[nbs[i]]; if (o && !o.gone && o.m.length && !o.hens && o.pl >= 0 && T.L[o.pl].k !== 'farm' && ch((ST.TEST.rooster || 1) / 300)) { rooster(T, h, o, C); break; } }
     if (nbs && h.pets.length) {
@@ -1308,7 +1308,7 @@
     for (let i = 0; i < T.live.length; i++) { const v = T.P[T.live[i]]; if (v === o || !here(v) || v.jail || ageAt(v, C.day) < 18) continue; if (-ST.aff(v, o) + (-o.rep) / 3 + (ST.rnd() - 0.5) * 40 > 5) yes++; else no++; }
     const out = yes > no, wasM = c.mayor === o.id, hall = T.L.find((l) => l.k === 'hall');
     const e = ev('recall', [o.id], { m: out ? 4 : 3, p: hall ? hall.i : undefined, h: 21, c: [t.ev], x: { yes: yes, no: no, out: out ? 1 : 0, mayor: wasM ? 1 : 0 }, f: out ? -2 : 1 });
-    if (out) { c.seats = c.seats.filter((id) => id !== o.id); if (wasM) c.mayor = -1; (c.dec = c.dec || []).push(o.id); T.seatGap = 1; o.rep = clamp(o.rep - 10, -100, 100); o.n[3] = Math.max(0, o.n[3] - 30); ST.mem(o, e, -3); }
+    if (out) { c.seats = c.seats.filter((id) => id !== o.id); if (wasM) c.mayor = -1; (c.dec = c.dec || []).push(o.id); ST.kset(T, 'seatGap').seatGap = 1; o.rep = clamp(o.rep - 10, -100, 100); o.n[3] = Math.max(0, o.n[3] - 30); ST.mem(o, e, -3); }
     else o.rep = clamp(o.rep + 5, -100, 100);
   };
 
@@ -1385,8 +1385,8 @@
   X.init = (T) => { init0(T); T.wxl = ''; T.tg = {}; T.council.block = {}; };
   // Data version 10 (S4): the weather log starts with today, and tomorrow is today's weather again (no dice).
   X.VSTEP[10] = (T) => {
-    if (T.wxl == null) { T.wxl = T.wx && T.wx.k ? ST.wxChar(T.wx) : ''; T.wxd = T.day; }
-    if (!T.wxn && T.wx) T.wxn = { a: (T.wx.a || 0) * 0.7, hi: T.wx.hi, lo: T.wx.lo, wet: T.wx.wet || 0, k: T.wx.k || 'clear', snow: T.wx.snow || 0, sf: T.wx.sf || 0, d: T.day + 1 };
+    if (T.wxl == null) { T.wxl = T.wx && T.wx.k ? ST.wxChar(T.wx) : ''; ST.kset(T, 'wxd').wxd = T.day; }
+    if (!T.wxn && T.wx) ST.kset(T, 'wxn').wxn = { a: (T.wx.a || 0) * 0.7, hi: T.wx.hi, lo: T.wx.lo, wet: T.wx.wet || 0, k: T.wx.k || 'clear', snow: T.wx.snow || 0, sf: T.wx.sf || 0, d: T.day + 1 };
   };
   // Data version 11 (S5): no family tables yet (the first Thanksgiving picks the hosts), no issue resting yet.
   X.VSTEP[11] = (T) => { if (!T.tg) T.tg = {}; if (T.council && !T.council.block) T.council.block = {}; for (let i = 0; i < T.P.length; i++) { const p = T.P[i]; if (p.d) { p.fv = null; p.fe = null; } } }; // (and the dead are owed no favors, S5-D)

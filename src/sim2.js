@@ -266,7 +266,7 @@
     ST.unhire(p);
     if (own && !skip && own.biz && !own.biz.closed) ST.succeed(own, p, -1);
     const i = c.seats.indexOf(p.id);
-    if (i >= 0) { c.seats.splice(i, 1); if (c.mayor === p.id) c.mayor = -1; T.seatGap = 1; }
+    if (i >= 0) { c.seats.splice(i, 1); if (c.mayor === p.id) c.mayor = -1; ST.kset(T, 'seatGap').seatGap = 1; }
   };
   ST.leave1 = (p, whyText, causes, m, back) => {
     const T = ST.T, h = HH(p);
@@ -552,7 +552,7 @@
     }
     // The family things go to the one who got the house, else the eldest here.
     const to = heir || kids.filter((k) => HH(k))[0];
-    if (to && things.length) { const kh = HH(to); kh.hl = (kh.hl || []).concat(things.map((t) => ({ n: t.n, by: t.by, d: t.d, from: p.id }))); h.hl = []; }
+    if (to && things.length) { const kh = HH(to); ST.kset(kh, 'hl').hl = (kh.hl || []).concat(things.map((t) => ({ n: t.n, by: t.by, d: t.d, from: p.id }))); ST.kset(h, 'hl').hl = []; }
   }
   // Children left with no grown-up at home go to their own mother or father if one lives in town, else to family, else away.
   function orphans(kids, h, e) {
@@ -754,16 +754,16 @@
       // What the house fetches, less what was still owed on it, goes into the new family's savings.
       const v = ST.X.value(pl), net = Math.round(v * 0.5); ST.mv('in', null, 'h', h, net, 'housesale');
       ev('sold', [x.id], { m: 2, c: [cause], p: pl.i, x: { amt: Math.round(v / 1000) * 1000, net: net, k: 'wed' } });
-      delete pl.sale; pl.sold = ST.C.day; // sold, money paid: no sign in the yard, nobody living there yet
+      ST.kdel(pl, 'sale'); ST.kset(pl, 'sold').sold = ST.C.day; // sold, money paid: no sign in the yard, nobody living there yet
     }
   };
   // Old parents move in with a son or daughter. What they have comes with them: the money, the family things
   // (still theirs, for the will to settle), and the house, which the younger family moves into if they only rent, or else sells.
   ST.moveInWith = (h, kh, who, host, causes) => {
     const T = ST.T, pl = h.pl >= 0 ? T.L[h.pl] : null, owned = h.own && pl && pl.k === 'home', x = { from: pl ? pl.i : -1 };
-    const things = (h.hl || []).map((t) => Object.assign({}, t, { of: t.of != null && h.m.indexOf(t.of) >= 0 ? t.of : who.id })); h.hl = [];
+    const things = (h.hl || []).map((t) => Object.assign({}, t, { of: t.of != null && h.m.indexOf(t.of) >= 0 ? t.of : who.id })); ST.kset(h, 'hl').hl = [];
     h.m.slice().map(P).forEach((m) => ST.joinHH(m, kh));
-    if (things.length) kh.hl = (kh.hl || []).concat(things);
+    if (things.length) ST.kset(kh, 'hl').hl = (kh.hl || []).concat(things);
     // The home place: one of the children takes it, it is sold, or it stands empty while they argue over it.
     if (owned && pl.own < 0 && !pl.hh.length) ST.X.homePlace(h, kh, who, host, pl, x, causes);
     const e = ev('movedin', [who.id, host.id], { m: 2, c: causes, p: kh.pl, x: x });
@@ -1036,7 +1036,7 @@
     const old = lot.n;
     ST.openBiz(lot, type, p, put);
     const e = ev('opened', [p.id], { m: 3, p: lot.i, x: sk ? { type: type, was: old || '', stake: sk.amt, sb: sk.by } : { type: type, was: old || '' }, c: [why(p, 'jobless')], f: 3 });
-    lot.biz.ev = e; p.why.biz = e; p.n[3] = 90;
+    ST.kset(lot.biz, 'ev').ev = e; p.why.biz = e; p.n[3] = 90;
     // Short of what a shop needs to start (12,000): the rest from the bank, if the manager says yes (S3-B, R49).
     if (put < 12000 && ST.shopLoan) ST.shopLoan(p, lot, Math.round((12000 - put) / 500) * 500, e);
   };
@@ -1159,7 +1159,7 @@
         // A best friend swears they were together (S6-A, R21); else the police may work out who it was and bring them
         // home to their parents (x.cg), which the covering friend saves them from.
         if (ST.coverUp(p, e) < 0 && cops && ch(0.35)) { T.ei[e].x.cg = 1; p.rep = clamp(p.rep - 6, -100, 100); p.pa.forEach((id) => { const q = id >= 0 ? P(id) : null; if (q && here(q)) ST.bump1(q, p, -6, -8); }); }
-        T.vand = (T.vand || 0) + 1; if (T.vand >= 3 && !T.flags.curfew && !T.council.issues.some((i) => i.k === 'curfew')) { ST.raise('curfew', e); T.vand = 0; }
+        ST.kset(T, 'vand').vand = (T.vand || 0) + 1; if (T.vand >= 3 && !T.flags.curfew && !T.council.issues.some((i) => i.k === 'curfew')) { ST.raise('curfew', e); ST.kset(T, 'vand').vand = 0; }
       }
       return;
     }
@@ -1170,7 +1170,7 @@
       const bar = T.L.find((l) => l.k === 'bar' && !l.biz.closed);
       if (foes.length && bar && p.sex === 'm') {
         const o = pick(foes), e = ev('fight', [p.id, o.id], { m: 2, p: bar.i, h: 22, c: [why(p, 'grudge' + o.id), ST.rel(p, o)[4]], f: -1 });
-        ST.bump(p, o, -18, -10); T.crime = (T.crime || 0) + 1; p.rep = clamp(p.rep - 5, -100, 100); p.why['grudge' + o.id] = e; o.why['grudge' + p.id] = e;
+        ST.bump(p, o, -18, -10); ST.kset(T, 'crime').crime = (T.crime || 0) + 1; p.rep = clamp(p.rep - 5, -100, 100); p.why['grudge' + o.id] = e; o.why['grudge' + p.id] = e;
         // Once in a great while it ends as badly as it can.
         if (ST.rel(p, o)[4] && p.drink >= 2 && ch(ST.TUNE.kill.v)) { const k = ev('killing', [p.id, o.id], { m: 5, p: bar.i, h: 23, c: [e, ST.rel(p, o)[4]], f: -3 }); ST.die(o, 'a fight outside the bar', [k], 23); p.rep = -100; ST.todo(C.day + 2, 'jail', { p: p.id, ev: k, mo: 240 }); }
       }
@@ -1186,7 +1186,7 @@
         if (from.biz && from.biz.cash != null) ST.mv('b', from, 'h', h, amt, 'theft'); else ST.mv('in', null, 'h', h, amt, 'theft');
         const r = ST.rumor('theft', [p.id], e, [p.id]); p.sec = r.i;
         ST.plant(p, e, r); // blame put on a rival (S6-A, R21)
-        T.crime = (T.crime || 0) + 1;
+        ST.kset(T, 'crime').crime = (T.crime || 0) + 1;
         if (!ch(0.15)) ST.X.caseOpen('theft', e, p.id, from.own >= 0 ? from.own : -1, from.i);
         else if (ch(cops ? 0.9 : 0.4)) { T.ei[e].x.s = 0; ST.goPub(r); const ar = ev('arrest', [p.id], { m: 3, c: [e], p: pol ? pol.i : -1, f: -3 }); p.rep = clamp(p.rep - 40, -100, 100); if (p.job && p.job.role !== 'owner') { const boss = T.L[p.job.pl].own; ST.lose(p, 'fired', [ar]); if (boss >= 0) ST.bump(P(boss), p, -50, -70); } if (ch(0.5)) ST.todo(C.day + 30, 'jail', { p: p.id, ev: ar, mo: 3 + ri(10) }); }
       }
