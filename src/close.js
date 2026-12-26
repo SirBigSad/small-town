@@ -854,6 +854,8 @@
   // it. o: { to: who hears it, co: everyone else who does, pl: where, seed, flat: a hard or careful line (only what they
   // call each other is added), plain: written down, nothing added, prev: what was said just before (a "No kidding" only ever answers something), used: {} (one talk's memory, so nobody comes back to
   // the same saying twice in it) }. Ends in W.adult, so with Grown-up content off no strong word is left. Never rolls.
+  // (A thing that simply happened is not a matter of how somebody sees it: used.fact.)
+  const OPINION = /^(The way I see it|If you ask me|To be fair|Truth is|Not going to lie|I’ll say this much|Here’s the thing)$/;
   Z.say = (p, line, o) => {
     o = o || {}; let t = String(line || ''); if (!t || o.plain || !p || !p.t || !p.pa || !ST.T.P[p.id]) return adultW(t);
     const T = ST.T, v = Z.voice(p), sd = o.seed || 0, u = o.used || {}, h = (k) => ST.hashK(T.seed, p.id, sd, t.length, k), co = (o.to ? [o.to] : []).concat(o.co || []), child = T.day - p.b < 4748; if (child) return adultW(t);
@@ -864,7 +866,7 @@
       if (v.slang && GOOD.test(t) && h('good') < (T.day - p.b < 10000 ? 0.6 : 0.12)) t = t.replace(GOOD, (m, a, c) => 'That’s ' + v.slang + '.' + c);
       const s1 = t.split(/(?<=[.?!]) /)[0], open = t.length >= 18 && !/\?$/.test(s1) && !/^(And|But|So|Yes|Yep|No|Nope|Nah|Well|Oh|Hey|Look|Thank|Sorry|I’m sorry|Don’t|Please|You heard|What|Honestly|I swear|I mean|Truth|Here|Good|Better|Not|Like|Home|Best|Nice|Bills|Yep|Same|Every|Later|Never|Then|Guess|Did|Congratulations|Word|We lost|It’s over|It’s final|I know|I heard|I saw|I was there)\b/.test(t) && !/^[0-9$]/.test(t), sw = swearFor(T, p, v, co, o.pl == null ? -1 : o.pl), r = h('open');
       const say = v.say, opens = say[1] === 0;
-      if (open && opens && !u['s' + p.id] && r < 0.15) { u['s' + p.id] = 1; t = front(say[0] + (/^I (swear|mean)$|Honestly/.test(say[0]) || !/^(I’ll tell you what|Here’s the thing)$/.test(say[0]) ? ', ' : '. '), t); }
+      if (open && opens && !u['s' + p.id] && r < 0.15 && !(u.fact && OPINION.test(say[0]))) { u['s' + p.id] = 1; t = front(say[0] + (/^I (swear|mean)$|Honestly/.test(say[0]) || !/^(I’ll tell you what|Here’s the thing)$/.test(say[0]) ? ', ' : '. '), t); }
       else if (open && v.reg && o.prev && !/\?$/.test(o.prev) && r < 0.2 && !u['r' + p.id]) { u['r' + p.id] = 1; t = v.reg[0] + '. ' + t; }
       else if (open && r > 0.2 && r < 0.2 + sw * 0.06 && !(o.to && (p.sp === o.to.id || p.dt === o.to.id)) && !u['w' + p.id]) { u['w' + p.id] = 1; const L = VB().swear[sw]; t = front(L[Math.floor(h('which') * L.length)], t); }
       else if (open && !sw && p.t[ST.D.TR.trad] > 55 && r > 0.4 && r < 0.44) t = front(VB().mild[Math.floor(h('which') * 4)], t);
@@ -927,6 +929,7 @@
   // ---------- a talk on record, written out (S12-A, D25, D31) ----------
   // The town keeps its last 400 talks (T.tk, sim14.js): who, where, when, what about, what passed. Z.talk writes the words
   // from the record, so a talk on the screen is one that happened, and ends with what it changed.
+  const jr = (t) => (t ? t.replace(/\b([JS]r)\.\.(?!\.)/g, '$1.') : t); // (one stop after "Jr." is enough)
   const nmF = { p: (id) => (ST.T.P[id] ? ST.full(ST.T.P[id]) : 'someone'), f: (id) => (ST.T.P[id] ? ST.T.P[id].fn : 'someone') };
   const cap1 = (t) => t.replace(/^./, (x) => x.toUpperCase());
   const lc1 = (t) => (/^(The|Things|Somebody|Someone) /.test(t) ? t.charAt(0).toLowerCase() + t.slice(1) : t);
@@ -1246,12 +1249,12 @@
     const L = [], out = { r: r, a: a, b: b, others: others, group: grp, pl: r[2], when: Z.tkWhen(r, now), about: Z.tkAbout(T, r), topic: '', ev: -1, lines: L, after: [] };
     if (!b) { out.topic = 'Small talk'; L.push({ w: -1, t: 'Nobody from that table is around to ask.' }); return out; }
     const TR = ST.D.TR, h = (k) => Z.h('tk', r[0], r[1], r[3], r[4], k), pick = (arr, k) => arr[Math.floor(h(k) * arr.length)], pro = ST.pro;
-    let flat = false; const used = {}, S = (p, t) => { if (t) L.push({ w: p.id, t: Z.say(p, t, { to: grp ? null : p === a ? b : a, co: others.concat(a, b), pl: r[2], seed: r[0] * 7 + L.length, flat: flat, used: used, prev: L.length ? L[L.length - 1].t : '' }) }); }, N = (t) => L.push({ w: -1, t: adultW(t) });
+    let flat = false; const used = {}, S = (p, t) => { if (t) L.push({ w: p.id, t: Z.say(p, jr(t), { to: grp ? null : p === a ? b : a, co: others.concat(a, b), pl: r[2], seed: r[0] * 7 + L.length, flat: flat, used: used, prev: L.length ? L[L.length - 1].t : '' }) }); }, N = (t) => L.push({ w: -1, t: adultW(t) });
     const F = (p) => (who.some((id) => id !== p.id && P[id] && P[id].fn === p.fn) || (r[5] === 'ask' && P[x[3]] !== p && P[x[3]].fn === p.fn) ? ST.full(p) : p.fn); out.nm = F; // (a father and son of one name are told apart)
     // Somebody nosy caught half of it (S12-C, D33): the private talk is kept with that event, so its words say so.
     let heard = null; if (bits & B0.priv) { const key = Z.tkKey(r); for (let i = T.E.length - 1; i >= 0 && T.E[i].d >= r[0]; i--) { const e = T.E[i]; if (e.k === 'misheard' && e.x.tk && Z.tkKey(e.x.tk) === key) { heard = P[e.w[0]]; break; } } }
     const three = (l, p, q) => { S(p, l[0]); S(q, l[1]); S(p, l[2]); };
-    const aft = (t, sec) => out.after.push({ t: adultW(t), sec: sec ? 1 : 0 });
+    const aft = (t, sec) => out.after.push({ t: adultW(jr(t)), sec: sec ? 1 : 0 });
     const priv = !!(bits & B0.priv), caught = () => { if (heard) aft(ST.full(heard) + ' caught half of it, and filled in the rest.', 1); };
     if (r[5] === 'news' || r[5] === 'secret') {
       const u = T.R[r[6]]; out.ev = u && T.ei[u.ev] ? u.ev : -1; out.topic = r[5] === 'secret' ? 'A secret' : 'Gossip';
@@ -1287,7 +1290,7 @@
       if (heard) caught(); else aft('Nobody else heard it.', 1); aft(F(a) + ' trusts ' + F(b) + '.', 1);
     } else if (r[5] === 'event' && T.ei[x]) {
       const e = T.ei[x], t = ST.hushed(e) ? { L: [[a, 'I won’t say a word about it.'], [b, 'Then I won’t ask.']], flat: true } : Z.evTalk(T, e, a, b, pick); out.ev = e.i; out.topic = 'The news'; flat = !!t.flat;
-      t.L.forEach((l) => S(l[0], l[1]));
+      t.L.forEach((l) => { used.fact = 1; S(l[0], l[1]); }); used.fact = 0;
       out.after.push({ t: 'Nothing changed. ' + (t.own ? 'It was good to be asked.' : e.m >= 3 ? 'The whole town has heard by now.' : 'It was going around already.'), sec: 0 });
     } else if (r[5] === 'issue') {
       // What the council is about to vote on, or somebody is running on (S12-C, D36): what each of them thought, and

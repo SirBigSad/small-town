@@ -489,7 +489,7 @@
   // What a nosy one caught half of (S12-C, D33): the talk itself, kept with the event.
   UI.misheardCard = (A, e) => {
     const a = P(e.w[1]), b = P(e.w[2]); if (!e.x.tk || !a || !b) return '';
-    return shead('What was really said') + '<div class="card"><p class="ctext">' + esc((a.fn === b.fn ? ST.full(a) + ' and ' + ST.full(b) : a.fn + ' and ' + b.fn) + ' were talking about ' + ST.Z.tkAbout(ST.T, e.x.tk) + '. ' + P(e.w[0]).fn + ' caught half a sentence, and filled in the rest.') + ' ' + secret + '</p></div>' + btn('talkrec', ST.Z.tkKey(e.x.tk), 'wide', svg('ear', 20) + 'Read what they said');
+    return shead('What was really said') + '<div class="card"><p class="ctext">' + esc((a.fn === b.fn ? ST.full(a) + ' and ' + ST.full(b) : a.fn + ' and ' + b.fn) + ' were talking about ' + ST.Z.tkAbout(ST.T, e.x.tk).replace(/([JS]r)\.$/, '$1') + '. ' + P(e.w[0]).fn + ' caught half a sentence, and filled in the rest.') + ' ' + secret + '</p></div>' + btn('talkrec', ST.Z.tkKey(e.x.tk), 'wide', svg('ear', 20) + 'Read what they said');
   };
   UI.splitCard = (A) => {
     const T = ST.T, is = T.council.issues; if (!is.length) return '';
