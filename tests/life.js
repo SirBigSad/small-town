@@ -237,7 +237,7 @@ const KCOUNT = { fight: 'fights', burglary: 'burglaries', feud: 'feuds', diagnos
 // Weather that belongs to the season (S5-D): its first week is held up to the same weeks a year on (three weeks around
 // the first played week's date), not to a usual week of the whole year: every test town starts in December.
 const SEASONAL = { icestorm: 1, snowday: 1, outage: 1, shelter: 1, heater: 1, plowedlast: 1, blizzard: 1, cold: 1 };
-function newCount(seed) { return { seed: seed, day0: null, start: null, Y: {}, afm: {}, ever: {}, first: {}, firstWho: {}, mid: {}, nxt: {}, rumors: {}, tim: {}, wn: {}, dv: {}, wdd: {}, my: {} }; }
+function newCount(seed) { return { seed: seed, day0: null, start: null, Y: {}, afm: {}, ever: {}, first: {}, firstWho: {}, mid: {}, nxt: {}, nxn: 1, rumors: {}, tim: {}, wn: {}, dv: {}, wdd: {}, my: {} }; }
 const yr = (c, y) => c.Y[y] || (c.Y[y] = { py: 0, k: {}, wy: new Array(BANDS).fill(0), bb: new Array(BANDS).fill(0), ww: [0, 0], sv: null, farms: -1, px: { m: new Array(MXB.length).fill(0), f: new Array(MXB.length).fill(0) }, dx: { m: new Array(MXB.length).fill(0), f: new Array(MXB.length).fill(0) }, inf: 0, wd: [0, 0, 0, 0] });
 // The timing of a life (S8-D, Y5) and the rare lives (Y6), by the year: afb and space (values), cw and ck (women 45 to 49
 // at a census and their children), nm (men and women 45 to 49, never married), rm5 (divorced, remarried in five years),
@@ -339,7 +339,9 @@ function watch() {
       const dd = e.d - c.start;
       if (dd >= 0 && dd < 7) { c.first[k] = (c.first[k] || 0) + 1; const w = c.firstWho[k] || (c.firstWho[k] = []); if (w.length < 5 && e.w && e.w.length && T.P[e.w[0]]) w.push(ST.full(T.P[e.w[0]]) + ' (town ' + c.seed + ')'); }
       else if (dd >= 30 && dd < 365) c.mid[k] = (c.mid[k] || 0) + 1;
-      if (SEASONAL[k] && dd >= 358 && dd < 379) c.nxt[k] = (c.nxt[k] || 0) + 1; // the same weeks a year on (S5-D)
+      // The same weeks a year on, and every year after that (S5-D; one year's three weeks were too few to say how often it
+      // snows: S13-C).
+      if (SEASONAL[k] && dd >= 358) { const y = Math.round((dd - 3) / 365.25), o = dd - Math.round(y * 365.25); if (y >= 1 && y <= c.nxn && o >= -7 && o < 14) c.nxt[k] = (c.nxt[k] || 0) + 1; }
     }
   });
   // New stories going round: counted as ST.rumor makes them (the wrapper only counts and hands everything through).
@@ -408,13 +410,13 @@ function finish(T, c) {
     const d = decOf(ST.year(h.d)), dead = p.d && !p.aw, end = dead ? p.d : p.aw ? p.aw : T.day, t = Math.round((end - h.d) / 365.25 * 10) / 10;
     if (dead) (wyrs[d] = wyrs[d] || []).push(t); else (wcens[d] = wcens[d] || []).push(t);
   }
-  return { wyrs: wyrs, wcens: wcens, coh: cohorts(T), lv: c.lv || {}, seed: c.seed, founded: ST.year(c.day0), arrive: ST.year(c.start), Y: c.Y, afm: c.afm, cen: T.cen || [], first: c.first, firstWho: c.firstWho, mid: c.mid, nxt: c.nxt, nb: nb, tim: c.tim };
+  return { wyrs: wyrs, wcens: wcens, coh: cohorts(T), lv: c.lv || {}, seed: c.seed, founded: ST.year(c.day0), arrive: ST.year(c.start), Y: c.Y, afm: c.afm, cen: T.cen || [], first: c.first, firstWho: c.firstWho, mid: c.mid, nxt: c.nxt, nxn: c.nxn, nb: nb, tim: c.tim };
 }
 // One town: founded with its past (tests/found.js, judged as this version), then played `years` years live.
 function playTown(seed, years) {
   const F = require('./found.js');
   watch();
-  cur = newCount(seed);
+  cur = newCount(seed); cur.nxn = Math.max(1, Math.min(9, Math.floor(years - 0.1)));
   try {
     const T = F.found(seed, F.START);
     cur.start = T.day; // the first played day
@@ -706,7 +708,7 @@ function seamWords(r) {
 // usual week (days 30 to 364) fired on everyone at once.
 function burstJudge(tabs) {
   const first = {}, mid = {}, who = {}, nxt = {};
-  tabs.forEach((t) => { Object.keys(t.first).forEach((k) => { first[k] = (first[k] || 0) + t.first[k]; (who[k] = who[k] || []).push.apply(who[k], t.firstWho[k] || []); }); Object.keys(t.mid).forEach((k) => { mid[k] = (mid[k] || 0) + t.mid[k]; }); Object.keys(t.nxt || {}).forEach((k) => { nxt[k] = (nxt[k] || 0) + t.nxt[k]; }); });
+  tabs.forEach((t) => { Object.keys(t.first).forEach((k) => { first[k] = (first[k] || 0) + t.first[k]; (who[k] = who[k] || []).push.apply(who[k], t.firstWho[k] || []); }); Object.keys(t.mid).forEach((k) => { mid[k] = (mid[k] || 0) + t.mid[k]; }); Object.keys(t.nxt || {}).forEach((k) => { nxt[k] = (nxt[k] || 0) + t.nxt[k] / (t.nxn || 1); }); });
   const out = [];
   Object.keys(first).forEach((k) => {
     if (k === 'anniv') return; // (the date of one death: a family at the grave together, the week it comes round)
@@ -715,7 +717,7 @@ function burstJudge(tabs) {
   });
   return out;
 }
-const burstWords = (b) => 'FAIL first week ' + b.k + ': ' + b.first + ' in the first 7 played days across the towns, about ' + (Math.round(b.week * 10) / 10) + (SEASONAL[b.k] ? ' in the same weeks a year on.' : ' in a usual week later on.') + ' Fired on ' + b.who.join(', ') + '.';
+const burstWords = (b) => 'FAIL first week ' + b.k + ': ' + b.first + ' in the first 7 played days across the towns, about ' + (Math.round(b.week * 10) / 10) + (SEASONAL[b.k] ? ' in the same weeks of the years after.' : ' in a usual week later on.') + ' Fired on ' + b.who.join(', ') + '.';
 
 // ---------- comparing with the last run ----------
 function values(J) { const o = {}; J.forEach((r) => { if (r.v != null && !isNaN(r.v)) o[r.id] = r.v; }); return o; }

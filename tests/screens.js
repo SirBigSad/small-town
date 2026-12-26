@@ -3368,6 +3368,42 @@ ST.GUIDE.forEach((c, i) => draw('guide ' + c[0], () => UI.guide(A), () => { V.ar
   } finally { Object.assign(ST, dice); ST.T = T0; ST.C = C0; W.cache.clear(); }
   if (ST.pack() !== before0) bad('the checks changed the town');
 }
+// S13-C (D46, D47, D49): the walk, on the dog's page, the person's and the Map; an animal that helps; the dog that keeps
+// away; a cat with two homes; the cats behind the diner; every new kind of event reads whole, and Roger says nothing about
+// the two hard ones. The walkers meet at their own hour, and the dogs decide how it goes.
+{
+  const bad = (w, t) => { fails++; console.log('FAIL S13-C: ' + w + (t ? ': ' + String(t).slice(0, 200) : '')); }, W = ST.W, Z = ST.Z, X = ST.X, T0 = ST.T, C0 = ST.C, before0 = ST.pack();
+  const dice = { rnd: ST.rnd, ri: ST.ri, pick: ST.pick, ch: ST.ch }, txt = (h) => String(h).replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ');
+  try {
+    const T1 = ST.unpack(KIDS[7]); for (let i = 0; i < 70; i++) ST.stepDay(); const HB = DA.harness(ST, T1, { quiet: true }), day = T1.day; W.use(HB.A); W.cache.clear();
+    const live = T1.live.map(P), wk = live.filter((p) => X.rtHas(p, 'dog')); if (wk.length < 15) bad('too few people walk a dog', wk.length);
+    wk.forEach((p) => { const h = ST.HH(p), a = h && ST.walkDog(h), w = a && ST.walkOf(a); if (!a || (w && !(w.h >= 6 && w.h <= 20)) || (w && ST.age(P(w.w), day) < 10)) bad('a walk that does not fit', p.fn); });
+    { const a = wk[0], b = wk.find((p) => p.hh !== a.hh); X.rtHas(b, 'dog')[2] = X.rtHas(a, 'dog')[2]; const da = ST.walkDog(ST.HH(a)), db = ST.walkDog(ST.HH(b)), ka = da.tm, kb = db.tm, rt = X.rtHas(a, 'dog'); da.tm = db.tm = 4; if (!ST.walkSlot(a, b, rt[0], rt[2]) || ST.walkMeet(a, b) !== 5) bad('two friendly dogs do not help'); da.tm = 8; db.tm = 1; if (ST.walkMeet(a, b) !== 3) bad('two dogs that do not get on'); da.tm = ka; db.tm = kb; ST.slots(T1); ST.K(T1).slot = null; }
+    // The new kinds of event.
+    const ad = live.filter((p) => ST.age(p, day) > 30), kid = live.find((p) => ST.age(p, day) > 7 && ST.age(p, day) < 15), q = ad[0], r = ad[1], dog = T1.A.find((a) => !a.d && a.hh >= 0 && a.k === 'dog'), cat = T1.A.find((a) => !a.d && a.hh >= 0 && a.k === 'cat'), xd = { n: dog.n, an: dog.i, a: 'dog', sx: dog.sx };
+    const made = [['walkfriends', [q.id, r.id], { hr: 6, n: dog.n, n2: 'Duke', an: dog.i }], ['walkfriends', [q.id, r.id], { hr: 18, n: 'Duke', n2: 'Duke', an: dog.i }], ['tippedback', [q.id], Object.assign({ s: 1 }, xd)], ['noticed2', [kid.id, q.id, r.id], Object.assign({ s: 1, k: 'dog', kid: 1 }, xd)], ['noticed2', [q.id, r.id], Object.assign({ s: 1, k: 'dog', kid: 0 }, xd)],
+      ['twohomes', [q.id, r.id], { s: 1, n: cat.n, n2: 'Muffin', a: 'cat', an: cat.i, sx: cat.sx, ln: 'Hayes' }]].map((e) => T1.ei[ST.ev(e[0], e[1], { m: 2, c: [T1.foundEv], x: e[2] })]);
+    // Somebody low whose dog helps, and one sick in bed; a hard house with a dog; a cat with two homes.
+    const h1 = ST.HH(P(ST.favOf(dog))), p1 = P(ST.favOf(dog)); p1.low = day - 60; p1.lw = 2; p1.why.low = made[2].i; dog.bo = [[p1.id, 90]];
+    const p2 = live.find((p) => p !== p1 && ST.here(p) && !p.ill && ST.age(p, day) > 20 && p.hh !== p1.hh && ST.HH(p) && ST.petOf(ST.HH(p), 'dog') && !ST.petOf(ST.HH(p), 'dog').fx.fl), d2 = ST.petOf(ST.HH(p2), 'dog'); p2.ill = { k: 'pneumonia', until: day + 30, ev: made[2].i }; made[2].d = day; d2.bo = [[p2.id, 90]];
+    const h3 = T1.H.find((h) => !h.gone && h.pl >= 0 && h.m.some((i) => P(i).sp >= 0 && P(P(i).sp).hh === h.i) && h.i !== p1.hh && h.i !== p2.hh && ST.petOf(h, 'dog')), p3 = h3.m.map(P).find((x) => x.sp >= 0), d3 = ST.petOf(h3, 'dog'); ST.kset(h3, 'hard').hard = X.hold(ST.ev('hardhouse', [p3.id, p3.sp], { m: 2, h: 22, p: h3.pl, c: [T1.foundEv], x: { s: 1 } })); d3.bo = [[p3.sp, 80], [p3.id, 5]];
+    const o = T1.H.find((h) => !h.gone && h.i !== cat.hh && h.m.length); cat.in = 0; cat.h2 = o.i; cat.n2 = 'Muffin'; ST.K(T1).at = null; Z.clear(); T1.min = 20 * 60;
+    const pk = ST.pack(); Object.keys(dice).forEach((k) => { ST[k] = () => { throw new Error('drawing rolled ST.' + k); }; });
+    made.forEach((e) => { const t = ST.text(e), l = txt(HB.draw('event ' + e.k, () => HB.UI.event(HB.A), () => { HB.V.arg = e.i; })); if (t === e.k || !ST.CATMAP[e.k] || /undefined|NaN|null| ,|\.\.|  /.test(t)) bad(e.k + ' reads', t); if (l.indexOf(e.x.n) < 0) bad(e.k + ' does not name the animal', l); e.w.forEach((i) => ST.diary(P(i), day, HB.now())); if (e.k === 'tippedback' || e.k === 'noticed2') { if (!W.hushRoger(e)) bad('Roger talks about ' + e.k); } else if (e.k === 'walkfriends' && !(W.catchSay({ kind: 'one', e: e, evs: [e], key: 'x' + e.i, head: '' }, HB.A) || {}).text) bad('Roger has nothing for ' + e.k); });
+    const page = (a, t) => txt(HB.draw('animal ' + a.i, () => HB.UI.animal(HB.A), () => { HB.V.arg = a.i; HB.V.tab = t || 'now'; })), person = (p) => txt(HB.draw('person', () => HB.UI.person(HB.A), () => { HB.V.arg = p.id; HB.V.tab = 'now'; }));
+    if (person(p1).indexOf(dog.n + ' is helping.') < 0) bad('the Now tab does not say the dog helps');
+    if (page(d3).indexOf('goes under the porch when ' + p3.fn + ' comes home') < 0) bad('the page does not say who the dog keeps away from', page(d3));
+    if (page(cat).indexOf('Muffin') < 0 || page(cat).indexOf('Only you know') < 0 || page(cat).indexOf('Comes and goes') < 0 || page(cat, 'life').indexOf('This year') < 0) bad('the page of a cat with two homes', page(cat));
+    { const ds = Z.aday(T1, d2, day), v = ds.blocks.filter((b) => b.k === 'vigil'); if (!v.length || v[0].w !== p2.id) bad('a dog leaves somebody sick', JSON.stringify(ds.k)); [dog, d2, d3, cat].forEach((a) => { for (let d = day - 6; d <= day; d++) { const m = Z.CHECK.aday(T1, Z.aday(T1, a, d)); if (m) bad('a day', m); } }); if (!T1.A.some((a) => a.k === 'cat' && !a.in && !a.d && a.hh >= 0 && [0, 1, 2, 3, 4, 5, 6].some((n) => (Z.aday(T1, a, day - n).k || []).indexOf('out') >= 0))) bad('no cat ever goes out'); }
+    { const w = T1.live.map(P).find((p) => X.rtHas(p, 'dog') && p !== p1 && ST.walkDog(ST.HH(p))), a = ST.walkDog(ST.HH(w)), l = W.walkLine(a), t = page(a); if (!l || t.indexOf(l.t) < 0 || t.indexOf('The walk') < 0) bad('the dog’s page does not say when it is walked', t); if (person(w).indexOf('Walks ' + a.n) < 0) bad('the Now tab does not say who walks the dog', person(w));
+      const hrs = {}; T1.live.map(P).forEach((p) => { const e = X.rtHas(p, 'dog'); if (e) hrs[e[2]] = 1; }); let n = 0; Object.keys(hrs).forEach((k) => { T1.min = +k * 60; W.cache.clear(); const m = HB.draw('map at ' + k, () => HB.UI.map(HB.A), () => { HB.V.mf = 'all'; }), c = (String(m).match(/class="dogdot"/g) || []).length; n += c; if (c && m.indexOf('Out with the dog') < 0) bad('the Map’s key leaves out the dogs'); }); T1.min = 20 * 60; if (!n && !(T1.wx && T1.wx.k !== 'clear' && T1.wx.k !== 'cloud')) bad('no dog on the Map at any walk hour', T1.wx && T1.wx.k); }
+    { const din = ST.firstLot('diner'); if (din && !din.biz.closed && ST.colony(din.i).length && txt(HB.draw('diner cats', () => HB.UI.place(HB.A), () => { HB.V.arg = din.i; })).indexOf('Cats out back') < 0) bad('the diner’s page leaves out the cats'); }
+    if (ST.pack() !== pk) bad('drawing changed the town'); if (HB.fails) bad(HB.fails + ' screens', HB.bad.join(' / '));
+    Object.assign(ST, dice);
+    console.log('S13-C: ' + wk.length + ' walks, ' + HB.drawn + ' screens.');
+  } catch (e) { bad('broke: ' + e.stack.split('\n').slice(0, 4).join(' | ')); } finally { Object.assign(ST, dice); ST.T = T0; ST.C = C0; W.cache.clear(); }
+  if (ST.pack() !== before0) bad('the checks changed the town');
+}
 // S12-A (D25, D31): a talk on the screen is one that happened. Seed 7 played 25 days: every talk of the last days draws
 // from its own record and passes its check, Listen in for 200 pairs who sit together never makes up news, a person's Now
 // tab says who they last talked to, a place lists what was said there, two people can be picked by hand, and none of it

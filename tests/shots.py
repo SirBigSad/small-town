@@ -87,6 +87,12 @@ try:
         # an animal's page (S13-B): its three tabs, and Today with one followed
         dog = pg.evaluate("() => { const L = ST.T.A.filter((a) => !a.d && a.hh >= 0 && a.k === 'dog'); return (L.find((a) => a.tt.length) || L[0]).i; }")
         act('animal', dog); shot('animal-now', True); act('tab', 'life'); shot('animal-life', True); act('tab', 'fam'); shot('animal-family')
+        # the walk on the Map at its busiest hour, the diner's own cats and a cat with two homes (S13-C)
+        cat = pg.evaluate("() => { const L = ST.T.A.filter((a) => !a.d && a.hh >= 0 && a.h2 >= 0); return L.length ? L[0].i : null; }")
+        if cat is not None: act('animal', cat); shot('animal-two-homes', True)
+        pg.evaluate("() => { const n = {}; ST.T.live.forEach((i) => { const e = ST.X.rtHas(ST.P(i), 'dog'); if (e) n[e[2]] = (n[e[2]] || 0) + 1; }); window.__wh = +Object.keys(n).sort((a, b) => n[b] - n[a])[0]; }")
+        act('wheel', 'map'); pg.evaluate("() => { const V = ST.APP.V, l = ST.T.L.find((x) => x.k === 'park'), d = ST.APP.now().day; V.scrub = { day: d, hour: window.__wh }; V.mapAt = l.i; ST.APP.redraw(); const w = document.querySelector('#mapwrap'); if (w) { w.scrollLeft = l.x - 120; w.scrollTop = l.y - 200; } }"); shot('map-walk')
+        act('wheel', 'town'); act('place', pg.evaluate("ST.firstLot('diner').i")); pg.evaluate("() => { const e = [...document.querySelectorAll('#screen .lbl')].find((x) => /Cats out back/.test(x.textContent)); if (e) e.scrollIntoView(); }"); shot('diner-cats')
         act('person', ids['adult']); shot('person-now', True)
         act('follow', ids['adult']); shot('alerts-offer'); act('alertson')
         for t in ['life', 'ties', 'mind', 'fam']: act('tab', t); shot('person-' + t, True)

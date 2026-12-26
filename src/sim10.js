@@ -1473,12 +1473,20 @@
     const c = st[ST.ri(st.length)], sh = ST.WY(ST.C.y).shame.divorce;
     // The officer: a word at the door in the early years and for a friend, else he is taken in. Never let off twice.
     const soft = !e.x.wn && ST.aff(c, p) / 2 + (ST.kin(c, p) ? 25 : 0) + (c.lean || 0) + p.rep / 4 + (sh - 1) * 45 + ST.rnd() * 40 > 32;
-    const pe = X.hold(ev('policecall', [o.id, p.id], { m: 2, h: 22, p: h.pl, c: [e.i], x: { of: c.id, r: soft ? 'word' : 'in', ln: p.ln } }));
+    const pe = X.hold(ev('policecall', [o.id, p.id], { m: 2, h: 22, p: h.pl, c: e.x.dg != null ? [e.x.dg, e.i] : [e.i], x: { of: c.id, r: soft ? 'word' : 'in', ln: p.ln } }));
     ST.bump1(p, o, -30, -30); p.why['grudge' + o.id] = pe; p.rep = clamp(p.rep - (soft ? 4 : 12), -100, 100); s.why.polcall = pe;
     if (soft) e.x.wn = 1;
     else { const k = X.caseOpen('assault', e.i, p.id, s.id, h.pl); k.sus = [p.id]; k.pts = 1.15 + ST.rnd() * 0.6; e.x.wn = 2; }
     return pe;
   };
+  // Somebody outside the house knows now.
+  const hardSeen = (e, o) => { const T = ST.T; e.x.nt = o.id; if (e.x.r == null) e.x.r = ST.rumor('hard', [e.w[0]], e.i, [e.w[0], e.w[1], o.id]).i; else if (T.R[e.x.r].kn[o.id] == null) ST.learn(o, T.R[e.x.r], 0, null); };
+  // The dog that won't go near him (S13-C, D47, sim15.js): nobody has noticed yet (hardOpen), and who a child would tell
+  // or, for a neighbor who sees it over the fence, themselves (kid null). ev: the event that says so.
+  ST.hardOpen = (h) => { const T = ST.T, e = h.hard != null ? T.ei[h.hard] : null; if (!e) return null; const p = P(e.w[0]), s = P(e.w[1]), o = e.x.nt != null ? P(e.x.nt) : null; return p.d || s.d || p.sep || p.hh !== h.i || s.hh !== h.i || (o && wellOne(o)) || (e.x.dg != null && T.ei[e.x.dg]) ? null : { e: e, p: p, s: s }; };
+  ST.hardTell = (h) => { const x = ST.hardOpen(h); return x ? seer(ST.T, h, x.p, x.s) : null; };
+  ST.hardDog = (e, o, by) => { e.x.dg = X.hold(by); hardSeen(e, o); };
+  ST.wellOne = wellOne;
   ST.hardMonth = (h) => {
     const T = ST.T, C = ST.C; if (h.gone || !h.m.length) return;
     if (h.hard == null) {
@@ -1504,11 +1512,11 @@
     s.n[0] = Math.max(0, s.n[0] - 5); s.n[3] = Math.max(0, s.n[3] - 5); ST.bump1(s, p, -2, -3); h.ten = Math.max(h.ten, 45);
     let o = e.x.nt != null ? P(e.x.nt) : null;
     if (!o || !wellOne(o)) {
-      if (ch(0.35)) { o = seer(T, h, p, s); if (o) { e.x.nt = o.id; if (e.x.r == null) e.x.r = ST.rumor('hard', [p.id], e.i, [p.id, s.id, o.id]).i; else if (T.R[e.x.r].kn[o.id] == null) ST.learn(o, T.R[e.x.r], 0, null); } }
+      if (ch(0.35)) { o = seer(T, h, p, s); if (o) hardSeen(e, o); }
     } else {
       const kin = !!ST.kin(o, s), pas = o === pastorOf(T), brave = o.t[TR.nerve] < 45, open = T.cases.some((c) => c.cu === p.id && c.k === 'assault' && (c.st === 'open' || c.st === 'trial'));
       if (e.x.gh == null && (kin || pas || ST.aff(s, o) > 45) && ch(0.35)) e.x.gh = X.hold(ev('gothelp', [s.id, o.id], { m: 2, c: [e.x.hp || e.i], x: { s: 1 } })), ST.bump(s, o, 10, 15);
-      else if (e.x.si == null && (brave || (kin && o.t[TR.nerve] < 75)) && o.t[TR.kind] > 40 && ch(0.45)) /* (S12-S13 prep: family steps in without being the bravest in town; it showed in 3 towns of 16) */ { e.x.si = X.hold(ev('steppedin', [o.id, s.id], { m: 2, c: [e.i] })); e.x.hp = e.x.si; ST.bump(s, o, 15, 20); o.rep = clamp(o.rep + 3, -100, 100); ST.bump1(p, o, -30, -30); p.why['grudge' + o.id] = e.x.si; }
+      else if (e.x.si == null && (brave || (kin && o.t[TR.nerve] < 75)) && o.t[TR.kind] > 40 && ch(0.45)) /* (S12-S13 prep: family steps in without being the bravest in town; it showed in 3 towns of 16) */ { e.x.si = X.hold(ev('steppedin', [o.id, s.id], { m: 2, c: e.x.dg != null ? [e.x.dg, e.i] : [e.i] })); e.x.hp = e.x.si; ST.bump(s, o, 15, 20); o.rep = clamp(o.rep + 3, -100, 100); ST.bump1(p, o, -30, -30); p.why['grudge' + o.id] = e.x.si; }
       else if (!open && ch((brave ? 0.12 : 0.06) + (o.t[TR.kind] > 50 ? 0.03 : 0))) { const pe = policeCall(T, h, p, s, o, e); if (pe > 0) e.x.hp = pe; }
     }
     // Whether she goes, by nerve, family here, money, the children, who has helped, and what the years said of leaving.

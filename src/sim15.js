@@ -19,7 +19,9 @@
   //   percent of what it should be, gray 0-100, stiff 0-3], ev the event it came by (kept; -1 long ago), w how it came
   //   (D.PETHOW), by who brought it, g the day it came, f the family whose litter it was from, hx up to 6 homes
   //   [household, from day], bo up to 4 [person, bond 0-100], pn the day it began to pine for its favorite (0: it doesn't),
-  //   tr its tricks (bits, D.TRICKB), tt who taught them, up to 3 [trick, person] (S13-B, D48).
+  //   tr its tricks (bits, D.TRICKB), tt who taught them, up to 3 [trick, person] (S13-B, D48),
+  //   in 1 a cat kept indoors, h2 a second household that feeds it (-1 none) and n2 what they call it there, col the place a
+  //   wild cat lives behind (the diner's back lot, -1 none) (S13-C, D49).
   // The dead and the gone keep their name, homes and favorite person for 15 years, 150 at most.
   const GONEMAX = 150, ANMAX = 4, BOMAX = 4;
   D.PETHOW = { blizzard: 'the stray they took in during the blizzard', litter: 'from a litter out at a farm', shelter: 'from the shelter in Milford', porch: 'showed up on the porch one day and stayed', gift: 'a Christmas present', stray: 'a stray one of the kids brought home', bought: 'bought from a breeder in Milford', came: 'came to town with the family' };
@@ -42,7 +44,8 @@
   const root = (a, h) => { const T = ST.T; if (okE(T, a.ev)) return a.ev; return h ? ST.hhRoot(T, h, null) : T.foundEv; };
 
   // ---------- where they live ----------
-  const put = (a, h) => { a.hh = h.i; h.an.push(a.i); a.hx.push([h.i, ST.C.day]); if (a.hx.length > 6) a.hx.splice(1, 1); };
+  // (A cat somebody else was feeding too starts over where it goes: S13-C.)
+  const put = (a, h) => { if (a.hh !== -1 || a.h2 === h.i) { a.h2 = -1; a.n2 = ''; } a.col = -1; a.in = a.k === 'cat' && ST.hashK(ST.T.seed, a.uid, 'indoors') < ST.WY(ST.C.y).catin && !(h.pl >= 0 && ST.T.L[h.pl].k === 'farm') ? 1 : 0; a.hh = h.i; h.an.push(a.i); a.hx.push([h.i, ST.C.day]); if (a.hx.length > 6) a.hx.splice(1, 1); };
   const drop = (a) => { const h = a.hh >= 0 ? ST.T.H[a.hh] : null; if (h) { const i = h.an.indexOf(a.i); if (i >= 0) h.an.splice(i, 1); } };
   const goAway = (a, to) => { drop(a); a.hh = to; a.gd = ST.C.day; thin(a); };
   ST.anMove = (a, h) => { if (!a || a.d || a.hh === h.i) return; drop(a); put(a, h); };
@@ -68,6 +71,7 @@
   const taker = (T, a, q) => {
     const ok = (p) => p && here(p) && !p.jail && p.hh >= 0 && age(p) >= 16 && T.H[p.hh] && !T.H[p.hh].gone && T.H[p.hh].an.length < ANMAX;
     const bo = a.bo.slice().sort((x, y) => y[1] - x[1]); for (let i = 0; i < bo.length; i++) { const p = P(bo[i][0]); if (here(p) && !p.jail && p.hh >= 0 && !T.H[p.hh].gone) return p; }
+    if (a.h2 >= 0 && !T.H[a.h2].gone) { const p = ST.adults(T.H[a.h2]).filter(ok)[0]; if (p) return p; } // (the ones who thought it was theirs all along, S13-C)
     if (!q || a.k === 'horse') return null;
     const kin = q.kids.concat(ST.sibs(q), q.pa); for (let i = 0; i < kin.length; i++) { const p = kin[i] >= 0 ? P(kin[i]) : null; if (ok(p) && age(p) >= 18 && (!NOPET(p) || p.t[TR.kind] > 60)) return p; }
     let best = null, bv = 35; for (const k in q.r) { const v = q.r[k][0]; if (v > bv) { const p = P(+k); if (ok(p) && age(p) >= 21 && likes(p, a.k)) { best = p; bv = v; } } }
@@ -96,7 +100,7 @@
   // Bold or timid, friendly or for one person only, lazy or wild: the breed leans one way, the hash decides.
   const temperOf = (T, uid, br) => { const lean = D.BREEDS[br][5]; let tm = 0; for (let j = 0; j < 3; j++) { const lo = 1 << (j * 2), hi = lo * 2, r = ST.hashK(T.seed, uid, 'temper', j), a = lean & lo ? 0.55 : lean & hi ? 0.1 : 0.27; tm |= r < a ? lo : r > 1 - (lean & hi ? 0.55 : lean & lo ? 0.1 : 0.27) ? hi : 0; } return tm; };
   const nameFor = (k, sx) => { const T = ST.T, used = {}; for (let i = 0; i < T.A.length; i++) { const a = T.A[i]; if (!a.d && a.hh >= -1) used[a.n] = 1; } const L = D.PETN[k][sx], free = L.filter((n) => !used[n]); return pick(free.length ? free : L); };
-  const mk = (T, o) => ({ i: T.ai, uid: 'a' + T.ai++, n: o.n, k: o.k, br: o.br, mx: o.mx, sx: o.sx, b: o.b, d: 0, hh: -1, gd: 0, ma: o.ma, pa: -1, tm: 0, fx: o.fx, sd: o.b, bd: [100, 0, 0], ev: o.ev, w: o.w, by: o.by, g: o.g, f: o.f, hx: [], bo: [], pn: 0, tr: 0, tt: [] });
+  const mk = (T, o) => ({ i: T.ai, uid: 'a' + T.ai++, n: o.n, k: o.k, br: o.br, mx: o.mx, sx: o.sx, b: o.b, d: 0, hh: -1, gd: 0, ma: o.ma, pa: -1, tm: 0, fx: o.fx, sd: o.b, bd: [100, 0, 0], ev: o.ev, w: o.w, by: o.by, g: o.g, f: o.f, hx: [], bo: [], pn: 0, tr: 0, tt: [], in: 0, h2: -1, n2: '', col: -1 });
   // Its life, set the day it comes: about as long as its kind lives, or cut short by an illness (about one in six).
   const lifeFor = (br, mx, b) => {
     const L = (D.BREEDS[br][3] + (mx ? 0.5 : 0)) * 365.25; let life = b + Math.round(L * (0.82 + (rnd() + rnd()) * 0.19)), il = 0;
@@ -156,11 +160,13 @@
   const target = (a, p, feed, one) => {
     const T = ST.T, y = age(p); let t = 28 + homeness(p) * 9 + (feed === p ? 17 : 0) + (a.k === 'dog' && X.rtHas(p, 'dog') ? 15 : 0) + (y >= 6 && y < 15 ? 10 : 0) + (y >= 5 ? (likes(p, a.k) ? 10 : NOPET(p) ? -14 : 0) : 0) + (a.by === p.id ? 8 : 0) + Math.floor(ST.hashK(T.seed, a.uid, p.id, 'bond') * 18);
     for (let i = 0; i < a.tt.length; i++) if (a.tt[i][1] === p.id) t += 5; // (S13-B: every trick they worked at together)
-    if (p.t[TR.temper] > 70 && p.drink >= 2) t -= 45;
+    if ((p.t[TR.temper] > 70 && p.drink >= 2) || hits(ST.T.H[a.hh], p)) t -= 45;
     if (a.k !== 'dog') t -= 8;
     if (a.tm & 8 && one !== p.id) t = Math.round(t * 0.6);
     return clamp(t, 0, 100);
   };
+  // The one who hurts somebody at home (R42): the dog knows (S13-C, D47).
+  const hits = (h, p) => { const e = h && h.hard != null ? ST.T.ei[h.hard] : null; return !!e && e.w[0] === p.id; };
   const bonds = (a, h) => {
     const feed = ST.feeder(h), t0 = top(a), one = t0 ? t0[0] : -1;
     for (let i = a.bo.length - 1; i >= 0; i--) { const b = a.bo[i], q = P(b[0]); if (atHome(q, h)) { const t = target(a, q, feed, one); b[1] = b[1] < t ? Math.min(t, b[1] + 3) : Math.max(t, b[1] - 3); } else if (b !== t0) { b[1] -= 1; if (b[1] < 8 || q.d) a.bo.splice(i, 1); } }
@@ -223,10 +229,17 @@
     for (let i = 0; i < a.bo.length; i++) {
       const p = P(a.bo[i][0]), v = a.bo[i][1]; if (!atHome(p, h) || v < 40) continue; const d = Math.min(60, Math.round(20 + (v - 40) * 0.67));
       if (T.ei[e].m >= 2) ST.mem(p, e, v > 60 ? -2 : -1); else p.md = clamp(p.md - 9, -100, 100) | 0;
-      if (v > 60) p.n[2] = Math.max(0, p.n[2] - 10);
+      if (v > 60) { p.n[2] = Math.max(0, p.n[2] - 10); p.md = clamp(p.md - 25, -100, 100) | 0; tipped(p, e); }
       if (!p.pgl || p.pgl[1] < d) p.pgl = [a.i, d, C.day, a.n];
     }
     a.d = C.day; bury(a, h, e, by); drop(a); thin(a);
+  };
+  // Just out of a low stretch this last year, and now this (S13-C, D47): three times in ten it comes back.
+  const tipped = (p, e) => {
+    const T = ST.T, C = ST.C, l = p.why.lifted; if (l == null) return; const le = T.ei[l];
+    if (p.low || age(p) < 18 || !le || C.day - le.d > 365 || !ch(0.3)) return;
+    p.low = C.day; p.lw = 1; p.lwm = 0; delete p.why.lifted;
+    p.why.low = ev('tippedback', [p.id], { m: 2, h: 21, c: [e, l], x: { s: 1, n: T.ei[e].x.n, a: T.ei[e].x.a, an: T.ei[e].x.an }, f: -2 });
   };
   X.anLast = lastDay; // (the tests)
 
@@ -282,11 +295,83 @@
         ev('failing', [w.id], { m: 1, h: 20, c: [root(a, h)], x: { n: a.n, a: a.k, an: a.i, sx: a.sx, il: a.fx.il ? 1 : 0, br: a.br, v: Math.floor(ST.hashK(T.seed, a.uid, 'how') * 3) } });
       }
       if (C.day >= a.fx.life) { lastDay(a, h); continue; }
-      if (a.k === 'dog') { if (chase(a, h, l)) continue; tricks(a, h); }
+      if (a.k === 'dog') { if (chase(a, h, l)) continue; tricks(a, h); } else if (a.k === 'cat') roams(a, h);
       if (a.k !== 'horse' && ch(0.003)) { const f = P(T.live[ri(T.live.length)]); if (f.hh !== h.i && age(f) > 8) { ev('pet', [h.m[0], f.id], { m: 1, h: 17, x: { k: 'found', n: a.n, a: a.k, an: a.i, sx: a.sx } }); h.m.map(P).forEach((p) => ST.bump(p, f, 8, 8)); } }
     }
+    if (!ST.coarse && h.hard != null && h.an.length) cower(h);
     want(h);
   });
+  // ---------- the walk (S13-C, D46) ----------
+  // How close the closest of a household's animals (of one kind, or any) is to somebody who lives there.
+  ST.petBond = (p, k) => { const n = p.hh >= 0 ? ST.T.H[p.hh].an : null; let v = 0; if (n) for (let i = 0; i < n.length; i++) { const a = ST.animal(n[i]); if (!a || (k && a.k !== k)) continue; const b = a.bo; for (let j = 0; j < b.length; j++) if (b[j][0] === p.id && b[j][1] > v) v = b[j][1]; } return v; };
+  // The dog that gets walked: the first in the house that can still manage it. The simulation reads this.
+  ST.walkDog = (h) => { const n = h.an; for (let i = 0; i < n.length; i++) { const a = ST.animal(n[i]); if (a && a.k === 'dog' && !a.fx.fl) return a; } return null; };
+  // Is somebody free at this hour on a working day?
+  ST.walkOk = (p, hour) => !(p.job && ST.jobBusy(ST.T, p, 2, hour)) && !(p.st === 'commute' && hour >= 6 && hour < 18);
+  // The hour that suits the walker: nine for whoever is home all day (church is at ten), after school for a child, six in
+  // the morning before work for an early riser, else an hour after work.
+  const walkHr = (p) => {
+    const T = ST.T, y = age(p); if (y < 18 && !p.job) return y < 14 ? 16 : 18;
+    if (p.st === 'commute') return 19;
+    if (!p.job || !T.L[p.job.pl]) return 9;
+    const o = ST.jobHrs(p, T.L[p.job.pl]); if (o[1] > 24) return 17; if (o[0] >= 7 && o[0] < 13 && ST.lt(p, 'early') === 'early') return 6;
+    if (o[1] >= 20) return 9; return clamp(o[1] + 1, 16, 20);
+  };
+  // ST.walkOf(a): who walks this dog, when and by which streets: { w, h, st: [the home street, the park's] }, or null.
+  // Pure. The simulation reads this (the walk is a usual, p.rt 'dog': sim5.js). Any change here changes towns: raise ST.SIM.
+  ST.walkOf = (a) => {
+    const T = ST.T, h = a.k === 'dog' && !a.d && a.hh >= 0 ? T.H[a.hh] : null; if (!h || h.pl < 0 || a.fx.fl || T.day - a.b < 120) return null;
+    let p = null, v = 25; for (let i = 0; i < a.bo.length; i++) { const q = P(a.bo[i][0]); if (a.bo[i][1] > v && atHome(q, h) && age(q) >= 10 && age(q) < 86) { p = q; v = a.bo[i][1]; } } if (!p) return null;
+    const park = ST.firstLot('park'); return { w: p.id, h: walkHr(p), st: [T.L[h.pl].st].concat(park && park.st !== T.L[h.pl].st ? [park.st] : []) };
+  };
+  // Two walkers met at the park at their own hour (ST.interact, sim2.js): are they on the walk, and do the dogs get on?
+  ST.walkSlot = (p, q, pl, hour) => { const a = X.rtHas(p, 'dog'), b = X.rtHas(q, 'dog'); return !!a && !!b && a[0] === pl && b[0] === pl && a[2] === hour && b[2] === hour && p.hh !== q.hh; };
+  const dogsOf = (p, q) => { const T = ST.T, a = p.hh >= 0 ? ST.walkDog(T.H[p.hh]) : null, b = q.hh >= 0 ? ST.walkDog(T.H[q.hh]) : null; return a && b ? [a, b] : null; };
+  // 1 both dogs are there, 2 one that has only one person and one afraid of nothing, 4 two that like everybody.
+  ST.walkMeet = (p, q) => { const x = dogsOf(p, q); if (!x) return 0; const a = x[0].tm, b = x[1].tm; return 1 + ((a & 8 && b & 1) || (b & 8 && a & 1) ? 2 : 0) + (a & 4 && b & 4 ? 4 : 0); };
+  // Nothing in common but the walk: the day two walkers have become friends, once a pair, both grown up. On the lower
+  // number's p.why ('walk' + the other), so a courtship that grows out of it can say so.
+  ST.WALKPAL = 40;
+  ST.walkPals = (p, q) => {
+    if (ST.aff(p, q) <= ST.WALKPAL || ST.aff(q, p) <= ST.WALKPAL || age(p) < 18 || age(q) < 18 || ST.kin(p, q)) return; const lo = p.id < q.id ? p : q, k = 'walk' + (lo === p ? q : p).id; if (lo.why[k] != null) return;
+    const T = ST.T, x = dogsOf(p, q), rt = X.rtHas(p, 'dog'); if (!x) return; const c1 = root(x[0], HH(p)), c2 = root(x[1], HH(q));
+    lo.why[k] = ev('walkfriends', [p.id, q.id], { m: 1, p: rt[0], h: rt[2], c: c1 === c2 ? [c1] : [c1, c2], x: { hr: rt[2], n: x[0].n, n2: x[1].n, an: x[0].i }, f: 1 });
+    if (p.sp < 0 && q.sp < 0) X.hold(lo.why[k]);
+  };
+  // Friends from the walk (kept on them for good), and the event that says so while the town still has it.
+  ST.walkPal = (p, q) => (p.id < q.id ? p.why['walk' + q.id] : q.why['walk' + p.id]) != null;
+  ST.walkEv = (p, q) => { const lo = p.id < q.id ? p : q, e = lo.why['walk' + (lo === p ? q : p).id]; return e != null && okE(ST.T, e) ? e : -1; };
+
+  // ---------- the dog that won't go near him (S13-C, D47) ----------
+  // In a home where one hurts the other (R42), a child of the house, or a neighbor who can see in, may notice what the dog
+  // does, and say so. In play only. It is how somebody outside comes to know, and what they do is sim10.js's (ST.hardMonth).
+  const cower = (h) => {
+    const T = ST.T, x = ST.hardOpen(h), a = x ? ST.petOf(h, 'dog') : null; if (!a || ST.bondOf(a, x.p.id) > 40) return;
+    const L = h.m.map(P).filter((k) => atHome(k, h) && age(k) >= 6 && age(k) < 18); ST.sightlines(h.pl).forEach((i) => T.L[i].hh.forEach((j) => T.H[j].m.forEach((id) => { const o = P(id); if (ST.wellOne(o)) L.push(o); })));
+    if (!L.length) return; const o = L[ri(L.length)], kid = o.hh === h.i; if (rnd() >= (o.t[TR.nosy] + o.t[TR.kind]) / 400 * (ST.TEST.cower || 1)) return;
+    const to = kid ? ST.hardTell(h) : o; if (!to) return;
+    ST.hardDog(x.e, to, ev('noticed2', kid ? [o.id, to.id, x.p.id] : [o.id, x.p.id], { m: 2, h: 17, c: [x.e.i, root(a, h)], x: { s: 1, k: 'dog', n: a.n, an: a.i, sx: a.sx, kid: kid ? 1 : 0 } }));
+  };
+
+  // ---------- cats live their own lives (S13-C, D49) ----------
+  // A cat that goes out is fed by somebody kind next door too, who has no cat, and gives it a name: both think it is theirs.
+  const roams = (a, h) => {
+    if (a.in || a.fx.fl || ST.C.day - a.b < 240) return; const T = ST.T;
+    if (a.h2 >= 0) { const o = T.H[a.h2]; if (o.gone || o.pl < 0 || !o.m.length || ST.hasPet(o, 'cat')) { a.h2 = -1; a.n2 = ''; } return; }
+    const nb = ST.nbHH(h); if (!nb.length || !ch(nb.length / 100)) return;
+    const o = T.H[nb[ri(nb.length)]]; if (!o || o.gone || o.tmp || ST.hasPet(o, 'cat')) return; const by = ST.adults(o).find((p) => atHome(p, o) && p.t[TR.kind] > 60 && !NOPET(p)); if (!by) return;
+    a.h2 = o.i; a.n2 = nameFor('cat', a.sx); const w = P(ST.favOf(a)), me = w && atHome(w, h) ? w : ST.feeder(h) || P(h.m[0]);
+    ev('twohomes', [me.id, by.id], { m: 1, h: 18, c: [root(a, h)], x: { s: 1, n: a.n, n2: a.n2, a: 'cat', an: a.i, sx: a.sx, ln: ST.hhName(o) } });
+  };
+  // The cats nobody owns, out behind the diner (a.col the place): a few turn up, some have kittens, twelve at most and
+  // never more than fifteen animals on their own in town. When the diner shuts they are strays like any other.
+  const COLMAX = 12, wild = (T, l, ma) => { const C = ST.C, a = make('cat', 'loose', null, { b: ma ? C.day - 40 : C.day - 200 - ri(900), ma: ma }); a.fx = { life: C.day + 400 + ri(2300), il: 0, fl: 0 }; a.col = l.i; a.hx.push([-1, C.day]); };
+  const colony = (T, l, cats, n) => {
+    if (!l) return; let k = cats.length; if (k < 3 && ch(0.3)) { wild(T, l, null); k++; }
+    for (let i = 0; i < cats.length; i++) { const a = cats[i]; if (a.sx === 'f' && ST.C.day - a.b > 300 && ch(0.045)) for (let j = 1 + ri(3); j > 0 && k < COLMAX && k + n < 14; j--) { wild(T, l, a); k++; } }
+  };
+  ST.colony = (pl) => ST.T.A.filter((a) => !a.d && a.hh === -1 && a.col === pl);
+
   // A new one: how likely, by who lives there. People who move here bring theirs along.
   const want = (h) => {
     const T = ST.T, C = ST.C, n = h.an.length, l = h.pl >= 0 ? T.L[h.pl] : null; if (!l || h.tmp || n >= ANMAX) return;
@@ -304,18 +389,21 @@
   // in, or after a year and a half it moves on. A lost life on the road ends where nobody sees it.
   const STRAYMAX = 6;
   ST.hook('month', (C) => {
-    const T = ST.T; let n = 0;
+    const T = ST.T, din = ST.firstLot('diner'), back = din && din.biz && !din.biz.closed ? din : null, cats = []; let n = 0;
     for (let i = 0; i < T.A.length; i++) {
-      const a = T.A[i]; if (a.d || a.hh !== -1) continue; const from = a.hx.length ? a.hx[a.hx.length - 1][1] : a.g;
+      const a = T.A[i]; if (a.d || a.hh !== -1) continue;
+      if (a.col >= 0 && (!back || back.i !== a.col)) { a.col = -1; a.hx.push([-1, C.day]); if (a.hx.length > 6) a.hx.splice(1, 1); } const from = a.hx.length ? a.hx[a.hx.length - 1][1] : a.g;
       X.anSettle(a, C.day); weigh(a, null); if (!a.fx.fl && C.day >= ST.failDay(a)) a.fx.fl = C.day;
       if (C.day >= a.fx.life) { a.d = C.day; a.gd = 0; thin(a); continue; }
-      if (ch(a.k === 'dog' ? 0.1 : 0.06)) {
+      if (ch(a.k === 'dog' ? 0.1 : a.col < 0 ? 0.06 : C.day - a.b < 200 ? 0.03 : 0.003)) { // (a grown cat born wild hardly ever)
         const h = T.H[ri(T.H.length)]; let by = null; if (h && !h.gone && h.pl >= 0 && !h.tmp && h.an.length < 2 && !ST.hasPet(h, a.k)) for (let j = 0; j < h.m.length && !by; j++) { const p = P(h.m[j]); if (here(p) && age(p) >= 18 && p.t[TR.kind] > 45 && likes(p, a.k)) by = p; }
         if (by) { if (!a.n) a.n = nameFor(a.k, a.sx); a.w = 'porch'; a.by = by.id; a.g = C.day; settleIn(a, h, by); cameEv(a, by, []); continue; }
       }
+      if (a.col >= 0) { cats.push(a); continue; }
       if (C.day - from > 540) { goAway(a, -2); continue; }
       n++;
     }
+    colony(T, back, cats, n);
     if (n < STRAYMAX && ch(0.14)) { const a = make(ch(0.6) ? 'dog' : 'cat', 'loose', null, null); a.hx.push([-1, C.day]); }
   });
   // Once a year the ones gone longest are let go: the dead after 15 years, those who left town after 5, unless a son or
@@ -323,7 +411,7 @@
   ST.hook('year', () => {
     const T = ST.T, day = T.day, kin = {}; let n = 0; const lost = (a) => (a.d ? a.d : a.hh < -1 ? a.gd : 0);
     for (let i = 0; i < T.A.length; i++) { const a = T.A[i]; if (!lost(a)) { if (a.ma >= 0) kin[a.ma] = 1; if (a.pa >= 0) kin[a.pa] = 1; } }
-    T.A = T.A.filter((a) => { const d = lost(a); if (!d) return true; if (day - d > (a.d ? 5479 : 1826) && !kin[a.i]) return false; n++; return true; });
+    T.A = T.A.filter((a) => { const d = lost(a); if (!d) return true; if (day - d > (a.col >= 0 ? 60 : a.d ? 5479 : 1826) && !kin[a.i]) return false; n++; return true; });
     if (n > GONEMAX) { const L = T.A.filter(lost).sort((a, b) => lost(a) - lost(b) || a.i - b.i), cut = {}; for (let i = 0; i < n - GONEMAX; i++) cut[L[i].i] = 1; T.A = T.A.filter((a) => !cut[a.i]); }
   });
 
@@ -352,14 +440,14 @@
     const mx = k === 'dog' && H('mix') < 0.6 ? 1 : 0, sx = B[br][0] === 'calico' ? 'f' : D.PETN[k].f.indexOf(x.n) >= 0 && D.PETN[k].m.indexOf(x.n) < 0 ? 'f' : D.PETN[k].m.indexOf(x.n) >= 0 && D.PETN[k].f.indexOf(x.n) < 0 ? 'm' : H('sex') < 0.5 ? 'm' : 'f';
     let life = x.b + Math.round((B[br][3] + (mx ? 0.5 : 0)) * 365.25 * (0.82 + (H('l1') + H('l2')) * 0.19)); if (life < T.day + 240) life = T.day + 240 + Math.floor(H('more') * 900);
     const a = mk(T, { n: x.n, k: k, br: br, mx: mx, sx: sx, b: x.b, ma: -1, fx: { life: life, il: 0, fl: 0 }, ev: okE(T, x.ev) ? X.hold(x.ev) : -1, w: x.w || 'porch', by: x.by != null ? x.by : -1, g: x.g || x.b, f: x.f || '' });
-    a.tm = temperOf(T, a.uid, br); a.hh = h.i; a.hx.push([h.i, a.g]);
+    a.tm = temperOf(T, a.uid, br); a.in = k === 'cat' && H('indoors') < ST.WY(ST.year(x.b)).catin && !(h.pl >= 0 && T.L[h.pl].k === 'farm') ? 1 : 0; a.hh = h.i; a.hx.push([h.i, a.g]);
     h.m.map(P).filter((p) => T.day - p.b >= 6574).slice(0, BOMAX).forEach((p) => a.bo.push([p.id, 45])); if (!a.bo.length && h.m.length) a.bo.push([h.m[0], 45]);
     a.sd = Math.floor(T.day / PERIOD) * PERIOD; { const q = { b: a.b, fx: a.fx, bd: a.bd, uid: a.uid }; X.anSettle(q, T.day); a.bd = q.bd; }
     T.A.push(a); h.an.push(a.i);
   };
   X.VSTEP[19] = (T) => {
     if (!T.A) { T.A = []; T.ai = 0; } if (!T.fa) T.fa = [];
-    T.A.forEach((a) => { if (!a.tt) a.tt = []; });
+    T.A.forEach((a) => { if (!a.tt) a.tt = []; if (a.col === undefined) { a.in = 0; a.h2 = -1; a.n2 = ''; a.col = -1; } });
     T.H.forEach((h) => { if (!h.an) h.an = []; const old = h.pets; if (old === undefined) return; h.pets = undefined; if (!h.gone && h.m.length) old.forEach((x, j) => fromPet(T, h, x, j)); });
     // A family staying with kin while its house is fixed: its animals by their numbers.
     (T.todo || []).forEach((t) => { if (t.k !== 'rebuild' || !t.pets) return; const kh = T.H[t.kh]; t.pets = kh && !kh.gone ? ST.petsOf(kh).filter((a) => t.pets.indexOf(a.n) >= 0).map((a) => a.i) : []; });

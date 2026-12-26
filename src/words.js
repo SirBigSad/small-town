@@ -334,7 +334,7 @@
       const l = T.L[e[0]], w = e[5], nm = l ? ST.plName(l) : 'somewhere', bar = l && l.k === 'bar';
       let when = 'Most days', what = 'At ' + nm, who = -1;
       if (w === 'grave') { const c = e[4] > 0 ? T.ei[e[4]] : null, o = c && c.k === 'death' ? ST.P(c.w[0]) : null; when = p.t[ST.D.TR.faith] > 52 ? 'Sundays after church' : 'Sunday afternoons'; what = o ? 'At ' + o.fn + '’s grave' : 'At ' + nm; if (o) who = o.id; }
-      else if (w === 'dog') { when = e[2] < 12 ? 'Mornings' : 'Evenings'; what = 'Walking the dog at ' + nm; }
+      else if (w === 'dog') { const h = ST.HH(p), a = h ? ST.walkDog(h) : null, hm = h && h.pl >= 0 ? T.L[h.pl].st : ''; when = 'Every day at ' + ST.clock(e[2]); what = 'Walks ' + (a ? a.n : 'the dog') + (hm && l && hm !== l.st ? ', ' + hm + ' to the park' : ' at ' + nm); }
       else if (w === 'jobless') { when = 'Weekday afternoons'; what = (bar ? 'Drinking at ' : 'At ') + nm + ', before the evening crowd'; }
       else if (w === 'teen') { when = 'Friday nights'; what = 'At ' + nm + ' with friends'; }
       else if (w === 'retired') { when = 'Weekday mornings'; what = 'Coffee at ' + nm; }
@@ -527,7 +527,7 @@
     ST.honors().forEach((h) => { if (T.ei[h.ev]) out.push({ n: ST.honName(h.hk, P(h.id)).replace(/^./, (c) => c.toUpperCase()), t: ST.D.HONK[h.hk][1].replace(/^./, (c) => c.toUpperCase()) + ', ' + ST.year(T.ei[h.ev].d), ev: h.ev }); });
     return out;
   };
-  const POSE = { photo: 'cheer', photodown: 'sad', editorial: 'megaphone', lettered: 'talk', printed: 'squint', correction: 'talk', named: 'sad', honored: 'talk', scholarship: 'cheer', toldagain: 'talk', lastwitness: 'sad', kinfollowed: 'cheer', firstoutsider: 'megaphone', stranger: 'talk', roadstay: 'blush', lockdown: 'sad', masksfight: 'sad', rodeitout: 'talk', lotchurch: 'talk', openagain: 'cheer', notback: 'sad', firsttv: 'cheer', bigbox: 'squint', chainbuy: 'sad', bankbought: 'squint', cutback: 'squint', serviceloss: 'sad', countyrace: 'megaphone', recordwx: 'megaphone', wellsdry: 'sad', creeklow: 'squint', dryend: 'cheer', boughtout: 'talk', bench: 'talk', worldday: 'talk', worldpeace: 'cheer', draftnight: 'sad', drafted: 'sad', ran: 'sad', killedaway: 'sad', missing: 'sad', memorial: 'sad', warhome: 'sad', landloan: 'squint', farmhurt: 'sad', harvestbee: 'cheer', farmsplit: 'sad', landsold: 'sad', farmauction: 'sad', pennyauction: 'cheer', unionvote: 'megaphone', strike: 'megaphone', crossed: 'squint', strikefund: 'cheer', strikeend: 'talk', injured: 'sad', offer: 'cheer', coachfired: 'sad', project: 'cheer', champion: 'cheer', auction: 'cheer', fairqueen: 'cheer', derby: 'giggle', summerjob: 'cheer', firstcheck: 'cheer', firedsummer: 'squint', summerend: 'talk', jubilee: 'cheer', capsule: 'talk', capsuleopen: 'megaphone', pastorvisit: 'talk', churchsplit: 'squint', switched: 'talk', decoration: 'talk', adopted: 'cheer', titlebabies: 'giggle', search: 'megaphone', found: 'cheer', keys: 'sad', meals: 'cheer', pleasantview: 'sad', hardhouse: 'sad', leftwith: 'sad', steppedin: 'sad', policecall: 'sad', gothelp: 'sad', wentback: 'sad', awaywed: 'blush', awaybaby: 'cheer', awaydiv: 'sad', awayjob: 'talk', awayill: 'sad', awaywid: 'sad', letter: 'talk', reunion: 'cheer', grounded: 'squint', ranoff: 'sad', pit: 'squint', firstkiss: 'blush', firstcar: 'cheer', craze: 'giggle', miscarried: 'sad', stillborn: 'sad', toldparents: 'sad', leftschool: 'sad', adoptedout: 'sad', grandmaraised: 'talk', boyleft: 'sad', fostered: 'cheer', adoption: 'cheer', revealed: 'talk', calledoff: 'sad', feudended: 'cheer', forbidden: 'blush', skipped: 'squint', casserole: 'cheer', boycott: 'squint', dream: 'cheer', soberyears: 'cheer', ultimatum: 'sad', benefit: 'cheer', cameback: 'blush', caring: 'talk', soup: 'cheer', backatdiner: 'cheer', medbills: 'sad', death: 'sad', funeral: 'sad', killing: 'sad', crash: 'sad', millaccident: 'sad', fire: 'sad', diagnosed: 'sad', breakup: 'sad', divorce: 'sad', separated: 'sad', birth: 'cheer', expecting: 'cheer', title: 'cheer', homecoming: 'cheer',
+  const POSE = { walkfriends: 'cheer', twohomes: 'talk', tippedback: 'sad', noticed2: 'sad', photo: 'cheer', photodown: 'sad', editorial: 'megaphone', lettered: 'talk', printed: 'squint', correction: 'talk', named: 'sad', honored: 'talk', scholarship: 'cheer', toldagain: 'talk', lastwitness: 'sad', kinfollowed: 'cheer', firstoutsider: 'megaphone', stranger: 'talk', roadstay: 'blush', lockdown: 'sad', masksfight: 'sad', rodeitout: 'talk', lotchurch: 'talk', openagain: 'cheer', notback: 'sad', firsttv: 'cheer', bigbox: 'squint', chainbuy: 'sad', bankbought: 'squint', cutback: 'squint', serviceloss: 'sad', countyrace: 'megaphone', recordwx: 'megaphone', wellsdry: 'sad', creeklow: 'squint', dryend: 'cheer', boughtout: 'talk', bench: 'talk', worldday: 'talk', worldpeace: 'cheer', draftnight: 'sad', drafted: 'sad', ran: 'sad', killedaway: 'sad', missing: 'sad', memorial: 'sad', warhome: 'sad', landloan: 'squint', farmhurt: 'sad', harvestbee: 'cheer', farmsplit: 'sad', landsold: 'sad', farmauction: 'sad', pennyauction: 'cheer', unionvote: 'megaphone', strike: 'megaphone', crossed: 'squint', strikefund: 'cheer', strikeend: 'talk', injured: 'sad', offer: 'cheer', coachfired: 'sad', project: 'cheer', champion: 'cheer', auction: 'cheer', fairqueen: 'cheer', derby: 'giggle', summerjob: 'cheer', firstcheck: 'cheer', firedsummer: 'squint', summerend: 'talk', jubilee: 'cheer', capsule: 'talk', capsuleopen: 'megaphone', pastorvisit: 'talk', churchsplit: 'squint', switched: 'talk', decoration: 'talk', adopted: 'cheer', titlebabies: 'giggle', search: 'megaphone', found: 'cheer', keys: 'sad', meals: 'cheer', pleasantview: 'sad', hardhouse: 'sad', leftwith: 'sad', steppedin: 'sad', policecall: 'sad', gothelp: 'sad', wentback: 'sad', awaywed: 'blush', awaybaby: 'cheer', awaydiv: 'sad', awayjob: 'talk', awayill: 'sad', awaywid: 'sad', letter: 'talk', reunion: 'cheer', grounded: 'squint', ranoff: 'sad', pit: 'squint', firstkiss: 'blush', firstcar: 'cheer', craze: 'giggle', miscarried: 'sad', stillborn: 'sad', toldparents: 'sad', leftschool: 'sad', adoptedout: 'sad', grandmaraised: 'talk', boyleft: 'sad', fostered: 'cheer', adoption: 'cheer', revealed: 'talk', calledoff: 'sad', feudended: 'cheer', forbidden: 'blush', skipped: 'squint', casserole: 'cheer', boycott: 'squint', dream: 'cheer', soberyears: 'cheer', ultimatum: 'sad', benefit: 'cheer', cameback: 'blush', caring: 'talk', soup: 'cheer', backatdiner: 'cheer', medbills: 'sad', death: 'sad', funeral: 'sad', killing: 'sad', crash: 'sad', millaccident: 'sad', fire: 'sad', diagnosed: 'sad', breakup: 'sad', divorce: 'sad', separated: 'sad', birth: 'cheer', expecting: 'cheer', title: 'cheer', homecoming: 'cheer',
     displaced: 'sad', rebuilt: 'cheer', wedding: 'blush', engaged: 'blush', dating: 'blush', stayed: 'blush', reunited: 'blush', vote: 'megaphone', seat: 'megaphone', mayor: 'megaphone', announce: 'megaphone', election: 'megaphone', budget: 'megaphone', cuts: 'megaphone' };
   W.poseFor = (e) => {
     if (!e) return 'talk';
@@ -650,7 +650,7 @@
   const NUMSAY = {
     work: (x, n) => n + ' hours at ' + x.what + (x.nt >= 100 ? ', ' + ST.num(round2(x.nt, false)) + ' of them on nights' : ''), coffee: (x, n) => n + ' cups of coffee at ' + x.what, church: (x, n) => n + ' Sundays in church',
     commute: (x, n) => n + ' miles driving to work in ' + x.what, bar: (x, n) => n + ' nights at ' + x.what, grave: (x, n) => n + ' Sunday visits to the cemetery',
-    dog: (x, n) => n + ' evening walks with the dog', funerals: (x, n) => n + (x.n === 1 ? ' family funeral' : ' family funerals'), pies: (x, n) => n + ' dishes taken to a family after a death', school: (x, n) => n + ' days at school',
+    dog: (x, n) => n + ' walks with the dog', funerals: (x, n) => n + (x.n === 1 ? ' family funeral' : ' family funerals'), pies: (x, n) => n + ' dishes taken to a family after a death', school: (x, n) => n + ' days at school',
     days: (x, n) => n + ' days in ' + x.what + (x.found ? ', since the first families came' : ''), diapers: (x, n) => n + ' diapers', birthdays: (x, n) => n + (x.n === 1 ? ' birthday' : ' birthdays') + ' in town', sleep: (x, n) => n + ' hours asleep'
   };
   W.numLine = (x) => {
@@ -754,7 +754,7 @@
   // Nor about a baby lost, or anyone under 18 expecting and what comes of it (S8-A, R40): D.TEENPREG, ST.teenPreg.
   // Nor about a house where someone gets hurt, and what comes of it (S8-C, R42): the leaving, the police, the case, the
   // jail and the divorce that follow.
-  const HARDK = { hardhouse: 1, leftwith: 1, steppedin: 1, policecall: 1, gothelp: 1, wentback: 1 };
+  const HARDK = { noticed2: 1, hardhouse: 1, leftwith: 1, steppedin: 1, policecall: 1, gothelp: 1, wentback: 1 };
   const AFTERK = { jailed: 1, released: 1, divorce: 1, reunited: 1, verdict: 1, charged: 1 };
   W.hardNews = (e, n) => { if (!e) return false; const x = e.x || {}; if (e.k === 'divorce' && e.w.length > 1 && hardPair(e.w[0], e.w[1])) return true; if (HARDK[e.k] || (e.k === 'planted' && x.ro) || (x.k === 'assault' && x.cs != null)) return true; return !!AFTERK[e.k] && (n || 0) < 3 && (e.c || []).some((i) => { const c = ST.T.ei[i]; return !!c && (HARDK[c.k] || AFTERK[c.k]) && W.hardNews(c, (n || 0) + 1); }); };
   // Two whose house was a hard one, whatever a story about them gives as its cause (S9 review: a divorce out of one had
@@ -763,7 +763,8 @@
   // Nor about the war and what it did, or the days of a great loss (S10-A, R68, R70): he is there, and that is all.
   const WARK = { killedaway: 1, missing: 1, memorial: 1, warhome: 1, drafted: 1, ran: 1 };
   W.warNews = (e) => !!e && (!!WARK[e.k] || e.k === 'lockdown' || ((e.k === 'death' || e.k === 'funeral') && !!(e.x && (e.x.c === 'the virus' || e.x.lot))) || (e.k === 'worldday' && e.x.k !== 'moon' && e.x.k !== 'nixon') || ((e.k === 'death' || e.k === 'funeral') && !!(e.x && (e.x.war || e.x.c === 'the war' || (P(e.w[0]) && P(e.w[0]).cz === 'the war')))));
-  W.hushRoger = (e) => W.childLoss(e) || W.warNews(e) || W.hardNews(e) || !!(e && (e.k === 'stillborn' || e.k === 'miscarried' || ST.teenPreg(e)));
+  // (Nor about somebody going under again when the dog that got them through has died: S13-C.)
+  W.hushRoger = (e) => !!e && e.k === 'tippedback' || W.childLoss(e) || W.warNews(e) || W.hardNews(e) || !!(e && (e.k === 'stillborn' || e.k === 'miscarried' || ST.teenPreg(e)));
   // (S7 review: in his own bubble, "Roger stays close." read as Roger talking about himself)
   const QUIETK = { text: 'I’m here.', pose: 'sad' };
   W.QUIET = QUIETK;
@@ -2226,7 +2227,7 @@
   // A story about one of your people is its own item, first. Two or more births, deaths, weddings, moves or police and
   // court stories make one item each, a step above the biggest of them. Small moments (two or more) come last, oldest
   // first, up to four to a card, each card saying which days it covers. Everything else stays one item per story.
-  const GROUPK = { failing: 'small', pining: 'small', foundgrave: 'small', misheard: 'small', changedmind: 'small', lettered: 'small', toldagain: 'small', scholarship: 'small', kinfollowed: 'moves', rodeitout: 'moves', stranger: 'small', masksfight: 'small', notback: 'small', lotchurch: 'small', creeklow: 'small', worldpeace: 'small', landloan: 'money', project: 'small', fairqueen: 'small', derby: 'small', summerjob: 'small', firstcheck: 'small', summerend: 'small', firedsummer: 'small', pastorvisit: 'small', switched: 'small', decoration: 'small', adopted: 'small', meals: 'small', birth: 'births', death: 'deaths', wedding: 'weddings', arrived: 'moves', left: 'moves', scattered: 'moves', arrest: 'cases', charged: 'cases', verdict: 'cases', jailed: 'cases', questioned: 'cases', confess: 'cases', cold: 'cases', anniv: 'small', lifted: 'small', letter: 'small', awayjob: 'small', outburst: 'cases', buck: 'small', firstdeer: 'small', trip: 'small', hens: 'small', rooster: 'small', dogbite: 'cases', witness: 'cases', alibi: 'cases', hedge: 'small', windfall: 'money', keptit: 'money', brokeagain: 'money', loandenied: 'money', boughtrent: 'money', evicted: 'money', underwater: 'money', askedmoney: 'money' };
+  const GROUPK = { walkfriends: 'small', failing: 'small', pining: 'small', foundgrave: 'small', misheard: 'small', changedmind: 'small', lettered: 'small', toldagain: 'small', scholarship: 'small', kinfollowed: 'moves', rodeitout: 'moves', stranger: 'small', masksfight: 'small', notback: 'small', lotchurch: 'small', creeklow: 'small', worldpeace: 'small', landloan: 'money', project: 'small', fairqueen: 'small', derby: 'small', summerjob: 'small', firstcheck: 'small', summerend: 'small', firedsummer: 'small', pastorvisit: 'small', switched: 'small', decoration: 'small', adopted: 'small', meals: 'small', birth: 'births', death: 'deaths', wedding: 'weddings', arrived: 'moves', left: 'moves', scattered: 'moves', arrest: 'cases', charged: 'cases', verdict: 'cases', jailed: 'cases', questioned: 'cases', confess: 'cases', cold: 'cases', anniv: 'small', lifted: 'small', letter: 'small', awayjob: 'small', outburst: 'cases', buck: 'small', firstdeer: 'small', trip: 'small', hens: 'small', rooster: 'small', dogbite: 'cases', witness: 'cases', alibi: 'cases', hedge: 'small', windfall: 'money', keptit: 'money', brokeagain: 'money', loandenied: 'money', boughtrent: 'money', evicted: 'money', underwater: 'money', askedmoney: 'money' };
   const GROUPPOSE = { births: 'cheer', deaths: 'sad', weddings: 'blush', moves: 'talk', cases: 'squint', small: 'talk', money: 'cheer' };
   const MONEYBAD = { loandenied: 1, evicted: 1, underwater: 1, brokeagain: 1 };
   // The kind of card a story goes on when there are two or more like it: small moments all go together, last.
@@ -2408,6 +2409,7 @@
     if (item.kind === 'one' && (item.e.k === 'diedold' || item.e.k === 'putdown' || item.e.k === 'hitbycar')) return { text: item.e.x.a === 'dog' ? 'Good dog. The best.' : item.e.x.a === 'cat' ? 'That was a good cat.' : 'That was a good horse.', pose: 'sad' };
     if (item.kind === 'one' && item.e.k === 'foundgrave') return { text: v('foundgrave', ['Somebody loved that one.', 'Leave the cross where it is. That’s what I’d do.']), pose: 'talk' };
     if (item.kind === 'one' && item.e.k === 'pining') return { text: v('pining', ['They know. They always know.', 'Somebody sit with that one a while.']), pose: 'sad' };
+    if (item.kind === 'one' && item.e.k === 'walkfriends') return { text: v('walkfriends', ['The dogs picked each other. The people followed.', 'That’s how you make a friend in this town. Get a dog.']), pose: 'cheer' };
     if (item.kind === 'one' && item.e.k === 'failing') return { text: v('failing', ['Be gentle with that one.', 'Old friends go slow.']), pose: 'sad' };
     if (item.kind === 'one' && item.e.k === 'rundown') return { text: v('rundown', ['That house needs more than one pair of hands.', 'Old houses and old knees.']), pose: 'sad' };
     if (item.kind === 'one' && item.e.k === 'livedown') return { text: v('livedown', ['A name can change, if you work at it.', 'Proved them all wrong.']), pose: 'cheer' };
@@ -2612,6 +2614,7 @@
     if (a.d) return 'Died in ' + ST.MONTHS[ST.ymd(a.d).m] + ' ' + ST.year(a.d) + ', ' + (ST.animalAge(a) < 1 ? 'not a year old' : 'at ' + ST.animalAge(a));
     if (a.hh === -3) return 'Went to the shelter in Milford in ' + ST.year(a.gd);
     if (a.hh === -2) return a.k === 'horse' ? 'Sold in ' + ST.year(a.gd) : a.w === 'loose' ? 'Moved on in ' + ST.year(a.gd) : 'Left town in ' + ST.year(a.gd);
+    if (a.col >= 0) return 'One of the cats out behind ' + ST.plName(T.L[a.col]) + '. ' + He + ' belongs to nobody';
     if (a.hh === -1) return a.k === 'dog' ? 'A stray. ' + He + ' sleeps ' + ['behind the diner', 'under the loading dock at the mill', 'down by the creek bridge', 'in the shed behind the church'][Math.floor(ST.hashK(T.seed, a.uid, 'den') * 4)] : 'A stray cat, seen around the back of Main St';
     if (a.fx.fl) return a.n + ' is slowing down. ' + He + ' may not have long';
     if (a.pn && f) return He + '’s waiting for ' + f.fn + (f.d ? ', who died' : f.jail ? ', who is in jail' : ', who isn’t home anymore');
@@ -2641,8 +2644,10 @@
       case 'supper': return a.k === 'horse' ? 'waiting by the barn door for supper' : a.k === 'cat' ? 'under the supper table, pretending not to beg' : 'under the supper table, hoping';
       case 'rest': return a.k === 'horse' ? 'standing in the barn, resting' : ['lying by the stove', 'asleep in the warm spot by the wall', 'lying where ' + ST.apro(a, 'he') + ' can see the door'][v % 3];
       case 'with': return a.k === 'horse' ? 'at the fence with ' + n : (a.k === 'cat' ? ['on ' + n + '’s lap', 'asleep next to ' + n, 'sitting on whatever ' + n + ' is trying to read'] : ['following ' + n + ' from room to room', 'asleep on ' + n + '’s feet', 'out in the yard with ' + n])[v % 3];
-      case 'den': return a.k === 'cat' ? ['asleep under somebody’s porch', 'around the back of Main St', 'watching the street from a wall'][v % 3] : 'asleep ' + DEN[Math.floor(ST.hashK(ST.T.seed, a.uid, 'den') * 4)];
-      case 'roam': return a.k === 'cat' ? 'out hunting' : ['going from back door to back door', 'nosing around behind the diner', 'trotting along the county road'][v % 3];
+      case 'vigil': return 'lying by ' + n + '’s bed, and won’t leave';
+      case 'out': return ['out hunting', 'out, and nobody knows where', 'out along the fences'][v % 3];
+      case 'den': return a.col >= 0 ? ['asleep under the back steps of the diner', 'asleep on the warm vent behind the diner', 'asleep in a crate behind the diner'][v % 3] : a.k === 'cat' ? ['asleep under somebody’s porch', 'around the back of Main St', 'watching the street from a wall'][v % 3] : 'asleep ' + DEN[Math.floor(ST.hashK(ST.T.seed, a.uid, 'den') * 4)];
+      case 'roam': return a.col >= 0 ? ['waiting by the kitchen door of the diner', 'out hunting behind Main St', 'washing in the sun behind the diner'][v % 3] : a.k === 'cat' ? 'out hunting' : ['going from back door to back door', 'nosing around behind the diner', 'trotting along the county road'][v % 3];
       default: return (a.k === 'horse' ? ['grazing', 'standing at the fence', 'rolling in the dust'] : a.k === 'cat' ? ['asleep on the windowsill', 'out back, hunting', 'asleep on the clean laundry'] : ['asleep in the sun', 'chewing on something ' + ST.apro(a, 'he') + ' shouldn’t', 'watching the street', 'keeping an eye on ' + his + ' yard'])[v % (a.k === 'dog' ? 4 : 3)];
     }
   };
@@ -2654,6 +2659,32 @@
     const qs = words(q); if (!qs.length) return []; const rank = (a) => (a.d ? 3 : a.hh < -1 ? 2 : a.hh < 0 ? 1 : 0);
     return (ST.T.A || []).filter((a) => { const w = words(a.n), x = all ? w.concat(words(ST.breedW(a)), [a.k]) : w; return (all || a.n) && qs.every((s) => x.some((t) => t.indexOf(s) === 0)); }).sort((a, b) => rank(a) - rank(b) || b.d - a.d || b.gd - a.gd || (a.n < b.n ? -1 : a.n > b.n ? 1 : a.i - b.i));
   };
+
+  // ---- the walk, the dog that knows and cats with lives of their own (S13-C, D46, D47, D49) ----
+  // Who is out with a dog at this hour, and where: [{ p, a, pl }], for the Map.
+  W.walkers = (now, snap) => { const T = ST.T, out = []; snap = snap || ST.snapshot(now); T.live.forEach((id) => { const w = snap.where[id]; if (!w || w.act !== 'walking the dog' || !(w.pl >= 0)) return; const h = ST.HH(P(id)), a = h ? ST.walkDog(h) : null; if (a) out.push({ p: P(id), a: a, pl: w.pl }); }); return out; };
+  // Its walk: "At 6 pm with Ann, Elm St to the park", and who else is there then.
+  W.walkLine = (a) => {
+    const T = ST.T, h = a.k === 'dog' && !a.d && a.hh >= 0 ? T.H[a.hh] : null; if (!h || ST.walkDog(h) !== a) return null; const p = h.m.map(P).find((q) => ST.X.rtHas(q, 'dog')), w = p ? ST.X.rtHas(p, 'dog') : null; if (!w) return null;
+    const hm = h.pl >= 0 ? T.L[h.pl].st : '', pk = T.L[w[0]], with0 = T.live.map(P).filter((q) => q !== p && q.rt && ST.walkSlot(p, q, w[0], w[2])).map((q) => [ST.walkDog(ST.HH(q)), q]).filter((x) => x[0]);
+    return { t: 'At ' + ST.clock(w[2]) + ' with ' + p.fn + (hm && hm !== pk.st ? ', ' + hm + ' to the park' : ', to the park'), p: p, met: with0.map((x) => ({ a: x[0], p: x[1], k: ST.walkMeet(p, x[1]) })) };
+  };
+  // An animal that helps somebody through a low stretch (D47), or null: { a, text, sub }.
+  W.petHelps = (p) => {
+    const h = p.low && !p.d && !p.aw ? ST.HH(p) : null; if (!h) return null; let a = null; ST.petsOf(h).forEach((x) => { if (ST.bondOf(x, p.id) > 60 && (!a || ST.bondOf(x, p.id) > ST.bondOf(a, p.id))) a = x; }); if (!a) return null;
+    return { a: a, text: a.n + ' is helping.', sub: a.k === 'dog' ? ST.apro(a, 'He') + ' has to go out, so ' + ST.pro(p, 'he') + (ST.X.rtHas(p, 'dog') ? ' will be back on the walk before long.' : ' gets up.') : a.k === 'cat' ? ST.apro(a, 'He') + ' sits on ' + ST.pro(p, 'him') + ' until somebody gets fed.' : 'There’s a horse to feed at six, whatever else there is.' };
+  };
+  // What only the player can see about an animal: a second home, a man it keeps away from. [text].
+  W.animalSecrets = (a) => {
+    const T = ST.T, out = [], h = a.hh >= 0 ? T.H[a.hh] : null, He = ST.apro(a, 'He');
+    if (a.h2 >= 0 && T.H[a.h2]) { const ln = ST.plural(ST.hhName(T.H[a.h2])); out.push(a.d || a.hh < -1 ? 'The ' + ln + ' fed ' + ST.apro(a, 'him') + ' too, and called ' + ST.apro(a, 'him') + ' ' + a.n2 + '.' : 'The ' + ln + ' feed ' + ST.apro(a, 'him') + ' too. Over there ' + ST.apro(a, 'he') + '’s ' + a.n2 + ', and they think ' + ST.apro(a, 'he') + '’s theirs.'); }
+    const e = h && !a.d && h.hard != null ? T.ei[h.hard] : null, m = e ? P(e.w[0]) : null; if (m && m.hh === h.i && a.k !== 'horse' && ST.bondOf(a, m.id) <= 40) out.push(He + (a.k === 'dog' ? ' goes under the porch when ' : ' is out the door when ') + m.fn + ' comes home.');
+    return out;
+  };
+  // Birds and mice this year, for a cat that goes out (a tally from the days gone by, never the dice).
+  W.hunted = (a, now) => { if (a.k !== 'cat' || a.in || a.d || a.hh < -1 || now.day - a.b < 150) return null; const T = ST.T, y0 = Math.max(ST.dnum(ST.year(now.day), 0, 1), a.b + 90); let n = 0; for (let w = Math.floor(y0 / 7); w * 7 < now.day; w++) n += Math.floor(ST.hashK(T.seed, a.uid, 'hunt', w) * (a.tm & 16 ? 2 : a.tm & 32 ? 5 : 3) * (a.bd && a.bd[2] > 0 ? 0.5 : 1) + 0.2); return n; };
+  // The cats out behind a place (D49).
+  W.catsOut = (l) => (ST.T.A || []).filter((a) => !a.d && a.hh === -1 && a.col === l.i);
 
   // The animals whose favorite someone is (the person page), here and in their own home.
   W.favOfPets = (p) => { const h = ST.HH(p); return p.d || p.aw || !h ? [] : ST.petsOf(h).filter((a) => ST.favOf(a) === p.id && ST.bondOf(a, p.id) > 25); };

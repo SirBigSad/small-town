@@ -603,7 +603,7 @@
   // The simulation reads this. Any change here changes towns: raise ST.SIM.
   // p.rt holds up to 3 habits, each [place, days, hour, since, cause, why]: days is a bit per weekday (1 << dow, Sunday
   // 0), hour the hour it starts, since the day it began, cause the event it came from (kept from pruning with X.hold),
-  // why a short word for the reason it exists: 'grave' (a husband, wife or child buried), 'dog' (the evening walk),
+  // why a short word for the reason it exists: 'grave' (a husband, wife or child buried), 'dog' (the walk),
   // 'jobless' (out of work and drinking), 'teen' (Friday nights), 'retired' (coffee every morning), 'reg' and 'grief'
   // (the lonely regular of sim4's regular(), widowed for 'grief'), 'putter' (kept for later stages). A habit lasts while
   // its reason holds; X.rtWhy says whether it does, and every day ends with the ones that lapsed dropped (no dice).
@@ -633,7 +633,7 @@
     const T = ST.T, w = e[5];
     if (w === 'jobless') return p.st === 'jobless';
     if (w === 'teen') return day - p.b < Y18R;
-    if (w === 'dog') { const h = HH(p); return !!h && hasDog(h); }
+    if (w === 'dog') { const h = HH(p); return !!h && h.an.length > 0 && !!ST.walkDog(h); } // (sim15.js: one that can still manage it)
     if (w === 'retired' || w === 'putter') return p.st === 'retired' && !p.job;
     if (w === 'grave' || w === 'grief') {
       // S2-B: a child's grave is visited for good; a parent's while the grief lasts (30 or more); a husband's or wife's
@@ -766,7 +766,7 @@
   const startRt = (p, l, days, hour, cause, why, of) => {
     const T = ST.T;
     if (!(cause > 0 && T.ei[cause]) || X.rtAt(p, l.i)) return -1;
-    if (feudSlot(p, l.i, days, hour)) { if (why !== 'dog' || feudSlot(p, l.i, days, 7)) return -1; hour = 7; }
+    if (feudSlot(p, l.i, days, hour)) { const alt = hour === 6 ? 19 : 6; if (why !== 'dog' || feudSlot(p, l.i, days, alt) || !ST.walkOk(p, alt)) return -1; hour = alt; }
     const e = ST.ev('usual', [p.id], { m: 1, p: l.i, h: hour, c: [cause], x: Object.assign({ w: why, dm: days }, of != null ? { of: of } : null) });
     X.setRt(p, [l.i, days, hour, ST.C.day, cause > 0 && T.ei[cause] ? cause : -1, why]);
     return e;
@@ -777,9 +777,9 @@
   ST.hook('hh', (h) => {
     const T = ST.T, C = ST.C;
     if (ST.coarse && T.day < T.start - 1826) return;
-    // One dog walker a house: when two walkers come to live together (a wedding), the later one stops.
-    let dogWalk = false;
-    for (let n = 0; n < h.m.length; n++) { const q = T.P[h.m[n]]; if (!q.rt) continue; for (let i = q.rt.length - 1; i >= 0; i--) if (q.rt[i][5] === 'dog') { if (dogWalk) X.dropRt(q, i); dogWalk = true; } }
+    // The dog's walk (S13-C, D46): one walker a house, whoever the dog likes best, at the hour that suits them (ST.walkOf,
+    // sim15.js). It changes hands with the favorite, and its hour with the walker's work.
+    if (h.an.length) walkSet(h);
     for (let n = 0; n < h.m.length; n++) {
       const p = T.P[h.m[n]]; if (!here(p) || p.low || p.out || p.ill) continue;
       const a = ageAt(p, C.day);
@@ -792,14 +792,7 @@
         for (let i = 0; i < cand.length; i++) { const o = cand[i] >= 0 ? T.P[cand[i]] : null; if (o && o.d && o.bur && !o.aw && C.day - o.d < 1826 && o.dEv && T.ei[o.dEv] && (!dead || o.d > dead.d)) dead = o; }
         if (dead) { const cem = openLot('cemetery'); if (cem && ST.ch(0.1 + p.t[TR.faith] / 500)) { if (startRt(p, cem, 1, 12, dead.dEv, 'grave', dead.id) >= 0) continue; } }
       }
-      // 2. A dog at home: someone walks it to the park every evening (one walker a house).
-      if (!dogWalk && a >= 10 && hasDog(h)) {
-        const pet = ST.petOf(h, 'dog'), park = openLot('park');
-        const walker = pet.by != null && T.P[pet.by] && T.P[pet.by].hh === h.i && here(T.P[pet.by]) && ageAt(T.P[pet.by], C.day) >= 10 ? T.P[pet.by] : p;
-        if (park && walker === p && ST.ch(0.3)) {
-          if (startRt(p, park, ALLDAYS, 19, dogCause(p, h, pet), 'dog') >= 0) { dogWalk = true; continue; }
-        }
-      }
+      // 2. (A dog at home: above.)
       // 3. Out of work and drinking: the bar at three on weekdays.
       if (p.st === 'jobless' && p.drink >= 1 && a >= 21 && !X.rtHas(p, 'jobless')) {
         const bar = openLot('bar'), c = p.why.jobless != null && T.ei[p.why.jobless] ? p.why.jobless : -1;
@@ -821,6 +814,14 @@
       }
     }
   });
+  const walkSet = (h) => {
+    const T = ST.T, a = ST.walkDog(h), w = a ? ST.walkOf(a) : null; let cur = null;
+    for (let n = 0; n < h.m.length; n++) { const q = T.P[h.m[n]]; if (q.rt) for (let i = q.rt.length - 1; i >= 0; i--) if (q.rt[i][5] === 'dog') { if (cur || !w || w.w !== q.id) X.dropRt(q, i); else cur = q.rt[i]; } }
+    if (!w) return; const p = T.P[w.w];
+    if (cur) { if (cur[2] !== w.h && !feudSlot(p, cur[0], cur[1], w.h)) X.setRt(p, [cur[0], cur[1], w.h, cur[3], cur[4], 'dog']); return; }
+    if (p.low || p.out || p.ill || (p.rt && p.rt.length >= RTMAX)) return;
+    const park = openLot('park'); if (park && ST.ch(0.3)) startRt(p, park, ALLDAYS, w.h, dogCause(p, h, a), 'dog');
+  };
   const inCoffee = (p) => { const T = ST.T; if (!p.g) return false; for (let i = 0; i < p.g.length; i++) { const g = T.G[p.g[i]]; if (g && !g.gone && g.k === 'coffee') return true; } return false; };
   // 6. Two people in a feud with the same usual: the one with less nerve (the higher id on a tie) moves seats.
   const movedSeats = (p) => {

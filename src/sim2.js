@@ -123,6 +123,8 @@
     if (cx.p === p && cx.q === q && cx.pl >= 0) { tp[0] = cx.pl; tp[1] = cx.h; return tp; }
     if (!ST.coarse) {
       const pa = tpa, qa = tqa; for (let i = 0; i < HRS.length; i++) { pa[i] = ST.placeAt(p, HRS[i]); qa[i] = ST.placeAt(q, HRS[i]); if (pa[i] >= 0 && pa[i] === qa[i]) { tp[0] = pa[i]; tp[1] = HRS[i]; return tp; } }
+      // On the walk together (S13-C, D46): the park, at the hour they both walk the dog.
+      if (p.rt && q.rt) { const w = ST.X.rtHas(p, 'dog'); if (w && ST.walkSlot(p, q, w[0], w[2]) && ST.placeAt(p, w[2]) === w[0] && ST.placeAt(q, w[2]) === w[0]) { tp[0] = w[0]; tp[1] = w[2]; return tp; } }
       // Not at the same hour, but both at the same place some time today (the diner at eight and again at noon).
       for (let i = 0; i < HRS.length; i++) if (ST.isPublic(pa[i]) && qa.indexOf(pa[i]) >= 0) { tp[0] = pa[i]; tp[1] = HRS[i]; return tp; }
     }
@@ -201,8 +203,9 @@
   ST.interact = (p, mul) => {
     if (p.out || p.fell) return; // away for a few days (in the hospital, on a trip), or lying where they fell (S5 review)
     // Keeping to themselves: a low stretch, or a low mood (S2-A, R10).
-    { const sk = (p.low ? 0.5 : 0) + (p.md < -40 ? 0.15 : 0); if (sk && rnd() < sk) return; }
-    const T = ST.T, C = ST.C, a = age(p); let q = null, clock = 0; let r = rnd();
+    // (S13-C, D47: a widow or widower with a cat talks about the cat, and so talks.)
+    { const sk = (p.low ? 0.5 : 0) + (p.md < -40 ? 0.15 : 0); if (sk && !(p.wid != null && p.sp < 0 && p.hh >= 0 && ST.T.H[p.hh].an.length && ST.petBond(p, 'cat') > 60) && rnd() < sk) return; }
+    const T = ST.T, C = ST.C, a = age(p); let q = null, clock = 0, walk = false; let r = rnd();
     // The weeks after (S4-C, R17): newlyweds talk at home half again as often, the newly divorced with friends.
     if (p.aft) { const k = p.aft[0]; if (k === 'wed' && C.day <= p.aft[2]) r = r < 0.45 ? r * 0.3 / 0.45 : 0.3 + (r - 0.45) * 0.7 / 0.55; else if (k === 'div' && C.day <= p.aft[2]) r = r < 0.58 ? r : r < 0.7375 ? 0.58 + (r - 0.58) / 1.5 : 0.685 + (r - 0.7375) * 0.315 / 0.2625; }
     // The town's past before its last ten years talks as it did before S1 (someone p knows, else anyone): the usual
@@ -233,7 +236,7 @@
     else if (r < 0.9) { if (a >= 16) { q = ST.nbPick(p); if (q && !ST.coarse && !homeAt19(p, q)) q = null; if (q) { if (!p.r[q.id] && !ch(0.12)) { p.n[2] = Math.min(100, p.n[2] + 2 * mul); return; } setCx(HH(p).pl, 19); } } }
     // The usual crowd (S1-B): someone who turns up at the same place and hour on this weekday, a usual or a circle.
     // In play the talk is at that place and hour when both really turned up there today (a habit can be skipped).
-    else { q = ST.slotPick(p, C.dow); if (q) { const k = ST.slotHit, spl = Math.floor(k / 10000), sh = Math.floor(k % 10000 / 10); if (ST.coarse || (ST.placeAt(p, sh) === spl && ST.placeAt(q, sh) === spl)) setCx(spl, sh); } }
+    else { q = ST.slotPick(p, C.dow); if (q) { const k = ST.slotHit, spl = Math.floor(k / 10000), sh = Math.floor(k % 10000 / 10); walk = !!p.rt && !!q.rt && ST.walkSlot(p, q, spl, sh); if (ST.coarse || (ST.placeAt(p, sh) === spl && ST.placeAt(q, sh) === spl)) setCx(spl, sh); } }
     // Nobody yet: in play, whoever p is really with (once), and only when p is at home or alone, anyone in town. In the
     // past (coarse) straight to anyone in town: the usual crowd and next door on every miss cost founding about 15%.
     if (!q && !clock && !ST.coarse) { clock = 1; q = clockPick(p); }
@@ -256,14 +259,17 @@
       d *= k;
     }
     if (p.hh === q.hh) { const h = HH(p); if (h) d -= h.ten / 45; if (p.sp !== q.id) d += 1.2; }
+    // On the walk (S13-C, D46): the dogs decide how it goes (sim15.js). wk: 0 not on a walk, 1 on one, 2 the dogs don't get on.
+    const wk = walk && !rel[4] ? ST.walkMeet(p, q) : 0; if (wk & 4) d += 3 * k; const wa = walk ? Math.min(rel[0], ST.aff(q, p)) : 0;
     // In the past one talk stands for mul of them (ST.coarse): the luck of a single talk is spread as mul talks' luck
     // would be, not multiplied by mul (S1.2-C: the past's ties swung three times as wide and made twice the feuds). The
     // luck is shrunk by the same factor k the talk was scaled by (a newcomer, a close tie), or a close tie would swing more.
     ST.bump(p, q, (mul > 1 && !rel[4] ? d + nz * k * (1 / Math.sqrt(mul) - 1) : d) * mul, (d > 0 ? 0.8 : -0.8) * mul);
     // Meeting someone for the first time: what the town calls them comes with them (S6-C, R27).
     if (fresh) { const tp = ST.tagPts(p, q, 5); if (tp) ST.bump1(p, q, tp, 0); }
+    if (walk && wa <= ST.WALKPAL && !rel[4]) ST.walkPals(p, q);
     p.n[2] = Math.min(100, p.n[2] + 3 * mul); q.n[2] = Math.min(100, q.n[2] + 3 * mul);
-    if (d < -2.2 && a >= 14 && age(q) >= 14 && p.t[TR.temper] + q.t[TR.temper] > 105 && ch(0.05 * mul * (p.md < -30 ? 1.3 : 1))) { argument(p, q); fought = 1; }
+    if (d < -2.2 && a >= 14 && age(q) >= 14 && p.t[TR.temper] + q.t[TR.temper] > 105 && ch(0.05 * mul * (p.md < -30 ? 1.3 : 1) * (wk & 2 ? 1.5 : 1))) { argument(p, q); fought = 1; }
     // A favor is done or not by the dice alone; following someone no longer makes them do more favors (PLAN S1-0).
     else if (d > 3.5 && a >= 16 && ch(0.03 * mul) && ch(ST.THIN.favor[ST.coarse ? 0 : 1])) { const at = talkPlace(p, q), fe = ev('favor', [p.id, q.id], { m: 1, p: at[0], h: at[1] }); ST.bump(p, q, 5, 4); ST.X.owe(p, q, fe); }
     // (S8-B, R39: two who ran with the same crowd at school pass on a little more.)
@@ -716,14 +722,14 @@
     if (p.eng) p.eng = 0;
     if (ch((a < 30 ? (C.y < 1980 ? 0.1 : 0.065) : C.y < 1980 ? 0.045 : 0.028) * ready(p, a))) {
       // Fall for somebody already known and liked.
-      const ks = Object.keys(p.r); let best = null, bv = 18;
-      for (let i = 0; i < ks.length; i++) { const q = P(+ks[i]), v = p.r[ks[i]][0] + rnd() * 25 - (a >= 18 ? Math.abs(ageGap(p, q)) * 1.5 : 0); if (v > bv && okPair(p, q)) { best = q; bv = v; } }
+      const ks = Object.keys(p.r), wd = !!p.rt && ST.X.rtHas(p, 'dog') !== null; let best = null, bv = 18;
+      for (let i = 0; i < ks.length; i++) { const q = P(+ks[i]), v = p.r[ks[i]][0] + rnd() * 25 - (a >= 18 ? Math.abs(ageGap(p, q)) * 1.5 : 0) + (wd && ST.walkPal(p, q) ? 30 : 0); if (v > bv && okPair(p, q)) { best = q; bv = v; } }
       if (!best && ch(0.35)) { const m = p.or === 's' ? T.live.filter((id) => okPair(p, P(id))) : T.live; if (!m.length) return; /* (someone who would want a woman, or a man, in a town this size knows who else there is, S10-B) */ const q = P(m[ri(m.length)]); if (okPair(p, q)) best = q; }
       if (!best || !ch(ready(best, age(best)))) return;
       p.cr = best.id; ST.bump1(p, best, 12, 4);
       if (ST.aff(best, p) + rnd() * 40 > 28) {
         p.dt = best.id; best.dt = p.id; p.dts = best.dts = C.day; p.cr = -1; best.cr = -1; p.eng = best.eng = 0; ST.bump(p, best, 14, 8);
-        const told = a >= 18 || ch(0.3), o = { m: a >= 18 ? 2 : 1, f: 2 }, hs = ST.secretPair(p, best, C.y); if (hs) o.x = { s: 1 };
+        const told = a >= 18 || ch(0.3), o = { m: a >= 18 ? 2 : 1, f: 2 }, hs = ST.secretPair(p, best, C.y), wf = ST.walkEv(p, best); if (wf > 0) o.c = [wf]; /* (it began on the walk, S13-C) */ if (hs) o.x = { s: 1 };
         if (told || followed(p) || followed(best)) { const e = ev('dating', [p.id, best.id], told ? o : ST.fo(o, p.id, best.id)); if (hs && a >= 18) ST.hush(p, best, e); } // (two men or two women, in the years it could cost them everything: a secret, S10-B)
       }
     }

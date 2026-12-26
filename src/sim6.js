@@ -357,7 +357,7 @@
     const root = okE(T, w.low) ? w.low : ST.strainCause(p);
     if (!noted && root > 0 && C.day - p.b >= 6574) {
       const o = noticer(p, T);
-      if (o && ST.ch(0.25)) {
+      if (o && ST.ch(0.25 + (p.hh >= 0 && T.H[p.hh].an.length && ST.petBond(p, 'dog') > 60 ? 0.1 : 0))) { // (S13-C, D47: the dog knows, and somebody sees that it does)
         const k = helpFor(p, o, true);
         const e = ST.ev('noticed', [o.id, p.id], { m: 2, c: [root], x: { s: 1, help: k }, f: 1 });
         w.lownote = e; w.lowhelp = e; noted = true; p.lwm = 0; ST.bump(o, p, 4, 4);
@@ -367,7 +367,7 @@
     }
     const yrs = C.day - p.low;
     const cause = (p.st === 'jobless' ? 1 : 0) + (ST.griefMax(p) > 150 ? 1 : 0) + (okE(T, w.divorce) && C.day - T.ei[w.divorce].d < 365 ? 1 : 0) + (p.md < -50 ? 1 : 0);
-    const sup = (warmSeen(p, C.day) >= 2 ? 1 : 0) + (p.job ? 1 : 0) + (p.md > 0 ? 1 : 0) + (yrs > 270 ? 1 : 0) + (yrs > 730 ? 1 : 0);
+    const sup = (warmSeen(p, C.day) >= 2 ? 1 : 0) + (p.job ? 1 : 0) + (p.md > 0 ? 1 : 0) + (p.hh >= 0 && T.H[p.hh].an.length && ST.petBond(p) > 60 ? 1 : 0) /* (an animal that needs them up in the morning, S13-C, D47) */ + (yrs > 270 ? 1 : 0) + (yrs > 730 ? 1 : 0);
     let d = -ease;
     if (sup > cause) { if (ST.ch(0.25)) d -= 1; } else if (cause > sup && ST.ch(0.5)) d += 1;
     const lw = clamp(p.lw + d, 0, 3);
@@ -382,7 +382,8 @@
   }
   function lifted(p, T) {
     const w = p.why, cz = okE(T, w.lowhelp) && T.ei[w.lowhelp].d >= p.low ? w.lowhelp : p.job && okE(T, w.job) && T.ei[w.job].d >= p.low ? w.job : w.low;
-    if (okE(T, cz)) ST.ev('lifted', [p.id], { m: ST.coarse ? 1 : 2, c: [cz], f: 2 }); // in the town's past, kept only when something cites it (the save stays small)
+    if (okE(T, cz)) { const e = ST.ev('lifted', [p.id], { m: ST.coarse ? 1 : 2, c: [cz], f: 2 }); if (p.hh >= 0 && T.H[p.hh].an.length && ST.petBond(p) > 60) w.lifted = X.hold(e); } // (S13-C: kept for a year when an animal helped them through, 'tippedback', sim15.js)
+    // in the town's past, kept only when something cites it (the save stays small)
     p.low = 0; p.lw = 0; p.lwm = 0; p.n[3] = Math.min(100, p.n[3] + 15); delete w.lownote; delete w.lowhelp;
   }
 
@@ -396,7 +397,7 @@
   // Every week, every age: the mood drifts back toward the set point plus how the person's needs stand; a steady person
   // comes back faster. (ST.mem adds each new memory's feeling, sim1.js.)
   ST.hook('weekAll', (p) => {
-    const n = p.n, t = p.t;
+    const n = p.n, t = p.t, T = ST.T;
     // Grief, illness and a low stretch hold the mood down while they last (the needs alone don't carry them).
     // So do the things that go on and on: out of work, drinking hard or deep in the pills, strain, a marriage gone cold.
     // (Written out without helpers: this runs for everyone every week.)
@@ -409,6 +410,7 @@
     if (p.drink >= 2 || p.pill >= 2) tg -= 10;
     if (p.sx > 40) tg -= (p.sx - 40) / 2.4; // at most 25
     if (p.sp >= 0 && !p.sep) { const r = p.r[p.sp]; if (r && r[0] < 0) tg -= 10; }
+    if (p.hh >= 0 && T.H[p.hh].an.length && T.day - p.b >= 6574 && ST.petBond(p) > 60) tg += 4; // an animal that loves them (S13-C, D47)
     // (| 0: a whole number, never -0, so the field stays a small integer for the engine: people stay fast.)
     const md = p.md, v = Math.round(md + (tg - md) * (0.25 - t[6] / 600)) | 0;
     if (v !== md) p.md = v < -100 ? -100 : v > 100 ? 100 : v;

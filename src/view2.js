@@ -124,6 +124,14 @@
     foundgrave: (e, F) => { const x = e.x; return F.p(e.w[0]) + ' found a little wood cross ' + ['under the lilac', 'by the back fence', 'under the clothesline'][x.v || 0] + ': ' + x.n + (x.y0 === x.y1 ? ', ' + x.y0 : ', ' + x.y0 + ' to ' + x.y1) + '.'; },
     pining: (e, F) => { const x = e.x, q = P(e.w[0]), at = x.a === 'horse' ? 'waits at the gate' : x.a === 'cat' ? 'sits in the window' : 'goes to the window'; return (x.dead ? F.p(e.w[0]) + ' has been dead ' + agoW(x.d) : x.d ? F.p(e.w[0]) + ' has been gone ' + agoW(x.d) : F.p(e.w[0]) + ' is gone') + '. ' + x.n + (x.a === 'horse' ? ', the horse,' : ', the ' + x.a + ',') + ' still ' + at + (x.hr >= 0 ? ' at ' + ST.clock(x.hr) : ' every evening') + ', waiting for ' + ST.pro(q, 'him') + '.'; }
   });
+  // The walk (D46), an animal that helped, and the dog that knows (D47), and a cat with two homes (D49): S13-C.
+  Object.assign(TXT, {
+    walkfriends: (e, F) => { const x = e.x; return F.p(e.w[0]) + ' and ' + F.p(e.w[1]) + ' have nothing in common but a ' + ST.clock(x.hr) + ' walk. ' + (x.n === x.n2 ? 'Two dogs, both named ' + x.n + ',' : x.n + ' and ' + x.n2) + ' saw to the rest.'; },
+    tippedback: (e, F) => 'Since ' + e.x.n + ' died, ' + F.p(e.w[0]) + ' hasn’t been right again.',
+    noticed2: (e, F) => { const x = e.x, him = P(e.w[e.w.length - 1]); return (x.kid ? F.p(e.w[0]) + ' told ' + F.p(e.w[1]) + ' that ' + x.n + ', the dog,' : F.p(e.w[0]) + ' noticed that ' + x.n + ', the ' + him.ln + ' family’s dog,') + ' goes under the porch every time ' + (x.kid ? F.f(him.id) : F.p(him.id)) + ' comes home.'; },
+    twohomes: (e, F) => { const x = e.x; return x.n + ', ' + F.p(e.w[0]) + '’s cat, is ' + x.n2 + ' at the ' + ST.plural(x.ln) + '’. ' + (x.n === x.n2 ? '' : 'Both families think ' + ST.apro(x, 'he') + '’s theirs.'); }
+  });
+  Object.assign(CAT, { walkfriends: 'family', tippedback: 'loss', noticed2: 'trouble', twohomes: 'family' });
   Object.assign(CAT, { failing: 'family', diedold: 'loss', putdown: 'loss', hitbycar: 'loss', foundgrave: 'family', pining: 'family' });
   Object.assign(CAT, { expecting: 'family', low: 'loss', hurt: 'loss', unfit: 'work', fading: 'loss', wander: 'loss', will: 'family', heirloom: 'family', soldtruck: 'money', loan: 'money', repaid: 'money', unpaid: 'money', brokeword: 'trouble', groupnew: 'town', groupend: 'town', grouplead: 'town', dropped: 'gossip', saved: 'town', burglary: 'trouble', questioned: 'trouble', charged: 'trouble', verdict: 'trouble', cold: 'trouble', confess: 'trouble', dropout: 'school', honor: 'school', play: 'school', budget: 'money', cuts: 'money', newstreet: 'town', emptied: 'town', tradition: 'town', nplant: 'work', nplantopen: 'work', nnews: 'town', rivalry: 'school', llseason: 'school', cantata: 'town', visit: 'family', spent: 'town', sold: 'money', custody: 'family', separated: 'love', reunited: 'love', license: 'family', fender: 'family', calledin: 'family', cleared: 'trouble', homeplace: 'family' });
   // Old kinds, with the new things they can say.
@@ -218,7 +226,7 @@
   const USUALWHEN = { grave: 'every Sunday after church', dog: 'every evening with the dog', jobless: 'at three in the afternoon', teen: 'on Friday nights', retired: 'every morning', grief: 'every morning', reg: 'every morning', putter: 'every weekday morning until noon, now that work is over' };
   ST.USUALWHEN = USUALWHEN;
   Object.assign(TXT, {
-    usual: (e, F, T) => { const x = e.x || {}, of = x.of != null ? P(x.of) : null; return F.p(e.w[0]) + ' has started going to ' + ST.pnEv(e, T) + ' ' + (x.w === 'dog' && e.h != null && e.h < 12 ? 'every morning with the dog' : USUALWHEN[x.w] || 'most days') + (x.w === 'grave' && of ? ', to sit by ' + F.f(of.id) + '’s grave' : '') + '.'; },
+    usual: (e, F, T) => { const x = e.x || {}, of = x.of != null ? P(x.of) : null; return F.p(e.w[0]) + ' has started going to ' + ST.pnEv(e, T) + ' ' + (x.w === 'dog' && e.h != null && e.h < 17 ? (e.h < 12 ? 'every morning with the dog' : 'every afternoon with the dog') : USUALWHEN[x.w] || 'most days') + (x.w === 'grave' && of ? ', to sit by ' + F.f(of.id) + '’s grave' : '') + '.'; },
     scattered: (e, F, T) => { const nm = e.w.slice(0, 3).map((id) => F.p(id)), rest = Math.max(0, ((e.x && e.x.n) || e.w.length) - nm.length); if (nm.length === 1 && !rest) return 'When ' + ST.pnEv(e, T) + ' closed, its one regular, ' + nm[0] + ', had to find somewhere else to go.';
       return 'When ' + ST.pnEv(e, T) + ' closed, its regulars scattered' + (nm.length ? ': ' + (rest ? nm.join(', ') + ' and ' + (rest === 1 ? 'one other' : rest + ' others') : list(nm)) : '') + '.'; },
     emptyseat: (e, F, T) => 'Nobody sat in ' + F.f(e.w[0]) + '’s seat at ' + ST.pnEv(e, T) + '.',
@@ -977,6 +985,8 @@
     if (a.g && b.g) a.g.forEach((gi) => { if (b.g.indexOf(gi) >= 0 && T.G[gi] && !T.G[gi].gone) add('Both are in ' + D.GROUPS[T.G[gi].k].n + '.'); });
     // Shifts that keep a couple apart, and the ride to work (S4-B, R6, R7).
     if (a.sp === b.id && !a.d && !b.d && ST.shiftGap && ST.shiftGap(a, b)) { const w = ST.shiftOf(a) > ST.shiftOf(b) ? a : b, o = w === a ? b : a; add(w.fn + ' works ' + ST.SHIFTWORD[ST.shiftOf(w)] + ' at the mill. ' + (ST.shiftOf(w) === 2 ? 'They pass each other in the doorway, one going to bed as the other gets up.' : o.fn + ' eats supper alone most nights.')); }
+    // The walk (S13-C, D46): the same hour at the park, and whether the dogs get on.
+    if (!a.d && !b.d && a.rt && b.rt) { const wa = X.rtHas(a, 'dog'), wb = X.rtHas(b, 'dog'); if (wa && wb && ST.walkSlot(a, b, wa[0], wa[2])) { const k = ST.walkMeet(a, b); if (k) add('Both walk a dog at the park at ' + ST.clock(wa[2]) + '. ' + (k & 2 ? 'The dogs don’t get on.' : k & 4 ? 'The dogs are old friends.' : 'The dogs put up with each other.'), ST.walkEv(a, b) > 0 ? ST.walkEv(a, b) : null); } }
     if (a.cp === b.id && !a.d && !b.d) add(A + ' and ' + B + ' drive to ' + (a.com ? a.com.town : 'work') + ' together every weekday.');
     // Bad blood with no single event behind it: everyday friction did it. Say where it comes from, as the town works it out:
     // two people short on kindness, very different temperaments, or a tense house they share.
@@ -1201,6 +1211,10 @@
     hitbycar: (e) => e.x.n + ' went after a car today, same as always. This time ' + ST.apro(e.x, 'he') + ' caught it. We buried ' + ST.apro(e.x, 'him') + ' out back.',
     foundgrave: (e) => 'Found a little cross out back that says ' + e.x.n + '. I pulled the weeds around it.',
     pining: (e, p) => (e.w[1] === p.id ? e.x.n + ' still waits for ' + (P(e.w[0]) ? P(e.w[0]).fn : 'somebody') + ' at the ' + (e.x.a === 'horse' ? 'gate' : 'window') + '. I don’t know how you tell ' + ST.apro(e.x, 'him') + '.' : ''),
+    walkfriends: (e, p, o) => 'Walked with ' + (o ? o.fn : 'somebody') + ' again. The dogs have it worked out between them. So do we, about.',
+    tippedback: (e) => 'Came home and there was nobody at the door. I don’t have it in me again.',
+    noticed2: (e, p) => (e.w[0] !== p.id ? '' : e.x.kid ? 'I told somebody about ' + e.x.n + ' and the porch. I didn’t say the rest. I think they knew.' : 'That dog next door knows something. I can’t stop thinking about it.'),
+    twohomes: (e, p) => (e.w[1] === p.id ? 'That cat came by for supper again. I call ' + ST.apro(e.x, 'him') + ' ' + e.x.n2 + '. ' + ST.apro(e.x, 'He') + ' answers to it, too.' : ''),
     calledin: (e, p, o) => (mine(e, p) ? 'Called in the favor from ' + (o ? o.fn : 'them') + ' today. ' + ST.pro(o, 'He') + ' didn’t even hesitate.' : (o ? o.fn : 'Someone') + ' called in the favor' + (e.x.d ? ' from ' + X.seasonOf(e.x.d) : '') + '. I owed it. Glad to be square.'),
     cleared: (e, p) => (mine(e, p) ? 'It’s in the paper. I didn’t do it, and now everybody knows. I read it four times.' : 'It’s in the paper. We sent the wrong one to jail. I was on that jury.'),
     homeplace: (e, p) => { const k = e.x.k, me = e.w[0] === p.id; if (k === 'argue') return me ? 'The children are fighting over the house. Over my house, while I’m still here to hear it.' : 'We can’t agree about Mom and Dad’s house. Nobody’s speaking at Sunday dinner.'; if (k === 'took') return me ? 'One of the children has the house now. I’m glad somebody’s in it.' : e.w[1] === p.id ? 'Moved into the home place. My old room is the kids’ room now.' : 'The house went to ' + nm1(e.w[1]) + '. Nobody asked me.'; if (k === 'bought') return e.w[1] === p.id ? 'Bought the others out. The home place is ours now. It cost more than money.' : nm1(e.w[1]) + ' bought us out of the house. It’s done, anyway.'; return me ? 'They sold the house. Somebody else will hang curtains in my kitchen.' : 'The home place is sold. Drove by it one more time.'; },

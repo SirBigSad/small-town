@@ -1179,6 +1179,7 @@
   // (a dog that was taught to ride), otherwise at home, at the window in the last hour before its favorite comes back.
   // { id, day, home (the lot, or -1), hours[24] the lot, w[24] the person beside it or -1, k[24], blocks: [{ from, to, k, w, pl, v }] };
   // none: 1 for a day it wasn't here. k: walk, ride, window, bed, eat, supper, rest, with, idle; for a stray den and roam.
+  // S13-C: vigil (beside somebody it loves who is sick at home: a dog won't leave, D47) and out (a cat that goes out, D49).
   const WALKING = /^walking the dog$/, GONEFOR = 3;
   Z.homeOn = (a, day) => { let h = -2; for (let i = 0; i < a.hx.length; i++) if (a.hx[i][1] <= day) h = a.hx[i][0]; return h; };
   Z.aday = (T, a, day) => {
@@ -1199,6 +1200,11 @@
       const fav = ST.favOf(a), fi = ids.indexOf(fav), fd = fi >= 0 ? ds[fi] : null, bond = ST.bondOf(a, fav), feed = ST.feeder(h), fed = feed ? ids.indexOf(feed.id) : -1, bad = !!a.fx.fl && a.fx.fl <= day;
       for (let n = 0; n < 24; n++) {
         const part = Math.floor(n / 3), r = H('p' + part);
+        // Somebody it loves is sick in bed: the dog stays there, but for its supper and its walk.
+        const sk = a.k === 'dog' && !bad && n !== 7 && n !== 18 ? ids.findIndex((id, i) => { const q = T.P[id], e = q.ill && !q.ill.inj ? T.ei[q.ill.ev] : null; return e && e.d <= day && ST.bondOf(a, id) > 40 && at(ds[i], n); }) : -1;
+        if (sk >= 0) { set(n, 'vigil', ids[sk], home); continue; }
+        // A cat that goes out: most evenings, half its nights.
+        if (a.k === 'cat' && !a.in && !bad && !wet && ((n === 17 && a.h2 >= 0) || n >= 20 || n < 5) && Z.h('out', a.uid, n < 5 ? day - 1 : day) < (n === 17 ? 0.8 : 0.5)) { set(n, 'out', -1, -1, n === 17 ? 1 : n < 5 ? 0 : 2 * turn(part, 2)); continue; }
         if (n < 6 || n >= 22) { set(n, 'bed', a.k !== 'horse' && bond > 60 && fd && at(fd, n) ? fav : -1, home, Math.floor(Z.h('bed', a.uid) * 3)); continue; }
         if (n === 7) { set(n, 'eat', fed >= 0 && awake(ds[fed], 7) ? feed.id : -1, home); continue; }
         if (n === 18) { set(n, 'supper', -1, home); continue; }
@@ -1206,7 +1212,7 @@
         const near = ds.findIndex((d, i) => awake(d, n) && ST.bondOf(a, ids[i]) > 15);
         if (near >= 0 && r < 0.55) { set(n, 'with', ids[near], home, turn(part, wet && a.k === 'dog' ? 2 : 3)); continue; }
         if (a.k === 'horse' && wet) { set(n, 'rest', -1, home); continue; }
-        set(n, 'idle', -1, home, a.k === 'dog' ? (wet ? 1 + turn(part, 2) : turn(part, 4)) : a.k === 'cat' && wet ? turn(part, 2) * 2 : turn(part, 3));
+        set(n, 'idle', -1, home, a.k === 'dog' ? (wet ? 1 + turn(part, 2) : turn(part, 4)) : a.k === 'cat' && (wet || a.in) ? turn(part, 2) * 2 : turn(part, 3));
       }
       // The window: its favorite has gone for good and it still waits at the old hour, or is only late.
       const gone = a.pn && a.pn <= day && fav >= 0 && !fd ? T.P[fav] : null;
@@ -1215,8 +1221,8 @@
       if (a.k === 'dog') {
         // Along in the truck on an errand, for a dog that was taught to ride: never on a hot day, or when it is failing.
         if (fd && (a.tr & 32) && h.truck && !bad && wx !== 'h') (Z.errands(T, day).by[fav] || []).forEach((x) => { if (fd.hours[x[1]] === x[0]) set(x[1], 'ride', fav, x[0]); });
-        // The walk, at the walker's own hour and place.
-        for (let i = 0; i < ds.length; i++) for (let n = 0; n < 24; n++) if (ds[i].hours[n] >= 0 && WALKING.test(ds[i].acts[n])) set(n, 'walk', ids[i], ds[i].hours[n]);
+        // The walk, at the walker's own hour and place. One that is failing stays home while the other dog goes.
+        for (let i = 0; i < ds.length; i++) for (let n = 0; n < 24; n++) if (!bad && ds[i].hours[n] >= 0 && WALKING.test(ds[i].acts[n])) set(n, 'walk', ids[i], ds[i].hours[n]);
       }
     }
     const blocks = []; for (let n = 0; n < 24; n++) { const b = blocks[blocks.length - 1]; if (b && b.k === k[n] && b.w === w[n] && b.pl === hours[n] && b.v === v[n]) b.to = n + 1; else blocks.push({ from: n, to: n + 1, k: k[n], w: w[n], pl: hours[n], v: v[n] }); }
@@ -1233,8 +1239,10 @@
       const kk = o.k[n], p = o.w[n] >= 0 ? T.P[o.w[n]] : null, d = p && !p.d && !p.aw && p.hh === hh ? Z.day(T, p, o.day) : null, pl = o.hours[n], who = (a.n || 'a stray') + ' at ' + n;
       if (!h) { if (pl !== -1 || p) return who + ': a stray with a home'; continue; }
       if (kk === 'walk' || kk === 'ride') { if (!d || d.hours[n] !== pl) return who + ' is on a ' + kk + ' where nobody is'; if (kk === 'walk' && !WALKING.test(d.acts[n])) return who + ' is out on a walk nobody takes'; if (kk === 'ride' && (p.id !== fav || !(Z.errands(T, o.day).by[p.id] || []).some((x) => x[1] === n && x[0] === pl))) return who + ' rides along on no errand'; continue; }
+      if (kk === 'out') { if (a.k !== 'cat' || a.in || pl !== -1 || p) return who + ' is out and shouldn’t be'; continue; }
+      if (kk === 'vigil' && (a.k !== 'dog' || !p || !p.ill)) return who + ' sits with somebody who isn’t sick';
       if (pl !== o.home || (pl !== -1 && pl !== h.pl)) return who + ' is away from home alone';
-      if (a.k === 'dog' && h.m.some((id) => { const q = T.P[id]; if (!q || q.d || q.aw || day0(q, o.day)) return false; const e = Z.day(T, q, o.day); return a.bo.some((b) => b[0] === id) && WALKING.test(e.acts[n]) && e.hours[n] >= 0; })) return who + ' is at home while the dog is being walked';
+      if ((a.k === 'dog' && !(a.fx.fl && a.fx.fl <= o.day) && h.m.some((id) => { const q = T.P[id]; if (!q || q.d || q.aw || day0(q, o.day)) return false; const e = Z.day(T, q, o.day); return a.bo.some((b) => b[0] === id) && WALKING.test(e.acts[n]) && e.hours[n] >= 0; }))) return who + ' is at home while the dog is being walked';
       const home = d && (d.hours[n] === h.pl || d.hours[n] === -1);
       if (kk === 'window' ? !p || home : p && !home) return who + (kk === 'window' ? ' waits for somebody who is home' : ' is with somebody who isn’t there');
     }
@@ -1263,7 +1271,8 @@
     { const who = (a.tt || []).map((t) => t[1]).filter((id, i, l) => l.indexOf(id) === i); if (who.length) put(0, ST.list(who.map((id) => (T.P[id] ? T.P[id].fn : 'Somebody') + ' taught ' + A('him') + ' to ' + ST.list(a.tt.filter((t) => t[1] === id).map((t) => ST.W.trickW(t[0]))))) + '.'); }
     const hb = ST.W.habit(a); if (hb) put(0, A('He') + (over ? ' never stopped ' : ' has never stopped ') + hb + '.');
     const kids = T.A.filter((x) => x.ma === a.i || x.pa === a.i); if (kids.length) put(0, A('He') + (over ? ' had ' : ' has ') + ST.W.numw(kids.length).toLowerCase() + ' of ' + A('his') + ' own in town: ' + ST.list(kids.slice(0, 5).map((x) => x.n || 'one with no name').concat(kids.length > 5 ? ['more'] : [])) + '.');
-    if (a.fx.fl && a.fx.fl > a.b) put(Y(a.fx.fl), 'In ' + MONTH(a.fx.fl) + ' ' + A('he') + (a.fx.il ? ' got sick. It ' + (over ? 'was' : 'is') + ' ' + ST.D.BREEDS[a.br][6] + '.' : ' began to slow down.'));
+    // (One that slowed down and found another home after it: in its place among the years.)
+    if (a.fx.fl && a.fx.fl > a.b) { const l = { y: Y(a.fx.fl), t: 'In ' + MONTH(a.fx.fl) + ' ' + A('he') + (a.fx.il ? ' got sick. It ' + (over ? 'was' : 'is') + ' ' + ST.D.BREEDS[a.br][6] + '.' : ' began to slow down.') }, at = out.findIndex((o) => o.y > l.y); if (at < 0) out.push(l); else out.splice(at, 0, l); }
     if (a.d) {
       let e = null; for (let i = T.E.length - 1; i >= 0 && T.E[i].d >= a.d; i--) { const x = T.E[i]; if (x.x && x.x.an === a.i && (x.k === 'diedold' || x.k === 'putdown' || x.k === 'hitbycar')) e = x; }
       const w = e ? T.P[e.w[0]] : null, yr = ST.animalAge(a), old = yr < 1 ? 'not a year old' : yr === 1 ? 'a year old' : yr + ' years old';

@@ -266,6 +266,9 @@
     // A low stretch (S2-B, R12): only the player can see it, with what brought it on.
     const lo = gone || !W.lowStretch ? null : W.lowStretch(p);
     if (lo) h += '<div class="card secret-card"><span class="tag sec">Only you know</span><p class="ctext ink">' + esc(lo.text) + '</p><p class="ctext">' + esc(lo.sub) + '</p>' + (lo.why && once(lo.ev) ? btn('event', lo.ev, 'strainwhy', 'It started with this: ' + esc(lo.why)) : '') + '</div>';
+    // An animal that gets them up in the morning (S13-C, D47).
+    const ph = gone || !W.petHelps ? null : W.petHelps(p);
+    if (ph) h += '<div class="card secret-card"><span class="tag sec">Only you know</span><p class="ctext ink">' + esc(ph.text) + '</p><p class="ctext">' + esc(ph.sub) + '</p>' + btn('animal', ph.a.i, 'strainwhy', 'See ' + esc(ph.a.n)) + '</div>';
     // The last weeks (S7-B, R33): only the player knows how it stands, who was sent for and how that went.
     const lwk = gone || !W.lastWeeks ? null : W.lastWeeks(p);
     if (lwk) h += '<div class="card secret-card"><span class="tag sec">Only you know</span><div class="lbl">The last weeks</div><p class="ctext ink">' + esc(lwk.text) + '</p><p class="ctext">' + esc(lwk.sub) + '</p>' + lwk.evs.filter(once).map((i) => btn('event', i, 'strainwhy', esc(W.sentences(ST.text(ST.T.ei[i]))[0] || ''))).join('') + '</div>';

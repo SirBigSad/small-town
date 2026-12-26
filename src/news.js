@@ -21,6 +21,8 @@
       { t: 'Animals have a favorite person. When that person leaves or dies, they wait at the window.', try: 'On an animal’s page tap Life and look under “Who he loves” or “Who she loves”. Tap the favorite and see whether their Now tab says so too.' },
       { t: 'Follow a dog. See its day hour by hour, its whole life written out, the tricks it knows and who taught them, and the habit it never lost.', try: 'Open a dog’s page and tap Follow. Go to Today and find “Your animals”. Does what it is doing fit the hour? Open it again and tap Life and Family. Is it easy to read?' },
       { t: 'An old animal slows down before the end, somebody makes the last drive, and a little wood cross stays behind the house for the next family to find.', try: 'After a few weeks of play, look for an animal that is slowing down, or a house’s page with a little wood cross under “This house”.' },
+      { t: 'The walk: people who walk their dogs at the same hour become friends, and now and then more. The Map shows the dogs out at the park.', try: 'Open a dog’s page and find “The walk”. Open the Map, drag the time to that hour and look at the park for a small dog. Tap it. Does it open the right page, and is it easy to hit?' },
+      { t: 'Animals help people through hard times, and a dog that keeps away from someone gets noticed. Some cats have two homes and two names.', try: 'Open the diner’s page and look for “Cats out back”. Then open a few cats: one with two homes has an “Only you know” card.' },
       'Not yet tried on a phone.'
     ]
   };
