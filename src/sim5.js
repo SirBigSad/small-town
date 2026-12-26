@@ -56,6 +56,13 @@
     return null;
   });
 
+  // The kept feuds (ST.feuds) must read like the ties that have one, and no memory may be of an event K.ms doesn't know.
+  ST.KCHK.push((T) => {
+    for (let i = 0; i < T.P.length; i++) { const p = T.P[i], f = ST.fdPeek(p); if (f && f.join() !== Object.keys(p.r).filter((k) => p.r[k][4]).join()) return 'the kept feuds of ' + ST.full(p) + ' differ from the ties'; }
+    const s = ST.K(T).ms; if (s) for (const id of ST.memIds(T)) if (!s.has(id)) return 'somebody remembers event ' + id + ', which the kept list of remembered events (K.ms) does not know';
+    return null;
+  });
+
   // The living split by id % 7 for the weekly turn (ST.turns, sim3.js) must match a fresh split of T.live.
   ST.KCHK.push((T) => {
     const b = ST.turns(T.live);
@@ -732,7 +739,7 @@
   const MOVEIN = { arrived: 1, movedin: 1, boughthome: 1, builthome: 1, wedding: 1, returned: 1 }, RETIRED = { retired: 1 };
   // The people p is in a feud with, here in town (ids, smallest first; most people have none).
   const feudBuf = [];
-  const feudsOf = (p) => { const T = ST.T, out = feudBuf, ks = ST.rkeys(p); out.length = 0; for (let i = 0; i < ks.length; i++) if (p.r[ks[i]][4]) { const q = T.P[+ks[i]]; if (q && here(q)) out.push(q); } return out; };
+  const feudsOf = (p) => { const T = ST.T, out = feudBuf, ks = ST.feuds(p); out.length = 0; for (let i = 0; i < ks.length; i++) { const q = T.P[+ks[i]]; if (q && here(q)) out.push(q); } return out; };
   // Does q usually turn up at this place and hour on one of these weekdays (a habit, or a circle meeting there)? The same
   // answer as looking for q in the slot index under those keys, without building it.
   const usuallyAt = (q, pl, days, hour) => {

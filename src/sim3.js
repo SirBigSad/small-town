@@ -199,7 +199,7 @@
       if (!h1.gone && h1.m.length) ST.todo(ST.C.day + 9, 'fundraiser', { ev: e, hh: [h1.i] });
       return;
     }
-    const foe = owner ? Object.keys(owner.r).map((id) => P(+id)).filter((o) => owner.r[o.id][4] && here(o))[0] : null;
+    const foe = owner ? ST.feuds(owner).map((id) => P(+id)).filter(here)[0] : null;
     const insured = l.biz && l.biz.red >= 4 && owner && ch(0.3);
     // (S3-C, R50: old wiring or a space heater only in a house gone downhill; ST.fireCause, sim7.js.)
     const dry = T.dr && ST.dryY(T) === ST.C.y && ST.C.m >= 5 && ST.C.m <= 9 && (l.k === 'home' || l.k === 'farm') && ch(0.5); // a grass fire in a drought (S10-A, R72)
@@ -898,7 +898,8 @@
     ST.talkAges(T, C.day); // talk dies down after 520 days; serious talk becomes old talk (S6-A, sim9.js)
     T.hang = T.L.filter((l) => !l.bo && ['diner', 'bar', 'church', 'park', 'grocery', 'alley', 'cafe', 'pizza', 'salon', 'library'].indexOf(l.k) >= 0 && !(l.biz && l.biz.closed)).map((l) => l.i);
     // forget the small stuff
-    const cut = C.day - 21, lo = T.E.reduce((a, e) => (e.i < a ? e.i : a), T.eid), off = new Uint8Array(T.eid - lo); let n = 0;
+    const cut = C.day - 21, E0 = T.E; let lo = T.eid, n = 0; for (let i = 0; i < E0.length; i++) if (E0[i].i < lo) lo = E0[i].i;
+    const off = new Uint8Array(T.eid - lo);
     for (let i = 0; i < T.E.length; i++) { const e = T.E[i]; if (e.m === 1 && e.d < cut && (!e.keep || (e.keep > 2 && e.keep < C.day))) { delete T.ei[e.i]; off[e.i - lo] = 1; n++; } } // (keep over 2: kept until that day, S7 review's soups)
     if (n) { T.E = T.E.filter((e) => !off[e.i - lo]); ST.memPrune(T, off, lo); }
   }
@@ -1070,7 +1071,7 @@
       else if (a > 74 && h.m.length === 1 && r < 0.4) { if (r < 0.2) mk([p.id], '{0} waited by the phone all afternoon. Nobody called.', 'loss', { s: 1, h: 17 }); else mk([p.id], '{0} told the one about the old days again at the diner. Everybody let ' + (p.sex === 'm' ? 'him' : 'her') + '.', 'town', { p: pl('diner'), h: 8 }); }
       else if (p.t[TR.nosy] > 62 && p.kn && p.kn.length && r < 0.5) { const ru = T.R[p.kn[ri(p.kn.length)]]; if (ru && !ru.dead && ru.k === 'mill') { const mb = T.L[T.millId].biz; if (ru.kn[p.id] != null && (mb.sw || mb.notice) && !mb.closed) mk([p.id], '{0} told everybody at ' + pick(['the salon', 'the diner', 'the church steps', 'the grocery']) + ' the mill is closing.', 'gossip', { h: 9 + ri(8) }); } else if (ru && !ru.dead && ru.ab.indexOf(p.id) < 0 && ru.k !== 'health' && ru.kn[p.id] != null && T.P[ru.v[ru.kn[p.id]].w[0]] && !T.P[ru.v[ru.kn[p.id]].w[0]].d) mk([p.id, ru.v[ru.kn[p.id]].w[0]], '{0} had plenty to say about {1} at ' + pick(['the salon', 'the diner', 'the church steps', 'the grocery']) + '.', 'gossip', { h: 9 + ri(8) }); }
       else if (r < 0.3) {
-        let ks = Object.keys(p.r).filter((k) => p.r[k][0] > 45 && here(P(+k)) && P(+k).hh !== p.hh && age(P(+k)) >= 19);
+        let ks = ST.rkeys(p).filter((k) => p.r[k][0] > 45 && here(P(+k)) && P(+k).hh !== p.hh && age(P(+k)) >= 19);
         // A friend next door first, when there is one (S1-A; play only).
         if (!ST.coarse && ks.length > 1) { const nb = ks.filter((k) => ST.isNb(p, P(+k))); if (nb.length) ks = nb; }
         if (ks.length) { const q = P(+ks[ri(ks.length)]), f = fits(PALS, ST.C.m, p, q); if (f) { mk([p.id, q.id], f[0], 'family', { h: f[1] != null ? f[1] : 16 + ri(5) }); ST.bump(p, q, 2, 1); } }

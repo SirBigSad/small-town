@@ -25,8 +25,14 @@
   // The dead and the gone keep their name, homes and favorite person for 15 years, 150 at most.
   const GONEMAX = 150, ANMAX = 4, BOMAX = 4;
   D.PETHOW = { blizzard: 'the stray they took in during the blizzard', litter: 'from a litter out at a farm', shelter: 'from the shelter in Milford', porch: 'showed up on the porch one day and stayed', gift: 'a Christmas present', stray: 'a stray one of the kids brought home', bought: 'bought from a breeder in Milford', came: 'came to town with the family' };
-  // One by its number: the list is in number order.
-  ST.animal = (i) => { const A = ST.T.A; let lo = 0, hi = A.length - 1; while (lo <= hi) { const m = (lo + hi) >> 1, v = A[m].i; if (v === i) return A[m]; if (v < i) lo = m + 1; else hi = m - 1; } return null; };
+  // One by its number: kept in an index beside the town (K.an) while the list is the same one, else read again. The list
+  // only ever grows at its end or is replaced by a shorter one (thin). byNum: the same answer by halving, for the check.
+  ST.animal = (i) => {
+    const A = ST.T.A, K = ST.K(ST.T); let x = K.an; if (!x || x.A !== A) x = K.an = { A: A, n: 0, m: new Map() };
+    while (x.n < A.length) { const a = A[x.n++]; x.m.set(a.i, a); } return x.m.get(i) || null;
+  };
+  ST.KCHK.push((T) => { const x = ST.K(T).an; if (!x || x.A !== T.A) return null; if (x.n > T.A.length || x.m.size !== x.n) return 'the kept index of the animals is longer than their list'; for (let j = 0; j < x.n; j++) if (byNum(T, T.A[j].i) !== T.A[j] || x.m.get(T.A[j].i) !== T.A[j]) return 'the kept index of the animals differs from their list'; return null; });
+  const byNum = (T, i) => { const A = T.A; let lo = 0, hi = A.length - 1; while (lo <= hi) { const m = (lo + hi) >> 1, v = A[m].i; if (v === i) return A[m]; if (v < i) lo = m + 1; else hi = m - 1; } return null; };
   // A household's animals, the longest there first. h.an holds their numbers.
   ST.petsOf = (h) => { const out = []; if (h && h.an) for (let i = 0; i < h.an.length; i++) { const a = ST.animal(h.an[i]); if (a) out.push(a); } return out; };
   ST.petOf = (h, k) => { const n = h && h.an; if (n) for (let i = 0; i < n.length; i++) { const a = ST.animal(n[i]); if (a && a.k === k) return a; } return null; };

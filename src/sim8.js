@@ -356,8 +356,11 @@
   // day, not on the first of the month, so nobody "rides to work with" someone who no longer does.
   ST.hook('day', () => {
     const T = ST.T;
-    for (let i = 0; i < T.live.length; i++) { const p = T.P[T.live[i]]; if (p.cp < 0) continue; const q = T.P[p.cp]; if (p.st !== 'commute' || p.aw || !q || q.cp !== p.id) endPool(T, p, p.st === 'retired' ? p.cpe : null); }
+    // (Who shares a ride is kept while the living are the same list and nobody new pairs up; a pair that ended is passed by.)
+    const K = ST.K(T); let c = K.cp; if (!c || c.live !== T.live) { c = K.cp = { live: T.live, ids: [] }; for (let i = 0; i < T.live.length; i++) if (T.P[T.live[i]].cp >= 0) c.ids.push(T.live[i]); }
+    for (let i = 0; i < c.ids.length; i++) { const p = T.P[c.ids[i]]; if (p.cp < 0) continue; const q = T.P[p.cp]; if (p.st !== 'commute' || p.aw || !q || q.cp !== p.id) endPool(T, p, p.st === 'retired' ? p.cpe : null); }
   });
+  ST.KCHK.push((T) => { const c = ST.K(T).cp; if (!c || c.live !== T.live) return null; for (let i = 0; i < T.live.length; i++) if (T.P[T.live[i]].cp >= 0 && c.ids.indexOf(T.live[i]) < 0) return 'someone who shares a ride is not in the kept list (K.cp)'; return null; });
   // Monthly: pairs that stop (one no longer drives to the same town, or moved too far) break up; then commuters to the
   // same town who live within 150 of each other on the map pair up in id order. Weekday mornings in the truck (week hook).
   const homeXY = (T, p) => { const h = p.hh >= 0 ? T.H[p.hh] : null, l = h && h.pl >= 0 ? T.L[h.pl] : null; return l ? [l.x + l.w / 2, l.y + l.h / 2] : null; };
@@ -372,7 +375,7 @@
       const p = cm[i]; if (p.cp >= 0) continue;
       for (let j = i + 1; j < cm.length; j++) {
         const q = cm[j]; if (q.cp >= 0 || q.hh === p.hh || q.com.town !== p.com.town || !near(p, q)) continue;
-        p.cp = q.id; q.cp = p.id;
+        p.cp = q.id; q.cp = p.id; ST.K(T).cp = null;
         const late = p.com.since >= q.com.since ? p : q, early = late === p ? q : p;
         const c = [why(late, 'commute'), why(early, 'commute'), gasCite(T)].filter((x) => x >= 0);
         const e = c.length && recent(T, 10) ? ev('carpool', [p.id, q.id], { m: 1, h: 7, c: [c[0]], x: { town: p.com.town } }) : 0;
@@ -1204,11 +1207,15 @@
   // The year's budget is kept while a street is worn under 30: a fall on its sidewalk cites it.
   ST.hook('ev', (e) => { if (e.k !== 'budget') return; const T = ST.T, s = T.sts; if (!s) return; for (const k in s) if (s[k].cd < 30) { e.keep = 1; T.flags.bdg = e.i; return; } });
   const BACK = { arrived: 1, movedin: 1, boughthome: 1, builthome: 1, returned: 1, wedding: 1 };
+  // The events of those kinds, picked out of the record once for one T.E (it only grows at its end, and is a new list
+  // whenever small events are let go), so nobody walks sixty years of news to find the day a family came.
+  const backs = (T) => { const K = ST.K(T), E = T.E; let b = K.bk; if (!b || b.E !== E) b = K.bk = { E: E, n: 0, l: [] }; for (; b.n < E.length; b.n++) if (BACK[E[b.n].k]) b.l.push(E[b.n]); return b.l; };
+  ST.KCHK.push((T) => { const b = ST.K(T).bk; if (!b || b.E !== T.E) return null; const l = T.E.slice(0, b.n).filter((e) => BACK[e.k]); return l.length === b.l.length && l.every((e, i) => e === b.l[i]) ? null : 'the kept list of comings home and movings in (K.bk) differs from the record'; });
   // What a household's dog (or hens) goes back to: the dog's own event, else the family's arrival here, else the town's founding.
   const hhRoot = (T, h, pet) => {
     if (pet && pet.ev > 0 && T.ei[pet.ev]) return pet.ev;
     const ids = h.m; const lim = (h.since != null ? h.since : 0) - 1;
-    for (let i = T.E.length - 1; i >= 0 && T.E[i].d >= lim; i--) { const e = T.E[i]; if (BACK[e.k]) for (let j = 0; j < e.w.length; j++) if (ids.indexOf(e.w[j]) >= 0) return e.i; }
+    const B = backs(T); for (let i = B.length - 1; i >= 0 && B[i].d >= lim; i--) { const e = B[i]; for (let j = 0; j < e.w.length; j++) if (ids.indexOf(e.w[j]) >= 0) return e.i; }
     if (T.foundEv > 0 && T.ei[T.foundEv]) return T.foundEv;
     return -1;
   };

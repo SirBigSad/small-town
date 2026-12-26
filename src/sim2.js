@@ -192,8 +192,7 @@
     ST.bump(p, q, -drop, -4);
     const grudge = why(p, 'grudge' + q.id) >= 0 ? why(p, 'grudge' + q.id) : why(q, 'grudge' + p.id);
     let e = -1;
-    const feuds = (x) => Object.keys(x.r).filter((id) => x.r[id][4]).length;
-    const willFeud = !r[4] && ST.aff(p, q) < -55 && ST.aff(q, p) < -55 && p.hh !== q.hh && (grudge >= 0 ? ch(ST.T.ei[grudge] && ST.T.ei[grudge].k === 'betrayed' ? 1 : 0.6) : ch(0.12)) && feuds(p) < 2 && feuds(q) < 2;
+    const willFeud = !r[4] && ST.aff(p, q) < -55 && ST.aff(q, p) < -55 && p.hh !== q.hh && (grudge >= 0 ? ch(ST.T.ei[grudge] && ST.T.ei[grudge].k === 'betrayed' ? 1 : 0.6) : ch(0.12)) && ST.feuds(p).length < 2 && ST.feuds(q).length < 2;
     // The roll comes first and the follow after (PLAN S1-0): whoever the player follows, the dice fall the same way.
     const told = willFeud || ch(ST.THIN.argue[ST.coarse ? 0 : 1]);
     // Where and when they were together (S1-C): the argument is at that place and that hour.
@@ -202,7 +201,7 @@
     else if (followed(p) || followed(q)) { const hs = (n) => ST.hash(p.id, q.id, ST.C.day + n); e = ev('argue', [p.id, q.id], ST.fo({ m: 1, p: apl, h: ah, c: [grudge], x: Object.assign({ t: forceTopic || ((tp) => tp[Math.floor(hs(1) * tp.length)])(topics(p, q)) }, hs(2) < 0.4 ? { sd: Math.floor(hs(3) * D.SAID.length) } : null) }, p.id, q.id)); }
     if (willFeud) {
       const f = ev('feud', [p.id, q.id], { m: 3, h: ah, c: [e, grudge], f: -2 });
-      r[4] = f; ST.rel(q, p)[4] = f;
+      r[4] = f; ST.rel(q, p)[4] = f; ST.fdDirty(p); ST.fdDirty(q);
       // Families take sides.
       const a = HH(p), b = HH(q);
       if (a && b) ST.adults(a).forEach((x) => ST.adults(b).forEach((y) => { if (x !== p || y !== q) ST.bump(x, y, -12, -8); }));
@@ -654,7 +653,7 @@
   // (ST.funeral, who comes to the funeral, is in sim10.js: S7-C, R34.)
   ST.peace = (a, b, cause) => {
     const r = ST.rel(a, b), r2 = ST.rel(b, a), f = r[4];
-    r[4] = 0; r2[4] = 0; r[0] = Math.max(r[0], 5); r2[0] = Math.max(r2[0], 5);
+    r[4] = 0; r2[4] = 0; ST.fdDirty(a); ST.fdDirty(b); r[0] = Math.max(r[0], 5); r2[0] = Math.max(r2[0], 5);
     ev('peace', [a.id, b.id], { m: 3, c: [cause, f], f: 2 });
     delete a.why['grudge' + b.id]; delete b.why['grudge' + a.id];
   };
@@ -913,7 +912,7 @@
     if (lo < 0 && !(p.why.denied != null && T.ei[p.why.denied] && T.ei[p.why.denied].x.r === r.i) && ST.denyIt(p, s, r, e, teller) >= 0) return;
     ST.goPub(r); ST.X.shift(p, TR.nerve, 5, e);
     const other = P(r.ab[0] === s.id ? r.ab[1] : r.ab[0]);
-    if (other) { ST.bump(p, other, -70, -60); p.why['grudge' + other.id] = e; if (here(other) && ch(0.5)) { const r2 = ST.rel(p, other); if (!r2[4]) { const f = ev('feud', [p.id, other.id], { m: 3, c: [e], f: -2 }); r2[4] = f; ST.rel(other, p)[4] = f; } } }
+    if (other) { ST.bump(p, other, -70, -60); p.why['grudge' + other.id] = e; if (here(other) && ch(0.5)) { const r2 = ST.rel(p, other); if (!r2[4]) { const f = ev('feud', [p.id, other.id], { m: 3, c: [e], f: -2 }); r2[4] = f; ST.rel(other, p)[4] = f; ST.fdDirty(p); ST.fdDirty(other); } } }
     ST.bump1(p, s, -45, -70); s.afr = -1; if (other) other.afr = -1;
     const stay = ((p.t[TR.faith] + p.t[TR.kind]) / 200 * ST.TUNE.affstay.v + (p.kids.some((k) => age(P(k)) < 16) ? 0.2 : 0) + (ST.aff(p, s) > 10 ? 0.15 : 0)) * (lo >= 0 ? 0.5 : 1);
     // In the years when a divorce was a disgrace (WY.shame.divorce, 2 in the 1960s, 0.6 today) more stayed after it all came out.
@@ -1481,7 +1480,7 @@
       case 'marry': return p.sp >= 0 || a >= 40;
       case 'sober': return p.drink > 0 || why(p, 'sober') < 0;
       case 'office': return T.council.seats.indexOf(p.id) >= 0;
-      case 'peace': return !ST.rkeys(p).some((id) => p.r[id][4] && here(P(+id)));
+      case 'peace': return !ST.feuds(p).some((id) => here(P(+id)));
       case 'debt': return !h || h.sav >= 0;
       case 'work': return p.st !== 'jobless';
       case 'retire': return !p.job;
@@ -1498,7 +1497,7 @@
     else if (p.drink === 0 && why(p, 'sober') >= 0) g = 'sober';
     else if (p.st === 'jobless') g = 'work';
     else if (h && h.sav < (cur === 'debt' ? -1200 : -1500)) g = 'debt';
-    else if (p.t[TR.kind] > 62 && ST.rkeys(p).some((id) => p.r[id][4] && here(P(+id)))) g = 'peace';
+    else if (p.t[TR.kind] > 62 && ST.feuds(p).some((id) => here(P(+id)))) g = 'peace';
     else if (p.dr && p.dr.k === 'leave' && !p.dr.ok && a < 45 && !p.kids.length && !(p.job && p.job.role === 'owner')) g = 'leave';
     else if (p.sp < 0 && a < 40 && a >= 19 && p.t[TR.soc] > 45 && !ST.single(p)) g = 'marry';
     else if (p.job && p.job.role !== 'owner' && p.t[TR.amb] > 66 && a < 50) g = p.job.pl === T.millId && p.job.role !== 'foreman' ? 'promo' : 'biz';
@@ -1532,7 +1531,7 @@
     const dr = p.pa.map((id) => (id >= 0 ? P(id) : null)).filter((x) => x && x.drink >= 2);
     if (dr.length) { sh.push('Grew up around drinking'); adj(TR.nerve, 8); if (ch(0.5)) p.dry = 1; }
     if (ST.remembers(p, 'divorce') >= 0) { sh.push('Parents split up'); adj(TR.honest, -4); }
-    const feud = p.pa.map((id) => (id >= 0 ? P(id) : null)).filter((x) => x && Object.keys(x.r).some((id) => x.r[id][4]));
+    const feud = p.pa.map((id) => (id >= 0 ? P(id) : null)).filter((x) => x && ST.feuds(x).length);
     if (feud.length) { sh.push('Raised inside a feud'); adj(TR.temper, 8); }
     ST.ffGrow(p, sh); // a family feud handed down (S7-C, R35, sim10.js)
     const arrAge = Math.floor((p.arr - p.b) / 365.25);
@@ -1621,7 +1620,7 @@
       if (k.length) { const c = pick(k); ST.bump(p, c, 3, 2); c.n[2] = Math.min(100, c.n[2] + 8); if (ch(0.25)) ev('moment', [p.id, c.id], { m: 1, h: 10, x: { t: pick(['{0} had {1f} for the weekend. They went fishing off the creek bridge.', '{0} picked up {1f} for the weekend. Pancakes for supper, both nights.', '{0} had {1f} on Saturday. They watched the trains come through.', '{0} drove {1f} home Sunday night. Neither said much in the truck.']), c: 'family' } }); }
     }
     // reaching across a feud
-    if (p.goal && p.goal.k === 'peace' && ch(0.012)) { const k = ST.rkeys(p).find((id) => p.r[id][4] && here(P(+id))); if (k) { const o = P(+k); if (here(o) && o.t[TR.kind] + rnd() * 60 > 70) ST.peace(p, o, -1); else if (here(o)) { ST.bump1(o, p, 4, 2); } } }
+    if (p.goal && p.goal.k === 'peace' && ch(0.012)) { const k = ST.feuds(p).find((id) => here(P(+id))); if (k) { const o = P(+k); if (here(o) && o.t[TR.kind] + rnd() * 60 > 70) ST.peace(p, o, -1); else if (here(o)) { ST.bump1(o, p, 4, 2); } } }
     if (ri(9) === 0) mind(p, a);
     { const hk = ST.HK.week; for (let i = 0; i < hk.length; i++) hk[i](p); }
   };

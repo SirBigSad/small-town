@@ -9,8 +9,16 @@
   const off = () => (ST.T && ST.T.off) || 0;
   ST.realDay = (y, m, d) => Math.floor(Date.UTC(y, m, d) / DAYMS);
   ST.dnum = (y, m, d) => Math.floor(Date.UTC(y, m, d) / DAYMS) + off();
-  ST.ymd = (day) => { const t = new Date((day - off()) * DAYMS), y = t.getUTCFullYear(); return { y: y, m: t.getUTCMonth(), d: t.getUTCDate(), dow: t.getUTCDay(), doy: day - ST.dnum(y, 0, 1) }; };
-  ST.year = (day) => new Date((day - off()) * DAYMS).getUTCFullYear();
+  // (The date of a day is asked for thousands of times a town day, mostly of the same few days: the last 64 are kept, and
+  // each answer is a fresh object, since some callers add to it.)
+  const YK = new Float64Array(64).fill(NaN), YV = new Int32Array(64 * 5);
+  ST.ymd = (day) => {
+    const k = day - off(), s = k & 63, o = s * 5;
+    if (YK[s] !== k) { const v = ymd0(day); if (k !== Math.floor(k)) return v; YK[s] = k; YV[o] = v.y; YV[o + 1] = v.m; YV[o + 2] = v.d; YV[o + 3] = v.dow; YV[o + 4] = v.doy; return v; }
+    return { y: YV[o], m: YV[o + 1], d: YV[o + 2], dow: YV[o + 3], doy: YV[o + 4] };
+  };
+  const ymd0 = (day) => { const t = new Date((day - off()) * DAYMS), y = t.getUTCFullYear(); return { y: y, m: t.getUTCMonth(), d: t.getUTCDate(), dow: t.getUTCDay(), doy: day - ST.dnum(y, 0, 1) }; };
+  ST.year = (day) => { const k = day - off(), i = k & 63; return YK[i] === k ? YV[i * 5] : new Date(k * DAYMS).getUTCFullYear(); };
 
   // ---- chance. The town carries its own dice so the same seed gives the same town.
   const rnd = ST.rnd = () => { const T = ST.T; let t = (T.s = (T.s + 0x6D2B79F5) | 0); t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
@@ -141,7 +149,7 @@
     // Nobody remembers seeing what happened before they were 3 (S1.2-C, the law k-unborn); being told stays (rumours).
     { const e = ST.T.ei[ei]; if (e && e.d < p.b + 1095.75 && !(e.k === 'birth' && e.w[0] === p.id)) return; }
     for (let i = 0; i < p.mem.length; i++) if (p.mem[i][0] === ei) return;
-    p.mem.push([ei, feel]);
+    p.mem.push([ei, feel]); { const s = ST.K(ST.T).ms; if (s) s.add(ei); }
     // The feeling of it moves the mood (S2-A, R10): it fades back toward the set point week by week (sim6.js).
     if (feel && !p.d) { const v = Math.round(p.md + feel * 9) | 0; p.md = v < -100 ? -100 : v > 100 ? 100 : v; }
     if (p.mem.length > 26) {
@@ -160,8 +168,14 @@
   // Memories of what the town has let go go with it (S1.2-C, the law k-memory-event). Called after events are pruned. No dice.
   // gone (from sim3.js's prune): a byte for each event id from lo on, 1 where it was just let go, so the town's 30,000
   // memories are held up against that small list and not each looked up among all the events.
+  // Which events anybody ever made a memory of is kept beside the town (K.ms, filled by ST.mem): when none of those let
+  // go is among them, nobody's memories are read at all, which is nearly every month.
+  const memIds = (T) => { const s = new Set(); for (let i = 0; i < T.P.length; i++) { const m = T.P[i].mem; if (m) for (let j = 0; j < m.length; j++) s.add(m[j][0]); } return s; };
+  ST.memIds = memIds;
   ST.memPrune = (T, gone, lo) => {
     if (gone) {
+      const K = ST.K(T); if (!K.ms || K.ms.size > 20000) K.ms = memIds(T);
+      const s = K.ms; let any = false; for (let i = 0; i < gone.length; i++) if (gone[i] && s.delete(lo + i)) any = true; if (!any) return;
       for (let i = 0; i < T.P.length; i++) { const m = T.P[i].mem; if (!m) continue; for (let j = 0; j < m.length; j++) { const k = m[j][0] - lo; if (k >= 0 && k < gone.length && gone[k]) { T.P[i].mem = m.filter((x) => !(x[0] >= lo && gone[x[0] - lo])); break; } } }
       return;
     }
@@ -188,8 +202,13 @@
   // Never change the list this returns.
   // The list is kept on p.r itself under a symbol: JSON, Object.keys and for...in never see a symbol key, and reading it
   // is quicker than a WeakMap. Nothing copies a p.r object with Object.assign (that would carry the list along).
-  const RKS = Symbol('rkeys');
-  const RK = { get: (r) => r[RKS] || undefined, set: (r, k) => { r[RKS] = k; }, delete: (r) => { if (r[RKS]) r[RKS] = null; } };
+  const RKS = Symbol('rkeys'), FDS = Symbol('feuds'), NOFD = [];
+  const RK = { get: (r) => r[RKS] || undefined, set: (r, k) => { r[RKS] = k; }, delete: (r) => { if (r[RKS]) r[RKS] = null; if (r[FDS]) r[FDS] = null; } };
+  // The ties that are feuds (r[4] set), out of that list in the same order, kept the same way: most people have none, and
+  // the weekly look asks everyone. Whoever starts or ends a feud calls ST.fdDirty(p); a tie dropped or put anew does too.
+  ST.feuds = (p) => { const r = p.r; let f = r[FDS]; if (!f) { f = NOFD; const k = ST.rkeys(p); for (let i = 0; i < k.length; i++) if (r[k[i]][4]) { if (f === NOFD) f = []; f.push(k[i]); } r[FDS] = f; } return f; };
+  ST.fdDirty = (p) => { if (p.r[FDS]) p.r[FDS] = null; };
+  ST.fdPeek = (p) => p.r[FDS] || null; // for the cache check
   ST.rkeys = (p) => { const r = p.r; let k = r[RKS]; if (!k) r[RKS] = k = Object.keys(r); return k; };
   ST.rkDirty = (p) => { RK.delete(p.r); };
   ST.rkKept = (p, k) => { RK.set(p.r, k); }; // (a new list, smallest id first, without those just dropped)
