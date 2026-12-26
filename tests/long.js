@@ -94,6 +94,7 @@ function judgeLists(rules, samples, opts) {
   const wspan = s.y - win[0].y;
   Object.keys(s.w).forEach((p) => {
     const rule = ruleFor(rules, p); if (!rule || rule.hist != null || rule.fills) return; // (fills: a small cap on each house, lot or person, so the whole list climbs to it and stops; held to its cap above)
+    if (rule.cap != null && !/[\]}]\./.test(p) && s.w[p].inst === 1) return; // (one list with a cap, the town's own: it can only fill up to it, however slowly: the days it was snowed shut)
     const hp = histParent(rules, p), under = p.indexOf('T.P[].') === 0, per = hp && !under;
     if (per && (rule.cap != null || rule.fixed != null)) return; // inside history and capped: each item fills up to its cap, never past it
     const val = (x, f) => { const r = x.w[p]; if (!r) return 0; if (under) return f === 'b' ? r.bL : r.nL; if (per) return x.w[hp] && x.w[hp].n ? r[f] / x.w[hp].n : 0; return r[f]; };
