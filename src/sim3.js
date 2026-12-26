@@ -625,9 +625,9 @@
     const is = c.issues.find((i) => i.next <= C.day); if (!is || c.seats.length < 3) return;
     const ay = [], nay = [];
     const fight = is.k === 'taxbreak' ? millFight(is, hall) : -1;
-    // (S6-B, R22: someone holding a secret over them. S11-B, R80: what the Ledger said moves those who could go either way,
+    // (S12-C, D36: a house that leans the other way pulls, by 5 at most. S6-B, R22: someone holding a secret over them. S11-B, R80: what the Ledger said moves those who could go either way,
     // by 5 at most; the vote names the editorial only when it turned somebody.)
-    let edE = -1; c.seats.map(P).forEach((p) => { const s0 = stance(p, is.k), s = s0 + ST.X.promiseLean(p, is.k) + ST.pressLean(p, is.k) + (rnd() - 0.5) * 30, n = ST.edLean(is, s0); if (n && (s + n > 0) !== (s > 0)) edE = ST.X.hold(is.ede); (s + n > 0 ? ay : nay).push(p.id); });
+    let edE = -1; c.seats.map(P).forEach((p) => { const s0 = stance(p, is.k), s = s0 + ST.X.promiseLean(p, is.k) + ST.pressLean(p, is.k) + ST.homeLean(p, is.k, s0) + (rnd() - 0.5) * 30, n = ST.edLean(is, s0); if (n && (s + n > 0) !== (s > 0)) edE = ST.X.hold(is.ede); (s + n > 0 ? ay : nay).push(p.id); });
     const pass = ay.length > nay.length;
     const vx = { k: is.k, ay: ay, nay: nay, pass: pass ? 1 : 0, n: is.tries + 1 };
     if (is.at) vx.at = is.at; if (is.by != null && is.at) vx.by = is.by; if (is.who != null) { vx.who = is.who; vx.hk = is.hk; } // (S11-A)

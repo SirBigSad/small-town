@@ -412,6 +412,19 @@
     hedge: (e, F) => F.p(e.w[0]) + ' planted a hedge along the ' + ((e.x && e.x.ln) || 'neighbors’') + ' side.'
   });
   Object.assign(CAT, { seen: 'gossip', witness: 'trouble', alibi: 'trouble', pressed: 'trouble', letoff: 'trouble', hedge: 'trouble' });
+  // Stage S12-C (D33, D36): half of a private talk caught, and a talk that changed a mind (a, b: what they thought, and now).
+  Object.assign(TXT, {
+    misheard: (e, F) => F.p(e.w[0]) + ' heard half of what ' + F.p(e.w[1]) + ' said to ' + F.p(e.w[2]) + (e.p >= 0 && ST.T.L[e.p] ? ' at ' + ST.plName(ST.T.L[e.p], e.d) : '') + '.',
+    changedmind: (e, F) => { const x = e.x, k = ST.issueW(x), by = F.p(e.w[1]), w = F.p(e.w[0]); return Math.abs(x.b) < Math.abs(x.a) ? w + ' isn’t so sure about ' + k + ' since talking to ' + by + '.' : x.a === 0 ? w + (x.b > 0 ? ' has come round to ' : ' has turned against ') + k + ' since talking to ' + by + '.' : w + (x.b > 0 ? ' is surer than ever about ' : ' is more set than ever against ') + k + ' since talking to ' + by + '.'; }
+  });
+  Object.assign(CAT, { misheard: 'gossip', changedmind: 'town' });
+  // Who a story is about, for the screens: a wrong one that somebody made out of half a talk (r.ab empty) is about those
+  // it names.
+  ST.storyOf = (r) => (r.ab.length || !r.v[0] || r.v[0].tw !== 2 ? r.ab : r.v[0].w);
+  // The question k in words, as it stood lately: which spot, or whom (ST.issueW).
+  ST.askW = (k) => { const T = ST.T, is = T.council.issues.find((i) => i.k === k); if (is) return ST.issueW(is); if (k === 'guardrail' || k === 'honor') for (let i = T.E.length - 1; i >= 0; i--) { const e = T.E[i]; if (e.k === 'vote' && e.x.k === k) return ST.issueW(e.x); } return ST.issueW({ k: k }); };
+  // What someone thinks of a question, in words: "all for it", "not sure".
+  ST.viewW = (v) => ['dead against it', 'against it', 'not sure', 'for it', 'all for it'][v + 2];
   // Stage S6-C (R27, R28): what the town calls someone, and its characters.
   // A tag in words: "The one who set the Dollar Barn fire" (long) and "The fire." (short, for talk). t: p.tag.
   const TAGW = {
@@ -1244,6 +1257,8 @@
     alibi: (e, p) => (mine(e, p) ? 'They asked where I was that night. Good thing I wasn’t alone.' : ''),
     pressed: (e, p) => (e.w[1] === p.id ? nm1(e.w[0]) + ' came to see me again. I did what ' + (P(e.w[0]) ? ST.pro(P(e.w[0]), 'he') : 'they') + ' wanted. I can’t look at myself.' : mine(e, p) ? nm1(e.w[1]) + ' knows what’s good for ' + (P(e.w[1]) ? ST.pro(P(e.w[1]), 'him') : 'them') + '.' : ''),
     letoff: (e, p) => (mine(e, p) ? 'Got pulled over. Got a ride home instead. Won’t happen again.' : e.w[1] === p.id ? 'Drove ' + nm1(e.w[0]) + ' home tonight. Didn’t write it up.' : ''),
+    misheard: (e, p) => (mine(e, p) ? 'Caught a word or two between ' + nm1(e.w[1]) + ' and ' + nm1(e.w[2]) + '. It doesn’t take much to fill in the rest.' : ''),
+    changedmind: (e, p) => (mine(e, p) ? 'Talked to ' + nm1(e.w[1]) + ' about ' + ST.issueW(e.x) + '. ' + (Math.abs(e.x.b) < Math.abs(e.x.a) ? 'I’m not so sure now.' : e.x.b > 0 ? 'I’m for it.' : 'I’m against it.') : ''),
     hedge: (e, p) => (mine(e, p) ? 'The hedge went in today. Let them look at that.' : ''),
     tagdropped: (e, p) => (mine(e, p) ? 'Somebody called me by my name today. Just my name.' : ''),
     newchar: (e, p) => (mine(e, p) ? 'Somebody said I was getting to be the new ' + (e.x && e.x.was != null && P(e.x.was) ? nm1(e.x.was) : (ST.CHARW[e.x && e.x.k] || 'character').replace(/^the /, '')) + '. I laughed. Then I thought about it.' : ''),
@@ -1597,6 +1612,7 @@
   const weigh = (v, c, pr) => {
     const T = ST.T, r = v.r[c.id], out = [];
     out.push(pr ? [ST.clamp(ST.stance(v, pr[0]) * pr[1] / 6, -12, 12), 'likes that ' + he(c) + '’s ' + PROMW(pr), 'against what ' + c.fn + '’s running on'] : [0, '', '']);
+    out.push([ST.viewPts ? ST.viewPts(v, pr) : 0, 'came round to ' + (pr ? D.ISSUES[pr[0]] : ''), 'set against what ' + c.fn + '’s running on']);
     out.push([X.owes(v, c) ? 10 : 0, 'owes ' + c.fn + ' a favor', '']);
     out.push([X.lean(v) !== 'swing' && X.lean(v) === X.lean(c) ? 5 : 0, 'thinks like ' + c.fn, '']);
     out.push([r ? ST.clamp(r[1] / 4, -15, 15) : 0, 'trusts ' + c.fn, 'doesn’t trust ' + c.fn]);
@@ -1652,13 +1668,13 @@
   };
   // ---- how a rumor travelled: each version, who believes it, who most likely told them, and who hasn't heard
   ST.trail = (r) => {
-    const T = ST.T, vers = [{ i: 0, v: r.v[0], who: [] }], gi = r.v.map((v, i) => (v.tw === 2 ? vers.push({ i: i, v: v, who: [] }) - 1 : 0));
+    const T = ST.T, vers = [{ i: 0, v: r.v[0], who: [] }], gi = r.v.map((v, i) => (v.tw === 2 && i > 0 && v.w.join() !== r.v[0].w.join() ? vers.push({ i: i, v: v, who: [] }) - 1 : 0));
     // Retellings that only changed the wording are the true story; a wrong story (the wrong person named) is its own group.
     Object.keys(r.kn).forEach((k) => { const id = +k, q = P(id), ver = r.kn[k]; if (!q || q.d || !here(q) || gi[ver] == null) return; vers[gi[ver]].who.push(id); });
     // Nobody wrote down who told whom. The trail is rebuilt the likeliest way: starting from those it is about (or whoever bent
     // the story), each next person is the one closest to someone who already knew. The list comes out in that order.
     vers.forEach((x) => {
-      const root = x.i === 0 ? x.who.filter((id) => r.ab.indexOf(id) >= 0) : x.v.by >= 0 && P(x.v.by) ? [x.v.by] : [];
+      const root = x.i === 0 && x.v.tw !== 2 ? x.who.filter((id) => r.ab.indexOf(id) >= 0) : x.v.by >= 0 && P(x.v.by) ? [x.v.by] : [];
       const left = x.who.filter((id) => root.indexOf(id) < 0).sort((a, b) => a - b), best = {}, out = root.filter((id) => x.who.indexOf(id) >= 0).map((id) => ({ id: id, from: -1, own: 1 }));
       const score = (q, o) => ST.aff(P(q), P(o)) + ST.hash(q, o, r.i) * 12;
       const see = (o) => { left.forEach((q) => { const s = score(q, o); if (!best[q] || s > best[q][0]) best[q] = [s, o]; }); };
@@ -1672,7 +1688,7 @@
     });
     // Who it matters to most and hasn't heard: husbands and wives, then family, of the people it is about.
     // Each one keeps whose family they are (of), so the label reads "Son of Glenn", not a tie to someone else in the story.
-    const near = [], of = {}; r.ab.map(P).filter((p) => p).forEach((p) => { [p.sp].concat(p.pa, p.kids).forEach((id) => { if (id >= 0 && P(id) && here(P(id)) && ST.age(P(id)) >= 14 && near.indexOf(id) < 0 && r.ab.indexOf(id) < 0) { near.push(id); of[id] = p.id; } }); });
+    const near = [], of = {}; ST.storyOf(r).map(P).filter((p) => p).forEach((p) => { [p.sp].concat(p.pa, p.kids).forEach((id) => { if (id >= 0 && P(id) && here(P(id)) && ST.age(P(id)) >= 14 && near.indexOf(id) < 0 && r.ab.indexOf(id) < 0) { near.push(id); of[id] = p.id; } }); });
     return { vers: vers, waiting: near.filter((id) => r.kn[id] == null), of: of, n: Object.keys(r.kn).filter((k) => P(+k) && here(P(+k))).length };
   };
   ST.rumorFor = (evId) => (ST.T.R || []).find((r) => r.ev === evId && !r.dead) || null;
@@ -1680,7 +1696,7 @@
   // ---- everything only you know, all in one place
   ST.secrets = (now) => {
     const T = ST.T, out = { rumors: [], loans: [], favs: [], wills: [], cases: [], babies: [], low: [] };
-    (T.R || []).forEach((r) => { if (r.pub || r.dead || r.k === 'health' || !r.ab.some((id) => P(id) && here(P(id)))) return; const e = T.ei[r.ev]; if (e && !ST.visible(e, now)) return; out.rumors.push(r); });
+    (T.R || []).forEach((r) => { if (r.pub || r.dead || (r.k === 'health' && r.ab.length) || !ST.storyOf(r).some((id) => P(id) && here(P(id)))) return; const e = T.ei[r.ev]; if (e && !ST.visible(e, now)) return; out.rumors.push(r); });
     out.rumors.sort((a, b) => (a.k === 'affair' ? 0 : 1) - (b.k === 'affair' ? 0 : 1) || b.born - a.born);
     (T.D || []).forEach((d) => { if (!d.paid && !d.bad && P(d.a) && P(d.b) && here(P(d.b))) out.loans.push(d); });
     T.live.map(P).forEach((p) => {
@@ -1698,7 +1714,7 @@
     return out;
   };
   // Who a secret would hurt: the people it is about, and their husbands and wives who don't know yet.
-  ST.hurts = (r) => { const out = []; r.ab.map(P).filter((p) => p && here(p)).forEach((p) => { out.push(p.id); if (p.sp >= 0 && P(p.sp) && here(P(p.sp)) && r.ab.indexOf(p.sp) < 0 && out.indexOf(p.sp) < 0) out.push(p.sp); }); return out; };
+  ST.hurts = (r) => { const out = []; ST.storyOf(r).map(P).filter((p) => p && here(p)).forEach((p) => { out.push(p.id); if (p.sp >= 0 && P(p.sp) && here(P(p.sp)) && r.ab.indexOf(p.sp) < 0 && out.indexOf(p.sp) < 0) out.push(p.sp); }); return out; };
 
   // ---- "while you were away", as a short paragraph in the voice of the daily digest
   const spanWords = (hrs) => { const d = Math.round(hrs / 24); if (hrs < 36) return hrs < 20 ? cap(nw(Math.max(2, hrs))) + ' hours' : 'A day'; if (d < 12) return cap(nw(d)) + ' days'; if (d < 45) return cap(nw(Math.round(d / 7))) + ' weeks'; if (d < 330) return cap(nw(Math.round(d / 30))) + ' months'; const y = Math.round(d / 365); return y <= 1 ? 'A year' : cap(nw(y)) + ' years'; };
@@ -1865,7 +1881,8 @@
   ST.wantedLine = (w) => { const l = ST.T.L[w.pl], a = /^[aeiou]/.test(w.role) ? 'an ' : 'a '; return 'No ' + w.role + ' at ' + ST.plName(l) + (w.mo >= 24 ? ', ' + nw(Math.floor(w.mo / 12)) + ' years now.' : w.mo >= 12 ? ', more than a year now.' : w.mo >= 2 ? ', ' + ORDW[w.mo + 1] + ' month running.' : '. ' + cap(a) + w.role + ' is wanted.'); };
 
   // ---- where people stand on what the council has open
-  ST.standOn = (p, k) => { const T = ST.T, s = ST.stance(p, k) + (T.W && X.promiseLean ? X.promiseLean(p, k) : 0), dir = s > 10 ? 1 : s < -10 ? -1 : 0; return { s: s, dir: dir, why: dir ? ST.stanceWhy(p, k, dir, true) : 'could go either way' }; };
+  // (S12-C, D36: a grown-up off the council stands where their view does, which talk moves; a council member votes their own.)
+  ST.standOn = (p, k) => { const T = ST.T; if (ST.viewOf && T.council.seats.indexOf(p.id) < 0) { const v = ST.viewOf(p, k), d = Math.sign(v); return { s: v * 15, dir: d, view: v, why: d ? ST.stanceWhy(p, k, d, true) : 'could go either way' }; } const s = ST.stance(p, k) + (T.W && X.promiseLean ? X.promiseLean(p, k) : 0), dir = s > 10 ? 1 : s < -10 ? -1 : 0; return { s: s, dir: dir, why: dir ? ST.stanceWhy(p, k, dir, true) : 'could go either way' }; };
   ST.townSplit = (k) => {
     const out = { yes: 0, no: 0, torn: 0 }, wy = {}, wn = {}, top = (o) => Object.keys(o).sort((x, y) => o[y] - o[x] || (x < y ? -1 : 1))[0] || '';
     ST.T.live.map(P).filter((p) => ST.age(p) >= 18).forEach((p) => { const st = ST.standOn(p, k); if (st.dir > 0) { out.yes++; wy[st.why] = (wy[st.why] || 0) + 1; } else if (st.dir < 0) { out.no++; wn[st.why] = (wn[st.why] || 0) + 1; } else out.torn++; });

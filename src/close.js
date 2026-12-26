@@ -931,7 +931,7 @@
   const adultW = (t) => (ST.W && ST.W.adult ? ST.W.adult(t) : t);
   // A record's own name, so a screen can open the same talk again after older ones have been let go.
   Z.tkKey = (r) => r.slice(0, 7).join('.');
-  Z.tkFind = (T, key) => { const L = T.tk || []; for (let i = L.length - 1; i >= 0; i--) if (Z.tkKey(L[i]) === key) return L[i]; return null; };
+  Z.tkFind = (T, key) => { const L = T.tk || []; for (let i = L.length - 1; i >= 0; i--) if (Z.tkKey(L[i]) === key) return L[i]; for (let i = T.E.length - 1; i >= 0; i--) { const e = T.E[i]; if (e.k === 'misheard' && e.x.tk && Z.tkKey(e.x.tk) === key) return e.x.tk; } return null; }; // (one that was half heard is kept with its event, S12-C)
   const tkOut = (r, now) => r[0] < now.day || (r[0] === now.day && r[1] <= now.hour);
   // Who was at it: the two, or the circle's members (as they are now, the living and here).
   Z.tkWho = (T, r) => { if (r[4] >= 0) return [r[3], r[4]]; const g = T.G[r[9]], m = g ? g.m.filter((id) => id !== r[3] && ST.here(T.P[id])) : []; return [r[3]].concat(m); };
@@ -962,6 +962,7 @@
       case 'worry': return 'what’s worrying ' + T.P[r[3]].fn;
       case 'event': return evAbout(T, x);
       case 'place': return ST.D.EVER[x] ? ST.D.EVER[x].n : 'this and that';
+      case 'issue': return ST.askW(x[0]);
       case 'weather': return 'the weather';
     }
     return 'this and that';
@@ -992,6 +993,41 @@
     fix: [['What are you building?', 'A mess, so far.'], ['Third trip in today.', 'What did you forget?', 'What size it was.'], ['You could just call somebody.', 'And tell them what? That I can’t?']],
     garden: [['Tomatoes in yet?', 'Too early.', 'You say that every year.'], ['Something’s eating my beans.', 'Rabbits.', 'I know it’s rabbits. I’ve met them.'], ['You want some zucchini?', 'Nobody wants zucchini.', 'I’ll leave it on your porch.']],
     supper: [['What are you bringing?', 'Deviled eggs. What are you bringing?', 'Deviled eggs.'], ['Who made that casserole?', 'Nobody will say.'], ['How many hams is too many?', 'We’ll find out Sunday.']]
+  };
+  // What people say for (first) and against (second) a question before the council (D36), by its code.
+  const ISSG = [['I’d vote for it tonight.', 'It’s overdue, if you ask me.', 'I don’t see what’s so bad about it.', 'Somebody has to get something done around here.'], ['I’d vote no tonight.', 'I don’t like it. I can’t say it any plainer.', 'Nobody asked me, but no.', 'We got along without it this long.']];
+  const ISSL = {
+    '': [['It’s time we did something about it.', 'I’m for it. I’ve thought about it.'], ['We’ve done fine without it.', 'I’m against it. I’ve thought about it.']],
+    stoplight: [['I nearly got hit at Main and Church again. Put the light in.', 'A light costs less than a funeral.'], ['One light, and people will sit there with nobody coming.', 'We have eyes. We can look both ways.']],
+    levy: [['The school roof leaks. Pay for it.', 'Those books are older than the teacher. Vote the money.'], ['My taxes went up already. The school can wait.', 'Every year the school needs more. Where does it stop?']],
+    taxbreak: [['Give the mill its break. No mill, no town.', 'If the mill goes, there won’t be any taxes to argue about.'], ['I pay my taxes. The mill can pay its own.', 'They’ll take the break and leave anyway.']],
+    curfew: [['Nothing good happens to a kid after eleven at night.', 'Send them home. We were all in bed by then.'], ['They’re kids. Let them be out.', 'I don’t want the police telling my kids when to go to bed.']],
+    levee: [['One more wet spring and Creek Rd is a lake. Build it.', 'I’ve carried enough wet furniture. Build the levee.'], ['That’s a lot of money for a pile of dirt.', 'The creek goes where it wants. Always has.']],
+    dollar: [['I’d like to buy soap without driving to Milford.', 'Some of us have to count. Let them open.'], ['You let one of those in and Main St is done.', 'It’ll be cheap till everybody else closes.']],
+    park: [['That slide is older than I am. Buy a new one.', 'Little ones need somewhere to go.'], ['The swings still swing.', 'We need roads before we need a slide.']],
+    deputy: [['One deputy can’t be everywhere. Hire another.', 'I called about a noise and it took an hour. Hire somebody.'], ['Another badge is another truck and another radio. No.', 'What’s he going to do all day? Write me a ticket?']],
+    pool: [['Kids swim in that creek. Give them a pool.', 'A pool would keep them busy all summer.'], ['Do you know what a pool costs to fill?', 'We have a creek.']],
+    sundays: [['If I want a beer on Sunday, that’s between me and Sunday.', 'People just drive to Milford for it. Let them buy it here.'], ['Six days is enough to buy a bottle.', 'Leave us one quiet day.']],
+    bypass: [['If the cars go around, so does the money. Fight it.', 'My cousin’s town got a bypass. There’s nothing left of it.'], ['Let the trucks go around. I’d like to sleep.', 'The state will build it whatever we say.']],
+    sidewalks: [['Somebody’s going to break a hip out there. Pour the concrete.', 'I’d like to walk to church without a flashlight.'], ['That’s what the road is for.', 'It’s a lot of concrete for four people out walking.']],
+    siren: [['You get four minutes with a siren. You get none without.', 'I want to hear it coming. Buy the siren.'], ['The sky tells you. Look up.', 'It’ll go off by mistake and scare everybody to death.']],
+    merge: [['You lose the school, you lose the town.', 'I’m not putting a six-year-old on a bus to Milford.'], ['Milford has a science lab. We have a sink.', 'We can’t keep a school open for so few kids.']],
+    masks: [['It’s a piece of cloth. Wear it.', 'My mother’s eighty. Please, just wear it.'], ['Nobody’s telling me what to put on my face.', 'If you’re scared, stay home. I’m working.']],
+    fireworks: [['What’s the Fourth without fireworks?', 'Twenty minutes a year the whole town looks the same way. Pay for it.'], ['That’s money we light on fire.', 'My dog hides in the tub till the sixth.']],
+    leash: [['Tie the dog up. It’s not much to ask.', 'I’m tired of being chased on my own street.'], ['A dog wants to run. That’s a dog.', 'Mine never hurt anybody. Why should he pay for yours?']],
+    trucks: [['Those trucks shake my dishes. Send them around.', 'A kid on a bike and a log truck. Think about that.'], ['The trucks buy gas and lunch. Leave them be.', 'Where are they supposed to go?']],
+    chickens: [['It’s a chicken. It’s not a tiger.', 'I’d like a fresh egg in the morning. Who does that hurt?'], ['You haven’t lived next door to a rooster.', 'If I wanted a farm, I’d have bought one.']],
+    tower: [['I have to stand on the porch to get one bar. Build it.', 'I’d like a phone that works in my own kitchen.'], ['Not next to the school. Put it somewhere else.', 'I don’t want to look at that thing every day.']],
+    noise: [['Ten o’clock is late enough. People work.', 'I hear their music through my pillow.'], ['It’s a town, not a library.', 'Friday night is allowed to be loud.']],
+    taxup: [['The town’s broke. Somebody has to pay for the plow.', 'You want the road fixed? That’s how it gets fixed.'], ['I can’t pay any more. I can’t.', 'Tell them to spend less first.']],
+    taxdown: [['It’s our money. Give some of it back.', 'My tax bill is bigger than my truck payment. Cut it.'], ['Cut the taxes and see who plows your street.', 'You’ll save forty dollars and lose the library.']],
+    eyesore: [['That porch has been falling down for ten years. Make them fix it.', 'I have to look at it every morning. Fix it or sell it.'], ['Some people can’t afford paint. Leave them alone.', 'It’s their house. It can fall down if they want.']],
+    cleanup: [['I used to fish that creek. Make them clean it up.', 'The mill made the mess. The mill can clean it.'], ['Push them hard enough and they’ll close.', 'It’s a mill. It’s never going to be clean.']],
+    buyout: [['They’ve been flooded twice. Let them out of there.', 'Buy the houses. It’s cheaper than bailing them out again.'], ['They knew where the creek was when they moved in.', 'My taxes aren’t for buying other people’s houses.']],
+    keepit: [['They keep taking things. This time we say no.', 'If we don’t fight, it’s gone. And it won’t come back.'], ['You can’t fight the county. We’ve tried.', 'That’s money we’d spend to lose anyway.']],
+    guardrail: [['How many more before they put a rail up?', 'I know who we lost there. Put the rail up.'], ['People could slow down. That’s free.', 'You can’t put a rail around every bend in the county.']],
+    honor: [['People ought to remember. A name on a sign is not much.', 'It’s been earned. Put the name up.'], ['There were others who did as much. What about them?', 'It’s been called what it’s called my whole life.']],
+    police: [['Somebody from outside ought to look at it. That’s only fair.', 'Some people get a ride home. Some get a night in jail. Ask why.'], ['We don’t need strangers going through our business.', 'They do a hard job. Let them do it.']]
   };
   // A worry told to someone trusted: what they said, what they got back, and one more. o: who it is about.
   const WOR = {
@@ -1044,7 +1080,7 @@
   Z.talk = (T, r, now) => {
     now = now || { day: T.day, hour: 23 };
     const P = T.P, a = P[r[3]], grp = r[4] < 0 ? T.G[r[9]] : null, who = Z.tkWho(T, r), others = grp ? who.slice(1).map((id) => P[id]) : [], x = r[8], bits = r[7], B0 = ST.TKB;
-    const b = grp ? (r[5] === 'news' && P[x] && x !== a.id ? P[x] : others.length ? others[Math.floor(Z.h('tkb', r[0], r[3]) * others.length)] : null) : P[r[4]];
+    const b = grp ? (r[5] === 'news' && P[x] && x !== a.id ? P[x] : r[5] === 'issue' && P[x[5]] ? P[x[5]] : others.length ? others[Math.floor(Z.h('tkb', r[0], r[3]) * others.length)] : null) : P[r[4]];
     const L = [], out = { r: r, a: a, b: b, others: others, group: grp, pl: r[2], when: Z.tkWhen(r, now), about: Z.tkAbout(T, r), topic: '', ev: -1, lines: L, after: [] };
     if (!b) { out.topic = 'Small talk'; L.push({ w: -1, t: 'Nobody from that table is around to ask.' }); return out; }
     const TR = ST.D.TR, h = (k) => Z.h('tk', r[0], r[1], r[3], r[4], k), pick = (arr, k) => arr[Math.floor(h(k) * arr.length)], pro = ST.pro;
@@ -1089,6 +1125,19 @@
         three(ia && ib ? pick([['I keep going over it.', 'So do I.'], ['Some time we’ve had.', 'I’m still thinking about it.']], 1) : ct === 'loss' ? pick([['I was sorry to hear.', 'Thank you. It means something.'], ['How are you holding up?', 'One day at a time.']], 1) : ct === 'trouble' ? pick([['I heard what happened. Are you all right?', 'I will be.'], ['I won’t ask.', 'Good. Don’t.']], 1) : e.m >= 3 && (ct === 'love' || ct === 'family' || ct === 'school') ? pick([['I heard. I’m happy for you.', 'Thank you. It hasn’t sunk in yet.'], ['So it’s true?', 'It’s true.', 'Well, how about that.']], 1) : pick([['I heard about it. How are you?', 'Ask me next week.'], ['Everybody’s talking about you.', 'They’ll find something else by Friday.']], 1), o, me);
       } else ST.talk(a, b, { day: r[0], hour: r[1], min: 0 }, 0, { ev: e.i }).lines.forEach((l) => L.push(l));
       out.after.push({ t: 'Nothing changed. They both knew already.', sec: 0 });
+    } else if (r[5] === 'issue') {
+      // What the council is about to vote on, or somebody is running on (S12-C, D36): what each of them thought, and
+      // whether one came away thinking otherwise. x: [question, a's view, b's view, who changed or -1, what now].
+      const k = x[0], w = ST.askW(k), I = ISSL[k] || ISSL[''], m = P[x[3]], side = (v, n) => { const l = h(n + 'g') < 0.7 ? I[v > 0 ? 0 : 1] : ISSG[v > 0 ? 0 : 1]; return l[Math.floor(h(n) * l.length)]; }, va = x[1], vb = x[2]; out.topic = 'The vote'; out.ev = -1;
+      S(a, va ? side(va, 'is1') : pick(['I can’t make up my mind about ' + w + '.', 'What do you think about ' + w + '?', 'I go back and forth on ' + w + '.'], 'is0'));
+      if (!vb) S(b, va ? pick(['Maybe. I haven’t decided.', 'I can see it both ways.', 'Ask me the night of the vote.'], 'is2') : pick(['Same here.', 'I was hoping you’d know.'], 'is2'));
+      else if (va && (va > 0) === (vb > 0)) { const s2 = side(vb, 'is3'); S(b, s2 === L[0].t || side(va, 'is1') === s2 ? pick(['That’s what I’ve been saying.', 'You and me both.'], 'is4') : s2); }
+      else S(b, side(vb, 'is3'));
+      // (The one who comes round has heard both sides first.)
+      if (m === b) S(a, va ? pick(['Think about it, though.', 'I’m only telling you how it looks to me.', 'Ask anybody who’d have to live with it.'], 'is7') : pick(['Is it that simple, though?', 'I keep hearing the other side of it, too.'], 'is7'));
+      if (m) { const o = m === a ? b : a, to = x[4], was = m === a ? va : vb, soft = Math.abs(to) < Math.abs(was), away = ((to - was) > 0) !== ((m === a ? vb : va) - was > 0) || was === (m === a ? vb : va); S(m, away ? pick(['If you’re on that side of it, maybe I’m on the other.', 'Funny. The more you talk, the less I agree.'], 'is5') : soft ? pick(['Huh. I hadn’t thought of it that way.', 'You may have a point.', 'I don’t know. Maybe I’ve had it wrong.'], 'is5') : was === 0 ? pick(['All right. You’ve talked me into it.', 'When you put it like that, I’m with you.'], 'is5') : pick(['I was already leaning that way. Now I’m sure.', 'That settles it for me.'], 'is5'));
+        aft(m.fn + ' was ' + ST.viewW(was) + '. Now ' + pro(m, 'he') + '’s ' + ST.viewW(to) + '.', 0); if (away) aft(pro(m, 'He') + ' doesn’t much like agreeing with ' + o.fn + '.', 1); }
+      else { if ((va > 0 && vb < 0) || (va < 0 && vb > 0)) S(a, pick(['We’ll see how they vote.', 'Well. That’s why they count hands.', 'We’re not going to settle it here.'], 'is6')); aft('Nobody changed their mind.', 0); }
     } else if (r[5] === 'weather') { out.topic = 'The weather'; three(pick(SKY[x] || SKY[0], 1), a, b); }
     else if (r[5] === 'place') { out.topic = 'The usual talk'; three(pick(EVERL[x] || SKY[0], 1), a, b); }
     else {
@@ -1111,6 +1160,7 @@
       const v = u.kn[b] != null ? u.v[u.kn[b]] : null, s = v && T.P[v.w[0]], t = o.lines.map((l) => l.t).concat(o.after.map((l) => l.t)).join(' ');
       if (s && !hushR(T, u) && r[5] === 'news' && t.indexOf(s.fn) < 0 && t.indexOf(s.ln) < 0) return 'news that never names ' + ST.full(s);
     }
+    if (r[5] === 'issue' && (Math.abs(r[8][1]) > 2 || Math.abs(r[8][2]) > 2 || (r[8][3] >= 0 && r[8][3] !== o.a.id && r[8][3] !== o.b.id))) return 'a mind changed by somebody who was not there';
     if (r[4] >= 0 && r[5] !== 'small' && (r[0] - T.P[r[3]].b < 13 * 365 || r[0] - T.P[r[4]].b < 13 * 365)) return 'a child in a talk about ' + r[5];
     return null;
   };

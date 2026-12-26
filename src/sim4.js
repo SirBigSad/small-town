@@ -216,9 +216,10 @@
   }
   // A secret that has come out (half the town heard it, the spouse confronted them, the thief was convicted)
   // stops being something only the player knows. Older saves are repaired the same way when they open.
-  X.out = (evId) => { const e = ST.T.ei[evId]; if (e && e.x && e.x.s) e.x.s = 0; };
+  // (A half-heard talk, S12-C: the wrong story it started may go round the whole town; what was really said does not.)
+  X.out = (evId) => { const e = ST.T.ei[evId]; if (e && e.x && e.x.s && e.k !== 'misheard') e.x.s = 0; };
   const tidyOut = (T) => {
-    const out = (i) => { const e = T.ei[i]; if (e && e.x && e.x.s) { e.x.s = 0; noted('secretout', ['E[].x.s']); } };
+    const out = (i) => { const e = T.ei[i]; if (e && e.x && e.x.s && e.k !== 'misheard') { e.x.s = 0; noted('secretout', ['E[].x.s']); } };
     T.R.forEach((r) => { if (r.pub) out(r.ev); });
     (T.cases || []).forEach((c) => { if (c.fixed || (c.verdict && c.def === c.cu)) out(c.ev); });
   };

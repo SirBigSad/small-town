@@ -639,8 +639,10 @@
   // the same list the town's own talk is picked from (ST.placeTopics, sim14.js). Never a secret. Display only.
   W.placeTalk = (l, day) => W.cache('ptalk:' + l.i, () => {
     const T = ST.T, L = ST.placeTopics && ST.Z && ST.Z.evAbout ? ST.placeTopics(l.i, day) : [], out = { news: [], ever: '' }, seen = {};
-    L.forEach((o) => { const e = o.ev >= 0 ? T.ei[o.ev] : null; if (!e || ST.hushed(e)) return; const t = ST.Z.evAbout(T, e.i); if (seen[t]) return; seen[t] = 1; out.news.push({ ev: e.i, t: cap(t), s: t }); });
-    out.ever = ST.list(L.filter((o) => o.ev < 0).map((o) => ST.D.EVER[o.x].n)); return out;
+    // (S12-C, D36: in the month before a vote the question itself comes first. ev -1 when nothing on record brought it up.)
+    L.forEach((o) => { if (o.s !== 'issue') return; const t = (o.race ? 'the election, and ' : 'the vote on ') + ST.askW(o.k); out.news.push({ ev: o.ev, is: 1, race: o.race, d: o.d, t: cap(t), s: t }); });
+    L.forEach((o) => { if (o.s === 'issue') return; const e = o.ev >= 0 ? T.ei[o.ev] : null; if (!e || ST.hushed(e)) return; const t = ST.Z.evAbout(T, e.i); if (seen[t]) return; seen[t] = 1; out.news.push({ ev: e.i, t: cap(t), s: t }); });
+    out.ever = ST.list(L.filter((o) => o.ev < 0 && o.s !== 'issue').map((o) => ST.D.EVER[o.x].n)); return out;
   });
   // A big number in words: exact under 100, then to the nearest ten, then two figures ("something like 64,000"); a count
   // that can only say "at least" is rounded down, so it stays true.
@@ -823,7 +825,9 @@
       ST.comingUp(now, 7).filter((x) => !x.sec && !x.tn).forEach((x) => lines.push({ text: 'Coming up ' + (ST.whenWord ? ST.whenWord(x.d - now.day, x.d) : ST.dateStr(x.d)).toLowerCase() + ': ' + W.plainNames(x.t), pose: 'point', act: 'go', arg: 'coming', label: 'Coming up' }));
       // What they are talking about at the diner, the salon or the bar this week (S12-B, D32): only what the whole town may
       // know (W.placeTalk leaves out every secret), and never hard news.
-      T.L.filter((l) => (l.k === 'diner' || l.k === 'salon' || l.k === 'bar') && l.biz && !l.biz.closed).forEach((l) => { const x = W.placeTalk(l, now.day).news.find((o) => { const e = T.ei[o.ev]; return e && ST.printable(e) && !W.hushRoger(e) && ST.cat(e) !== 'loss' && !e.w.some((id) => P(id) && e.d - P(id).b < 6574); }); if (x) lines.push({ text: 'At ' + ST.plName(l) + ' they’re talking about ' + x.s + '.', pose: 'talk', act: 'place', arg: l.i, label: 'Listen in there' }); });
+      T.L.filter((l) => (l.k === 'diner' || l.k === 'salon' || l.k === 'bar') && l.biz && !l.biz.closed).forEach((l) => { const x = W.placeTalk(l, now.day).news.find((o) => { if (o.is) return true; const e = T.ei[o.ev]; return e && ST.printable(e) && !W.hushRoger(e) && ST.cat(e) !== 'loss' && !e.w.some((id) => P(id) && e.d - P(id).b < 6574); }); if (x) lines.push({ text: 'At ' + ST.plName(l) + ' they’re talking about ' + x.s + '.', pose: 'talk', act: 'place', arg: l.i, label: 'Listen in there' }); });
+      // A mind changed over the counter this week (S12-C, D36): what people say out loud about a vote is no secret.
+      { const m = (T.mc || []).filter((x) => x[4] >= now.day - 7 && x[4] < now.day && x[5] >= 0 && T.L[x[5]] && P(x[1]) && P(x[3]) && here(P(x[1]))).pop(); if (m) lines.push({ text: W.plainNames(ST.full(P(m[3]))) + ' got ' + W.plainNames(ST.full(P(m[1]))) + ' thinking again about ' + ST.askW(m[0]) + '.', pose: 'talk', act: 'place', arg: m[5], label: 'Where they talked' }); }
       if (!lines.length) return W.vary('roger:hush', QUIETDAY, n);
       // Each tap tells another true thing; one told in the last two weeks waits its turn (Y78).
       return W.vary('roger:tap', lines, n);
@@ -846,6 +850,8 @@
     const T = ST.T, S = ST.secrets(now), out = [];
     const add = (key, id, other, cat, text, w, more) => { if (id == null || !P(id) || !here(P(id))) return; out.push({ key: key, id: id, other: other != null && other >= 0 && P(other) ? other : -1, cat: cat, text: text, w: w, more: more || '' }); };
     S.rumors.forEach((r) => {
+      // A wrong story made out of half a talk (S12-C, D33): it says so, and who made it up.
+      if (!r.ab.length && r.v[0].tw === 2) { const w = r.v[0].w, e = T.ei[r.ev], n = Object.keys(r.kn).map(Number).filter((id) => P(id) && here(P(id))).length; add('r' + r.i, w[0], w[1], 'wrong', W.plainNames(ST.rumorText(r, 0, PLAIN)) + '. It isn’t true.' + (e && e.k === 'misheard' ? ' ' + P(e.w[0]).fn + ' heard half a talk and made up the rest.' : '') + (n > 1 ? ' ' + (n >= 20 ? 'Plenty of people' : W.numw(n) + ' people') + ' have heard it.' : ''), 3, 'Since ' + ST.year(r.born)); return; }
       if (r.k === 'drinking' && r.ab.every((id) => P(id).drink < 2)) return;
       if (r.k === 'hard') return; // (one card a house, below)
       const kn = Object.keys(r.kn).map(Number).filter((id) => P(id) && here(P(id)) && r.ab.indexOf(id) < 0).length;
@@ -2069,14 +2075,14 @@
 
   // E21: the secrets in chips. Your people first, then the biggest kinds: affairs, wrong convictions, other crimes, money,
   // health, family. The favourite children (most of the list) fold into one row of their own ('favs').
-  W.SECRETCATS = [['all', 'All'], ['affair', 'Affairs'], ['money', 'Money'], ['health', 'Health'], ['crime', 'Crimes'], ['home', 'Behind closed doors'], ['blood', 'Whose child'], ['family', 'Family']];
-  W.SECRETWORD = { affair: 'An affair', money: 'A money secret', health: 'A health secret', crime: 'A crime', blood: 'A family secret', family: 'A family secret', home: 'Behind closed doors' };
+  W.SECRETCATS = [['all', 'All'], ['affair', 'Affairs'], ['money', 'Money'], ['health', 'Health'], ['crime', 'Crimes'], ['home', 'Behind closed doors'], ['blood', 'Whose child'], ['family', 'Family'], ['wrong', 'Wrong stories']];
+  W.SECRETWORD = { wrong: 'A wrong story', affair: 'An affair', money: 'A money secret', health: 'A health secret', crime: 'A crime', blood: 'A family secret', family: 'A family secret', home: 'Behind closed doors' };
   // Who the other person on an opened secret is to it, in a word or two.
   // (The key is letters and a number: the letters are the kind of secret. S9 review: 'lo', a baby lost, once read as a loan.)
   W.secretKind = (s) => (/^[a-z]+/.exec(s.key) || [''])[0];
   const mateW = (s, el) => { const p = P(s.id), o = P(s.other); return p && o && (p.sp === o.id || (o.ex || []).indexOf(p.id) >= 0 || (p.ex || []).indexOf(o.id) >= 0) ? ST.pro(p, 'His') + (o.sex === 'm' ? ' husband' : ' wife') : el; };
   const SECOTHER = { hh: (s) => mateW(s, 'The one who gets hurt'), lo: (s) => mateW(s, 'The father'), tr: (s) => mateW(s, 'Hoping too'), b: (s) => mateW(s, 'The father'), aa: () => 'The sponsor', l: () => 'Lent the money', w: () => 'Gets most of it', f: () => 'The favorite', c: () => 'Convicted instead' };
-  W.secretOther = (s) => { const k = W.secretKind(s); return SECOTHER[k] ? SECOTHER[k](s) : s.cat === 'affair' ? 'The other one' : s.cat === 'blood' ? 'The father' : 'Also in it'; };
+  W.secretOther = (s) => { const k = W.secretKind(s); return SECOTHER[k] ? SECOTHER[k](s) : s.cat === 'affair' ? 'The other one' : s.cat === 'blood' ? 'The father' : s.cat === 'wrong' ? 'Named in it too' : 'Also in it'; };
   const secRank = (s) => (s.cat === 'affair' ? 0 : W.secretKind(s) === 'c' && s.other >= 0 ? 1 : s.cat === 'home' || s.cat === 'crime' ? 2 : s.cat === 'money' ? 3 : s.cat === 'health' ? 4 : W.secretKind(s) === 'f' ? 6 : 5);
   W.secretGroups = (now) => W.cache('sgroups:' + now.hour, () => {
     const fol = ST.T.follow || [], yours = (s) => (fol.indexOf(s.id) >= 0 || (s.other >= 0 && fol.indexOf(s.other) >= 0) ? 1 : 0);
@@ -2220,7 +2226,7 @@
   // A story about one of your people is its own item, first. Two or more births, deaths, weddings, moves or police and
   // court stories make one item each, a step above the biggest of them. Small moments (two or more) come last, oldest
   // first, up to four to a card, each card saying which days it covers. Everything else stays one item per story.
-  const GROUPK = { lettered: 'small', toldagain: 'small', scholarship: 'small', kinfollowed: 'moves', rodeitout: 'moves', stranger: 'small', masksfight: 'small', notback: 'small', lotchurch: 'small', creeklow: 'small', worldpeace: 'small', landloan: 'money', project: 'small', fairqueen: 'small', derby: 'small', summerjob: 'small', firstcheck: 'small', summerend: 'small', firedsummer: 'small', pastorvisit: 'small', switched: 'small', decoration: 'small', adopted: 'small', meals: 'small', birth: 'births', death: 'deaths', wedding: 'weddings', arrived: 'moves', left: 'moves', scattered: 'moves', arrest: 'cases', charged: 'cases', verdict: 'cases', jailed: 'cases', questioned: 'cases', confess: 'cases', cold: 'cases', anniv: 'small', lifted: 'small', letter: 'small', awayjob: 'small', outburst: 'cases', buck: 'small', firstdeer: 'small', trip: 'small', hens: 'small', rooster: 'small', dogbite: 'cases', witness: 'cases', alibi: 'cases', hedge: 'small', windfall: 'money', keptit: 'money', brokeagain: 'money', loandenied: 'money', boughtrent: 'money', evicted: 'money', underwater: 'money', askedmoney: 'money' };
+  const GROUPK = { misheard: 'small', changedmind: 'small', lettered: 'small', toldagain: 'small', scholarship: 'small', kinfollowed: 'moves', rodeitout: 'moves', stranger: 'small', masksfight: 'small', notback: 'small', lotchurch: 'small', creeklow: 'small', worldpeace: 'small', landloan: 'money', project: 'small', fairqueen: 'small', derby: 'small', summerjob: 'small', firstcheck: 'small', summerend: 'small', firedsummer: 'small', pastorvisit: 'small', switched: 'small', decoration: 'small', adopted: 'small', meals: 'small', birth: 'births', death: 'deaths', wedding: 'weddings', arrived: 'moves', left: 'moves', scattered: 'moves', arrest: 'cases', charged: 'cases', verdict: 'cases', jailed: 'cases', questioned: 'cases', confess: 'cases', cold: 'cases', anniv: 'small', lifted: 'small', letter: 'small', awayjob: 'small', outburst: 'cases', buck: 'small', firstdeer: 'small', trip: 'small', hens: 'small', rooster: 'small', dogbite: 'cases', witness: 'cases', alibi: 'cases', hedge: 'small', windfall: 'money', keptit: 'money', brokeagain: 'money', loandenied: 'money', boughtrent: 'money', evicted: 'money', underwater: 'money', askedmoney: 'money' };
   const GROUPPOSE = { births: 'cheer', deaths: 'sad', weddings: 'blush', moves: 'talk', cases: 'squint', small: 'talk', money: 'cheer' };
   const MONEYBAD = { loandenied: 1, evicted: 1, underwater: 1, brokeagain: 1 };
   // The kind of card a story goes on when there are two or more like it: small moments all go together, last.

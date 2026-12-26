@@ -197,7 +197,8 @@
     if (e.k === 'search' && W.searchers) { const b = W.searchers(e); if (b.cm.length) h += LOOK.label('Who went looking', b.n) + '<div class="fchips scrollx">' + b.cm.map((id) => btn('person', id, 'pchip', face(P(id), 28, { ring: false }) + '<span>' + esc(ST.full(P(id))) + '</span>')).join('') + (b.n > b.cm.length ? '<span class="chip">' + esc(ST.num(b.n - b.cm.length) + ' more') + '</span>' : '') + '</div>'; }
     h += UI.photoOf(A, e); // (S11-C, R81)
     h += UI.footNote(A, e);
-    const ru = ST.rumorFor(e.i); if (ru) h += btn('rumor', ru.i, 'wide', icon('ear', 'sm') + (ru.pub ? 'How the talk spread' : 'Who knows about this'));
+    if (e.k === 'misheard') h += UI.misheardCard(A, e);
+    const ru = ST.rumorFor(e.i); if (ru) h += btn('rumor', ru.i, 'wide', icon('ear', 'sm') + (e.k === 'misheard' ? 'The wrong story it started' : ru.pub ? 'How the talk spread' : 'Who knows about this'));
     // Who it touches (E26): each person with how they stand to the first one, and how they are now ("Wife, grieving").
     // (Those already listed above, who came or crossed, are not listed twice.)
     const shown = e.k === 'harvestbee' || e.k === 'pennyauction' ? e.w.slice(1) : e.k === 'unionvote' ? (e.x.yes || []) : [], tw = W.touched(e, now).filter((x) => shown.indexOf(x.p.id) < 0);

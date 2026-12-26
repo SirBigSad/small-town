@@ -2,10 +2,12 @@
 // Every talk the town runs in play (ST.interact, a circle's meeting, a secret told in confidence) leaves a record of what
 // was really talked about, so a talk opened on the screen is one that happened (D25); and friends come back to what they
 // left open: what the doctor said, whether the job came through (D31). Records are play only: the town's past makes none,
-// and none of this rolls the dice.
+// and what people talk about never rolls the dice. A private talk may be half heard, and a wrong story born (D33), and
+// talk about what is before the council changes minds (D36); those two do roll.
 (function (ST) {
   'use strict';
-  const X = ST.X, D = ST.D, P = ST.P, here = ST.here, HH = ST.HH;
+  const X = ST.X, D = ST.D, TR = D.TR, P = ST.P, here = ST.here, HH = ST.HH, ch = ST.ch;
+  const clamp = (v, a, b) => (v < a ? a : v > b ? b : v), ev = (k, w, o) => ST.ev(k, w, o);
   const age = (p) => (ST.C.day - p.b) / 365.25;
   const okE = (T, i) => i != null && i > 0 && !!T.ei[i];
 
@@ -16,6 +18,8 @@
   //   ask     [code, event or -1, answer, whose question it was, more] (D31, below)
   //   worry   [what kind (ST.worryNow), event or -1, about whom or -1]
   //   event   the event
+  //   issue   [the council question, what each of the two thought, who came away thinking otherwise or -1, what now;
+  //           at a circle's table, who the other one was] (D36)
   //   place   what is talked about there any week (D.EVER)
   //   weather the day's letter (ST.wxOn)
   // bits: 1 learned (the other learned the rumour in this talk), 2 doubted it, 4 it turned into an argument, 8 followed up
@@ -57,6 +61,16 @@
   const LOVESUB = { split: 1, date: 1, wed: 1 };
   const talkable = (T, e) => { const s = D.TALKSUB[e.k]; if (!s || e.fo || NOPOOL[e.k] || (e.x && e.x.s)) return null; if (LOVESUB[s[0]]) for (let i = 0; i < e.w.length; i++) { const p = T.P[e.w[i]]; if (!p || e.d - p.b < 6574) return null; } return s; };
   const week = (T, day) => { const out = []; for (let i = T.E.length - 1; i >= 0; i--) { const e = T.E[i]; if (e.d < day - 14) break; if (e.d < day && talkable(T, e)) out.push(e); } return out; };
+  // The question the council votes on at its next meeting (the first Monday), or, in the month before an election, what the
+  // first one running for mayor promises: { k, ev, race, d: the day, -1 for an election }, null when there is no vote within 30 days. Pure (D36).
+  const VOTETALK = { salon: 1, diner: 1, bar: 1 };
+  const voteSoon = ST.voteSoon = (T, day) => {
+    const c = T.council, C = ST.ymd(day); let md = -1;
+    if (c.issues.length) { for (let i = 0, d = C.d, w = C.dow; i <= 30; i++) { if (w === 1 && d <= 7) { md = day + i; break; } w = (w + 1) % 7; d++; if (d > 28) { const n = ST.ymd(day + i + 1); d = n.d; } } }
+    if (md >= 0) { const is = c.issues.find((x) => x.next <= md); if (is) return { k: is.k, ev: okE(T, is.ev) ? is.ev : okE(T, is.last) ? is.last : -1, race: 0, d: md }; }
+    if (c.race && c.race.prom && (C.m === 9 || (C.m === 10 && C.d <= 8))) for (let i = 0; i < c.race.m.length; i++) { const pr = c.race.prom[c.race.m[i]]; if (pr && here(P(c.race.m[i]))) return { k: pr[0], ev: -1, race: 1, d: -1 }; }
+    return null;
+  };
   // ST.placeTopics(pl, day): what people talk about at this place this week, up to 5, the most talked about first:
   // [{ ev, s }] the town's own news of the last two weeks, the freshest first, weighed by what the place likes to
   // talk about, how big it is, how fresh, and whether it touches somebody who is always there; then, in a quiet week, what
@@ -74,7 +88,9 @@
       if (at < 8) { out.splice(at, 0, { ev: e.i, s: sb, v: v, who: e.w.length ? e.w[0] : -1 }); if (out.length > 8) out.pop(); }
     }
     // One thing about one person (a death and the funeral after it are one story), five in all.
-    const top = []; for (let i = 0; i < out.length && top.length < 5; i++) { const o = out[i]; if (o.who >= 0) { if (had[o.who]) continue; had[o.who] = 1; } top.push(o); }
+    // In the month before a vote, the question comes first at the salon, the diner and the bar (D36).
+    const top = [], vc = VOTETALK[l.k] ? voteSoon(T, day) : null; if (vc) top.push({ ev: vc.ev, s: 'issue', k: vc.k, race: vc.race, d: vc.d, v: 0, who: -1 });
+    for (let i = 0; i < out.length && top.length < 5; i++) { const o = out[i]; if (vc && o.ev === vc.ev) continue; if (o.who >= 0) { if (had[o.who]) continue; had[o.who] = 1; } top.push(o); }
     const c = ST.ymd(day), ev = d.ever, wk = Math.floor(day / 7);
     for (let i = 0; i < ev.length && top.length < 3; i++) { const x = ev[(i + wk) % ev.length], E = D.EVER[x]; if ((E.mo && E.mo.indexOf(c.m) < 0) || (E.school && T.flags.schoolClosed)) continue; top.push({ ev: -1, s: x, x: x, v: 0 }); }
     return top;
@@ -90,9 +106,10 @@
   // salon on a Thursday). Nobody brings up as news what happened to the one they are talking to, or at either's home.
   const placeTopic = (p, q, pl, hr, day, r) => {
     const T = ST.T, L = topicsAt(T, pl, day); if (!L.length) return null;
+    if (L[0].s === 'issue' && (day - p.b) / 365.25 >= 18 && (day - q.b) / 365.25 >= 18) return L[0];
     const d = ptalk(T.L[pl]), md = mood(d, ST.ymd(day).dow, hr), wt = (o, i) => (o.ev < 0 ? 0.5 : (0.25 + (md.like[o.s] || 0)) * (1 - i * 0.12));
-    let tot = 0; for (let i = 0; i < L.length; i++) tot += wt(L[i], i);
-    r *= tot; let o = null; for (let i = 0; i < L.length; i++) { r -= wt(L[i], i); if (r < 0) { o = L[i]; break; } } if (!o) o = L[0];
+    let tot = 0; for (let i = 0; i < L.length; i++) if (L[i].s !== 'issue') tot += wt(L[i], i);
+    r *= tot; let o = null; for (let i = 0; i < L.length; i++) { if (L[i].s === 'issue') continue; r -= wt(L[i], i); if (r < 0) { o = L[i]; break; } } if (!o) o = L[L.length - 1]; if (o.s === 'issue') return null;
     if (o.ev >= 0) { const e = T.ei[o.ev]; if (!e) return null; for (let i = 0; i < e.w.length; i++) { const w = T.P[e.w[i]]; if (w === p || w === q || (w && w.hh >= 0 && (w.hh === p.hh || w.hh === q.hh)) || (w && (w.sp === p.id || w.sp === q.id || p.pa.indexOf(w.id) >= 0 || q.pa.indexOf(w.id) >= 0 || w.pa.indexOf(p.id) >= 0 || w.pa.indexOf(q.id) >= 0))) return null; } }
     return o;
   };
@@ -111,7 +128,7 @@
       const r = p.r[q.id];
       if (r && r[1] > 60 && ap >= 18 && aq >= 16 && h('worry') < 0.3) { const w = ST.worryNow(p, T); if (w && w.k !== 'secret' && w.k !== 'crush' && w.o !== q.id) return topic('worry', [w.k, okE(T, w.ev) ? w.ev : -1, w.o], 16); }
     }
-    if (pl >= 0 && ST.isPublic(pl) && h('place') < 0.45) { const o = placeTopic(p, q, pl, hr, day, h('which here')); if (o) return o.ev >= 0 ? topic('event', o.ev) : topic('place', o.x); }
+    if (pl >= 0 && ST.isPublic(pl) && h('place') < 0.45) { const o = placeTopic(p, q, pl, hr, day, h('which here')); if (o) return o.s === 'issue' ? topic('issue', o.k) : o.ev >= 0 ? topic('event', o.ev) : topic('place', o.x); }
     const L = pool(T, day);
     if (L.length && h('event') < 0.5) { const e = L[Math.floor(h('which') * L.length)]; return topic('event', e.i); }
     const w = ST.wxOn(day);
@@ -123,13 +140,16 @@
   X.talkRec = (p, q, fought) => {
     const T = ST.T, day = ST.C.day; if (!T.tk) return;
     const at = ST.talkPlace(p, q), pl = at[0], h = at[1], ft = fought ? 4 : 0;
-    if (pass.r >= 0) { put(day, h, pl, pass.p, pass.q, 'news', pass.r, ft | (pass.how ? 1 : 0) | (pass.how === 2 ? 2 : pass.how === 3 ? 34 : 0) | (pass.priv ? 16 : 0)); return; }
-    const t = ST.topic(p, q, pl, day, 0, h), k = t.k, x = t.x, bits = t.bits;
+    if (pass.r >= 0) { put(day, h, pl, pass.p, pass.q, 'news', pass.r, ft | (pass.how ? 1 : 0) | (pass.how === 2 ? 2 : pass.how === 3 ? 34 : 0) | (pass.priv ? 16 : 0)); if (pass.priv) overhear(); return; }
+    const t = ST.topic(p, q, pl, day, 0, h), k = t.k, bits = t.bits, x = k === 'issue' ? weighIn(p, q, t.x, pl, h) : t.x;
     put(day, h, pl, p.id, q.id, k, -1, bits | ft, x);
     if (k === 'ask') askDone(P(x[3]), P(x[3]) === p ? q : p, x[2]);
+    if (bits & 16) overhear();
   };
   // A secret told in confidence (sim9.js, R20): where and when they were together that day.
   X.talkTold = (p, q, r, how) => { const at = ST.talkPlace(p, q); put(ST.C.day, at[1], at[0], p.id, q.id, 'secret', r.i, 1 | 16 | (how === 1 ? 2 : how === 2 ? 34 : 0)); return at; };
+  // (Whoever told it calls this once the telling itself is on record, sim9.js: a nosy one near them may have caught half.)
+  X.talkNear = () => overhear();
   // A circle's meeting (sim4.js meetings()): one record for the whole table. The one who spoke most is a hash, or the one
   // who brought the news. What is said at a circle that keeps to itself (D.GROUPS priv) stays there.
   X.talkMeet = (g, ms) => {
@@ -137,7 +157,134 @@
     const pl = X.gplace(g);
     if (pass.r >= 0) { put(day, d.hr, pl, pass.p, -1, 'news', pass.r, (pass.how ? 1 : 0) | (pass.how === 2 ? 2 : pass.how === 3 ? 34 : 0), pass.q, g.i); return; }
     const i = Math.floor(ST.hashK(T.seed, g.i, day, 'most') * ms.length), p = ms[i], q = ms[(i + 1) % ms.length], t = ST.topic(p, q, pl, day, 1, d.hr <= 10 ? 8 : d.hr < 17 ? 12 : 19);
-    put(day, d.hr, pl, p.id, -1, t.k, -1, t.bits, t.x, g.i);
+    put(day, d.hr, pl, p.id, -1, t.k, -1, t.bits, t.k === 'issue' ? weighIn(p, q, t.x, pl, d.hr).concat([q.id]) : t.x, g.i);
+  };
+
+  // ---------- half a sentence and the wrong story (D33) ----------
+  // A private talk (bit 16) in public, with a nosy grown-up (over 65) at the same place and hour who lives with neither:
+  // each rolls (nosy - 50) / 400 to catch half of it (a tenth of that for a worry: people sigh over their knees and their
+  // bills every day, and at the full rate a town of 280 made up sixty stories a year), and fills in the rest from what the town already said about that one
+  // (old talk they remember, p.ko) or from the kind of thing it sounded like (D.MISHEAR). What they make of it is never
+  // so, and there is never more than one such story about somebody at a time. They are the first to know it, and it goes round like any story (S2-A's belief applies from there); whoever it is
+  // about hears it in the end, and finds out who started it (sim2.js, 'slander').
+  // The event keeps a copy of the talk (x.tk), so what was really said can be read long after T.tk has let it go.
+  const BABYAGE = [18, 44];
+  // Whether a story of this kind about s could be told (18 and over) and is not true: the others it names, or null.
+  // (An affair needs somebody to have it with: whoever they were talking to, else the one they get on with best, never
+  // anyone under 18, family, or already theirs, and one of the two is married.)
+  const pairs = (s, a, o) => !!o && s.sex !== o.sex && age(o) >= 18 && a <= 75 && age(o) <= 75 && Math.abs(a - age(o)) <= 20 && (s.sp >= 0 || o.sp >= 0) && s.sp !== o.id && s.dt !== o.id && !(s.afr != null && s.afr >= 0) && !(o.afr != null && o.afr >= 0) && s.hh !== o.hh && s.ex.indexOf(o.id) < 0 && !ST.kin(s, o) && !ST.step(s, o) && !ST.bloodBar(s, o);
+  const wrongly = (T, k, s, o, l) => {
+    const h = HH(s), a = age(s);
+    switch (k) {
+      case 'affair': { if (!pairs(s, a, o)) { o = null; let bv = 0; const ks = ST.rkeys(s); for (let i = 0; i < ks.length; i++) { const v = s.r[ks[i]][0]; if (v <= bv) continue; const q = P(+ks[i]); if (here(q) && !q.jail && q !== l && pairs(s, a, q)) { o = q; bv = v; } } } return o ? [o.id] : null; }
+      case 'pregnant': return s.sex === 'f' && a >= BABYAGE[0] && a < BABYAGE[1] && !s.preg ? [] : null;
+      case 'debt': return h && h.sav > 0 && h.why.broke == null ? [] : null;
+      case 'health': return !s.ill ? [] : null;
+      case 'drinking': return s.drink < 1 && s.why.drinking == null ? [] : null;
+      case 'theft': return s.why.theft == null ? [] : null;
+    }
+    return null;
+  };
+  // What a private talk on record is about: [whose business it is, the event behind it or -1, what sort of thing it was].
+  const privOf = (T, r) => {
+    const x = r[8], u = r[6] >= 0 ? T.R[r[6]] : null;
+    if (r[5] === 'ask') return [x[3], x[1], x[0]];
+    if (r[5] === 'worry') return [r[3], x[1], x[0]];
+    if (u) return [u.v[0].w[0], u.ev, u.k];
+    return [r[3], -1, ''];
+  };
+  function overhear() {
+    const T = ST.T, tk = T.tk, r = tk && tk[tk.length - 1]; if (!r || r[4] < 0 || !(r[7] & 16) || !ST.isPublic(r[2])) return;
+    const a = P(r[3]), b = P(r[4]); if (age(a) < 18 || age(b) < 18) return;
+    const v = privOf(T, r), s = P(v[0]); if (!s || s.d || !here(s) || s.aw || age(s) < 18 || !okE(T, v[1])) return;
+    const N = nosyOnes(T);
+    for (let i = 0; i < N.length; i++) {
+      const l = P(N[i]); if (l === a || l === b || l === s || l.d || l.aw || l.out || l.hh === a.hh || l.hh === b.hh || l.hh === s.hh || ST.placeAt(l, r[1]) !== r[2]) continue;
+      if (!ch((l.t[TR.nosy] - 50) / (r[5] === 'worry' ? 4000 : 400))) continue;
+      for (let j = T.R.length - 1; j >= 0 && T.R[j].born > ST.C.day - 520; j--) { const u = T.R[j]; if (!u.dead && !u.ab.length && u.v[0].tw === 2 && u.v[0].w.indexOf(s.id) >= 0) return; }
+      const f = fillIn(T, l, s, s === a ? b : a, v[2]); if (!f) return;
+      const e = ev('misheard', [l.id, a.id, b.id], { m: 2, h: r[1], p: r[2], c: [v[1]], x: { s: 1, k: f[0], ab: s.id, tk: [r[0], r[1], r[2], r[3], r[4], r[5], r[6], r[7], Array.isArray(r[8]) ? r[8].slice() : r[8] || 0] }, f: 0 });
+      const n = ST.rumor(f[0], [], e, [l.id]); n.v[0].w = [s.id].concat(f[1]); n.v[0].tw = 2; n.v[0].by = l.id; T.ei[e].x.r = n.i;
+      const sev = ST.norm(f[0], l, ST.C.day); for (let j = 0; j < n.v[0].w.length; j++) ST.bump1(l, P(n.v[0].w[j]), -sev, -sev);
+      return;
+    }
+  }
+  const nosyOnes = (T) => { const K = ST.K(T).day; if (K.nos) return K.nos; const o = []; for (let i = 0; i < T.live.length; i++) { const p = P(T.live[i]); if (p.t[TR.nosy] > 65 && age(p) >= 18) o.push(p.id); } return (K.nos = o); };
+  // The rest of the sentence: [kind, the others it names], or null when nothing they could think of is untrue.
+  const fillIn = (T, l, s, o, sort) => {
+    const ko = l.ko; if (ko) for (let i = ko.length - 1; i >= 0; i--) { const r = T.R[ko[i]]; if (!r || r.dead) continue; const w = r.v[r.kn[l.id]] ? r.v[r.kn[l.id]].w : r.ab; if (w.indexOf(s.id) < 0) continue; const f = wrongly(T, r.k, s, o, l); if (f) return [r.k, f]; }
+    const L = D.MISHEAR[sort] || D.MISHEAR[''], can = []; for (let i = 0; i < L.length; i++) { const f = wrongly(T, L[i], s, o, l); if (f) can.push([L[i], f]); }
+    const h = ST.hashK(T.seed, l.id, s.id, ST.C.day, 'fill'); return can.length ? can[Math.floor(h * h * can.length)] : null;
+  };
+
+  // ---------- talk that changes minds (D36) ----------
+  // p.vw: what a grown-up thinks of a question that is open, { question: -2 (dead against) to 2 (all for it) }: set from
+  // where they stand (ST.stance) and a leaning nobody could explain (a hash, 16 either way) the first time they come across
+  // it, and from then on moved only by talk. The questions:
+  // what is before the council, and what those running for a seat have promised, until the vote.
+  // T.mc, the last 60 changes of mind: [question, who, what they thought, who talked to them, day, place or -1, what they
+  // think now].
+  const MCMAX = ST.MCMAX = 60;
+  const firstView = (p, k) => { const s = ST.stance(p, k) + (ST.hashK(ST.T.seed, p.id, k, 'view') - 0.5) * 32, v = Math.min(2, Math.round(Math.abs(s) / 14)); return s < 0 ? -v || 0 : v; };
+  const viewOf = ST.viewOf = (p, k) => (p.vw && p.vw[k] != null ? p.vw[k] : firstView(p, k));
+  const setView = (p, k, v) => { (p.vw || (p.vw = {}))[k] = v; };
+  // What people have views on just now.
+  const openQs = ST.openQs = (T) => { const o = [], c = T.council, pr = c.race && c.race.prom; for (let i = 0; i < c.issues.length; i++) o.push(c.issues[i].k); if (pr) for (const id in pr) if (o.indexOf(pr[id][0]) < 0) o.push(pr[id][0]); return o; };
+  // One of the two may come away thinking otherwise. The one who trusts the other more is the one who listens: a step
+  // toward them, at that trust / 300 (nobody on the council, who has made up their own mind); or, from somebody they can't stand (under -30), a step away. One roll, and none when
+  // there is nothing to move. Returns [who, what they think now], or null.
+  const sway = (p, q, k) => {
+    const rp = p.r[q.id], rq = q.r[p.id], m = (rp ? rp[1] : 0) >= (rq ? rq[1] : 0) ? p : q, o = m === p ? q : p, r = m === p ? rp : rq; if (!r || ST.T.council.seats.indexOf(m.id) >= 0) return null;
+    const v = viewOf(m, k), w = viewOf(o, k); let to = v;
+    if (r[0] < -30) to = v + (v !== w ? (v > w ? 1 : -1) : w > 0 ? -1 : w < 0 ? 1 : 0); else if (r[1] > 0) to = v + (w > v ? 1 : w < v ? -1 : 0);
+    if (to > 2) to = 2; if (to < -2) to = -2; if (to === v) return null;
+    if (!ch((r[0] < -30 ? Math.max(30, Math.abs(r[1])) : r[1]) / 300)) return null;
+    setView(m, k, to); return [m, to, v, o];
+  };
+  const minded = (T, k, s, pl) => { const L = T.mc; L.push([k, s[0].id, s[2], s[3].id, ST.C.day, pl, s[1]]); while (L.length > MCMAX) L.shift(); };
+  // The event behind a question: what brought it up, the vote that sank it, the race it is part of, or the last election.
+  const askedBy = (T, k) => {
+    const is = T.council.issues.find((x) => x.k === k); if (is && okE(T, is.ev)) return is.ev; if (is && okE(T, is.last)) return is.last;
+    for (let i = T.E.length - 1; i >= 0; i--) { const n = T.E[i].k; if (n === 'election' || (n === 'announce' && !is)) return T.E[i].i; }
+    return T.foundEv;
+  };
+  // Two people talk a question over: what the talk's record keeps, [question, p's view, q's view, who changed or -1, to].
+  function weighIn(p, q, k, pl, h) {
+    const T = ST.T, a = viewOf(p, k), b = viewOf(q, k); if (!p.vw || p.vw[k] == null) setView(p, k, a); if (!q.vw || q.vw[k] == null) setView(q, k, b);
+    const s = sway(p, q, k); if (!s) return [k, a, b, -1, 0];
+    minded(T, k, s, pl);
+    const is = T.council.issues.find((x) => x.k === k), x = { k: k, a: s[2], b: s[1] }; if (is && is.at) x.at = is.at; if (is && is.who != null) { x.who = is.who; x.hk = is.hk; }
+    ev('changedmind', [s[0].id, s[3].id], { m: 1, p: pl, h: h, c: [askedBy(T, k)], x: x });
+    return [k, a, b, s[0].id, s[1]];
+  }
+  // Once a month: questions nobody is asking any more are forgotten, and whoever has not met an open one yet has now. In
+  // the town's past, which keeps no talks, everybody talks one question over a month in the three months before its vote.
+  ST.hook('month', (C) => {
+    const T = ST.T, Q = openQs(T), L = T.live, n = Q.length, c = T.council, near = [];
+    if (ST.coarse && n) for (let i = 0; i < n; i++) { const is = c.issues.find((x) => x.k === Q[i]); if (is ? is.next <= C.day + 92 : c.race) near.push(Q[i]); }
+    for (let i = 0; i < L.length; i++) {
+      const p = P(L[i]);
+      if (p.vw) { let keep = null, gone = 0; for (const k in p.vw) if (Q.indexOf(k) >= 0) (keep || (keep = {}))[k] = p.vw[k]; else gone = 1; if (gone) p.vw = keep; }
+      if (!n || C.day - p.b < 6574) continue;
+      for (let j = 0; j < n; j++) if (!p.vw || p.vw[Q[j]] == null) setView(p, Q[j], firstView(p, Q[j]));
+    }
+    if (near.length) for (let i = 0; i < L.length; i++) {
+      const p = P(L[i]); if (C.day - p.b < 6574) continue; const ks = ST.rkeys(p); if (!ks.length) continue;
+      const q = P(+ks[Math.floor(ST.hashK(T.seed, p.id, C.day, 'talked with') * ks.length)]); if (!q || !here(q) || C.day - q.b < 6574) continue;
+      const k = near[near.length > 1 ? Math.floor(ST.hashK(T.seed, p.id, C.day, 'about') * near.length) : 0], s = sway(p, q, k); if (s) minded(T, k, s, -1);
+    }
+  });
+  // A question about one spot or one person (a guardrail, a name) starts afresh each time it is raised.
+  const raise0 = ST.raise, ANEW = { guardrail: 1, honor: 1, keepit: 1 };
+  ST.raise = (k, cause, o) => { const ok = raise0(k, cause, o); if (ok && ANEW[k]) { const L = ST.T.live; for (let i = 0; i < L.length; i++) { const p = P(L[i]); if (p.vw && p.vw[k] != null) { const v = {}; let n = 0; for (const j in p.vw) if (j !== k) { v[j] = p.vw[j]; n++; } p.vw = n ? v : null; } } } return ok; };
+  // At the polls (X.voteScore): 6 points for each step of what a voter thinks of the thing a candidate promised.
+  const vote0 = X.voteScore; X.voteScore = (v, c, race) => vote0(v, c, race) + ST.viewPts(v, race && race.prom ? race.prom[c.id] : null);
+  ST.viewPts = (v, pr) => (pr && v.vw && v.vw[pr[0]] ? 6 * v.vw[pr[0]] * pr[1] : 0);
+  // A council member votes their own mind (ST.stance), but one whose house leans the other way feels it, by 5 at most.
+  ST.homeLean = (p, k, s) => {
+    const h = HH(p); if (!h || h.m.length < 2) return 0; let n = 0, v = 0;
+    for (let i = 0; i < h.m.length; i++) { const q = P(h.m[i]); if (q === p || !here(q) || age(q) < 18) continue; n++; v += viewOf(q, k); }
+    return !n || !v || (v > 0) === (s > 0) ? 0 : clamp(v / n * 5, -5, 5);
   };
 
   // ---------- picking up where they left off (D31) ----------
@@ -212,8 +359,9 @@
 
   // ---------- old saves (T.v 18) ----------
   // Records begin with the first day played on this version.
-  const init18 = X.init; X.init = (T) => { init18(T); T.tk = []; };
-  X.VSTEP[18] = (T) => { if (!T.tk) T.tk = []; };
+  // (What people think of the open questions, p.vw, is filled in at the next first of the month, as in a new town.)
+  const init18 = X.init; X.init = (T) => { init18(T); T.tk = []; T.mc = []; };
+  X.VSTEP[18] = (T) => { if (!T.tk) T.tk = []; if (!T.mc) T.mc = []; };
   X.VMAX = 18;
 
   (ST.simLoaded = ST.simLoaded || {}).sim14 = 1;

@@ -286,6 +286,7 @@
     if (own && !skip && own.biz && !own.biz.closed) ST.succeed(own, p, -1);
     const i = c.seats.indexOf(p.id);
     p.oq = null; // (nobody is left to ask, S12-A)
+    p.vw = null; // (and nobody to vote with, S12-C)
     if (p.sj) p.sj = null; // (a summer job ends with the leaving: one came home at 28 still a lifeguard, S12-S13 prep)
     if (i >= 0) { c.seats.splice(i, 1); if (c.mayor === p.id) c.mayor = -1; ST.kset(T, 'seatGap').seatGap = 1; }
   };

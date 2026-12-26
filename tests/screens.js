@@ -1474,7 +1474,7 @@ ST.GUIDE.forEach((c, i) => draw('guide ' + c[0], () => UI.guide(A), () => { V.ar
         const ppl = T1.live.filter((id) => T1.day - T1.P[id].b > 30 * 365.25).slice(0, 50); let worst = 0;
         // (S7-C: leaving out the days someone is kept home all day, ST.homeBound: a low stretch at depth 2 keeps to the house
         // every day, as the town's clock says, and seed 1765432109's past now holds one in the first fifty)
-        ppl.forEach((id) => { const seen = {}; for (let d = T1.day - 29; d <= T1.day; d++) { if (ST.homeBound && ST.homeBound(T1.P[id], d, T1)) continue; const x = Z.day(T1, T1.P[id], d), t = x.blocks.map((b) => b.from + b.act + b.mood).join('|'); seen[t] = (seen[t] || 0) + 1; } worst = Math.max(worst, ...Object.values(seen)); });
+        ppl.forEach((id) => { const seen = {}; for (let d = T1.day - 29; d <= T1.day; d++) { if (ST.homeBound && ST.homeBound(T1.P[id], d, T1)) continue; const x = Z.day(T1, T1.P[id], d), t = x.blocks.map((b) => b.from + b.act + b.mood).join('|'); seen[t] = (seen[t] || 0) + 1; } worst = Math.max(worst, Math.max(...Object.values(seen)) - (T1.P[id].st === 'commute' ? 1 : 0)); }); // (S12-C: one more for somebody who works out of town from six to six, whose day has three blocks on it)
         if (worst > 3) bad(name + ': someone\'s day strip reads the same on ' + worst + ' of 30 days (at most 3)');
         // S1.5-D (D12): little things vary on a seed like the app's: coffee orders are not all the same.
         const cof = {}; T1.live.forEach((id) => { const q = T1.P[id]; if (ST.age(q, T1.day) >= 16) cof[ST.lt(q, 'coffee')] = 1; });
@@ -3382,13 +3382,47 @@ ST.GUIDE.forEach((c, i) => draw('guide ' + c[0], () => UI.guide(A), () => { V.ar
     Object.keys(ST.D.EVER).forEach((x) => { for (let d = 0; d < 8; d++) { const o = Z.talk(T1, [T1.day - d, 12, din.i, a.id, b.id, 'place', -1, 0, x], nw), m = Z.CHECK.talk(T1, o); if (m || o.lines.length < 2 || o.about !== ST.D.EVER[x].n) bad('no words for talk about ' + x, m || o.about); } });
     T1.E.forEach((e) => { if (ST.D.TALKSUB[e.k] && !(e.x && e.x.s)) { const t = Z.evAbout(T1, e.i); if (/what happened to|undefined|the town news|^’|^ /.test(t)) bad('no short name for ' + e.k, t); } });
     // A place's page: what is talked about there this week, each row its story.
-    let rows = 0; T1.L.filter((l) => ST.isPublic(l.i) && !(l.biz && l.biz.closed)).forEach((l) => { const h = String(HB.draw('talked about at ' + l.k, () => HB.UI.place(HB.A), () => { HB.V.arg = l.i; })), x = W.placeTalk(l, T1.day); if ((x.news.length || x.ever) && h.indexOf('Talked about here this week') < 0) bad('the page does not say what is talked about', l.k); x.news.forEach((o) => { rows++; const e = T1.ei[o.ev]; if (ST.hushed(e)) bad('a secret is the talk of the place', e.k); if (h.indexOf('data-arg="' + o.ev + '"') < 0) bad('a topic does not open its story', o.t); }); });
+    const esc1 = (t) => t.replace(/&/g, '&amp;');
+    let rows = 0; T1.L.filter((l) => ST.isPublic(l.i) && !(l.biz && l.biz.closed)).forEach((l) => { const h = String(HB.draw('talked about at ' + l.k, () => HB.UI.place(HB.A), () => { HB.V.arg = l.i; })), x = W.placeTalk(l, T1.day); if ((x.news.length || x.ever) && h.indexOf('Talked about here this week') < 0) bad('the page does not say what is talked about', l.k); x.news.forEach((o) => { rows++; if (o.is) { if (h.indexOf(esc1(o.t)) < 0) bad('the page does not say what is up for a vote', o.t); return; } const e = T1.ei[o.ev]; if (ST.hushed(e)) bad('a secret is the talk of the place', e.k); if (h.indexOf('data-arg="' + o.ev + '"') < 0) bad('a topic does not open its story', o.t); }); });
     if (!rows) bad('no place talks about anything that happened');
     { const p = G.find((q) => Z.voice(q).from >= 0 && ST.age(q, T1.day) >= 30), l = W.little(p).find((x) => x.l === 'Says'); if (!l || !/^“.*”, like (his|her) (mother|father)$/.test(l.t)) bad('Little things does not say who they got their saying from', l && l.t); }
     fails += HB.fails; drawn += HB.drawn; HB.bad.slice(0, 6).forEach((x) => console.log(x));
     if (ST.pack() !== before) bad('the voices changed the town');
     console.log('S12-B: ' + same + ' of ' + n + ' parents and children share a saying or a word for people; ' + rows + ' topics on the places’ pages.');
   } catch (e) { bad('broke: ' + e.stack.split('\n').slice(0, 3).join(' | ')); } finally { Object.keys(dice).forEach((k) => { ST[k] = dice[k]; }); W.softOn = soft0; ST.T = T0; ST.C = C0; W.use(H.A); W.cache.clear(); Z.clear(); }
+}
+// S12-C (D33, D36): a private talk half heard, and the wrong story; talk that changes minds. In a copy of seed 7: a wrong
+// story's page says it isn't true, what was really said is one tap away and stays readable after the ring has let the talk
+// go; every question has its words for and against, both ways and undecided; the hall, a vote and a person's Details say
+// whose mind changed; a wrong story gone public never opens the talk; Roger never says a word of it; nothing rolls.
+{
+  const bad = (w, t) => { fails++; console.log('FAIL S12-C: ' + w + (t ? ': ' + String(t).slice(0, 220) : '')); }, W = ST.W, Z = ST.Z, T0 = ST.T, C0 = ST.C;
+  const dice = { rnd: ST.rnd, ri: ST.ri, pick: ST.pick, ch: ST.ch }, txt = (h) => String(h).replace(/<[^>]*>/g, ' ').replace(/&amp;/g, '&').replace(/\s+/g, ' ');
+  try {
+    const T1 = ST.unpack(KIDS[7]); for (let i = 0; i < 40; i++) ST.stepDay();
+    ST.raise('stoplight', T1.foundEv);
+    const G = T1.live.map(P).filter((p) => ST.age(p, T1.day) >= 25 && !p.aw && !p.jail && T1.council.seats.indexOf(p.id) < 0), a = G[0], b = G.find((p) => p.hh !== a.hh), l = G.find((p) => p !== a && p !== b && p.hh !== a.hh && p.hh !== b.hh), din = T1.L.find((x) => x.k === 'diner') || T1.L.find((x) => ST.isPublic(x.i));
+    const real = ST.ev('theft', [a.id], { m: 2, p: din.i, c: [T1.foundEv], x: { s: 1 } }), sec = ST.rumor('theft', [a.id], real, [a.id, b.id]), tk = [T1.day, 8, din.i, a.id, b.id, 'secret', sec.i, 17, 0];
+    const e = ST.ev('misheard', [l.id, a.id, b.id], { m: 2, h: 8, p: din.i, c: [real], x: { s: 1, k: 'debt', ab: a.id, tk: tk } }), r = ST.rumor('debt', [], e, [l.id]); r.v[0] = { w: [a.id], tw: 2, by: l.id }; T1.ei[e].x.r = r.i;
+    T1.mc.push(['stoplight', b.id, -1, a.id, T1.day - 2, din.i, 0]); b.vw = { stoplight: 0 }; const cm = ST.ev('changedmind', [b.id, a.id], { m: 1, p: din.i, h: 8, c: [T1.foundEv], x: { k: 'stoplight', a: -1, b: 0 } });
+    const vt = ST.ev('vote', T1.council.seats.slice(), { m: 3, p: -1, h: 19, c: [T1.foundEv], x: { k: 'stoplight', ay: T1.council.seats.slice(0, 3), nay: T1.council.seats.slice(3), pass: 1, n: 1 } });
+    T1.min = 22 * 60; const HB = DA.harness(ST, T1, { quiet: true }), nw = HB.now(); W.use(HB.A); W.cache.clear(); Z.clear(); ST.X.out(e); if (!T1.ei[e].x.s) bad('what was really said came out');
+    const before = ST.pack(); Object.keys(dice).forEach((k) => { ST[k] = () => { throw new Error('drawing rolled ST.' + k); }; });
+    const pg = String(HB.draw('wrong story', () => HB.UI.rumor(HB.A), () => { HB.V.arg = r.i; })), t = txt(pg);
+    if (!/It isn’t true/.test(t) || /The true story|What really happened/.test(t) || t.indexOf('What was really said') < 0 || pg.indexOf('data-act="talkrec"') < 0) bad('a wrong story’s page', t);
+    const ep = String(HB.draw('misheard', () => HB.UI.event(HB.A), () => { HB.V.arg = e; })); if (txt(ep).indexOf('The wrong story it started') < 0 || ep.indexOf('data-act="talkrec"') < 0) bad('the event page of a half-heard talk', txt(ep));
+    const tp = txt(HB.draw('the talk itself', () => HB.UI.talk(HB.A), () => { HB.V.talk = { a: a.id, b: b.id, pl: din.i, n: 0, skip: 0, rec: Z.tkKey(tk) }; })); if (/forgotten/.test(tp) || tp.indexOf('What changed') < 0) bad('what was really said cannot be read', tp);
+    { const s = W.secretList(nw).find((x) => x.key === 'r' + r.i); if (!s || s.cat !== 'wrong' || !/It isn’t true/.test(s.text)) bad('Only you know does not list the wrong story', s && s.text); }
+    for (let n = 0; n < 40; n++) { W.cache.clear(); const g = W.rogerLine(HB.A, n); if (g && /heard half|behind on everything|has been stealing/.test(g.text)) bad('Roger tells what was overheard', g.text); }
+    const all = [['details', () => HB.UI.person(HB.A), () => { HB.V.arg = b.id; HB.V.tab = 'mind'; }, /until \S+ talked to/], ['the hall', () => HB.UI.place(HB.A), () => { HB.V.arg = T1.L.find((x) => x.k === 'hall').i; }, /Changed minds/], ['a vote', () => HB.UI.event(HB.A), () => { HB.V.arg = vt; }, /Changed minds/], ['a mind changed', () => HB.UI.event(HB.A), () => { HB.V.arg = cm; }, /isn’t so sure about a stoplight at Main and Church since talking to/]];
+    all.forEach((x) => { const h = txt(HB.draw(x[0], x[1], x[2])); if (!x[3].test(h)) bad(x[0] + ' does not say whose mind changed', h.slice(-600)); });
+    { const h = W.placeTalk(din, T1.day).news[0]; if (ST.voteSoon(T1, T1.day) && (!h || !h.is || h.t.indexOf('stoplight') < 0)) bad('the diner is not talking about the vote', h && h.t); }
+    // Every question, every pair of views, and a mind changed each way.
+    let said = 0; Object.keys(ST.D.ISSUES).forEach((k) => { for (let va = -2; va <= 2; va++) for (let vb = -2; vb <= 2; vb++) [[-1, 0], [a.id, va + (vb > va ? 1 : -1)], [b.id, vb + (va > vb ? 1 : -1)]].forEach((m) => { if (Math.abs(m[1]) > 2) return; const o = Z.talk(T1, [T1.day - (said % 9), 12, din.i, a.id, b.id, 'issue', -1, 0, [k, va, vb, m[0], m[1]]], nw), c = Z.CHECK.talk(T1, o); said++; if (c || o.lines.length < 2 || (m[0] >= 0) !== /Now (he|she)’s/.test(o.after.map((y) => y.t).join(' '))) bad('the words about ' + k + ' (' + [va, vb, m].join() + ')', c || o.lines.concat(o.after).map((y) => y.t).join(' / ')); }); const x = { k: k, a: -1, b: 0 }; if (/undefined/.test(ST.issueW(x))) bad('no words for ' + k); });
+    fails += HB.fails; drawn += HB.drawn; HB.bad.slice(0, 6).forEach((x) => console.log(x));
+    if (ST.pack() !== before) bad('reading it changed the town');
+    console.log('S12-C: ' + said + ' talks about what is before the council have their words; a wrong story, its talk and a changed mind draw.');
+  } catch (e) { bad('broke: ' + e.stack.split('\n').slice(0, 3).join(' | ')); } finally { Object.keys(dice).forEach((k) => { ST[k] = dice[k]; }); ST.T = T0; ST.C = C0; W.use(H.A); W.cache.clear(); Z.clear(); }
 }
 fails += H.fails; drawn += H.drawn;
 console.log(drawn + ' screens drawn.');

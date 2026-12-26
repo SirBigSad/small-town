@@ -46,6 +46,8 @@ function drawList(H) {
   const dead = T.P.find((p) => p.d && p.bur), gone = T.P.find((p) => p.aw && !p.d);
   // One recorded talk of each kind (S12-A, D25), the newest of it; a town with none on record yet draws none.
   { const Z = ST.Z, seen = {}; if (Z && Z.talk && T.tk) for (let i = T.tk.length - 1; i >= 0; i--) { const r = T.tk[i], k = (r[4] < 0 ? 'circle ' : '') + r[5] + (r[6] >= 0 && T.R[r[6]] ? ' ' + T.R[r[6]].k + (r[7] & 35) : Array.isArray(r[8]) ? ' ' + r[8][0] + ' ' + (r[5] === 'ask' ? r[8][2] : '') : ''); if (seen[k]) continue; seen[k] = 1; draw('talked ' + k, () => UI.talk(A), () => { V.talk = { a: r[3], b: r[4], pl: r[2], n: 0, skip: 0, rec: Z.tkKey(r) }; }); } }
+  // A wrong story made of half a talk (S12-C, D33), and the talk itself.
+  { const e = T.E.filter((x) => x.k === 'misheard').pop(); if (e) { draw('wrong story', () => UI.rumor(A), () => { V.arg = e.x.r; }); draw('half heard', () => UI.talk(A), () => { V.talk = { a: e.w[1], b: e.w[2], pl: e.p, n: 0, skip: 0, rec: ST.Z.tkKey(e.x.tk) }; }); } }
   draw('welcome', () => UI.welcome(A)); draw('founding', () => UI.founding(A));
   [null, { from: { day: T.day - 3, hour: 9 }, to: now(), hrs: 72 }].forEach((away, i) => {
     V.away = away;

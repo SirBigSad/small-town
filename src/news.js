@@ -15,6 +15,8 @@
       { t: 'Friends pick up where they left off. They ask what the doctor said, how it went at the bank, whether the job came through.', try: 'Open a few people and look on the Now tab for “Last talked”, and now and then “Friends waiting to hear”. Tap a talk.' },
       { t: 'Everyone talks like themselves. They have a saying of their own and a word for people, and families sound alike.', try: 'On a grown-up’s Story tab, look under Little things for “Says” and “Calls people”. Then listen in on two or three people. Does it sound like different people talking?' },
       { t: 'Each place has its own talk: the diner in the morning, the salon on Thursday, the bar at night. See what is talked about there this week.', try: 'Open the diner’s page and find “Talked about here this week”. Tap one and read its story.' },
+      { t: 'Half a sentence overheard can start the wrong story. Its page says it isn’t true, and lets you read what was really said.', try: 'After a few weeks of play, open the Town tab, tap “Only you know” and look for “Wrong stories”. Tap one, then “How it spread”. Is it clear what was really said, and who made up the rest?' },
+      { t: 'Talk changes minds. Before a vote, see who changed whose mind, and where.', try: 'Open the town hall’s page when something is “On the table”. Look for “Changed minds”, then tap a person and read “Where he stands” on their Details.' },
       'Not yet tried on a phone.'
     ]
   };

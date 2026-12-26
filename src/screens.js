@@ -410,7 +410,7 @@
           // (S5-C, R66: an issue an incident brought up says what happened, and the families it set against each other.)
           const why = inc ? btn('event', inc.i, 'kv', '<span>Raised after</span><b>' + esc(ST.W.headline(inc)) + '</b>', k + ': what brought it up') + (fam[0] ? kv('For it', esc(fam[0])) : '') + (fam[1] ? kv('Against it', esc(fam[1])) : '') : ''; // (which family is on which side, S5 review)
           return (i.last > 0 && T.ei[i.last] ? btn('event', i.last, 'kv', '<span>' + k + '</span><b>' + v + '</b>', k + ': the vote that sank it') : i.ev > 0 && T.ei[i.ev] && !inc ? btn('event', i.ev, 'kv', '<span>' + k + '</span><b>' + v + '</b>', k + ': how it came up') : kv(k, v)) + why; }).join('') + '<p class="hint" style="padding:0">The council meets the first Monday of the month at 7.</p></div>' : '<div class="note">Nothing waiting for a vote.</div>';
-        h += UI.splitCard(A) + UI.raceCard(A) + UI.wantedCard(A);
+        h += UI.splitCard(A) + UI.mindsCard(A, ST.openQs ? ST.openQs(T) : [], now.day - 400, now.day) + UI.raceCard(A) + UI.wantedCard(A);
         const done = Object.keys(T.flags).filter((k) => D.ISSUES[k] && T.ei[T.flags[k]]);
         if (done.length) h += shead('In force') + '<div class="chips">' + done.map((k) => btn('event', T.flags[k], 'chip', esc(ST.issueW(Object.assign({}, T.ei[T.flags[k]].x, { k: k })).replace(/^(a|an|the) /, '').replace(/^./, (c) => c.toUpperCase())))).join('') + '</div>';
       } else if (l.k === 'school') {
@@ -503,7 +503,7 @@
   // What the place is talking about this week (S12-B, D32), each with its event, and what it talks about any week.
   UI.talkedAbout = (A, l) => {
     if (!ST.W || !ST.W.placeTalk || !ST.isPublic(l.i) || (l.biz && l.biz.closed)) return ''; const now = A.now(), x = ST.W.placeTalk(l, now.day); if (!x.news.length && !x.ever) return '';
-    return shead('Talked about here this week') + (x.news.length ? '<div class="list boxed">' + x.news.map((o) => ST.LOOK.row({ act: 'event', arg: o.ev, icon: 'talk', title: esc(o.t), sub: esc(ST.dateStr(ST.T.ei[o.ev].d, true)) })).join('') + '</div>' : '') + (x.ever ? '<div class="note">' + (x.news.length ? 'And, like any week, ' : 'A quiet week. Mostly ') + esc(x.ever) + '.</div>' : '');
+    return shead('Talked about here this week') + (x.news.length ? '<div class="list boxed">' + x.news.map((o) => { const hl = o.is ? ST.T.L.find((y) => y.k === 'hall') : null; return ST.LOOK.row(Object.assign(o.is && hl ? { act: 'place', arg: hl.i } : o.ev >= 0 ? { act: 'event', arg: o.ev } : { chev: false }, { icon: o.is ? 'flag' : 'talk', title: esc(o.t), sub: esc(o.is ? (o.race ? 'The town votes in November' : 'The council votes ' + ST.dateStr(o.d, true)) : ST.dateStr(ST.T.ei[o.ev].d, true)) })); }).join('') + '</div>' : '') + (x.ever ? '<div class="note">' + (x.news.length ? 'And, like any week, ' : 'A quiet week. Mostly ') + esc(x.ever) + '.</div>' : '');
   };
   UI.pickTwo = (A, l, ps) => {
     const k = A.V.pick, on = !!k && k.pl === l.i; if (ps.length < 3) return '';
@@ -564,7 +564,8 @@
     if (e.k === 'election' && e.x) h += UI.electionCard(A, e);
     if (e.k === 'death' && P(e.w[0]) && P(e.w[0]).dEv === e.i) h += UI.obitCard(A, P(e.w[0]));
     h += UI.footNote(A, e);
-    const ru = ST.rumorFor(e.i); if (ru) h += btn('rumor', ru.i, 'wide', svg('ear', 20) + (ru.pub ? 'How the talk spread' : 'Who knows about this'));
+    if (e.k === 'misheard') h += UI.misheardCard(A, e);
+    const ru = ST.rumorFor(e.i); if (ru) h += btn('rumor', ru.i, 'wide', svg('ear', 20) + (e.k === 'misheard' ? 'The wrong story it started' : ru.pub ? 'How the talk spread' : 'Who knows about this'));
     const ch = ST.chain(e);
     h += shead('Why it happened');
     if (ch.length) h += '<div class="chain">' + ch.map((c) => btn('event', c.e.i, 'cn', '<span style="width:' + (c.depth - 1) * 14 + 'px;flex-shrink:0"></span><span class="rail"></span><span class="dot" style="background:' + catCol(c.e) + '"></span><span class="ebody"><span class="etext">' + esc(ST.text(c.e)) + '</span><span class="emeta">' + ST.dateStr(c.e.d) + (ST.hushed(c.e) ? ' <span class="tag sec">Only you know</span>' : '') + '</span></span>')).join('') + '</div>';

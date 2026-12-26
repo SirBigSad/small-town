@@ -309,7 +309,7 @@
   UI.voteCard = (A, e) => { ST.askIs = e.x.at || e.x.who != null ? { at: e.x.at, who: e.x.who, tries: e.x.n - 1 } : null; try { return voteCard1(A, e); } finally { ST.askIs = null; } }; // (S11-A: which spot, or whom, a vote was about)
   const voteCard1 = (A, e) => {
     const row = (id, dir) => { const p = P(id); return p ? '<div class="kv"><span>' + nm(id) + '</span><b>' + esc(ST.stanceWhy(p, e.x.k, dir)) + '</b></div>' : ''; };
-    return '<div class="card"><div class="lbl">For · ' + e.x.ay.length + '</div>' + (e.x.ay.map((id) => row(id, 1)).join('') || '<div class="ctext">Nobody</div>') + '<div class="lbl" style="padding-top:8px">Against · ' + e.x.nay.length + '</div>' + (e.x.nay.map((id) => row(id, -1)).join('') || '<div class="ctext">Nobody</div>') + '<p class="hint" style="padding:6px 0 0">Why each one voted, in a word.</p></div>';
+    return '<div class="card"><div class="lbl">For · ' + e.x.ay.length + '</div>' + (e.x.ay.map((id) => row(id, 1)).join('') || '<div class="ctext">Nobody</div>') + '<div class="lbl" style="padding-top:8px">Against · ' + e.x.nay.length + '</div>' + (e.x.nay.map((id) => row(id, -1)).join('') || '<div class="ctext">Nobody</div>') + '<p class="hint" style="padding:6px 0 0">Why each one voted, in a word.</p></div>' + UI.mindsCard(A, [e.x.k], e.d - 120, e.d);
   };
   const backList = (A, bk, a, b) => {
     const T = ST.T, pick = [];
@@ -323,6 +323,7 @@
     const pw = ST.ranOn(win.id, e), pl = lose ? ST.ranOn(lose.id, e) : null;
     let h = '<div class="card"><div class="lbl">Election night</div>' + kv('Mayor', nm(win.id) + ' · ' + e.x.mv + (e.x.mv === 1 ? ' vote' : ' votes')) + (lose ? kv('Lost', nm(lose.id) + ' · ' + e.x.lv + (e.x.lv === 1 ? ' vote' : ' votes')) : kv('Lost', 'Nobody ran against ' + him(win))) + (pw ? kv(esc(win.fn) + ' ran', esc(ST.promW(pw))) : '') + (pl ? kv(esc(lose.fn) + ' ran', esc(ST.promW(pl))) : '');
     h += (e.x.inn && e.x.inn.length ? kv('New on the council', e.x.inn.filter((id) => P(id)).map(nm).join(', ')) : '') + (e.x.out && e.x.out.length ? kv('Lost their seats', e.x.out.filter((id) => P(id)).map(nm).join(', ')) : '') + '</div>';
+    h += UI.mindsCard(A, [pw, pl].filter((x) => x).map((x) => x[0]).filter((k, i, a) => a.indexOf(k) === i), e.d - 100, e.d); // (S12-C, D36)
     if (!lose || win.d || lose.d) return h;
     const pr = {}; if (pw) pr[win.id] = pw; if (pl) pr[lose.id] = pl;
     const bk = ST.backing(win, lose, pr), tip = bk.tip, mg = Math.abs(e.x.mv - e.x.lv);
@@ -350,6 +351,8 @@
     const tr = ST.trail(r), e = T.ei[r.ev];
     let h = head('Talk · since ' + ST.year(r.born), 'How the story spread', null, false);
     h += '<div class="bigtext">' + linked(ST.rumorText(r, 0, LINK)) + '.</div>';
+    const wrong0 = r.v[0].tw === 2, half = e && e.k === 'misheard'; // (a story that was never so: S12-C, D33)
+    if (wrong0) h += '<div class="note">It isn’t true. ' + (half ? esc(P(e.w[0]).fn) + ' heard half of a private talk and made up the rest. ' : '') + secret + '</div>';
     // Talk that started more than ten years ago and has died down forgets who heard it in the save (ST.packLight).
     // Say so instead of showing nobody, and the same whether or not the app has been closed and opened since.
     if (r.dead && T.day - r.born > 3650) {
@@ -363,8 +366,8 @@
     // old stories, p.ko.)
     if (r.old) { const n = ST.remembered ? ST.remembered(r) : 0, nw = ST.W.numw(n); h += '<div class="note">Old talk now. ' + (r.pub ? 'The whole town heard it back then. ' : '') + 'Nobody brings it up any more' + (n ? ', but ' + (n === 1 ? 'one person still thinks' : nw.toLowerCase() + ' people still think') + ' about it' : '') + '. It can come back.</div>'; }
     else if (r.re) h += '<div class="note">Old talk that came back: somebody brought it up again in ' + ST.year(r.re) + '.</div>';
-    if (!r.old) h += r.pub ? '<div class="note">Common knowledge now. The whole town has heard some version of it.</div>' : '<div class="note">' + svg('lock', 16) + ' Still a secret from most of the town. ' + secret + '</div>';
-    if (e && ST.visible(e, now)) h += shead('What really happened') + '<div class="card tight">' + erow(e, now, true) + '</div>';
+    if (!r.old) h += r.pub ? '<div class="note">Common knowledge now. The whole town has heard some version of it.</div>' : '<div class="note">' + svg('lock', 16) + (wrong0 ? ' Most of the town hasn’t heard it yet.' : ' Still a secret from most of the town. ' + secret) + '</div>';
+    if (half) h += UI.misheardCard(A, e); else if (e && ST.visible(e, now)) h += shead('What really happened') + '<div class="card tight">' + erow(e, now, true) + '</div>';
     // Where the first to hear it heard it (S1-C, r.at: kept for the first 30, from build 19 on).
     const ha = ST.W && ST.W.heardAt ? ST.W.heardAt(r) : null;
     if (ha) h += '<div class="note">' + esc(ha) + '</div>';
@@ -372,8 +375,8 @@
     tr.vers.forEach((x) => {
       if (!x.who.length && x.i > 0) return;
       const by = x.v.by >= 0 && P(x.v.by) ? P(x.v.by) : null;
-      h += shead(x.i === 0 ? 'The true story · ' + x.who.length : 'A wrong story' + (by ? ', started by ' + esc(ST.full(by)) : '') + ' · ' + x.who.length);
-      h += '<div class="card"><div class="ctitle">“' + esc(ST.rumorText(r, x.i)) + '”</div>' + (x.i > 0 ? '<span class="tag bad">Not true</span>' : '<span class="tag ok">True</span>') + '<div class="list" style="padding:0">' + x.who.slice(0, UI.lim(A, 16)).map((w) => prow(P(w.id), (w.own ? (r.ab.indexOf(w.id) >= 0 ? 'It’s about ' + him(P(w.id)) : 'Started this version') : (ST.W && ST.W.heardWhere && ST.W.heardWhere(r, w.id) ? ST.W.heardWhere(r, w.id).replace(/^ · /, '') : w.from >= 0 ? 'Likely heard it from ' + P(w.from).fn : 'Among the first to hear')))).join('') + '</div>' + UI.moreBtn(A, x.who.length, 16, 'people') + '</div>';
+      h += shead(x.i === 0 && !wrong0 ? 'The true story · ' + x.who.length : 'A wrong story' + (by ? ', started by ' + esc(ST.full(by)) : '') + ' · ' + x.who.length);
+      h += '<div class="card"><div class="ctitle">“' + esc(ST.rumorText(r, x.i)) + '”</div>' + (x.i > 0 || wrong0 ? '<span class="tag bad">Not true</span>' : '<span class="tag ok">True</span>') + '<div class="list" style="padding:0">' + x.who.slice(0, UI.lim(A, 16)).map((w) => prow(P(w.id), (w.own ? (r.ab.indexOf(w.id) >= 0 ? 'It’s about ' + him(P(w.id)) : 'Started this version') : (ST.W && ST.W.heardWhere && ST.W.heardWhere(r, w.id) ? ST.W.heardWhere(r, w.id).replace(/^ · /, '') : w.from >= 0 ? 'Likely heard it from ' + P(w.from).fn : 'Among the first to hear')))).join('') + '</div>' + UI.moreBtn(A, x.who.length, 16, 'people') + '</div>';
     });
     // Who won't believe it, and who has their doubts (S2-A, R9: r.no and r.dq).
     const noB = Object.keys(r.no || {}).map(Number).filter((id) => P(id) && here(P(id))), dqB = Object.keys(r.dq || {}).map(Number).filter((id) => P(id) && here(P(id)));
@@ -468,9 +471,25 @@
   };
 
   // ---------- where people stand ----------
+  // "Was against it, until Hal talked to Dot at the diner." (S12-C, D36)
+  const mindNote = (T, p, k) => { const m = (T.mc || []).filter((x) => x[0] === k && x[1] === p.id && P(x[3])).pop(); return m ? '<p class="ctext">' + esc('Was ' + ST.viewW(m[2]) + ', until ' + p.fn + ' talked to ') + nm(m[3]) + (m[5] >= 0 && T.L[m[5]] ? esc(' at ' + ST.plName(T.L[m[5]], m[4])) : '') + '.</p>' : ''; };
   UI.standCard = (A, p) => {
     const T = ST.T, is = T.council.issues; if (!is.length || p.d || p.aw || ST.age(p) < 18) return '';
-    return shead('Where ' + ST.pro(p, 'he') + ' stands') + '<div class="card">' + is.map((i) => { const s = ST.standOn(p, i.k); return kv(esc(cap(ST.issueW(i))), (s.dir > 0 ? '<span style="color:var(--family)">For</span>' : s.dir < 0 ? '<span style="color:var(--trouble)">Against</span>' : 'Torn') + ' · ' + esc(s.why)); }).join('') + '<p class="hint" style="padding:6px 0 0">What the council has on the table, and why, in a word.</p></div>';
+    return shead('Where ' + ST.pro(p, 'he') + ' stands') + '<div class="card">' + is.map((i) => { const s = ST.standOn(p, i.k); return kv(esc(cap(ST.issueW(i))), (s.dir > 0 ? '<span style="color:var(--family)">For</span>' : s.dir < 0 ? '<span style="color:var(--trouble)">Against</span>' : 'Torn') + ' · ' + esc(s.why)) + (s.view != null ? mindNote(T, p, i.k) : ''); }).join('') + '<p class="hint" style="padding:6px 0 0">What the council has on the table, and why, in a word.</p></div>';
+  };
+  // Talk that changed a mind (S12-C, D36, T.mc): whose, about what, who did it and where, the newest first. ks: which
+  // questions; between the two days.
+  const mindRow = (T, m, own) => { const p = P(m[1]), q = P(m[3]), at = m[5] >= 0 && T.L[m[5]] ? ' at ' + ST.plName(T.L[m[5]], m[4]) : ''; return ST.LOOK.row({ act: 'person', arg: own ? q.id : p.id, face: ST.LOOK.face(own ? q : p, 32), title: esc(own ? 'Talked to ' + ST.full(q) + at : ST.full(p) + ': ' + ST.viewW(m[6]) + ' now'), sub: esc('Was ' + ST.viewW(m[2]) + (own ? '' : '. Talked to ' + ST.full(q) + at) + ', ' + ST.dateStr(m[4], true)) }); };
+  UI.mindsCard = (A, ks, from, to) => {
+    const T = ST.T, L = (T.mc || []).filter((m) => ks.indexOf(m[0]) >= 0 && m[4] >= from && m[4] <= to && P(m[1]) && P(m[3])).reverse(); if (!L.length) return '';
+    let h = shead('Changed minds · ' + L.length); const several = ks.filter((k) => L.some((m) => m[0] === k)); let left = UI.lim(A, 6);
+    several.forEach((k) => { if (left <= 0) return; const l = L.filter((m) => m[0] === k).slice(0, left); left -= l.length; h += (several.length > 1 ? '<p class="hint">On ' + esc(ST.askW(k)) + ':</p>' : '') + '<div class="list boxed wrapsub">' + l.map((m) => mindRow(T, m)).join('') + '</div>'; });
+    return h + UI.moreBtn(A, L.length, 6, 'minds');
+  };
+  // What a nosy one caught half of (S12-C, D33): the talk itself, kept with the event.
+  UI.misheardCard = (A, e) => {
+    const a = P(e.w[1]), b = P(e.w[2]); if (!e.x.tk || !a || !b) return '';
+    return shead('What was really said') + '<div class="card"><p class="ctext">' + esc(a.fn + ' and ' + b.fn + ' were talking about ' + ST.Z.tkAbout(ST.T, e.x.tk) + '. ' + P(e.w[0]).fn + ' caught half a sentence, and filled in the rest.') + ' ' + secret + '</p></div>' + btn('talkrec', ST.Z.tkKey(e.x.tk), 'wide', svg('ear', 20) + 'Read what they said');
   };
   UI.splitCard = (A) => {
     const T = ST.T, is = T.council.issues; if (!is.length) return '';

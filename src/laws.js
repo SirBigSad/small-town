@@ -310,7 +310,7 @@
   });
   law('k-secret-open', 'k', 'A secret that came out is no longer “Only you know”', 1, 'state', (T) => {
     const out = [], open = (i, why) => { const e = T.ei[i]; if (e && e.x && e.x.s) out.push({ who: e.w.slice(0, 2), what: '“' + evName(e) + '” is still a secret though ' + why }); };
-    T.R.forEach((r) => { if (r.pub) open(r.ev, 'half the town heard'); });
+    T.R.forEach((r) => { if (r.pub && !(T.ei[r.ev] && T.ei[r.ev].k === 'misheard')) open(r.ev, 'half the town heard'); }); // (S12-C: a wrong story is out, not the talk somebody heard half of)
     (T.cases || []).forEach((c) => { if (c.fixed || (c.verdict && c.def === c.cu)) open(c.ev, 'the court found it out'); });
     return out;
   });

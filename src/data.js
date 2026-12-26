@@ -463,6 +463,16 @@
     boss: { n: 'the boss' }, mail: { n: 'the mail' }, fix: { n: 'how to fix it' }, garden: { n: 'gardens', mo: [2, 3, 4, 5, 6, 7, 8] }, supper: { n: 'who’s bringing what to supper' }
   };
 
+  // Half a sentence, and what somebody nosy makes of it (S12-C, D33, sim14.js): what the private talk was really about (an
+  // open question, a worry or a secret, by its code) and the stories it sounded like, the first that isn't true is told.
+  D.MISHEAR = {
+    ill: ['pregnant', 'health', 'debt'], sick: ['pregnant', 'health', 'debt'], health: ['pregnant', 'drinking', 'debt'], baby: ['health', 'affair', 'debt'],
+    job: ['debt', 'drinking'], work: ['debt', 'drinking'], layoff: ['debt', 'health'], staff: ['debt', 'drinking'], bank: ['debt', 'theft'], money: ['theft', 'health'], shop: ['debt', 'theft'], mortgage: ['debt'], bills: ['debt'], debt: ['theft', 'health'],
+    court: ['theft', 'drinking'], marriage: ['affair', 'drinking'], alone: ['affair', 'drinking'], grief: ['affair', 'drinking', 'health'], strain: ['drinking', 'affair', 'debt'], child: ['debt', 'health'], parent: ['health', 'debt'],
+    affair: ['pregnant', 'health', 'debt'], gay: ['health', 'debt'], pregnant: ['health', 'affair'], theft: ['debt', 'drinking'], pills: ['health', 'drinking'], drinking: ['health', 'debt'], low: ['health', 'drinking'], guilt: ['theft', 'affair'], past: ['theft', 'debt'], hard: ['affair', 'drinking'],
+    '': ['affair', 'debt', 'health', 'drinking']
+  };
+
   // ---------- everyone talks like themselves (S12-B, D26) ----------
   // Display only (close.js Z.voice). say: the saying a person comes back to, [words, 0 it opens a line or 1 it closes one],
   // by when they were born; a child may take a parent's. call: what they call people.
