@@ -1149,11 +1149,11 @@
   // ---------- saving ----------
   // The list of names in use is saved too: a reopened town must pick the same names as one left running.
   ST.pack = () => JSON.stringify(ST.plainTown(ST.T));
-  // The lighter save the app writes. Everything is the same as ST.pack except two things nothing reads any more:
+  // The lighter save the app writes. Everything is the same as ST.pack except three things nothing reads any more:
   // people who died more than 30 years ago drop what only the living use (their reasons, what they were after and
   // their old commitments; their ties, memories and favors stay, because obituaries and pages still show them),
   // and talk that started more than ten years ago and has died down (all talk does within 520 days) forgets who
-  // heard it. The screens are the same whether or not the app has been reopened (tests/screens.js compares them;
+  // heard it and where. The screens are the same whether or not the app has been reopened (tests/screens.js compares them;
   // UI.rumor says so for old talk either way). A town opened from it goes on exactly like one left running
   // (tests/many.js). The town in memory is never changed.
   // Ties are written shorter too (S1): the day two people met and the day they last spoke counted back from the day in
@@ -1162,13 +1162,47 @@
   ST.LONG = 365 * 30;
   const tiesOut = (r, D) => { const o = {}; for (const k in r) { const x = r[k]; o[k] = x.length === 5 && !x[4] ? [x[0], x[1], D - x[2], D - x[3]] : [x[0], x[1], D - x[2], D - x[3], x[4]]; } return o; };
   const tiesIn = (r, D) => { for (const k in r) { const x = r[k]; x[2] = D - x[2]; x[3] = D - x[3]; if (x.length === 4) x.push(0); } };
+  // The record is written as rows, not objects (PREP before S14): [kind, days since the row before, ids since the row
+  // before, hour, how big, kept, place, who, x, causes], cut short after the last one there is, null for none. Two in
+  // five bytes of a very old town's save were the names of those ten fields, written 60,000 times over. An event with
+  // anything else in it is written whole, as before; every older save is read as it is. evIn gives back the same events,
+  // with their fields in the order ST.ev makes them.
+  const EVF = { i: 1, d: 1, h: 1, k: 1, w: 1, m: 1, p: 1, x: 1, c: 1, keep: 1 };
+  const evOut = (E) => {
+    const out = []; let d = 0, i = 0;
+    for (let n = 0; n < E.length; n++) {
+      const e = E[n]; let odd = e.keep === null || e.p === null || e.x === null || e.c === null; for (const f in e) if (!EVF[f] && e[f] !== undefined) odd = true;
+      if (odd) out.push(e);
+      else {
+        const r = [e.k, e.d - d, e.i - i, e.h, e.m];
+        const v = [e.keep, e.p, e.w, e.x, e.c]; let k = 5; while (k && v[k - 1] === undefined) k--;
+        for (let j = 0; j < k; j++) r.push(v[j] === undefined ? null : v[j]);
+        out.push(r);
+      }
+      d = e.d; i = e.i;
+    }
+    return out;
+  };
+  const evIn = ST.evIn = (E) => {
+    let d = 0, i = 0;
+    for (let n = 0; n < E.length; n++) {
+      const r = E[n]; let e = r;
+      if (Array.isArray(r)) {
+        e = E[n] = { i: i + r[2], d: d + r[1], h: r[3], k: r[0], w: r[7], m: r[4] };
+        if (r[6] != null) e.p = r[6]; if (r[8] != null) e.x = r[8]; if (r[9] != null) e.c = r[9]; if (r[5] != null) e.keep = r[5];
+      }
+      d = e.d; i = e.i;
+    }
+    return E;
+  };
   ST.packLight = () => {
     const T = ST.T, cut = T.day - ST.LONG, rcut = T.day - 3650, D = T.day;
     const short = (p) => { if (!p.d || p.d > cut || p.aw) return p; const q = Object.assign({}, p); q.why = {}; q.goal = null; q.com = null; return q; };
     const o = ST.plainTown(T, (k, v) => {
       if (k === 'rd') return null;
       if (k === 'P') return T.P.map((p) => { const q = ST.slim(short(p)); if (q.r) q.r = tiesOut(q.r, D); return q; });
-      if (k === 'R') return T.R.map((r) => (r.dead && r.born < rcut && Object.keys(r.kn).length ? Object.assign({}, r, { kn: {}, dq: undefined, no: undefined, cf: undefined }) : r)); // who doubted it (and who was told it in confidence, S6-A) goes with who heard it (S2-C: the law k-doubt)
+      if (k === 'R') return T.R.map((r) => (r.dead && r.born < rcut && (r.at || Object.keys(r.kn).length) ? Object.assign({}, r, { kn: {}, at: undefined, dq: undefined, no: undefined, cf: undefined }) : r)); // where they heard it goes too (PREP before S14: UI.rumor stopped showing it at the same ten years); who doubted it (and who was told it in confidence, S6-A) goes with who heard it (S2-C: the law k-doubt)
+      if (k === 'E') return evOut(T.E);
       if (k === 'L') return T.L.map((l) => { const q = ST.plainL(l); if (!l.db) return q; const w = q === l ? Object.assign({}, l) : q; w.db = ST.X.dbOut(l.db); return w; }); // a book's months written short (S1.5-B)
       return undefined;
     });
@@ -1180,6 +1214,7 @@
     return opened(JSON.parse(str));
   };
   function opened(T0) {
+    evIn(T0.E); // (the record's rows back into events, ST.packLight)
     const T = ST.shape('T', T0);
     // Ties written short (ST.packLight). rd is left undefined, not deleted (a deleted key would make the town slower to
     // read): no save writes an undefined value.

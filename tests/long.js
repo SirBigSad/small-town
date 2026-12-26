@@ -93,7 +93,7 @@ function judgeLists(rules, samples, opts) {
   // items (0.05 per history item) or 2% over the window is noise.
   const wspan = s.y - win[0].y;
   Object.keys(s.w).forEach((p) => {
-    const rule = ruleFor(rules, p); if (!rule || rule.hist != null || rule.fills) return; // (fills: a small cap on each of a fixed number of houses)
+    const rule = ruleFor(rules, p); if (!rule || rule.hist != null || rule.fills) return; // (fills: a small cap on each house, lot or person, so the whole list climbs to it and stops; held to its cap above)
     const hp = histParent(rules, p), under = p.indexOf('T.P[].') === 0, per = hp && !under;
     if (per && (rule.cap != null || rule.fixed != null)) return; // inside history and capped: each item fills up to its cap, never past it
     const val = (x, f) => { const r = x.w[p]; if (!r) return 0; if (under) return f === 'b' ? r.bL : r.nL; if (per) return x.w[hp] && x.w[hp].n ? r[f] / x.w[hp].n : 0; return r[f]; };
@@ -133,6 +133,9 @@ if (require.main !== module) return;
 // ---------- the run ----------
 const DA = require('./drawall.js'), ST = DA.load(), F = require('./found.js'), calibrate = require('./calib.js'), KW = require('./kinweb.js'), LED = require('./ledger.js');
 const rules = JSON.parse(fs.readFileSync(LISTS, 'utf8')).lists;
+// The light save's lists: the record's rows (ST.packLight) are turned back into events, so a list inside one is judged by
+// its name; the record's own bytes are what the save really holds.
+const walkLight = (str) => { const o = JSON.parse(str), b = JSON.stringify(o.E).length; ST.evIn(o.E); const w = walkLists(o); w['T.E[]'].b = b; return w; };
 const cpu = () => { const u = process.cpuUsage(); return (u.user + u.system) / 1000; };
 const median = (a) => a.slice().sort((x, y) => x - y)[a.length >> 1];
 
@@ -223,12 +226,14 @@ function run(seed) {
     const packKB = Math.round(light.length / 1024);
     // (15 MB from S8 and S9, 9 before: seeds 3, 7 and 11 hold 12.3 to 13.2 MB after 200 years, growing in a straight line,
     // with 340 to 370 people. The owner's "I'm not too worried about speed and size".)
+    // (PREP before S14: it had crept to 16.2 to 17.4 MB. The record is written as rows and old dead talk forgets where it
+    // was heard, ST.packLight: about 14 MB again, with nothing lost that a screen shows.)
     if (packKB > 15 * 1024) if (!stop(y, 'the save is ' + packKB + ' KB, over 15 MB')) return false;
     const msDay = Math.round(median(ms.slice(-5)) * 1000) / 1000;
     const sum = (k) => yearly[k].slice(-5).reduce((a, x) => a + x, 0);
     const row = [ST.year(T.day), n.people, n.households, n.age0_17, n.age18_64, n.age65, sum('births'), sum('deaths'), sum('weddings'), n.shops, n.budget, n.bank, n.surnames, n.cousins1, n.cousins2, n.open, packKB, saveMs, msDay];
     fs.appendFileSync(file, row.join('\t') + '\n');
-    const w = walkLists(JSON.parse(light)); samples.push({ y: y, live: n.people, w: w, kb: packKB });
+    const w = walkLight(light); samples.push({ y: y, live: n.people, w: w, kb: packKB });
     const lb = judgeLists(rules, samples, { names: names });
     lb.filter((m) => /^KNOWN /.test(m)).forEach((m) => { const k = m.replace(/\d+/g, '#').slice(0, 60); if (!knownSeen[k]) { knownSeen[k] = 1; console.log('  ' + m); } });
     if (!stopAll(y, lb.filter((m) => !/^KNOWN /.test(m)))) return false;
@@ -317,7 +322,7 @@ function selfTest() {
   ['old-save-build4.json.gz', 'old-save-build14.json.gz', 'old-save-prev.json.gz'].forEach((f) => {
     const file = path.join(__dirname, f); if (!fs.existsSync(file)) return;
     ST.unpack(zlib.gunzipSync(fs.readFileSync(file)).toString());
-    const w = walkLists(JSON.parse(ST.packLight()), { noBytes: true }), un = Object.keys(w).filter((p) => !rules[p]);
+    const lt = JSON.parse(ST.packLight()); ST.evIn(lt.E); const w = walkLists(lt, { noBytes: true }), un = Object.keys(w).filter((p) => !rules[p]);
     if (un.length) no(f + ' has lists with no rule: ' + un.slice(0, 6).join(', '));
   });
   // Every rule is one of the kinds, and says why when it is a thinning rule or a known leak.
