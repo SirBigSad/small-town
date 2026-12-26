@@ -279,7 +279,7 @@
   // Every person carries the same set of fields from birth, which keeps the simulation fast.
   // These are the ones that start out empty; a save leaves them out while they still are.
   const PDEF = ST.PDEF = { dts: 0, cr: -1, eng: 0, ms: 0, afr: -1, afs: 0, sec: -1, cf: null, grief: 0, ill: null, jl: 0, com: null, last: null, sh: null, kn: null, wid: null, wid0: null, jail: 0, bur: 0, dh: 0, cz: '', dEv: 0, awEv: 0, awWhy: '', bEv: 0, mv: 0, dry: 0, drv: 0, back: 0, nodrive: 0, carer: -1,
-    hb: null, hc: null, ch: null, js: 0, nk: '', low: 0, preg: null, fav: null, will: null, g: null, fv: null, gp: null, hbBy: null, after: null, hh0: null, hh1: null, sep: 0, reg: -1, fe: null, out: null, rt: null, md: 0, mdh: '', sx: 0, sxm: 0, fool: 0, gl: null, lw: 0, lwm: 0, chg: null, pill: 0, cl: 0, evb: -1, cp: -1, cpe: 0, ment: -1, aft: null, tl: 0, fell: 0, fld: 0, sj: null, ko: null, lean: 0, tag: null, spk: 0, bz: 0, dr: null, rg: null, bot: 0, spn: -1, care: -1, pie: 0, gen: 0, tf: -1, tm: -1, tfe: 0, adp: 0, off: 0, cls: 0, ltr: 0, ret: 0, lh: 0, pw: 0, fp: null, stk: 0, dn: 0, bp: 0, from: '', came: '', ox: 0, oq: null, vw: null, pgl: null };
+    hb: null, hc: null, ch: null, js: 0, nk: '', low: 0, preg: null, fav: null, will: null, g: null, fv: null, gp: null, hbBy: null, after: null, hh0: null, hh1: null, sep: 0, reg: -1, fe: null, out: null, rt: null, md: 0, mdh: '', sx: 0, sxm: 0, fool: 0, gl: null, lw: 0, lwm: 0, chg: null, pill: 0, cl: 0, evb: -1, cp: -1, cpe: 0, ment: -1, aft: null, tl: 0, fell: 0, fld: 0, sj: null, ko: null, lean: 0, tag: null, spk: 0, bz: 0, dr: null, rg: null, bot: 0, spn: -1, care: -1, pie: 0, gen: 0, tf: -1, tm: -1, tfe: 0, adp: 0, off: 0, cls: 0, ltr: 0, ret: 0, lh: 0, pw: 0, fp: null, stk: 0, dn: 0, bp: 0, from: '', came: '', ox: 0, oq: null, wt: null, vw: null, pgl: null };
   ST.slim = (p) => { const o = {}; for (const k in p) { if (k in PDEF && p[k] === PDEF[k]) continue; o[k] = p[k]; } return o; };
   // A person made new or rebuilt from a save through one made constructor per order of fields (same fields, same order as
   // before): an object filled field by field with computed names, or written as a literal of 128 fields or more, ends up in
@@ -354,7 +354,7 @@
     const T = ST.T, old = p.hh >= 0 ? T.H[p.hh] : null;
     if (old === h) return;
     // The last one out brings what the household had: its savings and its family things.
-    if (old) { old.m = old.m.filter((x) => x !== p.id); ST.hhSince(old); if (old.m.length) ST.HQ.push([old.i, p.id]); if (!old.m.length) { if (old.sav > 0) ST.mv('h', old, 'h', h, old.sav, 'joined'); if (old.hl && old.hl.length) { ST.kset(h, 'hl').hl = (h.hl || []).concat(old.hl); ST.kset(old, 'hl').hl = []; } if (ST.photosMove) ST.photosMove('h' + old.i, 'h' + h.i); if (old.an && old.an.length) ST.anAll(old, h); ST.dissolve(old, 'joined'); } }
+    if (old) { old.m = old.m.filter((x) => x !== p.id); ST.hhSince(old); if (old.m.length) ST.HQ.push([old.i, p.id]); if (!old.m.length) { if (old.sav > 0) ST.mv('h', old, 'h', h, old.sav, 'joined'); if (old.hl && old.hl.length) { ST.kset(h, 'hl').hl = (h.hl || []).concat(old.hl); ST.kset(old, 'hl').hl = []; } if (ST.photosMove) ST.photosMove('h' + old.i, 'h' + h.i); if (old.an && old.an.length) ST.anAll(old, h, p.id); ST.dissolve(old, 'joined'); } }
     p.hh = h.i; h.m.push(p.id);
     // Leaving home (S8-D, Y5): p.lh the first day, from 16 on, in a household with no parent of theirs. A parent moving
     // in the same day (a whole family put in a house one by one) takes it back.

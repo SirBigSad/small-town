@@ -747,7 +747,9 @@
   const LEADBAD = ['Big news today, and not the good kind.', 'Hard news in the paper today.', 'Today’s paper has hard news.'];
   const STILL = ['Still the talk of the town.', 'In case you missed it.', 'People are still talking about this one.', 'You heard about this, right?', 'Folks keep bringing this one up.', 'This one’s still going round.', 'Did you catch this one?', 'Everybody’s still on about this.'];
   const QUIETDAY = [{ text: 'Quiet day. Small towns have them.', pose: 'talk', act: null, arg: null, label: '' }, { text: 'Nothing much going on. I like it that way.', pose: 'talk', act: null, arg: null, label: '' }, { text: 'A slow day in town. Even the dogs are napping.', pose: 'idle', act: null, arg: null, label: '' }];
-  W.ROGERVARY = { LEAD1: LEAD1, LEADBIG: LEADBIG, LEADBAD: LEADBAD, STILL: STILL, QUIETDAY: QUIETDAY };
+  // The same for a death or a loss: never as gossip.
+  const STILLSAD = ['It’s still on everybody’s mind.', 'Nobody’s forgotten this one.', 'I keep thinking about this one.', 'The town’s a little quieter since.', 'Folks are still sorry about this one.', 'Some news takes a while.', 'I’m still sorry about this one.', 'People are being kind this week.'];
+  W.ROGERVARY = { LEAD1: LEAD1, LEADBIG: LEADBIG, LEADBAD: LEADBAD, STILL: STILL, STILLSAD: STILLSAD, QUIETDAY: QUIETDAY };
   // A child under five who died (S7-D, Y4): Roger says nothing about it beyond staying close (the R42 rule), never a
   // joke and never the cause; the toast shows no frog.
   W.childLoss = (e) => { if (!e) return false; if (e.k === 'death') return !!(e.x && e.x.a != null && e.x.a < 5); if (e.k !== 'funeral') return false; const q = ST.P(e.w[0]); return !!(q && q.d && q.d - q.b < 5 * 365.25); };
@@ -768,6 +770,8 @@
   // (S7 review: in his own bubble, "Roger stays close." read as Roger talking about himself)
   const QUIETK = { text: 'I’m here.', pose: 'sad' };
   W.QUIET = QUIETK;
+  // An animal's death: Roger says it the day it happens, softly, and leaves it at that. The last words, or ''.
+  W.petGone = (e) => (e.k !== 'diedold' && e.k !== 'putdown' && e.k !== 'hitbycar' ? '' : e.x.a === 'dog' ? 'Good dog. The best.' : e.x.a === 'cat' ? 'That was a good cat.' : 'That was a good horse.');
   W.rogerLine = (A, n) => {
     use(A); n = n || 0; const now = A.now(), T = ST.T, V = A.V || {};
     // Someone is missing right now: nothing else, and no cheer (S9 review).
@@ -796,6 +800,7 @@
       return W.cache('roger0', () => {
         const today = T.E.filter((e) => e.d === now.day && e.m >= 2 && ST.visible(e, now) && ST.printable(e)).sort((a, b) => b.m - a.m || b.h - a.h);
         if (today.length && today.some(W.hushRoger)) { const c0 = today.find(W.hushRoger); return { text: QUIETK.text, pose: QUIETK.pose, act: 'event', arg: c0.i, label: 'Read it' }; }
+        if (today.length && W.petGone(today[0])) return { text: firstSentences(say(today[0]) + ' ' + W.petGone(today[0]), 3, 200), pose: 'sad', act: 'event', arg: today[0].i, label: 'Read it' };
         if (today.length) {
           const N = numw(today.length), nl = N.toLowerCase(), t0 = today[0], pz = W.poseFor(t0), ct = ST.cat(t0), bad = pz === 'sad' || pz === 'squint' || ct === 'loss' || ct === 'trouble' || ct === 'weather' || BADK[t0.k];
           const lead = W.vary(today.length === 1 ? (t0.m >= 4 ? (bad ? 'roger:bad' : 'roger:big') : 'roger:one') : 'roger:many', today.length === 1 ? (t0.m >= 4 ? (bad ? LEADBAD : LEADBIG) : LEAD1) : [N + ' things made the paper today.', nl === 'two' ? 'Two stories in the paper today.' : N + ' stories in today’s paper.', 'The paper has ' + nl + ' stories today.'], t0.i);
@@ -805,10 +810,10 @@
         if (e) {
           // The same stories on top for days (Y78): he goes round the top three, the biggest first, then tells them
           // again a new way ("Still the talk of the town."), so no line comes back within two weeks while he can help it.
-          const picks = W.heroPicks(A, 6).filter((x) => !W.hushRoger(x)).slice(0, 3), vs = [];
+          const picks = W.heroPicks(A, 6).filter((x) => !W.hushRoger(x) && !(W.petGone(x) && x.d < now.day)).slice(0, 3), vs = [];
           // The leads start at a different one each day, so no one opener crowds out the rest.
           const off = ((now.day % STILL.length) + STILL.length) % STILL.length, still = STILL.slice(off).concat(STILL.slice(0, off));
-          [''].concat(still).forEach((lead) => picks.forEach((x) => { if (lead && x.d >= now.day) return; vs.push({ text: firstSentences((lead ? lead + ' ' : '') + say(x), lead ? 3 : 2, 170), pose: W.poseFor(x), act: 'event', arg: x.i, label: 'Read what happened' }); }));
+          [''].concat(still).forEach((lead) => picks.forEach((x) => { if (lead && x.d >= now.day) return; if (lead && ST.cat(x) === 'loss') lead = STILLSAD[STILL.indexOf(lead)]; vs.push({ text: firstSentences((lead ? lead + ' ' : '') + say(x), lead ? 3 : 2, 170), pose: W.poseFor(x), act: 'event', arg: x.i, label: 'Read what happened' }); }));
           return W.vary('roger:hero', vs, picks.map((x) => x.i).join(','), 14, { start: 0 });
         }
         const m = ST.townMood(now), mw = m.word.toLowerCase(), feels = (mw === 'grieving' ? 'The town is ' : 'The town feels ') + mw;
@@ -2406,7 +2411,7 @@
     if (item.kind === 'one' && item.e.k === 'repaved') return { text: item.e.w.length && item.e.x && item.e.x.nw ? v('repaved2', ['Funny which street got done first.', 'It helps to have a council member on your street.']) : v('repaved', ['Smooth road at last.', 'No more potholes on that one.']), pose: item.e.w.length && item.e.x && item.e.x.nw ? 'squint' : 'cheer' };
     if (item.kind === 'one' && item.e.k === 'heightmarks') return { text: v('heightmarks', ['Houses remember.', 'Somebody grew up in that kitchen.']), pose: 'talk' };
     // The animals (S13-A, D51, D45).
-    if (item.kind === 'one' && (item.e.k === 'diedold' || item.e.k === 'putdown' || item.e.k === 'hitbycar')) return { text: item.e.x.a === 'dog' ? 'Good dog. The best.' : item.e.x.a === 'cat' ? 'That was a good cat.' : 'That was a good horse.', pose: 'sad' };
+    if (item.kind === 'one' && (item.e.k === 'diedold' || item.e.k === 'putdown' || item.e.k === 'hitbycar')) return { text: W.petGone(item.e), pose: 'sad' };
     if (item.kind === 'one' && item.e.k === 'foundgrave') return { text: v('foundgrave', ['Somebody loved that one.', 'Leave the cross where it is. That’s what I’d do.']), pose: 'talk' };
     if (item.kind === 'one' && item.e.k === 'pining') return { text: v('pining', ['They know. They always know.', 'Somebody sit with that one a while.']), pose: 'sad' };
     if (item.kind === 'one' && item.e.k === 'walkfriends') return { text: v('walkfriends', ['The dogs picked each other. The people followed.', 'That’s how you make a friend in this town. Get a dog.']), pose: 'cheer' };
@@ -2596,7 +2601,8 @@
   // Little wood crosses out back (l.ag): "Duke, a dog, 1984 to 1996. The Pikes’".
   W.yardGraves = (l) => (l.ag || []).map((g) => { const h = ST.T.H[g[3]], ms = h ? h.m.concat() : [], w = (l.wy || []).filter((x) => { const y = ST.year(x[1] > 0 ? x[1] : 0); return y <= g[2] && (x[2] === 0 || ST.year(x[2]) >= g[2]); }).pop(), ln = w ? w[0] : ms.length ? ST.hhName(h) : ''; return 'A little wood cross out back: ' + g[0] + (ln ? ', the ' + ln + ' family’s ' : ', a ') + g[4] + ', ' + (g[1] === g[2] ? g[1] : g[1] + ' to ' + g[2]); }).reverse();
   // The temper in words, "bold, friendly to everybody and lazy".
-  W.temper = (a) => { const D = ST.D, out = []; for (const k in D.TEMPW) if (a.tm & k) out.push(D.TEMPW[k]); return out.length ? ST.list(out) : 'even-tempered'; };
+  // (A stray has nobody yet to be loyal to.)
+  W.temper = (a) => { const D = ST.D, out = []; for (const k in D.TEMPW) if (a.tm & k && !(+k === 8 && a.hh === -1)) out.push(D.TEMPW[k]); return out.length ? ST.list(out) : 'even-tempered'; };
   // How close it is to somebody, in a word.
   W.bondWord = (v) => (v > 80 ? 'Can’t be parted' : v > 60 ? 'Very close' : v > 40 ? 'Close' : v > 20 ? 'Gets along' : 'Keeps its distance');
   // The body as you would see it: { t, sub } in plain words.
@@ -2663,11 +2669,17 @@
   // ---- the walk, the dog that knows and cats with lives of their own (S13-C, D46, D47, D49) ----
   // Who is out with a dog at this hour, and where: [{ p, a, pl }], for the Map.
   W.walkers = (now, snap) => { const T = ST.T, out = []; snap = snap || ST.snapshot(now); T.live.forEach((id) => { const w = snap.where[id]; if (!w || w.act !== 'walking the dog' || !(w.pl >= 0)) return; const h = ST.HH(P(id)), a = h ? ST.walkDog(h) : null; if (a) out.push({ p: P(id), a: a, pl: w.pl }); }); return out; };
-  // Its walk: "At 6 pm with Ann, Elm St to the park", and who else is there then.
-  W.walkLine = (a) => {
-    const T = ST.T, h = a.k === 'dog' && !a.d && a.hh >= 0 ? T.H[a.hh] : null; if (!h || ST.walkDog(h) !== a) return null; const p = h.m.map(P).find((q) => ST.X.rtHas(q, 'dog')), w = p ? ST.X.rtHas(p, 'dog') : null; if (!w) return null;
-    const hm = h.pl >= 0 ? T.L[h.pl].st : '', pk = T.L[w[0]], with0 = T.live.map(P).filter((q) => q !== p && q.rt && ST.walkSlot(p, q, w[0], w[2])).map((q) => [ST.walkDog(ST.HH(q)), q]).filter((x) => x[0]);
-    return { t: 'At ' + ST.clock(w[2]) + ' with ' + p.fn + (hm && hm !== pk.st ? ', ' + hm + ' to the park' : ', to the park'), p: p, met: with0.map((x) => ({ a: x[0], p: x[1], k: ST.walkMeet(p, x[1]) })) };
+  // Its walk, from the same day the page shows (ST.Z.aday): { t: "At 6 pm with Ann, Elm St to the park", p: the walker or
+  // null, no: why it isn't going today, or '', met: who else is out then, more: other walks that day [{ h, p }] }.
+  W.walkLine = (a, now) => {
+    const T = ST.T, day = now ? now.day : T.day, h = a.k === 'dog' && !a.d && a.hh >= 0 ? T.H[a.hh] : null; if (!h) return null;
+    const mine = ST.walkDog(h) === a, p = mine ? h.m.map(P).find((q) => ST.X.rtHas(q, 'dog')) || null : null, w = p ? ST.X.rtHas(p, 'dog') : null, d = ST.Z && ST.Z.aday ? ST.Z.aday(T, a, day) : null, out = [];
+    if (d && !d.none) for (let n = 0; n < 24; n++) if (d.k[n] === 'walk' && !(n && d.k[n - 1] === 'walk' && d.w[n - 1] === d.w[n])) out.push({ h: n, p: P(d.w[n]) });
+    if (!w && !out.length) return null;
+    const go = w && (!d || (d.k[w[2]] === 'walk' && d.w[w[2]] === p.id)), hm = h.pl >= 0 ? T.L[h.pl].st : '', pk = w ? T.L[w[0]] : null, wx = ST.wxOn ? ST.wxOn(day, T) : null;
+    const no = !w || go ? '' : a.fx.fl && a.fx.fl <= day ? 'Not today. ' + ST.apro(a, 'He') + '’s too tired' : ST.WXBAD && ST.WXBAD[wx] ? 'Not today. Nobody goes out in this weather' : p.ill ? 'Not today. ' + p.fn + ' is sick' : p.out ? 'Not today. ' + p.fn + ' is away' : 'Not today. ' + p.fn + ' has something else on';
+    const met = !w || no ? [] : T.live.map(P).filter((q) => q !== p && q.rt && ST.walkSlot(p, q, w[0], w[2]) && ST.whereIs(q, day, w[2]).act === 'walking the dog').map((q) => [ST.walkDog(ST.HH(q)), q]).filter((x) => x[0]);
+    return { t: w ? 'At ' + ST.clock(w[2]) + ' with ' + p.fn + (hm && hm !== pk.st ? ', ' + hm + ' to the park' : ', to the park') : 'No walk of ' + ST.apro(a, 'his') + ' own', p: p, no: no, met: met.map((x) => ({ a: x[0], p: x[1], k: ST.walkMeet(p, x[1]) })), more: out.filter((x) => !(go && x.h === w[2] && x.p === p)) };
   };
   // An animal that helps somebody through a low stretch (D47), or null: { a, text, sub }.
   W.petHelps = (p) => {
@@ -2684,12 +2696,14 @@
   // Birds and mice this year, for a cat that goes out (a tally from the days gone by, never the dice).
   W.hunted = (a, now) => { if (a.k !== 'cat' || a.in || a.d || a.hh < -1 || now.day - a.b < 150) return null; const T = ST.T, y0 = Math.max(ST.dnum(ST.year(now.day), 0, 1), a.b + 90); let n = 0; for (let w = Math.floor(y0 / 7); w * 7 < now.day; w++) n += Math.floor(ST.hashK(T.seed, a.uid, 'hunt', w) * (a.tm & 16 ? 2 : a.tm & 32 ? 5 : 3) * (a.bd && a.bd[2] > 0 ? 0.5 : 1) + 0.2); return n; };
   // The cats out behind a place (D49).
+  // One of them in a row of its own, so they can be told apart: "Orange tabby cat", "She’s about 3, timid and wild".
+  W.catRow = (a) => { const y = ST.animalAge(a), D = ST.D, t = []; for (const k in D.TEMPW) if (a.tm & k && +k !== 8) t.push(D.TEMPW[k]); return { t: cap(ST.breedW(a)), sub: (y < 1 ? 'A kitten' : ST.apro(a, 'He') + '’s about ' + y) + (t.length ? ', ' + ST.list(t) : '') + (a.bd && a.bd[1] > 35 ? ', gray in the face' : '') }; };
   W.catsOut = (l) => (ST.T.A || []).filter((a) => !a.d && a.hh === -1 && a.col === l.i);
 
   // The animals whose favorite someone is (the person page), here and in their own home.
   W.favOfPets = (p) => { const h = ST.HH(p); return p.d || p.aw || !h ? [] : ST.petsOf(h).filter((a) => ST.favOf(a) === p.id && ST.bondOf(a, p.id) > 25); };
   // An animal someone is still missing (p.pgl): its name, the year and whether the town still has a page for it.
-  W.missesPet = (p) => { const g = p.pgl; if (!g || g[1] < 14 || p.d) return null; const a = ST.animal(g[0]); return { n: g[3], i: a ? a.i : -1, t: 'Missing ' + g[3], sub: 'Died in ' + ST.MONTHS[ST.ymd(g[2]).m] + (g[1] > 40 ? '. ' + ST.pro(p, 'He') + ' still looks for ' + ST.apro(a, 'him') + ' at the door' : '') }; };
+  W.missesPet = (p) => { const g = p.pgl; if (!g || g[1] < 14 || p.d) return null; const a = ST.animal(g[0]); return { n: g[3], i: a ? a.i : -1, t: 'Still misses ' + g[3], sub: (a ? 'The ' + a.k + '. ' : '') + 'Died in ' + ST.MONTHS[ST.ymd(g[2]).m] + (g[1] > 40 ? '. ' + ST.pro(p, 'He') + ' still looks for ' + ST.apro(a, 'him') + ' at the door' : '') }; };
 
   // Up in the small hours (S4-B, D2): why a light is on. Never from a secret: grief, a baby, strain and worry are what a
   // neighbour could see through the window, said plainly.

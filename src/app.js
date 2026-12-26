@@ -537,7 +537,7 @@
     if (S.saidK !== firstKey(T)) { S.said = []; S.saidK = firstKey(T); }
     T.min = d.getHours() * 60 + d.getMinutes();
     V.busy = false; V.hc = null; S.lastReal = Date.now(); S.seen = null; S.paused = false; S.keptId = null; V.away = null; V.awayRead = false; V.brokenSave = false; lastTick = Date.now();
-    ['pq', 'q', 'pf', 'ps', 'mf', 'mz', 'mzBack', 'mapScroll', 'pr', 'range', 'more', 'talk', 'wi', 'scrub', 'plan', 'chart', 'deck', 'deckSay', 'alertAsk', 'schip', 'justOpen', 'dday', 'adday', 'cls', 'gf'].forEach((k) => { V[k] = null; }); V.open = {}; V.mapReset = 1; S.clk = 0; alm = null; lapseClear();
+    ['pq', 'q', 'pf', 'ps', 'mf', 'mz', 'mzBack', 'mapScroll', 'pr', 'range', 'more', 'talk', 'wi', 'scrub', 'plan', 'chart', 'deck', 'deckSay', 'alertAsk', 'schip', 'justOpen', 'dday', 'adday', 'pick', 'cls', 'gf'].forEach((k) => { V[k] = null; }); V.open = {}; V.mapReset = 1; S.clk = 0; alm = null; lapseClear();
     if (land === 'hello') { const pr = deckPr(true); if (!pr.done) pr.ask = 1; saveSettings(); saveTown(); V.stack = []; V.screen = 'hello'; V.arg = null; closeSheet(); draw(true); haptic('confirm'); return; }
     saveSettings(); saveTown(); haptic('heavy'); tab('town'); toast(msg);
   }
@@ -737,7 +737,7 @@
     const T = ST.T;
     clearAlerts(); lapseClear(); stash(); awake(false);
     if (T.min == null) T.min = 720;
-    ['pq', 'q', 'pf', 'ps', 'mf', 'mz', 'mzBack', 'mapScroll', 'pr', 'range', 'more', 'talk', 'wi', 'scrub', 'plan', 'chart', 'oldName', 'keptId', 'inFile', 'deck', 'deckSay', 'alertAsk', 'schip', 'justOpen', 'dday', 'adday', 'cls', 'gf'].forEach((k) => { V[k] = null; }); V.open = {};
+    ['pq', 'q', 'pf', 'ps', 'mf', 'mz', 'mzBack', 'mapScroll', 'pr', 'range', 'more', 'talk', 'wi', 'scrub', 'plan', 'chart', 'oldName', 'keptId', 'inFile', 'deck', 'deckSay', 'alertAsk', 'schip', 'justOpen', 'dday', 'adday', 'pick', 'cls', 'gf'].forEach((k) => { V[k] = null; }); V.open = {};
     V.mapReset = 1; V.brokenSave = false; V.away = null; V.awayRead = false; V.stack = []; V.hc = null; alm = null; themeKey = ''; S.keptId = null;
     S.lastReal = Date.now(); S.seen = null; lastTick = Date.now(); anchor();
     saveSettings(); saveTown(); firstBack(T); haptic('heavy'); tab('town'); toast(msg);
@@ -1331,7 +1331,7 @@
       if (i < 0 && S.alerts == null && window.Native && Native.schedule) alertsOffer(ST.P(+a).fn); },
     // Follow an animal (S13-B, D44): its day shows on Today. Twenty at most. The town never reads who you follow.
     fanimal: (a) => {
-      const T = ST.T, x = ST.animal(+a); if (!x) return; const l = T.fa || (T.fa = []), i = l.indexOf(x.i), n = x.n || 'the stray';
+      const T = ST.T, x = ST.animal(+a); if (!x) return; const l = T.fa = (T.fa || []).filter((j) => ST.animal(j)), i = l.indexOf(x.i), n = x.n || 'the stray';
       if (i < 0 && l.length >= 20) { toast('You follow twenty animals already. Stop following one first.'); return; }
       if (i >= 0) { l.splice(i, 1); haptic('tick'); toast('You don’t follow ' + n + ' anymore.'); }
       else { l.unshift(x.i); haptic('confirm'); toast('Following ' + n + '. ' + ST.apro(x, 'His') + ' day will show on Today.'); if (V.screen !== 'town') { V.hasNew = true; tabEl.dataset.key = ''; drawTabbar(); } }
@@ -1470,7 +1470,9 @@
     talkrec: (a) => { const r = ST.Z.tkFind(ST.T, a); if (!r) { toast('That talk has been forgotten.'); return; } V.talk = { a: r[3], b: r[4], pl: r[2], n: 0, skip: 0, rec: a }; go('talk'); },
     // Tap two faces at a place to hear them (D25).
     pickon: (a) => { V.pick = { pl: +a, a: -1 }; pickDraw(); },
-    pick2: (a) => { const k = V.pick; if (!k) return; if (k.a < 0 || k.a === +a) { k.a = k.a === +a ? -1 : +a; pickDraw(); return; } V.pick = null; V.talk = { a: k.a, b: +a, pl: k.pl, n: 0, skip: 0 }; go('talk'); },
+    pick2: (a) => { const k = V.pick; if (!k) return; const w = ST.snapshot(A.now()).where, at = (i) => !!w[i] && w[i].pl === k.pl && w[i].act !== 'asleep';
+      if (!at(+a)) { toast(ST.P(+a).fn + ' has gone.'); pickDraw(); return; } if (k.a >= 0 && !at(k.a)) { toast(ST.P(k.a).fn + ' has gone. Pick somebody else.'); k.a = -1; }
+      if (k.a < 0 || k.a === +a) { k.a = k.a === +a ? -1 : +a; pickDraw(); return; } V.pick = null; V.talk = { a: k.a, b: +a, pl: k.pl, n: 0, skip: 0 }; go('talk'); },
     talknext: (a) => { const t = V.talk; if (!t) return; if (a === 'same' && t.n >= 6) { toast('They’ve said all they’re going to say for now.'); return; } if (a === 'same') t.n++; else { t.skip = (t.skip || 0) + 1; const pr = pairAt(t.pl, t.skip * 7, Math.min(t.a, t.b) + ':' + Math.max(t.a, t.b)); if (pr) { t.a = pr[0].id; t.b = pr[1].id; t.n = 0; } else { toast('Nobody else is here.'); return; } } draw(true); }
   };
   A.acts = () => Object.keys(ACT);

@@ -17,11 +17,14 @@
   // On a person's Now tab: the animals at home, whose favorite they are said first, and one they still miss.
   UI.petRows = (A, p) => {
     const h = ST.HH(p); if (!h) return ''; const fav = W.favOfPets(p), L = ST.petsOf(h).slice().sort((a, b) => (fav.indexOf(b) >= 0 ? 1 : 0) - (fav.indexOf(a) >= 0 ? 1 : 0)), m = W.missesPet(p); if (!L.length && !m) return '';
-    return ST.LOOK.label('Animals at home') + '<div class="list boxed">' + L.slice(0, 4).map((a) => arow(a, fav.indexOf(a) >= 0 ? a.n + '’s favorite person is ' + p.fn : '')).join('') + (m ? ST.LOOK.row({ act: m.i >= 0 ? 'animal' : 'hh', arg: m.i >= 0 ? m.i : h.i, icon: 'heart', title: esc(m.t), sub: esc(m.sub) }) : '') + '</div>';
+    return (L.length ? ST.LOOK.label('Animals at home') + '<div class="list boxed">' + L.slice(0, 4).map((a) => arow(a, fav.indexOf(a) >= 0 ? a.n + '’s favorite person is ' + p.fn : '')).join('') + '</div>' : '')
+      + (m ? ST.LOOK.label('An animal ' + ST.pro(p, 'he') + ' lost') + '<div class="list boxed">' + ST.LOOK.row({ act: m.i >= 0 ? 'animal' : 'hh', arg: m.i >= 0 ? m.i : h.i, icon: 'heart', title: esc(m.t), sub: esc(m.sub) }) + '</div>' : '');
   };
 
   // On the diner's page: the cats nobody owns, out back (S13-C, D49).
-  UI.catsOut = (A, l) => { const L = W.catsOut(l); if (!L.length) return ''; const n = UI.lim(A, 4); return ST.LOOK.label('Cats out back', L.length) + '<div class="list boxed">' + L.slice(0, n).map((a) => arow(a, '', cap(ST.breedW(a)) + (ST.animalAge(a) < 1 ? ', a kitten' : ''))).join('') + '</div><p class="hint">The cook leaves the scraps out. Nobody calls the cats by a name.</p>' + UI.moreBtn(A, L.length, 4, 'cats'); };
+  // Who is out with a dog at a place this hour, on the park's card and its page (S13-C, D46).
+  UI.dogsOut = (now, snap, l, max, more) => { const L = W.walkers(now, snap).filter((x) => x.pl === l.i); return L.length ? ST.LOOK.label('Out with the dog', L.length) + '<div class="list boxed">' + L.slice(0, max).map((x) => ST.LOOK.row({ act: 'animal', arg: x.a.i, face: aface(x.a, 40), title: esc(x.a.n), sub: esc('With ' + ST.full(x.p) + ' · ' + ST.breedW(x.a)) })).join('') + '</div>' + (more && L.length > max ? btn('place2', l.i, 'chip', 'and ' + (L.length - max) + ' more') : '') : ''; };
+  UI.catsOut = (A, l) => { const L = W.catsOut(l); if (!L.length) return ''; const n = UI.lim(A, 4); return ST.LOOK.label('Cats out back', L.length) + '<div class="list boxed">' + L.slice(0, n).map((a) => { const x = W.catRow(a); return ST.LOOK.row({ act: 'animal', arg: a.i, face: aface(a, 40), title: esc(a.n || x.t), sub: esc(x.sub) }); }).join('') + '</div><p class="hint">The cook leaves the scraps out. Nobody calls the cats by a name.</p>' + UI.moreBtn(A, L.length, 4, 'cats'); };
 
   // ---------- one animal (S13-B, D44) ----------
   // Now: this hour, a day with it, what it is like and who it lives with. Life: its people, its body, its tricks, its homes
@@ -51,13 +54,14 @@
       if (sel) { const d = ST.Z.aday(T, a, sel[2]); if (d.blocks.length) o += label('A day with ' + esc(a.n || him)) + (pick.length > 1 ? LOOK.chips(pick.map((x) => [a.i + ':' + x[0], x[1]]), a.i + ':' + sel[0], 'adpick', 'slide scrollx fade-r') : '') + '<div class="card dstrip">' + d.blocks.filter((b) => b.to > 6).map((b) => dayRow(a, b.from < 6 ? Object.assign({}, b, { from: 6 }) : b, d, now)).join('') + '</div>'; }
     }
     // The walk and who is on it, and what only you know: a second home, somebody it keeps away from (S13-C, D46, D47, D49).
-    const wk = gone ? null : W.walkLine(a); if (wk) o += label('The walk') + '<div class="list boxed">' + LOOK.row({ act: 'person', arg: wk.p.id, face: LOOK.face(wk.p, 40, { ring: false }), title: esc(wk.t), sub: wk.met.length ? '' : 'Nobody else is out then' }) + wk.met.slice(0, 5).map((m) => arow(m.a, '', (m.k & 2 ? 'Out then too. The two don’t get on' : m.k & 4 ? 'Out then too. Old friends' : 'Out then too') + ', with ' + ST.full(m.p))).join('') + '</div>';
+    const wk = gone ? null : W.walkLine(a, now), walker = (p, t, sub) => LOOK.row({ act: 'person', arg: p.id, face: LOOK.face(p, 40, { ring: false }), title: esc(t), sub: esc(sub) });
+    if (wk) o += label('The walk') + '<div class="list boxed">' + (wk.p ? walker(wk.p, wk.t, wk.no || (wk.met.length ? '' : 'Nobody else is out then')) : '') + wk.met.slice(0, 5).map((m) => arow(m.a, '', 'Out then too, with ' + ST.full(m.p) + (m.k & 2 ? '. The dogs don’t get on' : m.k & 4 ? '. The dogs are old friends' : ''))).join('') + wk.more.map((x) => walker(x.p, (wk.p && !wk.no ? 'Out again' : 'Out') + ' today at ' + ST.clock(x.h) + ' with ' + x.p.fn, '')).join('') + '</div>';
     W.animalSecrets(a).forEach((t) => { o += '<div class="card secret-card"><span class="tag sec">Only you know</span><p class="ctext ink">' + esc(t) + '</p></div>'; });
     const hb = W.habit(a), body = gone ? [] : W.animalBody(a), bad = body.filter((x) => /failing$/.test(x[0]));
     o += label('What ' + he + (gone ? ' was' : '’s') + ' like') + '<div class="card">' + kv('Temper', esc(cap(W.temper(a)))) + (a.k === 'cat' && a.hh >= 0 && !gone ? kv('Days', a.in ? 'Kept indoors' : 'Comes and goes') : '') + (hb ? kv('Never stopped', esc(cap(hb))) : '') + bad.map((x) => kv(esc(x[0]), esc(x[1]))).join('') + '</div>';
     const f = ST.P(ST.favOf(a)); if (f && ST.bondOf(a, f.id) > 5) o += label(gone ? He + ' loved best' : 'The favorite') + '<div class="list boxed">' + ST.LOOK.row({ act: 'person', arg: f.id, face: LOOK.face(f, 40, { ring: false }), title: esc(ST.full(f)), sub: esc(gone ? 'Nobody else came close' : W.bondWord(ST.bondOf(a, f.id)) + (a.pn ? '. ' + He + ' still waits' : '')) }) + '</div>';
     if (h && !gone) o += label('Home') + '<div class="list boxed">' + LOOK.row({ act: 'hh', arg: h.i, icon: 'home', title: 'Lives with the ' + esc(ST.hhName(h)) + ' household', sub: h.pl >= 0 ? esc(cap(ST.plName(T.L[h.pl]))) + ' on ' + esc(T.L[h.pl].st) : '' }) + '</div>';
-    return o + '<p class="hint">' + (gone ? '' : 'The day is worked out from where ' + ST.apro(a, 'his') + ' people really were. ') + 'Looking never changes the town.</p>';
+    return o + '<p class="hint">' + (gone ? '' : a.hh === -1 ? 'Nobody keeps track of this one. The day is a good guess. ' : 'The day is worked out from where ' + ST.apro(a, 'his') + ' people really were. ') + 'Looking never changes the town.</p>';
   };
   const lifeTab = (A, a, gone) => {
     const T = ST.T, LOOK = ST.LOOK, label = LOOK.label, He = ST.apro(a, 'He'), he = ST.apro(a, 'he'); let o = '';
@@ -72,7 +76,7 @@
     if (!gone) o += label('In the body') + '<div class="card">' + W.animalBody(a).map((x) => kv(esc(x[0]), esc(x[1]))).join('') + '</div>';
     const hu = W.hunted(a, A.now()); if (hu != null) o += label('Out hunting') + '<div class="card">' + kv('This year', hu < 1 ? 'Nothing yet' : 'About ' + hu + (hu === 1 ? ' bird or mouse' : ' birds and mice')) + '</div>';
     // Its homes, first to last.
-    const hx = a.hx.filter((x) => x[0] >= 0 || x[0] === -1); if (hx.length > 1) o += label('Homes') + '<div class="card">' + hx.map((x) => { const q = x[0] >= 0 ? T.H[x[0]] : null, m = q && !q.gone && q.m.length ? 'The ' + ST.hhName(q) + ' household' : q ? (T.P.find((p) => p.hh === q.i) ? 'The ' + ST.hhName(q) + ' household' : 'A family that isn’t here anymore') : 'On ' + ST.apro(a, 'his') + ' own'; return kv('Since ' + ST.year(x[1]), esc(m)); }).join('') + '</div>';
+    const hx = a.hx.filter((x) => x[0] >= 0 || x[0] === -1); if (hx.length > 1) o += label('Homes') + '<div class="card">' + hx.map((x, i) => { const q = x[0] >= 0 ? T.H[x[0]] : null, m = q && !q.gone && q.m.length ? 'The ' + ST.hhName(q) + ' household' : q ? (T.P.find((p) => p.hh === q.i) ? 'The ' + ST.hhName(q) + ' household' : 'A family that isn’t here anymore') : 'On ' + ST.apro(a, 'his') + ' own'; return kv('Since ' + ST.year(x[1]), esc(x[2] >= 0 && P(x[2]) ? 'Moved with ' + P(x[2]).fn + (/^The /.test(m) ? ' to ' + m.replace('The', 'the') : '') : i === 0 && q && /anymore$/.test(m) && P(a.by) ? 'With ' + ST.full(P(a.by)) : m)); }).join('') + '</div>';
     // What is on record about it, the newest first.
     const evs = T.E.filter((e) => e.x && e.x.an === a.i && ST.visible(e, A.now())).slice(-12).reverse();
     if (evs.length) o += label('On record') + '<div class="list">' + evs.map((e) => UI.erow(e, A.now(), true)).join('') + '</div>';

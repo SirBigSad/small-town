@@ -45,7 +45,7 @@
   };
   ST.gossip = (p, q) => gossip(p, q);
   // The same at a circle's table (S12-B, D32): the place and hour the circle meets go on the rumour trail too.
-  ST.gossipAt = (p, q, pl, h) => { cx.p = p; cx.q = q; setCx(pl, h); gossip(p, q); cx.p = null; };
+  ST.gossipAt = (p, q, pl, h, tbl) => { cx.p = p; cx.q = q; setCx(pl, h); gossip(p, q, 0, tbl); cx.p = null; }; // (tbl: the circle's members)
   // What passed in the last talk (S12-A, D25; sim14.js writes it into the talk's record): the rumour or -1, who told whom,
   // how it was taken (0 heard before, 1 believed, 2 doubted, 3 not believed), and whether it was a private thing to say.
   const pass = ST.pass = { r: -1, p: -1, q: -1, how: 0, priv: 0 };
@@ -65,7 +65,9 @@
     r.v.push(nv); return r.v.length - 1;
   };
   // talk: 1 when it is passed on in a talk (ST.interact), whose place and hour go on the rumour trail (S1-C).
-  function gossip(p, q, talk) {
+  // tbl: at a circle's table, by its members' numbers. Nobody tells a story there about one of them, or a husband or wife of one.
+  const tableAbout = (tbl, w) => { for (let i = 0; i < w.length; i++) { const s = P(w[i]); if (tbl.indexOf(w[i]) >= 0 || (s && s.sp >= 0 && tbl.indexOf(s.sp) >= 0)) return true; } return false; };
+  function gossip(p, q, talk, tbl) {
     const T = ST.T; if (!p.kn || !p.kn.length) return;
     const r = T.R[p.kn[ri(p.kn.length)]];
     if (!r || r.dead) return;
@@ -76,7 +78,7 @@
     if (r.ab.indexOf(p.id) >= 0) return; // people don't spread their own secrets
     if (r.cv && !r.pub && ch(0.7)) return; // "It's the flu" (S7-A, R16): a covered drinking story spreads a third as fast
     let ver = r.kn[p.id];
-    if (r.v[ver].dead) return;
+    if (r.v[ver].dead || (tbl && tableAbout(tbl, r.v[ver].w))) return;
     // A secret told in confidence (S6-A, R20): kept, unless the two fell out or it slips; a pastor never tells.
     // (A story the whole town already knows is no confidence to betray.)
     let bt = null; if (r.cf && r.cf[p.id] >= 0 && !r.pub) { const k = ST.keepsIt(p, q, r); if (k === true) return; bt = k; }
@@ -84,7 +86,7 @@
     if ((aboutQ || r.k === 'blood') && r.ab.indexOf(q.id) >= 0) return; // nobody tells the guilty to their face
     const spouseOf = q.sp >= 0 && r.v[ver].w.indexOf(q.sp) >= 0;
     if (spouseOf && !(ST.aff(p, q) > 35 && p.t[TR.honest] > 50) && !ch(0.05)) return;
-    if (!aboutQ && !spouseOf && r.v.length < 4 && ch((0.07 + (100 - p.t[TR.honest]) / 700) * (talk && ST.phones(p, q) ? 1.5 : 1))) {
+    if (!tbl && !aboutQ && !spouseOf && r.v.length < 4 && ch((0.07 + (100 - p.t[TR.honest]) / 700) * (talk && ST.phones(p, q) ? 1.5 : 1))) {
       ver = bend(r, ver, p, q); // the story changes in the telling (more over the phone, S10-B)
     }
     // The rumour trail (S1-C, play only): where and when the first 30 to hear it heard it.
@@ -699,6 +701,14 @@
   // Some people are never the marrying kind: they may go with someone for years, and seldom marry (a hash, by the year
   // they were born: more of them as the years go on). Pure.
   ST.single = (p) => ST.hashK(ST.T.seed, p.id, 'single') < ST.tuneAt('single', ST.year(p.b));
+  // The two of them start going together (a crush answered, or two walkers with nobody at home: sim15.js ST.walkPals).
+  ST.ready = (p) => ready(p, age(p));
+  const goOut = ST.goOut = (p, best) => {
+    const C = ST.C, a = age(p);
+    p.dt = best.id; best.dt = p.id; p.dts = best.dts = C.day; p.cr = -1; best.cr = -1; p.eng = best.eng = 0; ST.bump(p, best, 14, 8);
+    const told = a >= 18 || ch(0.3), o = { m: a >= 18 ? 2 : 1, f: 2 }, hs = ST.secretPair(p, best, C.y), wf = ST.walkEv(p, best); if (wf > 0) o.c = [wf]; /* (it began on the walk, S13-C) */ if (hs) o.x = { s: 1 };
+    if (told || followed(p) || followed(best)) { const e = ev('dating', [p.id, best.id], told ? o : ST.fo(o, p.id, best.id)); if (hs && a >= 18) ST.hush(p, best, e); } // (two men or two women, in the years it could cost them everything: a secret, S10-B)
+  };
   function romance(p, a) {
     const T = ST.T, C = ST.C;
     if (p.dt >= 0) {
@@ -737,11 +747,7 @@
       if (!best && ch(0.35)) { const m = p.or === 's' ? T.live.filter((id) => okPair(p, P(id))) : T.live; if (!m.length) return; /* (someone who would want a woman, or a man, in a town this size knows who else there is, S10-B) */ const q = P(m[ri(m.length)]); if (okPair(p, q)) best = q; }
       if (!best || !ch(ready(best, age(best)))) return;
       p.cr = best.id; ST.bump1(p, best, 12, 4);
-      if (ST.aff(best, p) + rnd() * 40 > 28) {
-        p.dt = best.id; best.dt = p.id; p.dts = best.dts = C.day; p.cr = -1; best.cr = -1; p.eng = best.eng = 0; ST.bump(p, best, 14, 8);
-        const told = a >= 18 || ch(0.3), o = { m: a >= 18 ? 2 : 1, f: 2 }, hs = ST.secretPair(p, best, C.y), wf = ST.walkEv(p, best); if (wf > 0) o.c = [wf]; /* (it began on the walk, S13-C) */ if (hs) o.x = { s: 1 };
-        if (told || followed(p) || followed(best)) { const e = ev('dating', [p.id, best.id], told ? o : ST.fo(o, p.id, best.id)); if (hs && a >= 18) ST.hush(p, best, e); } // (two men or two women, in the years it could cost them everything: a secret, S10-B)
-      }
+      if (ST.aff(best, p) + rnd() * 40 > 28) goOut(p, best);
     }
   }
   // Where and when a couple will marry, settled when they get engaged (I16). Neither a churchgoer, or one married before:

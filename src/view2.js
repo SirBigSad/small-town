@@ -455,7 +455,7 @@
   Object.assign(CAT, { seen: 'gossip', witness: 'trouble', alibi: 'trouble', pressed: 'trouble', letoff: 'trouble', hedge: 'trouble' });
   // Stage S12-C (D33, D36): half of a private talk caught, and a talk that changed a mind (a, b: what they thought, and now).
   Object.assign(TXT, {
-    misheard: (e, F) => F.p(e.w[0]) + ' heard half of what ' + F.p(e.w[1]) + ' said to ' + F.p(e.w[2]) + (e.p >= 0 && ST.T.L[e.p] ? ' at ' + ST.plName(ST.T.L[e.p], e.d) : '') + '.',
+    misheard: (e, F) => F.p(e.w[0]) + ' heard half of what ' + F.p(e.w[1]) + ' said to ' + F.p(e.w[2]) + (e.p >= 0 && ST.T.L[e.p] ? ' at ' + ST.plWord(ST.T.L[e.p], e.d) : '') + '.',
     changedmind: (e, F) => { const x = e.x, k = ST.issueW(x), by = F.p(e.w[1]), w = F.p(e.w[0]); return Math.abs(x.b) < Math.abs(x.a) ? w + ' isn’t so sure about ' + k + ' since talking to ' + by + '.' : x.a === 0 ? w + (x.b > 0 ? ' has come round to ' : ' has turned against ') + k + ' since talking to ' + by + '.' : w + (x.b > 0 ? ' is surer than ever about ' : ' is more set than ever against ') + k + ' since talking to ' + by + '.'; }
   });
   Object.assign(CAT, { misheard: 'gossip', changedmind: 'town' });

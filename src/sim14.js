@@ -38,7 +38,7 @@
   // The day's pool of news anyone could bring up: the last two weeks' big public events, worked out once a day. A kind
   // whose weight depends on who the player follows (sim4.js, sim12.js: nm) is left out, so following someone never
   // changes a talk; a secret, or a girl under 18 expecting, is nobody's small talk.
-  const NOPOOL = { moment: 1, editorial: 1, expecting: 1, confided: 1 };
+  const NOPOOL = { dream: 1, moment: 1, editorial: 1, expecting: 1, confided: 1 };
   // In a quiet fortnight the smaller things that anyone can see will do.
   const SMALLNEWS = { opened: 1, closed: 1, promoted: 1, retired: 1, boughthome: 1, arrived: 1, left: 1, returned: 1, fender: 1, rivalry: 1, wedding: 1, election: 1 };
   const pool = (T, day) => {
@@ -59,7 +59,7 @@
   // A thing anyone could bring up: seen or printed, with a subject of its own (D.TALKSUB), nobody's secret and nothing
   // written down only because the player follows someone. Never who a boy or girl under 18 is seeing or has split from.
   const LOVESUB = { split: 1, date: 1, wed: 1 };
-  const talkable = (T, e) => { const s = D.TALKSUB[e.k]; if (!s || e.fo || NOPOOL[e.k] || (e.x && e.x.s)) return null; if (LOVESUB[s[0]]) for (let i = 0; i < e.w.length; i++) { const p = T.P[e.w[i]]; if (!p || e.d - p.b < 6574) return null; } return s; };
+  const talkable = (T, e) => { const s = D.TALKSUB[e.k]; if (e.k === 'birth') { const m = T.P[e.w[1]]; if (!m || e.d - m.b < 6574) return null; } if (!s || e.fo || NOPOOL[e.k] || (e.x && e.x.s)) return null; if (LOVESUB[s[0]]) for (let i = 0; i < e.w.length; i++) { const p = T.P[e.w[i]]; if (!p || e.d - p.b < 6574) return null; } return s; };
   const week = (T, day) => { const out = []; for (let i = T.E.length - 1; i >= 0; i--) { const e = T.E[i]; if (e.d < day - 14) break; if (e.d < day && talkable(T, e)) out.push(e); } return out; };
   // The question the council votes on at its next meeting (the first Monday), or, in the month before an election, what the
   // first one running for mayor promises: { k, ev, race, d: the day, -1 for an election }, null when there is no vote within 30 days. Pure (D36).
@@ -83,16 +83,20 @@
       for (let j = 0; j < s.length; j++) { let w = d.like[s[j]] || 0; if (d.at) for (let k = 0; k < d.at.length; k++) w = Math.max(w, d.at[k].like[s[j]] || 0); if (w > v) { v = w; sb = s[j]; } }
       if (!v) continue;
       let n = 1; for (let j = 0; j < e.w.length && j < 4; j++) if (nearReg(T.P[e.w[j]], R)) { n = 1.5; break; }
-      v *= e.m * n * (1.1 - (day - e.d) * 0.06) * (0.75 + 0.5 * ST.hashK(T.seed, pl, e.d, e.w.length ? e.w[0] : -1, e.k));
+      // A big day is talked over everywhere; a smaller one where it is their kind of thing, or about one of their own.
+      const h = ST.hashK(T.seed, pl, e.d, e.w.length ? e.w[0] : -1, e.k); if (e.m < 5 && v * n * (0.5 + h) < (e.m > 2 ? 0.6 : e.m > 1 ? 0.8 : 1)) continue;
+      v *= v * e.m * n * (1.1 - (day - e.d) * 0.06) * (0.5 + h);
       let at = out.length; while (at > 0 && out[at - 1].v < v) at--;
       if (at < 8) { out.splice(at, 0, { ev: e.i, s: sb, v: v, who: e.w.length ? e.w[0] : -1 }); if (out.length > 8) out.pop(); }
     }
-    // One thing about one person (a death and the funeral after it are one story), five in all.
+    // A place nothing of the week was for: the one big thing people talk about anyhow.
+    if (!out.length) { let bv = 0; for (let i = 0; i < W.length; i++) { const e = W[i], v = e.m < 3 ? 0 : e.m * (1.1 - (day - e.d) * 0.06) * (0.6 + 0.8 * ST.hashK(T.seed, pl, e.d, e.k, 'anyhow')); if (v > bv) { bv = v; out[0] = { ev: e.i, s: D.TALKSUB[e.k][0], v: v, who: e.w.length ? e.w[0] : -1 }; } } }
+    // One thing about one person (a death and the funeral after it are one story), four in all, and one they talk about any week.
     // In the month before a vote, the question comes first at the salon, the diner and the bar (D36).
     const top = [], vc = VOTETALK[l.k] ? voteSoon(T, day) : null; if (vc) top.push({ ev: vc.ev, s: 'issue', k: vc.k, race: vc.race, d: vc.d, v: 0, who: -1 });
-    for (let i = 0; i < out.length && top.length < 5; i++) { const o = out[i]; if (vc && o.ev === vc.ev) continue; if (o.who >= 0) { if (had[o.who]) continue; had[o.who] = 1; } top.push(o); }
+    for (let i = 0; i < out.length && top.length < 4; i++) { const o = out[i]; if (vc && o.ev === vc.ev) continue; if (o.who >= 0) { if (had[o.who]) continue; had[o.who] = 1; } top.push(o); }
     const c = ST.ymd(day), ev = d.ever, wk = Math.floor(day / 7);
-    for (let i = 0; i < ev.length && top.length < 3; i++) { const x = ev[(i + wk) % ev.length], E = D.EVER[x]; if ((E.mo && E.mo.indexOf(c.m) < 0) || (E.school && T.flags.schoolClosed)) continue; top.push({ ev: -1, s: x, x: x, v: 0 }); }
+    let any = 0; for (let i = 0; i < ev.length && (top.length < 3 || !any); i++) { const x = ev[(i + wk) % ev.length], E = D.EVER[x]; if ((E.mo && E.mo.indexOf(c.m) < 0) || (E.school && T.flags.schoolClosed)) continue; top.push({ ev: -1, s: x, x: x, v: 0 }); any = 1; }
     return top;
   };
   // The simulation's own copy, worked out once a day for a place (K.day is emptied every morning). Who is a regular where
@@ -102,23 +106,27 @@
     ST.slots(T); const sl = ST.K(T).slot, g = sl.rg || (sl.rg = regsAll(T)), w = K.ptw || (K.ptw = week(T, day));
     return (m[pl] = ST.placeTopics(pl, day, w, g));
   };
+  // Is somebody at a circle's table (its members, by number) in this event, or married to somebody who is?
+  const atTable = (e, tbl) => { for (let i = 0; i < e.w.length; i++) { const w = ST.T.P[e.w[i]]; if (tbl.indexOf(e.w[i]) >= 0 || (w && w.sp >= 0 && tbl.indexOf(w.sp) >= 0)) return true; } return false; };
   // One of them, for the two who are talking: weighed by what is on people's minds at this hour (the bar at night, the
   // salon on a Thursday). Nobody brings up as news what happened to the one they are talking to, or at either's home.
-  const placeTopic = (p, q, pl, hr, day, r) => {
+  const placeTopic = (p, q, pl, hr, day, r, tbl) => {
     const T = ST.T, L = topicsAt(T, pl, day); if (!L.length) return null;
     if (L[0].s === 'issue' && (day - p.b) / 365.25 >= 18 && (day - q.b) / 365.25 >= 18) return L[0];
     const d = ptalk(T.L[pl]), md = mood(d, ST.ymd(day).dow, hr), wt = (o, i) => (o.ev < 0 ? 0.5 : (0.25 + (md.like[o.s] || 0)) * (1 - i * 0.12));
     let tot = 0; for (let i = 0; i < L.length; i++) if (L[i].s !== 'issue') tot += wt(L[i], i);
     r *= tot; let o = null; for (let i = 0; i < L.length; i++) { if (L[i].s === 'issue') continue; r -= wt(L[i], i); if (r < 0) { o = L[i]; break; } } if (!o) o = L[L.length - 1]; if (o.s === 'issue') return null;
-    if (o.ev >= 0) { const e = T.ei[o.ev]; if (!e) return null; for (let i = 0; i < e.w.length; i++) { const w = T.P[e.w[i]]; if (w === p || w === q || (w && w.hh >= 0 && (w.hh === p.hh || w.hh === q.hh)) || (w && (w.sp === p.id || w.sp === q.id || p.pa.indexOf(w.id) >= 0 || q.pa.indexOf(w.id) >= 0 || w.pa.indexOf(p.id) >= 0 || w.pa.indexOf(q.id) >= 0))) return null; } }
+    if (o.ev >= 0) { const e = T.ei[o.ev]; if (!e || (tbl && atTable(e, tbl))) return null; for (let i = 0; i < e.w.length; i++) { const w = T.P[e.w[i]]; if (w === p || w === q || (w && w.hh >= 0 && (w.hh === p.hh || w.hh === q.hh)) || (w && (w.sp === p.id || w.sp === q.id || p.pa.indexOf(w.id) >= 0 || q.pa.indexOf(w.id) >= 0 || w.pa.indexOf(p.id) >= 0 || w.pa.indexOf(q.id) >= 0))) return null; } }
     return o;
   };
 
+  // The same worry is told once in WTDAYS, not to one friend after another (p.wt: what it was, and the day).
+  const WTDAYS = 40;
   const tw = { k: '', x: 0, bits: 0 };
   const topic = (k, x, bits) => { tw.k = k; tw.x = x || 0; tw.bits = bits || 0; return tw; };
   // What two people talk about when no news passed between them: an open question between them, a worry told to someone
   // trusted, what the place is talking about this week (D32), something that happened in the last two weeks, the weather,
-  // small talk. Pure: hashes only. The answer object is reused by the next call.
+  // small talk. grp: 0, or a circle's members, who are never news at their own table. Pure: hashes only. The answer object is reused by the next call.
   ST.topic = (p, q, pl, day, grp, hr) => {
     const T = ST.T, ap = (day - p.b) / 365.25, aq = (day - q.b) / 365.25, S = T.seed, h = (k) => ST.hashK(S, p.id, q.id, day, k);
     if (ap < 13 || aq < 13) return topic('small');
@@ -126,11 +134,11 @@
       const o = openQ(p, q, day); if (o) return topic('ask', [o.e[1], okE(T, o.e[2]) ? o.e[2] : -1, o.a, o.s.id].concat(o.m != null ? [o.m] : []), 8 | (PRIVQ[o.e[1]] ? 16 : 0));
       // (Never a secret: telling one is sim9.js's confiding, with a record of its own; and a teenager's crush stays theirs.)
       const r = p.r[q.id];
-      if (r && r[1] > 60 && ap >= 18 && aq >= 16 && h('worry') < 0.3) { const w = ST.worryNow(p, T); if (w && w.k !== 'secret' && w.k !== 'crush' && w.o !== q.id) return topic('worry', [w.k, okE(T, w.ev) ? w.ev : -1, w.o], 16); }
+      if (r && r[1] > 60 && ap >= 18 && aq >= 16 && h('worry') < 0.3) { const w = ST.worryNow(p, T); if (w && w.k !== 'secret' && w.k !== 'crush' && w.o !== q.id && !(p.wt && p.wt[0] === w.k && day - p.wt[1] < WTDAYS)) return topic('worry', [w.k, okE(T, w.ev) ? w.ev : -1, w.o], 16); }
     }
-    if (pl >= 0 && ST.isPublic(pl) && h('place') < 0.45) { const o = placeTopic(p, q, pl, hr, day, h('which here')); if (o) return o.s === 'issue' ? topic('issue', o.k) : o.ev >= 0 ? topic('event', o.ev) : topic('place', o.x); }
+    if (pl >= 0 && ST.isPublic(pl) && h('place') < 0.45) { const o = placeTopic(p, q, pl, hr, day, h('which here'), grp); if (o) return o.s === 'issue' ? topic('issue', o.k) : o.ev >= 0 ? topic('event', o.ev) : topic('place', o.x); }
     const L = pool(T, day);
-    if (L.length && h('event') < 0.5) { const e = L[Math.floor(h('which') * L.length)]; return topic('event', e.i); }
+    if (L.length && h('event') < 0.5) { const e = L[Math.floor(h('which') * L.length)]; if (!grp || !atTable(e, grp)) return topic('event', e.i); }
     const w = ST.wxOn(day);
     if (w && h('sky') < (ST.WXBAD[w] ? 0.5 : w !== '0' ? 0.3 : 0.15) + (L.length ? 0 : 0.2)) return topic('weather', w);
     return topic('small');
@@ -143,6 +151,7 @@
     if (pass.r >= 0) { put(day, h, pl, pass.p, pass.q, 'news', pass.r, ft | (pass.how ? 1 : 0) | (pass.how === 2 ? 2 : pass.how === 3 ? 34 : 0) | (pass.priv ? 16 : 0)); if (pass.priv) overhear(); return; }
     const t = ST.topic(p, q, pl, day, 0, h), k = t.k, bits = t.bits, x = k === 'issue' ? weighIn(p, q, t.x, pl, h) : t.x;
     put(day, h, pl, p.id, q.id, k, -1, bits | ft, x);
+    if (k === 'worry') p.wt = [x[0], day];
     if (k === 'ask') askDone(P(x[3]), P(x[3]) === p ? q : p, x[2]);
     if (bits & 16) overhear();
   };
@@ -156,7 +165,7 @@
     const T = ST.T, day = ST.C.day, d = D.GROUPS[g.k]; if (!T.tk || d.priv || ms.length < 2) return;
     const pl = X.gplace(g);
     if (pass.r >= 0) { put(day, d.hr, pl, pass.p, -1, 'news', pass.r, (pass.how ? 1 : 0) | (pass.how === 2 ? 2 : pass.how === 3 ? 34 : 0), pass.q, g.i); return; }
-    const i = Math.floor(ST.hashK(T.seed, g.i, day, 'most') * ms.length), p = ms[i], q = ms[(i + 1) % ms.length], t = ST.topic(p, q, pl, day, 1, d.hr <= 10 ? 8 : d.hr < 17 ? 12 : 19);
+    const i = Math.floor(ST.hashK(T.seed, g.i, day, 'most') * ms.length), p = ms[i], q = ms[(i + 1) % ms.length], t = ST.topic(p, q, pl, day, g.m, d.hr <= 10 ? 8 : d.hr < 17 ? 12 : 19);
     put(day, d.hr, pl, p.id, -1, t.k, -1, t.bits, t.k === 'issue' ? weighIn(p, q, t.x, pl, d.hr).concat([q.id]) : t.x, g.i);
   };
 
@@ -203,7 +212,7 @@
       if (!ch((l.t[TR.nosy] - 50) / (r[5] === 'worry' ? 4000 : 400))) continue;
       for (let j = T.R.length - 1; j >= 0 && T.R[j].born > ST.C.day - 520; j--) { const u = T.R[j]; if (!u.dead && !u.ab.length && u.v[0].tw === 2 && u.v[0].w.indexOf(s.id) >= 0) return; }
       const f = fillIn(T, l, s, s === a ? b : a, v[2]); if (!f) return;
-      const e = ev('misheard', [l.id, a.id, b.id], { m: 2, h: r[1], p: r[2], c: [v[1]], x: { s: 1, k: f[0], ab: s.id, tk: [r[0], r[1], r[2], r[3], r[4], r[5], r[6], r[7], Array.isArray(r[8]) ? r[8].slice() : r[8] || 0] }, f: 0 });
+      const e = ev('misheard', [l.id, a.id, b.id], { m: 2, nm: 1, h: r[1], p: r[2], c: [v[1]], x: { s: 1, k: f[0], ab: s.id, tk: [r[0], r[1], r[2], r[3], r[4], r[5], r[6], r[7], Array.isArray(r[8]) ? r[8].slice() : r[8] || 0] } }); ST.mem(l, e, 0); // (the two who were overheard never know it)
       const n = ST.rumor(f[0], [], e, [l.id]); n.v[0].w = [s.id].concat(f[1]); n.v[0].tw = 2; n.v[0].by = l.id; T.ei[e].x.r = n.i;
       const sev = ST.norm(f[0], l, ST.C.day); for (let j = 0; j < n.v[0].w.length; j++) ST.bump1(l, P(n.v[0].w[j]), -sev, -sev);
       return;
@@ -294,6 +303,7 @@
   //   ill   what the doctor said ('diagnosed')          court  the trial ('charged')
   //   job   a job they were in line for (hiring)        bank   a loan asked for (sim7.js)
   //   baby  she looked pale: a baby not yet told of     vote   the union vote at the mill
+  // A question about a job keeps the shop and whether they were the one hired: [..., day, asked, lot, 1 got it].
   const PRIVQ = { ill: 1, baby: 1 }, OQDAYS = 120, OQTRUST = 30;
   const an = { s: null, e: null, a: '', m: null };
   // What has happened since: '' while there is nothing to tell yet. an.m: one more thing the answer needs.
@@ -301,7 +311,7 @@
     an.m = null; const v = okE(T, e[2]) ? T.ei[e[2]] : null;
     switch (e[1]) {
       case 'ill': return !s.ill ? 'well' : s.ill.ev !== e[2] ? 'new' : s.ill.lw ? 'bad' : '';
-      case 'job': return s.job ? 'yes' : s.st === 'commute' ? 'away' : s.st === 'retired' ? 'done' : 'no';
+      case 'job': return s.job && s.job.pl === e[5] ? 'yes' : e[6] ? 'lost' : s.job ? 'else' : s.st === 'commute' ? 'away' : s.st === 'retired' ? 'done' : 'no';
       case 'bank': return v && v.k === 'loandenied' ? 'no' : 'yes';
       case 'court': { const c = v && v.x ? T.cases[v.x.cs] : null; if (!c || c.st === 'closed') return c && c.verdict ? 'guilty' : c && c.vev ? 'clear' : 'dropped'; const t = T.todo.find((x) => x.k === 'trial' && x.cs === c.i); if (t) an.m = t.d; return ''; }
       case 'baby': { const pr = s.preg; if (pr) return pr.told || pr.ex ? 'yes' : ''; for (let i = 0; i < s.kids.length; i++) if (P(s.kids[i]).b >= e[3]) return 'born'; return 'lost'; }
@@ -332,7 +342,7 @@
   };
   // Something about p is waiting for an answer: up to n friends outside the house, the closest first, will ask. Trust over
   // 30 both ways; never a child, and never about anyone under 18. No dice.
-  X.askAfter = (p, code, ev, n) => {
+  X.askAfter = (p, code, ev, n, pl, got) => {
     const T = ST.T; if (ST.coarse || !T.tk || !p || !here(p) || p.jail || age(p) < 18) return;
     const w = okE(T, ev) ? T.ei[ev].w : null;
     for (let k = 0; k < n; k++) {
@@ -344,7 +354,7 @@
         best = o; bv = v;
       }
       if (!best) return;
-      (p.oq || (p.oq = [])).push([best.id, code, okE(T, ev) ? ev : -1, ST.C.day]);
+      const q = [best.id, code, okE(T, ev) ? ev : -1, ST.C.day]; if (pl != null) q.push(0, pl, got ? 1 : 0); (p.oq || (p.oq = [])).push(q);
     }
   };
   ST.hook('ev', (e) => {
@@ -355,7 +365,7 @@
   });
   // A question nobody got round to is let go after 120 days, or when the friend is gone.
   ST.hook('week', (p) => { if (!p.oq) return; const day = ST.C.day, k = p.oq.filter((e) => day - e[3] <= OQDAYS && here(P(e[0]))); if (k.length !== p.oq.length) p.oq = k.length ? k : null; });
-  ST.hook('die', (p) => { p.oq = null; });
+  ST.hook('die', (p) => { p.oq = null; p.wt = null; });
 
   // ---------- old saves (T.v 18) ----------
   // Records begin with the first day played on this version.

@@ -119,7 +119,7 @@
   ];
   // Temper: bits on a.tm (at most one of each pair).
   D.TEMPB = { bold: 1, timid: 2, friendly: 4, oneperson: 8, lazy: 16, wild: 32 };
-  D.TEMPW = { 1: 'bold', 2: 'timid', 4: 'friendly to everybody', 8: 'a one-person animal', 16: 'lazy', 32: 'wild' };
+  D.TEMPW = { 1: 'bold', 2: 'timid', 4: 'friendly to everybody', 8: 'loyal to one person', 16: 'lazy', 32: 'wild' };
   D.RIVALS = ['Milford', 'Cedar Ridge', 'Paxton', 'Dunmore', 'Ashby', 'Lowell', 'Griggs', 'Fairmount', 'Calloway'];
   D.STREETS = { h: [[150, 'Maple St'], [400, 'Main St'], [650, 'Creek Rd']], v: [[140, 'Mill Rd'], [380, 'Church St'], [620, 'Elm St']] };
 

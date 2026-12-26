@@ -472,24 +472,24 @@
 
   // ---------- where people stand ----------
   // "Was against it, until Hal talked to Dot at the diner." (S12-C, D36)
-  const mindNote = (T, p, k) => { const m = (T.mc || []).filter((x) => x[0] === k && x[1] === p.id && P(x[3])).pop(); return m ? '<p class="ctext">' + esc('Was ' + ST.viewW(m[2]) + ', until ' + p.fn + ' talked to ') + nm(m[3]) + (m[5] >= 0 && T.L[m[5]] ? esc(' at ' + ST.plName(T.L[m[5]], m[4])) : '') + '.</p>' : ''; };
+  const mindNote = (T, p, k) => { const m = (T.mc || []).filter((x) => x[0] === k && x[1] === p.id && P(x[3])).pop(); return m ? '<p class="ctext">' + esc('Was ' + ST.viewW(m[2]) + ', until ' + p.fn + ' talked to ') + nm(m[3]) + (m[5] >= 0 && T.L[m[5]] ? esc(' at ' + ST.plWord(T.L[m[5]], m[4])) : '') + '.</p>' : ''; };
   UI.standCard = (A, p) => {
     const T = ST.T, is = T.council.issues; if (!is.length || p.d || p.aw || ST.age(p) < 18) return '';
     return shead('Where ' + ST.pro(p, 'he') + ' stands') + '<div class="card">' + is.map((i) => { const s = ST.standOn(p, i.k); return kv(esc(cap(ST.issueW(i))), (s.dir > 0 ? '<span style="color:var(--family)">For</span>' : s.dir < 0 ? '<span style="color:var(--trouble)">Against</span>' : 'Torn') + ' · ' + esc(s.why)) + (s.view != null ? mindNote(T, p, i.k) : ''); }).join('') + '<p class="hint" style="padding:6px 0 0">What the council has on the table, and why, in a word.</p></div>';
   };
   // Talk that changed a mind (S12-C, D36, T.mc): whose, about what, who did it and where, the newest first. ks: which
   // questions; between the two days.
-  const mindRow = (T, m, own) => { const p = P(m[1]), q = P(m[3]), at = m[5] >= 0 && T.L[m[5]] ? ' at ' + ST.plName(T.L[m[5]], m[4]) : ''; return ST.LOOK.row({ act: 'person', arg: own ? q.id : p.id, face: ST.LOOK.face(own ? q : p, 32), title: esc(own ? 'Talked to ' + ST.full(q) + at : ST.full(p) + ': ' + ST.viewW(m[6]) + ' now'), sub: esc('Was ' + ST.viewW(m[2]) + (own ? '' : '. Talked to ' + ST.full(q) + at) + ', ' + ST.dateStr(m[4], true)) }); };
+  const mindRow = (T, m, own) => { const p = P(m[1]), q = P(m[3]), at = m[5] >= 0 && T.L[m[5]] ? ' at ' + ST.plWord(T.L[m[5]], m[4]) : ''; return ST.LOOK.row({ act: 'person', arg: own ? q.id : p.id, face: ST.LOOK.face(own ? q : p, 32), title: esc(own ? 'Talked to ' + ST.full(q) + at : ST.full(p) + ': ' + ST.viewW(m[6]) + ' now'), sub: esc('Was ' + ST.viewW(m[2]) + (own ? '' : '. Talked to ' + ST.full(q) + at) + ', ' + ST.dateStr(m[4], true)) }); };
   UI.mindsCard = (A, ks, from, to) => {
     const T = ST.T, L = (T.mc || []).filter((m) => ks.indexOf(m[0]) >= 0 && m[4] >= from && m[4] <= to && P(m[1]) && P(m[3])).reverse(); if (!L.length) return '';
     let h = shead('Changed minds · ' + L.length); const several = ks.filter((k) => L.some((m) => m[0] === k)); let left = UI.lim(A, 6);
     several.forEach((k) => { if (left <= 0) return; const l = L.filter((m) => m[0] === k).slice(0, left); left -= l.length; h += (several.length > 1 ? '<p class="hint">On ' + esc(ST.askW(k)) + ':</p>' : '') + '<div class="list boxed wrapsub">' + l.map((m) => mindRow(T, m)).join('') + '</div>'; });
-    return h + UI.moreBtn(A, L.length, 6, 'minds');
+    return h + UI.moreBtn(A, L.length, 6);
   };
   // What a nosy one caught half of (S12-C, D33): the talk itself, kept with the event.
   UI.misheardCard = (A, e) => {
     const a = P(e.w[1]), b = P(e.w[2]); if (!e.x.tk || !a || !b) return '';
-    return shead('What was really said') + '<div class="card"><p class="ctext">' + esc(a.fn + ' and ' + b.fn + ' were talking about ' + ST.Z.tkAbout(ST.T, e.x.tk) + '. ' + P(e.w[0]).fn + ' caught half a sentence, and filled in the rest.') + ' ' + secret + '</p></div>' + btn('talkrec', ST.Z.tkKey(e.x.tk), 'wide', svg('ear', 20) + 'Read what they said');
+    return shead('What was really said') + '<div class="card"><p class="ctext">' + esc((a.fn === b.fn ? ST.full(a) + ' and ' + ST.full(b) : a.fn + ' and ' + b.fn) + ' were talking about ' + ST.Z.tkAbout(ST.T, e.x.tk) + '. ' + P(e.w[0]).fn + ' caught half a sentence, and filled in the rest.') + ' ' + secret + '</p></div>' + btn('talkrec', ST.Z.tkKey(e.x.tk), 'wide', svg('ear', 20) + 'Read what they said');
   };
   UI.splitCard = (A) => {
     const T = ST.T, is = T.council.issues; if (!is.length) return '';

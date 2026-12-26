@@ -902,7 +902,7 @@
       }
       if (ms.length < 2) return;
       ST.pass.r = -1;
-      for (let i = 0; i < 3; i++) { const a = pick(ms), b = pick(ms); if (a !== b) { ST.bump(a, b, 1.5 + rnd() * 2, 1); if (g.k !== 'vfd' && g.k !== 'league' && ST.gossip && rnd() < a.t[TR.nosy] / 130 && !(b.hc && b.hc.length && X.hasCond(b, 'ears') && ch(0.5))) ST.gossipAt(a, b, gplace(g), D.GROUPS[g.k].hr); } } // the deaf miss half of it
+      for (let i = 0; i < 3; i++) { const a = pick(ms), b = pick(ms); if (a !== b) { ST.bump(a, b, 1.5 + rnd() * 2, 1); if (g.k !== 'vfd' && g.k !== 'league' && ST.gossip && rnd() < a.t[TR.nosy] / 130 && !(b.hc && b.hc.length && X.hasCond(b, 'ears') && ch(0.5))) ST.gossipAt(a, b, gplace(g), D.GROUPS[g.k].hr, g.m); } } // the deaf miss half of it
       if (!ST.coarse) X.talkMeet(g, ms); // one record for the table (S12-A, D25)
       ms.forEach((p) => { p.n[2] = Math.min(100, p.n[2] + 7); });
       if (g.k === 'league') {
