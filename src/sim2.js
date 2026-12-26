@@ -44,6 +44,8 @@
     if (!r.pub && r.n > T.live.length * 0.3) ST.goPub(r);
   };
   ST.gossip = (p, q) => gossip(p, q);
+  // The same at a circle's table (S12-B, D32): the place and hour the circle meets go on the rumour trail too.
+  ST.gossipAt = (p, q, pl, h) => { cx.p = p; cx.q = q; setCx(pl, h); gossip(p, q); cx.p = null; };
   // What passed in the last talk (S12-A, D25; sim14.js writes it into the talk's record): the rumour or -1, who told whom,
   // how it was taken (0 heard before, 1 believed, 2 doubted, 3 not believed), and whether it was a private thing to say.
   const pass = ST.pass = { r: -1, p: -1, q: -1, how: 0, priv: 0 };
@@ -86,7 +88,7 @@
       ver = bend(r, ver, p, q); // the story changes in the telling (more over the phone, S10-B)
     }
     // The rumour trail (S1-C, play only): where and when the first 30 to hear it heard it.
-    if (talk && !ST.coarse && trailRoom(r)) { const at = talkPlace(p, q), o = r.at || (r.at = {}); if (o[q.id] === undefined && o[ATN] !== undefined) o[ATN]++; o[q.id] = [at[0], at[1]]; }
+    if ((talk || (cx.p === p && cx.q === q)) && !ST.coarse && trailRoom(r)) { const at = talkPlace(p, q), o = r.at || (r.at = {}); if (o[q.id] === undefined && o[ATN] !== undefined) o[ATN]++; o[q.id] = [at[0], at[1]]; }
     ST.learn(q, r, ver, p); passed(p, q, r, took(r, q), bt || spouseOf || aboutQ);
     if (bt) ST.betrayed(p, bt, r);
     if (spouseOf) { const at = talkPlace(p, q); ev('told', [p.id, q.id], { m: 1, p: at[0], h: at[1], c: [r.ev], x: { r: r.i } }); }
@@ -267,7 +269,11 @@
     // (S8-B, R39: two who ran with the same crowd at school pass on a little more.)
     // Whoever works the counter at the diner, the bar or the salon hears everything first and passes it on (S1-C).
     pass.r = -1;
-    if (a >= 13 && age(q) >= 13 && rnd() < (p.t[TR.nosy] + (p.ch && q.ch && p.ch.crowd && p.ch.crowd === q.ch.crowd ? 3 : 0)) / 230 * mul * (p.job && TALKJOB[T.L[p.job.pl].k] ? 1.5 : 1) * (T.chars && T.chars.busybody === p.id ? 1.3 : 1) * (ST.phones(p, q) ? 1.2 : 1) && !(q.hc && q.hc.length && ST.X.hasCond(q, 'ears') && ch(0.5))) gossip(p, q, 1);
+    // Some places talk more freely than others (S12-B, D32: D.PTALK, ST.openAt), and whoever works there hears what is said
+    // there. In the town's past the place is known for a talk with the usual crowd or over the fence; any other is even.
+    let op = 1; if (!ST.coarse && cx.pl < 0) { const at = talkPlace(p, q); setCx(at[0], at[1]); }
+    if (cx.pl >= 0) { op = ST.openAt(cx.pl, cx.h, C.dow); if (q.job && q.job.pl === cx.pl && ST.isPublic(cx.pl)) op *= 1.5; }
+    if (a >= 13 && age(q) >= 13 && rnd() < (p.t[TR.nosy] + (p.ch && q.ch && p.ch.crowd && p.ch.crowd === q.ch.crowd ? 3 : 0)) / 230 * mul * (p.job && TALKJOB[T.L[p.job.pl].k] ? 1.5 : 1) * (T.chars && T.chars.busybody === p.id ? 1.3 : 1) * (ST.phones(p, q) ? 1.2 : 1) * op && !(q.hc && q.hc.length && ST.X.hasCond(q, 'ears') && ch(0.5))) gossip(p, q, 1);
     if (!ST.coarse) ST.X.talkRec(p, q, fought); // the talk goes on record (S12-A, D25, sim14.js)
     cx.p = null;
   };

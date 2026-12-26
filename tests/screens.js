@@ -1829,7 +1829,7 @@ ST.GUIDE.forEach((c, i) => draw('guide ' + c[0], () => UI.guide(A), () => { V.ar
     } finally { const k0 = JSON.parse(keep); ['lord', 'lp', 'ow'].forEach((k) => { if (k in k0) l[k] = k0[k]; else delete l[k]; }); W.cache.clear(); }
   }
   const bk = T.L.find((l) => l.k === 'bank' && l.biz && !l.biz.closed);
-  if (bk) { const pg = place(bk); if (!/(decides who gets a loan|Loans are decided in Milford)\. The bank holds/.test(pg)) bad('the bank’s page does not say who decides or how many loans it holds: ' + pg.slice(0, 200)); }
+  if (bk) { const pg = place(bk); if (!/(decides who gets a loan|Loans are decided in Milford|the loans are decided by a form now)\. The bank holds/.test(pg)) bad('the bank’s page does not say who decides or how many loans it holds: ' + pg.slice(0, 200)); }
   // The new kinds read whole, with a group and a diary line; evicted has a headline of its own; the money card.
   const ad = T.live.map(P).filter((x) => ST.age(x, T.day) >= 25 && HH(x) && HH(x).pl >= 0), p = ad[0], q = ad[1], mgr = ST.X.bankMgr();
   const home = HH(p).pl, evs = [
@@ -3331,7 +3331,7 @@ ST.GUIDE.forEach((c, i) => draw('guide ' + c[0], () => UI.guide(A), () => { V.ar
       const m = Z.CHECK.talk(T1, Z.talk(T1, r, nw)); if (m) bad(m, key);
       const u = r[5] === 'news' && T1.R[r[6]]; if (u && r[7] & 1 && t.indexOf('learned that') < 0 && t.indexOf('kept their voices down') < 0) bad('news passed and the talk does not say so', t);
     });
-    ['news', 'event', 'weather', 'small', 'worry'].forEach((k) => { if (!kinds[k]) bad('no talk about ' + k + ' in the last days'); });
+    ['news', 'event', 'place', 'weather', 'small', 'worry'].forEach((k) => { if (!kinds[k]) bad('no talk about ' + k + ' in the last days'); });
     // Listen in: 200 pairs together at a place, hour by hour.
     let n = 0, on = 0; for (let h = 7; h < 21 && n < 200; h++) { const sn = ST.snapshot({ day: T1.day, hour: h, min: 0 }); T1.min = h * 60; const nh = HB.now();
       Object.keys(sn.at).forEach((k) => { const ids = sn.at[k].filter((id) => ST.age(P(id), T1.day) >= 5 && sn.where[id].act !== 'asleep'); for (let i = 0; i + 1 < ids.length && i < 4 && +k >= 0 && n < 200; i += 2) {
@@ -3355,6 +3355,40 @@ ST.GUIDE.forEach((c, i) => draw('guide ' + c[0], () => UI.guide(A), () => { V.ar
     console.log('S12-A: ' + T1.tk.length + ' talks drawn from their records; ' + n + ' pairs listened to, ' + on + ' with a talk on record that day.');
   } catch (e) { bad('broke: ' + e.stack.split('\n').slice(0, 3).join(' | ')); } finally { Object.keys(dice).forEach((k) => { ST[k] = dice[k]; }); ST.T = T0; ST.C = C0; W.use(H.A); W.cache.clear(); Z.clear(); }
   if (ST.pack() !== before0) bad('the checks changed the town');
+}
+// S12-B (D26, D32): everyone talks like themselves, and each place has its own talk. In a year-old copy of seed 7: parents
+// and children share a saying or a word for people in at least 30% of pairs; two people born 40 years apart have
+// different words from sixteen; a saying is the same every time; nobody swears where a child can hear, and with Grown-up
+// content off nobody at all; every subject a place can talk about has its words; a place's page lists what is talked
+// about there and each row opens its story; nothing of it rolls the dice or changes the town.
+{
+  const bad = (w, t) => { fails++; console.log('FAIL S12-B: ' + w + (t ? ': ' + String(t).slice(0, 200) : '')); }, W = ST.W, Z = ST.Z, T0 = ST.T, C0 = ST.C, soft0 = W.softOn;
+  const dice = { rnd: ST.rnd, ri: ST.ri, pick: ST.pick, ch: ST.ch }, txt = (h) => String(h).replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ');
+  try {
+    const T1 = ST.unpack(KIDS[7]); for (let i = 0; i < 200; i++) ST.stepDay(); T1.min = 20 * 60;
+    const HB = DA.harness(ST, T1, { quiet: true }), before = ST.pack(); W.use(HB.A); W.cache.clear(); Z.clear();
+    Object.keys(dice).forEach((k) => { ST[k] = () => { throw new Error('drawing rolled ST.' + k); }; });
+    const G = T1.live.map(P).filter((p) => ST.age(p, T1.day) >= 13); let n = 0, same = 0;
+    G.forEach((p) => p.pa.forEach((id) => { const q = id >= 0 ? T1.P[id] : null; if (!q) return; n++; const a = Z.voice(p), b = Z.voice(q); if (a.say[0] === b.say[0] || (a.call && a.call === b.call)) same++; }));
+    if (n < 50 || same < n * 0.3) bad('families do not sound alike', same + ' of ' + n + ' pairs');
+    { let far = 0; G.forEach((p) => { const q = G.find((o) => o.b - p.b > 14610); if (!q) return; far++; if (Z.voice(p).slang === Z.voice(q).slang) bad('two people forty years apart have the same word from sixteen', Z.voice(p).slang); }); if (!far) bad('nobody forty years apart'); }
+    const strong = new RegExp('\\b(' + ST.D.STRONG.map((x) => x[0]).join('|') + ')\\b', 'i'), kid = T1.live.map(P).find((p) => ST.age(p, T1.day) < 12), LN = ['There wasn’t a soul on the road that night.', 'I found something out of town. It’s a drive.', 'Good for them. I mean that.', 'That creek never did us any favors.'];
+    let sworn = 0, said = 0, called = 0; G.filter((p) => ST.age(p, T1.day) >= 18).forEach((p, i, L) => { const to = L[(i + 7) % L.length]; for (let k = 0; k < 12; k++) { const ln = LN[k % 4], o = { to: to, seed: k * 13 }; W.softOn = false; const a = Z.say(p, ln, o); if (a !== Z.say(p, ln, o)) bad('the same line said two ways', a); if (strong.test(a)) sworn++; if (a.indexOf(Z.voice(p).say[0].replace(/\.$/, '')) >= 0) said++; if (Z.voice(p).call && a.indexOf(', ' + Z.voice(p).call) >= 0) called++; const c = Z.say(p, ln, { to: kid, seed: k * 13 }); if (strong.test(c)) bad('somebody swears in front of a child', c); W.softOn = true; const s = Z.say(p, ln, o); if (strong.test(s)) bad('a strong word with Grown-up content off', s); W.softOn = false; } });
+    if (!sworn || !said || !called) bad('nobody swears, has a saying or calls anybody anything', [sworn, said, called].join(' '));
+    // Someone of the old ways minds their mouth in front of the pastor; a pastor never swears.
+    { const ps = G.find((p) => p.job && p.job.role === 'pastor'), hot = G.find((p) => Z.voice(p).sw >= 2); if (ps && Z.voice(ps).sw) bad('the pastor swears'); if (ps && hot) { const t0 = hot.t[ST.D.TR.trad]; hot.t[ST.D.TR.trad] = 80; for (let k = 0; k < 60; k++) if (strong.test(Z.say(hot, LN[k % 4], { to: ps, seed: k }))) bad('someone of the old ways swears at the pastor'); hot.t[ST.D.TR.trad] = t0; } }
+    // Every subject has its words, by itself and in a talk.
+    const a = G.find((p) => p.sex === 'm' && ST.age(p, T1.day) > 30), b = G.find((p) => p.sex === 'f' && ST.age(p, T1.day) > 30), nw = HB.now(), din = T1.L.find((l) => l.k === 'diner') || T1.L.find((l) => ST.isPublic(l.i));
+    Object.keys(ST.D.EVER).forEach((x) => { for (let d = 0; d < 8; d++) { const o = Z.talk(T1, [T1.day - d, 12, din.i, a.id, b.id, 'place', -1, 0, x], nw), m = Z.CHECK.talk(T1, o); if (m || o.lines.length < 2 || o.about !== ST.D.EVER[x].n) bad('no words for talk about ' + x, m || o.about); } });
+    T1.E.forEach((e) => { if (ST.D.TALKSUB[e.k] && !(e.x && e.x.s)) { const t = Z.evAbout(T1, e.i); if (/what happened to|undefined|the town news|^’|^ /.test(t)) bad('no short name for ' + e.k, t); } });
+    // A place's page: what is talked about there this week, each row its story.
+    let rows = 0; T1.L.filter((l) => ST.isPublic(l.i) && !(l.biz && l.biz.closed)).forEach((l) => { const h = String(HB.draw('talked about at ' + l.k, () => HB.UI.place(HB.A), () => { HB.V.arg = l.i; })), x = W.placeTalk(l, T1.day); if ((x.news.length || x.ever) && h.indexOf('Talked about here this week') < 0) bad('the page does not say what is talked about', l.k); x.news.forEach((o) => { rows++; const e = T1.ei[o.ev]; if (ST.hushed(e)) bad('a secret is the talk of the place', e.k); if (h.indexOf('data-arg="' + o.ev + '"') < 0) bad('a topic does not open its story', o.t); }); });
+    if (!rows) bad('no place talks about anything that happened');
+    { const p = G.find((q) => Z.voice(q).from >= 0 && ST.age(q, T1.day) >= 30), l = W.little(p).find((x) => x.l === 'Says'); if (!l || !/^“.*”, like (his|her) (mother|father)$/.test(l.t)) bad('Little things does not say who they got their saying from', l && l.t); }
+    fails += HB.fails; drawn += HB.drawn; HB.bad.slice(0, 6).forEach((x) => console.log(x));
+    if (ST.pack() !== before) bad('the voices changed the town');
+    console.log('S12-B: ' + same + ' of ' + n + ' parents and children share a saying or a word for people; ' + rows + ' topics on the places’ pages.');
+  } catch (e) { bad('broke: ' + e.stack.split('\n').slice(0, 3).join(' | ')); } finally { Object.keys(dice).forEach((k) => { ST[k] = dice[k]; }); W.softOn = soft0; ST.T = T0; ST.C = C0; W.use(H.A); W.cache.clear(); Z.clear(); }
 }
 fails += H.fails; drawn += H.drawn;
 console.log(drawn + ' screens drawn.');

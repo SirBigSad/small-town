@@ -615,18 +615,33 @@
     const s = lt('song'); if (s) add(ST.pro(p, 'His') + ' song at 16', '“' + s + '”');
     add('Cats or dogs', PETW[lt('pet')]);
     add('Mornings', lt('early') === 'early' ? 'Up with the sun' : 'Not a morning person');
+    // How they talk (S12-B, D26): the saying they come back to, what they call people, and what stayed from where they
+    // grew up; "like her mother" when they have it from a parent.
+    if (ST.Z && ST.Z.voice && p.t) {
+      const v = ST.Z.voice(p), like = (id) => (id >= 0 && P(id) ? ', like ' + ST.pro(p, 'his') + ' ' + (P(id).sex === 'f' ? 'mother' : 'father') : '');
+      add('Says', '“' + v.say[0].replace(/\.$/, '') + '”' + like(v.from)); if (v.call && a >= 18) add('Calls people', '“' + v.call + '”' + like(v.cfrom));
+      if (v.reg) add('Still says', '“' + v.reg[0] + '”, from ' + v.reg[2]);
+      if (v.slang && a >= 28) add('Word from high school', '“' + v.slang + '”');
+    }
     const t2 = p.hh >= 0 && ST.T.H[p.hh] && ST.T.H[p.hh].truck2; // (S8-B: a teen's own first car)
     if (t2 && t2.who === p.id) add('Drives', ST.truckW(t2)); else add('Drives', lt('truck')); // (S6-B: the household's truck, the colour the town knows it by)
     return out;
   };
   // For someone who has died the card tells them as they were: no "now", the past tense where a line needs it.
-  const PASTL = { 'Wants to be': 'Wanted to be' };
+  const PASTL = { 'Says': 'Used to say', 'Calls people': 'Called people', 'Still says': 'Still said', 'Wants to be': 'Wanted to be' };
   const PASTT = { 'Up with the sun': 'Always up with the sun', 'Not a morning person': 'Never a morning person', 'Likes cats and dogs both': 'Liked cats and dogs both', 'Harder to read than it used to be': 'Harder to read in later years' };
   const little0 = W.little;
   W.little = (p) => {
     const out = little0(p); if (!p || !p.d) return out;
     return out.map((x) => ({ l: PASTL[x.l] || x.l, t: PASTT[x.t] || x.t.replace(/ now(,|$)/, '$1') }));
   };
+  // What a place is talking about this week (S12-B, D32): { news: [{ ev, t (s: in a sentence) }], ever: 'pie and knees and backs' or '' }, from
+  // the same list the town's own talk is picked from (ST.placeTopics, sim14.js). Never a secret. Display only.
+  W.placeTalk = (l, day) => W.cache('ptalk:' + l.i, () => {
+    const T = ST.T, L = ST.placeTopics && ST.Z && ST.Z.evAbout ? ST.placeTopics(l.i, day) : [], out = { news: [], ever: '' }, seen = {};
+    L.forEach((o) => { const e = o.ev >= 0 ? T.ei[o.ev] : null; if (!e || ST.hushed(e)) return; const t = ST.Z.evAbout(T, e.i); if (seen[t]) return; seen[t] = 1; out.news.push({ ev: e.i, t: cap(t), s: t }); });
+    out.ever = ST.list(L.filter((o) => o.ev < 0).map((o) => ST.D.EVER[o.x].n)); return out;
+  });
   // A big number in words: exact under 100, then to the nearest ten, then two figures ("something like 64,000"); a count
   // that can only say "at least" is rounded down, so it stays true.
   const round2 = (n, down) => { if (n < 100) return n; const f = n < 1000 ? 10 : Math.pow(10, Math.floor(Math.log10(n)) - 1); return (down ? Math.floor(n / f) : Math.round(n / f)) * f; };
@@ -806,6 +821,9 @@
       (ST.records() || []).forEach((r) => lines.push({ text: r[0] + ': ' + r[1] + '.', pose: 'cheer', act: r[2] >= 0 ? 'person' : 'go', arg: r[2] >= 0 ? r[2] : 'records', label: r[2] >= 0 ? 'Who?' : 'Records' }));
       (T.lore || []).forEach((l) => { const e = T.ei[l.ev], t = e && !W.hushed(e) ? ST.loreLine(l) : ''; if (t) lines.push({ text: 'People still say: “' + t + '”', pose: 'talk', act: 'event', arg: e.i, label: 'The real story' }); });
       ST.comingUp(now, 7).filter((x) => !x.sec && !x.tn).forEach((x) => lines.push({ text: 'Coming up ' + (ST.whenWord ? ST.whenWord(x.d - now.day, x.d) : ST.dateStr(x.d)).toLowerCase() + ': ' + W.plainNames(x.t), pose: 'point', act: 'go', arg: 'coming', label: 'Coming up' }));
+      // What they are talking about at the diner, the salon or the bar this week (S12-B, D32): only what the whole town may
+      // know (W.placeTalk leaves out every secret), and never hard news.
+      T.L.filter((l) => (l.k === 'diner' || l.k === 'salon' || l.k === 'bar') && l.biz && !l.biz.closed).forEach((l) => { const x = W.placeTalk(l, now.day).news.find((o) => { const e = T.ei[o.ev]; return e && ST.printable(e) && !W.hushRoger(e) && ST.cat(e) !== 'loss' && !e.w.some((id) => P(id) && e.d - P(id).b < 6574); }); if (x) lines.push({ text: 'At ' + ST.plName(l) + ' they’re talking about ' + x.s + '.', pose: 'talk', act: 'place', arg: l.i, label: 'Listen in there' }); });
       if (!lines.length) return W.vary('roger:hush', QUIETDAY, n);
       // Each tap tells another true thing; one told in the last two weeks waits its turn (Y78).
       return W.vary('roger:tap', lines, n);
@@ -1599,6 +1617,7 @@
     kinfollowed: (e, x, a) => a && a + '’s family follows',
     firstoutsider: (e, x, a) => a && a + ' wins a seat, the first from away',
     roadstay: (e, x, a) => a && a + ' gives up the road',
+    arrived: (e, x, a) => (x.sb && a ? a + ' crosses the picket line' : ''),
     notback: (e, x, a) => a && (x.n === 1 ? a + ' doesn’t come back' : 'Empty stools at ' + (plOf(e) || 'the counter')),
     masksfight: (e, x, a, b) => a && b && a + ' and ' + b + ' fall out over masks',
     lockdown: () => 'The town shuts down',

@@ -645,7 +645,7 @@
           line.t = f ? (f.s >= 8 ? 'The ' + p.bn + 's? Good people, always have been.' : f.s <= -8 ? 'You know how the ' + p.bn + 's are.' : 'Don’t really know ' + him + '. ' + p.bn + ', isn’t it?') : 'Don’t really know ' + him + '.';
         }
       }
-      if (ST.W && ST.W.adult) line.t = ST.W.adult(line.t);
+      line.t = Z.say(q, line.t, { seed: day, flat: line.r >= 0 }); // (in their own way, D26)
       out.lines.push(line);
     });
     return out;
@@ -795,6 +795,101 @@
     add('How they talk: ' + st.map((x) => (st.length > 1 ? x[0] + ' ' : '') + '“' + (ST.W && ST.W.adult ? ST.W.adult(x[1]) : x[1]) + '”').join(' / '));
     if (a.pa.indexOf(b.id) >= 0) { const g = Z.register(a, b, now.day); if (g.call === b.fn) { const gr = a.why['grudge' + b.id], gy = gr != null && ST.T.ei[gr] ? ST.year(ST.T.ei[gr].d) : ST.year(a.b + 6574); add(a.fn + ' started calling ' + (b.sex === 'f' ? 'Mom' : 'Dad') + ' “' + b.fn + '” in ' + gy + '.', gr); } }
   };
+  // ---------- everyone talks like themselves (D26, S12-B) ----------
+  // Z.voice(p): how a person talks, from hashes of who they are (nothing saved), the same every time they open their mouth:
+  //   say   the saying they come back to [words, 0 opens a line or 1 closes one], and from: the parent they have it from
+  //   call  what they call people ("hon", "bud"), or '' for someone who uses names; cfrom: the parent they have it from
+  //   yes, no    how they say so
+  //   slang the word for something good that stuck when they were sixteen (ST.slang)
+  //   reg   [saying, yes, town] of someone who came from somewhere else (p.from, D.VOICE.town), or null
+  //   sw    how they swear: 0 not at all, 1 a hell now and then, 2 often, 3 like a sailor
+  // Families sound alike: about half of all children take the saying or the word for people of the parent who shared a
+  // roof with them the longest, who may have it from theirs.
+  const VB = () => ST.D.VOICE;
+  const VMK = { T: null, m: null };
+  // The parent a child grew up with the longest (until eighteen): death, leaving, and who kept them after a divorce.
+  const raisedBy = (T, p) => {
+    const a = p.pa[0] >= 0 ? T.P[p.pa[0]] : null, b = p.pa[1] >= 0 ? T.P[p.pa[1]] : null; if (!a || !b) return a || b;
+    const end = p.b + 6574, till = (q) => Math.min(end, q.d || end, q.aw || end); let ta = till(a), tb = till(b);
+    if (a.ex && a.ex.indexOf(b.id) >= 0) { const e = T.E.find((x) => x.k === 'custody' && x.d < end && x.w.indexOf(p.id) >= 0 && x.w.indexOf(p.id) < x.w.length - 2); if (e) { if (e.w[e.w.length - 2] === a.id) tb = Math.min(tb, e.d); else ta = Math.min(ta, e.d); } }
+    return ta === tb ? (ST.hashK(T.seed, p.id, 'raised') < 0.5 ? a : b) : ta > tb ? a : b;
+  };
+  Z.voice = (p) => {
+    const T = ST.T; if (VMK.T !== T || VMK.n !== T.P.length + ':' + T.day) { VMK.T = T; VMK.n = T.P.length + ':' + T.day; VMK.m = {}; }
+    if (VMK.m[p.id]) return VMK.m[p.id];
+    const V = VB(), h = (k) => ST.hashK(T.seed, p.id, 'voice', k), from = (L, k) => L[Math.floor(h(k) * L.length)], y = ST.year(p.b), own = y < 1950 ? V.say.concat(V.old) : y >= 1984 ? V.say.concat(V.young) : V.say;
+    const v = { say: from(own, 'say'), from: -1, call: h('names') < (p.sex === 'f' ? 0.7 : 0.6) ? from(p.sex === 'f' ? V.callf : V.callm, 'call') : '', cfrom: -1, yes: from(V.yes, 'yes'), no: from(V.no, 'no'), slang: '', reg: null, sw: 0 };
+    const par = raisedBy(T, p), pv = par ? Z.voice(par) : null;
+    if (pv) {
+      const k = h('kin'), word = pv.call && (par.sex === p.sex); // (a son does not call the men at the mill hon)
+      if (k < 0.32 || (k < 0.56 && !word)) { v.say = pv.say; v.from = par.id; } else if (k < 0.56) { v.call = pv.call; v.cfrom = par.id; }
+    }
+    if (ST.slang) v.slang = from(ST.slang(p), 'slang');
+    const r = p.from && V.town[p.from]; if (r) { v.reg = [V.from[r][0], V.from[r][1], p.from]; if (h('ryes') < 0.6) v.yes = V.from[r][1]; }
+    if (p.t && T.day - p.b >= 6574) { const TR = ST.D.TR, s = p.t[TR.temper] * 0.6 - p.t[TR.trad] * 0.25 - p.t[TR.faith] * 0.35 + (p.drink >= 2 ? 24 : 0) + h('sw') * 40; v.sw = p.t[TR.faith] > 78 || (p.job && p.job.role === 'pastor') ? 0 : s < 26 ? 0 : s < 44 ? 1 : s < 58 ? 2 : 3; }
+    return (VMK.m[p.id] = v);
+  };
+  // How freely p swears in front of these people: never where a child can hear and never in church; a person of the old
+  // ways minds their mouth in front of the pastor, and anyone else holds back a little there.
+  const swearFor = (T, p, v, co, pl) => {
+    let s = v.sw; if (!s || (pl >= 0 && T.L[pl] && T.L[pl].k === 'church')) return 0;
+    for (let i = 0; i < co.length; i++) { const q = co[i]; if (!q || q === p) continue; if (T.day - q.b < 6574) return 0; if (q.job && q.job.role === 'pastor') { if (p.t[ST.D.TR.trad] > 60) return 0; s = Math.min(s, 1); } }
+    return s;
+  };
+  // What p calls the one they are talking to at the end of a line: a couple's pet name, Mom or Dad, Mr. Eads, the word they
+  // have for everybody (grown-ups only, and a man's word only to a man), or the name. '' between two who do not get on.
+  const callFor = (p, q, v, h) => {
+    const T = ST.T, g = Z.register(p, q, T.day); if (!g || q.fn === p.fn || g.k === 'curt' || g.k === 'careful') return '';
+    if (g.pet) return g.pet.toLowerCase(); if (g.call !== q.fn && g.call !== q.nk) return g.call;
+    const both = T.day - p.b >= 6574 && T.day - q.b >= 6574;
+    return both && v.call && (p.sex === 'f' || q.sex === 'm') && ST.kin(p, q) !== 'parent' && h < 0.75 ? v.call : q.fn;
+  };
+  const lowFirst = (t) => { const w = (t.match(/^[A-Z][A-Za-z’'.-]*/) || [''])[0], w0 = w.replace(/[’'].*$|\.$/, ''); return !w0 || /^(I|I’m|I’d|I’ll|I’ve)$/.test(w) || (bigWord(w0) && !/’(t|ll|re|ve|d|m)$/.test(w)) ? t : t.charAt(0).toLowerCase() + t.slice(1); };
+  Z.lowFirst = lowFirst;
+  const front = (o, t) => (/, $/.test(o) ? o + lowFirst(t) : o + t);
+  const GOOD = /^(Good for them|Good for you|Good\. Real good|Now that’s something|Who says that)\.( |$)/;
+  // Z.say(p, line, o): the one way a quote, a talk line or a card on the board is put into words: the line as p would say
+  // it. o: { to: who hears it, co: everyone else who does, pl: where, seed, flat: a hard or careful line (only what they
+  // call each other is added), plain: written down, nothing added, used: {} (one talk's memory, so nobody comes back to
+  // the same saying twice in it) }. Ends in W.adult, so with Grown-up content off no strong word is left. Never rolls.
+  Z.say = (p, line, o) => {
+    o = o || {}; let t = String(line || ''); if (!t || o.plain || !p || !p.t || !p.pa || !ST.T.P[p.id]) return adultW(t);
+    const T = ST.T, v = Z.voice(p), sd = o.seed || 0, u = o.used || {}, h = (k) => ST.hashK(T.seed, p.id, sd, t.length, k), co = (o.to ? [o.to] : []).concat(o.co || []), child = T.day - p.b < 4748; if (child) return adultW(t);
+    let end = false;
+    if (!o.flat) {
+      // Yes and no in their own way; something good in the word they had for it at sixteen.
+      t = t.replace(/^Yes([.,]) ?/, (m, c) => v.yes + c + (m.slice(-1) === ' ' ? ' ' : '')).replace(/^No\. /, () => (h('no') < 0.5 ? v.no + '. ' : 'No. '));
+      if (v.slang && GOOD.test(t) && h('good') < (T.day - p.b < 10000 ? 0.6 : 0.12)) t = t.replace(GOOD, (m, a, c) => 'That’s ' + v.slang + '.' + c);
+      const s1 = t.split(/(?<=[.?!]) /)[0], open = t.length >= 18 && !/\?$/.test(s1) && !/^(And|But|So|Yes|Yep|No|Nope|Nah|Well|Oh|Hey|Look|Thank|Sorry|I’m sorry|Don’t|Please|You heard|What|Honestly|I swear|I mean|Truth|Here|Good|Better|Not|Like|Home|Best|Nice|Bills|Yep|Same|Every|Later|Never|Then|Guess|Did)\b/.test(t) && !/^[0-9$]/.test(t), sw = swearFor(T, p, v, co, o.pl == null ? -1 : o.pl), r = h('open');
+      const say = v.say, opens = say[1] === 0;
+      if (open && opens && !u['s' + p.id] && r < 0.15) { u['s' + p.id] = 1; t = front(say[0] + (/^I (swear|mean)$|Honestly/.test(say[0]) || !/^(I’ll tell you what|Here’s the thing)$/.test(say[0]) ? ', ' : '. '), t); }
+      else if (open && v.reg && r < 0.2 && !u['r' + p.id]) { u['r' + p.id] = 1; t = v.reg[0] + '. ' + t; }
+      else if (open && r > 0.2 && r < 0.2 + sw * 0.06 && !(o.to && (p.sp === o.to.id || p.dt === o.to.id)) && !u['w' + p.id]) { u['w' + p.id] = 1; const L = VB().swear[sw]; t = front(L[Math.floor(h('which') * L.length)], t); }
+      else if (open && !sw && p.t[ST.D.TR.trad] > 55 && r > 0.4 && r < 0.44) t = front(VB().mild[Math.floor(h('which') * 4)], t);
+      else if (!opens && !u['s' + p.id] && t.length >= 18 && /[^.]\.$/.test(t) && r > 0.86) { u['s' + p.id] = 1; t += ' ' + say[0]; end = true; }
+    }
+    // Who they are talking to, on the end of the last sentence: short enough, no name or comma in it already.
+    if (o.to && !end && h('call') < (o.flat ? 0.16 : 0.2) && !u['c' + p.id]) {
+      const c = callFor(p, o.to, v, h('name')), m = /^((?:.*[.?!] )?)([^.?!]+)([.?])$/.exec(t), last = m ? m[2] : '';
+      if (c && m && last.length > 5 && last.length < 52 && !/[,“”:]/.test(last) && !/[A-Z][^ ]*$/.test(last) && t.indexOf(o.to.fn) < 0 && t.indexOf(c) < 0 && !/(^|[.?!] )(Mm-hm|Uh-huh)/.test(last)) { u['c' + p.id] = 1; t = m[1] + last + ', ' + c + m[3]; }
+    }
+    return adultW(t);
+  };
+  // With Grown-up content off no strong word is left in anything anybody says; with it on, none where a child can hear.
+  Z.CHECK.voice = (T, o) => {
+    if (!o || o.none) return null; const strong = new RegExp('\\b(' + ST.D.STRONG.map((x) => x[0]).join('|') + ')\\b', 'i');
+    if (!o.v || !o.v.say || !o.v.yes) return 'someone with no voice';
+    for (const x of o.off) if (strong.test(x)) return 'a strong word with Grown-up content off: ' + x;
+    for (const x of o.kid) if (strong.test(x)) return 'a strong word in front of a child: ' + x;
+    for (const x of o.off.concat(o.kid, o.on)) if (/undefined|NaN|null|  | ,|,,|\.\.[^.]/.test(x)) return 'a line that reads wrong: ' + x;
+    return null;
+  };
+  Z.LIST.push(['voice', (T, s, day) => {
+    const p = (s.kind || 'p') === 'p' ? T.P[s.id] : null; if (!p || p.d || p.aw || T.day - p.b < 4748) return { none: 1 };
+    const W = ST.W, L = ['There wasn’t a soul on the road that night.', 'I found something out of town. It’s a drive.', 'Good for them. I mean that.', 'Yes. Every one of them.'], q = T.P[T.live[(p.id * 7 + day) % T.live.length]], kid = T.P[T.live.find((i) => T.day - T.P[i].b < 6574)], soft0 = W ? W.softOn : false, f = (to) => { const out = []; for (let i = 0; i < 12; i++) out.push(Z.say(p, L[i % 4], { to: to, seed: day + i })); return out; };
+    try { if (W) W.softOn = true; const off = W ? f(q) : []; if (W) W.softOn = false; return { v: Z.voice(p), off: off, on: f(q), kid: kid ? f(kid) : [] }; } finally { if (W) W.softOn = soft0; }
+  }]);
+
   // Words always written with a capital: everyone's first and last names (kept per town and number of people), the
   // places and the days. Display only.
   const BIGW = ['Mom', 'Dad', 'God', 'Lord', 'Milford', 'Main', 'Christmas', 'Easter', 'Thanksgiving', 'Mr', 'Mrs', 'Miss', 'Dr', 'Doc',
@@ -820,7 +915,7 @@
     const lead = g.k === 'formal' ? g.call : g.k === 'tender' && g.pet ? g.pet : g.k === 'curt' && a.pa.indexOf(b.id) >= 0 ? g.call : '';
     // A line that opens with a number ("12163 days.") takes no lead; one that opens with a name or another word that is
     // always written large ("Jack called Sunday.") keeps its capital: "Missy. Jack called Sunday."
-    if (!lead || !t || t.indexOf(lead) >= 0 || /^[0-9$]/.test(t)) return o;
+    if (!lead || !t || t.toLowerCase().indexOf(lead.toLowerCase()) >= 0 || /^[0-9$]/.test(t)) return o;
     const w0 = (t.match(/^[A-Z][A-Za-z’'.-]*/) || [''])[0].replace(/[’'].*$|\.$/, '');
     if (w0 && !/^(I|I’m|I’d|I’ll|I’ve)\b/.test(t) && !bigWord(w0)) L.t = lead + ', ' + t.charAt(0).toLowerCase() + t.slice(1);
     else L.t = lead + '. ' + t;
@@ -852,9 +947,9 @@
   };
   // A story about a girl under 18 expecting is never told out loud (D.TEENPREG).
   const hushR = (T, r) => { const e = T.ei[r.ev]; return r.k === 'pregnant' && (!e || (ST.teenPreg && ST.teenPreg(e)) || r.ab.some((id) => T.P[id] && r.born - T.P[id].b < 6574)); };
-  const EVN = { layoffs: 'the layoffs', shortweeks: 'the short weeks at the mill', fullweeks: 'full weeks at the mill', millnotice: 'the notice at the mill', millclosed: 'the mill closing', millreopen: 'the mill opening again', millaccident: 'the accident at the mill', strike: 'the strike', unionvote: 'the union vote', recession: 'hard times', election: 'the election', vote: 'the council vote', flood: 'the flood', tornado: 'the tornado', blizzard: 'the blizzard', fire: 'the fire', title: 'the championship', gtitle: 'the championship', fair: 'the fair', recordwx: 'the weather', drought: 'the drought', search: 'the search', lockdown: 'the lockdown' };
-  const EVP = { death: ' dying', diedaway: ' dying', wedding: '’s wedding', birth: ' being born', divorce: '’s divorce', charged: ' being charged', verdict: '’s trial', feud: '’s feud', left: ' leaving', returned: ' coming home', crash: '’s wreck' };
-  const evAbout = (T, id) => { const e = T.ei[id]; if (!e) return 'the town news'; if (EVN[e.k]) return EVN[e.k]; const p = T.P[e.w[0]]; return p ? (EVP[e.k] ? ST.full(p) + EVP[e.k] : 'what happened to ' + ST.full(p)) : 'the town news'; };
+  const EVN = { layoffs: 'the layoffs', shortweeks: 'the short weeks at the mill', fullweeks: 'full weeks at the mill', millnotice: 'the notice at the mill', millclosed: 'the mill closing', millreopen: 'the mill opening again', millaccident: 'the accident at the mill', strike: 'the strike', unionvote: 'the union vote', recession: 'hard times', election: 'the election', vote: 'the council vote', flood: 'the flood', tornado: 'the tornado', blizzard: 'the blizzard', fire: 'the fire', title: 'the championship', gtitle: 'the championship', fair: 'the fair', recordwx: 'the weather', drought: 'the drought', search: 'the search', lockdown: 'the lockdown', titlerun: 'the title run', season: 'the season', gteam: 'the girls’ team', gseason: 'the girls’ season', rivalry: 'the big game', coachfired: 'the coach being let go', countyrace: 'the county race', announce: 'who’s running', budget: 'the town budget', cuts: 'the cuts at town hall', cutback: 'the county cutting back', serviceloss: 'what the county took away', petition: 'the petition', recall: 'the recall', bypassprop: 'the bypass', bypassbuilt: 'the bypass', newstreet: 'the new street', staked: 'the new street', repaved: 'the paving', jubilee: 'the town’s birthday', capsule: 'the time capsule', millreprieve: 'the mill being saved', strikeover: 'the strike', nplant: 'the new plant', nplantopen: 'the new plant', millshift: 'the new shift at the mill', recovery: 'work coming back', dollaropen: 'the dollar store', lastwitness: 'the old days', outburst: 'the shouting in town', gasprices: 'the price of gas', bankbought: 'the bank being sold', bigbox: 'the big store on the highway', auction: 'the livestock auction', farmauction: 'the farm auction', pricewar: 'the price war', reunion: 'the class reunion', fairqueen: 'the fair queen', outage: 'the lights going out', heatwave: 'the heat', snowday: 'the snow', icestorm: 'the ice storm', fishkill: 'the dead fish in the creek', wellsdry: 'the wells going dry', creeklow: 'the creek', dryend: 'the rain at last', rooster: 'the rooster', pancake: 'the pancake breakfast', graduated: 'graduation', expand: 'the shop getting bigger', tablefight: 'the scene at Thanksgiving', fundraiser: 'the fundraiser', torch: 'the new volunteer', llseason: 'Little League' };
+  const EVP = { separated: '’s marriage', breakup: '’s breakup', calledoff: ' calling off the wedding', reunited: ' getting back together', engaged: '’s engagement', wedanniv: '’s anniversary', funeral: '’s funeral', hurt: ' getting hurt', fell: '’s fall', wander: ' wandering off', fight: '’s fight', burglary: '’s break-in', jailed: ' in jail', released: ' getting out of jail', dui: ' and the drunk driving', fender: '’s fender bender', dogbite: '’s dog', tookover: ' taking over the shop', sideshop: '’s side shop', homeplace: ' and the family farm', boughtrent: ' buying a house to rent', spotted: ' spotting the fire', truckclip: '’s bike and the mill truck', promoted: '’s new job', retired: ' retiring', lastshift: '’s last day', boughthome: '’s new house', builthome: '’s new house', foreclosed: ' losing the house', evicted: ' being put out', soldtruck: '’s truck', benefit: '’s benefit supper', closed: '’s place closing', sold: ' selling the house', argue: '’s argument', farmback: ' and the old farm', chainbuy: ' selling the store', boughtout: ' selling to the town', farmsold: ' selling the fields', landsold: ' selling the land', farmauction: '’s farm auction', adoption: '’s adoption', arrived: ', new in town', movedin: ' moving in with family', offer: '’s offer from a college', champion: '’s blue ribbon', injured: '’s injury', buck: '’s buck', firstdeer: '’s first deer', walkedoff: ' walking off the job', fired: ' getting fired', passedover: ' being passed over', opened: '’s new shop', feud: '’s feud', found: ' being found', death: ' dying', diedaway: ' dying', wedding: '’s wedding', birth: ' being born', divorce: '’s divorce', charged: ' being charged', verdict: '’s trial', left: ' leaving', returned: ' coming home', crash: '’s wreck' };
+  const evAbout = (T, id) => { const e = T.ei[id]; if (!e) return 'the town news'; if (EVN[e.k]) return EVN[e.k]; const p = T.P[e.w[0]], q = T.P[e.w[1]]; if (e.k === 'dating' && p && q) return p.fn + ' and ' + ST.full(q); if (e.k === 'cameback' && q) return ST.full(q) + ' coming home'; if (e.k === 'closed' && !p) return 'a place closing'; if (e.k === 'honored' && p) return 'the vote to name something for ' + ST.full(p); if (e.k === 'named') return 'the new name on the map'; return p ? (EVP[e.k] ? ST.full(p) + EVP[e.k] : 'what happened to ' + ST.full(p)) : 'the town news'; };
   const FAMK = { house: 1, debt: 1, windfall: 1 }; // stories about a whole family
   const ASKN = { ill: 'what the doctor said', job: 'a job', bank: 'the bank', court: 'the trial', vote: 'the union vote' };
   // What a talk was about, in a few words: "about the layoffs".
@@ -866,6 +961,7 @@
       case 'ask': { const s = T.P[x[3]]; return x[0] === 'baby' ? 'how ' + s.fn + ' is feeling' : ASKN[x[0]] || 'how ' + s.fn + ' is doing'; }
       case 'worry': return 'what’s worrying ' + T.P[r[3]].fn;
       case 'event': return evAbout(T, x);
+      case 'place': return ST.D.EVER[x] ? ST.D.EVER[x].n : 'this and that';
       case 'weather': return 'the weather';
     }
     return 'this and that';
@@ -873,12 +969,29 @@
   const SKY = {
     t: [['Did you hear that thunder?', 'I counted to three between the flash and the bang.'], ['Some storm.', 'The lights flickered twice at our place.'], ['You get any of that wind?', 'It took my trash can to the neighbor’s.']],
     S: [['You dug out yet?', 'I found the car. That’s a start.'], ['That’s a lot of snow.', 'I shoveled it twice and it looks the same.'], ['How are the roads?', 'What roads?']],
-    s: [['Snowing again.', 'It’s pretty till you have to shovel it.'], ['You got your boots?', 'By the door since November.'], ['It won’t stick.', 'You said that last time.']],
+    s: [['Snowing again.', 'It’s pretty till you have to shovel it.'], ['You got your boots?', 'By the door since November.'], ['It won’t stick.', 'You said that last time.'], ['The kids are praying for a day off.', 'So are the teachers.'], ['Smells like snow.', 'You’ve been saying that since Halloween.']],
     i: [['Watch that step. It’s all ice.', 'I walked here like a penguin.'], ['Roads are a sheet of glass.', 'I drove ten miles an hour the whole way.'], ['You salt your steps?', 'Twice.']],
     h: [['Hot enough for you?', 'I’m not going outside again till October.'], ['Did you sleep in that heat?', 'On the kitchen floor.'], ['Too hot to eat.', 'Never too hot for ice cream.']],
     c: [['My truck wouldn’t start.', 'Nothing starts in this cold.'], ['Cold enough for you?', 'My nose hairs froze.'], ['You leave the tap dripping?', 'All night. I’m not losing a pipe.']],
-    r: [['Wet out there.', 'Good for the garden, anyway.'], ['You bring an umbrella?', 'It’s in the other car.'], ['Rain’s not letting up.', 'I can hear it in my gutters.']],
-    0: [['Nice enough out.', 'I’ll take it.'], ['Can’t complain about this weather.', 'You’ll find a way.'], ['Quiet sky.', 'That’s how I like it.']]
+    r: [['Wet out there.', 'Good for the garden, anyway.'], ['You bring an umbrella?', 'It’s in the other car.'], ['Rain’s not letting up.', 'I can hear it in my gutters.'], ['It’s coming down sideways.', 'I ran from the truck and it didn’t help.'], ['I hung the wash out.', 'You didn’t.', 'I did.'], ['The creek likes this more than I do.', 'The ducks look happy.']],
+    0: [['Nice enough out.', 'I’ll take it.'], ['Can’t complain about this weather.', 'You’ll find a way.'], ['Quiet sky.', 'That’s how I like it.'], ['Not a cloud.', 'Give it an hour.'], ['You could hang wash out today.', 'I did. Twice.'], ['A day like this, you forgive the rest of them.', 'Not all of them.']]
+  };
+  // What a place talks about any week of the year (D32, D.EVER), by its code.
+  const EVERL = {
+    prices: [['Did you see what they want for eggs?', 'I put them back.', 'I bought them. I’m still mad.'], ['I came in for one thing.', 'How much was it?', 'Don’t ask.'], ['Everything’s gone up but my paycheck.', 'Mine went up. A nickel.']],
+    knees: [['It’s going to rain. My knee says so.', 'Your knee said that last week.', 'It rained last week.'], ['How’s the back?', 'It got here before I did.'], ['I made a noise getting out of the car.', 'We all make the noise.']],
+    pie: [['Is there any of the apple left?', 'One piece.', 'Then I was never on a diet.'], ['My mother’s crust was better.', 'Don’t say that out loud in here.'], ['Pie before supper?', 'Who’s going to stop us?']],
+    hair: [['Just a trim, I said.', 'That’s a trim?', 'That’s what I said.'], ['Do I look like my mother?', 'A little. From this side.'], ['I’ve had the same haircut since high school.', 'We know.']],
+    recipe: [['What do you put in that potato salad?', 'I can’t tell you.', 'Can’t or won’t?'], ['It needed salt.', 'It needed a decent burial.'], ['She gave me the recipe and left something out.', 'They always leave something out.']],
+    team: [['You think they’ve got a chance this year?', 'They’ve got a chance every year. That’s what kills me.'], ['That line couldn’t stop a grocery cart.', 'They’re kids.', 'Slow kids.'], ['We’d have won that one in my day.', 'You sat on the bench in your day.', 'I sat on it hard.']],
+    kids: [['They’re never home.', 'They’re home when they’re hungry.'], ['Did we stay out that late?', 'Later. Nobody called around, that’s all.'], ['They don’t look up anymore.', 'Neither do we.']],
+    fish: [['Anything biting?', 'Mosquitoes.'], ['It was this long.', 'It was that long yesterday.', 'It grew.'], ['Where’d you catch it?', 'In the water.', 'Fine. Keep your secrets.']],
+    truck: [['How’s she running?', 'Rough in the morning. Same as me.'], ['You ought to trade that thing in.', 'It knows the way home.'], ['It’s making that noise again.', 'Turn the radio up.']],
+    boss: [['He asked me to smile more.', 'What did you do?', 'I smiled. It scared him.'], ['Is it Friday yet?', 'Feels like it’s been Tuesday for a week.'], ['They want it done yesterday.', 'Then it’s already late. Take your time.']],
+    mail: [['Anything good?', 'Bills. And a catalog for somebody who moved.'], ['Is the line always this long?', 'Only when I’m in it.'], ['I got somebody else’s letter again.', 'Did you read it?', 'I held it up to the light.']],
+    fix: [['What are you building?', 'A mess, so far.'], ['Third trip in today.', 'What did you forget?', 'What size it was.'], ['You could just call somebody.', 'And tell them what? That I can’t?']],
+    garden: [['Tomatoes in yet?', 'Too early.', 'You say that every year.'], ['Something’s eating my beans.', 'Rabbits.', 'I know it’s rabbits. I’ve met them.'], ['You want some zucchini?', 'Nobody wants zucchini.', 'I’ll leave it on your porch.']],
+    supper: [['What are you bringing?', 'Deviled eggs. What are you bringing?', 'Deviled eggs.'], ['Who made that casserole?', 'Nobody will say.'], ['How many hams is too many?', 'We’ll find out Sunday.']]
   };
   // A worry told to someone trusted: what they said, what they got back, and one more. o: who it is about.
   const WOR = {
@@ -926,6 +1039,7 @@
   };
   // What somebody says who has had enough of the talk at the table, by circle.
   const TABLE = { coffee: 'Somebody warm this up for me.', poker: 'Are we playing cards or not?', circle: 'Can we get back to the bake sale?', quilt: 'Mind your stitches.', bowl: 'You’re up.', garden: 'Hand me that trowel.', hunt: 'Keep your voice down. You’ll scare every deer in the county.', vfd: 'Back to the hoses.', lodge: 'Can we get back to the agenda?', choir: 'From the top, please.' };
+  Z.evAbout = evAbout; // (the place page's Talked about here, D32)
   // Z.talk(T, record, now): { r, a, b, others, group, pl, when, about, topic, ev, lines: [{ w, t }], after: [{ t, sec }] }.
   Z.talk = (T, r, now) => {
     now = now || { day: T.day, hour: 23 };
@@ -934,7 +1048,7 @@
     const L = [], out = { r: r, a: a, b: b, others: others, group: grp, pl: r[2], when: Z.tkWhen(r, now), about: Z.tkAbout(T, r), topic: '', ev: -1, lines: L, after: [] };
     if (!b) { out.topic = 'Small talk'; L.push({ w: -1, t: 'Nobody from that table is around to ask.' }); return out; }
     const TR = ST.D.TR, h = (k) => Z.h('tk', r[0], r[1], r[3], r[4], k), pick = (arr, k) => arr[Math.floor(h(k) * arr.length)], pro = ST.pro;
-    let flat = false; const S = (p, t) => { if (t) L.push({ w: p.id, t: adultW(ST.sayW(p, t, r[0] * 7 + L.length, flat)) }); }, N = (t) => L.push({ w: -1, t: adultW(t) });
+    let flat = false; const used = {}, S = (p, t) => { if (t) L.push({ w: p.id, t: Z.say(p, t, { to: grp ? null : p === a ? b : a, co: others.concat(a, b), pl: r[2], seed: r[0] * 7 + L.length, flat: flat, used: used }) }); }, N = (t) => L.push({ w: -1, t: adultW(t) });
     const three = (l, p, q) => { S(p, l[0]); S(q, l[1]); S(p, l[2]); };
     const aft = (t, sec) => out.after.push({ t: adultW(t), sec: sec ? 1 : 0 });
     const priv = !!(bits & B0.priv);
@@ -976,6 +1090,7 @@
       } else ST.talk(a, b, { day: r[0], hour: r[1], min: 0 }, 0, { ev: e.i }).lines.forEach((l) => L.push(l));
       out.after.push({ t: 'Nothing changed. They both knew already.', sec: 0 });
     } else if (r[5] === 'weather') { out.topic = 'The weather'; three(pick(SKY[x] || SKY[0], 1), a, b); }
+    else if (r[5] === 'place') { out.topic = 'The usual talk'; three(pick(EVERL[x] || SKY[0], 1), a, b); }
     else {
       const o = ST.talk(a, b, { day: r[0], hour: r[1], min: 0 }, r[1], { small: 1 }); out.topic = o.topic || 'Small talk'; out.ev = o.ev; o.lines.forEach((l) => L.push(l));
     }

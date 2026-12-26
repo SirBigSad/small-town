@@ -566,7 +566,9 @@
   const adult = (t, k) => (ST.W && ST.W.adult ? ST.W.adult(t, k) : t);
   ST.adultW = adult;
   ST.sayW = say; // (the recorded talks, close.js Z.talk, S12-A)
-  function say(p, text, seed, flat) { return adult(say0(p, text, seed, flat)); }
+  // On the screens everyone talks like themselves (S12-B, D26): close.js Z.say, told who hears the line (to, and co: others
+  // at the table). In a worker, which has no close-ups, the older habits by voice (TIC) below.
+  function say(p, text, seed, flat, to, more) { return ST.Z && ST.Z.say && p && p.t && p.pa ? ST.Z.say(p, text, Object.assign({ to: to, seed: seed, flat: flat }, more)) : adult(say0(p, text, seed, flat)); }
   function say0(p, text, seed, flat) {
     if (flat) return text;
     const v = TIC[p.v] || TIC[0], h = ST.hash(p.id, seed, text.length);
@@ -677,18 +679,19 @@
     let flat = false;
     // Someone going deaf misses the first thing said to them, and it has to be said again.
     const deafB = !!(b.hc && b.hc.some((x) => x[0] === 'ears')) && ST.hash(a.id, b.id, day + 11) < 0.5; let deafDone = false;
-    const A = (t) => L.push({ w: a.id, t: say(a, t, seed + L.length, flat) }), N = (t) => L.push({ w: -1, t: adult(t) });
+    const used = { used: {}, pl: -1 }, A = (t) => L.push({ w: a.id, t: say(a, t, seed + L.length, flat, b, used) }), N = (t) => L.push({ w: -1, t: adult(t) });
     const B = (t) => {
       const last = L.length ? L[L.length - 1] : null;
-      if (deafB && !deafDone && last && last.w === a.id && last.t.length < 70) { deafDone = true; L.push({ w: b.id, t: 'What’s that?' }); L.push({ w: a.id, t: 'I said, ' + last.t.replace(/^./, (x) => x.toLowerCase()) }); }
-      L.push({ w: b.id, t: say(b, t, seed + L.length, flat) });
+      if (deafB && !deafDone && last && last.w === a.id && last.t.length < 70) { deafDone = true; L.push({ w: b.id, t: 'What’s that?' }); L.push({ w: a.id, t: 'I said, ' + (ST.Z && ST.Z.lowFirst ? ST.Z.lowFirst(last.t) : last.t) }); }
+      L.push({ w: b.id, t: say(b, t, seed + L.length, flat, a, used) });
     };
-    const S = (p, t) => L.push({ w: p.id, t: say(p, t, seed + L.length, flat) });
+    const S = (p, t) => L.push({ w: p.id, t: say(p, t, seed + L.length, flat, p === a ? b : a, used) });
     const aa = ageAt(a), ab = ageAt(b), ra = a.r[b.id] || [0, 0, 0, 0, 0];
     const c = ST.ymd(day), wx = day === T.day ? T.wx : pastWx(day), summer = c.m >= 5 && c.m <= 7 && !(c.m === 5 && c.d < 4), wkday = c.dow >= 1 && c.dow <= 5;
     const term = !summer && !(c.m === 11 && c.d > 21) && !(c.m === 0 && c.d < 3) && !(ST.schoolOff && ST.schoolOff(day, c)), schoolDay = wkday && term && !T.flags.schoolClosed, nextSchool = term && c.dow <= 4 && !T.flags.schoolClosed;
     const tod = hr >= 17 ? 'tonight' : hr < 12 ? 'this morning' : 'today', winter = c.m === 11 || c.m <= 1, fall = c.m >= 8 && c.m <= 10;
     const snap = ST.snapshot(now), wa = snap.where[a.id], pl = wa && wa.pl >= 0 ? T.L[wa.pl] : null, pk = pl ? pl.k : '';
+    used.pl = pl ? pl.i : -1;
     const hh = HH(a), atHome = !!(hh && pl && pl.i === hh.pl);
     const dog = (p) => { const h = HH(p); return h ? h.pets.find((x) => x.k === 'dog') : null; };
     const inCast = (p) => !!(p.hc && p.hc.some((x) => x[0] === 'arm'));
@@ -719,7 +722,7 @@
             ['Why do I have to go to bed?', 'Because it’s past eight and I said so.', hr >= 20 && kid.hh === ad.hh], ['What are you doing?', 'Trying to get this done before dark.'], ['Can I have a cookie?', 'One. I counted them.', kid.hh === ad.hh], ['Is it going to snow?', 'Not if I can help it.', winter],
             ['Can I go to the park?', 'Stay where I can see you.', hr < 18 && !winter && ST.kin(kid, ad)], ['What’s that?', 'A wrench. You’ll need one someday.'], ['It itches.', 'Don’t you dare put a coat hanger down that cast.', inCast(kid) && ST.kin(kid, ad)], ['Look, everybody signed it.', 'Who drew the snake?', inCast(kid)]];
         const x = choose(pairs, 2);
-        L.push({ w: kid.id, t: x[0] }); L.push({ w: ad.id, t: ada < 20 ? x[1] : say(ad, x[1], seed) });
+        L.push({ w: kid.id, t: x[0] }); L.push({ w: ad.id, t: ada < 20 ? x[1] : say(ad, x[1], seed, true, kid) });
       }
       return out;
     }
@@ -758,7 +761,7 @@
     }
     // 1c. The slang they had at sixteen slips out (S8-B, D42), and now and then they hear themselves.
     if (!told && ST.slang && aa >= 13 && ab >= 13 && ra[0] > -10 && ST.hash(a.id, b.id, seed + 57) < (aa < 20 ? 0.12 : 0.05)) {
-      const wd = ST.slang(a), s0 = wd[Math.floor(ST.hash(a.id, seed, 58) * wd.length)], S0 = s0.replace(/^./, (x) => x.toUpperCase()), cz = aa < 20 && a.st === 'student' && ST.crazeNow ? ST.crazeNow(T, day) : null;
+      const wd = ST.slang(a), s0 = ST.Z && ST.Z.voice ? ST.Z.voice(a).slang : wd[Math.floor(ST.hash(a.id, seed, 58) * wd.length)], S0 = s0.replace(/^./, (x) => x.toUpperCase()), cz = aa < 20 && a.st === 'student' && ST.crazeNow ? ST.crazeNow(T, day) : null;
       out.topic = 'Old words';
       if (aa < 20) { out.topic = 'School'; const same8 = Math.abs(aa - ab) < 5; if (cz && D.CRAZES[cz[0]]) { A('Everybody’s into ' + D.CRAZES[cz[0]][3] + '. It’s ' + s0 + '.'); B(same8 ? 'It was better before everybody did it.' : 'It’s what?'); } else { A('That is ' + s0 + '.'); B(same8 ? 'So ' + s0 + '.' : 'I’ll take your word for it.'); } return out; }
       if (aa >= 28) { A(pickOne(['That is ' + s0 + '. Wait. Why did I say that?', S0 + '. Nobody says that anymore, do they.', 'We used to say ' + s0 + '. We said it about everything.'], 59)); B(ab < 20 ? 'Please don’t.' : ST.slang(b)[0] === wd[0] ? 'I still say it.' : ab > aa ? 'I never knew what that meant.' : a.sex === 'f' && aa - ab > 15 ? 'You sound like my mother.' : pickOne(['Who says that?', 'You’re showing your age.', 'Please never say that again.'], 60)); return out; }

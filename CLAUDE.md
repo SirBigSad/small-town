@@ -41,9 +41,9 @@ Script order (see `src/index.html`): palettes, data, yard, sim1, sim2, sim3, sim
 | `src/sim11.js` | Churches, graves, the town's mood, Friday nights, the fair, summer jobs, the time capsule, farms, the union and the strike |
 | `src/sim12.js` | The weather's memory and records, droughts, floods and the buyout, world days, the draft; what houses have, the supercenter and chains, the county, manners by the decade; newcomers, strangers on Route 9, 2020 (S10); bad bends and legends, the Ledger's editor, photographs (S11) |
 | `src/sim13.js` | Daybooks `l.db`, catching up only when touched (`X.catchUp`), little things `ST.lt`. Loads after sim12 |
-| `src/sim14.js` | Talk: a record of every talk in play `T.tk`, what two people talk about `ST.topic`, open questions friends ask about `p.oq` |
+| `src/sim14.js` | Talk: a record of every talk in play `T.tk`, what two people talk about `ST.topic`, open questions friends ask about `p.oq`, what each place talks about `ST.placeTopics` |
 | `src/view.js`, `src/view2.js` | Turning the simulation into words: `ST.text`, digest, stories, talk, diaries. Pronouns only through `ST.pro` |
-| `src/close.js` | `ST.Z`, the close-ups (day strip, errands, counts, register). Display only: never the dice, never writes `T`, never in a worker |
+| `src/close.js` | `ST.Z`, the close-ups (day strip, errands, counts, register, talks, how each person talks: `Z.say`). Display only: never the dice, never writes `T`, never in a worker |
 | `src/words.js` | `ST.W`: display words shared by the screens, Roger's lines, `W.adult`, `W.vary`. Cached in `W.cache`, never on `T` |
 | `src/faces.js` | `ST.Faces`: a stable drawn face for every person, as they are (or were) on a given day |
 | `src/frog.js` | `ST.Frog`: Roger, the mascot. See "Roger" below |

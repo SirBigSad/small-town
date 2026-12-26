@@ -403,4 +403,79 @@
   // Ordinary things and what they cost in 1990 dollars (S10-A, D34): ST.cash and ST.cents turn them into any year's money.
   // [the thing, its price, how someone says they paid it].
   D.PRICES = [['a cup of coffee', 0.75, 'for this same cup'], ['a haircut', 8, 'and he gave you a lollipop'], ['a loaf of bread', 0.7, 'and it was still warm'], ['a movie', 4.2, 'and sat through it twice'], ['a dozen eggs', 1, 'and they were bigger'], ['a pair of work boots', 48, 'and they lasted ten years'], ['a candy bar', 0.45, 'and it was twice the size'], ['a plate of eggs', 3, 'with the toast and the coffee'], ['a gallon of milk', 2.1, 'and they brought it to the door']];
+  // ---------- each place has its own talk (S12-B, D32) ----------
+  // The simulation reads these three (sim14.js ST.placeTopics, ST.openAt). Any change here changes towns: raise ST.SIM.
+  // What an event is talked about as, by its kind. Only these are ever a place's topic of the week: things people can see
+  // or read in the Ledger, never what somebody keeps at home.
+  D.TALKSUB = {};
+  {
+    const sub = {
+      sport: 'title gtitle titlerun season gteam gseason rivalry injured champion offer coachfired buck firstdeer countyrace llseason',
+      council: 'vote election announce countyrace budget cuts cutback serviceloss petition recall bypassprop bypassbuilt named honored newstreet staked repaved boughtout pancake jubilee capsule',
+      work: 'layoffs millnotice millclosed millreopen millreprieve shortweeks fullweeks strike unionvote nplant nplantopen millshift recession recovery promoted retired lastshift passedover walkedoff opened closed tookover expand dollaropen sideshop farmback fired',
+      money: 'boughthome builthome sold foreclosed evicted boughtrent farmauction auction farmsold landsold gasprices bankbought pricewar chainbuy bigbox soldtruck benefit fundraiser',
+      death: 'death funeral lastwitness',
+      health: 'crash hurt fell wander search found millaccident',
+      split: 'divorce separated breakup calledoff reunited',
+      date: 'dating engaged',
+      wed: 'wedding engaged wedanniv',
+      family: 'birth adoption returned cameback left arrived graduated reunion movedin fairqueen homeplace fair',
+      trouble: 'fight burglary charged verdict jailed released dui feud tablefight argue dogbite rooster outburst fire spotted fender truckclip',
+      weather: 'flood recordwx outage blizzard heatwave drought tornado snowday icestorm fishkill wellsdry creeklow dryend'
+    };
+    // (An engagement is news for the salon and for the bar; a county race is politics first.)
+    for (const s in sub) sub[s].split(' ').forEach((k) => { (D.TALKSUB[k] || (D.TALKSUB[k] = [])).push(s); });
+  }
+  // How each place talks. open: how freely people talk there (what a story's chance of being passed on is multiplied by);
+  // like: what they like to talk about; at: another mood on one weekday (d) or at one hour of the clock (h); ever: what
+  // they talk about any week of the year (D.EVER). The salon cuts everyone's hair, so it is the barbershop too, but on
+  // Thursday it is the women's morning. '' is every other public place.
+  D.PTALK = {
+    salon: { open: 1.4, like: { sport: 1, council: 0.9, split: 1 }, at: [{ d: 4, open: 1.5, like: { family: 1, health: 1, wed: 1.2, split: 0.6 } }], ever: ['hair', 'team', 'recipe'] },
+    diner: { open: 1.4, like: { council: 0.7, money: 0.8, work: 0.7, family: 0.5, trouble: 0.6 }, at: [{ h: 8, open: 1.5, like: { weather: 1, money: 1, work: 1, death: 1 } }], ever: ['prices', 'knees', 'pie'] },
+    bar: { open: 1.2, like: { work: 0.9, sport: 0.8, trouble: 0.7 }, at: [{ h: 19, open: 1.5, like: { trouble: 1.2, work: 1, date: 1.1, split: 0.9 } }], ever: ['fish', 'truck', 'boss'] },
+    hall: { open: 0.9, like: { council: 1.2, death: 0.8, weather: 0.8 }, ever: ['mail', 'prices'] },
+    park: { open: 0.6, like: { sport: 1.2, family: 1 }, ever: ['team', 'kids', 'fish'] },
+    school: { open: 0.6, like: { sport: 1.1, family: 0.8 }, ever: ['team', 'kids'] },
+    grocery: { open: 0.9, like: { family: 0.9, money: 0.9, health: 0.7, wed: 0.7 }, ever: ['prices', 'recipe', 'kids'] },
+    dollar: { open: 0.7, like: { money: 1, work: 0.7 }, ever: ['prices'] },
+    pharmacy: { open: 0.8, like: { health: 1.2, death: 0.6 }, ever: ['knees', 'prices'] },
+    clinic: { open: 0.6, like: { health: 1, family: 0.8 }, ever: ['knees', 'kids'] },
+    hardware: { open: 0.9, like: { money: 0.8, weather: 0.9, trouble: 0.6 }, ever: ['fix', 'truck'] },
+    garage: { open: 0.9, like: { sport: 0.9, work: 0.8, trouble: 0.8 }, ever: ['truck', 'team'] },
+    feed: { open: 0.9, like: { weather: 1.2, money: 0.9 }, ever: ['garden', 'fix'] },
+    church: { open: 0.7, like: { death: 1, family: 1, wed: 1, health: 0.9 }, ever: ['supper', 'kids'] },
+    cemetery: { open: 0.5, like: { death: 1 }, ever: [] },
+    mill: { open: 0.6, like: { work: 1.3, sport: 0.8 }, ever: ['boss', 'truck', 'fish'] },
+    farm: { open: 0.6, like: { weather: 1.2, money: 1 }, ever: ['garden', 'fix'] },
+    bakery: { open: 1, like: { family: 1, wed: 1.1 }, ever: ['pie', 'recipe'] },
+    cafe: { open: 1.3, like: { family: 0.9, council: 0.9, date: 0.7 }, ever: ['prices', 'pie'] },
+    pizza: { open: 0.9, like: { sport: 1.1, date: 0.8 }, ever: ['team', 'kids'] },
+    alley: { open: 1, like: { sport: 1, work: 0.8, date: 0.7 }, ever: ['team', 'boss'] },
+    library: { open: 0.5, like: { council: 0.8, family: 0.8 }, ever: ['kids', 'recipe'] },
+    bank: { open: 0.6, like: { money: 1.3 }, ever: ['prices'] },
+    '': { open: 0.7, like: { council: 0.6, family: 0.6, weather: 0.6, work: 0.6 }, ever: ['prices', 'garden'] }
+  };
+  // What a place talks about any week: n in a sentence ("the price of everything"), mo the months it is talked about.
+  D.EVER = {
+    prices: { n: 'the price of everything' }, knees: { n: 'knees and backs' }, pie: { n: 'pie' }, hair: { n: 'hair' }, recipe: { n: 'recipes' },
+    team: { n: 'the high school team', mo: [8, 9, 10, 11, 0, 1], school: 1 }, kids: { n: 'other people’s kids' }, fish: { n: 'fishing', mo: [3, 4, 5, 6, 7, 8, 9] }, truck: { n: 'trucks' },
+    boss: { n: 'the boss' }, mail: { n: 'the mail' }, fix: { n: 'how to fix it' }, garden: { n: 'gardens', mo: [2, 3, 4, 5, 6, 7, 8] }, supper: { n: 'who’s bringing what to supper' }
+  };
+
+  // ---------- everyone talks like themselves (S12-B, D26) ----------
+  // Display only (close.js Z.voice). say: the saying a person comes back to, [words, 0 it opens a line or 1 it closes one],
+  // by when they were born; a child may take a parent's. call: what they call people.
+  D.VOICE = {
+    say: [['I’ll tell you what', 0], ['Here’s the thing', 0], ['The way I see it', 0], ['If you ask me', 0], ['Let me tell you', 0], ['Truth is', 0], ['I have to say', 0], ['I swear', 0], ['I’m telling you', 0], ['To be fair', 0],
+      ['Go figure.', 1], ['It is what it is.', 1], ['That’s life.', 1], ['That’s how it goes.', 1], ['What can you do?', 1], ['Funny how that works.', 1], ['Not that anybody asked me.', 1], ['Don’t quote me on that.', 1], ['And that’s that.', 1], ['I’m just saying.', 1]],
+    old: [['Believe you me', 0], ['I’ll say this much', 0], ['Between you and me and the fence post', 0], ['Wouldn’t you know it.', 1], ['That’s the way of it.', 1], ['Such is life.', 1]],
+    young: [['Not going to lie', 0], ['Honestly', 0], ['I mean', 0], ['So, yeah.', 1], ['Just saying.', 1], ['Go with it.', 1]],
+    callf: ['hon', 'dear', 'honey', 'sweetie', 'love', 'doll'], callm: ['bud', 'pal', 'buddy', 'friend', 'chief', 'partner', 'boss'],
+    yes: ['Yes', 'Yep', 'You bet', 'Mm-hm', 'Sure', 'Yeah', 'Uh-huh', 'Yup'], no: ['No', 'Nope', 'Nah', 'No, sir', 'Not a chance'],
+    mild: ['Heck, ', 'Good grief. ', 'My word. ', 'Oh, for Pete’s sake. '], swear: [[], ['Hell, ', 'Damn. '], ['Hell, ', 'Damn. ', 'Well, damn. '], ['Hell, ', 'Goddamn. ', 'Well, I’ll be damned. ']],
+    // Words from where they grew up, for those who came from somewhere else (p.from): what they still say, and their yes.
+    from: { south: ['Lord have mercy', 'Yes, ma’am'], north: ['Uff da', 'You betcha'], mid: ['Jeez Louise', 'Yep'], west: ['No kidding', 'Right on'] },
+    town: { Tulsa: 'south', Lubbock: 'south', Knoxville: 'south', Amarillo: 'south', Mobile: 'south', 'Baton Rouge': 'south', Macon: 'south', Duluth: 'north', 'Sioux Falls': 'north', Omaha: 'mid', Wichita: 'mid', Dayton: 'mid', 'Fort Wayne': 'mid', Toledo: 'mid', Akron: 'mid', Peoria: 'mid', Fresno: 'west', Reno: 'west', Spokane: 'west', Boise: 'west' }
+  };
 })(typeof window !== 'undefined' ? (window.ST = window.ST || {}) : (global.ST = global.ST || {}));

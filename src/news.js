@@ -13,6 +13,8 @@
     items: [
       { t: 'Every talk you read really happened. Listen in, or pick two people at a place, and read what was said and what it changed.', try: 'Open the diner’s page in the morning. Look for “Said here today” and tap a row. Then tap “Pick two to hear” and tap two faces. Do the lines fit the two of them, and is every line easy to read?' },
       { t: 'Friends pick up where they left off. They ask what the doctor said, how it went at the bank, whether the job came through.', try: 'Open a few people and look on the Now tab for “Last talked”, and now and then “Friends waiting to hear”. Tap a talk.' },
+      { t: 'Everyone talks like themselves. They have a saying of their own and a word for people, and families sound alike.', try: 'On a grown-up’s Story tab, look under Little things for “Says” and “Calls people”. Then listen in on two or three people. Does it sound like different people talking?' },
+      { t: 'Each place has its own talk: the diner in the morning, the salon on Thursday, the bar at night. See what is talked about there this week.', try: 'Open the diner’s page and find “Talked about here this week”. Tap one and read its story.' },
       'Not yet tried on a phone.'
     ]
   };

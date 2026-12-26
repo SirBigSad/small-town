@@ -16,6 +16,7 @@
   //   ask     [code, event or -1, answer, whose question it was, more] (D31, below)
   //   worry   [what kind (ST.worryNow), event or -1, about whom or -1]
   //   event   the event
+  //   place   what is talked about there any week (D.EVER)
   //   weather the day's letter (ST.wxOn)
   // bits: 1 learned (the other learned the rumour in this talk), 2 doubted it, 4 it turned into an argument, 8 followed up
   // on an open question, 16 private (a secret, a worry or a confidence), 32 would not believe it.
@@ -41,12 +42,67 @@
     const out = [], sm = []; for (let i = T.E.length - 1; i >= 0; i--) { const e = T.E[i]; if (e.d < day - 14) break; if ((e.m >= 3 || SMALLNEWS[e.k]) && !e.fo && !NOPOOL[e.k] && !(D.TEENPREG && D.TEENPREG[e.k]) && !(e.x && e.x.s) && e.d < day) (e.m >= 3 ? out : sm).push(e); }
     return (K.tkp = out.length > 1 ? out : out.concat(sm));
   };
+
+  // ---------- each place has its own talk (D32) ----------
+  // How freely people talk at a place at that hour and weekday (D.PTALK): what the chance of passing a story on is
+  // multiplied by (sim2.js ST.interact). Home, and nowhere in particular, 0.8.
+  const ptalk = (l) => D.PTALK[l.k] || D.PTALK[''];
+  const mood = (d, dow, h) => { if (d.at) for (let i = 0; i < d.at.length; i++) { const a = d.at[i]; if (a.d != null ? a.d === dow : a.h === h) return a; } return d; };
+  ST.openAt = (pl, h, dow) => (ST.isPublic(pl) ? mood(ptalk(ST.T.L[pl]), dow, h).open : 0.8);
+  // The people a place is part of the week for (their usuals and circles there), or tied by blood or marriage to one.
+  const NOREG = {}, regsAll = (T) => { const m = ST.slots(T), out = {}; for (const k in m) { const pl = Math.floor(k / 10000), o = out[pl] || (out[pl] = {}), ids = m[k]; for (let i = 0; i < ids.length; i++) o[ids[i]] = 1; } return out; };
+  const nearReg = (p, R) => { if (!p) return false; if (R[p.id] || (p.sp >= 0 && R[p.sp])) return true; for (let i = 0; i < p.pa.length; i++) if (R[p.pa[i]]) return true; for (let i = 0; i < p.kids.length; i++) if (R[p.kids[i]]) return true; return false; };
+  // A thing anyone could bring up: seen or printed, with a subject of its own (D.TALKSUB), nobody's secret and nothing
+  // written down only because the player follows someone. Never who a boy or girl under 18 is seeing or has split from.
+  const LOVESUB = { split: 1, date: 1, wed: 1 };
+  const talkable = (T, e) => { const s = D.TALKSUB[e.k]; if (!s || e.fo || NOPOOL[e.k] || (e.x && e.x.s)) return null; if (LOVESUB[s[0]]) for (let i = 0; i < e.w.length; i++) { const p = T.P[e.w[i]]; if (!p || e.d - p.b < 6574) return null; } return s; };
+  const week = (T, day) => { const out = []; for (let i = T.E.length - 1; i >= 0; i--) { const e = T.E[i]; if (e.d < day - 14) break; if (e.d < day && talkable(T, e)) out.push(e); } return out; };
+  // ST.placeTopics(pl, day): what people talk about at this place this week, up to 5, the most talked about first:
+  // [{ ev, s }] the town's own news of the last two weeks, the freshest first, weighed by what the place likes to
+  // talk about, how big it is, how fresh, and whether it touches somebody who is always there; then, in a quiet week, what
+  // it talks about any week: { ev: -1, x: a D.EVER code }. Pure: hashes only, no cache, so a screen may ask too.
+  ST.placeTopics = (pl, day, evs, regs) => {
+    const T = ST.T, l = T.L[pl], out = []; if (!l || !ST.isPublic(pl) || (l.biz && l.biz.closed)) return out;
+    const d = ptalk(l), R = (regs || regsAll(T))[pl] || NOREG, W = evs || week(T, day), had = {};
+    for (let i = 0; i < W.length; i++) {
+      const e = W[i], s = D.TALKSUB[e.k]; let v = 0, sb = s[0];
+      for (let j = 0; j < s.length; j++) { let w = d.like[s[j]] || 0; if (d.at) for (let k = 0; k < d.at.length; k++) w = Math.max(w, d.at[k].like[s[j]] || 0); if (w > v) { v = w; sb = s[j]; } }
+      if (!v) continue;
+      let n = 1; for (let j = 0; j < e.w.length && j < 4; j++) if (nearReg(T.P[e.w[j]], R)) { n = 1.5; break; }
+      v *= e.m * n * (1.1 - (day - e.d) * 0.06) * (0.75 + 0.5 * ST.hashK(T.seed, pl, e.d, e.w.length ? e.w[0] : -1, e.k));
+      let at = out.length; while (at > 0 && out[at - 1].v < v) at--;
+      if (at < 8) { out.splice(at, 0, { ev: e.i, s: sb, v: v, who: e.w.length ? e.w[0] : -1 }); if (out.length > 8) out.pop(); }
+    }
+    // One thing about one person (a death and the funeral after it are one story), five in all.
+    const top = []; for (let i = 0; i < out.length && top.length < 5; i++) { const o = out[i]; if (o.who >= 0) { if (had[o.who]) continue; had[o.who] = 1; } top.push(o); }
+    const c = ST.ymd(day), ev = d.ever, wk = Math.floor(day / 7);
+    for (let i = 0; i < ev.length && top.length < 3; i++) { const x = ev[(i + wk) % ev.length], E = D.EVER[x]; if ((E.mo && E.mo.indexOf(c.m) < 0) || (E.school && T.flags.schoolClosed)) continue; top.push({ ev: -1, s: x, x: x, v: 0 }); }
+    return top;
+  };
+  // The simulation's own copy, worked out once a day for a place (K.day is emptied every morning). Who is a regular where
+  // is kept with the slot index (sl.rg), and dropped with it.
+  const topicsAt = (T, pl, day) => {
+    const K = ST.K(T).day, m = K.ptk || (K.ptk = {}); if (m[pl]) return m[pl];
+    ST.slots(T); const sl = ST.K(T).slot, g = sl.rg || (sl.rg = regsAll(T)), w = K.ptw || (K.ptw = week(T, day));
+    return (m[pl] = ST.placeTopics(pl, day, w, g));
+  };
+  // One of them, for the two who are talking: weighed by what is on people's minds at this hour (the bar at night, the
+  // salon on a Thursday). Nobody brings up as news what happened to the one they are talking to, or at either's home.
+  const placeTopic = (p, q, pl, hr, day, r) => {
+    const T = ST.T, L = topicsAt(T, pl, day); if (!L.length) return null;
+    const d = ptalk(T.L[pl]), md = mood(d, ST.ymd(day).dow, hr), wt = (o, i) => (o.ev < 0 ? 0.5 : (0.25 + (md.like[o.s] || 0)) * (1 - i * 0.12));
+    let tot = 0; for (let i = 0; i < L.length; i++) tot += wt(L[i], i);
+    r *= tot; let o = null; for (let i = 0; i < L.length; i++) { r -= wt(L[i], i); if (r < 0) { o = L[i]; break; } } if (!o) o = L[0];
+    if (o.ev >= 0) { const e = T.ei[o.ev]; if (!e) return null; for (let i = 0; i < e.w.length; i++) { const w = T.P[e.w[i]]; if (w === p || w === q || (w && w.hh >= 0 && (w.hh === p.hh || w.hh === q.hh)) || (w && (w.sp === p.id || w.sp === q.id || p.pa.indexOf(w.id) >= 0 || q.pa.indexOf(w.id) >= 0 || w.pa.indexOf(p.id) >= 0 || w.pa.indexOf(q.id) >= 0))) return null; } }
+    return o;
+  };
+
   const tw = { k: '', x: 0, bits: 0 };
   const topic = (k, x, bits) => { tw.k = k; tw.x = x || 0; tw.bits = bits || 0; return tw; };
   // What two people talk about when no news passed between them: an open question between them, a worry told to someone
-  // trusted, the place's own topic and an open council issue (both from later parts of S12), something that happened in the
-  // last two weeks, the weather, small talk. Pure: hashes only. The answer object is reused by the next call.
-  ST.topic = (p, q, pl, day, grp) => {
+  // trusted, what the place is talking about this week (D32), something that happened in the last two weeks, the weather,
+  // small talk. Pure: hashes only. The answer object is reused by the next call.
+  ST.topic = (p, q, pl, day, grp, hr) => {
     const T = ST.T, ap = (day - p.b) / 365.25, aq = (day - q.b) / 365.25, S = T.seed, h = (k) => ST.hashK(S, p.id, q.id, day, k);
     if (ap < 13 || aq < 13) return topic('small');
     if (!grp) {
@@ -55,6 +111,7 @@
       const r = p.r[q.id];
       if (r && r[1] > 60 && ap >= 18 && aq >= 16 && h('worry') < 0.3) { const w = ST.worryNow(p, T); if (w && w.k !== 'secret' && w.k !== 'crush' && w.o !== q.id) return topic('worry', [w.k, okE(T, w.ev) ? w.ev : -1, w.o], 16); }
     }
+    if (pl >= 0 && ST.isPublic(pl) && h('place') < 0.45) { const o = placeTopic(p, q, pl, hr, day, h('which here')); if (o) return o.ev >= 0 ? topic('event', o.ev) : topic('place', o.x); }
     const L = pool(T, day);
     if (L.length && h('event') < 0.5) { const e = L[Math.floor(h('which') * L.length)]; return topic('event', e.i); }
     const w = ST.wxOn(day);
@@ -67,7 +124,7 @@
     const T = ST.T, day = ST.C.day; if (!T.tk) return;
     const at = ST.talkPlace(p, q), pl = at[0], h = at[1], ft = fought ? 4 : 0;
     if (pass.r >= 0) { put(day, h, pl, pass.p, pass.q, 'news', pass.r, ft | (pass.how ? 1 : 0) | (pass.how === 2 ? 2 : pass.how === 3 ? 34 : 0) | (pass.priv ? 16 : 0)); return; }
-    const t = ST.topic(p, q, pl, day), k = t.k, x = t.x, bits = t.bits;
+    const t = ST.topic(p, q, pl, day, 0, h), k = t.k, x = t.x, bits = t.bits;
     put(day, h, pl, p.id, q.id, k, -1, bits | ft, x);
     if (k === 'ask') askDone(P(x[3]), P(x[3]) === p ? q : p, x[2]);
   };
@@ -79,7 +136,7 @@
     const T = ST.T, day = ST.C.day, d = D.GROUPS[g.k]; if (!T.tk || d.priv || ms.length < 2) return;
     const pl = X.gplace(g);
     if (pass.r >= 0) { put(day, d.hr, pl, pass.p, -1, 'news', pass.r, (pass.how ? 1 : 0) | (pass.how === 2 ? 2 : pass.how === 3 ? 34 : 0), pass.q, g.i); return; }
-    const i = Math.floor(ST.hashK(T.seed, g.i, day, 'most') * ms.length), p = ms[i], q = ms[(i + 1) % ms.length], t = ST.topic(p, q, pl, day, 1);
+    const i = Math.floor(ST.hashK(T.seed, g.i, day, 'most') * ms.length), p = ms[i], q = ms[(i + 1) % ms.length], t = ST.topic(p, q, pl, day, 1, d.hr <= 10 ? 8 : d.hr < 17 ? 12 : 19);
     put(day, d.hr, pl, p.id, -1, t.k, -1, t.bits, t.x, g.i);
   };
 

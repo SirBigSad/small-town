@@ -364,6 +364,7 @@
     h += ids.length ? '<div class="list">' + ids.slice(0, lim(A, 10)).map((p) => prow(p, ST.nowLine(p, snap.where[p.id]))).join('') + '</div>' + moreBtn(A, ids.length, 10, 'people') : '<div class="note">' + (b && b.closed ? 'Closed. Nobody has been inside in a while.' : 'Nobody here right now.') + '</div>';
     if (talkers.length >= 2) h += btn('listenpl', l.i, 'wide solid', svg('ear', 20) + 'Listen in') + UI.pickTwo(A, l, talkers);
     h += UI.talkedHere(A, l);
+    h += UI.talkedAbout(A, l);
     // Regulars (S1-B): who usually turns up here, and since when.
     { const rf = ST.roadFolk(l); if (rf.length) h += shead(l.k === 'diner' ? 'Regulars from the road' : 'From the road') + '<div class="list boxed">' + rf.map((x) => ST.LOOK.row({ act: T.ei[x.ev] ? 'event' : 'place', arg: T.ei[x.ev] ? x.ev : l.i, icon: 'people', title: esc(x.t), sub: esc(x.sub) })).join('') + '</div>'; } // (S10-C, R77)
     if (ST.W && ST.W.regulars) { const rg = ST.W.regulars(l); if (rg.length) h += shead('Regulars · ' + rg.length) + '<div class="list">' + rg.slice(0, lim(A, 12)).map((x) => prow(x.p, x.when + ', since ' + x.since)).join('') + '</div>' + moreBtn(A, rg.length, 12, 'people'); }
@@ -498,6 +499,11 @@
   UI.talkedHere = (A, l) => {
     const T = ST.T, now = A.now(); if (!ST.Z || !T.tk) return ''; const L = ST.Z.talksAt(T, l.i, now); if (!L.length) return '';
     return shead('Said here today · ' + L.length) + '<div class="list boxed">' + L.slice(0, lim(A, 5)).map((r) => talkRow(T, r, now)).join('') + '</div>' + moreBtn(A, L.length, 5, 'talks');
+  };
+  // What the place is talking about this week (S12-B, D32), each with its event, and what it talks about any week.
+  UI.talkedAbout = (A, l) => {
+    if (!ST.W || !ST.W.placeTalk || !ST.isPublic(l.i) || (l.biz && l.biz.closed)) return ''; const now = A.now(), x = ST.W.placeTalk(l, now.day); if (!x.news.length && !x.ever) return '';
+    return shead('Talked about here this week') + (x.news.length ? '<div class="list boxed">' + x.news.map((o) => ST.LOOK.row({ act: 'event', arg: o.ev, icon: 'talk', title: esc(o.t), sub: esc(ST.dateStr(ST.T.ei[o.ev].d, true)) })).join('') + '</div>' : '') + (x.ever ? '<div class="note">' + (x.news.length ? 'And, like any week, ' : 'A quiet week. Mostly ') + esc(x.ever) + '.</div>' : '');
   };
   UI.pickTwo = (A, l, ps) => {
     const k = A.V.pick, on = !!k && k.pl === l.i; if (ps.length < 3) return '';
