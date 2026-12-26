@@ -335,7 +335,7 @@
   ST.WALKPAL = 60;
   ST.walkPals = (p, q) => {
     if (ST.aff(p, q) <= ST.WALKPAL || ST.aff(q, p) <= ST.WALKPAL || age(p) < 18 || age(q) < 18 || ST.kin(p, q)) return; const lo = p.id < q.id ? p : q, k = 'walk' + (lo === p ? q : p).id; if (lo.why[k] != null || (p.job && q.job && p.job.pl === q.job.pl) || (p.g && q.g && p.g.some((g) => q.g.indexOf(g) >= 0)) || ST.isNb(p, q)) return;
-    const T = ST.T, x = dogsOf(p, q), rt = X.rtHas(p, 'dog'); if (!x) return; const c1 = root(x[0], HH(p)), c2 = root(x[1], HH(q));
+    const T = ST.T, x = dogsOf(p, q), rt = X.rtHas(p, 'dog'); if (!x || !rt || (!ST.coarse && (ST.placeAt(p, rt[2]) !== rt[0] || ST.placeAt(q, rt[2]) !== rt[0]))) return; /* (on record a day they were both really on it: not at the Thanksgiving table) */ const c1 = root(x[0], HH(p)), c2 = root(x[1], HH(q));
     lo.why[k] = ev('walkfriends', [p.id, q.id], { m: 1, p: rt[0], h: rt[2], c: c1 === c2 ? [c1] : [c1, c2], x: { hr: rt[2], n: x[0].n, n2: x[1].n, an: x[0].i }, f: 1 });
     if (p.sp < 0 && q.sp < 0) { X.hold(lo.why[k]); if (p.dt < 0 && ST.okPair(p, q) && ST.ready(p) > 0 && ST.ready(q) > 0 && ch(0.7)) ST.goOut(p, q); } // (two with nobody at home: seven times in ten the walk gets longer, but not in the first months after a death)
   };

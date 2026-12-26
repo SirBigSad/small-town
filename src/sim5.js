@@ -819,7 +819,7 @@
     for (let n = 0; n < h.m.length; n++) { const q = T.P[h.m[n]]; if (q.rt) for (let i = q.rt.length - 1; i >= 0; i--) if (q.rt[i][5] === 'dog') { if (cur || !w || w.w !== q.id) X.dropRt(q, i); else cur = q.rt[i]; } }
     if (!w) return; const p = T.P[w.w];
     if (cur) { if (cur[2] !== w.h && !feudSlot(p, cur[0], cur[1], w.h)) X.setRt(p, [cur[0], cur[1], w.h, cur[3], cur[4], 'dog']); return; }
-    if (p.low || p.out || p.ill || (p.rt && p.rt.length >= RTMAX)) return;
+    if (p.low || p.out || p.ill || (p.rt && p.rt.length >= RTMAX) || (!ST.coarse && ST.hol(ST.C.day))) return; // (and not on a holiday, when they are at somebody's table)
     const park = openLot('park'); if (park && ST.ch(0.3)) startRt(p, park, ALLDAYS, w.h, dogCause(p, h, a), 'dog');
   };
   const inCoffee = (p) => { const T = ST.T; if (!p.g) return false; for (let i = 0; i < p.g.length; i++) { const g = T.G[p.g[i]]; if (g && !g.gone && g.k === 'coffee') return true; } return false; };
