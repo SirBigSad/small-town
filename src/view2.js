@@ -663,6 +663,9 @@
     drawershort: (e) => 'Drawer short again, ' + ST.cash(e.x.n, e.d) + ', a ' + ST.DOW[ST.ymd(e.d).dow] + '.',
     accused: (e, F, T) => F.p(e.w[1]) + ' asked ' + F.p(e.w[0]) + ' about money missing from the drawer at ' + ST.pnEv(e, T) + '. ' + F.p(e.w[0]) + ' never touched it.',
     caughtdrawer: (e, F, T) => F.p(e.w[1]) + ' caught ' + F.p(e.w[0]) + ' taking from the drawer at ' + ST.pnEv(e, T) + '.' + (e.x.ct ? ' The police were called.' : ''),
+    soldout: (e, F, T) => ST.pnEv(e, T).replace(/^./, (c) => c.toUpperCase()) + ' sold its last ' + ST.goodOf(e.x.g)[2] + ' by ' + ST.hourW(e.h) + '.' + (e.x.n > 1 ? ' ' + nWord(e.x.n) + ' other shelves were bare by closing.' : e.x.n === 1 ? ' One other shelf was bare by closing.' : ''),
+    lostsupplier: (e, F, T) => ST.pnEv(e, T).replace(/^./, (c) => c.toUpperCase()) + ' has to get its ' + ST.supplyW(e.x.k, e.x.g) + ' from Milford now that ' + e.x.sn + ' is gone.',
+    notthesame: (e, F, T) => { const c = ST.causes(e)[0], d = ST.dishW(e.x.k, e.x.d); return 'Since ' + F.p(e.w[0]) + (c && c.k === 'death' ? ' died' : c && c.k === 'retired' ? ' retired' : ' left') + ', the ' + d + ' at ' + ST.pnEv(e, T) + (/dumplings|meatballs/.test(d) ? ' come' : ' comes') + ' out of a box. ' + (e.x.n === 1 ? 'Somebody who has eaten there for years noticed.' : 'The people who have eaten there for years noticed.'); },
     closedfor: (e, F, T) => ST.pnEv(e, T).replace(/^./, (c) => c.toUpperCase()) + ': ' + ST.closedNote(e) + '.',
     summerjob: (e, F, T) => F.p(e.w[0]) + ' is ' + (e.x.k === 'pool' ? 'a lifeguard at the town pool' : (SUMW[e.x.k] || 'helping out at') + ' ' + ST.plName(T.L[e.p])) + ' this summer.',
     firstcheck: (e, F) => F.p(e.w[0]) + ' got a first paycheck: ' + ST.cash(e.x.amt, e.d) + '. ' + CHECKW[e.x.w % CHECKW.length],
@@ -771,7 +774,7 @@
   };
   // What an old day is called when somebody brings it up ("the flood", "the year we won it all").
   const OLDW = { flood: 'the flood', tornado: 'the tornado', title: 'the year we won it all', gtitle: 'the year the girls won state', millclosed: 'the day the mill closed', blizzard: 'the blizzard', fire: 'the fire', millaccident: 'the accident at the mill', schoolclosed: 'the school closing', killing: 'that night at the bar',
-    bypasscancel: 'the year we stopped the bypass', lockdown: 'the spring everything shut down', strike: 'the strike', search: 'the night everybody went out searching', huntaccident: 'what happened up at deer camp', founded: 'the first year' };
+    bypasscancel: 'the year we stopped the bypass', lockdown: 'the spring everything shut down', soldout: 'the winter the shelves were bare', strike: 'the strike', search: 'the night everybody went out searching', huntaccident: 'what happened up at deer camp', founded: 'the first year' };
   ST.oldWhat = (e) => (e.k === 'crash' ? 'the wreck ' + ST.spotAt(e.x && e.x.at) : e.k === 'worldday' ? ST.WDNAME[e.x.k] || 'that day' : e.k === 'honored' ? 'how ' + D.HONK[e.x.hk][1] + ' got its name' : OLDW[e.k] || 'the old days');
   // How the story has grown, by how many hands it has been through (x.g).
   const GREW = {
@@ -879,7 +882,7 @@
   Object.assign(CAT, { firsttv: 'town', bigbox: 'money', chainbuy: 'money', bankbought: 'money', cutback: 'town', serviceloss: 'town', countyrace: 'town' });
   Object.assign(CAT, { recordwx: 'weather', wellsdry: 'weather', creeklow: 'weather', dryend: 'weather', boughtout: 'town', bench: 'town', worldday: 'town', worldpeace: 'family', draftnight: 'town', pulledstrings: 'gossip', drafted: 'town', ran: 'family', killedaway: 'loss', missing: 'loss', memorial: 'town', warhome: 'loss' });
   Object.assign(CAT, { landloan: 'money', farmhurt: 'loss', harvestbee: 'town', farmsplit: 'family', landsold: 'money', farmauction: 'money', pennyauction: 'town', unionvote: 'work', strike: 'work', crossed: 'work', strikefund: 'town', strikeend: 'work' });
-  Object.assign(CAT, { injured: 'school', offer: 'school', coachfired: 'school', project: 'family', champion: 'town', auction: 'town', fairqueen: 'town', derby: 'town', tooknothing: 'money', drawershort: 'work', accused: 'work', caughtdrawer: 'trouble', closedfor: 'town', summerjob: 'work', firstcheck: 'money', firedsummer: 'work', summerend: 'work', jubilee: 'town', capsule: 'town', capsuleopen: 'town' });
+  Object.assign(CAT, { injured: 'school', offer: 'school', coachfired: 'school', project: 'family', champion: 'town', auction: 'town', fairqueen: 'town', derby: 'town', tooknothing: 'money', drawershort: 'work', accused: 'work', caughtdrawer: 'trouble', closedfor: 'town', soldout: 'town', lostsupplier: 'work', notthesame: 'town', summerjob: 'work', firstcheck: 'money', firedsummer: 'work', summerend: 'work', jubilee: 'town', capsule: 'town', capsuleopen: 'town' });
   Object.assign(CAT, { skipped: 'gossip', casserole: 'family', forbidden: 'love', feudended: 'family', boycott: 'trouble' });
   Object.assign(CAT, { benefit: 'town', medbills: 'money', sentfor: 'family', cameback: 'family', stayedaway: 'family', regret: 'loss', caring: 'family', soup: 'family', nobodycame: 'family', backatdiner: 'town' });
   Object.assign(CAT, { vfdretire: 'town', torch: 'town', pancake: 'town', rivalopen: 'work', pricewar: 'money', warover: 'work', farmback: 'work', farmsold: 'money', titlerun: 'school', gteam: 'school', ggame: 'school', gseason: 'school', gtitle: 'school' });
@@ -897,6 +900,7 @@
   // A second legend of the same kind (another fire, another flood) gets its own telling, and a third names its year,
   // so no two legends share a quote.
   const LORE2 = {
+    soldout: ['The truck couldn’t get through, and the shelves were bare.', 'One loaf of bread went around four houses that week.', 'They say a man traded his good truck for a bag of salt, and thought he got the better of it.'],
     honored: ['The sign went up on a Saturday, and the family brought sandwiches.', 'People still say the old name and then correct themselves.', 'They say the paint on that sign has never faded, and nobody has touched it up.'],
     gtitle: ['The girls won it with five players and no bench.', 'The girls won it in triple overtime on a Tuesday night.', 'The girls won it, and the bus driver cried all the way home.'],
     flood: ['The water stood in the school gym for a week.', 'Fish were caught in the bank lobby.', 'A catfish was found in the church font, and the pastor kept it.'],
@@ -912,6 +916,7 @@
   // A third and fourth of the same kind get tellings of their own too; past that, lines are mixed across the sets.
   LORE2.strike = ['Every coat hook on the line had somebody’s name scratched off it after.', 'The church fed the whole line on beans for a month.', 'They say the owner drove in by the back road every morning with his lights off.'];
   const LORE3 = {
+    soldout: ['Everybody went for salt and bread the same morning, and it was gone before noon.', 'People put cat litter and coffee grounds on the front steps.', 'They say the pastor preached on the loaves and the fishes that Sunday, and somebody asked if he had any.'],
     honored: ['Somebody leaves flowers under the sign every spring.', 'Three people spoke at that meeting, and two of them had never spoken in public before.', 'They say the mayor couldn’t finish reading it out, so the whole room did.'],
     strike: ['The pickets sang the same three songs till even the police knew the words.', 'There are families in this town that still sit on two sides of the church over it.', 'A woman brought the men coffee every morning, and her own husband was inside.'],
     gtitle: ['The girls won it on the road, with half the town in the stands.', 'The girls won it after the lights went out and came back on.', 'The girls won it with the coach’s daughter at point guard and a broken nose.'],
@@ -950,6 +955,7 @@
     // The stoplight and the corner belong only to wrecks at Main and Church; one anywhere else is told by its own spot (I3).
     if (e.k === 'worldday') { sets.length = 0; sets.push(D.WLORE[e.x.k] || D.WLORE.moon); }
     if (e.k === 'crash' && ST.spot(e.x && e.x.at)[1] !== 'main') { const at = ST.spotName(e.x.at); sets[0] = CRASHAWAY[0].map((x) => x.replace('{s}', at)); sets[1] = CRASHAWAY[1].map((x) => x.replace('{s}', at)); }
+    if (e.k === 'soldout') sets.unshift(sets[Math.floor(ST.hash(T.seed, e.d, 'bare') * sets.length)]);
     const raw = n < sets.length ? sets[n] : [0, 1, 2].map((i) => sets[(n + i) % sets.length][i]);
     // "Second shift says..." only where the mill has really run a second shift (S4-B, I29); else the night watchman tells it.
     const ml = T.L[T.millId], two = ml && ml.biz && ml.biz.sh2;
@@ -1173,6 +1179,9 @@
     drawershort: (e, p) => 'Counted the drawer three times. Short again. I know who was on. I don’t want to know.',
     accused: (e, p) => (mine(e, p) ? nm1(e.w[1]) + ' asked me if I took money out of the drawer. Me. I didn’t know where to look.' : 'I asked ' + nm1(e.w[0]) + ' about the drawer. I was wrong, and now it’s been said.'),
     caughtdrawer: (e, p) => (mine(e, p) ? 'Got caught with my hand in the drawer. I was going to put it back. I say that every time.' : 'It was ' + nm1(e.w[0]) + '. I stood there and watched it happen. I had to say it out loud.'),
+    soldout: (e, p) => 'Not one ' + ST.goodOf(e.x.g)[2] + ' left by ' + ST.hourW(e.h) + '. People were looking at me like I ate it.',
+    lostsupplier: (e, p) => 'With ' + e.x.sn + ' gone I’m sending to Milford for ' + ST.supplyW(e.x.k, e.x.g) + '. It costs more and it isn’t as good.',
+    notthesame: (e, p) => (mine(e, p) ? 'I hear the ' + ST.dishW(e.x.k, e.x.d) + ' isn’t what it was. I never wrote it down for them.' : 'Had the ' + ST.dishW(e.x.k, e.x.d) + ' at ' + ST.pnEv(e, ST.T) + '. It isn’t ' + nm1(e.w[0]) + '’s. I didn’t say anything.'),
     closedfor: (e, p) => 'Put a note on the door and locked up for the funeral.',
     firstcheck: (e, p) => 'Got paid. Me. My own money.',
     firedsummer: (e, p) => (mine(e, p) ? 'Got let go. I guess I slept in one time too many.' : 'Had to let ' + nm1(e.w[0]) + ' go. Can’t run a place on maybe.'),

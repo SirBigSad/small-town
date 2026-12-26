@@ -588,7 +588,7 @@
     let left = Math.round(net * 0.8); // (a fifth to the lawyers and the state)
     if (b) { const bh = HH(P(b.own)), put = addLand(T, b, l, V), own = Math.min(put, left); if (kin.length) { ST.mv('h', bh, 'h', kin[0], own, 'landsale'); left -= own; if (put > own) ST.mv('h', bh, 'out', null, put - own, 'landbought'); } else ST.mv('h', bh, 'out', null, put, 'landbought'); }
     if (kin.length && left > 0) { const each = Math.round(left / kin.length); kin.forEach((h) => ST.mv('in', null, 'h', h, each, 'landsale')); }
-    if (co) corpTake(T, l, here(old) ? old : kin.length ? ST.adults(kin[0])[0] : null, e); else ST.closeBiz(l, [e], 'landsold');
+    if (co) { const nm = 'the ' + l.n; corpTake(T, l, here(old) ? old : kin.length ? ST.adults(kin[0])[0] : null, e); ST.lostSup(l, e, nm); /* (who bought its milk or grain, S14-B, sim16.js) */ } else ST.closeBiz(l, [e], 'landsold');
     old.kids.map(P).forEach((k) => { if (here(k) && k.t[TR.trad] > 62) ST.mem(k, e, -2); });
     return true;
   };

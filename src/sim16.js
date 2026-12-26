@@ -1,5 +1,6 @@
 // Small Town: shops (PLAN-REAL S14). S14-A: the shop's real books and the owner's share (D60), opening hours, who opens and
-// who closes, a note on the door, and the drawer that comes up short (D67).
+// who closes, a note on the door, and the drawer that comes up short (D67). S14-B: what is on the shelves (D62), who it comes
+// from and the truck that brings it (D68), the menu, the day's special and the dish one cook is known for (D64).
 // The simulation reads this. Any change here changes towns: raise ST.SIM.
 (function (ST) {
   'use strict';
@@ -42,10 +43,10 @@
   const season = (T, C) => { const s = COLD[C.m] ? 1.3 : HOT[C.m] ? 1.05 : 0.85, w = T.wxl || ''; let n = 0; for (let i = Math.max(0, w.length - 28); i < w.length; i++) { const k = w.charCodeAt(i); if (k === 99 || k === 104 || k === 105) n++; } return s + 0.03 * n; };
   // What is owed on the place: its own loan, the bank's loan the owner took out for it, and what is owed on a farm's land.
   ST.shopDebt = (pl, owner) => { const h = owner ? HH(owner) : null; return Math.round((pl.biz.loan || 0) + (h ? ST.shopOwed(h) + (pl.k === 'farm' ? h.fd || 0 : 0) : 0)); };
-  ST.shopBook = (pl, net, wages, up, draw, owner) => {
+  ST.shopBook = (pl, net, wages, up, draw, owner, frt) => { // frt: what more it paid for goods from Milford (S14-B, D68)
     const bk = D.BOOKS[pl.k], goods = Math.max(0, Math.round(net * bk[0] / (1 - bk[0]))), sales = net + goods, pw = Math.min(up, Math.round(up * bk[1] * season(ST.T, ST.C)));
-    X.dbAdd(pl, 'i', sales, 'o', goods + wages + up + draw, 's', pl.biz.staff.length, 'g', goods);
-    X.dbAdd(pl, 'w', wages, 'p', pw, 't', draw, 'd', ST.shopDebt(pl, owner));
+    X.dbAdd(pl, 'i', sales, 'o', goods + frt + wages + up + draw, 's', pl.biz.staff.length, 'g', goods + frt);
+    X.dbAdd(pl, 'w', wages, 'p', pw, 't', draw, 'd', ST.shopDebt(pl, owner)); if (pl.k !== 'farm') X.dbAdd(pl, 'b', pl.biz.pr || 100);
     if (ST.TEST.takings) ST.TEST.takings(pl, sales);
     if (ST.TEST.books) ST.TEST.books(pl, { i: sales, g: goods, w: wages, p: pw, u: up - pw, t: draw, net: net });
   };
@@ -195,16 +196,184 @@
     ST.kdel(b, 'sus');
   };
 
+  // ---------- The shelves (D62) ----------
+  // The simulation reads this. Any change here changes towns: raise ST.SIM.
+  // What is left of a good (D.GOODS[kind]) is worked out when it is asked for: full on the day its truck comes, then an
+  // ordinary day's trade less each day. b.st = [day, left, left, ...] is there only after a run on the shelves, until the
+  // next truck; a shop without it has had ordinary days. Goods are counted, never saved one by one.
+  // The truck: one weekday for each supplier (Monday to Friday), the next day the road is open when it is deep snow, ice or
+  // the town is snowed shut. A bakery bakes every morning.
+  const NOROAD = { S: 1, i: 1 };
+  ST.truckDow = (T, l, key) => 1 + Math.floor(ST.hashK(T.seed, l.i, key, 'truck') * 5);
+  ST.supRow = (l, key) => { const S = D.SUPPLY[l.k] || []; for (let i = 0; i < S.length; i++) if (S[i][0] === key) return i; return S.length - 1; };
+  // The last day up to `day` a truck got through with this good. Pure.
+  ST.lastTruck = (T, l, key, day) => {
+    if (l.k === 'bakery') return day;
+    const r = D.SUPPLY[l.k][ST.supRow(l, key)], dd = ST.truckDow(T, l, r ? r[0] : 'all'), dow = ST.ymd(day).dow;
+    for (let b = (dow - dd + 7) % 7; b < 28; b += 7) { let x = day - b; while (x <= day && (NOROAD[ST.wxOn(x, T)] || ST.shutOn(x, T))) x++; if (x <= day) return x; }
+    return day - 7;
+  };
+  // An ordinary day's trade in a good, and how much of it the shop has when the truck has just been: a week and two thirds of
+  // it, less when the till is thin. Pure.
+  const aDay = (T, g) => g[4] * T.live.length / 9000;
+  ST.shelfFull = (T, l, g) => { const c = l.biz.cash; return Math.max(2, Math.ceil(aDay(T, g) * (l.k === 'bakery' ? 1.5 : 12) * (c < 0 ? 0.6 : c < 4000 ? 0.8 : 1))); };
+  ST.shelf = (T, l, i, day) => {
+    const g = D.GOODS[l.k][i], tr = ST.lastTruck(T, l, g[0], day), st = l.biz.st, run = !!st && st[0] >= tr && st[0] <= day;
+    const n = Math.round((run ? st[i + 1] : ST.shelfFull(T, l, g)) - aDay(T, g) * (day - (run ? st[0] : tr)));
+    return Math.max(run ? 0 : 1, n);
+  };
+  const hasTag = (g, tag) => g[5] !== '' && (' ' + g[5] + ' ').indexOf(' ' + tag + ' ') >= 0;
+  ST.goodTag = hasTag;
+  // A day that empties shelves: the first open day of deep snow or ice, a sudden bitter cold, the third day over 95, opening day
+  // of deer season, the last Saturday of August. Only on such a day does anything roll or get written. What sells out is not
+  // there again until its truck comes; the ordinary trade in it goes to Milford until then (b.sx, dollars of sales more or
+  // less than an ordinary month, into the month's takings in businesses()). In the town's past only the storms on record count.
+  const STORMK = { blizzard: 3, icestorm: 1, recordwx: 2, snowday: 1 };
+  const stormEv = (T, C) => { let b = -1, v = 0; for (let i = T.E.length - 1; i >= 0 && T.E[i].d > C.day - 4; i--) { const e = T.E[i], w = e.k === 'recordwx' ? (e.x.k === 'snow' || e.x.k === 'lo' ? 2 : 0) : STORMK[e.k] || 0; if (w > v) { v = w; b = e.i; } } return b; };
+  const runOn = (T, C, tags, cause) => {
+    const out = [], day = C.day;
+    for (let n = 0; n < T.L.length; n++) {
+      const l = T.L[n], G = D.GOODS[l.k]; if (!G || !ST.hasHours(l)) continue;
+      let any = false; for (let i = 0; i < G.length && !any; i++) for (let t = 0; t < tags.length; t++) if (hasTag(G[i], tags[t])) any = true;
+      if (!any) continue; const hr = ST.shopHours(T, l, day); if (!hr) continue;
+      const left = G.map((g, i) => ST.shelf(T, l, i, day)), gone = []; let sx = 0;
+      for (let i = 0; i < G.length; i++) {
+        const g = G[i]; let m = 0; for (let t = 0; t < tags.length; t++) if (hasTag(g, tags[t])) m = Math.max(m, D.RUNX[tags[t]]);
+        if (!m) continue;
+        const per = aDay(T, g), want = Math.max(1, Math.round(per * m * (0.45 + rnd() * 0.9))), have = left[i], sold = Math.min(have, want), px = g[3] * (l.biz.pr || 100) / 100;
+        left[i] = have - sold; if (tags[0] !== 'opener') sx += Math.max(0, sold - per) * px; // (what the hunters buy is already counted, opener(), sim8.js)
+        if (left[i] > 0 || have < 1) continue;
+        const wait = (ST.truckDow(T, l, (D.SUPPLY[l.k][ST.supRow(l, g[0])] || ['all'])[0]) - C.dow + 7) % 7 || 7, lost = per * wait * px;
+        sx -= lost; T.leak += Math.round(lost);
+        gone.push([g[0], Math.min(hr.c - 1, hr.o + Math.max(1, Math.floor((hr.c - hr.o) * have / want))), hasTag(g, 'es') ? 1 : 0]);
+      }
+      ST.kset(l.biz, 'st').st = [day].concat(left); if (Math.round(sx)) ST.kset(l.biz, 'sx').sx = (l.biz.sx || 0) + Math.round(sx);
+      if (gone.length) { gone.sort((a, b) => b[2] - a[2] || a[1] - b[1]); out.push([l, gone]); }
+    }
+    if (!out.length) return;
+    out.sort((a, b) => b[1][0][2] - a[1][0][2] || a[1][0][1] - b[1][0][1] || a[0].i - b[0].i);
+    const storm = tags[0] === 'storm'; let ck = cause > 0 && T.ei[cause] ? T.ei[cause].k : '';
+    for (let i = 0; i < out.length; i++) {
+      const l = out[i][0], g = out[i][1], big = i === 0 && storm && g[0][2], o = l.own >= 0 && here(T.P[l.own]) ? T.P[l.own] : null, c = cause > 0 ? cause : tags[0] === 'school' ? ST.shopCause(l, o) : -1;
+      if (!(c > 0) || (ST.coarse && !big)) continue;
+      const x = { g: g[0][0], n: g.length - 1 }; if (big && (g[0][0] === 'salt' || g[0][0] === 'bread') && (ck === 'blizzard' || ck === 'icestorm' || ck === 'recordwx') && ch(0.5)) x.lg = 1; // (a winter people may still be telling about, sim4.js lore())
+      ev('soldout', o ? [o.id] : [], { m: big ? 2 : 1, p: l.i, h: g[0][1], c: [c], x: x, f: -1 });
+    }
+  };
+  ST.hook('day', (C) => {
+    const T = ST.T, c = ST.wxOn(C.day, T), p = ST.wxOn(C.day - 1, T);
+    if (!ST.shutOn(C.day, T) && ((NOROAD[c] && (!NOROAD[p] || C.dow === 1)) || (ST.shutOn(C.day - 1, T)))) {
+      const e = stormEv(T, C); if (!ST.coarse || (e > 0 && STORMK[T.ei[e].k] > 1)) runOn(T, C, ['storm', 'snow'], e); return;
+    }
+    if (ST.coarse) return;
+    if (c === 'c' && p !== 'c') { const e = stormEv(T, C); runOn(T, C, ['cold'], e > 0 && T.ei[e].k === 'recordwx' ? e : -1); }
+    if (T.flags.heat && T.ei[T.flags.heat.ev] && T.ei[T.flags.heat.ev].d === C.day) runOn(T, C, ['heat'], T.flags.heat.ev);
+    if (C.m === 10 && C.dow === 6 && C.d <= 7 && T.ei[T.flags.opener] && T.ei[T.flags.opener].d === C.day) runOn(T, C, ['opener'], T.flags.opener);
+    if (C.m === 7 && C.dow === 6 && C.d >= 25 && !T.flags.schoolClosed) runOn(T, C, ['school'], -1);
+  });
+  // The month's shelves (businesses()): what the runs brought in and what empty shelves lost, less what the goods cost.
+  ST.shelfMonth = (pl) => {
+    const b = pl.biz, day = ST.C.day; if (b.st && day - b.st[0] > 14) ST.kdel(b, 'st'); // (every truck has been)
+    if (!b.sx) return 0; const sx = b.sx; ST.kset(b, 'sx').sx = 0; return Math.round(sx * (1 - D.BOOKS[pl.k][0]));
+  };
+
+  // ---------- Where it comes from (D68) ----------
+  // The simulation reads this. Any change here changes towns: raise ST.SIM.
+  // b.sup: one row for each of D.SUPPLY[kind]: [its key, the lot in town that sells it or -1 for Milford, who drives (a
+  // number, ST.driverOf)]. Each month the shop's goods money for a row goes into the seller's till; the seller pays for its
+  // own goods out of it, and the owner's share counts it like any sale (b.rin). What nobody in town sells comes from Milford
+  // at a tenth more when somebody in town could have made it.
+  ST.dairy = (T, l) => l.k === 'farm' && !l.corp && ST.hashK(T.seed, l.i, 'dairy') < 0.55;
+  const sells = (T, s, kind, pl) => !!s && s !== pl && !!s.biz && !s.biz.closed && !s.biz.pub && !s.ruin && (kind === 'dairy' ? ST.dairy(T, s) : s.k === kind && !s.corp);
+  const seller = (T, pl, kind) => { let b = -1, bv = -1; if (kind) for (let i = 0; i < T.L.length; i++) if (sells(T, T.L[i], kind, pl)) { const v = ST.hashK(T.seed, pl.i, i, 'sup'); if (v > bv) { bv = v; b = i; } } return b; };
+  const supOf = (T, pl) => { const S = D.SUPPLY[pl.k]; if (!S || !S.length) return null; const b = pl.biz; if (!b.sup || b.sup.length !== S.length) ST.kset(b, 'sup').sup = S.map((r) => [r[0], seller(T, pl, r[2]), Math.floor(ST.hashK(T.seed, pl.i, r[0], 'drv') * 997)]); return b.sup; };
+  const goodsOf = (pl, net) => { const g = D.BOOKS[pl.k][0]; return Math.max(0, Math.round(net * g / (1 - g))); };
+  ST.freight = (pl, net) => { const T = ST.T, s = supOf(T, pl), S = D.SUPPLY[pl.k], goods = goodsOf(pl, net); let f = 0; if (s) for (let i = 0; i < s.length; i++) if (S[i][2] && s[i][1] < 0) f += Math.round(goods * S[i][3] * 0.1); return f; };
+  ST.supMonth = (pl, net) => {
+    const T = ST.T, s = supOf(T, pl), S = D.SUPPLY[pl.k]; if (!s) return; const goods = goodsOf(pl, net);
+    for (let i = 0; i < s.length; i++) {
+      if (!S[i][2]) continue; const r = s[i];
+      if (r[1] >= 0 && !sells(T, T.L[r[1]], S[i][2], pl)) r[1] = -1; // (something else now)
+      if (r[1] < 0) { const n = seller(T, pl, S[i][2]); if (n < 0 || !ch(0.25)) continue; r[1] = n; } // somebody in town sells it again
+      const sl = T.L[r[1]], amt = Math.round(goods * S[i][3]); if (amt < 1) continue;
+      ST.mv('in', null, 'b', pl, amt, 'goodsold'); ST.mv('b', pl, 'b', sl, amt, 'goods'); X.shopIn(sl, amt);
+      const cost = Math.round(amt * D.BOOKS[sl.k][0]); ST.mv('b', sl, 'out', null, cost, 'goodscost'); X.dbAdd(sl, 'o', cost, 'g', cost);
+      ST.kset(sl.biz, 'rin').rin = (sl.biz.rin || 0) + amt - cost;
+    }
+  };
+  // Who drives: from a place in town, whoever has worked there longest but the one at the stove (or the owner); from Milford
+  // the same face for about ten years, then another. { p: a person } or { n: a first name }. Pure.
+  ST.driverOf = (T, pl, i, day) => {
+    const r = pl.biz.sup && pl.biz.sup[i]; if (!r) return null;
+    if (r[1] >= 0) { const s = T.L[r[1]], c = s.biz.staff.map((id) => T.P[id]).filter((p) => p && p.job && here(p) && COOK[p.job.role] === undefined).sort((a, b) => a.job.since - b.job.since || a.id - b.id)[0] || (s.own >= 0 ? T.P[s.own] : null); return c ? { p: c } : null; }
+    const k = Math.floor((ST.year(day) + r[2]) / 11), f = ST.hashK(r[2], k, 'sex') < 0.2, L = f ? D.F : D.M, y = k * 11 - r[2] - 35, N = L[Math.max(0, Math.min(L.length - 1, Math.floor((y - D.NDEC) / 10)))]; return { n: N[Math.floor(ST.hashK(r[2], k, 'name') * Math.min(40, N.length))] }; // (a name of when they were born)
+  };
+  // A seller closes or stops: each shop that bought there finds somebody else in town, or has to send to Milford. Only the
+  // two it matters most to are told of, and only when the seller had been open a year.
+  const lostSup = ST.lostSup = (pl, e, name) => {
+    const T = ST.T, hit = [];
+    for (let n = 0; n < T.L.length; n++) {
+      const l = T.L[n], b = l.biz, s = b && !b.closed && !b.pub ? b.sup : null, S = s && D.SUPPLY[l.k]; if (!s || l === pl) continue;
+      for (let i = 0; i < s.length; i++) if (s[i][1] === pl.i) { s[i][1] = seller(T, l, S[i][2]); if (s[i][1] < 0) hit.push([l, S[i]]); }
+    }
+    hit.sort((a, b) => b[1][3] * D.BOOKS[b[0].k][0] - a[1][3] * D.BOOKS[a[0].k][0] || a[0].i - b[0].i);
+    if (ST.C.day - pl.biz.open < 365) return;
+    hit.slice(0, 2).forEach((h, i) => { const o = h[0].own >= 0 && here(T.P[h[0].own]) ? [h[0].own] : []; ev('lostsupplier', o, { m: i ? 1 : 2, p: h[0].i, c: [e], x: { g: h[1][0], sn: name, k: h[0].k }, f: -1 }); });
+  };
+  { const c0 = ST.closeBiz; ST.closeBiz = (pl, causes, kind, red) => { const nm = pl.k === 'farm' ? 'the ' + pl.n : pl.n, e = c0(pl, causes, kind, red); lostSup(pl, e, nm); return e; }; }
+
+  // ---------- The menu (D64) ----------
+  // The simulation reads this. Any change here changes towns: raise ST.SIM.
+  // Diners, coffee shops, bakeries and the pizza place have a menu (D.MENU). The day's special is a dish whose main thing the
+  // town's grocery has plenty of that day (more than half a full shelf), or that is in season; null when the shelves are
+  // bare and nothing is in season. b.sig = [the dish, the cook it belongs to, since when]; b.box = [the day the cook was
+  // gone, the 'notthesame' event or -1, the dish]: the dish comes from a box, and for a year the place is 5% worse off.
+  const COOK = { cook: 1, baker: 1 };
+  ST.kitchenFrom = (T, l) => { const s = l.biz.sup; if (s) for (let i = 0; i < s.length; i++) if (s[i][0] === 'groceries') return s[i][1] >= 0 ? T.L[s[i][1]] : null; return null; };
+  ST.special = (T, l, day) => {
+    const M = D.MENU[l.k]; if (!M || !l.biz || l.biz.closed) return null; const gl = ST.kitchenFrom(T, l), g = gl && gl.biz && !gl.biz.closed && gl.k === 'grocery' ? gl : null, m = ST.ymd(day).m, G = D.GOODS.grocery; let b = null, bv = -1;
+    for (let i = 1; i < M.length; i++) {
+      const sea = M[i][3].indexOf(m) >= 0; let r = 0; if (g) { const j = G.findIndex((x) => x[0] === M[i][2]); r = ST.shelf(T, g, j, day) / ST.shelfFull(T, g, G[j]); }
+      if (!sea && r < 0.5) continue; if (M[i][3].length && !sea) continue; // (no peach pie in January)
+      const v = ST.hashK(T.seed, l.i, day, i, 'spec') + (sea ? 0.3 : 0) + 0.3 * r; if (v > bv) { bv = v; b = { i: i, dish: M[i], why: r >= 0.5 ? 'plenty' : 'season', g: g }; }
+    }
+    return b;
+  };
+  ST.menuX = (pl) => {
+    if (!D.MENU[pl.k]) return 1; const b = pl.biz; let f = b.sig ? 1.02 : 1;
+    if (b.box && ST.C.day - b.box[0] < 365) f *= 0.95; if (!ST.special(ST.T, pl, ST.C.day)) f *= 0.98; return f;
+  };
+  const GONEK = { retired: 5, death: 6, left: 4, fired: 4, laidoff: 4, opened: 4, hired: 3, jailed: 3, promoted: 3, college: 3, enlisted: 3, drafted: 3, leftwith: 3, ranoff: 3, ran: 3, commute: 2, diagnosed: 2 };
+  const goneEv = (T, C, p) => { let b = -1, v = 0; for (let i = T.E.length - 1; i >= 0 && T.E[i].d > C.day - 45; i--) { const e = T.E[i]; if (e.d > C.day || e.w.indexOf(p.id) < 0) continue; const w = GONEK[e.k] || (e.m >= 2 ? 1 : 0); if (w > v) { v = w; b = e.i; } } return b; };
+  // The one at the stove: whoever has cooked there longest, else the owner. Two years there before a dish is theirs.
+  const cookOf = (T, C, pl, owner) => { const b = pl.biz; let c = null; for (let i = 0; i < b.staff.length; i++) { const p = T.P[b.staff[i]]; if (p.job && COOK[p.job.role] && (!c || p.job.since < c.job.since)) c = p; } if (!c) c = owner; return c && c.job && C.day - c.job.since >= 730 ? c : null; };
+  ST.menuMonth = (pl, owner) => {
+    const M = D.MENU[pl.k]; if (!M) return; const T = ST.T, C = ST.C, b = pl.biz, s = b.sig;
+    if (s) {
+      const p = T.P[s[1]]; if (pl.own === p.id || b.staff.indexOf(p.id) >= 0) return;
+      // A child, a husband or a wife who takes over at the stove has the recipe.
+      const n = cookOf(T, C, pl, owner) || owner; if (n && (p.kids.indexOf(n.id) >= 0 || p.sp === n.id || p.wid0 === n.id)) { s[1] = n.id; s[2] = C.day; return; }
+      const e = goneEv(T, C, p), regs = []; for (let i = 0; i < T.live.length; i++) { const q = T.P[T.live[i]]; if (!q.rt || q === p || !here(q)) continue; const h = X.rtAt(q, pl.i); if (h && C.day - h[3] >= 3650) regs.push(q); }
+      let id = -1; if (e > 0 && regs.length) { regs.forEach((q) => { q.n[2] = Math.max(0, q.n[2] - 6); }); id = X.hold(ev('notthesame', [p.id].concat(regs.slice(0, 7).map((q) => q.id)), { m: 1, p: pl.i, c: [e], x: { d: s[0], n: regs.length, k: pl.k }, f: -1 })); }
+      ST.kset(b, 'box').box = [C.day, id, s[0]]; ST.kdel(b, 'sig'); return;
+    }
+    const c = cookOf(T, C, pl, owner); if (!c) return;
+    let k = -1, kv = -1; for (let i = 0; i < M.length; i++) { if (!M[i][4] || (b.box && b.box[2] === i)) continue; const v = ST.hashK(T.seed, c.id, pl.i, i, 'sig'); if (v > kv) { kv = v; k = i; } }
+    if (k >= 0) ST.kset(b, 'sig').sig = [k, c.id, c.job.since];
+  };
+
   // ---------- Old saves (T.v 20) ----------
   // Books kept before S14 held the takings with the goods left out: the old year and life lines get the goods put back in
   // on both sides (D.BOOKS), so sales do not seem to jump in the year of the update; the other columns start empty.
   // Safe to run twice: a line that already has its goods is left alone.
+  // S14-B: every open shop picks who it buys from (by hash); the shelves start full.
   X.VSTEP[20] = (T) => {
     const goods = (r, k, at) => { if (r.length !== at + 4) return r; const g = Math.round((r[at + 2] || 0) * D.BOOKS[k][0] / (1 - D.BOOKS[k][0])); r[at + 2] += g; r[at + 3] += g; r.push(g); return r; };
     const str = (s, k) => (s ? X.dbLine(X.dbParse(s).map((r) => goods(r, k, 1))) : s);
     T.L.forEach((l) => {
       const db = l.db; if (db && D.BOOKS[db.c]) { db.y = str(db.y, db.c); db.x = str(db.x, db.c); const n = D.DB[db.c].length + 1; db.m.concat(db.w).forEach((r) => { goods(r, db.c, 1); while (r.length < n) r.push(0); }); }
       if (l.dbx) l.dbx.forEach((r) => { if (D.BOOKS[r[1]]) goods(r, r[1], 3); });
+      if (l.biz && !l.biz.closed && !l.biz.pub && !l.biz.sup) supOf(T, l);
     });
   };
   X.VMAX = 20;

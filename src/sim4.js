@@ -47,6 +47,7 @@
     league: { n: 'Little League', pl: ['park'], dow: [6], hr: 10, mo: [5, 6], max: 14, min: 6, act: 'at the Little League game', ok: (p, a) => a >= 8 && a < 12.6 }
   };
   D.LORE = {
+    soldout: ['There wasn’t a bag of salt or a loaf of bread left on Main St.', 'People were salting their steps with table salt and eating crackers.', 'They tore up the church steps and burned the hymnals before that truck came.'],
     flood: ['The water came up to the porch rails on Creek Rd.', 'The water was up to the church windows.', 'You could have rowed a boat down Main St and tied it to the steeple.'],
     tornado: ['It took the roof off and set it down across the road.', 'It picked up a cow and put it down alive in the next county.', 'It carried a whole house to Milford with the supper still on the table.'],
     title: ['They won it by two touchdowns.', 'They won it by forty, and the other side went home at halftime.', 'They never gave up a single point that whole year.'],
@@ -977,10 +978,11 @@
     const traffic = (T.flags.bypassOpen && ['diner', 'garage', 'motel', 'cafe', 'bar'].indexOf(pl.k) >= 0 ? 0.55 : 1) * (T.N && T.N.plant ? 1 : 0.93) * (pl.k === 'diner' || pl.k === 'bar' ? 1 - 0.055 * ST.WY(ST.C.y).smart : 1); // (the smartphone years: more evenings at home, S10-B, R69)
     return (o * T.econ.x * traffic + (1 - o) * loc) * (pl.biz.pr || 100) / 100 * (T.flags.lock ? ST.lockTrade(T, pl) : 1);
   };
+  // (S14-B, D64: an ordinary month's prices settle a little above or below 100 by how ambitious the owner is.)
   function prices() {
     const T = ST.T, n = {}, W = T.war;
     T.L.forEach((l) => { if (l.biz && !l.biz.pub && !l.biz.closed) n[l.k] = (n[l.k] || 0) + 1; });
-    T.L.forEach((l) => { const b = l.biz; if (!b || b.pub || b.closed || l.k === 'mill' || l.k === 'farm') return; if (b.pr == null) ST.kset(b, 'pr').pr = 100; const alone = n[l.k] === 1 && !(DOLLAR[l.k] && n.dollar), fresh = b.open && ST.C.day - b.open < 270, war = W && (W.a === l.i || W.b === l.i); ST.kset(b, 'pr').pr = clamp(b.pr + ((war ? 87 : b.red >= 3 ? (alone ? 110 : 93) : fresh ? 90 : 100) - b.pr) * (fresh || war ? 0.3 : 0.1) + (rnd() - 0.5), 84, 118); });
+    T.L.forEach((l) => { const b = l.biz; if (!b || b.pub || b.closed || l.k === 'mill' || l.k === 'farm') return; if (b.pr == null) ST.kset(b, 'pr').pr = 100; const alone = n[l.k] === 1 && !(DOLLAR[l.k] && n.dollar), fresh = b.open && ST.C.day - b.open < 270, war = W && (W.a === l.i || W.b === l.i); ST.kset(b, 'pr').pr = clamp(b.pr + ((war ? 87 : b.red >= 3 ? (alone ? 110 : 93) : fresh ? 90 : 100 + (l.own >= 0 ? (P(l.own).t[TR.amb] - 50) / 10 : 0)) - b.pr) * (fresh || war ? 0.3 : 0.1) + (rnd() - 0.5), 84, 118); });
   }
   // ---------- price wars ----------
   // When a shop has the town to itself and is doing well, someone may open a second one across the street. Both cut
@@ -1332,7 +1334,7 @@
   const SOON = { bypasscancel: 1800, lockdown: 1100 }; // the year we stopped the bypass is told as a legend within five years
   function lore() {
     const T = ST.T, C = ST.C, have = {}; T.lore.forEach((l) => { have[l.ev] = 1; }); ST.loreYear(); // (S11-A, R78: a legend grows only while somebody tells it, sim12.js)
-    T.E.forEach((e) => { if (e.m >= 4 && D.LORE[e.k] && !(e.k === 'worldday' && !D.WLORE[e.x.k]) && !have[e.i] && C.day - e.d > (SOON[e.k] || 5500) && ch(0.25) && ST.lorable(e)) { T.lore.push(ST.lore0(e.i, C.y)); have[e.i] = 1; } });
+    T.E.forEach((e) => { if ((e.m >= 4 || (e.k === 'soldout' && e.x.lg && !T.lore.some((l) => T.ei[l.ev] && T.ei[l.ev].k === 'soldout'))) && D.LORE[e.k] && !(e.k === 'worldday' && !D.WLORE[e.x.k]) && !have[e.i] && C.day - e.d > (SOON[e.k] || 5500) && ch(0.25) && ST.lorable(e)) { T.lore.push(ST.lore0(e.i, C.y)); have[e.i] = 1; } });
     if (!have[T.foundEv] && C.y > T.founded + 20 && T.ei[T.foundEv]) T.lore.push(ST.lore0(T.foundEv, C.y));
     const has = (n) => T.trad.some((t) => t.n === n);
     if (C.y >= T.founded + 11 && !has('Founders Day')) T.trad.push({ n: 'Founders Day', m: 3, d: 1, since: T.founded + 11, ev: T.foundEv != null && T.ei[T.foundEv] ? T.foundEv : -1 });

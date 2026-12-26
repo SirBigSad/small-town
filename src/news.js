@@ -13,6 +13,8 @@
     items: [
       { t: 'Shops keep real books: what came in, what went out, and why, over thirty years. In a bad month the owner takes home nothing.', try: 'Open a shop from the Map or the Town tab, Businesses. Read “The books”. Do the lines make sense, and is it plain why the month was good or bad?' },
       { t: 'Shops have hours and a roster, and a short drawer gets noticed. When someone dies, there’s a note on the door.', try: 'Open the diner’s page and find “Hours”. Then open the Map and drag the time to the evening. Do the shut shops go dark, and has everybody gone home?' },
+      { t: 'Shelves run low, and a storm can empty them: salt, bread and milk go first. Shops buy from the farms and the bakery down the road when they can.', try: 'Open the grocery’s page and find “Shelves” and “Comes from”. Tap a name under “Comes from”. Does it open that place?' },
+      { t: 'Everywhere people eat has a menu, a special today, and maybe a dish only one cook gets right.', try: 'Open the diner’s page. Does the special make sense for the time of year, and do the prices fit the year?' },
       'Not yet tried on a phone.'
     ]
   };

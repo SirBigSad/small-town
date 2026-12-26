@@ -3167,7 +3167,7 @@ ST.GUIDE.forEach((c, i) => draw('guide ' + c[0], () => UI.guide(A), () => { V.ar
     const q = G.find((x) => ST.age(x, day) >= 62 && x.sex === 'm'), st = (d) => F.looks(q, { day: d == null ? day : d }).s;
     q.hc = [['arm', day - 20]]; ok('no cast', st().cast && !st(day - 30).cast); q.hc = [['arm', day - 60]]; ok('a cast after eight weeks', !st().cast);
     q.hc = [['ears', day - 900], ['knees', day - 400]]; ok('no hearing aid or cane', st().aid && st().cane && !st(day - 1000).aid); q.drink = 2; q.grief = 90; ok('no red nose or tired eyes', st().red && st().tired); q.drink = 0; q.grief = 0; q.gl = null; ok('red nose with no drink', !st().red && !st().tired);
-    { const m = G.find((x) => x.sp >= 0 && x.ms > TC.start && x.ms < day - 400) || G.find((x) => x.sp >= 0 && x.ms > 0); if (m) ok('no ring on a husband or wife', F.looks(m, { day: day }).s.ring && (m.wid != null || (m.ex && m.ex.length) || !F.looks(m, { day: m.ms - 30 }).s.ring)); }
+    { const once = (x) => !TC.E.some((e) => e.k === 'wedding' && e.d < x.ms && e.w.indexOf(x.id) >= 0), m = G.find((x) => x.sp >= 0 && x.ms > TC.start && x.ms < day - 400 && once(x)) || G.find((x) => x.sp >= 0 && x.ms > 0 && once(x)); /* (S14-B: not a widow who married again: her first ring was there before) */ if (m) ok('no ring on a husband or wife', F.looks(m, { day: day }).s.ring && (m.wid != null || (m.ex && m.ex.length) || !F.looks(m, { day: m.ms - 30 }).s.ring)); }
     { const j = G.find((x) => x.job && /deputy|police chief/.test(x.job.role)); if (j) ok('no star on the police', F.looks(j).s.wear === 'badge'); }
     ok('a plain face still draws', !BAD.test(F.svg({ id: 3, sex: 'f', age: 40 }, 40)));
     // The walls, the picture's own page, and where everybody in it is now.
@@ -3556,6 +3556,34 @@ ST.GUIDE.forEach((c, i) => draw('guide ' + c[0], () => UI.guide(A), () => { V.ar
     T1.min = 3 * 60; Z.clear(); W.cache.clear(); const m3 = txt(HB.draw('map', () => HB.UI.map(HB.A), () => { HB.V.arg = null; })); if (m3.indexOf('A dark shop is shut at this hour') < 0) bad('no shop is dark at three in the morning', m3.slice(-200));
     T1.min = 11 * 60; if (ST.pack() !== pk) bad('drawing changed the town'); fails += HB.fails; drawn += HB.drawn; console.log('S14-A: ' + shops.length + ' shops with hours, ' + bk + ' with a full month of books, ' + made.length + ' events, ' + HB.drawn + ' screens.');
   } finally { Object.assign(ST, dice); ST.T = T0; ST.C = C0; W.cache.clear(); }
+  if (ST.pack() !== before0) bad('the checks changed the town');
+}
+// S14-B (D62, D68, D64): the shelves, where it comes from, the menu and the special; bare shelves on Today; the new kinds.
+{
+  const bad = (w, t) => { fails++; console.log('FAIL S14-B: ' + w + (t ? ': ' + String(t).slice(0, 260) : '')); }, W = ST.W, Z = ST.Z, X = ST.X, D = ST.D, T0 = ST.T, C0 = ST.C, before0 = ST.pack();
+  const dice = { rnd: ST.rnd, ri: ST.ri, pick: ST.pick, ch: ST.ch }, txt = (h) => String(h).replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ');
+  try {
+    const T1 = ST.unpack(KIDS[7]); for (let i = 0; i < 70; i++) ST.stepDay(); const HB = DA.harness(ST, T1, { quiet: true }), day = T1.day; W.use(HB.A); W.cache.clear();
+    const on = T1.L.filter((l) => l.biz && !l.biz.closed), by = (k) => on.find((l) => l.k === k), any = by('hardware') || by('grocery'), eats = on.filter((l) => D.MENU[l.k]), cook = P(T1.live.find((i) => ST.age(P(i), day) > 40)), dead = T1.P.find((p) => p.d);
+    const mk = (k, w, x, p, c) => T1.ei[X.hold(ST.ev(k, w, { m: 1, p: p, h: 11, c: c, x: x }))], made = [];
+    Object.keys(D.GOODS).forEach((k) => { const l = by(k); if (l) D.GOODS[k].forEach((g, i) => made.push(mk('soldout', i % 2 && l.own >= 0 ? [l.own] : [], { g: g[0], n: i % 3 }, l.i, [T1.foundEv]))); });
+    Object.keys(D.SUPPLY).forEach((k) => { const l = by(k); if (l) D.SUPPLY[k].forEach((r) => { if (r[2]) made.push(mk('lostsupplier', l.own >= 0 ? [l.own] : [], { g: r[0], sn: 'the Brandt farm', k: k }, l.i, [T1.foundEv])); }); });
+    eats.forEach((l) => D.MENU[l.k].forEach((d, i) => { if (d[4]) made.push(mk('notthesame', [cook.id, T1.live[3]], { d: i, n: 1 + i % 2, k: l.k }, l.i, [T1.foundEv])); }));
+    if (any) ST.kset(any.biz, 'st').st = [day].concat(D.GOODS[any.k].map((g, i) => i < 2 ? 0 : 3));
+    if (eats[0]) { ST.kset(eats[0].biz, 'sig').sig = [D.MENU[eats[0].k].findIndex((d) => d[4]), cook.id, day - 900]; ST.kset(eats[0].biz, 'box').box = null; }
+    if (eats[1]) { ST.kset(eats[1].biz, 'sig').sig = null; ST.kset(eats[1].biz, 'box').box = [day - 20, made[made.length - 1].i, D.MENU[eats[1].k].findIndex((d) => d[4])]; }
+    T1.min = 11 * 60; Z.clear(); W.cache.clear();
+    const pk = ST.pack(); Object.keys(dice).forEach((k) => { ST[k] = () => { throw new Error('drawing rolled ST.' + k); }; });
+    made.forEach((e) => {
+      const t = ST.text(e), hd = W.headline(e); if (t === e.k || !ST.CATMAP[e.k] || /undefined|NaN|null| ,|\.\.|  /.test(t + hd)) bad(e.k + ' reads', t + ' / ' + hd);
+      HB.draw('event ' + e.k, () => HB.UI.event(HB.A), () => { HB.V.arg = e.i; }); e.w.forEach((i) => { if (/undefined|NaN/.test(JSON.stringify(ST.diary(P(i), day, HB.now())))) bad('the diary on ' + e.k); }); if (!(W.catchSay({ kind: 'one', e: e, evs: [e], key: 'x' + e.i, head: '' }, HB.A) || {}).text) bad('Roger has nothing for ' + e.k);
+      if ((e.k === 'notthesame') === !!ST.printable(e)) bad(e.k + ' in the paper'); });
+    const page = (x) => txt(HB.draw('place ' + x.k, () => HB.UI.place(HB.A), () => { HB.V.arg = x.i; HB.V.tab = null; })); let sh = 0, fr = 0, sp = 0;
+    on.forEach((l) => { const t = page(l); if (/undefined|NaN/.test(t)) bad(ST.plName(l) + ' reads undefined', t); if (D.GOODS[l.k]) { sh++; if (!/Shelves /.test(t) || !/The truck comes|Baked fresh/.test(t)) bad(ST.plName(l) + ' has no shelves', t); } if (D.SUPPLY[l.k] && D.SUPPLY[l.k].length > 1) { fr++; if (!/Comes from /.test(t) || !/ with [A-Z]/.test(t)) bad(ST.plName(l) + ' does not say where it comes from', t); } if (D.MENU[l.k]) { if (!/The menu /.test(t) || !/\$?\d/.test(t)) bad(ST.plName(l) + ' has no menu', t); if (/Today’s special/.test(t)) sp++; } });
+    if (any && !/2 things sold out|Two things sold out/i.test(page(any))) bad('the bare shelves do not show', page(any)); if (eats[0] && page(eats[0]).indexOf(cook.fn + '’s') < 0) bad('whose dish it is'); if (eats[1] && !/from a box/.test(page(eats[1]))) bad('the dish from a box');
+    const out = W.outOf(HB.now()), td = txt(HB.draw('town', () => HB.UI.town(HB.A), () => { HB.V.arg = null; })); if (any && (!out.length || td.indexOf(out[0].t) < 0)) bad('Today does not say who is out of what', JSON.stringify(out));
+    if (ST.pack() !== pk) bad('drawing changed the town'); fails += HB.fails; drawn += HB.drawn; HB.bad.slice(0, 6).forEach((x) => console.log(x)); console.log('S14-B: ' + sh + ' shops with shelves, ' + fr + ' say where it comes from, ' + sp + ' with a special today, ' + made.length + ' events.');
+  } catch (e) { bad('broke: ' + e.stack.split('\n').slice(0, 3).join(' | ')); } finally { Object.assign(ST, dice); ST.T = T0; ST.C = C0; W.use(H.A); W.cache.clear(); Z.clear(); }
   if (ST.pack() !== before0) bad('the checks changed the town');
 }
 fails += H.fails; drawn += H.drawn;

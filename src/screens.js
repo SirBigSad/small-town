@@ -395,6 +395,7 @@
       }
     }
     if (UI.hoursCard) h += UI.hoursCard(A, l); // when it is open, who opens up, and a note on the door (S14-A, D67)
+    if (UI.menuCard) h += UI.menuCard(A, l) + UI.shelvesCard(A, l) + UI.fromCard(A, l); // the special and the menu, what is on the shelves, and where it comes from (S14-B)
     // The board by the door (S11-B, D76).
     if (b && !b.closed && (l.k === 'grocery' || l.k === 'feed')) h += UI.board(A, l);
     if (b && !b.pub) {

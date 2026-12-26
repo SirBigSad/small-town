@@ -921,10 +921,10 @@
   const lore0 = (e, y) => ({ ev: X.hold(e), lv: 1, t: [], wit: 0, q: y, g: 0 });
   ST.lore0 = lore0;
   // Days the whole town was there for; the rest only those who still carry it.
-  const TOWNK = { flood: 1, tornado: 1, founded: 1, blizzard: 1, strike: 1, millclosed: 1, schoolclosed: 1, title: 1, gtitle: 1, bypasscancel: 1 };
+  const TOWNK = { flood: 1, tornado: 1, founded: 1, blizzard: 1, strike: 1, millclosed: 1, schoolclosed: 1, title: 1, gtitle: 1, bypasscancel: 1, soldout: 1 }; // (soldout: the winter the shelves were bare, S14-B, D62)
   // Whose last living witness is worth a line of its own: the town's days, and the hard ones that only those who were
   // there still carry.
-  ST.LASTK = Object.assign({ crash: 1, killing: 1, millaccident: 1, search: 1, huntaccident: 1, fire: 1 }, TOWNK);
+  ST.LASTK = Object.assign({ crash: 1, killing: 1, millaccident: 1, search: 1, huntaccident: 1, fire: 1 }, TOWNK); delete ST.LASTK.soldout;
   const carries = (p, id) => { const m = p.mem; if (m) for (let i = 0; i < m.length; i++) if (m[i][0] === id) return true; return false; };
   ST.sawIt = (T, p, e) => (TOWNK[e.k] ? p.b < e.d - 3652 && ST.livedOn(T, e.d, p, e.i === T.foundEv ? 1 : 0) : carries(p, e.i));
   ST.tells = (p, l) => { const T = ST.T, e = T.ei[l.ev]; return carries(p, l.ev) || (l.t || []).indexOf(p.id) >= 0 || !!(e && ST.sawIt(T, p, e)); };

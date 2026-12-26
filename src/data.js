@@ -156,10 +156,10 @@
   // columns at the end, never remove one, and an old line reads a missing column as 0. MAX: columns that fold by their
   // largest value (staff on), the rest by their sum.
   D.DB = { base: ['v', 's', 'i', 'o'] };
-  D.DBMAX = { s: 1, d: 1 };
+  D.DBMAX = { s: 1, d: 1, b: 1 };
   // Shops and farms (S14-A, D60) also keep what the money went on: goods, wages, power, loan payments, what the owner took,
-  // and (by its largest) what is owed on the place. What is left of 'o' is upkeep, insurance and taxes.
-  ['diner', 'bar', 'grocery', 'hardware', 'garage', 'farm', 'bakery', 'salon', 'alley', 'pizza', 'florist', 'thrift', 'cafe', 'feed', 'pharmacy', 'motel', 'dollar'].forEach((k) => { D.DB[k] = ['v', 's', 'i', 'o', 'g', 'w', 'p', 'l', 't', 'd']; });
+  // (by its largest) what is owed on the place, and from S14-B the price board (b, 100 = ordinary prices; by its highest). What is left of 'o' is upkeep, insurance and taxes.
+  ['diner', 'bar', 'grocery', 'hardware', 'garage', 'farm', 'bakery', 'salon', 'alley', 'pizza', 'florist', 'thrift', 'cafe', 'feed', 'pharmacy', 'motel', 'dollar'].forEach((k) => { D.DB[k] = ['v', 's', 'i', 'o', 'g', 'w', 'p', 'l', 't', 'd', 'b']; });
   // [how much of a sale is the cost of the goods, how much of the upkeep (D.BIZ up) is the power bill].
   D.BOOKS = { diner: [.32, .4], bar: [.35, .3], grocery: [.7, .35], hardware: [.55, .25], garage: [.35, .25], farm: [.3, .1], bakery: [.3, .45], salon: [.12, .3], alley: [.15, .45], pizza: [.3, .4], florist: [.45, .3], thrift: [.1, .3], cafe: [.3, .35], feed: [.62, .2], pharmacy: [.62, .2], motel: [.08, .45], dollar: [.62, .3] };
   // Opening hours (S14-A, D67): [opens, shuts, the days of the week it is open (bit d, Sunday 0), Sundays]. Sundays: 0 shut,
@@ -167,6 +167,44 @@
   // Sunday sales in. ST.shopDays and ST.roster (sim16.js) read it; the kinds not here keep ST.OPEN (sim5.js).
   D.HOURS = { diner: [5, 20, 126, 2], bar: [15, 25, 126, 4], grocery: [7, 20, 126, 1], hardware: [8, 17, 126, 1], garage: [8, 17, 126, 0], bakery: [6, 14, 124, 1], salon: [9, 17, 124, 0], alley: [16, 23, 126, 1], pizza: [11, 22, 126, 1],
     florist: [9, 17, 126, 0], thrift: [9, 17, 124, 0], cafe: [6, 15, 126, 1], feed: [8, 17, 126, 0], pharmacy: [9, 18, 126, 1], motel: [8, 20, 126, 3], dollar: [8, 20, 126, 3] };
+  // What is on the shelves (S14-B, D62): [key, name, the last one of it, price in 1990 dollars, sold a month in a town of 300,
+  // tags]. Tags say which days empty the shelf: storm, snow, cold, heat, opener (deer season), school. es: nobody gets through a
+  // storm without it. ST.shelf (sim16.js) counts them; the diner's kitchen buys by the same keys (D.MENU).
+  D.GOODS = {
+    grocery: [['bread', 'bread', 'loaf of bread', 0.7, 420, 'storm es'], ['milk', 'milk', 'gallon of milk', 2.1, 360, 'storm es'], ['eggs', 'eggs', 'dozen eggs', 1, 260, 'storm'], ['beef', 'ground beef', 'pound of ground beef', 1.6, 300, ''], ['chicken', 'chicken', 'chicken', 2.4, 180, ''],
+      ['potatoes', 'potatoes', 'sack of potatoes', 1.9, 150, ''], ['apples', 'apples', 'bag of apples', 1.5, 120, 'school'], ['coffee', 'coffee', 'can of coffee', 2.6, 110, 'storm'], ['ice', 'ice', 'bag of ice', 0.9, 70, 'heat'], ['flour', 'flour', 'bag of flour', 1.2, 90, '']],
+    hardware: [['salt', 'rock salt', 'bag of rock salt', 3.5, 40, 'snow es'], ['shovel', 'snow shovels', 'snow shovel', 9, 8, 'snow'], ['battery', 'batteries', 'pack of batteries', 2.8, 45, 'storm'], ['lamp', 'lamp oil', 'can of lamp oil', 4, 14, 'storm'], ['heater', 'heaters', 'heater', 35, 5, 'cold'], ['fan', 'fans', 'fan', 18, 7, 'heat'], ['paint', 'paint', 'can of paint', 11, 30, ''], ['nails', 'nails', 'box of nails', 1.8, 60, '']],
+    feed: [['corn', 'deer corn', 'bag of deer corn', 4.5, 30, 'opener'], ['vest', 'orange vests', 'orange vest', 8, 6, 'opener'], ['lick', 'salt licks', 'salt lick', 5, 16, 'opener'], ['feedbag', 'feed', 'sack of feed', 7, 160, 'snow'], ['seed', 'seed', 'bag of seed', 12, 60, ''], ['straw', 'straw', 'bale of straw', 2.5, 70, 'cold']],
+    pharmacy: [['cough', 'cough syrup', 'bottle of cough syrup', 3.6, 40, 'cold'], ['aspirin', 'aspirin', 'bottle of aspirin', 2.5, 60, ''], ['bandage', 'bandages', 'box of bandages', 1.7, 40, ''], ['sunburn', 'sunburn cream', 'tube of sunburn cream', 3, 12, 'heat'], ['pencils', 'pencils', 'box of pencils', 1, 20, 'school'], ['cards', 'birthday cards', 'birthday card', 1.1, 60, '']],
+    dollar: [['bread', 'bread', 'loaf of bread', 0.6, 160, 'storm es'], ['milk', 'milk', 'gallon of milk', 2, 110, 'storm es'], ['battery', 'batteries', 'pack of batteries', 2, 40, 'storm'], ['notebook', 'notebooks', 'notebook', 0.6, 40, 'school'], ['soap', 'dish soap', 'bottle of dish soap', 1.2, 90, ''], ['candy', 'candy', 'bag of candy', 1, 120, ''], ['fan', 'fans', 'fan', 14, 6, 'heat']],
+    bakery: [['loaf', 'bread', 'loaf of bread', 0.9, 240, ''], ['rolls', 'dinner rolls', 'dozen rolls', 1.4, 110, ''], ['pie', 'pies', 'pie', 4.5, 70, ''], ['donut', 'doughnuts', 'doughnut', 0.35, 600, ''], ['cake', 'cakes', 'cake', 8, 25, ''], ['cookie', 'cookies', 'bag of cookies', 1.3, 90, '']],
+    florist: [['rose', 'roses', 'dozen roses', 18, 20, ''], ['carnation', 'carnations', 'bunch of carnations', 6, 40, ''], ['wreath', 'wreaths', 'wreath', 15, 8, ''], ['potted', 'potted plants', 'potted plant', 7, 25, ''], ['ribbon', 'ribbon', 'roll of ribbon', 1.5, 20, ''], ['seeds', 'flower seeds', 'packet of flower seeds', 0.6, 30, '']],
+    garage: [['tire', 'tires', 'tire', 45, 24, 'snow'], ['carbattery', 'car batteries', 'car battery', 42, 10, 'cold'], ['antifreeze', 'antifreeze', 'jug of antifreeze', 5, 24, 'cold'], ['oil', 'motor oil', 'quart of motor oil', 1.3, 120, ''], ['wiper', 'wiper blades', 'pair of wiper blades', 6, 16, 'snow'], ['coolant', 'radiator hoses', 'radiator hose', 7, 10, 'heat']],
+    bar: [['beer', 'beer on tap', 'glass of beer on tap', 1.2, 1500, 'heat'], ['whiskey', 'whiskey', 'glass of whiskey', 2, 260, 'cold'], ['bottle', 'bottled beer', 'bottle of beer', 1.5, 500, 'heat'], ['peanuts', 'peanuts', 'bag of peanuts', 0.5, 200, ''], ['pickled', 'pickled eggs', 'pickled egg', 0.4, 70, ''], ['cola', 'cola', 'glass of cola', 0.6, 300, '']]
+  };
+  // How many times an ordinary day's trade a day like that brings to a tagged shelf (before luck).
+  D.RUNX = { storm: 7, snow: 20, cold: 9, heat: 8, opener: 26, school: 10 };
+  // Where a shop's goods come from (S14-B, D68): [key, the goods in words, the kind of place in town that can sell them (or ''
+  // when nobody here does), its share of the goods bought]. 'dairy' is a farm that milks (ST.dairy). The rest is from Milford.
+  D.SUPPLY = {
+    grocery: [['milk', 'milk', 'dairy', 0.035], ['bread', 'bread', 'bakery', 0.03], ['dry', 'everything else', '', 0.935]],
+    diner: [['pies', 'pies', 'bakery', 0.1], ['groceries', 'eggs and potatoes', 'grocery', 0.3], ['meat', 'meat', '', 0.6]],
+    cafe: [['pastry', 'pastries', 'bakery', 0.2], ['groceries', 'eggs and bread', 'grocery', 0.2], ['beans', 'coffee', '', 0.6]],
+    pizza: [['cheese', 'milk and cheese', 'dairy', 0.12], ['groceries', 'flour and greens', 'grocery', 0.2], ['boxes', 'everything else', '', 0.68]],
+    bakery: [['eggs', 'milk and eggs', 'dairy', 0.15], ['groceries', 'apples and coffee', 'grocery', 0.1], ['flour', 'flour and sugar', '', 0.75]],
+    feed: [['grain', 'grain', 'farm', 0.12], ['sacks', 'everything else', '', 0.88]],
+    bar: [['groceries', 'the food behind the bar', 'grocery', 0.06], ['beer', 'beer and whiskey', '', 0.94]],
+    motel: [['pastry', 'breakfast rolls', 'bakery', 0.2], ['linen', 'everything else', '', 0.8]],
+    hardware: [['all', 'lumber and tools', '', 1]], garage: [['all', 'parts and tires', '', 1]], pharmacy: [['all', 'medicine', '', 1]], dollar: [['all', 'everything', '', 1]], florist: [['all', 'flowers', '', 1]], salon: [['all', 'shampoo', '', 1]], thrift: [], alley: [['all', 'snacks and shoes', '', 1]]
+  };
+  // The menus (S14-B, D64): [dish, price in 1990 dollars, what it is mostly made of (a key of D.GOODS.grocery), the months it is in
+  // season (0 January; [] never), 1 when a cook can be known for it]. The day's special is one of them (ST.special, sim16.js).
+  D.MENU = {
+    diner: [['Coffee', 0.75, 'coffee', [], 0], ['Eggs and toast', 2.95, 'eggs', [], 0], ['Pancakes', 2.75, 'flour', [], 0], ['Meatloaf', 5.25, 'beef', [], 1], ['Chicken and dumplings', 5.5, 'chicken', [], 1], ['Beef stew', 4.95, 'beef', [10, 11, 0, 1, 2], 1], ['Potato soup', 2.5, 'potatoes', [9, 10, 11, 0, 1, 2, 3], 1], ['Tomato sandwich', 2.75, 'bread', [6, 7, 8], 0], ['Sweet corn and ham', 4.75, 'potatoes', [6, 7, 8], 0], ['Asparagus and eggs', 3.95, 'eggs', [3, 4, 5], 0], ['Apple pie', 1.75, 'apples', [8, 9, 10], 1]],
+    cafe: [['Coffee', 0.8, 'coffee', [], 0], ['Grilled cheese', 2.5, 'bread', [], 0], ['Egg sandwich', 2.4, 'eggs', [], 0], ['Chicken salad', 3.75, 'chicken', [], 1], ['Potato soup', 2.6, 'potatoes', [9, 10, 11, 0, 1, 2, 3], 1], ['Strawberry shortcake', 2.25, 'milk', [4, 5, 6], 1], ['Peach cobbler', 2.25, 'flour', [6, 7, 8], 1]],
+    bakery: [['Doughnut', 0.35, 'flour', [], 0], ['Cinnamon roll', 0.95, 'flour', [], 1], ['Loaf of bread', 0.9, 'flour', [], 0], ['Apple pie', 4.5, 'apples', [8, 9, 10], 1], ['Pumpkin pie', 4.75, 'eggs', [9, 10, 11], 1], ['Lemon cake', 0.95, 'eggs', [0, 1, 2, 3], 1], ['Strawberry pie', 4.95, 'milk', [4, 5, 6], 1], ['Peach pie', 4.95, 'flour', [6, 7, 8], 1]],
+    pizza: [['Cheese pizza', 6.5, 'milk', [], 0], ['Sausage pizza', 7.95, 'beef', [], 0], ['Spaghetti and meatballs', 4.95, 'beef', [], 1], ['Lasagna', 5.75, 'milk', [], 1], ['Chicken Parmesan', 6.25, 'chicken', [], 1], ['Garden pizza', 7.75, 'milk', [5, 6, 7, 8], 0], ['Baked ziti', 5.25, 'milk', [9, 10, 11, 0, 1, 2, 3, 4], 1]]
+  };
   // Public employers: roles and how many of each.
   D.PUB = {
     school: { roles: ['principal', 'teacher', 'teacher', 'teacher', 'coach', 'janitor', 'teacher', 'teacher', 'cook'] },
@@ -376,7 +414,7 @@
   D.OLDFENDER = ['the mailbox at the post office', 'the front of the diner, in the wrong gear', 'the bank’s flower bed', 'the parking meter on Main St', 'the garage door'];
   D.TEENPREG = { expecting: 1, toldparents: 1, leftschool: 1, adoptedout: 1, grandmaraised: 1, boyleft: 1, engaged: 1 };
   D.SEXW = ['sex', 'sexy', 'sexual', 'sexually', 'slept with', 'sleep with', 'sleeping with', 'sleeps with', 'slept together', 'sleeping together', 'in bed with', 'went to bed', 'made love', 'making love', 'lover', 'lovers', 'naked', 'undressed', 'nude', 'virgin', 'virginity', 'condom', 'hooked up', 'hooking up', 'fooling around', 'fooled around', 'made out', 'making out', 'one-night stand', 'seduced', 'seduce', 'intimate', 'knocked up', 'back seat', 'in trouble with a boy', 'slut', 'whore'];
-  D.AFTERDEATH = { closedfor: 1, pet: 1, pining: 1, putdown: 1, diedold: 1, named: 1, honored: 1, lastwitness: 1, // (S11-A: a bend, a ball field, the last who saw it)
+  D.AFTERDEATH = { closedfor: 1, notthesame: 1, pet: 1, pining: 1, putdown: 1, diedold: 1, named: 1, honored: 1, lastwitness: 1, // (S11-A: a bend, a ball field, the last who saw it)
     adopted: 1, bench: 1, memorial: 1, // (S10-A: a name on a bench, a name on the stone)
     funeral: 1, // the burial, a few days after
     will: 1, inherit: 1, heirloom: 1, homeplace: 1, // what they leave behind

@@ -270,8 +270,9 @@
       if (pl.k !== 'farm' && b.staff.length) { let js = 0; b.staff.forEach((id) => { js += P(id).js || 40; }); f *= 0.94 + (js / b.staff.length) / 800; }
       if (owner) f *= 0.97 + owner.rep / 800 - owner.drink * 0.04;
       if (pl.k === 'farm') f *= (C.m >= 8 && C.m <= 10 ? 1.7 : C.m <= 1 || C.m === 11 ? 0.6 : 0.95) * ST.dryFarm(T, C);
+      f *= ST.menuX(pl); // the dish a cook is known for, or the one from a box (S14-B, D64, sim16.js)
       if (ST.summerAt(pl.i)) f *= 1.04; // a student on for the summer (S9-B, R62)
-      const net = Math.round(ref * (0.5 + 0.5 * Math.min(1, b.cap ? b.staff.length / b.cap : 1)) * f), profit = net - need;
+      const net = Math.round(ref * (0.5 + 0.5 * Math.min(1, b.cap ? b.staff.length / b.cap : 1)) * f) + ST.shelfMonth(pl) /* the runs on its shelves (S14-B, D62) */, frt = ST.freight(pl, net), profit = net - need - frt;
       ST.mv('in', null, 'b', pl, profit, 'trade');
       // The month's result counts what the shop sold outside the counter too (the hardware store's repair jobs, the
       // garage's truck work, b.rin from sim4), so a shop living on its repair jobs is not going under for years.
@@ -280,7 +281,9 @@
       const draw = ST.ownerPay(pl, owner, got);
       // The shop's book (S1.5-B, D111; its own columns from S14-A): the goods it sold go in and out at cost, so the book
       // shows real sales and the till moves by the same dollars. No dice.
-      ST.shopBook(pl, net, Math.round(wages), def.up, draw, owner);
+      ST.shopBook(pl, net, Math.round(wages), def.up, draw, owner, frt);
+      ST.supMonth(pl, net); // its goods money goes to whoever in town it buys from (S14-B, D68)
+      ST.menuMonth(pl, owner);
       b.hist.push(Math.round(b.cash)); if (b.hist.length > 36) b.hist.shift();
       // A month that leaves the owner less than a living counts against the shop (with no owner, a month at a loss).
       b.red = got < living ? b.red + 1 : Math.max(0, b.red - 1);

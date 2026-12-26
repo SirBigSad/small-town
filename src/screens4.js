@@ -132,4 +132,32 @@
     if (h && ros.length) { const last = ros.slice().sort((a, b) => b.to - a.to || a.id - b.id)[0]; o += last === ros[0] ? kv('Opens and locks up', nm(last)) : kv('Opens up', nm(ros[0])) + kv('Locks up', nm(last)); const mid = ros.filter((x) => x !== ros[0] && x !== last); if (mid.length) o += kv('Also on today', mid.map(nm).join(', ')); }
     return o + '</div>';
   };
+
+  // ---------- the menu, the shelves and where it all comes from (S14-B, D64, D62, D68) ----------
+  const WD = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'], open = (l) => l.biz && !l.biz.closed;
+  UI.menuCard = (A, l) => {
+    const T = ST.T, day = T.day, M = ST.D.MENU[l.k]; if (!M || !open(l)) return '';
+    const b = l.biz, s = ST.shopHours(T, l, day) ? ST.special(T, l, day) : null, sig = b.sig && P(b.sig[1]) ? b.sig : null, box = b.box && !(sig && sig[0] === b.box[2]) ? b.box : null, px = (d, dd, pr) => ST.menuCash(d[1], dd, pr); let o = '';
+    if (s) o += ST.LOOK.label('Today’s special') + '<div class="card"><div class="ctitle">' + esc(s.dish[0]) + '</div><p class="ctext">' + (sig && sig[0] === s.i ? btn('person', sig[1], 'nm', esc(ST.full(P(sig[1])))) + ' makes it. Nobody else does it right. ' : '') + (s.why === 'plenty' ? btn('place', s.g.i, 'nm', esc(cap(ST.plName(s.g)))) + ' has plenty of ' + ST.goodOf(s.dish[2])[1] + ' this week.' : 'It’s the time of year for it.') + '</p></div>';
+    o += ST.LOOK.label('The menu') + '<div class="card">' + M.map((d, i) => kv(esc(d[0]) + (sig && sig[0] === i ? ' <span class="tag">' + esc(P(sig[1]).fn) + '’s</span>' : box && box[2] === i ? ' <span class="tag">from a box</span>' : ''), px(d, day, b.pr))).join('');
+    const y = ST.year(day), old = [5, 10, 20, 15].map((n) => [y - n, ST.dbYear(l, y - n)]).filter((x) => x[1] && x[1].b > 0).sort((p, q) => q[0] - p[0]).slice(0, 3), d0 = M[0];
+    if (old.length) o += '<p class="hint" style="padding:0">' + esc(d0[0]) + ' was ' + ST.list(old.map((x) => px(d0, ST.dnum(x[0], 6, 1), x[1].b) + ' in ' + x[0])) + '.</p>';
+    return o + (box && box[1] > 0 && T.ei[box[1]] ? btn('event', box[1], 'wide', 'Why it isn’t the same') : '') + '</div>';
+  };
+  // The shelves: what is gone and what is low first, each with its price; when the truck comes.
+  UI.shelvesCard = (A, l) => {
+    const T = ST.T, day = T.day, G = ST.D.GOODS[l.k]; if (!G || !open(l)) return '';
+    const L = G.map((g, i) => { const n = ST.shelf(T, l, i, day), f = ST.shelfFull(T, l, g), r = n / f; return { g: g, n: n, r: r, w: n === 0 ? 'Sold out' : r <= 0.25 ? 'Nearly gone' : r <= 0.4 ? 'Getting low' : 'Plenty' }; }), low = L.filter((x) => x.r <= 0.4).sort((a, b) => a.r - b.r), full = L.filter((x) => x.r > 0.4), none = L.filter((x) => !x.n).length;
+    const row = (x) => kv(esc(cap(x.g[1])) + ' <span class="muted">' + ST.menuCash(x.g[3], day, l.biz.pr) + '</span>', x.w), ev = T.E.slice(-600).filter((e) => e.k === 'soldout' && e.p === l.i && day - e.d <= 7).pop();
+    const next = (key) => { const dd = ST.truckDow(T, l, key), n = (dd - ST.ymd(day).dow + 7) % 7; return n === 0 ? 'today' : n === 1 ? 'tomorrow' : 'on ' + WD[dd]; }, S = ST.D.SUPPLY[l.k], main = S[S.length - 1];
+    return ST.LOOK.label('Shelves') + '<div class="card"><div class="ctitle">' + (none ? (none === 1 ? 'One thing sold out' : cap(W.numw(none)) + ' things sold out') : low.length ? 'Running low on some things' : 'Full shelves') + '</div>' + low.map(row).join('') + full.slice(0, Math.max(2, 6 - low.length)).map(row).join('') + (full.length > Math.max(2, 6 - low.length) ? '<p class="ctext">And plenty of ' + esc(ST.list(full.slice(Math.max(2, 6 - low.length)).map((x) => x.g[1]))) + '.</p>' : '')
+      + (ev ? btn('event', ev.i, 'wide', 'What sold out, and when') : '') + '<p class="hint" style="padding:0">' + (l.k === 'bakery' ? 'Baked fresh every morning it’s open.' : 'The truck comes ' + next(main[0]) + (ST.WXSNOW[ST.wxOn(day, T)] ? ', if it can get through' : '') + '.') + (l.biz.cash < 4000 && l.k !== 'bakery' ? ' Money is tight, so the shop orders less.' : '') + '</p></div>';
+  };
+  // Where it comes from: the farm and the bakery down the street, or Milford, and who drives; and on the other end, who buys here.
+  UI.fromCard = (A, l) => {
+    const T = ST.T, day = T.day, S = ST.D.SUPPLY[l.k], s = l.biz && l.biz.sup; let o = '';
+    if (open(l) && S && s && s.length === S.length && S.length > 1) o += s.map((r, i) => { const d = ST.driverOf(T, l, i, day), at = 'every ' + WD[ST.truckDow(T, l, r[0])] + (d ? ' with ' + (d.p ? d.p.fn : d.n) : ''); return '<div class="kv"><span>' + esc(cap(S[i][1])) + '<br><span class="muted">' + esc(cap(at)) + '</span></span><b>' + (r[1] >= 0 ? btn('place', r[1], 'nm', esc(cap(ST.plName(T.L[r[1]])))) : 'Milford') + '</b></div>'; }).join('');
+    const to = []; T.L.forEach((x) => { if (open(x) && x.biz.sup && ST.D.SUPPLY[x.k]) x.biz.sup.forEach((r, i) => { if (r[1] === l.i && ST.D.SUPPLY[x.k][i]) to.push([x, ST.D.SUPPLY[x.k][i][1]]); }); });
+    return (o ? ST.LOOK.label('Comes from') + '<div class="card">' + o + '</div>' : '') + (open(l) && to.length ? ST.LOOK.label('Sells to') + '<div class="card">' + to.map((x) => kv(btn('place', x[0].i, 'nm', esc(cap(ST.plName(x[0])))), esc(cap(x[1])))).join('') + '</div>' : '');
+  };
 })(typeof window !== 'undefined' ? (window.ST = window.ST || {}) : (global.ST = global.ST || {}));

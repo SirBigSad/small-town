@@ -17,6 +17,7 @@
     const n = Math.floor(ST.hash(e.i, id, 9) * 2), t = x.po === 'K' ? (x.us - x.them <= 3 ? ['kicked the winner', 'won it with a late kick'] : ['did not miss a kick', 'kicked everything through']) : x.po === 'QB' ? ['threw for two touchdowns', 'ran the last one in from the four'] : x.po === 'RB' ? ['ran for two', 'broke a long one down the sideline'] : ['caught two in the end zone', 'made the catch of the night'];
     return ' ' + F.p(id) + ' ' + t[n] + '.';
   };
+  ST.hourW = (h) => (h === 12 ? 'noon' : ST.clock(h));
   ST.clock = (h, m) => (h % 12 === 0 ? 12 : h % 12) + (m != null ? ':' + String(m).padStart(2, '0') : '') + (h < 12 ? ' am' : ' pm');
   const ageAt = (p, day) => ST.age(p, day != null ? day : ST.T.day);
   // ---- the text police (S1.3-A, Y88). ST.pro(p, form): the right word for a person, form one of he, him, his, hers,
@@ -143,6 +144,12 @@
   const atPub = (e, T) => (e.p != null && e.p >= 0 && T.L[e.p] && T.L[e.p].n && ST.isPublic && ST.isPublic(e.p) ? ' at ' + pn(e, T) : '');
   const pn = (e, T) => { const n = ST.eraName((e.x && e.x.pn) || ST.plName(T.L[e.p], e.d), e.d); return PUBN[n] || n; };
   ST.pnEv = pn;
+  // Goods, dishes and prices (S14-B, D62, D64). ST.goodOf: a good by its key (D.GOODS). ST.dishW: a dish in the middle of a
+  // sentence. ST.menuCash: a price as a board shows it, in the dollars of its day, to the nearest nickel (pr: the board, 100 = ordinary).
+  ST.goodOf = (key) => { for (const k in D.GOODS) { const g = D.GOODS[k].find((x) => x[0] === key); if (g) return g; } return [key, 'goods', 'thing', 1, 1, '']; };
+  ST.dishW = (kind, i) => { const M = D.MENU[kind], d = M && M[i]; return d ? d[0].replace(/^./, (c) => c.toLowerCase()) : 'cooking'; };
+  ST.menuCash = (n, day, pr) => { const px = ST.WY(ST.year(day)).px; return ST.cash(Math.max(1, Math.round(n * px * (pr || 100) / 5)) / 20 / px, day, true); };
+  ST.supplyW = (kind, key) => { const r = (D.SUPPLY[kind] || []).find((x) => x[0] === key); return r ? r[1] : 'goods'; };
   // The note on a shop's door for a funeral (S14-A, D67): “CLOSED 10-1 FOR GENE”.
   ST.closedNote = (e) => 'CLOSED ' + (e.x.a % 12 || 12) + '–' + (e.x.z % 12 || 12) + ' FOR ' + (P(e.w[0]) ? P(e.w[0]).fn.toUpperCase() : 'A FUNERAL');
   // A place as an ordinary word in a sentence ("the police station", "town hall", "Mae’s Diner").
@@ -1142,7 +1149,7 @@
   ST.headline = (e) => ST.text(e).replace(/\.$/, '').replace(/\. .*$/, '');
   // What a small-town paper would print: no secrets, and nothing that is a family's private business
   // (a loan paid back, a promise broken at home, someone dropped from a card game).
-  const PRIVATE = { tooknothing: 1, drawershort: 1, accused: 1, twohomes: 1, noticed2: 1, tippedback: 1, walkfriends: 1, misheard: 1, changedmind: 1, photo: 1, photodown: 1, landloan: 1, project: 1, firstcheck: 1, summerend: 1, funeral: 1, moment: 1, argue: 1, favor: 1, help: 1, told: 1, dropped: 1, loan: 1, repaid: 1, unpaid: 1, heirloom: 1, soldtruck: 1, fading: 1, low: 1, confront: 1, stayed: 1, slander: 1, feud: 1, broke: 1, will: 1, drinking: 1, relapse: 1, tight: 1, secondjob: 1, millrumor: 1, bill: 1, ultimatum: 1, soberyears: 1, gaveup: 1, saidflu: 1, sponsor: 1, joinedaa: 1, medbills: 1, sentfor: 1, cameback: 1, stayedaway: 1, regret: 1, caring: 1, soup: 1, nobodycame: 1, skipped: 1, casserole: 1, forbidden: 1, boycott: 1, miscarried: 1, stillborn: 1, toldparents: 1, leftschool: 1, grandmaraised: 1, adoptedout: 1, boyleft: 1, fostered: 1, calledoff: 1, awaywed: 1, awaybaby: 1, awaydiv: 1, awayjob: 1, awayill: 1, awaywid: 1, letter: 1, grounded: 1, ranoff: 1, pit: 1, firstkiss: 1, firstcar: 1, hardhouse: 1, leftwith: 1, steppedin: 1, gothelp: 1, wentback: 1, keys: 1, meals: 1, pastorvisit: 1, switched: 1, adopted: 1, worldpeace: 1, warhome: 1, pulledstrings: 1 };
+  const PRIVATE = { notthesame: 1, tooknothing: 1, drawershort: 1, accused: 1, twohomes: 1, noticed2: 1, tippedback: 1, walkfriends: 1, misheard: 1, changedmind: 1, photo: 1, photodown: 1, landloan: 1, project: 1, firstcheck: 1, summerend: 1, funeral: 1, moment: 1, argue: 1, favor: 1, help: 1, told: 1, dropped: 1, loan: 1, repaid: 1, unpaid: 1, heirloom: 1, soldtruck: 1, fading: 1, low: 1, confront: 1, stayed: 1, slander: 1, feud: 1, broke: 1, will: 1, drinking: 1, relapse: 1, tight: 1, secondjob: 1, millrumor: 1, bill: 1, ultimatum: 1, soberyears: 1, gaveup: 1, saidflu: 1, sponsor: 1, joinedaa: 1, medbills: 1, sentfor: 1, cameback: 1, stayedaway: 1, regret: 1, caring: 1, soup: 1, nobodycame: 1, skipped: 1, casserole: 1, forbidden: 1, boycott: 1, miscarried: 1, stillborn: 1, toldparents: 1, leftschool: 1, grandmaraised: 1, adoptedout: 1, boyleft: 1, fostered: 1, calledoff: 1, awaywed: 1, awaybaby: 1, awaydiv: 1, awayjob: 1, awayill: 1, awaywid: 1, letter: 1, grounded: 1, ranoff: 1, pit: 1, firstkiss: 1, firstcar: 1, hardhouse: 1, leftwith: 1, steppedin: 1, gothelp: 1, wentback: 1, keys: 1, meals: 1, pastorvisit: 1, switched: 1, adopted: 1, worldpeace: 1, warhome: 1, pulledstrings: 1 };
   // Towns saved before build 5 wrote the Milford game twice: as a game, and again as the rivalry. The game is the copy.
   // News from away and the letter or call that brought it are one story (S8-B): the smaller of the two is left out (the
   // news itself, when they weigh the same: the letter says what it was and who heard).

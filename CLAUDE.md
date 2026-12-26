@@ -43,7 +43,7 @@ Script order (see `src/index.html`): palettes, data, yard, sim1, sim2, sim3, sim
 | `src/sim13.js` | Daybooks `l.db`, catching up only when touched (`X.catchUp`), little things `ST.lt`. Loads after sim12 |
 | `src/sim14.js` | Talk: a record of every talk in play `T.tk`, what two people talk about `ST.topic`, open questions friends ask about `p.oq`, what each place talks about `ST.placeTopics`, private talk half heard (the wrong story), and talk that changes minds `p.vw`, `T.mc` |
 | `src/sim15.js` | Animals `T.A` (a household holds their numbers, `h.an`; read them with `ST.petsOf`, `ST.petOf`, `ST.animal`): breed, body, homes, the people they love, how they come and how they die, tricks and habits, the walk `ST.walkOf`, what an animal does for people, cats with two homes and the diner's own |
-| `src/sim16.js` | Shops (S14): the owner's share and the month's real books (`D.BOOKS`), opening hours, the staff roster `ST.roster` (whereIs reads it), the note on the door, the drawer that comes up short |
+| `src/sim16.js` | Shops (S14): the owner's share and the month's real books (`D.BOOKS`), opening hours, the staff roster `ST.roster` (whereIs reads it), the note on the door, the drawer that comes up short, shelves and runs on them, who a shop buys from, menus and the special |
 | `src/view.js`, `src/view2.js` | Turning the simulation into words: `ST.text`, digest, stories, talk, diaries. Pronouns only through `ST.pro` |
 | `src/close.js` | `ST.Z`, the close-ups (day strip, errands, counts, register, talks, how each person talks: `Z.say`). Display only: never the dice, never writes `T`, never in a worker |
 | `src/words.js` | `ST.W`: display words shared by the screens, Roger's lines, `W.adult`, `W.vary`. Cached in `W.cache`, never on `T` |
@@ -205,7 +205,7 @@ One line a stage. The full entries are in `docs/HISTORY.md`.
 - S8 and S9 (build 30, `real9`, SIM 15): babies and hidden fathers, the ones who left, sixteen, the hard house, searches, the timing of a life, two churches, graves, the town's mood, Friday nights, the fair, summer jobs, the capsule, farms, the union and the strike.
 - S10 and S11 (build 31, `real11`, SIM 17): weather with a memory, world days and the draft, what the years bring, Main St against the world, newcomers, 2020, who comes and goes, named places, legends and their tellers, the Ledger's editor, photographs, faces that show a life, each census beside real small towns.
 - S12 and S13 (`deep2`, SIM 19): talks that really happened, voices, each place's own talk, half-heard stories, changed minds; animals with bodies and favorites, a dog's page and day, tricks, the walk, the dog that knows, cats with two homes.
-- S14 and S15 (`deep4`, being built): shops with real books, hours and a roster, a short drawer.
+- S14 and S15 (`deep4`, being built): shops with real books, hours and a roster, a short drawer; shelves, suppliers and menus.
 
 ## Ideas the owner kept for later
 
