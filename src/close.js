@@ -1436,7 +1436,13 @@
     if (fv && bond > 30) put(0, a.pn && !over ? A('He') + ' loved ' + ST.full(fv) + ' best, and still waits for ' + ST.pro(fv, 'him') + '.' : ST.full(fv) + (over ? ' was' : ' is') + ' the one ' + A('he') + (over ? ' loved best.' : ' loves best.'));
     { const who = (a.tt || []).map((t) => t[1]).filter((id, i, l) => l.indexOf(id) === i); if (who.length) put(0, ST.list(who.map((id) => (T.P[id] ? T.P[id].fn : 'Somebody') + ' taught ' + A('him') + ' to ' + ST.list(a.tt.filter((t) => t[1] === id).map((t) => ST.W.trickW(t[0]))))) + '.'); }
     const hb = ST.W.habit(a); if (hb) put(0, A('He') + (over ? ' never stopped ' : ' has never stopped ') + hb + '.');
-    const kids = T.A.filter((x) => x.ma === a.i || x.pa === a.i); if (kids.length) put(0, A('He') + (over ? ' had ' : ' has ') + ST.W.numw(kids.length).toLowerCase() + ' of ' + A('his') + ' own in town: ' + ST.list(kids.slice(0, 5).map((x) => x.n || 'one with no name').concat(kids.length > 5 ? ['more'] : [])) + '.');
+    // The named ones by name (five at most), the nameless ones as one count, never "one with no name" six times.
+    const kidNames = (ks) => {
+      const nm = ks.filter((x) => x.n).map((x) => x.n), no = ks.length - nm.length;
+      if (!nm.length) return ks.length > 1 ? ', none with a name' : ', with no name';
+      return ': ' + ST.list(nm.slice(0, 5).concat(nm.length > 5 ? ['more'] : no ? [ST.W.numw(no).toLowerCase() + ' with no name'] : []));
+    };
+    const kids = T.A.filter((x) => x.ma === a.i || x.pa === a.i); if (kids.length) put(0, A('He') + (over ? ' had ' : ' has ') + ST.W.numw(kids.length).toLowerCase() + ' of ' + A('his') + ' own in town' + kidNames(kids) + '.');
     // (One that slowed down and found another home after it: in its place among the years.)
     if (a.fx.fl && a.fx.fl > a.b) { const l = { y: Y(a.fx.fl), t: 'In ' + MONTH(a.fx.fl) + ' ' + A('he') + (a.fx.il ? ' got sick. It ' + (over ? 'was' : 'is') + ' ' + ST.D.BREEDS[a.br][6] + '.' : ' began to slow down.') }, at = out.findIndex((o) => o.y > l.y); if (at < 0) out.push(l); else out.splice(at, 0, l); }
     if (a.d) {
