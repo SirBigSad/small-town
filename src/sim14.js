@@ -124,6 +124,9 @@
   const WTDAYS = 40;
   const tw = { k: '', x: 0, bits: 0 };
   const topic = (k, x, bits) => { tw.k = k; tw.x = x || 0; tw.bits = bits || 0; return tw; };
+  // A thing gets talked out (PREP before S14): one big day used to be half of every talk in town for two weeks. The day
+  // after, eight in ten who would bring it up do; a week on, four in ten. A killing or a flood is talked about longer.
+  const fresh = (id, r) => { const e = ST.T.ei[id]; return !!e && r < (e.m >= 5 ? 1.2 : 0.95) / (1 + (ST.C.day - e.d) * 0.17); };
   // What two people talk about when no news passed between them: an open question between them, a worry told to someone
   // trusted, what the place is talking about this week (D32), something that happened in the last two weeks, the weather,
   // small talk. grp: 0, or a circle's members, who are never news at their own table. Pure: hashes only. The answer object is reused by the next call.
@@ -136,9 +139,9 @@
       const r = p.r[q.id];
       if (r && r[1] > 60 && ap >= 18 && aq >= 16 && h('worry') < 0.3) { const w = ST.worryNow(p, T); if (w && w.k !== 'secret' && w.k !== 'crush' && w.o !== q.id && !(p.wt && p.wt[0] === w.k && day - p.wt[1] < WTDAYS)) return topic('worry', [w.k, okE(T, w.ev) ? w.ev : -1, w.o], 16); }
     }
-    if (pl >= 0 && ST.isPublic(pl) && h('place') < 0.45) { const o = placeTopic(p, q, pl, hr, day, h('which here'), grp); if (o) return o.s === 'issue' ? topic('issue', o.k) : o.ev >= 0 ? topic('event', o.ev) : topic('place', o.x); }
+    if (pl >= 0 && ST.isPublic(pl) && h('place') < 0.45) { const o = placeTopic(p, q, pl, hr, day, h('which here'), grp); if (o) return o.s === 'issue' ? topic('issue', o.k) : o.ev < 0 ? topic('place', o.x) : fresh(o.ev, h('worn')) ? topic('event', o.ev) : topic('small'); }
     const L = pool(T, day);
-    if (L.length && h('event') < 0.5) { const e = L[Math.floor(h('which') * L.length)]; if (!grp || !atTable(e, grp)) return topic('event', e.i); }
+    if (L.length && h('event') < 0.5) { const e = L[Math.floor(h('which') * L.length)]; if ((!grp || !atTable(e, grp)) && fresh(e.i, h('worn too'))) return topic('event', e.i); }
     const w = ST.wxOn(day);
     if (w && h('sky') < (ST.WXBAD[w] ? 0.5 : w !== '0' ? 0.3 : 0.15) + (L.length ? 0 : 0.2)) return topic('weather', w);
     return topic('small');
