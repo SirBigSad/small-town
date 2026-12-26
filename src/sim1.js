@@ -77,7 +77,7 @@
     leave: { v: 0.012, note: 'a family long out of work leaves to find work (a week, grows with the months)', moves: ['out', 'in', 'pph'] },
     away: { v: 0.08, note: 'a family moves away for a job, family or a fresh start (a year, times leavex)', moves: ['out', 'in', 'pph', 'alone'] },
     goleave: { v: 0.2, note: 'someone young set on getting out of town goes (a year, times leavex)', moves: ['out', 'pph', 'alone'] },
-    arrivevac: { v: 0.31, note: 'a newcomer family takes one of the empty houses (a month, times the economy and leavex)', moves: ['in', 'pph'] },
+    arrivevac: { v: 0.35, note: 'a newcomer family takes one of the empty houses (a month, times the economy and leavex; 0.31 before S14: towns had settled a little small after S13)', moves: ['in', 'pph'] },
     comex: { v: [[0, 1], [1970, 0.72], [1980, 1], [2009, 0.78], [2020, 0.9]], note: 'how many come beside how many go, by the years: country towns took in fewer after 2008: [from year, times arrivevac\'s chance] (S12-S13 prep)', moves: ['cohort-30-34', 'cohort-35-39', 'in', 'pph'] },
     arrive: { v: 0.022, note: 'a newcomer family takes an empty house on a quiet day', moves: ['in', 'pph'] },
     conmo: { v: 1, note: 'how strongly conceptions follow the months (D.CONMO: 1 the real table, 0 flat; births peak July to September)', moves: ['bmo-q3'] },
