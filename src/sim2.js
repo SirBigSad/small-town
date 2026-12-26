@@ -689,8 +689,12 @@
     else if (Math.abs(ageGap(p, q)) > 5.5 + a / 6) return false;
     const want = (x, y) => (x.or === 'b' ? true : x.or === 'o' ? x.sex !== y.sex : x.sex === y.sex);
     if (!want(p, q) || !want(q, p)) return false;
-    return !ST.kin(p, q) && !ST.step(p, q) && !ST.bloodBar(p, q);
+    return !ST.kin(p, q) && !ST.step(p, q) && !ST.bloodBar(p, q) && !(cousin2(p, q) && ST.hashK(ST.T.seed, Math.min(p.id, q.id), Math.max(p.id, q.id), 'cousins') < 0.75);
   }
+  // Second cousins, who share a great-grandparent: in a town this size somebody's mother always knows, and three pairs in
+  // four think better of it (S12-S13 review: they were one new couple in twenty in the played decades). Pure.
+  const G1 = [], G2 = [], greats = (p, out) => { const T = ST.T; out.length = 0; for (let i = 0; i < 2; i++) { const a = p.pa[i] >= 0 ? T.P[p.pa[i]] : null; if (a) for (let j = 0; j < 2; j++) { const b = a.pa[j] >= 0 ? T.P[a.pa[j]] : null; if (b) for (let k = 0; k < 2; k++) if (b.pa[k] >= 0) out.push(b.pa[k]); } } return out.length; };
+  const cousin2 = (p, q) => { if (!greats(p, G1) || !greats(q, G2)) return false; for (let i = 0; i < G1.length; i++) if (G2.indexOf(G1[i]) >= 0) return true; return false; };
   // How ready someone is to start seeing somebody (S8-D, Y5, Y6): nobody widowed in the first months (ST.TUNE.mourn), few
   // widows and widowers after that, fewer the older; and the divorced and never married less often past fifty.
   const ready = (p, a) => {

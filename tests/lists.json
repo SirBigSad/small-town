@@ -36,7 +36,7 @@
   "T.tk[][][]": { "cap": 6, "why": "S12-A (D31): what an open question or a worry is about: [code, event, answer, who, more]" },
   "T.P[].oq[]": { "cap": 3, "why": "S12-A (D31): what friends will ask someone about; let go after 120 days" },
   "T.P[].oq[][]": { "cap": 7, "why": "S12-A (D31): [the friend, code, event, day, asked once, and for a job the shop and 1 if they got it]" },
-  "T.P[].wt": { "fixed": 2, "why": "S12: the worry they told somebody last, and the day" },
+  "T.P[].wt[]": { "fixed": 2, "why": "S12: the worry they told somebody last, and the day" },
   "T.ph[]": { "cap": 200, "why": "S11-C (R81): the photographs the town keeps; the least and oldest is let go" },
   "T.ph[].who[]": { "cap": 10, "why": "S11-C (R81): the people in one picture" },
   "T.ed.bias{}": { "cap": 40, "why": "S11-B (R80): the sides this editor has taken, one a kind of council issue; empty again with the next editor" },
