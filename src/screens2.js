@@ -10,6 +10,14 @@
   const bar = (pct, col) => '<div class="bar"><i style="width:' + Math.max(2, Math.min(100, pct)) + '%;background:' + col + '"></i></div>';
   const nm = (id) => linked(LINK.p(id));
   // Money in the dollars of its day (R46): the day it moved, or today when left out.
+  // Where last year's money went (PREP before S14): the taxes and the hall's own costs in the hall's book, the
+  // pay in every other town office's own book, and whatever is left between those and what the bank gained or lost: street work, a new
+  // roof, a job brought back; or, the other way, money from the county. So the four always add up to the line above.
+  UI.townLastYear = (l, day) => {
+    const T = ST.T, y = ST.year(day), r = ST.dbYear(l, y), m = (n) => ST.cash(n, day); if (!r || !(r.i > 0) || T.bud.net == null) return '';
+    const pay = ST.W.townPay(y), rest = Math.round(r.i - pay - r.o - T.bud.net), big = Math.abs(rest) >= 100;
+    return '<p class="hint" style="padding:0">Taxes brought in ' + m(r.i) + '. ' + m(r.o) + ' of it went on the town hall and its staff, and ' + m(pay) + ' on the staff at the school, the police and the rest.' + (!big ? '' : rest > 0 ? ' The other ' + m(rest) + ' went on streets, repairs and the rest.' : ' Another ' + m(-rest) + ' came in from elsewhere.') + '</p>';
+  };
   const money = (v, day) => ST.cash(v, day);
   const secret = '<span class="tag sec">Only you know</span>';
   const pchip = (p, sub) => btn('person', p.id, 'pchip', '<span class="av s">' + esc(p.fn.charAt(0) + p.ln.charAt(0)) + '</span><span>' + esc(ST.full(p)) + (sub ? '<small>' + esc(sub) + '</small>' : '') + '</span>');
@@ -139,7 +147,7 @@
     if (l.k === 'hall') {
       const B = T.bud, lastDay = ST.dnum(ST.year(T.day) - 1, 11, 31), seats = T.council.seats.map(P), cnt = { old: 0, grow: 0, swing: 0 }; seats.forEach((p) => { cnt[X.lean(p)]++; });
       h += shead('The town’s money');
-      h += '<div class="card"><div class="ctitle">' + (B.cash < -25000 ? 'In the red' : B.cash < 15000 ? 'Scraping by' : B.cash > 90000 ? 'Flush' : 'Balanced') + '</div>' + kv('In the bank', money(Math.round(B.cash))) + kv('Last year', (B.net < 0 ? 'Lost ' : 'Gained ') + money(Math.abs(B.net), lastDay)) + (Math.abs(B.net) >= 100 && ST.WY(ST.year(T.day)).px / ST.WY(ST.year(lastDay)).px > 1.1 ? '<p class="hint" style="padding:0">About ' + money(Math.abs(B.net)) + ' in today’s dollars.</p>' : '') + kv('Property tax rate', B.rate > 1.15 ? 'High' : B.rate < 0.9 ? 'Low' : 'Ordinary') + (B.cut ? kv('Jobs cut to save money', B.cut) : '') + kv('Houses are worth', (T.hv > 1.15 ? 'More than they used to be' : T.hv < 0.85 ? 'Less every year' : 'About what they were')) + '</div>';
+      h += '<div class="card"><div class="ctitle">' + (B.cash < -25000 ? 'In the red' : B.cash < 15000 ? 'Scraping by' : B.cash > 90000 ? 'Flush' : 'Balanced') + '</div>' + kv('In the bank', money(Math.round(B.cash))) + kv('Last year', (B.net < 0 ? 'Lost ' : 'Gained ') + money(Math.abs(B.net), lastDay)) + (Math.abs(B.net) >= 100 && ST.WY(ST.year(T.day)).px / ST.WY(ST.year(lastDay)).px > 1.1 ? '<p class="hint" style="padding:0">About ' + money(Math.abs(B.net)) + ' in today’s dollars.</p>' : '') + UI.townLastYear(l, lastDay) + kv('Property tax rate', B.rate > 1.15 ? 'High' : B.rate < 0.9 ? 'Low' : 'Ordinary') + (B.cut ? kv('Jobs cut to save money', B.cut) : '') + kv('Houses are worth', (T.hv > 1.15 ? 'More than they used to be' : T.hv < 0.85 ? 'Less every year' : 'About what they were')) + '</div>';
       h += shead('Where the council stands');
       h += '<div class="card">' + kv('Old Town', cnt.old) + kv('Growth', cnt.grow) + kv('Could go either way', cnt.swing) + seats.map((p) => { const w = (T.W || []).filter((x) => x.k === 'vote' && x.a === p.id && x.st !== 3).pop(); return w ? '<div class="kv"><span>' + nm(p.id) + ' ran on: ' + esc(promLine(w).replace(/^To /, '')) + '</span><b>' + stTag(w) + '</b></div>' : ''; }).join('') + '</div>';
       const cn = ST.W.capNext(); if (cn) h += shead('Under the flagpole') + '<div class="list" data-future>' + btn('event', cn.ev, 'kv', '<span>The ' + cn.y + ' time capsule</span><b>opens ' + ST.dateStr(cn.open) + '</b>') + '</div>'; // (S9-B, R65)

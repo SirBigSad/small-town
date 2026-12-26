@@ -385,9 +385,9 @@
         const x = r || { v: 0, i: 0, o: 0 }, pub = b.pub && l.k !== 'hall', bank = l.k === 'bank', vis = x.v > 0 || (r0 && r0.v > 0); // (a school's pupils are not regulars: no row of nothing)
         const has = x.i > 0 || x.o > 0, nst = b.staff.length + (b.staff.length === 1 ? ' person' : ' people'), own = l.gr === 1 || l.k === 'paper', by = l.k === 'paper' ? 'its readers' : 'its members', paid = (n) => money(n, now.day) + ' paid by ' + (own ? by : 'the town'); // (S11-B: the Ledger's two are paid by its readers)
         let rows = '';
-        if (!bank) rows += !has ? '<p class="hint" style="padding:0">No money in its books yet this year.</p>' : pub ? kv(own ? 'Paid by ' + by : 'Paid by the town', money(x.o, now.day) + ' · ' + nst) : kv('Money in', money(x.i, now.day)) + kv('Money out', money(x.o, now.day));
+        if (!bank) rows += !has ? '<p class="hint" style="padding:0">No money in its books yet this year.</p>' : pub ? kv(own ? 'Paid by ' + by : 'Paid by the town', money(x.o, now.day) + ' · ' + nst) : l.k === 'hall' ? kv('Taxes in', money(x.i, now.day)) + kv('The town hall and its staff', money(x.o, now.day)) + kv('Staff at the school, police and the rest', money(ST.W.townPay(y), now.day)) : kv('Money in', money(x.i, now.day)) + kv('Money out', money(x.o, now.day));
         if (vis) rows += kv('Regular visits', ST.num(x.v));
-        const last = r0 && (!bank || vis) ? '<p class="hint" style="padding:0">Last year: ' + [bank ? '' : pub ? paid(r0.o) : money(r0.i, now.day) + ' in, ' + money(r0.o, now.day) + ' out', vis ? ST.num(r0.v) + ' regular visits' : ''].filter((t) => t).join(', ') + '.</p>' : '';
+        const last = r0 && ((!bank && l.k !== 'hall') || r0.v > 0) ? '<p class="hint" style="padding:0">Last year: ' + [bank || l.k === 'hall' ? '' : pub ? paid(r0.o) : money(r0.i, now.day) + ' in, ' + money(r0.o, now.day) + ' out', vis ? ST.num(r0.v) + ' regular visits' : ''].filter((t) => t).join(', ') + '.</p>' : '';
         if (rows || last) books = shead('This year') + '<div class="card">' + rows + last
           + '<p class="hint" style="padding:0">From its books.' + (vis ? ' Regular visits count the people who usually come by, week by week.' : '') + (pub && !bank && !own ? ' The town pays the same for each person on its staff.' : '') + '</p></div>';
       }

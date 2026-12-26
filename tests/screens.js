@@ -994,7 +994,12 @@ ST.GUIDE.forEach((c, i) => draw('guide ' + c[0], () => UI.guide(A), () => { V.ar
     const hall = T.L.find((l) => l.k === 'hall'); V.arg = hall.i; const hp = UI.place(A);
     // Only when prices have moved more than a tenth since last year; otherwise the line would only add noise.
     const gap = ST.WY(ST.year(T.day)).px / ST.WY(ST.year(T.day) - 1).px > 1.1;
-    if (Math.abs(T.bud.net) >= 100 && gap !== (hp.indexOf('in today’s dollars') >= 0)) bad('the town hall says last year in today’s dollars ' + (gap ? 'not ' : '') + 'when it should', ''); V.arg = null; }
+    if (Math.abs(T.bud.net) >= 100 && gap !== (hp.indexOf('in today’s dollars') >= 0)) bad('the town hall says last year in today’s dollars ' + (gap ? 'not ' : '') + 'when it should', '');
+    // Where last year's money went adds up to what the bank gained or lost (PREP before S14: 271,100 in and 95,000 out beside "Gained 6,670").
+    const m = hp.match(/Taxes brought in \$([\d,]+)\. \$([\d,]+) of it went on[^$]*\$([\d,]+) on the staff[^.]*\.(?: The other \$([\d,]+)| Another \$([\d,]+))?/), n = (x) => (x ? +x.replace(/,/g, '') : 0), ld = ST.dnum(ST.year(T.day) - 1, 11, 31);
+    const net = m ? n(m[1]) - n(m[2]) - n(m[3]) - n(m[4]) + n(m[5]) : 0, said = n(ST.cash(Math.abs(T.bud.net), ld)) * (T.bud.net < 0 ? -1 : 1);
+    if (!m) { if (ST.dbYear(hall, ST.year(T.day) - 1)) bad('the town hall does not say where last year’s money went', hp.replace(/<[^>]*>/g, ' ').slice(0, 300)); } else if (Math.abs(net - said) > 700) bad('last year’s money at the town hall does not add up', m[0] + ' = ' + net + ', not ' + said);
+    V.arg = null; }
   // R67: the table is pure and reads like the real years.
   { const w = ST.WY(1981); if (w.econ !== -1 || w.draft !== 0 || ST.WY(1969).lot !== 1 || ST.WY(1970).px !== 0.297 || ST.WY(1966).shame.divorce !== 2 || ST.WY(2020).plague == null || ST.WY(1969).days.length !== 1 || ST.WY(2040).px <= ST.WY(2026).px) bad('the table of real years is wrong', JSON.stringify(w).slice(0, 120));
     if (ST.WY(1981) !== w) bad('the table of real years is not kept per year', ''); }

@@ -2809,6 +2809,9 @@
     return { n: n, mem: mem, fam: fam, stop: stop.sort((a, b) => b.wk - a.wk) };
   };
   // A grave's line in the cemetery's list (S9-A, R63).
+  // What the town paid the staff of its other offices in a year (the school, the police and so on; the town hall's own
+  // book has its own staff's pay in it): their books, but not the churches' own pastor's or the Ledger's (budget(), sim4.js).
+  W.townPay = (y) => ST.T.L.reduce((n, l) => { if (!l.biz || !l.biz.pub || l.k === 'hall' || l.gr === 1 || l.k === 'paper') return n; const r = ST.dbYear(l, y); return n + (r ? r.o : 0); }, 0);
   W.graveLine = (p) => { const T = ST.T, g = T.gr && W.cache('graves', () => { const o = {}; T.gr.forEach((x) => { o[x[0]] = x; }); return o; })[p.id]; const y = ST.year(T.day), a = g && g[3] >= 0 ? P(g[3]) : null; return (g ? (g[2] ? 'Nobody comes' : g[1] === y ? 'Flowers this year' + (a ? ', from ' + a.fn : '') : g[1] === y - 1 ? 'Flowers last year' : '') : '') + (ST.served(p) ? (g && (g[2] || g[1] >= y - 1) ? ' · ' : '') + 'A flag: served' : ''); };
   // ---------- farms are family land, and the mill hands' strike (S9-C, R52, R54) ----------
   // A farm's own card: { title, rows: [[label, words]] }.
