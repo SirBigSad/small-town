@@ -761,7 +761,9 @@
     if (!T.fy) { T.fy = {}; T.E.forEach((e) => { if (e.k === 'fair' && e.w.length) T.fy[ST.year(e.d)] = { pie: e.w[0], champ: -1, ck: '', queen: -1, ribbons: [] }; }); }
     if (!T.cap) T.cap = [];
     // S9-C: whose land each farm is (its owner's name, else the family there, else the last one on record), its acres (a
-    // hash) and no debt on it; the mill's pay as it stands, no union, its last raise today.
+    // hash) and no debt on it; the mill's pay as it stands, no union, its last raise today (only on the way from
+    // version 14: a mill since then that never gave a raise has none of it on record, and writing it down on opening once
+    // sent seed 21 another way than leaving it running, found before S14).
     T.L.forEach((l) => {
       if (l.k !== 'farm') return;
       // Fields sold to a neighbour: the acres are the neighbour's, and only the house stands here (a save from before the
@@ -769,7 +771,7 @@
       if (l.sold != null && l.biz && l.biz.closed && T.L[l.sold] && T.L[l.sold].k === 'farm') { if (l.ac == null) { const b = T.L[l.sold]; ST.kset(b, 'ac').ac = Math.min(2000, (b.ac || acres(T, b)) + acres(T, l)); if (b.fam == null) land(T, b, 1); land(T, l, 1); } ST.kset(l, 'ac').ac = 0; return; }
       if (l.ac == null || (!l.ac && l.biz && !l.biz.closed)) land(T, l);
     });
-    { const ml = T.L[T.millId], b = ml && ml.biz; if (b && b.pay == null) { ST.kset(b, 'pay').pay = 1; ST.kset(b, 'union').union = 0; ST.kset(b, 'rz').rz = T.day; ST.kset(b, 'stk').stk = null; } }
+    { const ml = T.L[T.millId], b = ml && ml.biz; if (b && b.pay == null && (T.v || 1) < 15) { ST.kset(b, 'pay').pay = 1; ST.kset(b, 'union').union = 0; ST.kset(b, 'rz').rz = T.day; ST.kset(b, 'stk').stk = null; } }
   };
   const land = (T, l, keep) => {
     const o = l.own >= 0 ? T.P[l.own] : null, h = l.hh.length ? T.H[l.hh[0]] : null, lw = l.was && l.was.length ? String(l.was[l.was.length - 1]).replace(/ farm$/, '') : '';
