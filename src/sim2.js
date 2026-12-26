@@ -147,6 +147,15 @@
   // the whole town's clock (ST.placeAt reads it where it is written, else asks whereIs for just them).
   const atJob = (p) => { const h0 = ST.clockHour(ST.T); if (ST.placeAt(p, h0) === p.job.pl) return true; for (let i = 0; i < HRS.length; i++) if (HRS[i] !== h0 && ST.placeAt(p, HRS[i]) === p.job.pl) return true; return false; };
   const homeAt19 = (p, q) => { const hp = HH(p), hq = HH(q); return !!hp && !!hq && ST.placeAt(p, 19) === hp.pl && ST.placeAt(q, 19) === hq.pl; };
+  // At home or alone at the day's hour, but out with the dog at some other one (S13-C, D46): one of the others on that walk,
+  // with one roll, and only if they really went today; null and no roll when there is nobody. The dogs' hours are seldom the clock's three.
+  const wkBuf = [];
+  function walkPick(p) {
+    const T = ST.T, w = p.rt ? ST.X.rtHas(p, 'dog') : null; if (!w) return null;
+    const ids = ST.slots(T)[ST.slotKey(w[0], w[2], ST.C.dow)], buf = wkBuf; buf.length = 0; if (!ids || ids.length < 2 || ST.placeAt(p, w[2]) !== w[0]) return null;
+    for (let i = 0; i < ids.length; i++) { const q = T.P[ids[i]]; if (q !== p && here(q) && !q.out && ST.walkSlot(p, q, w[0], w[2])) buf.push(q); }
+    if (!buf.length) return null; const q = buf[ri(buf.length)]; buf.length = 0; if (ST.placeAt(q, w[2]) !== w[0]) return null; setCx(w[0], w[2]); return q;
+  }
   function clockPick(p) {
     const T = ST.T, C = ST.C;
     if (ST.coarse) {
@@ -156,8 +165,8 @@
       return null;
     }
     const hr = ST.clockHour(T), A = ST.atHour(hr), pl = p.id < A.pos.length ? A.pos[p.id] : -9;
-    if (!ST.isPublic(pl)) return null;
-    const ids = A.by[pl], me = ids ? ids.indexOf(p.id) : -1; if (!ids || ids.length < 2 || me < 0) return null;
+    if (!ST.isPublic(pl)) return walkPick(p);
+    const ids = A.by[pl], me = ids ? ids.indexOf(p.id) : -1; if (!ids || ids.length < 2 || me < 0) return walkPick(p);
     let i = ri(ids.length - 1); if (i >= me) i++;
     setCx(pl, hr); return T.P[ids[i]];
   }
@@ -242,6 +251,7 @@
     if (!q && !clock && !ST.coarse) { clock = 1; q = clockPick(p); }
     if (q && clock) { if ((a < 16) !== (age(q) < 16)) return; if (!p.r[q.id] && !ch(0.12)) { p.n[2] = Math.min(100, p.n[2] + 2 * mul); return; } }
     if (!q) { setCx(-1, -1); q = P(T.live[ri(T.live.length)]); if ((a < 16) !== (age(q) < 16)) return; if (!p.r[q.id] && !ch(0.12)) { p.n[2] = Math.min(100, p.n[2] + 2 * mul); return; } }
+    if (q && clock && cx.pl >= 0 && p.rt && q.rt) walk = ST.walkSlot(p, q, cx.pl, cx.h);
     cx.q = q;
     if (!q || q === p || !here(q) || q.out || q.fell || age(q) < 3 || a < 3) return;
     // Just out of jail (S4-C, R17): some steer clear, fewer the better thought of the one released is.
@@ -1228,7 +1238,7 @@
     // Stealing when the money runs out.
     // (S2-C, R43: someone deep in the pills steals sooner, before the money has quite run out.)
     if (h && h.sav < (p.pill >= 2 ? 0 : h.why.tight != null ? -1500 : -3000) && p.t[TR.honest] < 38 && ch(ST.TUNE.theft.v) && !p.jail) {
-      const from = p.job ? T.L[p.job.pl] : T.L.find((l) => l.k === 'grocery' || l.k === 'hardware');
+      const from = p.job ? T.L[p.job.pl] : T.L.find((l) => (l.k === 'grocery' || l.k === 'hardware') && l.biz && !l.biz.closed); // (never a closed shop: town 1034, S13-C)
       // Only with a reason on record (broke, tight or out of work; S2-A: every theft has a cause).
       const cz = [why(h, 'broke'), why(h, 'tight'), why(p, 'jobless'), why(p, 'drinking'), p.pill >= 2 ? why(p, 'pills') : -1].filter((x) => x >= 0 && T.ei[x]);
       if (from && cz.length) {

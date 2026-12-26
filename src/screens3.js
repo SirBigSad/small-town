@@ -616,7 +616,7 @@
       ['p', 'In a house where somebody gets hurt, the dog keeps away from the one who does it. A child of the house or a neighbor who can see in may notice, and say so, and then somebody may step in or call the police.'],
       ['h', 'Cats, and cats with two homes'],
       ['p', 'In the 1960s nearly every cat came and went as it liked. Now most are kept indoors. One that goes out hunts, and its Life tab keeps a rough count. Somebody kind next door may start feeding it and give it another name. Then both families think it is theirs, and only you know. If its own family is gone one day, the other one takes it in.'],
-      ['p', 'A few cats that belong to nobody live out back of the diner, twelve at most. They have kittens there, and somebody kind may take one home. The diner’s screen lists them under Cats out back.'],
+      ['p', 'A few cats that belong to nobody live out back of the diner, nine at most. They have kittens there, and somebody kind may take one home. The diner’s screen lists them under Cats out back.'],
       ['h', 'When somebody has to take it in'],
       ['p', 'A family that moves away takes its animals along. When the last person in a house dies or goes to a home, somebody the animal loves takes it in, or family, or a friend. If nobody can, it goes to the shelter in Milford or ends up on its own. A few strays live around town, and now and then somebody kind takes one home.'],
       ['h', 'The end'],

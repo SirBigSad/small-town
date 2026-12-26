@@ -329,11 +329,11 @@
   const dogsOf = (p, q) => { const T = ST.T, a = p.hh >= 0 ? ST.walkDog(T.H[p.hh]) : null, b = q.hh >= 0 ? ST.walkDog(T.H[q.hh]) : null; return a && b ? [a, b] : null; };
   // 1 both dogs are there, 2 one that has only one person and one afraid of nothing, 4 two that like everybody.
   ST.walkMeet = (p, q) => { const x = dogsOf(p, q); if (!x) return 0; const a = x[0].tm, b = x[1].tm; return 1 + ((a & 8 && b & 1) || (b & 8 && a & 1) ? 2 : 0) + (a & 4 && b & 4 ? 4 : 0); };
-  // Nothing in common but the walk: the day two walkers have become friends, once a pair, both grown up. On the lower
+  // Nothing in common but the walk (not next door, not at work together, not in a circle together): the day two walkers have become friends, once a pair, both grown up. On the lower
   // number's p.why ('walk' + the other), so a courtship that grows out of it can say so.
-  ST.WALKPAL = 40;
+  ST.WALKPAL = 60;
   ST.walkPals = (p, q) => {
-    if (ST.aff(p, q) <= ST.WALKPAL || ST.aff(q, p) <= ST.WALKPAL || age(p) < 18 || age(q) < 18 || ST.kin(p, q)) return; const lo = p.id < q.id ? p : q, k = 'walk' + (lo === p ? q : p).id; if (lo.why[k] != null) return;
+    if (ST.aff(p, q) <= ST.WALKPAL || ST.aff(q, p) <= ST.WALKPAL || age(p) < 18 || age(q) < 18 || ST.kin(p, q)) return; const lo = p.id < q.id ? p : q, k = 'walk' + (lo === p ? q : p).id; if (lo.why[k] != null || (p.job && q.job && p.job.pl === q.job.pl) || (p.g && q.g && p.g.some((g) => q.g.indexOf(g) >= 0)) || ST.isNb(p, q)) return;
     const T = ST.T, x = dogsOf(p, q), rt = X.rtHas(p, 'dog'); if (!x) return; const c1 = root(x[0], HH(p)), c2 = root(x[1], HH(q));
     lo.why[k] = ev('walkfriends', [p.id, q.id], { m: 1, p: rt[0], h: rt[2], c: c1 === c2 ? [c1] : [c1, c2], x: { hr: rt[2], n: x[0].n, n2: x[1].n, an: x[0].i }, f: 1 });
     if (p.sp < 0 && q.sp < 0) X.hold(lo.why[k]);
@@ -363,9 +363,9 @@
     a.h2 = o.i; a.n2 = nameFor('cat', a.sx); const w = P(ST.favOf(a)), me = w && atHome(w, h) ? w : ST.feeder(h) || P(h.m[0]);
     ev('twohomes', [me.id, by.id], { m: 1, h: 18, c: [root(a, h)], x: { s: 1, n: a.n, n2: a.n2, a: 'cat', an: a.i, sx: a.sx, ln: ST.hhName(o) } });
   };
-  // The cats nobody owns, out behind the diner (a.col the place): a few turn up, some have kittens, twelve at most and
+  // The cats nobody owns, out behind the diner (a.col the place): a few turn up, some have kittens, nine at most and
   // never more than fifteen animals on their own in town. When the diner shuts they are strays like any other.
-  const COLMAX = 12, wild = (T, l, ma) => { const C = ST.C, a = make('cat', 'loose', null, { b: ma ? C.day - 40 : C.day - 200 - ri(900), ma: ma }); a.fx = { life: C.day + 400 + ri(2300), il: 0, fl: 0 }; a.col = l.i; a.hx.push([-1, C.day]); };
+  const COLMAX = 9, wild = (T, l, ma) => { const C = ST.C, a = make('cat', 'loose', null, { b: ma ? C.day - 40 : C.day - 200 - ri(900), ma: ma }); a.fx = { life: C.day + 400 + ri(2300), il: 0, fl: 0 }; a.col = l.i; a.hx.push([-1, C.day]); };
   const colony = (T, l, cats, n) => {
     if (!l) return; let k = cats.length; if (k < 3 && ch(0.3)) { wild(T, l, null); k++; }
     for (let i = 0; i < cats.length; i++) { const a = cats[i]; if (a.sx === 'f' && ST.C.day - a.b > 300 && ch(0.045)) for (let j = 1 + ri(3); j > 0 && k < COLMAX && k + n < 14; j--) { wild(T, l, a); k++; } }
