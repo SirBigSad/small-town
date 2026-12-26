@@ -1172,4 +1172,114 @@
     return null;
   };
   Z.LIST.push(['talk', (T, s, day) => { const r = (s.kind || 'p') === 'p' ? Z.talksOf(T, s.id, { day: day, hour: 23 }, 1)[0] : (T.tk || []).filter((x) => x[2] === s.id && x[0] <= day).pop(); return r ? Z.talk(T, r) : { none: 1, lines: [] }; }]);
+
+  // ---------- an animal's day, and its whole life (S13-B, D44) ----------
+  // Z.aday(T, a, day): where an animal is hour by hour, worked out from its people's own days (Z.day, Z.errands), so it is
+  // never anywhere they aren't: on the walk with its walker at the walk hour, along in the truck on its favorite's errand
+  // (a dog that was taught to ride), otherwise at home, at the window in the last hour before its favorite comes back.
+  // { id, day, home (the lot, or -1), hours[24] the lot, w[24] the person beside it or -1, k[24], blocks: [{ from, to, k, w, pl, v }] };
+  // none: 1 for a day it wasn't here. k: walk, ride, window, bed, eat, supper, rest, with, idle; for a stray den and roam.
+  const WALKING = /^walking the dog$/, GONEFOR = 3;
+  Z.homeOn = (a, day) => { let h = -2; for (let i = 0; i < a.hx.length; i++) if (a.hx[i][1] <= day) h = a.hx[i][0]; return h; };
+  Z.aday = (T, a, day) => {
+    a = typeof a === 'number' ? ST.animal(a) : a; day = day == null ? T.day : day;
+    const c = cache(T), key = 'ad:' + (a ? a.i : -1) + ':' + day; let out = c.get(key); if (out) return out;
+    const hh = a ? Z.homeOn(a, day) : -2, h = hh >= 0 ? T.H[hh] : null;
+    if (!a || day < a.b || (a.d && day >= a.d) || (a.hh < -1 && day >= a.gd) || hh < -1 || (h && (h.gone || !h.m.length))) { out = { id: a ? a.i : -1, day: day, none: 1, hours: [], w: [], k: [], blocks: [] }; c.set(key, out); return out; }
+    const hours = [], w = [], k = [], v = [], H = (x) => Z.h('aday', a.uid, day, x), wx = ST.wxOn ? ST.wxOn(day, T) : null, wet = wx != null && String(wx) !== '0' && wx !== 'h', set = (n, kk, ww, pl, vv) => { k[n] = kk; w[n] = ww; hours[n] = pl; v[n] = vv || 0; };
+    let home = -1;
+    if (!h) for (let n = 0; n < 24; n++) { const r = H('r' + (n >> 2)); set(n, n < 6 || n > 20 || r < 0.35 ? 'den' : 'roam', -1, -1, Math.floor(H('v' + (n >> 2)) * 3)); }
+    else {
+      const ok = (q) => q && q.hh === hh && !q.d && !q.aw && day >= q.b && day >= (q.arr || 0);
+      // Its people in the house, the best loved first; everybody else there after them.
+      const ids = a.bo.slice().sort((x, y) => y[1] - x[1]).map((b) => b[0]).concat(h.m).filter((id, i, l) => l.indexOf(id) === i && ok(T.P[id])).slice(0, 5), ds = ids.map((id) => Z.day(T, T.P[id], day));
+      home = ds.some((d) => d.hours.some((x, n) => n >= 6 && n <= 22 && x === -1)) ? -1 : h.pl;
+      const turn = (part, n) => (Math.floor(H('v') * n) + part) % n; // (a different one each part of the day)
+      const at = (d, n) => d.hours[n] === h.pl || d.hours[n] === -1, awake = (d, n) => at(d, n) && d.acts[n] !== 'asleep';
+      const fav = ST.favOf(a), fi = ids.indexOf(fav), fd = fi >= 0 ? ds[fi] : null, bond = ST.bondOf(a, fav), feed = ST.feeder(h), fed = feed ? ids.indexOf(feed.id) : -1, bad = !!a.fx.fl && a.fx.fl <= day;
+      for (let n = 0; n < 24; n++) {
+        const part = Math.floor(n / 3), r = H('p' + part);
+        if (n < 6 || n >= 22) { set(n, 'bed', a.k !== 'horse' && bond > 60 && fd && at(fd, n) ? fav : -1, home, Math.floor(Z.h('bed', a.uid) * 3)); continue; }
+        if (n === 7) { set(n, 'eat', fed >= 0 && awake(ds[fed], 7) ? feed.id : -1, home); continue; }
+        if (n === 18) { set(n, 'supper', -1, home); continue; }
+        if (bad && r < 0.75) { set(n, 'rest', -1, home, turn(part, 3)); continue; }
+        const near = ds.findIndex((d, i) => awake(d, n) && ST.bondOf(a, ids[i]) > 15);
+        if (near >= 0 && r < 0.55) { set(n, 'with', ids[near], home, turn(part, wet && a.k === 'dog' ? 2 : 3)); continue; }
+        if (a.k === 'horse' && wet) { set(n, 'rest', -1, home); continue; }
+        set(n, 'idle', -1, home, a.k === 'dog' ? (wet ? 1 + turn(part, 2) : turn(part, 4)) : a.k === 'cat' && wet ? turn(part, 2) * 2 : turn(part, 3));
+      }
+      // The window: its favorite has gone for good and it still waits at the old hour, or is only late.
+      const gone = a.pn && a.pn <= day && fav >= 0 && !fd ? T.P[fav] : null;
+      if (gone) { let hr = ST.homeAt(gone); if (!(hr > 8 && hr < 22) || hr === 18) hr = 17; set(hr - 1, 'window', fav, home); set(hr, 'window', fav, home); }
+      else if (fd && bond > 40) for (let n = 9; n < 22; n++) if (!at(fd, n) && at(fd, n + 1)) { let m = 1; while (m < GONEFOR && !at(fd, n - m)) m++; if (m >= GONEFOR) set(n, 'window', fav, home); }
+      if (a.k === 'dog') {
+        // Along in the truck on an errand, for a dog that was taught to ride: never on a hot day, or when it is failing.
+        if (fd && (a.tr & 32) && h.truck && !bad && wx !== 'h') (Z.errands(T, day).by[fav] || []).forEach((x) => { if (fd.hours[x[1]] === x[0]) set(x[1], 'ride', fav, x[0]); });
+        // The walk, at the walker's own hour and place.
+        for (let i = 0; i < ds.length; i++) for (let n = 0; n < 24; n++) if (ds[i].hours[n] >= 0 && WALKING.test(ds[i].acts[n])) set(n, 'walk', ids[i], ds[i].hours[n]);
+      }
+    }
+    const blocks = []; for (let n = 0; n < 24; n++) { const b = blocks[blocks.length - 1]; if (b && b.k === k[n] && b.w === w[n] && b.pl === hours[n] && b.v === v[n]) b.to = n + 1; else blocks.push({ from: n, to: n + 1, k: k[n], w: w[n], pl: hours[n], v: v[n] }); }
+    out = { id: a.i, day: day, home: home, hours: hours, w: w, k: k, blocks: blocks };
+    c.set(key, out); return out;
+  };
+  // With its walker at the walk hour, on its favorite's errand along in the truck, and at home otherwise; whoever it is
+  // beside is there too, and nobody is waited for who is home. So it is never in two places in an hour (Z.CHECK.cross).
+  Z.CHECK.aday = (T, o) => {
+    if (!o) return 'no day'; if (o.none) return null;
+    const a = ST.animal(o.id), fav = ST.favOf(a), hh = Z.homeOn(a, o.day), h = hh >= 0 ? T.H[hh] : null;
+    if (o.hours.length !== 24 || o.blocks.reduce((s, b) => s + b.to - b.from, 0) !== 24) return 'the day of ' + a.n + ' has gaps';
+    for (let n = 0; n < 24; n++) {
+      const kk = o.k[n], p = o.w[n] >= 0 ? T.P[o.w[n]] : null, d = p && !p.d && !p.aw && p.hh === hh ? Z.day(T, p, o.day) : null, pl = o.hours[n], who = (a.n || 'a stray') + ' at ' + n;
+      if (!h) { if (pl !== -1 || p) return who + ': a stray with a home'; continue; }
+      if (kk === 'walk' || kk === 'ride') { if (!d || d.hours[n] !== pl) return who + ' is on a ' + kk + ' where nobody is'; if (kk === 'walk' && !WALKING.test(d.acts[n])) return who + ' is out on a walk nobody takes'; if (kk === 'ride' && (p.id !== fav || !(Z.errands(T, o.day).by[p.id] || []).some((x) => x[1] === n && x[0] === pl))) return who + ' rides along on no errand'; continue; }
+      if (pl !== o.home || (pl !== -1 && pl !== h.pl)) return who + ' is away from home alone';
+      if (a.k === 'dog' && h.m.some((id) => { const q = T.P[id]; if (!q || q.d || q.aw || day0(q, o.day)) return false; const e = Z.day(T, q, o.day); return a.bo.some((b) => b[0] === id) && WALKING.test(e.acts[n]) && e.hours[n] >= 0; })) return who + ' is at home while the dog is being walked';
+      const home = d && (d.hours[n] === h.pl || d.hours[n] === -1);
+      if (kk === 'window' ? !p || home : p && !home) return who + (kk === 'window' ? ' waits for somebody who is home' : ' is with somebody who isn’t there');
+    }
+    return null;
+  };
+  const day0 = (q, day) => day < q.b || day < (q.arr || 0);
+  const anOf = (T, s, day) => { const p = T.P[s.id], h = p && p.hh >= 0 ? T.H[p.hh] : null, L = h ? ST.petsOf(h) : []; return (s.kind || 'p') !== 'p' || !T.A || !T.A.length ? null : L.length ? L[Math.floor(Z.h('an', s.id, day) * L.length)] : T.A[Math.floor(Z.h('an2', s.id, day) * T.A.length)]; };
+  Z.LIST.push(['aday', (T, s, day) => Z.aday(T, anOf(T, s, day), day)]);
+
+  // Z.animalLife(T, a): a whole life written out, { id, lines: [{ y (the year, 0 for none), t }] }, only from what is on record about it.
+  const famW = (T, i) => { const q = T.H[i]; return q && ((!q.gone && q.m.length) || T.P.some((p) => p.hh === i)) ? 'the ' + ST.hhName(q) + ' household' : 'a family that isn’t here anymore'; };
+  Z.animalLife = (T, a) => {
+    if (!a) return { id: -1, lines: [], none: 1 };
+    const A = (f) => ST.apro(a, f), Y = ST.year, out = [], put = (y, t) => out.push({ y: y, t: t }), by = a.by >= 0 && T.P[a.by] ? T.P[a.by].fn : '', over = !!a.d || a.hh < -1;
+    const MONTH = (d) => ST.MONTHS[ST.ymd(d).m] + ' ' + Y(d), n = a.n || 'This one', ma = a.ma >= 0 ? ST.animal(a.ma) : null;
+    put(Y(a.b), n + ' was born in ' + Y(a.b) + (ma ? ', one of ' + ma.n + '’s.' : a.w === 'litter' ? ', in ' + (a.f ? 'the ' + a.f + ' litter.' : 'a litter out at a farm.')  : a.w === 'came' ? ', before the family came to town.' : a.w === 'bought' ? ', at a breeder’s in Milford.' : a.w === 'gift' ? '.' : '. Nobody knows where.'));
+    const how = { blizzard: A('He') + ' was taken in out of the blizzard', litter: (by ? by + ' brought ' + A('him') + ' home' : A('He') + ' came home'), shelter: A('He') + ' came from the shelter in Milford', porch: A('He') + ' came to the porch and wouldn’t leave', gift: A('He') + ' was a Christmas present', stray: (by ? by : 'One of the kids') + ' brought ' + A('him') + ' home, a stray', bought: (by || 'The family') + ' bought ' + A('him') + (a.k === 'horse' ? ' at the sale in Milford' : ''), came: A('He') + ' came to town with ' + (by || 'the family') };
+    a.hx.forEach((x, i) => {
+      const y = Y(x[1]);
+      if (x[0] === -1) put(y, i ? 'In ' + y + ' nobody could take ' + A('him') + ' in, and ' + A('he') + ' was on ' + A('his') + ' own.' : A('He') + ' was first seen on ' + A('his') + ' own in ' + y + '.');
+      else if (x[1] === a.g && how[a.w]) put(y, how[a.w] + (a.hx.length > 1 ? ', to ' + famW(T, x[0]) : '') + ', in ' + y + '.');
+      else put(y, i ? 'In ' + y + ' ' + A('he') + ' went to live with ' + famW(T, x[0]) + '.' : 'By ' + y + ' ' + A('he') + ' lived with ' + famW(T, x[0]) + '.');
+    });
+    const fv = T.P[ST.favOf(a)], bond = fv ? ST.bondOf(a, fv.id) : 0;
+    if (fv && bond > 30) put(0, a.pn && !over ? A('He') + ' loved ' + ST.full(fv) + ' best, and still waits for ' + ST.pro(fv, 'him') + '.' : ST.full(fv) + (over ? ' was' : ' is') + ' the one ' + A('he') + (over ? ' loved best.' : ' loves best.'));
+    { const who = (a.tt || []).map((t) => t[1]).filter((id, i, l) => l.indexOf(id) === i); if (who.length) put(0, ST.list(who.map((id) => (T.P[id] ? T.P[id].fn : 'Somebody') + ' taught ' + A('him') + ' to ' + ST.list(a.tt.filter((t) => t[1] === id).map((t) => ST.W.trickW(t[0]))))) + '.'); }
+    const hb = ST.W.habit(a); if (hb) put(0, A('He') + (over ? ' never stopped ' : ' has never stopped ') + hb + '.');
+    const kids = T.A.filter((x) => x.ma === a.i || x.pa === a.i); if (kids.length) put(0, A('He') + (over ? ' had ' : ' has ') + ST.W.numw(kids.length).toLowerCase() + ' of ' + A('his') + ' own in town: ' + ST.list(kids.slice(0, 5).map((x) => x.n || 'one with no name').concat(kids.length > 5 ? ['more'] : [])) + '.');
+    if (a.fx.fl && a.fx.fl > a.b) put(Y(a.fx.fl), 'In ' + MONTH(a.fx.fl) + ' ' + A('he') + (a.fx.il ? ' got sick. It ' + (over ? 'was' : 'is') + ' ' + ST.D.BREEDS[a.br][6] + '.' : ' began to slow down.'));
+    if (a.d) {
+      let e = null; for (let i = T.E.length - 1; i >= 0 && T.E[i].d >= a.d; i--) { const x = T.E[i]; if (x.x && x.x.an === a.i && (x.k === 'diedold' || x.k === 'putdown' || x.k === 'hitbycar')) e = x; }
+      const w = e ? T.P[e.w[0]] : null, yr = ST.animalAge(a), old = yr < 1 ? 'not a year old' : yr === 1 ? 'a year old' : yr + ' years old';
+      put(Y(a.d), (e && e.k === 'putdown' ? (a.k === 'horse' ? w.fn + ' had the vet out for ' + A('him') : w.fn + ' drove ' + A('him') + ' to the vet for the last time') : e && e.k === 'hitbycar' ? A('He') + ' chased one car too many' : A('He') + ' died' + (e ? ' at home' : '')) + ' in ' + MONTH(a.d) + ', ' + old + '.');
+      if (T.L.some((l) => l.ag && l.ag.some((g) => g[0] === a.n && g[4] === a.k && g[2] === Y(a.d) && g[1] === Y(a.b)))) put(Y(a.d), 'There is a little wood cross out back with ' + A('his') + ' name on it.');
+      const miss = T.live.map((i) => T.P[i]).filter((p) => p.pgl && p.pgl[0] === a.i && p.pgl[1] >= 14); if (miss.length) put(0, ST.list(miss.map((p) => p.fn)) + (miss.length === 1 ? ' still misses ' : ' still miss ') + A('him') + '.');
+    } else if (a.hh === -2) put(Y(a.gd), a.k === 'horse' ? 'Sold in ' + Y(a.gd) + '.' : a.w === 'loose' ? 'In ' + Y(a.gd) + ' ' + A('he') + ' moved on.' : A('He') + ' left town with ' + A('his') + ' family in ' + Y(a.gd) + '.');
+    else if (a.hh === -3) put(Y(a.gd), 'In ' + Y(a.gd) + ' ' + A('he') + ' went to the shelter in Milford.');
+    return { id: a.i, lines: out };
+  };
+  // Every year in it is in the life and in order, and it starts with the birth and ends, for the dead, with the end.
+  Z.CHECK.animalLife = (T, o) => {
+    if (!o) return 'no life'; if (o.none) return null; const a = ST.animal(o.id), y0 = ST.year(a.b), y1 = ST.year(a.d || a.gd || T.day); let y = y0;
+    if (!o.lines.length || o.lines[0].y !== y0) return 'the life of ' + a.n + ' does not start at the beginning';
+    for (const l of o.lines) { if (!l.t || /undefined|NaN|null/.test(l.t)) return 'the life of ' + a.n + ' reads “' + l.t + '”'; if (!l.y) continue; if (l.y < y || l.y > y1) return 'the life of ' + a.n + ' has ' + l.y + ' after ' + y; y = l.y; }
+    return a.d && !o.lines.some((l) => l.y === ST.year(a.d)) ? 'the life of ' + a.n + ' has no end' : null;
+  };
+  Z.LIST.push(['animalLife', (T, s, day) => Z.animalLife(T, anOf(T, s, day))]);
 })(typeof window !== 'undefined' ? (window.ST = window.ST || {}) : (global.ST = global.ST || {}));

@@ -19,7 +19,7 @@
   //   percent of what it should be, gray 0-100, stiff 0-3], ev the event it came by (kept; -1 long ago), w how it came
   //   (D.PETHOW), by who brought it, g the day it came, f the family whose litter it was from, hx up to 6 homes
   //   [household, from day], bo up to 4 [person, bond 0-100], pn the day it began to pine for its favorite (0: it doesn't),
-  //   tr its tricks.
+  //   tr its tricks (bits, D.TRICKB), tt who taught them, up to 3 [trick, person] (S13-B, D48).
   // The dead and the gone keep their name, homes and favorite person for 15 years, 150 at most.
   const GONEMAX = 150, ANMAX = 4, BOMAX = 4;
   D.PETHOW = { blizzard: 'the stray they took in during the blizzard', litter: 'from a litter out at a farm', shelter: 'from the shelter in Milford', porch: 'showed up on the porch one day and stayed', gift: 'a Christmas present', stray: 'a stray one of the kids brought home', bought: 'bought from a breeder in Milford', came: 'came to town with the family' };
@@ -96,7 +96,7 @@
   // Bold or timid, friendly or for one person only, lazy or wild: the breed leans one way, the hash decides.
   const temperOf = (T, uid, br) => { const lean = D.BREEDS[br][5]; let tm = 0; for (let j = 0; j < 3; j++) { const lo = 1 << (j * 2), hi = lo * 2, r = ST.hashK(T.seed, uid, 'temper', j), a = lean & lo ? 0.55 : lean & hi ? 0.1 : 0.27; tm |= r < a ? lo : r > 1 - (lean & hi ? 0.55 : lean & lo ? 0.1 : 0.27) ? hi : 0; } return tm; };
   const nameFor = (k, sx) => { const T = ST.T, used = {}; for (let i = 0; i < T.A.length; i++) { const a = T.A[i]; if (!a.d && a.hh >= -1) used[a.n] = 1; } const L = D.PETN[k][sx], free = L.filter((n) => !used[n]); return pick(free.length ? free : L); };
-  const mk = (T, o) => ({ i: T.ai, uid: 'a' + T.ai++, n: o.n, k: o.k, br: o.br, mx: o.mx, sx: o.sx, b: o.b, d: 0, hh: -1, gd: 0, ma: o.ma, pa: -1, tm: 0, fx: o.fx, sd: o.b, bd: [100, 0, 0], ev: o.ev, w: o.w, by: o.by, g: o.g, f: o.f, hx: [], bo: [], pn: 0, tr: 0 });
+  const mk = (T, o) => ({ i: T.ai, uid: 'a' + T.ai++, n: o.n, k: o.k, br: o.br, mx: o.mx, sx: o.sx, b: o.b, d: 0, hh: -1, gd: 0, ma: o.ma, pa: -1, tm: 0, fx: o.fx, sd: o.b, bd: [100, 0, 0], ev: o.ev, w: o.w, by: o.by, g: o.g, f: o.f, hx: [], bo: [], pn: 0, tr: 0, tt: [] });
   // Its life, set the day it comes: about as long as its kind lives, or cut short by an illness (about one in six).
   const lifeFor = (br, mx, b) => {
     const L = (D.BREEDS[br][3] + (mx ? 0.5 : 0)) * 365.25; let life = b + Math.round(L * (0.82 + (rnd() + rnd()) * 0.19)), il = 0;
@@ -155,6 +155,7 @@
   // people who like its kind; a chemistry nobody can explain; and it keeps clear of a drinker who yells.
   const target = (a, p, feed, one) => {
     const T = ST.T, y = age(p); let t = 28 + homeness(p) * 9 + (feed === p ? 17 : 0) + (a.k === 'dog' && X.rtHas(p, 'dog') ? 15 : 0) + (y >= 6 && y < 15 ? 10 : 0) + (y >= 5 ? (likes(p, a.k) ? 10 : NOPET(p) ? -14 : 0) : 0) + (a.by === p.id ? 8 : 0) + Math.floor(ST.hashK(T.seed, a.uid, p.id, 'bond') * 18);
+    for (let i = 0; i < a.tt.length; i++) if (a.tt[i][1] === p.id) t += 5; // (S13-B: every trick they worked at together)
     if (p.t[TR.temper] > 70 && p.drink >= 2) t -= 45;
     if (a.k !== 'dog') t -= 8;
     if (a.tm & 8 && one !== p.id) t = Math.round(t * 0.6);
@@ -213,18 +214,64 @@
       const kids = h.m.map(P).filter((p) => atHome(p, h) && age(p) >= 4 && age(p) < 13).sort((p, q) => ST.bondOf(a, q.id) - ST.bondOf(a, p.id)), kid = kids[0] || null; if (kid) x.g = comes(a, kid) ? 1 : 0;
       e = ev('putdown', kid ? [drv.id, kid.id] : [drv.id], { m: near ? 2 : 1, h: 10, c: c, x: x, f: 0 });
     } else { const w = dec1 || P(h.m[0]); e = ev('diedold', fav && fav !== w && atHome(fav, h) ? [w.id, fav.id] : [w.id], { m: loved && near ? 2 : 1, h: 6, c: c, x: x, f: 0 }); }
-    // Whoever loved it takes it hard (a loss of its own, p.pgl: [the animal, how deep, the day, its name]).
+    end(a, h, e, fav ? fav.id : dec1 ? dec1.id : h.m[0]);
+  };
+  // The end of a life, however it came (event e): whoever loved it takes it hard (a loss of its own, p.pgl: [the animal,
+  // how deep, the day, its name]), and it is buried out back. by: whose it was.
+  const end = (a, h, e, by) => {
+    const T = ST.T, C = ST.C;
     for (let i = 0; i < a.bo.length; i++) {
       const p = P(a.bo[i][0]), v = a.bo[i][1]; if (!atHome(p, h) || v < 40) continue; const d = Math.min(60, Math.round(20 + (v - 40) * 0.67));
       if (T.ei[e].m >= 2) ST.mem(p, e, v > 60 ? -2 : -1); else p.md = clamp(p.md - 9, -100, 100) | 0;
       if (v > 60) p.n[2] = Math.max(0, p.n[2] - 10);
       if (!p.pgl || p.pgl[1] < d) p.pgl = [a.i, d, C.day, a.n];
     }
-    a.d = C.day; bury(a, h, e, fav ? fav.id : dec1 ? dec1.id : h.m[0]); drop(a); thin(a);
+    a.d = C.day; bury(a, h, e, by); drop(a); thin(a);
   };
   X.anLast = lastDay; // (the tests)
+
+  // ---------- tricks, and the habit it never lost (S13-B, D48) ----------
+  D.TRICKB = { sit: 1, shake: 2, paper: 4, herd: 8, tree: 16, ride: 32 };
+  const TT = { 1: ' to sit, and it took all week.', 2: ' to shake and will show anyone who asks.', 4: ' to bring in the paper, most of it in one piece.', 8: ' to bring the animals in at night.', 16: ' to tree a coon.', 32: ' to ride in the truck without climbing in anybody’s lap.' };
+  X.taughtW = (a, bit) => '{0} taught ' + a.n + TT[bit];
+  const TREES = { beagle: 1, coonhound: 1 };
+  // What this dog could still learn from this person: herding needs a farm, treeing a coon a
+  // hound, and riding along a truck and somebody who drives it.
+  const could = (a, h, p, bit) => {
+    if (a.tr & bit) return false; const br = D.BREEDS[a.br][0], l = h.pl >= 0 ? ST.T.L[h.pl] : null;
+    return bit === 8 ? !!l && l.k === 'farm' : bit === 16 ? !!TREES[br] && age(p) >= 12 : bit === 32 ? !!h.truck && !p.nodrive && age(p) >= 16 : true;
+  };
+  const teaches = (p, h) => atHome(p, h) && !p.out && !p.ill && age(p) >= 8 && (age(p) < 18 || p.t[TR.kind] > 50);
+  const learn = (a, p, bit) => { a.tr |= bit; a.tt.push([bit, p.id]); for (let i = 0; i < a.bo.length; i++) if (a.bo[i][0] === p.id) a.bo[i][1] = Math.min(100, a.bo[i][1] + 5); };
+  const canLearn = (a) => a.k === 'dog' && a.tt.length < 3 && !a.fx.fl && ST.C.day - a.b > 90;
+  // Someone teaches the household's dog this trick (the 'taught the dog' moment, sim3.js): the dog, or null when it can't be.
+  X.teach = (h, p, bit) => { const a = ST.petOf(h, 'dog'); if (!a || !canLearn(a) || !teaches(p, h) || ST.bondOf(a, p.id) <= 50 || !could(a, h, p, bit)) return null; learn(a, p, bit); return a; };
+  // One dog's month: one time in twenty somebody it is close to teaches it something (a second trick half as often, a
+  // third a third, and an old dog hardly ever). On record in play only: a small moment, kept three weeks.
+  const tricks = (a, h) => {
+    if (!canLearn(a) || !ch(0.05 / (1 + a.tt.length))) return; const C = ST.C;
+    if (a.bd[2] > 0 && !ch(0.3)) return;
+    let p = null, v = 50; for (let i = 0; i < a.bo.length; i++) { const q = P(a.bo[i][0]); if (a.bo[i][1] > v && teaches(q, h)) { p = q; v = a.bo[i][1]; } } if (!p) return;
+    const L = []; for (const k in D.TRICKB) if (could(a, h, p, D.TRICKB[k])) L.push(D.TRICKB[k]); if (!L.length) return;
+    const bit = L[ri(L.length)]; learn(a, p, bit);
+    if (!ST.coarse) ev('moment', [p.id], { m: 1, h: 16 + (C.day % 3), c: [root(a, h)], x: { t: X.taughtW(a, bit), c: 'family', an: a.i, tr: bit } });
+  };
+  // The simulation reads this. Any change here changes towns: raise ST.SIM.
+  // The one habit no dog ever loses, from the hash and the breed: 'cars', 'howl', 'dig' or 'shoes'. '' for a cat or a horse.
+  const HABITS = ['cars', 'howl', 'dig', 'shoes'], LEAN = { beagle: 1, coonhound: 1, setter: 1, terrier: 2, dachshund: 2, lab: 3, 'golden retriever': 3, collie: 0, 'border collie': 0, heeler: 0, shepherd: 0 };
+  ST.habitOf = (a) => { if (a.k !== 'dog') return ''; const T = ST.T, ln = LEAN[D.BREEDS[a.br][0]]; return ln != null && ST.hashK(T.seed, a.uid, 'habit1') < 0.3 ? HABITS[ln] : HABITS[Math.floor(ST.hashK(T.seed, a.uid, 'habit') * 4)]; };
+  // A dog that chases cars: about one a town every few years is hit, twice as often out where the trucks go fast (the farms
+  // on the county road and Mill Rd; nobody lives on Route 9 itself), half as often while the town has a leash law.
+  const FASTRD = { 'the county road': 2, 'Mill Rd': 2, 'Route 9': 2 };
+  const chase = (a, h, l) => {
+    const T = ST.T, C = ST.C; if (a.k !== 'dog' || !l || a.fx.fl || C.day - a.b < 150 || ST.habitOf(a) !== 'cars' || !ch((FASTRD[l.st] || 1) * (T.flags.leash ? 0.5 : 1) / 400)) return false;
+    const fv = P(ST.favOf(a)), w = fv && atHome(fv, h) ? fv : ST.feeder(h) || P(h.m[0]), near = !ST.coarse || C.day > T.start - 3650;
+    const e = ev('hitbycar', [w.id], { m: near ? 2 : 1, h: 15 + (C.day % 4), c: [root(a, h)], x: { n: a.n, a: a.k, an: a.i, sx: a.sx, yrs: Math.floor((C.day - a.b) / 365.25), br: a.br, mx: a.mx, st: l.st }, f: 0 });
+    end(a, h, e, w.id); return true;
+  };
+  X.anChase = chase; X.anTricks = tricks; // (the tests)
   ST.hook('hh', (h) => {
-    const T = ST.T, C = ST.C;
+    const T = ST.T, C = ST.C; if (h.gone || !h.m.length) return; // (the last one left earlier this same day: ST.anLeft has its animals)
     if (h.an.length) for (let i = h.an.length - 1; i >= 0; i--) {
       const a = ST.animal(h.an[i]); if (!a) { h.an.splice(i, 1); continue; }
       const l = h.pl >= 0 ? T.L[h.pl] : null;
@@ -235,6 +282,7 @@
         ev('failing', [w.id], { m: 1, h: 20, c: [root(a, h)], x: { n: a.n, a: a.k, an: a.i, sx: a.sx, il: a.fx.il ? 1 : 0, br: a.br, v: Math.floor(ST.hashK(T.seed, a.uid, 'how') * 3) } });
       }
       if (C.day >= a.fx.life) { lastDay(a, h); continue; }
+      if (a.k === 'dog') { if (chase(a, h, l)) continue; tricks(a, h); }
       if (a.k !== 'horse' && ch(0.003)) { const f = P(T.live[ri(T.live.length)]); if (f.hh !== h.i && age(f) > 8) { ev('pet', [h.m[0], f.id], { m: 1, h: 17, x: { k: 'found', n: a.n, a: a.k, an: a.i, sx: a.sx } }); h.m.map(P).forEach((p) => ST.bump(p, f, 8, 8)); } }
     }
     want(h);
@@ -298,7 +346,7 @@
 
   // ---------- old saves (T.v 19) ----------
   // Every pet of a household becomes one of T.A: its breed, temper and days from the hash, never the dice.
-  const init19 = X.init; X.init = (T) => { init19(T); T.A = []; T.ai = 0; };
+  const init19 = X.init; X.init = (T) => { init19(T); T.A = []; T.ai = 0; T.fa = []; }; // (T.fa: the animals the player follows, S13-B; display only, never read here)
   const fromPet = (T, h, x, j) => {
     const H = (k) => ST.hashK(T.seed, h.i, 'pet', j, x.n, k), k = x.k === 'cat' ? 'cat' : 'dog', B = D.BREEDS, dj = dec(ST.year(x.b)); let s = 0, br = -1; for (let i = 0; i < B.length; i++) if (B[i][1] === k) s += B[i][7][dj]; let r = H('breed') * s; for (let i = 0; i < B.length && br < 0; i++) if (B[i][1] === k && (r -= B[i][7][dj]) < 0) br = i; if (br < 0) br = B.findIndex((b) => b[1] === k);
     const mx = k === 'dog' && H('mix') < 0.6 ? 1 : 0, sx = B[br][0] === 'calico' ? 'f' : D.PETN[k].f.indexOf(x.n) >= 0 && D.PETN[k].m.indexOf(x.n) < 0 ? 'f' : D.PETN[k].m.indexOf(x.n) >= 0 && D.PETN[k].f.indexOf(x.n) < 0 ? 'm' : H('sex') < 0.5 ? 'm' : 'f';
@@ -310,7 +358,8 @@
     T.A.push(a); h.an.push(a.i);
   };
   X.VSTEP[19] = (T) => {
-    if (!T.A) { T.A = []; T.ai = 0; }
+    if (!T.A) { T.A = []; T.ai = 0; } if (!T.fa) T.fa = [];
+    T.A.forEach((a) => { if (!a.tt) a.tt = []; });
     T.H.forEach((h) => { if (!h.an) h.an = []; const old = h.pets; if (old === undefined) return; h.pets = undefined; if (!h.gone && h.m.length) old.forEach((x, j) => fromPet(T, h, x, j)); });
     // A family staying with kin while its house is fixed: its animals by their numbers.
     (T.todo || []).forEach((t) => { if (t.k !== 'rebuild' || !t.pets) return; const kh = T.H[t.kh]; t.pets = kh && !kh.gone ? ST.petsOf(kh).filter((a) => t.pets.indexOf(a.n) >= 0).map((a) => a.i) : []; });

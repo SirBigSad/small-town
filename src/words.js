@@ -2296,10 +2296,11 @@
   const DAYN = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
   W.groupNews = (evs, follow) => {
     const fol = follow || [], list = (evs || []).filter((e) => e && !W.hushed(e));
-    const yours = list.filter((e) => e.w.some((id) => fol.indexOf(id) >= 0));
+    // (S13-B: and the ones about an animal you follow; an: the card says so.)
+    const yours = list.filter((e) => W.anEv(e) || e.w.some((id) => fol.indexOf(id) >= 0));
     const rest = list.filter((e) => yours.indexOf(e) < 0);
     const by = {}; rest.forEach((e) => { const g = groupOf(e); if (g) (by[g] = by[g] || []).push(e); });
-    const out = yours.map((e) => ({ key: 'y' + e.i, kind: 'one', yours: true, e: e, evs: [e], pose: W.poseFor(e) }));
+    const out = yours.map((e) => ({ key: 'y' + e.i, kind: 'one', yours: true, an: W.anEv(e) && !e.w.some((id) => fol.indexOf(id) >= 0), e: e, evs: [e], pose: W.poseFor(e) }));
     const put = {};
     rest.forEach((e) => {
       const g = groupOf(e);
@@ -2404,7 +2405,7 @@
     if (item.kind === 'one' && item.e.k === 'repaved') return { text: item.e.w.length && item.e.x && item.e.x.nw ? v('repaved2', ['Funny which street got done first.', 'It helps to have a council member on your street.']) : v('repaved', ['Smooth road at last.', 'No more potholes on that one.']), pose: item.e.w.length && item.e.x && item.e.x.nw ? 'squint' : 'cheer' };
     if (item.kind === 'one' && item.e.k === 'heightmarks') return { text: v('heightmarks', ['Houses remember.', 'Somebody grew up in that kitchen.']), pose: 'talk' };
     // The animals (S13-A, D51, D45).
-    if (item.kind === 'one' && (item.e.k === 'diedold' || item.e.k === 'putdown')) return { text: item.e.x.a === 'dog' ? 'Good dog. The best.' : item.e.x.a === 'cat' ? 'That was a good cat.' : 'That was a good horse.', pose: 'sad' };
+    if (item.kind === 'one' && (item.e.k === 'diedold' || item.e.k === 'putdown' || item.e.k === 'hitbycar')) return { text: item.e.x.a === 'dog' ? 'Good dog. The best.' : item.e.x.a === 'cat' ? 'That was a good cat.' : 'That was a good horse.', pose: 'sad' };
     if (item.kind === 'one' && item.e.k === 'foundgrave') return { text: v('foundgrave', ['Somebody loved that one.', 'Leave the cross where it is. That’s what I’d do.']), pose: 'talk' };
     if (item.kind === 'one' && item.e.k === 'pining') return { text: v('pining', ['They know. They always know.', 'Somebody sit with that one a while.']), pose: 'sad' };
     if (item.kind === 'one' && item.e.k === 'failing') return { text: v('failing', ['Be gentle with that one.', 'Old friends go slow.']), pose: 'sad' };
@@ -2617,6 +2618,43 @@
     if (T.day - a.b < 300) return 'Still a ' + ST.animalKind(a) + ', and into everything';
     return f ? f.fn + (a.k === 'horse' ? '’s horse, really' : '’s shadow around the house') : '';
   };
+  // ---- a dog's page you can follow, tricks and the habit it never lost (S13-B, D44, D48) ----
+  // The animals the player follows (T.fa), and whether an event is about one of them.
+  W.folAnimals = () => (ST.T.fa || []).map((i) => ST.animal(i)).filter(Boolean);
+  W.anEv = (e) => !!(e && e.x && e.x.an != null && (ST.T.fa || []).indexOf(e.x.an) >= 0);
+  // What it knows and who taught it: "shake (Owen taught him) and sit (Ann taught him)".
+  const TRICKW = { 1: 'sit', 2: 'shake', 4: 'bring in the paper', 8: 'bring the animals in', 16: 'tree a coon', 32: 'ride in the truck' };
+  W.trickW = (bit) => TRICKW[bit];
+  W.tricks = (a) => (a.tt || []).map((t) => TRICKW[t[0]] + (P(t[1]) ? ' (' + P(t[1]).fn + ' taught ' + ST.apro(a, 'him') + ')' : ''));
+  // The one habit no dog ever loses. The noon whistle is the mill's, while there is one.
+  W.habit = (a) => { const T = ST.T, k = ST.habitOf(a); return k === 'cars' ? 'chasing the mail truck' : k === 'howl' ? 'howling at the ' + (T.flags.millClosed ? 'church bell' : 'noon whistle') : k === 'dig' ? 'digging up the flower bed' : k === 'shoes' ? 'stealing shoes, always the left one' : ''; };
+  // One stretch of its day (ST.Z.aday) in words that fit after "is": "at the window, waiting for Ann".
+  const DEN = ['behind the diner', 'under the loading dock at the mill', 'down by the creek bridge', 'in the shed behind the church'];
+  W.anWords = (a, b) => {
+    const p = b.w >= 0 ? P(b.w) : null, n = p ? p.fn : '', his = ST.apro(a, 'his'), v = b.v || 0;
+    switch (b.k) {
+      case 'walk': return 'out on the walk with ' + n;
+      case 'ride': return 'riding along with ' + n + ', and waiting in the truck';
+      case 'window': return a.k === 'horse' ? 'at the gate, waiting for ' + n : a.k === 'cat' ? 'in the window, waiting for ' + n : 'waiting at the window for ' + n;
+      case 'bed': return a.k === 'horse' ? 'standing asleep in the barn' : p ? 'asleep on the foot of ' + n + '’s bed' : ['asleep by the back door', 'asleep on the good chair', 'asleep on the rug in the hall'][v % 3];
+      case 'eat': return a.k === 'horse' ? 'at the feed bucket' : p ? 'getting breakfast from ' + n : 'having breakfast';
+      case 'supper': return a.k === 'horse' ? 'waiting by the barn door for supper' : a.k === 'cat' ? 'under the supper table, pretending not to beg' : 'under the supper table, hoping';
+      case 'rest': return a.k === 'horse' ? 'standing in the barn, resting' : ['lying by the stove', 'asleep in the warm spot by the wall', 'lying where ' + ST.apro(a, 'he') + ' can see the door'][v % 3];
+      case 'with': return a.k === 'horse' ? 'at the fence with ' + n : (a.k === 'cat' ? ['on ' + n + '’s lap', 'asleep next to ' + n, 'sitting on whatever ' + n + ' is trying to read'] : ['following ' + n + ' from room to room', 'asleep on ' + n + '’s feet', 'out in the yard with ' + n])[v % 3];
+      case 'den': return a.k === 'cat' ? ['asleep under somebody’s porch', 'around the back of Main St', 'watching the street from a wall'][v % 3] : 'asleep ' + DEN[Math.floor(ST.hashK(ST.T.seed, a.uid, 'den') * 4)];
+      case 'roam': return a.k === 'cat' ? 'out hunting' : ['going from back door to back door', 'nosing around behind the diner', 'trotting along the county road'][v % 3];
+      default: return (a.k === 'horse' ? ['grazing', 'standing at the fence', 'rolling in the dust'] : a.k === 'cat' ? ['asleep on the windowsill', 'out back, hunting', 'asleep on the clean laundry'] : ['asleep in the sun', 'chewing on something ' + ST.apro(a, 'he') + ' shouldn’t', 'watching the street', 'keeping an eye on ' + his + ' yard'])[v % (a.k === 'dog' ? 4 : 3)];
+    }
+  };
+  // What it is doing right now, as a sentence without the stop: "Biscuit is waiting at the window for Ann".
+  // doing: only the last part ("Waiting at the window for Ann"), for a row that has its name.
+  W.animalAt = (a, now, doing) => { if (a.d || a.hh < -1 || !ST.Z || !ST.Z.aday) return W.animalNow(a); const d = ST.Z.aday(ST.T, a, now.day), b = d.blocks.find((x) => now.hour >= x.from && now.hour < x.to); return !b ? W.animalNow(a) : doing ? cap(W.anWords(a, b)) : (a.n || 'The stray') + ' is ' + W.anWords(a, b); };
+  // Animals by name, for the search on the People tab: the ones here first, then the gone, the latest first. all: by breed and kind too.
+  W.matchAnimals = (q, all) => {
+    const qs = words(q); if (!qs.length) return []; const rank = (a) => (a.d ? 3 : a.hh < -1 ? 2 : a.hh < 0 ? 1 : 0);
+    return (ST.T.A || []).filter((a) => { const w = words(a.n), x = all ? w.concat(words(ST.breedW(a)), [a.k]) : w; return (all || a.n) && qs.every((s) => x.some((t) => t.indexOf(s) === 0)); }).sort((a, b) => rank(a) - rank(b) || b.d - a.d || b.gd - a.gd || (a.n < b.n ? -1 : a.n > b.n ? 1 : a.i - b.i));
+  };
+
   // The animals whose favorite someone is (the person page), here and in their own home.
   W.favOfPets = (p) => { const h = ST.HH(p); return p.d || p.aw || !h ? [] : ST.petsOf(h).filter((a) => ST.favOf(a) === p.id && ST.bondOf(a, p.id) > 25); };
   // An animal someone is still missing (p.pgl): its name, the year and whether the town still has a page for it.
@@ -2808,7 +2846,7 @@
     let best = null, bv = -1;
     for (let i = T.E.length - 1; i >= 0 && T.E[i].i > from; i--) {
       const x = T.E[i]; if (x.m < 2 || !ok(x)) continue;
-      const v = x.m * 10 + (x.k === 'worldday' ? 6 : 0) + ((follow || []).length && x.w.some((id) => follow.indexOf(id) >= 0) ? 15 : 0);
+      const v = x.m * 10 + (x.k === 'worldday' ? 6 : 0) + ((follow || []).length && x.w.some((id) => follow.indexOf(id) >= 0) || W.anEv(x) ? 15 : 0);
       if (v > bv) { bv = v; best = x; }
     }
     return best;

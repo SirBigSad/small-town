@@ -1,4 +1,4 @@
-// Small Town: the pages for what isn't a person (S13-A: an animal). Display only: never rolls the dice, never writes the town.
+// Small Town: the pages for what isn't a person (S13: an animal). Display only: never rolls the dice, never writes the town.
 (function (ST) {
   'use strict';
   const P = ST.P, UI = ST.UI, W = ST.W, esc = UI.esc;
@@ -9,7 +9,8 @@
   const aface = ST.UI.animalFace = (a, size) => '<span class="face noring' + (a.d || a.hh < -1 ? ' gone' : '') + '" style="--sz:' + size + 'px;--mood:transparent">' + ST.Faces.animal(a, size) + '</span>';
   const ageW = (a) => { const n = ST.animalAge(a); return n < 1 ? 'A ' + ST.animalKind(a) : n + (n === 1 ? ' year old' : ' years old'); };
   // A row: the face, the name, "9, yellow lab mix", and one thing about it now.
-  const arow = (a, sub) => ST.LOOK.row({ act: 'animal', arg: a.i, face: aface(a, 40), title: esc(a.n || 'A stray'), sub: esc((ST.animalAge(a) < 1 ? cap(ST.animalKind(a)) : ST.animalAge(a)) + ', ' + ST.breedW(a) + (sub ? ' · ' + sub : '')) });
+  // line: that instead ("Waiting at the window for Ann", on Today).
+  const arow = (a, sub, line) => ST.LOOK.row({ act: 'animal', arg: a.i, face: aface(a, 40), title: esc(a.n || 'A stray'), sub: esc(line ? line : (ST.animalAge(a) < 1 ? cap(ST.animalKind(a)) : ST.animalAge(a)) + ', ' + ST.breedW(a) + (sub ? ' · ' + sub : '')) });
   UI.animalRow = arow;
   // The animals of a household (its page).
   UI.animalsCard = (A, h) => { const L = ST.petsOf(h); return L.length ? ST.LOOK.label('Animals', L.length > 1 ? L.length : null) + '<div class="list boxed">' + L.map((a) => arow(a, W.animalNow(a))).join('') + '</div>' : ''; };
@@ -19,27 +20,65 @@
     return ST.LOOK.label('Animals at home') + '<div class="list boxed">' + L.slice(0, 4).map((a) => arow(a, fav.indexOf(a) >= 0 ? a.n + '’s favorite person is ' + p.fn : '')).join('') + (m ? ST.LOOK.row({ act: m.i >= 0 ? 'animal' : 'hh', arg: m.i >= 0 ? m.i : h.i, icon: 'heart', title: esc(m.t), sub: esc(m.sub) }) : '') + '</div>';
   };
 
-  // ---------- one animal ----------
+  // ---------- one animal (S13-B, D44) ----------
+  // Now: this hour, a day with it, what it is like and who it lives with. Life: its people, its body, its tricks, its homes
+  // and the whole of it written out. Family: its mother, its litter and its young.
+  const TABS = { now: 1, life: 1, fam: 1 };
   UI.animal = (A) => {
-    W.use(A); const T = ST.T, LOOK = ST.LOOK, a = ST.animal(+A.V.arg), label = LOOK.label;
+    W.use(A); const T = ST.T, V = A.V, LOOK = ST.LOOK, a = ST.animal(+V.arg), now = A.now();
     if (!a) return LOOK.topbar({ back: true, eye: 'Animals', title: 'Forgotten' }) + '<div class="note">It was a long time ago. Nobody keeps a page for this one anymore.</div>';
-    const h = a.hh >= 0 ? T.H[a.hh] : null, gone = !!a.d || a.hh < -1, He = ST.apro(a, 'He'), now = W.animalNow(a);
+    const gone = !!a.d || a.hh < -1, tab = TABS[V.tab] ? V.tab : 'now', fol = (T.fa || []).indexOf(a.i) >= 0, nw = W.animalNow(a), him = ST.apro(a, 'him');
     let o = LOOK.topbar({ back: true, eye: (a.d ? ST.year(a.b) + ' to ' + ST.year(a.d) : ageW(a)) + ' · ' + cap(ST.breedW(a)), title: a.n || 'A stray', small: (a.n || '').length > 12 });
-    o += '<div class="ph">' + aface(a, 104) + (now ? '<div class="sub">' + esc(now) + '.</div>' : '') + (a.n ? '<div class="sub faint">' + esc(cap(ST.petFrom(a) || 'nobody remembers how ' + ST.apro(a, 'he') + ' came')) + '</div>' : '') + '</div>';
-    if (h && !gone) o += '<div class="list boxed">' + LOOK.row({ act: 'hh', arg: h.i, icon: 'home', title: 'Lives with the ' + esc(ST.hhName(h)) + ' household', sub: h.pl >= 0 ? esc(ST.plName(T.L[h.pl]).replace(/^./, (c) => c.toUpperCase())) + ' on ' + esc(T.L[h.pl].st) : '' }) + '</div>';
-    // What it is like, and its body as anyone could see it.
-    o += label('What ' + ST.apro(a, 'he') + (gone ? ' was' : '’s') + ' like') + '<div class="card">' + kv('Temper', esc(cap(W.temper(a)))) + (gone ? '' : W.animalBody(a).map((x) => kv(esc(x[0]), esc(x[1]))).join('')) + '</div>';
+    o += '<div class="ph">' + aface(a, 104) + (nw ? '<div class="sub">' + esc(nw) + '.</div>' : '') + (a.n ? '<div class="sub faint">' + esc(cap(ST.petFrom(a) || 'nobody remembers how ' + ST.apro(a, 'he') + ' came')) + '</div>' : '')
+      + (gone && !fol ? '' : '<div class="acts">' + btn('fanimal', a.i, 'btn ' + (fol ? 'following' : 'primary'), LOOK.icon('heart', fol ? 'sm heart-fill' : 'sm') + '<span>' + (fol ? 'Following' : 'Follow') + '</span>', (fol ? 'Stop following ' : 'Follow ') + (a.n || 'this stray')) + '</div>') + '</div>';
+    o += LOOK.seg('tab', [['now', gone ? 'About' : 'Now'], ['life', 'Life'], ['fam', 'Family']], tab);
+    return o + (tab === 'life' ? lifeTab(A, a, gone) : tab === 'fam' ? famTab(a) : nowTab(A, a, now, gone, him));
+  };
+  // One stretch of its day: the hour, the words, the place to tap when it is out.
+  const dayRow = (a, b, d, now) => {
+    const T = ST.T, cur = d.day === now.day && now.hour >= b.from && now.hour < b.to, out = b.pl >= 0 && b.pl !== d.home, l = out ? T.L[b.pl] : null;
+    return '<div class="drow' + (cur ? ' cur' : '') + '"><span class="t">' + ST.clock(b.from) + '</span><span class="w">' + esc(cap(W.anWords(a, b))) + (l ? (b.k === 'ride' ? ' outside ' : ' at ') + btn('place', l.i, 'nm', esc(ST.plName(l, d.day))) : '') + '</span></div>';
+  };
+  const nowTab = (A, a, now, gone, him) => {
+    const T = ST.T, LOOK = ST.LOOK, label = LOOK.label, h = a.hh >= 0 ? T.H[a.hh] : null, He = ST.apro(a, 'He'), he = ST.apro(a, 'he'), V = A.V; let o = '';
+    if (!gone && ST.Z && ST.Z.aday) {
+      const cur = ST.Z.aday(T, a, now.day); if (!cur.none) o += '<div class="card rightnow"><div class="eyebrow live-line"><span class="dot live"></span>Right now</div><p class="ctext ink">' + esc(W.animalAt(a, now)) + '.</p></div>';
+      // A day with it: today or one of the last six, the same hours as its people's own days.
+      const pick = W.dayPick({ b: a.b, arr: a.hx.length ? a.hx[0][1] : a.b }, now.day), off = V.adday && V.adday[0] === a.i ? V.adday[1] : 0, sel = pick.find((x) => x[0] === off) || pick[0];
+      if (sel) { const d = ST.Z.aday(T, a, sel[2]); if (d.blocks.length) o += label('A day with ' + esc(a.n || him)) + (pick.length > 1 ? LOOK.chips(pick.map((x) => [a.i + ':' + x[0], x[1]]), a.i + ':' + sel[0], 'adpick', 'slide scrollx fade-r') : '') + '<div class="card dstrip">' + d.blocks.filter((b) => b.to > 6).map((b) => dayRow(a, b.from < 6 ? Object.assign({}, b, { from: 6 }) : b, d, now)).join('') + '</div>'; }
+    }
+    const hb = W.habit(a), body = gone ? [] : W.animalBody(a), bad = body.filter((x) => /failing$/.test(x[0]));
+    o += label('What ' + he + (gone ? ' was' : '’s') + ' like') + '<div class="card">' + kv('Temper', esc(cap(W.temper(a)))) + (hb ? kv('Never stopped', esc(cap(hb))) : '') + bad.map((x) => kv(esc(x[0]), esc(x[1]))).join('') + '</div>';
+    const f = ST.P(ST.favOf(a)); if (f && ST.bondOf(a, f.id) > 5) o += label(gone ? He + ' loved best' : 'The favorite') + '<div class="list boxed">' + ST.LOOK.row({ act: 'person', arg: f.id, face: LOOK.face(f, 40, { ring: false }), title: esc(ST.full(f)), sub: esc(gone ? 'Nobody else came close' : W.bondWord(ST.bondOf(a, f.id)) + (a.pn ? '. ' + He + ' still waits' : '')) }) + '</div>';
+    if (h && !gone) o += label('Home') + '<div class="list boxed">' + LOOK.row({ act: 'hh', arg: h.i, icon: 'home', title: 'Lives with the ' + esc(ST.hhName(h)) + ' household', sub: h.pl >= 0 ? esc(cap(ST.plName(T.L[h.pl]))) + ' on ' + esc(T.L[h.pl].st) : '' }) + '</div>';
+    return o + '<p class="hint">' + (gone ? '' : 'The day is worked out from where ' + ST.apro(a, 'his') + ' people really were. ') + 'Looking never changes the town.</p>';
+  };
+  const lifeTab = (A, a, gone) => {
+    const T = ST.T, LOOK = ST.LOOK, label = LOOK.label, He = ST.apro(a, 'He'), he = ST.apro(a, 'he'); let o = '';
+    // The whole of it, written out.
+    const lf = ST.Z && ST.Z.animalLife ? ST.Z.animalLife(T, a) : null; if (lf && lf.lines.length) o += label(gone ? 'A whole life' : 'The story so far') + '<div class="card"><p class="digest">' + esc(lf.lines.map((x) => x.t).join(' ')) + '</p></div>';
     // The people it loves, the most first (D45). The dead and the gone keep only the one.
     const bo = a.bo.filter((b) => P(b[0]) && b[1] > 5).slice().sort((x, y) => y[1] - x[1]), fav = ST.favOf(a);
-    if (bo.length) o += label(gone ? He + ' loved best' : 'Who ' + ST.apro(a, 'he') + ' loves') + '<div class="list boxed">' + bo.slice(0, gone ? 1 : 4).map((b) => { const p = P(b[0]); return LOOK.row({ act: 'person', arg: p.id, face: LOOK.face(p, 40, { ring: false }), title: esc(ST.full(p)), sub: esc((b[0] === fav && !gone ? 'The favorite. ' : '') + (gone ? 'Nobody else came close' : W.bondWord(b[1]))) + (b[0] === fav && a.pn && !gone ? '. ' + He + ' still waits' : '') }); }).join('') + '</div>';
-    // Family, as far as anyone knows (a mother from a farm litter), and its young still on record.
-    const ma = a.ma >= 0 ? ST.animal(a.ma) : null, pups = T.A.filter((x) => x.ma === a.i || x.pa === a.i);
-    if (ma || pups.length) o += label('Family') + '<div class="list boxed">' + (ma ? arow(ma, 'mother') : '') + pups.slice(0, 6).map((x) => arow(x, x.sx === 'm' ? 'son' : 'daughter')).join('') + '</div>';
+    if (bo.length) o += label(gone ? He + ' loved best' : 'Who ' + he + ' loves') + '<div class="list boxed">' + bo.slice(0, gone ? 1 : 4).map((b) => { const p = P(b[0]); return LOOK.row({ act: 'person', arg: p.id, face: LOOK.face(p, 40, { ring: false }), title: esc(ST.full(p)), sub: esc((b[0] === fav && !gone ? 'The favorite. ' : '') + (gone ? 'Nobody else came close' : W.bondWord(b[1]))) + (b[0] === fav && a.pn && !gone ? '. ' + He + ' still waits' : '') }); }).join('') + '</div>';
+    // What it learned, and who had the patience (D48).
+    const tr = W.tricks(a), hb = W.habit(a);
+    if (a.k === 'dog') o += label(gone ? 'What ' + he + ' knew' : 'What ' + he + ' knows') + '<div class="card">' + kv(gone ? 'Knew' : 'Knows', tr.length ? esc(ST.list(tr)) : 'Nothing anybody taught ' + ST.apro(a, 'him')) + kv('Never stopped', esc(cap(hb))) + '</div>';
+    if (!gone) o += label('In the body') + '<div class="card">' + W.animalBody(a).map((x) => kv(esc(x[0]), esc(x[1]))).join('') + '</div>';
     // Its homes, first to last.
     const hx = a.hx.filter((x) => x[0] >= 0 || x[0] === -1); if (hx.length > 1) o += label('Homes') + '<div class="card">' + hx.map((x) => { const q = x[0] >= 0 ? T.H[x[0]] : null, m = q && !q.gone && q.m.length ? 'The ' + ST.hhName(q) + ' household' : q ? (T.P.find((p) => p.hh === q.i) ? 'The ' + ST.hhName(q) + ' household' : 'A family that isn’t here anymore') : 'On ' + ST.apro(a, 'his') + ' own'; return kv('Since ' + ST.year(x[1]), esc(m)); }).join('') + '</div>';
     // What is on record about it, the newest first.
     const evs = T.E.filter((e) => e.x && e.x.an === a.i && ST.visible(e, A.now())).slice(-12).reverse();
     if (evs.length) o += label('On record') + '<div class="list">' + evs.map((e) => UI.erow(e, A.now(), true)).join('') + '</div>';
     return o;
+  };
+  // A small tree: mother and father over it and its litter, its own young below. As far as anyone knows.
+  const famTab = (a) => {
+    const T = ST.T, get = (i) => (i >= 0 ? ST.animal(i) : null), ma = get(a.ma), pa = get(a.pa), He = ST.apro(a, 'He'), sib = ma ? T.A.filter((x) => x !== a && x.ma === a.ma).slice(0, 8) : [], kids = T.A.filter((x) => x.ma === a.i || x.pa === a.i).slice(0, 12);
+    const near = (x) => Math.abs(x.b - a.b) < 60, node = (x, w) => btn('animal', x.i, 'annode' + (x.d || x.hh < -1 ? ' gone' : ''), aface(x, 40) + '<b>' + esc(x.n || 'A stray') + '</b><small>' + esc(w) + '</small>', (x.n || 'A stray') + ', ' + w);
+    const me = '<span class="annode me">' + aface(a, 40) + '<b>' + esc(a.n || 'A stray') + '</b><small>' + (a.d ? ST.year(a.b) + ' to ' + ST.year(a.d) : 'born ' + ST.year(a.b)) + '</small></span>', bar = '<div class="genline" aria-hidden="true"></div>';
+    if (!ma && !pa && !kids.length) return '<div class="note">' + (a.w === 'litter' && a.f ? 'From the ' + esc(a.f) + ' litter. Nobody wrote down more than that.' : 'Nobody knows who ' + ST.apro(a, 'his') + ' mother was. ' + He + (a.d || a.hh < -1 ? ' had' : ' has') + ' no young in town.') + '</div>';
+    return '<div class="card antree">' + (ma || pa ? '<div class="anrow">' + (ma ? node(ma, 'mother') : '') + (pa ? node(pa, 'father') : '') + '</div>' + bar : '')
+      + '<div class="anrow">' + me + sib.map((x) => node(x, (near(x) ? '' : 'half ') + (x.sx === 'm' ? 'brother' : 'sister'))).join('') + '</div>' + (kids.length ? bar + '<div class="anrow">' + kids.map((x) => node(x, x.sx === 'm' ? 'son' : 'daughter')).join('') + '</div>' : '') + '</div>'
+      + (ma ? '' : '<p class="hint">Nobody knows who ' + ST.apro(a, 'his') + ' mother was.</p>');
   };
 })(typeof window !== 'undefined' ? (window.ST = window.ST || {}) : (global.ST = global.ST || {}));

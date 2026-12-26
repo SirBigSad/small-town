@@ -321,7 +321,7 @@
     V.stack.push({ screen: V.screen, arg: V.arg, tab: V.tab, talk: V.talk, more: V.more, gq: V.gq, scroll: screenEl.scrollTop });
     if (V.stack.length > 40) V.stack.shift();
     if (screen === 'catch') { V.ccard = 0; V.caught = false; }
-    V.screen = screen; V.arg = arg; V.more = null; V.gq = null; V.w2w = null; V.tipShown = null; if (screen === 'person') V.tab = 'now';
+    V.screen = screen; V.arg = arg; V.more = null; V.gq = null; V.w2w = null; V.tipShown = null; if (screen === 'person' || screen === 'animal') V.tab = 'now';
     closeSheet(); FX.page('push', screenEl); draw(true);
   }
   function tab(name) {
@@ -464,7 +464,7 @@
     if (c && V.screen === 'town') FX.roll(c, A.clockLine(n));
     else if (c && V.screen === 'map' && !scrubbing) c.textContent = A.mapLine(n);
     const typing = document.activeElement && document.activeElement.tagName === 'INPUT';
-    const live = (LIVE[V.screen] && !scrubbing) || (V.screen === 'person' && V.tab === 'now');
+    const live = (LIVE[V.screen] && !scrubbing) || ((V.screen === 'person' || V.screen === 'animal') && V.tab === 'now');
     // A new day always redraws, so the cards never describe yesterday. Never while a finger is down or a list is still moving.
     // The redraw is calm: only what changed is replaced. At the fast speeds, where a day flies by in seconds, it waits a little longer.
     if (changed) pending = true;
@@ -537,7 +537,7 @@
     if (S.saidK !== firstKey(T)) { S.said = []; S.saidK = firstKey(T); }
     T.min = d.getHours() * 60 + d.getMinutes();
     V.busy = false; V.hc = null; S.lastReal = Date.now(); S.seen = null; S.paused = false; S.keptId = null; V.away = null; V.awayRead = false; V.brokenSave = false; lastTick = Date.now();
-    ['pq', 'q', 'pf', 'ps', 'mf', 'mz', 'mzBack', 'mapScroll', 'pr', 'range', 'more', 'talk', 'wi', 'scrub', 'plan', 'chart', 'deck', 'deckSay', 'alertAsk', 'schip', 'justOpen', 'dday', 'cls', 'gf'].forEach((k) => { V[k] = null; }); V.open = {}; V.mapReset = 1; S.clk = 0; alm = null; lapseClear();
+    ['pq', 'q', 'pf', 'ps', 'mf', 'mz', 'mzBack', 'mapScroll', 'pr', 'range', 'more', 'talk', 'wi', 'scrub', 'plan', 'chart', 'deck', 'deckSay', 'alertAsk', 'schip', 'justOpen', 'dday', 'adday', 'cls', 'gf'].forEach((k) => { V[k] = null; }); V.open = {}; V.mapReset = 1; S.clk = 0; alm = null; lapseClear();
     if (land === 'hello') { const pr = deckPr(true); if (!pr.done) pr.ask = 1; saveSettings(); saveTown(); V.stack = []; V.screen = 'hello'; V.arg = null; closeSheet(); draw(true); haptic('confirm'); return; }
     saveSettings(); saveTown(); haptic('heavy'); tab('town'); toast(msg);
   }
@@ -611,6 +611,8 @@
     b.follow = (a.follow || []).filter(ok);
     const n = {}; Object.keys(a.notes || {}).forEach((id) => { if (ok(+id)) n[id] = a.notes[id]; }); if (Object.keys(n).length) b.notes = n;
     const pins = (a.pins || []).filter((i) => { const x = a.ei[i], y = b.ei[i]; return x && y && x.k === y.k && x.d === y.d && String(x.w) === String(y.w); }); if (pins.length) b.pins = pins;
+    // The animals too (S13-B), the ones already here that day.
+    b.fa = (a.fa || []).filter((i) => { const x = (a.A || []).find((y) => y.i === i), y = (b.A || []).find((z) => z.i === i); return !!x && !!y && x.uid === y.uid && x.n === y.n && x.b === y.b; });
     return b.follow.length;
   }
   A.keepMine = keepMine;
@@ -735,7 +737,7 @@
     const T = ST.T;
     clearAlerts(); lapseClear(); stash(); awake(false);
     if (T.min == null) T.min = 720;
-    ['pq', 'q', 'pf', 'ps', 'mf', 'mz', 'mzBack', 'mapScroll', 'pr', 'range', 'more', 'talk', 'wi', 'scrub', 'plan', 'chart', 'oldName', 'keptId', 'inFile', 'deck', 'deckSay', 'alertAsk', 'schip', 'justOpen', 'dday', 'cls', 'gf'].forEach((k) => { V[k] = null; }); V.open = {};
+    ['pq', 'q', 'pf', 'ps', 'mf', 'mz', 'mzBack', 'mapScroll', 'pr', 'range', 'more', 'talk', 'wi', 'scrub', 'plan', 'chart', 'oldName', 'keptId', 'inFile', 'deck', 'deckSay', 'alertAsk', 'schip', 'justOpen', 'dday', 'adday', 'cls', 'gf'].forEach((k) => { V[k] = null; }); V.open = {};
     V.mapReset = 1; V.brokenSave = false; V.away = null; V.awayRead = false; V.stack = []; V.hc = null; alm = null; themeKey = ''; S.keptId = null;
     S.lastReal = Date.now(); S.seen = null; lastTick = Date.now(); anchor();
     saveSettings(); saveTown(); firstBack(T); haptic('heavy'); tab('town'); toast(msg);
@@ -1217,6 +1219,7 @@
     // A person (p:<id>, wherever they are now) or a place, ringed on the map. Back returns here.
     // The day strip (S1.5-C): pick one of the last seven days ("id:days back"), open the whole day ("id:day"), or see
     // the Map at one hour of today ("id:hour"; the Map's clock goes back to that hour, or stays at now).
+    adpick: (a) => { const x = String(a).split(':').map(Number); V.adday = [x[0], x[1] || 0]; draw(false); },
     dpick: (a) => { const x = String(a).split(':').map(Number); V.dday = [x[0], x[1] || 0]; draw(false); },
     dayof: (a) => go('dayof', String(a)),
     daymap: (a) => {
@@ -1326,6 +1329,15 @@
       if (ST.W && ST.W.cache) ST.W.cache.clear();
       unsaved = true; draw(false);
       if (i < 0 && S.alerts == null && window.Native && Native.schedule) alertsOffer(ST.P(+a).fn); },
+    // Follow an animal (S13-B, D44): its day shows on Today. Twenty at most. The town never reads who you follow.
+    fanimal: (a) => {
+      const T = ST.T, x = ST.animal(+a); if (!x) return; const l = T.fa || (T.fa = []), i = l.indexOf(x.i), n = x.n || 'the stray';
+      if (i < 0 && l.length >= 20) { toast('You follow twenty animals already. Stop following one first.'); return; }
+      if (i >= 0) { l.splice(i, 1); haptic('tick'); toast('You don’t follow ' + n + ' anymore.'); }
+      else { l.unshift(x.i); haptic('confirm'); toast('Following ' + n + '. ' + ST.apro(x, 'His') + ' day will show on Today.'); if (V.screen !== 'town') { V.hasNew = true; tabEl.dataset.key = ''; drawTabbar(); } }
+      if (ST.W && ST.W.cache) ST.W.cache.clear();
+      unsaved = true; draw(false);
+      if (i < 0 && S.alerts == null && window.Native && Native.schedule) alertsOffer(n); },
     // The clock pill: the Time sheet (pause, speeds, skip ahead, time-lapse, what if, the weather).
     speed: () => openSheet(UI.timeSheet(A)),
     // The slow tip on Today (Y84): switch to the speed it suggests, or keep this one. Either way it never comes back.

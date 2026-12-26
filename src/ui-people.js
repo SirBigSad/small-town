@@ -49,6 +49,9 @@
     const sort = (UI.SORTS.find((x) => x[0] === s) || UI.SORTS[0])[1];
     const head = '<div class="list-label"><span><span class="num">' + list.length + '</span> ' + (q ? 'found' : list.length === 1 ? 'person' : 'people') + ' · <span class="faint">rings show mood</span></span>'
       + btn('sortsheet', null, 'link', esc(sort) + icon('down', 'xs'), 'Sort: ' + sort) + '</div>';
+    // Animals by name (S13-B, D44), and the ones you follow under their chip.
+    const ans = q && f === 'all' ? W.matchAnimals(q) : f === 'follow' && !q ? W.folAnimals() : [], anH = ans.length ? label(f === 'follow' ? 'Your animals' : 'Animals', ans.length) + '<div class="list boxed">' + ans.slice(0, 20).map((a) => UI.animalRow(a, W.animalNow(a))).join('') + '</div>' : '';
+    if (!list.length && anH) return anH;
     if (!list.length) return head + (f === 'follow' ? peek(A, 'You are not following anyone yet. Tap Follow on anyone’s page and they show up here and on Today.') : peek(A, q ? 'Nobody called that. Try a first name?' : 'Nobody here right now.'));
     // Old talk (S6-A): each row says what the town remembers ("Back in 1998: was drinking hard").
     const ot = f === 'g:oldtalk' ? W.oldTalk().by : null;
@@ -66,7 +69,7 @@
     // FX.lazy watches the marker at the end). In node, with no scrolling, the whole list is drawn.
     const shown = list.slice(0, cap), first = UI.LAZY && typeof IntersectionObserver !== 'undefined' ? Math.max(UI.LAZY, V.plaz || 0) : shown.length;
     lazyQ = { rest: shown.slice(first), row: row };
-    return h + '<div class="list boxed">' + shown.slice(0, first).map(row).join('') + (shown.length > first ? '<div class="lazysent" data-lazy="people" aria-hidden="true"></div>' : '') + '</div>' + (list.length > cap ? btn('pmore', null, 'wide', 'Show more') : '');
+    return h + '<div class="list boxed">' + shown.slice(0, first).map(row).join('') + (shown.length > first ? '<div class="lazysent" data-lazy="people" aria-hidden="true"></div>' : '') + '</div>' + (list.length > cap ? btn('pmore', null, 'wide', 'Show more') : '') + anH;
   };
   // The next rows for the People list as they come into view: { html, more }. V.plaz counts the rows drawn, so a redraw
   // (the clock's calm one included) draws as many again and the list never jumps back.
@@ -507,6 +510,8 @@
     ppl = ppl.filter((p, i) => i < 400);
     let h = '';
     if (ppl.length) h += LOOK.label('People', ppl.length) + '<div class="list boxed">' + ppl.slice(0, UI.lim(A, 12)).map((p) => { const why = r.why[p.id] || via[p.id]; return LOOK.personRow(p, { q: q, sub: why ? (why.length > 60 ? why.slice(0, 58) + '…' : why) : null }); }).join('') + '</div>' + UI.moreBtn(A, ppl.length, 12, 'people');
+    // An animal by its name or its breed (S13-B, D44).
+    { const ans = W.matchAnimals(q, true); if (ans.length) h += LOOK.label('Animals', ans.length) + '<div class="list boxed">' + ans.slice(0, 10).map((a) => UI.animalRow(a, W.animalNow(a))).join('') + '</div>'; }
     if (r.places.length) h += LOOK.label('Places', r.places.length) + '<div class="list boxed">' + r.places.slice(0, UI.lim(A, 8)).map((l) => LOOK.row({ act: 'place', arg: l.i, icon: 'pin', title: esc(ST.plName(l).replace(/^./, (c) => c.toUpperCase())), sub: ST.plKind(l) + ' · ' + esc(l.st) })).join('') + '</div>' + UI.moreBtn(A, r.places.length, 8, 'places');
     if (r.events.length) h += LOOK.label('Things that happened', r.events.length + (r.events.length >= r.cap ? '+' : '')) + '<div class="list">' + r.events.slice(0, UI.lim(A, 40)).map((e) => UI.erow(e, now, true)).join('') + '</div>' + UI.moreBtn(A, r.events.length, 40);
     return h || peek(A, 'Nobody called that. Try a first name?');

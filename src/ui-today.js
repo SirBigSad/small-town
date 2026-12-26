@@ -246,6 +246,8 @@
       return btn('person', p.id, 'pc-mini card', face(p, 48) + '<span class="nm">' + esc(ST.full(p)) + '</span>' + (m ? '<span class="md"><i style="--mood:' + LOOK.moodColor(m) + '"></i>' + esc(m.word) + '</span>' : '') + '<span class="mt">' + esc(line) + '</span>');
     }).join('') + btn('wheel', 'people', 'pc-mini add', '<span class="ico">' + icon('people') + '</span><span class="t-small">Find more people to follow</span>') + '</div>'
       : '<p class="hint">Follow anyone from their page and they live here, with what they are up to.</p>';
+    // Your animals (S13-B, D44): what each is doing this hour.
+    { const an = W.folAnimals(); if (an.length) h += label('Your animals', an.length) + '<div class="list boxed">' + an.map((a) => UI.animalRow(a, null, W.animalAt(a, now, true))).join('') + '</div>'; }
     h += UI.storiesCard(A) + UI.pinCard(A) + UI.meetRow(A);
     if (c.dow === 0 && (T.follow || []).length) h += '<div class="list boxed">' + LOOK.row({ act: 'go', arg: 'recap', icon: 'star', iconCls: 'gold', title: 'Your Sunday recap is ready', sub: 'The week for your ' + T.follow.length + (T.follow.length === 1 ? ' person' : ' people') + '.' }) + '</div>';
     // right now around town: the almanac, then who is up to something, then today in numbers
@@ -269,7 +271,7 @@
     const T = ST.T, now = A.now(), V = A.V; let r = V.range || (V.away ? 'visit' : 'week');
     if (r === 'visit' && !V.away) r = 'day';
     const from = r === 'day' ? { day: now.day, hour: -1 } : { day: now.day - (r === 'year' ? 365 : r === 'month' ? 30 : 7), hour: 0 };
-    const evs = r === 'visit' ? UI.awayEvents(A) : T.E.filter((e) => after(e, from) && ST.visible(e, now) && e.m >= (r === 'day' ? 1 : 2) && !ST.dupe(e) && !W.hushed(e)).sort((a, b) => b.m - a.m || b.d - a.d || b.h - a.h);
+    const evs = r === 'visit' ? UI.awayEvents(A) : T.E.filter((e) => after(e, from) && ST.visible(e, now) && (e.m >= (r === 'day' ? 1 : 2) || W.anEv(e)) && !ST.dupe(e) && !W.hushed(e)).sort((a, b) => b.m - a.m || b.d - a.d || b.h - a.h);
     const all = W.groupNews(evs, T.follow || []);
     return { r: r, evs: evs, all: all, items: all.slice(0, UI.CARDS) };
   };
@@ -288,7 +290,7 @@
   UI.catchCard = (A, it, k, d, N) => {
     const now = A.now(), e = it.e, one = it.kind === 'one', who = one ? e.w.map(P).filter((p) => p && (ST.here(p) || p.d)).slice(0, 3) : [];
     let s = '<article class="pcard ccard ' + (one ? 'cone' : 'cgroup') + '" data-d="' + d + '" data-k="' + k + '" data-ev="' + it.evs.slice(0, 8).map((x) => x.i).join(',') + '"' + (d ? ' aria-hidden="true"' : '') + '><div class="pc-body">'
-      + '<div class="meta-line">' + (it.yours ? '<span class="tag yours">Your people</span>' : '') + (it.evs.every((x) => ST.cat(x) === ST.cat(e)) ? catTag(e) : '') + (it.kind === 'small' ? '' : '<span class="t-small faint">' + esc(when(it.evs.reduce((a, x) => (x.d > a.d || (x.d === a.d && x.h > a.h) ? x : a), e), now)) + '</span>') + '<span class="cnum t-small faint"><b class="num">' + (k + 1) + '</b> of ' + N + '</span></div><div class="cmain">';
+      + '<div class="meta-line">' + (it.yours ? '<span class="tag yours">Your ' + (it.an ? 'animals' : 'people') + '</span>' : '') + (it.evs.every((x) => ST.cat(x) === ST.cat(e)) ? catTag(e) : '') + (it.kind === 'small' ? '' : '<span class="t-small faint">' + esc(when(it.evs.reduce((a, x) => (x.d > a.d || (x.d === a.d && x.h > a.h) ? x : a), e), now)) + '</span>') + '<span class="cnum t-small faint"><b class="num">' + (k + 1) + '</b> of ' + N + '</span></div><div class="cmain">';
     if (one) {
       const hd = W.headline(e), tx = ST.text(e);
       s += '<h2>' + esc(hd) + '</h2>' + (W.plainNames(hd).replace(/\.$/, '') !== tx.replace(/\.$/, '') ? '<p class="ctext">' + textL(e) + '</p>' : '');
@@ -348,8 +350,9 @@
     const st = [['Born', n('birth')], ['Died', n('death')], ['Married', n('wedding')]];
     if (st.some((x) => x[1])) h += '<div class="stats">' + st.map((x) => '<div class="stat"><span class="lbl">' + x[0] + '</span><span class="big num">' + x[1] + '</span></div>').join('') + '</div>';
     h += '<div class="list boxed">' + LOOK.row({ act: 'go', arg: 'recap', icon: 'star', iconCls: 'gold', title: 'Weekly recap for your people', sub: 'What each of them did this week' }) + '</div>';
-    const yours = evs.filter((e) => e.w.some((id) => fol.indexOf(id) >= 0)), others = evs.filter((e) => yours.indexOf(e) < 0);
+    const mine = evs.filter((e) => W.anEv(e)), yours = evs.filter((e) => mine.indexOf(e) < 0 && e.w.some((id) => fol.indexOf(id) >= 0)), others = evs.filter((e) => yours.indexOf(e) < 0 && mine.indexOf(e) < 0);
     if (yours.length) h += label('Your people', yours.length) + '<div class="card tight"><div class="list">' + yours.slice(0, UI.lim(A, 30)).map((e) => UI.erow(e, now)).join('') + '</div></div>' + UI.moreBtn(A, yours.length, 30);
+    if (mine.length) h += label('Your animals', mine.length) + '<div class="card tight"><div class="list">' + mine.slice(0, UI.lim(A, 30)).map((e) => UI.erow(e, now)).join('') + '</div></div>' + UI.moreBtn(A, mine.length, 30); // (S13-B)
     const big = others.filter((e) => e.m >= 3), rest = others.filter((e) => e.m < 3);
     // No big news: said once. The story above already says so when there is one.
     if (big.length) h += label('Biggest stories', big.length) + '<div class="card tight"><div class="list">' + big.slice(0, UI.lim(A, 30)).map((e) => UI.erow(e, now)).join('') + '</div></div>' + UI.moreBtn(A, big.length, 30);

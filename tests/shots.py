@@ -84,6 +84,9 @@ try:
         act('wheel', 'catch'); act('range', 'month'); shot('catch', True)
         act('wheel', 'people'); shot('people'); act('ps', 'mood'); act('pf', 'old'); shot('people-elders')
         pg.fill('#pq', 'an'); shot('people-typed')
+        # an animal's page (S13-B): its three tabs, and Today with one followed
+        dog = pg.evaluate("() => { const L = ST.T.A.filter((a) => !a.d && a.hh >= 0 && a.k === 'dog'); return (L.find((a) => a.tt.length) || L[0]).i; }")
+        act('animal', dog); shot('animal-now', True); act('tab', 'life'); shot('animal-life', True); act('tab', 'fam'); shot('animal-family')
         act('person', ids['adult']); shot('person-now', True)
         act('follow', ids['adult']); shot('alerts-offer'); act('alertson')
         for t in ['life', 'ties', 'mind', 'fam']: act('tab', t); shot('person-' + t, True)

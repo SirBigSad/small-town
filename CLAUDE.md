@@ -42,7 +42,7 @@ Script order (see `src/index.html`): palettes, data, yard, sim1, sim2, sim3, sim
 | `src/sim12.js` | The weather's memory and records, droughts, floods and the buyout, world days, the draft; what houses have, the supercenter and chains, the county, manners by the decade; newcomers, strangers on Route 9, 2020 (S10); bad bends and legends, the Ledger's editor, photographs (S11) |
 | `src/sim13.js` | Daybooks `l.db`, catching up only when touched (`X.catchUp`), little things `ST.lt`. Loads after sim12 |
 | `src/sim14.js` | Talk: a record of every talk in play `T.tk`, what two people talk about `ST.topic`, open questions friends ask about `p.oq`, what each place talks about `ST.placeTopics`, private talk half heard (the wrong story), and talk that changes minds `p.vw`, `T.mc` |
-| `src/sim15.js` | Animals `T.A` (a household holds their numbers, `h.an`; read them with `ST.petsOf`, `ST.petOf`, `ST.animal`): breed, body, homes, the people they love, how they come and how they die |
+| `src/sim15.js` | Animals `T.A` (a household holds their numbers, `h.an`; read them with `ST.petsOf`, `ST.petOf`, `ST.animal`): breed, body, homes, the people they love, how they come and how they die, tricks and habits |
 | `src/view.js`, `src/view2.js` | Turning the simulation into words: `ST.text`, digest, stories, talk, diaries. Pronouns only through `ST.pro` |
 | `src/close.js` | `ST.Z`, the close-ups (day strip, errands, counts, register, talks, how each person talks: `Z.say`). Display only: never the dice, never writes `T`, never in a worker |
 | `src/words.js` | `ST.W`: display words shared by the screens, Roger's lines, `W.adult`, `W.vary`. Cached in `W.cache`, never on `T` |

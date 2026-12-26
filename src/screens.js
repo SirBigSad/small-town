@@ -77,7 +77,7 @@
   UI.awayEvents = (A) => {
     const w = A.V.away; if (!w) return [];
     const all = ST.T.E.filter((e) => after(e, w.from) && upto(e, w.to) && e.m >= 1 && !ST.hushed(e)), big = all.filter((e) => e.m >= 2);
-    return (big.length >= 12 ? big : all).sort((a, b) => b.m - a.m || b.d - a.d || b.h - a.h);
+    return (big.length >= 12 ? all.filter((e) => e.m >= 2 || (ST.W && ST.W.anEv(e))) : all).sort((a, b) => b.m - a.m || b.d - a.d || b.h - a.h);
   };
   // ---------- Town (home) ----------
   UI.town = (A) => {
