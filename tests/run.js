@@ -153,6 +153,8 @@ if (T.wyH) {
   const by = {}; T.E.filter((e) => e.k === 'recordwx').forEach((e) => { by[e.x.k] = (by[e.x.k] || 0) + 1; });
   const dr = {}; let n1 = 0; T.E.forEach((e) => { if (e.k === 'dryend') dr[e.x.n] = (dr[e.x.n] || 0) + 1; if (e.k === 'drought') n1++; }); const lng = Object.keys(dr).reduce((s, k) => s + dr[k], 0);
   console.log('Weather records broken since ' + T.rec.from + ': ' + (Object.keys(by).map((k) => k + ' ' + by[k]).join(', ') || 'none') + '. Droughts: ' + n1 + (n1 ? ' (' + (n1 - lng) + ' of one summer' + Object.keys(dr).map((k) => ', ' + dr[k] + ' of ' + k + ' years').join('') + ')' : '') + '. Floods ' + T.E.filter((e) => e.k === 'flood').length + ', houses bought out ' + (T.bo ? T.bo.n : 0));
+  // Animals (S13-A): here by kind, strays, how old the dead of the last 15 years got.
+  { const L = T.A.filter((a) => !a.d && a.hh >= 0), k = (x) => L.filter((a) => a.k === x).length, ag = (x) => { const d = T.A.filter((a) => a.d && a.k === x); return d.length ? (d.reduce((s, a) => s + (a.d - a.b) / 365.25, 0) / d.length).toFixed(1) : 'none'; }; console.log('Animals: ' + k('dog') + ' dogs, ' + k('cat') + ' cats, ' + k('horse') + ' horses, ' + T.A.filter((a) => !a.d && a.hh === -1).length + ' strays; age at death: dogs ' + ag('dog') + ', cats ' + ag('cat') + '.'); }
   console.log('The draft: ' + ['drafted', 'enlisted', 'ran', 'pulledstrings', 'killedaway', 'missing', 'warhome'].map((k) => k + ' ' + T.E.filter((e) => e.k === k).length).join(', ') + '. Names on the stone: ' + T.stone.length + '. World days: ' + T.E.filter((e) => e.k === 'worldday').map((e) => e.x.k).join(', ') + '; feuds ended then: ' + T.E.filter((e) => e.k === 'worldpeace').length);
 }
 // What the years brought into the houses, and the outside world (S10-B).
