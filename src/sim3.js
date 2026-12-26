@@ -116,9 +116,9 @@
         const home = ST.vacantHome(head, Math.max(0, h.sav)); // (S3-B, I35: near family and work; the burned house still has them in it)
         const motel = rebuild ? T.L.find((x) => x.k === 'motel' && x.biz && !x.biz.closed) : null;
         let where = '', d, stay = null;
-        // Staying with kin, they live in the kin's household for now; who they are, their savings and their pets are
+        // Staying with kin, they live in the kin's household for now; who they are, their savings and their animals are
         // kept with the plan to move back, and they leave together when the house is fixed.
-        if (rebuild && kin) { const kh = HH(kin); stay = { m: h.m.slice(), kh: kh.i, sav: Math.max(0, h.sav), pets: h.pets.map((x) => x.n), hl: (h.hl || []).map((x) => x.n + '|' + x.d) }; kh.pets = kh.pets.concat(h.pets); h.pets = []; h.m.slice().map(P).forEach((p) => ST.joinHH(p, kh)); kh.ten += 10; where = 'kin'; }
+        if (rebuild && kin) { const kh = HH(kin); stay = { m: h.m.slice(), kh: kh.i, sav: Math.max(0, h.sav), pets: h.an.slice(), hl: (h.hl || []).map((x) => x.n + '|' + x.d) }; ST.anAll(h, kh); h.m.slice().map(P).forEach((p) => ST.joinHH(p, kh)); kh.ten += 10; where = 'kin'; }
         else if (rebuild && home && home !== l) { ST.settle(h, home); where = 'house'; }
         else if (rebuild && motel) { ST.settle(h, motel); where = 'motel'; }
         else if (home && home !== l) { if (h.own) ST.bankEnd(h, 'house'); h.own = 0; ST.settle(h, home); where = 'moved'; } // (the insurance pays off the mortgage, S3-B)
@@ -161,7 +161,7 @@
       nh = ST.mkHH(who);
       if (kh && !kh.gone) {
         const take = Math.max(0, Math.min(t.sav, kh.sav)); ST.mv('h', kh, 'h', nh, take, 'rebuilt');
-        const mine = kh.pets.filter((x) => t.pets.indexOf(x.n) >= 0); kh.pets = kh.pets.filter((x) => mine.indexOf(x) < 0); nh.pets = nh.pets.concat(mine);
+        kh.an.filter((i) => t.pets.indexOf(i) >= 0).forEach((i) => ST.anMove(ST.animal(i), nh));
         // Their family things come home with them.
         const hl = t.hl || [], things = (kh.hl || []).filter((x) => hl.indexOf(x.n + '|' + x.d) >= 0);
         if (things.length) { ST.kset(kh, 'hl').hl = kh.hl.filter((x) => things.indexOf(x) < 0); ST.kset(nh, 'hl').hl = (nh.hl || []).concat(things); }
@@ -515,21 +515,6 @@
       if (!h.own && !h.tmp && h.sav > 6000 && ad.length && ch(0.12)) ST.buyHome(h, ad);
     })(T.H[i]);
   }
-  // Pets, on the household's own day of the month too.
-  function pets() {
-    const T = ST.T, C = ST.C;
-    for (let i = C.d - 1, n = T.H.length; C.d <= 28 && i < n; i += 28) ((h) => {
-      if (h.gone || !h.m.length || 1 + h.i % 28 !== C.d) return;
-      const mem = h.m.map(P), ad = ST.adults(h);
-      if (!h.pets.length && ch(0.012)) ST.X.newPet(h, ad.length ? ad[0] : mem[0]);
-      else if (h.pets.length) {
-        const pet = h.pets[0];
-        if (C.day - pet.b > 4200 && ch(0.03)) ST.X.petDied(h, pet, ad.length ? ad[0] : mem[0]);
-        else if (ch(0.004)) { const finder = P(T.live[ri(T.live.length)]); if (finder.hh !== h.i && age(finder) > 8) { ev('pet', [mem[0].id, finder.id], { m: 1, x: { k: 'found', n: pet.n, a: pet.k } }); mem.forEach((p) => ST.bump(p, finder, 8, 8)); } }
-      }
-    })(T.H[i]);
-  }
-
   function tightCause(h, mem, ad) {
     const T = ST.T, C = ST.C, ml = T.L[T.millId] && T.L[T.millId].biz;
     const baby = mem.find((p) => age(p) < 1);
@@ -602,7 +587,7 @@
       case 'siren': return 6 + (ST.remembers(p, 'tornado') >= 0 ? 40 : 0);
       case 'merge': return 2 + (kid(4, 18) ? 34 : 0) + (p.nat ? 10 : 0) + (t[TR.trad] - 50) / 4 - (p.st === 'retired' ? 8 : 0) - (T.bud && T.bud.cash < 30000 ? 26 : T.bud && T.bud.cash < 90000 ? 12 : 0);
       case 'fireworks': return 14 - (h && h.sav < 0 ? 12 : 0) + (t[TR.soc] - 50) / 3;
-      case 'leash': return (t[TR.nerve] - 50) / 2 - (h && h.pets.length ? 22 : -8);
+      case 'leash': return (t[TR.nerve] - 50) / 2 - (h && ST.hasPet(h, 'dog') ? 22 : -8);
       case 'trucks': return 8 + (ownsMain ? -30 : 0) + (t[TR.trad] - 50) / 3;
       case 'chickens': return (50 - t[TR.trad]) / 2 + (h && T.L[h.pl] && T.L[h.pl].st === 'Creek Rd' ? 15 : -4);
       case 'tower': return (55 - t[TR.trad]) / 1.5 + (age(p) < 40 ? 15 : -8);
@@ -1054,15 +1039,13 @@
     const mk0 = (w, t, c, o) => ev('moment', w, { m: 1, p: o && o.p, h: o && o.h, x: Object.assign({ t: t, c: c }, o && o.s ? { s: 1 } : null) });
     // Strays that get taken in become the household's pet, and tricks need a dog to do them.
     const mk = (w, t, c, o) => {
-      const h = w.length ? HH(P(w[0])) : null, has = (k) => h && h.pets.some((x) => x.k === k);
-      const name = () => { const used = T.H.reduce((a, x) => a.concat(x.gone ? [] : x.pets.map((y) => y.n)), []), free = D.PETS.filter((n) => used.indexOf(n) < 0); return pick(free.length ? free : D.PETS); };
-      let pet = null;
+      const h = w.length ? HH(P(w[0])) : null; let a = null, tr = null;
       t = t.replace('{$40}', ST.cash(40, ST.C.day)); // that year's dollars (I36)
-      if (t.indexOf('fed a stray dog') >= 0) { if (!h || has('dog')) return -1; const n = name(); pet = { n: n, k: 'dog', b: ST.C.day - 300 - ri(900), w: 'stray', by: w[0], g: ST.C.day }; h.pets.unshift(pet); t = '{0} fed a stray dog and now has a dog named ' + n + '.'; }
-      else if (t.indexOf('stray kitten') >= 0) { if (!h || has('cat')) return -1; const n = name(); pet = { n: n, k: 'cat', b: ST.C.day - 60, w: 'stray', by: w[0], g: ST.C.day }; h.pets.push(pet); t = '{0} brought home a stray kitten and a speech about it. The kitten is called ' + n + ' now.'; }
-      else if (t.indexOf('taught the dog') >= 0) { if (!has('dog')) return -1; t = '{0} taught ' + h.pets.find((x) => x.k === 'dog').n + ' to shake and will show anyone who asks.'; }
+      if (t.indexOf('fed a stray dog') >= 0) { a = h ? ST.X.strayIn(h, 'dog', P(w[0])) : null; if (!a) return -1; t = '{0} fed a stray dog and now has a dog named ' + a.n + '.'; }
+      else if (t.indexOf('stray kitten') >= 0) { a = h ? ST.X.strayIn(h, 'cat', P(w[0])) : null; if (!a) return -1; t = '{0} brought home a stray kitten and a speech about it. The kitten is called ' + a.n + ' now.'; }
+      else if (t.indexOf('taught the dog') >= 0) { tr = h ? ST.petOf(h, 'dog') : null; if (!tr) return -1; t = '{0} taught ' + tr.n + ' to shake and will show anyone who asks.'; }
       else if (t.indexOf('big oak') >= 0) ST.X.cast(P(w[0]));
-      const e = mk0(w, t, c, o); if (pet) pet.ev = e; return e;
+      const e = mk0(w, t, c, o); if (a) { a.ev = ST.X.hold(e); ST.T.ei[e].x.an = a.i; } if (tr) ST.T.ei[e].x.an = tr.i; return e;
     };
     for (let i = 0; i < n; i++) {
       const p = P(T.live[ri(T.live.length)]), a = age(p), h = HH(p), r = rnd(); if (!h || p.d || p.aw || a < 4) continue;
@@ -1125,7 +1108,7 @@
     if (ST.firstWork(C) && !ST.upSkip(T, C)) mill();
     if (C.d <= 28) { if (!ST.upSkip(T, C)) ST.X.hhMonth(C); businesses(); }
     if (C.d === 8) hiring();
-    households(); pets();
+    households(); // (the animals: sim15.js, on the household's own day too)
     if (C.d === 22) { world(); issues(); }
     calendar();
     ST.X.daily();
@@ -1142,7 +1125,7 @@
     for (let i = 0; i < tl.length; i++) { const p = T.P[tl[i]]; if (!p.d && !p.aw && !p.fell) ST.weekly(p); } // (lying where they fell: no turn that week, S5 review)
     if (T.seatGap) fillSeats();
     // Usuals whose reason or place is gone end with the day (S1-B, sim5.js; no dice).
-    ST.rtEnd(); ST.aloneEnd();
+    ST.rtEnd(); ST.aloneEnd(); ST.anEnd();
   };
   // The living split by id % 7, kept for one T.live array (never saved; a new array makes a new split).
   let turnsOf = null, turnsB = null;

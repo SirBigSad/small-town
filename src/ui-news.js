@@ -171,6 +171,8 @@
     if (e.k === 'death' && P(e.w[0]) && P(e.w[0]).dEv === e.i) h += UI.obitCard(A, P(e.w[0]));
     // An overdose the town was told was the heart (S2-C, R43): the true cause, for the player only.
     if (e.k === 'death' && e.x && e.x.od === 1) { const pe = (e.c || []).map((i) => T.ei[i]).find((x) => x && x.k === 'painpills'), inj = pe && pe.c ? T.ei[pe.c[0]] : null; h += '<div class="card secret-card"><span class="tag sec">Only you know</span><p class="ctext ink">' + esc(W.adult('It wasn’t the heart. It was the pills' + (inj ? ', the ones from the injury in ' + ST.year(inj.d) : '') + '.')) + '</p><p class="ctext">The town was told it was a heart attack.</p>' + (pe ? btn('event', pe.i, 'strainwhy', 'How it started') : '') + '</div>'; }
+    // The animal it is about (S13-A), while the town still has a page for it.
+    { const an = e.x && e.x.an != null ? ST.animal(e.x.an) : null; if (an) h += '<div class="list boxed">' + UI.animalRow(an, W.animalNow(an)) + '</div>'; }
     // Last words (S7-B, R33): for someone who knew it was coming, what they said, and to whom.
     if (e.k === 'death' && W.lastWords) { const lw = W.lastWords(e); if (lw) h += '<div class="card"><div class="lbl">Last words</div><p class="quote-big">' + esc(lw.text) + '</p>' + (lw.to >= 0 ? '<p class="ctext">' + esc('Said to ' + ST.full(P(lw.to))) + '</p>' : '') + '</div>'; }
     // Who came to the funeral (S7-C, R34): how many, the pallbearers with faces, who wasn't there.

@@ -19,7 +19,7 @@ function nextHoliday(T, k) {
 module.exports = { atDate, nextHoliday };
 if (require.main === module) {
   const fs = require('fs'), path = require('path');
-  ['data', 'sim1', 'sim2', 'sim3', 'sim4'].concat(['sim5', 'sim6', 'sim7', 'sim8', 'sim9', 'sim10', 'sim11', 'sim12', 'sim13', 'sim14'].filter((f) => fs.existsSync(path.join(__dirname, '../src/' + f + '.js')))).forEach((f) => require('../src/' + f + '.js'));
+  ['data', 'sim1', 'sim2', 'sim3', 'sim4'].concat(['sim5', 'sim6', 'sim7', 'sim8', 'sim9', 'sim10', 'sim11', 'sim12', 'sim13', 'sim14', 'sim15'].filter((f) => fs.existsSync(path.join(__dirname, '../src/' + f + '.js')))).forEach((f) => require('../src/' + f + '.js'));
   const ST = global.ST, F = require('./found.js'), T = F.found(7, null, { history: false });
   const want = nextHoliday(T, 'thanks'), before = ST.pack(), C = atDate(T, want[0], want[1], want[2]);
   const ok = ST.hol(C.day) === 'thanks' && ST.ymd(C.day).d === want[2] && (ST.T = T, ST.pack()) === before;

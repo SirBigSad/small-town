@@ -88,7 +88,7 @@ const LAWTEST = {
   'f-sep': (ST, T) => { first(unmarried(T, (x) => ageOf(T, x) > 30), 'single').sep = T.day; },
   'f-child-alone': (ST, T) => {
     const l = emptyHome(T), k = first(live(T), (x) => ageOf(T, x) > 8 && ageOf(T, x) < 12 && x.hh >= 0 && !(x.rt || []).some((r) => r[5] === 'dog'), 'child with no dog to walk') /* (a dog walk would end with the move: law p-regular) */, oh = T.H[k.hh];
-    const h = { i: T.H.length, m: [k.id], pl: l.i, sav: 0, own: 0, pets: [], ten: 0, since: T.day, gone: 0, why: {}, cg: -1, truck: null, hl: [], pg: [] };
+    const h = { i: T.H.length, m: [k.id], pl: l.i, sav: 0, own: 0, an: [], ten: 0, since: T.day, gone: 0, why: {}, cg: -1, truck: null, hl: [], pg: [] };
     T.H.push(h); l.hh.push(h.i); oh.m.splice(oh.m.indexOf(k.id), 1); k.hh = h.i;
   },
   'f-names': (ST, T) => { const a = first(live(T), (x) => ageOf(T, x) > 30 && x.after == null, 'person'), b = first(live(T), (x) => x.id !== a.id && x.ln !== a.ln && ST.sibs(x).indexOf(a.id) < 0 && x.after == null, 'person'); b.fn = a.fn; b.ln = a.ln; },
@@ -186,7 +186,8 @@ const LAWTEST = {
   'n-floors': (ST, T) => { T.bud.hist = T.bud.hist.concat([-1, -1, -1, -1, -1, -1, -1, -1, -1, -1]); },
   'm-move-why': (ST, T) => { const e = first(T.E, (x) => (x.k === 'left' || x.k === 'arrived') && x.w.length && x.d > T.day - 3650, 'a move'); e.x.rs = 'nope'; },
   'census-n': (ST, T) => { const r = T.cen[T.cen.length - 1]; r.n += 400; r.age[5] += 400; },
-  'n-households': (ST, T) => { const l = emptyHome(T); T.H.push({ i: T.H.length, m: [], pl: l.i, sav: 0, own: 0, pets: [], ten: 0, since: T.day, gone: 0, why: {}, cg: -1, truck: null, hl: [], pg: [] }); l.hh.push(T.H.length - 1); },
+  'p-animals': (ST, T) => { const a = T.A.find((x) => !x.d && x.hh >= 0); T.H[a.hh].an = T.H[a.hh].an.filter((i) => i !== a.i); },
+  'n-households': (ST, T) => { const l = emptyHome(T); T.H.push({ i: T.H.length, m: [], pl: l.i, sav: 0, own: 0, an: [], ten: 0, since: T.day, gone: 0, why: {}, cg: -1, truck: null, hl: [], pg: [] }); l.hh.push(T.H.length - 1); },
   'n-groups': (ST, T) => { const p = first(live(T), (x) => ageOf(T, x) > 30, 'grown-up'), g = first(T.G, (x) => !x.gone && x.m.indexOf(p.id) < 0, 'circle'); p.g = (p.g || []).concat([g.i]); }
 };
 
@@ -223,7 +224,7 @@ function run(ST, pack) {
 }
 module.exports = { LAWTEST, run, answers };
 if (require.main === module) {
-  ['data', 'sim1', 'sim2', 'sim3', 'sim4', 'sim5', 'sim6', 'sim7', 'sim8', 'sim9', 'sim10', 'sim11', 'sim12', 'sim13', 'sim14', 'view', 'view2', 'words', 'audit', 'laws'].forEach((f) => require('../src/' + f + '.js'));
+  ['data', 'sim1', 'sim2', 'sim3', 'sim4', 'sim5', 'sim6', 'sim7', 'sim8', 'sim9', 'sim10', 'sim11', 'sim12', 'sim13', 'sim14', 'sim15', 'view', 'view2', 'words', 'audit', 'laws'].forEach((f) => require('../src/' + f + '.js'));
   const { found } = require('./found.js'); found(7); const t = Date.now(), f = run(global.ST, global.ST.pack());
   f.forEach((m) => console.log('FAIL', m));
   console.log(f.length ? f.length + ' problems' : 'Each of the ' + global.ST.LAWS.length + ' laws catches its own fault (' + ((Date.now() - t) / 1000).toFixed(1) + ' s).');

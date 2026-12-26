@@ -577,6 +577,14 @@
     });
     return out;
   });
+  // S13-A (D43): every animal here is in one home that counts it (or a stray on its own), alive, and loves only real people.
+  law('p-animals', 'p', 'Every animal lives in one home, and that home knows it', 19, 'state', (T) => {
+    const out = [], n = {}; if (!T.A) return out;
+    const an = (a) => (a.n || 'a stray') + ' the ' + a.k;
+    T.H.forEach((h) => (h.an || []).forEach((i) => { const a = T.A.find((x) => x.i === i); n[i] = (n[i] || 0) + 1; if (!a) out.push({ who: [], what: 'a home counts an animal nobody knows' }); else if (h.gone) out.push({ who: [], what: an(a) + ' was left behind in a home that is gone' }); else if (a.d || a.hh !== h.i) out.push({ who: [], what: an(a) + ' is counted in a home it does not live in' }); }));
+    T.A.forEach((a) => { if (!a.d && a.hh >= 0 && n[a.i] !== 1) out.push({ who: [], what: an(a) + (n[a.i] ? ' is counted twice' : ' has a home that does not count it') }); if (a.bo.some((b) => !T.P[b[0]])) out.push({ who: [], what: an(a) + ' loves somebody who never was' }); });
+    return out;
+  });
   law('n-households', 'n', 'No household is empty', 1, 'state', (T) => T.H.filter((h) => !h.gone && !h.m.length).map((h) => ({ who: [], what: 'a household with nobody in it is still open' })));
   law('n-groups', 'n', 'Circles and their members list each other', 1, 'state', (T) => {
     const out = []; T.G.forEach((g) => { if (g.gone) return; g.m.forEach((id) => { const p = T.P[id]; if (!p.g || p.g.indexOf(g.i) < 0) out.push({ who: [id], what: nm(p) + ' is in ' + ST.groupName(g) + ' but doesn’t have it on record' }); }); });

@@ -238,7 +238,7 @@
   // born 1944 to 1950 draws a number for life (p.dn, 1 to 366), and on the lottery nights of 1970 to 1972 the men who
   // turn 19 that year. A low number (under 125) that is called: eight in ten of them in 1970, half in 1971, one in five in
   // 1972. Kept home: students (they are away), married men (being engaged keeps nobody home), a farm owner's son, bad knees or ears, and the son of a
-  // council member somebody owes ('pulledstrings', talk nobody was meant to hear). A few run for Canada.
+  // council member somebody owes, or of somebody a council member owes ('pulledstrings', talk nobody was meant to hear). A few run for Canada.
   const LOTS = [[1969, 11, 1, 1944, 1950, 0.8], [1970, 6, 1, 1951, 1951, 0.5], [1971, 7, 5, 1952, 1952, 0.2], [1972, 1, 2, 1953, 1953, 0]];
   ST.LOWDN = 125;
   const paOf = (p) => p.pa.map((id) => (id >= 0 ? P(id) : null)).filter((x) => x && here(x));
@@ -249,7 +249,9 @@
     if (paOf(p).some((q) => q.job && q.job.role === 'owner' && T.L[q.job.pl].k === 'farm') || (p.job && p.job.role === 'owner')) return 'farm';
     return '';
   };
-  const puller = (T, p) => paOf(p).find((q) => T.council.seats.indexOf(q.id) >= 0 && q.fv && Object.keys(q.fv).length);
+  // Who could make that telephone call: a mother or father on the council whom people owe, or one somebody on the council
+  // owes a favor (S13-A: the first alone made it happen in one town in twenty, and in none of 40).
+  const puller = (T, p) => { const S = T.council.seats, pa = paOf(p), a = pa.find((q) => S.indexOf(q.id) >= 0 && q.fv && Object.keys(q.fv).length); return a || pa.find((q) => q.fv && !ST.served(q) && S.some((i) => i !== q.id && q.fv[i] > 0)); };
   const goEv = (T, p) => { for (let i = 0; i < (p.mem || []).length; i++) { const e = T.ei[p.mem[i][0]]; if (e && (e.k === 'graduated' || e.k === 'hired' || e.k === 'arrived') && e.w.indexOf(p.id) >= 0) return e.i; } return okE(T, p.bEv) ? p.bEv : T.foundEv; };
   ST.hook('month', (C) => {
     if (C.y > 1969 || C.y < 1966 || (C.y === 1969 && C.m > 10) || !ST.WY(C.y).draft) return;

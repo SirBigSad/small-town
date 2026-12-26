@@ -9,7 +9,7 @@
   'use strict';
   ST.NEWS = {
     id: 'deep2',
-    title: 'Real talk',
+    title: 'Real talk, and every animal is somebody',
     items: [
       { t: 'Every talk you read really happened. Listen in, or pick two people at a place, and read what was said and what it changed.', try: 'Open the diner’s page in the morning. Look for “Said here today” and tap a row. Then tap “Pick two to hear” and tap two faces. Do the lines fit the two of them, and is every line easy to read?' },
       { t: 'Friends pick up where they left off. They ask what the doctor said, how it went at the bank, whether the job came through.', try: 'Open a few people and look on the Now tab for “Last talked”, and now and then “Friends waiting to hear”. Tap a talk.' },
@@ -17,6 +17,9 @@
       { t: 'Each place has its own talk: the diner in the morning, the salon on Thursday, the bar at night. See what is talked about there this week.', try: 'Open the diner’s page and find “Talked about here this week”. Tap one and read its story.' },
       { t: 'Half a sentence overheard can start the wrong story. Its page says it isn’t true, and lets you read what was really said.', try: 'After a few weeks of play, open the Town tab, tap “Only you know” and look for “Wrong stories”. Tap one, then “How it spread”. Is it clear what was really said, and who made up the rest?' },
       { t: 'Talk changes minds. Before a vote, see who changed whose mind, and where.', try: 'Open the town hall’s page when something is “On the table”. Look for “Changed minds”, then tap a person and read “Where he stands” on their Details.' },
+      { t: 'Every dog, cat and horse is somebody: a breed, a coat, a temper, a face, and a body that goes gray. Tap one to open its page.', try: 'Open a household that has a pet (Homes, on the People tab, or a person’s Now tab). Tap the animal. Is its face right for what it is, and is the page easy to read?' },
+      { t: 'Animals have a favorite person. When that person leaves or dies, they wait at the window.', try: 'On an animal’s page look under “Who he loves” or “Who she loves”. Tap the favorite and see whether their Now tab says so too.' },
+      { t: 'An old animal slows down before the end, somebody makes the last drive, and a little wood cross stays behind the house for the next family to find.', try: 'After a few weeks of play, look for an animal that is slowing down, or a house’s page with a little wood cross under “This house”.' },
       'Not yet tried on a phone.'
     ]
   };

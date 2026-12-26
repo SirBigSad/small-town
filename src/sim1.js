@@ -279,7 +279,7 @@
   // Every person carries the same set of fields from birth, which keeps the simulation fast.
   // These are the ones that start out empty; a save leaves them out while they still are.
   const PDEF = ST.PDEF = { dts: 0, cr: -1, eng: 0, ms: 0, afr: -1, afs: 0, sec: -1, cf: null, grief: 0, ill: null, jl: 0, com: null, last: null, sh: null, kn: null, wid: null, wid0: null, jail: 0, bur: 0, dh: 0, cz: '', dEv: 0, awEv: 0, awWhy: '', bEv: 0, mv: 0, dry: 0, drv: 0, back: 0, nodrive: 0, carer: -1,
-    hb: null, hc: null, ch: null, js: 0, nk: '', low: 0, preg: null, fav: null, will: null, g: null, fv: null, gp: null, hbBy: null, after: null, hh0: null, hh1: null, sep: 0, reg: -1, fe: null, out: null, rt: null, md: 0, mdh: '', sx: 0, sxm: 0, fool: 0, gl: null, lw: 0, lwm: 0, chg: null, pill: 0, cl: 0, evb: -1, cp: -1, cpe: 0, ment: -1, aft: null, tl: 0, fell: 0, fld: 0, sj: null, ko: null, lean: 0, tag: null, spk: 0, bz: 0, dr: null, rg: null, bot: 0, spn: -1, care: -1, pie: 0, gen: 0, tf: -1, tm: -1, tfe: 0, adp: 0, off: 0, cls: 0, ltr: 0, ret: 0, lh: 0, pw: 0, fp: null, stk: 0, dn: 0, bp: 0, from: '', came: '', ox: 0, oq: null, vw: null };
+    hb: null, hc: null, ch: null, js: 0, nk: '', low: 0, preg: null, fav: null, will: null, g: null, fv: null, gp: null, hbBy: null, after: null, hh0: null, hh1: null, sep: 0, reg: -1, fe: null, out: null, rt: null, md: 0, mdh: '', sx: 0, sxm: 0, fool: 0, gl: null, lw: 0, lwm: 0, chg: null, pill: 0, cl: 0, evb: -1, cp: -1, cpe: 0, ment: -1, aft: null, tl: 0, fell: 0, fld: 0, sj: null, ko: null, lean: 0, tag: null, spk: 0, bz: 0, dr: null, rg: null, bot: 0, spn: -1, care: -1, pie: 0, gen: 0, tf: -1, tm: -1, tfe: 0, adp: 0, off: 0, cls: 0, ltr: 0, ret: 0, lh: 0, pw: 0, fp: null, stk: 0, dn: 0, bp: 0, from: '', came: '', ox: 0, oq: null, vw: null, pgl: null };
   ST.slim = (p) => { const o = {}; for (const k in p) { if (k in PDEF && p[k] === PDEF[k]) continue; o[k] = p[k]; } return o; };
   // A person made new or rebuilt from a save through one made constructor per order of fields (same fields, same order as
   // before): an object filled field by field with computed names, or written as a literal of 128 fields or more, ends up in
@@ -302,7 +302,7 @@
   const LATE = ST.LATE = {
     T: 'wxn wxd mused mwho hhs coop seatGap vand crime emp ll noTeam lastTor gt gtSince gtEv droughtY droughtEv mapY gtNo war warY lastBliz local mergeEv dr bo'.split(' '),
     H: 'truck hl unw truck2 fd pr pay hens mort hard j2 pg rem remTo blow under tmp ck tech'.split(' '),
-    L: 'cd wy cap biz db gr ac fam fs fh wall mk dbx ow lord sale ruin lp sold side hold hedge hgl hge corp fl bo bench chain nick hon ppr'.split(' '),
+    L: 'cd wy cap biz db gr ac fam fs fh wall mk dbx ow lord sale ruin lp sold side hold hedge hgl hge corp fl bo bench chain nick hon ppr ag'.split(' '),
     B: 'pr rin ev mkt size low sh2 shifts so dirt dev pay rz fair vd uv union ct sw rum fought notice laid cev open2 loan stk se'.split(' ')
   };
   const ORD = Symbol('order'), LATEIN = {}, SHAPE = {};
@@ -341,7 +341,7 @@
 
   // ---- households
   ST.mkHH = (members, place) => {
-    const T = ST.T, h = ST.shape('H', { i: T.H.length, m: [], pl: -1, sav: 0, own: 0, pets: [], ten: 10, since: ST.C.day, gone: 0, why: {}, cg: ST.newCg(members, T.H.length) }); // (cg: their church, S9-A, sim11.js)
+    const T = ST.T, h = ST.shape('H', { i: T.H.length, m: [], pl: -1, sav: 0, own: 0, an: [], ten: 10, since: ST.C.day, gone: 0, why: {}, cg: ST.newCg(members, T.H.length) }); // (cg: their church, S9-A, sim11.js)
     T.H.push(h);
     members.forEach((p) => ST.joinHH(p, h));
     if (place) ST.settle(h, place);
@@ -354,7 +354,7 @@
     const T = ST.T, old = p.hh >= 0 ? T.H[p.hh] : null;
     if (old === h) return;
     // The last one out brings what the household had: its savings and its family things.
-    if (old) { old.m = old.m.filter((x) => x !== p.id); ST.hhSince(old); if (old.m.length) ST.HQ.push([old.i, p.id]); if (!old.m.length) { if (old.sav > 0) ST.mv('h', old, 'h', h, old.sav, 'joined'); if (old.hl && old.hl.length) { ST.kset(h, 'hl').hl = (h.hl || []).concat(old.hl); ST.kset(old, 'hl').hl = []; } if (ST.photosMove) ST.photosMove('h' + old.i, 'h' + h.i); ST.dissolve(old, 'joined'); } }
+    if (old) { old.m = old.m.filter((x) => x !== p.id); ST.hhSince(old); if (old.m.length) ST.HQ.push([old.i, p.id]); if (!old.m.length) { if (old.sav > 0) ST.mv('h', old, 'h', h, old.sav, 'joined'); if (old.hl && old.hl.length) { ST.kset(h, 'hl').hl = (h.hl || []).concat(old.hl); ST.kset(old, 'hl').hl = []; } if (ST.photosMove) ST.photosMove('h' + old.i, 'h' + h.i); if (old.an && old.an.length) ST.anAll(old, h); ST.dissolve(old, 'joined'); } }
     p.hh = h.i; h.m.push(p.id);
     // Leaving home (S8-D, Y5): p.lh the first day, from 16 on, in a household with no parent of theirs. A parent moving
     // in the same day (a whole family put in a house one by one) takes it back.
@@ -366,7 +366,7 @@
   // What a household still holds as it ends goes with it (S1.2-C, the law m-gone-cash): out of town with whoever left, or,
   // for an estate, what the heirs were not paid (they are paid from the household first). A debt goes with it too.
   ST.dissolve = (h, why) => {
-    const T = ST.T; if (h.sav) ST.mv('h', h, 'out', null, h.sav, why || 'gone'); ST.mvEnd('h', h, why || 'gone'); h.gone = ST.C.day; if (ST.photosMove) ST.photosMove('h' + h.i, ''); // (S11-C: what nobody took is off the wall)
+    const T = ST.T; if (h.sav) ST.mv('h', h, 'out', null, h.sav, why || 'gone'); ST.mvEnd('h', h, why || 'gone'); h.gone = ST.C.day; if (h.an && h.an.length) ST.anLeft(h, why); if (ST.photosMove) ST.photosMove('h' + h.i, ''); // (S11-C: what nobody took is off the wall)
     const pl = h.pl >= 0 ? T.L[h.pl] : null;
     // An owned house left empty keeps its last owner on record (S3-B, R47: l.ow); with the family gone it is the bank's
     // to sell (l.lord -2). A landlord's rentals go to the heirs or the bank (ST.lordGone, sim7.js).
@@ -487,7 +487,7 @@
   ST.SIM = 17;
   // The simulation files after sim4.js. Each one marks itself loaded on its last line; a town is never founded or opened
   // without all of them, because a missing file would quietly give a different town. Each stage adds its own file here.
-  ST.SIMFILES = ['sim5', 'sim6', 'sim7', 'sim8', 'sim9', 'sim10', 'sim11', 'sim12', 'sim13', 'sim14'];
+  ST.SIMFILES = ['sim5', 'sim6', 'sim7', 'sim8', 'sim9', 'sim10', 'sim11', 'sim12', 'sim13', 'sim14', 'sim15'];
   ST.simCheck = () => { for (let i = 0; i < ST.SIMFILES.length; i++) { const f = ST.SIMFILES[i]; if (!(ST.simLoaded && ST.simLoaded[f])) throw new Error('Town rules file missing: ' + f); } };
   // Every town knows the version it was founded in (T.sim), wherever it is founded (PLAN S1-0).
   ST.T = undefined; ST.C = undefined; ST.slotHit = undefined; // (ST too keeps one shape)
@@ -499,7 +499,7 @@
     const T = ST.T = ST.shape('T', { v: 1, sim: ST.SIM, off: OFF, seed: seed, s: seed | 0, name: name || 'Harlow Creek', founded: y0, day: ST.dnum(y0, 3, 1), start: startDay + OFF, P: [], H: [], L: [], E: [], ei: {}, eid: 1, R: [], names: {},
       econ: { x: 1, rec: 0, until: 0 }, council: { mayor: -1, seats: [], issues: [], last: {} }, flags: {}, team: {}, stats: [], wx: { t: 50, k: 'clear', wet: 0 }, paper: 0, fair: {}, lastFlood: ST.dnum(y0, 3, 1) - 700, todo: [], hang: [], follow: [], need: {}, yr: ST.newYr(),
       // (what is filled in below and in X.init, in its order)
-      surn: undefined, sn: undefined, millId: undefined, foundEv: undefined, live: undefined, vd: undefined, G: undefined, D: undefined, W: undefined, cases: undefined, lore: undefined, trad: undefined, roads: undefined, mapW: undefined, mapN: undefined, spent: undefined, leak: undefined, hv: undefined, cen: undefined, bud: undefined, N: undefined, fam: undefined, bank: undefined, BL: undefined, creekIll: undefined, sts: undefined, wxl: undefined, tg: undefined, hk: undefined, chars: undefined, ff: undefined, funRec: undefined, cls: undefined, cz: undefined, pv: undefined, search: undefined, tone: undefined, recs: undefined, cap: undefined, fy: undefined, gr: undefined, wy: undefined, wyH: undefined, seat: undefined, lost: undefined, rec: undefined, stone: undefined, pass: undefined, ed: undefined, spots: undefined, ph: undefined, tk: undefined, mc: undefined });
+      surn: undefined, sn: undefined, millId: undefined, foundEv: undefined, live: undefined, vd: undefined, G: undefined, D: undefined, W: undefined, cases: undefined, lore: undefined, trad: undefined, roads: undefined, mapW: undefined, mapN: undefined, spent: undefined, leak: undefined, hv: undefined, cen: undefined, bud: undefined, N: undefined, fam: undefined, bank: undefined, BL: undefined, creekIll: undefined, sts: undefined, wxl: undefined, tg: undefined, hk: undefined, chars: undefined, ff: undefined, funRec: undefined, cls: undefined, cz: undefined, pv: undefined, search: undefined, tone: undefined, recs: undefined, cap: undefined, fy: undefined, gr: undefined, wy: undefined, wyH: undefined, seat: undefined, lost: undefined, rec: undefined, stone: undefined, pass: undefined, ed: undefined, spots: undefined, ph: undefined, tk: undefined, mc: undefined, A: undefined, ai: undefined });
     ST.C = { day: T.day }; Object.assign(ST.C, ST.ymd(T.day));
     lots().forEach((l, i) => { T.L.push(ST.shape('L', { i: i, k: 'lot', n: '', x: l.x, y: l.y, w: l.w, h: l.h, st: l.st, z: l.z, own: -1, hh: [], was: [], b: 0, ab: 0, v: 0 })); });
     const byZ = (z) => T.L.filter((l) => l.z === z);

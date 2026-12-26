@@ -501,7 +501,7 @@
     if (w.act === 'asleep') return p.n[0] < 35 ? 'Lying awake' : 'Asleep';
     if (w.act === 'awake') return AWAKEW[w.aw] || 'Awake';
     if (w.act === 'drinking early') return 'Drinking alone, early';
-    if (w.act === 'walking the dog') { const hh = HH(p), dog = hh ? hh.pets.find((x) => x.k === 'dog') : null; return 'Walking ' + (dog ? dog.n : 'the dog'); }
+    if (w.act === 'walking the dog') { const hh = HH(p), dog = hh ? ST.petOf(hh, 'dog') : null; return 'Walking ' + (dog ? dog.n : 'the dog'); }
     if (w.act === 'visiting the grave') { const g = P(p.wid) && P(p.wid).d ? P(p.wid) : p.kids.concat(p.pa).map(P).filter((q) => q && q.d).sort((a, b) => b.d - a.d)[0]; return g ? 'At ' + g.fn + '’s grave' : 'At a family grave'; }
     if (w.act === 'at home' && p.st === 'jobless' && p.jl && T.day - p.jl > 120) return 'Home again, nowhere to be';
     if (w.act === 'at home' && p.grief > 60) return 'Home, keeping the curtains shut';
@@ -693,7 +693,7 @@
     const snap = ST.snapshot(now), wa = snap.where[a.id], pl = wa && wa.pl >= 0 ? T.L[wa.pl] : null, pk = pl ? pl.k : '';
     used.pl = pl ? pl.i : -1;
     const hh = HH(a), atHome = !!(hh && pl && pl.i === hh.pl);
-    const dog = (p) => { const h = HH(p); return h ? h.pets.find((x) => x.k === 'dog') : null; };
+    const dog = (p) => { const h = HH(p); return h ? ST.petOf(h, 'dog') : null; };
     const inCast = (p) => !!(p.hc && p.hc.some((x) => x[0] === 'arm'));
     // One exchange out of those that fit right now. The same two people go through the list a day at a time,
     // so they don't say the same thing twice in a row.
@@ -809,7 +809,7 @@
             ['We should have the ' + (friend ? plural(friend.ln) : '') + ' over.', 'It’s been too long.', !!friend], ['I was thinking about that summer at the lake.', 'We were kids.', a.ms && day - a.ms > 3650], ['What do you want for supper?', 'Whatever’s easy.', hr >= 14 && hr < 18],
             ['Coffee’s on.', 'You’re a saint.', hr < 10], ['Did you sleep?', 'Some. You snored.', hr < 10], ['The gutters need doing.', 'I know. It’s on the list.', fall], ['The furnace is making that noise again.', 'Kick it. That usually works.', winter || c.m === 10 || c.m === 2],
             ['Tomatoes are coming in.', 'I’m not canning till the weekend.', c.m >= 6 && c.m <= 8], ['Did you call about the roof?', 'I’m calling Monday.'], ['The kids are quiet. Too quiet.', 'I’ll go look.', a.kids.some((id) => P(id).hh === a.hh && ageAt(P(id)) < 10)],
-            ['Turn that down, would you?', 'I can’t hear it otherwise.', hr >= 18], ['Long day?', 'Long enough.', hr >= 17], ['Have you seen my reading glasses?', 'On your head.'], ['Walk the dog, would you?', 'He just looked at me like that on purpose.', !!dog(a)],
+            ['Turn that down, would you?', 'I can’t hear it otherwise.', hr >= 18], ['Long day?', 'Long enough.', hr >= 17], ['Have you seen my reading glasses?', 'On your head.'], ['Walk the dog, would you?', (dog(a) && dog(a).sx === 'f' ? 'She' : 'He') + ' just looked at me like that on purpose.', !!dog(a)],
             ['I’m thinking about painting the kitchen.', 'What’s wrong with the kitchen?']], 5);
           A(x[0]); B(x[1]);
         }
@@ -941,7 +941,7 @@
     // 6c. a pet the family still misses
     const pg = hh && hh.pg && hh.pg.length && (a.hh === b.hh || ST.kin(a, b)) ? hh.pg[hh.pg.length - 1] : null;
     if (pg && c.y - pg.y1 >= 1 && ST.hash(a.id, b.id, seed + 13) < 0.15) {
-      const it = pg.k === 'dog' ? 'him' : 'her'; out.topic = 'Family';
+      const it = ST.apro(pg, 'him'); out.topic = 'Family';
       A(pickOne(['Found ' + pg.n + '’s old collar in the garage.', 'Saw a ' + pg.k + ' at the park today that looked just like ' + pg.n + '.', 'Remember how ' + pg.n + ' used to wait at the end of the drive?'], 31));
       B(pg.by === b.id ? 'I still look for ' + it + ' at the door. Every time.' : pickOne(['Best ' + pg.k + ' we ever had.', 'Don’t. You’ll get me started.', pg.n + ' was one of a kind.'], 32));
       return out;
@@ -1084,7 +1084,7 @@
     const evs = T.E.filter((e) => e.d === now.day && ST.visible(e, now) && !ST.hushed(e));
     const score = (e) => e.m * 2 + (e.w.some((id) => fol.indexOf(id) >= 0) ? 5 : 0) + (e.k === 'moment' ? 0 : 1) + e.h / 100;
     const big = evs.filter((e) => e.m >= 2 || e.w.some((id) => fol.indexOf(id) >= 0)).sort((a, b) => score(b) - score(a)).slice(0, 3);
-    const small = evs.filter((e) => big.indexOf(e) < 0 && (e.k === 'moment' || (e.k === 'game' && !ST.dupe(e)) || e.k === 'rivalry' || e.k === 'pet')).sort((a, b) => b.h - a.h).slice(0, big.length ? 1 : 2);
+    const small = evs.filter((e) => big.indexOf(e) < 0 && (e.k === 'moment' || (e.k === 'game' && !ST.dupe(e)) || e.k === 'rivalry' || e.k === 'pet' || e.k === 'failing')).sort((a, b) => b.h - a.h).slice(0, big.length ? 1 : 2);
     const told = big.concat(small);
     if (!told.length) return { text: out + ' ' + (now.hour < 9 ? 'The town is just waking up.' : now.hour >= 21 ? 'Nothing worth telling happened. Some days are like that.' : 'Nothing worth telling yet.'), n: 0, more: 0 };
     told.forEach((e) => { out += ' ' + ST.text(e, F); });

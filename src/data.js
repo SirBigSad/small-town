@@ -80,7 +80,46 @@
     'Massey', 'Mathis', 'Mays', 'McAllister', 'McBride', 'McCann', 'McClure', 'McDaniel', 'McGee', 'McKee', 'McNeil', 'Meador', 'Meyer', 'Middleton', 'Miner', 'Mize', 'Moody', 'Mosley', 'Mullins', 'Murdock', 'Myers', 'Napier', 'Neal', 'Newsome',
     'Nichols', 'Norris', 'Northcutt', 'Nunley', 'Oberle', 'Overton', 'Owensby', 'Pagett', 'Parsons', 'Patton', 'Payne', 'Pearce', 'Pendleton', 'Penrod', 'Perdue', 'Pickett', 'Pierce', 'Platt', 'Plummer', 'Poole', 'Potts', 'Pratt', 'Presley', 'Proctor',
     'Pugh', 'Quinlan', 'Ramsey', 'Ratliff', 'Reddick', 'Reno', 'Rhodes', 'Riddle', 'Rinehart'];
-  D.PETS = ['Biscuit', 'Duke', 'Sadie', 'Rusty', 'Daisy', 'Bear', 'Lady', 'Buck', 'Moose', 'Ginger', 'Smokey', 'Peaches', 'Tank', 'Boots', 'Scout', 'Pepper', 'Hank', 'Mabel', 'Otis', 'Tucker'];
+  // Animals (S13-A, D43, sim15.js). The simulation reads these: a change here changes towns, raise ST.SIM.
+  // Names by kind and by he or she.
+  D.PETN = {
+    dog: { m: 'Duke Rusty Buck Bear Tank Scout Hank Otis Tucker Moose Smokey Ranger Cooper Gus Jake Buster Sarge Boomer Red Copper Bandit Rufus Zeke Chester Blue Major Rocky Shep Cletus Murphy Bo Barney Diesel Toby Ringo'.split(' '),
+      f: 'Sadie Daisy Lady Biscuit Ginger Peaches Mabel Pepper Molly Dolly Honey Belle Roxie Maggie Penny Trixie Annie Dixie Josie Bonnie Queenie Ruby Millie Gypsy Tilly Hazel Lulu Pearl Cricket Birdie Nell'.split(' ') },
+    cat: { m: 'Boots Tom Smudge Whiskers Oliver Felix Pumpkin Mister Morris Sam Midnight Pickles Tigger Oscar Ozzie Bandit Socks Ernie Gray Milo'.split(' '),
+      f: 'Mittens Callie Patches Pepper Cleo Fluffy Muffin Dinah Snowball Tabitha Misty Shadow Pudding Olive Ivy Sugar Minnie Tibby Nutmeg Clover'.split(' ') },
+    horse: { m: 'Chief Dan Star Thunder Buckshot Apollo Cisco Skip Rebel Sundown'.split(' '), f: 'Belle Dolly Lady Star Cricket Sugar Maybelle Ginger Dusty Lightning'.split(' ') }
+  };
+  // Breeds: [name, kind, pounds full grown, years they live, coats, temper (the bits below) it leans to, what tends to get
+  // it in the end, how common it is by decade from the 1960s to the 2020s, how its face is drawn (faces.js)].
+  D.BREEDS = [
+    ['beagle', 'dog', 25, 13, 'brown and white,black and tan', 5, 'a lump', [8, 7, 5, 4, 4, 4, 4], 'long'],
+    ['collie', 'dog', 60, 12.5, 'gold and white,black and white', 4, 'bad kidneys', [6, 5, 3, 2, 1, 1, 1], 'prick'],
+    ['shepherd', 'dog', 75, 11.5, 'black and tan,black', 9, 'bad hips', [6, 6, 5, 4, 4, 5, 6], 'prick'],
+    ['lab', 'dog', 70, 12, 'yellow,black,chocolate', 4, 'bad hips', [2, 3, 6, 11, 13, 12, 10], 'flop'],
+    ['coonhound', 'dog', 60, 12, 'black and tan,brindle,red', 20, 'a lump', [6, 6, 5, 4, 3, 3, 3], 'long'],
+    ['border collie', 'dog', 40, 13.5, 'black and white,brown and white', 41, 'bad eyes and a fall', [3, 3, 3, 4, 4, 4, 4], 'prick'],
+    ['terrier', 'dog', 18, 14, 'white and brown,tan,black', 33, 'a bad heart', [6, 5, 4, 4, 4, 4, 3], 'prick'],
+    ['cocker spaniel', 'dog', 28, 13, 'gold,black,brown and white', 6, 'a bad heart', [5, 5, 6, 4, 2, 2, 2], 'long'],
+    ['poodle', 'dog', 20, 14, 'white,black,apricot', 10, 'a bad heart', [4, 6, 5, 3, 2, 3, 4], 'curl'],
+    ['dachshund', 'dog', 20, 14, 'red,black and tan', 9, 'a bad back', [4, 4, 3, 3, 3, 3, 3], 'long'],
+    ['golden retriever', 'dog', 70, 11.5, 'gold', 4, 'a lump', [1, 2, 4, 6, 6, 6, 6], 'flop'],
+    ['heeler', 'dog', 42, 13.5, 'blue gray,red', 41, 'bad hips', [2, 3, 4, 4, 5, 6, 6], 'prick'],
+    ['setter', 'dog', 60, 12, 'red,white and red', 36, 'a twisted stomach', [4, 5, 3, 1, 1, 1, 1], 'long'],
+    ['boxer', 'dog', 65, 10.5, 'tan and white,brindle', 5, 'a lump', [3, 3, 2, 3, 4, 4, 3], 'flop'],
+    ['chihuahua', 'dog', 6, 15, 'tan,black and tan', 10, 'a bad heart', [2, 2, 2, 3, 5, 6, 5], 'prick'],
+    ['pit bull', 'dog', 55, 12, 'gray,tan and white,brindle', 5, 'a lump', [1, 1, 2, 3, 6, 9, 10], 'flop'],
+    ['tabby', 'cat', 10, 14.5, 'gray,orange,brown', 0, 'bad kidneys', [10, 10, 10, 10, 10, 10, 10], 'tabby'],
+    ['shorthair', 'cat', 10, 14.5, 'black,gray,white,black and white', 0, 'bad kidneys', [8, 8, 8, 8, 8, 8, 8], 'cat'],
+    ['calico', 'cat', 9, 14.5, 'orange and black', 9, 'bad kidneys', [4, 4, 4, 4, 4, 4, 4], 'calico'],
+    ['longhair', 'cat', 12, 14, 'gray,white,orange,black', 16, 'a bad heart', [2, 2, 3, 3, 3, 3, 3], 'fluff'],
+    ['Siamese', 'cat', 9, 15, 'cream', 9, 'a bad heart', [2, 3, 2, 1, 1, 1, 1], 'point'],
+    ['quarter horse', 'horse', 1100, 26, 'brown,red,buckskin', 4, 'colic', [6, 6, 6, 6, 6, 6, 6], 'horse'],
+    ['pony', 'horse', 500, 29, 'brown and white,black,gray', 2, 'bad feet', [3, 3, 3, 3, 3, 2, 2], 'horse'],
+    ['draft horse', 'horse', 1700, 22, 'brown,gray', 20, 'bad feet', [3, 1, 1, 1, 1, 1, 1], 'horse']
+  ];
+  // Temper: bits on a.tm (at most one of each pair).
+  D.TEMPB = { bold: 1, timid: 2, friendly: 4, oneperson: 8, lazy: 16, wild: 32 };
+  D.TEMPW = { 1: 'bold', 2: 'timid', 4: 'friendly to everybody', 8: 'a one-person animal', 16: 'lazy', 32: 'wild' };
   D.RIVALS = ['Milford', 'Cedar Ridge', 'Paxton', 'Dunmore', 'Ashby', 'Lowell', 'Griggs', 'Fairmount', 'Calloway'];
   D.STREETS = { h: [[150, 'Maple St'], [400, 'Main St'], [650, 'Creek Rd']], v: [[140, 'Mill Rd'], [380, 'Church St'], [620, 'Elm St']] };
 
@@ -325,7 +364,7 @@
   D.OLDFENDER = ['the mailbox at the post office', 'the front of the diner, in the wrong gear', 'the bank’s flower bed', 'the parking meter on Main St', 'the garage door'];
   D.TEENPREG = { expecting: 1, toldparents: 1, leftschool: 1, adoptedout: 1, grandmaraised: 1, boyleft: 1, engaged: 1 };
   D.SEXW = ['sex', 'sexy', 'sexual', 'sexually', 'slept with', 'sleep with', 'sleeping with', 'sleeps with', 'slept together', 'sleeping together', 'in bed with', 'went to bed', 'made love', 'making love', 'lover', 'lovers', 'naked', 'undressed', 'nude', 'virgin', 'virginity', 'condom', 'hooked up', 'hooking up', 'fooling around', 'fooled around', 'made out', 'making out', 'one-night stand', 'seduced', 'seduce', 'intimate', 'knocked up', 'back seat', 'in trouble with a boy', 'slut', 'whore'];
-  D.AFTERDEATH = { named: 1, honored: 1, lastwitness: 1, // (S11-A: a bend, a ball field, the last who saw it)
+  D.AFTERDEATH = { pet: 1, pining: 1, putdown: 1, diedold: 1, named: 1, honored: 1, lastwitness: 1, // (S11-A: a bend, a ball field, the last who saw it)
     adopted: 1, bench: 1, memorial: 1, // (S10-A: a name on a bench, a name on the stone)
     funeral: 1, // the burial, a few days after
     will: 1, inherit: 1, heirloom: 1, homeplace: 1, // what they leave behind

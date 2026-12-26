@@ -151,7 +151,7 @@ if (ST.pack() !== before2 || ST.T !== T) { fails++; console.log('FAIL planning a
     ST.LAWS.pop();
     // The guide gives the number of laws a town is judged by in this build, and What's new too whenever it counts them.
     const nw = JSON.stringify(ST.NEWS.items);
-    if (JSON.stringify(ST.GUIDE).indexOf(every + ' laws') < 0 || JSON.stringify(ST.GUIDE).indexOf('All ' + all + ' laws') < 0 || (/\d+ laws/.test(nw) && nw.indexOf(all + ' laws') < 0)) { fails++; console.log('FAIL the guide or What\'s new does not say ' + every + ' laws, ' + all + ' judged on the phone'); }
+    if (JSON.stringify(ST.GUIDE).indexOf(ST.LAWS.length + ' laws') < 0 || JSON.stringify(ST.GUIDE).indexOf('All ' + (ST.LAWS.length - npc) + ' laws') < 0 || (/\d+ laws/.test(nw) && nw.indexOf((ST.LAWS.length - npc) + ' laws') < 0)) { fails++; console.log('FAIL the guide or What\'s new does not say ' + every + ' laws, ' + all + ' judged on the phone'); }
     // The bug report and the guide name the laws.
     if (!/The laws of the town/.test(JSON.stringify(ST.GUIDE.find((c) => c[0] === 'Settings and resetting')))) { fails++; console.log('FAIL the guide does not explain the laws'); }
     V.hc = null; V.lawg = null; }
@@ -273,8 +273,8 @@ if (ST.pack() !== before2 || ST.T !== T) { fails++; console.log('FAIL planning a
   S.w2w = T.seed + ':' + T.start; if (UI.town(A).indexOf('Who to watch') >= 0) { fails++; console.log('FAIL Done does not put Who to watch away'); } delete S.w2w;
   // Who to watch stays put while you are on the screen: the row you followed says Following, and can be tapped again.
   { V.screen = 'town'; V.w2w = null; T.follow = []; const ids = (h) => (h.match(/data-act="follow" data-arg="(\d+)"/g) || []).map((x) => +x.replace(/\D/g, ''));
-    const i0 = ids(UI.whoCard(A)); T.follow = [i0[0]]; const h1 = UI.whoCard(A); T.follow = [i0[1], i0[0]]; const h2 = UI.whoCard(A);
-    if (JSON.stringify(ids(h1)) !== JSON.stringify(i0) || JSON.stringify(ids(h2)) !== JSON.stringify(i0) || (h2.match(/>Following</g) || []).length !== 2) { fails++; console.log('FAIL Who to watch moves under your finger after a follow'); }
+    const i0 = ids(UI.whoCard(A)); T.follow = [i0[0]]; const h1 = UI.whoCard(A); T.follow = [i0[1] != null ? i0[1] : T.live.find((id) => id !== i0[0]), i0[0]]; const h2 = UI.whoCard(A); // (some days only one person is worth watching)
+    if (JSON.stringify(ids(h1)) !== JSON.stringify(i0) || JSON.stringify(ids(h2)) !== JSON.stringify(i0) || (h2.match(/>Following</g) || []).length !== Math.min(2, i0.length)) { fails++; console.log('FAIL Who to watch moves under your finger after a follow'); }
     V.w2w = null; if (UI.whoCard(A)) { fails++; console.log('FAIL Who to watch still shows on the next visit after two follows'); }
     V.screen = null; V.w2w = null; }
   T.follow = fol0; delete S.w2wNew;
@@ -336,10 +336,10 @@ if (ST.pack() !== before2 || ST.T !== T) { fails++; console.log('FAIL planning a
   const hp = ST.ev('homeplace', [a.id, b.id, c.id], { m: 2, p: home.i, x: { k: 'argue' } }), hp2 = ST.ev('homeplace', [a.id, b.id, c.id], { m: 2, p: home.i, x: { k: 'bought', yrs: 2 } }), hp3 = ST.ev('homeplace', [a.id, b.id], { m: 2, p: home.i, x: { k: 'took', will: 1 } }), hp4 = ST.ev('homeplace', [a.id, b.id, c.id], { m: 2, p: home.i, x: { k: 'sold', amt: 40000 } });
   if (!home.hh.length) { home.hold = { o: a.id, k: [b.id, c.id], d: day, ev: hp }; draw('house argued over', () => UI.place(A), () => { V.arg = home.i; }); if (UI.place(A).indexOf('children argue over it') < 0) { fails++; console.log('FAIL a house the family argues over does not say so'); } }
   // pets: one comes, one dies, and the family keeps the graves
-  const h = HH(a); h.pets = []; X.newPet(h, a); const pet = h.pets[0]; pet.b = day - 5000; X.petDied(h, pet, a); X.newPet(h, a);
-  const pe = T2.E.filter((e) => e.k === 'pet').slice(-3);
-  if (!h.pg || !h.pg.length || !pe.some((e) => e.x.k === 'died' && (e.c || []).indexOf(pet.ev) >= 0)) { fails++; console.log('FAIL a pet that died does not go back to how it came, or has no grave'); }
-  draw('household with pets and graves', () => UI.hh(A), () => { V.arg = h.i; }); if (UI.hh(A).indexOf('Buried out back') < 0) { fails++; console.log('FAIL the household does not show its pets’ graves'); }
+  const h = HH(a); h.an.slice().forEach((i) => { ST.animal(i).d = day; h.an.splice(0, 1); }); const pet = X.adopt(h, a, 'shelter', 'dog'); ST.T.ei[pet.ev].keep = 1; pet.fx.fl = day - 80; X.anLast(pet, h); X.adopt(h, a, 'came', 'cat');
+  const pe = T2.E.filter((e) => e.x && e.x.an != null && (e.k === 'pet' || e.k === 'diedold' || e.k === 'putdown')).slice(-3);
+  if (!h.pg || !h.pg.length || !pe.some((e) => e.k !== 'pet' && (e.c || []).indexOf(pet.ev) >= 0)) { fails++; console.log('FAIL a pet that died does not go back to how it came, or has no grave'); }
+  draw('household with pets and graves', () => UI.hh(A), () => { V.arg = h.i; }); if (UI.hh(A).indexOf('Animals they buried') < 0 || UI.hh(A).indexOf('data-act="animal"') < 0) { fails++; console.log('FAIL the household does not show its animals or the ones it buried'); }
   [ci, cl, hp, hp2, hp3, hp4].concat(pe.map((e) => e.i)).forEach((i) => { const e = T2.ei[i]; if (ST.text(e) === e.k || !ST.CATMAP[e.k]) { fails++; console.log('FAIL no words or category for ' + e.k); } draw('event ' + e.k, () => UI.event(A), () => { V.arg = i; }); });
   // a regular at the counter
   const diner = T2.L.find((l) => (l.k === 'diner' || l.k === 'cafe') && l.biz && !l.biz.closed), idle = live2.find((p) => !p.job && p.st !== 'commute' && ST.age(p, day) >= 30);
@@ -3313,6 +3313,45 @@ ST.GUIDE.forEach((c, i) => draw('guide ' + c[0], () => UI.guide(A), () => { V.ar
   if (ST.pack() !== before0) bad('the checks changed the town');
   console.log('S10-D: who came and went, ' + n + ' screens.');
 }
+// S13-A (D43, D45, D51): every animal has a page and a face, the same twice, without the dice; every kind of event about
+// one reads whole; the house shows its little crosses; a talk names a failing dog only when one is failing; an old save's
+// pets keep their names; and a year settled a month at a time or all at once gives the same body.
+{
+  const bad = (w, t) => { fails++; console.log('FAIL S13-A: ' + w + (t ? ': ' + String(t).slice(0, 160) : '')); }, W = ST.W, Z = ST.Z, X = ST.X, T0 = ST.T, C0 = ST.C, before0 = ST.pack();
+  const dice = { rnd: ST.rnd, ri: ST.ri, pick: ST.pick, ch: ST.ch }, txt = (h) => String(h).replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ');
+  try {
+    const T1 = ST.unpack(KIDS[7]); for (let i = 0; i < 40; i++) ST.stepDay(); T1.min = 20 * 60; const HB = DA.harness(ST, T1, { quiet: true }); W.use(HB.A); W.cache.clear();
+    const live = T1.A.filter((a) => !a.d && a.hh >= 0); if (live.length < 60) bad('too few animals', live.length);
+    if (T1.H.some((h) => h.pets !== undefined)) bad('a household still has the old list of pets');
+    // Every kind of event about an animal, for one of each kind, in each of its ways.
+    const ad = T1.live.map(P).filter((p) => ST.age(p, T1.day) > 30), q = ad[0], r = ad[1], evs = [];
+    ['dog', 'cat', 'horse'].forEach((k) => { const a = live.find((x) => x.k === k); if (!a) return; const X0 = { n: a.n, a: k, an: a.i, sx: a.sx, br: a.br, mx: a.mx };
+      ['blizzard', 'litter', 'shelter', 'porch', 'gift', 'bought', 'came'].forEach((w) => evs.push({ k: 'pet', w: [q.id], x: Object.assign({ k: 'got', w: w, f: 'Hale' }, X0) })); evs.push({ k: 'pet', w: [q.id], x: { k: 'got', w: 'litter', f: '', n: 'Old Blue', a: 'dog' } }, { k: 'pet', w: [q.id, r.id], x: { k: 'died', n: 'Old Blue', a: 'dog', yrs: 12, hard: r.id } });
+      ['took', 'shelter', 'loose', 'sold', 'found'].forEach((w) => evs.push({ k: 'pet', w: [q.id, r.id], x: Object.assign({}, X0, { k: w }) }));
+      [0, 1, 2].forEach((v) => { evs.push({ k: 'failing', w: [q.id], x: Object.assign({ v: v }, X0) }); evs.push({ k: 'foundgrave', w: [q.id], x: { n: a.n, a: k, y0: 1984 + v * 12, y1: 1996 + v, v: v } }); }); evs.push({ k: 'failing', w: [q.id], x: Object.assign({ il: 1 }, X0) });
+      [0, 1].forEach((g) => evs.push({ k: 'putdown', w: [q.id, r.id], x: Object.assign({ g: g, yrs: 12, fl: T1.day - 90 }, X0) })); evs.push({ k: 'putdown', w: [q.id], x: Object.assign({ yrs: 1 }, X0) }, { k: 'diedold', w: [q.id], x: Object.assign({ yrs: 0 }, X0) }, { k: 'diedold', w: [q.id, r.id], x: Object.assign({ yrs: 14, fl: T1.day - 90 }, X0) });
+      evs.push({ k: 'pining', w: [q.id, r.id], x: Object.assign({ d: 21, hr: 17 }, X0) }, { k: 'pining', w: [q.id, r.id], x: Object.assign({ d: 0, hr: -1 }, X0) }, { k: 'pining', w: [q.id, r.id], x: Object.assign({ d: 3, hr: 14, dead: 1 }, X0) }); });
+    const made = evs.map((e) => T1.ei[ST.ev(e.k, e.w, { m: 2, c: [T1.foundEv], x: e.x })]), pk = ST.pack();
+    Object.keys(dice).forEach((k) => { ST[k] = () => { throw new Error('drawing rolled ST.' + k); }; });
+    made.forEach((e) => { const t = ST.text(e), l = txt(HB.draw('event ' + e.k, () => HB.UI.event(HB.A), () => { HB.V.arg = e.i; })); if (t === e.k || !ST.CATMAP[e.k] || /undefined|NaN|null| ,|\.\.|  /.test(t)) bad(e.k + ' reads', t); if (l.indexOf(e.x.n) < 0) bad(e.k + ' does not name the animal', l); ST.diary(q, T1.day, HB.now()); ST.diary(r, T1.day, HB.now());
+      const say = e.k !== 'pet' ? W.catchSay({ kind: 'one', e: e, evs: [e], key: 'x' + e.i, head: '' }, HB.A) : null; if (e.k !== 'pet' && !(say && say.text)) bad('Roger has nothing for ' + e.k); });
+    T1.A.forEach((a) => { const f = () => HB.UI.animal(HB.A), s1 = HB.draw('animal ' + a.i, f, () => { HB.V.arg = a.i; }); W.cache.clear(); if (s1 !== f()) bad('an animal page reads differently the second time', a.i); const s = ST.Faces.animal(a, 40); if (!/^<svg/.test(s) || /undefined|NaN/.test(s)) bad('no face for ' + a.n); if (!a.d && a.hh >= 0 && a.fx.fl && txt(s1).indexOf('failing') < 0) bad('a failing animal\u2019s page does not say so', txt(s1)); });
+    HB.draw('animal gone', () => HB.UI.animal(HB.A), () => { HB.V.arg = 999999; });
+    { const a = live.find((x) => ST.favOf(x) >= 0 && P(ST.favOf(x)).hh === x.hh && ST.bondOf(x, ST.favOf(x)) > 30), p = P(ST.favOf(a)), t = txt(HB.draw('favorite', () => HB.UI.person(HB.A), () => { HB.V.arg = p.id; HB.V.tab = 'now'; })); if (t.indexOf(a.n + '’s favorite person is ' + p.fn) < 0) bad('the Now tab does not say whose favorite they are', t); }
+    { const l = T1.L.find((x) => x.k === 'home' && x.ag && x.ag.length); if (!l) bad('no home has an animal buried behind it'); else if (txt(HB.draw('graves', () => HB.UI.place(HB.A), () => { HB.V.arg = l.i; })).indexOf('A little wood cross out back: ') < 0) bad('the house does not show the little cross'); }
+    // Small talk about a sick dog, only while there is one (D34).
+    { const h = T1.H.find((x) => !x.gone && x.m.filter((i) => ST.age(P(i), T1.day) >= 20).length && ST.petOf(x, 'dog')), a = ST.petOf(h, 'dog'), p = h.m.map(P).find((x) => ST.age(x, T1.day) >= 20), keep = a.fx.fl, others = ad.filter((x) => x.hh !== h.i && !ST.petsOf(ST.HH(x)).some((y) => y.fx.fl)).slice(0, 40);
+      const other = ST.petsOf(h).filter((y) => y !== a).map((y) => [y, y.fx.fl]); other.forEach((y) => { y[0].fx.fl = 0; });
+      const n = () => others.filter((o) => { const z = Z.talk(T1, [T1.day - 1, 12, -1, o.id, p.id, 'small', -1, 0]); return /^An old /.test(z.topic) && z.lines.some((l) => l.t.indexOf(a.n) >= 0); }).length; a.fx.fl = 0; const no = n(); a.fx.fl = T1.day - 30; const yes = n(); a.fx.fl = keep; other.forEach((y) => { y[0].fx.fl = y[1]; });
+      if (no) bad('small talk about a sick dog that is well'); if (!yes) bad('nobody asks after a dog that is failing'); }
+    // D110: a month at a time and all at once.
+    { const c = (a) => JSON.parse(JSON.stringify(a)); T1.A.filter((a) => !a.d).slice(0, 40).forEach((a) => { const u = c(a), v = c(a); for (let d = 1; d <= 400; d++) X.anSettle(u, T1.day + d); X.anSettle(v, T1.day + 400); if (JSON.stringify(u) !== JSON.stringify(v)) bad('a year settled in steps and at once differ for ' + a.n); }); }
+    if (ST.pack() !== pk) bad('drawing changed the town');
+    if (HB.fails) bad(HB.fails + ' screens', HB.bad.join(' / '));
+    console.log('S13-A: ' + T1.A.length + ' animals, ' + made.length + ' events, ' + HB.drawn + ' screens.');
+  } finally { Object.assign(ST, dice); ST.T = T0; ST.C = C0; W.cache.clear(); }
+  if (ST.pack() !== before0) bad('the checks changed the town');
+}
 // S12-A (D25, D31): a talk on the screen is one that happened. Seed 7 played 25 days: every talk of the last days draws
 // from its own record and passes its check, Listen in for 200 pairs who sit together never makes up news, a person's Now
 // tab says who they last talked to, a place lists what was said there, two people can be picked by hand, and none of it
@@ -3400,7 +3439,7 @@ ST.GUIDE.forEach((c, i) => draw('guide ' + c[0], () => UI.guide(A), () => { V.ar
   const dice = { rnd: ST.rnd, ri: ST.ri, pick: ST.pick, ch: ST.ch }, txt = (h) => String(h).replace(/<[^>]*>/g, ' ').replace(/&amp;/g, '&').replace(/\s+/g, ' ');
   try {
     const T1 = ST.unpack(KIDS[7]); for (let i = 0; i < 40; i++) ST.stepDay();
-    ST.raise('stoplight', T1.foundEv);
+    { const c = T1.council; T1.flags.stoplight = 0; if (c.block) c.block.stoplight = 0; if (!ST.raise('stoplight', T1.foundEv) && !c.issues.some((i) => i.k === 'stoplight')) bad('the stoplight cannot be raised'); c.issues = c.issues.filter((i) => i.k === 'stoplight'); }
     const G = T1.live.map(P).filter((p) => ST.age(p, T1.day) >= 25 && !p.aw && !p.jail && T1.council.seats.indexOf(p.id) < 0), a = G[0], b = G.find((p) => p.hh !== a.hh), l = G.find((p) => p !== a && p !== b && p.hh !== a.hh && p.hh !== b.hh), din = T1.L.find((x) => x.k === 'diner') || T1.L.find((x) => ST.isPublic(x.i));
     const real = ST.ev('theft', [a.id], { m: 2, p: din.i, c: [T1.foundEv], x: { s: 1 } }), sec = ST.rumor('theft', [a.id], real, [a.id, b.id]), tk = [T1.day, 8, din.i, a.id, b.id, 'secret', sec.i, 17, 0];
     const e = ST.ev('misheard', [l.id, a.id, b.id], { m: 2, h: 8, p: din.i, c: [real], x: { s: 1, k: 'debt', ab: a.id, tk: tk } }), r = ST.rumor('debt', [], e, [l.id]); r.v[0] = { w: [a.id], tw: 2, by: l.id }; T1.ei[e].x.r = r.i;

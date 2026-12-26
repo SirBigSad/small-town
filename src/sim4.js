@@ -601,32 +601,6 @@
   // ---------- a broken arm, from the oak at the park ----------
   X.cast = (p) => { if (!p) return; p.hc = p.hc || []; if (!X.hasCond(p, 'arm')) p.hc.push(['arm', ST.C.day]); };
 
-  // ---------- pets with a history ----------
-  const PETHOW = { blizzard: 'the stray they took in during the blizzard', litter: 'from a litter out at a farm', shelter: 'from the shelter in Milford', porch: 'showed up on the porch one day and stayed', gift: 'a Christmas present', stray: 'a stray one of the kids brought home' };
-  D.PETHOW = PETHOW;
-  const petName = () => { const T = ST.T, used = {}; T.H.forEach((x) => { if (!x.gone) x.pets.forEach((y) => { used[y.n] = 1; }); }); const free = D.PETS.filter((n) => !used[n]); return pick(free.length ? free : D.PETS); };
-  X.newPet = (h, ad) => {
-    const T = ST.T, C = ST.C; if (!ad) return;
-    let bliz = -1; for (let i = T.E.length - 1; i >= 0 && T.E[i].d > C.day - 21; i--) if (T.E[i].k === 'blizzard') { bliz = T.E[i].i; break; }
-    const kids = h.m.map(P).filter((p) => age(p) >= 5 && age(p) < 16), by = kids.length && ch(0.6) ? pick(kids) : ad;
-    const how = bliz >= 0 ? 'blizzard' : C.m === 11 && C.d >= 10 && kids.length ? 'gift' : pick(['litter', 'litter', 'porch', 'shelter']);
-    const k = how === 'litter' ? (ch(0.75) ? 'dog' : 'cat') : ch(0.65) ? 'dog' : 'cat';
-    const farm = how === 'litter' ? T.L.filter((l) => l.k === 'farm' && l.hh.length && l.hh[0] !== h.i)[0] : null;
-    const pet = { n: petName(), k: k, b: how === 'litter' || how === 'gift' ? C.day - 50 : C.day - 200 - ri(900), w: how, by: by.id, g: C.day, f: farm ? ST.hhName(T.H[farm.hh[0]]) : '' };
-    h.pets.push(pet);
-    pet.ev = ST.coarse ? -1 : ev('pet', [by.id], { m: 1, h: how === 'gift' ? 8 : 16, c: [bliz], x: { k: 'got', n: pet.n, a: k, w: how, f: pet.f } });
-  };
-  X.petDied = (h, pet, ad) => {
-    const T = ST.T, C = ST.C; h.pets.splice(h.pets.indexOf(pet), 1); if (!ad) return;
-    const by = pet.by != null && P(pet.by) && here(P(pet.by)) && P(pet.by).hh === h.i ? P(pet.by) : null;
-    const kid = h.m.map(P).filter((p) => age(p) >= 5 && age(p) < 18).sort((x, y) => x.b - y.b)[0];
-    const hard = by || kid || ad;
-    const e = ev('pet', hard !== ad ? [ad.id, hard.id] : [ad.id], { m: 1, c: [pet.ev], x: { k: 'died', n: pet.n, a: pet.k, yrs: Math.round((C.day - pet.b) / 365), w: pet.w || '', g: pet.g || 0, hard: hard.id }, f: -1 });
-    (ST.kset(h, 'pg').pg = h.pg || []).push({ n: pet.n, k: pet.k, y0: ST.year(pet.g || pet.b), y1: C.y, ev: e, by: hard.id });
-    if (h.pg.length > 6) h.pg.shift();
-    if (hard !== ad) { ST.mem(hard, e, -2); hard.n[2] = Math.max(0, hard.n[2] - 10); }
-  };
-
   // ---------- the home place ----------
   // Old parents move in with a son or daughter: the family decides about the house they leave.
   // One of the children takes it, it is sold, or it stands empty while they argue. Returns what happened.
@@ -704,7 +678,7 @@
   function ailing(p, a) {
     const job = p.job, role = job ? job.role : '';
     if (job && a >= 50 && X.hasCond(p, 'back') && (job.pl === ST.T.millId || ST.T.L[job.pl].k === 'farm') && chw(0.005)) retireEarly(p, '{0}’s back finally gave out. No more lifting, the doctor said.');
-    else if (job && role === 'coach' && a >= 48 && X.hasCond(p, 'knees') && chw(0.006)) retireEarly(p, '{0}’s knees won’t take another season on the sideline.');
+    else if (job && role === 'coach' && a >= 50 && X.hasCond(p, 'knees') && chw(0.006)) retireEarly(p, '{0}’s knees won’t take another season on the sideline.');
     // Going deaf: conversations slip away, and the house gets quieter.
     if (X.hasCond(p, 'ears')) p.n[2] = Math.max(0, p.n[2] - 2 * WK);
   }

@@ -234,6 +234,8 @@
     if (rl) h += '<div class="card"><p class="ctext ink">' + esc(rl) + '.</p></div>';
     // Usually (S1-B): the habits that put them in the same place at the same hour, with the year each began.
     if (!gone && p.rt) { const us = W.usual(p); if (us.length) h += LOOK.label('Usually') + '<div class="list boxed">' + us.map((u) => LOOK.row({ act: 'place', arg: u.pl, icon: 'pin', title: esc(u.when), sub: esc(u.what) + ' · since ' + u.since })).join('') + '</div>'; }
+    // The animals that love them best, and one they are missing (S13-A, D43, D45, D51).
+    if (!gone) h += UI.petRows(A, p);
     // Trained by (S4-C, R8), under Usually: the old hand they were put with at the job they have now; the line under the
     // name is the trainer's own (a husband or wife, their work).
     const tb = !gone && W.trainedBy ? W.trainedBy(p) : null;

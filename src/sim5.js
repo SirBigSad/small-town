@@ -227,7 +227,7 @@
   // asks for everyone three times a day.
   const lotOf = (T, look, k) => { const m = look.lot; let v = m[k]; if (v === NOLOT || v === undefined) v = m[k] = findLot(T, k); return v; };
   const spotFor = (T, look, p, day, c, hour) => { const sp = look.sp || (look.sp = {}); let pl = sp[p.id]; if (pl === undefined) pl = sp[p.id] = ST.spotOf(p, day, c, (k) => lotOf(T, look, k)); if (pl < 0 || (look.w.bad && OUTK[T.L[pl].k])) return null; const act = ST.spotAct(T.L[pl], hour); return act ? { pl: pl, act: act } : null; };
-  const hasDog = (h) => { const a = h.pets; for (let i = 0; i < a.length; i++) if (a[i].k === 'dog') return true; return false; };
+  const hasDog = (h) => h.an.length > 0 && ST.hasPet(h, 'dog'); // (sim15.js)
   const youngKid = (p, day) => { const k = p.kids, T = ST.T; for (let i = 0; i < k.length; i++) { const q = T.P[k[i]]; if (ageAt(q, day) < 12 && here(q)) return true; } return false; };
   // Places out of doors, given up on a day of storms, deep snow, ice, bitter cold or heat (S4-A); places that stay open
   // when the town is snowed shut.
@@ -794,7 +794,7 @@
       }
       // 2. A dog at home: someone walks it to the park every evening (one walker a house).
       if (!dogWalk && a >= 10 && hasDog(h)) {
-        const pet = h.pets.find((x) => x.k === 'dog'), park = openLot('park');
+        const pet = ST.petOf(h, 'dog'), park = openLot('park');
         const walker = pet.by != null && T.P[pet.by] && T.P[pet.by].hh === h.i && here(T.P[pet.by]) && ageAt(T.P[pet.by], C.day) >= 10 ? T.P[pet.by] : p;
         if (park && walker === p && ST.ch(0.3)) {
           if (startRt(p, park, ALLDAYS, 19, dogCause(p, h, pet), 'dog') >= 0) { dogWalk = true; continue; }

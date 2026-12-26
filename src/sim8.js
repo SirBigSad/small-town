@@ -1212,11 +1212,12 @@
     if (T.foundEv > 0 && T.ei[T.foundEv]) return T.foundEv;
     return -1;
   };
+  ST.hhRoot = hhRoot; // (the animals too, sim15.js)
   const famOf = (T, a, b) => { const out = []; [a, b].forEach((h) => { if (h) for (let i = 0; i < h.m.length; i++) { const p = T.P[h.m[i]]; if (here(p) && ageAt(p, ST.C.day) >= 16) out.push(p); } }); return out; };
   const dogBite = (T, h, dog, nb, kid, C) => {
     const ow = ST.adults(h)[0]; if (!ow) return;
     const cz = hhRoot(T, h, dog); if (cz < 0) return;
-    const e = ev('dogbite', [ow.id, kid.id], { m: 3, p: nb.pl >= 0 ? nb.pl : undefined, h: 16 + ri(3), c: [cz], x: { n: dog.n } });
+    const e = ev('dogbite', [ow.id, kid.id], { m: 3, p: nb.pl >= 0 ? nb.pl : undefined, h: 16 + ri(3), c: [cz], x: { n: dog.n, an: dog.i } });
     const A = famOf(T, h, null), B = famOf(T, nb, null).concat([kid]);
     for (let i = 0; i < A.length; i++) for (let j = 0; j < B.length; j++) if (A[i] !== B[j]) { ST.bump(A[i], B[j], -30, -15); }
     const par = B.filter((q) => kid.pa.indexOf(q.id) >= 0)[0] || B[0];
@@ -1236,10 +1237,10 @@
     // Hens on a farm or down on Creek Rd (one household in about 20 a year that has none), a rooster among them.
     if (h.hens && h.hens[2] !== h.pl) ST.kset(h, 'hens').hens = null;
     if (!h.hens && (l.k === 'farm' || l.z === 'creek') && ch(0.004)) { const ad = ST.adults(h)[0]; if (ad) ST.kset(h, 'hens').hens = [C.day, X.hold(ev('hens', [ad.id], { m: 1, p: l.i, h: 10 })), h.pl]; }
-    const nbs = (h.hens || h.pets.length) ? ST.nbHH(h) : null;
+    const nbs = (h.hens || h.an.length) ? ST.nbHH(h) : null;
     if (h.hens && nbs) for (let i = 0; i < nbs.length; i++) { const o = T.H[nbs[i]]; if (o && !o.gone && o.m.length && !o.hens && o.pl >= 0 && T.L[o.pl].k !== 'farm' && ch((ST.TEST.rooster || 1) / 300)) { rooster(T, h, o, C); break; } }
-    if (nbs && h.pets.length) {
-      let dog = null; for (let i = 0; i < h.pets.length; i++) if (h.pets[i].k === 'dog') dog = h.pets[i];
+    if (nbs && h.an.length) {
+      const dog = ST.petOf(h, 'dog');
       if (dog) for (let i = 0; i < nbs.length; i++) {
         const o = T.H[nbs[i]]; if (!o || o.gone) continue; let kid = null;
         for (let j = 0; j < o.m.length; j++) { const q = T.P[o.m[j]], a = ageAt(q, C.day); if (here(q) && a >= 2 && a < 12) { kid = q; break; } }

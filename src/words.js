@@ -1461,7 +1461,7 @@
     if (h.why && h.why.broke > 0 && okEv(h.why.broke)) hooks.push([10, 'Behind on the bills']);
     if (h.since && day - h.since < 365 && ms.some((p) => !p.nat)) hooks.push([9, 'New in town']);
     if (ms.some((p) => p.sp >= 0 && p.ms && day - p.ms <= 365 && ms.some((q) => q.id === p.sp))) hooks.push([8, 'Newlyweds']);
-    if (h.pets && h.pets.length) hooks.push([2, h.pets[0].n + ' the ' + h.pets[0].k]);
+    if (h.an.length) { const a = ST.petsOf(h)[0]; hooks.push([a.fx.fl ? 6 : 2, a.n + ' the ' + a.k + (a.fx.fl ? ' is failing' : '')]); }
     hooks.sort((a, b) => b[0] - a[0]);
     return { hook: hooks.length ? hooks[0][1] : '', score: hooks.reduce((s, x) => s + x[0], 0) + ms.length };
   };
@@ -2226,7 +2226,7 @@
   // A story about one of your people is its own item, first. Two or more births, deaths, weddings, moves or police and
   // court stories make one item each, a step above the biggest of them. Small moments (two or more) come last, oldest
   // first, up to four to a card, each card saying which days it covers. Everything else stays one item per story.
-  const GROUPK = { misheard: 'small', changedmind: 'small', lettered: 'small', toldagain: 'small', scholarship: 'small', kinfollowed: 'moves', rodeitout: 'moves', stranger: 'small', masksfight: 'small', notback: 'small', lotchurch: 'small', creeklow: 'small', worldpeace: 'small', landloan: 'money', project: 'small', fairqueen: 'small', derby: 'small', summerjob: 'small', firstcheck: 'small', summerend: 'small', firedsummer: 'small', pastorvisit: 'small', switched: 'small', decoration: 'small', adopted: 'small', meals: 'small', birth: 'births', death: 'deaths', wedding: 'weddings', arrived: 'moves', left: 'moves', scattered: 'moves', arrest: 'cases', charged: 'cases', verdict: 'cases', jailed: 'cases', questioned: 'cases', confess: 'cases', cold: 'cases', anniv: 'small', lifted: 'small', letter: 'small', awayjob: 'small', outburst: 'cases', buck: 'small', firstdeer: 'small', trip: 'small', hens: 'small', rooster: 'small', dogbite: 'cases', witness: 'cases', alibi: 'cases', hedge: 'small', windfall: 'money', keptit: 'money', brokeagain: 'money', loandenied: 'money', boughtrent: 'money', evicted: 'money', underwater: 'money', askedmoney: 'money' };
+  const GROUPK = { failing: 'small', pining: 'small', foundgrave: 'small', misheard: 'small', changedmind: 'small', lettered: 'small', toldagain: 'small', scholarship: 'small', kinfollowed: 'moves', rodeitout: 'moves', stranger: 'small', masksfight: 'small', notback: 'small', lotchurch: 'small', creeklow: 'small', worldpeace: 'small', landloan: 'money', project: 'small', fairqueen: 'small', derby: 'small', summerjob: 'small', firstcheck: 'small', summerend: 'small', firedsummer: 'small', pastorvisit: 'small', switched: 'small', decoration: 'small', adopted: 'small', meals: 'small', birth: 'births', death: 'deaths', wedding: 'weddings', arrived: 'moves', left: 'moves', scattered: 'moves', arrest: 'cases', charged: 'cases', verdict: 'cases', jailed: 'cases', questioned: 'cases', confess: 'cases', cold: 'cases', anniv: 'small', lifted: 'small', letter: 'small', awayjob: 'small', outburst: 'cases', buck: 'small', firstdeer: 'small', trip: 'small', hens: 'small', rooster: 'small', dogbite: 'cases', witness: 'cases', alibi: 'cases', hedge: 'small', windfall: 'money', keptit: 'money', brokeagain: 'money', loandenied: 'money', boughtrent: 'money', evicted: 'money', underwater: 'money', askedmoney: 'money' };
   const GROUPPOSE = { births: 'cheer', deaths: 'sad', weddings: 'blush', moves: 'talk', cases: 'squint', small: 'talk', money: 'cheer' };
   const MONEYBAD = { loandenied: 1, evicted: 1, underwater: 1, brokeagain: 1 };
   // The kind of card a story goes on when there are two or more like it: small moments all go together, last.
@@ -2403,6 +2403,11 @@
     // (A hint at favours only when a council member lives on the street and it was not the worst: S3 review.)
     if (item.kind === 'one' && item.e.k === 'repaved') return { text: item.e.w.length && item.e.x && item.e.x.nw ? v('repaved2', ['Funny which street got done first.', 'It helps to have a council member on your street.']) : v('repaved', ['Smooth road at last.', 'No more potholes on that one.']), pose: item.e.w.length && item.e.x && item.e.x.nw ? 'squint' : 'cheer' };
     if (item.kind === 'one' && item.e.k === 'heightmarks') return { text: v('heightmarks', ['Houses remember.', 'Somebody grew up in that kitchen.']), pose: 'talk' };
+    // The animals (S13-A, D51, D45).
+    if (item.kind === 'one' && (item.e.k === 'diedold' || item.e.k === 'putdown')) return { text: item.e.x.a === 'dog' ? 'Good dog. The best.' : item.e.x.a === 'cat' ? 'That was a good cat.' : 'That was a good horse.', pose: 'sad' };
+    if (item.kind === 'one' && item.e.k === 'foundgrave') return { text: v('foundgrave', ['Somebody loved that one.', 'Leave the cross where it is. That’s what I’d do.']), pose: 'talk' };
+    if (item.kind === 'one' && item.e.k === 'pining') return { text: v('pining', ['They know. They always know.', 'Somebody sit with that one a while.']), pose: 'sad' };
+    if (item.kind === 'one' && item.e.k === 'failing') return { text: v('failing', ['Be gentle with that one.', 'Old friends go slow.']), pose: 'sad' };
     if (item.kind === 'one' && item.e.k === 'rundown') return { text: v('rundown', ['That house needs more than one pair of hands.', 'Old houses and old knees.']), pose: 'sad' };
     if (item.kind === 'one' && item.e.k === 'livedown') return { text: v('livedown', ['A name can change, if you work at it.', 'Proved them all wrong.']), pose: 'cheer' };
     // The weather the town lived through (S4-A, R5, D97).
@@ -2584,6 +2589,39 @@
     const w = l.wy; if (!w || !w.length) return (l.was || []).filter((x, i, a) => a.indexOf(x) === i).map((n) => ({ ln: n, t: n }));
     return w.slice().reverse().map((x) => ({ ln: x[0], t: x[0] + (x[1] > 0 ? (x[2] === 0 ? ', since ' + ST.year(x[1]) : x[2] > 0 ? ', ' + (ST.year(x[1]) === ST.year(x[2]) ? ST.year(x[1]) : ST.year(x[1]) + ' to ' + ST.year(x[2])) : '') : x[2] === 0 ? ', living here now' : '') }));
   };
+  // ---------- animals (S13-A) ----------
+  // Little wood crosses out back (l.ag): "Duke, a dog, 1984 to 1996. The Pikes’".
+  W.yardGraves = (l) => (l.ag || []).map((g) => { const h = ST.T.H[g[3]], ms = h ? h.m.concat() : [], w = (l.wy || []).filter((x) => { const y = ST.year(x[1] > 0 ? x[1] : 0); return y <= g[2] && (x[2] === 0 || ST.year(x[2]) >= g[2]); }).pop(), ln = w ? w[0] : ms.length ? ST.hhName(h) : ''; return 'A little wood cross out back: ' + g[0] + (ln ? ', the ' + ln + ' family’s ' : ', a ') + g[4] + ', ' + (g[1] === g[2] ? g[1] : g[1] + ' to ' + g[2]); }).reverse();
+  // The temper in words, "bold, friendly to everybody and lazy".
+  W.temper = (a) => { const D = ST.D, out = []; for (const k in D.TEMPW) if (a.tm & k) out.push(D.TEMPW[k]); return out.length ? ST.list(out) : 'even-tempered'; };
+  // How close it is to somebody, in a word.
+  W.bondWord = (v) => (v > 80 ? 'Can’t be parted' : v > 60 ? 'Very close' : v > 40 ? 'Close' : v > 20 ? 'Gets along' : 'Keeps its distance');
+  // The body as you would see it: { t, sub } in plain words.
+  W.animalBody = (a) => {
+    const b = a.bd, He = ST.apro(a, 'He'), out = []; if (!b) return out;
+    out.push(['Weighs', ST.num(ST.animalLb(a)) + ' pounds' + (b[0] >= 110 ? ', more than ' + ST.apro(a, 'he') + ' should' : b[0] <= 82 ? ', far too thin' : b[0] <= 92 ? ', a little thin' : '')]);
+    if (b[1] > 12) out.push(['Coat', b[1] > 70 ? 'Gray all over the face' : b[1] > 35 ? 'Gray around the muzzle' : 'A few gray hairs']);
+    if (b[2] > 0 && !a.fx.fl) out.push(['Gets around', b[2] > 1 ? 'Stiff in the back legs' : 'A little stiff in the mornings']);
+    if (a.fx.fl) out.push([He + ' is failing', 'Since ' + ST.MONTHS[ST.ymd(a.fx.fl).m] + (a.fx.il ? ', with ' + ST.D.BREEDS[a.br][6] : '')]);
+    return out;
+  };
+  // Where it is in life, one line for a page or a row: "Waiting for Ann, who left in May", "Lost now, on the road", "Slowing down".
+  W.animalNow = (a) => {
+    const T = ST.T, f = P(ST.favOf(a)), He = ST.apro(a, 'He');
+    if (a.d) return 'Died in ' + ST.MONTHS[ST.ymd(a.d).m] + ' ' + ST.year(a.d) + ', ' + (ST.animalAge(a) < 1 ? 'not a year old' : 'at ' + ST.animalAge(a));
+    if (a.hh === -3) return 'Went to the shelter in Milford in ' + ST.year(a.gd);
+    if (a.hh === -2) return a.k === 'horse' ? 'Sold in ' + ST.year(a.gd) : a.w === 'loose' ? 'Moved on in ' + ST.year(a.gd) : 'Left town in ' + ST.year(a.gd);
+    if (a.hh === -1) return a.k === 'dog' ? 'A stray. ' + He + ' sleeps ' + ['behind the diner', 'under the loading dock at the mill', 'down by the creek bridge', 'in the shed behind the church'][Math.floor(ST.hashK(T.seed, a.uid, 'den') * 4)] : 'A stray cat, seen around the back of Main St';
+    if (a.fx.fl) return a.n + ' is slowing down. ' + He + ' may not have long';
+    if (a.pn && f) return He + '’s waiting for ' + f.fn + (f.d ? ', who died' : f.jail ? ', who is in jail' : ', who isn’t home anymore');
+    if (T.day - a.b < 300) return 'Still a ' + ST.animalKind(a) + ', and into everything';
+    return f ? f.fn + (a.k === 'horse' ? '’s horse, really' : '’s shadow around the house') : '';
+  };
+  // The animals whose favorite someone is (the person page), here and in their own home.
+  W.favOfPets = (p) => { const h = ST.HH(p); return p.d || p.aw || !h ? [] : ST.petsOf(h).filter((a) => ST.favOf(a) === p.id && ST.bondOf(a, p.id) > 25); };
+  // An animal someone is still missing (p.pgl): its name, the year and whether the town still has a page for it.
+  W.missesPet = (p) => { const g = p.pgl; if (!g || g[1] < 14 || p.d) return null; const a = ST.animal(g[0]); return { n: g[3], i: a ? a.i : -1, t: 'Missing ' + g[3], sub: 'Died in ' + ST.MONTHS[ST.ymd(g[2]).m] + (g[1] > 40 ? '. ' + ST.pro(p, 'He') + ' still looks for ' + ST.apro(a, 'him') + ' at the door' : '') }; };
+
   // Up in the small hours (S4-B, D2): why a light is on. Never from a secret: grief, a baby, strain and worry are what a
   // neighbour could see through the window, said plainly.
   W.awakeLine = (p, why, hour) => {

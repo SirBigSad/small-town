@@ -3,7 +3,7 @@
 //   const DA = require('./drawall.js'), ST = DA.load(); ... const H = DA.harness(ST, T); DA.drawList(H);
 //   DA.quick(ST, T) draws the main screens of a town once and returns { drawn, bad: [lines] } (long.js, every 25 years).
 // Display only: drawing may not change the town or roll its dice (screens.js checks both).
-const FILES = ['palettes', 'data', 'yard', 'sim1', 'sim2', 'sim3', 'sim4', 'sim5', 'sim6', 'sim7', 'sim8', 'sim9', 'sim10', 'sim11', 'sim12', 'sim13', 'sim14', 'view', 'view2', 'close', 'words', 'audit', 'laws', 'faces', 'frog', 'screens', 'screens2', 'screens3', 'look', 'ui-today', 'ui-people', 'ui-map', 'ui-news', 'ui-town', 'arrive', 'time', 'news'];
+const FILES = ['palettes', 'data', 'yard', 'sim1', 'sim2', 'sim3', 'sim4', 'sim5', 'sim6', 'sim7', 'sim8', 'sim9', 'sim10', 'sim11', 'sim12', 'sim13', 'sim14', 'sim15', 'view', 'view2', 'close', 'words', 'audit', 'laws', 'faces', 'frog', 'screens', 'screens2', 'screens3', 'screens4', 'look', 'ui-today', 'ui-people', 'ui-map', 'ui-news', 'ui-town', 'arrive', 'time', 'news'];
 function load() { global.window = global; FILES.forEach((f) => require('../src/' + f + '.js')); return global.ST; }
 const BAD = /undefined|NaN|\[object|null(?![-\w])/;
 // What app.js gives the screens, kept minimal, and draw(name, fn, setup): draws one screen and counts what is wrong with
@@ -44,6 +44,8 @@ function drawList(H) {
   const adult = live.find((p) => ST.age(p, T.day) > 30 && p.sp >= 0 && p.kids.length) || live[0];
   const kid = live.find((p) => p.st === 'student' && ST.age(p, T.day) > 10) || live[1];
   const dead = T.P.find((p) => p.d && p.bur), gone = T.P.find((p) => p.aw && !p.d);
+  // Animals (S13-A): of each kind one here, one failing, one that pines, one gone and one dead.
+  { const seen = {}; (T.A || []).forEach((a) => { const k = a.k + (a.d ? ' dead' : a.hh < 0 ? a.hh : a.fx.fl ? ' failing' : a.pn ? ' pining' : a.bd[1] > 40 ? ' old' : ''); if (seen[k]) return; seen[k] = 1; draw('animal ' + k, () => UI.animal(A), () => { V.arg = a.i; }); }); }
   // One recorded talk of each kind (S12-A, D25), the newest of it; a town with none on record yet draws none.
   { const Z = ST.Z, seen = {}; if (Z && Z.talk && T.tk) for (let i = T.tk.length - 1; i >= 0; i--) { const r = T.tk[i], k = (r[4] < 0 ? 'circle ' : '') + r[5] + (r[6] >= 0 && T.R[r[6]] ? ' ' + T.R[r[6]].k + (r[7] & 35) : Array.isArray(r[8]) ? ' ' + r[8][0] + ' ' + (r[5] === 'ask' ? r[8][2] : '') : ''); if (seen[k]) continue; seen[k] = 1; draw('talked ' + k, () => UI.talk(A), () => { V.talk = { a: r[3], b: r[4], pl: r[2], n: 0, skip: 0, rec: Z.tkKey(r) }; }); } }
   // A wrong story made of half a talk (S12-C, D33), and the talk itself.

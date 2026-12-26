@@ -326,7 +326,41 @@
     h = memo[key] = draw(q, size, opts); memoN++;
     return h;
   };
+  // ---------- animals (S13-A, D43) ----------
+  // A drawn face for a dog, a cat or a horse: the breed's shape (D.BREEDS), its coat, gray around the muzzle as it ages.
+  // Hash only. Never memoed with people: its own key ('a' and its number).
+  const COATC = { yellow: '#D9B06A', black: '#3A3634', chocolate: '#6B4630', tan: '#C08E58', brown: '#80552F', red: '#A4552C', gold: '#D59A48', white: '#EFE9DE', gray: '#8D9296', 'blue gray': '#75838F', brindle: '#7C5F42', apricot: '#DDA777', orange: '#D98A3C', cream: '#E9DCC3', buckskin: '#CFA766' };
+  const EARS = {
+    flop: (c, d) => '<path d="M34 42 C20 40 16 60 24 74 C32 76 38 62 41 48Z" fill="' + d + '"/><path d="M86 42 C100 40 104 60 96 74 C88 76 82 62 79 48Z" fill="' + d + '"/>',
+    long: (c, d) => '<path d="M34 40 C18 42 14 72 22 92 C33 95 38 68 41 48Z" fill="' + d + '"/><path d="M86 40 C102 42 106 72 98 92 C87 95 82 68 79 48Z" fill="' + d + '"/>',
+    prick: (c, d) => '<path d="M34 50 L30 14 L54 34Z" fill="' + d + '"/><path d="M86 50 L90 14 L66 34Z" fill="' + d + '"/><path d="M37 42 L35 23 L48 34Z" fill="#E3A79A" opacity=".7"/><path d="M83 42 L85 23 L72 34Z" fill="#E3A79A" opacity=".7"/>',
+    curl: (c, d) => '<g fill="' + d + '"><circle cx="27" cy="52" r="11"/><circle cx="25" cy="68" r="11"/><circle cx="93" cy="52" r="11"/><circle cx="95" cy="68" r="11"/></g><g fill="' + c + '"><circle cx="48" cy="30" r="11"/><circle cx="60" cy="25" r="12"/><circle cx="72" cy="30" r="11"/></g>'
+  };
+  const animalDraw = (a, size) => {
+    const T = ST.T, B = ST.D.BREEDS[a.br], shape = B[8], coat = ST.coatOf(a), w = coat.split(' and '), c1 = COATC[coat] || COATC[w[0]] || '#8D7355', c2 = w[1] ? COATC[w[1]] : null, dk = darker(c1, 0.22), r = (n) => ST.hashK(T.seed, a.uid, 'face', n);
+    const g = a.bd ? a.bd[1] : 0, old = a.fx && a.fx.fl, young = (a.d || T.day) - a.b < 300, k = 'an' + a.i + 's' + size, muz = g > 12 ? mix(c2 || c1, '#D8D6D0', Math.min(0.85, g / 90)) : c2 || lighter(c1, 0.16), ec = a.k === 'cat' ? ['#8FBF5A', '#D9A93C', '#6FA8C9'][Math.floor(r(1) * 3)] : '#33241A', by = young ? 3 : 0;
+    const bg = ['#2B4A3E', '#33506A', '#54406A', '#5B4A34', '#3E5A3A'][Math.floor(r(2) * 5)], lid = old ? '<path d="M39 53 h13 M68 53 h13" stroke="' + dk + '" stroke-width="3" stroke-linecap="round"/>' : '';
+    let s = '';
+    if (a.k === 'horse') {
+      s = '<path d="M44 26 L40 6 L54 20Z M76 26 L80 6 L66 20Z" fill="' + dk + '"/><path d="M40 28 C40 14 80 14 80 28 L75 84 C74 104 46 104 45 84Z" fill="' + c1 + '"/><path d="M46 82 C46 104 74 104 74 82 C70 74 50 74 46 82Z" fill="' + (g > 12 ? muz : darker(c1, 0.35)) + '"/>' + (r(3) < 0.55 || c2 ? '<path d="M57 26 L63 26 L64 70 L56 70Z" fill="#EFE9DE" opacity=".9"/>' : '')
+        + '<path d="M50 12 C56 22 64 22 70 12 C68 30 62 36 60 40 C57 34 52 28 50 12Z" fill="' + darker(c1, 0.5) + '"/><circle cx="46.5" cy="48" r="4.2" fill="#241813"/><circle cx="73.5" cy="48" r="4.2" fill="#241813"/><circle cx="45.4" cy="46.6" r="1.2" fill="#fff"/><circle cx="72.4" cy="46.6" r="1.2" fill="#fff"/><ellipse cx="53" cy="91" rx="2.4" ry="3.2" fill="#1d1412"/><ellipse cx="67" cy="91" rx="2.4" ry="3.2" fill="#1d1412"/>';
+    } else if (a.k === 'cat') {
+      const pt = shape === 'point', face0 = pt ? COATC.cream : c1, ear = pt ? '#5A4334' : dk;
+      s = (shape === 'fluff' ? '<path d="M22 66 L14 84 L28 82 L30 96 L42 90 L60 104 L78 90 L90 96 L92 82 L106 84 L98 66Z" fill="' + lighter(c1, 0.1) + '"/>' : '') + '<path d="M30 52 L28 18 L54 34Z" fill="' + ear + '"/><path d="M90 52 L92 18 L66 34Z" fill="' + ear + '"/><path d="M34 42 L33 27 L46 35Z M86 42 L87 27 L74 35Z" fill="#E3A79A" opacity=".75"/><ellipse cx="60" cy="63" rx="34" ry="' + (30 + by) + '" fill="' + face0 + '"/>'
+        + (shape === 'tabby' ? '<g stroke="' + darker(c1, 0.35) + '" stroke-width="3.4" stroke-linecap="round" fill="none"><path d="M52 37 L54 47 M60 35 V47 M68 37 L66 47"/><path d="M28 60 h9 M29 68 h8 M92 60 h-9 M91 68 h-8"/></g>' : shape === 'calico' ? '<path d="M60 33 C80 32 94 46 93 62 C82 62 70 54 60 44Z" fill="#3A3634"/><path d="M27 60 C28 44 40 34 54 33 C52 46 42 58 27 60Z" fill="#D98A3C"/>' : c2 ? '<path d="M60 40 C66 52 84 66 82 80 C74 92 46 92 38 80 C36 66 54 52 60 40Z" fill="' + c2 + '"/>' : '')
+        + (pt ? '<ellipse cx="60" cy="72" rx="17" ry="14" fill="#5A4334" opacity=".85"/>' : '<ellipse cx="60" cy="77" rx="13" ry="9" fill="' + (shape === 'calico' ? '#EFE9DE' : muz) + '"/>')
+        + '<ellipse cx="46" cy="59" rx="6.4" ry="6.8" fill="' + (pt ? '#6FA8C9' : ec) + '"/><ellipse cx="74" cy="59" rx="6.4" ry="6.8" fill="' + (pt ? '#6FA8C9' : ec) + '"/><ellipse cx="46" cy="59" rx="2" ry="5.6" fill="#17120f"/><ellipse cx="74" cy="59" rx="2" ry="5.6" fill="#17120f"/><circle cx="44.4" cy="56.6" r="1.3" fill="#fff"/><circle cx="72.4" cy="56.6" r="1.3" fill="#fff"/><path d="M56.5 71 h7 l-3.5 4Z" fill="#C9786C"/><path d="M60 75 q-4 6 -9 3 M60 75 q4 6 9 3" fill="none" stroke="#3b2a24" stroke-width="1.6" stroke-linecap="round"/>'
+        + '<g stroke="#F2EEE6" stroke-width="1" opacity=".7"><path d="M42 75 L22 71 M42 78 L23 81 M78 75 L98 71 M78 78 L97 81"/></g>';
+    } else {
+      const ears = EARS[shape] || EARS.flop, patch = c2 && r(4) < 0.75;
+      s = (shape === 'prick' ? ears(c1, c2 ? c1 : dk) : '') + '<ellipse cx="60" cy="59" rx="' + (30 + by) + '" ry="33" fill="' + c1 + '"/>' + (c2 ? '<path d="M56 28 C58 42 54 52 48 64 C44 82 76 82 72 64 C66 52 62 42 64 28Z" fill="' + c2 + '"/>' : '') + (patch ? '<ellipse cx="' + (r(5) < 0.5 ? 46 : 74) + '" cy="53" rx="10" ry="11" fill="' + dk + '"/>' : '')
+        + (shape !== 'prick' ? ears(c1, c2 ? darker(c1, 0.1) : dk) : '') + '<ellipse cx="60" cy="77" rx="17" ry="' + (shape === 'curl' ? 12 : 14) + '" fill="' + muz + '"/>' + (g > 45 ? '<path d="M39 46 q7 -5 13 0 M68 46 q7 -5 13 0" stroke="#D8D6D0" stroke-width="3" fill="none" stroke-linecap="round"/>' : '')
+        + '<circle cx="46" cy="55" r="5" fill="' + ec + '"/><circle cx="74" cy="55" r="5" fill="' + ec + '"/><circle cx="44.4" cy="53.2" r="1.6" fill="#fff"/><circle cx="72.4" cy="53.2" r="1.6" fill="#fff"/><path d="M53 68 C53 64 67 64 67 68 C67 73 62 75 60 75 C58 75 53 73 53 68Z" fill="#221a18"/><path d="M60 75 V80 M60 80 q-6 6 -12 1 M60 80 q6 6 12 1" fill="none" stroke="#2b1f1a" stroke-width="2" stroke-linecap="round"/>' + (!old && r(6) < 0.45 ? '<path d="M55.5 84 q4.5 2 9 0 v5 q0 5 -4.5 5 t-4.5 -5Z" fill="#D9776E"/>' : '');
+    }
+    return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" width="' + size + '" height="' + size + '" role="img" aria-hidden="true" class="face"><defs><clipPath id="' + k + 'c"><circle cx="60" cy="60" r="60"/></clipPath></defs><g clip-path="url(#' + k + 'c)"><circle cx="60" cy="60" r="60" fill="' + bg + '"/><ellipse cx="60" cy="122" rx="38" ry="30" fill="' + darker(c1, 0.12) + '"/>' + s + lid + '</g></svg>';
+  };
+  const animal = (a, size) => animalDraw(a, size || 44);
   const seed = (s) => { const n = ST.hash ? Math.floor(ST.hash(s | 0, 1) * 1e9) % 9973 : 0; if (n !== salt) { salt = n; memo = {}; memoN = 0; } return salt; };
-  const Faces = { svg: svg, looks: (p, opts) => looks(plain(p, opts)), change: change, hash: hash, seed: seed, salt: () => salt };
+  const Faces = { svg: svg, animal: animal, looks: (p, opts) => looks(plain(p, opts)), change: change, hash: hash, seed: seed, salt: () => salt };
   ST.Faces = Faces; g.Faces = Faces;
 })(typeof window !== 'undefined' ? (window.ST = window.ST || {}) : (global.ST = global.ST || {}));

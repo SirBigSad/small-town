@@ -1076,6 +1076,8 @@
   // What somebody says who has had enough of the talk at the table, by circle.
   const TABLE = { coffee: 'Somebody warm this up for me.', poker: 'Are we playing cards or not?', circle: 'Can we get back to the bake sale?', quilt: 'Mind your stitches.', bowl: 'You’re up.', garden: 'Hand me that trowel.', hunt: 'Keep your voice down. You’ll scare every deer in the county.', vfd: 'Back to the hoses.', lodge: 'Can we get back to the agenda?', choir: 'From the top, please.' };
   Z.evAbout = evAbout; // (the place page's Talked about here, D32)
+  // A dog or cat of either of them that was failing by that day, and whose it is: [animal, person], or null.
+  const sickPet = (T, a, b, day) => { if ((T.day - a.b) / 365.25 < 13 || (T.day - b.b) / 365.25 < 13) return null; for (const p of [b, a]) { const h = p.hh >= 0 ? T.H[p.hh] : null, x = h ? ST.petsOf(h).find((y) => y.k !== 'horse' && y.fx.fl && y.fx.fl <= day) : null; if (x) return [x, p]; } return null; };
   // Z.talk(T, record, now): { r, a, b, others, group, pl, when, about, topic, ev, lines: [{ w, t }], after: [{ t, sec }] }.
   Z.talk = (T, r, now) => {
     now = now || { day: T.day, hour: 23 };
@@ -1140,6 +1142,11 @@
       else { if ((va > 0 && vb < 0) || (va < 0 && vb > 0)) S(a, pick(['We’ll see how they vote.', 'Well. That’s why they count hands.', 'We’re not going to settle it here.'], 'is6')); aft('Nobody changed their mind.', 0); }
     } else if (r[5] === 'weather') { out.topic = 'The weather'; three(pick(SKY[x] || SKY[0], 1), a, b); }
     else if (r[5] === 'place') { out.topic = 'The usual talk'; three(pick(EVERL[x] || SKY[0], 1), a, b); }
+    // Whose dog is sick (S13-A): only one that is failing, and only when it had begun by then.
+    else if (sickPet(T, a, b, r[0]) && h('sick') < 0.35) {
+      const [an, own] = sickPet(T, a, b, r[0]), o = own === a ? b : a, H = (f) => ST.apro(an, f); out.topic = 'An old ' + an.k;
+      three(o.hh === own.hh ? pick([[an.n + ' didn’t eat again.', 'Sit with ' + H('him') + ' a while.', 'I was going to.'], ['Leave the light on for ' + an.n + ' tonight.', 'I always do.']], 1) : pick([['How’s ' + an.n + '?', an.fx.il ? 'Sick. The vet says it’s ' + ST.D.BREEDS[an.br][6] + '.' : 'Old. ' + H('He') + ' sleeps all day now.', 'Give ' + H('him') + ' a scratch from me.'], ['I didn’t see ' + an.n + ' out this morning.', H('He') + ' doesn’t get up much anymore.', 'That’s hard. I’m sorry.']], 1), o, own);
+    }
     else {
       const o = ST.talk(a, b, { day: r[0], hour: r[1], min: 0 }, r[1], { small: 1 }); out.topic = o.topic || 'Small talk'; out.ev = o.ev; o.lines.forEach((l) => L.push(l));
     }

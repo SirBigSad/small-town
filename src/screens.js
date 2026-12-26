@@ -208,7 +208,7 @@
       h += UI.personNow(A, p);
       h += UI.footprintCard(A, p);
       if (!gone) { h += shead('Today'); h += '<div class="card">' + schedule(p, now) + '</div>'; }
-      if (h0 && !gone) { const pl = T.L[h0.pl]; h += shead('Home'); h += btn('hh', h0.i, 'arow', '<span class="pic av">' + svg('home', 20) + '</span><span class="pb"><span class="pn">The ' + esc(ST.hhName(h0)) + ' household</span><span class="sub1">' + h0.m.length + (h0.m.length === 1 ? ' person' : ' people') + ' on ' + esc(pl.st) + (h0.pets.length ? ' · ' + esc(h0.pets[0].n) + ' the ' + h0.pets[0].k : ' · ' + savWord(h0.sav)) + '</span></span>' + svg('chev', 18)); }
+      if (h0 && !gone) { const pl = T.L[h0.pl]; h += shead('Home'); h += btn('hh', h0.i, 'arow', '<span class="pic av">' + svg('home', 20) + '</span><span class="pb"><span class="pn">The ' + esc(ST.hhName(h0)) + ' household</span><span class="sub1">' + h0.m.length + (h0.m.length === 1 ? ' person' : ' people') + ' on ' + esc(pl.st) + (h0.an.length ? ' · ' + esc(ST.petsOf(h0)[0].n) + ' the ' + ST.petsOf(h0)[0].k : ' · ' + savWord(h0.sav)) + '</span></span>' + svg('chev', 18)); }
       if (p.d) h += UI.obitCard(A, p);
       if (gone && p.d && p.bur) { const cem = T.L.find((l) => l.k === 'cemetery'); h += '<div class="note">Buried at Hillside Cemetery.</div>' + (cem ? btn('showmap', cem.i, 'wide', svg('map', 20) + 'Show on the map') : '') + UI.carriers(A, p); }
     } else if (tab === 'life') {
@@ -261,7 +261,8 @@
       + (h0.pr > 0 ? kv('Still owed on the house', money(h0.pr) + (h0.under ? ', more than it’s worth' : '')) : '') + (mo.bank ? kv('Other bank loans', money(mo.bank) + ' a month') : '') + (mo.lord && ST.adults(mo.lord)[0] ? kv('Rent goes to', btn('person', ST.adults(mo.lord)[0].id, 'nm', esc(ST.full(ST.adults(mo.lord)[0])))) : mo.rb ? kv('Rent goes to', 'The bank') : '') + '</div>';
     h += UI.hhMore(A, h0, pl);
     h += shead('Under this roof');
-    h += '<div class="card"><div class="kv"><span>Tension</span><b>' + (h0.ten > 60 ? 'Walking on eggshells' : h0.ten > 35 ? 'Strained' : h0.ten > 15 ? 'Ordinary' : 'Easy') + '</b></div>' + bar(h0.ten, h0.ten > 50 ? 'var(--trouble)' : 'var(--work)') + (h0.pets.length ? kv('Pets', h0.pets.map((x) => esc(ST.petLine(x))).join('; ')) : '') + (h0.pg && h0.pg.length ? kv('Buried out back', h0.pg.map((x) => esc(x.n) + ' the ' + x.k + ', ' + x.y0 + (x.y1 > x.y0 ? '–' + x.y1 : '')).join('; ')) : '') + kv('Together since', ST.year(h0.since)) + '</div>';
+    h += '<div class="card"><div class="kv"><span>Tension</span><b>' + (h0.ten > 60 ? 'Walking on eggshells' : h0.ten > 35 ? 'Strained' : h0.ten > 15 ? 'Ordinary' : 'Easy') + '</b></div>' + bar(h0.ten, h0.ten > 50 ? 'var(--trouble)' : 'var(--work)') + (h0.pg && h0.pg.length ? kv('Animals they buried', h0.pg.map((x) => esc(x.n) + ' the ' + x.k + ', ' + x.y0 + (x.y1 > x.y0 ? '–' + x.y1 : '')).join('; ')) : '') + kv('Together since', ST.year(h0.since)) + '</div>';
+    h += UI.animalsCard(A, h0); // (S13-A, D43)
     // Behind closed doors (S8-C, R42): what only the player knows, and what the town could see of it.
     const hd = ST.W && ST.W.hardHouse ? ST.W.hardHouse(h0) : null, hs = ST.W && ST.W.hardSeen ? ST.W.hardSeen(h0).filter((e) => ST.visible(e, now)) : [];
     if (hd) h += '<div class="card hot"><div><span class="tag sec">Only you know</span></div><p class="ctext ink">' + esc(hd.text) + '</p><p class="ctext">' + esc(hd.sub) + '</p></div>';
@@ -441,6 +442,7 @@
       let c = l.cd != null ? kv('Condition', (l.cd > 75 ? 'Well kept' : l.cd > 50 ? 'Lived in' : l.cd >= 35 ? 'Showing its age' : '<span class="tag role" style="margin-left:0">Needs work</span>')) : '';
       const fln = ST.W.floodLine(l); if (fln) c += '<div class="krow">' + btn('event', fln.ev, 'nm', esc(fln.t)) + '</div>'; // (S10-A, R72)
       c += mk.map((m) => '<div class="krow">' + (m.ev > 0 ? btn('event', m.ev, 'nm', esc(m.t)) : esc(m.t)) + (m.s ? ' <span class="tag sec">Only you know</span>' : '') + '</div>').join('');
+      c += ST.W.yardGraves(l).map((t) => '<div class="krow">' + esc(t) + '</div>').join(''); // (S13-A, D51)
       // Who can see whose porch (S6-B, D85), and a hedge put up after a fight.
       const wn = ST.W.window ? ST.W.window(l) : null;
       if (wn) { c += '<div class="krow">' + esc(wn.see) + '</div>'; c += wn.hedges.map((x) => '<div class="krow">' + (x.ev > 0 && T.ei[x.ev] ? btn('event', x.ev, 'nm', esc(x.t)) : esc(x.t)) + '</div>').join(''); }
