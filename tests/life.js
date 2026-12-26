@@ -24,7 +24,7 @@ const SRC = path.join(__dirname, '../src');
 const ARGS = process.argv.slice(2), has = (a) => ARGS.indexOf(a) >= 0, arg = (a, d) => { const i = ARGS.indexOf(a); return i >= 0 && ARGS[i + 1] != null && ARGS[i + 1][0] !== '-' ? ARGS[i + 1] : d; };
 const MAIN = require.main === module;
 if (MAIN || !global.ST || !global.ST.newTown) {
-  const SIMS = ['sim5', 'sim6', 'sim7', 'sim8', 'sim9', 'sim10', 'sim11', 'sim12', 'sim13', 'sim14', 'sim15'].filter((f) => fs.existsSync(path.join(SRC, f + '.js')));
+  const SIMS = ['sim5', 'sim6', 'sim7', 'sim8', 'sim9', 'sim10', 'sim11', 'sim12', 'sim13', 'sim14', 'sim15', 'sim16'].filter((f) => fs.existsSync(path.join(SRC, f + '.js')));
   ['data', 'yard', 'sim1', 'sim2', 'sim3', 'sim4'].concat(SIMS, ['view', 'view2']).forEach((f) => require('../src/' + f + '.js'));
 }
 const ST = global.ST;
@@ -164,7 +164,7 @@ const DIRS = [
   { id: 'div-fall', m: 'div', decs: [1980, 2020], sign: -1, words: 'divorce falls after the 1980s' }
 ];
 // A later stage's What's new id, so a KNOWN row turns into FAIL once its stage has shipped.
-const STAGEID = (s) => { const m = /^S(\d+)(?:\.(\d+))?$/.exec(s || ''); if (!m) return null; if (m[2]) return { '1.2': 'y4', '1.3': 'y5', '1.5': 'deep0' }[m[1] + '.' + m[2]] || null; if (m[1] === '8' || m[1] === '9') return 'real9'; if (m[1] === '10') return 'real11'; if (m[1] === '12' || m[1] === '13') return 'deep2'; return +m[1] <= 11 ? 'real' + m[1] : null; }; // (S8 and S9 ship together as real9, S10 and S11 as real11, S12 and S13 as deep2)
+const STAGEID = (s) => { const m = /^S(\d+)(?:\.(\d+))?$/.exec(s || ''); if (!m) return null; if (m[2]) return { '1.2': 'y4', '1.3': 'y5', '1.5': 'deep0' }[m[1] + '.' + m[2]] || null; if (m[1] === '8' || m[1] === '9') return 'real9'; if (m[1] === '10') return 'real11'; if (m[1] === '12' || m[1] === '13') return 'deep2'; if (m[1] === '14' || m[1] === '15') return 'deep4'; return +m[1] <= 11 ? 'real' + m[1] : null; }; // (S8 and S9 ship together as real9, S10 and S11 as real11, S12 and S13 as deep2, S14 and S15 as deep4)
 const shipped = (stage) => { const id = STAGEID(stage); if (!id) return false; try { return new RegExp("id: '" + id + "'").test(fs.readFileSync(path.join(SRC, 'news.js'), 'utf8')); } catch (e) { return false; } };
 
 // The table of rows to judge: one per yardstick row, the played 2030s judged against the 2020s band (after: 'hold'),

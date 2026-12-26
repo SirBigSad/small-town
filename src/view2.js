@@ -658,6 +658,12 @@
     auction: (e, F) => F.p(e.w[1]) + ' bid ' + ST.cash(e.x.amt, e.d) + ' on ' + F.p(e.w[0]) + '’s ' + FAIRW[e.x.k] + ', and everyone knew why.',
     fairqueen: (e, F) => F.p(e.w[0]) + byYear(e, [' was crowned fair queen.', ' is this year’s fair queen.', ' won fair queen, and rode in on the hay wagon.', ' was named fair queen, and cried, and laughed about crying.', ' took the fair queen’s crown. The sash was too long and nobody minded.', ' is fair queen. The band played it twice.']),
     derby: (e, F) => (e.x.win ? F.p(e.w[0]) + ' won the demolition derby in the family’s old ' + e.x.mk + '.' : F.p(e.w[0]) + ' drove the family’s old ' + e.x.mk + ' in the demolition derby.') + ' ' + byYear(e, ['It will not run again.', 'They towed what was left.', 'The front end came home in the back of a pickup.', 'You could hear it on Main Street.', 'It went out on three wheels.', 'The radio still works. Nothing else does.', 'It caught fire a little, at the end.'], e.w[0]),
+    // Shops (S14-A, D60, D67, sim16.js).
+    tooknothing: (e, F, T) => F.p(e.w[0]) + ' took home nothing from ' + ST.pnEv(e, T) + ' this month.',
+    drawershort: (e) => 'Drawer short again, ' + ST.cash(e.x.n, e.d) + ', a ' + ST.DOW[ST.ymd(e.d).dow] + '.',
+    accused: (e, F, T) => F.p(e.w[1]) + ' asked ' + F.p(e.w[0]) + ' about money missing from the drawer at ' + ST.pnEv(e, T) + '. ' + F.p(e.w[0]) + ' never touched it.',
+    caughtdrawer: (e, F, T) => F.p(e.w[1]) + ' caught ' + F.p(e.w[0]) + ' taking from the drawer at ' + ST.pnEv(e, T) + '.' + (e.x.ct ? ' The police were called.' : ''),
+    closedfor: (e, F, T) => ST.pnEv(e, T).replace(/^./, (c) => c.toUpperCase()) + ': ' + ST.closedNote(e) + '.',
     summerjob: (e, F, T) => F.p(e.w[0]) + ' is ' + (e.x.k === 'pool' ? 'a lifeguard at the town pool' : (SUMW[e.x.k] || 'helping out at') + ' ' + ST.plName(T.L[e.p])) + ' this summer.',
     firstcheck: (e, F) => F.p(e.w[0]) + ' got a first paycheck: ' + ST.cash(e.x.amt, e.d) + '. ' + CHECKW[e.x.w % CHECKW.length],
     firedsummer: (e, F, T) => F.p(e.w[0]) + ' was let go from ' + (T.L[e.p].k === 'park' ? 'the town pool' : ST.plName(T.L[e.p])) + ' in the middle of the summer, for not showing up.',
@@ -873,7 +879,7 @@
   Object.assign(CAT, { firsttv: 'town', bigbox: 'money', chainbuy: 'money', bankbought: 'money', cutback: 'town', serviceloss: 'town', countyrace: 'town' });
   Object.assign(CAT, { recordwx: 'weather', wellsdry: 'weather', creeklow: 'weather', dryend: 'weather', boughtout: 'town', bench: 'town', worldday: 'town', worldpeace: 'family', draftnight: 'town', pulledstrings: 'gossip', drafted: 'town', ran: 'family', killedaway: 'loss', missing: 'loss', memorial: 'town', warhome: 'loss' });
   Object.assign(CAT, { landloan: 'money', farmhurt: 'loss', harvestbee: 'town', farmsplit: 'family', landsold: 'money', farmauction: 'money', pennyauction: 'town', unionvote: 'work', strike: 'work', crossed: 'work', strikefund: 'town', strikeend: 'work' });
-  Object.assign(CAT, { injured: 'school', offer: 'school', coachfired: 'school', project: 'family', champion: 'town', auction: 'town', fairqueen: 'town', derby: 'town', summerjob: 'work', firstcheck: 'money', firedsummer: 'work', summerend: 'work', jubilee: 'town', capsule: 'town', capsuleopen: 'town' });
+  Object.assign(CAT, { injured: 'school', offer: 'school', coachfired: 'school', project: 'family', champion: 'town', auction: 'town', fairqueen: 'town', derby: 'town', tooknothing: 'money', drawershort: 'work', accused: 'work', caughtdrawer: 'trouble', closedfor: 'town', summerjob: 'work', firstcheck: 'money', firedsummer: 'work', summerend: 'work', jubilee: 'town', capsule: 'town', capsuleopen: 'town' });
   Object.assign(CAT, { skipped: 'gossip', casserole: 'family', forbidden: 'love', feudended: 'family', boycott: 'trouble' });
   Object.assign(CAT, { benefit: 'town', medbills: 'money', sentfor: 'family', cameback: 'family', stayedaway: 'family', regret: 'loss', caring: 'family', soup: 'family', nobodycame: 'family', backatdiner: 'town' });
   Object.assign(CAT, { vfdretire: 'town', torch: 'town', pancake: 'town', rivalopen: 'work', pricewar: 'money', warover: 'work', farmback: 'work', farmsold: 'money', titlerun: 'school', gteam: 'school', ggame: 'school', gseason: 'school', gtitle: 'school' });
@@ -1163,6 +1169,11 @@
     fairqueen: (e, p) => 'They called my name for fair queen. The crown is plastic and I’m sleeping with it on the lamp.',
     derby: (e, p) => (mine(e, p) && e.x.win ? 'Won the derby. The old ' + e.x.mk + ' went out like a champion.' : 'Drove in the derby tonight. The truck is done and so is my neck.'),
     summerjob: (e, p) => 'Started my summer job. My feet hurt.',
+    tooknothing: (e, p) => 'Paid everybody at ' + ST.pnEv(e, ST.T) + ' and there was nothing left for me. Not one dollar.',
+    drawershort: (e, p) => 'Counted the drawer three times. Short again. I know who was on. I don’t want to know.',
+    accused: (e, p) => (mine(e, p) ? nm1(e.w[1]) + ' asked me if I took money out of the drawer. Me. I didn’t know where to look.' : 'I asked ' + nm1(e.w[0]) + ' about the drawer. I was wrong, and now it’s been said.'),
+    caughtdrawer: (e, p) => (mine(e, p) ? 'Got caught with my hand in the drawer. I was going to put it back. I say that every time.' : 'It was ' + nm1(e.w[0]) + '. I stood there and watched it happen. I had to say it out loud.'),
+    closedfor: (e, p) => 'Put a note on the door and locked up for the funeral.',
     firstcheck: (e, p) => 'Got paid. Me. My own money.',
     firedsummer: (e, p) => (mine(e, p) ? 'Got let go. I guess I slept in one time too many.' : 'Had to let ' + nm1(e.w[0]) + ' go. Can’t run a place on maybe.'),
     summerend: (e, p) => 'Last day at the summer job. I’ll miss the money. And the people, sort of.',

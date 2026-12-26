@@ -135,7 +135,7 @@
       });
       if (!h1 && !l.hh.length) { l.k = 'lot'; l.own = -1; l.b = 0; l.v = 0; ST.kdel(l, 'sale'); ST.kdel(l, 'sold'); ST.kset(l, 'ruin').ruin = { d: C.day, ev: e }; if (back.length) l.ruin.h = back; ST.nickLot(l, T.ei[e].k === 'tornado' ? 'storm' : 'burned'); ST.placesChanged(); }
     } else if (l.biz) {
-      ST.mv('b', l, 'out', null, 18000, 'disaster');
+      ST.mv('b', l, 'out', null, 18000, 'disaster'); ST.X.dbAdd(l, 'o', 18000);
       if (l.biz.cash < -6000) ST.closeBiz(l, [e], what);
     }
   }
@@ -255,6 +255,7 @@
   // What is hurting a business right now. The resolution against the bypass is not the bypass, a permit is not a store,
   // and a drought only counts the year it happened and the year after.
   const hardCause = (pl) => { const T = ST.T, F = T.flags; return [T.econ.rec || -1, ST.lockHit(T, pl), F.bypassOpen && ['diner', 'garage', 'motel', 'cafe', 'bar'].indexOf(pl.k) >= 0 ? F.bypassOpen : -1, F.dollarOpen && ['grocery', 'hardware', 'thrift', 'pharmacy'].indexOf(pl.k) >= 0 && T.L.some((l) => l.k === 'dollar' && l.biz && !l.biz.closed) ? F.dollarOpen : -1, F.millClosed || -1, F.bigbox > 1 && ['grocery', 'hardware', 'thrift', 'pharmacy'].indexOf(pl.k) >= 0 && T.ei[F.bigbox] && ST.C.day - T.ei[F.bigbox].d < 9000 ? F.bigbox : -1, pl.k === 'farm' && ST.dryY(T) >= ST.C.y - 1 ? ST.dryEv(T) : -1, T.war && (T.war.a === pl.i || T.war.b === pl.i) ? T.war.ev : -1]; };
+  ST.hardCause = hardCause;
   const KTRADE = 1.03;
   function businesses() {
     const T = ST.T, C = ST.C, pop = T.live.length;
@@ -262,42 +263,53 @@
       const b = pl.biz; if (!b || b.pub || b.closed || pl.k === 'mill' || (pl.i * 11) % 28 + 1 !== C.d) return;
       const def = D.BIZ[pl.k], owner = pl.own >= 0 ? P(pl.own) : null;
       let wages = 0, avg = 0; b.staff.forEach((id) => { wages += ST.wage(P(id)); }); def.roles.forEach((r) => { avg += D.WAGE[r]; }); avg /= def.roles.length;
-      const need = wages + def.up + (owner ? 2000 : 0), ref = avg * b.cap + def.up + 2000;
+      // (S14-A, D60: the costs are the wages and the upkeep; the owner lives on a share of what is left, never a fixed pay.)
+      const need = Math.round(wages + def.up), living = owner ? 2000 : 0, ref = avg * b.cap + def.up + 2000;
       // Trade comes from what households actually spend here, plus whatever comes in from outside.
       let f = (pl.k === 'farm' ? 1.07 * T.econ.x : KTRADE * ST.X.trade(pl)) * (0.86 + 0.28 * b.q / 100) * (0.9 + rnd() * 0.2);
       if (pl.k !== 'farm' && b.staff.length) { let js = 0; b.staff.forEach((id) => { js += P(id).js || 40; }); f *= 0.94 + (js / b.staff.length) / 800; }
       if (owner) f *= 0.97 + owner.rep / 800 - owner.drink * 0.04;
       if (pl.k === 'farm') f *= (C.m >= 8 && C.m <= 10 ? 1.7 : C.m <= 1 || C.m === 11 ? 0.6 : 0.95) * ST.dryFarm(T, C);
       if (ST.summerAt(pl.i)) f *= 1.04; // a student on for the summer (S9-B, R62)
-      const takings = ref * (0.5 + 0.5 * Math.min(1, b.cap ? b.staff.length / b.cap : 1)) * f, profit = takings - need;
-      // The shop's book (S1.5-B, D111): the month's takings, its costs, who works there. No dice.
-      ST.X.dbAdd(pl, 'i', takings, 'o', need, 's', b.staff.length); if (ST.TEST.takings) ST.TEST.takings(pl, takings);
-      ST.mv('in', null, 'b', pl, profit, 'trade'); b.hist.push(Math.round(b.cash)); if (b.hist.length > 36) b.hist.shift();
+      const net = Math.round(ref * (0.5 + 0.5 * Math.min(1, b.cap ? b.staff.length / b.cap : 1)) * f), profit = net - need;
+      ST.mv('in', null, 'b', pl, profit, 'trade');
       // The month's result counts what the shop sold outside the counter too (the hardware store's repair jobs, the
-      // garage's truck work, b.rin from sim4), so a shop living on its repair jobs is not 'losing money' for years.
+      // garage's truck work, b.rin from sim4), so a shop living on its repair jobs is not going under for years.
       const got = profit + (b.rin || 0); if (b.rin) ST.kset(b, 'rin').rin = 0;
-      b.red = got < 0 ? b.red + 1 : Math.max(0, b.red - 1);
+      // What the owner takes home: a share of what the month left, and nothing when it left nothing (S14-A, D60, sim16.js).
+      const draw = ST.ownerPay(pl, owner, got);
+      // The shop's book (S1.5-B, D111; its own columns from S14-A): the goods it sold go in and out at cost, so the book
+      // shows real sales and the till moves by the same dollars. No dice.
+      ST.shopBook(pl, net, Math.round(wages), def.up, draw, owner);
+      b.hist.push(Math.round(b.cash)); if (b.hist.length > 36) b.hist.shift();
+      // A month that leaves the owner less than a living counts against the shop (with no owner, a month at a loss).
+      b.red = got < living ? b.red + 1 : Math.max(0, b.red - 1);
       b.q = clamp(b.q + (owner ? (owner.t[TR.wit] - 50) / 120 : pl.chain ? (55 - b.q) / 60 : -0.3) + rnd() - 0.5, 10, 98);
-      if (b.loan > 0 && b.cash > 6000) { const pay = Math.min(b.loan, 500); ST.mv('b', pl, 'out', null, pay, 'loanpay'); b.loan -= pay; ST.X.dbAdd(pl, 'o', pay); ST.bankIn(pay); }
+      if (b.loan > 0 && b.cash > 6000) { const pay = Math.min(b.loan, 500); ST.mv('b', pl, 'out', null, pay, 'loanpay'); b.loan -= pay; ST.X.dbAdd(pl, 'o', pay, 'l', pay); ST.bankIn(pay); }
       // The owner's draw (S1.2-C): 60% goes home, the rest is what the owner spends away from town (or all of it, with nobody home).
-      if (b.cash > 24000) { const take = Math.round((b.cash - 24000) * 0.5) + 600, home = owner && HH(owner) ? Math.round(take * 0.6) : 0; if (home) ST.mv('b', pl, 'h', HH(owner), home, 'draw'); ST.mv('b', pl, 'out', null, take - home, 'drawaway'); ST.X.dbAdd(pl, 'o', take); }
-      if (b.cash < 0 && b.red >= 3 && b.staff.length && ch(0.5)) {
+      if (b.cash > 24000) { const take = Math.round((b.cash - 24000) * 0.5) + 600, home = owner && HH(owner) ? Math.round(take * 0.6) : 0; if (home) ST.mv('b', pl, 'h', HH(owner), home, 'draw'); ST.mv('b', pl, 'out', null, take - home, 'drawaway'); ST.X.dbAdd(pl, 'o', take, 't', take); }
+      // (S14-A: the owner's share comes out of what is left, so a failing shop's till no longer runs down on its own: the
+      // months without a living count as well as the till, for letting people go here and for giving up below.)
+      if (b.red >= 3 && b.staff.length && ((b.cash < 0 && ch(0.5)) || (b.cash >= 0 && b.red >= 5 && pl.k !== 'farm' && ch(0.15)))) {
         const s = b.staff.map(P).sort((x, y) => y.job.since - x.job.since)[0];
         if (s.job.role !== 'owner') ST.lose(s, 'laidoff', hardCause(pl)); b.cap = Math.max(1, Math.min(b.cap - 1, b.staff.length));
       }
+      const tn = b.tn && T.ei[b.tn[1]] ? b.tn[1] : -1; // the month that sent the owner home with nothing (S14-A)
       // Two years of losing money with less than three months of its costs in the till: nobody carries it any longer.
       // It closes, and the closing says it was the red years (x.ry). Not a farm: its months run with the seasons, so
       // its count of bad months says little.
-      if (pl.k !== 'farm' && b.red >= 24 && b.cash < 3 * need) ST.closeBiz(pl, hardCause(pl), 'red', b.red);
-      else if (b.cash < -14000 || (b.red >= 10 && b.cash < -4000) || (b.red >= 30 && ch(0.08))) {
+      if (pl.k !== 'farm' && b.red >= 24 && b.cash < 3 * need) ST.closeBiz(pl, hardCause(pl).concat([tn]), 'red', b.red);
+      else if (b.cash < -14000 || (b.red >= 10 && b.cash < -4000) || (pl.k !== 'farm' && b.red >= 9 && ch(Math.min(0.16, 0.04 + (b.red - 9) * 0.012)))) {
         const oh = owner ? HH(owner) : null;
-        if (oh && oh.sav > 9000 && ch(0.6)) ST.mv('h', oh, 'b', pl, 7000, 'propup');
+        if (b.cash >= 4000) ST.closeBiz(pl, hardCause(pl).concat([tn]), 'broke'); // (money in the till, but no living in it)
+        else if (oh && oh.sav > 9000 && ch(0.6)) ST.mv('h', oh, 'b', pl, 7000, 'propup');
         // The bank will carry a shop that is worth saving, up to a point.
         // (S3-B, R49: the manager decides, X.bankAsk, sim7.js.)
         else if (owner && HH(owner) && (b.loan || 0) + ST.shopOwed(HH(owner)) < 16000 && b.q > 35 && owner.rep > -30 && ST.shopLoan(owner, pl, 8000, hardCause(pl).concat([b.ev, owner.why.biz]).find((x) => x != null && x > 0 && T.ei[x]) || -1)) { /* carried */ }
-        else ST.closeBiz(pl, hardCause(pl), 'broke');
+        else ST.closeBiz(pl, hardCause(pl).concat([tn]), 'broke');
       } else if (profit > 0 && b.cash > 14000 && b.red === 0 && b.cap < def.cap + 2 && ch(0.07)) b.cap++;
       if (pl.k === 'farm' && owner && !b.closed && pl.own === owner.id) ST.farmMonth(pl, owner); // what is owed on the land (S9-C, R52)
+      if (owner && !b.closed && pl.k !== 'farm' && b.staff.length) ST.drawerMonth(pl, owner); // small amounts out of the drawer (S14-A, D67, sim16.js)
     });
   }
   function mill() {
@@ -471,7 +483,7 @@
       const rm = h.rem ? ST.remitDue(h) : 0; if (rm) mo.spend = Math.max(0, mo.spend - rm);
       // Rent to a landlord in town goes to their household; the bank's loans are paid (S3-B, sim7.js).
       const rent = mo.lord ? mo.rent : 0;
-      ST.mvSet('h', h, Math.round(h.sav + mo.inc - (mo.out - rent) - mo.spend - bill - mo.bank - mo.heat - mo.fuel - mo.med), 'round', mo.inc, 'income', -(mo.out - rent), 'costs', -mo.spend, 'spending', -bill, 'bill', -mo.bank, 'loanpay', -mo.heat, 'heat', -mo.fuel, 'fuel', -mo.med, 'medbills');
+      ST.mvSet('h', h, Math.round(h.sav + mo.inc - mo.got - (mo.out - rent) - mo.spend - bill - mo.bank - mo.heat - mo.fuel - mo.med), 'round', mo.inc - mo.got, 'income', -(mo.out - rent), 'costs', -mo.spend, 'spending', -bill, 'bill', -mo.bank, 'loanpay', -mo.heat, 'heat', -mo.fuel, 'fuel', -mo.med, 'medbills');
       if (rent) ST.mv('h', h, 'h', mo.lord, rent, 'rent');
       ST.bankPaid(h, mo);
       // Savings past $60,000 (1990 dollars): half of what is over goes to the bank in Milford and to taxes (S1.2-C, a real flow).
@@ -994,7 +1006,7 @@
           ST.todo(C.day + 120, 'hit', { ev: T.flags.bypassOpen, why: 'bypass', s: s });
         }
       }
-      else if (t.k === 'drought') { ST.dryStart(ev('drought', [], { m: 3 })); T.L.forEach((l) => { if (l.k === 'farm' && l.biz && !l.biz.closed) ST.mv('b', l, 'out', null, 6000, 'drought'); }); }
+      else if (t.k === 'drought') { ST.dryStart(ev('drought', [], { m: 3 })); T.L.forEach((l) => { if (l.k === 'farm' && l.biz && !l.biz.closed) { ST.mv('b', l, 'out', null, 6000, 'drought'); ST.X.dbAdd(l, 'o', 6000); } }); }
       else if (t.k === 'dollaropen') dollarOpen(t);
       else if (t.k === 'millshut') millShut(t);
       else if (t.k === 'hit') shopHit(t);

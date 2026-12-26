@@ -267,14 +267,14 @@
   // A household's month: what comes in and what goes out. The town uses this each month and the household screen shows it,
   // so the two can never disagree (only a bill nobody planned for is left out). Jobless pay runs for six months; heavy drinking costs $160 a month a head.
   X.hhMoney = (h, day) => {
-    const T = ST.T, pl = h.pl >= 0 ? T.L[h.pl] : null; let inc = 0, drinkers = 0, pills = 0, cut = '', keeper = 0;
+    const T = ST.T, pl = h.pl >= 0 ? T.L[h.pl] : null; let inc = 0, drinkers = 0, pills = 0, cut = '', keeper = 0, got = 0;
     // Short weeks at the mill take a fifth off a mill hand's pay; hard times cut everyone else's hours a little. Someone
     // keeping house still brings a little in: sewing taken in, other people's children minded, eggs and pies sold; and
     // the house costs less to run (no sitter, cooking from scratch). (S0: more wives keep house in the early decades, I37.)
     const ml = T.L[T.millId], sw = ml && ml.biz && ml.biz.sw && !ml.biz.closed, rec = T.econ && T.econ.rec;
     h.m.forEach((id) => {
       const p = T.P[id];
-      if (p.stk) cut = 'strike'; /* out on strike: no pay (S9-C, R54) */ else if (p.job) { let w = ST.wage(p); if (p.job.role !== 'owner') { if (sw && p.job.pl === T.millId) { w *= 0.8; cut = 'mill'; } else if (rec && !T.L[p.job.pl].biz.pub) { w *= 0.93; cut = cut || 'rec'; } } inc += w; }
+      if (p.stk) cut = 'strike'; /* out on strike: no pay (S9-C, R54) */ else if (p.job) { let w = ST.wage(p); if (p.job.role !== 'owner') { if (sw && p.job.pl === T.millId) { w *= 0.8; cut = 'mill'; } else if (rec && !T.L[p.job.pl].biz.pub) { w *= 0.93; cut = cut || 'rec'; } } else { const b = T.L[p.job.pl].biz; if (b.dw != null) { w = b.dw; got += w; } /* what the shop paid its owner this month, already in the savings (S14-A, D60) */ } inc += w; }
       else if (p.st === 'commute') { inc += rec ? 2190 : 2350; if (rec) cut = cut || 'rec'; } else if (p.st === 'retired') inc += 1150; else if (p.st === 'home' && h.m.length > 1) { inc += 900; keeper = 1; } else if (p.st === 'jobless' && p.jl && day - p.jl < 180) inc += 800;
       if (p.drink >= 2) drinkers++;
       if (p.pill) pills += p.pill; // the pills cost money too (S2-C, R43)
@@ -299,7 +299,7 @@
     // house works where there is insurance; out of the spending first, like the heat.
     const med = ST.medBill ? ST.medBill(h) : 0;
     const spend0 = Math.max(0, inc - out) * (1 - keep) + Math.max(0, h.sav - 3000) * 0.01, bank = bk ? bk.other : 0, spend = Math.max(0, spend0 - bank - heat - fuel - med);
-    return { inc: inc, out: out, spend: spend, heat: heat, fuel: fuel, med: med, drinkers: drinkers, cut: cut, j2: j2, bank: bank, mort: mb ? bk.mort : 0, miss: bk ? bk.miss : 0, m0: h.mort, rent: rent, lord: lord, rb: rent && !lord ? 1 : 0 };
+    return { inc: inc, got: got, out: out, spend: spend, heat: heat, fuel: fuel, med: med, drinkers: drinkers, cut: cut, j2: j2, bank: bank, mort: mb ? bk.mort : 0, miss: bk ? bk.miss : 0, m0: h.mort, rent: rent, lord: lord, rb: rent && !lord ? 1 : 0 };
   };
   X.hasCond = (p, k) => { const a = p.hc; if (!a) return false; for (let i = 0; i < a.length; i++) if (a[i][0] === k) return true; return false; };
   X.risk = (p) => { if (!p.hc || !p.hc.length) return 1; let m = 1; p.hc.forEach((c) => { m += c[0] === 'heart' ? 0.6 : c[0] === 'lungs' ? 0.4 : c[0] === 'sugar' ? 0.2 : c[0] === 'bp' ? 0.15 : c[0] === 'mem' && c[2] >= 3 ? 0.6 : 0; }); return m; };
@@ -731,7 +731,7 @@
     const T = ST.T, C = ST.C, t = h.truck, g = find('garage');
     if (!t) { if (h.sav > 5000 && ch(0.2)) { ST.mv('h', h, 'out', null, 3000, 'truck'); ST.kset(h, 'truck').truck = newTruck(pick(D.TRUCKS), C.y - 3 - ri(8), 60 + ri(30)); } return; }
     t.c -= (0.5 + rnd()) * (ST.stCd && h.pl >= 0 && ST.stCd(T.L[h.pl].st) < 30 ? 1.4 : 1); // a bad street wears a truck out (S3-C)
-    if (rnd() < (100 - t.c) / 1100) { const cost = 250 + ri(8) * 100; ST.mv('h', h, 'out', null, cost, 'truck'); if (g) { ST.mv('in', null, 'b', g, cost * 0.7, 'truck'); ST.kset(g.biz, 'rin').rin = (g.biz.rin || 0) + Math.round(cost * 0.7); } else T.leak += cost; t.c += 8; if (ad && ch(0.4)) mom([ad.id], '{0}’s ’' + String(t.y).slice(2) + ' ' + ST.truckMk(t.mk, t.y) + ' broke down on the county road.', 'money'); }
+    if (rnd() < (100 - t.c) / 1100) { const cost = 250 + ri(8) * 100; ST.mv('h', h, 'out', null, cost, 'truck'); if (g) { ST.mv('in', null, 'b', g, cost * 0.7, 'truck'); ST.kset(g.biz, 'rin').rin = (g.biz.rin || 0) + Math.round(cost * 0.7); X.shopIn(g, cost * 0.7); } else T.leak += cost; t.c += 8; if (ad && ch(0.4)) mom([ad.id], '{0}’s ’' + String(t.y).slice(2) + ' ' + ST.truckMk(t.mk, t.y) + ' broke down on the county road.', 'money'); }
     if ((t.c < 12 || C.y - t.y > 19) && h.sav > 7000) { ST.mv('h', h, 'out', null, 5000 + ri(5) * 1000, 'truck'); ST.kset(h, 'truck').truck = newTruck(pick(D.TRUCKS), C.y - ri(4), 88 + ri(10)); if (ad && ch(0.5)) mom([ad.id], '{0} pulled up in a new ' + h.truck.mk + '. People noticed.', 'town'); }
     else if (ST.medAhead && h.sav < 1.5 * ST.medAhead(h) && ad && ST.medOf(h) > 0 && ch(0.3)) {
       // The doctor bills (S7-B, R41): when what is put by is under one and a half times the bills still to come, the truck goes to pay
@@ -765,14 +765,14 @@
     // (A family with under 15,000 put by lets it go to 35 before spending on it.)
     if (h.own && pl.cd < (slow ? 30 : h.sav < 15000 ? 35 : 55) && h.sav > (slow && age(ad) > 72 ? 20000 : 7000) && ch(slow ? 0.03 : 0.08)) {
       const handy = h.m.some((id) => P(id).hb && P(id).hb.wood > 55), cost = Math.round((2500 + ri(4) * 500) * (handy ? 0.55 : 1)), hw = find('hardware');
-      ST.mv('h', h, 'out', null, cost, 'repairs'); if (hw) { ST.mv('in', null, 'b', hw, cost * 0.45, 'repairs'); ST.kset(hw.biz, 'rin').rin = (hw.biz.rin || 0) + Math.round(cost * 0.45); } else T.leak += cost * 0.45; ST.kset(pl, 'cd').cd = Math.min(100, pl.cd + 30);
+      ST.mv('h', h, 'out', null, cost, 'repairs'); if (hw) { ST.mv('in', null, 'b', hw, cost * 0.45, 'repairs'); ST.kset(hw.biz, 'rin').rin = (hw.biz.rin || 0) + Math.round(cost * 0.45); X.shopIn(hw, cost * 0.45); } else T.leak += cost * 0.45; ST.kset(pl, 'cd').cd = Math.min(100, pl.cd + 30);
       if (ad && ch(0.5)) mom([ad.id], pick(['{0} put a new roof on the house.', '{0} rebuilt the front porch' + (handy ? ' with {0h} own two hands.' : '.'), '{0} had the house painted. It was time.']), 'money', { p: pl.i });
     } else if (h.own && pl.k === 'home' && ad && ST.oldFix && age(ad) > 75 && pl.cd < 55 && h.sav <= 20000 && !h.m.some((id) => P(id).hb && P(id).hb.wood > 40) && ch(0.04)) {
       // An owner over 75 with little money and no hands for it: family or a neighbour may do it, or nobody (S3-C, R50).
       ST.oldFix(h, pl, ad);
     } else if (!h.own && pl.k === 'home' && ST.lordFix && pl.cd < 55) {
       // A rented house: the landlord fixes it, or doesn't (S3-B, R48).
-      ST.lordFix(h, pl, (cost) => { const hw = find('hardware'); if (hw) { ST.mv('in', null, 'b', hw, cost * 0.45, 'repairs'); ST.kset(hw.biz, 'rin').rin = (hw.biz.rin || 0) + Math.round(cost * 0.45); } else T.leak += cost * 0.45; });
+      ST.lordFix(h, pl, (cost) => { const hw = find('hardware'); if (hw) { ST.mv('in', null, 'b', hw, cost * 0.45, 'repairs'); ST.kset(hw.biz, 'rin').rin = (hw.biz.rin || 0) + Math.round(cost * 0.45); X.shopIn(hw, cost * 0.45); } else T.leak += cost * 0.45; });
     } else if (pl.cd < 30 && ad && ad.fv && ch(0.05)) {
       const o = owedBy(ad, (x) => x.hh !== h.i && x.hb && (x.hb.wood > 40 || x.hb.engine > 40) && age(x) < 70);
       if (o) { ST.kset(pl, 'cd').cd = Math.min(100, pl.cd + 25); X.callIn(ad, o, 'came over with a ladder and fixed the roof', []); }
@@ -922,7 +922,7 @@
     const hero = pick(ms); hero.rep = clamp(hero.rep + 8, -100, 100);
     ev('saved', g.lead !== hero.id && g.lead >= 0 && P(g.lead) && !P(g.lead).d ? [hero.id, g.lead] : [hero.id], { m: 2, c: [e], p: l.i, x: { n: ms.length }, f: 2 });
     (l.k === 'home' ? l.hh.map((i) => ST.T.H[i]) : []).forEach((h) => { ST.mv('h', h, 'out', null, 1500, 'disaster'); h.m.map(P).forEach((p) => { ms.forEach((m) => { if (m !== p) ST.bump1(p, m, 6, 6); }); }); });
-    if (l.biz && l.biz.cash != null) ST.mv('b', l, 'out', null, 3000, 'disaster');
+    if (l.biz && l.biz.cash != null) { ST.mv('b', l, 'out', null, 3000, 'disaster'); X.dbAdd(l, 'o', 3000); }
     return true;
   };
 
@@ -1082,7 +1082,7 @@
   function budget(ptax) {
     const T = ST.T, B = T.bud; let pub = 0, biz = 0;
     let tax = 0; const hall = find('hall');
-    T.L.forEach((l) => { if (!l.biz) return; if (l.biz.pub) { const ns = l.ppr ? l.biz.staff.filter((i) => ST.townPaid(P(i))).length : l.biz.staff.length; if (l.gr !== 1 && l.k !== 'paper') pub += ns; /* (Grace Baptist pays its own pastor, S9-A; the Ledger its own two, S11-B) */ X.dbAdd(l, 's', l.biz.staff.length, 'o', ns * 3000 * 0.12); } else if (!l.biz.closed) { biz++; if (l.k === 'mill') { const t = l.biz.staff.length * 50 * B.rate; ST.mv('in', null, 't', null, t, 'milltax'); tax += t; } else { const t = 150 * B.rate; ST.mv('b', l, 't', null, t, 'shoptax'); tax += t; } } });
+    T.L.forEach((l) => { if (!l.biz) return; if (l.biz.pub) { const ns = l.ppr ? l.biz.staff.filter((i) => ST.townPaid(P(i))).length : l.biz.staff.length; if (l.gr !== 1 && l.k !== 'paper') pub += ns; /* (Grace Baptist pays its own pastor, S9-A; the Ledger its own two, S11-B) */ X.dbAdd(l, 's', l.biz.staff.length, 'o', ns * 3000 * 0.12); } else if (!l.biz.closed) { biz++; if (l.k === 'mill') { const t = l.biz.staff.length * 50 * B.rate; ST.mv('in', null, 't', null, t, 'milltax'); tax += t; } else { const t = 150 * B.rate; ST.mv('b', l, 't', null, t, 'shoptax'); X.dbAdd(l, 'o', t); tax += t; } } });
     const out = pub * 3000 * 0.12 + 2100;
     // The town hall's book (S1.5-B, D111): the taxes in (the property tax goes in as each household pays it, X.hhMonth), the running costs out;
     // every town office's own pay out is in its own book above.

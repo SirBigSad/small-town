@@ -322,7 +322,7 @@
     T: 'wxn wxd mused mwho hhs coop seatGap vand crime emp ll noTeam lastTor gt gtSince gtEv droughtY droughtEv mapY gtNo war warY lastBliz local mergeEv dr bo'.split(' '),
     H: 'truck hl unw truck2 fd pr pay hens mort hard j2 pg rem remTo blow under tmp ck tech'.split(' '),
     L: 'cd wy cap biz db gr ac fam fs fh wall mk dbx ow lord sale ruin lp sold side hold hedge hgl hge corp fl bo bench chain nick hon ppr ag'.split(' '),
-    B: 'pr rin ev mkt size low sh2 shifts so dirt dev pay rz fair vd uv union ct sw rum fought notice laid cev open2 loan stk se'.split(' ')
+    B: 'pr rin ev mkt size low sh2 shifts so dirt dev pay rz fair vd uv union ct sw rum fought notice laid cev open2 loan stk se dw tn shut short sus'.split(' ')
   };
   const ORD = Symbol('order'), LATEIN = {}, SHAPE = {};
   for (const n in LATE) { LATEIN[n] = {}; LATE[n].forEach((k) => { LATEIN[n][k] = 1; }); }
@@ -506,7 +506,7 @@
   ST.SIM = 19;
   // The simulation files after sim4.js. Each one marks itself loaded on its last line; a town is never founded or opened
   // without all of them, because a missing file would quietly give a different town. Each stage adds its own file here.
-  ST.SIMFILES = ['sim5', 'sim6', 'sim7', 'sim8', 'sim9', 'sim10', 'sim11', 'sim12', 'sim13', 'sim14', 'sim15'];
+  ST.SIMFILES = ['sim5', 'sim6', 'sim7', 'sim8', 'sim9', 'sim10', 'sim11', 'sim12', 'sim13', 'sim14', 'sim15', 'sim16'];
   ST.simCheck = () => { for (let i = 0; i < ST.SIMFILES.length; i++) { const f = ST.SIMFILES[i]; if (!(ST.simLoaded && ST.simLoaded[f])) throw new Error('Town rules file missing: ' + f); } };
   // Every town knows the version it was founded in (T.sim), wherever it is founded (PLAN S1-0).
   ST.T = undefined; ST.C = undefined; ST.slotHit = undefined; // (ST too keeps one shape)

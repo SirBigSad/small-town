@@ -289,22 +289,23 @@
     S.h.forEach((s) => { g += '<rect' + worn(s[1]) + ' x="0" y="' + (s[0] - 6) + '" width="' + (s[1] === 'Main St' ? MW : 760) + '" height="12" fill="var(--ring)"/><text class="st" x="' + (s[1] === 'Main St' ? 150 : 196) + '" y="' + (s[0] + 3) + '">' + s[1] + '</text>'; });
     S.v.forEach((s) => { g += '<rect' + worn(s[1]) + ' x="' + (s[0] - 6) + '" y="88" width="12" height="' + (s[1] === 'Church St' ? 716 : 640) + '" fill="var(--ring)"/><text class="st" transform="translate(' + (s[0] + 3) + ' 300) rotate(-90)">' + s[1] + '</text>'; });
     const trouble = (p) => ST.moodOf(p).score < 45 || p.drink >= 2 || Object.keys(p.r).some((k) => p.r[k][4]);
+    let darkN = 0;
     T.L.forEach((l) => {
       const ids = snap.at[l.i] || [], closed = l.biz && l.biz.closed, civic = l.biz && l.biz.pub;
       // A house lost to fire or a storm stands as a burned shell until it is fixed or cleared (I35).
       if (l.k === 'lot' && l.ruin && l.ruin.d <= now.day) { g += '<g class="ruin"><rect x="' + l.x + '" y="' + l.y + '" width="' + l.w + '" height="' + l.h + '" rx="8"/><text x="' + (l.x + 5) + '" y="' + (l.y + 11) + '">' + (l.ruin.h ? 'being fixed' : T.ei[l.ruin.ev] && T.ei[l.ruin.ev].k === 'tornado' ? 'storm wreck' : 'burned out') + '</text></g>'; return; }
       if (l.k === 'lot') { g += '<rect x="' + l.x + '" y="' + l.y + '" width="' + l.w + '" height="' + l.h + '" rx="8" fill="none" stroke="var(--ring)" stroke-dasharray="3 4"/>'; return; }
-      let fill = 'var(--chip)', stroke = 'var(--chipb)', dash = '', op = 1;
+      let fill = 'var(--chip)', stroke = 'var(--chipb)', dash = '', op = 1, dark = false;
       if (l.k === 'home') { if (!l.hh.length) { fill = 'none'; dash = '4 3'; op = l.ab ? 0.5 : 0.9; } }
       else if (l.k === 'park') { fill = 'rgba(95,212,176,.10)'; stroke = 'rgba(95,212,176,.4)'; }
       else if (l.k === 'cemetery') { fill = 'rgba(201,182,255,.08)'; stroke = 'rgba(201,182,255,.35)'; }
       else if (closed) { fill = 'none'; dash = '4 3'; stroke = 'var(--dash)'; }
       else if (civic) { fill = 'var(--dock)'; stroke = 'rgba(127,178,255,.55)'; }
-      else if (l.biz) { fill = 'var(--dock)'; stroke = 'var(--acc)'; }
+      else if (l.biz) { fill = 'var(--dock)'; stroke = 'var(--acc)'; if (ST.hasHours(l) && !ST.Z.openAt(l, now.hour, ST.ymd(now.day).dow, now.day)) { fill = 'var(--bg)'; stroke = 'var(--ring)'; dark = true; darkN++; } } // (shut at this hour: no lights on, S14-A, D67)
       g += '<g data-act="place" data-arg="' + l.i + '" role="button" aria-label="' + esc(ST.plName(l)) + '"><rect pointer-events="all" x="' + l.x + '" y="' + l.y + '" width="' + l.w + '" height="' + l.h + '" rx="8" fill="' + fill + '" stroke="' + stroke + '" stroke-width="1.3"' + (dash ? ' stroke-dasharray="' + dash + '"' : '') + ' opacity="' + op + '"/>';
       const nm = l.k === 'home' ? (l.hh.length ? ST.hhName(T.H[l.hh[0]]) : l.ab ? '' : 'empty') : ST.plName(l).replace(/^The /, '').replace(T.name + ' ', '');
       const words = nm.split(' '), l1 = words.length > 2 && l.w < 90 ? words.slice(0, Math.ceil(words.length / 2)).join(' ') : words.length === 2 && nm.length > 11 && l.w < 90 ? words[0] : nm, l2 = l1 === nm ? '' : nm.slice(l1.length + 1);
-      g += '<text x="' + (l.x + 5) + '" y="' + (l.y + 11) + '"' + (closed || (l.k === 'home' && !l.hh.length) ? ' style="fill:var(--muted)"' : l.biz && !civic ? ' style="fill:var(--acctext)"' : '') + '>' + esc(l1.slice(0, l.w > 60 ? 22 : 10)) + '</text>' + (l2 ? '<text x="' + (l.x + 5) + '" y="' + (l.y + 20) + '"' + (l.biz && !civic && !closed ? ' style="fill:var(--acctext)"' : '') + '>' + esc(l2.slice(0, l.w > 60 ? 22 : 10)) + '</text>' : '') + (closed ? '<text x="' + (l.x + 5) + '" y="' + (l.y + l.h - 6) + '" style="fill:var(--muted)">closed</text>' : '');
+      g += '<text x="' + (l.x + 5) + '" y="' + (l.y + 11) + '"' + (closed || dark || (l.k === 'home' && !l.hh.length) ? ' style="fill:var(--muted)"' : l.biz && !civic ? ' style="fill:var(--acctext)"' : '') + '>' + esc(l1.slice(0, l.w > 60 ? 22 : 10)) + '</text>' + (l2 ? '<text x="' + (l.x + 5) + '" y="' + (l.y + 20) + '"' + (l.biz && !civic && !closed && !dark ? ' style="fill:var(--acctext)"' : '') + '>' + esc(l2.slice(0, l.w > 60 ? 22 : 10)) + '</text>' : '') + (closed ? '<text x="' + (l.x + 5) + '" y="' + (l.y + l.h - 6) + '" style="fill:var(--muted)">closed</text>' : '');
       let shown = ids.map(P).filter((p) => (f === 'follow' ? T.follow.indexOf(p.id) >= 0 : f === 'trouble' ? trouble(p) : true));
       if (shown.length && !closed) {
         g += '<text class="cnt" x="' + (l.x + 5) + '" y="' + (l.y + l.h - 5) + '">' + shown.length + '</text>';
@@ -343,7 +344,7 @@
     dogs.forEach((x) => { const l = T.L[x.pl], i = dn[x.pl] = (dn[x.pl] || 0) + 1; if (i > 8) return; const cx = l.x + l.w - 9 - (i - 1) * 12, cy = l.y + l.h - 20; g += '<g class="dogdot" data-act="place" data-arg="' + l.i + '" role="button" aria-label="' + esc(x.a.n + ', on a walk with ' + x.p.fn) + '"><circle cx="' + cx + '" cy="' + cy + '" r="14" fill="transparent"/><path d="M' + (cx - 4) + ' ' + (cy + 3) + 'v-5l-1 -2 2 .6h5l1.6 -1.6 1.8 1.6v1.6l-2 .8v4h-1.4v-2.4h-3.4v2.4z" fill="#D9A05B"/></g>'; });
     let h = '<div class="mapwrap" id="mapwrap" data-drag><svg' + (z < 1 ? ' class="zoomed"' : '') + ' width="' + Math.round(MW * z) + '" height="' + Math.round(1080 * z) + '" viewBox="0 -150 ' + MW + ' 1080" role="img" aria-label="Map of ' + esc(T.name) + '">' + g + '</svg></div>';
     h += '<div class="maptop">' + head('<span id="clock">' + A.mapLine(now) + '</span>', 'Where everyone is', btn('mz', null, 'rb' + (z < 1 ? ' on' : ''), svg('zoom', 20), 'Whole town')) + '<div class="fchips scrollx">' + [['all', 'Everyone'], ['follow', 'Your people'], ['trouble', 'Having a hard time']].map((x) => btn('mf', x[0], 'fchip' + (f === x[0] ? ' on' : ''), x[1])).join('') + '</div></div>';
-    h += '<div class="maplegend">' + (pkt.length ? btn('showmap', T.millId, 'legbtn', '<i class="sgn"></i>The picket line at the mill', 'Show the picket line on the map') : '') + (sr ? '<span><i style="background:#FFF1B8"></i>Out searching for ' + esc(P(T.search.p) ? P(T.search.p).fn : 'someone') + '</span>' : '') + (Object.keys(lit).length ? '<span><i style="background:var(--gold)"></i>A light on: someone is up</span>' : '') + (cars.length ? '<span><i style="background:#C9546B"></i>Teens cruising Main St</span>' : '') + (dogs.length ? '<span><i style="background:#D9A05B"></i>Out with the dog</span>' : '') + '<span><i style="background:var(--soft)"></i>Going about their day</span><span><i style="background:var(--work)"></i>Having a hard time</span>' + (away ? '<span>' + (away === 1 ? 'One person is' : away + ' people are') + ' at work out of town</span>' : '') + (z < 1 ? '<span>Tap a block to zoom in there.</span>' : '') + '</div>';
+    h += '<div class="maplegend">' + (pkt.length ? btn('showmap', T.millId, 'legbtn', '<i class="sgn"></i>The picket line at the mill', 'Show the picket line on the map') : '') + (sr ? '<span><i style="background:#FFF1B8"></i>Out searching for ' + esc(P(T.search.p) ? P(T.search.p).fn : 'someone') + '</span>' : '') + (Object.keys(lit).length ? '<span><i style="background:var(--gold)"></i>A light on: someone is up</span>' : '') + (cars.length ? '<span><i style="background:#C9546B"></i>Teens cruising Main St</span>' : '') + (dogs.length ? '<span><i style="background:#D9A05B"></i>Out with the dog</span>' : '') + (darkN ? '<span><i style="background:var(--bg);border:1px solid var(--ring)"></i>A dark shop is shut at this hour</span>' : '') + '<span><i style="background:var(--soft)"></i>Going about their day</span><span><i style="background:var(--work)"></i>Having a hard time</span>' + (away ? '<span>' + (away === 1 ? 'One person is' : away + ' people are') + ' at work out of town</span>' : '') + (z < 1 ? '<span>Tap a block to zoom in there.</span>' : '') + '</div>';
     return h;
   };
 
@@ -379,7 +380,8 @@
     // early in January there may be nothing in yet: then it says so. The bank's own money is not in its books, only the
     // town's pay for its staff, which reads oddly: it shows only its visits.
     let books = '';
-    if (b && !b.closed && l.db && ST.dbYear) {
+    if (b && !b.closed && D.BOOKS[l.k] && UI.booksCard) books = UI.booksCard(A, l); // (a shop's own books, S14-A, D60, screens4.js)
+    else if (b && !b.closed && l.db && ST.dbYear) {
       const y = ST.ymd(now.day).y, r = ST.dbYear(l, y), r0 = ST.dbYear(l, y - 1);
       if (r || r0) {
         const x = r || { v: 0, i: 0, o: 0 }, pub = b.pub && l.k !== 'hall', bank = l.k === 'bank', vis = x.v > 0 || (r0 && r0.v > 0); // (a school's pupils are not regulars: no row of nothing)
@@ -392,11 +394,12 @@
           + '<p class="hint" style="padding:0">From its books.' + (vis ? ' Regular visits count the people who usually come by, week by week.' : '') + (pub && !bank && !own ? ' The town pays the same for each person on its staff.' : '') + '</p></div>';
       }
     }
+    if (UI.hoursCard) h += UI.hoursCard(A, l); // when it is open, who opens up, and a note on the door (S14-A, D67)
     // The board by the door (S11-B, D76).
     if (b && !b.closed && (l.k === 'grocery' || l.k === 'feed')) h += UI.board(A, l);
     if (b && !b.pub) {
       h += shead(l.k === 'mill' ? 'The mill' : 'The business');
-      let c = '<div class="card"><div class="ctitle">' + (b.closed ? 'Closed ' + ST.year(b.closed) : l.k === 'mill' ? (b.stk ? 'On strike' : b.ord > 105 ? 'Running flat out' : b.ord > 85 ? 'Steady' : b.ord > 68 ? 'Slow' : 'Barely running') : b.cash < 0 ? 'In the red' : b.red >= 3 ? 'Losing money ' + b.red + ' months running' : b.cash > 12000 ? 'Doing well' : 'Getting by') + '</div>';
+      let c = '<div class="card"><div class="ctitle">' + (b.closed ? 'Closed ' + ST.year(b.closed) : l.k === 'mill' ? (b.stk ? 'On strike' : b.ord > 105 ? 'Running flat out' : b.ord > 85 ? 'Steady' : b.ord > 68 ? 'Slow' : 'Barely running') : b.cash < 0 ? 'In the red' : b.red >= 3 ? 'Not much of a living in it lately' : b.cash > 12000 ? 'Doing well' : 'Getting by') + '</div>';
       if (!b.closed) { c += line(b.hist, 'var(--acc)') + '<div class="axis hint" style="display:flex;justify-content:space-between;padding:0"><span>' + (b.hist.length ? (b.hist.length < 24 ? b.hist.length + (b.hist.length === 1 ? ' month ago' : ' months ago') : Math.round(b.hist.length / 12) + ' years ago') : '') + '</span><span>' + (l.k === 'mill' ? 'orders' : 'cash on hand') + '</span><span>now</span></div>'; c += l.k === 'mill' ? kv('Orders', Math.round(b.ord) + '% of normal') : kv('Cash on hand', money(Math.round(b.cash))) + kv('Reputation for quality', Math.round(b.q) + ' out of 100'); }
       c += kv('Owner', owner ? linked(LINK.p(owner.id)) : b.closed ? 'Nobody' : 'An outside company') + kv('Working here', b.staff.length + (b.staff.length === 1 ? ' person' : ' people') + (b.stk ? ', ' + ST.strikers(T).length + ' of them out on strike' : !b.closed && b.cap > b.staff.length ? ', hiring ' + (b.cap - b.staff.length) + ' more' : '')) + kv('Open since', ST.year(b.open)) + (l.was.length ? kv('Used to be', esc(l.was.filter((x, i, a) => a.indexOf(x) === i && x !== l.n).slice(-3).join(', ')) || 'Always this') : '') + '</div>';
       h += c + books;

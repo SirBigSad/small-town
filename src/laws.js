@@ -341,8 +341,8 @@
   // Standing up for someone (S2-A): only against a story one won't believe, while it is still talk.
   law('k-defend', 'k', 'Nobody stands up for someone against a story they believe', 8, 'events', (T) => {
     const out = []; T.E.forEach((e) => { if (e.k !== 'defend' || !e.x) return; const r = T.R[e.x.r]; if (!r || r.dead || r.pub || r.kn[e.w[0]] == null) return;
-      // (Night #34: a husband or wife who refused an affair and stood up for someone in it, then had to face it, ST.faceIt.)
-      const q = T.P[e.w[0]]; if (q && (q.cf || (r.k === 'affair' && r.ab.some((a) => T.P[a] && (T.P[a].sp === q.id || (q.ex && q.ex.indexOf(a) >= 0)))))) return;
+      // (Night #34: a husband or wife who refused an affair and stood up for someone in it, then had to face it, ST.faceIt. A wrong story, S12-C, has its people in its versions only.)
+      const q = T.P[e.w[0]]; if (q && (q.cf || (r.k === 'affair' && r.ab.concat(r.v.reduce((l, v) => l.concat(v.w || []), [])).some((a) => T.P[a] && (T.P[a].sp === q.id || (q.ex && q.ex.indexOf(a) >= 0)))))) return;
       if (!(r.no && r.no[e.w[0]])) out.push({ who: e.w.slice(0, 2), what: nm(T.P[e.w[0]]) + ' stood up for ' + nm(T.P[e.w[1]]) + ' against talk ' + (T.P[e.w[0]] && T.P[e.w[0]].sex === 'f' ? 'she' : 'he') + ' believes' }); });
     return out;
   });

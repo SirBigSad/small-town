@@ -96,7 +96,7 @@
     const T = ST.T, C = ST.C; if (ST.dryY(T) !== C.y) return;
     const f = T.L.filter((l) => l.k === 'farm' && l.biz && !l.biz.closed && l.own >= 0 && here(P(l.own))), l = f.length ? pick(f) : null;
     const e = X.hold(ev('wellsdry', l ? [l.own] : [], { m: 3, h: 9, p: l ? l.i : -1, c: [ST.dryEv(T)], x: { n: T.dr.yrs }, f: -2 }));
-    if (l) { ST.mv('b', l, 'out', null, 4000, 'drought'); ST.mem(P(l.own), e, -2); }
+    if (l) { ST.mv('b', l, 'out', null, 4000, 'drought'); X.dbAdd(l, 'o', 4000); ST.mem(P(l.own), e, -2); }
   };
   // And the creek so low that something shows: a clue in an open case, else what the old people had told about.
   ST.TODO.creeklow = () => {

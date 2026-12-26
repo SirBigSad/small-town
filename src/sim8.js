@@ -211,7 +211,7 @@
     const ph = s.ph[s.ph.length - 1], cite = T.ei[ph[2]] ? ph[2] : T.ei[ph[3]] ? ph[3] : -1; if (cite < 0) return;
     const p = ad[0], cost = 300 + ri(5) * 100, g = T.L.find((l) => l.k === 'garage' && l.biz && !l.biz.closed);
     ST.mv('h', h, 'out', null, cost, 'axle');
-    if (g) ST.mv('in', null, 'b', g, cost * 0.7, 'axle');
+    if (g) { ST.mv('in', null, 'b', g, cost * 0.7, 'axle'); X.shopIn(g, cost * 0.7); }
     h.truck.c = Math.max(0, h.truck.c - 8);
     ev('axle', [p.id], { m: ST.coarse ? 1 : 2, c: [cite], x: { st: st, amt: cost } });
   };
@@ -416,7 +416,7 @@
       if (p.job) {
         const l = T.L[p.job.pl];
         if (l.k === 'mill' && p.job.sh === 2 && !p.stk && ST.nightOn(c.dow, hour) && !p.ill && !ST.homeBound(p, day, T) && !millNightOff(hour < 6 ? day - 1 : day)) { put(p, 'shift'); continue; } // as whereIs: not ill, not kept home, not a mill holiday or shutdown week (S5)
-        if (l.k === 'bar' && (hour < 3 || hour >= 23) && (p.job.role === 'bartender' || p.job.role === 'owner')) { put(p, 'bar'); continue; }
+        if (l.k === 'bar' && (hour < 3 || hour >= 23) && ST.hasHours(l) && (ST.rosterOf(T, l, p, ngt) >> 6) > 24) { put(p, 'bar'); continue; }
         if (l.k === 'police' && p.job.role === 'deputy') { const st = l.biz.staff.filter((id) => T.P[id] && T.P[id].job.role === 'deputy'); if (st.length && st[Math.floor(ST.hashK(T.seed, l.i, night, 'cop') * st.length)] === p.id) { put(p, 'police'); continue; } }
         if (l.k === 'farm' && cal && hour >= 1 && hour < 5 && hk('calf') < 0.5) { put(p, 'calving'); continue; }
       }
@@ -1100,7 +1100,7 @@
       const p = T.P[T.live[i]]; if (!p.sj || p.sj.k !== 'harvest') continue;
       const l = T.L[p.sj.pl], h = HH(p); X.sjEnd(p);
       if (p.gp != null) p.gp = Math.max(0.3, Math.round((p.gp - 0.05) * 10) / 10);
-      if (l && l.biz && !l.biz.closed && h && HH(p).pl !== l.i) { const amt = 360; ST.mv('b', l, 'h', h, amt, 'harvest'); X.dbAdd(l, 'o', amt); }
+      if (l && l.biz && !l.biz.closed && h && HH(p).pl !== l.i) { const amt = 360; ST.mv('b', l, 'h', h, amt, 'harvest'); X.dbAdd(l, 'o', amt, 'w', amt); }
     }
   };
   ST.hook('day', (C) => { if (C.m === 10 && C.d === 1) harvestEnd(ST.T, C); });

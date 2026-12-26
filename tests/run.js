@@ -1,6 +1,6 @@
 // Founds a town and runs its 60 years of history, then prints what came of it. Run: node tests/run.js [seed] [--ledger]
 // --ledger (S0.7-A): also plays a copy one more year with the ledger on (tests/ledger.js) and prints the money in and out.
-['data', 'sim1', 'sim2', 'sim3', 'sim4', 'sim5', 'sim6', 'sim7', 'sim8', 'sim9', 'sim10', 'sim11', 'sim12', 'sim13', 'sim14', 'sim15', 'view', 'view2', 'laws'].forEach((f) => require('../src/' + f + '.js'));
+['data', 'sim1', 'sim2', 'sim3', 'sim4', 'sim5', 'sim6', 'sim7', 'sim8', 'sim9', 'sim10', 'sim11', 'sim12', 'sim13', 'sim14', 'sim15', 'sim16', 'view', 'view2', 'laws'].forEach((f) => require('../src/' + f + '.js'));
 const ST = global.ST, ARGS = process.argv.slice(2), seed = +(ARGS.filter((a) => a[0] !== '-')[0] || 7);
 const start0 = ST.realDay(2026, 11, 13);
 // The real-life check (S1.2-B, tests/life.js) counts this town's past as it is written; its hooks only count.
@@ -84,6 +84,9 @@ console.log('away with a family out there', T.P.filter((p) => p.aw && !p.d && !p
 // S8-C: the searches, the hard houses and what came of them, growing old in public.
 { const c = (k) => T.E.filter((e) => e.k === k).length; console.log('searches', c('search'), 'found', c('found'), 'too late', T.E.filter((e) => e.k === 'search' && e.x.late).length, '| hard houses', c('hardhouse'), 'police called', c('policecall'), 'left', c('leftwith'), 'went back', c('wentback'), 'stepped in', c('steppedin'), 'told', c('gothelp'), '| keys', c('keys'), 'suppers', c('meals'), 'Pleasant View', c('pleasantview'), 'there now', (T.pv || []).length); }
 const bz = T.L.filter((l) => l.biz && !l.biz.pub && !l.biz.closed && l.k !== 'mill'); console.log('biz', bz.map((l) => l.k + ':' + Math.round(l.biz.cash / 1000) + 'k/r' + l.biz.red + '/p' + Math.round(l.biz.pr || 0)).join(' '));
+// S14-A: a shop's month by type (sales, goods, wages, what the owner took, a month on average last year), and the drawers.
+if (ST.shopBook) { const Y = ST.year(T.day), o = {}; bz.forEach((l) => { const r = ST.dbYear(l, Y - 1); if (r && r.i) o[l.k] = [r.i, r.o, r.g, r.w, r.t].map((n) => (n / 12000).toFixed(1)).join('/'); }); const c = (k) => T.E.filter((e) => e.k === k).length;
+  console.log('shop months, in/out/goods/wages/owner in thousands:', Object.keys(o).map((k) => k + ' ' + o[k]).join(', '), '| drawers short', c('drawershort'), 'wrongly asked', c('accused'), 'caught', c('caughtdrawer'), '| took home nothing', c('tooknothing'), '| shops opened/closed', c('opened') + '/' + c('closed')); }
 console.log('hobby people', live.filter((p) => p.hb && Object.keys(p.hb).length).length, 'conds', live.reduce((a, p) => a + (p.hc ? p.hc.length : 0), 0), 'nick', live.filter((p) => p.nk).length, 'wills', live.filter((p) => p.will).length, 'gp', live.filter((p) => p.gp != null).length, 'preg', live.filter((p) => p.preg).length, 'trucks', T.H.filter((h) => !h.gone && h.truck).length);
 // For the realism stages' balance ranges (PLAN 1.9): births, deaths, weddings and divorces per decade, drinkers, recessions
 // (with how the wider world was doing that year, once ST.WY exists), households in the red and median savings.

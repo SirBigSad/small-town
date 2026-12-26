@@ -156,7 +156,17 @@
   // columns at the end, never remove one, and an old line reads a missing column as 0. MAX: columns that fold by their
   // largest value (staff on), the rest by their sum.
   D.DB = { base: ['v', 's', 'i', 'o'] };
-  D.DBMAX = { s: 1 };
+  D.DBMAX = { s: 1, d: 1 };
+  // Shops and farms (S14-A, D60) also keep what the money went on: goods, wages, power, loan payments, what the owner took,
+  // and (by its largest) what is owed on the place. What is left of 'o' is upkeep, insurance and taxes.
+  ['diner', 'bar', 'grocery', 'hardware', 'garage', 'farm', 'bakery', 'salon', 'alley', 'pizza', 'florist', 'thrift', 'cafe', 'feed', 'pharmacy', 'motel', 'dollar'].forEach((k) => { D.DB[k] = ['v', 's', 'i', 'o', 'g', 'w', 'p', 'l', 't', 'd']; });
+  // [how much of a sale is the cost of the goods, how much of the upkeep (D.BIZ up) is the power bill].
+  D.BOOKS = { diner: [.32, .4], bar: [.35, .3], grocery: [.7, .35], hardware: [.55, .25], garage: [.35, .25], farm: [.3, .1], bakery: [.3, .45], salon: [.12, .3], alley: [.15, .45], pizza: [.3, .4], florist: [.45, .3], thrift: [.1, .3], cafe: [.3, .35], feed: [.62, .2], pharmacy: [.62, .2], motel: [.08, .45], dollar: [.62, .3] };
+  // Opening hours (S14-A, D67): [opens, shuts, the days of the week it is open (bit d, Sunday 0), Sundays]. Sundays: 0 shut,
+  // 1 by the owner and the years (D.ERA sunday), 2 open unless the owner is old-fashioned, 3 open, 4 once the town votes
+  // Sunday sales in. ST.shopDays and ST.roster (sim16.js) read it; the kinds not here keep ST.OPEN (sim5.js).
+  D.HOURS = { diner: [5, 20, 126, 2], bar: [15, 25, 126, 4], grocery: [7, 20, 126, 1], hardware: [8, 17, 126, 1], garage: [8, 17, 126, 0], bakery: [6, 14, 124, 1], salon: [9, 17, 124, 0], alley: [16, 23, 126, 1], pizza: [11, 22, 126, 1],
+    florist: [9, 17, 126, 0], thrift: [9, 17, 124, 0], cafe: [6, 15, 126, 1], feed: [8, 17, 126, 0], pharmacy: [9, 18, 126, 1], motel: [8, 20, 126, 3], dollar: [8, 20, 126, 3] };
   // Public employers: roles and how many of each.
   D.PUB = {
     school: { roles: ['principal', 'teacher', 'teacher', 'teacher', 'coach', 'janitor', 'teacher', 'teacher', 'cook'] },
@@ -308,6 +318,7 @@
       med: [[1966, .74], [1980, .88], [1995, .98], [2010, 1.12], [2026, 1.2]],
       tv: [[1966, .1], [1980, .9]], cable: [[1980, 0], [1995, .7]], pc: [[1985, 0], [2005, .8]], net: [[1995, 0], [2010, .9]], cell: [[1998, 0], [2012, .95]], smart: [[2008, 0], [2018, .9]], party: [[1966, .5], [1980, 0]],
       bigbox: [[1988, 0], [1996, 1]], chain: [[1995, 0], [2010, 1]], online: [[2005, 0], [2022, 1]],
+      sunday: [[1966, .1], [2000, .7]], // how likely a shop opens on Sundays (S14-A, D67)
       lottery: [[1984, 0], [1985, 1]], pills: [[1995, 0], [2000, 1], [2020, .6]], meth: [[1996, 0], [1997, 1], [2015, 1], [2016, 0]],
       consol: [[1980, 0], [2010, 1]], hosp: [[1960, 0], [1975, 1]], amb: [[1966, .6], [1975, .8], [1990, 1], [2010, 1.2]], road: [[1966, 1]],
       land: [[1966, 1], [1973, 1.3], [1981, 2.3], [1987, 1.1], [1995, 1.3], [2005, 1.8], [2013, 2.8], [2020, 2.6], [2026, 2.7]],
@@ -365,7 +376,7 @@
   D.OLDFENDER = ['the mailbox at the post office', 'the front of the diner, in the wrong gear', 'the bank’s flower bed', 'the parking meter on Main St', 'the garage door'];
   D.TEENPREG = { expecting: 1, toldparents: 1, leftschool: 1, adoptedout: 1, grandmaraised: 1, boyleft: 1, engaged: 1 };
   D.SEXW = ['sex', 'sexy', 'sexual', 'sexually', 'slept with', 'sleep with', 'sleeping with', 'sleeps with', 'slept together', 'sleeping together', 'in bed with', 'went to bed', 'made love', 'making love', 'lover', 'lovers', 'naked', 'undressed', 'nude', 'virgin', 'virginity', 'condom', 'hooked up', 'hooking up', 'fooling around', 'fooled around', 'made out', 'making out', 'one-night stand', 'seduced', 'seduce', 'intimate', 'knocked up', 'back seat', 'in trouble with a boy', 'slut', 'whore'];
-  D.AFTERDEATH = { pet: 1, pining: 1, putdown: 1, diedold: 1, named: 1, honored: 1, lastwitness: 1, // (S11-A: a bend, a ball field, the last who saw it)
+  D.AFTERDEATH = { closedfor: 1, pet: 1, pining: 1, putdown: 1, diedold: 1, named: 1, honored: 1, lastwitness: 1, // (S11-A: a bend, a ball field, the last who saw it)
     adopted: 1, bench: 1, memorial: 1, // (S10-A: a name on a bench, a name on the stone)
     funeral: 1, // the burial, a few days after
     will: 1, inherit: 1, heirloom: 1, homeplace: 1, // what they leave behind

@@ -3389,7 +3389,7 @@ ST.GUIDE.forEach((c, i) => draw('guide ' + c[0], () => UI.guide(A), () => { V.ar
     const made = [['walkfriends', [q.id, r.id], { hr: 6, n: dog.n, n2: 'Duke', an: dog.i }], ['walkfriends', [q.id, r.id], { hr: 18, n: 'Duke', n2: 'Duke', an: dog.i }], ['tippedback', [q.id], Object.assign({ s: 1 }, xd)], ['noticed2', [kid.id, q.id, r.id], Object.assign({ s: 1, k: 'dog', kid: 1 }, xd)], ['noticed2', [q.id, r.id], Object.assign({ s: 1, k: 'dog', kid: 0 }, xd)],
       ['twohomes', [q.id, r.id], { s: 1, n: cat.n, n2: 'Muffin', a: 'cat', an: cat.i, sx: cat.sx, ln: 'Hayes' }]].map((e) => T1.ei[ST.ev(e[0], e[1], { m: 2, c: [T1.foundEv], x: e[2] })]);
     // Somebody low whose dog helps, and one sick in bed; a hard house with a dog; a cat with two homes.
-    const h1 = ST.HH(P(ST.favOf(dog))), p1 = P(ST.favOf(dog)); p1.low = day - 60; p1.lw = 2; p1.why.low = made[2].i; dog.bo = [[p1.id, 90]];
+    const h1 = ST.HH(P(ST.favOf(dog))), p1 = P(ST.favOf(dog)); p1.low = day - 60; p1.lw = 2; p1.why.low = made[2].i; ST.petsOf(h1).forEach((x) => { x.bo = x === dog ? [[p1.id, 90]] : [[p1.id, 30]]; }); // (the only one that close)
     const p2 = live.find((p) => p !== p1 && ST.here(p) && !p.ill && ST.age(p, day) > 20 && p.hh !== p1.hh && ST.HH(p) && ST.petOf(ST.HH(p), 'dog') && !ST.petOf(ST.HH(p), 'dog').fx.fl), d2 = ST.petOf(ST.HH(p2), 'dog'); p2.ill = { k: 'pneumonia', until: day + 30, ev: made[2].i }; made[2].d = day; d2.bo = [[p2.id, 90]];
     const h3 = T1.H.find((h) => !h.gone && h.pl >= 0 && h.m.some((i) => P(i).sp >= 0 && P(P(i).sp).hh === h.i) && h.i !== p1.hh && h.i !== p2.hh && ST.petOf(h, 'dog')), p3 = h3.m.map(P).find((x) => x.sp >= 0), d3 = ST.petOf(h3, 'dog'); ST.kset(h3, 'hard').hard = X.hold(ST.ev('hardhouse', [p3.id, p3.sp], { m: 2, h: 22, p: h3.pl, c: [T1.foundEv], x: { s: 1 } })); d3.bo = [[p3.sp, 80], [p3.id, 5]];
     const o = T1.H.find((h) => !h.gone && h.i !== cat.hh && h.m.length); cat.in = 0; cat.h2 = o.i; cat.n2 = 'Muffin'; ST.K(T1).at = null; Z.clear(); T1.min = 20 * 60;
@@ -3533,6 +3533,30 @@ ST.GUIDE.forEach((c, i) => draw('guide ' + c[0], () => UI.guide(A), () => { V.ar
     if (ST.pack() !== before) bad('reading it changed the town');
     console.log('S12-C: ' + said + ' talks about what is before the council have their words; a wrong story, its talk and a changed mind draw.');
   } catch (e) { bad('broke: ' + e.stack.split('\n').slice(0, 3).join(' | ')); } finally { Object.keys(dice).forEach((k) => { ST[k] = dice[k]; }); ST.T = T0; ST.C = C0; W.use(H.A); W.cache.clear(); Z.clear(); }
+}
+// S14-A (D60, D67): a shop's books, its hours, the note on the door and the dark shops on the Map; the new kinds read
+// whole on their pages, and who has a hand in the drawer is nowhere to be read before they are caught.
+{
+  const bad = (w, t) => { fails++; console.log('FAIL S14-A: ' + w + (t ? ': ' + String(t).slice(0, 260) : '')); }, W = ST.W, Z = ST.Z, X = ST.X, T0 = ST.T, C0 = ST.C, before0 = ST.pack();
+  const dice = { rnd: ST.rnd, ri: ST.ri, pick: ST.pick, ch: ST.ch }, txt = (h) => String(h).replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ');
+  try {
+    const T1 = ST.unpack(KIDS[7]); for (let i = 0; i < 70; i++) ST.stepDay(); const HB = DA.harness(ST, T1, { quiet: true }), day = T1.day; W.use(HB.A); W.cache.clear();
+    const shops = T1.L.filter((l) => ST.hasHours(l) && l.own >= 0 && l.biz.staff.length), l = shops.find((x) => x.k === 'diner') || shops[0], o = P(l.own), a = P(l.biz.staff[0]), dead = T1.P.find((p) => p.d), mk = (k, w, x, c, h) => T1.ei[X.hold(ST.ev(k, w, { m: k === 'caughtdrawer' ? 3 : 1, p: l.i, h: h || 14, c: c, x: x || null }))];
+    const ds = mk('drawershort', [o.id], { n: 40, by: a.id }, [T1.foundEv]), made = [mk('tooknothing', [o.id], null, [T1.foundEv]), ds, mk('accused', [a.id, o.id], null, [ds.i]), mk('caughtdrawer', [a.id, o.id], { n: 4, ct: 1 }, [ds.i, T1.foundEv]), mk('caughtdrawer', [a.id, o.id], { n: 3, ct: 0 }, [ds.i, T1.foundEv]), mk('closedfor', [dead.id, o.id], { a: 10, z: 13 }, [T1.foundEv], 10)];
+    const shut = made[5]; ST.kset(l.biz, 'shut').shut = [day, shut.i, 10, 13]; ST.K(T1).wd = null; ST.K(T1).at = null; T1.min = 11 * 60; Z.clear();
+    const pk = ST.pack(); Object.keys(dice).forEach((k) => { ST[k] = () => { throw new Error('drawing rolled ST.' + k); }; });
+    made.forEach((e) => {
+      const t = ST.text(e), pg = txt(HB.draw('event ' + e.k, () => HB.UI.event(HB.A), () => { HB.V.arg = e.i; })); if (t === e.k || !ST.CATMAP[e.k] || /undefined|NaN|null| ,|\.\.|  /.test(t)) bad(e.k + ' reads', t);
+      e.w.forEach((i) => ST.diary(P(i), day, HB.now())); if (!(W.catchSay({ kind: 'one', e: e, evs: [e], key: 'x' + e.i, head: '' }, HB.A) || {}).text) bad('Roger has nothing for ' + e.k);
+      if (e.k === 'drawershort' && (t.indexOf(a.fn) >= 0 || pg.indexOf(ST.full(a)) >= 0)) bad('the short drawer says whose hand it was', pg); if ((e.k === 'tooknothing' || e.k === 'drawershort' || e.k === 'accused') === !!ST.printable(e)) bad(e.k + ' in the paper'); });
+    if (!/^CLOSED 10–1 FOR [A-Z]/.test(ST.closedNote(shut))) bad('the note', ST.closedNote(shut));
+    const page = (x) => txt(HB.draw('place ' + x.k, () => HB.UI.place(HB.A), () => { HB.V.arg = x.i; HB.V.tab = null; })), lp = page(l);
+    if (lp.indexOf('Note on the door') < 0 || lp.indexOf('CLOSED 10–1') < 0) bad('no note on the shop’s page', lp); if (!/Hours (Shut now|Closed today)/.test(lp)) bad('the shop reads open behind its note', lp);
+    let bk = 0; shops.forEach((x) => { const t = page(x), m = Z.booksMonth(x, 0); if (!/Hours (Open now|Shut now|Closed today)/.test(t)) bad(ST.plName(x) + ' has no hours', t); if (m && m.full) { bk++; if (!/The books/.test(t) || !/Goods /.test(t) || !/took home/.test(t) || (W.booksTrend(x, ST.year(day)).length > 1) !== /Over the years/.test(t)) bad(ST.plName(x) + ' has no books', t); } const ck = Z.CHECK.booksWhy(T1, Z.books(T1, x)); if (ck) bad('the reasons', ck); }); if (bk < 5) bad('only ' + bk + ' shops with a full month');
+    T1.min = 3 * 60; Z.clear(); W.cache.clear(); const m3 = txt(HB.draw('map', () => HB.UI.map(HB.A), () => { HB.V.arg = null; })); if (m3.indexOf('A dark shop is shut at this hour') < 0) bad('no shop is dark at three in the morning', m3.slice(-200));
+    T1.min = 11 * 60; if (ST.pack() !== pk) bad('drawing changed the town'); fails += HB.fails; drawn += HB.drawn; console.log('S14-A: ' + shops.length + ' shops with hours, ' + bk + ' with a full month of books, ' + made.length + ' events, ' + HB.drawn + ' screens.');
+  } finally { Object.assign(ST, dice); ST.T = T0; ST.C = C0; W.cache.clear(); }
+  if (ST.pack() !== before0) bad('the checks changed the town');
 }
 fails += H.fails; drawn += H.drawn;
 console.log(drawn + ' screens drawn.');

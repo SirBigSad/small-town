@@ -635,7 +635,7 @@
     for (let i = 0; i < T.L.length; i++) {
       const l = T.L[i]; if (l.k !== 'home' || l.st !== is.st || !(l.cd < 30) || !l.hh.length) continue;
       const h = T.H[l.hh[0]];
-      if (h.sav > 4000) { ST.mv('h', h, 'out', null, 2500, 'repairs'); if (hw && hw.biz && !hw.biz.closed) ST.mv('in', null, 'b', hw, 1125, 'repairs'); ST.kset(l, 'cd').cd = Math.min(100, l.cd + 30); }
+      if (h.sav > 4000) { ST.mv('h', h, 'out', null, 2500, 'repairs'); if (hw && hw.biz && !hw.biz.closed) { ST.mv('in', null, 'b', hw, 1125, 'repairs'); X.shopIn(hw, 1125); } ST.kset(l, 'cd').cd = Math.min(100, l.cd + 30); }
       else h.ten = clamp(h.ten + 10, 0, 100);
     }
     ST.todo(ST.C.day + 1800, 'unflag', { flag: 'eyesore' });
@@ -837,7 +837,7 @@
     T.flags.cleanup = cause; ST.todo(ST.C.day + 3650, 'unflag', { flag: 'cleanup' });
     if (T.flags.millClosed || b.closed || !(cause > 0)) { T.creekIll = []; return; }
     const amt = 80000, own = pl.own >= 0 && here(P(pl.own)) ? P(pl.own) : null;
-    ST.mv('b', pl, 'out', null, amt, 'fine'); b.ord = Math.round(b.ord * 0.9); ST.kset(b, 'dirt').dirt = Math.max(0, (b.dirt || 0) - 30);
+    ST.mv('b', pl, 'out', null, amt, 'fine'); X.dbAdd(pl, 'o', amt); b.ord = Math.round(b.ord * 0.9); ST.kset(b, 'dirt').dirt = Math.max(0, (b.dirt || 0) - 30);
     const e = ev('fined', own ? [own.id] : [], { m: 3, p: pl.i, c: [cause], x: { amt: amt } });
     T.flags.cleanup = e;
     // The families who sue: each one with a creek cancer on record, or the family left behind.

@@ -92,4 +92,44 @@
       + '<div class="anrow">' + me + sib.map((x) => node(x, (near(x) ? '' : 'half ') + (x.sx === 'm' ? 'brother' : 'sister'))).join('') + '</div>' + (kids.length ? bar + '<div class="anrow">' + kids.map((x) => node(x, x.sx === 'm' ? 'son' : 'daughter')).join('') + '</div>' : '') + '</div>'
       + (ma ? '' : '<p class="hint">Nobody knows who ' + ST.apro(a, 'his') + ' mother was.</p>');
   };
+
+  // ---------- a shop's books and hours (S14-A, D60, D67) ----------
+  // The books: the last month written up, line by line, and why it went as it did; this year against last; thirty years back.
+  const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+  UI.booksCard = (A, l) => {
+    const T = ST.T, now = A.now(), y = ST.ymd(now.day).y, b = l.biz, m = ST.Z.booksMonth(l, 0), $ = (n) => ST.cash(Math.round(n), now.day), farm = l.k === 'farm', own = l.own >= 0 ? P(l.own) : null; let o = '';
+    if (m) {
+      const why = ST.Z.booksWhy(l, m.ym), left = m.i - m.o;
+      o += '<div class="card"><div class="ctitle">' + MONTHS[m.ym % 12] + (Math.floor(m.ym / 12) !== y ? ' ' + Math.floor(m.ym / 12) : '') + '</div>' + kv('Money in', $(m.i)) + (m.full
+        ? kv(farm ? 'Seed and feed' : 'Goods', $(m.g)) + kv('Wages', m.w ? $(m.w) : 'Nobody on the payroll') + kv('Power and heat', $(m.p)) + (m.l ? kv(farm ? 'Paid on the land and loans' : 'Paid on loans', $(m.l)) : '') + (m.up > 0 ? kv('Upkeep, insurance and taxes', $(m.up)) : '')
+          + (own ? kv(esc(own.fn) + ' took home', m.t ? $(m.t) : 'Nothing') : '')
+        : kv('Money out', $(m.o))) + kv(left < 0 ? 'Out of the bank account' : 'Left in the bank account', $(Math.abs(left))) + (m.d ? kv('Still owed', $(m.d)) : '')
+        + (why.length ? why.map((x) => btn('event', x.e.i, 'kv', '<span>' + (x.bad ? 'What hurt' : 'What helped') + '</span><b>' + esc(x.t) + '</b>', x.t)).join('') : '') + '</div>';
+    }
+    const r = ST.dbYear(l, y), r0 = ST.dbYear(l, y - 1), vis = (r && r.v > 0) || (r0 && r0.v > 0);
+    if (r || r0) o += '<div class="card"><div class="ctitle">This year</div>' + (r && (r.i > 0 || r.o > 0) ? kv('Money in', $(r.i)) + kv('Money out', $(r.o)) : '<p class="hint" style="padding:0">No money in its books yet this year.</p>') + (vis ? kv('Regular visits', ST.num(r ? r.v : 0)) : '')
+      + (r0 ? '<p class="hint" style="padding:0">Last year: ' + ST.cash(r0.i, ST.dnum(y - 1, 6, 1)) + ' in, ' + ST.cash(r0.o, ST.dnum(y - 1, 6, 1)) + ' out' + (vis ? ', ' + ST.num(r0.v) + ' regular visits' : '') + '.</p>' : '') + (vis ? '<p class="hint" style="padding:0">Regular visits count the people who usually come by, week by week.</p>' : '') + '</div>';
+    const tr = W.booksTrend(l, y);
+    if (tr.length > 1) o += '<div class="card"><div class="ctitle">Over the years</div>' + tr.map((x) => kv(x.t, x.v)).join('') + '<p class="hint" style="padding:0">Sales a year' + (tr.some((x) => x.t2) ? ', and what the owner took home once the books kept count of it' : '') + '. Each in the dollars of its time.</p></div>';
+    return o ? ST.LOOK.label('The books') + o : '';
+  };
+  // Sales by the year: last year, five years back, ten, and so on, then the decades before that by the year on average.
+  W.booksTrend = (l, y) => {
+    const db = l.db, out = []; if (!db) return out; const at = (yr, i, t) => ({ t: String(yr), v: ST.cash(i, ST.dnum(yr, 6, 1)) + (t ? ' · took ' + ST.cash(t, ST.dnum(yr, 6, 1)) : ''), t2: t });
+    [1, 5, 10, 15, 20].forEach((n) => { const r = ST.dbYear(l, y - n); if (r && r.i > 0) out.push(at(y - n, r.i, r.t)); });
+    const c = ST.D.DB[db.c] || ST.D.DB.base, ii = c.indexOf('i') + 1, ti = c.indexOf('t') + 1, y0 = ST.year(l.biz.open);
+    ST.X.dbParse(db.x).slice().reverse().forEach((r) => { const a = Math.max(r[0], y0), z = Math.min(r[0] + 9, y - 21), n = z - a + 1; if (n > 0 && r[0] >= y - 45 && r[ii] > 0) { const x = at(r[0] + 5, r[ii] / n, ti ? (r[ti] || 0) / n : 0); x.t = 'The ' + r[0] + 's'; out.push(x); } });
+    return out;
+  };
+  // The hours: today's, who unlocks the door and who locks it, and the days it is shut.
+  const DAYW = ['Sundays', 'Mondays', 'Tuesdays', 'Wednesdays', 'Thursdays', 'Fridays', 'Saturdays'];
+  UI.hoursCard = (A, l) => {
+    const T = ST.T, now = A.now(); if (!ST.hasHours(l)) return ''; const h = ST.shopHours(T, l, now.day), ros = ST.roster(T, l, now.day), days = ST.shopDays(T, l), off = DAYW.filter((d, i) => !(days & (1 << i))), H = ST.D.HOURS[l.k], hrs = (a, z) => ST.clock(a) + ' to ' + (z === 24 ? 'midnight' : ST.clock(z % 24));
+    const open = !!h && ST.shopOpen(T, l, now.day, now.hour), nm = (x) => btn('person', x.id, 'nm', esc(ST.full(P(x.id))));
+    let o = '';
+    if (h && h.shut) { const e = T.ei[l.biz.shut[1]]; o += ST.LOOK.label('Note on the door') + '<div class="card">' + (e ? btn('event', e.i, 'link', esc(ST.closedNote(e)), 'The note on the door') : '<p class="ctext">CLOSED ' + (h.shut[0] % 12 || 12) + '–' + (h.shut[1] % 12 || 12) + ' FOR A FUNERAL</p>') + '</div>'; }
+    o += ST.LOOK.label('Hours') + '<div class="card"><div class="ctitle">' + (open ? 'Open now' : h ? 'Shut now' : 'Closed today') + '</div>' + kv(h ? 'Today' : 'Most days', h ? hrs(h.o, h.c) : hrs(H[0], H[1])) + (off.length ? kv('Closed', ST.list(off)) : kv('Closed', 'Never, but for the holidays'));
+    if (h && ros.length) { const last = ros.slice().sort((a, b) => b.to - a.to || a.id - b.id)[0]; o += last === ros[0] ? kv('Opens and locks up', nm(last)) : kv('Opens up', nm(ros[0])) + kv('Locks up', nm(last)); const mid = ros.filter((x) => x !== ros[0] && x !== last); if (mid.length) o += kv('Also on today', mid.map(nm).join(', ')); }
+    return o + '</div>';
+  };
 })(typeof window !== 'undefined' ? (window.ST = window.ST || {}) : (global.ST = global.ST || {}));

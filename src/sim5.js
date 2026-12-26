@@ -191,7 +191,7 @@
   // shift is p.job.sh, sim8.js). OPEN.mill is the day shift.
   const MILLSH = ST.MILLSH = [[6, 14], [14, 22], [22, 30]];
   // A job's hours: the shift at the mill, else the place's opening hours.
-  ST.jobHrs = (p, l) => (l.k === 'mill' && p.job.sh ? MILLSH[p.job.sh] : OPEN[l.k] || [8, 17]);
+  ST.jobHrs = (p, l) => (l.k === 'mill' && p.job.sh ? MILLSH[p.job.sh] : ST.hasHours(l) ? ST.shiftUsual(ST.T, l, p) : OPEN[l.k] || [8, 17]); // (a shop's: the shift they mostly work, S14-A)
   // A night hand is at work from 10 at night (Sunday to Thursday) to 6 the next morning, and asleep 8 to 3 after it.
   ST.nightOn = (dow, hour) => (hour >= 22 ? dow <= 4 : hour < 6 && dow >= 1 && dow <= 5);
   const nightHand = (T, p) => !!p.job && !p.stk && p.job.sh === 2 && T.L[p.job.pl].k === 'mill';
@@ -199,6 +199,7 @@
   ST.jobBusy = (T, p, dow, hour) => {
     if (p.stk) return dow >= 1 && dow <= 5 && hour >= 7 && hour < 15; // on the picket line (S9-C, R54)
     if (nightHand(T, p)) return ST.nightOn(dow, hour) || (dow >= 1 && dow <= 5 && hour >= 6 && hour < 16);
+    { const l = T.L[p.job.pl]; if (ST.hasHours(l)) { const v = ST.rosterOf(T, l, p, dow); return hour >= (v & 63) && hour < (v >> 6); } } // the shop's roster (S14-A, D67)
     if (dow === 0 || dow === 6) return false;
     const o = ST.jobHrs(p, T.L[p.job.pl]); return hour >= o[0] && hour < o[1];
   };
@@ -207,7 +208,7 @@
     const K = ST.K(T); let w = K.wd;
     if (!w || w.day !== day || w.lv !== K.lv || w.wxd !== T.wxd) {
       const c = ST.ymd(day), hol = ST.hol ? ST.hol(day, c) : null;
-      w = K.wd = { day: day, lv: K.lv, wxd: T.wxd, ymd: c, lot: lotBlank(), w: null, hol: hol, hp: ST.hol ? ST.hol(day - 1) : null, so: ST.schoolOff ? ST.schoolOff(day, c) : '', hs: null, tb: null, gm: null, sw: !!(ST.shutWk && ST.shutWk(day, c)), swp: !!(ST.shutWk && ST.shutWk(day - 1)) };
+      w = K.wd = { day: day, lv: K.lv, wxd: T.wxd, ymd: c, lot: lotBlank(), w: null, hol: hol, hp: ST.hol ? ST.hol(day - 1) : null, so: ST.schoolOff ? ST.schoolOff(day, c) : '', hs: null, tb: null, gm: null, sw: !!(ST.shutWk && ST.shutWk(day, c)), swp: !!(ST.shutWk && ST.shutWk(day - 1)), hrs: ST.hoursOn(T, day, c.dow) };
       // A holiday (S5-A, sim8.js): the places closed to everyone read as not there, and the family tables.
       if (hol) { const hs = w.hs = ST.holShutKinds(hol); if (hs) for (const k in hs) w.lot[k] = -1; if (hol === 'thanks' || hol === 'xmas') w.tb = tableSeats(T, c.y); }
     }
@@ -239,7 +240,7 @@
   // Places out of doors, given up on a day of storms, deep snow, ice, bitter cold or heat (S4-A); places that stay open
   // when the town is snowed shut.
   const OUTK = { park: 1 }, SHUTOK = { police: 1, clinic: 1, farm: 1, hall: 1 };
-  const WKOPEN = { diner: 1, grocery: 1, farm: 1, cafe: 1, pizza: 1, alley: 1, salon: 1, hardware: 1, motel: 1, dollar: 1, bakery: 1 };
+    const NOHRS = [0, 0];
   // whereCore gives the place and leaves the words in wAct (and the circle in wG, a usual in wRt): no object is made, so
   // the town's clock can ask for everyone three times a day cheaply. ST.whereIs wraps it.
   let wAct = '', wG = -1, wRt = 0;
@@ -257,10 +258,17 @@
     wG = -1; wRt = 0; return ok ? pl : -1;
   };
   // look: the day's lookups when the caller already has them (the town's clock asks for everyone at once).
+  // A shop is empty once it has shut (S14-A, D67): whoever would be there is at home. look.hrs: [the lot] -> its hours that
+  // day, from + to * 64 (sim16.js). Teenagers cruising Main are outside it.
   const whereCore = (p, day, hour, look0, T0) => {
+    const T = T0 || ST.T, look = look0 || dayLook(T, day), pl = whereIn(p, day, hour, look, T); if (pl < 0) return pl;
+    const v = look.hrs[pl]; if (!v || (hour >= (v & 63) && hour < ((v >> 6) & 63)) || (hour === 0 && v & 4096) || wAct === 'cruising Main') { const s = look.hrs.s; if (!s || !s[pl] || hour < s[pl][0] || hour >= s[pl][1]) return pl; }
+    const home = p.hh >= 0 ? T.H[p.hh].pl : -1; if (pl === home) return pl;
+    wG = -1; wRt = 0; return ret(home, hour >= 22 || hour < 6 ? 'asleep' : 'at home');
+  };
+  const whereIn = (p, day, hour, look, T) => {
     wG = -1; wRt = 0;
-    const T = T0 || ST.T;
-    const h = p.hh >= 0 ? T.H[p.hh] : null, home = h ? h.pl : -1, look = look0 || dayLook(T, day), c = look.ymd, a = Math.floor(((p.d || day) - p.b) / 365.25), wk = c.dow === 0 || c.dow === 6;
+    const h = p.hh >= 0 ? T.H[p.hh] : null, home = h ? h.pl : -1, c = look.ymd, a = Math.floor(((p.d || day) - p.b) / 365.25), wk = c.dow === 0 || c.dow === 6;
     if (T.search && T.search.d === day) { const sa = ST.searchAt(T, p, hour); if (sa) return ret(sa[0], sa[1]); } // the night of a search (S8-C, R44)
     if (p.out && day <= p.out[0]) return ret(-2, OUTWORDS[p.out[1]] || 'out of town');
     const r2 = hash(p.id, day, 77), wx = look.w;
@@ -333,7 +341,7 @@
     // Out on strike (S9-C, R54): the picket line at the mill gate from seven to three.
     if (p.stk && !wk && hour >= 7 && hour < 15 && !(look.hol && ST.holOff('mill', look.hol))) return ret(T.millId, 'on the picket line');
     if (p.job && !p.stk) {
-      const l = T.L[p.job.pl], o = ST.jobHrs(p, l); let s = o[0], e = o[1];
+      const l = T.L[p.job.pl], ros = D.HOURS[l.k] !== undefined && ST.hasHours(l), v = ros ? ST.rosterOf(T, l, p, c.dow) : 0, o = ros ? NOHRS : ST.jobHrs(p, l); let s = ros ? v & 63 : o[0], e = ros ? v >> 6 : o[1];
       if (wx.sd && l.k === 'school' && hour >= 7 && hour < 16) return ret(home, 'home, no school today');
       // A holiday (S5-A): the mill, the offices and the shops closed; the school out for the summer, a break or a holiday.
       const hoff = (look.hol && !ST.holWork(l.k, look.hol, hour)) || (l.k === 'school' && !!look.so) || (l.k === 'mill' && look.sw); // (and the mill's shutdown week, S5-C)
@@ -341,9 +349,12 @@
       // After the night shift (S4-B): breakfast at the diner at half past six now and then, home by seven, asleep till three.
       if (hoff) { /* the day off: free time below */ }
       else if (e > 24) { if (c.dow >= 1 && c.dow <= 5 && hour >= 6 && hour < 16) { if (hour === 6 && r2 < 0.45 && lotOf(T, look, 'diner') >= 0) return ret(lotOf(T, look, 'diner'), 'breakfast after the night shift'); return ret(home, hour < 8 ? 'home from the night shift' : hour < 15 ? 'asleep after the night shift' : 'up after sleeping the day'); } }
-      else if (l.k === 'bar') { if (hour >= s || hour < 1) return ret(l.i, p.job.role === 'owner' ? 'behind the bar' : 'working'); }
+      else if (ros) { // on the shop's roster (S14-A, D67): off it, their time is their own
+        const late = l.k === 'bar' && hour === 0 && (ST.rosterOf(T, l, p, (c.dow + 6) % 7) >> 6) > 24;
+        if (late || (hour >= s && hour < e)) { if (hour === 12 && r < 0.25 && l.k !== 'diner' && l.biz.staff.length > 2 && lotOf(T, look, 'diner') >= 0) return retAt(lotOf(T, look, 'diner'), 'at lunch', home); return ret(l.i, p.job.role === 'owner' ? (l.k === 'bar' ? 'behind the bar' : 'running the place') : 'working'); }
+      }
       else {
-        const works = !wk || WKOPEN[l.k] === 1 && (c.dow === 6 || l.k === 'diner' || l.k === 'farm') || (l.k === 'church' && c.dow === 0) || (l.k === 'police' && r2 < 0.5);
+        const works = !wk || l.k === 'farm' || (l.k === 'church' && c.dow === 0) || (l.k === 'police' && r2 < 0.5);
         if (works && hour >= s && hour < e) { if (hour === 12 && r < 0.25 && lotOf(T, look, 'diner') >= 0 && l.k !== 'diner') return retAt(lotOf(T, look, 'diner'), 'at lunch', home); return ret(l.i, p.job.role === 'owner' ? 'running the place' : 'working'); }
       }
     } else if (p.st === 'commute' && !wk && !(look.hol && ST.holOff('hall', look.hol)) && hour >= 6 && hour < 18) return ret(-2, 'at work in ' + p.com.town);
@@ -416,7 +427,7 @@
   };
   // The kinds whose hour is set on purpose (the rest get a daytime hour from the dice): what a later day-by-hour view
   // places at their hour. Talk's argue, favor, told and feud carry the hour the two of them were together (S1-C).
-  ST.HOURED = ['argue', 'favor', 'told', 'feud', 'usual', 'movedseats', 'birth', 'blizzard', 'burglary', 'cantata', 'cleared', 'crash', 'death', 'dui',
+  ST.HOURED = ['drawershort', 'accused', 'caughtdrawer', 'closedfor', 'argue', 'favor', 'told', 'feud', 'usual', 'movedseats', 'birth', 'blizzard', 'burglary', 'cantata', 'cleared', 'crash', 'death', 'dui',
     'election', 'fair', 'fender', 'fight', 'fire', 'flood', 'founded', 'funeral', 'game', 'ggame', 'graduated', 'gteam', 'homecoming', 'killing',
     'license', 'millfight', 'pageant', 'pancake', 'parade', 'play', 'rescue', 'rivalry', 'titlerun', 'torch', 'tornado', 'vandal', 'verdict',
     'vfdretire', 'reunion', 'pit', 'firstkiss', 'vote', 'wander', 'wedding',

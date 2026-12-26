@@ -409,7 +409,7 @@
     const last = C.m === 7, wk = Math.floor(ST.hashK(T.seed, C.y, 'sumw') * 10); let told = 0; // (wk + told: two told on one day never read the same)
     summerOf(T).forEach((p) => {
       const l = T.L[p.sj.pl], h = HH(p), pool = l.k === 'park'; if (!h || (!pool && (!l.biz || l.biz.closed))) { X.sjEnd(p); return; }
-      const amt = Math.round(D.WAGE['summer help'] * part); if (pool) ST.mv('t', null, 'h', h, amt, 'summerpay'); else { ST.mv('b', l, 'h', h, amt, 'summerpay'); X.dbAdd(l, 'o', amt); }
+      const amt = Math.round(D.WAGE['summer help'] * part); if (pool) ST.mv('t', null, 'h', h, amt, 'summerpay'); else { ST.mv('b', l, 'h', h, amt, 'summerpay'); X.dbAdd(l, 'o', amt, 'w', amt); }
       const own = l.own >= 0 ? P(l.own) : null, sev = p.sj.ev;
       if (!last && !ST.coarse && C.m === 5 && told < 2 && T.ei[sev] && !p.why.firstcheck) { told++; p.why.firstcheck = X.hold(ev('firstcheck', [p.id], { m: 1, h: 17, p: l.i, c: [sev], x: { amt: amt, w: wk + told }, f: 2 })); }
       if (!last) return;
@@ -515,12 +515,12 @@
     const y = C.y, up = ST.WY(y).land / ST.WY(y - 1).land, b = l.biz; let V = ST.landV(l);
     if (h.fd > 0) {
       const int = h.fd * 0.006, pay = Math.min(Math.round(h.fd + int), Math.round(h.fd * (up < 0.97 ? 0.006 : 0.012)));
-      if (b.cash > 5000 + pay) { ST.mv('b', l, 'out', null, pay, 'landpay'); X.dbAdd(l, 'o', pay); ST.kset(h, 'fd').fd = Math.max(0, Math.round(h.fd + int - pay)); } else ST.kset(h, 'fd').fd = Math.round(h.fd + int);
+      if (b.cash > 5000 + pay) { ST.mv('b', l, 'out', null, pay, 'landpay'); X.dbAdd(l, 'o', pay, 'l', pay); ST.kset(h, 'fd').fd = Math.max(0, Math.round(h.fd + int - pay)); } else ST.kset(h, 'fd').fd = Math.round(h.fd + int);
       if (!h.fd) delete h.why.land;
     }
     const room = (0.08 + o.t[TR.amb] / 100 * 0.55) * V - (h.fd || 0);
     if (up > 1.035 && ST.dryY(T) !== y && !T.econ.rec && room > V * 0.05 && ch(0.14)) {
-      const amt = Math.round(Math.min(room, V * 0.15) / 100) * 100; ST.mv('in', null, 'b', l, amt, 'landloan'); ST.mv('b', l, 'out', null, amt, 'machinery');
+      const amt = Math.round(Math.min(room, V * 0.15) / 100) * 100; ST.mv('in', null, 'b', l, amt, 'landloan'); ST.mv('b', l, 'out', null, amt, 'machinery'); X.dbAdd(l, 'o', amt);
       const add = l.ac < 900 ? 10 + ri(4) * 10 : 0; l.ac += add; ST.kset(h, 'fd').fd = Math.round((h.fd || 0) + amt); b.q = clamp(b.q + 2, 10, 98); V = ST.landV(l);
       if (h.why.land == null || !T.ei[h.why.land]) h.why.land = X.hold(ev('landloan', [o.id], { m: 1, p: l.i, c: kc(T, [o.why.biz, b.ev, T.foundEv]).slice(0, 1), x: { ac: add, amt: amt }, f: 0 }));
     }

@@ -27,7 +27,7 @@
   const write = (rows) => rows.map((a) => a[0] + ':' + a.slice(1).map((n) => n.toString(36)).join(',')).join(';');
   // Add row b's columns into row a (by each column's fold rule).
   const fold = (a, b, cs) => { for (let j = 1; j < b.length; j++) put(a, j, b[j] || 0, D.DBMAX[cs[j - 1]]); };
-  X.dbParse = parse;
+  X.dbParse = parse; X.dbLine = write;
   // The light save writes a book's month lines short, like its years (ST.packLight); ST.unpack reads them back with dbParse.
   X.dbOut = (db) => Object.assign({}, db, { m: write(db.m) });
 
@@ -93,6 +93,8 @@
     if (c3) add1(db, cs, own, m, w, c3, n3);
     if (c4) add1(db, cs, own, m, w, c4, n4);
   };
+  // Money a shop takes outside its counter (a truck mended, a house repaired): in the book like any other sale.
+  X.shopIn = (l, amt) => { X.dbAdd(l, 'i', amt); if (ST.TEST.takings) ST.TEST.takings(l, amt); };
   // Regular visits a week, by place: every (person, weekday) the slot index puts there (ST.slots, sim5.js), counted
   // straight from the usuals and the circles without building the index. Pure; a change to the slot index's rules goes here too.
   const visits = (T) => {
