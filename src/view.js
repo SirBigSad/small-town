@@ -565,6 +565,7 @@
   // Every quote and talk line goes through W.adult (S1-A): with Grown-up content off, strong words become mild ones.
   const adult = (t, k) => (ST.W && ST.W.adult ? ST.W.adult(t, k) : t);
   ST.adultW = adult;
+  ST.sayW = say; // (the recorded talks, close.js Z.talk, S12-A)
   function say(p, text, seed, flat) { return adult(say0(p, text, seed, flat)); }
   function say0(p, text, seed, flat) {
     if (flat) return text;
@@ -614,8 +615,10 @@
     else t = opt(['Can’t complain. Wouldn’t help if I did.', 'Same as yesterday. That’s how I like it.', 'It’s a good town. People forget that.', 'Busy. Good busy.'], p.id, s, 16);
     return say(p, t, s);
   };
-  // Two people talking. Returns { lines: [{w, t}], ev, topic }. Watching it has a small effect: gossip really does pass.
-  // What you have already listened to is kept with the town (for 30 days), so a conversation only counts once.
+  // Two people talking. Returns { lines: [{w, t}], ev, topic }. Listening never changes the town (S12-A, D109): news
+  // passes only in the talks the town itself runs, which sim14.js keeps on record (T.tk) and Z.talk (close.js) writes
+  // out. This is everything else they say, where no news passes. o: { small: 1 } or { ev: the event they talk about }.
+  // Without o, in a town with no records yet (an old save not played since), they may still tell each other the news.
   // Every exchange is a question and its own answer, and each one says when it can be said: family lines only
   // when the family is really there, school lines only in term, evening lines only in the evening.
   // A day of their own, in their own words: [what one says, what the other says, (and back)]. No dice.
@@ -639,7 +642,6 @@
     released: (e, a, b) => (e.w[1] === a.id ? ['You doing all right? Since you got out?', 'Some days. You opened the door when nobody else would.'] : e.w[1] === b.id ? ['You opened the door when nobody else would.', 'You’d have done the same for me.'] : null),
     custody: (e, a, b) => { const n = e.w.length - 2, by = e.w[n]; return (by === a.id || by === b.id) && e.w.slice(0, n).some((id) => id === a.id || id === b.id) ? ['Those years it was just us.', 'We did all right, didn’t we?', 'We did.'] : null; }
   };
-  const heardList = (T) => { if (!T.heard || typeof T.heard !== 'object') T.heard = {}; const ks = Object.keys(T.heard); if (ks.length > 400) ks.forEach((k) => { if (T.heard[k] < T.day - 30) delete T.heard[k]; }); return T.heard; };
   const living = (id) => (id >= 0 && P(id) && !P(id).d ? P(id) : null);
   const momOf = (p) => living(p.pa[0]), dadOf = (p) => living(p.pa[1]);
   // "the Vosses", "the Lowrys"
@@ -667,7 +669,10 @@
     return null;
   };
   ST.whenWord = (n, d) => (n === 0 ? 'today' : n === 1 ? 'tomorrow' : ST.DOW[ST.ymd(d).dow]);
-  ST.talk = (a, b, now, n) => {
+  // The sky on a day gone by, from the town's weather log: only what it was, not how hot it got.
+  const pastWx = (day) => { const w = ST.wxOn ? ST.wxOn(day) : null; return { k: { s: 'snow', S: 'snow', i: 'ice', t: 'storm', r: 'rain', 0: 'clear' }[w] || 'cloud', hi: w === 'h' ? 96 : w === 'c' ? 20 : 60, lo: w === 'c' ? 5 : 40, wet: 0, snow: 0 }; };
+  ST.talk = (a, b, now, n, o) => {
+    const quiet = !!o || !!(ST.T.tk && ST.T.tk.length), told = o && o.ev > 0 ? ST.T.ei[o.ev] : null;
     const T = ST.T, day = now.day, hr = now.hour, seed = day * 7 + (n || 0), L = [], out = { lines: L, ev: -1, topic: '' };
     let flat = false;
     // Someone going deaf misses the first thing said to them, and it has to be said again.
@@ -679,8 +684,8 @@
       L.push({ w: b.id, t: say(b, t, seed + L.length, flat) });
     };
     const S = (p, t) => L.push({ w: p.id, t: say(p, t, seed + L.length, flat) });
-    const aa = ageAt(a), ab = ageAt(b), ra = ST.rel(a, b), key = Math.min(a.id, b.id) + ':' + Math.max(a.id, b.id) + ':' + day, heard = heardList(T), first = !heard[key]; heard[key] = T.day;
-    const c = ST.ymd(day), wx = T.wx, summer = c.m >= 5 && c.m <= 7 && !(c.m === 5 && c.d < 4), wkday = c.dow >= 1 && c.dow <= 5;
+    const aa = ageAt(a), ab = ageAt(b), ra = a.r[b.id] || [0, 0, 0, 0, 0];
+    const c = ST.ymd(day), wx = day === T.day ? T.wx : pastWx(day), summer = c.m >= 5 && c.m <= 7 && !(c.m === 5 && c.d < 4), wkday = c.dow >= 1 && c.dow <= 5;
     const term = !summer && !(c.m === 11 && c.d > 21) && !(c.m === 0 && c.d < 3) && !(ST.schoolOff && ST.schoolOff(day, c)), schoolDay = wkday && term && !T.flags.schoolClosed, nextSchool = term && c.dow <= 4 && !T.flags.schoolClosed;
     const tod = hr >= 17 ? 'tonight' : hr < 12 ? 'this morning' : 'today', winter = c.m === 11 || c.m <= 1, fall = c.m >= 8 && c.m <= 10;
     const snap = ST.snapshot(now), wa = snap.where[a.id], pl = wa && wa.pl >= 0 ? T.L[wa.pl] : null, pk = pl ? pl.k : '';
@@ -718,29 +723,27 @@
       }
       return out;
     }
-    if (ra[4]) { out.topic = 'A feud'; out.ev = ra[4]; N(a.fn + ' and ' + b.fn + ' see each other at the same moment.'); A(b.ln + '.'); B(a.ln + '.'); N(pickOne(['Neither one says anything else.', 'One of them finds a reason to leave.', 'The room goes quiet until one of them is gone.'], 3)); return out; }
+    if (ra[4] && !told) { out.topic = 'A feud'; out.ev = ra[4]; N(a.fn + ' and ' + b.fn + ' see each other at the same moment.'); A(b.ln + '.'); B(a.ln + '.'); N(pickOne(['Neither one says anything else.', 'One of them finds a reason to leave.', 'The room goes quiet until one of them is gone.'], 3)); return out; }
     // 1. gossip
-    const kn = ST.knows(a).filter((k) => !k.own && k.stance === 'believes' && k.r.kn[b.id] == null && k.r.v[k.ver].w.indexOf(b.id) < 0 && k.r.k !== 'health');
-    if (kn.length && a.t[TR.nosy] > 45 && ST.hash(a.id, b.id, seed) < 0.6) {
+    const kn = quiet ? [] : ST.knows(a).filter((k) => !k.own && k.stance === 'believes' && k.r.kn[b.id] == null && k.r.v[k.ver].w.indexOf(b.id) < 0 && k.r.k !== 'health');
+    if (!quiet && kn.length && a.t[TR.nosy] > 45 && ST.hash(a.id, b.id, seed) < 0.6) {
       const k = kn[0], subj = P(k.r.v[k.ver].w[0]), likes = subj ? ST.aff(b, subj) : 0;
       if (!subj) {
         // Talk about the mill: nobody's secret, everybody's worry.
         out.topic = 'Gossip'; out.ev = k.r.ev;
         A(opt(['Have you heard? The mill is going to close.', 'Word at the diner is the mill is closing.', 'I heard it from somebody on the line. The mill is closing.'], a.id, b.id, seed));
         B(b.job && b.job.pl === T.millId ? opt(['Don’t say that. I’ve got two kids and a mortgage.', 'They’d have told us. Wouldn’t they?'], b.id, a.id, seed) : opt(['People have been saying that for years.', 'Lord help this town if it does.', 'Who told you that?'], b.id, a.id, seed));
-        if (first && b.t[TR.nosy] >= 35) ST.learn(b, k.r, k.ver, a, 1);
         return out;
       }
       out.topic = 'Gossip'; out.ev = k.r.ev;
       A(opt(['You didn’t hear this from me. ', 'I shouldn’t say anything. But ', 'Keep this to yourself. ', 'Don’t look at me like that. ', 'I’m only telling you because you’ll find out. '], a.id, b.id, seed) + ST.rumorText(k.r, k.ver) + '.');
       B(likes > 35 ? 'No. ' + subj.fn + '? I don’t believe it.' : likes < -15 ? opt(['I always wondered about ' + him(subj) + '.', 'That doesn’t surprise me one bit.'], b.id, a.id, seed) : b.t[TR.nosy] < 35 ? 'That’s none of our business, ' + a.fn + '.' : opt(['Who told you that?', 'Since when?', 'Does anybody else know?'], b.id, a.id, seed));
       A(opt(['I’m only saying what I heard.', 'I have it from somebody who’d know.', 'Believe what you want.', 'Not from me, they don’t.'], a.id, b.id, seed + 1));
-      if (first && b.t[TR.nosy] >= 35) ST.learn(b, k.r, k.ver, a, 1);
       return out;
     }
     // 1b. The weeks after a big change (S4-C, R17): "How's married life?"
     const af = ST.aftOf ? ST.aftOf(b, day) : '';
-    if (af && a.hh !== b.hh && ra[0] > -10 && ST.hash(a.id, b.id, seed + 31) < 0.35) {
+    if (!told && af && a.hh !== b.hh && ra[0] > -10 && ST.hash(a.id, b.id, seed + 31) < 0.35) {
       const AFTQ = { wed: [['How’s married life?', 'Ask me in a year.'], ['How’s married life?', 'Good. Real good.'], ['How’s married life?', 'We still haven’t had a fight. Give it time.']],
         baby: [['Getting any sleep?', 'What’s sleep?'], ['How’s the baby?', 'Loud. Perfect. Loud.'], ['You look tired.', 'Three in the morning, every morning.']],
         job: [['How’s the new job?', 'It’s work. I’ll take it.'], ['I heard you’re working again.', 'Feels good to have somewhere to be.']],
@@ -754,18 +757,18 @@
       if (q) { out.topic = 'How it’s going'; out.ev = b.aft[1] > 0 && T.ei[b.aft[1]] ? b.aft[1] : -1; A(q[0]); B(q[1]); return out; }
     }
     // 1c. The slang they had at sixteen slips out (S8-B, D42), and now and then they hear themselves.
-    if (ST.slang && aa >= 13 && ab >= 13 && ra[0] > -10 && ST.hash(a.id, b.id, seed + 57) < (aa < 20 ? 0.12 : 0.05)) {
+    if (!told && ST.slang && aa >= 13 && ab >= 13 && ra[0] > -10 && ST.hash(a.id, b.id, seed + 57) < (aa < 20 ? 0.12 : 0.05)) {
       const wd = ST.slang(a), s0 = wd[Math.floor(ST.hash(a.id, seed, 58) * wd.length)], S0 = s0.replace(/^./, (x) => x.toUpperCase()), cz = aa < 20 && a.st === 'student' && ST.crazeNow ? ST.crazeNow(T, day) : null;
       out.topic = 'Old words';
       if (aa < 20) { out.topic = 'School'; const same8 = Math.abs(aa - ab) < 5; if (cz && D.CRAZES[cz[0]]) { A('Everybody’s into ' + D.CRAZES[cz[0]][3] + '. It’s ' + s0 + '.'); B(same8 ? 'It was better before everybody did it.' : 'It’s what?'); } else { A('That is ' + s0 + '.'); B(same8 ? 'So ' + s0 + '.' : 'I’ll take your word for it.'); } return out; }
       if (aa >= 28) { A(pickOne(['That is ' + s0 + '. Wait. Why did I say that?', S0 + '. Nobody says that anymore, do they.', 'We used to say ' + s0 + '. We said it about everything.'], 59)); B(ab < 20 ? 'Please don’t.' : ST.slang(b)[0] === wd[0] ? 'I still say it.' : ab > aa ? 'I never knew what that meant.' : a.sex === 'f' && aa - ab > 15 ? 'You sound like my mother.' : pickOne(['Who says that?', 'You’re showing your age.', 'Please never say that again.'], 60)); return out; }
     }
     // 2. something that just happened. Never the speaker's own news told in the third person (I24): theirs is left out.
-    let recent = null; const rc = [];
-    for (let i = T.E.length - 1; i >= 0; i--) { const e = T.E[i]; if (e.d < day - 14) break; if (ST.visible(e, now) && e.m >= 3 && !ST.isSecret(e) && e.w.indexOf(a.id) < 0) rc.push(e); }
+    let recent = told; const rc = [];
+    if (!quiet) for (let i = T.E.length - 1; i >= 0; i--) { const e = T.E[i]; if (e.d < day - 14) break; if (ST.visible(e, now) && e.m >= 3 && !ST.isSecret(e) && e.w.indexOf(a.id) < 0) rc.push(e); }
     if (rc.length) recent = rc[Math.floor(ST.hash(a.id, b.id, seed + 9) * rc.length)];
     const same = a.hh === b.hh;
-    if (recent && ST.hash(a.id, b.id, seed + 2) < (same ? 0.25 : 0.45)) {
+    if (recent && (told || ST.hash(a.id, b.id, seed + 2) < (same ? 0.25 : 0.45))) {
       const e = recent, ct = ST.cat(e), inv = (p) => e.w.indexOf(p.id) >= 0 || e.w.some((id) => ST.kin(p, P(id)));
       out.topic = 'The news'; out.ev = e.i; flat = ct === 'loss' || ct === 'trouble' || ct === 'weather';
       A(opt(['You heard? ', 'Did you hear? ', '', 'Guess what. ', 'It was all over the diner. '], a.id, b.id, seed) + ST.text(e));
@@ -781,7 +784,6 @@
       else if (e.k === 'closed') B('I’ve been going there since I was a kid. Now where do we go?');
       else B(opt(['Is that right.', 'Well. That’s something.', 'I heard.', 'News to me.'], b.id, a.id, seed));
       if (ct === 'loss' && !inv(b)) A(opt(['I keep thinking it could have been any of us.', 'You just never know.'], a.id, b.id, seed));
-      if (first) ST.bump(a, b, 1, 1);
       return out;
     }
     // people under one roof, at home
@@ -827,7 +829,7 @@
     }
     // 3. what's weighing on one of them
     const ha = HH(a), trust = ra[1] > 15 || ra[0] > 35; flat = true;
-    if (trust && ha && ha.sav < -1500) { out.topic = 'Money'; out.ev = ha.why.broke != null ? ha.why.broke : -1; A('We’re behind again. I don’t know how we make rent.'); B(b.t[TR.kind] > 55 ? 'You tell me if it gets bad. I mean it.' : 'Everybody’s tight right now.'); if (b.t[TR.kind] > 55 && first) ST.bump(a, b, 3, 3); return out; }
+    if (trust && ha && ha.sav < -1500) { out.topic = 'Money'; out.ev = ha.why.broke != null ? ha.why.broke : -1; A('We’re behind again. I don’t know how we make rent.'); B(b.t[TR.kind] > 55 ? 'You tell me if it gets bad. I mean it.' : 'Everybody’s tight right now.'); return out; }
     if (trust && a.st === 'jobless' && a.jl && T.day - a.jl > 90) { const mo = Math.round((T.day - a.jl) / 30); out.topic = 'Work'; out.ev = a.why.jobless != null ? a.why.jobless : -1; A(mo + (mo === 1 ? ' month' : ' months') + ' now. Nobody’s hiring ' + (aa > 45 ? 'somebody my age.' : 'anybody.')); B(b.job && T.L[b.job.pl].own === b.id ? 'If I had the work, you know I’d call you.' : opt(['Something will turn up.', 'Have you tried ' + D.RIVALS[1] + '? I heard the plant’s taking people.'], b.id, a.id, seed)); return out; }
     if (trust && a.grief > 60) { const e = T.ei[a.why.grief], d = e ? P(e.w[0]) : null; if (d) { out.topic = 'Grief'; out.ev = e.i; A(pickOne(['I picked up the phone to call ' + d.fn + ' yesterday.', 'I still buy the things ' + d.fn + ' liked at the store.', 'I keep hearing ' + d.fn + '’s truck in the drive.'], 10)); B(b.t[TR.kind] > 50 ? 'I know. I do that too.' : 'It gets easier.'); A('People keep saying that.'); return out; } }
     flat = false;
@@ -849,7 +851,7 @@
     const ours = (a.mem || []).map((m) => T.ei[m[0]]).filter((e) => e && day - e.d > 365 && e.d <= day && OURS[e.k] && (b.mem || []).some((m) => m[0] === e.i));
     if (ours.length && ST.hash(a.id, b.id, seed + 7) < 0.35) {
       const e = pickOne(ours, 24), v = (arr) => arr[Math.floor(ST.hash(a.id + b.id, e.i, 31) * arr.length)], x = OURS[e.k](e, a, b, inE, nm, yrOf(e), ST.kin(a, b), v);
-      if (x) { out.topic = 'Old times'; out.ev = e.i; A(x[0]); B(x[1]); if (x[2]) A(x[2]); if (first) ST.bump(a, b, 1, 1); return out; }
+      if (x) { out.topic = 'Old times'; out.ev = e.i; A(x[0]); B(x[1]); if (x[2]) A(x[2]); return out; }
     }
     // (S11-A, R78, R79) A child asking who a sign is named for; a story somebody was told as a child.
     if (aa >= 8 && aa < 18 && ST.hash(a.id, b.id, seed + 60) < 0.12) { const n = ST.honTalk(a, b, seed); if (n) { out.topic = 'A name on a sign'; out.ev = n.ev; A(n.x[0]); B(n.x[1]); if (n.x[2]) A(n.x[2]); return out; } }
@@ -1009,7 +1011,6 @@
       const x = choose(sets[pk] ? sets[pk].concat(ST.hash(a.id, b.id, day) < 0.3 ? gen : []) : gen, 19) || choose(gen, 19) || ['Long day.', 'Long enough.'];
       flat = true; A(x[0]); B(x[1]);
     }
-    if (first) ST.bump(a, b, 1, 0);
     return out;
   };
 

@@ -1021,12 +1021,13 @@ ST.GUIDE.forEach((c, i) => draw('guide ' + c[0], () => UI.guide(A), () => { V.ar
     const off = talks(false), on = talks(true);
     if (off[0]) bad('people grumble about prices in a year they barely rose', off.join(' of '));
     if (!on[0]) bad('nobody grumbles about prices even in a year they rose (' + on[1] + ' talks at the grocery)', on.join(' of ')); }
-  // I24: over sampled pairs, nobody tells their own news as gossip in the third person.
-  { let news = 0;
-    for (let k = 0; k < 40; k++) { const d = T.day - k * 3, nw = { day: d, hour: 12, min: 0 };
-      for (let i = 0; i + 1 < Math.min(T.live.length, 200); i += 2) { const a = P(T.live[i]), b = P(T.live[i + 1]); if (ST.age(a, d) < 14 || ST.age(b, d) < 14) continue; const c = ST.talk(a, b, nw, 0);
-        if (c.topic === 'The news') { news++; const e = T.ei[c.ev]; if (e && e.w.indexOf(a.id) >= 0) bad('someone tells their own news as gossip', ST.full(a) + ': ' + c.lines[0].t); } } }
-    if (!news) bad('no news told in 40 days of talk', 0); }
+  // I24: over sampled pairs given news to talk about (S12-A: a talk on record about an event), nobody tells their own
+  // news as gossip in the third person.
+  { let news = 0; const big = T.E.filter((e) => e.m >= 3 && e.w.length && !ST.isSecret(e) && e.d > T.day - 1500 && e.d < T.day && !ST.teenPreg(e)).slice(-80);
+    big.forEach((e, k) => { const own = P(e.w[0]), pairs = [[own, P(T.live[(k * 7) % T.live.length])], [P(T.live[(k * 11) % T.live.length]), P(T.live[(k * 13 + 1) % T.live.length])]];
+      pairs.forEach(([a, b]) => { if (!a || !b || a === b || a.d || ST.age(a, T.day) < 14 || ST.age(b, T.day) < 14) return; const c = ST.Z.talk(T, [T.day - 1, 12, -1, a.id, b.id, 'event', -1, 0, e.i]), said = ST.text(e);
+        if (c.topic === 'The news') { news++; c.lines.forEach((l) => { if (l.w >= 0 && e.w.indexOf(l.w) >= 0 && l.t.indexOf(said) >= 0) bad('someone tells their own news as gossip', ST.full(P(l.w)) + ': ' + l.t); }); } }); });
+    if (news < 20) bad('no news told in 160 talks about the news', news); }
   // I25: the mill truck only while there is a mill; "Forty years" only after 35 or more at work; a place set only for
   // someone who lived under the same roof.
   { const T0 = T.day, kids = live.filter((p) => ST.age(p, T0) >= 5 && ST.age(p, T0) < 13), olds = live.filter((p) => p.st === 'retired' && !p.ill);
@@ -1460,7 +1461,9 @@ ST.GUIDE.forEach((c, i) => draw('guide ' + c[0], () => UI.guide(A), () => { V.ar
       const people = T1.live.filter((id, i) => i % Math.max(1, Math.floor(T1.live.length / 40)) === 0).slice(0, 40).map((id) => ({ kind: 'p', id: id }));
       const places = T1.L.filter((l) => l.k !== 'lot' && (l.biz || l.k === 'church' || l.k === 'school' || l.k === 'park')).map((l) => ({ kind: 'l', id: l.i }));
       (Z ? Z.LIST : []).forEach(([kind, fn]) => people.concat(places).forEach((sub) => { for (let d = T1.day - 6; d <= T1.day; d++) {
-        Z.clear(); const t = process.hrtime.bigint(), o1 = fn(T1, sub, d), ms = Number(process.hrtime.bigint() - t) / 1e6; nZ++;
+        Z.clear(); const t = process.hrtime.bigint(), o1 = fn(T1, sub, d); let ms = Number(process.hrtime.bigint() - t) / 1e6; nZ++;
+        // (Slow once is the machine's pause, not the close-up: the best of four.)
+        for (let k = 0; k < 3 && ms > 15; k++) { Z.clear(); const t2 = process.hrtime.bigint(); fn(T1, sub, d); ms = Math.min(ms, Number(process.hrtime.bigint() - t2) / 1e6); }
         if (ms > slow) { slow = ms; slowName = kind + ' ' + sub.kind + sub.id + ' day ' + d; }
         Z.clear(); const o2 = fn(T1, sub, d);
         if (JSON.stringify(o1) !== JSON.stringify(o2)) bad(name + ': ' + kind + ' for ' + sub.kind + sub.id + ' reads differently the second time');
@@ -3309,6 +3312,49 @@ ST.GUIDE.forEach((c, i) => draw('guide ' + c[0], () => UI.guide(A), () => { V.ar
   } catch (e) { bad('broke: ' + e.stack.split('\n').slice(0, 3).join(' | ')); } finally { ST.T = T0; ST.C = C0; W.cache.clear(); }
   if (ST.pack() !== before0) bad('the checks changed the town');
   console.log('S10-D: who came and went, ' + n + ' screens.');
+}
+// S12-A (D25, D31): a talk on the screen is one that happened. Seed 7 played 25 days: every talk of the last days draws
+// from its own record and passes its check, Listen in for 200 pairs who sit together never makes up news, a person's Now
+// tab says who they last talked to, a place lists what was said there, two people can be picked by hand, and none of it
+// rolls the dice or changes the town.
+{
+  const bad = (w, t) => { fails++; console.log('FAIL S12-A: ' + w + (t ? ': ' + String(t).slice(0, 160) : '')); }, W = ST.W, Z = ST.Z, T0 = ST.T, C0 = ST.C, before0 = ST.pack();
+  const dice = { rnd: ST.rnd, ri: ST.ri, pick: ST.pick, ch: ST.ch }, txt = (h) => String(h).replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ');
+  try {
+    const T1 = ST.unpack(KIDS[7]); for (let i = 0; i < 25 || (i < 90 && !T1.tk.some((r) => r[5] === 'news')); i++) ST.stepDay(); T1.min = 20 * 60;
+    const HB = DA.harness(ST, T1, { quiet: true }), nw = HB.now(), before = ST.pack(); W.use(HB.A); W.cache.clear(); Z.clear();
+    Object.keys(dice).forEach((k) => { ST[k] = () => { throw new Error('drawing rolled ST.' + k); }; });
+    if (!T1.tk || T1.tk.length < 300) bad('too few talks on record', T1.tk && T1.tk.length);
+    const kinds = {}; T1.tk.forEach((r) => {
+      const key = Z.tkKey(r), pg = String(HB.draw('talk ' + key, () => HB.UI.talk(HB.A), () => { HB.V.talk = { a: r[3], b: r[4], pl: r[2], n: 0, skip: 0, rec: key }; })), t = txt(pg); kinds[r[5]] = 1;
+      if (r[0] < T1.day && t.indexOf('What changed') < 0) bad('a talk does not say what changed', t);
+      const m = Z.CHECK.talk(T1, Z.talk(T1, r, nw)); if (m) bad(m, key);
+      const u = r[5] === 'news' && T1.R[r[6]]; if (u && r[7] & 1 && t.indexOf('learned that') < 0 && t.indexOf('kept their voices down') < 0) bad('news passed and the talk does not say so', t);
+    });
+    ['news', 'event', 'weather', 'small', 'worry'].forEach((k) => { if (!kinds[k]) bad('no talk about ' + k + ' in the last days'); });
+    // Listen in: 200 pairs together at a place, hour by hour.
+    let n = 0, on = 0; for (let h = 7; h < 21 && n < 200; h++) { const sn = ST.snapshot({ day: T1.day, hour: h, min: 0 }); T1.min = h * 60; const nh = HB.now();
+      Object.keys(sn.at).forEach((k) => { const ids = sn.at[k].filter((id) => ST.age(P(id), T1.day) >= 5 && sn.where[id].act !== 'asleep'); for (let i = 0; i + 1 < ids.length && i < 4 && +k >= 0 && n < 200; i += 2) {
+        n++; const recs = Z.talksBy(T1, ids[i], ids[i + 1], nh); on += recs.length ? 1 : 0;
+        const t = txt(HB.draw('listen ' + ids[i], () => HB.UI.talk(HB.A), () => { HB.V.talk = { a: ids[i], b: ids[i + 1], pl: +k, n: recs.length, skip: 0 }; }));
+        if (/ (Gossip|The news) /.test(t) || /What changed|didn’t hear this from me/.test(t)) bad('Listen in made up news', t); } }); }
+    if (n < 150) bad('too few pairs together to listen to', n);
+    T1.min = 20 * 60; const r1 = T1.tk.filter((r) => r[0] === T1.day && r[4] >= 0 && r[5] !== 'small' && r[2] >= 0)[0];
+    if (!r1) bad('nobody talked today');
+    else {
+      const t = txt(HB.draw('now tab', () => HB.UI.person(HB.A), () => { HB.V.arg = r1[3]; HB.V.tab = 'now'; })); if (t.indexOf('Last talked') < 0) bad('the Now tab does not say who they last talked to', t);
+      const pg = String(HB.draw('place', () => HB.UI.place(HB.A), () => { HB.V.arg = r1[2]; })); if (pg.indexOf('Said here today') < 0 || pg.indexOf('data-act="talkrec"') < 0) bad('the place does not list what was said there', txt(pg));
+      const ids = T1.live.slice(0, 5).map(P), l = T1.L[r1[2]]; if (HB.UI.pickTwo(HB.A, l, ids).indexOf('pickon') < 0) bad('no way to pick two people'); HB.V.pick = { pl: l.i, a: ids[0].id }; if (HB.UI.pickTwo(HB.A, l, ids).indexOf('data-act="pick2"') < 0) bad('picking two shows nobody'); HB.V.pick = null;
+    }
+    const q = T1.live.map(P).find((p) => ST.age(p, T1.day) > 25), f = T1.live.map(P).find((p) => p !== q && p.hh !== q.hh && ST.age(p, T1.day) > 25), keep = q.oq; q.oq = [[f.id, 'bank', -1, T1.day]];
+    { const t = txt(HB.draw('waiting', () => HB.UI.person(HB.A), () => { HB.V.arg = q.id; HB.V.tab = 'now'; })); if (t.indexOf(ST.full(f) + ' wants to know what the bank said') < 0) bad('the Now tab does not say who is waiting to hear', t); } q.oq = keep;
+    // Every answer to every open question has its words, for him and for her.
+    [T1.live.map(P).find((p) => p.sex === 'm' && ST.age(p, T1.day) > 25), T1.live.map(P).find((p) => p.sex === 'f' && ST.age(p, T1.day) > 25)].forEach((s) => Object.entries({ ill: ['wait', 'bad', 'new', 'well'], job: ['yes', 'away', 'no', 'done'], bank: ['yes', 'no'], court: ['wait', 'clear', 'guilty', 'dropped'], baby: ['wait', 'yes', 'born', 'lost'], vote: ['wait', 'won', 'down', 'off'] }).forEach(([c, as]) => as.forEach((a) => { if (c === 'baby' && s.sex === 'm') return; const o = f === s ? q : f, x = Z.talk(T1, [T1.day, 12, -1, o.id, s.id, 'ask', -1, 8, [c, -1, a, s.id]], nw), m = Z.CHECK.talk(T1, x); if (m || x.lines.length < 2) bad('asked about ' + c + ' (' + a + ')', m); })));
+    fails += HB.fails; drawn += HB.drawn; HB.bad.slice(0, 6).forEach((b) => console.log(b));
+    if (ST.pack() !== before) bad('listening changed the town');
+    console.log('S12-A: ' + T1.tk.length + ' talks drawn from their records; ' + n + ' pairs listened to, ' + on + ' with a talk on record that day.');
+  } catch (e) { bad('broke: ' + e.stack.split('\n').slice(0, 3).join(' | ')); } finally { Object.keys(dice).forEach((k) => { ST[k] = dice[k]; }); ST.T = T0; ST.C = C0; W.use(H.A); W.cache.clear(); Z.clear(); }
+  if (ST.pack() !== before0) bad('the checks changed the town');
 }
 fails += H.fails; drawn += H.drawn;
 console.log(drawn + ' screens drawn.');

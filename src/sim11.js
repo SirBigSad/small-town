@@ -580,6 +580,9 @@
     if (!kin.length) { const s = old.wid0 != null ? P(old.wid0) : null; if (s && here(s) && HH(s)) kin.push(HH(s)); else old.kids.map(P).forEach((k) => { if (here(k) && HH(k) && kin.indexOf(HH(k)) < 0) kin.push(HH(k)); }); }
     const w = [], add = (q) => { if (q && here(q) && w.indexOf(q.id) < 0) w.push(q.id); }; if (!old.d) add(old); kin.forEach((h) => add(ST.adults(h)[0]));
     if (b) add(P(b.own));
+    // (Someone who leaves town gives no cause of their own here: the last thing on record of them, the leaving itself when a
+    // family goes, S12-A.)
+    if (!(cause > 0 && T.ei[cause])) for (let i = T.E.length - 1; i >= 0; i--) { const x = T.E[i]; if ((x.m >= 2 || x.keep) && !x.fo && x.w.indexOf(old.id) >= 0) { cause = x.i; break; } }
     const ac = l.ac, e = X.hold(ev('landsold', w, { m: 3, h: 11, p: l.i, c: [cause], x: { fam: l.fam, ac: ac, y: l.fs > 0 ? ST.year(l.fs) : 0, co: co ? 1 : 0, by: b ? P(b.own).id : -1 }, f: -1 }));
     if (l.fh >= 0 && T.H[l.fh]) { clear(T.H[l.fh]); } ST.kset(l, 'fh').fh = -1;
     let left = Math.round(net * 0.8); // (a fifth to the lawyers and the state)
@@ -654,7 +657,7 @@
     if (!b.union) {
       const own = pl.own >= 0 ? P(pl.own) : null;
       if (b.ord > 104 && C.day - rz > 1461 && own && own.t[TR.kind] > 45 && ch(0.02)) { raise(b, 1.03); hs.forEach((p) => { p.mv = Math.min(60, (p.mv || 0) + 5); }); }
-      if ((avg < -20 || stale) && b.ord > 100 && hs.length >= 15 && C.day - (b.vd || -1e9) > 2500 && !T.todo.some((t) => t.k === 'unionvote') && ch(0.05 * early * (ST.TEST.union || 1))) ST.todo(C.day + 21 + ri(20), 'unionvote', { ld: ringleader(hs).id });
+      if ((avg < -20 || stale) && b.ord > 100 && hs.length >= 15 && C.day - (b.vd || -1e9) > 2500 && !T.todo.some((t) => t.k === 'unionvote') && ch(0.05 * early * (ST.TEST.union || 1))) { ST.todo(C.day + 21 + ri(20), 'unionvote', { ld: ringleader(hs).id }); hs.forEach((p) => X.askAfter(p, 'vote', -1, 1)); }
       return;
     }
     if (C.day - (b.ct || 0) < 1095) return;

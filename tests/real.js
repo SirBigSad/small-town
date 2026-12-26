@@ -13,7 +13,7 @@
 // after it: a shared machine's speed drifts within seconds. Play is timed a year at a time, each year between two
 // calibrations. tests/real-baseline.json and tests/real-prev.json were measured again this way (their "meter").
 const fs = require('fs'), path = require('path'), zlib = require('zlib');
-const SIMS = ['sim5', 'sim6', 'sim7', 'sim8', 'sim9', 'sim10', 'sim11', 'sim12', 'sim13'].filter((f) => fs.existsSync(path.join(__dirname, '../src/' + f + '.js')));
+const SIMS = ['sim5', 'sim6', 'sim7', 'sim8', 'sim9', 'sim10', 'sim11', 'sim12', 'sim13', 'sim14'].filter((f) => fs.existsSync(path.join(__dirname, '../src/' + f + '.js')));
 ['data', 'yard', 'sim1', 'sim2', 'sim3', 'sim4'].concat(SIMS, ['view', 'view2', 'close', 'words', 'audit', 'laws', 'time']).filter((f) => fs.existsSync(path.join(__dirname, '../src/' + f + '.js'))).forEach((f) => require('../src/' + f + '.js'));
 const ST = global.ST, F = require('./found.js');
 
@@ -444,7 +444,7 @@ EXPECT.push(
   ['S5', 'emptychair', 0, 1, 'someone at last year’s table has died'],
   // (S5 review: a broken hip or wrist mends; it once went through the illness roll, and four in five of those found died of it.)
   ['S5', (T) => { const p = T.P.find((q) => q.d && /^a broken /.test(q.cz || '')); return p ? ST.full(p) + ' died of ' + p.cz : null; }, 'nobody dies of a broken bone'],
-  ['S5', (T) => { const e = T.E.find((x) => x.k === 'twodinners' && !((x.c || []).length && T.ei[x.c[0]] && T.ei[x.c[0]].w.some((id) => T.P[id] && (T.P[id].d || T.P[id].ill)))); return e ? 'two dinners cite no death or illness of the old host: ' + ST.text(e) : null; }, 'twodinners cites the death'],
+  ['S5', (T) => { const e = T.E.find((x) => x.k === 'twodinners' && !((x.c || []).length && T.ei[x.c[0]] && (T.ei[x.c[0]].k === 'diagnosed' /* (ill then, well by now: S12-A) */ || T.ei[x.c[0]].w.some((id) => T.P[id] && (T.P[id].d || T.P[id].ill))))); return e ? 'two dinners cite no death or illness of the old host: ' + ST.text(e) : null; }, 'twodinners cites the death'],
   ['S5', (T) => { const e = T.E.find((x) => x.k === 'tablefight' && !((x.c || []).length && T.ei[x.c[0]])); return e ? 'a fight at the table cites no feud or grudge: ' + ST.text(e) : null; }, 'tablefight cites the bad blood'],
   ['S5', (T) => { for (const k in T.tg || {}) { const t = T.tg[k]; if (t.g && t.g.length > 24) return 'a table of ' + t.g.length; const seen = {}; for (const id of t.g || []) { if (seen[id]) return ST.full(T.P[id]) + ' twice at one table'; seen[id] = 1; } } const by = {}; for (const k in T.tg || {}) { const t = T.tg[k]; if (t.y !== ST.year(T.day) && t.y !== ST.year(T.day) - 1) continue; for (const id of t.g || []) { if (by[id] && by[id] !== k && T.tg[by[id]].y === t.y) return ST.full(T.P[id]) + ' at two tables in ' + t.y; by[id] = k; } } return null; }, 'one table each, 24 chairs at most']
 );
@@ -864,6 +864,10 @@ EXPECT.push(
 // S8 and S9's own caps (S8-A read 1.04x founding, 0.66 to 0.75 look-ahead (1.83x to 2.08x) and 6,593 kept events on seed 3, whose past holds more
 // births, lost babies and weddings), loosened citing the owner's "I'm not too worried about speed and size".
 const S8 = !!ST.halfBlood;
+// S12 and S13 (one release): every talk in play goes on record with where and when it was (S12-A: about 12% of a played
+// day, most of it finding the place), in a town the prep brought back to 310 to 325 people. The owner: "I'm not too worried
+// about speed and size". S12-A read play 2.32x and 2.35x build 14 (1.4x and 1.41x S11) and look-ahead 2.64x and 2.69x on a noisy machine.
+const S12T = !!(ST.simLoaded && ST.simLoaded.sim14);
 // (S8-B: fostered came 24 times in the pasts of seeds 1-14 and not once on seeds 3, 7 and 11, so many.js looks for it.)
 // ---- S8-D (Y5, Y6): the timing of a life, and the hard limits ----
 EXPECT.push(
@@ -1043,6 +1047,17 @@ FORCE.push(['S10', 'bought and lost', (C) => {
   C.todo = C.todo.filter((t) => t.k !== 'cutback' && t.k !== 'svcgo'); ST.todo(C.day + 1, 'chainbuy', {}); ST.todo(C.day + 2, 'cutback', { svc: 'post' }); ST.todo(C.day + 3, 'cutback', { svc: 'doctor' }); C.council.block = Object.assign({}, C.council.block);
 }, 1.1, (C) => { const e = C.E.filter((x) => x.k === 'chainbuy').pop(); if (!C.s10no && (!e || e.d < C.day - 420 || C.L[e.p].own >= 0 && C.L[e.p].chain)) return 'no chain bought a shop'; const l = C.E.filter((x) => x.k === 'serviceloss' && x.d > C.day - 420), kept = C.todo.filter((t) => t.k === 'cutback').length; if (l.length + kept < 1) return 'nothing was lost and nothing was put off'; return l.some((x) => !cites(C, x, ['cutback'])) ? 'the loss cites no notice' : null; }]);
 FORCE.push(['S10', 'the commissioner at the courthouse', (C) => { ST.TEST.crace = 60; ST.todo(C.day + 1, 'crace', {}); }, 0.05, (C) => { const S = C.seat, p = S.com >= 0 ? C.P[S.com] : null; if (!p) return 'nobody won'; for (let d = C.day + 1; d < C.day + 15; d++) { const c = ST.ymd(d); if (c.dow === 0 || c.dow === 6 || p.out || p.ill || ST.homeBound(p, d) || (ST.hol(d) && ST.holOff('hall', ST.hol(d)))) continue; const w = ST.whereIs(p, d, 11); return /Cedar Ridge/.test(w.act) ? null : ST.full(p) + ' was ' + w.act + ' on a weekday at eleven'; } return null; }]);
+// ---- S12-A (D25, D31): talks on record, and picking up where they left off ----
+// After seed 7's 10 played years the ring of talks is full, at least 30% of it is not small talk, every talk in it says
+// what the town knows (Z.CHECK.talk: whoever learned a story knows it), friends followed up on at least 50 open questions,
+// and nothing private was asked of anyone under 18. The town's past keeps none.
+const S12REC = {}; ST.hook('day', (C) => { const T = ST.T; if (ST.coarse || !T.tk) return; const o = S12REC[T.seed] || (S12REC[T.seed] = { n: 0, fu: 0, ans: 0 }); for (let i = T.tk.length - 1; i >= 0 && T.tk[i][0] >= C.day - 1; i--) { const r = T.tk[i]; if (r[0] === C.day) continue; /* (a circle that met this morning) */ o.n++; if (r[5] === 'ask') { o.fu++; if (r[8][2] !== 'wait') o.ans++; } } });
+EXPECT.push(
+  ['S12', (T, w) => { if (w === 'hist') return T.tk && !T.tk.length ? null : 'seed ' + T.seed + ': the past keeps talks on record, or there is no list'; if (T.tk.length !== 400) return T.tk.length + ' talks on record, not 400'; const n = T.tk.filter((r) => r[5] !== 'small').length; return n < 120 ? 'only ' + n + ' of 400 talks are about something' : null; }, 'the last 400 talks, a third about something'],
+  ['S12', (T, w) => { if (w === 'hist') return null; const o = S12REC[T.seed]; console.log('S12-A: ' + o.n + ' talks in the played years, ' + o.fu + ' follow-ups (' + o.ans + ' with an answer), ' + T.tk.filter((r) => r[5] !== 'small').length + ' of the last 400 about something.'); return o.fu < 50 ? 'only ' + o.fu + ' follow-ups in ten years' : null; }, 'friends follow up'],
+  ['S12', (T, w) => { if (w === 'hist' || !ST.Z || !ST.Z.talk) return null; for (const r of T.tk) { const m = ST.Z.CHECK.talk(T, ST.Z.talk(T, r)); if (m) return m; if (r[5] === 'ask' && r[0] - T.P[r[8][3]].b < 6570) return 'a child asked about ' + r[8][0]; } return null; }, 'every talk on record is true'],
+  ['S12', (T) => { const p = T.P.find((q) => q.oq && (q.d || q.oq.length > 3 || q.oq.some((e) => !T.P[e[0]] || e[0] === q.id || T.day - e[3] > 140))); return p ? ST.full(p) + ' has an open question nobody can ask' : null; }, 'open questions are let go']
+);
 // ---- S10-C (R76, R77, R73): newcomers, strangers on Route 9, 2020 ----
 EXPECT.push(
   ['S10', 'kinfollowed', 3, 0, 'brothers and sisters who followed'],
@@ -1407,7 +1422,7 @@ if (base) {
   // final check found real.js falling back to the build 14 caps of S0 the run after the file was written.)
   // (1.7x from S7: S7-B's monthly care and doctor bills read 1.53x to 1.62x of build 14 over four runs of the same code on
   // a busy machine, 1.09x to 1.16x of S6, under S7's own +20%; the owner's "I'm not too worried about speed and size")
-  { const s7 = PN >= 12, m7 = S8 ? 2.1 : ST.SIM >= 13 ? 1.85 : 1.7; lim('ms per play day (vs build 14, ' + (s7 ? m7 + 'x at most from ' + (S8 ? 'S8' : 'S7') : '1.6x at most') + ')', out.msDayR, base.msDayR * (s7 ? m7 : 1.6)); } // (S7 review: 1.85x, the owner's "I'm not too worried about speed and size"; the review's fixes read 1.02x S7-D) (S8 and S9: 2.1x, the same wish)
+  { const s7 = PN >= 12, m7 = S12T ? 2.6 : S8 ? 2.1 : ST.SIM >= 13 ? 1.85 : 1.7; lim('ms per play day (vs build 14, ' + (s7 ? m7 + 'x at most from ' + (S8 ? 'S8' : 'S7') : '1.6x at most') + ')', out.msDayR, base.msDayR * (s7 ? m7 : 1.6)); } // (S7 review: 1.85x, the owner's "I'm not too worried about speed and size"; the review's fixes read 1.02x S7-D) (S8 and S9: 2.1x, the same wish)
   // S4 (working days and weather): seed 7's past goes another way again (1,797 KB after founding against 1,697 at S3,
   // while seed 11 reads 1,682 against 1,783), and the 90 days ahead from mid-December now hold the winter's snow days,
   // the plow and the ice (run alone three times: 1.22x, 1.39x, 1.44x). The owner's "I'm not too worried about speed
@@ -1419,7 +1434,7 @@ if (base) {
   // same code, citing the owner's "I'm not too worried about speed and size")
   // (S11-B: seed 7's past went another way, 301 living against 294, and its save read 2,618 KB against build 14 + 950, 2,585; the
   // three towns' saves together grew 3%. The cap is build 14 + 1,100: "I'm not too worried about speed and size".)
-  if (ST.SIM >= 11 && PN >= 11) { const p7 = PN >= 12; warnLim('look-ahead (vs build 14, 1.4x)', out.peekR, base.peekR * 1.4); lim(S8 ? 'look-ahead (vs build 14, 2.4x at most from S8)' : p7 ? 'look-ahead (vs build 14, 1.7x at most from S7)' : 'look-ahead (vs build 14, 1.6x at most from S4)', out.peekR, base.peekR * (S8 ? 2.4 : p7 ? 1.7 : 1.6)); warnLim('save KB after founding (build 14 + 150)', out.kb, base.kb + 150); if (S8) lim('save KB after founding (build 14 + ' + (ST.X.VMAX >= 16 ? '1100 at most from S10)' : '700 at most from S8)'), out.kb, base.kb + (ST.X.VMAX >= 16 ? 1100 : 700)); /* (S10-D: more people come and go, and each stays on record: 1,016 in seed 7 against 887; the owner's "I'm not too worried about speed and size") */ else if (p7 && ST.SIM >= 13) lim('save KB after founding (build 14 + 550 at most from S7)', out.kb, base.kb + 550); else lim('save KB after founding (build 14 + 450 at most from S6)', out.kb, base.kb + 450); } // (S7 review: +550 for S7, the owner's wish on speed and size; S8-B: +700, seed 7 now holds 350 people, 57 class reunions and 55 letters, 2,233 KB, where seeds 1-14 average 2,163 against S8-A's 2,047; citing the owner's "I'm not too worried about speed and size")
+  if (ST.SIM >= 11 && PN >= 11) { const p7 = PN >= 12; warnLim('look-ahead (vs build 14, 1.4x)', out.peekR, base.peekR * 1.4); lim(S12T ? 'look-ahead (vs build 14, 2.9x at most from S12)' : S8 ? 'look-ahead (vs build 14, 2.4x at most from S8)' : p7 ? 'look-ahead (vs build 14, 1.7x at most from S7)' : 'look-ahead (vs build 14, 1.6x at most from S4)', out.peekR, base.peekR * (S12T ? 2.9 : S8 ? 2.4 : p7 ? 1.7 : 1.6)); warnLim('save KB after founding (build 14 + 150)', out.kb, base.kb + 150); if (S8) lim('save KB after founding (build 14 + ' + (ST.X.VMAX >= 16 ? '1100 at most from S10)' : '700 at most from S8)'), out.kb, base.kb + (ST.X.VMAX >= 16 ? 1100 : 700)); /* (S10-D: more people come and go, and each stays on record: 1,016 in seed 7 against 887; the owner's "I'm not too worried about speed and size") */ else if (p7 && ST.SIM >= 13) lim('save KB after founding (build 14 + 550 at most from S7)', out.kb, base.kb + 550); else lim('save KB after founding (build 14 + 450 at most from S6)', out.kb, base.kb + 450); } // (S7 review: +550 for S7, the owner's wish on speed and size; S8-B: +700, seed 7 now holds 350 people, 57 class reunions and 55 letters, 2,233 KB, where seeds 1-14 average 2,163 against S8-A's 2,047; citing the owner's "I'm not too worried about speed and size")
   else if (ST.SIM >= 9 && prev && (prev.when === 'SIM 9' || prev.when === 'SIM 10')) { warnLim('look-ahead (vs build 14, 1.4x)', out.peekR, base.peekR * 1.4); lim('look-ahead (vs build 14, 1.6x at most from S4)', out.peekR, base.peekR * 1.6); warnLim('save KB after founding (build 14 + 150)', out.kb, base.kb + 150); lim('save KB after founding (build 14 + 250 at most from S4)', out.kb, base.kb + 250); }
   else { lim('look-ahead (vs build 14, 1.4x at most)', out.peekR, base.peekR * 1.4); lim('save KB after founding (build 14 + 150)', out.kb, base.kb + 150); }
   lim('KB a year of play (build 14 + 40)', out.kbYr, base.kbYr + 40);
@@ -1526,7 +1541,7 @@ if (prev && !FAST) {
   else if (S3) { warnLim('ms per play day (vs stage S2, +10%)', out.msDayR, prev.msDayR * 1.1); lim('ms per play day (vs stage S2, +20% at most for S3)', out.msDayR, prev.msDayR * 1.2); }
   // S8 and S9 (one release): seed 7 read 1.11x with other checks running; the two builds side by side play seeds 1, 2, 3 and
   // 7 within 5% of each other. The owner's "I'm not too worried about speed and size": it warns past +10% and stops past +25%.
-  else if (S8) { warnLim('ms per play day (vs stage S7, +10%)', out.msDayR, prev.msDayR * 1.1); lim('ms per play day (vs stage S7, +25% at most for S8 and S9)', out.msDayR, prev.msDayR * 1.25); }
+  else if (S8) { warnLim('ms per play day (vs stage S7, +10%)', out.msDayR, prev.msDayR * 1.1); lim('ms per play day (vs the last release, ' + (S12T ? '+55% at most for S12 and S13)' : '+25% at most)'), out.msDayR, prev.msDayR * (S12T ? 1.55 : 1.25)); }
   else if (S7) { warnLim('ms per play day (vs stage S6, +10%)', out.msDayR, prev.msDayR * 1.1); lim('ms per play day (vs stage S6, +' + (ST.SIM >= 13 ? 35 : 20) + '% at most for S7)', out.msDayR, prev.msDayR * (ST.SIM >= 13 ? 1.35 : 1.2)); } // (S7 review: +35%, citing the owner's "I'm not too worried about speed and size"; 1.24x read alone)
   else if (S6) { warnLim('ms per play day (vs stage S5, +10%)', out.msDayR, prev.msDayR * 1.1); lim('ms per play day (vs stage S5, +20% at most for S6)', out.msDayR, prev.msDayR * 1.2); }
   else if (S5) { warnLim('ms per play day (vs stage S4, +10%)', out.msDayR, prev.msDayR * 1.1); lim('ms per play day (vs stage S4, +40% at most for S5)', out.msDayR, prev.msDayR * 1.4); } // (S5-D: 3.56 to 4.03 on the same code, the calibration itself 535 to 668 ms; the calendar's day turns and each household's own day of the month; the owner: "I'm not too worried about speed and size")

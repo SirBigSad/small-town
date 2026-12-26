@@ -1092,6 +1092,7 @@ div.lbl { display: flex; align-items: baseline; justify-content: space-between; 
   font: 600 14px/20px var(--f-ui); color: var(--ink-2); background: rgba(160, 230, 190, .05); box-shadow: inset 0 0 0 1px var(--edge); }
 .pchip { min-height: 44px; padding: 4px var(--s-4) 4px 4px; border-radius: var(--r-full); display: flex; align-items: center; gap: var(--s-2); flex-shrink: 0;
   font: 600 15px/20px var(--f-ui); color: var(--ink); background: rgba(160, 230, 190, .07); box-shadow: inset 0 0 0 1px var(--edge); }
+.pchip.on { box-shadow: inset 0 0 0 2px var(--frog); }
 .pchip small { display: block; font: 400 13px/16px var(--f-ui); color: var(--ink-3); margin-top: 1px; }
 /* names in a sentence: ink with a dotted line (E24) */
 .nm { display: inline; font: inherit; font-weight: 600; color: var(--ink); text-decoration: underline dotted rgba(200, 240, 215, .45); text-underline-offset: 3px; text-decoration-thickness: 1.5px; }

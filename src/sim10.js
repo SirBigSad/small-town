@@ -884,6 +884,7 @@
       const lv = mo.afr >= 0 ? P(mo.afr) : null;
       if (lv && lv.sex === 'm' && here(lv) && age(lv) >= 18 && age(mo) >= 18 && !ST.halfBlood(mo, lv) && ch(0.9)) pr.tf = lv.id;
     } else pr.um = 1;
+    if (mo.sp === fa.id) X.askAfter(mo, 'baby', -1, 1); // (a friend notices she looks pale, S12-A, D31)
   };
   // A couple going together (the weekly look, sim2.js romance): most often at 18 and 19, less where it was a disgrace.
   ST.umWeek = (p, q) => {

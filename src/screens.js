@@ -362,7 +362,8 @@
     if (ST.W && (l.k === 'home' || l.k === 'apts' || l.k === 'trailer' || l.k === 'farm')) { const nd = ST.W.nextDoorLine(l, true); if (nd) h += '<div class="card"><div class="ctext">' + linked(nd) + '</div></div>'; }
     h += shead('Here now · ' + ids.length);
     h += ids.length ? '<div class="list">' + ids.slice(0, lim(A, 10)).map((p) => prow(p, ST.nowLine(p, snap.where[p.id]))).join('') + '</div>' + moreBtn(A, ids.length, 10, 'people') : '<div class="note">' + (b && b.closed ? 'Closed. Nobody has been inside in a while.' : 'Nobody here right now.') + '</div>';
-    if (talkers.length >= 2) h += btn('listenpl', l.i, 'wide solid', svg('ear', 20) + 'Listen in');
+    if (talkers.length >= 2) h += btn('listenpl', l.i, 'wide solid', svg('ear', 20) + 'Listen in') + UI.pickTwo(A, l, talkers);
+    h += UI.talkedHere(A, l);
     // Regulars (S1-B): who usually turns up here, and since when.
     { const rf = ST.roadFolk(l); if (rf.length) h += shead(l.k === 'diner' ? 'Regulars from the road' : 'From the road') + '<div class="list boxed">' + rf.map((x) => ST.LOOK.row({ act: T.ei[x.ev] ? 'event' : 'place', arg: T.ei[x.ev] ? x.ev : l.i, icon: 'people', title: esc(x.t), sub: esc(x.sub) })).join('') + '</div>'; } // (S10-C, R77)
     if (ST.W && ST.W.regulars) { const rg = ST.W.regulars(l); if (rg.length) h += shead('Regulars · ' + rg.length) + '<div class="list">' + rg.slice(0, lim(A, 12)).map((x) => prow(x.p, x.when + ', since ' + x.since)).join('') + '</div>' + moreBtn(A, rg.length, 12, 'people'); }
@@ -456,16 +457,52 @@
   };
 
   // ---------- Listening in ----------
+  const secret = '<span class="tag sec">Only you know</span>';
+  // "Stepmother to Grant", "Knows Daniel"
+  const tieTo = (x, y) => { const l = ST.relLabel(x, y); return l + (l === 'Knows' ? ' ' : ' to ') + x.fn; };
   UI.talk = (A) => {
     const T = ST.T, now = A.now(), V = A.V, t = V.talk; if (!t) return head('Listening in', 'Nobody talking', null, true);
-    const a = P(t.a), b = P(t.b), pl = t.pl >= 0 ? T.L[t.pl] : null, conv = ST.talk(a, b, now, t.n);
-    let h = head('Listening in · ' + esc(pl ? ST.plName(pl) : ''), a.fn + ' and ' + b.fn, null, true, true);
-    h += '<div class="chips">' + pchip(a, ST.relLabel(b, a) + ' to ' + b.fn) + pchip(b, ST.relLabel(a, b) + ' to ' + a.fn) + '</div>';
-    h += '<div class="lbl" style="padding:6px 4px 0">' + esc(conv.topic) + '</div>';
+    // A talk that really happened (S12-A, D25): one opened from a page (t.rec), else what these two said to each other
+    // today, latest first; past those (or when nothing was said that is on record) a talk where no news passes.
+    const Z = ST.Z, recs = t.rec ? [Z.tkFind(T, t.rec)].filter(Boolean) : Z.talksBy(T, t.a, t.b, now), rec = recs[t.rec ? 0 : t.n], done = rec ? Z.talk(T, rec, now) : null;
+    if (t.rec && !rec) return head('Listening in', 'A talk long over', null, true) + '<div class="note">The town remembers its last few days of talk. This one has been forgotten.</div>';
+    const a = done ? done.a : P(t.a), b = done ? done.b : P(t.b), at = done ? done.pl : t.pl, pl = at >= 0 ? T.L[at] : null, conv = done || ST.talk(a, b, now, t.n - recs.length, { small: 1 });
+    let h = head('Listening in · ' + esc(pl ? ST.plName(pl) : 'Around town'), done && done.group ? ST.groupName(done.group) : a.fn + (b ? ' and ' + b.fn : ''), null, true, true);
+    if (b) h += '<div class="chips">' + pchip(a, tieTo(b, a)) + pchip(b, tieTo(a, b)) + (done && done.group ? done.others.filter((p) => p !== b).slice(0, 4).map((p) => pchip(p)).join('') : '') + '</div>';
+    h += '<div class="lbl" style="padding:6px 4px 0">' + esc(conv.topic) + (done ? ' · ' + esc(done.when) : '') + '</div>';
     h += '<div class="talk">' + conv.lines.map((l, i) => (l.w < 0 ? '<div class="nar" style="animation-delay:' + i * 0.12 + 's">' + esc(l.t) + '</div>' : '<div class="bub' + (l.w === b.id ? ' b' : '') + '" style="animation-delay:' + i * 0.12 + 's"><small>' + esc(P(l.w).fn) + '</small>' + esc(l.t) + '</div>')).join('') + '</div>';
+    // What the talk changed: who learned what, and whether they believe it.
+    if (done) h += shead('What changed') + '<div class="card">' + done.after.map((x) => '<div class="krow">' + esc(x.t) + (x.sec ? ' ' + secret : '') + '</div>').join('') + '</div>' + (rec[5] === 'news' && T.R[rec[6]] && done.topic !== 'Kept quiet' ? btn('rumor', rec[6], 'wide', svg('ear', 20) + 'How this story spread') : '');
     if (conv.ev > 0 && T.ei[conv.ev]) h += shead('What this is about') + '<div class="card tight">' + erow(T.ei[conv.ev], now, true) + '</div>';
-    h += '<div class="two">' + btn('talknext', 'same', 'wide', 'Keep listening') + btn('talknext', 'other', 'wide', 'Someone else') + '</div>';
+    if (!t.rec) h += '<div class="two">' + btn('talknext', 'same', 'wide', 'Keep listening') + btn('talknext', 'other', 'wide', 'Someone else') + '</div>';
     return h;
+  };
+  // A talk as a row: who with, when, what about. meId: left out of the names (on their own page).
+  const talkRow = (T, r, now, meId) => {
+    const Z = ST.Z, g = r[4] < 0 ? T.G[r[9]] : null, fl = (id) => (P(id) ? ST.full(P(id)) : 'someone');
+    const who = g ? ST.groupName(g) : meId != null ? fl(r[3] === meId ? r[4] : r[3]) : P(r[3]).fn + ' and ' + P(r[4]).fn;
+    return ST.LOOK.row({ act: 'talkrec', arg: Z.tkKey(r), icon: 'talk', title: esc(who), sub: esc(Z.tkWhen(r, now).replace(/^./, (c) => c.toUpperCase()) + (meId != null && r[2] >= 0 && T.L[r[2]] ? ', at ' + ST.plName(T.L[r[2]]) : '') + ', about ' + Z.tkAbout(T, r)) + (r[7] & ST.TKB.priv ? ' ' + secret : '') });
+  };
+  // On a person's Now tab (S12-A, D25, D31): the last talk or two that was about something, and which friends are waiting
+  // to hear how a thing turned out.
+  UI.talkedCard = (A, p) => {
+    const T = ST.T, now = A.now(); if (!ST.Z || !T.tk || p.d || p.aw) return ''; let h = '';
+    const L = ST.Z.talksOf(T, p.id, now); let rs = L.filter((r) => r[5] !== 'small').slice(0, 2); if (!rs.length) rs = L.slice(0, 1);
+    if (rs.length) h += shead('Last talked') + '<div class="list boxed">' + rs.map((r) => talkRow(T, r, now, p.id)).join('') + '</div>';
+    const W = { ill: 'what the doctor said', job: 'about a job', bank: 'what the bank said', court: 'about court', baby: 'why ' + ST.pro(p, 'he') + ' looks so pale', vote: 'how the union vote went' };
+    const q = (p.oq || []).filter((e) => P(e[0]) && ST.here(P(e[0])) && now.day - e[3] <= 120);
+    if (q.length) h += shead('Friends waiting to hear') + '<div class="card">' + q.map((e) => '<div class="krow">' + btn('person', e[0], 'nm', esc(ST.full(P(e[0])))) + ' wants to know ' + W[e[1]] + '.' + (e[1] === 'ill' || e[1] === 'baby' ? ' ' + secret : '') + '</div>').join('') + '</div>';
+    return h;
+  };
+  // On a place's page: what was said there today, and two people picked by hand (the Map: tap two faces).
+  UI.talkedHere = (A, l) => {
+    const T = ST.T, now = A.now(); if (!ST.Z || !T.tk) return ''; const L = ST.Z.talksAt(T, l.i, now); if (!L.length) return '';
+    return shead('Said here today · ' + L.length) + '<div class="list boxed">' + L.slice(0, lim(A, 5)).map((r) => talkRow(T, r, now)).join('') + '</div>' + moreBtn(A, L.length, 5, 'talks');
+  };
+  UI.pickTwo = (A, l, ps) => {
+    const k = A.V.pick, on = !!k && k.pl === l.i; if (ps.length < 3) return '';
+    if (!on) return btn('pickon', l.i, 'wide', svg('people', 20) + 'Pick two to hear');
+    return '<div class="lbl" style="padding-top:4px">' + (k.a >= 0 && P(k.a) ? 'Now tap who ' + P(k.a).fn + ' is talking to' : 'Tap two people to hear them') + '</div><div class="chips">' + ps.slice(0, 16).map((p) => btn('pick2', p.id, 'pchip' + (p.id === k.a ? ' on' : ''), av(p, 's') + '<span>' + esc(ST.full(p)) + '</span>')).join('') + '</div>';
   };
 
   // ---------- The paper ----------
@@ -576,7 +613,7 @@
     const up = (UI.litHomes(A.scrub ? { day: A.scrub.day, hour: A.scrub.hour } : now)[l.i] || []).filter((x) => ST.W && ST.W.awakeLine);
     if (up.length) h += '<p class="ctext">' + up.map((x) => esc(ST.W.adult(ST.W.awakeLine(P(x[0]), x[1], A.scrub ? A.scrub.hour : now.hour)))).join(' ') + '</p>';
     h += '<div class="lbl" style="padding-top:4px">' + (A.scrub ? 'Here at ' + ST.clock(A.scrub.hour, 0) : 'Here now') + ' · ' + ids.length + '</div>' + (ids.length ? '<div class="chips">' + ids.slice(0, 6).map((p) => pchip(p, ST.nowLine(p, snap.where[p.id]))).join('') + (ids.length > 6 ? btn('place2', l.i, 'chip', 'and ' + (ids.length - 6) + ' more') : '') + '</div>' : '<p class="hint" style="padding:0">Nobody.</p>');
-    return h + '<div class="two">' + btn('place2', l.i, 'wide solid', 'Open') + (awake.length >= 2 && !A.scrub ? btn('listenpl', l.i, 'wide', svg('ear', 20) + 'Listen in') : '<span></span>') + '</div>';
+    return h + '<div class="two">' + btn('place2', l.i, 'wide solid', 'Open') + (awake.length >= 2 && !A.scrub ? btn('listenpl', l.i, 'wide', svg('ear', 20) + 'Listen in') : '<span></span>') + '</div>' + (A.scrub ? '' : UI.pickTwo(A, l, awake));
   };
   // ---------- weekly recap ----------
   UI.recap = (A) => {

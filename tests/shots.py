@@ -111,6 +111,11 @@ try:
             if ids[k] is not None: act('place', ids[k]); shot('place-' + k, True)
         if ids['busy'] is not None:
             act('place', ids['busy']); act('listenpl', ids['busy']); shot('talk'); act('talknext', 'same'); shot('talk-2'); act('talknext', 'other'); shot('talk-3')
+            # S12-A: two people picked by hand, and a talk on record with what it changed
+            act('place', ids['busy']); act('pickon', ids['busy']); pg.evaluate("document.querySelector('[data-act=\"pick2\"]') && document.querySelector('[data-act=\"pick2\"]').scrollIntoView({ block: 'center' })"); shot('pick-two')
+            tk = pg.evaluate("() => { const ok = ST.T.tk || []; const r = ok.filter((x) => x[5] === 'news' && x[4] >= 0).pop() || ok.filter((x) => x[5] !== 'small').pop() || ok.pop(); return r ? ST.Z.tkKey(r) : null; }")
+            if tk is None: errors.append('no talk on record after the first day')
+            else: act('talkrec', tk); shot('talk-record')
         act('wheel', 'paper'); shot('paper', True); act('pr', 'year'); shot('paper-year'); act('pr', 'all'); shot('paper-archive')
         act('year', ids['year']); shot('year', True)
         # S1.2-A: a census card in Past years (scrolled to it) and the whole count

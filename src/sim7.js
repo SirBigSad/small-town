@@ -339,6 +339,7 @@
   X.bankLend = (h, p, amt, n, why, e) => {
     const T = ST.T, B = T.bank, b = { i: B.n++, h: h.i, p: p.id, amt: Math.round(amt), left: Math.round(amt), pay: X.amort(amt, n), d: ST.C.day, ev: e > 0 ? e : -1, why: why, late: 0 };
     T.BL.push(b); bankIn(-b.amt); if (e > 0) X.hold(e);
+    if (p && why !== 'college') X.askAfter(p, 'bank', e, 1); // (S12-A, D31; a college loan was asked for years ago)
     if (why === 'house') { ST.kset(h, 'pr').pr = b.left; ST.kset(h, 'pay').pay = b.pay; }
     return b;
   };

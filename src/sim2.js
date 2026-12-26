@@ -44,12 +44,17 @@
     if (!r.pub && r.n > T.live.length * 0.3) ST.goPub(r);
   };
   ST.gossip = (p, q) => gossip(p, q);
+  // What passed in the last talk (S12-A, D25; sim14.js writes it into the talk's record): the rumour or -1, who told whom,
+  // how it was taken (0 heard before, 1 believed, 2 doubted, 3 not believed), and whether it was a private thing to say.
+  const pass = ST.pass = { r: -1, p: -1, q: -1, how: 0, priv: 0 };
+  const passed = (p, q, r, how, priv) => { pass.r = r.i; pass.p = p.id; pass.q = q.id; pass.how = how; pass.priv = priv ? 1 : 0; };
+  const took = (r, q) => (r.no && r.no[q.id] ? 3 : r.dq && r.dq[q.id] ? 2 : 1);
   // How many are on the trail is kept on r.at under a symbol (never saved; counted again once after a save is opened).
   const ATN = Symbol('atn');
   const trailRoom = (r) => { const o = r.at; if (!o) return true; let n = o[ATN]; if (n === undefined) { n = 0; for (const k in o) n++; o[ATN] = n; } return n < 30; };
   // A new version of a story: a little different, or with the wrong name in it. by: who bent it. Returns its number.
   const bend = ST.bend = (r, ver, p, q) => {
-    const base = r.v[ver], nv = { w: base.w.slice(), tw: 1, by: p.id };
+    const base = r.v[ver], nv = { w: base.w.slice(), tw: base.tw === 2 ? 2 : 1, by: p.id }; // (a story with the wrong name in it stays wrong however it is told, S12-A)
     if (base.w.length > 1 && ch(0.45)) {
       const swap = base.w.length - 1, old = P(base.w[swap]);
       const pool = ST.T.live.map(P).filter((o) => o.sex === old.sex && o.id !== p.id && o.id !== q.id && base.w.indexOf(o.id) < 0 && Math.abs(age(o) - age(old)) < 12 && age(o) >= 18);
@@ -65,7 +70,7 @@
     if ((r.dq && r.dq[p.id]) || (r.no && r.no[p.id])) return; // nobody passes on what they don't believe (S2-A)
     // A doubter told the same story again by someone else (S2-A): it may stick this time.
     // A husband or wife who would not believe an affair, told it again by someone else: they can't keep it from themselves.
-    if (r.kn[q.id] != null) { if (r.dq && r.dq[q.id] && r.kn[q.id] === r.kn[p.id] && r.ab.indexOf(p.id) < 0) ST.learn(q, r, r.kn[p.id], p); else if (r.k === 'affair' && r.no && r.no[q.id] && r.ab.indexOf(p.id) < 0 && ((ST.aff(p, q) > 35 && p.t[TR.honest] > 50) || ch(0.05))) ST.faceIt(q, r, r.kn[q.id], p.id); return; }
+    if (r.kn[q.id] != null) { if (r.dq && r.dq[q.id] && r.kn[q.id] === r.kn[p.id] && r.ab.indexOf(p.id) < 0) { ST.learn(q, r, r.kn[p.id], p); passed(p, q, r, 0, 0); } else if (r.k === 'affair' && r.no && r.no[q.id] && r.ab.indexOf(p.id) < 0 && ((ST.aff(p, q) > 35 && p.t[TR.honest] > 50) || ch(0.05))) { ST.faceIt(q, r, r.kn[q.id], p.id); passed(p, q, r, 0, 1); } return; }
     if (r.ab.indexOf(p.id) >= 0) return; // people don't spread their own secrets
     if (r.cv && !r.pub && ch(0.7)) return; // "It's the flu" (S7-A, R16): a covered drinking story spreads a third as fast
     let ver = r.kn[p.id];
@@ -82,7 +87,7 @@
     }
     // The rumour trail (S1-C, play only): where and when the first 30 to hear it heard it.
     if (talk && !ST.coarse && trailRoom(r)) { const at = talkPlace(p, q), o = r.at || (r.at = {}); if (o[q.id] === undefined && o[ATN] !== undefined) o[ATN]++; o[q.id] = [at[0], at[1]]; }
-    ST.learn(q, r, ver, p);
+    ST.learn(q, r, ver, p); passed(p, q, r, took(r, q), bt || spouseOf || aboutQ);
     if (bt) ST.betrayed(p, bt, r);
     if (spouseOf) { const at = talkPlace(p, q); ev('told', [p.id, q.id], { m: 1, p: at[0], h: at[1], c: [r.ev], x: { r: r.i } }); }
   }
@@ -237,7 +242,7 @@
     // Just out of jail (S4-C, R17): some steer clear, fewer the better thought of the one released is.
     if (q.aft && q.aft[0] === 'rel' && C.day <= q.aft[2] && !ST.kin(p, q) && rnd() < 0.2 * clamp(1 - q.rep / 50, 0, 1.5)) return;
     const fresh = !p.r[q.id], rel = ST.rel(p, q);
-    const nz = (rnd() - 0.5) * 8;
+    const nz = (rnd() - 0.5) * 8; let fought = 0;
     let k = 1, d = (p.t[TR.kind] + q.t[TR.kind] - 88) / 12 + 0.64 + nz - Math.abs(p.t[TR.soc] - q.t[TR.soc]) / 60;
     if (rel[4]) d = -1 - rnd() * 2;
     else if (rel[0] < -25) d += 1.6;
@@ -256,12 +261,14 @@
     // Meeting someone for the first time: what the town calls them comes with them (S6-C, R27).
     if (fresh) { const tp = ST.tagPts(p, q, 5); if (tp) ST.bump1(p, q, tp, 0); }
     p.n[2] = Math.min(100, p.n[2] + 3 * mul); q.n[2] = Math.min(100, q.n[2] + 3 * mul);
-    if (d < -2.2 && a >= 14 && age(q) >= 14 && p.t[TR.temper] + q.t[TR.temper] > 105 && ch(0.05 * mul * (p.md < -30 ? 1.3 : 1))) argument(p, q);
+    if (d < -2.2 && a >= 14 && age(q) >= 14 && p.t[TR.temper] + q.t[TR.temper] > 105 && ch(0.05 * mul * (p.md < -30 ? 1.3 : 1))) { argument(p, q); fought = 1; }
     // A favor is done or not by the dice alone; following someone no longer makes them do more favors (PLAN S1-0).
     else if (d > 3.5 && a >= 16 && ch(0.03 * mul) && ch(ST.THIN.favor[ST.coarse ? 0 : 1])) { const at = talkPlace(p, q), fe = ev('favor', [p.id, q.id], { m: 1, p: at[0], h: at[1] }); ST.bump(p, q, 5, 4); ST.X.owe(p, q, fe); }
     // (S8-B, R39: two who ran with the same crowd at school pass on a little more.)
     // Whoever works the counter at the diner, the bar or the salon hears everything first and passes it on (S1-C).
+    pass.r = -1;
     if (a >= 13 && age(q) >= 13 && rnd() < (p.t[TR.nosy] + (p.ch && q.ch && p.ch.crowd && p.ch.crowd === q.ch.crowd ? 3 : 0)) / 230 * mul * (p.job && TALKJOB[T.L[p.job.pl].k] ? 1.5 : 1) * (T.chars && T.chars.busybody === p.id ? 1.3 : 1) * (ST.phones(p, q) ? 1.2 : 1) && !(q.hc && q.hc.length && ST.X.hasCond(q, 'ears') && ch(0.5))) gossip(p, q, 1);
+    if (!ST.coarse) ST.X.talkRec(p, q, fought); // the talk goes on record (S12-A, D25, sim14.js)
     cx.p = null;
   };
 
@@ -272,6 +279,7 @@
     ST.unhire(p);
     if (own && !skip && own.biz && !own.biz.closed) ST.succeed(own, p, -1);
     const i = c.seats.indexOf(p.id);
+    p.oq = null; // (nobody is left to ask, S12-A)
     if (p.sj) p.sj = null; // (a summer job ends with the leaving: one came home at 28 still a lifeguard, S12-S13 prep)
     if (i >= 0) { c.seats.splice(i, 1); if (c.mayor === p.id) c.mayor = -1; ST.kset(T, 'seatGap').seatGap = 1; }
   };

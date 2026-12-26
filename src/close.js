@@ -812,8 +812,8 @@
   };
   // Talk: the first thing a says to b opens in their register ("Mr. Eads, ..." / "Hon, ...").
   const talk0 = ST.talk;
-  if (talk0) ST.talk = (a, b, now, n) => {
-    const o = talk0(a, b, now, n);
+  if (talk0) ST.talk = (a, b, now, n, op) => {
+    const o = talk0(a, b, now, n, op);
     if (!o || !o.lines || !o.lines.length || o.topic === 'A feud' || now.day - a.b < 4748 || now.day - b.b < 4748) return o;
     const i = o.lines.findIndex((l) => l.w === a.id); if (i < 0) return o;
     const g = Z.register(a, b, now.day); if (!g) return o; const L = o.lines[i], t = L.t;
@@ -826,4 +826,178 @@
     else L.t = lead + '. ' + t;
     return o;
   };
+
+  // ---------- a talk on record, written out (S12-A, D25, D31) ----------
+  // The town keeps its last 400 talks (T.tk, sim14.js): who, where, when, what about, what passed. Z.talk writes the words
+  // from the record, so a talk on the screen is one that happened, and ends with what it changed.
+  const nmF = { p: (id) => (ST.T.P[id] ? ST.full(ST.T.P[id]) : 'someone'), f: (id) => (ST.T.P[id] ? ST.T.P[id].fn : 'someone') };
+  const cap1 = (t) => t.replace(/^./, (x) => x.toUpperCase());
+  const lc1 = (t) => (/^(The|Things|Somebody|Someone) /.test(t) ? t.charAt(0).toLowerCase() + t.slice(1) : t);
+  const adultW = (t) => (ST.W && ST.W.adult ? ST.W.adult(t) : t);
+  // A record's own name, so a screen can open the same talk again after older ones have been let go.
+  Z.tkKey = (r) => r.slice(0, 7).join('.');
+  Z.tkFind = (T, key) => { const L = T.tk || []; for (let i = L.length - 1; i >= 0; i--) if (Z.tkKey(L[i]) === key) return L[i]; return null; };
+  const tkOut = (r, now) => r[0] < now.day || (r[0] === now.day && r[1] <= now.hour);
+  // Who was at it: the two, or the circle's members (as they are now, the living and here).
+  Z.tkWho = (T, r) => { if (r[4] >= 0) return [r[3], r[4]]; const g = T.G[r[9]], m = g ? g.m.filter((id) => id !== r[3] && ST.here(T.P[id])) : []; return [r[3]].concat(m); };
+  // The talks on record so far, newest first: one person's, two people's that day, a place's that day.
+  Z.talksOf = (T, id, now, max) => { const L = T.tk || [], out = []; for (let i = L.length - 1; i >= 0 && out.length < (max || 1e9); i--) { const r = L[i]; if (tkOut(r, now) && (r[3] === id || r[4] === id || (r[4] < 0 && Z.tkWho(T, r).indexOf(id) >= 0))) out.push(r); } return out.sort((a, b) => b[0] - a[0] || b[1] - a[1]); };
+  Z.talksBy = (T, a, b, now) => { const L = T.tk || [], out = []; for (let i = L.length - 1; i >= 0 && L[i][0] === now.day; i--) { const r = L[i]; if (tkOut(r, now)) { const w = Z.tkWho(T, r); if (w.indexOf(a) >= 0 && w.indexOf(b) >= 0) out.push(r); } } return out.sort((x, y) => y[1] - x[1]); };
+  Z.talksAt = (T, pl, now) => { const L = T.tk || [], out = []; for (let i = L.length - 1; i >= 0 && L[i][0] === now.day; i--) { const r = L[i]; if (r[2] === pl && tkOut(r, now)) out.push(r); } return out.sort((x, y) => (y[5] === 'small' ? 0 : 1) - (x[5] === 'small' ? 0 : 1) || y[1] - x[1]); };
+  // "this morning at 8", "yesterday at noon", "Tuesday evening at 7"
+  Z.tkWhen = (r, now) => {
+    const h = r[1], n = now.day - r[0], part = h < 12 ? 'morning' : h < 17 ? 'afternoon' : 'evening', at = h === 12 ? 'noon' : String(h % 12 || 12);
+    if (h === 12) return (n <= 0 ? 'today' : n === 1 ? 'yesterday' : ST.DOW[ST.ymd(r[0]).dow]) + ' at noon';
+    return (n <= 0 ? 'this ' + part : n === 1 ? 'yesterday ' + part : ST.DOW[ST.ymd(r[0]).dow] + ' ' + part) + ' at ' + at;
+  };
+  // A story about a girl under 18 expecting is never told out loud (D.TEENPREG).
+  const hushR = (T, r) => { const e = T.ei[r.ev]; return r.k === 'pregnant' && (!e || (ST.teenPreg && ST.teenPreg(e)) || r.ab.some((id) => T.P[id] && r.born - T.P[id].b < 6574)); };
+  const EVN = { layoffs: 'the layoffs', shortweeks: 'the short weeks at the mill', fullweeks: 'full weeks at the mill', millnotice: 'the notice at the mill', millclosed: 'the mill closing', millreopen: 'the mill opening again', millaccident: 'the accident at the mill', strike: 'the strike', unionvote: 'the union vote', recession: 'hard times', election: 'the election', vote: 'the council vote', flood: 'the flood', tornado: 'the tornado', blizzard: 'the blizzard', fire: 'the fire', title: 'the championship', gtitle: 'the championship', fair: 'the fair', recordwx: 'the weather', drought: 'the drought', search: 'the search', lockdown: 'the lockdown' };
+  const EVP = { death: ' dying', diedaway: ' dying', wedding: '’s wedding', birth: ' being born', divorce: '’s divorce', charged: ' being charged', verdict: '’s trial', feud: '’s feud', left: ' leaving', returned: ' coming home', crash: '’s wreck' };
+  const evAbout = (T, id) => { const e = T.ei[id]; if (!e) return 'the town news'; if (EVN[e.k]) return EVN[e.k]; const p = T.P[e.w[0]]; return p ? (EVP[e.k] ? ST.full(p) + EVP[e.k] : 'what happened to ' + ST.full(p)) : 'the town news'; };
+  const FAMK = { house: 1, debt: 1, windfall: 1 }; // stories about a whole family
+  const ASKN = { ill: 'what the doctor said', job: 'a job', bank: 'the bank', court: 'the trial', vote: 'the union vote' };
+  // What a talk was about, in a few words: "about the layoffs".
+  Z.tkAbout = (T, r) => {
+    const x = r[8];
+    switch (r[5]) {
+      case 'news': { const u = T.R[r[6]]; if (!u) return 'something in town'; if (hushR(T, u)) return 'something they kept their voices down for'; if (u.k === 'mill') return 'the mill closing'; const b = r[4] >= 0 ? r[4] : r[8], v = u.v[u.kn[b]] || u.v[u.kn[r[3]]] || u.v[0], s = T.P[v.w[0]]; return !s ? 'the talk in town' : FAMK[u.k] ? 'the ' + s.ln + ' family' : ST.full(s); }
+      case 'secret': return 'something private';
+      case 'ask': { const s = T.P[x[3]]; return x[0] === 'baby' ? 'how ' + s.fn + ' is feeling' : ASKN[x[0]] || 'how ' + s.fn + ' is doing'; }
+      case 'worry': return 'what’s worrying ' + T.P[r[3]].fn;
+      case 'event': return evAbout(T, x);
+      case 'weather': return 'the weather';
+    }
+    return 'this and that';
+  };
+  const SKY = {
+    t: [['Did you hear that thunder?', 'I counted to three between the flash and the bang.'], ['Some storm.', 'The lights flickered twice at our place.'], ['You get any of that wind?', 'It took my trash can to the neighbor’s.']],
+    S: [['You dug out yet?', 'I found the car. That’s a start.'], ['That’s a lot of snow.', 'I shoveled it twice and it looks the same.'], ['How are the roads?', 'What roads?']],
+    s: [['Snowing again.', 'It’s pretty till you have to shovel it.'], ['You got your boots?', 'By the door since November.'], ['It won’t stick.', 'You said that last time.']],
+    i: [['Watch that step. It’s all ice.', 'I walked here like a penguin.'], ['Roads are a sheet of glass.', 'I drove ten miles an hour the whole way.'], ['You salt your steps?', 'Twice.']],
+    h: [['Hot enough for you?', 'I’m not going outside again till October.'], ['Did you sleep in that heat?', 'On the kitchen floor.'], ['Too hot to eat.', 'Never too hot for ice cream.']],
+    c: [['My truck wouldn’t start.', 'Nothing starts in this cold.'], ['Cold enough for you?', 'My nose hairs froze.'], ['You leave the tap dripping?', 'All night. I’m not losing a pipe.']],
+    r: [['Wet out there.', 'Good for the garden, anyway.'], ['You bring an umbrella?', 'It’s in the other car.'], ['Rain’s not letting up.', 'I can hear it in my gutters.']],
+    0: [['Nice enough out.', 'I’ll take it.'], ['Can’t complain about this weather.', 'You’ll find a way.'], ['Quiet sky.', 'That’s how I like it.']]
+  };
+  // A worry told to someone trusted: what they said, what they got back, and one more. o: who it is about.
+  const WOR = {
+    layoff: () => [['I keep waiting for my name to be on the list.', 'It won’t be you.', 'You don’t know that. Nobody does.'], ['I walk in every morning and wonder if it’s the day.', 'So does everybody on that floor.']],
+    sick: (o, he, him, He) => [[o.fn + ' isn’t getting better. I can’t sleep.', 'What do the doctors say?', 'They say wait.'], ['I sit with ' + o.fn + ' and I don’t know what to say.', 'You don’t have to say anything. Just sit.']],
+    grief: () => [['I thought it would be easier by now.', 'Who told you that?', 'Everybody.'], ['I had a bad night again.', 'You can call me. I mean it. Any hour.']],
+    strain: () => [['I’m worn down to nothing.', 'Then sit. Five minutes. The world can wait.'], ['I snapped at everybody this week.', 'You’re tired. We all see it.', 'That’s no excuse.']],
+    work: () => [['I’ve asked everywhere. Nobody’s hiring.', 'Something will turn up.', 'That’s what everybody says.'], ['I don’t know what to do with myself all day.', 'Come by. I’ll find you something.']],
+    money: () => [['I looked at the bills and put them back in the drawer.', 'How bad is it?', 'Bad enough that I’m telling you.'], ['We’re short again this month.', 'Are you eating?', 'We’re eating.']],
+    shop: () => [['The shop’s losing money. Every month.', 'Does anybody know?', 'You do.'], ['I did the books last night. I wish I hadn’t.', 'Slow year. It’ll turn.', 'It had better.']],
+    marriage: (o, he, him, He) => [['Things aren’t right at home.', 'Have you told ' + him + '?', 'I don’t know how to start.'], [He + ' hardly talks to me anymore.', 'Is it something you did?', 'I wish I knew.']],
+    child: (o, he, him, He) => [['I’m worried about ' + o.fn + '.', o.fn + ' knows where the door is.', 'I hope so.'], ['I don’t know how to help ' + o.fn + '.', 'Maybe you just let ' + him + ' know you’re there.']],
+    health: () => [['I haven’t told anybody how tired I get.', 'See the doctor.', 'And hear what?'], ['I’m not what I was. I feel it on the stairs.', 'None of us are.']],
+    parent: (o, he, him, He) => [[(o.sex === 'f' ? 'Mom' : 'Dad') + '’s getting old. I see it every time.', 'Do you get over there much?', 'Not as much as I should.'], ['I worry about ' + (o.sex === 'f' ? 'Mom' : 'Dad') + ' on those steps.', 'Put a rail in. ' + He + '’ll complain, and then ' + he + '’ll use it.']],
+    mortgage: () => [['Some nights I lie there adding up what we still owe on the house.', 'Don’t do that at night.', 'When else is it quiet?']],
+    bills: () => [['There’s always one more bill.', 'There is. Everywhere.'], ['Kids need shoes again.', 'They always need shoes again.']],
+    staff: () => [['I don’t think the place can keep us all on.', 'Did somebody say so?', 'Nobody says it. You can tell.']],
+    alone: () => [['The house is so quiet.', 'Come for supper Sunday.', 'I might.'], ['I still set out two cups some mornings.', 'I know. Come sit with us.']]
+  };
+  // An open question, asked again (D31): [the friend asks, the answer as it stands, and back].
+  const ASK = {
+    ill: (T, s, x) => { const k = T.ei[x[1]] && T.ei[x[1]].x ? T.ei[x[1]].x.k : ''; return x[2] === 'wait' ? ['What did the doctor say?', cap1(k || 'something') + '. We wait and see now.', 'I’m here. Whatever you need.'] : x[2] === 'bad' ? ['What are they telling you?', 'It isn’t good. They stopped talking about next year.', 'I’m so sorry.'] : x[2] === 'new' ? ['Are you over it?', 'I was. Now it’s something else.', 'I’m here. Whatever you need.'] : ['What did the doctor say?', 'All clear. I made them say it twice.', 'Thank God.']; },
+    job: (T, s, x) => ({ yes: ['Did you hear about that job?', 'I got it.', 'I knew you would.'], away: ['Did you hear about that job?', 'Not here. I found something out of town. It’s a drive.', 'It’s work.'], no: ['Did you hear about that job?', 'They gave it to somebody else.', 'Their loss.'] }[x[2]] || ['Still looking for work?', 'No. I’m done looking. I call it retired.', 'Good for you.']),
+    bank: (T, s, x) => (x[2] === 'yes' ? ['How did it go at the bank?', 'They said yes. Now I have to pay it back.', 'That’s how they get you.'] : T.ei[x[1]] && T.ei[x[1]].x && T.ei[x[1]].x.why === 'nocash' ? ['How did it go at the bank?', 'They didn’t have it to lend. A bank.', 'Now I’ve heard everything.'] : ['How did it go at the bank?', 'They said no. It took about a minute.', 'I’m sorry. That’s not right.']),
+    court: (T, s, x) => (x[2] === 'wait' ? ['When do you go to court?', x[4] != null ? cap1(ST.MON[ST.ymd(x[4]).m]) + ' ' + ST.ymd(x[4]).d + '. I count the days.' : 'They won’t tell me yet.', 'I’ll be there if you want me there.'] : x[2] === 'clear' ? ['How did it go in court?', 'They let me go.', 'I never doubted it.'] : x[2] === 'guilty' ? ['How did it go in court?', 'Guilty. You must have heard.', 'I heard. I wanted to hear it from you.'] : ['Whatever happened with court?', 'It never went anywhere.', 'Then it’s over.']),
+    baby: (T, s, x) => (x[2] === 'wait' ? ['You look pale. Are you all right?', 'Just tired.', 'If you say so.'] : x[2] === 'lost' ? ['You haven’t been yourself. Are you all right?', 'I was going to have a baby. Now I’m not.', 'Oh, ' + s.fn + '. I’m so sorry.'] : x[2] === 'born' ? ['So that’s why you looked so pale.', 'That’s why. Come and see the baby.', 'I’m on my way.'] : ['You look pale. Are you all right?', 'I’m having a baby.', 'I knew it. I didn’t want to say.']),
+    vote: (T, s, x) => ({ wait: ['Which way is the union vote going?', 'Nobody’s saying. That’s how you know it’s close.', 'Be careful who you say it to.'], won: ['How did the union vote go?', 'We won it.', 'Good. It’s about time.'], down: ['How did the union vote go?', 'It lost.', 'So what happens now?'] }[x[2]] || ['Whatever happened with that union vote?', 'It never came to a vote.', 'Maybe that’s for the best.'])
+  };
+  // A secret told in confidence (S6-A, R20), in the owner's own words.
+  const TOLD = (T, u, a) => {
+    const o = u.v[0].w.find((id) => id !== a.id), op = o != null ? T.P[o] : null;
+    switch (u.k) {
+      case 'affair': return op ? 'I’ve been seeing ' + op.fn + ' ' + op.ln + '.' : 'I’ve been seeing somebody.';
+      case 'gay': return op ? op.fn + ' and I aren’t just friends.' : 'There’s something about me I’ve never said out loud.';
+      case 'theft': return 'I took something that wasn’t mine. More than once.';
+      case 'pills': return 'It’s the pills. I can’t stop. I’ve tried.';
+      case 'low': return 'Some days I can’t get out of bed. It isn’t the flu.';
+      case 'drinking': return 'I drink more than you think. More than anybody thinks.';
+      case 'guilt': return 'There’s something I can’t put down. I think about it every night. I think it was my fault.';
+      case 'past': return 'There’s something from before I came here. I never told anybody.';
+      case 'debt': return 'We’re behind on everything. I can’t fix it.';
+      case 'health': return 'I’m sick. Really sick.';
+    }
+    return 'There’s something I’ve never told anybody.';
+  };
+  // What somebody says who has had enough of the talk at the table, by circle.
+  const TABLE = { coffee: 'Somebody warm this up for me.', poker: 'Are we playing cards or not?', circle: 'Can we get back to the bake sale?', quilt: 'Mind your stitches.', bowl: 'You’re up.', garden: 'Hand me that trowel.', hunt: 'Keep your voice down. You’ll scare every deer in the county.', vfd: 'Back to the hoses.', lodge: 'Can we get back to the agenda?', choir: 'From the top, please.' };
+  // Z.talk(T, record, now): { r, a, b, others, group, pl, when, about, topic, ev, lines: [{ w, t }], after: [{ t, sec }] }.
+  Z.talk = (T, r, now) => {
+    now = now || { day: T.day, hour: 23 };
+    const P = T.P, a = P[r[3]], grp = r[4] < 0 ? T.G[r[9]] : null, who = Z.tkWho(T, r), others = grp ? who.slice(1).map((id) => P[id]) : [], x = r[8], bits = r[7], B0 = ST.TKB;
+    const b = grp ? (r[5] === 'news' && P[x] && x !== a.id ? P[x] : others.length ? others[Math.floor(Z.h('tkb', r[0], r[3]) * others.length)] : null) : P[r[4]];
+    const L = [], out = { r: r, a: a, b: b, others: others, group: grp, pl: r[2], when: Z.tkWhen(r, now), about: Z.tkAbout(T, r), topic: '', ev: -1, lines: L, after: [] };
+    if (!b) { out.topic = 'Small talk'; L.push({ w: -1, t: 'Nobody from that table is around to ask.' }); return out; }
+    const TR = ST.D.TR, h = (k) => Z.h('tk', r[0], r[1], r[3], r[4], k), pick = (arr, k) => arr[Math.floor(h(k) * arr.length)], pro = ST.pro;
+    let flat = false; const S = (p, t) => { if (t) L.push({ w: p.id, t: adultW(ST.sayW(p, t, r[0] * 7 + L.length, flat)) }); }, N = (t) => L.push({ w: -1, t: adultW(t) });
+    const three = (l, p, q) => { S(p, l[0]); S(q, l[1]); S(p, l[2]); };
+    const aft = (t, sec) => out.after.push({ t: adultW(t), sec: sec ? 1 : 0 });
+    const priv = !!(bits & B0.priv);
+    if (r[5] === 'news' || r[5] === 'secret') {
+      const u = T.R[r[6]]; out.ev = u && T.ei[u.ev] ? u.ev : -1; out.topic = r[5] === 'secret' ? 'A secret' : 'Gossip';
+      if (u) {
+        const ver = u.kn[b.id] != null ? u.kn[b.id] : u.kn[a.id] != null ? u.kn[a.id] : 0, v = u.v[ver] || u.v[0], subj = P[v.w[0]], text = ST.rumorText(u, u.v[ver] ? ver : 0, nmF), likes = subj && subj !== b ? ST.aff(b, subj) : 0;
+        const dq = !!(bits & B0.doubted), no = !!(bits & B0.refused), heard = !(bits & B0.learned);
+        if (hushR(T, u)) { out.ev = -1; out.topic = 'Kept quiet'; N(a.fn + ' and ' + b.fn + ' kept their voices down.'); S(a, 'That family has enough to carry. Leave it alone.'); S(b, 'I wasn’t going to say a word.'); aft('They talked about a family in town, and let it go.'); return out; }
+        if (r[5] === 'secret') { flat = true; S(a, pick(['Can I tell you something?', 'I have to tell somebody.', 'This stays with you.'], 1)); S(b, pick(['You know you can.', 'Of course.', 'Sit down.'], 2)); S(a, TOLD(T, u, a)); S(b, no ? 'No. I don’t want to believe that.' : dq ? 'Are you sure? Maybe it isn’t as bad as you think.' : pick(['It stays with me.', 'Thank you for telling me.', 'How long have you been carrying that?'], 3)); }
+        else if (u.k === 'mill') { S(a, pick(['Have you heard? The mill is going to close.', 'Word is the mill is closing.', 'I heard it from somebody on the line. The mill is closing.'], 1)); S(b, heard ? 'You’re not the first to tell me.' : no || dq ? pick(['People have been saying that for years.', 'I’ll believe it when it’s in the Ledger.'], 2) : b.job && b.job.pl === T.millId ? 'They’d have told us. Wouldn’t they?' : 'Lord help this town if it does.'); }
+        else if (v.w.indexOf(b.id) >= 0 && u.ab.indexOf(b.id) < 0) { flat = true; S(a, 'People are saying something about you. I thought you should hear it from me.'); S(b, 'What are they saying?'); S(a, 'You won’t like it. It isn’t kind.'); S(b, 'It isn’t true, either. Who started it?'); }
+        else if (b.sp >= 0 && v.w.indexOf(b.sp) >= 0) { flat = true; S(a, 'I hate to be the one to tell you this.'); S(b, 'Then say it.'); S(a, text + '.'); S(b, no ? 'You’re wrong about ' + pro(P[b.sp], 'him') + '. Don’t say it again.' : dq ? 'Who told you that?' : 'How long has everybody known?'); }
+        else {
+          const hard = ['hard', 'health', 'low', 'pills', 'guilt', 'blood', 'past'].indexOf(u.k) >= 0, fam = !!FAMK[u.k]; flat = true;
+          const op = pick(hard ? ['I’m only telling you because I’m worried. ', 'This isn’t gossip. ', 'Somebody ought to know. '] : ['You didn’t hear this from me. ', 'I shouldn’t say anything. But ', 'Keep this to yourself. ', 'Have you heard? '], 1); S(a, op + (/But $/.test(op) ? lc1(text) : text) + '.');
+          S(b, fam ? (no ? 'No. I won’t believe that.' : heard ? 'You’re not the first to tell me.' : dq ? 'Who told you that?' : u.k === 'windfall' ? pick(['Good for them.', 'Must be nice.'], 2) : u.k === 'debt' ? pick(['I had no idea.', 'I wondered why they stopped coming out.'], 2) : pick(['I wouldn’t sleep a night in there.', 'It’s only a house.'], 2)) : no ? pick(['No. ' + subj.fn + '? I won’t believe that.', 'Not ' + subj.fn + '. Don’t say that to me.'], 2) : heard ? pick(['You’re not the first to tell me.', 'That’s twice now I’ve heard that.'], 2) : dq ? pick(['Who told you that?', 'I’ll believe it when I see it.', 'People say a lot of things.'], 2) : likes > 35 ? 'Oh, no. Is ' + pro(subj, 'he') + ' all right?' : likes < -15 && !hard ? pick(['I always wondered about ' + pro(subj, 'him') + '.', 'That doesn’t surprise me one bit.'], 2) : hard ? pick(['I’m sorry to hear that.', 'That’s a shame. It is.', 'Does anybody else know?'], 2) : b.t[TR.nosy] < 35 ? 'Well. That’s ' + pro(subj, 'his') + ' business.' : pick(['Since when?', 'Does anybody else know?', 'I had a feeling.'], 2));
+          S(a, /anybody else know\?$/.test(L[L.length - 1].t) ? 'Not from me, they don’t.' : pick(no || dq ? ['I’m only saying what I heard.', 'Believe what you want.'] : ['That’s all I know.', 'I have it from somebody who’d know.'], 3));
+        }
+        const sec = !u.pub && !u.dead;
+        if (r[5] === 'secret') aft(b.fn + ' is now carrying ' + a.fn + '’s secret.' + (no ? ' ' + pro(b, 'He') + ' won’t believe it.' : dq ? ' ' + pro(b, 'He') + ' isn’t sure it’s true.' : ''), 1);
+        else if (heard) aft(b.fn + ' had heard it before.' + (ST.stanceOf && u.kn[b.id] != null && ST.stanceOf(b, u) === 'believes' ? ' Now ' + pro(b, 'he') + ' believes it.' : ''), sec);
+        else aft(b.fn + ' learned that ' + lc1(text) + '. ' + pro(b, 'He') + (no ? ' won’t believe it.' : dq ? ' doubts it.' : ' believes it.'), sec);
+        const wrong = v.tw === 2 || v.w.join() !== u.v[0].w.join(); if (wrong || (u.x && u.x.unproven)) aft(wrong ? 'It isn’t true.' : 'Nobody has proved it.', 1);
+      }
+    } else if (r[5] === 'ask') {
+      const s = P[x[3]], o = s === a ? b : a; out.topic = 'Asked after'; out.ev = T.ei[x[1]] ? x[1] : -1; flat = true;
+      three(ASK[x[0]](T, s, x), o, s);
+      aft(x[2] === 'wait' ? o.fn + ' will ask again.' : s.fn + ' was glad to be asked after.', 0); if (priv) aft('That was between the two of them.', 1);
+    } else if (r[5] === 'worry') {
+      const o = x[2] >= 0 ? P[x[2]] : null, f = WOR[x[0]]; out.topic = 'On ' + pro(a, 'his') + ' mind'; out.ev = T.ei[x[1]] ? x[1] : -1; flat = true;
+      three(pick(f ? f(o || b, pro(o || b, 'he'), pro(o || b, 'him'), pro(o || b, 'He')) : WOR.strain(), 1), a, b);
+      aft('Nobody else heard it. ' + a.fn + ' trusts ' + b.fn + '.', 1);
+    } else if (r[5] === 'event' && T.ei[x]) {
+      const e = T.ei[x], ia = e.w.indexOf(a.id) >= 0, ib = e.w.indexOf(b.id) >= 0; out.ev = e.i; out.topic = 'The news';
+      if (ia || ib) {
+        const me = ia ? a : b, o = ia ? b : a, ct = ST.cat(e); flat = true;
+        three(ia && ib ? pick([['I keep going over it.', 'So do I.'], ['Some time we’ve had.', 'I’m still thinking about it.']], 1) : ct === 'loss' ? pick([['I was sorry to hear.', 'Thank you. It means something.'], ['How are you holding up?', 'One day at a time.']], 1) : ct === 'trouble' ? pick([['I heard what happened. Are you all right?', 'I will be.'], ['I won’t ask.', 'Good. Don’t.']], 1) : e.m >= 3 && (ct === 'love' || ct === 'family' || ct === 'school') ? pick([['I heard. I’m happy for you.', 'Thank you. It hasn’t sunk in yet.'], ['So it’s true?', 'It’s true.', 'Well, how about that.']], 1) : pick([['I heard about it. How are you?', 'Ask me next week.'], ['Everybody’s talking about you.', 'They’ll find something else by Friday.']], 1), o, me);
+      } else ST.talk(a, b, { day: r[0], hour: r[1], min: 0 }, 0, { ev: e.i }).lines.forEach((l) => L.push(l));
+      out.after.push({ t: 'Nothing changed. They both knew already.', sec: 0 });
+    } else if (r[5] === 'weather') { out.topic = 'The weather'; three(pick(SKY[x] || SKY[0], 1), a, b); }
+    else {
+      const o = ST.talk(a, b, { day: r[0], hour: r[1], min: 0 }, r[1], { small: 1 }); out.topic = o.topic || 'Small talk'; out.ev = o.ev; o.lines.forEach((l) => L.push(l));
+    }
+    if (grp) { const third = others.filter((p) => p !== b && (T.day - p.b) / 365.25 >= 13)[0]; if (third && TABLE[grp.k] && h('tbl') < 0.7) S(third, TABLE[grp.k]); }
+    if (bits & B0.annoyed) { out.after = out.after.filter((y) => y.t.indexOf('Nothing changed') !== 0); N(pick(['Then it turned into an argument.', 'It didn’t end well. They raised their voices.'], 'arg')); const ae = dayEvents(T, r[0]).find((e) => e.k === 'argue' && e.w.indexOf(a.id) >= 0 && e.w.indexOf(b.id) >= 0); aft('They argued' + (ae && ae.x && ae.x.t ? ' about ' + ae.x.t : '') + '. They like each other less.', 0); }
+    if (!out.after.length) out.after.push({ t: 'Nothing changed. It was just talk.', sec: 0 });
+    return out;
+  };
+  // Every record says something true: whoever learned a story in it knows that story (while the town keeps who knows), the
+  // words name who the story is about, nobody under 13 is in a talk about anything but kids' things, and it has its lines.
+  Z.CHECK.talk = (T, o) => {
+    if (!o || o.none) return null; const r = o.r, B0 = ST.TKB; if (!r || !o.lines || !o.lines.length) return 'a talk with nothing said';
+    if (r[0] > T.day) return 'a talk that has not happened yet';
+    if (o.lines.some((l) => !l.t || /undefined|NaN|null/.test(l.t))) return 'a talk says “' + o.lines.map((l) => l.t).join(' / ') + '”';
+    if (r[7] & B0.learned) {
+      const u = T.R[r[6]], b = r[4] >= 0 ? r[4] : r[8]; if (!u) return 'news of a story nobody has';
+      if (!u.dead && !u.old && u.kn[b] == null) return T.P[b].fn + ' learned a story ' + ST.pro(T.P[b], 'he') + ' does not know';
+      const v = u.kn[b] != null ? u.v[u.kn[b]] : null, s = v && T.P[v.w[0]], t = o.lines.map((l) => l.t).concat(o.after.map((l) => l.t)).join(' ');
+      if (s && !hushR(T, u) && r[5] === 'news' && t.indexOf(s.fn) < 0 && t.indexOf(s.ln) < 0) return 'news that never names ' + ST.full(s);
+    }
+    if (r[4] >= 0 && r[5] !== 'small' && (r[0] - T.P[r[3]].b < 13 * 365 || r[0] - T.P[r[4]].b < 13 * 365)) return 'a child in a talk about ' + r[5];
+    return null;
+  };
+  Z.LIST.push(['talk', (T, s, day) => { const r = (s.kind || 'p') === 'p' ? Z.talksOf(T, s.id, { day: day, hour: 23 }, 1)[0] : (T.tk || []).filter((x) => x[2] === s.id && x[0] <= day).pop(); return r ? Z.talk(T, r) : { none: 1, lines: [] }; }]);
 })(typeof window !== 'undefined' ? (window.ST = window.ST || {}) : (global.ST = global.ST || {}));

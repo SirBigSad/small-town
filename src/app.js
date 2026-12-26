@@ -1052,12 +1052,16 @@
   };
 
   // ---------- listening in ----------
-  function pairAt(pl, skip) {
+  // Two people at a place to listen to: first those who really talked there today (S12-A), then whoever feels the most
+  // about each other. not: the pair heard just now ("a:b").
+  function pairAt(pl, skip, not) {
     const n = now(), snap = ST.snapshot(n), ids = (snap.at[pl] || []).filter((id) => ST.age(ST.P(id), n.day) >= 5 && snap.where[id].act !== 'asleep');
     if (ids.length < 2) return null;
-    let best = null, bv = -1;
+    let best = null, bv = -1; const said = {};
+    if (ST.Z && ST.T.tk) ST.Z.talksAt(ST.T, pl, n).forEach((r) => { if (r[4] >= 0) { const k = Math.min(r[3], r[4]) + ':' + Math.max(r[3], r[4]); said[k] = Math.max(said[k] || 0, r[5] === 'small' ? 100 : 200); } });
     for (let i = 0; i < ids.length && i < 40; i++) for (let j = i + 1; j < ids.length && j < 40; j++) {
-      const a = ST.P(ids[i]), b = ST.P(ids[j]), r = a.r[b.id], v = (r ? Math.abs(r[0]) + (r[4] ? 60 : 0) : 0) + ST.hash(a.id, b.id, (skip || 0) + n.hour) * 90;
+      const a = ST.P(ids[i]), b = ST.P(ids[j]), r = a.r[b.id], k = Math.min(a.id, b.id) + ':' + Math.max(a.id, b.id); if (k === not) continue;
+      const v = (said[k] || 0) + (r ? Math.abs(r[0]) + (r[4] ? 60 : 0) : 0) + ST.hash(a.id, b.id, (skip || 0) + n.hour) * 90;
       if (v > bv) { bv = v; best = [a, b]; }
     }
     if (best && ST.P(best[1].id).t[ST.D.TR.nosy] > best[0].t[ST.D.TR.nosy]) best.reverse();
@@ -1067,17 +1071,20 @@
     const n = now(), snap = ST.snapshot(n), w = snap.where[p.id]; if (!w) return;
     const others = (snap.at[w.pl] || []).map(ST.P).filter((o) => o !== p && ST.age(o, n.day) >= 5 && snap.where[o.id].act !== 'asleep');
     if (!others.length) { toast(p.fn + ' is alone right now.'); return; }
-    others.sort((x, y) => Math.abs((p.r[y.id] || [0])[0]) - Math.abs((p.r[x.id] || [0])[0]));
+    const said = (o) => (ST.Z && ST.T.tk && ST.Z.talksBy(ST.T, p.id, o.id, n).length ? 1 : 0); // someone p really talked to today first (S12-A)
+    others.sort((x, y) => said(y) - said(x) || Math.abs((p.r[y.id] || [0])[0]) - Math.abs((p.r[x.id] || [0])[0]));
     V.talk = { a: p.id, b: others[0].id, pl: w.pl, n: 0, skip: 0 }; go('talk');
   }
 
   // Back from a break while listening in: if the two have parted (or one has died), say so instead of a conversation that is over.
   function talkGone() {
-    const t = V.talk; if (V.screen !== 'talk' || !t || !ST.T) return false;
+    const t = V.talk; if (V.screen !== 'talk' || !t || t.rec || !ST.T) return false;
     const n = now(), snap = ST.snapshot(n), a = ST.P(t.a), b = ST.P(t.b), wa = snap.where[t.a], wb = snap.where[t.b];
     if (ST.here(a) && ST.here(b) && wa && wb && wa.pl === wb.pl && wa.act !== 'asleep' && wb.act !== 'asleep') return false;
     back(); toast(a.fn + ' and ' + b.fn + ' aren’t together any more.'); return true;
   }
+  // Draw the place again while two people are being picked: its sheet over the Map, or its page.
+  function pickDraw() { const k = V.pick; if (!sheetEl.hidden && k) openSheet(UI.placeSheet(UI.mapA ? UI.mapA(A) : A, ST.T.L[k.pl])); else draw(false); }
   // The whole-town map: a tap on a block zooms in there, with the block ringed.
   function mapTo(i, who) { if (!ST.T.L[i]) return; V.mz = 1; V.mzBack = null; V.mapAt = i; V.mhi = { i: i, who: who }; draw(false); }
   // ---------- Meet the town: where you are in the deck ----------
@@ -1447,7 +1454,12 @@
     pr: (a) => { V.pr = a; draw(false); screenEl.scrollTop = 0; }, pr2: (a) => { V.pr = a; if (a !== 'all') V.nseg = 'ledger'; tab('paper'); },
     listen: (a) => listenTo(ST.P(+a)),
     listenpl: (a) => { const pr = pairAt(+a, 0); if (!pr) { toast('Nobody is talking here right now.'); return; } V.talk = { a: pr[0].id, b: pr[1].id, pl: +a, n: 0, skip: 0 }; go('talk'); },
-    talknext: (a) => { const t = V.talk; if (!t) return; if (a === 'same' && t.n >= (t.skip || 0) * 3 + 6) { toast('They’ve said all they’re going to say for now.'); return; } if (a === 'same') t.n++; else { t.skip = (t.skip || 0) + 1; const pr = pairAt(t.pl, t.skip * 7); if (pr) { t.a = pr[0].id; t.b = pr[1].id; t.n = t.skip * 3; } else { toast('Nobody else is here.'); return; } } draw(true); }
+    // A talk on record (S12-A), opened by its own key from a person's or a place's page.
+    talkrec: (a) => { const r = ST.Z.tkFind(ST.T, a); if (!r) { toast('That talk has been forgotten.'); return; } V.talk = { a: r[3], b: r[4], pl: r[2], n: 0, skip: 0, rec: a }; go('talk'); },
+    // Tap two faces at a place to hear them (D25).
+    pickon: (a) => { V.pick = { pl: +a, a: -1 }; pickDraw(); },
+    pick2: (a) => { const k = V.pick; if (!k) return; if (k.a < 0 || k.a === +a) { k.a = k.a === +a ? -1 : +a; pickDraw(); return; } V.pick = null; V.talk = { a: k.a, b: +a, pl: k.pl, n: 0, skip: 0 }; go('talk'); },
+    talknext: (a) => { const t = V.talk; if (!t) return; if (a === 'same' && t.n >= 6) { toast('They’ve said all they’re going to say for now.'); return; } if (a === 'same') t.n++; else { t.skip = (t.skip || 0) + 1; const pr = pairAt(t.pl, t.skip * 7, Math.min(t.a, t.b) + ':' + Math.max(t.a, t.b)); if (pr) { t.a = pr[0].id; t.b = pr[1].id; t.n = 0; } else { toast('Nobody else is here.'); return; } } draw(true); }
   };
   A.acts = () => Object.keys(ACT);
   // ---------- what tools.js (the tester's tools, loaded last) needs; no change to how the app behaves ----------

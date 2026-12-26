@@ -256,6 +256,8 @@
     if (gr.length) { h += '<div class="list boxed">' + gr.map((g) => LOOK.row({ act: g.ev > 0 ? 'event' : 'person', arg: g.ev > 0 ? g.ev : g.id, icon: 'heart', title: 'Still grieving ' + esc(g.name), sub: (g.rel && !/^(neighbor|friend of the family|knows|)$/.test(g.rel) ? esc(g.rel.replace(/^./, (x) => x.toUpperCase())) + ' · ' : '') + (g.years < 1 ? 'Not a year yet' : g.years === 1 ? 'A year now' : g.years + ' years now') + (g.torn ? ' · They were on bad terms' : '') })).join('') + '</div>'; }
     // (A low stretch has its own card below.)
     if (!gone) h += UI.whyRows(A, p, (w) => !seen[w.ev] && !(p.low && w.ev === (p.why || {}).low), seen);
+    // Who they last talked to, and which friends are waiting to hear (S12-A, D25, D31).
+    h += UI.talkedCard(A, p);
     // A low stretch (S2-B, R12): only the player can see it, with what brought it on.
     const lo = gone || !W.lowStretch ? null : W.lowStretch(p);
     if (lo) h += '<div class="card secret-card"><span class="tag sec">Only you know</span><p class="ctext ink">' + esc(lo.text) + '</p><p class="ctext">' + esc(lo.sub) + '</p>' + (lo.why && once(lo.ev) ? btn('event', lo.ev, 'strainwhy', 'It started with this: ' + esc(lo.why)) : '') + '</div>';

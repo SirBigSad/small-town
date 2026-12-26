@@ -8,21 +8,11 @@
 (function (ST) {
   'use strict';
   ST.NEWS = {
-    id: 'real11',
-    title: 'The world comes to town',
+    id: 'deep2',
+    title: 'Real talk',
     items: [
-      { t: 'Weather with a memory: record years, droughts that last, floods that leave marks.', try: 'Tap the weather tile on Today: at the bottom are the town’s records and what the last years were like. Then open a house on Creek Rd and look for “Flooded” with the years under This house.' },
-      { t: 'Where you were when: the moon landing, the towers, lockdown. 2020 has its own chapter in Past years.', try: 'Open someone over 65, then their Story tab: “Where they were” lists the big days. Then in News, Past years, scroll to the 2020s and read the 2020 chapter. Tap a row.' },
-      { t: 'The draft and the boys who went: numbers drawn on television, letters, the ones who came home quieter, and a stone in the park.', try: 'In News, Past years, open 1969 and find the draft lottery. A town that lost someone has the names on the stone, on Founders Park’s page.' },
-      { t: 'Color televisions, party lines and phones arrive one house at a time, manners change by decade, and the old ones remember what a coffee cost.', try: 'Open any house: Belongings says what it has. Near the bottom of Today, “Who has what” counts the homes. Then open a few people over 70, Details, and look for “Thinks it’s a scandal” under what they have heard.' },
-      { t: 'Main St against the world: the supercenter, chain stores, a bank bought from outside, and services the county takes away.', try: 'On the Town tab look for “What the town has lost”. Then open Work and money and scroll to “What came from outside”.' },
-      { t: 'People come and go for a reason. Newcomers stay “not from here” for years, the young leave for work and school, and some come home with children.', try: 'On the Town tab, look under the ring at the top: ten small bars up and down. Tap a year to see who came and who left, with the reason over each group. Can you read each reason to the end?' },
-      { t: 'Strangers pass through on Route 9.', try: 'Open the diner’s page and look for “Regulars from the road” (not every town has one right now). Tap one.' },
-      { t: 'Bad curves earn names, some places are named for the people we lost, and old stories need someone to tell them.', try: 'Open the Map and look for small slanted names, like “Raines Bend” or “Tibbs Field”. Do any sit on top of each other? Then on the Town tab open Legends: each one says who tells it now.' },
-      { t: 'The Ledger has an editor with opinions, letters and classifieds, and the grocery has a board by the door.', try: 'Open News: tap the editor’s name under the name of the paper. Scroll down for Classifieds, and in some months an editorial or letters. Then open the grocery’s page on the Map and tap a card on “The board by the door”.' },
-      { t: 'Photographs hang on walls; tap one to see where everyone is now.', try: 'Open the school’s page on the Map, or the house of a couple who married here, and look for “On the wall”. Tap a picture, then a face in it.' },
-      { t: 'Faces show a life: glasses, a cast, grey hair, a beard, weight, and the haircut the week the papers came.', try: 'Open someone over 60, then their Story tab, and slide along “Through the years”. Then on the People tab look for a gold ring, a police star, an apron or a cane. Does each one fit the person?' },
-      { t: 'Each census now compares the town with other small towns then, and says why it may be different.', try: 'On the Town tab, under History, tap Towns like ours. Tap the years at the top. Does each page fit the screen, and does a cause open when you tap it?' },
+      { t: 'Every talk you read really happened. Listen in, or pick two people at a place, and read what was said and what it changed.', try: 'Open the diner’s page in the morning. Look for “Said here today” and tap a row. Then tap “Pick two to hear” and tap two faces. Do the lines fit the two of them, and is every line easy to read?' },
+      { t: 'Friends pick up where they left off. They ask what the doctor said, how it went at the bank, whether the job came through.', try: 'Open a few people and look on the Now tab for “Last talked”, and now and then “Friends waiting to hear”. Tap a talk.' },
       'Not yet tried on a phone.'
     ]
   };

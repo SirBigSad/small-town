@@ -926,7 +926,9 @@
         if (n >= 3 && p.id !== g.lead) { leaveG(g, p); mom([p.id], '{0} stopped turning up at ' + D.GROUPS[g.k].n + '.', 'loss'); }
       }
       if (ms.length < 2) return;
+      ST.pass.r = -1;
       for (let i = 0; i < 3; i++) { const a = pick(ms), b = pick(ms); if (a !== b) { ST.bump(a, b, 1.5 + rnd() * 2, 1); if (g.k !== 'vfd' && g.k !== 'league' && ST.gossip && rnd() < a.t[TR.nosy] / 130 && !(b.hc && b.hc.length && X.hasCond(b, 'ears') && ch(0.5))) ST.gossip(a, b); } } // the deaf miss half of it
+      if (!ST.coarse) X.talkMeet(g, ms); // one record for the table (S12-A, D25)
       ms.forEach((p) => { p.n[2] = Math.min(100, p.n[2] + 7); });
       if (g.k === 'league') {
         const s = ST.kset(T, 'll').ll = T.ll && T.ll.y === C.y ? T.ll : { y: C.y, w: 0, l: 0 };

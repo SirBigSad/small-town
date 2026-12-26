@@ -442,14 +442,16 @@
         const col = D.COLLEGE[role];
         const c = pool.filter((p) => !p.job && (!col || p.edu === 2) && !ST.cutFrom(p, pl) && !(role === 'pastor' && ST.otherPastorHome(p, pl)));
         if (!c.length) { if (col || b.pub) T.need[pl.i] = role; return; }
-        let best = null, bv = -1e9;
-        c.forEach((p) => { const v = (owner ? ST.aff(owner, p) / 2 + (ST.kin(owner, p) ? 25 : 0) : 0) + p.rep / 4 + p.t[TR.wit] / 10 + rnd() * 22 - p.drink * 10 - (p.rep < -30 ? 30 : 0) + (owner && ST.X.owes(owner, p) ? 18 : 0) + (owner && owner.g && p.g && owner.g.some((i) => p.g.indexOf(i) >= 0) ? 8 : 0) + (p.js || 30) / 12 + ST.famPts(p, 10) + ST.genPts(p, pl, role) + (owner ? ST.tagPts(owner, p, 8) : 0) + (pl.k === 'mill' && ((b.laid && b.laid.indexOf(p.id) >= 0) || (b.cev && fromMill(p, b.cev))) ? 30 : 0); const v2 = v > 0 && p.tl > 40 ? v * ST.talFit(p, role) : v; if (v2 > bv) { bv = v2; best = p; } }); // a gift that fits the job: a fifth more (S4-C, D14)
+        let best = null, bv = -1e9, next = null, nv = -1e9;
+        c.forEach((p) => { const v = (owner ? ST.aff(owner, p) / 2 + (ST.kin(owner, p) ? 25 : 0) : 0) + p.rep / 4 + p.t[TR.wit] / 10 + rnd() * 22 - p.drink * 10 - (p.rep < -30 ? 30 : 0) + (owner && ST.X.owes(owner, p) ? 18 : 0) + (owner && owner.g && p.g && owner.g.some((i) => p.g.indexOf(i) >= 0) ? 8 : 0) + (p.js || 30) / 12 + ST.famPts(p, 10) + ST.genPts(p, pl, role) + (owner ? ST.tagPts(owner, p, 8) : 0) + (pl.k === 'mill' && ((b.laid && b.laid.indexOf(p.id) >= 0) || (b.cev && fromMill(p, b.cev))) ? 30 : 0); const v2 = v > 0 && p.tl > 40 ? v * ST.talFit(p, role) : v; if (v2 > bv) { nv = bv; next = best; bv = v2; best = p; } else if (v2 > nv) { nv = v2; next = p; } }); // a gift that fits the job: a fifth more (S4-C, D14)
         const mo = best.st === 'jobless' && best.jl ? Math.round((C.day - best.jl) / 30) : 0, cause = why(best, 'jobless');
         ST.hire(best, pl, role);
         const told = mo >= 4 || ch(0.25), o = { m: mo >= 4 ? 2 : 1, p: pl.i, c: [cause], x: { role: role, mo: mo }, f: 2 };
         if (best.ment >= 0) o.x.ment = best.ment; // put with an old hand (S4-C, R8)
         best.gen = ST.genOf(best, pl, role); if (best.gen >= 2) o.x.gen = best.gen; // the second or third in the family in that job (S7-C, R35)
         const he = told || (T.follow && T.follow.indexOf(best.id) >= 0) ? ev('hired', [best.id], told ? o : ST.fo(o, best.id)) : -1;
+        // Friends will ask both of them how it went (S12-A, D31, sim14.js).
+        if (!ST.coarse) { ST.X.askAfter(best, 'job', cause, 1); if (next) ST.X.askAfter(next, 'job', why(next, 'jobless'), 1); }
         if (pl.k === 'mill' && ST.shiftHire) ST.shiftHire(best, he, cause); // a later shift at the mill (S4-B, sim8.js)
       });
     });

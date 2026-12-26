@@ -193,7 +193,8 @@
       if (!r.v[0] || r.v[0].w.indexOf(p.id) < 0) continue;
       ST.learn(o, r, 0, p);
       (r.cf || (r.cf = {}))[o.id] = p.id;
-      ev('confided', [p.id, o.id], { m: 2, h: 20, c: [s[1]], x: { s: 1, r: r.i, k: r.k, wo: worry ? 1 : 0 } });
+      const at = ST.coarse ? null : X.talkTold(p, o, r, r.no && r.no[o.id] ? 2 : r.dq && r.dq[o.id] ? 1 : 0); // (the talk itself, S12-A)
+      ev('confided', [p.id, o.id], { m: 2, h: at && at[1] >= 0 ? at[1] : 20, c: [s[1]], x: { s: 1, r: r.i, k: r.k, wo: worry ? 1 : 0 } });
     }
   });
   // Whether a friend who was told a secret keeps it this time (sim2.js gossip, p telling q): true keeps it, else the
