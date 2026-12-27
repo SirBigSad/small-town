@@ -137,7 +137,7 @@
   // How a fire started, in one sentence (S15-A, D95): how old the wiring was, or since when the furnace had been out.
   ST.fireCauseW = (e) => {
     const x = e.x, f = x.cause === 'a space heater' && e.c && ST.T.ei[e.c[0]]; if (x.cause === 'suspicious') return 'Nobody could say how it started.';
-    return 'The cause was ' + (x.wy > 40 ? 'wiring ' + x.wy + ' years old' : x.cause) + '.' + (f && f.k === 'partfail' ? ' The furnace had been out since ' + ST.MONTHS[ST.ymd(f.d).m] + '.' : '');
+    return 'The cause was ' + (x.wy > 40 ? 'wiring ' + x.wy + ' years old' : x.cause) + '.' + (f && (f.k === 'partfail' || f.k === 'fixedagain') ? ' The furnace had been out since ' + ST.MONTHS[ST.ymd(f.d).m] + '.' : '');
   };
   const LN = (id) => (curEv ? ST.lnAt(P(id), curEv.i) : P(id).ln);
   ST.LN = LN;
@@ -321,8 +321,9 @@
   ST.isSecret = (e) => !!(e.x && e.x.s);
 
   // ---- why something happened, and what came of it
-  ST.causes = (e) => (e.c || []).map((i) => ST.T.ei[i]).filter((x) => x);
-  ST.effects = (e) => ST.T.E.filter((x) => x.c && x.c.indexOf(e.i) >= 0);
+  // (x.cw, S15-B: a small thing it came of, shown for as long as the town remembers it.)
+  ST.causes = (e) => { const c = (e.c || []).map((i) => ST.T.ei[i]).filter((x) => x), w = e.x && e.x.cw ? ST.T.ei[e.x.cw] : null; if (w && c.indexOf(w) < 0) c.unshift(w); return c; };
+  ST.effects = (e) => ST.T.E.filter((x) => (x.c && x.c.indexOf(e.i) >= 0) || (x.x && x.x.cw === e.i));
   // The chain of causes, deepest first-cause last, each with the event it led to.
   ST.chain = (e, max) => { const out = [], seen = {}; seen[e.i] = 1; const walk = (x, d) => { if (d > (max || 7)) return; ST.causes(x).forEach((c) => { if (seen[c.i]) return; seen[c.i] = 1; out.push({ e: c, depth: d, par: x.i }); walk(c, d + 1); }); }; walk(e, 1); return out; };
 
@@ -1003,6 +1004,7 @@
         feed: [['How’s the herd?', 'Eating me out of house and home.'], ['Hay’s up again.', 'Dry summer. Everybody’s short.', c.m >= 6 && c.m <= 9], ['You get your seed in?', 'Waiting on the rain.', c.m === 3 || c.m === 4]],
         florist: [['Who are these for?', 'Don’t ask. I’m in trouble.'], ['Anniversary?', 'Twenty years. I’m getting the big ones.'], ['Sympathy flowers?', 'For the Lees. Saturday’s the service.']],
         thrift: [['Find anything?', 'A lamp nobody should own. I bought it.'], ['Is that my old coat?', 'It’s my coat now.'], ['Everything’s half off on Saturdays.', 'That’s why I’m here on Saturday.', c.dow === 6]],
+        trades: [['How long till you can come out?', 'How bad is it?'], ['Is that a normal noise for a pipe?', 'No noise is normal for a pipe.'], ['You did my mother’s roof.', 'Is it still up?', 1], ['What do I owe you?', 'Sit down first.']],
         dollar: [['Everything really a dollar?', 'Everything but the things you want.'], ['Didn’t think I’d see you in here.', 'Don’t tell anybody at the hardware store.'], ['Lines are long today.', 'They only run the one register.']],
         motel: [['Who’s staying out here?', 'Truckers, mostly. And a man selling encyclopedias.'], ['Vacancy sign’s been on all month.', 'It’s been on since 1987.']],
         cemetery: [['Didn’t expect to see you here.', 'I come on Sundays. Bring the flowers.'], ['Grass needs mowing.', 'I’ll tell the church.'], ['I talk to them, you know.', 'So do I. They’re good listeners.']],
@@ -1154,7 +1156,7 @@
   ST.headline = (e) => ST.text(e).replace(/\.$/, '').replace(/\. .*$/, '');
   // What a small-town paper would print: no secrets, and nothing that is a family's private business
   // (a loan paid back, a promise broken at home, someone dropped from a card game).
-  const PRIVATE = { partfail: 1, leftbroken: 1, saidorder: 1, notthesame: 1, tooknothing: 1, drawershort: 1, accused: 1, twohomes: 1, noticed2: 1, tippedback: 1, walkfriends: 1, misheard: 1, changedmind: 1, photo: 1, photodown: 1, landloan: 1, project: 1, firstcheck: 1, summerend: 1, funeral: 1, moment: 1, argue: 1, favor: 1, help: 1, told: 1, dropped: 1, loan: 1, repaid: 1, unpaid: 1, heirloom: 1, soldtruck: 1, fading: 1, low: 1, confront: 1, stayed: 1, slander: 1, feud: 1, broke: 1, will: 1, drinking: 1, relapse: 1, tight: 1, secondjob: 1, millrumor: 1, bill: 1, ultimatum: 1, soberyears: 1, gaveup: 1, saidflu: 1, sponsor: 1, joinedaa: 1, medbills: 1, sentfor: 1, cameback: 1, stayedaway: 1, regret: 1, caring: 1, soup: 1, nobodycame: 1, skipped: 1, casserole: 1, forbidden: 1, boycott: 1, miscarried: 1, stillborn: 1, toldparents: 1, leftschool: 1, grandmaraised: 1, adoptedout: 1, boyleft: 1, fostered: 1, calledoff: 1, awaywed: 1, awaybaby: 1, awaydiv: 1, awayjob: 1, awayill: 1, awaywid: 1, letter: 1, grounded: 1, ranoff: 1, pit: 1, firstkiss: 1, firstcar: 1, hardhouse: 1, leftwith: 1, steppedin: 1, gothelp: 1, wentback: 1, keys: 1, meals: 1, pastorvisit: 1, switched: 1, adopted: 1, worldpeace: 1, warhome: 1, pulledstrings: 1 };
+  const PRIVATE = { gotfixed: 1, fixedagain: 1, partfail: 1, leftbroken: 1, saidorder: 1, notthesame: 1, tooknothing: 1, drawershort: 1, accused: 1, twohomes: 1, noticed2: 1, tippedback: 1, walkfriends: 1, misheard: 1, changedmind: 1, photo: 1, photodown: 1, landloan: 1, project: 1, firstcheck: 1, summerend: 1, funeral: 1, moment: 1, argue: 1, favor: 1, help: 1, told: 1, dropped: 1, loan: 1, repaid: 1, unpaid: 1, heirloom: 1, soldtruck: 1, fading: 1, low: 1, confront: 1, stayed: 1, slander: 1, feud: 1, broke: 1, will: 1, drinking: 1, relapse: 1, tight: 1, secondjob: 1, millrumor: 1, bill: 1, ultimatum: 1, soberyears: 1, gaveup: 1, saidflu: 1, sponsor: 1, joinedaa: 1, medbills: 1, sentfor: 1, cameback: 1, stayedaway: 1, regret: 1, caring: 1, soup: 1, nobodycame: 1, skipped: 1, casserole: 1, forbidden: 1, boycott: 1, miscarried: 1, stillborn: 1, toldparents: 1, leftschool: 1, grandmaraised: 1, adoptedout: 1, boyleft: 1, fostered: 1, calledoff: 1, awaywed: 1, awaybaby: 1, awaydiv: 1, awayjob: 1, awayill: 1, awaywid: 1, letter: 1, grounded: 1, ranoff: 1, pit: 1, firstkiss: 1, firstcar: 1, hardhouse: 1, leftwith: 1, steppedin: 1, gothelp: 1, wentback: 1, keys: 1, meals: 1, pastorvisit: 1, switched: 1, adopted: 1, worldpeace: 1, warhome: 1, pulledstrings: 1 };
   // Towns saved before build 5 wrote the Milford game twice: as a game, and again as the rivalry. The game is the copy.
   // News from away and the letter or call that brought it are one story (S8-B): the smaller of the two is left out (the
   // news itself, when they weigh the same: the letter says what it was and who heard).

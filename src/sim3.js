@@ -38,6 +38,7 @@
     if (w.wet >= 4 && C.m >= 2 && C.m <= 5 && (!T.lastFlood || C.day - T.lastFlood > 1100) && ch(ST.wyWet(T) > 0 ? 0.015 + 0.075 * ST.wyWet(T) : 0.01)) flood(); // (S10-A, R72: a wet year floods, a dry one hardly ever)
     else if (w.k === 'snow' && C.m !== 2 && ch(0.012) && (!T.lastBliz || C.day - T.lastBliz > 600)) { blizzard(); bliz = true; }
     else if (w.k === 'storm' && C.m >= 3 && C.m <= 5 && ch(0.0022)) tornado();
+    else if (w.k === 'storm' && C.m >= 3 && C.m <= 7 && ch(1 / 30)) ST.hail(); // (hail or wind, S15-B, D96, sim17.js)
     // 16 inches or more, or a blizzard: the mill, the church and the shops close for the day (S4-A, T.flags.shut).
     if (bliz || (w.k === 'snow' && w.sf >= 16)) ST.shutDay(C.day);
   }
@@ -273,6 +274,7 @@
       if (pl.k !== 'farm' && b.staff.length) { let js = 0; b.staff.forEach((id) => { js += P(id).js || 40; }); f *= 0.94 + (js / b.staff.length) / 800; }
       if (owner) f *= 0.97 + owner.rep / 800 - owner.drink * 0.04;
       if (pl.k === 'farm') f *= (C.m >= 8 && C.m <= 10 ? 1.7 : C.m <= 1 || C.m === 11 ? 0.6 : 0.95) * ST.dryFarm(T, C);
+      if (pl.k === 'trades') f *= 0.9; // (its jobs in town come on top, b.rin: S15-B, D82, sim17.js)
       f *= ST.menuX(pl); // the dish a cook is known for, or the one from a box (S14-B, D64, sim16.js)
       if (ST.summerAt(pl.i)) f *= 1.04; // a student on for the summer (S9-B, R62)
       const net = Math.round(ref * (0.5 + 0.5 * Math.min(1, b.cap ? b.staff.length / b.cap : 1)) * f) + ST.shelfMonth(pl) /* the runs on its shelves (S14-B, D62) */, frt = ST.freight(pl, net), profit = net - need - frt;
@@ -316,6 +318,7 @@
       } else if (profit > 0 && b.cash > 14000 && b.red === 0 && b.cap < def.cap + 2 && ch(0.07)) b.cap++;
       if (pl.k === 'farm' && owner && !b.closed && pl.own === owner.id) ST.farmMonth(pl, owner); // what is owed on the land (S9-C, R52)
       if (owner && !b.closed && pl.k !== 'farm' && b.staff.length) ST.drawerMonth(pl, owner); // small amounts out of the drawer (S14-A, D67, sim16.js)
+      else if (!owner && b.short) { ST.kdel(b, 'short'); if (b.sus) ST.kdel(b, 'sus'); } // (run by a company now: nobody counts the drawer)
     });
   }
   function mill() {

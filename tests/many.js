@@ -176,9 +176,12 @@ if (BIG) {
 // S1-A (R2), checked as each event is made (a small one is forgotten in three weeks): every 'welcomed' comes from a
 // grown-up living next door to the newcomer, and an argument about the fence line, the dog or a parking spot is between
 // neighbours. The age bands (the owner's wish 11): no 'dating' made between someone 18 or over and someone under 18.
+const own15 = [[0, 0], [0, 0]];
 const nbBad = [], nbSeen = { welcomed: 0, nbtopic: 0, drifted: 0 };
 ST.HK.ev.push((e) => {
   if (!ST.T || ST.T.seed < 1000 || ST.T.seed >= 1000 + n) return;
+  // S15-B (D82): who opens a plumbing and heating shop, against who opens anything else: a gift for building shows.
+  if (e.k === 'opened' && e.x && e.x.type !== 'farm' && ST.tal && ST.P(e.w[0])) { const g = e.x.type === 'trades' ? 0 : 1; own15[g][0]++; if (ST.tal(ST.P(e.w[0])).some((t) => t[0] === 'building')) own15[g][1]++; }
   // S8-C (R45): nobody is behind the wheel after the keys were taken.
   if ((e.k === 'crash' || e.k === 'fender' || e.k === 'dui') && ST.P(e.w[0]) && ST.P(e.w[0]).nodrive) nbBad.push('town ' + ST.T.seed + ': ' + ST.text(e) + ' (no longer drives)');
   const a = ST.P(e.w[0]), b = e.w.length > 1 ? ST.P(e.w[1]) : null; if (!a || !b) return;
@@ -209,6 +212,8 @@ for (let seed = 1000; seed < 1000 + n; seed++) {
   catch (e) { fail('town ' + seed + ' broke on ' + ST.dateStr(ST.T.day) + ': ' + e.message); }
 }
 console.log(n + ' towns founded, played for two years, and checked.');
+if (own15[0][0]) console.log('Trades shops opened: ' + own15[0][0] + ', ' + own15[0][1] + ' by somebody with a gift for building; other shops ' + own15[1][0] + ', ' + own15[1][1] + '.');
+if (own15[0][0] >= 20 && !(own15[0][1] / own15[0][0] > own15[1][1] / own15[1][0])) fail('a gift for building does not show in who opens a trades shop (S15-B, D82)');
 nbBad.slice(0, 5).forEach((m) => fail(m)); if (nbBad.length > 5) fail((nbBad.length - 5) + ' more like that');
 if (n >= 40 && (nbSeen.welcomed < 20 || nbSeen.nbtopic < 5)) fail('next door hardly happened in ' + n + ' towns: ' + nbSeen.welcomed + ' welcomes, ' + nbSeen.nbtopic + ' fence, dog and parking arguments');
 console.log('Next door (S1-A): ' + nbSeen.welcomed + ' welcomes and ' + nbSeen.nbtopic + ' fence, dog and parking arguments, all between neighbours; ' + nbSeen.drifted + ' teen couples drifted apart at 18.');

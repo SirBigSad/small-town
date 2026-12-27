@@ -1102,6 +1102,7 @@
     let type = need.length ? need[0] : opts[ri(Math.min(opts.length, 5))];
     const lastK = p.last && T.L[p.last.pl] ? T.L[p.last.pl].k : '';
     if (D.NEWBIZ.indexOf(lastK) >= 0 && !have[lastK]) type = lastK; // their old line of work, if it is a Main St one
+    else if (!need.length && !have.trades && ch(ST.tradesFor(p))) type = 'trades'; // (somebody good with their hands: S15-B, D82, sim17.js)
     const put = Math.round(h.sav * 0.7 * share), sk = kid ? null : ST.stake(p, h, put); ST.mv('h', h, 'out', null, put - (sk ? sk.amt : 0), 'newshop');
     const old = lot.n;
     ST.openBiz(lot, type, p, put);

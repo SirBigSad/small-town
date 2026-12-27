@@ -148,9 +148,10 @@
     feed: { label: 'feed store', cap: 2, up: 700, roles: ['clerk', 'loader'], own: (n) => n + ' Feed & Seed' },
     pharmacy: { label: 'pharmacy', cap: 2, up: 900, roles: ['pharmacy tech', 'clerk'], own: (n) => n + ' Drug' },
     motel: { label: 'motel', cap: 2, up: 800, roles: ['desk clerk', 'housekeeper'], fixed: ['The Creekside Inn', 'Starlite Motel'] },
-    dollar: { label: 'dollar store', cap: 3, up: 1200, roles: ['cashier', 'stocker', 'cashier'], fixed: ['Dollar Barn'] }
+    dollar: { label: 'dollar store', cap: 3, up: 1200, roles: ['cashier', 'stocker', 'cashier'], fixed: ['Dollar Barn'] },
+    trades: { label: 'plumbing and heating shop', cap: 2, up: 500, roles: ['plumber', 'roofer'], own: (n) => n + ' Plumbing & Heating' } // (S15-B, D82: who fixes the town's houses, sim17.js)
   };
-  D.NEWBIZ = ['bakery', 'salon', 'alley', 'pizza', 'florist', 'thrift', 'cafe', 'feed', 'pharmacy', 'motel', 'diner', 'bar', 'grocery', 'hardware', 'garage'];
+  D.NEWBIZ = ['bakery', 'salon', 'alley', 'pizza', 'florist', 'thrift', 'cafe', 'feed', 'pharmacy', 'motel', 'diner', 'bar', 'grocery', 'hardware', 'garage', 'trades'];
   // Daybooks (PLAN-REAL S1.5-B, D111): the columns a place keeps in its books, by place kind; every kind has the base
   // columns (regular visits from the slot index, staff on, money in, money out, whole sim dollars). Later stages add
   // columns at the end, never remove one, and an old line reads a missing column as 0. MAX: columns that fold by their
@@ -159,18 +160,20 @@
   D.DBMAX = { s: 1, d: 1, b: 1 };
   // Shops and farms (S14-A, D60) also keep what the money went on: goods, wages, power, loan payments, what the owner took,
   // (by its largest) what is owed on the place, and from S14-B the price board (b, 100 = ordinary prices; by its highest). What is left of 'o' is upkeep, insurance and taxes.
-  ['diner', 'bar', 'grocery', 'hardware', 'garage', 'farm', 'bakery', 'salon', 'alley', 'pizza', 'florist', 'thrift', 'cafe', 'feed', 'pharmacy', 'motel', 'dollar'].forEach((k) => { D.DB[k] = ['v', 's', 'i', 'o', 'g', 'w', 'p', 'l', 't', 'd', 'b']; });
+  ['diner', 'bar', 'grocery', 'hardware', 'garage', 'farm', 'bakery', 'salon', 'alley', 'pizza', 'florist', 'thrift', 'cafe', 'feed', 'pharmacy', 'motel', 'dollar', 'trades'].forEach((k) => { D.DB[k] = ['v', 's', 'i', 'o', 'g', 'w', 'p', 'l', 't', 'd', 'b']; });
   // [how much of a sale is the cost of the goods, how much of the upkeep (D.BIZ up) is the power bill].
-  D.BOOKS = { diner: [.32, .4], bar: [.35, .3], grocery: [.7, .35], hardware: [.55, .25], garage: [.35, .25], farm: [.3, .1], bakery: [.3, .45], salon: [.12, .3], alley: [.15, .45], pizza: [.3, .4], florist: [.45, .3], thrift: [.1, .3], cafe: [.3, .35], feed: [.62, .2], pharmacy: [.62, .2], motel: [.08, .45], dollar: [.62, .3] };
+  D.BOOKS = { diner: [.32, .4], bar: [.35, .3], grocery: [.7, .35], hardware: [.55, .25], garage: [.35, .25], farm: [.3, .1], bakery: [.3, .45], salon: [.12, .3], alley: [.15, .45], pizza: [.3, .4], florist: [.45, .3], thrift: [.1, .3], cafe: [.3, .35], feed: [.62, .2], pharmacy: [.62, .2], motel: [.08, .45], dollar: [.62, .3], trades: [.3, .15] };
   // Opening hours (S14-A, D67): [opens, shuts, the days of the week it is open (bit d, Sunday 0), Sundays]. Sundays: 0 shut,
   // 1 by the owner and the years (D.ERA sunday), 2 open unless the owner is old-fashioned, 3 open, 4 once the town votes
   // Sunday sales in. ST.shopDays and ST.roster (sim16.js) read it; the kinds not here keep ST.OPEN (sim5.js).
   D.HOURS = { diner: [5, 20, 126, 2], bar: [15, 25, 126, 4], grocery: [7, 20, 126, 1], hardware: [8, 17, 126, 1], garage: [8, 17, 126, 0], bakery: [6, 14, 124, 1], salon: [9, 17, 124, 0], alley: [16, 23, 126, 1], pizza: [11, 22, 126, 1],
-    florist: [9, 17, 126, 0], thrift: [9, 17, 124, 0], cafe: [6, 15, 126, 1], feed: [8, 17, 126, 0], pharmacy: [9, 18, 126, 1], motel: [8, 20, 126, 3], dollar: [8, 20, 126, 3] };
+    florist: [9, 17, 126, 0], thrift: [9, 17, 124, 0], cafe: [6, 15, 126, 1], feed: [8, 17, 126, 0], pharmacy: [9, 18, 126, 1], motel: [8, 20, 126, 3], dollar: [8, 20, 126, 3], trades: [7, 17, 62, 0] };
   // The parts of a house (S15-A, D81): [name, shortest and longest life in years, what a new one costs (sim dollars), how much
   // of the house's condition hangs on it, the skill that fixes it]. The order is the order of l.pt (sim17.js).
   D.PARTS = [['roof', 20, 25, 2400, 20, 'wood'], ['furnace', 18, 25, 1400, 14, 'engine'], ['wiring', 40, 60, 1800, 14, 'engine'], ['plumbing', 40, 60, 1600, 14, 'engine'],
     ['paint', 7, 10, 600, 16, 'wood'], ['porch', 25, 35, 900, 10, 'wood'], ['windows', 30, 40, 1100, 12, 'wood']];
+  // Where the crews come from after a storm (S15-B, D96).
+  D.CREWS = ['Texas', 'Oklahoma', 'Georgia', 'Florida', 'Missouri'];
   // What was being built in each year: [from, the kind of house, fewest and most bedrooms].
   D.HSTYLE = [[1900, 'an old two-story', 3, 4], [1916, 'a bungalow', 2, 3], [1931, 'a Cape', 2, 3], [1946, 'a ranch', 2, 3], [1965, 'a split-level', 3, 4], [1982, 'a two-story', 3, 4], [2005, 'a two-story with a big garage', 3, 4]];
   // What is on the shelves (S14-B, D62): [key, name, the last one of it, price in 1990 dollars, sold a month in a town of 300,
@@ -222,7 +225,7 @@
     bank: { roles: ['bank manager', 'teller', 'teller'] },
     paper: { roles: ['editor', 'reporter'] } // (S11-B, R80: the Ledger pays its own two, never the town: ST.townPaid)
   };
-  D.WAGE = { owner: 2000, 'line worker': 2600, machinist: 3100, foreman: 3700, 'office clerk': 2400, cook: 2000, server: 1700, bartender: 1900, cashier: 1700, stocker: 1700, butcher: 2400, clerk: 1800, mechanic: 2600, farmhand: 1900, baker: 1900, 'counter help': 1600, stylist: 1900, driver: 1600, barista: 1600, loader: 1800, 'pharmacy tech': 2500, 'desk clerk': 1700, housekeeper: 1600, principal: 4200, teacher: 3200, coach: 3300, janitor: 2100, doctor: 7000, nurse: 3400, receptionist: 2000, 'police chief': 4000, deputy: 3000, pastor: 2500, secretary: 1900, 'town clerk': 2600, 'road crew': 2500, librarian: 2300, 'bank manager': 4500, teller: 2200, editor: 2600, reporter: 2100, 'summer help': 240 };
+  D.WAGE = { owner: 2000, 'line worker': 2600, machinist: 3100, foreman: 3700, 'office clerk': 2400, cook: 2000, server: 1700, bartender: 1900, cashier: 1700, stocker: 1700, butcher: 2400, clerk: 1800, plumber: 2600, roofer: 2300, mechanic: 2600, farmhand: 1900, baker: 1900, 'counter help': 1600, stylist: 1900, driver: 1600, barista: 1600, loader: 1800, 'pharmacy tech': 2500, 'desk clerk': 1700, housekeeper: 1600, principal: 4200, teacher: 3200, coach: 3300, janitor: 2100, doctor: 7000, nurse: 3400, receptionist: 2000, 'police chief': 4000, deputy: 3000, pastor: 2500, secretary: 1900, 'town clerk': 2600, 'road crew': 2500, librarian: 2300, 'bank manager': 4500, teller: 2200, editor: 2600, reporter: 2100, 'summer help': 240 };
   D.COLLEGE = { doctor: 1, teacher: 1, principal: 1, pastor: 1, nurse: 1, 'bank manager': 1, coach: 1, librarian: 1 };
 
   D.DEATHS_OLD = ['a heart attack', 'cancer', 'a stroke', 'pneumonia', 'heart failure', 'in their sleep'];
@@ -363,6 +366,7 @@
       tv: [[1966, .1], [1980, .9]], cable: [[1980, 0], [1995, .7]], pc: [[1985, 0], [2005, .8]], net: [[1995, 0], [2010, .9]], cell: [[1998, 0], [2012, .95]], smart: [[2008, 0], [2018, .9]], party: [[1966, .5], [1980, 0]],
       bigbox: [[1988, 0], [1996, 1]], chain: [[1995, 0], [2010, 1]], online: [[2005, 0], [2022, 1]],
       sunday: [[1966, .1], [2000, .7]], // how likely a shop opens on Sundays (S14-A, D67)
+      ins: [[1966, .55], [1980, .68], [1995, .8], [2010, .85], [2026, .7]], // how many houses are insured against a storm (S15-B, D96)
       lottery: [[1984, 0], [1985, 1]], pills: [[1995, 0], [2000, 1], [2020, .6]], meth: [[1996, 0], [1997, 1], [2015, 1], [2016, 0]],
       consol: [[1980, 0], [2010, 1]], hosp: [[1960, 0], [1975, 1]], amb: [[1966, .6], [1975, .8], [1990, 1], [2010, 1.2]], road: [[1966, 1]],
       land: [[1966, 1], [1973, 1.3], [1981, 2.3], [1987, 1.1], [1995, 1.3], [2005, 1.8], [2013, 2.8], [2020, 2.6], [2026, 2.7]],
@@ -538,6 +542,7 @@
     clinic: { open: 0.6, like: { health: 1, family: 0.8 }, ever: ['knees', 'kids'] },
     hardware: { open: 0.9, like: { money: 0.8, weather: 0.9, trouble: 0.6 }, ever: ['fix', 'truck'] },
     garage: { open: 0.9, like: { sport: 0.9, work: 0.8, trouble: 0.8 }, ever: ['truck', 'team'] },
+    trades: { open: 0.8, like: { money: 0.8, weather: 0.9 }, ever: ['fix', 'prices'] },
     feed: { open: 0.9, like: { weather: 1.2, money: 0.9 }, ever: ['garden', 'fix'] },
     church: { open: 0.7, like: { death: 1, family: 1, wed: 1, health: 0.9 }, ever: ['supper', 'kids'] },
     cemetery: { open: 0.5, like: { death: 1 }, ever: [] },

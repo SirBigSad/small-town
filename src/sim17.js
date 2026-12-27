@@ -1,5 +1,6 @@
 // Small Town: homes and what is in them (PLAN-REAL S15). S15-A: a house made of seven parts that wear out, break and get
-// fixed or don't (D81), the cold snap, and a fire from the spark to what was saved (D95).
+// fixed or don't (D81), the cold snap, and a fire from the spark to what was saved (D95). S15-B: who fixes it and how well
+// (D82), hail and wind, the adjuster and the crews who come after (D96).
 // The simulation reads this. Any change here changes towns: raise ST.SIM.
 (function (ST) {
   'use strict';
@@ -23,6 +24,11 @@
     v = LC.a[li] = []; for (let i = 0; i < N; i++) v.push(D.PARTS[i][1] + ST.hashK(T.seed, li, 'part', i) * (D.PARTS[i][2] - D.PARTS[i][1]));
     return v;
   };
+  // A part somebody fixed lasts as well as the work was done (S15-B, D82): l.pf, at most one row a part, [part, who (-1 a man
+  // from Milford, -2 a crew from out of state), the day, how well 0-100]; its life is that of the part x (0.5 + quality / 200).
+  const pfOf = ST.partFix = (l, i) => { const a = l.pf; if (a) for (let n = 0; n < a.length; n++) if (a[n][0] === i) return a[n]; return null; };
+  const LN = [0, 0, 0, 0, 0, 0, 0];
+  const lifeNow = (T, l) => { const b = lives(T, l.i), a = l.pf; if (!a) return b; for (let i = 0; i < N; i++) LN[i] = b[i]; for (let n = 0; n < a.length; n++) LN[a[n][0]] *= 0.5 + a[n][3] / 200; return LN; }; // (read at once: the next house uses the same list)
   const yNow = (C) => C.y + C.m / 12;
   const isBr = (br, i) => { if (br) for (let n = 0; n < br.length; n++) if (br[n][0] === i) return br[n]; return null; };
   // The condition the parts add up to, 0 to 100: a part takes off more the nearer it is to its last year, and most once it
@@ -32,7 +38,7 @@
     for (let i = 0; i < N; i++) { const x = Math.max(0, now - pt[i]) / lf[i]; w += D.PARTS[i][4] * (isBr(br, i) ? 1.5 : x >= 1 ? 1 : x * x); }
     return w > 100 ? 0 : 100 - w;
   };
-  ST.partsCd = (T, l, C) => cdOfParts(l.pt, l.br, lives(T, l.i), yNow(C));
+  ST.partsCd = (T, l, C) => cdOfParts(l.pt, l.br, lifeNow(T, l), yNow(C));
   // The year a house on a founding lot went up (nobody wrote it down): before the mill came.
   const oldYb = (T, l) => 1900 + Math.floor(ST.hashK(T.seed, l.i, 'built') * 41);
   // When each part of an older house was last new, from its lot (no dice). cd: a condition the parts should add up to.
@@ -47,13 +53,13 @@
     ST.kset(l, 'yb').yb = old ? oldYb(T, l) : y; ST.kset(l, 'pt').pt = old ? oldParts(T, l, y) : [y, y, y, y, y, y, y];
     ST.kset(l, 'cd').cd = old ? Math.round(cdOfParts(l.pt, null, lives(T, l.i), y)) : 95;
   };
-  ST.noHouse = (l) => { ['yb', 'pt', 'br', 'add', 'sd', 'pe'].forEach((k) => ST.kdel(l, k)); };
+  ST.noHouse = (l) => { ['yb', 'pt', 'br', 'add', 'sd', 'pe', 'pf'].forEach((k) => ST.kdel(l, k)); };
   const beds = (T, l) => { let s = D.HSTYLE[0]; for (let i = 1; i < D.HSTYLE.length; i++) if (l.yb >= D.HSTYLE[i][0]) s = D.HSTYLE[i]; return s[2] + Math.floor(ST.hashK(T.seed, l.i, 'beds') * (s[3] - s[2] + 1)) + (l.add || 0); };
   // The whole house as it stands: { yb, style, beds, parts: [{ k, i, y, age, life, due, br, orig }] }. Pure.
   ST.house = (l, day) => {
     const T = ST.T; if (!l || l.k !== 'home' || !l.pt) return null;
-    const c = ST.ymd(day == null ? T.day : day), now = c.y + c.m / 12, lf = lives(T, l.i); let st = D.HSTYLE[0]; D.HSTYLE.forEach((s) => { if (l.yb >= s[0]) st = s; });
-    return { yb: l.yb, style: st[1], beds: beds(T, l), add: l.add || 0, parts: D.PARTS.map((p, i) => ({ k: p[0], i: i, y: l.pt[i], age: Math.max(0, c.y - l.pt[i]), life: lf[i], due: now - l.pt[i] > lf[i] - 1, br: isBr(l.br, i), orig: l.pt[i] <= l.yb })) };
+    const c = ST.ymd(day == null ? T.day : day), now = c.y + c.m / 12, lf = lifeNow(T, l).slice(); let st = D.HSTYLE[0]; D.HSTYLE.forEach((s) => { if (l.yb >= s[0]) st = s; });
+    return { yb: l.yb, style: st[1], beds: beds(T, l), add: l.add || 0, parts: D.PARTS.map((p, i) => ({ k: p[0], i: i, y: l.pt[i], age: Math.max(0, c.y - l.pt[i]), life: lf[i], due: now - l.pt[i] > lf[i] - 1, br: isBr(l.br, i), fx: pfOf(l, i), orig: l.pt[i] <= l.yb })) };
   };
   // More than one and a half people to a room, the front room counted: grandmother is on the couch. Pure.
   ST.crowded = (h) => { if (h.m.length < 5 || h.pl < 0) return false; const T = ST.T, l = T.L[h.pl]; return l.k === 'home' && !!l.pt && h.m.length > 1.5 * (beds(T, l) + 1); };
@@ -76,9 +82,18 @@
     for (let i = T.E.length - 1, n = 0; i >= 0 && n < 3000; i--, n++) { const e = T.E[i]; if (e.m >= 2 && e.k !== 'loandenied' && e.w.some((id) => h.m.indexOf(id) >= 0)) return e.i; }
     return T.foundEv;
   };
+  // The work somebody did last goes again within two years (D82): the owner thinks less of whoever did it.
+  const AGAIN = 730;
+  const again = (T, h, l, i, ad, f, c, x, hr) => {
+    const q = f[1] >= 0 ? P(f[1]) : null, y = { pt: i, y: l.pt[i], by: f[1] < 0 ? f[1] : here(q) ? 0 : -3 }; if (x.sn) y.sn = x.sn;
+    if (!ST.coarse) for (let n = T.E.length - 1; n >= 0 && T.E[n].d >= f[2]; n--) { const e = T.E[n]; if (e.k === 'gotfixed' && e.p === l.i && e.x.pt === i) { y.cw = e.i; break; } }
+    if (q && q !== ad && here(q)) { ST.bump1(ad, q, -10, -8); const s = shopOf(T); if (s && q.job && q.job.pl === s.i) s.biz.q = Math.max(10, s.biz.q - 2); }
+    return ev('fixedagain', q && q !== ad && here(q) ? [ad.id, q.id] : [ad.id], { m: 1, p: l.i, h: hr, c: c, x: y, f: -1 });
+  };
   // A part gives out. o: { c: the cold snap, m, x }.
   const fail = (T, h, l, i, ad, o) => {
-    const x = Object.assign({ pt: i, y: l.pt[i] }, l.pt[i] <= l.yb ? { o: 1 } : null, o.x), e = ev('partfail', [ad.id], { m: o.m || 1, p: l.i, h: o.h, c: [o.c > 0 ? o.c : cameBy(T, h, l)], x: x, f: -1 });
+    const x = Object.assign({ pt: i, y: l.pt[i] }, l.pt[i] <= l.yb ? { o: 1 } : null, o.x), f = l.pf && !x.hl ? pfOf(l, i) : null, c = [o.c > 0 ? o.c : cameBy(T, h, l)];
+    const e = f && ST.C.day - f[2] < AGAIN ? again(T, h, l, i, ad, f, c, x, o.h) : ev('partfail', [ad.id], { m: o.m || 1, p: l.i, h: o.h, c: c, x: x, f: -1 });
     const b = [i, ST.C.day, e, 0]; if (!l.br) ST.kset(l, 'br').br = []; l.br.push(b); return b;
   };
   // A new part: the house looks better for it at once.
@@ -88,42 +103,126 @@
   };
   // The council has the worst of a house put right (eyesoreDone, sim7.js): the n parts furthest gone.
   ST.houseRedo = (l, n) => {
-    const T = ST.T, lf = lives(T, l.i), now = yNow(ST.C);
-    [0, 1, 2, 3, 4, 5, 6].map((i) => [i, isBr(l.br, i) ? 9 : (now - l.pt[i]) / lf[i]]).sort((a, b) => b[1] - a[1] || a[0] - b[0]).slice(0, n).forEach((x) => renew(T, l, x[0]));
+    const T = ST.T, lf = lifeNow(T, l), now = yNow(ST.C);
+    [0, 1, 2, 3, 4, 5, 6].map((i) => [i, isBr(l.br, i) ? 9 : (now - l.pt[i]) / lf[i]]).sort((a, b) => b[1] - a[1] || a[0] - b[0]).slice(0, n).forEach((x) => { renew(T, l, x[0]); kept(l, x[0], -1, 75); });
   };
-  // The work is paid for: a bit under half goes over the hardware store's counter.
-  const paidWork = (T, cost) => { const hw = ST.firstLot('hardware'); if (hw && hw.biz && !hw.biz.closed) { ST.mv('in', null, 'b', hw, cost * 0.45, 'repairs'); ST.kset(hw.biz, 'rin').rin = (hw.biz.rin || 0) + Math.round(cost * 0.45); X.shopIn(hw, cost * 0.45); } else T.leak += cost * 0.45; };
-  const DIDT = ['{0} put a new roof on the house.', '{0} had a new furnace put in.', '{0} had the house rewired.', '{0} got the pipes done.', '{0} had the house painted. It was time.', '{0} rebuilt the front porch.', '{0} put in new windows.'];
-  const DIDH = ['{0} put a new roof on the house with {0h} own two hands.', '{0} got a new furnace going without calling anybody.', '{0} rewired the house, one room at a time.', '{0} spent the weekend under the sink, and the pipes hold.', '{0} painted the house. It took all week.', '{0} rebuilt the front porch with {0h} own two hands.', '{0} put in new windows, one a night.'];
-  const handyIn = (h, i, over) => { const s = D.PARTS[i][5]; for (let n = 0; n < h.m.length; n++) { const q = P(h.m[n]); if (q.hb && q.hb[s] > over && age(q) >= 16 && age(q) < 72) return q; } return null; };
+  // ---------- Who fixes it (D82) ----------
+  // A broken part is fixed by somebody with a name: whoever at home is good at it (hobby skill over 50), family in another
+  // house, a next-door neighbor who likes them (both a favor owed), the town's plumbing and heating shop (a 'trades' shop:
+  // they go on its list), a side shop in somebody's yard, or a man from Milford. How well they do it is kept with the part.
+  const kept = (l, i, who, q) => { const v = [i, who, ST.C.day, Math.round(q)], a = l.pf || (ST.kset(l, 'pf').pf = []); for (let n = 0; n < a.length; n++) if (a[n][0] === i) { a[n] = v; return; } a.push(v); };
+  const hasBuild = (p) => ST.tal(p).some((t) => t[0] === 'building');
+  const ROLE = (i) => (D.PARTS[i][5] === 'engine' ? 'plumber' : 'roofer');
+  const skillOf = (p, i) => Math.min(100, Math.max((p.hb && p.hb[D.PARTS[i][5]]) || 0, p.job && p.job.role === ROLE(i) ? p.js || 40 : 0) + (p.tl > 40 && hasBuild(p) ? 10 : 0));
+  const shopOf = ST.tradesShop = (T) => { for (let i = 0; i < T.L.length; i++) { const l = T.L[i]; if (l.k === 'trades' && l.biz && !l.biz.closed) return l; } return null; };
+  // How likely somebody opening a shop makes it this one: good with their hands, more so with a gift for building (D14).
+  ST.tradesFor = (p) => (0.15 + (p.hb && Math.max(p.hb.wood || 0, p.hb.engine || 0) > 45 ? 0.3 : 0)) * (hasBuild(p) ? (p.tl > 60 ? 3 : 2) : 1);
+  // Everybody who works there and is up to it today: the owner and the crew. The plumber does the heat, the lights and the
+  // water, the roofer what is made of wood; whoever is better at it otherwise.
+  const crewOf = (l) => { const a = l.biz.staff.map(P); if (l.own >= 0) a.unshift(P(l.own)); return a.filter((p) => here(p) && !p.jail && !p.ill); };
+  const proQ = (p, i) => Math.max(p.js || 40, skillOf(p, i));
+  const workerFor = (l, i) => { let b = null, bv = -1; crewOf(l).forEach((p) => { const v = proQ(p, i) + (p.job && p.job.role === ROLE(i) ? 25 : 0); if (v > bv) { bv = v; b = p; } }); return b; };
+  ST.tradesWorker = workerFor;
+  // The parts (a bit under half the price) go over the hardware store's counter; the work is paid to whoever does it.
+  // from: the household that pays, or null for the bank.
+  const pay1 = (from, amt, why) => { if (from) ST.mv('h', from, 'out', null, amt, 'repairs'); else ST.bankIn(-amt); };
+  const partsPaid = (T, from, v) => { pay1(from, v); const hw = ST.firstLot('hardware'); if (hw && hw.biz && !hw.biz.closed) { ST.mv('in', null, 'b', hw, v, 'repairs'); ST.kset(hw.biz, 'rin').rin = (hw.biz.rin || 0) + v; X.shopIn(hw, v); } else T.leak += v; };
+  const workPaid = (T, from, v, shop, hh) => {
+    if (shop) { if (from) ST.mv('h', from, 'b', shop, v, 'repairs'); else { ST.bankIn(-v); ST.mv('in', null, 'b', shop, v, 'repairs'); } ST.kset(shop.biz, 'rin').rin = (shop.biz.rin || 0) + v; X.shopIn(shop, v); }
+    else if (hh) { if (from) ST.mv('h', from, 'h', hh, v, 'repairs'); else { ST.bankIn(-v); ST.mv('in', null, 'h', hh, v, 'repairs'); } }
+    else { pay1(from, v); T.leak += v; }
+  };
+  const priceOf = (i) => { const c = Math.round(D.PARTS[i][3] * (0.85 + rnd() * 0.3) / 50) * 50; return [Math.round(c * 0.45), c - Math.round(c * 0.45)]; }; // [the parts, the work]
+  // Fixed: who (a person, or -1, -2), how ('own', 'kin', 'nb', 'shop', 'side', 'mil', 'crew'), how well. The failure is kept
+  // as a weak cause (x.cw: shown while it is remembered, never kept for this).
+  const fixed = (T, h, l, b, ad, who, how, q, st) => {
+    const i = b[0], pe = b[2], p = who && who.id != null ? who : null, x = { pt: i, by: how }; if (okE(T, pe)) x.cw = pe; if (st) x.st = st;
+    renew(T, l, i); kept(l, i, p ? p.id : who, q);
+    const e = ev('gotfixed', !p ? [ad.id] : how === 'own' ? [p.id] : [ad.id, p.id], { m: 1, p: l.i, c: [cameBy(T, h, l)], x: x, f: 1 });
+    if (how === 'kin' || how === 'nb') { X.owe(p, ad, e); ST.bump(ad, p, 4, 4); }
+    return e;
+  };
+  // At home, whoever has the hands for it.
+  const handyIn = (h, i, over) => { let b = null, bv = over; for (let n = 0; n < h.m.length; n++) { const q = P(h.m[n]), v = skillOf(q, i); if (v > bv && age(q) >= 16 && age(q) < 72 && here(q)) { bv = v; b = q; } } return b; };
+  // Family in another house first (a brother-in-law counts), else a next-door neighbor who likes them.
+  const helper = (T, h, ad, i) => {
+    const able = (q, over) => here(q) && q.hh !== h.i && !q.jail && !q.ill && age(q) >= 18 && age(q) < 70 && skillOf(q, i) > over, sp = ad.sp >= 0 && here(P(ad.sp)) ? P(ad.sp) : null;
+    let b = null, bv = 0;
+    for (let n = 0; n < T.live.length; n++) {
+      const q = T.P[T.live[n]]; if (!q.hb || q.hh === h.i || !able(q, 50)) continue;
+      if (!ST.kin(ad, q) && !(sp && ST.kin(sp, q))) continue; if (ST.aff(q, ad) < -5 || ST.aff(ad, q) < -5) continue;
+      const v = skillOf(q, i) + ST.aff(q, ad); if (!b || v > bv) { bv = v; b = q; }
+    }
+    if (b) return [b, 'kin'];
+    const nb = ST.nbAdults(ad); for (let n = 0; n < nb.length; n++) { const q = nb[n]; if (!able(q, 40) || !(ST.aff(q, ad) > 20)) continue; const v = skillOf(q, i) + ST.aff(q, ad); if (!b || v > bv) { bv = v; b = q; } }
+    return b ? [b, 'nb'] : null;
+  };
+  const sideOf = (T, i) => { const w = D.PARTS[i][5] === 'engine' ? ST.SIDEK.engine : ST.SIDEK.wood; for (let n = 0; n < T.L.length; n++) { const s = T.L[n].side; if (s && s.k === w && here(P(s.by)) && !P(s.by).ill) return P(s.by); } return null; };
   // What gets looked at first: heat, water, the roof, the wiring, then what only shows.
-  const FIRST = [FURN, PIPE, ROOF, WIRE, 5, 6, 4];
-  // One broken part a month gets its chance. Paid out of what is put by (the family then lives on less until it is made
-  // up: h.fix, X.hhMoney, sim4.js), or somebody who owes a favor comes over, or the bank is asked, or it is left.
+  const FIRST = [FURN, PIPE, ROOF, WIRE, 5, 6, 4], WLMAX = 12;
+  const onList = (s, h, i) => { const w = s && s.biz.wl; if (w) for (let n = 0; n < w.length; n++) if (w[n][0] === h.i && w[n][1] === i) return w[n]; return null; };
+  // Somebody comes and is paid for all of it: the shop's list (now: the bank's money is in hand, so they come first), a side
+  // shop, else a man from Milford. Returns false when the list is full and nobody else will come this month.
+  const hire = (T, h, l, b, ad, from, pr, now) => {
+    const i = b[0], s = shopOf(T), w = s ? workerFor(s, i) : null, own = from && from === h;
+    if (s && w && !now && w.hh !== h.i) {
+      const wl = s.biz.wl || []; if (wl.length < WLMAX) { wl.push([h.i, i, ST.C.day]); ST.kset(s.biz, 'wl').wl = wl; return true; }
+      // The list is full, after a storm: a crew from out of state takes the job, cheap and quick, or they wait.
+      if (!ch(0.35)) return false; const st = ST.pick(D.CREWS), c = Math.round((pr[0] + pr[1]) * 0.7); partsPaid(T, from, Math.round(c * 0.3)); workPaid(T, from, c - Math.round(c * 0.3)); if (own) ST.kset(h, 'fix').fix = (h.fix || 0) + c;
+      fixed(T, h, l, b, ad, -2, 'crew', 25 + ri(21), st); return true;
+    }
+    const sd = s && w && now ? null : sideOf(T, i), sh = sd ? HH(sd) : null; partsPaid(T, from, pr[0]);
+    if (s && w && now) { workPaid(T, from, pr[1], s); fixed(T, h, l, b, ad, w, 'shop', proQ(w, i)); }
+    else if (sd && sh && sh !== h) { workPaid(T, from, pr[1], null, sh); fixed(T, h, l, b, ad, sd, 'side', Math.max(35, skillOf(sd, i))); }
+    else { workPaid(T, from, pr[1]); fixed(T, h, l, b, ad, -1, 'mil', 60 + ri(36)); }
+    if (own && !now) ST.kset(h, 'fix').fix = (h.fix || 0) + pr[0] + pr[1];
+    return true;
+  };
+  // Tuesdays: each of the crew takes one job off the list. Who goes first: family, the same church, the ones with the money
+  // in hand, whoever they like, and a house with no heat in the cold or no water.
+  ST.hook('day', (C) => {
+    if (C.dow !== 2) return; const T = ST.T, s = shopOf(T); if (!s || !s.biz.wl || !s.biz.wl.length) return;
+    const boss = s.own >= 0 ? P(s.own) : null, crew = crewOf(s), at = (w) => { const h = T.H[w[0]]; return h && !h.gone && h.pl >= 0 && h.m.length && T.L[h.pl].k === 'home' ? T.L[h.pl] : null; };
+    const L = s.biz.wl.filter((w) => { const l = at(w); return l && l.br && isBr(l.br, w[1]); });
+    const go = X.ranked(L, (w) => { const h = T.H[w[0]], a = ST.adults(h)[0]; if (!a) return -99; return (boss ? (ST.kin(boss, a) ? 30 : 0) + (ST.cgOf(boss) >= 0 && ST.cgOf(boss) === ST.cgOf(a) ? 10 : 0) + ST.aff(boss, a) / 2 : 0) + (h.sav > 4000 ? 10 : 0) + (w[1] === PIPE || (w[1] === FURN && COLD[C.m]) ? 25 : 0) + (C.day - w[2]) / 2; }, 15).slice(0, crew.length);
+    go.forEach((w) => {
+      L.splice(L.indexOf(w), 1); const h = T.H[w[0]], l = at(w), i = w[1], b = isBr(l.br, i), ad = ST.adults(h)[0], k = workerFor(s, i); if (!ad || !k) return;
+      const lh = h.own ? h : ST.lordHH(l, h), pr = priceOf(i); if (lh && lh.sav < pr[0] + pr[1]) return; // (it can't be paid for any longer: off the list)
+      partsPaid(T, lh, pr[0]); workPaid(T, lh, pr[1], s); if (h.own) ST.kset(h, 'fix').fix = (h.fix || 0) + pr[0] + pr[1];
+      fixed(T, h, l, b, ad, k, 'shop', proQ(k, i));
+    });
+    if (L.length) s.biz.wl = L; else ST.kdel(s.biz, 'wl');
+  });
+  { const c0 = ST.closeBiz; ST.closeBiz = (pl, causes, kind, red) => { if (pl.biz && pl.biz.wl) ST.kdel(pl.biz, 'wl'); return c0(pl, causes, kind, red); }; } // (a list goes with its shop)
+
+  // One broken part a month gets its chance. The work is paid out of what is put by (the family then lives on less until it
+  // is made up: h.fix, X.hhMoney, sim4.js), or somebody who owes a favor comes over, or the bank is asked, or it is left.
   const mend = (T, h, l, ad) => {
-    let b = null; for (let n = 0; n < N && !b; n++) b = isBr(l.br, FIRST[n]); if (!b) return;
-    const i = b[0], fresh = b[1] >= ST.C.day - 31, need = i <= PIPE, hand = handyIn(h, i, 55), cost = Math.round(D.PARTS[i][3] * (0.85 + rnd() * 0.3) * (hand ? 0.55 : 1) / 50) * 50;
+    const s = shopOf(T); let b = null; for (let n = 0; n < N && !b; n++) { const x = isBr(l.br, FIRST[n]); if (x && !onList(s, h, x[0])) b = x; else if (x && x[0] === ROOF && scam(T, h, l, x, ad)) return; } if (!b) return;
+    const i = b[0], fresh = b[1] >= ST.C.day - 31, need = i <= PIPE, pr = priceOf(i), cost = pr[0] + pr[1];
+    if (i === ROOF && scam(T, h, l, b, ad)) return;
     if (!h.own) {
       // The landlord: a kind or sharp one sees to it, the bank about half the time (S3-B, R48).
       const lh = ST.lordHH(l, h), lord = lh ? ST.adults(lh)[0] : null, v = lord ? (lord.t[TR.kind] + lord.t[TR.wit]) / 200 : 0.4;
-      if ((!lh || lh.sav > cost + 2000) && ch(fresh ? v : v * 0.25)) { if (lh) ST.mv('h', lh, 'out', null, cost, 'repairs'); else ST.bankIn(-cost); paidWork(T, cost); renew(T, l, i); return; }
+      if ((!lh || lh.sav > cost + 2000) && ch(fresh ? v : v * 0.25) && hire(T, h, l, b, ad, lh, pr)) return;
       left(T, h, l, b, ad, lord ? lord.id : -2); return;
     }
+    const hand = handyIn(h, i, 50);
     // An owner over 72 with nobody handy at home, or one drinking hard, puts it off (S3-C, R50).
-    const slow = (age(ad) > 72 && !hand) || ad.drink >= 2, will = (need ? (fresh ? 0.9 : 0.5) : fresh ? 0.45 : 0.12) * (slow ? 0.3 : 1);
-    if (h.sav > cost + (need ? 800 : 5000)) {
+    const slow = (age(ad) > 72 && !hand) || ad.drink >= 2, will = (need ? (fresh ? 0.9 : 0.5) : fresh ? 0.45 : 0.12) * (slow ? 0.3 : 1), all = h.sav > cost + (need ? 800 : 5000);
+    if (h.sav > pr[0] + (need ? 300 : 2500)) {
       if (!ch(will)) { if (slow && need && !b[3]) left(T, h, l, b, ad, null, 1); return; }
-      ST.mv('h', h, 'out', null, cost, 'repairs'); ST.kset(h, 'fix').fix = (h.fix || 0) + cost; paidWork(T, cost); renew(T, l, i);
-      if (!ST.coarse && (need || ch(0.5))) { const q = hand || ad; ev('moment', [q.id], { m: 1, p: l.i, x: { t: (hand ? DIDH : DIDT)[i], c: 'money' } }); }
-      return;
+      const f = hand ? [hand, 'own'] : age(ad) > 75 && !all ? null : helper(T, h, ad, i);
+      if (f && (hand || ch(0.2 + f[0].t[TR.kind] / 200))) { partsPaid(T, h, pr[0]); ST.kset(h, 'fix').fix = (h.fix || 0) + pr[0]; fixed(T, h, l, b, ad, f[0], f[1], skillOf(f[0], i)); return; }
+      if (all) { hire(T, h, l, b, ad, h, pr); return; }
     }
-    const s = D.PARTS[i][5], o = ad.fv ? X.owedBy(ad, (q) => q.hh !== h.i && q.hb && q.hb[s] > 40 && age(q) < 70) : null;
-    if (o && ch(0.35)) { X.callIn(ad, o, 'came over and fixed the ' + D.PARTS[i][0], [b[2]]); renew(T, l, i); return; }
-    if (age(ad) > 75 && !hand && ch(0.3) && ST.oldFix(h, l, ad)) { renew(T, l, i); return; }
+    const k = D.PARTS[i][5], o = ad.fv ? X.owedBy(ad, (q) => q.hh !== h.i && q.hb && q.hb[k] > 40 && age(q) < 70) : null;
+    if (o && ch(0.35)) { X.callIn(ad, o, 'came over and fixed the ' + D.PARTS[i][0], [b[2]]); renew(T, l, i); kept(l, i, o.id, skillOf(o, i)); return; }
+    if (age(ad) > 75 && !hand && ch(0.3)) { const q = ST.oldFix(h, l, ad); if (q) { renew(T, l, i); kept(l, i, q.id, skillOf(q, i)); return; } }
     if (need && !b[3] && !(h.why.denied != null && T.ei[h.why.denied] && ST.C.day - T.ei[h.why.denied].d < 365) && h.sav > -2500) {
       if (X.bankAsk(ad, cost, 'repair', b[2])) {
         const mi = X.bankMgr(), e = !deep(T) && mi >= 0 && mi !== ad.id ? ev('loan', [mi, ad.id], { m: 2, c: [b[2]], p: l.i, x: { amt: cost, bank: 1, pt: i } }) : -1;
-        ST.mv('in', null, 'h', h, cost, 'bankloan'); X.bankLend(h, ad, cost, 36, 'repair', e); ST.mv('h', h, 'out', null, cost, 'repairs'); paidWork(T, cost); renew(T, l, i); return;
+        ST.mv('in', null, 'h', h, cost, 'bankloan'); X.bankLend(h, ad, cost, 36, 'repair', e); hire(T, h, l, b, ad, h, pr, 1); return;
       }
     }
     left(T, h, l, b, ad);
@@ -143,23 +242,24 @@
   ST.houseMonth = (h, l, ad) => {
     const T = ST.T, C = ST.C;
     if (l.sd != null) { ST.houseCatchUp(l, C.day); ST.kdel(l, 'sd'); }
-    const lf = lives(T, l.i), now = yNow(C), pt = l.pt;
+    let lf = lifeNow(T, l); const now = yNow(C), pt = l.pt;
     if (ad) {
       // What nobody was there to see break, the new family finds.
       if (l.br) for (let n = 0; n < l.br.length; n++) if (!l.br[n][2]) { const b = l.br[n]; b[2] = ev('partfail', [ad.id], { m: 1, p: l.i, c: [cameBy(T, h, l)], x: { pt: b[0], y: pt[b[0]], mt: 1 }, f: -1 }); b[1] = C.day; }
       for (let i = 0; i < N; i++) {
-        const a = now - pt[i]; if (a <= D.PARTS[i][1] || a <= lf[i] || isBr(l.br, i)) continue;
+        const a = now - pt[i], f = l.pf ? pfOf(l, i) : null, poor = f && f[3] < 60 && C.day - f[2] < AGAIN && C.day - f[2] > 30 && a <= lf[i]; // (a cheap job may go again long before its time)
+        if ((!poor && ((!f && a <= D.PARTS[i][1]) || a <= lf[i])) || isBr(l.br, i)) continue;
         const odds = i === FURN ? (COLD[C.m] ? 0.12 : 0) : i === ROOF ? (stormy(T) ? 0.16 : 0) : i === 6 ? (C.m <= 1 || C.m === 11 ? 0.14 : 0) : i === 4 ? 0.09 : i === 5 ? 0.06 : 0.035;
-        if (odds && ch(odds)) { fail(T, h, l, i, ad, { x: null }); break; }
+        if (odds && ch(poor ? odds * (60 - f[3]) / 200 : odds)) { fail(T, h, l, i, ad, { x: null }); break; }
       }
       if (l.br) {
         const c0 = COLD[C.m]; mend(T, h, l, ad);
-        const f = c0 && isBr(l.br, FURN), wet = isBr(l.br, ROOF) || isBr(l.br, PIPE);
+        lf = lifeNow(T, l); const f = c0 && isBr(l.br, FURN), wet = isBr(l.br, ROOF) || isBr(l.br, PIPE);
         if (f || wet) { for (let n = 0; n < h.m.length; n++) { const q = P(h.m[n]); q.n[0] = Math.max(0, q.n[0] - 10); } h.ten = clamp(h.ten + 1, 0, 100); }
       }
       // A family short of room, with the money, builds one on.
       if (h.own && h.m.length > 4 && h.sav > 20000 && (l.add || 0) < 2 && age(ad) < 65 && ST.crowded(h) && ch(0.06)) {
-        ST.mv('h', h, 'out', null, 5000, 'repairs'); paidWork(T, 5000); ST.kset(l, 'add').add = (l.add || 0) + 1; ST.kset(l, 'cd').cd = r1(Math.min(100, l.cd + 4));
+        partsPaid(T, h, 2250); workPaid(T, h, 2750, shopOf(T)); ST.kset(l, 'add').add = (l.add || 0) + 1; ST.kset(l, 'cd').cd = r1(Math.min(100, l.cd + 4));
         if (!ST.coarse) ev('moment', [ad.id], { m: 1, p: l.i, x: { t: '{0} built a bedroom onto the back of the house. It was getting tight in there.', c: 'family' } });
       }
     }
@@ -170,7 +270,7 @@
   // parts past their life give out with nobody to see, and nobody paints it. Once a year (streets(), sim4.js) and when
   // somebody moves in.
   ST.emptyYear = (o, k, h) => {
-    const T = ST.T, day = (k + 1) * 365, y = ST.year(day), lf = lives(T, o.li);
+    const T = ST.T, day = (k + 1) * 365, y = ST.year(day), lf = lifeNow(T, T.L[o.li]);
     for (let i = 0; i < N; i++) if (y - o.pt[i] > lf[i] && !isBr(o.br, i) && (h * (i * 7 + 13)) % 1 < 0.45) o.br.push([i, day, 0, 0]);
     o.cd = r1(clamp(o.cd + (cdOfParts(o.pt, o.br, lf, y) - 6 - o.cd) * 0.4, 0, 100));
   };
@@ -193,16 +293,54 @@
     const x = T.ei[e].x, now = yNow(C), p1 = run === 1 ? 0.45 : 0.25;
     for (let li = 0; li < T.L.length; li++) {
       const l = T.L[li]; if (l.k !== 'home' || !l.hh.length || !l.pt) continue;
-      const old = now - l.pt[FURN] > 18, pip = now - l.pt[PIPE] > 40; if (!old && !pip) continue;
-      const lf = lives(T, li), h = T.H[l.hh[0]], ad = ST.adults(h)[0]; if (!ad) continue;
+      const old = now - l.pt[FURN] > (l.pf ? 9 : 18), pip = now - l.pt[PIPE] > (l.pf ? 20 : 40); if (!old && !pip) continue;
+      const F = lifeNow(T, l)[FURN], W = lifeNow(T, l)[PIPE], h = T.H[l.hh[0]], ad = ST.adults(h)[0]; if (!ad) continue;
       for (let n = 0; n < 2; n++) {
-        const i = n ? PIPE : FURN; if (!(now - l.pt[i] > lf[i]) || isBr(l.br, i) || !ch(n ? p1 * 0.7 : p1)) continue;
+        const i = n ? PIPE : FURN; if (!(now - l.pt[i] > (n ? W : F)) || isBr(l.br, i) || !ch(n ? p1 * 0.7 : p1)) continue;
         x[n ? 'p' : 'n'] = (x[n ? 'p' : 'n'] || 0) + 1;
         fail(T, h, l, i, ad, { c: e, h: n ? 6 : 3, m: !deep(T) && (x.n || 0) + (x.p || 0) === 1 ? 2 : 1, x: { sn: run } });
       }
       if (l.br) mend(T, h, l, ad);
     }
   });
+
+  // ---------- Hail, wind and the men who come after (D96) ----------
+  // One storm day in thirty from April to August, never two within ten months: hail, or a straight wind, along a strip of
+  // the map (a band of x by hash of the day). Older roofs in it fail, trucks are dented, limbs come down on what is left. A
+  // root: weather has no cause. x: { n roofs, tr trucks, sts the streets (three at most), w 1 for wind, sz which size of
+  // hail (the words), ins and paid: what the adjuster wrote checks for }.
+  const hailAgo = (T, d) => { for (let i = T.E.length - 1; i >= 0 && T.E[i].d > ST.C.day - d; i--) if (T.E[i].k === 'hailstorm') return T.E[i]; return null; };
+  ST.hail = () => {
+    const T = ST.T, C = ST.C, now = yNow(C); if (hailAgo(T, 300)) return;
+    let lo = 1e9, hi = -1e9; const homes = T.L.filter((l) => l.k === 'home' && l.pt); homes.forEach((l) => { if (l.x < lo) lo = l.x; if (l.x > hi) hi = l.x; });
+    const w = (hi - lo) * 0.24, x0 = lo + ST.hashK(T.seed, C.day, 'hail') * (hi - lo - w), wind = ST.hashK(T.seed, C.day, 'wind') < 0.35, L = homes.filter((l) => l.x >= x0 && l.x <= x0 + w && l.hh.length);
+    const hit = L.filter((l) => !isBr(l.br, ROOF) && ch(0.06 + 0.5 * Math.min(1, (now - l.pt[ROOF]) / lifeNow(T, l)[ROOF]))); if (hit.length < 2) return;
+    let tr = 0; L.forEach((l) => { ST.kset(l, 'cd').cd = r1(Math.max(0, l.cd - 5)); l.hh.forEach((i) => { const t = T.H[i].truck; if (t && !wind && ch(0.6)) { t.c = Math.max(5, t.c - 10); tr++; } }); });
+    const by = {}; hit.forEach((l) => { by[l.st] = (by[l.st] || 0) + 1; });
+    const e = ev('hailstorm', [], { m: 3, h: 15 + Math.floor(ST.hashK(T.seed, C.day, 'hailh') * 5), x: { n: hit.length, tr: tr, sts: Object.keys(by).sort((a, b) => by[b] - by[a] || (a < b ? -1 : 1)).slice(0, 3) } }), x = T.ei[e].x;
+    if (wind) x.w = 1; else x.sz = Math.floor(ST.hashK(T.seed, C.day, 'size') * 4);
+    const hs = []; hit.forEach((l) => { const h = T.H[l.hh[0]], ad = ST.adults(h)[0]; if (!ad) return; fail(T, h, l, ROOF, ad, { c: e, h: T.ei[e].h, x: { hl: wind ? 2 : 1 } }); hs.push([h.i, l.i]); });
+    ST.todo(C.day + 5 + ri(4), 'adjuster', { ev: e, hs: hs });
+  };
+  // A week later the insurance adjuster drives round: a house that is insured (more of them as the years go by, D.ERA ins,
+  // and fewer where there is little put by) gets four fifths of a new roof, paid to whoever owns it.
+  ST.TODO.adjuster = (t) => {
+    const T = ST.T, e = T.ei[t.ev], ins = ST.WY(ST.C.y).ins; if (!e) return;
+    t.hs.forEach((a) => {
+      const h = T.H[a[0]], l = T.L[a[1]], o = h && !h.gone && h.pl === l.i ? (h.own ? h : ST.lordHH(l, h)) : null; if (!o) return;
+      if (ST.hashK(T.seed, l.i, o.i, 'insured') > ins + (o.sav > 10000 ? 0.15 : o.sav < 1000 ? -0.25 : 0)) return;
+      const v = Math.round(D.PARTS[ROOF][3] * 0.8 / 10) * 10; ST.mv('in', null, 'h', o, v, 'insurance'); e.x.ins = (e.x.ins || 0) + 1; e.x.paid = (e.x.paid || 0) + v;
+    });
+  };
+  // Two weeks and more with a tarp on the roof, and somebody knocks: a crew from out of state wants half up front. Whoever
+  // is not careful with money may pay it, and that is the last anybody sees of them.
+  const scam = (T, h, l, b, ad) => {
+    if (!h.own || b[3] === 1 || ST.C.day - b[1] < 14 || (ad.t[TR.wit] >= 45 && age(ad) < 75) || h.sav < 1500) return false;
+    const e = hailAgo(T, 150); if (!e || b[1] !== e.d || !ch(0.15 * (ST.TEST.scam || 1))) return false;
+    const v = Math.round(D.PARTS[ROOF][3] * (0.3 + rnd() * 0.2) / 50) * 50; ST.mv('h', h, 'out', null, v, 'scammed'); b[3] = 1; h.ten = clamp(h.ten + 6, 0, 100); ad.n[3] = Math.max(0, ad.n[3] - 8);
+    ev('scammed', [ad.id], { m: 2, p: l.i, c: [e.i], x: { n: v, st: ST.pick(D.CREWS) }, f: -2 });
+    return true;
+  };
 
   // ---------- A fire, from the spark to what was saved (D95) ----------
   // A house getting by on space heaters, or on wiring over 40 years old, burns a little easier (ST.firePick, sim7.js).

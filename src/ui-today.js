@@ -233,7 +233,7 @@
       + btn(mood.why ? 'event' : 'go', mood.why ? mood.why.i : 'catch', 'stat', '<span class="lbl">Town mood</span><span class="big">' + mood.word + '</span><span class="sub">' + esc(mood.why ? (mood.tone && W.moodWhy(mood) ? cap(W.moodWhy(mood)) : ST.CATS[ST.cat(mood.why)][0] + ', ' + when(mood.why, now)) : 'Nothing much going on') + '</span>')
       + btn('go', 'weather', 'stat', '<span class="lbl">Weather</span><span class="big num">' + wx.t + '°</span><span class="sub">' + esc(cap(wx.text)) + '</span>' + (W.wxPast(now) ? '<span class="sub">' + esc(W.wxPast(now)) + '</span>' : tmw ? '<span class="sub">' + esc(tmw.t) + '</span>' : '')) + '</div>';
     // What the weather is doing to the town today (S4-A): no school, the power out, the plow, a heat wave.
-    if (wxn.length) h += '<div class="list boxed">' + wxn.map((x) => LOOK.row({ act: x.e != null ? 'event' : x.l != null ? 'place' : 'go', arg: x.e != null ? x.e : x.l != null ? x.l : 'weather', icon: x.k === 'out' ? 'shop' : x.k === 'heat' ? 'sun' : x.k === 'power' ? 'storm' : 'snow', title: esc(x.t) })).join('') + '</div>';
+    if (wxn.length) h += '<div class="list boxed">' + wxn.map((x) => LOOK.row({ act: x.e != null ? 'event' : x.l != null ? 'place' : 'go', arg: x.e != null ? x.e : x.l != null ? x.l : 'weather', icon: x.k === 'out' ? 'shop' : x.k === 'heat' ? 'sun' : x.k === 'power' || x.k === 'hail' ? 'storm' : 'snow', title: esc(x.t) })).join('') + '</div>';
     // The family tables on Thanksgiving and Christmas (S5-A).
     h += UI.tableCard(A, now);
     h += UI.seasonCard(A, now); // (S5-C)

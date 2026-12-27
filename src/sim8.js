@@ -590,7 +590,7 @@
   // A grown gift makes a grown-up learn their job a fifth faster, and a fifth more likely to be hired for it.
   const TAL = D.TALENTS = ['mechanic', 'music', 'numbers', 'drawing', 'words', 'sport', 'healing', 'building'];
   ST.TALHB = { mechanic: ['engine'], music: ['guitar', 'piano', 'sing'], numbers: ['cards'], drawing: ['paint'], words: ['read'], sport: ['bowl', 'hunt'], healing: [], building: ['wood'] };
-  ST.TALJOB = { mechanic: ['mechanic', 'machinist', 'driver'], music: [], numbers: ['office clerk', 'teller', 'bank manager', 'town clerk', 'secretary', 'cashier'], drawing: ['stylist'], words: ['editor', 'reporter', 'teacher', 'librarian', 'pastor', 'secretary'], sport: ['coach'], healing: ['doctor', 'nurse', 'pharmacy tech'], building: ['road crew', 'line worker', 'farmhand', 'janitor'] };
+  ST.TALJOB = { mechanic: ['mechanic', 'machinist', 'driver'], music: [], numbers: ['office clerk', 'teller', 'bank manager', 'town clerk', 'secretary', 'cashier'], drawing: ['stylist'], words: ['editor', 'reporter', 'teacher', 'librarian', 'pastor', 'secretary'], sport: ['coach'], healing: ['doctor', 'nurse', 'pharmacy tech'], building: ['road crew', 'line worker', 'farmhand', 'janitor', 'plumber', 'roofer'] };
   ST.tal = (p, T0) => {
     const T = T0 || ST.T, K = ST.K(T), c = K.tal || (K.tal = {}); let t = c[p.id]; if (t) return t;
     const r = ST.hashK(T.seed, p.id, 'tal'), n = r < 0.3 ? 0 : r < 0.82 ? 1 : 2; t = [];

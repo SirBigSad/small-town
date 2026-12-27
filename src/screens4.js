@@ -29,7 +29,21 @@
   // ---------- a house made of parts, and a fire minute by minute (S15-A, D81, D95) ----------
   UI.houseCard = (A, l) => {
     const h = l.k === 'home' ? W.houseParts(l) : null; if (!h) return '';
-    return ST.LOOK.label('The house') + '<div class="card"><div class="ctext">' + esc(h.t) + '</div>' + h.rows.map((r) => kv(esc(r[0]), r[2] ? (r[3] > 0 ? btn('event', r[3], 'nm', esc(r[1])) : '<span class="tag role" style="margin-left:0">' + esc(r[1]) + '</span>') : esc(r[1]))).join('') + '<p class="hint" style="padding:0">Counted from the last time each one was new.</p></div>';
+    return ST.LOOK.label('The house') + '<div class="card"><div class="ctext">' + esc(h.t) + '</div>' + h.rows.map((r) => kv(esc(r[0]) + (r[4] ? '<br><span class="muted">' + (r[4].on ? 'On the list at ' + btn('place', r[4].on.i, 'nm', esc(ST.plName(r[4].on))) : (r[4].bad ? 'A rough job by ' : 'By ') + (r[4].id >= 0 ? btn('person', r[4].id, 'nm', esc(ST.full(P(r[4].id)))) : esc(r[4].t || 'somebody'))) + '</span>' : ''), r[2] ? (r[3] > 0 ? btn('event', r[3], 'nm', esc(r[1])) : '<span class="tag role" style="margin-left:0">' + esc(r[1]) + '</span>') : esc(r[1]))).join('') + '<p class="hint" style="padding:0">Counted from the last time each one was new.</p></div>';
+  };
+  // Who is waiting on the plumbing and heating shop, and when they would get to you (S15-B, D82).
+  UI.waitCard = (A, l) => {
+    if (l.k !== 'trades' || !l.biz || l.biz.closed) return ''; const now = A.now(), w = W.waiting(l, now.day), n = w.rows.length, wk = Math.ceil((w.day - now.day) / 7);
+    return ST.LOOK.label('Waiting on them', n || undefined) + '<div class="card"><div class="ctitle">' + (n ? cap(W.numw(n)) + (n === 1 ? ' family is waiting' : ' families are waiting') : 'Nobody is waiting') + '</div>'
+      + w.rows.map((x) => kv(btn('place', x.l.i, 'nm', esc('The ' + ST.plural(ST.hhName(x.h)))) + '<br><span class="muted">' + esc(cap(ST.D.PARTS[x.i][0])) + '</span>', 'since ' + esc(ST.dateStr(x.d).replace(/, \d{4}$/, '')))).join('')
+      + (w.by ? '<p class="ctext">You call ' + esc(w.by.fn) + ' today, ' + ST.pro(w.by, 'he') + '’ll come ' + (wk <= 1 ? 'Tuesday' : wk === 2 ? 'a week from Tuesday' : 'in about ' + W.numw(wk).toLowerCase() + ' weeks') + '.</p>' : '<p class="ctext">Nobody there is up to a job right now.</p>') + kv('Jobs in town this last year', ST.num(w.jobs))
+      + '<p class="hint" style="padding:0">Family goes first, then people from the same church, people with the money ready, and anybody they like. No heat or no water moves a house up.</p></div>';
+  };
+  // After hail or a hard wind: the roofs, the trucks, the adjuster (S15-B, D96).
+  UI.hailCard = (A, e) => {
+    const x = W.hailCard(e); if (!x) return '';
+    return ST.LOOK.label('After the storm') + '<div class="card">' + kv('Roofs leaking', ST.num(x.roofs)) + (x.tr ? kv('Trucks dented', ST.num(x.tr)) : '') + kv('Insurance', x.ins ? ST.cash(x.paid, e.d) + ' on ' + ST.num(x.ins) + (x.ins === 1 ? ' house' : ' houses') : x.soon ? 'Due this week' : 'Nothing paid') + kv('Still leaking now', x.left ? ST.num(x.left) + (x.left === 1 ? ' house' : ' houses') : 'None')
+      + (x.ins ? '<p class="ctext">' + esc(x.who) + ', the insurance adjuster, drove over from the county seat and looked at every roof.</p>' : '') + '</div>';
   };
   UI.fireCard = (A, e) => {
     const f = W.fireCard(e); if (!f) return '';
@@ -189,7 +203,7 @@
   const booksTab = (A, l) => { const b = UI.booksCard(A, l); return (b || '<div class="note">Nothing in the books yet. The month is written up once a month.</div>') + UI.PL.business(A, l); };
   const storyTab = (A, l) => { const s = UI.PL.wall(l) + UI.placeMore(A, l) + UI.PL.happened(A, l); return (s || '<div class="note">Nothing much has happened here yet.</div>') + btn('history', l.i, 'wide', ST.LOOK.icon('clock', 'sm') + 'The whole story of this place'); };
   // The board by the door (S11-B) hangs at the grocery and the feed store.
-  const dayTab = (A, l) => UI.PL.now(A, l) + UI.hoursCard(A, l) + UI.tillCard(A, l) + (l.k === 'grocery' || l.k === 'feed' ? UI.board(A, l) : '') + (UI.wantedCard ? UI.wantedCard(A, l.i) : '');
+  const dayTab = (A, l) => UI.PL.now(A, l) + UI.waitCard(A, l) + UI.hoursCard(A, l) + UI.tillCard(A, l) + (l.k === 'grocery' || l.k === 'feed' ? UI.board(A, l) : '') + (UI.wantedCard ? UI.wantedCard(A, l.i) : '');
   // The till tape: the lines of ST.Z.till, the newest first today and in order on a day gone by. Today it stops at this hour.
   const minOf = (x, day) => 5 * Math.floor((x.k === 'reg' ? ST.hashK(ST.T.seed, x.id, 'usualmin') : ST.hashK(ST.T.seed, x.id, x.h, day, 'tillmin')) * 12);
   UI.tillCard = (A, l) => {

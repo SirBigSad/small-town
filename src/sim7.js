@@ -587,7 +587,7 @@
     const cz = ad.wid != null && P(ad.wid) && T.ei[P(ad.wid).dEv] ? P(ad.wid).dEv : lastHH(T, h); if (!(cz > 0)) return false;
     const e = ev('help', [o.id, ad.id], { m: 1, p: pl.i, c: [cz], x: { k: 'house' } });
     X.owe(o, ad, e);
-    return true;
+    return o; // (who, kept with the part: S15-B, sim17.js)
   };
   // The house gets away from them (cd under 15, the owner over 75): written down once, citing the widowing or the
   // family's last kept event, and a son or daughter takes them in (the move-in of sim2.js, citing it).

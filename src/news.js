@@ -19,6 +19,8 @@
       { t: 'Regulars have a usual, and the server knows it.', try: 'On the diner’s page tap “Regulars” along the top. Does everybody have something, and does it sound like a real order?' },
       { t: 'Houses are made of parts that wear out: the furnace quits on the coldest night, the roof leaks after a storm, and some families have to live with it.', try: 'Tap a house on the Map and open its page. Find “The house”. Do the year it was built and the age of each part make sense?' },
       { t: 'Fires start for a reason, and the siren brings whoever can come.', try: 'Search News for “fire” and open one. Is there a card saying when the siren went, how many made it and when it was out?' },
+      { t: 'Every repair has a name on it, and a cheap job fails again.', try: 'Open a house’s page and find “The house”. Under the parts that were fixed, tap the name of whoever did it. Does it open that person? If your town has a plumbing and heating shop, open it and find “Waiting on them”.' },
+      { t: 'Hail storms and the crews who come after.', try: 'Search News for “hail” and open one. Is there a card with the roofs, the trucks and the insurance?' },
       'Not yet tried on a phone.'
     ]
   };

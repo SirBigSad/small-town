@@ -3652,6 +3652,39 @@ ST.GUIDE.forEach((c, i) => draw('guide ' + c[0], () => UI.guide(A), () => { V.ar
   } catch (e) { bad('broke: ' + e.stack.split('\n').slice(0, 3).join(' | ')); } finally { Object.assign(ST, dice); ST.T = T0; ST.C = C0; W.use(H.A); W.cache.clear(); Z.clear(); }
   if (ST.pack() !== before0) bad('the checks changed the town');
 }
+// S15-B (D82, D96): who fixed it on the house card, the list at the trades shop, the hail card, Today's line, every wording.
+{
+  const bad = (w, t) => { fails++; console.log('FAIL S15-B: ' + w + (t ? ': ' + String(t).slice(0, 260) : '')); }, W = ST.W, Z = ST.Z, X = ST.X, T0 = ST.T, C0 = ST.C, before0 = ST.pack();
+  const dice = { rnd: ST.rnd, ri: ST.ri, pick: ST.pick, ch: ST.ch }, txt = (h) => String(h).replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ');
+  try {
+    const T1 = ST.unpack(KIDS[7]), F = [T1.foundEv]; const HB = DA.harness(ST, T1, { quiet: true }), day = T1.day, V = HB.V;
+    let s = ST.tradesShop(T1); if (!s) { s = T1.L.find((l) => l.z === 'main' && l.biz && !l.biz.pub && !l.biz.closed && l.k !== 'diner' && l.k !== 'grocery'); const p = T1.live.map((i) => T1.P[i]).find((q) => ST.here(q) && !q.job && ST.age(q) > 25 && ST.age(q) < 60); ST.closeBiz(s, F); ST.openBiz(s, 'trades', p, 12000); }
+    W.use(HB.A); W.cache.clear(); Z.clear();
+    const homes = T1.L.filter((l) => l.k === 'home' && l.hh.length), ad = (l) => ST.adults(T1.H[l.hh[0]])[0], mk = (k, w, x, p, c, m) => T1.ei[X.hold(ST.ev(k, w, { m: m || 1, p: p, h: 17, c: c, x: x }))], made = [], f = ad(homes[40]);
+    for (let pt = 0; pt < 7; pt++) {
+      const l = homes[pt], p = ad(l), a = mk('partfail', [p.id], { pt: pt, y: l.pt[pt] }, l.i, F);
+      ['own', 'kin', 'shop', 'mil', 'crew'].forEach((by) => { const g = mk('gotfixed', by === 'own' || by === 'mil' || by === 'crew' ? [p.id] : [p.id, f.id], { pt: pt, by: by, cw: a.i, st: by === 'crew' ? 'Texas' : undefined }, l.i, F); made.push(g); if (ST.causes(g)[0] !== a || ST.effects(a).indexOf(g) < 0) bad('what broke is not behind the repair'); });
+      [0, -1, -2, -3].forEach((by) => made.push(mk('fixedagain', by ? [p.id] : [p.id, f.id], { pt: pt, y: l.pt[pt], by: by }, l.i, F)));
+    }
+    const h1 = mk('hailstorm', [], { n: 7, tr: 4, sts: ['Elm St', 'Maple Ave'], sz: 2, ins: 5, paid: 11200 }, -1, [], 3), h2 = mk('hailstorm', [], { n: 2, tr: 0, sts: ['Elm St'], w: 1 }, -1, [], 3); h2.d = day - 30; h1.h = 1;
+    made.push(h1, h2, mk('partfail', [ad(homes[8]).id], { pt: 0, y: 1999, hl: 1 }, homes[8].i, [h1.i]), mk('partfail', [ad(homes[9]).id], { pt: 0, y: 1999, hl: 2 }, homes[9].i, [h2.i]), mk('scammed', [ad(homes[8]).id], { n: 1200, st: 'Georgia' }, homes[8].i, [h1.i], 2));
+    ST.kset(homes[0], 'pf').pf = [[0, f.id, day - 40, 80], [1, -1, day - 900, 70], [2, -2, day - 60, 30]]; ST.kset(homes[8], 'br').br = [[0, day, 0, 0], [1, day - 9, 0, 0]];
+    ST.kset(s.biz, 'wl').wl = [[homes[8].hh[0], 1, day - 9], [homes[9].hh[0], 0, day - 4]]; T1.E.sort((a, b) => a.d - b.d || a.i - b.i); T1.min = 20 * 60; Z.clear(); W.cache.clear();
+    const pk = ST.pack(); Object.keys(dice).forEach((k) => { ST[k] = () => { throw new Error('drawing rolled ST.' + k); }; });
+    made.forEach((e) => {
+      const t = ST.text(e), hd = W.headline(e); if (t === e.k || !ST.CATMAP[e.k] || /undefined|NaN|null| ,|\.\.|  |\{/.test(t + hd) || W.adult(t) !== t) bad(e.k + ' reads', t + ' / ' + hd); if (process.env.S15) console.log(t + ' / ' + hd);
+      const pg = txt(HB.draw('event ' + e.k, () => HB.UI.event(HB.A), () => { V.arg = e.i; })); e.w.forEach((i) => { if (/undefined|NaN/.test(JSON.stringify(ST.diary(P(i), day, HB.now())))) bad('the diary on ' + e.k); });
+      if (!(W.catchSay({ kind: 'one', e: e, evs: [e], key: 'x' + e.i, head: '' }, HB.A) || {}).text) bad('Roger has nothing for ' + e.k); if ((e.k === 'gotfixed' || e.k === 'fixedagain') && ST.printable(e)) bad(e.k + ' in the paper');
+      if (e === h1 && !/After the storm.*Roofs leaking 7 Trucks dented 4 Insurance .* on 5 houses.*insurance adjuster/.test(pg)) bad('the hail card', pg); });
+    const page = (l) => txt(HB.draw('place ' + l.k, () => HB.UI.place(HB.A), () => { V.arg = l.i; V.tab = null; })), a = page(homes[0]), b = page(homes[8]), c = page(s);
+    if (a.indexOf('By ' + ST.full(f)) < 0 || a.indexOf('By a man from Milford') < 0 || a.indexOf('A rough job by a crew from out of state') < 0) bad('who fixed it is not on the house', a); if (b.indexOf('On the list at ' + ST.plName(s).replace('&', '&amp;')) < 0) bad('the house does not say it waits', b);
+    if (!/Waiting on them.*Two families are waiting.*(You call \S+ today, (he|she)’ll come (Tuesday|a week from Tuesday|in about)|Nobody there is up to a job)/.test(c)) bad('the list at the shop', c); if (process.env.S15) console.log(c.slice(0, 900));
+    const td = txt(HB.draw('town', () => HB.UI.town(HB.A), () => { V.arg = null; })); if (!/Hail on Elm St and Maple Ave/.test(td)) bad('Today does not say the hail');
+    if (!W.skipSay({ e: h1, days: 7 }, 7).text) bad('Roger on the hail after a week'); if (ST.storms(HB.now()).indexOf(h1) < 0) bad('hail is not among the storms');
+    if (ST.pack() !== pk) bad('drawing changed the town'); fails += HB.fails; drawn += HB.drawn; HB.bad.slice(0, 6).forEach((x) => console.log(x)); console.log('S15-B: ' + made.length + ' events, a shop with ' + s.biz.wl.length + ' waiting.');
+  } catch (e) { bad('broke: ' + e.stack.split('\n').slice(0, 3).join(' | ')); } finally { Object.assign(ST, dice); ST.T = T0; ST.C = C0; W.use(H.A); W.cache.clear(); Z.clear(); }
+  if (ST.pack() !== before0) bad('the checks changed the town');
+}
 fails += H.fails; drawn += H.drawn;
 console.log(drawn + ' screens drawn.');
 if (fails) { console.log(fails + ' problems'); process.exit(1); }
