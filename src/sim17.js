@@ -1,6 +1,6 @@
 // Small Town: homes and what is in them (PLAN-REAL S15). S15-A: a house made of seven parts that wear out, break and get
 // fixed or don't (D81), the cold snap, and a fire from the spark to what was saved (D95). S15-B: who fixes it and how well
-// (D82), hail and wind, the adjuster and the crews who come after (D96).
+// (D82), hail and wind, the adjuster and the crews who come after (D96). S15-C: what a house shows the street (D84).
 // The simulation reads this. Any change here changes towns: raise ST.SIM.
 (function (ST) {
   'use strict';
@@ -53,7 +53,7 @@
     ST.kset(l, 'yb').yb = old ? oldYb(T, l) : y; ST.kset(l, 'pt').pt = old ? oldParts(T, l, y) : [y, y, y, y, y, y, y];
     ST.kset(l, 'cd').cd = old ? Math.round(cdOfParts(l.pt, null, lives(T, l.i), y)) : 95;
   };
-  ST.noHouse = (l) => { ['yb', 'pt', 'br', 'add', 'sd', 'pe', 'pf'].forEach((k) => ST.kdel(l, k)); };
+  ST.noHouse = (l) => { ['yb', 'pt', 'br', 'add', 'sd', 'pe', 'pf', 'mw'].forEach((k) => ST.kdel(l, k)); };
   const beds = (T, l) => { let s = D.HSTYLE[0]; for (let i = 1; i < D.HSTYLE.length; i++) if (l.yb >= D.HSTYLE[i][0]) s = D.HSTYLE[i]; return s[2] + Math.floor(ST.hashK(T.seed, l.i, 'beds') * (s[3] - s[2] + 1)) + (l.add || 0); };
   // The whole house as it stands: { yb, style, beds, parts: [{ k, i, y, age, life, due, br, orig }] }. Pure.
   ST.house = (l, day) => {
@@ -74,7 +74,7 @@
   const welcome17 = ST.welcome;
   ST.welcome = (h, cause, rate) => {
     const r = welcome17(h, cause, rate);
-    if (rate == null && cause > 0 && h.pl >= 0) { const T = ST.T, l = T.L[h.pl]; if (l.k === 'home' && okE(T, cause)) { ST.kset(l, 'pe').pe = cause; if (!deep(T)) X.hold(cause); } }
+    if (rate == null && cause > 0 && h.pl >= 0) { const T = ST.T, l = T.L[h.pl]; if (l.k === 'home' && okE(T, cause)) { ST.kset(l, 'pe').pe = cause; ST.kdel(l, 'mw'); if (!deep(T)) X.hold(cause); } }
     return r;
   };
   const cameBy = (T, h, l) => {
@@ -244,6 +244,7 @@
     if (l.sd != null) { ST.houseCatchUp(l, C.day); ST.kdel(l, 'sd'); }
     let lf = lifeNow(T, l); const now = yNow(C), pt = l.pt;
     if (ad) {
+      mowMonth(T, h, l);
       // What nobody was there to see break, the new family finds.
       if (l.br) for (let n = 0; n < l.br.length; n++) if (!l.br[n][2]) { const b = l.br[n]; b[2] = ev('partfail', [ad.id], { m: 1, p: l.i, c: [cameBy(T, h, l)], x: { pt: b[0], y: pt[b[0]], mt: 1 }, f: -1 }); b[1] = C.day; }
       for (let i = 0; i < N; i++) {
@@ -266,6 +267,55 @@
     const tg = cdOfParts(l.pt, l.br, lf, now) - (h.own ? 0 : 5);
     ST.kset(l, 'cd').cd = r1(clamp(l.cd + (tg - l.cd) * 0.08, 0, 100));
   };
+  // ---------- What a house shows the street (D84) ----------
+  // ST.street(l, day): what anybody walking by would see, worked out from who lives there and the state of the house, never
+  // stored but for l.mw = [day, who] (this summer somebody has taken on the mowing; gone in December and when the family
+  // changes). Pure. Rows { k, ev: what it comes of (or -1), who, x }:
+  //   grass   April to October: somebody over 70 deep in grief for a husband or wife, and nobody there to push a mower;
+  //           a house empty two months
+  //   lights  the Christmas lights are still up from the middle of January to the end of March, in a house with the blues
+  //   smoke   a cold month and no smoke from the chimney: the furnace is broken and left, or everybody is away
+  //   ramp, tarp, sale, paint, porch, hoop (a boy of 10 to 17; it rusts once he has grown up and gone)
+  // whoever looks in on an old person who fell (sim8.js) goes a day sooner by the first three.
+  const bySelf = (p, sp) => p.wid != null && !(p.sp >= 0 && here(P(p.sp))) ? ST.griefFor(p, sp) : 0;
+  const pusher = (h, but) => { for (let i = 0; i < h.m.length; i++) { const q = P(h.m[i]), a = age(q); if (q !== but && a >= 12 && a < 75 && !q.ill && !q.jail) return true; } return false; };
+  // Whoever it is that has let the yard go since the funeral, or null.
+  const letGo = (T, h) => { for (let i = 0; i < h.m.length; i++) { const p = P(h.m[i]); if (p.wid != null && age(p) > 70 && bySelf(p, p.wid) > 100 && okE(T, P(p.wid).dEv)) return pusher(h, p) ? null : p; } return null; };
+  const mowing = (l) => { const m = l.mw, q = m ? P(m[1]) : null; return q && here(q) && !q.jail && !q.ill ? q : null; };
+  ST.mowing = mowing;
+  const LAME = { knees: 1, back: 1, arth: 1 };
+  ST.street = (l, day) => {
+    const T = ST.T, out = []; if (!l || l.k !== 'home' || !l.pt) return out; const c = ST.ymd(day == null ? T.day : day), h = l.hh.length ? T.H[l.hh[0]] : null, green = c.m >= 3 && c.m <= 9;
+    if (!h) { if (green && l.v && T.day - l.v > 60) out.push({ k: 'grass', ev: -1, who: -1 }); if (l.sale && !l.hold) out.push({ k: 'sale', ev: -1, who: -1 }); }
+    else {
+      const w = green ? letGo(T, h) : null; if (w && !mowing(l)) out.push({ k: 'grass', ev: P(w.wid).dEv, who: w.id });
+      const ad = ST.adults(h)[0]; if (ad && ((c.m === 0 && c.d > 14) || c.m === 1 || c.m === 2) && (ad.low || ad.md < -25 || ad.grief > 60) && ST.hashK(T.seed, l.i, c.y, 'xmas') < 0.6) out.push({ k: 'lights', ev: ad.low && okE(T, ad.why.low) ? ad.why.low : ad.grief > 60 && okE(T, ad.why.grief) ? ad.why.grief : -1, who: ad.id });
+      if (c.m >= 10 || c.m <= 2) { const b = l.br ? isBr(l.br, FURN) : null; if (b && b[3]) out.push({ k: 'smoke', ev: okE(T, b[2]) ? b[2] : -1, who: -1 }); else if (h.m.length && h.m.every((i) => P(i).out && ST.isOut(P(i), T.day))) out.push({ k: 'smoke', ev: -1, who: -1, x: 'out' }); }
+      for (let i = 0; i < h.m.length; i++) { const p = P(h.m[i]), hc = p.hc && age(p) >= 74 ? p.hc.find((a) => LAME[a[0]] && T.day - a[1] > 1826) : null, hip = p.ill && /^a broken (hip|leg)/.test(p.ill.k) && age(p) >= 65; if ((hc && ST.hashK(T.seed, p.id, 'ramp') < 0.6) || hip) { const e = hip ? p.ill.ev : hc[3]; out.push({ k: 'ramp', ev: okE(T, e) ? e : -1, who: p.id }); break; } }
+    }
+    if (l.br) for (let n = 0; n < l.br.length; n++) { const b = l.br[n], k = b[0] === ROOF ? 'tarp' : b[0] === 4 ? 'paint' : b[0] === 5 ? 'porch' : null; if (k) out.push({ k: k, ev: okE(T, b[2]) ? b[2] : -1, who: -1 }); }
+    // The hoop on the garage, up when a boy of the house is ten; the next family leaves it there to rust.
+    if (ST.hashK(T.seed, l.i, 'hoop') < 0.55) {
+      const boy = h ? h.m.map(P).find((p) => p.sex === 'm' && age(p) >= 10 && age(p) < 18) : null; let gone = null;
+      if (!boy) (l.mk || []).forEach((m) => { if (m[0] === 'heights') m[3].forEach((i) => { const p = P(i); if (p && p.sex === 'm' && age(p) >= 18 && age(p) < 45 && (!h || h.m.indexOf(i) < 0)) gone = !gone || p.b > gone.b ? p : gone; }); });
+      if (boy || gone) out.push({ k: 'hoop', ev: -1, who: (boy || gone).id, x: boy ? 0 : 1 });
+    }
+    return out;
+  };
+  // What would make somebody going by stop and knock: the tall grass, the cold chimney, the lights in March. Or null.
+  const KNOCK = { grass: 1, smoke: 1, lights: 1 };
+  ST.streetSign = (p) => { const h = ST.HH(p), l = h && h.pl >= 0 ? ST.T.L[h.pl] : null, s = l ? ST.street(l, ST.C.day) : null; if (s) for (let i = 0; i < s.length; i++) if (KNOCK[s[i].k]) return s[i]; return null; };
+  // Once a month in the green half of the year, on the household's own day: a kind neighbor who likes them and has seen the
+  // grass just does it, and keeps at it till the fall. A good turn (X.owe).
+  const mowMonth = (T, h, l) => {
+    const C = ST.C; if (C.m === 11 && l.mw) { ST.kdel(l, 'mw'); return; } if (C.m < 3 || C.m > 8 || h.m.length > 2) return;
+    const p = letGo(T, h); if (!p || mowing(l)) return;
+    const nb = ST.nbAdults(p); let o = null, bv = 0; for (let i = 0; i < nb.length; i++) { const q = nb[i]; if (q.t[TR.kind] <= 60 || !(ST.aff(q, p) > 10) || age(q) >= 75 || q.ill || q.jail) continue; const v = q.t[TR.kind] + ST.aff(q, p); if (!o || v > bv) { o = q; bv = v; } }
+    if (!o || !ch(0.3)) return;
+    const e = ev('mowed', [o.id, p.id], { m: 1, p: l.i, h: 9 + ri(9), c: [P(p.wid).dEv], x: { w: C.m }, f: 2 });
+    ST.kset(l, 'mw').mw = [C.day, o.id]; X.owe(o, p, e); ST.bump(p, o, 8, 6); p.n[2] = Math.min(100, p.n[2] + 6);
+  };
+
   // An empty house settles a whole year at a time (X.catchUp, sim13.js: no dice, the same however often it is looked at):
   // parts past their life give out with nobody to see, and nobody paints it. Once a year (streets(), sim4.js) and when
   // somebody moves in.

@@ -89,7 +89,7 @@
     if (h0.truck2 && P(h0.truck2.who)) h += kv(esc(P(h0.truck2.who).fn) + '’s first car', cap(ST.truckW(h0.truck2)));
     if (pl && (pl.k === 'home' || pl.k === 'farm') && pl.cd != null) h += kv('The house', pl.cd > 75 ? 'Well kept' : pl.cd > 50 ? 'Lived in' : pl.cd >= 35 ? 'Showing its age' : '<span class="tag role" style="margin-left:0">' + (pl.cd > 25 ? 'Needs work' : 'Falling apart') + '</span>') + bar(pl.cd, pl.cd < 30 ? 'var(--trouble)' : 'var(--family)') + (pl.k === 'home' ? kv('Worth about', money(X.value(pl))) + (h0.own ? kv('Property tax', money(Math.round(X.value(pl) * 0.0165 * ST.T.bud.rate)) + ' a year') : '') : '');
     (h0.hl || []).forEach((t) => { h += UI.heirRow(A, t, h0); });
-    return h + '</div>' + UI.photoWall(A, 'h' + h0.i);
+    return h + '</div>' + (pl && pl.k === 'home' && UI.inside ? btn('inside', pl.i, 'wide', ST.LOOK.icon('home', 'sm') + 'Step inside') : '') + UI.photoWall(A, 'h' + h0.i);
   };
   // The school's crowds, this year's craze and the class lists (S8-B, R38, R39, D42).
   const W8 = () => ST.W;

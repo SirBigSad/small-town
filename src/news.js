@@ -21,6 +21,7 @@
       { t: 'Fires start for a reason, and the siren brings whoever can come.', try: 'Search News for “fire” and open one. Is there a card saying when the siren went, how many made it and when it was out?' },
       { t: 'Every repair has a name on it, and a cheap job fails again.', try: 'Open a house’s page and find “The house”. Under the parts that were fixed, tap the name of whoever did it. Does it open that person? If your town has a plumbing and heating shop, open it and find “Waiting on them”.' },
       { t: 'Hail storms and the crews who come after.', try: 'Search News for “hail” and open one. Is there a card with the roofs, the trucks and the insurance?' },
+      { t: 'Step inside a house, room by room; see what the street sees.', try: 'Tap a house on the Map, open its page and tap “Step inside”. Do the rooms fit the family? Then zoom in on the Map: can you spot a basketball hoop, a ramp or smoke from the chimneys?' },
       'Not yet tried on a phone.'
     ]
   };

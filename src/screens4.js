@@ -31,6 +31,37 @@
     const h = l.k === 'home' ? W.houseParts(l) : null; if (!h) return '';
     return ST.LOOK.label('The house') + '<div class="card"><div class="ctext">' + esc(h.t) + '</div>' + h.rows.map((r) => kv(esc(r[0]) + (r[4] ? '<br><span class="muted">' + (r[4].on ? 'On the list at ' + btn('place', r[4].on.i, 'nm', esc(ST.plName(r[4].on))) : (r[4].bad ? 'A rough job by ' : 'By ') + (r[4].id >= 0 ? btn('person', r[4].id, 'nm', esc(ST.full(P(r[4].id)))) : esc(r[4].t || 'somebody'))) + '</span>' : ''), r[2] ? (r[3] > 0 ? btn('event', r[3], 'nm', esc(r[1])) : '<span class="tag role" style="margin-left:0">' + esc(r[1]) + '</span>') : esc(r[1]))).join('') + '<p class="hint" style="padding:0">Counted from the last time each one was new.</p></div>';
   };
+  // ---------- what the street sees, and inside (S15-C, D83, D84) ----------
+  UI.streetCard = (A, l) => {
+    if (l.k !== 'home' || !l.pt) return ''; const s = W.street(l, A.now().day), m = W.mower(l);
+    return (s.length || m ? ST.LOOK.label('From the street') + '<div class="card">' + s.map((x) => '<div class="krow">' + (x.ev > 0 ? btn('event', x.ev, 'nm', esc(x.t)) : x.id >= 0 ? btn('person', x.id, 'nm', esc(x.t)) : esc(x.t)) + '</div>').join('') + (m ? '<div class="krow">The grass is cut. ' + btn('person', m.p.id, 'nm', esc(m.t)) + '</div>' : '') + '</div>' : '')
+      + (l.hh.length ? btn('inside', l.i, 'wide', ST.LOOK.icon('home', 'sm') + 'Step inside') : '');
+  };
+  // Room by room (a page of its own): what is in it, and since when. The room of a child who died comes plainly, last.
+  UI.inside = (A) => {
+    W.use(A); const T = ST.T, l = T.L[+A.V.arg], LOOK = ST.LOOK, x = l ? W.inside(l) : null;
+    if (!x) return LOOK.topbar({ back: true, eye: l ? esc(ST.plName(l)) : '', title: 'Inside' }) + '<div class="note">' + (l && l.k === 'home' ? 'Nobody lives here. The rooms are empty, and it smells like dust and old paint.' : 'There’s no house here anymore.') + '</div>';
+    const R = x.rooms.filter((r) => r.k !== 'kept').concat(x.rooms.filter((r) => r.k === 'kept')), ic = (r) => (r.ids.length ? '<span class="faces">' + r.ids.slice(0, 4).map((i) => btn('person', i, 'nm', LOOK.face(P(i), 28, { ring: false }), ST.full(P(i)))).join('') + '</span>' : '');
+    let o = LOOK.topbar({ back: true, eye: esc(l.st) + ' · built in ' + l.yb, title: 'Inside the ' + ST.hhName(x.h) + ' house', small: true });
+    o += R.map((r) => '<div class="card room' + (r.hush ? ' kept' : '') + '"><div class="roomh"><div><div class="ctitle">' + esc(r.name) + '</div>' + (r.when ? '<div class="sub faint">' + esc(r.when) + '</div>' : '') + '</div>' + ic(r) + '</div>'
+      + r.rows.map((q) => '<div class="krow">' + (q.ph > 0 ? btn('photo', q.ph, 'nm', esc(q.t)) : q.ev > 0 ? btn('event', q.ev, 'nm', esc(q.t)) : q.an >= 0 ? btn('animal', q.an, 'nm', esc(q.t)) : esc(q.t)) + '</div>').join('') + '</div>').join('');
+    return o + '<p class="hint">What’s in each room comes from what really happened to them. Looking changes nothing.</p>' + btn('hh', x.h.i, 'wide', LOOK.icon('home', 'sm') + 'The ' + esc(ST.hhName(x.h)) + ' household');
+  };
+  // The same signs drawn on the Map, small, on the edges of the block so no name is covered.
+  UI.yardProps = (l, now) => {
+    const S = ST.street(l, now.day), x = l.x, y = l.y, w = l.w, b = l.y + l.h; let g = '';
+    S.forEach((s) => {
+      if (s.k === 'grass') for (let i = 0; i < Math.floor(w / 8); i++) g += '<path d="M' + (x + 4 + i * 8) + ' ' + (b + 3) + 'l-1.5 -5M' + (x + 5 + i * 8) + ' ' + (b + 3) + 'v-6M' + (x + 6 + i * 8) + ' ' + (b + 3) + 'l1.6 -5" stroke="#6FBF73" stroke-width="1.1" fill="none"/>';
+      else if (s.k === 'lights') for (let i = 0; i < 6; i++) g += '<circle cx="' + (x + 7 + i * (w - 14) / 5) + '" cy="' + (y + (i % 2 ? 1.6 : 0)) + '" r="1.7" fill="' + ['#E0605E', '#7FB2FF', '#E7C47F', '#6FBF73'][i % 4] + '"/>';
+      else if (s.k === 'tarp') g += '<path d="M' + (x + w * 0.42) + ' ' + (y - 3) + 'h' + (w * 0.36).toFixed(1) + 'l3 6h-' + (w * 0.36 + 4).toFixed(1) + 'z" fill="#3E7BD6"/>';
+      else if (s.k === 'hoop') g += '<g transform="translate(' + (x + w - 4) + ' ' + (b - 17) + ')"><rect x="0" y="0" width="7" height="5" fill="' + (s.x ? '#7A6A58' : '#F2EBD6') + '"/><path d="M3.5 5v11" stroke="' + (s.x ? '#7A6A58' : '#B9C7BE') + '" stroke-width="1.3"/><path d="M1.2 5.4h4.6" stroke="' + (s.x ? '#8A4B2A' : '#E5813C') + '" stroke-width="1.6"/></g>';
+      else if (s.k === 'ramp') g += '<path d="M' + (x + w * 0.3) + ' ' + (b + 5) + 'h15v-5z" fill="#B9A37C"/>';
+      else if (s.k === 'sale') g += '<g transform="translate(' + (x + 6) + ' ' + (b - 9) + ')"><rect width="9" height="6" rx="1" fill="#F2EBD6"/><path d="M4.5 6v6" stroke="#F2EBD6" stroke-width="1.2"/></g>';
+    });
+    return g ? '<g class="yard" aria-hidden="true">' + g + '</g>' : '';
+  };
+  // Smoke from the chimneys in the cold months, so a house without any is easy to see.
+  UI.chimney = (l, now) => { const m = ST.ymd(now.day).m; if ((m < 10 && m > 2) || !l.hh.length || !l.pt || ST.street(l, now.day).some((s) => s.k === 'smoke')) return ''; const x = Math.round(l.x + l.w * 0.5), y = l.y; return '<path class="smoke" aria-hidden="true" d="M' + x + ' ' + (y - 1) + 'q-2.5 -2 0 -4t0 -4" stroke="#B9C7BE" stroke-width="1.4" fill="none" opacity=".45" stroke-linecap="round"/>'; };
   // Who is waiting on the plumbing and heating shop, and when they would get to you (S15-B, D82).
   UI.waitCard = (A, l) => {
     if (l.k !== 'trades' || !l.biz || l.biz.closed) return ''; const now = A.now(), w = W.waiting(l, now.day), n = w.rows.length, wk = Math.ceil((w.day - now.day) / 7);

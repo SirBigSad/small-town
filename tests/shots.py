@@ -87,6 +87,9 @@ try:
         # an animal's page (S13-B): its three tabs, and Today with one followed
         dog = pg.evaluate("() => { const L = ST.T.A.filter((a) => !a.d && a.hh >= 0 && a.k === 'dog'); return (L.find((a) => a.tt.length) || L[0]).i; }")
         act('animal', dog); shot('animal-now', True); act('tab', 'life'); shot('animal-life', True); act('tab', 'fam'); shot('animal-family')
+        # a house: what the street sees, and inside it (S15-C)
+        house = pg.evaluate("() => { const L = ST.T.L.filter((l) => l.k === 'home' && l.hh.length), d = ST.APP.now().day; return L.sort((a, b) => (ST.street(b, d).length + ST.T.H[b.hh[0]].m.length / 3) - (ST.street(a, d).length + ST.T.H[a.hh[0]].m.length / 3) || a.i - b.i)[0].i; }")
+        act('place', house); shot('house'); act('inside', house); shot('house-inside', True)
         # the walk on the Map at its busiest hour, the diner's own cats and a cat with two homes (S13-C)
         cat = pg.evaluate("() => { const L = ST.T.A.filter((a) => !a.d && a.hh >= 0 && a.h2 >= 0); return L.length ? L[0].i : null; }")
         if cat is not None: act('animal', cat); shot('animal-two-homes', True)

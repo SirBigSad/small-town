@@ -1137,6 +1137,7 @@
     reunion: (e, n, x) => ['The class of ' + x.y + ' got together in the gym.', 'They had the reunion. Class of ' + x.y + '.'], windfall: (e, n, x) => (x.k === 'ticket' ? [n(0) + ' won on a scratch ticket. Real money.', n(0) + ' hit it on a scratch ticket.'] : [n(0) + ' came into some money. From a relative.', 'Somebody left ' + n(0) + ' a pile of money.']),
     caughtdrawer: (e, n) => [n(0) + ' got caught with a hand in the drawer at ' + evPl(e) + '.', 'It was ' + n(0) + ' taking the money at ' + evPl(e) + '. All that time.'], hailstorm: (e, n, x) => (x.w ? ['Did you hear that wind?', 'There are shingles in my yard, and they aren’t mine.'] : ['Did you see the hail?', 'It came through ' + nw(x.n) + ' roofs.']), scammed: (e, n) => ['Those roofers took ' + n(0) + '’s money and left.'], gotfixed: (e) => ['They got the ' + ST.PARTW[e.x.pt].n + ' fixed at the ' + fam(e) + ' place.'], fixedagain: (e) => ['The ' + ST.PARTW[e.x.pt].n + ' went again at the ' + fam(e) + ' place.'], coldsnap: (e, n, x) => ['It was ' + (x.t < 0 ? Math.abs(x.t) + ' below' : x.t) + ' this morning.', x.n > 1 ? cap1(nw(x.n)) + ' furnaces went out in that cold.' : 'My eyelashes froze walking over here.'], partfail: (e) => ['The ' + ST.PARTW[e.x.pt].n + ' went over at the ' + fam(e) + ' place.'], leftbroken: (e) => ['They still haven’t fixed the ' + ST.PARTW[e.x.pt].n + ' at the ' + fam(e) + ' place.'], vfdjoin: (e, n) => [n(0) + ' joined the fire department.'], soldout: (e) => ['There isn’t a ' + ST.goodOf(e.x.g)[2] + ' left at ' + evPl(e) + '.', evPl(e).replace(/^./, (c) => c.toUpperCase()) + ' was out of ' + ST.goodOf(e.x.g)[1] + ' by ' + ST.hourW(e.h) + '.'], lostsupplier: (e) => [evPl(e).replace(/^./, (c) => c.toUpperCase()) + ' gets its ' + ST.supplyW(e.x.k, e.x.g) + ' from Milford now.'], closedfor: (e, n) => [evPl(e) + ' had a note on the door. For ' + n(0) + '.', 'They locked up at ' + evPl(e) + ' for the funeral.'],
     closed: (e, n, x) => [(x.name || evPl(e)) + ' closed.', (x.name || evPl(e)) + ' is shut. There’s paper in the window.'], opened: (e, n, x) => [n(0) + ' opened a place. ' + evPl(e) + '.', 'Have you been in ' + evPl(e) + ' yet? ' + n(0) + '’s place.'],
+    mowed: (e, n) => [n(0) + ' has been mowing ' + n(1) + '’s grass.', 'Somebody cut the grass over at ' + n(1) + '’s. It was ' + n(0) + '.'],
     checked: (e, n, x, pro) => [n(0) + ' found ' + n(1) + ' on the floor. ' + pro(1, 'He') + '’d been there a while.', 'If ' + n(0) + ' hadn’t gone to look, I don’t know about ' + n(1) + '.'], fell: (e, n) => [n(0) + ' had a fall.'], hurt: (e, n) => [n(0) + ' lost two fingers at the mill.', n(0) + ' got hurt on the line.'],
     vote: (e, n, x) => ['They voted on ' + ST.askW(x.k) + '. ' + (x.pass ? 'It passed.' : 'It went down.'), (x.pass ? 'It passed. ' : 'It didn’t pass. ') + upN(ST.askW(x.k)) + '.'],
     election: (e, n, x) => ['It’s ' + n(0) + ' for mayor' + (x.changed ? '.' : ' again.'), n(0) + ' won. ' + (x.changed ? 'New mayor.' : 'Two more years.')], mayor: (e, n) => [n(0) + '’s the mayor now.'], announce: (e, n, x) => [(P1(x.mayor) ? nameOf(x.mayor) : n(0)) + ' is running for mayor.'], budget: (e, n, x) => [x.net < 0 ? 'The town spent more than it took in.' : 'The town came out ahead this year.'],
@@ -1156,7 +1157,7 @@
   const nameOf = (id) => (P1(id) ? ST.full(P1(id)) : 'somebody');
   // How it is taken: 1 good news, -1 bad, 0 neither. By kind first, then by what sort of thing it is.
   const TONE = { returned: 1, cameback: -1, arrived: 1, retired: 1, boughthome: 1, builthome: 1, wedding: 1, engaged: 1, birth: 1, adoption: 1, champion: 1, lastshift: 1, promoted: 1, wedanniv: 1, bday: 1, windfall: 1, opened: 1, expand: 1, offer: 1, graduated: 1, scholarship: 1, title: 1, gtitle: 1, titlerun: 1, fair: 1, fairqueen: 1, firstdeer: 1, buck: 1, found: 1, rescue: 1, reunited: 1, dating: 1, fullweeks: 1, millshift: 1, millreopen: 1, millreprieve: 1, recovery: 1, farmback: 1, tookover: 1, sideshop: 1, harvestbee: 1, benefit: 1, dryend: 1, millionth: 1, reunion: 1, movedin: 0,
-    left: 0, death: -1, diedaway: -1, funeral: -1, caring: -1, checked: -1, fell: -1, hurt: -1, crash: -1, injured: -1, divorce: -1, separated: -1, breakup: -1, calledoff: -1, foreclosed: -1, evicted: -1, layoffs: -1, shortweeks: -1, millclosed: -1, millnotice: -1, recession: -1, closed: -1, hailstorm: -1, scammed: -1, gotfixed: 1, fixedagain: -1, coldsnap: -1, partfail: -1, leftbroken: -1, vfdjoin: 1, soldout: -1, lostsupplier: -1, caughtdrawer: -1, closedfor: -1, betrayed: -1, lastofkind: -1, lastwitness: -1, charged: 0, jailed: -1, dui: -1, pleasantview: -1, ranoff: -1, outburst: 0, wander: -1, truckclip: -1, soldtruck: -1, walkedoff: 0, burglary: -1, passedover: -1, feud: 0, will: 0, orphans: -1, search: -1, millaccident: -1, killing: -1, flood: -1, tornado: -1, fire: -1, drought: -1, fishkill: -1, serviceloss: -1, lockdown: -1 };
+    left: 0, death: -1, diedaway: -1, funeral: -1, caring: -1, checked: -1, fell: -1, hurt: -1, crash: -1, injured: -1, divorce: -1, separated: -1, breakup: -1, calledoff: -1, foreclosed: -1, evicted: -1, layoffs: -1, shortweeks: -1, millclosed: -1, millnotice: -1, recession: -1, closed: -1, hailstorm: -1, scammed: -1, gotfixed: 1, mowed: 1, fixedagain: -1, coldsnap: -1, partfail: -1, leftbroken: -1, vfdjoin: 1, soldout: -1, lostsupplier: -1, caughtdrawer: -1, closedfor: -1, betrayed: -1, lastofkind: -1, lastwitness: -1, charged: 0, jailed: -1, dui: -1, pleasantview: -1, ranoff: -1, outburst: 0, wander: -1, truckclip: -1, soldtruck: -1, walkedoff: 0, burglary: -1, passedover: -1, feud: 0, will: 0, orphans: -1, search: -1, millaccident: -1, killing: -1, flood: -1, tornado: -1, fire: -1, drought: -1, fishkill: -1, serviceloss: -1, lockdown: -1 };
   const toneOf = (e) => (e.k === 'rivalry' ? (e.x && e.x.win ? 1 : -2) : (e.k === 'season' || e.k === 'gseason' || e.k === 'llseason') ? (e.x.w > e.x.l ? 1 : -2) : e.k === 'flood' && e.x && e.x.levee ? 1 : TONE[e.k] != null ? TONE[e.k] : ST.cat(e) === 'loss' ? -1 : 0);
   // Whose news it is: the first in it, or the first two. The others were guests, helpers, jurors or on the council.
   const FIRST1 = { retired: 1, champion: 1, lastshift: 1, bday: 1, layoffs: 1, closed: 1, opened: 1, election: 1, benefit: 1, search: 1, fair: 1, harvestbee: 1, verdict: 1, funeral: 0, budget: 0, shortweeks: 1, fullweeks: 1, millshift: 1, expand: 1, pancake: 1, announce: 1, countyrace: 1 };
@@ -1165,6 +1166,7 @@
   const SELF = {
     divorce: [['I heard. I’m sorry.', 'Don’t be. It was a long time coming.'], ['Are you doing all right?', 'Some days. Ask me on a good one.']], separated: [['I heard. Are you all right?', 'I don’t know yet.'], ['Do you need anything?', 'I need it to be next year.']],
     breakup: [['I heard about you two.', 'Yeah. It’s over.'], ['You all right?', 'I will be.']], calledoff: [['I heard about the wedding.', 'There isn’t one. That’s about all of it.'], ['You all right?', 'Better now than after.']],
+    mowed: (i) => (i ? [['Your yard looks nice.', 'That isn’t me. I just hear the mower.'], ['Who’s doing your grass?', 'I didn’t ask anybody. It just got done.']] : [['That was good of you, the grass.', 'I had the mower out anyway.'], ['You’re wearing out that mower.', 'It’s ten minutes. It’s nothing.']]),
     checked: (i) => (i ? [['You gave us a scare.', 'I gave myself one.'], ['How are you feeling?', 'Sore. And lucky.']] : [['It’s a good thing you went to look.', 'I almost didn’t. I think about that.'], ['You saved a life, you know.', 'I knocked on a door. That’s all.']]),
     caring: (i) => (i ? [['How’s it going over there?', 'Some days are good. Some days are long.'], ['Are you getting any rest?', 'When I can.', 'Call me. I’ll sit a while.']] : [['Are they looking after you?', 'Better than I deserve.'], ['How are you getting on?', 'With help. I don’t like needing it.']]),
     cameback: (i) => (i ? [['It’s good of you to come home.', 'Where else would I be?']] : [['You’ve got company now.', 'I told them not to fuss. I’m glad they did.']]),
@@ -1488,6 +1490,115 @@
     return a.d && !o.lines.some((l) => l.y === ST.year(a.d)) ? 'the life of ' + a.n + ' has no end' : null;
   };
   Z.LIST.push(['animalLife', (T, s, day) => Z.animalLife(T, anOf(T, s, day))]);
+
+  // ---------- Inside a house (S15-C, D83) ----------
+  // Z.inside(T, l, day): the rooms of a lived-in house as they are now, from the family's real history. { l, h, beds, rooms:
+  // [{ k, w: who sleeps there or whose it was, s, e: what began it and what ended it ({ ev, d } or null), it: [things] }] }.
+  // k: front, kitchen, hall, couple, own, kids, nursery, couch, kept (a child who died), away (one who left), sewing,
+  // hobby, desk, spare. A thing is { k, ev, w, ... }; the words are W.inside (words.js). A house nobody lives in: { none }.
+  // (Nothing is kept in ST.ZK: a room only reads differently when something happened to the family.)
+  const roomK = { kept: 1, away: 1 };
+  Z.inside = (T, l, day) => {
+    const h = l && l.k === 'home' && l.pt && l.hh.length ? T.H[l.hh[0]] : null; if (!h || !h.m.length) return { none: true, l: l };
+    const key = 'in' + l.i, C0 = cache(T), had = C0.get(key); if (had) return had;
+    const P = (i) => T.P[i], H = (...k) => Z.h.apply(null, ['inside', l.i].concat(k)), ageOf = (p, d) => ((d || T.day) - p.b) / 365.25, ok = (e) => e != null && e > 0 && !!T.ei[e], at = (e, d) => (ok(e) ? { ev: e, d: T.ei[e].d } : d != null && d > 0 ? { ev: -1, d: d } : null);
+    const c = ST.ymd(T.day), m = h.m.map(P), wy = l.wy && l.wy.length ? l.wy[l.wy.length - 1] : null, mi = wy && wy[1] > 0 ? wy[1] : -1, came = at(l.pe, mi), H5 = ST.house(l), beds = H5.beds, rooms = [], front = { k: 'front', w: [], s: came, e: null, it: [] }, kit = { k: 'kitchen', w: [], s: came, e: null, it: [] }, hall = { k: 'hall', w: [], s: came, e: null, it: [] };
+    // Who sleeps where: couples, a baby in the nursery while there is a room for it, the rest a room each while they last.
+    let U = []; const used = {};
+    m.forEach((p) => { if (used[p.id]) return; const s = p.sp >= 0 ? P(p.sp) : null; used[p.id] = 1; if (s && s.hh === p.hh && !p.sep && !used[s.id] && h.m.indexOf(s.id) >= 0) { used[s.id] = 1; U.push({ k: 'couple', w: [p.id, s.id] }); } else U.push({ k: ageOf(p) < 2 ? 'nursery' : ageOf(p) < 18 ? 'kids' : 'own', w: [p.id] }); });
+    const yng = (u) => Math.min.apply(null, u.w.map((i) => ageOf(P(i)))), old = (u) => Math.max.apply(null, u.w.map((i) => ageOf(P(i))));
+    const join = (a, b) => { a.w = a.w.concat(b.w); if (a.k === 'nursery') a.k = 'kids'; U.splice(U.indexOf(b), 1); };
+    const pairOf = (f) => { for (let i = 0; i < U.length; i++) for (let j = i + 1; j < U.length; j++) if (f(U[i], U[j])) return [U[i], U[j]]; return null; }, isKid = (u) => u.k === 'kids' || u.k === 'nursery', sx = (u) => P(u.w[0]).sex;
+    while (U.length > beds) {
+      const pr = pairOf((a, b) => a.k === 'kids' && b.k === 'kids' && a.w.length + b.w.length <= 2 && sx(a) === sx(b)) || pairOf((a, b) => isKid(a) && isKid(b) && a.w.length + b.w.length <= 2 && old(a) < 10 && old(b) < 10) || pairOf((a, b) => a.k === 'kids' && b.k === 'kids' && a.w.length + b.w.length <= 4 && sx(a) === sx(b) && a.w.concat(b.w).every((i) => P(i).sex === sx(a)));
+      if (pr) { join(pr[0], pr[1]); continue; }
+      const nu = U.find((u) => u.k === 'nursery'), cp = U.find((u) => u.k === 'couple') || U.find((u) => u.k === 'own'); if (nu && cp) { cp.w = cp.w.concat(nu.w); cp.crib = 1; U.splice(U.indexOf(nu), 1); continue; }
+      // Nowhere left: somebody grown sleeps on the couch in the front room (never whoever the house belongs to).
+      const q = U.filter((u) => u.k === 'own' && u.w.indexOf(h.m[0]) < 0).sort((a, b) => yng(b) - yng(a) || a.w[0] - b.w[0])[0]; if (q && !U.some((u) => u.k === 'couch')) { q.k = 'couch'; U.splice(U.indexOf(q), 1); rooms.push({ k: 'couch', w: q.w, s: null, e: null, it: [] }); continue; }
+      const kp = pairOf((a, b) => isKid(a) && isKid(b)); if (kp) { join(kp[0], kp[1]); continue; } break;
+    }
+    // Rooms nobody sleeps in: a child who died here, one who left not long ago, then what a room is for once they have gone.
+    let free = beds - U.length; const ex = [], ad = m.filter((p) => ageOf(p) >= 18), kids = [];
+    ad.forEach((p) => p.kids.forEach((i) => { if (kids.indexOf(i) < 0 && P(i) && !P(i).off && h.m.indexOf(i) < 0) kids.push(i); }));
+    const marks = {}; (l.mk || []).forEach((x) => { if (x[0] === 'heights') x[3].forEach((i) => { marks[i] = 1; }); });
+    const gone = []; kids.map(P).forEach((k) => {
+      const left = k.d ? k.d : k.aw ? k.aw : k.hh >= 0 && T.H[k.hh] ? T.H[k.hh].since || 0 : 0; if (!(left > mi) || left > T.day || !(k.d ? marks[k.id] || k.hh0 === h.i : marks[k.id])) return;
+      if (k.d && ageOf(k, k.d) > 30) return; gone.push({ k: k, d: left, e: k.d ? at(k.dEv, k.d) : k.aw ? at(k.awEv, k.aw) : at(-1, left), born: k.b > mi ? at(k.bEv, k.b) : came });
+    });
+    gone.sort((a, b) => b.d - a.d || a.k.id - b.k.id);
+    gone.forEach((g) => {
+      if (free <= 0) return; const k = g.k, pa = ad.filter((p) => p.kids.indexOf(k.id) >= 0), g1 = pa.reduce((a, p) => Math.max(a, ST.griefFor(p, k.id)), 0);
+      if (k.d ? !(g1 > 60 || (pa.some((p) => ageOf(p) > 60 && (p.grief || 0) >= 0) && H('kept', k.id) < 0.5) || T.day - k.d < 400) : !(k.aw && !k.jail && T.day - g.d < 3653 && ageOf(k, g.d) < 27 && H('away', k.id) < 0.6 && pa.some((p) => ST.aff(p, k) > 0))) return;
+      if (ex.filter((r) => roomK[r.k]).length > 1) return; free--; g.on = 1;
+      const it = [{ k: k.d ? 'asleft' : 'waits', w: k.id }]; if (ageOf(k, g.d) < 2) it[0].k = 'crib'; else it.push(kidThing(T, k, g.d, H)); ex.push({ k: k.d ? 'kept' : 'away', w: [k.id], s: g.born, e: g.e, it: it });
+    });
+    const last = gone.find((g) => !g.on && !g.k.d) || null, hob = (ks) => ad.filter((p) => p.hb && ks.some((x) => p.hb[x] > 50)).sort((a, b) => a.id - b.id)[0];
+    while (free > 0) {
+      const n = ex.length, sw = !ex.some((r) => r.k === 'sewing') && hob(['quilt']), mu = !ex.some((r) => r.k === 'hobby') && hob(['piano', 'guitar', 'paint', 'read']), rm = !ex.some((r) => r.k === 'desk') && ST.hasTech(h, 'pc'), s = last && !ex.some((r) => r.s && last.e && r.s.d === last.e.d) ? last.e : came, wh = last && s === last.e ? last.k.id : -1;
+      if (sw) ex.push({ k: 'sewing', w: [sw.id], was: wh, s: s, e: null, it: [{ k: 'frame', w: sw.id }] });
+      else if (mu) { const x = ['piano', 'guitar', 'paint', 'read'].filter((y) => mu.hb[y] > 50).sort((a, b) => mu.hb[b] - mu.hb[a])[0]; ex.push({ k: 'hobby', w: [mu.id], was: wh, s: s, e: null, it: [{ k: 'hob', w: mu.id, x: x }] }); }
+      else if (rm) ex.push({ k: 'desk', w: [], was: wh, s: s, e: null, it: [{ k: 'desk' }] });
+      else ex.push({ k: 'spare', w: [], was: wh, s: s, e: null, it: [{ k: ex.some((r) => r.k === 'spare') ? 'boxes' : 'made' }] });
+      free--; if (ex.length === n) break;
+    }
+    // What stands in each: the front room.
+    const sick = m.find((p) => p.ill && !p.ill.inj && ok(p.ill.ev) && (p.ill.lw || p.care >= 0)), cared = m.find((p) => p.care >= 0 && P(p.care) && !P(p.care).d && P(p.care).why.caring != null && ok(P(p.care).why.caring) && T.ei[P(p.care).why.caring].w[0] === p.id && T.ei[P(p.care).why.caring].x && T.ei[P(p.care).why.caring].x.k !== 'old'), bed = sick || cared;
+    if (bed) front.it.push({ k: 'bed', w: bed.id, ev: sick ? sick.ill.ev : P(cared.care).why.caring, by: bed.care >= 0 && P(bed.care) && !P(bed.care).d ? bed.care : -1 });
+    const man = m.filter((p) => p.sex === 'm' && ageOf(p) >= 40).sort((a, b) => a.b - b.b || a.id - b.id)[0];
+    if (man) { const from = Math.max(mi > 0 ? mi : man.b + 30 * 365, man.b + 30 * 365); front.it.push({ k: 'chair', w: man.id, y: Math.floor((T.day - from) / 365.25), x: Math.floor(H('chair', man.id) * 3) }); }
+    if (l.br) l.br.forEach((b) => { const ev = ok(b[2]) ? b[2] : -1; if (b[0] === 1 && (c.m >= 9 || c.m <= 3)) front.it.push({ k: 'heater', ev: ev }); else if (b[0] === 0) hall.it.push({ k: 'bucket', ev: ev }); else if (b[0] === 3) kit.it.push({ k: 'pipe', ev: ev }); else if (b[0] === 2) hall.it.push({ k: 'switch', ev: ev }); else if (b[0] === 6) front.it.push({ k: 'pane', ev: ev }); });
+    if (ST.hasTech(h, 'tv')) front.it.push({ k: 'tv', x: ST.hasTech(h, 'cable') ? 2 : ST.hasTech(h, 'color') ? 1 : 0 });
+    if ((c.m === 11 && c.d >= 8) || (c.m === 0 && c.d <= 5)) front.it.push({ k: 'tree', n: m.filter((p) => ageOf(p) < 13).length });
+    const ph = ST.photosAt(T, 'h' + h.i).slice().sort((a, b) => b.d - a.d); if (ph.length) front.it.push({ k: 'photos', ph: ph.slice(0, 3).map((o) => o.ev), n: ph.length });
+    (h.hl || []).slice(0, 2).forEach((t) => front.it.push({ k: 'heir', x: t.n, w: t.from != null && P(t.from) ? t.from : t.by >= 0 && P(t.by) ? t.by : -1 }));
+    ST.petsOf(h).filter((a) => a.n && (a.k === 'dog' || a.k === 'cat')).slice(0, 2).forEach((a) => { const fr = H('pet', a.i) < 0.6; (fr ? front : kit).it.push({ k: 'pet', a: a.i, x: fr ? Math.floor(H('petx', a.i) * 2) : 2 }); });
+    // The kitchen: the door frame, the fridge, the table.
+    const hm = Object.keys(marks).map((i) => P(+i)).filter((p) => p && ad.concat(m).some((q) => q === p || q.kids.indexOf(p.id) >= 0)).sort((a, b) => a.b - b.b).map((p) => p.id); if (hm.length) kit.it.push({ k: 'marks', ids: hm.slice(0, 6) });
+    const dr = m.filter((p) => ageOf(p) >= 3 && ageOf(p) < 11).sort((a, b) => a.b - b.b); if (dr.length) kit.it.push({ k: 'draw', ids: dr.slice(0, 3).map((p) => p.id), x: dr.slice(0, 3).map((p) => Math.floor(H('draw', p.id, Math.floor(T.day / 60)) * 8)) });
+    const mg = [], cz = {}; let fairE = null; for (let i = T.E.length - 1, d0 = Math.max(mi, T.day - 15 * 365); i >= 0 && T.E[i].d > d0; i--) { const e = T.E[i]; if (e.k === 'trip' && !cz[e.x.to] && mg.length < 3 && e.w.some((q) => h.m.indexOf(q) >= 0)) { cz[e.x.to] = 1; mg.push(e.i); } else if (!fairE && (e.k === 'champion' || e.k === 'fairqueen') && h.m.indexOf(e.w[0]) >= 0) fairE = e; else if (e.k === 'soup' && e.d > T.day - 14 && h.m.indexOf(e.w[1]) >= 0 && P(e.w[0])) (cz.dish = cz.dish || []).push(e); }
+    if (mg.length) kit.it.push({ k: 'magnet', evs: mg }); if (fairE) kit.it.push({ k: 'ribbon', ev: fairE.i, w: fairE.w[0] });
+    if (cz.dish) kit.it.push({ k: 'dish', ev: cz.dish[0].i, ids: cz.dish.slice(0, 3).map((e) => e.w[0]).filter((x, i, a) => a.indexOf(x) === i) });
+    const wd = m.find((p) => p.wid != null && P(p.wid) && !(p.sp >= 0 && P(p.sp).hh === p.hh) && ST.griefFor(p, p.wid) > 40 && ok(P(p.wid).dEv)); if (wd) kit.it.push({ k: 'seat', w: wd.id, ev: P(wd.wid).dEv });
+    if (h.sav < 0) kit.it.push({ k: 'bills' });
+    const bd = m.map((p) => { for (let i = 1; i <= 14; i++) if (ST.doyKey(T.day + i) === ST.doyKey(p.b)) return [i, p]; return null; }).filter(Boolean).sort((a, b) => a[0] - b[0])[0]; if (bd) kit.it.push({ k: 'cal', w: bd[1].id, d: T.day + bd[0], n: ST.year(T.day + bd[0]) - ST.year(bd[1].b) });
+    // The bedrooms.
+    U.sort((a, b) => ({ couple: 0, own: 1, nursery: 2, kids: 3 }[a.k] - { couple: 0, own: 1, nursery: 2, kids: 3 }[b.k]) || a.w[0] - b.w[0]);
+    U.forEach((u) => {
+      const p = P(u.w[0]), r = { k: u.k, w: u.w, s: null, e: null, it: [] }, wed = u.k === 'couple' ? p.ms : 0;
+      r.s = u.k === 'nursery' || (u.k === 'kids' && p.b > mi) ? at(p.bEv, p.b) : wed > mi ? at(-1, wed) : came;
+      if (u.k === 'couple') { r.it.push({ k: 'sides', w: p.id, w2: u.w[1], x: Math.floor(H('sides', p.id) * 4) }); if (u.crib) r.it.push({ k: 'cribin', w: u.w[2] }); }
+      else if (u.k === 'own') { if (wd === p) r.it.push({ k: 'oneside', w: p.id, ev: P(p.wid).dEv }); else r.it.push({ k: 'ownbed', w: p.id, x: Math.floor(H('own', p.id) * 4) }); const s = ageOf(p) < 45 ? ST.lt(p, 'song') : null; if (s && H('song', p.id) < 0.5) r.it.push({ k: 'song', w: p.id, x: s }); if (u.crib) r.it.push({ k: 'cribin', w: u.w[u.w.length - 1] }); }
+      else if (u.k === 'nursery') r.it.push({ k: 'crib2', w: p.id, x: Math.floor(H('mob', p.id) * 4) });
+      else { u.w.forEach((i) => { if (u.w.length < 4) r.it.push(kidThing(T, P(i), T.day, H)); }); if (u.w.length > 1) r.it.push({ k: 'share', n: u.w.length, x: Math.floor(H('share', u.w[0]) * 3) }); }
+      rooms.push(r);
+    });
+    const cr = rooms.filter((r) => r.k === 'couch'); cr.forEach((r) => { const b = front.it.find((x) => x.k === 'bed'); if (b) b.x = 1; front.it.unshift({ k: 'couch', w: r.w[0] }); rooms.splice(rooms.indexOf(r), 1); front.w = r.w; });
+    if (!front.it.length) front.it.push({ k: 'plain', x: Math.floor(H('plain') * 4) }); if (!kit.it.length) kit.it.push({ k: 'kplain', x: Math.floor(H('kplain') * 4) });
+    const out = { l: l, h: h, beds: beds, house: H5, rooms: [front, kit].concat(hall.it.length ? [hall] : [], rooms, ex) }; C0.set(key, out); return out;
+  };
+  // One thing in a child's room at the age they were on that day: a toy, a color, the song on the wall, what they were good at.
+  function kidThing(T, p, day, H) {
+    const a = (day - p.b) / 365.25, hb = p.hb ? Object.keys(p.hb).filter((k) => p.hb[k] > 12).sort((x, y) => p.hb[y] - p.hb[x] || (x < y ? -1 : 1))[0] : null;
+    if (a < 5) return { k: 'toy', w: p.id, x: ST.lt(p, 'toy') }; if (a >= 8 && hb && H('khob', p.id) < 0.7) return { k: 'khob', w: p.id, x: hb };
+    if (a >= 13 && !p.d) { const s = ST.lt(p, 'song'); if (s) return { k: 'song', w: p.id, x: s }; }
+    return { k: 'color', w: p.id, x: ST.lt(p, 'color') };
+  }
+  // Everybody who lives there sleeps in one place and one only, no more bedrooms than the house has; what began a room and
+  // what ended it are on record and in that order; a kept room is a child's who died or left; asking twice says the same.
+  Z.CHECK.inside = (T, o) => {
+    if (!o || o.none) return null; const h = o.h, n = {}, w = 'the house on lot ' + o.l.i;
+    let k = 0; for (const r of o.rooms) {
+      if (r.k !== 'front' && r.k !== 'kitchen' && r.k !== 'hall') k++;
+      if (!roomK[r.k] && r.k !== 'sewing' && r.k !== 'hobby') r.w.forEach((i) => { n[i] = (n[i] || 0) + 1; });
+      for (const s of [r.s, r.e]) if (s && ((s.ev > 0 && (!T.ei[s.ev] || T.ei[s.ev].d !== s.d)) || s.d > T.day)) return w + ': the ' + r.k + ' room begins or ends with something that is not on record';
+      if (r.s && r.e && r.e.d < r.s.d) return w + ': the ' + r.k + ' room ended before it began';
+      if (roomK[r.k]) { const p = T.P[r.w[0]]; if (!p || h.m.indexOf(p.id) >= 0 || (r.k === 'kept') !== !!p.d || !h.m.some((i) => T.P[i].kids.indexOf(p.id) >= 0) || !r.e) return w + ' keeps the room of ' + (p ? ST.full(p) : 'nobody'); }
+      for (const x of r.it) { if (x.ev > 0 && !T.ei[x.ev]) return w + ': a thing in the ' + r.k + ' room comes of nothing'; if (x.k === 'heater' && !(o.l.br && o.l.br.some((b) => b[0] === 1))) return w + ' has a space heater and a good furnace'; if (x.k === 'draw' && x.ids.some((i) => h.m.indexOf(i) < 0)) return w + ' has drawings by nobody who lives there'; }
+    }
+    if (k > o.beds) return w + ' has ' + k + ' bedrooms, not ' + o.beds; const bad = h.m.find((i) => n[i] !== 1); if (bad != null) return ST.full(T.P[bad]) + ' sleeps in ' + (n[bad] || 0) + ' rooms';
+    const a = JSON.stringify(o.rooms); Z.clear(); return JSON.stringify(Z.inside(T, o.l, T.day).rooms) === a ? null : w + ' reads differently the second time';
+  };
+  Z.LIST.push(['inside', (T, s) => Z.inside(T, s.kind === 'p' && T.P[s.id].hh >= 0 && T.H[T.P[s.id].hh].pl >= 0 ? T.L[T.H[T.P[s.id].hh].pl] : null)]);
 
   // ---------- A shop's books (S14-A, D60, D67) ----------
   // Why a month of a shop's books looks as it does: the things on record that month at the shop or about it, the ones that

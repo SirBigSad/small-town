@@ -395,6 +395,8 @@
       const x = e.x || {}, q = P(e.w[1]), g = D.GROUPS && D.GROUPS[x.by], him = ST.pro(q, 'him'), he = ST.pro(q, 'he'), n = x.n || 1;
       const where = ['on the kitchen floor', 'at the foot of the stairs', 'on the bathroom floor', 'by the back door', 'on the floor by the bed', 'in the hallway'][Math.floor(ST.hash(e.i, 41, 7) * 6)];
       const run = n > 1 ? ' ' + nwT(n) + ' days running' : '', found = ', and found ' + him + ' ' + where + '.';
+      // (What the house showed the street sent them over: S15-C, D84.)
+      if (x.sg) return F.p(e.w[0]) + ({ grass: ' didn’t like how long the grass was getting at ' + F.f(e.w[1]) + '’s', smoke: ' saw no smoke from the chimney at ' + F.f(e.w[1]) + '’s', lights: ' had been looking at the Christmas lights still up at ' + F.f(e.w[1]) + '’s' }[x.sg]) + ', knocked, and found ' + him + ' ' + where + '.';
       if (x.by === 'nb') return F.p(e.w[0]) + ' saw the paper still on ' + F.f(e.w[1]) + '’s porch' + (n > 1 ? ' ' + nwT(n) + ' mornings running' : '') + ', knocked, and found ' + him + ' ' + where + '.';
       if (x.by === 'coffee') return F.p(e.w[0]) + ' drove out to ' + F.f(e.w[1]) + '’s when ' + he + ' didn’t come to coffee' + run + found;
       if (x.by === 'rt') { const l = x.pl != null && x.pl >= 0 && T.L[x.pl] ? ST.plName(T.L[x.pl]) : 'the usual place'; return F.p(e.w[0]) + ' went to look in on ' + F.f(e.w[1]) + ' when ' + he + ' didn’t turn up at ' + l + run + found; }
@@ -689,7 +691,7 @@
       return W0.quit.replace('{n}', n) + (x.sn ? ' on the ' + (ORDW[x.sn] || 'worst') + ' night of the cold snap' : W0.when || '') + '.' + (x.pt === 4 ? ' Nobody had painted it since ' + y + '.' : x.o ? ' ' + W0.orig + ', from ' + y + '.' : ' ' + W0.put + ' ' + y + '.');
     },
     leftbroken: (e, F) => {
-      const x = e.x, W0 = ST.PARTW[x.pt], a = F.p(e.w[0]);
+      const x = e.x, W0 = ST.PARTW[x.pt], a = x.ld ? '' : F.p(e.w[0]); // (whoever the sentence names, and nobody else)
       return (x.ld ? (e.w.length > 1 ? F.p(e.w[1]) : 'The bank') + ' hasn’t sent anybody about the ' + W0.n + ' at the ' + ST.LN(e.w[0]) + ' place.' : x.sl ? a + ' keeps putting off the ' + W0.n + '.' : a + ' can’t afford ' + W0.fix + '.') + ' ' + W0.left;
     },
     // Who fixed it, and the storm and the men who came after (S15-B, D82, D96).
@@ -701,6 +703,8 @@
     fixedagain: (e, F) => ST.PARTW[e.x.pt].again.replace('{f}', fixerW(e, F)).replace('{n}', ST.LN(e.w[0])) + '.',
     hailstorm: (e) => { const x = e.x, on = stsW(x.sts), n = nWord(x.n); return (x.w ? 'A hard wind came down ' + on + ' and took the shingles off ' + n.toLowerCase() + (x.n === 1 ? ' roof.' : ' roofs.') : 'Hail the size of ' + HAILSZ[x.sz || 0] + ' on ' + on + '. ' + n + (x.n === 1 ? ' roof is' : ' roofs are') + ' leaking.'); },
     scammed: (e, F) => 'That roofing outfit from ' + e.x.st + ' took ' + F.p(e.w[0]) + '’s ' + ST.cash(e.x.n, e.d) + ' and never came back.',
+    // The neighbor and the mower (S15-C, D84).
+    mowed: (e, F) => { const p = P(e.w[1]), n = ST.LN(e.w[1]); return F.p(e.w[0]) + [' mowed the ' + n + ' yard without being asked.', ' saw the grass getting long at the ' + n + ' place and just mowed it.', ' cut the grass for ' + F.f(e.w[1]) + ' and didn’t knock.', ' went over with the mower and did ' + F.f(e.w[1]) + '’s yard too.'][Math.floor(ST.hash(e.w[0], e.w[1], ST.year(e.d)) * 4)]; },
     vfdjoin: (e, F) => F.p(e.w[0]) + ' joined the volunteer fire department.',
     soldout: (e, F, T) => ST.pnEv(e, T).replace(/^./, (c) => c.toUpperCase()) + ' sold its last ' + ST.goodOf(e.x.g)[2] + ' by ' + ST.hourW(e.h) + '.' + (e.x.n > 1 ? ' ' + nWord(e.x.n) + ' other shelves were bare by closing.' : e.x.n === 1 ? ' One other shelf was bare by closing.' : ''),
     lostsupplier: (e, F, T) => ST.pnEv(e, T).replace(/^./, (c) => c.toUpperCase()) + ' has to get its ' + ST.supplyW(e.x.k, e.x.g) + ' from Milford now that ' + e.x.sn + ' is gone.',
@@ -921,7 +925,7 @@
   Object.assign(CAT, { firsttv: 'town', bigbox: 'money', chainbuy: 'money', bankbought: 'money', cutback: 'town', serviceloss: 'town', countyrace: 'town' });
   Object.assign(CAT, { recordwx: 'weather', wellsdry: 'weather', creeklow: 'weather', dryend: 'weather', boughtout: 'town', bench: 'town', worldday: 'town', worldpeace: 'family', draftnight: 'town', pulledstrings: 'gossip', drafted: 'town', ran: 'family', killedaway: 'loss', missing: 'loss', memorial: 'town', warhome: 'loss' });
   Object.assign(CAT, { landloan: 'money', farmhurt: 'loss', harvestbee: 'town', farmsplit: 'family', landsold: 'money', farmauction: 'money', pennyauction: 'town', unionvote: 'work', strike: 'work', crossed: 'work', strikefund: 'town', strikeend: 'work' });
-  Object.assign(CAT, { hailstorm: 'weather', gotfixed: 'family', fixedagain: 'trouble', scammed: 'trouble', coldsnap: 'weather', partfail: 'family', leftbroken: 'money', vfdjoin: 'town', injured: 'school', offer: 'school', coachfired: 'school', project: 'family', champion: 'town', auction: 'town', fairqueen: 'town', derby: 'town', tooknothing: 'money', drawershort: 'work', accused: 'work', caughtdrawer: 'trouble', closedfor: 'town', soldout: 'town', saidorder: 'town', lostsupplier: 'work', notthesame: 'town', summerjob: 'work', firstcheck: 'money', firedsummer: 'work', summerend: 'work', jubilee: 'town', capsule: 'town', capsuleopen: 'town' });
+  Object.assign(CAT, { mowed: 'family', hailstorm: 'weather', gotfixed: 'family', fixedagain: 'trouble', scammed: 'trouble', coldsnap: 'weather', partfail: 'family', leftbroken: 'money', vfdjoin: 'town', injured: 'school', offer: 'school', coachfired: 'school', project: 'family', champion: 'town', auction: 'town', fairqueen: 'town', derby: 'town', tooknothing: 'money', drawershort: 'work', accused: 'work', caughtdrawer: 'trouble', closedfor: 'town', soldout: 'town', saidorder: 'town', lostsupplier: 'work', notthesame: 'town', summerjob: 'work', firstcheck: 'money', firedsummer: 'work', summerend: 'work', jubilee: 'town', capsule: 'town', capsuleopen: 'town' });
   Object.assign(CAT, { skipped: 'gossip', casserole: 'family', forbidden: 'love', feudended: 'family', boycott: 'trouble' });
   Object.assign(CAT, { benefit: 'town', medbills: 'money', sentfor: 'family', cameback: 'family', stayedaway: 'family', regret: 'loss', caring: 'family', soup: 'family', nobodycame: 'family', backatdiner: 'town' });
   Object.assign(CAT, { vfdretire: 'town', torch: 'town', pancake: 'town', rivalopen: 'work', pricewar: 'money', warover: 'work', farmback: 'work', farmsold: 'money', titlerun: 'school', gteam: 'school', ggame: 'school', gseason: 'school', gtitle: 'school' });
@@ -1225,6 +1229,7 @@
     scammed: (e, p) => (mine(e, p) ? 'I gave a man money on my own front steps because he had a clipboard.' : ''),
     partfail: (e, p) => (!mine(e, p) ? '' : e.x.hl ? 'There’s a hole in the roof I can see the sky through.' : e.x.mt ? 'We’ve had the keys a week and I’ve already found ' + ST.PARTW[e.x.pt].found + '.' : ST.PARTW[e.x.pt].diary),
     leftbroken: (e, p) => (!mine(e, p) ? '' : e.x.ld ? 'Called about the ' + ST.PARTW[e.x.pt].n + ' again. “This week,” they said. They said that last month.' : e.x.sl ? 'I’ll get to the ' + ST.PARTW[e.x.pt].n + '. I said that already, I know.' : 'Added it up three times. We can’t do the ' + ST.PARTW[e.x.pt].n + ' this year.'),
+    mowed: (e, p) => (e.w[1] === p.id ? 'Somebody mowed the yard. I watched from the window. It was ' + nm1(e.w[0]) + '. I couldn’t go out and say it.' : 'Did ' + nm1(e.w[1]) + '’s grass while I had the mower going. Nobody has touched it since the funeral.'),
     vfdjoin: (e, p) => (mine(e, p) ? 'They gave me a coat with somebody else’s name in the collar. I’m with the fire department now.' : ''),
     coldsnap: () => 'So cold the porch boards cracked like gunshots. Left the taps dripping.',
     soldout: (e, p) => 'Not one ' + ST.goodOf(e.x.g)[2] + ' left by ' + ST.hourW(e.h) + '. People were looking at me like I ate it.',

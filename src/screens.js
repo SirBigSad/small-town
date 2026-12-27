@@ -313,6 +313,8 @@
       }
       // A small sign on a post in the yard (S4-C, R17): a retiree's side shop.
       if (l.side) g += '<g class="sidesign" aria-hidden="true"><rect x="' + (l.x + l.w - 16) + '" y="' + (l.y + 13) + '" width="11" height="7" rx="1" fill="var(--gold)"/><rect x="' + (l.x + l.w - 11) + '" y="' + (l.y + 20) + '" width="1.4" height="6" fill="var(--gold)"/></g>';
+      // What the house shows the street, and its smoke in the cold months (S15-C, D84).
+      if (l.k === 'home' && UI.yardProps) g += UI.chimney(l, now) + UI.yardProps(l, now);
       g += '</g>';
     });
     // In the small hours a lit window on a house where someone is up (S4-B, D2: a baby, grief, a lot on their mind).
@@ -473,6 +475,7 @@
     // What it cost and is worth, and whose it is (S3-B, R47, R48).
     const ho = l.k === 'home' && ST.W && ST.W.houseOwner ? ST.W.houseOwner(l) : null, deal = ho ? ST.W.houseDeal(l) : null;
     if (l.k === 'home') h += '<div class="card">' + (deal ? '<div class="ctext">' + esc(deal.line) + '</div>' : '') + (ho ? kv(ho.k, ho.who >= 0 ? btn('person', ho.who, 'nm', esc(ho.text)) : esc(ho.text)) : '') + (l.pt ? '' : kv('Built', l.b ? ST.year(l.b) : 'Unknown')) + (ST.W && ST.W.houseFamilies ? '' : kv('Families who’ve lived here', esc(l.was.filter((x, i, a) => a.indexOf(x) === i).join(', ')) || 'None yet')) + (l.hh.length ? '' : l.hold ? kv('Standing empty', 'while the ' + esc(P(l.hold.o) ? P(l.hold.o).ln : '') + ' children argue over it') : l.sold && !l.ab ? kv('Sold in', ST.year(l.sold) + ', nobody living there yet') : l.sale && !l.ab ? kv('For sale since', ST.year(l.sale)) : kv('Standing empty since', l.v ? ST.year(l.v) : '')) + '</div>';
+    h += UI.streetCard ? UI.streetCard(A, l) : ''; // (S15-C, D83, D84)
     h += UI.houseCard ? UI.houseCard(A, l) : '';
     // This house (S3-C, R50, R51): how it is holding up, what it has been through, and who lived here, with the years.
     if (l.k === 'home' && ST.W && ST.W.houseFamilies) {
@@ -657,6 +660,8 @@
     else if (l.k === 'hall') line = T.council.mayor >= 0 ? 'Mayor ' + ST.full(P(T.council.mayor)) + '. ' + T.council.issues.length + ' waiting for a vote.' : 'No mayor right now.';
     else if (l.k === 'school') line = T.flags.schoolClosed ? 'Closed.' : T.live.filter((id) => P(id).st === 'student').length + ' students.';
     else if (l.k === 'cemetery') line = T.P.filter((p) => p.d && p.bur).length + ' people are buried here.';
+    // What anybody walking by would see (S15-C, D84): two signs at most.
+    if (l.k === 'home' && ST.W && ST.W.street) line = [line].concat(ST.W.street(l, now.day).filter((x) => x.k !== 'sale').slice(0, 2).map((x) => x.t)).filter(Boolean).join(' ');
     // Next door (S1-A), the same line as on the place page.
     if (ST.W && (l.k === 'home' || l.k === 'apts' || l.k === 'trailer' || l.k === 'farm')) { const nd = ST.W.nextDoorLine(l); if (nd) line = (line ? line + ' ' : '') + nd; }
     const awake = ids.filter((p) => ST.age(p, now.day) >= 5 && snap.where[p.id].act !== 'asleep');

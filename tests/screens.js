@@ -3685,6 +3685,36 @@ ST.GUIDE.forEach((c, i) => draw('guide ' + c[0], () => UI.guide(A), () => { V.ar
   } catch (e) { bad('broke: ' + e.stack.split('\n').slice(0, 3).join(' | ')); } finally { Object.assign(ST, dice); ST.T = T0; ST.C = C0; W.use(H.A); W.cache.clear(); Z.clear(); }
   if (ST.pack() !== before0) bad('the checks changed the town');
 }
+// S15-C (D83, D84): inside every house, the kept room of a child who died, what the street sees, the Map's props, a mowing.
+{
+  const bad = (w, t) => { fails++; console.log('FAIL S15-C: ' + w + (t ? ': ' + String(t).slice(0, 260) : '')); }, W = ST.W, Z = ST.Z, X = ST.X, T0 = ST.T, C0 = ST.C, before0 = ST.pack();
+  const dice = { rnd: ST.rnd, ri: ST.ri, pick: ST.pick, ch: ST.ch }, txt = (h) => String(h).replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ');
+  try {
+    const T1 = ST.unpack(KIDS[7]), HB = DA.harness(ST, T1, { quiet: true }), day = T1.day, V = HB.V, F = [T1.foundEv]; W.use(HB.A); W.cache.clear(); Z.clear();
+    const homes = T1.L.filter((l) => l.k === 'home' && l.hh.length), P1 = (i) => T1.P[i], age = (p) => (day - p.b) / 365.25;
+    // A child of the house dies, and a parent grieves; another house loses a husband and lets the yard go; a third has it all.
+    const kh = homes.find((l) => { const h = T1.H[l.hh[0]]; return l.wy && l.wy.length && l.wy[l.wy.length - 1][1] < day - 900 && h.m.length <= ST.house(l).beds + 1 && h.m.some((i) => age(P1(i)) > 9 && age(P1(i)) < 17 && !P1(i).kids.length && P1(i).pa.every((q) => h.m.indexOf(q) >= 0)); });
+    const kid = kh ? T1.H[kh.hh[0]].m.map(P1).find((p) => age(p) > 9 && age(p) < 17 && p.pa.every((q) => T1.H[kh.hh[0]].m.indexOf(q) >= 0)) : null; if (!kid) bad('no house with a child to lose in seed 7');
+    else { ST.die(kid, 'a fever', F, 9); Z.clear(); W.cache.clear(); }
+    const e1 = T1.ei[X.hold(ST.ev('mowed', [homes[3].hh.length ? T1.H[homes[3].hh[0]].m[0] : 0, T1.H[homes[4].hh[0]].m[0]], { m: 1, p: homes[4].i, h: 10, c: F, x: { w: 5 } }))];
+    const wl = homes.find((l) => T1.H[l.hh[0]].m.length === 1 && l !== kh), w = P1(T1.H[wl.hh[0]].m[0]), late = T1.P.find((p) => p.d && p.dEv > 0 && T1.ei[p.dEv]); w.b = day - 76 * 365; w.wid = late.id; w.sp = -1; w.gl = [[late.id, 180, day - 60, 'love']]; w.grief = 180; ST.kset(wl, 'br').br = [[0, day, 0, 1], [1, day - 5, 0, 1]];
+    T1.E.sort((a, b) => a.d - b.d || a.i - b.i); T1.min = 20 * 60; W.cache.clear(); Z.clear(); ST.K(T1);
+    const pk = ST.pack(), y = ST.ymd(day).y; Object.keys(dice).forEach((k) => { ST[k] = () => { throw new Error('drawing rolled ST.' + k); }; });
+    let rooms = 0; const seen = {}; const inn = (l) => txt(HB.draw('inside ' + l.i, () => HB.UI.inside(HB.A), () => { V.arg = l.i; }));
+    homes.forEach((l) => { const o = Z.inside(T1, l, day), m = Z.CHECK.inside(T1, o), t = inn(l); if (m) bad('the check', m); if (/undefined|NaN|null| ,|\.\.|  \w/.test(t)) bad('inside reads', t); if (W.adult(t) !== t) bad('inside is not for the paper', t); if (inn(l) !== t) bad('inside reads differently the second time', t); rooms += o.rooms.length; o.rooms.forEach((r) => { seen[r.k] = 1; if (!r.it.length) bad('an empty ' + r.k); r.it.forEach((x) => { seen['.' + x.k] = 1; }); }); if (process.env.S15) console.log(t); });
+    ['front', 'kitchen', 'couple', 'own', 'kids', 'nursery', 'spare', 'kept', '.chair', '.photos', '.marks', '.draw', '.heir', '.bucket', '.heater', '.oneside', '.seat'].forEach((k) => { if (!seen[k]) bad('no house has a ' + k); });
+    if (kid) { const t = inn(kh); if (!new RegExp(kid.fn + '’s room.*Kept the way it was').test(t)) bad('the room of ' + ST.full(kid) + ' is not kept', t); }
+    const page = (l) => txt(HB.draw('place', () => HB.UI.place(HB.A), () => { V.arg = l.i; V.tab = null; })), pg = page(wl); if (!/From the street.*blue tarp/.test(pg) || pg.indexOf('Step inside') < 0) bad('the house page', pg);
+    const g = ST.street(wl, ST.dnum(y, 6, 1)), c = ST.street(wl, ST.dnum(y, 0, 10)); if (!g.some((s) => s.k === 'grass') || !c.some((s) => s.k === 'smoke') || c.some((s) => s.k === 'grass')) bad('the street sees', JSON.stringify([g, c]));
+    wl.mw = [day, homes[5] && T1.H[homes[5].hh[0]].m[0]]; if (ST.street(wl, ST.dnum(y, 6, 1)).some((s) => s.k === 'grass') || !W.mower(wl) || !/has been mowing it since/.test(page(wl))) bad('a mown yard'); wl.mw = undefined;
+    const kinds = ['grass', 'lights', 'smoke', 'ramp', 'tarp', 'sale', 'paint', 'porch', 'hoop'], s0 = ST.street; kinds.forEach((k) => [0, 1].forEach((x) => { ST.street = () => [{ k: k, ev: -1, who: x ? w.id : -1, x: k === 'smoke' ? (x ? 'out' : undefined) : x }]; const t = W.street(wl, day)[0].t; if (!t || /undefined|\.\.|null/.test(t)) bad('the sign ' + k, t); if (process.env.S15) console.log(k, t); HB.UI.yardProps(wl, HB.now()); })); ST.street = s0;
+    const map = HB.draw('map', () => HB.UI.map(HB.A), () => { V.arg = null; }); if (!/class="yard"/.test(map) || !/#3E7BD6/.test(map) || (ST.ymd(day).m >= 10 && !/class="smoke"/.test(map))) bad('the Map draws no yards');
+    const t = ST.text(e1), hd = W.headline(e1); if (t === 'mowed' || /undefined|\{/.test(t + hd) || ST.printable(e1) || !(W.catchSay({ kind: 'one', e: e1, evs: [e1], key: 'm', head: '' }, HB.A) || {}).text) bad('the mowing reads', t + ' / ' + hd); HB.draw('event mowed', () => HB.UI.event(HB.A), () => { V.arg = e1.i; });
+    ['grass', 'smoke', 'lights'].forEach((k) => { const q = ST.text({ i: 5, k: 'checked', w: [w.id, T1.H[homes[5].hh[0]].m[0]], m: 3, d: day, h: 9, p: wl.i, c: [], x: { by: 'nb', pl: -1, n: 2, k: 3, sg: k } }); if (!/knocked, and found/.test(q) || /undefined/.test(q)) bad('checked for ' + k, q); if (process.env.S15) console.log(q); });
+    if (ST.pack() !== pk) bad('drawing changed the town'); fails += HB.fails; drawn += HB.drawn; HB.bad.slice(0, 6).forEach((x) => console.log(x)); console.log('S15-C: ' + homes.length + ' houses, ' + rooms + ' rooms.');
+  } catch (e) { bad('broke: ' + e.stack.split('\n').slice(0, 3).join(' | ')); } finally { Object.assign(ST, dice); ST.T = T0; ST.C = C0; W.use(H.A); W.cache.clear(); Z.clear(); }
+  if (ST.pack() !== before0) bad('the checks changed the town');
+}
 fails += H.fails; drawn += H.drawn;
 console.log(drawn + ' screens drawn.');
 if (fails) { console.log(fails + ' problems'); process.exit(1); }

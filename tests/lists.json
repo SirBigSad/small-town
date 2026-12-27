@@ -145,6 +145,7 @@
   "T.E[].x.sts[]": { "cap": 3, "why": "S15-B (D96): the streets a hail storm hit, three at most" },
   "T.todo[].hs[]": { "cap": 60, "why": "S15-B (D96): the houses the insurance adjuster will look at, a week after the hail" },
   "T.todo[].hs[][]": { "fixed": 2, "why": "S15-B: the household and the house" },
+  "T.L[].mw[]": { "fixed": 2, "why": "S15-C (D84): the day somebody took on this yard's mowing and who; gone in December and when the family changes" },
   "T.L[].br[][]": { "fixed": 4, "why": "S15-A: the part, the day, its event, and 1 once it was left" },
   "T.L[].biz.laid[]": { "cap": 80, "why": "the hands when the mill closed, kept for its reopening and dropped two years after it (sim3.js)" },
   "T.L[].hh[]": { "cap": 24 },

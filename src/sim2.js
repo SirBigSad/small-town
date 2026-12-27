@@ -1236,8 +1236,9 @@
       return;
     }
     if (a < 19) return;
-    // A fight at the bar.
-    if (p.drink >= 1 && p.t[TR.temper] > 62 && ch(ST.TUNE.fight.v)) {
+    // A fight at the bar. (The past gets four tenths more odds: talk there leaves fewer men who can't stand each other, 208 weeks
+    // a town in ten years against 294 in play over 40 towns, and play had about twice the fights: the seam check, S15-C.)
+    if (p.drink >= 1 && p.t[TR.temper] > 62 && ch(ST.TUNE.fight.v * (ST.coarse ? 1.4 : 1))) {
       const foes = Object.keys(p.r).map((id) => P(+id)).filter((o) => here(o) && p.r[o.id][0] < -20 && age(o) >= 19 && o.sex === 'm');
       const bar = T.L.find((l) => l.k === 'bar' && !l.biz.closed);
       if (foes.length && bar && p.sex === 'm') {

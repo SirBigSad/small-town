@@ -963,7 +963,7 @@
   // round without them, and the neighbours from the second day, look in with a chance of kindness / 100 times the days
   // missed / 3, the fondest first; found, it is 'checked' and a broken hip (p.ill, longer the later they were found);
   // not found by the last day, a death. In the past the fall is settled with one roll: 0.15, +0.35 in a circle, +0.25
-  // with a usual, +0.2 with a kind neighbour, 0.85 at most; the one who would most likely have come is named.
+  // with a usual, +0.2 with a kind neighbour, +0.1 when the house shows the street something is wrong (S15-C), 0.85 at most; the one who would most likely have come is named.
   // (The latest frailty on record, not a cough from thirty years before: S5 review.)
   const FRAIL = { knees: 1, back: 1, arth: 1, heart: 1, bp: 1, mem: 1 };
   const fallCause = (T, p) => {
@@ -994,8 +994,10 @@
     const kid = p.kids.map((id) => T.P[id]).filter((c) => c && here(c) && !c.jail && HH(c) && c.hh !== h.i && !HH(c).tmp && ageAt(c, C.day) >= 21 && ST.aff(c, p) > -20)[0];
     if (kid) ST.moveInWith(h, HH(kid), p, kid, [ce]);
   };
-  const checkedEv = (T, p, q, by, pl, n, k, fe, C) => {
-    const h = HH(p), ce = ev('checked', [q.id, p.id], { m: 3, h: 8 + ri(10), p: h && h.pl >= 0 ? h.pl : undefined, c: [fe], x: { by: by, pl: pl, n: n, k: k } });
+  // sg: what the house showed the street (ST.streetSign, sim17.js, D84), which sent them a day sooner: said (x.sg) and cited.
+  const checkedEv = (T, p, q, by, pl, n, k, fe, C, sg) => {
+    const x = { by: by, pl: pl, n: n, k: k }; if (sg) x.sg = sg.k;
+    const h = HH(p), ce = ev('checked', [q.id, p.id], { m: 3, h: 8 + ri(10), p: h && h.pl >= 0 ? h.pl : undefined, c: sg && sg.ev > 0 && T.ei[sg.ev] && sg.ev !== fe ? [fe, sg.ev] : [fe], x: x });
     ST.bump(p, q, 20, 15); q.rep = clamp(q.rep + 3, -100, 100);
     return ce;
   };
@@ -1003,12 +1005,12 @@
     const cz = fallCause(T, p); if (cz < 0) return;
     const h = HH(p), hr = 6 + ri(16), fe = X.hold(ev('fell', [p.id], { m: 2, h: hr, p: h.pl >= 0 ? h.pl : undefined, c: [cz], x: { s: 1 } }));
     if (!ST.coarse) { p.fell = C.day; p.fld = C.day + 3 + ri(5); p.why.fell = fe; const K = ST.K(T); K.wd = null; K.at = null; if (K.fl) K.fl.push(p.id); return; }
-    const g = inGroup(T, p), nb = kindNb(T, p), surv = Math.min(0.85, 0.15 + (g ? 0.35 : 0) + (p.rt && p.rt.length ? 0.25 : 0) + (nb ? 0.2 : 0));
+    const g = inGroup(T, p), nb = kindNb(T, p), sg = ST.streetSign(p), surv = Math.min(0.85, 0.15 + (g ? 0.35 : 0) + (p.rt && p.rt.length ? 0.25 : 0) + (nb ? 0.2 : 0) + (sg ? 0.1 : 0));
     if (!ch(surv)) { ST.die(p, 'a fall at home', [fe], hr); return; }
     const ls = lookers(T, p, C);
     let best = null, bv = -1e9; for (let i = 0; i < ls.length; i++) { const v = ls[i][0].t[TR.kind] + ST.aff(ls[i][0], p); if (v > bv) { bv = v; best = ls[i]; } }
     // (Nobody to name: they got to the telephone themselves.)
-    const k = 1 + ri(2), ce = best ? checkedEv(T, p, best[0], best[1], best[2], best[1] === 'nb' ? k - 1 : best[1] === 'rt' || best[1] === 'coffee' ? 2 : 1, k, fe, C) : fe;
+    const k = 1 + ri(2), ce = best ? checkedEv(T, p, best[0], best[1], best[2], best[1] === 'nb' ? k - 1 : best[1] === 'rt' || best[1] === 'coffee' ? 2 : 1, k, fe, C, best[1] === 'nb' ? sg : null) : fe;
     brokenHip(T, p, ce, k, C);
   };
   ST.hook('week', (p) => {
@@ -1031,19 +1033,20 @@
   const fallDay = (T, p, C) => {
     const fe = p.why.fell != null && T.ei[p.why.fell] ? p.why.fell : -1, k = C.day - p.fell;
     if (k <= 0) return;
-    const ls = lookers(T, p, C), cand = [];
+    const ls = lookers(T, p, C), cand = [], sg = ST.streetSign(p); // (a sign in the yard counts as one more day missed: S15-C, D84)
     for (let i = 0; i < ls.length; i++) {
       const q = ls[i][0], by = ls[i][1]; let n = 0;
       if (by === 'nb') n = k - 1;
       else if (by === 'rt') { for (let j = 0; j < p.rt.length; j++) if (p.rt[j][0] === ls[i][2] && (p.rt[j][1] & (1 << C.dow))) n = Math.max(n, missed(null, p.rt[j], p.fell, C.day)); }
       else { for (let j = 0; j < p.g.length; j++) { const g = T.G[p.g[j]]; if (g && !g.gone && g.k === by && X.meets(g, C)) n = missed(g, null, p.fell, C.day); } }
+      if (sg && by === 'nb') n = Math.max(n, 0) + 1; else if (sg && n > 0) n++;
       if (n > 0) cand.push([q, by, ls[i][2], n]);
     }
     cand.sort((a, b) => ST.aff(b[0], p) - ST.aff(a[0], p) || a[0].id - b[0].id);
     for (let i = 0; i < cand.length && i < 3; i++) { // (only the three fondest think to go and look: a whole church crowd does not)
       const c = cand[i]; if (!ch(c[0].t[TR.kind] / 100 * c[3] / FINDK)) continue;
       p.fell = 0; p.fld = 0; delete p.why.fell;
-      brokenHip(T, p, fe > 0 ? checkedEv(T, p, c[0], c[1], c[2], c[3], k, fe, C) : -1, k, C);
+      brokenHip(T, p, fe > 0 ? checkedEv(T, p, c[0], c[1], c[2], sg ? Math.max(1, c[3] - 1) : c[3], k, fe, C, c[1] === 'nb' ? sg : null) : -1, k, C);
       const K = ST.K(T); K.wd = null; K.at = null; return;
     }
     if (C.day >= p.fld) { p.fell = 0; p.fld = 0; delete p.why.fell; ST.die(p, 'a fall at home', fe > 0 ? [fe] : [], 6 + ri(16)); }
