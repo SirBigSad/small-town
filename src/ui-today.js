@@ -248,6 +248,8 @@
       : '<p class="hint">Follow anyone from their page and they live here, with what they are up to.</p>';
     // Your animals (S13-B, D44): what each is doing this hour.
     { const an = W.folAnimals(); if (an.length) h += label('Your animals', an.length) + '<div class="list boxed">' + an.map((a) => UI.animalRow(a, null, W.animalAt(a, now, true))).join('') + '</div>'; }
+    // Your shops (S14-C, D61): open or shut, and how many are in there.
+    { const sh = W.folShops(); if (sh.length) h += label('Your shops', sh.length) + '<div class="list boxed">' + sh.map((l) => UI.shopRow(l, now)).join('') + '</div>'; }
     h += UI.storiesCard(A) + UI.pinCard(A) + UI.meetRow(A);
     if (c.dow === 0 && (T.follow || []).length) h += '<div class="list boxed">' + LOOK.row({ act: 'go', arg: 'recap', icon: 'star', iconCls: 'gold', title: 'Your Sunday recap is ready', sub: 'The week for your ' + T.follow.length + (T.follow.length === 1 ? ' person' : ' people') + '.' }) + '</div>';
     // right now around town: the almanac, then who is up to something, then today in numbers
@@ -271,8 +273,12 @@
     const T = ST.T, now = A.now(), V = A.V; let r = V.range || (V.away ? 'visit' : 'week');
     if (r === 'visit' && !V.away) r = 'day';
     const from = r === 'day' ? { day: now.day, hour: -1 } : { day: now.day - (r === 'year' ? 365 : r === 'month' ? 30 : 7), hour: 0 };
-    const evs = r === 'visit' ? UI.awayEvents(A) : T.E.filter((e) => after(e, from) && ST.visible(e, now) && (e.m >= (r === 'day' ? 1 : 2) || W.anEv(e)) && !ST.dupe(e) && !W.hushed(e)).sort((a, b) => b.m - a.m || b.d - a.d || b.h - a.h);
-    const all = W.groupNews(evs, T.follow || []);
+    const evs = r === 'visit' ? UI.awayEvents(A) : T.E.filter((e) => after(e, from) && ST.visible(e, now) && (e.m >= (r === 'day' ? 1 : 2) || W.anEv(e) || W.shopEv(e)) && !ST.dupe(e) && !W.hushed(e)).sort((a, b) => b.m - a.m || b.d - a.d || b.h - a.h);
+    // How each shop you follow did (S14-C, D61): one card a shop, with the small things that happened there; the big ones keep their own.
+    const n = r === 'month' || r === 'year' ? 30 : 7, fol = T.follow || [], own = (e) => e.w.some((id) => fol.indexOf(id) >= 0) || W.anEv(e);
+    const sc = r === 'day' ? [] : W.folShops().filter((l) => !l.biz.closed || now.day - l.biz.closed < n).map((l) => { const x = W.shopWeek(l, now, n, evs.filter((e) => !own(e))); return { key: 'shop' + l.i, kind: 'shop', yours: true, shop: l.i, e: x.evs[0] || null, evs: x.evs, head: x.head, rows: x.rows, names: '', pose: x.pose, up: x.up }; });
+    const taken = {}; sc.forEach((x) => x.evs.forEach((e) => { taken[e.i] = 1; })); const g = W.groupNews(sc.length ? evs.filter((e) => !taken[e.i]) : evs, fol), k = g.filter((x) => x.yours).length;
+    const all = g.slice(0, k).concat(sc, g.slice(k));
     return { r: r, evs: evs, all: all, items: all.slice(0, UI.CARDS) };
   };
   // At most this many cards: the rest of a long stretch is in the list.
@@ -290,7 +296,7 @@
   UI.catchCard = (A, it, k, d, N) => {
     const now = A.now(), e = it.e, one = it.kind === 'one', who = one ? e.w.map(P).filter((p) => p && (ST.here(p) || p.d)).slice(0, 3) : [];
     let s = '<article class="pcard ccard ' + (one ? 'cone' : 'cgroup') + '" data-d="' + d + '" data-k="' + k + '" data-ev="' + it.evs.slice(0, 8).map((x) => x.i).join(',') + '"' + (d ? ' aria-hidden="true"' : '') + '><div class="pc-body">'
-      + '<div class="meta-line">' + (it.yours ? '<span class="tag yours">Your ' + (it.an ? 'animals' : 'people') + '</span>' : '') + (it.evs.every((x) => ST.cat(x) === ST.cat(e)) ? catTag(e) : '') + (it.kind === 'small' ? '' : '<span class="t-small faint">' + esc(when(it.evs.reduce((a, x) => (x.d > a.d || (x.d === a.d && x.h > a.h) ? x : a), e), now)) + '</span>') + '<span class="cnum t-small faint"><b class="num">' + (k + 1) + '</b> of ' + N + '</span></div><div class="cmain">';
+      + '<div class="meta-line">' + (it.yours ? '<span class="tag yours">Your ' + (it.an ? 'animals' : it.sh || it.kind === 'shop' ? 'shops' : 'people') + '</span>' : '') + (it.kind !== 'shop' && it.evs.every((x) => ST.cat(x) === ST.cat(e)) ? catTag(e) : '') + (it.kind === 'small' || it.kind === 'shop' ? '' : '<span class="t-small faint">' + esc(when(it.evs.reduce((a, x) => (x.d > a.d || (x.d === a.d && x.h > a.h) ? x : a), e), now)) + '</span>') + '<span class="cnum t-small faint"><b class="num">' + (k + 1) + '</b> of ' + N + '</span></div><div class="cmain">';
     if (one) {
       const hd = W.headline(e), tx = ST.text(e);
       s += '<h2>' + esc(hd) + '</h2>' + (W.plainNames(hd).replace(/\.$/, '') !== tx.replace(/\.$/, '') ? '<p class="ctext">' + textL(e) + '</p>' : '');
@@ -298,19 +304,21 @@
       // What led here: the step just before, when it can be told.
       const led = ST.causes(e).filter((x) => ST.visible(x, now) && !W.hushed(x)).pop();
       if (led) s += '<div class="led"><span class="t-label">What led here</span><p>' + textL(led) + '</p></div>';
+    } else if (it.kind === 'shop') {
+      s += '<h2>' + esc(it.head) + '</h2>' + it.rows.map((x) => '<div class="kv"><span>' + esc(x[0]) + '</span><b>' + esc(x[1]) + '</b></div>').join('') + (it.evs.length ? '<div class="list">' + it.evs.slice(0, 3).map((x) => UI.erow(x, now)).join('') + '</div>' : '') + '<p class="cmore t-small" data-n="' + it.evs.length + '"' + (it.evs.length > 3 ? '' : ' hidden') + '>And ' + (it.evs.length - 3) + ' more.</p>';
     } else {
       const rows = it.evs.slice(0, 5), more = it.evs.length - rows.length;
       s += '<h2>' + esc(it.head) + '</h2>' + (it.names ? '<p class="names">' + UI.linked(it.names) + '</p>' : '');
       s += '<div class="list">' + rows.map((x) => UI.erow(x, now)).join('') + '</div><p class="cmore t-small" data-n="' + it.evs.length + '"' + (more > 0 ? '' : ' hidden') + '>And ' + more + ' more.</p>';
     }
-    s += '</div></div><div class="foot">' + (one ? btn('event', e.i, 'btn ghost small', 'Read what happened' + icon('arrowR', 'sm')) : btn('ccard', 'list', 'btn ghost small', (it.evs.length > 2 ? 'See all ' + it.evs.length + ' in a list' : 'See them in a list') + icon('arrowR', 'sm'))) + '</div></article>';
+    s += '</div></div><div class="foot">' + (one ? btn('event', e.i, 'btn ghost small', 'Read what happened' + icon('arrowR', 'sm')) : it.kind === 'shop' ? btn('place', it.shop, 'btn ghost small', 'Open the shop' + icon('arrowR', 'sm')) : btn('ccard', 'list', 'btn ghost small', (it.evs.length > 2 ? 'See all ' + it.evs.length + ' in a list' : 'See them in a list') + icon('arrowR', 'sm'))) + '</div></article>';
     return s;
   };
   // The finish line: a tick, how much that was, and where to go next. The list has everything the cards had no room for.
   UI.catchEnd = (A, c, d) => {
     const T = ST.T, shown = c.items.reduce((t, x) => t + x.evs.length, 0), rest = c.evs.length - shown, cards = c.items.length;
-    const line = !c.evs.length ? 'Nothing worth telling. The town kept to itself.'
-      : 'That was ' + (shown === 1 ? 'one story' : shown + ' stories') + (cards !== shown ? ' on ' + (cards === 1 ? 'one card' : cards + ' cards') : '') + '.' + (rest > 0 ? ' ' + cap(numw(rest).toLowerCase()) + ' smaller ' + (rest === 1 ? 'one is' : 'ones are') + ' in the list.' : '');
+    const line = !c.evs.length ? (cards ? 'Only your shops. The rest of the town kept to itself.' : 'Nothing worth telling. The town kept to itself.')
+      : 'That was ' + (shown === 1 ? 'one story' : shown + ' stories') + (cards !== shown && !c.items.some((x) => x.kind === 'shop') ? ' on ' + (cards === 1 ? 'one card' : cards + ' cards') : '') + '.' + (rest > 0 ? ' ' + cap(numw(rest).toLowerCase()) + ' smaller ' + (rest === 1 ? 'one is' : 'ones are') + ' in the list.' : '');
     const more = rest > 0 || c.items.some((x) => x.kind !== 'one');
     return '<article class="pcard ccard cfin" data-d="' + d + '"' + (d ? ' aria-hidden="true"' : '') + '><div class="pc-body"><div class="bigtick">' + icon('check') + '</div><h2>All caught up</h2><p class="ctext">' + esc(line) + '</p>'
       + '<div class="cfacts">' + (more ? btn('ccard', 'list', 'btn ghost small', icon('list', 'sm') + 'See the rest in a list') : '')
@@ -350,9 +358,10 @@
     const st = [['Born', n('birth')], ['Died', n('death')], ['Married', n('wedding')]];
     if (st.some((x) => x[1])) h += '<div class="stats">' + st.map((x) => '<div class="stat"><span class="lbl">' + x[0] + '</span><span class="big num">' + x[1] + '</span></div>').join('') + '</div>';
     h += '<div class="list boxed">' + LOOK.row({ act: 'go', arg: 'recap', icon: 'star', iconCls: 'gold', title: 'Weekly recap for your people', sub: 'What each of them did this week' }) + '</div>';
-    const mine = evs.filter((e) => W.anEv(e)), yours = evs.filter((e) => mine.indexOf(e) < 0 && e.w.some((id) => fol.indexOf(id) >= 0)), others = evs.filter((e) => yours.indexOf(e) < 0 && mine.indexOf(e) < 0);
+    const mine = evs.filter((e) => W.anEv(e)), yours = evs.filter((e) => mine.indexOf(e) < 0 && e.w.some((id) => fol.indexOf(id) >= 0)), shs = evs.filter((e) => mine.indexOf(e) < 0 && yours.indexOf(e) < 0 && W.shopEv(e)), others = evs.filter((e) => yours.indexOf(e) < 0 && mine.indexOf(e) < 0 && shs.indexOf(e) < 0), scs = c.all.filter((x) => x.kind === 'shop');
     if (yours.length) h += label('Your people', yours.length) + '<div class="card tight"><div class="list">' + yours.slice(0, UI.lim(A, 30)).map((e) => UI.erow(e, now)).join('') + '</div></div>' + UI.moreBtn(A, yours.length, 30);
     if (mine.length) h += label('Your animals', mine.length) + '<div class="card tight"><div class="list">' + mine.slice(0, UI.lim(A, 30)).map((e) => UI.erow(e, now)).join('') + '</div></div>' + UI.moreBtn(A, mine.length, 30); // (S13-B)
+    if (scs.length || shs.length) h += label('Your shops', scs.length || null) + (scs.length ? '<div class="list boxed">' + scs.map((x) => LOOK.row({ act: 'place', arg: x.shop, icon: 'work', title: esc(x.head), sub: esc(x.rows[0].join(' ')) })).join('') + '</div>' : '') + (shs.length ? '<div class="card tight"><div class="list">' + shs.slice(0, UI.lim(A, 30)).map((e) => UI.erow(e, now)).join('') + '</div></div>' + UI.moreBtn(A, shs.length, 30) : ''); // (S14-C)
     const big = others.filter((e) => e.m >= 3), rest = others.filter((e) => e.m < 3);
     // No big news: said once. The story above already says so when there is one.
     if (big.length) h += label('Biggest stories', big.length) + '<div class="card tight"><div class="list">' + big.slice(0, UI.lim(A, 30)).map((e) => UI.erow(e, now)).join('') + '</div></div>' + UI.moreBtn(A, big.length, 30);

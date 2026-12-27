@@ -1332,6 +1332,8 @@ body.lefty #toastfrog { justify-content: flex-end; padding: 0 14px 0 0; }
 .row .end.col small { font: 400 13px/18px var(--f-ui); color: var(--ink-3); white-space: nowrap; }
 .row .name .tag { vertical-align: 2px; }
 .row .meta { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+/* A regular’s row says what they have, when, and who knows it (S14-C): all of it. */
+.list.regs .row .meta { display: block; -webkit-line-clamp: none; overflow: visible; }
 .prow2 .face { overflow: visible; }
 .numrow .ico { color: var(--c, var(--frog)); background: color-mix(in srgb, var(--c, var(--frog)) 14%, transparent); }
 .numrow .end .big { font: 600 22px/28px var(--f-display); color: var(--gold); font-variant-numeric: tabular-nums; }

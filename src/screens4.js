@@ -160,4 +160,63 @@
     const to = []; T.L.forEach((x) => { if (open(x) && x.biz.sup && ST.D.SUPPLY[x.k]) x.biz.sup.forEach((r, i) => { if (r[1] === l.i && ST.D.SUPPLY[x.k][i]) to.push([x, ST.D.SUPPLY[x.k][i][1]]); }); });
     return (o ? ST.LOOK.label('Comes from') + '<div class="card">' + o + '</div>' : '') + (open(l) && to.length ? ST.LOOK.label('Sells to') + '<div class="card">' + to.map((x) => kv(btn('place', x[0].i, 'nm', esc(cap(ST.plName(x[0])))), esc(cap(x[1])))).join('') + '</div>' : '');
   };
+
+  // ---------- a shop you can follow (S14-C, D61) ----------
+  // An open shop's page has tabs: Today (who is in, the hours, the till tape), The books, Shelves (and the menu), Regulars
+  // (each with their usual, and who knows it), Staff (and the week's shifts) and Story. V.tab holds the tab, V.sday the
+  // day of the tape [lot, days back].
+  const STABS = { day: 'Today', books: 'The books', shelves: 'Shelves', regs: 'Regulars', staff: 'Staff', story: 'Story' };
+  UI.STABS = STABS;
+  const folBtn = (l) => { if (!W.canFollowShop(l) && (ST.T.fp || []).indexOf(l.i) < 0) return ''; const fol = (ST.T.fp || []).indexOf(l.i) >= 0; return '<div class="acts">' + btn('fplace', l.i, 'btn ' + (fol ? 'following' : 'primary'), ST.LOOK.icon('heart', fol ? 'sm heart-fill' : 'sm') + '<span>' + (fol ? 'Following' : 'Follow') + '</span>', (fol ? 'Stop following ' : 'Follow ') + ST.plName(l)) + '</div>'; };
+  UI.folShop = folBtn;
+  UI.shopRow = (l, now) => ST.LOOK.row({ act: 'place', arg: l.i, icon: 'work', title: esc(cap(ST.plName(l))), sub: esc(W.shopNow(l, now)) });
+  UI.shop = (A, l) => {
+    W.use(A); const V = A.V, LOOK = ST.LOOK, tab = STABS[V.tab] ? V.tab : 'day', nm = ST.plName(l), goods = ST.D.GOODS[l.k] || ST.D.MENU[l.k];
+    const items = Object.keys(STABS).filter((k) => k !== 'shelves' || goods || (ST.D.SUPPLY[l.k] || []).length > 1).map((k) => [k, k === 'shelves' && !ST.D.GOODS[l.k] ? (ST.D.MENU[l.k] ? 'The menu' : 'Supplies') : STABS[k]]);
+    let o = LOOK.topbar({ back: true, eye: esc(ST.plKind(l)) + ' · ' + esc(l.st), title: cap(nm), small: nm.length > 16, right: btn('showmap', l.i, 'rb', LOOK.icon('map'), 'Show on the map') }) + folBtn(l) + LOOK.chips(items, tab, 'tab', 'slide scrollx fade-r');
+    return o + (tab === 'books' ? booksTab(A, l) : tab === 'shelves' ? UI.menuCard(A, l) + UI.shelvesCard(A, l) + UI.fromCard(A, l) : tab === 'regs' ? regsTab(A, l) : tab === 'staff' ? staffTab(A, l) : tab === 'story' ? storyTab(A, l) : dayTab(A, l));
+  };
+  const booksTab = (A, l) => { const b = UI.booksCard(A, l); return (b || '<div class="note">Nothing in the books yet. The month is written up once a month.</div>') + UI.PL.business(A, l); };
+  const storyTab = (A, l) => { const s = UI.PL.wall(l) + UI.placeMore(A, l) + UI.PL.happened(A, l); return (s || '<div class="note">Nothing much has happened here yet.</div>') + btn('history', l.i, 'wide', ST.LOOK.icon('clock', 'sm') + 'The whole story of this place'); };
+  // The board by the door (S11-B) hangs at the grocery and the feed store.
+  const dayTab = (A, l) => UI.PL.now(A, l) + UI.hoursCard(A, l) + UI.tillCard(A, l) + (l.k === 'grocery' || l.k === 'feed' ? UI.board(A, l) : '') + (UI.wantedCard ? UI.wantedCard(A, l.i) : '');
+  // The till tape: the lines of ST.Z.till, the newest first today and in order on a day gone by. Today it stops at this hour.
+  const minOf = (x, day) => 5 * Math.floor((x.k === 'reg' ? ST.hashK(ST.T.seed, x.id, 'usualmin') : ST.hashK(ST.T.seed, x.id, x.h, day, 'tillmin')) * 12);
+  UI.tillCard = (A, l) => {
+    const T = ST.T, now = A.now(), V = A.V, LOOK = ST.LOOK, pick = W.dayPick({ b: 0, arr: l.biz.open }, now.day), off = V.sday && V.sday[0] === l.i ? V.sday[1] : 0, sel = pick.find((x) => x[0] === off) || pick[0]; if (!sel) return '';
+    const day = sel[2], today = day === now.day, o = ST.Z.till(l, day), $ = (v) => ST.cash(v, day, true), at = now.hour * 60 + (now.min || 0); let h = LOOK.label('The till') + (pick.length > 1 ? LOOK.chips(pick.map((x) => [l.i + ':' + x[0], x[1]]), l.i + ':' + sel[0], 'spick', 'slide scrollx fade-r') : '');
+    if (o.shut) return h + '<div class="note">' + (today ? 'Closed today' : 'Closed that day') + '. Nothing on the tape.</div>' + (o.lines.length ? '<div class="list">' + o.lines.filter((x) => !today || x.h * 60 <= at).map((x) => UI.erow(T.ei[x.ev], now)).join('') + '</div>' : '');
+    const L = o.lines.map((x) => ({ x: x, m: x.k === 'rest' ? x.to * 60 - 1 : x.h * 60 + (x.k === 'ev' || x.k === 'del' || x.k === 'to' ? 0 : minOf(x, day)) })).filter((r) => !today || r.m <= at).sort((a, b) => a.m - b.m);
+    const sum = L.reduce((a, r) => a + r.x.v, 0), n = L.reduce((a, r) => a + (r.x.k === 'rest' ? r.x.n : r.x.id >= 0 && r.x.k !== 'del' ? 1 : 0), 0); if (today) L.reverse();
+    const who = o.behind.filter((x) => P(x.id));
+    h += '<div class="card"><div class="ctitle">' + (sum > 0 ? $(sum) + (today ? ' so far' : '') : 'Nothing yet') + '</div>' + kv(today ? 'Come through so far' : 'Came through', n ? ST.num(n) + (n === 1 ? ' customer' : ' customers') : 'Nobody') + (who.length ? kv('Behind the counter', who.map((x) => btn('person', x.id, 'nm', esc(P(x.id).fn))).join(', ')) : '') + (o.out.length ? kv('Out of', esc(cap(ST.list(o.out)))) : '')
+      + '<p class="hint" style="padding:0">' + (o.first ? 'Its first weeks: only the people we know about, till the first month is in the books.' : 'A day’s share of what the books say it takes in a month.') + '</p></div>';
+    const row = (r) => {
+      const x = r.x, t = ST.clock(Math.floor(r.m / 60) % 24, r.m % 60);
+      if (x.k === 'ev') return UI.erow(T.ei[x.ev], now);
+      if (x.k === 'rest') return kv(esc(cap(String(W.numw(x.n)).toLowerCase())) + (x.n === 1 ? ' more customer' : ' more customers') + '<br><span class="muted">' + ST.clock(x.h) + ' to ' + (x.to === 24 ? 'midnight' : ST.clock(x.to % 24)) + '</span>', $(x.v));
+      if (x.k === 'del') return kv(esc(cap(x.t)) + ' came in<br><span class="muted">' + t + ', ' + (x.from >= 0 ? 'from ' + esc(ST.plName(T.L[x.from])) : 'on the truck from Milford') + (x.by ? ', with ' + esc(x.by) : '') + '</span>', '');
+      if (x.k === 'to') return btn('place', x.pl, 'kv', '<span>' + esc(cap(ST.plName(T.L[x.pl]))) + '<br><span class="muted">' + t + ', ' + esc(x.t) + '</span></span><b>' + $(x.v) + '</b>');
+      const p = P(x.id); return btn('person', x.id, 'kv', '<span>' + esc(ST.full(p)) + (x.k === 'reg' ? ' <span class="tag">the usual</span>' : '') + '<br><span class="muted">' + t + ', ' + esc(x.t) + '</span></span><b>' + $(x.v) + '</b>');
+    };
+    const c = UI.lim(A, 24); return h + (L.length ? '<div class="list till">' + L.slice(0, c).map(row).join('') + '</div>' + UI.moreBtn(A, L.length, 24, 'lines') : '');
+  };
+  // The regulars: what each always has, when, since when, and who has it ready.
+  const regsTab = (A, l) => {
+    const T = ST.T, R = W.regulars(l), n = UI.lim(A, 14); let o = '';
+    if (!ST.SERVES[l.k]) o = UI.PL.regulars(A, l);
+    else {
+      o = UI.PL.regulars(A, l, true);
+      if (R.length) o += ST.LOOK.label('Regulars', R.length) + '<div class="list boxed regs">' + R.slice(0, n).map((x) => { const p = x.p, r = ST.X.rtAt(p, l.i), u = ST.usual(p, l, r[2]), s = ST.knowsOrder(p, l); return ST.LOOK.row({ act: 'person', arg: p.id, face: ST.LOOK.face(p, 40), title: esc(ST.full(p)), sub: esc(cap(u.w)) + ', ' + ST.menuCash(u.px, T.day, l.biz.pr) + (u.why === 'tight' ? '. Nothing else these days' : '') + '<br>' + esc(x.when) + ', ' + W.atMin(p, r[2]) + ', since ' + x.since + (s ? '<br>' + esc(s.fn) + ' starts it when ' + ST.pro(p, 'he') + ' comes through the door' : '') }); }).join('') + '</div>' + UI.moreBtn(A, R.length, 14, 'people');
+    }
+    return o || '<div class="note">No regulars yet. People come and go.</div>';
+  };
+  // Who works here, and the week's shifts.
+  const WDS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'], hrW = (a, z) => ST.clock(a).replace(/ [ap]m$/, (m) => ((a < 12) === (z < 12) ? '' : m)) + ' to ' + (z >= 24 ? (z === 24 ? 'midnight' : ST.clock(z % 24)) : ST.clock(z));
+  const staffTab = (A, l) => {
+    const T = ST.T, day = A.now().day, own = l.own >= 0 ? P(l.own) : null; let o = own ? ST.LOOK.label('Runs it') + '<div class="list boxed">' + ST.LOOK.row({ act: 'person', arg: own.id, face: ST.LOOK.face(own, 40), title: esc(ST.full(own)), sub: own.job && own.job.pl === l.i ? 'Since ' + ST.year(own.job.since) : 'The owner' }) + '</div>' : '<div class="note">Run by an outside company.</div>';
+    o += UI.PL.staff(A, l) + ST.LOOK.label('The week’s shifts') + '<div class="card">';
+    for (let n = 0; n < 7; n++) { const d = day + n, h = ST.shopHours(T, l, d), r = h ? ST.roster(T, l, d) : []; o += kv(n === 0 ? 'Today' : n === 1 ? 'Tomorrow' : WDS[ST.ymd(d).dow], !h ? 'Closed' : r.length ? r.filter((x) => P(x.id)).map((x) => btn('person', x.id, 'nm', esc(P(x.id).fn)) + ' ' + hrW(x.from, x.to)).join('<br>') : 'Nobody on'); }
+    return o + '</div>';
+  };
 })(typeof window !== 'undefined' ? (window.ST = window.ST || {}) : (global.ST = global.ST || {}));

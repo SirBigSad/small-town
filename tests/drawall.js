@@ -4,6 +4,11 @@
 //   DA.quick(ST, T) draws the main screens of a town once and returns { drawn, bad: [lines] } (long.js, every 25 years).
 // Display only: drawing may not change the town or roll its dice (screens.js checks both).
 const FILES = ['palettes', 'data', 'yard', 'sim1', 'sim2', 'sim3', 'sim4', 'sim5', 'sim6', 'sim7', 'sim8', 'sim9', 'sim10', 'sim11', 'sim12', 'sim13', 'sim14', 'sim15', 'sim16', 'view', 'view2', 'close', 'words', 'audit', 'laws', 'faces', 'frog', 'screens', 'screens2', 'screens3', 'screens4', 'look', 'ui-today', 'ui-people', 'ui-map', 'ui-news', 'ui-town', 'arrive', 'time', 'news'];
+// A place's page in full: an open shop's page (S14-C) has tabs, so all of them one after the other; any other place as it is.
+function wholePlace(ST, A) {
+  const V = A.V, l = ST.T.L[+V.arg]; if (!l || !ST.hasHours(l)) return ST.UI.place(A);
+  const t0 = V.tab, h = Object.keys(ST.UI.STABS).map((t) => { V.tab = t; return ST.UI.place(A); }).join('\n'); V.tab = t0; return h;
+}
 function load() { global.window = global; FILES.forEach((f) => require('../src/' + f + '.js')); return global.ST; }
 const BAD = /undefined|NaN|\[object|null(?![-\w])/;
 // What app.js gives the screens, kept minimal, and draw(name, fn, setup): draws one screen and counts what is wrong with
@@ -48,6 +53,8 @@ function drawList(H) {
   { const seen = {}; (T.A || []).forEach((a) => { const k = a.k + (a.d ? ' dead' : a.hh < 0 ? a.hh : a.fx.fl ? ' failing' : a.pn ? ' pining' : a.bd[1] > 40 ? ' old' : ''); if (seen[k]) return; seen[k] = 1; ['now', 'life', 'fam'].forEach((t) => draw('animal ' + k + ' ' + t, () => UI.animal(A), () => { V.arg = a.i; V.tab = t; })); V.tab = 'now'; }); }
   // A cat with two homes, a wild one and an indoor one (S13-C, D49), and the Map with the dogs out at every walk hour (D46).
   [(a) => a.h2 >= 0, (a) => a.col >= 0, (a) => a.in === 1 && a.hh >= 0].forEach((f, i) => { const a = (T.A || []).find((x) => !x.d && f(x)); if (a) ['now', 'life'].forEach((t) => draw('cat ' + i + ' ' + t, () => UI.animal(A), () => { V.arg = a.i; V.tab = t; })); }); V.tab = 'now';
+  // Two shops followed (S14-C, D61): Today, People, News, their cards in Catch up; and the diner's tape for each of seven days.
+  if (ST.Z && ST.Z.shops) { const L = ST.Z.shops(T).slice(0, 2), f0 = T.fp; T.fp = L.map((l) => l.i); draw('town, shops followed', () => UI.town(A)); draw('people, shops followed', () => UI.people(A), () => { V.pf = 'follow'; }); draw('news, shops followed', () => UI.paper(A), () => { V.nseg = 'yours'; }); UI.catchItems && ['week', 'month', 'year'].forEach((r) => { V.range = r; UI.catchItems(A).items.forEach((x, i) => { if (x.kind === 'shop') draw('catch ' + r + ', a shop', () => UI.catch(A), () => { V.ccard = i; }); }); }); V.ccard = 0; V.range = 'week'; T.fp = f0; const d = L[0]; if (d) for (let i = 0; i < 7; i++) draw('till ' + d.k + ' ' + i, () => UI.place(A), () => { V.arg = d.i; V.tab = 'day'; V.sday = [d.i, i]; }); V.sday = null; V.tab = 'now'; }
   // An animal of each kind followed (S13-B): on Today, in Catch up, under Following and in News; one from a litter, for its tree.
   { const L = ['dog', 'cat', 'horse'].map((k) => (T.A || []).find((a) => a.k === k && !a.d && a.hh >= 0)).concat((T.A || []).filter((a) => a.d).slice(-1)).filter(Boolean), f0 = T.fa; T.fa = L.map((a) => a.i); draw('town, animals followed', () => UI.town(A)); draw('catch, animals followed', () => UI.catch(A), () => { V.range = 'week'; }); draw('people, animals followed', () => UI.people(A), () => { V.pf = 'follow'; }); draw('news, animals followed', () => UI.paper(A), () => { V.nseg = 'yours'; }); draw('people, an animal by name', () => UI.people(A), () => { V.pf = 'all'; V.pq = L[0] ? L[0].n : ''; }); draw('search, an animal', () => UI.search(A), () => { V.pq = ''; V.q = L[0] ? L[0].n : ''; }); V.q = ''; V.nseg = null; V.range = null; V.pf = null; T.fa = f0;
     const kid = (T.A || []).find((a) => a.ma >= 0 && ST.animal(a.ma)); if (kid) [kid.i, kid.ma].forEach((i) => draw('animal tree ' + i, () => UI.animal(A), () => { V.arg = i; V.tab = 'fam'; })); V.tab = 'now'; }
@@ -69,7 +76,7 @@ function drawList(H) {
   [adult, kid].forEach((p) => { for (let n = 0; n < 7; n++) { draw('day strip ' + ST.full(p) + ' ' + n, () => UI.person(A), () => { V.arg = p.id; V.tab = 'now'; V.dday = [p.id, n]; }); draw('whole day ' + ST.full(p) + ' ' + n, () => UI.dayof(A), () => { V.arg = p.id + ':' + (T.day - n); }); } V.dday = null; });
   Object.keys(adult.r).slice(0, 6).forEach((k) => draw('tie ' + k, () => UI.tieSheet(A, adult, P(+k))));
   T.H.filter((h) => !h.gone).slice(0, 25).forEach((h) => draw('household ' + h.i, () => UI.hh(A), () => { V.arg = h.i; }));
-  T.L.filter((l) => l.k !== 'lot').forEach((l) => { draw('place ' + l.i + ' ' + l.k, () => UI.place(A), () => { V.arg = l.i; }); draw('preview ' + l.i, () => UI.placeSheet(A, l)); });
+  T.L.filter((l) => l.k !== 'lot').forEach((l) => { (ST.hasHours(l) ? Object.keys(UI.STABS) : ['']).forEach((t) => draw('place ' + l.i + ' ' + l.k + (t ? ' ' + t : ''), () => UI.place(A), () => { V.arg = l.i; V.tab = t || null; })); draw('preview ' + l.i, () => UI.placeSheet(A, l)); });
   ['all', 'follow', 'trouble'].forEach((f) => [1, 0.5].forEach((z) => draw('map ' + f + ' ' + z, () => UI.map(A), () => { V.mf = f; V.mz = z; })));
   V.mz = 1; V.mf = 'all';
   ['day', 'week', 'year', 'all'].forEach((r) => draw('paper ' + r, () => UI.paper(A), () => { V.pr = r; }));
@@ -132,7 +139,7 @@ function quick(ST, T) {
   [adult, kid, dead].filter(Boolean).forEach((p) => ['now', 'life', 'ties', 'fam'].forEach((t) => draw('person ' + ST.full(p) + ' ' + t, () => UI.person(A), () => { V.arg = p.id; V.tab = t; })));
   draw('diary ' + ST.full(adult), () => UI.diary(A), () => { V.arg = adult.id; });
   T.H.filter((h) => !h.gone).slice(0, 5).forEach((h) => draw('household ' + h.i, () => UI.hh(A), () => { V.arg = h.i; }));
-  T.L.filter((l) => l.k !== 'lot' && (l.biz || l.k === 'church' || l.k === 'school')).slice(0, 12).forEach((l) => draw('place ' + l.i + ' ' + l.k, () => UI.place(A), () => { V.arg = l.i; }));
+  T.L.filter((l) => l.k !== 'lot' && (l.biz || l.k === 'church' || l.k === 'school')).slice(0, 12).forEach((l) => (ST.hasHours(l) ? Object.keys(UI.STABS) : ['']).forEach((t) => draw('place ' + l.i + ' ' + l.k + (t ? ' ' + t : ''), () => UI.place(A), () => { V.arg = l.i; V.tab = t || null; })));
   draw('Map', () => UI.map(A), () => { V.mf = 'all'; V.mz = 1; });
   ['week', 'year'].forEach((r) => draw('News ' + r, () => UI.paper(A), () => { V.pr = r; }));
   T.stats.slice(-2).forEach((s) => draw('year ' + s.y, () => UI.year(A), () => { V.arg = s.y; }));
@@ -159,7 +166,7 @@ function one(ST, townStr, fpath, min) {
   const html = H.draw(sc[0], () => H.UI[sc[0]](H.A));
   return { text: String(html || '').replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim(), bad: H.bad };
 }
-module.exports = { FILES, load, BAD, harness, drawList, quick, one };
+module.exports = { FILES, load, BAD, harness, drawList, quick, one, wholePlace };
 // node tests/drawall.js <town.json> '<path json>' [min]: prints that screen's words (used by tests/bottle.js --draw).
 if (require.main === module) {
   const fs = require('fs'), a = process.argv.slice(2), ST = load();

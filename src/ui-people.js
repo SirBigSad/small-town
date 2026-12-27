@@ -51,7 +51,8 @@
       + btn('sortsheet', null, 'link', esc(sort) + icon('down', 'xs'), 'Sort: ' + sort) + '</div>';
     // Animals by name (S13-B, D44), and the ones you follow under their chip.
     const ans = q && f === 'all' ? W.matchAnimals(q) : f === 'follow' && !q ? W.folAnimals() : [], anH = ans.length ? label(f === 'follow' ? 'Your animals' : 'Animals', ans.length) + '<div class="list boxed">' + ans.slice(0, 20).map((a) => UI.animalRow(a, W.animalNow(a))).join('') + '</div>' : '';
-    if (!list.length && anH) return anH;
+    const shs = f === 'follow' && !q ? W.folShops() : [], shH = shs.length ? label('Your shops', shs.length) + '<div class="list boxed">' + shs.map((l) => UI.shopRow(l, now)).join('') + '</div>' : ''; // (S14-C)
+    if (!list.length && (anH || shH)) return anH + shH;
     if (!list.length) return head + (f === 'follow' ? peek(A, 'You are not following anyone yet. Tap Follow on anyone’s page and they show up here and on Today.') : peek(A, q ? 'Nobody called that. Try a first name?' : 'Nobody here right now.'));
     // Old talk (S6-A): each row says what the town remembers ("Back in 1998: was drinking hard").
     const ot = f === 'g:oldtalk' ? W.oldTalk().by : null;
@@ -69,7 +70,7 @@
     // FX.lazy watches the marker at the end). In node, with no scrolling, the whole list is drawn.
     const shown = list.slice(0, cap), first = UI.LAZY && typeof IntersectionObserver !== 'undefined' ? Math.max(UI.LAZY, V.plaz || 0) : shown.length;
     lazyQ = { rest: shown.slice(first), row: row };
-    return h + '<div class="list boxed">' + shown.slice(0, first).map(row).join('') + (shown.length > first ? '<div class="lazysent" data-lazy="people" aria-hidden="true"></div>' : '') + '</div>' + (list.length > cap ? btn('pmore', null, 'wide', 'Show more') : '') + anH;
+    return h + '<div class="list boxed">' + shown.slice(0, first).map(row).join('') + (shown.length > first ? '<div class="lazysent" data-lazy="people" aria-hidden="true"></div>' : '') + '</div>' + (list.length > cap ? btn('pmore', null, 'wide', 'Show more') : '') + anH + shH;
   };
   // The next rows for the People list as they come into view: { html, more }. V.plaz counts the rows drawn, so a redraw
   // (the clock's calm one included) draws as many again and the list never jumps back.

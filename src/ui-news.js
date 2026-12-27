@@ -106,14 +106,16 @@
     let h = '<div class="list boxed">' + LOOK.row({ act: 'go', arg: 'threads', icon: 'scroll', title: 'Threads to watch', sub: 'Stories still going, and where they might go' }) + '</div>';
     // Your animals (S13-B): what happened to each lately.
     const from = now.day - 30, an = W.folAnimals(), anH = an.map((a) => { const evs = T.E.filter((e) => e.d >= from && e.x && e.x.an === a.i && ST.visible(e, now)).slice(-3).reverse(); return '<div class="lbl"><span>' + esc(a.n || 'A stray') + ', the ' + a.k + '</span>' + btn('animal', a.i, 'link', 'Open') + '</div>' + (evs.length ? '<div class="list">' + evs.map((e) => UI.erow(e, now, true)).join('') + '</div>' : '<p class="hint">' + esc(W.animalNow(a) || 'A quiet month') + '.</p>'); }).join('');
-    if (!fol.length && anH) return h + anH;
+    // Your shops (S14-C): what happened at each lately.
+    const shH = W.folShops().map((l) => { const evs = T.E.filter((e) => e.d >= from && W.shopOf(e) === l.i && ST.visible(e, now) && !W.hushed(e)).slice(-3).reverse(); return '<div class="lbl"><span>' + esc(ST.plName(l).replace(/^./, (c) => c.toUpperCase())) + '</span>' + btn('place', l.i, 'link', 'Open') + '</div>' + (evs.length ? '<div class="list">' + evs.map((e) => UI.erow(e, now, true)).join('') + '</div>' : '<p class="hint">' + esc(W.shopNow(l, now)) + '.</p>'); }).join('');
+    if (!fol.length && (anH || shH)) return h + anH + shH;
     if (!fol.length) return h + '<div class="empty">' + (A.S.roger === false ? '' : '<div class="fr">' + LOOK.still('peek', 96, null, A) + '</div>') + '<p>Follow someone and their news shows up here.</p>' + btn('wheel', 'people', 'btn primary', 'Find someone') + '</div>';
     fol.slice(0, UI.lim(A, 12)).forEach((p) => {
       const evs = ST.lifeOf(p, now).filter((e) => e.d >= from && !W.hushed(e)).slice(0, 3);
       h += '<div class="lbl"><span>' + esc(ST.full(p)) + '</span>' + btn('person', p.id, 'link', 'Open') + '</div>';
       h += evs.length ? '<div class="list">' + evs.map((e) => UI.erow(e, now, true)).join('') + '</div>' : '<p class="hint">' + esc(p.fn) + ': ' + (p.d ? 'died ' + ST.year(p.d) + '.' : p.aw ? 'moved away.' : 'a quiet month.') + '</p>';
     });
-    return h + UI.moreBtn(A, fol.length, 12, 'people') + anH;
+    return h + UI.moreBtn(A, fol.length, 12, 'people') + anH + shH;
   };
 
   // E30: Past years as decade chapters. Each: the mayors, the biggest story, a feud that started, the wedding of the

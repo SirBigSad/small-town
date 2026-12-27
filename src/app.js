@@ -321,7 +321,7 @@
     V.stack.push({ screen: V.screen, arg: V.arg, tab: V.tab, talk: V.talk, more: V.more, gq: V.gq, scroll: screenEl.scrollTop });
     if (V.stack.length > 40) V.stack.shift();
     if (screen === 'catch') { V.ccard = 0; V.caught = false; }
-    V.screen = screen; V.arg = arg; V.more = null; V.gq = null; V.w2w = null; V.tipShown = null; if (screen === 'person' || screen === 'animal') V.tab = 'now';
+    V.screen = screen; V.arg = arg; V.more = null; V.gq = null; V.w2w = null; V.tipShown = null; if (screen === 'person' || screen === 'animal') V.tab = 'now'; if (screen === 'place') V.tab = 'day';
     closeSheet(); FX.page('push', screenEl); draw(true);
   }
   function tab(name) {
@@ -613,6 +613,8 @@
     const pins = (a.pins || []).filter((i) => { const x = a.ei[i], y = b.ei[i]; return x && y && x.k === y.k && x.d === y.d && String(x.w) === String(y.w); }); if (pins.length) b.pins = pins;
     // The animals too (S13-B), the ones already here that day.
     b.fa = (a.fa || []).filter((i) => { const x = (a.A || []).find((y) => y.i === i), y = (b.A || []).find((z) => z.i === i); return !!x && !!y && x.uid === y.uid && x.n === y.n && x.b === y.b; });
+    // And the shops (S14-C): the ones that were the same place with the same name that day.
+    b.fp = (a.fp || []).filter((i) => { const x = (a.L || [])[i], y = (b.L || [])[i]; return !!x && !!y && !!y.biz && !y.biz.pub && x.k === y.k && x.n === y.n; });
     return b.follow.length;
   }
   A.keepMine = keepMine;
@@ -1220,6 +1222,7 @@
     // The day strip (S1.5-C): pick one of the last seven days ("id:days back"), open the whole day ("id:day"), or see
     // the Map at one hour of today ("id:hour"; the Map's clock goes back to that hour, or stays at now).
     adpick: (a) => { const x = String(a).split(':').map(Number); V.adday = [x[0], x[1] || 0]; draw(false); },
+    spick: (a) => { const x = String(a).split(':').map(Number); V.sday = [x[0], x[1] || 0]; V.more = null; draw(false); },
     dpick: (a) => { const x = String(a).split(':').map(Number); V.dday = [x[0], x[1] || 0]; draw(false); },
     dayof: (a) => go('dayof', String(a)),
     daymap: (a) => {
@@ -1335,6 +1338,15 @@
       if (i < 0 && l.length >= 20) { toast('You follow twenty animals already. Stop following one first.'); return; }
       if (i >= 0) { l.splice(i, 1); haptic('tick'); toast('You don’t follow ' + n + ' anymore.'); }
       else { l.unshift(x.i); haptic('confirm'); toast('Following ' + n + '. ' + ST.apro(x, 'His') + ' day will show on Today.'); if (V.screen !== 'town') { V.hasNew = true; tabEl.dataset.key = ''; drawTabbar(); } }
+      if (ST.W && ST.W.cache) ST.W.cache.clear();
+      unsaved = true; draw(false);
+      if (i < 0 && S.alerts == null && window.Native && Native.schedule) alertsOffer(n); },
+    // Follow a shop (S14-C, D61): its week is a card in Catch up. Ten at most. The town never reads who you follow.
+    fplace: (a) => {
+      const T = ST.T, x = T.L[+a]; if (!x || !x.biz || x.biz.pub) return; const l = T.fp = (T.fp || []).filter((j) => T.L[j] && T.L[j].biz && !T.L[j].biz.pub), i = l.indexOf(x.i), n = ST.plName(x);
+      if (i < 0 && l.length >= 10) { toast('You follow ten shops already. Stop following one first.'); return; }
+      if (i >= 0) { l.splice(i, 1); haptic('tick'); toast('You don’t follow ' + n + ' anymore.'); }
+      else { l.unshift(x.i); haptic('confirm'); toast('Following ' + n + '. How it did will be in Catch up.'); if (V.screen !== 'town') { V.hasNew = true; tabEl.dataset.key = ''; drawTabbar(); } }
       if (ST.W && ST.W.cache) ST.W.cache.clear();
       unsaved = true; draw(false);
       if (i < 0 && S.alerts == null && window.Native && Native.schedule) alertsOffer(n); },

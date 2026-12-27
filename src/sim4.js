@@ -954,7 +954,7 @@
     Object.keys(SPEND).forEach((k) => share(k, level));
     share('bar', clamp(drink / Math.max(1, nh) * 5.2, 0.5, 1.4) * level); share('motel', 1);
     leak += ST.awayTrade(T, spent, SPEND, level); // the supercenter in Milford and the parcels in the mail (S10-B, R55)
-    T.spent = spent; T.leak = Math.round(leak); ST.kset(T, 'hhs').hhs = hhs;
+    T.spent = spent; T.leak = Math.round(leak); ST.kset(T, 'hhs').hhs = hhs; ST.usualTight(); // (regulars in the red, S14-C, sim16.js)
   };
   // The Dollar Barn opens and a Shop Local side forms around the shops it hurts: their owners and the families who
   // don't want a chain on Main St. Each family that signs the pledge keeps most of its shopping away from the chain.

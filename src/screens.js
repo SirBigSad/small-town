@@ -77,7 +77,7 @@
   UI.awayEvents = (A) => {
     const w = A.V.away; if (!w) return [];
     const all = ST.T.E.filter((e) => after(e, w.from) && upto(e, w.to) && e.m >= 1 && !ST.hushed(e)), big = all.filter((e) => e.m >= 2);
-    return (big.length >= 12 ? all.filter((e) => e.m >= 2 || (ST.W && ST.W.anEv(e))) : all).sort((a, b) => b.m - a.m || b.d - a.d || b.h - a.h);
+    return (big.length >= 12 ? all.filter((e) => e.m >= 2 || (ST.W && (ST.W.anEv(e) || ST.W.shopEv(e)))) : all).sort((a, b) => b.m - a.m || b.d - a.d || b.h - a.h);
   };
   // ---------- Town (home) ----------
   UI.town = (A) => {
@@ -356,25 +356,63 @@
     const zero = H - (0 - mn) / (mx - mn || 1) * H;
     return '<svg class="chart" viewBox="0 -5 326 90" preserveAspectRatio="none" role="img" aria-label="Chart"><line x1="0" x2="326" y1="' + zero.toFixed(1) + '" y2="' + zero.toFixed(1) + '" stroke="var(--dash)" stroke-dasharray="3 4"/><polyline points="' + pts + '" fill="none" stroke="' + col + '" stroke-width="2" stroke-linejoin="round" vector-effect="non-scaling-stroke"/></svg>';
   }
+  // The parts of a place's page a shop's own tabs use too (UI.shop, screens4.js, S14-C, D61).
+  const PL = UI.PL = {
+    now: (A, l) => {
+      const now = A.now(), snap = ST.snapshot(now), ids = (snap.at[l.i] || []).map(P), b = l.biz, talkers = ids.filter((p) => ST.age(p, now.day) >= 5 && snap.where[p.id].act !== 'asleep');
+      let h = shead('Here now · ' + ids.length);
+      h += ids.length ? '<div class="list">' + ids.slice(0, lim(A, 10)).map((p) => prow(p, ST.nowLine(p, snap.where[p.id]))).join('') + '</div>' + moreBtn(A, ids.length, 10, 'people') : '<div class="note">' + (b && b.closed ? 'Closed. Nobody has been inside in a while.' : 'Nobody here right now.') + '</div>';
+      if (talkers.length >= 2) h += btn('listenpl', l.i, 'wide solid', svg('ear', 20) + 'Listen in') + UI.pickTwo(A, l, talkers);
+      h += UI.talkedHere(A, l);
+      h += UI.talkedAbout(A, l);
+      if (UI.catsOut) h += UI.dogsOut(now, snap, l, 12) + UI.catsOut(A, l);
+      return h;
+    },
+    regulars: (A, l, road) => { // road: only the ones from the road
+      const T = ST.T; let h = '';
+      // Regulars (S1-B): who usually turns up here, and since when.
+      { const rf = ST.roadFolk(l); if (rf.length) h += shead(l.k === 'diner' ? 'Regulars from the road' : 'From the road') + '<div class="list boxed">' + rf.map((x) => ST.LOOK.row({ act: T.ei[x.ev] ? 'event' : 'place', arg: T.ei[x.ev] ? x.ev : l.i, icon: 'people', title: esc(x.t), sub: esc(x.sub) })).join('') + '</div>'; } // (S10-C, R77)
+      if (!road && ST.W && ST.W.regulars) { const rg = ST.W.regulars(l); if (rg.length) h += shead('Regulars · ' + rg.length) + '<div class="list">' + rg.slice(0, lim(A, 12)).map((x) => prow(x.p, x.when + ', since ' + x.since)).join('') + '</div>' + moreBtn(A, rg.length, 12, 'people'); }
+      return h;
+    },
+    business: (A, l) => {
+      const T = ST.T, b = l.biz, owner = l.own >= 0 ? P(l.own) : null;
+      let h = shead(l.k === 'mill' ? 'The mill' : 'The business');
+      let c = '<div class="card"><div class="ctitle">' + (b.closed ? 'Closed ' + ST.year(b.closed) : l.k === 'mill' ? (b.stk ? 'On strike' : b.ord > 105 ? 'Running flat out' : b.ord > 85 ? 'Steady' : b.ord > 68 ? 'Slow' : 'Barely running') : b.cash < 0 ? 'In the red' : b.red >= 3 ? 'Not much of a living in it lately' : b.cash > 12000 ? 'Doing well' : 'Getting by') + '</div>';
+      if (!b.closed) { c += line(b.hist, 'var(--acc)') + '<div class="axis hint" style="display:flex;justify-content:space-between;padding:0"><span>' + (b.hist.length ? (b.hist.length < 24 ? b.hist.length + (b.hist.length === 1 ? ' month ago' : ' months ago') : Math.round(b.hist.length / 12) + ' years ago') : '') + '</span><span>' + (l.k === 'mill' ? 'orders' : 'cash on hand') + '</span><span>now</span></div>'; c += l.k === 'mill' ? kv('Orders', Math.round(b.ord) + '% of normal') : kv('Cash on hand', money(Math.round(b.cash))) + kv('Reputation for quality', Math.round(b.q) + ' out of 100'); }
+      c += kv('Owner', owner ? linked(LINK.p(owner.id)) : b.closed ? 'Nobody' : 'An outside company') + kv('Working here', b.staff.length + (b.staff.length === 1 ? ' person' : ' people') + (b.stk ? ', ' + ST.strikers(T).length + ' of them out on strike' : !b.closed && b.cap > b.staff.length ? ', hiring ' + (b.cap - b.staff.length) + ' more' : '')) + kv('Open since', ST.year(b.open)) + (l.was.length ? kv('Used to be', esc(l.was.filter((x, i, a) => a.indexOf(x) === i && x !== l.n).slice(-3).join(', ')) || 'Always this') : '') + '</div>';
+      return h + c;
+    },
+    wall: (l) => {
+      const T = ST.T; let h = '';
+      // The bucks on the wall (S5-C, R61): "Earl’s 10-point, 1998", the newest first.
+      { const w = ST.photosAt(T, 'l' + l.i); if (w.length || (l.wall && l.wall.length)) h += shead('On the wall') + (w.length ? UI.photoRow(w) : ''); } // (S11-C, R81: the pictures first)
+      if (l.wall && l.wall.length) h += '<div class="list">' + l.wall.slice().reverse().map((w) => { const q = P(w[0]), t = (q ? q.fn + '’s ' : 'A ') + w[1] + '-point, ' + w[2]; return w[3] > 0 && T.ei[w[3]] ? btn('event', w[3], 'kv', '<span>' + esc(t) + '</span><b></b>', t) : kv(esc(t), ''); }).join('') + '</div>';
+      return h;
+    },
+    staff: (A, l) => {
+      const b = l.biz; let h = '';
+      if (b.staff.length) h += shead('Staff') + '<div class="list">' + b.staff.map(P).sort((x, y) => x.job.since - y.job.since).slice(0, lim(A, 30)).map((p) => { const tr = ST.trained ? ST.trained(p) : 0; return prow(p, p.job.role.replace(/^./, (c2) => c2.toUpperCase()) + ' since ' + ST.year(p.job.since) + (tr ? ' · has trained ' + tr : '')); }).join('') + '</div>' + moreBtn(A, b.staff.length, 30, 'people');
+      return h;
+    },
+    happened: (A, l) => {
+      const T = ST.T, now = A.now(); let h = '';
+      const all = T.E.filter((e) => e.p === l.i && e.m >= 2 && ST.visible(e, now)), hcap = lim(A, 14), evs = all.slice(-hcap).reverse();
+      if (evs.length) h += shead('What happened here · ' + all.length) + '<div class="list">' + evs.map((e) => erow(e, now, true)).join('') + '</div>' + moreBtn(A, all.length, 14);
+      return h;
+    }
+  };
   UI.place = (A) => {
     const T = ST.T, now = A.now(), l = T.L[+A.V.arg]; if (!l) return head('Map', 'Nowhere', null, true);
-    const snap = ST.snapshot(now), ids = (snap.at[l.i] || []).map(P), b = l.biz, owner = b && l.own >= 0 && !b.pub ? P(l.own) : null;
+    if (UI.shop && ST.hasHours && l.biz && !l.biz.closed && !l.biz.pub && ST.D.HOURS[l.k]) return UI.shop(A, l); // an open shop has tabs of its own (S14-C, D61)
+    const b = l.biz;
     const nm = ST.plName(l);
-    let h = head(ST.plKind(l) + ' · ' + esc(l.st), nm.replace(/^./, (c) => c.toUpperCase()), btn('showmap', l.i, 'rb', svg('map', 20), 'Show on the map'), true, nm.length > 16);
-    const talkers = ids.filter((p) => ST.age(p, now.day) >= 5 && snap.where[p.id].act !== 'asleep');
+    let h = head(ST.plKind(l) + ' · ' + esc(l.st), nm.replace(/^./, (c) => c.toUpperCase()), btn('showmap', l.i, 'rb', svg('map', 20), 'Show on the map'), true, nm.length > 16) + (UI.folShop ? UI.folShop(l) : '');
     if (l.ruin) h += '<div class="card"><div class="ctext">' + esc(ST.ruinLine(l)) + '</div></div>';
     // Next door (S1-A): the families on either side and across the block.
     if (l.k === 'bank' && ST.W && ST.W.bankLine) { const bl = ST.W.bankLine(LINK); if (bl) h += '<div class="card"><div class="ctext">' + linked(bl) + '</div></div>'; }
     if (ST.W && (l.k === 'home' || l.k === 'apts' || l.k === 'trailer' || l.k === 'farm')) { const nd = ST.W.nextDoorLine(l, true); if (nd) h += '<div class="card"><div class="ctext">' + linked(nd) + '</div></div>'; }
-    h += shead('Here now · ' + ids.length);
-    h += ids.length ? '<div class="list">' + ids.slice(0, lim(A, 10)).map((p) => prow(p, ST.nowLine(p, snap.where[p.id]))).join('') + '</div>' + moreBtn(A, ids.length, 10, 'people') : '<div class="note">' + (b && b.closed ? 'Closed. Nobody has been inside in a while.' : 'Nobody here right now.') + '</div>';
-    if (talkers.length >= 2) h += btn('listenpl', l.i, 'wide solid', svg('ear', 20) + 'Listen in') + UI.pickTwo(A, l, talkers);
-    h += UI.talkedHere(A, l);
-    h += UI.talkedAbout(A, l);
-    if (UI.catsOut) h += UI.dogsOut(now, snap, l, 12) + UI.catsOut(A, l);
-    // Regulars (S1-B): who usually turns up here, and since when.
-    { const rf = ST.roadFolk(l); if (rf.length) h += shead(l.k === 'diner' ? 'Regulars from the road' : 'From the road') + '<div class="list boxed">' + rf.map((x) => ST.LOOK.row({ act: T.ei[x.ev] ? 'event' : 'place', arg: T.ei[x.ev] ? x.ev : l.i, icon: 'people', title: esc(x.t), sub: esc(x.sub) })).join('') + '</div>'; } // (S10-C, R77)
-    if (ST.W && ST.W.regulars) { const rg = ST.W.regulars(l); if (rg.length) h += shead('Regulars · ' + rg.length) + '<div class="list">' + rg.slice(0, lim(A, 12)).map((x) => prow(x.p, x.when + ', since ' + x.since)).join('') + '</div>' + moreBtn(A, rg.length, 12, 'people'); }
+    h += PL.now(A, l) + PL.regulars(A, l);
     // Its books (S1.5-B, D111): this year so far, from the place's own daybook, and last year beside it. Shown above the
     // staff lists, so it is not lost under a long list (the mill). A shop writes up its month on one day of the month, so
     // early in January there may be nothing in yet: then it says so. The bank's own money is not in its books, only the
@@ -394,21 +432,11 @@
           + '<p class="hint" style="padding:0">From its books.' + (vis ? ' Regular visits count the people who usually come by, week by week.' : '') + (pub && !bank && !own ? ' The town pays the same for each person on its staff.' : '') + '</p></div>';
       }
     }
-    if (UI.hoursCard) h += UI.hoursCard(A, l); // when it is open, who opens up, and a note on the door (S14-A, D67)
-    if (UI.menuCard) h += UI.menuCard(A, l) + UI.shelvesCard(A, l) + UI.fromCard(A, l); // the special and the menu, what is on the shelves, and where it comes from (S14-B)
-    // The board by the door (S11-B, D76).
-    if (b && !b.closed && (l.k === 'grocery' || l.k === 'feed')) h += UI.board(A, l);
+    if (UI.fromCard) h += UI.fromCard(A, l); // where it comes from, and who buys here (S14-B: a farm that sells in town)
     if (b && !b.pub) {
-      h += shead(l.k === 'mill' ? 'The mill' : 'The business');
-      let c = '<div class="card"><div class="ctitle">' + (b.closed ? 'Closed ' + ST.year(b.closed) : l.k === 'mill' ? (b.stk ? 'On strike' : b.ord > 105 ? 'Running flat out' : b.ord > 85 ? 'Steady' : b.ord > 68 ? 'Slow' : 'Barely running') : b.cash < 0 ? 'In the red' : b.red >= 3 ? 'Not much of a living in it lately' : b.cash > 12000 ? 'Doing well' : 'Getting by') + '</div>';
-      if (!b.closed) { c += line(b.hist, 'var(--acc)') + '<div class="axis hint" style="display:flex;justify-content:space-between;padding:0"><span>' + (b.hist.length ? (b.hist.length < 24 ? b.hist.length + (b.hist.length === 1 ? ' month ago' : ' months ago') : Math.round(b.hist.length / 12) + ' years ago') : '') + '</span><span>' + (l.k === 'mill' ? 'orders' : 'cash on hand') + '</span><span>now</span></div>'; c += l.k === 'mill' ? kv('Orders', Math.round(b.ord) + '% of normal') : kv('Cash on hand', money(Math.round(b.cash))) + kv('Reputation for quality', Math.round(b.q) + ' out of 100'); }
-      c += kv('Owner', owner ? linked(LINK.p(owner.id)) : b.closed ? 'Nobody' : 'An outside company') + kv('Working here', b.staff.length + (b.staff.length === 1 ? ' person' : ' people') + (b.stk ? ', ' + ST.strikers(T).length + ' of them out on strike' : !b.closed && b.cap > b.staff.length ? ', hiring ' + (b.cap - b.staff.length) + ' more' : '')) + kv('Open since', ST.year(b.open)) + (l.was.length ? kv('Used to be', esc(l.was.filter((x, i, a) => a.indexOf(x) === i && x !== l.n).slice(-3).join(', ')) || 'Always this') : '') + '</div>';
-      h += c + books;
-      // The bucks on the wall (S5-C, R61): "Earl’s 10-point, 1998", the newest first.
-      { const w = ST.photosAt(T, 'l' + l.i); if (w.length || (l.wall && l.wall.length)) h += shead('On the wall') + (w.length ? UI.photoRow(w) : ''); } // (S11-C, R81: the pictures first)
-      if (l.wall && l.wall.length) h += '<div class="list">' + l.wall.slice().reverse().map((w) => { const q = P(w[0]), t = (q ? q.fn + '’s ' : 'A ') + w[1] + '-point, ' + w[2]; return w[3] > 0 && T.ei[w[3]] ? btn('event', w[3], 'kv', '<span>' + esc(t) + '</span><b></b>', t) : kv(esc(t), ''); }).join('') + '</div>';
+      h += PL.business(A, l) + books + PL.wall(l);
       if (l.k === 'mill') h += UI.unionCard(A, l);
-      if (b.staff.length) h += shead('Staff') + '<div class="list">' + b.staff.map(P).sort((x, y) => x.job.since - y.job.since).slice(0, lim(A, 30)).map((p) => { const tr = ST.trained ? ST.trained(p) : 0; return prow(p, p.job.role.replace(/^./, (c2) => c2.toUpperCase()) + ' since ' + ST.year(p.job.since) + (tr ? ' · has trained ' + tr : '')); }).join('') + '</div>' + moreBtn(A, b.staff.length, 30, 'people');
+      h += PL.staff(A, l);
     } else if (b && b.pub) {
       const staff = b.staff.map(P);
       if (l.k === 'hall') {
@@ -462,8 +490,7 @@
     if (l.k !== 'hall') h += UI.wantedCard(A, l.i);
     if (!b || b.pub) h += UI.photoWall(A, ['l' + l.i].concat(l.hh.map((i) => 'h' + i))); // (S11-C, R81; a house shows its family's wall too)
     h += UI.placeMore(A, l);
-    const all = T.E.filter((e) => e.p === l.i && e.m >= 2 && ST.visible(e, now)), hcap = lim(A, 14), evs = all.slice(-hcap).reverse();
-    if (evs.length) h += shead('What happened here · ' + all.length) + '<div class="list">' + evs.map((e) => erow(e, now, true)).join('') + '</div>' + moreBtn(A, all.length, 14);
+    h += PL.happened(A, l);
     if (l.k !== 'cemetery' && l.k !== 'park') h += btn('history', l.i, 'wide', svg('clock', 20) + 'The whole story of this place');
     return h;
   };

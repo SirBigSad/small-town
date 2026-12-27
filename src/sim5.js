@@ -427,7 +427,7 @@
   };
   // The kinds whose hour is set on purpose (the rest get a daytime hour from the dice): what a later day-by-hour view
   // places at their hour. Talk's argue, favor, told and feud carry the hour the two of them were together (S1-C).
-  ST.HOURED = ['drawershort', 'accused', 'caughtdrawer', 'closedfor', 'argue', 'favor', 'told', 'feud', 'usual', 'movedseats', 'birth', 'blizzard', 'burglary', 'cantata', 'cleared', 'crash', 'death', 'dui',
+  ST.HOURED = ['saidorder', 'drawershort', 'accused', 'caughtdrawer', 'closedfor', 'argue', 'favor', 'told', 'feud', 'usual', 'movedseats', 'birth', 'blizzard', 'burglary', 'cantata', 'cleared', 'crash', 'death', 'dui',
     'election', 'fair', 'fender', 'fight', 'fire', 'flood', 'founded', 'funeral', 'game', 'ggame', 'graduated', 'gteam', 'homecoming', 'killing',
     'license', 'millfight', 'pageant', 'pancake', 'parade', 'play', 'rescue', 'rivalry', 'titlerun', 'torch', 'tornado', 'vandal', 'verdict',
     'vfdretire', 'reunion', 'pit', 'firstkiss', 'vote', 'wander', 'wedding',
@@ -1097,10 +1097,10 @@
     return hx(a) + hx(b);
   };
   // What the player sets, which the hash leaves out: the save's real time, the clock's minute, the town's name, who heard
-  // what at the diner, who and what you follow (people, stories, and animals, T.fa, S13-B: nothing reads that one), your pins and notes. Following changes which small events are kept
+  // what at the diner, who and what you follow (people, stories, animals, T.fa, S13-B, and shops, T.fp, S14-C: nothing reads those two), your pins and notes. Following changes which small events are kept
   // (since S1-0 never the dice or anyone's life) and renaming changes words (the name is on the school and the mill),
   // so the phone keeps them in a journal instead (tools.js) and tests/bottle.js plays them back on their days.
-  ST.PLAYERKEYS = ['app', 'min', 'name', 'heard', 'follow', 'pins', 'notes', 'watch', 'fa'];
+  ST.PLAYERKEYS = ['app', 'min', 'name', 'heard', 'follow', 'pins', 'notes', 'watch', 'fa', 'fp'];
   // The fingerprint of a town's light save without those keys. The same as parsing ST.packLight(), deleting them and
   // writing it out again, but without a second copy: the keys are blanked for a moment (JSON leaves undefined out) and
   // put back, never deleted, so the town's own key order, and so every later save, stays the same.

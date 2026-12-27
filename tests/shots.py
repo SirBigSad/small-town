@@ -118,6 +118,14 @@ try:
         act('wheel', 'map'); shot('map'); pg.click('[data-act="place"][data-arg="%s"]' % ids['busy'], force=True) if ids['busy'] is not None else None; shot('map-preview'); act('closesheet'); act('mf', 'trouble'); shot('map-trouble'); act('mz'); shot('map-whole'); act('mz'); act('mf', 'all')
         for k in ['busy', 'mill', 'hall', 'school', 'cem', 'home']:
             if ids[k] is not None: act('place', ids[k]); shot('place-' + k, True)
+        # a shop's tabs, its tape of yesterday, and following it (S14-C)
+        din = pg.evaluate("ST.firstLot('diner').i"); act('place', din)
+        for t in ['books', 'shelves', 'regs', 'staff', 'story']: act('tab', t); shot('shop-' + t, True)
+        act('tab', 'day'); act('spick', str(din) + ':2'); pg.evaluate("() => { const e = [...document.querySelectorAll('#screen .lbl')].find((x) => /The till/.test(x.textContent)); if (e) e.scrollIntoView(); }"); shot('shop-till')
+        act('fplace', din); act('wheel', 'town'); pg.evaluate("() => { const e = [...document.querySelectorAll('#screen .lbl')].find((x) => /Your shops/.test(x.textContent)); if (e) e.scrollIntoView({ block: 'center' }); else throw new Error('no Your shops on Today'); }"); shot('today-shops')
+        act('go', 'catch'); act('range', 'week'); k = pg.evaluate("() => ST.UI.catchItems(ST.APP).items.findIndex((x) => x.kind === 'shop')"); pg.evaluate("(k) => { ST.APP.V.ccard = k; ST.APP.redraw(); }", k); shot('catch-shop')
+        if k < 0: errors.append('no Catch up card for a followed shop')
+        act('back'); act('place', din); act('fplace', din)
         if ids['busy'] is not None:
             act('place', ids['busy']); act('listenpl', ids['busy']); shot('talk'); act('talknext', 'same'); shot('talk-2'); act('talknext', 'other'); shot('talk-3')
             # S12-A: two people picked by hand, and a talk on record with what it changed

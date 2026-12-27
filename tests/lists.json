@@ -108,6 +108,8 @@
   "T.A[].bo[][]": { "fixed": 2, "why": "S13-A: [person, bond]" },
   "T.A[].tt[]": { "cap": 3, "why": "S13-B (D48): the tricks it was taught" },
   "T.A[].tt[][]": { "fixed": 2, "why": "S13-B: [trick, who taught it]" },
+  "T.fp[]": { "cap": 10, "why": "S14-C (D61): the shops the player follows; display only" },
+  "T.todo[].rg[]": { "cap": 7, "why": "S14-C (D63): the regulars a server knew by heart, from the day they leave until those regulars have to say the order out loud (two weeks at most)" },
   "T.fa[]": { "cap": 20, "why": "S13-B (D44): the animals the player follows; display only" },
   "T.L[].ag[]": { "cap": 4, "fills": 1, "why": "S13-A (D51): the little wood crosses out back (night #56 to #61, PREP before S14: each yard fills to its four crosses and stays there; the oldest goes)" },
   "T.L[].ag[][]": { "fixed": 6, "fills": 1, "why": "S13-A: [name, born, died, household, kind, found]" },

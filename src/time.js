@@ -75,10 +75,14 @@
   // Why an alert would be sent for this event, or null. { who: the followed person it is about, pre: words before the event }
   // The end of an animal you follow, and what comes before it (S13-B, D44): it slows down or falls sick, it dies, or it has to find another home.
   const ANK = { failing: 1, diedold: 1, putdown: 1, hitbycar: 1 }, ANPET = { took: 1, shelter: 1, loose: 1, sold: 1 };
+  const SHOPA = { closed: 1, burglary: 1, theft: 1, fire: 1, death: 1 };
   TIME.alertFor = (e, T, fol, off) => {
     off = off || {};
     const g = TIME.group(e); if (off[g]) return null;
     if (e.x && e.x.an != null && (ANK[e.k] || (e.k === 'pet' && ANPET[e.x.k])) && (T.fa || []).indexOf(e.x.an) >= 0) { const a = ST.animal(e.x.an); return { who: null, an: a || null, pre: '' }; }
+    // A shop you follow (S14-C, D61): it closes, it burns, somebody breaks in, or its owner dies.
+    const sh = ST.W && ST.W.shopOf ? ST.W.shopOf(e) : -1;
+    if (sh >= 0 && SHOPA[e.k] && !(ST.hushed && ST.hushed(e)) && !e.w.some((id) => fol.indexOf(id) >= 0)) return { who: null, sh: T.L[sh], pre: '' };
     const mine = e.w.filter((id) => fol.indexOf(id) >= 0);
     if (mine.length && e.m >= 2) { const text = ST.text(e), who = mine.map(ST.P).find((p) => text.indexOf(p.fn) >= 0); return { who: who || null, pre: '' }; }
     if (!off.mile) {
@@ -99,7 +103,7 @@
     const atOf = (d, h) => t0 + ((d - day0) * 1440 + h * 60 - min0) / away * 60000, end = t0 + 3 * 86400000;
     const dayAt = (at) => day0 + Math.floor((min0 + (at - t0) / 60000 * away) / 1440);
     const out = { alerts: [], papers: [], frames: [], want: 0, days: 0, cut: false }, raw = [], news = [];
-    const want = { alerts: o.alerts && !o.paused && (fol.length || (R.fa || []).length || !(o.off || {}).town), paper: o.paper != null && !o.paused, frames: !!o.frames };
+    const want = { alerts: o.alerts && !o.paused && (fol.length || (R.fa || []).length || (R.fp || []).length || !(o.off || {}).town), paper: o.paper != null && !o.paused, frames: !!o.frames };
     // still: only the widget's moment of leaving is wanted (no widget is on the home screen yet), so nothing is run ahead.
     const days = o.paused || (o.still && !want.alerts && !want.paper) ? 0 : Math.min(90, Math.ceil(3 * away));
     if (!want.alerts && !want.paper && !want.frames) return out;
@@ -116,7 +120,7 @@
       note(e, at);
       if (!want.alerts || at - t0 <= 60000 || at > end) return;
       const why = TIME.alertFor(e, T, fol, o.off); if (!why) return;
-      raw.push({ at: at, title: why.who ? ST.full(why.who) : why.an && why.an.n ? why.an.n : R.name, text: why.pre + ST.text(e), open: 'e:' + e.i + ':' + e.d, w: e.m + (why.who || why.an ? 2 : 0) });
+      raw.push({ at: at, title: why.who ? ST.full(why.who) : why.an && why.an.n ? why.an.n : why.sh ? ST.plName(why.sh).replace(/^./, (c) => c.toUpperCase()) : R.name, text: why.pre + ST.text(e), open: 'e:' + e.i + ':' + e.d, w: e.m + (why.who || why.an || why.sh ? 2 : 0) });
     }, (T) => {
       const at = atOf(T.day, 0); if (at <= end) dayFrames.push({ at: Math.max(t0, at), d: T.day, wx: wxOf(T) });
       // Round birthdays of the people you follow are milestones too.

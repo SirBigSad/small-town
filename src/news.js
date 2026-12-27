@@ -11,10 +11,12 @@
     id: 'deep4',
     title: 'Shops with real books',
     items: [
-      { t: 'Shops keep real books: what came in, what went out, and why, over thirty years. In a bad month the owner takes home nothing.', try: 'Open a shop from the Map or the Town tab, Businesses. Read “The books”. Do the lines make sense, and is it plain why the month was good or bad?' },
-      { t: 'Shops have hours and a roster, and a short drawer gets noticed. When someone dies, there’s a note on the door.', try: 'Open the diner’s page and find “Hours”. Then open the Map and drag the time to the evening. Do the shut shops go dark, and has everybody gone home?' },
-      { t: 'Shelves run low, and a storm can empty them: salt, bread and milk go first. Shops buy from the farms and the bakery down the road when they can.', try: 'Open the grocery’s page and find “Shelves” and “Comes from”. Tap a name under “Comes from”. Does it open that place?' },
-      { t: 'Everywhere people eat has a menu, a special today, and maybe a dish only one cook gets right.', try: 'Open the diner’s page. Does the special make sense for the time of year, and do the prices fit the year?' },
+      { t: 'Shops keep real books: what came in, what went out, and why, over thirty years. In a bad month the owner takes home nothing.', try: 'Open a shop from the Map or the Town tab, Businesses, and tap “The books” along the top. Do the lines make sense, and is it plain why the month was good or bad?' },
+      { t: 'Shops have hours and a roster, and a short drawer gets noticed. When someone dies, there’s a note on the door.', try: 'Open the diner’s page and find “Hours” on its Today tab. Then open the Map and drag the time to the evening. Do the shut shops go dark, and has everybody gone home?' },
+      { t: 'Shelves run low, and a storm can empty them: salt, bread and milk go first. Shops buy from the farms and the bakery down the road when they can.', try: 'Open the grocery’s page and tap “Shelves” along the top. Find “Comes from”. Tap a name under “Comes from”. Does it open that place?' },
+      { t: 'Everywhere people eat has a menu, a special today, and maybe a dish only one cook gets right.', try: 'Open the diner’s page and tap “The menu” along the top. Does the special make sense for the time of year, and do the prices fit the year?' },
+      { t: 'Follow a shop: the till tape, who came in, who’s behind the counter.', try: 'Open the diner’s page, tap Follow, then scroll to “The till” and pick Yesterday. Tap a name on the tape. Does it open that person? Is the diner on Today under “Your shops”?' },
+      { t: 'Regulars have a usual, and the server knows it.', try: 'On the diner’s page tap “Regulars” along the top. Does everybody have something, and does it sound like a real order?' },
       'Not yet tried on a phone.'
     ]
   };

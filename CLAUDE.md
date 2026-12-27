@@ -55,7 +55,7 @@ Script order (see `src/index.html`): palettes, data, yard, sim1, sim2, sim3, sim
 | `src/fx.js` | `ST.FX`, browser only: buzzes, Roger's live drawings, card physics, the skipping screen |
 | `src/screens.js`, `src/screens2.js` | The deeper pages and cards (`ST.UI.*`) |
 | `src/screens3.js` | The in-app guide (`ST.GUIDE`); chapters are found by title, not number |
-| `src/screens4.js` | The pages for what isn't a person: an animal (`UI.animal`) |
+| `src/screens4.js` | The pages for what isn't a person: an animal (`UI.animal`), a shop with its tabs (`UI.shop`) |
 | `src/time.js` | `ST.TIME`: runs a copy of the town ahead for alerts, the morning paper, the widget, What if? |
 | `src/audit.js` | `ST.audit`: the self-check shared by the tests and the Town health check |
 | `src/laws.js` | `ST.LAWS`: the laws of the town, pure, each judged from its `from` version. Display and tests only, never a worker or a sim file |
@@ -205,7 +205,7 @@ One line a stage. The full entries are in `docs/HISTORY.md`.
 - S8 and S9 (build 30, `real9`, SIM 15): babies and hidden fathers, the ones who left, sixteen, the hard house, searches, the timing of a life, two churches, graves, the town's mood, Friday nights, the fair, summer jobs, the capsule, farms, the union and the strike.
 - S10 and S11 (build 31, `real11`, SIM 17): weather with a memory, world days and the draft, what the years bring, Main St against the world, newcomers, 2020, who comes and goes, named places, legends and their tellers, the Ledger's editor, photographs, faces that show a life, each census beside real small towns.
 - S12 and S13 (`deep2`, SIM 19): talks that really happened, voices, each place's own talk, half-heard stories, changed minds; animals with bodies and favorites, a dog's page and day, tricks, the walk, the dog that knows, cats with two homes.
-- S14 and S15 (`deep4`, being built): shops with real books, hours and a roster, a short drawer; shelves, suppliers and menus.
+- S14 and S15 (`deep4`, being built): shops with real books, hours and a roster, a short drawer; shelves, suppliers and menus; following a shop, its till, and the regulars' usual.
 
 ## Ideas the owner kept for later
 

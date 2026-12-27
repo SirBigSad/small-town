@@ -429,8 +429,10 @@
     // (S8-B, R37: someone whose life away was lived, sim10.js ST.awayLife, has married there or has not.)
     if (age(p) > 22 && p.sp < 0 && !p.ltr && ch(0.45)) {
       // Married while away. The family name is the husband's.
-      const wife = p.sex === 'f', sp = ST.mkPerson({ sex: wife ? 'm' : 'f', ln: wife ? freeLn(p.fn) : p.ln, b: Math.min(C.day - 7000, p.b + (wife ? -1600 : 200) + ri(1400)), arr: C.day }); sp.edu = ch(0.4) ? 2 : 1; sp.st = 'jobless';
-      if (wife) { ST.nameDrop(p); p.ln = sp.ln; ST.nameAdd(p); } else sp.bn = pick(D.L);
+      // (She has it before he gets his first name, so a Jamie never marries a Jamie of that name.)
+      const wife = p.sex === 'f', ln1 = wife ? freeLn(p.fn) : p.ln; if (wife) { ST.nameDrop(p); p.ln = ln1; ST.nameAdd(p); }
+      const sp = ST.mkPerson({ sex: wife ? 'm' : 'f', ln: ln1, b: Math.min(C.day - 7000, p.b + (wife ? -1600 : 200) + ri(1400)), arr: C.day }); sp.edu = ch(0.4) ? 2 : 1; sp.st = 'jobless';
+      if (!wife) sp.bn = pick(D.L);
       p.sp = sp.id; sp.sp = p.id; p.ms = sp.ms = Math.min(C.day, Math.max(C.day - ri(700), Math.max(p.b, sp.b) + 6580)); p.r[sp.id] = [60, 55, C.day, C.day, 0]; sp.r[p.id] = [60, 55, C.day, C.day, 0]; ST.rkDirty(p); ST.rkDirty(sp); mem.push(sp);
       // A baby born while away, to a mother of an age to have one (S1.2-C, b-mother-age: a woman of 64 came home with one)
       // and not within ten months of her other children (b-twins).

@@ -1,6 +1,7 @@
 // Small Town: shops (PLAN-REAL S14). S14-A: the shop's real books and the owner's share (D60), opening hours, who opens and
 // who closes, a note on the door, and the drawer that comes up short (D67). S14-B: what is on the shelves (D62), who it comes
-// from and the truck that brings it (D68), the menu, the day's special and the dish one cook is known for (D64).
+// from and the truck that brings it (D68), the menu, the day's special and the dish one cook is known for (D64). S14-C: what
+// each regular always has, and who knows it (D63).
 // The simulation reads this. Any change here changes towns: raise ST.SIM.
 (function (ST) {
   'use strict';
@@ -362,12 +363,85 @@
     if (k >= 0) ST.kset(b, 'sig').sig = [k, c.id, c.job.since];
   };
 
+  // ---------- The usual (S14-C, D63) ----------
+  // The simulation reads this. Any change here changes towns: raise ST.SIM.
+  // ST.usual(p, l, hour, plain): what somebody has at a place that serves food or drink: { w: the words, px: its price in
+  // 1990 dollars, why: null, 'heart' or 'tight', d: the drink's words }. From their little things (ST.lt: the coffee, the
+  // eggs) and the menu; the same for life but for a reason: a bad heart (decaf, egg whites, no fried food) and a month in
+  // the red (the coffee and nothing else). plain: the order as if money were no trouble. Pure: nothing is saved, no dice.
+  const SERVES = { diner: 8, cafe: 8, bakery: 8, bar: 17, pizza: 18, alley: 18 }, FRONT = { server: 1, barista: 1, 'counter help': 1, bartender: 1 };
+  ST.SERVES = SERVES; ST.tight = (p) => { const h = HH(p); return !!h && h.sav < 0; };
+  const cup = (v) => (v === 'black' ? 'black coffee' : v === 'black, and strong' ? 'strong black coffee' : v === 'weak, with milk' ? 'weak coffee with milk' : v === 'iced, even in winter' ? 'iced coffee' : v === 'cream and two sugars' ? 'coffee with cream and two sugars' : v === 'black, no sugar' ? 'plain black coffee' : v.indexOf('decaf now, ') === 0 ? 'decaf ' + (v === 'decaf now, black' ? 'coffee' : 'coffee ' + v.slice(11)) : v.indexOf('with') === 0 ? 'coffee ' + v : v);
+  const egg = (v) => (v === 'egg whites' ? 'egg whites' : v === 'scrambled' || v === 'poached' || v === 'hard-boiled' ? v + ' eggs' : v === 'fried hard' ? 'two eggs fried hard' : 'two eggs ' + v);
+  ST.usual = (p, l, hour, plain) => {
+    const k = l && l.k; if (!SERVES[k]) return null;
+    const T = ST.T, H = (x) => ST.hashK(T.seed, p.id, k, x, 'order'), M = D.MENU[k], hr = hour == null ? SERVES[k] : hour, a = (ST.C.day - p.b) / 365.25;
+    const eg = ST.lt(p, 'eggs'), hrt = eg === 'egg whites', tight = !plain && ST.tight(p); let d, dp, f = '', fp = 0, why = null;
+    const menu = (i) => { fp = M[i][1]; f = M[i][0].replace(/^./, (c) => c.toLowerCase()); };
+    if (k === 'bar') { const no = a < 21 || !p.drink; d = no ? 'cola' : H('drink') < 0.25 ? 'whiskey' : 'draft beer'; dp = no ? 0.75 : d === 'whiskey' ? 1.75 : 1.25; if (!hrt && H('food') < 0.35) { f = 'a pickled egg'; fp = 0.5; } }
+    else if (k === 'pizza' || k === 'alley') { d = a < 16 ? ST.lt(p, 'coffee') : H('drink') < 0.6 ? 'cola' : 'root beer'; dp = 0.75; if (k === 'alley') { f = hrt ? 'a pretzel' : 'fries'; fp = 0.95; } else if (hr >= 17 && H('food') < 0.25) menu(2); else { f = (H('two') < 0.4 ? 'two slices' : 'a slice') + ' of ' + (H('food') < 0.6 || hrt ? 'cheese' : 'sausage') + ' pizza'; fp = H('two') < 0.4 ? 2.5 : 1.25; } }
+    else {
+      d = cup(ST.lt(p, 'coffee')); dp = k === 'cafe' ? 0.8 : 0.75; const r = H('food');
+      if (k === 'bakery') { const i = r < 0.6 ? 0 : 1; fp = M[i][1]; f = i ? 'a cinnamon roll' : 'a doughnut'; }
+      else if (hr < 11) {
+        const toast = ['rye', 'white', 'wheat', 'cinnamon'][Math.floor(H('toast') * 4)] + ' toast', eats = eg !== 'does not eat eggs';
+        if (r < 0.4 || (hrt && r < 0.7)) { if (eats) { f = egg(eg) + (hrt ? ' and dry toast' : ' and ' + toast); fp = k === 'cafe' ? 2.4 : 2.95; } else if (k === 'cafe' || hrt) { f = toast; fp = 0.95; } else menu(2); }
+        else if (r < 0.75 || k === 'cafe') { f = toast; fp = 0.95; } else menu(2);
+      } else { const o = []; for (let i = 1; i < M.length; i++) if (!M[i][3].length && M[i][0].indexOf('gg') < 0 && M[i][0] !== 'Pancakes') o.push(i); menu(o[Math.floor(r * o.length)]); }
+    }
+    if (hrt && k !== 'bar' && k !== 'pizza' && k !== 'alley') why = 'heart';
+    if (tight) { f = ''; fp = 0; why = 'tight'; }
+    const w = /^(cola|root beer|draft beer|orange soda|whiskey|lemonade)$/.test(d) ? (d === 'orange soda' ? 'an ' : 'a ') + d : d;
+    return { w: f ? (k === 'bar' || k === 'pizza' || k === 'alley' ? w + ' and ' + f : f.indexOf(' and ') > 0 ? w + ', ' + f : w + ' and ' + f) : w, px: Math.round((dp + fp) * 100) / 100, why: why, d: w };
+  };
+  // An ordinary month of a regular's usual at a place, in 1990 dollars at its prices: their days a week there. Pure.
+  ST.usualMonth = (p, l) => { const r = X.rtAt(p, l.i); if (!r || !SERVES[l.k]) return 0; let n = 0; for (let d = 0; d < 7; d++) if (r[1] & (1 << d)) n++; return ST.usual(p, l, r[2], true).px * n * 4.35 * (l.biz && l.biz.pr || 100) / 100; };
+  // On the first of the month, with the families' money (X.spend, sim4.js): a regular whose household is in the red spends
+  // half as much at the usual place (coffee and nothing else), and the shop's month is that much lighter (b.sx, ST.shelfMonth).
+  ST.usualTight = () => {
+    const T = ST.T; for (let i = 0; i < T.live.length; i++) {
+      const p = T.P[T.live[i]]; if (!p.rt || !here(p) || !ST.tight(p)) continue;
+      for (let j = 0; j < p.rt.length; j++) { const l = T.L[p.rt[j][0]]; if (!SERVES[l.k] || !l.biz || l.biz.closed) continue; const v = Math.round(ST.usualMonth(p, l) / 2); if (v) ST.kset(l.biz, 'sx').sx = (l.biz.sx || 0) - v; }
+    }
+  };
+  // Who knows the order: whoever has waited on this regular longest, two years at least, and is on shift at their hour on
+  // a day they come. not: somebody to leave out. Pure.
+  const FRONTY = 730;
+  ST.knowsOrder = (p, l, not) => {
+    const T = ST.T, r = X.rtAt(p, l.i); if (!r || !l.biz || !SERVES[l.k]) return null; let b = null;
+    for (let i = 0; i < l.biz.staff.length; i++) {
+      const q = T.P[l.biz.staff[i]]; if (q === p || q === not || !q.job || !FRONT[q.job.role] || !here(q) || ST.C.day - Math.max(q.job.since, r[3]) < FRONTY || (b && q.job.since >= b.job.since)) continue;
+      for (let d = 0; d < 7; d++) { if (!(r[1] & (1 << d))) continue; const v = ST.rosterOf(T, l, q, d); if (r[2] >= (v & 63) && r[2] < (v >> 6)) { b = q; break; } }
+    }
+    return b;
+  };
+  // Somebody who worked the front two years or more is going (ST.unhire, sim1.js, before they are off the staff): the
+  // regulars of ten years and more whose order nobody else on at that hour knows have to say it out loud within two weeks.
+  // One small event for a place, citing the leaving.
+  ST.serverGone = (p, l) => {
+    const T = ST.T, C = ST.C; if (!SERVES[l.k] || !FRONT[p.job.role] || l.biz.closed || C.day - p.job.since < FRONTY) return;
+    let L = null; for (let i = 0; i < T.live.length; i++) { const q = T.P[T.live[i]]; if (!q.rt || q === p || !here(q)) continue; const r = X.rtAt(q, l.i); if (r && C.day - r[3] >= 3650 && !ST.knowsOrder(q, l, p)) (L || (L = [])).push([r[3], q.id]); }
+    if (L) ST.todo(C.day + 3 + Math.floor(ST.hashK(T.seed, p.id, l.i, 'saidorder') * 11), 'saidorder', { p: p.id, pl: l.i, rg: L.sort((x, y) => x[0] - y[0] || x[1] - y[1]).slice(0, 7).map((x) => x[1]), n: L.length });
+  };
+  ST.TODO.saidorder = (t) => {
+    const T = ST.T, l = T.L[t.pl], p = T.P[t.p], b = l.biz; if (!b || b.closed || b.staff.indexOf(p.id) >= 0) return;
+    let L = t.rg.map((i) => T.P[i]).filter((q) => here(q) && X.rtAt(q, l.i)); if (!L.length) return;
+    // Two let go in the same week: the regulars say it once.
+    for (let i = T.E.length - 1; i >= 0 && T.E[i].d > ST.C.day - 183; i--) { const o = T.E[i]; if (o.k === 'saidorder' && o.p === l.i) L = L.filter((q) => o.w.indexOf(q.id) < 0); } if (!L.length) return;
+    const e = goneEv(T, ST.C, p); if (e < 0) return;
+    L.forEach((q) => { q.n[2] = Math.max(0, q.n[2] - 3); });
+    X.hold(ev('saidorder', L.map((q) => q.id), { m: 1, p: l.i, h: X.rtAt(L[0], l.i)[2], c: [e], x: { n: Math.max(L.length, t.n - t.rg.length + L.length), sv: p.id, k: l.k }, f: -1 }));
+  };
+  // T.fp: the shops the player follows (S14-C, D61), at most ten. Display only, never read here (ST.PLAYERKEYS).
+  const init20 = X.init; X.init = (T) => { init20(T); T.fp = []; };
+
   // ---------- Old saves (T.v 20) ----------
   // Books kept before S14 held the takings with the goods left out: the old year and life lines get the goods put back in
   // on both sides (D.BOOKS), so sales do not seem to jump in the year of the update; the other columns start empty.
   // Safe to run twice: a line that already has its goods is left alone.
-  // S14-B: every open shop picks who it buys from (by hash); the shelves start full.
+  // S14-B: every open shop picks who it buys from (by hash); the shelves start full. S14-C: no shop is followed yet.
   X.VSTEP[20] = (T) => {
+    if (!T.fp) T.fp = [];
     const goods = (r, k, at) => { if (r.length !== at + 4) return r; const g = Math.round((r[at + 2] || 0) * D.BOOKS[k][0] / (1 - D.BOOKS[k][0])); r[at + 2] += g; r[at + 3] += g; r.push(g); return r; };
     const str = (s, k) => (s ? X.dbLine(X.dbParse(s).map((r) => goods(r, k, 1))) : s);
     T.L.forEach((l) => {

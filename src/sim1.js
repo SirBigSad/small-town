@@ -478,6 +478,7 @@
   ST.unhire = (p) => {
     if (!p.job) return;
     const pl = ST.T.L[p.job.pl];
+    if (pl && pl.biz && ST.serverGone) ST.serverGone(p, pl); // (the regulars whose order they knew, S14-C, sim16.js)
     if (pl && pl.biz) pl.biz.staff = pl.biz.staff.filter((x) => x !== p.id);
     if (pl && pl.own === p.id && p.job.role === 'owner') pl.own = -1;
     p.last = { role: p.job.role, pl: p.job.pl, yrs: Math.round((ST.C.day - p.job.since) / 365) };

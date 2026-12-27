@@ -1,6 +1,7 @@
 // Draws every screen of a founded town in node, with every tab, range and filter, so a typo in the screen code
 // can't ship (the town checks alone never run it). Runs in the cloud build. Run: node tests/screens.js
 const DA = require('./drawall.js'), ST = DA.load(), UI = ST.UI;
+const WP = (A) => DA.wholePlace(ST, A); // a place's page in full, every tab of a shop (S14-C)
 let fails = 0, drawn = 0;
 const T = require('./found.js').found(11, ST.realDay(2026, 11, 13));
 const KIDS = { 11: ST.pack() }; // (S7-D: the three towns' saves after their past, for the youngest dead child)
@@ -210,8 +211,8 @@ if (ST.pack() !== before2 || ST.T !== T) { fails++; console.log('FAIL planning a
   V.mz = 1; V.mhi = null;
   [0, 80, 400].forEach((m) => {
     V.more = m || null;
-    draw('cemetery more ' + m, () => UI.place(A), () => { V.arg = cem.i; });
-    draw('mill more ' + m, () => UI.place(A), () => { V.arg = T.millId; });
+    draw('cemetery more ' + m, () => WP(A), () => { V.arg = cem.i; });
+    draw('mill more ' + m, () => WP(A), () => { V.arg = T.millId; });
     draw('ties more ' + m, () => UI.person(A), () => { V.arg = adult.id; V.tab = 'ties'; });
     ['all', 'year'].forEach((r) => draw('catch ' + r + ' more ' + m, () => UI.catch(A), () => { V.range = r; }));
     draw('secrets more ' + m, () => UI.secrets(A)); draw('year more ' + m, () => UI.year(A), () => { V.arg = T.stats[T.stats.length - 2].y; });
@@ -220,13 +221,13 @@ if (ST.pack() !== before2 || ST.T !== T) { fails++; console.log('FAIL planning a
   // S1.5-B (D111): a shop's, the mill's and the school's page show their books for this year, from the daybook.
   ['diner', 'mill', 'school', 'hall'].forEach((k) => {
     const l = T.L.find((x) => x.k === k && x.biz && !x.biz.closed); if (!l) return;
-    V.arg = l.i; const html = UI.place(A), r = ST.dbYear(l, ST.ymd(A.now().day).y) || ST.dbYear(l, ST.ymd(A.now().day).y - 1);
+    V.arg = l.i; const html = WP(A), r = ST.dbYear(l, ST.ymd(A.now().day).y) || ST.dbYear(l, ST.ymd(A.now().day).y - 1);
     if (!l.db) { fails++; console.log('FAIL S1.5-B: the ' + k + ' keeps no book'); return; }
     if (!r || html.indexOf('>This year<') < 0 || (r.v > 0 && html.indexOf('Regular visits') < 0)) { fails++; console.log('FAIL S1.5-B: the ' + k + '\'s page does not show its books'); }
   });
   const nDead = T.P.filter((p) => p.d && p.bur).length, rows = (h) => (h.match(/class="prow"/g) || []).length;
-  V.arg = cem.i; V.more = null; const r0 = rows(UI.place(A)); V.more = 80; const r1 = rows(UI.place(A)); V.more = 100000; const r2 = rows(UI.place(A));
-  if (!(r1 > r0 || nDead <= r0) || r2 < nDead || /Show \d+ more graves/.test(UI.place(A))) { fails++; console.log('FAIL Show more on the cemetery: ' + r0 + ', ' + r1 + ', ' + r2 + ' of ' + nDead + ' graves'); }
+  V.arg = cem.i; V.more = null; const r0 = rows(WP(A)); V.more = 80; const r1 = rows(WP(A)); V.more = 100000; const r2 = rows(WP(A));
+  if (!(r1 > r0 || nDead <= r0) || r2 < nDead || /Show \d+ more graves/.test(WP(A))) { fails++; console.log('FAIL Show more on the cemetery: ' + r0 + ', ' + r1 + ', ' + r2 + ' of ' + nDead + ' graves'); }
   V.more = null;
   const help = { town: null, people: null, person: adult.id, event: T.E[T.E.length - 1].i, map: null, place: diner.i, hh: adult.hh, paper: null, catch: null, more: null, settings: null, notify: null, time: null,
     search: null, notes: null, diary: adult.id, groups: null, legends: null, milford: null, weather: null, coming: null, secrets: null, threads: null, biz: null, families: null, records: null, recap: null, history: diner.i };
@@ -308,7 +309,7 @@ if (ST.pack() !== before2 || ST.T !== T) { fails++; console.log('FAIL planning a
   if (!st) { fails++; console.log('FAIL nobody has step-family'); }
   else { V.arg = st.id; V.tab = 'fam'; const h = UI.person(A); draw('person with step-family', () => h); if (h.indexOf('Step-family') < 0 || !/^Step/.test(ST.relLabel(st, P(ST.stepFam(st)[0])))) { fails++; console.log('FAIL the Family tab or the label leaves out step-family'); } }
   const sale = T.L.find((l) => l.k === 'home' && !l.hh.length && l.sale && !l.ab);
-  if (sale) { draw('house for sale', () => UI.place(A), () => { V.arg = sale.i; }); if (UI.place(A).indexOf('For sale since') < 0) { fails++; console.log('FAIL a house for sale does not say so'); } }
+  if (sale) { draw('house for sale', () => WP(A), () => { V.arg = sale.i; }); if (WP(A).indexOf('For sale since') < 0) { fails++; console.log('FAIL a house for sale does not say so'); } }
   const jr = T.P.find((p) => ST.jr(p)); if (jr && !/ (Jr\.|III|IV)$/.test(ST.nameOf(jr))) { fails++; console.log('FAIL a junior is not called Jr.'); }
   // Two people who share a day of their own get round to it, sooner or later.
   const OWN = ['wedding', 'birth', 'funeral', 'peace', 'graduated', 'dating', 'fender', 'orphans', 'returned', 'loan', 'custody'];
@@ -334,7 +335,7 @@ if (ST.pack() !== before2 || ST.T !== T) { fails++; console.log('FAIL planning a
   // the home place, argued over
   const home = T2.L.find((l) => l.k === 'home' && !l.hh.length) || T2.L.find((l) => l.k === 'home');
   const hp = ST.ev('homeplace', [a.id, b.id, c.id], { m: 2, p: home.i, x: { k: 'argue' } }), hp2 = ST.ev('homeplace', [a.id, b.id, c.id], { m: 2, p: home.i, x: { k: 'bought', yrs: 2 } }), hp3 = ST.ev('homeplace', [a.id, b.id], { m: 2, p: home.i, x: { k: 'took', will: 1 } }), hp4 = ST.ev('homeplace', [a.id, b.id, c.id], { m: 2, p: home.i, x: { k: 'sold', amt: 40000 } });
-  if (!home.hh.length) { home.hold = { o: a.id, k: [b.id, c.id], d: day, ev: hp }; draw('house argued over', () => UI.place(A), () => { V.arg = home.i; }); if (UI.place(A).indexOf('children argue over it') < 0) { fails++; console.log('FAIL a house the family argues over does not say so'); } }
+  if (!home.hh.length) { home.hold = { o: a.id, k: [b.id, c.id], d: day, ev: hp }; draw('house argued over', () => WP(A), () => { V.arg = home.i; }); if (WP(A).indexOf('children argue over it') < 0) { fails++; console.log('FAIL a house the family argues over does not say so'); } }
   // pets: one comes, one dies, and the family keeps the graves
   const h = HH(a); h.an.slice().forEach((i) => { ST.animal(i).d = day; h.an.splice(0, 1); }); const pet = X.adopt(h, a, 'shelter', 'dog'); ST.T.ei[pet.ev].keep = 1; pet.fx.fl = day - 80; X.anLast(pet, h); X.adopt(h, a, 'came', 'cat');
   const pe = T2.E.filter((e) => e.x && e.x.an != null && (e.k === 'pet' || e.k === 'diedold' || e.k === 'putdown')).slice(-3);
@@ -376,7 +377,7 @@ if (ST.pack() !== before2 || ST.T !== T) { fails++; console.log('FAIL planning a
   if (m2) { const w2 = P(m2.sp); m2.sep = w2.sep = T2.day; ST.jail({ p: m2.id, ev: -1, mo: 300 }); ST.release({ p: m2.id, ev: -1 });
     if (m2.hh >= 0 && m2.hh === w2.hh) { fails++; console.log('FAIL a separated man went home from jail to his wife'); } }
   let hs = T2.L.find((l) => l.k === 'home' && !l.hh.length && !l.ab && !l.hold);
-  if (hs || (hs = T2.L.find((l) => l.k === 'home' && l.hh.length))) { hs.hh = []; hs.sold = T2.day; delete hs.sale; delete hs.hold; V.arg = hs.i; const h = UI.place(A); draw('house sold, nobody in it yet', () => UI.place(A), () => { V.arg = hs.i; }); if (h.indexOf('Sold in') < 0 || h.indexOf('For sale since') >= 0) { fails++; console.log('FAIL a house already sold still reads for sale'); } }
+  if (hs || (hs = T2.L.find((l) => l.k === 'home' && l.hh.length))) { hs.hh = []; hs.sold = T2.day; delete hs.sale; delete hs.hold; V.arg = hs.i; const h = WP(A); draw('house sold, nobody in it yet', () => WP(A), () => { V.arg = hs.i; }); if (h.indexOf('Sold in') < 0 || h.indexOf('For sale since') >= 0) { fails++; console.log('FAIL a house already sold still reads for sale'); } }
   let early = 0; T2.P.forEach((c) => ST.stepFam(c).forEach((id) => { const s = P(id); if (ST.relLabel(c, s) !== (s.sex === 'm' ? 'Stepfather' : 'Stepmother')) return;
     c.pa.forEach((q) => { const pa = q >= 0 ? P(q) : null; if (pa && pa.ex.indexOf(s.id) >= 0 && pa.sp !== s.id) { const dvs = T2.E.filter((e) => e.k === 'divorce' && e.w.indexOf(pa.id) >= 0 && e.w.indexOf(s.id) >= 0), dv = dvs[dvs.length - 1]; if (dv && dv.d < c.b && !(c.pa.some((z) => z >= 0 && P(z) && P(z).sp === s.id))) early++; } }); }));
   if (early) { fails++; console.log('FAIL ' + early + ' stepparents divorced the parent before the child was born'); }
@@ -991,7 +992,7 @@ ST.GUIDE.forEach((c, i) => draw('guide ' + c[0], () => UI.guide(A), () => { V.ar
   // "in today's dollars": the town's money over the years, and the town hall's last year.
   { V.chart = 'bank'; const yc = UI.yearChart(A); V.chart = null;
     if ((T.bud.hist || []).length >= 2 && yc.indexOf('in today’s dollars') < 0) bad('the town bank chart does not say what it is in today’s dollars', yc.replace(/<[^>]*>/g, ' ').slice(-200));
-    const hall = T.L.find((l) => l.k === 'hall'); V.arg = hall.i; const hp = UI.place(A);
+    const hall = T.L.find((l) => l.k === 'hall'); V.arg = hall.i; const hp = WP(A);
     // Only when prices have moved more than a tenth since last year; otherwise the line would only add noise.
     const gap = ST.WY(ST.year(T.day)).px / ST.WY(ST.year(T.day) - 1).px > 1.1;
     if (Math.abs(T.bud.net) >= 100 && gap !== (hp.indexOf('in today’s dollars') >= 0)) bad('the town hall says last year in today’s dollars ' + (gap ? 'not ' : '') + 'when it should', '');
@@ -1104,7 +1105,7 @@ ST.GUIDE.forEach((c, i) => draw('guide ' + c[0], () => UI.guide(A), () => { V.ar
       // The lot's own page and sheet name whose house it was and agree with the Map (review fix).
       { const w0 = lot.was; lot.was = ['Ward']; lot.ruin = { d: T.day - 10, ev: -1 }; const sh = txt(UI.placeSheet(A, lot)); drawn++;
         if (!/Burned-out house/.test(sh) || !/The old Ward place, burned out/.test(sh) || !/Burned in \d{4}/.test(sh)) bad('a burned-out lot’s sheet reads wrong', sh.slice(0, 200));
-        lot.ruin.h = [0]; V.arg = lot.i; const pg = txt(UI.place(A)); drawn++; if (!/The Ward house, being fixed/.test(pg) || !/coming back/.test(pg)) bad('a lot being fixed reads wrong', pg.slice(0, 200)); V.arg = null; lot.was = w0; }
+        lot.ruin.h = [0]; V.arg = lot.i; const pg = txt(WP(A)); drawn++; if (!/The Ward house, being fixed/.test(pg) || !/coming back/.test(pg)) bad('a lot being fixed reads wrong', pg.slice(0, 200)); V.arg = null; lot.was = w0; }
       if (was) lot.ruin = was; else delete lot.ruin; } lot.k = k0; lot.hh = hh0; }
   // Review fixes: wreck headlines and remembered wrecks use the spot's own little word; graduation and weddings in
   // Coming up and town talk fall on the day and hour they really happen; the voice openers never stack up.
@@ -1197,7 +1198,7 @@ ST.GUIDE.forEach((c, i) => draw('guide ' + c[0], () => UI.guide(A), () => { V.ar
       const o = ST.nbAdults(nbP)[0];
       V.arg = nbP.id; V.tab = 'ties'; const pg = UI.person(A); drawn++;
       if (!/Next door/.test(txt(pg)) || pg.indexOf('data-arg="' + o.id + '"') < 0) bad('the People tab has no Next door with a face to tap', ST.full(nbP));
-      const l = T.L[HH(nbP).pl]; V.arg = l.i; const ph = UI.place(A); drawn++;
+      const l = T.L[HH(nbP).pl]; V.arg = l.i; const ph = WP(A); drawn++;
       if (!/Next door:\s+the /.test(txt(ph))) bad('a house\'s page does not say who lives next door', txt(ph).slice(0, 200));
       const sh = UI.placeSheet(A, l); drawn++; if (!/Next door:\s+the /.test(txt(sh))) bad('the Map\'s preview of a house does not say who lives next door', txt(sh).slice(0, 200));
       if (!ST.isNb(nbP, o)) bad('ST.isNb disagrees with ST.nbAdults', ST.full(nbP) + ' and ' + ST.full(o));
@@ -1268,7 +1269,7 @@ ST.GUIDE.forEach((c, i) => draw('guide ' + c[0], () => UI.guide(A), () => { V.ar
     else {
       V.arg = u.id; V.tab = 'now'; const pg = UI.person(A); drawn++;
       if (!/Usually/.test(txt(pg)) || !/since \d{4}/.test(txt(pg)) || pg.indexOf('data-act="place" data-arg="' + u.rt[0][0] + '"') < 0) bad('the Now tab of someone with a usual has no Usually row to tap', ST.full(u));
-      V.arg = u.rt[0][0]; const ph = UI.place(A); drawn++;
+      V.arg = u.rt[0][0]; const ph = WP(A); drawn++;
       if (!/Regulars/.test(txt(ph)) || ph.indexOf('data-arg="' + u.id + '"') < 0) bad('the place of a usual does not list its regulars', txt(ph).slice(0, 200));
       const pl = u.rt[0][0], o = live.find((p) => p !== u && ST.age(p, T.day) >= 18), death = T.E.filter((e) => e.k === 'death').pop(), cl = T.E.filter((e) => e.k === 'closed').pop();
       fake({ k: 'usual', w: [u.id], m: 1, p: pl, x: { w: 'retired', dm: 62 } }, (e) => { const t = pageOf(e); if (!/has started going to .* every morning/.test(t)) bad('the usual page reads wrong', t.slice(0, 200)); });
@@ -1763,7 +1764,7 @@ ST.GUIDE.forEach((c, i) => draw('guide ' + c[0], () => UI.guide(A), () => { V.ar
     const hq = HH(q), hp = HH(p), keep = JSON.stringify({ rem: hq.rem, remTo: hq.remTo });
     try {
       hq.rem = 150; hq.remTo = hp.i;
-      const pl = txt2(drawIt('s3a place', (A2) => UI.place(A2), (V2) => { V2.arg = hq.pl; }));
+      const pl = txt2(drawIt('s3a place', (A2) => WP(A2), (V2) => { V2.arg = hq.pl; }));
       if (!/Sends home \$[\d,]+ a month/.test(pl)) bad('the house of a household sending money home does not say so: ' + pl.slice(0, 160));
       const hh = txt2(drawIt('s3a hh', (A2) => UI.hh(A2), (V2) => { V2.arg = hq.i; }));
       if (!/Sends home \$[\d,]+ a month/.test(hh)) bad('the household page does not say it sends money home');
@@ -1803,7 +1804,7 @@ ST.GUIDE.forEach((c, i) => draw('guide ' + c[0], () => UI.guide(A), () => { V.ar
   const bad = (w) => { fails++; console.log('FAIL S3-B: ' + w); }, W = ST.W, before = ST.pack();
   const txt2 = (h) => h.replace(/<[^>]+>/g, ' ');
   const drawIt = (name, fn, set) => { const H2 = DA.harness(ST, T, { quiet: true }); W.use(H2.A); W.cache.clear(); try { return H2.draw(name, () => fn(H2.A), () => set && set(H2.V)); } finally { W.use(A); W.cache.clear(); } };
-  const place = (l) => txt2(drawIt('s3b place', (A2) => UI.place(A2), (V2) => { V2.arg = l.i; }));
+  const place = (l) => txt2(drawIt('s3b place', (A2) => WP(A2), (V2) => { V2.arg = l.i; }));
   // (A purchase the family living there made: a house shows only its holder's own purchase, S3 review.)
   const own = T.H.find((h) => !h.gone && h.m.length && h.own && h.pl >= 0 && T.L[h.pl].k === 'home' && (() => { for (let i = T.E.length - 1; i >= 0; i--) { const e = T.E[i]; if (e.p === h.pl && ['boughthome', 'builthome', 'boughtrent', 'keptit'].indexOf(e.k) >= 0 && e.x && (e.x.price || e.x.amt)) return e.w.some((id) => h.m.indexOf(id) >= 0) && (e.k === 'boughthome' || e.k === 'builthome'); } return false; })());
   if (!T.bank || !T.BL) bad('the test town has no bank');
@@ -1866,7 +1867,7 @@ ST.GUIDE.forEach((c, i) => draw('guide ' + c[0], () => UI.guide(A), () => { V.ar
   const bad = (w) => { fails++; console.log('FAIL S3-C: ' + w); }, W = ST.W, before = ST.pack();
   const txt2 = (h) => h.replace(/<[^>]+>/g, ' ');
   const drawIt = (name, fn, set) => { const H2 = DA.harness(ST, T, { quiet: true }); W.use(H2.A); W.cache.clear(); try { return H2.draw(name, () => fn(H2.A), () => set && set(H2.V)); } finally { W.use(A); W.cache.clear(); } };
-  const place = (l) => txt2(drawIt('s3c place', (A2) => UI.place(A2), (V2) => { V2.arg = l.i; }));
+  const place = (l) => txt2(drawIt('s3c place', (A2) => WP(A2), (V2) => { V2.arg = l.i; }));
   if (!T.sts || !Object.keys(T.sts).length) bad('the test town has no streets');
   const homes = T.L.filter((l) => l.k === 'home' && l.hh.length && l.wy && l.wy.length >= 2);
   if (!homes.length) bad('no lived-in house with two families on record');
@@ -2100,7 +2101,7 @@ ST.GUIDE.forEach((c, i) => draw('guide ' + c[0], () => UI.guide(A), () => { V.ar
     const m = P(a.ment);
     const now = txt2(drawIt('s4c now', (A2) => UI.person(A2), (V2) => { V2.arg = a.id; V2.tab = 'now'; }));
     if (now.indexOf('Trained by') < 0 || now.indexOf(ST.full(m)) < 0) bad('the Now tab has no “Trained by ' + ST.full(m) + '”');
-    const pl = txt2(drawIt('s4c place', (A2) => UI.place(A2), (V2) => { V2.arg = a.job.pl; }));
+    const pl = txt2(drawIt('s4c place', (A2) => WP(A2), (V2) => { V2.arg = a.job.pl; }));
     if (!/trained \d/.test(pl)) bad('the staff list at ' + ST.plName(T.L[a.job.pl]) + ' does not say who trained how many');
     // Gifts: a child shown by a parent, and a grown-up who could have been.
     const kid = ppl.find((q) => ST.age(q, T.day) >= 8 && ST.age(q, T.day) < 17 && ST.tal(q).length);
@@ -2112,7 +2113,7 @@ ST.GUIDE.forEach((c, i) => draw('guide ' + c[0], () => UI.guide(A), () => { V.ar
     // A sign in the yard.
     const h = T.H.find((x) => !x.gone && x.m.length && x.pl >= 0 && T.L[x.pl].k === 'home' && !T.L[x.pl].side), l = T.L[h.pl], by = P(h.m[0]);
     tmp(l, 'side', { k: 'Small engines', since: T.day - 400, ev: -1, by: by.id });
-    const hp = txt2(drawIt('s4c house', (A2) => UI.place(A2), (V2) => { V2.arg = l.i; }));
+    const hp = txt2(drawIt('s4c house', (A2) => WP(A2), (V2) => { V2.arg = l.i; }));
     if (hp.indexOf('A sign in the yard') < 0 || hp.indexOf('Small engines') < 0) bad('the house’s page does not show its sign');
     const mp = drawIt('s4c map', (A2) => UI.map(A2), null); if (mp.indexOf('sidesign') < 0) bad('the Map draws no sign in the yard');
     // The weeks after: a newlywed's mood.
@@ -2285,12 +2286,12 @@ ST.GUIDE.forEach((c, i) => draw('guide ' + c[0], () => UI.guide(A), () => { V.ar
     if (!/A deer ran out/.test(ST.text(made[15]))) bad('a deer wreck reads “' + ST.text(made[15]) + '”');
     // The wall on the diner's page.
     diner.wall = [[a.id, 10, 1998, made[1].i]];
-    const dp = txt2(dr('s5c diner', (A2) => UI.place(A2), (V2) => { V2.arg = diner.i; })); if (dp.indexOf('On the wall') < 0 || dp.indexOf(a.fn + '’s 10-point, 1998') < 0) bad('the diner page does not show the buck on the wall');
+    const dp = txt2(dr('s5c diner', (A2) => WP(A2), (V2) => { V2.arg = diner.i; })); if (dp.indexOf('On the wall') < 0 || dp.indexOf(a.fn + '’s 10-point, 1998') < 0) bad('the diner page does not show the buck on the wall');
     delete diner.wall;
     // An issue raised after a dog bite on the town hall: Raised after, and the two families.
     if (hall) {
       const is0 = TC.council.issues.slice(); TC.council.issues.push({ k: 'leash', ev: made[9].i, tries: 0, last: -1, inc: 1, fam: [kid.hh, a.hh] });
-      const hp = txt2(dr('s5c hall', (A2) => UI.place(A2), (V2) => { V2.arg = hall.i; })); if (hp.indexOf('Raised after') < 0) bad('the town hall does not say what raised the leash law'); if (hp.indexOf('For it') < 0 || hp.indexOf('Against it') < 0) bad('the town hall does not name the two families and their sides');
+      const hp = txt2(dr('s5c hall', (A2) => WP(A2), (V2) => { V2.arg = hall.i; })); if (hp.indexOf('Raised after') < 0) bad('the town hall does not say what raised the leash law'); if (hp.indexOf('For it') < 0 || hp.indexOf('Against it') < 0) bad('the town hall does not name the two families and their sides');
       TC.council.issues = is0;
     }
     // Opening day on Today, the Monday.
@@ -2407,13 +2408,13 @@ ST.GUIDE.forEach((c, i) => draw('guide ' + c[0], () => UI.guide(A), () => { V.ar
     if (hl < 0) bad('no house that sees another');
     else {
       const j = ST.sightlines(hl).find((x) => TC.L[x].k === 'home' && TC.L[x].hh.length);
-      let pg = txt2(dr('s6b place', (A2) => UI.place(A2), (V2) => { V2.arg = hl; }));
+      let pg = txt2(dr('s6b place', (A2) => WP(A2), (V2) => { V2.arg = hl; }));
       if (pg.indexOf('From the kitchen window: the ') < 0) bad('a house’s page does not say what its kitchen window sees'); else n++;
       const l = TC.L[hl]; l.hedge = day - 400; l.hgl = j; l.hge = ST.ev('hedge', [ST.adults(TC.H[l.hh[0]])[0].id], { m: 1, p: hl, x: { ln: 'Test', o: j } });
       if (ST.sees(hl, j)) bad('a hedge does not shut out the house it was planted against'); else n++;
-      pg = txt2(dr('s6b place2', (A2) => UI.place(A2), (V2) => { V2.arg = hl; }));
+      pg = txt2(dr('s6b place2', (A2) => WP(A2), (V2) => { V2.arg = hl; }));
       if (!/A hedge along the .* side since/.test(pg)) bad('a house’s page does not show its hedge'); else n++;
-      const pj = txt2(dr('s6b place3', (A2) => UI.place(A2), (V2) => { V2.arg = j; }));
+      const pj = txt2(dr('s6b place3', (A2) => WP(A2), (V2) => { V2.arg = j; }));
       if (!/hedge since/.test(pj)) bad('the house shut out does not show the neighbors’ hedge'); else n++;
     }
     // Witnesses on a case: a true one and a false one, and an alibi.
@@ -2813,7 +2814,7 @@ ST.GUIDE.forEach((c, i) => draw('guide ' + c[0], () => UI.guide(A), () => { V.ar
     const dead = TC.P.find((q) => q.d && q.bur && cl.ids.indexOf(q.id) < 0), g0 = TC.ei[cl.ev].d; dead.b = g0 - 6580; dead.d = g0 - 1500; dead.arr = dead.b;
     const cz = [0, day - 100, L[0].id, 5]; TC.cz = (TC.cz || []).concat([cz]);
     const st = L.filter((q) => q.st === 'student' && ST.age(q, day) >= 13); st.forEach((q, i) => { q.ch = q.ch || {}; q.ch.crowd = Object.keys(D.CROWDS)[i % 5]; });
-    const sp8 = txt2(dr('s8b school', (A2) => UI.place(A2), (V2) => { V2.arg = sch.i; V2.cls = y; }));
+    const sp8 = txt2(dr('s8b school', (A2) => WP(A2), (V2) => { V2.arg = sch.i; V2.cls = y; }));
     ok8('the school page has no class of ' + y, sp8.indexOf('Class of ' + y) >= 0 && cl.ids.every((id) => sp8.indexOf(P(id).fn) >= 0)); ok8('no class couple', sp8.indexOf('The class couple: ') >= 0); ok8('no line for ' + ST.full(dead), sp8.indexOf('would have been in this class') >= 0); ok8('no reunions on the school page', sp8.indexOf('met in the gym') >= 0);
     if (!TC.flags.schoolClosed) { ok8('no craze on the school page', new RegExp('This year ' + ST.UI.esc(D.CRAZES[0][3]), 'i').test(sp8) && sp8.indexOf('started by') >= 0); ok8('no crowds on the school page', sp8.indexOf('The crowds') >= 0 && /The farm kids · \d/.test(sp8)); }
     const liver = TC.P.find((q) => q.cls === y && !q.d) || a1; ok8('no Class of on the Story tab', txt2(dr('s8b story', (A2) => UI.person(A2), (V2) => { V2.arg = liver.id; V2.tab = 'life'; })).indexOf('Class of ' + y) >= 0);
@@ -2910,10 +2911,10 @@ ST.GUIDE.forEach((c, i) => draw('guide ' + c[0], () => UI.guide(A), () => { V.ar
     const mk = (o) => { const i = TC.eid++, e = Object.assign({ i: i, d: day, h: 9, m: 2, c: [], x: {}, p: -1 }, o); TC.E.push(e); TC.ei[i] = e; return i; };
     const q = ST.pastorAt(TC, 0) || L[0], gr = ST.churchLot(TC, 1), fi = ST.churchLot(TC, 0), a = L.find((p) => p !== q && ST.cgOf(p) === 0), b = L.find((p) => p !== q && p !== a), dead = TC.P.find((p) => p.d && p.bur && ST.full(p));
     // The two churches: who sits together, and one who stopped coming.
-    [fi, gr].forEach((l) => { const t = dr('s9a church', (A2) => UI.place(A2), (V2) => { V2.arg = l.i; }); ok(l.n + ' has no pews or no Sits together', /In the pews most Sundays/.test(t) && /Sits together/.test(t) && !BAD.test(t)); });
-    ok('Grace Baptist is paid by the town', dr('s9a grace', (A2) => UI.place(A2), (V2) => { V2.arg = gr.i; }).indexOf('aid by the town') < 0);
+    [fi, gr].forEach((l) => { const t = dr('s9a church', (A2) => WP(A2), (V2) => { V2.arg = l.i; }); ok(l.n + ' has no pews or no Sits together', /In the pews most Sundays/.test(t) && /Sits together/.test(t) && !BAD.test(t)); });
+    ok('Grace Baptist is paid by the town', dr('s9a grace', (A2) => WP(A2), (V2) => { V2.arg = gr.i; }).indexOf('aid by the town') < 0);
     const lowE = mk({ k: 'low', w: [a.id], x: { s: 1 } }); a.low = day - 90; a.lw = 2; a.why.low = lowE; a.pw = 12; a.drink = 0; a.gl = null;
-    { const t = dr('s9a stopped', (A2) => UI.place(A2), (V2) => { V2.arg = fi.i; }); ok('nobody is listed as stopped coming', /Stopped coming/.test(t) && t.indexOf(ST.full(a)) >= 0 && t.indexOf('Only you know') >= 0); }
+    { const t = dr('s9a stopped', (A2) => WP(A2), (V2) => { V2.arg = fi.i; }); ok('nobody is listed as stopped coming', /Stopped coming/.test(t) && t.indexOf(ST.full(a)) >= 0 && t.indexOf('Only you know') >= 0); }
     ok('their page does not say it: ' + ST.churchWord(a), ST.churchWord(a) === 'Stopped going to First Church' && dr('s9a person', (A2) => UI.person(A2), (V2) => { V2.arg = a.id; V2.tab = 'mind'; }).indexOf('Stopped going to First Church') >= 0);
     // Every new kind, in words.
     const af = mk({ k: 'affair', w: [q.id, b.id], x: {} }), sp = mk({ k: 'churchsplit', w: [q.id, a.id], m: 4, c: [af], p: gr.i, x: { n: 6, fr: 0, to: 1, hs: [a.hh] } }), ti = TC.E.find((e) => e.k === 'title') || TC.ei[mk({ k: 'title', w: [], m: 4, x: { w: 9, l: 0 } })];
@@ -2931,7 +2932,7 @@ ST.GUIDE.forEach((c, i) => draw('guide ' + c[0], () => UI.guide(A), () => { V.ar
     const de = mk({ k: 'death', w: [kid.id], m: 4, x: { a: 16, c: 'a wreck' } }); TC.tone.g = 60; { const t = dr('s9a today2', (A2) => UI.town(A2)); ok('a town in mourning does not name the child', t.indexOf('Grieving The ' + kid.ln + (kid.sex === 'f' ? ' girl' : ' boy')) >= 0); } TC.E = TC.E.filter((e) => e.i !== de); delete TC.ei[de]; TC.tone = { g: 0, f: 0, p: 0, a: 0 };
     // The cemetery: flowers, nobody, a flag.
     const y = ST.year(day), g3 = TC.gr.slice(-3); g3[0][1] = y; g3[0][2] = 0; g3[1][1] = y - 12; g3[1][2] = 1; g3[1][3] = -1; P(g3[2][0]).awWhy = 'enlisted';
-    { const t = dr('s9a cemetery', (A2) => UI.place(A2), (V2) => { V2.arg = TC.L.find((l) => l.k === 'cemetery').i; }); ok('the graves say nothing', /Flowers this year/.test(t) && /Nobody comes/.test(t) && /A flag: served/.test(t)); }
+    { const t = dr('s9a cemetery', (A2) => WP(A2), (V2) => { V2.arg = TC.L.find((l) => l.k === 'cemetery').i; }); ok('the graves say nothing', /Flowers this year/.test(t) && /Nobody comes/.test(t) && /A flag: served/.test(t)); }
     // Decoration Day on Today: before ten, and after.
     let md = day; while (ST.hol(md) !== 'memorial') md++; TC.day = md; TC.min = 720; const H3 = DA.harness(ST, TC, { quiet: true }); mk({ k: 'decoration', d: md, h: 10, w: [], m: 1, x: { n: 96, of: 140, fl: 3, flag: [] } }); W.use(H3.A); W.cache.clear();
     { const t = String(H3.draw('s9a memorial', () => UI.town(H3.A))).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' '); ok('no Decoration Day on Today', /Decoration Day: flowers on 96 graves Nobody came to 44\. Flags for 3 who served/.test(t)); }
@@ -2954,7 +2955,7 @@ ST.GUIDE.forEach((c, i) => draw('guide ' + c[0], () => UI.guide(A), () => { V.ar
     const T1 = Object.assign({ w: 1, l: 0, g: 1 }, { sched: RV.map((r, i) => (i ? [r, i % 2, day + i * 7] : [r, 0, day - 7, 21, 18, g1])), rost: K.slice(0, 5).map((q, i) => [['QB', 'RB', 'WR', 'K', 'L'][i], q.id, i === 1 ? 1 : 0]) });
     TC.team[y] = T1; TC.recs[RV[1]] = [3, 1];
     { const h = flat(H2.draw('s9b team', () => UI.teamCard(H2.A))); ok('This season has no schedule: ' + h.slice(0, 200), /This season/.test(h) && h.indexOf('At ' + RV[0]) >= 0 && /Won 21 to 18/.test(h) && /We’re 3 and 1 against them/.test(h) && /Quarterback/.test(h) && /Running back, hurt/.test(h) && !BAD.test(h)); }
-    ok('the school’s page has no season', /This season/.test(dr('s9b school', (A2) => UI.place(A2), (V2) => { V2.arg = sch.i; })));
+    ok('the school’s page has no season', /This season/.test(dr('s9b school', (A2) => WP(A2), (V2) => { V2.arg = sch.i; })));
     ok('a win does not say who won it: ' + ST.text(TC.ei[g1]), /(winner|late kick)\.$/.test(ST.text(TC.ei[g1])));
     { let f = day; while (ST.ymd(f).dow !== 5) f++; T1.sched[1] = [RV[1], 0, f]; const day0 = TC.day, mv = ST.gameMoved; TC.day = f; ST.gameMoved = () => false; const H3 = DA.harness(ST, TC, { quiet: true, day: f, hour: 12 }); W.use(H3.A); W.cache.clear(); const h = flat(H3.draw('s9b friday', () => UI.town(H3.A))); ST.gameMoved = mv; TC.day = day0; W.use(H2.A); W.cache.clear(); ok('Today does not say who plays tonight', h.indexOf('Friday night lights') >= 0 && h.indexOf('Tonight: at ' + RV[1]) >= 0); }
     // Fair week on Today, the park's winners, a summer job and a fair project on a person.
@@ -2962,14 +2963,14 @@ ST.GUIDE.forEach((c, i) => draw('guide ' + c[0], () => UI.guide(A), () => { V.ar
     { const y9 = y + 1, s9 = ST.fairSat(y9), d0 = TC.day, sv = [TC.ei[ch].d, TC.ei[au].d]; TC.day = s9 - 1; TC.ei[ch].d = s9 - 2; TC.ei[au].d = s9 - 1; const H3 = DA.harness(ST, TC, { quiet: true, day: s9 - 1, hour: 16 }); W.use(H3.A); W.cache.clear(); const h = flat(H3.draw('s9b fair', () => UI.town(H3.A))); TC.day = d0; TC.ei[ch].d = sv[0]; TC.ei[au].d = sv[1]; W.use(H2.A); W.cache.clear();
       ok('Today has no fair week: ' + (h.match(/Fair week.{0,300}/) || [h.length])[0], /Fair week/.test(h) && /took grand champion/.test(h) && /The demolition derby Saturday at 8/.test(h) && /The fair queen Today at 8/.test(h)); }
     TC.fy[y] = { pie: o.id, champ: t.id, ck: 'steer', queen: -1, ribbons: [[K[1].id, 'quilt']] };
-    if (park) { const h = dr('s9b park', (A2) => UI.place(A2), (V2) => { V2.arg = park.i; }); ok('the park has no winners', /Won at the fair/.test(h) && /grand champion steer/.test(h) && /best pie/.test(h) && !BAD.test(h)); }
+    if (park) { const h = dr('s9b park', (A2) => WP(A2), (V2) => { V2.arg = park.i; }); ok('the park has no winners', /Won at the fair/.test(h) && /grand champion steer/.test(h) && /best pie/.test(h) && !BAD.test(h)); }
     t.fp = { k: 'steer', d: day - 30, ev: pj }; ok('a fair project does not show', /Raising a steer for the fair/.test(dr('s9b project', (A2) => UI.person(A2), (V2) => { V2.arg = t.id; V2.tab = 'now'; })));
     t.sj = { pl: shop.i, until: day + 30, k: 'summer', ev: -1 }; ok('the summer job is not under the name: ' + ST.jobLine(t), ST.jobLine(t) === 'Summer: ' + ST.plName(shop)); t.sj = null;
     // The capsule: sealed until it is opened, then every item with where they are now.
     const dead = TC.P.find((p) => p.d && ST.full(p)), it = [[o.id, 'letter', 'To whoever opens this: we did our best.'], [dead.id, 'oldletter', 'Take a pie to the new people.'], [t.id, 'drawing', 'A crayon drawing of a horse.']];
     const ju = mk({ k: 'jubilee', w: [], m: 3, p: hall.i, x: { n: 40 } }), ca = mk({ k: 'capsule', w: [o.id, t.id], m: 3, h: 14, p: hall.i, c: [ju], x: { y: y - 25, open: y } }), cp = { ev: ca, open: day + 9, y: y - 25, items: it }; TC.cap = [cp];
     { const h = dr('s9b sealed', (A2) => UI.event(A2), (V2) => { V2.arg = ca; }); ok('a sealed capsule shows its words, or no items', /What went in/.test(h) && /A letter from the mayor/.test(h) && h.indexOf('we did our best') < 0); }
-    ok('the hall does not say when it is opened', /Under the flagpole/.test(dr('s9b hall', (A2) => UI.place(A2), (V2) => { V2.arg = hall.i; })));
+    ok('the hall does not say when it is opened', /Under the flagpole/.test(dr('s9b hall', (A2) => WP(A2), (V2) => { V2.arg = hall.i; })));
     ok('Coming up has no capsule', ST.comingUp({ day: day, hour: 9 }, 14).some((x) => /time capsule is opened/.test(x.t)));
     const co = mk({ k: 'capsuleopen', w: [o.id, t.id, G[2].id], m: 4, h: 14, p: hall.i, c: [ca], x: { y: y - 25, n: 1, of: 3, rd: [o.id, G[2].id, t.id], ci: 0 } }); cp.done = co;
     { const h = dr('s9b opened', (A2) => UI.event(A2), (V2) => { V2.arg = co; }); ok('an opened capsule does not say who and where they are now: ' + h.slice(0, 400), /What was in it/.test(h) && h.indexOf('we did our best') >= 0 && h.indexOf('Read out by ' + ST.full(G[2])) >= 0 && h.indexOf(ST.jobLine(dead)) >= 0 && !BAD.test(h)); }
@@ -2998,10 +2999,10 @@ ST.GUIDE.forEach((c, i) => draw('guide ' + c[0], () => UI.guide(A), () => { V.ar
     const farm = TC.L.find((l) => l.k === 'farm'), mill = TC.L[TC.millId], b = mill.biz, hall = TC.L.find((l) => l.k === 'hall'), y = ST.year(day), f0 = TC.L.filter((l) => l.k === 'farm' && l !== farm)[0];
     // The land: acres, whose, since when; what is owed on it, for the player only.
     const o = G.find((q) => !q.job) || G[0], h0 = TC.H[o.hh]; Object.assign(farm, { fam: 'Brandt', ac: 300, fs: ST.dnum(1931, 3, 4), corp: 0, own: o.id, fh: h0.i, sold: undefined }); farm.biz.closed = 0; delete farm.sold; o.job = { role: 'owner', pl: farm.i, since: day - 900 }; o.st = 'work';
-    { const h = dr('s9c farm', (A2) => UI.place(A2), (V2) => { V2.arg = farm.i; }); ok('the farm’s page does not say whose land it is: ' + (h.match(/The land.{0,120}/) || [''])[0], /The Brandt place/.test(h) && /Acres 300/.test(h) && /Family land since 1931/.test(h) && !BAD.test(h)); }
+    { const h = dr('s9c farm', (A2) => WP(A2), (V2) => { V2.arg = farm.i; }); ok('the farm’s page does not say whose land it is: ' + (h.match(/The land.{0,120}/) || [''])[0], /The Brandt place/.test(h) && /Acres 300/.test(h) && /Family land since 1931/.test(h) && !BAD.test(h)); }
     const ll = mk({ k: 'landloan', w: [o.id], m: 1, p: farm.i, d: day - 400, c: [TC.foundEv], x: { ac: 40, amt: 9000 } }); h0.fd = Math.round(ST.landV(farm, day) * 0.9); h0.why.land = ll;
     { const d = W.landDebt(o), h = dr('s9c debt', (A2) => UI.person(A2), (V2) => { V2.arg = o.id; V2.tab = 'now'; }); ok('what is owed on the farm does not show', d && /too close/.test(d.sub) && h.indexOf(flat(d.text).trim()) >= 0 && /Only you know/.test(h)); W.use(H2.A); W.cache.clear(); ok('Only you know has no farm debt', W.secretList({ day: day, hour: 23 }).some((x) => x.key === 'fd' + o.id)); }
-    if (f0) { const sv = [f0.corp, f0.own, f0.n, f0.biz.closed]; f0.corp = 1; f0.own = -1; f0.n = 'Tri-County Farms'; f0.biz.closed = 0; const h = dr('s9c company', (A2) => UI.place(A2), (V2) => { V2.arg = f0.i; }); ok('a company’s farm does not say so', /Company land/.test(h) && !BAD.test(h)); f0.corp = sv[0]; f0.own = sv[1]; f0.n = sv[2]; f0.biz.closed = sv[3]; }
+    if (f0) { const sv = [f0.corp, f0.own, f0.n, f0.biz.closed]; f0.corp = 1; f0.own = -1; f0.n = 'Tri-County Farms'; f0.biz.closed = 0; const h = dr('s9c company', (A2) => WP(A2), (V2) => { V2.arg = f0.i; }); ok('a company’s farm does not say so', /Company land/.test(h) && !BAD.test(h)); f0.corp = sv[0]; f0.own = sv[1]; f0.n = sv[2]; f0.biz.closed = sv[3]; }
     // The strike: the card on Today, the picket line on the Map, the mill's page, and who crossed.
     b.closed = 0; const L = G.filter((q) => q !== o).slice(0, 9); L.forEach((q) => { q.job = { role: 'line worker', pl: mill.i, since: day - 2000, sh: 0 }; q.st = 'work'; if (b.staff.indexOf(q.id) < 0) b.staff.push(q.id); });
     const uv = mk({ k: 'unionvote', w: [L[0].id], m: 4, h: 19, p: hall.i, d: day - 1100, c: [TC.foundEv], x: { won: 1, n: 5, no: 3, yes: L.slice(0, 5).map((q) => q.id) } }); b.union = 1; b.uv = uv;
@@ -3013,7 +3014,7 @@ ST.GUIDE.forEach((c, i) => draw('guide ' + c[0], () => UI.guide(A), () => { V.ar
     { W.cache.clear(); const m = H3.draw('s9c map', () => UI.map(H3.A)); ok('the Map has no picket line', m.indexOf('class="picket"') >= 0 && /The picket line at the mill/.test(m)); }
     ok('a striker is not at the gate at ten: ' + ST.whereIs(L[1], d1, 10).act, L.slice(0, 8).filter((q) => ST.whereIs(q, d1, 10).act === 'on the picket line').length >= 6);
     ok('a striker is still at work under the name: ' + ST.jobLine(L[1]), /^On strike from /.test(ST.jobLine(L[1])));
-    { const h = flat(H3.draw('s9c mill', () => UI.place(H3.A), () => { H3.V.arg = mill.i; })); ok('the mill’s page has no union', /The union/.test(h) && /The last vote/.test(h) && /5 to 3, yes/.test(h) && !BAD.test(h)); ok('the mill hires and runs steady in a strike, or its union is under the staff', /On strike/.test(h) && !/hiring|Steady/.test(h.split('The union')[0]) && h.indexOf('The union') < h.indexOf('Staff')); }
+    { const h = flat(H3.draw('s9c mill', () => WP(H3.A), () => { H3.V.arg = mill.i; })); ok('the mill’s page has no union', /The union/.test(h) && /The last vote/.test(h) && /5 to 3, yes/.test(h) && !BAD.test(h)); ok('the mill hires and runs steady in a strike, or its union is under the staff', /On strike/.test(h) && !/hiring|Steady/.test(h.split('The union')[0]) && h.indexOf('The union') < h.indexOf('Staff')); }
     { const h = flat(H3.draw('s9c crossed', () => UI.person(H3.A), () => { H3.V.arg = L[8].id; H3.V.tab = 'now'; })); ok('who crossed does not show on the person', /Crossed the picket line/.test(h) && h.indexOf(ST.year(d1) + ', day 41 of the strike') >= 0); }
     // (S9 review) A strike over today leads Today; the penny auction lists nobody twice; what a secret calls the other one.
     { const se = mk({ k: 'strikeend', w: [L[0].id], m: 4, h: 9, d: d1, p: mill.i, c: [st], x: { n: 41, won: 1, cr: 1 } }), sk = b.stk; b.stk = null; W.cache.clear(); const h = flat(H3.draw('s9c over', () => UI.town(H3.A))); ok('Today does not say the strike is over', /It’s over, after 41 days/.test(h)); b.stk = sk; TC.E.pop(); delete TC.ei[se]; }
@@ -3055,11 +3056,11 @@ ST.GUIDE.forEach((c, i) => draw('guide ' + c[0], () => UI.guide(A), () => { V.ar
     // The Fourth and its history on the tile.
     { let d4 = day; while (ST.ymd(d4).m !== 6 || ST.ymd(d4).d !== 4) d4++; const w0 = TC.wx, D0 = TC.day; TC.day = d4; TC.wx = Object.assign({}, w0, { hi: 103, lo: 74, k: 'sun', sf: 0 }); const H3 = DA.harness(ST, TC, { quiet: true, day: d4, hour: 15 }); W.use(H3.A); W.cache.clear(); const h = flat(H3.draw('s10a fourth', () => UI.town(H3.A))); ok('Today does not say it is the hottest July 4th since 1983: ' + W.wxPast(H3.A.now()), /ottest July 4th since 1983/.test(h)); TC.wx = w0; TC.day = D0; W.use(H2.A); W.cache.clear(); }
     // Flooded, bought out, a green with a bench and a stone with names.
-    { const l = TC.L.find((x) => x.k === 'home' && x.z === 'creek') || home, f1 = mk({ k: 'flood', d: ST.dnum(1996, 3, 4), m: 4, x: { levee: 0 } }), f2 = mk({ k: 'flood', d: ST.dnum(2003, 4, 9), m: 4, x: { levee: 0 } }); TC.E.sort((a, b) => a.d - b.d || a.i - b.i); void f1; ST.kset(l, 'fl').fl = [2, TC.ei[f2].d]; const h = dr('s10a flooded', (A2) => UI.place(A2), (V2) => { V2.arg = l.i; }); ok('a house says nothing of the floods', /Flooded [\d, and]*1996[\d, and]*2003/.test(h)); }
+    { const l = TC.L.find((x) => x.k === 'home' && x.z === 'creek') || home, f1 = mk({ k: 'flood', d: ST.dnum(1996, 3, 4), m: 4, x: { levee: 0 } }), f2 = mk({ k: 'flood', d: ST.dnum(2003, 4, 9), m: 4, x: { levee: 0 } }); TC.E.sort((a, b) => a.d - b.d || a.i - b.i); void f1; ST.kset(l, 'fl').fl = [2, TC.ei[f2].d]; const h = dr('s10a flooded', (A2) => WP(A2), (V2) => { V2.arg = l.i; }); ok('a house says nothing of the floods', /Flooded [\d, and]*1996[\d, and]*2003/.test(h)); }
     const d1 = mk({ k: 'draftnight', w: men.slice(0, 3).map((q) => q.id), d: ST.dnum(1969, 11, 1), h: 20, m: 4, x: { n: 9, y: 0, low: 3, no: 12 } }), lost = TC.P.find((q) => q.d && q.sex === 'm');
     const ka = mk({ k: 'killedaway', w: [lost.id], d: lost.d, h: 10, m: 5, c: [d1], x: { war: 'Vietnam' } }); TC.stone = [[lost.id, 1970, 'Vietnam', 0], [men[2].id, 1971, 'Vietnam', 1]];
     const vote = mk({ k: 'vote', w: [g.id], m: 3, x: { k: 'buyout', pass: 1, y: [g.id], n: [] } }), bench = mk({ k: 'bench', w: [lost.id], p: pk.i, m: 3, h: 15, c: [vote], x: {} }); ST.kset(pk, 'bench').bench = [lost.id, bench];
-    { const h = dr('s10a park', (A2) => UI.place(A2), (V2) => { V2.arg = pk.i; }); ok('the park has no stone', /The names on the stone/i.test(h) && h.indexOf(ST.full(lost)) >= 0 && /issing/.test(h)); ok('the park has no bench', /bench/i.test(h)); ok('the park has a hole', !BAD.test(h)); }
+    { const h = dr('s10a park', (A2) => WP(A2), (V2) => { V2.arg = pk.i; }); ok('the park has no stone', /The names on the stone/i.test(h) && h.indexOf(ST.full(lost)) >= 0 && /issing/.test(h)); ok('the park has no bench', /bench/i.test(h)); ok('the park has a hole', !BAD.test(h)); }
     // Where they were, on the Story tab, and where the town was, on the day's own page.
     const wd = mk({ k: 'worldday', w: [], d: day - 3000, h: 9, m: 4, x: { k: 'towers', at: { [pk.i]: [g.id, g2.id] }, h: 40 } }), g0 = [g.arr, g.back, g.off]; g.arr = Math.min(g.arr || g.b, day - 4000);
     { const h = dr('s10a story', (A2) => UI.person(A2), (V2) => { V2.arg = g.id; V2.tab = 'life'; }); ok('the Story tab does not say where they were: ' + h.slice(0, 400), /Where they were/.test(h) && !BAD.test(h)); }
@@ -3094,14 +3095,14 @@ ST.GUIDE.forEach((c, i) => draw('guide ' + c[0], () => UI.guide(A), () => { V.ar
     { const h = dr('s10b today', (A2) => UI.town(A2)); ok('Today has no Who has what', /Who has what/.test(h) && /\d+ of \d+ homes/.test(h) && !BAD.test(h)); }
     const box = mk({ k: 'bigbox', d: day - 9000, m: 4 }), ch = mk({ k: 'chainbuy', d: day - 8000, w: [g.id, g2.id], p: gro.i, c: [box], x: { amt: 30000, was: 'Weir Grocery', nn: 'Pantry Fair', yrs: 12, let: g2.id } }), bb = mk({ k: 'bankbought', m: 4, d: day - 7000, w: [g2.id], p: bank.i, x: { was: 'Farmers Bank', nn: 'Tri-County Savings' } });
     ST.kset(gro, 'chain').chain = ch; TC.bank.rule = 1; TC.bank.sold = bb;
-    { const h = dr('s10b chain', (A2) => UI.place(A2), (V) => { V.arg = gro.i; }); ok('the shop does not say a chain bought it', new RegExp('Bought by a chain in ' + ST.year(day - 8000) + '. It was Weir Grocery').test(h) && !BAD.test(h)); }
-    { const h = dr('s10b bank', (A2) => UI.place(A2), (V) => { V.arg = bank.i; }); ok('the bank does not say who bought it', /Bought by a bigger bank in/.test(h) && !BAD.test(h)); }
+    { const h = dr('s10b chain', (A2) => WP(A2), (V) => { V.arg = gro.i; }); ok('the shop does not say a chain bought it', new RegExp('Bought by a chain in ' + ST.year(day - 8000) + '. It was Weir Grocery').test(h) && !BAD.test(h)); }
+    { const h = dr('s10b bank', (A2) => WP(A2), (V) => { V.arg = bank.i; }); ok('the bank does not say who bought it', /Bought by a bigger bank in/.test(h) && !BAD.test(h)); }
     { const h = dr('s10b biz', (A2) => UI.biz(A2)); ok('Work and money has no outside list', /What came from outside/.test(h) && /supercenter/.test(h) && !BAD.test(h)); }
     const cu = ['post', 'doctor', 'bank'].map((v) => mk({ k: 'cutback', d: day - 4000, x: { v: v, ag: v === 'post' ? 1 : 0 } })), lo = [mk({ k: 'serviceloss', m: 4, d: day - 3600, w: [g.id], p: gro.i, c: [cu[0]], x: { v: 'post', yrs: 31 } }), mk({ k: 'serviceloss', m: 4, d: day - 3500, w: [], p: clinic.i, c: [cu[1]], x: { v: 'doctor' } }), mk({ k: 'serviceloss', m: 4, d: day - 3400, w: [g.id, g2.id], p: bank.i, c: [cu[2]], x: { v: 'bank' } })], y = ST.year(day - 3600);
     TC.lost = [['post', lo[0], y], ['doctor', lo[1], y], ['bank', lo[2], y]]; TC.flags.post = gro.i; TC.flags.docTue = lo[1]; const race = mk({ k: 'countyrace', d: day - 900, w: [g.id], c: [lo[2]], x: { won: 1, pct: 54, opp: 'Don Weir', again: 0, road: 1 } }), lost2 = mk({ k: 'countyrace', d: day - 800, w: [g2.id], c: [lo[2]], x: { won: 0, pct: 44, opp: 'Don Weir' } }); TC.seat.com = g.id; TC.seat.since = day - 900; TC.seat.ev = race;
     { const h = dr('s10b town', (A2) => UI.more(A2)); ok('the Town tab does not say what was lost', /What the town has lost/.test(h) && /now a counter at/.test(h) && /except on Tuesdays/.test(h) && /County commissioner since/.test(h) && !BAD.test(h)); }
-    { const h = dr('s10b clinic', (A2) => UI.place(A2), (V) => { V.arg = clinic.i; }); ok('the clinic does not say Tuesdays', /A doctor only on Tuesdays since/.test(h)); }
-    { const h = dr('s10b hall', (A2) => UI.place(A2), (V) => { V.arg = hall.i; }); ok('the hall names no commissioner', /county commissioner since/.test(h) && /Cedar Ridge/.test(h)); }
+    { const h = dr('s10b clinic', (A2) => WP(A2), (V) => { V.arg = clinic.i; }); ok('the clinic does not say Tuesdays', /A doctor only on Tuesdays since/.test(h)); }
+    { const h = dr('s10b hall', (A2) => WP(A2), (V) => { V.arg = hall.i; }); ok('the hall names no commissioner', /county commissioner since/.test(h) && /Cedar Ridge/.test(h)); }
     // Two men or two women going together before it could be told; the scandal and the shrug.
     { const a = G.find((q) => q.sp < 0 && q.dt < 0) || G[2], b = G.find((q) => q !== a && q.sex === a.sex && q.sp < 0 && q.dt < 0) || G[3]; if (a && b && a.sex === b.sex) { a.dt = b.id; b.dt = a.id; const e = mk({ k: 'dating', d: day - 100, w: [a.id, b.id], x: { s: 1 } }); TC.R.push({ i: TC.R.length, k: 'gay', ab: [a.id, b.id], ev: e, v: [{ w: [a.id, b.id], tw: 0, by: -1 }], kn: { [a.id]: 0, [b.id]: 0 }, born: day - 100 }); W.use(H2.A); W.cache.clear(); ok('a couple nobody can know about is told as if everyone did', W.secretPair(a) && W.hushed(TC.ei[e])); ok('the secrets list leaves them out', W.secretList({ day: day, hour: 23 }).some((s) => s.id === a.id && /are a couple/.test(s.text))); a.dt = -1; b.dt = -1; } }
     { const q = G.slice().sort((a, b) => a.b - b.b)[0], yg = G.slice().sort((a, b) => b.b - a.b)[0], t0 = q.t[ST.D.TR.trad], t1 = yg.t[ST.D.TR.trad]; q.t[ST.D.TR.trad] = 90; yg.t[ST.D.TR.trad] = 15; ok('the old and set in their ways do not think a divorce is worse than the young', ST.norm('divorce', q, day) > ST.norm('divorce', yg, day) * 1.4); ok('a young easygoing one minds a divorce', W.careOfIt(yg, { k: 'divorce' }) === -1); q.t[ST.D.TR.trad] = t0; yg.t[ST.D.TR.trad] = t1; }
@@ -3132,9 +3133,9 @@ ST.GUIDE.forEach((c, i) => draw('guide ' + c[0], () => UI.guide(A), () => { V.ar
     TC.council.issues = [{ k: 'guardrail', born: day, ev: nmE, tries: 1, next: day + 50, at: 'mill', by: b.id }, { k: 'honor', born: day, ev: v2, tries: 0, next: day + 50, who: dead.id, hk: 'hole' }];
     ok('the vote does not say who brought it: ' + ST.text(TC.ei[v1]), /a guardrail at .* Turn/.test(ST.text(TC.ei[v1])) && /brought it for the 3rd time/.test(ST.text(TC.ei[v1])));
     { const h = dr('s11a map', (A2) => UI.map(A2), null, true); ok('the Map has no slanted names', (h.match(/class="nick"/g) || []).length === 2 && h.indexOf(dead.ln + ' Turn') >= 0 && h.indexOf(dead.ln + ' Field') >= 0 && !BAD.test(h)); }
-    { const h = dr('s11a mill', (A2) => UI.place(A2), (V) => { V.arg = mill.i; }); ok('the mill lists no wrecks', /Wrecks at .* Turn/.test(h) && /four wrecks on record, one of them deadly/.test(h) && !BAD.test(h)); }
-    { const h = dr('s11a school', (A2) => UI.place(A2), (V) => { V.arg = sch.i; }); ok('the school does not say what is named', /Named for someone/.test(h) && !BAD.test(h)); }
-    { const h = dr('s11a hall', (A2) => UI.place(A2), (V) => { V.arg = hall.i; }); ok('the hall does not say which spot or whom: ' + h.slice(0, 600), /A guardrail at /.test(h) && /Naming the swimming hole for/.test(h) && !BAD.test(h)); }
+    { const h = dr('s11a mill', (A2) => WP(A2), (V) => { V.arg = mill.i; }); ok('the mill lists no wrecks', /Wrecks at .* Turn/.test(h) && /four wrecks on record, one of them deadly/.test(h) && !BAD.test(h)); }
+    { const h = dr('s11a school', (A2) => WP(A2), (V) => { V.arg = sch.i; }); ok('the school does not say what is named', /Named for someone/.test(h) && !BAD.test(h)); }
+    { const h = dr('s11a hall', (A2) => WP(A2), (V) => { V.arg = hall.i; }); ok('the hall does not say which spot or whom: ' + h.slice(0, 600), /A guardrail at /.test(h) && /Naming the swimming hole for/.test(h) && !BAD.test(h)); }
     { const h = dr('s11a vote', (A2) => UI.event(A2), (V) => { V.arg = v2; }); ok('the vote’s page has a hole', !BAD.test(h)); }
     // Tellers: an old one and a grandchild's; nobody left; a legend with no teller written down (an old save).
     TC.lore = [{ ev: TC.foundEv, lv: 2, t: [a.id, kid.id], wit: 3, q: 2026, g: 1 }, { ev: cr[0], lv: 0, t: [dead.id], wit: 0, q: 2000, g: 1 }, { ev: nmE, lv: 1 }]; TC.lore[2].ev = mk({ k: 'flood', d: day - 9000, m: 5, x: { levee: 0 } });
@@ -3172,7 +3173,7 @@ ST.GUIDE.forEach((c, i) => draw('guide ' + c[0], () => UI.guide(A), () => { V.ar
     ok('a plain face still draws', !BAD.test(F.svg({ id: 3, sex: 'f', age: 40 }, 40)));
     // The walls, the picture's own page, and where everybody in it is now.
     const h0 = TC.H.find((h) => !h.gone && ST.photosAt(TC, 'h' + h.i).length), l0 = TC.L.find((l) => l.biz && ST.photosAt(TC, 'l' + l.i).length); ok('no pictures on any wall', h0 && l0);
-    ok('nothing on the wall at home', /On the wall/.test(dr('s11c hh', (A2) => UI.hh(A2), (V) => { V.arg = h0.i; }))); { const h = dr('s11c place', (A2) => UI.place(A2), (V) => { V.arg = l0.i; }, true); ok('nothing on the wall at a place', /On the wall/.test(h) && /data-act="photo"/.test(h)); }
+    ok('nothing on the wall at home', /On the wall/.test(dr('s11c hh', (A2) => UI.hh(A2), (V) => { V.arg = h0.i; }))); { const h = dr('s11c place', (A2) => WP(A2), (V) => { V.arg = l0.i; }, true); ok('nothing on the wall at a place', /On the wall/.test(h) && /data-act="photo"/.test(h)); }
     const o = ST.photosAt(TC, 'l' + l0.i).slice().sort((a, b) => b.who.length - a.who.length)[0], dead = P(o.who[0]), pg = () => dr('s11c photo', (A2) => UI.photo(A2), (V) => { V.arg = o.ev; });
     { const h = pg(); ok('the picture’s page: ' + h.slice(0, 300), o.who.every((id) => h.indexOf(ST.full(P(id)).split(' ')[0]) >= 0) && / then/.test(h) && /On the wall at/.test(h) && !BAD.test(h)); if (process.env.SHOW) console.log(h); }
     { const d0 = dead.d, dn = TC.live.slice(); dead.d = Math.max(o.d + 1, day - 400); W.cache.clear(); ok('a picture does not say who has died', new RegExp('Died in ' + ST.year(dead.d)).test(pg())); dead.d = d0; TC.live = dn; }
@@ -3225,10 +3226,10 @@ ST.GUIDE.forEach((c, i) => draw('guide ' + c[0], () => UI.guide(A), () => { V.ar
     [e1[2], ls[3], pr[1], co[0], hi, el].forEach((i) => { const h = ev(i), m = h.match(/.{0,60}(undefined|NaN|\[object|null).{0,30}/); ok('page of ' + TC.ei[i].k + (m ? ': ' + m[0] : ''), !m); });
     ok('the diary has nothing on the letter', /Wrote to the paper/.test(ST.diary(a, day - 2, { day: day, hour: 23 }).map((z) => z.t).join(' ')));
     // The Ledger's own page, and the library that shares its back room.
-    { TC.ed.bias = { stoplight: 1, tower: -1 }; TC.ed.fued = [a.id]; const h = dr('s11b office', (A2) => UI.place(A2), (V) => { V.arg = l.i; }); ok('the Ledger’s page: ' + h.slice(0, 500), /Edited by/.test(h) && /Has written for/.test(h) && /can’t stand/.test(h) && !BAD.test(h) && !/by the town/.test(h)); }
+    { TC.ed.bias = { stoplight: 1, tower: -1 }; TC.ed.fued = [a.id]; const h = dr('s11b office', (A2) => WP(A2), (V) => { V.arg = l.i; }); ok('the Ledger’s page: ' + h.slice(0, 500), /Edited by/.test(h) && /Has written for/.test(h) && /can’t stand/.test(h) && !BAD.test(h) && !/by the town/.test(h)); }
     // The board by the door: a truck for sale after a layoff, each card opening its story.
     { const g = TC.L.find((x) => x.k === 'grocery') || TC.L.find((x) => x.k === 'feed'), was = g.biz.closed, fd = TC.L.find((x) => x.k === 'feed' && x !== g && x.biz && !x.biz.closed); g.biz.closed = 0; if (fd) fd.biz.closed = 1; /* (with both open a card hangs on one of the two boards) */ const w = F.find((q) => q !== a && ST.HH(q) && ST.HH(q).truck) || F.find((q) => ST.HH(q)), hh = ST.HH(w); if (!hh.truck) hh.truck = { mk: 'Ford', y: 2016, c: 50 }; const j = w.job, st = w.st; w.job = null; w.st = 'jobless'; TC.E = TC.E.filter((e) => e.k !== 'laidoff');
-      const lo = mk({ k: 'laidoff', w: [w.id], d: day - 5, p: TC.millId, x: { yrs: 9 } }), h = dr('s11b board', (A2) => UI.place(A2), (V) => { V.arg = g.i; }, true); ok('no truck for sale on the board', /The board by the door/.test(h) && /For sale: ’\d\d /.test(h) && h.indexOf('data-act="event" data-arg="' + lo + '"') >= 0); const bd = W.board({ day: day, hour: 23, min: 0 }); ok('the board holds more than eight', bd.length >= 1 && bd.length <= 8 && bd.every((x, i) => !i || bd[i - 1].d >= x.d)); ok('no truck in the classifieds', /Classifieds/.test(paper()) && /For sale: ’/.test(paper())); w.job = j; w.st = st; g.biz.closed = was; if (fd) fd.biz.closed = 0; }
+      const lo = mk({ k: 'laidoff', w: [w.id], d: day - 5, p: TC.millId, x: { yrs: 9 } }), h = dr('s11b board', (A2) => WP(A2), (V) => { V.arg = g.i; }, true); ok('no truck for sale on the board', /The board by the door/.test(h) && /For sale: ’\d\d /.test(h) && h.indexOf('data-act="event" data-arg="' + lo + '"') >= 0); const bd = W.board({ day: day, hour: 23, min: 0 }); ok('the board holds more than eight', bd.length >= 1 && bd.length <= 8 && bd.every((x, i) => !i || bd[i - 1].d >= x.d)); ok('no truck in the classifieds', /Classifieds/.test(paper()) && /For sale: ’/.test(paper())); w.job = j; w.st = st; g.biz.closed = was; if (fd) fd.biz.closed = 0; }
     { const id = TC.ed.id; TC.ed.id = -1; ok('the byline has a hole with no editor', /Looking for an editor|No editor yet/.test(paper())); TC.ed.id = id; }
     // An old save with no Ledger: an office on Main St or the library's back room, no dice, and twice is the same as once.
     { const raw = JSON.parse(before), o = raw.T && raw.T.P ? raw.T : raw; delete o.ed; o.v = 16; const pl = o.L.find((x) => x.k === 'paper'); pl.biz.staff.forEach((i) => { o.P[i].job = null; o.P[i].st = 'jobless'; }); pl.k = 'home'; pl.n = ''; delete pl.biz; pl.b = 0; delete pl.db; pl.own = -1; const O = ST.unpack(JSON.stringify(raw)), p2 = ST.paperLot(O), a1 = JSON.stringify([O.ed, p2 && p2.i]); ok('an old save has nowhere for the Ledger', p2 && O.ed && O.ed.id === -1); ST.X.VSTEP[17](O); ok('the step for old saves is not the same twice', JSON.stringify([O.ed, ST.paperLot(O).i]) === a1 && O.L.filter((x) => x.k === 'paper' || x.ppr).length === 1); }
@@ -3260,8 +3261,8 @@ ST.GUIDE.forEach((c, i) => draw('guide ' + c[0], () => UI.guide(A), () => { V.ar
     // Route 9.
     const s1 = mk({ k: 'stranger', m: 1, p: diner.i, h: 12, d: day - 900, x: { n: 'Carl', from: 'Amarillo', k: 'regular', j: 'trucker' } }), s2 = mk({ k: 'stranger', m: 1, p: motel.i, x: { n: 'the Hales', from: 'Joplin', k: 'family', j: '' } }), s3 = mk({ k: 'stranger', m: 1, p: park.i, x: { n: 'Wade', from: 'Gary', k: 'drifter', j: '' } });
     TC.pass = [{ n: 'Carl', from: 'Amarillo', k: 'regular', j: 'trucker', since: day - 900, at: diner.i, seen: 40, ev: s1, until: day + 900 }, { n: 'the Hales', from: 'Joplin', k: 'family', since: day, at: motel.i, seen: 1, ev: s2, until: day + 3 }, { n: 'Wade', from: 'Gary', k: 'drifter', since: day, at: park.i, seen: 1, ev: s3, until: day + 20 }];
-    { const h = dr('s10c diner', (A2) => UI.place(A2), (V) => { V.arg = diner.i; }); ok('the diner has no regulars from the road', /Regulars from the road/.test(h) && /Carl, every second Thursday/.test(h) && !BAD.test(h)); }
-    { const h = dr('s10c park', (A2) => UI.place(A2), (V) => { V.arg = park.i; }); ok('nobody sleeps in the park', /Wade, from Gary/.test(h) && !BAD.test(h)); }
+    { const h = dr('s10c diner', (A2) => WP(A2), (V) => { V.arg = diner.i; }); ok('the diner has no regulars from the road', /Regulars from the road/.test(h) && /Carl, every second Thursday/.test(h) && !BAD.test(h)); }
+    { const h = dr('s10c park', (A2) => WP(A2), (V) => { V.arg = park.i; }); ok('nobody sleeps in the park', /Wade, from Gary/.test(h) && !BAD.test(h)); }
     ok('nobody asks after Carl', /Carl/.test(ST.roadTalk({}, 12)[0]));
     if (TC.cases.length) { TC.cases[0].dr = ['Wade', 'Gary']; const h = dr('s10c case', (A2) => UI.caseFile ? UI.caseFile(A2) : UI.case(A2), (V) => { V.arg = 0; }); ok('the case does not name the drifter', /Wade, a drifter from Gary/.test(h) && !BAD.test(h)); }
     // 2020: the chapter, each kind's words with Grown-up content on and off, headlines, Roger, pages and a diary line.
@@ -3344,7 +3345,7 @@ ST.GUIDE.forEach((c, i) => draw('guide ' + c[0], () => UI.guide(A), () => { V.ar
     T1.A.forEach((a) => { const f = () => HB.UI.animal(HB.A), s1 = HB.draw('animal ' + a.i, f, () => { HB.V.arg = a.i; HB.V.tab = 'now'; }); W.cache.clear(); if (s1 !== f()) bad('an animal page reads differently the second time', a.i); const s = ST.Faces.animal(a, 40); if (!/^<svg/.test(s) || /undefined|NaN/.test(s)) bad('no face for ' + a.n); if (!a.d && a.hh >= 0 && a.fx.fl && txt(s1).indexOf('failing') < 0) bad('a failing animal\u2019s page does not say so', txt(s1)); });
     HB.draw('animal gone', () => HB.UI.animal(HB.A), () => { HB.V.arg = 999999; });
     { const a = live.find((x) => ST.favOf(x) >= 0 && P(ST.favOf(x)).hh === x.hh && ST.bondOf(x, ST.favOf(x)) > 30), p = P(ST.favOf(a)), t = txt(HB.draw('favorite', () => HB.UI.person(HB.A), () => { HB.V.arg = p.id; HB.V.tab = 'now'; })); if (t.indexOf(a.n + '’s favorite person is ' + p.fn) < 0) bad('the Now tab does not say whose favorite they are', t); }
-    { const l = T1.L.find((x) => x.k === 'home' && x.ag && x.ag.length); if (!l) bad('no home has an animal buried behind it'); else if (txt(HB.draw('graves', () => HB.UI.place(HB.A), () => { HB.V.arg = l.i; })).indexOf('A little wood cross out back: ') < 0) bad('the house does not show the little cross'); }
+    { const l = T1.L.find((x) => x.k === 'home' && x.ag && x.ag.length); if (!l) bad('no home has an animal buried behind it'); else if (txt(HB.draw('graves', () => WP(HB.A), () => { HB.V.arg = l.i; })).indexOf('A little wood cross out back: ') < 0) bad('the house does not show the little cross'); }
     // Small talk about a sick dog, only while there is one (D34).
     { const h = T1.H.find((x) => !x.gone && x.m.filter((i) => ST.age(P(i), T1.day) >= 20).length && ST.petOf(x, 'dog')), a = ST.petOf(h, 'dog'), p = h.m.map(P).find((x) => ST.age(x, T1.day) >= 20), keep = a.fx.fl, others = ad.filter((x) => x.hh !== h.i && !ST.petsOf(ST.HH(x)).some((y) => y.fx.fl)).slice(0, 40);
       const other = ST.petsOf(h).filter((y) => y !== a).map((y) => [y, y.fx.fl]); other.forEach((y) => { y[0].fx.fl = 0; });
@@ -3402,7 +3403,7 @@ ST.GUIDE.forEach((c, i) => draw('guide ' + c[0], () => UI.guide(A), () => { V.ar
     { const ds = Z.aday(T1, d2, day), v = ds.blocks.filter((b) => b.k === 'vigil'); if (!v.length || v[0].w !== p2.id) bad('a dog leaves somebody sick', JSON.stringify(ds.k)); [dog, d2, d3, cat].forEach((a) => { for (let d = day - 6; d <= day; d++) { const m = Z.CHECK.aday(T1, Z.aday(T1, a, d)); if (m) bad('a day', m); } }); if (!T1.A.some((a) => a.k === 'cat' && !a.in && !a.d && a.hh >= 0 && [0, 1, 2, 3, 4, 5, 6].some((n) => (Z.aday(T1, a, day - n).k || []).indexOf('out') >= 0))) bad('no cat ever goes out'); }
     { const w = T1.live.map(P).find((p) => X.rtHas(p, 'dog') && p !== p1 && ST.walkDog(ST.HH(p))), a = ST.walkDog(ST.HH(w)), l = W.walkLine(a), t = page(a); if (!l || t.indexOf(l.t) < 0 || t.indexOf('The walk') < 0) bad('the dog’s page does not say when it is walked', t); if (person(w).indexOf('Walks ' + a.n) < 0) bad('the Now tab does not say who walks the dog', person(w));
       const hrs = {}; T1.live.map(P).forEach((p) => { const e = X.rtHas(p, 'dog'); if (e) hrs[e[2]] = 1; }); let n = 0; Object.keys(hrs).forEach((k) => { T1.min = +k * 60; W.cache.clear(); const m = HB.draw('map at ' + k, () => HB.UI.map(HB.A), () => { HB.V.mf = 'all'; }), c = (String(m).match(/class="dogdot"/g) || []).length; n += c; if (c && m.indexOf('Out with the dog') < 0) bad('the Map’s key leaves out the dogs'); }); T1.min = 20 * 60; if (!n && !(T1.wx && T1.wx.k !== 'clear' && T1.wx.k !== 'cloud')) bad('no dog on the Map at any walk hour', T1.wx && T1.wx.k); }
-    { const din = ST.firstLot('diner'); if (din && !din.biz.closed && ST.colony(din.i).length && txt(HB.draw('diner cats', () => HB.UI.place(HB.A), () => { HB.V.arg = din.i; })).indexOf('Cats out back') < 0) bad('the diner’s page leaves out the cats'); }
+    { const din = ST.firstLot('diner'); if (din && !din.biz.closed && ST.colony(din.i).length && txt(HB.draw('diner cats', () => WP(HB.A), () => { HB.V.arg = din.i; })).indexOf('Cats out back') < 0) bad('the diner’s page leaves out the cats'); }
     if (ST.pack() !== pk) bad('drawing changed the town'); if (HB.fails) bad(HB.fails + ' screens', HB.bad.join(' / '));
     Object.assign(ST, dice);
     console.log('S13-C: ' + wk.length + ' walks, ' + HB.drawn + ' screens.');
@@ -3439,7 +3440,7 @@ ST.GUIDE.forEach((c, i) => draw('guide ' + c[0], () => UI.guide(A), () => { V.ar
     if (!r1) bad('nobody talked today');
     else {
       const t = txt(HB.draw('now tab', () => HB.UI.person(HB.A), () => { HB.V.arg = r1[3]; HB.V.tab = 'now'; })); if (t.indexOf('Last talked') < 0) bad('the Now tab does not say who they last talked to', t);
-      const pg = String(HB.draw('place', () => HB.UI.place(HB.A), () => { HB.V.arg = r1[2]; })); if (pg.indexOf('Said here today') < 0 || pg.indexOf('data-act="talkrec"') < 0) bad('the place does not list what was said there', txt(pg));
+      const pg = String(HB.draw('place', () => WP(HB.A), () => { HB.V.arg = r1[2]; })); if (pg.indexOf('Said here today') < 0 || pg.indexOf('data-act="talkrec"') < 0) bad('the place does not list what was said there', txt(pg));
       const ids = T1.live.slice(0, 5).map(P), l = T1.L[r1[2]]; if (HB.UI.pickTwo(HB.A, l, ids).indexOf('pickon') < 0) bad('no way to pick two people'); HB.V.pick = { pl: l.i, a: ids[0].id }; if (HB.UI.pickTwo(HB.A, l, ids).indexOf('data-act="pick2"') < 0) bad('picking two shows nobody'); HB.V.pick = null;
     }
     const q = T1.live.map(P).find((p) => ST.age(p, T1.day) > 25), f = T1.live.map(P).find((p) => p !== q && p.hh !== q.hh && ST.age(p, T1.day) > 25), keep = q.oq; q.oq = [[f.id, 'bank', -1, T1.day]];
@@ -3493,7 +3494,7 @@ ST.GUIDE.forEach((c, i) => draw('guide ' + c[0], () => UI.guide(A), () => { V.ar
     T1.E.forEach((e) => { if (ST.D.TALKSUB[e.k] && !(e.x && e.x.s)) { const t = Z.evAbout(T1, e.i); if (/what happened to|undefined|the town news|^’|^ /.test(t)) bad('no short name for ' + e.k, t); } });
     // A place's page: what is talked about there this week, each row its story.
     const esc1 = (t) => t.replace(/&/g, '&amp;');
-    let rows = 0; T1.L.filter((l) => ST.isPublic(l.i) && !(l.biz && l.biz.closed)).forEach((l) => { const h = String(HB.draw('talked about at ' + l.k, () => HB.UI.place(HB.A), () => { HB.V.arg = l.i; })), x = W.placeTalk(l, T1.day); if ((x.news.length || x.ever) && h.indexOf('Talked about here this week') < 0) bad('the page does not say what is talked about', l.k); x.news.forEach((o) => { rows++; if (o.is) { if (h.indexOf(esc1(o.t)) < 0) bad('the page does not say what is up for a vote', o.t); return; } const e = T1.ei[o.ev]; if (ST.hushed(e)) bad('a secret is the talk of the place', e.k); if (h.indexOf('data-arg="' + o.ev + '"') < 0) bad('a topic does not open its story', o.t); }); });
+    let rows = 0; T1.L.filter((l) => ST.isPublic(l.i) && !(l.biz && l.biz.closed)).forEach((l) => { const h = String(HB.draw('talked about at ' + l.k, () => WP(HB.A), () => { HB.V.arg = l.i; })), x = W.placeTalk(l, T1.day); if ((x.news.length || x.ever) && h.indexOf('Talked about here this week') < 0) bad('the page does not say what is talked about', l.k); x.news.forEach((o) => { rows++; if (o.is) { if (h.indexOf(esc1(o.t)) < 0) bad('the page does not say what is up for a vote', o.t); return; } const e = T1.ei[o.ev]; if (ST.hushed(e)) bad('a secret is the talk of the place', e.k); if (h.indexOf('data-arg="' + o.ev + '"') < 0) bad('a topic does not open its story', o.t); }); });
     if (!rows) bad('no place talks about anything that happened');
     { const p = G.find((q) => Z.voice(q).from >= 0 && ST.age(q, T1.day) >= 30), l = W.little(p).find((x) => x.l === 'Says'); if (!l || !/^“.*”, like (his|her) (mother|father)$/.test(l.t)) bad('Little things does not say who they got their saying from', l && l.t); }
     fails += HB.fails; drawn += HB.drawn; HB.bad.slice(0, 6).forEach((x) => console.log(x));
@@ -3524,7 +3525,7 @@ ST.GUIDE.forEach((c, i) => draw('guide ' + c[0], () => UI.guide(A), () => { V.ar
     const tp = txt(HB.draw('the talk itself', () => HB.UI.talk(HB.A), () => { HB.V.talk = { a: a.id, b: b.id, pl: din.i, n: 0, skip: 0, rec: Z.tkKey(tk) }; })); if (/forgotten/.test(tp) || tp.indexOf('What changed') < 0) bad('what was really said cannot be read', tp); if (/Nobody else heard/.test(tp) || tp.indexOf(ST.full(l) + ' caught half of it') < 0) bad('the talk does not say who caught half of it', tp);
     { const s = W.secretList(nw).find((x) => x.key === 'r' + r.i); if (!s || s.cat !== 'wrong' || !/It isn’t true/.test(s.text)) bad('Only you know does not list the wrong story', s && s.text); }
     for (let n = 0; n < 40; n++) { W.cache.clear(); const g = W.rogerLine(HB.A, n); if (g && /heard half|behind on everything|has been stealing/.test(g.text)) bad('Roger tells what was overheard', g.text); }
-    const all = [['details', () => HB.UI.person(HB.A), () => { HB.V.arg = b.id; HB.V.tab = 'mind'; }, /until \S+ talked to/], ['the hall', () => HB.UI.place(HB.A), () => { HB.V.arg = T1.L.find((x) => x.k === 'hall').i; }, /Changed minds/], ['a vote', () => HB.UI.event(HB.A), () => { HB.V.arg = vt; }, /Changed minds/], ['a mind changed', () => HB.UI.event(HB.A), () => { HB.V.arg = cm; }, /isn’t so sure about a stoplight at Main and Church since talking to/]];
+    const all = [['details', () => HB.UI.person(HB.A), () => { HB.V.arg = b.id; HB.V.tab = 'mind'; }, /until \S+ talked to/], ['the hall', () => WP(HB.A), () => { HB.V.arg = T1.L.find((x) => x.k === 'hall').i; }, /Changed minds/], ['a vote', () => HB.UI.event(HB.A), () => { HB.V.arg = vt; }, /Changed minds/], ['a mind changed', () => HB.UI.event(HB.A), () => { HB.V.arg = cm; }, /isn’t so sure about a stoplight at Main and Church since talking to/]];
     all.forEach((x) => { const h = txt(HB.draw(x[0], x[1], x[2])); if (!x[3].test(h)) bad(x[0] + ' does not say whose mind changed', h.slice(-600)); });
     { const h = W.placeTalk(din, T1.day).news[0]; if (/^(diner|salon|bar)$/.test(din.k) && ST.voteSoon(T1, T1.day) && (!h || !h.is || h.t.indexOf('stoplight') < 0)) bad('the diner is not talking about the vote', h && h.t); }
     // Every question, every pair of views, and a mind changed each way.
@@ -3550,7 +3551,7 @@ ST.GUIDE.forEach((c, i) => draw('guide ' + c[0], () => UI.guide(A), () => { V.ar
       e.w.forEach((i) => ST.diary(P(i), day, HB.now())); if (!(W.catchSay({ kind: 'one', e: e, evs: [e], key: 'x' + e.i, head: '' }, HB.A) || {}).text) bad('Roger has nothing for ' + e.k);
       if (e.k === 'drawershort' && (t.indexOf(a.fn) >= 0 || pg.indexOf(ST.full(a)) >= 0)) bad('the short drawer says whose hand it was', pg); if ((e.k === 'tooknothing' || e.k === 'drawershort' || e.k === 'accused') === !!ST.printable(e)) bad(e.k + ' in the paper'); });
     if (!/^CLOSED 10–1 FOR [A-Z]/.test(ST.closedNote(shut))) bad('the note', ST.closedNote(shut));
-    const page = (x) => txt(HB.draw('place ' + x.k, () => HB.UI.place(HB.A), () => { HB.V.arg = x.i; HB.V.tab = null; })), lp = page(l);
+    const page = (x) => txt(HB.draw('place ' + x.k, () => WP(HB.A), () => { HB.V.arg = x.i; HB.V.tab = null; })), lp = page(l);
     if (lp.indexOf('Note on the door') < 0 || lp.indexOf('CLOSED 10–1') < 0) bad('no note on the shop’s page', lp); if (!/Hours (Shut now|Closed today)/.test(lp)) bad('the shop reads open behind its note', lp);
     let bk = 0; shops.forEach((x) => { const t = page(x), m = Z.booksMonth(x, 0); if (!/Hours (Open now|Shut now|Closed today)/.test(t)) bad(ST.plName(x) + ' has no hours', t); if (m && m.full) { bk++; if (!/The books/.test(t) || !/Goods /.test(t) || !/took home/.test(t) || (W.booksTrend(x, ST.year(day)).length > 1) !== /Over the years/.test(t)) bad(ST.plName(x) + ' has no books', t); } const ck = Z.CHECK.booksWhy(T1, Z.books(T1, x)); if (ck) bad('the reasons', ck); }); if (bk < 5) bad('only ' + bk + ' shops with a full month');
     T1.min = 3 * 60; Z.clear(); W.cache.clear(); const m3 = txt(HB.draw('map', () => HB.UI.map(HB.A), () => { HB.V.arg = null; })); if (m3.indexOf('A dark shop is shut at this hour') < 0) bad('no shop is dark at three in the morning', m3.slice(-200));
@@ -3578,11 +3579,45 @@ ST.GUIDE.forEach((c, i) => draw('guide ' + c[0], () => UI.guide(A), () => { V.ar
       const t = ST.text(e), hd = W.headline(e); if (t === e.k || !ST.CATMAP[e.k] || /undefined|NaN|null| ,|\.\.|  /.test(t + hd)) bad(e.k + ' reads', t + ' / ' + hd);
       HB.draw('event ' + e.k, () => HB.UI.event(HB.A), () => { HB.V.arg = e.i; }); e.w.forEach((i) => { if (/undefined|NaN/.test(JSON.stringify(ST.diary(P(i), day, HB.now())))) bad('the diary on ' + e.k); }); if (!(W.catchSay({ kind: 'one', e: e, evs: [e], key: 'x' + e.i, head: '' }, HB.A) || {}).text) bad('Roger has nothing for ' + e.k);
       if ((e.k === 'notthesame') === !!ST.printable(e)) bad(e.k + ' in the paper'); });
-    const page = (x) => txt(HB.draw('place ' + x.k, () => HB.UI.place(HB.A), () => { HB.V.arg = x.i; HB.V.tab = null; })); let sh = 0, fr = 0, sp = 0;
+    const page = (x) => txt(HB.draw('place ' + x.k, () => WP(HB.A), () => { HB.V.arg = x.i; HB.V.tab = null; })); let sh = 0, fr = 0, sp = 0;
     on.forEach((l) => { const t = page(l); if (/undefined|NaN/.test(t)) bad(ST.plName(l) + ' reads undefined', t); if (D.GOODS[l.k]) { sh++; if (!/Shelves /.test(t) || !/The truck comes|Baked fresh/.test(t)) bad(ST.plName(l) + ' has no shelves', t); } if (D.SUPPLY[l.k] && D.SUPPLY[l.k].length > 1) { fr++; if (!/Comes from /.test(t) || !/ with [A-Z]/.test(t)) bad(ST.plName(l) + ' does not say where it comes from', t); } if (D.MENU[l.k]) { if (!/The menu /.test(t) || !/\$?\d/.test(t)) bad(ST.plName(l) + ' has no menu', t); if (/Today’s special/.test(t)) sp++; } });
     if (any && !/2 things sold out|Two things sold out/i.test(page(any))) bad('the bare shelves do not show', page(any)); if (eats[0] && page(eats[0]).indexOf(cook.fn + '’s') < 0) bad('whose dish it is'); if (eats[1] && !/from a box/.test(page(eats[1]))) bad('the dish from a box');
     const out = W.outOf(HB.now()), td = txt(HB.draw('town', () => HB.UI.town(HB.A), () => { HB.V.arg = null; })); if (any && (!out.length || td.indexOf(out[0].t) < 0)) bad('Today does not say who is out of what', JSON.stringify(out));
     if (ST.pack() !== pk) bad('drawing changed the town'); fails += HB.fails; drawn += HB.drawn; HB.bad.slice(0, 6).forEach((x) => console.log(x)); console.log('S14-B: ' + sh + ' shops with shelves, ' + fr + ' say where it comes from, ' + sp + ' with a special today, ' + made.length + ' events.');
+  } catch (e) { bad('broke: ' + e.stack.split('\n').slice(0, 3).join(' | ')); } finally { Object.assign(ST, dice); ST.T = T0; ST.C = C0; W.use(H.A); W.cache.clear(); Z.clear(); }
+  if (ST.pack() !== before0) bad('the checks changed the town');
+}
+// S14-C (D61, D63): a shop you can follow, its till tape, the usual and who knows it, and the order said out loud.
+{
+  const bad = (w, t) => { fails++; console.log('FAIL S14-C: ' + w + (t ? ': ' + String(t).slice(0, 260) : '')); }, W = ST.W, Z = ST.Z, X = ST.X, T0 = ST.T, C0 = ST.C, before0 = ST.pack();
+  const dice = { rnd: ST.rnd, ri: ST.ri, pick: ST.pick, ch: ST.ch }, txt = (h) => String(h).replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ');
+  try {
+    const T1 = ST.unpack(KIDS[7]); for (let i = 0; i < 40; i++) ST.stepDay(); const HB = DA.harness(ST, T1, { quiet: true }), day = T1.day, V = HB.V; W.use(HB.A); W.cache.clear(); Z.clear();
+    const L = Z.shops(T1), din = L.find((l) => l.k === 'diner') || L.find((l) => ST.SERVES[l.k]), here = T1.live.map(P).filter((p) => ST.here(p) && ST.age(p, day) > 30 && !p.job && HH(p).sav > 0 && !ST.lt(p, 'eggs').match(/whites/)), a = here[0], b = here[1], sv = din.biz.staff.map(P)[0];
+    sv.job.role = 'server'; sv.job.since = day - 9000; const mkRt = (p, h) => { p.rt = [[din.i, 127, h, day - 4200, T1.foundEv, 'reg']]; }; mkRt(a, 6); mkRt(b, 7); ST.K(T1).slot = null; ST.K(T1).rth = null; ST.K(T1).ros = null;
+    // The usual: the same twice; a bad heart changes it; a month in the red leaves the coffee.
+    const u0 = ST.usual(a, din, 6); if (JSON.stringify(u0) !== JSON.stringify(ST.usual(a, din, 6)) || u0.why || !(u0.px > 0)) bad('the usual', JSON.stringify(u0));
+    { const sav = HH(a).sav; HH(a).sav = -10; const t = ST.usual(a, din, 6); if (t.why !== 'tight' || !/coffee$|coffee with/.test(t.w) || t.px >= u0.px && u0.px > 1) bad('the coffee and nothing else', JSON.stringify(t)); if (ST.usual(a, din, 6, true).px !== u0.px) bad('the order as if money were no trouble'); HH(a).sav = sav; }
+    { let n = 0; T1.live.map(P).forEach((p) => L.forEach((l) => { const u = ST.usual(p, l); if (!u) return; n++; if (/undefined|null|NaN|decaf now/.test(u.w) || !(u.px > 0) || W.adult(u.w) !== u.w) bad('a usual reads', u.w); if (/egg whites/.test(u.w) && !(p.hc || []).some((x) => x[0] === 'heart')) bad(ST.full(p) + ' has egg whites with a good heart'); if (/(^|[^t] )beer|whiskey/.test(u.w) && ST.age(p, day) < 21) bad(ST.full(p) + ' drinks at ' + ST.age(p, day)); })); if (n < 500) bad('only ' + n + ' usuals'); }
+    const mk = (n) => T1.ei[X.hold(ST.ev('saidorder', [a.id, b.id, here[2].id].slice(0, n), { m: 1, p: din.i, h: 6, c: [T1.foundEv], x: { n: n === 3 ? 5 : n, sv: sv.id, k: din.k } }))], made = [mk(1), mk(2), mk(3)];
+    T1.fp = [din.i, T1.millId]; T1.min = 13 * 60; const big = T1.ei[X.hold(ST.ev('burglary', [din.own >= 0 ? din.own : a.id], { m: 3, p: din.i, h: 3, c: [T1.foundEv], x: {} }))]; Z.clear(); W.cache.clear();
+    const pk = ST.pack(); Object.keys(dice).forEach((k) => { ST[k] = () => { throw new Error('drawing rolled ST.' + k); }; });
+    const want = [/ had to say (his|her) order out loud at .* for the first time in years\.$/, / and .* had to say their orders out loud/, / and four other regulars had to say their orders/];
+    made.forEach((e, i) => { const t = ST.text(e), hd = W.headline(e); if (!want[i].test(t) || /undefined|NaN|null/.test(t + hd)) bad('saidorder reads', t + ' / ' + hd); HB.draw('event saidorder', () => HB.UI.event(HB.A), () => { V.arg = e.i; }); e.w.forEach((id) => { if (/undefined|NaN/.test(JSON.stringify(ST.diary(P(id), day, HB.now())))) bad('the diary'); }); if (ST.printable(e)) bad('an order in the paper'); if (W.hushed(e) || !ST.visible(e, HB.now())) bad('an order treated as a secret'); if (!(W.catchSay({ kind: 'one', e: e, evs: [e], key: 'x' + e.i }, 0) || {}).text) bad('Roger has nothing for it'); });
+    // The tape: every shop, seven days, each adding up; and on the page.
+    let n = 0, reg = 0, er = 0; L.forEach((l) => { for (let d = day - 6; d <= day; d++) { Z.clear(); const o = Z.till(l, d), m = Z.CHECK.till(T1, o); n++; if (m) bad('the tape', m); o.lines.forEach((x) => { if (x.k === 'reg') reg++; if (x.k === 'er') er++; }); } }); if (n < 60 || reg < 10 || er < 3) bad('the tapes hold ' + reg + ' regulars and ' + er + ' errands over ' + n + ' days');
+    const tab = (l, t, day0) => txt(HB.draw('shop ' + l.k + ' ' + t, () => HB.UI.place(HB.A), () => { V.arg = l.i; V.tab = t; V.sday = day0 != null ? [l.i, day0] : null; }));
+    L.forEach((l) => { const t = tab(l, 'day', 1); if (!/The till /.test(t) || !/(Behind the counter|Nothing on the tape)/.test(t)) bad(ST.plName(l) + ' has no tape', t); ['books', 'shelves', 'regs', 'staff', 'story'].forEach((x) => { const h = tab(l, x); if (/undefined|NaN/.test(h)) bad(ST.plName(l) + ' ' + x + ' reads', h); if (x === 'staff' && !/The week’s shifts Today /.test(h)) bad(ST.plName(l) + ' has no shifts', h); }); });
+    const rg = tab(din, 'regs'); if (rg.indexOf(u0.w.replace(/^./, (c) => c.toUpperCase())) < 0 || !/ starts it when (he|she) comes through the door/.test(rg)) bad('the regulars do not have their usual, or nobody knows it', rg);
+    const us = W.usual(a)[0]; if (us.what.indexOf(' at ' + ST.plName(din) + ', 6:') < 0) bad('Usually does not say what', us.what);
+    // Following: Today, People, News, Catch up (a card, its events not told twice, the list), alerts.
+    const td = txt(HB.draw('town', () => HB.UI.town(HB.A), () => { V.arg = null; V.tab = null; })); if (!/Your shops/.test(td)) bad('Today does not show your shops', td.slice(0, 200)); if (!/Your shops/.test(txt(HB.draw('people', () => HB.UI.people(HB.A), () => { V.pf = 'follow'; })))) bad('People does not'); if (txt(HB.draw('news', () => HB.UI.paper(HB.A), () => { V.pr = 'week'; V.nseg = 'yours'; })).indexOf('orders out loud') < 0) bad('News, Your people does not tell what happened at your shop');
+    ['week', 'month', 'year'].forEach((r) => { V.range = r; V.ccard = 0; W.cache.clear(); const c = HB.UI.catchItems(HB.A), sc = c.all.filter((x) => x.kind === 'shop'), seen = {}; if (sc.length !== 2 || sc[0].head.indexOf(r === 'week' ? ' this week: ' : ' this month: ') < 0) bad('the cards of the shops', JSON.stringify(sc.map((x) => x.head))); c.all.forEach((x) => x.evs.forEach((e) => { if (seen[e.i]) bad('told twice'); seen[e.i] = 1; })); if (r === 'week' && !c.all.some((x) => x.kind === 'one' && x.e === big && x.sh)) bad('the break-in has no card of its own'); if (!sc[0].evs.some((e) => e === made[0])) bad('the order is not on the shop’s card'); c.items.forEach((x, i) => { if (x.kind !== 'shop') return; const h = txt(HB.draw('catch shop', () => HB.UI.catch(HB.A), () => { V.ccard = i; HB.S.clist = false; })); if (h.indexOf('Your shops') < 0 || h.indexOf('Open the shop') < 0) bad('the shop’s card', h); if (!W.catchSay(x, i).text) bad('Roger has nothing for a shop'); }); if (!/Your shops/.test(txt(HB.draw('catch list', () => HB.UI.catch(HB.A), () => { HB.S.clist = true; })))) bad('the list has no shops'); HB.S.clist = false; });
+    const al = ST.TIME.alertFor(big, T1, [], null); if (!al || !al.sh) bad('no alert for a break-in at a followed shop'); if (ST.TIME.alertFor(made[0], T1, [], null)) bad('an alert for an order'); T1.fp = []; if ((ST.TIME.alertFor(big, T1, [], null) || {}).sh || W.shopEv(big)) bad('an alert for a shop nobody follows'); T1.fp = [din.i, T1.millId];
+    if (ST.pack() !== pk) bad('drawing changed the town'); fails += HB.fails; drawn += HB.drawn; HB.bad.slice(0, 6).forEach((x) => console.log(x));
+    // Following shops never changes the town: 60 days with every shop followed and with none.
+    Object.assign(ST, dice); const run = (fp) => { const C = ST.unpack(pk); C.fp = fp; for (let d = 0; d < 60; d++) ST.stepDay(); return ST.fpTown(C); }; if (run([]) !== run(L.slice(0, 10).map((l) => l.i))) bad('following shops changed the town');
+    console.log('S14-C: ' + n + ' days of tape, ' + reg + ' regulars and ' + er + ' errands on them, ' + HB.drawn + ' screens.');
   } catch (e) { bad('broke: ' + e.stack.split('\n').slice(0, 3).join(' | ')); } finally { Object.assign(ST, dice); ST.T = T0; ST.C = C0; W.use(H.A); W.cache.clear(); Z.clear(); }
   if (ST.pack() !== before0) bad('the checks changed the town');
 }
