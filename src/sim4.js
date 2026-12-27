@@ -41,7 +41,7 @@
     bowl: { n: 'the Thursday league', pl: ['alley'], dow: [4], hr: 19, max: 12, act: 'bowling in the league', ok: (p, a) => a > 18 && p.hb && p.hb.bowl > 20 && !X.hasCond(p, 'knees') && !X.hasCond(p, 'back'), fit: (p) => !X.hasCond(p, 'knees') && !X.hasCond(p, 'back') },
     garden: { n: 'the garden club', pl: ['park'], dow: [6], hr: 9, mo: [3, 4, 5, 6, 7, 8], max: 9, act: 'with the garden club', ok: (p, a) => a > 25 && p.hb && p.hb.garden > 25 },
     hunt: { n: 'deer camp', home: 1, dow: [6], hr: 5, mo: [10], max: 7, act: 'at deer camp', ok: (p, a) => a > 17 && p.hb && p.hb.hunt > 25 },
-    vfd: { n: 'the volunteer fire department', pl: ['hall'], dow: [2], hr: 19, max: 12, min: 6, act: 'at the fire drill', ok: (p, a) => a > 20 && a < 57 && p.t[TR.nerve] < 52 && p.t[TR.kind] > 40 && fitFor(p), fit: (p, a) => a < 62 && fitFor(p) },
+    vfd: { n: 'the volunteer fire department', pl: ['hall'], dow: [2], hr: 19, max: 14, min: 6, act: 'at the fire drill', ok: (p, a) => a > 20 && a < 57 && p.t[TR.nerve] < 52 && p.t[TR.kind] > 40 && fitFor(p), fit: (p, a) => a < 62 && fitFor(p) },
     lodge: { n: 'the Lodge', pl: ['hall'], dow: [4], hr: 19, first: 1, max: 14, act: 'at the Lodge', ok: (p, a) => a > 30 && p.sex === 'm' && p.t[TR.trad] > 52 && p.rep > 0 },
     choir: { n: 'the church choir', pl: ['church'], dow: [0], hr: 9, max: 12, act: 'at choir practice', ok: (p, a) => a > 13 && p.hb && p.hb.sing > 20 && p.t[TR.faith] > 38 && ST.cgOf(p) !== 1 },
     league: { n: 'Little League', pl: ['park'], dow: [6], hr: 10, mo: [5, 6], max: 14, min: 6, act: 'at the Little League game', ok: (p, a) => a >= 8 && a < 12.6 }
@@ -299,8 +299,10 @@
     // Doctor and hospital bills while someone is seriously ill (S7-B, R41: ST.medBill, sim10.js), unless someone in the
     // house works where there is insurance; out of the spending first, like the heat.
     const med = ST.medBill ? ST.medBill(h) : 0;
-    const spend0 = Math.max(0, inc - out) * (1 - keep) + Math.max(0, h.sav - 3000) * 0.01, bank = bk ? bk.other : 0, spend = Math.max(0, spend0 - bank - heat - fuel - med);
-    return { inc: inc, got: got, out: out, spend: spend, heat: heat, fuel: fuel, med: med, drinkers: drinkers, cut: cut, j2: j2, bank: bank, mort: mb ? bk.mort : 0, miss: bk ? bk.miss : 0, m0: h.mort, rent: rent, lord: lord, rb: rent && !lord ? 1 : 0 };
+    const spend0 = Math.max(0, inc - out) * (1 - keep) + Math.max(0, h.sav - 3000) * 0.01, bank = bk ? bk.other : 0, left = Math.max(0, spend0 - bank - heat - fuel - med);
+    // A repair to the house is paid when it is done, and the family lives on less until it is made up (S15-A, D81, sim17.js).
+    const fix = h.fix > 0 ? Math.min(h.fix, Math.round(left * 0.6)) : 0, spend = left - fix;
+    return { inc: inc, got: got, out: out, spend: spend, heat: heat, fuel: fuel, med: med, fix: fix, drinkers: drinkers, cut: cut, j2: j2, bank: bank, mort: mb ? bk.mort : 0, miss: bk ? bk.miss : 0, m0: h.mort, rent: rent, lord: lord, rb: rent && !lord ? 1 : 0 };
   };
   X.hasCond = (p, k) => { const a = p.hc; if (!a) return false; for (let i = 0; i < a.length; i++) if (a[i][0] === k) return true; return false; };
   X.risk = (p) => { if (!p.hc || !p.hc.length) return 1; let m = 1; p.hc.forEach((c) => { m += c[0] === 'heart' ? 0.6 : c[0] === 'lungs' ? 0.4 : c[0] === 'sugar' ? 0.2 : c[0] === 'bp' ? 0.15 : c[0] === 'mem' && c[2] >= 3 ? 0.6 : 0; }); return m; };
@@ -536,6 +538,7 @@
   };
   // Who owes p a favor and is still around to pay it.
   const owedBy = (p, ok) => { if (!p.fv) return null; for (const k in p.fv) { const o = P(+k); if (p.fv[k] > 0 && here(o) && (!ok || ok(o))) return o; } return null; };
+  X.owedBy = owedBy;
 
   // Somewhere to be: a lonely person becomes a regular at the counter or on a bar stool.
   function regular(p, a) {
@@ -752,10 +755,12 @@
   }
   function house(h, ad, book) {
     const T = ST.T, pl = T.L[h.pl]; if (!pl || (pl.k !== 'home' && pl.k !== 'farm')) return;
+    const house1 = pl.k === 'home';
     if (pl.cd == null) ST.kset(pl, 'cd').cd = 60 + ri(40);
     // (S3 review, R50: a house over 50 years old wears a third faster; a rented one wears faster than before, so a
     // landlord who puts repairs off shows.)
-    ST.kset(pl, 'cd').cd = r1(Math.max(0, pl.cd - (h.own ? 0.22 + rnd() * 0.2 : 0.18) * (pl.b && ST.C.day - pl.b > 18262 ? 1.3 : 1)));
+    // (S15-A, D81: a house in town wears by its parts, ST.houseMonth, sim17.js; what is left here is a farmhouse.)
+    if (!house1) ST.kset(pl, 'cd').cd = r1(Math.max(0, pl.cd - (h.own ? 0.22 + rnd() * 0.2 : 0.18) * (pl.b && ST.C.day - pl.b > 18262 ? 1.3 : 1)));
     // An owner over 72 with nobody handy at home, or one drinking hard, puts the repairs off (S3 review, R50): only once
     // the house is under 30, and then seldom; an old owner without much put by (under 20,000) waits on family or a
     // neighbour.
@@ -763,22 +768,16 @@
     if (h.own && pl.k === 'home') { const tx = X.value(pl) * 0.0165 * T.bud.rate / 12; ST.mv('h', h, 't', null, tx, 'proptax'); if (book) book.tax += tx; }
     // A rented house pays its tax too, from whoever owns it (S3-B, R48): the landlord, or the bank (from its tally).
     else if (!h.own && pl.k === 'home' && ST.lordHH) { const tx = X.value(pl) * 0.0165 * T.bud.rate / 12, lh = ST.lordHH(pl, h); if (lh) ST.mv('h', lh, 't', null, tx, 'proptax'); else { ST.mv('in', null, 't', null, tx, 'proptax'); ST.bankIn(-tx); } if (book) book.tax += tx; }
+    if (house1) { ST.houseMonth(h, pl, ad); if (h.own && ad && pl.cd < 15 && age(ad) > 75) ST.rundown(h, pl, ad); return; } // (S3-C, R50: the last)
     // (A family with under 15,000 put by lets it go to 35 before spending on it.)
     if (h.own && pl.cd < (slow ? 30 : h.sav < 15000 ? 35 : 55) && h.sav > (slow && age(ad) > 72 ? 20000 : 7000) && ch(slow ? 0.03 : 0.08)) {
       const handy = h.m.some((id) => P(id).hb && P(id).hb.wood > 55), cost = Math.round((2500 + ri(4) * 500) * (handy ? 0.55 : 1)), hw = find('hardware');
       ST.mv('h', h, 'out', null, cost, 'repairs'); if (hw) { ST.mv('in', null, 'b', hw, cost * 0.45, 'repairs'); ST.kset(hw.biz, 'rin').rin = (hw.biz.rin || 0) + Math.round(cost * 0.45); X.shopIn(hw, cost * 0.45); } else T.leak += cost * 0.45; ST.kset(pl, 'cd').cd = Math.min(100, pl.cd + 30);
       if (ad && ch(0.5)) mom([ad.id], pick(['{0} put a new roof on the house.', '{0} rebuilt the front porch' + (handy ? ' with {0h} own two hands.' : '.'), '{0} had the house painted. It was time.']), 'money', { p: pl.i });
-    } else if (h.own && pl.k === 'home' && ad && ST.oldFix && age(ad) > 75 && pl.cd < 55 && h.sav <= 20000 && !h.m.some((id) => P(id).hb && P(id).hb.wood > 40) && ch(0.04)) {
-      // An owner over 75 with little money and no hands for it: family or a neighbour may do it, or nobody (S3-C, R50).
-      ST.oldFix(h, pl, ad);
-    } else if (!h.own && pl.k === 'home' && ST.lordFix && pl.cd < 55) {
-      // A rented house: the landlord fixes it, or doesn't (S3-B, R48).
-      ST.lordFix(h, pl, (cost) => { const hw = find('hardware'); if (hw) { ST.mv('in', null, 'b', hw, cost * 0.45, 'repairs'); ST.kset(hw.biz, 'rin').rin = (hw.biz.rin || 0) + Math.round(cost * 0.45); X.shopIn(hw, cost * 0.45); } else T.leak += cost * 0.45; });
     } else if (pl.cd < 30 && ad && ad.fv && ch(0.05)) {
       const o = owedBy(ad, (x) => x.hh !== h.i && x.hb && (x.hb.wood > 40 || x.hb.engine > 40) && age(x) < 70);
       if (o) { ST.kset(pl, 'cd').cd = Math.min(100, pl.cd + 25); X.callIn(ad, o, 'came over with a ladder and fixed the roof', []); }
     } else if (pl.cd < 22 && ad && ch(0.05)) { h.ten = clamp(h.ten + 6, 0, 100); mom([ad.id], '{0} put a bucket under the leak in the kitchen again.', 'money', { s: 1 }); }
-    if (h.own && pl.k === 'home' && ad && ST.rundown && pl.cd < 15 && age(ad) > 75) ST.rundown(h, pl, ad); // (S3-C, R50)
   }
   function loans(h, ad) {
     const T = ST.T, C = ST.C;
@@ -834,7 +833,7 @@
         if (gplace(g) < 0 && !d.home) return;
         if (g.m.length < d.max && ch(0.3)) {
           const cands = live.filter((p) => g.m.indexOf(p.id) < 0 && d.ok(p, age(p)) && !(p.low) && p.rep > -25);
-          if (cands.length) { const lead = P(g.lead), c = ranked(cands, (x) => (lead ? ST.aff(lead, x) : 0), 28)[0]; if (!lead || ST.aff(lead, c) > -20) { joinG(g, c); if (d.priv) X.aaJoin(g, c); else if (!(k === 'vfd' && torch(g, c)) && k !== 'league' && ch(0.4)) mom([c.id], '{0} started turning up at ' + d.n + '.', 'town'); } } // (a private circle, the Tuesday meeting, S7-A: no public moment; sim10.js)
+          if (cands.length) { const lead = P(g.lead), c = ranked(cands, (x) => (lead ? ST.aff(lead, x) : 0), 28)[0]; if (!lead || ST.aff(lead, c) > -20) { joinG(g, c); if (d.priv) X.aaJoin(g, c); else if (k === 'vfd') { if (!torch(g, c)) ST.vfdJoin(g, c); } else if (k !== 'league' && ch(0.4)) mom([c.id], '{0} started turning up at ' + d.n + '.', 'town'); } } // (a private circle, the Tuesday meeting, S7-A: no public moment; sim10.js)
         }
         // Someone is quietly no longer invited.
         if (k !== 'league' && k !== 'vfd' && !d.priv && ch(0.1)) {
@@ -919,11 +918,13 @@
   // Does the fire department get there in time?
   X.fireCall = (l, e) => {
     const g = X.group('vfd'); if (!g || g.m.length < 6) return false;
-    const ms = g.m.map(P).filter(here); if (!ch(0.25 + ms.length * 0.035 + Math.min(0.06, (g.pan || 0) * 0.006))) return false;
+    // (S15-A, D95: only the ones who came count, and how long the first truck took, x.t from ST.fireBell; before, everyone on the roll.)
+    const all = g.m.map(P).filter(here), fe = ST.T.ei[e], ids = ST.fireCame(l, fe), ms = ids.length ? ids.map(P) : all;
+    if (!ch(ST.fireOdds(fe, Math.min(0.06, (g.pan || 0) * 0.006)))) return false;
     const hero = pick(ms); hero.rep = clamp(hero.rep + 8, -100, 100);
     ev('saved', g.lead !== hero.id && g.lead >= 0 && P(g.lead) && !P(g.lead).d ? [hero.id, g.lead] : [hero.id], { m: 2, c: [e], p: l.i, x: { n: ms.length }, f: 2 });
-    (l.k === 'home' ? l.hh.map((i) => ST.T.H[i]) : []).forEach((h) => { ST.mv('h', h, 'out', null, 1500, 'disaster'); h.m.map(P).forEach((p) => { ms.forEach((m) => { if (m !== p) ST.bump1(p, m, 6, 6); }); }); });
-    if (l.biz && l.biz.cash != null) { ST.mv('b', l, 'out', null, 3000, 'disaster'); X.dbAdd(l, 'o', 3000); }
+    (l.k === 'home' ? l.hh.map((i) => ST.T.H[i]) : []).forEach((h) => { ST.mv('h', h, 'out', null, ST.burned(e, 1500), 'disaster'); h.m.map(P).forEach((p) => { ms.forEach((m) => { if (m !== p) ST.bump1(p, m, 6, 6); }); }); });
+    if (l.biz && l.biz.cash != null) { const n = ST.burned(e, 3000); ST.mv('b', l, 'out', null, n, 'disaster'); X.dbAdd(l, 'o', n); }
     return true;
   };
 
@@ -1315,12 +1316,12 @@
     const pool = fresh.length ? fresh : lots.length ? lots : creek; if (!pool.length) return;
     const l = pool[ri(pool.length)], r = (T.roads || []).find((x) => x.n === l.st);
     // A burned-out shell on the lot is cleared first (S1.2-C, the law p-ruin: a new house went up on a ruin, which stayed one).
-    ST.kdel(l, 'ruin'); ST.kdel(l, 'nick'); l.k = 'home'; ST.placesChanged(); l.b = C.day; l.hh = []; l.was = []; ST.kdel(l, 'wy'); ST.kdel(l, 'mk'); l.ab = 0; l.own = -1; l.v = C.day; ST.kset(l, 'cd').cd = 92 + ri(8);
+    ST.kdel(l, 'ruin'); ST.kdel(l, 'nick'); ST.lotIs(l, 'home'); ST.placesChanged(); l.b = C.day; l.hh = []; l.was = []; ST.kdel(l, 'wy'); ST.kdel(l, 'mk'); l.ab = 0; l.own = -1; l.v = C.day; ST.newHouse(l); ST.kset(l, 'cd').cd = 92 + ri(8);
     ev('newhouse', [], { m: 2, p: l.i, c: [r && r.ev != null ? r.ev : l.z === 'creek' ? T.flags.levee : lastFill()], x: { st: l.st } });
   }
   function streets() {
     const T = ST.T, C = ST.C, by = {};
-    T.L.forEach((l) => { if (l.k !== 'home') { return; } const s = by[l.st] = by[l.st] || [0, 0]; s[0]++; if (!l.hh.length) { s[1]++; if (l.cd != null) ST.kset(l, 'cd').cd = Math.max(0, l.cd - 4); } });
+    T.L.forEach((l) => { if (l.k !== 'home') { return; } const s = by[l.st] = by[l.st] || [0, 0]; s[0]++; if (!l.hh.length) { s[1]++; ST.houseCatchUp(l, C.day); /* (a year of weather with nobody in it, S15-A, D110) */ } });
     ST.kset(T, 'emp').emp = T.emp || {};
     Object.keys(by).forEach((st) => { const s = by[st]; if (s[0] >= 6 && s[1] / s[0] >= 0.5 && (!T.emp[st] || C.y - T.emp[st] > 12)) { T.emp[st] = C.y; ev('emptied', [], { m: 2, x: { st: st, n: s[1], of: s[0] }, f: -2 }); } });
     // What houses are worth follows how the town is doing.

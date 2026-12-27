@@ -528,17 +528,6 @@
     if (v.evb >= 0 && v.evb === c.hh) return -15;
     const vh = HH(v); return vh && !vh.own && vh.pl >= 0 && X.lordOf(ST.T.L[vh.pl]) === c.hh ? -8 : 0;
   };
-  // A landlord's month for a rented house (house(), sim4.js): a kind or sharp landlord fixes what wears out; the bank
-  // does about half the time; a repair put off sours the house (tension +5).
-  ST.lordFix = (h, pl, hwPay) => {
-    const T = ST.T, o = X.lordOf(pl), lh = o >= 0 && o !== h.i ? T.H[o] : null, lord = lh ? ST.adults(lh)[0] : null;
-    if (pl.cd >= 55 || !ch(0.08)) return;
-    const cost = 2500 + ri(4) * 500;
-    const fix = lord ? lh.sav > cost + 2000 && ch((lord.t[TR.kind] + lord.t[TR.wit]) / 200) : o === -2 && ch(0.35); // (the bank: 0.5 before the S3 review)
-    if (!fix) { h.ten = clamp(h.ten + 5, 0, 100); return; }
-    if (lh) ST.mv('h', lh, 'out', null, cost, 'repairs'); else bankIn(-cost);
-    hwPay(cost); ST.kset(pl, 'cd').cd = Math.min(100, pl.cd + 30);
-  };
   // Houses a family owns and rents out (or holds empty), for the person page: [street, ...].
   ST.rentals = (h) => { const T = ST.T, out = []; for (let i = 0; i < T.L.length; i++) { const l = T.L[i]; if (l.k === 'home' && l.lord === h.i && l.own !== h.i && X.lordOf(l) === h.i) out.push(l); } return out; };
   // A shop's loan from the bank: at the start, or to carry it through a bad stretch. The money goes into the till; the
@@ -571,8 +560,8 @@
   // A fire at a house (sim3.js fire()): the house is picked with one roll, the more run-down the likelier (101 - cd,
   // so a house just fixed up can still burn). The town's fires come as often as before.
   // (S3 review: weighted by the square, so a house at 30 is four times as likely as one at 65; the plain 100 - cd hardly
-  // told them apart.)
-  const fw = (l) => { const v = 101 - cdOf(l); return v * v; };
+  // told them apart. S15-A: a house getting by on space heaters, or on wiring over 40 years old, a little more: ST.fireLean.)
+  const fw = (l) => { const v = 101 - cdOf(l); return v * v * ST.fireLean(l); };
   ST.firePick = (homes) => {
     if (!homes.length) return null;
     let tot = 0; for (let i = 0; i < homes.length; i++) tot += fw(homes[i]);
@@ -580,8 +569,6 @@
     for (let i = 0; i < homes.length; i++) { r -= fw(homes[i]); if (r < 0) return homes[i]; }
     return homes[homes.length - 1];
   };
-  // How it started: old wiring or a space heater only in a house that has gone downhill (cd under 35).
-  ST.fireCause = (l) => (l.k === 'home' && l.cd != null ? (l.cd < 35 ? ST.pick(['old wiring', 'a space heater']) : ST.pick(['a kitchen fire', 'a lightning strike'])) : null);
   // Heat in the three cold months (X.hhMoney, sim4.js): 60 a month and 2 more for every point the house is run down.
   // It comes out of the month's spending first (S3-B's rule), then out of savings.
   ST.heatBill = (pl, day) => {
@@ -599,7 +586,7 @@
     // (It cites the widowing, else the household's last kept event: a house let go has a reason on record.)
     const cz = ad.wid != null && P(ad.wid) && T.ei[P(ad.wid).dEv] ? P(ad.wid).dEv : lastHH(T, h); if (!(cz > 0)) return false;
     const e = ev('help', [o.id, ad.id], { m: 1, p: pl.i, c: [cz], x: { k: 'house' } });
-    X.owe(o, ad, e); ST.kset(pl, 'cd').cd = Math.min(100, pl.cd + 25);
+    X.owe(o, ad, e);
     return true;
   };
   // The house gets away from them (cd under 15, the owner over 75): written down once, citing the widowing or the
@@ -635,7 +622,7 @@
     for (let i = 0; i < T.L.length; i++) {
       const l = T.L[i]; if (l.k !== 'home' || l.st !== is.st || !(l.cd < 30) || !l.hh.length) continue;
       const h = T.H[l.hh[0]];
-      if (h.sav > 4000) { ST.mv('h', h, 'out', null, 2500, 'repairs'); if (hw && hw.biz && !hw.biz.closed) { ST.mv('in', null, 'b', hw, 1125, 'repairs'); X.shopIn(hw, 1125); } ST.kset(l, 'cd').cd = Math.min(100, l.cd + 30); }
+      if (h.sav > 4000) { ST.mv('h', h, 'out', null, 2500, 'repairs'); if (hw && hw.biz && !hw.biz.closed) { ST.mv('in', null, 'b', hw, 1125, 'repairs'); X.shopIn(hw, 1125); } ST.houseRedo(l, 2); }
       else h.ten = clamp(h.ten + 10, 0, 100);
     }
     ST.todo(ST.C.day + 1800, 'unflag', { flag: 'eyesore' });
@@ -673,10 +660,10 @@
     return best ? { off: bv, mk: best } : null;
   };
   // What a house is worth (X.value, sim4.js) after its marks and its street: a dark mark takes up to 30% off, a street
-  // under 30 another 10%.
+  // under 30 another 10%, and each part broken and left (S15-A) 3%.
   ST.valueF = (l) => {
     const T = ST.T, s = T.sts && l.st ? T.sts[l.st] : null, d = l.mk ? ST.darkMark(l) : null;
-    return (s && s.cd < 30 ? 0.9 : 1) * (l.fl ? ST.floodF(l) : 1) * (d ? 1 - Math.min(0.3, d.off) : 1);
+    return (s && s.cd < 30 ? 0.9 : 1) * (l.br ? 1 - 0.03 * Math.min(4, l.br.length) : 1) /* (parts broken and left, S15-A) */ * (l.fl ? ST.floodF(l) : 1) * (d ? 1 - Math.min(0.3, d.off) : 1);
   };
   // Children growing up in a house leave pencil marks on a doorframe: one mark a family, with every child counted on it.
   function heights(T) {

@@ -3621,6 +3621,37 @@ ST.GUIDE.forEach((c, i) => draw('guide ' + c[0], () => UI.guide(A), () => { V.ar
   } catch (e) { bad('broke: ' + e.stack.split('\n').slice(0, 3).join(' | ')); } finally { Object.assign(ST, dice); ST.T = T0; ST.C = C0; W.use(H.A); W.cache.clear(); Z.clear(); }
   if (ST.pack() !== before0) bad('the checks changed the town');
 }
+// S15-A (D81, D95): the house and its parts, the cold snap, a repair on the money card, the siren, a trip for a part.
+{
+  const bad = (w, t) => { fails++; console.log('FAIL S15-A: ' + w + (t ? ': ' + String(t).slice(0, 260) : '')); }, W = ST.W, Z = ST.Z, X = ST.X, D = ST.D, T0 = ST.T, C0 = ST.C, before0 = ST.pack();
+  const dice = { rnd: ST.rnd, ri: ST.ri, pick: ST.pick, ch: ST.ch }, txt = (h) => String(h).replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ');
+  try {
+    const T1 = ST.unpack(KIDS[7]); for (let i = 0; i < 20; i++) ST.stepDay(); const HB = DA.harness(ST, T1, { quiet: true }), day = T1.day, V = HB.V; W.use(HB.A); W.cache.clear(); Z.clear();
+    const homes = T1.L.filter((l) => l.k === 'home' && l.hh.length), ad = (l) => ST.adults(T1.H[l.hh[0]])[0], mk = (k, w, x, p, c, m) => T1.ei[X.hold(ST.ev(k, w, { m: m || 1, p: p, h: 19, c: c, x: x }))], made = [], F = [T1.foundEv];
+    const cs = mk('coldsnap', [], { t: 4, n: 3, p: 1 }, -1, []), cs2 = mk('coldsnap', [], { t: -7 }, -1, []); cs2.d = day - 30; made.push(cs, cs2);
+    homes.slice(0, 21).forEach((l, i) => { const p = ad(l), pt = i % 7, a = mk('partfail', [p.id], i < 7 ? { pt: pt, y: l.pt[pt], sn: pt === 1 || pt === 3 ? 2 : undefined } : i < 14 ? { pt: pt, y: l.yb, o: 1 } : { pt: pt, y: l.pt[pt], mt: 1 }, l.i, pt === 1 ? [cs.i] : F); made.push(a); made.push(mk('leftbroken', i >= 14 && i % 2 ? [p.id, ad(homes[30]).id] : [p.id], i < 7 ? { pt: pt } : i < 14 ? { pt: pt, sl: 1 } : { pt: pt, ld: 1 }, l.i, [a.i])); if (i < 4) ST.kset(l, 'br').br = [[pt, day - 3, a.i, 1]]; });
+    made.push(mk('vfdjoin', [ad(homes[5]).id], { f: 1 }, homes[5].i, F), mk('loan', [ad(homes[30]).id, ad(homes[6]).id], { amt: 2400, bank: 1, pt: 0 }, homes[6].i, F, 2));
+    const f1 = mk('fire', [ad(homes[7]).id], { cause: 'old wiring', wy: 52, name: '', saved: 1, t: [14, 9, 14, 65], dm: 1500 }, homes[7].i, F, 3), f2 = mk('fire', [ad(homes[1]).id], { cause: 'a space heater', name: '', t: [58, 0, 13, 133], dm: 9200 }, homes[1].i, [made[4].i], 3); f1.h = 2; made.push(f1, f2);
+    const hh = T1.H[homes[8].hh[0]]; ST.kset(hh, 'fix').fix = 900; const pe = mk('partfail', [ad(homes[9]).id], { pt: 3, y: 1960 }, homes[9].i, F); pe.d = day - 3; T1.E.sort((a, b) => a.d - b.d || a.i - b.i);
+    T1.wx = Object.assign({}, T1.wx, { lo: 3 }); T1.min = 13 * 60; Z.clear(); W.cache.clear();
+    const pk = ST.pack(); Object.keys(dice).forEach((k) => { ST[k] = () => { throw new Error('drawing rolled ST.' + k); }; });
+    made.forEach((e) => {
+      const t = ST.text(e), hd = W.headline(e); if (t === e.k || !ST.CATMAP[e.k] || /undefined|NaN|null| ,|\.\.|  |\{/.test(t + hd) || W.adult(t) !== t) bad(e.k + ' reads', t + ' / ' + hd); if (process.env.S15) console.log(t + ' / ' + hd);
+      const pg = txt(HB.draw('event ' + e.k, () => HB.UI.event(HB.A), () => { V.arg = e.i; })); e.w.forEach((i) => { if (/undefined|NaN/.test(JSON.stringify(ST.diary(P(i), day, HB.now())))) bad('the diary on ' + e.k); });
+      if (!(W.catchSay({ kind: 'one', e: e, evs: [e], key: 'x' + e.i, head: '' }, HB.A) || {}).text) bad('Roger has nothing for ' + e.k); if (e.k !== 'loan' && (e.k === 'partfail' || e.k === 'leftbroken') === !!ST.printable(e)) bad(e.k + ' in the paper');
+      if (e === f1 && !/The siren went at 2:14 am\. Nine of fourteen made it\. Out at 3:05 am\./.test(pg)) bad('the siren', pg); if (e === f2 && !/None of thirteen made it\. Out at 9:13 pm/.test(pg)) bad('nobody came', pg); });
+    if (!/wiring 52 years old/.test(ST.text(f1)) || !/space heater\. The furnace had been out since /.test(ST.text(f2))) bad('why it burned', ST.text(f1) + ST.text(f2));
+    const page = (l) => txt(HB.draw('place ' + l.k, () => HB.UI.place(HB.A), () => { V.arg = l.i; V.tab = null; })); let n = 0;
+    homes.concat(T1.L.filter((l) => l.k === 'home' && !l.hh.length)).forEach((l) => { const t = page(l), h = ST.house(l); n++; if (/undefined|NaN/.test(t) || t.indexOf('Built in ' + h.yb) < 0 || !D.PARTS.every((p) => t.indexOf(p[0].replace(/^./, (c) => c.toUpperCase())) >= 0)) bad('the house at ' + l.st, t); if (JSON.stringify(h) !== JSON.stringify(ST.house(l)) || h.beds < 2 || h.beds > 6) bad('its bedrooms', h.beds); });
+    if (!/Leaking/.test(page(homes[0]))) bad('a leaking roof does not show', page(homes[0])); if (!/Making up for a repair/.test(txt(HB.draw('hh', () => HB.UI.hh(HB.A), () => { V.arg = hh.i; })))) bad('the repair is not on the money card');
+    if (!/Cold snap: three furnaces and one pipe gone so far/.test(txt(HB.draw('town', () => HB.UI.town(HB.A), () => { V.arg = null; })))) bad('Today does not say the cold snap');
+    let er = 0; for (let d = day - 6; d <= day; d++) { const o = Z.errands(T1, d); for (const id in o.by) o.by[id].forEach((x) => { if (x[2] === 'part') { er++; if (!/^at the hardware store about the (roof|furnace|wiring|plumbing|paint|porch|windows)$/.test(Z.erAct(x))) bad('the errand reads', Z.erAct(x)); } }); }
+    if (ST.pack() !== pk) bad('drawing changed the town'); fails += HB.fails; drawn += HB.drawn; HB.bad.slice(0, 6).forEach((x) => console.log(x)); console.log('S15-A: ' + n + ' houses and their parts, ' + made.length + ' events, ' + er + ' trips for a part.');
+    // An empty house is as worn looked at every year as looked at once.
+    Object.assign(ST, dice); { const l = homes[2], a = ST.emptyHouse(l, day), b = ST.emptyHouse(l, day); for (let y = 1; y <= 9; y++) X.catchUp(a, day + y * 365, ST.emptyYear, 365, null); X.catchUp(b, day + 9 * 365, ST.emptyYear, 365, null); if (JSON.stringify([a.br, a.cd]) !== JSON.stringify([b.br, b.cd])) bad('an empty house depends on who looks', JSON.stringify([a, b])); }
+  } catch (e) { bad('broke: ' + e.stack.split('\n').slice(0, 3).join(' | ')); } finally { Object.assign(ST, dice); ST.T = T0; ST.C = C0; W.use(H.A); W.cache.clear(); Z.clear(); }
+  if (ST.pack() !== before0) bad('the checks changed the town');
+}
 fails += H.fails; drawn += H.drawn;
 console.log(drawn + ' screens drawn.');
 if (fails) { console.log(fails + ' problems'); process.exit(1); }

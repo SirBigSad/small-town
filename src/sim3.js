@@ -108,7 +108,7 @@
       const back = [];
       (h1 ? [h1] : l.hh.slice().map((id) => T.H[id])).forEach((h) => {
         const sp = T.ei[e] && T.ei[e].x && T.ei[e].x.sp; // seen early (S4-B, D2): half the damage, and less danger
-        ST.mv('h', h, 'out', null, (h1 ? 3000 : 9000) * (sp ? 0.5 : 1), 'disaster'); h.m.map(P).forEach((p) => ST.mem(p, e, -3)); if (!sp && ST.photosLost) ST.photosLost('h' + h.i, e); // (S11-C)
+        ST.mv('h', h, 'out', null, what === 'fire' ? ST.burned(e, h1 ? 3000 : 9000) : (h1 ? 3000 : 9000) * (sp ? 0.5 : 1), 'disaster'); h.m.map(P).forEach((p) => ST.mem(p, e, -3)); if (!sp && ST.photosLost) ST.photosLost('h' + h.i, e); // (S11-C)
         if (deadly && ch(sp ? 0.075 : 0.15)) { const v = P(pick(h.m)); ST.die(v, what === 'fire' ? 'the fire' : 'the tornado', [e]); if (!h.m.length) return; }
         if (h.gone) return;
         const head = ST.adults(h)[0] || P(h.m[0]), rebuild = !h1 && h.own && h.sav > -4000, fam = h.m.slice();
@@ -133,9 +133,9 @@
         if (stay) { back.push(h.i); ST.todo(C.day + 120 + ri(121), 'rebuild', Object.assign({ h: h.i, l: l.i, ev: d }, stay)); }
         else if (where === 'house' || where === 'motel') { ST.kset(h, 'tmp').tmp = 1; h.own = 0; back.push(h.i); ST.todo(C.day + 120 + ri(121), 'rebuild', { h: h.i, l: l.i, ev: d }); }
       });
-      if (!h1 && !l.hh.length) { l.k = 'lot'; l.own = -1; l.b = 0; l.v = 0; ST.kdel(l, 'sale'); ST.kdel(l, 'sold'); ST.kset(l, 'ruin').ruin = { d: C.day, ev: e }; if (back.length) l.ruin.h = back; ST.nickLot(l, T.ei[e].k === 'tornado' ? 'storm' : 'burned'); ST.placesChanged(); }
+      if (!h1 && !l.hh.length) { ST.lotIs(l, 'lot'); l.own = -1; l.b = 0; l.v = 0; ST.kdel(l, 'sale'); ST.kdel(l, 'sold'); ST.kset(l, 'ruin').ruin = { d: C.day, ev: e }; if (back.length) l.ruin.h = back; ST.nickLot(l, T.ei[e].k === 'tornado' ? 'storm' : 'burned'); ST.placesChanged(); }
     } else if (l.biz) {
-      ST.mv('b', l, 'out', null, 18000, 'disaster'); ST.X.dbAdd(l, 'o', 18000);
+      const lost = what === 'fire' ? ST.burned(e, 18000) : 18000; ST.mv('b', l, 'out', null, lost, 'disaster'); ST.X.dbAdd(l, 'o', lost);
       if (l.biz.cash < -6000) ST.closeBiz(l, [e], what);
     }
   }
@@ -194,6 +194,7 @@
     if (h1) {
       const e = ev('trailerfire', who.length ? who : h1.m.slice(), { m: 3, p: l.i, c: [cev], x: { cause: cause0 }, h: ri(24), f: -3 });
       ST.X.caseOpen('cook', e, cook ? cook.id : -1, -1, l.i);
+      ST.fireBell(l, e);
       if (ST.X.fireCall(l, e)) { T.ei[e].x.saved = 1; return; }
       ruin(l, e, 'fire', ch(0.5), h1);
       if (!h1.gone && h1.m.length) ST.todo(ST.C.day + 9, 'fundraiser', { ev: e, hh: [h1.i] });
@@ -201,13 +202,15 @@
     }
     const foe = owner ? ST.feuds(owner).map((id) => P(+id)).filter(here)[0] : null;
     const insured = l.biz && l.biz.red >= 4 && owner && ch(0.3);
-    // (S3-C, R50: old wiring or a space heater only in a house gone downhill; ST.fireCause, sim7.js.)
+    // (S15-A, D95: what started it comes from the house itself, ST.fireWhy, sim17.js.)
     const dry = T.dr && ST.dryY(T) === ST.C.y && ST.C.m >= 5 && ST.C.m <= 9 && (l.k === 'home' || l.k === 'farm') && ch(0.5); // a grass fire in a drought (S10-A, R72)
-    const cause = insured || (foe && ch(0.35)) ? 'suspicious' : dry ? 'a grass fire' : (ST.fireCause && ST.fireCause(l)) || pick(['old wiring', 'a kitchen fire', 'a lightning strike', 'a space heater', 'a chimney fire']);
-    const fx = { cause: cause, name: l.n || '' }; if (l.k === 'home' && l.cd != null) fx.cd = Math.floor(l.cd); // (floor: 34.6 is under 35, as ST.fireCause read it)
-    const e = ev('fire', who, { m: l.k === 'home' ? 3 : 4, p: l.i, c: cause === 'a grass fire' ? [ST.dryEv(T)] : [], x: fx, h: ST.TEST.fireHr != null ? ST.TEST.fireHr : ri(24), f: -3 }); // (ST.TEST.fireHr: tests/real.js's forced night fire)
+    const why = insured || (foe && ch(0.35)) || dry ? null : ST.fireWhy(l), cause = why ? why.k : dry && !insured ? 'a grass fire' : 'suspicious';
+    const fx = { cause: cause, name: l.n || '' }; if (l.k === 'home' && l.cd != null) fx.cd = Math.floor(l.cd);
+    if (why && why.wy) fx.wy = why.wy;
+    const e = ev('fire', who, { m: l.k === 'home' ? 3 : 4, p: l.i, c: cause === 'a grass fire' ? [ST.dryEv(T)] : why ? why.c : [], x: fx, h: ST.TEST.fireHr != null ? ST.TEST.fireHr : ri(24), f: -3 }); // (ST.TEST.fireHr: tests/real.js's forced night fire)
     // A fire in the small hours next to someone awake (S4-B, D2: the night shift, a baby, grief) is seen early: half the loss.
     if (ST.spotFire) ST.spotFire(l, e);
+    ST.fireBell(l, e); // who the siren brings, and how fast (S15-A, D95, sim17.js)
     if (cause === 'suspicious' && foe && !insured) { const r = ST.rumor('arson', [foe.id], e, who, { unproven: 1 }); who.forEach((id) => { ST.bump1(P(id), foe, -30, -40); }); r.pub = 0; }
     if (cause === 'suspicious') ST.X.caseOpen('arson', e, insured ? owner.id : ch(0.5) ? foe.id : -1, insured ? -1 : owner ? owner.id : -1, l.i);
     if (ST.X.fireCall(l, e)) { T.ei[e].x.saved = 1; return; }
@@ -487,6 +490,7 @@
       // Rent to a landlord in town goes to their household; the bank's loans are paid (S3-B, sim7.js).
       const rent = mo.lord ? mo.rent : 0;
       ST.mvSet('h', h, Math.round(h.sav + mo.inc - mo.got - (mo.out - rent) - mo.spend - bill - mo.bank - mo.heat - mo.fuel - mo.med), 'round', mo.inc - mo.got, 'income', -(mo.out - rent), 'costs', -mo.spend, 'spending', -bill, 'bill', -mo.bank, 'loanpay', -mo.heat, 'heat', -mo.fuel, 'fuel', -mo.med, 'medbills');
+      if (mo.fix) { h.fix -= mo.fix; if (!(h.fix > 0)) ST.kdel(h, 'fix'); } // (what a repair took out of the savings, put back out of the spending, S15-A)
       if (rent) ST.mv('h', h, 'h', mo.lord, rent, 'rent');
       ST.bankPaid(h, mo);
       // Savings past $60,000 (1990 dollars): half of what is over goes to the bank in Milford and to taxes (S1.2-C, a real flow).
@@ -551,7 +555,7 @@
     if (best) return [best.k, best.i];
     return h.why.broke != null && T.ei[h.why.broke] ? ['broke', h.why.broke] : null;
   }
-  const BILLS = ['the furnace gave out', 'the transmission went', 'a hospital bill came', 'the roof started leaking', 'the well pump quit', 'a tooth could not wait', 'the water heater burst'];
+  const BILLS = ['the transmission went', 'a hospital bill came', 'the well pump quit', 'a tooth could not wait', 'the water heater burst'];
   // Somebody in a tight household takes on a second job: more money, less sleep.
   const J2 = ['nights cleaning offices in Milford', 'weekends at the lumberyard in Milford', 'a paper route before dawn', 'nights at the truck stop out on the highway', 'Saturdays loading feed at the co-op', 'a weekend delivery route'];
   function secondJob(h, ad) {
@@ -931,7 +935,7 @@
       if (l.ruin && !l.ruin.h && C.day - l.ruin.d > 730) ST.kdel(l, 'ruin'); // the burned shell is cleared away after two years
       if (l.k !== 'home' || l.hh.length) return;
       if (!l.ab && l.v && C.day - l.v > 2600) { l.ab = C.day; }
-      else if (l.ab && C.day - l.ab > 2200) { if (l.fl) ST.nickLot(l, 'flooded'); l.k = 'lot'; l.ab = 0; l.own = -1; l.b = 0; l.was = []; ST.kdel(l, 'wy'); ST.kdel(l, 'mk'); l.v = 0; ST.placesChanged(); }
+      else if (l.ab && C.day - l.ab > 2200) { if (l.fl) ST.nickLot(l, 'flooded'); ST.lotIs(l, 'lot'); l.ab = 0; l.own = -1; l.b = 0; l.was = []; ST.kdel(l, 'wy'); ST.kdel(l, 'mk'); l.v = 0; ST.placesChanged(); }
     });
     T.P.forEach((p) => { if (p.kn && p.kn.length > 10) p.kn = p.kn.filter((i) => !T.R[i].dead); });
     if (T.flags.millClosed) leanYear();

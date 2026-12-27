@@ -320,8 +320,8 @@
   // A new late field goes at the end of its list here (one not listed still works, only slower).
   const LATE = ST.LATE = {
     T: 'wxn wxd mused mwho hhs coop seatGap vand crime emp ll noTeam lastTor gt gtSince gtEv droughtY droughtEv mapY gtNo war warY lastBliz local mergeEv dr bo'.split(' '),
-    H: 'truck hl unw truck2 fd pr pay hens mort hard j2 pg rem remTo blow under tmp ck tech'.split(' '),
-    L: 'cd wy cap biz db gr ac fam fs fh wall mk dbx ow lord sale ruin lp sold side hold hedge hgl hge corp fl bo bench chain nick hon ppr ag'.split(' '),
+    H: 'truck hl unw truck2 fd pr pay hens mort hard j2 pg rem remTo blow under tmp ck tech fix'.split(' '),
+    L: 'cd wy cap biz db gr ac fam fs fh wall mk dbx ow lord sale ruin lp sold side hold hedge hgl hge corp fl bo bench chain nick hon ppr ag yb kh pt br add sd pe'.split(' '),
     B: 'pr rin ev mkt size low sh2 shifts so dirt dev pay rz fair vd uv union ct sw rum fought notice laid cev open2 loan stk se dw tn shut short sus st sx sup sig box'.split(' ')
   };
   const ORD = Symbol('order'), LATEIN = {}, SHAPE = {};
@@ -430,7 +430,7 @@
   };
   // A lot kept for a family rebuilding after a fire or a storm (l.ruin.h) is not for sale.
   ST.emptyLot = (zone) => { const T = ST.T, c = T.L.filter((l) => l.k === 'lot' && l.z === zone && !(l.ruin && l.ruin.h)); return c.length ? pick(c) : null; };
-  ST.buildHome = (h, lot) => { ST.placesChanged(); ST.kdel(lot, 'ruin'); ST.kdel(lot, 'nick'); lot.k = 'home'; lot.b = ST.C.day; ST.kset(lot, 'cd').cd = 95; lot.hh = []; lot.was = []; ST.kdel(lot, 'wy'); ST.kdel(lot, 'mk'); lot.ab = 0; ST.settle(h, lot); h.own = 1; lot.own = h.i; }; // (a new house: no past, S3-C; new, so worth what it cost to build)
+  ST.buildHome = (h, lot) => { ST.placesChanged(); ST.kdel(lot, 'ruin'); ST.kdel(lot, 'nick'); ST.lotIs(lot, 'home'); lot.b = ST.C.day; ST.newHouse(lot); lot.hh = []; lot.was = []; ST.kdel(lot, 'wy'); ST.kdel(lot, 'mk'); lot.ab = 0; ST.settle(h, lot); h.own = 1; lot.own = h.i; }; // (a new house: no past, S3-C; new, so worth what it cost to build)
 
   // ---- places and the map
   function lots() {
@@ -448,7 +448,18 @@
     big.forEach((b) => out.push({ x: b[0], y: b[1], w: b[2], h: b[3], st: b[4] === 'mill' ? 'Main St' : b[4] === 'school' ? 'Maple St' : b[4] === 'farm' ? 'the county road' : b[4] === 'cemetery' ? 'Elm St' : 'Creek Rd', z: b[4] }));
     return out;
   }
-  ST.mkPlace = (lot, k, name) => { ST.placesChanged(); lot.k = k; lot.n = name || ''; lot.b = ST.C.day; lot.hh = lot.hh || []; lot.was = lot.was || []; return lot; };
+  // What a lot is now (S15-A, D81): every change of l.k goes through here, so l.kh, up to 4 [kind, day], says what stood
+  // there in any year (null while a lot has only ever been one thing: l.b says since when). A house that is no longer
+  // there takes its parts with it (sim17.js).
+  ST.lotIs = (l, k) => {
+    if (l.k === k) return;
+    const d = ST.C && ST.C.day != null ? ST.C.day : ST.T.day;
+    if (l.kh) l.kh.push([k, d]); else if (l.k !== 'lot') ST.kset(l, 'kh').kh = [[l.k, l.b || 0], [k, d]];
+    if (l.kh && l.kh.length > 4) l.kh.splice(0, l.kh.length - 4);
+    if (l.k === 'home') ST.noHouse(l);
+    l.k = k;
+  };
+  ST.mkPlace = (lot, k, name) => { ST.placesChanged(); ST.lotIs(lot, k); lot.n = name || ''; lot.b = ST.C.day; lot.hh = lot.hh || []; lot.was = lot.was || []; return lot; };
   ST.bizName = (type, owner, T) => {
     const b = D.BIZ[type];
     if (b.own && owner) return b.own(owner.ln);
@@ -461,7 +472,7 @@
     if (lot.n && lot.biz && lot.n !== '') lot.was.push(lot.n);
     if (lot.chain) ST.kdel(lot, 'chain'); // (a new shop is nobody's chain, S10-B)
     if (lot.biz && lot.biz.cash != null) ST.mvEnd('b', lot, 'oldshop'); // the ledger (S0.7-A): what the old shop still held leaves the books
-    lot.k = type; lot.n = type === 'mill' ? T.name.split(' ')[0] + ' Mill' : ST.bizName(type, owner, T); lot.own = owner ? owner.id : -1; lot.b = lot.b || ST.C.day; lot.ab = 0; lot.v = 0;
+    ST.lotIs(lot, type); lot.n = type === 'mill' ? T.name.split(' ')[0] + ' Mill' : ST.bizName(type, owner, T); lot.own = owner ? owner.id : -1; lot.b = lot.b || ST.C.day; lot.ab = 0; lot.v = 0;
     ST.kset(lot, 'biz').biz = ST.shape('B', { type: type, cash: cash, cap: Math.max(1, Math.round(b.cap * (type === 'mill' ? 1 : 0.6 + rnd() * 0.5))), staff: [], q: 40 + ri(50), red: 0, hist: [], open: ST.C.day, closed: 0, ord: 100 });
     ST.mvNew('b', lot, 'newshop');
     if (type === 'farm' && ST.farmName) ST.farmName(lot, owner); // whose land it is now (S9-C, R52, sim11.js)
@@ -507,7 +518,7 @@
   ST.SIM = 19;
   // The simulation files after sim4.js. Each one marks itself loaded on its last line; a town is never founded or opened
   // without all of them, because a missing file would quietly give a different town. Each stage adds its own file here.
-  ST.SIMFILES = ['sim5', 'sim6', 'sim7', 'sim8', 'sim9', 'sim10', 'sim11', 'sim12', 'sim13', 'sim14', 'sim15', 'sim16'];
+  ST.SIMFILES = ['sim5', 'sim6', 'sim7', 'sim8', 'sim9', 'sim10', 'sim11', 'sim12', 'sim13', 'sim14', 'sim15', 'sim16', 'sim17'];
   ST.simCheck = () => { for (let i = 0; i < ST.SIMFILES.length; i++) { const f = ST.SIMFILES[i]; if (!(ST.simLoaded && ST.simLoaded[f])) throw new Error('Town rules file missing: ' + f); } };
   // Every town knows the version it was founded in (T.sim), wherever it is founded (PLAN S1-0).
   ST.T = undefined; ST.C = undefined; ST.slotHit = undefined; // (ST too keeps one shape)

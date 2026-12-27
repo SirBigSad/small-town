@@ -511,7 +511,7 @@
     const nm0 = ST.plName(l), all = ST.placeHistory(l, now), cap0 = UI.lim(A, 80);
     let h = head(ST.plKind(l) + ' · ' + esc(l.st) + ' · the whole story', cap(nm0), null, nm0.length > 16);
     const fams = l.was.filter((x, i) => l.was.indexOf(x) === i);
-    if (fams.length) h += '<div class="card">' + kv(l.k === 'home' || l.k === 'farm' ? 'Families, in order' : 'Has been', esc(fams.join(' → '))) + (l.b ? kv('Standing since', ST.year(l.b)) : '') + (l.hh.length ? kv('Now', esc(l.hh.map((i) => 'the ' + ST.hhName(T.H[i]) + 's').join(', '))) : l.k === 'home' ? kv('Now', l.ab ? 'Abandoned' : 'Standing empty') : '') + '</div>';
+    if (fams.length) h += '<div class="card">' + kv(l.k === 'home' || l.k === 'farm' ? 'Families, in order' : 'Has been', esc(fams.join(' → '))) + (l.b ? kv('Standing since', l.yb || ST.year(l.b)) : '') + (l.hh.length ? kv('Now', esc(l.hh.map((i) => 'the ' + ST.hhName(T.H[i]) + 's').join(', '))) : l.k === 'home' ? kv('Now', l.ab ? 'Abandoned' : 'Standing empty') : '') + '</div>';
     if (!all.length) return h + '<div class="note">Nothing on record here.</div>';
     let y = 0;
     h += '<div class="list">' + all.slice(-cap0).map((x) => { const yy = ST.year(x.d), s = (yy !== y ? '<div class="yr">' + yy + '</div>' : ''); y = yy; const e = x.ev ? T.ei[x.ev] : null; return s + (e ? erow(e, now, true) : '<div class="erow"><span class="dot" style="background:var(--town)"></span><span class="ebody"><span class="etext">' + esc(x.t) + '</span><span class="emeta">' + ST.dateStr(x.d) + '</span></span></div>'); }).join('') + '</div>';

@@ -280,7 +280,7 @@
     if (fresh) { const tp = ST.tagPts(p, q, 5); if (tp) ST.bump1(p, q, tp, 0); }
     if (walk && wa <= ST.WALKPAL && !rel[4]) ST.walkPals(p, q);
     p.n[2] = Math.min(100, p.n[2] + 3 * mul); q.n[2] = Math.min(100, q.n[2] + 3 * mul);
-    if (d < -2.2 && a >= 14 && age(q) >= 14 && p.t[TR.temper] + q.t[TR.temper] > 105 && ch(0.05 * mul * (p.md < -30 ? 1.3 : 1) * (wk & 2 ? 1.5 : 1))) { argument(p, q); fought = 1; }
+    if (d < -2.2 && a >= 14 && age(q) >= 14 && p.t[TR.temper] + q.t[TR.temper] > 105 && ch(0.05 * mul * (p.md < -30 ? 1.3 : 1) * (p.hh === q.hh && p.hh >= 0 && ST.crowded(T.H[p.hh]) ? 1.3 : 1) * (wk & 2 ? 1.5 : 1))) { argument(p, q); fought = 1; }
     // A favor is done or not by the dice alone; following someone no longer makes them do more favors (PLAN S1-0).
     else if (d > 3.5 && a >= 16 && ch(0.03 * mul) && ch(ST.THIN.favor[ST.coarse ? 0 : 1])) { const at = talkPlace(p, q), fe = ev('favor', [p.id, q.id], { m: 1, p: at[0], h: at[1] }); ST.bump(p, q, 5, 4); ST.X.owe(p, q, fe); }
     // (S8-B, R39: two who ran with the same crowd at school pass on a little more.)
@@ -1412,7 +1412,7 @@
     let q = a < 30 ? ST.TUNE.ill.v : ST.TUNE.illo.v * Math.exp(ST.TUNE.illk.v * (a - 30));
     if (p.sex === 'm') q *= ST.tuneAt('illM', a); // men fall ill more (S7-D, Y4)
     if (a < 85) q *= medEra(ST.WY(C.y).med, ST.TUNE.illera.v); // and everyone more before medicine got better
-    q *= (1 + p.drink * 0.5) * (doc ? 1 : ST.noDoc(C.y)) * (p.grief > 150 && a > 70 ? 2 : 1) * ST.X.risk(p) * (ST.creekRisk ? ST.creekRisk(p) : 1); // (the creek below the mill, S3 review)
+    q *= (1 + p.drink * 0.5) * (doc ? 1 : ST.noDoc(C.y)) * (p.grief > 150 && a > 70 ? 2 : 1) * ST.X.risk(p) * (ST.creekRisk ? ST.creekRisk(p) : 1) * ST.coldRisk(p, C); // (a house with no heat, S15-A; the creek below the mill, S3 review)
     // Winter is hardest on the old (S5-D, Y11: D.DMO, mean 1 over the year): the sudden deaths of those over 60 come
     // more in the cold months, while a long illness starts as often in any month (it ends months later, so weighting its
     // start put its deaths in the summer, and a flat start still left them a little under a quarter in the three cold months):

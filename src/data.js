@@ -167,6 +167,12 @@
   // Sunday sales in. ST.shopDays and ST.roster (sim16.js) read it; the kinds not here keep ST.OPEN (sim5.js).
   D.HOURS = { diner: [5, 20, 126, 2], bar: [15, 25, 126, 4], grocery: [7, 20, 126, 1], hardware: [8, 17, 126, 1], garage: [8, 17, 126, 0], bakery: [6, 14, 124, 1], salon: [9, 17, 124, 0], alley: [16, 23, 126, 1], pizza: [11, 22, 126, 1],
     florist: [9, 17, 126, 0], thrift: [9, 17, 124, 0], cafe: [6, 15, 126, 1], feed: [8, 17, 126, 0], pharmacy: [9, 18, 126, 1], motel: [8, 20, 126, 3], dollar: [8, 20, 126, 3] };
+  // The parts of a house (S15-A, D81): [name, shortest and longest life in years, what a new one costs (sim dollars), how much
+  // of the house's condition hangs on it, the skill that fixes it]. The order is the order of l.pt (sim17.js).
+  D.PARTS = [['roof', 20, 25, 2400, 20, 'wood'], ['furnace', 18, 25, 1400, 14, 'engine'], ['wiring', 40, 60, 1800, 14, 'engine'], ['plumbing', 40, 60, 1600, 14, 'engine'],
+    ['paint', 7, 10, 600, 16, 'wood'], ['porch', 25, 35, 900, 10, 'wood'], ['windows', 30, 40, 1100, 12, 'wood']];
+  // What was being built in each year: [from, the kind of house, fewest and most bedrooms].
+  D.HSTYLE = [[1900, 'an old two-story', 3, 4], [1916, 'a bungalow', 2, 3], [1931, 'a Cape', 2, 3], [1946, 'a ranch', 2, 3], [1965, 'a split-level', 3, 4], [1982, 'a two-story', 3, 4], [2005, 'a two-story with a big garage', 3, 4]];
   // What is on the shelves (S14-B, D62): [key, name, the last one of it, price in 1990 dollars, sold a month in a town of 300,
   // tags]. Tags say which days empty the shelf: storm, snow, cold, heat, opener (deer season), school. es: nobody gets through a
   // storm without it. ST.shelf (sim16.js) counts them; the diner's kitchen buys by the same keys (D.MENU).

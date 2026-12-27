@@ -95,7 +95,7 @@
   X.hold = (id) => { const T = ST.T, e = id != null && id > 0 ? T.ei[id] : null; if (e) e.keep = 1; return id; };
   // The kinds that may start a chain with no cause of their own. tests/real.js holds the same list (ROOTS).
   ST.ROOTKINDS = ['editorial', 'millshift', 'worldday', 'lockdown', 'draftnight', 'gasprices', 'bigbox', 'recordwx', 'snowday', 'heatwave', 'icestorm', 'thanks', 'opener',
-    'shutdown', 'decoration', 'firsttv', 'pit', 'jubilee', 'cutback', 'stranger', 'bday', 'summerjob', 'bankbought', 'windfall', 'hens', 'craze', 'wander', 'derby', 'project', 'fairqueen'];
+    'shutdown', 'decoration', 'firsttv', 'pit', 'jubilee', 'cutback', 'stranger', 'bday', 'summerjob', 'bankbought', 'windfall', 'hens', 'craze', 'wander', 'derby', 'project', 'fairqueen', 'coldsnap'];
   // Multipliers the forced tests in tests/real.js set for a moment. Always empty in the app: the simulation reads (ST.TEST.k || 1).
   ST.TEST = {};
 

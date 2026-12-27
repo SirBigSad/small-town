@@ -202,6 +202,7 @@
     // The search (S8-C, R44): who went out looking.
     if (e.k === 'search' && W.searchers) { const b = W.searchers(e); if (b.cm.length) h += LOOK.label('Who went looking', b.n) + '<div class="fchips scrollx">' + b.cm.map((id) => btn('person', id, 'pchip', face(P(id), 28, { ring: false }) + '<span>' + esc(ST.full(P(id))) + '</span>')).join('') + (b.n > b.cm.length ? '<span class="chip">' + esc(ST.num(b.n - b.cm.length) + ' more') + '</span>' : '') + '</div>'; }
     h += UI.photoOf(A, e); // (S11-C, R81)
+    if (e.k === 'fire') h += UI.fireCard(A, e); // (S15-A, D95)
     h += UI.footNote(A, e);
     if (e.k === 'misheard') h += UI.misheardCard(A, e);
     const ru = ST.rumorFor(e.i); if (ru) h += btn('rumor', ru.i, 'wide', icon('ear', 'sm') + (e.k === 'misheard' ? 'The wrong story it started' : ru.pub ? 'How the talk spread' : 'Who knows about this'));

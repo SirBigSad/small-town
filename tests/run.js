@@ -1,6 +1,6 @@
 // Founds a town and runs its 60 years of history, then prints what came of it. Run: node tests/run.js [seed] [--ledger]
 // --ledger (S0.7-A): also plays a copy one more year with the ledger on (tests/ledger.js) and prints the money in and out.
-['data', 'sim1', 'sim2', 'sim3', 'sim4', 'sim5', 'sim6', 'sim7', 'sim8', 'sim9', 'sim10', 'sim11', 'sim12', 'sim13', 'sim14', 'sim15', 'sim16', 'view', 'view2', 'laws'].forEach((f) => require('../src/' + f + '.js'));
+['data', 'sim1', 'sim2', 'sim3', 'sim4', 'sim5', 'sim6', 'sim7', 'sim8', 'sim9', 'sim10', 'sim11', 'sim12', 'sim13', 'sim14', 'sim15', 'sim16', 'sim17', 'view', 'view2', 'laws'].forEach((f) => require('../src/' + f + '.js'));
 const ST = global.ST, ARGS = process.argv.slice(2), seed = +(ARGS.filter((a) => a[0] !== '-')[0] || 7);
 const start0 = ST.realDay(2026, 11, 13);
 // The real-life check (S1.2-B, tests/life.js) counts this town's past as it is written; its hooks only count.
@@ -92,6 +92,9 @@ if (ST.shelf) { const c = (k) => T.E.filter((e) => e.k === k).length; console.lo
 // S14-C: the regulars and their usual.
 if (ST.usual) { const rg = []; live.forEach((p) => (p.rt || []).forEach((r) => { const l = T.L[r[0]]; if (ST.SERVES[l.k]) rg.push([p, l, r]); })); const e = T.E.filter((x) => x.k === 'saidorder');
   console.log('regulars with a usual', rg.length, 'ten years', rg.filter((x) => T.day - x[2][3] >= 3650).length, 'coffee only', rg.filter((x) => ST.usual(x[0], x[1], x[2][2]).why === 'tight').length, 'for the heart', rg.filter((x) => ST.usual(x[0], x[1], x[2][2]).why === 'heart').length, 'known by a server', rg.filter((x) => ST.knowsOrder(x[0], x[1])).length, '| orders said out loud', e.length, e.map((x) => ST.year(x.d)).join(' '), '| worth a month', Math.round(rg.reduce((a, x) => a + ST.usualMonth(x[0], x[1]), 0))); }
+// S15-A: what gives out a year (kept ones, the last ten years), what is broken now, the houses, and the fire company.
+if (ST.house) { const hs = T.L.filter((l) => l.k === 'home' && l.hh.length), pf = T.E.filter((e) => e.k === 'partfail'), fs = T.E.filter((e) => e.k === 'fire' && e.x.t);
+  console.log('parts that gave out (kept)', ST.D.PARTS.map((p, i) => p[0] + ' ' + pf.filter((e) => e.x.pt === i).length).join(', '), '| broken now', ST.D.PARTS.map((p, i) => p[0] + ' ' + hs.filter((l) => (l.br || []).some((b) => b[0] === i)).length).join(', '), '| left', T.E.filter((e) => e.k === 'leftbroken').length, '| cold snaps', T.E.filter((e) => e.k === 'coldsnap').length, '| houses average', Math.round(hs.reduce((a, l) => a + l.cd, 0) / hs.length), '| paying off a repair', T.H.filter((h) => h.fix > 0).length, '| fires', fs.map((e) => e.x.cause + ' ' + e.x.t[1] + '/' + e.x.t[2] + (e.x.saved ? '' : ' lost')).join(', ')); }
 console.log('hobby people', live.filter((p) => p.hb && Object.keys(p.hb).length).length, 'conds', live.reduce((a, p) => a + (p.hc ? p.hc.length : 0), 0), 'nick', live.filter((p) => p.nk).length, 'wills', live.filter((p) => p.will).length, 'gp', live.filter((p) => p.gp != null).length, 'preg', live.filter((p) => p.preg).length, 'trucks', T.H.filter((h) => !h.gone && h.truck).length);
 // For the realism stages' balance ranges (PLAN 1.9): births, deaths, weddings and divorces per decade, drinkers, recessions
 // (with how the wider world was doing that year, once ST.WY exists), households in the red and median savings.

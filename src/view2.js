@@ -17,9 +17,21 @@
   // The favor's words were written by the simulation with the caller's pronoun in them ("lent him"): it is written again
   // through ST.pro, so the words read right and the text police (S1.3-A) sees it.
   const favorWhat = (e) => (e.x.amt ? String(e.x.what || '').replace(/ ?\$[\d,]+/, '') + ' ' + ST.cash(e.x.amt, e.d) : String(e.x.what || '').replace(/\$([\d,]+)/, (m, n) => ST.cash(+n.replace(/,/g, ''), e.d))).replace(/^(\w+ )(him|her)\b/, (m, v) => v + ST.pro(P(e.w[0]), 'him'));
+  // The parts of a house in words (S15-A), in the order of D.PARTS: n the part, fix what is bought, quit how it goes,
+  // orig / put the year it was from, found what new people find, left how a family lives with it, w how it is said on the house's page.
+  ST.PARTW = [
+    { n: 'roof', fix: 'a new roof', quit: 'The roof at the {n} place started leaking', when: ' after the storm', orig: 'It was the first roof the house had', put: 'It was from', found: 'the roof leaked', left: 'There’s a bucket in the hall.', broke: 'leaking', diary: 'Water coming through the hall ceiling. I put the big pot under it and lay there listening to it.' },
+    { n: 'furnace', fix: 'a new furnace', quit: 'The furnace at the {n} place quit', orig: 'It was the original', put: 'It was from', found: 'the furnace didn’t run', left: 'They’re getting by on space heaters.', broke: 'out', diary: 'The furnace quit. We all slept in the front room with our coats on.' },
+    { n: 'wiring', fix: 'new wiring', quit: 'Half the lights went out at the {n} place', orig: 'The wiring was the original', put: 'The wiring was from', found: 'half the outlets were dead', left: 'Half the house runs off one extension cord.', broke: 'half of it dead', diary: 'Half the outlets are dead and one of them is warm. I don’t like the warm one.' },
+    { n: 'plumbing', fix: 'a plumber', quit: 'A pipe burst at the {n} place', orig: 'The pipes were the original ones', put: 'The pipes were from', found: 'a pipe leaking under the kitchen', left: 'The water goes on for an hour in the morning and an hour at night.', broke: 'a pipe leaking', diary: 'A pipe let go under the kitchen. I was in the crawl space with a flashlight in my teeth.' },
+    { n: 'paint', fix: 'a paint job', quit: 'The paint at the {n} place is coming off in strips', orig: '', put: '', found: 'the paint coming off in strips', left: 'It’s peeling worst on the side facing the street.', broke: 'peeling', diary: 'You can peel the paint off the south side with your thumb. I tried it.' },
+    { n: 'porch', fix: 'a new porch', quit: 'The porch steps gave way at the {n} place', orig: 'It was the porch the house was built with', put: 'It was from', found: 'the porch steps rotted through', left: 'Everybody uses the back door.', broke: 'the steps are out', diary: 'Put my foot through the porch steps carrying the groceries. The eggs didn’t make it.' },
+    { n: 'windows', fix: 'new windows', quit: 'The windows at the {n} place let the cold in', orig: 'They were the original ones', put: 'They were from', found: 'the windows wouldn’t shut', left: 'There’s plastic taped over the bedroom one.', broke: 'letting the cold in', diary: 'Held a candle up to the bedroom window and it went right out.' }];
+  // What a cold snap did to the furnaces and the pipes in town.
+  const snapN = (e) => { const x = e.x || {}, a = []; if (x.n) a.push(nWord(x.n).toLowerCase() + (x.n === 1 ? ' furnace quit' : ' furnaces quit')); if (x.p) a.push(nWord(x.p).toLowerCase() + (x.p === 1 ? ' pipe burst' : ' pipes burst')); return a.length ? ' ' + a.join(' and ').replace(/^./, (c) => c.toUpperCase()) + '.' : ''; };
   Object.assign(TXT, {
     argue: (e, F, T) => oldArgue(e, F, T) + (e.x.sd != null ? ' ' + F.f(e.w[0]) + ' ' + said(e) + '.' : ''),
-    fire: (e, F, T) => (e.x.saved ? 'Fire broke out at ' + (e.x.name || (e.w.length ? 'the ' + ST.LN(e.w[0]) + ' home on ' + T.L[e.p].st : 'a house on ' + T.L[e.p].st)) + '.' + (e.x.cause === 'suspicious' ? ' Nobody could say how it started.' : ' The cause was ' + e.x.cause + '.') : oldFire(e, F, T)),
+    fire: (e, F, T) => (e.x.saved ? 'Fire broke out at ' + (e.x.name || (e.w.length ? 'the ' + ST.LN(e.w[0]) + ' home on ' + T.L[e.p].st : 'a house on ' + T.L[e.p].st)) + '.' + ' ' + ST.fireCauseW(e) : oldFire(e, F, T)),
     election: (e, F, T) => oldElection(e, F, T) + (e.x.prom ? ' ' + F.f(e.w[0]) + ' ran on a promise to ' + promText(e.x.prom) + '.' : ''),
     announce: (e, F, T) => oldAnnounce(e, F, T) + (e.x.prom ? ' ' + ST.pro(P(e.x.mayor), 'He') + ' promises to ' + promText(e.x.prom) + '.' : ''),
     expecting: (e, F) => (e.w.length > 1 ? F.p(e.w[0]) + ' and ' + F.p(e.w[1]) + ' are' : F.p(e.w[0]) + ' is') + ' expecting a baby in ' + MONTHS[e.x.mo] + '.',
@@ -287,7 +299,7 @@
     const k = KINW[ST.kin(p, q)]; return k ? ', near ' + ST.pro(p, 'his') + ' ' + k[q.sex === 'f' ? 0 : 1] : '';
   };
   ST.nearW = nearW;
-  const FORW = { house: 'a loan on a house', shop: 'a loan for the shop', college: 'a loan for college' };
+  const FORW = { repair: 'a loan to fix the house', house: 'a loan on a house', shop: 'a loan for the shop', college: 'a loan for college' };
   const at = (e, T) => (e.p != null && e.p >= 0 && T.L[e.p] ? ' on ' + T.L[e.p].st : '');
   const base0 = { boughthome: TXT.boughthome, builthome: TXT.builthome, movedout: TXT.movedout, returned: TXT.returned, foreclosed: TXT.foreclosed, loan: TXT.loan };
   Object.assign(TXT, {
@@ -296,7 +308,7 @@
     movedout: (e, F, T) => { const t = base0.movedout(e, F, T), n = nearW(e, F); return n ? t.slice(0, -1) + n + '.' : t; },
     returned: (e, F, T) => { const t = base0.returned(e, F, T), n = nearW(e, F); return n && t.slice(-1) === '.' ? t.slice(0, -1) + n + '.' : t; },
     foreclosed: (e, F, T) => base0.foreclosed(e, F, T) + (e.x && e.x.mgr && P(e.w[1]) ? ' ' + F.p(e.w[1]) + ' at the bank signed the papers.' : ''),
-    loan: (e, F, T) => (e.x && e.x.bank ? F.p(e.w[0]) + ' at the bank lent ' + F.p(e.w[1]) + ' ' + ST.cash(e.x.amt, e.d) + ' for the business.' : base0.loan(e, F, T)),
+    loan: (e, F, T) => (e.x && e.x.bank ? F.p(e.w[0]) + ' at the bank lent ' + F.p(e.w[1]) + ' ' + ST.cash(e.x.amt, e.d) + ' for ' + (e.x.pt != null ? ST.PARTW[e.x.pt].fix : 'the business') + '.' : base0.loan(e, F, T)),
     loandenied: (e, F) => (e.w.length > 1 && P(e.w[1]) ? F.p(e.w[1]) + ' at the bank turned ' + F.p(e.w[0]) + ' down' : 'The bank turned ' + F.p(e.w[0]) + ' down') + ' for ' + (FORW[e.x && e.x.for] || 'a loan') + '.',
     boughtrent: (e, F, T) => F.p(e.w[0]) + ' bought the house' + at(e, T) + (e.x && e.x.from != null && P(e.x.from) ? ' from ' + F.p(e.x.from) : e.x && e.x.bank ? ' from the bank' : '') + ' to rent out.',
     evicted: (e, F, T) => F.p(e.w[1]) + ' put ' + F.p(e.w[0]) + '’s family out of the house' + at(e, T) + '.',
@@ -664,6 +676,18 @@
     accused: (e, F, T) => F.p(e.w[1]) + ' asked ' + F.p(e.w[0]) + ' about money missing from the drawer at ' + ST.pnEv(e, T) + '. ' + F.p(e.w[0]) + ' never touched it.',
     caughtdrawer: (e, F, T) => F.p(e.w[1]) + ' caught ' + F.p(e.w[0]) + ' taking from the drawer at ' + ST.pnEv(e, T) + '.' + (e.x.ct ? ' The police were called.' : ''),
     saidorder: (e, F, T) => { const L = e.w, n = Math.max(L.length, (e.x && e.x.n) || 1), end = ' out loud at ' + ST.pnEv(e, T) + ' for the first time in years.'; return n === 1 ? F.p(L[0]) + ' had to say ' + ST.pro(P(L[0]), 'his') + ' order' + end : (n === 2 && L[1] != null ? F.p(L[0]) + ' and ' + F.p(L[1]) : F.p(L[0]) + ' and ' + nWord(n - 1).toLowerCase() + ' other regulars') + ' had to say their orders' + end; },
+    // A house made of parts, the cold and the fire company (S15-A, D81, D95).
+    coldsnap: (e) => 'A cold snap. It was ' + (e.x.t < 0 ? Math.abs(e.x.t) + ' below zero' : e.x.t === 0 ? 'zero degrees' : e.x.t + (e.x.t === 1 ? ' degree' : ' degrees')) + ' before sunup.' + snapN(e),
+    partfail: (e) => {
+      const x = e.x, n = ST.LN(e.w[0]), W0 = ST.PARTW[x.pt], y = x.y;
+      if (x.mt) return 'The ' + ST.plural(n) + ' moved in and found ' + W0.found + '.';
+      return W0.quit.replace('{n}', n) + (x.sn ? ' on the ' + (ORDW[x.sn] || 'worst') + ' night of the cold snap' : W0.when || '') + '.' + (x.pt === 4 ? ' Nobody had painted it since ' + y + '.' : x.o ? ' ' + W0.orig + ', from ' + y + '.' : ' ' + W0.put + ' ' + y + '.');
+    },
+    leftbroken: (e, F) => {
+      const x = e.x, W0 = ST.PARTW[x.pt], a = F.p(e.w[0]);
+      return (x.ld ? (e.w.length > 1 ? F.p(e.w[1]) : 'The bank') + ' hasn’t sent anybody about the ' + W0.n + ' at the ' + ST.LN(e.w[0]) + ' place.' : x.sl ? a + ' keeps putting off the ' + W0.n + '.' : a + ' can’t afford ' + W0.fix + '.') + ' ' + W0.left;
+    },
+    vfdjoin: (e, F) => F.p(e.w[0]) + ' joined the volunteer fire department.',
     soldout: (e, F, T) => ST.pnEv(e, T).replace(/^./, (c) => c.toUpperCase()) + ' sold its last ' + ST.goodOf(e.x.g)[2] + ' by ' + ST.hourW(e.h) + '.' + (e.x.n > 1 ? ' ' + nWord(e.x.n) + ' other shelves were bare by closing.' : e.x.n === 1 ? ' One other shelf was bare by closing.' : ''),
     lostsupplier: (e, F, T) => ST.pnEv(e, T).replace(/^./, (c) => c.toUpperCase()) + ' has to get its ' + ST.supplyW(e.x.k, e.x.g) + ' from Milford now that ' + e.x.sn + ' is gone.',
     notthesame: (e, F, T) => { const c = ST.causes(e)[0], d = ST.dishW(e.x.k, e.x.d); return 'Since ' + F.p(e.w[0]) + (c && c.k === 'death' ? ' died' : c && c.k === 'retired' ? ' retired' : ' left') + ', the ' + d + ' at ' + ST.pnEv(e, T) + (/dumplings|meatballs/.test(d) ? ' come' : ' comes') + ' out of a box. ' + (e.x.n === 1 ? 'Somebody who has eaten there for years noticed.' : 'The people who have eaten there for years noticed.'); },
@@ -883,7 +907,7 @@
   Object.assign(CAT, { firsttv: 'town', bigbox: 'money', chainbuy: 'money', bankbought: 'money', cutback: 'town', serviceloss: 'town', countyrace: 'town' });
   Object.assign(CAT, { recordwx: 'weather', wellsdry: 'weather', creeklow: 'weather', dryend: 'weather', boughtout: 'town', bench: 'town', worldday: 'town', worldpeace: 'family', draftnight: 'town', pulledstrings: 'gossip', drafted: 'town', ran: 'family', killedaway: 'loss', missing: 'loss', memorial: 'town', warhome: 'loss' });
   Object.assign(CAT, { landloan: 'money', farmhurt: 'loss', harvestbee: 'town', farmsplit: 'family', landsold: 'money', farmauction: 'money', pennyauction: 'town', unionvote: 'work', strike: 'work', crossed: 'work', strikefund: 'town', strikeend: 'work' });
-  Object.assign(CAT, { injured: 'school', offer: 'school', coachfired: 'school', project: 'family', champion: 'town', auction: 'town', fairqueen: 'town', derby: 'town', tooknothing: 'money', drawershort: 'work', accused: 'work', caughtdrawer: 'trouble', closedfor: 'town', soldout: 'town', saidorder: 'town', lostsupplier: 'work', notthesame: 'town', summerjob: 'work', firstcheck: 'money', firedsummer: 'work', summerend: 'work', jubilee: 'town', capsule: 'town', capsuleopen: 'town' });
+  Object.assign(CAT, { coldsnap: 'weather', partfail: 'family', leftbroken: 'money', vfdjoin: 'town', injured: 'school', offer: 'school', coachfired: 'school', project: 'family', champion: 'town', auction: 'town', fairqueen: 'town', derby: 'town', tooknothing: 'money', drawershort: 'work', accused: 'work', caughtdrawer: 'trouble', closedfor: 'town', soldout: 'town', saidorder: 'town', lostsupplier: 'work', notthesame: 'town', summerjob: 'work', firstcheck: 'money', firedsummer: 'work', summerend: 'work', jubilee: 'town', capsule: 'town', capsuleopen: 'town' });
   Object.assign(CAT, { skipped: 'gossip', casserole: 'family', forbidden: 'love', feudended: 'family', boycott: 'trouble' });
   Object.assign(CAT, { benefit: 'town', medbills: 'money', sentfor: 'family', cameback: 'family', stayedaway: 'family', regret: 'loss', caring: 'family', soup: 'family', nobodycame: 'family', backatdiner: 'town' });
   Object.assign(CAT, { vfdretire: 'town', torch: 'town', pancake: 'town', rivalopen: 'work', pricewar: 'money', warover: 'work', farmback: 'work', farmsold: 'money', titlerun: 'school', gteam: 'school', ggame: 'school', gseason: 'school', gtitle: 'school' });
@@ -1071,7 +1095,7 @@
     diagnosed: () => 'The doctor used the word. I drove around a while before I came home.',
     sober: () => 'Poured it all down the sink.',
     relapse: () => 'I had one. Then I had the rest.',
-    loan: (e, p, o) => (e.x && e.x.bank ? (e.w[1] === p.id ? 'The bank said yes. Now the business has to make it.' : '') : e.w[0] === p.id ? 'Lent ' + (o ? o.fn : 'them') + ' some money. Told nobody.' : (o ? o.fn : 'Someone') + ' lent me money. I’ll pay it back. I will.'),
+    loan: (e, p, o) => (e.x && e.x.bank ? (e.w[1] === p.id ? (e.x.pt != null ? 'The bank said yes, so we get ' + ST.PARTW[e.x.pt].fix + '. Three years of payments.' : 'The bank said yes. Now the business has to make it.') : '') : e.w[0] === p.id ? 'Lent ' + (o ? o.fn : 'them') + ' some money. Told nobody.' : (o ? o.fn : 'Someone') + ' lent me money. I’ll pay it back. I will.'),
     verdict: (e, p) => (e.w[0] === p.id ? (e.x.guilty ? 'Guilty, they said.' : 'They let me go. Half the town still thinks I did it.') : 'Jury duty. We voted. I hope we got it right.'),
     charged: () => 'They think it was me.',
     questioned: () => 'The police came by with questions. People saw the car out front.',
@@ -1181,6 +1205,10 @@
     accused: (e, p) => (mine(e, p) ? nm1(e.w[1]) + ' asked me if I took money out of the drawer. Me. I didn’t know where to look.' : 'I asked ' + nm1(e.w[0]) + ' about the drawer. I was wrong, and now it’s been said.'),
     caughtdrawer: (e, p) => (mine(e, p) ? 'Got caught with my hand in the drawer. I was going to put it back. I say that every time.' : 'It was ' + nm1(e.w[0]) + '. I stood there and watched it happen. I had to say it out loud.'),
     saidorder: (e, p) => 'Had to say my order out loud at ' + ST.pnEv(e, ST.T) + '. ' + (e.x && P(e.x.sv) ? P(e.x.sv).fn + ' always just knew.' : 'It used to be there before I sat down.'),
+    partfail: (e, p) => (!mine(e, p) ? '' : e.x.mt ? 'We’ve had the keys a week and I’ve already found ' + ST.PARTW[e.x.pt].found + '.' : ST.PARTW[e.x.pt].diary),
+    leftbroken: (e, p) => (!mine(e, p) ? '' : e.x.ld ? 'Called about the ' + ST.PARTW[e.x.pt].n + ' again. “This week,” they said. They said that last month.' : e.x.sl ? 'I’ll get to the ' + ST.PARTW[e.x.pt].n + '. I said that already, I know.' : 'Added it up three times. We can’t do the ' + ST.PARTW[e.x.pt].n + ' this year.'),
+    vfdjoin: (e, p) => (mine(e, p) ? 'They gave me a coat with somebody else’s name in the collar. I’m with the fire department now.' : ''),
+    coldsnap: () => 'So cold the porch boards cracked like gunshots. Left the taps dripping.',
     soldout: (e, p) => 'Not one ' + ST.goodOf(e.x.g)[2] + ' left by ' + ST.hourW(e.h) + '. People were looking at me like I ate it.',
     lostsupplier: (e, p) => 'With ' + e.x.sn + ' gone I’m sending to Milford for ' + ST.supplyW(e.x.k, e.x.g) + '. It costs more and it isn’t as good.',
     notthesame: (e, p) => (mine(e, p) ? 'I hear the ' + ST.dishW(e.x.k, e.x.d) + ' isn’t what it was. I never wrote it down for them.' : 'Had the ' + ST.dishW(e.x.k, e.x.d) + ' at ' + ST.pnEv(e, ST.T) + '. It isn’t ' + nm1(e.w[0]) + '’s. I didn’t say anything.'),
@@ -2081,7 +2109,7 @@
   // ---- a place's whole history, oldest first: [{ d, t, ev }]
   ST.placeHistory = (l, now) => {
     const T = ST.T, out = [];
-    if (l.b) out.push({ d: l.b, t: l.b <= ST.dnum(T.founded, 3, 1) ? 'Already standing when the town was founded.' : 'Built.', ev: 0 });
+    if (l.b) out.push({ d: l.b, t: l.b <= ST.dnum(T.founded, 3, 1) ? (l.yb ? 'Built in ' + l.yb + ', before the town had a name.' : 'Already standing when the town was founded.') : 'Built.', ev: 0 });
     T.E.forEach((e) => { if (e.p === l.i && e.m >= 2 && ST.visible(e, now)) out.push({ d: e.d, t: '', ev: e.i }); });
     return out;
   };

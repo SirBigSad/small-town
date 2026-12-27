@@ -134,6 +134,11 @@
     return out;
   };
   let curEv = null;
+  // How a fire started, in one sentence (S15-A, D95): how old the wiring was, or since when the furnace had been out.
+  ST.fireCauseW = (e) => {
+    const x = e.x, f = x.cause === 'a space heater' && e.c && ST.T.ei[e.c[0]]; if (x.cause === 'suspicious') return 'Nobody could say how it started.';
+    return 'The cause was ' + (x.wy > 40 ? 'wiring ' + x.wy + ' years old' : x.cause) + '.' + (f && f.k === 'partfail' ? ' The furnace had been out since ' + ST.MONTHS[ST.ymd(f.d).m] + '.' : '');
+  };
   const LN = (id) => (curEv ? ST.lnAt(P(id), curEv.i) : P(id).ln);
   ST.LN = LN;
   const pair = (e, F) => F.p(e.w[0]) + ' and ' + F.p(e.w[1]);
@@ -237,7 +242,7 @@
     diagnosed: (e, F) => F.p(e.w[0]) + ' was diagnosed with ' + e.x.k + '.' + (e.x.early ? ' The doctor caught it early.' : e.x.late ? ' By the time it was found, it had spread.' : ''), // (S7-B, R41; x.late S7 review)
     recovered: (e, F) => F.p(e.w[0]) + ' was given a clean bill of health.',
     millaccident: (e, F) => F.p(e.w[0]) + ' was killed in an accident at the mill.',
-    fire: (e, F, T) => 'Fire destroyed ' + (e.x.name || (e.w.length ? 'the ' + LN(e.w[0]) + ' home on ' + T.L[e.p].st : 'a house on ' + T.L[e.p].st)) + '. ' + (e.x.cause === 'suspicious' ? 'Nobody could say how it started.' : 'The cause was ' + e.x.cause + '.'),
+    fire: (e, F, T) => 'Fire destroyed ' + (e.x.name || (e.w.length ? 'the ' + LN(e.w[0]) + ' home on ' + T.L[e.p].st : 'a house on ' + T.L[e.p].st)) + '. ' + ST.fireCauseW(e),
     flood: (e) => (e.x.levee ? 'The creek rose, and the levee held.' : e.x.over ? 'The creek went over the top of the levee, into Creek Rd and the trailer park.' : 'The creek flooded Creek Rd and the trailer park.'),
     rescue: (e, F) => F.p(e.w[0]) + ' pulled ' + F.p(e.w[1]) + ' out of the flood water.',
     blizzard: (e) => 'A blizzard dropped ' + e.x.inches + ' inches and shut the town for two days.',
@@ -1149,7 +1154,7 @@
   ST.headline = (e) => ST.text(e).replace(/\.$/, '').replace(/\. .*$/, '');
   // What a small-town paper would print: no secrets, and nothing that is a family's private business
   // (a loan paid back, a promise broken at home, someone dropped from a card game).
-  const PRIVATE = { saidorder: 1, notthesame: 1, tooknothing: 1, drawershort: 1, accused: 1, twohomes: 1, noticed2: 1, tippedback: 1, walkfriends: 1, misheard: 1, changedmind: 1, photo: 1, photodown: 1, landloan: 1, project: 1, firstcheck: 1, summerend: 1, funeral: 1, moment: 1, argue: 1, favor: 1, help: 1, told: 1, dropped: 1, loan: 1, repaid: 1, unpaid: 1, heirloom: 1, soldtruck: 1, fading: 1, low: 1, confront: 1, stayed: 1, slander: 1, feud: 1, broke: 1, will: 1, drinking: 1, relapse: 1, tight: 1, secondjob: 1, millrumor: 1, bill: 1, ultimatum: 1, soberyears: 1, gaveup: 1, saidflu: 1, sponsor: 1, joinedaa: 1, medbills: 1, sentfor: 1, cameback: 1, stayedaway: 1, regret: 1, caring: 1, soup: 1, nobodycame: 1, skipped: 1, casserole: 1, forbidden: 1, boycott: 1, miscarried: 1, stillborn: 1, toldparents: 1, leftschool: 1, grandmaraised: 1, adoptedout: 1, boyleft: 1, fostered: 1, calledoff: 1, awaywed: 1, awaybaby: 1, awaydiv: 1, awayjob: 1, awayill: 1, awaywid: 1, letter: 1, grounded: 1, ranoff: 1, pit: 1, firstkiss: 1, firstcar: 1, hardhouse: 1, leftwith: 1, steppedin: 1, gothelp: 1, wentback: 1, keys: 1, meals: 1, pastorvisit: 1, switched: 1, adopted: 1, worldpeace: 1, warhome: 1, pulledstrings: 1 };
+  const PRIVATE = { partfail: 1, leftbroken: 1, saidorder: 1, notthesame: 1, tooknothing: 1, drawershort: 1, accused: 1, twohomes: 1, noticed2: 1, tippedback: 1, walkfriends: 1, misheard: 1, changedmind: 1, photo: 1, photodown: 1, landloan: 1, project: 1, firstcheck: 1, summerend: 1, funeral: 1, moment: 1, argue: 1, favor: 1, help: 1, told: 1, dropped: 1, loan: 1, repaid: 1, unpaid: 1, heirloom: 1, soldtruck: 1, fading: 1, low: 1, confront: 1, stayed: 1, slander: 1, feud: 1, broke: 1, will: 1, drinking: 1, relapse: 1, tight: 1, secondjob: 1, millrumor: 1, bill: 1, ultimatum: 1, soberyears: 1, gaveup: 1, saidflu: 1, sponsor: 1, joinedaa: 1, medbills: 1, sentfor: 1, cameback: 1, stayedaway: 1, regret: 1, caring: 1, soup: 1, nobodycame: 1, skipped: 1, casserole: 1, forbidden: 1, boycott: 1, miscarried: 1, stillborn: 1, toldparents: 1, leftschool: 1, grandmaraised: 1, adoptedout: 1, boyleft: 1, fostered: 1, calledoff: 1, awaywed: 1, awaybaby: 1, awaydiv: 1, awayjob: 1, awayill: 1, awaywid: 1, letter: 1, grounded: 1, ranoff: 1, pit: 1, firstkiss: 1, firstcar: 1, hardhouse: 1, leftwith: 1, steppedin: 1, gothelp: 1, wentback: 1, keys: 1, meals: 1, pastorvisit: 1, switched: 1, adopted: 1, worldpeace: 1, warhome: 1, pulledstrings: 1 };
   // Towns saved before build 5 wrote the Milford game twice: as a game, and again as the rivalry. The game is the copy.
   // News from away and the letter or call that brought it are one story (S8-B): the smaller of the two is left out (the
   // news itself, when they weigh the same: the letter says what it was and who heard).

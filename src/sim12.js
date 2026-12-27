@@ -167,7 +167,7 @@
   const floodEv = (T) => { for (let i = T.E.length - 1; i >= 0; i--) if (T.E[i].k === 'flood') return T.E[i].i; return -1; };
   // The house comes down and the grass is let grow: the lot is a park for good (l.bo the vote).
   function toPark(T, l, e) {
-    l.k = 'park'; l.n = 'Creekside Green'; l.own = -1; l.hh = []; l.ab = 0; l.v = 0; l.b = ST.C.day; ST.kset(l, 'bo').bo = e;
+    ST.lotIs(l, 'park'); l.n = 'Creekside Green'; l.own = -1; l.hh = []; l.ab = 0; l.v = 0; l.b = ST.C.day; ST.kset(l, 'bo').bo = e;
     ['lord', 'lp', 'ow', 'sale', 'sold', 'hold', 'ruin', 'mk', 'side', 'hedge', 'hgl', 'hge', 'nick'].forEach((k) => ST.kdel(l, k)); ST.placesChanged();
   }
   // The last of those who would not sell has died: a bench on the grass, with a name on it.
@@ -985,7 +985,7 @@
   ST.paperLot = (T0) => { const L = (T0 || ST.T).L; for (let i = 0; i < L.length; i++) if (isPaper(L[i])) return L[i]; return null; };
   // Paid by the town: the staff of its offices, not the Ledger's.
   ST.townPaid = (p) => { if (!p.job) return false; const b = ST.T.L[p.job.pl].biz; return !!b && !!b.pub && p.job.role !== 'editor' && p.job.role !== 'reporter'; };
-  ST.paperOpen = (l, day) => { l.k = 'paper'; l.n = 'The Ledger'; l.b = day; ST.kset(l, 'biz').biz = ST.shape('B', { pub: 1, cap: D.PUB.paper.roles.length, staff: [], open: day }); ST.placesChanged(); return l; };
+  ST.paperOpen = (l, day) => { ST.lotIs(l, 'paper'); l.n = 'The Ledger'; l.b = day; ST.kset(l, 'biz').biz = ST.shape('B', { pub: 1, cap: D.PUB.paper.roles.length, staff: [], open: day }); ST.placesChanged(); return l; };
   // For a town that has none: an empty lot on Main St picked by a hash, else the library's back room, else an empty lot
   // somewhere in town. No dice.
   const paperPlace = (T) => {

@@ -477,6 +477,7 @@
     if (p.job && p.job.pl === T.millId && p.mem && ST.fearOf(p, 'mill')) d += 1;
     // Looking after a mother or father, or a husband or wife (S7-B, R32: the caregiver, sim10.js).
     if (p.why.caring != null && ST.careLoad) d += ST.careLoad(p);
+    if (p.hh >= 0 && T.H[p.hh].m.length > 4 && ST.crowded(T.H[p.hh])) d += 1; // too many under one roof (S15-A, D81)
     if (!d && !p.sx) return;
     let f = 0;
     if (p.g) for (let i = 0; i < p.g.length; i++) { const g = T.G[p.g[i]]; if (g && !g.gone && !(g.sk && g.sk[p.id]) && meetsWeek(g)) { f += 2; break; } }

@@ -17,6 +17,8 @@
       { t: 'Everywhere people eat has a menu, a special today, and maybe a dish only one cook gets right.', try: 'Open the diner’s page and tap “The menu” along the top. Does the special make sense for the time of year, and do the prices fit the year?' },
       { t: 'Follow a shop: the till tape, who came in, who’s behind the counter.', try: 'Open the diner’s page, tap Follow, then scroll to “The till” and pick Yesterday. Tap a name on the tape. Does it open that person? Is the diner on Today under “Your shops”?' },
       { t: 'Regulars have a usual, and the server knows it.', try: 'On the diner’s page tap “Regulars” along the top. Does everybody have something, and does it sound like a real order?' },
+      { t: 'Houses are made of parts that wear out: the furnace quits on the coldest night, the roof leaks after a storm, and some families have to live with it.', try: 'Tap a house on the Map and open its page. Find “The house”. Do the year it was built and the age of each part make sense?' },
+      { t: 'Fires start for a reason, and the siren brings whoever can come.', try: 'Search News for “fire” and open one. Is there a card saying when the siren went, how many made it and when it was out?' },
       'Not yet tried on a phone.'
     ]
   };

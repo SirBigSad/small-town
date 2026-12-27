@@ -26,6 +26,16 @@
   UI.dogsOut = (now, snap, l, max, more) => { const L = W.walkers(now, snap).filter((x) => x.pl === l.i); return L.length ? ST.LOOK.label('Out with the dog', L.length) + '<div class="list boxed">' + L.slice(0, max).map((x) => ST.LOOK.row({ act: 'animal', arg: x.a.i, face: aface(x.a, 40), title: esc(x.a.n), sub: esc('With ' + ST.full(x.p) + ' · ' + ST.breedW(x.a)) })).join('') + '</div>' + (more && L.length > max ? btn('place2', l.i, 'chip', 'and ' + (L.length - max) + ' more') : '') : ''; };
   UI.catsOut = (A, l) => { const L = W.catsOut(l); if (!L.length) return ''; const n = UI.lim(A, 4); return ST.LOOK.label('Cats out back', L.length) + '<div class="list boxed">' + L.slice(0, n).map((a) => { const x = W.catRow(a); return ST.LOOK.row({ act: 'animal', arg: a.i, face: aface(a, 40), title: esc(a.n || x.t), sub: esc(x.sub) }); }).join('') + '</div><p class="hint">The cook leaves the scraps out. Nobody calls the cats by a name.</p>' + UI.moreBtn(A, L.length, 4, 'cats'); };
 
+  // ---------- a house made of parts, and a fire minute by minute (S15-A, D81, D95) ----------
+  UI.houseCard = (A, l) => {
+    const h = l.k === 'home' ? W.houseParts(l) : null; if (!h) return '';
+    return ST.LOOK.label('The house') + '<div class="card"><div class="ctext">' + esc(h.t) + '</div>' + h.rows.map((r) => kv(esc(r[0]), r[2] ? (r[3] > 0 ? btn('event', r[3], 'nm', esc(r[1])) : '<span class="tag role" style="margin-left:0">' + esc(r[1]) + '</span>') : esc(r[1]))).join('') + '<p class="hint" style="padding:0">Counted from the last time each one was new.</p></div>';
+  };
+  UI.fireCard = (A, e) => {
+    const f = W.fireCard(e); if (!f) return '';
+    return ST.LOOK.label('The volunteer fire department') + '<div class="card"><div class="ctext">' + esc(f.line) + '</div>' + (f.dmg ? kv('Damage', ST.cash(f.dmg, e.d)) : '') + (f.saved.length ? '<div class="krow">Carried out: ' + esc(ST.list(f.saved)) + '.</div>' : '') + '</div>';
+  };
+
   // ---------- one animal (S13-B, D44) ----------
   // Now: this hour, a day with it, what it is like and who it lives with. Life: its people, its body, its tricks, its homes
   // and the whole of it written out. Family: its mother, its litter and its young.
