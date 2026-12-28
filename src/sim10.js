@@ -402,7 +402,7 @@
     if (ch(0.2 + o.t[TR.kind] / 200 + o.t[TR.faith] / 400 + aff / 300)) { const e = ev('cameback', [p.id, o.id], { m: 3, c: [t.ev], h: 15, f: 3 }); if ((p.r[o.id] && p.r[o.id][4]) || (o.r[p.id] && o.r[p.id][4])) ST.peace(p, o, e); else { ST.bump1(p, o, 40, 20); ST.bump1(o, p, 40, 20); delete p.why['grudge' + o.id]; delete o.why['grudge' + p.id]; } ST.mem(o, e, 2); }
     else { const e = ev('stayedaway', [p.id, o.id], { m: 3, c: [t.ev], h: 15, x: { s: 1 }, f: -2 }); regret(o, 'never', e); }
   };
-  const regret = (q, k, e, dead) => { const rg = q.rg || (q.rg = []); rg.push(dead != null ? [k, e, dead] : [k, e]); if (rg.length > RGMAX) rg.shift(); X.hold(e); };
+  const regret = ST.regretOf = (q, k, e, dead) => { const rg = q.rg || (q.rg = []); rg.push(dead != null ? [k, e, dead] : [k, e]); if (rg.length > RGMAX) rg.shift(); X.hold(e); };
   // When someone dies: last words for someone who knew it was coming (x.lw, by a hash, and who heard them, x.lwt), and
   // what the living never said: an open feud, grief torn by bad blood, or a bitter year between them ('regret', secret).
   ST.hook('die', (p, de) => {
@@ -429,7 +429,7 @@
     for (let i = 0; i < L.length; i++) {
       const p = T.P[L[i]]; if (!p.rg || !here(p)) continue;
       for (let j = p.rg.length - 1; j >= 0; j--) {
-        const r = p.rg[j]; if (r[0] !== 'unsaid' || r[3] || !okE(T, r[1]) || C.day - T.ei[r[1]].d > 1826) continue;
+        const r = p.rg[j]; if ((r[0] !== 'unsaid' && r[0] !== 'sorry') || r[3] || !okE(T, r[1]) || C.day - T.ei[r[1]].d > 1826) continue;
         if (!ch(0.25)) continue;
         r[3] = 1; // (done: once a regret)
         const d = P(r[2]), fam = d ? d.kids.concat(d.wid0 != null ? [d.wid0] : []).map(P).filter((q) => q && !q.d && here(q) && p.r[q.id] && p.r[q.id][4]) : [];
@@ -533,7 +533,7 @@
     if (!ST.coarse && ST.T.ei[e] && !ST.T.ei[e].keep) ST.T.ei[e].keep = ST.C.day + 120; // (kept while the illness or the grief lasts, for Who came by: S7 review)
     if (pb) { r.fv[o.id]--; if (!r.fv[o.id]) { delete r.fv[o.id]; if (r.fe) delete r.fe[o.id]; } }
     if (!pb) X.owe(o, r, e); // (a kindness paid back is square; a new one is owed)
-    ST.bump1(r, o, 6, 4); ST.bump1(o, r, 2, 1);
+    ST.bump1(r, o, 6, 4); ST.bump1(o, r, 2, 1); ST.listAdd(r, 'dish', e, 60, o.id); // (and the dish has to go back: S16-C, D8)
     if (k === 'death') o.pie = (o.pie || 0) + 1;
   }
   const soupChance = (r, o, w) => w * (0.5 + o.t[TR.kind] / 100) * (owes(r, o) ? 2 : 1);
@@ -1480,6 +1480,11 @@
     return pe;
   };
   // Somebody outside the house knows now.
+  // In play what they saw is said (S16-C, D10): a black eye, or, a child's teacher, how a child in that house flinches. No child is named.
+  const hardEye = (T, h, e, o) => {
+    const s = P(e.w[1]), kid = o.job && o.job.role === 'teacher' && kidsAt(h, s).some((k) => k.st === 'student');
+    ST.hardDog(e, o, ev('noticed2', [o.id, s.id], { m: 2, nm: 1, c: [e.i], x: { s: 1, k: kid ? 'flinch' : 'eye', ln: ST.hhName(h) } }));
+  };
   const hardSeen = (e, o) => { const T = ST.T; e.x.nt = o.id; if (e.x.r == null) e.x.r = ST.rumor('hard', [e.w[0]], e.i, [e.w[0], e.w[1], o.id]).i; else if (T.R[e.x.r].kn[o.id] == null) ST.learn(o, T.R[e.x.r], 0, null); };
   // The dog that won't go near him (S13-C, D47, sim15.js): nobody has noticed yet (hardOpen), and who a child would tell
   // or, for a neighbor who sees it over the fence, themselves (kid null). ev: the event that says so.
@@ -1512,7 +1517,7 @@
     s.n[0] = Math.max(0, s.n[0] - 5); s.n[3] = Math.max(0, s.n[3] - 5); ST.bump1(s, p, -2, -3); h.ten = Math.max(h.ten, 45);
     let o = e.x.nt != null ? P(e.x.nt) : null;
     if (!o || !wellOne(o)) {
-      if (ch(0.35)) { o = seer(T, h, p, s); if (o) hardSeen(e, o); }
+      if (ch(0.35)) { o = seer(T, h, p, s); if (o) { if (ST.coarse) hardSeen(e, o); else hardEye(T, h, e, o); } }
     } else {
       const kin = !!ST.kin(o, s), pas = o === pastorOf(T), brave = o.t[TR.nerve] < 45, open = T.cases.some((c) => c.cu === p.id && c.k === 'assault' && (c.st === 'open' || c.st === 'trial'));
       if (e.x.gh == null && (kin || pas || ST.aff(s, o) > 45) && ch(0.35)) e.x.gh = X.hold(ev('gothelp', [s.id, o.id], { m: 2, c: [e.x.hp || e.i], x: { s: 1 } })), ST.bump(s, o, 10, 15);

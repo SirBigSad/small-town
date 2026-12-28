@@ -165,6 +165,25 @@
     replaced: (e, F) => { const x = e.x, p = P(e.w[0]), o = (e.c || []).map((i) => ST.T.ei[i])[0]; return F.p(p.id) + ' had the ' + (x.side ? x.side + ' ' : '') + x.part + ' replaced in Milford.' + (o ? ' ' + ST.pro(p, 'He') + ' hurt it in ' + ST.year(o.d) + '.' : ''); }
   });
   Object.assign(CAT, { flu: 'town', caught: 'family', putoff: 'family', replaced: 'family' });
+  // The list on the fridge, habits, and what people notice about each other (S16-C, D8, D7, D10).
+  const oldN2 = TXT.noticed2, NTC = {
+    thin: (a, b, p) => (p.t ? a + ' thinks ' + b + ' looks sick.' : a + ' noticed ' + b + ' has lost weight, and sent some supper over.'),
+    cough: (a, b, p) => (p.t ? a + ' thinks ' + b + ' looks sick. It’s the cough.' : a + ' told ' + b + ' to see somebody about that cough.'),
+    limp: (a, b) => a + ' noticed ' + b + ' limping, and carried the heavy end.',
+    drink: (a, b, p) => (p.t ? a + ' noticed how much ' + b + ' is drinking.' : a + ' noticed how much ' + b + ' is drinking, and asked how things were at home.'),
+    eye: (a, b) => a + ' noticed ' + b + '’s black eye, and didn’t believe the story that went with it.',
+    flinch: (a, b, p) => a + ' noticed a child from the ' + p.ln + ' house flinch when a door slammed.'
+  };
+  const SMW = { baby: ' There’s a baby in the house now.', ill: ' The doctor didn’t have to say it twice.', dead: ' It took a funeral.', sp: '' };
+  Object.assign(TXT, {
+    noticed2: (e, F) => (NTC[e.x.k] ? NTC[e.x.k](F.p(e.w[0]), F.p(e.w[1]), { t: e.x.w === 'talk', ln: e.x.ln }) : oldN2(e, F)),
+    quitsmoking: (e, F) => F.p(e.w[0]) + ' quit smoking.' + (e.x.n > 1 ? ' Try number ' + ST.num(e.x.n) + '.' : '') + (e.x.w === 'sp' && e.w.length > 1 ? ' ' + F.f(e.w[1]) + ' being sick did it.' : SMW[e.x.w] || ''),
+    smokedagain: (e, F) => { const a = F.p(e.w[0]), w = e.x.w; return w === 'fun' ? 'After the funeral ' + a + ' smoked two in the truck before going in.' : w === 'strain' ? 'With all that’s going on, ' + a + ' is smoking again.' : w === 'sp' ? a + ' is smoking again. It’s hard with ' + F.f(e.w[1]) + ' lighting up across the table.' : w === 'bar' ? a + ' had a beer, and then a cigarette. ' + ST.pro(P(e.w[0]), 'He') + '’s smoking again.' : a + ' is smoking again.'; },
+    shutoff: (e) => 'The power company shut off the ' + ST.plural(e.x.ln) + '’ lights.',
+    toolate: (e, F) => F.p(e.w[0]) + ' never did apologize to ' + F.p(e.w[1]) + '.'
+  });
+  Object.assign(CAT, { quitsmoking: 'family', smokedagain: 'family', shutoff: 'money', toolate: 'loss' });
+  { const c16 = ST.cat; ST.cat = (e) => (e.k === 'noticed2' && e.x && (e.x.k === 'thin' || e.x.k === 'cough' || e.x.k === 'limp' || e.x.k === 'drink') ? 'gossip' : c16(e)); }
   // Old kinds, with the new things they can say.
   const oldOrph = TXT.orphans, oldDiv = TXT.divorce, oldLeft = TXT.left, oldRel = TXT.released;
   Object.assign(TXT, {
@@ -1301,7 +1320,7 @@
     pining: (e, p) => (e.w[1] === p.id ? e.x.n + ' still waits for ' + (P(e.w[0]) ? P(e.w[0]).fn : 'somebody') + ' at the ' + (e.x.a === 'horse' ? 'gate' : 'window') + '. I don’t know how you tell ' + ST.apro(e.x, 'him') + '.' : ''),
     walkfriends: (e, p, o) => 'Walked with ' + (o ? o.fn : 'somebody') + ' again. The dogs have it worked out between them. So do we, about.',
     tippedback: (e) => 'Came home and there was nobody at the door. I don’t have it in me again.',
-    noticed2: (e, p) => (e.w[0] !== p.id ? '' : e.x.kid ? 'I told somebody about ' + e.x.n + ' and the porch. I didn’t say the rest. I think they knew.' : 'That dog next door knows something. I can’t stop thinking about it.'),
+    noticed2: (e, p) => (e.w[0] !== p.id ? '' : e.x.k === 'eye' || e.x.k === 'flinch' ? 'I saw something today I can’t put down. I don’t know yet what I’ll do about it.' : e.x.k !== 'dog' ? (e.x.k === 'thin' ? nm1(e.w[1]) + ' has lost weight. I hope it’s nothing.' : e.x.k === 'cough' ? 'I don’t like the sound of ' + nm1(e.w[1]) + '’s cough.' : e.x.k === 'limp' ? nm1(e.w[1]) + ' is limping. Says it’s nothing.' : nm1(e.w[1]) + ' is drinking too much. Somebody should say something.') : e.x.kid ? 'I told somebody about ' + e.x.n + ' and the porch. I didn’t say the rest. I think they knew.' : 'That dog next door knows something. I can’t stop thinking about it.'),
     twohomes: (e, p) => (e.w[1] === p.id ? 'That cat came by for supper again. I call ' + ST.apro(e.x, 'him') + ' ' + e.x.n2 + '. ' + ST.apro(e.x, 'He') + ' answers to it, too.' : ''),
     calledin: (e, p, o) => (mine(e, p) ? 'Called in the favor from ' + (o ? o.fn : 'them') + ' today. ' + ST.pro(o, 'He') + ' didn’t even hesitate.' : (o ? o.fn : 'Someone') + ' called in the favor' + (e.x.d ? ' from ' + X.seasonOf(e.x.d) : '') + '. I owed it. Glad to be square.'),
     cleared: (e, p) => (mine(e, p) ? 'It’s in the paper. I didn’t do it, and now everybody knows. I read it four times.' : 'It’s in the paper. We sent the wrong one to jail. I was on that jury.'),
@@ -1354,6 +1373,10 @@
     bday: (e, p) => { const x = e.x || {}; if (!mine(e, p)) return e.w.indexOf(p.id) > 0 ? (x.n >= 80 ? nm1(e.w[0]) + ' turned ' + x.n + '. Still sharp as a tack.' : 'Cake for ' + nm1(e.w[0]) + '. ' + x.n + '.') : ''; return x.forgot && x.forgot.length ? 'Turned ' + x.n + '. ' + nm1(x.forgot[0]) + ' didn’t call. I kept the phone by my chair all day.' : x.n === 16 ? 'Sixteen. The driving test is next week.' : x.n >= 80 ? 'Turned ' + x.n + '. I don’t know where it all went.' : 'Turned ' + x.n + '. ' + (x.k > 4 ? 'The house was full.' : 'A quiet one.'); },
     wedanniv: (e, p) => (e.w[0] === p.id || e.w[1] === p.id ? (e.x && e.x.n >= 50 ? (e.x.n) + ' years. People keep asking the secret. There isn’t one.' : (e.x && e.x.n) + ' years married today. ' + nm1(e.w[e.w[0] === p.id ? 1 : 0]) + ' remembered.') : ''),
     caught: (e, p) => (mine(e, p) ? (e.x.k === 'pneu' ? 'Can’t get my breath. They say it’s pneumonia.' : 'Came down with ' + ST.CGW(e.x.k) + '.' + (e.w.length > 1 ? ' Thank you, ' + nm1(e.w[1]) + '.' : '')) : e.w[1] === p.id ? 'Gave ' + ST.CGW(e.x.k) + ' to ' + nm1(e.w[0]) + '. Sorry about that.' : ''),
+    quitsmoking: (e, p) => (mine(e, p) ? 'Threw the pack in the river. ' + (e.x.n > 1 ? 'Again.' : 'That’s that.') : ''),
+    smokedagain: (e, p) => (mine(e, p) ? 'Had a cigarette. Then I had another one. ' + (e.x.days > 20 ? ST.num(e.x.days) + ' days, gone.' : 'I’ll try again.') : ''),
+    shutoff: (e, p) => (mine(e, p) ? 'They shut off the lights. Ate by a candle and called it camping.' : ''),
+    toolate: (e, p) => (mine(e, p) ? 'I was going to go over there and say I was sorry. I kept saying next week.' : ''),
     putoff: (e, p) => (mine(e, p) ? 'It’s nothing. I’m not going to sit in a waiting room for nothing.' : ''),
     replaced: (e, p) => (mine(e, p) ? 'New ' + e.x.part + '. They had me up and walking the next day.' : ''),
     fell: (e, p) => (mine(e, p) ? 'Slipped in the kitchen. Couldn’t get up. The clock was so loud.' : ''),

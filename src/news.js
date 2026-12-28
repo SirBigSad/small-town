@@ -14,6 +14,9 @@
       { t: 'Bodies: sleep, weight, fitness and pain move with life, and tired people make mistakes.', try: 'Open a grown-up’s page and find “Body” on the Now tab. Does it fit their life (a new baby, a layoff, a bad back)? Tap “What started it” if it’s there. Does it open the right day?' },
       { t: 'Old injuries have a date and a cause, and come back as a limp or a new knee.', try: 'Open a few people over 50 and tap Story. Do any have “Old injuries”? Tap one. Does it open the day it happened?' },
       { t: 'Colds and flu spread through real rooms, and some people put off the doctor too long.', try: 'In winter, look on Today for “Flu is going around” and tap it. Then open someone who is down with it. Can you tap back to who gave it to them?' },
+      { t: 'Habits form and break; quitting takes a few tries.', try: 'Open a few grown-ups and look for “Habits” on the Now tab. Follow someone who is off cigarettes, then tap Roger on Today a few times. Does he say what day it is?' },
+      { t: 'The list on the fridge, and what it costs to put things off.', try: 'Look for “On the list” on the Now tab of a few people. Does it fit their life? Tap “Why it’s there” if you see it.' },
+      { t: 'People notice each other: a cough, a limp, lost weight. Sometimes they get it wrong.', try: 'On News, look for a story that starts “… thinks … looks sick”. Tap through to the rumor. Does it say what was really going on?' },
       'Not yet tried on a phone.'
     ]
   };

@@ -45,6 +45,7 @@
   };
   const babyIn = (T, p, day) => { const h = p.hh >= 0 ? T.H[p.hh] : null; if (h) for (let i = h.m.length - 1; i >= 0; i--) { const k = T.P[h.m[i]]; if (day - k.b < 365) return k; } return null; };
   const HEAVYW = ST.WAKEW; // the kinds of worry that keep someone up (sim8.js)
+  const TURNDAYS = 1095;
   // Where a body is heading. Written into scratch numbers, read at once: A[0-3], and the turn that moves the weight most.
   const A = [0, 0, 0, 0]; let turn = 0, turnBy = 0;
   const push = (v, e) => { A[1] += v; const n = v < 0 ? -v : v; if (n > turnBy) { turnBy = n; turn = e > 0 ? e : 0; } };
@@ -67,11 +68,14 @@
     else if (p.sy !== null) push(p.sy[0] === 'cancer' ? -26 : -12, p.sy[2]); // (it shows before it has a name, S16-B)
     if (p.drink >= 2) push(10, w.drinking);
     if (p.st === 'retired' && p.ret && day - p.ret < 1826) push(8, w.retired);
+    if (p.drink === 0 && w.sober != null && okE(T, w.sober) && day - T.ei[w.sober].d < 500) push(-22, w.sober); // (off the drink: S16-C)
+    if (p.quit !== null && p.quit[3] > 0 && day - p.quit[3] < TURNDAYS) push(9, p.quit[4]); // (off the cigarettes)
     if (p.sx > 60) A[1] += 5; if (p.low) A[1] += hk(T, p, 'lowwt') < 0.5 ? -8 : 8;
     // How far they can walk before they have to sit down.
+    let walks6 = 0; // (the six o'clock walk, and the cigarettes: S16-C)
     const walks = p.rt !== null && X.rtHas(p, 'dog') !== null;
-    if (walks) A[1] -= 5;
-    let f = 58 + (hk(T, p, 'fit') - 0.5) * 28 - Math.max(0, a - 30) * 0.45 + wk * (wk > 0 ? 12 : 8) + (walks ? 9 : 0);
+    if (walks) A[1] -= 5; if (p.hab !== null && p.hab.length) { if (ST.habOf(p, 'walk') !== null) { walks6 = 6; A[1] -= 3; } if (ST.smokes(p)) walks6 -= 6; }
+    let f = 58 + (hk(T, p, 'fit') - 0.5) * 28 - Math.max(0, a - 30) * 0.45 + wk * (wk > 0 ? 12 : 8) + (walks ? 9 : 0) + walks6;
     if (hb) { let n = 0; if (hb.hunt > 30) n++; if (hb.garden > 30) n++; if (hb.bowl > 30) n++; if (hb.fish > 30) n++; f += n > 2 ? 8 : n * 3; }
     if (p.st === 'jobless') f -= 4; if (p.drink >= 2) f -= 6 * (p.drink - 1); if (p.ill) f -= 22; if (p.low) f -= 6; if (s < TIRED) f -= 4; if (p.inj !== null) { const g = ST.gait(p); if (g) f -= g === 3 ? 16 : 8; } if (p.cg !== null && p.cg[3] === 1) f -= 6;
     if (b !== null) { const o = b[1] - (p.sex === 'm' ? 200 : 170); if (o > 0) f -= o / 4; f -= b[3] / 5; }
@@ -79,7 +83,6 @@
     A[3] = painAim(T, p, day, wk);
   };
   const seed = (T, p, day) => { aim(T, p, day, true); p.bd = [Math.round(A[0]), r1(A[1] < 85 ? 85 : A[1]), r1(A[2]), Math.round(A[3])]; };
-  const TURNDAYS = 1095;
   ST.hook('week', (p) => {
     const T = ST.T, day = ST.C.day; let k = 1;
     if (ST.coarse) { if ((((day / 7) | 0) + p.id) % 4 !== 0) return; k = 4; }
@@ -157,9 +160,9 @@
       const x = L[i], b = BACK[x[0]];
       if (!b) { if (C.day - x[1] > 7305) L.splice(i, 1); continue; }
       if (x[3] === 4 || a < 50) continue;
-      if (x[3] === 0) { const y = C.day - x[1]; if (y > 1095 && ch(y > 7305 ? 0.13 : 0.05)) { x[3] = b; x[4] = C.day; } continue; }
+      if (x[3] === 0) { const y = C.day - x[1]; if (y > 1095 && ch(y > 7305 ? 0.13 : 0.05)) { x[3] = b; x[4] = C.day; if (b === 1) tdAdd(p, 'knee', x[2], 90); } continue; }
       if (x[3] === 1 && a >= 65 && ch(0.12)) { x[3] = 3; x[4] = C.day; }
-      if (b !== 1 || C.y < 1975 || a >= 84 || C.day - x[1] < 1095 || p.ill || p.out || p.jail || p.sy || C.dow === 0 || C.dow === 6 || !ch(0.26)) continue;
+      if (b !== 1 || C.y < 1975 || a >= 84 || C.day - x[1] < 1095 || p.ill || p.out || p.jail || p.sy || tdHas(p, 'knee') || C.dow === 0 || C.dow === 6 || !ch(0.26)) continue;
       const h = p.hh >= 0 ? T.H[p.hh] : null; if (!h) continue;
       const cost = a >= 65 && C.y >= 1967 ? NEWJOINT / 4 : ST.insured(h) ? NEWJOINT / 5 : NEWJOINT; if (h.sav < cost + 1200) continue; // (not this year)
       const e = ev('replaced', [p.id], { m: 2, h: 9, c: [x[2]], x: { part: x[0], side: ST.injSide(T, p, x), yrs: Math.round((C.day - x[1]) / YR), amt: Math.round(cost) }, f: 1 });
@@ -232,6 +235,8 @@
       }
     }
     if (k === 'pneu' && a >= 60 && ch((a >= 80 ? 0.3 : 0.16) / med)) { const e = g[4]; ST.die(p, 'pneumonia', [e]); return; }
+    // One in ten grown-ups is left with a cough, and ought to see the doctor about it (on the list: S16-C).
+    if (k === 'flu' && a >= 18 && ch(0.1)) tdAdd(p, 'cough', okE(T, g[4]) ? g[4] : S ? S.ev : -1, 25);
     g[3] = 2; if (ST.coarse) cgOff(T, p);
   };
   // What a sudden death of the lungs, or in the night, owes to what was going around: the season's event.
@@ -278,7 +283,7 @@
   };
   ST.putOff = (p, a, k, cz) => {
     if (a < 45 || !SIGNS[k]) return false; const T = ST.T, C = ST.C, s = p.sp >= 0 && !p.sep ? T.P[p.sp] : null, near = s && here(s) && ST.aff(s, p) > 50;
-    const st = (p.t[TR.nerve] + p.t[TR.trad]) / 2 - (near ? 6 : 0); if (st < 54 || !ch(0.35 + (st - 54) / 50)) return false;
+    const st = (p.t[TR.nerve] + p.t[TR.trad]) / 2 - (near ? 6 : 0) + (50 - steady(p)) / 4; /* (whoever puts things off puts this off too: S16-C) */ if (st < 54 || !ch(0.35 + (st - 54) / 50)) return false;
     const L = SIGNS[k], e = X.hold(ev('moment', [p.id], { m: 1, c: cz, x: { t: L[Math.floor(ST.hashK(T.seed, p.id, C.day, 'sign') * L.length)], c: 'loss' }, f: 0 }));
     p.sy = [k, C.day, e, C.day + 42 + ST.ri(Math.round(40 + (st - 54) * 4)), 0, -1]; return true;
   };
@@ -292,9 +297,230 @@
     return false;
   };
 
+  // ======================= S16-C: the list on the fridge (D8) =======================
+  // p.td, five at most: [what, the day it went on, the event it came of, the day it is due, who it is about or -1]. What:
+  //   sorry   an apology owed to somebody they like (an argument told of, sim2.js)
+  //   dish    a dish somebody brought food in, to take back ('soup', sim10.js)
+  //   cough   a cough that stayed after the flu     knee  an old injury come back: see the doctor about it
+  //   gutter  the gutters, every fall (the head of a home of their own)     bill  the light bill, in a month with nothing left
+  // How steady somebody is (ST.steady, 0 to 100: honest, easy in their nerves, off the drink) is how likely a week is to see
+  // the next thing done. What is put off costs something (late below). A broken part of the house isn't on record here: it is
+  // in l.br, and how soon it is mended goes by the same steadiness (sim17.js mend). In the past asked every fourth week.
+  const TDMAX = 5, SORRYDAYS = 3650;
+  const steady = ST.steady = (p) => { const s = (p.t[TR.honest] + 100 - p.t[TR.nerve]) / 2 - p.drink * 12 - (p.low ? 20 : 0) - (p.grief > 150 ? 10 : 0); return s < 0 ? 0 : s > 100 ? 100 : s; };
+  // How much sooner or later than most they see to things: 0.55 to 1.45.
+  ST.steadyX = (p) => 0.55 + steady(p) * 0.009;
+  const doIt = (p, k) => { const s = steady(p), c = s < 27 ? 0.04 : s > 72 ? 0.95 : (s - 25) / 50; return k === 1 ? c : 1 - Math.pow(1 - c, k); };
+  // Kept until a day, not for good: a small event stays while it is on somebody's list.
+  const keepTo = (i, day) => { const e = ST.T.ei[i]; if (e && e.m === 1 && (!e.keep || (e.keep > 2 && e.keep < day))) { e.keep = day; if (e.c) for (let j = 0; j < e.c.length; j++) keepTo(e.c[j], day + 1); } return i; }; // (and what it came of as long, so nothing on record points at something forgotten)
+  const tdHas = ST.listHas = (p, k, o) => { const a = p.td; if (a !== null) for (let i = 0; i < a.length; i++) if (a[i][0] === k && (o == null || a[i][4] === o)) return a[i]; return null; };
+  const tdAdd = ST.listAdd = (p, k, e, days, o) => {
+    if (p.d || p.aw || p.jail || !okE(ST.T, e) || ST.C.day - p.b < 6575 || (p.td !== null && (p.td.length >= TDMAX || tdHas(p, k, o == null ? -1 : o)))) return false;
+    keepTo(e, ST.C.day + (k === 'sorry' ? SORRYDAYS : days) + 120); (p.td || (p.td = [])).push([k, ST.C.day, e, ST.C.day + days, o == null ? -1 : o]); return true;
+  };
+  const tdOff = (p, i) => { p.td.splice(i, 1); if (!p.td.length) p.td = null; };
+  // An argument between two who like each other: whoever has the shorter temper owes the apology.
+  ST.oweSorry = (p, q, e) => {
+    if (p.hh === q.hh || ST.rel(p, q)[4] || ST.aff(p, q) <= 0 || ST.aff(q, p) <= 0) return; const a = p.t[TR.temper] >= q.t[TR.temper] ? p : q; tdAdd(a, 'sorry', e, 30, a === p ? q.id : p.id);
+  };
+  const say = (k, w, t, c) => { if (!ST.coarse) ev('moment', w, { m: 1, h: 17 + ST.ri(3), c: c, x: { t: t, c: k }, f: 1 }); };
+  // Done, this week.
+  const done = (T, p, x) => {
+    const o = x[4] >= 0 ? T.P[x[4]] : null;
+    if (x[0] === 'sorry') { ST.bump(p, o, 9, 8); say('family', [p.id, o.id], '{0} went over to {1}’s and said {0e} was sorry.', [x[2]]); }
+    else if (x[0] === 'dish') { if (o && here(o)) { ST.bump1(o, p, 3, 2); say('family', [p.id, o.id], '{0} took {1}’s dish back, with something in it.', [x[2]]); } }
+    else if (x[0] === 'knee' || x[0] === 'cough') p.n[4] = Math.min(100, p.n[4] + 4);
+  };
+  // Left too long. True when that is the end of it.
+  const late = (T, C, p, x) => {
+    const k = x[0], o = x[4] >= 0 ? T.P[x[4]] : null, over = C.day - x[3], h = p.hh >= 0 ? T.H[p.hh] : null;
+    if (k === 'sorry') return over > SORRYDAYS - 60 || ST.aff(p, o) < -20 || !!ST.rel(p, o)[4];
+    if (k === 'knee') return over > 1100;
+    if (over < 0) return false;
+    if (k === 'dish') { if (over < 45) return false; if (o && here(o)) ST.bump1(o, p, -6, -4); return true; }
+    if (k === 'cough') { if (p.cg !== null && p.cg[3] < 2) return true; if (!p.ill && p.sy === null && !p.out && ch(0.5)) lungs(T, C, p, x[2]); return true; }
+    if (k === 'gutter') { if (h) ST.gutterLeft(h, p); return true; }
+    if (k === 'bill') { if (h && h.sav < 1500) shutoff(T, C, p, h, x[2]); return true; }
+    return true;
+  };
+  // A cough left until it is pneumonia.
+  const lungs = (T, C, p, c) => {
+    let e = c; if (!ST.coarse) e = ev('caught', [p.id], { m: 1, h: 9, c: [c], x: { k: 'pneu', co: 1 }, f: 0 });
+    cgOn(T, p, ['pneu', C.day, -1, 1, e, C.day, C.day + CT.pneu.len, '']); keepTo(e, C.day + 60);
+  };
+  // The lights go off until the bill is paid, a few days and a fee later (h.lo: [the day they are back on, the event]).
+  const shutoff = (T, C, p, h, c) => {
+    const e = ev('shutoff', [p.id], { m: 2, h: 10, p: h.pl, c: [c], x: { ln: ST.hhName(h) }, f: -2 }), n = 2 + ST.ri(6);
+    ST.kset(h, 'lo').lo = [C.day + n, e]; ST.mv('h', h, 'out', null, 40, 'lightsback'); h.ten = Math.min(100, h.ten + 4);
+    for (let i = 0; i < h.m.length; i++) { const q = T.P[h.m[i]]; q.n[0] = Math.max(0, q.n[0] - 20); q.n[1] = Math.max(0, q.n[1] - 20); }
+  };
+  ST.lightsOut = (h, day) => !!(h && h.lo && day < h.lo[0]);
+  const listWeek = (T, C, p, k) => {
+    // The one due first; whatever they say about the rest of it.
+    const L = p.td; let b = 0; for (let i = L.length - 1; i >= 0; i--) { const o = L[i][4] >= 0 ? T.P[L[i][4]] : null; if (o && o.d) { tdOff(p, i); if (p.td === null) return; } }
+    for (let i = 1; i < L.length; i++) if (L[i][3] < L[b][3]) b = i;
+    const x = L[b], o = x[4] >= 0 ? T.P[x[4]] : null, able = !p.out && !p.ill && !(p.cg !== null && p.cg[3] === 1);
+    if (able && (x[0] !== 'sorry' || (here(o) && !o.jail)) && ch(x[0] === 'sorry' ? Math.pow(steady(p) / 100, 3) * 0.03 * k : doIt(p, k) * (x[0] === 'knee' ? 0.5 : 1))) { done(T, p, x); tdOff(p, b); if (p.td === null) return; }
+    for (let i = p.td.length - 1; i >= 0; i--) if (late(T, C, p, p.td[i])) { tdOff(p, i); if (p.td === null) return; }
+  };
+  // On a home's own day of the month: the light bill, when there is nothing left to pay it with; and in October the gutters.
+  ST.hook('hh', (h) => {
+    const T = ST.T, C = ST.C; if (h.gone || !h.m.length || h.pl < 0 || (h.sav >= 300 && C.m !== 9)) return;
+    const p = ST.adults(h)[0]; if (!p || !here(p)) return;
+    if (h.sav < 300 && !(h.lo && C.day - h.lo[0] < 1100)) { const c = okE(T, h.why.broke) ? h.why.broke : h.why.tight; if (okE(T, c) && ch(0.18)) tdAdd(p, 'bill', c, 45); }
+    if (C.m === 9 && h.own && T.L[h.pl].k === 'home' && T.L[h.pl].pt && (C.day - p.b) / YR < 76 && ch(0.7)) tdAdd(p, 'gutter', ST.cameBy(T, h, T.L[h.pl]), 45);
+  });
+  // The one the apology was owed to dies: it never got said ('toolate'), and it stays with them (p.rg, R14).
+  ST.hook('die', (p, de) => {
+    const T = ST.T; p.td = null; p.hab = null; p.quit = null;
+    for (const id in p.r) { const o = T.P[+id]; if (!o || o.d || o.td === null || !here(o)) continue; const x = tdHas(o, 'sorry', p.id); if (!x) continue; tdOff(o, o.td.indexOf(x)); if (okE(T, x[2])) ST.regretOf(o, 'sorry', ev('toolate', [o.id, p.id], { m: 2, c: [x[2], de], f: -2 }), p.id); }
+  });
+
+  // ======================= S16-C: habits (D7) =======================
+  // p.hab (null: not looked at yet, a grown-up's first week), four at most: [what, how strong 0-100, what brings it on, since].
+  // What: smoke; word (the crossword at six) and walk (a walk at six in the morning), brought on by the house (its lot); beer
+  // (one after work), by the job (its place); mom (calling her on Sunday), by their mother (her number). With its cue there a
+  // habit grows stronger; with the cue gone (moved, retired, a death) it goes a little every week. Who would take to what is
+  // their own hash. p.quit: [what, tries, the day of the last one, the first day without or 0, the event].
+  const HABMAX = 4;
+  const hab = ST.habOf = (p, k) => { const a = p.hab; if (a) for (let i = 0; i < a.length; i++) if (a[i][0] === k) return a[i]; return null; };
+  ST.smokes = (p) => hab(p, 'smoke') !== null && !(p.quit !== null && p.quit[3] > 0);
+  const momOf = (T, p) => { for (let i = 0; i < p.pa.length; i++) { const m = p.pa[i] >= 0 ? T.P[p.pa[i]] : null; if (m && m.sex === 'f') return m; } return null; };
+  // Whether they smoke from their first year grown (or their first day here): the year's share of the country (D.ERA smoke),
+  // more with a parent, a husband or wife who does, or the crowd they ran with at school.
+  const smoker = (T, p, day, a) => {
+    let f = ST.WY(ST.year(day)).smoke * (p.sex === 'm' ? 1.12 : 0.88) * (a > 70 ? 0.55 : a < 20 ? 1.12 : 1) * (p.edu === 2 ? 0.65 : 1.06), near = false;
+    for (let i = 0; i < p.pa.length; i++) { const q = p.pa[i] >= 0 ? T.P[p.pa[i]] : null; if (q && ST.smokes(q)) near = true; } if (p.sp >= 0 && ST.smokes(T.P[p.sp])) near = true;
+    f *= near ? 1.35 : 0.88; if (p.ch && p.ch.crowd === 'smokers') f *= 2; return hk(T, p, 'smoke') < f;
+  };
+  const wants = (T, p, k, a) => {
+    const h = p.hh >= 0 ? T.H[p.hh] : null;
+    if (k === 'word') return h && h.pl >= 0 && a > 32 && p.t[TR.wit] > 52 && hk(T, p, 'word') < 0.22 ? h.pl : -1;
+    if (k === 'walk') return h && h.pl >= 0 && a > 42 && a < 82 && hk(T, p, 'walk') < 0.13 && !ST.gait(p) && X.rtHas(p, 'dog') === null ? h.pl : -1;
+    if (k === 'beer') return p.job && p.drink > 0 && a >= 21 && hk(T, p, 'beer') < 0.5 ? p.job.pl : -1;
+    if (k === 'mom') { const m = momOf(T, p); return m && !m.d && m.hh !== p.hh && a > 19 && hk(T, p, 'mom') < 0.5 && ST.aff(p, m) > 25 ? m.id : -1; }
+    return -1;
+  };
+  const FORMS = ['mom', 'beer', 'word', 'walk'];
+  const habSeed = (T, p, day) => {
+    const a = ageY(p, day), L = p.hab = []; if (smoker(T, p, day, a)) L.push(['smoke', 80, -1, Math.round(p.b + 17.5 * YR)]);
+    for (let i = 0; i < FORMS.length; i++) { const c = wants(T, p, FORMS[i], a); if (c >= 0) L.push([FORMS[i], 50 + Math.floor(hk(T, p, 'str' + i) * 40), c, Math.max(Math.round(p.b + 20 * YR), day - Math.floor(hk(T, p, 'since' + i) * 2500))]); }
+  };
+  const habWeek = (T, C, p, k) => {
+    const L = p.hab, h = p.hh >= 0 ? T.H[p.hh] : null, a = ageY(p, C.day);
+    for (let i = L.length - 1; i >= 0; i--) {
+      const x = L[i], w = x[0]; let on = true;
+      if (w === 'smoke') { if (p.quit !== null && p.quit[3] > 0) on = false; }
+      else if (w === 'mom') {
+        const m = T.P[x[2]]; if (m.d) { L.splice(i, 1); if (!ST.coarse && okE(T, m.dEv) && C.day - m.d < 40) say('loss', [p.id], '{0} picked up the phone on Sunday to call Mom, the way {0e} always did, and put it down again.', [m.dEv]); continue; }
+        if (m.hh >= 0 && m.hh === p.hh) on = false; else p.n[2] = Math.min(100, p.n[2] + 1);
+      }
+      else if (w === 'beer') { if (p.drink === 0 && okE(T, p.why.sober)) { L.splice(i, 1); continue; } on = !!p.job && p.job.pl === x[2]; }
+      else on = !!h && h.pl === x[2] && !(w === 'walk' && ST.gait(p) > 0);
+      x[1] += on ? k : -5 * k; if (x[1] > 100) x[1] = 100;
+      if (!on && (w === 'word' || w === 'walk') && x[1] < 50 && h && h.pl >= 0 && h.pl !== x[2] && !(w === 'walk' && ST.gait(p) > 0)) { if (ch(0.5)) { x[2] = h.pl; continue; } x[1] = Math.min(x[1], 20); } // (half of them take it up again in the new place)
+      if (x[1] <= 0 && w !== 'smoke') L.splice(i, 1);
+    }
+    // Once a year: something new becomes a habit. (Smoking starts young or not at all.)
+    if (L.length < HABMAX && ((((C.day / 28) | 0) + p.id) % 13) === 0 && (k > 1 || ((C.day / 7) | 0) % 4 === p.id % 4)) for (let i = 0; i < FORMS.length && L.length < HABMAX; i++) if (hab(p, FORMS[i]) === null) { const c = wants(T, p, FORMS[i], a); if (c >= 0 && ch(FORMS[i] === 'mom' ? 0.7 : 0.35)) L.push([FORMS[i], 30, c, C.day]); }
+    if (hab(p, 'smoke') !== null) quitWeek(T, C, p, k);
+  };
+  // What frightens somebody into it: a child born, something found in the chest, the lungs, someone close who died of theirs.
+  const LUNG = { cancer: 1, 'a bad heart': 1, 'lung trouble': 1, pneumonia: 1, 'heart failure': 1, 'a heart attack': 1 };
+  const scare = (T, p, day) => {
+    for (let i = p.kids.length - 1; i >= 0; i--) { const q = T.P[p.kids[i]]; if (day - q.b < 60 && okE(T, q.bEv)) return ['baby', q.bEv]; }
+    if (p.ill && !p.ill.inj && LUNG[p.ill.k] && okE(T, p.ill.ev)) return ['ill', p.ill.ev];
+    if (p.hc) for (let i = 0; i < p.hc.length; i++) { const c = p.hc[i]; if ((c[0] === 'heart' || c[0] === 'lungs' || c[0] === 'bp') && day - c[1] < 100 && okE(T, c[3])) return ['ill', c[3]]; }
+    if (p.cg !== null && p.cg[0] === 'pneu' && okE(T, p.cg[4])) return ['ill', p.cg[4]];
+    const g = p.why.grief; if (okE(T, g) && day - T.ei[g].d < 90 && T.ei[g].k === 'death' && T.P[T.ei[g].w[0]] && LUNG[T.P[T.ei[g].w[0]].cz]) return ['dead', g];
+    const s = p.sp >= 0 && !p.sep ? T.P[p.sp] : null; if (s && s.ill && LUNG[s.ill.k] && okE(T, s.ill.ev)) return ['sp', s.ill.ev];
+    return null;
+  };
+  const quitWeek = (T, C, p, k) => {
+    const q = p.quit;
+    if (q !== null && q[3] > 0) {
+      // Without one: the pull is strongest in the first weeks; a funeral, strain, a drink or somebody smoking across the
+      // table brings it back, and every try holds a little better than the last.
+      const n = (C.day - q[3]) / 7, s = p.sp >= 0 ? T.P[p.sp] : null, g = p.why.grief, fn = okE(T, g) && C.day - T.ei[g].d < 28 && T.ei[g].k === 'death', sm = s !== null && !p.sep && ST.smokes(s);
+      if (n >= 52) { // it held
+        p.hab.splice(p.hab.indexOf(hab(p, 'smoke')), 1); if (okE(T, q[4])) { X.hold(q[4]); T.ei[q[4]].x.held = 1; } return;
+      }
+      let r = 0.27 / (1 + n / 4) * Math.pow(1 / 1.2, q[1] - 1) * (p.sx > 50 ? 1.6 : 1) * (sm ? 1.5 : 1) * (p.drink > 0 ? 1.25 : 1) * (fn ? 4 : 1); if (k > 1) r = 1 - Math.pow(1 - Math.min(0.9, r), k);
+      if (!ch(Math.min(0.9, r))) return;
+      q[3] = 0; const x = hab(p, 'smoke'); x[1] = 60; if (ST.coarse) return;
+      let w = fn ? 'fun' : p.sx > 50 ? 'strain' : sm ? 'sp' : p.drink > 0 ? 'bar' : 'day', c = fn ? g : -1;
+      if (w === 'strain') { const e = ST.strainCause(p); if (okE(T, e) && !(T.ei[e].x && T.ei[e].x.s)) c = e; }
+      const qe = okE(T, q[4]) ? T.ei[q[4]] : null; if (!okE(T, c)) c = qe && qe.c ? qe.c[0] : -1; if (!okE(T, c)) return;
+      ev('smokedagain', w === 'sp' ? [p.id, s.id] : [p.id], { m: 1, h: 18, c: [c], x: qe ? { w: w, n: q[1], days: C.day - q[2], cw: qe.i } : { w: w, n: q[1], days: C.day - q[2] }, f: 0 }); return;
+    }
+    // Still smoking. Every fourth week: a scare, somebody at home who minds, or one of those Mondays, more of them each decade.
+    if ((k === 1 && (((C.day / 7) | 0) + p.id) % 4 !== 0) || (q !== null && C.day - q[2] < 150)) return;
+    const f = scare(T, p, C.day), s = p.sp >= 0 && !p.sep ? T.P[p.sp] : null, mind = s && here(s) && !ST.smokes(s) && ST.aff(s, p) > 40;
+    if (!ch(f ? 0.22 : (0.03 + Math.max(0, 0.44 - ST.WY(C.y).smoke) * 0.45) / 13 * (mind ? 1.4 : 0.9))) return;
+    const n = q ? q[1] + 1 : 1; let e = -1;
+    // (With nothing on record that set it off there is no event, only the try.)
+    if (f) { e = ev('quitsmoking', f[0] === 'sp' || (f[0] === 'baby' && mind) ? [p.id, s.id] : [p.id], { m: 1, h: 8, c: [f[1]], x: { w: f[0], n: n }, f: 1 }); keepTo(e, C.day + 400); }
+    p.quit = ['smoke', n, C.day, C.day, e];
+  };
+  // A smoker's heart and lungs give out sooner, and everybody else's a little later than the average the town was tuned to.
+  ST.smokeRisk = (p) => (ST.smokes(p) ? 1.8 : 1) / (1 + 0.8 * ST.WY(ST.C.y).smoke);
+
+  ST.hook('week', (p) => {
+    const T = ST.T, C = ST.C; let k = 1;
+    if (ST.coarse) { if ((((C.day / 7) | 0) + p.id) % 4 !== 1) return; k = 4; }
+    if (p.d || p.aw || p.jail || p.bd === null) return;
+    if (p.td !== null) listWeek(T, C, p, k);
+    if (p.hab === null) habSeed(T, p, C.day); else if (p.hab.length) habWeek(T, C, p, k); else if (k > 1 && (((C.day / 28) | 0) + p.id) % 13 === 0) habWeek(T, C, p, k); else if (k === 1 && (((C.day / 7) | 0) + p.id) % 52 === 0) habWeek(T, C, p, 4);
+    if (k === 1 && (((C.day / 7) | 0) + p.id) % 4 === 0) noticed(T, C, p);
+  });
+  ST.hook('month', () => { const L = ST.T.P; for (let i = 0; i < L.length; i++) { const p = L[i]; if (p.aw || p.d) { if (p.td !== null) p.td = null; if (p.quit !== null) p.quit = null; if (p.d && p.hab !== null) p.hab = null; } } });
+
+  // ======================= S16-C: what they notice (D10) =======================
+  // ST.eye(p): what somebody has an eye for, by their work and their nature, worked out and never kept: { thin, cough, limp,
+  // drink } around 1. (A mechanic's ear for an engine and a teacher's for a tired child come with the trucks and the school.)
+  const EYES = { doctor: { thin: 2, cough: 2, limp: 1.6, drink: 1.5 }, nurse: { thin: 2, cough: 2, limp: 1.6, drink: 1.4 }, 'pharmacy tech': { cough: 1.6, thin: 1.4 }, bartender: { drink: 2.2, thin: 1.2 }, server: { thin: 1.6, cough: 1.2, drink: 1.2 }, stylist: { thin: 1.5, drink: 1.2 }, pastor: { thin: 1.4, drink: 1.4 }, coach: { limp: 2 } };
+  const EYE1 = {};
+  ST.eye = (p) => { const e = (p.job && EYES[p.job.role]) || EYE1, n = p.t[TR.nosy] > 65 ? 1.3 : 1; return { thin: (e.thin || 1) * n, cough: (e.cough || 1) * n, limp: e.limp || 1, drink: (e.drink || 0.8) * n }; };
+  // What there is to see about somebody now: [what, the event behind it], or null. Pure.
+  const showing = ST.showing = (T, p, day) => {
+    if (p.sy !== null && day - p.sy[1] > 13 && okE(T, p.sy[2])) return ['cough', p.sy[2]];
+    const b = p.bd; if (b !== null && b.length > 4 && b[1] - b[5] <= -13 && okE(T, b[6]) && !(p.ill && !p.ill.inj)) return ['thin', b[6]];
+    if (p.inj !== null) for (let i = 0; i < p.inj.length; i++) { const x = p.inj[i]; if ((x[3] === 1 || x[3] === 3) && day - x[4] < 200 && okE(T, x[2])) return ['limp', x[2]]; }
+    if (p.drink >= 2 && okE(T, p.why.drinking) && day - T.ei[p.why.drinking].d < 400) return ['drink', p.why.drinking];
+    return null;
+  };
+  // Once a month, in play: whoever is at the same place at the town's hour and knows them rolls once, (nosy + kind) / 600 by
+  // what they have an eye for. p.nt: [what was noticed last, the day, the event]; the same thing is not noticed again within a year.
+  const noticed = (T, C, p) => {
+    const s = showing(T, p, C.day); if (s === null || p.out || p.ill || (p.nt !== null && p.nt[0] === s[0] && C.day - p.nt[1] < 365)) return;
+    const hr = ST.clockHour(T), A = ST.atHour(hr), pl = p.id < A.pos.length ? A.pos[p.id] : -9, by = pl >= 0 ? A.by[pl] : null; if (!by) return;
+    for (let i = 0; i < by.length; i++) {
+      const o = T.P[by[i]]; if (o === p || o.hh === p.hh || !p.r[o.id] || C.day - o.b < 6575) continue;
+      if (ch((o.t[TR.nosy] + o.t[TR.kind]) / 600 * ST.eye(o)[s[0]])) { saw(T, C, o, p, s, hr, pl); return; }
+    }
+  };
+  // What they make of it: kindness (they say something, or come by), or talk. A thin face is talked of as an illness, and
+  // that is wrong as often as not: a man off the drink, or out of work.
+  const saw = (T, C, o, p, s, hr, pl) => {
+    const k = s[0], x = { k: k }, kd = k === 'limp' || ST.aff(o, p) > 45 ? 1 : o.t[TR.kind] / (o.t[TR.kind] + o.t[TR.nosy]), kind = ch(kd); let r = null;
+    if (!kind) { const L = T.R; for (let i = L.length - 1; i >= 0 && L[i].born > C.day - 1100; i--) { const u = L[i]; if (u.dead || u.v[0].w.indexOf(p.id) < 0) continue; if (k === 'drink' ? u.k === 'drinking' : u.k === 'health' && !u.ab.length) { r = u; break; } } }
+    const talk = !kind && !(k === 'drink' && !r) && !(r && r.kn[o.id] != null);
+    x.w = talk ? 'talk' : 'kind'; const e = ev('noticed2', [o.id, p.id], { m: 1, nm: 1, h: hr, p: pl, c: [s[1]], x: x }); p.nt = [k, C.day, e]; keepTo(e, C.day + 370);
+    if (talk) {
+      if (r) ST.learn(o, r, r.v[0].dead ? r.v.length - 1 : 0, null);
+      else if (p.sy !== null) { r = ST.rumor('health', [p.id], e, [o.id]); X.hold(e); }
+      else { r = ST.rumor('health', [], e, [o.id]); r.v[0].w = [p.id]; r.v[0].tw = 2; r.v[0].by = o.id; X.hold(e); }
+      T.ei[e].x.r = r.i; return;
+    }
+    ST.bump1(p, o, 6, 5); ST.bump1(o, p, 2, 1); p.n[2] = Math.min(100, p.n[2] + 8); if (p.md < 0) p.md = Math.min(0, p.md + 5);
+    if (k === 'cough') p.sy[3] = Math.max(C.day + 5, p.sy[3] - 21); // (told to have it looked at: they go three weeks sooner)
+    if (k === 'limp') { const t = tdHas(p, 'knee'); if (t) t[3] = C.day; }
+  };
+
   // ---------- Old saves (T.v 22) ----------
-  // Every grown-up who lives here gets a body from their age, work and troubles as they stand (no dice). Safe to run twice.
-  X.VSTEP[22] = (T) => { const L = T.live || []; for (let i = 0; i < L.length; i++) { const p = T.P[L[i]]; if (p && p.bd == null && !p.d && !p.aw && !p.jail && p.st !== 'student' && T.day - p.b >= 6575) seed(T, p, T.day); } };
+  // Every grown-up who lives here gets a body from their age, work and troubles as they stand, and the habits they have (no
+  // dice). The lists start empty. Safe to run twice.
+  X.VSTEP[22] = (T) => { const L = T.live || []; for (let i = 0; i < L.length; i++) { const p = T.P[L[i]]; if (p && p.bd == null && !p.d && !p.aw && !p.jail && p.st !== 'student' && T.day - p.b >= 6575) { seed(T, p, T.day); if (p.hab == null) habSeed(T, p, T.day); } } };
   X.VMAX = 22;
 
   (ST.simLoaded = ST.simLoaded || {}).sim18 = 1;

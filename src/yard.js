@@ -98,8 +98,8 @@
   M('church', 'share of adults weekly', 'Gallup', 'Gallup church attendance in the last seven days, as published', { note: 'country towns above the national figure' }, [[0.4, 0.6], [0.35, 0.55], [0.35, 0.55], [0.35, 0.55], [0.33, 0.52], [0.3, 0.48], [0.25, 0.42]]);
   // Problem drinking: no listed source maps cleanly onto the town's drinkers, so the band is wide and only ever gives SOFT.
   M('drink', 'share of adults', 'Gallup', 'Gallup alcohol use, and NIAAA heavy drinking shares, as published (no clean match)', { note: 'no clean source: SOFT only' }, [[0.04, 0.16], [0.04, 0.16], [0.04, 0.16], [0.04, 0.15], [0.03, 0.14], [0.03, 0.14], [0.03, 0.14]]);
-  // Adults who smoke (NHIS: 1965 42%, 1970 37%, 1980 33%, 1990 25.5%, 2000 23%, 2010 19%, 2020 12.5%). Judged once S30 gives smoking a state.
-  M('smoke', 'share of adults', 'CDC NHIS', 'NHIS and MMWR adult cigarette smoking', { from: 37 }, [[0.36, 0.5], [0.32, 0.44], [0.28, 0.38], [0.22, 0.32], [0.19, 0.29], [0.15, 0.25], [0.1, 0.2]]);
+  // Adults who smoke (NHIS: 1965 42%, 1970 37%, 1980 33%, 1990 25.5%, 2000 23%, 2010 19%, 2020 12.5%). Judged from SIM 23, when smoking became a state (S16-C).
+  M('smoke', 'share of adults', 'CDC NHIS', 'NHIS and MMWR adult cigarette smoking', { from: 23 }, [[0.36, 0.5], [0.32, 0.44], [0.28, 0.38], [0.22, 0.32], [0.19, 0.29], [0.15, 0.25], [0.1, 0.2]]);
   // Farms: direction only, falling (US farms, millions: 1960 3.96, 1970 2.95, 1980 2.44, 1990 2.15, 2000 2.17, 2010 2.15, 2020 2.01).
   M('farms', 'US farms, millions (direction only)', 'USDA', 'Census of Agriculture and ERS farm numbers', { dir: -1, note: 'direction only: falling' }, [[3.7, 4.2], [2.8, 3.1], [2.3, 2.6], [2.05, 2.25], [2.05, 2.25], [2.05, 2.25], [1.9, 2.1]]);
   // Burglaries per 1,000 people a year in cities under 10,000 (national per 100,000: 1960 509, 1970 1085, 1980 1684, 1990 1236, 2000 729,

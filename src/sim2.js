@@ -36,7 +36,8 @@
       // A liar who has died since is not named (S1.2-C, the law t-after-death): someone had spread it.
       const liar = v.by >= 0 && !P(v.by).d ? P(v.by) : null;
       const e = ev('slander', [q.id].concat(liar ? [liar.id] : []), { m: 2, c: [r.ev], x: { r: r.i, k: r.k }, f: -2 });
-      if (liar && here(liar)) { ST.bump(q, liar, -35, -40); q.why['grudge' + liar.id] = e; liar.rep = clamp(liar.rep - 6, -100, 100); }
+      if (liar && here(liar) && r.k === 'health') { ST.bump(q, liar, -6, -10); liar.rep = clamp(liar.rep - 2, -100, 100); } // (said to be ill, and isn't: more a nuisance than an insult, S16-C)
+      else if (liar && here(liar)) { ST.bump(q, liar, -35, -40); q.why['grudge' + liar.id] = e; liar.rep = clamp(liar.rep - 6, -100, 100); }
       q.rep = clamp(q.rep + 8, -100, 100);
       Object.keys(r.kn).forEach((id) => { if (r.kn[id] === ver) { const o = P(+id); if (o && o !== q) ST.bump1(o, q, sev * 0.7, 4); } });
       ST.fooled(r, ver);
@@ -194,11 +195,12 @@
     let e = -1;
     const willFeud = !r[4] && ST.aff(p, q) < -55 && ST.aff(q, p) < -55 && p.hh !== q.hh && (grudge >= 0 ? ch(ST.T.ei[grudge] && ST.T.ei[grudge].k === 'betrayed' ? 1 : 0.6) : ch(0.12)) && ST.feuds(p).length < 2 && ST.feuds(q).length < 2;
     // The roll comes first and the follow after (PLAN S1-0): whoever the player follows, the dice fall the same way.
-    const told = willFeud || ch(ST.THIN.argue[ST.coarse ? 0 : 1]);
+    const told = willFeud || ch(ST.THIN.argue[ST.coarse ? 0 : 1] * (ST.coarse && p.hh !== q.hh && (age(p) > 60 || age(q) > 60) && ST.aff(p, q) > 0 && ST.aff(q, p) > 0 ? 16 : 1)); // (the past remembers words between old friends more often: S16-C)
     // Where and when they were together (S1-C): the argument is at that place and that hour.
     const at = told || followed(p) || followed(q) ? talkPlace(p, q) : null, apl = at ? at[0] : -1, ah = at ? at[1] : 19;
     if (told) e = ev('argue', [p.id, q.id], { m: willFeud ? 2 : 1, p: apl, h: ah, c: [grudge], x: Object.assign({ t: forceTopic || pick(topics(p, q, apl)) }, willFeud || ch(0.4) ? { sd: ri(D.SAID.length) } : null) });
     else if (followed(p) || followed(q)) { const hs = (n) => ST.hash(p.id, q.id, ST.C.day + n); e = ev('argue', [p.id, q.id], ST.fo({ m: 1, p: apl, h: ah, c: [grudge], x: Object.assign({ t: forceTopic || ((tp) => tp[Math.floor(hs(1) * tp.length)])(topics(p, q)) }, hs(2) < 0.4 ? { sd: Math.floor(hs(3) * D.SAID.length) } : null) }, p.id, q.id)); }
+    if (told && !willFeud) ST.oweSorry(p, q, e); // (between two who like each other one of them owes an apology: S16-C, D8)
     if (willFeud) {
       const f = ev('feud', [p.id, q.id], { m: 3, h: ah, c: [e, grudge], f: -2 });
       r[4] = f; ST.rel(q, p)[4] = f; ST.fdDirty(p); ST.fdDirty(q);

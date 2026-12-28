@@ -96,6 +96,9 @@
     }
     return T.foundEv;
   };
+  ST.cameBy = cameBy;
+  // The gutters left all winter (the list on the fridge, S16-C, D8): the water gets under the roof and into the basement.
+  ST.gutterLeft = (h, p) => { const T = ST.T, l = h.pl >= 0 ? T.L[h.pl] : null; if (!l || !l.pt || l.k !== 'home') return; l.pt[ROOF] = Math.max(l.yb, l.pt[ROOF] - 3); l.pt[FURN] = Math.max(l.yb, l.pt[FURN] - 2); ST.kset(l, 'cd').cd = r1(Math.max(0, l.cd - 1)); };
   // What a story about a broken part cites: the part giving out, else (small news, forgotten since) what brought them here.
   const partEv = (T, h, l, b) => (okE(T, b[2]) ? b[2] : cameBy(T, h, l));
   // Something that comes of an event of this same day comes after it (its hour), never before; any other day, any hour.
@@ -253,7 +256,7 @@
     }
     const hand = handyIn(h, i, 50);
     // An owner over 72 with nobody handy at home, or one drinking hard, puts it off (S3-C, R50).
-    const slow = (age(ad) > 72 && !hand) || ad.drink >= 2, will = (need ? (fresh ? 0.9 : 0.5) : fresh ? 0.45 : 0.12) * (slow ? 0.3 : 1), all = h.sav > cost + (need ? 800 : 5000);
+    const slow = (age(ad) > 72 && !hand) || ad.drink >= 2, will = (need ? (fresh ? 0.9 : 0.5) : fresh ? 0.45 : 0.12) * (slow ? 0.3 : 1) * ST.steadyX(ad), all = h.sav > cost + (need ? 800 : 5000);
     if (h.sav > pr[0] + (need ? 300 : 2500)) {
       if (!ch(only != null ? 0.95 : will)) { if (slow && need && !b[3]) left(T, h, l, b, ad, null, 1); return; }
       const f = hand ? [hand, 'own'] : age(ad) > 75 && !all ? null : helper(T, h, ad, i);

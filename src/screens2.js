@@ -375,6 +375,7 @@
     if (r.old) { const n = ST.remembered ? ST.remembered(r) : 0, nw = ST.W.numw(n); h += '<div class="note">Old talk now. ' + (r.pub ? 'The whole town heard it back then. ' : '') + 'Nobody brings it up any more' + (n ? ', but ' + (n === 1 ? 'one person still thinks' : nw.toLowerCase() + ' people still think') + ' about it' : '') + '. It can come back.</div>'; }
     else if (r.re) h += '<div class="note">Old talk that came back: somebody brought it up again in ' + ST.year(r.re) + '.</div>';
     if (!r.old) h += r.pub ? '<div class="note">Common knowledge now. The whole town has heard some version of it.</div>' : '<div class="note">' + svg('lock', 16) + (wrong0 ? ' Most of the town hasn’t heard it yet.' : ' Still a secret from most of the town. ' + secret) + '</div>';
+    { const sw = ST.W && ST.W.sawWrong && wrong0 ? ST.W.sawWrong(e) : ''; if (sw) h += '<div class="card secret-card"><span class="tag sec">Only you know</span><p class="ctext ink">' + esc(sw) + '</p></div>'; }
     if (half) h += UI.misheardCard(A, e); else if (e && ST.visible(e, now)) h += shead('What really happened') + '<div class="card tight">' + erow(e, now, true) + '</div>';
     // Where the first to hear it heard it (S1-C, r.at: kept for the first 30, from build 19 on).
     const ha = ST.W && ST.W.heardAt ? ST.W.heardAt(r) : null;

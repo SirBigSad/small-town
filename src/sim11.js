@@ -625,7 +625,7 @@
     const n = Math.min(12, c.length); if (n < 4) return;
     const top = X.ranked(c, (q) => ST.aff(q, w0) + q.t[TR.kind] / 2 + (ST.kin(q, w0) ? 40 : 0) + (q.job && (T.L[q.job.pl].k === 'farm' || T.L[q.job.pl].k === 'feed') ? 30 : 0) + (vf(q) ? 18 : 0), 25).slice(0, Math.min(n, 7 + ri(6)));
     const e = X.hold(ev('harvestbee', [w0.id].concat(top.map((q) => q.id)), { m: 4, h: 5, p: l.i, c: [t.ev], x: { n: top.length, d: hurt.d ? 1 : 0, of: hurt.id }, f: 3 }));
-    const amt = 1500 + 250 * top.length; ST.mv('in', null, 'b', l, amt, 'harvest'); X.dbAdd(l, 'i', amt);
+    const amt = 1500 + 250 * top.length; ST.mv('in', null, 'b', l, amt, 'harvest'); X.shopIn(l, amt);
     top.forEach((q) => { X.owe(q, w0, e); q.rep = clamp(q.rep + 2, -100, 100); ST.bump(q, w0, 12, 12); }); ST.mem(w0, e, 3);
   };
   // October on the farm: a farm's children of 12 and over are out of school for a week of it (whereIs, sim5.js). Pure.

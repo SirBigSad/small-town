@@ -1130,12 +1130,12 @@ EXPECT.push(
 { const st = {}; let t0 = null, d0 = 0; ST.hook('hh', (h) => { const T = ST.T; if (T !== t0 || T.day < d0) { t0 = T; for (const k in st) delete st[k]; } d0 = T.day; if (!ST.coarse) return; for (let i = 0; i < h.m.length; i++) { const p = T.P[h.m[i]], s = st[p.id]; if (p.low && !p.d && !p.aw) { const o = s && s.d === p.low ? s : (st[p.id] = { d: p.low, b: 0, n: 0 }); o.n++; if (ST.petBond(p) > 60) o.b++; } else if (s) { (s.b * 2 >= s.n ? S13.lowY : S13.lowN).push(ST.C.day - s.d); delete st[p.id]; } } }); }
 // Forced: a dog dies on somebody just out of a low stretch; two single walkers who are friends start going out, and the
 // town says why; in a hard house a child or a neighbor sees what the dog does, and what comes of it cites that.
-FORCE.push(['S13', 'tippedback', (C) => { let n = 0; for (const h of C.H) { if (h.gone || !h.an.length || n > 25) continue; const a = ST.animal(h.an[0]), p = ST.adults(h).find((q) => ST.here(q) && !q.low && !q.jail); if (!p || !a) continue; p.why.lifted = ST.X.hold(ST.ev('lifted', [p.id], { m: 2, c: [C.foundEv] })); a.bo = [[p.id, 90]]; a.fx.life = C.day + 5; a.fx.fl = C.day - 60; n++; } }, 0.15, (C) => { const e = C.E.find((x) => x.k === 'tippedback'); return !e ? 'nobody went under again' : !(e.c || []).some((i) => C.ei[i] && C.ei[i].k === 'lifted') || !C.P[e.w[0]].why.low ? 'it does not say what came before' : null; }]);
+FORCE.push(['S13', 'tippedback', (C) => { let n = 0; for (const h of C.H) { if (h.gone || !h.an.length || n > 25) continue; const a = ST.animal(h.an[0]), p = ST.adults(h).find((q) => ST.here(q) && !q.low && !q.jail); if (!p || !a) continue; p.why.lifted = ST.X.hold(ST.ev('lifted', [p.id], { m: 2, c: [C.foundEv] })); a.bo = [[p.id, 90]]; a.fx.life = C.day + 5; a.fx.fl = C.day - 60; n++; } }, 0.15, (C) => { const e = C.E.find((x) => x.k === 'tippedback' && C.day - x.d < 60 /* (not one from the town’s own past) */); return !e ? 'nobody went under again' : !(e.c || []).some((i) => C.ei[i] && C.ei[i].k === 'lifted') || !C.P[e.w[0]].why.low ? 'it does not say what came before' : null; }]);
 FORCE.push(['S13', 'a walk that turned into more', (C) => {
   const T = C, park = ST.firstLot('park'), e0 = C.eid; for (let day = 0; day < 10 && !C.E.some((e) => e.k === 'walkfriends' && e.i >= e0); day++) { if (day) ST.stepDay(); /* (S16 PREP: on some days nobody could be put on the same walk, seed 7 now and seed 1 at build 33: that says nothing, so it tries the next day) */
   const s = T.live.map((i) => T.P[i]).filter((p) => p.sp < 0 && p.dt < 0 && p.hh >= 0 && ST.here(p) && !p.jail && ST.age(p, T.day) >= 20 && ST.age(p, T.day) < 60); let n = 0; const used = {};
   s.forEach((p) => { const q = s.find((x) => x !== p && !used[x.id] && !used[p.id] && !used['h' + x.hh] && !used['h' + p.hh] && x.hh !== p.hh && x.sex !== p.sex && Math.abs(x.b - p.b) < 1500 && !ST.kin(p, x)); if (!q || used[p.id]) return; used[p.id] = used[q.id] = used['h' + p.hh] = used['h' + q.hh] = 1; n++; [p, q].forEach((x) => { x.or = 'o'; const h = ST.HH(x); if (!ST.walkDog(h)) ST.X.adopt(h, x, 'shelter', 'dog'); const a = ST.walkDog(h); if (!a) return; a.b = Math.min(a.b, T.day - 500); a.bo = [[x.id, 90]]; h.m.forEach((i) => { T.P[i].rt = null; }); ST.X.setRt(x, [park.i, 127, 18, T.day, a.ev, 'dog']); }); ST.rel(p, q)[0] = 70; ST.rel(q, p)[0] = 70; p.g = null; q.g = null; T.G.forEach((g) => { g.m = g.m.filter((i) => i !== p.id && i !== q.id); }); [18, 8, 7, 10, 17, 19, 15].some((hr) => { [p, q].forEach((x) => { const r = ST.X.rtHas(x, 'dog'); if (r) ST.X.setRt(x, [park.i, 127, hr, T.day, r[4], 'dog']); }); return ST.X.rtHas(p, 'dog') && ST.X.rtHas(q, 'dog') && [p, q].every((x) => ST.placeAt(x, hr) === park.i); }); /* (S14-B: at an hour both are free; at six, one of every pair in seed 7's town was at home or at work) */ ST.walkPals(p, q); }); }
-}, 3, (C) => (C.E.some((e) => e.k === 'dating' && (e.c || []).some((i) => C.ei[i] && C.ei[i].k === 'walkfriends')) ? null : 'nobody who met on the walk went out')]);
+}, 6 /* (three years were not always enough: S16-C) */, (C) => (C.E.some((e) => e.k === 'dating' && (e.c || []).some((i) => C.ei[i] && C.ei[i].k === 'walkfriends')) ? null : 'nobody who met on the walk went out')]);
 FORCE.push(['S13', 'the dog knows', (C) => {
   ST.TEST.cower = 20; let n = 0;
   for (const h of C.H) {
@@ -1146,7 +1146,7 @@ FORCE.push(['S13', 'the dog knows', (C) => {
     p.drink = 3; p.t[ST.D.TR.temper] = 90; p.t[ST.D.TR.kind] = 10; h.ten = 90; p.why.drinking = ST.X.hold(ST.ev('drinking', [p.id], { m: 2, c: [] })); n++;
     ST.kset(h, 'hard').hard = ST.X.hold(ST.ev('hardhouse', [p.id, s.id], { m: 2, h: 22, p: h.pl, c: [p.why.drinking], x: { s: 1 } }));
   }
-}, 4, (C) => { const n = C.E.filter((e) => e.k === 'noticed2'); return !n.length ? 'nobody saw what the dog does' : n.some((e) => e.x.an == null || !(e.c || []).some((i) => C.ei[i] && C.ei[i].k === 'hardhouse')) ? 'it does not say which house' : C.E.some((e) => (e.k === 'steppedin' || e.k === 'policecall') && e.c.some((i) => C.ei[i] && C.ei[i].k === 'noticed2')) ? null : 'nothing came of it'; }]);
+}, 4, (C) => { const n = C.E.filter((e) => e.k === 'noticed2' && e.x.k === 'dog'); return !n.length ? 'nobody saw what the dog does' : n.some((e) => e.x.an == null || !(e.c || []).some((i) => C.ei[i] && C.ei[i].k === 'hardhouse')) ? 'it does not say which house' : C.E.some((e) => (e.k === 'steppedin' || e.k === 'policecall') && e.c.some((i) => C.ei[i] && C.ei[i].k === 'noticed2')) ? null : 'nothing came of it'; }]);
 // ---- S10-C (R76, R77, R73): newcomers, strangers on Route 9, 2020 ----
 EXPECT.push(
   ['S10', 'kinfollowed', 3, 0, 'brothers and sisters who followed'],
@@ -1287,7 +1287,7 @@ FORCE.push(['S14', 'the cook retires', (C) => { const l = C.L.find((x) => x.k ==
 // ---- S14-C (D61, D63): the shops you follow, the till and the usual ----
 EXPECT.push(
   ['S14', 'saidorder', 0, 0, 'a regular says the order out loud (in about half the pasts; the forced run and MANYKINDS look for it)'],
-  ['S14', (T) => { const e = T.E.find((x) => x.k === 'saidorder' && (!(x.c || []).length || !x.w.length || x.x.sv == null || x.x.n < x.w.length || !ST.SERVES[T.L[x.p].k])); return e ? ST.text(e) + ' (event ' + e.i + ')' : null; }, 'an order said out loud cites whoever went, at a place that serves'],
+  ['S14', (T) => { const e = T.E.find((x) => x.k === 'saidorder' && (!(x.c || []).length || !x.w.length || x.x.sv == null || x.x.n < x.w.length || !ST.SERVES[x.x.k || T.L[x.p].k])); return e ? ST.text(e) + ' (event ' + e.i + ')' : null; }, 'an order said out loud cites whoever went, at a place that serves'],
   ['S14', (T) => { const N = ST.age, L = T.L.filter((l) => l.biz && !l.biz.closed && ST.SERVES[l.k]); for (const id of T.live) { const p = T.P[id]; for (const l of L) { const u = ST.usual(p, l); if (!u) continue; if (!(u.px > 0) || !u.w) return ST.full(p) + ' has a usual with no price or no name'; if (/egg whites/.test(u.w) && !(p.hc || []).some((x) => x[0] === 'heart')) return ST.full(p) + ' has egg whites with a good heart'; if (/(^|[^t] )beer|whiskey/.test(u.w) && N(p, T.day) < 21) return ST.full(p) + ' has ' + u.w + ' at ' + N(p, T.day); } } return null; }, 'every usual has a price, egg whites only for a bad heart, no beer under 21'],
   ['S14', (T) => { const f = T.fp; return !f || !Array.isArray(f) || f.length ? 'T.fp is ' + JSON.stringify(f) + ' in a town nobody has looked at' : null; }, 'no shop is followed until the player does'],
   ['S14', (T) => { if (!ST.Z || !ST.Z.till) return null; const L = ST.Z.shops(T); for (let i = 0; i < 100; i++) { ST.Z.clear(); const m = ST.Z.CHECK.till(T, ST.Z.till(L[(i * 7) % L.length], T.day - (i % 7))); if (m) return m; } ST.Z.clear(); return null; }, 'a hundred days of tape add up to their share of the month'],
@@ -1404,6 +1404,33 @@ FORCE.push(['S16', 'flu to the lungs', (C) => {
   const L = C.live.map((i) => C.P[i]).filter((p) => ST.age(p, C.day) > 40 && !p.ill && !p.jail && !p.out && !p.cg); const e = ST.ev('flu', [], { m: 1, x: { k: 'flu', n: L.length } }); C.ei[e].keep = C.day + 400;
   ST.kset(C, 'cgs').cgs = [{ k: 'flu', ev: e, d: C.day, n: L.length, s: 1 }]; L.forEach((p) => { p.b = Math.min(p.b, C.day - 80 * 365); p.cg = ['flu', C.day - 8, -1, 1, e, C.day - 6, C.day + 1, '']; }); ST.K(C).cg = null; C.s16b = C.day;
 }, 60 / 365.25, (C) => { const v = C.E.filter((e) => e.k === 'caught' && e.x.k === 'pneu' && e.d >= C.s16b); if (!v.length) return 'nobody got pneumonia'; if (v.some((e) => !e.c.some((c) => C.ei[c] && C.ei[c].k === 'flu'))) return 'pneumonia does not cite the flu'; const d = C.E.filter((e) => e.k === 'death' && e.d >= C.s16b && C.P[e.w[0]].cz === 'pneumonia'); return d.length && !d.some((e) => (e.c || []).some((c) => C.ei[c] && (C.ei[c].k === 'caught' || C.ei[c].k === 'flu'))) ? 'no death of pneumonia cites it' : null; }]);
+// ---- S16-C (D10, D7, D8): what people notice, habits, the list on the fridge ----
+// By how steady somebody is (ST.steady: under 34, over 62), every January of every past and play: home owners and what broke.
+const S16C = { lo: [0, 0, 0, 0], hi: [0, 0, 0, 0], seen: 0 };
+const s16cOf = (p) => { const s = ST.steady(p); return s < 34 ? S16C.lo : s > 62 ? S16C.hi : null; };
+const JARGON16 = /undefined|NaN|null|\{|  /;
+EXPECT.push(
+  ['S16', 'quitsmoking', 20, 0, 'people quit smoking'], ['S16', 'smokedagain', 0, 5, 'and most of them light up again'], ['S16', 'toolate', 3, 0, 'an apology that came too late'], ['S16', 'shutoff', 2, 0, 'the lights shut off'], ['S16', 'noticed2', 0, 10, 'someone notices something about someone'],
+  ['S16', (T, w) => { if (w !== 'play') return null; const a = S16C.lo, b = S16C.hi, r = (k, d) => (a[k] / a[d]) / (b[k] / b[d]); if (a[0] < 100 || b[0] < 100 || a[2] < 100) return 'only ' + a[0] + ' and ' + b[0] + ' years of home owners'; console.log('S16-C: people who put things off, against the steady: ' + r(1, 0).toFixed(2) + ' times the parts broken on January 1, and ' + a[3] + ' doctors put off in ' + a[2] + ' years against ' + b[3] + ' in ' + b[2]); return r(1, 0) >= 1.2 && a[3] / a[2] >= 1.2 * b[3] / b[2] ? null : 'people who put things off have only ' + r(1, 0).toFixed(2) + ' times the broken parts, and ' + a[3] + ' doctors put off against ' + b[3]; }, 'people who put things off live with 1.2 times the broken parts, and see the doctor later'],
+  ['S16', (T) => { const e = T.E.find((x) => x.k === 'toolate' && !(((x.c || []).some((c) => T.ei[c] && T.ei[c].k === 'argue')) && (x.c || []).some((c) => T.ei[c] && T.ei[c].k === 'death' && T.ei[c].w[0] === x.w[1]))); return e ? ST.text(e) + ' does not cite the argument and the death' : null; }, 'an apology too late cites the argument and the death'],
+  ['S16', (T) => { const e = T.E.find((x) => (x.k === 'quitsmoking' || x.k === 'smokedagain' || x.k === 'shutoff' || x.k === 'noticed2') && (JARGON16.test(ST.text(x)) || !(x.c || []).some((c) => T.ei[c]))); return e ? e.k + ' reads wrong or has no cause: ' + ST.text(e) : null; }, 'the new kinds read right and have a cause'],
+  ['S16', (T) => {
+    const K = { smoke: 1, word: 1, walk: 1, beer: 1, mom: 1 }, D = { sorry: 1, dish: 1, cough: 1, knee: 1, gutter: 1, bill: 1 };
+    for (const p of T.P) {
+      const b = p.hab && (p.hab.length > 5 || p.hab.some((x) => x.length !== 4 || !K[x[0]] || !(x[1] <= 100) || x[3] > T.day)), t = p.td && (!p.td.length || p.td.length > 5 || p.td.some((x) => x.length !== 5 || !D[x[0]] || x[1] > T.day || !T.ei[x[2]] || ((x[0] === 'sorry' || x[0] === 'dish') && !T.P[x[4]]))), q = p.quit && (p.quit.length !== 5 || !(p.quit[1] >= 1) || (p.quit[3] > 0 && p.quit[3] < p.quit[2]));
+      if (b || t || q) return ST.full(p) + ': ' + JSON.stringify([p.hab, p.td, p.quit]); if (p.d && T.day - p.d > 31 && (p.td || p.hab || p.quit)) return ST.full(p) + ' is dead and has a list'; if (p.td && T.day - p.b < 6574) return ST.full(p) + ' is a child with a list';
+    }
+    return null;
+  }, 'every habit and every list makes sense, and nobody under 18 or dead has one'],
+  ['S16', (T) => { const c = (T.cen || []).filter((r) => r.smoke >= 0).map((r) => r.smoke / (r.ms.married + r.ms.widowed + r.ms.divorced + r.ms.never)); return c.length > 3 && !(c[c.length - 1] < c[0] * 0.75) ? 'smokers went from ' + c[0].toFixed(2) + ' to ' + c[c.length - 1].toFixed(2) : null; }, 'fewer smoke as the decades pass'],
+  ['S16', (T, w) => (w !== 'play' || T.E.some((e) => e.k === 'noticed2' && e.x.r != null && T.R[e.x.r] && T.R[e.x.r].v[0].tw === 2 && T.R[e.x.r].v[0].w[0] === e.w[1]) ? null : 'of ' + S16C.seen + ' things noticed none was got wrong'), 'somebody gets it wrong']
+);
+// A man off the drink who has lost twenty pounds, and a nosy neighbor at the same table: the diner has him dying.
+FORCE.push(['S16', 'off the drink, and said to be ill', (C) => {
+  const h = ST.clockHour(C), L = C.live.map((i) => C.P[i]).filter((p) => ST.age(p, C.day) > 25 && !p.ill && !p.jail && !p.out && !p.sy && p.job), a = L[0], c = ST.X.hold(ST.ev('sober', [a.id], { m: 2, c: [C.foundEv] })), b = a.bd[1];
+  a.drink = 0; a.why.sober = c; a.inj = null; a.nt = null; a.bd = [70, b - 20, 50, 5, C.day - 60, b, c]; C.s16c = [a.id, C.day];
+  C.P.forEach((p) => { if (p !== a && !p.d) { p.t[ST.D.TR.nosy] = 100; p.t[ST.D.TR.kind] = 5; } });
+}, 0.5, (C) => { const [id, day] = C.s16c, e = C.E.find((x) => x.k === 'noticed2' && x.w[1] === id && x.d >= day); if (!e) return 'nobody noticed'; if (e.x.w !== 'talk') return null; const r = C.R[e.x.r]; return !r || r.k !== 'health' || r.v[0].tw !== 2 || r.v[0].w[0] !== id ? 'no wrong rumor came of it' : ST.causes(e).some((x) => x.k === 'sober') ? null : 'it does not cite the day he quit'; }]);
 const MANYKINDS = ['mowed', 'gotfixed', 'fixedagain', 'hailstorm', 'scammed', 'partfail', 'leftbroken', 'coldsnap', 'vfdjoin', 'saidorder', 'lostsupplier', 'notthesame', 'steppedin', 'calledoff', 'firedsummer', 'photodown', 'harvestbee', 'firstoutsider', 'roadstay', 'bankbought', 'worldpeace', 'pulledstrings', 'ran', 'killedaway', 'wellsdry', 'creeklow', 'dryend', 'boughtout', 'memorial', 'hardhouse', 'fostered', 'revealed', 'adoption', 'adoptedout', 'grandmaraised', 'boyleft', 'leftschool', 'displaced', 'rebuilt', 'spared', 'livedown', 'brokeagain', 'askedmoney', 'twodinners', 'huntaccident', 'truckclip', 'sidewalkfall', 'sentfor', 'plowedlast', 'pennyauction', 'farmauction', 'farmsplit', 'strike', 'crossed', 'strikeend', 'strikefund', 'farmhurt'];
 
 module.exports = { ROOTS, OLDKINDS, EXPECT, FORCE, MANYKINDS };
@@ -1418,6 +1445,7 @@ const watch = (e) => {
   const a = ST.P(e.w[0]), b = e.w.length > 1 ? ST.P(e.w[1]) : null, nm = (p) => (p ? ST.full(p) : '?');
   if (ST.MOVEIN && (ST.MOVEIN[e.k] || ST.MOVEOUT[e.k])) (c.mv = c.mv || []).push(e); // (S10-D)
   if (e.k === 'gotfixed' && (e.x.by === 'kin' || e.x.by === 'nb')) (c.fixq = c.fixq || []).push([e.w[0], e.w[1], e.d]); // (S15-B)
+  if (e.k === 'putoff') { const o = s16cOf(a); if (o) o[3]++; } if (e.k === 'noticed2') { S16C.seen++; } // (S16-C)
   if (e.k === 'caught' && e.w.length > 1) { const T = ST.T, p = T.P[e.w[0]], q = T.P[e.w[1]]; S16B.n++; if (sharedPlace(T, p, q, e.x.at)) S16B.ok++; else S16B.bad = ST.full(p) + ' and ' + ST.full(q) + ' (' + e.x.at + ')'; }
   if (e.k === 'replaced') { S16B.r++; if (e.x.yrs >= 20) S16B.r20++; }
   if (e.k === 'millaccident' || e.k === 'hurt' || (e.k === 'crash' && (e.h >= 21 || e.h < 6))) { S16A.n++; if (e.x && e.x.tired) S16A.t++; } // (S16-A)
@@ -1454,6 +1482,10 @@ const watch = (e) => {
   if (e.k === 'bday' && e.x && e.x.n === 16 && a) (c.b16 = c.b16 || []).push(a.id);
   if (e.k === 'returned' && ST.ymd(e.d).m !== 0) c.backOut = (c.backOut || 0) + 1; // S5-D: comebacks all year
 };
+if (ST.HK && ST.steady) ST.hook('year', () => { // (S16-C: who owns a home and what is broken in it, by how steady they are; it only looks)
+  if (!phase) return; const T = ST.T; T.H.forEach((h) => { const l = !h.gone && h.m.length && h.own && h.pl >= 0 ? T.L[h.pl] : null, p = l && l.k === 'home' ? ST.adults(h)[0] : null, o = p ? s16cOf(p) : null; if (o) { o[0]++; if (l.br) o[1] += l.br.length; } });
+  T.live.forEach((i) => { const p = T.P[i], o = ST.age(p, T.day) > 40 ? s16cOf(p) : null; if (o) o[2]++; });
+});
 if (ST.HK) ST.HK.ev.push(watch); // (older code under --speed has no hook lists)
 // S6-A: the confidings by whether the secret weighs on them most, and in play the dredged stories with how many knew them.
 if (ST.HK && ST.ownSecret) {

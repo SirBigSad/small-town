@@ -414,6 +414,7 @@
     // Next door (S1-A): the families on either side and across the block.
     if (l.k === 'bank' && ST.W && ST.W.bankLine) { const bl = ST.W.bankLine(LINK); if (bl) h += '<div class="card"><div class="ctext">' + linked(bl) + '</div></div>'; }
     if (ST.W && (l.k === 'home' || l.k === 'apts' || l.k === 'trailer' || l.k === 'farm')) { const nd = ST.W.nextDoorLine(l, true); if (nd) h += '<div class="card"><div class="ctext">' + linked(nd) + '</div></div>'; }
+    if (ST.W && ST.W.lightsOut) l.hh.forEach((i) => { const t = ST.W.lightsOut(T.H[i]); if (t) h += '<div class="card"><div class="ctext">' + esc((l.hh.length > 1 ? 'The ' + ST.plural(ST.hhName(T.H[i])) + ': ' : '') + t) + '</div></div>'; });
     h += PL.now(A, l) + PL.regulars(A, l);
     // Its books (S1.5-B, D111): this year so far, from the place's own daybook, and last year beside it. Shown above the
     // staff lists, so it is not lost under a long list (the mill). A shop writes up its month on one day of the month, so

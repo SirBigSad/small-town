@@ -1011,6 +1011,14 @@
     r: [['Wet out there.', 'Good for the garden, anyway.'], ['You bring an umbrella?', 'It’s in the other car.'], ['Rain’s not letting up.', 'I can hear it in my gutters.'], ['It’s coming down sideways.', 'I ran from the truck and it didn’t help.'], ['I hung the wash out.', 'You didn’t.', 'I did.'], ['The creek likes this more than I do.', 'The ducks look happy.']],
     0: [['Nice enough out.', 'I’ll take it.'], ['Can’t complain about this weather.', 'You’ll find a way.'], ['Quiet sky.', 'That’s how I like it.'], ['Not a cloud.', 'Give it an hour.'], ['You could hang wash out today.', 'I did. Twice.'], ['A day like this, you forgive the rest of them.', 'Not all of them.']]
   };
+  // What somebody has been putting off for a month, asked about over nothing in particular (S16-C, D8): half the times such a
+  // talk would be about the weather. Never an apology owed, nor a bill.
+  Z.listTalk = (r, b) => {
+    const T = ST.T, h = b.hh >= 0 ? T.H[b.hh] : null, l = h && h.pl >= 0 ? T.L[h.pl] : null; if (ST.hash(b.id, r[0], 77) > 0.5) return null;
+    const g = (b.td || []).find((x) => (x[0] === 'gutter' || x[0] === 'cough' || x[0] === 'knee') && r[0] - x[1] > 21), q = !g && l && l.br && h.own && ST.adults(h)[0] === b ? l.br.find((x) => r[0] - x[1] > 28) : null; if (!g && !q) return null;
+    const ends = ['It’s been on the list a while.', 'So is Christmas.', 'I’ll get to it.'], w = ends[Math.floor(ST.hash(b.id, r[0], 78) * 3)];
+    return g && g[0] !== 'gutter' ? ['You ever see somebody about that ' + (g[0] === 'cough' ? 'cough' : 'leg') + '?', 'It’s on the list.', w === 'I’ll get to it.' ? 'You said that last month.' : 'Put it at the top.'] : ['You ever fix ' + (q ? (q[0] === 6 ? 'those ' : 'that ') + ST.D.PARTS[q[0]][0] : 'that gutter') + '?', 'It’s on the list.', w === 'I’ll get to it.' ? 'You said that last month.' : w];
+  };
   // What a place talks about any week of the year (D32, D.EVER), by its code.
   const EVERL = {
     prices: [['Did you see what they want for eggs?', 'I put them back.', 'I bought them. I’m still mad.'], ['I came in for one thing.', 'How much was it?', 'Don’t ask.'], ['Everything’s gone up but my paycheck.', 'Mine went up. A nickel.']],
@@ -1349,6 +1357,7 @@
       if (m) { const o = m === a ? b : a, to = x[4], was = m === a ? va : vb, soft = Math.abs(to) < Math.abs(was), away = ((to - was) > 0) !== ((m === a ? vb : va) - was > 0) || was === (m === a ? vb : va); S(m, away ? pick(['If you’re on that side of it, maybe I’m on the other.', 'Funny. The more you talk, the less I agree.'], 'is5') : soft ? pick(['Huh. I hadn’t thought of it that way.', 'You may have a point.', 'I don’t know. Maybe I’ve had it wrong.'], 'is5') : was === 0 ? pick(['All right. You’ve talked me into it.', 'When you put it like that, I’m with you.'], 'is5') : pick(['I was already leaning that way. Now I’m sure.', 'That settles it for me.'], 'is5'));
         aft(F(m) + ' was ' + ST.viewW(was) + '. Now ' + pro(m, 'he') + '’s ' + ST.viewW(to) + '.', 0); if (away) aft(pro(m, 'He') + ' doesn’t much like agreeing with ' + F(o) + '.', 1); }
       else { if ((va > 0 && vb < 0) || (va < 0 && vb > 0)) S(a, pick(['We’ll see how they vote.', 'Well. That’s why they count hands.', 'We’re not going to settle it here.'], 'is6')); aft('Nobody changed their mind.', 0); }
+    } else if ((r[5] === 'weather' || r[5] === 'place') && Z.listTalk(r, b)) { out.topic = 'Things to get to'; three(Z.listTalk(r, b), a, b);
     } else if (r[5] === 'weather') { out.topic = 'The weather'; three(pick(SKY[x] || SKY[0], 1), a, b); }
     else if (r[5] === 'place') { out.topic = 'The usual talk'; three(pick((EVERL[x] || SKY[0]).filter((l) => !/going to rain/.test(l[0]) || (ST.rainSoon(r[0]) && ST.weatherAche(a))), 1), a, b); } // (a knee says rain only the day before it rains: S16-B)
     // Whose dog is sick (S13-A): only one that is failing, and only when it had begun by then.

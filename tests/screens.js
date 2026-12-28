@@ -574,7 +574,7 @@ ST.GUIDE.forEach((c, i) => draw('guide ' + c[0], () => UI.guide(A), () => { V.ar
   if (ST.pack() !== before1) { fails++; console.log('FAIL drawing the screens changed the town'); }
   V.screen = null; V.arg = null; V.tab = null;
   // (k) no old place names: not on any screen drawn above, not in the guide, not in a toast.
-  const OLD = /[Tt]own screen|\bMore,|\b[Ww]heel\b|[Tt]he frog|Catch up button/;
+  const OLD = /[Tt]own screen|\bMore,|(?<!Wagon )\b[Ww]heel\b|[Tt]he frog|Catch up button/;
   SEEN.forEach((x) => { if (OLD.test(x[1])) { fails++; console.log('FAIL ' + x[0] + ' still says: ' + x[1].match(new RegExp('.{0,40}(' + OLD.source + ').{0,30}', 'i'))[0].trim()); } });
   ST.GUIDE.forEach((c) => { const t = JSON.stringify([c[0]].concat(c.slice(1).map((it) => it[0] === 'g' ? it[1] : it))); if (OLD.test(t)) { fails++; console.log('FAIL the guide chapter ' + c[0] + ' still says ' + t.match(OLD)[0]); } });
   const appSrc = fs.readFileSync(__dirname + '/../src/app.js', 'utf8');
@@ -1268,7 +1268,7 @@ ST.GUIDE.forEach((c, i) => draw('guide ' + c[0], () => UI.guide(A), () => { V.ar
     if (!u) bad('nobody in the test town has a usual', '');
     else {
       V.arg = u.id; V.tab = 'now'; const pg = UI.person(A); drawn++;
-      if (!/Usually/.test(txt(pg)) || !/since \d{4}/.test(txt(pg)) || pg.indexOf('data-act="place" data-arg="' + u.rt[0][0] + '"') < 0) bad('the Now tab of someone with a usual has no Usually row to tap', ST.full(u));
+      if (!/Usually/.test(txt(pg)) || !/[Ss]ince \d{4}/.test(txt(pg)) || pg.indexOf('data-act="place" data-arg="' + u.rt[0][0] + '"') < 0) bad('the Now tab of someone with a usual has no Usually row to tap', ST.full(u));
       V.arg = u.rt[0][0]; const ph = WP(A); drawn++;
       if (!/Regulars/.test(txt(ph)) || ph.indexOf('data-arg="' + u.id + '"') < 0) bad('the place of a usual does not list its regulars', txt(ph).slice(0, 200));
       const pl = u.rt[0][0], o = live.find((p) => p !== u && ST.age(p, T.day) >= 18), death = T.E.filter((e) => e.k === 'death').pop(), cl = T.E.filter((e) => e.k === 'closed').pop();
@@ -2913,7 +2913,7 @@ ST.GUIDE.forEach((c, i) => draw('guide ' + c[0], () => UI.guide(A), () => { V.ar
     // The two churches: who sits together, and one who stopped coming.
     [fi, gr].forEach((l) => { const t = dr('s9a church', (A2) => WP(A2), (V2) => { V2.arg = l.i; }); ok(l.n + ' has no pews or no Sits together', /In the pews most Sundays/.test(t) && /Sits together/.test(t) && !BAD.test(t)); });
     ok('Grace Baptist is paid by the town', dr('s9a grace', (A2) => WP(A2), (V2) => { V2.arg = gr.i; }).indexOf('aid by the town') < 0);
-    const lowE = mk({ k: 'low', w: [a.id], x: { s: 1 } }); a.low = day - 90; a.lw = 2; a.why.low = lowE; a.pw = 12; a.drink = 0; a.gl = null;
+    const lowE = mk({ k: 'low', w: [a.id], x: { s: 1 } }); a.low = day - 90; a.lw = 2; a.why.low = lowE; a.pw = 900; a.drink = 0; a.gl = null;
     { const t = dr('s9a stopped', (A2) => WP(A2), (V2) => { V2.arg = fi.i; }); ok('nobody is listed as stopped coming', /Stopped coming/.test(t) && t.indexOf(ST.full(a)) >= 0 && t.indexOf('Only you know') >= 0); }
     ok('their page does not say it: ' + ST.churchWord(a), ST.churchWord(a) === 'Stopped going to First Church' && dr('s9a person', (A2) => UI.person(A2), (V2) => { V2.arg = a.id; V2.tab = 'mind'; }).indexOf('Stopped going to First Church') >= 0);
     // Every new kind, in words.
@@ -3777,6 +3777,35 @@ ST.GUIDE.forEach((c, i) => draw('guide ' + c[0], () => UI.guide(A), () => { V.ar
     for (let i = 0, was = 0; i < 200; i++) { let n = 0; for (const id of T2.live) if (/says (rain|so)/.test(ST.quote(T2.P[id]) || '')) n++; for (const r of T2.tk || []) if (r[0] === T2.day && r[5] === 'place' && r[8] === 'knees') { const o = Z.talk(T2, r); if (o.lines.some((l) => /knee says so/i.test(l.t))) n++; } was = n; ST.stepDay(); if (was) { said += was; if (T2.wx.k !== 'rain' && T2.wx.k !== 'storm') wrong++; } if (T2.wx.k === 'rain' || T2.wx.k === 'storm') rain++; }
     if (!said || wrong) bad('a knee said rain ' + said + ' times over 200 days (' + rain + ' of them wet) and was wrong on ' + wrong + ' days');
     fails += HB.fails; drawn += HB.drawn; HB.bad.slice(0, 6).forEach((x) => console.log(x)); console.log('S16-B: a knee said rain ' + said + ' times in 200 days, always right.');
+  } catch (e) { bad('broke: ' + e.stack.split('\n').slice(0, 4).join(' | ')); } finally { Object.assign(ST, dice); ST.T = T0; ST.C = C0; W.use(H.A); W.cache.clear(); Z.clear(); }
+  if (ST.pack() !== before0) bad('the checks changed the town');
+}
+// S16-C (D7, D8, D10): habits and the list on the Now tab, the lights shut off, a wrong story from something somebody noticed,
+// Roger and somebody off cigarettes, the gutter in a talk; and every habit and list of three towns reads right.
+{
+  const bad = (w, t) => { fails++; console.log('FAIL S16-C: ' + w + (t ? ': ' + String(t).slice(0, 300) : '')); }, W = ST.W, Z = ST.Z, X = ST.X, T0 = ST.T, C0 = ST.C, before0 = ST.pack();
+  const dice = { rnd: ST.rnd, ri: ST.ri, pick: ST.pick, ch: ST.ch }, txt = (h) => String(h).replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' '), JG = /undefined|NaN|null|\{| \.|,,/;
+  try {
+    let nh = 0, nl = 0;
+    [3, 7, 11].forEach((s) => { const T = ST.unpack(KIDS[s]); W.cache.clear(); T.live.forEach((i) => { const p = T.P[i], a = W.habits(p), b = W.list(p); nh += a.length; nl += b.length; if (ST.age(p, T.day) < 18 && (a.length || b.length)) bad('a child with habits or a list', ST.full(p)); a.concat(b).forEach((x) => { if (JG.test(x.t + ' ' + x.sub)) bad('a line that reads wrong', x.t + ' | ' + x.sub); }); }); });
+    const T1 = ST.unpack(KIDS[7]), HB = DA.harness(ST, T1, { quiet: true }), V = HB.V, day = T1.day; W.use(HB.A); W.cache.clear(); Z.clear();
+    const page = (p) => { W.cache.clear(); Z.clear(); return txt(HB.draw('now ' + ST.full(p), () => HB.UI.person(HB.A), () => { V.arg = p.id; V.tab = 'now'; })); };
+    const L = T1.live.map((i) => T1.P[i]).filter((p) => p.bd && !p.ill && !p.low && !p.out && !p.jail && p.hh >= 0 && T1.H[p.hh].pl >= 0), a = L[0], b = L.find((p) => p.hh !== a.hh), c = L.find((p) => p !== a && p !== b && p.hh !== a.hh && p.hh !== b.hh);
+    const mk = (k, w, x, o) => X.hold(ST.ev(k, w, Object.assign({ m: 1, c: [T1.foundEv], x: x || {} }, o || {})));
+    const ar = mk('argue', [a.id, b.id], { t: 'money' }), sb = mk('sober', [b.id], {}, { m: 2 }), qs = mk('quitsmoking', [a.id], { w: 'ill', n: 3 }), sa = mk('smokedagain', [a.id], { w: 'fun', n: 3, days: 40, cw: qs }), so = mk('shutoff', [a.id], { ln: a.ln }, { m: 2, p: T1.H[a.hh].pl }), tl = mk('toolate', [a.id, b.id], {}, { m: 2, c: [ar] });
+    a.hab = [['smoke', 80, -1, day - 9000], ['word', 60, T1.H[a.hh].pl, day - 900]]; a.quit = ['smoke', 3, day - 8, day - 8, qs]; a.td = [['sorry', day - 70, ar, day - 40, b.id], ['gutter', day - 40, T1.foundEv, day + 5, -1]]; a.rg = [['sorry', tl, b.id]]; ST.kset(T1.H[a.hh], 'lo').lo = [day + 3, so];
+    const n2 = mk('noticed2', [c.id, b.id], { k: 'thin', w: 'talk' }, { c: [sb] }), r = ST.rumor('health', [], n2, [c.id]); r.v[0].w = [b.id]; r.v[0].tw = 2; r.v[0].by = c.id; T1.ei[n2].x.r = r.i;
+    const all = ['limp', 'cough', 'drink', 'eye', 'flinch'].map((k) => mk('noticed2', [c.id, b.id], k === 'eye' || k === 'flinch' ? { k: k, s: 1, ln: 'Payne' } : { k: k, w: 'kind' }, { c: [sb] })).concat([qs, sa, so, tl, n2]);
+    const pk = ST.pack(); ST.rnd = ST.ri = ST.pick = ST.ch = () => { throw new Error('the dice were rolled'); };
+    const na = page(a); if (!/Habits Off cigarettes: day 9\. Try number 3\./.test(na) || !/The crossword at six/.test(na)) bad('the Habits card', na.slice(na.indexOf('Habits'), na.indexOf('Habits') + 200));
+    if (na.indexOf('Only you know Tell ' + b.fn) < 0 || !/Clean out the gutters/.test(na) || !/The lights are off/.test(na)) bad('the list on the fridge', na.slice(na.indexOf('On the list'), na.indexOf('On the list') + 300)); if (!W.regrets(a).some((x) => /never told|Never told/.test(x.text))) bad('an apology too late is no regret');
+    all.forEach((i) => { const t = ST.text(T1.ei[i]); if (JG.test(t)) bad('a line that reads wrong', t); drawn++; txt(HB.draw('event ' + i, () => HB.UI.event(HB.A), () => { V.arg = i; })); if (T1.ei[i].k !== 'noticed2' && ST.printable(T1.ei[i])) bad('private news in the paper', t); });
+    if (ST.cat(T1.ei[n2]) !== 'gossip' || !W.hardNews(T1.ei[all[3]]) || W.hardNews(T1.ei[n2]) || !ST.hushed(T1.ei[all[3]])) bad('a black eye taken for gossip, or a thin face for hard news');
+    const ru = txt(HB.draw('rumor', () => HB.UI.rumor(HB.A), () => { V.arg = r.i; })); if (ru.indexOf('Only you know: ' + ST.pro(b, 'he') + ' was off the drink.') < 0 || !/It isn’t true/.test(ru)) bad('the story’s page doesn’t say what it really was', ru.slice(0, 300));
+    if (!/lights are off/.test(txt(HB.draw('place', () => HB.UI.place(HB.A), () => { V.arg = T1.H[a.hh].pl; })))) bad('the house with the lights off');
+    T1.follow = [a.id]; let rg = false; for (let i = 0; i < 80 && !rg; i++) { const o = W.rogerLine(HB.A, i); rg = !!o && /Day 9 without a cigarette/.test(o.text); } if (!rg) bad('Roger never says day 9'); T1.follow = T0 === T1 ? [] : ST.unpack(pk).follow; ST.T = T1;
+    let g = 0; for (let d = day; d < day + 40; d++) { const l = Z.listTalk([d], a); if (l) { g++; if (l[0] !== 'You ever fix that gutter?') bad('the gutter in a talk', l[0]); } } if (!g) bad('nobody asks about the gutter');
+    fails += HB.fails; drawn += HB.drawn; HB.bad.slice(0, 6).forEach((x) => console.log(x)); console.log('S16-C: ' + nh + ' habits and ' + nl + ' things on lists read.');
   } catch (e) { bad('broke: ' + e.stack.split('\n').slice(0, 4).join(' | ')); } finally { Object.assign(ST, dice); ST.T = T0; ST.C = C0; W.use(H.A); W.cache.clear(); Z.clear(); }
   if (ST.pack() !== before0) bad('the checks changed the town');
 }

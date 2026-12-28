@@ -261,6 +261,11 @@
     // The body (S16-A, D3): sleep, weight, how they get around, what hurts, each with what started it.
     const bo = gone || !W.body ? null : W.body(p);
     if (bo) h += LOOK.label('Body') + '<div class="card bodycard">' + [bo.sleep, bo.weight, bo.fit, bo.pain].filter((x) => x).map((x) => '<p class="ctext ink">' + esc(x.t) + '.' + (x.sub ? ' <span class="faint">' + esc(x.sub) + '</span>' : '') + '</p>' + (x.ev > 0 && once(x.ev) ? btn('event', x.ev, 'strainwhy', x === bo.pain ? 'When it began' : 'What started it') : '')).join('') + '</div>';
+    // Habits, and the list on the fridge (S16-C, D7 and D8).
+    const hb = gone || !W.habits ? [] : W.habits(p);
+    if (hb.length) h += LOOK.label('Habits') + '<div class="card bodycard">' + hb.map((x) => '<p class="ctext ink">' + esc(x.t) + '.' + (x.sub ? ' <span class="faint">' + esc(x.sub) + '</span>' : '') + '</p>' + (x.ev > 0 && once(x.ev) ? btn('event', x.ev, 'strainwhy', 'The day ' + ST.pro(p, 'he') + ' quit') : '')).join('') + '</div>';
+    const tl = gone || !W.list ? [] : W.list(p), dk = !gone && p.hh >= 0 && W.lightsOut ? W.lightsOut(T.H[p.hh]) : '';
+    if (tl.length || dk) { const ll = tl.length ? W.listLine(p) : ''; h += LOOK.label('On the list') + '<div class="card listcard">' + (dk ? '<p class="ctext ink">' + esc(dk) + '</p>' : '') + tl.map((x) => '<p class="ctext ink">' + (x.sec ? '<span class="tag sec">Only you know</span> ' : '') + esc(x.t) + '. <span class="faint">' + esc(x.sub) + '</span></p>' + (x.ev > 0 && once(x.ev) ? btn('event', x.ev, 'strainwhy', x.k === 'sorry' ? 'The argument' : 'Why it’s there') : '')).join('') + (ll ? '<p class="ctext">' + esc(ll) + '</p>' : '') + '</div>'; }
     // What they are down with, who gave it to them and who got it from them (S16-B, D5), and a thing they won't see the doctor about.
     const sk = gone || !W.sick ? null : W.sick(p);
     if (sk) h += LOOK.label('Not well') + '<div class="card sickcard"><p class="ctext ink">' + esc(sk.t) + '.</p>' + (sk.sub ? '<p class="ctext">' + esc(sk.sub) + '</p>' : '') + (once(sk.ev) ? btn('event', sk.ev, 'strainwhy', 'The day it began') : '') + '</div>'

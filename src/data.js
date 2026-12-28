@@ -388,6 +388,7 @@
       lb: [[1966, 0], [1980, 6], [2000, 22], [2012, 29], [2026, 33]], // pounds the whole country put on since the 1960s (S16-A, D3)
       // How likely a year is to have the chickenpox or the measles go around (S16-B, D5): the shots came in 1963 and 1995.
       pox: [[1995, .5], [2000, .25], [2006, .06], [2016, .03]], measles: [[1962, .4], [1966, .25], [1970, .05], [1989, .05], [1992, .02], [1994, 0]],
+      smoke: [[1965, .42], [1970, .37], [1980, .33], [1990, .255], [2000, .23], [2010, .19], [2020, .125], [2026, .11]], // grown-ups who smoke (S16-C, D7)
       leavex: [[1966, 1.6], [1980, 1.5], [1990, 1.7], [2012, 1.6], [2020, 1.15]],
       'shame.divorce': [[1966, 2], [2020, .6]], 'shame.pregnant': [[1966, 2.5], [2020, .5]], 'shame.gay': [[1966, 3], [2015, .6]], 'shame.drink': [[1966, 1]], 'shame.jail': [[1966, 1]]
     };
@@ -433,7 +434,7 @@
   D.OLDFENDER = ['the mailbox at the post office', 'the front of the diner, in the wrong gear', 'the bank’s flower bed', 'the parking meter on Main St', 'the garage door'];
   D.TEENPREG = { expecting: 1, toldparents: 1, leftschool: 1, adoptedout: 1, grandmaraised: 1, boyleft: 1, engaged: 1 };
   D.SEXW = ['sex', 'sexy', 'sexual', 'sexually', 'slept with', 'sleep with', 'sleeping with', 'sleeps with', 'slept together', 'sleeping together', 'in bed with', 'went to bed', 'made love', 'making love', 'lover', 'lovers', 'naked', 'undressed', 'nude', 'virgin', 'virginity', 'condom', 'hooked up', 'hooking up', 'fooling around', 'fooled around', 'made out', 'making out', 'one-night stand', 'seduced', 'seduce', 'intimate', 'knocked up', 'back seat', 'in trouble with a boy', 'slut', 'whore'];
-  D.AFTERDEATH = { closedfor: 1, notthesame: 1, saidorder: 1, pet: 1, pining: 1, putdown: 1, diedold: 1, named: 1, honored: 1, lastwitness: 1, // (S11-A: a bend, a ball field, the last who saw it)
+  D.AFTERDEATH = { toolate: 1, closedfor: 1, notthesame: 1, saidorder: 1, pet: 1, pining: 1, putdown: 1, diedold: 1, named: 1, honored: 1, lastwitness: 1, // (S11-A: a bend, a ball field, the last who saw it)
     adopted: 1, bench: 1, memorial: 1, // (S10-A: a name on a bench, a name on the stone)
     funeral: 1, // the burial, a few days after
     will: 1, inherit: 1, heirloom: 1, homeplace: 1, // what they leave behind

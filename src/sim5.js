@@ -1015,14 +1015,14 @@
   //   never } of the grown-ups (18 and over), born how many were born here, work { mill, shops, farm, town, commute, none }
   //   (town: the school, town hall, church, clinic, police, bank and library; none: grown-ups with no job), sav the middle
   //   home's savings in that year's dollars (rounded to 100), church grown-ups who go to church on Sundays (the faithful, as ST.whereIs sends them) or have it as a usual, drink grown-ups who
-  //   drink hard (p.drink >= 2), smoke -1 until smoking has a state (S30).
+  //   drink hard (p.drink >= 2), smoke grown-ups who smoke (S16-C; -1 on a row counted before it).
   // X.census only counts: no dice, no events, no writes; the day hook is the only writer, into T.cen. Rows made for an old
   // save by the T.v 6 step (sim4.js) carry part: 1 (only n and age) or none: 1 (no count could be kept).
   const CJOB = { mill: 'mill', farm: 'farm' };
   X.census = (T, y, f) => {
     const day = T.day, age = new Array(36).fill(0), kinds = { couple: 0, alone: 0, single: 0, three: 0, other: 0 }, ms = { married: 0, widowed: 0, divorced: 0, never: 0 };
     const work = { mill: 0, shops: 0, farm: 0, town: 0, commute: 0, none: 0 }, homes = [], seen = {};
-    let born = 0, church = 0, drink = 0;
+    let born = 0, church = 0, drink = 0, smoke = 0, asked = 0;
     const L = T.live, hasChurch = T.L.some((l) => l.k === 'church' && !(l.biz && l.biz.closed));
     for (let i = 0; i < L.length; i++) {
       const p = T.P[L[i]], a = (day - p.b) / 365.25, band = Math.min(17, Math.max(0, Math.floor(a / 5)));
@@ -1037,7 +1037,7 @@
       if (p.sp >= 0) ms.married++; else if (p.wid != null) ms.widowed++; else if (p.ex && p.ex.length) ms.divorced++; else ms.never++;
       if (hasChurch && ST.goes(T, p, day, 52) >= 0) church++;
       else if (p.rt) for (let j = 0; j < p.rt.length; j++) { const q = T.L[p.rt[j][0]]; if (q && q.k === 'church') { church++; break; } }
-      if (p.drink >= 2) drink++;
+      if (p.drink >= 2) drink++; if (p.hab != null) { asked++; if (ST.smokes(p)) smoke++; }
     }
     const savs = [];
     for (let i = 0; i < homes.length; i++) {
@@ -1059,7 +1059,7 @@
     savs.sort((a, b) => a - b);
     const mid = savs.length ? (savs.length % 2 ? savs[(savs.length - 1) / 2] : (savs[savs.length / 2 - 1] + savs[savs.length / 2]) / 2) : 0;
     const sav = Math.round(mid * ST.WY(y).px / 100) * 100; // a count of money, not money: it moves nothing
-    const row = { y: y, f: 1, o: [], n: L.length, hh: savs.length, age: age, kinds: kinds, ms: ms, born: born, work: work, sav: sav, church: church, drink: drink, smoke: -1 };
+    const row = { y: y, f: 1, o: [], n: L.length, hh: savs.length, age: age, kinds: kinds, ms: ms, born: born, work: work, sav: sav, church: church, drink: drink, smoke: asked ? smoke : -1 };
     if (!f) delete row.f;
     return row;
   };
