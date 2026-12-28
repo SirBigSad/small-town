@@ -16,7 +16,10 @@
 //            only) Roger's line on Today drawn each day through W.rogerLine with Y78 on, the same line more than twice
 //            in 14 days
 //   ruts     12 people who matter at the start (W.whoMatters), watched in a list of the test's own (T.follow is never
-//            set: following changes which events are kept): the share of weeks where something touches one of them
+//            set: following changes which events are kept): the share of weeks where something touches one of them. After
+//            founding there is only the record to read, and the record lets a small thing nobody points at go after three
+//            weeks: a town in the middle of play, 91% week by week as it happens, reads 29 to 50% from its own record.
+//            So there it is the share of months (28 days), which reads 76 to 96% for a town in play (PREP before S18)
 // Warning only: it prints and exits 0 (the night shift reads it); --self exits 1 when the planted faults are missed. A day
 // on which Roger has no words, or a crash, is a fault and not a grade: a FAIL line saying which seed and day, the other
 // seeds go on, and it exits 1 (night issue #68, where one empty line of Roger's stopped the whole report without a word).
@@ -173,8 +176,8 @@ function gradeSeed(seed, years) {
   const names = nameSet(ST, T), now0 = { day: T.day, hour: 12 };
   // The 12 people the test watches (never T.follow).
   const watch = W.whoMatters(now0, 12).slice(), wset = {}; watch.forEach((id) => { wset[id] = 1; });
-  const weeksOf = (evs, from, to) => { const wk = {}; evs.forEach((e) => { if (e.d >= from && e.d < to && e.w.some((id) => wset[id])) wk[Math.floor((e.d - from) / 7)] = 1; }); const n = Math.floor((to - from) / 7); return { n: n, pass: Object.keys(wk).filter((k) => k < n).length }; };
-  const lv0 = lives(ST, T, now0), cs0 = causes(ST, T), po0 = payoffs(ST, T), hr0 = headRepeats(ST, headlinesOf(ST, T, T.day - 730, T.day), names), ru0 = weeksOf(T.E, T.day - 728, T.day);
+  const weeksOf = (evs, from, to, len) => { const wk = {}; evs.forEach((e) => { if (e.d >= from && e.d < to && e.w.some((id) => wset[id])) wk[Math.floor((e.d - from) / len)] = 1; }); const n = Math.floor((to - from) / len); return { n: n, pass: Object.keys(wk).filter((k) => k < n).length }; };
+  const lv0 = lives(ST, T, now0), cs0 = causes(ST, T), po0 = payoffs(ST, T), hr0 = headRepeats(ST, headlinesOf(ST, T, T.day - 730, T.day), names), ru0 = weeksOf(T.E, T.day - 728, T.day, 28);
   const r0 = { lives: pctOf(lv0), causes: pctOf(cs0), payoffs: pctOf(po0), repeats: pctOf(hr0), ruts: pctOf(ru0) };
   report(ST, T, 'after founding', seed, r0);
   // Play, a day at a time: the paper's headlines as they are printed, Roger's line each morning, Catch up's and the
