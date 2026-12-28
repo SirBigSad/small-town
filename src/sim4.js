@@ -370,7 +370,7 @@
     if (c.bf == null && a >= 7 && chw(0.04)) {
       // Children on the same street count twice (S1-A): the best friend is usually the kid down the road.
       const st = HH(p) && HH(p).pl >= 0 ? T.L[HH(p).pl].st : '', w = (o) => (st && HH(o) && HH(o).pl >= 0 && T.L[HH(o).pl].st === st ? 2 : 1);
-      let b = null, bv = 8; for (const k in p.r) { const o = P(+k); if (o.st === 'student' && Math.abs(o.b - p.b) < 600 && p.r[k][0] * w(o) > bv && !ST.kin(p, o) && !ST.ffAcross(p, o)) { bv = p.r[k][0] * w(o); b = o; } }
+      let b = null, bv = 8; for (const k in p.r) { const o = P(+k); if (o.st === 'student' && here(o) && Math.abs(o.b - p.b) < 600 && p.r[k][0] * w(o) > bv && !ST.kin(p, o) && !ST.ffAcross(p, o)) { bv = p.r[k][0] * w(o); b = o; } }
       if (b) { c.bf = b.id; ST.bump(p, b, 15, 10); if (ch(0.3)) mom([p.id, b.id], '{0} and {1} have been inseparable all year.', 'family'); }
     }
     if (c.bully == null) {
@@ -570,7 +570,7 @@
     if (!kin.length) return;
     const q = ranked(kin, (x) => ST.aff(x, p) + HH(x).sav / 1000, 20)[0], qh = HH(q);
     const wk = h.m.map(P).find((x) => x.st === 'jobless' && x.why.jobless != null) || null;
-    const ask = momc([p.id, q.id], '{0} sat at {1f}’s kitchen table and asked for a loan. It took ' + him(p) + ' an hour to get to it.', 'money', [h.why.broke, wk ? wk.why.jobless : -1], { h: 19 });
+    const ask = momc([p.id, q.id], '{0} sat at {1f}’s kitchen table and asked for a loan. It took {0m} an hour to get to it.', 'money', [h.why.broke, wk ? wk.why.jobless : -1], { h: 19 });
     if (q.t[TR.kind] + ST.aff(q, p) / 2 + rnd() * 40 > 70 && qh.sav > 4000) {
       const amt = 1000 + ri(4) * 500; ST.mv('h', qh, 'h', h, amt, 'loan');
       const e = ev('loan', [q.id, p.id], { m: 2, x: { amt: amt, s: 1 }, c: [ask, h.why.broke] });
@@ -695,7 +695,7 @@
     // Lonely: the company bar is low, or they live alone with hardly anyone close. Turn up somewhere people gather, or call someone.
     if (!p.low && (n[2] < 60 ? chw(0.04) : h && h.m.length === 1 && a >= 25 && chw(0.02) && close(p) < 2)) {
       let joined = false;
-      for (let i = 0; i < GK.length && !joined; i++) { const k = GK[i], d = D.GROUPS[k], g = X.group(k); if (g && k !== 'league' && g.m.length < d.max && g.m.indexOf(p.id) < 0 && d.ok(p, a) && (d.home || gplace(g) >= 0)) { joinG(g, p); joined = true; mom([p.id], '{0} has been lonely. Lately ' + (p.sex === 'm' ? 'he' : 'she') + ' turns up at ' + d.n + '.', 'town'); } }
+      for (let i = 0; i < GK.length && !joined; i++) { const k = GK[i], d = D.GROUPS[k], g = X.group(k); if (g && k !== 'league' && g.m.length < d.max && g.m.indexOf(p.id) < 0 && d.ok(p, a) && (d.home || gplace(g) >= 0)) { joinG(g, p); joined = true; mom([p.id], '{0} has been lonely. Lately {0e} turns up at ' + d.n + '.', 'town'); } }
       if (!joined && !X.rtReg(p) && !(p.rt && p.rt.length >= 3) && a >= 40 && (!h || h.m.length <= 2) && ch(0.45)) joined = regular(p, a);
       if (!joined) { let f = null, fv = 10; for (const k in p.r) { const o = T.P[+k]; if (p.r[k][0] > fv && here(o) && o.hh !== p.hh) { fv = p.r[k][0]; f = o; } } if (f) { ST.bump(p, f, 3, 2); n[2] = Math.min(100, n[2] + 15); f.n[2] = Math.min(100, f.n[2] + 5); mom([p.id, f.id], '{0} called {1f} just to talk. They were on the phone an hour.', 'family'); } }
     }
@@ -713,7 +713,7 @@
       // Nothing a body can no longer do: no hand work with arthritis, no bowling on bad knees or a bad back.
       const stiff = X.hasCond(p, 'arth') || X.hasCond(p, 'hand'), sore = X.hasCond(p, 'knees') || X.hasCond(p, 'back');
       const can = have < 4 ? HK.filter((k) => !p.hb[k] && !(stiff && HANDS[k]) && !(sore && k === 'bowl')) : [];
-      if (can.length) { const k = can[Math.floor(rnd() * can.length)]; p.hb[k] = 8; n[3] = Math.min(100, n[3] + 12); mom([p.id], '{0} took up ' + D.HOBBY[k].toLowerCase() + (HANDS[k] ? ' to have something to do with ' + his(p) + ' hands.' : ' to fill the days.'), 'town'); }
+      if (can.length) { const k = can[Math.floor(rnd() * can.length)]; p.hb[k] = 8; n[3] = Math.min(100, n[3] + 12); mom([p.id], '{0} took up ' + D.HOBBY[k].toLowerCase() + (HANDS[k] ? ' to have something to do with {0h} hands.' : ' to fill the days.'), 'town'); }
     }
     if (n[0] < 40 && p.job && chw(0.02)) {
       // Worn out: it shows at work.
@@ -934,8 +934,8 @@
   const DOLLAR = { grocery: 1, hardware: 1, pharmacy: 1, thrift: 1 };
   // Each household's money goes to the shops that exist. What has no shop here goes to Milford.
   X.spend = () => {
-    const T = ST.T, shops = {}; let hhs = 0, drink = 0, nh = 0;
-    T.H.forEach((h) => { if (h.gone || !h.m.length) return; const f = (h.sav < -2500 ? 0.6 : h.sav < 0 ? 0.8 : h.sav > 3000 ? 1.1 : 1) * (0.55 + h.m.length * 0.17); hhs += f; nh++; h.m.forEach((id) => { const p = T.P[id]; if (p.drink >= 2) drink += 1.6; else if (p.drink === 1) drink += 0.5; }); });
+    const T = ST.T, shops = {}; let hhs = 0, drink = 0, beer = 0, nh = 0;
+    T.H.forEach((h) => { if (h.gone || !h.m.length) return; const f = (h.sav < -2500 ? 0.6 : h.sav < 0 ? 0.8 : h.sav > 3000 ? 1.1 : 1) * (0.55 + h.m.length * 0.17); hhs += f; nh++; h.m.forEach((id) => { const p = T.P[id]; if (p.drink >= 2) drink += 1.6; else if (p.drink === 1) drink += 0.5; else if (ST.C.day - p.b >= 7671) beer++; }); });
     T.L.forEach((l) => { if (l.biz && !l.biz.pub && !l.biz.closed) (shops[l.k] = shops[l.k] || []).push(l); });
     const spent = {}, bo = X.boycott ? X.boycott(T, nh) : null; let leak = 0;
     // Families who signed the Shop Local pledge mostly keep away from the Dollar Barn.
@@ -953,7 +953,10 @@
     // How well-off the average household is, nudged by how big the town is.
     const level = (hhs / Math.max(1, nh)) * clamp(Math.sqrt(nh / 95), 0.8, 1.12);
     Object.keys(SPEND).forEach((k) => share(k, level));
-    share('bar', clamp(drink / Math.max(1, nh) * 5.2, 0.5, 1.4) * level); share('motel', 1);
+    // The bar lives on everybody who has a beer on a Friday, not only on those with a name for drinking (PREP before S16: it
+    // counted only the hard drinkers, so the bar of the sixties and seventies did half its trade, and Main St's closings were
+    // two in three the same bar, shut after a year or two and opened again, twenty times in a town's past).
+    share('bar', clamp((drink * 0.6 + beer * 0.085) / Math.max(1, nh) * 5.2, 0.6, 0.84) * level); share('motel', 1);
     leak += ST.awayTrade(T, spent, SPEND, level); // the supercenter in Milford and the parcels in the mail (S10-B, R55)
     T.spent = spent; T.leak = Math.round(leak); ST.kset(T, 'hhs').hhs = hhs; ST.usualTight(); // (regulars in the red, S14-C, sim16.js)
   };
@@ -1407,7 +1410,7 @@
     // A promise dies with the one who made it, or leaves town with them. Debts, Christmas and "someday this place
     // will be yours" settle themselves elsewhere.
     T.W.forEach((w) => { if (!w.st && (w.k === 'sober' || w.k === 'keep' || w.k === 'vote') && !here(P(w.a))) { w.st = 3; w.rd = C.day; } });
-    T.W.forEach((w) => { if (!w.st && w.k === 'sober' && C.day > w.due) { w.st = 1; w.rd = C.day; const b = P(w.b); if (b && here(b)) mom([b.id, w.a], '{0} stopped checking the cupboards. {1f} has kept ' + his(P(w.a)) + ' word.', 'family', { s: 1 }); } });
+    T.W.forEach((w) => { if (!w.st && w.k === 'sober' && C.day > w.due) { w.st = 1; w.rd = C.day; const b = P(w.b); if (b && here(b)) mom([b.id, w.a], '{0} stopped checking the cupboards. {1f} has kept {1h} word.', 'family', { s: 1 }); } });
     { const mk = ST.HK.month; for (let i = 0; i < mk.length; i++) mk[i](C); }
   };
   // Prison: after twenty years a lifer comes up for parole. Inside, people die at about the rate they would outside,

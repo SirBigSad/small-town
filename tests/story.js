@@ -17,7 +17,9 @@
 //            in 14 days
 //   ruts     12 people who matter at the start (W.whoMatters), watched in a list of the test's own (T.follow is never
 //            set: following changes which events are kept): the share of weeks where something touches one of them
-// Warning only: it prints and exits 0 (the night shift reads it); --self exits 1 when the planted faults are missed.
+// Warning only: it prints and exits 0 (the night shift reads it); --self exits 1 when the planted faults are missed. A day
+// on which Roger has no words, or a crash, is a fault and not a grade: a FAIL line saying which seed and day, the other
+// seeds go on, and it exits 1 (night issue #68, where one empty line of Roger's stopped the whole report without a word).
 // It never writes the town beyond playing it; it never rolls the town's dice outside the simulation's own days.
 'use strict';
 const ARGS = process.argv.slice(2), has = (a) => ARGS.indexOf(a) >= 0, arg = (a, d) => { const i = ARGS.indexOf(a); return i >= 0 && ARGS[i + 1] != null ? ARGS[i + 1] : d; };
@@ -47,8 +49,11 @@ function lives(ST, T, now, n) {
 }
 
 // causes: two steps deep for every event of size 3 and up.
+// The weather and the wider world begin a story just as the kinds in ST.ROOTKINDS do (which list only the kinds added since
+// S0: a hail storm is there, a blizzard is not). An illness is not one of them: it passes only when it cites what made it likelier (sim2.js riskWhy).
+const NATURE = ['blizzard', 'tornado', 'flood', 'drought', 'recession'];
 function causes(ST, T) {
-  const ROOT = {}; (ST.ROOTKINDS || []).concat(['founded']).forEach((k) => { ROOT[k] = 1; });
+  const ROOT = {}; (ST.ROOTKINDS || []).concat(['founded'], NATURE).forEach((k) => { ROOT[k] = 1; });
   const out = { n: 0, pass: 0, why: {}, ex: {} };
   T.E.forEach((e) => {
     if (e.m < 3) return;
@@ -186,7 +191,7 @@ function gradeSeed(seed, years) {
       if (e.m >= 2 && ST.printable(e) && !W.hushed(e)) heads.push({ d: e.d, text: W.headline(e) });
     }
     if (T.E.length) lastI = Math.max(lastI, T.E[T.E.length - 1].i);
-    roger.push({ d: T.day, text: W.rogerLine(H.A, 0).text });
+    { const rl = W.rogerLine(H.A, 0), rt = rl && rl.text; if (typeof rt !== 'string' || !rt) { FAILS++; console.log('FAIL seed ' + seed + ': Roger has no words on Today on ' + ST.dateStr(T.day)); } roger.push({ d: T.day, text: rt || '(nothing)' }); }
     if (++wk % 7 === 0) {
       H.V.range = 'week'; const c = ST.UI.catchItems(H.A); c.items.forEach((it, k) => W.catchSay(it, k));
       const big = W.skipBig(T, lastI - 400, [], now); W.skipSay({ e: big, days: 7, n: W.skipCount(T, lastI - 400, now) }, 7);
@@ -236,14 +241,18 @@ function self() {
   return true;
 }
 
+let FAILS = 0;
 if (require.main === module && has('--grade')) {
   if (has('--self')) process.exit(self() ? 0 : 1);
   const sp = String(arg('--seeds', '1-12')), seeds = [];
   sp.split(',').forEach((x) => { const m = x.match(/^(\d+)-(\d+)$/); if (m) for (let s = +m[1]; s <= +m[2]; s++) seeds.push(s); else if (+x) seeds.push(+x); });
   const years = +arg('--years', 10), t0 = Date.now();
   console.log('The story report card: seeds ' + seeds.join(', ') + ', after founding and after ' + years + ' played years. Warning only.');
-  seeds.forEach((s) => gradeSeed(s, years));
+  seeds.forEach((s) => {
+    try { gradeSeed(s, years); } catch (e) { FAILS++; const T = global.ST && global.ST.T; console.log('FAIL seed ' + s + ' stopped' + (T ? ' on ' + global.ST.dateStr(T.day) : '') + ': ' + (e && e.stack ? e.stack.split('\n').slice(0, 3).map((l) => l.trim()).join(' ') : e)); }
+  });
   console.log('Done in ' + Math.round((Date.now() - t0) / 1000) + ' s.');
+  if (FAILS) process.exitCode = 1;
 } else if (require.main === module) {
   // As it always was: a readable slice of one town.
   const { ST, T } = require('./run.js'); require('../src/view.js'); require('../src/view2.js');

@@ -458,7 +458,7 @@
     if (was === 'college' || was === 'enlisted') {
       const fam = p.pa.map((id) => (id >= 0 ? P(id) : null)).filter((x) => x && here(x) && x !== p);
       fam.forEach((x) => { ST.bump(x, p, 6, 3); ST.mem(x, e, 3); });
-      if (fam.length && !ST.coarse) ev('moment', [fam[0].id, p.id], { m: 1, h: 17, c: [e], x: { t: was === 'college' ? pick(['{0} hung a bedsheet off the porch that said WELCOME HOME {1f}.', '{0} made {1f}’s favorite supper the night ' + he(p) + ' got home from college.', '{0} cleared out {1f}’s old room and then put everything back the way it was.']) : pick(['{0} was at the bus station an hour early to meet {1f}.', 'There was a flag on the porch and a cake on the table for {1f}. {0} cried, and said it was the onions.']), c: 'family' } });
+      if (fam.length && !ST.coarse) ev('moment', [fam[0].id, p.id], { m: 1, h: 17, c: [e], x: { t: was === 'college' ? pick(['{0} hung a bedsheet off the porch that said WELCOME HOME {1f}.', '{0} made {1f}’s favorite supper the night {1e} got home from college.', '{0} cleared out {1f}’s old room and then put everything back the way it was.']) : pick(['{0} was at the bus station an hour early to meet {1f}.', 'There was a flag on the porch and a cake on the table for {1f}. {0} cried, and said it was the onions.']), c: 'family' } });
     }
     ST.relive(); T.yr.inn += mem.length; ST.moved(e, whyText, mem.length); return true;
   };
@@ -471,7 +471,7 @@
       fam.forEach((x) => { ST.bump(x, p, 2, 1); x.n[2] = Math.min(100, x.n[2] + 6); });
       ST.sibs(p).forEach((id) => { const o = P(id); if (here(o) && ch(0.5)) ST.bump(o, p, 1, 0); });
       if (!ST.coarse && ch(0.3)) {
-        const t = p.awWhy === 'college' ? pick(['A letter came from {1f} at college. ' + cap(he(p)) + ' needs money and says the food is terrible.', '{1f} called from college on Sunday. {0} kept ' + him(p) + ' on the phone an hour.', 'A letter came from {1f} at college, with a grade in it {0} put on the refrigerator.', 'A box of cookies went out to {1f} at college. {0} packed it twice.'])
+        const t = p.awWhy === 'college' ? pick(['A letter came from {1f} at college. {1E} asked for money and said the food was terrible.', '{1f} called from college on Sunday. {0} kept {1m} on the phone an hour.', 'A letter came from {1f} at college, with a grade in it {0} put on the refrigerator.', 'A box of cookies went out to {1f} at college. {0} packed it twice.'])
           : pick(['A letter came from {1f} in the service. {0} read it at the kitchen table, then read it again.', '{1f} called home from the base. The line was bad, but {0} heard every word.', '{0} mailed a package to {1f}: socks, the local paper and a picture of the dog.']);
         ev('moment', [fam[0].id, p.id], { m: 1, h: 16, c: [p.awEv], x: { t: t, c: 'family' } });
       }
@@ -540,6 +540,31 @@
 
   // ---------- death ----------
   const SUDDEN = { 'a heart attack': 1, 'a stroke': 1, 'heart failure': 1 };
+  // ---- causes the town already knows (PREP before S16: 47 events in 100 of the bigger ones had a cause that could be told)
+  // The event of these kinds (kk, a map) that names someone (and a place, if given) on a day, or -1. T.E is in day order: a
+  // binary search. Never one that is there only because somebody is followed. No dice.
+  ST.evOn = (T, day, kk, id, pl) => {
+    const E = T.E; let lo = 0, hi = E.length; while (lo < hi) { const m = (lo + hi) >> 1; if (E[m].d < day) lo = m + 1; else hi = m; }
+    for (let i = lo; i < E.length && E[i].d === day; i++) if (kk[E[i].k] && !E[i].fo && E[i].w.indexOf(id) >= 0 && (pl == null || E[i].p === pl)) return E[i].i;
+    return -1;
+  };
+  // How somebody comes to a job: hired, or a shop opened or taken over.
+  const TOOK = { hired: 1, opened: 1, tookover: 1, farmback: 1 };
+  // The parents' wedding for a baby born to a married couple (what a second child came of too).
+  const WED = { wedding: 1 };
+  const wedOf = (a, b) => (a && b && a.sp === b.id && a.ms > 0 ? ST.evOn(ST.T, a.ms, WED, a.id) : -1);
+  // What put someone at risk (health(), below): each of these really raised the odds of the roll that came up, by a third or
+  // more. Drinking; for a heart or in the night a loss they never got over, past 70; for the lungs a house with no heat;
+  // and the long conditions that kill that way. k: what they fell ill with, or died of.
+  const LEADS = { 'a bad heart': ['heart', 'bp', 'sugar'], 'a heart attack': ['heart', 'bp', 'sugar'], 'a stroke': ['bp', 'heart', 'sugar'], 'heart failure': ['heart', 'bp', 'lungs'], 'kidney failure': ['sugar', 'bp'], 'lung trouble': ['lungs'], pneumonia: ['lungs', 'mem'], 'in their sleep': ['heart', 'lungs', 'bp'] };
+  const HEARTK = { 'a bad heart': 1, 'a heart attack': 1, 'a stroke': 1, 'heart failure': 1, 'in their sleep': 1 }, CHESTK = { 'lung trouble': 1, pneumonia: 1 };
+  const riskWhy = (p, a, k) => {
+    const out = LEADS[k] ? condEv(p, LEADS[k]) : [];
+    if (p.drink >= 1 && k !== 'lung trouble') out.push(why(p, 'drinking'));
+    if (HEARTK[k] && a > 70 && p.grief > 150) out.push(why(p, 'grief'));
+    if (CHESTK[k] && ST.coldEv) out.push(ST.coldEv(p, ST.C));
+    return out;
+  };
   ST.SUDDEN = SUDDEN;
   // away: they had moved away, and family here hears the news.
   ST.die = (p, cause, causes, hour, away) => {
@@ -706,12 +731,20 @@
   // Some people are never the marrying kind: they may go with someone for years, and seldom marry (a hash, by the year
   // they were born: more of them as the years go on). Pure.
   ST.single = (p) => ST.hashK(ST.T.seed, p.id, 'single') < ST.tuneAt('single', ST.year(p.b));
+  // What made it possible: the divorce, or the loss, that left someone free in the last ten years, or their coming to town in
+  // the last three.
+  const CAMEK = { arrived: 1, returned: 1, movedin: 1 };
+  const freed = (p) => {
+    const T = ST.T, C = ST.C, d = why(p, 'divorce'); if (d > 0 && T.ei[d] && C.day - T.ei[d].d < 3653) return d;
+    const w = p.wid != null ? P(p.wid) : null; if (w && w.d && C.day - w.d < 3653 && T.ei[w.dEv]) return w.dEv;
+    const at = Math.max(p.arr || 0, p.back || 0); return at > p.b && C.day - at < 1096 ? ST.evOn(T, at, CAMEK, p.id) : -1;
+  };
   // The two of them start going together (a crush answered, or two walkers with nobody at home: sim15.js ST.walkPals).
   ST.ready = (p) => ready(p, age(p));
   const goOut = ST.goOut = (p, best) => {
     const C = ST.C, a = age(p);
     p.dt = best.id; best.dt = p.id; p.dts = best.dts = C.day; p.cr = -1; best.cr = -1; p.eng = best.eng = 0; ST.bump(p, best, 14, 8);
-    const told = a >= 18 || ch(0.3), o = { m: a >= 18 ? 2 : 1, f: 2 }, hs = ST.secretPair(p, best, C.y), wf = ST.walkEv(p, best); if (wf > 0) o.c = [wf]; /* (it began on the walk, S13-C) */ if (hs) o.x = { s: 1 };
+    const told = a >= 18 || ch(0.3), o = { m: a >= 18 ? 2 : 1, f: 2 }, hs = ST.secretPair(p, best, C.y), wf = ST.walkEv(p, best); o.c = wf > 0 ? [wf] : [freed(p), freed(best)]; /* (it began on the walk, S13-C; else what left one of them free, or brought them to town) */ if (hs) o.x = { s: 1 };
     if (told || followed(p) || followed(best)) { const e = ev('dating', [p.id, best.id], told ? o : ST.fo(o, p.id, best.id)); if (hs && a >= 18) ST.hush(p, best, e); } // (two men or two women, in the years it could cost them everything: a secret, S10-B)
   };
   function romance(p, a) {
@@ -855,7 +888,7 @@
     if (little) kid.nk = 'Little ' + fn;
     mo.kids.push(kid.id); if (fa) fa.kids.push(kid.id);
     ST.joinHH(kid, HH(mo));
-    const e = ev('birth', [kid.id, mo.id].concat(fa ? [fa.id] : []), { m: 2, x: after >= 0 ? { after: after } : null, f: 3, h: ri(24) });
+    const e = ev('birth', [kid.id, mo.id].concat(fa ? [fa.id] : []), { m: 2, c: [o && o.um ? -1 : wedOf(mo, fa)], x: after >= 0 ? { after: after } : null, f: 3, h: ri(24) });
     kid.bEv = e; if (ST.WY(C.y).hosp > 0 && (ST.WY(C.y).hosp >= 1 || rnd() < ST.WY(C.y).hosp)) kid.bp = 1; // born at the hospital in Milford (S10-B, R74)
     T.yr.b++; ST.relive();
     { const hk = ST.HK.born; for (let i = 0; i < hk.length; i++) hk[i](kid, e); }
@@ -1090,15 +1123,23 @@
   // after the second, nobody tries it again (S14 review: four groceries in five years, all beaten by the dollar store).
   const CHAINS = { grocery: 1, hardware: 1, thrift: 1, pharmacy: 1 };
   const beat = ST.beatenBy = (T, k) => { if (!CHAINS[k] || !T.flags.dollarOpen) return false; let n = 0, last = 0; for (let i = 0; i < T.L.length; i++) { const x = T.L[i].dbx; if (x) for (let j = 0; j < x.length; j++) if (x[j][1] === k && ST.C.day - x[j][0] < 3653) { n++; if (x[j][0] > last) last = x[j][0]; } } return n > 1 && ST.C.day - last < 2922; };
+  // The closing that made the room: the last shop of this kind to close, if that was within twenty years, else the last
+  // closing in this very building. -1 when neither is on record. (An opening comes once or twice a year: a scan is cheap.)
+  const shutOf = (T, type, lot) => {
+    let here1 = -1; const E = T.E, from = ST.C.day - 7305;
+    for (let i = E.length - 1; i >= 0 && E[i].d >= from; i--) { const e = E[i]; if ((e.k !== 'closed' && e.k !== 'landsold') || e.p == null || e.p < 0) continue; if (type !== 'farm' && e.x && e.x.type === type) return e.i; if (here1 < 0 && e.p === lot.i) here1 = e.i; }
+    return here1;
+  };
   ST.startBiz = (p, h, cause) => { // (cause: what brought the family here, for a clan that opens a shop, S10-C)
     const T = ST.T, kid = atHome(p, h), share = kid ? 0.25 : 1; // the family stakes a grown child, but not everything it has
     const farm = T.L.find((l) => l.k === 'farm' && l.z === 'farm' && l.biz.closed && !l.hh.length && !l.sold);
     if (farm && ch(0.5)) {
+      const fgap = shutOf(T, 'farm', farm);
       // A parent with money may put up part of it (S3-A, R36: x.stake on the opening).
       const put = Math.round(Math.min(START, h.sav * 0.6 * share)), sk = kid ? null : ST.stake(p, h, put); ST.mv('h', h, 'out', null, put - (sk ? sk.amt : 0), 'newshop'); ST.openBiz(farm, 'farm', p, put);
       if (kid) { const mem = [p]; if (p.sp >= 0 && P(p.sp).hh === p.hh) mem.push(P(p.sp)); mem.slice().forEach((x) => x.kids.forEach((k) => { const c = P(k); if (c.hh === p.hh && mem.indexOf(c) < 0) mem.push(c); })); const nh = ST.mkHH(mem, farm); nh.own = 1; ST.mvSet('h', nh, 500, 'start'); }
       else { ST.settle(h, farm); h.own = 1; }
-      const e = ev('opened', [p.id], { m: 3, p: farm.i, x: sk ? { type: 'farm', was: farm.was[farm.was.length - 1] || '', stake: sk.amt, sb: sk.by } : { type: 'farm', was: farm.was[farm.was.length - 1] || '' }, c: cause > 0 ? [why(p, 'jobless'), cause] : [why(p, 'jobless')], f: 3 }); p.why.biz = e; return;
+      const e = ev('opened', [p.id], { m: 3, p: farm.i, x: sk ? { type: 'farm', was: farm.was[farm.was.length - 1] || '', stake: sk.amt, sb: sk.by } : { type: 'farm', was: farm.was[farm.was.length - 1] || '' }, c: [why(p, 'jobless'), cause > 0 ? cause : -1, fgap], f: 3 }); p.why.biz = e; return;
     }
     // A shop goes on Main St, in an empty storefront nobody lives in.
     let lot = T.L.find((l) => l.z === 'main' && l.biz && l.biz.closed && !l.biz.pub && !l.hh.length) || ST.emptyLot('main'); if (!lot) return;
@@ -1111,9 +1152,11 @@
     if (D.NEWBIZ.indexOf(lastK) >= 0 && !have[lastK] && !beat(T, lastK)) type = lastK; // their old line of work, if it is a Main St one
     else if (!need.length && !have.trades && ch(ST.tradesFor(p))) type = 'trades'; // (somebody good with their hands: S15-B, D82, sim17.js)
     const put = Math.round(Math.min(START, h.sav * 0.7 * share)), sk = kid ? null : ST.stake(p, h, put); ST.mv('h', h, 'out', null, put - (sk ? sk.amt : 0), 'newshop');
-    const old = lot.n;
+    // (What it came of: losing a job; the town's last one of its kind closing; the trade learned in the job before; or the
+    // closing that left this storefront empty.)
+    const old = lot.n, gap = shutOf(T, type, lot), trade = type === lastK && p.last.since ? ST.evOn(T, p.last.since, TOOK, p.id, p.last.pl) : -1;
     ST.openBiz(lot, type, p, put);
-    const e = ev('opened', [p.id], { m: 3, p: lot.i, x: sk ? { type: type, was: old || '', stake: sk.amt, sb: sk.by } : { type: type, was: old || '' }, c: cause > 0 ? [why(p, 'jobless'), cause] : [why(p, 'jobless')], f: 3 });
+    const e = ev('opened', [p.id], { m: 3, p: lot.i, x: sk ? { type: type, was: old || '', stake: sk.amt, sb: sk.by } : { type: type, was: old || '' }, c: [why(p, 'jobless'), cause > 0 ? cause : -1, gap, trade], f: 3 });
     ST.kset(lot.biz, 'ev').ev = e; p.why.biz = e; p.n[3] = 90;
     // Short of what a shop needs to start (12,000): the rest from the bank, if the manager says yes (S3-B, R49).
     if (put < 12000 && ST.shopLoan) ST.shopLoan(p, lot, Math.round((12000 - put) / 500) * 500, e);
@@ -1142,7 +1185,7 @@
   // red: for kind 'red', the months the shop had been losing money (kept as x.ry, whole years, for the words).
   ST.closeBiz = (pl, causes, kind, red) => {
     const T = ST.T, owner = pl.own >= 0 ? P(pl.own) : null, yrs = Math.round((ST.C.day - pl.biz.open) / 365);
-    const x = { name: pl.n, yrs: yrs, k: kind, n: pl.biz.staff.length }; if (red) x.ry = Math.max(2, Math.floor(red / 12));
+    const x = { name: pl.n, yrs: yrs, k: kind, n: pl.biz.staff.length, type: pl.k }; if (red) x.ry = Math.max(2, Math.floor(red / 12));
     const e = ev('closed', owner ? [owner.id] : [], { m: yrs > 15 || pl.k === 'grocery' ? 4 : 3, c: causes, p: pl.i, x: x, f: kind === 'sold' ? -1 : -2 });
     pl.biz.staff.slice().map(P).forEach((s) => ST.lose(s, 'closed', [e], 2));
     ST.X.closed(pl, owner, e);
@@ -1437,7 +1480,7 @@
       // Medicine by the decade (S7-B, R41): whether they will live is set now, from the years' medicine, their age and a
       // doctor at the clinic ("caught early"); the bills come each month (p.ill.cost, X.hhMoney), not all at once.
       const until = C.day + 60 + ri(260), fate = ST.illFate(p, a, doc, until);
-      const e = ev('diagnosed', [p.id], { m: 2, c: follows ? condEv(p, [fit[1]]) : [], x: doc ? { k: k, early: 1 } : { k: k }, f: -3 });
+      const e = ev('diagnosed', [p.id], { m: 2, c: (follows ? condEv(p, [fit[1]]) : []).concat(riskWhy(p, a, k)), x: doc ? { k: k, early: 1 } : { k: k }, f: -3 });
       if (k === 'cancer' && ST.creekCase) ST.creekCase(p, e); // on the creek side below the mill (S3-C, R56)
       p.ill = { k: k, until: until, ev: e, fate: fate, cost: ST.illCost(k) };
       ST.rumor('health', [p.id], e, HH(p) ? HH(p).m.slice() : [p.id]);
@@ -1459,7 +1502,7 @@
       // Cancer is never sudden (S7 review: a quarter of illness deaths had no diagnosis, so no bills, no last weeks): it is
       // found late and runs its course in weeks, through the same illness as any other (fate set: they will not live).
       if (c === 'cancer') {
-        const until = C.day + 21 + ri(70), e = ev('diagnosed', [p.id], { m: 2, c: [], x: { k: c, late: 1 }, f: -3 });
+        const until = C.day + 21 + ri(70), e = ev('diagnosed', [p.id], { m: 2, c: riskWhy(p, a, c), x: { k: c, late: 1 }, f: -3 });
         if (ST.creekCase) ST.creekCase(p, e);
         p.ill = { k: c, until: until, ev: e, fate: -1, cost: ST.illCost(c) };
         ST.rumor('health', [p.id], e, HH(p) ? HH(p).m.slice() : [p.id]);
@@ -1470,7 +1513,7 @@
       if (hc.length) c = 'the heat';
       // In 2020 and 2021 (S10-C, R73) it is often the virus, and the death says so.
       const pc = hc.length ? [] : ST.plagueCite(p); if (pc.length) c = 'the virus';
-      ST.die(p, c, hc.concat(pc));
+      ST.die(p, c, hc.concat(pc, riskWhy(p, a, c)));
     }
   }
   // The events that started someone's conditions of these kinds, kept in hc[3] (old saves have none).

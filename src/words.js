@@ -818,7 +818,7 @@
           const picks = W.heroPicks(A, 6).filter((x) => !W.hushRoger(x) && !(W.petGone(x) && x.d < now.day)).slice(0, 3), vs = [];
           // The leads start at a different one each day, so no one opener crowds out the rest.
           const off = ((now.day % STILL.length) + STILL.length) % STILL.length, still = STILL.slice(off).concat(STILL.slice(0, off));
-          [''].concat(still).forEach((lead) => picks.forEach((x) => { if (lead && x.d >= now.day) return; if (lead && ST.cat(x) === 'loss') lead = STILLSAD[STILL.indexOf(lead)]; vs.push({ text: firstSentences((lead ? lead + ' ' : '') + say(x), lead ? 3 : 2, 170), pose: W.poseFor(x), act: 'event', arg: x.i, label: 'Read what happened' }); }));
+          [''].concat(still).forEach((l0) => picks.forEach((x) => { if (l0 && x.d >= now.day) return; const lead = l0 && ST.cat(x) === 'loss' ? STILLSAD[STILL.indexOf(l0)] : l0; vs.push({ text: firstSentences((lead ? lead + ' ' : '') + say(x), lead ? 3 : 2, 170), pose: W.poseFor(x), act: 'event', arg: x.i, label: 'Read what happened' }); }));
           if (vs.length) return W.vary('roger:hero', vs, picks.map((x) => x.i).join(','), 14, { start: 0 });
         }
         const m = ST.townMood(now), mw = m.word.toLowerCase(), feels = (mw === 'grieving' ? 'The town is ' : 'The town feels ') + mw;
@@ -1442,7 +1442,9 @@
     if (total > cap) { const pick = items.map((it, i) => [keep(it) - i * 0.001, it]).sort((a, b) => b[0] - a[0]).slice(0, cap).map((x) => x[1]); shown = items.filter((it) => pick.indexOf(it) >= 0); }
     shown = shown.slice().sort((a, b) => b.e.d - a.e.d || b.e.h - a.e.h || b.e.i - a.e.i);
     const told = {}; // (S9-A: the same reason is given once in a life, under the first thing it led to)
-    shown.forEach((it) => { const c = ST.causes(it.e).filter((x) => !ST.dupe(x) && (!W.hushed(x) || W.hushed(it.e)) && x.k !== 'founded')[0]; it.because = c && !told[c.i] ? c : null; if (c) told[c.i] = 1; });
+    // (Nor what only came before it: a baby because of a wedding, their own birth.)
+    const plainB = (e, x) => (e.k === 'birth' && x.k === 'wedding') || (x.k === 'birth' && x.w[0] === p.id);
+    shown.forEach((it) => { const c = ST.causes(it.e).filter((x) => !ST.dupe(x) && !plainB(it.e, x) && (!W.hushed(x) || W.hushed(it.e)) && x.k !== 'founded')[0]; it.because = c && !told[c.i] ? c : null; if (c) told[c.i] = 1; });
     const came = !p.nat && p.arr && !(T.founded && p.arr <= ST.dnum(T.founded, 3, 1)) ? ST.year(p.arr) : 0;
     return { items: shown, all: total, hidden: total - shown.length, came: came };
   };
@@ -2227,8 +2229,7 @@
       const shops = (f.bo || []).map((i) => T.L[i]).filter((l) => l && l.biz && !l.biz.closed && l.own >= 0 && P(l.own) && (P(l.own).bn === f.a || P(l.own).bn === f.b));
       const sh = shops[0], who = sh ? (P(sh.own).bn === f.a ? f.b : f.a) : '';
       // (S7 review: the story names people by their married names; say which family each was born to)
-      const an = (n) => (/^[AEIOU]/.test(n) ? 'an ' : 'a ') + n;
-      const born = e.w.slice(0, 2).map(P).filter((q) => q && (q.bn === f.a || q.bn === f.b) && q.ln !== q.bn).map((q) => ST.full(q) + ' was born ' + an(q.bn) + '.').join(' ');
+      const born = e.w.slice(0, 2).map(P).filter((q) => q && (q.bn === f.a || q.bn === f.b) && q.ln !== q.bn).map((q) => ST.full(q) + ' was born ' + ST.anW(q.bn) + '.').join(' ');
       out.push({ a: f.a, b: f.b, ev: f.ev, ids: [qa.id, qb.id], born: born, title: 'The ' + ST.plural(f.a) + ' and the ' + ST.plural(f.b),
         sub: 'Since ' + ST.year(e.d) + ' · ' + (f.heat >= 55 ? 'still bitter' : f.heat >= 30 ? 'cooling' : 'nearly forgotten'), why: startWhen(e), shop: sh ? 'No ' + who + ' will shop at ' + ST.plName(sh) + '.' : '', sec: W.hushed(e), heat: f.heat });
     });

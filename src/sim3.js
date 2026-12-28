@@ -303,24 +303,30 @@
         if (s.job.role !== 'owner') ST.lose(s, 'laidoff', hardCause(pl)); b.cap = Math.max(1, Math.min(b.cap - 1, b.staff.length));
       }
       const tn = b.tn && T.ei[b.tn[1]] ? b.tn[1] : -1; // the month that sent the owner home with nothing (S14-A)
+      // (And an owner who drinks: it is in the trade above, f.)
+      const hurt = () => hardCause(pl).concat([tn, owner && owner.drink >= 1 ? why(owner, 'drinking') : -1]);
       // Two years of losing money with less than three months of its costs in the till: nobody carries it any longer.
       // It closes, and the closing says it was the red years (x.ry). Not a farm: its months run with the seasons, so
       // its count of bad months says little.
-      if (pl.k !== 'farm' && b.red >= 24 && b.cash < 3 * need) ST.closeBiz(pl, hardCause(pl).concat([tn]), 'red', b.red);
+      if (pl.k !== 'farm' && b.red >= 24 && b.cash < 3 * need) ST.closeBiz(pl, hurt(), 'red', b.red);
       else if (b.cash < -14000 || (b.red >= 10 && b.cash < -4000) || (pl.k !== 'farm' && b.red >= 9 && ch(Math.min(0.16, 0.04 + (b.red - 9) * 0.012)))) {
         const oh = owner ? HH(owner) : null;
-        if (b.cash >= 4000) ST.closeBiz(pl, hardCause(pl).concat([tn]), 'broke'); // (money in the till, but no living in it)
+        if (b.cash >= 4000) ST.closeBiz(pl, hurt(), 'broke'); // (money in the till, but no living in it)
         else if (oh && oh.sav > 9000 && ch(0.6)) ST.mv('h', oh, 'b', pl, 7000, 'propup');
         // The bank will carry a shop that is worth saving, up to a point.
         // (S3-B, R49: the manager decides, X.bankAsk, sim7.js.)
         else if (owner && HH(owner) && (b.loan || 0) + ST.shopOwed(HH(owner)) < 16000 && b.q > 35 && owner.rep > -30 && ST.shopLoan(owner, pl, 8000, hardCause(pl).concat([b.ev, owner.why.biz]).find((x) => x != null && x > 0 && T.ei[x]) || -1)) { /* carried */ }
-        else ST.closeBiz(pl, hardCause(pl).concat([tn]), 'broke');
+        else ST.closeBiz(pl, hurt(), 'broke');
       } else if (profit > 0 && b.cash > 14000 && b.red === 0 && b.cap < def.cap + 2 && ch(0.07)) b.cap++;
       if (pl.k === 'farm' && owner && !b.closed && pl.own === owner.id) ST.farmMonth(pl, owner); // what is owed on the land (S9-C, R52)
       if (owner && !b.closed && pl.k !== 'farm' && b.staff.length) ST.drawerMonth(pl, owner); // small amounts out of the drawer (S14-A, D67, sim16.js)
       else if (!owner && b.short) { ST.kdel(b, 'short'); if (b.sus) ST.kdel(b, 'sus'); } // (run by a company now: nobody counts the drawer)
     });
   }
+  // The last event of a kind within so many days, or -1. (The mill's big turns come a few times in ten years.)
+  const recentE = (T, k, days) => { const E = T.E, from = ST.C.day - days; for (let i = E.length - 1; i >= 0 && E[i].d >= from; i--) if (E[i].k === k) return E[i].i; return -1; };
+  // Hard times just over, with trade not yet back where it was: the layoffs after them still come of them.
+  const lateRec = (T) => { if (T.econ.x >= 0.95) return -1; const r = recentE(T, 'recovery', 730); return r > 0 && T.ei[r].c ? T.ei[r].c[0] : -1; };
   function mill() {
     const T = ST.T, C = ST.C, pl = T.L[T.millId], b = pl.biz, owner = pl.own >= 0 ? P(pl.own) : null;
     if (T.flags.millClosed) {
@@ -344,12 +350,12 @@
     const want = Math.round(26 * b.size * b.ord / 100 * (T.flags.millCorp ? 0.92 : 1));
     if (b.staff.length > want + 2 && ch(0.5)) {
       const cut = b.staff.map(P).filter((p) => p.job.role !== 'foreman').sort((x, y) => y.job.since - x.job.since).slice(0, b.staff.length - want);
-      const e = ev('layoffs', owner ? [owner.id] : [], { m: cut.length >= 6 ? 4 : 3, p: pl.i, c: [T.econ.rec || -1, T.flags.millCorp || -1], x: { n: cut.length }, f: -1 });
+      const e = ev('layoffs', owner ? [owner.id] : [], { m: cut.length >= 6 ? 4 : 3, p: pl.i, c: [T.econ.rec || lateRec(T, C), T.flags.millCorp || -1], x: { n: cut.length }, f: -1 });
       cut.forEach((p) => { ST.lose(p, 'laidoff', [e]); p.mv = clamp((p.mv || 0) - 25, -100, 100); if (owner) ST.bump1(p, owner, -10, -12); });
       b.cap = want; T.flags.millShaky = e;
       ST.strainLayoff(b, e); // a kind foreman made to hand out the slips carries it (S2-A, R15)
     } else b.cap = b.staff.length < want ? Math.min(want, b.staff.length + 3) : want;
-    if (b.ord > 116 && b.size < 1.5 && ch(0.04)) { b.size += 0.12; ev('expand', owner ? [owner.id] : [], { m: 3, p: pl.i, f: 2 }); T.flags.millShaky = 0; }
+    if (b.ord > 116 && b.size < 1.5 && ch(0.04)) { b.size += 0.12; ev('expand', owner ? [owner.id] : [], { m: 3, p: pl.i, c: [T.flags.taxOn && C.day - T.flags.taxOn < 900 && T.flags.taxbreak && T.ei[T.flags.taxbreak] ? T.flags.taxbreak : -1, recentE(T, 'recovery', 1461)], f: 2 }); T.flags.millShaky = 0; }
     // Short weeks: when orders fall off, the mill cuts everyone's hours before it cuts anyone. Mill families feel it
     // in their pay (sim4 hhMoney) until the orders come back.
     const hands = b.staff.map(P);
@@ -502,7 +508,7 @@
       if (h.sav > 60000) ST.mv('h', h, 'out', null, h.sav - (60000 + Math.round((h.sav - 60000) * 0.5)), 'banked');
       h.ten = clamp(h.ten + (h.sav < 0 ? 3 : -1.5) + drinkers * 2 + (mem.length > 6 ? 1 : 0), 0, 100);
       const ad = mem.filter((p) => age(p) >= 18);
-      if (h.sav < -2500 && h.why.broke == null && ad.length) { h.why.broke = ev('broke', ad.map((p) => p.id), { m: 2, c: ad.map((p) => why(p, 'jobless')).concat(ad.map((p) => why(p, 'drinking'))), f: -2 }); ST.rumor('debt', ad.map((p) => p.id), h.why.broke, ad.map((p) => p.id)); }
+      if (h.sav < -2500 && h.why.broke == null && ad.length) { h.why.broke = ev('broke', ad.map((p) => p.id), { m: 2, c: ad.map((p) => why(p, 'jobless')).concat(ad.map((p) => why(p, 'drinking')), [h.why.tight != null ? h.why.tight : -1], ad.map((p) => (p.ill ? p.ill.ev : -1)), ad.map((p) => { const d = why(p, 'divorce'); return d > 0 && T.ei[d] && C.day - T.ei[d].d < 1096 ? d : -1; })), f: -2 }); ST.rumor('debt', ad.map((p) => p.id), h.why.broke, ad.map((p) => p.id)); }
       else if (h.sav > 1500 && h.why.broke != null) delete h.why.broke;
       // A tight stretch: the family counts the coffee can. What brought it on is written down (a baby, a layoff, short
       // weeks at the mill, hard times), and it is what pushes them to a second job, a loan, or worse.
@@ -514,7 +520,7 @@
       else if (h.sav > 9000 && h.why.tight != null) delete h.why.tight;
       if (h.j2) {
         const p = P(h.j2.p);
-        if (!p || p.hh !== h.i || !here(p) || (!p.job && p.st !== 'commute') || h.sav > 12000 || C.day - h.j2.d > 1100) { if (p && here(p) && p.hh === h.i) ev('moment', [p.id], { m: 1, x: { t: '{0} gave up the second job. ' + (h.sav > 12000 ? 'The family is back on its feet.' : 'It was wearing ' + (p.sex === 'm' ? 'him' : 'her') + ' down.'), c: 'money' }, c: [h.j2.ev] }); ST.kset(h, 'j2').j2 = null; }
+        if (!p || p.hh !== h.i || !here(p) || (!p.job && p.st !== 'commute') || h.sav > 12000 || C.day - h.j2.d > 1100) { if (p && here(p) && p.hh === h.i) ev('moment', [p.id], { m: 1, x: { t: '{0} gave up the second job. ' + (h.sav > 12000 ? 'The family is back on its feet.' : 'It was wearing {0m} down.'), c: 'money' }, c: [h.j2.ev] }); ST.kset(h, 'j2').j2 = null; }
         else p.n[0] = Math.max(0, p.n[0] - 6);
       } else if (h.why.tight != null && h.sav < mo.out * 2 && ad.length && ch(0.05)) secondJob(h, ad);
       // A landlord in town who is not so kind puts a family out sooner (S3-B, R48: deep behind on the rent).
@@ -722,6 +728,7 @@
     if (cz < 0) for (let j = T.E.length - 1; j >= 0; j--) if (T.E[j].k === 'election') { cz = T.E[j].i; break; }
     if (cz < 0) cz = T.foundEv;
     const ae = ch2.length ? ev('announce', ch2.map((p) => p.id), { m: 2, c: [cz], x: { mayor: rival ? rival.id : -1, prom: rival && c.race.prom[rival.id] ? c.race.prom[rival.id] : null } }) : cz;
+    c.race.an = ae; // (what the election itself comes of)
     ST.dredgeRace(c.race, ae); // old talk raised at candidates' night (S6-A, R19)
   }
   function election() {
@@ -741,7 +748,7 @@
     const changed = oldMayor !== c.mayor, newIn = c.seats.filter((id) => oldSeats.indexOf(id) < 0), out = oldSeats.filter((id) => c.seats.indexOf(id) < 0 && here(P(id)));
     const hall = find('hall'), ede = mw[1] && edv ? ST.edWon(edv, mw[0], mw[1], ((mt[mw[0].id] || 0) - (mt[mw[1].id] || 0)) / Math.max(1, voters.length)) : -1; // (S11-B: a close one the Ledger had a side in)
     c.dec = (c.dec || []).concat(out);
-    const elE = ev('election', c.seats.slice(), { m: changed ? 4 : 3, p: hall ? hall.i : -1, h: 21, c: [changed && c.lastFail != null && T.ei[c.lastFail] && ST.C.day - T.ei[c.lastFail].d < 500 && T.ei[c.lastFail].x.n >= 2 ? c.lastFail : -1, ede], x: { mv: mayor ? mt[mayor.id] : 0, lose: mw[1] ? mw[1].id : -1, lv: mw[1] ? mt[mw[1].id] || 0 : 0, changed: changed ? 1 : 0, old: oldMayor, inn: newIn, out: out, prom: mayor && race.prom && race.prom[mayor.id] ? race.prom[mayor.id] : null } });
+    const elE = ev('election', c.seats.slice(), { m: changed ? 4 : 3, p: hall ? hall.i : -1, h: 21, c: [changed && c.lastFail != null && T.ei[c.lastFail] && ST.C.day - T.ei[c.lastFail].d < 500 && T.ei[c.lastFail].x.n >= 2 ? c.lastFail : -1, ede, race.an > 0 && T.ei[race.an] ? race.an : -1], x: { mv: mayor ? mt[mayor.id] : 0, lose: mw[1] ? mw[1].id : -1, lv: mw[1] ? mt[mw[1].id] || 0 : 0, changed: changed ? 1 : 0, old: oldMayor, inn: newIn, out: out, prom: mayor && race.prom && race.prom[mayor.id] ? race.prom[mayor.id] : null } });
     if (ede > 0) T.ei[elE].x.ed = 1; ST.X.afterElection(elE); ST.newSeats(elE, newIn);
     if (mw[1] && mayor) { ST.bump(mw[1], mayor, -14, -6); mw[1].n[3] = Math.max(5, mw[1].n[3] - 20); }
     out.map(P).forEach((p) => { p.n[3] = Math.max(5, p.n[3] - 15); });
@@ -762,7 +769,7 @@
     // a dog bite, a rooster, a clipped bike, a fall, sim8.js; the noise rule waits for its own. The fireworks and the cell
     // tower still just come up.)
     if (!opts.length && ch(0.1)) { const g = ['fireworks'].concat(C.y > 1996 ? ['tower'] : []).filter((k) => !T.flags[k]); if (g.length) opts.push(pick(g)); }
-    if (opts.length) ST.raise(pick(opts), -1);
+    if (opts.length) { const k = pick(opts), lc = k === 'deputy' ? T.cases[T.cases.length - 1] : null; ST.raise(k, lc && T.ei[lc.ev] ? lc.ev : -1); } // (a second deputy: for the crimes that made the town ask)
   }
 
   // ---------- the school year, the team, the holidays ----------
@@ -1053,7 +1060,7 @@
     return [x[0].replace('{he}', pst && pst.sex === 'f' ? 'she' : 'he'), x[3] && x[3].h];
   };
   // [text, when]: the work a moment shows has to be a working day for it.
-  const WORKM = { 'line worker': '{0} pulled a double at the mill.', foreman: '{0} sent the whole line home early, on the clock.', machinist: '{0} got line two running with a part from a lawnmower.', teacher: ['{0} kept the whole class in at recess.', { term: 1, h: 12 }], coach: ['{0} ran the team until dark.', { term: 1, h: 19 }], server: '{0} got a twenty-dollar tip from a stranger passing through.', cook: '{0} tried a new special. It did not catch on.', bartender: ['{0} cut somebody off and drove them home.', { h: 23 }], cashier: '{0} caught a kid pocketing candy and paid for it herself.', mechanic: '{0} fixed a stranger’s radiator and wouldn’t take a dime.', nurse: ['{0} sat with a patient long after the shift ended.', { h: 19 }], doctor: '{0} made a house call out on the county road.', deputy: '{0} pulled someone over for a taillight and let it go with a warning.', 'police chief': '{0} drove the same loop through town three times.', pastor: ['{0} rewrote Sunday’s sermon on Saturday night.', { dow: [6], h: 22 }], farmhand: '{0} chased a loose cow down the county road.', librarian: '{0} waived every late fee in town for a day.', 'road crew': '{0} patched the pothole on Elm. Again.', owner: ['{0} swept the front walk before opening, same as every day.', { h: 7 }], 'town clerk': '{0} found a zoning map from 1971 and got lost in it.', teller: '{0} counted the drawer four times and came up a dollar over.', baker: ['{0} was up at three to get the bread in.', { h: 5 }], stylist: '{0} heard everything there was to hear, and said none of it.' };
+  const WORKM = { 'line worker': '{0} pulled a double at the mill.', foreman: '{0} sent the whole line home early, on the clock.', machinist: '{0} got line two running with a part from a lawnmower.', teacher: ['{0} kept the whole class in at recess.', { term: 1, h: 12 }], coach: ['{0} ran the team until dark.', { term: 1, h: 19 }], server: '{0} got a twenty-dollar tip from a stranger passing through.', cook: '{0} tried a new special. It did not catch on.', bartender: ['{0} cut somebody off and drove them home.', { h: 23 }], cashier: '{0} caught a kid pocketing candy and paid for it out of {0h} own pocket.', mechanic: '{0} fixed a stranger’s radiator and wouldn’t take a dime.', nurse: ['{0} sat with a patient long after the shift ended.', { h: 19 }], doctor: '{0} made a house call out on the county road.', deputy: '{0} pulled someone over for a taillight and let it go with a warning.', 'police chief': '{0} drove the same loop through town three times.', pastor: ['{0} rewrote Sunday’s sermon on Saturday night.', { dow: [6], h: 22 }], farmhand: '{0} chased a loose cow down the county road.', librarian: '{0} waived every late fee in town for a day.', 'road crew': '{0} patched the pothole on Elm. Again.', owner: ['{0} swept the front walk before opening, same as every day.', { h: 7 }], 'town clerk': '{0} found a zoning map from 1971 and got lost in it.', teller: '{0} counted the drawer four times and came up a dollar over.', baker: ['{0} was up at three to get the bread in.', { h: 5 }], stylist: '{0} heard everything there was to hear, and said none of it.' };
   function moments() {
     const T = ST.T; if (!T.mused) { ST.kset(T, 'mused').mused = {}; ST.kset(T, 'mwho').mwho = {}; }
     const n = 3 + ri(4), pl = (k) => { const l = T.L.find((x) => x.k === k && !(x.biz && x.biz.closed)); return l ? l.i : undefined; };
@@ -1088,7 +1095,7 @@
       else if (sp && here(sp) && ST.aff(p, sp) < 5 && r < 0.5) mk([p.id], '{0} slept on the couch again.', 'love', { s: 1, h: 23 });
       else if (p.job && p.job.role === 'owner' && T.L[p.job.pl].biz.red >= 3 && r < 0.6) mk([p.id], '{0} stayed late going over the books.', 'money', { p: p.job.pl, h: 21 });
       else if (p.dt >= 0 && here(P(p.dt)) && r < 0.6) mk([p.id, p.dt], pick(['{0} and {1} were seen together at the diner.', '{0} and {1} walked the creek road at sundown.', '{0} and {1} went to the county fairgrounds and came back late.']), 'love', { h: 18 + ri(3) });
-      else if (a > 74 && h.m.length === 1 && r < 0.4) { if (r < 0.2) mk([p.id], '{0} waited by the phone all afternoon. Nobody called.', 'loss', { s: 1, h: 17 }); else mk([p.id], '{0} told the one about the old days again at the diner. Everybody let ' + (p.sex === 'm' ? 'him' : 'her') + '.', 'town', { p: pl('diner'), h: 8 }); }
+      else if (a > 74 && h.m.length === 1 && r < 0.4) { if (r < 0.2) mk([p.id], '{0} waited by the phone all afternoon. Nobody called.', 'loss', { s: 1, h: 17 }); else mk([p.id], '{0} told the one about the old days again at the diner. Everybody let {0m}.', 'town', { p: pl('diner'), h: 8 }); }
       else if (p.t[TR.nosy] > 62 && p.kn && p.kn.length && r < 0.5) { const ru = T.R[p.kn[ri(p.kn.length)]]; if (ru && !ru.dead && ru.k === 'mill') { const mb = T.L[T.millId].biz; if (ru.kn[p.id] != null && (mb.sw || mb.notice) && !mb.closed) mk([p.id], '{0} told everybody at ' + pick(['the salon', 'the diner', 'the church steps', 'the grocery']) + ' the mill is closing.', 'gossip', { h: 9 + ri(8) }); } else if (ru && !ru.dead && ru.ab.indexOf(p.id) < 0 && ru.k !== 'health' && ru.kn[p.id] != null && T.P[ru.v[ru.kn[p.id]].w[0]] && !T.P[ru.v[ru.kn[p.id]].w[0]].d) mk([p.id, ru.v[ru.kn[p.id]].w[0]], '{0} had plenty to say about {1} at ' + pick(['the salon', 'the diner', 'the church steps', 'the grocery']) + '.', 'gossip', { h: 9 + ri(8) }); }
       else if (r < 0.3) {
         let ks = ST.rkeys(p).filter((k) => p.r[k][0] > 45 && here(P(+k)) && P(+k).hh !== p.hh && age(P(+k)) >= 19);

@@ -69,6 +69,12 @@
     return l.k !== 'home' ? 1 : isBr(l.br, FURN) && COLD[C.m] ? 1.4 : isBr(l.br, ROOF) || isBr(l.br, PIPE) ? 1.15 : 1;
   };
 
+  // The part whose giving out left it that way, for what the sickness cites (sim2.js riskWhy): the furnace, else the wet. -1: none.
+  ST.coldEv = (p, C) => {
+    const T = ST.T, h = p.hh >= 0 ? T.H[p.hh] : null, l = h && h.pl >= 0 ? T.L[h.pl] : null; if (!l || !l.br || l.k !== 'home' || !(ST.coldRisk(p, C) > 1.3)) return -1;
+    const b = l.br.find((x) => x[0] === FURN); return b && okE(T, b[2]) ? b[2] : -1;
+  };
+
   // What brought this family to this house (kept for the last ten years of the past and in play): what a broken part cites
   // when no weather broke it. Only a move or a marriage counts (BROUGHT), within three months of the day they came (l.wy, else
   // h.since), and never a secret; with none of that on record, the founding of the town. ST.settle takes the last family's away.
