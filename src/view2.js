@@ -172,9 +172,10 @@
   // Old injuries, what goes around, and putting off the doctor (S16-B, D4, D5).
   ST.CGW = (k) => D.CATCH[k].w;
   const CGO = { flu: 'Flu is going around.', cold: 'A cold is going around.', pox: 'Chickenpox is going around the school.', measles: 'There’s measles at the school.' };
+  const CGOV = { flu: 'The flu went around.', cold: 'A cold went around.', pox: 'Chickenpox went around the school.', measles: 'There was measles at the school.' };
   const PUTW = { cancer: ['it was only the heat', 'it was nothing', 'it would pass'], 'a bad heart': ['it was the stairs', 'it was something they ate', 'it was only the heat'], 'lung trouble': ['it was the dust', 'it was only a cold', 'it was the season'], 'kidney failure': ['it was the long days', 'it was only being tired', 'it would pass'] };
   Object.assign(TXT, {
-    flu: (e, F, T) => { const on = (T.cgs || []).some((s) => s.ev === e.i), n = e.x.n; return CGO[e.x.k] + (n > 1 ? ' ' + n + (on ? ' people have had it so far.' : ' people had it before it was over.') : ''); },
+    flu: (e, F, T) => { const on = (T.cgs || []).some((s) => s.ev === e.i), n = e.x.n; return (on || T.day - e.d < 14 ? CGO : CGOV)[e.x.k] + (n > 1 ? ' ' + n + (on ? ' people have had it so far.' : ' people had it before it was over.') : ''); },
     caught: (e, F) => { const x = e.x; return x.k === 'pneu' ? 'The flu went to ' + F.p(e.w[0]) + '’s lungs. It’s pneumonia.' : e.w.length > 1 ? F.p(e.w[0]) + ' caught ' + ST.CGW(x.k) + ' from ' + F.p(e.w[1]) + ({ class: ' at school', work: ' at work', church: ' at church' }[x.at] || '') + '.' : F.p(e.w[0]) + ' came down with ' + ST.CGW(x.k) + '.'; },
     putoff: (e, F, T) => { const p = P(e.w[0]), L = PUTW[e.x.k], w = e.x.k === 'lung trouble' && p.job && p.job.pl === T.millId ? 'it was the mill dust' : L[Math.floor(ST.hashK(T.seed, p.id, e.d, 'puts') * L.length)].replace('they ate', ST.pro(p, 'he') + ' ate'); return F.p(p.id) + ' kept saying ' + w + '.'; },
     replaced: (e, F) => { const x = e.x, p = P(e.w[0]), o = (e.c || []).map((i) => ST.T.ei[i])[0]; return F.p(p.id) + ' had the ' + (x.side ? x.side + ' ' : '') + x.part + ' replaced in Milford.' + (o ? ' ' + ST.pro(p, 'He') + ' hurt it in ' + ST.year(o.d) + '.' : ''); }
@@ -182,18 +183,24 @@
   Object.assign(CAT, { flu: 'town', caught: 'family', putoff: 'family', replaced: 'family' });
   // The list on the fridge, habits, and what people notice about each other (S16-C, D8, D7, D10).
   const oldN2 = TXT.noticed2, NTC = {
-    thin: (a, b, p) => (p.t ? a + ' thinks ' + b + ' looks sick.' : a + ' noticed ' + b + ' has lost weight, and sent some supper over.'),
+    thin: (a, b, p) => (p.t ? a + ' thinks ' + b + ' looks sick.' : a + ' noticed ' + b + ' had lost weight, and sent some supper over.'),
     cough: (a, b, p) => (p.t ? a + ' thinks ' + b + ' looks sick. It’s the cough.' : a + ' told ' + b + ' to see somebody about that cough.'),
     limp: (a, b) => a + ' noticed ' + b + ' limping, and carried the heavy end.',
     drink: (a, b, p) => (p.t ? a + ' noticed how much ' + b + ' is drinking.' : a + ' noticed how much ' + b + ' is drinking, and asked how things were at home.'),
     eye: (a, b) => a + ' noticed ' + b + '’s black eye, and didn’t believe the story that went with it.',
     flinch: (a, b, p) => a + ' noticed a child from the ' + p.ln + ' house flinch when a door slammed.'
   };
-  const SMW = { baby: ' There’s a baby in the house now.', ill: ' The doctor didn’t have to say it twice.', dead: ' It took a funeral.', sp: '' };
+  // Why now (e.x.w), a few ways each. Somebody's funeral is named.
+  const SMW = {
+    baby: () => [' There’s a baby in the house now.', ' Not with a baby in the house.', ' The baby coughed once, and that was that.'], ill: (n, h) => [' The doctor didn’t have to say it twice.', ' It was the doctor, or ' + h + ' own lungs. One of them got through.', ' It took a scare.'],
+    dead: (n, h) => (n ? [' It took ' + n + '’s funeral.', ' ' + n + '’s funeral did it.', ' It was after they buried ' + n + '.'] : [' It took a funeral.'])
+  };
+  const goneOf = (e, p) => { const c = (e.c || []).map((i) => ST.T.ei[i]).find((y) => y && (y.k === 'death' || y.k === 'funeral')), q = c && P(c.w[0]); return q && q !== p ? q : null; };
+  const smW = (e, F) => { const p = P(e.w[0]), g = goneOf(e, p), L = SMW[e.x.w] ? SMW[e.x.w](g ? F.p(g.id) : '', ST.pro(p, 'his')) : ['']; return L[Math.floor(ST.hashK(ST.T.seed, p.id, e.d, 'quit') * L.length)]; };
   Object.assign(TXT, {
     noticed2: (e, F) => (NTC[e.x.k] ? NTC[e.x.k](F.p(e.w[0]), F.p(e.w[1]), { t: e.x.w === 'talk', ln: e.x.ln }) : oldN2(e, F)),
-    quitsmoking: (e, F) => F.p(e.w[0]) + ' quit smoking.' + (e.x.n > 1 ? ' Try number ' + ST.num(e.x.n) + '.' : '') + (e.x.w === 'sp' && e.w.length > 1 ? ' ' + F.f(e.w[1]) + ' being sick did it.' : SMW[e.x.w] || ''),
-    smokedagain: (e, F) => { const a = F.p(e.w[0]), w = e.x.w; return w === 'fun' ? 'After the funeral ' + a + ' smoked two in the truck before going in.' : w === 'strain' ? 'With all that’s going on, ' + a + ' is smoking again.' : w === 'sp' ? a + ' is smoking again. It’s hard with ' + F.f(e.w[1]) + ' lighting up across the table.' : w === 'bar' ? a + ' had a beer, and then a cigarette. ' + ST.pro(P(e.w[0]), 'He') + '’s smoking again.' : a + ' is smoking again.'; },
+    quitsmoking: (e, F) => F.p(e.w[0]) + ' quit smoking.' + (e.x.n > 1 ? ' Try number ' + ST.num(e.x.n) + '.' : '') + (e.x.w === 'sp' && e.w.length > 1 ? ' ' + F.f(e.w[1]) + ' being sick did it.' : smW(e, F)),
+    smokedagain: (e, F) => { const a = F.p(e.w[0]), w = e.x.w; const g = w === 'fun' ? goneOf(e, P(e.w[0])) : null, v2 = ST.hashK(ST.T.seed, e.w[0], e.d, 'again') < 0.5; return w === 'fun' ? (v2 ? 'After ' + (g ? F.p(g.id) + '’s' : 'the') + ' funeral ' + a + ' smoked two in the truck before going in.' : a + ' bought a pack on the way home from ' + (g ? F.p(g.id) + '’s' : 'the') + ' funeral.') : w === 'strain' ? 'With all that’s going on, ' + a + ' is smoking again.' : w === 'sp' ? a + ' is smoking again. It’s hard with ' + F.f(e.w[1]) + ' lighting up across the table.' : w === 'bar' ? a + ' had a beer, and then a cigarette. ' + ST.pro(P(e.w[0]), 'He') + '’s smoking again.' : a + ' is smoking again.'; },
     shutoff: (e) => 'The power company shut off the ' + ST.plural(e.x.ln) + '’ lights.',
     toolate: (e, F) => F.p(e.w[0]) + ' never did apologize to ' + F.p(e.w[1]) + '.'
   });
@@ -1095,7 +1102,7 @@
     // Bad blood with no single event behind it: everyday friction did it. Say where it comes from, as the town works it out:
     // two people short on kindness, very different temperaments, or a tense house they share.
     const r = a.r[b.id];
-    if (r && r[0] < -18 && !r[4] && a.why['grudge' + b.id] == null && b.why['grudge' + a.id] == null && ca.bully !== b.id && cb.bully !== a.id && !argued && !(T.D || []).some((d) => d.bad && ((d.a === a.id && d.b === b.id) || (d.a === b.id && d.b === a.id))) && !ST.knows(a).some((k) => !k.own && k.r.v[k.ver].w.indexOf(b.id) >= 0)) {
+    if (r && r[0] < -18 && !r[4] && a.why['grudge' + b.id] == null && b.why['grudge' + a.id] == null && ca.bully !== b.id && cb.bully !== a.id && !argued && !(ST.Z && ST.Z.reasons && (ST.Z.reasons(T, a, b).some((x) => x.bad) || ST.Z.reasons(T, b, a).some((x) => x.bad))) && !(T.D || []).some((d) => d.bad && ((d.a === a.id && d.b === b.id) || (d.a === b.id && d.b === a.id))) && !ST.knows(a).some((k) => !k.own && k.r.v[k.ver].w.indexOf(b.id) >= 0)) {
       const both = (e) => e && e.w.indexOf(a.id) >= 0 && e.w.indexOf(b.id) >= 0;
       // A marriage that went cold, or ended, is its own reason: say that rather than "nothing big".
       const cold = [a.why.cold, b.why.cold].map((i) => (i != null ? T.ei[i] : null)).find(both);
@@ -1390,12 +1397,12 @@
     caught: (e, p) => (mine(e, p) ? (e.x.k === 'pneu' ? 'Can’t get my breath. They say it’s pneumonia.' : 'Came down with ' + ST.CGW(e.x.k) + '.' + (e.w.length > 1 ? ' Thank you, ' + nm1(e.w[1]) + '.' : '')) : e.w[1] === p.id ? 'Gave ' + ST.CGW(e.x.k) + ' to ' + nm1(e.w[0]) + '. Sorry about that.' : ''),
     toast: (e, p) => (mine(e, p) ? 'I gave the toast. I don’t want to talk about the toast.' : e.w.indexOf(p.id) > 0 ? 'The toast. I could have crawled under the table.' : ''),
     // (S17-C, D30: said at last, or never. The day itself, in their own words.)
-    toldat: (e, p) => { const k = e.x.k, o = P(e.w[mine(e, p) ? 1 : 0]); if (!mine(e, p) && e.w[1] !== p.id) return ''; return mine(e, p) ? (e.x.how === 'late' ? o.fn + ' heard it at the store. I should have said it. I had every chance.' : e.x.how === 'show' ? o.fn + ' can count, it turns out.' : k === 'sorry' ? 'Said I was sorry. It took four words. It took me weeks.' : k === 'ring' ? 'I asked. I forgot the speech. ' + ST.pro(o, 'He') + ' said yes anyway.' : 'I told ' + o.fn + ' tonight. I don’t know why I waited.') : k === 'sorry' ? o.fn + ' said sorry. I was sorry too. We did the dishes.' : k === 'ring' ? o.fn + ' asked me. I said yes before ' + ST.pro(o, 'he') + ' got to the end.' : k === 'baby' ? 'There’s going to be a baby. I keep saying it out loud.' : o.fn + ' told me something tonight. I keep counting the suppers we sat through.'; },
+    toldat: (e, p) => { const k = e.x.k, o = P(e.w[mine(e, p) ? 1 : 0]); if (!mine(e, p) && e.w[1] !== p.id) return ''; return mine(e, p) ? (e.x.how === 'late' ? o.fn + ' heard it at the store. I should have said it. I had every chance.' : e.x.how === 'show' ? o.fn + ' can count, it turns out.' : k === 'sorry' ? 'Said I was sorry. It took four words. It took me ' + (e.x.d < 14 ? 'days' : e.x.d < 60 ? 'weeks' : 'months') + '.' : k === 'ring' ? 'I asked. I forgot the speech. ' + ST.pro(o, 'He') + ' said yes anyway.' : 'I told ' + o.fn + ' tonight. I don’t know why I waited.') : k === 'sorry' ? o.fn + ' said sorry. I was sorry too. We did the dishes.' : k === 'ring' ? o.fn + ' asked me. I said yes before ' + ST.pro(o, 'he') + ' got to the end.' : k === 'baby' ? 'There’s going to be a baby. I keep saying it out loud.' : k === 'leave' ? o.fn + ' wants to live somewhere else. I looked at the kitchen for a long time after.' : k === 'smoke' ? o.fn + ' is smoking again. I knew. I wanted to be wrong.' : o.fn + ' told me something tonight. I keep counting the suppers we sat through.'; },
     nevertold: (e, p) => (mine(e, p) && !p.d ? 'I never told ' + nm1(e.w[1]) + '. I had it on the tip of my tongue for so long.' : ''),
-    predcheck: (e, p) => (!mine(e, p) || p.d ? '' : e.x.ok ? 'They looked up what I said in ' + e.x.y + '. I was right. I may have mentioned it.' : 'Somebody remembered what I said in ' + e.x.y + '. I’d forgotten. They hadn’t.'),
+    predcheck: (e, p) => (!mine(e, p) || p.d ? '' : e.x.ok ? 'They looked up what I said ' + (ST.year(e.d) === e.x.y ? 'before the vote' : 'in ' + e.x.y) + '. I was right. I may have mentioned it.' : 'Somebody remembered what I said ' + (ST.year(e.d) === e.x.y ? 'before the vote' : 'in ' + e.x.y) + '. I’d forgotten. They hadn’t.'),
     slip: (e, p) => (mine(e, p) ? 'I ' + D.SLIPW[e.x.k][0].replace('{his}', 'my') + '. I am never going to hear the end of it.' : ''),
     saying: (e, p) => (mine(e, p) ? 'They’ve made a saying out of me. I laughed. Mostly.' : ''),
-    quitsmoking: (e, p) => (mine(e, p) ? 'Threw the pack in the river. ' + (e.x.n > 1 ? 'Again.' : 'That’s that.') : ''),
+    quitsmoking: (e, p) => (mine(e, p) ? ['Threw the pack in the river. ', 'Ran the whole pack under the tap. ', 'Gave the last pack to a man at the gas station. ', 'No more cigarettes. '][Math.floor(ST.hashK(ST.T.seed, p.id, e.d, 'qd') * 4)] + (e.x.n > 1 ? 'Again.' : 'That’s that.') : ''),
     smokedagain: (e, p) => (mine(e, p) ? 'Had a cigarette. Then I had another one. ' + (e.x.days > 20 ? ST.num(e.x.days) + ' days, gone.' : 'I’ll try again.') : ''),
     shutoff: (e, p) => (mine(e, p) ? 'They shut off the lights. Ate by a candle and called it camping.' : ''),
     toolate: (e, p) => (mine(e, p) ? 'I was going to go over there and say I was sorry. I kept saying next week.' : ''),
@@ -2212,15 +2219,18 @@
   ST.verText = (e, b, s, nm) => {
     const x = e.x || {}, n = nm || ((id) => P(id).fn), B = b >= 0 ? n(b) : '', o = b < 0 ? -1 : b === e.w[0] ? e.w[1] : e.w[0], O = o != null && o >= 0 && P(o) ? n(o) : '', bp = b >= 0 ? P(b) : null, ad = bp && (e.d - bp.b) >= 6574;
     if (e.k === 'fight') return b < 0 ? 'They both wanted it. Nobody could say who swung first.' : s < 1 ? B + ' swung first.' : s < 2 ? B + ' came in looking for a fight, and swung first.' : B + ' swung first, and wouldn’t stop when ' + O + ' was down.';
-    if (e.k === 'crash') return b < 0 ? 'It was the road. Nobody could have held it.' : b !== e.w[0] ? B + ' stepped out without looking.' : s < 1 ? B + ' wasn’t watching the road.' : s < 2 ? B + ' was going much too fast.' : ad ? B + ' had been drinking.' : B + ' was showing off.';
+    if (e.k === 'crash') return b < 0 && x.deer ? 'A deer ran out. Nobody could have stopped in time.' : b < 0 ? 'It was the road. Nobody could have held it.' : b !== e.w[0] ? B + ' stepped out without looking.' : s < 1 ? B + ' wasn’t watching the road.' : s < 2 ? B + ' was going much too fast.' : ad ? B + ' had been drinking.' : B + ' was showing off.';
+    // Why it really ended, when it was a hard house, the drink or a child they lost (x.vr, sim14.js).
+    if (e.k === 'divorce' && x.vr && s >= 2 && b >= 0) { const tr = e.x.v[e.x.tv]; if (tr[0] === b && x.vr === 'hard') return O + ' wasn’t safe in that house. ' + B + ' was the reason.'; if (tr[0] === b && x.vr === 'drink') return 'It was the drinking. ' + B + ' wouldn’t stop.'; }
+    if (e.k === 'divorce' && x.vr === 'grief' && b < 0) return 'They lost a child, and they couldn’t find their way back to each other.';
     if (e.k === 'divorce') return b < 0 ? (x.k === 'jail' ? 'Nobody could wait that long.' : 'They wore each other out. It was nobody’s doing.') : s < 1 ? B + ' had stopped trying.' : s < 2 ? B + ' gave up on ' + O + '.' : B + ' was seeing somebody else.';
     return b < 0 ? 'It ran its course. Nobody did anything.' : s < 1 ? B + ' broke it off.' : s < 2 ? B + ' broke it off, and wouldn’t say why.' : ad ? B + ' had somebody else.' : B + ' was mean about it.';
   };
   // What really happened, for the player only. Somebody short of sleep did not just look away (S16-A).
-  ST.verTruth = (e) => { const v = ST.vers(e); if (!v) return ''; const t = v[e.x.tv], p = P(e.w[0]); return e.k === 'crash' && e.x.drunk ? p.fn + ' was drunk.' : e.k === 'crash' && t[0] === p.id && (e.x.tired || e.x.aw) ? p.fn + ' had hardly slept, and wasn’t watching the road.' : ST.verText(e, t[0], t[1]); };
+  ST.verTruth = (e) => { const v = ST.vers(e); if (!v) return ''; const t = v[e.x.tv], p = P(e.w[0]); if (e.k === 'divorce' && e.x.vr === 'hard') { const h = P(t[0]), o = P(t[0] === e.w[0] ? e.w[1] : e.w[0]); return h.fn + ' hurt ' + o.fn + ' at home. ' + o.fn + ' got out.'; } return e.k === 'crash' && e.x.deer ? ST.verText(e, -1, 0) : e.k === 'crash' && e.x.drunk ? p.fn + ' was drunk.' : e.k === 'crash' && t[0] === p.id && (e.x.tired || e.x.aw) ? p.fn + ' had hardly slept, and wasn’t watching the road.' : ST.verText(e, t[0], t[1]); };
   // A line somebody is quoted on (T.qt), by its code and what it is about: a person's first name or a council question. day: when
   // it was said.
-  ST.quoteText = (code, arg) => ST.adultW((D.QUOTE[code] || '').replace('{0}', code[0] === 'r' ? (P(arg) ? P(arg).fn : 'them') : D.ISSUES[arg] || 'it'));
+  ST.quoteText = (code, arg) => ST.adultW((Array.isArray(D.QUOTE[code]) ? D.QUOTE[code][(arg || 0) % D.QUOTE[code].length] : D.QUOTE[code] || '').replace('{0}', code[0] === 'r' ? (P(arg) ? P(arg).fn : 'them') : D.ISSUES[arg] || 'it'));
   // How a prediction or a promise turned out, in a sentence. how: closed, open, died, title, notitle, kept, broke.
   const TURNED = (q, how, ok, p) => {
     const c = q[0], He = ST.pro(p, 'He');
@@ -2228,9 +2238,19 @@
   };
   ST.turned = TURNED;
   // The wrong thing a best man said (x.k).
-  const TOASTW = (e, F) => { const x = e.x || {}, g = e.w[1]; return x.k === 'girl' && P(x.to) ? 'It was mostly about ' + F.p(x.to) + ', who ' + F.f(g) + ' used to go with.' : x.k === 'dui' ? 'He told everyone about the night ' + F.f(g) + ' was arrested.' : x.k === 'debt' ? 'He told everyone what ' + F.f(g) + ' owes, and to whom.' : 'He wouldn’t sit down.'; };
+  const DREAMT = { foreman: 'be foreman', shop: 'have a place of his own', seat: 'be on the council', leave: 'be a long way from here', farm: 'have a farm' };
+  const TOASTT = {
+    girl: (g, o) => 'It was mostly about ' + o + ', who ' + g + ' used to go with.', dui: (g) => 'He told everyone about the night ' + g + ' was arrested.', debt: (g) => 'He told everyone what ' + g + ' owes, and to whom.',
+    ex: (g, o) => 'He called the bride ' + o + '. That was the first wife.', dad: (g, o) => 'He told everyone what ' + o + ' really thinks of ' + g + '.', slip: (g) => 'He told the story ' + g + ' had asked him not to tell.', work: (g) => 'He got onto ' + g + ' and jobs, and how many of them there have been.',
+    fight: (g) => 'He acted out the fight ' + g + ' was in, both parts.', truck: (g) => 'He told everyone how ' + g + ' wrecked, with his hands for the headlights.', home: (g) => 'He said ' + g + '’s mother would be sorry to lose the rent.', first: (g, o) => 'He told ' + g + ' he hoped it would go better than it did with ' + o + '.',
+    dream: (g, o, dk) => 'He reminded everyone that ' + g + ' was going to ' + (DREAMT[dk] || 'do big things') + ' by now.', smoke: (g) => 'He asked who had bet on ' + g + ' staying off cigarettes.', wait: (g) => 'He said he had told ' + g + ' to wait a year.', school: (g) => 'He read out ' + g + '’s old report card. He had brought it.', drink: (g) => 'He toasted ' + g + ' and the bar tab, in that order.', long: () => 'He wouldn’t sit down.'
+  };
+  const TOASTW = (e, F) => { const x = e.x || {}, dr = P(e.w[1]).dr, k = TOASTT[x.k] && (x.to == null || P(x.to)) ? x.k : 'long'; return TOASTT[k](F.f(e.w[1]), x.to != null && P(x.to) ? F.p(x.to) : 'somebody else', dr ? dr.k : ''); };
+  const shopW = ST.shopW = (l, d) => (l.k === 'farm' ? 'the ' : '') + ST.plWord(l, d);
+  // The same, for the wedding's own page (e.x.tt, e.x.to), in plain names.
+  ST.toastW = (w) => { const T = ST.T, g = P(w.w[0]).sex === 'm' || P(w.w[1]).sex !== 'm' ? 0 : 1, f = (i) => P(i).fn; return TOASTW({ w: [w.x.bm, w.w[g], w.w[1 - g]], x: { k: w.x.tt, to: w.x.to } }, { f: f, p: (i) => ST.full(P(i)) }); };
   Object.assign(TXT, {
-    predcheck: (e, F) => { const x = e.x, p = P(e.w[0]), l = e.p >= 0 && x.q[0] === 'ten' && ST.T.L[x.q[1]] ? ' about ' + ST.plWord(ST.T.L[x.q[1]], e.d) : ''; return (x.pr ? 'The Ledger looked it up. ' : '') + 'In ' + x.y + ', ' + F.p(p.id) + ' said' + l + ', “' + ST.quoteText(x.q[0], x.q[1]) + '” ' + TURNED(x.q, x.how, x.ok, p); },
+    predcheck: (e, F) => { const x = e.x, p = P(e.w[0]), l = x.q[0] === 'ten' && ST.T.L[x.q[1]] ? ' about ' + shopW(ST.T.L[x.q[1]], e.d) : ''; return (x.pr ? 'The Ledger looked it up. ' : '') + (ST.year(e.d) === x.y ? 'Earlier this year ' : 'In ' + x.y + ', ') + F.p(p.id) + ' said' + l + ', “' + ST.quoteText(x.q[0], x.q[1]) + '” ' + TURNED(x.q, x.how, x.ok, p); },
     toast: (e, F) => F.p(e.w[0]) + '’s toast at the wedding of ' + F.p(e.w[1]) + ' and ' + F.p(e.w[2]) + ' went wrong. ' + TOASTW(e, F)
   });
   Object.assign(CAT, { predcheck: 'town', toast: 'love' });
@@ -2252,7 +2272,10 @@
     lost: () => [['There was going to be a baby. I lost it. I never told you.', 'You went through that by yourself?'], ['We almost had a baby. I didn’t know how to say it.', 'You could have told me. You can tell me now.']],
     debt: (x, a, b, m, now, far, no) => no ? [['The bank said no.' + (far ? ' In ' + m + '.' : ''), 'And you’ve been carrying that around by yourself?'], ['I asked the bank for money. They turned me down.', 'What did we need the money for, ' + a + '?']]
       : [['I borrowed some money. I didn’t want to say.', 'How much?', 0], ['We owe somebody money, ' + b + '.', 'We, or you?']],
-    sorry: (x, a, b) => [['I was wrong. I’ve been trying to say it for days.', 'I know. I could hear you trying.'], ['I’m sorry. For what I said.', 'Me too. Pass me that towel.'], ['I’m no good at this, ' + b + '. I’m sorry.', 'That’ll do.']],
+    shop: (x, a, b, m, now, far) => [['The shop is losing money' + (far ? '. It has been since ' + m : '') + '.', 'I do the wash, ' + a + '. I’ve seen what’s in your pockets.'], ['I haven’t brought anything home from the shop. I told you I had.', 'How long can we go on like that?'], ['I don’t know if I can keep the doors open, ' + b + '.', 'Then we’ll sit down and look at it. Tonight.']],
+    smoke: (x, a, b) => x.how === 'show' ? [['I was going to tell you.', 'I can smell it, ' + a + '. I could smell it last week.'], ['It’s only the one.', 'It’s in the curtains, ' + a + '.']] : [['I’m smoking again.', 'I know. I was waiting for you to say it.'], ['I started again, ' + b + '. I’m sorry.', 'Then you’ll quit again. You know how.']],
+    leave: (x, a, b) => [['I don’t want to live here all my life. I never have.', 'Where would we go?'], ['I used to think I’d be gone from here by now.', 'And then you met me.'], ['Do you ever think about living somewhere else?', 'No. Do you, ' + a + '?']],
+    sorry: (x, a, b) => [['I was wrong. I’ve been trying to say it for ' + (x.d < 14 ? 'days' : x.d < 60 ? 'weeks' : 'months') + '.', 'I know. I could hear you trying.'], ['I’m sorry. For what I said.', 'Me too. Pass me that towel.'], ['I’m no good at this, ' + b + '. I’m sorry.', 'That’ll do.']],
     ring: (x, a, b, m, now, far) => [['I’ve had this in my pocket' + (far ? ' since ' + m : ' for weeks') + '.', 'I know. You kept patting it. Yes.'], ['I had a speech. I forgot all of it.', 'Yes, ' + a + '.'], ['Will you?', 'I thought you’d never get around to it. Yes.']]
   };
   ST.toldLines = (e) => {
@@ -2261,12 +2284,15 @@
   };
   // What it is about, after "never told Pam": the plan's {k}.
   const NEVERW = {
-    ill: (a, b, m) => 'how bad it was. ' + ST.pro(a, 'He') + ' had known since ' + m, baby: () => 'there was a baby coming', lost: () => 'about the baby they lost', laid: () => 'about being out of work', debt: () => 'about the money', sorry: () => '', ring: () => ''
+    ill: (a, b, m) => 'how bad it was. ' + ST.pro(a, 'He') + ' had known since ' + m, baby: () => 'there was a baby coming', lost: () => 'about the baby they lost', laid: () => 'about being out of work', debt: () => 'about the money', sorry: () => '', ring: () => '',
+    shop: () => 'that the shop was losing money', smoke: () => 'about the cigarettes', leave: (a) => 'that ' + he(a) + ' had always wanted to get out of this town'
   };
+  // What the other one heard from somebody else, when it came out that way (how 'late').
+  const LATEW = { laid: (a) => 'that ' + a.fn + ' was out of work', ill: (a) => 'how sick ' + a.fn + ' is', baby: () => 'about the baby', lost: () => 'about the baby they lost', debt: () => 'about the money', shop: () => 'that the shop was losing money', smoke: (a) => 'that ' + a.fn + ' was smoking again', leave: (a) => 'that ' + a.fn + ' wants to get out of this town' };
   Object.assign(TXT, {
     toldat: (e, F) => {
       const x = e.x, l = ST.toldLines(e), a = F.p(e.w[0]), b = F.p(e.w[1]); if (!l) return a + ' told ' + b + ' something at last.';
-      const lead = x.how === 'late' ? b + ' heard it from somebody else before ' + a + ' said a word.' : x.how === 'show' ? a + ' didn’t have to tell ' + b + ' in the end.' : x.k === 'sorry' ? a + ' said it to ' + b + ' at last.' : x.k === 'ring' ? a + ' asked ' + b + ' at last.' : a + ' told ' + b + (x.d > 20 ? ', after ' + longW(x.d) + '.' : '.');
+      const lead = x.how === 'late' ? b + ' heard ' + (LATEW[x.k] ? LATEW[x.k](P(e.w[0])) : 'it') + ' from somebody else, before ' + a + ' said a word.' : x.how === 'show' ? a + ' didn’t have to tell ' + b + ' in the end.' : x.k === 'sorry' ? a + ' said it to ' + b + ' at last.' : x.k === 'ring' ? a + ' asked ' + b + ' at last.' : a + ' told ' + b + (x.d > 20 ? ', after ' + longW(x.d) + '.' : '.');
       return lead + ' “' + l[0] + '” “' + l[1] + '”';
     },
     nevertold: (e, F) => {
@@ -2275,9 +2301,14 @@
     }
   });
   Object.assign(CAT, { toldat: 'family', nevertold: 'loss' });
-  { const dr0 = TXT.dredged; TXT.dredged = (e, F, T) => (e.x && e.x.q ? 'At candidates’ night, ' + F.p(e.w[0]) + ' read ' + F.p(e.w[1]) + ' ' + ST.pro(P(e.w[1]), 'his') + ' own words from ' + e.x.y + ': “' + ST.quoteText(e.x.q[0], e.x.q[1]) + '”' : dr0(e, F, T)); }
+  { const dr0 = TXT.dredged; TXT.dredged = (e, F, T) => (e.x && e.x.q ? 'At candidates’ night, ' + F.p(e.w[0]) + ' read ' + F.p(e.w[1]) + ' ' + ST.pro(P(e.w[1]), 'his') + ' own words from ' + (ST.year(e.d) === e.x.y ? 'earlier that year' : e.x.y) + ': “' + ST.quoteText(e.x.q[0], e.x.q[1]) + '”' : dr0(e, F, T)); }
   // What somebody is quoted on, the newest first: [{ t, y, ev, heard, how 1 it came true, -1 it didn't, 0 nothing to check yet or ever }].
-  ST.saidBy = (p) => (ST.T.qt || []).filter((q) => q[0] === p.id && ST.T.ei[q[4]]).map((q) => ({ t: ST.quoteText(q[1], q[2][0]), k: q[6], y: ST.year(q[3]), d: q[3], ev: q[4], heard: q[5], how: q[7] === -1 ? 1 : q[7] === -2 ? -1 : 0, open: q[7] >= 0 && (q[6] === 'pred' || q[6] === 'promise') ? 1 : 0 })).sort((a, b) => b.d - a.d);
+  // The coach's big words come every year, so they are one row: n how often, ok and no how often it did and didn't, y0 the first.
+  ST.saidBy = (p) => {
+    const L = (ST.T.qt || []).filter((q) => q[0] === p.id && ST.T.ei[q[4]]).map((q) => ({ t: ST.quoteText(q[1], q[2][0]), c: q[1], k: q[6], y: ST.year(q[3]), y0: ST.year(q[3]), d: q[3], ev: q[4], heard: q[5], how: q[7] === -1 ? 1 : q[7] === -2 ? -1 : 0, open: q[7] >= 0 && (q[6] === 'pred' || q[6] === 'promise') ? 1 : 0, n: 1, ok: q[7] === -1 ? 1 : 0, no: q[7] === -2 ? 1 : 0 })).sort((a, b) => b.d - a.d), out = [];
+    L.forEach((x) => { const o = out.find((y) => y.c === x.c && (x.c === 'team' || (x.t === y.t && x.how === y.how && x.open === y.open))); if (!o) { out.push(x); return; } o.n++; o.ok += x.ok; o.no += x.no; o.y0 = Math.min(o.y0, x.y); o.heard = Math.max(o.heard, x.heard); });
+    return out;
+  };
 
   // Grown-up content (S1-A): every quote and diary line goes through W.adult, so with it off strong words become mild ones.
   {

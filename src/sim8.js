@@ -1200,7 +1200,7 @@
   ST.hook('day', (C) => {
     if (C.m !== 10 && C.m !== 11) return; const T = ST.T; if (C.d !== 1 + Math.floor(ST.hashK(T.seed, 'deer', C.y, C.m) * 28) || !ch(0.06)) return;
     const p = T.P[T.live[ri(T.live.length)]]; if (!here(p) || p.jail || ageAt(p, C.day) < 17 || ageAt(p, C.day) > 80 || !ST.drives(p)) return;
-    const e = ST.crash(p, false, { at: 'county', h: 17 + ri(6) }); if (e > 0 && T.ei[e]) T.ei[e].x.deer = 1;
+    const e = ST.crash(p, false, { at: 'county', h: 17 + ri(6) }); if (e > 0 && T.ei[e]) { T.ei[e].x.deer = 1; ST.verDeer(T.ei[e]); }
   });
 
   // ---------- Every argument starts on a porch (S5-C, R66) ----------

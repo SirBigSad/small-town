@@ -195,19 +195,21 @@
     let e = -1;
     const willFeud = !r[4] && ST.aff(p, q) < -55 && ST.aff(q, p) < -55 && p.hh !== q.hh && (grudge >= 0 ? ch(ST.T.ei[grudge] && ST.T.ei[grudge].k === 'betrayed' ? 1 : 0.6) : ch(0.12)) && ST.feuds(p).length < 2 && ST.feuds(q).length < 2;
     // The roll comes first and the follow after (PLAN S1-0): whoever the player follows, the dice fall the same way.
-    const told = willFeud || ch(ST.THIN.argue[ST.coarse ? 0 : 1] * (ST.coarse && p.hh !== q.hh && (age(p) > 60 || age(q) > 60) && ST.aff(p, q) > 0 && ST.aff(q, p) > 0 ? 20 : 1)); // (the past remembers words between old friends more often: S16-C)
+    const keep = ST.THIN.argue[ST.coarse ? 0 : 1], roll = willFeud ? 0 : rnd();
+    const told = roll < keep || (ST.coarse && roll < keep * 20 && p.hh !== q.hh && (age(p) > 50 || age(q) > 50) && ST.aff(p, q) > 0 && ST.aff(q, p) > 0); // (the past remembers words between old friends more often: S16-C; x.of marks those beyond its share, so tests/life.js can leave them out)
     // Where and when they were together (S1-C): the argument is at that place and that hour.
     const at = told || followed(p) || followed(q) ? talkPlace(p, q) : null, apl = at ? at[0] : -1, ah = at ? at[1] : 19;
+    let ab = '';
     if (told) {
       // It climbs, or somebody stops it (S17-A, D29: sim14.js), and what it leaves behind comes after it is on record.
       const x = { t: forceTopic || pick(topics(p, q, apl)) }, L = ST.ladder(p, q, apl, ah, grudge, willFeud);
-      if (L.sd >= 0) x.sd = L.sd; x.st = L.st; x.who = L.who; x.end = L.end; x.by = L.by; if (L.ob >= 0) x.ob = L.ob; if (L.oq) x.oq = L.oq;
+      if (L.sd >= 0) x.sd = L.sd; x.st = L.st; x.who = L.who; x.end = L.end; x.by = L.by; if (L.ob >= 0) x.ob = L.ob; if (L.oq) x.oq = L.oq; if (L.obw) x.obw = L.obw; if (roll >= keep) x.of = 1;
       e = ev('argue', [p.id, q.id], { m: willFeud ? 2 : 1, p: apl, h: ah, c: L.ob >= 0 && L.ob !== grudge ? [grudge, L.ob] : [grudge], x: x });
       if (!willFeud && L.end !== 'sorry') { ST.oweSorry(p, q, e); ST.unSorry(p, q, e, L); } // (between two who like each other one of them owes an apology: S16-C, D8)
-      ST.climbed(p, q, e, L, willFeud);
-    }
+      ST.climbed(p, q, e, L, willFeud); if (L.end !== 'sorry') ST.clash(p, q, x.t, e);
+    } else { const tp = topics(p, q); ab = forceTopic || tp[Math.floor(ST.hashK(ST.T.seed, p.id, q.id, ST.C.day, 'about') * tp.length)]; ST.clash(p, q, ab, -1); } // (what it was about stays with them, told of or not: S17-A, D19)
     // (One written down only because somebody is followed never got far: nothing came of it.)
-    else if (followed(p) || followed(q)) { const hs = (n) => ST.hash(p.id, q.id, ST.C.day + n), st = hs(2) < 0.4 ? 2 : 1; e = ev('argue', [p.id, q.id], ST.fo({ m: 1, p: apl, h: ah, c: [grudge], x: { t: forceTopic || ((tp) => tp[Math.floor(hs(1) * tp.length)])(topics(p, q)), st: st, who: st === 2 ? q.id : p.id, end: hs(3) < 0.5 ? 'back' : 'hold', by: st === 2 ? p.id : q.id } }, p.id, q.id)); }
+    if (!told && (followed(p) || followed(q))) { const hs = (n) => ST.hash(p.id, q.id, ST.C.day + n), st = hs(2) < 0.4 ? 2 : 1; e = ev('argue', [p.id, q.id], ST.fo({ m: 1, p: apl, h: ah, c: [grudge], x: { t: ab, st: st, who: st === 2 ? q.id : p.id, end: hs(3) < 0.5 ? 'back' : 'hold', by: st === 2 ? p.id : q.id } }, p.id, q.id)); }
     if (willFeud) {
       const f = ev('feud', [p.id, q.id], { m: 3, h: ah, c: [e, grudge], f: -2 });
       r[4] = f; ST.rel(q, p)[4] = f; ST.fdDirty(p); ST.fdDirty(q);
@@ -1512,7 +1514,7 @@
       // doctor at the clinic ("caught early"); the bills come each month (p.ill.cost, X.hhMoney), not all at once.
       const cz = (follows ? condEv(p, [fit[1]]) : []).concat(riskWhy(p, a, k));
       if (!ST.putOff(p, a, k, cz)) named(p, a, k, doc, cz, 0, -1); // (the stubborn say it is nothing, for weeks: S16-B, D5)
-    } else if (a < 55 && p.job && p.job.pl === T.millId && !p.stk && ch(ST.tired(p) ? 0.52 : 0.4)) { // (short of sleep: S16-A, D3)
+    } else if (a < 55 && p.job && p.job.pl === T.millId && !p.stk && ch(ST.tired(p) ? 0.85 : 0.4)) { // (short of sleep: S16-A, D3)
       const mc = [], mx = {}; ST.tiredMark(p, mc, mx);
       const e = ev('millaccident', [p.id], { m: 4, p: T.millId, c: mc, x: mx, f: -3 });
       const own0 = T.L[T.millId].own, owner = own0 >= 0 && own0 !== p.id ? P(own0) : null;
@@ -1520,7 +1522,7 @@
       ST.spared(p, e); // the one who was supposed to be on that shift (S3-A, R57)
       for (let i = 0, L = T.live; i < L.length; i++) { const o = P(L[i]); if (o.job && o.job.pl === T.millId) o.mv = clamp((o.mv || 0) - 20, -100, 100); } // reserve 8: no copied list
       if (owner && here(owner)) { owner.rep = clamp(owner.rep - 12, -100, 100); p.kids.concat(p.wid0 != null ? [p.wid0] : []).map(P).forEach((f) => { if (f && here(f) && f !== owner) { ST.bump1(f, owner, -45, -50); f.why['grudge' + owner.id] = e; } }); }
-    } else if (a < 60 && ch(ST.tired(p) ? 0.42 : 0.35)) { if (ST.drives(p)) ST.crash(p, false, { dr: 1 }); } // only those who passed the driving test
+    } else if (a < 60 && ch(ST.tired(p) ? 0.75 : 0.35)) { if (ST.drives(p)) ST.crash(p, false, { dr: 1 }); } // only those who passed the driving test
     else {
       // A sudden death cites what was wrong with the heart, the lungs or the blood pressure (I28). A wreck on the road is
       // a real wreck, at a real place (I3); someone who does not drive dies of something else.

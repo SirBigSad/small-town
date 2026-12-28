@@ -586,9 +586,9 @@
   // ---------- reasons behind a feeling (S17-A, D19) ----------
   // For the kinds that can be a reason somebody feels the way they do about somebody else: [how many years it lasts (0: it
   // never fades), 1 a good one or -1 a bad one, who in the event holds it (0 the first, 1 the second, -1 both)]. words,
-  // insult: the two sides of an argument that got personal (sim14.js p.rf).
+  // insult: the two sides of an argument that got personal; clash: the last thing two people argued about (sim14.js p.rf).
   D.FADE = {
-    betrayed: [0, -1, 0], evicted: [0, -1, 0], killing: [0, -1, -1], confront: [0, -1, 0], confess: [0, -1, 1], words: [0.5, -1, -1], insult: [1, -1, -1],
+    betrayed: [0, -1, 0], evicted: [0, -1, 0], killing: [0, -1, -1], confront: [0, -1, 0], confess: [0, -1, 1], words: [0.5, -1, -1], insult: [2, -1, -1], clash: [8, -1, -1],
     argue: [0.5, -1, -1], fight: [8, -1, -1], feud: [25, -1, -1], tablefight: [4, -1, -1], slander: [6, -1, 0], unpaid: [10, -1, 0], brokeword: [8, -1, 1], passedover: [6, -1, 0], dogbite: [4, -1, 1], rooster: [1, -1, 1],
     masksfight: [4, -1, -1], divorce: [15, -1, -1], plowedlast: [3, -1, 0], accused: [6, -1, 0], breakup: [2, -1, -1],
     favor: [1, 1, 1], help: [3, 1, 1], welcomed: [5, 1, 1], confided: [6, 1, 0], covered: [8, 1, 1], rescue: [0, 1, 1], sponsor: [12, 1, 0], peace: [8, 1, -1], wedding: [0, 1, -1], checked: [10, 1, 1], reunited: [10, 1, -1],
@@ -611,12 +611,12 @@
   // What people are quoted on (T.qt, sim14.js), by a code. s0 to s8: what was said when an argument got personal, in the
   // words it was said in (D.SAID, by x.sd; close.js Z.ladder says the same line). r: what a coworker says of somebody on
   // the last day ({0}: the first name). yes and no: a candidate's word on a council question ({0}). The rest are
-  // predictions, checked on a day of their own.
+  // predictions, checked on a day of their own; the coach has a few ways to say his (picked by the line's third field).
   D.QUOTE = {
     s0: 'You’re a drunk, same as your father.', s1: 'You were never really one of us.', s2: 'The wrong one came home.', s3: 'You only got where you are on your family’s name.', s4: 'You’re going to die alone in that house.', s5: 'Your kids run wild, and everybody knows it.', s6: 'You want to talk about twenty years ago? Let’s talk about it.', s7: 'You never did an honest day’s work in your life.', s8: 'You stay away from my family.',
     r0: 'Everything I know about this job, {0} showed me.', r1: 'You could set your watch by {0}.', r2: '{0} never left a job half done. Not once.', r3: 'If {0} said it was fixed, it was fixed.', r4: 'I never once heard {0} complain.',
     yes: 'I’ll vote for {0}. You have my word.', no: 'You will never see me vote for {0}.',
-    grand: 'My grandkids will be able to work in that mill.', outlast: 'That mill will outlast me.', gone: 'That mill won’t be open in five years.', ten: 'This place will still be here in ten years.', team: 'We’re going to win it all next year.'
+    grand: 'My grandkids will be able to work in that mill.', outlast: 'That mill will outlast me.', gone: 'That mill won’t be open in five years.', ten: 'This place will still be here in ten years.', team: ['We’re going to win it all next year.', 'Next year is our year. Write that down.', 'With who we’ve got coming back, nobody is going to touch us next year.', 'Next year that trophy is coming home with us.', 'I’ll shave my head if we don’t win it all next year.']
   };
   // Who is right about a prediction: [years until it is checked, 1 when still open then makes it come true].
   D.PREDK = { grand: [30, 1], outlast: [0, 1], gone: [5, 0], ten: [10, 1], team: [1, 1] };

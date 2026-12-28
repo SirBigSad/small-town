@@ -99,6 +99,8 @@
   ST.cameBy = cameBy;
   // The gutters left all winter (the list on the fridge, S16-C, D8): the water gets under the roof and into the basement.
   ST.gutterLeft = (h, p) => { const T = ST.T, l = h.pl >= 0 ? T.L[h.pl] : null; if (!l || !l.pt || l.k !== 'home') return; l.pt[ROOF] = Math.max(l.yb, l.pt[ROOF] - 3); l.pt[FURN] = Math.max(l.yb, l.pt[FURN] - 2); ST.kset(l, 'cd').cd = r1(Math.max(0, l.cd - 1)); };
+  // Nobody looked at the furnace before the cold: two years off it.
+  ST.furnaceLeft = (h) => { const T = ST.T, l = h.pl >= 0 ? T.L[h.pl] : null; if (l && l.pt && l.k === 'home') l.pt[FURN] = Math.max(l.yb, l.pt[FURN] - 2); };
   // What a story about a broken part cites: the part giving out, else (small news, forgotten since) what brought them here.
   const partEv = (T, h, l, b) => (okE(T, b[2]) ? b[2] : cameBy(T, h, l));
   // Something that comes of an event of this same day comes after it (its hour), never before; any other day, any hour.

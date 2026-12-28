@@ -172,13 +172,13 @@
   // How people tell it (S17-B, D20): each version with how many hold it, and what really happened under Only you know.
   UI.versions = (A, e) => {
     const V = W.versions(e); if (!V) return '';
-    return label('How people tell it') + '<div class="card">' + V.vs.slice(0, UI.lim(A, 4)).map((x) => '<div class="ver"><p class="ctext ink">' + (x.n === 1 ? 'Held by one person' : 'Held by ' + x.n + ' people') + ': “' + esc(W.adult(x.t)) + '”</p><div class="fchips">' + x.ids.map((i) => btn('person', i, 'pchip', face(P(i), 24, { ring: false }) + '<span>' + esc(P(i).fn) + '</span>')).join('') + '</div></div>').join('') + '</div>'
-      + '<div class="card secret-card"><span class="tag sec">Only you know</span><p class="ctext ink">' + esc(W.adult(V.truth)) + '</p><p class="ctext">' + (V.off ? 'Most of the town has it wrong.' : 'Most of the town has it about right.') + '</p></div>';
+    return label('How people tell it') + '<div class="card">' + V.vs.slice(0, UI.lim(A, 4)).map((x) => '<div class="ver"><p class="ctext ink">' + (x.n === 1 ? 'Held by one person' : 'Held by ' + x.n + ' people') + ': “' + esc(W.adult(x.t)) + '”</p><div class="fchips fwrap">' + x.ids.map((i) => btn('person', i, 'pchip', face(P(i), 24, { ring: false }) + '<span>' + esc(P(i).fn) + '</span>')).join('') + '</div></div>').join('') + '</div>'
+      + '<div class="card secret-card"><span class="tag sec">Only you know</span><p class="ctext ink">' + esc(W.adult(V.truth)) + '</p><p class="ctext">' + (V.off === 1 ? 'Most of the town has it wrong.' : V.off ? 'People don’t agree about it.' : 'Most of the town has it about right.') + '</p></div>';
   };
   // "Read the speech" (S17-B, D41), on a funeral, a wedding, a council meeting the crank spoke at, and the crank's own story.
   UI.speechBtn = (e, now) => {
     const T = ST.T, s = e.k === 'vote' ? T.E.find((x) => x.k === 'spoke' && x.d === e.d && x.c.indexOf(e.i) >= 0 && ST.visible(x, now)) : e; if (!s || (s.k !== 'funeral' && s.k !== 'wedding' && s.k !== 'spoke') || !ST.Z.speech(T, s)) return '';
-    return btn('speech', s.i, 'wide', icon('scroll', 'sm') + 'Read the speech');
+    return (e.k === 'wedding' && e.x.tt ? '<p class="ctext">' + esc(P(e.x.bm).fn + '’s toast went wrong. ' + ST.toastW(e)) + '</p>' : '') + btn('speech', s.i, 'wide', icon('scroll', 'sm') + 'Read the speech');
   };
   UI.speechSheet = (A, e) => {
     const T = ST.T, s = e && ST.Z.speech(T, e); if (!s) return note('Nobody wrote it down.'); const p = P(s.p);

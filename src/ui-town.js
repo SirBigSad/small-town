@@ -208,7 +208,7 @@
 
   // ---------- Bad blood (E29): grudges grouped by what started them, and feuds ----------
   // How long it will last (S17-A, D19): "Never fades", "Still stings", "Fading"; and the top reason, when it isn't the one above.
-  const fades = (f) => { const a = P(f.holders[0]), b = f.target >= 0 ? P(f.target) : P(f.holders[1]), L = a && b ? ST.Z.reasons(ST.T, a, b).filter((r) => r.bad) : []; if (!L.length) return ''; const s = L.find((r) => r.ev === f.ev), r = s || L[0]; return '<p class="bbwhy">' + (s ? esc(r.fw.charAt(0).toUpperCase() + r.fw.slice(1)) + '.' : 'Why ' + esc(a.fn + ' can’t stand ' + b.fn + ': ' + r.t) + ' <span class="faint">(' + ST.year(r.d) + ', ' + esc(r.fw) + ')</span>' + (r.sec ? ' <span class="tag sec">Only you know</span>' : '')) + '</p>'; };
+  const fades = (f) => { const a = P(f.holders[0]), b = f.target >= 0 ? P(f.target) : P(f.holders[1]), L = a && b ? ST.Z.reasons(ST.T, a, b).filter((r) => r.bad) : []; if (!L.length) return ''; const s = L.find((r) => r.ev > 0 && r.ev === f.ev && r.fw), r = s || L[0]; return '<p class="bbwhy">' + (s ? esc(r.fw.charAt(0).toUpperCase() + r.fw.slice(1)) + '.' : 'Why ' + esc(a.fn + ' can’t stand ' + b.fn + ': ' + r.t) + (r.d > 0 ? ' <span class="faint">(' + ST.year(r.d) + ', ' + esc(r.fw) + ')</span>' : '') + (r.sec ? ' <span class="tag sec">Only you know</span>' : '')) + '</p>'; };
   UI.badblood = (A) => {
     W.use(A);
     const now = A.now(), fs = W.feuds(now), cap = UI.lim(A, 30);

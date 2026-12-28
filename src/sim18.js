@@ -177,7 +177,7 @@
   // ======================= S16-B: what goes around (D5) =======================
   // p.cg = [what (D.CATCH), the day they caught it, who from (-1 nobody here), how it is (0 coming on, 1 sick, 2 over), its
   // event, the day it shows, the day it is over, where they got it]. T.cgs: what is going around now, [{ k, ev, d the day it
-  // began, n sick so far, s first cases, h 1 when something kept cites it }]. It begins with one case on the year's own day
+  // began, n sick so far, a caught it so far (the ones it is still coming on in too), s first cases, h 1 when something kept cites it }]. It begins with one case on the year's own day
   // (a hash) and goes from one person to the next only where two people really are together: a house, a classroom, a shift, a
   // pew, a stool at the counter. In the past only houses and classrooms are asked. A chickenpox or a measles is had once.
   const CT = D.CATCH, CAP = 0.4;
@@ -194,13 +194,13 @@
     if (p.d || p.aw || p.jail || p.out || (p.cg !== null && (p.cg[3] < 2 || p.cg[0] === k || (k === 'flu' && p.cg[0] === 'pneu')))) return false;
     const c = CT[k], a = ageY(p, day); return c.kids ? a >= 2 && a < 18 && !(p.cgh & c.kids) : a >= 0.5;
   };
-  const infect = (T, C, p, k, from, how) => { const c = CT[k], s = C.day + Math.max(1, c.inc + (k === 'flu' || k === 'cold' ? ST.ri(2) : ST.ri(3) - 1)); cgOn(T, p, [k, C.day, from, 0, -1, s, s + c.len, how]); };
+  const infect = (T, C, p, k, from, how) => { const S = seasonOf(T, k); if (S) S.a = (S.a || S.n) + 1; const c = CT[k], s = C.day + Math.max(1, c.inc + (k === 'flu' || k === 'cold' ? ST.ri(2) : ST.ri(3) - 1)); cgOn(T, p, [k, C.day, from, 0, -1, s, s + c.len, how]); };
   const room = (p, C) => Math.floor((ST.dnum(C.m < 7 ? C.y - 1 : C.y, 8, 1) - p.b) / YR / 2); // two grades to a room
   ST.classroom = room;
   // (Some winters are worse than others: the season's own hash.) One roll for each group they share with others that week; one of the others catches it.
   const spread = (T, C, p, S, again) => { // again: the second time, five days on, at home only
     const k = S.k, wk = ST.coarse ? 1 : 0, f = (ST.lockOn() ? 0.3 : 1) * (k === 'cold' ? 0.8 : k === 'flu' ? 1.15 : k === 'pox' || k === 'measles' ? 1.7 : 1) * (0.65 + ST.hashK(T.seed, S.d, 'bad') * 0.7); let n = 0; const pool = [];
-    const roll = (how) => { if (pool.length && S.n + n < T.live.length * CAP && ch(HOW[how][wk] * f)) { infect(T, C, pool[ST.ri(pool.length)], k, p.id, how); n++; } pool.length = 0; };
+    const roll = (how) => { if (pool.length && (S.a || S.n) < T.live.length * CAP && ch(HOW[how][wk] * f)) { infect(T, C, pool[ST.ri(pool.length)], k, p.id, how); n++; } pool.length = 0; };
     const add = (q) => { if (q && q !== p && open(T, q, k, C.day)) pool.push(q); };
     if (p.hh >= 0) { const m = T.H[p.hh].m; for (let i = 0; i < m.length; i++) add(T.P[m[i]]); roll('home'); }
     if (again) return;
@@ -212,12 +212,13 @@
   };
   const seasonOf = (T, k) => { const L = T.cgs; if (L) for (let i = 0; i < L.length; i++) if (L[i].k === k) return L[i]; return null; };
   // It begins: the event everybody who catches it goes back to, and the first one to have it (out of town, most likely).
-  const begin = (T, C, k) => { const e = ev('flu', [], { m: 1, h: 8, x: { k: k, n: 0 } }); T.ei[e].keep = C.day + 250; const S = { k: k, ev: e, d: C.day, n: 0, s: 0 }; if (!T.cgs) ST.kset(T, 'cgs').cgs = []; T.cgs.push(S); firstCase(T, C, S); };
+  const begin = (T, C, k) => { const e = ev('flu', [], { m: 1, h: 8, x: { k: k, n: 0 } }); T.ei[e].keep = C.day + 250; const S = { k: k, ev: e, d: C.day, n: 0, s: 0, a: 0 }; if (!T.cgs) ST.kset(T, 'cgs').cgs = []; T.cgs.push(S); firstCase(T, C, S); };
   const firstCase = (T, C, S) => { S.s++; const kid = CT[S.k].kids, A = kid || ch(0.5) ? C.students : T.live, L = []; for (let i = 0; i < A.length; i++) { const p = T.P[A[i]]; if (open(T, p, S.k, C.day)) L.push(p); } if (L.length) infect(T, C, L[ST.ri(L.length)], S.k, -1, ''); };
   // The day it shows: they go down with it, and pass it on (most of that happens before they know).
   const onset = (T, C, p) => {
     const g = p.cg, k = g[0], S = seasonOf(T, k), c = CT[k]; g[3] = 1; if (c.kids) p.cgh |= c.kids;
     if (!S) return; S.n++; const fe = T.ei[S.ev]; if (fe) fe.x.n = S.n;
+    if (g[2] >= 0 && T.P[g[2]].d) g[2] = -1; // (whoever gave it to them has died since: it was going around)
     if (c.bed) p.n[4] = Math.max(2, p.n[4] - 25);
     if (!ST.coarse) { const o = g[2] >= 0 ? T.P[g[2]] : null, ge = o && o.cg !== null && o.cg[0] === k ? o.cg[4] : -1, x = { k: k, at: g[7] }; if (ge > 0 && T.ei[ge]) x.cw = ge; g[4] = ev('caught', o ? [p.id, o.id] : [p.id], { m: 1, h: 7 + ST.ri(4), c: [S.ev], x: x, f: 0 }); }
     spread(T, C, p, S);
@@ -302,11 +303,13 @@
   //   sorry   an apology owed to somebody they like (an argument told of, sim2.js)
   //   dish    a dish somebody brought food in, to take back ('soup', sim10.js)
   //   cough   a cough that stayed after the flu     knee  an old injury come back: see the doctor about it
+  //   taxes   every March, with a fee for the ones who mail it late     furnace  somebody to look at the furnace before the cold
+  //   thanks  the thank-you notes after a wedding
   //   gutter  the gutters, every fall (the head of a home of their own)     bill  the light bill, in a month with nothing left
   // How steady somebody is (ST.steady, 0 to 100: honest, easy in their nerves, off the drink) is how likely a week is to see
   // the next thing done. What is put off costs something (late below). A broken part of the house isn't on record here: it is
   // in l.br, and how soon it is mended goes by the same steadiness (sim17.js mend). In the past asked every fourth week.
-  const TDMAX = 5, SORRYDAYS = 3650;
+  const TDMAX = 5, SORRYDAYS = 3650, DISHES = 3; // (three dishes on one counter, and the rest go back the same day)
   const steady = ST.steady = (p) => { const s = (p.t[TR.honest] + 100 - p.t[TR.nerve]) / 2 - p.drink * 12 - (p.low ? 20 : 0) - (p.grief > 150 ? 10 : 0); return s < 0 ? 0 : s > 100 ? 100 : s; };
   // How much sooner or later than most they see to things: 0.55 to 1.45.
   ST.steadyX = (p) => 0.55 + steady(p) * 0.009;
@@ -315,7 +318,7 @@
   const keepTo = ST.keepTo = (i, day) => { const e = ST.T.ei[i]; if (e && e.m === 1 && (!e.keep || (e.keep > 2 && e.keep < day))) { e.keep = day; if (e.c) for (let j = 0; j < e.c.length; j++) keepTo(e.c[j], day + 1); } return i; }; // (and what it came of as long, so nothing on record points at something forgotten)
   const tdHas = ST.listHas = (p, k, o) => { const a = p.td; if (a !== null) for (let i = 0; i < a.length; i++) if (a[i][0] === k && (o == null || a[i][4] === o)) return a[i]; return null; };
   const tdAdd = ST.listAdd = (p, k, e, days, o) => {
-    if (p.d || p.aw || p.jail || !okE(ST.T, e) || ST.C.day - p.b < 6575 || (p.td !== null && (p.td.length >= TDMAX || tdHas(p, k, o == null ? -1 : o)))) return false;
+    if (p.d || p.aw || p.jail || !okE(ST.T, e) || ST.C.day - p.b < 6575 || (p.td !== null && (p.td.length >= TDMAX || (k === 'dish' && p.td.filter((x) => x[0] === k).length >= DISHES) || tdHas(p, k, o == null ? -1 : o)))) return false;
     keepTo(e, ST.C.day + (k === 'sorry' ? SORRYDAYS : days) + 120); (p.td || (p.td = [])).push([k, ST.C.day, e, ST.C.day + days, o == null ? -1 : o]); return true;
   };
   const tdOff = (p, i) => { p.td.splice(i, 1); if (!p.td.length) p.td = null; };
@@ -340,6 +343,9 @@
     if (k === 'dish') { if (over < 45) return false; if (o && here(o)) ST.bump1(o, p, -6, -4); return true; }
     if (k === 'cough') { if (p.cg !== null && p.cg[3] < 2) return true; if (!p.ill && p.sy === null && !p.out && ch(0.5)) lungs(T, C, p, x[2]); return true; }
     if (k === 'gutter') { if (h) ST.gutterLeft(h, p); return true; }
+    if (k === 'furnace') { if (h) ST.furnaceLeft(h); return true; }
+    if (k === 'thanks') { const e = okE(T, x[2]) ? T.ei[x[2]] : null, ks = ST.rkeys(p); if (e) for (let i = 0, n = 0; i < ks.length && n < 6; i++) { const q = T.P[+ks[i]]; if (here(q) && q.hh !== p.hh && p.r[ks[i]][0] > 40 && ageY(q, C.day) > 40) { ST.bump1(q, p, -3, -1); n++; } } return true; }
+    if (k === 'taxes') { if (h && C.y >= 1950) { ST.mv('h', h, 'out', null, 45, 'latefee'); if (!ST.coarse && okE(T, x[2])) ev('moment', [p.id], { m: 1, h: 17, c: [x[2]], x: { t: '{0} mailed the taxes late, and there will be a fee.', c: 'money' }, f: -1 }); } return true; }
     if (k === 'bill') { if (h && h.sav < 1500) shutoff(T, C, p, h, x[2]); return true; }
     return true;
   };
@@ -360,16 +366,20 @@
     const L = p.td; let b = 0; for (let i = L.length - 1; i >= 0; i--) { const o = L[i][4] >= 0 ? T.P[L[i][4]] : null; if (o && o.d) { tdOff(p, i); if (p.td === null) return; } }
     for (let i = 1; i < L.length; i++) if (L[i][3] < L[b][3]) b = i;
     const x = L[b], o = x[4] >= 0 ? T.P[x[4]] : null, able = !p.out && !p.ill && !(p.cg !== null && p.cg[3] === 1);
-    if (able && (x[0] !== 'sorry' || (here(o) && !o.jail)) && ch(x[0] === 'sorry' ? Math.pow(steady(p) / 100, 3) * 0.03 * k : doIt(p, k) * (x[0] === 'knee' ? 0.5 : 1))) { done(T, p, x); tdOff(p, b); if (p.td === null) return; }
+    if (able && (x[0] !== 'sorry' || (here(o) && !o.jail)) && ch(x[0] === 'sorry' ? Math.pow(steady(p) / 100, 3) * 0.013 * k : doIt(p, k) * (x[0] === 'knee' ? 0.5 : 1))) { done(T, p, x); tdOff(p, b); if (p.td === null) return; }
     for (let i = p.td.length - 1; i >= 0; i--) if (late(T, C, p, p.td[i])) { tdOff(p, i); if (p.td === null) return; }
   };
   // On a home's own day of the month: the light bill, when there is nothing left to pay it with; and in October the gutters.
   ST.hook('hh', (h) => {
-    const T = ST.T, C = ST.C; if (h.gone || !h.m.length || h.pl < 0 || (h.sav >= 300 && C.m !== 9)) return;
+    const T = ST.T, C = ST.C; if (h.gone || !h.m.length || h.pl < 0 || (h.sav >= 300 && C.m !== 9 && C.m !== 2 && C.m !== 8)) return;
     const p = ST.adults(h)[0]; if (!p || !here(p)) return;
     if (h.sav < 300 && !(h.lo && C.day - h.lo[0] < 1100)) { const c = okE(T, h.why.broke) ? h.why.broke : h.why.tight; if (okE(T, c) && ch(0.18)) tdAdd(p, 'bill', c, 45); }
     if (C.m === 9 && h.own && T.L[h.pl].k === 'home' && T.L[h.pl].pt && (C.day - p.b) / YR < 76 && ch(0.7)) tdAdd(p, 'gutter', ST.cameBy(T, h, T.L[h.pl]), 45);
+    if (C.m === 2 && h.own && T.L[h.pl].k === 'home' && ch(0.55)) tdAdd(p, 'taxes', ST.cameBy(T, h, T.L[h.pl]), ST.dnum(C.y, 3, 15) - C.day);
+    if (C.m === 8 && h.own && T.L[h.pl].k === 'home' && T.L[h.pl].pt && ch(0.4)) tdAdd(p, 'furnace', ST.cameBy(T, h, T.L[h.pl]), 50);
   });
+  // The thank-you notes: the bride's to write, as a rule.
+  ST.hook('ev', (e) => { if (e.k !== 'wedding' || e.w.length < 2) return; const a = ST.T.P[e.w[0]], b = ST.T.P[e.w[1]]; tdAdd(a.sex === 'f' || b.sex !== 'f' ? a : b, 'thanks', e.i, 60); });
   // The one the apology was owed to dies: it never got said ('toolate'), and it stays with them (p.rg, R14).
   ST.hook('die', (p, de) => {
     const T = ST.T; p.td = null; p.hab = null; p.quit = null;
@@ -473,7 +483,7 @@
     if (p.hab === null) habSeed(T, p, C.day); else if (p.hab.length) habWeek(T, C, p, k); else if (k > 1 && (((C.day / 28) | 0) + p.id) % 13 === 0) habWeek(T, C, p, k); else if (k === 1 && (((C.day / 7) | 0) + p.id) % 52 === 0) habWeek(T, C, p, 4);
     if (k === 1 && (((C.day / 7) | 0) + p.id) % 4 === 0) noticed(T, C, p);
   });
-  ST.hook('month', () => { const L = ST.T.P; for (let i = 0; i < L.length; i++) { const p = L[i]; if (p.aw || p.d) { if (p.td !== null) p.td = null; if (p.quit !== null) p.quit = null; if (p.d && p.hab !== null) p.hab = null; } } });
+  ST.hook('month', () => { const L = ST.T.P; for (let i = 0; i < L.length; i++) { const p = L[i]; if (p.aw || p.d) { if (p.td !== null) p.td = null; if (p.rf !== null) p.rf = null; /* (what was said fades with the leaving, S17-A) */ if (p.quit !== null) p.quit = null; if (p.d && p.hab !== null) p.hab = null; } } });
 
   // ======================= S16-C: what they notice (D10) =======================
   // ST.eye(p): what somebody has an eye for, by their work and their nature, worked out and never kept: { thin, cough, limp,

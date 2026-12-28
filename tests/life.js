@@ -293,6 +293,7 @@ function watch() {
     const c = cur; if (!c) return;
     const T = ST.T, C = ST.C, Y = yr(c, C.y), k = e.k;
     let key = KCOUNT[k] || null;
+    if (k === 'argue' && e.x && e.x.of) key = null; // (words between old friends kept beyond the past's share: they are no part of the count)
     if (k === 'drinking' && e.x && e.x.s === 0) key = 'drinkstart';
     if (key) Y.k[key] = (Y.k[key] || 0) + 1;
     // (S10-D) Leavers of 18 to 34, and those of them going for work or school.

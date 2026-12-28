@@ -151,6 +151,18 @@ try:
         act('moves', pg.evaluate("() => ST.year(ST.T.day) - 1")); shot('moves', True)
         act('event', ids['ev']); shot('event', True)
         if ids['vote']: act('event', ids['vote']); shot('event-vote')
+        # S16 and S17: how people tell it (four faces to a version wrap), an argument step by step, a list, a sickness, two not speaking, a toast gone wrong
+        new = pg.evaluate("""() => { const T = ST.T, W = ST.W, last = (f) => { for (let i = T.E.length - 1; i >= 0; i--) if (ST.visible(T.E[i], ST.APP.now()) && f(T.E[i])) return T.E[i].i; return null; }, who = (f) => { const i = T.live.find((x) => ST.age(T.P[x], T.day) >= 18 && f(T.P[x])); return i == null ? null : i; };
+          return { ev: [['versions', last((e) => { const v = W.versions(e); return v && v.vs[0].ids.length > 3; })], ['deer', last((e) => e.k === 'crash' && e.x.deer && W.versions(e))], ['ladder', last((e) => e.k === 'argue' && e.x.st >= 4 && e.x.ob >= 0)], ['toast', last((e) => e.k === 'wedding' && e.x.tt)], ['told', last((e) => e.k === 'toldat')], ['ledger', last((e) => e.k === 'predcheck')]],
+            who: [['list', who((p) => W.list(p).length > 1) || who((p) => W.list(p).length)], ['sick', who((p) => W.sick(p))], ['notspeaking', who((p) => p.ns && ST.here(T.P[p.ns[0]]))], ['unsaid', who((p) => p.un)]], said: who((p) => ST.saidBy(p).length > 2),
+            tie: (() => { for (const i of T.live) { const p = T.P[i]; for (const k in p.r) if (p.r[k][0] < -30 && T.P[+k] && !T.P[+k].d) return p.id + ':' + k; } return null; })() }; }""")
+        for nm, i in new['ev']:
+            if i is not None: act('event', i); shot('s17-' + nm, True)
+        for nm, i in new['who']:
+            if i is not None: act('person', i); act('tab', 'now'); shot('s17-' + nm, True)
+        if new['said'] is not None: act('person', new['said']); act('tab', 'ties'); shot('s17-said', True)
+        if new['tie']: act('person', new['tie'].split(':')[0]); act('tie', new['tie']); shot('s17-tie'); act('closesheet')
+        act('wheel', 'town')
         act('go', 'search'); pg.fill('#sq', 'flood'); shot('search'); pg.fill('#sq', 'mill 19'); shot('search-2')
         act('wheel', 'more'); shot('more', True)
         for s in ['records', 'biz', 'families']: act('go', s); shot(s, True)

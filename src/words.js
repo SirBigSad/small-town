@@ -855,7 +855,7 @@
       // A saying (S17-A, D40), while the one it is named for is here and well enough to laugh about it.
       W.sayings().filter((s) => !s.over).forEach((s) => { const p = P(s.id); if (!p || !here(p) || p.ill || p.low || p.grief > 40) return; lines.push({ text: '“' + s.ph + '.” ' + first(p) + ' laughs about it now. Mostly.', pose: 'blush', act: 'event', arg: s.ev, label: 'Where it came from' }); });
       // Something somebody said once, looked up by the Ledger this week (S17-B, D28).
-      { for (let i = T.E.length - 1; i >= 0 && T.E[i].d >= now.day - 6; i--) { const e = T.E[i], p = e.k === 'predcheck' && e.x.pr && ST.visible(e, now) ? P(e.w[0]) : null; if (p && here(p) && e.x.how !== 'broke') { lines.push({ text: 'In ' + e.x.y + ' ' + first(p) + ' said, “' + ST.quoteText(e.x.q[0], e.x.q[1]) + '” ' + (e.x.ok ? 'And here we are.' : 'Well. It was worth saying.'), pose: e.x.ok ? 'cheer' : 'talk', act: 'event', arg: e.i, label: 'See it' }); break; } } }
+      { for (let i = T.E.length - 1; i >= 0 && T.E[i].d >= now.day - 6; i--) { const e = T.E[i], p = e.k === 'predcheck' && e.x.pr && ST.visible(e, now) ? P(e.w[0]) : null; if (p && here(p) && e.x.how !== 'broke') { lines.push({ text: (ST.year(e.d) === e.x.y ? 'Earlier this year ' : 'In ' + e.x.y + ' ') + first(p) + ' said, “' + ST.quoteText(e.x.q[0], e.x.q[1]) + '” ' + (e.x.ok ? 'And here we are.' : 'Well. It was worth saying.'), pose: e.x.ok ? 'cheer' : 'talk', act: 'event', arg: e.i, label: 'See it' }); break; } } }
       // Two they follow, or one of them, not speaking (S17-A, D29).
       (T.follow || []).map(P).filter((p) => p && here(p)).forEach((p) => { const x = W.notSpeaking(p, now.day), e = x && T.ei[x.ev]; if (x && !W.hushRoger(e)) lines.push({ text: first(p) + ' and ' + first(P(x.id)) + ' aren’t speaking. One of them will have to go first.', pose: 'sad', act: 'event', arg: x.ev, label: 'See it' }); });
       if (!lines.length) return W.vary('roger:hush', QUIETDAY, n);
@@ -936,7 +936,7 @@
   const she = (p) => ST.pro(p, 'he'), her = (p) => ST.pro(p, 'his'), him = (p) => ST.pro(p, 'him');
   const listAnd = (a) => (a.length <= 1 ? a[0] || '' : a.slice(0, -1).join(', ') + ' and ' + a[a.length - 1]);
   const lcw = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve'];
-  const lw = (n) => (n < lcw.length ? lcw[n] : String(n));
+  const lw = W.lcNum = (n) => (n < lcw.length ? lcw[n] : String(n));
   W.first = first;
 
   // The head of a home: the oldest grown-up living with their spouse, else the oldest grown-up, else the oldest.
@@ -1528,6 +1528,8 @@
   const score = (x) => x.us + '-' + x.them;
   const crashAt = (x) => ST.spotAt(x && x.at);
   const kidsOf = (e) => e.w.slice(0, -1).map((id) => (P(id) ? P(id).fn : 'the children'));
+  // What was kept back, for a headline (S17-C). a: the name of who kept it.
+  const KEPTW = (k, a, never) => ({ ill: never ? 'how bad it was' : 'how bad it is', baby: 'about the baby', lost: 'about the baby', debt: 'about the money', shop: 'about the shop', smoke: 'about the cigarettes', leave: 'about leaving town' }[k] || 'about the job');
   const HEADS = {
     // S8-C (R42, R44, R45)
     search: (e, x, a) => a && 'Town turns out to search for ' + a,
@@ -1565,10 +1567,10 @@
     gtitle: (e, x) => 'Girls are state champions' + (x.w != null ? ', ' + x.w + '-' + x.l : ''),
     title: (e, x) => 'Conference champions' + (x.w != null ? ', ' + x.w + '-' + x.l : ''),
     confessed: (e, x, a) => a && a + ' comes clean about the talk',
-    predcheck: (e, x, a) => a && (x.how === 'broke' ? a + ' went back on a promise' : x.how === 'kept' ? a + ' kept a promise' : a + (x.ok ? ' said so in ' : ' got it wrong in ') + x.y),
+    predcheck: (e, x, a) => a && (x.how === 'broke' || x.how === 'kept' ? a + (x.how === 'broke' ? ' went back on ' : ' kept ') + ST.pro(P(e.w[0]), 'his') + ' word on ' + (ST.D.ISSUES[x.q[1]] || 'a vote') : a + (x.ok ? ' was right about ' : ' was wrong about ') + (x.q[0] === 'team' ? 'the team' : x.q[0] === 'ten' ? (ST.T.L[x.q[1]] ? ST.shopW(ST.T.L[x.q[1]], e.d) : 'a shop') : 'the mill')),
     toast: (e, x, a) => a && a + '’s toast goes wrong',
-    toldat: (e, x, a, b) => a && b && (x.how === 'late' ? b + ' hears it from somebody else' : x.how === 'show' ? 'No hiding it from ' + b : x.k === 'ring' ? a + ' asks ' + b + ' at last' : x.k === 'sorry' ? a + ' says sorry to ' + b : a + ' tells ' + b + ' at last'),
-    nevertold: (e, x, a, b) => a && b && a + ' never told ' + b + (x.k === 'sorry' || x.k === 'ring' ? '' : ' ' + (x.k === 'ill' ? 'how bad it was' : x.k === 'baby' || x.k === 'lost' ? 'about the baby' : x.k === 'debt' ? 'about the money' : 'about the job')),
+    toldat: (e, x, a, b) => a && b && (x.how === 'late' ? b + ' hears ' + KEPTW(x.k, a) + ' from somebody else' : x.how === 'show' ? 'No hiding it from ' + b : x.k === 'ring' ? a + ' asks ' + b + ' at last' : x.k === 'sorry' ? a + ' says sorry to ' + b : a + ' tells ' + b + ' ' + KEPTW(x.k, a)),
+    nevertold: (e, x, a, b) => a && b && a + ' never told ' + b + (x.k === 'sorry' || x.k === 'ring' ? '' : ' ' + KEPTW(x.k, a, 1)),
     dredged: (e, x, a, b) => b && (x.q ? b + '’s own words follow ' + ST.pro(P(e.w[1]), 'him') + ' to candidates’ night' : x.at === 'wed' ? 'An old story comes up at ' + b + '’s child’s wedding' : 'An old story follows ' + b + ' to candidates’ night'),
     betrayed: (e, x, a, b) => a && b && b + ' tells what ' + a + ' said in confidence',
     pressed: (e, x, a, b) => a && b && b + ' gives in to ' + a,
@@ -1984,20 +1986,21 @@
   const ATW = { home: 'at home', class: 'at school', work: 'at work', church: 'at church', usual: 'at the usual place' };
   W.sick = (p) => {
     const T = ST.T, g = p && p.cg; if (!g || p.d || p.aw || g[3] === 0 || (g[3] === 2 && T.day - g[6] > 14)) return null;
-    const w = ST.CGW(g[0]), kid = T.day - p.b < 4748, dw = ST.DOW[ST.ymd(g[6]).dow], n = g[6] - T.day, gave = T.live.map(P).filter((q) => q.cg && q.cg[2] === p.id && q.cg[0] === g[0] && q.cg[3] > 0 && q.cg[1] >= g[1]).map((q) => q.id), o = g[2] >= 0 ? P(g[2]) : null;
-    return { t: g[3] === 2 ? 'Over ' + w + ' since ' + dw : g[0] === 'pneu' ? 'In bed with pneumonia' : 'Down with ' + w, sub: g[3] === 2 ? '' : g[0] === 'pneu' ? 'It started as the flu.' : (kid ? 'In bed with a cool washcloth and the good blanket. ' : '') + (n < 2 ? 'Nearly over it.' : 'Better by ' + dw + (n > 6 ? ' week' : '') + ', most likely.'), ev: T.ei[g[4]] ? g[4] : -1, from: o ? { id: o.id, t: 'Caught it from ' + ST.full(o), at: ATW[g[7]] || '' } : null, gave: gave };
+    const w = ST.CGW(g[0]), kid = T.day - p.b < 4748, dw = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'][ST.ymd(g[6]).dow], n = g[6] - T.day, gave = T.live.map(P).filter((q) => q.cg && q.cg[2] === p.id && q.cg[0] === g[0] && q.cg[3] > 0 && q.cg[1] >= g[1]).map((q) => q.id), o = g[2] >= 0 ? P(g[2]) : null;
+    return { t: g[3] === 2 ? 'Over ' + w + ' since ' + dw : g[0] === 'pneu' ? 'In bed with pneumonia' : 'Down with ' + w, sub: g[3] === 2 ? '' : g[0] === 'pneu' ? 'It started as the flu.' : (kid ? 'In bed with a cool washcloth and the good blanket. ' : '') + (n < 2 ? 'Nearly over it.' : n > 6 ? 'Better in about a week, most likely.' : 'Better by ' + dw + ', most likely.'), ev: T.ei[g[4]] ? g[4] : -1, from: o ? { id: o.id, t: 'Caught it from ' + ST.full(o), at: ATW[g[7]] || '' } : null, gave: gave };
   };
   // Putting off the doctor (Only you know): { text, sub, ev } or null.
   W.putsOff = (p) => { const T = ST.T, y = p && p.sy; if (!y || p.d || p.aw) return null; const n = Math.round((T.day - y[1]) / 7), s = p.sp >= 0 && !p.sep ? P(p.sp) : null, e = T.ei[y[2]]; return n < 1 ? null : { text: 'Something isn’t right, and ' + ST.pro(p, 'he') + ' won’t see the doctor.', sub: (n === 1 ? 'A week now.' : numw(n) + ' weeks now.') + (s && here(s) && ST.aff(s, p) > 50 && T.day - y[1] >= 14 ? ' ' + s.fn + ' keeps asking ' + ST.pro(p, 'him') + ' to go.' : ''), ev: e ? e.i : -1 }; };
   // What a person keeps not saying (S17-C, D30), the newest first: [{ t, sub, id, ev, ref }]. Only you know; Roger never says a word of it.
-  W.UNTOLD = { ill: () => 'what the doctor really said', baby: () => 'about the baby', lost: () => 'about the baby that didn’t come', laid: (p) => 'that ' + ST.pro(p, 'he') + ' has no job to go to', debt: () => 'about the money', sorry: (p) => 'that ' + ST.pro(p, 'he') + '’s sorry', ring: () => 'about the ring' };
-  const UNREF = { ill: 'The day at the doctor’s', baby: 'The day it was sure', lost: 'What happened', laid: 'The day it happened', debt: 'Where it started', sorry: 'The argument', ring: 'The ring' };
+  W.UNTOLD = { ill: () => 'what the doctor really said', baby: () => 'about the baby', lost: () => 'about the baby that didn’t come', laid: (p) => 'that ' + ST.pro(p, 'he') + ' has no job to go to', debt: () => 'about the money', sorry: (p) => 'that ' + ST.pro(p, 'he') + '’s sorry', ring: () => 'about the ring',
+    shop: () => 'that the shop is losing money', smoke: (p) => 'that ' + ST.pro(p, 'he') + '’s smoking again', leave: (p) => 'that ' + ST.pro(p, 'he') + ' wants to get out of this town' };
+  const UNREF = { ill: 'The day at the doctor’s', baby: 'The day it was sure', lost: 'What happened', laid: 'The day it happened', debt: 'Where it started', sorry: 'The argument', ring: 'The ring', shop: 'The month there was nothing to take home', smoke: 'The day it started again', leave: 'Where it started' };
   W.unsaid = (p) => {
     const T = ST.T, L = p && p.un; if (!L || p.d || p.aw) return [];
-    return L.slice().reverse().filter((u) => P(u[1]) && T.ei[u[4]]).map((u) => { const d = T.day - u[2], o = P(u[1]); return { id: o.id, ev: u[4], ref: UNREF[u[0]], k: u[0], n: u[3], t: 'Hasn’t told ' + o.fn + ' ' + W.UNTOLD[u[0]](p) + ' yet.', sub: (d < 7 ? 'A few days now.' : ST.longW(d).replace(/^./, (c) => c.toUpperCase()) + ' now.') + (u[3] ? ' ' + (u[3] === 1 ? 'One near miss: a day they had the chance, and it didn’t get said.' : numw(u[3]) + ' near misses: days they had the chance, and it didn’t get said.') : '') }; });
+    return L.slice().reverse().filter((u) => P(u[1]) && T.ei[u[4]]).map((u) => { const d = T.day - u[2], o = P(u[1]); return { id: o.id, ev: u[4], ref: UNREF[u[0]], k: u[0], n: u[3], t: 'Hasn’t told ' + o.fn + ' ' + W.UNTOLD[u[0]](p) + ' yet.', sub: (d < 7 ? 'It’s been a few days.' : 'It’s been ' + ST.longW(d) + '.') + (u[3] ? ' ' + (u[3] === 1 ? 'One near miss: a day they had the chance, and it didn’t get said.' : u[3] > 20 ? 'They’ve had the chance more times than anybody could count.' : 'There have been ' + lw(u[3]) + ' near misses: days they had the chance, and it didn’t get said.') : '') }; });
   };
   // On the page of the day it came out, or never did: { t, sub }.
-  W.nearMiss = (e) => { if (!e || (e.k !== 'toldat' && e.k !== 'nevertold')) return null; const x = e.x, a = P(e.w[0]), o = P(e.w[1]); return { t: 'It went unsaid for ' + ST.longW(x.d) + '.', sub: (x.n ? (x.n === 1 ? 'Once' : x.n === 2 ? 'Twice' : numw(x.n) + ' times') + ' ' + a.fn + ' had the chance and let it go by. ' : '') + (e.k === 'nevertold' ? 'Now there won’t be another.' : x.t ? o.fn + ' trusts ' + ST.pro(a, 'him') + (x.t > 12 ? ' a good deal less for it.' : ' a little less for it.') : x.k === 'sorry' ? 'It’s better between them now.' : '') + (x.m ? ' All that time they spent money as if the pay were still coming: about ' + ST.cash(x.m, e.d) + '.' : '') }; };
+  W.nearMiss = (e) => { if (!e || (e.k !== 'toldat' && e.k !== 'nevertold')) return null; const x = e.x, a = P(e.w[0]), o = P(e.w[1]); return { t: 'It went unsaid for ' + ST.longW(x.d) + '.', sub: (x.n ? a.fn + ' had the chance ' + (x.n === 1 ? 'once' : x.n === 2 ? 'twice' : x.n > 20 ? 'more times than anybody could count' : lw(x.n) + ' times') + (x.n > 20 ? '. ' : ' and let it go by. ') : '') + (e.k === 'nevertold' ? 'Now there won’t be another.' : x.t ? o.fn + ' trusts ' + ST.pro(a, 'him') + (x.t > 12 ? ' a good deal less for it.' : ' a little less for it.') : x.k === 'sorry' ? 'It’s better between them now.' : '') + (x.m ? ' All that time they spent money as if the pay were still coming: about ' + ST.cash(x.m, e.d) + '.' : '') }; };
   // Habits (S16-C, D7): [{ t, sub, ev }], the oldest first, with a try at quitting where there is one.
   const HABW = { smoke: ['Smokes', ''], word: ['The crossword at six', ''], walk: ['A walk at six every morning', ''], beer: ['A beer on the porch after work', ''], mom: ['Calls Mom on Sundays', ''] };
   W.habits = (p) => {
@@ -2015,14 +2018,18 @@
   };
   // The list on the fridge (S16-C, D8): what they mean to get to, the one due first at the top: [{ t, sub, ev, sec, late }].
   // An apology is known only to them (sec). The parts of the house that are broken are on it too, for the head of the house.
+  const PARTW = { paint: 'Paint the house', porch: 'Fix the porch', windows: 'Replace the bad windows' };
   W.list = (p) => {
     const T = ST.T; if (!p || p.d || p.aw) return []; const out = [], h = p.hh >= 0 ? T.H[p.hh] : null, l = h && h.pl >= 0 ? T.L[h.pl] : null;
-    const TW = { gutter: () => 'Clean out the gutters', cough: () => 'See the doctor about that cough', knee: () => 'See the doctor about the bad ' + (((p.inj || []).find((x) => x[3] === 1 || x[3] === 3) || ['knee'])[0]), bill: () => 'Pay the light bill', dish: (o) => 'Take ' + (o ? o.fn + '’s' : 'that') + ' dish back', sorry: (o) => 'Tell ' + (o ? o.fn : 'somebody') + ' ' + ST.pro(p, 'he') + '’s sorry' };
-    (p.td || []).slice().sort((a, b) => a[3] - b[3] || a[1] - b[1]).forEach((x) => {
+    const TW = { gutter: () => 'Clean out the gutters', cough: () => 'See the doctor about that cough', knee: () => 'See the doctor about the bad ' + (((p.inj || []).find((x) => x[3] === 1 || x[3] === 3) || ['knee'])[0]), bill: () => 'Pay the light bill', dish: (o) => 'Take ' + (o ? o.fn + '’s' : 'that') + ' dish back', sorry: (o) => 'Tell ' + (o ? o.fn : 'somebody') + ' ' + ST.pro(p, 'he') + '’s sorry',
+      taxes: () => 'Mail the taxes', furnace: () => 'Have somebody look at the furnace before the cold', thanks: () => 'Write the thank-you notes for the wedding' };
+    const td = (p.td || []).slice().sort((a, b) => a[3] - b[3] || a[1] - b[1]), DD = td.filter((x) => x[0] === 'dish' && x[4] >= 0 && P(x[4])).map((x) => P(x[4]).fn), names = DD.filter((x, i) => DD.indexOf(x) === i);
+    td.forEach((x) => {
+      if (x[0] === 'dish' && DD.length > 1 && out.some((y) => y.k === 'dish')) return; // (several dishes are one line)
       const o = x[4] >= 0 ? P(x[4]) : null, e = T.ei[x[2]], n = T.day - x[3], wk = Math.round((T.day - x[1]) / 7);
-      out.push({ k: x[0], t: TW[x[0]](o), sub: (wk < 1 ? 'New this week' : wk === 1 ? 'On the list a week' : wk < 9 ? 'On the list ' + lw(wk) + ' weeks' : 'On the list since ' + ST.MONTHS[ST.ymd(x[1]).m] + (ST.year(x[1]) !== ST.year(T.day) ? ' ' + ST.year(x[1]) : '')) + (n > 6 ? '. It should have been done by now.' : '.'), ev: e && !(e.x && e.x.s) && x[0] !== 'gutter' ? e.i : -1, sec: x[0] === 'sorry', late: n > 0 });
+      out.push({ k: x[0], t: x[0] === 'dish' && DD.length > 1 ? 'Take the dishes back to ' + ST.list(names) : TW[x[0]](o), sub: (wk < 1 ? 'New this week' : wk === 1 ? 'On the list a week' : wk < 9 ? 'On the list ' + lw(wk) + ' weeks' : 'On the list since ' + ST.MONTHS[ST.ymd(x[1]).m] + (ST.year(x[1]) !== ST.year(T.day) ? ' ' + ST.year(x[1]) : '')) + (n > 6 ? '. It should have been done by now.' : '.'), ev: e && !(e.x && e.x.s) && x[0] !== 'gutter' ? e.i : -1, sec: x[0] === 'sorry', late: n > 0 });
     });
-    if (l && l.br && h.own && ST.adults(h)[0] === p) l.br.forEach((b) => out.push({ k: 'part', t: 'Get the ' + ST.D.PARTS[b[0]][0] + ' fixed', sub: 'Broken since ' + ST.MONTHS[ST.ymd(b[1]).m] + (ST.year(b[1]) !== ST.year(T.day) ? ' ' + ST.year(b[1]) : '') + '.', ev: T.ei[b[2]] && !(T.ei[b[2]].x && T.ei[b[2]].x.s) ? b[2] : -1, sec: false, late: T.day - b[1] > 30 }));
+    if (l && l.br && h.own && ST.adults(h)[0] === p) l.br.forEach((b) => out.push({ k: 'part', t: PARTW[ST.D.PARTS[b[0]][0]] || 'Get the ' + ST.D.PARTS[b[0]][0] + ' fixed', sub: (PARTW[ST.D.PARTS[b[0]][0]] ? 'It has needed it since ' : 'Broken since ') + ST.MONTHS[ST.ymd(b[1]).m] + (ST.year(b[1]) !== ST.year(T.day) ? ' ' + ST.year(b[1]) : '') + '.', ev: T.ei[b[2]] && !(T.ei[b[2]].x && T.ei[b[2]].x.s) ? b[2] : -1, sec: false, late: T.day - b[1] > 30 }));
     return out;
   };
   // How they are about a list, in a line.
@@ -2042,7 +2049,7 @@
   W.tiredNote = (e) => {
     if (!e || !e.x || !e.x.tired) return ''; const p = P(e.w[0]); if (!p) return '';
     const w = { baby: ', with a baby in the house', night: ', on nights at the mill', grief: ', grieving', strain: ', with too much on ' + ST.pro(p, 'his') + ' mind', worry: ', lying awake with worry', pain: ', with the pain' }[e.x.tw] || '';
-    return ST.full(p) + ' hadn’t had a full night’s sleep in weeks' + w + '.';
+    return p.fn + ' hadn’t had a full night’s sleep in weeks' + w + '.';
   };
 
   // Someone who left: what happened out there and the letters home, in order.
@@ -2338,19 +2345,20 @@
   // (since when, and how hot), why (how it began), shop (a shop they won't go into), ev, ids (the eldest of each name) }.
   W.funeralOf = (p) => { const T = ST.T, d = p && p.d; if (!d) return null; for (let i = T.E.length - 1; i >= 0 && T.E[i].d >= d; i--) { const e = T.E[i]; if (e.k === 'funeral' && e.w[0] === p.id) return e; } return null; };
   // Why somebody feels as they do (S17-A, D19): the top reason in a line, for a card: { t, ev, sec }, or null.
-  W.whyLine = (a, b) => { const L = ST.Z && ST.Z.reasons ? ST.Z.reasons(ST.T, a, b) : [], r = L[0]; return r && (ST.aff(a, b) < 0) === !!r.bad ? { t: r.t + ' (' + ST.year(r.d) + ', ' + r.fw + ')', ev: r.ev, sec: r.sec } : null; };
+  W.whyLine = (a, b) => { const L = ST.Z && ST.Z.reasons ? ST.Z.reasons(ST.T, a, b) : [], r = L[0]; return r && (ST.aff(a, b) < 0) === !!r.bad ? { t: r.t + (r.d > 0 ? ' (' + ST.year(r.d) + ', ' + r.fw + ')' : ''), ev: r.ev, sec: r.sec } : null; };
   // Not speaking (S17-A, D29): { id, ev, t: 'Not speaking to Tom since Saturday' }, or null.
   W.notSpeaking = (p, day) => {
     const T = ST.T, n = p && !p.d && !p.aw ? p.ns : null, q = n ? P(n[0]) : null; if (!q || q.d || !T.ei[n[3]]) return null; const ago = day - n[1];
     return { id: q.id, ev: n[3], t: 'Not speaking to ' + q.fn + ' since ' + (ago < 1 ? 'today' : ago < 2 ? 'yesterday' : ago < 7 ? DAYW[ST.ymd(n[1]).dow] : ST.dateStr(n[1]).replace(/^\w+, /, '')) };
   };
   const DAYW = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
-  // How people tell it (S17-B, D20): { vs: [{ t, n how many hold it, ids: four of them }], the most held first, truth, off: 1 when most of the
-  // town has it wrong }, or null for something with one version.
+  // How people tell it (S17-B, D20): { vs: [{ t, n how many hold it, ids: four of them }], the most held first, truth, off: 0, 1 or 2 }, or null for something with one version.
   W.versions = (e) => (!ST.vers || !ST.vers(e) || ST.hushed(e) ? null : W.cache('ver:' + e.i, () => {
     const T = ST.T, by = {}, L = []; let all = 0;
     T.live.forEach((i) => { const p = P(i); if (p.aw || ST.age(p, T.day) < 14) return; const o = ST.versionOf(p, e); if (!o) return; const t = ST.verText(e, o.b, o.s); all++; if (!by[t]) L.push(by[t] = { t: t, n: 0, ids: [], b: o.b }); by[t].n++; if (e.w.indexOf(i) >= 0) by[t].ids.unshift(i); else if (by[t].ids.length < 4) by[t].ids.push(i); });
-    if (!L.length) return null; L.sort((a, b) => b.n - a.n || (a.t < b.t ? -1 : 1)); L.forEach((x) => { x.ids = x.ids.slice(0, 4); }); return { vs: L, n: all, truth: ST.verTruth(e), off: ST.blamed(e) !== e.x.v[e.x.tv][0] ? 1 : 0 };
+    if (!L.length) return null; L.sort((a, b) => b.n - a.n || (a.t < b.t ? -1 : 1)); L.forEach((x) => { x.ids = x.ids.slice(0, 4); });
+    // off: 0 most of the town has whose fault it was right, 1 most has it wrong, 2 people don't agree (the first card may be the true one).
+    const tb = e.x.v[e.x.tv][0], right = L.reduce((n, x) => n + (x.b === tb ? x.n : 0), 0); return { vs: L, n: all, truth: ST.verTruth(e), off: right * 2 > all ? 0 : L[0].b === tb || right * 2 === all ? 2 : 1 };
   }));
   // The town's sayings (S17-A, D40), the ones still said first: [{ ph, id, ev, t what it means, from, now }].
   W.sayings = () => W.cache('sayings', () => {

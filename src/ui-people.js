@@ -171,7 +171,7 @@
     return h + '<div class="acts">' + btn('dayof', p.id + ':' + sel[2], 'btn ghost small', icon('clock', 'sm') + 'The whole day') + '</div>' + supRow(A, p, sel[2], now);
   };
   // Home at six: the table that evening (S17-C, D27).
-  const supRow = (A, p, day, now) => { const h0 = ST.HH(p); if (!h0 || day > now.day || (day === now.day && now.hour < 18) || !UI.supperRow) return ''; const s = ST.Z.supper(ST.T, h0, day); return !s.none && s.seats.indexOf(p.id) >= 0 ? UI.supperRow(A, h0, now, day) : ''; };
+  const supRow = (A, p, day, now) => { const h0 = ST.HH(p); if (!h0 || day > now.day || !UI.supperRow) return ''; if (day === now.day && now.hour < 18) day = now.day - 1; /* (today's isn't on the table yet: last night's) */ const s = ST.Z.supper(ST.T, h0, day); return !s.none && s.seats.indexOf(p.id) >= 0 ? UI.supperRow(A, h0, now, day) : ''; };
   // The whole day ('dayof', V.arg "id:day"): every block with its hours, mood and what happened in it.
   UI.dayof = (A) => {
     W.use(A);
@@ -442,7 +442,7 @@
     const say = p.d || p.aw || !ST.Z || !ST.Z.sayAbout ? null : ST.Z.sayAbout(ST.T, p, now.day);
     if (say && say.lines.length) h += LOOK.label('What people say') + '<div class="list boxed">' + say.lines.map((x) => { const q = P(x.id), rel = x.role === 'enemy' ? 'no friend of ' + ST.pro(p, 'his') : SAYWHO[x.role] || ''; return LOOK.row({ act: 'person', arg: q.id, face: face(q, 32), title: '“' + esc(x.t) + '”', sub: esc(q.fn + ' ' + q.ln + (rel ? ', ' + rel : '')) + (x.stance === 'doubts' ? ' · has doubts' : x.stance === 'refuses' ? ' · won’t believe it' : '') + (x.wrong && x.stance === 'believes' ? ' <span class="tag sec">Only you know</span> It isn’t true.' : '') }); }).join('') + '</div>';
     // Words of theirs that stuck (S17-B, D28): what they said, when, and how it turned out.
-    { const sd = ST.saidBy ? ST.saidBy(p) : []; if (sd.length) h += LOOK.label('Said', sd.length > 1 ? sd.length : null) + '<div class="list boxed">' + sd.slice(0, UI.lim(A, 5)).map((x) => LOOK.row({ act: 'event', arg: x.ev, title: '“' + esc(x.t) + '”', sub: esc(x.y + ' · heard by ' + x.heard + (x.how > 0 ? (x.k === 'promise' ? ' · kept' : ' · came true') : x.how < 0 ? (x.k === 'promise' ? ' · broken' : ' · wrong') : x.open ? ' · we’ll see' : '')) })).join('') + '</div>' + UI.moreBtn(A, sd.length, 5); }
+    { const sd = ST.saidBy ? ST.saidBy(p) : []; if (sd.length) h += LOOK.label('Said', sd.length > 1 ? sd.length : null) + '<div class="list boxed">' + sd.slice(0, UI.lim(A, 5)).map((x) => LOOK.row({ act: 'event', arg: x.ev, title: '“' + esc(x.t) + '”', sub: esc(x.n > 1 ? (x.y0 !== x.y ? x.y0 + ' to ' + x.y : x.y) + ' · said it ' + (x.n === 2 ? 'twice' : ST.W.lcNum(x.n) + ' times') + (x.ok + x.no ? ' · ' + (x.ok ? 'right ' + (x.ok === 1 ? 'once' : x.ok === 2 ? 'twice' : ST.W.lcNum(x.ok) + ' times') : 'never right yet') : '') : x.y + ' · heard by ' + x.heard + (x.how > 0 ? (x.k === 'promise' ? ' · kept' : ' · came true') : x.how < 0 ? (x.k === 'promise' ? ' · broken' : ' · wrong') : x.open ? ' · we’ll see' : '')) })).join('') + '</div>' + UI.moreBtn(A, sd.length, 5); }
     // Next door (S1-A): the grown-ups living on either side and across the block, above everyone else.
     const nbs = p.d || p.aw ? [] : ST.nbAdults(p).slice(0, 8);
     if (nbs.length) h += '<div class="gen"><span class="lbl">Next door</span><div class="chips">' + nbs.map((o) => chipP(o, 'Age ' + ST.ageW(o, ST.age(o, now.day), now.day))).join('') + '</div></div>';

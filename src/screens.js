@@ -636,10 +636,12 @@
   };
   // ---------- how two people got this way (a sheet) ----------
   // Why a feels as they do about b (S17-A, D19): the reasons, how long each lasts, and the day it happened.
+  const SAIDUP = { bf: 1, teach: 1, hobby: 1, group: 1, ride: 1, kin: 1, ex: 1, bully: 1, inlaw: 1 };
   UI.reasonList = (a, b) => {
-    const L = ST.Z.reasons(ST.T, a, b); if (!L.length) return ''; const v = ST.aff(a, b), was = a.d || b.d;
-    const t = v <= -40 ? 'Why ' + a.fn + (was ? ' couldn’t stand ' : ' can’t stand ') + b.fn : v < 0 ? 'Why ' + a.fn + (was ? ' was cool toward ' : ' is cool toward ') + b.fn : v >= 40 ? 'Why ' + a.fn + (was ? ' was close to ' : ' is close to ') + b.fn : 'What ' + a.fn + (was ? ' remembered about ' : ' remembers about ') + b.fn;
-    return '<div class="lbl" style="padding-top:6px">' + esc(t) + '</div><div class="story2 reasons">' + L.map((r) => '<div class="sline">' + esc(r.t) + ' <span class="faint">(' + ST.year(r.d) + (was ? '' : ', ' + r.fw) + ')</span>' + (r.sec ? ' <span class="tag sec">Only you know</span>' : '') + ' ' + btn('event', r.ev, 'link', 'See it') + '</div>').join('') + '</div>';
+    let L = ST.Z.reasons(ST.T, a, b); const v = ST.aff(a, b), was = a.d || b.d;
+    if (was) L = L.filter((r) => r.src !== 'gen'); else { const M = L.filter((r) => !SAIDUP[r.k] || r.src !== 'gen'); if (M.length) L = M; } if (!L.length) return ''; // (what the lines above say already)
+    const t = v < -45 ? 'Why ' + a.fn + (was ? ' couldn’t stand ' : ' can’t stand ') + b.fn : v < -18 ? 'Why ' + a.fn + (was ? ' didn’t care for ' : ' doesn’t care for ') + b.fn : v < 0 ? 'Why ' + a.fn + (was ? ' was cool toward ' : ' is cool toward ') + b.fn : v >= 40 ? 'Why ' + a.fn + (was ? ' was close to ' : ' is close to ') + b.fn : 'What ' + a.fn + (was ? ' remembered about ' : ' remembers about ') + b.fn;
+    return '<div class="lbl" style="padding-top:6px">' + esc(t) + '</div><div class="story2 reasons">' + L.map((r) => '<div class="sline">' + esc(r.t) + (r.d > 0 ? ' <span class="faint">(' + ST.year(r.d) + (was ? '' : ', ' + r.fw) + ')</span>' : '.') + (r.sec ? ' <span class="tag sec">Only you know</span>' : '') + (r.ev > 0 ? ' ' + btn('event', r.ev, 'link', 'See it') : '') + '</div>').join('') + '</div>';
   };
   UI.tieSheet = (A, a, b) => {
     const now = A.now(), st = ST.tieStory(a, b, now, LINK);
