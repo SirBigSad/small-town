@@ -56,7 +56,7 @@ const MEASURES = [
   ['popHi', 'highest population', (T) => T.live.length, 'high', 'people'],
   ['budget', 'lowest town budget', (T) => Math.round(T.bud.cash), 'low', 'dollars (1990)'],
   ['shops', 'fewest shops open', (T) => T.L.filter((l) => l.biz && !l.biz.pub && !l.biz.closed && l.k !== 'mill').length, 'low', 'shops'],
-  ['cases', 'most police cases', (T) => (T.cases || []).length, 'high', 'cases'],
+  ['cases', 'most police cases', (T) => (T.cases || []).filter((c) => c.k !== 'claim').length, 'high', 'cases'],
   ['wrong', 'most wrong convictions', (T) => (T.cases || []).filter((c) => c.wrong).length, 'high', 'wrong convictions']
 ];
 const lawBad = (T) => ST.lawLines(ST.lawCheck(T, { sim: ST.SIM }));

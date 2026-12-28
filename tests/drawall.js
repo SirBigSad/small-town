@@ -92,7 +92,7 @@ function drawList(H) {
   ST.W.moves10().forEach((m) => draw('moves ' + m.y, () => UI.moves(A), () => { V.arg = m.y; })); // (S10-D)
   (T.ph || []).filter((o, i) => i % 5 === 0).forEach((o) => draw('photo ' + o.ev, () => UI.photo(A), () => { V.arg = o.ev; })); // (S11-C)
   T.E.filter((e) => e.m >= 2).slice(-60).forEach((e) => draw('event ' + e.k + ' ' + e.i, () => UI.event(A), () => { V.arg = e.i; }));
-  ['recap', 'more', 'records', 'biz', 'families', 'settings', 'groups', 'legends', 'sayings', 'milford'].forEach((k) => draw(k, () => UI[k](A)));
+  ['recap', 'more', 'records', 'biz', 'families', 'settings', 'groups', 'legends', 'sayings', 'animals', 'milford'].forEach((k) => draw(k, () => UI[k](A)));
   draw('family', () => UI.family(A), () => { V.arg = adult.bn; });
   const before = ST.pack();
   ['coming', 'secrets'].forEach((k) => draw(k, () => UI[k](A)));
@@ -148,7 +148,7 @@ function quick(ST, T) {
   (T.cen || []).slice(-2).forEach((r) => draw('census ' + r.y, () => UI.census(A), () => { V.arg = r.y; }));
   ST.W.use(A); ST.W.cache.clear(); ST.W.moves10().slice(-2).forEach((m) => draw('moves ' + m.y, () => UI.moves(A), () => { V.arg = m.y; })); // (S10-D)
   T.E.filter((e) => e.m >= 2).slice(-12).forEach((e) => draw('event ' + e.k + ' ' + e.i, () => UI.event(A), () => { V.arg = e.i; }));
-  ['more', 'records', 'biz', 'families', 'groups', 'legends', 'sayings', 'milford', 'coming', 'secrets', 'badblood'].forEach((k) => { if (UI[k]) draw(k, () => UI[k](A)); });
+  ['more', 'records', 'biz', 'families', 'groups', 'legends', 'sayings', 'animals', 'milford', 'coming', 'secrets', 'badblood'].forEach((k) => { if (UI[k]) draw(k, () => UI[k](A)); });
   const TX = require('./text.js');
   H.SEEN.forEach(([name, text, html]) => { if (!text.replace(/\s+/g, '').length) { H.fails++; H.bad.push('FAIL ' + name + ' is an empty screen'); return; }
     // (What is still to come sits in data-future: Coming up, the capsule under the flagpole.)

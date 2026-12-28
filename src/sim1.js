@@ -341,7 +341,7 @@
   const LATE = ST.LATE = {
     T: 'wxn wxd mused mwho hhs coop seatGap vand crime emp ll noTeam lastTor gt gtSince gtEv droughtY droughtEv mapY gtNo war warY lastBliz local mergeEv dr bo cgs say qt'.split(' '),
     H: 'truck hl unw truck2 fd pr pay hens mort hard j2 pg rem remTo blow under tmp ck tech fix lo sup'.split(' '),
-    L: 'cd wy cap biz db gr ac fam fs fh wall mk dbx ow lord sale ruin lp sold side hold hedge hgl hge corp fl bo bench chain nick hon ppr ag yb kh pt br add sd pe pf mw'.split(' '),
+    L: 'cd wy cap biz db gr ac fam fs fh wall mk dbx ow lord sale ruin lp sold side hold hedge hgl hge corp fl bo bench chain nick hon ppr ag yb kh pt br add sd pe pf mw fence'.split(' '),
     B: 'pr rin ev mkt size low sh2 shifts so dirt dev pay rz fair vd uv union ct sw rum fought notice laid cev open2 loan stk se dw tn shut short sus st sx sup sig box wl wr'.split(' ')
   };
   const ORD = Symbol('order'), LATEIN = {}, SHAPE = {};

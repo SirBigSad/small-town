@@ -171,9 +171,10 @@
       h += '<div class="card">' + kv('Old Town', cnt.old) + kv('Growth', cnt.grow) + kv('Could go either way', cnt.swing) + seats.map((p) => { const w = (T.W || []).filter((x) => x.k === 'vote' && x.a === p.id && x.st !== 3).pop(); return w ? '<div class="kv"><span>' + nm(p.id) + ' ran on: ' + esc(promLine(w).replace(/^To /, '')) + '</span><b>' + stTag(w) + '</b></div>' : ''; }).join('') + '</div>';
       const cn = ST.W.capNext(); if (cn) h += shead('Under the flagpole') + '<div class="list" data-future>' + btn('event', cn.ev, 'kv', '<span>The ' + cn.y + ' time capsule</span><b>opens ' + ST.dateStr(cn.open) + '</b>') + '</div>'; // (S9-B, R65)
     } else if (l.k === 'police') {
-      const cs = (T.cases || []).slice(-12).reverse();
+      const cs = (T.cases || []).filter((c) => c.k !== 'claim').slice(-12).reverse(), cl = (T.cases || []).filter((c) => c.k === 'claim').slice(-6).reverse();
       h += shead('Cases');
       h += cs.length ? '<div class="list">' + cs.map((c) => btn('case', c.i, 'erow', '<span class="dot" style="background:var(--trouble)"></span><span class="ebody"><span class="etext">' + esc(ST.CASEWORD[c.k].replace(/^./, (x) => x.toUpperCase()) + (c.pl != null && T.L[c.pl] ? ' at ' + ST.plName(T.L[c.pl]) : '')) + '</span><span class="emeta">' + ST.year(c.d) + ' · ' + (c.st === 'open' ? 'Open, ' + c.sus.length + (c.sus.length === 1 ? ' suspect' : ' suspects') : c.st === 'trial' ? 'Going to trial' : c.st === 'cold' ? 'Cold' : c.verdict ? 'Convicted' : 'Acquitted') + (c.wrong && !c.fixed ? ' <span class="tag sec">Wrong person</span>' : '') + '</span></span>')).join('') + '</div>' : '<div class="note">Nothing on the books. A quiet town, for now.</div>';
+      if (cl.length) h += shead('Small claims') + '<div class="card">' + cl.map((c) => btn('case', c.i, 'kv', '<span>' + esc((P(c.v) ? ST.full(P(c.v)) : 'Somebody') + ' against ' + (P(c.def) ? ST.full(P(c.def)) : 'somebody')) + '</span><b>' + ST.year(c.d) + ' · ' + (c.st === 'filed' ? 'Waiting for the judge' : c.verdict ? 'Won' : c.vev ? 'Lost' : 'Dropped') + '</b>')).join('') + '</div>'; // (S18-C)
     } else if (l.k === 'school' && !T.flags.schoolClosed) {
       const ts = X.teachers().filter((t) => t.job.role === 'teacher'), kids = T.live.map(P).filter((p) => p.st === 'student');
       if (ts.length) { h += shead('Classes'); h += '<div class="list">' + ts.map((t) => { const mine = kids.filter((k) => X.teacherOf(k) === t); return prow(t, mine.length + (mine.length === 1 ? ' student' : ' students') + (mine.length ? ', ' + X.grade(mine.sort((x, y) => y.b - x.b)[0], now.day).replace(' grade', '') + ' to ' + X.grade(mine[mine.length - 1], now.day).replace(' grade', '') : ''), (t.js > 70 ? 'Beloved' : t.js > 45 ? 'Good' : 'New at it')); }).join('') + '</div>'; }
@@ -216,6 +217,13 @@
   UI.case = (A) => {
     const T = ST.T, now = A.now(), c = T.cases[+A.V.arg]; if (!c) return head('Police', 'No such case');
     const e = T.ei[c.ev], cu = c.cu >= 0 ? P(c.cu) : null;
+    // A small claim (S18-C): two neighbors and a judge, no police, no jury, no jail.
+    if (c.k === 'claim') {
+      const x = e ? e.x : {}, v = c.vev ? T.ei[c.vev] : null, why = e && T.ei[(e.c || [])[0]];
+      return head('Small claims · ' + ST.year(c.d), 'Over a dog', null, true) + (why ? '<div class="card tight">' + erow(why, now, true) + '</div>' : '')
+        + '<div class="card">' + kv('Asked for', ST.cash(c.amt, c.d) + (x.why === 'hens' ? ', for the hens' : ', for the doctor')) + kv('Who asked', nm(c.v)) + kv('Of whom', nm(c.def)) + kv('Heard', c.st === 'filed' ? 'Not yet. A month or two' : v ? ST.dateStr(v.d) + ', in Cedar Ridge' : 'Never. It was dropped') + (v ? kv('The judge said', c.verdict ? 'Pay it' : 'Nothing is owed') : '') + '</div>'
+        + '<div class="list">' + (e ? erow(e, now, true) : '') + (v && ST.visible(v, now) ? erow(v, now, true) : '') + '</div><p class="hint">Small claims is only ever about money. Nobody goes to jail over it.</p>';
+    }
     let h = head('Case · ' + ST.year(c.d), ST.CASEWORD[c.k].replace(/^./, (x) => x.toUpperCase()) + (c.pl != null && T.L[c.pl] ? ' at ' + ST.plName(T.L[c.pl]) : ''), null, true);
     if (e) h += '<div class="card tight">' + erow(e, now, true) + '</div>';
     h += '<div class="card hot"><div>' + (c.fixed || (c.verdict && c.def === c.cu) ? '<span class="tag">The truth</span>' : secret) + '</div><div class="ctitle">' + (cu ? linked(LINK.p(cu.id)) + ' did it.' : 'Nobody did it. It was an accident.') + '</div>' + (c.wrong && c.fixed ? '<div class="ctext">' + linked(LINK.p(c.def)) + ' was convicted of it first. The truth came out later.</div>' : c.wrong ? '<div class="ctext">The wrong person was convicted.</div>' : c.st === 'cold' && cu ? '<div class="ctext">The police never worked it out.</div>' : c.verdict === 0 && c.def === c.cu ? '<div class="ctext">The jury let ' + ST.pro(cu, 'him') + ' go.</div>' : '') + '</div>';

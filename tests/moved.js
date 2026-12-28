@@ -47,7 +47,7 @@ function oneTown(seed, years) {
   const G = require('./story.js').gradeTown(ST, T, day0);
   const live = T.live.map(ST.P), cnt = (k) => T.E.filter((e) => e.k === k && e.d >= day0).length;
   const sav = T.H.filter((h) => !h.gone && h.m.length).map((h) => h.sav).sort((a, b) => a - b);
-  const cases = T.cases.filter((c) => c.d >= day0), guilty = cases.filter((c) => c.verdict === 1), wrong = guilty.filter((c) => c.wrong);
+  const cases = T.cases.filter((c) => c.d >= day0 && c.k !== 'claim'), guilty = cases.filter((c) => c.verdict === 1), wrong = guilty.filter((c) => c.wrong);
   const Ys = Object.keys(tab.Y).map(Number).filter((y) => y >= ST.year(day0));
   const sumY = (f) => Ys.reduce((a, y) => a + (tab.Y[y][f] || 0), 0);
   return {

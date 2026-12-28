@@ -29,6 +29,7 @@
     h += btn('go', 'secrets', 'secret-hero', '<span class="eyebrow">' + icon('lock', 'xs') + ' Nobody in town can see this</span><span class="t-h2">Only you know</span><p>' + (sec.length ? sec.length + (sec.length === 1 ? ' secret' : ' secrets') + ': who is hiding what, who else knows, and who it would hurt.' : 'No secrets right now. That never lasts.') + '</p>'
       + (who.length ? '<span class="faces">' + who.slice(0, 5).map((id) => LOOK.face(P(id), 32, { ring: false })).join('') + '</span>' : ''));
     h += UI.glance(A);
+    h += UI.townDog(A);
     h += UI.oldTalk(A);
     h += UI.chars(A);
     h += UI.famNames(A);
@@ -98,8 +99,10 @@
     const legend = gs.filter((g) => g.n).map((g) => btn('glance', g.k, 'gleg', '<i style="background:' + GCOL[g.k] + '"></i><span>' + esc(g.label) + '</span><b class="num">' + g.n + '</b>')).join('');
     return label('Town at a glance') + '<div class="card glance"><div class="gtop"><svg class="gring" viewBox="0 0 120 120" width="120" height="120" aria-hidden="false"><g transform="rotate(-90 60 60)">' + ring + '</g></svg>'
       + '<div class="gbig"><b class="num">' + T.live.length + '</b><span>people live here</span><small>Where they spend the day. Tap a group to see who.</small></div></div>'
-      + '<div class="glegend">' + legend + '</div>' + UI.moveStrip() + '</div>';
+      + '<div class="glegend">' + legend + '</div>' + animalsLine() + UI.moveStrip() + '</div>';
   };
+  // The animals, under the people (S18-C): one line, and a page of their own.
+  const animalsLine = () => { const c = W.animalCount(), L = [[c.dog, 'dog'], [c.cat, 'cat'], [c.horse, 'horse']].filter((x) => x[0]).map((x) => x[0] + ' ' + x[1] + (x[0] === 1 ? '' : 's')); return btn('go', 'animals', 'gleg ganimals', '<span>Animals: ' + esc(ST.list(L.length ? L : ['none'])) + '</span><b>' + icon('chev', 'xs') + '</b>', 'Animals in town'); };
   // Came and went (S10-D, Y9): the last ten years, those who came above the line and those who left below it.
   UI.moveStrip = () => {
     const L = W.moves10(); if (!L.length) return '';

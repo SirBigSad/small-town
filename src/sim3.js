@@ -770,7 +770,7 @@
     // a dog bite, a rooster, a clipped bike, a fall, sim8.js; the noise rule waits for its own. The fireworks and the cell
     // tower still just come up.)
     if (!opts.length && ch(0.1)) { const g = ['fireworks'].concat(C.y > 1996 ? ['tower'] : []).filter((k) => !T.flags[k]); if (g.length) opts.push(pick(g)); }
-    if (opts.length) { const k = pick(opts), lc = k === 'deputy' ? T.cases[T.cases.length - 1] : null; ST.raise(k, lc && T.ei[lc.ev] ? lc.ev : -1); } // (a second deputy: for the crimes that made the town ask)
+    if (opts.length) { const k = pick(opts), lc = k === 'deputy' ? T.cases.filter((x) => x.k !== 'claim').pop() || null : null; ST.raise(k, lc && T.ei[lc.ev] ? lc.ev : -1); } // (a second deputy: for the crimes that made the town ask)
   }
 
   // ---------- the school year, the team, the holidays ----------

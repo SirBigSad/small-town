@@ -16,6 +16,8 @@
       { t: 'From a chain by the shed to the foot of the bed: how the town keeps its animals changes with the years.', try: 'Open a dog and find “Sleeps” on its Now tab. Does it fit the day written out above it?' },
       { t: 'The vet bill and the choice: what it costs, who they borrow it from, or letting the animal go.', try: 'Open a few older dogs and look under On record on the Life tab. Is there a vet bill? Does it say what it cost, what they had, and what they did?' },
       { t: 'Lost dogs: posters, kids searching, a card on Today counting the days.', try: 'Follow a few dogs and skip past the Fourth of July or a storm. Does a card on Today count the days, with where the dog is for you alone?' },
+      { t: 'Bites, barking and hens: bad blood over a dog, and the leash law.', try: 'Open the Town tab, then Bad blood. Is somebody holding a grudge over a dog? Tap it. Does it say what the dog did, and whether there was a fence?' },
+      { t: 'The town dog with five names, the shelter, and the officer the kids don’t like.', try: 'On the Town tab, tap the line called Animals. Does it say how many dogs and cats there are, who is at the shelter, and what people call the town dog?' },
       'Not yet tried on a phone.'
     ]
   };

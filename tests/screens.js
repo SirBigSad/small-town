@@ -231,7 +231,7 @@ if (ST.pack() !== before2 || ST.T !== T) { fails++; console.log('FAIL planning a
   if (!(r1 > r0 || nDead <= r0) || r2 < nDead || /Show \d+ more graves/.test(WP(A))) { fails++; console.log('FAIL Show more on the cemetery: ' + r0 + ', ' + r1 + ', ' + r2 + ' of ' + nDead + ' graves'); }
   V.more = null;
   const help = { town: null, people: null, person: adult.id, event: T.E[T.E.length - 1].i, map: null, place: diner.i, hh: adult.hh, paper: null, catch: null, more: null, settings: null, notify: null, time: null,
-    search: null, notes: null, diary: adult.id, groups: null, legends: null, sayings: null, milford: null, weather: null, coming: null, secrets: null, threads: null, biz: null, families: null, records: null, recap: null, history: diner.i };
+    search: null, notes: null, diary: adult.id, groups: null, legends: null, sayings: null, animals: null, milford: null, weather: null, coming: null, secrets: null, threads: null, biz: null, families: null, records: null, recap: null, history: diner.i };
   Object.keys(help).forEach((k) => {
     V.screen = k; V.arg = help[k]; V.tab = 'now'; let h = ''; try { h = UI.withHelp(A, UI[k](A)); } catch (e) { h = String(e); }
     const m = /data-act="ghelp" data-arg="(\d+)"/.exec(h);
@@ -584,7 +584,7 @@ ST.GUIDE.forEach((c, i) => draw('guide ' + c[0], () => UI.guide(A), () => { V.ar
   const newsWas = S.news; S.news = null; const nc = (UI.town(A).match(/New in this build/g) || []).length; S.news = newsWas;
   if (ST.NEWS && nc !== 1) { fails++; console.log('FAIL the What\'s new card shows ' + nc + ' times on Today'); }
   // (o) every "?" opens a real chapter, and the new pages have one.
-  ['town', 'weather', 'coming', 'catch', 'people', 'person', 'event', 'talk', 'rumor', 'diary', 'map', 'place', 'hh', 'history', 'biz', 'case', 'group', 'groups', 'legends', 'sayings', 'milford', 'paper', 'year', 'search',
+  ['town', 'weather', 'coming', 'catch', 'people', 'person', 'event', 'talk', 'rumor', 'diary', 'map', 'place', 'hh', 'history', 'biz', 'case', 'group', 'groups', 'legends', 'sayings', 'animals', 'milford', 'paper', 'year', 'search',
     'families', 'family', 'records', 'recap', 'secrets', 'threads', 'more', 'time', 'lapse', 'whatif', 'notify', 'settings', 'notes', 'deck', 'hello', 'badblood', 'skipping'].forEach((k) => {
     V.screen = k; V.arg = null; if (UI.helpFor(A) == null) { fails++; console.log('FAIL the ? on ' + k + ' has no chapter'); } });
   V.screen = 'person'; V.tab = 'ties'; if (UI.helpFor(A) == null) { fails++; console.log('FAIL the ? on Between two people has no chapter'); }
@@ -2419,7 +2419,7 @@ ST.GUIDE.forEach((c, i) => draw('guide ' + c[0], () => UI.guide(A), () => { V.ar
       if (!/hedge since/.test(pj)) bad('the house shut out does not show the neighbors’ hedge'); else n++;
     }
     // Witnesses on a case: a true one and a false one, and an alibi.
-    const c = TC.cases.find((x) => x.cu >= 0 && P(x.cu));
+    const c = TC.cases.find((x) => x.k !== 'claim' && x.cu >= 0 && P(x.cu));
     if (!c) bad('no case with a culprit');
     else {
       const w1 = live.find((q) => q.id !== c.cu), w2 = live.find((q) => q.id !== c.cu && q !== w1), al = live.find((q) => q.id !== c.cu && q !== w1 && q !== w2);
@@ -3266,7 +3266,7 @@ ST.GUIDE.forEach((c, i) => draw('guide ' + c[0], () => UI.guide(A), () => { V.ar
     { const h = dr('s10c diner', (A2) => WP(A2), (V) => { V.arg = diner.i; }); ok('the diner has no regulars from the road', /Regulars from the road/.test(h) && /Carl, every second Thursday/.test(h) && !BAD.test(h)); }
     { const h = dr('s10c park', (A2) => WP(A2), (V) => { V.arg = park.i; }); ok('nobody sleeps in the park', /Wade, from Gary/.test(h) && !BAD.test(h)); }
     ok('nobody asks after Carl', /Carl/.test(ST.roadTalk({}, 12)[0]));
-    if (TC.cases.length) { TC.cases[0].dr = ['Wade', 'Gary']; const h = dr('s10c case', (A2) => UI.caseFile ? UI.caseFile(A2) : UI.case(A2), (V) => { V.arg = 0; }); ok('the case does not name the drifter', /Wade, a drifter from Gary/.test(h) && !BAD.test(h)); }
+    const c0 = TC.cases.find((c) => c.k !== 'claim'); if (c0) { c0.dr = ['Wade', 'Gary']; const h = dr('s10c case', (A2) => UI.caseFile ? UI.caseFile(A2) : UI.case(A2), (V) => { V.arg = c0.i; }); ok('the case does not name the drifter', /Wade, a drifter from Gary/.test(h) && !BAD.test(h)); }
     // 2020: the chapter, each kind's words with Grown-up content on and off, headlines, Roger, pages and a diary line.
     const L = ST.dnum(2020, 2, 13), lk = mk({ k: 'lockdown', m: 5, h: 20, d: L }), ks = [lk, mk({ k: 'lotchurch', d: L + 9, m: 2, w: [b.id], p: church ? church.i : -1, c: [lk] }), mk({ k: 'rodeitout', m: 2, d: L + 12, w: [b.id], c: [lk], x: { city: 'Tulsa' } }), mk({ k: 'masksfight', m: 2, d: L + 100, w: [a.id, b.id], c: [lk] }), mk({ k: 'openagain', d: L + 420, c: [lk], x: { n: 2 } }), mk({ k: 'openagain', d: L + 420, c: [lk], x: { n: 0 } }), mk({ k: 'notback', m: 2, d: L + 420, w: [a.id, b.id, c.id], p: diner.i, c: [lk], x: { n: 5 } }), mk({ k: 'notback', m: 2, d: L + 420, w: [a.id], p: diner.i, c: [lk], x: { n: 1 } }), mk({ k: 'kinfollowed', m: 2, w: [a.id, b.id], c: [why.kin], p: home.i }), mk({ k: 'firstoutsider', m: 4, w: [a.id], x: { from: 'Tulsa' } }), mk({ k: 'roadstay', w: [a.id, b.id], c: [s1], p: diner.i, x: { j: 'trucker', from: 'Amarillo', seen: 44 } }), s1, s2, s3];
     TC.E.sort((x, y) => x.d - y.d || x.i - y.i);
@@ -3344,11 +3344,14 @@ ST.GUIDE.forEach((c, i) => draw('guide ' + c[0], () => UI.guide(A), () => { V.ar
       if (k === 'dog') { evs.push({ k: 'hitbycar', w: [q.id], x: Object.assign({ yrs: 4, st: 'Mill Rd' }, X0) }); [1, 2, 4, 8, 16, 32].forEach((b) => evs.push({ k: 'moment', w: [q.id], x: Object.assign({ t: X.taughtW(a, b), c: 'family', tr: b }, { an: a.i, n: a.n }) })); }
       // (S18-B: the vet and the choice, the lost dog.)
       ['pay', 'kin', 'bank', 'no', 'home'].forEach((y, i) => evs.push({ k: 'vetbill', w: [q.id], x: Object.assign({ amt: 640, sv: [9000, 300, 0, 4000, 0][i], do: y }, i < 3 ? { ok: i ? 1 : 0 } : {}, X0) })); evs.push({ k: 'vetbill', w: [q.id], x: Object.assign({ amt: 900, sv: 90, do: 'no', leg: 1, st: 'Mill Rd' }, X0) }, { k: 'putdown', w: [q.id], x: Object.assign({ yrs: 9, vb: 1 }, X0) });
+      // (S18-C: bites, barking and hens; the shelter, the officer and the town dog.)
+      if (k === 'dog') { const nn = [['Lucky', q.id], ['Rufus', r.id], ['Mister', q.id]]; ['yard', 'bike', 'walk'].forEach((y, i) => evs.push({ k: 'dogbite', w: [q.id, r.id], x: Object.assign({ how: y, st: 'Elm St' }, y === 'walk' ? {} : { nf: 1 }, i ? { sorry: 1, of: q.id } : {}, X0) })); evs.push({ k: 'dogbite', w: [q.id, r.id] }); [1, 2, 3].forEach((t) => evs.push({ k: 'barking', w: t === 3 ? [q.id, r.id, q.id] : [q.id, r.id], x: Object.assign({ t: t, ln: r.ln }, X0) })); evs.push({ k: 'henskilled', w: [q.id, r.id], x: Object.assign({ c: 3, sorry: 1 }, X0) }, { k: 'henskilled', w: [q.id, r.id], x: Object.assign({ c: 2 }, X0) }, { k: 'fenced', w: [q.id], x: Object.assign({ st: 'Elm St' }, X0) }, { k: 'pickedup', w: [q.id, r.id], x: X0 }, { k: 'pickedup', w: [q.id], x: X0 }, { k: 'towndog', w: [q.id, r.id], x: Object.assign({ nn: nn }, X0) }, { k: 'towndog', w: [q.id], x: Object.assign({ nn: nn.slice(0, 1) }, X0) }, { k: 'towndogdied', w: [q.id, r.id], x: Object.assign({ nn: nn, on: 'Rufus', yrs: 11 }, X0) }, { k: 'towndogdied', w: [], x: Object.assign({ nn: nn.slice(0, 1), on: 'Lucky', yrs: 11 }, X0) }); ['bite', 'hens'].forEach((y) => { evs.push({ k: 'claim', w: [q.id, r.id], x: Object.assign({ why: y, amt: 120 }, X0) }); [[1, 120], [1, 40], [1, 0], [0, 0]].forEach((v) => evs.push({ k: 'claimdone', w: [q.id, r.id], x: Object.assign({ why: y, amt: 120, won: v[0], pd: v[1] }, X0) })); }); }
+      if (k !== 'horse') evs.push({ k: 'pethome', w: [q.id], x: Object.assign({ days: 41 }, X0) }, { k: 'pethome', w: [q.id], x: Object.assign({ days: 3 }, X0) }, { k: 'shelterend', w: [q.id], x: Object.assign({ s: 1, days: 63 }, X0) }, { k: 'tookhome', w: [q.id], x: Object.assign({ s: 1, days: 63 }, X0) });
       if (k === 'dog') { evs.push({ k: 'hitbycar', w: [q.id], x: Object.assign({ yrs: 4, st: 'Route 9', lost: 3 }, X0) }); ['july4', 'storm', 'gate'].forEach((y) => evs.push({ k: 'lostdog', w: [q.id], x: Object.assign({ why: y }, y === 'gate' ? { kd: r.id } : {}, X0) })); evs.push({ k: 'lostdog', w: [q.id], x: Object.assign({ why: 'gate', kd: q.id }, X0) }, { k: 'founddog', w: [q.id], x: Object.assign({ days: 11, k: 1, self: 1 }, X0) }, { k: 'founddog', w: [q.id], x: Object.assign({ days: 1, k: 1 }, X0) }, { k: 'founddog', w: [q.id, r.id], x: Object.assign({ days: 4, k: 0, ln: 'Hayes', ft: 1 }, X0) }, { k: 'founddog', w: [q.id, r.id], x: Object.assign({ days: 4, k: 0, ln: r.ln, ft: 1 }, X0) }); T1.L.forEach((l) => { if (['park', 'cemetery', 'church', 'school', 'mill', 'trailer', 'diner'].indexOf(l.k) >= 0) evs.push({ k: 'founddog', w: [q.id, r.id], p: l.i, x: Object.assign({ days: 2, k: 2 }, X0) }); }); }
       evs.push({ k: 'pining', w: [q.id, r.id], x: Object.assign({ d: 21, hr: 17 }, X0) }, { k: 'pining', w: [q.id, r.id], x: Object.assign({ d: 0, hr: -1 }, X0) }, { k: 'pining', w: [q.id, r.id], x: Object.assign({ d: 3, hr: 14, dead: 1 }, X0) }); });
     const made = evs.map((e) => T1.ei[ST.ev(e.k, e.w, Object.assign({ m: 2, c: [T1.foundEv], x: e.x }, e.p != null ? { p: e.p } : {}))]), pk = ST.pack();
     Object.keys(dice).forEach((k) => { ST[k] = () => { throw new Error('drawing rolled ST.' + k); }; });
-    made.forEach((e) => { const t = ST.text(e), l = txt(HB.draw('event ' + e.k, () => HB.UI.event(HB.A), () => { HB.V.arg = e.i; })); if (t === e.k || (e.k !== 'moment' && !ST.CATMAP[e.k]) || /undefined|NaN|null| ,|\.\.|  /.test(t)) bad(e.k + ' reads', t); if (l.indexOf(e.x.n) < 0) bad(e.k + ' does not name the animal', l); ST.diary(q, T1.day, HB.now()); ST.diary(r, T1.day, HB.now());
+    made.forEach((e) => { const t = ST.text(e), l = txt(HB.draw('event ' + e.k, () => HB.UI.event(HB.A), () => { HB.V.arg = e.i; })); if (t === e.k || (e.k !== 'moment' && !ST.CATMAP[e.k]) || /undefined|NaN|null| ,|\.\.|  /.test(t)) bad(e.k + ' reads', t); if (e.x && ['barking', 'claim', 'claimdone', 'henskilled', 'pickedup'].indexOf(e.k) < 0 && !e.x.nn && l.indexOf(e.x.n) < 0) bad(e.k + ' does not name the animal', l); ST.diary(q, T1.day, HB.now()); ST.diary(r, T1.day, HB.now());
       const say = e.k !== 'pet' && e.k !== 'moment' ? W.catchSay({ kind: 'one', e: e, evs: [e], key: 'x' + e.i, head: '' }, HB.A) : null; if (e.k !== 'pet' && e.k !== 'moment' && !(say && say.text)) bad('Roger has nothing for ' + e.k); });
     T1.A.forEach((a) => { const f = () => HB.UI.animal(HB.A), s1 = HB.draw('animal ' + a.i, f, () => { HB.V.arg = a.i; HB.V.tab = 'now'; }); W.cache.clear(); if (s1 !== f()) bad('an animal page reads differently the second time', a.i); const s = ST.Faces.animal(a, 40); if (!/^<svg/.test(s) || /undefined|NaN/.test(s)) bad('no face for ' + a.n); if (!a.d && a.hh >= 0 && a.fx.fl && txt(s1).indexOf('failing') < 0) bad('a failing animal\u2019s page does not say so', txt(s1)); });
     HB.draw('animal gone', () => HB.UI.animal(HB.A), () => { HB.V.arg = 999999; });
@@ -3420,6 +3423,49 @@ ST.GUIDE.forEach((c, i) => draw('guide ' + c[0], () => UI.guide(A), () => { V.ar
     { const o = JSON.parse(ST.pack()); delete o.lan; o.A.forEach((x) => { delete x.lost; delete x.vv; }); o.v = 23; const U = ST.unpack(JSON.stringify(o)); if (!Array.isArray(U.lan) || U.A.some((x) => x.lost !== null || x.vv !== null)) bad('an older save misses the new fields'); for (let i = 0; i < 20; i++) ST.stepDay(); }
     console.log('S18-B: ' + a.n + ' got out and came back; ' + HB.drawn + ' screens.');
   } finally { Object.assign(ST, dice); ST.T = T0; ST.C = C0; W.cache.clear(); Z.clear(); }
+  if (ST.pack() !== before0) bad('the checks changed the town');
+}
+// S18-C (D55, D56): the town dog with its names, on the Town tab and its own page; one waiting at the shelter and the one who
+// comes for it; the officer, and what only you know about him; a bite, a claim and a fence; bad blood over a dog; an old save.
+{
+  const bad = (w, t) => { fails++; console.log('FAIL S18-C: ' + w + (t ? ': ' + String(t).slice(0, 260) : '')); }, W = ST.W, Z = ST.Z, X = ST.X, T0 = ST.T, C0 = ST.C, before0 = ST.pack();
+  const dice = { rnd: ST.rnd, ri: ST.ri, pick: ST.pick, ch: ST.ch }, txt = (h) => String(h).replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ');
+  try {
+    const T1 = ST.unpack(KIDS[7]); ST.TEST.tdog = 1e6; for (let i = 0; i < 120; i++) ST.stepDay(); ST.TEST.tdog = 0;
+    const td = ST.animal(T1.tdog), live = T1.live.map(P), hs = T1.H.filter((h) => !h.gone && h.pl >= 0 && ST.adults(h).length && T1.L[h.pl].k === 'home');
+    // A bite over a yard with no fence, a claim, hens, barking, and the fence.
+    const o = hs.find((h) => ST.petOf(h, 'dog')), dog = ST.petOf(o, 'dog'), ow = ST.adults(o)[0], kid = live.find((p) => p.hh !== o.i && ST.age(p, T1.day) > 7 && ST.age(p, T1.day) < 12 && ST.HH(p)), par = ST.adults(ST.HH(kid))[0], X0 = { n: dog.n, an: dog.i, sx: dog.sx };
+    const bite = ST.ev('dogbite', [ow.id, kid.id], { m: 3, h: 16, p: o.pl, c: [T1.foundEv], x: Object.assign({ how: 'bike', st: T1.L[o.pl].st, nf: 1 }, X0) }); par.why['grudge' + ow.id] = bite; ST.bump(par, ow, -90, -40); ST.raise('leash', bite, { fam: [ST.HH(kid).i, o.i], by: par.id, inc: 1 }); if (!T1.council.issues.some((i) => i.k === 'leash')) T1.flags.leash = T1.flags.leash || T1.day;
+    const cl = ST.ev('claim', [par.id, ow.id], { m: 1, c: [bite], x: Object.assign({ why: 'bite', amt: 240 }, X0) }), cs = X.caseOpen('claim', cl, ow.id, par.id, o.pl); cs.st = 'filed'; cs.def = ow.id; cs.amt = 240; T1.ei[cl].x.cs = cs.i;
+    const nb = hs.find((h) => h !== o && h.i !== kid.hh), q = ST.adults(nb)[0]; const hk = ST.ev('henskilled', [ow.id, q.id], { m: 2, p: nb.pl, c: [T1.foundEv], x: Object.assign({ c: 3, br: dog.br, mx: dog.mx }, X0) }); q.why['grudge' + ow.id] = hk; ST.bump(q, ow, -90, -40); ST.never(q, ow, 'hens', hk);
+    // One in a pen; the officer's own.
+    const c = T1.A.find((a) => !a.d && a.hh >= 0 && a.k === 'cat' && a.i !== dog.i), had = T1.H[c.hh], pu = ST.ev('pet', [ST.adults(had)[0] ? ST.adults(had)[0].id : ow.id], { m: 1, c: [T1.foundEv], x: { k: 'shelter', n: c.n, a: 'cat', an: c.i, sx: c.sx } }); X.anPen(c, pu); c.sh[0] -= 45;
+    let of = ST.dogOfficer(); const hall = T1.L.find((l) => l.k === 'hall'); if (!of) { of = live.find((p) => !p.job && ST.age(p, T1.day) > 30 && ST.age(p, T1.day) < 60 && p.hh !== o.i && ST.HH(p) && ST.HH(p).pl >= 0); hall.biz.staff.push(of.id); of.job = Object.assign({}, live.find((p) => p.job && T1.L[p.job.pl].k === 'hall' && p !== of).job, { role: 'animal control officer' }); }
+    const kb = T1.A.find((a) => !a.d && a.hh >= 0 && a.k === 'dog' && a.i !== dog.i && a.i !== T1.tdog && T1.H[a.hh] !== ST.HH(of)); X.anPen(kb, -1); X.anFetch(kb, ST.HH(of), of); kb.ev = ST.ev('tookhome', [of.id], { m: 2, c: [T1.foundEv], x: { s: 1, n: kb.n, a: 'dog', an: kb.i, sx: kb.sx, days: 62 } });
+    const HB = DA.harness(ST, T1, { quiet: true }), UI = HB.UI, A = HB.A, V = HB.V; W.use(A); W.cache.clear(); Z.clear(); const pk = ST.pack(); Object.keys(dice).forEach((k) => { ST[k] = () => { throw new Error('drawing rolled ST.' + k); }; });
+    if (!td || !td.nn || td.nn.length < 2) bad('no town dog with two names'); else {
+      const town = txt(HB.draw('townd', () => UI.more(A))); if (town.indexOf('The town dog: ' + td.nn.map((x) => x[0]).join(' / ')) < 0) bad('the Town tab does not name the town dog', (town.match(/The town dog.{0,160}/) || [town])[0]); td.nn.forEach((x) => { if (town.indexOf('says ' + ST.full(P(x[1]))) < 0) bad('nobody is said to call him ' + x[0]); });
+      if (!/Animals: \d+ dogs?/.test(town)) bad('no line about the animals under the people');
+      const pg = txt(HB.draw('townd2', () => UI.animal(A), () => { V.arg = td.i; })); if (!/The town dog/.test(pg)) bad('his own page does not say who he is', pg);
+      const life = Z.animalLife(T1, td).lines.map((x) => x.t).join(' '); if (life.indexOf(td.nn[1][0] + ' to ') < 0) bad('his life does not list the names', life); }
+    const an = txt(HB.draw('animals', () => UI.animals(A))); if (!/At the shelter in Milford/.test(an) || an.indexOf(c.n) < 0 || !/45 days now/.test(an)) bad('the shelter page', an); if (an.indexOf(kb.n) < 0 || !/never tells the hall/.test(an)) bad('nothing about the ones the officer kept', an.slice(-400));
+    if (W.animalNow(c) !== 'At the shelter in Milford, 45 days now') bad('the one in the pen', W.animalNow(c)); const cp = txt(HB.draw('penned', () => UI.animal(A), () => { V.arg = c.i; })); if (/animal gone|undefined|NaN/.test(cp)) bad('its page', cp);
+    if (!W.animalSecrets(kb).some((t) => /sixty days were up/.test(t)) || !W.keptBack(of).length) bad('the officer’s secret');
+    const hp = txt(HB.draw('hall', () => UI.place(A), () => { V.arg = hall.i; })); if (!/Bites on record/.test(hp) || !/no fence/.test(hp) || hp.indexOf(ST.full(of)) < 0) bad('the hall lists no bites, or no officer', [/Bites on record/.test(hp), hp.indexOf(ST.full(of)), hp.length, hp.slice(-150)].join(' ~ '));
+    const cp2 = txt(HB.draw('claim', () => UI.case(A), () => { V.arg = cs.i; })); if (!/Small claims/.test(cp2) || !/Asked for \$\d/.test(cp2) || /jury|did it|police think/i.test(cp2)) bad('the claim’s page', cp2);
+    const g = [par, q].map((p) => (W.grudges(p).find((x) => x.id === ow.id) || { plain: 'none' }).plain); if (!/over a dog that bit/.test(g[0]) || !/over a dog and three dead hens/.test(g[1])) bad('bad blood over a dog', g.join(' | '));
+    const bb = txt(HB.draw('bb', () => UI.badblood(A))); if (!/over a dog/.test(bb)) bad('the Bad blood page', bb.slice(0, 300));
+    if (ST.pack() !== pk) bad('drawing changed the town');
+    Object.assign(ST, dice);
+    // The day he dies: the names, the minutes, and Roger.
+    if (td && td.nn) { td.fx.life = T1.day; let n = 0; while (T1.tdog >= 0 && n++ < 40) ST.stepDay(); const e = T1.E.filter((x) => x.k === 'towndogdied').pop(); W.use(A); W.cache.clear(); if (!e || e.m !== 3 || e.x.nn.length !== td.nn.length || !/Nobody agrees what h(is|er) name was/.test(ST.text(e))) bad('the town dog’s last day', e ? ST.text(e) : 'none'); else { const r = W.catchSay({ kind: 'one', e: e }); if (!r || !/was everybody’s dog/.test(r.text)) bad('Roger on the town dog', r && r.text); if (!/The last town dog/.test(txt(UI.townDog(A)))) bad('the Town tab forgets him'); if (!T1.E.some((x) => x.k === 'argue' && x.c && x.c.indexOf(e.i) >= 0)) bad('nobody argued about the name'); } }
+    { const se = T1.ei[ST.ev('shelterend', [of.id], { m: 1, c: [T1.foundEv], x: { s: 1, n: 'Rex', a: 'dog', an: c.i, sx: 'm', days: 61 } })]; const hard = ST.text(se), ad = ST.adult; if (!/put him down/.test(hard)) bad('the plain line', hard); const soft = ST.TXTSOFT.shelterend(se); if (/put|down|kill/.test(soft) || !W.hushRoger(se)) bad('the soft line', soft); }
+    // Within months the claim is heard, or dropped.
+    ST.todo(T1.day + 1, 'claim', { cs: cs.i, ev: bite }); ST.stepDay(); ST.stepDay(); if (cs.st !== 'closed') bad('the claim is still open');
+    // An older save: every field is there, and one more place at the hall.
+    { const s = JSON.parse(ST.pack()); delete s.tdog; s.A.forEach((x) => { delete x.sh; delete x.nn; delete x.cp; }); s.v = 23; const U = ST.unpack(JSON.stringify(s)); if (U.tdog !== -1 || U.A.some((x) => x.sh !== null || x.nn !== null || x.cp !== null)) bad('an older save misses the new fields'); for (let i = 0; i < 40; i++) ST.stepDay(); }
+    console.log('S18-C: ' + (td && td.nn ? td.nn.map((x) => x[0]).join(' / ') : 'no town dog') + '; ' + HB.drawn + ' screens.');
+  } finally { ST.TEST.tdog = 0; Object.assign(ST, dice); ST.T = T0; ST.C = C0; W.cache.clear(); Z.clear(); }
   if (ST.pack() !== before0) bad('the checks changed the town');
 }
 // S13-C (D46, D47, D49): the walk, on the dog's page, the person's and the Map; an animal that helps; the dog that keeps

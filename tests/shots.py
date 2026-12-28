@@ -204,7 +204,7 @@ try:
         for key in ['vfd', 'coffee', 'league']:
             if x[key] is not None: act('group', x[key]); shot('deep-group-' + key, True)
         if x['cs'] is not None: act('case', x['cs']); shot('deep-case', True)
-        act('go', 'legends'); shot('deep-legends', True); act('go', 'sayings'); shot('deep-sayings', True)
+        act('go', 'legends'); shot('deep-legends', True); act('go', 'sayings'); shot('deep-sayings', True); act('go', 'animals'); shot('deep-animals', True)
         act('go', 'milford'); shot('deep-milford', True)
         act('wheel', 'map'); act('mz'); shot('deep-map-wide'); act('mz')
         act('go', 'settings'); act('reset'); shot('reset-sheet'); act('closesheet')

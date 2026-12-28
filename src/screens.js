@@ -55,7 +55,7 @@
   // The "?" in a screen's header opens the guide's chapter about that screen. Chapters are found by title.
   const HELP = { town: 'Today', weather: 'Today', coming: 'Today', catch: 'Catching up', people: 'People', person: 'One person, in full', event: 'Why things happen',
     talk: 'Listening in', rumor: 'Listening in', diary: 'Diaries', map: 'The map and places', place: 'The map and places', hh: 'The map and places', history: 'The map and places', biz: 'Money',
-    case: 'Crime and justice', group: 'Circles and clubs', groups: 'Circles and clubs', legends: 'Legends and traditions', sayings: 'Legends and traditions', milford: 'The town next door', paper: 'The paper and the archive',
+    case: 'Crime and justice', group: 'Circles and clubs', groups: 'Circles and clubs', legends: 'Legends and traditions', animals: 'Pets', sayings: 'Legends and traditions', milford: 'The town next door', paper: 'The paper and the archive',
     year: 'The paper and the archive', search: 'The paper and the archive', families: 'The paper and the archive', family: 'The paper and the archive', records: 'The paper and the archive',
     recap: 'The paper and the archive', secrets: 'Secrets and bad blood', badblood: 'Secrets and bad blood', threads: 'The paper and the archive', more: 'Getting around', time: 'Time', lapse: 'Time', whatif: 'Time',
     skipping: 'Time', deck: 'Meet the town', hello: 'Meet the town', notify: 'Alerts', settings: 'Settings and resetting', notes: 'Today' };
@@ -451,6 +451,8 @@
           // (S5-C, R66: an issue an incident brought up says what happened, and the families it set against each other.)
           const why = inc ? btn('event', inc.i, 'kv', '<span>Raised after</span><b>' + esc(ST.W.headline(inc)) + '</b>', k + ': what brought it up') + (fam[0] ? kv('For it', esc(fam[0])) : '') + (fam[1] ? kv('Against it', esc(fam[1])) : '') : ''; // (which family is on which side, S5 review)
           return (i.last > 0 && T.ei[i.last] ? btn('event', i.last, 'kv', '<span>' + k + '</span><b>' + v + '</b>', k + ': the vote that sank it') : i.ev > 0 && T.ei[i.ev] && !inc ? btn('event', i.ev, 'kv', '<span>' + k + '</span><b>' + v + '</b>', k + ': how it came up') : kv(k, v)) + why; }).join('') + '<p class="hint" style="padding:0">The council meets the first Monday of the month at 7.</p></div>' : '<div class="note">Nothing waiting for a vote.</div>';
+        if (T.flags.leash || cn.issues.some((i) => i.k === 'leash')) h += UI.bitesCard(A);
+        h += UI.officerCard(A);
         h += UI.splitCard(A) + UI.mindsCard(A, ST.openQs ? ST.openQs(T) : [], now.day - 400, now.day) + UI.raceCard(A) + UI.wantedCard(A);
         const done = Object.keys(T.flags).filter((k) => D.ISSUES[k] && T.ei[T.flags[k]]);
         if (done.length) h += shead('In force') + '<div class="chips">' + done.map((k) => btn('event', T.flags[k], 'chip', esc(ST.issueW(Object.assign({}, T.ei[T.flags[k]].x, { k: k })).replace(/^(a|an|the) /, '').replace(/^./, (c) => c.toUpperCase())))).join('') + '</div>';

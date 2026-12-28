@@ -1086,7 +1086,7 @@
   function budget(ptax) {
     const T = ST.T, B = T.bud; let pub = 0, biz = 0;
     let tax = 0; const hall = find('hall');
-    T.L.forEach((l) => { if (!l.biz) return; if (l.biz.pub) { const ns = l.ppr ? l.biz.staff.filter((i) => ST.townPaid(P(i))).length : l.biz.staff.length; if (l.gr !== 1 && l.k !== 'paper') pub += ns; /* (Grace Baptist pays its own pastor, S9-A; the Ledger its own two, S11-B) */ X.dbAdd(l, 's', l.biz.staff.length, 'o', ns * 3000 * 0.12); } else if (!l.biz.closed) { biz++; if (l.k === 'mill') { const t = l.biz.staff.length * 50 * B.rate; ST.mv('in', null, 't', null, t, 'milltax'); tax += t; } else { const t = 150 * B.rate; ST.mv('b', l, 't', null, t, 'shoptax'); X.dbAdd(l, 'o', t); tax += t; } } });
+    T.L.forEach((l) => { if (!l.biz) return; if (l.biz.pub) { const ns = l.ppr ? l.biz.staff.filter((i) => ST.townPaid(P(i))).length : l.biz.staff.length - (l.k === 'hall' && ST.dogOfficer() ? 1 : 0); /* (S18-C: the county pays for the animal officer) */ if (l.gr !== 1 && l.k !== 'paper') pub += ns; /* (Grace Baptist pays its own pastor, S9-A; the Ledger its own two, S11-B) */ X.dbAdd(l, 's', l.biz.staff.length, 'o', ns * 3000 * 0.12); } else if (!l.biz.closed) { biz++; if (l.k === 'mill') { const t = l.biz.staff.length * 50 * B.rate; ST.mv('in', null, 't', null, t, 'milltax'); tax += t; } else { const t = 150 * B.rate; ST.mv('b', l, 't', null, t, 'shoptax'); X.dbAdd(l, 'o', t); tax += t; } } });
     const out = pub * 3000 * 0.12 + 2100;
     // The town hall's book (S1.5-B, D111): the taxes in (the property tax goes in as each household pays it, X.hhMonth), the running costs out;
     // every town office's own pay out is in its own book above.
@@ -1113,7 +1113,7 @@
     if (B.cash > 45000 && B.cut > 0 && ch(0.5)) {
       // Money is back: the job that was cut comes back, the police first. B.cl lists what was cut, oldest first.
       // A town saved before that list was kept looks for whatever is below its usual size instead.
-      const cl = B.cl = B.cl || [], full = { police: T.flags.deputy ? 3 : 2, hall: 3, library: 1 };
+      const cl = B.cl = B.cl || [], full = { police: T.flags.deputy ? 3 : 2, hall: 4, library: 1 };
       const k = cl.indexOf('police') >= 0 ? 'police' : cl.length ? cl[cl.length - 1] : ['police', 'hall', 'library'].filter((x) => find(x) && find(x).biz.cap < full[x])[0];
       const pl = k ? find(k) : null;
       if (k && cl.indexOf(k) >= 0) cl.splice(cl.lastIndexOf(k), 1);

@@ -6,7 +6,7 @@
   const his = (p) => ST.pro(p, 'his'), him = (p) => ST.pro(p, 'him'), he = (p) => ST.pro(p, 'he');
   const ord = (n) => n + (n % 10 === 1 && n !== 11 ? 'st' : n % 10 === 2 && n !== 12 ? 'nd' : n % 10 === 3 && n !== 13 ? 'rd' : 'th');
   const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
-  const CRIME = { theft: 'theft', burglary: 'burglary', arson: 'arson', cook: 'making drugs', assault: 'assault' }, CASE = { theft: 'missing money', burglary: 'break-in', arson: 'fire', cook: 'trailer fire', assault: 'assault' };
+  const CRIME = { theft: 'theft', burglary: 'burglary', arson: 'arson', cook: 'making drugs', assault: 'assault', claim: 'small claim' }, CASE = { theft: 'missing money', burglary: 'break-in', arson: 'fire', cook: 'trailer fire', assault: 'assault', claim: 'small claim' };
   ST.CRIME = CRIME; ST.CASEWORD = CASE;
   const said = (e) => { const b = P(e.w[1]); return D.SAID[e.x.sd].replace(/\{1f\}/g, b.fn).replace(/\{1his\}/g, his(b)).replace(/\{1he\}/g, he(b)); };
   ST.saidLine = (e) => (e.x && e.x.sd != null && P(e.w[0]) ? P(e.w[0]).fn + ' ' + said(e) + '.' : '');
@@ -182,6 +182,29 @@
     fourth: () => 'The Fourth of July went off with a bang, and went on until midnight.'
   });
   Object.assign(CAT, { vetbill: 'money', lostdog: 'family', founddog: 'family', tstorm: 'weather', fourth: 'town' });
+  // Bad blood over a dog, the shelter in Milford, the officer and the town dog (S18-C, D55, D56).
+  ST.acoW = (d) => (ST.year(d) < 1980 ? 'dog warden' : 'animal control officer');
+  const overW = (x) => (x.why === 'hens' ? 'the hens' : 'the dog bite'), nnW = (x) => list(x.nn.map((r) => r[0]));
+  Object.assign(TXT, {
+    dogbite: (e, F) => {
+      const x = e.x || {}, o = F.p(e.w[0]) + '’s dog' + (x.n ? ', ' + x.n + ',' : ''), k = P(e.w[1]), him = k ? ST.pro(k, 'him') : 'them';
+      return (x.how === 'bike' ? o + ' went after ' + F.p(e.w[1]) + '’s bike on ' + x.st + ' and bit ' + him + '.' : o + ' bit ' + F.p(e.w[1]) + (x.how === 'walk' ? ' out on the walk, on ' + x.st + '.' : '.')) + (x.nf ? ' There was no fence.' : '')
+        + (x.sorry ? ' ' + F.f(e.w[0]) + ' paid the doctor.' : '') + (x.of != null && P(x.of) ? ' ' + F.p(x.of) + ', the ' + ST.acoW(e.d) + ', wrote it up.' : '');
+    },
+    barking: (e, F) => { const x = e.x, of = e.w.length > 2 && P(e.w[2]) ? ' ' + F.p(e.w[2]) + ', the ' + ST.acoW(e.d) + ', drove out to have a word.' : ''; return F.p(e.w[0]) + ' called about the ' + ST.plural(x.ln) + '’ dog' + (x.t > 1 ? ' again.' : ', ' + x.n + ', barking half the night.') + (x.t === 3 ? ' That makes three times.' + of : ''); },
+    henskilled: (e, F) => { const x = e.x; return F.p(e.w[0]) + '’s ' + ST.D.BREEDS[x.br][0] + ' killed ' + numS(x.c) + ' of ' + F.p(e.w[1]) + '’s hens. ' + F.f(e.w[0]) + (x.sorry ? ' paid for them.' : ' never said a word about it.'); },
+    claim: (e, F) => F.p(e.w[0]) + ' took ' + F.p(e.w[1]) + ' to small claims court over ' + overW(e.x) + ', for ' + ST.cash(e.x.amt, e.d) + '.',
+    claimdone: (e, F) => { const x = e.x; return x.won ? 'The judge in Cedar Ridge heard both sides about ' + overW(x) + '. ' + F.p(e.w[1]) + ' owes ' + F.p(e.w[0]) + ' ' + ST.cash(x.amt, e.d) + (x.pd >= x.amt ? ', and paid it.' : x.pd > 0 ? ', and could pay ' + ST.cash(x.pd, e.d) + ' of it.' : ', and doesn’t have it.') : 'The judge in Cedar Ridge heard both sides about ' + overW(x) + ', and ' + F.p(e.w[1]) + ' owes ' + F.p(e.w[0]) + ' nothing.'; },
+    fenced: (e, F) => F.p(e.w[0]) + ' put up a fence on ' + e.x.st + '. ' + e.x.n + ' stays behind it now.',
+    pickedup: (e, F) => F.p(e.w[0]) + ', the ' + ST.acoW(e.d) + ', caught a stray dog and drove ' + ST.apro(e.x, 'him') + ' to the shelter in Milford.' + (e.w.length > 1 ? ' ' + F.p(e.w[1]) + ' saw it, and isn’t speaking to ' + (P(e.w[0]) ? ST.pro(P(e.w[0]), 'him') : 'them') + '.' : ''),
+    pethome: (e, F) => F.p(e.w[0]) + ' took ' + e.x.n + ' home from the shelter.' + (e.x.days > 20 ? ' ' + ST.apro(e.x, 'He') + ' had been there ' + e.x.days + ' days.' : ''),
+    shelterend: (e) => 'Nobody came to the shelter in Milford for ' + e.x.n + ', the ' + e.x.a + '. After ' + e.x.days + ' days they put ' + ST.apro(e.x, 'him') + ' down.',
+    tookhome: (e, F) => 'Nobody came for ' + e.x.n + ', the ' + e.x.a + ', and the time at the shelter was up. ' + F.p(e.w[0]) + ' took ' + ST.apro(e.x, 'him') + ' home and told nobody.',
+    towndog: (e) => 'A stray has been hanging around Main St. Everybody calls ' + ST.apro(e.x, 'him') + ' something different' + (e.x.nn.length > 1 ? ': ' + nnW(e.x) : '') + '.',
+    towndogdied: (e) => 'The town dog died. ' + (e.x.nn.length > 1 ? 'Nobody agrees what ' + ST.apro(e.x, 'his') + ' name was. The council minutes say ' + e.x.on + '.' : 'Everybody called ' + ST.apro(e.x, 'him') + ' ' + e.x.n + '.')
+  });
+  Object.assign(CAT, { dogbite: 'trouble', barking: 'trouble', henskilled: 'trouble', claim: 'trouble', claimdone: 'trouble', fenced: 'family', pickedup: 'town', pethome: 'family', shelterend: 'loss', tookhome: 'family', towndog: 'town', towndogdied: 'town' });
+  ST.TXTSOFT.shelterend = (e) => 'Nobody came to the shelter in Milford for ' + e.x.n + ', the ' + e.x.a + '.';
   ST.TXTSOFT.pupsgone = (e, F) => F.p(e.w[0]) + ' got rid of ' + e.x.n + '’s ' + PUPS(e.x.a, 2) + '. Nobody asked where they went.';
   // The walk (D46), an animal that helped, and the dog that knows (D47), and a cat with two homes (D49): S13-C.
   Object.assign(TXT, {
@@ -520,7 +543,6 @@
     trip: (e, F) => (e.w.length > 1 ? F.p(e.w[0]) + ' and ' + F.p(e.w[1]) : F.p(e.w[0])) + ' went to ' + ((e.x && e.x.to) || 'the lake') + ' for shutdown week.',
     hens: (e, F) => F.p(e.w[0]) + ' got a few laying hens, and a rooster.',
     rooster: (e, F) => F.p(e.w[0]) + '’s rooster woke ' + F.p(e.w[1]) + ' at five in the morning again.',
-    dogbite: (e, F) => F.p(e.w[0]) + '’s dog' + (e.x && e.x.n ? ', ' + e.x.n + ',' : '') + ' bit ' + F.p(e.w[1]) + '.',
     truckclip: (e, F) => 'A mill truck clipped ' + F.p(e.w[0]) + '’s bike on Mill Rd.' + (e.x && e.x.hurt ? ' ' + F.f(e.w[0]) + ' broke an arm.' : ' ' + F.f(e.w[0]) + ' walked away with scrapes.'),
     sidewalkfall: (e, F) => F.p(e.w[0]) + ' fell on the broken sidewalk on ' + ((e.x && e.x.st) || 'the street') + ' and broke a wrist.',
     recall: (e, F) => (e.x && e.x.out ? 'The town voted ' + (e.x.mayor ? 'Mayor ' : '') + F.p(e.w[0]) + ' out, ' + e.x.yes + ' to ' + e.x.no + '.' : F.p(e.w[0]) + ' kept ' + ST.pro(P(e.w[0]), 'his') + ' seat. The recall failed, ' + e.x.no + ' to ' + e.x.yes + '.')
@@ -945,7 +967,7 @@
   ST.edTitle = (e) => { const a = e.x.n < 3 && (e.x.v || 0) !== (e.x.n === 2 ? 1 : 0) ? D.EDALT[e.x.k] : null, r = D.EDTITLE[e.x.k]; return a ? a[e.x.sd > 0 ? 0 : 1] : r ? r[(e.x.sd > 0 ? 0 : 1) + (e.x.n >= 3 ? 2 : 0)] : 'A word on ' + isT(e.x); };
   const GTOPIC = {
     promoted: (q) => q + ' and that promotion', vote: (q, g) => 'how ' + q + ' voted' + (g && g.k === 'vote' ? ' on ' + isT(g.x) : ''), millfight: (q) => q + ' and the fight at the mill', evicted: (q) => 'being put out of a house by ' + q,
-    dogbite: (q) => q + ' and the dog bite', rooster: (q) => q + ' and that rooster', truckclip: (q) => q + ' and the trucks on Main', crossed: (q) => q + ' and the picket line', plowedlast: (q) => q + ' and the snowplow', farmsold: (q) => q + ' and the farm that was sold'
+    dogbite: (q) => q + ' and the dog bite', barking: (q) => q + ' and that dog', henskilled: (q) => q + ' and the hens', rooster: (q) => q + ' and that rooster', truckclip: (q) => q + ' and the trucks on Main', crossed: (q) => q + ' and the picket line', plowedlast: (q) => q + ' and the snowplow', farmsold: (q) => q + ' and the farm that was sold'
   };
   const PRINTW = { theft: (q) => q + ' had been stealing', arson: (q) => q + ' had set a fire', windfall: (q) => q + ' had come into a lot of money' };
   Object.assign(TXT, {
@@ -1463,7 +1485,16 @@
     firstdeer: (e, p) => (mine(e, p) ? 'Got my first deer. ' + nm1(e.x && e.x.rf != null && P(e.x.rf) ? e.x.rf : e.w[1]) + ' would have been proud.' : e.w[1] === p.id ? nm1(e.w[0]) + ' got a first deer today. I didn’t say much. Didn’t have to.' : ''),
     huntaccident: (e, p) => (mine(e, p) ? 'I keep hearing the shot.' : e.w[1] === p.id ? 'I thought it was a deer. I will never stop seeing it.' : ''),
     trip: (e, p) => (e.w.indexOf(p.id) >= 0 ? 'A week at ' + ((e.x && e.x.to) || 'the lake') + '. Nobody said the word mill once.' : ''),
-    dogbite: (e, p) => (mine(e, p) ? 'The dog bit the neighbor’s kid. I don’t know what got into him.' : e.w[1] === p.id ? 'The dog next door bit me. I’m scared to go in the yard now.' : ''),
+    dogbite: (e, p) => (mine(e, p) ? (e.x && e.x.n ? e.x.n : 'The dog') + ' bit ' + (P(e.w[1]) ? P(e.w[1]).fn : 'a kid') + '. I don’t know what got into ' + (e.x && e.x.sx ? ST.apro(e.x, 'him') : 'that dog') + '.' : e.w[1] === p.id ? (e.x && e.x.how === 'bike' ? 'A dog got me off my bike. I’m going the long way around from now on.' : e.x && e.x.how === 'walk' ? 'A dog bit me today, over by the park.' : 'The dog next door bit me. I’m scared to go in the yard now.') : ''),
+    barking: (e, p) => (e.w[0] === p.id ? 'That dog again. I lay there and counted. Then I called.' : e.w[1] === p.id ? 'Somebody called the town about ' + e.x.n + '. They could have come to the door.' : ''),
+    henskilled: (e, p) => (e.w[0] === p.id ? (e.x.sorry ? 'Paid for the hens. It doesn’t bring back a hen.' : e.x.n + ' got into the hens next door. I haven’t said anything yet.') : e.w[1] === p.id ? 'Went out for eggs this morning. Feathers everywhere.' : ''),
+    claim: (e, p) => (e.w[0] === p.id ? 'Filed the papers. If they won’t say sorry, they can say it to a judge.' : e.w[1] === p.id ? 'Got a letter from the court. Over a dog.' : ''),
+    fenced: (e) => 'Post holes all day. ' + e.x.n + ' watched me the whole time.',
+    pickedup: (e, p) => (e.w[0] === p.id ? 'Caught that stray today. A kid watched me do it. Nobody ever waves at this truck.' : 'The dog catcher got him. He looked right at me out the back window.'),
+    pethome: (e) => 'Drove to Milford and came back with ' + e.x.n + '. ' + ST.apro(e.x, 'He') + ' slept the whole way.',
+    tookhome: (e) => 'I can’t do it to the old ones. ' + e.x.n + ' is asleep by the stove. The form says otherwise.',
+    towndog: (e, p) => { const r = e.x.nn.find((q) => q[1] === p.id); return r ? 'Saw ' + r[0] + ' outside the diner again. ' + ST.apro(e.x, 'He') + ' knows ' + ST.apro(e.x, 'his') + ' name when I say it. The others have it wrong.' : ''; },
+    towndogdied: (e, p) => { const r = e.x.nn.find((q) => q[1] === p.id); return (r ? r[0] : 'The dog downtown') + ' died. I still had half a sandwich for ' + ST.apro(e.x, 'him') + ' in my pocket.'; },
     rooster: (e, p) => (e.w[1] === p.id ? 'That rooster again. Five in the morning. Every morning.' : ''),
     truckclip: (e, p) => (mine(e, p) ? 'A truck from the mill hit my bike. It didn’t even stop.' : ''),
     sidewalkfall: (e, p) => (mine(e, p) ? 'Tripped on the sidewalk out front. The town has been saying it would fix it for years.' : ''),
@@ -1959,7 +1990,7 @@
       if (p.preg && !p.preg.told) out.babies.push(p);
       if (p.low) out.low.push(p);
     });
-    (T.cases || []).forEach((c) => { if (c.cu == null || c.cu < 0 || !P(c.cu) || c.fixed || c.k === 'assault') return; /* (S8-C: everyone knows whose door it was) */ if (c.st === 'open' || c.st === 'cold' || c.st === 'trial' || c.wrong || (c.verdict === 0 && c.def === c.cu)) out.cases.push(c); });
+    (T.cases || []).forEach((c) => { if (c.cu == null || c.cu < 0 || !P(c.cu) || c.fixed || c.k === 'assault' || c.k === 'claim') return; /* (S8-C: everyone knows whose door it was) */ if (c.st === 'open' || c.st === 'cold' || c.st === 'trial' || c.wrong || (c.verdict === 0 && c.def === c.cu)) out.cases.push(c); });
     out.cases.reverse();
     // Wills that cut someone out, or pass over the husband or wife and the children, come first.
     const odd = (p) => (p.will.c.length ? 2 : 0) + (p.will.m !== p.sp && p.kids.indexOf(p.will.m) < 0 ? 1 : 0);

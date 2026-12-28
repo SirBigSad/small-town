@@ -226,12 +226,12 @@
     clinic: { roles: ['doctor', 'nurse', 'receptionist'] },
     police: { roles: ['police chief', 'deputy'] },
     church: { roles: ['pastor', 'secretary'] },
-    hall: { roles: ['town clerk', 'road crew', 'road crew'] },
+    hall: { roles: ['town clerk', 'road crew', 'road crew', 'animal control officer'] },
     library: { roles: ['librarian'] },
     bank: { roles: ['bank manager', 'teller', 'teller'] },
     paper: { roles: ['editor', 'reporter'] } // (S11-B, R80: the Ledger pays its own two, never the town: ST.townPaid)
   };
-  D.WAGE = { owner: 2000, 'line worker': 2600, machinist: 3100, foreman: 3700, 'office clerk': 2400, cook: 2000, server: 1700, bartender: 1900, cashier: 1700, stocker: 1700, butcher: 2400, clerk: 1800, plumber: 2600, groomer: 1700, vet: 4500, 'vet tech': 1900, roofer: 2300, mechanic: 2600, farmhand: 1900, baker: 1900, 'counter help': 1600, stylist: 1900, driver: 1600, barista: 1600, loader: 1800, 'pharmacy tech': 2500, 'desk clerk': 1700, housekeeper: 1600, principal: 4200, teacher: 3200, coach: 3300, janitor: 2100, doctor: 7000, nurse: 3400, receptionist: 2000, 'police chief': 4000, deputy: 3000, pastor: 2500, secretary: 1900, 'town clerk': 2600, 'road crew': 2500, librarian: 2300, 'bank manager': 4500, teller: 2200, editor: 2600, reporter: 2100, 'summer help': 240 };
+  D.WAGE = { owner: 2000, 'animal control officer': 2100, 'dog warden': 2100, 'line worker': 2600, machinist: 3100, foreman: 3700, 'office clerk': 2400, cook: 2000, server: 1700, bartender: 1900, cashier: 1700, stocker: 1700, butcher: 2400, clerk: 1800, plumber: 2600, groomer: 1700, vet: 4500, 'vet tech': 1900, roofer: 2300, mechanic: 2600, farmhand: 1900, baker: 1900, 'counter help': 1600, stylist: 1900, driver: 1600, barista: 1600, loader: 1800, 'pharmacy tech': 2500, 'desk clerk': 1700, housekeeper: 1600, principal: 4200, teacher: 3200, coach: 3300, janitor: 2100, doctor: 7000, nurse: 3400, receptionist: 2000, 'police chief': 4000, deputy: 3000, pastor: 2500, secretary: 1900, 'town clerk': 2600, 'road crew': 2500, librarian: 2300, 'bank manager': 4500, teller: 2200, editor: 2600, reporter: 2100, 'summer help': 240 };
   D.COLLEGE = { doctor: 1, teacher: 1, principal: 1, pastor: 1, nurse: 1, 'bank manager': 1, coach: 1, librarian: 1, vet: 1 };
 
   D.DEATHS_OLD = ['a heart attack', 'cancer', 'a stroke', 'pneumonia', 'heart failure', 'in their sleep'];
@@ -253,7 +253,7 @@
   D.SPOTS = [['the bend on the county road', 'county', { ice: 1.5, night: 1.3 }], ['the creek bridge', 'creek', { ice: 2 }], ['Route 9 by the feed store', 'route9', { drunk: 1.4 }],
     ['Main and Church', 'main', {}], ['the gravel pit road', 'pit', { night: 1.5, teen: 2 }], ['Mill Rd by the mill gate', 'mill', { shift: 3 }]];
   // Things that only exist from a certain year (I36): job titles [from, the word before], places people commute to.
-  D.ROLEFROM = { barista: [1995, 'counter help'] };
+  D.ROLEFROM = { barista: [1995, 'counter help'], 'animal control officer': [1980, 'dog warden'] };
   // Little things (S1.5-D, D12): the lists ST.lt (sim13.js) picks from, each by a hash of the town's seed, the person and
   // the day of the last reason for that fact (a heart condition turns the coffee to decaf and the eggs to egg whites;
   // arthritis or a hurt hand makes the handwriting shaky). Words as the screens show them.
@@ -421,7 +421,7 @@
   // strong word for the mild one (longest first), and the kinds in D.SOFT use their soft line (ST.TXTSOFT, view.js).
   // Display only: the simulation never reads either.
   D.STRONG = [['goddamn', 'gosh-darn'], ['damned', 'darned'], ['damn', 'darn'], ['hell', 'heck'], ['bastard', 'so-and-so']];
-  D.SOFT = { pupsgone: 1, affair: 1, confront: 1, hardhouse: 1, assault: 1, overdose: 1, cook: 1 };
+  D.SOFT = { pupsgone: 1, shelterend: 1, affair: 1, confront: 1, hardhouse: 1, assault: 1, overdose: 1, cook: 1 };
   // With it off, an affair is a romance everywhere else too (a chip, a tie, a secret's name): W.adult swaps these after
   // the strong words.
   D.SOFTWORDS = [['an affair', 'a romance'], ['affairs', 'romances'], ['affair', 'romance'], ['an overdose', 'the pills'], ['overdoses', 'deaths from pills'], ['overdose', 'pills'], ['meth', 'drugs'], ['guilty of assault', 'guilty after trouble at home'], ['charged with assault', 'charged after trouble at home'], ['assault', 'trouble at home']];
@@ -445,7 +445,7 @@
   D.OLDFENDER = ['the mailbox at the post office', 'the front of the diner, in the wrong gear', 'the bank’s flower bed', 'the parking meter on Main St', 'the garage door'];
   D.TEENPREG = { expecting: 1, toldparents: 1, leftschool: 1, adoptedout: 1, grandmaraised: 1, boyleft: 1, engaged: 1 };
   D.SEXW = ['sex', 'sexy', 'sexual', 'sexually', 'slept with', 'sleep with', 'sleeping with', 'sleeps with', 'slept together', 'sleeping together', 'in bed with', 'went to bed', 'made love', 'making love', 'lover', 'lovers', 'naked', 'undressed', 'nude', 'virgin', 'virginity', 'condom', 'hooked up', 'hooking up', 'fooling around', 'fooled around', 'made out', 'making out', 'one-night stand', 'seduced', 'seduce', 'intimate', 'knocked up', 'back seat', 'in trouble with a boy', 'slut', 'whore'];
-  D.AFTERDEATH = { nevertold: 1, /* what they never got to say, or to hear (S17-C) */ litter: 1, pupto: 1, rehomed: 1, walkedback: 1, vetbill: 1, lostdog: 1, founddog: 1, /* an animal’s story names whoever had it (S18-A) */ predcheck: 1, /* what somebody said once, looked up after they are gone (S17-B) */ toolate: 1, closedfor: 1, notthesame: 1, saidorder: 1, pet: 1, pining: 1, putdown: 1, diedold: 1, named: 1, honored: 1, lastwitness: 1, // (S11-A: a bend, a ball field, the last who saw it)
+  D.AFTERDEATH = { towndog: 1, towndogdied: 1, barking: 1, /* whose animal it was (S18-C) */ nevertold: 1, /* what they never got to say, or to hear (S17-C) */ litter: 1, pupto: 1, rehomed: 1, walkedback: 1, vetbill: 1, lostdog: 1, founddog: 1, /* an animal’s story names whoever had it (S18-A) */ predcheck: 1, /* what somebody said once, looked up after they are gone (S17-B) */ toolate: 1, closedfor: 1, notthesame: 1, saidorder: 1, pet: 1, pining: 1, putdown: 1, diedold: 1, named: 1, honored: 1, lastwitness: 1, // (S11-A: a bend, a ball field, the last who saw it)
     adopted: 1, bench: 1, memorial: 1, // (S10-A: a name on a bench, a name on the stone)
     funeral: 1, // the burial, a few days after
     will: 1, inherit: 1, heirloom: 1, homeplace: 1, // what they leave behind
@@ -539,8 +539,8 @@
       split: 'divorce separated breakup calledoff reunited',
       date: 'dating engaged',
       wed: 'wedding engaged wedanniv',
-      family: 'birth adoption returned cameback left arrived graduated reunion movedin fairqueen homeplace fair',
-      trouble: 'fight burglary charged verdict jailed released dui feud tablefight argue dogbite rooster outburst fire spotted fender truckclip',
+      family: 'birth adoption returned cameback left arrived graduated reunion movedin fairqueen homeplace fair towndog towndogdied',
+      trouble: 'fight burglary charged verdict jailed released dui feud tablefight argue dogbite rooster barking henskilled claim outburst fire spotted fender truckclip',
       weather: 'flood recordwx outage blizzard heatwave drought tornado snowday icestorm fishkill wellsdry creeklow dryend'
     };
     // (An engagement is news for the salon and for the bar; a county race is politics first.)
@@ -602,7 +602,7 @@
   // insult: the two sides of an argument that got personal; clash: the last thing two people argued about (sim14.js p.rf).
   D.FADE = {
     betrayed: [0, -1, 0], evicted: [0, -1, 0], killing: [0, -1, -1], confront: [0, -1, 0], confess: [0, -1, 1], words: [0.5, -1, -1], insult: [2, -1, -1], clash: [8, -1, -1],
-    argue: [0.5, -1, -1], fight: [8, -1, -1], feud: [25, -1, -1], tablefight: [4, -1, -1], slander: [6, -1, 0], unpaid: [10, -1, 0], brokeword: [8, -1, 1], passedover: [6, -1, 0], dogbite: [4, -1, 1], rooster: [1, -1, 1],
+    argue: [0.5, -1, -1], fight: [8, -1, -1], feud: [25, -1, -1], tablefight: [4, -1, -1], slander: [6, -1, 0], unpaid: [10, -1, 0], brokeword: [8, -1, 1], passedover: [6, -1, 0], dogbite: [4, -1, 1], rooster: [1, -1, 1], barking: [2, -1, 0], henskilled: [5, -1, 1], claim: [3, -1, 1],
     masksfight: [4, -1, -1], divorce: [15, -1, -1], plowedlast: [3, -1, 0], accused: [6, -1, 0], breakup: [2, -1, -1],
     favor: [1, 1, 1], help: [3, 1, 1], welcomed: [5, 1, 1], confided: [6, 1, 0], covered: [8, 1, 1], rescue: [0, 1, 1], sponsor: [12, 1, 0], peace: [8, 1, -1], wedding: [0, 1, -1], checked: [10, 1, 1], reunited: [10, 1, -1],
     cameback: [10, 1, 0], defend: [5, 1, 1], walkfriends: [6, 1, -1], casserole: [2, 1, 1], soup: [1, 1, 1], repaid: [3, 1, 0], meals: [5, 1, 0], caring: [10, 1, 0], worldpeace: [8, 1, -1]

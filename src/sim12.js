@@ -1082,7 +1082,7 @@
   // A few people with a temper or fixed ways are looked at each month: an answer to an editorial, a question before the
   // council or one just decided the other way, or a grudge over something everybody saw. The editor prints it (x.pr 1) or
   // it stays in a drawer (x.pr 0, x.s 1: only you know).
-  const GRUDGEK = { promoted: 1, vote: 1, millfight: 1, evicted: 1, dogbite: 1, rooster: 1, truckclip: 1, crossed: 1, plowedlast: 1, farmsold: 1 };
+  const GRUDGEK = { promoted: 1, vote: 1, millfight: 1, evicted: 1, dogbite: 1, barking: 1, henskilled: 1, rooster: 1, truckclip: 1, crossed: 1, plowedlast: 1, farmsold: 1 };
   const lettered = (T, C, w, c, x, l) => { const e = ev('lettered', w, { m: 1, h: 7, p: l.i, c: c, x: x }); if (!ST.coarse) T.ei[e].keep = C.day + 150; return e; };
   function letters(T, C, ed, l) {
     // (S10+S11 review: in play nearly nobody wrote in, so more people are looked at; and the same hand, or the same question

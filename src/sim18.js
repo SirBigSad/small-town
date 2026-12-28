@@ -17,7 +17,7 @@
   ST.tired = (p) => p.bd !== null && p.bd[0] < TIRED;
   // Work that keeps a body strong and lean, and work done sitting down. What is in neither is on its feet all day.
   const HEAVY = { 'line worker': 1, machinist: 1, farmhand: 1, loader: 1, stocker: 1, roofer: 1, plumber: 1, 'road crew': 1, mechanic: 1, janitor: 1, coach: 1, butcher: 1 };
-  const DESK = { 'office clerk': 1, clerk: 1, 'town clerk': 1, 'desk clerk': 1, 'bank manager': 1, teller: 1, secretary: 1, receptionist: 1, principal: 1, editor: 1, reporter: 1, librarian: 1, driver: 1, 'police chief': 1, doctor: 1, pastor: 1, 'pharmacy tech': 1 };
+  const DESK = { 'office clerk': 1, clerk: 1, 'town clerk': 1, 'desk clerk': 1, 'bank manager': 1, teller: 1, secretary: 1, receptionist: 1, principal: 1, editor: 1, reporter: 1, librarian: 1, driver: 1, 'animal control officer': 1, 'dog warden': 1, 'police chief': 1, doctor: 1, pastor: 1, 'pharmacy tech': 1 };
   const workOf = (T, p) => { // 1 heavy, -1 at a desk, 0 on their feet or no work
     if (p.st === 'commute') return -1; if (!p.job) return 0; const r = p.job.role; if (HEAVY[r]) return 1; if (DESK[r]) return -1;
     if (r !== 'owner') return 0; const k = T.L[p.job.pl].k; return k === 'farm' || k === 'garage' || k === 'trades' ? 1 : k === 'mill' ? -1 : 0;
