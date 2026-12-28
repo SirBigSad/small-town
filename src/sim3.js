@@ -931,7 +931,43 @@
     const off = new Uint8Array(T.eid - lo);
     for (let i = 0; i < T.E.length; i++) { const e = T.E[i]; if (e.m === 1 && e.d < cut && (!e.keep || (e.keep > 2 && e.keep < C.day))) { delete T.ei[e.i]; off[e.i - lo] = 1; n++; } } // (keep over 2: kept until that day, S7 review's soups)
     if (n) { T.E = T.E.filter((e) => !off[e.i - lo]); ST.memPrune(T, off, lo); }
+    if (C.m === 0) longGone(T, C);
   }
+  // What nobody can see any more (PREP before S18): once a year, on the monthly look in January. No dice.
+  // Thirty years after a death, only the eight memories the page of the dead shows are kept; thirty years after a home broke up,
+  // its truck, its machines and its pets' names go (every page that shows them asks for a home that still stands). A family's
+  // things come to twelve: with more, the oldest have been given away over the years. Who had a small moment lately is only
+  // asked for nine days back. And every five years the small things that were kept because something once pointed at them go
+  // too, when everybody they happened to has been dead thirty years and nothing anywhere in the town names them any more.
+  function longGone(T, C) {
+    const cut = C.day - ST.LONG;
+    for (let i = 0; i < T.P.length; i++) { const p = T.P[i]; if (p.d && p.d < cut && p.mem && p.mem.length > 8) ST.trimMem(p, 8); }
+    for (let i = 0; i < T.H.length; i++) {
+      const h = T.H[i];
+      if (!h.gone) { if (h.hl && h.hl.length > 12) h.hl.splice(0, h.hl.length - 12); }
+      else if (h.gone < cut) { if (h.truck) h.truck = null; if (h.truck2) ST.kdel(h, 'truck2'); if (h.tech) h.tech = 0; if (h.pg) ST.kdel(h, 'pg'); if (h.hl && h.hl.length) h.hl = []; }
+    }
+    if (T.mwho) { const w = {}; let n = 0; for (const k in T.mwho) if (C.day - T.mwho[k] < 9) w[k] = T.mwho[k]; else n++; if (n) T.mwho = w; }
+    if (C.y % 5 === 0 && C.day - T.E[0].d > ST.LONG) sweep(T, cut);
+  }
+  // Any whole number anywhere in the town that could be an event's id keeps that event (so it can only ever keep too many).
+  function sweep(T, cut) {
+    const E = T.E, lo = E[0].i, n = T.eid - lo, held = new Uint8Array(n), off = new Uint8Array(n), old = [];
+    const mark = (v) => { const k = (v < 0 ? -v : v) - lo; if (k >= 0 && k < n) held[k] = 1; };
+    const walk = (o) => { if (Array.isArray(o)) { for (let i = 0; i < o.length; i++) { const v = o[i]; if (typeof v === 'number') mark(v); else if (v !== null && typeof v === 'object') walk(v); } } else for (const k in o) { const v = o[k]; if (typeof v === 'number') mark(v); else if (v !== null && typeof v === 'object') walk(v); const c = k.charCodeAt(0); if (c > 48 && c < 58) mark(+k); } };
+    for (const k in T) if (k !== 'E' && k !== 'ei' && T[k] !== null && typeof T[k] === 'object') walk(T[k]);
+    // Newest first: what only a small thing that goes pointed at goes with it.
+    for (let i = E.length - 1; i >= 0; i--) {
+      const e = E[i];
+      if (e.m === 1 && e.keep === 1 && e.d < cut && !held[e.i - lo]) { let all = true; for (let j = 0; j < e.w.length && all; j++) { const p = T.P[e.w[j]]; if (p && !(p.d && p.d < cut)) all = false; } if (all) { off[e.i - lo] = 1; old.push(e); continue; } }
+      if (e.c) for (let j = 0; j < e.c.length; j++) mark(e.c[j]);
+      if (e.x) walk(e.x);
+    }
+    if (!old.length) return;
+    for (let i = 0; i < old.length; i++) delete T.ei[old[i].i];
+    T.E = E.filter((e) => !off[e.i - lo]);
+  }
+  ST.longGone = longGone;
   function yearly() {
     const T = ST.T, C = ST.C, y = C.y - 1;
     T.stats.push({ y: y, pop: T.live.length, b: T.yr.b, d: T.yr.d, mar: T.yr.mar, div: T.yr.div, biz: T.L.filter((l) => l.biz && !l.biz.pub && !l.biz.closed).length, econ: Math.round(T.econ.x * 100), mill: T.flags.millClosed ? 0 : T.L[T.millId].biz.staff.length, kids: C.students.length, mi: T.yr.mi, mo: T.yr.mo, w: T.team[y] ? T.team[y].w : 0, l: T.team[y] ? T.team[y].l : 0, md: (() => { let a = 0; for (let i = 0; i < T.live.length; i++) a += T.P[T.live[i]].md; return T.live.length ? Math.round(a / T.live.length) : 0; })() });
