@@ -203,7 +203,7 @@
       const x = { t: forceTopic || pick(topics(p, q, apl)) }, L = ST.ladder(p, q, apl, ah, grudge, willFeud);
       if (L.sd >= 0) x.sd = L.sd; x.st = L.st; x.who = L.who; x.end = L.end; x.by = L.by; if (L.ob >= 0) x.ob = L.ob; if (L.oq) x.oq = L.oq;
       e = ev('argue', [p.id, q.id], { m: willFeud ? 2 : 1, p: apl, h: ah, c: L.ob >= 0 && L.ob !== grudge ? [grudge, L.ob] : [grudge], x: x });
-      if (!willFeud && L.end !== 'sorry') ST.oweSorry(p, q, e); // (between two who like each other one of them owes an apology: S16-C, D8)
+      if (!willFeud && L.end !== 'sorry') { ST.oweSorry(p, q, e); ST.unSorry(p, q, e, L); } // (between two who like each other one of them owes an apology: S16-C, D8)
       ST.climbed(p, q, e, L, willFeud);
     }
     // (One written down only because somebody is followed never got far: nothing came of it.)
@@ -784,7 +784,7 @@
       // Promised, and one of them can't go through with it (ST.TUNE.coldfeet): the young and the less sure more often.
       if (p.eng > C.day && !exp && lo >= 18 && ch(ST.TUNE.coldfeet.v * (lo < 21 ? 1.6 : 1) * (mine < 60 || theirs < 60 ? 1.6 : 0.8))) { ST.callOff(p, q, yrs); return; }
       if (lo >= ST.TUNE.wedMin.v && !ST.noWed(p, q, C) && yrs > (C.y < 1980 ? 0.45 : 0.7) /* (a winter was long enough then, S12-S13 prep) */ && mine > 50 && theirs > 50 && ch((ST.TUNE.wed.v + yrs * ST.TUNE.wedyr.v) * ST.WY(C.y).wedx * (lo < ST.WY(C.y).wedage ? ST.TUNE.wedyoung.v : 1) * ST.tuneAt('wedYoung', C.y, hi) * (ST.single(p) || ST.single(q) ? 0.05 : 1) * ST.toneX('engage'))) {
-        if (!p.eng) ST.engage(p, q, null); // (sim10.js, S8-A)
+        if (!p.eng && !ST.unRing(p, q)) ST.engage(p, q, null); // (or a ring in a coat pocket for a while: S17-C, D30) (sim10.js, S8-A)
       }
       if (p.sex !== q.sex) ST.umWeek(p, q);
       return;
@@ -1066,6 +1066,7 @@
     if (p.last && kind !== 'closed') p.last.cut = ST.C.day; // the same place won't take them back for a year
     const e = ev(kind === 'fired' ? 'fired' : 'laidoff', [p.id], { m: m || 2, c: causes, p: pl, x: { yrs: yrs, k: kind }, f: -2 });
     p.why.jobless = e; p.n[3] = Math.max(5, p.n[3] - 25);
+    if (kind !== 'closed') ST.unLaid(p, e); // (some don't say it at home: S17-C, D30)
     return e;
   };
   function work(p, a) {
@@ -1452,7 +1453,7 @@
   };
   // Someone nobody here would hear about dies away from here: no death in the paper, no funeral.
   ST.quietEnd = (p) => {
-      p.d = ST.C.day; p.cz = 'away from here'; p.rk = null; p.fv = null; p.fe = null; p.md = 0; p.mdh = ''; p.sx = 0; p.sxm = 0; p.gl = null; p.grief = 0; p.low = 0; p.lw = 0; p.lwm = 0; p.pill = 0; // the dead carry no mood, grief, low stretch or pills (S2-A, S2-B, S2-C)
+      p.d = ST.C.day; p.cz = 'away from here'; p.rk = null; p.un = null; p.fv = null; p.fe = null; p.md = 0; p.mdh = ''; p.sx = 0; p.sxm = 0; p.gl = null; p.grief = 0; p.low = 0; p.lw = 0; p.lwm = 0; p.pill = 0; // the dead carry no mood, grief, low stretch or pills (S2-A, S2-B, S2-C)
       if (p.sp >= 0) { const s = P(p.sp); s.sp = -1; s.sep = 0; s.wid = p.id; p.wid0 = s.id; p.sp = -1; p.sep = 0; }
       if (p.dt >= 0) { P(p.dt).dt = -1; p.dt = -1; }
   };
@@ -1467,6 +1468,7 @@
     if (wk > 0 && fate > 0 && ch(Math.min(0.5, wk * 0.02))) fate = -1;
     if (pe > 0 && T.ei[pe]) { T.ei[pe].x.s = 0; cz.push(pe); }
     const e = ev('diagnosed', [p.id], { m: 2, c: cz, x: wk > 0 ? { k: k, po: wk } : doc ? { k: k, early: 1 } : { k: k }, f: -3 });
+    if (fate < 0) ST.unIll(p, e); // (what the doctor said is not always what they say at home: S17-C, D30)
     if (k === 'cancer' && ST.creekCase) ST.creekCase(p, e); // on the creek side below the mill (S3-C, R56)
     p.ill = { k: k, until: until, ev: e, fate: fate, cost: ST.illCost(k) };
     ST.rumor('health', [p.id], e, HH(p) ? HH(p).m.slice() : [p.id]);

@@ -660,6 +660,7 @@
     else if (p.afr != null && p.afr >= 0 && T.P[p.afr]) { const rr = (T.R || []).find((x) => x && x.k === 'affair' && !x.dead && x.ab.indexOf(p.id) >= 0); put('secret', 70, rr ? rr.ev : -1, p.afr); }
     else if (r) put('secret', 66, r.ev);
     else if (ok(T, w.guilt) > 0) put('secret', 62, w.guilt);
+    if (p.un !== null) { const u = p.un[p.un.length - 1]; if (ok(T, u[4]) > 0) put('untold', 65, u[4], u[1]); } // (what they keep not saying: S17-C, D30)
     if (p.sx > 50) put('strain', 50 + (p.sx - 50) / 2, ST.strainCause(p));
     if (p.st === 'jobless' && ok(T, w.jobless) > 0 && a >= 18) put('work', 64, w.jobless);
     const head = !!h && a >= 18 && (ST.adults(h)[0] === p || (p.sp >= 0 && !p.sep && ST.adults(h)[0] === T.P[p.sp]));
@@ -684,7 +685,7 @@
   }
   // Have they told the one closest to them (a husband or wife they trust)? Never for a secret. Pure.
   ST.worryShared = (p, wo) => {
-    if (!wo || wo.k === 'secret' || p.sp < 0 || p.sep) return false;
+    if (!wo || wo.k === 'secret' || wo.k === 'untold' || p.sp < 0 || p.sep) return false;
     const s = ST.T.P[p.sp], r = p.r[p.sp]; return !!(s && !s.d && r && r[1] > 60 && r[0] > 40);
   };
 

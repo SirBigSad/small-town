@@ -213,7 +213,7 @@
       const say = e.k === 'printed' ? 'None of it is true. ' + (ed ? ST.full(ed) + ' heard it from somebody and believed it.' : '') : e.x && e.x.soft ? (e.x.soft > 0 ? 'The Ledger gave this less room than it would anybody else. It is the editor’s own family.' : 'The Ledger gave this more room than it needed. The editor can’t stand ' + ST.full(P(e.w[0])) + '.') : '';
       if (say) h += '<div class="card secret-card"><span class="tag sec">Only you know</span><p class="ctext ink">' + esc(say) + '</p></div>'; }
     if (e.k === 'argue') h += UI.ladderCard(e); // (S17-A, D29)
-    h += UI.versions(A, e) + UI.speechBtn(e, now); // (S17-B, D20, D41)
+    h += UI.versions(A, e) + UI.speechBtn(e, now) + (W.nearMiss(e) ? '<div class="card secret-card"><span class="tag sec">Only you know</span><p class="ctext ink">' + esc(W.nearMiss(e).t) + '</p><p class="ctext">' + esc(W.nearMiss(e).sub) + '</p></div>' : ''); // (S17-B, D20, D41)
     if (e.k === 'slip' && (T.say || []).some((s) => s[1] === e.i)) h += btn('go', 'sayings', 'wide', 'It became a saying');
     if (e.k === 'editorial') { const p = P(e.w[0]); h += '<div class="card"><div class="ctext">' + esc(W.edTone(p)) + '</div></div>'; }
     if (e.k === 'lettered' && e.x.pr) h += '<div class="card"><p class="quote-big">' + esc(W.letterLine(e)) + '</p></div>';

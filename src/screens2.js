@@ -80,6 +80,25 @@
     }
     return h;
   };
+  // ---------- supper (S17-C, D27) ----------
+  // Tonight's from six o'clock on, else last night's: the row on the household's page and under a day strip, and its sheet.
+  UI.supperDay = (now) => (now.hour >= 18 ? now.day : now.day - 1);
+  UI.supperRow = (A, h0, now, day) => {
+    const d = day == null ? UI.supperDay(now) : day, s = ST.Z && ST.Z.supper ? ST.Z.supper(ST.T, h0, d) : null; if (!s || s.none || (!s.seats.length && !s.away.length)) return '';
+    return '<div class="list boxed">' + ST.LOOK.row({ act: 'supper', arg: h0.i + ':' + d, face: s.seats.length ? ST.LOOK.faceStack(s.seats.map(P), 32, 3) : ST.LOOK.faceStack(h0.m.map(P), 32, 3), title: 'Supper at the ' + esc(ST.plural(ST.hhName(h0))) + '’', sub: (d === now.day ? 'Tonight' : d === now.day - 1 ? 'Last night' : ST.dateStr(d).split(',')[0]) + ' · ' + (s.seats.length === h0.m.length ? 'Everybody home' : s.seats.length ? s.seats.length + ' of ' + h0.m.length + ' at the table' : 'Nobody home for it') }) + '</div>';
+  };
+  UI.supperSheet = (A, h0, day) => {
+    const T = ST.T, now = A.now(), s = h0 && ST.Z.supper(T, h0, day), W = ST.W; if (!s || s.none) return '<div class="note">There’s nothing to see there.</div>';
+    const row = (id, sub) => btn('person', id, 'pchip', ST.LOOK.face(P(id), 28, { ring: false }) + '<span>' + esc(P(id).fn) + (sub ? '<small>' + esc(sub) + '</small>' : '') + '</span>');
+    return '<div class="eye">' + esc(ST.dateStr(day)) + ' · 6 PM</div><h2>Supper at the ' + esc(ST.plural(ST.hhName(h0))) + '’</h2><p class="ctext">' + esc(s.meal) + '.' + (s.hol ? ' The big table was earlier in the day.' : '') + '</p>'
+      + (s.mev > 0 && T.ei[s.mev] ? btn('event', s.mev, 'strainwhy', 'Who brought it, and why') : '')
+      + (s.seats.length ? '<div class="lbl" style="padding-top:6px">At the table</div><div class="chips">' + s.seats.map((id) => row(id)).join('') + '</div>' : '')
+      + (s.away.length ? '<div class="lbl" style="padding-top:6px">Not at the table</div><div class="chips">' + s.away.map((x) => row(x.id, x.t.replace(/^./, (c) => c.toUpperCase()) + (x.warm && s.seats.length ? '. A plate in the oven' : ''))).join('') + '</div>' : '')
+      + (s.chair ? '<p class="ctext">' + esc(s.chair.t) + '</p>' + (s.chair.ev > 0 ? btn('event', s.chair.ev, 'strainwhy', 'Why') : '') : '')
+      + '<div class="story2 speech">' + s.lines.map((l) => '<div class="sline">' + (l.w >= 0 ? '<b>' + esc(P(l.w).fn) + '</b> “' + esc(l.t) + '”' : esc(l.t)) + (l.ev > 0 && T.ei[l.ev] ? ' ' + btn('event', l.ev, 'nm', 'See it') : '') + '</div>').join('') + '</div>'
+      + s.quiet.map((x) => '<div class="card secret-card"><span class="tag sec">Only you know</span><p class="ctext ink">' + esc(x.t) + '</p>' + (x.ev > 0 ? btn('event', x.ev, 'strainwhy', 'What it is') : '') + '</div>').join('')
+      + (s.thin ? '<div class="note">' + esc(W.adult(s.thin)) + '</div>' : '');
+  };
   // ---------- a household's belongings ----------
   UI.hhMore = (A, h0, pl) => {
     const now = A.now(); let h = '<div class="shead"><span class="lbl">Belongings</span></div><div class="card">';
@@ -89,7 +108,7 @@
     if (h0.truck2 && P(h0.truck2.who)) h += kv(esc(P(h0.truck2.who).fn) + '’s first car', cap(ST.truckW(h0.truck2)));
     if (pl && (pl.k === 'home' || pl.k === 'farm') && pl.cd != null) h += kv('The house', pl.cd > 75 ? 'Well kept' : pl.cd > 50 ? 'Lived in' : pl.cd >= 35 ? 'Showing its age' : '<span class="tag role" style="margin-left:0">' + (pl.cd > 25 ? 'Needs work' : 'Falling apart') + '</span>') + bar(pl.cd, pl.cd < 30 ? 'var(--trouble)' : 'var(--family)') + (pl.k === 'home' ? kv('Worth about', money(X.value(pl))) + (h0.own ? kv('Property tax', money(Math.round(X.value(pl) * 0.0165 * ST.T.bud.rate)) + ' a year') : '') : '');
     (h0.hl || []).forEach((t) => { h += UI.heirRow(A, t, h0); });
-    return h + '</div>' + (pl && pl.k === 'home' && UI.inside ? btn('inside', pl.i, 'wide', ST.LOOK.icon('home', 'sm') + 'Step inside') : '') + UI.photoWall(A, 'h' + h0.i);
+    return h + '</div>' + (pl && pl.k === 'home' && UI.inside ? btn('inside', pl.i, 'wide', ST.LOOK.icon('home', 'sm') + 'Step inside') : '') + UI.supperRow(A, h0, now) + UI.photoWall(A, 'h' + h0.i);
   };
   // The school's crowds, this year's craze and the class lists (S8-B, R38, R39, D42).
   const W8 = () => ST.W;

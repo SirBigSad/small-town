@@ -352,6 +352,7 @@
     const T = ST.T, C = ST.C, ill = p.ill; ill.lw = 1;
     if (ill.fate == null) ill.fate = ST.illFate(p, age(p), true, ill.until);
     if (ill.fate > 0 || !okE(T, ill.ev)) return;
+    if (p.un !== null) ST.unLast(p); // (the last chance to say it: S17-C, D30)
     // The children away: a promise to come home (kept or broken by how they feel about them).
     for (let i = 0; i < p.kids.length; i++) {
       const k = P(p.kids[i]); if (!k || k.d || !k.aw || k.jail || age(k) < 18 || !ST.canCome(k)) continue;
@@ -888,6 +889,7 @@
       const lv = mo.afr >= 0 ? P(mo.afr) : null;
       if (lv && lv.sex === 'm' && here(lv) && age(lv) >= 18 && age(mo) >= 18 && !ST.halfBlood(mo, lv) && ch(0.9)) pr.tf = lv.id;
     } else pr.um = 1;
+    if (mo.sp === fa.id) ST.unBaby(mo, fa, pr); // (she may not have said it yet: S17-C, D30)
     if (mo.sp === fa.id) X.askAfter(mo, 'baby', -1, 1); // (a friend notices she looks pale, S12-A, D31)
   };
   // A couple going together (the weekly look, sim2.js romance): most often at 18 and 19, less where it was a disgrace.
@@ -903,8 +905,9 @@
     const T = ST.T, pr = p.preg, fa = P(pr.fa); p.preg = null;
     const last = p.kids.length ? P(p.kids[p.kids.length - 1]) : null, cz = [fa ? pairEv(T, p, fa, PAIRK) : -1, last && last.bEv ? last.bEv : -1].filter((c) => okE(T, c)).slice(0, 1);
     if (!cz.length) return; // (nothing on record to hang it on: the founding couples' first years)
-    const who = fa && !fa.d ? fa : null, e = ev('miscarried', who ? [p.id, who.id] : [p.id], { m: 2, c: cz, x: { s: 1 }, f: -2 });
+    const who = fa && !fa.d && !ST.hides(p, 'baby') ? fa : null, e = ev('miscarried', who ? [p.id, who.id] : [p.id], { m: 2, c: cz, x: { s: 1 }, f: -2 });
     X.hold(e); ST.mem(p, e, -3); if (who && here(who)) ST.mem(who, e, -2);
+    if (!who && p.un !== null) ST.unLost(p, e); // (he never knew there was one: S17-C, D30)
   };
   // The day a baby comes (sim4.js body): one in 330 is stillborn, one in 65 comes with a twin.
   ST.deliver = (p, pr) => {
@@ -958,7 +961,7 @@
   // Promised to each other (sim2.js romance, and in a hurry with a baby coming: o.shot, o.c the event behind it). Half
   // brother and sister by blood who don't know it: the wedding is never set (TODO.heldeng below).
   ST.engage = (p, q, o) => {
-    const C = ST.C, shot = o && o.shot, e = ev('engaged', [p.id, q.id], shot ? { m: 2, c: [o.c], x: { shotgun: 1 }, f: 1 } : { m: 2, c: [pairEv(ST.T, p, q, { dating: 1 })], f: 3 });
+    const C = ST.C, shot = o && o.shot, e = ev('engaged', [p.id, q.id], shot ? { m: 2, c: [o.c], x: { shotgun: 1 }, f: 1 } : { m: 2, c: [pairEv(ST.T, p, q, { dating: 1 }), o && o.c ? o.c : -1], f: 3 });
     ST.ffEngaged(p, q, e);
     let d = shot ? C.day + 30 + ST.ri(31) : ST.wedDay(C.day + 60 + ST.ri(200), p, q);
     if (shot) while (ST.hol(d)) d++;

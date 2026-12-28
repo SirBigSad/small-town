@@ -137,7 +137,7 @@
       const o = openQ(p, q, day); if (o) return topic('ask', [o.e[1], okE(T, o.e[2]) ? o.e[2] : -1, o.a, o.s.id].concat(o.m != null ? [o.m] : []), 8 | (PRIVQ[o.e[1]] ? 16 : 0));
       // (Never a secret: telling one is sim9.js's confiding, with a record of its own; and a teenager's crush stays theirs.)
       const r = p.r[q.id];
-      if (r && r[1] > 60 && ap >= 18 && aq >= 16 && h('worry') < 0.3) { const w = ST.worryNow(p, T); if (w && w.k !== 'secret' && w.k !== 'crush' && w.o !== q.id && !(p.wt && p.wt[0] === w.k && day - p.wt[1] < WTDAYS)) return topic('worry', [w.k, okE(T, w.ev) ? w.ev : -1, w.o], 16); }
+      if (r && r[1] > 60 && ap >= 18 && aq >= 16 && h('worry') < 0.3) { const w = ST.worryNow(p, T); if (w && w.k !== 'secret' && w.k !== 'untold' && w.k !== 'crush' && w.o !== q.id && !(p.wt && p.wt[0] === w.k && day - p.wt[1] < WTDAYS)) return topic('worry', [w.k, okE(T, w.ev) ? w.ev : -1, w.o], 16); }
     }
     if (pl >= 0 && ST.isPublic(pl) && h('place') < 0.45) { const o = placeTopic(p, q, pl, hr, day, h('which here'), grp); if (o) return o.s === 'issue' ? topic('issue', o.k) : o.ev < 0 ? topic('place', o.x) : fresh(o.ev, h('worn')) ? topic('event', o.ev) : topic('small'); }
     const L = pool(T, day);
@@ -476,7 +476,7 @@
     if (st >= 3 && end !== 'sorry') { rfAdd(q, p, 'insult'); rfAdd(p, q, 'words'); stick(T, p, q, T.ei[e]); }
     if (feud) return;
     if ((st >= 4 && end !== 'back' && end !== 'sorry') || (st === 3 && end === 'walk')) hush(p, q, e, x);
-    if (end !== 'shove' || p.sex !== 'm' || q.sex !== 'm' || age(p) < 19 || age(q) < 19 || x.t === 'playing time' || !ch(0.25)) return;
+    if (end !== 'shove' || p.sex !== 'm' || q.sex !== 'm' || age(p) < 19 || age(q) < 19 || x.t === 'playing time' || !ch(ST.THIN.blows[ST.coarse ? 0 : 1])) return;
     const pl = T.ei[e].p, f = ev('fight', [L.who, L.who === p.id ? q.id : p.id], { m: 2, p: pl, h: T.ei[e].h, c: [e], f: -1 }), a = P(L.who), b = a === p ? q : p;
     ST.brawlHurt(a, b, f); ST.bump(a, b, -14, -8); ST.kset(T, 'crime').crime = (T.crime || 0) + 1; a.rep = clamp(a.rep - 5, -100, 100); a.why['grudge' + b.id] = f; b.why['grudge' + a.id] = f;
   };
@@ -705,6 +705,125 @@
     ev('toast', [bm.id, g.id, br.id], { m: 1, p: we.p, h: Math.min(23, (we.h || 13) + 3), c: [e], x: x, f: -1 });
     const d = tt === 'long' ? -4 : -10; ST.bump1(g, bm, d, -2); ST.bump1(br, bm, d, -3);
   };
+
+  // ======================= S17-C (D30): what a person keeps not saying =======================
+  // p.un (null, or two at most): [what, who they haven't told, since, near misses, the event behind it]. What: 'ill' (what the
+  // doctor really said), 'baby' (one on the way), 'lost' (a baby he never knew about), 'laid' (out of work), 'debt' (a loan, or
+  // the bank's no), 'sorry' (an apology under one roof), 'ring' (bought, and not asked). Set when somebody learns a thing the
+  // one closest to them needs to know, and by their nerve and how far they trust them does not say it. Each week one roll to
+  // finally say it: 'toldat' (x: k, n near misses, d days hidden, t the trust it cost, how: 'late' heard it somewhere else
+  // first, 'show' it was starting to show, 'job' at work again by then, 'last' in the last weeks; m money spent meanwhile as if
+  // nothing had happened). A week it is not said though they had supper together or a talk that day is a near miss. A death
+  // ends it: 'nevertold' (x.s 1). Parting ends it without a word.
+  const UN = ST.UNK = { ill: [0.85, 0.012], baby: [0.16, 0.11], lost: [1, 0.012], laid: [0.42, 0.09], debt: [1, 0.018], sorry: [0.9, 0.03], ring: [0.2, 0.12] }, UNMAX = 2;
+  const unHas = (p, k) => { const a = p.un; if (a !== null) for (let i = 0; i < a.length; i++) if (a[i][0] === k) return a[i]; return null; };
+  ST.hides = (p, k) => unHas(p, k) !== null;
+  const trustIn = (p, o) => { const r = p.r[o.id]; return r ? r[1] : 0; };
+  const holdBack = (p, o, k, f) => ST.ch(clamp(UN[k][0] * f * (0.45 + p.t[TR.nerve] / 100 + (50 - trustIn(p, o)) / 200 + (p.t[TR.trad] - 50) / 400), 0, 0.92));
+  const unAdd = (p, k, o, e) => {
+    if (!okE(ST.T, e) || p.d || o.d || age(p) < 18 || age(o) < 18 || (p.un !== null && (p.un.length >= UNMAX || unHas(p, k)))) return false;
+    X.hold(e); (p.un || (p.un = [])).push([k, o.id, ST.C.day, 0, e]); if (k === 'laid') ST.K(ST.T).at = null; return true;
+  };
+  const unOff = (p, u) => { p.un = p.un.length > 1 ? p.un.filter((x) => x !== u) : null; if (u[0] === 'laid') ST.K(ST.T).at = null; };
+  const mate = (p) => { const s = p.sp >= 0 && !p.sep ? P(p.sp) : null; return s && here(s) && !s.jail && s.hh === p.hh ? s : null; };
+  // Out of work, and it isn't said at home. When half the mill goes at once it is harder to hide.
+  ST.unLaid = (p, e) => { const s = mate(p); if (!s || p.aw || age(p) > 64) return; const many = ST.T.ei[e] && (ST.T.ei[e].c || []).some((c) => okE(ST.T, c) && ST.T.ei[c].k === 'layoffs'); if (holdBack(p, s, 'laid', many ? 0.55 : 1)) unAdd(p, 'laid', s, e); };
+  // It isn't going to get better, and they come home and say the doctor is keeping an eye on it: to a wife or husband, else a grown child.
+  ST.unIll = (p, e) => {
+    if (age(p) < 18) return; let o = mate(p); if (!o) for (let i = 0; i < p.kids.length && !o; i++) { const k = P(p.kids[i]); if (k && here(k) && !k.jail && age(k) >= 18 && ST.aff(p, k) > 10) o = k; }
+    if (o && holdBack(p, o, 'ill', 1)) unAdd(p, 'ill', o, e);
+  };
+  const BABYT = ['{0} counted the days on the kitchen calendar twice. Then {0e} hung it back up and started supper.', '{0} is going to have a baby. {0E} has told the bathroom mirror, and nobody else.', '{0} bought a pair of yellow booties in Milford and hid them behind the good towels.'];
+  ST.unBaby = (mo, fa, pr) => {
+    if (age(mo) < 18 || age(fa) < 18 || mate(mo) !== fa || (mo.un !== null && mo.un.length >= UNMAX) || !holdBack(mo, fa, 'baby', pr.tf != null ? 1.5 : 1)) return;
+    const T = ST.T, last = mo.kids.length ? P(mo.kids[mo.kids.length - 1]) : null, c = last && okE(T, last.bEv) ? last.bEv : ST.pairWhy(mo, fa); if (!okE(T, c)) return;
+    unAdd(mo, 'baby', fa, ev('moment', [mo.id], { m: 1, h: 9 + ST.ri(3), c: [c], x: { t: BABYT[Math.floor(ST.hashK(T.seed, mo.id, ST.C.day, 'baby') * BABYT.length)], c: 'family', s: 1 }, f: 1 }));
+  };
+  ST.unLost = (p, e) => { const u = unHas(p, 'baby'); if (!u) return; const o = P(u[1]); unOff(p, u); if (o && !o.d) unAdd(p, 'lost', o, e); };
+  // An argument under one roof that went too far, and nobody said sorry. (Between two homes it is on the fridge list: sim18.js.)
+  ST.unSorry = (p, q, e, L) => {
+    if (L.st < 3 || p.hh !== q.hh || L.end === 'back' || age(p) < 18 || age(q) < 18 || !(p.sp === q.id || p.pa.indexOf(q.id) >= 0 || q.pa.indexOf(p.id) >= 0) || ST.aff(p, q) < 10 || ST.aff(q, p) < 10) return;
+    const a = L.who === q.id ? q : p, o = a === p ? q : p; if (holdBack(a, o, 'sorry', 1)) unAdd(a, 'sorry', o, e);
+  };
+  // A ring bought, and carried around. True while there is one, so nobody else asks first.
+  const RINGT = ['{0} drove to Milford and came home with a ring in {0h} coat pocket.', '{0} bought a ring. It’s in a coffee can in the garage, under the wood screws.', '{0} has a ring, and a speech, and has practiced the speech on the dog.'];
+  ST.unRing = (p, q) => {
+    const T = ST.T, C = ST.C; if (ST.hides(p, 'ring') || ST.hides(q, 'ring')) return true;
+    const a = p.sex === 'm' || q.sex !== 'm' ? p : q, o = a === p ? q : p, c = ST.pairWhy(a, o); if (!okE(T, c) || age(p) < 18 || age(q) < 18 || (a.un !== null && a.un.length >= UNMAX) || !holdBack(a, o, 'ring', 1)) return false;
+    const L = RINGT.slice(0, HH(a) && ST.petsOf && ST.petsOf(HH(a)).some((x) => x.k === 'dog') ? 3 : 2);
+    return unAdd(a, 'ring', o, ev('moment', [a.id], { m: 1, h: 17, c: [c], x: { t: L[Math.floor(ST.hashK(T.seed, a.id, C.day, 'ring') * L.length)], c: 'love', s: 1 }, f: 1 }));
+  };
+  // A loan somebody asked for on the quiet, or the bank's no.
+  ST.hook('ev', (e) => {
+    if (e.k !== 'loan' && e.k !== 'loandenied') return; if (e.k === 'loan' ? !(e.x && e.x.s) : e.x.for === 'house') return;
+    const p = P(e.w[e.k === 'loan' ? 1 : 0]), s = p && here(p) ? mate(p) : null; if (s && e.w.indexOf(s.id) < 0 && holdBack(p, s, 'debt', 1)) unAdd(p, 'debt', s, e.i);
+  });
+  // It comes out. Trust falls by one for every two weeks it was hidden, thirty at most; an apology or a ring costs none.
+  const tell = (p, u, how) => {
+    const T = ST.T, C = ST.C, o = P(u[1]), k = u[0], d = C.day - u[2], free = k === 'sorry' || k === 'ring', t = free ? 0 : Math.min(30, Math.floor(d / 14)), x = { k: k, n: u[3], d: d, t: t }; if (how) x.how = how; if (k === 'lost') x.s = 1;
+    const m = k === 'laid' && d > 30 ? Math.round(d / 30.44) * 120 : 0; if (m) x.m = m;
+    const e = ev('toldat', [p.id, o.id], { m: 2, h: 18 + Math.floor(ST.hashK(T.seed, p.id, C.day, 'toldh') * 5), p: p.hh === o.hh && HH(p) ? HH(p).pl : -1, c: [X.hold(u[4])], x: x, f: free ? 2 : k === 'baby' ? 2 : -1 }); unOff(p, u);
+    if (t) ST.bump1(o, p, how === 'late' ? -4 : 0, -t); if (k === 'sorry') { ST.speakAgain(p, o); ST.bump(p, o, 8, 6); } if (m) { ST.bump1(o, p, -6, 0); const h = HH(p); if (h) h.ten = Math.min(100, h.ten + 6); }
+    p.sx = Math.max(0, p.sx - 12); if (k !== 'sorry') ST.mem(o, e, free || k === 'baby' ? 2 : -2);
+    if (k === 'ring') ST.engage(p, o, { c: e });
+    return e;
+  };
+  // She is starting to show, and he can count; and somebody in the last weeks.
+  ST.unShow = (p) => { const u = unHas(p, 'baby'); if (u && here(P(u[1]))) tell(p, u, 'show'); else if (u) unOff(p, u); };
+  ST.unLast = (p) => { const u = unHas(p, 'ill'); if (u && here(P(u[1])) && ST.ch(clamp(0.6 - p.t[TR.nerve] / 200 + trustIn(p, P(u[1])) / 400, 0.1, 0.8))) tell(p, u, 'last'); };
+  // Were the two of them home for supper that weekday, or did they talk that day?
+  const supHome = (T, p, dow) => !(p.job && ST.jobBusy(T, p, dow, 18)) && !p.out;
+  const chance2 = (T, p, o) => {
+    if (p.hh === o.hh && supHome(T, p, ST.C.dow) && supHome(T, o, ST.C.dow)) return true; const tk = T.tk;
+    if (!ST.coarse && tk) for (let i = tk.length - 1; i >= 0 && tk[i][0] >= T.day - 1; i--) if (tk[i][0] === T.day && ((tk[i][3] === p.id && tk[i][4] === o.id) || (tk[i][3] === o.id && tk[i][4] === p.id))) return true;
+    return false;
+  };
+  const unWeek = (T, C, p) => {
+    for (let i = p.un.length - 1; i >= 0; i--) {
+      const u = p.un[i], k = u[0], o = P(u[1]), d = C.day - u[2]; if (d < 5) continue;
+      const over = !o || o.d || !okE(T, u[4]) || (k === 'ring' ? p.dt !== o.id || p.eng > 0 : k === 'ill' ? !p.ill : k === 'sorry' ? p.hh !== o.hh || d > 400 || p.ns === null && d > 200 && ST.hashK(T.seed, p.id, C.day, 'let') < 0.05 : p.sp !== o.id || !!p.sep) || (k === 'baby' && !p.preg) || (k === 'debt' && d > 1500) || (k === 'lost' && d > 3700);
+      if (over) { unOff(p, u); if (p.un === null) return; continue; }
+      if (!here(o) || o.jail || p.jail || p.out || o.out) continue;
+      if (k === 'laid' && p.st !== 'jobless') { if (!p.job && p.st !== 'commute') { unOff(p, u); if (p.un === null) return; continue; } if (ST.ch(0.4)) { tell(p, u, 'job'); if (p.un === null) return; continue; } }
+      else if (k === 'laid' && d > 14 && ST.ch(0.025 + o.t[TR.nosy] / 2500)) { tell(p, u, 'late'); if (p.un === null) return; continue; }
+      if (ST.ch(clamp(UN[k][1] * (1.5 - p.t[TR.nerve] / 80 + trustIn(p, o) / 150), UN[k][1] * 0.25, 0.5))) { tell(p, u, ''); if (p.un === null) return; continue; }
+      if (chance2(T, p, o)) u[3]++;
+    }
+  };
+  // Somebody dies, and it was never said: they never told, or the other one never got to hear it.
+  ST.hook('die', (p, de) => {
+    const T = ST.T, never = (q, o, u) => {
+      const e = ev('nevertold', [q.id, o.id], { m: 2, c: [X.hold(u[4]), de], x: { k: u[0], n: u[3], d: ST.C.day - u[2], s: 1 }, f: -2 }); X.hold(e);
+      if (!q.d) { ST.regretOf(q, 'untold', e, o.id); ST.mem(q, e, -3); q.sx = Math.min(100, (q.sx || 0) + 10); }
+    };
+    if (p.un !== null) { const L = p.un; p.un = null; if (de > 0 && okE(T, de)) L.forEach((u) => { const o = P(u[1]); if (o && here(o) && okE(T, u[4]) && u[0] !== 'debt') never(p, o, u); }); }
+    for (let i = 0; i < T.live.length; i++) { const q = T.P[T.live[i]]; if (q.un === null || q === p || q.d) continue; const u = q.un.find((x) => x[1] === p.id); if (!u) continue; unOff(q, u); if (de > 0 && okE(T, de) && here(q) && okE(T, u[4])) never(q, p, u); }
+  });
+
+  // ---------- who is home for supper (S17-C, D27) ----------
+  // Under one roof but hardly ever at one table: two shifts, a teenager out every night. ST.supNights is how many nights of
+  // the week the two of them are both home at six (their hours at work, and what they do at that hour every week). Fewer than
+  // two, and a husband and wife, or a parent and a teenager, cool a little: h.sup [since, the two of them]; from a year on,
+  // one point of warmth every five weeks, down to where people simply get along. No dice.
+  const usualAt6 = (p, dow) => { const rt = p.rt; if (rt) for (let i = 0; i < rt.length; i++) if ((rt[i][2] === 17 || rt[i][2] === 18) && (rt[i][1] >> dow) & 1) return true; return false; };
+  ST.supNights = (p, o) => { const T = ST.T; let n = 0; for (let d = 0; d < 7; d++) if (supHome(T, p, d) && supHome(T, o, d) && !usualAt6(p, d) && !usualAt6(o, d)) n++; return n; };
+  ST.supPairs = (h) => {
+    const T = ST.T, out = [], m = h.m; for (let i = 0; i < m.length; i++) { const p = T.P[m[i]]; if (p.sp > p.id && T.P[p.sp].hh === p.hh && !p.sep) out.push([p, T.P[p.sp]]); const a = age(p); if (a >= 13 && a < 18) for (let j = 0; j < 2; j++) { const q = p.pa[j] >= 0 ? T.P[p.pa[j]] : null; if (q && q.hh === p.hh) out.push([q, p]); } }
+    return out;
+  };
+  const supWeek = (T, C, h) => {
+    const L = ST.supPairs(h); let b = null; for (let i = 0; i < L.length && !b; i++) if (ST.supNights(L[i][0], L[i][1]) < 2) b = L[i];
+    if (!b) { if (h.sup !== undefined) ST.kdel(h, 'sup'); return; }
+    if (h.sup === undefined || h.sup[1] !== b[0].id || h.sup[2] !== b[1].id) { ST.kset(h, 'sup').sup = [C.day, b[0].id, b[1].id]; return; }
+    if (C.day - h.sup[0] < 365 || (((C.day / 7) | 0) + h.i) % 5) return;
+    if (ST.aff(b[0], b[1]) > 20) ST.bump1(b[0], b[1], -1, 0); if (ST.aff(b[1], b[0]) > 20) ST.bump1(b[1], b[0], -1, 0);
+  };
+  ST.hook('week', (p) => {
+    if (p.un !== null) unWeek(ST.T, ST.C, p);
+    if (p.hh < 0 || age(p) < 18) return; const T = ST.T, h = T.H[p.hh]; if (h.m.length < 2) return;
+    for (let i = 0; i < h.m.length; i++) { const q = T.P[h.m[i]]; if (q === p) break; if (age(q) >= 18) return; } // (asked once a home, by its first grown-up)
+    supWeek(T, ST.C, h);
+  });
 
   // ---------- old saves (T.v 18) ----------
   // Records begin with the first day played on this version.

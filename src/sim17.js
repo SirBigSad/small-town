@@ -355,7 +355,7 @@
   // Once a month in the green half of the year, on the household's own day: a kind neighbor who likes them and has seen the
   // grass just does it, and keeps at it till the fall. A good turn (X.owe).
   const mowMonth = (T, h, l) => {
-    const C = ST.C; if (C.m === 11 && l.mw) { ST.kdel(l, 'mw'); return; } if (C.m < 3 || C.m > 8 || h.m.length > 2) return;
+    const C = ST.C; if (l.mw && (C.m === 11 || C.day - l.mw[0] > 250)) { ST.kdel(l, 'mw'); return; } /* (250: it stood empty in December, S17-C) */ if (C.m < 3 || C.m > 8 || h.m.length > 2) return;
     const p = letGo(T, h); if (!p || mowing(l)) return;
     const nb = ST.nbAdults(p); let o = null, bv = 0; for (let i = 0; i < nb.length; i++) { const q = nb[i]; if (q.t[TR.kind] <= 60 || !(ST.aff(q, p) > 10) || age(q) >= 75 || q.ill || q.jail) continue; const v = q.t[TR.kind] + ST.aff(q, p); if (!o || v > bv) { o = q; bv = v; } }
     if (!o || !ch(0.3)) return;

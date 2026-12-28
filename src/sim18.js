@@ -118,7 +118,7 @@
     if (p.grief > 100) put('grief', w.grief, 0);
     if (p.sx > 60) { const e = ST.strainCause(p); put('strain', e === w.guilt ? -1 : e, 0); }
     if (p.drink >= 2) put('drink', w.drinking, 0);
-    if (!best || best.ev < 0) { const o = ST.worryNow(p, T); if (o && HEAVYW[o.k]) put(o.k === 'secret' ? 'secret' : 'worry', o.ev, 0); }
+    if (!best || best.ev < 0) { const o = ST.worryNow(p, T); if (o && HEAVYW[o.k]) put(o.k === 'secret' || o.k === 'untold' ? 'secret' : 'worry', o.ev, 0); }
     if (!best && ST.sore(p)) { const c = (p.hc || []).filter((x) => ACHE[x[0]]).pop(); put('pain', c ? c[3] : -1, 0); }
     return best;
   };
@@ -230,17 +230,17 @@
       const weak = a >= 65 || (p.hc && (X.hasCond(p, 'heart') || X.hasCond(p, 'lungs')));
       if (weak && !p.ill && ch((a >= 75 ? 0.09 : 0.05) * (ST.docFor(p) ? 0.7 : 1.2))) {
         const fe = S ? S.ev : -1; let e = fe;
-        if (!ST.coarse) { e = ev('caught', [p.id], { m: 1, h: 9, c: [fe], x: { k: 'pneu' }, f: 0 }); if (S) S.h = 1; }
+        if (!ST.coarse) { e = ev('caught', [p.id], { m: 1, h: 9, c: [fe], x: { k: 'pneu' }, f: 0 }); keepTo(e, C.day + 90); if (S) S.h = 1; }
         cgOn(T, p, ['pneu', C.day, -1, 1, e, C.day, C.day + CT.pneu.len, '']); if (S && okE(T, fe)) { S.h = 1; X.hold(fe); } return;
       }
     }
-    if (k === 'pneu' && a >= 60 && ch((a >= 80 ? 0.3 : 0.16) / med)) { const e = g[4]; ST.die(p, 'pneumonia', [e]); return; }
+    if (k === 'pneu' && a >= 60 && ch((a >= 80 ? 0.3 : 0.16) / med)) { const e = okE(T, g[4]) ? g[4] : S && okE(T, S.ev) ? S.ev : p.bEv; X.hold(e); if (S && okE(T, S.ev)) { S.h = 1; X.hold(S.ev); } ST.die(p, 'pneumonia', [e]); return; } // (its cause is kept for good: S17-C)
     // One in ten grown-ups is left with a cough, and ought to see the doctor about it (on the list: S16-C).
     if (k === 'flu' && a >= 18 && ch(0.1)) tdAdd(p, 'cough', okE(T, g[4]) ? g[4] : S ? S.ev : -1, 25);
     g[3] = 2; if (ST.coarse) cgOff(T, p);
   };
   // What a sudden death of the lungs, or in the night, owes to what was going around: the season's event.
-  ST.cgCite = (p, c) => { const T = ST.T, g = p.cg; if (g === null || g[3] < 1 || (c !== 'pneumonia' && c !== 'heart failure' && c !== 'in their sleep')) return []; const S = seasonOf(T, g[0]), e = okE(T, g[4]) ? g[4] : S ? S.ev : -1; if (S && okE(T, e)) { S.h = 1; X.hold(S.ev); } return okE(T, e) && (g[0] === 'flu' || g[0] === 'pneu') ? [e] : []; };
+  ST.cgCite = (p, c) => { const T = ST.T, g = p.cg; if (g === null || g[3] < 1 || (c !== 'pneumonia' && c !== 'heart failure' && c !== 'in their sleep')) return []; const S = seasonOf(T, g[0]), e = okE(T, g[4]) ? g[4] : S ? S.ev : -1; if (S && okE(T, e)) { S.h = 1; X.hold(S.ev); } return okE(T, e) && (g[0] === 'flu' || g[0] === 'pneu') ? [X.hold(e)] : []; };
   // Every day: is something starting; who goes down with it, who passes it on a second time, who is over it.
   const START = [['flu', 11, 72, 'flu'], ['cold', 8, 40, 'fall'], ['cold', 2, 40, 'spring'], ['pox', 2, 70, 'pox'], ['measles', 2, 70, 'meas']];
   ST.hook('day', (C) => {
@@ -265,7 +265,7 @@
       // Gone out before it went round: in its first weeks somebody else brings it home.
       if (C.day - S.d < 50 && S.s < 4 && S.n < T.live.length * 0.12) { firstCase(T, C, S); continue; }
       // Over. The winters with the flu are kept for good while anybody caught it in play; the rest are let go after a year.
-      const e = T.ei[S.ev]; if (e && !S.h && !(S.k === 'flu' && !ST.coarse && S.n > 9)) e.keep = C.day + 370; T.cgs.splice(i, 1); if (!T.cgs.length) ST.kdel(T, 'cgs');
+      const e = T.ei[S.ev]; if (e && !S.h && e.keep !== 1 && !(S.k === 'flu' && !ST.coarse && S.n > 9)) e.keep = C.day + 370; T.cgs.splice(i, 1); if (!T.cgs.length) ST.kdel(T, 'cgs');
     }
   });
   ST.hook('die', (p) => { if (p.cg !== null) cgOff(ST.T, p); if (p.sy !== null) { const e = ST.T.ei[p.sy[5]]; if (e) e.x.s = 0; p.sy = null; } });

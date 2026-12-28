@@ -168,8 +168,10 @@
     let h = LOOK.label('Day with ' + esc(p.fn));
     if (pick.length > 1) h += LOOK.chips(pick.map((x) => [p.id + ':' + x[0], x[1]]), p.id + ':' + sel[0], 'dpick', 'slide scrollx fade-r');
     h += '<div class="card dstrip">' + d.blocks.map((b) => dayRow(A, p, d, b, now, false)).join('') + bedRow(d) + '</div>';
-    return h + '<div class="acts">' + btn('dayof', p.id + ':' + sel[2], 'btn ghost small', icon('clock', 'sm') + 'The whole day') + '</div>';
+    return h + '<div class="acts">' + btn('dayof', p.id + ':' + sel[2], 'btn ghost small', icon('clock', 'sm') + 'The whole day') + '</div>' + supRow(A, p, sel[2], now);
   };
+  // Home at six: the table that evening (S17-C, D27).
+  const supRow = (A, p, day, now) => { const h0 = ST.HH(p); if (!h0 || day > now.day || (day === now.day && now.hour < 18) || !UI.supperRow) return ''; const s = ST.Z.supper(ST.T, h0, day); return !s.none && s.seats.indexOf(p.id) >= 0 ? UI.supperRow(A, h0, now, day) : ''; };
   // The whole day ('dayof', V.arg "id:day"): every block with its hours, mood and what happened in it.
   UI.dayof = (A) => {
     W.use(A);
@@ -264,6 +266,8 @@
     // Not speaking to somebody (S17-A, D29).
     const nsp = gone || !W.notSpeaking ? null : W.notSpeaking(p, now.day);
     if (nsp) h += '<div class="card nscard"><p class="ctext ink">' + esc(nsp.t) + '.</p>' + (once(nsp.ev) ? btn('event', nsp.ev, 'strainwhy', 'The argument') : '') + '</div>';
+    // What they keep not saying (S17-C, D30).
+    (gone || !W.unsaid ? [] : W.unsaid(p)).forEach((u) => { h += '<div class="card secret-card untold"><span class="tag sec">Only you know</span><p class="ctext ink">' + esc(u.t) + '</p><p class="ctext">' + esc(u.sub) + '</p>' + (once(u.ev) ? btn('event', u.ev, 'strainwhy', u.ref) : '') + '</div>'; });
     // Habits, and the list on the fridge (S16-C, D7 and D8).
     const hb = gone || !W.habits ? [] : W.habits(p);
     if (hb.length) h += LOOK.label('Habits') + '<div class="card bodycard">' + hb.map((x) => '<p class="ctext ink">' + esc(x.t) + '.' + (x.sub ? ' <span class="faint">' + esc(x.sub) + '</span>' : '') + '</p>' + (x.ev > 0 && once(x.ev) ? btn('event', x.ev, 'strainwhy', 'The day ' + ST.pro(p, 'he') + ' quit') : '')).join('') + '</div>';

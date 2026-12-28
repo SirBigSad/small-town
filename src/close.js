@@ -364,7 +364,11 @@
         const k = kept[h - 6]; if (k !== hours[h]) { hours[h] = k; fix[h] = 'kept'; }
         if (ka.length === 17) acts[h] = ka[h - 6]; else if (fix[h] === 'kept') acts[h] = k === -2 ? 'out of town' : k === home || k === -1 ? 'at home' : T.L[k] ? 'at ' + ST.plName(T.L[k], day) : 'out';
       }
-      if (kept.length >= 21) { wake = kept[18]; bed = kept[19]; up = kept[20]; }
+      if (kept.length >= 21) {
+        wake = kept[18]; bed = kept[19]; up = kept[20];
+        // (The hours before six and after ten are not kept: up and in bed as that day was, even if the job has gone since.)
+        for (let h = 4; h < 24; h++) if ((h < 6 || h > 22) && athome(h)) { if (h < wake || h >= bed) acts[h] = 'asleep'; else if (h === wake) acts[h] = up; else if (acts[h] === 'asleep' || acts[h] === 'up for work') acts[h] = 'at home'; }
+      }
     }
     // Blocks: the hours from waking to bed, joined where the place and the words stay the same (two hours of coffee at
     // the same place are one sitting, whichever reason put them there).
@@ -2002,4 +2006,94 @@
     if (e.k === 'funeral' && !o.cite.length) return nm + ' is about nothing'; return e.k === 'wedding' && o.w !== (e.x.tt || '') ? nm + ' says the wrong wrong thing' : null;
   };
   Z.LIST.push(['speech', (T, s, day) => { let n = (s.id * 3 + day) % 17; for (let i = T.E.length - 1; i >= 0; i--) { const e = T.E[i]; if ((e.k === 'funeral' && e.x.sp != null) || (e.k === 'wedding' && e.x.bm != null) || e.k === 'spoke') if (!n--) return Z.speech(T, e) || { none: 1 }; } return { none: 1 }; }]);
+  // ---------- supper (S17-C, D27) ----------
+  // Z.supper(T, h, day): one household's supper on one day. Who is at the table is what the day strip has at six; the rest are
+  // where the day strip has them, with a plate kept warm. What people bring to it is from their own day: a talk they really had
+  // (T.tk), something that happened, a day at work or at school. What somebody at the table keeps not saying (p.un, D30) is only
+  // for the player. Seats are kept for a day gone by (Z.keep): [person, place at six] pairs. Never rolls, never writes the town.
+  // out: { h, day, lot, seats [id], away [{ id, t, warm }], meal, mev, chair { id, t, ev } or null, lines [{ w: id or -1, t, ev }],
+  //   quiet [{ id, t, ev }], thin, hol } or { none: 1 }.
+  const MEAL = ['Meatloaf and green beans', 'Spaghetti', 'Pork chops and applesauce', 'Chili', 'A tuna casserole', 'Soup and grilled cheese', 'Breakfast for supper', 'Sloppy joes', 'Chicken and rice', 'Hamburgers', 'Stew', 'Fish sticks and peas'], SUNDAY = ['Pot roast', 'Fried chicken', 'A ham, and it will be ham till Wednesday', 'Roast chicken and mashed potatoes'], POOR = ['Beans and cornbread', 'Pancakes', 'Macaroni', 'Potato soup', 'Eggs and toast'], LATEM = ['Leftovers', 'Sandwiches', 'Soup from a can', 'Whatever was in the freezer'];
+  const TEENQ = [['How was school?', 'Fine.'], ['Anything happen today?', 'Nothing.'], ['What did you learn today?', 'Nothing.'], ['Who did you eat lunch with?', 'People.']];
+  const KIDQ = [['What did you do at school today?', 'We had a fire drill. It was the best day.'], ['How was school?', 'Somebody threw up at recess.'], ['What did you learn today?', 'That a snail has teeth.'], ['How was school?', 'I got picked second.'], ['How was the spelling test?', 'There was a spelling test?']];
+  const KIDX = ['Can I be excused?', 'Is there more?', 'I’m not eating the green ones.', 'Why do I have to have milk?', 'Can the dog have mine?'], WORKL = ['Busy today. My feet hurt.', 'Slow day. I counted the ceiling tiles.', 'Somebody burned the coffee again.', 'Same as yesterday, only longer.', 'I had a sandwich standing up. That was lunch.', 'Nobody quit and nothing broke. I’ll take it.', 'Everybody wanted everything by noon.', 'I dropped a whole box of something. Twice.', 'I had to be nice all day. I’m done now.', 'We ran out of coffee by two.'], MILLL = ['The line went down for an hour. We swept.', 'I can still hear the place ringing.', 'Hot in there today. Hot every day.', 'Ran all day and nobody got hurt. That’s a good day.', 'My ears are still on the floor over there.', 'New fellow put his lunch on the belt. It’s in Milford by now.', 'They want it faster. They always want it faster.'], HOMEL = ['I got the wash done. Look at it already.', 'I sat down once today. This is it.', 'It was quiet here. I didn’t mind.', 'The phone rang twice and it was nobody.', 'I cleaned out the icebox. Don’t ask.', 'I moved the couch. Then I moved it back.', 'I ironed for two hours. I listened to the whole ball game.', 'There’s a new noise in the washer.'], OLDL = ['I fixed the drawer. It took all day.', 'I had a nap. I’m not sorry.', 'I read the whole paper. Even the ads.', 'I went out for one screw and came back with a rake.', 'I watched the birds. The blue jay is winning.', 'I wrote a letter. Two pages.', 'I looked for my glasses till noon.', 'I walked to the corner and back. That’s plenty.'];
+  const CHEW = ['Nobody said much. Forks and plates.', 'The radio did most of the talking.', 'It was a quiet one. Not a bad quiet.'];
+  Z.supper = (T, h, day) => {
+    day = day == null ? T.day : day; if (typeof h === 'number') h = T.H[h]; if (!h || h.gone || h.m.length < 2 || !(h.pl >= 0) || day > T.day) return { none: 1 };
+    const C0 = cache(T), key = 'sup' + h.i + ':' + day, had = C0.get(key); if (had) return had;
+    const P = (i) => T.P[i], H = (...k) => Z.h.apply(null, ['sup', h.i, day].concat(k)), pick = (L, k) => L[Math.floor(H(k) * L.length)], ageOf = (p) => (day - p.b) / 365.25, W = ST.W;
+    const make = () => { const a = []; h.m.forEach((id) => { const p = P(id); if (!p || p.b > day || (p.arr != null && p.arr > day)) return; const d = Z.day(T, p, day), pl = d.hours[18]; a.push(id, d.acts && d.acts[18] === 'asleep' ? -3 : pl); }); return a; };
+    const nums = day < T.day ? Z.keep('sup:' + h.i, day, make) : make(), lot = h.pl, seats = [], away = [];
+    for (let i = 0; i + 1 < nums.length; i += 2) {
+      const p = P(nums[i]), at = nums[i + 1]; if (!p) continue; if (at === lot || at === -1) { seats.push(p.id); continue; }
+      const l = at >= 0 ? T.L[at] : null, work = p.job && l && p.job.pl === at;
+      away.push({ id: p.id, warm: work || p.st === 'commute' ? 1 : 0, t: at === -3 ? 'in bed already' : work ? 'at work at ' + ST.plName(l, day) : p.out && day <= p.out[0] ? 'away' : l ? 'at ' + ST.plName(l, day) : p.st === 'commute' && at === -2 ? 'not home from work yet' : 'out' });
+    }
+    const out = { h: h, day: day, lot: lot, seats: seats, away: away, meal: '', mev: -1, chair: null, lines: [], quiet: [], thin: '', hol: '' }, dow = ST.ymd(day).dow, hol = ST.hol ? ST.hol(day) : null;
+    C0.set(key, out);
+    const at = seats.map(P), grown = at.filter((p) => ageOf(p) >= 18), teens = at.filter((p) => ageOf(p) >= 13 && ageOf(p) < 18), kids = at.filter((p) => ageOf(p) >= 5 && ageOf(p) < 13), evs = dayEvents(T, day);
+    // What is on it: a dish somebody brought by, the lights off, a Sunday, a thin month, or nobody home to cook.
+    for (let d = day; d > day - 3 && d >= 0 && out.mev < 0; d--) dayEvents(T, d).forEach((e) => { if (out.mev < 0 && (e.k === 'soup' || e.k === 'casserole') && h.m.indexOf(e.w[1]) >= 0 && P(e.w[0]) && !(e.d === day && e.h > 18)) { out.mev = e.i; out.meal = String(ST.D.SOUPS[e.x && e.x.d] || 'a casserole').replace(/^./, (c) => c.toUpperCase()) + ', from ' + ST.full(P(e.w[0])); } });
+    if (!out.meal) out.meal = ST.lightsOut && ST.lightsOut(h, day) ? 'Cold sandwiches, by candlelight' : hol === 'thanks' ? 'Turkey again, cold, on white bread' : hol === 'xmas' ? 'Ham, and too much pie' : h.sav < 0 ? pick(POOR, 'm') : dow === 0 ? pick(SUNDAY, 'm') : grown.length && grown.every((p) => p.job) && H('late') < 0.6 ? pick(LATEM, 'm') : pick(MEAL, 'm');
+    if (hol === 'thanks' || hol === 'xmas') out.hol = hol;
+    // A chair nobody sits in: somebody of this house who died within the year, or a son or daughter gone from it.
+    for (let i = 0; i < T.P.length && !out.chair; i++) { const p = P(i); if (p.d && p.d <= day && day - p.d < 400 && p.hh0 === h.i && p.d - p.b > 1100) out.chair = { id: p.id, ev: p.dEv > 0 && T.ei[p.dEv] ? p.dEv : -1, t: 'Nobody sits in ' + p.fn + '’s chair.' }; }
+    if (!out.chair) grown.forEach((g) => g.kids.forEach((i) => { const p = P(i); if (!out.chair && p && !p.d && p.aw && !p.jail && !p.off && p.aw <= day && day - p.aw < 330 && p.aw - p.b > 6200 && p.aw - p.b < 10000) out.chair = { id: p.id, ev: p.awEv > 0 && T.ei[p.awEv] ? p.awEv : -1, t: p.fn + '’s chair is pushed in. ' + ST.pro(p, 'He') + ' left in ' + ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'][ST.ymd(p.aw).m] + '.' }; }));
+    const L = out.lines, used = {}, S = (p, q, t, ev, flat) => { if (t) L.push({ w: p.id, t: Z.say(p, t, { to: q, co: at.filter((x) => x !== p), pl: lot, seed: day * 7 + L.length, flat: flat, used: used, prev: L.length ? L[L.length - 1].t : '' }), ev: ev > 0 ? ev : -1 }); }, N = (t, ev) => L.push({ w: -1, t: adultW(t), ev: ev > 0 ? ev : -1 });
+    if (seats.length > 1 && grown.length) {
+      const quietUn = {}; grown.forEach((p) => { (p.un || []).forEach((u) => { if (u[2] <= day && seats.indexOf(u[1]) >= 0) quietUn[p.id] = quietUn[p.id] || u; }); });
+      const wk = dow > 0 && dow < 6, school = wk && !(ST.schoolOff && ST.schoolOff(day)) && !T.flags.schoolClosed, q0 = grown[Math.floor(H('q') * grown.length)];
+      // Under one roof and not speaking.
+      const cold = at.find((p) => p.ns !== null && p.ns[1] <= day && seats.indexOf(p.ns[0]) >= 0), coldQ = cold ? P(cold.ns[0]) : null, no = (a, b) => !!cold && ((a === cold && b === coldQ) || (a === coldQ && b === cold));
+      if (cold) { const m = at.find((p) => p !== cold && p !== coldQ && ageOf(p) >= 5); N(m ? cold.fn + ' asked ' + m.fn + ' to ask ' + coldQ.fn + ' for the salt.' : cold.fn + ' and ' + coldQ.fn + ' are not speaking. The salt was reached for, not asked for.', T.ei[cold.ns[3]] ? cold.ns[3] : -1); }
+      // The young ones first: they are asked, and it is nothing.
+      const yg = teens.find((p) => p.st === 'student') || kids.find((p) => p.st === 'student'), theirs = yg ? evs.find((e) => e.w[0] === yg.id && e.h < 18 && !ST.hushed(e) && !ST.teenPreg(e) && !(e.x && e.x.s) && e.k !== 'moment') : null;
+      if (yg && no(q0, yg) === false && (school || theirs)) {
+        const l = ageOf(yg) >= 13 ? pick(theirs ? TEENQ.slice(1, 2) : TEENQ, 'tq') : pick(KIDQ, 'kq'); S(q0, yg, l[0], -1, true); S(yg, q0, l[1], -1, true);
+        if (theirs && ageOf(yg) >= 13) N('It wasn’t nothing.', theirs.i);
+      }
+      // Each grown-up's own day: somebody they talked to, or a day's work.
+      let told = 0; const B0 = ST.TKB, saidT = [];
+      for (let i = 0; i < grown.length && told < 2; i++) {
+        const p = grown[(i + Math.floor(H('first') * grown.length)) % grown.length], q = grown.find((x) => x !== p && !no(x, p)) || at.find((x) => x !== p && ageOf(x) >= 13); if (!q) continue;
+        const u = quietUn[p.id];
+        if (u && u[0] === 'laid' && wk) { S(q, p, 'How was work?', -1, true); S(p, q, pick(['Fine. Same as ever.', 'Long day.', 'Busy. You know how it is.'], 'lie'), -1, true); told++; continue; }
+        const r = (T.tk || []).find((x) => x[0] === day && x[1] < 18 && x[2] >= 0 && x[2] !== lot && x[4] >= 0 && (x[3] === p.id || x[4] === p.id) && seats.indexOf(x[3] === p.id ? x[4] : x[3]) < 0 && !(x[7] & B0.priv) && (x[5] === 'news' || x[5] === 'event' || x[5] === 'issue') && T.L[x[2]]);
+        const o = r ? P(r[3] === p.id ? r[4] : r[3]) : null, ab = r ? Z.tkAbout(T, r) : '';
+        if (o && ageOf(o) >= 16 && !/kept their voices|something private/.test(ab)) { S(p, q, 'I ran into ' + ST.full(o) + ' at ' + ST.plName(T.L[r[2]], day) + '. All ' + ST.pro(o, 'he') + ' talked about was ' + ab + '.', r[5] === 'event' && T.ei[r[8]] ? r[8] : -1); told++; continue; }
+        const d = Z.day(T, p, day), wkd = p.job && d.hours.slice(6, 18).some((x) => x === p.job.pl), li = wkd ? (p.job.pl === T.millId ? MILLL : WORKL) : p.st === 'home' ? HOMEL : p.st === 'retired' ? OLDL : null;
+        const lf = li ? li.filter((x) => saidT.indexOf(x) < 0) : []; if (lf.length && H('own', p.id) < 0.75) { const x = pick(lf, 'own' + p.id); saidT.push(x); S(p, q, x, -1); told++; }
+      }
+      // The news, between two of them; in some houses not in front of the children.
+      const nw = evs.filter((e) => e.h < 18).concat(dayEvents(T, day - 1)).filter((e) => e.m >= 2 && e.k !== 'moment' && !ST.hushed(e) && ST.printable(e) && !ST.teenPreg(e) && !(e.x && e.x.s)).sort((a, b) => b.m - a.m || b.d - a.d || a.i - b.i)[0], tk = at.filter((p) => ageOf(p) >= 16);
+      const a = tk[Math.floor(H('na') * tk.length)], b = a ? tk.find((p) => p !== a && !no(p, a)) : null, small = kids[Math.floor(H('kx') * kids.length)];
+      if (nw && a && b) {
+        const t = Z.evTalk(T, nw, a, b, (arr, k) => arr[Math.floor(H('ev', k) * arr.length)], day), rule = kids.length + teens.length && toneOf(nw) < 0 && t.L.length && t.L[0][0] === a && nw.w.indexOf(a.id) < 0 && nw.w.indexOf(b.id) < 0 ? grown.find((p) => p !== a && ageOf(p) >= 35 && p.t[ST.D.TR.trad] > 65 && !no(p, a)) : null;
+        if (rule) { S(a, b, t.L[0][1], nw.i, t.flat); S(rule, a, 'Not at the table.', -1, true); }
+        else t.L.slice(0, 3).forEach((x, i) => { S(x[0], x[0] === a ? b : a, x[1], i ? -1 : nw.i, t.flat); if (!i && small && H('cut') < 0.5) S(small, a, pick(KIDX, 'kid'), -1, true); });
+      } else if (small && L.length) S(small, q0, pick(KIDX, 'kid'), -1, true);
+      if (!L.length) N(pick(CHEW, 'chew'));
+      // What is not said across it. Only the player knows.
+      if (W && W.UNTOLD) grown.forEach((p) => { const u = quietUn[p.id]; if (!u) return; out.quiet.push({ id: p.id, ev: T.ei[u[4]] ? u[4] : -1, t: adultW(pick([p.fn + ' passed ' + P(u[1]).fn + ' the potatoes and didn’t tell ' + ST.pro(P(u[1]), 'him') + ' ', p.fn + ' nearly told ' + P(u[1]).fn + ' ', p.fn + ' still hasn’t told ' + P(u[1]).fn + ' '], 'un' + p.id) + W.UNTOLD[u[0]](p) + '.') }); });
+    } else if (seats.length === 1 && ageOf(at[0]) >= 10) N('Just ' + at[0].fn + ' tonight. ' + (ageOf(at[0]) < 18 ? ST.pro(at[0], 'He') + ' ate in front of the television.' : pick([ST.pro(at[0], 'He') + ' ate standing at the counter.', 'One plate, one fork, and the radio.'], 'one')).replace('television', ST.year(day) < 1955 ? 'radio' : 'television'));
+    else if (!seats.length) N('Nobody sat down to supper here.');
+    else N(at.some((p) => ageOf(p) >= 10) ? at.slice().sort((x, y) => x.b - y.b)[0].fn + ' had charge of the table. The grown-ups weren’t home yet.' : 'The grown-ups weren’t home yet. Somebody from next door sat with them.');
+    if (h.sup && day - h.sup[0] > 90 && P(h.sup[1]) && P(h.sup[2])) out.thin = P(h.sup[1]).fn + ' and ' + P(h.sup[2]).fn + ' are hardly ever both home for supper. It’s been that way since ' + ST.year(h.sup[0]) + '.';
+    return out;
+  };
+  // Nobody at the table whom the day strip, the Map or the errands put somewhere else at six; only people at the table speak;
+  // and what isn't said is about somebody sitting there.
+  Z.CHECK.supper = (T, o) => {
+    if (!o || o.none) return null; const nm = 'supper at the ' + ST.plural(ST.hhName(o.h)) + '’'; if (new Set(o.seats).size !== o.seats.length) return nm + ' seats somebody twice';
+    for (const id of o.seats) {
+      const p = T.P[id]; if (!p || (p.d && p.d <= o.day)) return nm + ' seats somebody who is gone'; if (o.away.some((x) => x.id === id)) return nm + ' has ' + p.fn + ' in two places';
+      if (o.day !== T.day || o.h.m.indexOf(id) < 0) continue; const d = Z.day(T, p, o.day).hours[18]; if (d !== o.lot && d !== -1) return nm + ' seats ' + ST.full(p) + ', who is at ' + d + ' at six';
+      if ((Z.errands(T, o.day).by[id] || []).some((x) => x[1] === 18)) return nm + ' seats ' + ST.full(p) + ', who is on an errand at six';
+    }
+    if (!o.meal) return nm + ' has nothing on the table'; if (o.chair && o.seats.indexOf(o.chair.id) >= 0) return nm + ' has somebody in the empty chair';
+    for (const l of o.lines) if ((l.w >= 0 && o.seats.indexOf(l.w) < 0) || !l.t || /undefined|NaN|null|\{|  /.test(l.t)) return nm + ' reads “' + l.t + '”';
+    for (const x of o.quiet) if (o.seats.indexOf(x.id) < 0 || /undefined|null/.test(x.t)) return nm + ' keeps quiet about “' + x.t + '”';
+    return null;
+  };
+  Z.LIST.push(['supper', (T, s, day) => { const h = (s.kind || 'p') === 'p' ? T.H[T.P[s.id].hh] : T.L[s.id].hh && T.L[s.id].hh.length ? T.H[T.L[s.id].hh[0]] : null; return h ? Z.supper(T, h, day) : { none: 1 }; }]);
 })(typeof window !== 'undefined' ? (window.ST = window.ST || {}) : (global.ST = global.ST || {}));

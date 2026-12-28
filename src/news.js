@@ -22,6 +22,7 @@
       { t: 'Running jokes: one bad day at the fair and the town is saying “pulling a Gary” for twenty years.', try: 'Open Town, Sayings. Tap “See the day” on one.' },
       { t: 'Words stick: promises, predictions and sharp lines come back, and the Ledger checks.', try: 'Open the mayor, tap People and look for “Said”. Tap a line. Does it open the day it was said?' },
       { t: 'Read the speech at funerals and weddings.', try: 'Open a funeral in the News, tap “Read the speech”. Did those two really share what it talks about?' },
+      { t: 'The supper table, and the thing someone keeps not saying.', try: 'On somebody’s Now tab, tap “Supper at the …” under their day. Do they talk about the day they really had? Now and then somebody has “Hasn’t told … yet” there too. Does it fit their life?' },
       'Not yet tried on a phone.'
     ]
   };

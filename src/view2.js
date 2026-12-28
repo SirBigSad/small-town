@@ -1389,6 +1389,9 @@
     wedanniv: (e, p) => (e.w[0] === p.id || e.w[1] === p.id ? (e.x && e.x.n >= 50 ? (e.x.n) + ' years. People keep asking the secret. There isn’t one.' : (e.x && e.x.n) + ' years married today. ' + nm1(e.w[e.w[0] === p.id ? 1 : 0]) + ' remembered.') : ''),
     caught: (e, p) => (mine(e, p) ? (e.x.k === 'pneu' ? 'Can’t get my breath. They say it’s pneumonia.' : 'Came down with ' + ST.CGW(e.x.k) + '.' + (e.w.length > 1 ? ' Thank you, ' + nm1(e.w[1]) + '.' : '')) : e.w[1] === p.id ? 'Gave ' + ST.CGW(e.x.k) + ' to ' + nm1(e.w[0]) + '. Sorry about that.' : ''),
     toast: (e, p) => (mine(e, p) ? 'I gave the toast. I don’t want to talk about the toast.' : e.w.indexOf(p.id) > 0 ? 'The toast. I could have crawled under the table.' : ''),
+    // (S17-C, D30: said at last, or never. The day itself, in their own words.)
+    toldat: (e, p) => { const k = e.x.k, o = P(e.w[mine(e, p) ? 1 : 0]); if (!mine(e, p) && e.w[1] !== p.id) return ''; return mine(e, p) ? (e.x.how === 'late' ? o.fn + ' heard it at the store. I should have said it. I had every chance.' : e.x.how === 'show' ? o.fn + ' can count, it turns out.' : k === 'sorry' ? 'Said I was sorry. It took four words. It took me weeks.' : k === 'ring' ? 'I asked. I forgot the speech. ' + ST.pro(o, 'He') + ' said yes anyway.' : 'I told ' + o.fn + ' tonight. I don’t know why I waited.') : k === 'sorry' ? o.fn + ' said sorry. I was sorry too. We did the dishes.' : k === 'ring' ? o.fn + ' asked me. I said yes before ' + ST.pro(o, 'he') + ' got to the end.' : k === 'baby' ? 'There’s going to be a baby. I keep saying it out loud.' : o.fn + ' told me something tonight. I keep counting the suppers we sat through.'; },
+    nevertold: (e, p) => (mine(e, p) && !p.d ? 'I never told ' + nm1(e.w[1]) + '. I had it on the tip of my tongue for so long.' : ''),
     predcheck: (e, p) => (!mine(e, p) || p.d ? '' : e.x.ok ? 'They looked up what I said in ' + e.x.y + '. I was right. I may have mentioned it.' : 'Somebody remembered what I said in ' + e.x.y + '. I’d forgotten. They hadn’t.'),
     slip: (e, p) => (mine(e, p) ? 'I ' + D.SLIPW[e.x.k][0].replace('{his}', 'my') + '. I am never going to hear the end of it.' : ''),
     saying: (e, p) => (mine(e, p) ? 'They’ve made a saying out of me. I laughed. Mostly.' : ''),
@@ -2231,6 +2234,47 @@
     toast: (e, F) => F.p(e.w[0]) + '’s toast at the wedding of ' + F.p(e.w[1]) + ' and ' + F.p(e.w[2]) + ' went wrong. ' + TOASTW(e, F)
   });
   Object.assign(CAT, { predcheck: 'town', toast: 'love' });
+  // ---------- what a person keeps not saying (S17-C, D30) ----------
+  // How long, in words: "nine days", "three weeks", "seven months", "four years".
+  const NW = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve'], longW = (d) => { const n = (v, w) => (NW[v] || v) + ' ' + w + (v === 1 ? '' : 's'); return d < 14 ? n(Math.max(1, Math.round(d)), 'day') : d < 60 ? n(Math.round(d / 7), 'week') : d >= 350 && d < 400 ? 'a year' : d < 700 ? n(Math.round(d / 30.44), 'month') : n(Math.round(d / 365.25), 'year'); };
+  ST.longW = longW;
+  const monthOf = (d) => MONTHS[ST.ymd(d).m];
+  // What they said at last, and what the other one said back: [line, reply]. Two or three ways each, by a hash.
+  const TOLDW = {
+    laid: (x, a, b, m, now, far) => x.how === 'job' ? [['I was out of work for a while. I didn’t know how to say it.', 'I found the lunch box, ' + a + '. It was never empty.'], ['I start somewhere new Monday. I’ve been out of work since ' + m + '.', 'I wondered when you’d say so.']]
+      : x.how === 'late' ? [['I was going to tell you.', 'I had to hear it at the store, ' + a + '. From somebody I don’t even like.'], ['I didn’t want you to worry.', 'Everybody at the store knew but me.']]
+      : far ? [['They let me go. In ' + m + '.', m + '. ' + a + ', it’s ' + now + '.'], ['There isn’t any job. There hasn’t been since ' + m + '.', 'Then where have you been going every morning?']]
+      : [['They let me go.', 'When?', 0], ['I lost my job, ' + b + '.', 'I know something’s wrong when you wash the car twice. We’ll manage.']],
+    ill: (x, a, b, m, now, far) => x.how === 'last' ? [['The doctor told me in ' + m + '. I didn’t want it to be all we talked about.', 'I know. I found the letter. I was waiting for you.'], ['I’ve known since ' + m + ', ' + b + '.', 'You should have let me carry some of it.']]
+      : [['It isn’t going to get better. The doctor told me' + (far ? ' in ' + m : ' straight out') + '.', 'Why didn’t you say?', 1], ['I didn’t tell you all of what the doctor said.', 'Sit down. Tell me now.']],
+    baby: (x, a, b, m) => x.how === 'show' ? [['I was going to tell you.', a + ', I can count.'], ['There’s something I should have said.', 'I know. You’ve been putting that sweater on in August.', 2]]
+      : [['We’re going to have a baby.', 'How long have you known?', 1], ['I went to the clinic, ' + b + '. We’re having a baby.', 'I have to sit down. Do I have to sit down?'], ['I’m having a baby.', 'Say that again.']],
+    lost: () => [['There was going to be a baby. I lost it. I never told you.', 'You went through that by yourself?'], ['We almost had a baby. I didn’t know how to say it.', 'You could have told me. You can tell me now.']],
+    debt: (x, a, b, m, now, far, no) => no ? [['The bank said no.' + (far ? ' In ' + m + '.' : ''), 'And you’ve been carrying that around by yourself?'], ['I asked the bank for money. They turned me down.', 'What did we need the money for, ' + a + '?']]
+      : [['I borrowed some money. I didn’t want to say.', 'How much?', 0], ['We owe somebody money, ' + b + '.', 'We, or you?']],
+    sorry: (x, a, b) => [['I was wrong. I’ve been trying to say it for days.', 'I know. I could hear you trying.'], ['I’m sorry. For what I said.', 'Me too. Pass me that towel.'], ['I’m no good at this, ' + b + '. I’m sorry.', 'That’ll do.']],
+    ring: (x, a, b, m, now, far) => [['I’ve had this in my pocket' + (far ? ' since ' + m : ' for weeks') + '.', 'I know. You kept patting it. Yes.'], ['I had a speech. I forgot all of it.', 'Yes, ' + a + '.'], ['Will you?', 'I thought you’d never get around to it. Yes.']]
+  };
+  ST.toldLines = (e) => {
+    const T = ST.T, x = e.x || {}, a = P(e.w[0]), b = P(e.w[1]), d0 = e.d - (x.d || 0), th = T.ei[(e.c || [])[0]], L0 = TOLDW[x.k] ? TOLDW[x.k](x, a.fn, b.fn, monthOf(d0), monthOf(e.d), x.d > 45 && x.d < 330, th && th.k === 'loandenied') : [];
+    const mo = ST.ymd(e.d).m, L = L0.filter((l) => !(l[2] === 2 && (mo < 5 || mo > 8)) && !(/washed? the car/.test(l[1]) && (mo < 3 || mo > 9))), l = L[Math.floor(ST.hashK(T.seed, e.w[0], e.d, 'told') * L.length)] || L0[0]; return l && [l[0], l[2] === 2 ? l[1].replace('August', monthOf(e.d)) : l[1]];
+  };
+  // What it is about, after "never told Pam": the plan's {k}.
+  const NEVERW = {
+    ill: (a, b, m) => 'how bad it was. ' + ST.pro(a, 'He') + ' had known since ' + m, baby: () => 'there was a baby coming', lost: () => 'about the baby they lost', laid: () => 'about being out of work', debt: () => 'about the money', sorry: () => '', ring: () => ''
+  };
+  Object.assign(TXT, {
+    toldat: (e, F) => {
+      const x = e.x, l = ST.toldLines(e), a = F.p(e.w[0]), b = F.p(e.w[1]); if (!l) return a + ' told ' + b + ' something at last.';
+      const lead = x.how === 'late' ? b + ' heard it from somebody else before ' + a + ' said a word.' : x.how === 'show' ? a + ' didn’t have to tell ' + b + ' in the end.' : x.k === 'sorry' ? a + ' said it to ' + b + ' at last.' : x.k === 'ring' ? a + ' asked ' + b + ' at last.' : a + ' told ' + b + (x.d > 20 ? ', after ' + longW(x.d) + '.' : '.');
+      return lead + ' “' + l[0] + '” “' + l[1] + '”';
+    },
+    nevertold: (e, F) => {
+      const x = e.x, a = P(e.w[0]), A = F.p(e.w[0]), b = F.p(e.w[1]);
+      return x.k === 'sorry' ? A + ' never told ' + b + ' ' + he(a) + ' was sorry.' : x.k === 'ring' ? A + ' never asked ' + b + '. The ring is still where ' + he(a) + ' hid it.' : A + ' never told ' + b + ' ' + (NEVERW[x.k] ? NEVERW[x.k](a, P(e.w[1]), ST.ymd(e.d - x.d).y === ST.ymd(e.d).y ? monthOf(e.d - x.d) : monthOf(e.d - x.d) + ' of ' + ST.year(e.d - x.d)) : 'something') + '.';
+    }
+  });
+  Object.assign(CAT, { toldat: 'family', nevertold: 'loss' });
   { const dr0 = TXT.dredged; TXT.dredged = (e, F, T) => (e.x && e.x.q ? 'At candidates’ night, ' + F.p(e.w[0]) + ' read ' + F.p(e.w[1]) + ' ' + ST.pro(P(e.w[1]), 'his') + ' own words from ' + e.x.y + ': “' + ST.quoteText(e.x.q[0], e.x.q[1]) + '”' : dr0(e, F, T)); }
   // What somebody is quoted on, the newest first: [{ t, y, ev, heard, how 1 it came true, -1 it didn't, 0 nothing to check yet or ever }].
   ST.saidBy = (p) => (ST.T.qt || []).filter((q) => q[0] === p.id && ST.T.ei[q[4]]).map((q) => ({ t: ST.quoteText(q[1], q[2][0]), k: q[6], y: ST.year(q[3]), d: q[3], ev: q[4], heard: q[5], how: q[7] === -1 ? 1 : q[7] === -2 ? -1 : 0, open: q[7] >= 0 && (q[6] === 'pred' || q[6] === 'promise') ? 1 : 0 })).sort((a, b) => b.d - a.d);

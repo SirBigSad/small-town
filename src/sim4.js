@@ -268,7 +268,7 @@
   // A household's month: what comes in and what goes out. The town uses this each month and the household screen shows it,
   // so the two can never disagree (only a bill nobody planned for is left out). Jobless pay runs for six months; heavy drinking costs $160 a month a head.
   X.hhMoney = (h, day) => {
-    const T = ST.T, pl = h.pl >= 0 ? T.L[h.pl] : null; let inc = 0, drinkers = 0, pills = 0, cut = '', keeper = 0, got = 0;
+    const T = ST.T, pl = h.pl >= 0 ? T.L[h.pl] : null; let inc = 0, drinkers = 0, pills = 0, hid = 0, cut = '', keeper = 0, got = 0;
     // Short weeks at the mill take a fifth off a mill hand's pay; hard times cut everyone else's hours a little. Someone
     // keeping house still brings a little in: sewing taken in, other people's children minded, eggs and pies sold; and
     // the house costs less to run (no sitter, cooking from scratch). (S0: more wives keep house in the early decades, I37.)
@@ -278,6 +278,7 @@
       if (p.stk) cut = 'strike'; /* out on strike: no pay (S9-C, R54) */ else if (p.job) { let w = ST.wage(p); if (p.job.role !== 'owner') { if (sw && p.job.pl === T.millId) { w *= 0.8; cut = 'mill'; } else if (rec && !T.L[p.job.pl].biz.pub) { w *= 0.93; cut = cut || 'rec'; } } else { const b = T.L[p.job.pl].biz; if (b.dw != null) { w = b.dw; got += w; } /* what the shop paid its owner this month, already in the savings (S14-A, D60) */ } inc += w; }
       else if (p.st === 'commute') { inc += rec ? 2190 : 2350; if (rec) cut = cut || 'rec'; } else if (p.st === 'retired') inc += 1150; else if (p.st === 'home' && h.m.length > 1) { inc += 900; keeper = 1; } else if (p.st === 'jobless' && p.jl && day - p.jl < 180) inc += 800;
       if (p.drink >= 2) drinkers++;
+      if (p.un !== null && p.st === 'jobless' && ST.hides(p, 'laid')) hid += 120; // nobody at home has been told, so nobody has cut back (S17-C, D30)
       if (p.pill) pills += p.pill; // the pills cost money too (S2-C, R43)
     });
     const j2 = h.j2 && h.m.indexOf(h.j2.p) >= 0 ? 650 : 0; inc += j2; inc = Math.round(inc);
@@ -301,7 +302,7 @@
     const med = ST.medBill ? ST.medBill(h) : 0;
     const spend0 = Math.max(0, inc - out) * (1 - keep) + Math.max(0, h.sav - 3000) * 0.01, bank = bk ? bk.other : 0, left = Math.max(0, spend0 - bank - heat - fuel - med);
     // A repair to the house is paid when it is done, and the family lives on less until it is made up (S15-A, D81, sim17.js).
-    const fix = h.fix > 0 ? Math.min(h.fix, Math.round(left * 0.6)) : 0, spend = left - fix;
+    const fix = h.fix > 0 ? Math.min(h.fix, Math.round(left * 0.6)) : 0, spend = left - fix + hid;
     return { inc: inc, got: got, out: out, spend: spend, heat: heat, fuel: fuel, med: med, fix: fix, drinkers: drinkers, cut: cut, j2: j2, bank: bank, mort: mb ? bk.mort : 0, miss: bk ? bk.miss : 0, m0: h.mort, rent: rent, lord: lord, rb: rent && !lord ? 1 : 0 };
   };
   X.hasCond = (p, k) => { const a = p.hc; if (!a) return false; for (let i = 0; i < a.length; i++) if (a[i][0] === k) return true; return false; };
@@ -400,7 +401,7 @@
       // (S8-A, R40: a baby lost in the first months, before anyone is told; news of one before a wedding is ST.expectUm.)
       if (pr.c && !pr.told && !pr.ex && pr.due - C.day >= 175 && a >= 18 && chw(ST.TUNE.lostbaby.v)) { ST.lostBaby(p); }
       else if (!pr.told && !pr.ex && pr.um && p.sp !== pr.fa && pr.due - C.day < 175) ST.expectUm(p);
-      else if (!pr.told && !pr.ex && pr.due - C.day < 175) { pr.told = 1; const fa = pr.fa >= 0 ? P(pr.fa) : null; ev('expecting', fa && !fa.d ? [p.id, pr.fa] : [p.id], /* (a father who died since is not named: law t-after-death, many.js town 1036) */ { nm: 1, m: T.follow.indexOf(p.id) >= 0 || T.follow.indexOf(pr.fa) >= 0 ? 2 : 1, x: { mo: ST.ymd(pr.due).m }, f: 2 }); }
+      else if (!pr.told && !pr.ex && pr.due - C.day < 175) { pr.told = 1; if (p.un !== null) ST.unShow(p); const fa = pr.fa >= 0 ? P(pr.fa) : null; ev('expecting', fa && !fa.d ? [p.id, pr.fa] : [p.id], /* (a father who died since is not named: law t-after-death, many.js town 1036) */ { nm: 1, m: T.follow.indexOf(p.id) >= 0 || T.follow.indexOf(pr.fa) >= 0 ? 2 : 1, x: { mo: ST.ymd(pr.due).m }, f: 2 }); }
       if (p.preg && C.day >= pr.due) { p.preg = null; if (here(p) && HH(p)) ST.deliver(p, pr); }
     }
     if (a < 19) return;

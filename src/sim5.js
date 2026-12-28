@@ -87,7 +87,7 @@
   // [chance in the past, chance in play]; the simulation reads it in place of the literals (tests/real.js greps that no
   // `ST.coarse ?` chance is written anywhere else), and tests/life.js scales the past's counts by it so a recording
   // artifact never reads as a jump at the seam. talk: the share of the town that talks on a day.
-  ST.THIN = { argue: [0.12, 0.8], favor: [0.25, 0.7], talk: [0.2, 0.6], editorial: [0.55, 0.85] };
+  ST.THIN = { argue: [0.12, 0.8], favor: [0.25, 0.7], talk: [0.2, 0.6], editorial: [0.55, 0.85], blows: [0.45, 0.25] }; // (blows: a shove that comes to a fight, more often in the past, which keeps one argument in seven: the seam check read 36% to 91% more fights in play, S17-C)
   ST.hook = (name, fn) => { ST.HK[name].push(fn); };
 
   // ---------- causes kept from pruning (PLAN 1.6) ----------
@@ -363,6 +363,8 @@
       }
     } else if (p.st === 'commute' && !wk && !(look.hol && ST.holOff('hall', look.hol)) && hour >= 6 && hour < 18) return ret(-2, 'at work in ' + p.com.town);
     else if (!p.job) {
+      // Out of work, and nobody at home knows it: out of the door at eight as ever, and back when the shift lets out (S17-C, D30).
+      if (p.un !== null && !wk && !look.hol && hour >= 8 && hour < 16 && !p.gl && ST.hides(p, 'laid')) return r < 0.6 && !wx.bad ? retAt(lotOf(T, look, 'park'), 'on a bench at the park', home) : retAt(lotOf(T, look, 'library'), 'at the library', home);
       if (hour >= 6 && hour < 9 && (p.t[TR.soc] > 48 || p.st === 'retired') && r2 < 0.6) return retAt(lotOf(T, look, 'cafe') >= 0 && r2 < 0.2 ? lotOf(T, look, 'cafe') : lotOf(T, look, 'diner'), 'having coffee', home);
       if (p.st === 'jobless' && p.drink >= 1 && hour >= 15 && hour < 18 && r2 < 0.7) return retAt(lotOf(T, look, 'bar'), 'drinking early', home);
       if (hour >= 9 && hour < 17) { if (r < 0.34 && free) { const s0 = spotFor(T, look, p, day, c, hour); if (s0) return retO(s0); } if (r < 0.18) return retAt(lotOf(T, look, 'grocery'), 'shopping', home); if (r < 0.26) return retAt(lotOf(T, look, 'library'), 'at the library', home); if (r < 0.34 && a > 60 && !ST.fearOf(p, 'water') && !wx.bad) return retAt(lotOf(T, look, 'park'), 'on a bench at the park', home); if (r < 0.4 && (p.wid != null || p.gl)) return retAt(lotOf(T, look, 'cemetery'), 'visiting the grave', home); }
@@ -431,7 +433,7 @@
   };
   // The kinds whose hour is set on purpose (the rest get a daytime hour from the dice): what a later day-by-hour view
   // places at their hour. Talk's argue, favor, told and feud carry the hour the two of them were together (S1-C).
-  ST.HOURED = ['toast', 'slip', 'saying', 'saidorder', 'drawershort', 'accused', 'caughtdrawer', 'closedfor', 'argue', 'favor', 'told', 'feud', 'usual', 'movedseats', 'birth', 'blizzard', 'burglary', 'cantata', 'cleared', 'crash', 'death', 'dui',
+  ST.HOURED = ['toldat', 'toast', 'slip', 'saying', 'saidorder', 'drawershort', 'accused', 'caughtdrawer', 'closedfor', 'argue', 'favor', 'told', 'feud', 'usual', 'movedseats', 'birth', 'blizzard', 'burglary', 'cantata', 'cleared', 'crash', 'death', 'dui',
     'election', 'fair', 'fender', 'fight', 'fire', 'flood', 'founded', 'funeral', 'game', 'ggame', 'graduated', 'gteam', 'homecoming', 'killing',
     'license', 'millfight', 'pageant', 'pancake', 'parade', 'play', 'rescue', 'rivalry', 'titlerun', 'torch', 'tornado', 'vandal', 'verdict',
     'vfdretire', 'reunion', 'pit', 'firstkiss', 'vote', 'wander', 'wedding',

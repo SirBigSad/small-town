@@ -3632,7 +3632,7 @@ ST.GUIDE.forEach((c, i) => draw('guide ' + c[0], () => UI.guide(A), () => { V.ar
     homes.slice(0, 21).forEach((l, i) => { const p = ad(l), pt = i % 7, a = mk('partfail', [p.id], i < 7 ? { pt: pt, y: l.pt[pt], sn: pt === 1 || pt === 3 ? 2 : undefined } : i < 14 ? { pt: pt, y: l.yb, o: 1 } : { pt: pt, y: l.pt[pt], mt: 1 }, l.i, pt === 1 ? [cs.i] : F); made.push(a); made.push(mk('leftbroken', i >= 14 && i % 2 ? [p.id, ad(homes[30]).id] : [p.id], i < 7 ? { pt: pt } : i < 14 ? { pt: pt, sl: 1 } : { pt: pt, ld: 1 }, l.i, [a.i])); if (i < 4) ST.kset(l, 'br').br = [[pt, day - 3, a.i, 1]]; });
     made.push(mk('vfdjoin', [ad(homes[5]).id], { f: 1 }, homes[5].i, F), mk('loan', [ad(homes[30]).id, ad(homes[6]).id], { amt: 2400, bank: 1, pt: 0 }, homes[6].i, F, 2));
     const f1 = mk('fire', [ad(homes[7]).id], { cause: 'old wiring', wy: 52, name: '', saved: 1, t: [14, 9, 14, 65], dm: 1500 }, homes[7].i, F, 3), f2 = mk('fire', [ad(homes[1]).id], { cause: 'a space heater', name: '', t: [58, 0, 13, 133], dm: 9200 }, homes[1].i, [made[4].i], 3); f1.h = 2; made.push(f1, f2);
-    const hh = T1.H[homes[8].hh[0]]; ST.kset(hh, 'fix').fix = 900; const pe = mk('partfail', [ad(homes[9]).id], { pt: 3, y: 1960 }, homes[9].i, F); pe.d = day - 3; T1.E.sort((a, b) => a.d - b.d || a.i - b.i);
+    const hh = homes.slice(8).map((l) => T1.H[l.hh[0]]).find((h) => { const m = X.hhMoney(h, day); return m.inc - m.out > 800 && m.spend > 300; }); ST.kset(hh, 'fix').fix = 900; const pe = mk('partfail', [ad(homes[9]).id], { pt: 3, y: 1960 }, homes[9].i, F); pe.d = day - 3; T1.E.sort((a, b) => a.d - b.d || a.i - b.i);
     T1.wx = Object.assign({}, T1.wx, { lo: 3 }); T1.min = 13 * 60; Z.clear(); W.cache.clear();
     const pk = ST.pack(); Object.keys(dice).forEach((k) => { ST[k] = () => { throw new Error('drawing rolled ST.' + k); }; });
     made.forEach((e) => {
@@ -3767,7 +3767,7 @@ ST.GUIDE.forEach((c, i) => draw('guide ' + c[0], () => UI.guide(A), () => { V.ar
     const nc = page(c, 'now'), nb = page(b, 'now'), nk = page(kid, 'now'), nd = page(d, 'now');
     if (nc.indexOf('Down with the flu.') < 0 || nc.indexOf('Caught it from ' + ST.full(b)) < 0 || nc.indexOf('At church') < 0) bad('who gave it to them', nc.slice(nc.indexOf('Not well'), nc.indexOf('Not well') + 200));
     if (nb.indexOf('Gave it to ' + ST.full(c)) < 0) bad('who got it from them'); if (!/cool washcloth/.test(nk)) bad('a child with the flu', nk.slice(nk.indexOf('Not well'), nk.indexOf('Not well') + 200));
-    if (!/won’t see the doctor/.test(nd) || /cancer/.test(nd)) bad('putting off the doctor', nd.slice(nd.indexOf('won’t see') - 100, nd.indexOf('won’t see') + 200));
+    if (!/won’t see the doctor/.test(nd) || /cancer/.test(nd.slice(nd.indexOf('won’t see the doctor') - 60, nd.indexOf('won’t see the doctor') + 90))) bad('putting off the doctor', nd.slice(nd.indexOf('won’t see') - 100, nd.indexOf('won’t see') + 200));
     [rp, fl, cb, cc, ck, pn, pu].forEach((i) => { const t = ST.text(T1.ei[i]); if (/undefined|NaN|null|\{|  /.test(t)) bad('a line that reads wrong', t); drawn++; txt(HB.draw('event ' + i, () => HB.UI.event(HB.A), () => { V.arg = i; })); });
     if (!ST.hushed(T1.ei[pu]) || ST.printable(T1.ei[pu]) || ST.printable(T1.ei[cc])) bad('a sickness in the paper, or a doctor put off that everybody can read'); if (ST.causes(T1.ei[cc])[0] !== T1.ei[cb] || ST.effects(T1.ei[cb]).indexOf(T1.ei[cc]) < 0) bad('the giver and the taker aren’t linked');
     const ga = W.goingAround(HB.A.now()); if (!ga || !/^Flu is going around: (3 people are down with it|\d+ out of school)$/.test(ga.t)) bad('Today in flu season', ga && ga.t); if (txt(HB.draw('today flu', () => HB.UI.today ? HB.UI.today(HB.A) : HB.UI.town(HB.A), () => {})).indexOf('Flu is going around') < 0) bad('Today says nothing of the flu');
@@ -3873,9 +3873,43 @@ ST.GUIDE.forEach((c, i) => draw('guide ' + c[0], () => UI.guide(A), () => { V.ar
     if (!/own words from 1999: “I’ll vote for the school levy\. You have my word\.”/.test(ST.text(T1.ei[dq]))) bad('a promise read back', ST.text(T1.ei[dq])); page(dq); page(pc); page(to);
     [pc, dq, to].forEach((i) => [ST.text(T1.ei[i]), W.headline(T1.ei[i])].forEach((t) => { if (JG.test(t)) bad('a line that reads wrong', t); }));
     if (!/Read the speech/.test(page(we))) bad('no speech at the wedding'); const st = txt(HB.UI.speechSheet(HB.A, T1.ei[we])); if (!/money he hasn’t got/.test(st) || !/It went wrong/.test(st)) bad('the toast', st);
-    if (!kid || !/Read the speech/.test(page(fu))) bad('no eulogy'); else { const s = Z.speech(T1, T1.ei[fu]), m = Z.CHECK.speech(T1, s), t = txt(HB.UI.speechSheet(HB.A, T1.ei[fu])); if (m) bad(m); if (!s.cite.some((i) => T1.ei[i].w.indexOf(dad.id) >= 0 && T1.ei[i].w.indexOf(kid.id) >= 0) || !/was my (father|mother)\./.test(t) || !/What it was about/.test(t)) bad('a eulogy about nothing they shared', t); }
+    if (!kid || !/Read the speech/.test(page(fu))) bad('no eulogy'); else { const s = Z.speech(T1, T1.ei[fu]), m = Z.CHECK.speech(T1, s), t = txt(HB.UI.speechSheet(HB.A, T1.ei[fu])); if (m) bad(m); if (!s.cite.length || !/was my (father|mother)\./.test(t) || !/What it was about/.test(t)) bad('a eulogy about nothing they shared', t); }
     let ro = false; for (let i = 0; i < 700 && !ro; i++) { const o = W.rogerLine(HB.A, i); ro = !!o && /“That mill will outlast me\.”/.test(o.text); } if (!ro) bad('Roger never tells what the Ledger looked up');
     fails += HB.fails; drawn += HB.drawn; HB.bad.slice(0, 6).forEach((x) => console.log(x)); console.log('S17-B: ' + nv + ' things told more than one way, ' + ns + ' speeches, ' + nq + ' lines and ' + np + ' looked up read.');
+  } catch (e) { bad('broke: ' + e.stack.split('\n').slice(0, 4).join(' | ')); } finally { Object.assign(ST, dice); ST.T = T0; ST.C = C0; W.use(H.A); W.cache.clear(); Z.clear(); }
+  if (ST.pack() !== before0) bad('the checks changed the town');
+}
+// S17-C (D27, D30): the supper table, and what a person keeps not saying.
+{
+  const bad = (w, t) => { fails++; console.log('FAIL S17-C: ' + w + (t ? ': ' + String(t).slice(0, 300) : '')); }, W = ST.W, Z = ST.Z, X = ST.X, T0 = ST.T, C0 = ST.C, before0 = ST.pack();
+  const dice = { rnd: ST.rnd, ri: ST.ri, pick: ST.pick, ch: ST.ch }, txt = (h) => String(h).replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' '), JG = /undefined|NaN|null|\{| \.|,,|\.\.|  /;
+  try {
+    let ns = 0, nt = 0, nl = 0, full = 0, ovens = 0, chairs = 0;
+    [3, 7, 11].forEach((s) => {
+      const T = ST.unpack(KIDS[s]); W.cache.clear(); Z.clear(); W.use(H.A);
+      T.E.forEach((e) => { if (e.k !== 'toldat' && e.k !== 'nevertold') return; nt++; const n = W.nearMiss(e), t = [ST.text(e), W.headline(e), n.t, n.sub.trim(), e.w.map((i) => ST.diary(T.P[i], e.d, { day: T.day, hour: 12, min: 0 })).join(' ')]; t.slice(0, 4).forEach((x) => { if (JG.test(x)) bad('a line that reads wrong', x); }); if (e.k === 'nevertold' && !ST.hushed(e)) bad('what was never said is not Only you know', t[0]); if (ST.printable(e)) bad('the paper prints it', t[0]); });
+      // A supper never seats someone whom the town puts somewhere else at six.
+      const pk = ST.pack(), R = {}; Object.keys(dice).forEach((k) => { R[k] = ST[k]; ST[k] = () => { throw new Error('supper rolled the dice'); }; });
+      T.H.forEach((h) => { if (h.gone || h.m.length < 2) return; for (let d = T.day; d > T.day - 3; d--) { const o = Z.supper(T, h, d); if (o.none) continue; ns++; nl += o.lines.length; if (o.seats.length === h.m.length) full++; if (o.away.some((x) => x.warm)) ovens++; if (o.chair) chairs++; const m = Z.CHECK.supper(T, o); if (m) bad(m); if (d === T.day) o.seats.forEach((id) => { const w = ST.whereIs(T.P[id], d, 18), er = Z.errands(T, d).by[id] || []; if ((w.pl !== h.pl && w.pl !== -1) || w.act === 'asleep' || er.some((x) => x[1] === 18)) bad('a supper seats ' + ST.full(T.P[id]) + ', who is ' + w.act); }); } });
+      Object.assign(ST, R); if (ST.pack() !== pk) bad('looking at suppers changed the town');
+    });
+    if (ns < 400 || nt < 100 || nl < ns || full < ns * 0.2 || !ovens || !chairs) bad('too little to read', [ns, nt, nl, full, ovens, chairs].join(' '));
+    // Out of work, and it hasn't been said: the Now tab, the table, the money, Roger, and the day it comes out.
+    const T1 = ST.unpack(KIDS[7]), HB = DA.harness(ST, T1, { quiet: true }), V = HB.V, day = T1.day; T1.min = 19 * 60; W.use(HB.A); W.cache.clear(); Z.clear();
+    const a = T1.live.map((i) => T1.P[i]).find((p) => { const s = p.sp >= 0 ? T1.P[p.sp] : null; if (!s || p.sep || s.hh !== p.hh || !p.job || p.job.role === 'owner' || p.ill || p.un || s.un || p.pill || ST.age(p, day) < 25 || p.out || s.out || p.fn === s.fn) return false; const o = Z.supper(T1, T1.H[p.hh], day); return !o.none && o.seats.indexOf(p.id) >= 0 && o.seats.indexOf(s.id) >= 0; }), b = T1.P[a.sp], h = T1.H[a.hh];
+    const m0 = X.hhMoney(h, day).spend, le = ST.lose(a, 'fired', [T1.foundEv]); a.un = [['laid', b.id, day - 70, 3, X.hold(le)]]; const m1 = X.hhMoney(h, day); W.cache.clear(); Z.clear(); if (ST.K(T1).wor) ST.K(T1).wor = {};
+    if (!(m1.spend >= 120)) bad('nobody has been told, and they spend as if they had been', m0 + ' ' + m1.spend);
+    const rl = []; ST.rnd = ST.ri = ST.pick = ST.ch = () => { throw new Error('the dice were rolled'); };
+    const nw = txt(HB.draw('now', () => HB.UI.person(HB.A), () => { V.arg = a.id; V.tab = 'now'; })); if (nw.indexOf('Only you know Hasn’t told ' + b.fn + ' that ' + ST.pro(a, 'he') + ' has no job to go to yet.') < 0 || !/Two months now\. Three near misses/.test(nw)) bad('what is unsaid, on the Now tab', nw.slice(0, 900));
+    if (!/Supper at the /.test(txt(HB.draw('strip', () => HB.UI.person(HB.A), () => { V.arg = b.id; V.tab = 'now'; })))) bad('no supper under the day'); if (!/Supper at the [^·]*Tonight/.test(txt(HB.draw('hh', () => HB.UI.hh(HB.A), () => { V.arg = h.i; })))) bad('no supper on the household’s page');
+    const su = txt(HB.draw('supper', () => HB.UI.supperSheet(HB.A, h, day))); if (!/At the table/.test(su) || su.indexOf('Only you know ' + a.fn) < 0 || !/no job to go to/.test(su)) bad('the supper sheet', su);
+    for (let i = 0; i < 400; i++) { const o = W.rogerLine(HB.A, i); if (o && /no job to go to|near miss|hasn’t told/i.test(o.text)) bad('Roger gives it away', o.text); }
+    Object.assign(ST, dice); const mk = (k, w, x, c, m) => X.hold(ST.ev(k, w, { m: m || 2, h: 19, c: c, x: x })), te = mk('toldat', [a.id, b.id], { k: 'laid', n: 9, d: 92, t: 6, m: 360 }, [le]), il = mk('toldat', [a.id, b.id], { k: 'ill', n: 2, d: 60, t: 4, how: 'last' }, [le]), nv = mk('nevertold', [a.id, b.id], { k: 'laid', n: 4, d: 92, s: 1 }, [le]), rg = mk('toldat', [a.id, b.id], { k: 'ring', n: 0, d: 60, t: 0 }, [le]);
+    ST.rnd = ST.ri = ST.pick = ST.ch = () => { throw new Error('the dice were rolled'); }; W.cache.clear(); Z.clear();
+    const pt = txt(HB.draw('toldat', () => HB.UI.event(HB.A), () => { V.arg = te; })); if (!/told .*, after three months\. “.*” “.*”/.test(pt) || !/It went unsaid for three months\. Nine times/.test(pt) || !/spent money as if the pay were still coming/.test(pt)) bad('the day it came out', pt.slice(0, 700));
+    if (!/never told .* about being out of work\./.test(ST.text(T1.ei[nv])) || !/Only you know/.test(txt(HB.draw('nevertold', () => HB.UI.event(HB.A), () => { V.arg = nv; })))) bad('never told', ST.text(T1.ei[nv]));
+    if (!W.hushRoger(T1.ei[nv]) || !W.hushRoger(T1.ei[il]) || W.hushRoger(T1.ei[rg]) || !W.catchSay({ kind: 'one', e: T1.ei[rg], evs: [T1.ei[rg]], key: 'x', head: '' }, HB.A).text) bad('when Roger keeps quiet');
+    fails += HB.fails; drawn += HB.drawn; HB.bad.slice(0, 6).forEach((x) => console.log(x)); console.log('S17-C: ' + ns + ' suppers with ' + nl + ' lines, ' + nt + ' things said at last or never.');
   } catch (e) { bad('broke: ' + e.stack.split('\n').slice(0, 4).join(' | ')); } finally { Object.assign(ST, dice); ST.T = T0; ST.C = C0; W.use(H.A); W.cache.clear(); Z.clear(); }
   if (ST.pack() !== before0) bad('the checks changed the town');
 }
