@@ -212,6 +212,18 @@
   ST.rkeys = (p) => { const r = p.r; let k = r[RKS]; if (!k) r[RKS] = k = Object.keys(r); return k; };
   ST.rkDirty = (p) => { RK.delete(p.r); };
   ST.rkKept = (p, k) => { RK.set(p.r, k); }; // (a new list, smallest id first, without those just dropped)
+  // The weekly look marks the ties somebody has let go of (r[2] = ST.TIEGONE), and here they are left out. In a young town the
+  // rest go into a fresh object, which the engine reads as a list and not as a dictionary; once there have been fifteen
+  // hundred people such a list would be mostly empty room, so there the marked ones are deleted.
+  const GONE = ST.TIEGONE = -1e9;
+  ST.relDrop = (p, ks) => {
+    const old = p.r, k = [], young = ST.T.P.length < 1500, r = young ? {} : old; if (young) { r[RKS] = null; r[FDS] = null; }
+    for (let i = 0; i < ks.length; i++) { const id = +ks[i], x = old[id]; if (x[2] === GONE) { if (!young) delete old[id]; continue; } if (young) r[id] = x; k.push(ks[i]); }
+    r[RKS] = k; p.r = r;
+  };
+  // An object that will hold a few far-apart numbers as keys for good (the ties of the dead): told so, the engine keeps a
+  // small dictionary and not a list with room for everybody who ever lived.
+  ST.sparse = (o) => { o[1073741824] = 0; delete o[1073741824]; return o; };
   ST.rkPeek = (p) => RK.get(p.r) || null; // for the cache check in tests/real.js
   // A new tie goes into a fresh copy of the kept list at its place in id order (a list already handed out never changes).
   const rkAdd = (r, id) => {
@@ -221,15 +233,16 @@
     RK.set(r, n);
   };
   ST.aff = (a, b) => { const r = a.r[b.id]; return r ? r[0] : 0; };
+  // (| 0: a -0 would turn the row into a list of doubles, and every row made after it; the same numbers, a fifth of the time)
   ST.bump = (a, b, da, dt) => {
     if (a === b) return;
     const x = ST.rel(a, b), y = ST.rel(b, a), day = ST.C.day;
-    x[0] = clamp(Math.round(x[0] + da), -100, 100); y[0] = clamp(Math.round(y[0] + da), -100, 100);
-    if (dt) { x[1] = clamp(Math.round(x[1] + dt), -100, 100); y[1] = clamp(Math.round(y[1] + dt), -100, 100); }
+    x[0] = clamp(Math.round(x[0] + da), -100, 100) | 0; y[0] = clamp(Math.round(y[0] + da), -100, 100) | 0;
+    if (dt) { x[1] = clamp(Math.round(x[1] + dt), -100, 100) | 0; y[1] = clamp(Math.round(y[1] + dt), -100, 100) | 0; }
     if (a.rk && x[0] > -30 && a.rk[b.id]) x[0] = -30; if (b.rk && y[0] > -30 && b.rk[a.id]) y[0] = -30; // (a reason that never fades, S17-A: ST.never)
     x[3] = day; y[3] = day;
   };
-  ST.bump1 = (a, b, da, dt) => { const x = ST.rel(a, b); x[0] = clamp(Math.round(x[0] + da), -100, 100); if (a.rk && x[0] > -30 && a.rk[b.id]) x[0] = -30; if (dt) x[1] = clamp(Math.round(x[1] + dt), -100, 100); x[3] = ST.C.day; };
+  ST.bump1 = (a, b, da, dt) => { const x = ST.rel(a, b); x[0] = clamp(Math.round(x[0] + da), -100, 100) | 0; if (a.rk && x[0] > -30 && a.rk[b.id]) x[0] = -30; if (dt) x[1] = clamp(Math.round(x[1] + dt), -100, 100) | 0; x[3] = ST.C.day; };
   ST.kin = (a, b) => {
     if (a.sp === b.id) return 'spouse';
     if (a.pa.indexOf(b.id) >= 0) return 'parent';
@@ -291,11 +304,17 @@
     if (!fn) { const sib = []; [mo, fa].forEach((x) => { if (x) x.kids.forEach((k) => { const c = T.P[k]; if (c && !c.d) sib.push(c.fn); }); }); fn = ST.firstName(o.sex, o.b, o.ln); for (let n = 0; n < 12 && sib.indexOf(fn) >= 0; n++) fn = ST.firstName(o.sex, o.b, o.ln); }
     const p = ST.fat({ id: id, fn: fn, ln: o.ln, bn: o.ln, sex: o.sex, b: o.b, d: 0, aw: 0, pa: o.pa || [-1, -1], sp: -1, ex: [], kids: [],
       hh: -1, t: t, v: (mo || fa) && ch(0.4) ? (ch(0.5) && mo ? mo : (fa || mo)).v : ri(8), n: [70, 60, 60, 60, 85], job: null, st: 'child', edu: 0, drink: 0, rep: ST.famRep0 ? ST.famRep0(o.ln) : 10,
-      r: {}, mem: [], why: {}, goal: null, fear: 'none', dt: -1, or: ch(0.94) ? 'o' : ch(0.6) ? 's' : 'b', nat: o.nat ? 1 : 0, arr: o.arr || o.b, tf: o.tf >= 0 ? o.tf : -1, adp: o.adp ? 1 : 0 }); // (the rest as in PDEF)
-    p.r[RKS] = null; // (one shape for everyone's ties)
+      r: {}, mem: [], why: ST.bag(), goal: null, fear: 'none', dt: -1, or: ch(0.94) ? 'o' : ch(0.6) ? 's' : 'b', nat: o.nat ? 1 : 0, arr: o.arr || o.b, tf: o.tf >= 0 ? o.tf : -1, adp: o.adp ? 1 : 0 }); // (the rest as in PDEF)
+    p.r[RKS] = null; p.r[FDS] = null; // (one shape for everyone's ties)
     T.P.push(p); ST.nameAdd(p);
     return p;
   };
+  // A small bag of named things that differs from person to person (their reasons, their hobbies, their childhood). Left to
+  // itself the engine makes a new kind of object for every order the names came in, and each read has to find out which. A bag
+  // that once had a name taken away is one plain dictionary, the same kind for everybody. Order and contents are untouched.
+  ST.bag = (o) => { const b = {}; b.a = 0; b.b = 0; delete b.a; delete b.b; for (const k in o) b[k] = o[k]; return b; };
+  // A person out of a save, with their bags and their ties as a person born here has them.
+  ST.thaw = (p) => { if (p.why) p.why = ST.bag(p.why); if (p.hb) p.hb = ST.bag(p.hb); if (p.ch) p.ch = ST.bag(p.ch); if (p.r) { p.r[RKS] = null; p.r[FDS] = null; } return p; };
   // Every person carries the same set of fields from birth, which keeps the simulation fast.
   // These are the ones that start out empty; a save leaves them out while they still are.
   const PDEF = ST.PDEF = { dts: 0, cr: -1, eng: 0, ms: 0, afr: -1, afs: 0, sec: -1, cf: null, grief: 0, ill: null, jl: 0, com: null, last: null, sh: null, kn: null, wid: null, wid0: null, jail: 0, bur: 0, dh: 0, cz: '', dEv: 0, awEv: 0, awWhy: '', bEv: 0, mv: 0, dry: 0, drv: 0, back: 0, nodrive: 0, carer: -1,
@@ -520,7 +539,17 @@
   // The simulation files after sim4.js. Each one marks itself loaded on its last line; a town is never founded or opened
   // without all of them, because a missing file would quietly give a different town. Each stage adds its own file here.
   ST.SIMFILES = ['sim5', 'sim6', 'sim7', 'sim8', 'sim9', 'sim10', 'sim11', 'sim12', 'sim13', 'sim14', 'sim15', 'sim16', 'sim17', 'sim18'];
-  ST.simCheck = () => { for (let i = 0; i < ST.SIMFILES.length; i++) { const f = ST.SIMFILES[i]; if (!(ST.simLoaded && ST.simLoaded[f])) throw new Error('Town rules file missing: ' + f); } };
+  // The browser engine keeps an object quick only up to about a thousand names. ST passed that with S17, and every ST.something
+  // in the simulation turned into a slow look-up (founding took a fifth longer). So once the files are loaded the functions move
+  // onto layers behind ST, five hundred to a layer: ST.anything reads and writes as before, and ST itself holds the rest.
+  ST.fold = () => {
+    const own = Object.keys(ST), L = []; let n = 0; for (let i = 0; i < own.length; i++) if (typeof ST[own[i]] === 'function') n++;
+    if (n < 200) return;
+    for (let i = 0, k = 0; i < own.length; i++) { const f = own[i], v = ST[f]; if (typeof v !== 'function') continue; if (k % 500 === 0) L.push({}); k++; L[L.length - 1][f] = v; delete ST[f]; }
+    let top = Object.getPrototypeOf(ST); for (let i = 0; i < L.length; i++) { Object.setPrototypeOf(L[i], top); top = L[i]; }
+    Object.setPrototypeOf(ST, top); Object.create(ST); // (being somebody's prototype makes the engine tidy ST up again)
+  };
+  ST.simCheck = () => { ST.fold(); for (let i = 0; i < ST.SIMFILES.length; i++) { const f = ST.SIMFILES[i]; if (!(ST.simLoaded && ST.simLoaded[f])) throw new Error('Town rules file missing: ' + f); } };
   // Every town knows the version it was founded in (T.sim), wherever it is founded (PLAN S1-0).
   ST.T = undefined; ST.C = undefined; ST.slotHit = undefined; // (ST too keeps one shape)
   ST.newTown = (seed, startDay, name) => {

@@ -391,7 +391,8 @@
   };
   ST.neverEv = (p, q) => { const a = p.rk && p.rk[q.id], b = q.rk && q.rk[p.id], x = a && b ? (a[1] < b[1] ? a : b) : a || b; return x && okE(ST.T, x[1]) ? x[1] : -1; };
   ST.forgiven = (a, b) => { [[a, b], [b, a]].forEach((x) => { const r = x[0].rk; if (r && r[x[1].id]) { const n = {}; let m = 0; for (const k in r) if (+k !== x[1].id) { n[k] = r[k]; m++; } x[0].rk = m ? n : null; } if (x[0].rf) { const f = x[0].rf.filter((y) => y[0] !== x[1].id); x[0].rf = f.length ? f : null; } }); ST.speakAgain(a, b); };
-  const rfLive = (x, day) => day - x[2] <= D.FADE[x[1]][0] * 365.25;
+  const FADED = {}; for (const k in D.FADE) FADED[k] = D.FADE[k][0] * 365.25;
+  const rfLive = (x, day) => day - x[2] <= FADED[x[1]];
   const rfAdd = ST.fadeAdd = (p, o, k, a, e) => {
     if (!here(p)) return false; // (gone from town: nothing more is kept for them)
     if (k !== 'clash' && Math.abs(ST.aff(p, o)) <= (k === 'insult' ? 12 : 40)) return false;
@@ -875,13 +876,14 @@
   // one point of warmth every five weeks, down to where people simply get along. No dice.
   const usualAt6 = (p, dow) => { const rt = p.rt; if (rt) for (let i = 0; i < rt.length; i++) if ((rt[i][2] === 17 || rt[i][2] === 18) && (rt[i][1] >> dow) & 1) return true; return false; };
   ST.supNights = (p, o) => { const T = ST.T; let n = 0; for (let d = 0; d < 7; d++) if (supHome(T, p, d) && supHome(T, o, d) && !usualAt6(p, d) && !usualAt6(o, d)) n++; return n; };
+  // The same question with only the answer that matters: under two nights a week?
+  const supFew = (T, p, o) => { let n = 0; for (let d = 0; d < 7; d++) if (supHome(T, p, d) && supHome(T, o, d) && !usualAt6(p, d) && !usualAt6(o, d) && ++n === 2) return false; return true; };
   ST.supPairs = (h) => {
     const T = ST.T, out = [], m = h.m; for (let i = 0; i < m.length; i++) { const p = T.P[m[i]]; if (p.sp > p.id && T.P[p.sp].hh === p.hh && !p.sep) out.push([p, T.P[p.sp]]); const a = age(p); if (a >= 13 && a < 18) for (let j = 0; j < 2; j++) { const q = p.pa[j] >= 0 ? T.P[p.pa[j]] : null; if (q && q.hh === p.hh) out.push([q, p]); } }
     return out;
   };
   const supWeek = (T, C, h) => {
-    if (ST.coarse && (((C.day / 7) | 0) + h.i) % 5) return; // (long ago only every fifth week: the hours of two jobs don't change that often)
-    const L = ST.supPairs(h); let b = null; for (let i = 0; i < L.length && !b; i++) if (ST.supNights(L[i][0], L[i][1]) < 2) b = L[i];
+    const L = ST.supPairs(h); let b = null; for (let i = 0; i < L.length && !b; i++) if (supFew(T, L[i][0], L[i][1])) b = L[i];
     if (!b) { if (h.sup !== undefined) ST.kdel(h, 'sup'); return; }
     if (h.sup === undefined || h.sup[1] !== b[0].id || h.sup[2] !== b[1].id) { ST.kset(h, 'sup').sup = [C.day, b[0].id, b[1].id]; return; }
     if (C.day - h.sup[0] < 365 || (((C.day / 7) | 0) + h.i) % 5) return;
@@ -890,6 +892,7 @@
   ST.hook('week', (p) => {
     if (p.un !== null) unWeek(ST.T, ST.C, p); else if (p.dr !== null && p.dr.k === 'leave' && !p.dr.ok && p.sp >= 0 && ch(0.008)) unLeave(ST.T, ST.C, p);
     if (p.hh < 0 || age(p) < 18) return; const T = ST.T, h = T.H[p.hh]; if (h.m.length < 2) return;
+    if (ST.coarse && (((ST.C.day / 7) | 0) + h.i) % 5) return; // (long ago only every fifth week: the hours of two jobs don't change that often)
     for (let i = 0; i < h.m.length; i++) { const q = T.P[h.m[i]]; if (q === p) break; if (age(q) >= 18) return; } // (asked once a home, by its first grown-up)
     supWeek(T, ST.C, h);
   });

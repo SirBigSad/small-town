@@ -24,10 +24,17 @@
   };
   // What someone is built to weigh at 35 (their own hash; a few are very big), before the years, the work and the luck.
   const hk = (T, p, k) => ST.hashK(T.seed, p.id, k);
-  const frame = (T, p) => { const h = hk(T, p, 'bone') + hk(T, p, 'build') - 1; return (p.sex === 'm' ? 167 : 141) + h * (h > 0 ? 88 : 48); };
+  // What somebody is built with never changes, so it is worked out once: [their build, the sleep they need, how fit they
+  // are made, and which way being idle, mourning and a low stretch move their weight]. Kept beside the town, for one seed.
+  let MADE = [], madeOf = null;
+  const made = (T, p) => {
+    if (madeOf !== T.seed) { madeOf = T.seed; MADE = []; } const m = MADE[p.id]; if (m !== undefined && m[6] === p.sex) return m;
+    const h = hk(T, p, 'bone') + hk(T, p, 'build') - 1;
+    return (MADE[p.id] = [(p.sex === 'm' ? 167 : 141) + h * (h > 0 ? 88 : 48), (hk(T, p, 'sleep') + hk(T, p, 'sleep2') - 1) * 15, (hk(T, p, 'fit') - 0.5) * 28, hk(T, p, 'idle') < 0.75 ? 14 : -9, hk(T, p, 'mourn') < 0.6 ? -20 : 18, hk(T, p, 'lowwt') < 0.5 ? -8 : 8, p.sex]);
+  };
   // The years do the rest: food and work changed, and the whole country put on weight (D.ERA lb). Pure; faces.js draws a
   // face on a day the body is not on record from it.
-  ST.bodyAt = (T, p, day) => { const a = (day - p.b) / 365.25; return frame(T, p) + ST.WY(ST.year(day)).lb + (Math.min(a, 55) - 35) * 0.5 - Math.max(0, a - 70) * 0.9; };
+  ST.bodyAt = (T, p, day) => { const a = (day - p.b) / 365.25; return made(T, p)[0] + ST.WY(ST.year(day)).lb + (Math.min(a, 55) - 35) * 0.5 - Math.max(0, a - 70) * 0.9; };
   // The usual for their build: how much bigger or smaller than that somebody looks (faces.js).
   ST.bodyMid = (p) => (p.sex === 'm' ? 178 : 153);
   // What hurts, and how much on its worst ordinary day.
@@ -50,10 +57,10 @@
   const A = [0, 0, 0, 0]; let turn = 0, turnBy = 0;
   const push = (v, e) => { A[1] += v; const n = v < 0 ? -v : v; if (n > turnBy) { turnBy = n; turn = e > 0 ? e : 0; } };
   const aim = (T, p, day, first) => {
-    const a = (day - p.b) / 365.25, w = p.why, wk = workOf(T, p), b = p.bd, hb = p.hb; turn = 0; turnBy = 7.9;
+    const a = (day - p.b) / 365.25, w = p.why, wk = workOf(T, p), b = p.bd, hb = p.hb, mk = made(T, p); turn = 0; turnBy = 7.9;
     const kid = babyIn(T, p, day), mine = kid !== null && kid.pa.indexOf(p.id) >= 0;
     // Asleep: what somebody needs, less what keeps them up.
-    let s = 70 + (hk(T, p, 'sleep') + hk(T, p, 'sleep2') - 1) * 15; // (some do on six hours and some need eight; nobody is tired from this alone)
+    let s = 70 + mk[1]; // (some do on six hours and some need eight; nobody is tired from this alone)
     if (kid !== null) s -= mine ? 15 : 5; // (somebody else's baby is heard through a wall)
     if (p.job && p.job.sh === 2) s -= 10; // nights at the mill (R6)
     if (p.sx > 60) s -= 5; if (p.drink >= 2) s -= 5; if (p.grief > 100) s -= 8; if (b !== null && b[3] > 50) s -= 4;
@@ -61,8 +68,8 @@
     A[0] = s;
     // On the scale.
     A[1] = ST.bodyAt(T, p, day) - wk * 8;
-    if (p.st === 'jobless' && w.jobless != null) push(hk(T, p, 'idle') < 0.75 ? 14 : -9, w.jobless);
-    if (p.grief > 40) push((p.grief > 250 ? 250 : p.grief) / 250 * (hk(T, p, 'mourn') < 0.6 ? -20 : 18), w.grief);
+    if (p.st === 'jobless' && w.jobless != null) push(mk[3], w.jobless);
+    if (p.grief > 40) push((p.grief > 250 ? 250 : p.grief) / 250 * mk[4], w.grief);
     if (mine) push(p.sex === 'f' ? 14 : 5, kid.bEv);
     if (p.ill && !p.ill.inj) push(p.ill.k === 'cancer' ? -34 : -18, p.ill.ev);
     else if (p.sy !== null) push(p.sy[0] === 'cancer' ? -26 : -12, p.sy[2]); // (it shows before it has a name, S16-B)
@@ -70,12 +77,12 @@
     if (p.st === 'retired' && p.ret && day - p.ret < 1826) push(8, w.retired);
     if (p.drink === 0 && w.sober != null && okE(T, w.sober) && day - T.ei[w.sober].d < 500) push(-22, w.sober); // (off the drink: S16-C)
     if (p.quit !== null && p.quit[3] > 0 && day - p.quit[3] < TURNDAYS) push(9, p.quit[4]); // (off the cigarettes)
-    if (p.sx > 60) A[1] += 5; if (p.low) A[1] += hk(T, p, 'lowwt') < 0.5 ? -8 : 8;
+    if (p.sx > 60) A[1] += 5; if (p.low) A[1] += mk[5];
     // How far they can walk before they have to sit down.
     let walks6 = 0; // (the six o'clock walk, and the cigarettes: S16-C)
     const walks = p.rt !== null && X.rtHas(p, 'dog') !== null;
     if (walks) A[1] -= 5; if (p.hab !== null && p.hab.length) { if (ST.habOf(p, 'walk') !== null) { walks6 = 6; A[1] -= 3; } if (ST.smokes(p)) walks6 -= 6; }
-    let f = 58 + (hk(T, p, 'fit') - 0.5) * 28 - Math.max(0, a - 30) * 0.45 + wk * (wk > 0 ? 12 : 8) + (walks ? 9 : 0) + walks6;
+    let f = 58 + mk[2] - Math.max(0, a - 30) * 0.45 + wk * (wk > 0 ? 12 : 8) + (walks ? 9 : 0) + walks6;
     if (hb) { let n = 0; if (hb.hunt > 30) n++; if (hb.garden > 30) n++; if (hb.bowl > 30) n++; if (hb.fish > 30) n++; f += n > 2 ? 8 : n * 3; }
     if (p.st === 'jobless') f -= 4; if (p.drink >= 2) f -= 6 * (p.drink - 1); if (p.ill) f -= 22; if (p.low) f -= 6; if (s < TIRED) f -= 4; if (p.inj !== null) { const g = ST.gait(p); if (g) f -= g === 3 ? 16 : 8; } if (p.cg !== null && p.cg[3] === 1) f -= 6;
     if (b !== null) { const o = b[1] - (p.sex === 'm' ? 200 : 170); if (o > 0) f -= o / 4; f -= b[3] / 5; }

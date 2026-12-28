@@ -250,7 +250,7 @@
   let HKI = null; // each hobby's place in HK, looked up once (speed-up, same towns)
   const hcap = (p, k) => { if (!HKI) { HKI = {}; HK.forEach((x, i) => { HKI[x] = i; }); } const i = HKI[k]; return 55 + Math.round(ST.hash(p.id, i == null ? -1 : i, 5) * 45); };
   X.seedPerson = (p) => {
-    const a = age(p); p.hb = {}; p.hc = p.hc || []; p.ch = p.ch || {};
+    const a = age(p); p.hb = ST.bag(); p.hc = p.hc || []; p.ch = p.ch || ST.bag();
     if (a >= 9) { const n = 1 + (a >= 16 && ch(0.6) ? 1 : 0) + (a >= 30 && ch(0.3) ? 1 : 0); for (let i = 0; i < n; i++) { const k = pick(HK); if (!p.hb[k]) p.hb[k] = Math.round(Math.min(hcap(p, k), 12 + (a - 9) * (1.5 + rnd() * 3))); } }
     p.js = Math.round(p.job ? Math.min(88, 25 + (ST.C.day - p.job.since) / 365 * 4 + p.t[TR.wit] / 5) : 20 + p.t[TR.wit] / 4);
     if (a > 50) CONDS.forEach((c) => { if (c.k !== 'hand' && c.k !== 'lungs' && c.k !== 'back' && a > c.from && ch(Math.min(0.45, (a - c.from) * c.rate * 40))) p.hc.push([c.k, ST.C.day - ri(1500)]); });

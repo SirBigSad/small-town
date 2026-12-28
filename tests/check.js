@@ -36,6 +36,14 @@ console.log('All checks passed.');
   else if (!T.vd || Object.keys(T.vd).length) { console.log('FAIL a new town has version steps on record: ' + JSON.stringify(T.vd)); process.exitCode = 1; }
   else console.log('A new town knows its version (' + T.sim + ') and has no version steps on record: ok.');
 }
+// S18 PREP: ST is read a million times a second. An object with more than about a thousand names of its own turns into the
+// engine's slow dictionary, and then everything runs a third slower (S16 and S17 went over it unseen: 1,044 names). ST.fold
+// (sim1.js, run where a town is made or opened) keeps the functions in layers behind it. No layer may come near the line.
+{
+  const rows = []; for (let o = ST; o && o !== Object.prototype; o = Object.getPrototypeOf(o)) rows.push(Object.getOwnPropertyNames(o).length);
+  if (rows[0] > 400 || rows.some((n) => n > 800)) { console.log('FAIL ST holds too many names in one layer: ' + rows.join(', ') + ' (see ST.fold, sim1.js)'); process.exitCode = 1; }
+  else console.log('ST’s names, layer by layer: ' + rows.join(', ') + ': ok.');
+}
 // The look-ahead used for phone alerts must match what really happens next: run a copy 10 days, then the real town.
 (() => {
   const T = ST.newTown(5, ST.realDay(2026, 11, 13)), start = T.start;

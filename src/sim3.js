@@ -925,10 +925,10 @@
     ST.talkAges(T, C.day); // talk dies down after 520 days; serious talk becomes old talk (S6-A, sim9.js)
     T.hang = T.L.filter((l) => !l.bo && ['diner', 'bar', 'church', 'park', 'grocery', 'alley', 'cafe', 'pizza', 'salon', 'library'].indexOf(l.k) >= 0 && !(l.biz && l.biz.closed)).map((l) => l.i);
     // forget the small stuff
-    const cut = C.day - 21, E0 = T.E; let lo = T.eid, n = 0; for (let i = 0; i < E0.length; i++) if (E0[i].i < lo) lo = E0[i].i;
-    const off = new Uint8Array(T.eid - lo);
+    const cut = C.day - 21, E0 = T.E; let lo = T.eid, n = 0;
     // (Somebody's flu that something later cites is kept for good, so the season it came with is too: S17-A.)
-    for (let i = 0; i < T.E.length; i++) { const e = T.E[i]; if (e.keep === 1 && e.c && (e.k === 'caught' || e.k === 'quitsmoking')) { const c = T.ei[e.c[0]]; if (c && c.keep > 2) c.keep = 1; } }
+    for (let i = 0; i < E0.length; i++) { const e = E0[i]; if (e.i < lo) lo = e.i; if (e.keep === 1 && e.c && (e.k === 'caught' || e.k === 'quitsmoking')) { const c = T.ei[e.c[0]]; if (c && c.keep > 2) c.keep = 1; } }
+    const off = new Uint8Array(T.eid - lo);
     for (let i = 0; i < T.E.length; i++) { const e = T.E[i]; if (e.m === 1 && e.d < cut && (!e.keep || (e.keep > 2 && e.keep < C.day))) { delete T.ei[e.i]; off[e.i - lo] = 1; n++; } } // (keep over 2: kept until that day, S7 review's soups)
     if (n) { T.E = T.E.filter((e) => !off[e.i - lo]); ST.memPrune(T, off, lo); }
   }
@@ -1253,7 +1253,7 @@
     if (T.rd != null) { const D = T.rd; for (let i = 0; i < T.P.length; i++) if (T.P[i].r) tiesIn(T.P[i].r, D); T.rd = undefined; }
     // A book's months written short (ST.packLight, S1.5-B) are read back into lines.
     for (let i = 0; i < T.L.length; i++) { const db = T.L[i].db; if (db && typeof db.m === 'string') db.m = ST.X.dbParse(db.m); }
-    const saved = T.names; T.ei = {}; T.names = {}; T.P = T.P.map(ST.fat); T.H = T.H.map((h) => ST.shape('H', h)); T.L = T.L.map((l) => { if (l.biz) l.biz = ST.shape('B', l.biz); return ST.shape('L', l); });
+    const saved = T.names; T.ei = {}; T.names = {}; T.P = T.P.map((p) => ST.thaw(ST.fat(p))); T.H = T.H.map((h) => ST.shape('H', h)); T.L = T.L.map((l) => { if (l.biz) l.biz = ST.shape('B', l.biz); return ST.shape('L', l); });
     T.E.forEach((e) => { T.ei[e.i] = e; });
     if (saved && typeof saved === 'object') T.names = saved; else T.P.forEach((p) => { if (!p.d) T.names[p.fn + ' ' + p.ln] = 1; });
     ST.T = T; ST.C = Object.assign({ day: T.day }, ST.ymd(T.day));
