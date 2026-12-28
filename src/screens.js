@@ -55,7 +55,7 @@
   // The "?" in a screen's header opens the guide's chapter about that screen. Chapters are found by title.
   const HELP = { town: 'Today', weather: 'Today', coming: 'Today', catch: 'Catching up', people: 'People', person: 'One person, in full', event: 'Why things happen',
     talk: 'Listening in', rumor: 'Listening in', diary: 'Diaries', map: 'The map and places', place: 'The map and places', hh: 'The map and places', history: 'The map and places', biz: 'Money',
-    case: 'Crime and justice', group: 'Circles and clubs', groups: 'Circles and clubs', legends: 'Legends and traditions', milford: 'The town next door', paper: 'The paper and the archive',
+    case: 'Crime and justice', group: 'Circles and clubs', groups: 'Circles and clubs', legends: 'Legends and traditions', sayings: 'Legends and traditions', milford: 'The town next door', paper: 'The paper and the archive',
     year: 'The paper and the archive', search: 'The paper and the archive', families: 'The paper and the archive', family: 'The paper and the archive', records: 'The paper and the archive',
     recap: 'The paper and the archive', secrets: 'Secrets and bad blood', badblood: 'Secrets and bad blood', threads: 'The paper and the archive', more: 'Getting around', time: 'Time', lapse: 'Time', whatif: 'Time',
     skipping: 'Time', deck: 'Meet the town', hello: 'Meet the town', notify: 'Alerts', settings: 'Settings and resetting', notes: 'Today' };
@@ -635,10 +635,17 @@
     return shead(c.opened ? 'What was in it' : 'What went in') + (c.opened ? '' : '<p class="hint" data-future>Sealed until ' + ST.dateStr(c.open) + '.</p>') + '<div class="list">' + c.items.map((x) => btn('person', x.p.id, 'arow capitem', ST.LOOK.face(x.p, 40, { ring: false }) + '<span class="pb"><span class="pn">' + esc(ST.full(x.p)) + '</span><span class="sub1">' + esc(x.k) + '</span>' + (c.opened ? '<span class="capt">' + esc(x.t) + '</span><span class="sub1">' + esc(x.now) + (x.by ? ' · ' + esc(x.by) : '') + '</span>' : '') + '</span>')).join('') + '</div>';
   };
   // ---------- how two people got this way (a sheet) ----------
+  // Why a feels as they do about b (S17-A, D19): the reasons, how long each lasts, and the day it happened.
+  UI.reasonList = (a, b) => {
+    const L = ST.Z.reasons(ST.T, a, b); if (!L.length) return ''; const v = ST.aff(a, b), was = a.d || b.d;
+    const t = v <= -40 ? 'Why ' + a.fn + (was ? ' couldn’t stand ' : ' can’t stand ') + b.fn : v < 0 ? 'Why ' + a.fn + (was ? ' was cool toward ' : ' is cool toward ') + b.fn : v >= 40 ? 'Why ' + a.fn + (was ? ' was close to ' : ' is close to ') + b.fn : 'What ' + a.fn + (was ? ' remembered about ' : ' remembers about ') + b.fn;
+    return '<div class="lbl" style="padding-top:6px">' + esc(t) + '</div><div class="story2 reasons">' + L.map((r) => '<div class="sline">' + esc(r.t) + ' <span class="faint">(' + ST.year(r.d) + (was ? '' : ', ' + r.fw) + ')</span>' + (r.sec ? ' <span class="tag sec">Only you know</span>' : '') + ' ' + btn('event', r.ev, 'link', 'See it') + '</div>').join('') + '</div>';
+  };
   UI.tieSheet = (A, a, b) => {
     const now = A.now(), st = ST.tieStory(a, b, now, LINK);
     let h = '<div class="eye">' + esc(st.label) + '</div><h2>' + esc(a.fn + ' and ' + b.fn) + '</h2>';
     h += '<div class="story2">' + st.lines.map((l) => '<div class="sline">' + linked(l.t) + (l.sec ? ' <span class="tag sec">Only you know</span>' : '') + (l.ev > 0 ? ' ' + btn('event', l.ev, 'link', 'See it') : '') + '</div>').join('') + '</div>';
+    h += UI.reasonList(a, b) + UI.reasonList(b, a);
     if (st.shared.length) h += '<div class="lbl" style="padding-top:6px">Between them</div><div class="list" style="padding:0">' + st.shared.map((e) => erow(e, now, true)).join('') + '</div>';
     h += UI.sharedCard(A, a, b);
     return h + btn('person', b.id, 'wide solid', 'Open ' + esc(ST.full(b)));

@@ -71,7 +71,7 @@
     hh: 'a home', settings: 'Settings', guide: 'the guide', deck: 'Meet the town', hello: 'the hello card', skipping: 'skipping ahead', founding: 'the years going by',
     welcome: 'the start', time: 'Time', lapse: 'Time-lapse', search: 'Search', towns: 'Your towns', health: 'the Town health check', news: 'What’s new', testing: 'Testing', tester: 'Tester',
     tproblem: 'a problem', tflag: 'a flag', coming: 'Coming up', secrets: 'Only you know', badblood: 'Bad blood', notes: 'Notes', diary: 'a diary', talk: 'a talk', weather: 'the weather',
-    recap: 'the Sunday recap', notify: 'Alerts', threads: 'Threads', families: 'Families', records: 'Records', history: 'a place’s past', year: 'a year', legends: 'Legends', milford: 'the town next door' };
+    recap: 'the Sunday recap', notify: 'Alerts', threads: 'Threads', families: 'Families', records: 'Records', history: 'a place’s past', year: 'a year', legends: 'Legends', sayings: 'Sayings', milford: 'the town next door' };
   const scrWord = (id) => SCR[id] || 'a page';
   // What a tap was, in words: "Catch up, card 3", "Skip a week".
   function tapWords(t) {

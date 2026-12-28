@@ -38,7 +38,7 @@
   // What a cold snap did to the furnaces and the pipes in town.
   const snapN = (e) => { const x = e.x || {}, a = []; if (x.n) a.push(nWord(x.n).toLowerCase() + (x.n === 1 ? ' furnace quit' : ' furnaces quit')); if (x.p) a.push(nWord(x.p).toLowerCase() + (x.p === 1 ? ' pipe burst' : ' pipes burst')); return a.length ? ' ' + a.join(' and ').replace(/^./, (c) => c.toUpperCase()) + '.' : ''; };
   Object.assign(TXT, {
-    argue: (e, F, T) => oldArgue(e, F, T) + (e.x.sd != null ? ' ' + F.f(e.w[0]) + ' ' + said(e) + '.' : ''),
+    argue: (e, F, T) => oldArgue(e, F, T) + (e.x.sd != null ? ' ' + F.f(e.w[0]) + ' ' + said(e) + '.' : '') + (e.x.st >= 6 ? ' It came to a shove.' : e.x.st === 5 ? ' There were threats.' : e.x.end === 'walk' && P(e.x.by) ? ' ' + F.f(e.x.by) + ' walked out.' : e.x.end === 'sorry' && P(e.x.by) ? ' ' + F.f(e.x.by) + ' said sorry.' : ''),
     fire: (e, F, T) => (e.x.saved ? 'Fire broke out at ' + (e.x.name || (e.w.length ? 'the ' + ST.LN(e.w[0]) + ' home on ' + T.L[e.p].st : 'a house on ' + T.L[e.p].st)) + '.' + ' ' + ST.fireCauseW(e) : oldFire(e, F, T)),
     election: (e, F, T) => oldElection(e, F, T) + (e.x.prom ? ' ' + F.f(e.w[0]) + ' ran on a promise to ' + promText(e.x.prom) + '.' : ''),
     announce: (e, F, T) => oldAnnounce(e, F, T) + (e.x.prom ? ' ' + ST.pro(P(e.x.mayor), 'He') + ' promises to ' + promText(e.x.prom) + '.' : ''),
@@ -154,6 +154,21 @@
   Object.assign(CAT, { walkfriends: 'family', tippedback: 'loss', noticed2: 'trouble', twohomes: 'family' });
   Object.assign(CAT, { failing: 'family', diedold: 'loss', putdown: 'loss', hitbycar: 'loss', foundgrave: 'family', pining: 'family' });
   Object.assign(CAT, { expecting: 'family', low: 'loss', hurt: 'loss', unfit: 'work', fading: 'loss', wander: 'loss', will: 'family', heirloom: 'family', soldtruck: 'money', loan: 'money', repaid: 'money', unpaid: 'money', brokeword: 'trouble', groupnew: 'town', groupend: 'town', grouplead: 'town', dropped: 'gossip', saved: 'town', burglary: 'trouble', questioned: 'trouble', charged: 'trouble', verdict: 'trouble', cold: 'trouble', confess: 'trouble', dropout: 'school', honor: 'school', play: 'school', budget: 'money', cuts: 'money', newstreet: 'town', emptied: 'town', tradition: 'town', nplant: 'work', nplantopen: 'work', nnews: 'town', rivalry: 'school', llseason: 'school', cantata: 'town', visit: 'family', spent: 'town', sold: 'money', custody: 'family', separated: 'love', reunited: 'love', license: 'family', fender: 'family', calledin: 'family', cleared: 'trouble', homeplace: 'family' });
+  // Sayings (S17-A, D40), and how far an argument climbed (D29).
+  ST.phrase = (T, id) => (T.P[id] ? pullA(T.P[id].fn) : 'pulling a stunt');
+  const pullA = (n) => 'pulling a' + (/^[AEIOU]/.test(n) && !/^(Eu|Un)/.test(n) ? 'n ' : ' ') + n;
+  const slipT = (e) => { const p = P(e.w[0]); return D.SLIPW[e.x.k][0].replace('{his}', his(p)); };
+  Object.assign(TXT, {
+    slip: (e, F) => F.p(e.w[0]) + ' ' + slipT(e) + '.',
+    saying: (e, F, T) => 'People have started saying “' + ST.phrase(T, e.w[0]) + '.” It means ' + D.SLIPW[e.x.k][1] + ', like ' + F.p(e.w[0]) + '.'
+  });
+  Object.assign(CAT, { slip: 'town', saying: 'gossip' });
+  // Two people and a live saying, in a talk: { ev, x: [line, answer, line] }, or null. Never to the one it is named for, or their family.
+  ST.sayTalk = (T, a, b, day) => {
+    const L = (T.say || []).filter((s) => s[3] <= day && (!s[5] || s[5] > day) && T.P[s[2]] && a.id !== s[2] && b.id !== s[2] && !ST.kin(a, T.P[s[2]]) && !ST.kin(b, T.P[s[2]]) && T.ei[s[1]]); if (!L.length) return null;
+    const s = L[Math.floor(ST.hash(a.id, b.id, day + 64) * L.length)], p = T.P[s[2]], o = T.ei[s[1]], line = D.SLIPW[s[0]][2].replace('a {n}', pullA(p.fn).slice(8)), age = (q) => (day - q.b) / 365.25, knew = (q) => age(q) >= 30 && (p.d || p.aw ? ((p.d || p.aw) - q.b) / 365.25 > 12 : true) && (q.arr || 0) <= (p.d || p.aw || day);
+    return { ev: o.i, x: knew(b) ? [line, here(p) && ST.hash(a.id, b.id, day + 65) < 0.5 ? p.fn + ' is never going to live that down.' : (o.d - b.b) / 365.25 > 12 && (b.arr || 0) <= o.d ? 'I remember that day.' : 'I’ve heard the story.'] : knew(a) && age(b) < 30 ? [line, 'Who’s ' + p.fn + '?', 'Never mind. Before your time.'] : [line, 'People say that. Was there a ' + p.fn + '?', 'There must have been.'] };
+  };
   // Old injuries, what goes around, and putting off the doctor (S16-B, D4, D5).
   ST.CGW = (k) => D.CATCH[k].w;
   const CGO = { flu: 'Flu is going around.', cold: 'A cold is going around.', pox: 'Chickenpox is going around the school.', measles: 'There’s measles at the school.' };
@@ -1373,6 +1388,8 @@
     bday: (e, p) => { const x = e.x || {}; if (!mine(e, p)) return e.w.indexOf(p.id) > 0 ? (x.n >= 80 ? nm1(e.w[0]) + ' turned ' + x.n + '. Still sharp as a tack.' : 'Cake for ' + nm1(e.w[0]) + '. ' + x.n + '.') : ''; return x.forgot && x.forgot.length ? 'Turned ' + x.n + '. ' + nm1(x.forgot[0]) + ' didn’t call. I kept the phone by my chair all day.' : x.n === 16 ? 'Sixteen. The driving test is next week.' : x.n >= 80 ? 'Turned ' + x.n + '. I don’t know where it all went.' : 'Turned ' + x.n + '. ' + (x.k > 4 ? 'The house was full.' : 'A quiet one.'); },
     wedanniv: (e, p) => (e.w[0] === p.id || e.w[1] === p.id ? (e.x && e.x.n >= 50 ? (e.x.n) + ' years. People keep asking the secret. There isn’t one.' : (e.x && e.x.n) + ' years married today. ' + nm1(e.w[e.w[0] === p.id ? 1 : 0]) + ' remembered.') : ''),
     caught: (e, p) => (mine(e, p) ? (e.x.k === 'pneu' ? 'Can’t get my breath. They say it’s pneumonia.' : 'Came down with ' + ST.CGW(e.x.k) + '.' + (e.w.length > 1 ? ' Thank you, ' + nm1(e.w[1]) + '.' : '')) : e.w[1] === p.id ? 'Gave ' + ST.CGW(e.x.k) + ' to ' + nm1(e.w[0]) + '. Sorry about that.' : ''),
+    slip: (e, p) => (mine(e, p) ? 'I ' + D.SLIPW[e.x.k][0].replace('{his}', 'my') + '. I am never going to hear the end of it.' : ''),
+    saying: (e, p) => (mine(e, p) ? 'They’ve made a saying out of me. I laughed. Mostly.' : ''),
     quitsmoking: (e, p) => (mine(e, p) ? 'Threw the pack in the river. ' + (e.x.n > 1 ? 'Again.' : 'That’s that.') : ''),
     smokedagain: (e, p) => (mine(e, p) ? 'Had a cigarette. Then I had another one. ' + (e.x.days > 20 ? ST.num(e.x.days) + ' days, gone.' : 'I’ll try again.') : ''),
     shutoff: (e, p) => (mine(e, p) ? 'They shut off the lights. Ate by a candle and called it camping.' : ''),

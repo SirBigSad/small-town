@@ -517,7 +517,7 @@
   ST.evict = (h, lh, ad) => {
     const T = ST.T, pl = T.L[h.pl], lord = ST.adults(lh)[0];
     const e = ev('evicted', [ad[0].id, lord.id], { m: 3, c: [h.why.broke], p: pl.i, x: { st: pl.st }, f: -3 });
-    ad.forEach((p) => { ST.bump1(p, lord, -30, -20); p.why['grudge' + lord.id] = e; p.evb = lh.i; });
+    ad.forEach((p) => { ST.bump1(p, lord, -30, -20); p.why['grudge' + lord.id] = e; p.evb = lh.i; ST.never(p, lord, 'evicted', e); });
     h.m.forEach((id) => { const p = P(id); if (p.evb < 0) p.evb = lh.i; });
     return e;
   };

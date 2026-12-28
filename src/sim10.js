@@ -695,6 +695,7 @@
     const ff = T.ff || (T.ff = []); let f = ST.ffOf(p.bn, q.bn);
     if (f) { f.heat = Math.min(100, f.heat + 20); f.q = C.day; return f; }
     if (ff.length >= FFMAX) { let lo = 0; for (let i = 1; i < ff.length; i++) if (ff[i].heat < ff[lo].heat) lo = i; if (ff[lo].heat >= 50) return null; ff.splice(lo, 1); }
+    { const n = ST.neverEv(p, q); if (n >= 0) e = n; } // (a reason that never fades is the one handed down: S17-A, D19)
     f = { a: p.bn, b: q.bn, ev: X.hold(e), since: C.day, heat: 60, q: C.day };
     ff.push(f); return f;
   };

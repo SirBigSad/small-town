@@ -370,11 +370,168 @@
   ST.hook('week', (p) => { if (!p.oq) return; const day = ST.C.day, k = p.oq.filter((e) => day - e[3] <= OQDAYS && here(P(e[0]))); if (k.length !== p.oq.length) p.oq = k.length ? k : null; });
   ST.hook('die', (p) => { p.oq = null; p.wt = null; });
 
+  // ======================= S17-A: reasons, arguments that climb, sayings =======================
+  // ---------- reasons that last (D19) ----------
+  // p.rk: { other: [what, event] }, three at most, held: what never fades. betrayed (a secret told), killing (one of the
+  // family, or a drunk behind the wheel), evicted, stole (a husband or wife), wrong (convicted of what the other one did). It
+  // keeps the feeling at -30 or under (ST.bump, and the forgetting in ST.weekly) until the two make peace. One's own husband
+  // or wife, child or parent is another matter.
+  // p.rf: [other, what, day], the ones that fade (D.FADE, years), four at most toward one person, and only where the feeling
+  // is strong (over 40 either way): 'words' and 'insult', the two sides of an argument that got personal. Everything else
+  // behind a feeling is read off the record when somebody looks (close.js Z.reasons).
+  const RKMAX = 3, RFMAX = 4;
+  ST.never = (p, o, k, e) => {
+    if (!p || !o || p === o || p.d || !okE(ST.T, e) || p.sp === o.id || p.pa.indexOf(o.id) >= 0 || o.pa.indexOf(p.id) >= 0) return;
+    if (p.rk && p.rk[o.id]) return;
+    const n = {}, ks = p.rk ? Object.keys(p.rk).sort((a, b) => p.rk[a][1] - p.rk[b][1]) : [];
+    for (let i = Math.max(0, ks.length - RKMAX + 1); i < ks.length; i++) n[ks[i]] = p.rk[ks[i]];
+    n[o.id] = [k, X.hold(e)]; p.rk = n; ST.bump1(p, o, 0, 0);
+  };
+  ST.neverEv = (p, q) => { const a = p.rk && p.rk[q.id], b = q.rk && q.rk[p.id], x = a && b ? (a[1] < b[1] ? a : b) : a || b; return x && okE(ST.T, x[1]) ? x[1] : -1; };
+  ST.forgiven = (a, b) => { [[a, b], [b, a]].forEach((x) => { const r = x[0].rk; if (r && r[x[1].id]) { const n = {}; let m = 0; for (const k in r) if (+k !== x[1].id) { n[k] = r[k]; m++; } x[0].rk = m ? n : null; } if (x[0].rf) { const f = x[0].rf.filter((y) => y[0] !== x[1].id); x[0].rf = f.length ? f : null; } }); ST.speakAgain(a, b); };
+  const rfLive = (x, day) => day - x[2] <= D.FADE[x[1]][0] * 365.25;
+  const rfAdd = ST.fadeAdd = (p, o, k) => {
+    if (Math.abs(ST.aff(p, o)) <= 40) return;
+    const L = p.rf || (p.rf = []); let n = 0; L.push([o.id, k, ST.C.day]); for (let i = L.length - 1; i >= 0; i--) if (L[i][0] === o.id && ++n > RFMAX) L.splice(i, 1);
+  };
+  ST.hook('die', (p, de) => {
+    const T = ST.T, e = T.ei[de]; if (p.ns !== null) ST.speakAgain(p, P(p.ns[0])); p.rf = null; p.rk = null; if (!e || !e.c) return;
+    for (let i = 0; i < e.c.length; i++) {
+      const c = T.ei[e.c[i]]; if (!c || c.w.length < 2 || c.w[1] !== p.id || c.w[0] === p.id || (c.k !== 'killing' && !(c.k === 'crash' && c.x && c.x.drunk))) continue;
+      const q = P(c.w[0]); if (!q || q.d) continue; const ks = p.pa.concat(p.kids, ST.sibs(p), p.sp >= 0 ? [p.sp] : p.wid != null ? [p.wid] : []);
+      for (let j = 0; j < ks.length; j++) { const o = ks[j] >= 0 ? P(ks[j]) : null; if (o && here(o) && age(o) >= 14) ST.never(o, q, 'killing', c.i); }
+    }
+  });
+
+  // ---------- arguments that climb (D29) ----------
+  // Six steps: 1 they disagree, 2 voices up, 3 it gets personal, 4 old business dragged in, 5 a threat, 6 a shove. They take
+  // turns, whoever started it on the odd steps; each turn is one roll: take it a step up (temper, drink, a low mood, too little
+  // sleep, a loud bar, family looking on), or not (the pastor in the room, church): hold, let it go, say sorry or walk out.
+  // On the event: x.st the top step, x.who took it there, x.end back, hold, sorry, walk or shove, x.by who ended it, x.ob what
+  // was dragged in (its event), x.sd what was said when it got personal (D.SAID, on every one that got that far), x.ns how many
+  // days they don't speak. Under one roof, or with one of them under 18 and the other grown, it stops short of a threat, and
+  // between a man and a woman short of a shove.
+  const LD = { st: 1, who: -1, end: 'hold', by: -1, ob: -1, sd: -1 };
+  const grown = (p) => age(p) >= 18;
+  const heat = (s, bar) => (s.t[TR.temper] - 60) / 170 + (bar ? (s.drink >= 2 ? 0.2 : s.drink ? 0.1 : 0.04) : s.drink >= 2 ? 0.05 : 0) + (s.md < -30 ? 0.08 : 0) + (ST.tired(s) ? 0.05 : 0);
+  // Who is looking on: 0.06 for family of either, -0.2 for the pastor. (In the past, where nobody is counted, a church has one.)
+  const eyes = (T, p, q, pl, h) => {
+    if (pl < 0) return 0; const l = T.L[pl], ch0 = l.k === 'church' ? -0.2 : 0; if (ST.coarse || !ST.isPublic(pl) || ST.ATHOURS.indexOf(h) < 0) return ch0;
+    const ids = ST.atHour(h).by[pl]; let k = 0, pa = ch0; if (ids) for (let i = 0; i < ids.length; i++) { const o = T.P[ids[i]]; if (o === p || o === q) continue; if (o.job && o.job.role === 'pastor') pa = -0.2; else if (!k && (ST.kin(o, p) || ST.kin(o, q))) k = 0.06; }
+    return k + pa;
+  };
+  // What s could throw at o: what never fades, the grudge, the families' feud, an old story about them that s remembers. Never a secret.
+  const DRAGGED = { confront: 1, divorce: 1, breakup: 1, unpaid: 1, brokeword: 1, dui: 1, jailed: 1, arrest: 1, fired: 1, crossed: 1, slander: 1, fight: 1, tablefight: 1, embezzle: 1, stayedaway: 1, landsold: 1, crash: 1 };
+  const oldBusiness = (T, s, o, grudge) => {
+    const open = (i) => okE(T, i) && !(T.ei[i].x && T.ei[i].x.s) && T.ei[i].k !== 'argue';
+    const r = s.rk && s.rk[o.id]; if (r && open(r[1])) return r[1];
+    const g = s.why['grudge' + o.id]; if (open(g)) return g; if (open(grudge)) return grudge;
+    const f = ST.ffAcross(s, o) ? ST.ffOf(s.bn, o.bn) : null; if (f && open(f.ev)) return f.ev;
+    // Something s was there for, and hasn't forgotten; then what the whole town holds against o, or against o's mother or father.
+    const m = s.mem; if (m) for (let i = m.length - 1; i >= 0; i--) if (m[i][1] < 0 && open(m[i][0]) && DRAGGED[T.ei[m[i][0]].k] && T.ei[m[i][0]].w.indexOf(o.id) >= 0) return m[i][0];
+    for (let i = -1; i < 2; i++) { const x = i < 0 ? o : o.pa[i] >= 0 ? T.P[o.pa[i]] : null; if (!x || x === s || !x.tag || x.tag[2] >= 0 || !x.tag[3] || s.hh === o.hh) continue; const t = ST.tagRef(x.tag); if (t && t.e && open(t.e.i)) return t.e.i; }
+    const ko = s.ko; if (ko && s.hh !== o.hh) for (let i = ko.length - 1; i >= 0; i--) { const u = T.R[ko[i]]; if (u && u.pub && u.ab.indexOf(o.id) >= 0 && open(u.ev) && !D.TEENPREG[T.ei[u.ev].k]) return u.ev; }
+    return -1;
+  };
+  // What was said when it got personal, one that fits the two of them (D.SAID).
+  const barb = (T, q, p) => {
+    const a = age(q), k = ST.ri(D.SAID.length), kin = q.hh === p.hh || ST.kin(p, q);
+    if ((k === 0 && !(q.pa[1] >= 0)) || (k === 1 && kin)) return a < 18 ? 9 : 7; if (k === 2 && T.P[q.id].sp >= 0) return 3; if (k === 8 && kin) return a < 18 ? 6 : 7; if (k === 5 && !q.kids.length) return 9;
+    if (a < 18 && (k === 0 || k === 4 || k === 7)) return 9; if (k === 6 && a < 30) return 9; return k;
+  };
+  ST.ladder = (p, q, pl, h, grudge, feud) => {
+    const T = ST.T, L = LD, bar = pl >= 0 && T.L[pl].k === 'bar', w = eyes(T, p, q, pl, h), gp = grown(p), gq = grown(q);
+    const cap = p.hh === q.hh || gp !== gq ? 4 : p.sex !== q.sex ? 5 : 6;
+    L.st = 1; L.who = p.id; L.end = 'shove'; L.ob = -1; L.sd = -1; L.by = -1;
+    while (L.st < 6) {
+      const s = L.st % 2 ? q : p, o = s === p ? q : p, c = clamp(0.6 + heat(s, bar) + w, 0.1, 0.93), r = ST.rnd();
+      if (r < c && L.st < cap) { L.st++; L.who = s.id; if (L.st === 4) L.ob = oldBusiness(T, s, o, grudge); continue; }
+      const u = r < c ? 0.99 : (r - c) / (1 - c), like = ST.aff(s, o) > 0, so = s.t[TR.kind] / (like ? 220 : 900), ba = so + 0.18 + s.t[TR.nerve] / 400, wa = ba + 0.12 + L.st * 0.05;
+      L.end = u < so ? 'sorry' : u < ba ? 'back' : u > 1 - wa + ba ? 'walk' : 'hold'; L.by = s.id; break;
+    }
+    if (L.end === 'shove') L.by = L.who;
+    // (Two who stop speaking for good got as far as the old business, and one of them walked out.)
+    if (feud && L.st < 4) { L.st = 4; L.who = q.id; L.ob = oldBusiness(T, q, p, grudge); }
+    if (feud && L.end !== 'shove') { L.end = 'walk'; L.by = L.st % 2 ? q.id : p.id; }
+    if (L.st >= 3) L.sd = barb(T, q, p);
+    return L;
+  };
+  // What it leaves behind: hard words are worse the higher it went, and a sorry mends a little; the ones that got personal
+  // are remembered (p.rf); after the worst ones, or when somebody walked out, they don't speak for a while: a month to half a
+  // year, a few days under one roof (p.ns). A shove between two men in town can come to blows (the 'fight' of the bar, sim2.js).
+  const LEFT = [0, 3, 1, 0, -2, -4, -6];
+  ST.climbed = (p, q, e, L, feud) => {
+    const T = ST.T, x = T.ei[e].x, st = L.st, end = L.end; let d = LEFT[st] + (end === 'sorry' ? 5 : end === 'back' ? 2 : 0); if (d) ST.bump(p, q, d, end === 'sorry' ? 3 : st > 3 ? -2 : 0);
+    if (st >= 3 && end !== 'sorry') { rfAdd(q, p, 'insult'); rfAdd(p, q, 'words'); }
+    if (feud) return;
+    if ((st >= 4 && end !== 'back' && end !== 'sorry') || (st === 3 && end === 'walk')) hush(p, q, e, x);
+    if (end !== 'shove' || p.sex !== 'm' || q.sex !== 'm' || age(p) < 19 || age(q) < 19 || x.t === 'playing time' || !ch(0.25)) return;
+    const pl = T.ei[e].p, f = ev('fight', [L.who, L.who === p.id ? q.id : p.id], { m: 2, p: pl, h: T.ei[e].h, c: [e], f: -1 }), a = P(L.who), b = a === p ? q : p;
+    ST.brawlHurt(a, b, f); ST.bump(a, b, -14, -8); ST.kset(T, 'crime').crime = (T.crime || 0) + 1; a.rep = clamp(a.rep - 5, -100, 100); a.why['grudge' + b.id] = f; b.why['grudge' + a.id] = f;
+  };
+  // Not speaking: p.ns = [the other one, since, until, the argument], the same on both sides, one at a time.
+  const hush = (p, q, e, x) => {
+    if (p.ns !== null || q.ns !== null) return;
+    const h = ST.hashK(ST.T.seed, p.id, q.id, ST.C.day, 'hush'), n = p.hh === q.hh ? 2 + Math.floor(h * 8) : 30 + Math.floor(h * 151), day = ST.C.day;
+    p.ns = [q.id, day, day + n, e]; q.ns = [p.id, day, day + n, e]; x.ns = n; ST.keepTo(e, day + n + 30);
+  };
+  ST.speakAgain = (p, q) => { if (p && p.ns !== null && (!q || p.ns[0] === q.id)) p.ns = null; if (q && q.ns !== null && p && q.ns[0] === p.id) q.ns = null; };
+  ST.hook('weekAll', (p) => {
+    if (p.ns === null && p.rf === null) return;
+    const day = ST.C.day;
+    if (p.ns !== null && (day >= p.ns[2] || !here(P(p.ns[0])))) {
+      const q = P(p.ns[0]), e = p.ns[3], n = day - p.ns[1]; ST.speakAgain(p, q);
+      // (Over quietly. Under one roof nobody would notice.)
+      if (!ST.coarse && here(q) && q.hh !== p.hh && okE(ST.T, e)) ev('moment', [p.id, q.id], { m: 1, c: [e], x: { t: n > 60 ? '{0} said good morning to {1f}, and {1f} said it back. It was the first word between them in ' + Math.round(n / 30.4) + ' months.' : '{0} and {1} are talking again. Nobody said anything about why they weren’t.', c: 'family' }, f: 1 });
+    }
+    if (p.rf !== null) for (let i = p.rf.length - 1; i >= 0; i--) if (!rfLive(p.rf[i], day)) { p.rf.splice(i, 1); if (!p.rf.length) { p.rf = null; break; } }
+  });
+
+  // ---------- running jokes and sayings (D40) ----------
+  // Somebody makes a harmless fool of themselves on a day with a crowd (D.SLIPS): 'slip'. One in ten becomes a saying a few
+  // weeks later ("pulling a Gary"). T.say, twenty at most: [the slip (D.SLIPW), its event, whose name it is, the day it began, how
+  // many say it, the day it wore out or 0]. It goes round by the owner's friends and the coffee tables, wears out after ten to
+  // thirty years, and does not die with its owner. How many say it is a count worked out once a year; no dice.
+  const SAYMAX = 20, sayLife = (T, s) => 3652 + Math.floor(ST.hashK(T.seed, s[2], s[3], 'wears') * 7305);
+  // Never somebody ill, grieving, in jail or whose memory is going: nobody is made fun of for that.
+  const fair = (T, id) => { const p = id >= 0 ? T.P[id] : null; return !!p && here(p) && !p.ill && !p.jail && !p.out && !p.low && !p.fell && p.grief < 40 && age(p) >= 18 && age(p) < 80 && !X.hasCond(p, 'mem') && !(ST.abed && ST.abed(p, ST.C.day)); };
+  const slipWho = (T, e) => {
+    const g = e.k === 'cantata' ? X.group('choir') : e.k === 'opener' ? X.group('hunt') : e.k === 'pancake' && e.x ? T.G[e.x.g] : null, L = g && g.m.length > 1 ? g.m : e.k === 'wedding' ? ST.rkeys(P(e.w[0])) : T.live;
+    for (let i = 0; i < 4; i++) { const id = +L[ST.ri(L.length)]; if (!fair(T, id) || (e.w.indexOf(id) >= 0 && e.k !== 'pancake')) continue; const p = T.P[id]; if (e.k === 'wedding' && (ST.aff(P(e.w[0]), p) < 15 || p.dt === e.w[0] || p.dt === e.w[1])) continue; if (e.k === 'snowday' && (age(p) < 20 || p.nodrive || p.hh < 0)) continue; return p; }
+    return null;
+  };
+  ST.hook('ev', (e) => {
+    const S = D.SLIPS[e.k]; if (!S || (e.k === 'pancake' && !e.x) || !ch(S[0])) return;
+    const T = ST.T, p = slipWho(T, e); if (!p) return;
+    const s = ev('slip', [p.id], { m: ST.coarse ? 1 : 2, p: e.k === 'opener' ? undefined : e.p, h: Math.min(22, (e.k === 'snowday' ? 8 : e.h || 12) + 1), c: [e.i], x: { k: S[1] }, f: -1 }); if (e.k === 'opener') e.x.u = 1; // (kept: sim8.js letGo)
+    if (!T.say || !ch(ST.TEST && ST.TEST.say || 0.1) || T.say.some((x) => !x[5] && (x[2] === p.id || (x[0] === S[1] && T.P[x[2]].fn === p.fn)))) return;
+    ST.keepTo(s, ST.C.day + 90); ST.todo(ST.C.day + 14 + Math.floor(ST.hashK(T.seed, p.id, ST.C.day, 'said') * 40), 'saying', { p: p.id, ev: s });
+  });
+  ST.TODO.saying = (t) => {
+    const T = ST.T, p = P(t.p), o = T.ei[t.ev]; if (!p || p.d || !o || !T.say) return;
+    X.hold(o.i); ev('saying', [p.id], { m: 2, h: 9, c: [o.i], x: { k: o.x.k }, f: 0 }); p.rep = clamp(p.rep - 2, -100, 100);
+    let n = 4; const ks = ST.rkeys(p); for (let i = 0; i < ks.length && n < 14; i++) if (p.r[ks[i]][0] > 40 && here(P(+ks[i]))) n++;
+    T.say.push([o.x.k, o.i, p.id, ST.C.day, n, 0]);
+    while (T.say.length > SAYMAX) { let i = T.say.findIndex((x) => x[5]); T.say.splice(i < 0 ? 0 : i, 1); }
+  };
+  ST.hook('year', () => {
+    const T = ST.T, day = ST.C.day; if (!T.say) return; let A = -1, cof = 0;
+    for (let i = 0; i < T.say.length; i++) {
+      const s = T.say[i]; if (s[5]) continue;
+      if (A < 0) { A = 0; for (let j = 0; j < T.live.length; j++) if (age(P(T.live[j])) >= 14) A++; const g = X.group('coffee'); cof = g ? g.m.length : 0; }
+      const n = day - s[3], life = sayLife(T, s);
+      if (n < life * 0.6) s[4] = Math.min(Math.floor(A * 0.7), s[4] + Math.ceil(s[4] * 0.35) + Math.floor(cof / 2)); else s[4] = Math.floor(Math.min(s[4], A) * 0.8);
+      if (n >= life || s[4] < 3) s[5] = day;
+    }
+  });
+
   // ---------- old saves (T.v 18) ----------
   // Records begin with the first day played on this version.
   // (What people think of the open questions, p.vw, is filled in at the next first of the month, as in a new town.)
-  const init18 = X.init; X.init = (T) => { init18(T); T.tk = []; T.mc = []; };
+  const init18 = X.init; X.init = (T) => { init18(T); T.tk = []; T.mc = []; ST.kset(T, 'say').say = []; };
   X.VSTEP[18] = (T) => { if (!T.tk) T.tk = []; if (!T.mc) T.mc = []; };
+  // (T.v 23, S17-A: no saying yet, and what people hold against each other is on record from here on.)
+  X.VSTEP[23] = (T) => { if (!T.say) ST.kset(T, 'say').say = []; };
   X.VMAX = 18;
 
   (ST.simLoaded = ST.simLoaded || {}).sim14 = 1;

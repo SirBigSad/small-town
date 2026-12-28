@@ -1177,7 +1177,7 @@
     pleasantview: (e, n) => [n(0) + ' went to Pleasant View.', 'They moved ' + n(0) + ' to the home in Milford.'], pancake: () => ['Did you make it to the pancake breakfast?', 'I ate six pancakes. For the fire department.'], dogbite: (e, n, x) => [n(0) + '’s dog bit ' + n(1) + '.', x.n + ' bit somebody. ' + n(1) + '.'], repaved: (e, n, x) => ['They paved ' + x.st + '.', x.st + '’s smooth as a table now.'],
     sold: (e, n) => [n(0) + ' sold the house.'], nplantopen: () => ['The plant in Milford’s open again.'], nplant: () => ['They’re putting in a plant over in Milford.'], sideshop: (e, n, x) => [n(0) + ' hung out a sign. ' + upN(String(x.k || 'odd jobs').toLowerCase()) + '.'], harvestbee: (e, n) => ['They all went out and brought in ' + n(0) + '’s crop.', upN(nw(e.x.n || 8)) + ' pickups went out to ' + n(0) + '’s field.'], dollaropen: () => ['The Dollar Barn’s open.'], ranoff: (e, n) => [n(0) + ' ran off.'],
     outburst: (e, n, x, pro) => [n(0) + ' lost it in front of everybody.', n(0) + ' said some things ' + pro(0, 'he') + '’ll have to live with.'], countyrace: (e) => [ST.text(e)], wander: (e, n, x, pro) => ['They found ' + n(0) + ' out walking at three in the morning.'].concat(e.w.length > 1 ? [n(0) + ' got out in the night. ' + n(1) + ' drove ' + pro(0, 'him') + ' home.'] : []), truckclip: (e, n) => ['A mill truck hit ' + n(0) + '’s bike.'], boughtrent: (e, n) => [n(0) + ' bought a house to rent out.'], soldtruck: (e, n, x) => [n(0) + ' sold the ' + (x.mk || 'truck') + '.'], walkedoff: (e, n) => [n(0) + ' walked off the job.', n(0) + ' quit. Just walked out.'], rescue: (e, n) => [n(0) + ' pulled ' + n(1) + ' out of that water.'], rooster: (e, n) => [n(0) + '’s rooster is at it again.'],
-    burglary: (e) => ['Somebody broke into the ' + fam(e) + ' place.'], passedover: (e, n, x) => ['They passed over ' + n(0) + '. ' + n(1) + ' got it.'], fight: (e, n) => [n(0) + ' and ' + n(1) + ' got into it at the bar.'], feud: (e, n) => [n(0) + ' and ' + n(1) + ' aren’t speaking.'], tablefight: (e, n) => [n(0) + ' and ' + n(1) + ' got into it over the turkey.'], will: (e, n) => [n(0) + '’s will was read. Most of it went to ' + n(1) + '.'], orphans: (e, n) => [n(e.w.length - 1) + ' took in ' + (e.w.length > 2 ? 'the kids.' : n(0) + '.')], serviceloss: (e, n, x) => [ST.text(e).split('. ')[0].replace(/\.?$/, '.')], shoplocal: (e, n) => [n(0) + ' wants everybody to shop on Main St. There’s a pledge.'], fire: (e) => ['There was a fire at ' + evPl(e) + '.', evPl(e).replace(/^./, (c) => c.toUpperCase()) + ' caught fire.']
+    burglary: (e) => ['Somebody broke into the ' + fam(e) + ' place.'], passedover: (e, n, x) => ['They passed over ' + n(0) + '. ' + n(1) + ' got it.'], fight: (e, n) => [n(0) + ' and ' + n(1) + ' got into a fight.'], feud: (e, n) => [n(0) + ' and ' + n(1) + ' aren’t speaking.'], tablefight: (e, n) => [n(0) + ' and ' + n(1) + ' got into it over the turkey.'], will: (e, n) => [n(0) + '’s will was read. Most of it went to ' + n(1) + '.'], orphans: (e, n) => [n(e.w.length - 1) + ' took in ' + (e.w.length > 2 ? 'the kids.' : n(0) + '.')], serviceloss: (e, n, x) => [ST.text(e).split('. ')[0].replace(/\.?$/, '.')], shoplocal: (e, n) => [n(0) + ' wants everybody to shop on Main St. There’s a pledge.'], fire: (e) => ['There was a fire at ' + evPl(e) + '.', evPl(e).replace(/^./, (c) => c.toUpperCase()) + ' caught fire.']
   };
   const nameOf = (id) => (P1(id) ? ST.full(P1(id)) : 'somebody');
   // How it is taken: 1 good news, -1 bad, 0 neither. By kind first, then by what sort of thing it is.
@@ -1814,4 +1814,111 @@
   };
   Z.shops = (T) => T.L.filter((l) => l.biz && !l.biz.closed && !l.biz.pub && D.HOURS[l.k]);
   Z.LIST.push(['till', (T, s, day) => { const L = Z.shops(T); return L.length ? Z.till(L[(s.id * 7 + day) % L.length], day) : { none: 1 }; }]);
+
+  // ---------- why somebody feels the way they do (S17-A, D19) ----------
+  // Z.reasons(T, a, b): what is behind how a feels about b, four at most: [{ k, t (words, no full stop), ev, d, bad, fw how it
+  // lasts ('never fades', 'still stings', 'fading'), sec }]. What never fades (a.rk), what was said in an argument (a.rf), the
+  // grudge, and the kept events between the two that D.FADE gives a time to. The ones that match the feeling come first.
+  const DAYY = 365.25, YOU = (t, a) => t.replace(/\{A\}/g, a.fn).replace(/\{his\}/g, ST.pro(a, 'his')).replace(/\{him\}/g, ST.pro(a, 'him')).replace(/\{he\}/g, ST.pro(a, 'he'));
+  const RSN = {
+    betrayed: 'Told a secret {A} had shared in confidence', confess: 'Let {A} be convicted of what {b} did', slander: 'Spread a story about {A} that wasn’t true', brokeword: 'Broke a promise to {A}', dogbite: 'Owns the dog that bit {A}', rooster: 'Has the rooster that wakes {A} up',
+    tablefight: 'They got into it at the holiday table', masksfight: 'They fought about the masks', plowedlast: 'Left {A}’s street till last with the plow', accused: 'Asked {A} about missing money', breakup: 'They broke up', divorce: 'The divorce', feud: 'They stopped speaking',
+    favor: 'Did {A} a good turn', help: 'Was there for {A} in a bad stretch', welcomed: 'Came by with something to eat when {A} was new on the street', confided: 'Listened when {A} had to tell somebody', covered: 'Lied to cover for {A}', rescue: 'Pulled {A} out of the flood', sponsor: 'Helped {A} stop drinking',
+    peace: 'They made peace', wedding: 'They got married', checked: 'Went over to check on {A}, just in time', reunited: 'They got back together', cameback: 'Came when {A} sent word', defend: 'Stood up for {A}', walkfriends: 'They walk their dogs together', casserole: 'Brought supper after the funeral', soup: 'Brought supper over',
+    repaid: 'Paid {A} back', meals: 'Brings {A} supper', caring: 'Looked after {A}', worldpeace: 'They made peace the day the whole country stopped'
+  };
+  const rsnText = (T, e, a, b, code) => {
+    const P = T.P, nm = (i) => (P[i] ? ST.full(P[i]) : 'somebody'), x = e.x || {};
+    if (code === 'evicted' || e.k === 'evicted') return 'Put {his} family out of the house';
+    if (code === 'killing' || e.k === 'killing') return e.k === 'crash' ? 'Was drunk at the wheel in the wreck that killed ' + nm(e.w[1]) : 'Killed ' + nm(e.w[1]);
+    if (code === 'stole') return P[e.w[1]] ? 'Took up with {his} ' + (P[e.w[1]].sex === 'm' ? 'husband' : 'wife') + ', ' + P[e.w[1]].fn : '';
+    if (code === 'wrong') return e.k === 'confess' ? 'Let {A} be convicted of the ' + (ST.CASEWORD[x.k] || 'crime') : '';
+    if (e.k === 'confront') return x.true ? 'Was seeing somebody else' : 'Got accused of an affair that never was';
+    if (e.k === 'unpaid') return 'Never paid back the ' + ST.cash(x.amt || 0, e.d);
+    if (e.k === 'passedover') return 'Got the job {A} wanted' + (x.role ? ': ' + x.role : '');
+    if (e.k === 'fight') return 'They came to blows' + (e.p >= 0 && T.L[e.p] ? ' at ' + ST.plWord(T.L[e.p], e.d) : '');
+    if (e.k === 'argue') return code === 'insult' ? (x.sd != null ? ST.saidLine(e).replace(P[e.w[0]].fn + ' ', '').replace(/\.$/, '').replace(/^./, (c) => c.toUpperCase()) : 'Got personal in an argument about ' + x.t) : code === 'words' ? 'They argued about ' + x.t + ', and {A} said something {he} can’t take back' : 'They argued about ' + x.t;
+    return (RSN[e.k] || '').replace('{b}', ST.pro(b, 'he'));
+  };
+  const lasts = (T, d, F) => { if (!F || !F[0]) return !F ? '' : F[1] < 0 ? 'never fades' : 'never forgotten'; const f = (T.day - d) / DAYY / F[0]; return f > 1 ? 'not let go' : f > 0.55 ? 'fading' : F[1] < 0 ? 'still stings' : 'still counts'; };
+  Z.fadeWord = (T, e, k) => lasts(T, e.d, D.FADE[k || e.k]);
+  Z.reasons = (T, a, b) => {
+    const out = [], seen = {}, FD = D.FADE, day = T.day, own = a.sp === b.id || a.pa.indexOf(b.id) >= 0 || b.pa.indexOf(a.id) >= 0;
+    const add = (e, k, F, src) => {
+      if (!e || e.d > day || seen[e.i] || D.TEENPREG[e.k] || (e.k === 'favor' && seen.favor) || (e.k === 'argue' && src === 'ev' && seen.argue)) return; const t = rsnText(T, e, a, b, k); if (!t) return;
+      seen[e.i] = 1; seen[e.k] = 1; out.push({ k: k, src: src, t: adultW(YOU(t, a)), ev: e.i, d: e.d, bad: F[1] < 0 ? 1 : 0, never: F[0] ? 0 : 1, fw: lasts(T, e.d, F), sec: ST.hushed(e) || e.k === 'confided' || e.k === 'covered' ? 1 : 0 });
+    };
+    const rk = a.rk && a.rk[b.id]; if (rk) add(T.ei[rk[1]], rk[0], [0, -1], 'rk');
+    if (a.rf) for (let i = a.rf.length - 1; i >= 0; i--) { const x = a.rf[i]; if (x[0] !== b.id || day - x[2] > FD[x[1]][0] * DAYY) continue; add(dayEvents(T, x[2]).find((e) => e.k === 'argue' && e.w.indexOf(a.id) >= 0 && e.w.indexOf(b.id) >= 0), x[1], FD[x[1]], 'rf'); }
+    const g = a.d ? null : T.ei[a.why['grudge' + b.id]]; if (g && FD[g.k] && FD[g.k][1] < 0) add(g, g.k, FD[g.k], 'why');
+    if (a.r[b.id] || own) for (let i = T.E.length - 1; i >= 0; i--) {
+      const e = T.E[i], F = FD[e.k]; if (!F || e.w.length < 2 || e.k === 'killing') continue; const ia = e.w.indexOf(a.id), ib = e.w.indexOf(b.id); if (ia < 0 || ib < 0 || ia > 1 || ib > 1 || (F[2] >= 0 && ia !== F[2]) || (F[0] && day - e.d > F[0] * DAYY) || !ST.visible(e, { day: day, hour: 23 })) continue;
+      if ((e.k === 'wedding' && a.sp !== b.id) || (e.k === 'argue' && e.x.end === 'sorry')) continue;
+      add(e, e.k, F, 'ev');
+    }
+    const aff = ST.aff(a, b), want = aff < 0 ? 1 : 0;
+    return out.sort((x, y) => (y.bad === want) - (x.bad === want) || y.never - x.never || y.d - x.d || x.ev - y.ev).slice(0, 4);
+  };
+  // Every reason on the screen is on the record: a kept event of the two, or something a is still holding.
+  Z.CHECK.reasons = (T, o) => {
+    if (!o || o.none) return null; const nm = ST.full(o.a) + ' about ' + ST.full(o.b); if (o.L.length > 4) return 'more than four reasons: ' + nm;
+    for (const x of o.L) {
+      const e = T.ei[x.ev]; if (!e) return 'a reason nobody has a record of: ' + nm; if (!x.t || /undefined|NaN|null|\{/.test(x.t) || !x.fw) return nm + ' reads “' + x.t + '”';
+      if (x.src === 'rk' ? !(o.a.rk && o.a.rk[o.b.id] && o.a.rk[o.b.id][1] === x.ev) : x.src === 'rf' ? !(o.a.rf || []).some((f) => f[0] === o.b.id && f[1] === x.k && f[2] === e.d) : x.src === 'why' ? o.a.why['grudge' + o.b.id] !== x.ev : e.w.indexOf(o.a.id) < 0 || e.w.indexOf(o.b.id) < 0) return nm + ': “' + x.t + '” is not theirs';
+      if (x.src !== 'rk' && x.src !== 'why' && D.FADE[x.k][0] && T.day - e.d > D.FADE[x.k][0] * DAYY + 1) return nm + ': “' + x.t + '” should have faded';
+    }
+    return null;
+  };
+  Z.LIST.push(['reasons', (T, s, day) => {
+    const p = (s.kind || 'p') === 'p' ? T.P[s.id] : null, ks = p ? Object.keys(p.r).map(Number).filter((i) => T.P[i]) : []; if (!ks.length) return { none: 1 };
+    const k = p.rk ? Object.keys(p.rk) : [], q = T.P[k.length && day % 3 === 0 ? +k[day % k.length] : p.rf && day % 3 === 1 ? p.rf[0][0] : ks[(p.id * 7 + day) % ks.length]]; return { a: p, b: q, L: Z.reasons(T, p, q) };
+  }]);
+
+  // ---------- an argument, step by step (S17-A, D29) ----------
+  // Z.ladder(T, e): the argument as it climbed, in lines like a talk's: { lines: [{ w, t, st }], ob the old business dragged in,
+  // after }, or null for one from before arguments had steps. w -1: what happened, not what was said. They take turns: whoever
+  // is first on the event says the first, the third and the fifth.
+  const LAD = {
+    money: [['We can’t keep spending like this.', 'Where does it go? That’s all I’m asking.'], ['You think I don’t know that?', 'It goes to the same place it always goes.']],
+    'the kids': [['You let them walk all over you.', 'Somebody has to tell those kids no.'], ['Don’t tell me how to talk to them.', 'You’re not the one who’s there.']],
+    'the fence line': [['That fence is two feet on my side.', 'You moved the stakes.'], ['It’s been there thirty years.', 'Get it surveyed, then. I’ll wait.']],
+    'the mill': [['The mill doesn’t owe anybody anything.', 'You’d think that place was a church, how you talk.'], ['It fed your family, too.', 'Say that to somebody who worked there.']],
+    'the council': [['The council couldn’t run a bake sale.', 'They voted for it, so we pay for it.'], ['Then run for it. Go on.', 'You weren’t even there.']],
+    'a loan never paid back': [['I haven’t forgotten what I’m owed.', 'You said a month. It’s been a lot more than a month.'], ['I told you I’d get to it.', 'You’re going to do this here?']],
+    'something said at church': [['I heard what you said on Sunday.', 'You said it in church, of all places.'], ['I said what everybody was thinking.', 'It wasn’t about you.']],
+    'a parking spot': [['That’s my spot. You know that’s my spot.', 'There’s a whole street out there.'], ['I don’t see your name on it.', 'You want to do this over a parking spot?']],
+    'the dog': [['Your dog was in my trash again.', 'He barks all night. All night.'], ['He’s a dog. Dogs bark.', 'Put a lid on it, then.']],
+    'an old slight': [['You never said one word about it. Not one.', 'I waited years for you to bring it up.'], ['You’re still on that?', 'I don’t know what you want me to say.']],
+    politics: [['You believe everything you hear.', 'You voted for this. Own it.'], ['At least I vote.', 'Here we go.']],
+    'who was owed an apology': [['You owe me an apology.', 'I’m still waiting to hear you say it.'], ['I owe you? That’s rich.', 'You first.']],
+    'high school': [['You haven’t changed a bit since high school.', 'You thought you ran that school.'], ['You’re still mad about that?', 'Neither have you.']],
+    '': [['You know what you did.', 'I’m not letting this one go.'], ['I don’t have to listen to this.', 'Say it, then.']],
+    young: [['You started it.', 'You always do this.'], ['I did not.', 'You’re not the boss of me.']]
+  };
+  const LSAID = ['You’re a drunk, same as your father.', 'You were never really one of us.', 'The wrong one came home.', 'You only got where you are on your family’s name.', 'You’re going to die alone in that house.', 'Your kids run wild, and everybody knows it.', 'You want to talk about twenty years ago? Let’s talk about it.', 'You never did an honest day’s work in your life.', 'You stay away from my family.', ''];
+  const LEND = { back: ['Forget it. It isn’t worth it.', 'Fine. Have it your way.', 'I don’t want to fight with you.'], sorry: ['I’m sorry. That was uncalled for.', 'I shouldn’t have said that. I’m sorry.', 'I’m sorry. It’s been a long week.'] };
+  Z.ladder = (T, e) => {
+    const x = e && e.x; if (!e || e.k !== 'argue' || !(x.st > 0) || !T.P[e.w[0]] || !T.P[e.w[1]]) return null;
+    const p = T.P[e.w[0]], q = T.P[e.w[1]], h = (k) => ST.hashK(T.seed, p.id, q.id, e.d, k), pick = (a, k) => a[Math.floor(h(k) * a.length)], L = [], used = {}, young = e.d - p.b < 6574 || e.d - q.b < 6574, mixed = p.sex !== q.sex, home = p.hh === q.hh;
+    const S = (s, t, st) => L.push({ w: s.id, st: st, t: Z.say(s, t, { to: st > 0 && st < 3 ? (s === p ? q : p) : null, co: [p, q], pl: e.p, seed: e.d * 7 + st, flat: true, used: used, prev: L.length ? L[L.length - 1].t : '' }) }), N = (t, st) => L.push({ w: -1, st: st, t: adultW(t) }), top = young ? LAD.young : LAD[x.t] || LAD[''];
+    const ob = x.ob != null && T.ei[x.ob] && T.ei[x.ob].k !== 'argue' && !ST.hushed(T.ei[x.ob]) ? x.ob : -1;
+    S(p, pick(top[0], 'l1'), 1);
+    if (x.st >= 2) S(q, pick(top[1], 'l2'), 2);
+    if (x.st >= 3) { if (LSAID[x.sd]) S(p, LSAID[x.sd], 3); else N(p.fn + ' laughed at ' + q.fn + ' in front of everybody.', 3); }
+    if (x.st >= 4) S(q, ob >= 0 ? pick(['You want to bring up old business? What about ' + ST.year(T.ei[ob].d) + '?', 'I haven’t forgotten ' + ST.year(T.ei[ob].d) + '. Don’t think I have.'], 'l4') : pick(['You’ve been like this as long as I’ve known you.', 'I’ve kept my mouth shut for years. Not today.', 'It’s always the same with you. Every time.'], 'l4'), 4);
+    if (x.st >= 5) S(p, pick(mixed ? ['You’ll be sorry you said that.', 'Everybody in town is going to hear about this.'] : ['Say that again and see what happens.', 'You’ll be sorry you said that.', 'Keep talking. I dare you.'], 'l5'), 5);
+    const f = x.end === 'shove' ? T.E.find((y) => y.k === 'fight' && y.d === e.d && y.c.indexOf(e.i) >= 0) : null;
+    if (x.st >= 6) N(q.fn + ' shoved ' + p.fn + '.' + (f ? ' Then it came to blows.' : ' Somebody got between them.'), 6);
+    const by = x.by === q.id ? q : p, o = by === p ? q : p;
+    if (x.end === 'back' || x.end === 'sorry') S(by, pick(LEND[x.end], 'end'), 0); else if (x.end === 'walk') N(by.fn + (home ? pick([' went outside and stayed there.', ' left the room.'], 'end') : pick([' walked out.', ' turned around and left.'], 'end')), 0); else if (x.end === 'hold') N(x.st < 3 ? 'They left it at that.' : pick(['Neither of them gave an inch.', by.fn + ' just looked at ' + o.fn + ' until it was over.'], 'end'), 0);
+    const now = p.ns && p.ns[3] === e.i;
+    return { e: e, p: p, q: q, lines: L, ob: ob, fight: f ? f.i : -1, after: x.ns ? (now ? 'They aren’t speaking.' : x.ns < 14 ? 'They didn’t speak for days.' : 'They didn’t speak for a long while after.') : '' };
+  };
+  Z.CHECK.ladder = (T, o) => {
+    if (!o || o.none) return null; const x = o.e.x, nm = 'the argument of ' + ST.full(o.p) + ' and ' + ST.full(o.q); let s = 0;
+    for (const l of o.lines) { if (!l.t || /undefined|NaN|null|\{/.test(l.t)) return nm + ' reads “' + l.t + '”'; if (l.st) { if (l.st !== s + 1) return nm + ' jumps from step ' + s + ' to ' + l.st; s = l.st; if (l.w >= 0 && l.w !== (s % 2 ? o.p.id : o.q.id)) return nm + ': the wrong one says step ' + s; } }
+    if (s !== x.st) return nm + ' shows ' + s + ' of ' + x.st + ' steps'; if (o.p.b > o.e.d || o.q.b > o.e.d) return nm + ' was before one was born';
+    return (o.ob >= 0) && ST.hushed(T.ei[o.ob]) ? nm + ' gives away a secret' : null;
+  };
+  Z.LIST.push(['ladder', (T, s, day) => { let n = (s.id * 5 + day) % 23; for (let i = T.E.length - 1; i >= 0; i--) if (T.E[i].k === 'argue' && T.E[i].x.st && !n--) return Z.ladder(T, T.E[i]); return { none: 1 }; }]);
 })(typeof window !== 'undefined' ? (window.ST = window.ST || {}) : (global.ST = global.ST || {}));

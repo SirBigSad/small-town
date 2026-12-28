@@ -312,7 +312,7 @@
   ST.steadyX = (p) => 0.55 + steady(p) * 0.009;
   const doIt = (p, k) => { const s = steady(p), c = s < 27 ? 0.04 : s > 72 ? 0.95 : (s - 25) / 50; return k === 1 ? c : 1 - Math.pow(1 - c, k); };
   // Kept until a day, not for good: a small event stays while it is on somebody's list.
-  const keepTo = (i, day) => { const e = ST.T.ei[i]; if (e && e.m === 1 && (!e.keep || (e.keep > 2 && e.keep < day))) { e.keep = day; if (e.c) for (let j = 0; j < e.c.length; j++) keepTo(e.c[j], day + 1); } return i; }; // (and what it came of as long, so nothing on record points at something forgotten)
+  const keepTo = ST.keepTo = (i, day) => { const e = ST.T.ei[i]; if (e && e.m === 1 && (!e.keep || (e.keep > 2 && e.keep < day))) { e.keep = day; if (e.c) for (let j = 0; j < e.c.length; j++) keepTo(e.c[j], day + 1); } return i; }; // (and what it came of as long, so nothing on record points at something forgotten)
   const tdHas = ST.listHas = (p, k, o) => { const a = p.td; if (a !== null) for (let i = 0; i < a.length; i++) if (a[i][0] === k && (o == null || a[i][4] === o)) return a[i]; return null; };
   const tdAdd = ST.listAdd = (p, k, e, days, o) => {
     if (p.d || p.aw || p.jail || !okE(ST.T, e) || ST.C.day - p.b < 6575 || (p.td !== null && (p.td.length >= TDMAX || tdHas(p, k, o == null ? -1 : o)))) return false;
@@ -327,7 +327,7 @@
   // Done, this week.
   const done = (T, p, x) => {
     const o = x[4] >= 0 ? T.P[x[4]] : null;
-    if (x[0] === 'sorry') { ST.bump(p, o, 9, 8); say('family', [p.id, o.id], '{0} went over to {1}’s and said {0e} was sorry.', [x[2]]); }
+    if (x[0] === 'sorry') { ST.speakAgain(p, o); ST.bump(p, o, 9, 8); say('family', [p.id, o.id], '{0} went over to {1}’s and said {0e} was sorry.', [x[2]]); }
     else if (x[0] === 'dish') { if (o && here(o)) { ST.bump1(o, p, 3, 2); say('family', [p.id, o.id], '{0} took {1}’s dish back, with something in it.', [x[2]]); } }
     else if (x[0] === 'knee' || x[0] === 'cough') p.n[4] = Math.min(100, p.n[4] + 4);
   };
@@ -459,7 +459,7 @@
     if (!ch(f ? 0.22 : (0.03 + Math.max(0, 0.44 - ST.WY(C.y).smoke) * 0.45) / 13 * (mind ? 1.4 : 0.9))) return;
     const n = q ? q[1] + 1 : 1; let e = -1;
     // (With nothing on record that set it off there is no event, only the try.)
-    if (f) { e = ev('quitsmoking', f[0] === 'sp' || (f[0] === 'baby' && mind) ? [p.id, s.id] : [p.id], { m: 1, h: 8, c: [f[1]], x: { w: f[0], n: n }, f: 1 }); keepTo(e, C.day + 400); }
+    if (f) { e = ev('quitsmoking', f[0] === 'sp' || (f[0] === 'baby' && mind) ? [p.id, s.id] : [p.id], { m: 1, h: 8, c: [f[1]], x: { w: f[0], n: n }, f: 1 }); keepTo(e, C.day + 400); if (T.cgs) for (let i = 0; i < T.cgs.length; i++) if (T.cgs[i].ev === f[1]) T.cgs[i].h = 1; } // (the season stays on record, as long as this can)
     p.quit = ['smoke', n, C.day, C.day, e];
   };
   // A smoker's heart and lungs give out sooner, and everybody else's a little later than the average the town was tuned to.
@@ -521,7 +521,7 @@
   // Every grown-up who lives here gets a body from their age, work and troubles as they stand, and the habits they have (no
   // dice). The lists start empty. Safe to run twice.
   X.VSTEP[22] = (T) => { const L = T.live || []; for (let i = 0; i < L.length; i++) { const p = T.P[L[i]]; if (p && p.bd == null && !p.d && !p.aw && !p.jail && p.st !== 'student' && T.day - p.b >= 6575) { seed(T, p, T.day); if (p.hab == null) habSeed(T, p, T.day); } } };
-  X.VMAX = 22;
+  X.VMAX = 23; // (step 23 is in sim14.js: S17)
 
   (ST.simLoaded = ST.simLoaded || {}).sim18 = 1;
 })(typeof window !== 'undefined' ? (window.ST = window.ST || {}) : (global.ST = global.ST || {}));

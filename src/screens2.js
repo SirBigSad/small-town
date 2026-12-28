@@ -224,6 +224,14 @@
     if (nicks.length) { h += shead('Nicknames'); h += '<div class="fchips scrollx">' + nicks.slice(0, 20).map((p) => pchip(p, '“' + p.nk + '”')).join('') + '</div>'; }
     return h;
   };
+  // ---------- sayings (S17-A, D40) ----------
+  UI.sayings = (A) => {
+    const L = ST.W.sayings(), C = ST.W.catchphrases(); let h = head('Town · sayings', 'What everybody says');
+    if (!L.length) h += '<div class="note">No sayings yet. Somebody has to make a harmless fool of themselves first, with enough people watching.</div>';
+    L.forEach((s) => { const e = ST.T.ei[s.ev]; h += '<div class="card"><span class="lbl">' + esc(s.over ? 'Not said any more' : 'Still said') + '</span><p class="ctitle">“' + esc(s.ph) + '”</p><p class="ctext ink">' + esc(s.t) + '</p><p class="ctext"><b>Where it came from:</b> ' + esc(ST.text(e)) + ' (' + ST.year(e.d) + ')' + (s.late ? ' ' + esc(s.late) : '') + '</p><p class="ctext">' + esc(s.now) + '</p>' + btn('event', s.ev, 'link', 'See the day') + '</div>'; });
+    if (C.length) h += shead('Heard every day') + '<div class="list">' + C.map((c) => prow(P(c.id), null, '“' + esc(c.t) + '”')).join('') + '</div>';
+    return h;
+  };
   // ---------- the town next door ----------
   UI.milford = (A) => {
     const T = ST.T, now = A.now(), N = T.N, R = N.rec;

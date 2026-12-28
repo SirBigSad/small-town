@@ -1215,7 +1215,7 @@
     {
       c.fixed = 1; const e = ev('confess', [cu.id, def.id], { m: 4, c: [c.vev, strain != null ? strain : -1], x: { k: c.k, cs: c.i }, f: -2 });
       cu.rep = -70; ST.todo(ST.C.day + 5, 'jail', { p: cu.id, ev: e, mo: 12 + ri(20) });
-      outCase(c);
+      outCase(c); if (!def.d) ST.never(def, cu, 'wrong', e); // (S17-A, D19)
       // Cleared: out of jail if still inside, and the name is given back either way.
       if (!def.d) {
         const gone = def.aw && !def.jail && def.awWhy === 'gone after jail';

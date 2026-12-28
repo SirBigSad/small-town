@@ -17,6 +17,9 @@
       { t: 'Habits form and break; quitting takes a few tries.', try: 'Open a few grown-ups and look for “Habits” on the Now tab. Follow someone who is off cigarettes, then tap Roger on Today a few times. Does he say what day it is?' },
       { t: 'The list on the fridge, and what it costs to put things off.', try: 'Look for “On the list” on the Now tab of a few people. Does it fit their life? Tap “Why it’s there” if you see it.' },
       { t: 'People notice each other: a cough, a limp, lost weight. Sometimes they get it wrong.', try: 'On News, look for a story that starts “… thinks … looks sick”. Tap through to the rumor. Does it say what was really going on?' },
+      { t: 'Every feeling has reasons you can tap, and some never fade.', try: 'Open Town, Bad blood. Does each card say how long it will last? On a person’s People tab, tap somebody they can’t stand. Do the reasons make sense, and does “See it” open the right day?' },
+      { t: 'Arguments climb step by step, from a grumble to a shove. Some pairs don’t speak for months.', try: 'Open an argument on somebody’s Story tab and read “How it went”. Does it sound like two real people?' },
+      { t: 'Running jokes: one bad day at the fair and the town is saying “pulling a Gary” for twenty years.', try: 'Open Town, Sayings. Tap “See the day” on one.' },
       'Not yet tried on a phone.'
     ]
   };

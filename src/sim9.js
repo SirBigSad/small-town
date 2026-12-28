@@ -214,7 +214,7 @@
     const rl = ow.r[p.id], fall = (ow.why['grudge' + p.id] != null ? ow.why['grudge' + p.id] : p.why['grudge' + ow.id] != null ? p.why['grudge' + ow.id] : rl && rl[4] ? rl[4] : -1);
     const e = ev('betrayed', [ow.id, p.id], { m: 3, h: 9 + Math.floor(ST.hashK(T.seed, p.id, r.i, 'bt') * 10), c: [ce, fall, r.ev], x: { r: r.i, k: r.k }, f: -3 });
     ST.bump(ow, p, -40, -60);
-    ow.why['grudge' + p.id] = e;
+    ow.why['grudge' + p.id] = e; ST.never(ow, p, 'betrayed', e); // (S17-A, D19)
     return e;
   };
 

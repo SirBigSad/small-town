@@ -195,12 +195,19 @@
     let e = -1;
     const willFeud = !r[4] && ST.aff(p, q) < -55 && ST.aff(q, p) < -55 && p.hh !== q.hh && (grudge >= 0 ? ch(ST.T.ei[grudge] && ST.T.ei[grudge].k === 'betrayed' ? 1 : 0.6) : ch(0.12)) && ST.feuds(p).length < 2 && ST.feuds(q).length < 2;
     // The roll comes first and the follow after (PLAN S1-0): whoever the player follows, the dice fall the same way.
-    const told = willFeud || ch(ST.THIN.argue[ST.coarse ? 0 : 1] * (ST.coarse && p.hh !== q.hh && (age(p) > 60 || age(q) > 60) && ST.aff(p, q) > 0 && ST.aff(q, p) > 0 ? 16 : 1)); // (the past remembers words between old friends more often: S16-C)
+    const told = willFeud || ch(ST.THIN.argue[ST.coarse ? 0 : 1] * (ST.coarse && p.hh !== q.hh && (age(p) > 60 || age(q) > 60) && ST.aff(p, q) > 0 && ST.aff(q, p) > 0 ? 20 : 1)); // (the past remembers words between old friends more often: S16-C)
     // Where and when they were together (S1-C): the argument is at that place and that hour.
     const at = told || followed(p) || followed(q) ? talkPlace(p, q) : null, apl = at ? at[0] : -1, ah = at ? at[1] : 19;
-    if (told) e = ev('argue', [p.id, q.id], { m: willFeud ? 2 : 1, p: apl, h: ah, c: [grudge], x: Object.assign({ t: forceTopic || pick(topics(p, q, apl)) }, willFeud || ch(0.4) ? { sd: ri(D.SAID.length) } : null) });
-    else if (followed(p) || followed(q)) { const hs = (n) => ST.hash(p.id, q.id, ST.C.day + n); e = ev('argue', [p.id, q.id], ST.fo({ m: 1, p: apl, h: ah, c: [grudge], x: Object.assign({ t: forceTopic || ((tp) => tp[Math.floor(hs(1) * tp.length)])(topics(p, q)) }, hs(2) < 0.4 ? { sd: Math.floor(hs(3) * D.SAID.length) } : null) }, p.id, q.id)); }
-    if (told && !willFeud) ST.oweSorry(p, q, e); // (between two who like each other one of them owes an apology: S16-C, D8)
+    if (told) {
+      // It climbs, or somebody stops it (S17-A, D29: sim14.js), and what it leaves behind comes after it is on record.
+      const x = { t: forceTopic || pick(topics(p, q, apl)) }, L = ST.ladder(p, q, apl, ah, grudge, willFeud);
+      if (L.sd >= 0) x.sd = L.sd; x.st = L.st; x.who = L.who; x.end = L.end; x.by = L.by; if (L.ob >= 0) x.ob = L.ob;
+      e = ev('argue', [p.id, q.id], { m: willFeud ? 2 : 1, p: apl, h: ah, c: L.ob >= 0 && L.ob !== grudge ? [grudge, L.ob] : [grudge], x: x });
+      if (!willFeud && L.end !== 'sorry') ST.oweSorry(p, q, e); // (between two who like each other one of them owes an apology: S16-C, D8)
+      ST.climbed(p, q, e, L, willFeud);
+    }
+    // (One written down only because somebody is followed never got far: nothing came of it.)
+    else if (followed(p) || followed(q)) { const hs = (n) => ST.hash(p.id, q.id, ST.C.day + n), st = hs(2) < 0.4 ? 2 : 1; e = ev('argue', [p.id, q.id], ST.fo({ m: 1, p: apl, h: ah, c: [grudge], x: { t: forceTopic || ((tp) => tp[Math.floor(hs(1) * tp.length)])(topics(p, q)), st: st, who: st === 2 ? q.id : p.id, end: hs(3) < 0.5 ? 'back' : 'hold', by: st === 2 ? p.id : q.id } }, p.id, q.id)); }
     if (willFeud) {
       const f = ev('feud', [p.id, q.id], { m: 3, h: ah, c: [e, grudge], f: -2 });
       r[4] = f; ST.rel(q, p)[4] = f; ST.fdDirty(p); ST.fdDirty(q);
@@ -257,6 +264,7 @@
     if (q && clock && cx.pl >= 0 && p.rt && q.rt) walk = ST.walkSlot(p, q, cx.pl, cx.h);
     cx.q = q;
     if (!q || q === p || !here(q) || q.out || q.fell || age(q) < 3 || a < 3) return;
+    if (p.ns !== null && p.ns[0] === q.id) return; // (not speaking: S17-A, D29)
     // Just out of jail (S4-C, R17): some steer clear, fewer the better thought of the one released is.
     if (q.aft && q.aft[0] === 'rel' && C.day <= q.aft[2] && !ST.kin(p, q) && rnd() < 0.2 * clamp(1 - q.rep / 50, 0, 1.5)) return;
     const fresh = !p.r[q.id], rel = ST.rel(p, q);
@@ -305,6 +313,7 @@
     if (own && !skip && own.biz && !own.biz.closed) ST.succeed(own, p, -1);
     const i = c.seats.indexOf(p.id);
     p.oq = null; // (nobody is left to ask, S12-A)
+    if (p.ns !== null) ST.speakAgain(p, P(p.ns[0])); p.rf = null; // (S17-A)
     p.vw = null; // (and nobody to vote with, S12-C)
     if (p.sj) p.sj = null; // (a summer job ends with the leaving: one came home at 28 still a lifeguard, S12-S13 prep)
     if (i >= 0) { c.seats.splice(i, 1); if (c.mayor === p.id) c.mayor = -1; ST.kset(T, 'seatGap').seatGap = 1; }
@@ -682,6 +691,7 @@
   // (ST.funeral, who comes to the funeral, is in sim10.js: S7-C, R34.)
   ST.peace = (a, b, cause) => {
     const r = ST.rel(a, b), r2 = ST.rel(b, a), f = r[4];
+    ST.forgiven(a, b); // (what never fades is let go only here: S17-A, D19)
     r[4] = 0; r2[4] = 0; ST.fdDirty(a); ST.fdDirty(b); r[0] = Math.max(r[0], 5); r2[0] = Math.max(r2[0], 5);
     ev('peace', [a.id, b.id], { m: 3, c: [cause, f], f: 2 });
     delete a.why['grudge' + b.id]; delete b.why['grudge' + a.id];
@@ -953,7 +963,7 @@
     ST.bump1(p, s, -45, -70); s.afr = -1; if (other) other.afr = -1;
     const stay = ((p.t[TR.faith] + p.t[TR.kind]) / 200 * ST.TUNE.affstay.v + (p.kids.some((k) => age(P(k)) < 16) ? 0.2 : 0) + (ST.aff(p, s) > 10 ? 0.15 : 0)) * (lo >= 0 ? 0.5 : 1);
     // In the years when a divorce was a disgrace (WY.shame.divorce, 2 in the 1960s, 0.6 today) more stayed after it all came out.
-    if (ch(Math.min(1, (1 - stay) / ST.WY(ST.C.y).shame.divorce))) divorce(p, s, [lo >= 0 ? lo : e], 'affair');
+    if (ch(Math.min(1, (1 - stay) / ST.WY(ST.C.y).shame.divorce))) { divorce(p, s, [lo >= 0 ? lo : e], 'affair'); if (other) ST.never(p, other, 'stole', e); }
     else { ev('stayed', [p.id, s.id], { m: 2, c: [e] }); HH(p).ten += 25; }
     if (other && other.sp >= 0 && here(P(other.sp)) && !P(other.sp).cf && ch(0.7)) P(other.sp).cf = [r.i, p.id, 0];
   }
@@ -1442,7 +1452,7 @@
   };
   // Someone nobody here would hear about dies away from here: no death in the paper, no funeral.
   ST.quietEnd = (p) => {
-      p.d = ST.C.day; p.cz = 'away from here'; p.fv = null; p.fe = null; p.md = 0; p.mdh = ''; p.sx = 0; p.sxm = 0; p.gl = null; p.grief = 0; p.low = 0; p.lw = 0; p.lwm = 0; p.pill = 0; // the dead carry no mood, grief, low stretch or pills (S2-A, S2-B, S2-C)
+      p.d = ST.C.day; p.cz = 'away from here'; p.rk = null; p.fv = null; p.fe = null; p.md = 0; p.mdh = ''; p.sx = 0; p.sxm = 0; p.gl = null; p.grief = 0; p.low = 0; p.lw = 0; p.lwm = 0; p.pill = 0; // the dead carry no mood, grief, low stretch or pills (S2-A, S2-B, S2-C)
       if (p.sp >= 0) { const s = P(p.sp); s.sp = -1; s.sep = 0; s.wid = p.id; p.wid0 = s.id; p.sp = -1; p.sep = 0; }
       if (p.dt >= 0) { P(p.dt).dt = -1; p.dt = -1; }
   };
@@ -1636,7 +1646,7 @@
       const ks = ST.rkeys(p), fade = 0.7225; let gone = 0;
       if (ks.length > 14) for (let i = 0; i < ks.length; i++) {
         const k = +ks[i], r = p.r[k];
-        if (r[4] || C.day - r[3] < 300) continue;
+        if (r[4] || C.day - r[3] < 300 || (p.rk && p.rk[k])) continue; // (nor does a reason that never fades, S17-A)
         // Love for a husband or wife, a child or a parent doesn't fade with distance: there are letters, calls and visits.
         const o = P(+k);
         if (r[0] > 0 && (p.sp === o.id || o.pa.indexOf(p.id) >= 0 || p.pa.indexOf(o.id) >= 0)) continue;

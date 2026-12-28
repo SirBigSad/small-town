@@ -583,6 +583,30 @@
     '': ['affair', 'debt', 'health', 'drinking']
   };
 
+  // ---------- reasons behind a feeling (S17-A, D19) ----------
+  // For the kinds that can be a reason somebody feels the way they do about somebody else: [how many years it lasts (0: it
+  // never fades), 1 a good one or -1 a bad one, who in the event holds it (0 the first, 1 the second, -1 both)]. words,
+  // insult: the two sides of an argument that got personal (sim14.js p.rf).
+  D.FADE = {
+    betrayed: [0, -1, 0], evicted: [0, -1, 0], killing: [0, -1, -1], confront: [0, -1, 0], confess: [0, -1, 1], words: [0.5, -1, -1], insult: [1, -1, -1],
+    argue: [0.5, -1, -1], fight: [8, -1, -1], feud: [25, -1, -1], tablefight: [4, -1, -1], slander: [6, -1, 0], unpaid: [10, -1, 0], brokeword: [8, -1, 1], passedover: [6, -1, 0], dogbite: [4, -1, 1], rooster: [1, -1, 1],
+    masksfight: [4, -1, -1], divorce: [15, -1, -1], plowedlast: [3, -1, 0], accused: [6, -1, 0], breakup: [2, -1, -1],
+    favor: [1, 1, 1], help: [3, 1, 1], welcomed: [5, 1, 1], confided: [6, 1, 0], covered: [8, 1, 1], rescue: [0, 1, 1], sponsor: [12, 1, 0], peace: [8, 1, -1], wedding: [0, 1, -1], checked: [10, 1, 1], reunited: [10, 1, -1],
+    cameback: [10, 1, 0], defend: [5, 1, 1], walkfriends: [6, 1, -1], casserole: [2, 1, 1], soup: [1, 1, 1], repaid: [3, 1, 0], meals: [5, 1, 0], caring: [10, 1, 0], worldpeace: [8, 1, -1]
+  };
+  // ---------- running jokes (S17-A, D40) ----------
+  // A harmless slip on a day with a crowd: D.SLIPS, by the kind of day, [the chance, what they did]. D.SLIPW, by what they
+  // did: [told ({his}, {he}), what the saying is used for, how somebody says it ({n}: the name)].
+  D.SLIPS = { fair: [0.16, 'pie'], opener: [0.14, 'decoy'], pancake: [0.15, 'batter'], cantata: [0.15, 'early'], wedding: [0.08, 'cake'], vote: [0.08, 'snore'], snowday: [0.12, 'creek'] };
+  D.SLIPW = {
+    pie: ['dropped {his} pie at the fair, right in front of the judges', 'dropping something with everybody watching', 'Two hands on that. Don’t pull a {n}.'],
+    decoy: ['shot a decoy on opening day and was halfway to it before anybody could stop laughing', 'being sure of yourself, and wrong', 'Look twice. Don’t pull a {n}.'],
+    batter: ['sat down in the bowl of batter at the pancake breakfast', 'sitting down without looking', 'Look before you sit. You’ll pull a {n}.'],
+    early: ['came in a whole line early at the Christmas cantata, alone, and loud', 'speaking up too soon', 'Wait for it. Don’t pull a {n}.'],
+    cake: ['backed into the table with the wedding cake on it', 'backing into things', 'Watch behind you. You’ll pull a {n}.'],
+    snore: ['fell asleep at the council meeting and snored through the vote', 'nodding off in public', 'Stay awake. Don’t pull a {n}.'],
+    creek: ['slid the truck into the creek at two miles an hour, with half the town watching from the bridge', 'getting stuck somewhere silly', 'Go slow. Don’t pull a {n}.']
+  };
   // ---------- everyone talks like themselves (S12-B, D26) ----------
   // Display only (close.js Z.voice). say: the saying a person comes back to, [words, 0 it opens a line or 1 it closes one],
   // by when they were born; a child may take a parent's. call: what they call people.

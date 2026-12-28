@@ -927,6 +927,8 @@
     // forget the small stuff
     const cut = C.day - 21, E0 = T.E; let lo = T.eid, n = 0; for (let i = 0; i < E0.length; i++) if (E0[i].i < lo) lo = E0[i].i;
     const off = new Uint8Array(T.eid - lo);
+    // (Somebody's flu that something later cites is kept for good, so the season it came with is too: S17-A.)
+    for (let i = 0; i < T.E.length; i++) { const e = T.E[i]; if (e.keep === 1 && e.c && (e.k === 'caught' || e.k === 'quitsmoking')) { const c = T.ei[e.c[0]]; if (c && c.keep > 2) c.keep = 1; } }
     for (let i = 0; i < T.E.length; i++) { const e = T.E[i]; if (e.m === 1 && e.d < cut && (!e.keep || (e.keep > 2 && e.keep < C.day))) { delete T.ei[e.i]; off[e.i - lo] = 1; n++; } } // (keep over 2: kept until that day, S7 review's soups)
     if (n) { T.E = T.E.filter((e) => !off[e.i - lo]); ST.memPrune(T, off, lo); }
   }

@@ -45,6 +45,7 @@
       + (pol ? numRow('scales', 'trouble', 'Crime and courts', cases === 0 ? 'No open cases' : cases === 1 ? 'One case open' : cases + ' cases open', cases, 'place', pol.i) : '')
       + numRow('group', 'family', 'Circles', 'Clubs, crowds and teams', (T.G || []).filter((g) => !g.gone).length, 'go', 'groups')
       + numRow('scroll', 'gossip', 'Legends', 'What people say', legends(T) || '', 'go', 'legends')
+      + numRow('talk', 'gossip', 'Sayings', 'And who they came from', W.sayings().filter((s) => !s.over).length || '', 'go', 'sayings')
       + numRow('road', 'town', T.N ? esc(T.N.name) : 'Next door', T.N && !T.N.plant ? 'The plant is closed' : 'The town next door', '', 'go', 'milford')
       + '</div>';
     h += label('History') + '<div class="list boxed">'
@@ -206,6 +207,8 @@
   const foldRow = (n) => '<div class="list boxed">' + LOOK.row({ act: 'schip', arg: 'favs', icon: 'heart', title: esc(W.favLine(n)), sub: 'Tap to see who' }) + '</div>';
 
   // ---------- Bad blood (E29): grudges grouped by what started them, and feuds ----------
+  // How long it will last (S17-A, D19): "Never fades", "Still stings", "Fading"; and the top reason, when it isn't the one above.
+  const fades = (f) => { const a = P(f.holders[0]), b = f.target >= 0 ? P(f.target) : P(f.holders[1]), L = a && b ? ST.Z.reasons(ST.T, a, b).filter((r) => r.bad) : []; if (!L.length) return ''; const s = L.find((r) => r.ev === f.ev), r = s || L[0]; return '<p class="bbwhy">' + (s ? esc(r.fw.charAt(0).toUpperCase() + r.fw.slice(1)) + '.' : 'Why ' + esc(a.fn + ' can’t stand ' + b.fn + ': ' + r.t) + ' <span class="faint">(' + ST.year(r.d) + ', ' + esc(r.fw) + ')</span>' + (r.sec ? ' <span class="tag sec">Only you know</span>' : '')) + '</p>'; };
   UI.badblood = (A) => {
     W.use(A);
     const now = A.now(), fs = W.feuds(now), cap = UI.lim(A, 30);
@@ -231,7 +234,7 @@
       const faces = '<span class="bbfaces">' + (hs.length > 2 ? LOOK.faceStack(f.holders, 36, 3) : hs.map((o) => LOOK.face(o, 36, { ring: false })).join('')) + (q ? (f.both ? '' : '<span class="bbto">' + (hs.length === 1 ? 'blames' : 'blame') + '</span>') + LOOK.face(q, 36, { ring: false }) : '') + '</span>';
       h += '<div class="card bbcard">' + faces
         + '<p class="bbtext">' + UI.linked(f.text) + '</p>'
-        + (f.why ? '<p class="bbwhy">' + UI.linked(f.why) + '</p>' : '')
+        + (f.why ? '<p class="bbwhy">' + UI.linked(f.why) + '</p>' : '') + fades(f)
         + '<div class="bbfoot">' + (f.feud && q && !f.both ? '<span class="meta">A feud too</span>' : '') + (f.yours ? '<span class="tag">Your people</span>' : '') + (f.sec ? '<span class="tag sec">Only you know</span>' : '')
         + btn('event', f.ev, 'link', 'Read the story') + '</div></div>';
     });

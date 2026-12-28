@@ -163,6 +163,12 @@
   // ---------- one story ----------
   // The story's own line at the end of how it came to this: its first sentence, or two when the first says little ("The siren went.").
   const thisLine = (e) => { const s = W.sentences(ST.text(e, UI.LINK)), p = W.sentences(ST.text(e)); return p[0] && p[0].length < 40 && s[1] ? s[0] + ' ' + s[1] : s[0] || ''; };
+  // How an argument went, step by step (S17-A, D29): what each said, what was dragged in, how it ended.
+  UI.ladderCard = (e) => {
+    const L = ST.Z.ladder(ST.T, e); if (!L) return '';
+    return label('How it went') + '<div class="card ladder">' + L.lines.map((l) => '<p class="ctext ink">' + (l.w >= 0 ? '<b>' + esc(P(l.w).fn) + ':</b> “' + esc(l.t) + '”' : '<span class="faint">' + esc(l.t) + '</span>') + '</p>').join('') + (L.after ? '<p class="ctext">' + esc(L.after) + '</p>' : '')
+      + (L.ob > 0 ? btn('event', L.ob, 'strainwhy', 'The old business') : '') + (L.fight > 0 ? btn('event', L.fight, 'strainwhy', 'The fight') : '') + '</div>';
+  };
   UI.event = (A) => {
     const T = ST.T, now = A.now(), e = T.ei[+A.V.arg];
     if (!e) return LOOK.topbar({ back: true, eye: 'News', title: 'Forgotten' }) + note('This was small enough that the town has already forgotten it.');
@@ -189,6 +195,8 @@
     { const ed = T.ed ? P(e.k === 'printed' ? e.w[1] : e.k === 'lettered' && !e.x.pr ? T.ed.id : -1) : null, r = e.x && e.x.r != null ? T.R[e.x.r] : null;
       const say = e.k === 'printed' ? 'None of it is true. ' + (ed ? ST.full(ed) + ' heard it from somebody and believed it.' : '') : e.x && e.x.soft ? (e.x.soft > 0 ? 'The Ledger gave this less room than it would anybody else. It is the editor’s own family.' : 'The Ledger gave this more room than it needed. The editor can’t stand ' + ST.full(P(e.w[0])) + '.') : '';
       if (say) h += '<div class="card secret-card"><span class="tag sec">Only you know</span><p class="ctext ink">' + esc(say) + '</p></div>'; }
+    if (e.k === 'argue') h += UI.ladderCard(e); // (S17-A, D29)
+    if (e.k === 'slip' && (T.say || []).some((s) => s[1] === e.i)) h += btn('go', 'sayings', 'wide', 'It became a saying');
     if (e.k === 'editorial') { const p = P(e.w[0]); h += '<div class="card"><div class="ctext">' + esc(W.edTone(p)) + '</div></div>'; }
     if (e.k === 'lettered' && e.x.pr) h += '<div class="card"><p class="quote-big">' + esc(W.letterLine(e)) + '</p></div>';
     // How the mill hands voted, who came to bring in the crop, and who crossed (S9-C, R52, R54).
