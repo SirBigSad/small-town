@@ -1911,7 +1911,7 @@
     if (!kin && near(a) && near(b) && Math.abs(a.b - b.b) < 700 && Math.max(a.arr || 0, b.arr || 0) < Math.max(a.b, b.b) + 5110) G('class', day - a.b < 7000 ? 'They’re in school together' : 'They went to school together', 0);
     if (!kin && out.length < 2 && a.kids.length && b.kids.length) { const k = a.kids.map(P).find((c) => c && c.ch && b.kids.indexOf(c.ch.bf) >= 0); if (k) G('kids', 'Their children grew up best friends', 0); }
     if (!kin && out.length < 2 && b.t[D.TR.kind] > 60) G('kind', '{He} is easy to like', 0); else if (!kin && out.length < 2 && a.t[D.TR.soc] < 40 && b.t[D.TR.soc] < 40) G('quiet', 'Neither of them needs much talk', 0);
-    if (!out.length || (!kin && out.length < 2)) { const r = a.r[b.id], y = r ? (day - r[2]) / DAYY : 0; if (r && (y >= 2 || !out.length)) G('known', y >= 2 ? 'They’ve known each other since ' + ST.year(r[2]) : 'They hit it off the first time they talked', 0); }
+    if (!out.length || (!kin && out.length < 2)) { const m = ST.metOf(a, b), y = m ? (day - m.d) / DAYY : 0; if (m && (y >= 2 || !out.length)) G('known', y >= 2 ? 'They’ve known each other since ' + ST.year(m.d) : 'They hit it off the first time they talked', 0); }
     return out.slice(0, 3);
   };
   // Every reason on the screen is on the record: a kept event of the two, or something a is still holding.

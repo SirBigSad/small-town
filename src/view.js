@@ -1121,17 +1121,23 @@
     told.forEach((e) => { out += ' ' + ST.text(e, F); });
     return { text: out, n: told.length, more: evs.length - told.length };
   };
+  // Since when two people have known each other: { d: the day, e: the first thing on record between them somewhere public, when
+  // that is how they met }. One answer for every line that says it (it once said both 1975 and 1974 on one card): an event a
+  // year or more after they first spoke is not where they met; one before that is, and its day is the day. Pure.
+  ST.metOf = (a, b, now) => {
+    const T = ST.T, r = a.r[b.id]; if (!r) return null;
+    const e = ST.isPublic && T.E.find((x) => x.p != null && x.p >= 0 && x.w.indexOf(a.id) >= 0 && x.w.indexOf(b.id) >= 0 && !(x.x && x.x.s) && ST.isPublic(x.p) && T.L[x.p].n && (!now || ST.visible(x, now)));
+    return e && (e.d <= r[2] || ST.year(e.d) === ST.year(r[2])) ? { d: Math.min(e.d, r[2]), e: e } : { d: r[2], e: null };
+  };
   // ---- how two people came to be what they are to each other. Lines may point at the event behind them.
   ST.tieStory = (a, b, now, F) => {
     F = F || PLAIN; const T = ST.T, lines = [], lab = ST.relLabel(a, b), kind = ST.relKind(lab), r = a.r[b.id], rb = b.r[a.id], A = a.fn, B = b.fn, himB = him(b);
     const add = (t, ev, sec) => lines.push({ t: t, ev: ev != null && ev > 0 && T.ei[ev] ? ev : -1, sec: sec ? 1 : 0 });
     const yrs = (d) => Math.max(1, Math.round((now.day - d) / 365));
     const gone = !!(a.d || b.d);
-    // Where they met (S1-C): the first thing on record between the two of them, when it happened somewhere public within a
-    // year of their first meeting. Not for blood family.
-    { const k = ST.kin(a, b), r0 = a.r[b.id];
-      if ((!k || k === 'spouse') && r0 && ST.isPublic) { const e = T.E.find((x) => x.p != null && x.p >= 0 && x.w.indexOf(a.id) >= 0 && x.w.indexOf(b.id) >= 0 && !(x.x && x.x.s) && ST.isPublic(x.p) && T.L[x.p].n && ST.visible(x, now));
-        if (e && e.d - r0[2] <= 365) add('Met at ' + pn(e, T) + ' in ' + ST.year(e.d) + '.', e.i); } }
+    // Where they met (S1-C), when it happened somewhere public. Not for blood family.
+    const k0 = ST.kin(a, b), met = !k0 || k0 === 'spouse' ? ST.metOf(a, b, now) : null;
+    if (met && met.e) add('Met at ' + pn(met.e, T) + ' in ' + ST.year(met.e.d) + '.', met.e.i);
     if (lab === 'Feud') {
       const f = T.ei[r[4]];
       add(A + ' and ' + B + (gone ? ' never spoke again after ' : ' haven’t spoken since ') + (f ? ST.year(f.d) : 'years back') + '.', r[4]);
@@ -1147,7 +1153,7 @@
     else if (lab === 'Can’t stand') add(A + (gone ? ' couldn’t stand ' : ' can’t stand ') + B + '.');
     else if (lab === 'Dislikes') add(A + (gone ? ' didn’t care for ' : ' doesn’t care for ') + B + '.');
     else add(gone ? 'They knew each other to say hello.' : 'They know each other to say hello.');
-    if (r && !ST.kin(a, b) && now.day - r[2] > 400) add('They’ve known each other since ' + ST.year(r[2]) + '.');
+    if (met && !met.e && !k0 && now.day - met.d > 400) add('They’ve known each other since ' + ST.year(met.d) + '.');
     const ha = HH(a), hb = HH(b);
     if (ha && hb && ha !== hb && T.L[ha.pl] && T.L[hb.pl] && T.L[ha.pl].st === T.L[hb.pl].st && T.L[ha.pl].k === 'home') add('They live on the same street, ' + T.L[ha.pl].st + '.');
     // Only the living hold grudges (and the lighter save forgets the reasons of the long dead).
