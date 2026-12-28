@@ -1083,12 +1083,19 @@
   const wantsWork = ST.wantsWork = (p, y) => ST.hash(p.id, ST.T.seed, 37) < ST.WY(y).women;
   // A grown son or daughter still living in the parents' house.
   const atHome = (p, h) => h.m[0] !== p.id && p.pa.some((id) => id >= 0 && P(id).hh === p.hh);
+  // Nobody puts more than this into a new place: what is over a full till (24,000, businesses(), sim3.js) only comes
+  // straight home again, and the books read as if a shop a month old had paid it (S14 review).
+  const START = 22000;
+  // Two of a kind closed in ten years with a chain store in town that sells the same (hardCause, sim3.js): for eight years
+  // after the second, nobody tries it again (S14 review: four groceries in five years, all beaten by the dollar store).
+  const CHAINS = { grocery: 1, hardware: 1, thrift: 1, pharmacy: 1 };
+  const beat = ST.beatenBy = (T, k) => { if (!CHAINS[k] || !T.flags.dollarOpen) return false; let n = 0, last = 0; for (let i = 0; i < T.L.length; i++) { const x = T.L[i].dbx; if (x) for (let j = 0; j < x.length; j++) if (x[j][1] === k && ST.C.day - x[j][0] < 3653) { n++; if (x[j][0] > last) last = x[j][0]; } } return n > 1 && ST.C.day - last < 2922; };
   ST.startBiz = (p, h, cause) => { // (cause: what brought the family here, for a clan that opens a shop, S10-C)
     const T = ST.T, kid = atHome(p, h), share = kid ? 0.25 : 1; // the family stakes a grown child, but not everything it has
     const farm = T.L.find((l) => l.k === 'farm' && l.z === 'farm' && l.biz.closed && !l.hh.length && !l.sold);
     if (farm && ch(0.5)) {
       // A parent with money may put up part of it (S3-A, R36: x.stake on the opening).
-      const put = Math.round(h.sav * 0.6 * share), sk = kid ? null : ST.stake(p, h, put); ST.mv('h', h, 'out', null, put - (sk ? sk.amt : 0), 'newshop'); ST.openBiz(farm, 'farm', p, put);
+      const put = Math.round(Math.min(START, h.sav * 0.6 * share)), sk = kid ? null : ST.stake(p, h, put); ST.mv('h', h, 'out', null, put - (sk ? sk.amt : 0), 'newshop'); ST.openBiz(farm, 'farm', p, put);
       if (kid) { const mem = [p]; if (p.sp >= 0 && P(p.sp).hh === p.hh) mem.push(P(p.sp)); mem.slice().forEach((x) => x.kids.forEach((k) => { const c = P(k); if (c.hh === p.hh && mem.indexOf(c) < 0) mem.push(c); })); const nh = ST.mkHH(mem, farm); nh.own = 1; ST.mvSet('h', nh, 500, 'start'); }
       else { ST.settle(h, farm); h.own = 1; }
       const e = ev('opened', [p.id], { m: 3, p: farm.i, x: sk ? { type: 'farm', was: farm.was[farm.was.length - 1] || '', stake: sk.amt, sb: sk.by } : { type: 'farm', was: farm.was[farm.was.length - 1] || '' }, c: cause > 0 ? [why(p, 'jobless'), cause] : [why(p, 'jobless')], f: 3 }); p.why.biz = e; return;
@@ -1096,14 +1103,14 @@
     // A shop goes on Main St, in an empty storefront nobody lives in.
     let lot = T.L.find((l) => l.z === 'main' && l.biz && l.biz.closed && !l.biz.pub && !l.hh.length) || ST.emptyLot('main'); if (!lot) return;
     const have = {}; T.L.forEach((l) => { if (l.biz && !l.biz.closed) have[l.k] = (have[l.k] || 0) + 1; });
-    const opts = D.NEWBIZ.filter((k) => !have[k]); if (!opts.length) return;
+    const opts = D.NEWBIZ.filter((k) => !have[k] && !beat(T, k)); if (!opts.length) return;
     // A town needs its grocery, its diner and its bar before it needs a florist.
-    const need = ['grocery', 'diner', 'bar', 'hardware', 'garage'].filter((k) => !have[k]);
+    const need = ['grocery', 'diner', 'bar', 'hardware', 'garage'].filter((k) => !have[k] && !beat(T, k));
     let type = need.length ? need[0] : opts[ri(Math.min(opts.length, 5))];
     const lastK = p.last && T.L[p.last.pl] ? T.L[p.last.pl].k : '';
-    if (D.NEWBIZ.indexOf(lastK) >= 0 && !have[lastK]) type = lastK; // their old line of work, if it is a Main St one
+    if (D.NEWBIZ.indexOf(lastK) >= 0 && !have[lastK] && !beat(T, lastK)) type = lastK; // their old line of work, if it is a Main St one
     else if (!need.length && !have.trades && ch(ST.tradesFor(p))) type = 'trades'; // (somebody good with their hands: S15-B, D82, sim17.js)
-    const put = Math.round(h.sav * 0.7 * share), sk = kid ? null : ST.stake(p, h, put); ST.mv('h', h, 'out', null, put - (sk ? sk.amt : 0), 'newshop');
+    const put = Math.round(Math.min(START, h.sav * 0.7 * share)), sk = kid ? null : ST.stake(p, h, put); ST.mv('h', h, 'out', null, put - (sk ? sk.amt : 0), 'newshop');
     const old = lot.n;
     ST.openBiz(lot, type, p, put);
     const e = ev('opened', [p.id], { m: 3, p: lot.i, x: sk ? { type: type, was: old || '', stake: sk.amt, sb: sk.by } : { type: type, was: old || '' }, c: cause > 0 ? [why(p, 'jobless'), cause] : [why(p, 'jobless')], f: 3 });
@@ -1256,7 +1263,7 @@
       const cz = [why(h, 'broke'), why(h, 'tight'), why(p, 'jobless'), why(p, 'drinking'), p.pill >= 2 ? why(p, 'pills') : -1].filter((x) => x >= 0 && T.ei[x]);
       if (from && cz.length) {
         const amt = 200 + ri(30) * 100, e = ev('theft', [p.id], { m: 2, p: from.i, c: cz, x: { s: 1, amt: amt } });
-        if (from.biz && from.biz.cash != null) ST.mv('b', from, 'h', h, amt, 'theft'); else ST.mv('in', null, 'h', h, amt, 'theft');
+        if (from.biz && from.biz.cash != null) { ST.mv('b', from, 'h', h, amt, 'theft'); if (!from.biz.pub) ST.X.dbAdd(from, 'o', amt); } else ST.mv('in', null, 'h', h, amt, 'theft');
         const r = ST.rumor('theft', [p.id], e, [p.id]); p.sec = r.i;
         ST.plant(p, e, r); // blame put on a rival (S6-A, R21)
         ST.kset(T, 'crime').crime = (T.crime || 0) + 1;
@@ -1267,7 +1274,7 @@
     // Money that passes through one pair of hands.
     if (p.job && (p.job.role === 'town clerk' || p.job.role === 'secretary' || p.job.role === 'bank manager' || p.job.role === 'teller') && h && h.sav < -1500 && p.t[TR.honest] < 30 && ch(0.004)) {
       const amt = 4000 + ri(30) * 1000, wp = T.L[p.job.pl], e = ev('embezzle', [p.id], { m: 4, p: p.job.pl, c: [why(h, 'broke')], x: { amt: amt }, f: -3 });
-      if (wp.k === 'bank' && ST.bankIn) { ST.mv('in', null, 'h', h, amt, 'embezzle'); ST.bankIn(-amt); } else if (wp.biz.pub) ST.mv('t', null, 'h', h, amt, 'embezzle'); else ST.mv('b', wp, 'h', h, amt, 'embezzle'); // (S3-B: at the bank it comes out of the vault) // it went on the debts, and it is not coming back
+      if (wp.k === 'bank' && ST.bankIn) { ST.mv('in', null, 'h', h, amt, 'embezzle'); ST.bankIn(-amt); } else if (wp.biz.pub) ST.mv('t', null, 'h', h, amt, 'embezzle'); else { ST.mv('b', wp, 'h', h, amt, 'embezzle'); ST.X.dbAdd(wp, 'o', amt); } // (S3-B: at the bank it comes out of the vault) // it went on the debts, and it is not coming back
       p.rep = -80; ST.lose(p, 'fired', [e]); ST.todo(C.day + 40, 'jail', { p: p.id, ev: e, mo: 12 + ri(24) });
     }
   }

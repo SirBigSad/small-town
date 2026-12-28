@@ -215,16 +215,19 @@
     const sec = (x) => (ST.hushed(x) ? ' <span class="tag sec">Only you know</span>' : '');
     const step = (x, gap) => (gap ? '<div class="gap">' + esc(gap) + '</div>' : '') + tap('event', x.i, 'it', '<span class="t-small gold num">' + ST.dateStr(x.d) + '</span><span class="etext">' + textL(x) + sec(x) + '</span>');
     const ch = ST.chain(e).map((c) => c.e).sort((a, b) => a.d - b.d || a.i - b.i).slice(-UI.lim(A, 20));
+    // Whose hand it was, before anybody in town knows (S14 review).
+    if ((e.k === 'drawershort' && !ST.drawerKnown(e)) || (e.k === 'accused' && e.x == null)) { const d = e.k === 'drawershort' ? e : (e.c || []).map((i) => T.ei[i]).find((x) => x && x.k === 'drawershort' && !ST.drawerKnown(x)), q = d && P(d.x.by), cz = d && (d.c || []).map((i) => T.ei[i]).find((x) => x && ST.visible(x, now)); if (q) h += '<div class="card secret-card"><span class="tag sec">Only you know</span><p class="ctext ink">It was ' + btn('person', q.id, 'nm', esc(ST.full(q))) + '. Nobody at the shop has worked it out.</p>' + (cz ? btn('event', cz.i, 'link', 'What pushed ' + ST.pro(q, 'him') + ' to it', 'What pushed ' + ST.pro(q, 'him') + ' to it') : '') + '</div>'; }
     h += label('How it came to this');
     h += ch.length ? '<div class="chain story">' + ch.map((x, n) => step(x, n && x.d > ch[n - 1].d ? W.gap(x.d - ch[n - 1].d) : '')).join('')
       + (e.d > ch[ch.length - 1].d ? '<div class="gap">' + esc(W.gap(e.d - ch[ch.length - 1].d)) + '</div>' : '') + '<div class="it now"><span class="t-small num frog">' + ST.dateStr(e.d) + ' · This story</span><span class="etext">' + UI.linked(thisLine(e)) + '</span></div></div>'
-      : note(e.k === 'windfall' ? 'Out of the blue. Luck has no cause.' : 'No single cause on record. Some things just happen.');
+      : note(e.k === 'windfall' ? 'Out of the blue. Luck has no cause.' : e.k === 'drawershort' ? 'Nobody at the shop knows yet.' : e.k === 'partfail' || e.k === 'leftbroken' ? 'Nothing did it. It got old, and things wear out.' : e.k === 'gotfixed' ? 'It broke a while back. Nobody wrote down the day.' : e.k === 'coldsnap' || e.k === 'hailstorm' ? 'Weather. It has no cause.' : 'No single cause on record. Some things just happen.');
     // What came of it (E26): how things stand now, then what it led to, each with how long after.
     const af = W.after(e, now);
-    h += label('What came of it');
+    const none = !af.lines.length && !af.fx.length, wx = e.k === 'coldsnap' || e.k === 'hailstorm'; // (weather whose page has counted what it did already, or did nothing)
+    if (!none || !wx) h += label('What came of it');
     if (af.lines.length) h += '<div class="card flat after"><p>' + UI.linked(af.lines.join(' ')) + '</p></div>';
     if (af.fx.length) h += '<div class="chain story">' + af.fx.slice(0, UI.lim(A, 30)).map((x) => tap('event', x.i, 'it', '<span class="t-small gold num">' + esc(W.gap(x.d - e.d)) + (x.d - e.d >= 365 ? ', in ' + ST.year(x.d) : '') + '</span><span class="etext">' + textL(x) + sec(x) + '</span>')).join('') + '</div>' + UI.moreBtn(A, af.fx.length, 30);
-    if (!af.lines.length && !af.fx.length) h += note(now.day - e.d > 60 ? 'Nothing has come of it.' : 'Nothing yet.');
+    if (none && !wx) h += note(now.day - e.d > 60 ? 'Nothing has come of it.' : 'Nothing yet.');
     const rem = T.live.map(P).map((p) => [(p.mem || []).find((m) => m[0] === e.i), p]).filter((x) => x[0]);
     if (rem.length) {
       const n = UI.lim(A, 12);

@@ -172,7 +172,7 @@
     if (!th || !ch(owner.t[TR.wit] / 150)) return;
     const p = th.p, s = b.sus || { e: [], n: [], id: -1 };
     if (s.id === p.id) return caught(pl, owner, p, s, th);
-    const de = X.hold(ev('drawershort', [owner.id], { m: 1, p: pl.i, h: Math.min(22, D.HOURS[pl.k][1]), c: [th.cz], x: { n: th.amt, by: p.id }, f: -1 }));
+    const de = X.hold(ev('drawershort', [owner.id], { m: 1, p: pl.i, h: Math.min(22, D.HOURS[pl.k][1]), c: [th.cz], x: s.e.length ? { n: th.amt, by: p.id, ag: 1 } : { n: th.amt, by: p.id }, f: -1 }));
     s.e.push(de); if (s.e.length > 4) s.e.shift();
     // Whom the owner asks: whoever is trusted least, with some luck; the one whose shifts come up short a little sooner.
     const sus = S.map((id) => T.P[id]).filter((q) => q !== p && s.n.indexOf(q.id) < 0).concat([p]);
@@ -218,9 +218,11 @@
   // it, less when the till is thin. Pure.
   const aDay = (T, g) => g[4] * T.live.length / 9000;
   ST.shelfFull = (T, l, g) => { const c = l.biz.cash; return Math.max(2, Math.ceil(aDay(T, g) * (l.k === 'bakery' ? 1.5 : 12) * (c < 0 ? 0.6 : c < 4000 ? 0.8 : 1))); };
+  // Now and then the truck brings the grocery more of something than it can sell (a fifth of its goods in any week, by hash of
+  // the truck's day): six tenths of a full shelf over, and the diner's kitchen gets it cheap (ST.special).
   ST.shelf = (T, l, i, day) => {
-    const g = D.GOODS[l.k][i], tr = ST.lastTruck(T, l, g[0], day), st = l.biz.st, run = !!st && st[0] >= tr && st[0] <= day;
-    const n = Math.round((run ? st[i + 1] : ST.shelfFull(T, l, g)) - aDay(T, g) * (day - (run ? st[0] : tr)));
+    const g = D.GOODS[l.k][i], tr = ST.lastTruck(T, l, g[0], day), st = l.biz.st, run = !!st && st[0] >= tr && st[0] <= day, f = run ? 0 : ST.shelfFull(T, l, g);
+    const n = Math.round((run ? st[i + 1] : l.k === 'grocery' && ST.hashK(T.seed, l.i, tr, g[0], 'over') < 0.2 ? f * 1.6 : f) - aDay(T, g) * (day - (run ? st[0] : tr)));
     return Math.max(run ? 0 : 1, n);
   };
   const hasTag = (g, tag) => g[5] !== '' && (' ' + g[5] + ' ').indexOf(' ' + tag + ' ') >= 0;
@@ -326,7 +328,8 @@
   // ---------- The menu (D64) ----------
   // The simulation reads this. Any change here changes towns: raise ST.SIM.
   // Diners, coffee shops, bakeries and the pizza place have a menu (D.MENU). The day's special is a dish whose main thing the
-  // town's grocery has plenty of that day (more than half a full shelf), or that is in season; null when the shelves are
+  // town's grocery has plenty of that day (more than half a full shelf; the more of it the sooner, most of all what the truck
+  // brought too much of), or that is in season; never one whose main thing is sold out, and null when the shelves are
   // bare and nothing is in season. b.sig = [the dish, the cook it belongs to, since when]; b.box = [the day the cook was
   // gone, the 'notthesame' event or -1, the dish]: the dish comes from a box, and for a year the place is 5% worse off.
   const COOK = { cook: 1, baker: 1 };
@@ -335,8 +338,8 @@
     const M = D.MENU[l.k]; if (!M || !l.biz || l.biz.closed) return null; const gl = ST.kitchenFrom(T, l), g = gl && gl.biz && !gl.biz.closed && gl.k === 'grocery' ? gl : null, m = ST.ymd(day).m, G = D.GOODS.grocery; let b = null, bv = -1;
     for (let i = 1; i < M.length; i++) {
       const sea = M[i][3].indexOf(m) >= 0; let r = 0; if (g) { const j = G.findIndex((x) => x[0] === M[i][2]); r = ST.shelf(T, g, j, day) / ST.shelfFull(T, g, G[j]); }
-      if (!sea && r < 0.5) continue; if (M[i][3].length && !sea) continue; // (no peach pie in January)
-      const v = ST.hashK(T.seed, l.i, day, i, 'spec') + (sea ? 0.3 : 0) + 0.3 * r; if (v > bv) { bv = v; b = { i: i, dish: M[i], why: r >= 0.5 ? 'plenty' : 'season', g: g }; }
+      if ((!sea && r < 0.5) || (g && r <= 0)) continue; if (M[i][3].length && !sea) continue; // (no peach pie in January)
+      const v = 0.5 * ST.hashK(T.seed, l.i, day, i, 'spec') + (sea ? 0.2 : 0) + 0.8 * r; if (v > bv) { bv = v; b = { i: i, dish: M[i], why: r > 1 ? 'over' : r >= 0.5 ? 'plenty' : 'season', g: g }; }
     }
     return b;
   };

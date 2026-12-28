@@ -1333,7 +1333,7 @@ body.lefty #toastfrog { justify-content: flex-end; padding: 0 14px 0 0; }
 .row .name .tag { vertical-align: 2px; }
 .row .meta { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 /* A regular’s row says what they have, when, and who knows it (S14-C): all of it. */
-.list.regs .row .meta { display: block; -webkit-line-clamp: none; overflow: visible; }
+.list.regs .row .meta, .row.usual .meta { display: block; -webkit-line-clamp: none; overflow: visible; }
 .prow2 .face { overflow: visible; }
 .numrow .ico { color: var(--c, var(--frog)); background: color-mix(in srgb, var(--c, var(--frog)) 14%, transparent); }
 .numrow .end .big { font: 600 22px/28px var(--f-display); color: var(--gold); font-variant-numeric: tabular-nums; }
@@ -2025,3 +2025,7 @@ body.lefty .cdeck .dctrl { flex-direction: row; }
 .room .roomh { display: flex; justify-content: space-between; align-items: flex-start; gap: var(--s-3); padding-bottom: var(--s-2); }
 .room .faces { display: flex; gap: 4px; flex-shrink: 0; } .room .faces button { padding: 0; min-height: 32px; }
 .room.kept { border-color: var(--edge); background: var(--bg-2); }
+/* S14 and S15 review: a dark shop's mark in the Map key is a dark square with a light edge; the place in Comes from sits
+   level with the first line, on the right. */
+.maplegend i.dksh { width: 12px; height: 10px; border-radius: 2px; background: #040A07; border: 1.5px solid rgba(185,199,190,.75); box-sizing: border-box; }
+.kv.from { align-items: flex-start; } .kv.from > span { text-align: left; } .kv.from > b { text-align: right; flex-shrink: 0; max-width: 55%; } .kv.from .nm { min-height: 0; padding: 0; }

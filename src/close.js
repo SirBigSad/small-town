@@ -123,7 +123,11 @@
   const RXK = { heart: 1, bp: 1, sugar: 1, lungs: 1, arth: 1 };
   // (care, S7 review: someone looking after a mother, father or husband in another house goes over most days; R32's
   // caring showed in neither day)
-  const ERK = { bill: ['bank', 'paying the bills'], mail: [null, 'mailing off the bills'], rx: ['pharmacy', 'picking up a prescription'], rxfor: ['pharmacy', 'picking up medicine'], chk: ['clinic', 'at the doctor for a check-up'], truck: ['garage', 'getting the truck looked at'], care: ['home', 'looking in on'], part: ['hardware', 'picking up a part'] };
+  const ERK = { bill: ['bank', 'paying the bills'], mail: [null, 'mailing off the bills'], rx: ['pharmacy', 'picking up a prescription'], rxfor: ['pharmacy', 'picking up medicine'], chk: ['clinic', 'at the doctor for a check-up'], truck: ['garage', 'getting the truck looked at'], care: ['home', 'looking in on'], part: ['hardware', 'picking up a part'],
+    // (S14 review: the trips to the smaller shops, so their tapes have names on them. every: one a household in so many days,
+    // or one each for a grown-up who goes; the hour is any free one the place is open.)
+    bread: ['bakery', 'buying bread', 8], hair: ['salon', 'getting a haircut', 0], flowers: ['florist', 'buying flowers', 25], odds: ['dollar', 'at the dollar store', 18], old: ['thrift', 'looking through the thrift shop', 20], feed: ['feed', 'buying feed', 14], fixit: ['trades', 'asking about a repair', 40], car: ['garage', 'getting the car looked at', 45] };
+  const SHOPE = { bread: 1, hair: 1, flowers: 1, odds: 1, old: 1, feed: 1, fixit: 1, car: 1 };
   Z.HRS.home = Z.HRS.trailer = [9, 21];
   Z.ERK = ERK;
   // The first weekday a place of this kind is open on or after the target day of the month (target 1-28).
@@ -168,6 +172,12 @@
     for (let h = 7; h <= 21; h++) if (!used[h] && Z.openAt(l, h, dow, day) && gap(T, p, day, h, home)) return h;
     return -1;
   };
+  // Any hour they could do it, by a hash of the day (the trips to the shops): the town does not all go at eight.
+  const someGap = (T, p, day, pl, used, k) => {
+    const l = T.L[pl], dow = ST.ymd(day).dow, home = homeOf(T, p), a = [];
+    for (let h = 8; h <= 20; h++) if (!used[h] && Z.openAt(l, h, dow, day) && gap(T, p, day, h, home)) a.push(h);
+    return a.length ? a[Math.floor(Z.h('when', p.id, day, k) * a.length)] : -1;
+  };
   // Z.errands(T, day): { day, by: { id: [[place, hour, kind, for whom, -1, or for a 'part' -2 less its number]] } }, every errand in town that day.
   Z.errands = (T, day) => {
     day = day == null ? T.day : day;
@@ -204,6 +214,13 @@
       const e = T.E[i]; if ((e.k !== 'partfail' && e.k !== 'fixedagain') || e.d >= day || e.x.mt) continue; const d1 = e.d + 1 + Math.floor(Z.h('part', e.p, e.d) * 4), l = T.L[e.p];
       if (day === (ST.ymd(d1).dow === 0 || !(D.HOURS.hardware[2] & (1 << ST.ymd(d1).dow)) ? d1 + 1 : d1) && l.hh.length) byHH(T.H[l.hh[0]], 'part', lot('hardware'), e.d, -2 - e.x.pt); // (for which part: -2 the roof, -3 the furnace ...)
     }
+    // The smaller shops (S14 review): bread, a haircut, flowers, feed for the animals, and what the house is short of.
+    { const once = (k, id, n) => (day + Math.floor(Z.h(k, id) * n)) % n === 0, shopL = (k) => { const i = lot(ERK[k][0]); return i >= 0 && !T.L[i].biz.pub && ST.shopHours(T, T.L[i], day) ? i : -1; }, go = {}; for (const k in SHOPE) go[k] = shopL(k);
+      for (let i = 0; i < T.H.length; i++) {
+        const h = T.H[i]; if (!h || h.gone || !h.m || !h.m.length) continue;
+        for (const k in go) if (go[k] >= 0 && ERK[k][2] && (k !== 'feed' || ST.petsOf(h).length) && once(k, h.i, ERK[k][2])) byHH(h, k, go[k], 0, null);
+      }
+      if (go.hair >= 0) for (let i = 0; i < T.live.length; i++) { const p = T.P[T.live[i]]; if (p && Z.h('hairs', p.id) < 0.7 && once('hair', p.id, 35) && canGo(T, p, day)) add(p, 'hair', go.hair, -1); } }
     // Looking in on the one they care for, in another house, on about four days in seven.
     if (ST.caringNow) for (let i = 0; i < T.live.length; i++) {
       const c = T.P[T.live[i]]; if (!c || c.why.caring == null || !ST.caringNow(c) || !canGo(T, c, day)) continue;
@@ -217,7 +234,7 @@
       const p = T.P[id], a = need.get(id).slice(), used = {}, list = [];
       const shut = (x) => { const l = T.L[x[0]], o = Z.hrsOf(l); return o[1]; };
       a.sort((x, y) => shut(x) - shut(y) || (x[1] < y[1] ? -1 : x[1] > y[1] ? 1 : 0) || x[2] - y[2]);
-      a.forEach((x) => { const h = firstGap(T, p, day, x[0], used); if (h >= 0) { used[h] = 1; list.push([x[0], h, x[1], x[2]]); } });
+      a.forEach((x) => { const h = SHOPE[x[1]] ? someGap(T, p, day, x[0], used, x[1]) : firstGap(T, p, day, x[0], used); if (h >= 0) { used[h] = 1; list.push([x[0], h, x[1], x[2]]); } });
       if (list.length) { list.sort((x, y) => x[1] - y[1]); by[id] = list; n += list.length; }
     });
     out = { day: day, by: by, n: n };
@@ -1502,9 +1519,14 @@
     const h = l && l.k === 'home' && l.pt && l.hh.length ? T.H[l.hh[0]] : null; if (!h || !h.m.length) return { none: true, l: l };
     const key = 'in' + l.i, C0 = cache(T), had = C0.get(key); if (had) return had;
     const P = (i) => T.P[i], H = (...k) => Z.h.apply(null, ['inside', l.i].concat(k)), ageOf = (p, d) => ((d || T.day) - p.b) / 365.25, ok = (e) => e != null && e > 0 && !!T.ei[e], at = (e, d) => (ok(e) ? { ev: e, d: T.ei[e].d } : d != null && d > 0 ? { ev: -1, d: d } : null);
-    const c = ST.ymd(T.day), m = h.m.map(P), wy = l.wy && l.wy.length ? l.wy[l.wy.length - 1] : null, mi = wy && wy[1] > 0 ? wy[1] : -1, came = at(l.pe, mi), H5 = ST.house(l), beds = H5.beds, rooms = [], front = { k: 'front', w: [], s: came, e: null, it: [] }, kit = { k: 'kitchen', w: [], s: came, e: null, it: [] }, hall = { k: 'hall', w: [], s: came, e: null, it: [] };
+    const c = ST.ymd(T.day), m = h.m.map(P), wy = l.wy && l.wy.length ? l.wy[l.wy.length - 1] : null, mi = wy && wy[1] > 0 ? wy[1] : -1, came = mi > 0 && !(ok(l.pe) && Math.abs(T.ei[l.pe].d - mi) <= 90 && ST.year(T.ei[l.pe].d) === ST.year(mi)) ? at(-1, mi) : at(l.pe, mi), H5 = ST.house(l), beds = H5.beds, rooms = [], front = { k: 'front', w: [], s: came, e: null, it: [] }, kit = { k: 'kitchen', w: [], s: came, e: null, it: [] }, hall = { k: 'hall', w: [], s: came, e: null, it: [] };
+    // The day somebody came to live here, when it was after the family did: the last move or marriage of theirs, or for a child
+    // the day a parent did (S15 review: a boy taken in at ten had a room “since” the year he was born). 0: with the rest.
+    const JOINK = { movedin: 1, returned: 1, arrived: 1, released: 1, reunited: 1, wedding: 1, separated: 1, divorce: 1, custody: 1, orphans: 1, displaced: 1, homeplace: 1, foreclosed: 1, checked: 1 }, JD = {}; h.m.forEach((i) => { JD[i] = null; });
+    for (let i = T.E.length - 1; i >= 0 && T.E[i].d > mi; i--) { const e = T.E[i]; if (JOINK[e.k] && !(e.k === 'orphans' && h.m.indexOf(e.w[e.w.length - 1]) >= 0 && e.w.length < 2)) for (let j = 0; j < e.w.length; j++) if (JD[e.w[j]] === null && !(e.k === 'orphans' && j === e.w.length - 1)) JD[e.w[j]] = e; }
+    const joined = (p) => { let e = JD[p.id]; if (ageOf(p) < 18) p.pa.forEach((i) => { const q = JD[i]; if (q && q.d > p.b && (!e || q.d > e.d)) e = q; }); return e && e.d > p.b && e.d > mi ? e : null; };
     // Who sleeps where: couples, a baby in the nursery while there is a room for it, the rest a room each while they last.
-    let U = []; const used = {};
+    let U = [], cots = []; const used = {};
     m.forEach((p) => { if (used[p.id]) return; const s = p.sp >= 0 ? P(p.sp) : null; used[p.id] = 1; if (s && s.hh === p.hh && !p.sep && !used[s.id] && h.m.indexOf(s.id) >= 0) { used[s.id] = 1; U.push({ k: 'couple', w: [p.id, s.id] }); } else U.push({ k: ageOf(p) < 2 ? 'nursery' : ageOf(p) < 18 ? 'kids' : 'own', w: [p.id] }); });
     const yng = (u) => Math.min.apply(null, u.w.map((i) => ageOf(P(i)))), old = (u) => Math.max.apply(null, u.w.map((i) => ageOf(P(i))));
     const join = (a, b) => { a.w = a.w.concat(b.w); if (a.k === 'nursery') a.k = 'kids'; U.splice(U.indexOf(b), 1); };
@@ -1514,8 +1536,11 @@
       if (pr) { join(pr[0], pr[1]); continue; }
       const nu = U.find((u) => u.k === 'nursery'), cp = U.find((u) => u.k === 'couple') || U.find((u) => u.k === 'own'); if (nu && cp) { cp.w = cp.w.concat(nu.w); cp.crib = 1; U.splice(U.indexOf(nu), 1); continue; }
       // Nowhere left: somebody grown sleeps on the couch in the front room (never whoever the house belongs to).
-      const q = U.filter((u) => u.k === 'own' && u.w.indexOf(h.m[0]) < 0).sort((a, b) => yng(b) - yng(a) || a.w[0] - b.w[0])[0]; if (q && !U.some((u) => u.k === 'couch')) { q.k = 'couch'; U.splice(U.indexOf(q), 1); rooms.push({ k: 'couch', w: q.w, s: null, e: null, it: [] }); continue; }
-      const kp = pairOf((a, b) => isKid(a) && isKid(b)); if (kp) { join(kp[0], kp[1]); continue; } break;
+      const q = U.filter((u) => u.k === 'own' && u.w.length === 1 && u.w.indexOf(h.m[0]) < 0).sort((a, b) => yng(b) - yng(a) || a.w[0] - b.w[0])[0]; if (q && !rooms.length) { q.k = 'couch'; U.splice(U.indexOf(q), 1); rooms.push({ k: 'couch', w: q.w, s: null, e: null, it: [] }); continue; }
+      const kp = pairOf((a, b) => isKid(a) && isKid(b)); if (kp) { join(kp[0], kp[1]); continue; }
+      // The couch is taken: two grown people of a kind share a room, and after that it is cots in the front room.
+      const op = pairOf((a, b) => a.k === 'own' && b.k === 'own' && !a.crib && !b.crib && a.w.length + b.w.length <= 2 && sx(a) === sx(b)); if (op) { op[0].two = 1; join(op[0], op[1]); continue; }
+      const ct = U.filter((u) => u.w.indexOf(h.m[0]) < 0).sort((a, b) => yng(b) - yng(a) || a.w[0] - b.w[0])[0]; if (!ct) break; cots = cots.concat(ct.w); U.splice(U.indexOf(ct), 1);
     }
     // Rooms nobody sleeps in: a child who died here, one who left not long ago, then what a room is for once they have gone.
     let free = beds - U.length; const ex = [], ad = m.filter((p) => ageOf(p) >= 18), kids = [];
@@ -1550,7 +1575,7 @@
     if (ST.hasTech(h, 'tv')) front.it.push({ k: 'tv', x: ST.hasTech(h, 'cable') ? 2 : ST.hasTech(h, 'color') ? 1 : 0 });
     if ((c.m === 11 && c.d >= 8) || (c.m === 0 && c.d <= 5)) front.it.push({ k: 'tree', n: m.filter((p) => ageOf(p) < 13).length });
     const ph = ST.photosAt(T, 'h' + h.i).slice().sort((a, b) => b.d - a.d); if (ph.length) front.it.push({ k: 'photos', ph: ph.slice(0, 3).map((o) => o.ev), n: ph.length });
-    (h.hl || []).slice(0, 2).forEach((t) => front.it.push({ k: 'heir', x: t.n, w: t.from != null && P(t.from) ? t.from : t.by >= 0 && P(t.by) ? t.by : -1 }));
+    (h.hl || []).slice(0, 2).forEach((t, n) => front.it.push({ k: 'heir', n: n, x: t.n, w: t.from != null && P(t.from) ? t.from : t.by >= 0 && P(t.by) ? t.by : -1 }));
     ST.petsOf(h).filter((a) => a.n && (a.k === 'dog' || a.k === 'cat')).slice(0, 2).forEach((a) => { const fr = H('pet', a.i) < 0.6; (fr ? front : kit).it.push({ k: 'pet', a: a.i, x: fr ? Math.floor(H('petx', a.i) * 2) : 2 }); });
     // The kitchen: the door frame, the fridge, the table.
     const hm = Object.keys(marks).map((i) => P(+i)).filter((p) => p && ad.concat(m).some((q) => q === p || q.kids.indexOf(p.id) >= 0)).sort((a, b) => a.b - b.b).map((p) => p.id); if (hm.length) kit.it.push({ k: 'marks', ids: hm.slice(0, 6) });
@@ -1565,14 +1590,16 @@
     U.sort((a, b) => ({ couple: 0, own: 1, nursery: 2, kids: 3 }[a.k] - { couple: 0, own: 1, nursery: 2, kids: 3 }[b.k]) || a.w[0] - b.w[0]);
     U.forEach((u) => {
       const p = P(u.w[0]), r = { k: u.k, w: u.w, s: null, e: null, it: [] }, wed = u.k === 'couple' ? p.ms : 0;
-      r.s = u.k === 'nursery' || (u.k === 'kids' && p.b > mi) ? at(p.bEv, p.b) : wed > mi ? at(-1, wed) : came;
+      const jn = joined(p); r.s = jn && jn.d > wed ? at(jn.i, jn.d) : u.k === 'nursery' || (u.k === 'kids' && p.b > mi) ? at(p.bEv, p.b) : wed > mi ? at(-1, wed) : came;
       if (u.k === 'couple') { r.it.push({ k: 'sides', w: p.id, w2: u.w[1], x: Math.floor(H('sides', p.id) * 4) }); if (u.crib) r.it.push({ k: 'cribin', w: u.w[2] }); }
+      else if (u.k === 'own' && u.two) { u.w.forEach((i, n) => r.it.push({ k: n ? 'ownbed' : 'twobeds', w: i, w2: u.w[1], x: Math.floor(H('own', i) * 4) })); }
       else if (u.k === 'own') { if (wd === p) r.it.push({ k: 'oneside', w: p.id, ev: P(p.wid).dEv }); else r.it.push({ k: 'ownbed', w: p.id, x: Math.floor(H('own', p.id) * 4) }); const s = ageOf(p) < 45 ? ST.lt(p, 'song') : null; if (s && H('song', p.id) < 0.5) r.it.push({ k: 'song', w: p.id, x: s }); if (u.crib) r.it.push({ k: 'cribin', w: u.w[u.w.length - 1] }); }
       else if (u.k === 'nursery') r.it.push({ k: 'crib2', w: p.id, x: Math.floor(H('mob', p.id) * 4) });
       else { u.w.forEach((i) => { if (u.w.length < 4) r.it.push(kidThing(T, P(i), T.day, H)); }); if (u.w.length > 1) r.it.push({ k: 'share', n: u.w.length, x: Math.floor(H('share', u.w[0]) * 3) }); }
       rooms.push(r);
     });
-    const cr = rooms.filter((r) => r.k === 'couch'); cr.forEach((r) => { const b = front.it.find((x) => x.k === 'bed'); if (b) b.x = 1; front.it.unshift({ k: 'couch', w: r.w[0] }); rooms.splice(rooms.indexOf(r), 1); front.w = r.w; });
+    const cr = rooms.filter((r) => r.k === 'couch'); cr.forEach((r) => { const b = front.it.find((x) => x.k === 'bed'); if (b) b.x = 1; front.it.unshift({ k: 'couch', w: r.w[0] }); rooms.splice(rooms.indexOf(r), 1); front.w = r.w.slice(); });
+    if (cots.length) { front.it.unshift({ k: 'cots', ids: cots.slice() }); front.w = front.w.concat(cots); }
     if (!front.it.length) front.it.push({ k: 'plain', x: Math.floor(H('plain') * 4) }); if (!kit.it.length) kit.it.push({ k: 'kplain', x: Math.floor(H('kplain') * 4) });
     const out = { l: l, h: h, beds: beds, house: H5, rooms: [front, kit].concat(hall.it.length ? [hall] : [], rooms, ex) }; C0.set(key, out); return out;
   };
@@ -1588,6 +1615,7 @@
   Z.CHECK.inside = (T, o) => {
     if (!o || o.none) return null; const h = o.h, n = {}, w = 'the house on lot ' + o.l.i;
     let k = 0; for (const r of o.rooms) {
+      if (r.k === 'front' && r.it.filter((x) => x.k === 'couch').length > 1) return w + ' has more than one person on the couch';
       if (r.k !== 'front' && r.k !== 'kitchen' && r.k !== 'hall') k++;
       if (!roomK[r.k] && r.k !== 'sewing' && r.k !== 'hobby') r.w.forEach((i) => { n[i] = (n[i] || 0) + 1; });
       for (const s of [r.s, r.e]) if (s && ((s.ev > 0 && (!T.ei[s.ev] || T.ei[s.ev].d !== s.d)) || s.d > T.day)) return w + ': the ' + r.k + ' room begins or ends with something that is not on record';
@@ -1608,6 +1636,9 @@
   const rivalOf = (T, l, e) => (e.k === 'opened' || e.k === 'rivalopen') && e.p !== l.i && T.L[e.p] && ((e.x && e.x.type) || T.L[e.p].k) === l.k;
   const FARMK = { drought: 1, recession: 1, recovery: 1, flood: 1, tornado: 1 };
   const whyFor = (T, l, e) => (rivalOf(T, l, e) ? -1 : e.k === 'hailstorm' ? (l.k === 'trades' || l.k === 'hardware' ? 1 : null) : e.p === l.i && INSIDE[e.k] != null ? INSIDE[e.k] : e.k === 'recordwx' && l.k !== 'farm' ? (e.x.k === 'lo' || e.x.k === 'snow' ? -1 : null) : NEARBY[e.k] != null && (l.k !== 'farm' || FARMK[e.k]) ? NEARBY[e.k] : null);
+  // Money that walked out of a shop in a month (a theft, an embezzlement), which its book counts with what went out.
+  const GONE = { theft: 1, embezzle: 1 };
+  Z.missing = (l, ym) => { const T = ST.T, y = Math.floor(ym / 12), m = ym % 12, own = (l.i * 11) % 28 + 1; let n = 0; const d0 = ST.dnum(y, m, 1), d1 = m === 11 ? ST.dnum(y + 1, 0, 1) : ST.dnum(y, m + 1, 1); for (let i = T.E.length - 1; i >= 0 && T.E[i].d >= d0; i--) { const e = T.E[i]; if (GONE[e.k] && e.p === l.i && e.d < d1) n += e.x.amt || 0; } return n; };
   const whyWords = (T, l, e) => {
     const q = T.P[e.w[0]], n = q ? ST.full(q) : '';
     if (rivalOf(T, l, e)) return ST.pnEv(e, T).replace(/^./, (c) => c.toUpperCase()) + ' opened';
@@ -1636,11 +1667,26 @@
     const db = l.db; if (!db || !D.BOOKS[db.c]) return null; const pc = D.DB[db.c].indexOf('p') + 1; let L = db.m.filter((r) => r[pc] > 0); if (!L.length) L = db.m.filter((r) => r[3] > 0 && r[4] > 1000); /* (the month's own day has come: the town's tax alone is no month) */ const r = L[L.length - 1 - (mi || 0)]; if (!r) return null;
     const c = D.DB[db.c], o = { ym: db.my * 12 + r[0] }; c.forEach((k, i) => { o[k] = r[i + 1] || 0; }); o.up = o.o - o.g - o.w - o.p - o.l - o.t; o.full = o.w > 0 || o.p > 0; return o;
   };
-  Z.books = (T, l) => { const m = l && l.biz && !l.biz.closed ? Z.booksMonth(l, 0) : null; return m ? { l: l, m: m, why: Z.booksWhy(l, m.ym) } : { none: true }; };
+  // When nothing on record says why: this month against the one before it, line by line, and what its time of year does. The
+  // words only, no event: [{ e: null, bad, t }]. Null when there is nothing before to hold it against.
+  const SEASW = { florist: ['A slow month for flowers', 'More flowers sold'], hardware: ['Fewer people fixing things', 'Everybody is fixing something'], trades: ['A quiet month for repairs', 'Everything broke at once'], salon: ['Fewer heads to do', 'A full book of appointments'], motel: ['Empty rooms', 'More cars off Route 9'], garage: ['Fewer trucks in the bays', 'Every bay full'], bar: ['Quiet at the bar', 'Busy at the bar'], pharmacy: ['Fewer prescriptions', 'More prescriptions'], grocery: ['Smaller baskets', 'Bigger baskets'], feed: ['Fewer sacks of feed', 'More sacks of feed'] };
+  Z.booksPlain = (l) => {
+    const m = Z.booksMonth(l, 0), op = l.biz.open ? ST.ymd(l.biz.open).y * 12 + ST.ymd(l.biz.open).m : 0; let b = m && Z.booksMonth(l, 1); if (!m || !m.full) return null;
+    if (!b || b.ym === m.ym) { const y = Math.floor(m.ym / 12) - 1, r = op < y * 12 ? ST.dbYear(l, y) : null; if (!r || !(r.i > 0)) return null; b = { ym: -1, full: 1 }; ['i', 'o', 'g', 'w', 'p', 'l', 't'].forEach((k) => { b[k] = (r[k] || 0) / 12; }); b.up = b.o - b.g - b.w - b.p - b.l - b.t; } // (January: against last year's ordinary month)
+    if (!b.i || !b.full || op >= b.ym && b.ym > 0) return null;
+    const r = m.i / b.i, mo = m.ym % 12, S = l.k === 'farm' ? [mo < 3 || mo > 10 ? 'The slow end of the farm year' : 'Less to sell this month', mo > 6 && mo < 11 ? 'Harvest money' : 'More to sell this month'] : SEASW[l.k] || ['Fewer people through the door', 'More people through the door'], out = [];
+    if (r < 0.985) out.push({ e: null, bad: 1, t: S[0] }); else if (r > 1.015) out.push({ e: null, bad: 0, t: S[1] });
+    const cost = [['g', 'on goods'], ['w', 'on wages'], ['p', 'on power and heat'], ['up', 'on upkeep and taxes']].map((c) => [m[c[0]] - b[c[0]], c]).sort((x, y) => Math.abs(y[0]) - Math.abs(x[0]))[0];
+    if (Math.abs(cost[0]) > Math.max(20, b.o * 0.02) && (cost[1][0] !== 'g' || (cost[0] > 0) !== (r > 1))) out.push({ e: null, bad: cost[0] > 0 ? 1 : 0, t: (cost[0] > 0 ? 'More ' : 'Less ') + cost[1][1] });
+    if (!out.length) out.push({ e: null, bad: 0, t: b.ym < 0 ? 'Much like a month last year' : 'Much the same as the month before' });
+    return { r: r, was: b, why: out };
+  };
+  Z.books = (T, l) => { const m = l && l.biz && !l.biz.closed ? Z.booksMonth(l, 0) : null; return m ? { l: l, m: m, why: Z.booksWhy(l, m.ym), plain: Z.booksPlain(l) } : { none: true }; };
   // The columns never come to more than what went out, and every reason is something of that month at the shop or about it.
   Z.CHECK.booksWhy = (T, o) => {
     if (!o) return 'no books'; if (o.none) return null; const l = o.l, m = o.m;
     if (m.full && m.up < 0) return ST.plName(l) + ' paid out ' + m.o + ', less than its columns';
+    if (o.plain) for (const x of o.plain.why) if (x.e || !x.t || /undefined|null|NaN/.test(x.t)) return 'a plain reason reads “' + x.t + '”';
     for (const x of o.why) { const c = ST.ymd(x.e.d); if (c.y * 12 + c.m !== m.ym) return 'a reason from another month: ' + x.t; if (x.e.p !== l.i && whyFor(T, l, x.e) == null) return 'a reason that has nothing to do with ' + ST.plName(l) + ': ' + x.t; if (!x.t || /undefined|null|NaN/.test(x.t)) return 'a reason reads “' + x.t + '”'; }
     return null;
   };
@@ -1661,7 +1707,15 @@
   };
   // What somebody who is no regular pays, and the words for it (1990 dollars): at a place that serves, what they always have.
   const THINGS = { salon: [['a trim', 8], ['a wash and set', 11], ['a haircut', 9], ['a perm', 28]], thrift: [['a shirt', 2], ['a box of paperbacks', 3], ['a lamp', 5], ['two chairs', 14]], florist: [['a bunch of carnations', 6], ['a potted plant', 7], ['a dozen roses', 18]], garage: [['an oil change', 18], ['new brake pads', 55], ['a tune-up', 40], ['a tire and an alignment', 62], ['a radiator hose', 24]], motel: [['a room for the night', 28]], trades: [['a faucet washer and some advice', 4], ['a furnace filter', 9], ['a bundle of shingles', 14], ['a length of pipe', 7]] };
+  const MENS = [['a haircut', 9], ['a trim', 8], ['a haircut and a shave', 12]];
   const AVG = { diner: 4.6, cafe: 3, bar: 6, bakery: 3.4, pizza: 8, alley: 6, grocery: 14, hardware: 11, garage: 45, salon: 13, thrift: 6, florist: 11, feed: 22, pharmacy: 9, motel: 30, dollar: 6, trades: 60 };
+  // The hour a good sold out: 0 when it was gone before today, 99 while there is some left. The first to go went at the hour
+  // of the day's 'soldout'; the others somewhere between that and closing.
+  Z.goneAt = (T, l, i, day) => {
+    if (ST.shelf(T, l, i, day) > 0) return 99; const st = l.biz.st; if (!st || st[0] !== day) return 0; const g = D.GOODS[l.k][i]; let e = null;
+    for (let n = T.E.length - 1; n >= 0 && T.E[n].d >= day; n--) if (T.E[n].d === day && T.E[n].k === 'soldout' && T.E[n].p === l.i && (!e || T.E[n].x.g === g[0])) e = T.E[n];
+    const H = ST.shopHours(T, l, day), z = H ? H.c - 1 : 19, h0 = e ? e.h : H ? H.o + 4 : 12; return e && e.x.g === g[0] ? h0 : Math.min(z, h0 + 1 + Math.floor(Z.h('gone', l.i, day, i) * Math.max(1, z - h0)));
+  };
   const bought = (T, l, p, h, day, kind, again) => {
     if (ST.SERVES[l.k]) { const u = ST.usual(p, l, h), n = l.k !== 'bar' || !p.drink || u.why === 'tight' || u.d === 'a cola' ? 1 : p.drink >= 2 ? 3 : 2; return [n > 1 ? u.w.replace(/^a (draft beer|whiskey)/, (n === 2 ? 'two' : 'three') + ' $1s') : u.w, u.px * n]; }
     if (kind === 'rx' || kind === 'rxfor') return ['medicine', 8 + Math.round(Z.h('rxpx', p.id, day) * 18)];
@@ -1669,10 +1723,10 @@
     if (kind === 'part') return ['a part for the house', 12 + Math.round(Z.h('partpx', p.id, day) * 60)];
     const G = l.k !== 'garage' && l.k !== 'florist' ? D.GOODS[l.k] : null;
     if (G) {
-      const n = l.k === 'grocery' && !again ? 3 + Math.floor(Z.h('basket', p.id, day) * 7) : 1 + Math.floor(Z.h('basket', p.id, day) * 2), L = Z.shuffle(G.map((g, i) => i), 'goods', p.id, day, again ? h : 0).filter((i) => G[i][3] < 12 && ST.shelf(T, l, i, day) > 0).slice(0, n); if (!L.length) return ['nothing they came for', 0];
+      const n = l.k === 'grocery' && !again ? 3 + Math.floor(Z.h('basket', p.id, day) * 7) : 1 + Math.floor(Z.h('basket', p.id, day) * 2), L = Z.shuffle(G.map((g, i) => i), 'goods', p.id, day, again ? h : 0).filter((i) => G[i][3] < 12 && Z.goneAt(T, l, i, day) > h).slice(0, n); if (!L.length) return ['nothing they came for', 0];
       const w = L.slice(0, 2).map((i) => G[i][1]); return [L.length > 2 ? w.join(', ') + ' and ' + (L.length - 2 === 1 ? 'one more thing' : ST.num(L.length - 2) + ' more things') : w.join(' and '), L.reduce((a, i) => a + G[i][3], 0) * (l.k === 'grocery' ? 1.4 : 1)];
     }
-    const t = Z.pick(THINGS[l.k] || [['a few things', 6]], 'thing', p.id, day); return t.slice();
+    const t = Z.pick(THINGS[l.k] === THINGS.salon && p.sex === 'm' ? MENS : THINGS[l.k] || [['a few things', 6]], 'thing', p.id, day); return t.slice();
   };
   // Who is in the shop at an hour and is no part of the staff on shift: read once for the whole town and kept for the day.
   // Only the people who can be there: the ones the day strip has there. [{ id, h }], each person's first hour of a visit.
@@ -1686,7 +1740,7 @@
     return m;
   };
   // Z.till(l, day): the till tape of a shop's day. { l, day, shut, total (Z.tillShare; null before the first month's books),
-  // first (the first month: only the names), behind: ST.roster's shifts, out: the goods with none left, lines: [{ h, k, id, t, v }] } with k
+  // first (the first month: only the names), behind: ST.roster's shifts, out: the goods with none left [words, the hour each went], lines: [{ h, k, id, t, v }] } with k
   //   'reg'  one of its regulars at their hour, with their usual      'in'  somebody the day strip has there
   //   'er'   an errand (exactly the ones Z.errands sends there)       'to'  what another shop in town buys here (pl)
   //   'del'  the truck, and who drives it (v 0)                       'ev'  something that happened there that day (v 0)
@@ -1700,9 +1754,11 @@
     c.set(key, o); if (o.shut) return o;
     const pr = (b.pr || 100) / 100, add = (h, k, id, t, v, more) => { const x = { h: h, k: k, id: id, t: t, v: v }; if (more) Object.assign(x, more); o.lines.push(x); return x; }, sold = [];
     const er = Z.errands(T, day).by, seen = {};
-    for (const id in er) er[id].forEach((x) => { if (x[0] !== l.i) return; const p = T.P[id], w = bought(T, l, p, x[1], day, x[2], 0); seen[id + ':' + x[1]] = 1; sold.push(add(x[1], 'er', p.id, x[2] === 'truck' ? w[0] : x[2] === 'part' ? 'something for the ' + ((ST.PARTW[-2 - x[3]] || {}).n || 'house') : x[2] === 'mail' ? 'stamps, for the bills' : Z.erAct(x).replace(/^picking up /, ''), w[1] * pr)); });
-    const came = {}; (insideDay(T, day)[l.i] || []).forEach((x) => {
-      if (x.h < H.o || x.h >= H.c || x.er || seen[x.id + ':' + x.h]) return; const p = T.P[x.id], r = ST.X.rtAt(p, l.i), reg = !!r && (r[1] & (1 << dow)) !== 0 && Math.abs(x.h - r[2]) < 2;
+    for (const id in er) er[id].forEach((x) => { if (x[0] !== l.i) return; const p = T.P[id], w = bought(T, l, p, x[1], day, x[2], 0); seen[id + ':' + x[1]] = 1; sold.push(add(x[1], 'er', p.id, x[2] === 'truck' ? w[0] : x[2] === 'part' ? 'something for the ' + ((ST.PARTW[-2 - x[3]] || {}).n || 'house') : x[2] === 'mail' ? 'stamps, for the bills' : SHOPE[x[2]] ? w[0] : Z.erAct(x).replace(/^picking up /, ''), w[1] * pr)); });
+    const came = {}; (insideDay(T, day)[l.i] || []).forEach((x, n, all) => {
+      if (x.h < H.o || x.h >= H.c || x.er || seen[x.id + ':' + x.h]) return; const p = T.P[x.id], r = ST.X.rtAt(p, l.i), on = !!r && (r[1] & (1 << dow)) !== 0;
+      // (in at six and still in the chair at nine, their hour, is their usual too: the last time they came in before it)
+      const reg = on && (Math.abs(x.h - r[2]) < 2 || (x.h < r[2] && Z.where(T, p, day, r[2]).pl === l.i && !all.some((y) => y.id === x.id && y.h > x.h && y.h <= r[2])));
       const w = bought(T, l, p, reg ? r[2] : x.h, day, null, came[x.id]); came[x.id] = 1;
       // (A regular who is there early is on the tape at their own hour, the one Regulars gives.)
       const at = reg && x.h < r[2] && r[2] < H.c && Z.where(T, p, day, r[2]).pl === l.i ? r[2] : x.h; sold.push(add(at, reg ? 'reg' : 'in', p.id, w[0], w[1] * pr));
@@ -1711,17 +1767,24 @@
     const wk = 12 * 7 / 365.25;
     T.L.forEach((x) => { const s = x.biz && !x.biz.closed && !x.biz.pub && x.biz.sup, S = D.SUPPLY[x.k]; if (!s || !S || s.length !== S.length) return; s.forEach((r, i) => { if (r[1] !== l.i || ST.truckDow(T, x, r[0]) !== dow) return; const m = Z.booksMonth(x, 0); if (m && m.g) sold.push(add(H.o, 'to', -1, S[i][1], m.g * S[i][3] * wk, { pl: x.i })); }); });
     { const S = D.SUPPLY[l.k], s = b.sup; if (S && s && s.length === S.length) s.forEach((r, i) => { if (ST.truckDow(T, l, r[0]) !== dow) return; const d = ST.driverOf(T, l, i, day); add(H.o, 'del', d && d.p ? d.p.id : -1, S[i][1], 0, { from: r[1], by: d ? (d.p ? d.p.fn : d.n) : '' }); }); }
-    (D.GOODS[l.k] || []).forEach((g, i) => { if (ST.shelf(T, l, i, day) === 0) o.out.push(g[1]); });
-    // The rest of the day's share is everybody else, by the part of the day; names that come to more than the day are cut down.
+    (D.GOODS[l.k] || []).forEach((g, i) => { const h = Z.goneAt(T, l, i, day); if (h < 99) o.out.push([g[1], h]); });
+    // The rest of the day's share is everybody else, by the part of the day. Everybody pays the price on the board; when the
+    // names come to more than the day took in, the ones just passing through are left off the tape, and then it goes on somebody's
+    // tab (said so, and no money): never a cheaper plate (S14 review).
     // (Prices end in 0 or 5 in the money of the year, as on the menu.)
     const px = ST.WY(ST.year(day)).px; let sum = 0; sold.forEach((x) => { x.v = x.v > 0 ? Math.max(1, Math.round(x.v * px * 20)) / 20 / px : 0; sum += x.v; });
     if (tot == null) o.total = Math.round(sum * 100) / 100;
     else {
-      if (sum > tot) { const f = tot / sum; sum = 0; sold.forEach((x) => { x.v = Math.round(x.v * f * 100) / 100; sum += x.v; }); }
+      if (sum > tot) {
+        const by = (k) => sold.filter((x) => x.k === k && x.v > 0).sort((a, b) => Z.h('tab', l.i, day, a.id) - Z.h('tab', l.i, day, b.id) || a.h - b.h), off = (x) => { sum -= x.v; };
+        by('in').forEach((x) => { if (sum > tot) { off(x); sold.splice(sold.indexOf(x), 1); o.lines.splice(o.lines.indexOf(x), 1); } });
+        by('er').concat(by('reg')).forEach((x) => { if (sum > tot) { off(x); x.v = 0; x.t += ', on the tab'; x.tab = 1; } });
+        if (sum > tot) { const f = tot / sum; sum = 0; sold.forEach((x) => { x.v = Math.round(x.v * f * 100) / 100; sum += x.v; }); } // (only what other shops buy here is left, and that is a share of a month)
+      }
       const cuts = [H.o]; [11, 14, 17, 20].forEach((h) => { if (h > H.o + 1 && h < H.c - 1) cuts.push(h); }); cuts.push(Math.min(24, H.c));
       const ws = []; let w = 0; for (let i = 0; i < cuts.length - 1; i++) { const x = (cuts[i + 1] - cuts[i]) * (0.7 + 0.6 * Z.h('part', l.i, day, i)); ws.push(x); w += x; }
-      let left = Math.round((tot - sum) * 100) / 100; const all = left, avg = (AVG[l.k] || 8) * pr;
-      ws.forEach((x, i) => { const v = i === ws.length - 1 ? left : Math.round(all * x / w * 100) / 100; left = Math.round((left - v) * 100) / 100; if (v > 0.5 || i === ws.length - 1 && v > 0) add(cuts[i], 'rest', -1, '', v, { to: cuts[i + 1], n: Math.max(1, Math.round(v / avg)) }); });
+      let left = Math.round((tot - sum) * 100) / 100, owe = 0; const all = left, avg = (AVG[l.k] || 8) * pr;
+      ws.forEach((x, i) => { const v0 = i === ws.length - 1 ? left : Math.round(all * x / w * 100) / 100, v = Math.round((v0 + owe) * 100) / 100; left = Math.round((left - v0) * 100) / 100; owe = v > 0.5 || i === ws.length - 1 ? 0 : v; if (!owe && v > 0) add(cuts[i], 'rest', -1, '', v, { to: cuts[i + 1], n: Math.max(1, Math.round(v / avg)) }); });
     }
     const ord = { ev: 0, del: 1, to: 2, reg: 3, 'in': 4, er: 5, rest: 6 };
     o.lines.sort((x, y) => x.h - y.h || ord[x.k] - ord[y.k] || (x.id || 0) - (y.id || 0));
@@ -1733,7 +1796,7 @@
     if (!o) return 'no tape'; if (o.none) return null; const nm = ST.plName(o.l) + ' on ' + ST.dateStr(o.day), sum = o.lines.reduce((a, x) => a + x.v, 0);
     if (o.shut) return o.lines.some((x) => x.k !== 'ev') ? nm + ' sold something on a day it was shut' : null;
     if (Math.abs(sum - o.total) > 1) return nm + ' took ' + sum.toFixed(2) + ', and its share of the books is ' + o.total; const sh = Z.tillShare(T, o.l, o.day); if (!o.first && Math.abs(sh - o.total) > 0.01) return nm + ' is not the day’s share';
-    for (const x of o.lines) { if (x.v < 0 || x.v !== x.v || (x.k !== 'rest' && !x.t) || /undefined|null|NaN/.test(x.t)) return nm + ' has a line that reads “' + x.t + '” ' + x.v; if (x.id >= 0 && x.k !== 'del') { const w = Z.where(T, T.P[x.id], o.day, x.h); if (w.pl !== o.l.i) return ST.full(T.P[x.id]) + ' is on the tape of ' + nm + ' at ' + x.h + ' and was at ' + w.pl; } }
+    for (const x of o.lines) { if (x.v < 0 || x.v !== x.v || (x.k !== 'rest' && !x.t) || /undefined|null|NaN/.test(x.t)) return nm + ' has a line that reads “' + x.t + '” ' + x.v; if (x.id >= 0 && x.k !== 'del' && !(x.v > 0) && !x.tab && !/^nothing/.test(x.t)) return nm + ' charged nothing for ' + x.t; if (x.id >= 0 && x.k !== 'del') { const w = Z.where(T, T.P[x.id], o.day, x.h); if (w.pl !== o.l.i) return ST.full(T.P[x.id]) + ' is on the tape of ' + nm + ' at ' + x.h + ' and was at ' + w.pl; } }
     const er = Z.errands(T, o.day).by, a = [], b = []; for (const id in er) er[id].forEach((x) => { if (x[0] === o.l.i) a.push(id + ':' + x[1]); }); o.lines.forEach((x) => { if (x.k === 'er') b.push(x.id + ':' + x.h); });
     if (a.sort().join() !== b.sort().join()) return nm + ': the errands on the tape are ' + b.join() + ', not ' + a.join();
     const dow = ST.ymd(o.day).dow, H = ST.shopHours(T, o.l, o.day), RW = T.live.map((i) => T.P[i]).filter((p) => p.rt);

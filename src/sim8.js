@@ -11,9 +11,13 @@
 
   // ---------- The weather log (R5) ----------
   // One letter a day: '0' clear, 'r' rain, 't' storm, 's' snow with under 6 inches down in the spell, 'S' 6 inches or
-  // more, 'h' a high over 95, 'c' a low below 10 (this town's winters rarely go below 5), 'i' freezing rain. Kept in T.wxl (the last 400 days) up to T.wxd; the
+  // more, 'h' a high over 95, 'c' a bitter low (ST.bitter: under 10 or 11; this town's winters rarely go below 5), 'i' freezing rain. Kept in T.wxl (the last 400 days) up to T.wxd; the
   // day after it is T.wxn, rolled a day early (sim3.js weather()).
-  ST.wxChar = (w) => (!w || !w.k ? '0' : w.k === 'snow' ? ((w.sf || 0) >= 6 ? 'S' : 's') : w.k === 'ice' ? 'i' : w.k === 'storm' ? 't' : w.k === 'rain' ? 'r' : w.hi > 95 ? 'h' : w.lo < 10 ? 'c' : '0');
+  // What this town calls bitter: a low under 10 the year it began, and under 11 once it is forty years old, as its winters get
+  // milder (the warming in ST.wyBias, sim12.js): so a cold snap comes about every second winter all through. Whole degrees, as
+  // the lows are; by the winter, so it never changes in the middle of one.
+  ST.bitter = (T) => { const c = ST.ymd(T.day); return Math.round(10 + Math.max(0, c.y + (c.m > 5 ? 1 : 0) - T.founded) / 80); };
+  ST.wxChar = (w) => (!w || !w.k ? '0' : w.k === 'snow' ? ((w.sf || 0) >= 6 ? 'S' : 's') : w.k === 'ice' ? 'i' : w.k === 'storm' ? 't' : w.k === 'rain' ? 'r' : w.hi > 95 ? 'h' : w.lo < ST.bitter(ST.T) ? 'c' : '0');
   // The letter for a day: a past day or today from the log, tomorrow from T.wxn; null for a day not known. Pure.
   ST.wxOn = (day, T0) => {
     const T = T0 || ST.T, l = T.wxl, d0 = T.wxd;

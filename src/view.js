@@ -322,8 +322,14 @@
 
   // ---- why something happened, and what came of it
   // (x.cw, S15-B: a small thing it came of, shown for as long as the town remembers it.)
-  ST.causes = (e) => { const c = (e.c || []).map((i) => ST.T.ei[i]).filter((x) => x), w = e.x && e.x.cw ? ST.T.ei[e.x.cw] : null; if (w && c.indexOf(w) < 0) c.unshift(w); return c; };
-  ST.effects = (e) => ST.T.E.filter((x) => (x.c && x.c.indexOf(e.i) >= 0) || (x.x && x.x.cw === e.i));
+  // Two things a page does not say (S14 and S15 review). Whose hand was in the drawer, till somebody was caught at it: the short
+  // drawer's cause is the thief's own trouble (ST.drawerWho tells it, under Only you know). And that a furnace quit because the
+  // family bought the house once: what brought them is a cause only of what they found the week they moved in.
+  const HOUSEK = ST.HOUSEK = { partfail: 1, leftbroken: 1, gotfixed: 1, fixedagain: 1 };
+  ST.drawerKnown = (e) => ST.T.E.some((x) => x.k === 'caughtdrawer' && x.c && x.c.indexOf(e.i) >= 0);
+  const quietC = (e, c) => (e.k === 'drawershort' ? !ST.drawerKnown(e) : ((HOUSEK[e.k] && !(e.x && e.x.mt)) || (e.k === 'loan' && e.x && e.x.pt != null)) && (c.k === 'founded' || !!(ST.BROUGHT && ST.BROUGHT[c.k])));
+  ST.causes = (e) => { const c = (e.c || []).map((i) => ST.T.ei[i]).filter((x) => x), w = e.x && e.x.cw ? ST.T.ei[e.x.cw] : null; if (w && c.indexOf(w) < 0) c.unshift(w); return c.filter((x) => !quietC(e, x)); };
+  ST.effects = (e) => ST.T.E.filter((x) => (x.c && x.c.indexOf(e.i) >= 0) || (x.x && x.x.cw === e.i)).filter((x) => !quietC(x, e));
   // The chain of causes, deepest first-cause last, each with the event it led to.
   ST.chain = (e, max) => { const out = [], seen = {}; seen[e.i] = 1; const walk = (x, d) => { if (d > (max || 7)) return; ST.causes(x).forEach((c) => { if (seen[c.i]) return; seen[c.i] = 1; out.push({ e: c, depth: d, par: x.i }); walk(c, d + 1); }); }; walk(e, 1); return out; };
 

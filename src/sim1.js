@@ -37,7 +37,7 @@
     wedyr: { v: 0.01, note: 'engagement chance added per year of courting', moves: ['wed', 'afm-m', 'afm-f'] },
     wedMin: { v: 18, note: 'the youngest an ordinary engagement comes (S8-D; at 16 or 17 only with a baby coming, S8-A)', moves: ['afm-m', 'afm-f', 'afb'] },
     wedYoung: { v: [[0, 3.6, 23], [1970, 3.2, 23], [1980, 2, 23], [1990, 1.2, 23], [2000, 0.8, 23], [2010, 0.6, 23]], note: 'how much readier a pair under 23 is to get engaged than an older one, by the years: [from year, times, under this age] (S8-D, Y5)', moves: ['afm-m', 'afm-f', 'afb', 'ms-never', 'wed'] },
-    firstGap: { v: [[0, 2.6], [1974, 2.2], [1979, 1.6], [1985, 1.2], [1995, 1], [2010, 0.8]], note: 'the first child in the first 18 months of a marriage comes this much sooner, by the years: [from year, times] (S8-D, Y5)', moves: ['afb', 'tfr', 'birth'] },
+    firstGap: { v: [[0, 3.2], [1974, 2.2], [1979, 1.6], [1985, 1.2], [1995, 1], [2010, 0.8]], note: 'the first child in the first 18 months of a marriage comes this much sooner, by the years: [from year, times] (S8-D, Y5)', moves: ['afb', 'tfr', 'birth'] },
     space: { v: [[0, 1.8], [3.5, 0.8], [6, 0.35]], note: 'the next child comes sooner in the first years after the last one, and seldom late: [years since the last, times] (S8-D, Y5)', moves: ['space', 'tfr', 'birth'] },
     single: { v: [[0, 0.03], [1955, 0.05], [1970, 0.08], [1985, 0.13], [2000, 0.16]], note: 'the share who are never the marrying kind, by the year they were born: [from year, share] (S8-D, Y5)', moves: ['nm45-m', 'nm45-f', 'ms-never', 'ms-married', 'wed'] },
     mourn: { v: 270, note: 'days before someone widowed starts seeing anyone (S8-D, Y6)', moves: ['rare-rewed90', 'ms-widowed'] },
@@ -322,7 +322,7 @@
     T: 'wxn wxd mused mwho hhs coop seatGap vand crime emp ll noTeam lastTor gt gtSince gtEv droughtY droughtEv mapY gtNo war warY lastBliz local mergeEv dr bo'.split(' '),
     H: 'truck hl unw truck2 fd pr pay hens mort hard j2 pg rem remTo blow under tmp ck tech fix'.split(' '),
     L: 'cd wy cap biz db gr ac fam fs fh wall mk dbx ow lord sale ruin lp sold side hold hedge hgl hge corp fl bo bench chain nick hon ppr ag yb kh pt br add sd pe pf mw'.split(' '),
-    B: 'pr rin ev mkt size low sh2 shifts so dirt dev pay rz fair vd uv union ct sw rum fought notice laid cev open2 loan stk se dw tn shut short sus st sx sup sig box wl'.split(' ')
+    B: 'pr rin ev mkt size low sh2 shifts so dirt dev pay rz fair vd uv union ct sw rum fought notice laid cev open2 loan stk se dw tn shut short sus st sx sup sig box wl wr'.split(' ')
   };
   const ORD = Symbol('order'), LATEIN = {}, SHAPE = {};
   for (const n in LATE) { LATEIN[n] = {}; LATE[n].forEach((k) => { LATEIN[n][k] = 1; }); }
@@ -407,7 +407,7 @@
     // (S3-B, R47/R48: a family still in town that moves out of the house it owns keeps it, to sell or to rent: l.ow and l.lord.)
     if (old && old.k === 'farm' && ST.wyClose && old.hh.length === 1 && old.hh[0] === h.i) ST.wyClose(old);
     if (old) { old.hh = old.hh.filter((x) => x !== h.i); if (!old.hh.length && old.k === 'home') { old.v = ST.C.day; if (ST.wyClose) ST.wyClose(old); if (h.own && old.own === h.i) { ST.kset(old, 'ow').ow = h.i; ST.kset(old, 'lord').lord = h.i; } old.own = -1; ST.kdel(old, 'sold'); if (h.own) ST.kset(old, 'sale').sale = ST.C.day; } }
-    h.pl = pl.i; pl.hh.push(h.i); pl.v = 0; if (pl.sale) ST.kdel(pl, 'sale'); if (pl.sold && pl.k !== 'farm') ST.kdel(pl, 'sold'); /* (a farm's l.sold is who works its fields now: whoever rents the house gets no land with it, S9 review) */
+    h.pl = pl.i; pl.hh.push(h.i); pl.v = 0; ST.kdel(pl, 'pe'); /* (what brought the last family here is not what brought this one: S15, sim17.js) */ if (pl.sale) ST.kdel(pl, 'sale'); if (pl.sold && pl.k !== 'farm') ST.kdel(pl, 'sold'); /* (a farm's l.sold is who works its fields now: whoever rents the house gets no land with it, S9 review) */
     if (pl.k === 'home' || pl.k === 'farm') {
       const head = T.P[h.m[0]]; if (head && pl.k === 'home' && pl.was[pl.was.length - 1] !== head.ln) pl.was.push(head.ln);
       // Who lived here and when (S3-C, R51): l.wy, up to 8 [surname, from, to (0 while they are here)].

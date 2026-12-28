@@ -64,16 +64,16 @@
   UI.chimney = (l, now) => { const m = ST.ymd(now.day).m; if ((m < 10 && m > 2) || !l.hh.length || !l.pt || ST.street(l, now.day).some((s) => s.k === 'smoke')) return ''; const x = Math.round(l.x + l.w * 0.5), y = l.y; return '<path class="smoke" aria-hidden="true" d="M' + x + ' ' + (y - 1) + 'q-2.5 -2 0 -4t0 -4" stroke="#B9C7BE" stroke-width="1.4" fill="none" opacity=".45" stroke-linecap="round"/>'; };
   // Who is waiting on the plumbing and heating shop, and when they would get to you (S15-B, D82).
   UI.waitCard = (A, l) => {
-    if (l.k !== 'trades' || !l.biz || l.biz.closed) return ''; const now = A.now(), w = W.waiting(l, now.day), n = w.rows.length, wk = Math.ceil((w.day - now.day) / 7);
+    if (l.k !== 'trades' || !l.biz || l.biz.closed) return ''; const now = A.now(), w = W.waiting(l, now.day), n = w.rows.length, wk = Math.ceil((w.day - now.day) / 7), rw = Math.ceil((w.rday - now.day) / 7);
     return ST.LOOK.label('Waiting on them', n || undefined) + '<div class="card"><div class="ctitle">' + (n ? cap(W.numw(n)) + (n === 1 ? ' family is waiting' : ' families are waiting') : 'Nobody is waiting') + '</div>'
       + w.rows.map((x) => kv(btn('place', x.l.i, 'nm', esc('The ' + ST.plural(ST.hhName(x.h)))) + '<br><span class="muted">' + esc(cap(ST.D.PARTS[x.i][0])) + '</span>', 'since ' + esc(ST.dateStr(x.d).replace(/, \d{4}$/, '')))).join('')
-      + (w.by ? '<p class="ctext">You call ' + esc(w.by.fn) + ' today, ' + ST.pro(w.by, 'he') + '’ll come ' + (wk <= 1 ? 'Tuesday' : wk === 2 ? 'a week from Tuesday' : 'in about ' + W.numw(wk).toLowerCase() + ' weeks') + '.</p>' : '<p class="ctext">Nobody there is up to a job right now.</p>') + kv('Jobs in town this last year', ST.num(w.jobs))
-      + '<p class="hint" style="padding:0">Family goes first, then people from the same church, people with the money ready, and anybody they like. No heat or no water moves a house up.</p></div>';
+      + (w.by ? '<p class="ctext">Somebody who calls today gets ' + esc(w.by.fn) + ' ' + (wk <= 1 ? 'on Tuesday' : wk === 2 ? 'a week from Tuesday' : 'in about ' + W.numw(wk).toLowerCase() + ' weeks') + '.' + (w.on || w.rf ? ' A new roof would start in ' + (rw <= 1 ? 'a week' : 'about ' + W.numw(rw).toLowerCase() + ' weeks') + ': ' + (w.on ? 'they are up on one now' + (w.rf ? ', with ' + W.numw(w.rf).toLowerCase() + ' more waiting' : '') : W.numw(w.rf).toLowerCase() + (w.rf === 1 ? ' is' : ' are') + ' ahead of it') + '.' : '') + '</p>' : '<p class="ctext">Nobody there is up to a job right now.</p>') + kv('Jobs in town this last year', ST.num(w.jobs))
+      + '<p class="hint" style="padding:0">Family goes first, then people from the same church, people with the money ready, and anybody they like. No heat or no water moves a house up. A roof takes a week or two, one at a time, and paint and porches wait for April.</p></div>';
   };
   // After hail or a hard wind: the roofs, the trucks, the adjuster (S15-B, D96).
   UI.hailCard = (A, e) => {
     const x = W.hailCard(e); if (!x) return '';
-    return ST.LOOK.label('After the storm') + '<div class="card">' + kv('Roofs leaking', ST.num(x.roofs)) + (x.tr ? kv('Trucks dented', ST.num(x.tr)) : '') + kv('Insurance', x.ins ? ST.cash(x.paid, e.d) + ' on ' + ST.num(x.ins) + (x.ins === 1 ? ' house' : ' houses') : x.soon ? 'Due this week' : 'Nothing paid') + kv('Still leaking now', x.left ? ST.num(x.left) + (x.left === 1 ? ' house' : ' houses') : 'None')
+    return ST.LOOK.label('After the storm') + '<div class="card">' + kv('Roofs leaking', ST.num(x.roofs)) + (x.tr ? kv('Trucks dented', ST.num(x.tr)) : '') + kv('Insurance', x.ins ? ST.cash(x.paid, e.d) + ' on ' + ST.num(x.ins) + (x.ins === 1 ? ' house' : ' houses') : x.soon ? 'Due this week' : 'Nothing paid. No policy covered it') + kv('Still leaking now', x.left ? ST.num(x.left) + (x.left === 1 ? ' house' : ' houses') : 'None')
       + (x.ins ? '<p class="ctext">' + esc(x.who) + ', the insurance adjuster, drove over from the county seat and looked at every roof.</p>' : '') + '</div>';
   };
   UI.fireCard = (A, e) => {
@@ -154,12 +154,12 @@
   UI.booksCard = (A, l) => {
     const T = ST.T, now = A.now(), y = ST.ymd(now.day).y, b = l.biz, m = ST.Z.booksMonth(l, 0), $ = (n) => ST.cash(Math.round(n), now.day), farm = l.k === 'farm', own = l.own >= 0 ? P(l.own) : null; let o = '';
     if (m) {
-      const why = ST.Z.booksWhy(l, m.ym), left = m.i - m.o;
-      o += '<div class="card"><div class="ctitle">' + MONTHS[m.ym % 12] + (Math.floor(m.ym / 12) !== y ? ' ' + Math.floor(m.ym / 12) : '') + '</div>' + kv('Money in', $(m.i)) + (m.full
-        ? kv(farm ? 'Seed and feed' : 'Goods', $(m.g)) + kv('Wages', m.w ? $(m.w) : 'Nobody on the payroll') + kv('Power and heat', $(m.p)) + (m.l ? kv(farm ? 'Paid on the land and loans' : 'Paid on loans', $(m.l)) : '') + (m.up > 0 ? kv('Upkeep, insurance and taxes', $(m.up)) : '')
+      const pl = ST.Z.booksPlain(l), why0 = ST.Z.booksWhy(l, m.ym), why = why0.length || !pl ? why0 : pl.why, left = m.i - m.o, gone = Math.min(Math.max(0, m.up), ST.Z.missing(l, m.ym)), pct = pl ? Math.round(Math.abs(pl.r - 1) * 100) : 0;
+      o += '<div class="card"><div class="ctitle">' + MONTHS[m.ym % 12] + (Math.floor(m.ym / 12) !== y ? ' ' + Math.floor(m.ym / 12) : '') + '</div>' + kv('Money in', $(m.i)) + (pl ? kv(pl.was.ym < 0 ? 'Against a month last year' : 'Against ' + MONTHS[pl.was.ym % 12], pct < 2 ? 'About the same' : (pl.r > 1 ? 'Up ' : 'Down ') + pct + '%') : '') + (m.full
+        ? kv(farm ? 'Seed and feed' : 'Goods', $(m.g)) + kv('Wages', m.w ? $(m.w) : 'Nobody on the payroll') + kv('Power and heat', $(m.p)) + (m.l ? kv(farm ? 'Paid on the land and loans' : 'Paid on loans', $(m.l)) : '') + (m.up - gone > 0 ? kv('Upkeep, insurance and taxes', $(m.up - gone)) : '') + (gone ? kv('Gone missing', $(gone)) : '')
           + (own ? kv(esc(own.fn) + ' took home', m.t ? $(m.t) : 'Nothing') : '')
         : kv('Money out', $(m.o))) + kv(left < 0 ? 'Out of the bank account' : 'Left in the bank account', $(Math.abs(left))) + (m.d ? kv('Still owed', $(m.d)) : '')
-        + (why.length ? why.map((x) => btn('event', x.e.i, 'kv', '<span>' + (x.bad ? 'What hurt' : 'What helped') + '</span><b>' + esc(x.t) + '</b>', x.t)).join('') : '') + '</div>';
+        + (why.length ? why.map((x) => (!x.e ? kv(x.bad ? 'What hurt' : /^Much /.test(x.t) ? 'Why' : 'What helped', esc(x.t)) : btn('event', x.e.i, 'kv', '<span>' + (x.bad ? 'What hurt' : 'What helped') + '</span><b>' + esc(x.t) + '</b>', x.t))).join('') : '') + '</div>';
     }
     const r = ST.dbYear(l, y), r0 = ST.dbYear(l, y - 1), vis = (r && r.v > 0) || (r0 && r0.v > 0);
     if (r || r0) o += '<div class="card"><div class="ctitle">This year</div>' + (r && (r.i > 0 || r.o > 0) ? kv('Money in', $(r.i)) + kv('Money out', $(r.o)) : '<p class="hint" style="padding:0">No money in its books yet this year.</p>') + (vis ? kv('Regular visits', ST.num(r ? r.v : 0)) : '')
@@ -171,7 +171,7 @@
   // Sales by the year: last year, five years back, ten, and so on, then the decades before that by the year on average.
   W.booksTrend = (l, y) => {
     const db = l.db, out = []; if (!db) return out; const at = (yr, i, t) => ({ t: String(yr), v: ST.cash(i, ST.dnum(yr, 6, 1)) + (t ? ' · took ' + ST.cash(t, ST.dnum(yr, 6, 1)) : ''), t2: t });
-    [1, 5, 10, 15, 20].forEach((n) => { const r = ST.dbYear(l, y - n); if (r && r.i > 0) out.push(at(y - n, r.i, r.t)); });
+    const yo = l.biz.open ? ST.year(l.biz.open) : 0; [1, 5, 10, 15, 20].forEach((n) => { const r = ST.dbYear(l, y - n); if (r && r.i > 0) { const x = at(y - n, r.i, r.t); if (y - n === yo) x.t += ', from ' + MONTHS[ST.ymd(l.biz.open).m]; out.push(x); } }); // (the year it opened is not a whole one)
     const c = ST.D.DB[db.c] || ST.D.DB.base, ii = c.indexOf('i') + 1, ti = c.indexOf('t') + 1, y0 = ST.year(l.biz.open);
     ST.X.dbParse(db.x).slice().reverse().forEach((r) => { const a = Math.max(r[0], y0), z = Math.min(r[0] + 9, y - 21), n = z - a + 1; if (n > 0 && r[0] >= y - 45 && r[ii] > 0) { const x = at(r[0] + 5, r[ii] / n, ti ? (r[ti] || 0) / n : 0); x.t = 'The ' + r[0] + 's'; out.push(x); } });
     return out;
@@ -183,7 +183,7 @@
     const open = !!h && ST.shopOpen(T, l, now.day, now.hour), nm = (x) => btn('person', x.id, 'nm', esc(ST.full(P(x.id))));
     let o = '';
     if (h && h.shut) { const e = T.ei[l.biz.shut[1]]; o += ST.LOOK.label('Note on the door') + '<div class="card">' + (e ? btn('event', e.i, 'link', esc(ST.closedNote(e)), 'The note on the door') : '<p class="ctext">CLOSED ' + (h.shut[0] % 12 || 12) + '–' + (h.shut[1] % 12 || 12) + ' FOR A FUNERAL</p>') + '</div>'; }
-    o += ST.LOOK.label('Hours') + '<div class="card"><div class="ctitle">' + (open ? 'Open now' : h ? 'Shut now' : 'Closed today') + '</div>' + kv(h ? 'Today' : 'Most days', h ? hrs(h.o, h.c) : hrs(H[0], H[1])) + (off.length ? kv('Closed', ST.list(off)) : kv('Closed', 'Never, but for the holidays'));
+    o += ST.LOOK.label('Hours') + '<div class="card"><div class="ctitle">' + (open ? 'Open now' : h ? 'Shut now' : 'Closed today') + '</div>' + kv(h ? 'Today' : 'Most days', h ? hrs(h.o, h.c) : hrs(H[0], H[1])) + (off.length ? kv('Closed', ST.list(off[0] === 'Sundays' && off[off.length - 1] === 'Saturdays' ? off.slice(1).concat(off[0]) : off)) : kv('Closed', 'Never, but for the holidays'));
     if (h && ros.length) { const last = ros.slice().sort((a, b) => b.to - a.to || a.id - b.id)[0]; o += last === ros[0] ? kv('Opens and locks up', nm(last)) : kv('Opens up', nm(ros[0])) + kv('Locks up', nm(last)); const mid = ros.filter((x) => x !== ros[0] && x !== last); if (mid.length) o += kv('Also on today', mid.map(nm).join(', ')); }
     return o + '</div>';
   };
@@ -193,7 +193,7 @@
   UI.menuCard = (A, l) => {
     const T = ST.T, day = T.day, M = ST.D.MENU[l.k]; if (!M || !open(l)) return '';
     const b = l.biz, s = ST.shopHours(T, l, day) ? ST.special(T, l, day) : null, sig = b.sig && P(b.sig[1]) ? b.sig : null, box = b.box && !(sig && sig[0] === b.box[2]) ? b.box : null, px = (d, dd, pr) => ST.menuCash(d[1], dd, pr); let o = '';
-    if (s) o += ST.LOOK.label('Today’s special') + '<div class="card"><div class="ctitle">' + esc(s.dish[0]) + '</div><p class="ctext">' + (sig && sig[0] === s.i ? btn('person', sig[1], 'nm', esc(ST.full(P(sig[1])))) + ' makes it. Nobody else does it right. ' : '') + (s.why === 'plenty' ? btn('place', s.g.i, 'nm', esc(cap(ST.plName(s.g)))) + ' has plenty of ' + ST.goodOf(s.dish[2])[1] + ' this week.' : 'It’s the time of year for it.') + '</p></div>';
+    if (s) o += ST.LOOK.label('Today’s special') + '<div class="card"><div class="ctitle">' + esc(s.dish[0]) + '</div><p class="ctext">' + (sig && sig[0] === s.i ? btn('person', sig[1], 'nm', esc(ST.full(P(sig[1])))) + ' makes it. Nobody else does it right. ' : '') + (s.why === 'over' ? btn('place', s.g.i, 'nm', esc(cap(ST.plName(s.g)))) + ' got more ' + ST.goodOf(s.dish[2])[1] + ' than it can sell, and let the kitchen have it cheap.' : s.why === 'plenty' ? btn('place', s.g.i, 'nm', esc(cap(ST.plName(s.g)))) + ' has plenty of ' + ST.goodOf(s.dish[2])[1] + ' this week.' : 'It’s the time of year for it.') + '</p></div>';
     o += ST.LOOK.label('The menu') + '<div class="card">' + M.map((d, i) => kv(esc(d[0]) + (sig && sig[0] === i ? ' <span class="tag">' + esc(P(sig[1]).fn) + '’s</span>' : box && box[2] === i ? ' <span class="tag">from a box</span>' : ''), px(d, day, b.pr))).join('');
     const y = ST.year(day), old = [5, 10, 20, 15].map((n) => [y - n, ST.dbYear(l, y - n)]).filter((x) => x[1] && x[1].b > 0).sort((p, q) => q[0] - p[0]).slice(0, 3), d0 = M[0];
     if (old.length) o += '<p class="hint" style="padding:0">' + esc(d0[0]) + ' was ' + ST.list(old.map((x) => px(d0, ST.dnum(x[0], 6, 1), x[1].b) + ' in ' + x[0])) + '.</p>';
@@ -202,8 +202,8 @@
   // The shelves: what is gone and what is low first, each with its price; when the truck comes.
   UI.shelvesCard = (A, l) => {
     const T = ST.T, day = T.day, G = ST.D.GOODS[l.k]; if (!G || !open(l)) return '';
-    const L = G.map((g, i) => { const n = ST.shelf(T, l, i, day), f = ST.shelfFull(T, l, g), r = n / f; return { g: g, n: n, r: r, w: n === 0 ? 'Sold out' : r <= 0.25 ? 'Nearly gone' : r <= 0.4 ? 'Getting low' : 'Plenty' }; }), low = L.filter((x) => x.r <= 0.4).sort((a, b) => a.r - b.r), full = L.filter((x) => x.r > 0.4), none = L.filter((x) => !x.n).length;
-    const row = (x) => kv(esc(cap(x.g[1])) + ' <span class="muted">' + ST.menuCash(x.g[3], day, l.biz.pr) + '</span>', x.w), ev = T.E.slice(-600).filter((e) => e.k === 'soldout' && e.p === l.i && day - e.d <= 7).pop();
+    const hr = A.now().hour; const L = G.map((g, i) => { const f = ST.shelfFull(T, l, g), h = ST.Z.goneAt(T, l, i, day), n = h < 99 && h > hr ? Math.max(1, Math.round(f * 0.6)) : ST.shelf(T, l, i, day), r = n / f; /* (what sells out this afternoon is still there this morning) */ return { g: g, n: n, r: r, w: n === 0 ? 'Sold out' : r <= 0.25 ? 'Nearly gone' : r <= 0.4 ? 'Getting low' : r > 1 ? 'More than they can sell' : 'Plenty' }; }), low = L.filter((x) => x.r <= 0.4).sort((a, b) => a.r - b.r), full = L.filter((x) => x.r > 0.4), none = L.filter((x) => !x.n).length;
+    const row = (x) => kv(esc(cap(x.g[1])) + ' <span class="muted">' + ST.menuCash(x.g[3], day, l.biz.pr) + '</span>', x.w), ev = T.E.slice(-600).filter((e) => e.k === 'soldout' && e.p === l.i && day - e.d <= 7 && ST.visible(e, A.now())).pop();
     const next = (key) => { const dd = ST.truckDow(T, l, key), n = (dd - ST.ymd(day).dow + 7) % 7; return n === 0 ? 'today' : n === 1 ? 'tomorrow' : 'on ' + WD[dd]; }, S = ST.D.SUPPLY[l.k], main = S[S.length - 1];
     return ST.LOOK.label('Shelves') + '<div class="card"><div class="ctitle">' + (none ? (none === 1 ? 'One thing sold out' : cap(W.numw(none)) + ' things sold out') : low.length ? 'Running low on some things' : 'Full shelves') + '</div>' + low.map(row).join('') + full.slice(0, Math.max(2, 6 - low.length)).map(row).join('') + (full.length > Math.max(2, 6 - low.length) ? '<p class="ctext">And plenty of ' + esc(ST.list(full.slice(Math.max(2, 6 - low.length)).map((x) => x.g[1]))) + '.</p>' : '')
       + (ev ? btn('event', ev.i, 'wide', 'What sold out, and when') : '') + '<p class="hint" style="padding:0">' + (l.k === 'bakery' ? 'Baked fresh every morning it’s open.' : 'The truck comes ' + next(main[0]) + (ST.WXSNOW[ST.wxOn(day, T)] ? ', if it can get through' : '') + '.') + (l.biz.cash < 4000 && l.k !== 'bakery' ? ' Money is tight, so the shop orders less.' : '') + '</p></div>';
@@ -211,7 +211,7 @@
   // Where it comes from: the farm and the bakery down the street, or Milford, and who drives; and on the other end, who buys here.
   UI.fromCard = (A, l) => {
     const T = ST.T, day = T.day, S = ST.D.SUPPLY[l.k], s = l.biz && l.biz.sup; let o = '';
-    if (open(l) && S && s && s.length === S.length && S.length > 1) o += s.map((r, i) => { const d = ST.driverOf(T, l, i, day), at = 'every ' + WD[ST.truckDow(T, l, r[0])] + (d ? ' with ' + (d.p ? d.p.fn : d.n) : ''); return '<div class="kv"><span>' + esc(cap(S[i][1])) + '<br><span class="muted">' + esc(cap(at)) + '</span></span><b>' + (r[1] >= 0 ? btn('place', r[1], 'nm', esc(cap(ST.plName(T.L[r[1]])))) : 'Milford') + '</b></div>'; }).join('');
+    if (open(l) && S && s && s.length === S.length && S.length > 1) o += s.map((r, i) => { const d = ST.driverOf(T, l, i, day), at = 'every ' + WD[ST.truckDow(T, l, r[0])] + (d ? ' with ' + (d.p ? d.p.fn : d.n) : ''); return '<div class="kv from"><span>' + esc(cap(S[i][1])) + '<br><span class="muted">' + esc(cap(at)) + '</span></span><b>' + (r[1] >= 0 ? btn('place', r[1], 'nm', esc(cap(ST.plName(T.L[r[1]])))) : 'Milford') + '</b></div>'; }).join('');
     const to = []; T.L.forEach((x) => { if (open(x) && x.biz.sup && ST.D.SUPPLY[x.k]) x.biz.sup.forEach((r, i) => { if (r[1] === l.i && ST.D.SUPPLY[x.k][i]) to.push([x, ST.D.SUPPLY[x.k][i][1]]); }); });
     return (o ? ST.LOOK.label('Comes from') + '<div class="card">' + o + '</div>' : '') + (open(l) && to.length ? ST.LOOK.label('Sells to') + '<div class="card">' + to.map((x) => kv(btn('place', x[0].i, 'nm', esc(cap(ST.plName(x[0])))), esc(cap(x[1])))).join('') + '</div>' : '');
   };
@@ -241,18 +241,20 @@
     const T = ST.T, now = A.now(), V = A.V, LOOK = ST.LOOK, pick = W.dayPick({ b: 0, arr: l.biz.open }, now.day), off = V.sday && V.sday[0] === l.i ? V.sday[1] : 0, sel = pick.find((x) => x[0] === off) || pick[0]; if (!sel) return '';
     const day = sel[2], today = day === now.day, o = ST.Z.till(l, day), $ = (v) => ST.cash(v, day, true), at = now.hour * 60 + (now.min || 0); let h = LOOK.label('The till') + (pick.length > 1 ? LOOK.chips(pick.map((x) => [l.i + ':' + x[0], x[1]]), l.i + ':' + sel[0], 'spick', 'slide scrollx fade-r') : '');
     if (o.shut) return h + '<div class="note">' + (today ? 'Closed today' : 'Closed that day') + '. Nothing on the tape.</div>' + (o.lines.length ? '<div class="list">' + o.lines.filter((x) => !today || x.h * 60 <= at).map((x) => UI.erow(T.ei[x.ev], now)).join('') + '</div>' : '');
-    const L = o.lines.map((x) => ({ x: x, m: x.k === 'rest' ? x.to * 60 - 1 : x.h * 60 + (x.k === 'ev' || x.k === 'del' || x.k === 'to' ? 0 : minOf(x, day)) })).filter((r) => !today || r.m <= at).sort((a, b) => a.m - b.m);
+    // (Today: the part of the day that is going on counts as far as it has got.)
+    const lines = !today ? o.lines : o.lines.map((x) => { if (x.k !== 'rest' || x.h * 60 >= at || x.to * 60 - 1 <= at) return x; const f = (at - x.h * 60) / ((x.to - x.h) * 60), n = Math.floor(x.n * f + 0.35); return n < 1 ? null : Object.assign({}, x, { v: Math.round(x.v / x.n * n * 100) / 100, n: n, now: 1 }); }).filter(Boolean);
+    const out = o.out.filter((x) => !today || x[1] <= now.hour).map((x) => x[0]), L = lines.map((x) => ({ x: x, m: x.now ? at : x.k === 'rest' ? x.to * 60 - 1 : x.h * 60 + (x.k === 'ev' || x.k === 'del' || x.k === 'to' ? 0 : minOf(x, day)) })).filter((r) => !today || r.m <= at).sort((a, b) => a.m - b.m);
     const sum = L.reduce((a, r) => a + r.x.v, 0), n = L.reduce((a, r) => a + (r.x.k === 'rest' ? r.x.n : r.x.id >= 0 && r.x.k !== 'del' ? 1 : 0), 0); if (today) L.reverse();
     const who = o.behind.filter((x) => P(x.id));
-    h += '<div class="card"><div class="ctitle">' + (sum > 0 ? $(sum) + (today ? ' so far' : '') : 'Nothing yet') + '</div>' + kv(today ? 'Come through so far' : 'Came through', n ? ST.num(n) + (n === 1 ? ' customer' : ' customers') : 'Nobody') + (who.length ? kv('Behind the counter', who.map((x) => btn('person', x.id, 'nm', esc(P(x.id).fn))).join(', ')) : '') + (o.out.length ? kv('Out of', esc(cap(ST.list(o.out)))) : '')
+    h += '<div class="card"><div class="ctitle">' + (sum > 0 ? $(sum) + (today ? ' so far' : '') : 'Nothing yet') + '</div>' + kv(today ? 'Come through so far' : 'Came through', n ? ST.num(n) + (n === 1 ? ' customer' : ' customers') : 'Nobody') + (who.length ? kv('Behind the counter', who.map((x) => btn('person', x.id, 'nm', esc(P(x.id).fn))).join(', ')) : '') + (out.length ? kv('Out of', esc(cap(ST.list(out)))) : '')
       + '<p class="hint" style="padding:0">' + (o.first ? 'Its first weeks: only the people we know about, till the first month is in the books.' : 'A day’s share of what the books say it takes in a month.') + '</p></div>';
     const row = (r) => {
       const x = r.x, t = ST.clock(Math.floor(r.m / 60) % 24, r.m % 60);
       if (x.k === 'ev') return UI.erow(T.ei[x.ev], now);
-      if (x.k === 'rest') return kv(esc(cap(String(W.numw(x.n)).toLowerCase())) + (x.n === 1 ? ' more customer' : ' more customers') + '<br><span class="muted">' + ST.clock(x.h) + ' to ' + (x.to === 24 ? 'midnight' : ST.clock(x.to % 24)) + '</span>', $(x.v));
+      if (x.k === 'rest') return kv(esc(cap(String(W.numw(x.n)).toLowerCase())) + (x.n === 1 ? ' more customer' : ' more customers') + '<br><span class="muted">' + ST.clock(x.h) + ' to ' + (x.now ? 'now' : x.to === 24 ? 'midnight' : ST.clock(x.to % 24)) + '</span>', $(x.v));
       if (x.k === 'del') return kv(esc(cap(x.t)) + ' came in<br><span class="muted">' + t + ', ' + (x.from >= 0 ? 'from ' + esc(ST.plName(T.L[x.from])) : 'on the truck from Milford') + (x.by ? ', with ' + esc(x.by) : '') + '</span>', '');
       if (x.k === 'to') return btn('place', x.pl, 'kv', '<span>' + esc(cap(ST.plName(T.L[x.pl]))) + '<br><span class="muted">' + t + ', ' + esc(x.t) + '</span></span><b>' + $(x.v) + '</b>');
-      const p = P(x.id); return btn('person', x.id, 'kv', '<span>' + esc(ST.full(p)) + (x.k === 'reg' ? ' <span class="tag">the usual</span>' : '') + '<br><span class="muted">' + t + ', ' + esc(x.t) + '</span></span><b>' + $(x.v) + '</b>');
+      const p = P(x.id); return btn('person', x.id, 'kv', '<span>' + esc(ST.full(p)) + (x.k === 'reg' ? ' <span class="tag">the usual</span>' : '') + '<br><span class="muted">' + t + ', ' + esc(x.t) + '</span></span><b>' + (x.v > 0 ? $(x.v) : '') + '</b>');
     };
     const c = UI.lim(A, 24); return h + (L.length ? '<div class="list till">' + L.slice(0, c).map(row).join('') + '</div>' + UI.moreBtn(A, L.length, 24, 'lines') : '');
   };
@@ -262,7 +264,10 @@
     if (!ST.SERVES[l.k]) o = UI.PL.regulars(A, l);
     else {
       o = UI.PL.regulars(A, l, true);
-      if (R.length) o += ST.LOOK.label('Regulars', R.length) + '<div class="list boxed regs">' + R.slice(0, n).map((x) => { const p = x.p, r = ST.X.rtAt(p, l.i), u = ST.usual(p, l, r[2]), s = ST.knowsOrder(p, l); return ST.LOOK.row({ act: 'person', arg: p.id, face: ST.LOOK.face(p, 40), title: esc(ST.full(p)), sub: esc(cap(u.w)) + ', ' + ST.menuCash(u.px, T.day, l.biz.pr) + (u.why === 'tight' ? '. Nothing else these days' : '') + '<br>' + esc(x.when) + ', ' + W.atMin(p, r[2]) + ', since ' + x.since + (s ? '<br>' + esc(s.fn) + ' starts it when ' + ST.pro(p, 'he') + ' comes through the door' : '') }); }).join('') + '</div>' + UI.moreBtn(A, R.length, 14, 'people');
+      // Who knows their orders, said once over the list and not on every line of it.
+      const by = {}, K = []; R.forEach((x) => { const s = ST.knowsOrder(x.p, l); if (s) { if (!by[s.id]) K.push(by[s.id] = { s: s, n: 0, p: x.p }); by[s.id].n++; } });
+      if (K.length) o += '<div class="card flat"><p class="ctext">' + K.map((k) => btn('person', k.s.id, 'nm', esc(k.s.fn)) + (k.n === 1 ? ' knows what ' + esc(k.p.fn) + ' has and starts it when ' + ST.pro(k.p, 'he') + ' comes through the door.' : ' knows what ' + W.numw(k.n).toLowerCase() + ' of them have and starts it when they come through the door.')).join(' ') + '</p></div>';
+      if (R.length) o += ST.LOOK.label('Regulars', R.length) + '<div class="list boxed regs">' + R.slice(0, n).map((x) => { const p = x.p, r = ST.X.rtAt(p, l.i), u = ST.usual(p, l, r[2]), s = ST.knowsOrder(p, l); return ST.LOOK.row({ act: 'person', arg: p.id, face: ST.LOOK.face(p, 40), title: esc(ST.full(p)), sub: esc(cap(u.w)) + ', ' + ST.menuCash(u.px, T.day, l.biz.pr) + (u.why === 'tight' ? '. Nothing else these days' : '') + '<br>' + esc(x.when) + ', ' + W.atMin(p, r[2]) + ', since ' + x.since + (s ? '<br>' + esc(s.fn) + ' knows it' : '') }); }).join('') + '</div>' + UI.moreBtn(A, R.length, 14, 'people');
     }
     return o || '<div class="note">No regulars yet. People come and go.</div>';
   };

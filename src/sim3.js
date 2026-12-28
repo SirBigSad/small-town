@@ -915,8 +915,6 @@
     // managers in seed 3.)
     if (needs.length && vac > 0 && ch(0.3)) { const k = needs[ri(needs.length)], l = T.L[+k]; if (l && l.biz && !l.biz.closed && ST.rolesOpen(l).indexOf(T.need[k]) >= 0) ST.arrive(T.need[k], l); else delete T.need[k]; }
     else if (vac > 0 && ((open - idle >= 2 && ch(0.3 * T.econ.x)) || (T.live.length < 150 && ch(0.3)) || (vac > 1 && ch(ST.TUNE.arrivevac.v * T.econ.x * ST.WY(C.y).leavex * ST.tuneAt('comex', C.y))) || ch(ST.TUNE.arrive.v))) ST.arrive();
-    if (ch(1 / 75)) fire();
-    if (ch(0.004)) { const a = adultsHere().filter(ST.drives); if (a.length) ST.crash(pick(a), false); }
     ST.talkAges(T, C.day); // talk dies down after 520 days; serious talk becomes old talk (S6-A, sim9.js)
     T.hang = T.L.filter((l) => !l.bo && ['diner', 'bar', 'church', 'park', 'grocery', 'alley', 'cafe', 'pizza', 'salon', 'library'].indexOf(l.k) >= 0 && !(l.biz && l.biz.closed)).map((l) => l.i);
     // forget the small stuff
@@ -1133,6 +1131,9 @@
     if (C.d === 8) hiring();
     households(); // (the animals: sim15.js, on the household's own day too)
     if (C.d === 22) { world(); issues(); }
+    // A fire, or a wreck out of nowhere: one chance a month each, on a day of the month that is never the same twice running
+    // (S15 review: every fire in the town's history was dated the 22nd).
+    if (C.d <= 28) { const ym = C.y * 12 + C.m; if (C.d === 1 + Math.floor(ST.hashK(T.seed, ym, 'fireday') * 28) && ch(1 / 75)) fire(); if (C.d === 1 + Math.floor(ST.hashK(T.seed, ym, 'wreckday') * 28) && ch(0.004)) { const a = adultsHere().filter(ST.drives); if (a.length) ST.crash(pick(a), false); } }
     calendar();
     ST.X.daily();
     ST.outDay(C);

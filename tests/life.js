@@ -236,7 +236,7 @@ const BANDS = 7; // mothers' ages 15-19 ... 45-49
 const KCOUNT = { fight: 'fights', burglary: 'burglaries', feud: 'feuds', diagnosed: 'illnesses', laidoff: 'jobslost', fired: 'jobslost', argue: 'arguments' };
 // Weather that belongs to the season (S5-D): its first week is held up to the same weeks a year on (three weeks around
 // the first played week's date), not to a usual week of the whole year: every test town starts in December.
-const SEASONAL = { icestorm: 1, snowday: 1, outage: 1, shelter: 1, heater: 1, plowedlast: 1, blizzard: 1, cold: 1 };
+const SEASONAL = { icestorm: 1, snowday: 1, outage: 1, shelter: 1, heater: 1, plowedlast: 1, blizzard: 1, cold: 1, coldsnap: 1, soldout: 1 }; // (soldout: a snow day empties the shelves of five shops at once, S14 review)
 function newCount(seed) { return { seed: seed, day0: null, start: null, Y: {}, afm: {}, ever: {}, first: {}, firstWho: {}, mid: {}, nxt: {}, nxn: 1, rumors: {}, tim: {}, wn: {}, dv: {}, wdd: {}, my: {} }; }
 const yr = (c, y) => c.Y[y] || (c.Y[y] = { py: 0, k: {}, wy: new Array(BANDS).fill(0), bb: new Array(BANDS).fill(0), ww: [0, 0], sv: null, farms: -1, px: { m: new Array(MXB.length).fill(0), f: new Array(MXB.length).fill(0) }, dx: { m: new Array(MXB.length).fill(0), f: new Array(MXB.length).fill(0) }, inf: 0, wd: [0, 0, 0, 0] });
 // The timing of a life (S8-D, Y5) and the rare lives (Y6), by the year: afb and space (values), cw and ck (women 45 to 49
