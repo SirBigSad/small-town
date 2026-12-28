@@ -280,7 +280,7 @@
     if (fresh) { const tp = ST.tagPts(p, q, 5); if (tp) ST.bump1(p, q, tp, 0); }
     if (walk && wa <= ST.WALKPAL && !rel[4]) ST.walkPals(p, q);
     p.n[2] = Math.min(100, p.n[2] + 3 * mul); q.n[2] = Math.min(100, q.n[2] + 3 * mul);
-    if (d < -2.2 && a >= 14 && age(q) >= 14 && p.t[TR.temper] + q.t[TR.temper] > 105 && ch(0.05 * mul * (p.md < -30 ? 1.3 : 1) * (p.hh === q.hh && p.hh >= 0 && ST.crowded(T.H[p.hh]) ? 1.3 : 1) * (wk & 2 ? 1.5 : 1))) { argument(p, q); fought = 1; }
+    if (d < -2.2 && a >= 14 && age(q) >= 14 && p.t[TR.temper] + q.t[TR.temper] > 105 && ch(0.05 * mul * (p.md < -30 ? 1.3 : 1) * (p.hh === q.hh && p.hh >= 0 && ST.crowded(T.H[p.hh]) ? 1.3 : 1) * (ST.tired(p) || ST.tired(q) ? 1.2 : 1) * (wk & 2 ? 1.5 : 1))) { argument(p, q); fought = 1; }
     // A favor is done or not by the dice alone; following someone no longer makes them do more favors (PLAN S1-0).
     else if (d > 3.5 && a >= 16 && ch(0.03 * mul) && ch(ST.THIN.favor[ST.coarse ? 0 : 1])) { const at = talkPlace(p, q), fe = ev('favor', [p.id, q.id], { m: 1, p: at[0], h: at[1] }); ST.bump(p, q, 5, 4); ST.X.owe(p, q, fe); }
     // (S8-B, R39: two who ran with the same crowd at school pass on a little more.)
@@ -1202,7 +1202,7 @@
   function drink(p, a) {
     const T = ST.T, C = ST.C;
     // (S2-B: grief now fades over years, so only a loss still deeper than 150 pushes toward the bottle.)
-    const push = (p.st === 'jobless' && p.jl && C.day - p.jl > 90 ? 1 : 0) + (why(p, 'divorce') >= 0 && C.day - T.ei[p.why.divorce].d < 500 ? 1 : 0) + (p.md < -40 ? 1 : 0) + (p.grief > 150 && ST.griefMax(p) > 150 ? 1 : 0) + (p.job && p.job.sh === 2 ? 0.1 : 0) + (p.drink > 0 && T.tone && T.tone.g > 40 ? 0.05 : 0); // nights (S4-B); a town in mourning (S9-A, R64)
+    const push = (p.st === 'jobless' && p.jl && C.day - p.jl > 90 ? 1 : 0) + (why(p, 'divorce') >= 0 && C.day - T.ei[p.why.divorce].d < 500 ? 1 : 0) + (p.md < -40 ? 1 : 0) + (p.grief > 150 && ST.griefMax(p) > 150 ? 1 : 0) + (p.job && p.job.sh === 2 ? 0.1 : 0) + (p.drink > 0 && T.tone && T.tone.g > 40 ? 0.05 : 0) + (ST.sore(p) ? 0.04 : 0); // in pain (S16-A); nights (S4-B); a town in mourning (S9-A, R64)
     if (p.drink < 3 && ch((ST.TUNE.drink.v + push * 0.003 + (p.drink === 1 ? 0.0004 : 0)) * (0.5 + p.t[TR.nerve] / 100))) {
       p.drink++;
       if (p.drink === 2) { const e = ev('drinking', [p.id], { m: 2, c: [why(p, 'jobless'), why(p, 'grief'), why(p, 'divorce')], x: { s: 0 } }); p.why.drinking = e; const r = ST.rumor('drinking', [p.id], e, HH(p) ? HH(p).m.filter((id) => age(P(id)) > 12) : [p.id]); ST.coverDrink(p, e, r); }
@@ -1236,7 +1236,8 @@
     o = o || {};
     const T = ST.T, C = ST.C;
     // Someone afraid of the road since a wreck drives less after dark (D14).
-    let hr = o.h != null ? o.h : drunk ? (ch(0.7) ? 23 : 21 + ri(3)) : ch(0.15 * (p.mem && ST.fearOf(p, 'road') ? 0.6 : 1)) ? (21 + ri(8)) % 24 : 6 + ri(14);
+    let hr = o.h != null ? o.h : drunk ? (ch(0.7) ? 23 : 21 + ri(3)) : ch(0.15 * (ST.tired(p) ? 2 : 1) * (p.mem && ST.fearOf(p, 'road') ? 0.6 : 1)) ? (21 + ri(8)) % 24 : 6 + ri(14);
+    // Somebody short of sleep goes off the road after dark twice as often (S16-A, D3).
     // In the small hours the one on the road is someone who is up (S4-B, D2): a night hand, the bartender going home, the
     // deputy on nights. With nobody up, it was late in the evening instead. A wreck that is someone's death roll (o.fatal,
     // o.dr) stays theirs: it moves to late in the evening instead of to someone else.
@@ -1262,7 +1263,8 @@
       else for (let n = 0; n < 8 && !other; n++) { const q = P(T.live[ri(T.live.length)]); if (q !== p && walker(q)) other = q; }
     }
     const cz = [why(p, 'drinking'), drunk ? why(p, 'letoff') : -1, main && T.council.last.stoplight != null && !T.flags.stoplight ? T.council.last.stoplight : -1].concat(o.c || []); // (S6-B: a driver let off before)
-    const e = ev('crash', [p.id].concat(other ? [other.id] : []), { m: other || o.fatal ? 4 : 3, c: cz, h: hr, x: awake ? { drunk: drunk ? 1 : 0, at: sp[1], pass: pass, aw: awake } : { drunk: drunk ? 1 : 0, at: sp[1], pass: pass }, f: -3 });
+    const cx = awake ? { drunk: drunk ? 1 : 0, at: sp[1], pass: pass, aw: awake } : { drunk: drunk ? 1 : 0, at: sp[1], pass: pass }; ST.tiredMark(p, cz, cx); // (S16-A, D3)
+    const e = ev('crash', [p.id].concat(other ? [other.id] : []), { m: other || o.fatal ? 4 : 3, c: cz, h: hr, x: cx, f: -3 });
     const at = ST.spotAt(sp[1]);
     if (o.fatal) { ST.die(p, 'a wreck ' + at, [e], hr); T.ei[e].x.died = 1; }
     else if (other && ch(0.45)) { const fam0 = other.kids.concat(other.sp >= 0 ? [other.sp] : [], other.pa), d = ST.die(other, 'the wreck ' + at, [e], hr); T.ei[e].x.dead = other.id; if (drunk) { ST.letoffOut(p, d); p.rep = clamp(p.rep - 50, -100, 100); p.why.guilt = d; ST.X.shift(p, TR.kind, 8, d); if (ch(0.4)) { p.dry = 1; p.drink = 0; } const fam = fam0.map((id) => (id >= 0 ? P(id) : null)).filter((x) => x && here(x) && x !== p); fam.forEach((f) => { ST.bump(f, p, -80, -80); f.why['grudge' + p.id] = e; }); ST.todo(ST.C.day + 20, 'jail', { p: p.id, ev: e, mo: 18 + ri(30) }); } }
@@ -1484,14 +1486,15 @@
       if (k === 'cancer' && ST.creekCase) ST.creekCase(p, e); // on the creek side below the mill (S3-C, R56)
       p.ill = { k: k, until: until, ev: e, fate: fate, cost: ST.illCost(k) };
       ST.rumor('health', [p.id], e, HH(p) ? HH(p).m.slice() : [p.id]);
-    } else if (a < 55 && p.job && p.job.pl === T.millId && !p.stk && ch(0.4)) {
-      const e = ev('millaccident', [p.id], { m: 4, p: T.millId, f: -3 });
+    } else if (a < 55 && p.job && p.job.pl === T.millId && !p.stk && ch(ST.tired(p) ? 0.52 : 0.4)) { // (short of sleep: S16-A, D3)
+      const mc = [], mx = {}; ST.tiredMark(p, mc, mx);
+      const e = ev('millaccident', [p.id], { m: 4, p: T.millId, c: mc, x: mx, f: -3 });
       const own0 = T.L[T.millId].own, owner = own0 >= 0 && own0 !== p.id ? P(own0) : null;
       ST.die(p, 'an accident at the mill', [e], 10 + ri(6));
       ST.spared(p, e); // the one who was supposed to be on that shift (S3-A, R57)
       for (let i = 0, L = T.live; i < L.length; i++) { const o = P(L[i]); if (o.job && o.job.pl === T.millId) o.mv = clamp((o.mv || 0) - 20, -100, 100); } // reserve 8: no copied list
       if (owner && here(owner)) { owner.rep = clamp(owner.rep - 12, -100, 100); p.kids.concat(p.wid0 != null ? [p.wid0] : []).map(P).forEach((f) => { if (f && here(f) && f !== owner) { ST.bump1(f, owner, -45, -50); f.why['grudge' + owner.id] = e; } }); }
-    } else if (a < 60 && ch(0.35)) { if (ST.drives(p)) ST.crash(p, false, { dr: 1 }); } // only those who passed the driving test
+    } else if (a < 60 && ch(ST.tired(p) ? 0.42 : 0.35)) { if (ST.drives(p)) ST.crash(p, false, { dr: 1 }); } // only those who passed the driving test
     else {
       // A sudden death cites what was wrong with the heart, the lungs or the blood pressure (I28). A wreck on the road is
       // a real wreck, at a real place (I3); someone who does not drive dies of something else.

@@ -179,6 +179,7 @@
   "T.P[].fv{}": { "cap": 20, "fills": 1, "why": "who owes them a favor: X.owe lets the oldest go past 20 (S7 review, night #37-#39) (night #56 to #61, PREP before S14: most people never reach it; the town as a whole takes decades to)" },
   "T.P[].g[]": { "cap": 6 },
   "T.P[].out[]": { "fixed": 2, "why": "a short absence (S0-A, ST.setOut): the day it ends and why; hospital stays in a low stretch (S2-B) make it common" },
+  "T.P[].bd[]": { "cap": 7, "why": "S16-A (D3): the body: sleep, weight, fitness, pain, and for three years the last turn that moved the weight (day, weight that day, event)" },
   "T.P[].gl[]": { "cap": 4, "why": "the losses a person still grieves (S2-B): who, how deep, the day, love or torn; let go under 10" },
   "T.P[].gl[][]": { "fixed": 4 },
   "T.P[].ch.sj[]": { "fixed": 2, "why": "S9 review: the first summer job, [place, year], written once" },

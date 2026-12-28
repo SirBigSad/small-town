@@ -3715,6 +3715,35 @@ ST.GUIDE.forEach((c, i) => draw('guide ' + c[0], () => UI.guide(A), () => { V.ar
   } catch (e) { bad('broke: ' + e.stack.split('\n').slice(0, 3).join(' | ')); } finally { Object.assign(ST, dice); ST.T = T0; ST.C = C0; W.use(H.A); W.cache.clear(); Z.clear(); }
   if (ST.pack() !== before0) bad('the checks changed the town');
 }
+// S16-A (D3): the Body card of every grown-up, never on a child's page; what kept somebody up, never a secret; an accident
+// of somebody short of sleep says so; the face keeps up; Roger never talks about weight.
+{
+  const bad = (w, t) => { fails++; console.log('FAIL S16-A: ' + w + (t ? ': ' + String(t).slice(0, 260) : '')); }, W = ST.W, Z = ST.Z, X = ST.X, T0 = ST.T, C0 = ST.C, before0 = ST.pack();
+  const dice = { rnd: ST.rnd, ri: ST.ri, pick: ST.pick, ch: ST.ch }, txt = (h) => String(h).replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ');
+  try {
+    const T1 = ST.unpack(KIDS[7]), HB = DA.harness(ST, T1, { quiet: true }), day = T1.day, V = HB.V; W.use(HB.A); W.cache.clear(); Z.clear();
+    const L = T1.live.map((i) => T1.P[i]), A1 = L.filter((p) => p.bd && !p.gl && !p.ill && !p.low), kids = L.filter((p) => ST.age(p, day) < 18);
+    const page = (p) => { W.cache.clear(); Z.clear(); return txt(HB.draw('person ' + ST.full(p), () => HB.UI.person(HB.A), () => { V.arg = p.id; V.tab = 'now'; })); };
+    // One of each: a new parent, up 14 lb since the layoff, one kept up by a secret, a very sore back.
+    const a = A1[0], b = A1[1], c = A1[2], lay = X.hold(ST.ev('laidoff', [a.id], { m: 2, p: -1, c: [T1.foundEv] })), sec = X.hold(ST.ev('crash', [b.id], { m: 2, p: -1, c: [T1.foundEv], x: { s: 1 } }));
+    a.bd = [48, 214, 40, 0, day - 200, 200, lay]; b.bd = [50, 190, 15, 60, day - 100, 200, sec]; b.hc = [['back', day - 3000, 1, -1]]; c.bd = [72, 170, 75, 0];
+    const wr = X.hold(ST.ev('crash', [a.id], { m: 3, p: -1, h: 23, c: [T1.foundEv], x: { tired: 1, tw: 'baby' } }));
+    const pk = ST.pack(); ST.rnd = ST.ri = ST.pick = ST.ch = () => { throw new Error('the dice were rolled'); };
+    const pa = page(a), pb = page(b), pc = page(c);
+    if (!/Body Sleeping about five hours a night/.test(pa) || !/Up 14 lb since the layoff\./.test(pa) || !/What started it/.test(pa)) bad('the layoff', pa.slice(Math.max(0, pa.indexOf('Body')), pa.indexOf('Body') + 250));
+    if (!/The back hurts every day\. Since /.test(pb) || !/Has to sit down and rest often/.test(pb)) bad('the sore back', pb.slice(Math.max(0, pb.indexOf('Body')), pb.indexOf('Body') + 250));
+    if (W.body(b).weight.ev > 0 || /since the wreck/.test(pb)) bad('a sealed event is named on the Body card');
+    if (/ lb /.test(pc) || !/Strong, and hard to tire out/.test(pc)) bad('nothing changed', pc.slice(pc.indexOf('Body'), pc.indexOf('Body') + 200));
+    kids.forEach((p) => { if (W.body(p)) bad('a body on record for a child', ST.full(p)); }); kids.slice(0, 12).forEach((p) => { if (/Sleeping about| lb |bodycard/.test(page(p))) bad('a child’s page has a Body card', ST.full(p)); });
+    let n = 0; A1.forEach((p) => { const o = W.body(p); if (!o) return bad('no body', ST.full(p)); n++; [o.sleep, o.weight, o.fit, o.pain].forEach((x) => { if (x && (/undefined|NaN|null|\{|  /.test(x.t + x.sub) || (x.ev > 0 && T1.ei[x.ev].x && T1.ei[x.ev].x.s))) bad('the body of ' + ST.full(p), JSON.stringify(x)); if (x && /secret|affair|\bfat\b|obese|overweight/i.test(x.t + x.sub)) bad('a word it must not say', x.t + x.sub); }); });
+    ['baby', 'night', 'grief', 'strain', 'worry', 'drink', 'pain', undefined].forEach((k) => { const t = W.tiredNote({ w: [a.id], x: { tired: 1, tw: k } }); if (!/hadn’t had a full night’s sleep in weeks/.test(t) || /undefined|drink/.test(t)) bad('the note for ' + k, t); });
+    const ev = txt(HB.draw('event tired', () => HB.UI.event(HB.A), () => { V.arg = wr; })); if (!/hadn’t had a full night’s sleep in weeks, with a baby in the house/.test(ev)) bad('the wreck’s page doesn’t say so');
+    const w0 = c.bd[1], f1 = ST.Faces.svg ? ST.Faces.svg(c, day, 80) : null; if (f1) { c.bd[1] = 330; const f2 = ST.Faces.svg(c, day, 80); if (f1 === f2) bad('the face doesn’t change with the weight'); c.bd[1] = w0; }
+    const src = require('fs').readFileSync(require('path').join(__dirname, '..', 'src', 'words.js'), 'utf8').split('\n').filter((l) => /pose: '/.test(l) && /\blb\b|pounds|heavier|put on weight|lost weight/.test(l)); if (src.length) bad('Roger talks about weight', src[0]);
+    if (ST.pack() !== pk) bad('drawing changed the town'); fails += HB.fails; drawn += HB.drawn; HB.bad.slice(0, 6).forEach((x) => console.log(x)); console.log('S16-A: ' + n + ' bodies.');
+  } catch (e) { bad('broke: ' + e.stack.split('\n').slice(0, 3).join(' | ')); } finally { Object.assign(ST, dice); ST.T = T0; ST.C = C0; W.use(H.A); W.cache.clear(); Z.clear(); }
+  if (ST.pack() !== before0) bad('the checks changed the town');
+}
 fails += H.fails; drawn += H.drawn;
 console.log(drawn + ' screens drawn.');
 if (fails) { console.log(fails + ' problems'); process.exit(1); }

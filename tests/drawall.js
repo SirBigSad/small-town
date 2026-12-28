@@ -3,7 +3,7 @@
 //   const DA = require('./drawall.js'), ST = DA.load(); ... const H = DA.harness(ST, T); DA.drawList(H);
 //   DA.quick(ST, T) draws the main screens of a town once and returns { drawn, bad: [lines] } (long.js, every 25 years).
 // Display only: drawing may not change the town or roll its dice (screens.js checks both).
-const FILES = ['palettes', 'data', 'yard', 'sim1', 'sim2', 'sim3', 'sim4', 'sim5', 'sim6', 'sim7', 'sim8', 'sim9', 'sim10', 'sim11', 'sim12', 'sim13', 'sim14', 'sim15', 'sim16', 'sim17', 'view', 'view2', 'close', 'words', 'audit', 'laws', 'faces', 'frog', 'screens', 'screens2', 'screens3', 'screens4', 'look', 'ui-today', 'ui-people', 'ui-map', 'ui-news', 'ui-town', 'arrive', 'time', 'news'];
+const FILES = ['palettes', 'data', 'yard', 'sim1', 'sim2', 'sim3', 'sim4', 'sim5', 'sim6', 'sim7', 'sim8', 'sim9', 'sim10', 'sim11', 'sim12', 'sim13', 'sim14', 'sim15', 'sim16', 'sim17', 'sim18', 'view', 'view2', 'close', 'words', 'audit', 'laws', 'faces', 'frog', 'screens', 'screens2', 'screens3', 'screens4', 'look', 'ui-today', 'ui-people', 'ui-map', 'ui-news', 'ui-town', 'arrive', 'time', 'news'];
 // A place's page in full: an open shop's page (S14-C) has tabs, so all of them one after the other; any other place as it is.
 function wholePlace(ST, A) {
   const V = A.V, l = ST.T.L[+V.arg]; if (!l || !ST.hasHours(l)) return ST.UI.place(A);

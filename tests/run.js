@@ -1,11 +1,13 @@
 // Founds a town and runs its 60 years of history, then prints what came of it. Run: node tests/run.js [seed] [--ledger]
 // --ledger (S0.7-A): also plays a copy one more year with the ledger on (tests/ledger.js) and prints the money in and out.
-['data', 'sim1', 'sim2', 'sim3', 'sim4', 'sim5', 'sim6', 'sim7', 'sim8', 'sim9', 'sim10', 'sim11', 'sim12', 'sim13', 'sim14', 'sim15', 'sim16', 'sim17', 'view', 'view2', 'laws'].forEach((f) => require('../src/' + f + '.js'));
+['data', 'sim1', 'sim2', 'sim3', 'sim4', 'sim5', 'sim6', 'sim7', 'sim8', 'sim9', 'sim10', 'sim11', 'sim12', 'sim13', 'sim14', 'sim15', 'sim16', 'sim17', 'sim18', 'view', 'view2', 'laws'].forEach((f) => require('../src/' + f + '.js'));
 const ST = global.ST, ARGS = process.argv.slice(2), seed = +(ARGS.filter((a) => a[0] !== '-')[0] || 7);
 const start0 = ST.realDay(2026, 11, 13);
 // The real-life check (S1.2-B, tests/life.js) counts this town's past as it is written; its hooks only count.
 const LIFE = require('./life.js');
 LIFE.begin(seed);
+// S16-A: sleep, weight and fitness of the grown-ups, the first month of each decade (this hook only looks).
+const BODY = []; ST.hook('month', (C) => { if (C.m !== 0 || C.y % 10) return; const L = ST.T.live.map(ST.P).filter((p) => p.bd); if (L.length) BODY.push(C.y + ': ' + [0, 1, 2].map((k) => (L.reduce((a, p) => a + p.bd[k], 0) / L.length / (k ? 1 : 10)).toFixed(k ? 0 : 1)).join('/')); });
 const t0 = Date.now();
 const T = ST.newTown(seed, start0), start = T.start;
 ST.coarse = true; ST.runTo(start - 1); ST.coarse = false;
@@ -25,6 +27,9 @@ console.log('groups', T.G.filter((g) => !g.gone).map((g) => g.k + ':' + g.m.leng
 { const avg = (L) => (L.length ? Math.round(L.reduce((a, p) => a + (p.md || 0), 0) / L.length * 10) / 10 : 0), kid = live.filter((p) => ST.age(p, T.day) < 18), ad = live.filter((p) => ST.age(p, T.day) >= 18);
   const cnt = (k) => T.E.filter((e) => e.k === k).length, nr = T.R.reduce((a, r) => a + (r.no ? Object.keys(r.no).length : 0), 0), nd = T.R.reduce((a, r) => a + (r.dq ? Object.keys(r.dq).length : 0), 0);
   console.log('mood avg', avg(live), 'adults', avg(ad), 'children', avg(kid), '| under -40', live.filter((p) => p.md < -40).length, 'under -60', live.filter((p) => p.md < -60).length, '| strain over 60', live.filter((p) => p.sx > 60).length, '| refusing', nr, 'doubting', nd, '| kept: defend', cnt('defend'), 'outburst', cnt('outburst'), 'brokedown', cnt('brokedown'), 'binge', cnt('binge'), 'walkedoff', cnt('walkedoff'), 'confessed', cnt('confessed')); }
+// S16-A: the body.
+{ const L = live.filter((p) => p.bd), av = (k) => L.reduce((a, p) => a + p.bd[k], 0) / L.length, c = (f) => L.filter(f).length, ac = T.E.filter((e) => e.k === 'crash' || e.k === 'millaccident' || e.k === 'hurt');
+  console.log('body: sleep', (av(0) / 10).toFixed(1) + ' h, tired', c(ST.tired), '| weight', av(1).toFixed(0), 'over 250 lb', c((p) => p.bd[1] > 250), '| fitness', av(2).toFixed(0), 'under 20', c((p) => p.bd[2] < 20), '| in bad pain', c(ST.sore), '| accidents', ac.length, 'to somebody tired', ac.filter((e) => e.x && e.x.tired).length, '| by decade, sleep/weight/fitness', BODY.join(' ')); }
 // S2-B: grief, the low stretch, people who change, fears.
 { const cnt = (k) => T.E.filter((e) => e.k === k).length, o40 = live.filter((p) => ST.age(p, T.day) >= 40), low = live.filter((p) => p.low);
   console.log('grieving', live.filter((p) => p.gl).length, 'deep (over 60)', live.filter((p) => p.grief > 60).length, '| low now', low.length, 'depths', low.map((p) => p.lw).join('') || '-', '| low', cnt('low') + cnt('brokedown'), 'noticed', cnt('noticed'), 'lifted', cnt('lifted'), 'hospital', cnt('hospital'), '| changed over 40', Math.round(o40.filter((p) => p.chg).length / Math.max(1, o40.length) * 100) + '%', '| afraid', live.filter((p) => ST.fears(p).length).length); }

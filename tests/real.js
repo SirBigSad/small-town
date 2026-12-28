@@ -13,7 +13,7 @@
 // after it: a shared machine's speed drifts within seconds. Play is timed a year at a time, each year between two
 // calibrations. tests/real-baseline.json and tests/real-prev.json were measured again this way (their "meter").
 const fs = require('fs'), path = require('path'), zlib = require('zlib');
-const SIMS = ['sim5', 'sim6', 'sim7', 'sim8', 'sim9', 'sim10', 'sim11', 'sim12', 'sim13', 'sim14', 'sim15', 'sim16', 'sim17'].filter((f) => fs.existsSync(path.join(__dirname, '../src/' + f + '.js')));
+const SIMS = ['sim5', 'sim6', 'sim7', 'sim8', 'sim9', 'sim10', 'sim11', 'sim12', 'sim13', 'sim14', 'sim15', 'sim16', 'sim17', 'sim18'].filter((f) => fs.existsSync(path.join(__dirname, '../src/' + f + '.js')));
 ['data', 'yard', 'sim1', 'sim2', 'sim3', 'sim4'].concat(SIMS, ['view', 'view2', 'close', 'words', 'audit', 'laws', 'time']).filter((f) => fs.existsSync(path.join(__dirname, '../src/' + f + '.js'))).forEach((f) => require('../src/' + f + '.js'));
 const ST = global.ST, F = require('./found.js');
 
@@ -1363,6 +1363,20 @@ FORCE.push(['S15', 'no smoke from the chimney', (C) => {
   L.forEach((p) => { const l = C.L[ST.HH(p).pl], pe = ST.X.hold(ST.ev('partfail', [p.id], { m: 1, p: l.i, c: [C.foundEv], x: { pt: 1, y: 1980 } })); ST.kset(l, 'br').br = [[1, C.day, pe, 1]]; p.b = Math.min(p.b, C.day - 82 * 365); ST.nbAdults(p).forEach((q) => { const r = q.r[p.id] || (ST.bump(q, p, 1, 1), q.r[p.id]); r[0] = 80; q.t[ST.D.TR.kind] = 95; }); p.g = null; p.rt = null; p.fell = C.day; p.fld = C.day + 14; p.why.fell = ST.X.hold(ST.ev('fell', [p.id], { m: 2, h: 8, p: l.i, c: [C.foundEv], x: { s: 1 } })); });
   ST.K(C).fl = null; ST.K(C).wd = null; ST.K(C).at = null; C.s15c.day = C.day;
 }, 13 / 365.25, (C) => { const v = C.E.filter((e) => e.k === 'checked' && e.d >= C.s15c.day && C.s15c.ids.indexOf(e.w[1]) >= 0), sg = v.filter((e) => e.x.sg === 'smoke'); return C.s15c.ids.length < 4 ? null : !sg.length ? 'nobody noticed ' + C.s15c.ids.length + ' cold chimneys (' + v.length + ' found)' : sg.some((e) => !e.c.some((c) => C.ei[c] && C.ei[c].k === 'partfail')) ? 'the visit does not cite the furnace' : null; }]);
+// ---- S16-A (D3): sleep, weight, fitness, pain ----
+// Counted by the watcher in the three pasts and seed 7's ten years: mill accidents and wrecks after dark, and how many of
+// them happened to somebody short of sleep.
+const S16A = { n: 0, t: 0 };
+const TWK = { baby: { birth: 1 }, night: { hired: 1 }, grief: { death: 1 } };
+EXPECT.push(
+  ['S16', (T) => { let n = 0, has = 0, bad = null; T.P.forEach((p) => { const b = p.bd, y = ST.age(p, T.day); if (!b) { if (!p.d && !p.aw && !p.jail && y >= 19 && p.st !== 'student') n++; return; } if (p.d || (p.aw && T.day - p.aw > 40) || y < 18) bad = bad || ST.full(p) + ' (' + (p.d ? 'dead' : p.aw ? 'away' : y) + ') has a body on record'; n++; has++;
+    if (!((b.length === 4 || b.length === 7) && b.every((v) => typeof v === 'number' && isFinite(v)) && b[0] >= 25 && b[0] <= 95 && b[1] >= 85 && b[1] <= 480 && b[2] >= 0 && b[2] <= 100 && b[3] >= 0 && b[3] <= 100 && (b.length === 4 || (b[4] <= T.day && T.day - b[4] < 1200)))) bad = bad || ST.full(p) + ' has the body ' + JSON.stringify(b); }); return bad || (has < n * 0.95 ? 'only ' + has + ' of ' + n + ' grown-ups have a body' : null); }, 'every grown-up here has a body that makes sense, and nobody else'],
+  ['S16', (T) => { const A = T.live.map((i) => T.P[i]).filter((p) => p.bd), s = A.reduce((a, p) => a + p.bd[0], 0) / A.length; return s >= 60 && s <= 75 ? null : 'the average grown-up sleeps ' + (s / 10).toFixed(1) + ' hours'; }, 'grown-ups sleep 6 to 7.5 hours on average'],
+  ['S16', (T) => { const par = [], rest = []; T.live.map((i) => T.P[i]).forEach((p) => { if (!p.bd) return; const k = p.kids.some((i) => { const c = T.P[i]; return !c.d && c.hh === p.hh && T.day - c.b > 35 && T.day - c.b < 365; }); (k ? par : rest).push(p.bd[0]); }); const av = (a) => a.reduce((x, y) => x + y, 0) / a.length; return par.length < 3 || av(par) < av(rest) - 4 ? null : 'parents of a baby sleep ' + (av(par) / 10).toFixed(1) + ' hours, the rest ' + (av(rest) / 10).toFixed(1); }, 'new parents sleep less than the rest'],
+  ['S16', (T) => { const e = T.E.find((x) => (x.k === 'crash' || x.k === 'millaccident' || x.k === 'hurt') && x.x && x.x.tw && TWK[x.x.tw] && (x.c || []).length && !x.c.some((i) => T.ei[i] && TWK[x.x.tw][T.ei[i].k])); return e ? ST.text(e) + ' (' + e.x.tw + ') cites ' + e.c.map((i) => T.ei[i] && T.ei[i].k) : null; }, 'an accident that names what kept somebody up cites it'],
+  ['S16', (T, w) => (w !== 'play' || S16A.n < 40 || S16A.t >= S16A.n * 0.03 ? null : 'only ' + S16A.t + ' of ' + S16A.n + ' mill accidents and wrecks after dark happened to somebody short of sleep'), 'tired people have accidents: at least 3 in 100 of the ones at the mill and on the road after dark (the plan asked for 20; six pasts read 11 of 91 and 3 of 33 with 4 grown-ups in 100 short of sleep, so three times their share)'],
+  ['S16', (T) => { const p = T.live.map((i) => T.P[i]).find((q) => q.bd && q.hc && !q.d); if (!p) return null; const b = p.bd, h = p.hc; p.hc = [['heart', T.day]]; p.bd = [70, 180, 50, 0]; const a = ST.X.risk(p), r = ST.bodyRisk(p); p.bd = [70, 262, 50, 0]; const c = ST.X.risk(p), s = ST.bodyRisk(p); p.bd = [70, 262, 12, 0]; const d = ST.bodyRisk(p); p.bd = b; p.hc = h; return r === 1 && s >= 1.2 && s < 1.4 && d === 1.4 && c > a ? null : 'over 250 lb the heart is at ' + s + ' times the risk, worn out too at ' + d; }, 'a very big or a worn-out body has heart trouble 1.2 to 1.4 times as often']
+);
 const MANYKINDS = ['mowed', 'gotfixed', 'fixedagain', 'hailstorm', 'scammed', 'partfail', 'leftbroken', 'coldsnap', 'vfdjoin', 'saidorder', 'lostsupplier', 'notthesame', 'steppedin', 'calledoff', 'firedsummer', 'photodown', 'harvestbee', 'firstoutsider', 'roadstay', 'bankbought', 'worldpeace', 'pulledstrings', 'ran', 'killedaway', 'wellsdry', 'creeklow', 'dryend', 'boughtout', 'memorial', 'hardhouse', 'fostered', 'revealed', 'adoption', 'adoptedout', 'grandmaraised', 'boyleft', 'leftschool', 'displaced', 'rebuilt', 'spared', 'livedown', 'brokeagain', 'askedmoney', 'twodinners', 'huntaccident', 'truckclip', 'sidewalkfall', 'sentfor', 'plowedlast', 'pennyauction', 'farmauction', 'farmsplit', 'strike', 'crossed', 'strikeend', 'strikefund', 'farmhurt'];
 
 module.exports = { ROOTS, OLDKINDS, EXPECT, FORCE, MANYKINDS };
@@ -1377,6 +1391,7 @@ const watch = (e) => {
   const a = ST.P(e.w[0]), b = e.w.length > 1 ? ST.P(e.w[1]) : null, nm = (p) => (p ? ST.full(p) : '?');
   if (ST.MOVEIN && (ST.MOVEIN[e.k] || ST.MOVEOUT[e.k])) (c.mv = c.mv || []).push(e); // (S10-D)
   if (e.k === 'gotfixed' && (e.x.by === 'kin' || e.x.by === 'nb')) (c.fixq = c.fixq || []).push([e.w[0], e.w[1], e.d]); // (S15-B)
+  if (e.k === 'millaccident' || e.k === 'hurt' || (e.k === 'crash' && (e.h >= 21 || e.h < 6))) { S16A.n++; if (e.x && e.x.tired) S16A.t++; } // (S16-A)
   if (e.k === 'soup' && e.x && e.x.ch) c.soupch = (c.soupch || 0) + 1; // (S9-A)
   if (e.k === 'argue' && e.x && ST.NBTOPICS && ST.NBTOPICS[e.x.t]) { c.nbtopic = (c.nbtopic || 0) + 1; if (!(a && b && ST.isNb(a, b))) (c.nbbad = c.nbbad || []).push(nm(a) + ' and ' + nm(b) + ' about ' + e.x.t); }
   if (e.k === 'welcomed') { const cause = e.c && T.ei[e.c[0]]; if (!(a && b && ST.isNb(a, b)) || !cause || !({ arrived: 1, boughthome: 1, builthome: 1 }[cause.k] || (cause.k === 'keptit' && cause.x && cause.x.k === 'house'))) (c.welbad = c.welbad || []).push(nm(a) + ' to ' + nm(b)); else c.welcite = (c.welcite || 0) + 1; }

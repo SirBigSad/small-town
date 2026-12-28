@@ -275,8 +275,12 @@
   // 1: cut the week the papers came (three in five of them). 2: growing out. 3: a crew cut.
   const cutOf = (p, day, M) => { if (!M) return 0; let c = 0; for (let i = 0; i < M.length; i++) { const d = M[i][0], k = M[i][1], n = day - d; if (n < 0 || n > 240) continue; if (k === 'm') c = n <= 60 ? 3 : 0; else if ((k === 's' || k === 'd') && own(p, 37, d) < 0.6) c = n <= 30 ? 1 : 2; } return c; };
   const had = (p, k, day) => { const a = p.hc; if (a) for (let i = 0; i < a.length; i++) if (a[i][0] === k && (a[i][1] || 0) <= day) return a[i][1] || 1; return 0; };
+  // From S16-A (D3) by what they weigh: these days p.bd, and on any other day what somebody of their build and age weighed then
+  // (ST.bodyAt, pure). Never for anybody under 18.
   const wideOf = (p, day, a) => {
-    if (a < 16) return 0; const r = own(p, 38), j = p.job && (p.job.since || 0) <= day ? p.job.role : '';
+    if (a < 18) return 0; const T = ST.T;
+    if (T && T.seed != null && ST.bodyAt) { const b = p.bd, w = b && !p.d && day >= T.day - 60 ? b[1] : b && b.length > 4 && day >= b[4] - 60 && day < T.day ? b[5] : ST.bodyAt(T, p, day), v = w - ST.bodyMid(p); return v < -30 ? -1 : v < 38 ? 0 : v < 72 ? 1 : 2; }
+    const r = own(p, 38), j = p.job && (p.job.since || 0) <= day ? p.job.role : '';
     const v = r + (a >= 45 ? 0.14 : a >= 32 ? 0.07 : 0) - (a >= 76 ? 0.2 : 0) + (/clerk|teller|manager|secretary|bartender|cook|baker|driver|chief/.test(j) ? 0.08 : /farmhand|loader|road crew|line worker|coach/.test(j) ? -0.07 : 0) - (p.ill && !p.ill.inj && day >= ST.T.day - 1 ? 0.3 : 0);
     return v < 0.16 ? -1 : v < 0.72 ? 0 : v < 0.93 ? 1 : 2;
   };

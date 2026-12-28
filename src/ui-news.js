@@ -173,6 +173,8 @@
     if (e.k === 'vote') h += UI.voteCard(A, e);
     if (e.k === 'election' && e.x) h += UI.electionCard(A, e);
     if (e.k === 'death' && P(e.w[0]) && P(e.w[0]).dEv === e.i) h += UI.obitCard(A, P(e.w[0]));
+    // A wreck or a mill accident of somebody short of sleep (S16-A, D3).
+    { const tn = W.tiredNote(e); if (tn) h += note(tn); }
     // An overdose the town was told was the heart (S2-C, R43): the true cause, for the player only.
     if (e.k === 'death' && e.x && e.x.od === 1) { const pe = (e.c || []).map((i) => T.ei[i]).find((x) => x && x.k === 'painpills'), inj = pe && pe.c ? T.ei[pe.c[0]] : null; h += '<div class="card secret-card"><span class="tag sec">Only you know</span><p class="ctext ink">' + esc(W.adult('It wasn’t the heart. It was the pills' + (inj ? ', the ones from the injury in ' + ST.year(inj.d) : '') + '.')) + '</p><p class="ctext">The town was told it was a heart attack.</p>' + (pe ? btn('event', pe.i, 'strainwhy', 'How it started') : '') + '</div>'; }
     // The animal it is about (S13-A), while the town still has a page for it.

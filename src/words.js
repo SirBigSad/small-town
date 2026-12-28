@@ -839,6 +839,8 @@
       T.L.filter((l) => (l.k === 'diner' || l.k === 'salon' || l.k === 'bar') && l.biz && !l.biz.closed).forEach((l) => { const x = W.placeTalk(l, now.day).news.find((o) => { if (o.is) return true; const e = T.ei[o.ev]; return e && ST.printable(e) && !W.hushRoger(e) && ST.cat(e) !== 'loss' && !e.w.some((id) => P(id) && e.d - P(id).b < 6574); }); if (x) lines.push({ text: 'At ' + ST.plName(l) + ' they’re talking about ' + x.s + '.', pose: 'talk', act: 'place', arg: l.i, label: 'Listen in there' }); });
       // A mind changed over the counter this week (S12-C, D36): what people say out loud about a vote is no secret.
       { const m = (T.mc || []).filter((x) => x[4] >= now.day - 7 && x[4] < now.day && x[5] >= 0 && T.L[x[5]] && P(x[1]) && P(x[3]) && here(P(x[1]))).pop(); if (m) lines.push({ text: W.plainNames(ST.full(P(m[3]))) + ' got ' + W.plainNames(ST.full(P(m[1]))) + ' thinking again about ' + ST.askW(m[0]) + '.', pose: 'talk', act: 'place', arg: m[5], label: 'Where they talked' }); }
+      // A follower's own people short of sleep over a baby (S16-A, D3). Never a word from him about anybody's weight.
+      (T.follow || []).map(P).filter((p) => p && here(p) && ST.tired(p) && ST.age(p, now.day) >= 18 && !p.ill && p.grief < 60).forEach((p) => { const w = ST.tiredWhy(p); if (w && w.k === 'baby' && w.ev > 0 && ST.printable(T.ei[w.ev]) && !W.hushRoger(T.ei[w.ev])) lines.push({ text: first(p) + ' hasn’t slept a whole night in weeks. That baby has opinions.', pose: 'talk', act: 'person', arg: p.id, label: 'See ' + first(p) }); });
       if (!lines.length) return W.vary('roger:hush', QUIETDAY, n);
       // Each tap tells another true thing; one told in the last two weeks waits its turn (Y78).
       return W.vary('roger:tap', lines, n);
@@ -1929,6 +1931,35 @@
     const hl = (h.hl || []).filter((q) => q.d < e.d)[0]; if (hl) o.saved.push(hl.n);
     return o;
   };
+  // The body (S16-A, D3), grown-ups only: { sleep, weight, fit, pain }, each { t, sub, ev } or null. What changed is said and
+  // what started it, never a number to be judged by. A secret that keeps somebody up is never named here.
+  const SINCEW = { laidoff: 'the layoff', layoffs: 'the layoffs', closed: 'the shop closed', unfit: 'leaving the mill', fired: 'losing the job', walkedoff: 'walking off the job', dropout: 'leaving school', retired: 'retiring', birth: 'the baby came', sober: 'the drinking stopped', relapse: 'the drinking started again', drinking: 'the drinking started', foreclosed: 'losing the farm', crash: 'the wreck', crossed: 'the strike' };
+  W.bodySince = (p, e, day) => { if (!e) return ''; const q = P(e.w[0]); if (e.k === 'death' && q && q !== p) return 'since ' + q.fn + ' died'; if (e.k === 'diagnosed') return 'since ' + ST.pro(p, 'he') + ' got sick'; return SINCEW[e.k] ? 'since ' + SINCEW[e.k] : day ? 'since ' + ST.year(day) : ''; };
+  const hoursW = (n) => { const h = Math.floor(n / 10), r = n - h * 10; return r >= 7.5 ? lw(h + 1) + ' hours' : r >= 2.5 ? lw(h) + ' and a half hours' : lw(h) + ' hours'; };
+  const HURTW = { back: ['The back', 's'], hand: ['The bad hand', 's'], knees: ['The knees', ''], arth: ['The joints', ''], arm: ['The arm', 's'] };
+  const upWhy = (p, w) => {
+    if (!w) return ''; const e = w.ev > 0 ? ST.T.ei[w.ev] : null, d = e && e.k === 'death' && P(e.w[0]) ? P(e.w[0]) : null, his = ST.pro(p, 'his');
+    return w.k === 'baby' ? 'There’s a baby in the house.' : w.k === 'night' ? 'Nights at the mill, and the days are too light to sleep in.' : w.k === 'grief' ? 'Lies awake' + (d ? ' thinking of ' + d.fn : '') + '.' : w.k === 'pain' ? 'It hurts to lie still.' : w.k === 'strain' || w.k === 'worry' ? 'Too much on ' + his + ' mind.' : w.k === 'drink' ? 'Drink puts ' + ST.pro(p, 'him') + ' to sleep, and it doesn’t last the night.' : 'Something keeps ' + ST.pro(p, 'him') + ' up.';
+  };
+  W.body = (p) => {
+    const T = ST.T, b = p && p.bd; if (!b || p.d || p.aw || T.day - p.b < 6575) return null; const o = { sleep: null, weight: null, fit: null, pain: null };
+    const w = b[0] < 62 ? ST.tiredWhy(p) : null, sec = w && w.ev > 0 && T.ei[w.ev].x && T.ei[w.ev].x.s;
+    o.sleep = { t: 'Sleeping about ' + hoursW(b[0]) + ' a night', sub: w ? upWhy(p, w) : b[0] >= 78 ? 'Sleeps like a log.' : '', ev: w && w.ev > 0 && w.k !== 'secret' && w.k !== 'drink' && !sec ? w.ev : -1, tired: b[0] < ST.TIREDAT };
+    const n = b.length > 4 ? Math.round(b[1] - b[5]) : 0, e = b.length > 4 ? T.ei[b[6]] : null, s = n ? W.bodySince(p, e && !(e.x && e.x.s) ? e : null, b[4]) || 'since ' + ST.year(b[4]) : '';
+    o.weight = Math.abs(n) >= 5 ? { t: (n > 0 ? 'Up ' : 'Down ') + Math.abs(n) + ' lb ' + s, sub: '', ev: e && !(e.x && e.x.s) ? e.i : -1 } : null; // (nothing to say when it hasn’t changed)
+    const dog = p.rt && ST.X.rtHas(p, 'dog') ? 'Walks the dog every day.' : '', f = b[2];
+    o.fit = { t: f >= 70 ? 'Strong, and hard to tire out' : f >= 52 ? 'In good shape' : f >= 34 ? 'Gets around fine' : f >= 20 ? 'Winded at the top of the stairs' : 'Has to sit down and rest often', sub: dog, ev: -1 };
+    const v = b[3], hc = p.hc || []; let c = null, m = 0; hc.forEach((x) => { const a = ST.ACHE[x[0]] || 0; if (a > m) { m = a; c = x; } }); const hw = c && !(p.ill && v > 45 && m < 45) ? HURTW[c[0]] : null;
+    if (v >= 12) o.pain = { t: hw ? hw[0] + ' hurt' + hw[1] + (v > 50 ? ' every day' : v > 28 ? ' most days' : ' now and then') : v > 45 ? 'In pain a good part of the day' : v > 28 ? 'Sore most days' : 'A few aches', sub: hw && c[1] ? 'Since ' + ST.year(c[1]) + '.' : '', ev: hw && c[3] > 0 && T.ei[c[3]] ? c[3] : -1 };
+    return o;
+  };
+  // Something that went wrong while they were short of sleep (x.tired): one line for its page.
+  W.tiredNote = (e) => {
+    if (!e || !e.x || !e.x.tired) return ''; const p = P(e.w[0]); if (!p) return '';
+    const w = { baby: ', with a baby in the house', night: ', on nights at the mill', grief: ', grieving', strain: ', with too much on ' + ST.pro(p, 'his') + ' mind', worry: ', lying awake with worry', pain: ', with the pain' }[e.x.tw] || '';
+    return ST.full(p) + ' hadn’t had a full night’s sleep in weeks' + w + '.';
+  };
+
   // Someone who left: what happened out there and the letters home, in order.
   const AWAYK = { awaywed: 1, awaybaby: 1, awaydiv: 1, awayjob: 1, awayill: 1, awaywid: 1, letter: 1 };
   W.awayLife = (p) => {

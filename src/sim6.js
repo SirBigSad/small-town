@@ -409,6 +409,7 @@
     if (p.st === 'jobless') tg -= 15;
     if (p.drink >= 2 || p.pill >= 2) tg -= 10;
     if (p.sx > 40) tg -= (p.sx - 40) / 2.4; // at most 25
+    if (p.bd !== null && p.bd[0] < 55) tg -= 3; // short of sleep (S16-A, D3)
     if (p.sp >= 0 && !p.sep) { const r = p.r[p.sp]; if (r && r[0] < 0) tg -= 10; }
     if (p.hh >= 0 && T.H[p.hh].an.length && T.day - p.b >= 6574 && ST.petBond(p) > 60) tg += 4; // an animal that loves them (S13-C, D47)
     // (| 0: a whole number, never -0, so the field stays a small integer for the engine: people stay fast.)
@@ -549,7 +550,7 @@
   // Called by body() (sim4.js) when a bad back or a mill hand starts, with the event that names it.
   X.pillStart = (p, e) => {
     const C = ST.C, w = pillsOf(C.day);
-    if (p.pill || p.d || !(w > 0) || !okE(ST.T, e) || ST.age(p, C.day) < 18 || !ST.ch(0.25 * w)) return;
+    if (p.pill || p.d || !(w > 0) || !okE(ST.T, e) || ST.age(p, C.day) < 18 || !ST.ch(0.25 * w * (ST.painAim(ST.T, p, C.day, 1) > 50 ? 1.4 : 1))) return; // (it hurts that much: S16-A, D3)
     p.pill = 1; X.hold(e);
     p.why.pills = ST.ev('painpills', [p.id], { m: 2, c: [e], x: { s: 1 }, f: -2 });
   };
@@ -560,7 +561,7 @@
   ST.hook('week', (p) => { if (p.pill && !p.d && !p.aw) pillWeek(p); });
   function pillWeek(p) {
     const T = ST.T, C = ST.C, w = p.why, sp = p.sp >= 0 && !p.sep ? T.P[p.sp] : null;
-    const push = (p.md < -30 ? 1 : 0) + (inPain(p) ? 1 : 0) + (p.drink >= 1 ? 1 : 0);
+    const push = (p.md < -30 ? 1 : 0) + (inPain(p) ? 1 : 0) + (p.drink >= 1 ? 1 : 0) + (ST.sore(p) ? 1 : 0); // (S16-A: pain over 50)
     const pull = (sp && !sp.d && p.r[sp.id] && p.r[sp.id][0] > 50 ? 1 : 0) + (kidsHome(p) ? 1 : 0);
     const root = okE(T, w.pills) ? w.pills : -1;
     // Someone close notices, once a month at most: the doctor, the pastor, or an afternoon away from it.

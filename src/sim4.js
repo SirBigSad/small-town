@@ -19,7 +19,7 @@
   D.COND = { back: 'A bad back', sugar: 'Diabetes', bp: 'High blood pressure', arth: 'Arthritis', knees: 'Bad knees', ears: 'Going deaf', mem: 'Memory fading', heart: 'A weak heart', lungs: 'Bad lungs', hand: 'A hand that never healed right', arm: 'A broken arm', low: 'A low stretch' };
   const CONDSAY = { sugar: '{0} was told to watch the sugar.', bp: '{0} was told to cut out salt and worry. One of those is possible.', ears: '{0} has started saying “what?” to everything.',
     back: '{0}’s back went out again.', heart: '{0} came home from the doctor with pills for the heart and was told to take it easy.', lungs: '{0} has a cough that won’t quit. The doctor listened a long time.' };
-  const CONDS = [{ k: 'back', from: 35, rate: 0.0005, ok: (p) => p.job && (p.job.pl === ST.T.millId || ST.T.L[p.job.pl].k === 'farm') }, { k: 'sugar', from: 45, rate: 0.00022 }, { k: 'bp', from: 45, rate: 0.0003 }, { k: 'arth', from: 55, rate: 0.00045 }, { k: 'knees', from: 50, rate: 0.00028 }, { k: 'ears', from: 68, rate: 0.0007 }, { k: 'mem', from: 74, rate: 0.00075 }, { k: 'heart', from: 55, rate: 0.00022, mul: (p) => 1 + p.drink * 0.5 }, { k: 'lungs', from: 45, rate: 0.0003, ok: (p) => p.job && p.job.pl === ST.T.millId && ST.C.day - p.job.since > 5400 }, { k: 'hand', from: 19, rate: 0.00022, ok: (p) => p.job && !p.stk && p.job.pl === ST.T.millId && (p.job.role === 'line worker' || p.job.role === 'machinist') }];
+  const CONDS = [{ k: 'back', from: 35, rate: 0.0005, ok: (p) => p.job && (p.job.pl === ST.T.millId || ST.T.L[p.job.pl].k === 'farm') }, { k: 'sugar', from: 45, rate: 0.00022, mul: (p) => ST.bodyRisk(p) }, { k: 'bp', from: 45, rate: 0.0003 }, { k: 'arth', from: 55, rate: 0.00045 }, { k: 'knees', from: 50, rate: 0.00028 }, { k: 'ears', from: 68, rate: 0.0007 }, { k: 'mem', from: 74, rate: 0.00075 }, { k: 'heart', from: 55, rate: 0.00022, mul: (p) => (1 + p.drink * 0.5) * ST.bodyRisk(p) }, { k: 'lungs', from: 45, rate: 0.0003, ok: (p) => p.job && p.job.pl === ST.T.millId && ST.C.day - p.job.since > 5400 }, { k: 'hand', from: 19, rate: 0.00022, mul: (p) => (ST.tired(p) ? 1.3 : 1), ok: (p) => p.job && !p.stk && p.job.pl === ST.T.millId && (p.job.role === 'line worker' || p.job.role === 'machinist') }];
   D.TRUCKS = ['Ford', 'Chevy', 'Dodge', 'GMC', 'Jeep', 'Buick', 'Olds', 'Plymouth'];
   // Makes that stopped being made: a newer one of that make is the one that took its place (S6 review: "a black '23 Olds").
   // Pure; the screens read it too, for trucks bought before this.
@@ -305,7 +305,7 @@
     return { inc: inc, got: got, out: out, spend: spend, heat: heat, fuel: fuel, med: med, fix: fix, drinkers: drinkers, cut: cut, j2: j2, bank: bank, mort: mb ? bk.mort : 0, miss: bk ? bk.miss : 0, m0: h.mort, rent: rent, lord: lord, rb: rent && !lord ? 1 : 0 };
   };
   X.hasCond = (p, k) => { const a = p.hc; if (!a) return false; for (let i = 0; i < a.length; i++) if (a[i][0] === k) return true; return false; };
-  X.risk = (p) => { if (!p.hc || !p.hc.length) return 1; let m = 1; p.hc.forEach((c) => { m += c[0] === 'heart' ? 0.6 : c[0] === 'lungs' ? 0.4 : c[0] === 'sugar' ? 0.2 : c[0] === 'bp' ? 0.15 : c[0] === 'mem' && c[2] >= 3 ? 0.6 : 0; }); return m; };
+  X.risk = (p) => { if (!p.hc || !p.hc.length) return 1; let m = 1; const bf = ST.bodyRisk(p); /* (a big or a worn-out body, S16-A) */ p.hc.forEach((c) => { m += c[0] === 'heart' ? 0.6 * bf : c[0] === 'lungs' ? 0.4 : c[0] === 'sugar' ? 0.2 * bf : c[0] === 'bp' ? 0.15 : c[0] === 'mem' && c[2] >= 3 ? 0.6 : 0; }); return m; };
   X.skillWord = (p, k) => { const v = p.hb[k], T = ST.T; if (v >= 78) { let best = true; for (let i = 0; i < T.live.length; i++) { const o = T.P[T.live[i]]; if (o !== p && o.hb && o.hb[k] > v) { best = false; break; } } if (best) return 'best in town'; } return v < 28 ? 'learning' : v < 52 ? 'decent' : v < 76 ? 'good' : 'very good'; };
   X.value = (l) => Math.round(38000 * (0.45 + (l.cd == null ? 60 : l.cd) / 110) * (l.st === 'Maple St' ? 1.15 : l.z === 'creek' ? (ST.T.flags.levee ? 0.9 : 0.75) : l.st === 'Ridge Rd' || l.st === 'Sunset Dr' || l.st === 'Orchard Ln' ? 1.2 : 1) * (ST.T.hv || 1) * (ST.valueF ? ST.valueF(l) : 1) / 500) * 500; // (S3-C: its marks and its street, sim7.js)
   // A favor owed. The good turn itself (an event, if one was written down) is kept, so it can be named when called in.
@@ -413,7 +413,7 @@
         // illness it leads to can name it. Old saves' conditions have none.
         const c0 = [d.k, C.day]; hc.push(c0);
         if (d.k === 'hand') {
-          const e = ev('hurt', [p.id], { m: 2, p: T.millId, f: -2 }); c0[2] = 0; c0[3] = e; if (!p.nk && ch(0.35)) p.nk = 'Lefty';
+          const hz = [], hx = {}; ST.tiredMark(p, hz, hx); const e = ev('hurt', [p.id], { m: 2, p: T.millId, c: hz, x: hx, f: -2 }); c0[2] = 0; c0[3] = e; if (!p.nk && ch(0.35)) p.nk = 'Lefty';
           if (ch(0.35)) { const u = ev('unfit', [p.id], { m: 2, c: [e], p: T.millId, f: -2 }); ST.unhire(p); p.st = 'jobless'; p.jl = C.day; p.why.jobless = u; p.mv = clamp((p.mv || 0) - 30, -100, 100); }
           X.pillStart(p, e); // pain pills for the hand (S2-C, R43)
         } else if (d.k === 'mem') { const e = ev('fading', [p.id], { m: 2, f: -2 }); c0[2] = 1; c0[3] = e; p.kids.map(P).forEach((k) => { if (!k.d) ST.mem(k, e, -2); }); }

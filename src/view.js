@@ -774,7 +774,7 @@
     const af = ST.aftOf ? ST.aftOf(b, day) : '';
     if (!told && af && a.hh !== b.hh && ra[0] > -10 && ST.hash(a.id, b.id, seed + 31) < 0.35) {
       const AFTQ = { wed: [['How’s married life?', 'Ask me in a year.'], ['How’s married life?', 'Good. Real good.'], ['How’s married life?', 'We still haven’t had a fight. Give it time.']],
-        baby: [['Getting any sleep?', 'What’s sleep?'], ['How’s the baby?', 'Loud. Perfect. Loud.'], ['You look tired.', 'Three in the morning, every morning.']],
+        baby: [['Getting any sleep?', ST.tired(b) ? 'What’s sleep?' : 'More than last month.'], ['How’s the baby?', 'Loud. Perfect. Loud.'], ['You look tired.', 'Three in the morning, every morning.']],
         job: [['How’s the new job?', 'It’s work. I’ll take it.'], ['I heard you’re working again.', 'Feels good to have somewhere to be.']],
         laid: [['Anything turn up?', 'Not yet. I keep looking.'], ['Hanging in there?', 'Trying to. The bills don’t stop.']],
         ret: [['How’s retirement treating you?', 'The days are long. Ask me in the spring.'], ['Don’t miss the place?', 'I miss the people. Not the place.'], ['What do you do all day now?', 'Same as before. Slower.']],
