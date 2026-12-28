@@ -264,28 +264,31 @@
     dream: ['a firefighter', 'a teacher', 'a doctor', 'a vet', 'a cowboy', 'an astronaut', 'a nurse', 'a baseball player', 'a truck driver', 'the mayor', 'a farmer', 'a singer', 'a police officer', 'a pilot'],
     toy: ['a stuffed rabbit', 'the bath', 'being carried', 'a wooden spoon', 'the dog', 'a blanket that goes everywhere']
   };
-  // Songs by the year they were on the radio, for the song from the year someone turned 16 (ST.lt 'song'). After the last
+  // Songs by the year they were on the radio, for the song from the year someone turned 16 (ST.lt 'song'). Every one of them
+  // is made up: no real song is named anywhere in the town. After the last
   // year there is no song for them (nothing is made up for years still to come).
-  D.SONGS = [[1902, 'Bill Bailey'], [1903, 'In the Good Old Summertime'], [1908, 'Take Me Out to the Ball Game'], [1908, 'Shine On, Harvest Moon'], [1909, 'By the Light of the Silvery Moon'],
-    [1910, 'Let Me Call You Sweetheart'], [1910, 'Down by the Old Mill Stream'], [1911, 'Alexander’s Ragtime Band'], [1914, 'It’s a Long Way to Tipperary'], [1915, 'Pack Up Your Troubles'],
-    [1917, 'Over There'], [1918, 'Till We Meet Again'], [1919, 'Swanee'], [1921, 'Ain’t We Got Fun'], [1921, 'April Showers'], [1922, 'Toot, Toot, Tootsie'],
-    [1923, 'Yes! We Have No Bananas'], [1926, 'Bye Bye Blackbird'], [1927, 'Ain’t She Sweet'], [1927, 'Ol’ Man River'], [1928, 'Makin’ Whoopee'], [1929, 'Singin’ in the Rain'],
-    [1930, 'Georgia on My Mind'], [1931, 'Minnie the Moocher'], [1932, 'Brother, Can You Spare a Dime?'], [1933, 'Stormy Weather'], [1935, 'Cheek to Cheek'], [1936, 'Pennies from Heaven'],
-    [1937, 'Sing, Sing, Sing'], [1939, 'In the Mood'], [1939, 'Over the Rainbow'], [1941, 'Chattanooga Choo Choo'], [1941, 'Boogie Woogie Bugle Boy'], [1942, 'White Christmas'],
-    [1942, 'Don’t Sit Under the Apple Tree'], [1944, 'Swinging on a Star'], [1945, 'Sentimental Journey'], [1945, 'Let It Snow'], [1948, 'Buttons and Bows'], [1949, 'Rudolph the Red-Nosed Reindeer'],
-    [1950, 'Goodnight, Irene'], [1950, 'Tennessee Waltz'], [1952, 'Jambalaya'], [1953, 'Your Cheatin’ Heart'], [1954, 'Rock Around the Clock'], [1956, 'Heartbreak Hotel'],
-    [1956, 'Blue Suede Shoes'], [1957, 'Peggy Sue'], [1957, 'Great Balls of Fire'], [1958, 'Johnny B. Goode'], [1959, 'Mack the Knife'], [1960, 'The Twist'], [1961, 'Stand by Me'],
-    [1962, 'Crazy'], [1963, 'Be My Baby'], [1964, 'I Want to Hold Your Hand'], [1965, 'My Girl'], [1965, 'Satisfaction'], [1966, 'Good Vibrations'], [1967, 'Respect'], [1968, 'Hey Jude'],
-    [1969, 'Proud Mary'], [1970, 'Bridge over Troubled Water'], [1971, 'American Pie'], [1971, 'Take Me Home, Country Roads'], [1972, 'Superstition'], [1973, 'Piano Man'],
-    [1974, 'Jolene'], [1975, 'Born to Run'], [1975, 'Bohemian Rhapsody'], [1977, 'Hotel California'], [1977, 'Stayin’ Alive'], [1978, 'Dreams'], [1979, 'Sweet Home Alabama'],
-    [1980, 'Another One Bites the Dust'], [1980, '9 to 5'], [1981, 'Jessie’s Girl'], [1981, 'Don’t Stop Believin’'], [1983, 'Billie Jean'], [1984, 'Jump'], [1985, 'Take On Me'],
-    [1986, 'Livin’ on a Prayer'], [1987, 'With or Without You'], [1988, 'Sweet Child o’ Mine'], [1989, 'Like a Prayer'], [1990, 'Friends in Low Places'], [1991, 'Smells Like Teen Spirit'],
-    [1992, 'Achy Breaky Heart'], [1992, 'I Will Always Love You'], [1994, 'I Swear'], [1995, 'Wonderwall'], [1996, 'Macarena'], [1997, 'My Heart Will Go On'], [1998, 'Baby One More Time'],
-    [1999, 'Smooth'], [2000, 'Breathe'], [2001, 'Hanging by a Moment'], [2002, 'Complicated'], [2003, 'Hey Ya!'], [2003, 'Crazy in Love'], [2004, 'Mr. Brightside'], [2005, 'Before He Cheats'],
-    [2006, 'Hips Don’t Lie'], [2007, 'Umbrella'], [2008, 'Viva la Vida'], [2009, 'I Gotta Feeling'], [2010, 'Rolling in the Deep'], [2012, 'Call Me Maybe'], [2013, 'Wagon Wheel'],
-    [2013, 'Happy'], [2014, 'Uptown Funk'], [2015, 'Hello'], [2017, 'Shape of You'], [2017, 'Despacito'], [2018, 'Shallow'], [2019, 'Old Town Road'], [2020, 'Blinding Lights'],
-    [2021, 'drivers license'], [2022, 'As It Was'], [2022, 'Anti-Hero'], [2023, 'Flowers'], [2023, 'Last Night'], [2023, 'Vampire'], [2024, 'Espresso'],
-    [2024, 'A Bar Song (Tipsy)'], [2024, 'Too Sweet'], [2024, 'Birds of a Feather'], [2024, 'Lose Control'], [2025, 'Die with a Smile'], [2025, 'Ordinary'], [2025, 'Luther']];
+  D.SONGS = [[1902, 'Nora by the Garden Gate'], [1903, 'The Band Played Till the Rain Came'], [1908, 'Save Me a Seat by Third Base'], [1908, 'Lantern on the Hay Wagon'], [1909, 'Moon Over Miller’s Pond'], [1910, 'Sweetheart, Mind the Step'],
+    [1910, 'The Old Grist Mill Waltz'], [1911, 'Professor Tuttle’s Rag'], [1914, 'Nine Long Miles to Maggie'], [1915, 'Button Up Your Coat, Billy'], [1917, 'We’ll Be Back by Harvest'], [1918, 'Leave the Porch Lamp Burning'],
+    [1919, 'My Savannah Steamboat Gal'], [1921, 'Haven’t Got a Nickel, Don’t I Look Grand'], [1921, 'Rain on My Straw Hat'], [1922, 'So Long, Trolley Car'], [1923, 'We’re Fresh Out of Pickles'], [1926, 'Hey There, Mister Crow'],
+    [1927, 'Look at Lulu Dance'], [1927, 'Muddy Water Moving'], [1928, 'Who Taught You to Kiss Like That?'], [1929, 'Jumping Puddles with You'], [1930, 'Carolina Kitchen Window'], [1931, 'Cousin Moe’s Basement Stomp'],
+    [1932, 'Mister, Is There Any Work Today?'], [1933, 'Gray Sky Over Tulsa'], [1935, 'Shoulder to Shoulder on the Dance Floor'], [1936, 'A Pocketful of Buttons'], [1937, 'Stomp, Clap, Holler'], [1939, 'Quarter Past Midnight Swing'],
+    [1939, 'Somewhere Past the Water Tower'], [1941, 'The 8:15 to Topeka'], [1941, 'Corporal Jitterbug'], [1942, 'Snow on the Mailbox'], [1942, 'Don’t Dance with the Milkman'], [1944, 'Hitch Your Wagon, Honey'],
+    [1945, 'Every Station Between Here and You'], [1945, 'Let’s Stay In, It’s Coming Down'], [1948, 'Gingham and Lace'], [1949, 'Barnaby the Christmas Mule'], [1950, 'Good Night, Loretta'], [1950, 'The Last Waltz in Paducah'],
+    [1952, 'Crawfish on the Stove'], [1953, 'You Never Could Lie, Darling'], [1954, 'Jump Till the Jukebox Quits'], [1956, 'Lonesome Motor Court'], [1956, 'Stay Off My New Shoes'], [1957, 'Betty Lou, Pick Up the Phone'],
+    [1957, 'My Piano’s on Fire'], [1958, 'Little Donnie Plays Guitar'], [1959, 'Sharkskin Suit'], [1960, 'Do the Hinge'], [1961, 'Don’t You Walk Off Now'], [1962, 'Fool Enough to Call'],
+    [1963, 'Say You’ll Go Steady'], [1964, 'She Waved at Me'], [1965, 'Girl in the Yellow Raincoat'], [1965, 'Nothing on the Radio'], [1966, 'Salt Water Summer'], [1967, 'Mind Your Manners, Baby'],
+    [1968, 'Cheer Up, Stu'], [1969, 'Riverboat Nellie'], [1970, 'When the Water’s High'], [1971, 'The Day the Station Signed Off'], [1971, 'Gravel Road Back to Mama'], [1972, 'Thirteen Black Cats'],
+    [1973, 'Last Call at Eddie’s'], [1974, 'Please, Charlene'], [1975, 'Two-Lane Getaway'], [1975, 'Opera for a Boy in Trouble'], [1977, 'The Desert Motel'], [1977, 'Strut Like You Mean It'],
+    [1978, 'Silver Rain on Second Street'], [1979, 'Gulf Coast Sunday'], [1980, 'Down Goes Another'], [1980, 'Punch the Clock Again'], [1981, 'Ricky’s Got a Girl'], [1981, 'Hold On, Harvey'],
+    [1983, 'Tell Her It Wasn’t Me'], [1984, 'Leap!'], [1985, 'Run Away with Me, Karen'], [1986, 'Halfway to Payday'], [1987, 'Can’t Stay, Can’t Go'], [1988, 'Blue-Eyed July'],
+    [1989, 'Candles and Neon'], [1990, 'Wrong Boots for the Party'], [1991, 'Flannel Shirt Anthem'], [1992, 'My Boot-Scuffed Heart'], [1992, 'I’ll Still Be Yours in Spring'], [1994, 'Cross My Heart, Marie'],
+    [1995, 'Window Seat Blues'], [1996, 'The Hip-Shake Song'], [1997, 'The Ship and the Shore'], [1998, 'One Last Slow Dance'], [1999, 'Easy Like August'], [2000, 'Catch Your Breath'],
+    [2001, 'Dangling by a Thread, Baby'], [2002, 'Why’d You Get So Strange?'], [2003, 'Shake It Like a Rug'], [2003, 'Dizzy Over You'], [2004, 'Jealous in the Parking Lot'], [2005, 'She Keyed His Truck'],
+    [2006, 'The Truth Is in the Dancing'], [2007, 'Share My Raincoat'], [2008, 'Long Live the Drummer'], [2009, 'Tonight Is Ours, Probably'], [2010, 'Down to the Bottom of Us'], [2012, 'Here’s My Number, I Guess'],
+    [2013, 'Hitching South to Raleigh'], [2013, 'Clap If You’re Smiling'], [2014, 'Midtown Strut'], [2015, 'Me Again, Calling'], [2017, 'Dancing with Your Shadow'], [2017, 'Slowly, Slowly'],
+    [2018, 'Too Far Out to Stand'], [2019, 'Horse in the Back Lot'], [2020, 'Headlights on the Highway'], [2021, 'Passed My Road Test'], [2022, 'Not the Same House'], [2022, 'I’m the Trouble Here'],
+    [2023, 'Bought My Own Roses'], [2023, 'What I Did Saturday'], [2023, 'Bit Me Twice'], [2024, 'Double Shot, No Sugar'], [2024, 'Everybody’s at the Tavern'], [2024, 'Sweeter Than That'],
+    [2024, 'Two Crows on a Wire'], [2024, 'Lost My Grip on You'], [2025, 'Goodbye with a Grin'], [2025, 'Nothing Fancy'], [2025, 'Twelve Strings']];
   D.COMMUTE = [['the warehouse', 0], ['the plant', 0], ['the hospital', 0], ['the distribution center', 1995], ['a call center', 1990], ['the county garage', 0], ['the feed mill', 0], ['a body shop', 0], ['the parcel depot', 2013]];
   D.ISSUES = {
     stoplight: 'a stoplight at Main and Church', levy: 'the school levy', taxbreak: 'a tax break for the mill', curfew: 'a curfew for teenagers', levee: 'a levee along the creek',
@@ -464,11 +467,11 @@
   D.DMO = [1.16, 1.10, 1.07, 0.97, 0.94, 0.91, 0.91, 0.90, 0.91, 0.98, 1.05, 1.10];
   // S8-B (D42): what sweeps the school, [from, to, what every kid is doing, its short name, a word or a thing].
   D.CRAZES = [
-    [1900, 1974, 'playing marbles', 'marbles'], [1957, 1972, 'swinging a hula hoop', 'hula hoops'], [1960, 1966, 'doing the Twist', 'the Twist'], [1964, 1970, 'trying to grow a Beatles haircut', 'Beatles haircuts'],
+    [1900, 1974, 'playing marbles', 'marbles'], [1957, 1972, 'swinging a hula hoop', 'hula hoops'], [1960, 1966, 'doing the twist', 'the twist'], [1964, 1970, 'trying to grow a mop-top haircut', 'mop-top haircuts'],
     [1966, 1978, 'folding paper footballs', 'paper footballs'], [1968, 1975, 'clacking those glass balls on a string', 'clackers'], [1973, 1983, 'trading baseball cards at recess', 'baseball cards'], [1975, 1977, 'carrying a pet rock', 'pet rocks'],
-    [1974, 1982, 'saying “dyn-o-mite”', '“dyn-o-mite”'], [1978, 1984, 'wearing roller skates everywhere', 'roller skates'], [1980, 1984, 'twisting one of those puzzle cubes', 'puzzle cubes'], [1983, 1987, 'practicing the moonwalk in the hall', 'the moonwalk'],
+    [1974, 1982, 'calling everything “dynamite”', '“dynamite”'], [1978, 1984, 'wearing roller skates everywhere', 'roller skates'], [1980, 1984, 'twisting one of those puzzle cubes', 'puzzle cubes'], [1983, 1987, 'practicing the moonwalk in the hall', 'the moonwalk'],
     [1983, 1990, 'wearing friendship pins on their shoes', 'friendship pins'], [1986, 1992, 'snapping slap bracelets', 'slap bracelets'], [1989, 1993, 'ending every sentence with “not”', '“not”'], [1993, 1997, 'trading pogs', 'pogs'],
-    [1995, 1998, 'doing the Macarena', 'the Macarena'], [1996, 2000, 'keeping a pocket pet alive', 'pocket pets'], [1998, 2003, 'trading monster cards', 'monster cards'], [1998, 2004, 'throwing a yo-yo', 'yo-yos'],
+    [1995, 1998, 'doing the same line dance at every party', 'the line dance'], [1996, 2000, 'keeping a pocket pet alive', 'pocket pets'], [1998, 2003, 'trading monster cards', 'monster cards'], [1998, 2004, 'throwing a yo-yo', 'yo-yos'],
     [2003, 2008, 'wearing rubber wristbands', 'rubber wristbands'], [2005, 2012, 'dueling with pencils', 'pencil fighting'], [2008, 2011, 'trading rubber bands shaped like animals', 'animal bands'], [2010, 2014, 'planking on everything', 'planking'],
     [2013, 2016, 'making rubber band bracelets', 'loom bracelets'], [2014, 2018, 'flipping water bottles', 'bottle flipping'], [2017, 2018, 'spinning a fidget spinner', 'fidget spinners'], [2016, 2024, 'making slime', 'slime'],
     [2018, 2028, 'doing the same dance into a phone', 'the phone dance'], [2023, 2040, 'trading stickers', 'stickers'], [2027, 2060, 'playing marbles again', 'marbles'], [2029, 9999, 'folding paper footballs', 'paper footballs'], [2031, 9999, 'throwing a yo-yo', 'yo-yos']];
