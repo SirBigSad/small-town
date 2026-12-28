@@ -74,7 +74,7 @@
   const firstJob = (T, e) => { for (let i = T.E.length - 1; i >= 0; i--) { const x = T.E[i]; if (x.i < e.i && (x.k === 'hired' || x.k === 'retired' || x.k === 'promoted') && x.w[0] === e.w[0]) return false; } return ST.age(ST.P(e.w[0]), e.d) <= 30; };
   // Why an alert would be sent for this event, or null. { who: the followed person it is about, pre: words before the event }
   // The end of an animal you follow, and what comes before it (S13-B, D44): it slows down or falls sick, it dies, or it has to find another home.
-  const ANK = { failing: 1, diedold: 1, putdown: 1, hitbycar: 1 }, ANPET = { took: 1, shelter: 1, loose: 1, sold: 1 };
+  const ANK = { rehomed: 1, failing: 1, diedold: 1, putdown: 1, hitbycar: 1 }, ANPET = { took: 1, shelter: 1, loose: 1, sold: 1 };
   const SHOPA = { closed: 1, burglary: 1, theft: 1, fire: 1, death: 1 };
   TIME.alertFor = (e, T, fol, off) => {
     off = off || {};

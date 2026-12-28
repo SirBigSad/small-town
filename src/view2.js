@@ -114,7 +114,7 @@
   // An animal, with where it came from: "Duke, 9, yellow lab mix, the stray from the blizzard of 2029".
   ST.petFrom = (x) => {
     const by = x.by != null && x.by >= 0 && P(x.by) ? P(x.by).fn : '', y = x.g ? ST.year(x.g) : 0;
-    return { blizzard: 'the stray from the blizzard' + (y ? ' of ' + y : ''), litter: 'from the ' + (x.f ? x.f + ' ' : '') + 'litter' + (y ? ', ' + y : ''), shelter: 'from the shelter in Milford' + (y ? ', ' + y : ''), porch: 'came to the porch' + (y ? ' in ' + y : '') + ' and stayed', gift: 'a Christmas present' + (y ? ', ' + y : '') + (by ? ' for ' + by : ''), stray: 'a stray ' + (by || 'one of them') + ' brought home' + (y ? ' in ' + y : ''), bought: 'bought ' + (x.k === 'horse' ? 'at the sale' : 'from a breeder') + ' in Milford' + (y ? ', ' + y : ''), came: 'came to town with ' + (by || 'the family') + (y ? ' in ' + y : '') }[x.w] || '';
+    return { blizzard: 'the stray from the blizzard' + (y ? ' of ' + y : ''), litter: 'from ' + (x.f ? 'the ' + x.f + ' litter' : 'a farm litter') + (y ? ', ' + y : ''), shelter: 'from the shelter in Milford' + (y ? ', ' + y : ''), porch: 'came to the porch' + (y ? ' in ' + y : '') + ' and stayed', gift: 'a Christmas present' + (y ? ', ' + y : '') + (by ? ' for ' + by : ''), stray: 'a stray ' + (by || 'one of them') + ' brought home' + (y ? ' in ' + y : ''), bought: 'bought ' + (x.k === 'horse' ? 'at the sale' : 'from a breeder') + ' in Milford' + (y ? ', ' + y : ''), born: 'born at home' + (x.b ? ', ' + ST.year(x.b) : ''), came: 'came to town with ' + (by || 'the family') + (y ? ' in ' + y : '') }[x.w] || '';
   };
   ST.petLine = (x) => { const how = ST.petFrom(x); return x.n + ', ' + (ST.animalAge(x) < 1 ? 'a ' + ST.animalKind(x) : ST.animalAge(x)) + ', ' + ST.breedW(x) + (how ? ', ' + how : ''); };
   // How they came, who took them in, and who took it hardest when they died.
@@ -144,6 +144,24 @@
     foundgrave: (e, F) => { const x = e.x; return F.p(e.w[0]) + ' found a little wood cross ' + ['under the lilac', 'by the back fence', 'under the clothesline'][x.v || 0] + ': ' + x.n + (x.y0 === x.y1 ? ', ' + x.y0 : ', ' + x.y0 + ' to ' + x.y1) + '.'; },
     pining: (e, F) => { const x = e.x, q = P(e.w[0]), at = x.a === 'horse' ? 'waits at the gate' : x.a === 'cat' ? 'sits in the window' : 'goes to the window'; return (x.dead ? F.p(e.w[0]) + ' has been dead ' + agoW(x.d) : x.d ? F.p(e.w[0]) + ' has been gone ' + agoW(x.d) : F.p(e.w[0]) + ' is gone') + '. ' + x.n + (x.a === 'horse' ? ', the horse,' : ', the ' + x.a + ',') + ' still ' + at + (x.hr >= 0 ? ' at ' + ST.clock(x.hr) : ' every evening') + ', waiting for ' + ST.pro(q, 'him') + '.'; }
   });
+  // Litters, and who gets the dog (S18-A, D52, D54). A pup of a dog's, a kitten of a cat's.
+  const PUPS = (k, n) => (k === 'cat' ? 'kitten' : 'pup') + (n === 1 ? '' : 's'), numS = (n) => ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten'][n] || String(n); ST.PUPS = PUPS; ST.numS = numS;
+  // Why it had to find another home, said about whoever it lived with: F.f of them, and what happened.
+  const WHYH = { death: 'died', jail: 'went to jail', home: 'moved into the nursing home', college: 'went off to college', service: 'joined the service', left: 'left town' };
+  Object.assign(TXT, {
+    litter: (e, F) => { const x = e.x, own = x.fw != null && x.fw >= 0 && P(x.fw) ? F.f(x.fw) + '’s ' + x.a : ''; return F.p(e.w[0]) + '’s ' + x.a + ', ' + x.n + ', had ' + numS(x.c) + ' ' + PUPS(x.a, x.c) + '. ' + (x.fa >= 0 ? 'The father is ' + (x.fh ? (x.f || 'a stray') + ', from the same house' : x.f ? x.f + (own ? ', ' + own : '') : 'a stray') + '.' : 'Nobody saw the father.'); },
+    pupto: (e, F) => { const x = e.x; return F.p(e.w[0]) + (x.keep ? ' kept' : ' took') + ' one of ' + x.m + '’s ' + PUPS(x.a, 2) + ' and named ' + ST.apro(x, 'him') + ' ' + x.n + '.'; },
+    pupsgone: (e, F) => { const x = e.x; return F.p(e.w[0]) + ' drowned ' + (x.c === 1 ? 'the last of ' + x.n + '’s ' + PUPS(x.a, 2) : numS(x.c) + ' of ' + x.n + '’s ' + PUPS(x.a, 2)) + '. Nobody asked where they went.'; },
+    rehomed: (e, F) => {
+      const x = e.x, a = x.n + ', the ' + x.a + ',', He = ST.apro(x, 'He'), o = e.w[e.w.length - 1], two = x.why === 'divorce' ? ' when ' + F.p(e.w[0]) + ' and ' + F.p(e.w[1]) + ' divorced. ' : x.why === 'apart' ? ' when ' + F.p(e.w[0]) + ' and ' + F.p(e.w[1]) + ' split up. ' : '';
+      if (two) return a + (x.to === 'gone' ? ' left town' : ' got a new home') + two + F.f(e.w[0]) + ' took ' + ST.apro(x, 'him') + '.';
+      const why = ' when ' + F.p(o) + ' ' + (WHYH[x.why] || WHYH.left) + '.';
+      return x.to === 'home' ? a + ' went to ' + F.p(e.w[0]) + why : x.to === 'shelter' ? a + ' went to the shelter in Milford' + why + ' Nobody here could take ' + ST.apro(x, 'him') + '.' : 'Nobody took ' + x.n + ', the ' + x.a + ',' + why + ' ' + He + ' was seen out by the road, on ' + ST.apro(x, 'his') + ' own.';
+    },
+    walkedback: (e, F) => { const x = e.x; return x.n + ', ' + F.p(e.w[0]) + '’s ' + x.a + ', ' + (x.t === 1 ? 'walked back to the old house on ' + x.st + '.' : 'turned up at the old house on ' + x.st + ' again.') + (e.w.length > 1 ? ' ' + F.f(e.w[1]) + [' gave {h} some water and called.', ' found {h} asleep on the porch.', ' drove {h} home.', ' let {h} sleep by the door till morning.'][((x.t || 1) - 1) % 4].replace('{h}', ST.apro(x, 'him')) : x.e ? ' Nobody lives there now.' : ''); }
+  });
+  Object.assign(CAT, { litter: 'family', pupto: 'family', pupsgone: 'trouble', rehomed: 'family', walkedback: 'family' });
+  ST.TXTSOFT.pupsgone = (e, F) => F.p(e.w[0]) + ' got rid of ' + e.x.n + '’s ' + PUPS(e.x.a, 2) + '. Nobody asked where they went.';
   // The walk (D46), an animal that helped, and the dog that knows (D47), and a cat with two homes (D49): S13-C.
   Object.assign(TXT, {
     walkfriends: (e, F) => { const x = e.x; return F.p(e.w[0]) + ' and ' + F.p(e.w[1]) + ' have nothing in common but a ' + ST.clock(x.hr) + ' walk. ' + (x.n === x.n2 ? 'Two dogs, both named ' + x.n + ',' : x.n + ' and ' + x.n2) + ' saw to the rest.'; },
@@ -207,10 +225,13 @@
   Object.assign(CAT, { quitsmoking: 'family', smokedagain: 'family', shutoff: 'money', toolate: 'loss' });
   { const c16 = ST.cat; ST.cat = (e) => (e.k === 'noticed2' && e.x && (e.x.k === 'thin' || e.x.k === 'cough' || e.x.k === 'limp' || e.x.k === 'drink') ? 'gossip' : c16(e)); }
   // Old kinds, with the new things they can say.
+  // Who got the animal that mattered most, when two part (S18-A, D54; e.x.pt from ST.anSplit).
+  const oldSep = TXT.separated, gotPet = (e, F) => { const g = e.x && e.x.pt, a = g ? ST.animal(g[0]) : null; return a && a.n && P(g[1]) ? ' ' + F.f(g[1]) + ' got ' + a.n + ', the ' + a.k + '.' : ''; };
   const oldOrph = TXT.orphans, oldDiv = TXT.divorce, oldLeft = TXT.left, oldRel = TXT.released;
   Object.assign(TXT, {
     orphans: (e, F, T) => (e.x && e.x.par ? list(e.w.slice(0, -1).map(F.f)) + ' went to live with their ' + (P(e.w[e.w.length - 1]).sex === 'm' ? 'father, ' : 'mother, ') + F.p(e.w[e.w.length - 1]) + '.' : oldOrph(e, F, T)),
-    divorce: (e, F, T) => (e.x.k === 'letter' ? F.p(e.w[0]) + ' and ' + F.p(e.w[1]) + ' divorced by letter' + (e.x.yrs > 0 ? ' after ' + e.x.yrs + (e.x.yrs === 1 ? ' year' : ' years') + ' married' : '') + '.' : oldDiv(e, F, T) + (e.x.k === 'jail' ? ' One of them was in jail.' : '')),
+    divorce: (e, F, T) => (e.x.k === 'letter' ? F.p(e.w[0]) + ' and ' + F.p(e.w[1]) + ' divorced by letter' + (e.x.yrs > 0 ? ' after ' + e.x.yrs + (e.x.yrs === 1 ? ' year' : ' years') + ' married' : '') + '.' : oldDiv(e, F, T) + (e.x.k === 'jail' ? ' One of them was in jail.' : '')) + gotPet(e, F),
+    separated: (e, F, T) => oldSep(e, F, T) + gotPet(e, F),
     left: (e, F, T) => oldLeft(e, F, T) + (e.x && e.x.shut && e.w[1] != null ? ' ' + F.f(e.w[1]) + ' would not have ' + him(P(e.w[0])) + ' back.' : ''),
     released: (e, F, T) => (e.x && e.x.to === 'sp' && e.w[1] != null ? F.p(e.w[0]) + ' came home from jail. ' + F.f(e.w[1]) + ' was waiting at the door.' : e.x && e.x.to === 'kin' && e.w[1] != null ? F.p(e.w[0]) + ' got out of jail and moved in with ' + F.p(e.w[1]) + '.' : oldRel(e, F, T))
   });
@@ -718,7 +739,7 @@
   ST.CHN = CHN;
   // Football, fair week, summer jobs, the town's birthdays and the time capsule (S9-B, R59, R60, R62, R65, sim11.js).
   const FAIRW = { steer: 'steer', hog: 'hog', sheep: 'sheep', quilt: 'quilt', garden: 'vegetables', wood: 'woodwork', bake: 'baking' }, POSW = { QB: 'quarterback', RB: 'running back', WR: 'receiver', K: 'kicker', L: 'lineman' };
-  const SUMW = { grocery: 'bagging groceries at', diner: 'washing dishes at', hardware: 'stocking shelves at', feed: 'loading feed at', farm: 'baling hay at', bakery: 'sweeping up at', pizza: 'making boxes at', cafe: 'wiping tables at', alley: 'handing out shoes at', thrift: 'sorting boxes at', florist: 'watering at', pharmacy: 'minding the counter at', dollar: 'stocking shelves at', garage: 'handing over wrenches at', motel: 'folding sheets at', salon: 'sweeping up at' };
+  const SUMW = { grocery: 'bagging groceries at', diner: 'washing dishes at', hardware: 'stocking shelves at', feed: 'loading feed at', farm: 'baling hay at', bakery: 'sweeping up at', pizza: 'making boxes at', cafe: 'wiping tables at', alley: 'handing out shoes at', thrift: 'sorting boxes at', florist: 'watering at', pharmacy: 'minding the counter at', dollar: 'stocking shelves at', garage: 'handing over wrenches at', motel: 'folding sheets at', salon: 'sweeping up at', groomer: 'drying dogs at' };
   // A line for a yearly thing: the next one each year, so no two years running read the same (S9 review).
   const byYear = (e, L, k) => L[(ST.ymd(e.d).y + (k || 0)) % L.length];
   const CHECKW = ['Two dollars went to the church and the rest went to the movies.', 'It paid back a brother, with interest.', 'It went straight into a coffee can under the bed.', 'It went toward a guitar in a shop window.', 'It bought supper for the whole family.', 'It went on a pair of boots.', 'Half of it went in the bank. The other half went on burgers.', 'It bought a tank of gas and a present for a mother.', 'It sat in a drawer for a week, just to be looked at.', 'It was gone by Sunday.'], ENDW = ['The boss shook hands and said to come back next year.', 'There was a cake.', 'It went fast.', 'Nobody dropped anything all week.', 'The apron got folded and handed back.', 'There was a handshake, and a free lunch.', 'Nobody made a speech. There was a little extra in the envelope.', 'The last hour took all day.', 'School starts in a week.', 'Somebody else will have to find the good broom now.'];
@@ -1340,6 +1361,11 @@
     hitbycar: (e) => e.x.n + ' went after a car today, same as always. This time ' + ST.apro(e.x, 'he') + ' caught it. We buried ' + ST.apro(e.x, 'him') + ' out back.',
     foundgrave: (e) => 'Found a little cross out back that says ' + e.x.n + '. I pulled the weeds around it.',
     pining: (e, p) => (e.w[1] === p.id ? e.x.n + ' still waits for ' + (P(e.w[0]) ? P(e.w[0]).fn : 'somebody') + ' at the ' + (e.x.a === 'horse' ? 'gate' : 'window') + '. I don’t know how you tell ' + ST.apro(e.x, 'him') + '.' : ''),
+    litter: (e) => cap(numS(e.x.c)) + ' ' + PUPS(e.x.a, e.x.c) + ', born by the stove at five in the morning. ' + e.x.n + ' looked at me like it was my fault.',
+    pupto: (e, p) => (e.w[0] !== p.id ? 'One of ' + e.x.m + '’s ' + PUPS(e.x.a, 2) + ' went home with ' + nm1(e.w[0]) + ' today. ' + e.x.m + ' looked for ' + ST.apro(e.x, 'him') + ' all evening.' : e.x.keep ? 'We’re keeping one. I said we wouldn’t. ' + ST.apro(e.x, 'His') + ' name is ' + e.x.n + '.' : 'Went to look at ' + e.x.m + '’s ' + PUPS(e.x.a, 2) + '. Only to look. ' + e.x.n + ' is asleep in my hat.'),
+    pupsgone: () => 'Did what my father did with them. I didn’t sleep.',
+    rehomed: (e, p) => (e.w[0] === p.id ? (e.x.to === 'home' && e.x.why !== 'divorce' && e.x.why !== 'apart' ? 'Brought ' + e.x.n + ' home with me. Somebody had to. ' + ST.apro(e.x, 'He') + ' slept by the door.' : e.x.to === 'home' || e.x.to === 'gone' ? 'I got ' + e.x.n + '. I would have given up the rest of it for that.' : '') : e.x.why === 'divorce' || e.x.why === 'apart' ? 'It’s quiet without ' + e.x.n + '. I still step over where ' + ST.apro(e.x, 'he') + ' slept.' : ''),
+    walkedback: (e, p) => (e.w[0] === p.id ? e.x.n + ' went back to the old house again. I know how ' + ST.apro(e.x, 'he') + ' feels.' : e.x.n + ' was on the porch again this morning. ' + ST.apro(e.x, 'He') + ' looked past me, into the house.'),
     walkfriends: (e, p, o) => 'Walked with ' + (o ? o.fn : 'somebody') + ' again. The dogs have it worked out between them. So do we, about.',
     tippedback: (e) => 'Came home and there was nobody at the door. I don’t have it in me again.',
     noticed2: (e, p) => (e.w[0] !== p.id ? '' : e.x.k === 'eye' || e.x.k === 'flinch' ? 'I saw something today I can’t put down. I don’t know yet what I’ll do about it.' : e.x.k !== 'dog' ? (e.x.k === 'thin' ? nm1(e.w[1]) + ' has lost weight. I hope it’s nothing.' : e.x.k === 'cough' ? 'I don’t like the sound of ' + nm1(e.w[1]) + '’s cough.' : e.x.k === 'limp' ? nm1(e.w[1]) + ' is limping. Says it’s nothing.' : nm1(e.w[1]) + ' is drinking too much. Somebody should say something.') : e.x.kid ? 'I told somebody about ' + e.x.n + ' and the porch. I didn’t say the rest. I think they knew.' : 'That dog next door knows something. I can’t stop thinking about it.'),

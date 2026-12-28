@@ -1013,6 +1013,7 @@
     else if (par) { const ph = HH(par); ST.joinHH(out, ph); mine.concat(take).forEach((c) => ST.joinHH(c, ph)); ph.ten += 8; }
     else { const le = ST.leave1(out, whyText, [e], 2); mine.forEach((c) => { c.aw = ST.C.day; c.awWhy = whyText; c.awEv = le; h.m = h.m.filter((x) => x !== c.id); c.hh = -1; if (c.dt >= 0) { P(c.dt).dt = -1; c.dt = -1; } }); ST.movedMore(le, mine.length); ST.relive(); }
     h.ten = Math.max(5, h.ten - 20);
+    ST.anSplit(h, out, keep, e, whyText === 'separated' ? 'apart' : 'divorce'); // (who gets the dog: S18-A, D54, sim15.js)
     return take.length;
   }
   // A cold marriage often comes apart in two steps: one of them moves out first. Months later it ends in a divorce
@@ -1159,13 +1160,13 @@
     // A shop goes on Main St, in an empty storefront nobody lives in.
     let lot = T.L.find((l) => l.z === 'main' && l.biz && l.biz.closed && !l.biz.pub && !l.hh.length) || ST.emptyLot('main'); if (!lot) return;
     const have = {}; T.L.forEach((l) => { if (l.biz && !l.biz.closed) have[l.k] = (have[l.k] || 0) + 1; });
-    const opts = D.NEWBIZ.filter((k) => !have[k] && !beat(T, k)); if (!opts.length) return;
+    const opts = D.NEWBIZ.filter((k) => !have[k] && !beat(T, k) && !(ST.C.y < D.BIZFROM[k])); if (!opts.length) return;
     // A town needs its grocery, its diner and its bar before it needs a florist.
     const need = ['grocery', 'diner', 'bar', 'hardware', 'garage'].filter((k) => !have[k] && !beat(T, k));
     let type = need.length ? need[0] : opts[ri(Math.min(opts.length, 5))];
     const lastK = p.last && T.L[p.last.pl] ? T.L[p.last.pl].k : '';
-    if (D.NEWBIZ.indexOf(lastK) >= 0 && !have[lastK] && !beat(T, lastK)) type = lastK; // their old line of work, if it is a Main St one
-    else if (!need.length && !have.trades && ch(ST.tradesFor(p))) type = 'trades'; // (somebody good with their hands: S15-B, D82, sim17.js)
+    if (D.NEWBIZ.indexOf(lastK) >= 0 && !have[lastK] && !beat(T, lastK) && !(ST.C.y < D.BIZFROM[lastK])) type = lastK; // their old line of work, if it is a Main St one
+    else if (!need.length && !have.trades && ch(ST.tradesFor(p))) type = 'trades'; else if (!need.length && !have.groomer && ST.C.y >= D.BIZFROM.groomer && ch(ST.groomFor(p))) type = 'groomer'; // (S18-A, D59) (trades: somebody good with their hands: S15-B, D82, sim17.js)
     const put = Math.round(Math.min(START, h.sav * 0.7 * share)), sk = kid ? null : ST.stake(p, h, put); ST.mv('h', h, 'out', null, put - (sk ? sk.amt : 0), 'newshop');
     // (What it came of: losing a job; the town's last one of its kind closing; the trade learned in the job before; or the
     // closing that left this storefront empty.)
@@ -1690,7 +1691,7 @@
     // moving out of the parents' house
     if (a >= 19 && a < 34 && h && h.m[0] !== p.id && p.pa.some((id) => id >= 0 && P(id).hh === p.hh) && (p.job && C.day - p.job.since > 300 || p.sp >= 0) && ch(ST.TUNE.lh.v)) {
       const home = ST.vacantHome(p, h.sav > 8000 ? h.sav * 0.15 : 2000), near = ST.vacantNear;
-      if (home) { const mem = [p]; if (p.sp >= 0 && P(p.sp).hh === p.hh) mem.push(P(p.sp)); mem.slice().forEach((x) => x.kids.forEach((k) => { const c = P(k); if (c.hh === p.hh && mem.indexOf(c) < 0) mem.push(c); })); const nh = ST.mkHH(mem, home), hs = ST.headStart(p, h, nh); h.ten = Math.max(5, h.ten - 10); const told = (hs && ST.headStartTold(hs)) || ch(0.3); if (told || followed(p)) { const mo = near >= 0 ? { m: 1, p: home.i, x: { nr: near } } : { m: 1, p: home.i }, me = ev('movedout', [p.id], told ? mo : ST.fo(mo, p.id)); if (hs) ST.headStartEv(p, h, nh, me, hs); } }
+      if (home) { const mem = [p]; if (p.sp >= 0 && P(p.sp).hh === p.hh) mem.push(P(p.sp)); mem.slice().forEach((x) => x.kids.forEach((k) => { const c = P(k); if (c.hh === p.hh && mem.indexOf(c) < 0) mem.push(c); })); const nh = ST.mkHH(mem, home), hs = ST.headStart(p, h, nh); if (h.an.length) ST.anOut(p, h, nh); h.ten = Math.max(5, h.ten - 10); const told = (hs && ST.headStartTold(hs)) || ch(0.3); if (told || followed(p)) { const mo = near >= 0 ? { m: 1, p: home.i, x: { nr: near } } : { m: 1, p: home.i }, me = ev('movedout', [p.id], told ? mo : ST.fo(mo, p.id)); if (hs) ST.headStartEv(p, h, nh, me, hs); } }
     }
     // a widow or widower past 78 moves in with family
     if (a > 78 && h && h.m.length === 1 && ch(0.01)) { const k = p.kids.map(P).filter((c) => here(c) && HH(c) && !(p.sep && p.sp >= 0 && P(p.sp).hh === c.hh))[0]; if (k) ST.moveInWith(h, HH(k), p, k, [p.wid != null && P(p.wid) ? P(p.wid).dEv : -1]); }

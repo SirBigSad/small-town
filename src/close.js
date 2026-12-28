@@ -126,8 +126,8 @@
   const ERK = { bill: ['bank', 'paying the bills'], mail: [null, 'mailing off the bills'], rx: ['pharmacy', 'picking up a prescription'], rxfor: ['pharmacy', 'picking up medicine'], chk: ['clinic', 'at the doctor for a check-up'], truck: ['garage', 'getting the truck looked at'], care: ['home', 'looking in on'], part: ['hardware', 'picking up a part'],
     // (S14 review: the trips to the smaller shops, so their tapes have names on them. every: one a household in so many days,
     // or one each for a grown-up who goes; the hour is any free one the place is open.)
-    bread: ['bakery', 'buying bread', 8], hair: ['salon', 'getting a haircut', 0], flowers: ['florist', 'buying flowers', 25], odds: ['dollar', 'at the dollar store', 18], old: ['thrift', 'looking through the thrift shop', 20], feed: ['feed', 'buying feed', 14], fixit: ['trades', 'asking about a repair', 40], car: ['garage', 'getting the car looked at', 45] };
-  const SHOPE = { bread: 1, hair: 1, flowers: 1, odds: 1, old: 1, feed: 1, fixit: 1, car: 1 };
+    bread: ['bakery', 'buying bread', 8], hair: ['salon', 'getting a haircut', 0], flowers: ['florist', 'buying flowers', 25], odds: ['dollar', 'at the dollar store', 18], old: ['thrift', 'looking through the thrift shop', 20], feed: ['feed', 'buying feed', 14], fixit: ['trades', 'asking about a repair', 40], car: ['garage', 'getting the car looked at', 45], groom: ['groomer', 'picking up the dog, all clean', 50] };
+  const SHOPE = { bread: 1, hair: 1, flowers: 1, odds: 1, old: 1, feed: 1, fixit: 1, car: 1, groom: 1 };
   Z.HRS.home = Z.HRS.trailer = [9, 21];
   Z.ERK = ERK;
   // The first weekday a place of this kind is open on or after the target day of the month (target 1-28).
@@ -218,7 +218,7 @@
     { const once = (k, id, n) => (day + Math.floor(Z.h(k, id) * n)) % n === 0, shopL = (k) => { const i = lot(ERK[k][0]); return i >= 0 && !T.L[i].biz.pub && ST.shopHours(T, T.L[i], day) ? i : -1; }, go = {}; for (const k in SHOPE) go[k] = shopL(k);
       for (let i = 0; i < T.H.length; i++) {
         const h = T.H[i]; if (!h || h.gone || !h.m || !h.m.length) continue;
-        for (const k in go) if (go[k] >= 0 && ERK[k][2] && (k !== 'feed' || ST.petsOf(h).length) && once(k, h.i, ERK[k][2])) byHH(h, k, go[k], 0, null);
+        for (const k in go) if (go[k] >= 0 && ERK[k][2] && (k !== 'feed' || ST.petsOf(h).length) && (k !== 'groom' || ST.petOf(h, 'dog')) && once(k, h.i, ERK[k][2])) byHH(h, k, go[k], 0, null);
       }
       if (go.hair >= 0) for (let i = 0; i < T.live.length; i++) { const p = T.P[T.live[i]]; if (p && Z.h('hairs', p.id) < 0.7 && once('hair', p.id, 35) && canGo(T, p, day)) add(p, 'hair', go.hair, -1); } }
     // Looking in on the one they care for, in another house, on about four days in seven.
@@ -1128,6 +1128,8 @@
   // What somebody says who has had enough of the talk at the table, by circle.
   const TABLE = { coffee: 'Somebody warm this up for me.', poker: 'Are we playing cards or not?', circle: 'Can we get back to the bake sale?', quilt: 'Mind your stitches.', bowl: 'You’re up.', garden: 'Hand me that trowel.', hunt: 'Keep your voice down. You’ll scare every deer in the county.', vfd: 'Back to the hoses.', lodge: 'Can we get back to the agenda?', choir: 'From the top, please.' };
   Z.evAbout = evAbout; // (the place page's Talked about here, D32)
+  // [the dog, whose it is, 1 on the bed or 0 on a chain] when one of the two sees it the way of the years they were thirty in, or null.
+  const petWays = (T, a, b) => { const y = ST.year(T.day); for (const p of [b, a]) { const o = p === b ? a : b, h = p.hh >= 0 && o.hh !== p.hh ? T.H[p.hh] : null, x = h ? ST.petOf(h, 'dog') : null; if (!x || (T.day - p.b) / 365.25 < 20 || (T.day - o.b) / 365.25 < 20) continue; const was = ST.WY(Math.max(1966, ST.year(o.b) + 30)).tied, now = ST.WY(y).tied; if (was - now > 0.15 && ST.inBed(x)) return [x, p, 1]; if (y >= 1980 && ST.chained(x) && was < 0.3) return [x, p, 0]; } return null; };
   // A dog or cat of either of them that was failing by that day, and whose it is: [animal, person], or null.
   const sickPet = (T, a, b, day) => { if ((T.day - a.b) / 365.25 < 13 || (T.day - b.b) / 365.25 < 13) return null; for (const p of [b, a]) { const h = p.hh >= 0 ? T.H[p.hh] : null, x = h ? ST.petsOf(h).find((y) => y.k !== 'horse' && y.fx.fl && y.fx.fl <= day) : null; if (x) return [x, p]; } return null; };
   // ---------- the news, the way people say it (S12-A, D26) ----------
@@ -1372,6 +1374,11 @@
       const [an, own] = sickPet(T, a, b, r[0]), o = own === a ? b : a, H = (f) => ST.apro(an, f); out.topic = 'An old ' + an.k;
       three(o.hh === own.hh ? pick([[an.n + ' didn’t eat again.', 'Sit with ' + H('him') + ' a while.', 'I was going to.'], ['Leave the light on for ' + an.n + ' tonight.', 'I always do.']], 1) : pick([['How’s ' + an.n + '?', an.fx.il ? 'Sick. The vet says it’s ' + ST.D.BREEDS[an.br][6] + '.' : 'Old. ' + H('He') + ' sleeps all day now.', 'Give ' + H('him') + ' a scratch from me.'], ['I didn’t see ' + an.n + ' out this morning.', H('He') + ' doesn’t get up much anymore.', 'That’s hard. I’m sorry.']], 1), o, own);
     }
+    // The old and the new way with a dog (S18-A, D59): somebody who was thirty when they lived outside, and whoever lets one sleep on the bed.
+    else if (petWays(T, a, b) && h('ways') < 0.3) {
+      const [an, own, bed] = petWays(T, a, b), o = own === a ? b : a, H = (f) => ST.apro(an, f); out.topic = 'How to keep a dog';
+      three(bed ? pick([[an.n + ' sleeps on the bed? In my day a dog slept in the yard.', H('He') + ' snores less than the last man who said that.'], ['We never let a dog past the kitchen.', H('He') + ' has a pillow.', 'A pillow.'], ['My father kept his on a chain and it never hurt them.', 'Did you ever ask one?']], 1) : pick([['You still keep ' + an.n + ' on that chain?', H('He') + '’s a dog.', H('He') + '’s a cold dog.'], ['You could let ' + an.n + ' in, nights like this.', 'We never did.', 'I know you never did.']], 1), o, own);
+    }
     else {
       const o = ST.talk(a, b, { day: r[0], hour: r[1], min: 0 }, r[1], { small: 1 }); out.topic = o.topic || 'Small talk'; out.ev = o.ev; o.lines.forEach((l) => L.push(l));
     }
@@ -1430,7 +1437,7 @@
         if (sk >= 0) { set(n, 'vigil', ids[sk], home); continue; }
         // A cat that goes out: most evenings, half its nights.
         if (a.k === 'cat' && !a.in && !bad && !wet && ((n === 17 && a.h2 >= 0) || n >= 20 || n < 5) && Z.h('out', a.uid, n < 5 ? day - 1 : day) < (n === 17 ? 0.8 : 0.5)) { set(n, 'out', -1, -1, n === 17 ? 1 : n < 5 ? 0 : 2 * turn(part, 2)); continue; }
-        if (n < 6 || n >= 22) { set(n, 'bed', a.k !== 'horse' && bond > 60 && fd && at(fd, n) ? fav : -1, home, Math.floor(Z.h('bed', a.uid) * 3)); continue; }
+        if (n < 6 || n >= 22) { set(n, 'bed', bond > 30 && fd && at(fd, n) && ST.inBed(a) ? fav : -1, home, Math.floor(Z.h('bed', a.uid) * 3)); continue; }
         if (n === 7) { set(n, 'eat', fed >= 0 && awake(ds[fed], 7) ? feed.id : -1, home); continue; }
         if (n === 18) { set(n, 'supper', -1, home); continue; }
         if (bad && r < 0.75) { set(n, 'rest', -1, home, turn(part, 3)); continue; }
@@ -1483,14 +1490,14 @@
     if (!a) return { id: -1, lines: [], none: 1 };
     const A = (f) => ST.apro(a, f), Y = ST.year, out = [], put = (y, t) => out.push({ y: y, t: t }), by = a.by >= 0 && T.P[a.by] ? T.P[a.by].fn : '', over = !!a.d || a.hh < -1;
     const MONTH = (d) => ST.MONTHS[ST.ymd(d).m] + ' ' + Y(d), n = a.n || 'This one', ma = a.ma >= 0 ? ST.animal(a.ma) : null;
-    put(Y(a.b), n + ' was born in ' + Y(a.b) + (ma ? (ma.n ? ', one of ' + ma.n + '’s.' : ', to one of the cats behind the diner.') : a.w === 'litter' ? ', in ' + (a.f ? 'the ' + a.f + ' litter.' : 'a litter out at a farm.')  : a.w === 'came' ? ', before the family came to town.' : a.w === 'bought' ? ', at a breeder’s in Milford.' : a.w === 'gift' ? '.' : '. Nobody knows where.'));
-    const how = { blizzard: A('He') + ' was taken in out of the blizzard', litter: (by ? by + ' brought ' + A('him') + ' home' : A('He') + ' came home'), shelter: A('He') + ' came from the shelter in Milford', porch: A('He') + ' came to the porch and wouldn’t leave', gift: A('He') + ' was a Christmas present', stray: (by ? by : 'One of the kids') + ' brought ' + A('him') + ' home, a stray', bought: (by || 'The family') + ' bought ' + A('him') + (a.k === 'horse' ? ' at the sale in Milford' : ''), came: A('He') + ' came to town with ' + (by || 'the family') };
+    put(Y(a.b), n + ' was born in ' + Y(a.b) + (ma ? (ma.n ? ', one of ' + ma.n + '’s.' : ', to one of the cats behind the diner.') : a.w === 'litter' ? ', in ' + (a.f ? 'the ' + a.f + ' litter.' : 'a litter out at a farm.')  : a.w === 'came' ? ', before the family came to town.' : a.w === 'bought' ? ', at a breeder’s in Milford.' : a.w === 'gift' ? '.' : a.w === 'born' ? ', at home.' : '. Nobody knows where.'));
+    const how = { blizzard: A('He') + ' was taken in out of the blizzard', litter: (by ? by + ' brought ' + A('him') + ' home' : A('He') + ' came home'), born: A('He') + ' was the one they kept', shelter: A('He') + ' came from the shelter in Milford', porch: A('He') + ' came to the porch and wouldn’t leave', gift: A('He') + ' was a Christmas present', stray: (by ? by : 'One of the kids') + ' brought ' + A('him') + ' home, a stray', bought: (by || 'The family') + ' bought ' + A('him') + (a.k === 'horse' ? ' at the sale in Milford' : ''), came: A('He') + ' came to town with ' + (by || 'the family') };
     a.hx.forEach((x, i) => {
       const y = Y(x[1]), q = i && x[2] >= 0 ? T.P[x[2]] : null; // (its person married or found another place, and took it along)
       if (q) { put(y, 'In ' + y + ' ' + A('he') + ' moved with ' + q.fn + '.'); return; }
       if (x[0] === -1) put(y, i ? 'In ' + y + ' nobody could take ' + A('him') + ' in, and ' + A('he') + ' was on ' + A('his') + ' own.' : A('He') + ' was first seen on ' + A('his') + ' own in ' + y + '.');
       else if (x[1] === a.g && how[a.w]) put(y, how[a.w] + (a.hx.length > 1 && !(by && /anymore$/.test(famW(T, x[0]))) ? ', to ' + famW(T, x[0]) : '') + ', in ' + y + '.');
-      else put(y, i ? 'In ' + y + ' ' + A('he') + ' went to live with ' + famW(T, x[0]) + '.' : 'By ' + y + ' ' + A('he') + ' lived with ' + famW(T, x[0]) + '.');
+      else put(y, i ? 'In ' + y + (ST.W.anWhy(a, x) ? ', when ' + ST.W.anWhy(a, x) + ',' : '') + ' ' + A('he') + ' went to live with ' + famW(T, x[0]) + '.' : 'By ' + y + ' ' + A('he') + ' lived with ' + famW(T, x[0]) + '.');
     });
     const fv = T.P[ST.favOf(a)], bond = fv ? ST.bondOf(a, fv.id) : 0;
     if (fv && bond > 30) put(0, a.pn && !over ? A('He') + ' loved ' + ST.full(fv) + ' best, and still waits for ' + ST.pro(fv, 'him') + '.' : ST.full(fv) + (over ? ' was' : ' is') + ' the one ' + A('he') + (over ? ' loved best.' : ' loves best.'));
@@ -1685,7 +1692,7 @@
   };
   // When nothing on record says why: this month against the one before it, line by line, and what its time of year does. The
   // words only, no event: [{ e: null, bad, t }]. Null when there is nothing before to hold it against.
-  const SEASW = { florist: ['A slow month for flowers', 'More flowers sold'], hardware: ['Fewer people fixing things', 'Everybody is fixing something'], trades: ['A quiet month for repairs', 'Everything broke at once'], salon: ['Fewer heads to do', 'A full book of appointments'], motel: ['Empty rooms', 'More cars off Route 9'], garage: ['Fewer trucks in the bays', 'Every bay full'], bar: ['Quiet at the bar', 'Busy at the bar'], pharmacy: ['Fewer prescriptions', 'More prescriptions'], grocery: ['Smaller baskets', 'Bigger baskets'], feed: ['Fewer sacks of feed', 'More sacks of feed'] };
+  const SEASW = { florist: ['A slow month for flowers', 'More flowers sold'], hardware: ['Fewer people fixing things', 'Everybody is fixing something'], trades: ['A quiet month for repairs', 'Everything broke at once'], salon: ['Fewer heads to do', 'A full book of appointments'], motel: ['Empty rooms', 'More cars off Route 9'], garage: ['Fewer trucks in the bays', 'Every bay full'], bar: ['Quiet at the bar', 'Busy at the bar'], pharmacy: ['Fewer prescriptions', 'More prescriptions'], grocery: ['Smaller baskets', 'Bigger baskets'], feed: ['Fewer sacks of feed', 'More sacks of feed'], groomer: ['Fewer dogs in the tub', 'Muddy dogs, all month'] };
   Z.booksPlain = (l) => {
     const m = Z.booksMonth(l, 0), op = l.biz.open ? ST.ymd(l.biz.open).y * 12 + ST.ymd(l.biz.open).m : 0; let b = m && Z.booksMonth(l, 1); if (!m || !m.full) return null;
     if (!b || b.ym === m.ym) { const y = Math.floor(m.ym / 12) - 1, r = op < y * 12 ? ST.dbYear(l, y) : null; if (!r || !(r.i > 0)) return null; b = { ym: -1, full: 1 }; ['i', 'o', 'g', 'w', 'p', 'l', 't'].forEach((k) => { b[k] = (r[k] || 0) / 12; }); b.up = b.o - b.g - b.w - b.p - b.l - b.t; } // (January: against last year's ordinary month)
@@ -1722,9 +1729,9 @@
     return Math.round(mo * 12 / 365.25 * 7 * W[c.dow] / Math.max(0.1, w) * (0.86 + 0.28 * Z.h('till', l.i, day)) * 100) / 100;
   };
   // What somebody who is no regular pays, and the words for it (1990 dollars): at a place that serves, what they always have.
-  const THINGS = { salon: [['a trim', 8], ['a wash and set', 11], ['a haircut', 9], ['a perm', 28]], thrift: [['a shirt', 2], ['a box of paperbacks', 3], ['a lamp', 5], ['two chairs', 14]], florist: [['a bunch of carnations', 6], ['a potted plant', 7], ['a dozen roses', 18]], garage: [['an oil change', 18], ['new brake pads', 55], ['a tune-up', 40], ['a tire and an alignment', 62], ['a radiator hose', 24]], motel: [['a room for the night', 28]], trades: [['a faucet washer and some advice', 4], ['a furnace filter', 9], ['a bundle of shingles', 14], ['a length of pipe', 7]] };
+  const THINGS = { salon: [['a trim', 8], ['a wash and set', 11], ['a haircut', 9], ['a perm', 28]], thrift: [['a shirt', 2], ['a box of paperbacks', 3], ['a lamp', 5], ['two chairs', 14]], florist: [['a bunch of carnations', 6], ['a potted plant', 7], ['a dozen roses', 18]], garage: [['an oil change', 18], ['new brake pads', 55], ['a tune-up', 40], ['a tire and an alignment', 62], ['a radiator hose', 24]], motel: [['a room for the night', 28]], trades: [['a faucet washer and some advice', 4], ['a furnace filter', 9], ['a bundle of shingles', 14], ['a length of pipe', 7]], groomer: [['a bath and a brush', 14], ['a bath and a haircut', 21], ['nails clipped', 5]] };
   const MENS = [['a haircut', 9], ['a trim', 8], ['a haircut and a shave', 12]];
-  const AVG = { diner: 4.6, cafe: 3, bar: 6, bakery: 3.4, pizza: 8, alley: 6, grocery: 14, hardware: 11, garage: 45, salon: 13, thrift: 6, florist: 11, feed: 22, pharmacy: 9, motel: 30, dollar: 6, trades: 60 };
+  const AVG = { diner: 4.6, cafe: 3, bar: 6, bakery: 3.4, pizza: 8, alley: 6, grocery: 14, hardware: 11, garage: 45, salon: 13, thrift: 6, florist: 11, feed: 22, pharmacy: 9, motel: 30, dollar: 6, trades: 60, groomer: 15 };
   // The hour a good sold out: 0 when it was gone before today, 99 while there is some left. The first to go went at the hour
   // of the day's 'soldout'; the others somewhere between that and closing.
   Z.goneAt = (T, l, i, day) => {

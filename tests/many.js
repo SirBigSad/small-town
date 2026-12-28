@@ -206,12 +206,13 @@ const LAWSIM = Math.max(ST.SIM, 5);
 const laws5 = (T, seed, when) => ST.lawLines(ST.lawCheck(T, { sim: LAWSIM })).forEach((m) => fail('town ' + seed + (when ? ' ' + when : '') + ': ' + m));
 // (Every kind as it happens, the town's past too: a small event is let go within weeks, so the ones of the past are not on
 // record at the arrival. Old pictures taken down, once in some towns' lifetimes, were counted only in the two played years.)
-const ever = {}; ST.hook('ev', (e) => { ever[e.k] = (ever[e.k] || 0) + 1; });
+let groom = 0; const ever = {}; ST.hook('ev', (e) => { ever[e.k] = (ever[e.k] || 0) + 1; if (e.k === 'opened' && e.x && e.x.type === 'groomer') { groom++; if (ST.year(e.d) < 2008) fail('a groomer opened in ' + ST.year(e.d) + ' (S18-A)'); } });
 for (let seed = 1000; seed < 1000 + n; seed++) {
   try { found(seed); laws5(ST.T, seed, 'at the end of its past'); ST.T.E.forEach((e) => { if (!oldK[e.k]) counts[e.k] = (counts[e.k] || 0) + 1; }); for (let i = 0, n = ST.T.eid; i < 730; i++) { ST.stepDay(); for (; n < ST.T.eid; n++) { const e = ST.T.ei[n]; if (e && !oldK[e.k]) counts[e.k] = (counts[e.k] || 0) + 1; } } /* (as they happen: small ones are let go within weeks) */ laws5(ST.T, seed); sense(ST.T).slice(0, 3).forEach((m) => fail('town ' + seed + ': ' + m)); }
   catch (e) { fail('town ' + seed + ' broke on ' + ST.dateStr(ST.T.day) + ': ' + e.message); }
 }
 console.log(n + ' towns founded, played for two years, and checked.');
+console.log('Dog groomers opened: ' + groom + '.'); if (n >= 40 && !groom) fail('nobody opened a dog groomer’s in ' + n + ' towns (S18-A, D59)');
 if (own15[0][0]) console.log('Trades shops opened: ' + own15[0][0] + ', ' + own15[0][1] + ' by somebody with a gift for building; other shops ' + own15[1][0] + ', ' + own15[1][1] + '.');
 if (own15[0][0] >= 20 && !(own15[0][1] / own15[0][0] > own15[1][1] / own15[1][0])) fail('a gift for building does not show in who opens a trades shop (S15-B, D82)');
 nbBad.slice(0, 5).forEach((m) => fail(m)); if (nbBad.length > 5) fail((nbBad.length - 5) + ' more like that');

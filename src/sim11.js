@@ -383,7 +383,7 @@
   // ======================= Summer jobs (R62) =======================
   // hiring() (sim3.js) on June 8: students of 15 to 17 help out at a shop or a farm until August 20, through the seasonal
   // helper (X.sj, sim8.js): p.sj { pl, until, k: 'summer', ev }. Paid on June 22, July 22 and the last day.
-  const SUMK = { grocery: 1, diner: 1, hardware: 1, feed: 1, farm: 2, bakery: 1, pizza: 1, cafe: 1, alley: 1, thrift: 1, florist: 1, pharmacy: 1, dollar: 1, garage: 1, motel: 1, salon: 1 };
+  const SUMK = { grocery: 1, diner: 1, hardware: 1, feed: 1, farm: 2, bakery: 1, pizza: 1, cafe: 1, alley: 1, thrift: 1, florist: 1, pharmacy: 1, dollar: 1, garage: 1, motel: 1, salon: 1, groomer: 1 };
   ST.SUMK = SUMK;
   const bday16 = (T, p, day) => { for (let i = T.E.length - 1; i >= 0 && T.E[i].d > day - 700; i--) { const e = T.E[i]; if (e.k === 'bday' && e.w[0] === p.id && e.x && e.x.n === 16) return e.i; } return -1; };
   ST.summer = (T, C) => {
