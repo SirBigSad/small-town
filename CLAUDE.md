@@ -209,7 +209,6 @@ One line a stage. The full entries are in `docs/HISTORY.md`.
 - S12 and S13 (`deep2`, SIM 19): talks that really happened, voices, each place's own talk, half-heard stories, changed minds; animals with bodies and favorites, a dog's page and day, tricks, the walk, the dog that knows, cats with two homes.
 - S14 and S15 (build 33, `deep4`, SIM 21): shops with real books, hours and a roster, a short drawer; shelves, suppliers and menus; following a shop, its till, and the regulars' usual; houses made of parts, cold snaps, fires from the spark to what was saved; who fixed what, the plumbing and heating shop, hail; inside a house room by room, and what the street sees.
 - S16 and S17 (`deep6`, SIM 23): bodies that sleep, gain, tire and hurt; old injuries, flu in real rooms, doctors put off; what people notice, habits, the list on the fridge; reasons that last, arguments that climb, sayings; everyone's own version, words that stick, speeches; the supper table and what a person keeps not saying.
-- S16 and S17 (`deep6`): bodies that move with a life; old injuries that come back; colds and flu passed on in real rooms, and doctors put off; people notice each other and sometimes get it wrong; habits that hold or break; the list on the fridge; reasons behind every feeling, arguments that climb, sayings.
 
 ## Ideas the owner kept for later
 
