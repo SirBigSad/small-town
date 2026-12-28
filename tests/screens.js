@@ -1651,7 +1651,7 @@ ST.GUIDE.forEach((c, i) => draw('guide ' + c[0], () => UI.guide(A), () => { V.ar
       if (fl) { p.mem = (p.mem || []).concat([[fl.i, -3, T.day - 7]]); if (ST.K(T).fear) delete ST.K(T).fear[p.id]; }
       const det = txt2(page(p, 'mind'));
       if (!/like this/.test(det) || !/[Cc]almer after/.test(det)) bad(ST.full(p) + '’s Details do not say why ' + ST.pro(p, 'he') + '’s like this: ' + (det.match(/like this.{0,80}/) || [''])[0]);
-      if (fl && !/Afraid of/.test(det)) bad(ST.full(p) + '’s Details name no fear after ' + fl.k);
+      if (fl && !/Afraid o[fn]/.test(det)) bad(ST.full(p) + '’s Details name no fear after ' + fl.k);
       if (BAD.test(det)) bad('the Details tab reads wrong');
     } finally { Object.assign(p, JSON.parse(keep)); if (p.gl == null) p.gl = null; ST.K(T).doy = null; ST.K(T).fear = null; W.cache.clear(); }
   }
@@ -3228,7 +3228,7 @@ ST.GUIDE.forEach((c, i) => draw('guide ' + c[0], () => UI.guide(A), () => { V.ar
     // The Ledger's own page, and the library that shares its back room.
     { TC.ed.bias = { stoplight: 1, tower: -1 }; TC.ed.fued = [a.id]; const h = dr('s11b office', (A2) => WP(A2), (V) => { V.arg = l.i; }); ok('the Ledger’s page: ' + h.slice(0, 500), /Edited by/.test(h) && /Has written for/.test(h) && /can’t stand/.test(h) && !BAD.test(h) && !/by the town/.test(h)); }
     // The board by the door: a truck for sale after a layoff, each card opening its story.
-    { const g = TC.L.find((x) => x.k === 'grocery') || TC.L.find((x) => x.k === 'feed'), was = g.biz.closed, fd = TC.L.find((x) => x.k === 'feed' && x !== g && x.biz && !x.biz.closed); g.biz.closed = 0; if (fd) fd.biz.closed = 1; /* (with both open a card hangs on one of the two boards) */ const w = F.find((q) => q !== a && ST.HH(q) && ST.HH(q).truck) || F.find((q) => ST.HH(q)), hh = ST.HH(w); if (!hh.truck) hh.truck = { mk: 'Ford', y: 2016, c: 50 }; const j = w.job, st = w.st; w.job = null; w.st = 'jobless'; TC.E = TC.E.filter((e) => e.k !== 'laidoff');
+    { const g = TC.L.find((x) => x.k === 'grocery') || TC.L.find((x) => x.k === 'feed') || (() => { const y = TC.L.find((x) => x.biz && x.k !== 'mill'); y.k = 'grocery'; return y; })() /* (this town has neither: the copy gets one) */, was = g.biz.closed, fd = TC.L.find((x) => x.k === 'feed' && x !== g && x.biz && !x.biz.closed); g.biz.closed = 0; if (fd) fd.biz.closed = 1; /* (with both open a card hangs on one of the two boards) */ const w = F.find((q) => q !== a && ST.HH(q) && ST.HH(q).truck) || F.find((q) => ST.HH(q)), hh = ST.HH(w); if (!hh.truck) hh.truck = { mk: 'Ford', y: 2016, c: 50 }; const j = w.job, st = w.st; w.job = null; w.st = 'jobless'; TC.E = TC.E.filter((e) => e.k !== 'laidoff');
       const lo = mk({ k: 'laidoff', w: [w.id], d: day - 5, p: TC.millId, x: { yrs: 9 } }), h = dr('s11b board', (A2) => WP(A2), (V) => { V.arg = g.i; }, true); ok('no truck for sale on the board', /The board by the door/.test(h) && /For sale: ’\d\d /.test(h) && h.indexOf('data-act="event" data-arg="' + lo + '"') >= 0); const bd = W.board({ day: day, hour: 23, min: 0 }); ok('the board holds more than eight', bd.length >= 1 && bd.length <= 8 && bd.every((x, i) => !i || bd[i - 1].d >= x.d)); ok('no truck in the classifieds', /Classifieds/.test(paper()) && /For sale: ’/.test(paper())); w.job = j; w.st = st; g.biz.closed = was; if (fd) fd.biz.closed = 0; }
     { const id = TC.ed.id; TC.ed.id = -1; ok('the byline has a hole with no editor', /Looking for an editor|No editor yet/.test(paper())); TC.ed.id = id; }
     // An old save with no Ledger: an office on Main St or the library's back room, no dice, and twice is the same as once.
@@ -3742,6 +3742,42 @@ ST.GUIDE.forEach((c, i) => draw('guide ' + c[0], () => UI.guide(A), () => { V.ar
     const src = require('fs').readFileSync(require('path').join(__dirname, '..', 'src', 'words.js'), 'utf8').split('\n').filter((l) => /pose: '/.test(l) && /\blb\b|pounds|heavier|put on weight|lost weight/.test(l)); if (src.length) bad('Roger talks about weight', src[0]);
     if (ST.pack() !== pk) bad('drawing changed the town'); fails += HB.fails; drawn += HB.drawn; HB.bad.slice(0, 6).forEach((x) => console.log(x)); console.log('S16-A: ' + n + ' bodies.');
   } catch (e) { bad('broke: ' + e.stack.split('\n').slice(0, 3).join(' | ')); } finally { Object.assign(ST, dice); ST.T = T0; ST.C = C0; W.use(H.A); W.cache.clear(); Z.clear(); }
+  if (ST.pack() !== before0) bad('the checks changed the town');
+}
+// S16-B (D4, D5): the Old injuries list, who gave it to whom, the doctor put off, Today in flu season, and a knee that says
+// rain only the day before it rains (200 days of quotes and talks).
+{
+  const bad = (w, t) => { fails++; console.log('FAIL S16-B: ' + w + (t ? ': ' + String(t).slice(0, 300) : '')); }, W = ST.W, Z = ST.Z, X = ST.X, T0 = ST.T, C0 = ST.C, before0 = ST.pack();
+  const dice = { rnd: ST.rnd, ri: ST.ri, pick: ST.pick, ch: ST.ch }, txt = (h) => String(h).replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ');
+  try {
+    const T1 = ST.unpack(KIDS[7]), HB = DA.harness(ST, T1, { quiet: true }), V = HB.V, day = T1.day; W.use(HB.A); W.cache.clear(); Z.clear();
+    const page = (p, tab) => { W.cache.clear(); Z.clear(); return txt(HB.draw(tab + ' ' + ST.full(p), () => HB.UI.person(HB.A), () => { V.arg = p.id; V.tab = tab; })); };
+    const A1 = T1.live.map((i) => T1.P[i]).filter((p) => p.bd && !p.ill && !p.low && !p.out && !p.jail), a = A1[0], b = A1[1], c = A1[2], d = A1[3], kid = T1.live.map((i) => T1.P[i]).find((p) => ST.age(p, day) > 6 && ST.age(p, day) < 11);
+    const mk = (k, w, x, o) => X.hold(ST.ev(k, w, Object.assign({ m: 1, c: [T1.foundEv], x: x || {} }, o || {})));
+    const ij = mk('injured', [a.id], { opp: 'Harlan', home: 1 }), wr = mk('crash', [a.id], { s: 1 }), old = ST.dnum(1979, 9, 12);
+    a.inj = [['knee', old, ij, 4, day - 300], ['back', old + 900, wr, 2, day - 100]]; b.inj = [['hip', old, ij, 3, day - 50]]; a.hc = null; T1.ei[ij].d = old;
+    const rp = mk('replaced', [a.id], { part: 'knee', side: 'left', yrs: 40, amt: 900 }, { c: [ij] });
+    const fl = mk('flu', [], { k: 'flu', n: 12 }), cb = mk('caught', [b.id], { k: 'flu', at: '' }, { c: [fl] }), cc = mk('caught', [c.id, b.id], { k: 'flu', at: 'church', cw: cb }, { c: [fl] }), ck = mk('caught', [kid.id, b.id], { k: 'flu', at: 'home', cw: cb }, { c: [fl] }), pn = mk('caught', [d.id], { k: 'pneu' }, { c: [fl] });
+    ST.kset(T1, 'cgs').cgs = [{ k: 'flu', ev: fl, d: day - 10, n: 12, s: 1 }]; T1.P.forEach((p) => { p.cg = null; p.sy = null; });
+    b.cg = ['flu', day - 6, -1, 1, cb, day - 3, day + 5, '']; c.cg = ['flu', day - 3, b.id, 1, cc, day - 1, day + 7, 'church']; kid.cg = ['flu', day - 3, b.id, 1, ck, day - 1, day + 7, 'home'];
+    const sg = mk('moment', [d.id], { t: '{0} isn’t finishing supper lately.', c: 'loss' }), pu = mk('putoff', [d.id], { s: 1, k: 'cancer' }, { m: 2, c: [sg] }); d.sy = ['cancer', day - 35, sg, day + 40, 0, pu]; ST.K(T1).cg = null;
+    const pk = ST.pack(); ST.rnd = ST.ri = ST.pick = ST.ch = () => { throw new Error('the dice were rolled'); };
+    const la = page(a, 'life'); if (!/Old injuries 2? ?/.test(la) || !/(Left|Right) knee 1979, the Harlan game\. Replaced \d{4}\./.test(la) || !/No ladders since/.test(la)) bad('the Old injuries list', la.slice(la.indexOf('Old injuries'), la.indexOf('Old injuries') + 200)); if (/a wreck\./.test(la.slice(la.indexOf('Old injuries'), la.indexOf('Old injuries') + 160))) bad('a sealed wreck is named in Old injuries');
+    if (!/has used a cane since/.test(page(b, 'life'))) bad('the cane'); if (ST.Faces.svg(b, 80) === (b.inj = null, ST.Faces.svg(b, 80)) && !b.hc) bad('no cane in the drawing'); b.inj = [['hip', old, ij, 3, day - 50]];
+    const nc = page(c, 'now'), nb = page(b, 'now'), nk = page(kid, 'now'), nd = page(d, 'now');
+    if (nc.indexOf('Down with the flu.') < 0 || nc.indexOf('Caught it from ' + ST.full(b)) < 0 || nc.indexOf('At church') < 0) bad('who gave it to them', nc.slice(nc.indexOf('Not well'), nc.indexOf('Not well') + 200));
+    if (nb.indexOf('Gave it to ' + ST.full(c)) < 0) bad('who got it from them'); if (!/cool washcloth/.test(nk)) bad('a child with the flu', nk.slice(nk.indexOf('Not well'), nk.indexOf('Not well') + 200));
+    if (!/won’t see the doctor/.test(nd) || /cancer/.test(nd)) bad('putting off the doctor', nd.slice(nd.indexOf('won’t see') - 100, nd.indexOf('won’t see') + 200));
+    [rp, fl, cb, cc, ck, pn, pu].forEach((i) => { const t = ST.text(T1.ei[i]); if (/undefined|NaN|null|\{|  /.test(t)) bad('a line that reads wrong', t); drawn++; txt(HB.draw('event ' + i, () => HB.UI.event(HB.A), () => { V.arg = i; })); });
+    if (!ST.hushed(T1.ei[pu]) || ST.printable(T1.ei[pu]) || ST.printable(T1.ei[cc])) bad('a sickness in the paper, or a doctor put off that everybody can read'); if (ST.causes(T1.ei[cc])[0] !== T1.ei[cb] || ST.effects(T1.ei[cb]).indexOf(T1.ei[cc]) < 0) bad('the giver and the taker aren’t linked');
+    const ga = W.goingAround(HB.A.now()); if (!ga || !/^Flu is going around: (3 people are down with it|\d+ out of school)$/.test(ga.t)) bad('Today in flu season', ga && ga.t); if (txt(HB.draw('today flu', () => HB.UI.today ? HB.UI.today(HB.A) : HB.UI.town(HB.A), () => {})).indexOf('Flu is going around') < 0) bad('Today says nothing of the flu');
+    if (ST.pack() !== pk) bad('drawing changed the town'); Object.assign(ST, dice);
+    // 200 days: whatever a knee says today, tomorrow does.
+    const T2 = ST.unpack(KIDS[3]); let said = 0, wrong = 0, rain = 0; W.use(HB.A);
+    for (let i = 0, was = 0; i < 200; i++) { let n = 0; for (const id of T2.live) if (/says (rain|so)/.test(ST.quote(T2.P[id]) || '')) n++; for (const r of T2.tk || []) if (r[0] === T2.day && r[5] === 'place' && r[8] === 'knees') { const o = Z.talk(T2, r); if (o.lines.some((l) => /knee says so/i.test(l.t))) n++; } was = n; ST.stepDay(); if (was) { said += was; if (T2.wx.k !== 'rain' && T2.wx.k !== 'storm') wrong++; } if (T2.wx.k === 'rain' || T2.wx.k === 'storm') rain++; }
+    if (!said || wrong) bad('a knee said rain ' + said + ' times over 200 days (' + rain + ' of them wet) and was wrong on ' + wrong + ' days');
+    fails += HB.fails; drawn += HB.drawn; HB.bad.slice(0, 6).forEach((x) => console.log(x)); console.log('S16-B: a knee said rain ' + said + ' times in 200 days, always right.');
+  } catch (e) { bad('broke: ' + e.stack.split('\n').slice(0, 4).join(' | ')); } finally { Object.assign(ST, dice); ST.T = T0; ST.C = C0; W.use(H.A); W.cache.clear(); Z.clear(); }
   if (ST.pack() !== before0) bad('the checks changed the town');
 }
 fails += H.fails; drawn += H.drawn;

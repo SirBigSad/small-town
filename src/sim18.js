@@ -4,7 +4,7 @@
 // The simulation reads this. Any change here changes towns: raise ST.SIM.
 (function (ST) {
   'use strict';
-  const D = ST.D, X = ST.X, TR = D.TR, ch = ST.ch, okE = (T, i) => i != null && i > 0 && !!T.ei[i];
+  const D = ST.D, X = ST.X, TR = D.TR, ch = ST.ch, ev = ST.ev, here = ST.here, okE = (T, i) => i != null && i > 0 && !!T.ei[i];
   const r1 = (v) => Math.round(v * 10) / 10;
 
   // ---------- Sleep, weight, fitness, pain (D3) ----------
@@ -12,7 +12,7 @@
   // 0-100], and while the last big turn that moves their weight is under three years old also [.., the day it came, what
   // they weighed that day, its event]. Each number has a place it is heading for, worked out from how they live (aim), and
   // goes part of the way there: every week in play, every fourth week in the town's past with a step four times as long.
-  // Nothing here rolls the dice.
+  // Nothing about the four numbers rolls the dice.
   const TIRED = ST.TIREDAT = 55; // under five and a half hours
   ST.tired = (p) => p.bd !== null && p.bd[0] < TIRED;
   // Work that keeps a body strong and lean, and work done sitting down. What is in neither is on its feet all day.
@@ -38,6 +38,7 @@
   const painAim = ST.painAim = (T, p, day, wk) => {
     let m = 0, s = 0; const hc = p.hc, a = (day - p.b) / 365.25;
     if (hc) for (let i = 0; i < hc.length; i++) if (ACHE[hc[i][0]]) { const v = acheOf(T, p, hc[i], day); s += v; if (v > m) m = v; }
+    if (p.inj !== null) for (let i = 0; i < p.inj.length; i++) { const v = injPain(T, p, p.inj[i]); s += v; if (v > m) m = v; } // (an old injury come back, S16-B)
     if (p.ill) { const v = p.ill.inj || /^a broken /.test(p.ill.k) ? 58 : p.ill.k === 'cancer' ? 45 : 18; s += v; if (v > m) m = v; }
     let v = m + (s - m) / 3; if (m > 20 && wk > 0) v += 8; if (a > 65) v += (a - 65) * 0.5; if (p.pill) v -= 15;
     return v < 0 ? 0 : v > 100 ? 100 : v;
@@ -63,6 +64,7 @@
     if (p.grief > 40) push((p.grief > 250 ? 250 : p.grief) / 250 * (hk(T, p, 'mourn') < 0.6 ? -20 : 18), w.grief);
     if (mine) push(p.sex === 'f' ? 14 : 5, kid.bEv);
     if (p.ill && !p.ill.inj) push(p.ill.k === 'cancer' ? -34 : -18, p.ill.ev);
+    else if (p.sy !== null) push(p.sy[0] === 'cancer' ? -26 : -12, p.sy[2]); // (it shows before it has a name, S16-B)
     if (p.drink >= 2) push(10, w.drinking);
     if (p.st === 'retired' && p.ret && day - p.ret < 1826) push(8, w.retired);
     if (p.sx > 60) A[1] += 5; if (p.low) A[1] += hk(T, p, 'lowwt') < 0.5 ? -8 : 8;
@@ -71,7 +73,7 @@
     if (walks) A[1] -= 5;
     let f = 58 + (hk(T, p, 'fit') - 0.5) * 28 - Math.max(0, a - 30) * 0.45 + wk * (wk > 0 ? 12 : 8) + (walks ? 9 : 0);
     if (hb) { let n = 0; if (hb.hunt > 30) n++; if (hb.garden > 30) n++; if (hb.bowl > 30) n++; if (hb.fish > 30) n++; f += n > 2 ? 8 : n * 3; }
-    if (p.st === 'jobless') f -= 4; if (p.drink >= 2) f -= 6 * (p.drink - 1); if (p.ill) f -= 22; if (p.low) f -= 6; if (s < TIRED) f -= 4;
+    if (p.st === 'jobless') f -= 4; if (p.drink >= 2) f -= 6 * (p.drink - 1); if (p.ill) f -= 22; if (p.low) f -= 6; if (s < TIRED) f -= 4; if (p.inj !== null) { const g = ST.gait(p); if (g) f -= g === 3 ? 16 : 8; } if (p.cg !== null && p.cg[3] === 1) f -= 6;
     if (b !== null) { const o = b[1] - (p.sex === 'm' ? 200 : 170); if (o > 0) f -= o / 4; f -= b[3] / 5; }
     A[2] = f < 0 ? 0 : f > 100 ? 100 : f;
     A[3] = painAim(T, p, day, wk);
@@ -86,7 +88,7 @@
     aim(T, p, day, false);
     // A turn just come: what they weighed that day is kept, for "up 14 lb since the layoff". Gone after three years.
     if (turn > 0 && b[6] !== turn) { const e = T.ei[turn]; if (e && day - e.d < 60) { b[4] = e.d; b[5] = b[1]; b[6] = turn; } }
-    else if (b.length > 4 && day - b[4] > TURNDAYS) b.length = 4;
+    if (b.length > 4 && day - b[4] > TURNDAYS) b.length = 4;
     b[0] = Math.round(b[0] + (A[0] - b[0]) * (k === 1 ? 0.35 : 1));
     b[1] = r1(b[1] + (A[1] - b[1]) * 0.022 * k); if (b[1] < 85) b[1] = 85; else if (b[1] > 480) b[1] = 480;
     b[2] = r1(b[2] + (A[2] - b[2]) * 0.03 * k);
@@ -120,6 +122,175 @@
   // Something went wrong while somebody was short of sleep: said on the event (x.tired, x.tw what kept them up) and cited.
   // A secret is never named. Call it before the event is made: c is the list of its causes, x what it carries.
   ST.tiredMark = (p, c, x) => { if (!ST.tired(p)) return; const w = ST.tiredWhy(p); x.tired = 1; if (!w) return; const e = w.ev > 0 ? ST.T.ei[w.ev] : null; if (w.k === 'secret' || (e && e.x && e.x.s)) return; x.tw = w.k; if (e && c.indexOf(e.i) < 0) c.push(e.i); };
+
+  // ======================= S16-B: old injuries that come back (D4) =======================
+  // p.inj, four at most: [the part, the day, the event that did it, how it is now, the day it got that way]. Now: 0 healed,
+  // 1 a limp, 2 no more ladders, 3 a cane, 4 replaced. A hand, an arm, a wrist, a leg or a face heals for good and is let go
+  // after twenty years; a knee, a hip, a back or a neck comes back when they are older (the day hook below), so it stays.
+  const BACK = { knee: 1, hip: 1, back: 2, neck: 2 }, YR = 365.25;
+  ST.injure = (p, part, ev) => {
+    if (!p || p.d || !okE(ST.T, ev)) return; const a = p.inj || (p.inj = []); X.hold(ev);
+    if (a.length >= 4) { let n = a.findIndex((x) => !BACK[x[0]]); if (n < 0) n = 0; a.splice(n, 1); }
+    a.push([part, ST.C.day, ev, 0, ST.C.day]);
+  };
+  // Which knee, arm or hip it was, for the words (their own hash of the day). Pure.
+  ST.injSide = (T, p, x) => (x[0] === 'back' || x[0] === 'neck' || x[0] === 'face' ? '' : ST.hashK(T.seed, p.id, x[1], 'side') < 0.5 ? 'left' : 'right');
+  ST.noLadder = (p) => { if (p.inj !== null) for (let i = 0; i < p.inj.length; i++) if (p.inj[i][3] > 0 && p.inj[i][3] < 4) return true; return false; };
+  // How they walk: 0 like anybody, 1 with a limp, 3 with a cane.
+  ST.gait = (p) => { let n = 0; if (p.inj !== null) for (let i = 0; i < p.inj.length; i++) { const s = p.inj[i][3]; if ((s === 1 || s === 3) && s > n) n = s; } return n; };
+  // A wreck: a knee against the dash, a back or a neck, an arm; three times in ten nothing that stays. A child: an arm.
+  ST.wreckHurt = (p, e) => {
+    if (p.d) return; const T = ST.T, r = ST.hashK(T.seed, p.id, ST.C.day, 'inj'), kid = ST.C.day - p.b < 6575;
+    const part = kid ? (r < 0.35 ? 'arm' : '') : r < 0.26 ? 'knee' : r < 0.44 ? 'back' : r < 0.6 ? 'neck' : r < 0.7 ? 'arm' : '';
+    if (part) { ST.injure(p, part, e); if (part === 'back') X.pillStart(p, e); }
+  };
+  // A fight at the bar: a hand for the one who started it, a face for the other.
+  ST.brawlHurt = (p, o, e) => { const T = ST.T; if (ST.hashK(T.seed, p.id, ST.C.day, 'fist') < 0.35) ST.injure(p, 'hand', e); if (ST.hashK(T.seed, o.id, ST.C.day, 'nose') < 0.35) ST.injure(o, 'face', e); };
+  const INJACHE = [0, 14, 16, 22, 0];
+  const injPain = (T, p, x) => { let v = INJACHE[x[3]]; if (v && x[0] === 'knee' && X.hasCond(p, 'knees')) v = 8; return v; };
+  // Once a year, on the person's own day (ST.calDays): from fifty an old knee, hip, back or neck may come back; from
+  // sixty-five a limp may turn into a cane; and a knee or a hip can be replaced in Milford, from 1975, when there is the money.
+  const NEWJOINT = 3600; // 1990 dollars; Medicare or the insurance at work pays most of it
+  const injYear = (T, p, C) => {
+    const a = (C.day - p.b) / YR, L = p.inj;
+    for (let i = L.length - 1; i >= 0; i--) {
+      const x = L[i], b = BACK[x[0]];
+      if (!b) { if (C.day - x[1] > 7305) L.splice(i, 1); continue; }
+      if (x[3] === 4 || a < 50) continue;
+      if (x[3] === 0) { const y = C.day - x[1]; if (y > 1095 && ch(y > 7305 ? 0.13 : 0.05)) { x[3] = b; x[4] = C.day; } continue; }
+      if (x[3] === 1 && a >= 65 && ch(0.12)) { x[3] = 3; x[4] = C.day; }
+      if (b !== 1 || C.y < 1975 || a >= 84 || C.day - x[1] < 1095 || p.ill || p.out || p.jail || p.sy || C.dow === 0 || C.dow === 6 || !ch(0.26)) continue;
+      const h = p.hh >= 0 ? T.H[p.hh] : null; if (!h) continue;
+      const cost = a >= 65 && C.y >= 1967 ? NEWJOINT / 4 : ST.insured(h) ? NEWJOINT / 5 : NEWJOINT; if (h.sav < cost + 1200) continue; // (not this year)
+      const e = ev('replaced', [p.id], { m: 2, h: 9, c: [x[2]], x: { part: x[0], side: ST.injSide(T, p, x), yrs: Math.round((C.day - x[1]) / YR), amt: Math.round(cost) }, f: 1 });
+      ST.mv('h', h, 'out', null, Math.round(cost), 'newjoint'); x[3] = 4; x[4] = C.day;
+      if (x[0] === 'knee' && p.hc) p.hc = p.hc.filter((c) => c[0] !== 'knees');
+      ST.setOut(p, C.day + 4, 'hospital'); ST.K(T).at = null; X.hold(e);
+    }
+    if (!L.length) p.inj = null;
+  };
+  ST.hook('day', (C) => { const T = ST.T, ps = ST.calDays(T, C.y).p[C.doy]; if (ps) for (let i = 0; i < ps.length; i++) { const p = T.P[ps[i]]; if (p.inj !== null && !p.d && !p.aw) injYear(T, p, C); } });
+
+  // ======================= S16-B: what goes around (D5) =======================
+  // p.cg = [what (D.CATCH), the day they caught it, who from (-1 nobody here), how it is (0 coming on, 1 sick, 2 over), its
+  // event, the day it shows, the day it is over, where they got it]. T.cgs: what is going around now, [{ k, ev, d the day it
+  // began, n sick so far, s first cases, h 1 when something kept cites it }]. It begins with one case on the year's own day
+  // (a hash) and goes from one person to the next only where two people really are together: a house, a classroom, a shift, a
+  // pew, a stool at the counter. In the past only houses and classrooms are asked. A chickenpox or a measles is had once.
+  const CT = D.CATCH, CAP = 0.4;
+  const HOW = { home: [0.42, 0.35], class: [0.42, 0.37], work: [0.2, 0], church: [0.1, 0], usual: [0.13, 0] }; // [in play, in the past]
+  // Those with anything (kept in ST.K, smallest id first; a rebuild gives the same).
+  const cgBuild = (T) => { const o = []; for (let i = 0; i < T.P.length; i++) if (T.P[i].cg !== null) o.push(i); return o; };
+  const cgList = (T) => { const K = ST.K(T); return K.cg || (K.cg = cgBuild(T)); };
+  ST.KCHK.push((T) => { const c = ST.K(T).cg; return !c || c.join() === cgBuild(T).join() ? null : 'the list of the sick (' + c.length + ') differs from a rebuild'; });
+  const cgOff = (T, p) => { p.cg = null; const L = cgList(T), i = L.indexOf(p.id); if (i >= 0) L.splice(i, 1); };
+  const cgOn = (T, p, g) => { const L = cgList(T); if (p.cg === null) { let i = L.length; while (i > 0 && L[i - 1] > p.id) i--; L.splice(i, 0, p.id); } p.cg = g; };
+  const ageY = (p, day) => (day - p.b) / YR;
+  // Can they catch it? Not while they have something, nor again within two months, nor the childhood ones twice.
+  const open = (T, p, k, day) => {
+    if (p.d || p.aw || p.jail || p.out || (p.cg !== null && (p.cg[3] < 2 || p.cg[0] === k || (k === 'flu' && p.cg[0] === 'pneu')))) return false;
+    const c = CT[k], a = ageY(p, day); return c.kids ? a >= 2 && a < 18 && !(p.cgh & c.kids) : a >= 0.5;
+  };
+  const infect = (T, C, p, k, from, how) => { const c = CT[k], s = C.day + Math.max(1, c.inc + (k === 'flu' || k === 'cold' ? ST.ri(2) : ST.ri(3) - 1)); cgOn(T, p, [k, C.day, from, 0, -1, s, s + c.len, how]); };
+  const room = (p, C) => Math.floor((ST.dnum(C.m < 7 ? C.y - 1 : C.y, 8, 1) - p.b) / YR / 2); // two grades to a room
+  ST.classroom = room;
+  // (Some winters are worse than others: the season's own hash.) One roll for each group they share with others that week; one of the others catches it.
+  const spread = (T, C, p, S, again) => { // again: the second time, five days on, at home only
+    const k = S.k, wk = ST.coarse ? 1 : 0, f = (ST.lockOn() ? 0.3 : 1) * (k === 'cold' ? 0.8 : k === 'flu' ? 1.15 : k === 'pox' || k === 'measles' ? 1.7 : 1) * (0.65 + ST.hashK(T.seed, S.d, 'bad') * 0.7); let n = 0; const pool = [];
+    const roll = (how) => { if (pool.length && S.n + n < T.live.length * CAP && ch(HOW[how][wk] * f)) { infect(T, C, pool[ST.ri(pool.length)], k, p.id, how); n++; } pool.length = 0; };
+    const add = (q) => { if (q && q !== p && open(T, q, k, C.day)) pool.push(q); };
+    if (p.hh >= 0) { const m = T.H[p.hh].m; for (let i = 0; i < m.length; i++) add(T.P[m[i]]); roll('home'); }
+    if (again) return;
+    if (p.st === 'student' && !ST.schoolOff(C.day, C)) { const r = room(p, C), L = C.students; for (let i = 0; i < L.length; i++) { const q = T.P[L[i]]; if (q.hh !== p.hh && room(q, C) === r) add(q); } roll('class'); }
+    if (wk) return;
+    if (p.job && !p.stk) { const l = T.L[p.job.pl], b = l.biz; if (b && !b.closed) { for (let i = 0; i < b.staff.length; i++) { const q = T.P[b.staff[i]]; if (q.hh !== p.hh && q.job && (q.job.sh || 0) === (p.job.sh || 0)) add(q); } if (l.own >= 0 && l.own !== p.id && l.k !== 'mill') add(T.P[l.own]); roll('work'); } }
+    if (ageY(p, C.day) >= 16) { const sun = C.day - (C.dow || 7), g = ST.goes(T, p, sun); if (g >= 0) { for (let i = 0; i < T.live.length; i++) { const q = T.P[T.live[i]]; if (q.hh !== p.hh && ageY(q, C.day) >= 16 && open(T, q, k, C.day) && ST.goes(T, q, sun) === g) pool.push(q); } roll('church'); } }
+    if (p.rt !== null || (p.g && p.g.length)) { const m = ST.slotMates(p, null); for (let i = 0; i < m.length; i++) if (m[i].hh !== p.hh) add(m[i]); roll('usual'); }
+  };
+  const seasonOf = (T, k) => { const L = T.cgs; if (L) for (let i = 0; i < L.length; i++) if (L[i].k === k) return L[i]; return null; };
+  // It begins: the event everybody who catches it goes back to, and the first one to have it (out of town, most likely).
+  const begin = (T, C, k) => { const e = ev('flu', [], { m: 1, h: 8, x: { k: k, n: 0 } }); T.ei[e].keep = C.day + 250; const S = { k: k, ev: e, d: C.day, n: 0, s: 0 }; if (!T.cgs) ST.kset(T, 'cgs').cgs = []; T.cgs.push(S); firstCase(T, C, S); };
+  const firstCase = (T, C, S) => { S.s++; const kid = CT[S.k].kids, A = kid || ch(0.5) ? C.students : T.live, L = []; for (let i = 0; i < A.length; i++) { const p = T.P[A[i]]; if (open(T, p, S.k, C.day)) L.push(p); } if (L.length) infect(T, C, L[ST.ri(L.length)], S.k, -1, ''); };
+  // The day it shows: they go down with it, and pass it on (most of that happens before they know).
+  const onset = (T, C, p) => {
+    const g = p.cg, k = g[0], S = seasonOf(T, k), c = CT[k]; g[3] = 1; if (c.kids) p.cgh |= c.kids;
+    if (!S) return; S.n++; const fe = T.ei[S.ev]; if (fe) fe.x.n = S.n;
+    if (c.bed) p.n[4] = Math.max(2, p.n[4] - 25);
+    if (!ST.coarse) { const o = g[2] >= 0 ? T.P[g[2]] : null, ge = o && o.cg !== null && o.cg[0] === k ? o.cg[4] : -1, x = { k: k, at: g[7] }; if (ge > 0 && T.ei[ge]) x.cw = ge; g[4] = ev('caught', o ? [p.id, o.id] : [p.id], { m: 1, h: 7 + ST.ri(4), c: [S.ev], x: x, f: 0 }); }
+    spread(T, C, p, S);
+  };
+  // The day it is over. The flu can go to the lungs of the old, the very young and anyone whose heart or lungs were bad already
+  // (less often with a doctor in town); pneumonia kills some of the old.
+  const over = (T, C, p) => {
+    const g = p.cg, k = g[0], S = seasonOf(T, k), a = ageY(p, C.day), med = ST.WY(C.y).med;
+    if (k === 'flu') {
+      const weak = a >= 65 || (p.hc && (X.hasCond(p, 'heart') || X.hasCond(p, 'lungs')));
+      if (weak && !p.ill && ch((a >= 75 ? 0.09 : 0.05) * (ST.docFor(p) ? 0.7 : 1.2))) {
+        const fe = S ? S.ev : -1; let e = fe;
+        if (!ST.coarse) { e = ev('caught', [p.id], { m: 1, h: 9, c: [fe], x: { k: 'pneu' }, f: 0 }); if (S) S.h = 1; }
+        cgOn(T, p, ['pneu', C.day, -1, 1, e, C.day, C.day + CT.pneu.len, '']); if (S && okE(T, fe)) { S.h = 1; X.hold(fe); } return;
+      }
+    }
+    if (k === 'pneu' && a >= 60 && ch((a >= 80 ? 0.3 : 0.16) / med)) { const e = g[4]; ST.die(p, 'pneumonia', [e]); return; }
+    g[3] = 2; if (ST.coarse) cgOff(T, p);
+  };
+  // What a sudden death of the lungs, or in the night, owes to what was going around: the season's event.
+  ST.cgCite = (p, c) => { const T = ST.T, g = p.cg; if (g === null || g[3] < 1 || (c !== 'pneumonia' && c !== 'heart failure' && c !== 'in their sleep')) return []; const S = seasonOf(T, g[0]), e = okE(T, g[4]) ? g[4] : S ? S.ev : -1; if (S && okE(T, e)) { S.h = 1; X.hold(S.ev); } return okE(T, e) && (g[0] === 'flu' || g[0] === 'pneu') ? [e] : []; };
+  // Every day: is something starting; who goes down with it, who passes it on a second time, who is over it.
+  const START = [['flu', 11, 72, 'flu'], ['cold', 8, 40, 'fall'], ['cold', 2, 40, 'spring'], ['pox', 2, 70, 'pox'], ['measles', 2, 70, 'meas']];
+  ST.hook('day', (C) => {
+    const T = ST.T;
+    if (CT.flu.mo.indexOf(C.m) >= 0 || CT.cold.mo.indexOf(C.m) >= 0 || C.m === 4) for (let i = 0; i < START.length; i++) {
+      const s = START[i], y = C.m < s[1] ? C.y - 1 : C.y, d0 = ST.dnum(y, s[1], 5); if (C.day < d0 || C.day > d0 + s[2] || C.day !== d0 + Math.floor(ST.hashK(T.seed, y, s[3]) * s[2])) continue;
+      if (CT[s[0]].kids && ST.hashK(T.seed, y, s[3], 'yr') >= ST.WY(C.y)[s[0]]) continue;
+      if (seasonOf(T, s[0]) || ST.lockOn()) continue; begin(T, C, s[0]);
+    }
+    if (!T.cgs || !T.cgs.length) { const L0 = ST.K(T).cg; if (L0 && !L0.length) return; }
+    const L = cgList(T).slice(), left = {};
+    for (let i = 0; i < L.length; i++) {
+      const p = T.P[L[i]], g = p.cg; if (g === null) continue;
+      if (p.d || p.aw) { cgOff(T, p); continue; }
+      if (g[3] === 0) { if (C.day >= g[5]) onset(T, C, p); }
+      else if (g[3] === 1) { if (C.day >= g[6]) over(T, C, p); else if (C.day === g[5] + 5 && g[0] !== 'pneu') { const S = seasonOf(T, g[0]); if (S) spread(T, C, p, S, 1); } }
+      else if (C.day - g[6] > 45) { cgOff(T, p); continue; }
+      if (p.cg !== null && p.cg[3] < 2) left[p.cg[0]] = 1;
+    }
+    if (T.cgs) for (let i = T.cgs.length - 1; i >= 0; i--) {
+      const S = T.cgs[i]; if (left[S.k] || (S.k === 'flu' && left.pneu)) continue;
+      // Gone out before it went round: in its first weeks somebody else brings it home.
+      if (C.day - S.d < 50 && S.s < 4 && S.n < T.live.length * 0.12) { firstCase(T, C, S); continue; }
+      // Over. The winters with the flu are kept for good while anybody caught it in play; the rest are let go after a year.
+      const e = T.ei[S.ev]; if (e && !S.h && !(S.k === 'flu' && !ST.coarse && S.n > 9)) e.keep = C.day + 370; T.cgs.splice(i, 1); if (!T.cgs.length) ST.kdel(T, 'cgs');
+    }
+  });
+  ST.hook('die', (p) => { if (p.cg !== null) cgOff(ST.T, p); if (p.sy !== null) { const e = ST.T.ei[p.sy[5]]; if (e) e.x.s = 0; p.sy = null; } });
+
+  // ---------- Putting off the doctor (D5) ----------
+  // Some illnesses show before they have a name. p.sy, while someone tells himself it is nothing: [the illness it will turn
+  // out to be, the day it first showed, that event, the day they will go, how many weeks somebody at home has been after them
+  // about it, the event of them saying so (Only you know)]. The proud and the set in their ways wait longest; a husband or wife
+  // who is fond of them and lies awake over it (D9) gets them there sooner. Every week takes a little off their chances (named(), sim2.js).
+  const SIGNS = {
+    cancer: ['{0} has taken in the belt two notches and says it’s the heat.', '{0} has had a cough for a month now.', '{0} isn’t finishing supper lately.'],
+    'a bad heart': ['{0} stopped halfway up the stairs and pretended to look at a picture.', '{0} sat down in the middle of the grocery and said it was the heat.'],
+    'lung trouble': ['{0} has had a cough for a month now.', '{0} coughs all night and says it’s the dust.'],
+    'kidney failure': ['{0}’s shoes don’t fit by evening anymore.', '{0} is tired all day and won’t say why.']
+  };
+  ST.putOff = (p, a, k, cz) => {
+    if (a < 45 || !SIGNS[k]) return false; const T = ST.T, C = ST.C, s = p.sp >= 0 && !p.sep ? T.P[p.sp] : null, near = s && here(s) && ST.aff(s, p) > 50;
+    const st = (p.t[TR.nerve] + p.t[TR.trad]) / 2 - (near ? 6 : 0); if (st < 54 || !ch(0.35 + (st - 54) / 50)) return false;
+    const L = SIGNS[k], e = X.hold(ev('moment', [p.id], { m: 1, c: cz, x: { t: L[Math.floor(ST.hashK(T.seed, p.id, C.day, 'sign') * L.length)], c: 'loss' }, f: 0 }));
+    p.sy = [k, C.day, e, C.day + 42 + ST.ri(Math.round(40 + (st - 54) * 4)), 0, -1]; return true;
+  };
+  // Their weekly look while it goes on; true on the week they go at last.
+  ST.syWeek = (p) => {
+    const T = ST.T, C = ST.C, y = p.sy; if (!okE(T, y[2])) y[2] = -1;
+    if (C.day >= y[3]) { y[4] = Math.max(1, Math.round((C.day - y[1]) / 7)); return true; }
+    if (y[5] < 0 && C.day - y[1] >= 28) y[5] = X.hold(ev('putoff', [p.id], { m: 2, h: 20, c: [y[2]], x: { s: 1, k: y[0] }, f: 0 }));
+    const s = p.sp >= 0 && !p.sep ? T.P[p.sp] : null;
+    if (s && here(s) && ST.aff(s, p) > 50 && y[3] - C.day > 10) { const w = ST.worryNow(s, T); if (w && w.k === 'sick' && w.o === p.id) y[3] -= 4; }
+    return false;
+  };
 
   // ---------- Old saves (T.v 22) ----------
   // Every grown-up who lives here gets a body from their age, work and troubles as they stand (no dice). Safe to run twice.

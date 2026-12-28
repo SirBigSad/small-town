@@ -7,6 +7,7 @@ const start0 = ST.realDay(2026, 11, 13);
 const LIFE = require('./life.js');
 LIFE.begin(seed);
 // S16-A: sleep, weight and fitness of the grown-ups, the first month of each decade (this hook only looks).
+const SEAS = []; ST.hook('ev', (e) => { if (e.k === 'flu') SEAS.push(e); });
 const BODY = []; ST.hook('month', (C) => { if (C.m !== 0 || C.y % 10) return; const L = ST.T.live.map(ST.P).filter((p) => p.bd); if (L.length) BODY.push(C.y + ': ' + [0, 1, 2].map((k) => (L.reduce((a, p) => a + p.bd[k], 0) / L.length / (k ? 1 : 10)).toFixed(k ? 0 : 1)).join('/')); });
 const t0 = Date.now();
 const T = ST.newTown(seed, start0), start = T.start;
@@ -27,6 +28,8 @@ console.log('groups', T.G.filter((g) => !g.gone).map((g) => g.k + ':' + g.m.leng
 { const avg = (L) => (L.length ? Math.round(L.reduce((a, p) => a + (p.md || 0), 0) / L.length * 10) / 10 : 0), kid = live.filter((p) => ST.age(p, T.day) < 18), ad = live.filter((p) => ST.age(p, T.day) >= 18);
   const cnt = (k) => T.E.filter((e) => e.k === k).length, nr = T.R.reduce((a, r) => a + (r.no ? Object.keys(r.no).length : 0), 0), nd = T.R.reduce((a, r) => a + (r.dq ? Object.keys(r.dq).length : 0), 0);
   console.log('mood avg', avg(live), 'adults', avg(ad), 'children', avg(kid), '| under -40', live.filter((p) => p.md < -40).length, 'under -60', live.filter((p) => p.md < -60).length, '| strain over 60', live.filter((p) => p.sx > 60).length, '| refusing', nr, 'doubting', nd, '| kept: defend', cnt('defend'), 'outburst', cnt('outburst'), 'brokedown', cnt('brokedown'), 'binge', cnt('binge'), 'walkedoff', cnt('walkedoff'), 'confessed', cnt('confessed')); }
+// S16-B: what went around in play, old injuries, doctors put off.
+{ const fl = SEAS.filter((e) => ST.year(e.d) >= ST.year(T.day) - 10), k = (x) => T.E.filter((e) => e.k === x).length; console.log('going around, the last ten years:', fl.map((e) => e.x.k + ' ' + ST.year(e.d) + ': ' + e.x.n).join(', ') || 'nothing', '| old injuries', live.filter((p) => p.inj).length, 'limps', live.filter((p) => ST.gait(p) === 1).length, 'canes', live.filter((p) => ST.gait(p) === 3).length, 'replaced', k('replaced'), '| put off the doctor', k('putoff')); }
 // S16-A: the body.
 { const L = live.filter((p) => p.bd), av = (k) => L.reduce((a, p) => a + p.bd[k], 0) / L.length, c = (f) => L.filter(f).length, ac = T.E.filter((e) => e.k === 'crash' || e.k === 'millaccident' || e.k === 'hurt');
   console.log('body: sleep', (av(0) / 10).toFixed(1) + ' h, tired', c(ST.tired), '| weight', av(1).toFixed(0), 'over 250 lb', c((p) => p.bd[1] > 250), '| fitness', av(2).toFixed(0), 'under 20', c((p) => p.bd[2] < 20), '| in bad pain', c(ST.sore), '| accidents', ac.length, 'to somebody tired', ac.filter((e) => e.x && e.x.tired).length, '| by decade, sleep/weight/fitness', BODY.join(' ')); }

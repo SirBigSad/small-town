@@ -522,7 +522,7 @@
   UI.weather = (A) => {
     const T = ST.T, now = A.now(), wx = ST.wxNow(now), w = T.wx || {}, fc = ST.forecast(now, 7), st = ST.storms(now);
     let h = head('Town · the weather', wx.t + '° and ' + wx.text);
-    const notes = ST.W.wxNotes(now).filter((x) => x.k !== 'tomorrow');
+    const notes = ST.W.wxNotes(now).filter((x) => x.k !== 'tomorrow' && x.k !== 'flu');
     h += '<div class="card">' + kv('Today', 'High ' + w.hi + '°, low ' + w.lo + '°') + (w.wet >= 2 ? kv(w.k === 'snow' ? 'Snowing' : 'Wet', w.wet + ' days running') : '') + (w.snow > 0 ? kv('Snow on the ground', w.snow + (w.snow === 1 ? ' inch' : ' inches')) : '') + notes.map((x) => '<p class="ctext">' + esc(x.t) + '</p>').join('') + '</div>';
     // Tomorrow is already decided (S4-A): the first row is sure; the days after are the Ledger's guess.
     h += shead('The Ledger’s forecast') + '<div class="card">' + fc.map((f, i) => { const c = ST.ymd(f.d); return kv(i === 0 ? 'Tomorrow' : ST.DOW[c.dow] + ' ' + c.d, esc(f.word) + ' · ' + f.hi + '° / ' + f.lo + '°' + (f.wet >= 30 && !f.sure ? ' · ' + f.wet + '%' : '')); }).join('') + '<p class="hint" style="padding:6px 0 0">Tomorrow is sure: the weather is already on its way. The days after are worked out from how the weather here really runs, and can be wrong.</p></div>';

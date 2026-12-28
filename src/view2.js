@@ -154,6 +154,17 @@
   Object.assign(CAT, { walkfriends: 'family', tippedback: 'loss', noticed2: 'trouble', twohomes: 'family' });
   Object.assign(CAT, { failing: 'family', diedold: 'loss', putdown: 'loss', hitbycar: 'loss', foundgrave: 'family', pining: 'family' });
   Object.assign(CAT, { expecting: 'family', low: 'loss', hurt: 'loss', unfit: 'work', fading: 'loss', wander: 'loss', will: 'family', heirloom: 'family', soldtruck: 'money', loan: 'money', repaid: 'money', unpaid: 'money', brokeword: 'trouble', groupnew: 'town', groupend: 'town', grouplead: 'town', dropped: 'gossip', saved: 'town', burglary: 'trouble', questioned: 'trouble', charged: 'trouble', verdict: 'trouble', cold: 'trouble', confess: 'trouble', dropout: 'school', honor: 'school', play: 'school', budget: 'money', cuts: 'money', newstreet: 'town', emptied: 'town', tradition: 'town', nplant: 'work', nplantopen: 'work', nnews: 'town', rivalry: 'school', llseason: 'school', cantata: 'town', visit: 'family', spent: 'town', sold: 'money', custody: 'family', separated: 'love', reunited: 'love', license: 'family', fender: 'family', calledin: 'family', cleared: 'trouble', homeplace: 'family' });
+  // Old injuries, what goes around, and putting off the doctor (S16-B, D4, D5).
+  ST.CGW = (k) => D.CATCH[k].w;
+  const CGO = { flu: 'Flu is going around.', cold: 'A cold is going around.', pox: 'Chickenpox is going around the school.', measles: 'There’s measles at the school.' };
+  const PUTW = { cancer: ['it was only the heat', 'it was nothing', 'it would pass'], 'a bad heart': ['it was the stairs', 'it was something they ate', 'it was only the heat'], 'lung trouble': ['it was the dust', 'it was only a cold', 'it was the season'], 'kidney failure': ['it was the long days', 'it was only being tired', 'it would pass'] };
+  Object.assign(TXT, {
+    flu: (e, F, T) => { const on = (T.cgs || []).some((s) => s.ev === e.i), n = e.x.n; return CGO[e.x.k] + (n > 1 ? ' ' + n + (on ? ' people have had it so far.' : ' people had it before it was over.') : ''); },
+    caught: (e, F) => { const x = e.x; return x.k === 'pneu' ? 'The flu went to ' + F.p(e.w[0]) + '’s lungs. It’s pneumonia.' : e.w.length > 1 ? F.p(e.w[0]) + ' caught ' + ST.CGW(x.k) + ' from ' + F.p(e.w[1]) + ({ class: ' at school', work: ' at work', church: ' at church' }[x.at] || '') + '.' : F.p(e.w[0]) + ' came down with ' + ST.CGW(x.k) + '.'; },
+    putoff: (e, F, T) => { const p = P(e.w[0]), L = PUTW[e.x.k], w = e.x.k === 'lung trouble' && p.job && p.job.pl === T.millId ? 'it was the mill dust' : L[Math.floor(ST.hashK(T.seed, p.id, e.d, 'puts') * L.length)].replace('they ate', ST.pro(p, 'he') + ' ate'); return F.p(p.id) + ' kept saying ' + w + '.'; },
+    replaced: (e, F) => { const x = e.x, p = P(e.w[0]), o = (e.c || []).map((i) => ST.T.ei[i])[0]; return F.p(p.id) + ' had the ' + (x.side ? x.side + ' ' : '') + x.part + ' replaced in Milford.' + (o ? ' ' + ST.pro(p, 'He') + ' hurt it in ' + ST.year(o.d) + '.' : ''); }
+  });
+  Object.assign(CAT, { flu: 'town', caught: 'family', putoff: 'family', replaced: 'family' });
   // Old kinds, with the new things they can say.
   const oldOrph = TXT.orphans, oldDiv = TXT.divorce, oldLeft = TXT.left, oldRel = TXT.released;
   Object.assign(TXT, {
@@ -1342,6 +1353,9 @@
     firstholiday: (e, p) => (e.w[0] === p.id ? 'First Thanksgiving without ' + nm1(e.w[1]) + '. I made the stuffing the way ' + ST.pro(P(e.w[1]), 'he') + ' liked it.' : ''),
     bday: (e, p) => { const x = e.x || {}; if (!mine(e, p)) return e.w.indexOf(p.id) > 0 ? (x.n >= 80 ? nm1(e.w[0]) + ' turned ' + x.n + '. Still sharp as a tack.' : 'Cake for ' + nm1(e.w[0]) + '. ' + x.n + '.') : ''; return x.forgot && x.forgot.length ? 'Turned ' + x.n + '. ' + nm1(x.forgot[0]) + ' didn’t call. I kept the phone by my chair all day.' : x.n === 16 ? 'Sixteen. The driving test is next week.' : x.n >= 80 ? 'Turned ' + x.n + '. I don’t know where it all went.' : 'Turned ' + x.n + '. ' + (x.k > 4 ? 'The house was full.' : 'A quiet one.'); },
     wedanniv: (e, p) => (e.w[0] === p.id || e.w[1] === p.id ? (e.x && e.x.n >= 50 ? (e.x.n) + ' years. People keep asking the secret. There isn’t one.' : (e.x && e.x.n) + ' years married today. ' + nm1(e.w[e.w[0] === p.id ? 1 : 0]) + ' remembered.') : ''),
+    caught: (e, p) => (mine(e, p) ? (e.x.k === 'pneu' ? 'Can’t get my breath. They say it’s pneumonia.' : 'Came down with ' + ST.CGW(e.x.k) + '.' + (e.w.length > 1 ? ' Thank you, ' + nm1(e.w[1]) + '.' : '')) : e.w[1] === p.id ? 'Gave ' + ST.CGW(e.x.k) + ' to ' + nm1(e.w[0]) + '. Sorry about that.' : ''),
+    putoff: (e, p) => (mine(e, p) ? 'It’s nothing. I’m not going to sit in a waiting room for nothing.' : ''),
+    replaced: (e, p) => (mine(e, p) ? 'New ' + e.x.part + '. They had me up and walking the next day.' : ''),
     fell: (e, p) => (mine(e, p) ? 'Slipped in the kitchen. Couldn’t get up. The clock was so loud.' : ''),
     buck: (e, p) => (mine(e, p) ? 'Got my buck. ' + ((e.x && e.x.pts) || 8) + ' points. My hands didn’t stop shaking till noon.' : ''),
     firstdeer: (e, p) => (mine(e, p) ? 'Got my first deer. ' + nm1(e.x && e.x.rf != null && P(e.x.rf) ? e.x.rf : e.w[1]) + ' would have been proud.' : e.w[1] === p.id ? nm1(e.w[0]) + ' got a first deer today. I didn’t say much. Didn’t have to.' : ''),
@@ -1528,6 +1542,10 @@
   };
   // A line for what weighs on them, including the new things that can.
   const oldQuote = ST.quote;
+  // (S16-B, D4) Rain or a storm tomorrow, already decided; for a day gone by, only while the weather log still has the next.
+  ST.rainSoon = (day) => { const c = ST.wxOn(day + 1); return c === 'r' || c === 't'; };
+  // The old injury that aches before rain: 'My knee', 'My back', or ''.
+  ST.weatherAche = (p) => { if (ST.age(p, ST.T.day) < 35) return ''; const L = p.inj || [], x = L.find((q) => (q[0] === 'knee' || q[0] === 'hip' || q[0] === 'back') && q[3] < 4 && ST.T.day - q[1] > 1826); return x ? 'My ' + x[0] : X.hasCond(p, 'knees') ? 'My knee' : ''; };
   const QAFT = { ret: ['I don’t know how I ever had time to work.', 'Still wake up at five. The body doesn’t know I quit.'], wed: ['Still getting used to the ring.', 'Married. Can you believe it?'],
     baby: ['Ask me anything except how I slept.', 'Have you seen the baby? Here, I have a picture.'], laid: ['Something will turn up. It has to.', 'I’ll find something. I always have.'],
     job: ['Somewhere to be in the morning again.', 'It’s good to be working.'], div: ['I’m doing fine. Really.', 'One day at a time.'],
@@ -1540,6 +1558,9 @@
     if (p.low && ST.hash(p.id, ST.T.day >> 3, 4) < 0.7) return 'I’m fine. I’m just tired.';
     // Only once she has told people, and "any day now" only in the last weeks.
     if (p.preg && p.preg.told && ST.hash(p.id, ST.T.day >> 3, 5) < 0.6) return p.preg.due - ST.T.day < 21 ? 'Any day now. Everybody keeps telling me how to do it.' : 'Due in ' + MONTHS[ST.ymd(p.preg.due).m] + '. Everybody has advice. Everybody.';
+    // Down with something (S16-B); and an old knee, back or hip that knows it will rain tomorrow, and is always right.
+    if (p.cg !== null && p.cg[3] === 1 && ST.hash(p.id, ST.T.day >> 1, 15) < 0.7) return p.cg[0] === 'cold' ? 'Don’t come too close. I’ve got a cold.' : p.cg[0] === 'flu' || p.cg[0] === 'pneu' ? 'I ache all over. Even my hair hurts.' : 'It itches and Mom says don’t scratch.';
+    { const ac = ST.weatherAche(p); if (ac && ST.rainSoon(ST.T.day) && ST.hash(p.id, ST.T.day, 16) < 0.5) return ac + ' says rain.'; }
     if (p.why && p.why.guilt != null && ST.T.ei[p.why.guilt] && ST.hash(p.id, ST.T.day >> 3, 6) < 0.5) return 'I don’t sleep much. Don’t ask me why.';
     // A dream given up, said out loud only past 60 (S7-A, R14).
     const rg = p.rg && p.rg.length && ST.age(p, ST.T.day) >= 60 ? p.rg[p.rg.length - 1][0] : '', qr = rg && QREG[rg];

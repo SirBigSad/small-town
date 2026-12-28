@@ -39,7 +39,7 @@
   };
   // What keeps someone away on a Sunday: a deep low stretch, hard drinking, a death in the last month, illness, a name so
   // bad they stay out of sight.
-  const off = (T, p, day) => (p.low && p.lw >= 2) || p.drink >= 2 || p.ill || p.fell || p.jail || p.rep < -60 || (p.out && day <= p.out[0]) || (p.gl && p.gl.some((g) => day - g[2] < 30 && day >= g[2])) ? 1 : 0;
+  const off = (T, p, day) => (p.low && p.lw >= 2) || p.drink >= 2 || p.ill || (p.cg !== null && ST.abed(p, day)) || p.fell || p.jail || p.rep < -60 || (p.out && day <= p.out[0]) || (p.gl && p.gl.some((g) => day - g[2] < 30 && day >= g[2])) ? 1 : 0;
   // Which church someone sits in on a Sunday (0, 1), or -1. Families go together: when the grown-ups who can go have
   // faith enough between them (over 52; 38 at Easter; ten less while the town grieves), all of them go but the ones with
   // no faith at all; someone very faithful goes alone if need be. A child goes only with a grown-up from home (I17).
@@ -59,7 +59,7 @@
     const h = p.hh >= 0 ? T.H[p.hh] : null; if (!h || p.d || p.aw) return -1;
     if (th == null) th = ST.sunTh(T, ST.hol ? ST.hol(day) : null);
     if (ageAt(p, day) >= 18) return goer(T, h, p, day, th);
-    if (p.ill || p.fell || (p.out && day <= p.out[0])) return -1;
+    if (p.ill || (p.cg !== null && ST.abed(p, day)) || p.fell || (p.out && day <= p.out[0])) return -1;
     if (ageAt(p, day) >= 16 && p.t[TR.faith] < 30) return -1;
     for (let i = 0; i < h.m.length; i++) { const q = T.P[h.m[i]]; if (q === p || q.d || q.aw || ageAt(q, day) < 18) continue; const c = goer(T, h, q, day, th); if (c >= 0) return c; }
     return -1;
@@ -145,7 +145,7 @@
     }));
   }
   // Christmas Eve at First Church: its own families (Grace has its own service that night). w: the first forty of them.
-  ST.eveGoes = (T, p, day) => { const h = p.hh >= 0 ? T.H[p.hh] : null; if (!h || !(h.cg >= 0) || p.d || p.aw) return -1; if (ageAt(p, day) >= 18) return off(T, p, day) || p.t[TR.faith] < 25 ? -1 : h.cg; return p.ill || p.fell || (p.out && day <= p.out[0]) || !h.m.some((id) => { const q = T.P[id]; return ageAt(q, day) >= 18 && !q.aw && !q.d && !off(T, q, day) && q.t[TR.faith] >= 25; }) ? -1 : h.cg; };
+  ST.eveGoes = (T, p, day) => { const h = p.hh >= 0 ? T.H[p.hh] : null; if (!h || !(h.cg >= 0) || p.d || p.aw) return -1; if (ageAt(p, day) >= 18) return off(T, p, day) || p.t[TR.faith] < 25 ? -1 : h.cg; return p.ill || (p.cg !== null && ST.abed(p, day)) || p.fell || (p.out && day <= p.out[0]) || !h.m.some((id) => { const q = T.P[id]; return ageAt(q, day) >= 18 && !q.aw && !q.d && !off(T, q, day) && q.t[TR.faith] >= 25; }) ? -1 : h.cg; };
   ST.pageant = (C) => {
     const T = ST.T, c = ST.churchLot(T, 0); if (!c) return;
     const w = [];
@@ -271,19 +271,19 @@
     return ST.gameLine(T, dow === 6 ? day - 1 : day);
   };
   // The best of the ones who can play: a good quarterback is worth a few points (up to four either way).
-  ST.qbPts = (s) => { const x = (s.rost || []).find((r) => r[0] === 'QB' && !r[2]); if (!x) return 0; const p = P(x[1]); return ((p.t[TR.wit] + p.t[TR.nerve]) / 2 - 50) / 10; };
+  ST.qbPts = (s) => { const x = (s.rost || []).find((r) => r[0] === 'QB' && !r[2] && !ST.laidUp(P(r[1]))); if (!x) return 0; const p = P(x[1]); return ((p.t[TR.wit] + p.t[TR.nerve]) / 2 - 50) / 10; };
   // How good a year it is, 0 to 26: good years and bad ones come in runs (three quarters of last year’s luck stays).
   ST.teamLuck = (x) => { const o = ST.T.team[ST.C.y - 1], v = o && o.luck != null ? o.luck : 13; return clamp(13 + (v - 13) * 0.75 + (x - 0.5) * 20, 0, 26); };
-  ST.gameStar = (s, C) => { const a = (s.rost || []).filter((r) => r[0] !== 'L' && !r[2] && here(P(r[1]))); return a.length ? a[Math.floor(ST.hashK(ST.T.seed, C.day, 'star') * a.length)] : null; };
+  ST.gameStar = (s, C) => { const a = (s.rost || []).filter((r) => r[0] !== 'L' && !r[2] && here(P(r[1])) && !ST.laidUp(P(r[1]))); return a.length ? a[Math.floor(ST.hashK(ST.T.seed, C.day, 'star') * a.length)] : null; };
   // After each game (sim3.js game()): the score in the schedule, the record against them, and one roll for a hurt knee.
   ST.played = (s, line, ge, us, them) => {
     const T = ST.T, C = ST.C, opp = line[0], win = us > them; line[3] = us; line[4] = them; line[5] = ge;
     if (!T.N || opp !== T.N.name) { const r = T.recs[opp] || (T.recs[opp] = [0, 0]); r[win ? 0 : 1]++; }
     if (win && (!s.best || us - them > s.best[1])) { s.best = [ge, us - them]; const e = T.ei[ge]; if (e.m === 1 && !e.keep) e.keep = ST.dnum(C.y, 10, 20); }
     if (!s.rost || !ch(0.022)) return;
-    const on = s.rost.filter((r) => !r[2] && r[0] !== 'K' && here(P(r[1])) && !hurtOut(P(r[1]))); if (!on.length) return;
+    const on = s.rost.filter((r) => !r[2] && r[0] !== 'K' && here(P(r[1])) && !hurtOut(P(r[1])) && !ST.laidUp(P(r[1]))); if (!on.length) return;
     const r = on[ri(on.length)], p = P(r[1]), e = ev('injured', [p.id], { m: 3, h: Math.min(22, T.ei[ge].h), p: T.ei[ge].p, c: [ge], x: { opp: opp, home: line[1] }, f: -2 });
-    r[2] = 1; p.hc = p.hc || []; p.hc.push(['knees', C.day, 0, e]); ST.mem(p, e, -2); p.md = clamp((p.md || 0) - 12, -100, 100);
+    r[2] = 1; p.hc = p.hc || []; p.hc.push(['knees', C.day, 0, e]); ST.injure(p, 'knee', e); ST.mem(p, e, -2); p.md = clamp((p.md || 0) - 12, -100, 100);
     const next = boysOf(C).filter((q) => q !== p && !hurtOut(q) && !s.rost.some((x) => x[1] === q.id))[0]; if (next) s.rost.push([r[0], next.id, 0]);
   };
   // The season is over (sim3.js seasonEnd()): a college writes to a senior who played on a good team and kept his grades
@@ -611,7 +611,7 @@
   // October), and about ten days on the pickups come up the county road.
   const farmHurt = (T, l, o, C) => {
     const e = X.hold(ev('farmhurt', [o.id], { m: 2, h: 9 + ri(8), p: l.i, c: kc(T, [o.why.biz, l.biz.ev, T.foundEv]).slice(0, 1), f: -2 }));
-    o.ill = { k: 'a broken leg', until: C.day + 50 + ri(40), ev: e, inj: 1 }; ST.mem(o, e, -2); bee(T, l, o, e);
+    o.ill = { k: 'a broken leg', until: C.day + 50 + ri(40), ev: e, inj: 1 }; ST.injure(o, 'leg', e); ST.mem(o, e, -2); bee(T, l, o, e);
   };
   const bee = (T, l, p, e) => { const C = ST.C; if (C.m < 7 || C.m > 9 || T.todo.some((t) => t.k === 'harvestbee' && t.pl === l.i)) return; ST.todo(C.day + 8 + ri(7), 'harvestbee', { pl: l.i, p: p.id, ev: X.hold(e) }); };
   const farmOfP = (T, p) => { for (let i = 0; i < T.L.length; i++) { const l = T.L[i]; if (openFarm(l) && !l.corp && l.own >= 0 && (l.own === p.id || (p.last && p.last.pl === l.i && p.last.role === 'owner') || p.sp === l.own || p.wid0 === l.own)) return l; } return null; };

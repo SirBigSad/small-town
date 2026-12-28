@@ -137,7 +137,7 @@
   ST.tradesFor = (p) => (0.15 + (p.hb && Math.max(p.hb.wood || 0, p.hb.engine || 0) > 45 ? 0.3 : 0)) * (hasBuild(p) ? (p.tl > 60 ? 3 : 2) : 1);
   // Everybody who works there and is up to it today: the owner and the crew. The plumber does the heat, the lights and the
   // water, the roofer what is made of wood; whoever is better at it otherwise.
-  const crewOf = (l) => { const a = l.biz.staff.map(P); if (l.own >= 0) a.unshift(P(l.own)); return a.filter((p) => here(p) && !p.jail && !p.ill); };
+  const crewOf = (l) => { const a = l.biz.staff.map(P); if (l.own >= 0) a.unshift(P(l.own)); return a.filter((p) => here(p) && !p.jail && !ST.laidUp(p)); };
   const proQ = (p, i) => Math.max(p.js || 40, skillOf(p, i));
   const workerFor = (l, i) => { let b = null, bv = -1; crewOf(l).forEach((p) => { const v = proQ(p, i) + (p.job && p.job.role === ROLE(i) ? 25 : 0); if (v > bv) { bv = v; b = p; } }); return b; };
   ST.tradesWorker = workerFor;
@@ -164,7 +164,7 @@
   const handyIn = (h, i, over) => { let b = null, bv = over; for (let n = 0; n < h.m.length; n++) { const q = P(h.m[n]), v = skillOf(q, i); if (v > bv && age(q) >= 16 && age(q) < 72 && here(q)) { bv = v; b = q; } } return b; };
   // Family in another house first (a brother-in-law counts), else a next-door neighbor who likes them.
   const helper = (T, h, ad, i) => {
-    const able = (q, over) => here(q) && q.hh !== h.i && !q.jail && !q.ill && age(q) >= 18 && age(q) < 70 && skillOf(q, i) > over, sp = ad.sp >= 0 && here(P(ad.sp)) ? P(ad.sp) : null;
+    const able = (q, over) => here(q) && q.hh !== h.i && !q.jail && !ST.laidUp(q) && age(q) >= 18 && age(q) < 70 && !(i === 0 && ST.noLadder(q)) && skillOf(q, i) > over, sp = ad.sp >= 0 && here(P(ad.sp)) ? P(ad.sp) : null;
     let b = null, bv = 0;
     for (let n = 0; n < T.live.length; n++) {
       const q = T.P[T.live[n]]; if (!q.hb || q.hh === h.i || !able(q, 50)) continue;

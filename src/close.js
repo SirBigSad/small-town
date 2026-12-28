@@ -1014,7 +1014,7 @@
   // What a place talks about any week of the year (D32, D.EVER), by its code.
   const EVERL = {
     prices: [['Did you see what they want for eggs?', 'I put them back.', 'I bought them. I’m still mad.'], ['I came in for one thing.', 'How much was it?', 'Don’t ask.'], ['Everything’s gone up but my paycheck.', 'Mine went up. A nickel.']],
-    knees: [['It’s going to rain. My knee says so.', 'Your knee said that last week.', 'It rained last week.'], ['How’s the back?', 'It got here before I did.'], ['I made a noise getting out of the car.', 'We all make the noise.']],
+    knees: [['It’s going to rain. My knee says so.', 'Your knee is never wrong.', 'I wish it would miss one.'], ['How’s the back?', 'It got here before I did.'], ['I made a noise getting out of the car.', 'We all make the noise.']],
     pie: [['Is there any of the apple left?', 'One piece.', 'Then I was never on a diet.'], ['My mother’s crust was better.', 'Don’t say that out loud in here.'], ['Pie before supper?', 'Who’s going to stop us?']],
     hair: [['Just a trim, I said.', 'That’s a trim?', 'That’s what I said.'], ['Do I look like my mother?', 'A little. From this side.'], ['I’ve had the same haircut since high school.', 'We know.']],
     recipe: [['What do you put in that potato salad?', 'I can’t tell you.', 'Can’t or won’t?'], ['It needed salt.', 'It needed a decent burial.'], ['She gave me the recipe and left something out.', 'They always leave something out.']],
@@ -1350,7 +1350,7 @@
         aft(F(m) + ' was ' + ST.viewW(was) + '. Now ' + pro(m, 'he') + '’s ' + ST.viewW(to) + '.', 0); if (away) aft(pro(m, 'He') + ' doesn’t much like agreeing with ' + F(o) + '.', 1); }
       else { if ((va > 0 && vb < 0) || (va < 0 && vb > 0)) S(a, pick(['We’ll see how they vote.', 'Well. That’s why they count hands.', 'We’re not going to settle it here.'], 'is6')); aft('Nobody changed their mind.', 0); }
     } else if (r[5] === 'weather') { out.topic = 'The weather'; three(pick(SKY[x] || SKY[0], 1), a, b); }
-    else if (r[5] === 'place') { out.topic = 'The usual talk'; three(pick(EVERL[x] || SKY[0], 1), a, b); }
+    else if (r[5] === 'place') { out.topic = 'The usual talk'; three(pick((EVERL[x] || SKY[0]).filter((l) => !/going to rain/.test(l[0]) || (ST.rainSoon(r[0]) && ST.weatherAche(a))), 1), a, b); } // (a knee says rain only the day before it rains: S16-B)
     // Whose dog is sick (S13-A): only one that is failing, and only when it had begun by then.
     else if (sickPet(T, a, b, r[0]) && h('sick') < 0.35) {
       const [an, own] = sickPet(T, a, b, r[0]), o = own === a ? b : a, H = (f) => ST.apro(an, f); out.topic = 'An old ' + an.k;

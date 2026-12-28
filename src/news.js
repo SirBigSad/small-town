@@ -12,6 +12,8 @@
     title: 'Bodies, habits and talk that lasts',
     items: [
       { t: 'Bodies: sleep, weight, fitness and pain move with life, and tired people make mistakes.', try: 'Open a grown-up’s page and find “Body” on the Now tab. Does it fit their life (a new baby, a layoff, a bad back)? Tap “What started it” if it’s there. Does it open the right day?' },
+      { t: 'Old injuries have a date and a cause, and come back as a limp or a new knee.', try: 'Open a few people over 50 and tap Story. Do any have “Old injuries”? Tap one. Does it open the day it happened?' },
+      { t: 'Colds and flu spread through real rooms, and some people put off the doctor too long.', try: 'In winter, look on Today for “Flu is going around” and tap it. Then open someone who is down with it. Can you tap back to who gave it to them?' },
       'Not yet tried on a phone.'
     ]
   };

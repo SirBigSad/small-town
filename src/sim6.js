@@ -653,7 +653,7 @@
     const w = p.why, h = p.hh >= 0 ? T.H[p.hh] : null;
     if (p.job && p.job.pl === T.millId && p.job.role !== 'owner') { const e = millWorry(T, fresh); if (e) put('layoff', 75, e); }
     const kin = [p.sp >= 0 && !p.sep ? p.sp : -1].concat(p.kids, p.pa);
-    for (let i = 0; i < kin.length; i++) { const q = kin[i] >= 0 ? T.P[kin[i]] : null; if (q && !q.d && !q.aw && q.ill && ok(T, q.ill.ev) > 0) { put('sick', 80, q.ill.ev, q.id); break; } }
+    for (let i = 0; i < kin.length; i++) { const q = kin[i] >= 0 ? T.P[kin[i]] : null; if (q && !q.d && !q.aw && q.ill && ok(T, q.ill.ev) > 0) { put('sick', 80, q.ill.ev, q.id); break; } if (i === 0 && q && q.sy !== null && !q.d && !q.aw && T.day - q.sy[1] > 13 && ok(T, q.sy[2]) > 0) put('sick', 60, q.sy[2], q.id); } // (a husband who won’t see the doctor about it: S16-B)
     const gm = ST.griefMax(p); if (gm > 100 && ok(T, w.grief) > 0) put('grief', 50 + gm / 6, w.grief);
     const r = secret(p);
     if (p.pill && ok(T, w.pills) > 0) put('secret', 72, w.pills);

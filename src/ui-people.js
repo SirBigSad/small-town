@@ -261,6 +261,12 @@
     // The body (S16-A, D3): sleep, weight, how they get around, what hurts, each with what started it.
     const bo = gone || !W.body ? null : W.body(p);
     if (bo) h += LOOK.label('Body') + '<div class="card bodycard">' + [bo.sleep, bo.weight, bo.fit, bo.pain].filter((x) => x).map((x) => '<p class="ctext ink">' + esc(x.t) + '.' + (x.sub ? ' <span class="faint">' + esc(x.sub) + '</span>' : '') + '</p>' + (x.ev > 0 && once(x.ev) ? btn('event', x.ev, 'strainwhy', x === bo.pain ? 'When it began' : 'What started it') : '')).join('') + '</div>';
+    // What they are down with, who gave it to them and who got it from them (S16-B, D5), and a thing they won't see the doctor about.
+    const sk = gone || !W.sick ? null : W.sick(p);
+    if (sk) h += LOOK.label('Not well') + '<div class="card sickcard"><p class="ctext ink">' + esc(sk.t) + '.</p>' + (sk.sub ? '<p class="ctext">' + esc(sk.sub) + '</p>' : '') + (once(sk.ev) ? btn('event', sk.ev, 'strainwhy', 'The day it began') : '') + '</div>'
+      + (sk.from || sk.gave.length ? '<div class="list boxed">' + (sk.from ? LOOK.row({ act: 'person', arg: sk.from.id, face: face(P(sk.from.id), 32), title: esc(sk.from.t), sub: esc(sk.from.at.replace(/^./, (c) => c.toUpperCase())) }) : '') + sk.gave.slice(0, 6).map((id) => LOOK.row({ act: 'person', arg: id, face: face(P(id), 32), title: esc('Gave it to ' + ST.full(P(id))), sub: '' })).join('') + '</div>' : '');
+    const po = gone || !W.putsOff ? null : W.putsOff(p);
+    if (po) h += '<div class="card secret-card"><span class="tag sec">Only you know</span><p class="ctext ink">' + esc(po.text) + '</p><p class="ctext">' + esc(po.sub) + '</p>' + (once(po.ev) ? btn('event', po.ev, 'strainwhy', 'The first sign') : '') + '</div>';
     // Still grieving (S2-B, R11): each loss still carried deep, with the years since.
     if (gr.length) { h += '<div class="list boxed">' + gr.map((g) => LOOK.row({ act: g.ev > 0 ? 'event' : 'person', arg: g.ev > 0 ? g.ev : g.id, icon: 'heart', title: 'Still grieving ' + esc(g.name), sub: (g.rel && !/^(neighbor|friend of the family|knows|)$/.test(g.rel) ? esc(g.rel.replace(/^./, (x) => x.toUpperCase())) + ' · ' : '') + (g.years < 1 ? 'Not a year yet' : g.years === 1 ? 'A year now' : g.years + ' years now') + (g.torn ? ' · They were on bad terms' : '') })).join('') + '</div>'; }
     // (A low stretch has its own card below.)
@@ -353,6 +359,8 @@
       }).join('') + (y > start ? quietLine(y, start) : '') + '</div>';
       if (L.hidden > 0) h += btn('more', null, 'wide', 'Show all ' + L.all);
     } else h += empty('Nothing on record yet.');
+    // Old injuries (S16-B, D4): what, when and how, and how it is now.
+    { const ij = W.injuries(p); if (ij.length) h += LOOK.label('Old injuries', ij.length) + '<div class="list boxed">' + ij.map((x) => LOOK.row({ act: x.ev > 0 ? 'event' : 'person', arg: x.ev > 0 ? x.ev : p.id, icon: 'heart', title: esc(x.t), sub: esc(x.sub) })).join('') + '</div>'; }
     h += UI.lifeNums(A, p) + UI.littleThings(A, p) + UI.gifts(A, p) + UI.whereWere(A, p);
     h += UI.schoolCard(A, p);
     h += UI.footprintCard(A, p);

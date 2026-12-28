@@ -1271,6 +1271,7 @@
     else if (ch(0.2) && !other) { ST.die(p, 'a wreck ' + at, [e], hr); T.ei[e].x.died = 1; }
     // Only a wreck at Main and Church brings up the stoplight.
     if (main && !T.flags.stoplight && !T.council.issues.some((i) => i.k === 'stoplight')) ST.raise('stoplight', e);
+    ST.wreckHurt(p, e); if (other) ST.wreckHurt(other, e); // what it did to whoever lived (S16-B, D4)
     ST.spotMark(e); // the spot keeps count, and may get a name (S11-A, R79)
     return e;
   };
@@ -1295,6 +1296,7 @@
       const bar = T.L.find((l) => l.k === 'bar' && !l.biz.closed);
       if (foes.length && bar && p.sex === 'm') {
         const o = pick(foes), e = ev('fight', [p.id, o.id], { m: 2, p: bar.i, h: 22, c: [why(p, 'grudge' + o.id), ST.rel(p, o)[4]], f: -1 });
+        ST.brawlHurt(p, o, e); // (S16-B, D4)
         ST.bump(p, o, -18, -10); ST.kset(T, 'crime').crime = (T.crime || 0) + 1; p.rep = clamp(p.rep - 5, -100, 100); p.why['grudge' + o.id] = e; o.why['grudge' + p.id] = e;
         // Once in a great while it ends as badly as it can.
         if (ST.rel(p, o)[4] && p.drink >= 2 && ch(ST.TUNE.kill.v)) { const k = ev('killing', [p.id, o.id], { m: 5, p: bar.i, h: 23, c: [e, ST.rel(p, o)[4]], f: -3 }); ST.die(o, 'a fight outside the bar', [k], 23); p.rep = -100; ST.todo(C.day + 2, 'jail', { p: p.id, ev: k, mo: 240 }); }
@@ -1446,6 +1448,17 @@
   // ---------- health ----------
   // (The power is the same for everyone all year.)
   let meM = 0, meV = 0, meQ = 1; const medEra = (m, v) => { if (m !== meM || v !== meV) { meM = m; meV = v; meQ = Math.pow(1.08 / m, v); } return meQ; };
+  // The doctor gives it a name. wk: the weeks they put off going (S16-B, D5): each one took a little off their chances.
+  // pe: the event of them saying it was nothing, no secret any more.
+  function named(p, a, k, doc, cz, wk, pe) {
+    const T = ST.T, C = ST.C, until = C.day + 60 + ri(260); let fate = ST.illFate(p, a, doc, until);
+    if (wk > 0 && fate > 0 && ch(Math.min(0.5, wk * 0.02))) fate = -1;
+    if (pe > 0 && T.ei[pe]) { T.ei[pe].x.s = 0; cz.push(pe); }
+    const e = ev('diagnosed', [p.id], { m: 2, c: cz, x: wk > 0 ? { k: k, po: wk } : doc ? { k: k, early: 1 } : { k: k }, f: -3 });
+    if (k === 'cancer' && ST.creekCase) ST.creekCase(p, e); // on the creek side below the mill (S3-C, R56)
+    p.ill = { k: k, until: until, ev: e, fate: fate, cost: ST.illCost(k) };
+    ST.rumor('health', [p.id], e, HH(p) ? HH(p).m.slice() : [p.id]);
+  }
   function health(p, a) {
     const T = ST.T, C = ST.C;
     if (p.ill) {
@@ -1462,6 +1475,8 @@
       }
       return;
     }
+    // Something is wrong and they are putting off the doctor (S16-B, D5: p.sy, sim18.js).
+    if (p.sy !== null) { if (ST.syWeek(p)) { const s = p.sy; p.sy = null; named(p, a, s[0], ST.docFor(p), [s[2]], s[4], s[5]); } return; }
     const doc = ST.docFor(p); // a doctor at the clinic (only on Tuesdays once the county cut the rest, S10-B, R74)
     let q = a < 30 ? ST.TUNE.ill.v : ST.TUNE.illo.v * Math.exp(ST.TUNE.illk.v * (a - 30));
     if (p.sex === 'm') q *= ST.tuneAt('illM', a); // men fall ill more (S7-D, Y4)
@@ -1481,11 +1496,8 @@
       const k = follows ? fit[0] : ST.illPick ? ST.illPick(p) : pick(D.ILLS);
       // Medicine by the decade (S7-B, R41): whether they will live is set now, from the years' medicine, their age and a
       // doctor at the clinic ("caught early"); the bills come each month (p.ill.cost, X.hhMoney), not all at once.
-      const until = C.day + 60 + ri(260), fate = ST.illFate(p, a, doc, until);
-      const e = ev('diagnosed', [p.id], { m: 2, c: (follows ? condEv(p, [fit[1]]) : []).concat(riskWhy(p, a, k)), x: doc ? { k: k, early: 1 } : { k: k }, f: -3 });
-      if (k === 'cancer' && ST.creekCase) ST.creekCase(p, e); // on the creek side below the mill (S3-C, R56)
-      p.ill = { k: k, until: until, ev: e, fate: fate, cost: ST.illCost(k) };
-      ST.rumor('health', [p.id], e, HH(p) ? HH(p).m.slice() : [p.id]);
+      const cz = (follows ? condEv(p, [fit[1]]) : []).concat(riskWhy(p, a, k));
+      if (!ST.putOff(p, a, k, cz)) named(p, a, k, doc, cz, 0, -1); // (the stubborn say it is nothing, for weeks: S16-B, D5)
     } else if (a < 55 && p.job && p.job.pl === T.millId && !p.stk && ch(ST.tired(p) ? 0.52 : 0.4)) { // (short of sleep: S16-A, D3)
       const mc = [], mx = {}; ST.tiredMark(p, mc, mx);
       const e = ev('millaccident', [p.id], { m: 4, p: T.millId, c: mc, x: mx, f: -3 });
@@ -1516,7 +1528,7 @@
       if (hc.length) c = 'the heat';
       // In 2020 and 2021 (S10-C, R73) it is often the virus, and the death says so.
       const pc = hc.length ? [] : ST.plagueCite(p); if (pc.length) c = 'the virus';
-      ST.die(p, c, hc.concat(pc, riskWhy(p, a, c)));
+      ST.die(p, c, hc.concat(pc, ST.cgCite(p, c), riskWhy(p, a, c)));
     }
   }
   // The events that started someone's conditions of these kinds, kept in hc[3] (old saves have none).

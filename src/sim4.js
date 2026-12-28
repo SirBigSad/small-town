@@ -413,7 +413,7 @@
         // illness it leads to can name it. Old saves' conditions have none.
         const c0 = [d.k, C.day]; hc.push(c0);
         if (d.k === 'hand') {
-          const hz = [], hx = {}; ST.tiredMark(p, hz, hx); const e = ev('hurt', [p.id], { m: 2, p: T.millId, c: hz, x: hx, f: -2 }); c0[2] = 0; c0[3] = e; if (!p.nk && ch(0.35)) p.nk = 'Lefty';
+          const hz = [], hx = {}; ST.tiredMark(p, hz, hx); const e = ev('hurt', [p.id], { m: 2, p: T.millId, c: hz, x: hx, f: -2 }); c0[2] = 0; c0[3] = e; ST.injure(p, 'hand', e); if (!p.nk && ch(0.35)) p.nk = 'Lefty';
           if (ch(0.35)) { const u = ev('unfit', [p.id], { m: 2, c: [e], p: T.millId, f: -2 }); ST.unhire(p); p.st = 'jobless'; p.jl = C.day; p.why.jobless = u; p.mv = clamp((p.mv || 0) - 30, -100, 100); }
           X.pillStart(p, e); // pain pills for the hand (S2-C, R43)
         } else if (d.k === 'mem') { const e = ev('fading', [p.id], { m: 2, f: -2 }); c0[2] = 1; c0[3] = e; p.kids.map(P).forEach((k) => { if (!k.d) ST.mem(k, e, -2); }); }
@@ -895,7 +895,7 @@
       // Someone away misses it, and so, half the time, does someone in a low mood (S2-A, R10): after three missed
       // meetings in a row they are not counted on any more (g.sk, the misses in a row).
       const ms = [], skip = [];
-      for (let i = 0; i < g.m.length; i++) { const p = P(g.m[i]); if (!here(p) || p.out || (ST.homeBound && ST.homeBound(p, C.day))) continue; if (p.md < -40 && rnd() < 0.5) { skip.push(p); continue; } ms.push(p); if (g.sk && g.sk[p.id]) delete g.sk[p.id]; }
+      for (let i = 0; i < g.m.length; i++) { const p = P(g.m[i]); if (!here(p) || p.out || (p.cg !== null && ST.abed(p, C.day)) || (ST.homeBound && ST.homeBound(p, C.day))) continue; if (p.md < -40 && rnd() < 0.5) { skip.push(p); continue; } ms.push(p); if (g.sk && g.sk[p.id]) delete g.sk[p.id]; }
       for (let i = 0; i < skip.length; i++) {
         const p = skip[i], n = (g.sk || (g.sk = {}))[p.id] = (g.sk[p.id] || 0) + 1;
         if (n >= 3 && p.id !== g.lead) { leaveG(g, p); mom([p.id], '{0} stopped turning up at ' + D.GROUPS[g.k].n + '.', 'loss'); }

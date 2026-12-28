@@ -294,7 +294,7 @@
       if (on) s.ring = 1;
       if (now && p.drink >= 2) s.red = 1;
       if (now ? p.grief > 60 : p.gl && p.gl.some((g) => g[1] > 60 && day >= g[2] && day < g[2] + 400)) s.tired = 1;
-      if ((had(p, 'knees', day) && a >= 58) || (had(p, 'arth', day) && a >= 74) || (p.ill && now && p.ill.k === 'a broken hip')) s.cane = 1;
+      if ((p.inj && p.inj.some((x) => x[3] === 3 && x[4] <= day)) || (had(p, 'knees', day) && a >= 58) || (had(p, 'arth', day) && a >= 74) || (p.ill && now && p.ill.k === 'a broken hip')) s.cane = 1;
       s.wide = wideOf(p, day, a);
     }
     if (had(p, 'ears', day)) s.aid = 1;

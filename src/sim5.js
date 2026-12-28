@@ -95,7 +95,7 @@
   X.hold = (id) => { const T = ST.T, e = id != null && id > 0 ? T.ei[id] : null; if (e) e.keep = 1; return id; };
   // The kinds that may start a chain with no cause of their own. tests/real.js holds the same list (ROOTS).
   ST.ROOTKINDS = ['editorial', 'millshift', 'worldday', 'lockdown', 'draftnight', 'gasprices', 'bigbox', 'recordwx', 'snowday', 'heatwave', 'icestorm', 'thanks', 'opener',
-    'shutdown', 'decoration', 'firsttv', 'pit', 'jubilee', 'cutback', 'stranger', 'bday', 'summerjob', 'bankbought', 'windfall', 'hens', 'craze', 'wander', 'derby', 'project', 'fairqueen', 'coldsnap', 'hailstorm'];
+    'shutdown', 'decoration', 'firsttv', 'pit', 'jubilee', 'cutback', 'stranger', 'bday', 'summerjob', 'bankbought', 'windfall', 'hens', 'craze', 'wander', 'derby', 'project', 'fairqueen', 'coldsnap', 'hailstorm', 'flu'];
   // Multipliers the forced tests in tests/real.js set for a moment. Always empty in the app: the simulation reads (ST.TEST.k || 1).
   ST.TEST = {};
 
@@ -244,6 +244,10 @@
   // whereCore gives the place and leaves the words in wAct (and the circle in wG, a usual in wRt): no object is made, so
   // the town's clock can ask for everyone three times a day cheaply. ST.whereIs wraps it.
   let wAct = '', wG = -1, wRt = 0;
+  // Home in bed with something catching on that day (p.cg, S16-B: a cold keeps nobody home). Pure.
+  ST.abed = (p, day) => { const g = p.cg; return g !== null && day >= g[5] && day < g[5] + D.CATCH[g[0]].bed && day < g[6]; };
+  // In bed today, from that or from anything worse.
+  ST.laidUp = (p) => p.ill !== null || (p.cg !== null && ST.abed(p, ST.T.day));
   const ret = (pl, act) => { wAct = act; return pl; };
   const illFrom = (T, p) => { const e = p.ill.ev != null ? T.ei[p.ill.ev] : null; return e ? e.d : -Infinity; };
   const retAt = (pl, act, home) => (pl >= 0 ? ret(pl, act) : ret(home, 'at home'));
@@ -274,12 +278,12 @@
     const r2 = hash(p.id, day, 77), wx = look.w;
     // The night shift at the mill (S4-B, R6): at work through the small hours, Sunday night to Thursday night, unless
     // ill, just widowed or with a new baby (the snow shuts only the day shift).
-    if ((hour < 6 || hour >= 22) && nightHand(T, p) && ST.nightOn(c.dow, hour) && !(look.hol && hour >= 22 && ST.holOff('mill', look.hol)) && !(look.hp && hour < 6 && ST.holOff('mill', look.hp)) && !(look.sw && hour >= 22) && !(look.swp && hour < 6) && !(p.ill && !p.d && illFrom(T, p) <= day) && !(ST.homeBound && ST.homeBound(p, day, T))) return ret(p.job.pl, 'working the night shift');
+    if ((hour < 6 || hour >= 22) && nightHand(T, p) && ST.nightOn(c.dow, hour) && !(look.hol && hour >= 22 && ST.holOff('mill', look.hol)) && !(look.hp && hour < 6 && ST.holOff('mill', look.hp)) && !(look.sw && hour >= 22) && !(look.swp && hour < 6) && !(p.ill && !p.d && illFrom(T, p) <= day) && !(p.cg !== null && ST.abed(p, day)) && !(ST.homeBound && ST.homeBound(p, day, T))) return ret(p.job.pl, 'working the night shift');
     // The power out on their street (S4-A): the night at kin's, or at the church.
     if (wx.out && (hour >= 20 || hour < 7) && home >= 0 && ST.outOn(T.L[home].st, hour < 7 ? day - 1 : day, T)) { const k = ST.kinRefuge(T, p, wx.out); if (k >= 0) return ret(k, hour >= 22 || hour < 6 ? 'asleep at family’s, the power out at home' : 'at family’s, the power out at home'); const cl = lotOf(T, look, 'church'); if (cl >= 0) return ret(cl, hour >= 22 || hour < 6 ? 'sleeping at the church' : 'at the church, the power out at home'); }
     if (hour < 5 || hour >= 23) { if (p.drink >= 2 && hour >= 23 && r2 < 0.4 && lotOf(T, look, 'bar') >= 0) return retAt(lotOf(T, look, 'bar'), 'closing down the bar', home); return ret(home, 'asleep'); }
     // Seriously ill (p.ill): home sick all day, from the day it began (S1.5, D1). Rare: a few at a time.
-    if (p.ill && !p.d && illFrom(T, p) <= day) return ret(home, 'home sick');
+    if ((p.ill && !p.d && illFrom(T, p) <= day) || (p.cg !== null && ST.abed(p, day))) return ret(home, 'home sick'); // (and a week in bed with the flu, S16-B)
     // Fallen at home and not yet found (S5-B, R4): nobody sees them anywhere.
     if (p.fell && !p.d && day >= p.fell) return ret(home, 'at home');
     if (a < 5 && ((c.dow === 0 && (hour === 10 || hour === 11)) || (look.hol === 'xmaseve' && (hour === 19 || hour === 20)))) { const pw = pewOf(T, p, day, hour, look, a, hour >= 19); if (pw >= 0) return ret(pw, hour >= 19 ? 'at the Christmas Eve service' : look.hol === 'easter' ? 'at church for Easter' : 'at church'); }

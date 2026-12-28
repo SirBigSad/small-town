@@ -419,7 +419,7 @@
       if (a < 16) continue;
       if (p.job) {
         const l = T.L[p.job.pl];
-        if (l.k === 'mill' && p.job.sh === 2 && !p.stk && ST.nightOn(c.dow, hour) && !p.ill && !ST.homeBound(p, day, T) && !millNightOff(hour < 6 ? day - 1 : day)) { put(p, 'shift'); continue; } // as whereIs: not ill, not kept home, not a mill holiday or shutdown week (S5)
+        if (l.k === 'mill' && p.job.sh === 2 && !p.stk && ST.nightOn(c.dow, hour) && !p.ill && !(p.cg !== null && ST.abed(p, day)) && !ST.homeBound(p, day, T) && !millNightOff(hour < 6 ? day - 1 : day)) { put(p, 'shift'); continue; } // as whereIs: not ill, not kept home, not a mill holiday or shutdown week (S5)
         if (l.k === 'bar' && (hour < 3 || hour >= 23) && ST.hasHours(l) && (ST.rosterOf(T, l, p, ngt) >> 6) > 24) { put(p, 'bar'); continue; }
         if (l.k === 'police' && p.job.role === 'deputy') { const st = l.biz.staff.filter((id) => T.P[id] && T.P[id].job.role === 'deputy'); if (st.length && st[Math.floor(ST.hashK(T.seed, l.i, night, 'cop') * st.length)] === p.id) { put(p, 'police'); continue; } }
         if (l.k === 'farm' && cal && hour >= 1 && hour < 5 && hk('calf') < 0.5) { put(p, 'calving'); continue; }
@@ -993,6 +993,7 @@
   // already on record is never overwritten by it.
   // After the fall, half the time a son or daughter here takes them in (S5 review: the same people fell again and again).
   const brokenHip = (T, p, ce, k, C) => {
+    ST.injure(p, 'hip', ce);
     if (!p.ill) p.ill = { k: 'a broken hip', until: C.day + 40 + 20 * k + ri(30), ev: ce, inj: 1 };
     const h = HH(p); if (!(ce > 0) || !h || h.m.length !== 1 || !ch(0.5)) return;
     const kid = p.kids.map((id) => T.P[id]).filter((c) => c && here(c) && !c.jail && HH(c) && c.hh !== h.i && !HH(c).tmp && ageAt(c, C.day) >= 21 && ST.aff(c, p) > -20)[0];
@@ -1190,7 +1191,7 @@
       T.ei[e].x.u = 1; const dead = ch(0.12), ae = ev('huntaccident', [vic.id, sh.id], { m: 4, h: 7, c: [e], x: { dead: dead ? 1 : 0 }, f: -3 });
       sh.why.guilt = ae; sh.rep = clamp(sh.rep - 10, -100, 100); ST.mem(sh, ae, -3); X.hold(ae);
       if (dead) { const fam = vic.kids.concat(vic.sp >= 0 ? [vic.sp] : [], vic.pa); ST.die(vic, 'a hunting accident', [ae], 7); fam.forEach((id) => { const q = id >= 0 ? T.P[id] : null; if (q && here(q) && q !== sh && ch(0.6)) { ST.bump1(q, sh, -40, -30); q.why['grudge' + sh.id] = ae; } }); }
-      else { X.cast(vic); ST.mem(vic, ae, -3); if (ch(0.35)) { ST.bump1(vic, sh, -30, -20); vic.why['grudge' + sh.id] = ae; } else ST.bump1(vic, sh, -8, -4); }
+      else { X.cast(vic); ST.injure(vic, 'arm', ae); ST.mem(vic, ae, -3); if (ch(0.35)) { ST.bump1(vic, sh, -30, -20); vic.why['grudge' + sh.id] = ae; } else ST.bump1(vic, sh, -8, -4); }
     }
   };
   ST.hook('day', (C) => { if (C.m === 10 && C.dow === 6 && C.d <= 7) opener(ST.T, C); });
@@ -1267,7 +1268,7 @@
       const s = T.sts && T.sts[l.st], cz = s && s.ev > 0 && T.ei[s.ev] ? s.ev : T.flags.bdg > 0 && T.ei[T.flags.bdg] ? T.flags.bdg : -1;
       if (cz < 0) continue;
       const e = ev('sidewalkfall', [p.id], { m: 2, h: 9 + ri(8), c: [cz], x: { st: l.st } });
-      p.ill = { k: 'a broken wrist', until: C.day + 30 + ri(30), ev: e, inj: 1 }; ST.mem(p, e, -2);
+      p.ill = { k: 'a broken wrist', until: C.day + 30 + ri(30), ev: e, inj: 1 }; ST.injure(p, 'wrist', e); ST.mem(p, e, -2);
       const kin = p.kids.map(P).filter((q) => here(q) && ageAt(q, C.day) >= 21)[0];
       ST.raise('sidewalks', e, { fam: [h.i, -1], by: kin ? kin.id : p.id, inc: 1 });
       break;
@@ -1285,7 +1286,7 @@
     // (The houses at the west end, nearest Mill Rd, first.)
     const near = kids.filter((p) => T.L[HH(p).pl].x < 260), k = (near.length ? near : kids)[ri((near.length ? near : kids).length)];
     const e = ev('truckclip', [k.id], { m: 3, h: 15 + ri(4), c: [cz], x: { hurt: ch(0.5) ? 1 : 0 } });
-    if (T.ei[e].x.hurt) X.cast(k); ST.mem(k, e, -2);
+    if (T.ei[e].x.hurt) { X.cast(k); ST.injure(k, 'arm', e); } ST.mem(k, e, -2);
     const par = k.pa.map((id) => (id >= 0 ? T.P[id] : null)).filter((q) => q && here(q))[0];
     const own = ml.own >= 0 && T.P[ml.own] && here(T.P[ml.own]) ? T.P[ml.own] : null;
     if (par && own) { ST.bump1(par, own, -12, -6); par.why['grudge' + own.id] = e; }

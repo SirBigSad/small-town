@@ -230,6 +230,12 @@
 
   D.DEATHS_OLD = ['a heart attack', 'cancer', 'a stroke', 'pneumonia', 'heart failure', 'in their sleep'];
   D.DEATHS_YOUNG = ['a car wreck on Route 9', 'a fall', 'a sudden illness', 'a farm accident', 'a wreck on the county road'];
+  // What goes around (S16-B, D5): inc days before it shows, len days it lasts, bed days of them spent home in bed; mo the
+  // months it can start in, kids: only children catch it, once (a bit in p.cgh). Pneumonia is never caught: it comes after.
+  D.CATCH = {
+    cold: { w: 'a cold', inc: 2, len: 7, bed: 0, mo: [8, 9, 2, 3] }, flu: { w: 'the flu', inc: 2, len: 8, bed: 6, mo: [11, 0, 1] },
+    pox: { w: 'the chickenpox', inc: 13, len: 9, bed: 9, mo: [2, 3, 4], kids: 1 }, measles: { w: 'the measles', inc: 11, len: 10, bed: 10, mo: [2, 3, 4], kids: 2 }, pneu: { w: 'pneumonia', inc: 0, len: 21, bed: 14 }
+  };
   D.ILLS = ['cancer', 'a bad heart', 'lung trouble', 'kidney failure'];
   // What people call each spot once it has a history (S11-A, R79): [after a name, the plain hard name with nobody to name].
   D.SPOTNICK = { county: ['Bend', 'Dead Man’s Curve'], creek: ['Bridge', 'the Bad Bridge'], route9: ['Corner', 'Blood Alley'], main: ['Crossing', 'Broken Glass Corner'], pit: ['Hill', 'Dead Man’s Hill'], mill: ['Turn', 'Shift-Change Turn'] };
@@ -380,6 +386,8 @@
       birthx: [[1966, .55], [1972, .7], [1980, 1.05], [1990, .9], [2000, .88], [2010, .95], [2020, .85]],
       catin: [[1966, .05], [1980, .15], [1995, .3], [2010, .48], [2026, .6]], // cats kept indoors (S13-C, D49)
       lb: [[1966, 0], [1980, 6], [2000, 22], [2012, 29], [2026, 33]], // pounds the whole country put on since the 1960s (S16-A, D3)
+      // How likely a year is to have the chickenpox or the measles go around (S16-B, D5): the shots came in 1963 and 1995.
+      pox: [[1995, .5], [2000, .25], [2006, .06], [2016, .03]], measles: [[1962, .4], [1966, .25], [1970, .05], [1989, .05], [1992, .02], [1994, 0]],
       leavex: [[1966, 1.6], [1980, 1.5], [1990, 1.7], [2012, 1.6], [2020, 1.15]],
       'shame.divorce': [[1966, 2], [2020, .6]], 'shame.pregnant': [[1966, 2.5], [2020, .5]], 'shame.gay': [[1966, 3], [2015, .6]], 'shame.drink': [[1966, 1]], 'shame.jail': [[1966, 1]]
     };

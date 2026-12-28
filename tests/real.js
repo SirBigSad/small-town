@@ -20,7 +20,7 @@ const ST = global.ST, F = require('./found.js');
 // ---- kinds (1.6) ----
 // The true roots: kinds that may have no cause. Must equal ST.ROOTKINDS (sim5.js).
 const ROOTS = ['hailstorm', 'editorial', 'millshift', 'worldday', 'lockdown', 'draftnight', 'gasprices', 'bigbox', 'recordwx', 'snowday', 'heatwave', 'icestorm', 'thanks', 'opener',
-  'shutdown', 'decoration', 'firsttv', 'pit', 'jubilee', 'cutback', 'stranger', 'bday', 'summerjob', 'bankbought', 'windfall', 'hens', 'craze', 'wander', 'derby', 'project', 'fairqueen', 'coldsnap'];
+  'shutdown', 'decoration', 'firsttv', 'pit', 'jubilee', 'cutback', 'stranger', 'bday', 'summerjob', 'bankbought', 'windfall', 'hens', 'craze', 'wander', 'derby', 'project', 'fairqueen', 'coldsnap', 'flu'];
 // The older kinds that already had events with no cause at build 14 (written once from that build's towns: seeds 3, 7
 // and 11 founded and seed 7 played 10 years, plus tests/many.js's 40 towns, which added grouplead, movedout and pageant).
 // They are exempt from the cause rule. A stage that gives one of them a cause takes it off this list. (71 kinds; on seed 7
@@ -250,7 +250,7 @@ let worS2 = [0, 0];
 EXPECT.push(
   ['S2', 'painpills', 3, 0, 'a bad back or a hand hurt at the mill starts someone on pain pills (only from 1996)'],
   ['S2', (T) => { const e = T.E.find((x) => x.k === 'painpills' && !(ST.WY(ST.year(x.d)).pills > 0)); return e ? 'pain pills in ' + ST.year(e.d) + ', before the doctors handed them out' : null; }, 'no pills before their years'],
-  ['S2', (T) => { const e = T.E.find((x) => x.k === 'painpills' && !(x.c || []).some((c) => T.ei[c] && (T.ei[c].k === 'hurt' || (T.ei[c].k === 'moment' && T.ei[c].x && T.ei[c].x.cd === 'back')))); return e ? 'pain pills with no injury behind them: ' + ST.text(e) : null; }, 'painpills cites an injury'],
+  ['S2', (T) => { const e = T.E.find((x) => x.k === 'painpills' && !(x.c || []).some((c) => T.ei[c] && (T.ei[c].k === 'hurt' || T.ei[c].k === 'crash' /* (a back hurt in a wreck: S16-B) */ || (T.ei[c].k === 'moment' && T.ei[c].x && T.ei[c].x.cd === 'back')))); return e ? 'pain pills with no injury behind them: ' + ST.text(e) : null; }, 'painpills cites an injury'],
   ['S2', (T) => { const e = T.E.find((x) => x.k === 'death' && x.x && x.x.od && !(x.c || []).some((c) => T.ei[c] && T.ei[c].k === 'painpills')); return e ? 'an overdose that cites no pills: ' + ST.text(e) : null; }, 'an overdose cites the pills'],
   ['S2', (T) => { const e = T.E.find((x) => x.k === 'death' && x.x && x.x.od === 2 && ST.year(x.d) < 2014); return e ? 'the paper called a death an overdose in ' + ST.year(e.d) : null; }, 'before 2014 the town is told it was the heart'],
   ['S2', (T, w) => { const L = T.live.map(ST.P).filter((p) => !p.aw && T.day - p.b >= 6574), n = L.filter((p) => ST.worry(p)).length; worS2[0] += n; worS2[1] += L.length; if (w === 'hist' && T.seed !== 11) return null; const a = worS2[0], b = worS2[1]; worS2 = [0, 0]; return a >= b * 0.6 ? null : 'only ' + a + ' of ' + b + ' grown-ups have something on their mind (at least 60%)'; }, 'most grown-ups have something on their mind'],
@@ -1123,7 +1123,7 @@ EXPECT.push(
   ['S13', 'failing', 150, 20, 'an animal slows down'], ['S13', 'diedold', 60, 5, 'one dies at home'], ['S13', 'putdown', 40, 8, 'the last drive to Milford'], ['S13', 'pining', 20, 3, 'one waits for its favorite'], ['S13', 'foundgrave', 1, 0, 'the next family finds the little cross'],
   // S13-C (D46, D47, D49): the walk makes friends, an animal shortens a low stretch, cats have second homes and the diner has its own.
   ['S13', 'walkfriends', 10, 3, 'two walkers become friends'], ['S13', 'twohomes', 1, 0, 'a cat with two homes'],
-  ['S13', (T) => { const w = T.live.map((i) => T.P[i]).filter((p) => ST.X.rtHas(p, 'dog')), bad = w.find((p) => { const h = ST.HH(p); return !h || !ST.walkDog(h) || h.m.filter((i) => ST.X.rtHas(T.P[i], 'dog')).length > 1; }), hrs = {}; w.forEach((p) => { hrs[ST.X.rtHas(p, 'dog')[2]] = 1; }); return bad ? bad.fn + ' walks no dog, or is one of two walkers in the house' : w.length < 15 ? 'only ' + w.length + ' people walk a dog' : Object.keys(hrs).length < 3 ? 'everybody walks at the same hour' : null; }, 'dogs are walked, one walker a house, at different hours'],
+  ['S13', (T) => { const w = T.live.map((i) => T.P[i]).filter((p) => ST.X.rtHas(p, 'dog')), bad = w.find((p) => { const h = ST.HH(p); return !h || !ST.walkDog(h) || (h.m.filter((i) => ST.X.rtHas(T.P[i], 'dog')).length > 1 && !(T.day - p.ms < 8)); /* (two walkers who married this week still each have theirs) */ }), hrs = {}; w.forEach((p) => { hrs[ST.X.rtHas(p, 'dog')[2]] = 1; }); return bad ? bad.fn + ' walks no dog, or is one of two walkers in the house' : w.length < 15 ? 'only ' + w.length + ' people walk a dog' : Object.keys(hrs).length < 3 ? 'everybody walks at the same hour' : null; }, 'dogs are walked, one walker a house, at different hours'],
   ['S13', (T, w) => { const din = ST.firstLot('diner'), n = din && !din.biz.closed ? ST.colony(din.i).length : -1, c = T.A.filter((a) => !a.d && a.k === 'cat' && a.hh >= 0), bad = T.A.find((a) => (a.in && (a.k !== 'cat' || a.h2 >= 0)) || (a.h2 >= 0 && !a.n2) || a.h2 === undefined || (a.col >= 0 && a.hh >= 0)); return n === 0 && !T.E.some((e) => e.k === 'opened' && e.p === din.i && T.day - e.d < 730) ? 'no cat behind the diner' : n > 9 ? n + ' cats behind the diner' : bad ? (bad.n || 'a stray') + ' has two lives that do not fit' : w === 'hist' && (c.filter((a) => a.in).length < c.length * 0.3 || c.filter((a) => a.in).length > c.length * 0.85) ? c.filter((a) => a.in).length + ' of ' + c.length + ' cats kept indoors' : null; }, 'cats indoors and out, and the diner’s own'],
   ['S13', (T, w) => { if (w !== 'hist' || T.seed !== 11) return null; const av = (l) => l.reduce((s, v) => s + v, 0) / Math.max(1, l.length), a = S13.lowY, b = S13.lowN; console.log('S13-C: low stretches with an animal that loves them ' + a.length + ', ' + av(a).toFixed(0) + ' days on average; without ' + b.length + ', ' + av(b).toFixed(0) + ' days.'); return a.length < 20 || b.length < 20 ? 'too few low stretches to compare' : av(a) > av(b) * 0.9 ? 'an animal does not shorten a low stretch' : null; }, 'somebody an animal loves comes out of a low stretch sooner']
 );
@@ -1377,6 +1377,33 @@ EXPECT.push(
   ['S16', (T, w) => (w !== 'play' || S16A.n < 40 || S16A.t >= S16A.n * 0.03 ? null : 'only ' + S16A.t + ' of ' + S16A.n + ' mill accidents and wrecks after dark happened to somebody short of sleep'), 'tired people have accidents: at least 3 in 100 of the ones at the mill and on the road after dark (the plan asked for 20; six pasts read 11 of 91 and 3 of 33 with 4 grown-ups in 100 short of sleep, so three times their share)'],
   ['S16', (T) => { const p = T.live.map((i) => T.P[i]).find((q) => q.bd && q.hc && !q.d); if (!p) return null; const b = p.bd, h = p.hc; p.hc = [['heart', T.day]]; p.bd = [70, 180, 50, 0]; const a = ST.X.risk(p), r = ST.bodyRisk(p); p.bd = [70, 262, 50, 0]; const c = ST.X.risk(p), s = ST.bodyRisk(p); p.bd = [70, 262, 12, 0]; const d = ST.bodyRisk(p); p.bd = b; p.hc = h; return r === 1 && s >= 1.2 && s < 1.4 && d === 1.4 && c > a ? null : 'over 250 lb the heart is at ' + s + ' times the risk, worn out too at ' + d; }, 'a very big or a worn-out body has heart trouble 1.2 to 1.4 times as often']
 );
+// ---- S16-B (D4, D5): old injuries, what goes around, putting off the doctor ----
+// Counted by the watcher as each 'caught' is made: did the two really share a place (a house, a room at school, a shift, a
+// church, a usual)? And the replaced joints of every past and play, with how old the injury was.
+const S16B = { n: 0, ok: 0, bad: '', r: 0, r20: 0 };
+const INJK = { injured: 1, crash: 1, fell: 1, checked: 1, hurt: 1, millaccident: 1, fight: 1, sidewalkfall: 1, truckclip: 1, farmhurt: 1, huntaccident: 1 };
+const sharedPlace = (T, p, q, at) => {
+  if (at === 'home') return p.hh >= 0 && p.hh === q.hh;
+  if (at === 'class') return p.st === 'student' && q.st === 'student' && ST.classroom(p, ST.C) === ST.classroom(q, ST.C);
+  if (at === 'work') { const w = (x) => (x.job ? x.job.pl : -1), l = T.L[w(p) >= 0 ? w(p) : w(q)]; return !!l && (w(p) === w(q) ? (p.job.sh || 0) === (q.job.sh || 0) || l.own === p.id || l.own === q.id : l.own === p.id || l.own === q.id); }
+  if (at === 'church') { const s = ST.C.day - (ST.C.dow || 7); for (let i = 0; i < 4; i++) { const a = ST.goes(T, p, s - 7 * i); if (a >= 0 && a === ST.goes(T, q, s - 7 * i)) return true; } return false; }
+  return at === 'usual' && ST.slotMates(p, null).indexOf(q) >= 0;
+};
+EXPECT.push(
+  ['S16', 'replaced', 3, 0, 'a knee or a hip replaced in Milford'], ['S16', 'caught', 0, 50, 'someone catches it from someone'], ['S16', 'putoff', 5, 0, 'someone says it is nothing'], ['S16', 'flu', 100, 10, 'something goes around'],
+  ['S16', (T) => { const e = T.E.find((x) => x.k === 'replaced' && !(x.c || []).some((c) => T.ei[c] && INJK[T.ei[c].k])); return e ? ST.text(e) + ' cites no injury' : null; }, 'a new knee cites the day it was hurt'],
+  ['S16', (T, w) => (w !== 'play' || S16B.r < 4 || S16B.r20 * 2 >= S16B.r ? null : 'only ' + S16B.r20 + ' of ' + S16B.r + ' new joints come twenty years or more after the injury'), 'half the new joints or more come at least 20 years after'],
+  ['S16', (T, w) => (w !== 'play' || (S16B.n >= 50 && S16B.ok >= S16B.n * 0.9) ? null : S16B.ok + ' of ' + S16B.n + ' shared a place with the one they caught it from; ' + S16B.bad), 'nine in ten caught it from somebody they share a place with'],
+  ['S16', (T) => { const e = T.E.find((x) => x.k === 'caught' && !(x.c || []).some((c) => T.ei[c] && (T.ei[c].k === 'flu' || T.ei[c].k === 'caught'))); return e ? ST.text(e) + ' cites nothing going around' : null; }, 'a caught cold cites the season'],
+  ['S16', (T) => { const e = T.E.find((x) => x.k === 'putoff' && !(x.c || []).some((c) => T.ei[c] && T.ei[c].k === 'moment')); if (e) return ST.text(e) + ' cites no first sign'; const p = T.live.map((i) => T.P[i]).find((q) => q.sy && (q.ill || q.sy.length !== 6 || q.sy[3] - q.sy[1] > 400)); return p ? ST.full(p) + ' puts off a doctor already seen, or for over a year' : null; }, 'saying it is nothing cites the first sign, and ends'],
+  ['S16', (T) => { for (const p of T.P) { const g = p.cg, j = p.inj; if (g && (g.length !== 8 || !ST.D.CATCH[g[0]] || p.d || g[6] < g[5] || (g[3] < 2 && g[6] < T.day - 1))) return ST.full(p) + ' is down with ' + JSON.stringify(g); if (j && (!j.length || j.length > 4 || j.some((x) => x.length !== 5 || !T.ei[x[2]] || x[1] < p.b || x[3] < 0 || x[3] > 4))) return ST.full(p) + ' has the injuries ' + JSON.stringify(j); } return null; }, 'every sickness and old injury on record makes sense'],
+  ['S16', (T) => { const n = T.live.length, s = (T.cgs || []).find((x) => x.n > n * 0.45); return s ? s.n + ' of ' + n + ' had ' + s.k : null; }, 'no season takes more than two in five']
+);
+// Flu in a town of the old: it goes to the lungs, and the pneumonia says where it came from.
+FORCE.push(['S16', 'flu to the lungs', (C) => {
+  const L = C.live.map((i) => C.P[i]).filter((p) => ST.age(p, C.day) > 40 && !p.ill && !p.jail && !p.out && !p.cg); const e = ST.ev('flu', [], { m: 1, x: { k: 'flu', n: L.length } }); C.ei[e].keep = C.day + 400;
+  ST.kset(C, 'cgs').cgs = [{ k: 'flu', ev: e, d: C.day, n: L.length, s: 1 }]; L.forEach((p) => { p.b = Math.min(p.b, C.day - 80 * 365); p.cg = ['flu', C.day - 8, -1, 1, e, C.day - 6, C.day + 1, '']; }); ST.K(C).cg = null; C.s16b = C.day;
+}, 60 / 365.25, (C) => { const v = C.E.filter((e) => e.k === 'caught' && e.x.k === 'pneu' && e.d >= C.s16b); if (!v.length) return 'nobody got pneumonia'; if (v.some((e) => !e.c.some((c) => C.ei[c] && C.ei[c].k === 'flu'))) return 'pneumonia does not cite the flu'; const d = C.E.filter((e) => e.k === 'death' && e.d >= C.s16b && C.P[e.w[0]].cz === 'pneumonia'); return d.length && !d.some((e) => (e.c || []).some((c) => C.ei[c] && (C.ei[c].k === 'caught' || C.ei[c].k === 'flu'))) ? 'no death of pneumonia cites it' : null; }]);
 const MANYKINDS = ['mowed', 'gotfixed', 'fixedagain', 'hailstorm', 'scammed', 'partfail', 'leftbroken', 'coldsnap', 'vfdjoin', 'saidorder', 'lostsupplier', 'notthesame', 'steppedin', 'calledoff', 'firedsummer', 'photodown', 'harvestbee', 'firstoutsider', 'roadstay', 'bankbought', 'worldpeace', 'pulledstrings', 'ran', 'killedaway', 'wellsdry', 'creeklow', 'dryend', 'boughtout', 'memorial', 'hardhouse', 'fostered', 'revealed', 'adoption', 'adoptedout', 'grandmaraised', 'boyleft', 'leftschool', 'displaced', 'rebuilt', 'spared', 'livedown', 'brokeagain', 'askedmoney', 'twodinners', 'huntaccident', 'truckclip', 'sidewalkfall', 'sentfor', 'plowedlast', 'pennyauction', 'farmauction', 'farmsplit', 'strike', 'crossed', 'strikeend', 'strikefund', 'farmhurt'];
 
 module.exports = { ROOTS, OLDKINDS, EXPECT, FORCE, MANYKINDS };
@@ -1391,6 +1418,8 @@ const watch = (e) => {
   const a = ST.P(e.w[0]), b = e.w.length > 1 ? ST.P(e.w[1]) : null, nm = (p) => (p ? ST.full(p) : '?');
   if (ST.MOVEIN && (ST.MOVEIN[e.k] || ST.MOVEOUT[e.k])) (c.mv = c.mv || []).push(e); // (S10-D)
   if (e.k === 'gotfixed' && (e.x.by === 'kin' || e.x.by === 'nb')) (c.fixq = c.fixq || []).push([e.w[0], e.w[1], e.d]); // (S15-B)
+  if (e.k === 'caught' && e.w.length > 1) { const T = ST.T, p = T.P[e.w[0]], q = T.P[e.w[1]]; S16B.n++; if (sharedPlace(T, p, q, e.x.at)) S16B.ok++; else S16B.bad = ST.full(p) + ' and ' + ST.full(q) + ' (' + e.x.at + ')'; }
+  if (e.k === 'replaced') { S16B.r++; if (e.x.yrs >= 20) S16B.r20++; }
   if (e.k === 'millaccident' || e.k === 'hurt' || (e.k === 'crash' && (e.h >= 21 || e.h < 6))) { S16A.n++; if (e.x && e.x.tired) S16A.t++; } // (S16-A)
   if (e.k === 'soup' && e.x && e.x.ch) c.soupch = (c.soupch || 0) + 1; // (S9-A)
   if (e.k === 'argue' && e.x && ST.NBTOPICS && ST.NBTOPICS[e.x.t]) { c.nbtopic = (c.nbtopic || 0) + 1; if (!(a && b && ST.isNb(a, b))) (c.nbbad = c.nbbad || []).push(nm(a) + ' and ' + nm(b) + ' about ' + e.x.t); }
@@ -1548,7 +1577,7 @@ let playT = null;
       if (ST.Z && !mh && c.dow >= 1 && c.dow <= 4 && !ST.WXSNOW[wx] && !ST.shutOn(T.day, T) && T.L[T.millId].biz && !T.L[T.millId].biz.closed) T.L[T.millId].biz.staff.forEach((id) => {
         const p = T.P[id]; if (p.stk || !ST.SHIFTROLE[p.job.role] || p.ill || p.out || (ST.homeBound && ST.homeBound(p, T.day, T)) || p.job.since >= T.day) return;
         const d = ST.Z.day(T, p, T.day), o = ST.MILLSH[p.job.sh || 0]; S4B.z++;
-        for (let h = 4; h < 24; h++) { if (d.src[h] === 'ev' || d.src[h] === 'ev2') continue; const inS = (h >= o[0] && h < o[1]) || (o[1] > 24 && h < o[1] - 24); if ((d.hours[h] === T.millId) !== inS && !(h === 12 && /lunch/.test(d.acts[h])) && S4B.zBad.length < 5) { S4B.zBad.push(ST.full(p) + ' (shift ' + (p.job.sh || 0) + ') at ' + h + ': ' + d.acts[h]); break; } }
+        for (let h = 4; h < 24; h++) { if (d.src[h] === 'ev' || d.src[h] === 'ev2') continue; if (d.acts[h] === 'home sick') continue; /* (down with the flu: S16-B) */ const inS = (h >= o[0] && h < o[1]) || (o[1] > 24 && h < o[1] - 24); if ((d.hours[h] === T.millId) !== inS && !(h === 12 && /lunch/.test(d.acts[h])) && S4B.zBad.length < 5) { S4B.zBad.push(ST.full(p) + ' (shift ' + (p.job.sh || 0) + ') at ' + h + ': ' + d.acts[h]); break; } }
       });
       watchMs += cpu() - w0;
     }
