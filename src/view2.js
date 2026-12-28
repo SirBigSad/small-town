@@ -1388,6 +1388,8 @@
     bday: (e, p) => { const x = e.x || {}; if (!mine(e, p)) return e.w.indexOf(p.id) > 0 ? (x.n >= 80 ? nm1(e.w[0]) + ' turned ' + x.n + '. Still sharp as a tack.' : 'Cake for ' + nm1(e.w[0]) + '. ' + x.n + '.') : ''; return x.forgot && x.forgot.length ? 'Turned ' + x.n + '. ' + nm1(x.forgot[0]) + ' didn’t call. I kept the phone by my chair all day.' : x.n === 16 ? 'Sixteen. The driving test is next week.' : x.n >= 80 ? 'Turned ' + x.n + '. I don’t know where it all went.' : 'Turned ' + x.n + '. ' + (x.k > 4 ? 'The house was full.' : 'A quiet one.'); },
     wedanniv: (e, p) => (e.w[0] === p.id || e.w[1] === p.id ? (e.x && e.x.n >= 50 ? (e.x.n) + ' years. People keep asking the secret. There isn’t one.' : (e.x && e.x.n) + ' years married today. ' + nm1(e.w[e.w[0] === p.id ? 1 : 0]) + ' remembered.') : ''),
     caught: (e, p) => (mine(e, p) ? (e.x.k === 'pneu' ? 'Can’t get my breath. They say it’s pneumonia.' : 'Came down with ' + ST.CGW(e.x.k) + '.' + (e.w.length > 1 ? ' Thank you, ' + nm1(e.w[1]) + '.' : '')) : e.w[1] === p.id ? 'Gave ' + ST.CGW(e.x.k) + ' to ' + nm1(e.w[0]) + '. Sorry about that.' : ''),
+    toast: (e, p) => (mine(e, p) ? 'I gave the toast. I don’t want to talk about the toast.' : e.w.indexOf(p.id) > 0 ? 'The toast. I could have crawled under the table.' : ''),
+    predcheck: (e, p) => (!mine(e, p) || p.d ? '' : e.x.ok ? 'They looked up what I said in ' + e.x.y + '. I was right. I may have mentioned it.' : 'Somebody remembered what I said in ' + e.x.y + '. I’d forgotten. They hadn’t.'),
     slip: (e, p) => (mine(e, p) ? 'I ' + D.SLIPW[e.x.k][0].replace('{his}', 'my') + '. I am never going to hear the end of it.' : ''),
     saying: (e, p) => (mine(e, p) ? 'They’ve made a saying out of me. I laughed. Mostly.' : ''),
     quitsmoking: (e, p) => (mine(e, p) ? 'Threw the pack in the river. ' + (e.x.n > 1 ? 'Again.' : 'That’s that.') : ''),
@@ -1407,7 +1409,7 @@
     sidewalkfall: (e, p) => (mine(e, p) ? 'Tripped on the sidewalk out front. The town has been saying it would fix it for years.' : ''),
     recall: (e, p) => (mine(e, p) ? (e.x && e.x.out ? 'They voted me out. I’ll keep my head up in the grocery store if it kills me.' : 'The recall failed. I know who signed.') : ''),
     checked: (e, p) => (mine(e, p) ? 'Something told me to go over. I’m glad I listened.' : e.w[1] === p.id ? 'I don’t know how long I’d have been there. ' + nm1(e.w[0]) + ' came.' : ''),
-    dredged: (e, p) => (mine(e, p) ? 'Somebody had to say it. ' + (e.x && e.x.y) + ' happened.' : e.w[1] === p.id ? 'Brought up ' + (e.x && e.x.y) + ' in front of everybody. After all these years.' : ''),
+    dredged: (e, p) => (e.x && e.x.q ? (mine(e, p) ? 'I read it off the clipping. Every word of it.' : e.w[1] === p.id ? 'Somebody kept the clipping. They read me my own words in front of everybody.' : '') : mine(e, p) ? 'Somebody had to say it. ' + (e.x && e.x.y) + ' happened.' : e.w[1] === p.id ? 'Brought up ' + (e.x && e.x.y) + ' in front of everybody. After all these years.' : ''),
     confided: (e, p) => (mine(e, p) ? 'Told ' + nm1(e.w[1]) + '. I had to tell somebody.' : e.w[1] === p.id ? nm1(e.w[0]) + ' told me something tonight. I won’t say a word.' : ''),
     betrayed: (e, p) => (mine(e, p) ? 'I told ' + nm1(e.w[1]) + ' one thing. One thing. Now the whole town knows.' : ''),
     denied: (e, p) => (mine(e, p) ? 'I said it wasn’t true. ' + nm1(e.w[1]) + ' believed me.' : e.w[1] === p.id ? 'I asked. ' + nm1(e.w[0]) + ' said it isn’t true, and I believe ' + (P(e.w[0]) ? ST.pro(P(e.w[0]), 'him') : 'them') + '.' : ''),
@@ -2201,6 +2203,38 @@
     T.E.forEach((e) => { if (e.p === l.i && e.m >= 2 && ST.visible(e, now)) out.push({ d: e.d, t: '', ev: e.i }); });
     return out;
   };
+  // ---------- everyone remembers it differently, and words that stick (S17-B, D20, D28, D41) ----------
+  // How a version of a fight, a wreck, a breakup or a divorce goes, in one sentence: whom it blames (an id, or -1) and how big it
+  // is made (0 to 2). nm(id): what to call them.
+  ST.verText = (e, b, s, nm) => {
+    const x = e.x || {}, n = nm || ((id) => P(id).fn), B = b >= 0 ? n(b) : '', o = b < 0 ? -1 : b === e.w[0] ? e.w[1] : e.w[0], O = o != null && o >= 0 && P(o) ? n(o) : '', bp = b >= 0 ? P(b) : null, ad = bp && (e.d - bp.b) >= 6574;
+    if (e.k === 'fight') return b < 0 ? 'They both wanted it. Nobody could say who swung first.' : s < 1 ? B + ' swung first.' : s < 2 ? B + ' came in looking for a fight, and swung first.' : B + ' swung first, and wouldn’t stop when ' + O + ' was down.';
+    if (e.k === 'crash') return b < 0 ? 'It was the road. Nobody could have held it.' : b !== e.w[0] ? B + ' stepped out without looking.' : s < 1 ? B + ' wasn’t watching the road.' : s < 2 ? B + ' was going much too fast.' : ad ? B + ' had been drinking.' : B + ' was showing off.';
+    if (e.k === 'divorce') return b < 0 ? (x.k === 'jail' ? 'Nobody could wait that long.' : 'They wore each other out. It was nobody’s doing.') : s < 1 ? B + ' had stopped trying.' : s < 2 ? B + ' gave up on ' + O + '.' : B + ' was seeing somebody else.';
+    return b < 0 ? 'It ran its course. Nobody did anything.' : s < 1 ? B + ' broke it off.' : s < 2 ? B + ' broke it off, and wouldn’t say why.' : ad ? B + ' had somebody else.' : B + ' was mean about it.';
+  };
+  // What really happened, for the player only. Somebody short of sleep did not just look away (S16-A).
+  ST.verTruth = (e) => { const v = ST.vers(e); if (!v) return ''; const t = v[e.x.tv], p = P(e.w[0]); return e.k === 'crash' && e.x.drunk ? p.fn + ' was drunk.' : e.k === 'crash' && t[0] === p.id && (e.x.tired || e.x.aw) ? p.fn + ' had hardly slept, and wasn’t watching the road.' : ST.verText(e, t[0], t[1]); };
+  // A line somebody is quoted on (T.qt), by its code and what it is about: a person's first name or a council question. day: when
+  // it was said.
+  ST.quoteText = (code, arg) => ST.adultW((D.QUOTE[code] || '').replace('{0}', code[0] === 'r' ? (P(arg) ? P(arg).fn : 'them') : D.ISSUES[arg] || 'it'));
+  // How a prediction or a promise turned out, in a sentence. how: closed, open, died, title, notitle, kept, broke.
+  const TURNED = (q, how, ok, p) => {
+    const c = q[0], He = ST.pro(p, 'He');
+    return how === 'closed' ? (c === 'gone' ? 'It closed this week.' : c === 'ten' ? 'It just closed.' : 'It closed this week.') : how === 'open' ? (c === 'grand' ? 'Thirty years on, they can.' : c === 'ten' ? 'Ten years on, it is.' : 'That was five years ago, and it’s still open.') : how === 'died' ? 'It did.' : how === 'title' ? 'They did.' : how === 'notitle' ? 'They didn’t.' : how === 'kept' ? He + ' kept it.' : c === 'yes' ? 'On the night, ' + he(p) + ' voted against it.' : 'On the night, ' + he(p) + ' voted for it.';
+  };
+  ST.turned = TURNED;
+  // The wrong thing a best man said (x.k).
+  const TOASTW = (e, F) => { const x = e.x || {}, g = e.w[1]; return x.k === 'girl' && P(x.to) ? 'It was mostly about ' + F.p(x.to) + ', who ' + F.f(g) + ' used to go with.' : x.k === 'dui' ? 'He told everyone about the night ' + F.f(g) + ' was arrested.' : x.k === 'debt' ? 'He told everyone what ' + F.f(g) + ' owes, and to whom.' : 'He wouldn’t sit down.'; };
+  Object.assign(TXT, {
+    predcheck: (e, F) => { const x = e.x, p = P(e.w[0]), l = e.p >= 0 && x.q[0] === 'ten' && ST.T.L[x.q[1]] ? ' about ' + ST.plWord(ST.T.L[x.q[1]], e.d) : ''; return (x.pr ? 'The Ledger looked it up. ' : '') + 'In ' + x.y + ', ' + F.p(p.id) + ' said' + l + ', “' + ST.quoteText(x.q[0], x.q[1]) + '” ' + TURNED(x.q, x.how, x.ok, p); },
+    toast: (e, F) => F.p(e.w[0]) + '’s toast at the wedding of ' + F.p(e.w[1]) + ' and ' + F.p(e.w[2]) + ' went wrong. ' + TOASTW(e, F)
+  });
+  Object.assign(CAT, { predcheck: 'town', toast: 'love' });
+  { const dr0 = TXT.dredged; TXT.dredged = (e, F, T) => (e.x && e.x.q ? 'At candidates’ night, ' + F.p(e.w[0]) + ' read ' + F.p(e.w[1]) + ' ' + ST.pro(P(e.w[1]), 'his') + ' own words from ' + e.x.y + ': “' + ST.quoteText(e.x.q[0], e.x.q[1]) + '”' : dr0(e, F, T)); }
+  // What somebody is quoted on, the newest first: [{ t, y, ev, heard, how 1 it came true, -1 it didn't, 0 nothing to check yet or ever }].
+  ST.saidBy = (p) => (ST.T.qt || []).filter((q) => q[0] === p.id && ST.T.ei[q[4]]).map((q) => ({ t: ST.quoteText(q[1], q[2][0]), k: q[6], y: ST.year(q[3]), d: q[3], ev: q[4], heard: q[5], how: q[7] === -1 ? 1 : q[7] === -2 ? -1 : 0, open: q[7] >= 0 && (q[6] === 'pred' || q[6] === 'promise') ? 1 : 0 })).sort((a, b) => b.d - a.d);
+
   // Grown-up content (S1-A): every quote and diary line goes through W.adult, so with it off strong words become mild ones.
   {
     const q0 = ST.quote, d0 = ST.diary;

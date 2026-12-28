@@ -169,6 +169,23 @@
     return label('How it went') + '<div class="card ladder">' + L.lines.map((l) => '<p class="ctext ink">' + (l.w >= 0 ? '<b>' + esc(P(l.w).fn) + ':</b> “' + esc(l.t) + '”' : '<span class="faint">' + esc(l.t) + '</span>') + '</p>').join('') + (L.after ? '<p class="ctext">' + esc(L.after) + '</p>' : '')
       + (L.ob > 0 ? btn('event', L.ob, 'strainwhy', 'The old business') : '') + (L.fight > 0 ? btn('event', L.fight, 'strainwhy', 'The fight') : '') + '</div>';
   };
+  // How people tell it (S17-B, D20): each version with how many hold it, and what really happened under Only you know.
+  UI.versions = (A, e) => {
+    const V = W.versions(e); if (!V) return '';
+    return label('How people tell it') + '<div class="card">' + V.vs.slice(0, UI.lim(A, 4)).map((x) => '<div class="ver"><p class="ctext ink">' + (x.n === 1 ? 'Held by one person' : 'Held by ' + x.n + ' people') + ': “' + esc(W.adult(x.t)) + '”</p><div class="fchips">' + x.ids.map((i) => btn('person', i, 'pchip', face(P(i), 24, { ring: false }) + '<span>' + esc(P(i).fn) + '</span>')).join('') + '</div></div>').join('') + '</div>'
+      + '<div class="card secret-card"><span class="tag sec">Only you know</span><p class="ctext ink">' + esc(W.adult(V.truth)) + '</p><p class="ctext">' + (V.off ? 'Most of the town has it wrong.' : 'Most of the town has it about right.') + '</p></div>';
+  };
+  // "Read the speech" (S17-B, D41), on a funeral, a wedding, a council meeting the crank spoke at, and the crank's own story.
+  UI.speechBtn = (e, now) => {
+    const T = ST.T, s = e.k === 'vote' ? T.E.find((x) => x.k === 'spoke' && x.d === e.d && x.c.indexOf(e.i) >= 0 && ST.visible(x, now)) : e; if (!s || (s.k !== 'funeral' && s.k !== 'wedding' && s.k !== 'spoke') || !ST.Z.speech(T, s)) return '';
+    return btn('speech', s.i, 'wide', icon('scroll', 'sm') + 'Read the speech');
+  };
+  UI.speechSheet = (A, e) => {
+    const T = ST.T, s = e && ST.Z.speech(T, e); if (!s) return note('Nobody wrote it down.'); const p = P(s.p);
+    return '<div class="eye">' + esc(ST.dateStr(e.d)) + '</div><h2>' + esc(e.k === 'funeral' ? 'For ' + P(e.w[0]).fn : e.k === 'wedding' ? 'The toast' : 'At the council') + '</h2><div class="chips">' + btn('person', p.id, 'pchip', face(p, 28, { ring: false }) + '<span>' + esc(ST.full(p)) + '</span>') + '</div>'
+      + '<div class="story2 speech">' + s.lines.map((l) => '<div class="sline">' + esc(l) + '</div>').join('') + '</div>' + (e.k === 'wedding' && s.w ? note('It went wrong. ' + (s.w === 'long' ? 'It went on for a very long time.' : P(e.w[0]).fn + ' and ' + P(e.w[1]).fn + ' didn’t think it was funny.')) : '')
+      + (s.k === 'funeral' && s.cite.length ? '<div class="lbl" style="padding-top:6px">What it was about</div><div class="list" style="padding:0">' + s.cite.map((i) => UI.erow(T.ei[i], A.now(), true)).join('') + '</div>' : '') + (s.q && T.ei[s.q[4]] ? btn('event', s.q[4], 'wide', 'Where that was said') : '');
+  };
   UI.event = (A) => {
     const T = ST.T, now = A.now(), e = T.ei[+A.V.arg];
     if (!e) return LOOK.topbar({ back: true, eye: 'News', title: 'Forgotten' }) + note('This was small enough that the town has already forgotten it.');
@@ -196,6 +213,7 @@
       const say = e.k === 'printed' ? 'None of it is true. ' + (ed ? ST.full(ed) + ' heard it from somebody and believed it.' : '') : e.x && e.x.soft ? (e.x.soft > 0 ? 'The Ledger gave this less room than it would anybody else. It is the editor’s own family.' : 'The Ledger gave this more room than it needed. The editor can’t stand ' + ST.full(P(e.w[0])) + '.') : '';
       if (say) h += '<div class="card secret-card"><span class="tag sec">Only you know</span><p class="ctext ink">' + esc(say) + '</p></div>'; }
     if (e.k === 'argue') h += UI.ladderCard(e); // (S17-A, D29)
+    h += UI.versions(A, e) + UI.speechBtn(e, now); // (S17-B, D20, D41)
     if (e.k === 'slip' && (T.say || []).some((s) => s[1] === e.i)) h += btn('go', 'sayings', 'wide', 'It became a saying');
     if (e.k === 'editorial') { const p = P(e.w[0]); h += '<div class="card"><div class="ctext">' + esc(W.edTone(p)) + '</div></div>'; }
     if (e.k === 'lettered' && e.x.pr) h += '<div class="card"><p class="quote-big">' + esc(W.letterLine(e)) + '</p></div>';

@@ -1304,6 +1304,7 @@
       + '<button type="button" class="wide" data-act="closesheet">Keep things as they are</button>'); },
     reset2: (a) => { const name = ST.T.name; closeSheet(); guarded(a === 'rewind' ? 'Before Rewind' : 'Before a different past', () => { if (a === 'rewind') rewind(); else found(name); }); },
     noroom: () => { const f = V.then; V.then = null; closeSheet(); if (f && ST.T && !V.busy) f(); },
+    speech: (a) => { openSheet(UI.speechSheet(A, ST.T.ei[+a])); },
     tie: (a) => { const x = String(a).split(':'); openSheet(UI.tieSheet(A, ST.P(+x[0]), ST.P(+x[1]))); },
     today: () => { V.range = 'day'; tab('town'); go('catch'); },
     alerts: () => { S.alerts = !S.alerts; V.plan = null; saveSettings(); if (S.alerts) { try { if (window.Native && Native.askNotif) Native.askNotif(); else toast('Alerts only work in the installed app.'); } catch (e) { /* none */ } } draw(false); },

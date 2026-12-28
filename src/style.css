@@ -2033,3 +2033,4 @@ body.lefty .cdeck .dctrl { flex-direction: row; }
    level with the first line, on the right. */
 .maplegend i.dksh { width: 12px; height: 10px; border-radius: 2px; background: #040A07; border: 1.5px solid rgba(185,199,190,.75); box-sizing: border-box; }
 .kv.from { align-items: flex-start; } .kv.from > span { text-align: left; } .kv.from > b { text-align: right; flex-shrink: 0; max-width: 55%; } .kv.from .nm { min-height: 0; padding: 0; }
+.ver + .ver { margin-top: var(--s-3); }

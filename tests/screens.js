@@ -1480,7 +1480,7 @@ ST.GUIDE.forEach((c, i) => draw('guide ' + c[0], () => UI.guide(A), () => { V.ar
         const ppl = T1.live.filter((id) => T1.day - T1.P[id].b > 30 * 365.25).slice(0, 50); let worst = 0;
         // (S7-C: leaving out the days someone is kept home all day, ST.homeBound: a low stretch at depth 2 keeps to the house
         // every day, as the town's clock says, and seed 1765432109's past now holds one in the first fifty)
-        ppl.forEach((id) => { const seen = {}; for (let d = T1.day - 29; d <= T1.day; d++) { if (ST.homeBound && ST.homeBound(T1.P[id], d, T1)) continue; const x = Z.day(T1, T1.P[id], d), t = x.blocks.map((b) => b.from + b.act + b.mood).join('|'); seen[t] = (seen[t] || 0) + 1; } worst = Math.max(worst, Math.max(...Object.values(seen)) - (T1.P[id].st === 'commute' ? 1 : 0)); }); // (S12-C: one more for somebody who works out of town from six to six, whose day has three blocks on it)
+        ppl.forEach((id) => { const seen = {}; for (let d = T1.day - 29; d <= T1.day; d++) { if (ST.homeBound && ST.homeBound(T1.P[id], d, T1)) continue; const x = Z.day(T1, T1.P[id], d), t = x.blocks.map((b) => b.from + b.act + b.mood).join('|'); seen[t] = (seen[t] || 0) + 1; } worst = Math.max(worst, Math.max(...Object.values(seen)) - (T1.P[id].st === 'commute' ? 3 : 0)); }); // (S12-C, S17-B: three more for somebody who works out of town from six to six, whose day has three blocks on it)
         if (worst > 3) bad(name + ': someone\'s day strip reads the same on ' + worst + ' of 30 days (at most 3)');
         // S1.5-D (D12): little things vary on a seed like the app's: coffee orders are not all the same.
         const cof = {}; T1.live.forEach((id) => { const q = T1.P[id]; if (ST.age(q, T1.day) >= 16) cof[ST.lt(q, 'coffee')] = 1; });
@@ -3386,7 +3386,7 @@ ST.GUIDE.forEach((c, i) => draw('guide ' + c[0], () => UI.guide(A), () => { V.ar
     wk.forEach((p) => { const h = ST.HH(p), a = h && ST.walkDog(h), w = a && ST.walkOf(a); if (!a || (w && !(w.h >= 6 && w.h <= 20)) || (w && ST.age(P(w.w), day) < 10)) bad('a walk that does not fit', p.fn); });
     { const a = wk[0], b = wk.find((p) => p.hh !== a.hh); X.rtHas(b, 'dog')[2] = X.rtHas(a, 'dog')[2]; const da = ST.walkDog(ST.HH(a)), db = ST.walkDog(ST.HH(b)), ka = da.tm, kb = db.tm, rt = X.rtHas(a, 'dog'); da.tm = db.tm = 4; if (!ST.walkSlot(a, b, rt[0], rt[2]) || ST.walkMeet(a, b) !== 5) bad('two friendly dogs do not help'); da.tm = 8; db.tm = 1; if (ST.walkMeet(a, b) !== 3) bad('two dogs that do not get on'); da.tm = ka; db.tm = kb; ST.slots(T1); ST.K(T1).slot = null; }
     // The new kinds of event.
-    const ad = live.filter((p) => ST.age(p, day) > 30), kid = live.find((p) => ST.age(p, day) > 7 && ST.age(p, day) < 15), q = ad[0], r = ad[1], dog = T1.A.find((a) => !a.d && a.hh >= 0 && a.k === 'dog'), cat = T1.A.find((a) => !a.d && a.hh >= 0 && a.k === 'cat'), xd = { n: dog.n, an: dog.i, a: 'dog', sx: dog.sx };
+    const ad = live.filter((p) => ST.age(p, day) > 30), kid = live.find((p) => ST.age(p, day) > 7 && ST.age(p, day) < 15), q = ad[0], r = ad[1], dogs = T1.A.filter((a) => !a.d && a.hh >= 0 && a.k === 'dog'), dog = dogs.find((a) => { const p = P(ST.favOf(a)); return p && ST.age(p, day) > 20 && !p.ill && !p.low && !p.out && !p.jail && !a.fx.fl; }) || dogs[0], cat = T1.A.find((a) => !a.d && a.hh >= 0 && a.k === 'cat'), xd = { n: dog.n, an: dog.i, a: 'dog', sx: dog.sx };
     const made = [['walkfriends', [q.id, r.id], { hr: 6, n: dog.n, n2: 'Duke', an: dog.i }], ['walkfriends', [q.id, r.id], { hr: 18, n: 'Duke', n2: 'Duke', an: dog.i }], ['tippedback', [q.id], Object.assign({ s: 1 }, xd)], ['noticed2', [kid.id, q.id, r.id], Object.assign({ s: 1, k: 'dog', kid: 1 }, xd)], ['noticed2', [q.id, r.id], Object.assign({ s: 1, k: 'dog', kid: 0 }, xd)],
       ['twohomes', [q.id, r.id], { s: 1, n: cat.n, n2: 'Muffin', a: 'cat', an: cat.i, sx: cat.sx, ln: 'Hayes' }]].map((e) => T1.ei[ST.ev(e[0], e[1], { m: 2, c: [T1.foundEv], x: e[2] })]);
     // Somebody low whose dog helps, and one sick in bed; a hard house with a dog; a cat with two homes.
@@ -3837,6 +3837,45 @@ ST.GUIDE.forEach((c, i) => draw('guide ' + c[0], () => UI.guide(A), () => { V.ar
     T1.live.slice(0, 80).forEach((i) => { const p = T1.P[i], q = T1.P[T1.live[(i * 3) % T1.live.length]]; if (p !== q && ST.age(p, day) >= 14 && ST.age(q, day) >= 14) { const o = ST.sayTalk(T1, p, q, day); if (o) { sm = o; if (JG.test(o.x.join(' ')) || p === a || q === a) bad('a saying in a talk', o.x.join(' / ')); } } }); if (!sm) bad('nobody uses the saying');
     Object.assign(ST, dice); ST.forgiven(a, b); if (a.rk || a.ns || b.ns || b.rf) bad('peace leaves something behind');
     fails += HB.fails; drawn += HB.drawn; HB.bad.slice(0, 6).forEach((x) => console.log(x)); console.log('S17-A: ' + nl + ' arguments, ' + nr + ' reasons and ' + ns + ' sayings read.');
+  } catch (e) { bad('broke: ' + e.stack.split('\n').slice(0, 4).join(' | ')); } finally { Object.assign(ST, dice); ST.T = T0; ST.C = C0; W.use(H.A); W.cache.clear(); Z.clear(); }
+  if (ST.pack() !== before0) bad('the checks changed the town');
+}
+// S17-B (D20, D28, D41): how people tell it, words that stick, and speeches.
+{
+  const bad = (w, t) => { fails++; console.log('FAIL S17-B: ' + w + (t ? ': ' + String(t).slice(0, 300) : '')); }, W = ST.W, Z = ST.Z, X = ST.X, D = ST.D, T0 = ST.T, C0 = ST.C, before0 = ST.pack();
+  const dice = { rnd: ST.rnd, ri: ST.ri, pick: ST.pick, ch: ST.ch }, txt = (h) => String(h).replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' '), JG = /undefined|NaN|null|\{| \.|,,|\.\./;
+  try {
+    let nv = 0, ns = 0, nq = 0, np = 0;
+    [3, 7, 11].forEach((s) => { const T = ST.unpack(KIDS[s]); W.cache.clear(); Z.clear(); W.use(H.A);
+      T.E.forEach((e) => {
+        if (ST.vers(e)) { const V = W.versions(e), n = ST.heldBy(e); if (!V) return; nv++; if (V.n !== n.reduce((a, x) => a + x, 0) || V.vs.reduce((a, x) => a + x.n, 0) !== V.n) bad('the counts of who holds what don’t add up', ST.text(e)); if (JG.test(V.truth + V.vs.map((x) => x.t).join(' '))) bad('a version that reads wrong', V.vs.map((x) => x.t).join(' / ')); }
+        if (e.k === 'funeral' || e.k === 'wedding' || e.k === 'spoke') { const o = Z.speech(T, e); if (!o) return; ns++; const m = Z.CHECK.speech(T, o); if (m) bad(m); if (o.lines.some((l) => JG.test(l))) bad('a speech that reads wrong', o.lines.join(' / ')); }
+        if (e.k === 'predcheck' || e.k === 'toast') { np++; if (JG.test(ST.text(e)) || JG.test(W.headline(e))) bad('a line that reads wrong', ST.text(e) + ' / ' + W.headline(e)); }
+      });
+      T.live.concat(T.qt.map((q) => q[0])).forEach((i) => ST.saidBy(T.P[i]).forEach((x) => { nq++; if (JG.test(x.t) || !(x.heard > 0)) bad('a line somebody said that reads wrong', x.t); })); });
+    if (nv < 60 || ns < 100 || nq < 30 || !np) bad('too little to read', nv + ' versions, ' + ns + ' speeches, ' + nq + ' lines, ' + np + ' looked up');
+    const T1 = ST.unpack(KIDS[7]), HB = DA.harness(ST, T1, { quiet: true }), V = HB.V, day = T1.day; W.use(HB.A); W.cache.clear(); Z.clear();
+    const L = T1.live.map((i) => T1.P[i]).filter((p) => p.sex === 'm' && ST.age(p, day) > 30 && ST.age(p, day) < 75 && !p.ill && !p.low && !p.out && !p.jail && p.hh >= 0), a = L[0], b = L.find((p) => p.hh !== a.hh && !ST.kin(p, a) && p.bn !== a.bn), kid = T1.live.map((i) => T1.P[i]).find((p) => ST.age(p, day) > 20 && p.pa[0] >= 0 && T1.P[p.pa[0]].d && T1.ei[T1.P[p.pa[0]].dEv]);
+    const mk = (k, w, x, o) => X.hold(ST.ev(k, w, Object.assign({ m: 1, c: [T1.foundEv], x: x || {} }, o || {}))), page = (i) => { W.cache.clear(); Z.clear(); return txt(HB.draw('event', () => HB.UI.event(HB.A), () => { V.arg = i; })); };
+    const f = mk('fight', [a.id, b.id], {}, { m: 2 }), cr = mk('crash', [a.id], { drunk: 1, at: 'main', pass: 0 }, { m: 3 }), old = mk('argue', [a.id, b.id], { t: 'money', st: 3, who: a.id, end: 'hold', by: b.id, sd: 1 });
+    if (!ST.vers(T1.ei[f]) || !ST.vers(T1.ei[cr])) bad('a fight and a wreck with one version');
+    a.drink = 0; const q = ST.qtAdd(a, 's1', [], old, 9, 'sharp', 0), ar = mk('argue', [a.id, b.id], { t: 'money', st: 4, who: b.id, end: 'walk', by: a.id, sd: 3, ob: old, oq: [a.id, 's1', q[3]] }, { c: [old] });
+    ST.qtAdd(a, 'yes', ['levy'], T1.foundEv, 40, 'promise', day + 9); T1.qt[T1.qt.length - 1][7] = -2; const mill = T1.L[T1.millId], re = mk('retired', [b.id], { yrs: 30, role: 'machinist' }, { m: 3, p: mill.i }); ST.qtAdd(b, 'outlast', [], re, 5, 'pred', 0); T1.qt[T1.qt.length - 1][7] = -2;
+    const pc = mk('predcheck', [b.id], { q: ['outlast', null], y: ST.year(day) - 9, ok: 0, how: 'closed', pr: 1 }, { m: 3, h: 0, c: [re] }), dq = mk('dredged', [b.id, a.id], { q: ['yes', 'levy'], y: 1999, at: 'race' }, { m: 3 });
+    const w = a.sp >= 0 ? T1.P[a.sp] : T1.live.map((i) => T1.P[i]).find((p) => p.sex === 'f' && ST.age(p, day) > 25 && p.hh !== a.hh), we = mk('wedding', [a.id, w.id], { bm: b.id, tt: 'debt' }, { m: 3 }), to = mk('toast', [b.id, a.id, w.id], { k: 'debt' }, { c: [we] });
+    const dad = kid && T1.P[kid.pa[0]], fu = kid && mk('funeral', [dad.id, kid.id], { n: 40, sp: kid.id }, { m: 2, c: [dad.dEv] });
+    ST.rnd = ST.ri = ST.pick = ST.ch = () => { throw new Error('the dice were rolled'); };
+    const pf = page(f); if (!/How people tell it/.test(pf) || !/Held by (\d+ people|one person): “/.test(pf) || pf.indexOf('Only you know ' + ST.verTruth(T1.ei[f])) < 0) bad('how people tell it', pf.slice(0, 700));
+    if (page(cr).indexOf('Only you know ' + a.fn + ' was drunk.') < 0) bad('the truth of a drunk wreck');
+    const pa = page(ar); if (!/‘You were never really one of us\.’ You said that to me in \d+\. Word for word\./.test(pa) || !/The old business/.test(pa)) bad('words thrown back', pa.slice(0, 700));
+    const pp = txt(HB.draw('said', () => HB.UI.person(HB.A), () => { V.arg = a.id; V.tab = 'ties'; })); if (!/Said/.test(pp) || !/You were never really one of us\.” \d+ · heard by 9/.test(pp) || !/You have my word\.” \d+ · heard by 40 · broken/.test(pp)) bad('Said, on the People tab', pp.slice(0, 600));
+    if (!/looked it up\. In \d+, .* said, “That mill will outlast me\.” It closed this week\./.test(ST.text(T1.ei[pc])) || !ST.printable(T1.ei[pc]) || ST.printable(T1.ei[to])) bad('the Ledger looks it up', ST.text(T1.ei[pc]));
+    if (!/own words from 1999: “I’ll vote for the school levy\. You have my word\.”/.test(ST.text(T1.ei[dq]))) bad('a promise read back', ST.text(T1.ei[dq])); page(dq); page(pc); page(to);
+    [pc, dq, to].forEach((i) => [ST.text(T1.ei[i]), W.headline(T1.ei[i])].forEach((t) => { if (JG.test(t)) bad('a line that reads wrong', t); }));
+    if (!/Read the speech/.test(page(we))) bad('no speech at the wedding'); const st = txt(HB.UI.speechSheet(HB.A, T1.ei[we])); if (!/money he hasn’t got/.test(st) || !/It went wrong/.test(st)) bad('the toast', st);
+    if (!kid || !/Read the speech/.test(page(fu))) bad('no eulogy'); else { const s = Z.speech(T1, T1.ei[fu]), m = Z.CHECK.speech(T1, s), t = txt(HB.UI.speechSheet(HB.A, T1.ei[fu])); if (m) bad(m); if (!s.cite.some((i) => T1.ei[i].w.indexOf(dad.id) >= 0 && T1.ei[i].w.indexOf(kid.id) >= 0) || !/was my (father|mother)\./.test(t) || !/What it was about/.test(t)) bad('a eulogy about nothing they shared', t); }
+    let ro = false; for (let i = 0; i < 700 && !ro; i++) { const o = W.rogerLine(HB.A, i); ro = !!o && /“That mill will outlast me\.”/.test(o.text); } if (!ro) bad('Roger never tells what the Ledger looked up');
+    fails += HB.fails; drawn += HB.drawn; HB.bad.slice(0, 6).forEach((x) => console.log(x)); console.log('S17-B: ' + nv + ' things told more than one way, ' + ns + ' speeches, ' + nq + ' lines and ' + np + ' looked up read.');
   } catch (e) { bad('broke: ' + e.stack.split('\n').slice(0, 4).join(' | ')); } finally { Object.assign(ST, dice); ST.T = T0; ST.C = C0; W.use(H.A); W.cache.clear(); Z.clear(); }
   if (ST.pack() !== before0) bad('the checks changed the town');
 }

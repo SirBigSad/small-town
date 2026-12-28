@@ -635,6 +635,9 @@
     if (ST.served(p)) x.flag = 1; // (S10-A, R68)
     // One who should have come and didn't: the enemy with the worst feeling, unless they came after all.
     let skip = null;
+    // Who says a few words (S17-B, D41): of the family and friends, the one closest to them, one who can stand up in front of
+    // people sooner than one who can't. What they say is worked out when somebody reads it (close.js Z.speech).
+    if ((p.d || C.day) - p.b > 6575) { let sp = null, top = -1e9; for (let i = 0; i < all.length; i++) { const o = all[i]; if (age(o) < 18 || o.out || o.ill || o.jail) continue; const s = (o.r[p.id] ? o.r[p.id][0] : 0) + (p.kids.indexOf(o.id) >= 0 ? 25 : 0) + o.t[TR.nerve] / 4; if (s > top) { top = s; sp = o; } } if (sp && top > 30) x.sp = sp.id; }
     if (enemies.length) { enemies.sort((a, b) => a.r[p.id][0] - b.r[p.id][0] || a.id - b.id); if (ST.ch(0.6)) { skip = enemies[0]; x.skip = skip.id; } }
     const rec = T.funRec;
     if (rec && n > rec.n && T.ei[rec.ev]) { x.big = 1; x.prev = T.ei[rec.ev].w[0]; }

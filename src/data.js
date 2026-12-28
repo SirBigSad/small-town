@@ -434,7 +434,7 @@
   D.OLDFENDER = ['the mailbox at the post office', 'the front of the diner, in the wrong gear', 'the bank’s flower bed', 'the parking meter on Main St', 'the garage door'];
   D.TEENPREG = { expecting: 1, toldparents: 1, leftschool: 1, adoptedout: 1, grandmaraised: 1, boyleft: 1, engaged: 1 };
   D.SEXW = ['sex', 'sexy', 'sexual', 'sexually', 'slept with', 'sleep with', 'sleeping with', 'sleeps with', 'slept together', 'sleeping together', 'in bed with', 'went to bed', 'made love', 'making love', 'lover', 'lovers', 'naked', 'undressed', 'nude', 'virgin', 'virginity', 'condom', 'hooked up', 'hooking up', 'fooling around', 'fooled around', 'made out', 'making out', 'one-night stand', 'seduced', 'seduce', 'intimate', 'knocked up', 'back seat', 'in trouble with a boy', 'slut', 'whore'];
-  D.AFTERDEATH = { toolate: 1, closedfor: 1, notthesame: 1, saidorder: 1, pet: 1, pining: 1, putdown: 1, diedold: 1, named: 1, honored: 1, lastwitness: 1, // (S11-A: a bend, a ball field, the last who saw it)
+  D.AFTERDEATH = { predcheck: 1, /* what somebody said once, looked up after they are gone (S17-B) */ toolate: 1, closedfor: 1, notthesame: 1, saidorder: 1, pet: 1, pining: 1, putdown: 1, diedold: 1, named: 1, honored: 1, lastwitness: 1, // (S11-A: a bend, a ball field, the last who saw it)
     adopted: 1, bench: 1, memorial: 1, // (S10-A: a name on a bench, a name on the stone)
     funeral: 1, // the burial, a few days after
     will: 1, inherit: 1, heirloom: 1, homeplace: 1, // what they leave behind
@@ -607,6 +607,19 @@
     snore: ['fell asleep at the council meeting and snored through the vote', 'nodding off in public', 'Stay awake. Don’t pull a {n}.'],
     creek: ['slid the truck into the creek at two miles an hour, with half the town watching from the bridge', 'getting stuck somewhere silly', 'Go slow. Don’t pull a {n}.']
   };
+  // ---------- words that stick (S17-B, D28) ----------
+  // What people are quoted on (T.qt, sim14.js), by a code. s0 to s8: what was said when an argument got personal, in the
+  // words it was said in (D.SAID, by x.sd; close.js Z.ladder says the same line). r: what a coworker says of somebody on
+  // the last day ({0}: the first name). yes and no: a candidate's word on a council question ({0}). The rest are
+  // predictions, checked on a day of their own.
+  D.QUOTE = {
+    s0: 'You’re a drunk, same as your father.', s1: 'You were never really one of us.', s2: 'The wrong one came home.', s3: 'You only got where you are on your family’s name.', s4: 'You’re going to die alone in that house.', s5: 'Your kids run wild, and everybody knows it.', s6: 'You want to talk about twenty years ago? Let’s talk about it.', s7: 'You never did an honest day’s work in your life.', s8: 'You stay away from my family.',
+    r0: 'Everything I know about this job, {0} showed me.', r1: 'You could set your watch by {0}.', r2: '{0} never left a job half done. Not once.', r3: 'If {0} said it was fixed, it was fixed.', r4: 'I never once heard {0} complain.',
+    yes: 'I’ll vote for {0}. You have my word.', no: 'You will never see me vote for {0}.',
+    grand: 'My grandkids will be able to work in that mill.', outlast: 'That mill will outlast me.', gone: 'That mill won’t be open in five years.', ten: 'This place will still be here in ten years.', team: 'We’re going to win it all next year.'
+  };
+  // Who is right about a prediction: [years until it is checked, 1 when still open then makes it come true].
+  D.PREDK = { grand: [30, 1], outlast: [0, 1], gone: [5, 0], ten: [10, 1], team: [1, 1] };
   // ---------- everyone talks like themselves (S12-B, D26) ----------
   // Display only (close.js Z.voice). say: the saying a person comes back to, [words, 0 it opens a line or 1 it closes one],
   // by when they were born; a child may take a parent's. call: what they call people.

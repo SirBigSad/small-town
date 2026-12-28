@@ -100,7 +100,14 @@
     if (!cands.length) return;
     const best = oldTalkAbout(T, ids, -10), hall = ST.firstLot('hall');
     for (let i = 0; i < cands.length; i++) {
-      const c = cands[i], b = best[c.id]; if (!b || !ch(0.5)) continue;
+      const c = cands[i], b = best[c.id];
+      // Word for word (S17-B, D28): a promise they went back on, asked by whoever there likes them least. x.q, no rumour.
+      const Q = ST.brokeQ ? ST.brokeQ(c.id) : null;
+      if (Q && ST.C.day - Q[3] < 4383 && ch(0.5)) {
+        let a = null, lo = 10; for (let j = 0; j < T.live.length; j++) { const o = T.P[T.live[j]]; if (o === c || !here(o) || o.jail || ageAt(o, ST.C.day) < 18 || ids[o.id] || o.hh === c.hh) continue; const v = ST.aff(o, c); if (v < lo) { lo = v; a = o; } }
+        if (a) { ev('dredged', [a.id, c.id], { m: 3, p: hall ? hall.i : -1, h: 19, c: [X.hold(Q[4]), X.hold(cz)], x: { q: [Q[1], Q[2][0]], y: ST.year(Q[3]), at: 'race' }, f: -1 }); c.rep = clamp(c.rep - 8, -100, 100); (race.dr || (race.dr = {}))[c.id] = 1; continue; }
+      }
+      if (!b || !ch(0.5)) continue;
       dredge(T, b[0], c, b[1], [X.hold(b[1].ev), X.hold(cz)], 'race', hall ? hall.i : -1, 19); // (kept, so the question still names its race)
       c.rep = clamp(c.rep - 8, -100, 100); (race.dr || (race.dr = {}))[c.id] = 1;
     }
@@ -646,7 +653,10 @@
       const e = T.E[i]; if (e.d < from) break; const tk = TAGE[e.k]; if (!tk || e.m < 3 || !tagOk(e)) continue;
       const p = T.P[e.w[tk[1]]]; if (!p || !here(p) || p.aw || ageAt(p, day) < 18 || ageAt(p, e.d) < 16 || blocked(p, e.d, tk[0])) continue;
       const yrs = (day - e.d) / 365.25, w = e.m * 100 * tk[2] - yrs / 2;
-      if (w > TAGLINE && yrs < 15 + Math.min(10, (w - TAGLINE) / 40)) offer(p.id, w, 'e' + e.i, tk[0], e.k === 'jailed' && wrongJail(e) ? 0 : 1);
+      if (w <= TAGLINE || yrs >= 15 + Math.min(10, (w - TAGLINE) / 40) || (best[p.id] && best[p.id][0] >= w)) continue;
+      // (A wreck names the driver only when most of the town blames the driver, whatever really happened: S17-B, D20.)
+      let tr = e.k === 'jailed' && wrongJail(e) ? 0 : 1; if (e.k === 'crash' && e.x.v && ST.blamed) { if (ST.blamed(e) !== p.id) continue; tr = e.x.v[e.x.tv][0] === p.id ? 1 : 0; }
+      offer(p.id, w, 'e' + e.i, tk[0], tr);
     }
     for (let i = 0; i < T.R.length; i++) {
       const r = T.R[i]; if (!r.pub || r.dead || !TAGR[r.k] || r.born < from) continue;

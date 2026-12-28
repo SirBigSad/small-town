@@ -1274,7 +1274,10 @@
     const says = SPOKE[e.k] ? SPOKE[e.k](e, nm, x, (i, f) => (P1(e.w[i]) ? ST.pro(P1(e.w[i]), f) : f)) : [], line = says.length ? pick(says, 'spoke') : ST.text(e).split(/(?<=[.?!]) (?=[A-Z])/)[0].replace(/ for \$[\d,]+/g, ''), dead = e.k === 'death' || e.k === 'funeral' || e.k === 'diedaway' || e.k === 'killing' || e.k === 'millaccident' || /^There won’t|^It isn’t the same|was the last one/.test(line);
     // (Something that is a question already, or about the weather outside the window, needs no way in.)
     const op = /^(Look who|Have you|Did you|How about|It’s final|It’s over|I saw|I never|I ate|That was|We lost|I suppose)/.test(line) || /\?$/.test(line.split(/(?<=[.?!]) /)[0]) || e.k === 'funeral' || ['snowday', 'icestorm', 'heatwave', 'blizzard', 'drought', 'recession', 'recovery'].indexOf(e.k) >= 0 ? '' : pick((late ? LATE : OPEN)[dead ? 'dead' : tone > 0 ? 'good' : tone === -1 ? 'bad' : 'plain'], 'open');
-    S(a, op + line);
+    // Each tells it the way they hold it (S17-B, D20), and says so when the other one has it differently. Not when somebody died of it.
+    const va = ST.vers(e) && x.dead == null && !x.died && e.w.indexOf(b.id) < 0 && !(ka && !ka.d) ? ST.versionOf(a, e) : null, vb = va ? ST.versionOf(b, e) : null, nv = (id) => nm(e.w.indexOf(id));
+    if (va) { S(a, op + line + ' ' + ST.verText(e, va.b, va.s, nv)); if (vb && vb.b !== va.b) { S(b, pick(['That’s not how I heard it. ', 'That isn’t what they told me. ', 'I heard it the other way. '], 2) + ST.verText(e, vb.b, vb.s, nv)); return { L: L, flat: flat }; } }
+    else S(a, op + line);
     if (ka && !ka.d) { S(b, tone > 0 ? pick([ka.b > a.b + 4000 && e.k !== 'dating' ? 'I heard. You must be proud.' : 'I heard. Good for ' + ST.pro(ka, 'him') + '.', 'I know. I’m glad.'], 2) : tone < 0 ? pick(['I heard. How are you doing with it?', 'I heard. I’m sorry.'], 2) : 'I heard.'); if (/doing with it\?$/.test(L[L.length - 1][1])) S(a, 'We’re managing.'); return { L: L, flat: true, own: 1 }; }
     if (ka && ka.d) { S(b, pick(['I’m so sorry.', 'I heard. I’m sorry.'], 2)); return { L: L, flat: true, own: 1 }; }
     if (e.w.indexOf(b.id) >= 0) { S(b, pick(['I know. I was there.', 'I was there.'], 2)); return { L: L, flat: flat }; }
@@ -1895,17 +1898,25 @@
     '': [['You know what you did.', 'I’m not letting this one go.'], ['I don’t have to listen to this.', 'Say it, then.']],
     young: [['You started it.', 'You always do this.'], ['I did not.', 'You’re not the boss of me.']]
   };
-  const LSAID = ['You’re a drunk, same as your father.', 'You were never really one of us.', 'The wrong one came home.', 'You only got where you are on your family’s name.', 'You’re going to die alone in that house.', 'Your kids run wild, and everybody knows it.', 'You want to talk about twenty years ago? Let’s talk about it.', 'You never did an honest day’s work in your life.', 'You stay away from my family.', ''];
+  // (What was said when it got personal: D.QUOTE s0 to s8, the same words T.qt keeps, S17-B.)
+  const LSAID = (i) => D.QUOTE['s' + i] || '';
   const LEND = { back: ['Forget it. It isn’t worth it.', 'Fine. Have it your way.', 'I don’t want to fight with you.'], sorry: ['I’m sorry. That was uncalled for.', 'I shouldn’t have said that. I’m sorry.', 'I’m sorry. It’s been a long week.'] };
+  // Something p, or one of p's family, once said to q or one of theirs, thrown back word for word (x.oq, S17-B, D28).
+  const KINW = /^(Father|Mother|Son|Daughter|Brother|Sister|Half-brother|Half-sister|Grandfather|Grandmother|Grandson|Granddaughter|Uncle|Aunt|Nephew|Niece|Cousin)$/;
+  const kinTo = (a, b, my) => { const l = ST.relLabel(a, b); return KINW.test(l) ? my + ' ' + l.toLowerCase() : ST.full(b); };
+  const wordBack = (T, p, q, x) => {
+    const sp = T.P[x.oq[0]], oe = T.ei[x.ob], to = oe && T.P[oe.w[1]], y = ST.year(x.oq[2]), who = !to || to === q ? 'me' : kinTo(q, to, 'my');
+    return '‘' + D.QUOTE[x.oq[1]].replace(/\.$/, '') + '.’ ' + (sp === p ? 'You said that to ' + who + ' in ' + y + '.' : 'That’s what ' + kinTo(p, sp, 'your') + ' said to ' + who + ' in ' + y + '.') + ' Word for word.';
+  };
   Z.ladder = (T, e) => {
     const x = e && e.x; if (!e || e.k !== 'argue' || !(x.st > 0) || !T.P[e.w[0]] || !T.P[e.w[1]]) return null;
     const p = T.P[e.w[0]], q = T.P[e.w[1]], h = (k) => ST.hashK(T.seed, p.id, q.id, e.d, k), pick = (a, k) => a[Math.floor(h(k) * a.length)], L = [], used = {}, young = e.d - p.b < 6574 || e.d - q.b < 6574, mixed = p.sex !== q.sex, home = p.hh === q.hh;
     const S = (s, t, st) => L.push({ w: s.id, st: st, t: Z.say(s, t, { to: st > 0 && st < 3 ? (s === p ? q : p) : null, co: [p, q], pl: e.p, seed: e.d * 7 + st, flat: true, used: used, prev: L.length ? L[L.length - 1].t : '' }) }), N = (t, st) => L.push({ w: -1, st: st, t: adultW(t) }), top = young ? LAD.young : LAD[x.t] || LAD[''];
-    const ob = x.ob != null && T.ei[x.ob] && T.ei[x.ob].k !== 'argue' && !ST.hushed(T.ei[x.ob]) ? x.ob : -1;
+    const ob = x.ob != null && T.ei[x.ob] && (T.ei[x.ob].k !== 'argue' || x.oq) && !ST.hushed(T.ei[x.ob]) ? x.ob : -1;
     S(p, pick(top[0], 'l1'), 1);
     if (x.st >= 2) S(q, pick(top[1], 'l2'), 2);
-    if (x.st >= 3) { if (LSAID[x.sd]) S(p, LSAID[x.sd], 3); else N(p.fn + ' laughed at ' + q.fn + ' in front of everybody.', 3); }
-    if (x.st >= 4) S(q, ob >= 0 ? pick(['You want to bring up old business? What about ' + ST.year(T.ei[ob].d) + '?', 'I haven’t forgotten ' + ST.year(T.ei[ob].d) + '. Don’t think I have.'], 'l4') : pick(['You’ve been like this as long as I’ve known you.', 'I’ve kept my mouth shut for years. Not today.', 'It’s always the same with you. Every time.'], 'l4'), 4);
+    if (x.st >= 3) { if (LSAID(x.sd)) S(p, LSAID(x.sd), 3); else N(p.fn + ' laughed at ' + q.fn + ' in front of everybody.', 3); }
+    if (x.st >= 4) S(q, x.oq && T.P[x.oq[0]] ? wordBack(T, p, q, x) : ob >= 0 ? pick(['You want to bring up old business? What about ' + ST.year(T.ei[ob].d) + '?', 'I haven’t forgotten ' + ST.year(T.ei[ob].d) + '. Don’t think I have.'], 'l4') : pick(['You’ve been like this as long as I’ve known you.', 'I’ve kept my mouth shut for years. Not today.', 'It’s always the same with you. Every time.'], 'l4'), 4);
     if (x.st >= 5) S(p, pick(mixed ? ['You’ll be sorry you said that.', 'Everybody in town is going to hear about this.'] : ['Say that again and see what happens.', 'You’ll be sorry you said that.', 'Keep talking. I dare you.'], 'l5'), 5);
     const f = x.end === 'shove' ? T.E.find((y) => y.k === 'fight' && y.d === e.d && y.c.indexOf(e.i) >= 0) : null;
     if (x.st >= 6) N(q.fn + ' shoved ' + p.fn + '.' + (f ? ' Then it came to blows.' : ' Somebody got between them.'), 6);
@@ -1921,4 +1932,74 @@
     return (o.ob >= 0) && ST.hushed(T.ei[o.ob]) ? nm + ' gives away a secret' : null;
   };
   Z.LIST.push(['ladder', (T, s, day) => { let n = (s.id * 5 + day) % 23; for (let i = T.E.length - 1; i >= 0; i--) if (T.E[i].k === 'argue' && T.E[i].x.st && !n--) return Z.ladder(T, T.E[i]); return { none: 1 }; }]);
+
+  // ---------- speeches (S17-B, D41) ----------
+  // Z.speech(T, e): what was said at a funeral (by x.sp), a wedding (by the best man, x.bm) or a council meeting (the crank,
+  // 'spoke'): { k, p who speaks, e, lines, cite [the kept events it is about], q [the line quoted, from T.qt, or null], w what a
+  // drunk best man said wrong }, or null. Nothing is stored: it is worked out from what the two of them share.
+  const EULK = {
+    birth: (c) => (c.e.w[0] === c.s.id ? c.He + ' used to tell me about the day I was born. ' + c.y + '. Every birthday, the same story.' : c.e.w[0] === c.d.id ? 'I remember the day ' + c.n + ' was born.' : 'I was with ' + c.him + ' the day ' + c.fn(0) + ' was born, in ' + c.y + '.'),
+    caring: (c) => (c.e.w[0] === c.d.id ? 'I sat with ' + c.him + ' a lot of evenings at the end. We didn’t say much. We didn’t have to.' : 'When I was sick, in ' + c.y + ', it was ' + c.n + ' who came. Every day.'),
+    funeral: (c) => (c.e.w[0] === c.d.id || c.e.w[0] === c.s.id ? '' : 'In ' + c.y + ' we stood together at ' + c.fn(0) + '’s funeral. I held on to ' + c.his + ' arm the whole time.'),
+    movedin: (c) => 'In ' + c.y + ' we ended up under one roof again. I wouldn’t trade that time.',
+    keys: (c) => (c.e.w[1] === c.s.id ? 'I’m the one who took ' + c.his + ' car keys away. I got a week of silence, and then a phone call asking for a ride.' : ''),
+    tookover: (c) => (c.e.w[0] === c.s.id ? 'In ' + c.y + ' ' + c.he + ' handed me the keys to ' + evPl(c.e) + '. The next morning ' + c.he + ' came in to see if I was doing it right.' : ''),
+    lastshift: (c) => (c.e.w[0] === c.d.id ? 'I was there on ' + c.his + ' last day at work, in ' + c.y + '. ' + c.He + ' said it was a lot of fuss over nothing.' : 'On my last day at work, in ' + c.y + ', ' + c.n + ' was there to see me out the door.'),
+    arrived: (c) => 'We came to this town together, in ' + c.y + '.', boughthome: (c) => 'I still think of the day we got the house, in ' + c.y + '.', builthome: (c) => 'We built that house in ' + c.y + '. ' + c.He + ' knew every nail in it.',
+    fire: (c) => 'I keep thinking about the fire, in ' + c.y + '. ' + c.He + ' counted heads, and then ' + c.he + ' said the rest was only things.',
+    wedding: (c) => (c.e.w[0] + c.e.w[1] === c.d.id + c.s.id ? 'I married ' + c.him + ' in ' + c.y + '. I’d do it again tomorrow.' : ''),
+    election: (c) => 'We sat on the council together. We didn’t always vote the same, and it never mattered after.', vote: (c) => 'We sat on the council together. We didn’t always vote the same, and it never mattered after.',
+    firstdeer: (c) => (c.e.w[0] === c.s.id ? c.He + ' was with me when I got my first deer, in ' + c.y + '. I think ' + c.he + ' was prouder than I was.' : ''), graduated: (c) => 'We graduated together, in ' + c.y + '.', cameback: (c) => 'I came home in ' + c.y + ' to sit with somebody we both loved.',
+    benefit: (c) => (c.e.w[0] === c.s.id ? 'When I was in trouble, in ' + c.y + ', ' + c.he + ' was one of the first through the door.' : ''), tablefight: (c) => 'We had our fights. There was one in ' + c.y + ' that nobody at that table will ever forget. We got past it.', rescue: (c) => (c.e.w[0] === c.d.id ? 'I’m standing here because of ' + c.him + '. Most of you know what happened in ' + c.y + '.' : '')
+  };
+  // What the whole town went through, for two who were both here for it.
+  const EULT = { flood: 'the flood', tornado: 'the tornado', blizzard: 'the blizzard', title: 'the year we won it all', gtitle: 'the year the girls won it all', millclosed: 'the day the mill closed', millreopen: 'the day the mill opened back up', schoolclosed: 'the day they closed the school', drought: 'that dry summer' };
+  // Who the dead was to whoever is speaking: 'my father', 'my friend'. And what they called them, for the last line.
+  const wasTo = (s, d) => { const k = ST.kin(s, d), m = d.sex === 'm'; return k === 'parent' ? [m ? 'father' : 'mother', m ? 'Dad' : 'Mom'] : k === 'sibling' ? [m ? 'brother' : 'sister', ''] : k === 'child' ? [m ? 'son' : 'daughter', ''] : k === 'grandparent' ? [m ? 'grandfather' : 'grandmother', m ? 'Grandpa' : 'Grandma'] : k === 'grandchild' ? ['grandchild', ''] : k === 'uncle' ? [m ? 'uncle' : 'aunt', ''] : k === 'cousin' ? ['cousin', ''] : s.wid0 === d.id || s.wid === d.id ? [m ? 'husband' : 'wife', ''] : ['friend', '']; };
+  const here2 = (p, day) => p.b < day - 2922 && (p.nat || !(p.arr > day)) && !(p.d && p.d < day);
+  // The kept events two people share before a day that nobody has to hide, the newest first.
+  const sharedEv = (T, a, b, day, ok) => { const L = []; for (let i = T.E.length - 1; i >= 0; i--) { const e = T.E[i]; if (e.d >= day || e.m < 2 || !ok[e.k] || e.w.indexOf(a) < 0 || e.w.indexOf(b) < 0 || ST.hushed(e)) continue; L.push(e); } return L; };
+  Z.speech = (T, e) => {
+    const x = e && e.x; if (!x || ST.hushed(e)) return null; const h = (k) => ST.hashK(T.seed, e.w[0], e.d, k), pick = (a, k) => a[Math.floor(h(k) * a.length)], out = { k: e.k, p: -1, e: e, lines: [], cite: [], q: null, w: '' }, S = (t) => { if (t) out.lines.push(adultW(t)); };
+    if (e.k === 'funeral') {
+      const d = T.P[e.w[0]], s = x.sp != null ? T.P[x.sp] : null; if (!d || !s || d.id === s.id) return null; const W = wasTo(s, d), pr = (f) => ST.pro(d, f), mems = [], K = {};
+      sharedEv(T, d.id, s.id, e.d, EULK).forEach((y) => { const g = y.k === 'vote' ? 'election' : y.k; if (K[g]) return; const t = EULK[y.k]({ e: y, d: d, s: s, n: d.fn, y: ST.year(y.d), he: pr('he'), He: pr('He'), him: pr('him'), his: pr('his'), fn: (i) => T.P[y.w[i]].fn }); if (t && y.d < (d.d || e.d)) { K[g] = 1; mems.push([y, t]); } });
+      for (let i = 0; i < T.E.length && mems.length < 2; i++) { const y = T.E[i], w = EULT[y.k]; if (!w || K.town || y.m < 3 || y.d >= (d.d || e.d) || !here2(d, y.d) || !here2(s, y.d)) continue; K.town = 1; mems.push([y, 'We both lived through ' + w + ', in ' + ST.year(y.d) + '. ' + pick([pr('He') + ' could tell it better than I can.', 'I can’t think of it without thinking of ' + pr('him') + '.', pr('He') + ' didn’t scare easy.', pr('He') + ' brought it up every year, on the day.'], 'town')]); }
+      if (!mems.length) return null;
+      out.p = s.id; S(pick(['I’m not much of a talker, so I’ll keep this short.', 'I wrote something down, and then I left it on the kitchen table.', 'Thank you for coming. ' + d.fn + ' would have said it was too much fuss.', 'They asked me to say something. I said I’d try.', 'I’ve started this four times.', 'Give me a second. All right.', 'I look around this room and I think, ' + d.fn + ' would have liked the turnout. ' + pr('He') + ' wouldn’t have said so.'], 'open') + ' ' + d.fn + ' was my ' + W[0] + '.');
+      // Two of what they share, one from early and one from late.
+      const a = mems.length > 2 ? [mems[mems.length - 1], mems[Math.floor(h('mem') * (mems.length - 1))]] : mems.slice().sort((p, q) => p[0].d - q[0].d); a.forEach((m) => { S(m[1]); out.cite.push(m[0].i); });
+      // What was said about them once, or what they said themselves.
+      const q = (T.qt || []).filter((y) => T.ei[y[4]] && y[3] < e.d && ((y[6] === 'praise' && y[2][0] === d.id && y[0] !== s.id) || (y[0] === d.id && (y[1] === 'outlast' || y[1] === 'grand' || y[1] === 'ten')))).sort((p, r) => (p[6] === 'praise' ? 0 : 1) - (r[6] === 'praise' ? 0 : 1) || r[3] - p[3])[0];
+      if (q) { out.q = q; S(q[6] === 'praise' ? 'When ' + pr('he') + ' retired, ' + ST.full(T.P[q[0]]) + ' got up and said, “' + ST.quoteText(q[1], q[2][0]) + '” That’s all true.' : 'In ' + ST.year(q[3]) + ' ' + pr('he') + ' said, “' + ST.quoteText(q[1], q[2][0]) + '” That was ' + pr('him') + ' all over.'); }
+      // A big number of that life, worked out the same way as on the person's page (D17).
+      const n = Z.counts(T, d, d.d || e.d).lines.find((y) => !y.base && y.k !== 'funerals' && y.k !== 'school'); if (n && ST.W && ST.W.numLine) S(pick(['Somebody worked it out for me.', 'I sat down with a pencil last night.', 'People like a number, so here’s one.', 'You add up a life and it comes out funny.'], 'num') + ' ' + ST.W.numLine(n) + '.');
+      S(W[1] ? 'Goodbye, ' + W[1] + '.' : pick(['That’s all I have. Goodbye, ' + d.fn + '.', 'I’m going to miss you, ' + d.fn + '.', 'I don’t know how to finish this. So I won’t. Thank you.', 'Rest now, ' + d.fn + '.', 'That’s it. Go and eat something. ' + pr('He') + ' would want you to.'], 'end')); return out;
+    }
+    if (e.k === 'wedding') {
+      const b = x.bm != null ? T.P[x.bm] : null, g = T.P[T.P[e.w[0]].sex === 'm' || T.P[e.w[1]].sex !== 'm' ? e.w[0] : e.w[1]], r = T.P[g.id === e.w[0] ? e.w[1] : e.w[0]]; if (!b) return null; out.p = b.id;
+      const k = ST.kin(b, g), GR = { graduated: 1, title: 1, lastshift: 1 }, m = sharedEv(T, b.id, g.id, e.d, GR)[0], y = m ? ST.year(m.d) : 0, to = x.to != null ? T.P[x.to] : null;
+      S(pick([g.fn + ' asked me to say a few words. I told him he’d be sorry.', 'For those who don’t know me, I’m ' + b.fn + '. I’ve got ' + g.fn + ' to thank for that shirt he made me wear.', 'I’m ' + b.fn + ', and I’ve been told to keep it clean.', 'Can everybody hear me? You’ll wish you couldn’t.', 'I had this written down on a napkin. Somebody ate off the napkin.', 'Quiet down. The sooner I start, the sooner there’s cake.'], 'open'));
+      if (m) { out.cite.push(m.i); S(m.k === 'graduated' ? 'We graduated together in ' + y + '. One of us knew the answers. It wasn’t ' + g.fn + '.' : m.k === 'title' ? 'We won it all together in ' + y + ', and I thought that was the happiest I’d ever see him. It wasn’t. It’s today.' : 'We’ve worked side by side. You learn a lot about a man at six in the morning.'); }
+      else S(k === 'sibling' ? 'I’ve shared a bathroom with ' + g.fn + '. ' + r.fn + ', I’m sorry. He’s your problem now.' : pick(['I’ve known ' + g.fn + ' long enough to know when he’s happy. Look at him.', 'If your car won’t start at two in the morning, ' + g.fn + ' is who you call. I’ve checked.', g.fn + ' owns one good suit, and you’re looking at it.', 'I’ve seen ' + g.fn + ' nervous twice. Once was a bear. This is worse.'], 'known'));
+      if (x.tt) { out.w = x.tt; S(x.tt === 'girl' && to ? 'I’ll be honest. I always figured it would be ' + to.fn + ' up there with him. Remember ' + to.fn + '? Everybody liked ' + to.fn + '.' : x.tt === 'dui' ? 'He called me the night they arrested him, did he ever tell you that? Oh. Well. He was very polite to the officer.' : x.tt === 'debt' ? 'He’s paying for all this with money he hasn’t got, but that never stopped him before. Ask him what he owes me.' : 'That brings me to ' + pick(['the summer after that', 'the business with the boat', 'the year we both had mustaches'], 'long') + '. Sit down, I’m only halfway.'); S('Why is nobody laughing?'); }
+      else S(pick([r.fn + ', he talked about you so much I felt like I’d met you twice before I did.', r.fn + ', the first time he told us about you, he forgot his own hat. I knew then.', 'And then he met ' + r.fn + ', and he started combing his hair.', r.fn + ', he’s better with you around. We all noticed. Nobody said so till now.'], 'her'));
+      S('To ' + g.fn + ' and ' + r.fn + '.'); return out;
+    }
+    if (e.k === 'spoke') {
+      const p = T.P[e.w[0]], I = ISSL[x.k] || ISSL[''], i = x.for ? 0 : 1, v = (e.c || []).map((c) => T.ei[c]).find((y) => y && y.k === 'vote'); if (!p) return null; out.p = p.id; const l1 = pick(I[i], 'a'), rest = I[i].concat(ISSG[i]).filter((t) => t !== l1);
+      S(pick(['Is this thing on? All right.', 'I’ll only take a minute.', 'You all know me.'], 'open')); S('It’s about ' + ST.askW(x.k) + '.'); S(l1); S(pick(rest, 'b')); S(pick(['I said so last time, and I’ll say so next time.', 'Write that down. I want it in the minutes.', 'That’s all I have. For now.'], 'end')); if (v) out.cite.push(v.i); return out;
+    }
+    return null;
+  };
+  // A eulogy is about something both of them had a part in, or both lived through; whatever is quoted is on record in the town's quotes;
+  // and the best man said the wrong thing the dice gave him, or nothing wrong.
+  Z.CHECK.speech = (T, o) => {
+    if (!o || o.none) return null; const e = o.e, nm = 'the speech at ' + ST.text(e); if (o.lines.length < 3) return nm + ' has ' + o.lines.length + ' lines';
+    for (const l of o.lines) if (!l || /undefined|NaN|null|\{/.test(l)) return nm + ' reads “' + l + '”';
+    if (o.q && (T.qt || []).indexOf(o.q) < 0) return nm + ' quotes what nobody said';
+    for (const i of o.cite) { const y = T.ei[i]; if (!y) return nm + ' is about something no longer on record'; if (ST.hushed(y)) return nm + ' gives away a secret'; if (y.d > e.d) return nm + ' is about something later'; if (e.k === 'funeral' && !(y.w.indexOf(o.p) >= 0 && y.w.indexOf(e.w[0]) >= 0) && !EULT[y.k]) return nm + ' is about something they don’t share'; }
+    if (e.k === 'funeral' && !o.cite.length) return nm + ' is about nothing'; return e.k === 'wedding' && o.w !== (e.x.tt || '') ? nm + ' says the wrong wrong thing' : null;
+  };
+  Z.LIST.push(['speech', (T, s, day) => { let n = (s.id * 3 + day) % 17; for (let i = T.E.length - 1; i >= 0; i--) { const e = T.E[i]; if ((e.k === 'funeral' && e.x.sp != null) || (e.k === 'wedding' && e.x.bm != null) || e.k === 'spoke') if (!n--) return Z.speech(T, e) || { none: 1 }; } return { none: 1 }; }]);
 })(typeof window !== 'undefined' ? (window.ST = window.ST || {}) : (global.ST = global.ST || {}));

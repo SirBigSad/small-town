@@ -201,7 +201,7 @@
     if (told) {
       // It climbs, or somebody stops it (S17-A, D29: sim14.js), and what it leaves behind comes after it is on record.
       const x = { t: forceTopic || pick(topics(p, q, apl)) }, L = ST.ladder(p, q, apl, ah, grudge, willFeud);
-      if (L.sd >= 0) x.sd = L.sd; x.st = L.st; x.who = L.who; x.end = L.end; x.by = L.by; if (L.ob >= 0) x.ob = L.ob;
+      if (L.sd >= 0) x.sd = L.sd; x.st = L.st; x.who = L.who; x.end = L.end; x.by = L.by; if (L.ob >= 0) x.ob = L.ob; if (L.oq) x.oq = L.oq;
       e = ev('argue', [p.id, q.id], { m: willFeud ? 2 : 1, p: apl, h: ah, c: L.ob >= 0 && L.ob !== grudge ? [grudge, L.ob] : [grudge], x: x });
       if (!willFeud && L.end !== 'sorry') ST.oweSorry(p, q, e); // (between two who like each other one of them owes an apology: S16-C, D8)
       ST.climbed(p, q, e, L, willFeud);
