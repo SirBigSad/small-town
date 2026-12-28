@@ -136,7 +136,7 @@
   "T.L[].biz.staff[]": { "cap": 80 },
   "T.E[].x.t[]": { "fixed": 4, "why": "S15-A (D95): the siren at a fire: its minute, how many came, of how many, the minute it was out" },
   "T.L[].kh[]": { "cap": 4, "fills": 1, "why": "S15-A (D81): what stood on a lot, the last four, for a lot that changed" },
-  "T.L[].kh[][]": { "fixed": 2, "why": "S15-A: the kind and the day it became that" },
+  "T.L[].kh[][]": { "fixed": 2, "fills": 1, "why": "S15-A: the kind and the day it became that" },
   "T.L[].pt[]": { "fixed": 7, "why": "S15-A (D81): the year each part of a house was last new, in the order of D.PARTS" },
   "T.L[].br[]": { "cap": 7, "why": "S15-A (D81): the parts of a house that are broken now" },
   "T.L[].pf[]": { "cap": 7, "fills": 1, "why": "S15-B (D82): who fixed each part of a house last, one row a part at most" },
