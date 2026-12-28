@@ -160,6 +160,19 @@ try:
             if i is not None: act('event', i); shot('s17-' + nm, True)
         for nm, i in new['who']:
             if i is not None: act('person', i); act('tab', 'now'); shot('s17-' + nm, True)
+        # The supper table, a speech at a funeral and a toast, and the "Not well" card (nobody down with anything that day: one lent for the picture and given back).
+        sp = pg.evaluate("""() => { const T = ST.T, now = ST.APP.now(), d = ST.UI.supperDay(now); let best = null, bn = -1;
+          T.H.forEach((h) => { if (h.gone || h.m.length < 3) return; const s = ST.Z.supper(T, h, d); if (!s || s.none || s.seats.length < 2) return; const n = s.lines.length + s.quiet.length * 4 + (s.away.length ? 2 : 0) + (s.chair ? 2 : 0); if (n > bn) { bn = n; best = h.i + ':' + d; } });
+          const last = (k) => { for (let i = T.E.length - 1; i >= 0; i--) { const e = T.E[i]; if (e.k === k && ST.visible(e, now) && ST.Z.speech(T, e)) return e.i; } return null; }; return { sup: best, fun: last('funeral'), wed: last('wedding'), spoke: last('spoke') }; }""")
+        if sp['sup']: act('hh', sp['sup'].split(':')[0]); act('supper', sp['sup']); shot('s17-supper'); pg.evaluate("() => { const e = document.querySelector('#sheet .secret-card, .sheet .secret-card'); if (e) e.scrollIntoView({ block: 'end' }); }"); shot('s17-supper-quiet'); act('closesheet')
+        else: errors.append('no supper table to look at')
+        for nm in ['fun', 'wed', 'spoke']:
+            if sp[nm] is not None: act('event', sp[nm]); act('speech', sp[nm]); shot('s17-speech-' + nm); act('closesheet')
+        ill = pg.evaluate("""() => { const T = ST.T, live = T.live.map((i) => T.P[i]); let p = live.find((x) => ST.W.sick(x)); if (p) return p.id; const e = T.E[T.E.length - 1], mk = (x, by) => { x.cg0 = x.cg; x.cg = ['flu', T.day - 2, by, 1, e.i, T.day - 1, T.day + 4, 'home']; };
+          const h = T.H.find((x) => !x.gone && x.m.length > 1 && x.m.every((i) => T.P[i].cg === null)); if (!h) return null; mk(T.P[h.m[0]], -1); mk(T.P[h.m[1]], h.m[0]); return h.m[1]; }""")
+        if ill is not None: act('person', ill); act('tab', 'now'); pg.evaluate("() => { const e = document.querySelector('.sickcard'); if (e) e.scrollIntoView({ block: 'center' }); }"); shot('s16-not-well')
+        if pg.evaluate("!document.querySelector('.sickcard')"): errors.append('no Not well card to look at')
+        pg.evaluate("() => { ST.T.live.forEach((i) => { const p = ST.T.P[i]; if (p.cg0 !== undefined) { p.cg = p.cg0; delete p.cg0; } }); }")
         if new['said'] is not None: act('person', new['said']); act('tab', 'ties'); shot('s17-said', True)
         if new['tie']: act('person', new['tie'].split(':')[0]); act('tie', new['tie']); shot('s17-tie'); act('closesheet')
         act('wheel', 'town')
