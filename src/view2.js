@@ -1397,17 +1397,17 @@
     spotted: (e, p) => (mine(e, p) ? 'Saw a glow out the window at three in the morning. Called it in and ran over with a hose.' : 'They say ' + nm1(e.w[0]) + ' saw the fire first. We owe ' + (P(e.w[0]) ? ST.pro(P(e.w[0]), 'him') : 'them') + ' everything.')
   });
   // A small moment told by someone in it: "{0} brought {1} a pie" becomes "Shelby brought me a pie" in the diary of {1}.
-  const VERB1 = { is: 'am', has: 'have', was: 'was', seems: 'seem', does: 'do', 'doesn’t': 'don’t', 'isn’t': 'am not', 'hasn’t': 'haven’t' };
+  const VERB1 = { is: 'am', has: 'have', was: 'was', seems: 'seem', does: 'do', turns: 'turn', 'doesn’t': 'don’t', 'isn’t': 'am not', 'hasn’t': 'haven’t' };
   ST.firstPerson = (e, p) => {
     const i = e.w.indexOf(p.id), other = (j) => (P(e.w[+j]) ? P(e.w[+j]).fn : 'someone');
-    let t = e.x.t;
+    let t = e.x.t.replace(/\{0h\} (said fine|had no idea)/g, '{0E} $1');
     if (i < 0) return ST.text(e);
     if (i > 0 && /never say it out loud/.test(t)) return null;
     const me = '\\{' + i + 'f?\\}';
     // "{0} and {1} went fishing" -> "Rob and I went fishing"
     t = t.replace(new RegExp('^\\{(\\d)f?\\} and \\{(\\d)f?\\}'), (m, x, y) => (+x === i ? other(y) + ' and I' : +y === i ? other(x) + ' and I' : m));
     t = t.replace(new RegExp(me + '’s', 'g'), 'my');
-    t = t.replace(new RegExp('\\{' + i + 'h\\}', 'g'), 'my').replace(/\{(\d)h\}/g, (m, j) => (P(e.w[+j]) ? ST.pro(P(e.w[+j]), 'his') : 'their'));
+    t = t.replace(new RegExp('\\{' + i + 'h\\}', 'g'), 'my').replace(new RegExp('\\{' + i + 'm\\}', 'g'), 'me').replace(new RegExp('\\{' + i + '[eE]\\} (\\S+)', 'g'), (m, v) => 'I ' + (VERB1[v] || v)).replace(/\{(\d)([hmeE])\}/g, (m, j, f) => ST.pro(P(e.w[+j]), ST.HISW[f]));
     // as the one doing it (at the start, or after "but", "until", "and" or a full stop): "I", and the verb to match
     t = t.replace(new RegExp('(^|\\. |\\bbut |\\buntil |\\band )' + me + ' (\\S+)', 'g'), (m, pre, v) => pre + 'I ' + (VERB1[v] || v));
     t = t.replace(new RegExp(me, 'g'), 'me');

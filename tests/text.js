@@ -56,7 +56,7 @@ const PROF = '(he|him|his|hers|himself|He|His|Him)';
 const PROMARK = new RegExp('⟦' + PROF + ':(\\d+)⟧([A-Za-z]+)', 'g');
 const LITERAL = /\b(he|she|his|her|him|hers|himself|herself|He|She|His|Her|Him|Himself|Herself)\b/;
 const DOUBLE_OK = { 'had had': 1, 'that that': 1, 'choo choo': 1, 'bye bye': 1 }; // ("Chattanooga Choo Choo" and "Bye Bye Blackbird", songs in data.js)
-const AN_OK = /^(hour|honest|honor|honour|heir|herb)/i, A_OK = /^(uni|use|usu|uti|ure|eu|ewe|one|once|u-|ufo|uk\b|us\b|ura)/i;
+const AN_OK = /^(hour|honest|honor|honour|heir|herb)/i, A_OK = /^(uni|use|usu|uti|ure|eu|ewe|ewi|one|once|u-|ufo|uk\b|us\b|ura)/i;
 const ONE = /\b1 ([a-z]+)\b/g, ONE_OK = /(ss|us|is|ous|ics)$|^(news|series|species|sometimes|always)$/;
 const BANNED = /[Tt]own screen|\bMore,|\b[Ww]heel\b|[Tt]he frog|Catch up button/;
 // The guide, What's new and Settings explain the app in fixed words: an example amount there is not a town's money, and
@@ -205,7 +205,7 @@ function selfTest() {
     t(caught('It cost $1234 in all.', 8) && !caught('It cost ' + ST.cash(1234) + '.', 8), 'money written by hand is not caught by check 8');
   } finally { ST.markOn(false); delete ST.TXT.zzself; delete ST.TXT.zzgood; }
   t(caught('She waited 1 years.', 3), '"1 years" is not caught by check 3');
-  t(caught('She ate a apple.', 2) && !caught('She waited an hour.', 2) && !caught('A union man.', 2) && caught('It was an big day.', 2) && caught('She got a 11-point buck.', 2) && !caught('She got an 8-point buck.', 2) && !caught('A 10-point buck.', 2), '"a apple" is not caught by check 2');
+  t(caught('She ate a apple.', 2) && !caught('She waited an hour.', 2) && !caught('A union man.', 2) && !caught('She was born a Eubanks.', 2) && !caught('She was born an Upton.', 2) && caught('It was an big day.', 2) && caught('She got a 11-point buck.', 2) && !caught('She got an 8-point buck.', 2) && !caught('A 10-point buck.', 2), '"a apple" is not caught by check 2');
   t(caught('It was the the end.', 1) && !caught('She had had enough.', 1), 'a doubled word is not caught by check 1');
   t(caught('Open the Town screen.', 9), 'a banned word is not caught by check 9');
   t(caught('Well, damn.', 12, { soft: true }) && !caught('Well, damn.', 12), 'a strong word with Grown-up content off is not caught by check 12');

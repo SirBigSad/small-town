@@ -19,6 +19,8 @@
   };
   ST.hourW = (h) => (h === 12 ? 'noon' : ST.clock(h));
   ST.clock = (h, m) => (h % 12 === 0 ? 12 : h % 12) + (m != null ? ':' + String(m).padStart(2, '0') : '') + (h < 12 ? ' am' : ' pm');
+  // "a" or "an" before a word or a name, by how it sounds: an Avery, a Eubanks (it starts with a "you" sound: night issue #69).
+  ST.anW = (w) => (/^[aeiou]/i.test(w) && !/^(uni|use|usu|uti|ure|eu|ewe|ewi|one|once)/i.test(w) || /^(hour|honest|honor|heir)/i.test(w) ? 'an ' : 'a ') + w;
   const ageAt = (p, day) => ST.age(p, day != null ? day : ST.T.day);
   // ---- the text police (S1.3-A, Y88). ST.pro(p, form): the right word for a person, form one of he, him, his, hers,
   // himself, He, His, Him (capitals for the start of a sentence); "they" words when p is missing. Every template that
@@ -52,6 +54,7 @@
       ST.cents = (n, day) => '⟦$⟧' + MK0.cents(n, day);
     } else if (!on && MK0) { Object.assign(ST, MK0); MK0 = null; ST.MARK = false; }
   };
+  const HIS = { h: 'his', m: 'him', e: 'he', E: 'He' }; ST.HISW = HIS;
   const his = (p) => ST.pro(p, 'his'), him = (p) => ST.pro(p, 'him'), he = (p) => ST.pro(p, 'he');
   const ord = (n) => n + (n % 10 === 1 && n !== 11 ? 'st' : n % 10 === 2 && n !== 12 ? 'nd' : n % 10 === 3 && n !== 13 ? 'rd' : 'th');
   const num = (n) => String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
@@ -274,7 +277,9 @@
     // or two in them: the first person's own goes through ST.pro again; the pastor's (not named in it) and the money are
     // marked as written for the text police (S1.3-A).
     // ({0h}: that person's his or her through ST.pro, S7-A, night issue #41.)
-    moment: (e, F) => e.x.t.replace(/\{(\d)([fh]?)\}/g, (m, i, f) => (f === 'f' ? F.f(e.w[+i]) : f === 'h' ? ST.pro(P(e.w[+i]), 'his') : F.p(e.w[+i])))
+    // ({0m}: him or her, {0e}: he or she, {0E}: He or She: PREP before S16, night issue #70. An older town's record may say
+    // “{0h} said fine” at the start of a sentence, written by mistake.)
+    moment: (e, F) => e.x.t.replace(/\{0h\} (said fine|had no idea)/g, '{0E} $1').replace(/\{(\d)([fhmeE]?)\}/g, (m, i, f) => (f === 'f' ? F.f(e.w[+i]) : f ? ST.pro(P(e.w[+i]), HIS[f]) : F.p(e.w[+i])))
       .replace(/ with (his|her) hands\./, () => ' with ' + his(P(e.w[0])) + ' hands.').replace(/ more like (himself|herself) lately\./, () => ' more like ' + ST.pro(P(e.w[0]), 'himself') + ' lately.').replace(/ question (he|she) couldn/, (m, w) => ' question ' + (ST.MARK ? '⟦o⟧' : '') + w + ' couldn')
       .replace(/\$\d[\d,.]*/g, (m) => (ST.MARK ? '⟦$⟧' : '') + m),
     pet: (e, F) => (e.x.k === 'died' ? 'The ' + LN(e.w[0]) + ' family’s ' + e.x.a + ', ' + e.x.n + ', died at ' + e.x.yrs + '.' : F.p(e.w[1]) + ' found the ' + LN(e.w[0]) + ' family’s lost ' + e.x.a + ', ' + e.x.n + '.')

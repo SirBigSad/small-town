@@ -108,7 +108,7 @@
     }
     const counts = {}; FILTERS.forEach((x) => { counts[x[0]] = whoIn(x[0], now).length; });
     h += '<label class="search-field">' + icon('search', 'sm') + '<input id="pq" type="search" placeholder="Find someone by name" value="' + esc(V.pq || '') + '" autocomplete="off" aria-label="Find someone by name"></label>';
-    const gl = /^g:fam:/.test(f) ? 'Born ' + (/^[AEIOU]/.test(f.slice(6)) ? 'an ' : 'a ') + f.slice(6) : f === 'g:oldtalk' ? 'Old talk' : f === 'g:chars' ? 'Characters' : /^g:/.test(f) ? (W.DAYGROUPS.find((x) => 'g:' + x[0] === f) || [0, 'One group'])[1] : '';
+    const gl = /^g:fam:/.test(f) ? 'Born ' + ST.anW(f.slice(6)) : f === 'g:oldtalk' ? 'Old talk' : f === 'g:chars' ? 'Characters' : /^g:/.test(f) ? (W.DAYGROUPS.find((x) => 'g:' + x[0] === f) || [0, 'One group'])[1] : '';
     h += LOOK.chips((gl ? [[f, gl, whoIn(f, now).length]] : []).concat(FILTERS.map((x) => [x[0], x[1], counts[x[0]]])), f, 'pf', 'slide scrollx fade-r');
     return h + '<div id="plist">' + UI.peopleList(A) + '</div>';
   };

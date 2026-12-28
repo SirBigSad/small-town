@@ -1244,7 +1244,7 @@
     else if (C.day - p.ltr > 730) {
       // Two years with no letter: it cools both ways.
       p.ltr = C.day; ST.bump(kin, p, -6, -4); ST.bump1(p, kin, -3, -3);
-      if (okE(T, p.awEv)) mom8([kin.id, p.id], pickBy(['{0} hasn’t had a letter from {1f} in two years.', '{0} has stopped checking the mailbox for something from {1f}.', 'Somebody asked {0} how {1f} was doing. {0h} said fine. {0h} had no idea.'], ST.hashK(T.seed, p.id, C.day, 'nol')), 'family', [p.awEv]);
+      if (okE(T, p.awEv)) mom8([kin.id, p.id], pickBy(['{0} hasn’t had a letter from {1f} in two years.', '{0} has stopped checking the mailbox for something from {1f}.', 'Somebody asked {0} how {1f} was doing. {0E} said fine. {0E} had no idea.'], ST.hashK(T.seed, p.id, C.day, 'nol')), 'family', [p.awEv]);
     }
     // Things went wrong out there: divorced, out of work or widowed, more of them come home.
     const dn = p.why.awaydown; if (dn == null || !okE(T, dn)) return;
@@ -1641,7 +1641,7 @@
       const p = P(id), a = age(p), fam = p.kids.map(P).concat(ST.sibs(p).map(P)).filter((q) => wellOne(q) && age(q) < 82);
       // The family drives over.
       const v = fam.filter((q) => ST.aff(q, p) > -20 && ch(0.7)); v.forEach((q) => { ST.bump(q, p, 1.5, 1); q.n[3] = Math.min(100, q.n[3] + 1); });
-      if (v.length && !ST.coarse && ch(0.35)) { const e = ev('moment', [v[0].id, p.id], { m: 1, h: 14, c: [p.awEv], x: { t: oneOf(['{0} drove to Pleasant View on Sunday with a pie. {1f} ate two pieces.', '{0} sat with {1f} at Pleasant View all afternoon and told ' + (p.sex === 'm' ? 'him' : 'her') + ' the news from town.', '{1f} had the good chair by the window at Pleasant View, and {0} brought the paper.']), c: 'family' } }); ST.mem(v[0], e, 1); }
+      if (v.length && !ST.coarse && ch(0.35)) { const e = ev('moment', [v[0].id, p.id], { m: 1, h: 14, c: [p.awEv], x: { t: oneOf(['{0} drove to Pleasant View on Sunday with a pie. {1f} ate two pieces.', '{0} sat with {1f} at Pleasant View all afternoon and told {1m} the news from town.', '{1f} had the good chair by the window at Pleasant View, and {0} brought the paper.']), c: 'family' } }); ST.mem(v[0], e, 1); }
       if (a > 104.5 || ch(clamp(0.018 + (a - 76) * 0.0025, 0.018, 0.12))) { ST.todo(C.day + 1 + ST.ri(26), 'pvend', { p: p.id }); }
     });
   });

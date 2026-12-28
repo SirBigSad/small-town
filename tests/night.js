@@ -63,6 +63,11 @@ function wrap(job, logFile, exit) {
     fails.forEach((l) => out.problems.push(problem(job, l, [], replayOf(l))));
     const ok = lines.find((l) => /^Museum: \d+ saves/.test(l)) || ''; if (ok) out.line = ok;
   }
+  // A check that crashed says so itself (night issue #68): the error's own words, and the first line of ours it came from.
+  if (!out.ok && !out.problems.length) {
+    const ei = lines.findIndex((l) => /^(\w*Error|Uncaught.*Error)\b.*: /.test(l)), at = ei >= 0 ? lines.slice(ei).map((l) => /((?:tests|src)\/[\w./-]+\.js:\d+)/.exec(l)).find(Boolean) : null;
+    if (ei >= 0) out.problems.push(problem(job, 'the ' + job + ' check crashed' + (at ? ' at ' + at[1] : '') + ': ' + lines[ei], lines.slice(Math.max(0, ei - 6), ei + 6), ''));
+  }
   if (!out.ok && !out.problems.length) out.problems.push(problem(job, 'the ' + job + ' check stopped without saying why', lines.slice(-8), ''));
   // A job that found its problems but exited 0 (or the reverse) is judged by its problems.
   out.ok = out.ok && !out.problems.length;

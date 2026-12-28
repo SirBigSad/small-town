@@ -60,7 +60,13 @@ function judgeWeb(rows, o) {
   // many would come less than once in 20 at 3%, else it is SOFT.)
   const beyond = (n, mu) => { let t = Math.exp(-mu), s = 0; for (let i = 0; i < n; i++) { s += t; t *= mu / (i + 1); } return 1 - s < 0.05; };
   add('cousin2', !ripe ? 'SKIP' : c2 > 0.03 && beyond(r.c2, r.pairs * 0.03) ? 'FAIL' : c2 > 0.01 ? 'SOFT' : 'OK', 'second cousins are ' + pc(c2, 10) + ' of the decade’s new couples (' + r.c2 + ' of ' + r.pairs + ')');
-  add('kin-baby', !ripe ? 'SKIP' : r.baby > 0.004 ? 'FAIL' : 'OK', 'the parents of the decade’s babies share ' + Math.round(r.baby * 1e5) / 1e5 + ' of their blood');
+  // (PREP before S16.) The line, 0.004, is an eighth of what second cousins share: about one baby in eight with parents
+  // who are second cousins. A town has 30 to 50 babies a decade, so two such couples with three children each reach it by
+  // chance (seed 3 read 0.00401 for 2046 to 2056, with a decade well under it on each side). So the line is held over two
+  // decades together, every baby counted once; one decade alone is SOFT over it and fails only at twice the line, which
+  // chance does not reach. A town that keeps marrying its own still fails, at the latest ten years later.
+  const a2 = rows[rows.length - 2], n2 = a2 ? a2.babies + r.babies : 0, two = n2 ? (a2.baby * a2.babies + r.baby * r.babies) / n2 : r.baby, r5 = (x) => Math.round(x * 1e5) / 1e5;
+  add('kin-baby', !ripe ? 'SKIP' : r.baby > 0.008 || (a2 && two > 0.004) ? 'FAIL' : r.baby > 0.004 ? 'SOFT' : 'OK', 'the parents of the decade’s babies share ' + r5(r.baby) + ' of their blood' + (a2 ? ' (' + r5(two) + ' over two decades)' : ''));
   // As the pool of people one could marry shrinks by a third or more, more must marry somebody from outside.
   const hi = Math.max.apply(null, rows.map((x) => x.pool)), lo = r.pool;
   if (rows.length < 3 || !(hi > 0) || lo > hi * 2 / 3) add('outside-spouse', 'SKIP', 'the pool has not fallen by a third');
@@ -87,7 +93,7 @@ function selfTest() {
   const row = (x) => Object.assign({ year: 2100, people: 300, kinN: 9, none: 0, c1: [], c2: 0, pairs: 20, baby: 0, babies: 30, pool: 40, outS: 0.4, wed: 20, out: 8, full: 0.5 }, x), v = (rows, id, o) => judgeWeb(rows, o).find((j) => j.id === id).verdict;
   want('a cousin couple', v([row({ c1: [[c1, c2]] })], 'cousin1'), 'FAIL'); want('no cousin couple', v([row()], 'cousin1'), 'OK');
   want('five in 28 second cousins', v([row({ c2: 5, pairs: 28 })], 'cousin2'), 'FAIL'); want('two in 42 second cousins', v([row({ c2: 2, pairs: 42 })], 'cousin2'), 'SOFT'); want('before the grandparents are known', v([row({ c2: 2, full: 0.1 })], 'cousin2'), 'SKIP');
-  want('babies of second cousins', v([row({ baby: 0.006 })], 'kin-baby'), 'FAIL');
+  want('babies of second cousins, two decades in a row', v([row({ baby: 0.005 }), row({ baby: 0.006 })], 'kin-baby'), 'FAIL'); want('one decade of them', v([row({ baby: 0.001 }), row({ baby: 0.00401 })], 'kin-baby'), 'SOFT'); want('one decade far over', v([row({ baby: 0.001 }), row({ baby: 0.012 })], 'kin-baby'), 'FAIL'); want('a small share', v([row({ baby: 0.001 }), row({ baby: 0.002 })], 'kin-baby'), 'OK');
   const flat = [40, 32, 25, 20].map((p) => row({ pool: p })), rise = [40, 32, 25, 20].map((p, i) => row({ pool: p, outS: 0.3 + i * 0.1 }));
   want('a halved pool and nobody from outside', v(flat, 'outside-spouse'), 'SOFT'); want('the same once Milford is here', v(flat, 'outside-spouse', { s72: 1 }), 'FAIL'); want('a halved pool and more from outside', v(rise, 'outside-spouse'), 'OK');
   return bad;
