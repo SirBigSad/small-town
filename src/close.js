@@ -126,8 +126,8 @@
   const ERK = { bill: ['bank', 'paying the bills'], mail: [null, 'mailing off the bills'], rx: ['pharmacy', 'picking up a prescription'], rxfor: ['pharmacy', 'picking up medicine'], chk: ['clinic', 'at the doctor for a check-up'], truck: ['garage', 'getting the truck looked at'], care: ['home', 'looking in on'], part: ['hardware', 'picking up a part'],
     // (S14 review: the trips to the smaller shops, so their tapes have names on them. every: one a household in so many days,
     // or one each for a grown-up who goes; the hour is any free one the place is open.)
-    bread: ['bakery', 'buying bread', 8], hair: ['salon', 'getting a haircut', 0], flowers: ['florist', 'buying flowers', 25], odds: ['dollar', 'at the dollar store', 18], old: ['thrift', 'looking through the thrift shop', 20], feed: ['feed', 'buying feed', 14], fixit: ['trades', 'asking about a repair', 40], car: ['garage', 'getting the car looked at', 45], groom: ['groomer', 'picking up the dog, all clean', 50] };
-  const SHOPE = { bread: 1, hair: 1, flowers: 1, odds: 1, old: 1, feed: 1, fixit: 1, car: 1, groom: 1 };
+    bread: ['bakery', 'buying bread', 8], hair: ['salon', 'getting a haircut', 0], flowers: ['florist', 'buying flowers', 25], odds: ['dollar', 'at the dollar store', 18], old: ['thrift', 'looking through the thrift shop', 20], feed: ['feed', 'buying feed', 14], fixit: ['trades', 'asking about a repair', 40], car: ['garage', 'getting the car looked at', 45], groom: ['groomer', 'picking up the dog, all clean', 50], shots: ['vet', 'at the vet, for the shots', 160] };
+  const SHOPE = { bread: 1, hair: 1, flowers: 1, odds: 1, old: 1, feed: 1, fixit: 1, car: 1, groom: 1, shots: 1 };
   Z.HRS.home = Z.HRS.trailer = [9, 21];
   Z.ERK = ERK;
   // The first weekday a place of this kind is open on or after the target day of the month (target 1-28).
@@ -218,7 +218,7 @@
     { const once = (k, id, n) => (day + Math.floor(Z.h(k, id) * n)) % n === 0, shopL = (k) => { const i = lot(ERK[k][0]); return i >= 0 && !T.L[i].biz.pub && ST.shopHours(T, T.L[i], day) ? i : -1; }, go = {}; for (const k in SHOPE) go[k] = shopL(k);
       for (let i = 0; i < T.H.length; i++) {
         const h = T.H[i]; if (!h || h.gone || !h.m || !h.m.length) continue;
-        for (const k in go) if (go[k] >= 0 && ERK[k][2] && (k !== 'feed' || ST.petsOf(h).length) && (k !== 'groom' || ST.petOf(h, 'dog')) && once(k, h.i, ERK[k][2])) byHH(h, k, go[k], 0, null);
+        for (const k in go) if (go[k] >= 0 && ERK[k][2] && ((k !== 'feed' && k !== 'shots') || ST.petsOf(h).length) && (k !== 'groom' || ST.petOf(h, 'dog')) && once(k, h.i, ERK[k][2])) byHH(h, k, go[k], 0, null);
       }
       if (go.hair >= 0) for (let i = 0; i < T.live.length; i++) { const p = T.P[T.live[i]]; if (p && Z.h('hairs', p.id) < 0.7 && once('hair', p.id, 35) && canGo(T, p, day)) add(p, 'hair', go.hair, -1); } }
     // Looking in on the one they care for, in another house, on about four days in seven.
@@ -1413,6 +1413,14 @@
   // none: 1 for a day it wasn't here. k: walk, ride, window, bed, eat, supper, rest, with, idle; for a stray den and roam.
   // S13-C: vigil (beside somebody it loves who is sick at home: a dog won't leave, D47) and out (a cat that goes out, D49).
   const WALKING = /^walking the dog$/, GONEFOR = 3;
+  // The hours of a day a dog was lost (S18-B, D53): [from, to), or null. From the list while it is out (T.lan), else from the
+  // day it was found, on record for a while after.
+  ST.lostOn = Z.lostOn = (a, day) => {
+    const T = ST.T; if (!a || a.k !== 'dog') return null; let d0 = -1, d1 = 0, h1 = 17, h0 = 21;
+    if (a.lost) { d0 = a.lost[0]; if (T.ei[a.lost[1]]) h0 = T.ei[a.lost[1]].h; }
+    else for (let i = T.E.length - 1; i >= 0 && T.E[i].d >= day; i--) { const e = T.E[i], x = e.x; if (x && x.an === a.i && (e.k === 'founddog' || (e.k === 'hitbycar' && x.lost))) { const n = x.days || x.lost; if (e.d - n > day) continue; d0 = e.d - n; d1 = e.d; h1 = e.h; const c = T.ei[(e.c || [])[0]]; if (c) h0 = c.h; break; } }
+    return d0 < 0 || day < d0 ? null : [day === d0 ? h0 : 0, d1 && day === d1 ? h1 : 24];
+  };
   Z.homeOn = (a, day) => { let h = -2; for (let i = 0; i < a.hx.length; i++) if (a.hx[i][1] <= day) h = a.hx[i][0]; return h; };
   Z.aday = (T, a, day) => {
     a = typeof a === 'number' ? ST.animal(a) : a; day = day == null ? T.day : day;
@@ -1457,6 +1465,7 @@
         for (let i = 0; i < ds.length; i++) for (let n = 0; n < 24; n++) if (!bad && ds[i].hours[n] >= 0 && WALKING.test(ds[i].acts[n])) set(n, 'walk', ids[i], ds[i].hours[n]);
       }
     }
+    const lo = h ? Z.lostOn(a, day) : null; if (lo) for (let n = lo[0]; n < lo[1]; n++) set(n, 'lost', -1, -1);
     const blocks = []; for (let n = 0; n < 24; n++) { const b = blocks[blocks.length - 1]; if (b && b.k === k[n] && b.w === w[n] && b.pl === hours[n] && b.v === v[n]) b.to = n + 1; else blocks.push({ from: n, to: n + 1, k: k[n], w: w[n], pl: hours[n], v: v[n] }); }
     out = { id: a.i, day: day, home: home, hours: hours, w: w, k: k, blocks: blocks };
     c.set(key, out); return out;
@@ -1471,6 +1480,7 @@
       const kk = o.k[n], p = o.w[n] >= 0 ? T.P[o.w[n]] : null, d = p && !p.d && !p.aw && p.hh === hh ? Z.day(T, p, o.day) : null, pl = o.hours[n], who = (a.n || 'a stray') + ' at ' + n;
       if (!h) { if (pl !== -1 || p) return who + ': a stray with a home'; continue; }
       if (kk === 'walk' || kk === 'ride') { if (!d || d.hours[n] !== pl) return who + ' is on a ' + kk + ' where nobody is'; if (kk === 'walk' && !WALKING.test(d.acts[n])) return who + ' is out on a walk nobody takes'; if (kk === 'ride' && (p.id !== fav || !(Z.errands(T, o.day).by[p.id] || []).some((x) => x[1] === n && x[0] === pl))) return who + ' rides along on no errand'; continue; }
+      { const lo = Z.lostOn(a, o.day), is = !!lo && n >= lo[0] && n < lo[1]; if (is !== (kk === 'lost')) return who + (is ? ' is at home while it is lost' : ' is lost and nobody is looking'); if (is) { if (pl !== -1 || p) return who + ' is lost with somebody'; continue; } }
       if (kk === 'out') { if (a.k !== 'cat' || a.in || pl !== -1 || p) return who + ' is out and shouldn’t be'; continue; }
       if (kk === 'vigil' && (a.k !== 'dog' || !p || !p.ill)) return who + ' sits with somebody who isn’t sick';
       if (pl !== o.home || (pl !== -1 && pl !== h.pl)) return who + ' is away from home alone';
@@ -1512,10 +1522,15 @@
     const kids = T.A.filter((x) => x.ma === a.i || x.pa === a.i); if (kids.length) put(0, A('He') + (over ? ' had ' : ' has ') + ST.W.numw(kids.length).toLowerCase() + ' of ' + A('his') + ' own in town' + kidNames(kids) + '.');
     // (One that slowed down and found another home after it: in its place among the years.)
     if (a.fx.fl && a.fx.fl > a.b) { const l = { y: Y(a.fx.fl), t: 'In ' + MONTH(a.fx.fl) + ' ' + A('he') + (a.fx.il ? ' got sick. It ' + (over ? 'was' : 'is') + ' ' + ST.D.BREEDS[a.br][6] + '.' : ' began to slow down.') }, at = out.findIndex((o) => o.y > l.y); if (at < 0) out.push(l); else out.splice(at, 0, l); }
+    // What the vet did, and the nights it was out (S18-B), in their place among the years.
+    T.E.forEach((e) => {
+      const x = e.x; if (!x || x.an !== a.i || (e.k !== 'vetbill' && e.k !== 'founddog') || (e.k === 'vetbill' && !x.ok)) return;
+      const l = { y: Y(e.d), t: 'In ' + MONTH(e.d) + ' ' + (e.k === 'founddog' ? A('he') + ' was lost for ' + (x.days === 1 ? 'a day' : ST.numS(x.days) + ' days') + (x.self ? ', and walked home' : '') + '.' : 'the vet saved ' + A('him') + '. It cost ' + ST.cash(x.amt, e.d) + '.') }, at = out.findIndex((o) => o.y > l.y); if (at < 0) out.push(l); else out.splice(at, 0, l);
+    });
     if (a.d) {
       let e = null; for (let i = T.E.length - 1; i >= 0 && T.E[i].d >= a.d; i--) { const x = T.E[i]; if (x.x && x.x.an === a.i && (x.k === 'diedold' || x.k === 'putdown' || x.k === 'hitbycar')) e = x; }
       const w = e ? T.P[e.w[0]] : null, yr = ST.animalAge(a), old = yr < 1 ? 'not a year old' : yr === 1 ? 'a year old' : yr + ' years old';
-      put(Y(a.d), (e && e.k === 'putdown' ? (a.k === 'horse' ? w.fn + ' had the vet out for ' + A('him') : w.fn + ' drove ' + A('him') + ' to the vet for the last time') : e && e.k === 'hitbycar' ? A('He') + ' chased one car too many' : A('He') + ' died' + (e ? ' at home' : '')) + ' in ' + MONTH(a.d) + ', ' + old + '.');
+      put(Y(a.d), (e && e.k === 'putdown' ? (a.k === 'horse' ? w.fn + ' had the vet out for ' + A('him') : w.fn + ' drove ' + A('him') + ' to the vet for the last time') : e && e.k === 'hitbycar' ? (e.x.lost ? A('He') + ' got lost, and a truck on Route 9 hit ' + A('him') : A('He') + ' chased one car too many') : A('He') + ' died' + (e ? ' at home' : '')) + ' in ' + MONTH(a.d) + ', ' + old + '.');
       if (T.L.some((l) => l.ag && l.ag.some((g) => g[0] === a.n && g[4] === a.k && g[2] === Y(a.d) && g[1] === Y(a.b)))) put(Y(a.d), 'There is a little wood cross out back with ' + A('his') + ' name on it.');
       const miss = T.live.map((i) => T.P[i]).filter((p) => p.pgl && p.pgl[0] === a.i && p.pgl[1] >= 14); if (miss.length) put(0, ST.list(miss.map((p) => p.fn)) + (miss.length === 1 ? ' still misses ' : ' still miss ') + A('him') + '.');
     } else if (a.hh === -2) put(Y(a.gd), a.k === 'horse' ? 'Sold in ' + Y(a.gd) + '.' : a.w === 'loose' ? 'In ' + Y(a.gd) + ' ' + A('he') + ' moved on.' : A('He') + ' left town with ' + A('his') + ' family in ' + Y(a.gd) + '.');
@@ -1692,7 +1707,7 @@
   };
   // When nothing on record says why: this month against the one before it, line by line, and what its time of year does. The
   // words only, no event: [{ e: null, bad, t }]. Null when there is nothing before to hold it against.
-  const SEASW = { florist: ['A slow month for flowers', 'More flowers sold'], hardware: ['Fewer people fixing things', 'Everybody is fixing something'], trades: ['A quiet month for repairs', 'Everything broke at once'], salon: ['Fewer heads to do', 'A full book of appointments'], motel: ['Empty rooms', 'More cars off Route 9'], garage: ['Fewer trucks in the bays', 'Every bay full'], bar: ['Quiet at the bar', 'Busy at the bar'], pharmacy: ['Fewer prescriptions', 'More prescriptions'], grocery: ['Smaller baskets', 'Bigger baskets'], feed: ['Fewer sacks of feed', 'More sacks of feed'], groomer: ['Fewer dogs in the tub', 'Muddy dogs, all month'] };
+  const SEASW = { florist: ['A slow month for flowers', 'More flowers sold'], hardware: ['Fewer people fixing things', 'Everybody is fixing something'], trades: ['A quiet month for repairs', 'Everything broke at once'], salon: ['Fewer heads to do', 'A full book of appointments'], motel: ['Empty rooms', 'More cars off Route 9'], garage: ['Fewer trucks in the bays', 'Every bay full'], bar: ['Quiet at the bar', 'Busy at the bar'], pharmacy: ['Fewer prescriptions', 'More prescriptions'], grocery: ['Smaller baskets', 'Bigger baskets'], feed: ['Fewer sacks of feed', 'More sacks of feed'], groomer: ['Fewer dogs in the tub', 'Muddy dogs, all month'], vet: ['A quiet waiting room', 'A full waiting room'] };
   Z.booksPlain = (l) => {
     const m = Z.booksMonth(l, 0), op = l.biz.open ? ST.ymd(l.biz.open).y * 12 + ST.ymd(l.biz.open).m : 0; let b = m && Z.booksMonth(l, 1); if (!m || !m.full) return null;
     if (!b || b.ym === m.ym) { const y = Math.floor(m.ym / 12) - 1, r = op < y * 12 ? ST.dbYear(l, y) : null; if (!r || !(r.i > 0)) return null; b = { ym: -1, full: 1 }; ['i', 'o', 'g', 'w', 'p', 'l', 't'].forEach((k) => { b[k] = (r[k] || 0) / 12; }); b.up = b.o - b.g - b.w - b.p - b.l - b.t; } // (January: against last year's ordinary month)
@@ -1729,9 +1744,9 @@
     return Math.round(mo * 12 / 365.25 * 7 * W[c.dow] / Math.max(0.1, w) * (0.86 + 0.28 * Z.h('till', l.i, day)) * 100) / 100;
   };
   // What somebody who is no regular pays, and the words for it (1990 dollars): at a place that serves, what they always have.
-  const THINGS = { salon: [['a trim', 8], ['a wash and set', 11], ['a haircut', 9], ['a perm', 28]], thrift: [['a shirt', 2], ['a box of paperbacks', 3], ['a lamp', 5], ['two chairs', 14]], florist: [['a bunch of carnations', 6], ['a potted plant', 7], ['a dozen roses', 18]], garage: [['an oil change', 18], ['new brake pads', 55], ['a tune-up', 40], ['a tire and an alignment', 62], ['a radiator hose', 24]], motel: [['a room for the night', 28]], trades: [['a faucet washer and some advice', 4], ['a furnace filter', 9], ['a bundle of shingles', 14], ['a length of pipe', 7]], groomer: [['a bath and a brush', 14], ['a bath and a haircut', 21], ['nails clipped', 5]] };
+  const THINGS = { salon: [['a trim', 8], ['a wash and set', 11], ['a haircut', 9], ['a perm', 28]], thrift: [['a shirt', 2], ['a box of paperbacks', 3], ['a lamp', 5], ['two chairs', 14]], florist: [['a bunch of carnations', 6], ['a potted plant', 7], ['a dozen roses', 18]], garage: [['an oil change', 18], ['new brake pads', 55], ['a tune-up', 40], ['a tire and an alignment', 62], ['a radiator hose', 24]], motel: [['a room for the night', 28]], trades: [['a faucet washer and some advice', 4], ['a furnace filter', 9], ['a bundle of shingles', 14], ['a length of pipe', 7]], groomer: [['a bath and a brush', 14], ['a bath and a haircut', 21], ['nails clipped', 5]], vet: [['a rabies shot', 12], ['a look at a sore paw', 24], ['worm pills', 9]] };
   const MENS = [['a haircut', 9], ['a trim', 8], ['a haircut and a shave', 12]];
-  const AVG = { diner: 4.6, cafe: 3, bar: 6, bakery: 3.4, pizza: 8, alley: 6, grocery: 14, hardware: 11, garage: 45, salon: 13, thrift: 6, florist: 11, feed: 22, pharmacy: 9, motel: 30, dollar: 6, trades: 60, groomer: 15 };
+  const AVG = { diner: 4.6, cafe: 3, bar: 6, bakery: 3.4, pizza: 8, alley: 6, grocery: 14, hardware: 11, garage: 45, salon: 13, thrift: 6, florist: 11, feed: 22, pharmacy: 9, motel: 30, dollar: 6, trades: 60, groomer: 15, vet: 22 };
   // The hour a good sold out: 0 when it was gone before today, 99 while there is some left. The first to go went at the hour
   // of the day's 'soldout'; the others somewhere between that and closing.
   Z.goneAt = (T, l, i, day) => {

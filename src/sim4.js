@@ -930,8 +930,8 @@
   };
 
   // ---------- the real economy ----------
-  const SPEND = { grocery: 300, diner: 45, pizza: 25, cafe: 18, bakery: 18, hardware: 45, garage: 40, salon: 22, pharmacy: 30, alley: 14, florist: 8, thrift: 12, feed: 10, groomer: 8 };
-  const OUT = { grocery: 0.22, diner: 0.35, bar: 0.25, hardware: 0.35, garage: 0.45, bakery: 0.3, salon: 0.22, alley: 0.4, pizza: 0.3, florist: 0.5, thrift: 0.4, cafe: 0.3, feed: 0.75, pharmacy: 0.35, motel: 0.92, dollar: 0.3, trades: 0.5, groomer: 0.3 };
+  const SPEND = { grocery: 300, diner: 45, pizza: 25, cafe: 18, bakery: 18, hardware: 45, garage: 40, salon: 22, pharmacy: 30, alley: 14, florist: 8, thrift: 12, feed: 10, groomer: 8, vet: 14 };
+  const OUT = { grocery: 0.22, diner: 0.35, bar: 0.25, hardware: 0.35, garage: 0.45, bakery: 0.3, salon: 0.22, alley: 0.4, pizza: 0.3, florist: 0.5, thrift: 0.4, cafe: 0.3, feed: 0.75, pharmacy: 0.35, motel: 0.92, dollar: 0.3, trades: 0.5, groomer: 0.3, vet: 0.45 };
   const DOLLAR = { grocery: 1, hardware: 1, pharmacy: 1, thrift: 1 };
   // Each household's money goes to the shops that exist. What has no shop here goes to Milford.
   X.spend = () => {

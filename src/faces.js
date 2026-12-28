@@ -41,7 +41,7 @@
   const NOST = {}, DYE = ['#4C8BD0', '#D65C97', '#5AA36B', '#1D1B22', '#8A5CC2', '#C93B34'];
   // The clothes of the job: [colour, kind].
   const WEAR = { 'line worker': ['#6E8398', 'shop'], machinist: ['#6E8398', 'shop'], foreman: ['#E8E3D6', 'shop'], mechanic: ['#4A6076', 'shop'], plumber: ['#5A7A8C', 'shop'], roofer: ['#8C6A4E', 'shop'], loader: ['#8A7A5C', 'shop'], janitor: ['#7C8A78', 'shop'], 'road crew': ['#E08A2E', 'vest'],
-    cook: ['#EDEAE2', 'apron'], server: ['#8FB7A6', 'apron'], bartender: ['#3E3A3C', 'apron'], butcher: ['#EDEAE2', 'apron'], baker: ['#EDEAE2', 'apron'], groomer: ['#8FB7A6', 'apron'], 'counter help': ['#D8B48A', 'apron'], barista: ['#5C6B4E', 'apron'], cashier: ['#C46A54', 'apron'], stocker: ['#C46A54', 'apron'], stylist: ['#4B4350', 'apron'],
+    cook: ['#EDEAE2', 'apron'], server: ['#8FB7A6', 'apron'], bartender: ['#3E3A3C', 'apron'], butcher: ['#EDEAE2', 'apron'], baker: ['#EDEAE2', 'apron'], groomer: ['#8FB7A6', 'apron'], vet: ['#EDEAE2', 'coat'], 'vet tech': ['#7FA6B8', 'coat'], 'counter help': ['#D8B48A', 'apron'], barista: ['#5C6B4E', 'apron'], cashier: ['#C46A54', 'apron'], stocker: ['#C46A54', 'apron'], stylist: ['#4B4350', 'apron'],
     'police chief': ['#2E3F5E', 'badge'], deputy: ['#2E3F5E', 'badge'], doctor: ['#F2F2EE', 'coat'], nurse: ['#A9CBD6', 'plain'], pastor: ['#2B2A2E', 'pastor'], farmhand: ['#4F6E94', 'bib'], coach: ['#3F6E57', 'whistle'] };
 
   // Children take their colouring from a family-like spread, adults from the town's.

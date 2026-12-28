@@ -95,7 +95,7 @@
   X.hold = (id) => { const T = ST.T, e = id != null && id > 0 ? T.ei[id] : null; if (e) e.keep = 1; return id; };
   // The kinds that may start a chain with no cause of their own. tests/real.js holds the same list (ROOTS).
   ST.ROOTKINDS = ['editorial', 'millshift', 'worldday', 'lockdown', 'draftnight', 'gasprices', 'bigbox', 'recordwx', 'snowday', 'heatwave', 'icestorm', 'thanks', 'opener',
-    'shutdown', 'decoration', 'firsttv', 'pit', 'jubilee', 'cutback', 'stranger', 'bday', 'summerjob', 'bankbought', 'windfall', 'hens', 'craze', 'wander', 'derby', 'project', 'fairqueen', 'coldsnap', 'hailstorm', 'flu'];
+    'shutdown', 'decoration', 'firsttv', 'pit', 'jubilee', 'cutback', 'stranger', 'bday', 'summerjob', 'bankbought', 'windfall', 'hens', 'craze', 'wander', 'derby', 'project', 'fairqueen', 'coldsnap', 'hailstorm', 'flu', 'tstorm', 'fourth'];
   // Multipliers the forced tests in tests/real.js set for a moment. Always empty in the app: the simulation reads (ST.TEST.k || 1).
   ST.TEST = {};
 
@@ -298,6 +298,7 @@
       if (hour < op) return ret(home, 'snowed in, waiting on the plow');
     }
     if (wx.shut) { if (p.job && SHUTOK[T.L[p.job.pl].k] && hour >= 8 && hour < 17) return ret(p.job.pl, 'working'); return ret(home, hour >= 22 ? 'asleep' : 'snowed in'); }
+    if (T.lan && T.lan.length && (hour === 16 || hour === 17) && a >= 7 && a < 15 && !look.hol && !wx.bad) { const n = ST.dogHunt(T, p, day); if (n >= 0) { const pk = lotOf(T, look, 'park'), pet = ST.animal(n); return retAt(pk, 'looking for ' + (pet ? pet.n : 'a lost dog'), home); } } // (S18-B, D53)
     // Thanksgiving and Christmas dinner (S5-A, R30): at the family table, at the host's, from noon to seven.
     if (look.tb && hour >= 12 && hour < 19 && look.tb[p.id] >= 0) { const tp = look.tb[p.id], hn = look.hol === 'xmas' ? 'Christmas' : 'Thanksgiving'; return ret(tp, tp === home ? 'having ' + hn + ' dinner at home' : 'at ' + hn + ' dinner'); }
     // The day someone they still grieve died (S2-B, R11): up at the grave in the late afternoon.
@@ -369,7 +370,7 @@
       if (p.st === 'jobless' && p.drink >= 1 && hour >= 15 && hour < 18 && r2 < 0.7) return retAt(lotOf(T, look, 'bar'), 'drinking early', home);
       if (hour >= 9 && hour < 17) { if (r < 0.34 && free) { const s0 = spotFor(T, look, p, day, c, hour); if (s0) return retO(s0); } if (r < 0.18) return retAt(lotOf(T, look, 'grocery'), 'shopping', home); if (r < 0.26) return retAt(lotOf(T, look, 'library'), 'at the library', home); if (r < 0.34 && a > 60 && !ST.fearOf(p, 'water') && !wx.bad) return retAt(lotOf(T, look, 'park'), 'on a bench at the park', home); if (r < 0.4 && (p.wid != null || p.gl)) return retAt(lotOf(T, look, 'cemetery'), 'visiting the grave', home); }
     }
-    if (hour >= 17 && hour < 19 && r < 0.2 && a >= 10 && !wx.bad && h && hasDog(h) && lotOf(T, look, 'park') >= 0 && !(p.mem && ST.fearOf(p, 'water'))) return retAt(lotOf(T, look, 'park'), 'walking the dog', home);
+    if (hour >= 17 && hour < 19 && r < 0.2 && a >= 10 && !wx.bad && h && hasDog(h) && !(T.lan && T.lan.length && ST.dogOut(T, h.i, day)) && lotOf(T, look, 'park') >= 0 && !(p.mem && ST.fearOf(p, 'water'))) return retAt(lotOf(T, look, 'park'), 'walking the dog', home);
     // evenings and days off
     if (hour >= 17 && hour < 23) {
       if (p.drink >= 1 && r2 < (p.drink === 1 ? (c.dow >= 4 ? 0.16 : 0.05) : 0.2 + p.drink * 0.15) * (a > 74 ? 0.3 : 1)) return retAt(lotOf(T, look, 'bar'), p.drink >= 2 ? 'drinking' : 'having a beer', home);
@@ -912,6 +913,7 @@
       const e = rt[i], w = e[5]; if (!(e[1] & (1 << c.dow)) || hour < e[2] || hour >= e[2] + (RTLEN[w] || 2)) continue;
       const l = T.L[e[0]]; if (!X.rtPlaceOk(l) || !X.rtWhy(p, e, day)) continue;
       if (l.k === 'park' && p.mem && ST.fearOf(p, 'water')) continue; // afraid of the water since the flood: not down by the creek (D14)
+      if (w === 'dog' && T.lan && T.lan.length && ST.dogOut(T, p.hh, day)) continue; // (it is out somewhere, S18-B)
       if (w === 'teen' && (c.m === 8 || c.m === 9) && !T.flags.schoolClosed) continue; // football Fridays: at the game
       if (p.job && ST.jobBusy(T, p, c.dow, hour)) continue; // at work (a shift at the mill: S4-B)
       if (!wk && p.st === 'commute' && hour >= 6 && hour < 18) continue;

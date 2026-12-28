@@ -12,6 +12,10 @@
   // line: that instead ("Waiting at the window for Ann", on Today).
   const arow = (a, sub, line) => ST.LOOK.row({ act: 'animal', arg: a.i, face: aface(a, 40), title: esc(a.n || 'A stray'), sub: esc(line ? line : (ST.animalAge(a) < 1 ? cap(ST.animalKind(a)) : ST.animalAge(a)) + ', ' + ST.breedW(a) + (sub ? ' · ' + sub : '')) });
   UI.animalRow = arow;
+  // A lost dog on Today, counting the days, and where it is: for you alone (S18-B, D53).
+  UI.lostDogs = (A) => { const now = A.now(), L = W.lostDogs(now); return L.length ? ST.LOOK.label('Lost', L.length > 1 ? L.length : null) + '<div class="card lostdog"><div class="list">' + L.map((x) => { const r = W.lostLine(x, now); return ST.LOOK.row({ act: 'animal', arg: x.a.i, face: aface(x.a, 40), title: esc(r.t), sub: esc(r.sub) }) + '<p class="ctext"><span class="tag sec">Only you know</span> ' + esc(ST.apro(x.a, 'He') + '’s ' + r.at) + '.</p>'; }).join('') + '</div></div>' : ''; };
+  // What a household still owes somebody in town, and what for (S18-B, D50): rows for its Money card.
+  UI.owesRows = (h) => (ST.T.D || []).filter((d) => d.bh === h.i && !d.paid && !d.bad && P(d.a)).map((d) => { const e = ST.T.ei[d.ev], x = e && e.x; return kv('Owes ' + btn('person', d.a, 'nm', esc(P(d.a).fn)), ST.cash(d.amt, d.d) + (x && x.an != null ? ' for ' + esc(ST.billW(x)) : '')); }).join('');
   // The animals of a household (its page).
   UI.animalsCard = (A, h) => { const L = ST.petsOf(h); return L.length ? ST.LOOK.label('Animals', L.length > 1 ? L.length : null) + '<div class="list boxed">' + L.map((a) => arow(a, W.animalNow(a))).join('') + '</div>' : ''; };
   // On a person's Now tab: the animals at home, whose favorite they are said first, and one they still miss.

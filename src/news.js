@@ -14,6 +14,8 @@
       { t: 'Litters and bloodlines: dogs and cats have a mother and a father, and pups go down the street.', try: 'Open a few dogs and tap Family. Is there a mother, a father or a litter? Tap one of the pups. Does its page say whose litter it came from?' },
       { t: 'Who gets the dog in a divorce, and the dog that walks back to the old house.', try: 'Open a divorce in the News or on somebody’s Story tab. Does it say who got the dog? Tap the dog and look at Homes on its Life tab.' },
       { t: 'From a chain by the shed to the foot of the bed: how the town keeps its animals changes with the years.', try: 'Open a dog and find “Sleeps” on its Now tab. Does it fit the day written out above it?' },
+      { t: 'The vet bill and the choice: what it costs, who they borrow it from, or letting the animal go.', try: 'Open a few older dogs and look under On record on the Life tab. Is there a vet bill? Does it say what it cost, what they had, and what they did?' },
+      { t: 'Lost dogs: posters, kids searching, a card on Today counting the days.', try: 'Follow a few dogs and skip past the Fourth of July or a storm. Does a card on Today count the days, with where the dog is for you alone?' },
       'Not yet tried on a phone.'
     ]
   };

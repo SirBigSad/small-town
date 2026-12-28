@@ -117,6 +117,9 @@
     ['pony', 'horse', 500, 29, 'brown and white,black,gray', 2, 'bad feet', [3, 3, 3, 3, 3, 2, 2], 'horse'],
     ['draft horse', 'horse', 1700, 22, 'brown,gray', 20, 'bad feet', [3, 1, 1, 1, 1, 1, 1], 'horse']
   ];
+  // What the vet asks for each of their big illnesses, and for a broken leg, in the town's own dollars (1990's); sim15.js
+  // makes it less in the years before and more after (S18-B, D50). Written from memory, unchecked.
+  D.VET = { 'a lump': 950, 'bad kidneys': 600, 'bad hips': 1500, 'bad eyes and a fall': 700, 'a bad heart': 800, 'a bad back': 1400, 'a twisted stomach': 1600, colic: 1500, 'bad feet': 500, leg: 900 };
   // Temper: bits on a.tm (at most one of each pair).
   D.TEMPB = { bold: 1, timid: 2, friendly: 4, oneperson: 8, lazy: 16, wild: 32 };
   D.TEMPW = { 1: 'bold', 2: 'timid', 4: 'friendly to everybody', 8: 'loyal to one person', 16: 'lazy', 32: 'wild' };
@@ -150,10 +153,11 @@
     motel: { label: 'motel', cap: 2, up: 800, roles: ['desk clerk', 'housekeeper'], fixed: ['The Creekside Inn', 'Starlite Motel'] },
     dollar: { label: 'dollar store', cap: 3, up: 1200, roles: ['cashier', 'stocker', 'cashier'], fixed: ['Dollar Barn'] },
     trades: { label: 'plumbing and heating shop', cap: 2, up: 500, roles: ['plumber', 'roofer'], own: (n) => n + ' Plumbing & Heating' }, // (S15-B, D82: who fixes the town's houses, sim17.js)
-    groomer: { label: 'dog groomer', cap: 1, up: 350, roles: ['groomer'], fixed: ['The Wash Tub', 'Wag & Wash', 'Clean Paws'] } // (S18-A, D59: only from 2008, D.BIZFROM)
+    groomer: { label: 'dog groomer', cap: 1, up: 350, roles: ['groomer'], fixed: ['The Wash Tub', 'Wag & Wash', 'Clean Paws'] }, // (S18-A, D59: only from 2008, D.BIZFROM)
+    vet: { label: 'vet', cap: 2, up: 900, roles: ['vet', 'vet tech'], own: (n) => n + ' Animal Clinic' } // (S18-B, D50: only from 1985)
   };
-  D.NEWBIZ = ['bakery', 'salon', 'alley', 'pizza', 'florist', 'thrift', 'cafe', 'feed', 'pharmacy', 'motel', 'diner', 'bar', 'grocery', 'hardware', 'garage', 'trades', 'groomer'];
-  D.BIZFROM = { groomer: 2008 }; // (the year a kind of shop first makes sense in a small town)
+  D.NEWBIZ = ['bakery', 'salon', 'alley', 'pizza', 'florist', 'thrift', 'cafe', 'feed', 'pharmacy', 'motel', 'diner', 'bar', 'grocery', 'hardware', 'garage', 'trades', 'groomer', 'vet'];
+  D.BIZFROM = { groomer: 2008, vet: 1985 }; // (the year a kind of shop first makes sense in a small town)
   // Daybooks (PLAN-REAL S1.5-B, D111): the columns a place keeps in its books, by place kind; every kind has the base
   // columns (regular visits from the slot index, staff on, money in, money out, whole sim dollars). Later stages add
   // columns at the end, never remove one, and an old line reads a missing column as 0. MAX: columns that fold by their
@@ -162,14 +166,14 @@
   D.DBMAX = { s: 1, d: 1, b: 1 };
   // Shops and farms (S14-A, D60) also keep what the money went on: goods, wages, power, loan payments, what the owner took,
   // (by its largest) what is owed on the place, and from S14-B the price board (b, 100 = ordinary prices; by its highest). What is left of 'o' is upkeep, insurance and taxes.
-  ['diner', 'bar', 'grocery', 'hardware', 'garage', 'farm', 'bakery', 'salon', 'alley', 'pizza', 'florist', 'thrift', 'cafe', 'feed', 'pharmacy', 'motel', 'dollar', 'trades', 'groomer'].forEach((k) => { D.DB[k] = ['v', 's', 'i', 'o', 'g', 'w', 'p', 'l', 't', 'd', 'b']; });
+  ['diner', 'bar', 'grocery', 'hardware', 'garage', 'farm', 'bakery', 'salon', 'alley', 'pizza', 'florist', 'thrift', 'cafe', 'feed', 'pharmacy', 'motel', 'dollar', 'trades', 'groomer', 'vet'].forEach((k) => { D.DB[k] = ['v', 's', 'i', 'o', 'g', 'w', 'p', 'l', 't', 'd', 'b']; });
   // [how much of a sale is the cost of the goods, how much of the upkeep (D.BIZ up) is the power bill].
-  D.BOOKS = { diner: [.32, .4], bar: [.35, .3], grocery: [.7, .35], hardware: [.55, .25], garage: [.35, .25], farm: [.3, .1], bakery: [.3, .45], salon: [.12, .3], alley: [.15, .45], pizza: [.3, .4], florist: [.45, .3], thrift: [.1, .3], cafe: [.3, .35], feed: [.62, .2], pharmacy: [.62, .2], motel: [.08, .45], dollar: [.62, .3], trades: [.3, .15], groomer: [.12, .3] };
+  D.BOOKS = { diner: [.32, .4], bar: [.35, .3], grocery: [.7, .35], hardware: [.55, .25], garage: [.35, .25], farm: [.3, .1], bakery: [.3, .45], salon: [.12, .3], alley: [.15, .45], pizza: [.3, .4], florist: [.45, .3], thrift: [.1, .3], cafe: [.3, .35], feed: [.62, .2], pharmacy: [.62, .2], motel: [.08, .45], dollar: [.62, .3], trades: [.3, .15], groomer: [.12, .3], vet: [.25, .2] };
   // Opening hours (S14-A, D67): [opens, shuts, the days of the week it is open (bit d, Sunday 0), Sundays]. Sundays: 0 shut,
   // 1 by the owner and the years (D.ERA sunday), 2 open unless the owner is old-fashioned, 3 open, 4 once the town votes
   // Sunday sales in. ST.shopDays and ST.roster (sim16.js) read it; the kinds not here keep ST.OPEN (sim5.js).
   D.HOURS = { diner: [5, 20, 126, 2], bar: [15, 25, 126, 4], grocery: [7, 20, 126, 1], hardware: [8, 17, 126, 1], garage: [8, 17, 126, 0], bakery: [6, 14, 124, 1], salon: [9, 17, 124, 0], alley: [16, 23, 126, 1], pizza: [11, 22, 126, 1],
-    florist: [9, 17, 126, 0], thrift: [9, 17, 124, 0], cafe: [6, 15, 126, 1], feed: [8, 17, 126, 0], pharmacy: [9, 18, 126, 1], motel: [8, 20, 126, 3], dollar: [8, 20, 126, 3], trades: [7, 17, 62, 0], groomer: [9, 17, 124, 0] };
+    florist: [9, 17, 126, 0], thrift: [9, 17, 124, 0], cafe: [6, 15, 126, 1], feed: [8, 17, 126, 0], pharmacy: [9, 18, 126, 1], motel: [8, 20, 126, 3], dollar: [8, 20, 126, 3], trades: [7, 17, 62, 0], groomer: [9, 17, 124, 0], vet: [8, 17, 62, 0] };
   // The parts of a house (S15-A, D81): [name, shortest and longest life in years, what a new one costs (sim dollars), how much
   // of the house's condition hangs on it, the skill that fixes it]. The order is the order of l.pt (sim17.js).
   D.PARTS = [['roof', 20, 25, 2400, 20, 'wood'], ['furnace', 18, 25, 1400, 14, 'engine'], ['wiring', 40, 60, 1800, 14, 'engine'], ['plumbing', 40, 60, 1600, 14, 'engine'],
@@ -206,7 +210,7 @@
     feed: [['grain', 'grain', 'farm', 0.12], ['sacks', 'everything else', '', 0.88]],
     bar: [['groceries', 'the food behind the bar', 'grocery', 0.06], ['beer', 'beer and whiskey', '', 0.94]],
     motel: [['pastry', 'breakfast rolls', 'bakery', 0.2], ['linen', 'everything else', '', 0.8]],
-    hardware: [['all', 'lumber and tools', '', 1]], garage: [['all', 'parts and tires', '', 1]], pharmacy: [['all', 'medicine', '', 1]], dollar: [['all', 'everything', '', 1]], florist: [['all', 'flowers', '', 1]], salon: [['all', 'shampoo', '', 1]], thrift: [], alley: [['all', 'snacks and shoes', '', 1]], groomer: [['all', 'shampoo and brushes', '', 1]]
+    hardware: [['all', 'lumber and tools', '', 1]], garage: [['all', 'parts and tires', '', 1]], pharmacy: [['all', 'medicine', '', 1]], dollar: [['all', 'everything', '', 1]], florist: [['all', 'flowers', '', 1]], salon: [['all', 'shampoo', '', 1]], thrift: [], alley: [['all', 'snacks and shoes', '', 1]], groomer: [['all', 'shampoo and brushes', '', 1]], vet: [['all', 'shots and bandages', '', 1]]
   };
   // The menus (S14-B, D64): [dish, price in 1990 dollars, what it is mostly made of (a key of D.GOODS.grocery), the months it is in
   // season (0 January; [] never), 1 when a cook can be known for it]. The day's special is one of them (ST.special, sim16.js).
@@ -227,8 +231,8 @@
     bank: { roles: ['bank manager', 'teller', 'teller'] },
     paper: { roles: ['editor', 'reporter'] } // (S11-B, R80: the Ledger pays its own two, never the town: ST.townPaid)
   };
-  D.WAGE = { owner: 2000, 'line worker': 2600, machinist: 3100, foreman: 3700, 'office clerk': 2400, cook: 2000, server: 1700, bartender: 1900, cashier: 1700, stocker: 1700, butcher: 2400, clerk: 1800, plumber: 2600, groomer: 1700, roofer: 2300, mechanic: 2600, farmhand: 1900, baker: 1900, 'counter help': 1600, stylist: 1900, driver: 1600, barista: 1600, loader: 1800, 'pharmacy tech': 2500, 'desk clerk': 1700, housekeeper: 1600, principal: 4200, teacher: 3200, coach: 3300, janitor: 2100, doctor: 7000, nurse: 3400, receptionist: 2000, 'police chief': 4000, deputy: 3000, pastor: 2500, secretary: 1900, 'town clerk': 2600, 'road crew': 2500, librarian: 2300, 'bank manager': 4500, teller: 2200, editor: 2600, reporter: 2100, 'summer help': 240 };
-  D.COLLEGE = { doctor: 1, teacher: 1, principal: 1, pastor: 1, nurse: 1, 'bank manager': 1, coach: 1, librarian: 1 };
+  D.WAGE = { owner: 2000, 'line worker': 2600, machinist: 3100, foreman: 3700, 'office clerk': 2400, cook: 2000, server: 1700, bartender: 1900, cashier: 1700, stocker: 1700, butcher: 2400, clerk: 1800, plumber: 2600, groomer: 1700, vet: 4500, 'vet tech': 1900, roofer: 2300, mechanic: 2600, farmhand: 1900, baker: 1900, 'counter help': 1600, stylist: 1900, driver: 1600, barista: 1600, loader: 1800, 'pharmacy tech': 2500, 'desk clerk': 1700, housekeeper: 1600, principal: 4200, teacher: 3200, coach: 3300, janitor: 2100, doctor: 7000, nurse: 3400, receptionist: 2000, 'police chief': 4000, deputy: 3000, pastor: 2500, secretary: 1900, 'town clerk': 2600, 'road crew': 2500, librarian: 2300, 'bank manager': 4500, teller: 2200, editor: 2600, reporter: 2100, 'summer help': 240 };
+  D.COLLEGE = { doctor: 1, teacher: 1, principal: 1, pastor: 1, nurse: 1, 'bank manager': 1, coach: 1, librarian: 1, vet: 1 };
 
   D.DEATHS_OLD = ['a heart attack', 'cancer', 'a stroke', 'pneumonia', 'heart failure', 'in their sleep'];
   D.DEATHS_YOUNG = ['a car wreck on Route 9', 'a fall', 'a sudden illness', 'a farm accident', 'a wreck on the county road'];
@@ -441,7 +445,7 @@
   D.OLDFENDER = ['the mailbox at the post office', 'the front of the diner, in the wrong gear', 'the bank’s flower bed', 'the parking meter on Main St', 'the garage door'];
   D.TEENPREG = { expecting: 1, toldparents: 1, leftschool: 1, adoptedout: 1, grandmaraised: 1, boyleft: 1, engaged: 1 };
   D.SEXW = ['sex', 'sexy', 'sexual', 'sexually', 'slept with', 'sleep with', 'sleeping with', 'sleeps with', 'slept together', 'sleeping together', 'in bed with', 'went to bed', 'made love', 'making love', 'lover', 'lovers', 'naked', 'undressed', 'nude', 'virgin', 'virginity', 'condom', 'hooked up', 'hooking up', 'fooling around', 'fooled around', 'made out', 'making out', 'one-night stand', 'seduced', 'seduce', 'intimate', 'knocked up', 'back seat', 'in trouble with a boy', 'slut', 'whore'];
-  D.AFTERDEATH = { nevertold: 1, /* what they never got to say, or to hear (S17-C) */ litter: 1, pupto: 1, rehomed: 1, walkedback: 1, /* an animal’s story names whoever had it (S18-A) */ predcheck: 1, /* what somebody said once, looked up after they are gone (S17-B) */ toolate: 1, closedfor: 1, notthesame: 1, saidorder: 1, pet: 1, pining: 1, putdown: 1, diedold: 1, named: 1, honored: 1, lastwitness: 1, // (S11-A: a bend, a ball field, the last who saw it)
+  D.AFTERDEATH = { nevertold: 1, /* what they never got to say, or to hear (S17-C) */ litter: 1, pupto: 1, rehomed: 1, walkedback: 1, vetbill: 1, lostdog: 1, founddog: 1, /* an animal’s story names whoever had it (S18-A) */ predcheck: 1, /* what somebody said once, looked up after they are gone (S17-B) */ toolate: 1, closedfor: 1, notthesame: 1, saidorder: 1, pet: 1, pining: 1, putdown: 1, diedold: 1, named: 1, honored: 1, lastwitness: 1, // (S11-A: a bend, a ball field, the last who saw it)
     adopted: 1, bench: 1, memorial: 1, // (S10-A: a name on a bench, a name on the stone)
     funeral: 1, // the burial, a few days after
     will: 1, inherit: 1, heirloom: 1, homeplace: 1, // what they leave behind
@@ -561,6 +565,7 @@
     garage: { open: 0.9, like: { sport: 0.9, work: 0.8, trouble: 0.8 }, ever: ['truck', 'team'] },
     trades: { open: 0.8, like: { money: 0.8, weather: 0.9 }, ever: ['fix', 'prices'] },
     groomer: { open: 1, like: { family: 0.9, weather: 0.7 }, ever: ['prices', 'kids'] },
+    vet: { open: 1, like: { family: 0.9, loss: 0.6 }, ever: ['prices', 'kids'] },
     feed: { open: 0.9, like: { weather: 1.2, money: 0.9 }, ever: ['garden', 'fix'] },
     church: { open: 0.7, like: { death: 1, family: 1, wed: 1, health: 0.9 }, ever: ['supper', 'kids'] },
     cemetery: { open: 0.5, like: { death: 1 }, ever: [] },

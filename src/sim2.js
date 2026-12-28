@@ -1166,7 +1166,7 @@
     let type = need.length ? need[0] : opts[ri(Math.min(opts.length, 5))];
     const lastK = p.last && T.L[p.last.pl] ? T.L[p.last.pl].k : '';
     if (D.NEWBIZ.indexOf(lastK) >= 0 && !have[lastK] && !beat(T, lastK) && !(ST.C.y < D.BIZFROM[lastK])) type = lastK; // their old line of work, if it is a Main St one
-    else if (!need.length && !have.trades && ch(ST.tradesFor(p))) type = 'trades'; else if (!need.length && !have.groomer && ST.C.y >= D.BIZFROM.groomer && ch(ST.groomFor(p))) type = 'groomer'; // (S18-A, D59) (trades: somebody good with their hands: S15-B, D82, sim17.js)
+    else if (!need.length && !have.trades && ch(ST.tradesFor(p))) type = 'trades'; else if (!need.length && !have.groomer && ST.C.y >= D.BIZFROM.groomer && ch(ST.groomFor(p))) type = 'groomer'; else if (!need.length && !have.vet && ST.C.y >= D.BIZFROM.vet && ch(ST.vetFor(p))) type = 'vet'; // (S18-A, D59; the vet: S18-B, D50) (trades: somebody good with their hands: S15-B, D82, sim17.js)
     const put = Math.round(Math.min(START, h.sav * 0.7 * share)), sk = kid ? null : ST.stake(p, h, put); ST.mv('h', h, 'out', null, put - (sk ? sk.amt : 0), 'newshop');
     // (What it came of: losing a job; the town's last one of its kind closing; the trade learned in the job before; or the
     // closing that left this storefront empty.)

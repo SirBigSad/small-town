@@ -246,6 +246,8 @@
       return btn('person', p.id, 'pc-mini card', face(p, 48) + '<span class="nm">' + esc(ST.full(p)) + '</span>' + (m ? '<span class="md"><i style="--mood:' + LOOK.moodColor(m) + '"></i>' + esc(m.word) + '</span>' : '') + '<span class="mt">' + esc(line) + '</span>');
     }).join('') + btn('wheel', 'people', 'pc-mini add', '<span class="ico">' + icon('people') + '</span><span class="t-small">Find more people to follow</span>') + '</div>'
       : '<p class="hint">Follow anyone from their page and they live here, with what they are up to.</p>';
+    // A dog that is out: yours, or from the street of somebody you follow (S18-B, D53).
+    h += UI.lostDogs(A);
     // Your animals (S13-B, D44): what each is doing this hour.
     { const an = W.folAnimals(); if (an.length) h += label('Your animals', an.length) + '<div class="list boxed">' + an.map((a) => UI.animalRow(a, null, W.animalAt(a, now, true))).join('') + '</div>'; }
     // Your shops (S14-C, D61): open or shut, and how many are in there.
