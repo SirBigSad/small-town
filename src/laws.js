@@ -504,6 +504,8 @@
     return ST.mvGaps(T, L).map((g) => ({ who: g.key[0] === 'h' && T.H[+g.key.slice(1)] ? T.H[+g.key.slice(1)].m.slice(0, 2) : [], what: money(Math.abs(g.gap), T) + (g.gap > 0 ? ' appeared from nowhere at ' : ' vanished from ') + holderName(T, g.key) }));
   });
   L[L.length - 1].pc = 1;
+  // (S20-A, D11) Cash in a pocket and a coffee can belong to somebody who lives here; a can has the event that started it.
+  law('m-pocket', 'm', 'Only somebody living here has money in a pocket or a coffee can, and never less than nothing', 26, 'state', (T) => T.P.filter((p) => (p.pk || p.can) && (p.d || p.aw || p.pk < 0 || p.can < 0 || (p.can > 0 && !(p.why.can > 0 && T.ei[p.why.can])))).map((p) => ({ who: [p.id], what: nm(p) + (p.d ? ', who is dead,' : p.aw ? ', who has left,' : '') + ' has $' + p.pk + ' in the pocket and $' + p.can + ' hidden' })));
   law('m-holder-gone', 'm', 'When a household ends, what it still had is written down as leaving with it', 1, 'state', (T) => {
     const L = ledgerOf(T); if (!L) return [];
     return T.H.filter((h) => h.gone && h.gone >= L.since && h.sav && !(L.ends && L.ends['h' + h.i] && L.ends['h' + h.i][1] === h.sav)).map((h) => ({ who: h.m.slice(0, 2), what: hhName(T, h) + ' ended in ' + yr(h.gone) + ' holding ' + money(h.sav, T) + ' and nothing says where it went' }));

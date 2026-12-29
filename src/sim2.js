@@ -317,6 +317,7 @@
     p.oq = null; // (nobody is left to ask, S12-A)
     if (p.ns !== null) ST.speakAgain(p, P(p.ns[0])); p.rf = null; // (S17-A)
     p.vw = null; // (and nobody to vote with, S12-C)
+    if (p.pk !== 0 || p.can !== 0) ST.pocketEnd(p); // (what they had on them, and what they had hidden: S20-A, D11, sim17.js)
     if (p.sj) p.sj = null; // (a summer job ends with the leaving: one came home at 28 still a lifeguard, S12-S13 prep)
     if (i >= 0) { c.seats.splice(i, 1); if (c.mayor === p.id) c.mayor = -1; ST.kset(T, 'seatGap').seatGap = 1; }
   };
@@ -1486,6 +1487,8 @@
     const T = ST.T, C = ST.C, until = C.day + 60 + ri(260); let fate = ST.illFate(p, a, doc, until);
     if (wk > 0 && fate > 0 && ch(Math.min(0.5, wk * 0.02))) fate = -1;
     if (pe > 0 && T.ei[pe]) { T.ei[pe].x.s = 0; cz.push(pe); }
+    // (S20-A, D90: they went without the doctor to get through a short month, not two years ago)
+    const sk = p.why.skip; if (sk > 0) { delete p.why.skip; if (T.ei[sk] && C.day - T.ei[sk].d < 730) { cz.push(sk); if (fate > 0 && ch(0.25)) fate = -1; } }
     const e = ev('diagnosed', [p.id], { m: 2, c: cz, x: wk > 0 ? { k: k, po: wk } : doc ? { k: k, early: 1 } : { k: k }, f: -3 });
     if (fate < 0) ST.unIll(p, e); // (what the doctor said is not always what they say at home: S17-C, D30)
     if (k === 'cancer' && ST.creekCase) ST.creekCase(p, e); // on the creek side below the mill (S3-C, R56)

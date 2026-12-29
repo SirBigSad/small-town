@@ -166,6 +166,7 @@ const LAWTEST = {
   'm-gone-cash': (ST, T) => { first(T.H, (x) => x.gone && !x.sav, 'household gone').sav = 5; },
   // The ledger's laws judge a town only while a test keeps its ledger (ST.TEST.ledger); each test turns one on and off.
   'm-ledger': (ST, T) => { ST.TEST.ledger = require('./ledger.js').fresh(ST, T); first(T.H, (x) => !x.gone && x.m.length, 'household').sav += 100; return () => { delete ST.TEST.ledger; }; },
+  'm-pocket': (ST, T) => { addPerson(T, { b: T.day - 40 * YR, pk: 12, can: 0 }); },
   'm-holder-gone': (ST, T) => { ST.TEST.ledger = require('./ledger.js').fresh(ST, T); const h = first(T.H, (x) => x.gone && !x.sav, 'household gone'); h.gone = T.day; h.sav = 5; return () => { delete ST.TEST.ledger; }; },
   // (A town with no closed shop gets one: a copy of a shop, closed long ago, off the edge of the map, with nobody in it.)
   'm-closed-cash': (ST, T) => { let l = T.L.find((x) => x.biz && !x.biz.pub && x.biz.closed); if (!l) { const src = first(T.L, (x) => x.biz && !x.biz.pub && x.k !== 'mill' && x.k !== 'farm', 'shop'); l = JSON.parse(JSON.stringify(src)); Object.assign(l, { i: T.L.length, n: 'Lawtest Shop', x: -400, y: -400, st: 'Lawtest Rd', z: 'edge', own: -1, hh: [], was: [] }); Object.assign(l.biz, { staff: [], closed: T.day - 900, cash: 0 }); T.L.push(l); } l.biz.cash = (l.biz.cash || 0) + 100; },

@@ -256,7 +256,7 @@
     let h = head('Household · ' + (pl ? esc(pl.st) : ''), 'The ' + ST.hhName(h0) + ' household', pl ? btn('showmap', pl.i, 'rb', svg('map', 20), 'Show on the map') : null, true, true);
     h += '<div class="list">' + mem.map((p) => prow(p)).join('') + '</div>';
     h += shead('Money');
-    h += '<div class="card"><div class="ctitle">' + savWord(h0.sav) + '</div>' + kv('Savings', money(h0.sav)) + kv('Coming in each month', money(inc)) + kv('Bills each month', money(out)) + kv('Spent on everything else', money(Math.round(mo.spend / 10) * 10)) + (ST.W && ST.W.sendsHome(h0) ? kv('Family money', esc(ST.W.sendsHome(h0))) : '') + (mo.fix ? kv('Making up for a repair', money(Math.round(mo.fix)) + ' a month') : '') + (mo.cut ? kv('Pay cut', mo.cut === 'mill' ? 'Short weeks at the mill' : 'Fewer hours in hard times') : '') + (mo.j2 && P(h0.j2.p) ? kv('Second job', esc(P(h0.j2.p).fn) + ', ' + esc(h0.j2.w)) : '') + (T.local && T.local.hh.indexOf(h0.i) >= 0 ? kv('Shop Local', 'Signed the pledge') : '') + kv('The house', pl ? (h0.own ? (h0.mort > 0 ? 'Owned, with a mortgage' : 'Owned outright') : 'Rented') : '')
+    h += '<div class="card"><div class="ctitle">' + savWord(h0.sav) + '</div>' + kv('Savings', money(h0.sav)) + kv('Coming in each month', money(inc)) + kv('Bills each month', money(out)) + kv('Spent on everything else', money(Math.round(mo.spend / 10) * 10)) + (ST.W && ST.W.sendsHome(h0) ? kv('Family money', esc(ST.W.sendsHome(h0))) : '') + (mo.pk >= 1 ? kv('Of that, pocket money', money(Math.round(mo.pk / 10) * 10)) : '') + (mo.fix ? kv('Making up for a repair', money(Math.round(mo.fix)) + ' a month') : '') + (mo.cut ? kv('Pay cut', mo.cut === 'mill' ? 'Short weeks at the mill' : 'Fewer hours in hard times') : '') + (mo.j2 && P(h0.j2.p) ? kv('Second job', esc(P(h0.j2.p).fn) + ', ' + esc(h0.j2.w)) : '') + (T.local && T.local.hh.indexOf(h0.i) >= 0 ? kv('Shop Local', 'Signed the pledge') : '') + kv('The house', pl ? (h0.own ? (h0.mort > 0 ? 'Owned, with a mortgage' : 'Owned outright') : 'Rented') : '')
       // The bank and the landlord (S3-B): what is still owed, and where the rent goes.
       + (h0.pr > 0 ? kv('Still owed on the house', money(h0.pr) + (h0.under ? ', more than it’s worth' : '')) : '') + UI.owesRows(h0) + UI.tabRows(h0) + UI.shopsRows(h0) + (mo.bank ? kv('Other bank loans', money(mo.bank) + ' a month') : '') + (mo.lord && ST.adults(mo.lord)[0] ? kv('Rent goes to', btn('person', ST.adults(mo.lord)[0].id, 'nm', esc(ST.full(ST.adults(mo.lord)[0])))) : mo.rb ? kv('Rent goes to', 'The bank') : '') + '</div>';
     h += UI.hhMore(A, h0, pl);
@@ -440,7 +440,7 @@
     if (UI.fromCard) h += UI.fromCard(A, l); // where it comes from, and who buys here (S14-B: a farm that sells in town)
     if (b && !b.pub) {
       h += PL.business(A, l) + books + PL.wall(l);
-      if (l.k === 'mill') h += UI.unionCard(A, l);
+      if (UI.lateCard && (l.k === 'mill' || l.k === 'farm')) h += UI.lateCard(A, l); if (l.k === 'mill') h += UI.unionCard(A, l); // (paychecks a week late, S20-A)
       h += PL.staff(A, l);
     } else if (b && b.pub) {
       const staff = b.staff.map(P);

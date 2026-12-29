@@ -103,6 +103,8 @@
   // Money moves only through these three (and later ST.pay, which calls ST.mv). Holders: 'h' a household's h.sav (pass the
   // household), 'b' a business's l.biz.cash (pass the lot), 't' the town's T.bud.cash; 'in' and 'out' are money from and
   // to outside the town (wages from Milford, the bank, the state, goods from away, families leaving with their savings).
+  // (S20-A, D11) Two more holders, both a person: 'p' what they have in their pocket (p.pk) and 'c' what they keep hidden at
+  // home (p.can). Whole dollars, only ever moved by ST.mv.
   // ST.mv does exactly `from -= amt; to += amt` with the amount the caller worked out once, so every sum is the very
   // same float the code had before it was routed here (same towns, no SIM raise). It returns nothing.
   // ST.mvSet(kind, holder, value, why, amt1, why1, ...) is for a line that is not a plain move (a month's rounded sum, a
@@ -112,7 +114,7 @@
   // shop replaced), so the ledger knows that money left the town's books.
   // The record is kept only while a test sets ST.TEST.ledger (tests/ledger.js; never in the app): totals per why in
   // `in`, `out` and `mv` (inside the town), the net per holder in `net`, and with `where` the caller's line.
-  const mvKey = (k, o) => (k === 'h' ? 'h' + o.i : k === 'b' ? 'b' + o.i + '.' + o.biz.open : 't');
+  const mvKey = (k, o) => (k === 'h' ? 'h' + o.i : k === 'b' ? 'b' + o.i + '.' + o.biz.open : k === 't' ? 't' : k + o.id);
   const mvNote = (L, k, o, amt, why) => {
     if (k === 'in' || k === 'out') return;
     const key = mvKey(k, o); L.net[key] = (L.net[key] || 0) + amt;
@@ -125,8 +127,8 @@
     mvNote(L, fk, f, -amt, why); mvNote(L, tk, t, amt, why);
   };
   ST.mv = (fk, f, tk, t, amt, why) => {
-    if (fk === 'h') f.sav -= amt; else if (fk === 'b') f.biz.cash -= amt; else if (fk === 't') ST.T.bud.cash -= amt;
-    if (tk === 'h') t.sav += amt; else if (tk === 'b') t.biz.cash += amt; else if (tk === 't') ST.T.bud.cash += amt;
+    if (fk === 'h') f.sav -= amt; else if (fk === 'b') f.biz.cash -= amt; else if (fk === 't') ST.T.bud.cash -= amt; else if (fk === 'p') f.pk -= amt; else if (fk === 'c') f.can -= amt;
+    if (tk === 'h') t.sav += amt; else if (tk === 'b') t.biz.cash += amt; else if (tk === 't') ST.T.bud.cash += amt; else if (tk === 'p') t.pk += amt; else if (tk === 'c') t.can += amt;
     const L = ST.TEST.ledger; if (L && L.T === ST.T) mvRec(L, fk, f, tk, t, amt, why);
   };
   const mvSigned = (L, k, o, a, why) => { if (a > 0) mvRec(L, 'in', null, k, o, a, why); else if (a < 0) mvRec(L, k, o, 'out', null, -a, why); };
@@ -153,6 +155,7 @@
     const o = {};
     for (let i = 0; i < T.H.length; i++) { const h = T.H[i]; if (!h.gone) o['h' + h.i] = h.sav; }
     for (let i = 0; i < T.L.length; i++) { const l = T.L[i]; if (l.biz && l.biz.cash != null) o[mvKey('b', l)] = l.biz.cash; }
+    for (let i = 0; i < T.P.length; i++) { const p = T.P[i]; if (p.pk) o['p' + p.id] = p.pk; if (p.can) o['c' + p.id] = p.can; }
     o.t = T.bud.cash;
     return o;
   };
@@ -912,6 +915,7 @@
     for (let i = 0; i < rt.length; i++) {
       const e = rt[i], w = e[5]; if (!(e[1] & (1 << c.dow)) || hour < e[2] || hour >= e[2] + (RTLEN[w] || 2)) continue;
       const l = T.L[e[0]]; if (!X.rtPlaceOk(l) || !X.rtWhy(p, e, day)) continue;
+      if (p.ps > 0 && day >= p.ps && day < p.ps + 7 && ST.SERVES[l.k]) continue; // (no pocket money left: not this week, S20-A, D11)
       if (l.k === 'park' && p.mem && ST.fearOf(p, 'water')) continue; // afraid of the water since the flood: not down by the creek (D14)
       if (w === 'dog' && T.lan && T.lan.length && ST.dogOut(T, p.hh, day)) continue; // (it is out somewhere, S18-B)
       if (w === 'teen' && (c.m === 8 || c.m === 9) && !T.flags.schoolClosed) continue; // football Fridays: at the game

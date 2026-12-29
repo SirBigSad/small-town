@@ -565,12 +565,13 @@
   ST.tabOwed = (b) => { let n = 0; if (b.tab) for (const i in b.tab) n += b.tab[i][0]; return n; };
   // Why a home is short this month, as events on record, the nearest first: on strike, a job lost, or the hard times it is
   // living through with the lost job behind them if there is one ([event, ...]); null when it is not short. Pure.
-  const JOBK = { laidoff: 1, fired: 1, layoffs: 1, strike: 1, shortweeks: 1 };
+  const JOBK = { laidoff: 1, fired: 1, layoffs: 1, strike: 1, shortweeks: 1, latepay: 1 };
   const behind = (T, i) => { const c = T.ei[i].c; if (c) for (let j = 0; j < c.length; j++) { const e = T.ei[c[j]]; if (!e) continue; if (JOBK[e.k]) return e.i; if (e.k === 'tight' && e.c) for (let n = 0; n < e.c.length; n++) { const x = T.ei[e.c[n]]; if (x && JOBK[x.k]) return x.i; } } return -1; };
   ST.shortEv = (T, h) => {
     if (h.sav >= 40000) return null; const ml = T.L[T.millId], S = ml && ml.biz ? ml.biz.stk : null; let j = -1;
     for (let i = 0; i < h.m.length; i++) { const p = T.P[h.m[i]]; if (p.stk && S && ok(T, S.ev)) return [S.ev]; if (p.st === 'jobless' && p.jl && T.day - p.jl < 500 && ok(T, p.why.jobless) && T.day - p.b >= 6574) j = p.why.jobless; }
     if (j > 0 && h.sav < 25000) return [j];
+    if (h.sav < 25000) for (let i = 0; i < h.m.length; i++) { const p = T.P[h.m[i]], b = p.job !== null && p.job.role !== 'owner' ? T.L[p.job.pl].biz : null; if (b && b.lp && T.day - b.lp[1] < 35 && T.day >= b.lp[1] && ok(T, b.lp[0])) return [b.lp[0]]; } // (a paycheck that came late, S20-A)
     const b = h.sav >= 4000 ? -1 : ok(T, h.why.broke) ? h.why.broke : ok(T, h.why.tight) ? h.why.tight : -1; if (b < 0) return null;
     const w = behind(T, b); return w > 0 ? [w, b] : [b];
   };
@@ -612,13 +613,26 @@
       if (owed + amt > b.cash * TABSHARE) continue;
       if (!r) {
         if (n >= TABMAX || b.red >= 3 || (k === 'bar' && ST.barRule(pl, 'book')) || (e.length > 1 || JOBK[T.ei[e[0]].k] ? nd * 0.8 : nd * 0.07) < rnd()) continue; /* (hard times with no job lost behind them: most get by) */ const hd = ST.adults(h)[0]; if (!hd || trusts(owner, hd) < 6 + rnd() * 10) continue;
-        const ox = { ln: ST.hhName(h), k: k }; if (pl.own < 0) ox.un = 1; const id = X.hold(ev('onbook', [hd.id, owner.id], { m: 1, p: pl.i, c: e, x: ox, f: 0 }));
-        const o = {}; if (b.tab) for (const j in b.tab) o[j] = b.tab[j]; o[i] = [amt, C.day, C.day, id, 0, 0]; ST.kset(b, 'tab').tab = o; n++; ST.bump1(hd, owner, 6, 4);
-        if (SHOPK[k]) putStore(h, k, [pl.i, 'b', id, h.shop && h.shop[k] && h.shop[k][0] === pl.i ? h.shop[k][3] : 0]); // (whoever carried them in a hard year has them for good)
-      } else r[0] += amt;
-      owed += amt; ST.mv('b', pl, 'h', h, amt, 'tab'); X.dbAdd(pl, 'o', amt, 'c', amt);
+        n++; putOn(pl, owner, h, hd, amt, e);
+      } else { r[0] += amt; lent(pl, h, amt); }
+      owed += amt;
     }
   };
+  const lent = (pl, h, amt) => { ST.mv('b', pl, 'h', h, amt, 'tab'); X.dbAdd(pl, 'o', amt, 'c', amt); };
+  // A family goes on the book: e the events that brought them there.
+  const putOn = (pl, owner, h, hd, amt, e) => {
+    const C = ST.C, b = pl.biz, k = pl.k, ox = { ln: ST.hhName(h), k: k }; if (pl.own < 0) ox.un = 1; const id = X.hold(ev('onbook', [hd.id, owner.id], { m: 1, p: pl.i, c: e, x: ox, f: 0 }));
+    const o = {}; if (b.tab) for (const j in b.tab) o[j] = b.tab[j]; o[h.i] = [amt, C.day, C.day, id, 0, 0]; ST.kset(b, 'tab').tab = o; ST.bump1(hd, owner, 6, 4);
+    if (SHOPK[k]) putStore(h, k, [pl.i, 'b', id, h.shop && h.shop[k] && h.shop[k][0] === pl.i ? h.shop[k][3] : 0]); // (whoever carried them in a hard year has them for good)
+    lent(pl, h, amt);
+  };
+  // One thing put on a shop's book outside its month (S20-A: a late payday, a short month): whether the owner would, and doing it.
+  ST.tabRoom = (pl, h, amt) => {
+    const T = ST.T, b = pl.biz, o = ST.keeper(T, pl), hd = ST.adults(h)[0], r = b.tab ? b.tab[h.i] : null;
+    if (!o || !hd || h.m.indexOf(o.id) >= 0 || (r && (r[4] || r[0] > 400)) || ST.tabOwed(b) + amt > b.cash * TABSHARE) return false;
+    return !!r || (b.red < 3 && !(pl.k === 'bar' && ST.barRule(pl, 'book')) && (!b.tab || Object.keys(b.tab).length < TABMAX) && trusts(o, hd) >= 8);
+  };
+  ST.tabPut = (pl, h, amt, e) => { const r = pl.biz.tab ? pl.biz.tab[h.i] : null; if (r) { r[0] += amt; lent(pl, h, amt); } else putOn(pl, ST.keeper(ST.T, pl), h, ST.adults(h)[0], amt, e); };
   const callIn = (T, C, pl, owner, h, hd, r) => {
     const n = r[0], e = ev('tabcalled', [hd.id, owner.id], { m: 2, p: pl.i, c: [r[3]], x: { ln: ST.hhName(h), n: n, k: pl.k }, f: -2 });
     ST.kset(pl.biz, 'tcl').tcl = C.day; if (h.sav > 0) tabPay(pl, h, r, h.sav * 0.5); r[3] = X.hold(e); r[4] = 2; r[5] = C.day;
@@ -681,10 +695,10 @@
   const eqOf = (T, l) => { const b = l.biz; if (!b.eq && D.EQUIP[l.k]) ST.kset(b, 'eq').eq = eqMake(T, l, ST.year(T.day)); return b.eq || NONE; };
   // An ordinary day's sales, from the last month in the book. Pure.
   const daySales = (l) => { const m = l.db && l.db.m; return m && m.length ? Math.min(900, m[m.length - 1][3] / 26) : 90; };
-  // Whether this Friday's pay (two weeks of it) is more than there is for it (D75): ST.payroll gives both numbers, or null. After a
+  // Whether this Friday's pay (a week of it, S20-A) is more than there is for it (D75): ST.payroll gives both numbers, or null. After a
   // month without a living in it the suppliers want their money first, six weeks of goods; till then they wait. Pure.
   const goodsDue = (l) => { const m = l.db && l.db.m, r = m && m.length && l.biz.red >= 1 && D.DB[l.db.c] ? m[m.length - 1] : null, k = r ? D.DB[l.db.c].indexOf('g') + 1 : 0; return k ? Math.round(1.5 * (r[k] || 0)) : 0; };
-  ST.payDue = (l) => { const T = ST.T, S = l.biz.staff; let n = 0; for (let i = 0; i < S.length; i++) if (S[i] !== l.own) n += ST.wage(T.P[S[i]]); return Math.round(n * 12 / 26); };
+  ST.payDue = (l) => { const T = ST.T, S = l.biz.staff; let n = 0; for (let i = 0; i < S.length; i++) if (S[i] !== l.own) n += ST.wage(T.P[S[i]]); return Math.round(n * 12 / 52); };
   ST.payShort = (l) => { const b = l.biz; return !!b && !b.closed && !b.pub && l.own >= 0 && l.k !== 'mill' && l.k !== 'farm' && (b.red >= 1 || b.cash < 6000) && b.staff.length > 0 && ST.payDue(l) > Math.max(0, b.cash - goodsDue(l)); };
   ST.payroll = (l) => (ST.payShort(l) ? { need: ST.payDue(l), cash: Math.max(0, Math.round(l.biz.cash - goodsDue(l))), sup: goodsDue(l) > 0 ? 1 : 0 } : null);
   const eqDone = (T, it) => { const e = T.ei[it[3]]; if (e && e.keep === 2) e.keep = 0; it[3] = 0; };
@@ -718,7 +732,7 @@
     return e;
   };
   // What an old machine came in with: the day the shop opened, or changed hands.
-  const eqRoot = (T, pl) => { const b = pl.biz, o = pl.own >= 0 ? T.P[pl.own] : null; return ok(T, b.ev) ? b.ev : o && ok(T, o.why.biz) ? o.why.biz : T.foundEv; };
+  const eqRoot = ST.eqRoot = (T, pl) => { const b = pl.biz, o = pl.own >= 0 ? T.P[pl.own] : null; return ok(T, b.ev) ? b.ev : o && ok(T, o.why.biz) ? o.why.biz : T.foundEv; };
   const lateOf = (pl) => 9 + Math.floor(ST.hashK(ST.T.seed, pl.i, ST.C.day, 'eqh') * 8);
   ST.hook('day', (C) => { // the first day of a heat wave (sim8.js): the old coolers
     const T = ST.T, f = T.flags.heat; if (!f || !T.ei[f.ev] || T.ei[f.ev].d !== C.day) return;
@@ -759,7 +773,9 @@
     const e = ev('inspected', o ? [o.id] : [], { m: m, p: pl.i, h: Math.max(10, D.HOURS[pl.k][0] + 1), c: [eqRoot(T, pl)], x: x, f: n < 75 ? -1 : n > 94 ? 1 : 0 });
     ST.kset(b, 'hs').hs = [n, C.day, x.y, e]; return e;
   };
-  ST.TODO.inspect = (t) => { const l = ST.T.L[t.pl]; if (l.biz && !l.biz.closed && D.INSPECT[l.k]) ST.inspect(l); };
+  // (Nobody from the county comes on a holiday, and no owner is behind the bar then to make a rule: the next day.)
+  const holDay = () => !!ST.holOff && ST.holOff('hall', ST.hol(ST.C.day));
+  ST.TODO.inspect = (t) => { const l = ST.T.L[t.pl]; if (holDay()) { ST.todo(ST.C.day + 1, 'inspect', { pl: t.pl }); return; } if (l.biz && !l.biz.closed && D.INSPECT[l.k]) ST.inspect(l); };
 
   // The bar's license (D70): the council renews it every May. Nobody votes on it unless there was a fight there, or somebody drove
   // home drunk from it, or the county gave it a bad score, in the year before; then it is an issue like any other. Voted down, the bar pours
@@ -806,7 +822,7 @@
     }
     const K = D.EQUIP[pl.k]; if (K && E.length < K.length && b.cash > 9000 && ch(0.05)) for (let i = 0; i < K.length; i++) if (C.y >= D.EQ[K[i]][5] && !E.some((r) => r[0] === K[i])) { const it = [K[i], C.y, 0, 0]; E.push(it); eqPay(T, pl, K[i], D.EQ[K[i]][3]); break; } // (the first espresso machine in town)
     // The county comes once a year, on a weekday.
-    if (D.INSPECT[pl.k] && C.m === Math.floor(ST.hashK(T.seed, pl.i, 'insp') * 12)) { if (C.dow === 0 || C.dow === 6) ST.todo(C.day + (C.dow === 0 ? 1 : 2), 'inspect', { pl: pl.i }); else ST.inspect(pl); }
+    if (D.INSPECT[pl.k] && C.m === Math.floor(ST.hashK(T.seed, pl.i, 'insp') * 12)) { if (C.dow === 0 || C.dow === 6) ST.todo(C.day + (C.dow === 0 ? 1 : 2), 'inspect', { pl: pl.i }); else ST.TODO.inspect({ pl: pl.i }); }
     if (pl.k === 'bar' && C.m === 4) licence(T, C, pl); if (b.dry && C.day >= b.dry) ST.kdel(b, 'dry');
     if (b.cut && (!owner || (!short && b.red === 0))) ST.kdel(b, 'cut');
     if (owner && short) worried(T, C, pl, owner);
@@ -899,6 +915,7 @@
   });
   ST.TODO.barrule = (t) => {
     const T = ST.T, l = T.L[t.pl], b = l.biz; if (l.k !== 'bar' || !b || b.closed || ST.barRule(l, t.r) || !ok(T, t.ev)) return;
+    if (holDay()) { ST.todo(ST.C.day + 1, 'barrule', Object.assign({ pl: t.pl, r: t.r, ev: t.ev }, t.a == null ? {} : { a: t.a, b: t.b })); return; }
     const p = l.own >= 0 ? T.P[l.own] : barman(T, l); if (!p || !here(p)) return; const x = { r: t.r };
     if (t.r === 'ends') { if (!here(T.P[t.a]) || !here(T.P[t.b])) return; x.a = t.a; x.b = t.b; }
     const e = X.hold(ev('barrule', [p.id], { m: 1, p: l.i, h: 16, c: [t.ev], x: x, f: 0 })); ST.kset(b, 'rules').rules = (b.rules || []).concat([[t.r, t.ev, ST.C.day, e]]);

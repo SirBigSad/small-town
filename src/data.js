@@ -279,6 +279,8 @@
     bank: { roles: ['bank manager', 'teller', 'teller'] },
     paper: { roles: ['editor', 'reporter'] } // (S11-B, R80: the Ledger pays its own two, never the town: ST.townPaid)
   };
+  // How each kind of place pays (S20-A, D11): 'w' every Friday (whatever is not here), 'b' every other Friday, 'm' on the last weekday of the month.
+  D.PAY = { mill: 'b', bank: 'b', hall: 'b', police: 'b', clinic: 'b', library: 'b', paper: 'b', school: 'm', church: 'm' };
   D.WAGE = { owner: 2000, 'animal control officer': 2100, 'dog warden': 2100, 'line worker': 2600, machinist: 3100, foreman: 3700, 'office clerk': 2400, cook: 2000, server: 1700, bartender: 1900, cashier: 1700, stocker: 1700, butcher: 2400, clerk: 1800, plumber: 2600, groomer: 1700, vet: 4500, 'vet tech': 1900, roofer: 2300, mechanic: 2600, farmhand: 1900, baker: 1900, 'counter help': 1600, stylist: 1900, driver: 1600, barista: 1600, loader: 1800, 'pharmacy tech': 2500, 'desk clerk': 1700, housekeeper: 1600, principal: 4200, teacher: 3200, coach: 3300, janitor: 2100, doctor: 7000, nurse: 3400, receptionist: 2000, 'police chief': 4000, deputy: 3000, pastor: 2500, secretary: 1900, 'town clerk': 2600, 'road crew': 2500, librarian: 2300, 'bank manager': 4500, teller: 2200, editor: 2600, reporter: 2100, 'summer help': 240 };
   D.COLLEGE = { doctor: 1, teacher: 1, principal: 1, pastor: 1, nurse: 1, 'bank manager': 1, coach: 1, librarian: 1, vet: 1 };
 

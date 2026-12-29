@@ -240,6 +240,7 @@
     if (rl) h += '<div class="card"><p class="ctext ink">' + esc(rl) + '.</p></div>';
     // Usually (S1-B): the habits that put them in the same place at the same hour, with the year each began.
     if (!gone && p.rt) { const us = W.usual(p); if (us.length) h += LOOK.label('Usually') + '<div class="list boxed">' + us.map((u) => LOOK.row({ act: 'place', arg: u.pl, icon: 'pin', cls: 'usual', title: esc(u.when + (u.at ? ', ' + u.at : '')), sub: esc(u.what) + '<br>Since ' + u.since })).join('') + '</div>'; }
+    if (!gone && UI.pocketCard) h += UI.pocketCard(A, p); // (S20-A, D11)
     // The animals that love them best, and one they are missing (S13-A, D43, D45, D51).
     if (!gone) h += UI.petRows(A, p);
     // Trained by (S4-C, R8), under Usually: the old hand they were put with at the job they have now; the line under the

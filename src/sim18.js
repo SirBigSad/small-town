@@ -538,7 +538,7 @@
   // Every grown-up who lives here gets a body from their age, work and troubles as they stand, and the habits they have (no
   // dice). The lists start empty. Safe to run twice.
   X.VSTEP[22] = (T) => { const L = T.live || []; for (let i = 0; i < L.length; i++) { const p = T.P[L[i]]; if (p && p.bd == null && !p.d && !p.aw && !p.jail && p.st !== 'student' && T.day - p.b >= 6575) { seed(T, p, T.day); if (p.hab == null) habSeed(T, p, T.day); } } };
-  X.VMAX = 25; // (step 23 is in sim14.js: S17; step 24 in sim15.js: S18; step 25 in sim16.js: S19)
+  X.VMAX = 26; // (step 23 is in sim14.js: S17; step 24 in sim15.js: S18; step 25 in sim16.js: S19; step 26 in sim17.js: S20)
 
   (ST.simLoaded = ST.simLoaded || {}).sim18 = 1;
 })(typeof window !== 'undefined' ? (window.ST = window.ST || {}) : (global.ST = global.ST || {}));

@@ -268,15 +268,19 @@
   // A household's month: what comes in and what goes out. The town uses this each month and the household screen shows it,
   // so the two can never disagree (only a bill nobody planned for is left out). Jobless pay runs for six months; heavy drinking costs $160 a month a head.
   X.hhMoney = (h, day) => {
-    const T = ST.T, pl = h.pl >= 0 ? T.L[h.pl] : null; let inc = 0, drinkers = 0, pills = 0, hid = 0, cut = '', keeper = 0, got = 0;
+    const T = ST.T, pl = h.pl >= 0 ? T.L[h.pl] : null; let inc = 0, drinkers = 0, pills = 0, hid = 0, cut = '', keeper = 0, got = 0, pkw = 0;
+    // Real paydays and pocket money (S20-A, D11, sim17.js) only while the town is played: what the paydays already brought home
+    // (pf: the part of a month since they began) is not paid again here. The past keeps one sum a month.
+    const live = !ST.coarse && T.pds !== undefined, pf = live ? Math.min(1, (day - T.pds) / 30.4) : 0;
     // Short weeks at the mill take a fifth off a mill hand's pay; hard times cut everyone else's hours a little. Someone
     // keeping house still brings a little in: sewing taken in, other people's children minded, eggs and pies sold; and
     // the house costs less to run (no sitter, cooking from scratch). (S0: more wives keep house in the early decades, I37.)
     const ml = T.L[T.millId], sw = ml && ml.biz && ml.biz.sw && !ml.biz.closed, rec = T.econ && T.econ.rec;
     h.m.forEach((id) => {
       const p = T.P[id];
-      if (p.stk) cut = 'strike'; /* out on strike: no pay (S9-C, R54) */ else if (p.job) { let w = ST.wage(p); if (p.job.role !== 'owner') { if (sw && p.job.pl === T.millId) { w *= 0.8; cut = 'mill'; } else if (rec && !T.L[p.job.pl].biz.pub) { w *= 0.93; cut = cut || 'rec'; } } else { const b = T.L[p.job.pl].biz; if (b.dw != null) { w = b.dw; got += w; } /* what the shop paid its owner this month, already in the savings (S14-A, D60) */ } inc += w; }
+      if (p.stk) cut = 'strike'; /* out on strike: no pay (S9-C, R54) */ else if (p.job) { let w = ST.wage(p); if (p.job.role !== 'owner') { if (sw && p.job.pl === T.millId) { w *= 0.8; cut = 'mill'; } else if (rec && !T.L[p.job.pl].biz.pub) { w *= 0.93; cut = cut || 'rec'; } } else { const b = T.L[p.job.pl].biz; if (b.dw != null) { w = b.dw; got += w; } /* what the shop paid its owner this month, already in the savings (S14-A, D60) */ } inc += w; if (live) { if (p.job.role !== 'owner') got += w * pf; pkw += w * ST.pkRate(p); } }
       else if (p.st === 'commute') { inc += rec ? 2190 : 2350; if (rec) cut = cut || 'rec'; } else if (p.st === 'retired') inc += 1150; else if (p.st === 'home' && h.m.length > 1) { inc += 900; keeper = 1; } else if (p.st === 'jobless' && p.jl && day - p.jl < 180) inc += 800;
+      if (live && !p.job && !p.stk) pkw += ST.pkBase(T, p, day) * ST.pkRate(p);
       if (p.drink >= 2) drinkers++;
       if (p.un !== null && p.st === 'jobless' && ST.hides(p, 'laid')) hid += 120; // nobody at home has been told, so nobody has cut back (S17-C, D30)
       if (p.pill) pills += p.pill; // the pills cost money too (S2-C, R43)
@@ -303,7 +307,9 @@
     const spend0 = Math.max(0, inc - out) * (1 - keep) + Math.max(0, h.sav - 3000) * 0.01, bank = bk ? bk.other : 0, left = Math.max(0, spend0 - bank - heat - fuel - med);
     // A repair to the house is paid when it is done, and the family lives on less until it is made up (S15-A, D81, sim17.js).
     const fix = h.fix > 0 ? Math.min(h.fix, Math.round(left * 0.6)) : 0, spend = left - fix + hid;
-    return { inc: inc, got: got, out: out, spend: spend, heat: heat, fuel: fuel, med: med, fix: fix, drinkers: drinkers, cut: cut, j2: j2, bank: bank, mort: mb ? bk.mort : 0, miss: bk ? bk.miss : 0, m0: h.mort, rent: rent, lord: lord, rb: rent && !lord ? 1 : 0 };
+    // (S20-A) Pocket money is part of what is spent, never more than most of it: pk what it comes to this month, pkw what it would be.
+    const pk = live ? Math.min(pkw, spend * 0.7) * pf : 0;
+    return { pk: pk, pkw: pkw * pf, inc: inc, got: got, out: out, spend: spend, heat: heat, fuel: fuel, med: med, fix: fix, drinkers: drinkers, cut: cut, j2: j2, bank: bank, mort: mb ? bk.mort : 0, miss: bk ? bk.miss : 0, m0: h.mort, rent: rent, lord: lord, rb: rent && !lord ? 1 : 0 };
   };
   X.hasCond = (p, k) => { const a = p.hc; if (!a) return false; for (let i = 0; i < a.length; i++) if (a[i][0] === k) return true; return false; };
   X.risk = (p) => { if (!p.hc || !p.hc.length) return 1; let m = 1; const bf = ST.bodyRisk(p); /* (a big or a worn-out body, S16-A) */ p.hc.forEach((c) => { m += c[0] === 'heart' ? 0.6 * bf : c[0] === 'lungs' ? 0.4 : c[0] === 'sugar' ? 0.2 * bf : c[0] === 'bp' ? 0.15 : c[0] === 'mem' && c[2] >= 3 ? 0.6 : 0; }); return m; };

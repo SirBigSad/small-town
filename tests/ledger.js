@@ -20,6 +20,7 @@ function fresh(ST, T) { return { T: T, since: T.day, s0: ST.mvHeld(T), in: {}, o
 // A holder's name in plain words.
 function holder(ST, T, key) {
   if (key === 't') return 'the town budget';
+  if (key[0] === 'p' || key[0] === 'c') { const p = T.P[+key.slice(1)]; return (p ? p.fn + ' ' + p.ln : 'person ' + key.slice(1)) + (key[0] === 'p' ? '’s pocket' : '’s coffee can'); } // (S20-A)
   if (key[0] === 'h') { const h = T.H[+key.slice(1)], p = h && h.m.length ? T.P[h.m[0]] : null; return p ? 'the ' + p.ln + ' household' : 'household ' + key.slice(1); }
   const l = T.L[+key.slice(1).split('.')[0]]; return l ? (ST.plName ? ST.plName(l) : l.n || l.k) : key;
 }
@@ -45,7 +46,7 @@ function replay(ST, pack, until, quiet) {
       const g = ST.mvGaps(T, L);
       if (g.length) {
         const keys = {}; g.forEach((x) => { keys[x.key] = 1; });
-        const who = {}; g.forEach((x) => { if (x.key[0] === 'h' && T.H[+x.key.slice(1)]) T.H[+x.key.slice(1)].m.forEach((id) => { who[id] = 1; }); });
+        const who = {}; g.forEach((x) => { if (x.key[0] === 'h' && T.H[+x.key.slice(1)]) T.H[+x.key.slice(1)].m.forEach((id) => { who[id] = 1; }); else if (x.key[0] === 'p' || x.key[0] === 'c') who[+x.key.slice(1)] = 1; });
         const evs = T.E.filter((e) => e.d === T.day && (e.w.some((id) => who[id]) || g.some((x) => x.key[0] === 'b' && +x.key.slice(1).split('.')[0] === e.p)));
         return { day: T.day, when: dayWords(ST, T.day), gaps: g.map((x) => ({ key: x.key, name: holder(ST, T, x.key), gap: x.gap })),
           moves: L.lines.filter((x) => x[0] === T.day && keys[x[1]]).map((x) => (x[2] < 0 ? '-' : '+') + dollars(ST, Math.abs(x[2])) + ' ' + x[3] + ' ' + x[4].replace(/^at /, '').replace(/\(?\/[^ ]*\/(src\/[^:]+:\d+):\d+\)?/, '$1')),

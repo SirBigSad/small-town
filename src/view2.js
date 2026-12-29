@@ -804,6 +804,20 @@
       return who + ' stopped going to ' + at + '.' + toW(e, T);
     }
   });
+  // Late paychecks, the coffee can and the month that comes up short (S20-A, D11, D90, sim17.js). x.k the way they chose.
+  const canAt = ST.canAt = (g) => (g ? 'in the garage' : 'behind the flour');
+  const LESSW = { beans: ' put beans on the table four nights a week', walk: ' left the truck parked and walked', heat: ' turned the heat down and wore a coat indoors', phone: ' let the phone be shut off', cable: ' had the cable turned off', milk: ' watered down the milk' };
+  const shortDid = {
+    doctor: (e, F) => F.p(e.w[0]) + ' skipped the doctor', kin: (e, F) => F.p(e.w[0]) + ' borrowed from ' + F.p(e.w[1]), tab: (e, F, T) => F.p(e.w[0]) + ' put the groceries on the book' + (T.L[e.x.pl] ? ' at ' + ST.plWord(T.L[e.x.pl], e.d) : ''),
+    overtime: (e, F) => F.p(e.w[0]) + ' took extra shifts at the mill', job2: (e, F) => F.p(e.w[0]) + ' took a second job', can: (e, F) => F.p(e.w[0]) + ' emptied a coffee can nobody at home knew about', less: (e, F) => F.p(e.w[0]) + (LESSW[e.x.v] || LESSW.beans)
+  };
+  ST.SHORTDID = shortDid; // (a later way through adds its own words)
+  Object.assign(TXT, {
+    latepay: (e, F, T) => 'Paychecks at ' + ST.pnEv(e, T) + ' are a week late.',
+    foundstash: (e, F) => F.p(e.w[1]) + ' found ' + F.p(e.w[0]) + '’s coffee can ' + canAt(e.x.g) + ': ' + ST.cash(e.x.n, e.d) + '.' + (e.x.dr ? ' It was gone by the weekend.' : ''),
+    shortmonth: (e, F, T) => (shortDid[e.x.k] || shortDid.less)(e, F, T) + ' to get through ' + MONTHS[ST.ymd(e.d).m] + '.'
+  });
+  Object.assign(CAT, { latepay: 'money', foundstash: 'love', shortmonth: 'money' });
   Object.assign(CAT, { onbook: 'money', tabcalled: 'money', tornout: 'money', leftstore: 'town' });
   // The machines and the inspector (S19-B, D69, D70, sim16.js).
   const EQN = { walkin: 'walk-in' }, eqn = ST.eqName = (k) => EQN[k] || (D.EQ[k] || ['machine'])[0], ofHeat = (e, T) => { const c = T.ei[(e.c || [])[0]]; return c && c.k === 'heatwave' ? ' in the heat' : c && (c.k === 'tstorm' || c.k === 'hailstorm' || c.k === 'tornado') ? ' during the storm' : ''; };
@@ -1373,6 +1387,9 @@
     summerjob: (e, p) => 'Started my summer job. My feet hurt.',
     onbook: (e, p) => (e.w[0] === p.id ? 'Put the ' + (e.x.k === 'bar' ? 'drinks' : e.x.k === 'pharmacy' ? 'pills' : e.x.k === 'feed' ? 'feed' : e.x.k === 'hardware' ? 'nails and paint' : e.x.k === 'diner' ? 'lunch' : e.x.k === 'garage' ? 'the work on the truck' : 'groceries') + ' on the book. ' + (P(e.w[1]) ? P(e.w[1]).fn : 'They') + ' just wrote it down and asked about ' + (p.kids.length ? 'the kids' : 'my back') + '.' : e.w[1] === p.id ? 'Wrote the ' + ST.plural(e.x.ln) + ' in the book. They’ll be good for it.' : ''),
     tabcalled: (e, p) => (e.w[0] === p.id ? 'They want the whole ' + ST.cash(e.x.n, e.d) + ' at ' + ST.pnEv(e, ST.T) + '. Asked me for it at the counter.' : e.w[1] === p.id ? 'Asked the ' + ST.plural(e.x.ln) + ' for the money today. I have bills too.' : ''),
+    latepay: (e, p) => (p.job && p.job.role === 'owner' && e.w[0] === p.id ? 'I told them Friday’s money will be a week late. Nobody shouted. That was worse.' : 'No paycheck today. Next week, they say. I have been told next week before.'),
+    foundstash: (e, p) => (e.w[1] === p.id ? 'There was a coffee can ' + ST.canAt(e.x.g) + '. ' + ST.cash(e.x.n, e.d) + ' in it. I keep thinking about how long that takes.' : nm1(e.w[1]) + ' found the can. I had a reason. It didn’t sound like one out loud.'),
+    shortmonth: (e, p) => (e.w[0] !== p.id ? nm1(e.w[0]) + ' came by about money. I said yes before the question was finished.' : { doctor: 'I canceled the doctor. It can wait. It has waited before.', kin: 'Asked ' + nm1(e.w[1]) + ' for money. The asking was worse than the owing.', tab: 'Had the groceries written down in the book. Kept my eyes on the bread.', overtime: 'Signed up for every extra shift they had. My feet know it already.', job2: 'Two jobs now. I say hello to the kids on the stairs.', can: 'Emptied the coffee can tonight. Said it was overtime.', less: 'Did the sums at the kitchen table until they came out. They came out thin.' }[e.x.k] || 'Did the sums at the kitchen table until they came out.'),
     tornout: (e, p) => (e.w[1] === p.id ? 'Tore out the pages with ' + (P(e.w[0]) ? P(e.w[0]).fn : 'the') + '’s name on them. They burned fast.' : ''),
     eqfail: (e, p) => (e.w[0] !== p.id ? (e.w[1] === p.id ? 'Half the meat from ' + ST.pnEv(e, ST.T) + ' is in the church freezer tonight. I made room.' : '') : e.x.it === 'sign' ? 'The “' + e.x.lt + '” went out on the sign. ' + (e.x.do === 'new' ? 'I had it all done over.' : 'I looked at it from across the street. You can still read it.') : e.x.it === 'roof' ? 'Rain came through the roof at the shop. Buckets all night.' : 'The ' + ST.eqName(e.x.it) + ' quit on me today.' + (e.x.do === 'no' ? ' I can’t pay for it this month.' : ' There goes the money I had put by.')),
     inspected: (e, p) => (e.w[0] === p.id ? 'The county man came. ' + e.x.n + (e.x.n < 75 ? '. It goes in the window where everybody can read it.' : e.x.n > 93 ? '. I put it up straight.' : '. I’ve had worse.') : ''),

@@ -502,9 +502,10 @@
       const rm = h.rem ? ST.remitDue(h) : 0; if (rm) mo.spend = Math.max(0, mo.spend - rm);
       // Rent to a landlord in town goes to their household; the bank's loans are paid (S3-B, sim7.js).
       const rent = mo.lord ? mo.rent : 0;
-      ST.mvSet('h', h, Math.round(h.sav + mo.inc - mo.got - (mo.out - rent) - mo.spend - bill - mo.bank - mo.heat - mo.fuel - mo.med), 'round', mo.inc - mo.got, 'income', -(mo.out - rent), 'costs', -mo.spend, 'spending', -bill, 'bill', -mo.bank, 'loanpay', -mo.heat, 'heat', -mo.fuel, 'fuel', -mo.med, 'medbills');
+      ST.mvSet('h', h, Math.round(h.sav + mo.inc - mo.got - (mo.out - rent) - (mo.spend - mo.pk) - bill - mo.bank - mo.heat - mo.fuel - mo.med), 'round', mo.inc - mo.got, 'income', -(mo.out - rent), 'costs', -(mo.spend - mo.pk), 'spending', -bill, 'bill', -mo.bank, 'loanpay', -mo.heat, 'heat', -mo.fuel, 'fuel', -mo.med, 'medbills');
       if (mo.fix) { h.fix -= mo.fix; if (!(h.fix > 0)) ST.kdel(h, 'fix'); } // (what a repair took out of the savings, put back out of the spending, S15-A)
       if (rent) ST.mv('h', h, 'h', mo.lord, rent, 'rent');
+      if (T.pds !== undefined) ST.pocketMonth(h, mo); // (how much of the pocket money there was room for, S20-A, sim17.js)
       ST.bankPaid(h, mo);
       // Savings past $60,000 (1990 dollars): half of what is over goes to the bank in Milford and to taxes (S1.2-C, a real flow).
       if (rm) ST.mv('h', h, 'h', T.H[h.remTo], rm, 'sendhome');
@@ -527,6 +528,7 @@
         if (!p || p.hh !== h.i || !here(p) || (!p.job && p.st !== 'commute') || h.sav > 12000 || C.day - h.j2.d > 1100) { if (p && here(p) && p.hh === h.i) ev('moment', [p.id], { m: 1, x: { t: '{0} gave up the second job. ' + (h.sav > 12000 ? 'The family is back on its feet.' : 'It was wearing {0m} down.'), c: 'money' }, c: [h.j2.ev] }); ST.kset(h, 'j2').j2 = null; }
         else p.n[0] = Math.max(0, p.n[0] - 6);
       } else if (h.why.tight != null && h.sav < mo.out * 2 && ad.length && ch(0.05)) secondJob(h, ad);
+      if (ad.length) { ST.canMonth(h, ad); ST.shortMonth(h, ad, mo, mem); } // the coffee can, and a month that comes up short (S20-A, D11, D90, sim17.js)
       // A landlord in town who is not so kind puts a family out sooner (S3-B, R48: deep behind on the rent).
       const hard = !h.own && mo.lord && h.sav < -5000 && ST.adults(mo.lord).length && ST.adults(mo.lord)[0].t[TR.kind] < 55;
       if ((h.sav < -9500 || hard || ST.behind(h) >= 3) && ad.length && h.why.broke != null) {
@@ -571,12 +573,13 @@
   const BILLS = ['the transmission went', 'a hospital bill came', 'the well pump quit', 'a tooth could not wait', 'the water heater burst'];
   // Somebody in a tight household takes on a second job: more money, less sleep.
   const J2 = ['nights cleaning offices in Milford', 'weekends at the lumberyard in Milford', 'a paper route before dawn', 'nights at the truck stop out on the highway', 'Saturdays loading feed at the co-op', 'a weekend delivery route'];
-  function secondJob(h, ad) {
+  ST.tightCause = tightCause; ST.secondJob = (h, ad, c) => secondJob(h, ad, c);
+  function secondJob(h, ad, c) {
     const w = ad.filter((p) => ((p.job && p.job.role !== 'owner') || p.st === 'commute') && age(p) < 62 && !p.jail);
     if (!w.length) return;
     const p = ST.X.ranked(w, (x) => x.t[TR.amb] / 2 + x.n[0] / 3, 30)[0], what = pick(J2);
     ST.kset(h, 'j2').j2 = { p: p.id, d: ST.C.day, w: what, ev: -1 };
-    h.j2.ev = ev('secondjob', [p.id], { m: 2, c: [h.why.tight], x: { w: what }, f: -1 });
+    h.j2.ev = ev('secondjob', [p.id], { m: 2, c: [c > 0 ? c : h.why.tight], x: { w: what }, f: -1 });
   }
 
   // ---------- the council ----------

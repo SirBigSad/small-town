@@ -154,6 +154,8 @@
   "T.L[].biz.sup[][]": { "fixed": 3, "why": "S14-B (D68): its key, the seller's lot or -1 for Milford, and who drives" },
   "T.L[].biz.sig[]": { "fixed": 3, "why": "S14-B (D64): the dish, the cook it belongs to, since when" },
   "T.L[].biz.box[]": { "fixed": 3, "why": "S14-B (D64): the day the cook was gone, its event, the dish that comes from a box now" },
+  "T.L[].biz.lp[]": { "fixed": 3, "why": "S20-A (D11): the last late payday: [its event, the day it was due, the day it was paid]" },
+  "T.E[].x.o[]": { "cap": 6, "why": "S20-A (D90): the other ways a family could have got through a short month, two at most" },
   "T.L[].biz.tab{}": { "cap": 25, "why": "S19-A (D65): the families a shop carries on its book" },
   "T.L[].biz.tab{}[]": { "fixed": 6, "why": "S19-A: [owed, since, last paid, its event, how it stands, since when]" },
   "T.L[].biz.eq[]": { "cap": 5, "why": "S19-B (D69): the machines a shop has, one for each of D.EQUIP" },

@@ -654,7 +654,7 @@
   };
   X.anFetch = fetched; X.anPen = pen; // (the tests)
   // The day the officer took the job: why it is him out there. (Hired before anybody wrote it down: what brought him here.)
-  const HIRED = { hired: 1 }, ofEv = (T, of) => { const e = of.job ? ST.evOn(T, of.job.since, HIRED, of.id) : -1; return e > 0 ? e : ST.hhRoot(T, HH(of), null); };
+  const HIRED = { hired: 1 }, ofEv = (T, of) => { const e = of.job ? ST.evOn(T, of.job.since, HIRED, of.id) : -1; if (e > 0) return e; const r = ST.hhRoot(T, HH(of), null); return r === T.foundEv && okE(T, of.bEv) ? of.bEv : r; };
   // The shelter is the whole county's: while there is room, one somebody found out on a county road waits there too.
   const county = (T) => { if (!near() || pens(T) >= 2 || !ch(0.06)) return; const a = make(ch(0.6) ? 'dog' : 'cat', 'loose', null, null); pen(a, -1); };
   // Saturday at the shelter: maybe somebody from here takes one home. Then the ones whose time is up.
@@ -821,7 +821,7 @@
   const STRAYMAX = 6;
   // Somebody sees it first (in the last ten years and in play): what its being caught, or taken in, comes of.
   const SEENAT = ['nosing around the trash behind Main St', 'asleep on the church steps', 'crossing Route 9 between the trucks', 'out along the creek, all ribs', 'sitting by the mill gate, watching everybody go in'];
-  const sighted = (T, a) => { const p = P(T.live[ri(T.live.length)]), h = HH(p); if (!h || !here(p) || p.jail || p.out || age(p) < 12) return; a.ev = X.hold(ev('moment', [p.id], { m: 1, h: 17, c: [ST.hhRoot(T, h, null)], x: { t: '{0} saw a stray ' + a.k + ' ' + SEENAT[ri(SEENAT.length)] + '.', c: 'town', an: a.i } })); };
+  const sighted = (T, a) => { let p = null, h = null; for (let i = 0; i < 8; i++) { p = P(T.live[ri(T.live.length)]); h = HH(p); if (h && here(p) && !p.jail && !p.out && age(p) >= 12) break; h = null; } if (!h) return; a.ev = X.hold(ev('moment', [p.id], { m: 1, h: 17, c: [ST.hhRoot(T, h, null)], x: { t: '{0} saw a stray ' + a.k + ' ' + SEENAT[ri(SEENAT.length)] + '.', c: 'town', an: a.i } })); };
   ST.hook('month', (C) => {
     const T = ST.T, din = ST.firstLot('diner'), back = din && din.biz && !din.biz.closed ? din : null, cats = []; let n = 0;
     for (let i = 0; i < T.A.length; i++) {

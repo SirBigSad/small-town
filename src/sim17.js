@@ -490,6 +490,171 @@
     ev('vfdjoin', [p.id], { m: 1, p: X.gplace(g), h: 19, c: [f > 0 ? f : own > 0 ? own : g.ev], x: f > 0 ? { f: 1 } : null, f: 1 });
   };
 
+  // ======================= S20-A: money in the pocket and the coffee can (D11), the short month (D90) =======================
+  // p.pk: the cash somebody has on them. p.can: what they keep hidden at home, known to nobody else ("Only you know"). Both
+  // in whole 1990 dollars, moved only through ST.mv (kinds 'p' and 'c'). While the town is played everybody who works here
+  // is paid on the real payday (D.PAY): the pay goes into the household's savings (h.sav) less a pocket share of 5 to 15%.
+  // X.hhMoney counts what the paydays brought (got) and what went to pockets (pk), so a month comes to the same as before.
+  // T.pds: the day real paydays began (the first day played). The town's past keeps one sum a month and empty pockets.
+  // h.pf: how much of the pocket money a home had room for last month (undefined: all of it). h.sm: the day of its last short month.
+  // b.lp: [its 'latepay' event, the payday that was missed, the day it was made good]. p.ps: the first day of a week without
+  // the usual place (no pocket money left). p.why.can: the event that started the coffee can. p.why.skip: the short month
+  // they went without the doctor. The simulation reads all of it: any change here changes towns, raise ST.SIM.
+  const pkBase = ST.pkBase = (T, p, day) => (p.st === 'commute' ? (T.econ && T.econ.rec ? 2190 : 2350) : p.st === 'retired' ? 1150 : p.st === 'home' ? 900 : p.st === 'jobless' && p.jl && day - p.jl < 180 ? 800 : day - p.b >= 6574 ? 400 : 0);
+  // The old way was to hand over the pay envelope; somebody single, or on poor terms at home, keeps more of it. Pure.
+  ST.pkRate = (p) => {
+    let r = 0.1 - (p.t[TR.trad] - 50) / 1200; const s = p.sp >= 0 && !p.sep ? p.r[p.sp] : null;
+    if (p.sp < 0) r += 0.02; else if (s && s[0] < 30) r += 0.03; return r < 0.05 ? 0.05 : r > 0.15 ? 0.15 : r;
+  };
+  const money = (n) => Math.max(0, Math.round(n));
+  // What part of a month's pay this day brings at a place that pays by the week (Fridays), every other week (every other
+  // Friday) or by the month (the last weekday of it); 0 on any other day. Pure.
+  const payHow = ST.payHow = (k) => D.PAY[k] || 'w';
+  ST.payday = (k, day) => {
+    const how = payHow(k), c = ST.ymd(day);
+    if (how === 'm') { const last = ST.ymd(day + 1).m !== c.m, l2 = c.dow === 5 && (ST.ymd(day + 2).m !== c.m || ST.ymd(day + 3).m !== c.m); return (last && c.dow > 0 && c.dow < 6) || l2 ? 1 : 0; }
+    if (c.dow !== 5) return 0; return how === 'w' ? 12 / 52 : Math.floor(day / 7) % 2 === 0 ? 12 / 26 : 0;
+  };
+  const nextPay = (k, day) => { for (let d = day; d < day + 40; d++) if (ST.payday(k, d)) return d; return day; };
+  // One person's pay for part of a month, brought home, with their own share kept back. (The same cuts as X.hhMoney.)
+  const payOne = (T, p, l, f, sw, rec) => {
+    const h = HH(p); if (!h || h.gone || p.stk || p.jail) return;
+    let w = ST.wage(p) * f; if (sw) w *= 0.8; else if (rec && !l.biz.pub) w *= 0.93; w = Math.round(w); if (w <= 0) return;
+    ST.mv('in', null, 'h', h, w, 'income'); const k = money(w * ST.pkRate(p) * (h.pf === undefined ? 1 : h.pf)); if (k) ST.mv('h', h, 'p', p, k, 'pocket');
+  };
+  ST.hook('day', (C) => {
+    if (ST.coarse) return; const T = ST.T;
+    if (T.pds === undefined) { // the first day played: everybody has something on them already
+      ST.kset(T, 'pds').pds = C.day;
+      for (let i = 0; i < T.live.length; i++) { const p = T.P[T.live[i]], h = HH(p); if (!h || C.day - p.b < 6574 || !here(p) || p.pk) continue; const n = Math.min(money((8 + ST.hashK(T.seed, p.id, 'pk') * 45)), money(h.sav * 0.02)); if (n) ST.mv('h', h, 'p', p, n, 'pocket'); }
+    }
+    const fri = C.dow === 5, eom = C.d >= 26 && ST.payday('school', C.day) > 0; if (!fri && !eom) return;
+    const rec = !!(T.econ && T.econ.rec);
+    for (let i = 0; i < T.L.length; i++) {
+      const l = T.L[i], b = l.biz; if (!b || b.closed || b.stk || !b.staff || !b.staff.length) continue;
+      let f = ST.payday(l.k, C.day); const lp = b.lp; if (lp) { if (lp[1] === C.day) f = 0; else if (lp[2] === C.day) f += payHow(l.k) === 'w' ? 12 / 52 : 12 / 26; }
+      if (!f) continue; const sw = l.i === T.millId && !!b.sw;
+      for (let j = 0; j < b.staff.length; j++) { const p = T.P[b.staff[j]]; if (p.job && p.job.role !== 'owner') payOne(T, p, l, f, sw, rec); }
+    }
+  });
+  // A week of pocket money: those not paid at a payday here draw theirs from the house; then the cigarettes, the gas, a
+  // scratch ticket, the usual at the diner or the bar, and this and that. Not enough left for the usual: not this week, and
+  // the shop's month is that much lighter (b.sx, ST.shelfMonth). (All of it was counted in the month's spending already.)
+  ST.hook('week', (p) => {
+    if (ST.coarse) return; const T = ST.T, h = HH(p); if (!h || T.pds === undefined) return; const day = ST.C.day;
+    if (!(p.job && p.job.role !== 'owner')) {
+      const b = p.job ? T.L[p.job.pl].biz : null, m = p.job ? (b.dw != null ? b.dw : ST.wage(p)) : p.stk ? 0 : pkBase(T, p, day);
+      if (m > 0) { const k = money(m * ST.pkRate(p) * 12 / 52 * (h.pf === undefined ? 1 : h.pf)); if (k) ST.mv('h', h, 'p', p, k, 'pocket'); }
+    }
+    let c = p.pk, out = 0; if (p.ps > 0 && day >= p.ps + 7) p.ps = 0; if (c <= 0 && !p.rt) return;
+    const take = (n) => { n = Math.min(n, c); c -= n; out += n; };
+    if (ST.smokes(p)) take(8); if (h.truck && day - p.b >= 5844) take(5);
+    if (ST.WY(ST.C.y).lottery >= 1 && day - p.b >= 6574 && ST.hashK(T.seed, p.id, 'scratch') < 0.3) take(2);
+    if (p.rt) for (let i = 0; i < p.rt.length; i++) {
+      const l = T.L[p.rt[i][0]]; if (!l || !l.biz || l.biz.closed || !ST.SERVES[l.k]) continue;
+      const n = Math.round(ST.usualMonth(p, l) / 4.35 * (h.sav < 0 ? 0.5 : 1)); if (!n) continue;
+      if (c >= n) take(n); else { p.ps = day + 1; ST.kset(l.biz, 'sx').sx = (l.biz.sx || 0) - n; }
+    }
+    if (c > 22) take(Math.round((c - 22) * (0.65 + rnd() * 0.3))); else if (c > 10) take(ri(6));
+    if (out) ST.mv('p', p, 'out', null, out, 'pocketspent');
+  });
+  ST.pocketMonth = (h, mo) => { const f = mo.pkw > 0 ? Math.round(Math.min(1, mo.pk / mo.pkw) * 20) / 20 : 1; if (f >= 1) ST.kdel(h, 'pf'); else ST.kset(h, 'pf').pf = Math.max(0.2, f); };
+  // Dead, gone or in jail (ST.dropRoles): what was in the pocket and the can goes to the house they were part of.
+  ST.pocketEnd = (p) => {
+    const h = HH(p), k = h && !h.gone ? 'h' : 'out', o = k === 'h' ? h : null; p.ps = 0;
+    if (p.pk) ST.mv('p', p, k, o, p.pk, 'pocketback'); if (p.can) { ST.mv('c', p, k, o, p.can, 'canback'); delete p.why.can; }
+  };
+
+  // ---------- Paychecks that come late (D11) ----------
+  // On the first of a month, after the families' books: an owner who can't meet Friday's payroll (ST.payShort, S19-B) or is two bad months down with less than eight weeks' pay in the till, or the
+  // mill on short weeks, may miss the next payday or the one after, once in half a year at most. It is made good a week later.
+  const LATEGAP = 180;
+  ST.lateDue = (T, l) => { const b = l.biz; return !!b && !b.closed && !b.pub && !b.stk && b.staff.length > 1 && !(b.lp && ST.C.day - b.lp[1] < LATEGAP) && (l.i === T.millId ? !!b.sw : ST.payShort(l) || (l.own >= 0 && l.k !== 'farm' && b.red >= 2 && b.cash < 8 * ST.payDue(l))); };
+  const lateWhy = (T, l) => {
+    const b = l.biz; if (l.i === T.millId) return b.sw; if (b.tn && okE(T, b.tn[1])) return b.tn[1];
+    const L = ST.hardCause(l); for (let i = 0; i < L.length; i++) if (okE(T, L[i])) return L[i]; return ST.eqRoot(T, l);
+  };
+  ST.hook('month', (C) => {
+    const T = ST.T; for (let i = 0; i < T.L.length; i++) {
+      const l = T.L[i]; if (!l.biz || l.biz.pub || !ST.lateDue(T, l) || !ch((l.i === T.millId ? 0.1 : 0.12) * (ST.TEST.late || 1))) continue;
+      ST.todo(nextPay(l.k, C.day + 1 + ri(12)), 'latepay', { pl: l.i });
+    }
+  });
+  ST.TODO.latepay = (t) => {
+    const T = ST.T, C = ST.C, l = T.L[t.pl]; if (!l || !ST.lateDue(T, l)) return; const b = l.biz, o = l.own >= 0 ? P(l.own) : null, W = [];
+    for (let i = 0; i < b.staff.length; i++) { const p = T.P[b.staff[i]]; if (p.job && p.job.role !== 'owner' && here(p)) W.push(p); } if (!W.length) return;
+    const e = X.hold(ev('latepay', (o ? [o.id] : []).concat(W.slice(0, 5).map((p) => p.id)), { m: 2, h: 16, p: l.i, c: [lateWhy(T, l)], x: { n: W.length }, f: -1 }));
+    ST.kset(b, 'lp').lp = [e, C.day, C.day + 7]; const bar = ST.firstLot('bar'), seen = {};
+    W.forEach((p) => {
+      const h = HH(p); if (o) ST.bump1(p, o, -4, -6); if (!h || seen[h.i]) return; seen[h.i] = 1; h.ten = Math.min(100, h.ten + (h.sav < 6000 ? 5 : 2));
+      // The first things left unpaid: the tabs (ST.shortEv, sim16.js), and Friday's beer goes on the one at the bar.
+      if (h.sav < 25000 && bar && bar.biz && !bar.biz.closed && bar !== l && h.m.some((i) => T.P[i].drink >= 1 && C.day - T.P[i].b >= 7670)) { const n = 10 + ri(4) * 5; if (ST.tabRoom(bar, h, n)) ST.tabPut(bar, h, n, [e]); }
+    });
+  };
+
+  // ---------- The coffee can (D11) ----------
+  // Somebody not quite honest, or married to a drinker, with a money trouble on record, starts to put a tenth of their pocket
+  // money away and says nothing. Once a month, with the household's books: the husband or wife may come across it.
+  const canMax = (T, p) => 250 + Math.floor(ST.hashK(T.seed, p.id, 'can') * 1000), SPK = ['tight', 'broke', 'shortmonth', 'loan', 'unpaid', 'laidoff', 'fired', 'windfall', 'foreclosed', 'secondjob', 'latepay', 'bill', 'gambled'];
+  const canWhy = (T, p, s, h) => {
+    if (s.drink >= 2 && okE(T, s.why.drinking)) return s.why.drinking; if (okE(T, h.why.tight)) return h.why.tight; if (okE(T, h.why.broke)) return h.why.broke;
+    let b = null; (p.mem || []).forEach((m) => { const e = T.ei[m[0]]; if (e && SPK.indexOf(e.k) >= 0 && (!b || e.d > b.d)) b = e; }); return b ? b.i : -1;
+  };
+  const atHome = (p, h) => { const s = p.sp >= 0 && !p.sep ? P(p.sp) : null; return s && s.hh === h.i && here(s) ? s : null; };
+  ST.canMonth = (h, ad) => {
+    const T = ST.T, C = ST.C; let on = false;
+    for (let i = 0; i < ad.length; i++) {
+      const p = ad[i]; if (!p.can) continue; on = true; const s = atHome(p, h);
+      if (!s) { ST.mv('c', p, 'h', h, p.can, 'canback'); delete p.why.can; continue; } // nobody to hide it from
+      if (p.can >= 60 && ch(s.t[TR.nosy] / 100 / 60 * (ST.TEST.can || 1))) {
+        const n = p.can, dr = s.drink >= 2 && ch(0.5), x = { s: 1, n: n }; if (dr) x.dr = 1; if (h.truck && h.own) x.g = 1;
+        const e = X.hold(ev('foundstash', [p.id, s.id], { m: 2, h: 19, p: h.pl, c: [p.why.can], x: x, f: -1 }));
+        ST.mv('c', p, dr ? 'out' : 'h', dr ? null : h, n, 'can'); delete p.why.can; h.ten = Math.min(100, h.ten + 10); ST.bump1(s, p, -8, -15); if (dr) ST.bump1(p, s, -12, -12);
+        const g = 'grudge' + p.id, had = s.why[g]; s.why[g] = e; ST.argue(s, p, 'money'); if (had == null) delete s.why[g]; else s.why[g] = had;
+        continue;
+      }
+      const m = p.job ? ST.wage(p) : pkBase(T, p, C.day), a = Math.max(3, money(m * ST.pkRate(p) * 0.1));
+      if (p.can < canMax(T, p)) { if (ST.coarse || T.pds === undefined) { if (h.sav > -1000) ST.mv('h', h, 'c', p, a, 'can'); } else if (p.pk > a) ST.mv('p', p, 'c', p, a, 'can'); }
+    }
+    if (on || ad.length < 2 || !ch(0.0012 * (ST.TEST.can || 1))) return;
+    for (let i = 0; i < ad.length; i++) {
+      const p = ad[i], s = atHome(p, h); if (!s || !(s.drink >= 2 || p.t[TR.honest] < 50)) continue; const c = canWhy(T, p, s, h); if (!(c > 0) || h.sav < 200) continue;
+      p.why.can = X.hold(c); ST.mv('h', h, 'c', p, 20 + ri(5) * 10, 'can'); return;
+    }
+  };
+
+  // ---------- The month that comes up short (D90) ----------
+  // Nothing left to spend and little in the bank: the family chooses one way through, by who they are, who they have and the
+  // decade. ST.SHORTWAYS, each { k: the word kept in the event (x.k), ok(h, ad, mo): null, or [how much it is like them, what
+  // do() needs], do(h, ad, mo, what, x, e): what it costs them }. ('saved': the month's costs were paid in full above, and this
+  // is the part of them the family did without.) A later part adds its own ways to the end of the list.
+  const kinFor = (T, h, p) => {
+    if (T.D.some((d) => !d.paid && !d.bad && d.bh === h.i)) return null; let b = null, bv = 45;
+    ST.sibs(p).concat(p.pa, p.kids).forEach((id) => { const q = id >= 0 ? P(id) : null, qh = q && here(q) && q.hh !== h.i && age(q) >= 21 ? HH(q) : null; if (!qh || qh.sav < 5000) return; const v = q.t[TR.kind] * 0.6 + ST.aff(q, p) / 2 + Math.min(20, qh.sav / 2000); if (v > bv) { bv = v; b = q; } }); return b;
+  };
+  const LESS = [['beans', 0, 9999], ['walk', 0, 9999], ['heat', 0, 9999], ['phone', 1960, 2005], ['cable', 1985, 9999], ['milk', 0, 1985]];
+  ST.SHORTWAYS = [
+    { k: 'doctor', ok: (h, ad) => { const p = ad.find((q) => !q.ill && !(q.why.skip > 0) && ((q.hc && q.hc.length) || age(q) >= 50)); return p ? [28 + p.t[TR.nerve] / 5 + p.t[TR.trad] / 8, p] : null; }, do: (h, ad, mo, p, x, e) => { p.why.skip = e; ST.mv('in', null, 'h', h, 60, 'saved'); } },
+    { k: 'kin', ok: (h, ad) => { const q = kinFor(ST.T, h, ad[0]); return q ? [46 - (ad[0].t[TR.nerve] - 50) / 3 + ST.aff(ad[0], q) / 8, q] : null; },
+      do: (h, ad, mo, q, x, e) => { const T = ST.T, C = ST.C, p = ad[0], amt = 500 + ri(3) * 250; ST.mv('h', HH(q), 'h', h, amt, 'loan'); const l = ev('loan', [q.id, p.id], { m: 1, h: 20, x: { amt: amt, s: 1 }, c: [e] }); X.hold(l); T.D.push({ i: T.D.length, a: q.id, b: p.id, bh: h.i, amt: amt, d: C.day, ev: l, paid: 0, bad: 0 }); X.promise('pay', p, q, l, C.day + 1100, { amt: amt }); ST.bump(p, q, 6, 5); } },
+    { k: 'tab', ok: (h, ad) => { const T = ST.T, i = ST.storeOf(T, h, 'grocery'), l = i >= 0 ? T.L[i] : null; return l && l.biz && !l.biz.closed && ST.tabRoom(l, h, 80) ? [ST.C.y < 1980 ? 52 : ST.C.y < 1995 ? 40 : 26, l] : null; }, do: (h, ad, mo, l, x, e) => { x.pl = l.i; ST.tabPut(l, h, 60 + ri(4) * 20, [e]); } },
+    { k: 'overtime', ok: (h, ad) => { const T = ST.T, b = T.L[T.millId].biz; if (!b || b.closed || b.sw || b.stk || !b.shifts) return null; const p = ad.find((q) => q.job && q.job.pl === T.millId && q.job.role !== 'owner' && age(q) < 62); return p ? [44 + p.t[TR.amb] / 5, p] : null; }, do: (h, ad, mo, p) => { ST.mv('in', null, 'h', h, 420, 'overtime'); if (p.bd !== null) p.bd[0] = Math.max(0, p.bd[0] - 50); p.n[0] = Math.max(0, p.n[0] - 10); } },
+    { k: 'job2', ok: (h, ad) => (h.j2 || !ad.some((p) => ((p.job && p.job.role !== 'owner') || p.st === 'commute') && age(p) < 62) ? null : [24 + ad[0].t[TR.amb] / 3, ad]), do: (h, ad, mo, w, x, e) => { ST.secondJob(h, ad, e); if (h.j2) x.w = h.j2.w; } },
+    { k: 'can', ok: (h, ad) => { const p = ad.find((q) => q.can >= 120); return p ? [90, p] : null; }, do: (h, ad, mo, p, x) => { x.s = 1; x.n = p.can; ST.mv('c', p, 'h', h, p.can, 'can'); delete p.why.can; } },
+    { k: 'less', ok: (h, ad) => [4 + ad[0].t[TR.trad] / 6, null], do: (h, ad, mo, w, x) => { const y = ST.C.y, L = LESS.filter((r) => y >= r[1] && y <= r[2] && (r[0] !== 'heat' || ST.C.m >= 9 || ST.C.m <= 3) && (r[0] !== 'walk' || h.truck) && (r[0] !== 'milk' || h.m.some((i) => age(P(i)) < 12))); x.v = L[ri(L.length)][0]; ST.mv('in', null, 'h', h, 90, 'saved'); } }
+  ];
+  ST.shortMonth = (h, ad, mo, mem) => {
+    const T = ST.T, C = ST.C; if (h.sav > mo.out * 1.2 || h.sav < -9000 || (h.sm !== undefined && C.day - h.sm < 720) || (mo.inc - mo.out > mo.out * 0.35 && h.sav > 0) || !ch(0.035 * (ST.TEST.short || 1))) return;
+    const c = ST.tightCause(h, mem, ad); if (!c) return;
+    let best = null, bv = -1; const can = []; for (let i = 0; i < ST.SHORTWAYS.length; i++) { const w = ST.SHORTWAYS[i], r = w.ok(h, ad, mo); if (!r) continue; const v = r[0] + rnd() * 34; can.push([r[0], w.k]); if (v > bv) { bv = v; best = [w, r[1]]; } }
+    const w = best[0], who = best[1] && best[1].b !== undefined && best[1].hh === h.i ? best[1] : ad[0], kin = w.k === 'kin' ? best[1] : null;
+    const x = { k: w.k, y: c[0], sv: Math.round(h.sav), bl: Math.round(mo.out) }, o = can.filter((r) => r[1] !== w.k && r[1] !== 'can').sort((a, b) => b[0] - a[0]).slice(0, 2).map((r) => r[1]); if (o.length) x.o = o;
+    const e = X.hold(ev('shortmonth', kin ? [who.id, kin.id] : [who.id], { m: 2, h: 20, p: h.pl, c: [c[1]], x: x, f: -1 }));
+    ST.kset(h, 'sm').sm = C.day; w.do(h, ad, mo, best[1], T.ei[e].x, e);
+  };
+  // Old saves (T.v 26): pockets and cans start empty and the first day played fills the pockets; nothing to repair.
+  X.VSTEP[26] = () => {};
+
   // ---------- Old saves (T.v 21) ----------
   // Every house gets a year and seven parts from its lot (no dice), worn to about the condition the house was in. What
   // stood on a lot before is not known (no l.kh). Safe to run twice.
